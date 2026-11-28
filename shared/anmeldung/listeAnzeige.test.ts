@@ -184,8 +184,8 @@ describe('listeGelesen – „(Daten)“ zum Ansehen, nachsichtig (E57)', () => 
   it('liest die gespeicherten Einträge mit Summe – leere Zeilen kamen gar nicht erst an', () => {
     const g = listeGelesen(INV, gespeichert())!;
     expect(g.zeilen).toEqual([
-      ['Zelt für 4 Personen', '1', '150'],
-      ['Kocher', '2', '1.234,5'],
+      ['Zelt für 4 Personen', '1', '150,00'],
+      ['Kocher', '2', '1.234,50'],
     ]);
     expect(g.summe).toBe(1384.5);
     expect(listeKurz(g)).toBe('2 Einträge · Zelt für 4 Personen, Kocher');
@@ -205,8 +205,8 @@ describe('listeGelesen – „(Daten)“ zum Ansehen, nachsichtig (E57)', () => 
     };
     const g = listeGelesen(neu, gespeichert())!;
     expect(g.zeilen).toEqual([
-      ['Zelt für 4 Personen', '150', ''],
-      ['Kocher', '1.234,5', ''],
+      ['Zelt für 4 Personen', '150,00', ''],
+      ['Kocher', '1.234,50', ''],
     ]);
     expect(g.summe).toBe(1384.5);
     expect(listeKurz(g)).toBe('2 Einträge · Zelt für 4 Personen, Kocher');
@@ -229,7 +229,7 @@ describe('listeGelesen – „(Daten)“ zum Ansehen, nachsichtig (E57)', () => 
   });
 
   it('Summe mit Einheit – eine Regel für Zelle, Summenzeile und Fenster', () => {
-    expect(summeText(INV, 1384.5)).toBe('1.384,5 €');
+    expect(summeText(INV, 1384.5)).toBe('1.384,50 €');
     expect(summeText({ spalten: [INV.spalten[1]] }, 3)).toBe('3');
   });
 });
@@ -299,7 +299,7 @@ describe('Tabelle – „n Einträge · …“ und Summen-Spalte', () => {
     expect(roh[0].fields!.some((f) => f.id === 902)).toBe(false);
     const a = liste(roh)[0];
     expect(listenSummeVon(inv(), a.einmal, e().ctFelder)).toBe(1384.5);
-    expect(zellText(e(), 'summe:inv', a)).toBe('1.384,5 €');
+    expect(zellText(e(), 'summe:inv', a)).toBe('1.384,50 €');
   });
 
   it('je Person: Liste der Person kurz, ihre Summe, Summenzeile über Personen; Summe der Anmeldung ausgeblendet', () => {
@@ -307,14 +307,14 @@ describe('Tabelle – „n Einträge · …“ und Summen-Spalte', () => {
     const jonas = zeilen[0];
     const g = listeVon(mit(), jonas.p.werte, e().ctFelder)!;
     expect(personZellText(e(), 'frage:mit', jonas)).toBe(listeKurz(g));
-    expect(personZellText(e(), 'summe:mit', jonas)).toBe('30 €');
+    expect(personZellText(e(), 'summe:mit', jonas)).toBe('30,00 €');
     expect(personZellText(e(), 'summe:mit', zeilen[1])).toBe('');
-    expect(personZellText(e(), 'summe:inv', jonas)).toBe('1.384,5 €');
+    expect(personZellText(e(), 'summe:inv', jonas)).toBe('1.384,50 €');
     // Jonas aus beiden Anmeldungen: 2 × 30 €.
-    expect(personSumme(e(), 'summe:mit', zeilen)).toEqual({ text: '60 €' });
+    expect(personSumme(e(), 'summe:mit', zeilen)).toEqual({ text: '60,00 €' });
     // Die Summe der Anmeldung zählt jede Anmeldung einmal.
     expect(personSumme(e(), 'summe:inv', zeilen)).toEqual({
-      text: '1.384,5 €',
+      text: '1.384,50 €',
       klein: 'einmal je Anmeldung',
     });
     expect(vorgabeWahl(e(), 'person').aus).toContain('summe:inv');

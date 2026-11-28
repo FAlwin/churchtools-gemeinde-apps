@@ -75,9 +75,9 @@ describe('ListeEingabe (F6a)', () => {
         }}
       />,
     );
-    expect(screen.getByText('Summe Wert: 150 €')).toBeTruthy();
+    expect(screen.getByText('Summe Wert: 150,00 €')).toBeTruthy();
     fireEvent.change(screen.getAllByLabelText('Zustand')[1], { target: { value: 'neu' } });
-    expect(screen.getByText('Summe Wert: 190,5 €')).toBeTruthy();
+    expect(screen.getByText('Summe Wert: 190,50 €')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Eintrag 1 entfernen' }));
     expect(wert().zeilen).toEqual([{ a: 'Kocher', c: '40,5', d: 'neu' }]);
   });

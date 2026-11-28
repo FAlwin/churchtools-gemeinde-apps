@@ -442,7 +442,7 @@ describe('F6b: Liste mit Zeilen absenden', () => {
     const liste = { zeilen: ZEILEN };
     expect(wert(erste.form, 900)).toBe(listeLesbar(l, liste));
     expect(wert(erste.form, 900)).toBe(
-      'Was · Anzahl · Wert (€)\nZelt für 4 Personen · 1 · 150\nKocher · 2 · 1.234,5',
+      'Was · Anzahl · Wert (€)\nZelt für 4 Personen · 1 · 150,00\nKocher · 2 · 1.234,50',
     );
     expect(wert(erste.form, 901)).toBe(listeDaten(l, liste));
     // „(Daten)“ öffnet die Liste wieder – dieselben vollständigen Zeilen.

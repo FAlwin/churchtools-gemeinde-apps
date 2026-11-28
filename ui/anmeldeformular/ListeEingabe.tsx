@@ -1,11 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Antwort, Feld } from '@shared/anmeldung/formular';
-import { zahlText } from '@shared/anmeldung/feldwert';
 import {
   ZELLE_MAX,
   listeAus,
   listeFehlerTexte,
   listenSumme,
+  spaltenZahlText,
   summenSpalte,
   type ListenSpalte,
 } from '@shared/anmeldung/zeilenListe';
@@ -171,7 +171,7 @@ export function ListeEingabe({
           )}
           {summe && (
             <span className={s.listeSumme}>
-              Summe {summe.name}: {zahlText(listenSumme(l, a) ?? 0)}
+              Summe {summe.name}: {spaltenZahlText(summe, listenSumme(l, a) ?? 0)}
               {summe.einheit?.trim() ? ` ${summe.einheit.trim()}` : ''}
             </span>
           )}

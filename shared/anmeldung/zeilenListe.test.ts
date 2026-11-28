@@ -11,6 +11,13 @@ import {
   listeFehlerTexte,
   listeLesbar,
   listePruefen,
+  istWaehrung,
+  listeGelesen,
+  listeGelesenText,
+  listeKurz,
+  mitEinheit,
+  spaltenZahlText,
+  summeText,
   listenSumme,
   listenZahl,
   neueSpalte,
@@ -163,10 +170,10 @@ describe('listeLesbar – der Text für ChurchTools', () => {
     expect(listeLesbar(INVENTAR, a)).toBe(
       [
         'Gegenstand · Anzahl · Wert gesamt (€) · Zustand',
-        'Zelt für 4 Personen · 1 · 150 · gut',
-        'Gaskocher mit Kartusche · 1 · 40 · neu',
-        'Bierbank-Garnitur · 2 · 120 · gebraucht',
-        'Kabel · 3 · 1.234,5 · gut',
+        'Zelt für 4 Personen · 1 · 150,00 · gut',
+        'Gaskocher mit Kartusche · 1 · 40,00 · neu',
+        'Bierbank-Garnitur · 2 · 120,00 · gebraucht',
+        'Kabel · 3 · 1.234,50 · gut',
       ].join('\n'),
     );
   });
@@ -410,5 +417,74 @@ describe('listeKoennteZuLangWerden (F6b)', () => {
     ).length;
     expect(listeKoennteZuLangWerden({ ...FUENF_TEXT, max: n })).toBe(false);
     expect(listeKoennteZuLangWerden({ ...FUENF_TEXT, max: n + 1 })).toBe(true);
+  });
+});
+
+describe('Währung als Einheit – Zahlen immer mit zwei Nachkommastellen (E62)', () => {
+  const eur = (einheit?: string): ListenSpalte => ({
+    id: 'w',
+    name: 'Preis',
+    art: 'zahl',
+    einheit,
+    summe: true,
+  });
+  const liste = (einheit?: string): ListeEinstellung => ({
+    spalten: [{ id: 'a', name: 'Was', art: 'text' }, eur(einheit)],
+    max: 5,
+  });
+
+  it.each(['€', 'EUR', 'eur', 'Euro', 'EURO', ' € ', ' Euro '])('„%s“ ist eine Währung', (e) =>
+    expect(istWaehrung(e)).toBe(true),
+  );
+  it.each([undefined, '', ' ', 'Stück', 'm', '%', 'Euros', 'kg'])('„%s“ ist keine', (e) =>
+    expect(istWaehrung(e)).toBe(false),
+  );
+
+  it('spaltenZahlText: Geld mit zwei Stellen, sonst wie zahlText', () => {
+    expect(spaltenZahlText(eur('€'), 39.9)).toBe('39,90');
+    expect(spaltenZahlText(eur('EUR'), 1234.5)).toBe('1.234,50');
+    expect(spaltenZahlText(eur('€'), 3)).toBe('3,00');
+    expect(spaltenZahlText(eur('Stück'), 3)).toBe('3');
+    expect(spaltenZahlText(eur('Stück'), 39.9)).toBe('39,9');
+    expect(spaltenZahlText(eur(undefined), 39.9)).toBe('39,9');
+    // Nur Zahl-Spalten: eine Text-Spalte mit „€“ im Namen der Einheit bleibt, wie sie ist.
+    expect(spaltenZahlText({ id: 't', name: 'x', art: 'text', einheit: '€' }, 39.9)).toBe('39,9');
+  });
+
+  it('mitEinheit hängt die Einheit an, wie sie geschrieben ist', () => {
+    expect(mitEinheit(eur('€'), spaltenZahlText(eur('€'), 39.9))).toBe('39,90 €');
+    expect(mitEinheit(eur('EUR'), spaltenZahlText(eur('EUR'), 1234.5))).toBe('1.234,50 EUR');
+    expect(mitEinheit(eur('Stück'), spaltenZahlText(eur('Stück'), 3))).toBe('3 Stück');
+  });
+
+  it('Summe: 490,40 € – gespeichert bleibt 490.4', () => {
+    const l = liste('€');
+    const a = {
+      zeilen: [
+        { a: 'Kabeltrommel 25 m', w: '39,90' },
+        { a: 'Zelt', w: '450,5' },
+      ],
+    };
+    expect(listenSumme(l, a)).toBe(490.4);
+    expect(summeFuerCt(listenSumme(l, a) ?? 0)).toBe('490.4');
+    expect(summeText(l, listenSumme(l, a) ?? 0)).toBe('490,40 €');
+    expect(summeText(liste('Stück'), 490.4)).toBe('490,4 Stück');
+  });
+
+  it('lesbarer Text für ChurchTools: „39,90“ – ohne Währung „39,9“', () => {
+    const a = { zeilen: [{ a: 'Kabeltrommel 25 m', w: '39,90' }] };
+    expect(listeLesbar(liste('€'), a)).toBe('Was · Preis (€)\nKabeltrommel 25 m · 39,90');
+    expect(listeLesbar(liste('Stück'), a)).toBe('Was · Preis (Stück)\nKabeltrommel 25 m · 39,9');
+  });
+
+  it('„(Daten)“ bleibt die Zahl; Ansehen, Kurztext und Drucktext zeigen zwei Stellen', () => {
+    const l = liste('€');
+    const a = { zeilen: [{ a: 'Kabeltrommel', w: '39,90' }] };
+    const daten = listeDaten(l, a);
+    expect(JSON.parse(daten).z).toEqual([['Kabeltrommel', 39.9]]);
+    const g = listeGelesen(l, daten)!;
+    expect(g.zeilen).toEqual([['Kabeltrommel', '39,90']]);
+    expect(listeGelesenText(g)).toBe(listeLesbar(l, a));
+    expect(listeKurz(g)).toBe('1 Eintrag · Kabeltrommel');
   });
 });

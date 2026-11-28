@@ -22,6 +22,11 @@ export function zahlText(n: number): string {
   return n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 }
 
+/** Eine Zahl als Betrag: deutsch, **immer** zwei Nachkommastellen („1.234,50“) – Listen-Spalten mit Währung als Einheit. */
+export function geldZahlText(n: number): string {
+  return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 /** Ein Wert zum Schreiben oder Vergleichen: Text, Liste von Options-Nummern, Kästchen, leer. */
 export type CtFeldwert = string | string[] | boolean | null;
 

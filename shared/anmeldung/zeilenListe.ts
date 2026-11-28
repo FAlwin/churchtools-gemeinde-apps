@@ -20,7 +20,7 @@
  */
 import { z } from 'zod';
 import { ANTWORT_MAX } from './bedingungen';
-import { GRUPPENFELD_MAX, zahlText } from './feldwert';
+import { GRUPPENFELD_MAX, geldZahlText, zahlText } from './feldwert';
 
 export type SpaltenArt = 'text' | 'zahl' | 'auswahl';
 
@@ -224,6 +224,16 @@ export function spaltenTitel(s: ListenSpalte): string {
   return e ? `${s.name.trim()} (${e})` : s.name.trim();
 }
 
+/** Ist die Einheit eine Währung („€“, „EUR“, „Euro“, Groß/Klein egal)? Dann zeigen Zahlen immer zwei Nachkommastellen (E62). */
+export function istWaehrung(einheit: string | undefined): boolean {
+  return ['€', 'eur', 'euro'].includes((einheit ?? '').trim().toLowerCase());
+}
+
+/** **Die EINE Regel für Zahlen einer Listen-Spalte:** deutsch; mit Währungseinheit immer „39,90“, sonst „39,9“ (E62). */
+export function spaltenZahlText(s: Pick<ListenSpalte, 'art' | 'einheit'>, n: number): string {
+  return s.art === 'zahl' && istWaehrung(s.einheit) ? geldZahlText(n) : zahlText(n);
+}
+
 /**
  * Eine Zelle als Text: Zahlen deutsch („1.234,5“), Text ohne Zeilenumbrüche. Eine Zahl-Zelle, die keine Zahl ist (Spalte
  * später von Text zu Zahl umgestellt), steht wie getippt da – nie als „0“.
@@ -231,7 +241,7 @@ export function spaltenTitel(s: ListenSpalte): string {
 function zelleText(s: ListenSpalte, wert: string): string {
   if (s.art === 'zahl') {
     const n = listenZahl(wert);
-    return n === null ? wert.trim() : zahlText(n);
+    return n === null ? wert.trim() : spaltenZahlText(s, n);
   }
   return wert.trim().replace(/\s*\n\s*/g, ' ');
 }
@@ -364,7 +374,7 @@ export function listeGelesen(
     const zellen = l.spalten.map((s) => {
       const w = z.get(s.id);
       if (w === undefined) return '';
-      return typeof w === 'number' ? zahlText(w) : zelleText(s, w);
+      return typeof w === 'number' ? spaltenZahlText(s, w) : zelleText(s, w);
     });
     if (zellen.every((t) => !t)) continue;
     zeilen.push(zellen);
@@ -401,7 +411,7 @@ export function mitEinheit(s: ListenSpalte, text: string): string {
 /** **Eine Summe mit Einheit**: „1.384,5 €“ – Summen-Spalte, Summenzeile und Fenster. */
 export function summeText(l: Pick<ListeEinstellung, 'spalten'>, n: number): string {
   const s = summenSpalte(l);
-  return s ? mitEinheit(s, zahlText(n)) : zahlText(n);
+  return s ? mitEinheit(s, spaltenZahlText(s, n)) : zahlText(n);
 }
 
 /**

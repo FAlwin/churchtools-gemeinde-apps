@@ -18,6 +18,7 @@
 import { plusTage, tagMonatKurz } from '../ct/datum';
 import { tagAusIso } from '../ct/zeit';
 import { INFOS_MAX } from '../ct/terminInfos';
+import { serieAus, serieFehler } from '../ct/schreibKern';
 
 export interface ReiheWer {
   /** ChurchTools-Person, `null` = freier Name. */
@@ -45,6 +46,13 @@ export interface Themenreihe {
   id: string;
   gruppe: number;
   name: string;
+  /**
+   * „Name als Predigtserie setzen“ (Scheibe 4, 28.11.2026): „In Events übertragen“ setzt den Namen dann zusätzlich als
+   * Predigtserie im Ablauf jedes Events. **Alte gespeicherte Reihen haben das Feld nicht** – `reiheLesen` macht daraus `false`
+   * (aus: nichts geschieht ungefragt in ChurchTools), neue Reihen starten mit `true`. Ohne `fassung`-Erhöhung: die strenge
+   * Prüfung `fassung === 1` ließe die neuen Werte sonst für die bisherige Fassung der Erweiterung verschwinden.
+   */
+  predigtserie: boolean;
   zeilen: ReiheZeile[];
   /** Wer sie zuletzt gespeichert hat und wann (ISO). */
   von: number;
@@ -77,6 +85,8 @@ export function istThemenreihe(x: unknown): x is Themenreihe {
     typeof r.id === 'string' &&
     typeof r.gruppe === 'number' &&
     typeof r.name === 'string' &&
+    // Fehlt bei alten Reihen (Scheibe 4) – darf sie nicht verschwinden lassen.
+    (r.predigtserie === undefined || typeof r.predigtserie === 'boolean') &&
     Array.isArray(r.zeilen) &&
     typeof r.von === 'number' &&
     typeof r.am === 'string' &&
@@ -119,7 +129,8 @@ export function reiheLesen(r: Themenreihe): Themenreihe {
       },
     ];
   });
-  return { ...r, zeilen };
+  // Alte Reihen ohne das Feld (und alles, was kein `true` ist): aus.
+  return { ...r, predigtserie: r.predigtserie === true, zeilen };
 }
 
 /** Die Zeilen nach Datum (stabil; Zeilen ohne Datum zuletzt) – so zählt „Teil n von m“. */
@@ -158,6 +169,8 @@ export function neueThemenreihe(a: {
   id: string;
   gruppe: number;
   name: string;
+  /** Neue Reihen: an (Entscheidung 28.11.2026). Alte gespeicherte ohne das Feld liest `reiheLesen` als aus. */
+  predigtserie?: boolean;
   zeilen: ReiheZeile[];
   von: number;
   am: string;
@@ -168,6 +181,7 @@ export function neueThemenreihe(a: {
     id: a.id,
     gruppe: a.gruppe,
     name: a.name,
+    predigtserie: a.predigtserie ?? true,
     zeilen: a.zeilen,
     von: a.von,
     am: a.am,
@@ -402,6 +416,73 @@ export function vorschau(
   if (r.text === event.text) return { art: 'aktuell', ...aus };
   if (r.text.length > INFOS_MAX) return { art: 'zuLang', ...aus };
   return { art: r.ersetzt ? 'geaendert' : 'neu', ...aus };
+}
+
+// ── Predigtserie im Ablauf (Scheibe 4) ──────────────────────────────────────────────────────────────────────
+
+/** Was über den Ablauf eines Events bekannt ist: `keiner` = 404 (gibt es nicht), `nichtGelesen` = jeder andere Fehler oder gar nicht gelesen. */
+export type AblaufStand =
+  | { art: 'da'; serie: string | null; gesperrt: boolean }
+  | { art: 'keiner' }
+  | { art: 'nichtGelesen' };
+
+/** Was das Fenster für die Serie über ein Event weiß. */
+export interface SerieLage {
+  ablauf: AblaufStand;
+  /** Darf der Nutzer den Ablauf dieses Events ändern (`darfAblaufBearbeiten`, `edit agenda`)? */
+  darf: boolean;
+  /** Der Kalender des Events – ein Ablauf wird in diesem Kalender angelegt. */
+  kalenderId: number | null;
+}
+
+export type SerieArt =
+  | 'neu'
+  | 'aktuell'
+  | 'ersetzt'
+  | 'ohneAblauf'
+  | 'abgeschlossen'
+  | 'nichtGelesen'
+  | 'keinRecht'
+  | 'zuLang';
+
+export interface SerieVorschau {
+  art: SerieArt;
+  /** Die Serie, wie sie gesetzt würde (`serieAus` des Reihennamens). */
+  name: string;
+  /** Die Serie, die bisher im Ablauf stand – bei `ersetzt` der Name, der überschrieben würde. */
+  alt?: string;
+}
+
+/**
+ * **Was würde mit der Predigtserie dieses Events geschehen?** `null`, wenn es nichts zu sagen gibt: Häkchen aus, kein Event,
+ * ein Event, das schon einer früheren Zeile gehört (die Serie gehört dem Event, nicht der Zeile – eine zweite Zeile desselben
+ * Events bekommt keine zweite Vorschau), oder ein leerer Name.
+ *
+ * Rangfolge: `zuLang` (mehr als 100 Zeichen – ChurchTools lehnte ab) → `nichtGelesen` (Event unbekannt) → `keinRecht` →
+ * `nichtGelesen` (Ablauf nicht lesbar) → `ohneAblauf` (404) → `abgeschlossen` → `aktuell` / `ersetzt` / `neu`. Ein gesperrter
+ * Ablauf wird nie angefasst. Hinweis: Das Recht an den **Infos** (`edit events`) ist ein anderes – es blockiert die Serie nicht.
+ */
+export function serieVorschau(
+  reihe: Pick<Themenreihe, 'name' | 'zeilen' | 'predigtserie'>,
+  zeilenIndex: number,
+  lage: SerieLage | null,
+): SerieVorschau | null {
+  if (reihe.predigtserie !== true) return null;
+  const z = reihe.zeilen[zeilenIndex];
+  if (z.eventId === null) return null;
+  if (reihe.zeilen.findIndex((x) => x.eventId === z.eventId) !== zeilenIndex) return null;
+  const name = serieAus(reihe.name);
+  if (name === null) return null;
+  if (serieFehler(name)) return { art: 'zuLang', name };
+  if (!lage) return { art: 'nichtGelesen', name };
+  if (!lage.darf) return { art: 'keinRecht', name };
+  const a = lage.ablauf;
+  if (a.art === 'nichtGelesen') return { art: 'nichtGelesen', name };
+  if (a.art === 'keiner') return { art: 'ohneAblauf', name };
+  if (a.gesperrt) return { art: 'abgeschlossen', name };
+  const alt = serieAus(a.serie);
+  if (alt === name) return { art: 'aktuell', name, alt };
+  return alt === null ? { art: 'neu', name } : { art: 'ersetzt', name, alt };
 }
 
 // ── Events zur Zeile ────────────────────────────────────────────────────────────────────────────────────────

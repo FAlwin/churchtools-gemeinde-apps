@@ -7,14 +7,13 @@
  * keine solche Liste; er liest die Termine der Wochen davor und fragt nur die jüngsten nach ihrem Ablauf (je eine
  * Abfrage, höchstens `PRUEFEN` und vier gleichzeitig) – E6-0: je Ablauf ~0,23 s.
  */
-import type { AblaufVorlage } from '@shared/types/index';
-import type { CtAblaufVorlage, CtAgenda } from '@shared/ct/typen';
-import { vorlagenAus } from '@shared/ct/ablaufAnlegen';
+import type { CtAgenda } from '@shared/ct/typen';
 import { kopieVorschlaege } from '@shared/ct/ablaufVorschlaege';
 import { kalenderVon } from '@shared/ct/ablaufRecht';
 import { plusTage, tagMonatKurz } from '@shared/ct/datum';
 import { tagAusIso } from '@shared/ct/zeit';
 import { mapLimit } from '@shared/ct/mapLimit';
+import { browserVorlagen } from '@ui/ablauf/browserAblaufZugriff';
 import type { KopieVorschlag } from '@ui/ablauf/AblaufAnlegenFenster';
 import { ApiError } from '@ui/ct/fehler';
 import { ctDaten } from '@ui/ct/verbindung';
@@ -27,12 +26,8 @@ export const VORSCHLAEGE = 5;
 /** So viele Termine werden höchstens nach ihrem Ablauf gefragt. */
 const PRUEFEN = 10;
 
-/** Die Ablauf-Vorlagen, nach Namen sortiert. Wirft, wenn keine Liste kommt. */
-export async function ladeVorlagen(): Promise<AblaufVorlage[]> {
-  const roh = await ctDaten<unknown>('/agendatemplates');
-  if (!Array.isArray(roh)) throw new ApiError(502, 'ChurchTools hat die Vorlagen nicht geliefert.');
-  return vorlagenAus(roh as CtAblaufVorlage[]);
-}
+/** Die Ablauf-Vorlagen, nach Namen sortiert. Wirft, wenn keine Liste kommt (`browserVorlagen`, geteilt mit den Protokollen). */
+export const ladeVorlagen = browserVorlagen;
 
 interface RohTermin {
   id: number;

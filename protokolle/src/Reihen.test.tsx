@@ -82,6 +82,7 @@ const zeigen = (
       gruppen={gruppen}
       schreibbar={schreibbar}
       eventKalender={[4]}
+      ablaufKalender={[4]}
       eventAnlegen={eventAnlegen}
     />,
   );

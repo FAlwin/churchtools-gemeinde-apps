@@ -17,7 +17,11 @@ import {
   schreibbareKalender,
   vorlagenKalender,
 } from '@shared/ct/kalenderRechte';
-import { eventInfosKalender, eventKalender } from '@shared/ct/eventRechte';
+import {
+  ablaufBearbeitenKalender,
+  eventInfosKalender,
+  eventKalender,
+} from '@shared/ct/eventRechte';
 import { gruppenTypenAnlegen } from '@shared/ct/gruppenTypRechte';
 import { buchbareRessourcen, verwaltbareRessourcen } from '@shared/ct/ressourcenRechte';
 import { gruppenMitRecht } from '@shared/ct/gruppenRechteListe';
@@ -52,6 +56,8 @@ export interface Start {
   eventsAnlegen: number[];
   /** Kalender, in denen man die Infos von Events ändern darf (`edit events`, Baustein „Reihe“); `null` = alle (`eventInfosKalender`). */
   eventsAendern: number[] | null;
+  /** Kalender, in denen man Abläufe bearbeiten darf (`edit agenda`, Predigtserie der Reihe); `null` = alle (`ablaufBearbeitenKalender`). */
+  ablaufAendern: number[] | null;
   /** Gruppentypen, in denen man Gruppen anlegen darf (`churchdb` „create groups of grouptype“, W15-5) – ohne keinen gibt es den Reiter „Anmeldung“. */
   gruppentypenAnlegen: number[];
 }
@@ -93,6 +99,7 @@ export async function ladeStart(): Promise<Start> {
     ressourcenVerwalten: [...verwaltbareRessourcen(rechte)],
     eventsAnlegen: [...eventKalender(rechte)],
     eventsAendern: eventInfosKalender(rechte),
+    ablaufAendern: ablaufBearbeitenKalender(rechte),
     gruppentypenAnlegen: [...gruppenTypenAnlegen(rechte)],
   };
 }

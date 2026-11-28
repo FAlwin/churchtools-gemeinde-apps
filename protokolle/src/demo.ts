@@ -535,6 +535,32 @@ const DEMO_JUGEND_EVENTS = (): DemoEvent[] => [
   },
 ];
 
+/** Ein Ablauf eines Events – die Demo kennt nur, was die Predigtserie braucht. */
+interface DemoAblauf {
+  series: string | null;
+  gesperrt: boolean;
+}
+/**
+ * **Abläufe für die Predigtserie** (Scheibe 4), so verteilt, dass jeder Zustand des Fensters „In Events übertragen“ vorkommt:
+ * 7001 hat einen Ablauf ohne Serie (neu), 7002 eine andere Serie (ersetzt), 7004 liegt im Kalender 9 ohne „edit agenda“
+ * (darfst du nicht), 7005 hat **keinen Ablauf** (Vorlage wählen); bei den Technik-Abenden ist 7101 abgeschlossen, 7102 schon
+ * mit der richtigen Serie (aktuell), 7103 ohne Ablauf, 7104 ohne Serie. Erfundene Namen.
+ */
+const DEMO_ABLAEUFE = (): Map<number, DemoAblauf> =>
+  new Map<number, DemoAblauf>([
+    [7001, { series: null, gesperrt: false }],
+    [7002, { series: 'Advent 2026', gesperrt: false }],
+    [7004, { series: null, gesperrt: false }],
+    [7101, { series: null, gesperrt: true }],
+    [7102, { series: 'Tontechnik-Schulung', gesperrt: false }],
+    [7104, { series: null, gesperrt: false }],
+  ]);
+/** Zwei Ablauf-Vorlagen – `GET /agendatemplates`. */
+const DEMO_ABLAUF_VORLAGEN = [
+  { id: 5001, name: 'Jugendabend', calendarId: 4, items: [{ id: 1 }, { id: 2 }, { id: 3 }] },
+  { id: 5002, name: 'Standard', calendarId: 4, items: [{ id: 1 }, { id: 2 }] },
+];
+
 const DEMO_AUFGABE = statusSetzen(
   neueAufgabe({
     id: 'demo-a1',
@@ -959,6 +985,11 @@ interface Speicher {
    * `eventsNachlesen` sie, und die Reihe kann sie lesen und übertragen – wie bei ChurchTools ist es dasselbe Event.
    */
   jugendEvents: DemoEvent[];
+  /**
+   * Abläufe der Events (Predigtserie, Scheibe 4) – `GET`/`PUT /events/{id}/agenda`; ein Event ohne Eintrag hat **keinen Ablauf**
+   * (404, wie bei ChurchTools). `PUT` mit `?template_id=` legt an, mit `{ series }` setzt die Serie (nur sie).
+   */
+  ablaeufe: Map<number, DemoAblauf>;
 }
 
 /**
@@ -1159,6 +1190,7 @@ function speicherAnlegen(fall: string): Speicher {
     buchungen: [],
     gruppen: [],
     jugendEvents: DEMO_JUGEND_EVENTS(),
+    ablaeufe: DEMO_ABLAEUFE(),
   };
 }
 
@@ -1243,7 +1275,11 @@ function antwort(
             : { 'create bookings': [1, 2, 3, 4, 5], 'administer bookings': [1, 2] },
         // W15-3: Events anlegen nur im Kalender 4 („Gemeindeleitung“), nicht im Kalender 2 – so zeigt die Demo, dass der Reiter
         // „Events“ je gewähltem Kalender kommt und geht. Ein Mitglied darf keine.
-        churchservice: { 'edit events': fall === 'mitglied' ? [] : [4] },
+        // Predigtserie (Scheibe 4): Abläufe bearbeiten ebenfalls nur im Kalender 4 – im Kalender 9 zeigt die Reihe „darfst du nicht“.
+        churchservice: {
+          'edit events': fall === 'mitglied' ? [] : [4],
+          'edit agenda': fall === 'mitglied' ? [] : [4],
+        },
         // W15-5: Gruppen anlegen nur in zwei der drei Gruppentypen (Dienst nicht) – ein Mitglied in keinem, dann fehlt der Reiter.
         churchdb: { 'create groups of grouptype': fall === 'mitglied' ? [] : [1, 5] },
         // Die Leitung schreibt Protokolle (S4-1); als Mitglied nur „Mitarbeit“.
@@ -1343,6 +1379,52 @@ function antwort(
           .map(eventAntwort),
       ],
     };
+  }
+  // Abläufe der Events (Predigtserie, Scheibe 4) – VOR der Event-Weiche, die nur `/events/{id}` kennt.
+  if (pfad === '/api/agendatemplates') return { status: 200, data: DEMO_ABLAUF_VORLAGEN };
+  const ablaufZiel = /^\/api\/events\/(\d+)\/agenda$/.exec(pfad);
+  if (ablaufZiel) {
+    const id = Number(ablaufZiel[1]);
+    const e = s.jugendEvents.find((x) => x.id === id);
+    if (!e) return { status: 404, data: { message: 'Event nicht gefunden' } };
+    const gelesen = (a: DemoAblauf) => ({
+      status: 200,
+      data: {
+        id: 900 + id,
+        calendarId: e.kalender,
+        eventStartPosition: 0,
+        isLocked: a.gesperrt,
+        series: a.series,
+        items: [],
+      },
+    });
+    const a = s.ablaeufe.get(id);
+    if (methode === 'GET')
+      return a ? gelesen(a) : { status: 404, data: { message: 'Ablauf nicht gefunden' } };
+    // Wie ChurchTools: nur mit „edit agenda“ für den Kalender, ein abgeschlossener Ablauf lehnt wie ein fehlendes Recht ab.
+    if (e.kalender !== 4 || a?.gesperrt)
+      return {
+        status: 403,
+        data: {
+          message: 'Dafür fehlt dir das Recht.',
+          translatedMessage: 'Dafür fehlt dir das Recht.',
+        },
+      };
+    if (abfrage.has('template_id')) {
+      if (!DEMO_ABLAUF_VORLAGEN.some((v) => v.id === Number(abfrage.get('template_id'))))
+        return { status: 404, data: { message: 'Vorlage nicht gefunden' } };
+      const neu = a ?? { series: null, gesperrt: false };
+      s.ablaeufe.set(id, neu);
+      return gelesen(neu);
+    }
+    if (!a) return { status: 404, data: { message: 'Ablauf nicht gefunden' } };
+    // `{ series }` allein: gekürzt, leer = keine, höchstens 100 Zeichen (gemessen 27./28.11.2026); sonst bleibt alles stehen.
+    if ('series' in rumpf) {
+      const t = typeof rumpf.series === 'string' ? rumpf.series.trim() : '';
+      if (t.length > 100) return { status: 400, data: { message: 'Die Serie ist zu lang.' } };
+      a.series = t === '' ? null : t;
+    }
+    return gelesen(a);
   }
   // Ein Event lesen und die Infos ändern (Baustein „Reihe“): wie ChurchTools nur mit Recht für den Kalender (403 sonst);
   // ohne `isCanceled` im Rumpf würde eine Absage zurückgesetzt – das macht die Demo genauso.

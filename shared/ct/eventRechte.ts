@@ -26,3 +26,15 @@ export function eventInfosKalender(globaleRechte: unknown): number[] | null {
     ?.churchservice;
   return idsAusRecht(cs?.['edit events']);
 }
+
+/**
+ * **In welchen Kalendern darf man Abläufe bearbeiten?** (Baustein „Reihe“, Predigtserie) – `churchservice["edit agenda"]`, gelesen
+ * wie überall über `idsAusRecht`: eine Liste → die Kalender-IDs, `null` = Recht ohne Aufzählung = alle, kein Recht → `[]`.
+ * Geht an `darfAblaufBearbeiten` (`ablaufKalender`). Dieselbe Lesart steht noch in `dienstRechteAus` und `rechteAus` – dort
+ * eingebettet in größere Strukturen.
+ */
+export function ablaufBearbeitenKalender(globaleRechte: unknown): number[] | null {
+  const cs = (globaleRechte as { churchservice?: Record<string, unknown> } | null | undefined)
+    ?.churchservice;
+  return idsAusRecht(cs?.['edit agenda']);
+}

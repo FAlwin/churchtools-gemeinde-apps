@@ -64,3 +64,23 @@
   color: var(--text2);
   font-size: 13px;
 }
+
+// Die Zeile „Predigtserie: …“ unter dem Text eines Events (Scheibe 4).
+.serie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+// Der eine Kasten oben für Events ohne Ablauf.
+.ablaufKasten {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--blue-soft);
+}

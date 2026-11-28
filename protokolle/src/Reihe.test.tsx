@@ -41,6 +41,8 @@ const reihe: Themenreihe = neueThemenreihe({
   id: 'r1',
   gruppe: 11,
   name: 'Jona',
+  // Diese Tests prüfen die Infos – die Predigtserie hat ihre eigenen (`Predigtserie im Fenster`), sonst läse jeder den Ablauf.
+  predigtserie: false,
   von: 1,
   am: 'x',
   zeilen: [
@@ -62,6 +64,7 @@ const basis = (schreibbar: number[], eventAnlegen: number[] = []): ReiheBasisWer
   schreibbar,
   ich: { person: 1, name: 'Alwin' },
   eventKalender: [4],
+  ablaufKalender: [4],
   eventAnlegen,
 });
 const DOK: Block[] = [{ id: 'b1', type: BLOCK.themenreihe, props: { reihe: 'r1' } }];
@@ -300,6 +303,10 @@ describe('ReiheUebertragenFenster', () => {
         geschrieben.push(id);
         return { ok: true as const, text: 'x' };
       }),
+      agenda: vi.fn(),
+      ablaufAnlegen: vi.fn(),
+      serieSetzen: vi.fn(),
+      vorlagen: vi.fn(),
     };
   };
 
@@ -308,7 +315,7 @@ describe('ReiheUebertragenFenster', () => {
     render(
       <ReiheUebertragenFenster
         reihe={reihe}
-        rechte={{ kalender: [4], ich: 1 }}
+        rechte={{ kalender: [4], ablaufKalender: [4], ich: 1 }}
         port={p}
         onClose={() => {}}
       />,
@@ -328,7 +335,7 @@ describe('ReiheUebertragenFenster', () => {
     render(
       <ReiheUebertragenFenster
         reihe={reihe}
-        rechte={{ kalender: [4], ich: 1 }}
+        rechte={{ kalender: [4], ablaufKalender: [4], ich: 1 }}
         port={p}
         onClose={() => {}}
       />,
@@ -347,7 +354,7 @@ describe('ReiheUebertragenFenster', () => {
     render(
       <ReiheUebertragenFenster
         reihe={reihe}
-        rechte={{ kalender: [4], ich: 1 }}
+        rechte={{ kalender: [4], ablaufKalender: [4], ich: 1 }}
         port={p}
         onClose={() => {}}
       />,

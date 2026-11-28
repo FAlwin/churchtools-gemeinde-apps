@@ -36,6 +36,8 @@ export interface ReiheFensterEingabe {
   ich: { person: number } | null;
   /** Kalender mit „edit events“ (`null` = alle) – für „In Events übertragen“. */
   eventKalender: readonly number[] | null;
+  /** Kalender mit „edit agenda“ (`null` = alle) – für die Predigtserie in „In Events übertragen“. */
+  ablaufKalender: readonly number[] | null;
   /** Kalender, in denen die Person Termine **und** Events anlegen darf (`kalenderMitEvents`) – für „Event neu anlegen“. Stabil halten. */
   eventAnlegen: readonly number[];
 }
@@ -68,7 +70,16 @@ export interface ReiheFensterSteuerung {
  * (`themenreiheSpeichern`).
  */
 export function useReiheFenster(p: ReiheFensterEingabe): ReiheFensterSteuerung {
-  const { ortVon, bekannt, onFrisch, onGespeichert, ich, eventKalender, eventAnlegen } = p;
+  const {
+    ortVon,
+    bekannt,
+    onFrisch,
+    onGespeichert,
+    ich,
+    eventKalender,
+    ablaufKalender,
+    eventAnlegen,
+  } = p;
   const [fenster, setFenster] = useState<ReiheFensterArt | null>(null);
 
   const frisch = useCallback(
@@ -88,8 +99,8 @@ export function useReiheFenster(p: ReiheFensterEingabe): ReiheFensterSteuerung {
 
   // Stabil: das Fenster „In Events übertragen“ liest neu, sobald sich `rechte` ändert.
   const rechte = useMemo(
-    () => ({ kalender: eventKalender, ich: ich?.person ?? null }),
-    [eventKalender, ich],
+    () => ({ kalender: eventKalender, ablaufKalender, ich: ich?.person ?? null }),
+    [eventKalender, ablaufKalender, ich],
   );
 
   // Das Speichern liest das Fenster, das gerade offen ist – nicht das beim Rendern des Aufrufers.

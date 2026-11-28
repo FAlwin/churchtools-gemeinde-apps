@@ -17,10 +17,12 @@ import {
   reihenOrdnen,
   reiheUeberblick,
   reiheSchreibform,
+  serieVorschau,
   vorschau,
   zeileMitEvent,
   zeilenSortiert,
   type ReiheZeile,
+  type SerieLage,
   type Themenreihe,
 } from './themenreihe';
 
@@ -418,5 +420,123 @@ describe('reiheZeitraumText', () => {
     expect(z(reihe([zeile('a', '2027-01-13')]))).toBe('13. Jan 2027');
     expect(z(reihe([]))).toBe('ohne Datum');
     expect(z(reihe([zeile('a', '')]))).toBe('ohne Datum');
+  });
+});
+
+describe('Predigtserie: Datenmodell (Scheibe 4)', () => {
+  /** Eine alte, schon gespeicherte Reihe – ohne das Feld, so wie sie vor Scheibe 4 geschrieben wurde. */
+  const alt = (): Themenreihe => {
+    const { predigtserie: _weg, ...rest } = R;
+    return rest as unknown as Themenreihe;
+  };
+
+  it('neue Reihen starten mit „an“ – über die Erzeuger, ausdrücklich „aus“ geht auch', () => {
+    expect(
+      neueThemenreihe({ id: 'n', gruppe: 5, name: 'A', zeilen: [], von: 1, am: 'x' }),
+    ).toMatchObject({
+      predigtserie: true,
+    });
+    expect(
+      neueThemenreihe({
+        id: 'n',
+        gruppe: 5,
+        name: 'A',
+        predigtserie: false,
+        zeilen: [],
+        von: 1,
+        am: 'x',
+      }).predigtserie,
+    ).toBe(false);
+  });
+
+  it('eine alte Reihe ohne das Feld wird noch gelesen – und als „aus“ (nichts geschieht ungefragt in ChurchTools)', () => {
+    expect('predigtserie' in alt()).toBe(false);
+    expect(istThemenreihe(alt())).toBe(true);
+    expect(reiheLesen(alt()).predigtserie).toBe(false);
+    expect(reiheSchreibform(alt()).predigtserie).toBe(false);
+  });
+
+  it('das Feld ist nur „wahr/falsch/fehlt“: etwas anderes macht die Reihe nicht unlesbar, aber nie zu „an“', () => {
+    expect(istThemenreihe({ ...R, predigtserie: 'ja' })).toBe(false);
+    expect(reiheLesen({ ...R, predigtserie: 'true' } as unknown as Themenreihe).predigtserie).toBe(
+      false,
+    );
+    expect(reiheLesen({ ...R, predigtserie: true }).predigtserie).toBe(true);
+  });
+
+  it('die Fassung bleibt 1 – sonst verschwänden die neuen Werte für die bisherige Fassung', () => {
+    expect(R.fassung).toBe(1);
+  });
+
+  it('Rundlauf: was gespeichert und wieder gelesen wird, ist unverändert (das vergleicht `wertNachgelesen`)', () => {
+    for (const quelle of [R, alt(), { ...R, predigtserie: false }]) {
+      const soll = reiheSchreibform(quelle);
+      const gelesen = JSON.parse(JSON.stringify(soll)) as Themenreihe;
+      expect(JSON.stringify(gelesen)).toBe(JSON.stringify(soll));
+      // …und nochmal normalisiert ändert sich nichts (auch die Schlüsselreihenfolge nicht).
+      expect(JSON.stringify(reiheSchreibform(gelesen))).toBe(JSON.stringify(soll));
+    }
+  });
+});
+
+describe('serieVorschau (Scheibe 4)', () => {
+  const mitEvent = (extra: Partial<Themenreihe> = {}): Themenreihe => ({
+    ...reihe(
+      [zeile('a', '2027-01-13', { eventId: 10 }), zeile('b', '2027-01-20', { eventId: 10 })],
+      'Jona',
+    ),
+    ...extra,
+  });
+  const da = (serie: string | null, gesperrt = false): SerieLage => ({
+    ablauf: { art: 'da', serie, gesperrt },
+    darf: true,
+    kalenderId: 4,
+  });
+
+  it('alle Zustände: neu, aktuell, ersetzt, ohneAblauf, abgeschlossen, nichtGelesen (+ keinRecht, zuLang)', () => {
+    const r = mitEvent();
+    expect(serieVorschau(r, 0, da(null))).toEqual({ art: 'neu', name: 'Jona' });
+    expect(serieVorschau(r, 0, da('Jona'))).toEqual({ art: 'aktuell', name: 'Jona', alt: 'Jona' });
+    expect(serieVorschau(r, 0, da('Advent 2026'))).toEqual({
+      art: 'ersetzt',
+      name: 'Jona',
+      alt: 'Advent 2026',
+    });
+    expect(serieVorschau(r, 0, { ...da(null), ablauf: { art: 'keiner' } })?.art).toBe('ohneAblauf');
+    expect(serieVorschau(r, 0, da(null, true))?.art).toBe('abgeschlossen');
+    expect(serieVorschau(r, 0, { ...da(null), ablauf: { art: 'nichtGelesen' } })?.art).toBe(
+      'nichtGelesen',
+    );
+    expect(serieVorschau(r, 0, null)?.art).toBe('nichtGelesen');
+    expect(serieVorschau(r, 0, { ...da(null), darf: false })?.art).toBe('keinRecht');
+    expect(serieVorschau({ ...r, name: 'x'.repeat(101) }, 0, da(null))?.art).toBe('zuLang');
+  });
+
+  it('Häkchen aus: nie eine Vorschau – egal, was im Ablauf steht', () => {
+    const r = mitEvent({ predigtserie: false });
+    expect(serieVorschau(r, 0, da('Advent 2026'))).toBeNull();
+    expect(serieVorschau(r, 0, null)).toBeNull();
+  });
+
+  it('ohne Event, bei doppeltem Event (die Serie gehört dem Event, nicht der Zeile) und ohne Namen: keine Vorschau', () => {
+    const r = mitEvent();
+    expect(serieVorschau(r, 1, da(null))).toBeNull();
+    expect(serieVorschau(reihe([zeile('c', '2027-01-27')], 'Jona'), 0, da(null))).toBeNull();
+    expect(serieVorschau(mitEvent({ name: '   ' }), 0, da(null))).toBeNull();
+  });
+
+  it('der Name wird wie in ChurchTools gekürzt – Leerzeichen am Rand zählen nicht (aktuell, nicht ersetzt)', () => {
+    expect(serieVorschau(mitEvent({ name: '  Jona ' }), 0, da(' Jona'))?.art).toBe('aktuell');
+  });
+
+  it('Rangfolge: zu lang vor allem; ohne Recht vor „kein Ablauf“ und „abgeschlossen“', () => {
+    const r = mitEvent();
+    expect(
+      serieVorschau({ ...r, name: 'x'.repeat(101) }, 0, { ...da(null), darf: false })?.art,
+    ).toBe('zuLang');
+    expect(
+      serieVorschau(r, 0, { ablauf: { art: 'keiner' }, darf: false, kalenderId: 4 })?.art,
+    ).toBe('keinRecht');
+    expect(serieVorschau(r, 0, { ...da(null, true), darf: false })?.art).toBe('keinRecht');
   });
 });

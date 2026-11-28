@@ -41,8 +41,8 @@ describe('ListeTabelle', () => {
     );
     expect(zeilen).toEqual([
       [],
-      ['Zelt', '1', '150 €'],
-      ['Kocher', '2', '1.234,5 €'],
+      ['Zelt', '1', '150,00 €'],
+      ['Kocher', '2', '1.234,50 €'],
       ['Summe', '', summeText(INV, 1384.5)],
     ]);
   });

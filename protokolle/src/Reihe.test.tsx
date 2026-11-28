@@ -473,7 +473,7 @@ describe('ReiheUebertragenFenster: Predigtserie (Scheibe 4)', () => {
     zeigen(sReihe(), port);
     await knopf(4);
     expect(screen.getByText('1 Event hat noch keinen Ablauf')).toBeTruthy();
-    const wahl = (await screen.findByLabelText('Ablauf anlegen aus')) as HTMLSelectElement;
+    const wahl = await screen.findByLabelText<HTMLSelectElement>('Ablauf anlegen aus');
     expect(wahl.value).toBe('5001');
     expect([...wahl.options].map((o) => o.textContent)).toEqual([
       'Vorlage „Jugendabend“',
@@ -530,7 +530,7 @@ describe('ReiheUebertragenFenster: Predigtserie (Scheibe 4)', () => {
     const { port } = serienPort(undefined, async () => []);
     zeigen(sReihe(), port);
     await knopf(4);
-    const wahl = (await screen.findByLabelText('Ablauf anlegen aus')) as HTMLSelectElement;
+    const wahl = await screen.findByLabelText<HTMLSelectElement>('Ablauf anlegen aus');
     expect([...wahl.options].map((o) => o.textContent)).toEqual(['Keinen Ablauf anlegen']);
     fireEvent.click(await knopf(4));
     await screen.findByRole('button', { name: 'Fertig' });

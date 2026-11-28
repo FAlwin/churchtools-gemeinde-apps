@@ -430,7 +430,7 @@ describe('Reiter „Reihen“: Neue Reihe', () => {
 
 describe('Fenster „Reihe“: Name als Predigtserie setzen (Scheibe 4)', () => {
   const haken = () =>
-    screen.getByRole('checkbox', { name: /Name als Predigtserie setzen/ }) as HTMLInputElement;
+    screen.getByRole<HTMLInputElement>('checkbox', { name: /Name als Predigtserie setzen/ });
 
   it('eine neue Reihe hat das Häkchen an – und speichert es', async () => {
     gelesen({});
@@ -455,7 +455,7 @@ describe('Fenster „Reihe“: Name als Predigtserie setzen (Scheibe 4)', () => 
     fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
     await screen.findByDisplayValue('Jona');
     expect(haken().checked).toBe(false);
-    const speichern = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+    const speichern = screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
     expect(speichern.disabled).toBe(true);
     fireEvent.click(haken());
     expect(haken().checked).toBe(true);
@@ -473,7 +473,7 @@ describe('Fenster „Reihe“: Name als Predigtserie setzen (Scheibe 4)', () => 
     fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
     await screen.findByDisplayValue('Jona');
     expect(haken().checked).toBe(true);
-    const speichern = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+    const speichern = screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
     fireEvent.click(haken());
     expect(speichern.disabled).toBe(false);
     fireEvent.click(haken());

@@ -230,7 +230,7 @@ export function istWaehrung(einheit: string | undefined): boolean {
 }
 
 /** **Die EINE Regel für Zahlen einer Listen-Spalte:** deutsch; mit Währungseinheit immer „39,90“, sonst „39,9“ (E62). */
-export function spaltenZahlText(s: Pick<ListenSpalte, 'art' | 'einheit'>, n: number): string {
+export function spaltenZahlText(s: ListenSpalte, n: number): string {
   return s.art === 'zahl' && istWaehrung(s.einheit) ? geldZahlText(n) : zahlText(n);
 }
 

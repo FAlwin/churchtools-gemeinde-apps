@@ -2,11 +2,7 @@ import { useMemo, useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Etikett, type EtikettTon } from '@ui/bedienung/Etikett';
-import { leseEvent, speichereInfos } from '@ui/ct/terminInfosPort';
-import { browserSchreiber } from '@ui/ct/schreiber';
-import { browserSerieSetzen, browserVorlagen } from '@ui/ablauf/browserAblaufZugriff';
 import { useLaden } from '@ui/ct/useLaden';
-import { ablaufAnlegen } from '@shared/ct/ablaufAnlegen';
 import { startQuelle, vorlagenFuer } from '@shared/ct/ablaufVorschlaege';
 import { datumText } from '@shared/ct/datum';
 import {
@@ -30,19 +26,9 @@ import {
   type UebertragenPort,
 } from './reiheUebertragen';
 import { hervorgehoben } from './reiheHervorheben';
+import { BROWSER_PORT } from './reiheUebertragenPort';
 import felder from './Fensterfelder.module.scss';
 import styles from './ReiheUebertragenFenster.module.scss';
-
-const BROWSER_PORT: UebertragenPort = {
-  event: leseEvent,
-  speichern: speichereInfos,
-  agenda: (eventId) => browserSchreiber.agenda(eventId),
-  // Der gemeinsame Baustein (Musik-App, Dienstplaner): liest vorher und nachher nach, überschreibt nie einen vorhandenen.
-  ablaufAnlegen: (eventId, kalenderId, vorlageId) =>
-    ablaufAnlegen(browserSchreiber, eventId, kalenderId, { art: 'vorlage', vorlageId }),
-  serieSetzen: (eventId, text) => browserSerieSetzen(eventId, text),
-  vorlagen: browserVorlagen,
-};
 
 /** Das Etikett einer Zeile für ihre Predigtserie und, was daneben steht. */
 function serieAnzeige(

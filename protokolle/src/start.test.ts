@@ -77,6 +77,20 @@ describe('ladeStart', () => {
     expect((await ladeStart()).schreibbar).toEqual([]);
   });
 
+  it('Rechte an Events (Reihe): „edit events“ für die Infos, „edit agenda“ für den Ablauf – zwei getrennte Rechte', async () => {
+    daten.mockResolvedValue({
+      churchcore: {},
+      churchservice: { 'edit events': [4], 'edit agenda': [4, 9] },
+    });
+    const s = await ladeStart();
+    expect(s.eventsAendern).toEqual([4]);
+    expect(s.ablaufAendern).toEqual([4, 9]);
+    daten.mockResolvedValue({ churchcore: {}, churchservice: { 'edit agenda': true } });
+    expect((await ladeStart()).ablaufAendern).toBeNull();
+    daten.mockResolvedValue({ churchcore: {}, churchservice: { 'edit events': [4] } });
+    expect((await ladeStart()).ablaufAendern).toEqual([]);
+  });
+
   it('wirft, wenn die Kategorien nicht lesbar sind – keine leere Liste', async () => {
     kategorien.mockRejectedValue(new Error('502'));
     await expect(ladeStart()).rejects.toThrow('502');

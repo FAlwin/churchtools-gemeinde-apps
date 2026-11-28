@@ -1405,8 +1405,10 @@ function antwort(
     if (e.kalender !== 4 || a?.gesperrt)
       return {
         status: 403,
+        // `messageKey`: erst daran erkennt die Verbindung ein 403 von ChurchTools als „kein Recht“ (`istCtVerbot`).
         data: {
-          message: 'Dafür fehlt dir das Recht.',
+          messageKey: 'error.forbidden',
+          message: 'Forbidden',
           translatedMessage: 'Dafür fehlt dir das Recht.',
         },
       };

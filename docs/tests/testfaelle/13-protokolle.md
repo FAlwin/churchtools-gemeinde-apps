@@ -1412,3 +1412,28 @@ und nach einem Speicherversuch lässt sich die Gruppe nicht mehr wechseln.
 - **Historie:** 28.11.2026 (Entwurf `reihe-event-anlegen-s3-v1`, von Alwin abgenommen; Scheibe 3)
 
 </details>
+
+### TF-PROT-38 · Reihe: Predigtserie im Ablauf der Events setzen
+
+**Das brauchst du:** In der Test-Instanz eine Gruppe mit Protokollen, in der du **schreiben darfst**, und eine Reihe mit **vier Abenden mit Event** im Kalender, in dem du **Events und Abläufe bearbeiten** darfst: Event A **mit Ablauf, ohne Serie**; Event B **mit Ablauf und einer anderen Serie** (z. B. „Advent 2026“); Event C **ohne Ablauf**; Event D mit Ablauf, in ChurchTools **abgeschlossen**. Dazu mindestens eine Ablaufvorlage. Wenn möglich noch ein Event in einem Kalender, in dem du **keine Abläufe** bearbeiten darfst.
+
+**Das muss passieren:** „In Events übertragen“ setzt zusätzlich den Namen der Reihe als Predigtserie im Ablauf – nacheinander, nachgelesen, ohne je eine Serie zu entfernen oder einen abgeschlossenen Ablauf anzufassen.
+
+1. **Reihe → Bearbeiten**: Unter dem Namen steht das Häkchen **„Name als Predigtserie setzen“** mit der Zeile „„In Events übertragen“ trägt ihn im Ablauf jedes Events als Predigtserie ein.“ Bei einer **neuen** Reihe ist es **an**; bei einer **schon früher gespeicherten** Reihe ist es **aus** (und „Speichern“ ist erst aktiv, wenn du es umlegst).
+2. Häkchen **an**, **Speichern**, dann **In Events übertragen**: Unter jedem Event steht eine Zeile **„Predigtserie: „<Name>““** mit **neu** (A), **ersetzt „Advent 2026“** (B), bei D **„Ablauf abgeschlossen · Predigtserie wird nicht gesetzt“**; bei C steht **„Kein Ablauf · wird aus der Vorlage angelegt, dann Predigtserie“**. Oben steht **ein** Kasten **„1 Event hat noch keinen Ablauf“** mit **„Ablauf anlegen aus“** (die erste Vorlage ist gewählt) und **„Keinen Ablauf anlegen“**. Das Event im Kalender ohne Ablauf-Recht zeigt **„darfst du nicht“**.
+3. **„Keinen Ablauf anlegen“** wählen: C zeigt **„Kein Ablauf · Predigtserie wird nicht gesetzt“**; der Knopf zählt C trotzdem mit, wenn seine Infos etwas zu tun haben. Wieder auf die Vorlage zurück.
+4. **N Events übertragen**: Die Events werden **nacheinander** bearbeitet; am Ende steht **eine** Zeile wie **„1 Ablauf angelegt, 3 Predigtserien gesetzt, 4 Infos übertragen“**. In **ChurchTools** (Ablauf des Events öffnen): A, B und C tragen die Predigtserie, B nicht mehr „Advent 2026“; C hat einen Ablauf **aus der Vorlage**; **D unverändert** (abgeschlossen, Serie wie vorher); die **Punkte** der Abläufe sind überall unverändert.
+5. Nochmal **In Events übertragen**: A, B und C zeigen jetzt **„aktuell“** und stehen unter „Unverändert“; es gibt nichts zu übertragen.
+6. **Häkchen aus** (Reihe bearbeiten, speichern): **In Events übertragen** zeigt **keine** Zeile „Predigtserie“, keinen Kasten, und beim Übertragen wird **kein Ablauf angefasst** – die Serie in ChurchTools bleibt stehen (auch das Wegnehmen des Häkchens entfernt nichts).
+7. Eine Reihe mit einem **Namen über 100 Zeichen** und Häkchen an: die Zeile sagt **„zu lang“**, es wird keine Serie geschrieben (ChurchTools nähme sie nicht an).
+8. **Flugmodus** beim Tippen auf **N Events übertragen**: Betroffene Zeilen sagen **„nicht gesetzt, bitte noch einmal“** bzw. „nicht übertragen …“ – nichts wird gelöscht; **Neu lesen** zeigt den echten Stand. Ein Ablauf, der beim Anlegen unklar blieb, wird **nicht** ein zweites Mal angelegt.
+9. Hell und dunkel, PC und 375 px: Kasten und Zeilen laufen nicht über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/protokolle/themenreihe.ts`, `protokolle/src/reiheUebertragen.ts`, `protokolle/src/reiheUebertragenPort.ts`, `protokolle/src/ReiheUebertragenFenster.tsx`, `protokolle/src/ReiheFenster.tsx`, `protokolle/src/start.ts`, `protokolle/src/useReiheFenster.tsx`, `shared/ct/eventRechte.ts`, `ui/ablauf/browserAblaufZugriff.ts`, `protokolle/src/demo.ts`
+- **Automatisiert:** größtenteils – `protokolle/src/reiheUebertragen.test.ts` (Zustände, Reihenfolge Infos → Ablauf → Serie nacheinander, Nachlesen-Pflicht, abgeschlossen → kein PUT, 403/423/409, kein zweiter Anlege-Aufruf, nie `series: null`, Häkchen aus → kein Ablauf-Aufruf – gegen die echten `ablaufAnlegen`/`serieSetzen`), `protokolle/src/Reihe.test.tsx` (Zeilen, Kasten nur bei Events ohne Ablauf, „Keinen Ablauf anlegen“, ohne Vorlagen, Vorlagenfehler, Rechte), `protokolle/src/Reihen.test.tsx` (Häkchen im Fenster „Reihe“), `protokolle/src/themenreiheSchreiben.test.ts` (alte Reihe ohne Feld, Rundlauf), `shared/protokolle/themenreihe.test.ts`, `shared/ct/eventRechte.test.ts`, `protokolle/src/demoPredigtserie.test.ts`. Von Hand: echtes ChurchTools (Ablauf wirklich aus der Vorlage, Serie sichtbar im Ablauf).
+- **Historie:** 28.11.2026 (Entwurf `reihe-predigtserie-s4-v1`, von Alwin abgenommen; Scheibe 4; gemessen an Test-Instanz 28.11.2026, `probe-agenda-series.ts --nur-serie`)
+
+</details>

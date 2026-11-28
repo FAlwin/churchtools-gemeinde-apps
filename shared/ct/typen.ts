@@ -107,7 +107,10 @@ export interface CtAgenda {
    * **Setzen** (gemessen 27.11.2026 an Test-Termin 160, `probe-agenda-series.ts --serie-rumpf`): `PUT …/agenda` mit nur
    * `{ series }` genügt (200, ohne `calendarId`, ohne `items` – Punkte und Grenze bleiben). ChurchTools kürzt Leerzeichen
    * am Rand, `""` wird `null`, höchstens 100 Zeichen (101 → 400). Freitext – eine Liste vorhandener Serien gibt es nicht.
-   * Der Dienstplaner schreibt sie über `serieSetzen` (`schreibKern.ts`).
+   * **Nur die Serie schreiben, gemessen 28.11.2026** (Test-Instanz, `probe-agenda-series.ts --nur-serie`, für die Reihe der Protokolle):
+   * `PUT /events/{id}/agenda` mit NUR `{ series: "<Text>" }` → 200; die Serie ist gesetzt, Punkte, Grenze und Kalender bleiben unverändert;
+   * `{ series: null }` setzt sie zurück (die Protokolle schreiben das nie – ein leerer Reihenname wird vorher abgefangen). Ein PUT OHNE `series` lässt sie stehen.
+   * Der Dienstplaner und die Reihe der Protokolle (Name als Predigtserie, „In Events übertragen“) schreiben sie über `serieSetzen` (`schreibKern.ts`).
    */
   series?: string | null;
   /** In ChurchTools abgeschlossen (`…/agenda/lock`) – dann verweigert ChurchTools jedes Ändern. */

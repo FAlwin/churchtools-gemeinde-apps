@@ -77,6 +77,7 @@ const START: Start = {
   ressourcenVerwalten: [],
   eventsAnlegen: [],
   eventsAendern: [],
+  ablaufAendern: [],
   gruppentypenAnlegen: [],
   schreibbar: [],
   gruppen: [

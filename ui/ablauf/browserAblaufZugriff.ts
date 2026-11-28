@@ -16,6 +16,7 @@ import {
   vorlageLoeschen,
   vorlageUmbenennen,
 } from '@shared/ct/ablaufVorlagen';
+import { vorlagenAus } from '@shared/ct/ablaufAnlegen';
 import { vorlagenStandAusRohdaten } from '@shared/ct/ablaufVorlagenListe';
 import {
   ablaufUmsortieren,
@@ -29,6 +30,8 @@ import {
   type AblaufZiel,
 } from '@shared/ct/schreibKern';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
+import type { CtAblaufVorlage } from '@shared/ct/typen';
+import type { AblaufVorlage } from '@shared/types/index';
 
 /**
  * Die Aktionen für die Punkte eines Ablaufs – Termin (`number`) oder Ablaufvorlage (`{ vorlageId }`, E10-V3a): **eine**
@@ -70,6 +73,17 @@ export function terminAktionen(eventId: number, geschrieben: () => void): Ablauf
 /** Die Predigtserie eines Termins setzen oder entfernen – über den Kern (`serieSetzen`, nur `{ series }`). */
 export function browserSerieSetzen(eventId: number, serie: string | null): Promise<string | null> {
   return serieSetzen(browserSchreiber, eventId, serie);
+}
+
+/**
+ * Die Ablauf-Vorlagen für „Ablauf anlegen“, nach Namen sortiert (`vorlagenAus`). **Wirft, wenn keine Liste kommt** – eine
+ * fehlgeschlagene Abfrage ist nicht „keine Vorlagen“ (sonst legte `startQuelle` leere Abläufe an). Stand im Dienstplaner
+ * (`ladeVorlagen`), seit der Predigtserie der Protokolle hier für beide.
+ */
+export async function browserVorlagen(): Promise<AblaufVorlage[]> {
+  const roh = await ctDaten<unknown>('/agendatemplates');
+  if (!Array.isArray(roh)) throw new ApiError(502, 'ChurchTools hat die Vorlagen nicht geliefert.');
+  return vorlagenAus(roh as CtAblaufVorlage[]);
 }
 
 /** Die Liste samt Kalendern – frisch aus ChurchTools. */

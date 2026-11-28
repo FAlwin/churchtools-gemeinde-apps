@@ -121,6 +121,7 @@ export function App() {
             schreibbar: start.schreibbar,
             ich: { person: start.id, name: start.vorname },
             eventKalender: start.eventsAendern,
+            ablaufKalender: start.ablaufAendern,
             eventAnlegen,
           }
         : null,
@@ -181,6 +182,7 @@ export function App() {
             gruppen={start.gruppen}
             schreibbar={start.schreibbar}
             eventKalender={start.eventsAendern}
+            ablaufKalender={start.ablaufAendern}
             eventAnlegen={eventAnlegen}
           />
         )}

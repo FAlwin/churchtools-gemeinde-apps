@@ -40,6 +40,8 @@ const TOKEN = process.env.CHURCHTOOLS_TEST_LOGIN_TOKEN ?? '';
 const EVENT_ID = Number(process.env.TEST_EVENT_ID ?? '');
 const VORLAGE_ID = Number(process.env.TEST_VORLAGE_ID ?? '');
 const SCHREIBEN = process.argv.includes('--ja-ich-will');
+/** Nur die Serie schicken (ohne Punkte) – Protokolle-Reihe S4, 28.11.2026: Bleibt der Ablauf dabei unverändert? */
+const NUR_SERIE = process.argv.includes('--nur-serie');
 
 if (!BASE || !TOKEN) {
   console.error('✗ Kein Test-Zugang (.env.churchtools-test) – Abbruch.');
@@ -153,8 +155,47 @@ async function vorlageMessen(id: number): Promise<void> {
   }
 }
 
+/** Ablaufpunkte als Fingerabdruck – Nummer, Titel, Dauer, Notiz, Position. */
+function punkteAbdruck(a: Ablauf): string {
+  return JSON.stringify(a.items.map((i) => [i.id, i.title, i.duration ?? null, i.note ?? null]));
+}
+
+/**
+ * `--nur-serie`: `PUT …/agenda` mit NUR `{ series }` (Schritt 1) bzw. `{ calendarId, series }` (falls 1 abgelehnt) –
+ * danach müssen Punkte, Grenze und Kalender gleich sein. Zum Schluss die alte Serie auf demselben Weg zurück.
+ */
+async function nurSerieMessen(id: number): Promise<void> {
+  const a0 = await ablaufLesen(id);
+  console.log('0 vorher:        ', stand(a0), `· kalender=${a0.calendarId}`);
+  if (!SCHREIBEN) return;
+  const csrf = ((await ruf('GET', '/csrftoken')).json as { data?: string }).data ?? '';
+  const probe = `Probe-Serie ${new Date().toISOString().slice(11, 19)}`;
+  const vergleich = (a: Ablauf) =>
+    `punkte ${punkteAbdruck(a) === punkteAbdruck(a0) ? 'GLEICH' : 'ANDERS'} · grenze ${
+      a.eventStartPosition === a0.eventStartPosition ? 'gleich' : 'ANDERS'
+    } · kalender ${a.calendarId === a0.calendarId ? 'gleich' : 'ANDERS'}`;
+  let rumpf: Record<string, unknown> = { series: probe };
+  let r = await ruf('PUT', `/events/${id}/agenda`, csrf, rumpf);
+  console.log(`1 nur {series}:   PUT ${r.status}`, r.status >= 400 ? JSON.stringify(r.json) : '');
+  if (r.status >= 400) {
+    rumpf = { calendarId: a0.calendarId, series: probe };
+    r = await ruf('PUT', `/events/${id}/agenda`, csrf, rumpf);
+    console.log(
+      `1b {calendarId, series}: PUT ${r.status}`,
+      r.status >= 400 ? JSON.stringify(r.json) : '',
+    );
+  }
+  const a1 = await ablaufLesen(id);
+  console.log('                 ', stand(a1), '·', vergleich(a1));
+  const zurueck = { ...rumpf, series: a0.series ?? null };
+  r = await ruf('PUT', `/events/${id}/agenda`, csrf, zurueck);
+  const a2 = await ablaufLesen(id);
+  console.log(`2 zurück:         PUT ${r.status}`, stand(a2), '·', vergleich(a2));
+}
+
 async function main(): Promise<void> {
   if (VORLAGE_ID) return vorlageMessen(VORLAGE_ID);
+  if (NUR_SERIE && EVENT_ID) return nurSerieMessen(EVENT_ID);
   if (!EVENT_ID) return auflisten();
 
   const a0 = await ablaufLesen(EVENT_ID);

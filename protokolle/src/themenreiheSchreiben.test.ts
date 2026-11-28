@@ -113,3 +113,54 @@ describe('Reihe in „Mitarbeit“ ist kein To-Do', () => {
     expect(await ladeThemenreihen(ORT)).toEqual([]);
   });
 });
+
+describe('Predigtserie-Schalter in „Mitarbeit“ (Scheibe 4)', () => {
+  /** Macht aus dem gespeicherten Wert eine ALTE Reihe – ohne das Feld, wie vor Scheibe 4 geschrieben. */
+  const aufAltMachen = () => {
+    for (const w of werteVon(ct, KAT)) {
+      const { predigtserie: _weg, ...alt } = JSON.parse(w.value) as Record<string, unknown>;
+      w.value = JSON.stringify(alt);
+    }
+  };
+
+  it('neue Reihe: „an“ wird gespeichert und nachgelesen', async () => {
+    const r = await themenreiheSpeichern(ORT, reihe(), null, 1, AM);
+    expect(r.predigtserie).toBe(true);
+    expect(gespeichert()[0].predigtserie).toBe(true);
+  });
+
+  it('der Schalter lässt sich umlegen – und wird nicht still verworfen', async () => {
+    const erste = await themenreiheSpeichern(ORT, reihe(), null, 1, AM);
+    const aus = await themenreiheSpeichern(ORT, { ...erste, predigtserie: false }, erste, 1, AM);
+    expect(aus.predigtserie).toBe(false);
+    expect(gespeichert()[0].predigtserie).toBe(false);
+    const an = await themenreiheSpeichern(ORT, { ...aus, predigtserie: true }, aus, 1, AM);
+    expect(an.predigtserie).toBe(true);
+  });
+
+  it('eine alte gespeicherte Reihe ohne das Feld wird noch gelesen – als „aus“', async () => {
+    await themenreiheSpeichern(ORT, reihe(), null, 1, AM);
+    aufAltMachen();
+    expect('predigtserie' in (JSON.parse(werteVon(ct, KAT)[0].value) as object)).toBe(false);
+    const gelesen = await ladeThemenreihen(ORT);
+    expect(gelesen).toHaveLength(1);
+    expect(gelesen[0].predigtserie).toBe(false);
+  });
+
+  it('eine alte Reihe lässt sich bearbeiten und einschalten (kein „inzwischen geändert“)', async () => {
+    await themenreiheSpeichern(ORT, reihe(), null, 1, AM);
+    aufAltMachen();
+    const [alt] = await ladeThemenreihen(ORT);
+    const neu = await themenreiheSpeichern(ORT, { ...alt, predigtserie: true }, alt, 1, AM);
+    expect(neu.predigtserie).toBe(true);
+    expect(gespeichert()[0].predigtserie).toBe(true);
+  });
+
+  it('eine alte Reihe, ohne etwas zu ändern gespeichert, bleibt „aus“ – es schaltet sich nichts von selbst ein', async () => {
+    await themenreiheSpeichern(ORT, reihe('Jona', [neueZeile('a', '2027-01-13')]), null, 1, AM);
+    aufAltMachen();
+    const [alt] = await ladeThemenreihen(ORT);
+    const neu = await themenreiheSpeichern(ORT, { ...alt, name: 'Jona 2' }, alt, 1, AM);
+    expect(neu.predigtserie).toBe(false);
+  });
+});

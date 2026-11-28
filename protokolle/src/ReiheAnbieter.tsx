@@ -86,6 +86,7 @@ export function ReiheAnbieter({
     onGespeichert,
     ich: basis?.ich ?? null,
     eventKalender: basis ? basis.eventKalender : [],
+    ablaufKalender: basis ? basis.ablaufKalender : [],
     eventAnlegen: basis ? basis.eventAnlegen : KEINE,
   });
 

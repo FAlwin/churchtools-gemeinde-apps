@@ -80,6 +80,7 @@ export function ReiheFenster({
   // Der Stand beim Öffnen – damit das Speichern merkt, ob jemand dazwischen gespeichert hat.
   const [gesehen] = useState(reihe);
   const [name, setName] = useState(reihe.name);
+  const [predigtserie, setPredigtserie] = useState(reihe.predigtserie);
   const [zeilen, setZeilen] = useState<ReiheZeile[]>(reihe.zeilen);
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -99,7 +100,9 @@ export function ReiheFenster({
 
   const fehlt = reiheFehlt({ name, zeilen });
   const geaendert =
-    name !== gesehen.name || JSON.stringify(zeilen) !== JSON.stringify(gesehen.zeilen);
+    name !== gesehen.name ||
+    predigtserie !== gesehen.predigtserie ||
+    JSON.stringify(zeilen) !== JSON.stringify(gesehen.zeilen);
   const namen = useMemo(
     () => (Array.isArray(mitglieder) ? (mitglieder as readonly Person[]) : []),
     [mitglieder],
@@ -116,7 +119,14 @@ export function ReiheFenster({
     try {
       const r = await themenreiheSpeichern(
         ort,
-        { ...reihe, gruppe: gruppenwahl ? gruppenwahl.gewaehlt : reihe.gruppe, name, zeilen },
+        // `predigtserie` ausdrücklich: Die Ausbreitung von `reihe` trüge sonst den alten Wert und der Schalter ginge verloren.
+        {
+          ...reihe,
+          gruppe: gruppenwahl ? gruppenwahl.gewaehlt : reihe.gruppe,
+          name,
+          predigtserie,
+          zeilen,
+        },
         neu ? null : gesehen,
         ich.person,
         new Date().toISOString(),
@@ -193,6 +203,21 @@ export function ReiheFenster({
             disabled={laeuft}
             onChange={(e) => setName(e.target.value)}
           />
+        </label>
+        <label className={felder.schalter}>
+          <input
+            type="checkbox"
+            className={felder.haken}
+            checked={predigtserie}
+            disabled={laeuft}
+            onChange={(e) => setPredigtserie(e.target.checked)}
+          />
+          <span>
+            Name als Predigtserie setzen
+            <small>
+              „In Events übertragen“ trägt ihn im Ablauf jedes Events als Predigtserie ein.
+            </small>
+          </span>
         </label>
         <ul className={styles.zeilen} aria-label="Abende">
           {zeilen.map((z, i) => (

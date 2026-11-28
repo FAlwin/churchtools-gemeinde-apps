@@ -116,6 +116,10 @@ export function kalenderAus(roh: CtKalender[] | null | undefined): Kalender[] {
 export const ABLAUF_SCHON_DA =
   'Für diese Veranstaltung gibt es schon einen Ablauf. Die Liste wird neu geladen.';
 
+/** Meldung, wenn ChurchTools „angelegt“ meldet, beim Nachlesen aber keiner da ist (502) – auch für Aufrufer, die daran den Fall erkennen. */
+export const ABLAUF_NICHT_ANGELEGT =
+  'ChurchTools hat den Ablauf nicht angelegt. Bitte erneut versuchen.';
+
 /**
  * Legt den Ablauf an. Wirft 409, wenn es schon einen gibt, und 502, wenn ChurchTools „angelegt"
  * meldet, beim Nachlesen aber keiner da ist.
@@ -145,10 +149,7 @@ export async function ablaufAnlegen(
 
   // 3. Nachlesen: Erst ein Ablauf, den wir wieder lesen können, ist angelegt.
   if (!(await hatAblauf(schreiber, eventId))) {
-    throw schreiber.fehler(
-      502,
-      'ChurchTools hat den Ablauf nicht angelegt. Bitte erneut versuchen.',
-    );
+    throw schreiber.fehler(502, ABLAUF_NICHT_ANGELEGT);
   }
 }
 

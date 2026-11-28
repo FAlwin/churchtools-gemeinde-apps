@@ -73,6 +73,7 @@ export function Reihen({
   gruppen,
   schreibbar,
   eventKalender,
+  ablaufKalender,
   eventAnlegen,
 }: {
   modul: number;
@@ -81,6 +82,8 @@ export function Reihen({
   schreibbar: readonly number[];
   /** Kalender mit „edit events“ (`null` = alle) – für „In Events übertragen“. */
   eventKalender: readonly number[] | null;
+  /** Kalender mit „edit agenda“ (`null` = alle) – für die Predigtserie in „In Events übertragen“. */
+  ablaufKalender: readonly number[] | null;
   /** Kalender mit „Termine anlegen“ **und** „Events anlegen“ (`kalenderMitEvents`) – für „Event neu anlegen“. Stabil halten. */
   eventAnlegen: readonly number[];
 }) {
@@ -144,6 +147,7 @@ export function Reihen({
     onGespeichert,
     ich,
     eventKalender,
+    ablaufKalender,
     eventAnlegen,
   });
 

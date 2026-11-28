@@ -82,6 +82,7 @@ const zeigen = (
       gruppen={gruppen}
       schreibbar={schreibbar}
       eventKalender={[4]}
+      ablaufKalender={[4]}
       eventAnlegen={eventAnlegen}
     />,
   );
@@ -424,5 +425,62 @@ describe('Reiter „Reihen“: Neue Reihe', () => {
     const g = await fensterNeu();
     expect(gruppeFeld(g)!.value).toBe('11');
     expect(gruppeFeld(g)!.disabled).toBe(false);
+  });
+});
+
+describe('Fenster „Reihe“: Name als Predigtserie setzen (Scheibe 4)', () => {
+  const haken = () =>
+    screen.getByRole<HTMLInputElement>('checkbox', { name: /Name als Predigtserie setzen/ });
+
+  it('eine neue Reihe hat das Häkchen an – und speichert es', async () => {
+    gelesen({});
+    vi.mocked(Schreiben.themenreiheSpeichern).mockImplementation(async (_o, r) => r);
+    zeigen([JUGEND]);
+    await screen.findByText(/Noch keine Reihen/);
+    fireEvent.click(screen.getByRole('button', { name: 'Neue Reihe' }));
+    const f = within(await screen.findByRole('dialog', { name: 'Neue Reihe' }));
+    expect(haken().checked).toBe(true);
+    expect(f.getByText(/trägt ihn im Ablauf jedes Events als Predigtserie ein/)).toBeTruthy();
+    fireEvent.change(f.getByLabelText('Name der Reihe'), { target: { value: 'Neu' } });
+    fireEvent.click(f.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(Schreiben.themenreiheSpeichern).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(Schreiben.themenreiheSpeichern).mock.calls[0][1].predigtserie).toBe(true);
+  });
+
+  it('beim Bearbeiten zählt allein das Umlegen als Änderung – und der neue Wert wird geschrieben (nicht der alte)', async () => {
+    gelesen({ 11: [{ ...JONA, predigtserie: false }] });
+    vi.mocked(Schreiben.themenreiheSpeichern).mockImplementation(async (_o, r) => r);
+    zeigen([JUGEND]);
+    fireEvent.click(await screen.findByRole('button', { name: /Jona/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    await screen.findByDisplayValue('Jona');
+    expect(haken().checked).toBe(false);
+    const speichern = screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
+    expect(speichern.disabled).toBe(true);
+    fireEvent.click(haken());
+    expect(haken().checked).toBe(true);
+    expect(speichern.disabled).toBe(false);
+    fireEvent.click(speichern);
+    await waitFor(() => expect(Schreiben.themenreiheSpeichern).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(Schreiben.themenreiheSpeichern).mock.calls[0][1].predigtserie).toBe(true);
+  });
+
+  it('zurücklegen auf den alten Wert ist wieder „nichts geändert“; ausschalten wird geschrieben', async () => {
+    gelesen({ 11: [JONA] });
+    vi.mocked(Schreiben.themenreiheSpeichern).mockImplementation(async (_o, r) => r);
+    zeigen([JUGEND]);
+    fireEvent.click(await screen.findByRole('button', { name: /Jona/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    await screen.findByDisplayValue('Jona');
+    expect(haken().checked).toBe(true);
+    const speichern = screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
+    fireEvent.click(haken());
+    expect(speichern.disabled).toBe(false);
+    fireEvent.click(haken());
+    expect(speichern.disabled).toBe(true);
+    fireEvent.click(haken());
+    fireEvent.click(speichern);
+    await waitFor(() => expect(Schreiben.themenreiheSpeichern).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(Schreiben.themenreiheSpeichern).mock.calls[0][1].predigtserie).toBe(false);
   });
 });

@@ -44,11 +44,11 @@ export function ReiheAnbieter({
   // Gerade gespeichert und noch nicht neu gelesen – gilt über dem Gelesenen.
   const [lokal, setLokal] = useState<ReadonlyMap<string, Themenreihe>>(new Map());
 
-  // Gerade gelöscht – steht nie wieder in `reihen`, und das Fehlen löst kein erneutes Laden aus.
+  // Gerade gelöscht – steht nie wieder in `reihen`. Neu gelesen wird dafür nicht: `geladen` kennt die Reihe noch, `fehlend` bleibt leer.
   const [weg, setWeg] = useState<ReadonlySet<string>>(new Set());
 
   const [geladen, setGeladen] = useState<ReadonlyMap<string, Themenreihe> | null>(null);
-  const fehlend = ids.filter((id) => !weg.has(id) && !lokal.has(id) && !geladen?.has(id));
+  const fehlend = ids.filter((id) => !lokal.has(id) && !geladen?.has(id));
   const bedarf = fehlend.join(',');
   const laden = useLaden(
     async () => {

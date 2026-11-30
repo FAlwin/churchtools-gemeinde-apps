@@ -15,7 +15,13 @@ import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
 import { getLiedansicht, setLiedansicht, type Liedansicht } from '../utils/devicePrefs';
 import { liedStart, setLiedStart, type LiedStart } from '../utils/standardAnsicht';
-import { ABLAUF_ANZEIGEN, setAblaufAnzeige } from '../utils/eigenerAblauf';
+import {
+  ABLAUF_ANZEIGEN,
+  ABLAUF_SCHRIFTEN,
+  setAblaufAnzeige,
+  setAblaufKuerzel,
+} from '../utils/eigenerAblauf';
+import { useAblaufKuerzel } from '../hooks/useAblaufKuerzel';
 import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './Settings.module.scss';
 import { funktionen } from '../services/funktionen';
@@ -91,6 +97,7 @@ export function Settings({
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
   const [start, setStartState] = useState(liedStart);
   const eigenerAblauf = useEigenerAblauf();
+  const kuerzel = useAblaufKuerzel();
   function waehleStart(s: LiedStart) {
     setStartState(s);
     setLiedStart(s);
@@ -197,6 +204,20 @@ export function Settings({
             Für Lieder mit eigenem Ablauf: „Mit Ablaufhinweis“ zeigt oben „Ablauf: …“, die Teile
             bleiben wie im Text. „Wie gesungen“ stellt die Teile in diese Reihenfolge,
             Wiederholungen ausgeschrieben. Gilt auf allen deinen Geräten.
+          </p>
+          {/* #1221: Schreibweise des Ablaufs im Kopf – persönlich, auf allen Geräten. */}
+          <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
+            <span className={styles.setLabel}>Ablauf schreiben</span>
+            <Segment
+              className={styles.themeSeg}
+              value={kuerzel ? 'kuerzel' : 'aus'}
+              ariaLabel="Ablauf schreiben"
+              options={ABLAUF_SCHRIFTEN}
+              onChange={(v) => setAblaufKuerzel(v === 'kuerzel')}
+            />
+          </div>
+          <p className={styles.installHint}>
+            „Kürzel“ schreibt den Ablauf oben kurz: V · C · V · C² (C² = zweimal Chorus).
           </p>
         </div>
       </div>

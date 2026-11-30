@@ -176,6 +176,18 @@ describe('Einstellungen – Liedansicht (#551)', () => {
     expect(localStorage.getItem('worship:liedansicht')).toBe('scrollen');
   });
 
+  it('#1221: „Ablauf schreiben“ steht auf „Ausgeschrieben“ und schaltet auf Kürzel', async () => {
+    const { ablaufKuerzel, setAblaufKuerzel } = await import('../utils/eigenerAblauf');
+    setAblaufKuerzel(false);
+    zeige();
+    const gruppe = screen.getByRole('group', { name: 'Ablauf schreiben' });
+    expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Ausgeschrieben');
+    fireEvent.click(screen.getByRole('button', { name: 'Kürzel' }));
+    expect(ablaufKuerzel()).toBe(true);
+    expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Kürzel');
+    setAblaufKuerzel(false);
+  });
+
   it('#1216: „Eigener Ablauf“ steht auf „Wie im Text“ und wählt jede der drei Stufen', async () => {
     const { ablaufAnzeige, setAblaufAnzeige } = await import('../utils/eigenerAblauf');
     setAblaufAnzeige('text');

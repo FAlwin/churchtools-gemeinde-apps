@@ -116,6 +116,8 @@ export const SETTINGS_BASES = [
   'start',
   // #1216: „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen) – Konto-Einstellung `worship_ablauf_0`.
   'ablauf',
+  // #1221: Ablauf im Kopf als Kürzel (`worship_kuerzel_0`, Konto-Einstellung).
+  'kuerzel',
 ] as const;
 
 /**

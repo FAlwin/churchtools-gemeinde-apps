@@ -4,7 +4,7 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { loadSongPdfOpts } from './songPdfOpts';
 import { DEFAULT_SETTINGS, type SongSettings } from './chartSettings';
 import type { SetlistSong } from '@shared/types/index';
-import { setAblaufAnzeige } from './eigenerAblauf';
+import { setAblaufAnzeige, setAblaufKuerzel } from './eigenerAblauf';
 import { generateChordPdf } from '@ui/lied/chordPdf';
 import { vi } from 'vitest';
 import { jsPDF } from 'jspdf';
@@ -218,7 +218,7 @@ describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
   it('Vorgabe „Wie im Text“: wie im Text ohne Kopfzeile', () => {
     expect(pdfOptionsForSong(FLOW, settings()).eigenerAblauf).toBe('text');
     for (const t of beideWege()) {
-      expect(t.some((x) => x.startsWith('Ablauf:'))).toBe(false);
+      expect(t.some((x) => x === 'Ablauf')).toBe(false);
       expect(teile(t)).toEqual(['VERS', 'CHORUS']);
     }
   });
@@ -226,15 +226,28 @@ describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
   it('„Mit Ablaufhinweis“: Kopfzeile, die Teile aber einmal wie im Text', () => {
     setAblaufAnzeige('hinweis');
     for (const t of beideWege()) {
-      expect(t).toContain('Ablauf: Chorus – Vers – Chorus');
+      expect(t).toEqual(expect.arrayContaining(['Ablauf', '  Chorus – Vers – Chorus']));
       expect(teile(t)).toEqual(['VERS', 'CHORUS']);
     }
+  });
+
+  it('#1221 Kürzel: beide Wege tragen die persönliche Wahl bis aufs Blatt', () => {
+    setAblaufAnzeige('hinweis');
+    expect(pdfOptionsForSong(FLOW, settings()).ablaufKuerzel).toBe(false);
+    setAblaufKuerzel(true);
+    for (const t of beideWege()) {
+      expect(t).toContain('Ablauf');
+      expect(t.some((x) => x.includes('Chorus – Vers'))).toBe(false);
+      expect(t).toEqual(expect.arrayContaining(['C', 'V']));
+    }
+    expect(loadSongPdfOpts(FLOW).ablaufKuerzel).toBe(true);
+    setAblaufKuerzel(false);
   });
 
   it('„Wie gesungen“: Kopfzeile und Teile in Ablauf-Reihenfolge, Wiederholung ausgeschrieben', () => {
     setAblaufAnzeige('gesungen');
     for (const t of beideWege()) {
-      expect(t).toContain('Ablauf: Chorus – Vers – Chorus');
+      expect(t).toEqual(expect.arrayContaining(['Ablauf', '  Chorus – Vers – Chorus']));
       expect(teile(t)).toEqual(['CHORUS', 'VERS', 'CHORUS']);
     }
   });

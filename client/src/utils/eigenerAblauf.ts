@@ -45,6 +45,25 @@ export const ABLAUF_ANZEIGEN: { value: AblaufAnzeige; label: string }[] = [
   { value: 'gesungen', label: 'Wie gesungen' },
 ];
 
+/**
+ * **Ablauf im Kopf als Kürzel** (#1221): „Ausgeschrieben“ (Vorgabe, nichts gespeichert) oder „Kürzel“ (V · C · C²).
+ * Persönlich wie „Eigener Ablauf“, gespeichert als `worship_kuerzel_0`; gelesen fürs Blatt NUR in `pdfOptionsForSong`.
+ */
+export function ablaufKuerzel(): boolean {
+  return lsSong('kuerzel', KONTO_ID) === 'an';
+}
+
+export function setAblaufKuerzel(an: boolean): void {
+  setLsSong('kuerzel', KONTO_ID, an ? 'an' : null);
+  for (const h of hoerer) h();
+}
+
+/** Die Auswahl in Einstellungen – Werte als Text, weil `Segment` Texte wählt. */
+export const ABLAUF_SCHRIFTEN: { value: 'aus' | 'kuerzel'; label: string }[] = [
+  { value: 'aus', label: 'Ausgeschrieben' },
+  { value: 'kuerzel', label: 'Kürzel' },
+];
+
 /** Für `useSyncExternalStore`: Wer das Blatt baut, baut nach dem Umschalten neu (`useEigenerAblauf`). */
 export function eigenerAblaufAbonnieren(h: () => void): () => void {
   hoerer.add(h);

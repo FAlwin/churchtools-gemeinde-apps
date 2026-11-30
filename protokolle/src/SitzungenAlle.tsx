@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
 import { FilterKnopf } from '@ui/bedienung/FilterKnopf';
+import { gruppenAbschnitt } from '@ui/bedienung/filterAbschnitt';
 import { HinzufuegenMenue, type Option } from '@ui/bedienung/OptionWaehlen';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
@@ -91,12 +92,11 @@ export function SitzungenAlle({
           {titelWahl}
           <FilterKnopf
             abschnitte={[
-              {
-                titel: 'Gruppen',
-                optionen: gruppen.map((g) => ({ wert: String(g.id), text: g.name })),
+              gruppenAbschnitt(
+                gruppen.map((g) => ({ wert: String(g.id), text: g.name })),
                 aus,
-                onAus: (x) => setzen({ sitzungenAus: x }),
-              },
+                (x) => setzen({ sitzungenAus: x }),
+              ),
             ]}
           />
         </div>

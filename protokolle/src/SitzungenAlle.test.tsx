@@ -291,6 +291,28 @@ describe('Filter „Gruppen“', () => {
     expect(screen.queryByText('Jugendtreff September')).toBeNull();
   });
 
+  it('„Keine“ blendet alle Gruppen aus, danach eine anhaken; „Alle“ zeigt wieder alle (30.11.2026)', async () => {
+    render(<Sitzungen ich={ICH} modul={24} gruppen={GRUPPEN} />);
+    const dialog = await filterOeffnen();
+    fireEvent.click(dialog.getByRole('button', { name: 'Keine' }));
+    expect(screen.getAllByText('Der Filter blendet alle Gruppen aus.')).toHaveLength(2);
+    expect(dialog.getByRole('checkbox', { name: 'Jugendleitung' })).toHaveProperty(
+      'checked',
+      false,
+    );
+
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Jugendleitung' }));
+    expect(zeilen('Kommend')).toEqual(['Jugendtreff']);
+    const gemerkt = JSON.parse(localStorage.getItem(merkSchluessel(1))!) as {
+      felder: Record<string, { w: unknown }>;
+    };
+    expect(gemerkt.felder.sitzungenAus.w).toEqual(['11']);
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Alle' }));
+    expect(zeilen('Kommend')).toEqual(['Jahresplanung', 'Jugendtreff', 'Klausur Leitung']);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
+  });
+
   it('der Filter einer anderen Person gilt nicht', async () => {
     localStorage.setItem(
       merkSchluessel(2),

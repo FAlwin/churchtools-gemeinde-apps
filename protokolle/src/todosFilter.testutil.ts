@@ -26,4 +26,7 @@ export const ordneNach = (name: 'Dringlichkeit' | 'Bis-Datum' | 'Alphabetisch' |
 
 /** Die Kurzwege unter „Zuständig“: „Alle“ räumt den Filter, „Nur meine“ blendet Andere und „Noch niemand“ aus. */
 export const zustaendigKurz = (name: 'Alle' | 'Nur meine') =>
-  fireEvent.click(offenesFilter().getByRole('button', { name }));
+  // Im Abschnitt „Zuständig“ – auch „Gruppen“ hat ein „Alle“ (30.11.2026).
+  fireEvent.click(
+    within(offenesFilter().getByRole('group', { name: 'Zuständig' })).getByRole('button', { name }),
+  );

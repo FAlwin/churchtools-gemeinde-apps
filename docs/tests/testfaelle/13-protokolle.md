@@ -25,7 +25,7 @@ nach dem Neuladen.
    ändert sich und bleibt nach dem Neuladen.
 8. Am iPhone die Werkzeugzeile ansehen: links **Liste ⌄** (blau hinterlegt), rechts das **Filter**-Symbol und das grüne **+**, alles mit
    Rahmen in einer Zeile; kein Wort ist abgeschnitten. Das Filter-Fenster antippen: Es steht ganz im Bild (nicht abgeschnitten) und enthält
-   „Spalten nach“, „Reihenfolge“, „Zuständig“ (mit **Alle** und **Nur meine**) und „Gruppen“. Nach „Manuell“ steht keine Zahl am Filter – nur
+   „Spalten nach“, „Reihenfolge“, „Zuständig“ (mit **Alle** und **Nur meine**) und „Gruppen“ (mit **Alle** und **Keine**: „Keine“ blendet alle Gruppen aus, eine anhaken zeigt nur sie, „Alle“ zeigt wieder alle). Nach „Manuell“ steht keine Zahl am Filter – nur
    ausgeblendete To-Dos zählen.
 
 <details><summary>Technisches</summary>
@@ -1293,7 +1293,7 @@ merkt sich das – auf jedem Gerät.
 2. Eine Zeile antippen: Die Seite wechselt in diese Gruppe und öffnet die Sitzung (Protokoll zum Lesen, Entwurf im Editor, wenn du schreiben darfst). **Zurück**
    führt in die Liste dieser Gruppe – dort steht **kein** Gruppen-Schild und kein Filter.
 3. Über die Überschrift wieder **Alle Gruppen** wählen. **Filter** öffnen, bei einer Gruppe das Häkchen entfernen: Ihre Zeilen verschwinden aus **beiden** Karten, am
-   Filter steht eine **1**. Alle Häkchen entfernen: Beide Karten sagen „Der Filter blendet alle Gruppen aus.“
+   Filter steht eine **1**. Unter den Gruppen **Keine** antippen: Beide Karten sagen „Der Filter blendet alle Gruppen aus.“ Eine Gruppe anhaken: nur ihre Zeilen stehen da. **Alle** antippen: alle Gruppen sind wieder da, am Filter keine Zahl.
 4. „Weitere Protokolle zeigen“ antippen (nur bei mehr als 8): Alle Protokolle stehen da, der Knopf ist weg.
 5. **Neu ⌄** öffnen: Es gibt nur **Neues Protokoll** (kein Nachtragen, keine Sitzung festlegen, kein Vorschlagen). Im Fenster stehen nur Gruppen, in denen du
    schreiben darfst; nach **Anlegen** öffnet sich der Editor in der gewählten Gruppe. Ohne Schreibrecht in irgendeiner Gruppe gibt es den Knopf nicht.

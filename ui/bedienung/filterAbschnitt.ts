@@ -70,6 +70,29 @@ export function eineWahl(
 }
 
 /**
+ * **Kurzwege „Alle | Keine“** für einen Abschnitt mit Häkchen (Gruppen-Filter in Protokolle, Alwin 30.11.2026): „Alle“
+ * blendet alles ein, „Keine“ alles aus – danach hakt man an, was man sehen will. Über dieselbe Liste `aus` wie die Häkchen.
+ */
+export function alleKeine(
+  optionen: readonly FilterOption[],
+  onAus: (aus: string[]) => void,
+): NonNullable<FilterAbschnitt['kurz']> {
+  return [
+    { text: 'Alle', onClick: () => onAus([]) },
+    { text: 'Keine', onClick: () => onAus(optionen.map((o) => o.wert)) },
+  ];
+}
+
+/** Der Abschnitt „Gruppen“ mit Häkchen je Gruppe und den Kurzwegen „Alle | Keine“ (To-Dos und Sitzungen in Protokolle). */
+export function gruppenAbschnitt(
+  optionen: FilterOption[],
+  aus: string[],
+  onAus: (aus: string[]) => void,
+): FilterAbschnitt {
+  return { titel: 'Gruppen', optionen, aus, onAus, kurz: alleKeine(optionen, onAus) };
+}
+
+/**
  * Hat der Abschnitt etwas zu wählen? Eine Möglichkeit allein nur, wenn sie ein Zusatz-Häkchen trägt. Auch für
  * Aufrufer, die um den Knopf etwas legen (Einführungs-Ziel) – der Knopf selbst fehlt ohne Wahl.
  */

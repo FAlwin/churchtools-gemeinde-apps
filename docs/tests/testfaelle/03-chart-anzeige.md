@@ -734,7 +734,7 @@ vor dem Update.
 
 **Das muss passieren:** Oben auf jedem Liedblatt liegt ein helles Band mit feinem Rand: Titel, darunter EINE ruhige
 Zeile „Autor · Tonart E · Takt 4/4 · 72 BPM“ (Autor grau, Werte fett), bei eigenem Ablauf darunter „Ablauf“ in Blau. Der Liedtext beginnt **genau dort
-wie vorher** – die alten Anmerkungen sitzen unverändert auf ihren Zeilen. Unter **Einstellungen › Ablauf schreiben**
+wie vorher** – die alten Anmerkungen sitzen unverändert auf ihren Zeilen. Unter **Einstellungen › Ablauf darstellen**
 wählt man „Kürzel“: oben steht dann z. B. „Ablauf V · C · V · C²“ (C² = zweimal Chorus), unbekannte Teilnamen bleiben
 ausgeschrieben.
 
@@ -742,7 +742,8 @@ ausgeschrieben.
    Ein sehr langer Autorname wird mit „…“ gekürzt, Tonart und Takt bleiben ganz.
 2. Lied mit eigenem Ablauf, **Eigener Ablauf › Mit Ablaufhinweis** → im Band „Ablauf Vers – Chorus …“ mit etwas Luft
    über und unter der Infozeile.
-3. **Ablauf schreiben › Kürzel** → sofort „Ablauf V · C · …“, Wiederholungen hochgestellt. Der Liedtext bleibt stehen.
+3. **Ablauf darstellen › Kürzel** → sofort „Ablauf V · C · …“, Wiederholungen hochgestellt. **› Groß** → dieselben
+   Kürzel deutlich größer, sie berühren weder die Infozeile darüber noch den ersten Teil. Der Liedtext bleibt stehen.
 4. Mit Logo der Gemeinde: Das Logo steht rechts neben dem Band, nicht darin.
 5. „Als PDF teilen“ und Termin „Teilen“ → beide PDFs haben das Band; einmal ausdrucken: Band und Infozeile sind auch
    schwarz-weiß zu erkennen.
@@ -751,10 +752,10 @@ ausgeschrieben.
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `ui/lied/chordPdf.ts`, `shared/lieder/ablaufKuerzel.ts`, `client/src/utils/eigenerAblauf.ts`, `client/src/hooks/useAblaufKuerzel.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/pages/Settings.tsx`, `client/src/components/SongMenu.tsx`
+- **Betrifft:** `ui/lied/chordPdf.ts`, `shared/lieder/ablaufKuerzel.ts`, `client/src/utils/eigenerAblauf.ts`, `client/src/hooks/useAblaufSchrift.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/pages/Settings.tsx`, `client/src/components/SongMenu.tsx`
 - **Automatisiert:** weitgehend – `kopfHoehe.test.ts` (Momentaufnahme der Textpositionen vom alten Kopf, Kürzel = gleiche
-  Lage auch bei umbrechendem Ablauf, Band im Rand und über dem ersten Teil), `ablaufKuerzel.test.ts` (Verzeichnis,
-  Zusammenfassen), `chordPdf.test.ts` (Kürzel-Zeile, hochgestellt), `chartPdfOptions.test.ts` (beide Wege),
+  Lage, Groß ebenso, auch bei umbrechendem Ablauf, Band im Rand und über dem ersten Teil), `ablaufKuerzel.test.ts` (Verzeichnis,
+  Zusammenfassen), `chordPdf.test.ts` (Kürzel-Zeile, hochgestellt, Groß größer), `chartPdfOptions.test.ts` (beide Wege),
   `useChartStream.test.ts` (Neubau), `eigenerAblauf.test.ts` (Konto-Schlüssel), `Settings.test.tsx`. Von Hand bleiben
   der Ausdruck und der Blick, ob alte Anmerkungen wirklich sitzen
 - **Historie:** #1221 (Alwin 30.11.2026: Kopfband CT-1, gleiche Höhe wie bisher, Schreibweise persönlich; Vorbilder

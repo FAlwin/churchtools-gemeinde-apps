@@ -282,7 +282,7 @@ describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
   });
 
   it('#1221 Kürzel: „Ablauf“ und dann I · V1 · C · V2 · C statt der ausgeschriebenen Namen', () => {
-    const texte = geschrieben(FLOW, { ...AN, ablaufKuerzel: true });
+    const texte = geschrieben(FLOW, { ...AN, ablaufSchrift: 'kuerzel' });
     expect(texte).toContain('Ablauf');
     const i = texte.indexOf('Ablauf');
     expect(texte.slice(i + 1, i + 10).filter((t) => t !== ' · ')).toEqual([
@@ -299,9 +299,30 @@ describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
     const lied = song({
       chordpro: '{flow: Vers, Chorus, Chorus}\n{comment: Vers}\na\n{comment: Chorus}\nb',
     });
-    const texte = geschrieben(lied, { eigenerAblauf: 'hinweis', ablaufKuerzel: true });
+    const texte = geschrieben(lied, { eigenerAblauf: 'hinweis', ablaufSchrift: 'kuerzel' });
     const i = texte.indexOf('Ablauf');
     expect(texte.slice(i + 1, i + 5)).toEqual(['V', ' · ', 'C', '2']);
+  });
+
+  it('#1221 Groß: dieselben Kürzel wie „Kürzel“, nur in größerer Schrift', () => {
+    const groessen = (schrift: 'kuerzel' | 'gross') => {
+      const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const bei: Record<string, number> = {};
+      const echt = d.text.bind(d);
+      vi.spyOn(d, 'text').mockImplementation(((t: string | string[], ...rest: unknown[]) => {
+        // Nur das erste Vorkommen – die Kürzelzeile im Kopf; „C“ steht später auch als Akkord im Lied.
+        if ((t === 'V' || t === 'C') && !(t in bei)) bei[t] = d.getFontSize();
+        return (echt as (...a: unknown[]) => jsPDF)(t, ...rest);
+      }) as typeof d.text);
+      generateChordPdf(FLOW, { ...AN, ablaufSchrift: schrift }, d);
+      return bei;
+    };
+    const k = groessen('kuerzel');
+    const g = groessen('gross');
+    expect(g.C).toBeGreaterThan(k.C * 1.2);
+    expect(geschrieben(FLOW, { ...AN, ablaufSchrift: 'gross' })).toEqual(
+      geschrieben(FLOW, { ...AN, ablaufSchrift: 'kuerzel' }),
+    );
   });
 
   it('#1216: ein vertippter Flow (kein Name passt) gibt auch mit Hinweis keinen Wegweiser', () => {

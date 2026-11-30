@@ -735,8 +735,8 @@ client`, Kürzel `VITE_KEY`) baut die App als ChurchTools-Erweiterung unter `/cc
     `pdfOptionsForSong` aus der persönlichen Auswahl `utils/eigenerAblauf.ts` („Eigener Ablauf“, `worship_ablauf_0`,
     Konto-Einstellung wie „Lieder öffnen mit“; gespeichert `hinweis`/`an` – `an` vom früheren Schalter = gesungen;
     `useChartStream` baut beim Umschalten neu); die Editor-Vorschau setzt `gesungen`. **Kopfband (#1221):** Titel,
-    eine Infozeile (Autor · Tonart · Takt · Tempo) und Ablauf auf hellem Band im CT-Stil (Farben wie `ui/design/_farben.scss`), Ablauf wahlweise als
-    Kürzel (`ablaufKuerzel`, `shared/lieder/ablaufKuerzel.ts`, `worship_kuerzel_0`). **Zeilenvorschübe des Kopfs NIE
+    eine Infozeile (Autor · Tonart · Takt · Tempo) und Ablauf auf hellem Band im CT-Stil (Farben wie `ui/design/_farben.scss`), Ablauf „Dezent / Kürzel /
+    Groß“ (`ablaufSchrift`, Regel `shared/lieder/ablaufKuerzel.ts`, `worship_kuerzel_0`: `an` = Kürzel, `gross`). **Zeilenvorschübe des Kopfs NIE
     ändern** – der Text muss dort beginnen wie bisher, sonst verrutschen alle Anmerkungen (`kopfHoehe.test.ts`,
     Momentaufnahme vom alten Kopf; nicht neu schreiben). Am Blatt: Lied-Menü › Bearbeiten › Ablauf
     (`AblaufFenster`, `flowSetzen` auf den gespeicherten Versionstext, Schreiben über `versionSchreiben` aus

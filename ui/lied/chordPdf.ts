@@ -39,9 +39,15 @@ export interface ChordPdfOptions {
    * Die App setzt es nur in `pdfOptionsForSong` (persönliche Auswahl), der Lied-Editor in seiner Vorschau `gesungen`.
    */
   eigenerAblauf?: AblaufAnzeige;
-  /** Den Ablauf im Kopf als Kürzel schreiben (V · C · C², #1221) statt ausgeschrieben – persönliche Wahl. */
-  ablaufKuerzel?: boolean;
+  /**
+   * Wie der Ablauf im Kopf geschrieben wird (#1221, persönliche Wahl): `dezent` (Vorgabe) ausgeschrieben, `kuerzel`
+   * V · C · C², `gross` dieselben Kürzel größer. Keine Stufe verschiebt den Liedtext.
+   */
+  ablaufSchrift?: AblaufSchrift;
 }
+
+/** Die drei Stufen von `ChordPdfOptions.ablaufSchrift` (#1221). */
+export type AblaufSchrift = 'dezent' | 'kuerzel' | 'gross';
 
 /** Die drei Stufen von `ChordPdfOptions.eigenerAblauf` (#1216). */
 export type AblaufAnzeige = 'text' | 'hinweis' | 'gesungen';
@@ -70,6 +76,8 @@ const KOPF_GRUND: [number, number, number] = [248, 250, 252]; // slate-50 (`--se
 const KOPF_RAND: [number, number, number] = [226, 232, 240]; // slate-200 (`--border`)
 const KOPF_GEDAEMPFT: [number, number, number] = [69, 85, 108]; // slate-600 (`--text2`) – Autor
 const KOPF_BLAU: [number, number, number] = [21, 93, 252]; // blue-600 (`--blue`)
+/** „Groß“: Kürzel so viel größer als die Kopfzeile (passt noch in den vorhandenen Platz). */
+const GROSS_FAKTOR = 1.3;
 /** Innenabstand des Bands links, rechts, oben (liegt im Seitenrand). */
 const KOPF_POLSTER = 3;
 /** Innenabstand unten – kleiner als `KOPF_ABSTAND`, damit bis zum ersten Teil Luft bleibt. */
@@ -127,7 +135,7 @@ export function generateChordPdf(
     logo,
     rolle = false,
     eigenerAblauf = 'text',
-    ablaufKuerzel = false,
+    ablaufSchrift = 'dezent',
   } = opts;
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
   const cols = rolle ? 1 : gewaehlteSpalten;
@@ -266,7 +274,7 @@ export function generateChordPdf(
       d.setFontSize(subPt);
       const zeilen = d.splitTextToSize(ablaufText, kopfRechts - MARGIN) as string[];
       if (zeichnen) {
-        if (ablaufKuerzel) kuerzelZeile(ky);
+        if (ablaufSchrift !== 'dezent') kuerzelZeile(ky, ablaufSchrift === 'gross');
         else
           zeilen.forEach((z, n) => {
             const grund = ky + subH + n * (subH + 1);
@@ -321,30 +329,64 @@ export function generateChordPdf(
     });
   }
 
-  /** Die Kürzel-Zeile (#1221): „Ablauf“ in Blau, dann V · C · V · C², Wiederholungen hochgestellt. */
-  function kuerzelZeile(oben: number) {
-    const grund = oben + subH;
+  /**
+   * Die Kürzel-Zeile (#1221): „Ablauf“ in Blau, dann V · C · V · C², Wiederholungen hochgestellt. Bei „Groß“ (Alwin
+   * 30.11.2026: „Groß passt sich ein“) ~1,3-fach – aber NUR im Platz, den der Kopf ohnehin hat: die Grundlinie rückt
+   * etwas tiefer, der Vorschub bleibt der von „Dezent“ (`kopfHoehe.test.ts`). Was zu breit ist, wird kleiner gesetzt.
+   */
+  function kuerzelZeile(oben: number, gross: boolean) {
+    const eintraege = ablaufKuerzelVon(flow);
+    const wortBreite = (() => {
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(subPt);
+      return d.getTextWidth(`${ABLAUF_WORT}  `);
+    })();
+    const breiteBei = (pt: number) => {
+      let w = 0;
+      eintraege.forEach((e, n) => {
+        d.setFont('helvetica', 'bold');
+        d.setFontSize(pt);
+        w += d.getTextWidth(e.text);
+        if (e.mal > 1) {
+          d.setFontSize(pt * 0.65);
+          w += d.getTextWidth(String(e.mal)) + 0.4;
+        }
+        if (n < eintraege.length - 1) {
+          d.setFont('helvetica', 'normal');
+          d.setFontSize(pt);
+          w += d.getTextWidth(' · ');
+        }
+      });
+      return w;
+    };
+    const platz = kopfRechts - MARGIN - wortBreite;
+    let pt = gross ? subPt * GROSS_FAKTOR : subPt;
+    const w = breiteBei(pt);
+    if (w > platz) pt = Math.max(subPt * 0.6, (pt * platz) / w);
+    const h = pt * PT_TO_MM;
+    // Grundlinie: bei „Groß“ so tief, dass die größeren Buchstaben nicht in die Zeile darüber ragen.
+    const grund = oben + Math.max(subH, h * 0.96);
+
     d.setFont('helvetica', 'normal');
     d.setFontSize(subPt);
     d.setTextColor(...KOPF_BLAU);
     d.text(ABLAUF_WORT, MARGIN, grund);
-    let kx = MARGIN + d.getTextWidth(`${ABLAUF_WORT}  `);
-    const eintraege = ablaufKuerzelVon(flow);
+    let kx = MARGIN + wortBreite;
     eintraege.forEach((e, n) => {
       d.setFont('helvetica', 'bold');
-      d.setFontSize(subPt);
+      d.setFontSize(pt);
       d.setTextColor(...TEXT_COLOR);
       d.text(e.text, kx, grund);
       kx += d.getTextWidth(e.text);
       if (e.mal > 1) {
         const hoch = String(e.mal);
-        d.setFontSize(subPt * 0.65);
-        d.text(hoch, kx + 0.2, grund - subH * 0.4);
+        d.setFontSize(pt * 0.65);
+        d.text(hoch, kx + 0.2, grund - h * 0.4);
         kx += d.getTextWidth(hoch) + 0.4;
       }
       if (n < eintraege.length - 1) {
         d.setFont('helvetica', 'normal');
-        d.setFontSize(subPt);
+        d.setFontSize(pt);
         d.setTextColor(...MUTED_COLOR);
         d.text(' · ', kx, grund);
         kx += d.getTextWidth(' · ');

@@ -176,16 +176,18 @@ describe('Einstellungen – Liedansicht (#551)', () => {
     expect(localStorage.getItem('worship:liedansicht')).toBe('scrollen');
   });
 
-  it('#1221: „Ablauf schreiben“ steht auf „Ausgeschrieben“ und schaltet auf Kürzel', async () => {
-    const { ablaufKuerzel, setAblaufKuerzel } = await import('../utils/eigenerAblauf');
-    setAblaufKuerzel(false);
+  it('#1221: „Ablauf darstellen“ steht auf „Dezent“ und wählt Kürzel und Groß', async () => {
+    const { ablaufSchrift, setAblaufSchrift } = await import('../utils/eigenerAblauf');
+    setAblaufSchrift('dezent');
     zeige();
-    const gruppe = screen.getByRole('group', { name: 'Ablauf schreiben' });
-    expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Ausgeschrieben');
+    const gruppe = screen.getByRole('group', { name: 'Ablauf darstellen' });
+    expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Dezent');
+    fireEvent.click(screen.getByRole('button', { name: 'Groß' }));
+    expect(ablaufSchrift()).toBe('gross');
     fireEvent.click(screen.getByRole('button', { name: 'Kürzel' }));
-    expect(ablaufKuerzel()).toBe(true);
+    expect(ablaufSchrift()).toBe('kuerzel');
     expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Kürzel');
-    setAblaufKuerzel(false);
+    setAblaufSchrift('dezent');
   });
 
   it('#1216: „Eigener Ablauf“ steht auf „Wie im Text“ und wählt jede der drei Stufen', async () => {

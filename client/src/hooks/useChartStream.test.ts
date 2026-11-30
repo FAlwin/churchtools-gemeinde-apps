@@ -21,7 +21,7 @@ vi.mock('@ui/lied/chordPdf', () => ({
 vi.mock('../utils/logoAsset', () => ({ logoTightUrl: 'data:image/png;base64,AA' }));
 
 const { useChartStream } = await import('./useChartStream');
-const { setAblaufAnzeige, setAblaufKuerzel } = await import('../utils/eigenerAblauf');
+const { setAblaufAnzeige, setAblaufSchrift } = await import('../utils/eigenerAblauf');
 
 /** Ein PDF-Ergebnis, an dessen Nutzdaten man den Lauf wiedererkennt. */
 function pdfErgebnis(marke: number) {
@@ -72,21 +72,21 @@ describe('useChartStream', () => {
     act(() => setAblaufAnzeige('text'));
   });
 
-  it('#1221: baut nach dem Umschalten von „Kürzel“ neu', () => {
+  it('#1221: baut nach dem Umschalten von „Ablauf darstellen“ neu', () => {
     localStorage.clear();
     renderHook(() => useChartStream({ songs, songsSig: 'a', settings, logo: null }));
     act(() => void vi.advanceTimersByTime(0));
     expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(1);
-    act(() => setAblaufKuerzel(true));
+    act(() => setAblaufSchrift('gross'));
     act(() => void vi.advanceTimersByTime(0));
     expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(2);
     const opts = (
       generateSetlistPdfWithOwners.mock.calls[1][1] as (s: SetlistSong) => {
-        ablaufKuerzel?: boolean;
+        ablaufSchrift?: string;
       }
     )({ ...songs[0], originalKey: 'C', targetKey: 'C' });
-    expect(opts.ablaufKuerzel).toBe(true);
-    act(() => setAblaufKuerzel(false));
+    expect(opts.ablaufSchrift).toBe('gross');
+    act(() => setAblaufSchrift('dezent'));
   });
 
   it('baut NICHT im Render, sondern erst danach', () => {

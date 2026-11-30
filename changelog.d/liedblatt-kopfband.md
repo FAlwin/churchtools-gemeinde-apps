@@ -4,4 +4,4 @@
 
 ### Neu (Musik-App)
 
-- **Einstellungen › Ablauf schreiben:** den Ablauf im Kopf „Ausgeschrieben“ (Vers – Chorus – …) oder als „Kürzel“ (V · C · V · C², C² = zweimal Chorus) – persönlich, auf allen eigenen Geräten (#1221).
+- **Einstellungen › Ablauf darstellen:** den Ablauf im Kopf „Dezent“ (ausgeschrieben), als „Kürzel“ (V · C · V · C², C² = zweimal Chorus) oder „Groß“ (dieselben Kürzel größer) – persönlich, auf allen eigenen Geräten. Keine Stufe verschiebt den Liedtext (#1221).

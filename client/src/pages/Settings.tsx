@@ -19,9 +19,9 @@ import {
   ABLAUF_ANZEIGEN,
   ABLAUF_SCHRIFTEN,
   setAblaufAnzeige,
-  setAblaufKuerzel,
+  setAblaufSchrift,
 } from '../utils/eigenerAblauf';
-import { useAblaufKuerzel } from '../hooks/useAblaufKuerzel';
+import { useAblaufSchrift } from '../hooks/useAblaufSchrift';
 import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './Settings.module.scss';
 import { funktionen } from '../services/funktionen';
@@ -97,7 +97,7 @@ export function Settings({
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
   const [start, setStartState] = useState(liedStart);
   const eigenerAblauf = useEigenerAblauf();
-  const kuerzel = useAblaufKuerzel();
+  const schrift = useAblaufSchrift();
   function waehleStart(s: LiedStart) {
     setStartState(s);
     setLiedStart(s);
@@ -205,19 +205,20 @@ export function Settings({
             bleiben wie im Text. „Wie gesungen“ stellt die Teile in diese Reihenfolge,
             Wiederholungen ausgeschrieben. Gilt auf allen deinen Geräten.
           </p>
-          {/* #1221: Schreibweise des Ablaufs im Kopf – persönlich, auf allen Geräten. */}
+          {/* #1221: Darstellung des Ablaufs im Kopf (Dezent / Kürzel / Groß) – persönlich, auf allen Geräten. */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
-            <span className={styles.setLabel}>Ablauf schreiben</span>
+            <span className={styles.setLabel}>Ablauf darstellen</span>
             <Segment
               className={styles.themeSeg}
-              value={kuerzel ? 'kuerzel' : 'aus'}
-              ariaLabel="Ablauf schreiben"
+              value={schrift}
+              ariaLabel="Ablauf darstellen"
               options={ABLAUF_SCHRIFTEN}
-              onChange={(v) => setAblaufKuerzel(v === 'kuerzel')}
+              onChange={setAblaufSchrift}
             />
           </div>
           <p className={styles.installHint}>
-            „Kürzel“ schreibt den Ablauf oben kurz: V · C · V · C² (C² = zweimal Chorus).
+            „Dezent“ schreibt den Ablauf aus, „Kürzel“ kurz als V · C · V · C² (C² = zweimal
+            Chorus), „Groß“ dieselben Kürzel größer.
           </p>
         </div>
       </div>

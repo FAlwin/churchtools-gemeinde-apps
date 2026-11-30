@@ -384,6 +384,8 @@ describe('Das Fenster: Gruppen, Empfänger, Vorschau', () => {
     );
     const vorschau = within(fenster).getByRole('region', { name: 'Vorschau für Anna Test' });
     expect(vorschau.textContent).toContain('Betreff: Wann kannst du im Oktober?');
+    // R-6: Der Knopf in der Vorschau ist ein Bild – das steht dran, damit ihn niemand für kaputt hält.
+    expect(within(vorschau).getByText('nur Ansicht')).toBeTruthy();
     expect(vorschau.textContent).toContain('Hallo Anna,');
     expect(vorschau.textContent).toContain('So, 18.10. · Gottesdienst · 10:00 Uhr');
     const a = vorschau.querySelector('a')!;

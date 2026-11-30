@@ -659,7 +659,7 @@ Dienstkategorien bearbeiten“ und/oder Leitung der Team-Gruppe). Nach dem Test 
 **Das muss passieren:** Der Admin richtet die Erinnerungen einer Dienstgruppe ein – nachdem das Fenster vorher gesagt hat, was
 angelegt wird. Danach stehen in ChurchTools Gruppe, Routine und je Planer die zwei globalen Rechte „Gruppe inkl. ihrer Gruppenmitglieder sehen“ und „Gruppenmitgliedschaften einer Gruppe bearbeiten“ – nur für diese Gruppe, kein Leiter –, und der Dienstplaner zeigt „eingerichtet“.
 
-1. Als **Planer ohne Admin-Recht**: **Einstellungen → Verfügbarkeit & Erinnerungen**. Im Kasten **„In ChurchTools“** steht, warum es das
+1. Als **Planer ohne Admin-Recht**: **Einstellungen → Verfügbarkeit & Erinnerungen**, **„Erinnerungen per Mail“ einschalten** (der Kasten fehlt bei „aus“). Im Kasten **„In ChurchTools“** steht, warum es das
    braucht, und „Bitte einen Admin, die Erinnerungen einzurichten.“ – **kein** Knopf „Einrichten …“.
 2. Als **Admin**: derselbe Kasten mit dem Knopf **„Einrichten …“**. Hat der Plan ungespeicherte Änderungen, ist er gesperrt
    („Erst speichern, dann einrichten.“).
@@ -691,7 +691,7 @@ angelegt wird. Danach stehen in ChurchTools Gruppe, Routine und je Planer die zw
 
 ### TF-VERF-21 · Abfrage mit Automatik: Start, Austritt beim Antworten, Abgleich, Beenden
 
-**Das brauchst du:** Die **Test-Instanz**, eine Dienstgruppe, für die die Erinnerungen **eingerichtet** sind (TF-VERF-20), ein **Planer-Konto**
+**Das brauchst du:** Die **Test-Instanz**, eine Dienstgruppe, für die die Erinnerungen **eingerichtet** sind (TF-VERF-20) und bei der **„Erinnerungen per Mail“ an** ist (TF-VERF-27; der Standard ist „aus“), ein **Planer-Konto**
 (nicht Admin, hat die zwei Rechte der Hilfsgruppe) und **zwei Mitarbeitende** der Dienstgruppe mit E-Mail-Adresse (eine/r ohne Adresse
 zusätzlich, falls möglich). **Achtung:** Der Start trägt echte Personen in eine echte Gruppe ein und die Routine **verschickt echte Mails** –
 nur Test-Konten verwenden. Nach dem Test die Abfrage beenden.
@@ -717,7 +717,7 @@ selbst. Wer antwortet, steht danach nicht mehr in der Gruppe.
    sie; am **Starttag** trägt **„Fehlende nachtragen“** nur sie ein; an einem späteren Tag fehlt der Knopf (Hinweis: per „Erinnern“).
 7. **Beenden:** „Abfrage beenden“ → alle Teilnehmer sind aus der Gruppe ausgetragen, dann steht die Abfrage als beendet da. Lässt sich jemand nicht
    austragen, bleibt die Abfrage **offen** und die Meldung nennt sie.
-8. **Plan ändern während einer Abfrage:** Einstellungen → Verfügbarkeit & Erinnerungen zeigt leise „Eine Abfrage läuft gerade – Änderungen am Plan gelten
+8. **Plan ändern während einer Abfrage:** Einstellungen → Verfügbarkeit & Erinnerungen (Mail an) zeigt leise „Eine Abfrage läuft gerade – Änderungen am Plan gelten
    erst für die nächste.“; die laufende Routine ändert sich nicht.
 9. **Ohne Recht an der Hilfsgruppe** (Planer-Konto ohne die zwei Rechte): Die Abfrage startet trotzdem, mit Hinweis „ohne automatische Erinnerungen“;
    nichts wird eingetragen.
@@ -887,5 +887,28 @@ eine mit **Nur abwesend** (TF-VERF-22). In der „Nur abwesend“-Gruppe hat ein
 - **Betrifft:** `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/EinstellungenSeite.module.scss`, `dienstplaner/src/einstellungenTexte.ts`, `dienstplaner/src/useErinnerungsplan.ts`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/App.tsx`, `ui/erweiterung/ErweiterungsSeite.tsx`
 - **Automatisiert:** weitgehend – `dienstplaner/src/EinstellungenSeite.test.tsx` (Leiste mit Zahl, Verwerfen, „Wird gespeichert …“, `beforeunload` nur bei Änderungen, Meldung an die App, `anzahlAenderungen`/`aenderungenText`, Fehlerzweige), `dienstplaner/src/EinstellungenSeite.erinnerungen.test.tsx` (2 und 3 Änderungen, Verwerfen mit allen Teilen, Teilfehler: N sinkt, Gruppenwechsel nur eine Rückfrage), `dienstplaner/src/EinstellungenSeite.meineAnzeige.test.tsx` („Meine Anzeige“ erzeugt keine Leiste, ohne Planer-Recht keine Leiste), `dienstplaner/src/App.test.tsx` (Seite unter `#/einstellungen` ohne Startseite/„Hallo“/Termine, Reiter markiert, Rückfrage bei Reiterklick und `hashchange` – beide Antworten, keine Schleife). Von Hand bleiben die Lage der Leiste am Handy über der Reiterleiste, das echte „Zurück“/Neuladen im Browser und ChurchTools mit Rechten.
 - **Historie:** Dienstplaner V-6 (26.11.2026), Bauplan „Zuschnitt V“, Entwurf V v2 Abschnitt 4 / v4
+
+</details>
+
+### TF-VERF-27 · Erinnerungen per Mail ein-/ausschalten, Start ohne Mails
+
+**Das brauchst du:** Den Dienstplaner in der **Test-Instanz**, ein **Planer-Konto** für zwei Dienstgruppen (eine davon mit **eingerichteten** Erinnerungen, TF-VERF-20), Rechner und Handy. **Achtung:** Mit „an“ und Automatik gehen **echte Mails** raus – nur Test-Konten; nach dem Test Abfragen beenden.
+
+**Das muss passieren:** Jede Dienstgruppe hat standardmäßig **keine** Erinnerungs-Mails; ein Planer schaltet sie ein oder aus. Bei „aus“ startet eine Abfrage ohne Automatik und „Was passiert wann“ sagt es ehrlich.
+
+1. **Einstellungen → Verfügbarkeit & Erinnerungen**, eine Gruppe, die noch nie eingestellt wurde: **„Erinnerungen per Mail“** steht **aus**, darunter „Aus – eine Abfrage erscheint nur auf der Startseite. Per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern“.“ Es gibt **keine** Liste, **kein** „Erinnerung hinzufügen“, **keinen** Betreff/Text, **keine** Vorschau und **keinen** Kasten „In ChurchTools“ – auch nicht bei der eingerichteten Gruppe.
+2. Schalter **einschalten**: Die vier Punkte stehen da (beim Öffnen · 2 Tage vor der Frist · am Tag der Frist · nach der Frist jeden Tag, höchstens 3-mal), „An – ChurchTools erinnert alle, die noch nicht geantwortet haben.“, leise „Die Frist legst du beim Start der Abfrage fest: Planen → „Mehr“ → „Abfrage …“.“, dazu Mailtext, Vorschau und (bei Bedarf) der Kasten. Unten die Leiste „1 Änderung nicht gespeichert“; **Speichern**, Seite neu laden: der Schalter ist an.
+3. Einen Punkt ändern und wieder **ausschalten**, **Speichern**: Nach dem Neuladen ist der Schalter aus; wieder **einschalten** füllt erneut den Vorschlag. Mit eigenem **Betreff** und dann aus + speichern + wieder an: der Betreff steht noch da.
+4. **Abfrage starten** bei **„aus“** (Planen → „Mehr“ → Abfrage …): „Was passiert wann“ zeigt **„Keine Erinnerungs-Mails (in den Einstellungen aus). Per Hand: „Erinnern“.“** statt Mail-Zeilen, darunter steht, dass die Mails in den Einstellungen aus sind. **Abfrage starten** geht sofort (auch bei der eingerichteten Gruppe): In ChurchTools wird **niemand** in die Hilfsgruppe eingetragen und die Routine nicht verändert; die Karte erscheint auf der Startseite.
+5. **Ausschalten, während eine Abfrage läuft** (Schalter an → aus, noch nicht gespeichert): Direkt unter dem Schalter steht „Die laufende Abfrage (Frist <Datum>) erinnert noch nach dem bisherigen Plan. Sofort stoppen: Planen → „Mehr“ → „Abfrage …“ → „Abfrage beenden“.“ Wieder an: der Hinweis geht. Ist „aus“ schon gespeichert, kommt er nicht.
+6. **Mit Automatik gestartete Abfrage, dann ausschalten + speichern:** „Abfrage beenden“ trägt alle aus der Hilfsgruppe aus und beendet (die Hilfsgruppe ist danach leer).
+7. **Planen → „Mehr“ → „Erinnern“** (egal ob an oder aus): In der Mail-Vorschau steht neben „Betreff:“ leise **„nur Ansicht“**; der Knopf in der Mail öffnet nichts.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/dienstplan/abfragen.ts`, `shared/dienstplan/abfragePlan.ts`, `shared/dienstplan/abfrageFenster.ts`, `dienstplaner/src/ErinnerungsplanAbschnitt.tsx`, `dienstplaner/src/useErinnerungsplan.ts`, `dienstplaner/src/AbfrageFenster.tsx`, `dienstplaner/src/abfragenTexte.ts`, `dienstplaner/src/ErinnernFenster.tsx`
+- **Automatisiert:** weitgehend – `shared/dienstplan/abfragePlan.test.ts` (Standard leer, aus + Standardmail → `plan: null`, an → eigener Plan, eigener Text bleibt), `shared/dienstplan/abfrageFenster.test.ts` (Zeile „keine Erinnerungs-Mails“), `dienstplaner/src/EinstellungenSeite.erinnerungen.test.tsx` (Schalter, ausgeblendete Teile, Hinweis bei laufender Abfrage), `dienstplaner/src/Planen.abfrage.test.tsx` (Start ohne Automatik, Beenden leert trotzdem), `dienstplaner/src/Planen.erinnern.test.tsx` („nur Ansicht“). Von Hand: ChurchTools-Seite (nichts eingetragen, Hilfsgruppe leer) und die Optik am Handy.
+- **Historie:** Dienstplaner R-6 (30.11.2026, Alwin: „Manche Gruppen möchten das ja gar nicht“), Entwurf `erinnerungen-schalter.html`; Alwin schaltet die Erinnerungen der Gruppe Technik nach dem Update selbst ein
 
 </details>

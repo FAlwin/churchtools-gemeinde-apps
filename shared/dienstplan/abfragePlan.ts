@@ -17,6 +17,7 @@ import {
   erinnerungsTage,
   GRENZEN,
   STANDARD_PLAN,
+  VORSCHLAG_PUNKTE,
   geltenderPlan,
   type Abfrage,
   type AbfragenInhalt,
@@ -125,6 +126,14 @@ export function planFuerSpeicher(e: PlanEntwurf, art: VerfuegbarkeitArt): Erinne
   if (mailStandard && standardPunkte) return null;
   return { punkte: w.punkte, mail: mailStandard ? null : w.mail };
 }
+
+// ── Schalter „Erinnerungen per Mail“ (R-6) ──────────────────────────────────
+
+/** Den Schalter umlegen: an = der Vorschlag (`VORSCHLAG_PUNKTE`), aus = keine Punkte. Betreff und Text bleiben erhalten. */
+export const mitErinnerungen = (e: PlanEntwurf, an: boolean): PlanEntwurf => ({
+  ...e,
+  punkte: an ? [...VORSCHLAG_PUNKTE] : [],
+});
 
 // ── Liste bearbeiten ────────────────────────────────────────────────────────
 

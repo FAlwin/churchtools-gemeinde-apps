@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VersionPort } from '../ct/versionierterWert';
-import { STANDARD_PLAN, type Abfrage, type AbfragenInhalt } from './abfragen';
+import { VORSCHLAG_PLAN, type Abfrage, type AbfragenInhalt } from './abfragen';
 import { abfragenArt, abfragenLesen, abfragenSpeichern, standardInhalt } from './abfragenSpeicher';
 import { Fehler } from './einteilen.testutil';
 import { KAT, MODUL, speicher } from './entwuerfe.testutil';
@@ -29,7 +29,7 @@ const ABFRAGE: Abfrage = {
   beendet: null,
 };
 const INHALT: AbfragenInhalt = {
-  plan: STANDARD_PLAN,
+  plan: VORSCHLAG_PLAN,
   abfragen: [ABFRAGE],
   einrichtung: null,
   verfuegbarkeit: 'zusagen' as const,

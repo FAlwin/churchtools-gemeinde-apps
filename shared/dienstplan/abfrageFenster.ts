@@ -12,6 +12,7 @@
  */
 import { plusTage, tageBis, tagKurz, tagMonat } from '../ct/datum';
 import {
+  erinnerungenAn,
   erinnerungsTage,
   GRENZEN,
   abfrageZustand,
@@ -195,6 +196,10 @@ export interface Zeitzeile {
   vorbei: boolean;
 }
 
+/** Die eine Zeile in „Was passiert wann“, wenn die Dienstgruppe keine Erinnerungs-Mails will (R-6). */
+export const KEINE_MAILS_ZEILE =
+  'Keine Erinnerungs-Mails (in den Einstellungen aus). Per Hand: „Erinnern“.';
+
 /** „Di, 05.01.“, aber „heute“ und „morgen“, wo es stimmt. */
 function wannText(tag: string, heute: string): string {
   if (tag === heute) return 'heute';
@@ -251,6 +256,16 @@ export function zeitleiste(o: {
     text: mitHeute && oeffnenSofort ? `${oeffnenText} ${o.heuteText as string}` : oeffnenText,
     vorbei: vorbei(a.oeffnen),
   });
+
+  // R-6: ohne Punkte im Plan („aus“) kommen keine Mails – eine ehrliche Zeile statt der Mail-Zeilen.
+  if (!erinnerungenAn(o.plan.punkte))
+    zeilen.push({
+      schluessel: 'keine-mails',
+      tag: a.oeffnen,
+      wann: '–',
+      text: KEINE_MAILS_ZEILE,
+      vorbei: false,
+    });
 
   const uebrige = mailTage.filter((t) => t !== a.oeffnen);
   for (let i = 0; i < uebrige.length; i++) {

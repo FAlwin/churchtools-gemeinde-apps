@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { tagKurz } from '@shared/ct/datum';
 import { diensteAus } from '@shared/ct/dienste';
 import type { CtAbsence } from '@shared/ct/typen';
-import { erinnerungsTage, STANDARD_PLAN, type Abfrage } from '@shared/dienstplan/abfragen';
+import { erinnerungsTage, VORSCHLAG_PLAN, type Abfrage } from '@shared/dienstplan/abfragen';
 import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
 import { offeneTermine } from '@shared/dienstplan/erinnern';
 import { LEERER_PLAN, mein, zeile } from '@shared/dienstplan/zeile.testutil';
@@ -90,7 +90,7 @@ const bereit = (extra: Partial<Verfuegbarkeit> = {}): Verfuegbarkeit => ({
   ...extra,
 });
 const stand = (a: Abfrage | null): AbfragenStand => ({
-  inhalt: { ...standardInhalt(), abfragen: a ? [a] : [] },
+  inhalt: { ...standardInhalt(), plan: VORSCHLAG_PLAN, abfragen: a ? [a] : [] },
   gespeichert: null,
   unlesbar: false,
   fehler: null,
@@ -335,7 +335,7 @@ describe('Zeile für Planer in der Karte „Planen“', () => {
   it('Titel mit Monaten, Etikett und nächste Erinnerung (erster Tag aus erinnerungsTage) – ohne „x von y offen“', async () => {
     zeigePlaner();
     const zeilenKnopf = await planen().findByRole('button', { name: /Abfrage Musik · Feb–Mär/ });
-    const erster = erinnerungsTage(STANDARD_PLAN, ABFRAGE, HEUTE)[0];
+    const erster = erinnerungsTage(VORSCHLAG_PLAN, ABFRAGE, HEUTE)[0];
     expect(within(zeilenKnopf).getByText(`nächste Erinnerung ${tagKurz(erster)}`)).toBeTruthy();
     expect(within(zeilenKnopf).getByText(`bis ${tagKurz('2026-11-17')}`)).toBeTruthy();
     expect(zeilenKnopf.textContent).not.toMatch(/offen/);

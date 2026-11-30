@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import { STANDARD_BETRIEBSART } from '@shared/ct/liveAgenda';
-import type { AbfragenInhalt } from '@shared/dienstplan/abfragen';
+import { VORSCHLAG_PLAN, type AbfragenInhalt } from '@shared/dienstplan/abfragen';
 import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
 import { EinstellungenSeite } from './EinstellungenSeite';
 import type { Lage, Lauf, EinrichtenAnschluss } from './einrichtenAbfragen';
@@ -23,8 +23,10 @@ const MUSIK: Dienstgruppe = { id: 4, name: 'Musik', fuerAlle: false };
 const ICH = { personId: 1, name: 'Alwin' };
 const GNAME = 'Dienstplaner: Antwort fehlt – Musik';
 
+// Der Kasten „In ChurchTools“ steht nur bei eingeschalteten Erinnerungen (R-6) – die Fälle hier haben deshalb den Vorschlag als Plan.
+const MAILS_AN: AbfragenInhalt = { ...standardInhalt(), plan: VORSCHLAG_PLAN };
 const stand = (
-  inhalt: AbfragenInhalt = standardInhalt(),
+  inhalt: AbfragenInhalt = MAILS_AN,
   extra: Partial<AbfragenStand> = {},
 ): AbfragenStand => ({
   inhalt,
@@ -34,7 +36,7 @@ const stand = (
   ...extra,
 });
 const EINGERICHTET: AbfragenInhalt = {
-  ...standardInhalt(),
+  ...MAILS_AN,
   einrichtung: { gruppeId: 5, routineId: 6 },
 };
 

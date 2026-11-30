@@ -16,7 +16,7 @@ import {
   type EinrichtenIst,
   type GruppenRecht,
 } from './abfrageAutomatik';
-import { STANDARD_PLAN, type Abfrage, type Erinnerungsplan } from './abfragen';
+import { VORSCHLAG_PLAN, type Abfrage, type Erinnerungsplan } from './abfragen';
 import { mailFuer } from './abfrageMail';
 import { plusTage } from '../ct/datum';
 
@@ -235,7 +235,11 @@ describe('Routine-Schritte', () => {
     ...t,
   });
   const LINK = 'https://ct.example/ccm/dienstplan/#/abwesenheiten?abfrage=4';
-  const schritte = (heute: string, a: Abfrage = abfrage(), plan: Erinnerungsplan = STANDARD_PLAN) =>
+  const schritte = (
+    heute: string,
+    a: Abfrage = abfrage(),
+    plan: Erinnerungsplan = VORSCHLAG_PLAN,
+  ) =>
     abfrageRoutinenSchritte({
       plan,
       abfrage: a,
@@ -332,7 +336,7 @@ describe('Routine-Schritte', () => {
 
   it('die Mail kommt aus mailFuer – mit dem Link der Dienstgruppe, Absender, ohne Abmelde-Link, Adresse optional', () => {
     const a = abfrage();
-    const m = mailFuer(STANDARD_PLAN, a, 'Musik', LINK, 'zusagen');
+    const m = mailFuer(VORSCHLAG_PLAN, a, 'Musik', LINK, 'zusagen');
     const mails = schritte('2027-01-20', a).filter((s) => s.actionKey === 'send-member-email');
     expect(mails.length).toBeGreaterThan(0);
     for (const s of mails)

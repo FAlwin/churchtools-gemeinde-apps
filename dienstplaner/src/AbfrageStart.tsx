@@ -20,6 +20,7 @@ export function AbfrageStart({
   keineTermine,
   zeilen,
   eingerichtet,
+  mails,
 }: {
   gruppeName: string;
   formular: AbfrageFormular;
@@ -36,6 +37,8 @@ export function AbfrageStart({
   zeilen: Zeitzeile[] | null;
   /** Die Erinnerungen sind in ChurchTools eingerichtet (`inhalt.einrichtung`). */
   eingerichtet: boolean;
+  /** Der Plan der Dienstgruppe hat Erinnerungs-Mails (R-6) – sonst steht dort „in den Einstellungen aus“. */
+  mails: boolean;
 }) {
   const set = (teil: Partial<AbfrageFormular>) => onFormular({ ...formular, ...teil });
   return (
@@ -129,7 +132,7 @@ export function AbfrageStart({
       {!fehler && !planFehler && !keineTermine && zeilen && (
         <>
           <AbfrageZeitleiste zeilen={zeilen} />
-          <p className={styles.leise}>{automatikHinweis(gruppeName, eingerichtet)}</p>
+          <p className={styles.leise}>{automatikHinweis(gruppeName, eingerichtet, mails)}</p>
         </>
       )}
     </>

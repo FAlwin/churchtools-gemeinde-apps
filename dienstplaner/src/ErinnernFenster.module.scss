@@ -195,6 +195,14 @@
   }
 }
 
+// „nur Ansicht“: Der Knopf in der Mail ist ein Bild, kein Knopf – Nutzer hielten ihn für kaputt (R-6, 30.11.2026).
+.nurAnsicht {
+  margin-left: 8px;
+  color: var(--text3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .betreff {
   margin-bottom: 8px;
   font-weight: 700;

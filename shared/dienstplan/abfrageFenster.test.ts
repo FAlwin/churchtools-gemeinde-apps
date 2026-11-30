@@ -4,13 +4,14 @@ import {
   abfragenAus,
   erinnerungsTage,
   GRENZEN,
-  STANDARD_PLAN,
+  VORSCHLAG_PLAN,
   type Abfrage,
   type Erinnerungsplan,
 } from './abfragen';
 import {
   abfrageEtikett,
   formularFehler,
+  KEINE_MAILS_ZEILE,
   formularStart,
   heuteZeilenText,
   lageAus,
@@ -287,7 +288,7 @@ describe('zeitleiste', () => {
     const ab = a();
     const eigen = wann(zeitleiste({ plan: PLAN, abfrage: ab, heute: HEUTE, ab: HEUTE }));
     const standard = wann(
-      zeitleiste({ plan: STANDARD_PLAN, abfrage: ab, heute: HEUTE, ab: HEUTE }),
+      zeitleiste({ plan: VORSCHLAG_PLAN, abfrage: ab, heute: HEUTE, ab: HEUTE }),
     );
     expect(standard).not.toEqual(eigen);
     // Standard: 2 Tage vor der Frist = 30.10.
@@ -341,7 +342,19 @@ describe('zeitleiste', () => {
       heute: HEUTE,
       ab: HEUTE,
     });
-    expect(zeilen.map((z) => z.schluessel.split('-')[0])).toEqual(['oeffnen', 'frist', 'ende']);
+    // R-6: statt der Mail-Zeilen die ehrliche Zeile „keine Erinnerungs-Mails“.
+    expect(zeilen.map((z) => z.schluessel.split('-')[0])).toEqual([
+      'oeffnen',
+      'keine',
+      'frist',
+      'ende',
+    ]);
+    expect(zeilen.find((z) => z.schluessel === 'keine-mails')?.text).toBe(KEINE_MAILS_ZEILE);
+  });
+
+  it('R-6: mit Punkten im Plan steht die Zeile „keine Erinnerungs-Mails“ nicht da', () => {
+    const zeilen = zeitleiste({ plan: VORSCHLAG_PLAN, abfrage: a(), heute: HEUTE, ab: HEUTE });
+    expect(zeilen.some((z) => z.schluessel === 'keine-mails')).toBe(false);
   });
 
   it('oeffnenTagAus', () => {

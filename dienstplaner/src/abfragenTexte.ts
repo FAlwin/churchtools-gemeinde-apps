@@ -30,10 +30,12 @@ export function abfragenFehlerText(grund: SpeicherGrund, lesen: boolean): string
  * Der leise Hinweis zu den automatischen Erinnerungen – **die eine Stelle dafür** (Start-Dialog, Stand, Einstellungen). Eingerichtet
  * verschickt ChurchTools die Erinnerungen selbst (Routine, R-5b); sonst bleibt „Erinnern“ per Hand.
  */
-export const automatikHinweis = (gruppe: string, eingerichtet: boolean) =>
-  eingerichtet
-    ? 'Erinnerungen verschickt ChurchTools gegen 0:15 Uhr an alle, die dann noch offen sind.'
-    : `Automatische Erinnerungen sind für ${gruppe} noch nicht eingerichtet – bis dahin per „Erinnern“.`;
+export const automatikHinweis = (gruppe: string, eingerichtet: boolean, mails = true) =>
+  !mails
+    ? 'Erinnerungs-Mails sind in den Einstellungen aus – erinnert wird per Hand („Erinnern“).'
+    : eingerichtet
+      ? 'Erinnerungen verschickt ChurchTools gegen 0:15 Uhr an alle, die dann noch offen sind.'
+      : `Automatische Erinnerungen sind für ${gruppe} noch nicht eingerichtet – bis dahin per „Erinnern“.`;
 
 /** Im Stand: wer noch in der Hilfsgruppe steht, bekommt noch Erinnerungen. */
 export const bekommenErinnerungenText = (n: number): string =>
@@ -69,6 +71,17 @@ export const VERFUEGBARKEIT_WAHL: { wert: VerfuegbarkeitArt; label: string; erkl
         'Jede Person hakt nur an, wann sie nicht kann. Alle anderen Termine gelten als „kann“.',
     },
   ];
+
+/** Der Schalter „Erinnerungen per Mail“ (R-6) – Wortlaut aus dem abgenommenen Entwurf `erinnerungen-schalter.html`. */
+export const MAILS_SCHALTER = 'Erinnerungen per Mail';
+export const MAILS_AUS =
+  'Aus – eine Abfrage erscheint nur auf der Startseite. Per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern“.';
+export const MAILS_AN = 'An – ChurchTools erinnert alle, die noch nicht geantwortet haben.';
+export const MAILS_FRIST =
+  'Die Frist legst du beim Start der Abfrage fest: Planen → „Mehr“ → „Abfrage …“.';
+/** Der Schalter wird im Entwurf auf „aus“ gelegt, während eine Abfrage läuft (sie erinnert weiter nach dem bisherigen Plan). */
+export const mailsAusLaufend = (frist: string): string =>
+  `Die laufende Abfrage (Frist ${frist}) erinnert noch nach dem bisherigen Plan. Sofort stoppen: Planen → „Mehr“ → „Abfrage …“ → „Abfrage beenden“.`;
 
 /** Im Einstellungen-Abschnitt, solange für die Gruppe eine Abfrage läuft. */
 export const PLAN_GILT_AB_NAECHSTER =

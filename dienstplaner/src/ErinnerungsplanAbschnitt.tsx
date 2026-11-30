@@ -8,7 +8,8 @@ import { Etikett } from '@ui/bedienung/Etikett';
 import { Icon } from '@ui/icons/icons';
 import { hilfsgruppenName } from '@shared/dienstplan/abfrageAutomatik';
 import { tagKurz } from '@shared/ct/datum';
-import { GRENZEN, type Erinnerungspunkt } from '@shared/dienstplan/abfragen';
+import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
+import { erinnerungenAn, GRENZEN, type Erinnerungspunkt } from '@shared/dienstplan/abfragen';
 import {
   PLATZHALTER_BETREFF,
   PLATZHALTER_TEXT,
@@ -20,6 +21,7 @@ import {
   ART_NAMEN,
   artenZumHinzufuegen,
   belegteVorFristTage,
+  mitErinnerungen,
   mitGeaendertemPunkt,
   mitNeuemPunkt,
   mailIstStandard,
@@ -37,6 +39,11 @@ import {
   EINRICHTEN_RECHTE,
   EINRICHTEN_ROUTINE,
   EINRICHTEN_WARUM,
+  MAILS_AN,
+  MAILS_AUS,
+  MAILS_FRIST,
+  MAILS_SCHALTER,
+  mailsAusLaufend,
   VERFUEGBARKEIT_TITEL,
   VERFUEGBARKEIT_WAHL,
 } from './abfragenTexte';
@@ -86,6 +93,8 @@ export function ErinnerungsplanAbschnitt({
   // der gewählten Art (`useErinnerungsplan`).
   const mailStandard = e !== null && mailIstStandard(e);
   const standard = standardText(z.art ?? 'zusagen');
+
+  const mailsAn = e !== null && erinnerungenAn(e.punkte);
 
   const v =
     e && z.schreibbar && z.art !== null
@@ -160,190 +169,204 @@ export function ErinnerungsplanAbschnitt({
             ))}
           </div>
           <p className={styles.feldName}>Erinnerungen</p>
-          {e.punkte.length === 0 ? (
-            <p className={styles.leise}>
-              Keine Erinnerung – die Abfrage erscheint nur auf der Startseite.
-            </p>
-          ) : (
-            <ul className={styles.liste} aria-label="Erinnerungen">
-              {e.punkte.map((p, i) => (
-                <li key={`${p.art}-${p.art === 'vorFrist' ? p.tage : i}`}>
-                  <span className={styles.zeile}>
-                    {p.art === 'oeffnen' && ART_NAMEN.oeffnen}
-                    {p.art === 'frist' && ART_NAMEN.frist}
-                    {p.art === 'vorFrist' && (
-                      <>
-                        <select
-                          className={styles.zahl}
-                          aria-label="Tage vor der Frist"
-                          value={p.tage}
-                          disabled={aus}
-                          onChange={(ev) =>
-                            punkte(
-                              mitGeaendertemPunkt(e.punkte, i, {
-                                art: 'vorFrist',
-                                tage: Number(ev.target.value),
-                              }),
-                            )
-                          }
-                        >
-                          {bereich(GRENZEN.tage).map((n) => (
-                            <option
-                              key={n}
-                              value={n}
-                              disabled={belegteVorFristTage(e.punkte, i).includes(n)}
-                            >
-                              {n}
-                            </option>
-                          ))}
-                        </select>
-                        {p.tage === 1 ? 'Tag' : 'Tage'} vor der Frist
-                      </>
-                    )}
-                    {p.art === 'nachFrist' && (
-                      <>
-                        Nach der Frist
-                        <select
-                          className={styles.zahl}
-                          aria-label="Wie oft nach der Frist"
-                          value={p.alleTage}
-                          disabled={aus}
-                          onChange={(ev) =>
-                            punkte(
-                              mitGeaendertemPunkt(e.punkte, i, {
-                                ...p,
-                                alleTage: Number(ev.target.value),
-                              }),
-                            )
-                          }
-                        >
-                          {bereich(GRENZEN.tage).map((n) => (
-                            <option key={n} value={n}>
-                              {n === 1 ? 'jeden Tag' : `alle ${n} Tage`}
-                            </option>
-                          ))}
-                        </select>
-                        , höchstens
-                        <select
-                          className={styles.zahl}
-                          aria-label="Höchstens wie viele Erinnerungen nach der Frist"
-                          value={p.hoechstens}
-                          disabled={aus}
-                          onChange={(ev) =>
-                            punkte(
-                              mitGeaendertemPunkt(e.punkte, i, {
-                                ...p,
-                                hoechstens: Number(ev.target.value),
-                              }),
-                            )
-                          }
-                        >
-                          {bereich(GRENZEN.hoechstens).map((n) => (
-                            <option key={n} value={n}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>
-                        -mal
-                      </>
-                    )}
-                  </span>
-                  <ZeilenKnopf
-                    label="Erinnerung entfernen"
-                    disabled={aus}
-                    onClick={() => punkte(ohnePunkt(e.punkte, i))}
-                  >
-                    <Icon name="x" size={16} />
-                  </ZeilenKnopf>
-                </li>
-              ))}
-            </ul>
-          )}
-          <LeisesPlus
-            label="Erinnerung hinzufügen"
-            disabled={aus || arten.length === 0}
-            title={
-              arten.length === 0 && e.punkte.length >= GRENZEN.punkte
-                ? `Mehr als ${GRENZEN.punkte} Erinnerungen gehen nicht.`
-                : undefined
-            }
-            onClick={() => setHinzufuegen(true)}
-          />
-
-          <label className={styles.feldName} htmlFor="erinnerung-betreff">
-            Mail – Betreff
-          </label>
-          <input
-            id="erinnerung-betreff"
-            type="text"
-            className={styles.feld}
-            value={e.betreff}
-            placeholder={STANDARD_BETREFF}
-            maxLength={GRENZEN.betreff}
+          <SchalterKnopf
+            an={mailsAn}
             disabled={aus}
-            onChange={(ev) => z.setEntwurf({ ...e, betreff: ev.target.value })}
-          />
-          <div className={styles.stille}>
-            <TextKnopf onClick={() => setTextOffen((o) => !o)}>
-              {textOffen ? 'Text verbergen' : 'Text ändern'}
-            </TextKnopf>
-            {!mailStandard && (
-              <TextKnopf
-                disabled={aus}
-                onClick={() => z.setEntwurf({ ...e, betreff: STANDARD_BETREFF, text: standard })}
-              >
-                Auf Standard zurücksetzen
-              </TextKnopf>
-            )}
-          </div>
-          {textOffen && (
+            onClick={() => z.setEntwurf(mitErinnerungen(e, !mailsAn))}
+          >
+            {MAILS_SCHALTER}
+          </SchalterKnopf>
+          <p className={styles.leise}>{mailsAn ? MAILS_AN : MAILS_AUS}</p>
+          {!mailsAn && z.laufend && z.gespeichertAn && (
+            <p className={styles.leise} role="status">
+              {mailsAusLaufend(tagKurz(z.laufend.frist))}
+            </p>
+          )}
+          {mailsAn && <p className={styles.leise}>{MAILS_FRIST}</p>}
+          {mailsAn && (
             <>
-              <label className={styles.feldName} htmlFor="erinnerung-text">
-                Mail – Text
-              </label>
-              <textarea
-                id="erinnerung-text"
-                className={`${styles.feld} ${styles.text}`}
-                value={e.text}
-                placeholder={standard}
-                maxLength={GRENZEN.mailText}
-                disabled={aus}
-                onChange={(ev) => z.setEntwurf({ ...e, text: ev.target.value })}
+              <ul className={styles.liste} aria-label="Erinnerungen">
+                {e.punkte.map((p, i) => (
+                  <li key={`${p.art}-${p.art === 'vorFrist' ? p.tage : i}`}>
+                    <span className={styles.zeile}>
+                      {p.art === 'oeffnen' && ART_NAMEN.oeffnen}
+                      {p.art === 'frist' && ART_NAMEN.frist}
+                      {p.art === 'vorFrist' && (
+                        <>
+                          <select
+                            className={styles.zahl}
+                            aria-label="Tage vor der Frist"
+                            value={p.tage}
+                            disabled={aus}
+                            onChange={(ev) =>
+                              punkte(
+                                mitGeaendertemPunkt(e.punkte, i, {
+                                  art: 'vorFrist',
+                                  tage: Number(ev.target.value),
+                                }),
+                              )
+                            }
+                          >
+                            {bereich(GRENZEN.tage).map((n) => (
+                              <option
+                                key={n}
+                                value={n}
+                                disabled={belegteVorFristTage(e.punkte, i).includes(n)}
+                              >
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                          {p.tage === 1 ? 'Tag' : 'Tage'} vor der Frist
+                        </>
+                      )}
+                      {p.art === 'nachFrist' && (
+                        <>
+                          Nach der Frist
+                          <select
+                            className={styles.zahl}
+                            aria-label="Wie oft nach der Frist"
+                            value={p.alleTage}
+                            disabled={aus}
+                            onChange={(ev) =>
+                              punkte(
+                                mitGeaendertemPunkt(e.punkte, i, {
+                                  ...p,
+                                  alleTage: Number(ev.target.value),
+                                }),
+                              )
+                            }
+                          >
+                            {bereich(GRENZEN.tage).map((n) => (
+                              <option key={n} value={n}>
+                                {n === 1 ? 'jeden Tag' : `alle ${n} Tage`}
+                              </option>
+                            ))}
+                          </select>
+                          , höchstens
+                          <select
+                            className={styles.zahl}
+                            aria-label="Höchstens wie viele Erinnerungen nach der Frist"
+                            value={p.hoechstens}
+                            disabled={aus}
+                            onChange={(ev) =>
+                              punkte(
+                                mitGeaendertemPunkt(e.punkte, i, {
+                                  ...p,
+                                  hoechstens: Number(ev.target.value),
+                                }),
+                              )
+                            }
+                          >
+                            {bereich(GRENZEN.hoechstens).map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                          -mal
+                        </>
+                      )}
+                    </span>
+                    <ZeilenKnopf
+                      label="Erinnerung entfernen"
+                      disabled={aus}
+                      onClick={() => punkte(ohnePunkt(e.punkte, i))}
+                    >
+                      <Icon name="x" size={16} />
+                    </ZeilenKnopf>
+                  </li>
+                ))}
+              </ul>
+              <LeisesPlus
+                label="Erinnerung hinzufügen"
+                disabled={aus || arten.length === 0}
+                title={
+                  arten.length === 0 && e.punkte.length >= GRENZEN.punkte
+                    ? `Mehr als ${GRENZEN.punkte} Erinnerungen gehen nicht.`
+                    : undefined
+                }
+                onClick={() => setHinzufuegen(true)}
               />
+
+              <label className={styles.feldName} htmlFor="erinnerung-betreff">
+                Mail – Betreff
+              </label>
+              <input
+                id="erinnerung-betreff"
+                type="text"
+                className={styles.feld}
+                value={e.betreff}
+                placeholder={STANDARD_BETREFF}
+                maxLength={GRENZEN.betreff}
+                disabled={aus}
+                onChange={(ev) => z.setEntwurf({ ...e, betreff: ev.target.value })}
+              />
+              <div className={styles.stille}>
+                <TextKnopf onClick={() => setTextOffen((o) => !o)}>
+                  {textOffen ? 'Text verbergen' : 'Text ändern'}
+                </TextKnopf>
+                {!mailStandard && (
+                  <TextKnopf
+                    disabled={aus}
+                    onClick={() =>
+                      z.setEntwurf({ ...e, betreff: STANDARD_BETREFF, text: standard })
+                    }
+                  >
+                    Auf Standard zurücksetzen
+                  </TextKnopf>
+                )}
+              </div>
+              {textOffen && (
+                <>
+                  <label className={styles.feldName} htmlFor="erinnerung-text">
+                    Mail – Text
+                  </label>
+                  <textarea
+                    id="erinnerung-text"
+                    className={`${styles.feld} ${styles.text}`}
+                    value={e.text}
+                    placeholder={standard}
+                    maxLength={GRENZEN.mailText}
+                    disabled={aus}
+                    onChange={(ev) => z.setEntwurf({ ...e, text: ev.target.value })}
+                  />
+                  <p className={styles.leise}>
+                    Platzhalter: {'{zeitraum}'}, {'{frist}'}, {'{gruppe}'}, {'{vorname}'} (im
+                    Betreff ohne {'{vorname}'}). Eine Leerzeile macht einen neuen Absatz; der Knopf
+                    „Im Dienstplaner eintragen“ steht unter dem zweiten Absatz.
+                  </p>
+                </>
+              )}
+              {hinweise.length > 0 && (
+                <p className={styles.leise} role="status">
+                  Diesen Platzhalter gibt es nicht: {hinweise.join(', ')}. Er würde so in der Mail
+                  stehen.
+                </p>
+              )}
               <p className={styles.leise}>
-                Platzhalter: {'{zeitraum}'}, {'{frist}'}, {'{gruppe}'}, {'{vorname}'} (im Betreff
-                ohne {'{vorname}'}). Eine Leerzeile macht einen neuen Absatz; der Knopf „Im
-                Dienstplaner eintragen“ steht unter dem zweiten Absatz.
+                Mails kommen gegen 0:15 Uhr am jeweiligen Tag. Wer alles beantwortet hat oder
+                pausiert, bekommt keine.
               </p>
+              <p className={styles.leise}>
+                {automatikHinweis(z.gruppe?.name ?? 'diese Dienstgruppe', z.eingerichtet)}
+              </p>
+              {z.laufend && (
+                <p className={styles.leise} role="status">
+                  {PLAN_GILT_AB_NAECHSTER}
+                </p>
+              )}
+              {v && (
+                <p className={styles.vorschau} aria-label="Vorschau">
+                  {v.kopf} →{' '}
+                  {v.tage.length > 0
+                    ? `Erinnerungen am ${v.tage.map(tagKurz).join(' · ')}`
+                    : 'keine Erinnerung'}
+                </p>
+              )}
+              <InChurchTools z={z} />
             </>
           )}
-          {hinweise.length > 0 && (
-            <p className={styles.leise} role="status">
-              Diesen Platzhalter gibt es nicht: {hinweise.join(', ')}. Er würde so in der Mail
-              stehen.
-            </p>
-          )}
-          <p className={styles.leise}>
-            Mails kommen gegen 0:15 Uhr am jeweiligen Tag. Wer alles beantwortet hat oder pausiert,
-            bekommt keine.
-          </p>
-          <p className={styles.leise}>
-            {automatikHinweis(z.gruppe?.name ?? 'diese Dienstgruppe', z.eingerichtet)}
-          </p>
-          {z.laufend && (
-            <p className={styles.leise} role="status">
-              {PLAN_GILT_AB_NAECHSTER}
-            </p>
-          )}
-          {v && (
-            <p className={styles.vorschau} aria-label="Vorschau">
-              {v.kopf} →{' '}
-              {v.tage.length > 0
-                ? `Erinnerungen am ${v.tage.map(tagKurz).join(' · ')}`
-                : 'keine Erinnerung'}
-            </p>
-          )}
-          <InChurchTools z={z} />
         </>
       )}
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react';
 import type { SetlistSong, SongArrangementOption } from '@shared/types/index';
 import { DEFAULT_SETTINGS, type SongSettings } from '../utils/chartSettings';
@@ -376,7 +376,7 @@ describe('SongMenu – Dateien (#321)', () => {
     const h = setup({ canEdit: true });
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
     expect(bearbeiten.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'AblaufWie im Text',
+      'Ablauf ändernWie im Text',
       'Im Editor öffnenals neue Version',
       'Dateien verwalten',
       'Stammdaten …',
@@ -386,10 +386,10 @@ describe('SongMenu – Dateien (#321)', () => {
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('#1216: „Ablauf“ steht ganz oben unter „Bearbeiten“, öffnet das Ablauf-Fenster und schließt das Menü', () => {
+  it('#1216: „Ablauf ändern“ steht ganz oben unter „Bearbeiten“, öffnet das Fenster und schließt das Menü', () => {
     const h = setup({ canEdit: true });
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
-    fireEvent.click(bearbeiten.getByText('Ablauf'));
+    fireEvent.click(bearbeiten.getByText('Ablauf ändern'));
     expect(h.onOpenAblauf).toHaveBeenCalledTimes(1);
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
@@ -406,7 +406,9 @@ describe('SongMenu – Dateien (#321)', () => {
       set: { versionKey: 'akustik' },
     });
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
-    expect(bearbeiten.getByText('Ablauf').closest('button')?.textContent).toBe('AblaufEigener');
+    expect(bearbeiten.getByText('Ablauf ändern').closest('button')?.textContent).toBe(
+      'Ablauf ändernEigener',
+    );
   });
 
   it('#1216: beim Dokument gibt es keinen „Ablauf“ – er gehört zu den Akkorden', () => {
@@ -416,7 +418,7 @@ describe('SongMenu – Dateien (#321)', () => {
       set: { viewSource: 5 },
     });
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
-    expect(bearbeiten.queryByText('Ablauf')).toBeNull();
+    expect(bearbeiten.queryByText('Ablauf ändern')).toBeNull();
   });
 
   it('zeigt es NICHT ohne Berechtigung', () => {
@@ -452,5 +454,44 @@ describe('SongMenu – zuletzt gesungen', () => {
   it('ohne Statistik (kein Recht, lädt, Fehler) keine Zeile – keine Behauptung', () => {
     setup();
     expect(screen.queryByText('Zuletzt gesungen')).toBeNull();
+  });
+});
+
+describe('SongMenu – Anzeige › Ablauf (#1216, persönlich, wirkt sofort)', () => {
+  const MIT_FLOW = () =>
+    song({
+      chordpro: '{flow: Chorus, Vers, Chorus}\n{comment: Vers}\na\n{comment: Chorus}\nb',
+    });
+
+  beforeEach(() => localStorage.clear());
+
+  it('steht unter „Anzeige“ – auch OHNE Bearbeiten-Recht – mit der aktuellen Wahl daneben', () => {
+    setup({ canEdit: false, song: MIT_FLOW() });
+    const anzeige = within(screen.getByRole('region', { name: 'Anzeige' }));
+    expect(anzeige.getByText('Ablauf').closest('button')?.textContent).toBe('AblaufWie im Text');
+  });
+
+  it('Unterseite: eine Wahl gilt sofort und schließt das Menü – kein Speichern', async () => {
+    const { ablaufAnzeige } = await import('../utils/eigenerAblauf');
+    const h = setup({ song: MIT_FLOW() });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Anzeige' })).getByText('Ablauf'));
+    fireEvent.click(screen.getByText('Mit Ablaufhinweis'));
+    expect(ablaufAnzeige()).toBe('hinweis');
+    expect(h.onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Speichern')).toBeNull();
+  });
+
+  it('ohne eigenen Ablauf (oder mit vertipptem) gibt es nichts zu wählen – keine Zeile', () => {
+    setup({ song: song({ chordpro: '{comment: Vers}\na' }) });
+    expect(
+      within(screen.getByRole('region', { name: 'Anzeige' })).queryByText('Ablauf'),
+    ).toBeNull();
+    cleanup();
+    setup({
+      song: song({ chordpro: '{flow: Refrain}\n{comment: Vers}\na' }),
+    });
+    expect(
+      within(screen.getByRole('region', { name: 'Anzeige' })).queryByText('Ablauf'),
+    ).toBeNull();
   });
 });

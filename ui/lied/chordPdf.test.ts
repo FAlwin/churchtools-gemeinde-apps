@@ -460,3 +460,44 @@ describe('satzplaene – wo A4 und Rolle was stehen haben (#614)', () => {
     expect(a4.stuecke.some((s) => s.spalte === 1)).toBe(true);
   });
 });
+
+describe('Kopf: Infozeile (#1221, Entwurf K2)', () => {
+  const T = '  ·  ';
+  const lied = (over: Partial<SetlistSong> = {}) =>
+    song({
+      author: 'Tobias Gerster',
+      originalKey: 'E',
+      targetKey: 'E',
+      timeSig: '2/2',
+      bpm: 72,
+      chordpro: '{comment: A}\na',
+      ...over,
+    });
+
+  it('Autor · Tonart · Takt · Tempo stehen in EINER Zeile, keine Etiketten mehr', () => {
+    const t = geschrieben(lied());
+    const i = t.indexOf('Tobias Gerster');
+    expect(t.slice(i, i + 7)).toEqual([
+      'Tobias Gerster',
+      T,
+      'Tonart E',
+      T,
+      'Takt 2/2',
+      T,
+      '72 BPM',
+    ]);
+  });
+
+  it('ohne Autor beginnt die Zeile mit der Tonart; ohne Tempo fehlt nur das Tempo', () => {
+    const t = geschrieben(lied({ author: '', bpm: null }));
+    const i = t.indexOf('Tonart E');
+    expect(t.slice(i, i + 3)).toEqual(['Tonart E', T, 'Takt 2/2']);
+    expect(t.some((x) => x.includes('BPM'))).toBe(false);
+  });
+
+  it('ein sehr langer Autor wird gekürzt – Tonart und Takt bleiben ganz', () => {
+    const t = geschrieben(lied({ author: 'Sehr langer Name '.repeat(20) }));
+    expect(t.some((x) => x.startsWith('Sehr langer Name') && x.endsWith('…'))).toBe(true);
+    expect(t).toEqual(expect.arrayContaining(['Tonart E', 'Takt 2/2', '72 BPM']));
+  });
+});

@@ -14,8 +14,9 @@
  * die App nie. Dafür steht ein Namensfeld da; der Name wird erst beim Schreiben geprüft (`versionsName`, „Original“ ist
  * reserviert), was ChurchTools ablehnt, steht danach hier im Fenster.
  *
- * Der Ablauf gilt für alle, die diese Version ansehen – das sagt der Hinweis. Ob das eigene Blatt ihn zeigt, regelt die
- * persönliche Auswahl „Eigener Ablauf“, die deshalb auch hier steht (dieselbe wie in Einstellungen).
+ * Der Ablauf gilt für alle, die diese Version ansehen – das sagt der Hinweis. Wie das EIGENE Blatt ihn zeigt, steht
+ * bewusst NICHT hier (Alwin, 30.11.2026: neben „Speichern“ erwartete man, auch die eigene Wahl speichern zu müssen),
+ * sondern im Lied-Menü unter „Anzeige › Ablauf“ und in Einstellungen – dort wirkt sie sofort.
  */
 import { useState } from 'react';
 import { flowSetzen } from '@shared/lieder/chordpro';
@@ -25,9 +26,6 @@ import { AblaufKarte } from '@ui/lied/editor/AblaufKarte';
 import feld from '@ui/lied/SongFields.module.scss';
 import formular from '@ui/lied/NewSongSheet.module.scss';
 import { ApiError } from '../services/api';
-import { Segment } from '@ui/bedienung/Segment';
-import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
-import { ABLAUF_ANZEIGEN, setAblaufAnzeige } from '../utils/eigenerAblauf';
 import styles from './AblaufFenster.module.scss';
 
 interface Props {
@@ -60,7 +58,6 @@ export function AblaufFenster({
   const [name, setName] = useState('');
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const eigenerAblauf = useEigenerAblauf();
 
   const geaendert = text !== gespeichert;
   const bereit = !speichert && geaendert && (!isOriginal || name.trim() !== '');
@@ -89,7 +86,7 @@ export function AblaufFenster({
 
   return (
     <Sheet
-      title="Ablauf"
+      title="Ablauf ändern"
       onClose={onClose}
       zurueck={zurueck}
       beschaeftigt={speichert}
@@ -134,19 +131,6 @@ export function AblaufFenster({
           ? 'Das Original bleibt, wie es ist. Der Ablauf kommt in eine neue Version, die dann alle sehen können.'
           : `Gilt für alle, die die Version „${versionName}“ ansehen.`}
       </p>
-      <div className={styles.schalter}>
-        <span className={feld.label}>Auf meinem Blatt</span>
-        <Segment
-          className={styles.auswahl}
-          value={eigenerAblauf}
-          ariaLabel="Auf meinem Blatt"
-          options={ABLAUF_ANZEIGEN}
-          onChange={setAblaufAnzeige}
-        />
-        <p className={styles.hinweis}>
-          Nur für dich – dieselbe Auswahl wie in Einstellungen „Eigener Ablauf“.
-        </p>
-      </div>
     </Sheet>
   );
 }

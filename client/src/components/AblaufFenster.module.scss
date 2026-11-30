@@ -1,5 +1,5 @@
 // Ablauf-Fenster am Liedblatt (#1216) – Kärtchen, Namensfeld und Feld-Stile kommen aus `AblaufKarte` bzw.
-// `SongFields`; hier nur der Hinweis „gilt für alle“ und der Abstand um die persönliche Auswahl.
+// `SongFields`; hier nur der Hinweis „gilt für alle“ und der Abstand des Namensfelds.
 
 .name {
   margin-top: 12px;
@@ -10,14 +10,4 @@
   color: var(--text2);
   font-size: 13px;
   line-height: 1.45;
-}
-
-.schalter {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.auswahl {
-  margin-top: 6px;
 }

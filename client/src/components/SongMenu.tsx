@@ -11,7 +11,8 @@
  *   standen Nur Text und die Dokumente zusammen unter „Nur Text · PDF ›“ – Alwin: „irreführend, dass man unter Nur Text
  *   eine PDF wählt“ (Entwurf „Auswahl, Anzeige & Dateien“, abgenommen).
  * - **Version:** die gewählte Fassung › (Arrangements, Versionen, neue Version, löschen)
- * - **Bearbeiten:** „Ablauf“ (#1216, Fenster `AblaufFenster`) · „Im Editor öffnen“ · „Dateien verwalten“ · „Stammdaten …“,
+ * - **Anzeige:** … · „Ablauf ›“ (nur bei eigenem Ablauf; persönlich, wirkt sofort – Unterseite, Alwin 30.11.2026)
+ * - **Bearbeiten:** „Ablauf ändern“ (#1216, Fenster `AblaufFenster`) · „Im Editor öffnen“ · „Dateien verwalten“ · „Stammdaten …“,
  *   alle direkt (seit 30.10.2026; vorher lagen
  *   Dateien und Stammdaten auf einer Unterseite) – nur mit Bearbeitungsrecht. Zuerst stand
  *   der Editor unter „Lied › Teilen, Bearbeiten …“; Alwin fand ihn dort nicht (29.10.2026, am iPhone).
@@ -31,8 +32,10 @@ import { Icon } from '@ui/icons/icons';
 import { Sheet } from '@ui/fenster/Sheet';
 import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
-import { flowEintraege, parseMetadata } from '@shared/lieder/chordpro';
+import { parseChordPro, parseMetadata, teileImFlow } from '@shared/lieder/chordpro';
 import { versionText } from '../utils/songVersions';
+import { ABLAUF_ANZEIGEN, setAblaufAnzeige } from '../utils/eigenerAblauf';
+import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './SongMenu.module.scss';
 
 /** Eine wählbare Fassung des Lieds (Original oder benannte Version). */
@@ -80,7 +83,7 @@ interface SongMenuProps {
   onSelectVersion: (versionKey: string) => void;
 }
 
-type Seite = 'start' | 'tonart' | 'datei' | 'version';
+type Seite = 'start' | 'tonart' | 'datei' | 'version' | 'ablauf';
 
 /** Eine Zeile im Fenster: links der Name, rechts Wert, Haken, Symbol oder „›“ zur Unterseite. */
 function Zeile({
@@ -154,6 +157,7 @@ export function SongMenu({
   onSelectVersion,
 }: SongMenuProps) {
   const [seite, setSeite] = useState<Seite>('start');
+  const ablaufAnzeige = useEigenerAblauf();
   /**
    * Jede Auswahl schließt das Menü – siehe Kopfkommentar.
    *
@@ -178,10 +182,15 @@ export function SongMenu({
   const mitVersionen = showsChords && (hasVersions || canEditSong);
   const dokumente = song.documents;
   const abschnitteAktiv = Object.keys(set.secShift).length;
-  /** Hat die gezeigte Fassung einen eigenen Ablauf? Dieselbe Frage wie die Marke „Eigener Ablauf“ im Editor. */
+  /**
+   * Hat die gezeigte Fassung einen eigenen Ablauf, den das Blatt auch zeigen KANN? Dieselbe Regel wie das Blatt
+   * (`teileImFlow`): Ein vertippter Flow ohne passenden Teil zählt nicht – dann gäbe es nichts zu wählen.
+   */
+  const ablaufText = showsChords ? versionText(song, set.versionKey) : '';
   const eigenerAblauf =
-    mitBearbeiten &&
-    flowEintraege(parseMetadata(versionText(song, set.versionKey)).flow).length > 0;
+    showsChords &&
+    teileImFlow(parseChordPro(ablaufText), parseMetadata(ablaufText).flow).flow.length > 0;
+  const ablaufWahl = ABLAUF_ANZEIGEN.find((a) => a.value === ablaufAnzeige) ?? ABLAUF_ANZEIGEN[0];
 
   // ── Zeilen, die in Übersicht UND Unterseite stehen können ──
   const kapo = (
@@ -269,6 +278,26 @@ export function SongMenu({
             „Bearbeiten › Dateien verwalten“.
           </p>
         )}
+      </Fenster>
+    );
+  }
+
+  if (seite === 'ablauf') {
+    return (
+      <Fenster titel="Ablauf auf meinem Blatt" zurueck={() => setSeite('start')} onClose={onClose}>
+        {ABLAUF_ANZEIGEN.map((a) => (
+          <Zeile
+            key={a.value}
+            an={a.value === ablaufAnzeige}
+            onClick={pick(() => setAblaufAnzeige(a.value))}
+          >
+            {a.label}
+          </Zeile>
+        ))}
+        <p className={styles.hinweis}>
+          Nur für dich, auf allen deinen Geräten – dieselbe Wahl wie in Einstellungen „Eigener
+          Ablauf“.
+        </p>
       </Fenster>
     );
   }
@@ -400,6 +429,12 @@ export function SongMenu({
           )}
         </Zeile>
         {nurText}
+        {/* Eigener Ablauf (#1216): wie das eigene Blatt ihn zeigt – persönlich, wirkt sofort, auch ohne Bearbeiten-Recht. */}
+        {eigenerAblauf && (
+          <Zeile weiter onClick={() => setSeite('ablauf')} rechts={<Wert>{ablaufWahl.label}</Wert>}>
+            Ablauf
+          </Zeile>
+        )}
         {/* Genau eine Datei: direkt wählbar – eine Unterseite mit einem Punkt entfällt (Kopfkommentar). */}
         {dokumente.length === 1 && (
           <Zeile
@@ -443,7 +478,7 @@ export function SongMenu({
               onClick={pick(onOpenAblauf)}
               rechts={<Wert>{eigenerAblauf ? 'Eigener' : 'Wie im Text'}</Wert>}
             >
-              Ablauf
+              Ablauf ändern
             </Zeile>
           )}
           {mitBearbeiten && (

@@ -4,4 +4,4 @@
 
 ### Neu (Musik-App)
 
-- Den Ablauf eines Lieds direkt am Liedblatt einstellen: **Lied-Menü › Bearbeiten › Ablauf** öffnet dieselben Kärtchen wie im Editor (ziehen, entfernen, Teil hinzufügen, „Wie im Text“) samt Hinweis, dass der Ablauf für alle gilt, und der eigenen Auswahl „Auf meinem Blatt“. Am Original entsteht dabei eine neue Version mit Namen, das Original bleibt unverändert. Nur für alle, die auch den Editor öffnen dürfen (#1216).
+- Den Ablauf eines Lieds direkt am Liedblatt ändern: **Lied-Menü › Bearbeiten › Ablauf ändern** öffnet dieselben Kärtchen wie im Editor (ziehen, entfernen, Teil hinzufügen, „Wie im Text“) samt Hinweis, dass der Ablauf für alle gilt. Am Original entsteht dabei eine neue Version mit Namen, das Original bleibt unverändert. Nur für alle, die auch den Editor öffnen dürfen. Wie das eigene Blatt den Ablauf zeigt, wählt man im **Lied-Menü unter Anzeige › Ablauf** – wirkt sofort, auch ohne Bearbeiten-Recht (#1216).

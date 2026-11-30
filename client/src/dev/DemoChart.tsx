@@ -86,11 +86,46 @@ const LANG: SetlistSong[] = [
   ),
 ];
 
+/**
+ * `?demo=chart&lied=ablauf`: ein Lied mit eigenem Ablauf (`{flow: …}`, #1216) und einer Version – zum Prüfen von
+ * „Eigenen Ablauf zeigen“ (aus: wie im Text, an: umsortiert mit „Ablauf: …“) und „Lied-Menü › Bearbeiten › Ablauf“.
+ */
+const ABLAUF: SetlistSong[] = [
+  {
+    ...song(
+      999010,
+      'Treu (mit Ablauf)',
+      'E',
+      `{title: Treu}
+{flow: Vers, Chorus, Vers, Chorus, Chorus}
+{comment: Vers}
+[E]Du bleibst an meiner Seite [F#m7]du schämst dich nicht für mich
+[A]Du weißt ich bin untreu [B]und dennoch gehst du nicht
+{comment: Chorus}
+[E]Du bist treu Herr [A]an jedem neuen Tag
+[E]Du bist treu Herr [F#m7]auch wenn ich ver - sag [B]`,
+    ),
+    versions: [
+      {
+        key: 'kurz',
+        name: 'Kurz',
+        writtenKey: null,
+        text: `{title: Treu}
+{flow: Chorus, Vers, Chorus}
+{comment: Vers}
+[E]Du bleibst an meiner Seite [F#m7]du schämst dich nicht für mich
+{comment: Chorus}
+[E]Du bist treu Herr [A]an jedem neuen Tag`,
+      },
+    ],
+  },
+];
+
 export function DemoChart() {
-  const lang = new URLSearchParams(window.location.search).get('lied') === 'lang';
+  const lied = new URLSearchParams(window.location.search).get('lied');
   return (
     <ChordChart
-      songs={lang ? LANG : SONGS}
+      songs={lied === 'lang' ? LANG : lied === 'ablauf' ? ABLAUF : SONGS}
       startIndex={0}
       kopf={{ titel: 'Demo – Liedblatt', zurueckZiel: 'Ablauf' }}
       onBack={() => undefined}

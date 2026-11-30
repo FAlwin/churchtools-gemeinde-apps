@@ -1,6 +1,10 @@
 // Ablauf-Fenster am Liedblatt (#1216) – Kärtchen, Namensfeld und Feld-Stile kommen aus `AblaufKarte` bzw.
 // `SongFields`; hier nur der Hinweis „gilt für alle“ und der Abstand um den persönlichen Schalter.
 
+.name {
+  margin-top: 12px;
+}
+
 .hinweis {
   margin: 12px 0 0;
   color: var(--text2);

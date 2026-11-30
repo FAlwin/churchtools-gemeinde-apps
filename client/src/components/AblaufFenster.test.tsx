@@ -27,9 +27,13 @@ function mitFlow(eintraege: string[]): string {
   return TEXT.slice(0, a.from) + a.insert + TEXT.slice(a.to);
 }
 
-function zeige(over: { isOriginal?: boolean; schreiben?: ReturnType<typeof vi.fn> } = {}) {
+type Schreiben = (text: string, name: string, neu: boolean) => Promise<unknown>;
+
+function zeige(
+  over: { isOriginal?: boolean; schreiben?: ReturnType<typeof vi.fn<Schreiben>> } = {},
+) {
   const h = {
-    schreiben: over.schreiben ?? vi.fn().mockResolvedValue({}),
+    schreiben: over.schreiben ?? vi.fn<Schreiben>().mockResolvedValue({}),
     onGespeichert: vi.fn(),
     onClose: vi.fn(),
     zurueck: vi.fn(),
@@ -74,7 +78,7 @@ describe('AblaufFenster (#1216)', () => {
   });
 
   it('„Wie im Text“ nimmt eine vorhandene Flow-Zeile wieder heraus', async () => {
-    const h = vi.fn().mockResolvedValue({});
+    const h = vi.fn<Schreiben>().mockResolvedValue({});
     render(
       <AblaufFenster
         text={mitFlow(['Chorus', 'Vers'])}
@@ -112,7 +116,9 @@ describe('AblaufFenster (#1216)', () => {
   it('lehnt ChurchTools ab, steht die Meldung im Fenster – es bleibt offen, nichts geht verloren', async () => {
     const h = zeige({
       isOriginal: true,
-      schreiben: vi.fn().mockRejectedValue(new ApiError(409, 'Es gibt bereits eine Version „X“.')),
+      schreiben: vi
+        .fn<Schreiben>()
+        .mockRejectedValue(new ApiError(409, 'Es gibt bereits eine Version „X“.')),
     });
     fireEvent.click(screen.getByRole('button', { name: 'Vers' }));
     fireEvent.change(screen.getByLabelText('Name der neuen Version'), { target: { value: 'X' } });

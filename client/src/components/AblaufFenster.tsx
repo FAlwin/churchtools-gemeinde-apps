@@ -109,7 +109,7 @@ export function AblaufFenster({
       <AblaufKarte text={text} setzen={setzen} immerOffen />
       {isOriginal && (
         <form
-          className={feld.field}
+          className={`${feld.field} ${styles.name}`}
           onSubmit={(e) => {
             e.preventDefault();
             void speichern();

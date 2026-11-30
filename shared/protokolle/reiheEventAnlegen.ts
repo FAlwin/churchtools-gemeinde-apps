@@ -9,7 +9,7 @@
  */
 import { tagPunkt } from '../ct/datum';
 import { eintragFehler, eintragVorbelegung, type Eintrag } from './termine';
-import { istTag, type ReiheEvent, type ReiheZeile } from './themenreihe';
+import { istTag, zeilenSortiert, type ReiheEvent, type ReiheZeile } from './themenreihe';
 
 /** Die Vorgabe für Beginn und Ende – ein Jugendabend (Entwurf `reihe-event-anlegen-s3-v1`). */
 export const EVENT_BEGINN = '19:30';
@@ -30,6 +30,40 @@ export function kalenderMitEvents(
 /** Die Abende, die ein Event bekommen können: mit gültigem Datum und **ohne** Event. */
 export const zeilenOhneEvent = (zeilen: readonly ReiheZeile[]): ReiheZeile[] =>
   zeilen.filter((z) => istTag(z.datum) && z.eventId === null);
+
+/**
+ * **Welcher Kalender vorbelegt wird** (Reihenfolge): (a) der Kalender eines Events, das in dieser Reihe schon bei einem Abend
+ * steht – sofern er zur Auswahl gehört, (b) der zuletzt im Fenster gewählte (gemerkt) – sofern er noch zur Auswahl gehört,
+ * (c) der erste der Auswahl. Keine Kalender: `null`.
+ */
+export function kalenderVorbelegung(
+  auswahl: readonly number[],
+  q: { ausReihe: number | null; gemerkt: number | null },
+): number | null {
+  if (q.ausReihe !== null && auswahl.includes(q.ausReihe)) return q.ausReihe;
+  if (q.gemerkt !== null && auswahl.includes(q.gemerkt)) return q.gemerkt;
+  return auswahl[0] ?? null;
+}
+
+/**
+ * **Welche Eventvorlage vorbelegt wird:** die zuletzt gewählte (gemerkt), sofern es sie noch gibt; sonst – gibt es genau eine
+ * Vorlage – diese; sonst keine (`null`, das Fenster bleibt grau). Die Nummer 0 („Standard“) ist eine Vorlage wie jede andere.
+ */
+export function vorlageVorbelegung(
+  vorlagen: readonly number[],
+  gemerkt: number | null,
+): number | null {
+  if (gemerkt !== null && vorlagen.includes(gemerkt)) return gemerkt;
+  return vorlagen.length === 1 ? vorlagen[0] : null;
+}
+
+/**
+ * **Der Abend, an dessen Event der Kalender abgelesen wird:** der früheste mit gültigem Datum **und** Event (nach Datum, bei
+ * gleichem Tag in der Reihenfolge der Zeilen) – `null`, wenn kein Abend ein Event hat.
+ */
+export function zeileMitEventFuerKalender(zeilen: readonly ReiheZeile[]): ReiheZeile | null {
+  return zeilenSortiert(zeilen).find((z) => z.eventId !== null && istTag(z.datum)) ?? null;
+}
 
 /** Was im Fenster „Event anlegen“ eingegeben wird. */
 export interface EventAnlegenEingabe {

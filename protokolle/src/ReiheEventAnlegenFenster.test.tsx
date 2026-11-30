@@ -8,11 +8,17 @@ import {
   type ReiheEvent,
   type Themenreihe,
 } from '@shared/protokolle/themenreihe';
+import { ctDaten } from '@ui/ct/verbindung';
 import { eventZumTerminLesen, ladeEventVorlagen } from './eventsLesen';
 import { ladeSchreibKalender } from './kalenderListe';
 import { ReiheFenster } from './ReiheFenster';
 import { schonImKalender, terminLegen } from './terminEintragen';
+import { merkSchluessel } from './useToDoEinstellungen';
 
+// Ohne Netz: die Einstellungen gleichen sonst echt mit ChurchTools ab (`ohneAbgleich`).
+vi.mock('./useToDoEinstellungen', async (orig) =>
+  (await import('./ohneAbgleich.testutil')).ohneAbgleich(orig),
+);
 vi.mock('./kalenderListe', () => ({ ladeSchreibKalender: vi.fn() }));
 vi.mock('./terminEintragen', () => ({ schonImKalender: vi.fn(), terminLegen: vi.fn() }));
 vi.mock('./eventsLesen', async (orig) => ({
@@ -68,6 +74,7 @@ const zeigen = (eventAnlegen: readonly number[] | null = KALENDER, r = reihe) =>
       ich={{ person: 1 }}
       eventAnlegen={eventAnlegen ?? undefined}
       onGespeichert={vi.fn()}
+      onGeloescht={vi.fn()}
       onClose={vi.fn()}
     />,
   );
@@ -87,6 +94,7 @@ const einzeln = async (nr = 0) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
   vi.mocked(ladeSchreibKalender).mockResolvedValue([{ id: 4, name: 'Jugend' }]);
   vi.mocked(ladeEventVorlagen).mockResolvedValue(VORLAGEN);
   vi.mocked(schonImKalender).mockResolvedValue(null);
@@ -153,7 +161,7 @@ describe('Einzeln anlegen', () => {
     expect(within(f).getByLabelText<HTMLInputElement>('Ende').value).toBe('21:30');
     expect(
       within(f).getByText(
-        'Aus der Vorlage kommen Dienste und Ablauf. Es geht keine Einladung raus.',
+        'Aus der Vorlage kommen die Dienste. Einen Ablauf legt „In Events übertragen“ an. Es geht keine Einladung raus.',
       ),
     ).toBeTruthy();
     expect(anlegenKnopf(f).disabled).toBe(true);
@@ -336,5 +344,189 @@ describe('Für alle Abende auf einmal', () => {
     expect(s.textContent).toContain('1 Event angelegt.');
     expect(s.textContent).toContain('Am 27.01.2027 wurde nichts angelegt');
     expect(terminLegen).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Vorbelegung und Merken (Kalender, Eventvorlage)', () => {
+  const KALENDER2 = [
+    { id: 2, name: 'Bandproben' },
+    { id: 4, name: 'Jugend' },
+  ];
+  /** Eine Reihe ohne jedes Event – die Vorbelegung aus der Reihe entfällt. */
+  const ohneEvents = neueThemenreihe({
+    ...reihe,
+    zeilen: [neueZeile('b', '2027-01-27'), neueZeile('c', '2027-02-10')],
+  });
+  /** Was `GET /events` um den Tag des Abends „a“ liefert: das Event der Reihe in diesem Kalender. */
+  const eventInKalender = (kalender: number) =>
+    vi.mocked(ctDaten).mockResolvedValue([
+      {
+        id: 10,
+        name: 'Bestehendes Event',
+        startDate: '2027-01-13T18:30:00Z',
+        calendar: { domainIdentifier: String(kalender) },
+      },
+    ]);
+  const merke = (felder: Record<string, unknown>) =>
+    localStorage.setItem(
+      merkSchluessel(1),
+      JSON.stringify({
+        v: 1,
+        felder: Object.fromEntries(Object.entries(felder).map(([k, w]) => [k, { w, t: 5 }])),
+      }),
+    );
+  const gemerkt = () =>
+    (
+      JSON.parse(localStorage.getItem(merkSchluessel(1)) ?? '{"felder":{}}') as {
+        felder: Record<string, { w: unknown }>;
+      }
+    ).felder;
+  const kalenderWahl = (f: HTMLElement) => within(f).getByLabelText<HTMLSelectElement>('Kalender');
+  const vorlageWahl = (f: HTMLElement) =>
+    within(f).getByLabelText<HTMLSelectElement>('Eventvorlage');
+  const oeffnen = async (r = reihe) => {
+    zeigen(KALENDER, r);
+    return einzeln(0);
+  };
+
+  beforeEach(() => vi.mocked(ladeSchreibKalender).mockResolvedValue(KALENDER2));
+
+  it('(c) nichts bekannt: wie bisher der erste Kalender, die Vorlage bleibt leer', async () => {
+    const f = await oeffnen(ohneEvents);
+    expect(kalenderWahl(f).value).toBe('2');
+    expect(vorlageWahl(f).value).toBe('');
+    expect(anlegenKnopf(f).disabled).toBe(true);
+  });
+
+  it('(a) ein Event der Reihe liegt im Kalender 4: der ist vorgewählt – vor dem Gemerkten', async () => {
+    eventInKalender(4);
+    merke({ reiheKalender: 2 });
+    const f = await oeffnen();
+    await waitFor(() => expect(kalenderWahl(f).value).toBe('4'));
+    expect(vi.mocked(ctDaten).mock.calls.some((c) => String(c[0]).startsWith('/events?'))).toBe(
+      true,
+    );
+  });
+
+  it('(a) liegt das Event in einem Kalender, der nicht zur Auswahl gehört: weiter mit dem Gemerkten', async () => {
+    eventInKalender(9);
+    merke({ reiheKalender: 4 });
+    const f = await oeffnen();
+    await waitFor(() => expect(kalenderWahl(f).value).toBe('4'));
+  });
+
+  it('(a) das Lesen der Events scheitert: keine Meldung, es geht mit (b)/(c) weiter', async () => {
+    // Das erste Lesen gehört „Event wählen“ (ohne das gäbe es den Knopf nicht), das zweite der Vorbelegung.
+    vi.mocked(ctDaten).mockResolvedValueOnce([]).mockRejectedValue(new ApiError(503, 'weg'));
+    merke({ reiheKalender: 4 });
+    const f = await oeffnen();
+    await waitFor(() => expect(kalenderWahl(f).value).toBe('4'));
+    expect(within(f).queryByRole('alert')).toBeNull();
+  });
+
+  it('(b) kein Event in der Reihe, aber ein gemerkter Kalender: der ist vorgewählt', async () => {
+    merke({ reiheKalender: 4 });
+    const f = await oeffnen(ohneEvents);
+    expect(kalenderWahl(f).value).toBe('4');
+  });
+
+  it('(b) der gemerkte Kalender gibt es nicht mehr (oder nicht für diese Person): der erste', async () => {
+    merke({ reiheKalender: 99 });
+    const f = await oeffnen(ohneEvents);
+    expect(kalenderWahl(f).value).toBe('2');
+  });
+
+  it('wer selbst wählt, behält seine Wahl', async () => {
+    merke({ reiheKalender: 4 });
+    const f = await oeffnen(ohneEvents);
+    fireEvent.change(kalenderWahl(f), { target: { value: '2' } });
+    expect(kalenderWahl(f).value).toBe('2');
+  });
+
+  it('die gemerkte Vorlage ist vorgewählt, Anlegen sofort möglich', async () => {
+    merke({ reiheVorlage: 7 });
+    const f = await oeffnen(ohneEvents);
+    expect(vorlageWahl(f).value).toBe('7');
+    expect(anlegenKnopf(f).disabled).toBe(false);
+  });
+
+  it('die gemerkte Vorlage 0 („Standard“) zählt – sie ist nicht „keine“', async () => {
+    merke({ reiheVorlage: 0 });
+    const f = await oeffnen(ohneEvents);
+    expect(vorlageWahl(f).value).toBe('0');
+    expect(anlegenKnopf(f).disabled).toBe(false);
+  });
+
+  it('die gemerkte Vorlage gibt es nicht mehr: leer wie bisher', async () => {
+    merke({ reiheVorlage: 99 });
+    const f = await oeffnen(ohneEvents);
+    expect(vorlageWahl(f).value).toBe('');
+    expect(anlegenKnopf(f).disabled).toBe(true);
+  });
+
+  it('gibt es genau eine Vorlage, ist sie vorgewählt – auch „Standard“ (0)', async () => {
+    vi.mocked(ladeEventVorlagen).mockResolvedValue([{ id: 0, name: 'Standard' }]);
+    const f = await oeffnen(ohneEvents);
+    expect(vorlageWahl(f).value).toBe('0');
+    expect(anlegenKnopf(f).disabled).toBe(false);
+  });
+
+  it('beim erfolgreichen Anlegen wird gemerkt, was gewählt war – je Person', async () => {
+    const f = await oeffnen(ohneEvents);
+    fireEvent.change(kalenderWahl(f), { target: { value: '4' } });
+    waehle(f, '7');
+    expect(gemerkt().reiheKalender).toBeUndefined();
+    fireEvent.click(anlegenKnopf(f));
+    await screen.findByRole('status');
+    expect(gemerkt().reiheKalender.w).toBe(4);
+    expect(gemerkt().reiheVorlage.w).toBe(7);
+    expect(localStorage.getItem(merkSchluessel(2))).toBeNull();
+  });
+
+  it('die Vorlage „Standard“ (0) wird als 0 gemerkt', async () => {
+    const f = await oeffnen(ohneEvents);
+    waehle(f, '0');
+    fireEvent.click(anlegenKnopf(f));
+    await screen.findByRole('status');
+    expect(gemerkt().reiheVorlage.w).toBe(0);
+  });
+
+  it('das nächste Fenster (nächster Abend) kommt schon vorbelegt', async () => {
+    const f = await oeffnen(ohneEvents);
+    fireEvent.change(kalenderWahl(f), { target: { value: '4' } });
+    waehle(f, '7');
+    fireEvent.click(anlegenKnopf(f));
+    await screen.findByRole('status');
+    const g = await einzeln();
+    expect(kalenderWahl(g).value).toBe('4');
+    expect(vorlageWahl(g).value).toBe('7');
+    expect(anlegenKnopf(g).disabled).toBe(false);
+  });
+
+  it('scheitert das Anlegen, wird nichts gemerkt', async () => {
+    vi.mocked(terminLegen).mockRejectedValue(new ApiError(422, 'abgelehnt'));
+    const f = await oeffnen(ohneEvents);
+    fireEvent.change(kalenderWahl(f), { target: { value: '4' } });
+    waehle(f, '7');
+    fireEvent.click(anlegenKnopf(f));
+    await screen.findByRole('status');
+    expect(gemerkt().reiheKalender).toBeUndefined();
+    expect(gemerkt().reiheVorlage).toBeUndefined();
+  });
+
+  it('steht am Tag schon ein Termin (nichts angelegt), wird nichts gemerkt', async () => {
+    vi.mocked(schonImKalender).mockResolvedValue({ id: 9, titel: 'Jugendabend', beginn: 'x' });
+    const f = await oeffnen(ohneEvents);
+    fireEvent.change(kalenderWahl(f), { target: { value: '4' } });
+    waehle(f, '7');
+    fireEvent.click(anlegenKnopf(f));
+    await screen.findByRole('status');
+    expect(gemerkt().reiheKalender).toBeUndefined();
+  });
+
+  it('der Hinweis: Dienste aus der Vorlage, Ablauf erst durch „In Events übertragen“', async () => {
+    const f = await oeffnen(ohneEvents);
+    expect(within(f).getByText(/Aus der Vorlage kommen die Dienste\./)).toBeTruthy();
+    expect(within(f).queryByText(/Dienste und Ablauf/)).toBeNull();
   });
 });

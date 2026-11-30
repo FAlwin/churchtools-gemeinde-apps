@@ -19,6 +19,7 @@ export function ReiheBearbeitenFenster(p: {
   /** Kalender mit „Termine anlegen“ und „Events anlegen“ – für „Event neu anlegen“ im Fenster. */
   eventAnlegen: readonly number[];
   onGespeichert: (r: Themenreihe) => void;
+  onGeloescht: (id: string) => void;
   onClose: () => void;
 }) {
   const [gruppe, setGruppe] = useState(p.f.gruppe);
@@ -41,6 +42,7 @@ export function ReiheBearbeitenFenster(p: {
       }
       eventAnlegen={p.eventAnlegen}
       onGespeichert={p.onGespeichert}
+      onGeloescht={p.onGeloescht}
       onClose={p.onClose}
     />
   );

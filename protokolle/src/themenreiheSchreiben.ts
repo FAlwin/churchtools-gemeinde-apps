@@ -8,6 +8,7 @@
  */
 import {
   istThemenreihe,
+  reiheGeloescht,
   reiheLesen,
   reiheSchreibform,
   type Themenreihe,
@@ -66,6 +67,36 @@ export function themenreiheSpeichern(
     () => {
       if (vorher !== null) throw new ReiheGeaendert();
       return soll;
+    },
+    TEXTE,
+  );
+}
+
+/**
+ * **Eine Reihe löschen** – weich: derselbe Wert bekommt `geloescht` (nie hart gelöscht, S0), über denselben Weg wie das
+ * Speichern (frisch lesen, schreiben, **nachlesen**). `gesehen`: die Reihe, wie das Fenster sie beim Öffnen las – hat jemand sie
+ * inzwischen geändert (oder gibt es sie nicht mehr), wird nichts geschrieben (`ReiheGeaendert`). Ist sie schon als gelöscht
+ * vermerkt, ist das Ziel erreicht – derselbe Stand wird bestätigt. Jeder Fehler (403, Netz) wird geworfen; die Reihe
+ * bleibt dann, wie sie war. Die Events in ChurchTools und ihre Infos werden **nicht** angefasst.
+ */
+export function themenreiheLoeschen(
+  ort: MitarbeitOrt,
+  gesehen: Themenreihe,
+  ich: number,
+  am: string,
+): Promise<Themenreihe> {
+  const vorher = JSON.stringify(reiheSchreibform(gesehen));
+  return wertNachgelesen(
+    ort,
+    istThemenreihe,
+    gesehen.id,
+    (alt) => {
+      if (alt.geloescht) return alt;
+      if (JSON.stringify(reiheSchreibform(alt)) !== vorher) throw new ReiheGeaendert();
+      return reiheSchreibform(reiheGeloescht(alt, ich, am));
+    },
+    () => {
+      throw new ReiheGeaendert();
     },
     TEXTE,
   );

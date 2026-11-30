@@ -12,6 +12,10 @@ vi.mock('./themenreiheSchreiben', async (orig) => ({
   ladeThemenreihen: vi.fn(),
   themenreiheSpeichern: vi.fn(),
 }));
+// Ohne Netz: die Einstellungen (Fenster „Reihe“) gleichen sonst echt mit ChurchTools ab (`ohneAbgleich`).
+vi.mock('./useToDoEinstellungen', async (orig) =>
+  (await import('./ohneAbgleich.testutil')).ohneAbgleich(orig),
+);
 vi.mock('./mitglieder', () => ({ ladeGruppenMitglieder: vi.fn(() => Promise.resolve([])) }));
 vi.mock('@ui/ct/terminInfosPort', () => ({ leseEvent: vi.fn(), speichereInfos: vi.fn() }));
 afterEach(cleanup);

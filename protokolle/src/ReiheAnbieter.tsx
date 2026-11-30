@@ -44,8 +44,11 @@ export function ReiheAnbieter({
   // Gerade gespeichert und noch nicht neu gelesen – gilt über dem Gelesenen.
   const [lokal, setLokal] = useState<ReadonlyMap<string, Themenreihe>>(new Map());
 
+  // Gerade gelöscht – steht nie wieder in `reihen`, und das Fehlen löst kein erneutes Laden aus.
+  const [weg, setWeg] = useState<ReadonlySet<string>>(new Set());
+
   const [geladen, setGeladen] = useState<ReadonlyMap<string, Themenreihe> | null>(null);
-  const fehlend = ids.filter((id) => !lokal.has(id) && !geladen?.has(id));
+  const fehlend = ids.filter((id) => !weg.has(id) && !lokal.has(id) && !geladen?.has(id));
   const bedarf = fehlend.join(',');
   const laden = useLaden(
     async () => {
@@ -58,7 +61,10 @@ export function ReiheAnbieter({
     { behalten: true },
   );
 
-  const reihen = useMemo(() => new Map([...(geladen ?? []), ...lokal]), [geladen, lokal]);
+  const reihen = useMemo(
+    () => new Map([...(geladen ?? []), ...lokal].filter(([id]) => !weg.has(id))),
+    [geladen, lokal, weg],
+  );
   const stand: ReiheStand =
     laden.stand.art === 'fehler'
       ? 'fehler'
@@ -79,11 +85,13 @@ export function ReiheAnbieter({
     (r: Themenreihe) => setLokal((alt) => new Map(alt).set(r.id, r)),
     [],
   );
+  const onGeloescht = useCallback((id: string) => setWeg((alt) => new Set(alt).add(id)), []);
   const { bearbeiten, uebertragen, neu, fenster } = useReiheFenster({
     ortVon,
     bekannt,
     onFrisch,
     onGespeichert,
+    onGeloescht,
     ich: basis?.ich ?? null,
     eventKalender: basis ? basis.eventKalender : [],
     ablaufKalender: basis ? basis.ablaufKalender : [],

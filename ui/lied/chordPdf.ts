@@ -68,8 +68,7 @@ const MUTED_COLOR: [number, number, number] = [90, 90, 90];
 // Kopfband im ChurchTools-Stil (#1221, Entwurf CT-1) – dieselben Werte wie `ui/design/_farben.scss`:
 const KOPF_GRUND: [number, number, number] = [248, 250, 252]; // slate-50 (`--section`)
 const KOPF_RAND: [number, number, number] = [226, 232, 240]; // slate-200 (`--border`)
-const KOPF_ETIKETT: [number, number, number] = [241, 245, 249]; // slate-100 (`--surface3`)
-const KOPF_ETIKETT_TEXT: [number, number, number] = [69, 85, 108]; // slate-600 (`--text2`)
+const KOPF_GEDAEMPFT: [number, number, number] = [69, 85, 108]; // slate-600 (`--text2`) – Autor
 const KOPF_BLAU: [number, number, number] = [21, 93, 252]; // blue-600 (`--blue`)
 /** Innenabstand des Bands links, rechts, oben (liegt im Seitenrand). */
 const KOPF_POLSTER = 3;
@@ -189,7 +188,7 @@ export function generateChordPdf(
     if (y + space > bottom) nextColumn();
   }
 
-  // Kopf: Logo oben rechts, daneben das Kopfband (#1221) mit Titel / Autor / Etiketten Tonart, Takt, Tempo / Ablauf.
+  // Kopf: Logo oben rechts, daneben das Kopfband (#1221) mit Titel / „Autor · Tonart · Takt · Tempo“ / Ablauf.
   let logoBottom = MARGIN;
   if (logo) {
     try {
@@ -223,10 +222,10 @@ export function generateChordPdf(
     eigenerAblauf === 'gesungen' ? imFlow.teile : teileImFlow(abschnitte, undefined).teile;
 
   const headKey = displayKey || song.targetKey || song.originalKey || '';
-  const etiketten: string[] = [];
-  if (headKey) etiketten.push(`Tonart ${headKey}`);
-  if (song.timeSig) etiketten.push(`Takt ${song.timeSig}`);
-  if (song.bpm) etiketten.push(`${song.bpm} BPM`);
+  const infoTeile: string[] = [];
+  if (headKey) infoTeile.push(`Tonart ${headKey}`);
+  if (song.timeSig) infoTeile.push(`Takt ${song.timeSig}`);
+  if (song.bpm) infoTeile.push(`${song.bpm} BPM`);
 
   // Rechts bleibt das Logo frei – der Wegweiser kann mehrzeilig werden.
   const kopfRechts = PAGE_W - MARGIN - (logo ? 22 : 0);
@@ -234,7 +233,7 @@ export function generateChordPdf(
   const ablaufText = `${ABLAUF_WORT}  ${flow.join(' – ')}`;
 
   /**
-   * **Der Kopf im Kopfband** (#1221, Entwurf CT-1, Alwin 30.11.2026): Titel, Autor, Etiketten für Tonart/Takt/Tempo und
+   * **Der Kopf im Kopfband** (#1221, Band CT-1, Kopf K2, Alwin 30.11.2026): Titel, eine Infozeile Autor · Tonart · Takt und
    * der Ablauf auf einem hellen Band im ChurchTools-Stil. **Die Zeilenvorschübe sind exakt die von vorher** – das Band
    * liegt im Rand darüber und im Abstand darunter (`KOPF_ABSTAND`), sonst begänne der Text woanders und gezeichnete
    * Anmerkungen säßen auf allen Blättern daneben (Momentaufnahme `kopfHoehe.test.ts`).
@@ -252,34 +251,14 @@ export function generateChordPdf(
     }
     ky += titlePt * PT_TO_MM + 1.5;
 
-    if (head.author) {
-      if (zeichnen) {
-        d.setFont('helvetica', 'normal');
-        d.setFontSize(subPt);
-        d.setTextColor(...MUTED_COLOR);
-        d.text(head.author, MARGIN, ky + subH);
-      }
-      ky += subH + 1;
-    }
-
-    if (etiketten.length) {
-      if (zeichnen) {
-        d.setFont('helvetica', 'bold');
-        d.setFontSize(subPt);
-        const grund = ky + subH;
-        let ex = MARGIN;
-        for (const e of etiketten) {
-          const w = d.getTextWidth(e) + 2.4;
-          d.setFillColor(...KOPF_ETIKETT);
-          d.setDrawColor(...KOPF_RAND);
-          d.setLineWidth(0.2);
-          d.roundedRect(ex, grund - subH * 0.78 - 0.7, w, subH * 0.78 + 1.6, 0.9, 0.9, 'FD');
-          d.setTextColor(...KOPF_ETIKETT_TEXT);
-          d.text(e, ex + 1.2, grund);
-          ex += w + 1.6;
-        }
-      }
-      ky += subH + 1;
+    // Autor · Tonart · Takt · Tempo in EINER ruhigen Zeile (Entwurf K2, Alwin 30.11.2026 – die Etiketten wirkten gedrängt).
+    // Der alte Kopf brauchte dafür bis zu zwei Zeilen; der Vorschub bleibt genau so groß (Anmerkungen!), die frei
+    // gewordene Zeile wird je zur Hälfte Luft über und unter der Infozeile.
+    const infoZeilen = (head.author ? 1 : 0) + (infoTeile.length ? 1 : 0);
+    if (infoZeilen > 0) {
+      const luft = (infoZeilen - 1) * (subH + 1);
+      if (zeichnen) infoZeile(ky + luft / 2 + subH);
+      ky += infoZeilen * (subH + 1);
     }
 
     if (flow.length > 0) {
@@ -287,9 +266,6 @@ export function generateChordPdf(
       d.setFontSize(subPt);
       const zeilen = d.splitTextToSize(ablaufText, kopfRechts - MARGIN) as string[];
       if (zeichnen) {
-        d.setDrawColor(...KOPF_RAND);
-        d.setLineWidth(0.2);
-        d.line(MARGIN, ky + 0.3, kopfRechts, ky + 0.3);
         if (ablaufKuerzel) kuerzelZeile(ky);
         else
           zeilen.forEach((z, n) => {
@@ -310,6 +286,39 @@ export function generateChordPdf(
       ky += zeilen.length * (subH + 1);
     }
     return ky;
+  }
+
+  /** Die Infozeile (K2): Autor gedämpft, dann „· Tonart E · Takt 4/4 · 72 BPM“ kräftig. Zu lang → Autor gekürzt. */
+  function infoZeile(grund: number) {
+    d.setFontSize(subPt);
+    const TRENNER = '  ·  ';
+    d.setFont('helvetica', 'bold');
+    const rest = infoTeile;
+    const fettBreite = rest.reduce((w, t) => w + d.getTextWidth(t), 0);
+    d.setFont('helvetica', 'normal');
+    const trennerZahl = Math.max(0, rest.length - 1) + (head.author && rest.length ? 1 : 0);
+    const frei = kopfRechts - MARGIN - fettBreite - trennerZahl * d.getTextWidth(TRENNER);
+    let autor = head.author;
+    if (autor && d.getTextWidth(autor) > frei) {
+      while (autor.length > 1 && d.getTextWidth(autor + '…') > frei) autor = autor.slice(0, -1);
+      autor = autor.trimEnd() + '…';
+    }
+    let ix = MARGIN;
+    const teile: { text: string; fett: boolean }[] = [];
+    if (autor) teile.push({ text: autor, fett: false });
+    for (const t of rest) teile.push({ text: t, fett: true });
+    teile.forEach((t, n) => {
+      if (n > 0) {
+        d.setFont('helvetica', 'normal');
+        d.setTextColor(...MUTED_COLOR);
+        d.text(TRENNER, ix, grund);
+        ix += d.getTextWidth(TRENNER);
+      }
+      d.setFont('helvetica', t.fett ? 'bold' : 'normal');
+      d.setTextColor(...(t.fett ? TEXT_COLOR : KOPF_GEDAEMPFT));
+      d.text(t.text, ix, grund);
+      ix += d.getTextWidth(t.text);
+    });
   }
 
   /** Die Kürzel-Zeile (#1221): „Ablauf“ in Blau, dann V · C · V · C², Wiederholungen hochgestellt. */

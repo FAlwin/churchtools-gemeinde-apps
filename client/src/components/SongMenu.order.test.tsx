@@ -33,7 +33,16 @@ const VERSION = { key: 'original', name: 'Original' };
 function renderMenu(spy: { onClose: () => void; onOpenKeyPicker: () => void }) {
   render(
     <SongMenu
-      song={{ id: 1, title: 'Testlied', originalKey: 'G', documents: [] } as never}
+      song={
+        {
+          id: 1,
+          title: 'Testlied',
+          originalKey: 'G',
+          documents: [],
+          versions: [],
+          chordpro: '',
+        } as never
+      }
       set={SETTINGS}
       curKey="G"
       sections={[{ name: 'Vers 1', lines: [] } as never]}

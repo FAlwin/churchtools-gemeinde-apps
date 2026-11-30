@@ -15,7 +15,6 @@ vi.mock('../services/userSettings', () => ({
 }));
 
 const { AblaufFenster } = await import('./AblaufFenster');
-const { ablaufAnzeige, setAblaufAnzeige } = await import('../utils/eigenerAblauf');
 
 /** Transponiert wird nichts – Akkorde in G, Kopf mit Tonart: Der Rest muss Zeichen für Zeichen bleiben. */
 const TEXT = '{title: Lied}\n{key: G}\n{comment: Vers}\n[G]v\n{comment: Chorus}\n[D]c';
@@ -133,18 +132,10 @@ describe('AblaufFenster (#1216)', () => {
     expect(speichernKnopf(/Als Version speichern/)).toHaveProperty('disabled', false);
   });
 
-  it('„Auf meinem Blatt“ ist dieselbe persönliche Auswahl wie in Einstellungen – drei Stufen', () => {
+  it('die persönliche Anzeige steht NICHT im Fenster – Speichern gilt nur für die Kärtchen (Alwin, 30.11.2026)', () => {
     zeige();
-    const gruppe = within(screen.getByRole('group', { name: 'Auf meinem Blatt' }));
-    const gedrueckt = () =>
-      gruppe.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true')
-        ?.textContent;
-    expect(gedrueckt()).toBe('Wie im Text');
-    fireEvent.click(gruppe.getByRole('button', { name: 'Mit Ablaufhinweis' }));
-    expect(ablaufAnzeige()).toBe('hinweis');
-    expect(gedrueckt()).toBe('Mit Ablaufhinweis');
-    act(() => setAblaufAnzeige('gesungen'));
-    expect(gedrueckt()).toBe('Wie gesungen');
-    act(() => setAblaufAnzeige('text'));
+    expect(screen.queryByRole('group', { name: 'Auf meinem Blatt' })).toBeNull();
+    expect(screen.queryByText('Wie gesungen')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Ablauf ändern' })).toBeTruthy();
   });
 });

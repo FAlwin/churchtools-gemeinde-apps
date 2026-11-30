@@ -684,20 +684,23 @@ Ablauf gilt für alle.
 „Ablauf: …“ oben, jeder Teil einmal in der Reihenfolge des Texts. In **Einstellungen › Eigener Ablauf** wählt man
 **Mit Ablaufhinweis** (oben „Ablauf: …“, Teile weiter je einmal wie im Text) oder **Wie gesungen** (oben „Ablauf: …“,
 Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben) – auf dem Bildschirm, in „Als PDF teilen“ und im PDF des
-ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten. Im **Lied-Menü › Bearbeiten › Ablauf** stellt man den
-Ablauf ein, ohne den Editor zu öffnen: dieselben Kärtchen, dazu der Hinweis, dass der Ablauf für alle gilt, und die
-eigene Auswahl „Auf meinem Blatt“.
+ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten und steht auch im **Lied-Menü › Anzeige › Ablauf** (wirkt
+sofort, ohne Speichern, auch ohne Bearbeiten-Recht). Im **Lied-Menü › Bearbeiten › Ablauf ändern** stellt man den
+Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinweis, dass der Ablauf für alle gilt, und
+„Speichern“ – die eigene Anzeige steht dort bewusst nicht.
 
 1. Einstellungen → **Eigener Ablauf** steht auf **Wie im Text**. Ein Lied mit eigenem Ablauf öffnen → das Blatt steht
    wie im Text, oben kein „Ablauf: …“.
-2. Lied-Menü (⋯ am Lied) → **Bearbeiten** → ganz oben **Ablauf** mit „Eigener“ bzw. „Wie im Text“ daneben → antippen.
+2. Lied-Menü (⋯ am Lied) → **Bearbeiten** → ganz oben **Ablauf ändern** mit „Eigener“ bzw. „Wie im Text“ daneben →
+   antippen.
    Das Fenster zeigt die Kärtchen. **+ Chorus** → **Speichern** → Meldung „Ablauf gespeichert.“ Das Blatt ändert sich
    nicht („Wie im Text“).
-3. Wieder **Ablauf** öffnen → unter **Auf meinem Blatt** „Mit Ablaufhinweis“ → das Blatt dahinter zeigt sofort oben
-   „Ablauf: …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
-   Wiederholungen ausgeschrieben. In Einstellungen steht unter **Eigener Ablauf** dieselbe Wahl.
+3. Lied-Menü → **Anzeige** → **Ablauf ›** → „Mit Ablaufhinweis“ → das Menü schließt, das Blatt zeigt sofort oben
+   „Ablauf …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
+   Wiederholungen ausgeschrieben. In Einstellungen steht unter **Eigener Ablauf** dieselbe Wahl. Mit einem Konto ohne
+   Bearbeiten-Recht ist **Anzeige › Ablauf** genauso da.
 4. „Als PDF teilen“ und im Termin „Teilen“ → beide PDFs folgen der Wahl (alle drei Stufen einmal ansehen).
-5. Am **Original** des Lieds **Ablauf** öffnen → zusätzlich ein Feld „Name der neuen Version“; ohne Namen ist
+5. Am **Original** des Lieds **Ablauf ändern** öffnen → zusätzlich ein Feld „Name der neuen Version“; ohne Namen ist
    **Als Version speichern** grau. Vorher am Original eine andere Tonart wählen (z. B. D). Namen eintragen, speichern →
    das Blatt wechselt auf die neue Version, in derselben Tonart (D); das Original bleibt unverändert.
 6. Mit einem Konto ohne Bearbeiten-Recht: Im Lied-Menü gibt es **Bearbeiten** und damit **Ablauf** nicht.
@@ -729,30 +732,33 @@ eigene Auswahl „Auf meinem Blatt“.
 **Das brauchst du:** Ein Lied mit eigenem Ablauf und eins ohne, beide schon mit eigenen Anmerkungen (Striche) von
 vor dem Update.
 
-**Das muss passieren:** Oben auf jedem Liedblatt liegt ein helles Band mit feinem Rand: Titel, darunter Tonart, Takt und
-Tempo als graue Etiketten, bei eigenem Ablauf eine Haarlinie und „Ablauf“ in Blau. Der Liedtext beginnt **genau dort
+**Das muss passieren:** Oben auf jedem Liedblatt liegt ein helles Band mit feinem Rand: Titel, darunter EINE ruhige
+Zeile „Autor · Tonart E · Takt 4/4 · 72 BPM“ (Autor grau, Werte fett), bei eigenem Ablauf darunter „Ablauf“ in Blau. Der Liedtext beginnt **genau dort
 wie vorher** – die alten Anmerkungen sitzen unverändert auf ihren Zeilen. Unter **Einstellungen › Ablauf schreiben**
 wählt man „Kürzel“: oben steht dann z. B. „Ablauf V · C · V · C²“ (C² = zweimal Chorus), unbekannte Teilnamen bleiben
 ausgeschrieben.
 
-1. Lied ohne eigenen Ablauf öffnen → Band mit Titel und Etiketten, kein „Ablauf“. Anmerkungen sitzen wie vorher.
-2. Lied mit eigenem Ablauf, **Eigener Ablauf › Mit Ablaufhinweis** → im Band die Haarlinie und „Ablauf Vers – Chorus …“.
+1. Lied ohne eigenen Ablauf öffnen → Band mit Titel und Infozeile, kein „Ablauf“. Anmerkungen sitzen wie vorher.
+   Ein sehr langer Autorname wird mit „…“ gekürzt, Tonart und Takt bleiben ganz.
+2. Lied mit eigenem Ablauf, **Eigener Ablauf › Mit Ablaufhinweis** → im Band „Ablauf Vers – Chorus …“ mit etwas Luft
+   über und unter der Infozeile.
 3. **Ablauf schreiben › Kürzel** → sofort „Ablauf V · C · …“, Wiederholungen hochgestellt. Der Liedtext bleibt stehen.
 4. Mit Logo der Gemeinde: Das Logo steht rechts neben dem Band, nicht darin.
-5. „Als PDF teilen“ und Termin „Teilen“ → beide PDFs haben das Band; einmal ausdrucken: Band und Etiketten sind auch
+5. „Als PDF teilen“ und Termin „Teilen“ → beide PDFs haben das Band; einmal ausdrucken: Band und Infozeile sind auch
    schwarz-weiß zu erkennen.
 6. **Scrollen-Ansicht und Handy:** Band oben auf der langen Seite, Pedal hält am ersten Teil ohne Bandkante am Rand.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `ui/lied/chordPdf.ts`, `shared/lieder/ablaufKuerzel.ts`, `client/src/utils/eigenerAblauf.ts`, `client/src/hooks/useAblaufKuerzel.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/pages/Settings.tsx`
+- **Betrifft:** `ui/lied/chordPdf.ts`, `shared/lieder/ablaufKuerzel.ts`, `client/src/utils/eigenerAblauf.ts`, `client/src/hooks/useAblaufKuerzel.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/pages/Settings.tsx`, `client/src/components/SongMenu.tsx`
 - **Automatisiert:** weitgehend – `kopfHoehe.test.ts` (Momentaufnahme der Textpositionen vom alten Kopf, Kürzel = gleiche
   Lage auch bei umbrechendem Ablauf, Band im Rand und über dem ersten Teil), `ablaufKuerzel.test.ts` (Verzeichnis,
   Zusammenfassen), `chordPdf.test.ts` (Kürzel-Zeile, hochgestellt), `chartPdfOptions.test.ts` (beide Wege),
   `useChartStream.test.ts` (Neubau), `eigenerAblauf.test.ts` (Konto-Schlüssel), `Settings.test.tsx`. Von Hand bleiben
   der Ausdruck und der Blick, ob alte Anmerkungen wirklich sitzen
 - **Historie:** #1221 (Alwin 30.11.2026: Kopfband CT-1, gleiche Höhe wie bisher, Schreibweise persönlich; Vorbilder
-  Planning Center und eine Gemeinde-Vorlage)
+  Planning Center und eine Gemeinde-Vorlage; nach der ersten Abnahme Kopf K2 ohne Etiketten, „Auf meinem Blatt“ ins
+  Lied-Menü unter Anzeige)
 
 </details>

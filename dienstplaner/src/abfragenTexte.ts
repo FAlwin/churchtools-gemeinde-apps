@@ -32,7 +32,7 @@ export function abfragenFehlerText(grund: SpeicherGrund, lesen: boolean): string
  */
 export const automatikHinweis = (gruppe: string, eingerichtet: boolean, mails = true) =>
   !mails
-    ? 'Erinnerungs-Mails sind in den Einstellungen aus – erinnert wird per Hand („Erinnern …“).'
+    ? 'Erinnerungs-Mails sind in den Einstellungen aus – erinnert wird per Hand („Erinnern“).'
     : eingerichtet
       ? 'Erinnerungen verschickt ChurchTools gegen 0:15 Uhr an alle, die dann noch offen sind.'
       : `Automatische Erinnerungen sind für ${gruppe} noch nicht eingerichtet – bis dahin per „Erinnern“.`;
@@ -75,7 +75,7 @@ export const VERFUEGBARKEIT_WAHL: { wert: VerfuegbarkeitArt; label: string; erkl
 /** Der Schalter „Erinnerungen per Mail“ (R-6) – Wortlaut aus dem abgenommenen Entwurf `erinnerungen-schalter.html`. */
 export const MAILS_SCHALTER = 'Erinnerungen per Mail';
 export const MAILS_AUS =
-  'Aus – eine Abfrage erscheint nur auf der Startseite. Per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern …“.';
+  'Aus – eine Abfrage erscheint nur auf der Startseite. Per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern“.';
 export const MAILS_AN = 'An – ChurchTools erinnert alle, die noch nicht geantwortet haben.';
 export const MAILS_FRIST =
   'Die Frist legst du beim Start der Abfrage fest: Planen → „Mehr“ → „Abfrage …“.';

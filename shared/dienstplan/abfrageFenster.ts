@@ -198,7 +198,7 @@ export interface Zeitzeile {
 
 /** Die eine Zeile in „Was passiert wann“, wenn die Dienstgruppe keine Erinnerungs-Mails will (R-6). */
 export const KEINE_MAILS_ZEILE =
-  'Keine Erinnerungs-Mails (in den Einstellungen aus). Per Hand: „Erinnern …“.';
+  'Keine Erinnerungs-Mails (in den Einstellungen aus). Per Hand: „Erinnern“.';
 
 /** „Di, 05.01.“, aber „heute“ und „morgen“, wo es stimmt. */
 function wannText(tag: string, heute: string): string {

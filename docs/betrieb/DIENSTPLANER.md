@@ -165,7 +165,7 @@ den Kasten „In ChurchTools“ aus (auch bei schon eingerichteten Gruppen; die 
 mit der Leiste der Seite, es gilt **ab der nächsten Abfrage** – läuft gerade eine, steht beim Ausschalten ein Hinweis (sofort stoppen: „Abfrage beenden“). **Die eine Regel** ist
 `erinnerungenAn(punkte)` (`abfragen.ts`): Der **Start** einer Abfrage geht bei „aus“ **ohne Automatik** (nichts wird in die Hilfsgruppe eingetragen, keine Routine-Schritte,
 der Start wartet nicht auf die Zahlen), „Was passiert wann“ zeigt eine Zeile „Keine Erinnerungs-Mails …“. **Nur der Start** hängt am Plan: Abgleich, Beenden und Nachtragen einer
-**laufenden** Abfrage nutzen weiter die Einrichtung (eine mit Automatik gestartete Abfrage wird nach dem Ausschalten sauber geleert). Im Fenster „Erinnern …“ steht an der Mail-Vorschau
+**laufenden** Abfrage nutzen weiter die Einrichtung (eine mit Automatik gestartete Abfrage wird nach dem Ausschalten sauber geleert). Im Fenster „Erinnern“ steht an der Mail-Vorschau
 „nur Ansicht“ (der Knopf darin ist ein Bild).
 
 **Abfragen mit Automatik (R-5b, 25.11.2026):** Ist eine Dienstgruppe eingerichtet (Schritt 13) **und hat „Erinnerungen per Mail“ an** (R-6), erinnert **ChurchTools** selbst – die Routine

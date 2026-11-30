@@ -263,7 +263,7 @@ describe('Standard-Mail je Art („Nur abwesend“)', () => {
 
   it('ein gespeicherter Text, der wörtlich ein Standardtext ist, zeigt den der Art', () => {
     const plan: Erinnerungsplan = {
-      punkte: VORSCHLAG_PUNKTE,
+      punkte: [...VORSCHLAG_PUNKTE],
       mail: { betreff: 'Eigener Betreff', text: STANDARD_TEXT },
     };
     expect(entwurfAus(plan, 'abwesend').text).toBe(STANDARD_TEXT_ABWESEND);

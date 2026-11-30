@@ -125,7 +125,7 @@ geraten" gilt für zwei der drei Fragen nicht mehr:
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `getCCLILyrics`               | **existiert und ist am 14.08.2026 vollständig gemessen** – Parameter `songNumber`, Antwortform unten. (Am 13.08. ging der Aufruf nur bis `api.ccli.com/ss/v2/songs//lyrics` und scheiterte an der fehlenden ID.)                                       |
 | Textsuche bei CCLI            | **gibt es nicht** – acht naheliegende Namen abgelehnt: `getCCLISongsMatchingLyrics`, `…MatchingText`, `…MatchingContent`, `…MatchingAuthor`, `…Matching`, `searchCCLISongs`, `getCCLISongs`. Antwort jeweils `Function … was not defined as Function!` |
-| Akkord-PDF, Lead-/Vocal-Sheet | weiterhin **nicht gemessen** – wer sie ergänzt, misst vorher.                                                                                                                                                                                          |
+| Akkord-PDF, Lead-/Vocal-Sheet | **seit 30.11.2026 nachgesehen**, siehe „Notenblätter aus SongSelect“ unten: Akkord-PDF ja (neuer REST-Aufruf), Lead-/Vocal-Sheet **nein**.                                                                                                             |
 
 **Folge für die Suche im Liedtext:** Sie ist über CCLI nicht möglich. Auch ChurchTools kann es nicht –
 `/api/songs?query=…` filtert nur Stammdaten (Wort aus dem Liedtext: 0 Treffer, dasselbe Wort aus dem
@@ -226,6 +226,27 @@ App heißt das zunächst: die ersten 100 zeigen und zum Verfeinern der Suche rat
 wäre die Liste vollständig.
 
 **Suchen ändert nichts.** Anders als das Herunterladen ist dieser Aufruf gefahrlos wiederholbar.
+
+## Notenblätter aus SongSelect – nachgesehen am 30.11.2026
+
+Frage (Alwin): Lassen sich über ChurchTools auch **Notenblätter** (Lead Sheet, Vocal Sheet) aus SongSelect holen, nicht
+nur Akkordblätter? **Antwort: nein.** Nachgesehen ohne einen einzigen Download, nur im ausgelieferten Code und in
+der Schnittstellen-Beschreibung von ChurchTools (ecg-donrath.church.tools, OpenAPI `x-last-checked` 17.09.2026):
+
+| Quelle                                                 | Befund                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /system/runtime/swagger/openapi.json`             | Neuer Aufruf **`POST /api/songs/{songId}/arrangements/{arrangementId}/files/ccli`** – „Imports SongSelect content using the song's stored CCLI number“. Rechte: `use ccli` UND `edit songcategory`. `type` nur **`lyrics`** (legt `.txt` und `.sng` an), **`chordSheet`** (legt ein PDF an; dazu `key`, `columns` 1/2, `style`) und **`chordPro`** (legt `.chordpro` an). Antworten 201/400/401/403/404/409/422/502. `leadSheet`/`vocalSheet` kommen in der ganzen Beschreibung nicht vor. |
+| `system/churchservice/cs_ccli.js` (SongSelect-Fenster) | Knöpfe nur „Liedtext“, „Akkorde“, „ChordPro“, „Alles“ – alle über den Aufruf oben.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `getCCLISongData` (siehe oben)                         | CCLI **meldet** `leadSheet`/`vocalSheet` samt `isAuthorized` – ein Weg zum Holen fehlt in ChurchTools.                                                                                                                                                                                                                                                                                                                                                                                     |
+| Eigene Anbindung an CCLI                               | Nicht möglich: CCLI hat das SongSelect-API-Partnerprogramm eingestellt, keine neuen Partner.                                                                                                                                                                                                                                                                                                                                                                                               |
+
+**Folgen:**
+
+- Notenblätter bleiben Handarbeit: auf songselect.ccli.com laden, in der App über „Dateien verwalten“ hochladen.
+- **Der neue Aufruf legt die Datei selbst an** – anders als `getCCLIChordPro` (Text ohne Datei, oben). Damit wäre ein
+  „Akkordblatt aus SongSelect holen“ als PDF möglich, auch für Gemeinden ohne Premium-Abo (ChordPro braucht Premium).
+  Wer ihn nutzt, prüft das Ergebnis trotzdem durch **Nachlesen der Dateien** des Arrangements – ein 201 ist kein Beleg
+  (Lehre vom 11.08.2026). Issue: #1223.
 
 ## Was beim Bauen zählt
 

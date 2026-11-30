@@ -69,8 +69,13 @@ const r = (n: number) => Math.round(n * 1000) / 1000;
 describe('Kopfband (#1221): Band und Schreibweise verschieben den Text nicht', () => {
   for (const [ln, song] of Object.entries(LIEDER)) {
     for (const [on, opts] of Object.entries(OPTIONEN)) {
-      it(`${ln} · ${on}: Kürzel liegt genau wie ausgeschrieben`, () => {
-        expect(satzplaene(song, { ...opts, ablaufKuerzel: true })).toEqual(satzplaene(song, opts));
+      it(`${ln} · ${on}: Kürzel und Groß liegen genau wie Dezent`, () => {
+        expect(satzplaene(song, { ...opts, ablaufSchrift: 'kuerzel' })).toEqual(
+          satzplaene(song, opts),
+        );
+        expect(satzplaene(song, { ...opts, ablaufSchrift: 'gross' })).toEqual(
+          satzplaene(song, opts),
+        );
       });
     }
   }
@@ -99,9 +104,9 @@ describe('Kopfband (#1221): Band und Schreibweise verschieben den Text nicht', (
       { eigenerAblauf: 'hinweis', logo: LOGO },
     );
     expect(ausgeschrieben.a4.kopfEnde).toBeGreaterThan(kurzerAblauf.a4.kopfEnde);
-    expect(satzplaene(lang, { eigenerAblauf: 'hinweis', logo: LOGO, ablaufKuerzel: true })).toEqual(
-      ausgeschrieben,
-    );
+    expect(
+      satzplaene(lang, { eigenerAblauf: 'hinweis', logo: LOGO, ablaufSchrift: 'gross' }),
+    ).toEqual(ausgeschrieben);
   });
 
   it('das Band liegt im Rand und endet vor dem ersten Teil', () => {
@@ -114,7 +119,7 @@ describe('Kopfband (#1221): Band und Schreibweise verschieben den Text nicht', (
           baender.push([x, y, w, h]);
           return echt(x, y, w, h, rx, ry, stil);
         });
-        generateChordPdf(song, { ...opts, rolle: false }, d);
+        generateChordPdf(song, { ...opts, rolle: false, ablaufSchrift: 'gross' }, d);
         const [bx, by, bw, bh] = baender[0];
         const { a4 } = satzplaene(song, opts);
         expect(bx).toBeGreaterThanOrEqual(0);

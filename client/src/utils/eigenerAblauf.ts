@@ -12,10 +12,10 @@
  * teilen“ und das Ablauf-PDF.
  */
 import { KONTO_ID } from '@shared/keys/index';
-import type { AblaufAnzeige } from '@ui/lied/chordPdf';
+import type { AblaufAnzeige, AblaufSchrift } from '@ui/lied/chordPdf';
 import { lsSong, setLsSong } from './songVersions';
 
-export type { AblaufAnzeige };
+export type { AblaufAnzeige, AblaufSchrift };
 
 /** Gespeicherter Wert je Stufe – `null` = Vorgabe, nichts im Speicher. */
 const GESPEICHERT: Record<AblaufAnzeige, string | null> = {
@@ -46,22 +46,34 @@ export const ABLAUF_ANZEIGEN: { value: AblaufAnzeige; label: string }[] = [
 ];
 
 /**
- * **Ablauf im Kopf als Kürzel** (#1221): „Ausgeschrieben“ (Vorgabe, nichts gespeichert) oder „Kürzel“ (V · C · C²).
- * Persönlich wie „Eigener Ablauf“, gespeichert als `worship_kuerzel_0`; gelesen fürs Blatt NUR in `pdfOptionsForSong`.
+ * **Wie der Ablauf im Kopf geschrieben wird** (#1221, Alwin 30.11.2026): „Dezent“ (ausgeschrieben, Vorgabe, nichts
+ * gespeichert), „Kürzel“ (V · C · C²) oder „Groß“ (dieselben Kürzel größer). Persönlich wie „Eigener Ablauf“,
+ * gespeichert als `worship_kuerzel_0` – `an` stammt vom früheren Schalter „Kürzel“ und bleibt Kürzel. Gelesen fürs
+ * Blatt NUR in `pdfOptionsForSong`.
  */
-export function ablaufKuerzel(): boolean {
-  return lsSong('kuerzel', KONTO_ID) === 'an';
+const SCHRIFT_GESPEICHERT: Record<AblaufSchrift, string | null> = {
+  dezent: null,
+  kuerzel: 'an',
+  gross: 'gross',
+};
+
+export function ablaufSchrift(): AblaufSchrift {
+  const wert = lsSong('kuerzel', KONTO_ID);
+  if (wert === SCHRIFT_GESPEICHERT.gross) return 'gross';
+  if (wert === SCHRIFT_GESPEICHERT.kuerzel) return 'kuerzel';
+  return 'dezent';
 }
 
-export function setAblaufKuerzel(an: boolean): void {
-  setLsSong('kuerzel', KONTO_ID, an ? 'an' : null);
+export function setAblaufSchrift(schrift: AblaufSchrift): void {
+  setLsSong('kuerzel', KONTO_ID, SCHRIFT_GESPEICHERT[schrift]);
   for (const h of hoerer) h();
 }
 
-/** Die Auswahl in Einstellungen – Werte als Text, weil `Segment` Texte wählt. */
-export const ABLAUF_SCHRIFTEN: { value: 'aus' | 'kuerzel'; label: string }[] = [
-  { value: 'aus', label: 'Ausgeschrieben' },
+/** Die Auswahl in Einstellungen „Ablauf darstellen“. */
+export const ABLAUF_SCHRIFTEN: { value: AblaufSchrift; label: string }[] = [
+  { value: 'dezent', label: 'Dezent' },
   { value: 'kuerzel', label: 'Kürzel' },
+  { value: 'gross', label: 'Groß' },
 ];
 
 /** Für `useSyncExternalStore`: Wer das Blatt baut, baut nach dem Umschalten neu (`useEigenerAblauf`). */

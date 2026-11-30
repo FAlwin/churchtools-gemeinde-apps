@@ -4,7 +4,7 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { loadSongPdfOpts } from './songPdfOpts';
 import { DEFAULT_SETTINGS, type SongSettings } from './chartSettings';
 import type { SetlistSong } from '@shared/types/index';
-import { setAblaufAnzeige, setAblaufKuerzel } from './eigenerAblauf';
+import { setAblaufAnzeige, setAblaufSchrift } from './eigenerAblauf';
 import { generateChordPdf } from '@ui/lied/chordPdf';
 import { vi } from 'vitest';
 import { jsPDF } from 'jspdf';
@@ -233,15 +233,18 @@ describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
 
   it('#1221 Kürzel: beide Wege tragen die persönliche Wahl bis aufs Blatt', () => {
     setAblaufAnzeige('hinweis');
-    expect(pdfOptionsForSong(FLOW, settings()).ablaufKuerzel).toBe(false);
-    setAblaufKuerzel(true);
+    expect(pdfOptionsForSong(FLOW, settings()).ablaufSchrift).toBe('dezent');
+    setAblaufSchrift('kuerzel');
     for (const t of beideWege()) {
       expect(t).toContain('Ablauf');
       expect(t.some((x) => x.includes('Chorus – Vers'))).toBe(false);
       expect(t).toEqual(expect.arrayContaining(['C', 'V']));
     }
-    expect(loadSongPdfOpts(FLOW).ablaufKuerzel).toBe(true);
-    setAblaufKuerzel(false);
+    expect(loadSongPdfOpts(FLOW).ablaufSchrift).toBe('kuerzel');
+    setAblaufSchrift('gross');
+    expect(pdfOptionsForSong(FLOW, settings()).ablaufSchrift).toBe('gross');
+    expect(loadSongPdfOpts(FLOW).ablaufSchrift).toBe('gross');
+    setAblaufSchrift('dezent');
   });
 
   it('„Wie gesungen“: Kopfzeile und Teile in Ablauf-Reihenfolge, Wiederholung ausgeschrieben', () => {

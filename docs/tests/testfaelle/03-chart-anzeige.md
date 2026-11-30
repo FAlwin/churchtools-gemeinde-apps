@@ -705,7 +705,7 @@ dazu der Hinweis, dass der Ablauf für alle gilt, und der eigene Schalter „Auf
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `ui/lied/chordPdf.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/utils/eigenerAblauf.ts`, `client/src/hooks/useEigenerAblauf.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/AblaufFenster.tsx`, `client/src/components/SongMenu.tsx`, `client/src/hooks/useChartEditor.ts`, `client/src/pages/Settings.tsx`, `ui/lied/editor/AblaufKarte.tsx`, `ui/lied/editor/PdfPreview.tsx`
+- **Betrifft:** `ui/lied/chordPdf.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/utils/eigenerAblauf.ts`, `client/src/hooks/useEigenerAblauf.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/AblaufFenster.tsx`, `client/src/components/SongMenu.tsx`, `client/src/hooks/useChartEditor.ts`, `client/src/utils/songVersions.ts`, `client/src/pages/Settings.tsx`, `ui/lied/editor/AblaufKarte.tsx`, `ui/lied/editor/PdfPreview.tsx`
 - **Automatisiert:** weitgehend – `chordPdf.test.ts` (aus = wie im Text, an = Reihenfolge + Kopfzeile),
   `chartPdfOptions.test.ts` (Bildschirm-/Teilen-Weg und Ablauf-PDF-Weg bis zum fertigen Blatt, aus und an),
   `liedPdf.test.ts` (Teilen trägt den Schalter), `useChartStream.test.ts` (Umschalten baut neu),

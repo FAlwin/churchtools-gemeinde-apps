@@ -4,7 +4,7 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { loadSongPdfOpts } from './songPdfOpts';
 import { DEFAULT_SETTINGS, type SongSettings } from './chartSettings';
 import type { SetlistSong } from '@shared/types/index';
-import { setEigenerAblaufZeigen } from './eigenerAblauf';
+import { setAblaufAnzeige } from './eigenerAblauf';
 import { generateChordPdf } from '@ui/lied/chordPdf';
 import { vi } from 'vitest';
 import { jsPDF } from 'jspdf';
@@ -179,7 +179,7 @@ describe('pdfOptionsForSong – Tonart je Version (#398)', () => {
  * der Schalter NUR in `pdfOptionsForSong` – darüber laufen Bildschirm, „Als PDF teilen“ und (über `loadSongPdfOpts`) das
  * Ablauf-PDF. Geprüft wird bis zum fertigen Blatt: Optionen aus diesen Wegen in `generateChordPdf`.
  */
-describe('#1216 – eigener Ablauf nur mit persönlichem Schalter', () => {
+describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
   const FLOW = song({
     id: 77,
     title: 'Lied',
@@ -206,28 +206,36 @@ describe('#1216 – eigener Ablauf nur mit persönlichem Schalter', () => {
 
   beforeEach(() => localStorage.clear());
 
-  it('Standard aus: beide Wege liefern „aus“, das Blatt steht wie im Text ohne Kopfzeile', () => {
-    expect(pdfOptionsForSong(FLOW, settings()).eigenerAblauf).toBe(false);
-    expect(loadSongPdfOpts(FLOW).eigenerAblauf).toBe(false);
-    for (const t of [
-      geschrieben(pdfOptionsForSong(FLOW, settings())),
-      geschrieben(loadSongPdfOpts(FLOW)),
-    ]) {
+  /** Was beide Wege (Bildschirm/Teilen über `pdfOptionsForSong`, Ablauf-PDF über `loadSongPdfOpts`) aufs Blatt schreiben. */
+  function beideWege() {
+    expect(loadSongPdfOpts(FLOW).eigenerAblauf).toBe(
+      pdfOptionsForSong(FLOW, settings()).eigenerAblauf,
+    );
+    return [geschrieben(pdfOptionsForSong(FLOW, settings())), geschrieben(loadSongPdfOpts(FLOW))];
+  }
+  const teile = (t: string[]) => t.filter((x) => x === 'VERS' || x === 'CHORUS');
+
+  it('Vorgabe „Wie im Text“: wie im Text ohne Kopfzeile', () => {
+    expect(pdfOptionsForSong(FLOW, settings()).eigenerAblauf).toBe('text');
+    for (const t of beideWege()) {
       expect(t.some((x) => x.startsWith('Ablauf:'))).toBe(false);
-      expect(t.filter((x) => x === 'VERS' || x === 'CHORUS')).toEqual(['VERS', 'CHORUS']);
+      expect(teile(t)).toEqual(['VERS', 'CHORUS']);
     }
   });
 
-  it('an: beide Wege liefern „an“, das Blatt ist umsortiert und hat die Kopfzeile', () => {
-    setEigenerAblaufZeigen(true);
-    expect(pdfOptionsForSong(FLOW, settings()).eigenerAblauf).toBe(true);
-    expect(loadSongPdfOpts(FLOW).eigenerAblauf).toBe(true);
-    for (const t of [
-      geschrieben(pdfOptionsForSong(FLOW, settings())),
-      geschrieben(loadSongPdfOpts(FLOW)),
-    ]) {
+  it('„Mit Ablaufhinweis“: Kopfzeile, die Teile aber einmal wie im Text', () => {
+    setAblaufAnzeige('hinweis');
+    for (const t of beideWege()) {
       expect(t).toContain('Ablauf: Chorus – Vers – Chorus');
-      expect(t.filter((x) => x === 'VERS' || x === 'CHORUS')).toEqual(['CHORUS', 'VERS', 'CHORUS']);
+      expect(teile(t)).toEqual(['VERS', 'CHORUS']);
+    }
+  });
+
+  it('„Wie gesungen“: Kopfzeile und Teile in Ablauf-Reihenfolge, Wiederholung ausgeschrieben', () => {
+    setAblaufAnzeige('gesungen');
+    for (const t of beideWege()) {
+      expect(t).toContain('Ablauf: Chorus – Vers – Chorus');
+      expect(teile(t)).toEqual(['CHORUS', 'VERS', 'CHORUS']);
     }
   });
 });

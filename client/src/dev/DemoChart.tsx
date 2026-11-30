@@ -88,7 +88,7 @@ const LANG: SetlistSong[] = [
 
 /**
  * `?demo=chart&lied=ablauf`: ein Lied mit eigenem Ablauf (`{flow: …}`, #1216) und einer Version – zum Prüfen von
- * „Eigenen Ablauf zeigen“ (aus: wie im Text, an: umsortiert mit „Ablauf: …“) und „Lied-Menü › Bearbeiten › Ablauf“.
+ * „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen) und „Lied-Menü › Bearbeiten › Ablauf“.
  */
 const ABLAUF: SetlistSong[] = [
   {

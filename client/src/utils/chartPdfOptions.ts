@@ -3,7 +3,7 @@ import type { ChordPdfOptions } from '@ui/lied/chordPdf';
 import type { SongSettings } from './chartSettings';
 import { notierteTonart } from './songVersions';
 import { getSemitoneOffset } from '@shared/lieder/transpose';
-import { eigenerAblaufZeigen } from './eigenerAblauf';
+import { ablaufAnzeige } from './eigenerAblauf';
 
 /**
  * Übersetzt die Anzeige-Einstellungen eines Lieds in die PDF-Optionen (#197).
@@ -35,8 +35,8 @@ export function pdfOptionsForSong(
     sectionSemitones: st.secShift,
     displayKey: targetKey,
     logo,
-    // Persönlicher Schalter (#1216) – hier und nur hier: Bildschirm, „Als PDF teilen“ und Ablauf-PDF laufen alle
+    // Persönliche Auswahl „Eigener Ablauf“ (#1216) – hier und nur hier: Bildschirm, „Als PDF teilen“ und Ablauf-PDF laufen alle
     // durch diese Funktion. Wer ein Blatt baut, ohne hier vorbeizukommen, zeigt den eigenen Ablauf nicht.
-    eigenerAblauf: eigenerAblaufZeigen(),
+    eigenerAblauf: ablaufAnzeige(),
   };
 }

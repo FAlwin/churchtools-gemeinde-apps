@@ -176,17 +176,20 @@ describe('Einstellungen – Liedansicht (#551)', () => {
     expect(localStorage.getItem('worship:liedansicht')).toBe('scrollen');
   });
 
-  it('#1216: „Eigenen Ablauf zeigen“ ist aus und schaltet den persönlichen Schalter um', async () => {
-    const { eigenerAblaufZeigen, setEigenerAblaufZeigen } = await import('../utils/eigenerAblauf');
-    setEigenerAblaufZeigen(false);
+  it('#1216: „Eigener Ablauf“ steht auf „Wie im Text“ und wählt jede der drei Stufen', async () => {
+    const { ablaufAnzeige, setAblaufAnzeige } = await import('../utils/eigenerAblauf');
+    setAblaufAnzeige('text');
     zeige();
-    const schalter = screen.getByRole('button', { name: 'Eigenen Ablauf zeigen' });
-    expect(schalter.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(schalter);
-    expect(eigenerAblaufZeigen()).toBe(true);
-    expect(schalter.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(schalter);
-    expect(eigenerAblaufZeigen()).toBe(false);
+    const gruppe = screen.getByRole('group', { name: 'Eigener Ablauf' });
+    expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Wie im Text');
+    fireEvent.click(screen.getByRole('button', { name: 'Wie gesungen' }));
+    expect(ablaufAnzeige()).toBe('gesungen');
+    fireEvent.click(screen.getByRole('button', { name: 'Mit Ablaufhinweis' }));
+    expect(ablaufAnzeige()).toBe('hinweis');
+    expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe(
+      'Mit Ablaufhinweis',
+    );
+    setAblaufAnzeige('text');
   });
 });
 

@@ -7,9 +7,9 @@ import { render, act } from '@testing-library/react';
  * Musik-App (`useAppLogo`). Geprüft wird, dass das Logo des Zugriffs beim Blatt ankommt; sonst stünde der Text in der
  * Vorschau wieder höher als auf dem fertigen Blatt (19.10.2026).
  */
-const pdf = vi.hoisted(() => ({ optionen: [] as { logo?: unknown; eigenerAblauf?: boolean }[] }));
+const pdf = vi.hoisted(() => ({ optionen: [] as { logo?: unknown; eigenerAblauf?: string }[] }));
 vi.mock('../chordPdf', () => ({
-  generateChordPdf: (_lied: unknown, optionen: { logo?: unknown; eigenerAblauf?: boolean }) => {
+  generateChordPdf: (_lied: unknown, optionen: { logo?: unknown; eigenerAblauf?: string }) => {
     pdf.optionen.push(optionen);
     // Danach bricht die Vorschau ab („ungültiger Zwischenstand") – pdf.js braucht dieser Test nicht.
     throw new Error('nur mitschreiben');
@@ -78,6 +78,6 @@ describe('PdfPreview – Logo aus dem Liedzugriff', () => {
     act(() => {
       vi.advanceTimersByTime(400);
     });
-    expect(pdf.optionen[0].eigenerAblauf).toBe(true);
+    expect(pdf.optionen[0].eigenerAblauf).toBe('gesungen');
   });
 });

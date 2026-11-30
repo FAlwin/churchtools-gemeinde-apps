@@ -30,13 +30,18 @@ export interface ChordPdfOptions {
    */
   rolle?: boolean;
   /**
-   * **Den eigenen Ablauf des Lieds zeigen** (`{flow: …}`, #1216). Nur dann stehen die Teile in dieser Reihenfolge,
-   * Wiederholungen ausgeschrieben, mit der Kopfzeile „Ablauf: …“ – beides hängt an DIESEM Feld. Ohne bleibt das Blatt
-   * „wie im Text“ (Alwin, 28.11.2026: Standard aus, jede Person schaltet es für sich ein). Die App setzt es nur in
-   * `pdfOptionsForSong` (persönlicher Schalter), der Lied-Editor in seiner Vorschau immer.
+   * **Wie das Blatt einen eigenen Ablauf des Lieds zeigt** (`{flow: …}`, #1216, drei Stufen seit 30.11.2026):
+   *  - `text` (Vorgabe): Teile wie im Text, keine Kopfzeile.
+   *  - `hinweis`: Kopfzeile „Ablauf: …“, die Teile aber einmal wie im Text (Alwin: „nur die Zeile sehen und Vers und
+   *    Chorus jeweils nur einmal“).
+   *  - `gesungen`: Kopfzeile UND Teile in Ablauf-Reihenfolge, Wiederholungen voll ausgeschrieben.
+   * Die App setzt es nur in `pdfOptionsForSong` (persönliche Auswahl), der Lied-Editor in seiner Vorschau `gesungen`.
    */
-  eigenerAblauf?: boolean;
+  eigenerAblauf?: AblaufAnzeige;
 }
+
+/** Die drei Stufen von `ChordPdfOptions.eigenerAblauf` (#1216). */
+export type AblaufAnzeige = 'text' | 'hinweis' | 'gesungen';
 
 /**
  * Nur intern: Was ein Satz-Durchlauf mitschreibt – Endhöhe (für die Rolle) und WO jedes Stück eines
@@ -109,7 +114,7 @@ export function generateChordPdf(
     displayKey,
     logo,
     rolle = false,
-    eigenerAblauf = false,
+    eigenerAblauf = 'text',
   } = opts;
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
   const cols = rolle ? 1 : gewaehlteSpalten;
@@ -216,12 +221,17 @@ export function generateChordPdf(
     y += subPt * PT_TO_MM + 1;
   }
 
-  // Flow (#606): Teile in der Reihenfolge der `{flow: …}`-Zeile; sie steht als Wegweiser im Kopf. Seit #1216 nur
-  // auf Wunsch (`eigenerAblauf`) – ohne gibt `teileImFlow` die Teile wie im Text und keinen Wegweiser.
-  const { teile: sections, flow } = teileImFlow(
-    parseChordPro(song.chordpro ?? ''),
-    eigenerAblauf ? parseMetadata(song.chordpro ?? '').flow : undefined,
+  // Flow (#606): Teile in der Reihenfolge der `{flow: …}`-Zeile; sie steht als Wegweiser im Kopf. Seit #1216 nach
+  // Wunsch (`eigenerAblauf`): „text“ = wie im Text ohne Wegweiser, „hinweis“ = nur der Wegweiser, „gesungen“ = beides.
+  // Was als Ablauf gilt (Namen, Rückfall bei vertipptem Flow), entscheidet immer `teileImFlow` – keine zweite Regel.
+  const abschnitte = parseChordPro(song.chordpro ?? '');
+  const imFlow = teileImFlow(
+    abschnitte,
+    eigenerAblauf === 'text' ? undefined : parseMetadata(song.chordpro ?? '').flow,
   );
+  const flow = imFlow.flow;
+  const sections =
+    eigenerAblauf === 'gesungen' ? imFlow.teile : teileImFlow(abschnitte, undefined).teile;
   if (flow.length > 0) {
     d.setFont('helvetica', 'normal');
     d.setFontSize(subPt);

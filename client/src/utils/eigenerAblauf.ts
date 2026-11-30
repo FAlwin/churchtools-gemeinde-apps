@@ -1,27 +1,49 @@
 /**
- * **„Eigenen Ablauf zeigen“** (#1216, Alwin 28.11.2026) – persönlich, für das ganze Konto und damit auf jedem Gerät.
+ * **Wie das eigene Blatt einen eigenen Ablauf zeigt** (#1216) – persönlich, für das ganze Konto und damit auf jedem Gerät.
  *
- * Hat ein Lied einen eigenen Ablauf (`{flow: …}`), zeigt das Blatt ihn nur, wenn dieser Schalter an ist: Teile in dieser
- * Reihenfolge, Wiederholungen ausgeschrieben, oben „Ablauf: …“. Standard ist aus, also „wie im Text“ – nicht alle wollen
- * die Wiederholungen ausgeschrieben, das Blatt wird dadurch länger.
+ * Hat ein Lied einen eigenen Ablauf (`{flow: …}`), wählt jede Person für sich eine von drei Stufen (Alwin, 30.11.2026):
+ *  - **Wie im Text** (Vorgabe, wird nicht gespeichert): Teile wie im Text, keine Kopfzeile.
+ *  - **Mit Ablaufhinweis**: oben „Ablauf: …“, die Teile einmal wie im Text.
+ *  - **Wie gesungen**: oben „Ablauf: …“, Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben.
  *
- * Gespeichert wie „Lieder öffnen mit“ (`standardAnsicht.ts`): als `worship_ablauf_0` unter `KONTO_ID`, „aus“ ist die
- * Vorgabe und wird nicht gespeichert. Gelesen wird der Wert fürs Blatt NUR in `pdfOptionsForSong` – darüber laufen
- * Bildschirm, „Als PDF teilen“ und das Ablauf-PDF; eine zweite Abfrage gäbe es sonst an jeder dieser Stellen.
+ * Gespeichert wie „Lieder öffnen mit“ (`standardAnsicht.ts`): als `worship_ablauf_0` unter `KONTO_ID`. „Wie gesungen“
+ * steht dort als `an` – so hieß der frühere Schalter „Eigenen Ablauf zeigen“, wer ihn eingeschaltet hatte, behält
+ * genau sein Blatt. Gelesen wird der Wert fürs Blatt NUR in `pdfOptionsForSong` – darüber laufen Bildschirm, „Als PDF
+ * teilen“ und das Ablauf-PDF.
  */
 import { KONTO_ID } from '@shared/keys/index';
+import type { AblaufAnzeige } from '@ui/lied/chordPdf';
 import { lsSong, setLsSong } from './songVersions';
+
+export type { AblaufAnzeige };
+
+/** Gespeicherter Wert je Stufe – `null` = Vorgabe, nichts im Speicher. */
+const GESPEICHERT: Record<AblaufAnzeige, string | null> = {
+  text: null,
+  hinweis: 'hinweis',
+  gesungen: 'an',
+};
 
 const hoerer = new Set<() => void>();
 
-export function eigenerAblaufZeigen(): boolean {
-  return lsSong('ablauf', KONTO_ID) === 'an';
+export function ablaufAnzeige(): AblaufAnzeige {
+  const wert = lsSong('ablauf', KONTO_ID);
+  if (wert === GESPEICHERT.gesungen) return 'gesungen';
+  if (wert === GESPEICHERT.hinweis) return 'hinweis';
+  return 'text';
 }
 
-export function setEigenerAblaufZeigen(an: boolean): void {
-  setLsSong('ablauf', KONTO_ID, an ? 'an' : null);
+export function setAblaufAnzeige(anzeige: AblaufAnzeige): void {
+  setLsSong('ablauf', KONTO_ID, GESPEICHERT[anzeige]);
   for (const h of hoerer) h();
 }
+
+/** Die Auswahl in Einstellungen und im Ablauf-Fenster – EINE Liste, gleiche Worte an beiden Stellen. */
+export const ABLAUF_ANZEIGEN: { value: AblaufAnzeige; label: string }[] = [
+  { value: 'text', label: 'Wie im Text' },
+  { value: 'hinweis', label: 'Mit Ablaufhinweis' },
+  { value: 'gesungen', label: 'Wie gesungen' },
+];
 
 /** Für `useSyncExternalStore`: Wer das Blatt baut, baut nach dem Umschalten neu (`useEigenerAblauf`). */
 export function eigenerAblaufAbonnieren(h: () => void): () => void {

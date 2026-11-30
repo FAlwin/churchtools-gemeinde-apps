@@ -50,7 +50,10 @@ const SECHS = lied(
   ).join('\n'),
 );
 
-function abb(opts: { cols?: 1 | 2; eigenerAblauf?: boolean } = {}, song = SECHS): Abbildung {
+function abb(
+  opts: { cols?: 1 | 2; eigenerAblauf?: 'text' | 'hinweis' | 'gesungen' } = {},
+  song = SECHS,
+): Abbildung {
   return satzplaene(song, opts);
 }
 
@@ -385,11 +388,12 @@ describe('pedalHalte – wo das Pedal auf der Rolle anhält (#609)', () => {
 
   it('kehrt ein Teil im Flow wieder, hält es bei jedem Vorkommen – samt seinem ----', () => {
     const text = `{flow: Vers 1, Chorus, Vers 1, Chorus}\n${MIT_TRENNER.chordpro}`;
-    const a = abb({ eigenerAblauf: true }, lied(text));
+    const a = abb({ eigenerAblauf: 'gesungen' }, lied(text));
     expect(a.rolle.weiterschalten).toHaveLength(2);
     expect(pedalHalte(a)).toHaveLength(1 + 4 + 2);
     // #1216: ohne den persönlichen Schalter steht jeder Teil einmal da – wie im Text.
     expect(abb({}, lied(text)).rolle.weiterschalten).toHaveLength(1);
+    expect(abb({ eigenerAblauf: 'hinweis' }, lied(text)).rolle.weiterschalten).toHaveLength(1);
   });
 
   it('ohne ---- nur Titel und Teil-Anfänge', () => {

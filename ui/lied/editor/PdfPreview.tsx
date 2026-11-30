@@ -83,7 +83,7 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
           rolle,
           logo,
           // Im Editor baut man den Ablauf gerade – die Vorschau zeigt ihn immer (#1216, Entwurf freigegeben 30.11.2026).
-          eigenerAblauf: true,
+          eigenerAblauf: 'gesungen',
         }).output('arraybuffer');
       } catch {
         return; // ungültiger Zwischenstand beim Tippen – nächster Lauf rendert neu

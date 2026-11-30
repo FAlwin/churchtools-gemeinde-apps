@@ -235,7 +235,7 @@ function geschrieben(
 
 describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
   /** Der eigene Ablauf ist seit #1216 nur auf Wunsch an – die Flow-Tests schalten ihn ein. */
-  const AN = { eigenerAblauf: true } as const;
+  const AN = { eigenerAblauf: 'gesungen' } as const;
   const FLOW = song({
     chordpro: [
       '{flow: Intro, Vers 1, Chorus, Vers 2, Chorus}',
@@ -270,8 +270,22 @@ describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
     expect(texte.some((t) => t.startsWith('Ablauf:'))).toBe(false);
   });
 
-  it('#1216: ausdrücklich aus ist dasselbe wie ohne Angabe', () => {
-    expect(geschrieben(FLOW, { eigenerAblauf: false })).toEqual(geschrieben(FLOW));
+  it('#1216 „Mit Ablaufhinweis“: Wegweiser im Kopf, die Teile aber wie im Text – jeder einmal', () => {
+    const texte = geschrieben(FLOW, { eigenerAblauf: 'hinweis' });
+    expect(texte).toContain('Ablauf: Intro – Vers 1 – Chorus – Vers 2 – Chorus');
+    const labels = texte.filter((t) => /^(INTRO|VERS \d|CHORUS|BRIDGE)$/.test(t));
+    expect(labels).toEqual(['INTRO', 'VERS 1', 'VERS 2', 'CHORUS', 'BRIDGE']);
+  });
+
+  it('#1216: ein vertippter Flow (kein Name passt) gibt auch mit Hinweis keinen Wegweiser', () => {
+    const vertippt = song({ chordpro: '{flow: Refrain}\n{comment: A}\na' });
+    expect(
+      geschrieben(vertippt, { eigenerAblauf: 'hinweis' }).some((t) => t.startsWith('Ablauf:')),
+    ).toBe(false);
+  });
+
+  it('#1216: ausdrücklich „Wie im Text“ ist dasselbe wie ohne Angabe', () => {
+    expect(geschrieben(FLOW, { eigenerAblauf: 'text' })).toEqual(geschrieben(FLOW));
   });
 
   it('---- steht nirgends auf dem Blatt', () => {

@@ -22,6 +22,7 @@ function song(over: Partial<SetlistSong> = {}): SetlistSong {
     title: 'Testlied',
     documents: [],
     versions: [],
+    chordpro: '',
     originalKey: 'C',
     targetKey: 'C',
     bpm: null,
@@ -51,6 +52,7 @@ function setup(
     onSharePdf: vi.fn(),
     onEditCurrent: vi.fn(),
     onOpenFiles: vi.fn(),
+    onOpenAblauf: vi.fn(),
     onEditSong: vi.fn(),
     onNewVersion: vi.fn(),
     onDeleteVersion: vi.fn(),
@@ -374,6 +376,7 @@ describe('SongMenu – Dateien (#321)', () => {
     const h = setup({ canEdit: true });
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
     expect(bearbeiten.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'AblaufWie im Text',
       'Im Editor öffnenals neue Version',
       'Dateien verwalten',
       'Stammdaten …',
@@ -381,6 +384,39 @@ describe('SongMenu – Dateien (#321)', () => {
     bearbeiten.getByText('Dateien verwalten').click();
     expect(h.onOpenFiles).toHaveBeenCalledTimes(1);
     expect(h.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1216: „Ablauf“ steht ganz oben unter „Bearbeiten“, öffnet das Ablauf-Fenster und schließt das Menü', () => {
+    const h = setup({ canEdit: true });
+    const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
+    fireEvent.click(bearbeiten.getByText('Ablauf'));
+    expect(h.onOpenAblauf).toHaveBeenCalledTimes(1);
+    expect(h.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1216: hat die gezeigte Version einen eigenen Ablauf, steht „Eigener“ daneben', () => {
+    setup({
+      canEdit: true,
+      song: song({
+        chordpro: '{comment: Vers}\na',
+        versions: [
+          { key: 'akustik', name: 'Akustik', text: '{flow: Vers, Vers}\n{comment: Vers}\na' },
+        ],
+      } as Partial<SetlistSong>),
+      set: { versionKey: 'akustik' },
+    });
+    const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
+    expect(bearbeiten.getByText('Ablauf').closest('button')?.textContent).toBe('AblaufEigener');
+  });
+
+  it('#1216: beim Dokument gibt es keinen „Ablauf“ – er gehört zu den Akkorden', () => {
+    setup({
+      canEdit: true,
+      song: song({ documents: [{ fileId: 5, name: 'Noten.pdf', type: 'pdf' }] }),
+      set: { viewSource: 5 },
+    });
+    const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
+    expect(bearbeiten.queryByText('Ablauf')).toBeNull();
   });
 
   it('zeigt es NICHT ohne Berechtigung', () => {

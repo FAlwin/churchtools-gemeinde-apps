@@ -7,9 +7,9 @@ import { render, act } from '@testing-library/react';
  * Musik-App (`useAppLogo`). Geprüft wird, dass das Logo des Zugriffs beim Blatt ankommt; sonst stünde der Text in der
  * Vorschau wieder höher als auf dem fertigen Blatt (19.10.2026).
  */
-const pdf = vi.hoisted(() => ({ optionen: [] as { logo?: unknown }[] }));
+const pdf = vi.hoisted(() => ({ optionen: [] as { logo?: unknown; eigenerAblauf?: boolean }[] }));
 vi.mock('../chordPdf', () => ({
-  generateChordPdf: (_lied: unknown, optionen: { logo?: unknown }) => {
+  generateChordPdf: (_lied: unknown, optionen: { logo?: unknown; eigenerAblauf?: boolean }) => {
     pdf.optionen.push(optionen);
     // Danach bricht die Vorschau ab („ungültiger Zwischenstand") – pdf.js braucht dieser Test nicht.
     throw new Error('nur mitschreiben');
@@ -62,5 +62,22 @@ describe('PdfPreview – Logo aus dem Liedzugriff', () => {
       vi.advanceTimersByTime(400);
     });
     expect(pdf.optionen[0].logo).toBeNull();
+  });
+
+  it('#1216: zeigt den eigenen Ablauf IMMER – man baut ihn im Editor gerade, egal wie der persönliche Schalter steht', () => {
+    const zugriff = { useBlattLogo: () => null } as unknown as import('../liedZugriff').LiedZugriff;
+    render(
+      <LiedZugriffKontext.Provider value={zugriff}>
+        <PdfPreview
+          title="Treu"
+          text={'{flow: B, A}\n{comment: A}\na\n{comment: B}\nb'}
+          semitones={0}
+        />
+      </LiedZugriffKontext.Provider>,
+    );
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(pdf.optionen[0].eigenerAblauf).toBe(true);
   });
 });

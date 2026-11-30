@@ -730,7 +730,12 @@ client`, Kürzel `VITE_KEY`) baut die App als ChurchTools-Erweiterung unter `/cc
   - **`{flow: …}`** (#606) ordnet die Teile nach ihrer Überschrift (`teileImFlow` in `shared/lieder/chordpro.ts`;
     Nicht-Genanntes fällt weg, kein Treffer → alles wie im Text; `index` = Stelle im Original für die
     Abschnitts-Transponierung). Nur das Blatt (`chordPdf`) nutzt den Flow – Liedtext-Vorschau und
-    Abschnitts-Menü bleiben beim Original. **`----`** allein in einer Zeile = Weiterschalt-Punkt
+    Abschnitts-Menü bleiben beim Original. **Seit #1216 nur auf Wunsch:** `ChordPdfOptions.eigenerAblauf`
+    (Umsortierung UND Kopfzeile „Ablauf: …“), gesetzt NUR in `pdfOptionsForSong` aus dem persönlichen Schalter
+    `utils/eigenerAblauf.ts` (`worship_ablauf_0`, Konto-Einstellung wie „Lieder öffnen mit“; `useChartStream` baut
+    beim Umschalten neu); die Editor-Vorschau setzt es immer. Am Blatt: Lied-Menü › Bearbeiten › Ablauf
+    (`AblaufFenster`, `flowSetzen` auf den gespeicherten Versionstext, Schreiben über `versionSchreiben` aus
+    `useChartEditor`; am Original neue Version). **`----`** allein in einer Zeile = Weiterschalt-Punkt
     (`ChordProSection.umbrueche`), nirgends als Text.
 - **Transponieren:** Original-Tonart aus der .chordpro-Datei, Ziel-Tonart aus dem
   ChurchTools-Arrangement-Feld; manuelles Transponieren nur lokal, kein Zurückschreiben

@@ -11,7 +11,8 @@
  *   standen Nur Text und die Dokumente zusammen unter „Nur Text · PDF ›“ – Alwin: „irreführend, dass man unter Nur Text
  *   eine PDF wählt“ (Entwurf „Auswahl, Anzeige & Dateien“, abgenommen).
  * - **Version:** die gewählte Fassung › (Arrangements, Versionen, neue Version, löschen)
- * - **Bearbeiten:** „Im Editor öffnen“ · „Dateien verwalten“ · „Stammdaten …“, alle direkt (seit 30.10.2026; vorher lagen
+ * - **Bearbeiten:** „Ablauf“ (#1216, Fenster `AblaufFenster`) · „Im Editor öffnen“ · „Dateien verwalten“ · „Stammdaten …“,
+ *   alle direkt (seit 30.10.2026; vorher lagen
  *   Dateien und Stammdaten auf einer Unterseite) – nur mit Bearbeitungsrecht. Zuerst stand
  *   der Editor unter „Lied › Teilen, Bearbeiten …“; Alwin fand ihn dort nicht (29.10.2026, am iPhone).
  * - **Teilen:** „Als PDF teilen“
@@ -30,6 +31,8 @@ import { Icon } from '@ui/icons/icons';
 import { Sheet } from '@ui/fenster/Sheet';
 import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
+import { flowEintraege, parseMetadata } from '@shared/lieder/chordpro';
+import { versionText } from '../utils/songVersions';
 import styles from './SongMenu.module.scss';
 
 /** Eine wählbare Fassung des Lieds (Original oder benannte Version). */
@@ -67,6 +70,8 @@ interface SongMenuProps {
   onEditCurrent: () => void;
   /** Dateien des Arrangements verwalten (#321) – nur für Berechtigte. */
   onOpenFiles: () => void;
+  /** Ablauf am Blatt einstellen (#1216) – nur für Berechtigte, steht unter „Bearbeiten“. */
+  onOpenAblauf: () => void;
   /** Stammdaten des Liedes ändern (#322, Schritt 11) – nur für Berechtigte. */
   onEditSong: () => void;
   onNewVersion: () => void;
@@ -141,6 +146,7 @@ export function SongMenu({
   onSharePdf,
   onEditCurrent,
   onOpenFiles,
+  onOpenAblauf,
   onEditSong,
   onNewVersion,
   onDeleteVersion,
@@ -172,6 +178,10 @@ export function SongMenu({
   const mitVersionen = showsChords && (hasVersions || canEditSong);
   const dokumente = song.documents;
   const abschnitteAktiv = Object.keys(set.secShift).length;
+  /** Hat die gezeigte Fassung einen eigenen Ablauf? Dieselbe Frage wie die Marke „Eigener Ablauf“ im Editor. */
+  const eigenerAblauf =
+    mitBearbeiten &&
+    flowEintraege(parseMetadata(versionText(song, set.versionKey)).flow).length > 0;
 
   // ── Zeilen, die in Übersicht UND Unterseite stehen können ──
   const kapo = (
@@ -428,6 +438,14 @@ export function SongMenu({
       {canEditSong && (
         <Gruppe titel="Bearbeiten">
           {/* Beim Dokument gibt es keinen Editor – dann stehen nur Dateien und Stammdaten da. */}
+          {mitBearbeiten && (
+            <Zeile
+              onClick={pick(onOpenAblauf)}
+              rechts={<Wert>{eigenerAblauf ? 'Eigener' : 'Wie im Text'}</Wert>}
+            >
+              Ablauf
+            </Zeile>
+          )}
           {mitBearbeiten && (
             <Zeile
               onClick={pick(onEditCurrent)}

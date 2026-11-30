@@ -35,6 +35,7 @@ function zeige(overlay: ChartOverlay) {
       onSharePdf={vi.fn()}
       onEditCurrent={vi.fn()}
       onOpenFiles={vi.fn()}
+      onOpenAblauf={vi.fn()}
       onEditSong={vi.fn()}
       onNewVersion={vi.fn()}
       onDeleteVersion={vi.fn()}

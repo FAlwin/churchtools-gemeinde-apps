@@ -76,9 +76,15 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
 
       let bytes: ArrayBuffer;
       try {
-        bytes = generateChordPdf(song, { semitones, fontPt: 11, cols: 1, rolle, logo }).output(
-          'arraybuffer',
-        );
+        bytes = generateChordPdf(song, {
+          semitones,
+          fontPt: 11,
+          cols: 1,
+          rolle,
+          logo,
+          // Im Editor baut man den Ablauf gerade – die Vorschau zeigt ihn immer (#1216, Entwurf freigegeben 30.11.2026).
+          eigenerAblauf: true,
+        }).output('arraybuffer');
       } catch {
         return; // ungültiger Zwischenstand beim Tippen – nächster Lauf rendert neu
       }

@@ -21,6 +21,8 @@ interface Props {
   setzen: (eintraege: string[]) => void;
   /** Handy: Liste untereinander statt Kärtchen in Reihen – im eigenen Reiter, deshalb immer offen. */
   kompakt?: boolean;
+  /** Im Ablauf-Fenster am Liedblatt (#1216): immer offen, Kärtchen in Reihen, ohne „Fertig“ (das Fenster hat Knöpfe). */
+  immerOffen?: boolean;
 }
 
 /**
@@ -36,10 +38,10 @@ interface Props {
  * Zeile mit dem Ablauf als Kurzform; ein eigener Ablauf ist als solcher markiert, damit man sieht, dass das
  * Lied nicht in der Reihenfolge des Texts gesungen wird. Aufgeklappt wird nur zum Bearbeiten.
  */
-export function AblaufKarte({ text, setzen, kompakt = false }: Props) {
+export function AblaufKarte({ text, setzen, kompakt = false, immerOffen = false }: Props) {
   const sensors = useZiehSensoren();
   const [offenBreit, setOffen] = useState(false);
-  const offen = kompakt || offenBreit;
+  const offen = kompakt || immerOffen || offenBreit;
   const { eintraege, ausFlow, unbekannt, teile } = useMemo(() => {
     const abschnitte = parseChordPro(text);
     const flow = flowEintraege(parseMetadata(text).flow);
@@ -110,7 +112,7 @@ export function AblaufKarte({ text, setzen, kompakt = false }: Props) {
               Wie im Text
             </button>
           )}
-          {!kompakt && (
+          {!kompakt && !immerOffen && (
             <button
               type="button"
               className={styles.zurueck}

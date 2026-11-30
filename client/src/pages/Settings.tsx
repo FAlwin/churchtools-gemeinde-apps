@@ -15,6 +15,8 @@ import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
 import { getLiedansicht, setLiedansicht, type Liedansicht } from '../utils/devicePrefs';
 import { liedStart, setLiedStart, type LiedStart } from '../utils/standardAnsicht';
+import { setEigenerAblaufZeigen } from '../utils/eigenerAblauf';
+import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './Settings.module.scss';
 import { funktionen } from '../services/funktionen';
 import { ServerVarianteHinweis } from '../components/ServerVarianteHinweis';
@@ -88,6 +90,7 @@ export function Settings({
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
   const [start, setStartState] = useState(liedStart);
+  const eigenerAblauf = useEigenerAblauf();
   function waehleStart(s: LiedStart) {
     setStartState(s);
     setLiedStart(s);
@@ -178,6 +181,17 @@ export function Settings({
           <p className={styles.installHint}>
             Gilt auf allen deinen Geräten. Was du an einem Lied selbst wählst, bleibt für dieses
             Lied.
+          </p>
+          {/* #1216: Standard aus = „wie im Text“; persönlich, auf allen Geräten (Konto-Einstellung). */}
+          <SchalterZeile
+            label="Eigenen Ablauf zeigen"
+            an={eigenerAblauf}
+            onUmschalten={() => setEigenerAblaufZeigen(!eigenerAblauf)}
+          />
+          <p className={styles.installHint}>
+            Hat ein Lied einen eigenen Ablauf, stehen die Teile in dieser Reihenfolge,
+            Wiederholungen ausgeschrieben, oben „Ablauf: …“. Aus: wie im Text. Gilt auf allen deinen
+            Geräten.
           </p>
         </div>
       </div>

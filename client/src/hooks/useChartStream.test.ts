@@ -21,6 +21,7 @@ vi.mock('@ui/lied/chordPdf', () => ({
 vi.mock('../utils/logoAsset', () => ({ logoTightUrl: 'data:image/png;base64,AA' }));
 
 const { useChartStream } = await import('./useChartStream');
+const { setEigenerAblaufZeigen } = await import('../utils/eigenerAblauf');
 
 /** Ein PDF-Ergebnis, an dessen Nutzdaten man den Lauf wiedererkennt. */
 function pdfErgebnis(marke: number) {
@@ -51,6 +52,26 @@ afterEach(() => {
 });
 
 describe('useChartStream', () => {
+  it('#1216: baut nach dem Umschalten von „Eigenen Ablauf zeigen“ neu – mit dem Schalter in den Optionen', () => {
+    localStorage.clear();
+    renderHook(() => useChartStream({ songs, songsSig: 'a', settings, logo: null }));
+    act(() => void vi.advanceTimersByTime(0));
+    expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(1);
+    const optsVon = (aufruf: number) =>
+      (
+        generateSetlistPdfWithOwners.mock.calls[aufruf][1] as (s: SetlistSong) => {
+          eigenerAblauf?: boolean;
+        }
+      )({ ...songs[0], originalKey: 'C', targetKey: 'C' });
+    expect(optsVon(0).eigenerAblauf).toBe(false);
+
+    act(() => setEigenerAblaufZeigen(true));
+    act(() => void vi.advanceTimersByTime(0));
+    expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(2);
+    expect(optsVon(1).eigenerAblauf).toBe(true);
+    act(() => setEigenerAblaufZeigen(false));
+  });
+
   it('baut NICHT im Render, sondern erst danach', () => {
     const { result } = renderHook(() =>
       useChartStream({ songs, songsSig: 'a', settings, logo: null }),

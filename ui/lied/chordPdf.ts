@@ -29,6 +29,13 @@ export interface ChordPdfOptions {
    * zwischen Outro und Fußzeile (Rückmeldung Musik-Bereichsleiter, 17.10.2026).
    */
   rolle?: boolean;
+  /**
+   * **Den eigenen Ablauf des Lieds zeigen** (`{flow: …}`, #1216). Nur dann stehen die Teile in dieser Reihenfolge,
+   * Wiederholungen ausgeschrieben, mit der Kopfzeile „Ablauf: …“ – beides hängt an DIESEM Feld. Ohne bleibt das Blatt
+   * „wie im Text“ (Alwin, 28.11.2026: Standard aus, jede Person schaltet es für sich ein). Die App setzt es nur in
+   * `pdfOptionsForSong` (persönlicher Schalter), der Lied-Editor in seiner Vorschau immer.
+   */
+  eigenerAblauf?: boolean;
 }
 
 /**
@@ -102,6 +109,7 @@ export function generateChordPdf(
     displayKey,
     logo,
     rolle = false,
+    eigenerAblauf = false,
   } = opts;
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
   const cols = rolle ? 1 : gewaehlteSpalten;
@@ -208,10 +216,11 @@ export function generateChordPdf(
     y += subPt * PT_TO_MM + 1;
   }
 
-  // Flow (#606): Teile in der Reihenfolge der `{flow: …}`-Zeile; sie steht als Wegweiser im Kopf.
+  // Flow (#606): Teile in der Reihenfolge der `{flow: …}`-Zeile; sie steht als Wegweiser im Kopf. Seit #1216 nur
+  // auf Wunsch (`eigenerAblauf`) – ohne gibt `teileImFlow` die Teile wie im Text und keinen Wegweiser.
   const { teile: sections, flow } = teileImFlow(
     parseChordPro(song.chordpro ?? ''),
-    parseMetadata(song.chordpro ?? '').flow,
+    eigenerAblauf ? parseMetadata(song.chordpro ?? '').flow : undefined,
   );
   if (flow.length > 0) {
     d.setFont('helvetica', 'normal');

@@ -234,6 +234,8 @@ function geschrieben(
 }
 
 describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
+  /** Der eigene Ablauf ist seit #1216 nur auf Wunsch an – die Flow-Tests schalten ihn ein. */
+  const AN = { eigenerAblauf: true } as const;
   const FLOW = song({
     chordpro: [
       '{flow: Intro, Vers 1, Chorus, Vers 2, Chorus}',
@@ -253,12 +255,23 @@ describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
   });
 
   it('setzt die Teile in Flow-Reihenfolge, Wiederholung voll, Nicht-Genanntes weg', () => {
-    const labels = geschrieben(FLOW).filter((t) => /^(INTRO|VERS \d|CHORUS|BRIDGE)$/.test(t));
+    const labels = geschrieben(FLOW, AN).filter((t) => /^(INTRO|VERS \d|CHORUS|BRIDGE)$/.test(t));
     expect(labels).toEqual(['INTRO', 'VERS 1', 'CHORUS', 'VERS 2', 'CHORUS']);
   });
 
   it('der Flow steht als Wegweiser im Kopf', () => {
-    expect(geschrieben(FLOW)).toContain('Ablauf: Intro – Vers 1 – Chorus – Vers 2 – Chorus');
+    expect(geschrieben(FLOW, AN)).toContain('Ablauf: Intro – Vers 1 – Chorus – Vers 2 – Chorus');
+  });
+
+  it('#1216: ohne Schalter (Standard) wie im Text – keine Umsortierung, keine Wiederholung, kein Wegweiser', () => {
+    const texte = geschrieben(FLOW);
+    const labels = texte.filter((t) => /^(INTRO|VERS \d|CHORUS|BRIDGE)$/.test(t));
+    expect(labels).toEqual(['INTRO', 'VERS 1', 'VERS 2', 'CHORUS', 'BRIDGE']);
+    expect(texte.some((t) => t.startsWith('Ablauf:'))).toBe(false);
+  });
+
+  it('#1216: ausdrücklich aus ist dasselbe wie ohne Angabe', () => {
+    expect(geschrieben(FLOW, { eigenerAblauf: false })).toEqual(geschrieben(FLOW));
   });
 
   it('---- steht nirgends auf dem Blatt', () => {
@@ -275,7 +288,7 @@ describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
 
   it('die Abschnitts-Transponierung folgt dem Teil – auch bei der Wiederholung', () => {
     // Chorus ist im Original Teil 3 → +2 Halbtöne: C wird D, und zwar BEIDE Male.
-    const akkorde = geschrieben(FLOW, { sectionSemitones: { 3: 2 } }).filter((t) =>
+    const akkorde = geschrieben(FLOW, { ...AN, sectionSemitones: { 3: 2 } }).filter((t) =>
       /^[A-G]$/.test(t),
     );
     expect(akkorde).toEqual(['C', 'C', 'C', 'D', 'C', 'D']);

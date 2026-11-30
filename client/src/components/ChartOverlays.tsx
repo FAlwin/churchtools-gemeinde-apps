@@ -46,6 +46,8 @@ interface ChartOverlaysProps {
   onSharePdf: () => void;
   onEditCurrent: () => void;
   onOpenFiles: () => void;
+  /** Ablauf des Lieds am Blatt einstellen (#1216). */
+  onOpenAblauf: () => void;
   /** Stammdaten des Liedes ändern (#322, Schritt 11). */
   onEditSong: () => void;
   onNewVersion: () => void;
@@ -75,6 +77,7 @@ export function ChartOverlays({
   onSharePdf,
   onEditCurrent,
   onOpenFiles,
+  onOpenAblauf,
   onEditSong,
   onNewVersion,
   onDeleteVersion,
@@ -122,6 +125,7 @@ export function ChartOverlays({
         onSharePdf={onSharePdf}
         onEditCurrent={onEditCurrent}
         onOpenFiles={onOpenFiles}
+        onOpenAblauf={onOpenAblauf}
         onEditSong={onEditSong}
         onNewVersion={onNewVersion}
         onDeleteVersion={onDeleteVersion}

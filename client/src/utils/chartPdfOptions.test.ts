@@ -4,6 +4,10 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { loadSongPdfOpts } from './songPdfOpts';
 import { DEFAULT_SETTINGS, type SongSettings } from './chartSettings';
 import type { SetlistSong } from '@shared/types/index';
+import { setEigenerAblaufZeigen } from './eigenerAblauf';
+import { generateChordPdf } from '@ui/lied/chordPdf';
+import { vi } from 'vitest';
+import { jsPDF } from 'jspdf';
 
 /**
  * #197: Die Umrechnung Einstellungen → PDF-Optionen lag inline im Render von `ChordChart`. Als
@@ -167,5 +171,63 @@ describe('pdfOptionsForSong – Tonart je Version (#398)', () => {
   it('das Original rechnet weiter von originalKey', () => {
     const o = pdfOptionsForSong(mitVersion(), settings({ versionKey: 'original', key: 'D' }));
     expect(o.semitones).toBe(7); // G → D
+  });
+});
+
+/**
+ * #1216: Der eigene Ablauf (`{flow: …}`) steht nur auf dem Blatt, wenn die Person ihn eingeschaltet hat. Gelesen wird
+ * der Schalter NUR in `pdfOptionsForSong` – darüber laufen Bildschirm, „Als PDF teilen“ und (über `loadSongPdfOpts`) das
+ * Ablauf-PDF. Geprüft wird bis zum fertigen Blatt: Optionen aus diesen Wegen in `generateChordPdf`.
+ */
+describe('#1216 – eigener Ablauf nur mit persönlichem Schalter', () => {
+  const FLOW = song({
+    id: 77,
+    title: 'Lied',
+    author: '',
+    chordpro: '{flow: Chorus, Vers, Chorus}\n{comment: Vers}\n[C]v\n{comment: Chorus}\n[C]c',
+  });
+
+  /** Was `generateChordPdf` mit diesen Optionen aufs Blatt schreibt. */
+  function geschrieben(opts: Parameters<typeof generateChordPdf>[1]): string[] {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const texte: string[] = [];
+    const echt = doc.text.bind(doc);
+    const spion = vi.spyOn(doc, 'text').mockImplementation(((
+      t: string | string[],
+      ...rest: unknown[]
+    ) => {
+      texte.push(...(Array.isArray(t) ? t : [t]));
+      return (echt as (...a: unknown[]) => typeof doc)(t, ...rest);
+    }) as typeof doc.text);
+    generateChordPdf(FLOW, { ...opts, logo: null }, doc);
+    spion.mockRestore();
+    return texte;
+  }
+
+  beforeEach(() => localStorage.clear());
+
+  it('Standard aus: beide Wege liefern „aus“, das Blatt steht wie im Text ohne Kopfzeile', () => {
+    expect(pdfOptionsForSong(FLOW, settings()).eigenerAblauf).toBe(false);
+    expect(loadSongPdfOpts(FLOW).eigenerAblauf).toBe(false);
+    for (const t of [
+      geschrieben(pdfOptionsForSong(FLOW, settings())),
+      geschrieben(loadSongPdfOpts(FLOW)),
+    ]) {
+      expect(t.some((x) => x.startsWith('Ablauf:'))).toBe(false);
+      expect(t.filter((x) => x === 'VERS' || x === 'CHORUS')).toEqual(['VERS', 'CHORUS']);
+    }
+  });
+
+  it('an: beide Wege liefern „an“, das Blatt ist umsortiert und hat die Kopfzeile', () => {
+    setEigenerAblaufZeigen(true);
+    expect(pdfOptionsForSong(FLOW, settings()).eigenerAblauf).toBe(true);
+    expect(loadSongPdfOpts(FLOW).eigenerAblauf).toBe(true);
+    for (const t of [
+      geschrieben(pdfOptionsForSong(FLOW, settings())),
+      geschrieben(loadSongPdfOpts(FLOW)),
+    ]) {
+      expect(t).toContain('Ablauf: Chorus – Vers – Chorus');
+      expect(t.filter((x) => x === 'VERS' || x === 'CHORUS')).toEqual(['CHORUS', 'VERS', 'CHORUS']);
+    }
   });
 });

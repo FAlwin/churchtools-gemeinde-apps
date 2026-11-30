@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { SetlistSong } from '@shared/types/index';
+import type { SetlistSong, SongVersion } from '@shared/types/index';
 import { createVersion, updateVersion, deleteVersion } from '../services/churchtoolsApi';
 import { ApiError } from '../services/api';
 import { getSemitoneOffset, mitTonart, transposeChordpro } from '@shared/lieder/transpose';
@@ -100,26 +100,53 @@ export function useChartEditor({
     setShowEditor(true);
   }
 
+  /**
+   * **Eine Version schreiben** – geändert (`neu: false`, die gewählte) oder neu angelegt – samt allem, was danach
+   * passiert. EINE Stelle für den Editor und das Ablauf-Fenster am Blatt (#1216); wirft bei einem Fehler, die
+   * Anzeige (Fehlertext, Knopf) gehört dem Aufrufer.
+   *  - `nachAuswahl` läuft nach dem Umschalten auf die Version und vor dem Neuladen – dort übernimmt der Editor die
+   *    Tonart (die Reihenfolge war vor dem Herauslösen dieselbe).
+   *  - `gleicherText`: Eine neue Version mit demselben, untransponierten Text (Ablauf am Blatt, #1216) bekommt auch
+   *    Tonart und Abschnitts-Transponierung mit (`einstellungenMitnehmen` „gleicherText“).
+   */
+  async function versionSchreiben(
+    text: string,
+    name: string,
+    neu: boolean,
+    {
+      nachAuswahl,
+      gleicherText = false,
+    }: { nachAuswahl?: () => void; gleicherText?: boolean } = {},
+  ): Promise<SongVersion> {
+    const v = neu
+      ? await createVersion(song.id, song.arrangementId, name, text)
+      : await updateVersion(song.id, song.arrangementId, versionKey, { text, name });
+    // Das Aussehen geht mit (30.10.2026) – bei einer neuen Version und beim Umbenennen, das einen neuen Schlüssel
+    // ergibt. Vor `selectVersion`, denn die liest die Einstellungen der Version sofort. Umbenannt = dieselbe Version
+    // unter neuem Schlüssel: auch die eigenen Anmerkungen gehören zu ihr (`versionUmbenannt`). Eine NEUE Version
+    // bekommt keine – ihr Text ist ein anderer, die Striche säßen an falschen Stellen.
+    if (neu)
+      einstellungenMitnehmen(song.id, versionKey, v.key, gleicherText ? 'gleicherText' : 'neu');
+    else umbenannteVersionMitnehmen(song.id, versionKey, v.key);
+    selectVersion(song.id, v.key);
+    nachAuswahl?.();
+    onReload?.();
+    return v;
+  }
+
   async function handleEditorSave(text: string, name: string) {
     setEditorSaving(true);
     setEditorError(null);
     try {
-      const bearbeitet = editor.mode === 'edit' && !isOriginal;
-      const v = bearbeitet
-        ? await updateVersion(song.id, song.arrangementId, versionKey, { text, name })
-        : await createVersion(song.id, song.arrangementId, name, text);
-      setShowEditor(false);
-      // Das Aussehen geht mit (30.10.2026) – bei einer neuen Version und beim Umbenennen, das einen neuen Schlüssel
-      // ergibt. Vor `selectVersion`, denn die liest die Einstellungen der Version sofort. Umbenannt = dieselbe Version
-      // unter neuem Schlüssel: auch die eigenen Anmerkungen gehören zu ihr (`versionUmbenannt`). Eine NEUE Version
-      // bekommt keine – ihr Text ist ein anderer, die Striche säßen an falschen Stellen.
-      if (bearbeitet) umbenannteVersionMitnehmen(song.id, versionKey, v.key);
-      else einstellungenMitnehmen(song.id, versionKey, v.key, 'neu');
-      selectVersion(song.id, v.key);
-      // Eine NEUE Version, geschrieben in der gewählten Tonart: Die Wahl geht mit, sonst zeigte die
-      // frische Version die Zieltonart aus ChurchTools – und damit nicht das, was eben getippt wurde.
-      if (editor.mode === 'new' && curKey !== song.targetKey) uebernimmTonart?.(song.id, curKey);
-      onReload?.();
+      await versionSchreiben(text, name, !(editor.mode === 'edit' && !isOriginal), {
+        nachAuswahl: () => {
+          setShowEditor(false);
+          // Eine NEUE Version, geschrieben in der gewählten Tonart: Die Wahl geht mit, sonst zeigte die
+          // frische Version die Zieltonart aus ChurchTools – und damit nicht das, was eben getippt wurde.
+          if (editor.mode === 'new' && curKey !== song.targetKey)
+            uebernimmTonart?.(song.id, curKey);
+        },
+      });
     } catch (e) {
       setEditorError(e instanceof ApiError ? e.message : 'Speichern fehlgeschlagen.');
     } finally {
@@ -155,5 +182,6 @@ export function useChartEditor({
     openNewVersion,
     handleEditorSave,
     handleDeleteVersion,
+    versionSchreiben,
   };
 }

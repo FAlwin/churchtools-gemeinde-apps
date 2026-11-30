@@ -323,3 +323,39 @@ describe('useChartEditor – Anmerkungen beim Umbenennen (30.10.2026)', () => {
     expect(anmerkungenMitnehmen).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * #1216: Den Ablauf am Original ändern legt eine neue Version mit DEMSELBEN Text an (nur die Flow-Zeile anders, nicht
+ * transponiert). Dann gehören auch Tonart und Abschnitts-Transponierung mit – sonst öffnete die neue Version in der
+ * ChurchTools-Tonart statt der gewählten. Der Editor (neuer Text in der gewählten Tonart) bleibt wie er war.
+ */
+describe('versionSchreiben – gleicher Text (#1216)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('worship_key_12_original', 'D');
+    localStorage.setItem('worship_secshift_12_original', '{"1":2}');
+    localStorage.setItem('worship_fs_12_original', '28');
+  });
+
+  it('Ablauf am Original: Tonart, Abschnitte und Aussehen gehen mit', async () => {
+    const { result, args } = starte();
+    await act(() =>
+      result.current.versionSchreiben('{flow: A}\n[C]x', 'Gottesdienst', true, {
+        gleicherText: true,
+      }),
+    );
+    expect(createVersion).toHaveBeenCalledWith(12, 77, 'Gottesdienst', '{flow: A}\n[C]x');
+    expect(localStorage.getItem('worship_key_12_neu')).toBe('D');
+    expect(localStorage.getItem('worship_secshift_12_neu')).toBe('{"1":2}');
+    expect(localStorage.getItem('worship_fs_12_neu')).toBe('28');
+    expect(args.selectVersion).toHaveBeenCalledWith(12, 'neu');
+  });
+
+  it('ohne „gleicher Text“ (Editor) bleibt es bei Aussehen und Spielhilfen', async () => {
+    const { result } = starte();
+    await act(() => result.current.versionSchreiben('[D]x', 'Neu', true));
+    expect(localStorage.getItem('worship_key_12_neu')).toBeNull();
+    expect(localStorage.getItem('worship_secshift_12_neu')).toBeNull();
+    expect(localStorage.getItem('worship_fs_12_neu')).toBe('28');
+  });
+});

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetlistSong } from '@shared/types/index';
 import { DEFAULT_SETTINGS } from './chartSettings';
@@ -5,6 +6,7 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { eigeneEbene } from './anmerkungsEbene';
 import * as A from './ablaufPdf';
 import { liedPdfBauen } from './liedPdf';
+import { setEigenerAblaufZeigen } from './eigenerAblauf';
 
 /**
  * `liedPdfBauen` (#845, 4e) – das aktive Lied als PDF zum Teilen. Gebaut wird mit `ablaufPdfBauen` (dort getestet);
@@ -41,6 +43,28 @@ beforeEach(() => {
 });
 
 describe('liedPdfBauen', () => {
+  it('#1216: „Als PDF teilen“ trägt den persönlichen Schalter „Eigenen Ablauf zeigen“ – aus und an', async () => {
+    localStorage.clear();
+    const s = song({ documents: [] });
+    const lesen = async () => {
+      bauen.mockClear();
+      await liedPdfBauen(
+        { song: s, set: DEFAULT_SETTINGS, logo: null, displayedChordpro: 'x' },
+        false,
+      );
+      const [[eintraege, wege]] = bauen.mock.calls;
+      const q = eintraege[0].quelle;
+      return [
+        q.art === 'akkorde' ? q.opts.eigenerAblauf : 'dokument',
+        wege.akkordOpts(s).eigenerAblauf,
+      ];
+    };
+    expect(await lesen()).toEqual([false, false]);
+    setEigenerAblaufZeigen(true);
+    expect(await lesen()).toEqual([true, true]);
+    setEigenerAblaufZeigen(false);
+  });
+
   it('Akkorde: die angezeigte Version, Optionen wie auf dem Bildschirm, ohne Anmerkungen', async () => {
     const s = song();
     const set = { ...DEFAULT_SETTINGS, capo: 2 };

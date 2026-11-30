@@ -114,6 +114,8 @@ export const SETTINGS_BASES = [
   'zaehl',
   'arr',
   'start',
+  // #1216: „Eigenen Ablauf zeigen“ – Konto-Einstellung unter `KONTO_ID` (`worship_ablauf_0`).
+  'ablauf',
 ] as const;
 
 /**

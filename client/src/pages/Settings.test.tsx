@@ -175,6 +175,19 @@ describe('Einstellungen – Liedansicht (#551)', () => {
     );
     expect(localStorage.getItem('worship:liedansicht')).toBe('scrollen');
   });
+
+  it('#1216: „Eigenen Ablauf zeigen“ ist aus und schaltet den persönlichen Schalter um', async () => {
+    const { eigenerAblaufZeigen, setEigenerAblaufZeigen } = await import('../utils/eigenerAblauf');
+    setEigenerAblaufZeigen(false);
+    zeige();
+    const schalter = screen.getByRole('button', { name: 'Eigenen Ablauf zeigen' });
+    expect(schalter.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(schalter);
+    expect(eigenerAblaufZeigen()).toBe(true);
+    expect(schalter.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(schalter);
+    expect(eigenerAblaufZeigen()).toBe(false);
+  });
 });
 
 describe('Einstellungen – Hilfe und Konto', () => {

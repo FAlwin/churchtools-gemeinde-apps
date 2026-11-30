@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import { pdfOptionsForSong } from '../utils/chartPdfOptions';
+import { useEigenerAblauf } from './useEigenerAblauf';
 import { loadSettings, type SongSettings } from '../utils/chartSettings';
 import { generateSetlistPdfWithOwners, type SetlistPageOwner } from '@ui/lied/chordPdf';
 import { versionText } from '../utils/songVersions';
@@ -51,6 +52,8 @@ export function useChartStream({
   rolle = false,
 }: UseChartStreamArgs): ChartStream | null {
   const [stream, setStream] = useState<ChartStream | null>(null);
+  // Der Schalter selbst wird in `pdfOptionsForSong` gelesen; hier nur, damit das Blatt nach dem Umschalten neu entsteht.
+  const eigenerAblauf = useEigenerAblauf();
   useEffect(() => {
     if (songs.length === 0) {
       setStream(null);
@@ -87,7 +90,7 @@ export function useChartStream({
       cancelScheduled();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songsSig, settings, logo, rolle]);
+  }, [songsSig, settings, logo, rolle, eigenerAblauf]);
 
   return stream;
 }

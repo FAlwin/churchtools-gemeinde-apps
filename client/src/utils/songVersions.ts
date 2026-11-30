@@ -152,10 +152,14 @@ export function setLsVersion(
  *    Nur Text, Kapo, Zählweise. Die Tonart regelt `uebernimmTonart` selbst (der Text steht schon in ihr); die
  *    Abschnitts-Transponierung nicht, denn die Abschnitte der neuen Version können andere sein.
  *  - **umbenannt** (dieselbe Version unter neuem Namen, also neuem Schlüssel): alles, auch Tonart und Abschnitte.
+ *  - **gleicherText** (#1216: am Original den Ablauf geändert → neue Version mit demselben, untransponierten Text, nur
+ *    die `{flow}`-Zeile ist anders): alles wie beim Umbenennen – die Tonart steht NICHT im Text, und die Abschnitte
+ *    sind dieselben. Sonst öffnete die neue Version in der ChurchTools-Tonart statt der gewählten.
  */
 const MITNEHMEN = {
   neu: ['fs', 'cols', 'lyrics', 'capo', 'zaehl'],
   umbenannt: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'key', 'secshift'],
+  gleicherText: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'key', 'secshift'],
 } as const;
 
 /**

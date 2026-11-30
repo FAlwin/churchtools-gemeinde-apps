@@ -53,6 +53,8 @@ import { DateiFenster } from '../components/DateiFenster';
 import { useSeitenSchluessel } from '../hooks/useSeitenSchluessel';
 import { liedPdfBauen } from '../utils/liedPdf';
 import { EditSongSheet } from '../components/EditSongSheet';
+import { AblaufFenster } from '../components/AblaufFenster';
+import { versionText } from '../utils/songVersions';
 import { useArrangementDateien } from '../hooks/useArrangementDateien';
 import { useSetlistPages } from '../hooks/useSetlistPages';
 import { useCapabilities, useSongArrangements, useSongUsage } from '../hooks/useServices';
@@ -520,6 +522,7 @@ export function ChordChart({
     openNewVersion,
     handleEditorSave,
     handleDeleteVersion,
+    versionSchreiben,
   } = useChartEditor({
     song,
     versionKey: set.versionKey,
@@ -693,6 +696,7 @@ export function ChordChart({
           onSelectVersion={(versionKey) => selectVersion(song.id, versionKey)}
           onSharePdf={() => setTeilenOffen(true)}
           onOpenFiles={() => setOverlay('files')}
+          onOpenAblauf={() => setOverlay('ablauf')}
           onEditSong={() => setOverlay('stammdaten')}
           onEditCurrent={openEditCurrent}
           onNewVersion={openNewVersion}
@@ -856,6 +860,22 @@ export function ChordChart({
               showToast(meldung);
               onBack();
             }}
+            onClose={() => setOverlay(null)}
+            zurueck={() => setOverlay('menu')}
+          />
+        )}
+
+        {/* Ablauf am Blatt einstellen (#1216) – Text der GESPEICHERTEN Version, geschrieben wie im Editor. */}
+        {overlay === 'ablauf' && (
+          <AblaufFenster
+            text={versionText(song, set.versionKey)}
+            isOriginal={isOriginal}
+            versionName={currentVersion.name}
+            // Derselbe Text, nur die Flow-Zeile anders: Tonart und Abschnitte gehen mit (#1216).
+            schreiben={(text, name, neu) =>
+              versionSchreiben(text, name, neu, { gleicherText: true })
+            }
+            onGespeichert={showToast}
             onClose={() => setOverlay(null)}
             zurueck={() => setOverlay('menu')}
           />

@@ -52,7 +52,7 @@ export function useChartStream({
   rolle = false,
 }: UseChartStreamArgs): ChartStream | null {
   const [stream, setStream] = useState<ChartStream | null>(null);
-  // Der Schalter selbst wird in `pdfOptionsForSong` gelesen; hier nur, damit das Blatt nach dem Umschalten neu entsteht.
+  // Die Auswahl selbst wird in `pdfOptionsForSong` gelesen; hier nur, damit das Blatt nach dem Umschalten neu entsteht.
   const eigenerAblauf = useEigenerAblauf();
   useEffect(() => {
     if (songs.length === 0) {

@@ -15,7 +15,7 @@ import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
 import { getLiedansicht, setLiedansicht, type Liedansicht } from '../utils/devicePrefs';
 import { liedStart, setLiedStart, type LiedStart } from '../utils/standardAnsicht';
-import { setEigenerAblaufZeigen } from '../utils/eigenerAblauf';
+import { ABLAUF_ANZEIGEN, setAblaufAnzeige } from '../utils/eigenerAblauf';
 import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './Settings.module.scss';
 import { funktionen } from '../services/funktionen';
@@ -182,16 +182,21 @@ export function Settings({
             Gilt auf allen deinen Geräten. Was du an einem Lied selbst wählst, bleibt für dieses
             Lied.
           </p>
-          {/* #1216: Standard aus = „wie im Text“; persönlich, auf allen Geräten (Konto-Einstellung). */}
-          <SchalterZeile
-            label="Eigenen Ablauf zeigen"
-            an={eigenerAblauf}
-            onUmschalten={() => setEigenerAblaufZeigen(!eigenerAblauf)}
-          />
+          {/* #1216: drei Stufen, Vorgabe „Wie im Text“; persönlich, auf allen Geräten (Konto-Einstellung). */}
+          <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
+            <span className={styles.setLabel}>Eigener Ablauf</span>
+            <Segment
+              className={styles.themeSeg}
+              value={eigenerAblauf}
+              ariaLabel="Eigener Ablauf"
+              options={ABLAUF_ANZEIGEN}
+              onChange={setAblaufAnzeige}
+            />
+          </div>
           <p className={styles.installHint}>
-            Hat ein Lied einen eigenen Ablauf, stehen die Teile in dieser Reihenfolge,
-            Wiederholungen ausgeschrieben, oben „Ablauf: …“. Aus: wie im Text. Gilt auf allen deinen
-            Geräten.
+            Für Lieder mit eigenem Ablauf: „Mit Ablaufhinweis“ zeigt oben „Ablauf: …“, die Teile
+            bleiben wie im Text. „Wie gesungen“ stellt die Teile in diese Reihenfolge,
+            Wiederholungen ausgeschrieben. Gilt auf allen deinen Geräten.
           </p>
         </div>
       </div>

@@ -6,7 +6,7 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { eigeneEbene } from './anmerkungsEbene';
 import * as A from './ablaufPdf';
 import { liedPdfBauen } from './liedPdf';
-import { setEigenerAblaufZeigen } from './eigenerAblauf';
+import { setAblaufAnzeige } from './eigenerAblauf';
 
 /**
  * `liedPdfBauen` (#845, 4e) – das aktive Lied als PDF zum Teilen. Gebaut wird mit `ablaufPdfBauen` (dort getestet);
@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 describe('liedPdfBauen', () => {
-  it('#1216: „Als PDF teilen“ trägt den persönlichen Schalter „Eigenen Ablauf zeigen“ – aus und an', async () => {
+  it('#1216: „Als PDF teilen“ trägt die persönliche Auswahl „Eigener Ablauf“ – alle drei Stufen', async () => {
     localStorage.clear();
     const s = song({ documents: [] });
     const lesen = async () => {
@@ -59,10 +59,12 @@ describe('liedPdfBauen', () => {
         wege.akkordOpts(s).eigenerAblauf,
       ];
     };
-    expect(await lesen()).toEqual([false, false]);
-    setEigenerAblaufZeigen(true);
-    expect(await lesen()).toEqual([true, true]);
-    setEigenerAblaufZeigen(false);
+    expect(await lesen()).toEqual(['text', 'text']);
+    setAblaufAnzeige('hinweis');
+    expect(await lesen()).toEqual(['hinweis', 'hinweis']);
+    setAblaufAnzeige('gesungen');
+    expect(await lesen()).toEqual(['gesungen', 'gesungen']);
+    setAblaufAnzeige('text');
   });
 
   it('Akkorde: die angezeigte Version, Optionen wie auf dem Bildschirm, ohne Anmerkungen', async () => {

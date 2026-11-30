@@ -573,8 +573,8 @@ Text selbst sieht man keine `{flow: …}`-Zeile. `----` erscheint nirgends.
    rot umrandet und sagt „fehlt im Text“.
 6. **Handy:** Umschalter **Ablauf** → eine Liste mit Griff und großem ×, darunter „Teil hinzufügen“.
 7. **Einfügen → Pedal-Halt** mitten in einem Vers → im Text die Linie „Pedal hält hier“, in der Vorschau unsichtbar.
-8. Speichern, Lied im Ablauf öffnen → mit **Einstellungen › Eigenen Ablauf zeigen** an zeigt das Blatt dieselbe
-   Reihenfolge, „Als PDF teilen“ ebenso; ist der Schalter aus (Standard), steht das Blatt wie im Text (siehe
+8. Speichern, Lied im Ablauf öffnen → mit **Einstellungen › Eigener Ablauf › Wie gesungen** zeigt das Blatt dieselbe
+   Reihenfolge, „Als PDF teilen“ ebenso; mit „Wie im Text“ (Standard) steht das Blatt wie im Text (siehe
    TF-CHART-22). Die Vorschau im Editor zeigt den Ablauf immer.
 
 <details><summary>Technisches</summary>
@@ -590,7 +590,7 @@ Text selbst sieht man keine `{flow: …}`-Zeile. `----` erscheint nirgends.
   Finger am iPad und Handy
 - **Historie:** #606 (Rückmeldung Musik-Bereichsleiter, 17.10.2026), Ablauf als Kärtchen: Lied-Editor L2
   (22.10.2026); eingeklappt + Ziehen ohne Strecken nach Alwins iPad-Test (22.10.2026); seit #1216 (30.11.2026) zeigt das Blatt
-  den Ablauf nur mit dem persönlichen Schalter, die Editor-Vorschau immer
+  den Ablauf nur nach der persönlichen Auswahl „Eigener Ablauf“, die Editor-Vorschau immer
 
 </details>
 
@@ -681,41 +681,45 @@ darf. Für Schritt 6 zusätzlich ein Konto ohne Bearbeiten-Recht. Am besten in d
 Ablauf gilt für alle.
 
 **Das muss passieren:** Hat ein Lied einen eigenen Ablauf, steht das Blatt **standardmäßig wie im Text**: ohne
-„Ablauf: …“ oben, jeder Teil einmal in der Reihenfolge des Texts. Wer in **Einstellungen › Eigenen Ablauf zeigen**
-einschaltet, sieht wie bisher die Teile in der Reihenfolge des Ablaufs, Wiederholungen ausgeschrieben, oben „Ablauf: …“
-– auf dem Bildschirm, in „Als PDF teilen“ und im PDF des ganzen Termins. Der Schalter gilt auf allen eigenen Geräten.
-Im **Lied-Menü › Bearbeiten › Ablauf** stellt man den Ablauf ein, ohne den Editor zu öffnen: dieselben Kärtchen,
-dazu der Hinweis, dass der Ablauf für alle gilt, und der eigene Schalter „Auf meinem Blatt zeigen“.
+„Ablauf: …“ oben, jeder Teil einmal in der Reihenfolge des Texts. In **Einstellungen › Eigener Ablauf** wählt man
+**Mit Ablaufhinweis** (oben „Ablauf: …“, Teile weiter je einmal wie im Text) oder **Wie gesungen** (oben „Ablauf: …“,
+Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben) – auf dem Bildschirm, in „Als PDF teilen“ und im PDF des
+ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten. Im **Lied-Menü › Bearbeiten › Ablauf** stellt man den
+Ablauf ein, ohne den Editor zu öffnen: dieselben Kärtchen, dazu der Hinweis, dass der Ablauf für alle gilt, und die
+eigene Auswahl „Auf meinem Blatt“.
 
-1. Einstellungen → **Eigenen Ablauf zeigen** ist aus. Ein Lied mit eigenem Ablauf öffnen → das Blatt steht wie im
-   Text, oben kein „Ablauf: …“.
+1. Einstellungen → **Eigener Ablauf** steht auf **Wie im Text**. Ein Lied mit eigenem Ablauf öffnen → das Blatt steht
+   wie im Text, oben kein „Ablauf: …“.
 2. Lied-Menü (⋯ am Lied) → **Bearbeiten** → ganz oben **Ablauf** mit „Eigener“ bzw. „Wie im Text“ daneben → antippen.
    Das Fenster zeigt die Kärtchen. **+ Chorus** → **Speichern** → Meldung „Ablauf gespeichert.“ Das Blatt ändert sich
-   nicht (Schalter aus).
-3. Wieder **Ablauf** öffnen → **Auf meinem Blatt zeigen** einschalten → das Blatt dahinter zeigt sofort die Reihenfolge
-   des Ablaufs mit „Ablauf: …“ oben. In Einstellungen steht **Eigenen Ablauf zeigen** jetzt an.
-4. „Als PDF teilen“ und im Termin „Teilen“ → beide PDFs zeigen den Ablauf. Schalter aus → beide wie im Text.
+   nicht („Wie im Text“).
+3. Wieder **Ablauf** öffnen → unter **Auf meinem Blatt** „Mit Ablaufhinweis“ → das Blatt dahinter zeigt sofort oben
+   „Ablauf: …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
+   Wiederholungen ausgeschrieben. In Einstellungen steht unter **Eigener Ablauf** dieselbe Wahl.
+4. „Als PDF teilen“ und im Termin „Teilen“ → beide PDFs folgen der Wahl (alle drei Stufen einmal ansehen).
 5. Am **Original** des Lieds **Ablauf** öffnen → zusätzlich ein Feld „Name der neuen Version“; ohne Namen ist
    **Als Version speichern** grau. Vorher am Original eine andere Tonart wählen (z. B. D). Namen eintragen, speichern →
    das Blatt wechselt auf die neue Version, in derselben Tonart (D); das Original bleibt unverändert.
 6. Mit einem Konto ohne Bearbeiten-Recht: Im Lied-Menü gibt es **Bearbeiten** und damit **Ablauf** nicht.
-7. Am zweiten Gerät mit demselben Konto: **Eigenen Ablauf zeigen** steht wie auf dem ersten.
+7. Am zweiten Gerät mit demselben Konto: **Eigener Ablauf** steht wie auf dem ersten. Wer den früheren Schalter
+   „Eigenen Ablauf zeigen“ eingeschaltet hatte, landet auf „Wie gesungen“.
 8. **Handy:** Schritte 2 und 3 – das Fenster passt auf den Bildschirm, die Kärtchen lassen sich mit dem Finger ziehen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
 - **Betrifft:** `ui/lied/chordPdf.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/utils/eigenerAblauf.ts`, `client/src/hooks/useEigenerAblauf.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/AblaufFenster.tsx`, `client/src/components/SongMenu.tsx`, `client/src/hooks/useChartEditor.ts`, `client/src/utils/songVersions.ts`, `client/src/pages/Settings.tsx`, `ui/lied/editor/AblaufKarte.tsx`, `ui/lied/editor/PdfPreview.tsx`
-- **Automatisiert:** weitgehend – `chordPdf.test.ts` (aus = wie im Text, an = Reihenfolge + Kopfzeile),
-  `chartPdfOptions.test.ts` (Bildschirm-/Teilen-Weg und Ablauf-PDF-Weg bis zum fertigen Blatt, aus und an),
-  `liedPdf.test.ts` (Teilen trägt den Schalter), `useChartStream.test.ts` (Umschalten baut neu),
-  `eigenerAblauf.test.ts` (Konto-Schlüssel, Neu-Rendern), `AblaufFenster.test.tsx` (Flow-Zeile von `flowSetzen` auf
+- **Automatisiert:** weitgehend – `chordPdf.test.ts` (alle drei Stufen, vertippter Flow ohne Wegweiser),
+  `chartPdfOptions.test.ts` (Bildschirm-/Teilen-Weg und Ablauf-PDF-Weg bis zum fertigen Blatt, alle drei Stufen),
+  `liedPdf.test.ts` (Teilen trägt die Auswahl), `useChartStream.test.ts` (Umschalten baut neu),
+  `eigenerAblauf.test.ts` (Konto-Schlüssel, alter Wert „an“ = Wie gesungen, Neu-Rendern), `AblaufFenster.test.tsx` (Flow-Zeile von `flowSetzen` auf
   dem gespeicherten Text, Original → neue Version mit Namen, Fehler bleibt im Fenster), `useChartEditor.test.ts`
   (neue Version mit gleichem Text nimmt Tonart und Abschnitte mit), `SongMenu.test.tsx`
   (Eintrag nur mit Recht und bei Akkorden), `PdfPreview.test.tsx` (Editor-Vorschau immer mit Ablauf). Von Hand
   bleiben Ziehen mit dem Finger und der Abgleich zwischen zwei Geräten
 - **Historie:** #1216 (Alwin 28.11.2026: Standard „wie im Text“, Kopfzeile + Umsortierung nur zusammen und persönlich;
-  Recht wie der Editor, am Original neue Version, Entwurf freigegeben 30.11.2026). Anmerkungen, die auf dem
-  umsortierten Blatt gezeichnet wurden, sitzen mit Schalter aus an anderer Stelle – von Alwin in Kauf genommen
+  Recht wie der Editor, am Original neue Version, Entwurf freigegeben 30.11.2026; drei Stufen „Wie im Text / Mit
+  Ablaufhinweis / Wie gesungen“ statt Schalter, Alwin 30.11.2026). Anmerkungen, die auf dem
+  umsortierten Blatt gezeichnet wurden, sitzen nur bei „Wie gesungen“ an der richtigen Stelle – von Alwin in Kauf genommen
 
 </details>

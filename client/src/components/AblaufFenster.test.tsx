@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { flowSetzen } from '@shared/lieder/chordpro';
 import { ApiError } from '../services/api';
 
@@ -15,7 +15,7 @@ vi.mock('../services/userSettings', () => ({
 }));
 
 const { AblaufFenster } = await import('./AblaufFenster');
-const { eigenerAblaufZeigen, setEigenerAblaufZeigen } = await import('../utils/eigenerAblauf');
+const { ablaufAnzeige, setAblaufAnzeige } = await import('../utils/eigenerAblauf');
 
 /** Transponiert wird nichts – Akkorde in G, Kopf mit Tonart: Der Rest muss Zeichen für Zeichen bleiben. */
 const TEXT = '{title: Lied}\n{key: G}\n{comment: Vers}\n[G]v\n{comment: Chorus}\n[D]c';
@@ -90,7 +90,12 @@ describe('AblaufFenster (#1216)', () => {
         zurueck={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Wie im Text' }));
+    // Der Knopf der Kärtchen – nicht die gleichnamige Stufe der persönlichen Auswahl darunter.
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Ablauf' })).getByRole('button', {
+        name: 'Wie im Text',
+      }),
+    );
     await act(async () => fireEvent.click(speichernKnopf(/^Speichern$/)));
     expect(h).toHaveBeenCalledWith(TEXT, 'Akustik', false);
   });
@@ -128,14 +133,18 @@ describe('AblaufFenster (#1216)', () => {
     expect(speichernKnopf(/Als Version speichern/)).toHaveProperty('disabled', false);
   });
 
-  it('„Auf meinem Blatt zeigen“ ist derselbe persönliche Schalter wie in Einstellungen', () => {
+  it('„Auf meinem Blatt“ ist dieselbe persönliche Auswahl wie in Einstellungen – drei Stufen', () => {
     zeige();
-    const schalter = screen.getByRole('button', { name: /Auf meinem Blatt zeigen/ });
-    expect(schalter.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(schalter);
-    expect(eigenerAblaufZeigen()).toBe(true);
-    expect(schalter.getAttribute('aria-pressed')).toBe('true');
-    act(() => setEigenerAblaufZeigen(false));
-    expect(schalter.getAttribute('aria-pressed')).toBe('false');
+    const gruppe = within(screen.getByRole('group', { name: 'Auf meinem Blatt' }));
+    const gedrueckt = () =>
+      gruppe.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true')
+        ?.textContent;
+    expect(gedrueckt()).toBe('Wie im Text');
+    fireEvent.click(gruppe.getByRole('button', { name: 'Mit Ablaufhinweis' }));
+    expect(ablaufAnzeige()).toBe('hinweis');
+    expect(gedrueckt()).toBe('Mit Ablaufhinweis');
+    act(() => setAblaufAnzeige('gesungen'));
+    expect(gedrueckt()).toBe('Wie gesungen');
+    act(() => setAblaufAnzeige('text'));
   });
 });

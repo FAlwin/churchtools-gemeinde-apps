@@ -14,8 +14,8 @@
  * die App nie. Dafür steht ein Namensfeld da; der Name wird erst beim Schreiben geprüft (`versionsName`, „Original“ ist
  * reserviert), was ChurchTools ablehnt, steht danach hier im Fenster.
  *
- * Der Ablauf gilt für alle, die diese Version ansehen – das sagt der Hinweis. Ob das eigene Blatt ihn zeigt, regelt der
- * persönliche Schalter, der deshalb auch hier steht (derselbe wie in Einstellungen).
+ * Der Ablauf gilt für alle, die diese Version ansehen – das sagt der Hinweis. Ob das eigene Blatt ihn zeigt, regelt die
+ * persönliche Auswahl „Eigener Ablauf“, die deshalb auch hier steht (dieselbe wie in Einstellungen).
  */
 import { useState } from 'react';
 import { flowSetzen } from '@shared/lieder/chordpro';
@@ -25,9 +25,9 @@ import { AblaufKarte } from '@ui/lied/editor/AblaufKarte';
 import feld from '@ui/lied/SongFields.module.scss';
 import formular from '@ui/lied/NewSongSheet.module.scss';
 import { ApiError } from '../services/api';
-import { SchalterZeile } from './SchalterZeile';
+import { Segment } from '@ui/bedienung/Segment';
 import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
-import { setEigenerAblaufZeigen } from '../utils/eigenerAblauf';
+import { ABLAUF_ANZEIGEN, setAblaufAnzeige } from '../utils/eigenerAblauf';
 import styles from './AblaufFenster.module.scss';
 
 interface Props {
@@ -135,12 +135,17 @@ export function AblaufFenster({
           : `Gilt für alle, die die Version „${versionName}“ ansehen.`}
       </p>
       <div className={styles.schalter}>
-        <SchalterZeile
-          label="Auf meinem Blatt zeigen"
-          hinweis="Dein persönlicher Schalter – derselbe wie in Einstellungen „Eigenen Ablauf zeigen“."
-          an={eigenerAblauf}
-          onUmschalten={() => setEigenerAblaufZeigen(!eigenerAblauf)}
+        <span className={feld.label}>Auf meinem Blatt</span>
+        <Segment
+          className={styles.auswahl}
+          value={eigenerAblauf}
+          ariaLabel="Auf meinem Blatt"
+          options={ABLAUF_ANZEIGEN}
+          onChange={setAblaufAnzeige}
         />
+        <p className={styles.hinweis}>
+          Nur für dich – dieselbe Auswahl wie in Einstellungen „Eigener Ablauf“.
+        </p>
       </div>
     </Sheet>
   );

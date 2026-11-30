@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tagKurz, tagMonat } from '../ct/datum';
 import type { CtAbsence } from '../ct/typen';
-import { erinnerungsTage, STANDARD_PLAN, type Abfrage } from './abfragen';
+import { erinnerungsTage, VORSCHLAG_PLAN, type Abfrage } from './abfragen';
 import {
   abfrageBandText,
   abfrageFrage,
@@ -199,12 +199,12 @@ describe('Texte', () => {
   });
   it('nächste Erinnerung = der erste Tag aus erinnerungsTage; keiner mehr → null', () => {
     const inhalt = {
-      plan: null,
+      plan: VORSCHLAG_PLAN,
       abfragen: [ABFRAGE],
       einrichtung: null,
       verfuegbarkeit: 'zusagen' as const,
     };
-    const erster = erinnerungsTage(STANDARD_PLAN, ABFRAGE, HEUTE)[0];
+    const erster = erinnerungsTage(VORSCHLAG_PLAN, ABFRAGE, HEUTE)[0];
     expect(naechsteErinnerungText(inhalt, ABFRAGE, HEUTE)).toBe(
       `nächste Erinnerung ${tagKurz(erster)}`,
     );
@@ -212,15 +212,24 @@ describe('Texte', () => {
     expect(tagMonat(erster)).toBe('15.11.');
     expect(naechsteErinnerungText(inhalt, { ...ABFRAGE, beendet: HEUTE }, HEUTE)).toBeNull();
   });
-  it('bei laufender Abfrage erst ab MORGEN: die Erinnerung von heute ist um 0:15 bzw. beim Start schon raus', () => {
+  it('R-6: ohne Erinnerungs-Mails („aus“, plan: null) gibt es keine nächste Erinnerung', () => {
     const inhalt = {
       plan: null,
       abfragen: [ABFRAGE],
       einrichtung: null,
       verfuegbarkeit: 'zusagen' as const,
     };
+    expect(naechsteErinnerungText(inhalt, ABFRAGE, HEUTE)).toBeNull();
+  });
+  it('bei laufender Abfrage erst ab MORGEN: die Erinnerung von heute ist um 0:15 bzw. beim Start schon raus', () => {
+    const inhalt = {
+      plan: VORSCHLAG_PLAN,
+      abfragen: [ABFRAGE],
+      einrichtung: null,
+      verfuegbarkeit: 'zusagen' as const,
+    };
     // 15.11. ist selbst ein Erinnerungstag (2 Tage vor der Frist) – „nächste“ ist dann der 17.11.
-    expect(erinnerungsTage(STANDARD_PLAN, ABFRAGE, '2026-11-15')[0]).toBe('2026-11-15');
+    expect(erinnerungsTage(VORSCHLAG_PLAN, ABFRAGE, '2026-11-15')[0]).toBe('2026-11-15');
     expect(naechsteErinnerungText(inhalt, ABFRAGE, '2026-11-15')).toBe(
       `nächste Erinnerung ${tagKurz('2026-11-17')}`,
     );

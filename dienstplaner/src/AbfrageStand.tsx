@@ -28,6 +28,7 @@ export function AbfrageStand({
   onNochmal,
   zeilen,
   eingerichtet,
+  mails,
   art = 'zusagen',
   automatik = null,
 }: {
@@ -44,6 +45,8 @@ export function AbfrageStand({
   zeilen: Zeitzeile[];
   /** Die Erinnerungen sind in ChurchTools eingerichtet (`inhalt.einrichtung`). */
   eingerichtet: boolean;
+  /** Der Plan der Dienstgruppe hat Erinnerungs-Mails (R-6). */
+  mails: boolean;
   /**
    * Wie die Dienstgruppe fragt (V-4). Bei „Nur abwesend“ ist „fertig“, wer „Fertig“ gedrückt hat – „2 von 4 Terminen offen“ sagte
    * dort nichts (ein freier Termin ist keine Antwort), die Zahl entfällt.
@@ -122,7 +125,7 @@ export function AbfrageStand({
       )}
 
       <AbfrageZeitleiste zeilen={zeilen} />
-      <p className={styles.leise}>{automatikHinweis(gruppeName, eingerichtet)}</p>
+      <p className={styles.leise}>{automatikHinweis(gruppeName, eingerichtet, mails)}</p>
       {automatik && (
         <p className={styles.leise} role="status">
           {bekommenErinnerungenText(automatik.drin)}

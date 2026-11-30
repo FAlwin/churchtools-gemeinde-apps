@@ -7,6 +7,7 @@ import {
   geltenderPlan,
   laufendeAbfrage,
   STANDARD_PLAN,
+  VORSCHLAG_PLAN,
   type Abfrage,
   type AbfragenInhalt,
   type Erinnerungsplan,
@@ -32,7 +33,7 @@ const HEUTE_FRUEH = '2026-12-01'; // vor dem Öffnen: nichts fällt wegen „heu
 
 describe('erinnerungsTage', () => {
   it('Standardplan: öffnen, 2 Tage vor Frist, Frist, danach täglich höchstens 3-mal – aufsteigend', () => {
-    expect(erinnerungsTage(STANDARD_PLAN, ABFRAGE, HEUTE_FRUEH)).toEqual([
+    expect(erinnerungsTage(VORSCHLAG_PLAN, ABFRAGE, HEUTE_FRUEH)).toEqual([
       '2026-12-20',
       '2027-01-03',
       '2027-01-05',
@@ -55,7 +56,7 @@ describe('erinnerungsTage', () => {
       expect(erinnerungsTage(p, ABFRAGE, '2026-12-21')).toEqual(['2027-01-05']);
     });
     it('Frist heute: nur noch der Tag der Frist und danach', () => {
-      expect(erinnerungsTage(STANDARD_PLAN, ABFRAGE, '2027-01-05')).toEqual([
+      expect(erinnerungsTage(VORSCHLAG_PLAN, ABFRAGE, '2027-01-05')).toEqual([
         '2027-01-05',
         '2027-01-06',
         '2027-01-07',
@@ -63,7 +64,7 @@ describe('erinnerungsTage', () => {
       ]);
     });
     it('alles vorbei → keine Tage', () => {
-      expect(erinnerungsTage(STANDARD_PLAN, ABFRAGE, '2027-01-09')).toEqual([]);
+      expect(erinnerungsTage(VORSCHLAG_PLAN, ABFRAGE, '2027-01-09')).toEqual([]);
     });
   });
 
@@ -129,7 +130,9 @@ describe('erinnerungsTage', () => {
   });
 
   it('beendete Abfrage erinnert nie', () => {
-    expect(erinnerungsTage(STANDARD_PLAN, mit({ beendet: '2026-12-22' }), HEUTE_FRUEH)).toEqual([]);
+    expect(erinnerungsTage(VORSCHLAG_PLAN, mit({ beendet: '2026-12-22' }), HEUTE_FRUEH)).toEqual(
+      [],
+    );
   });
 
   it('geltenderPlan: ohne eigenen Plan der Standard', () => {
@@ -190,7 +193,7 @@ describe('laufendeAbfrage', () => {
 
 describe('abfragenAus – streng, nie halb', () => {
   const gut = (): unknown =>
-    JSON.parse(JSON.stringify({ plan: STANDARD_PLAN, abfragen: [ABFRAGE], einrichtung: null }));
+    JSON.parse(JSON.stringify({ plan: VORSCHLAG_PLAN, abfragen: [ABFRAGE], einrichtung: null }));
   const kaputt = (
     aendere: (i: {
       plan: { punkte: unknown[]; mail: unknown };
@@ -204,7 +207,7 @@ describe('abfragenAus – streng, nie halb', () => {
 
   it('gültig: Standard-Plan, Plan null, ohne Abfragen – gelesen wie geschrieben (gegen die Erzeuger)', () => {
     expect(abfragenAus(gut())).toEqual({
-      plan: STANDARD_PLAN,
+      plan: VORSCHLAG_PLAN,
       abfragen: [ABFRAGE],
       einrichtung: null,
       verfuegbarkeit: 'zusagen',

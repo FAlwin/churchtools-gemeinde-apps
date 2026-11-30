@@ -429,7 +429,10 @@ function Vorschau({ e, inhalt }: { e: Empfaenger; inhalt: { subject: string; bod
   };
   return (
     <section className={styles.mail} aria-label={`Vorschau für ${e.name}`}>
-      <div className={styles.betreff}>Betreff: {inhalt.subject}</div>
+      <div className={styles.betreff}>
+        Betreff: {inhalt.subject}
+        <span className={styles.nurAnsicht}>nur Ansicht</span>
+      </div>
       {/* Der Inhalt ist `mailInhalt`: alles, was der Planer tippt, ist dort maskiert. */}
       <div onClick={nichtOeffnen} dangerouslySetInnerHTML={{ __html: inhalt.body }} />
       <div className={styles.ct}>

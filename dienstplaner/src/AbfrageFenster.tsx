@@ -10,6 +10,7 @@ import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
 import type { SpeicherErgebnis } from '@shared/ct/versionierterWert';
 import {
   abfragenAus,
+  erinnerungenAn,
   geltenderPlan,
   laufendeAbfrage,
   type AbfragenInhalt,
@@ -239,6 +240,11 @@ export function AbfrageFenster({
   const einrichtung = lese?.inhalt.einrichtung ?? null;
   const auto: AutomatikAnschluss | null =
     einrichtung && anschluss.automatik && anschluss.ich.personId > 0 ? anschluss.automatik : null;
+  // R-6: Beim **Start** gilt die Automatik nur, wenn der Plan Erinnerungs-Mails hat („aus“ = keine Punkte). Nur diese eine
+  // Entscheidung hängt am Plan: Abgleich, Beenden und Nachtragen einer **laufenden** Abfrage nehmen `auto` – eine mit
+  // Automatik gestartete Abfrage muss nach dem Ausschalten weiter sauber austragen und leeren.
+  const mailsAn = lese !== null && erinnerungenAn(geltenderPlan(lese.inhalt).punkte);
+  const startAuto = mailsAn ? auto : null;
   const fehlendeKey = dienstgruppeId !== null && laufend ? `${dienstgruppeId}:${laufend.id}` : null;
   const fehlende = fehlendeKey ? (FEHLENDE.get(fehlendeKey) ?? []) : [];
 
@@ -339,7 +345,7 @@ export function AbfrageFenster({
       : null;
   const starten = async () => {
     if (!schreibbar || laufend || fehler || lage.termine.length === 0 || gruppe === null) return;
-    if (auto && startPersonen === null) return;
+    if (startAuto && startPersonen === null) return;
     // „Nur abwesend“ ohne bereite Ablage der Antworten: nicht starten – es gäbe kein „Fertig“ (V-4). Zusagen-Gruppen unverändert.
     if (lese.inhalt.verfuegbarkeit === 'abwesend' && anschluss.ablageStand) {
       setArbeitet(true);
@@ -368,7 +374,7 @@ export function AbfrageFenster({
     });
     const neuerInhalt = mitNeuerAbfrage(lese.inhalt, abfrage, heute);
     // Ohne Automatik: wie bisher.
-    if (!auto || !einrichtung || startPersonen === null) {
+    if (!startAuto || !einrichtung || startPersonen === null) {
       if (await schreiben(neuerInhalt)) setMeldung('Die Abfrage läuft.');
       return;
     }
@@ -386,7 +392,7 @@ export function AbfrageFenster({
       art: lese.inhalt.verfuegbarkeit,
       senderId: anschluss.ich.personId,
     });
-    const v = await startVorbereiten(auto, einrichtung, schritte);
+    const v = await startVorbereiten(startAuto, einrichtung, schritte);
     setArbeitet(false);
     if (v.art === 'gestoppt') {
       setProblem(v.text);
@@ -415,7 +421,7 @@ export function AbfrageFenster({
     }
     // (d) alle Offenen als Teilnehmer eintragen, nachlesen – nichts wird automatisch wiederholt
     setArbeitet(true);
-    const r = await eintragen(auto, einrichtung, v.rolle, startPersonen);
+    const r = await eintragen(startAuto, einrichtung, v.rolle, startPersonen);
     setArbeitet(false);
     const schluessel = fehlendeKeyFuer(gruppe.gruppe?.id ?? null, abfrage.id);
     if (schluessel !== null) {
@@ -618,6 +624,7 @@ export function AbfrageFenster({
             onNochmal={lage.neuLaden}
             zeilen={zeilen}
             eingerichtet={eingerichtet}
+            mails={mailsAn}
             art={lese.inhalt.verfuegbarkeit}
             automatik={abgleich}
           />
@@ -681,7 +688,7 @@ export function AbfrageFenster({
             lage.planLaedt ||
             lage.planFehler !== null ||
             lage.termine.length === 0 ||
-            (auto !== null && startPersonen === null)
+            (startAuto !== null && startPersonen === null)
           }
           onClick={() => void starten()}
         >
@@ -702,6 +709,7 @@ export function AbfrageFenster({
         keineTermine={keineTermine}
         zeilen={zeilen}
         eingerichtet={eingerichtet}
+        mails={mailsAn}
       />
     </Sheet>
   );

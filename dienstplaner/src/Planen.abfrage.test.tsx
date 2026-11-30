@@ -9,12 +9,16 @@ import type { SpeicherErgebnis } from '@shared/ct/versionierterWert';
 import {
   erinnerungsTage,
   geltenderPlan,
-  STANDARD_PLAN,
+  VORSCHLAG_PLAN,
   type Abfrage,
   type AbfragenInhalt,
 } from '@shared/dienstplan/abfragen';
 import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
-import { neueAbfrage, type AbfrageFormular } from '@shared/dienstplan/abfrageFenster';
+import {
+  KEINE_MAILS_ZEILE,
+  neueAbfrage,
+  type AbfrageFormular,
+} from '@shared/dienstplan/abfrageFenster';
 import { termineFuerAbfrage } from '@shared/dienstplan/erinnern';
 import { planAus, type Plan } from '@shared/dienstplan/plan';
 import type { RohTermin } from '@shared/dienstplan/termine';
@@ -428,7 +432,7 @@ describe('Was passiert wann', () => {
     for (const tag of tage.filter((t) => t !== HEUTE))
       expect(texte.some((t) => t.startsWith(tagKurz(tag)))).toBe(true);
     // Ein Tag, den nur der STANDARD-Plan hat (2 Tage vor der Frist), steht nicht da.
-    const nurStandard = erinnerungsTage(STANDARD_PLAN, abfrage, HEUTE).filter(
+    const nurStandard = erinnerungsTage(VORSCHLAG_PLAN, abfrage, HEUTE).filter(
       (t) => !tage.includes(t) && t !== f.frist,
     );
     expect(nurStandard.length).toBeGreaterThan(0);
@@ -458,7 +462,7 @@ describe('Was passiert wann', () => {
   });
 
   it('der Hinweis kommt aus der Einrichtung im Dokument – eingerichtet sagt, wer erinnert und wann', async () => {
-    const a = await oeffnen();
+    const a = await oeffnen({ lesen: nurMusik({ ...standardInhalt(), plan: VORSCHLAG_PLAN }) });
     await waitFor(() => zeitzeilen(a.fenster));
     expect(
       within(a.fenster).getByText(
@@ -468,6 +472,7 @@ describe('Was passiert wann', () => {
     cleanup();
     const eingerichtet: AbfragenInhalt = {
       ...standardInhalt(),
+      plan: VORSCHLAG_PLAN,
       einrichtung: { gruppeId: 7, routineId: 8 },
     };
     const b = await oeffnen({ lesen: nurMusik(eingerichtet) });
@@ -755,7 +760,7 @@ describe('Vorwahl der Dienstgruppe (R-5c)', () => {
 });
 
 describe('Automatik in ChurchTools (R-5b)', () => {
-  const MIT_EINR: AbfragenInhalt = { ...standardInhalt(), einrichtung: EINR };
+  const MIT_EINR: AbfragenInhalt = { ...standardInhalt(), plan: VORSCHLAG_PLAN, einrichtung: EINR };
   const laufendMitEinr = (x: Partial<Abfrage> = {}): AbfragenInhalt => ({
     plan: EIGENER_PLAN,
     abfragen: [{ ...LAUFEND, ...x }],
@@ -928,6 +933,49 @@ describe('Automatik in ChurchTools (R-5b)', () => {
     await starte(fenster);
     await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
     expect(w.log).toEqual(['SPEICHERN']);
+  });
+
+  it('R-6, Erinnerungen aus (Plan ohne Punkte): auch mit Einrichtung startet die Abfrage OHNE Automatik – kein Eintragen, keine Routine, kein Warten auf die Zahlen', async () => {
+    const { w, a } = hilfsgruppe();
+    const speichern = speichernMitLog(w.log);
+    const { fenster } = await oeffnen({
+      lesen: nurMusik({ ...MIT_EINR, plan: null }),
+      speichern,
+      automatik: a,
+      ladePersonen: () => Promise.reject(new Error('nein')),
+    });
+    // Ohne Automatik braucht der Start die Zahlen nicht – der Knopf ist frei.
+    await waitFor(() =>
+      expect(knopf(fenster, 'Abfrage starten')).toHaveProperty('disabled', false),
+    );
+    expect(within(fenster).getByText(KEINE_MAILS_ZEILE)).toBeTruthy();
+    expect(
+      within(fenster).getByText(/Erinnerungs-Mails sind in den Einstellungen aus/),
+    ).toBeTruthy();
+    fireEvent.click(knopf(fenster, 'Abfrage starten'));
+    await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
+    expect(w.log).toEqual(['SPEICHERN']);
+    expect(w.patches).toEqual([]);
+    expect(w.mitglieder).toEqual([]);
+  });
+
+  it('R-6: eine mit Automatik gestartete Abfrage wird nach dem Ausschalten weiter sauber beendet – die Gruppe wird trotz leerem Plan geleert', async () => {
+    const { w, a } = hilfsgruppe({ mitglieder: [tn(5), tn(11)] });
+    const speichern = speichernMitLog(w.log);
+    const { fenster } = await oeffnen(
+      { lesen: nurMusik({ ...laufendMitEinr(), plan: null }), speichern, automatik: a },
+      /^Abfrage Musik/,
+    );
+    fireEvent.click(knopf(fenster, 'Abfrage beenden'));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog', { name: 'Abfrage beenden?' })).getByRole(
+        'button',
+        { name: 'Abfrage beenden' },
+      ),
+    );
+    await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
+    const log = w.log.filter((z) => z !== 'SPEICHERN' && !z.startsWith('GET'));
+    expect(log).toEqual(['DELETE /groups/50/members/5', 'DELETE /groups/50/members/11']);
   });
 
   it('mit Automatik wartet der Start auf die Zahlen: ohne gelesene Antworten bleibt der Knopf gesperrt (sonst bliebe die Gruppe leer)', async () => {
@@ -1164,7 +1212,15 @@ describe('Abfrage bei „Nur abwesend“ (V-4)', () => {
   it('Start mit Automatik: eingetragen werden ALLE, die nicht überall abwesend sind (auch Ben mit seinem Ja) – und die Mail nennt „Fertig“', async () => {
     const { w, a } = hilfsgruppe();
     const { fenster } = await oeffnen({
-      lesen: nurMusik({ ...standardInhalt(), einrichtung: EINR, verfuegbarkeit: 'abwesend' }, 7),
+      lesen: nurMusik(
+        {
+          ...standardInhalt(),
+          plan: VORSCHLAG_PLAN,
+          einrichtung: EINR,
+          verfuegbarkeit: 'abwesend',
+        },
+        7,
+      ),
       automatik: a,
       jetzt: '2026-10-14T08:00:00Z',
     });

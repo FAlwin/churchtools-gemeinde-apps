@@ -51,16 +51,25 @@ export interface Erinnerungsplan {
   mail: { betreff: string; text: string } | null;
 }
 
-/** Beim Öffnen, 2 Tage vor der Frist, am Tag der Frist, danach jeden Tag höchstens 3-mal. */
-export const STANDARD_PLAN: Erinnerungsplan = {
-  punkte: [
-    { art: 'oeffnen' },
-    { art: 'vorFrist', tage: 2 },
-    { art: 'frist' },
-    { art: 'nachFrist', alleTage: 1, hoechstens: 3 },
-  ],
-  mail: null,
-};
+/**
+ * Der Vorschlag, mit dem „Erinnerungen per Mail“ eingeschaltet wird (R-6): beim Öffnen, 2 Tage vor der Frist, am Tag der Frist,
+ * danach jeden Tag höchstens 3-mal. Bis 30.11.2026 war das der Standard aller Dienstgruppen.
+ */
+export const VORSCHLAG_PUNKTE: readonly Erinnerungspunkt[] = [
+  { art: 'oeffnen' },
+  { art: 'vorFrist', tage: 2 },
+  { art: 'frist' },
+  { art: 'nachFrist', alleTage: 1, hoechstens: 3 },
+];
+
+/**
+ * Der Standard (R-6, 30.11.2026): **keine Erinnerungs-Mails** – „aus“ ist ein Plan ohne Punkte, kein eigenes Feld. Eine Dienstgruppe
+ * schaltet sie in den Einstellungen ein (`VORSCHLAG_PUNKTE`).
+ */
+export const STANDARD_PLAN: Erinnerungsplan = { punkte: [], mail: null };
+
+/** Ein Plan mit dem Vorschlag (Mails an, Standardtext) – so sieht eine Dienstgruppe aus, die „Erinnerungen per Mail“ eingeschaltet hat. */
+export const VORSCHLAG_PLAN: Erinnerungsplan = { punkte: [...VORSCHLAG_PUNKTE], mail: null };
 
 /**
  * Was die Einrichtung „Erinnerungen in ChurchTools“ (R-5a) angelegt hat: die Hilfsgruppe und die Routine daran. Beide
@@ -98,6 +107,12 @@ export const STANDARD_VERFUEGBARKEIT: VerfuegbarkeitArt = 'zusagen';
  */
 export const fragtZusagen = (inhalt: Pick<AbfragenInhalt, 'verfuegbarkeit'> | null): boolean =>
   (inhalt?.verfuegbarkeit ?? STANDARD_VERFUEGBARKEIT) === 'zusagen';
+
+/**
+ * **Die eine Regel „verschickt diese Dienstgruppe Erinnerungs-Mails?“** (R-6): ja, wenn der Plan Punkte hat. Der Schalter in den
+ * Einstellungen, der Start einer Abfrage (mit oder ohne Automatik) und „Was passiert wann“ nutzen genau sie.
+ */
+export const erinnerungenAn = (punkte: readonly Erinnerungspunkt[]): boolean => punkte.length > 0;
 
 /** Der Plan, der gilt: der eigene oder der Standard. */
 export const geltenderPlan = (inhalt: Pick<AbfragenInhalt, 'plan'>): Erinnerungsplan =>

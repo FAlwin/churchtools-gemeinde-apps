@@ -6,7 +6,8 @@ import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import { STANDARD_BETRIEBSART } from '@shared/ct/liveAgenda';
 import type { EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
 import {
-  STANDARD_PLAN,
+  VORSCHLAG_PLAN,
+  VORSCHLAG_PUNKTE,
   type Abfrage,
   type AbfragenInhalt,
   type Erinnerungsplan,
@@ -17,9 +18,20 @@ import {
   STANDARD_TEXT_ABWESEND,
 } from '@shared/dienstplan/abfrageMail';
 import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
+
+/** Eine Dienstgruppe, die „Erinnerungen per Mail“ eingeschaltet hat (R-6: der Standard ist „aus“) – für die Tests der Liste und Mail. */
+const mitMails = (): AbfragenInhalt => ({ ...standardInhalt(), plan: VORSCHLAG_PLAN });
 import type { AbfrageAnschluss } from './AbfrageFenster';
 import { EinstellungenSeite } from './EinstellungenSeite';
-import { ABFRAGE_UNLESBAR } from './abfragenTexte';
+import { tagKurz } from '@shared/ct/datum';
+import {
+  ABFRAGE_UNLESBAR,
+  MAILS_AN,
+  MAILS_AUS,
+  MAILS_FRIST,
+  MAILS_SCHALTER,
+  mailsAusLaufend,
+} from './abfragenTexte';
 
 /**
  * **Abschnitt „Verfügbarkeit & Erinnerungen“ in den Einstellungen** (R-4). Die Regeln dahinter prüfen `abfragePlan.test.ts` und
@@ -48,10 +60,7 @@ const abfrage: Abfrage = {
   gestartet: { personId: 2, name: 'Bea', zeit: 'z' },
   beendet: null,
 };
-const stand = (
-  inhalt: AbfragenInhalt = standardInhalt(),
-  v: number | null = null,
-): AbfragenStand => ({
+const stand = (inhalt: AbfragenInhalt = mitMails(), v: number | null = null): AbfragenStand => ({
   inhalt,
   gespeichert: v === null ? null : version(inhalt, v),
   unlesbar: false,
@@ -131,7 +140,7 @@ const hinzufuegenTippen = (wort: RegExp | string) => {
 
 /** Ein Dokument mit dieser Art (V-2) – für die Art-Tests und den Standardtext je Art. */
 const mitArt = (verfuegbarkeit: 'zusagen' | 'abwesend', teil: Partial<AbfragenInhalt> = {}) => ({
-  ...standardInhalt(),
+  ...mitMails(),
   ...teil,
   verfuegbarkeit,
 });
@@ -186,7 +195,7 @@ describe('Liste', () => {
   it('ohne eigenen Plan der Standard: vier Erinnerungen mit den Werten des Plans', async () => {
     zeige();
     await geladen();
-    expect(zeilen()).toHaveLength(STANDARD_PLAN.punkte.length);
+    expect(zeilen()).toHaveLength(VORSCHLAG_PUNKTE.length);
     expect(zeilen()[0].textContent).toContain('Beim Öffnen der Abfrage');
     expect(
       screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tage vor der Frist' }).value,
@@ -254,27 +263,6 @@ describe('Liste', () => {
     });
     expect(screen.getByRole('option', { name: 'alle 2 Tage' })).toBeTruthy();
   });
-
-  it('ohne Erinnerungen steht ein Hinweis; „hinzufügen“ bleibt möglich', async () => {
-    zeige({
-      lesen: () =>
-        Promise.resolve(
-          stand(
-            {
-              plan: { punkte: [], mail: null },
-              abfragen: [],
-              einrichtung: null,
-              verfuegbarkeit: 'zusagen' as const,
-            },
-            2,
-          ),
-        ),
-    });
-    await screen.findByText(/Keine Erinnerung – die Abfrage erscheint nur auf der Startseite/);
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Erinnerung hinzufügen' }).disabled,
-    ).toBe(false);
-  });
 });
 
 describe('Mail und Vorschau', () => {
@@ -341,7 +329,7 @@ describe('Mail und Vorschau', () => {
         Promise.resolve(
           stand(
             {
-              plan: null,
+              plan: VORSCHLAG_PLAN,
               abfragen: [abfrage],
               einrichtung: null,
               verfuegbarkeit: 'zusagen' as const,
@@ -366,7 +354,7 @@ describe('Plan während einer laufenden Abfrage (R-5b)', () => {
         Promise.resolve(
           stand(
             {
-              plan: null,
+              plan: VORSCHLAG_PLAN,
               abfragen: [abfrage],
               einrichtung: null,
               verfuegbarkeit: 'zusagen' as const,
@@ -384,7 +372,12 @@ describe('Plan während einer laufenden Abfrage (R-5b)', () => {
       lesen: () =>
         Promise.resolve(
           stand(
-            { plan: null, abfragen: [], einrichtung: null, verfuegbarkeit: 'zusagen' as const },
+            {
+              plan: VORSCHLAG_PLAN,
+              abfragen: [],
+              einrichtung: null,
+              verfuegbarkeit: 'zusagen' as const,
+            },
             2,
           ),
         ),
@@ -397,7 +390,7 @@ describe('Plan während einer laufenden Abfrage (R-5b)', () => {
 describe('Speichern – nur, was sich geändert hat', () => {
   it('die Einrichtung in ChurchTools geht beim Speichern des Plans nicht verloren', async () => {
     const inhalt: AbfragenInhalt = {
-      plan: null,
+      plan: VORSCHLAG_PLAN,
       abfragen: [],
       einrichtung: { gruppeId: 5, routineId: 6 },
       verfuegbarkeit: 'zusagen',
@@ -414,7 +407,7 @@ describe('Speichern – nur, was sich geändert hat', () => {
 
   it('nur der Plan: genau ein Aufruf für den Plan mit der gelesenen Version, die Abfragen unverändert, keiner für die Betriebsart', async () => {
     const inhalt: AbfragenInhalt = {
-      plan: null,
+      plan: VORSCHLAG_PLAN,
       abfragen: [abfrage],
       einrichtung: null,
       verfuegbarkeit: 'zusagen' as const,
@@ -489,11 +482,8 @@ describe('Speichern – nur, was sich geändert hat', () => {
     expect(speichern).not.toHaveBeenCalled();
   });
 
-  it('ein eigener Plan, der wieder dem Standard gleicht, wird als „plan: null“ gespeichert', async () => {
-    const eigener: Erinnerungsplan = {
-      punkte: STANDARD_PLAN.punkte.slice(0, 3),
-      mail: null,
-    };
+  it('R-6: ein Plan mit den vier Punkten des Vorschlags ist kein Standard mehr – er wird ausdrücklich gespeichert', async () => {
+    const eigener: Erinnerungsplan = { punkte: VORSCHLAG_PUNKTE.slice(0, 3), mail: null };
     const { speichern } = zeige({
       lesen: () =>
         Promise.resolve(
@@ -507,7 +497,7 @@ describe('Speichern – nur, was sich geändert hat', () => {
     hinzufuegenTippen(/Nach der Frist, wiederholt/);
     fireEvent.click(speichernKnopf());
     await gespeichert();
-    expect(speichern.mock.calls[0][1].plan).toBeNull();
+    expect(speichern.mock.calls[0][1].plan).toEqual({ punkte: VORSCHLAG_PUNKTE, mail: null });
   });
 
   it('eigener Betreff: gespeichert, der Text bleibt Standard (mail mit beiden Feldern)', async () => {
@@ -536,7 +526,7 @@ describe('Leiste: Zahl und Verwerfen mit allen drei Teilen', () => {
     expect(leiste()).toBeNull();
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /Bis Beginn/ }).checked).toBe(true);
     expect(art(ZUSAGEN).checked).toBe(true);
-    expect(zeilen()).toHaveLength(STANDARD_PLAN.punkte.length);
+    expect(zeilen()).toHaveLength(VORSCHLAG_PUNKTE.length);
     expect(speichern).not.toHaveBeenCalled();
     expect(betriebsart).not.toHaveBeenCalled();
   });
@@ -635,7 +625,7 @@ describe('Fehlerzweige – jeder einzeln', () => {
   it('Plan: Konflikt, aber es steht schon genau das da, was gewünscht war: fertig', async () => {
     const gewuenscht: AbfragenInhalt = {
       plan: {
-        punkte: STANDARD_PLAN.punkte.slice(1),
+        punkte: VORSCHLAG_PUNKTE.slice(1),
         mail: null,
       },
       abfragen: [],
@@ -682,8 +672,8 @@ describe('Fehlerzweige – jeder einzeln', () => {
     const { speichern } = zeige({
       lesen: () =>
         Promise.resolve({
-          inhalt: standardInhalt(),
-          gespeichert: version(standardInhalt(), 9),
+          inhalt: mitMails(),
+          gespeichert: version(mitMails(), 9),
           unlesbar: true,
           fehler: null,
         }),
@@ -814,13 +804,13 @@ describe('Verfügbarkeit fragen (V-2)', () => {
   });
 
   it('nur die Art geändert: ein ausdrücklich gespeicherter Plan bleibt, wie er ist (wird nicht zu „null“ umgerechnet)', async () => {
-    const inhalt = mitArt('zusagen', { plan: STANDARD_PLAN });
+    const inhalt = mitArt('zusagen', { plan: VORSCHLAG_PLAN });
     const { speichern } = zeige({ lesen: () => Promise.resolve(stand(inhalt, 3)) });
     await geladen();
     fireEvent.click(art(ABWESEND));
     fireEvent.click(speichernKnopf());
     await gespeichert();
-    expect(speichern.mock.calls[0][1].plan).toEqual(STANDARD_PLAN);
+    expect(speichern.mock.calls[0][1].plan).toEqual(VORSCHLAG_PLAN);
   });
 
   it('nur der Plan geändert: die Art bleibt, wie gelesen', async () => {
@@ -907,8 +897,8 @@ describe('Verfügbarkeit fragen (V-2)', () => {
     zeige({
       lesen: () =>
         Promise.resolve({
-          inhalt: standardInhalt(),
-          gespeichert: version(standardInhalt(), 2),
+          inhalt: mitMails(),
+          gespeichert: version(mitMails(), 2),
           unlesbar: true,
           fehler: null,
         }),
@@ -982,5 +972,107 @@ describe('Standardtext der Mail je Art (nach V-6)', () => {
     fireEvent.change(text(), { target: { value: 'Eigener Text' } });
     fireEvent.click(screen.getByRole('button', { name: 'Auf Standard zurücksetzen' }));
     expect(text().value).toBe(STANDARD_TEXT_ABWESEND);
+  });
+});
+
+describe('Schalter „Erinnerungen per Mail“ (R-6)', () => {
+  const schalter = () => screen.findByRole('button', { name: MAILS_SCHALTER });
+  const aus = (extra: Partial<AbfragenInhalt> = {}): AbfragenInhalt => ({
+    ...standardInhalt(),
+    ...extra,
+  });
+  const lesenAus =
+    (inhalt: AbfragenInhalt, v = 2) =>
+    () =>
+      Promise.resolve(stand(inhalt, v));
+
+  it('Standard „aus“: der Schalter ist aus, es steht nur der Satz – keine Liste, kein Mailtext, keine Vorschau, kein Kasten', async () => {
+    zeige({ lesen: lesenAus(aus({ einrichtung: { gruppeId: 5, routineId: 6 } })) });
+    const knopf = await schalter();
+    expect(knopf.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText(MAILS_AUS)).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Erinnerungen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Erinnerung hinzufügen' })).toBeNull();
+    expect(screen.queryByLabelText('Mail – Betreff')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Text ändern' })).toBeNull();
+    expect(screen.queryByLabelText('Vorschau')).toBeNull();
+    expect(screen.queryByText(/gegen 0:15 Uhr am jeweiligen Tag/)).toBeNull();
+    // Auch bei einer schon eingerichteten Gruppe: der Kasten fehlt.
+    expect(screen.queryByRole('group', { name: 'In ChurchTools' })).toBeNull();
+    expect(screen.queryByText(MAILS_FRIST)).toBeNull();
+  });
+
+  it('einschalten füllt den Vorschlag, zeigt Liste, Mailtext, Kasten und den Satz zur Frist – gespeichert wird der eigene Plan', async () => {
+    const { speichern } = zeige({
+      lesen: lesenAus(aus({ einrichtung: { gruppeId: 5, routineId: 6 } })),
+    });
+    fireEvent.click(await schalter());
+    expect((await schalter()).getAttribute('aria-pressed')).toBe('true');
+    expect(zeilen()).toHaveLength(VORSCHLAG_PUNKTE.length);
+    expect(screen.getByText(MAILS_AN)).toBeTruthy();
+    expect(screen.getByText(MAILS_FRIST)).toBeTruthy();
+    expect(screen.getByLabelText('Mail – Betreff')).toBeTruthy();
+    expect(screen.getByLabelText('Vorschau')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'In ChurchTools' })).toBeTruthy();
+    expect(leiste()).not.toBeNull();
+    fireEvent.click(speichernKnopf());
+    await gespeichert();
+    expect(speichern.mock.calls[0][1].plan).toEqual({ punkte: VORSCHLAG_PUNKTE, mail: null });
+  });
+
+  it('ausschalten blendet Liste und Kasten aus; Speichern schreibt „plan: null“ (der Standard)', async () => {
+    const { speichern } = zeige({
+      lesen: lesenAus(mitMails(), 3),
+    });
+    await geladen();
+    fireEvent.click(await schalter());
+    expect(screen.queryByRole('list', { name: 'Erinnerungen' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'In ChurchTools' })).toBeNull();
+    expect(screen.getByText(MAILS_AUS)).toBeTruthy();
+    fireEvent.click(speichernKnopf());
+    await gespeichert();
+    expect(speichern.mock.calls[0][1].plan).toBeNull();
+  });
+
+  it('ein eigener Betreff bleibt beim Ausschalten erhalten: gespeichert wird ein Plan ohne Punkte, mit der Mail', async () => {
+    const { speichern } = zeige({
+      lesen: lesenAus(
+        {
+          ...mitMails(),
+          plan: {
+            punkte: [...VORSCHLAG_PUNKTE],
+            mail: { betreff: 'Mein Betreff', text: 'Mein Text' },
+          },
+        },
+        3,
+      ),
+    });
+    await geladen();
+    fireEvent.click(await schalter());
+    fireEvent.click(speichernKnopf());
+    await gespeichert();
+    expect(speichern.mock.calls[0][1].plan).toEqual({
+      punkte: [],
+      mail: { betreff: 'Mein Betreff', text: 'Mein Text' },
+    });
+  });
+
+  it('läuft eine Abfrage und der Schalter wird auf „aus“ gelegt: der Hinweis mit der Frist steht direkt darunter', async () => {
+    zeige({ lesen: lesenAus({ ...mitMails(), abfragen: [abfrage] }, 3) });
+    await geladen();
+    const text = mailsAusLaufend(tagKurz(abfrage.frist));
+    expect(screen.queryByText(text)).toBeNull();
+    fireEvent.click(await schalter());
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(text).toContain('Frist Di, 05.01.');
+    // Wieder an: der Hinweis geht.
+    fireEvent.click(await schalter());
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('läuft eine Abfrage, aber „aus“ war schon gespeichert: kein Hinweis (nichts ändert sich)', async () => {
+    zeige({ lesen: lesenAus(aus({ abfragen: [abfrage] }), 3) });
+    await schalter();
+    expect(screen.queryByText(mailsAusLaufend(tagKurz(abfrage.frist)))).toBeNull();
   });
 });

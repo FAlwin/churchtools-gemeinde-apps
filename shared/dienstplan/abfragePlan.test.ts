@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   abfragenAus,
   erinnerungsTage,
+  erinnerungenAn,
   GRENZEN,
   STANDARD_PLAN,
-  geltenderPlan,
+  VORSCHLAG_PLAN,
+  VORSCHLAG_PUNKTE,
   type Abfrage,
   type Erinnerungspunkt,
   type Erinnerungsplan,
@@ -16,6 +18,7 @@ import {
   entwurfAus,
   entwurfGeaendert,
   entwurfVon,
+  mitErinnerungen,
   mailIstStandard,
   mitGeaendertemPunkt,
   mitNeuemPunkt,
@@ -42,8 +45,8 @@ const ABFRAGE: Abfrage = {
 
 describe('Liste aus dem geltenden Plan', () => {
   it('ohne eigenen Plan der Standard in fester Reihenfolge, Mail mit den Standardtexten', () => {
-    const e = entwurfVon({ plan: null }, Z);
-    expect(e.punkte).toEqual(STANDARD_PLAN.punkte);
+    const e = entwurfVon({ plan: VORSCHLAG_PLAN }, Z);
+    expect(e.punkte).toEqual(VORSCHLAG_PUNKTE);
     expect(e.betreff).toBe(STANDARD_BETREFF);
     expect(e.text).toBe(STANDARD_TEXT);
   });
@@ -78,7 +81,7 @@ describe('Liste aus dem geltenden Plan', () => {
 
 describe('hinzufügen, entfernen, ändern', () => {
   it('Arten zum Hinzufügen: öffnen, Frist und nach der Frist je höchstens einmal, vor der Frist mehrfach', () => {
-    expect(artenZumHinzufuegen(STANDARD_PLAN.punkte)).toEqual(['vorFrist']);
+    expect(artenZumHinzufuegen(VORSCHLAG_PUNKTE)).toEqual(['vorFrist']);
     expect(artenZumHinzufuegen([])).toEqual(['oeffnen', 'vorFrist', 'frist', 'nachFrist']);
     expect(artenZumHinzufuegen([{ art: 'vorFrist', tage: 2 }])).toEqual([
       'oeffnen',
@@ -89,9 +92,9 @@ describe('hinzufügen, entfernen, ändern', () => {
   });
 
   it('hinzufügen ergibt den erwarteten, geordneten Plan; „vor der Frist“ nimmt einen freien Wert', () => {
-    const ohneFrist = ohnePunkt(STANDARD_PLAN.punkte, 2);
-    expect(mitNeuemPunkt(ohneFrist, 'frist')).toEqual(ordne(STANDARD_PLAN.punkte));
-    const mit = mitNeuemPunkt(STANDARD_PLAN.punkte, 'vorFrist');
+    const ohneFrist = ohnePunkt(VORSCHLAG_PUNKTE, 2);
+    expect(mitNeuemPunkt(ohneFrist, 'frist')).toEqual(ordne(VORSCHLAG_PUNKTE));
+    const mit = mitNeuemPunkt(VORSCHLAG_PUNKTE, 'vorFrist');
     expect(mit.filter((p) => p.art === 'vorFrist')).toEqual([
       { art: 'vorFrist', tage: 3 },
       { art: 'vorFrist', tage: 2 },
@@ -99,8 +102,8 @@ describe('hinzufügen, entfernen, ändern', () => {
   });
 
   it('eine Art, die schon da ist, wird nicht ein zweites Mal hinzugefügt', () => {
-    expect(mitNeuemPunkt(STANDARD_PLAN.punkte, 'frist')).toEqual(STANDARD_PLAN.punkte);
-    expect(mitNeuemPunkt(STANDARD_PLAN.punkte, 'oeffnen')).toEqual(STANDARD_PLAN.punkte);
+    expect(mitNeuemPunkt(VORSCHLAG_PUNKTE, 'frist')).toEqual(VORSCHLAG_PUNKTE);
+    expect(mitNeuemPunkt(VORSCHLAG_PUNKTE, 'oeffnen')).toEqual(VORSCHLAG_PUNKTE);
   });
 
   it('Grenze: bei GRENZEN.punkte Punkten geht nichts mehr dazu', () => {
@@ -113,7 +116,7 @@ describe('hinzufügen, entfernen, ändern', () => {
   });
 
   it('entfernen nimmt genau den Punkt weg', () => {
-    expect(ohnePunkt(STANDARD_PLAN.punkte, 1)).toEqual([
+    expect(ohnePunkt(VORSCHLAG_PUNKTE, 1)).toEqual([
       { art: 'oeffnen' },
       { art: 'frist' },
       { art: 'nachFrist', alleTage: 1, hoechstens: 3 },
@@ -158,17 +161,18 @@ describe('„geändert?“ und was gespeichert wird', () => {
     expect(planFuerSpeicher(e, Z)).toBeNull();
   });
 
-  it('entfernen und wieder hinzufügen ist gleich dem Standard (feste Reihenfolge)', () => {
-    const e = entwurfVon({ plan: null }, Z);
+  it('entfernen und wieder hinzufügen ist gleich dem gelesenen Stand (feste Reihenfolge); „an“ ist nie der Standard', () => {
+    const e = entwurfVon({ plan: VORSCHLAG_PLAN }, Z);
     const wieder = { ...e, punkte: mitNeuemPunkt(ohnePunkt(e.punkte, 2), 'frist') };
-    expect(entwurfGeaendert(wieder, { plan: null }, Z)).toBe(false);
-    expect(planFuerSpeicher(wieder, Z)).toBeNull();
+    expect(entwurfGeaendert(wieder, { plan: VORSCHLAG_PLAN }, Z)).toBe(false);
+    // R-6: Der Standard ist „aus“ – ein Plan mit Punkten wird immer ausdrücklich gespeichert.
+    expect(planFuerSpeicher(wieder, Z)).toEqual({ punkte: ordne(VORSCHLAG_PUNKTE), mail: null });
   });
 
   it('geänderte Punkte: eigener Plan, Mail bleibt null (Standardtext)', () => {
-    const e = entwurfVon({ plan: null }, Z);
+    const e = entwurfVon({ plan: VORSCHLAG_PLAN }, Z);
     const neu = { ...e, punkte: ohnePunkt(e.punkte, 1) };
-    expect(entwurfGeaendert(neu, { plan: null }, Z)).toBe(true);
+    expect(entwurfGeaendert(neu, { plan: VORSCHLAG_PLAN }, Z)).toBe(true);
     expect(planFuerSpeicher(neu, Z)).toEqual({
       punkte: [
         { art: 'oeffnen' },
@@ -190,7 +194,7 @@ describe('„geändert?“ und was gespeichert wird', () => {
   });
 
   it('gespeicherter, aber dem Standard gleicher Plan gilt nicht als geändert', () => {
-    const plan = { punkte: [...STANDARD_PLAN.punkte].reverse(), mail: null };
+    const plan = { punkte: [...VORSCHLAG_PUNKTE].reverse(), mail: null };
     expect(entwurfGeaendert(entwurfAus(plan, Z), { plan }, Z)).toBe(false);
   });
 
@@ -259,7 +263,7 @@ describe('Standard-Mail je Art („Nur abwesend“)', () => {
 
   it('ein gespeicherter Text, der wörtlich ein Standardtext ist, zeigt den der Art', () => {
     const plan: Erinnerungsplan = {
-      punkte: STANDARD_PLAN.punkte,
+      punkte: VORSCHLAG_PUNKTE,
       mail: { betreff: 'Eigener Betreff', text: STANDARD_TEXT },
     };
     expect(entwurfAus(plan, 'abwesend').text).toBe(STANDARD_TEXT_ABWESEND);
@@ -269,7 +273,7 @@ describe('Standard-Mail je Art („Nur abwesend“)', () => {
 
 describe('Vorschau', () => {
   it('Beispiel: Tage aus erinnerungsTage mit Frist in 14 Tagen, Beginn 28 Tage danach, Öffnen heute', () => {
-    const plan = geltenderPlan({ plan: null });
+    const plan = VORSCHLAG_PLAN;
     const v = vorschau(plan, null, HEUTE);
     expect(v.echt).toBe(false);
     expect(v.kopf).toBe('Beispiel: Frist Di, 15.12., Zeitraum ab Di, 12.01.');
@@ -299,5 +303,43 @@ describe('Vorschau', () => {
 
   it('ohne Punkte keine Tage', () => {
     expect(vorschau({ punkte: [], mail: null }, null, HEUTE).tage).toEqual([]);
+  });
+});
+
+describe('Schalter „Erinnerungen per Mail“ (R-6)', () => {
+  it('der Standard ist „aus“: keine Punkte; ein Dokument ohne eigenen Plan zeigt eine leere Liste', () => {
+    expect(STANDARD_PLAN.punkte).toEqual([]);
+    expect(erinnerungenAn(STANDARD_PLAN.punkte)).toBe(false);
+    expect(entwurfVon({ plan: null }, Z).punkte).toEqual([]);
+  });
+
+  it('aus mit Standard-Mail wird als „plan: null“ gespeichert – kein eigener Plan', () => {
+    const e = entwurfVon({ plan: null }, Z);
+    expect(planFuerSpeicher(e, Z)).toBeNull();
+    expect(
+      planFuerSpeicher(mitErinnerungen(entwurfVon({ plan: VORSCHLAG_PLAN }, Z), false), Z),
+    ).toBeNull();
+  });
+
+  it('einschalten füllt den Vorschlag und speichert einen eigenen Plan; ein Doppel-Schalten ist wieder „aus“', () => {
+    const an = mitErinnerungen(entwurfVon({ plan: null }, Z), true);
+    expect(an.punkte).toEqual(ordne(VORSCHLAG_PUNKTE));
+    expect(erinnerungenAn(an.punkte)).toBe(true);
+    expect(planFuerSpeicher(an, Z)).toEqual({ punkte: ordne(VORSCHLAG_PUNKTE), mail: null });
+    expect(entwurfGeaendert(an, { plan: null }, Z)).toBe(true);
+    expect(planFuerSpeicher(mitErinnerungen(an, false), Z)).toBeNull();
+  });
+
+  it('ein eigener Mailtext bleibt beim Ausschalten erhalten: Plan ohne Punkte, mit Mail', () => {
+    const e = { ...entwurfVon({ plan: VORSCHLAG_PLAN }, Z), betreff: 'Eigener Betreff' };
+    const aus = mitErinnerungen(e, false);
+    expect(planFuerSpeicher(aus, Z)).toEqual({
+      punkte: [],
+      mail: { betreff: 'Eigener Betreff', text: STANDARD_TEXT },
+    });
+    // Und wieder eingelesen: der Entwurf behält den Betreff, bleibt aber „aus“.
+    const gelesen = entwurfVon({ plan: planFuerSpeicher(aus, Z) }, Z);
+    expect(gelesen.betreff).toBe('Eigener Betreff');
+    expect(erinnerungenAn(gelesen.punkte)).toBe(false);
   });
 });

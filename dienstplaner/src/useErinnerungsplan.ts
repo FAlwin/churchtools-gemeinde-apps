@@ -4,6 +4,8 @@ import { useLaden } from '@ui/ct/useLaden';
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import {
   abfragenAus,
+  erinnerungenAn,
+  geltenderPlan,
   laufendeAbfrage,
   type AbfragenInhalt,
   type VerfuegbarkeitArt,
@@ -215,6 +217,8 @@ export function useErinnerungsplan(a: ErinnerungenAnschluss | undefined) {
     artGeaendert,
     verwerfen,
     laufend,
+    /** Verschickt die Gruppe nach dem **gespeicherten** Plan Erinnerungs-Mails? (R-6; der Entwurf kann schon „aus“ zeigen.) */
+    gespeichertAn: schreibbar && erinnerungenAn(geltenderPlan(lese.inhalt).punkte),
     heute: a?.heute ?? '',
     // Eingerichtet = die Einrichtung steht im Dokument; bei Lesefehler/unlesbar sagt der Kasten nichts (kein Doppel-Einrichten).
     eingerichtet: schreibbar && lese.inhalt.einrichtung !== null,

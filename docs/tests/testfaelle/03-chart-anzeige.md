@@ -696,8 +696,8 @@ dazu der Hinweis, dass der Ablauf für alle gilt, und der eigene Schalter „Auf
    des Ablaufs mit „Ablauf: …“ oben. In Einstellungen steht **Eigenen Ablauf zeigen** jetzt an.
 4. „Als PDF teilen“ und im Termin „Teilen“ → beide PDFs zeigen den Ablauf. Schalter aus → beide wie im Text.
 5. Am **Original** des Lieds **Ablauf** öffnen → zusätzlich ein Feld „Name der neuen Version“; ohne Namen ist
-   **Als Version speichern** grau. Namen eintragen, speichern → das Blatt wechselt auf die neue Version, das Original
-   bleibt unverändert.
+   **Als Version speichern** grau. Vorher am Original eine andere Tonart wählen (z. B. D). Namen eintragen, speichern →
+   das Blatt wechselt auf die neue Version, in derselben Tonart (D); das Original bleibt unverändert.
 6. Mit einem Konto ohne Bearbeiten-Recht: Im Lied-Menü gibt es **Bearbeiten** und damit **Ablauf** nicht.
 7. Am zweiten Gerät mit demselben Konto: **Eigenen Ablauf zeigen** steht wie auf dem ersten.
 8. **Handy:** Schritte 2 und 3 – das Fenster passt auf den Bildschirm, die Kärtchen lassen sich mit dem Finger ziehen.
@@ -710,7 +710,8 @@ dazu der Hinweis, dass der Ablauf für alle gilt, und der eigene Schalter „Auf
   `chartPdfOptions.test.ts` (Bildschirm-/Teilen-Weg und Ablauf-PDF-Weg bis zum fertigen Blatt, aus und an),
   `liedPdf.test.ts` (Teilen trägt den Schalter), `useChartStream.test.ts` (Umschalten baut neu),
   `eigenerAblauf.test.ts` (Konto-Schlüssel, Neu-Rendern), `AblaufFenster.test.tsx` (Flow-Zeile von `flowSetzen` auf
-  dem gespeicherten Text, Original → neue Version mit Namen, Fehler bleibt im Fenster), `SongMenu.test.tsx`
+  dem gespeicherten Text, Original → neue Version mit Namen, Fehler bleibt im Fenster), `useChartEditor.test.ts`
+  (neue Version mit gleichem Text nimmt Tonart und Abschnitte mit), `SongMenu.test.tsx`
   (Eintrag nur mit Recht und bei Akkorden), `PdfPreview.test.tsx` (Editor-Vorschau immer mit Ablauf). Von Hand
   bleiben Ziehen mit dem Finger und der Abgleich zwischen zwei Geräten
 - **Historie:** #1216 (Alwin 28.11.2026: Standard „wie im Text“, Kopfzeile + Umsortierung nur zusammen und persönlich;

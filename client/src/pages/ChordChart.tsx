@@ -871,7 +871,10 @@ export function ChordChart({
             text={versionText(song, set.versionKey)}
             isOriginal={isOriginal}
             versionName={currentVersion.name}
-            schreiben={versionSchreiben}
+            // Derselbe Text, nur die Flow-Zeile anders: Tonart und Abschnitte gehen mit (#1216).
+            schreiben={(text, name, neu) =>
+              versionSchreiben(text, name, neu, { gleicherText: true })
+            }
             onGespeichert={showToast}
             onClose={() => setOverlay(null)}
             zurueck={() => setOverlay('menu')}

@@ -103,14 +103,20 @@ export function useChartEditor({
   /**
    * **Eine Version schreiben** – geändert (`neu: false`, die gewählte) oder neu angelegt – samt allem, was danach
    * passiert. EINE Stelle für den Editor und das Ablauf-Fenster am Blatt (#1216); wirft bei einem Fehler, die
-   * Anzeige (Fehlertext, Knopf) gehört dem Aufrufer. `nachAuswahl` läuft nach dem Umschalten auf die Version und
-   * vor dem Neuladen – dort übernimmt der Editor die Tonart (die Reihenfolge war vor dem Herauslösen dieselbe).
+   * Anzeige (Fehlertext, Knopf) gehört dem Aufrufer.
+   *  - `nachAuswahl` läuft nach dem Umschalten auf die Version und vor dem Neuladen – dort übernimmt der Editor die
+   *    Tonart (die Reihenfolge war vor dem Herauslösen dieselbe).
+   *  - `gleicherText`: Eine neue Version mit demselben, untransponierten Text (Ablauf am Blatt, #1216) bekommt auch
+   *    Tonart und Abschnitts-Transponierung mit (`einstellungenMitnehmen` „gleicherText“).
    */
   async function versionSchreiben(
     text: string,
     name: string,
     neu: boolean,
-    nachAuswahl?: () => void,
+    {
+      nachAuswahl,
+      gleicherText = false,
+    }: { nachAuswahl?: () => void; gleicherText?: boolean } = {},
   ): Promise<SongVersion> {
     const v = neu
       ? await createVersion(song.id, song.arrangementId, name, text)
@@ -119,7 +125,8 @@ export function useChartEditor({
     // ergibt. Vor `selectVersion`, denn die liest die Einstellungen der Version sofort. Umbenannt = dieselbe Version
     // unter neuem Schlüssel: auch die eigenen Anmerkungen gehören zu ihr (`versionUmbenannt`). Eine NEUE Version
     // bekommt keine – ihr Text ist ein anderer, die Striche säßen an falschen Stellen.
-    if (neu) einstellungenMitnehmen(song.id, versionKey, v.key, 'neu');
+    if (neu)
+      einstellungenMitnehmen(song.id, versionKey, v.key, gleicherText ? 'gleicherText' : 'neu');
     else umbenannteVersionMitnehmen(song.id, versionKey, v.key);
     selectVersion(song.id, v.key);
     nachAuswahl?.();
@@ -131,11 +138,14 @@ export function useChartEditor({
     setEditorSaving(true);
     setEditorError(null);
     try {
-      await versionSchreiben(text, name, !(editor.mode === 'edit' && !isOriginal), () => {
-        setShowEditor(false);
-        // Eine NEUE Version, geschrieben in der gewählten Tonart: Die Wahl geht mit, sonst zeigte die
-        // frische Version die Zieltonart aus ChurchTools – und damit nicht das, was eben getippt wurde.
-        if (editor.mode === 'new' && curKey !== song.targetKey) uebernimmTonart?.(song.id, curKey);
+      await versionSchreiben(text, name, !(editor.mode === 'edit' && !isOriginal), {
+        nachAuswahl: () => {
+          setShowEditor(false);
+          // Eine NEUE Version, geschrieben in der gewählten Tonart: Die Wahl geht mit, sonst zeigte die
+          // frische Version die Zieltonart aus ChurchTools – und damit nicht das, was eben getippt wurde.
+          if (editor.mode === 'new' && curKey !== song.targetKey)
+            uebernimmTonart?.(song.id, curKey);
+        },
       });
     } catch (e) {
       setEditorError(e instanceof ApiError ? e.message : 'Speichern fehlgeschlagen.');

@@ -13,7 +13,8 @@ vi.mock('../services/userSettings', () => ({
   pushSetting: (...a: unknown[]) => pushSetting(...a),
 }));
 
-const { ablaufAnzeige, setAblaufAnzeige, ABLAUF_ANZEIGEN } = await import('./eigenerAblauf');
+const { ablaufAnzeige, setAblaufAnzeige, ABLAUF_ANZEIGEN, ablaufKuerzel, setAblaufKuerzel } =
+  await import('./eigenerAblauf');
 const { useEigenerAblauf } = await import('../hooks/useEigenerAblauf');
 
 beforeEach(() => {
@@ -66,5 +67,19 @@ describe('eigenerAblauf (#1216)', () => {
     expect(result.current).toBe('gesungen');
     act(() => setAblaufAnzeige('text'));
     expect(result.current).toBe('text');
+  });
+
+  it('#1221 Kürzel: aus ist Vorgabe, an wandert mit dem Konto unter einem eigenen Schlüssel', () => {
+    expect(ablaufKuerzel()).toBe(false);
+    setAblaufKuerzel(true);
+    expect(ablaufKuerzel()).toBe(true);
+    const [schluessel, wert] = pushSetting.mock.calls[0] as [string, string];
+    expect(wert).not.toBeNull();
+    expect(SETTINGS_KEY_RE.test(schluessel)).toBe(true);
+    expect(schluessel).toMatch(/_0$/);
+    // Eigener Schlüssel: die Stufe „Eigener Ablauf“ bleibt unberührt.
+    expect(ablaufAnzeige()).toBe('text');
+    setAblaufKuerzel(false);
+    expect(pushSetting).toHaveBeenLastCalledWith(schluessel, null);
   });
 });

@@ -260,28 +260,55 @@ describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
   });
 
   it('der Flow steht als Wegweiser im Kopf', () => {
-    expect(geschrieben(FLOW, AN)).toContain('Ablauf: Intro – Vers 1 – Chorus – Vers 2 – Chorus');
+    expect(geschrieben(FLOW, AN)).toEqual(
+      expect.arrayContaining(['Ablauf', '  Intro – Vers 1 – Chorus – Vers 2 – Chorus']),
+    );
   });
 
   it('#1216: ohne Schalter (Standard) wie im Text – keine Umsortierung, keine Wiederholung, kein Wegweiser', () => {
     const texte = geschrieben(FLOW);
     const labels = texte.filter((t) => /^(INTRO|VERS \d|CHORUS|BRIDGE)$/.test(t));
     expect(labels).toEqual(['INTRO', 'VERS 1', 'VERS 2', 'CHORUS', 'BRIDGE']);
-    expect(texte.some((t) => t.startsWith('Ablauf:'))).toBe(false);
+    expect(texte.some((t) => t === 'Ablauf')).toBe(false);
   });
 
   it('#1216 „Mit Ablaufhinweis“: Wegweiser im Kopf, die Teile aber wie im Text – jeder einmal', () => {
     const texte = geschrieben(FLOW, { eigenerAblauf: 'hinweis' });
-    expect(texte).toContain('Ablauf: Intro – Vers 1 – Chorus – Vers 2 – Chorus');
+    expect(texte).toEqual(
+      expect.arrayContaining(['Ablauf', '  Intro – Vers 1 – Chorus – Vers 2 – Chorus']),
+    );
     const labels = texte.filter((t) => /^(INTRO|VERS \d|CHORUS|BRIDGE)$/.test(t));
     expect(labels).toEqual(['INTRO', 'VERS 1', 'VERS 2', 'CHORUS', 'BRIDGE']);
   });
 
+  it('#1221 Kürzel: „Ablauf“ und dann I · V1 · C · V2 · C statt der ausgeschriebenen Namen', () => {
+    const texte = geschrieben(FLOW, { ...AN, ablaufKuerzel: true });
+    expect(texte).toContain('Ablauf');
+    const i = texte.indexOf('Ablauf');
+    expect(texte.slice(i + 1, i + 10).filter((t) => t !== ' · ')).toEqual([
+      'I',
+      'V1',
+      'C',
+      'V2',
+      'C',
+    ]);
+    expect(texte.some((t) => t.includes('Intro – Vers 1'))).toBe(false);
+  });
+
+  it('#1221 Kürzel: direkt Wiederholtes einmal, die Zahl hochgestellt daneben', () => {
+    const lied = song({
+      chordpro: '{flow: Vers, Chorus, Chorus}\n{comment: Vers}\na\n{comment: Chorus}\nb',
+    });
+    const texte = geschrieben(lied, { eigenerAblauf: 'hinweis', ablaufKuerzel: true });
+    const i = texte.indexOf('Ablauf');
+    expect(texte.slice(i + 1, i + 5)).toEqual(['V', ' · ', 'C', '2']);
+  });
+
   it('#1216: ein vertippter Flow (kein Name passt) gibt auch mit Hinweis keinen Wegweiser', () => {
     const vertippt = song({ chordpro: '{flow: Refrain}\n{comment: A}\na' });
-    expect(
-      geschrieben(vertippt, { eigenerAblauf: 'hinweis' }).some((t) => t.startsWith('Ablauf:')),
-    ).toBe(false);
+    expect(geschrieben(vertippt, { eigenerAblauf: 'hinweis' }).some((t) => t === 'Ablauf')).toBe(
+      false,
+    );
   });
 
   it('#1216: ausdrücklich „Wie im Text“ ist dasselbe wie ohne Angabe', () => {
@@ -296,7 +323,7 @@ describe('generateChordPdf – Flow und Weiterschalt-Punkt (#606)', () => {
 
   it('ohne Flow: kein Wegweiser, Reihenfolge wie im Text', () => {
     const texte = geschrieben(song({ chordpro: '{comment: B}\nb\n{comment: A}\na' }));
-    expect(texte.some((t) => t.startsWith('Ablauf:'))).toBe(false);
+    expect(texte.some((t) => t === 'Ablauf')).toBe(false);
     expect(texte.filter((t) => t === 'A' || t === 'B')).toEqual(['B', 'A']);
   });
 

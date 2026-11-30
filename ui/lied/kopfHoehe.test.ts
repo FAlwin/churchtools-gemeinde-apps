@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { jsPDF } from 'jspdf';
 import type { SetlistSong } from '@shared/types/index';
-import { satzplaene, type ChordPdfOptions } from './chordPdf';
+import { generateChordPdf, satzplaene, type ChordPdfOptions } from './chordPdf';
 
 /**
  * **Der Liedtext beginnt dort, wo er immer begann** (#1221, Alwin 30.11.2026: Kopfband „gleiche Höhe wie heute“).
@@ -29,7 +30,7 @@ function lied(over: Partial<SetlistSong> & { chordpro: string }): SetlistSong {
     versions: [],
     documents: [],
     ...over,
-  } as SetlistSong;
+  };
 }
 
 const TEXT = [
@@ -64,6 +65,67 @@ const OPTIONEN: Record<string, ChordPdfOptions> = {
 };
 
 const r = (n: number) => Math.round(n * 1000) / 1000;
+
+describe('Kopfband (#1221): Band und Schreibweise verschieben den Text nicht', () => {
+  for (const [ln, song] of Object.entries(LIEDER)) {
+    for (const [on, opts] of Object.entries(OPTIONEN)) {
+      it(`${ln} · ${on}: Kürzel liegt genau wie ausgeschrieben`, () => {
+        expect(satzplaene(song, { ...opts, ablaufKuerzel: true })).toEqual(satzplaene(song, opts));
+      });
+    }
+  }
+
+  it('langer Ablauf (ausgeschrieben zwei Zeilen, als Kürzel eine): der Text beginnt trotzdem gleich tief', () => {
+    const namen = [
+      'Intro',
+      'Vers 1',
+      'Pre-Chorus',
+      'Chorus',
+      'Vers 2',
+      'Pre-Chorus',
+      'Chorus',
+      'Bridge',
+    ];
+    const lang = lied({
+      chordpro: [
+        `{flow: ${[...namen, 'Chorus', 'Chorus', 'Bridge', 'Chorus', 'Outro'].join(', ')}}`,
+        ...[...new Set([...namen, 'Outro'])].map((n) => `{comment: ${n}}\n[E]Zeile`),
+      ].join('\n'),
+    });
+    const ausgeschrieben = satzplaene(lang, { eigenerAblauf: 'hinweis', logo: LOGO });
+    // Sonst prüft der Test nichts: ausgeschrieben muss wirklich umbrechen (Kopf tiefer als mit einer Zeile).
+    const kurzerAblauf = satzplaene(
+      lied({ chordpro: '{flow: Intro, Outro}\n{comment: Intro}\na\n{comment: Outro}\nb' }),
+      { eigenerAblauf: 'hinweis', logo: LOGO },
+    );
+    expect(ausgeschrieben.a4.kopfEnde).toBeGreaterThan(kurzerAblauf.a4.kopfEnde);
+    expect(satzplaene(lang, { eigenerAblauf: 'hinweis', logo: LOGO, ablaufKuerzel: true })).toEqual(
+      ausgeschrieben,
+    );
+  });
+
+  it('das Band liegt im Rand und endet vor dem ersten Teil', () => {
+    for (const song of Object.values(LIEDER)) {
+      for (const opts of Object.values(OPTIONEN)) {
+        const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        const baender: number[][] = [];
+        const echt = d.roundedRect.bind(d);
+        vi.spyOn(d, 'roundedRect').mockImplementation((x, y, w, h, rx, ry, stil) => {
+          baender.push([x, y, w, h]);
+          return echt(x, y, w, h, rx, ry, stil);
+        });
+        generateChordPdf(song, { ...opts, rolle: false }, d);
+        const [bx, by, bw, bh] = baender[0];
+        const { a4 } = satzplaene(song, opts);
+        expect(bx).toBeGreaterThanOrEqual(0);
+        expect(by).toBeGreaterThanOrEqual(0);
+        expect(bx + bw).toBeLessThanOrEqual(210);
+        // Unten bleibt Luft bis zum ersten Teil.
+        expect(by + bh).toBeLessThan(a4.kopfEnde);
+      }
+    }
+  });
+});
 
 describe('Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221)', () => {
   for (const [ln, song] of Object.entries(LIEDER)) {

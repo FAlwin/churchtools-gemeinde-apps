@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { parseChordPro, parseLine, parseMetadata, teileImFlow } from '@shared/lieder/chordpro';
+import { ablaufKuerzel as ablaufKuerzelVon } from '@shared/lieder/ablaufKuerzel';
 import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import type { Abbildung, Satzplan, Stueck } from './rollenAbbildung';
@@ -38,6 +39,8 @@ export interface ChordPdfOptions {
    * Die App setzt es nur in `pdfOptionsForSong` (persönliche Auswahl), der Lied-Editor in seiner Vorschau `gesungen`.
    */
   eigenerAblauf?: AblaufAnzeige;
+  /** Den Ablauf im Kopf als Kürzel schreiben (V · C · C², #1221) statt ausgeschrieben – persönliche Wahl. */
+  ablaufKuerzel?: boolean;
 }
 
 /** Die drei Stufen von `ChordPdfOptions.eigenerAblauf` (#1216). */
@@ -62,6 +65,16 @@ const TEXT_COLOR: [number, number, number] = [20, 17, 15];
 const CHORD_COLOR: [number, number, number] = TEXT_COLOR;
 const LABEL_COLOR: [number, number, number] = TEXT_COLOR;
 const MUTED_COLOR: [number, number, number] = [90, 90, 90];
+// Kopfband im ChurchTools-Stil (#1221, Entwurf CT-1) – dieselben Werte wie `ui/design/_farben.scss`:
+const KOPF_GRUND: [number, number, number] = [248, 250, 252]; // slate-50 (`--section`)
+const KOPF_RAND: [number, number, number] = [226, 232, 240]; // slate-200 (`--border`)
+const KOPF_ETIKETT: [number, number, number] = [241, 245, 249]; // slate-100 (`--surface3`)
+const KOPF_ETIKETT_TEXT: [number, number, number] = [69, 85, 108]; // slate-600 (`--text2`)
+const KOPF_BLAU: [number, number, number] = [21, 93, 252]; // blue-600 (`--blue`)
+/** Innenabstand des Bands links, rechts, oben (liegt im Seitenrand). */
+const KOPF_POLSTER = 3;
+/** Innenabstand unten – kleiner als `KOPF_ABSTAND`, damit bis zum ersten Teil Luft bleibt. */
+const KOPF_POLSTER_UNTEN = 1.2;
 
 /**
  * Titel und Autor für den Kopf des Blatts (#236).
@@ -115,6 +128,7 @@ export function generateChordPdf(
     logo,
     rolle = false,
     eigenerAblauf = 'text',
+    ablaufKuerzel = false,
   } = opts;
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
   const cols = rolle ? 1 : gewaehlteSpalten;
@@ -175,7 +189,7 @@ export function generateChordPdf(
     if (y + space > bottom) nextColumn();
   }
 
-  // Kopf im SongSelect-Stil: Logo oben rechts, dann Titel / Autor / „Tonart - X | Taktart - Y".
+  // Kopf: Logo oben rechts, daneben das Kopfband (#1221) mit Titel / Autor / Etiketten Tonart, Takt, Tempo / Ablauf.
   let logoBottom = MARGIN;
   if (logo) {
     try {
@@ -193,33 +207,8 @@ export function generateChordPdf(
 
   const head = chartHead(song);
   const titlePt = fontPt + 6;
-  d.setFont('helvetica', 'bold');
-  d.setFontSize(titlePt);
-  d.setTextColor(...TEXT_COLOR);
-  d.text(head.title, MARGIN, y + titlePt * PT_TO_MM);
-  y += titlePt * PT_TO_MM + 1.5;
-
   const subPt = Math.max(8, fontPt - 2);
-  if (head.author) {
-    d.setFont('helvetica', 'normal');
-    d.setFontSize(subPt);
-    d.setTextColor(...MUTED_COLOR);
-    d.text(head.author, MARGIN, y + subPt * PT_TO_MM);
-    y += subPt * PT_TO_MM + 1;
-  }
-
-  const headKey = displayKey || song.targetKey || song.originalKey || '';
-  const infoParts: string[] = [];
-  if (headKey) infoParts.push(`Tonart - ${headKey}`);
-  if (song.timeSig) infoParts.push(`Taktart - ${song.timeSig}`);
-  if (song.bpm) infoParts.push(`${song.bpm} BPM`);
-  if (infoParts.length) {
-    d.setFont('helvetica', 'bold');
-    d.setFontSize(subPt);
-    d.setTextColor(...TEXT_COLOR);
-    d.text(infoParts.join('   |   '), MARGIN, y + subPt * PT_TO_MM);
-    y += subPt * PT_TO_MM + 1;
-  }
+  const subH = subPt * PT_TO_MM; // Höhe einer kleinen Kopfzeile
 
   // Flow (#606): Teile in der Reihenfolge der `{flow: …}`-Zeile; sie steht als Wegweiser im Kopf. Seit #1216 nach
   // Wunsch (`eigenerAblauf`): „text“ = wie im Text ohne Wegweiser, „hinweis“ = nur der Wegweiser, „gesungen“ = beides.
@@ -232,18 +221,143 @@ export function generateChordPdf(
   const flow = imFlow.flow;
   const sections =
     eigenerAblauf === 'gesungen' ? imFlow.teile : teileImFlow(abschnitte, undefined).teile;
-  if (flow.length > 0) {
+
+  const headKey = displayKey || song.targetKey || song.originalKey || '';
+  const etiketten: string[] = [];
+  if (headKey) etiketten.push(`Tonart ${headKey}`);
+  if (song.timeSig) etiketten.push(`Takt ${song.timeSig}`);
+  if (song.bpm) etiketten.push(`${song.bpm} BPM`);
+
+  // Rechts bleibt das Logo frei – der Wegweiser kann mehrzeilig werden.
+  const kopfRechts = PAGE_W - MARGIN - (logo ? 22 : 0);
+  const ABLAUF_WORT = 'Ablauf';
+  const ablaufText = `${ABLAUF_WORT}  ${flow.join(' – ')}`;
+
+  /**
+   * **Der Kopf im Kopfband** (#1221, Entwurf CT-1, Alwin 30.11.2026): Titel, Autor, Etiketten für Tonart/Takt/Tempo und
+   * der Ablauf auf einem hellen Band im ChurchTools-Stil. **Die Zeilenvorschübe sind exakt die von vorher** – das Band
+   * liegt im Rand darüber und im Abstand darunter (`KOPF_ABSTAND`), sonst begänne der Text woanders und gezeichnete
+   * Anmerkungen säßen auf allen Blättern daneben (Momentaufnahme `kopfHoehe.test.ts`).
+   *
+   * Läuft zweimal: erst nur messen (wie tief der Kopf reicht → Höhe des Bands), dann zeichnen – das Band muss VOR dem
+   * Text gezeichnet werden, sonst deckt es ihn zu.
+   */
+  function kopf(zeichnen: boolean): number {
+    let ky = y;
+    if (zeichnen) {
+      d.setFont('helvetica', 'bold');
+      d.setFontSize(titlePt);
+      d.setTextColor(...TEXT_COLOR);
+      d.text(head.title, MARGIN, ky + titlePt * PT_TO_MM);
+    }
+    ky += titlePt * PT_TO_MM + 1.5;
+
+    if (head.author) {
+      if (zeichnen) {
+        d.setFont('helvetica', 'normal');
+        d.setFontSize(subPt);
+        d.setTextColor(...MUTED_COLOR);
+        d.text(head.author, MARGIN, ky + subH);
+      }
+      ky += subH + 1;
+    }
+
+    if (etiketten.length) {
+      if (zeichnen) {
+        d.setFont('helvetica', 'bold');
+        d.setFontSize(subPt);
+        const grund = ky + subH;
+        let ex = MARGIN;
+        for (const e of etiketten) {
+          const w = d.getTextWidth(e) + 2.4;
+          d.setFillColor(...KOPF_ETIKETT);
+          d.setDrawColor(...KOPF_RAND);
+          d.setLineWidth(0.2);
+          d.roundedRect(ex, grund - subH * 0.78 - 0.7, w, subH * 0.78 + 1.6, 0.9, 0.9, 'FD');
+          d.setTextColor(...KOPF_ETIKETT_TEXT);
+          d.text(e, ex + 1.2, grund);
+          ex += w + 1.6;
+        }
+      }
+      ky += subH + 1;
+    }
+
+    if (flow.length > 0) {
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(subPt);
+      const zeilen = d.splitTextToSize(ablaufText, kopfRechts - MARGIN) as string[];
+      if (zeichnen) {
+        d.setDrawColor(...KOPF_RAND);
+        d.setLineWidth(0.2);
+        d.line(MARGIN, ky + 0.3, kopfRechts, ky + 0.3);
+        if (ablaufKuerzel) kuerzelZeile(ky);
+        else
+          zeilen.forEach((z, n) => {
+            const grund = ky + subH + n * (subH + 1);
+            if (n === 0 && z.startsWith(ABLAUF_WORT)) {
+              d.setTextColor(...KOPF_BLAU);
+              d.text(ABLAUF_WORT, MARGIN, grund);
+              d.setTextColor(...TEXT_COLOR);
+              d.text(z.slice(ABLAUF_WORT.length), MARGIN + d.getTextWidth(ABLAUF_WORT), grund);
+            } else {
+              d.setTextColor(...TEXT_COLOR);
+              d.text(z, MARGIN, grund);
+            }
+          });
+      }
+      // Kürzel brauchen nie mehr Platz als ausgeschrieben – vorgeschoben wird immer wie ausgeschrieben, damit die
+      // Schreibweise den Liedtext nicht verschiebt (Anmerkungen!).
+      ky += zeilen.length * (subH + 1);
+    }
+    return ky;
+  }
+
+  /** Die Kürzel-Zeile (#1221): „Ablauf“ in Blau, dann V · C · V · C², Wiederholungen hochgestellt. */
+  function kuerzelZeile(oben: number) {
+    const grund = oben + subH;
     d.setFont('helvetica', 'normal');
     d.setFontSize(subPt);
-    d.setTextColor(...MUTED_COLOR);
-    // Rechts bleibt das Logo frei – der Wegweiser kann mehrzeilig werden.
-    const breite = PAGE_W - 2 * MARGIN - (logo ? 22 : 0);
-    const zeilen = d.splitTextToSize(`Ablauf: ${flow.join(' – ')}`, breite) as string[];
-    for (const z of zeilen) {
-      d.text(z, MARGIN, y + subPt * PT_TO_MM);
-      y += subPt * PT_TO_MM + 1;
-    }
+    d.setTextColor(...KOPF_BLAU);
+    d.text(ABLAUF_WORT, MARGIN, grund);
+    let kx = MARGIN + d.getTextWidth(`${ABLAUF_WORT}  `);
+    const eintraege = ablaufKuerzelVon(flow);
+    eintraege.forEach((e, n) => {
+      d.setFont('helvetica', 'bold');
+      d.setFontSize(subPt);
+      d.setTextColor(...TEXT_COLOR);
+      d.text(e.text, kx, grund);
+      kx += d.getTextWidth(e.text);
+      if (e.mal > 1) {
+        const hoch = String(e.mal);
+        d.setFontSize(subPt * 0.65);
+        d.text(hoch, kx + 0.2, grund - subH * 0.4);
+        kx += d.getTextWidth(hoch) + 0.4;
+      }
+      if (n < eintraege.length - 1) {
+        d.setFont('helvetica', 'normal');
+        d.setFontSize(subPt);
+        d.setTextColor(...MUTED_COLOR);
+        d.text(' · ', kx, grund);
+        kx += d.getTextWidth(' · ');
+      }
+    });
   }
+
+  const kopfEnde = kopf(false);
+  // Das Band: oben im Rand, unten im Abstand zum ersten Teil – beides außerhalb der Textfläche.
+  d.setFillColor(...KOPF_GRUND);
+  d.setDrawColor(...KOPF_RAND);
+  d.setLineWidth(0.25);
+  d.roundedRect(
+    MARGIN - KOPF_POLSTER,
+    MARGIN - KOPF_POLSTER,
+    kopfRechts - MARGIN + 2 * KOPF_POLSTER,
+    kopfEnde - MARGIN + KOPF_POLSTER + KOPF_POLSTER_UNTEN,
+    1.6,
+    1.6,
+    'FD',
+  );
+  y = kopf(true);
 
   // Spalten beginnen unter dem Titelkopf UND unter dem Logo (nur Seite 1).
   const startY = Math.max(y, logoBottom) + KOPF_ABSTAND;

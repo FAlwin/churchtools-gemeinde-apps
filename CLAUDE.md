@@ -955,6 +955,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **`protokolle-v1.10.0` (30.11.2026) = Baustein „Reihe“.** S1–S4 (#1206, #1210, #1213, #1215) und die Funde aus dem Handtest (#1218: Vorbelegung Kalender/Vorlage, Hinweistext, „Reihe löschen“). Handtest in der Test-Instanz am 30.11. (`test-30.11`): Reihe anlegen, Events einzeln und gesammelt anlegen (Dienste aus der Vorlage, keine Mail), Übertragen (Infos, Ablauf aus Vorlage, Predigtserie – in ChurchTools nachgelesen), zweites Übertragen ohne Änderung, „schon da“ statt Doppel. Nicht von Hand: Konten ohne Rechte, Flugmodus, abgeschlossener Ablauf.
 - **`protokolle-v1.9.0` (27.11.2026):** Reiter „Sitzungen“ startet mit „Alle Gruppen“ (#1192); im Fenster „In Kalender
   eintragen“ mehrere Ressourcen per Häkchen (`ui/bedienung/MehrfachWahl`, neuer Baustein) und „Status für alle“ (#1194);
   Auswahlfelder mit dem Mixin `auswahlpfeil` (in Protokolle global über `main.scss`), „Vorschlag“ neben Vorlauf/Nachlauf,

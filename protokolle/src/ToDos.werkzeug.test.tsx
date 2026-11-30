@@ -171,6 +171,46 @@ describe('Werkzeugzeile der To-Dos (B6)', () => {
     expect(screen.getByRole('button', { name: /Filter, 1 ausgeblendet/ })).toBeTruthy();
   });
 
+  it('Gruppen: „Keine“ blendet alle aus, eine anhaken zeigt nur sie; „Alle“ zeigt wieder alle – gemerkt (30.11.2026)', async () => {
+    const JT: ProtokollGruppe = {
+      ...LT,
+      id: 7,
+      name: 'Jugendleitung',
+      protokolle: 70,
+      mitarbeit: 71,
+    };
+    const [lt] = await L.ladeUebersicht(24, [LT]);
+    vi.mocked(L.ladeUebersicht).mockResolvedValue([
+      lt,
+      { ...lt, gruppe: JT, aufgaben: [a('Drei', { gruppe: 7, wer: [1] })] },
+    ]);
+    render(
+      <ToDos
+        modul={24}
+        ich={{ person: 1, name: 'Alwin' }}
+        gruppen={[LT, JT]}
+        schreibbar={[60, 70]}
+        onSitzung={vi.fn()}
+      />,
+    );
+    await screen.findByText('Drei');
+    const gruppen = () => within(imFilter().getByRole('group', { name: 'Gruppen' }));
+    offenesFilter();
+    fireEvent.click(gruppen().getByRole('button', { name: 'Keine' }));
+    await waitFor(() => expect(gemerkt().aus.w).toMatchObject({ gruppen: ['11', '7'] }));
+    expect(screen.queryByText('Eins')).toBeNull();
+    expect(screen.queryByText('Drei')).toBeNull();
+
+    fireEvent.click(imFilter().getByRole('checkbox', { name: 'Jugendleitung' }));
+    expect(screen.getByText('Drei')).toBeTruthy();
+    expect(screen.queryByText('Eins')).toBeNull();
+
+    fireEvent.click(gruppen().getByRole('button', { name: 'Alle' }));
+    await waitFor(() => expect(gemerkt().aus.w).toMatchObject({ gruppen: [] }));
+    expect(screen.getByText('Eins')).toBeTruthy();
+    expect(screen.getByText('Drei')).toBeTruthy();
+  });
+
   it('Ansicht: Liste ↔ Board gemerkt; am Rechner ein Umschalter', async () => {
     zeige();
     await screen.findByText('Eins');

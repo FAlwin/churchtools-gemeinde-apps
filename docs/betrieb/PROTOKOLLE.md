@@ -154,7 +154,7 @@ und der grüne Knopf **Neues To-Do** (am Handy statt dessen der schwebende grün
 Status · Fälligkeit · Person, im Board ohne Fälligkeit), **Reihenfolge** (Dringlichkeit · Bis-Datum · Alphabetisch · Manuell), **Zuständig** und **Gruppen**. Die ersten zwei
 sind Anzeige, sie zählen nicht in die Zahl am Knopf. Unter „Zuständig“ stehen die Kurzwege **„Alle“** und **„Nur meine“** (vorher die Pillen „Alle | Meine“ über der Liste): „Nur meine“ ist
 ein **Kurzweg auf den Filter „Zuständig“** – derselbe Zustand, keine zweite Filterlogik: es blendet „Andere“ und „Noch niemand“ aus (Ich bleibt, die Zahl am Knopf ist dann 2),
-„Alle“ blendet nichts aus (`schnellfilterAus`). Der Filter blendet Gruppen und „Zuständig: Ich / Andere /
+„Alle“ blendet nichts aus (`schnellfilterAus`). Unter „Gruppen“ stehen die Kurzwege **„Alle“** und **„Keine“** (30.11.2026, derselbe Baustein `gruppenAbschnitt` wie in „Sitzungen“). Der Filter blendet Gruppen und „Zuständig: Ich / Andere /
 Noch niemand“ aus; Erledigte älter als 30 Tage zeigt der Schalter „Ältere erledigte zeigen“ am Ende der Liste.
 
 **Board und Sortieren (S7-3):** „Liste | Board“ links in der Werkzeugzeile. Das Board zeigt **nach Status** die Spalten Offen · In Arbeit ·
@@ -255,7 +255,7 @@ die Liste aller Gruppen auf, die aktuelle trägt ein Häkchen. Wer nur eine Grup
 **„Alle Gruppen“ (27.11.2026):** Oben in der Liste steht **„Alle Gruppen“** – und der Reiter startet damit (ein Sprung von der Startseite oder der Suche öffnet
 weiter gleich die Gruppe). Zwei Karten: **Kommend** (alle Gruppen gemischt, früheste zuerst – dieselben wie „Kommend“ in der einzelnen Gruppe, also auch begonnene Protokolle von früher; anders als „Nächste Sitzungen“ auf der Startseite, die erst ab heute zählt) und
 **Protokolle** (freigegeben, neueste zuerst, erst 8, dann „Weitere Protokolle zeigen“). Jede Zeile trägt die Gruppe als Etikett; ein Tipp wechselt in die Gruppe
-und öffnet die Sitzung. Der **Filter** neben der Überschrift blendet Gruppen aus (gemerkt je Person, auf allen Geräten). „Neu ⌄“ bietet dort nur „Neues Protokoll“
+und öffnet die Sitzung. Der **Filter** neben der Überschrift blendet Gruppen aus (gemerkt je Person, auf allen Geräten); unter den Gruppen stehen die Kurzwege **„Alle“** und **„Keine“** (30.11.2026) – erst „Keine“, dann die eine Gruppe anhaken. „Neu ⌄“ bietet dort nur „Neues Protokoll“
 (mit Gruppenwahl im Fenster); Nachtragen, Nächste Sitzung festlegen, Vorschläge und „Noch ohne Protokoll“ gibt es nur in einer einzelnen Gruppe.
 
 **Neu ⌄ (B6):** Im Reiter „Sitzungen“ steht rechts neben der Gruppen-Überschrift **ein grüner Knopf „Neu ⌄“** für alles, was etwas hinzufügt (Grün heißt immer hinzufügen): **Neues Protokoll · Neue Sitzung · Punkt vorschlagen**

@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
 import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
 import { FilterKnopf } from '@ui/bedienung/FilterKnopf';
-import { eineWahl, type FilterAbschnitt } from '@ui/bedienung/filterAbschnitt';
+import { eineWahl, gruppenAbschnitt, type FilterAbschnitt } from '@ui/bedienung/filterAbschnitt';
 import { useNeuAnlegen } from '@ui/bedienung/NeuAnlegen';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { Werkzeugzeile } from '@ui/bedienung/Werkzeugzeile';
@@ -282,12 +282,11 @@ export function ToDos({
     eineWahl('Reihenfolge', SORTIERUNGEN, sortierung, (w) =>
       setzen({ sortierung: w as Sortierung }),
     ),
-    {
-      titel: 'Gruppen',
-      optionen: ue.map((u) => ({ wert: String(u.gruppe.id), text: u.gruppe.name })),
-      aus: aus.gruppen,
-      onAus: (x) => ausSetzen({ gruppen: x }),
-    },
+    gruppenAbschnitt(
+      ue.map((u) => ({ wert: String(u.gruppe.id), text: u.gruppe.name })),
+      aus.gruppen,
+      (x) => ausSetzen({ gruppen: x }),
+    ),
     {
       titel: 'Zuständig',
       optionen: [

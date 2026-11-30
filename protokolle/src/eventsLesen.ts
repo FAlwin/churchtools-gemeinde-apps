@@ -9,7 +9,7 @@
  */
 import { plusTage } from '@shared/ct/datum';
 import { eventVorlagenAus, type EventVorlage } from '@shared/protokolle/terminEvents';
-import { reiheEventsAus, type ReiheEvent } from '@shared/protokolle/themenreihe';
+import { eventFenster, reiheEventsAus, type ReiheEvent } from '@shared/protokolle/themenreihe';
 import { ctDaten } from '@ui/ct/verbindung';
 
 /** Die Eventvorlagen in der Reihenfolge von ChurchTools. */
@@ -84,4 +84,23 @@ export async function eventZumTerminLesen(q: {
     (x) => Date.parse(x.startDate as string) === Date.parse(q.startDate),
   );
   return roh ? (reiheEventsAus([roh], q.zeitzone)[0] ?? null) : null;
+}
+
+/**
+ * **In welchem Kalender steht das Event eines Abends der Reihe?** Nur zum Vorbelegen im Fenster „Event anlegen“: ein Lesen
+ * von `GET /events` um den Tag (wie „Event wählen“). **Wirft nie** – scheitert das Lesen oder steht das Event nicht mehr da,
+ * gibt es keine Vorbelegung (`null`); es hängt nichts daran.
+ */
+export async function kalenderDesEvents(q: {
+  eventId: number;
+  datum: string;
+  zeitzone: string;
+}): Promise<number | null> {
+  try {
+    const f = eventFenster(q.datum);
+    const events = reiheEventsAus(await ctDaten<unknown>(eventsPfad(f.von, f.bis)), q.zeitzone);
+    return events.find((e) => e.id === q.eventId)?.kalenderId ?? null;
+  } catch {
+    return null;
+  }
 }

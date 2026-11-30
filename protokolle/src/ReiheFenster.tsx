@@ -32,7 +32,9 @@ import {
 import { eventsPfad } from './eventsLesen';
 import { ReiheEventAnlegenFenster } from './ReiheEventAnlegenFenster';
 import type { MitarbeitOrt } from './mitarbeitWerte';
-import { themenreiheSpeichern, ReiheGeaendert } from './themenreiheSchreiben';
+import { themenreiheLoeschen, themenreiheSpeichern, ReiheGeaendert } from './themenreiheSchreiben';
+import { useToDoEinstellungen } from './useToDoEinstellungen';
+import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import felder from './Fensterfelder.module.scss';
 import styles from './ReiheFenster.module.scss';
 
@@ -52,6 +54,7 @@ export function ReiheFenster({
   gruppenwahl,
   eventAnlegen,
   onGespeichert,
+  onGeloescht,
   onClose,
 }: {
   /** Die Reihe beim Öffnen – bei einer neuen mit schon vergebener ID und leerem Namen. */
@@ -75,8 +78,14 @@ export function ReiheFenster({
    */
   eventAnlegen?: readonly number[];
   onGespeichert: (r: Themenreihe) => void;
+  /** „Reihe löschen“ ist durch (weich gelöscht und nachgelesen) – der Aufrufer nimmt sie aus seinen Listen. */
+  onGeloescht: (id: string) => void;
   onClose: () => void;
 }) {
+  // Zuletzt gewählter Kalender und Eventvorlage beim Anlegen von Events – je Person gemerkt (Personen-Einstellungen). Hier,
+  // nicht im kleinen Fenster: Das schließt gleich nach dem Anlegen, und mit ihm der Abgleich mit ChurchTools.
+  const [einst, merken] = useToDoEinstellungen(ich.person);
+  const [loeschenFragen, setLoeschenFragen] = useState(false);
   // Der Stand beim Öffnen – damit das Speichern merkt, ob jemand dazwischen gespeichert hat.
   const [gesehen] = useState(reihe);
   const [name, setName] = useState(reihe.name);
@@ -139,6 +148,19 @@ export function ReiheFenster({
     }
   }
 
+  async function loeschen(): Promise<void> {
+    setLaeuft(true);
+    setFehler(null);
+    try {
+      await themenreiheLoeschen(ort, gesehen, ich.person, new Date().toISOString());
+      onGeloescht(gesehen.id);
+    } catch (e) {
+      setFehler(e instanceof ReiheGeaendert ? e.message : fehlerMeldung(e).text);
+      setLoeschenFragen(false);
+      setLaeuft(false);
+    }
+  }
+
   const darfAnlegen = !!eventAnlegen && eventAnlegen.length > 0;
   const ohneEvent = darfAnlegen ? zeilenOhneEvent(zeilen) : [];
   const anlegenAbende = zeilen.filter((z) => anlegenFuer?.includes(z.id));
@@ -166,6 +188,15 @@ export function ReiheFenster({
         beschaeftigt={laeuft}
         // Ein Tipp daneben soll nichts verwerfen, was man eingetippt hat.
         onHintergrund={geaendert ? () => {} : undefined}
+        links={
+          // Nur bei einer schon gespeicherten Reihe. Das Fenster geht nur für Leute mit Schreibrecht auf; wer es trotzdem
+          // nicht hat, bekommt von ChurchTools die Absage und sie steht als Meldung hier.
+          neu ? undefined : (
+            <FensterKnopf art="loeschen" disabled={laeuft} onClick={() => setLoeschenFragen(true)}>
+              Reihe löschen
+            </FensterKnopf>
+          )
+        }
         knoepfe={
           <FensterKnopf
             disabled={laeuft || !!fehlt || (!neu && !geaendert)}
@@ -359,6 +390,16 @@ export function ReiheFenster({
           </p>
         )}
       </Sheet>
+      {loeschenFragen && (
+        <ConfirmDialog
+          title="Reihe löschen?"
+          message={`Reihe „${gesehen.name}“ löschen? Die Events in ChurchTools und der Abschnitt in ihren Infos bleiben stehen.`}
+          confirmLabel="Löschen"
+          onConfirm={() => void loeschen()}
+          onCancel={() => setLoeschenFragen(false)}
+          beschaeftigt={laeuft}
+        />
+      )}
       {wahlZeile && (
         <EventWahl
           zeile={wahlZeile}
@@ -394,6 +435,11 @@ export function ReiheFenster({
           abende={anlegenAbende}
           reiheName={name}
           kalender={eventAnlegen}
+          reiheZeilen={zeilen}
+          gemerkt={{ kalender: einst.reiheKalender, vorlage: einst.reiheVorlage }}
+          onGemerkt={(kalender, vorlage) =>
+            merken({ reiheKalender: kalender, reiheVorlage: vorlage })
+          }
           onFertig={angelegtUebernehmen}
           onClose={() => setAnlegenFuer(null)}
         />

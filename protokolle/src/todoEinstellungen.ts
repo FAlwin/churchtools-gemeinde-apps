@@ -23,6 +23,12 @@ export interface ToDoEinstellungen {
    * nicht `aus.gruppen` der To-Dos (Alwin 27.11.2026). Liegt in derselben Personen-Datei, damit sie auf allen Geräten gilt.
    */
   sitzungenAus: string[];
+  /**
+   * Das Fenster „Event anlegen“ der Reihe merkt, was zuletzt beim erfolgreichen Anlegen gewählt war: der Kalender (Nummer)
+   * und die Eventvorlage (Nummer – 0 ist „Standard“, `null` = noch keine). Je Person, auf allen Geräten.
+   */
+  reiheKalender: number | null;
+  reiheVorlage: number | null;
 }
 
 export const VORGABE: ToDoEinstellungen = {
@@ -32,9 +38,15 @@ export const VORGABE: ToDoEinstellungen = {
   sortierung: 'dringlichkeit',
   reihenfolge: [],
   sitzungenAus: [],
+  reiheKalender: null,
+  reiheVorlage: null,
 };
 
 const SORTIERUNGEN: readonly Sortierung[] = ['dringlichkeit', 'bis', 'alpha', 'manuell'];
+
+/** Eine Nummer aus ChurchTools (ganze Zahl ab 0) – alles andere, auch von Hand Verändertes: keine. */
+const nummer = (x: unknown): number | null =>
+  typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : null;
 
 /** Je Feld prüfen; Unlesbares → Vorgabe dieses Felds (ein kaputtes Feld kostet nicht die anderen). */
 export const pruefen: { [K in keyof ToDoEinstellungen]: (roh: unknown) => ToDoEinstellungen[K] } = {
@@ -48,4 +60,6 @@ export const pruefen: { [K in keyof ToDoEinstellungen]: (roh: unknown) => ToDoEi
   // Höchstens 2000 Einträge – eine Reihenfolge, die endlos wächst, gehört nicht in die Datei.
   reihenfolge: (x) => texte(x).slice(-2000),
   sitzungenAus: (x) => texte(x),
+  reiheKalender: nummer,
+  reiheVorlage: nummer,
 };

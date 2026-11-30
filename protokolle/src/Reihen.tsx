@@ -93,6 +93,8 @@ export function Reihen({
   const [offen, setOffen] = useState<string | null>(null);
   // Gerade gespeichert und noch nicht neu gelesen – gilt über dem Gelesenen.
   const [lokal, setLokal] = useState<ReadonlyMap<string, Gespeichert>>(new Map());
+  // Gerade gelöscht – steht nie wieder in der Liste, auch wenn der gelesene Stand sie noch trägt.
+  const [weg, setWeg] = useState<ReadonlySet<string>>(new Set());
 
   const daten = geladen.stand.art === 'fertig' ? geladen.stand.daten : null;
   const gruppeVon = useCallback(
@@ -115,10 +117,13 @@ export function Reihen({
       const ersetzt = new Set(eigene.map((l) => l.reihe.id));
       return {
         gruppe: d.gruppe,
-        reihen: [...d.reihen.filter((r) => !ersetzt.has(r.id)), ...eigene.map((l) => l.reihe)],
+        reihen: [
+          ...d.reihen.filter((r) => !ersetzt.has(r.id)),
+          ...eigene.map((l) => l.reihe),
+        ].filter((r) => !weg.has(r.id)),
       };
     });
-  }, [daten, lokal]);
+  }, [daten, lokal, weg]);
 
   const suche = useCallback(
     (id: string) => zusammen.flatMap((z) => z.reihen).find((r) => r.id === id),
@@ -140,11 +145,16 @@ export function Reihen({
     },
     [daten],
   );
+  const onGeloescht = useCallback((id: string) => {
+    setWeg((alt) => new Set(alt).add(id));
+    setOffen((o) => (o === id ? null : o));
+  }, []);
   const fenster = useReiheFenster({
     ortVon,
     bekannt: suche,
     onFrisch,
     onGespeichert,
+    onGeloescht,
     ich,
     eventKalender,
     ablaufKalender,

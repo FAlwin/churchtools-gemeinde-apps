@@ -10,10 +10,13 @@ import {
   EVENT_BEGINN,
   EVENT_ENDE,
   eventAnlegenFehler,
+  kalenderVorbelegung,
+  vorlageVorbelegung,
+  zeileMitEventFuerKalender,
   type TagErgebnis,
 } from '@shared/protokolle/reiheEventAnlegen';
 import type { ReiheZeile } from '@shared/protokolle/themenreihe';
-import { ladeEventVorlagen } from './eventsLesen';
+import { kalenderDesEvents, ladeEventVorlagen } from './eventsLesen';
 import { ladeSchreibKalender } from './kalenderListe';
 import { reiheEventsAnlegen } from './reiheEventAnlegen';
 import felder from './Fensterfelder.module.scss';
@@ -32,6 +35,9 @@ export function ReiheEventAnlegenFenster({
   abende,
   reiheName,
   kalender: erlaubt,
+  reiheZeilen,
+  gemerkt,
+  onGemerkt,
   onFertig,
   onClose,
 }: {
@@ -40,23 +46,54 @@ export function ReiheEventAnlegenFenster({
   reiheName: string;
   /** Kalender mit „Termine anlegen“ **und** „Events anlegen“ – stabil halten (lädt neu, sobald sich die Liste ändert). */
   kalender: readonly number[];
+  /** Alle Abende der Reihe – ein Event darunter sagt, in welchem Kalender die Reihe sonst liegt (Vorbelegung). */
+  reiheZeilen: readonly ReiheZeile[];
+  /** Was beim letzten erfolgreichen Anlegen gewählt war (Personen-Einstellungen) – `null`: noch nichts gemerkt. */
+  gemerkt: { kalender: number | null; vorlage: number | null };
+  /** Beim erfolgreichen Anlegen (mindestens ein Event): Kalender und Vorlage zum Merken. */
+  onGemerkt: (kalender: number, vorlage: number) => void;
   onFertig: (ergebnisse: TagErgebnis[]) => void;
   onClose: () => void;
 }) {
   const zeitzone = gemeindeZeitzone();
   const kalenderListe = useLaden(() => ladeSchreibKalender(erlaubt), [erlaubt]);
   const vorlagenListe = useLaden(() => ladeEventVorlagen(), []);
+  // Der Kalender eines Events, das diese Reihe schon trägt – nur zum Vorbelegen; scheitert das Lesen, gibt es ihn nicht.
+  const bezug = zeileMitEventFuerKalender(reiheZeilen);
+  const bezugEvent = bezug?.eventId ?? null;
+  const bezugDatum = bezug?.datum ?? '';
+  const reiheKalender = useLaden(
+    () =>
+      bezugEvent !== null
+        ? kalenderDesEvents({ eventId: bezugEvent, datum: bezugDatum, zeitzone })
+        : Promise.resolve(null),
+    [bezugEvent, bezugDatum, zeitzone],
+  );
   const [kalenderWahl, setKalenderWahl] = useState<number | null>(null);
   const [titel, setTitel] = useState(reiheName.trim());
   const [von, setVon] = useState(EVENT_BEGINN);
   const [bis, setBis] = useState(EVENT_ENDE);
-  // Als Text, damit „0“ („Standard“) von „nichts gewählt“ (`''`) zu unterscheiden ist.
-  const [vorlage, setVorlage] = useState('');
+  // Als Text, damit „0“ („Standard“) von „nichts gewählt“ (`''`) zu unterscheiden ist. `null`: noch nichts gewählt – dann gilt
+  // die Vorbelegung (gemerkt, sonst die einzige Vorlage).
+  const [vorlageWahl, setVorlageWahl] = useState<string | null>(null);
   const [nr, setNr] = useState<number | null>(null);
 
   const kalender = kalenderListe.stand.art === 'fertig' ? kalenderListe.stand.daten : [];
-  const kalenderId = kalenderWahl ?? kalender[0]?.id ?? null;
   const vorlagen = vorlagenListe.stand.art === 'fertig' ? vorlagenListe.stand.daten : [];
+  const kalenderId =
+    kalenderWahl ??
+    kalenderVorbelegung(
+      kalender.map((k) => k.id),
+      {
+        ausReihe: reiheKalender.stand.art === 'fertig' ? reiheKalender.stand.daten : null,
+        gemerkt: gemerkt.kalender,
+      },
+    );
+  const vorb = vorlageVorbelegung(
+    vorlagen.map((v) => v.id),
+    gemerkt.vorlage,
+  );
+  const vorlage = vorlageWahl ?? (vorb === null ? '' : String(vorb));
   const eingabe = {
     kalender: kalenderId,
     titel,
@@ -79,10 +116,16 @@ export function ReiheEventAnlegenFenster({
       zeitzone,
       onAbend: setNr,
     });
+    // Gemerkt wird erst, wenn wirklich etwas angelegt wurde – ein gescheiterter Versuch ändert die Vorbelegung nicht.
+    if (ergebnisse.some((e) => e.art === 'angelegt') && eingabe.vorlage !== null)
+      onGemerkt(k.id, eingabe.vorlage);
     onFertig(ergebnisse);
   }
 
-  const laden = kalenderListe.stand.art === 'laedt' || vorlagenListe.stand.art === 'laedt';
+  const laden =
+    kalenderListe.stand.art === 'laedt' ||
+    vorlagenListe.stand.art === 'laedt' ||
+    reiheKalender.stand.art === 'laedt';
   const ladeFehler =
     kalenderListe.stand.art === 'fehler'
       ? kalenderListe.stand
@@ -183,7 +226,7 @@ export function ReiheEventAnlegenFenster({
           className={felder.eingabe}
           value={vorlage}
           disabled={laeuft || laden}
-          onChange={(e) => setVorlage(e.target.value)}
+          onChange={(e) => setVorlageWahl(e.target.value)}
         >
           <option value="">{laden ? 'wird geladen …' : ''}</option>
           {vorlagen.map((v) => (
@@ -194,7 +237,8 @@ export function ReiheEventAnlegenFenster({
         </select>
       </label>
       <p className={felder.leise}>
-        Aus der Vorlage kommen Dienste und Ablauf. Es geht keine Einladung raus.
+        Aus der Vorlage kommen die Dienste. Einen Ablauf legt „In Events übertragen“ an. Es geht
+        keine Einladung raus.
       </p>
       {fehlt && !laden && !ladeFehler && <p className={felder.leise}>{fehlt}</p>}
     </Sheet>

@@ -8,6 +8,9 @@ import {
   EVENT_ENDE,
   eventAnlegenFehler,
   kalenderMitEvents,
+  kalenderVorbelegung,
+  vorlageVorbelegung,
+  zeileMitEventFuerKalender,
   reiheEintrag,
   tagMeldung,
   zeilenOhneEvent,
@@ -159,5 +162,63 @@ describe('Meldungen und Zusammenfassung', () => {
 
   it('angelegte liefert nur die Zeilen mit einem Event in der Hand', () => {
     expect(angelegte(alle)).toEqual([{ id: 'a', event: EVENT }]);
+  });
+});
+
+describe('kalenderVorbelegung', () => {
+  const AUSWAHL = [2, 4, 9];
+  it('(a) der Kalender eines Events der Reihe gewinnt – vor dem Gemerkten', () => {
+    expect(kalenderVorbelegung(AUSWAHL, { ausReihe: 4, gemerkt: 9 })).toBe(4);
+  });
+  it('(a) gehört der Kalender des Events nicht zur Auswahl, gilt (b)', () => {
+    expect(kalenderVorbelegung(AUSWAHL, { ausReihe: 77, gemerkt: 9 })).toBe(9);
+  });
+  it('(b) der gemerkte Kalender, wenn die Reihe keinen nennt', () => {
+    expect(kalenderVorbelegung(AUSWAHL, { ausReihe: null, gemerkt: 9 })).toBe(9);
+  });
+  it('(b) gehört der gemerkte nicht mehr zur Auswahl, gilt (c)', () => {
+    expect(kalenderVorbelegung(AUSWAHL, { ausReihe: null, gemerkt: 77 })).toBe(2);
+  });
+  it('(c) nichts bekannt: der erste der Auswahl; keine Auswahl: null', () => {
+    expect(kalenderVorbelegung(AUSWAHL, { ausReihe: null, gemerkt: null })).toBe(2);
+    expect(kalenderVorbelegung([], { ausReihe: 4, gemerkt: 9 })).toBeNull();
+  });
+});
+
+describe('vorlageVorbelegung', () => {
+  it('die gemerkte Vorlage, sofern es sie noch gibt – auch die Nummer 0', () => {
+    expect(vorlageVorbelegung([0, 7], 7)).toBe(7);
+    expect(vorlageVorbelegung([0, 7], 0)).toBe(0);
+  });
+  it('gibt es die gemerkte nicht mehr: bei mehreren keine …', () => {
+    expect(vorlageVorbelegung([0, 7], 99)).toBeNull();
+  });
+  it('… bei genau einer Vorlage diese – auch „Standard“ (0)', () => {
+    expect(vorlageVorbelegung([7], 99)).toBe(7);
+    expect(vorlageVorbelegung([0], null)).toBe(0);
+  });
+  it('nichts gemerkt, mehrere (oder keine) Vorlagen: keine gewählt', () => {
+    expect(vorlageVorbelegung([0, 7], null)).toBeNull();
+    expect(vorlageVorbelegung([], null)).toBeNull();
+  });
+});
+
+describe('zeileMitEventFuerKalender', () => {
+  const z = (id: string, datum: string, eventId: number | null) => ({
+    ...neueZeile(id, datum),
+    eventId,
+  });
+  it('der früheste Abend mit Datum und Event – nach Datum, nicht nach Reihenfolge der Zeilen', () => {
+    expect(
+      zeileMitEventFuerKalender([
+        z('c', '2027-02-10', 3),
+        z('b', '2027-01-27', 2),
+        z('a', '2027-01-13', null),
+      ])?.id,
+    ).toBe('b');
+  });
+  it('kein Event oder kein Datum: null', () => {
+    expect(zeileMitEventFuerKalender([z('a', '2027-01-13', null), z('b', '', 4)])).toBeNull();
+    expect(zeileMitEventFuerKalender([])).toBeNull();
   });
 });

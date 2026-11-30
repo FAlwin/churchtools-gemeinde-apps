@@ -33,6 +33,8 @@ export interface ReiheFensterEingabe {
   onFrisch: (gruppe: number, liste: readonly Themenreihe[]) => void;
   /** Gerade gespeichert – gilt sofort, ohne neu zu lesen. */
   onGespeichert: (r: Themenreihe) => void;
+  /** Gerade gelöscht (weich, nachgelesen) – die Reihe gehört sofort aus den Listen des Bildschirms. */
+  onGeloescht: (id: string) => void;
   ich: { person: number } | null;
   /** Kalender mit „edit events“ (`null` = alle) – für „In Events übertragen“. */
   eventKalender: readonly number[] | null;
@@ -75,6 +77,7 @@ export function useReiheFenster(p: ReiheFensterEingabe): ReiheFensterSteuerung {
     bekannt,
     onFrisch,
     onGespeichert,
+    onGeloescht,
     ich,
     eventKalender,
     ablaufKalender,
@@ -154,6 +157,11 @@ export function useReiheFenster(p: ReiheFensterEingabe): ReiheFensterSteuerung {
     if (f?.art === 'bearbeiten' && f.neu) f.fertig?.(r.id);
   };
 
+  const geloescht = (id: string) => {
+    onGeloescht(id);
+    setFenster(null);
+  };
+
   return {
     bearbeiten,
     uebertragen,
@@ -169,6 +177,7 @@ export function useReiheFenster(p: ReiheFensterEingabe): ReiheFensterSteuerung {
             ich={ich}
             eventAnlegen={eventAnlegen}
             onGespeichert={gespeichert}
+            onGeloescht={geloescht}
             onClose={() => setFenster(null)}
           />
         )}

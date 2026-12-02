@@ -179,7 +179,7 @@ gleich das **Notenblatt** – die App zeigt danach Akkorde, ohne dass man etwas 
 - **Priorität:** normal
 - **Betrifft:** `ui/lied/NewSongSheet.tsx`, `ui/lied/editor/ChordEditor.tsx`, `ui/lied/SongPicker.tsx`, `ui/lied/useLiedSuche.ts`, `ui/lied/SongSelectTrefferListe.tsx`, `ui/lied/useNeuesLied.ts`, `server/src/services/setlistBuilder.ts`, `ui/lied/liedFormular.ts`, `client/src/pages/AllSongs.tsx`, `server/src/services/songVerwaltung.ts`, `server/src/services/ctSongCategories.ts`, `ui/lied/LiedVerknuepfen.tsx`
 - **Automatisiert:** teilweise – `ui/lied/liedFormular.test.ts`, `ui/lied/useNeuesLied.test.tsx` (Gerüst vs. geholtes Blatt, Speichern zieht das Ergebnis nach), `ui/lied/NewSongSheet.test.tsx` (Knopf, Editor ohne Versionsname, nichts öffnet sich von selbst; Escape im Editor schließt und verknüpft nicht, das Fenster tritt zurück, der Editor liegt in der Fenster-Ebene), `server/src/services/arrangementFileVerwaltung.test.ts` (`originalNotenblattSchreiben`: erst hochladen, dann ersetzen; Versionen bleiben), `ui/lied/SongSelectTrefferListe.test.tsx`, `server/src/services/songVerwaltung.test.ts`; von Hand bleibt das Zusammenspiel mit ChurchTools und CCLI
-- **Historie:** #322, #378 (Wegwahl weg, Suche im Einfüge-Dialog), 02.12.2026 (Escape im Editor – zweite Stelle zu #1231)
+- **Historie:** #322, #378 (Wegwahl weg, Suche im Einfüge-Dialog), 02.12.2026 (Escape im Editor – zweite Stelle zu #1231, #1234); 02.12.2026 Handtest `staging-main-4430e9d` in der Test-Instanz: Escape im Notenblatt-Editor nach dem Anlegen – aus dem Liederheft („Neues Lied“) und aus dem Ablauf („Lied verknüpfen“): Editor bleibt offen, Änderung bleibt stehen, aus dem Ablauf wird nichts verknüpft – bestanden
 
 </details>
 

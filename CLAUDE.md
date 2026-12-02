@@ -132,6 +132,10 @@
     nehmen „Notenblatt bearbeiten" im Stammdaten-Blatt (`EditSongSheet`) und im Lied-Menü (#1231). Nicht in den Komponenten.
     ⚠️ **Der `ChordEditor` ist kein `Sheet`** (`z-index: 120` im Inhalt): Über einem `Sheet` geöffnet, lag er seit dem
     20.11. UNTER dessen Fenster-Ebene – darum tritt das Stammdaten-Fenster zurück, solange er offen ist (#1231).
+    Dasselbe in `NewSongSheet` (#1234, 02.12.2026) in anderer Gestalt: Dort stand er IN den Kindern des Fensters „Lied
+    angelegt“ – sichtbar, aber dessen Escape blieb aktiv und schloss alles samt ungespeichertem Text. Jetzt tritt auch
+    dieses Fenster zurück, und der Editor steht selbst in der `FensterEbene` (`.editorEbene` auf `--ebene-fenster`), sonst
+    läge er im Ablauf unter Vollflächen. **Regel: Der `ChordEditor` steht nie in oder über einem offenen `Sheet`.**
     **Nach jeder Lied-, Arrangement- oder Notenblatt-Änderung lädt `musikLiedZugriff.nachAenderung` auch die Abläufe neu**
     (#1231): Das Liedblatt aus einem Ablauf nimmt Tonart und Text aus der Ablauf-Abfrage, nicht aus `liedblaetter`. **Gegen den Stub nicht
     durchklickbar** – er kann keine Lieder anlegen (kein `POST /api/songs`); der Weg ist TF-LIB-03.

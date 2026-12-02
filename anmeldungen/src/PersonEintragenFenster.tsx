@@ -4,7 +4,8 @@ import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { tagPunkt } from '@shared/ct/datum';
-import { NACHWEIS_AUFGABE_ERSTE } from '@shared/anmeldung/nachweise';
+import { NACHWEIS_AUFGABE_ERSTE, NACHWEIS_OHNE_MAIL } from '@shared/anmeldung/nachweise';
+import { ohneEmail } from '@shared/ct/personEmail';
 import {
   einsichtFehler,
   einsichtFolgeTexte,
@@ -41,7 +42,9 @@ const ganz = (p: { vor: string; nach: string }) => `${p.vor} ${p.nach}`.trim();
  * **„Person eintragen“** (N4, Entwurf `n4-person-eintragen-v1`, abgenommen ohne die Leitungs-Ansicht und ohne „Rückgängig“):
  * erst die Person (`PersonWahlFenster` – dieselbe Suche und „neue Person anlegen“ wie „Anmeldung von Hand“), dann der Weg
  * „Aufforderung schicken“ oder „Einsicht gleich festhalten“. Steht die Person schon in der Gruppe, steht ihr Stand da – nichts
- * doppelt. Beide Wege sagen **vorher**, dass ChurchTools sofort mailt (M13: ohne Mail geht es nicht). Danach nur die Meldung
+ * doppelt. Beide Wege sagen **vorher**, dass ChurchTools sofort mailt (M13: ohne Mail geht es nicht). Hat die Person keine
+ * E-Mail, sind **beide Wege gesperrt** (E69): ohne Adresse scheitert der Ablauf an Mail und Einladung und legt keine
+ * Folgeaufgaben an (M14/M15) – es steht nur der Hinweis da. Danach nur die Meldung
  * auf der Seite (`onFertig`); scheitert nach dem Eintragen das Festhalten, bleibt das Fenster mit der Meldung offen und die
  * Seite lädt beim Schließen neu – die Person steht dann dort.
  */
@@ -155,14 +158,7 @@ export function PersonEintragenFenster({
       </small>
     </div>
   );
-  const ohneMail = wahl && !email?.trim() && (
-    <div className={`${n.kasten} ${n.kastenRot}`}>
-      <span>
-        <b>{name} hat in ChurchTools keine E-Mail-Adresse.</b> Die Aufforderung kann nicht ankommen
-        – bitte erst in ChurchTools die Adresse eintragen.
-      </span>
-    </div>
-  );
+  const ohneMail = !!wahl && ohneEmail({ email });
 
   // ── Eingetragen, Einsicht fehlt ──
   if (halb)
@@ -252,30 +248,37 @@ export function PersonEintragenFenster({
       >
         <p className={a.unterTitel}>{art.name} · Was soll geschehen?</p>
         {personZeile}
-        {ohneMail}
-        <ul className={n.wege}>
-          <li>
-            <KlickZeile onClick={() => setSchritt('aufforderung')}>
-              <span className={n.weg}>
-                <b>Aufforderung schicken</b>
-                <small>
-                  {vor || 'Die Person'} bekommt die Mail mit dem Antrag und legt den Nachweis vor.
-                </small>
-              </span>
-            </KlickZeile>
-          </li>
-          <li>
-            <KlickZeile onClick={() => setSchritt('einsicht')}>
-              <span className={n.weg}>
-                <b>Einsicht gleich festhalten</b>
-                <small>
-                  Der Nachweis liegt schon vor; du trägst Datum und Ergebnis ein. Die Mail geht
-                  trotzdem raus.
-                </small>
-              </span>
-            </KlickZeile>
-          </li>
-        </ul>
+        {ohneMail ? (
+          <div className={`${n.kasten} ${n.kastenRot}`} role="note">
+            <span>
+              <b>{name} hat in ChurchTools keine E-Mail-Adresse.</b> {NACHWEIS_OHNE_MAIL}
+            </span>
+          </div>
+        ) : (
+          <ul className={n.wege}>
+            <li>
+              <KlickZeile onClick={() => setSchritt('aufforderung')}>
+                <span className={n.weg}>
+                  <b>Aufforderung schicken</b>
+                  <small>
+                    {vor || 'Die Person'} bekommt die Mail mit dem Antrag und legt den Nachweis vor.
+                  </small>
+                </span>
+              </KlickZeile>
+            </li>
+            <li>
+              <KlickZeile onClick={() => setSchritt('einsicht')}>
+                <span className={n.weg}>
+                  <b>Einsicht gleich festhalten</b>
+                  <small>
+                    Der Nachweis liegt schon vor; du trägst Datum und Ergebnis ein. Die Mail geht
+                    trotzdem raus.
+                  </small>
+                </span>
+              </KlickZeile>
+            </li>
+          </ul>
+        )}
       </Sheet>
     );
 
@@ -296,7 +299,6 @@ export function PersonEintragenFenster({
       >
         <p className={a.unterTitel}>{art.name}</p>
         {personZeile}
-        {ohneMail}
         <div className={`${n.kasten} ${n.kastenBlau}`} aria-label="Was passiert">
           <span>
             {name} kommt in die Gruppe „Nachweis: {art.name}“.
@@ -341,7 +343,6 @@ export function PersonEintragenFenster({
         <b>{name}</b>
         <span>· {art.name} · noch nicht in der Gruppe</span>
       </div>
-      {ohneMail}
       <EinsichtFelder
         w={w}
         setW={setW}

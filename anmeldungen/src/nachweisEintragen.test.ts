@@ -123,6 +123,7 @@ describe('eintragMeldung – höchstens eine stille Meldung', () => {
     arten: [],
     neu: new Map(),
     verweigert: [],
+    ohneEmail: new Map(),
     abbruch: null,
     ...x,
   });
@@ -193,6 +194,7 @@ describe('nachweiseBeimOeffnen – der Lauf drumherum (Admin nachziehen, Stand d
     arten: [art(61), art(62)],
     neu: new Map(),
     verweigert: [],
+    ohneEmail: new Map(),
     abbruch: null,
     ...x,
   });

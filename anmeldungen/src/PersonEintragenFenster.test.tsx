@@ -219,9 +219,21 @@ describe('Fenster „Person eintragen“', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
-  it('ohne E-Mail-Adresse in ChurchTools steht vor dem Absenden ein roter Hinweis', async () => {
+  it('ohne E-Mail-Adresse in ChurchTools: beide Wege gesperrt, nur der Hinweis (E69, M14/M15)', async () => {
     await bisZurWahl(vi.fn(), { ...LENA, email: null });
-    expect(screen.getByText(/hat in ChurchTools keine E-Mail-Adresse/)).toBeTruthy();
+    expect(screen.getByRole('note').textContent).toBe(
+      'Lena Probst hat in ChurchTools keine E-Mail-Adresse. Ohne E-Mail kann ChurchTools keine Aufforderung schicken. E-Mail erst in ChurchTools ergänzen.',
+    );
+    expect(screen.queryByRole('button', { name: /Aufforderung schicken/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Einsicht gleich festhalten/ })).toBeNull();
+    expect(eintragen).not.toHaveBeenCalled();
+  });
+
+  it('mit E-Mail-Adresse: beide Wege da, kein Hinweis', async () => {
+    await bisZurWahl();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByRole('button', { name: /Aufforderung schicken/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Einsicht gleich festhalten/ })).toBeTruthy();
   });
 
   it('neue Person: E-Mail ist Pflicht (dorthin geht die Aufforderung)', async () => {

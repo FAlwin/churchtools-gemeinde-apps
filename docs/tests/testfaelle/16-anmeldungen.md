@@ -195,13 +195,15 @@ von einer Vertrauensperson ausgetragen wurde, kommt für dieselbe Veranstaltung 
    ihrem Namen (nicht „Nachweis-Art Nr. …“), sobald einmal eine Vertrauensperson oder ein Admin die Erweiterung geöffnet hat.
 7. Fehlt einer Vertrauensperson das Recht, die Anmeldungen zu sehen (vor dem ersten Öffnen durch einen Admin): unten der
    Hinweis „Dir fehlt noch ein Recht zum Eintragen …“, eingetragen wird nichts.
+8. Eine angemeldete Person **ohne E-Mail-Adresse** in ChurchTools: Sie wird nicht eingetragen (keine Mail, nicht in der
+   Nachweis-Gruppe). Bekommt sie in ChurchTools eine Adresse, wird sie beim nächsten Öffnen eingetragen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/nachweisEintragen.ts`, `shared/anmeldung/nachweisStandAblage.ts`, `anmeldungen/src/nachweisEintragen.ts`, `anmeldungen/src/App.tsx`, `anmeldungen/src/nachweise.ts`, `anmeldungen/src/NachweiseKarte.tsx`, `ui/ct/mitglieder.ts`
-- **Automatisiert:** ja – `nachweisEintragen.test.ts` (Kern: wer zählt, Merkzettel, Fehlerzweige 403/429/5xx, Obergrenze, Pause mit Fake-Timern; Erweiterung: Fehlerarten aus `fehlerAus`, Meldung, einmal je Seite, Sperre), `nachweisStandAblage.test.ts` (Name und Merkzettel), `nachweise.test.ts` (Recht an der Leiter-Rolle), `NachweiseKarte.test.tsx` (Namen), `mitglieder.test.ts` („schon drin“); echt gelaufen gegen die Test-Instanz (27.11.2026, Skript mit dem Kern des Zweigs). Von Hand bleiben die zwei Tabs, die Meldung im Browser und die Karte als Leitung
-- **Historie:** N3c (27.11.2026, Entscheidungsliste E18, E34–E37, Messung M11)
+- **Automatisiert:** ja – `nachweisEintragen.test.ts` (Kern: wer zählt, ohne E-Mail ausgelassen, Merkzettel, Fehlerzweige 403/429/5xx, Obergrenze, Pause mit Fake-Timern; Erweiterung: Fehlerarten aus `fehlerAus`, Meldung, einmal je Seite, Sperre), `nachweisStandAblage.test.ts` (Name und Merkzettel), `nachweise.test.ts` (Recht an der Leiter-Rolle), `NachweiseKarte.test.tsx` (Namen), `mitglieder.test.ts` („schon drin“); echt gelaufen gegen die Test-Instanz (27.11.2026, Skript mit dem Kern des Zweigs). Von Hand bleiben die zwei Tabs, die Meldung im Browser und die Karte als Leitung
+- **Historie:** N3c (27.11.2026, Entscheidungsliste E18, E34–E37, Messung M11); ohne E-Mail nicht eintragen (02.12.2026, E69, M14/M15)
 
 </details>
 
@@ -227,13 +229,15 @@ Auf der Startseite steht bei „Braucht deine Aufmerksamkeit“ „3 Personen oh
 6. Startseite: Die Zeile „n Personen ohne gültigen Nachweis“ öffnet die Veranstaltung. Eine Veranstaltung, die erst in mehr als
    42 Tagen beginnt, zeigt keinen Hinweis; eine vergangene ebenfalls nicht.
 7. Die Druckliste enthält die Spalte nicht.
+8. Ein Mitarbeitender ohne E-Mail-Adresse in ChurchTools, der noch nicht in der Nachweis-Gruppe steht: rot **„keine E-Mail –
+   nicht angefordert“** (statt grau „noch nicht angefordert“); er zählt im Hinweis auf der Startseite mit.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/nachweisAmpel.ts`, `shared/anmeldung/nachweisAmpelLage.ts`, `shared/anmeldung/tabelle.ts`, `shared/anmeldung/tabellenFilter.ts`, `shared/anmeldung/nachweisStandAblage.ts`, `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/nachweisHinweis.ts`, `anmeldungen/src/veranstaltungen.ts`, `anmeldungen/src/Startseite.tsx`
 - **Automatisiert:** ja – `nachweisAmpel.test.ts` (Regel, Grenzen, Erzeuger), `nachweisAmpelLage.test.ts` (Lage, 42/43 Tage), `nachweisSpalte.test.ts` (Katalog, Zellen, Sortierung, Filter, Ansichten), `nachweisHinweis.test.ts`, `veranstaltungen.test.ts`, `AnmeldungenReiter.nachweise.test.tsx`, `nachweisAblageFuerLeitung.test.ts`, `Startseite.test.tsx`; im Browser mit der Demo (`?demo=vertrauen`) durchgeklickt. Von Hand bleibt der Weg gegen echtes ChurchTools (Rechte, Stand aus der Ablage)
-- **Historie:** N3d (27.11.2026, Entscheidungsliste E24, E25, E38–E43)
+- **Historie:** N3d (27.11.2026, Entscheidungsliste E24, E25, E38–E43); „keine E-Mail – nicht angefordert“ (02.12.2026, E70)
 
 </details>
 
@@ -350,7 +354,9 @@ eingetragen, niemand wird ausgetragen.
    „Einsicht nehmen“ erledigt, „Erneut einsehen“ auf Gültig bis; im Postfach Aufforderung und Einladung.
 4. Eine der beiden noch einmal suchen: Der Treffer trägt „schon in der Gruppe“, ein Klick zeigt den Stand – nichts wird eingetragen.
 5. „Nicht dabei – neue Person anlegen“: ohne E-Mail hält „Weiter“ an („Bitte die E-Mail-Adresse eintragen.“).
-6. Person ohne E-Mail-Adresse in ChurchTools wählen: roter Hinweis vor dem Absenden.
+6. Person ohne E-Mail-Adresse in ChurchTools wählen: **beide Wege sind weg**, nur der rote Hinweis „… hat in ChurchTools keine
+   E-Mail-Adresse. Ohne E-Mail kann ChurchTools keine Aufforderung schicken. E-Mail erst in ChurchTools ergänzen.“ Zurück
+   und eine andere Person wählen geht.
 7. Neue Arten: der Vorgabetext der Aufforderung enthält „Hast du deinen Nachweis schon einer Vertrauensperson gezeigt, musst
    du nichts tun.“ Bestehende Arten behalten ihren Text.
 
@@ -359,6 +365,6 @@ eingetragen, niemand wird ausgetragen.
 - **Priorität:** hoch
 - **Betrifft:** `anmeldungen/src/nachweisPersonEintragen.ts`, `anmeldungen/src/PersonEintragenFenster.tsx`, `anmeldungen/src/PersonWahl.tsx`, `anmeldungen/src/usePersonWahl.ts`, `anmeldungen/src/VonHandFenster.tsx`, `anmeldungen/src/EinsichtFenster.tsx`, `anmeldungen/src/NachweisSeite.tsx`, `anmeldungen/src/vonHand.ts`, `shared/anmeldung/nachweisAntrag.ts`
 - **Automatisiert:** ja – `nachweisPersonEintragen.test.ts` (Eintragen über `eintragPort`, neue Person, Fehlerzweige schon drin/403/404/429/5xx mit Nachsehen/Unklar, Nachlesen, Einsicht mit Aufgabe, nie austragen), `PersonEintragenFenster.test.tsx` (Knopf, Mail-Satz vorher, beide Wege, schon drin, Einsicht fehlt), `nachweisAntrag.test.ts` (Vorgabetext); echter Lauf in der Test-Instanz (beide Wege)
-- **Historie:** N4 (02.12.2026, Messung M13, Entscheidungsliste E63–E68)
+- **Historie:** N4 (02.12.2026, Messung M13, Entscheidungsliste E63–E68); ohne E-Mail gesperrt (02.12.2026, M14/M15, E69)
 
 </details>

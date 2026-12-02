@@ -106,6 +106,26 @@ describe('nachweisLageBauen – eine Veranstaltung, alle Zustände', () => {
     expect(wer(lage, ALLE, 30)).toBe('fehlt');
     expect(wer(lage, ALLE, 31)).toBe('laeuftAb');
   });
+  it('gelesen ohne E-Mail und nicht im Stand → „keine E-Mail – nicht angefordert“; ungelesen bleibt es „noch nicht“ (E69)', () => {
+    const roh = [
+      ...mitglieder('AAAAAA', [true, true], 10),
+      ...mitglieder('BBBBBB', [true, false], 20),
+    ];
+    const bauen = (p: typeof personen) =>
+      nachweisLageBauen(
+        x,
+        anmeldungenAus(x, mitgliederstandAus(roh, [], FELDER, new Set([35]), p), STICHTAG),
+        ablage({ [ALLE]: { 10: 'offen' } }),
+        HEUTE,
+      );
+    const ohne = new Map([...personen, [20, { ...personen.get(20)!, email: '' }]]);
+    expect(wer(bauen(ohne), ALLE, 20)).toBe('ohneMail');
+    // Steht sie im Stand, zählt der Stand – auch ohne E-Mail.
+    const ohne10 = new Map([...ohne, [10, { ...personen.get(10)!, email: null }]]);
+    expect(wer(bauen(ohne10), ALLE, 10)).toBe('fehlt');
+    // Nicht gelesen (keine Personen-Daten, z. B. Startseite) ist „unbekannt“, nicht „keine“.
+    expect(wer(bauen(new Map()), ALLE, 20)).toBe('nochNicht');
+  });
   it('der Name kommt aus der Ablage (E35); fehlt er dort, ist er `null`', () => {
     expect(lage.arten.get(ALLE)?.name).toBe('Führungszeugnis');
     const ohne = nachweisLageBauen(x, l, ablage({ [ALLE]: {} }), HEUTE);

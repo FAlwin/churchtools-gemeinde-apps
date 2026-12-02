@@ -13,6 +13,7 @@
  * | `abgelaufen`   | Tag < heute – schon jetzt kein gültiger Nachweis                                  | rot    |
  * | `fehlt`        | `offen` oder `rot` im Stand                                                       | rot    |
  * | `nochNicht`    | braucht den Nachweis, steht aber nicht im Stand (noch nicht angefordert)          | grau   |
+ * | `ohneMail`     | wie `nochNicht`, aber die Person hat keine E-Mail – sie wird nicht angefordert (E69) | rot    |
  * | `nichtNoetig`  | braucht ihn laut Veranstaltung nicht (Bedingung trifft nicht zu, wartet)          | –      |
  * | `nichtLesbar`  | der Stand ist für diese Person nicht zu lesen (kein Recht, Lesefehler)            | grau   |
  * | `bedingung`    | die „Nur wenn …“-Frage gibt es nicht mehr – niemand weiß, wer ihn braucht (E29)   | grau   |
@@ -28,6 +29,7 @@ export type AmpelWert =
   | 'abgelaufen'
   | 'fehlt'
   | 'nochNicht'
+  | 'ohneMail'
   | 'nichtNoetig'
   | 'nichtLesbar'
   | 'bedingung';
@@ -50,6 +52,8 @@ export interface AmpelEingabe {
   zaehlt: boolean;
   stand: AmpelStand;
   personId: number;
+  /** Gelesen und ohne E-Mail (`ohneEmail`) – dann trägt sie niemand ein (E69, M14/M15). */
+  ohneEmail?: boolean;
   /** Letzter Tag der Veranstaltung – `null` ohne Termin (dann gilt `heute`). */
   letzterTag: string | null;
   heute: string;
@@ -61,7 +65,7 @@ export function ampelFuer(a: AmpelEingabe): AmpelFall {
   if (!a.zaehlt) return { wert: 'nichtNoetig' };
   if (a.stand.art === 'nichtLesbar') return { wert: 'nichtLesbar' };
   const v = a.stand.personen.get(a.personId);
-  if (v === undefined) return { wert: 'nochNicht' };
+  if (v === undefined) return { wert: a.ohneEmail ? 'ohneMail' : 'nochNicht' };
   if (v === 'offen' || v === 'rot') return { wert: 'fehlt' };
   if (v < a.heute) return { wert: 'abgelaufen', bis: v };
   if (v < (a.letzterTag ?? a.heute)) return { wert: 'laeuftAb', bis: v };
@@ -75,6 +79,7 @@ export const AMPEL_TEXT: Record<AmpelWert, string> = {
   abgelaufen: 'abgelaufen',
   fehlt: 'fehlt',
   nochNicht: 'noch nicht angefordert',
+  ohneMail: 'keine E-Mail – nicht angefordert',
   nichtNoetig: 'nicht nötig',
   nichtLesbar: 'Stand nicht lesbar',
   bedingung: 'Bedingung prüfen',
@@ -97,6 +102,7 @@ export function ampelTon(w: AmpelWert): 'gruen' | 'blau' | 'rot' | 'neutral' | n
       return 'blau';
     case 'fehlt':
     case 'abgelaufen':
+    case 'ohneMail':
       return 'rot';
     case 'nochNicht':
     case 'nichtLesbar':
@@ -113,6 +119,7 @@ export function ampelRang(w: AmpelWert): number {
     [
       'fehlt',
       'abgelaufen',
+      'ohneMail',
       'nochNicht',
       'laeuftAb',
       'bedingung',
@@ -123,10 +130,11 @@ export function ampelRang(w: AmpelWert): number {
   ).indexOf(w);
 }
 
-/** Zählt für den Hinweis „n ohne gültigen Nachweis“: rot, grau (noch nicht angefordert) und blau – nicht „unbekannt“. */
+/** Zählt für den Hinweis „n ohne gültigen Nachweis“: rot (auch ohne E-Mail), grau (noch nicht angefordert) und blau – nicht „unbekannt“. */
 export const OHNE_GUELTIGEN: ReadonlySet<AmpelWert> = new Set<AmpelWert>([
   'fehlt',
   'abgelaufen',
+  'ohneMail',
   'nochNicht',
   'laeuftAb',
 ]);

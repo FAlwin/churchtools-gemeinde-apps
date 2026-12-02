@@ -90,6 +90,10 @@ class FalschesEintragCt {
   schluckt = new Set<number>();
   /** Mitglieder dieser Art sind nicht lesbar (403). */
   verborgen = new Set<number>();
+  /** Personen ohne E-Mail (`GET /persons` liefert `email: ""`, gemessen M15). */
+  ohneMail = new Set<number>();
+  /** Personen, die `GET /persons` nicht liefert (nicht sichtbar). */
+  unsichtbar = new Set<number>();
   angelegt: { gruppe: number; person: number; rolle: number }[] = [];
   gelesen: string[] = [];
   warten: number[] = [];
@@ -129,6 +133,14 @@ class FalschesEintragCt {
         this.gelesen.push(pfad);
         await Promise.resolve();
         if (pfad === '/permissions/global') return this.global as T;
+        if (pfad.startsWith('/persons?'))
+          return [...pfad.matchAll(/ids\[\]=(\d+)/g)]
+            .map((x) => Number(x[1]))
+            .filter((id) => !this.unsichtbar.has(id))
+            .map((id) => ({
+              id,
+              email: this.ohneMail.has(id) ? '' : `p${id}@example.org`,
+            })) as T;
         if (/^\/groups\/\d+\/memberfields$/.test(pfad))
           return [...FELDER.values()].map((field) => ({ type: 'group', field })) as T;
         throw new Error(`unbekannt: ${pfad}`);
@@ -487,6 +499,55 @@ describe('Fehler beim Eintragen – die Zweige einzeln', () => {
     const r = await lauf();
     expect(r.neu.get(FZ)).toEqual([11, 20]);
     expect(ct.angaben().get(FZ)!.eingetragen.get(V1)).toEqual([11, 20]);
+  });
+});
+
+describe('Ohne E-Mail (E69, M14/M15)', () => {
+  beforeEach(() => {
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+  });
+
+  it('gelesen ohne E-Mail: nicht eingetragen, nicht gemerkt, im Ergebnis genannt – die anderen schon', async () => {
+    ct.ohneMail.add(11);
+    const r = await lauf();
+    expect(eingetragen()).toEqual(['61:10', '61:20']);
+    expect(r.ohneEmail).toEqual(new Map([[FZ, [11]]]));
+    expect(ct.angaben().get(FZ)!.eingetragen).toEqual(new Map([[V1, [10, 20]]]));
+  });
+
+  it('hat sie beim nächsten Öffnen eine Adresse, wird sie eingetragen', async () => {
+    ct.ohneMail.add(11);
+    await lauf();
+    ct.ohneMail.clear();
+    ct.angelegt = [];
+    const r = await lauf();
+    expect(eingetragen()).toEqual(['61:11']);
+    expect(r.ohneEmail.size).toBe(0);
+  });
+
+  it('nicht lesbar (fehlt in `GET /persons`) ist „unbekannt“, nicht „keine“: wird eingetragen', async () => {
+    ct.unsichtbar.add(11);
+    const r = await lauf();
+    expect(eingetragen()).toEqual(['61:10', '61:11', '61:20']);
+    expect(r.ohneEmail.size).toBe(0);
+  });
+
+  it('zählt nicht gegen die Obergrenze', async () => {
+    ct.ohneMail.add(10);
+    const r = await lauf({ max: 2 });
+    expect(eingetragen()).toEqual(['61:11', '61:20']);
+    expect(r.abbruch).toBeNull();
+  });
+
+  it('Personen nicht lesbar (503): wirft, bevor jemand eingetragen wird', async () => {
+    const port = ct.port();
+    const holen = port.holen.bind(port);
+    port.holen = async <T>(pfad: string): Promise<T> => {
+      if (pfad.startsWith('/persons?')) throw fehler('voruebergehend');
+      return holen<T>(pfad);
+    };
+    await expect(nachweiseEintragen(port, kontext())).rejects.toThrow();
+    expect(eingetragen()).toEqual([]);
   });
 });
 

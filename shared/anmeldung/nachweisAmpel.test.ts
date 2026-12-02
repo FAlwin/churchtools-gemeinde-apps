@@ -68,6 +68,14 @@ describe('ampelFuer – die Zweige einzeln', () => {
     );
   });
 
+  it('nicht im Stand und gelesen ohne E-Mail → „keine E-Mail – nicht angefordert“ (E69); mit Stand zählt der Stand', () => {
+    expect(wert(eingabe({ art: 'gelesen', personen: new Map() }, { ohneEmail: true }))).toBe(
+      'ohneMail',
+    );
+    expect(wert({ ...mit('offen'), ohneEmail: true })).toBe('fehlt');
+    expect(AMPEL_TEXT.ohneMail).toBe('keine E-Mail – nicht angefordert');
+  });
+
   it('„offen“ und „rot“ im Stand → „fehlt“', () => {
     expect(wert(mit('offen'))).toBe('fehlt');
     expect(wert(mit('rot'))).toBe('fehlt');
@@ -153,6 +161,7 @@ describe('Texte, Farben, Reihenfolge', () => {
     expect(ton('fehlt')).toBe('rot');
     expect(ton('abgelaufen')).toBe('rot');
     expect(ton('nochNicht')).toBe('neutral');
+    expect(ton('ohneMail')).toBe('rot');
     expect(ton('nichtLesbar')).toBe('neutral');
     expect(ton('bedingung')).toBe('neutral');
     expect(ton('nichtNoetig')).toBeNull();
@@ -166,7 +175,13 @@ describe('Texte, Farben, Reihenfolge', () => {
     expect(ampelRang('gueltig')).toBeLessThan(ampelRang('nichtNoetig'));
   });
   it('„ohne gültigen Nachweis“ zählt rot, grau (noch nicht angefordert) und blau – nicht gültig, nicht nötig, nicht „unbekannt“', () => {
-    expect([...OHNE_GUELTIGEN].sort()).toEqual(['abgelaufen', 'fehlt', 'laeuftAb', 'nochNicht']);
+    expect([...OHNE_GUELTIGEN].sort()).toEqual([
+      'abgelaufen',
+      'fehlt',
+      'laeuftAb',
+      'nochNicht',
+      'ohneMail',
+    ]);
   });
 });
 

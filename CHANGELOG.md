@@ -7,6 +7,97 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [Unreleased]
 
+## [2.43.0] – 2026-12-02
+
+### Behoben (Musik-App)
+
+- **Leiste und Liedblatt zeigen nach einer Tonart-Änderung dieselbe Tonart** (#1240). Das Blatt wurde nur neu
+  gezeichnet, wenn sich die Länge eines Textes änderte – eine neue Tonart des Arrangements oder ein Umschreiben von
+  D nach C blieben unsichtbar, bis man „Transponieren“ antippte. Nach dem Umschreiben des Originals im Editor gilt
+  außerdem wieder die Tonart des Arrangements statt einer früheren persönlichen Wahl.
+
+### Geändert (Musik-App)
+
+- **Tonart im Editor umstellen nimmt die Akkorde mit** (#1235): Wer in der Liedinfo die Tonart ändert, wird gefragt
+  „Akkorde nach F transponieren?“. Mit „Transponieren“ stehen alle Akkorde und die Tonart-Zeile sofort in der neuen
+  Tonart (rückgängig machbar), mit „Nur Tonart“ bleibt der Text, wie er ist. Nach dem Speichern zeigt das Liedblatt
+  die Akkorde gleich in der neuen Tonart – beim Original wie bei eigenen Versionen.
+
+### Intern
+
+- Testfall TF-LIB-03: Handtest vom 02.12.2026 (`staging-main-4430e9d`) vermerkt – Escape im Notenblatt-Editor nach „Neues Lied“ verwirft nichts, aus dem Liederheft und aus „Lied verknüpfen“. Repo-`CLAUDE.md`: Regel „Der `ChordEditor` steht nie in oder über einem offenen `Sheet`“.
+
+### Behoben (Musik-App + Dienstplaner)
+
+- „Neues Lied“ › „Notenblatt schreiben/bearbeiten“: Escape im Editor schließt nicht mehr das ganze Fenster samt ungespeichertem Notenblatt-Text (aus „Lied verknüpfen“ wurde dabei bisher auch schon verknüpft). Solange der Editor offen ist, tritt das Fenster „Lied angelegt“ zurück – wie beim Notenblatt im Stammdaten-Fenster.
+
+### Behoben (Musik-App)
+
+- **„Notenblatt bearbeiten“ in den Stammdaten öffnet den Editor wieder sichtbar** (#1231). Er lag unter dem
+  Stammdaten-Fenster, man hing darin fest. Solange der Editor offen ist, tritt das Fenster jetzt zurück; nach
+  „Abbrechen“ ist es mit allen Eingaben wieder da. Scheitert das Laden des Notenblatts, sagt das Fenster es und bietet
+  „Erneut versuchen“ (vorher geschah still nichts).
+- **Eine neue Tonart steht sofort im offenen Ablauf** (#1231). Nach dem Ändern eines Arrangements oder des
+  Notenblatts lädt die App den Ablauf neu – vorher erschien die neue Tonart erst nach Minuten.
+- **Liedleiste oben:** Nummer, Titel, Tonart und Fassung stehen auf einer Grundlinie (#1231).
+
+### Geändert (Musik-App)
+
+- **Lied-Menü › Bearbeiten klarer** (#1231, Entwurf A): neuer Eintrag **„Notenblatt bearbeiten“** (Text des
+  Liedes, das Original); „Im Editor öffnen“ heißt am Original **„Eigene Version anlegen“**, an einer Version
+  **„Version bearbeiten“**; „Stammdaten …“ heißt **„Lied und Arrangements …“** (Name, Tonart, Autor, CCLI).
+
+### Intern
+
+- SongSelect-Doku: nachgesehen, dass ChurchTools nur Liedtext, Akkordblatt (PDF) und ChordPro aus SongSelect holt – keine Lead-/Vocal-Sheets; neuer Aufruf `files/ccli` beschrieben (#1223).
+
+### Geändert (Musik-App)
+
+- Der Kopf des Liedblatts hebt sich deutlicher ab: Titel, eine ruhige Zeile „Autor · Tonart · Takt · Tempo“ und der Ablauf stehen auf einem hellen Band im ChurchTools-Stil. Der Liedtext beginnt genau dort wie bisher – gezeichnete Anmerkungen bleiben an ihrer Stelle (#1221).
+
+### Neu (Musik-App)
+
+- **Einstellungen › Ablauf darstellen:** den Ablauf im Kopf „Dezent“ (ausgeschrieben), als „Kürzel“ (V · C · V · C², C² = zweimal Chorus) oder „Groß“ (dieselben Kürzel größer) – persönlich, auf allen eigenen Geräten. Keine Stufe verschiebt den Liedtext (#1221).
+
+### Geändert (Musik-App)
+
+- Hat ein Lied einen eigenen Ablauf, zeigt das Liedblatt die Teile jetzt standardmäßig wie im Text – ohne die Zeile „Ablauf: …“ und ohne ausgeschriebene Wiederholungen. In **Einstellungen › Eigener Ablauf** wählt jede Person für sich: **Wie im Text**, **Mit Ablaufhinweis** (oben „Ablauf: …“, die Teile bleiben je einmal wie im Text) oder **Wie gesungen** (Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben). Das gilt auf allen eigenen Geräten und für Bildschirm, „Als PDF teilen“ und das PDF des Termins. Anmerkungen, die auf einem umsortierten Blatt gezeichnet wurden, sitzen nur bei „Wie gesungen“ an der richtigen Stelle (#1216).
+
+### Neu (Musik-App)
+
+- Den Ablauf eines Lieds direkt am Liedblatt ändern: **Lied-Menü › Bearbeiten › Ablauf ändern** öffnet dieselben Kärtchen wie im Editor (ziehen, entfernen, Teil hinzufügen, „Wie im Text“) samt Hinweis, dass der Ablauf für alle gilt. Am Original entsteht dabei eine neue Version mit Namen, das Original bleibt unverändert. Nur für alle, die auch den Editor öffnen dürfen. Wie das eigene Blatt den Ablauf zeigt, wählt man im **Lied-Menü unter Anzeige › Ablauf** – wirkt sofort, auch ohne Bearbeiten-Recht (#1216).
+
+### Neu (Musik-App + Dienstplaner)
+
+- Der Ablauf zeigt, wie lange er insgesamt dauert: Unter dem letzten Punkt steht der graue Balken „Ende 11:03“ und darunter z. B. „Dauer 35 Min · mit Vorlauf 1 Std. 5 Min“ – in der Matrix, in der Termin-Ansicht und neu auch in der Musik-App, jeweils auch beim Bearbeiten. Gerechnet wird wie in der Zeile „Ende“ des geteilten PDFs: von „Beginn“ bis „Ende“, weggelassene Punkte zählen nicht.
+- Im Dienstplaner steht die Dauer zusätzlich im Kopf des Termins („· Ende 11:03 Uhr · Dauer 35 Min“) und in der Vollbild-Anzeige („Ablauf zeigen“).
+
+### Intern
+
+- Manuelle Testfälle TF-KOPF-07 (Fenster unter dem Unschärfe-Band, Liedsuche ohne Tastatur, #1203) und TF-CHART-21 (Lieder und Werkzeuge in der Liedleiste getrennt, #1205).
+
+### Behoben (Musik-App)
+
+- **Tempo bei 6/8, 9/8 und 12/8:** Die Tempo-Zahl des Lieds gilt dort als gefühlter Schlag (punktiertes Viertel), so wie CCLI/SongSelect sie angeben. „Gewagte Liebe“ (6/8, 56) klickt in „Auto“ jetzt mit 56 ×/min statt „19 ×/min“, und Klick, Einzählen und Puls sind nicht mehr gesperrt. Wer die Achtel zählt, bekommt 168 ×/min. Alle anderen Taktarten bleiben unverändert; beim Mittippen wird der gespeicherte Wert entsprechend zurückgerechnet.
+- Ist das Tempo zu langsam oder zu schnell zum Klicken, steht im Tempo-Menü jetzt der Hinweis „Zu langsam zum Klicken – andere Zählweise wählen“ statt nur grauer Knöpfe.
+
+### Geändert (Musik-App)
+
+- **Liedblatt am iPad und Rechner: Lieder und Werkzeuge lassen sich auseinanderhalten.** Zwischen der Liedleiste und den Werkzeugen steht jetzt eine senkrechte Trennlinie, und „Aussehen“, „Tempo“ und „Anmerken“ sitzen gemeinsam auf einer leicht abgesetzten Fläche. Die Knöpfe selbst bleiben still. Am Handy ändert sich nichts.
+- **iPad hochkant: mehr Lieder in der Leiste.** In schmalen Fenstern (unter 1100 px) zeigt „Aussehen“ nur „Aa“ und „Notizen von …“ nur „Notizen“; der volle Name steht weiter im Tooltip und für Screenreader. Rechner und iPad quer behalten die vollen Namen.
+
+### Behoben (alle Apps)
+
+- Fenster beginnen am iPad und iPhone in der installierten App immer unterhalb des Unschärfe-Bands unter der Uhr – mit und ohne Tastatur. Bisher rückte ein Fenster bei geöffneter Tastatur (z. B. „Lied verknüpfen“) ganz nach oben, und sein Kopf war verschwommen.
+
+### Geändert (Musik-App)
+
+- Die Liedsuche („Lied verknüpfen“, „Neues Lied“) öffnet am iPad und Handy ohne Tastatur, sodass die ganze Liederliste zu sehen ist; die Tastatur erscheint erst beim Tippen ins Suchfeld. Am Rechner steht der Cursor wie bisher sofort im Feld.
+
+### Intern
+
+- Manuelle Testfälle TF-KOPF-05 (Kopf am iPad unter dem Unschärfe-Band, #1174) und TF-KOPF-06 (leere Datumsfelder unter iOS, #1182).
+
 ## [2.42.1] – 2026-11-27
 
 ### Doku (Protokolle)

@@ -6,7 +6,7 @@ describe('fensterAnsicht', () => {
   it('ChartOverlays sieht nur seine eigenen Namen', () => {
     for (const eigen of ['key', 'capo', 'sec', 'appearance', 'menu'] as const)
       expect(fensterAnsicht(eigen).chartOverlay).toBe(eigen);
-    for (const fremd of ['tempo', 'files', 'stammdaten'] as const)
+    for (const fremd of ['tempo', 'files', 'stammdaten', 'notenblatt', 'ablauf'] as const)
       expect(fensterAnsicht(fremd).chartOverlay).toBeNull();
   });
 
@@ -17,7 +17,16 @@ describe('fensterAnsicht', () => {
   });
 
   it('Lied-Fenster: Menü, Tonart, Kapo, Abschnitte, Dateien, Stammdaten', () => {
-    for (const o of ['menu', 'key', 'capo', 'sec', 'files', 'stammdaten'] as const)
+    for (const o of [
+      'menu',
+      'key',
+      'capo',
+      'sec',
+      'files',
+      'stammdaten',
+      'notenblatt',
+      'ablauf',
+    ] as const)
       expect(fensterAnsicht(o).liedFensterOffen).toBe(true);
     for (const o of ['appearance', 'tempo', null] as const)
       expect(fensterAnsicht(o).liedFensterOffen).toBe(false);

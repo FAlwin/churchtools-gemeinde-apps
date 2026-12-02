@@ -12,10 +12,13 @@
  *   eine PDF wählt“ (Entwurf „Auswahl, Anzeige & Dateien“, abgenommen).
  * - **Version:** die gewählte Fassung › (Arrangements, Versionen, neue Version, löschen)
  * - **Anzeige:** … · „Ablauf ›“ (nur bei eigenem Ablauf; persönlich, wirkt sofort – Unterseite, Alwin 30.11.2026)
- * - **Bearbeiten:** „Ablauf ändern“ (#1216, Fenster `AblaufFenster`) · „Im Editor öffnen“ · „Dateien verwalten“ · „Stammdaten …“,
- *   alle direkt (seit 30.10.2026; vorher lagen
- *   Dateien und Stammdaten auf einer Unterseite) – nur mit Bearbeitungsrecht. Zuerst stand
- *   der Editor unter „Lied › Teilen, Bearbeiten …“; Alwin fand ihn dort nicht (29.10.2026, am iPhone).
+ * - **Bearbeiten:** „Ablauf ändern“ (#1216, Fenster `AblaufFenster`) · „Notenblatt bearbeiten“ · „Eigene Version anlegen“
+ *   (bzw. „Version bearbeiten“) · „Dateien verwalten“ · „Lied und Arrangements …“, alle direkt (seit 30.10.2026; vorher
+ *   lagen Dateien und Stammdaten auf einer Unterseite) – nur mit Bearbeitungsrecht. Zuerst stand der Editor unter
+ *   „Lied › Teilen, Bearbeiten …“; Alwin fand ihn dort nicht (29.10.2026, am iPhone). **Seit #1231 (Alwin, 02.12.2026,
+ *   Entwurf A):** Der Text des Liedes (das Original) hat einen eigenen Eintrag – vorher ging es nur über „Stammdaten …“
+ *   › „Notenblatt bearbeiten“, und „Im Editor öffnen – als neue Version“ sah aus wie der Weg dorthin, legte aber eine
+ *   eigene Fassung an. „Stammdaten …“ heißt jetzt „Lied und Arrangements …“ mit Untertitel (Name, Tonart, Autor, CCLI).
  * - **Teilen:** „Als PDF teilen“
  *
  * Eine Unterseite, auf der nur EIN Punkt stünde, entfällt – der Punkt steht dann direkt in der Übersicht.
@@ -77,6 +80,8 @@ interface SongMenuProps {
   onOpenAblauf: () => void;
   /** Stammdaten des Liedes ändern (#322, Schritt 11) – nur für Berechtigte. */
   onEditSong: () => void;
+  /** Das ORIGINAL-Notenblatt des gezeigten Arrangements bearbeiten (#1231) – nur für Berechtigte. */
+  onEditNotenblatt: () => void;
   onNewVersion: () => void;
   onDeleteVersion: () => void;
   onChange: (patch: Partial<SongSettings>) => void;
@@ -151,6 +156,7 @@ export function SongMenu({
   onOpenFiles,
   onOpenAblauf,
   onEditSong,
+  onEditNotenblatt,
   onNewVersion,
   onDeleteVersion,
   onChange,
@@ -223,13 +229,14 @@ export function SongMenu({
     </Zeile>
   );
   /* Stammdaten (#322, Schritt 11) – neben den Dateien, weil beides das LIED pflegt und nicht die Anzeige. Wer hier
-     merkt, dass der Autor fehlt, soll ihn hier ergänzen können. */
+     merkt, dass der Autor fehlt, soll ihn hier ergänzen können. Seit #1231 „Lied und Arrangements …“ mit Untertitel:
+     „Stammdaten“ sagte nicht, dass hier auch die Tonart steht. */
   const stammdaten = (
     <Zeile
       onClick={pick(onEditSong)}
       rechts={<Icon name="info" size={16} className={styles.symbol} />}
     >
-      Stammdaten …
+      Lied und Arrangements …<span className={styles.unterzeile}>Name, Tonart, Autor, CCLI</span>
     </Zeile>
   );
   const teilen = (
@@ -481,14 +488,31 @@ export function SongMenu({
               Ablauf ändern
             </Zeile>
           )}
+          {/* Der Text des Liedes – das Original des gezeigten Arrangements (#1231). Derselbe Baustein wie im
+              Stammdaten-Fenster (`OriginalNotenblatt`). */}
           {mitBearbeiten && (
             <Zeile
-              onClick={pick(onEditCurrent)}
-              rechts={<Wert>{isOriginal ? 'als neue Version' : currentVersion.name}</Wert>}
+              onClick={pick(onEditNotenblatt)}
+              rechts={<Icon name="pencil" size={16} className={styles.symbol} />}
             >
-              Im Editor öffnen
+              Notenblatt bearbeiten
+              <span className={styles.unterzeile}>Text des Liedes</span>
             </Zeile>
           )}
+          {/* Die eigene Fassung: am Original eine neue anlegen, an einer Version diese bearbeiten. */}
+          {mitBearbeiten &&
+            (isOriginal ? (
+              <Zeile
+                onClick={pick(onEditCurrent)}
+                rechts={<Icon name="plus" size={16} className={styles.symbol} />}
+              >
+                Eigene Version anlegen
+              </Zeile>
+            ) : (
+              <Zeile onClick={pick(onEditCurrent)} rechts={<Wert>{currentVersion.name}</Wert>}>
+                Version bearbeiten
+              </Zeile>
+            ))}
           {dateien}
           {stammdaten}
         </Gruppe>

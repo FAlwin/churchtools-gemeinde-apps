@@ -50,7 +50,7 @@ test('Lied-Menü → Dateien / Stammdaten: „‹“ führt zurück ins Lied-Men
   await dateien.getByRole('button', { name: 'Zurück', exact: true }).click();
   await expect(page.getByText('Dateien verwalten', { exact: true })).toBeVisible();
 
-  await page.getByText('Stammdaten …', { exact: true }).click();
+  await page.getByRole('button', { name: /^Lied und Arrangements …/ }).click();
   await expect(page.getByRole('button', { name: 'Zurück', exact: true })).toBeVisible({
     timeout: 20_000,
   });

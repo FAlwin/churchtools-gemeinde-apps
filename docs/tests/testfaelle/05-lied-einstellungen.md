@@ -646,7 +646,8 @@ zu bearbeiten; Handy hochkant und iPad. Ein zweites Konto ohne dieses Recht.
 **Das muss passieren:** Das gewählte Lied in der Leiste noch einmal antippen → ein Fenster **in der Mitte**, egal
 welches Lied gewählt ist (vorher klappte es unter dem Lied auf und wanderte mit). Oben der Liedtitel, darunter die
 Gruppen **Tonart** (Transponieren · „Kapo · Abschnitte ›“), **Anzeige** (Akkorde & Text · Nur Text · „Datei“),
-**Version** (die gewählte Fassung ›), **Bearbeiten** („Im Editor öffnen“ · „Dateien verwalten“ · „Stammdaten …“) und
+**Version** (die gewählte Fassung ›), **Bearbeiten** („Ablauf ändern“ · „Notenblatt bearbeiten“ · „Eigene Version anlegen“ ·
+„Dateien verwalten“ · „Lied und Arrangements …“, seit #1231) und
 **Teilen** („Als PDF teilen“).
 
 1. „Kapo · Abschnitte ›“ → Unterseite mit „‹“ vor dem Titel; **‹** führt zurück, das Fenster bleibt offen.
@@ -656,12 +657,14 @@ Gruppen **Tonart** (Transponieren · „Kapo · Abschnitte ›“), **Anzeige** 
 4. „Datei“ → das PDF wählen (bei mehreren Dateien über „Datei ›“) → das PDF wird gezeigt; in der Übersicht steht sein
    Name rechts in Blau.
 5. Beim PDF: Unter **Tonart** steht nur **Kapo** (direkt, ohne Unterseite), die Gruppe **Version** fehlt, unter
-   **Bearbeiten** stehen „Dateien verwalten“ und „Stammdaten …“ direkt (kein Editor).
-6. **Im Editor öffnen** → der Editor öffnet; rechts daneben stand beim Original „als neue Version“, bei einer
-   benannten Version ihr Name.
+   **Bearbeiten** stehen „Dateien verwalten“ und „Lied und Arrangements …“ direkt (kein Editor).
+6. Beim Original: **Eigene Version anlegen** → der Editor öffnet für eine neue Fassung. Bei einer benannten Version
+   heißt der Eintrag **Version bearbeiten**, rechts ihr Name. **Notenblatt bearbeiten** (Untertitel „Text des
+   Liedes“) öffnet immer das **Original** des gezeigten Arrangements – auch wenn gerade eine eigene Version gezeigt wird
+   (#1231). „Lied und Arrangements …“ trägt den Untertitel „Name, Tonart, Autor, CCLI“.
 7. **Ohne** Bearbeitungsrecht: keine Gruppe **Bearbeiten**, „Als PDF teilen“ bleibt.
 8. Daneben tippen und X schließen, ohne etwas zu ändern. Unten steht kein „Schließen“ (seit 02.11.2026).
-9. Aus dem Lied-Menü **Transponieren**, **Kapo**, **Abschnitte**, **Dateien verwalten** und **Stammdaten …** öffnen:
+9. Aus dem Lied-Menü **Transponieren**, **Kapo**, **Abschnitte**, **Dateien verwalten** und **Lied und Arrangements …** öffnen:
    Jedes Fenster hat „‹“ vor dem Titel → zurück ins Lied-Menü; das X schließt ganz. In „Stammdaten“ ein Arrangement
    öffnen → „‹“ und „Abbrechen“ führen zurück zu den Stammdaten, das X schließt beide. In „Dateien verwalten“ beim
    Stift einer Version steht unter dem Feld „Datei in ChurchTools: …“ mit dem künftigen Dateinamen.
@@ -671,7 +674,8 @@ Gruppen **Tonart** (Transponieren · „Kapo · Abschnitte ›“), **Anzeige** 
 
 - **Priorität:** normal
 - **Betrifft:** `client/src/components/SongMenu.tsx`, `client/src/components/SongMenu.module.scss`, `ui/fenster/Sheet.tsx`, `client/src/components/ChartOverlays.tsx`, `client/src/components/EditSongSheet.tsx`, `client/src/components/ArrangementSheet.tsx`, `client/src/components/DateiUmbenennenFenster.tsx`, `client/src/pages/ChordChart.tsx`, `client/src/pages/AllSongs.tsx`
-- **Automatisiert:** weitgehend – `SongMenu.test.tsx` (Gruppen der Übersicht, „Im Editor öffnen“ samt Wert,
+- **Automatisiert:** weitgehend – `SongMenu.test.tsx` (Gruppen der Übersicht, „Notenblatt bearbeiten“, „Eigene Version
+  anlegen“/„Version bearbeiten“ samt Wert,
   Unterseite hin und zurück ohne Schließen, Unterseite mit einem Punkt entfällt, Dokument-Wert, jede Auswahl schließt, Arrangement/Version/Dateien auf ihren
   Unterseiten), `SongMenu.order.test.tsx` (erst schließen, dann handeln), `ui/fenster/Sheet.test.tsx` („‹“),
   `e2e/chart-arrangement-wechsel.spec.ts` (Arrangement über Version ›), `ChartOverlays.zurueck.test.tsx`,
@@ -679,7 +683,8 @@ Gruppen **Tonart** (Transponieren · „Kapo · Abschnitte ›“), **Anzeige** 
   Hand bleibt** der Blick am echten Gerät.
 - **Historie:** Alwin am iPhone 29.10.2026 („an verschiedenen Positionen runterklappt … Untermenüs“); entschieden
   Variante 1 (Fenster) mit der Aufteilung aus Variante 2; Gruppe „Bearbeiten“ nach dem ersten Blick am iPhone (Editor
-  unter „Lied ›“ nicht gefunden), das Wort „Version“ bleibt
+  unter „Lied ›“ nicht gefunden), das Wort „Version“ bleibt; #1231 (Alwin 02.12.2026, Entwurf A): eigener Eintrag
+  „Notenblatt bearbeiten“, „Stammdaten …“ → „Lied und Arrangements …“
 
 </details>
 

@@ -37,6 +37,7 @@ function zeige(overlay: ChartOverlay) {
       onOpenFiles={vi.fn()}
       onOpenAblauf={vi.fn()}
       onEditSong={vi.fn()}
+      onEditNotenblatt={vi.fn()}
       onNewVersion={vi.fn()}
       onDeleteVersion={vi.fn()}
     />,

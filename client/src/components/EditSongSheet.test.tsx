@@ -75,11 +75,13 @@ vi.mock('@ui/lied/editor/ChordEditor', () => ({
     initialText: string;
     mitVersionsname?: boolean;
     onSave: (t: string, n: string) => void;
+    onClose: () => void;
   }) => (
     <div>
       <div data-testid="editor-text">{p.initialText}</div>
       <div data-testid="editor-versionsname">{String(p.mitVersionsname)}</div>
       <button onClick={() => p.onSave('{title: Treu}\n[D]Geaendert', '')}>Editor speichern</button>
+      <button onClick={p.onClose}>Editor schließen</button>
     </div>
   ),
 }));
@@ -276,6 +278,53 @@ describe('EditSongSheet – „Notenblatt bearbeiten" (04.09.2026)', () => {
     expect(notenblattSpeichern).toHaveBeenCalledWith('{title: Treu}\n[D]Geaendert');
     await waitFor(() => expect(screen.queryByTestId('editor-text')).toBeNull());
     expect(onSaved).toHaveBeenCalledWith(expect.stringContaining('Notenblatt von „Treu"'));
+  });
+
+  /**
+   * **Das Stammdaten-Fenster tritt zurück, solange der Editor offen ist** (#1231, Alwin 02.12.2026: „hängt im
+   * Stammdaten-Fenster fest“). Das Fenster liegt in der Fenster-Ebene (2600), der Editor im Inhalt – jsdom sieht keine
+   * Ebenen, deshalb wird geprüft, dass das Fenster WEG ist (mit dem Fehler war es weiter da, der Editor darunter).
+   * Gegenprobe: `{!editorOffen && …}` um das `Sheet` entfernt → dieser Test rot.
+   */
+  it('während der Editor offen ist, steht kein Stammdaten-Fenster mehr darüber', async () => {
+    zeige();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt bearbeiten' }));
+
+    await screen.findByTestId('editor-text');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lied löschen …' })).toBeNull();
+  });
+
+  it('nach dem Schließen des Editors ist das Fenster wieder da – mit den Eingaben von vorher', async () => {
+    zeige();
+    fireEvent.change(screen.getByPlaceholderText('Titel des Liedes'), {
+      target: { value: 'Treu (neu)' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt bearbeiten' }));
+    // Das Gerüst bekommt den eingetippten Namen, nicht den gespeicherten.
+    await screen.findByTestId('editor-text');
+    expect(notenblattText).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Treu (neu)' }),
+      null,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editor schließen' }));
+
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByPlaceholderText<HTMLInputElement>('Titel des Liedes').value).toBe(
+      'Treu (neu)',
+    );
+  });
+
+  it('scheitert das Laden, sagt es das und bietet einen zweiten Versuch – statt still nichts zu tun', async () => {
+    notenblattText.mockRejectedValueOnce(new Error('Netz weg'));
+    zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt bearbeiten' }));
+
+    expect(await screen.findByText('Das Notenblatt konnte nicht geladen werden.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Erneut versuchen/ }));
+    expect(await screen.findByTestId('editor-text')).toBeTruthy();
   });
 
   it('nichts öffnet sich von selbst – der Editor ist ein Angebot', () => {

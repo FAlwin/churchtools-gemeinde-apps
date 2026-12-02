@@ -90,6 +90,16 @@
   white-space: nowrap;
 }
 
+.unterzeile {
+  // Was hinter einem Eintrag steckt, wenn sein Name es nicht allein sagt (#1231: „Lied und Arrangements …“).
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .wert {
   flex-shrink: 0;
   font-size: 13px;

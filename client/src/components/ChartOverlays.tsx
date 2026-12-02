@@ -50,6 +50,7 @@ interface ChartOverlaysProps {
   onOpenAblauf: () => void;
   /** Stammdaten des Liedes ändern (#322, Schritt 11). */
   onEditSong: () => void;
+  onEditNotenblatt: () => void;
   onNewVersion: () => void;
   onDeleteVersion: () => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
@@ -79,6 +80,7 @@ export function ChartOverlays({
   onOpenFiles,
   onOpenAblauf,
   onEditSong,
+  onEditNotenblatt,
   onNewVersion,
   onDeleteVersion,
   ohneSpalten = false,
@@ -127,6 +129,7 @@ export function ChartOverlays({
         onOpenFiles={onOpenFiles}
         onOpenAblauf={onOpenAblauf}
         onEditSong={onEditSong}
+        onEditNotenblatt={onEditNotenblatt}
         onNewVersion={onNewVersion}
         onDeleteVersion={onDeleteVersion}
         onChange={onSetting}

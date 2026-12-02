@@ -37,9 +37,7 @@ import {
 import { SongFields } from '@ui/lied/SongFields';
 import { ArrangementListe } from './ArrangementListe';
 import { ArrangementSheet } from './ArrangementSheet';
-import { ChordEditor } from '@ui/lied/editor/ChordEditor';
-import { useNotenblatt } from '@ui/lied/useNotenblatt';
-import { useLiedinfoQuelle } from '@ui/lied/useLiedinfoQuelle';
+import { OriginalNotenblatt } from './OriginalNotenblatt';
 // Die Feld-Stile direkt aus dem Modul: Ein Re-Export über die Komponente bricht Fast Refresh.
 import {
   useArrangementAendern,
@@ -136,14 +134,15 @@ export function EditSongSheet({
   const [arrLoeschFrage, setArrLoeschFrage] = useState<ArrangementAnsicht | null>(null);
 
   /**
-   * **Notenblatt bearbeiten** – derselbe Weg wie nach dem Anlegen (`useNotenblatt`). Ob es schon ein
-   * Blatt gibt, weiß dieses Blatt nicht; der Hook sieht nach und liefert sonst das Gerüst.
+   * **Notenblatt bearbeiten** – derselbe Baustein wie im Lied-Menü (`OriginalNotenblatt`, #1231). Ob es schon ein
+   * Blatt gibt, weiß dieses Fenster nicht; der Baustein sieht nach und liefert sonst das Gerüst.
+   *
+   * **Solange der Editor offen ist, tritt dieses Fenster zurück** (Alwin, 02.12.2026: „hängt im Stammdaten-Fenster
+   * fest“). Das Fenster liegt seit dem 20.11.2026 in der Fenster-Ebene (`FensterEbene`, 2600), der Editor im Inhalt
+   * (120) – er öffnete sich UNTER dem Fenster, unsichtbar. Und Escape hätte das Fenster samt Editor geschlossen. Das
+   * Formular bleibt dabei erhalten: Nur das `Sheet` verschwindet, nicht diese Komponente.
    */
-  const notenblatt = useNotenblatt({ songId, arrangementId });
-  const [editor, setEditor] = useState<{ text: string } | null>(null);
-  // Liedinfo im Editor (L4): Wer dieses Blatt öffnen darf, darf die Stammdaten ändern.
-  const liedinfo = useLiedinfoQuelle(editor ? songId : null, arrangementId, true);
-  const [editorLaedt, setEditorLaedt] = useState(false);
+  const [editorOffen, setEditorOffen] = useState(false);
 
   const ist = stammdaten.data ?? null;
 
@@ -157,23 +156,6 @@ export function EditSongSheet({
   useEffect(() => {
     if (ist && arrangements.data && !isTourDone(TOUR_LIED_STAMMDATEN)) setTour(true);
   }, [ist, arrangements.data]);
-
-  const editorOeffnen = async (): Promise<void> => {
-    setEditorLaedt(true);
-    try {
-      const text = await notenblatt.text(
-        {
-          title: formular.name.trim() || ist?.name || songName || '',
-          key: tonart,
-          ccli: formular.ccli,
-        },
-        null,
-      );
-      setEditor({ text });
-    } finally {
-      setEditorLaedt(false);
-    }
-  };
 
   /**
    * Das Formular **einmal** aus den geladenen Daten füllen – nicht bei jedem Render.
@@ -274,107 +256,97 @@ export function EditSongSheet({
       {/* „Schließen", nicht „Abbrechen": Es gibt nichts abzubrechen – Gespeichertes ist gespeichert.
           Und über dem Blatt kann die Lösch-Rückfrage liegen, die selbst ein „Abbrechen" hat; zwei
           gleich beschriftete Knöpfe übereinander wären eine Frage zu viel. */}
-      <Sheet
-        title={ist?.name ?? songName ?? 'Lied ändern'}
-        onClose={onClose}
-        zurueck={zurueck}
-        cancelLabel="Schließen"
-        knoepfe={
-          // Speichern nur, wo das Formular steht – also nicht beim Laden, Fehler oder ohne Kategorie (F3, #726).
-          !stammdaten.isError && ist && ist.categoryId !== null ? (
-            <FensterKnopf disabled={!bereit} onClick={() => void speichern()}>
-              {aendern.isPending ? 'Wird gespeichert …' : 'Speichern'}
-            </FensterKnopf>
-          ) : null
-        }
-      >
-        {fehler && <div className={styles.err}>{fehler}</div>}
+      {!editorOffen && (
+        <Sheet
+          title={ist?.name ?? songName ?? 'Lied ändern'}
+          onClose={onClose}
+          zurueck={zurueck}
+          cancelLabel="Schließen"
+          knoepfe={
+            // Speichern nur, wo das Formular steht – also nicht beim Laden, Fehler oder ohne Kategorie (F3, #726).
+            !stammdaten.isError && ist && ist.categoryId !== null ? (
+              <FensterKnopf disabled={!bereit} onClick={() => void speichern()}>
+                {aendern.isPending ? 'Wird gespeichert …' : 'Speichern'}
+              </FensterKnopf>
+            ) : null
+          }
+        >
+          {fehler && <div className={styles.err}>{fehler}</div>}
 
-        {stammdaten.isError ? (
-          <CenterMessage
-            icon="warnung"
-            text="Die Stammdaten konnten nicht geladen werden."
-            onRetry={() => void stammdaten.refetch()}
-          />
-        ) : !ist ? (
-          <CenterMessage loading text="Stammdaten werden geladen…" />
-        ) : ist.categoryId === null ? (
-          /* Ohne Kategorie nimmt ChurchTools kein `PUT` an (Pflichtfeld, gemessen). Dann ist ein
-             ehrlicher Satz besser als ein Formular, dessen Speichern sicher scheitert. */
-          <div className={styles.hint}>
-            Dieses Lied hat in ChurchTools keine Kategorie. Ohne sie lässt es sich hier nicht ändern
-            – bitte die Kategorie zuerst in ChurchTools setzen.
-          </div>
-        ) : (
-          <div>
-            <SongFields
-              formular={formular}
-              onFeld={(f, wert) => setFormular((alt) => ({ ...alt, [f]: wert }))}
-              onKategorie={(id) => setFormular((f) => ({ ...f, categoryId: id }))}
-              kategorien={kategorieListe}
-              warnung={warnung}
+          {stammdaten.isError ? (
+            <CenterMessage
+              icon="warnung"
+              text="Die Stammdaten konnten nicht geladen werden."
+              onRetry={() => void stammdaten.refetch()}
             />
-
-            {/* Die Arrangements des Liedes (#396) – zwischen Stammdaten und Notenblatt, weil sie
-                zum Lied gehören, aber nicht zu seinen Stammdaten. */}
-            {arrangements.data && arrangements.data.length > 0 && (
-              <ArrangementListe
-                arrangements={arrangements.data}
-                onOeffnen={(arr) => {
-                  setArrFehler(null);
-                  setArrOffen(arr);
-                }}
-                onNeu={() => {
-                  setArrFehler(null);
-                  setArrOffen('neu');
-                }}
+          ) : !ist ? (
+            <CenterMessage loading text="Stammdaten werden geladen…" />
+          ) : ist.categoryId === null ? (
+            /* Ohne Kategorie nimmt ChurchTools kein `PUT` an (Pflichtfeld, gemessen). Dann ist ein
+             ehrlicher Satz besser als ein Formular, dessen Speichern sicher scheitert. */
+            <div className={styles.hint}>
+              Dieses Lied hat in ChurchTools keine Kategorie. Ohne sie lässt es sich hier nicht
+              ändern – bitte die Kategorie zuerst in ChurchTools setzen.
+            </div>
+          ) : (
+            <div>
+              <SongFields
+                formular={formular}
+                onFeld={(f, wert) => setFormular((alt) => ({ ...alt, [f]: wert }))}
+                onKategorie={(id) => setFormular((f) => ({ ...f, categoryId: id }))}
+                kategorien={kategorieListe}
+                warnung={warnung}
               />
-            )}
 
-            {/* Der Weg zum Text – ohne Umweg über Öffnen → Neue Version (04.09.2026). Schreibt das
+              {/* Die Arrangements des Liedes (#396) – zwischen Stammdaten und Notenblatt, weil sie
+                zum Lied gehören, aber nicht zu seinen Stammdaten. */}
+              {arrangements.data && arrangements.data.length > 0 && (
+                <ArrangementListe
+                  arrangements={arrangements.data}
+                  onOeffnen={(arr) => {
+                    setArrFehler(null);
+                    setArrOffen(arr);
+                  }}
+                  onNeu={() => {
+                    setArrFehler(null);
+                    setArrOffen('neu');
+                  }}
+                />
+              )}
+
+              {/* Der Weg zum Text – ohne Umweg über Öffnen → Neue Version (04.09.2026). Schreibt das
                 ORIGINAL des Arrangements; die eigenen Fassungen bleiben. */}
-            <button
-              className={styles.secondaryWide}
-              data-tour="notenblatt-bearbeiten"
-              disabled={editorLaedt}
-              onClick={() => void editorOeffnen()}
-            >
-              {editorLaedt ? 'Notenblatt wird geladen …' : 'Notenblatt bearbeiten'}
-            </button>
+              <button
+                className={styles.secondaryWide}
+                data-tour="notenblatt-bearbeiten"
+                onClick={() => setEditorOffen(true)}
+              >
+                Notenblatt bearbeiten
+              </button>
 
-            {/* Löschen steht unten und getrennt: Es ist der seltene, folgenreiche Weg. */}
-            <button
-              className={styles.dangerWide}
-              disabled={loeschen.isPending}
-              onClick={() => setLoeschFrage(true)}
-            >
-              <Icon name="trash" size={16} stroke={2} />
-              {loeschen.isPending ? ' Wird gelöscht …' : ' Lied löschen …'}
-            </button>
-          </div>
-        )}
-      </Sheet>
+              {/* Löschen steht unten und getrennt: Es ist der seltene, folgenreiche Weg. */}
+              <button
+                className={styles.dangerWide}
+                disabled={loeschen.isPending}
+                onClick={() => setLoeschFrage(true)}
+              >
+                <Icon name="trash" size={16} stroke={2} />
+                {loeschen.isPending ? ' Wird gelöscht …' : ' Lied löschen …'}
+              </button>
+            </div>
+          )}
+        </Sheet>
+      )}
 
-      {editor && (
-        <ChordEditor
-          songTitle={ist?.name ?? songName ?? ''}
-          initialText={editor.text}
-          initialName=""
-          isNew
-          mitVersionsname={false}
-          liedinfo={liedinfo}
-          saving={notenblatt.laeuft}
-          error={notenblatt.fehler}
-          onSave={(text) => {
-            void notenblatt.speichern(text).then((ok) => {
-              if (!ok) return;
-              setEditor(null);
-              onSaved?.(
-                `Das Notenblatt von „${ist?.name ?? songName ?? 'diesem Lied'}" wurde gespeichert.`,
-              );
-            });
-          }}
-          onClose={() => setEditor(null)}
+      {editorOffen && (
+        <OriginalNotenblatt
+          songId={songId}
+          arrangementId={arrangementId}
+          titel={formular.name.trim() || ist?.name || songName || ''}
+          tonart={tonart}
+          ccli={formular.ccli}
+          onSaved={onSaved}
+          onClose={() => setEditorOffen(false)}
         />
       )}
 

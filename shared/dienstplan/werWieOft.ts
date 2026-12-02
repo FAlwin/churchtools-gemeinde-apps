@@ -4,7 +4,7 @@
  *
  * Gezählt wird jede Einteilung (zugesagt oder angefragt), Personen nach ID, Gäste nach Namen. Plätze mit
  * „Namen verbergen“ fehlen (man weiß nicht, wer es ist). Die Monatsauslastung aus ChurchTools
- * (`possiblepersons`) kommt erst mit E4 – sie kostet je Termin 2,6 s und 508 KB (gemessen 07.10.2026).
+ * (`candidates`) kommt erst mit E4 – sie kostet je Termin 2,6 s und 508 KB (gemessen 07.10.2026).
  */
 import { gruppenName, type Plan, type PlanGruppe, type PlanSpalte } from './plan';
 

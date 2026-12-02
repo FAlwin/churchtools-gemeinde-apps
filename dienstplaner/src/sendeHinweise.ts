@@ -1,6 +1,6 @@
 /**
  * **Hinweise vor dem Senden** (E4-4-2, Alwin 15.10.: „Ja, prüfen“): Ist die Person an dem Tag abwesend oder schon
- * eingeteilt? Aus „Wer kann?“ (`possiblepersons`) mit derselben Regel wie im Fach (`kandidatHinweis`) – nicht
+ * eingeteilt? Aus „Wer kann?“ (`candidates`) mit derselben Regel wie im Fach (`kandidatHinweis`) – nicht
  * nachgebaut. Höchstens 4 Abfragen gleichzeitig (Bauplan E4, `mapLimit`); „Wer kann?“ merkt sich Antworten zwei Minuten.
  *
  * Scheitert eine Abfrage, steht dort `ungeprueft` (das Fach sagt „nicht geprüft“) – senden geht trotzdem,

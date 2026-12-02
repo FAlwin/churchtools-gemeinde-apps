@@ -23,6 +23,7 @@ import {
   sichtbereich,
 } from '@shared/organigramm/sichtbereich';
 import { hinweiseAus } from '@shared/organigramm/hinweise';
+import { findbarePersonen, sucheImBaum } from '@shared/organigramm/suche';
 import type { Mitglied } from '@shared/organigramm/mitglieder';
 import { rollenZurWahl, type PersonenWahl } from '@shared/organigramm/personen';
 import { ladeStart, type Start } from './start';
@@ -135,6 +136,10 @@ export function App() {
   const [pdfOffen, setPdfOffen] = useState(false);
   // Die Lupe „Person suchen“ im Reiter Personen (R7/E11): neben den Reitern; die App hält den Zustand, `Personen` filtert.
   const [personenSuche, setPersonenSuche] = useState({ offen: false, begriff: '' });
+  // Die Lupe im Reiter Organigramm (O10-1): sucht Gruppen und Personen in allen Ansichten. `sucheWahl` ist das Auf-/Zuklappen
+  // WÄHREND der Suche – getrennt von `offenWahl`, damit nach ✕/Esc wieder gilt, was vorher aufgeklappt war.
+  const [baumSuche, setBaumSuche] = useState({ offen: false, begriff: '' });
+  const [sucheWahl, setSucheWahl] = useState<Set<string> | null>(null);
   // Gruppenwechsel der Kinder (O9-2): die Einrichtung aus dem Speicher; `null`, solange sie nicht gelesen ist. Ohne sie –
   // nicht eingerichtet, nicht lesbar oder gerade nicht erreichbar – gibt es den Reiter „Kinder & Jugend“ nur für
   // „Berechtigungen verwalten“ (O9-5c), und dort sagt er genau, welcher der Fälle es ist. Nichts geht dabei verloren.
@@ -289,22 +294,55 @@ export function App() {
   // danach: Ein zweiter Klick (damals Doppelklick auf ein Typ-Schildchen) kam sonst vor dem Effekt, und die Spitze blieb
   // (Test-Instanz 26.10.2026). React zeichnet dann gleich noch einmal, ohne das Bild mit der ungültigen Spitze zu zeigen.
   if (spitze !== null && !knotenAmPfad(sichtBaum, spitze)) setSpitze(null);
+  // Lesbare Mitglieder und Anfragen – Grundlage für Personen, Hinweise und das Personenfenster.
+  const lesbar = useMemo(() => {
+    const m = new Map<number, Mitglied[]>();
+    const a = new Map<number, Mitglied[]>();
+    for (const [id, s] of mitglieder?.je ?? []) {
+      if (s.art !== 'sichtbar') continue;
+      m.set(id, s.mitglieder);
+      a.set(id, s.angefragt);
+    }
+    return { mitglieder: m, angefragt: a };
+  }, [mitglieder]);
   const offen = useMemo(() => offenWahl ?? anfangsOffen(sichtBaum), [offenWahl, sichtBaum]);
-  // Die Spitze der Diagramme ist die Gemeinde – ohne Namen aus ChurchTools heißt sie so.
+  // Die Gemeinde heißt ohne Namen aus ChurchTools so; die Spitze der Diagramme ist sie.
   const gemeindeName = start?.gemeinde ?? 'Gemeinde';
-  const sicht = useMemo(
-    () => sichtbarerBaum(sichtBaum, gemeindeName, spitze, offen),
-    [sichtBaum, gemeindeName, spitze, offen],
+  // Die Suche (O10-1): Treffer und ihr Weg, innerhalb des gewählten Bereichs. Sie hat ihren EIGENEN Baum – `sichtBaum` und
+  // damit der Spitzen-Check oben, „Hier anfangen“, PDF und Präsentation bleiben unberührt.
+  const lesbareNamen = useMemo(
+    () =>
+      start
+        ? findbarePersonen(
+            lesbar.mitglieder,
+            start.rollen,
+            grenze,
+            (id) => mitglieder?.personen.get(id)?.name ?? '',
+          )
+        : () => [],
+    [start, lesbar, grenze, mitglieder],
   );
+  const suche = useMemo(
+    () => sucheImBaum(sichtBaum, spitze, baumSuche.begriff, lesbareNamen),
+    [sichtBaum, spitze, baumSuche.begriff, lesbareNamen],
+  );
+  const zeigtBaum = suche?.baum ?? sichtBaum;
+  const offenZeigen = suche ? (sucheWahl ?? suche.offen) : offen;
+  const sicht = useMemo(
+    () => sichtbarerBaum(zeigtBaum, gemeindeName, spitze, offenZeigen),
+    [zeigtBaum, gemeindeName, spitze, offenZeigen],
+  );
+  const klappen = suche ? setSucheWahl : setOffenWahl;
   const umklappen = (schluessel: string) => {
-    const neu = new Set(offen);
+    const neu = new Set(offenZeigen);
     if (neu.has(schluessel)) neu.delete(schluessel);
     else neu.add(schluessel);
-    setOffenWahl(neu);
+    klappen(neu);
   };
   // Eine neue Spitze steht offen da – sonst sähe man nach der Wahl nur ein Kästchen.
   const spitzeSetzen = (pfad: string | null) => {
     setSpitze(pfad);
+    setSucheWahl(null);
     if (pfad !== null && !offen.has(pfad)) setOffenWahl(new Set([...offen, pfad]));
   };
   const ansichtWaehlen = (a: BaumAnsicht) => {
@@ -343,17 +381,6 @@ export function App() {
         ? ansichtAusAdresse(hash, reiter)
         : 'organigramm';
 
-  // Lesbare Mitglieder und Anfragen – Grundlage für Personen, Hinweise und das Personenfenster.
-  const lesbar = useMemo(() => {
-    const m = new Map<number, Mitglied[]>();
-    const a = new Map<number, Mitglied[]>();
-    for (const [id, s] of mitglieder?.je ?? []) {
-      if (s.art !== 'sichtbar') continue;
-      m.set(id, s.mitglieder);
-      a.set(id, s.angefragt);
-    }
-    return { mitglieder: m, angefragt: a };
-  }, [mitglieder]);
   const rollenZumAnhaken = useMemo(
     () => (start ? rollenZurWahl(lesbar.mitglieder.values(), start.rollen) : []),
     [start, lesbar],
@@ -501,9 +528,10 @@ export function App() {
   // Den Verlauf muss das X nicht leeren: Ein neues Fenster aus der Seite fängt ohnehin neu an.
   const fensterZu = () => zeigen(null);
 
-  // Die Lupe gibt es dort, wo es etwas zu suchen gibt: im Reiter Personen (Namen). Im Baum sucht „Bereich“ nach Gruppen.
+  // Die Lupe gibt es dort, wo es etwas zu suchen gibt: im Reiter Personen (Namen) und im Organigramm (Gruppen und Personen,
+  // O10-1) – je Reiter ein eigener Begriff, es ist nie ein zweites Feld daneben (R7).
   const lupe =
-    zustand.art === 'fertig' && ansicht === 'personen' ? (
+    zustand.art !== 'fertig' ? undefined : ansicht === 'personen' ? (
       <SuchLupe
         platzhalter="Person suchen …"
         knopfName="Person suchen"
@@ -513,6 +541,24 @@ export function App() {
         onOeffnen={() => setPersonenSuche({ offen: true, begriff: '' })}
         onBegriff={(begriff) => setPersonenSuche({ offen: true, begriff })}
         onSchliessen={() => setPersonenSuche({ offen: false, begriff: '' })}
+      />
+    ) : ansicht === 'organigramm' ? (
+      <SuchLupe
+        platzhalter="Gruppe oder Person suchen …"
+        knopfName="Gruppe oder Person suchen"
+        feldName="Gruppe oder Person suchen"
+        offen={baumSuche.offen}
+        begriff={baumSuche.begriff}
+        onOeffnen={() => setBaumSuche({ offen: true, begriff: '' })}
+        onBegriff={(begriff) => {
+          // Ein neuer Begriff = ein neuer Weg: was in der Suche zu- oder aufgeklappt war, gilt nicht mehr.
+          setSucheWahl(null);
+          setBaumSuche({ offen: true, begriff });
+        }}
+        onSchliessen={() => {
+          setSucheWahl(null);
+          setBaumSuche({ offen: false, begriff: '' });
+        }}
       />
     ) : undefined;
 
@@ -545,6 +591,8 @@ export function App() {
           grenze={grenze}
           onFuerAlleNochmal={() => void zentralLaden()}
           baum={sichtBaum}
+          suche={suche}
+          sucheBegriff={baumSuche.begriff.trim()}
           ansicht={baumAnsicht}
           onAnsicht={ansichtWaehlen}
           personen={personenWahl}
@@ -554,8 +602,8 @@ export function App() {
           onSpitze={spitzeSetzen}
           sicht={sicht}
           onUmklappen={umklappen}
-          onAlleAuf={() => setOffenWahl(alleAuf(sichtBaum, spitze, offen))}
-          onAlleZu={() => setOffenWahl(alleZu(sichtBaum, spitze, offen))}
+          onAlleAuf={() => klappen(alleAuf(zeigtBaum, spitze, offenZeigen))}
+          onAlleZu={() => klappen(alleZu(zeigtBaum, spitze, offenZeigen))}
           onNachladen={nachladen}
           onGruppe={gruppeOeffnen}
           handy={handy}

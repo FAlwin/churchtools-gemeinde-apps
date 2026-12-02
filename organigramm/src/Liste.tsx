@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { SichtKnoten } from '@shared/organigramm/ansichten';
 import { rollenZahl } from '@shared/organigramm/personen';
+import type { SuchErgebnis } from '@shared/organigramm/suche';
 import { Icon } from '@ui/icons/icons';
 import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import type { KastenInhalt } from './kastenPersonen';
@@ -14,6 +15,8 @@ interface Props {
   farbe: (k: SichtKnoten) => string | null;
   /** Personen unter dem Namen (O7b-6) – dieselbe Regel wie in den Kästchen des Diagramms. */
   inhalt?: (id: number) => KastenInhalt | null;
+  /** Bei einer Suche (O10-1): Treffer hervorgehoben, ihr Weg blass, darunter die gefundenen Personen. */
+  suche?: Pick<SuchErgebnis, 'treffer' | 'personen'>;
 }
 
 /** Größe der Kachel vor dem Namen – auch für den Einzug der Personen (`--liste-kachel` im Stil). */
@@ -27,16 +30,20 @@ const anzahl = (n: number) => `${n} ${n === 1 ? 'Untergruppe' : 'Untergruppen'}`
  * Gruppenfenster; die Gemeinde selbst ist keine Gruppe und öffnet nichts. Unter dem Namen auf Wunsch die Personen nach
  * Rollen (O7b-6), wie im Kästchen des Diagramms.
  */
-export function Liste({ sicht, onUmklappen, onGruppe, farbe, inhalt }: Props) {
+export function Liste({ sicht, onUmklappen, onGruppe, farbe, inhalt, suche }: Props) {
   const zeile = (k: SichtKnoten): ReactNode => {
     const fett = k.ebene <= 1;
     const id = k.id;
     const name = <span className={fett ? styles.fett : undefined}>{k.name}</span>;
     const leute = id === null || !inhalt ? null : inhalt(id);
     const kachel = farbe(k);
+    // Die Gemeinde an der Spitze ist weder Treffer noch Weg.
+    const marke =
+      !suche || id === null ? null : suche.treffer.has(k.schluessel) ? 'treffer' : 'weg';
+    const gefunden = suche?.personen.get(k.schluessel);
     return (
       <li key={k.schluessel}>
-        <div className={styles.zeile}>
+        <div className={[styles.zeile, marke ? styles[marke] : ''].filter(Boolean).join(' ')}>
           {k.kinderZahl > 0 ? (
             <button
               type="button"
@@ -66,6 +73,9 @@ export function Liste({ sicht, onUmklappen, onGruppe, farbe, inhalt }: Props) {
             )}
           </span>
         </div>
+        {gefunden && gefunden.length > 0 && (
+          <div className={styles.gefunden}>Gefunden: {gefunden.join(', ')}</div>
+        )}
         {leute && (
           <div className={styles.leute}>
             {leute.art === 'hinweis' ? (

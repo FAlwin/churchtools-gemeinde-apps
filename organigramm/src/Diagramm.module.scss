@@ -179,3 +179,15 @@
   display: flex;
   gap: 6px;
 }
+
+// Suche (O10-1): nur Farbe, keine Größe – die Kästchen sind gemessen. Treffer: blauer Rand und blasser blauer Grund; Weg:
+// leiser Text. (Die Kachel mit dem Buchstaben ist ein `rect` mit eigener Füllung und bleibt, wie sie ist.)
+.knoten.treffer rect:first-of-type {
+  fill: var(--blue-soft);
+  stroke: var(--blue);
+  stroke-width: 2;
+}
+
+.knoten.weg:not(.spitze) > text:not(.buchstabe) {
+  fill: var(--text3);
+}

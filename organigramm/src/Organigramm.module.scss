@@ -189,3 +189,24 @@
   color: var(--text3);
   font-size: 14px;
 }
+
+// Suche (O10-1): Treffer hervorgehoben, ihr Weg (die Obergruppen) blass; darunter, wer gefunden wurde.
+.treffer {
+  background: var(--blue-soft);
+}
+
+.weg {
+  b {
+    color: var(--text2);
+  }
+
+  .meta {
+    color: var(--text3);
+  }
+}
+
+.gefunden {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}

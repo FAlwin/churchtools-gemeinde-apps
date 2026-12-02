@@ -28,6 +28,8 @@ interface Props {
   kuerzen: (k: SichtKnoten, breite: number) => string;
   /** Farbe der Kachel vor dem Namen (O7b-8) – `null` = keine Kachel (die Gemeinde). */
   farbe: (k: SichtKnoten) => string | null;
+  /** Bei einer Suche (O10-1): Treffer oder nur Weg – ohne Angabe keine Markierung. Die Gemeinde bleibt unmarkiert. */
+  marke?: (k: SichtKnoten) => 'treffer' | 'weg';
   /** Was unter dem Namen steht (O7b-6) – ohne Angabe nur der Name. */
   zeilen?: (k: SichtKnoten) => KastenZeile[];
   /**
@@ -51,7 +53,15 @@ const ZEILEN_STIL: Record<KastenZeile['art'], string> = {
  * im Reiter (O7b-3) und die PDF (O7b-4), damit Papier und Bildschirm gleich aussehen. Die Gemeinde selbst ist keine
  * Gruppe und öffnet nichts.
  */
-export function DiagrammBild({ anordnung, kuerzen, farbe, zeilen, knoten, schalter }: Props) {
+export function DiagrammBild({
+  anordnung,
+  kuerzen,
+  farbe,
+  marke,
+  zeilen,
+  knoten,
+  schalter,
+}: Props) {
   return (
     <>
       {anordnung.kanten.map((k, i) => (
@@ -75,10 +85,11 @@ export function DiagrammBild({ anordnung, kuerzen, farbe, zeilen, knoten, schalt
         const klick = k.id === null || !knoten ? null : knoten(lage);
         const darunter = zeilen?.(k) ?? [];
         const kachel = farbe(k);
+        const markiert = marke && k.id !== null ? ' ' + styles[marke(k)] : '';
         return (
           <g
             key={k.schluessel}
-            className={`${styles.knoten}${klick ? ' ' + styles.klickbar : ''} ${stil}`}
+            className={`${styles.knoten}${klick ? ' ' + styles.klickbar : ''} ${stil}${markiert}`}
             {...klick}
           >
             <title>{k.name}</title>

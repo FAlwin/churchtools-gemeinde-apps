@@ -879,8 +879,8 @@ liegt einen Klick tiefer.
 5. **Bereich** anklicken, eine Gruppe wählen (auch über die Suche): Alle Ansichten zeigen nur sie; die Zeile zeigt „Bereich: …“.
 6. **Präsentieren**: Die Präsentation öffnet sich; **Schließen** bringt zur Zeile zurück.
 7. Reiter **Personen**: Neben den Reitern steht eine **Lupe**; ein Klick klappt das Suchfeld auf, ein Name filtert die Tabelle,
-   ✕ leert und schließt. Über der Tabelle gibt es kein festes Suchfeld mehr. In den Reitern Organigramm und Hinweise gibt es
-   die Lupe nicht.
+   ✕ leert und schließt. Über der Tabelle gibt es kein festes Suchfeld mehr. Im Reiter Organigramm sucht die Lupe Gruppen und
+   Personen (TF-ORG-25); im Reiter Hinweise gibt es sie nicht.
 8. Am Handy: Oben Ansicht (blau, mit Pfeil – öffnet ein Fenster), Filter, Präsentieren (nur Symbol) und ⋯ – alle mit
    Rahmen; darunter **Bereich** über die ganze Breite. ⋯ öffnet ein Fenster mit denselben Einträgen.
 
@@ -890,5 +890,38 @@ liegt einen Klick tiefer.
 - **Betrifft:** `organigramm/src/Organigramm.tsx`, `organigramm/src/App.tsx`, `organigramm/src/Personen.tsx`, `organigramm/src/SpitzenAuswahl.tsx`, `ui/bedienung/AnsichtWahl.tsx`, `ui/bedienung/FilterKnopf.tsx`, `ui/bedienung/OptionWaehlen.tsx`
 - **Automatisiert:** größtenteils – `App.test.tsx` (B5: Werkzeugzeile, Ansichtsmenü, jeder ⋯-Punkt einzeln, Handy, Filter, Lupe), `AnsichtWahl.test.tsx`, `FilterKnopf.test.tsx` (eine Wahl, Abkürzungen), `SpitzenAuswahl.test.tsx` (Vorsatz); Aussehen am Handy nur am Gerät
 - **Historie:** 20.11.2026, Entwurf `organigramm-protokolle-ruhiger-v2` (E13/E15)
+
+</details>
+
+### TF-ORG-25 · Suche im Organigramm: Gruppen und Personen
+
+**Das brauchst du:** Die Test-Instanz mit der Erweiterung; zwei Konten – ein Gruppen-Admin und eine Person, die nur **eine**
+Gruppe leitet (sonst nirgends Leitung); eine Gruppe mit Untergruppen und bekannten Mitgliedern; Rechner und Handy.
+
+**Das muss passieren:** Die Lupe findet Gruppen und – nur wo ihr Name ohnehin zu sehen ist – Personen; es bleiben Treffer und
+ihre Obergruppen; nach ✕ ist alles wie vorher.
+
+1. Reiter **Organigramm**: neben den Reitern steht die **Lupe** (am Handy neben dem App-Namen). Ein Klick klappt „Gruppe oder
+   Person suchen …“ auf. Kein zweites Suchfeld in der Werkzeugzeile.
+2. Einen Teil eines Gruppennamens tippen (Groß/klein egal): Nur diese Gruppe (hervorgehoben) und ihre Obergruppen (blass)
+   stehen da, der Weg ist aufgeklappt. Untergruppen, die nicht passen, fehlen. Das in **Karten, Liste, Von oben, Von links
+   und Mindmap** ansehen – die Kästchen springen nicht.
+3. Den Namen eines Mitglieds tippen (Admin): Die Gruppen, in denen die Person ist, sind Treffer; in Karten und Liste steht
+   „Gefunden: …“ darunter. Mit dem **Bereich** auf eine Gruppe einschränken: Es zählen nur Treffer darin.
+4. Mit der Person, die nur eine Gruppe leitet: Den Namen eines Mitglieds einer **fremden** Gruppe tippen – bei „Nur Zahlen“ oder
+   „Keine Personen“ (Einstellungen für alle) wird er nicht gefunden („Nichts gefunden für …“), die Gruppe selbst schon.
+   In der eigenen Gruppe wird der Name gefunden.
+5. Vor der Suche eine Gruppe in der Liste **aufklappen**, dann suchen und in der Suche etwas zu- oder aufklappen. Mit **✕**
+   oder **Esc**: Wieder genau das aufgeklappt, was vorher war.
+6. Etwas tippen, das es nicht gibt: „Nichts gefunden für „…““ (mit „im Bereich …“, wenn einer gewählt ist). Gleich nach dem
+   Öffnen der Seite (Personen laden noch) steht dabei, dass erst die Gruppen durchsucht sind.
+7. Mit Suchbegriff **PDF / Drucken** öffnen: Das PDF zeigt den ganzen Baum, nicht nur die Treffer.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/organigramm/suche.ts`, `shared/organigramm/personen.ts`, `organigramm/src/App.tsx`, `organigramm/src/Organigramm.tsx`, `organigramm/src/Liste.tsx`, `organigramm/src/Diagramm.tsx`, `organigramm/src/DiagrammBild.tsx`
+- **Automatisiert:** größtenteils – `suche.test.ts` (Gruppen, Personen je Stufe, Weg, doppelt eingehängte Gruppe, Bereich), `App.test.tsx` („O10-1“: Karten, Liste, Diagramm, Grenze, Aufklappen und ✕/Esc, Bereich, Meldungen, PDF); Aussehen (Hervorhebung, Handy) nur am Gerät
+- **Historie:** #1244 (O10-1)
 
 </details>

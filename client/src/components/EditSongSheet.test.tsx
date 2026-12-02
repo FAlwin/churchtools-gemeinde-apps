@@ -81,6 +81,9 @@ vi.mock('@ui/lied/editor/ChordEditor', () => ({
       <div data-testid="editor-text">{p.initialText}</div>
       <div data-testid="editor-versionsname">{String(p.mitVersionsname)}</div>
       <button onClick={() => p.onSave('{title: Treu}\n[D]Geaendert', '')}>Editor speichern</button>
+      <button onClick={() => p.onSave('{title: Treu}\n{key: F}\n[F]Geaendert', '')}>
+        Editor in F speichern
+      </button>
       <button onClick={p.onClose}>Editor schließen</button>
     </div>
   ),
@@ -325,6 +328,26 @@ describe('EditSongSheet – „Notenblatt bearbeiten" (04.09.2026)', () => {
     expect(await screen.findByText('Das Notenblatt konnte nicht geladen werden.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Erneut versuchen/ }));
     expect(await screen.findByTestId('editor-text')).toBeTruthy();
+  });
+
+  /** #1235: Im Editor in eine andere Tonart umgeschrieben → das Blatt bekommt sie gemeldet. Gegenprobe: Meldung entfernt → rot. */
+  it('meldet die neue Tonart, wenn das Notenblatt in einer anderen gespeichert wurde – sonst nicht', async () => {
+    const onTonart = vi.fn();
+    notenblattSpeichern.mockResolvedValue(true);
+    zeige({ onTonart });
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt bearbeiten' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Editor speichern' }));
+    // Die Attrappe speichert '{title: Treu}\n[D]Geaendert' – ohne {key}: keine Meldung.
+    await waitFor(() => expect(notenblattSpeichern).toHaveBeenCalled());
+    expect(onTonart).not.toHaveBeenCalled();
+  });
+
+  it('… und meldet F, wenn der Text jetzt in F steht', async () => {
+    const onTonart = vi.fn();
+    zeige({ onTonart });
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt bearbeiten' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Editor in F speichern' }));
+    await waitFor(() => expect(onTonart).toHaveBeenCalledWith('F'));
   });
 
   it('nichts öffnet sich von selbst – der Editor ist ein Angebot', () => {

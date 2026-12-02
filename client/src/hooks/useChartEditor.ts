@@ -2,7 +2,13 @@ import { useState } from 'react';
 import type { SetlistSong, SongVersion } from '@shared/types/index';
 import { createVersion, updateVersion, deleteVersion } from '../services/churchtoolsApi';
 import { ApiError } from '../services/api';
-import { getSemitoneOffset, mitTonart, transposeChordpro } from '@shared/lieder/transpose';
+import {
+  getSemitoneOffset,
+  istTonart,
+  mitTonart,
+  transposeChordpro,
+} from '@shared/lieder/transpose';
+import { parseMetadata } from '@shared/lieder/chordpro';
 import { einstellungenMitnehmen } from '../utils/songVersions';
 import { umbenannteVersionMitnehmen } from '../services/versionUmbenannt';
 
@@ -30,9 +36,9 @@ interface UseChartEditorArgs {
   /** Wählt nach dem Speichern/Löschen die passende Version aus. */
   selectVersion: (songId: number, versionKey: string) => void;
   /**
-   * Übernimmt die auf dem Blatt gewählte Tonart in die Einstellungen der **neu angelegten** Version
-   * (#398). Ohne das zeigte die neue Version die ChurchTools-Zieltonart – der Nutzer hätte gerade
-   * in D geschrieben und sähe danach G.
+   * Übernimmt die Tonart, in der der Text gespeichert wurde, in die Einstellungen der Version (#398, #1235). Ohne das
+   * zeigte eine neue Version die ChurchTools-Zieltonart – der Nutzer hätte gerade in D geschrieben und sähe danach G.
+   * Seit #1235 auch beim Bearbeiten, wenn der Text im Editor in eine andere Tonart umgeschrieben wurde.
    */
   uebernimmTonart?: (songId: number, key: string) => void;
 }
@@ -141,10 +147,14 @@ export function useChartEditor({
       await versionSchreiben(text, name, !(editor.mode === 'edit' && !isOriginal), {
         nachAuswahl: () => {
           setShowEditor(false);
-          // Eine NEUE Version, geschrieben in der gewählten Tonart: Die Wahl geht mit, sonst zeigte die
-          // frische Version die Zieltonart aus ChurchTools – und damit nicht das, was eben getippt wurde.
-          if (editor.mode === 'new' && curKey !== song.targetKey)
-            uebernimmTonart?.(song.id, curKey);
+          // Die Tonart, in der der Text jetzt steht: seine `{key}`-Zeile (im Editor umgeschrieben, #1235), sonst die
+          // des Blatts. Eine NEUE Version nimmt sie mit, wenn sie von der Zieltonart abweicht – sonst zeigte die frische
+          // Version die Zieltonart aus ChurchTools und nicht das, was eben getippt wurde. Eine bearbeitete nimmt sie
+          // mit, wenn sie sich geändert hat (Alwin: „erst mal soll die Tonart übernommen werden, die ich einstelle“).
+          const textKey = parseMetadata(text).key;
+          const gespeichert = textKey && istTonart(textKey) ? textKey.trim() : curKey;
+          if (editor.mode === 'new' ? gespeichert !== song.targetKey : gespeichert !== curKey)
+            uebernimmTonart?.(song.id, gespeichert);
         },
       });
     } catch (e) {

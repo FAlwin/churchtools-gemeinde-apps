@@ -86,6 +86,8 @@ interface EditSongSheetProps {
   onDeleted?: (meldung: string) => void;
   /** Wird nach erfolgreichem Speichern aufgerufen – ebenfalls mit der fertigen Meldung. */
   onSaved?: (meldung: string) => void;
+  /** Das Notenblatt wurde in eine andere Tonart umgeschrieben (#1235) – siehe `OriginalNotenblatt`. */
+  onTonart?: (key: string) => void;
   onClose: () => void;
   /** „‹“ – zurück ins Lied-Menü, wenn die Stammdaten von dort aufgingen (02.11.2026). */
   zurueck?: () => void;
@@ -98,6 +100,7 @@ export function EditSongSheet({
   songName,
   onDeleted,
   onSaved,
+  onTonart,
   onClose,
   zurueck,
 }: EditSongSheetProps) {
@@ -346,6 +349,7 @@ export function EditSongSheet({
           tonart={tonart}
           ccli={formular.ccli}
           onSaved={onSaved}
+          onTonart={onTonart}
           onClose={() => setEditorOffen(false)}
         />
       )}

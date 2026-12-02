@@ -195,3 +195,31 @@ export function mitTonart(text: string, key: string): string {
   lines.splice(ende, 0, `{key: ${key}}`);
   return lines.join('\n');
 }
+
+/** Ist das eine Tonart, mit der sich rechnen lässt („E“, „F#m“, „Bb“)? Leere oder freie Eingaben („?“) nicht. */
+export function istTonart(key: string | null | undefined): boolean {
+  const k = key?.trim() ?? '';
+  return k !== '' && noteToIndex(k.replace(/m$/, '')) !== -1;
+}
+
+/**
+ * **Den Text in eine andere Tonart umschreiben** (#1235, Alwin 02.12.2026: „wenn ich im Editor die Tonart ändere, soll
+ * sofort bei Akkorde und Text die Tonart angepasst werden … weil ich dann in dieser Tonart arbeiten möchte“): alle
+ * Akkorde um den Abstand von `von` nach `nach` verschoben, die Zeile `{key}` auf `nach` gesetzt (angelegt, wenn sie
+ * fehlt). `null`, wenn es nichts umzuschreiben gibt – eine der beiden Tonarten ist unbekannt oder der Abstand ist 0.
+ * Dieselben Bausteine wie der Start-Text des Editors (`useChartEditor.startText`).
+ */
+export function inTonartUmschreiben(
+  text: string,
+  von: string | null | undefined,
+  nach: string,
+): string | null {
+  if (!istTonart(von) || !istTonart(nach)) return null;
+  const ziel = nach.trim();
+  const halbtoene = getSemitoneOffset(von!.trim(), ziel);
+  if (halbtoene === 0) return null;
+  // Vorzeichen wie die Tonart selbst: F-Dur schreibt „Bb“, nicht „A#“ – dieselbe Schreibweise wie die Akkord-Leiste
+  // des Editors (`tonartAkkorde`), sonst stünden im Text andere Namen als darüber.
+  const mitB = tonartAkkorde(ziel).some((a) => /^[A-G]b/.test(a));
+  return mitTonart(transposeChordpro(text, halbtoene, mitB), ziel);
+}

@@ -577,25 +577,34 @@ Kopfzeilen sind aus dem Notenblatt verschwunden, `{key}` ist noch da.
 2. Rechts **Liedinfo**: Titel, Autor, Tonart, Tempo, Takt, CCLI, Copyright. Bei einem abweichenden Autor:
    „Im Notenblatt steht: …“ → **übernehmen**.
 3. Tempo ändern → **Vorschau**: Der Kopf zeigt das neue Tempo.
-4. **Speichern**. Danach: Lied-Menü → Bearbeiten → Dateien · Stammdaten › **Stammdaten …** zeigt den neuen Autor; das Arrangement das neue Tempo.
+4. **Speichern**. Danach: Lied-Menü → Bearbeiten › **Lied und Arrangements …** zeigt den neuen Autor; das Arrangement das neue Tempo.
    „ChordPro-Text“ im Editor: keine `{title}`/`{artist}`/`{tempo}`-Zeilen mehr, `{key}` steht noch da.
 5. **Ohne Recht** (Person ohne Lied-Bearbeiten): Liedinfo nur zum Ansehen, Kopfzeilen im Text sichtbar; Speichern
    lässt sie im Notenblatt.
 6. **Neues Lied mit SongSelect-Notenblatt**: Danach hat das Lied in ChurchTools Tempo und Takt (wenn vorher leer),
    im Notenblatt fehlen die Kopfzeilen bis auf `{key}`.
+7. **Tonart umstellen (#1235):** Liedinfo › Tonart von E auf F ändern und das Feld verlassen (oder Enter) → Frage
+   „Akkorde nach F transponieren?“ (blauer Knopf). **Transponieren:** Alle Akkorde und `{key}` stehen sofort in F (in
+   b-Tonarten mit b, wie die Akkord-Leiste: „Bb“ statt „A#“), der Kopf sagt „Tonart F“, Rückgängig nimmt es zurück.
+   **Nur Tonart:** Der Text bleibt in E. Für denselben Wert wird nicht noch einmal gefragt. Speichern → das Liedblatt
+   zeigt die Akkorde in F, ohne erst „Transponieren“ zu tippen – beim Original wie bei einer eigenen Version, am Rechner
+   und am Handy (Reiter „Infos“).
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/ct/liedinfo.ts`, `shared/ct/liedinfoImport.ts`, `shared/ct/songselect.ts`, `ui/lied/liedinfoFormular.ts`, `ui/lied/useLiedinfoQuelle.ts`, `ui/lied/editor/LiedinfoKarte.tsx`, `ui/lied/editor/ChordEditor.tsx`, `ui/lied/editor/ChordProInput.tsx`
+- **Betrifft:** `shared/lieder/transpose.ts`, `client/src/hooks/useChartEditor.ts`, `client/src/components/OriginalNotenblatt.tsx`, `shared/ct/liedinfo.ts`, `shared/ct/liedinfoImport.ts`, `shared/ct/songselect.ts`, `ui/lied/liedinfoFormular.ts`, `ui/lied/useLiedinfoQuelle.ts`, `ui/lied/editor/LiedinfoKarte.tsx`, `ui/lied/editor/ChordEditor.tsx`, `ui/lied/editor/ChordProInput.tsx`
 - **Automatisiert:** weitgehend – `liedinfo.test.ts` (Felder, zwei `{artist}`, Vergleich, Entfernen nur mit Wert,
   Grammatik = Ausblenden), `liedinfoFormular.test.ts` (Start, Vorbelegen, Änderung, Speichern: Erfolg, Feld trotz
   Speichern leer, Fehler, ohne Recht, nichts geändert), `LiedinfoKarte.test.tsx`, `ChordEditor.test.tsx` (Fehler →
   kein Speichern), `liedinfoImport.test.ts` (füllen, nie überschreiben, frisch nachlesen, Ablehnung),
-  `ctSongSelect.test.ts`, `e2e/editor-liedinfo.spec.ts`. **Von Hand bleibt** der Weg gegen das echte ChurchTools
+  `ctSongSelect.test.ts`, `e2e/editor-liedinfo.spec.ts`; Tonart umstellen (#1235): `transpose.test.ts`
+  (`inTonartUmschreiben`), `ChordEditor.test.tsx` (Frage, Transponieren, Nur Tonart), `useChartEditor.test.ts` und
+  `EditSongSheet.test.tsx` (Blatt übernimmt die Tonart). **Von Hand bleibt** der Weg gegen das echte ChurchTools
   (Test-Instanz): Rechte, Arrangement-Tempo, Erweiterung.
 - **Historie:** Lied-Editor L4 (23.10.2026); Entscheidungen Alwin: bis zum Speichern bleibt alles wie heute,
-  Hinweis am Feld, ein „Speichern“, SongSelect füllt leere Felder
+  Hinweis am Feld, ein „Speichern“, SongSelect füllt leere Felder; #1235 (Alwin 02.12.2026): beim Umstellen der
+  Tonart erst nachfragen, auch bei Versionen
 
 </details>
 

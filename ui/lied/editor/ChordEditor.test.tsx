@@ -394,3 +394,70 @@ describe('ChordEditor – Speichern mit Liedinfo', () => {
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith('[D]Zeile', ''));
   });
 });
+
+/**
+ * **Tonart in der Liedinfo umstellen → Akkorde mitnehmen?** (#1235, Alwin 02.12.2026). Vorher änderte das Feld nur die
+ * Tonart des Arrangements; der Text blieb in der alten notiert, und das Blatt zeigte die Akkorde weiter in E.
+ * Gegenprobe: `onTonartFertig` beim Verlassen des Felds nicht gerufen → die ersten beiden rot (der dritte prüft den Fall ohne Frage).
+ */
+describe('ChordEditor – Tonart in der Liedinfo umstellen (#1235)', () => {
+  const arrangement = {
+    id: 1,
+    name: 'Standard',
+    isDefault: true,
+    key: 'E',
+    tempo: null,
+    beat: null,
+    duration: null,
+    description: null,
+    source: null,
+    sourceReference: null,
+    dateien: 1,
+  };
+  const quelle = {
+    lied: { songId: 1, name: 'Treu', author: null, ccli: null, copyright: null, categoryId: 1 },
+    arrangement,
+    darf: true,
+  };
+  const TEXT = '{title: Treu}\n{key: E}\n[E]Treu bist [A]du';
+
+  function tonartAuf(wert: string) {
+    zeige({ initialText: TEXT, mitVersionsname: false, liedinfo: quelle, tonart: 'E' });
+    eingabe.aendern.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Liedinfo' }));
+    const feld = screen.getByLabelText('Tonart');
+    fireEvent.change(feld, { target: { value: wert } });
+    fireEvent.blur(feld);
+    return feld;
+  }
+
+  it('fragt nach dem Verlassen des Felds – „Transponieren“ schreibt Akkorde und {key} um, der Kopf zieht mit', () => {
+    tonartAuf('F');
+    const frage = screen.getByRole('alertdialog', { name: 'Akkorde nach F transponieren?' });
+    fireEvent.click(within(frage).getByRole('button', { name: 'Transponieren' }));
+
+    expect(eingabe.aendern).toHaveBeenCalledWith(
+      0,
+      TEXT.length,
+      '{title: Treu}\n{key: F}\n[F]Treu bist [Bb]du',
+    );
+    expect(screen.getByText('F', { selector: 'strong' })).toBeTruthy();
+  });
+
+  it('„Nur Tonart“ lässt den Text, wie er ist – und fragt für denselben Wert nicht noch einmal', () => {
+    const feld = tonartAuf('F');
+    fireEvent.click(screen.getByRole('button', { name: 'Nur Tonart' }));
+    fireEvent.blur(feld);
+
+    expect(eingabe.aendern).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('keine Frage, wenn sich nichts zu transponieren ändert (gleiche Tonart, unbekannte Eingabe)', () => {
+    tonartAuf('E');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Tonart'), { target: { value: '?' } });
+    fireEvent.blur(screen.getByLabelText('Tonart'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});

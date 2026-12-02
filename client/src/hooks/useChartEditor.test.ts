@@ -171,6 +171,39 @@ describe('useChartEditor – die gewählte Tonart geht in die neue Version mit (
   });
 });
 
+/**
+ * Im Editor in eine andere Tonart umgeschrieben (#1235): Das Blatt zeigt danach genau diese – auch beim BEARBEITEN.
+ * Vorher hielt die persönliche Tonartwahl die alte fest (Alwin: Akkorde erst nach „Transponieren“ in der neuen).
+ * Gegenprobe: Regel wieder „nur bei neu“ → dieser Test rot.
+ */
+describe('useChartEditor – umgeschriebene Tonart geht ins Blatt (#1235)', () => {
+  it('beim Bearbeiten einer Version: Text jetzt in F statt E → das Blatt übernimmt F', async () => {
+    const uebernimmTonart = vi.fn();
+    const { result } = starte({
+      isOriginal: false,
+      versionKey: 'akustik',
+      curKey: 'E',
+      notierteTonart: 'E',
+      uebernimmTonart,
+    });
+    act(() => result.current.openEditCurrent());
+    await act(async () => {
+      await result.current.handleEditorSave('{key: F}\n[F]Neu', 'Akustik');
+    });
+    expect(uebernimmTonart).toHaveBeenCalledWith(12, 'F');
+  });
+
+  it('beim Anlegen zählt die Tonart des Texts, nicht die, in der der Editor aufging', async () => {
+    const uebernimmTonart = vi.fn();
+    const { result } = starte({ curKey: 'C', uebernimmTonart });
+    act(() => result.current.openNewVersion());
+    await act(async () => {
+      await result.current.handleEditorSave('{key: D}\n[D]Neu', 'Akustik');
+    });
+    expect(uebernimmTonart).toHaveBeenCalledWith(12, 'D');
+  });
+});
+
 describe('useChartEditor – Speichern', () => {
   it('legt im Modus „neu" eine Version an und wählt sie danach aus', async () => {
     const { result, args } = starte();

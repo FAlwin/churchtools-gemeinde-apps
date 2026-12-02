@@ -16,6 +16,11 @@ interface Props {
    * zweites Mal wirkt.
    */
   fokus?: { feld: string; n: number } | null;
+  /**
+   * Die Tonart ist fertig eingegeben – das Feld wird verlassen oder mit Enter bestätigt (#1235). Der Editor fragt dann,
+   * ob die Akkorde mitwandern. Nicht bei jedem Tastendruck: Auf dem Weg zu „F#“ stünde kurz „F“.
+   */
+  onTonartFertig?: (key: string) => void;
 }
 
 /**
@@ -23,7 +28,14 @@ interface Props {
  * nach ChurchTools (gespeichert mit „Speichern“ oben). Stand in der Datei etwas anderes, steht es als Hinweis am Feld
  * mit „übernehmen“; war das Feld in ChurchTools leer, ist es aus der Datei vorbelegt (Alwin, 23.10.2026).
  */
-export function LiedinfoKarte({ formular, vergleich, darf, aendern, fokus }: Props) {
+export function LiedinfoKarte({
+  formular,
+  vergleich,
+  darf,
+  aendern,
+  fokus,
+  onTonartFertig,
+}: Props) {
   const id = useId();
   const karteRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -123,6 +135,10 @@ export function LiedinfoKarte({ formular, vergleich, darf, aendern, fokus }: Pro
             readOnly={!darf}
             data-feld="key"
             onChange={(e) => arr('key', e.target.value)}
+            onBlur={(e) => onTonartFertig?.(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') onTonartFertig?.(e.currentTarget.value);
+            }}
           />
         </div>
         <div className={feld.field}>

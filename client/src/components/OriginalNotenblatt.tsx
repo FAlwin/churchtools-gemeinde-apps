@@ -16,6 +16,8 @@ import { CenterMessage } from '@ui/bedienung/CenterMessage';
 import { ChordEditor } from '@ui/lied/editor/ChordEditor';
 import { useNotenblatt } from '@ui/lied/useNotenblatt';
 import { useLiedinfoQuelle } from '@ui/lied/useLiedinfoQuelle';
+import { parseMetadata } from '@shared/lieder/chordpro';
+import { istTonart } from '@shared/lieder/transpose';
 
 interface OriginalNotenblattProps {
   songId: number;
@@ -27,6 +29,11 @@ interface OriginalNotenblattProps {
   ccli?: string | null;
   /** Nach dem Speichern – mit der fertigen Meldung. Danach ruft der Baustein `onClose`. */
   onSaved?: (meldung: string) => void;
+  /**
+   * Der Text steht nach dem Speichern in einer anderen Tonart als beim Öffnen (im Editor umgeschrieben, #1235). Das
+   * Liedblatt übernimmt sie dann als Anzeige – sonst behielte eine frühere persönliche Wahl die alte Tonart.
+   */
+  onTonart?: (key: string) => void;
   onClose: () => void;
 }
 
@@ -37,6 +44,7 @@ export function OriginalNotenblatt({
   tonart,
   ccli,
   onSaved,
+  onTonart,
   onClose,
 }: OriginalNotenblattProps) {
   const notenblatt = useNotenblatt({ songId, arrangementId });
@@ -87,6 +95,9 @@ export function OriginalNotenblatt({
       onSave={(inhalt) => {
         void notenblatt.speichern(inhalt).then((ok) => {
           if (!ok) return;
+          const vorher = parseMetadata(text).key?.trim();
+          const nachher = parseMetadata(inhalt).key?.trim();
+          if (nachher && istTonart(nachher) && nachher !== vorher) onTonart?.(nachher);
           onSaved?.(`Das Notenblatt von „${titel || 'diesem Lied'}" wurde gespeichert.`);
           onClose();
         });

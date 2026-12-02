@@ -1707,7 +1707,7 @@ describe('„Live“ (E6b-2 L2)', () => {
 });
 
 describe('„Weitere Infos“ (T1)', () => {
-  /** ChurchTools mit einem Termin, dessen Infos sich speichern lassen – PUT wie gemessen (`isCanceled` fehlt → false). */
+  /** ChurchTools mit einem Termin, dessen Infos sich speichern lassen – PATCH wie gemessen (nur Mitgeschicktes ändert sich). */
   function ctInfos(start: { description: string | null; isCanceled?: boolean }) {
     const termin = {
       ...TERMIN,
@@ -1720,15 +1720,13 @@ describe('„Weitere Infos“ (T1)', () => {
       const url = String(input);
       if (url.endsWith('/api/csrftoken')) return Promise.resolve(json(200, { data: 'c' }));
       if (url.includes('/agenda')) return Promise.resolve(json(200, { data: ABLAUF }));
-      if (url.includes('/events/7') && init?.method === 'PUT') {
+      if (url.includes('/events/7') && init?.method === 'PATCH') {
         const b = JSON.parse(String(init.body)) as {
-          description: string | null;
-          isCanceled?: boolean;
+          description?: string | null;
         };
         schreiben.push(b);
         if (stumm) return Promise.resolve(json(200, { data: termin }));
-        termin.description = b.description;
-        termin.isCanceled = b.isCanceled === true;
+        if ('description' in b) termin.description = b.description ?? null;
         return Promise.resolve(json(200, { data: termin }));
       }
       if (url.includes('/events/')) {
@@ -1793,7 +1791,8 @@ describe('„Weitere Infos“ (T1)', () => {
     fireEvent.change(feld, { target: { value: 'neu\nmit Zeile' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(ct.schreiben).toHaveLength(1));
-    expect(ct.schreiben[0]).toEqual({ description: 'neu\nmit Zeile', isCanceled: true });
+    // Nur der Text geht mit – die Absage bleibt unberührt (#1239).
+    expect(ct.schreiben[0]).toEqual({ description: 'neu\nmit Zeile' });
     // Die Termine anderswo (Matrix) sind damit veraltet – die App lädt sie leise neu (03.11.2026).
     expect(onGeaendert).toHaveBeenCalledOnce();
     expect(await screen.findByRole('button', { name: 'neu mit Zeile' })).toBeTruthy();

@@ -81,6 +81,9 @@ function nachbau(
     schreibe: async (pfad, auftrag) => {
       const id = Number(pfad.split('/').pop());
       log.push(`schreibe ${id}`);
+      // Veraltetes `PUT` gibt es bei ChurchTools nicht mehr (#1239); `PATCH` ändert nur den Text.
+      expect(auftrag.method).toBe('PATCH');
+      expect(Object.keys(auftrag.json as object)).toEqual(['description']);
       if (fehlerBeiSchreiben.has(id)) throw fehlerBeiSchreiben.get(id);
       ct[id] = {
         ...ct[id],
@@ -179,7 +182,6 @@ const EVENT = (
   name: 'Jugendabend',
   startDate: '2027-01-13T18:30:00Z',
   description,
-  isCanceled: false,
   calendar: { domainIdentifier: String(kalender) },
   ...extra,
 });

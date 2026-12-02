@@ -10,7 +10,7 @@ import styles from './InfosFenster.module.scss';
  * **„Weitere Infos“ eines Termins** (Scheibe T1, Entwurf `termin-einstellungen.html` Variante B, Alwin 02.11.2026): das
  * Fenster hinter dem ⓘ im Kopf der Termin-Ansicht. Alle lesen; wer den Termin ändern darf (`terminAenderbar`),
  * bekommt „Bearbeiten“ – dann ein Textfeld mit Zähler (höchstens 4000 Zeichen, wie ChurchTools). Gespeichert wird über
- * den Kern (`infosSpeichern`: frisch lesen, Absage mitschicken, nachlesen). Hat jemand die Infos inzwischen anders
+ * den Kern (`infosSpeichern`: frisch lesen, per PATCH nur den Text schreiben, nachlesen). Hat jemand die Infos inzwischen anders
  * gespeichert, fragt das Fenster: die eigenen speichern oder die anderen übernehmen – nie still überschreiben.
  */
 export function InfosFenster({

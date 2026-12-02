@@ -18,7 +18,6 @@ export interface FrischesEvent {
   name?: unknown;
   startDate?: unknown;
   description?: unknown;
-  isCanceled?: unknown;
   calendar?: { domainIdentifier?: unknown };
   adminIds?: unknown;
   eventAdminIds?: unknown;

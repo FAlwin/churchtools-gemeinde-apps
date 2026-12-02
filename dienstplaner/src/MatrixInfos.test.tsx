@@ -80,7 +80,7 @@ const ausDenEventFiles = (eventId: number): unknown[] =>
 let frischeDateien = ausDenEventFiles;
 let ROH_DATEIEN: RohTermin[] = [];
 
-/** ChurchTools: kein Termin hat einen Ablauf; Infos lassen sich speichern (PUT wie gemessen). */
+/** ChurchTools: kein Termin hat einen Ablauf; Infos lassen sich speichern (PATCH wie gemessen: nur Mitgeschicktes ändert sich). */
 function ct() {
   const termine = new Map(ROH.map((t) => [t.id, { ...t, isCanceled: false }]));
   const schreiben: { pfad: string; rumpf: unknown }[] = [];
@@ -93,14 +93,12 @@ function ct() {
     const m = /\/api\/events\/(\d+)$/.exec(url.pathname);
     if (m) {
       const t = termine.get(Number(m[1]))!;
-      if (init?.method === 'PUT') {
+      if (init?.method === 'PATCH') {
         const r = JSON.parse(String(init.body)) as {
-          description: string | null;
-          isCanceled?: boolean;
+          description?: string | null;
         };
         schreiben.push({ pfad: url.pathname, rumpf: r });
-        t.description = r.description;
-        t.isCanceled = r.isCanceled === true;
+        if ('description' in r) t.description = r.description ?? null;
       }
       return Promise.resolve(json(200, { data: t }));
     }
@@ -190,7 +188,7 @@ describe('„Infos & Dateien“ in der Matrix (T1b)', () => {
     await waitFor(() => expect(schreiben).toHaveLength(1));
     expect(schreiben[0]).toEqual({
       pfad: '/api/events/13',
-      rumpf: { description: 'Taufe – Becken füllen.', isCanceled: false },
+      rumpf: { description: 'Taufe – Becken füllen.' },
     });
     await waitFor(() => expect(infosText(2)).toBe('Taufe – Becken füllen.'));
     expect(

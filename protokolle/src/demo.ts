@@ -980,7 +980,7 @@ interface Speicher {
   /** Gruppen, die ChurchTools für Anmeldungen anlegt (W15-5) – von `POST …/appointments` angelegt, von `GET /groups` gelesen. */
   gruppen: { id: number; name: string; groupTypeId: number; terminId: number }[];
   /**
-   * Events für den Baustein „Reihe“ – `GET /events`, `GET`/`PUT /events/{id}` (nur `description` und `isCanceled` ändern sich).
+   * Events für den Baustein „Reihe“ – `GET /events`, `GET`/`PATCH /events/{id}` (nur `description` ändert sich).
    * Die Events, die `POST …/appointments` (W15-3, Reihe Scheibe 3) anlegt, kommen **hierher** (mit `appointmentId`): so findet
    * `eventsNachlesen` sie, und die Reihe kann sie lesen und übertragen – wie bei ChurchTools ist es dasselbe Event.
    */
@@ -1429,12 +1429,12 @@ function antwort(
     return gelesen(a);
   }
   // Ein Event lesen und die Infos ändern (Baustein „Reihe“): wie ChurchTools nur mit Recht für den Kalender (403 sonst);
-  // ohne `isCanceled` im Rumpf würde eine Absage zurückgesetzt – das macht die Demo genauso.
+  // `PATCH` ändert nur, was im Rumpf steht (#1239): `isCanceled` bleibt, wie es ist.
   const eventZiel = /^\/api\/events\/(\d+)$/.exec(pfad);
   if (eventZiel) {
     const e = s.jugendEvents.find((x) => x.id === Number(eventZiel[1]));
     if (!e) return { status: 404, data: { message: 'Event nicht gefunden' } };
-    if (methode === 'PUT') {
+    if (methode === 'PATCH') {
       if (e.kalender !== 4)
         return {
           status: 403,
@@ -1443,8 +1443,8 @@ function antwort(
             translatedMessage: 'Dafür fehlt dir das Recht.',
           },
         };
-      e.description = typeof rumpf.description === 'string' ? rumpf.description : '';
-      e.isCanceled = rumpf.isCanceled === true;
+      if ('description' in rumpf)
+        e.description = typeof rumpf.description === 'string' ? rumpf.description : '';
     }
     return { status: 200, data: eventAntwort(e) };
   }

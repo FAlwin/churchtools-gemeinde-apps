@@ -187,6 +187,7 @@ describe('Filter (R2) und Ansichten (U3)', () => {
     const fest = [
       'fehlt',
       'abgelaufen',
+      'keine E-Mail – nicht angefordert',
       'noch nicht angefordert',
       'läuft vor Ende ab',
       'gültig',

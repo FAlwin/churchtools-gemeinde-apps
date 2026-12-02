@@ -12,7 +12,11 @@
  * - nur wer laut `brauchtNachweis` den Nachweis braucht (kaputte Bedingung → niemand, E29),
  * - **„Nur wenn …“ nur als Admin**: Vertrauenspersonen sehen die Antworten nicht (M11: `fields: []`),
  * - nicht, wer schon in der Nachweis-Gruppe steht (jede Rolle, jeder Status),
- * - nicht, wer für diese Veranstaltung schon auf dem Merkzettel steht (E34) – der wurde ausgetragen.
+ * - nicht, wer für diese Veranstaltung schon auf dem Merkzettel steht (E34) – der wurde ausgetragen,
+ * - **nicht, wer gelesen keine E-Mail hat** (`ohneEmail`, E69): ohne Adresse scheitert der Ablauf an Mail und Einladung und
+ *   legt keine Folgeaufgaben an (M14/M15). Solche Personen kommen nicht auf den Merkzettel und zählen nicht gegen
+ *   `EINTRAGEN_MAX` – hat die Person beim nächsten Öffnen eine Adresse, wird sie eingetragen. Die Ampel zeigt sie als
+ *   „keine E-Mail – nicht angefordert“. Nicht lesbare Personen (fehlen in `GET /persons`) werden eingetragen wie bisher.
  *
  * **Robust** (vorübergehend ist nicht ungültig): Drosselung (429) beendet den Lauf sofort ohne weitere Anfrage; Netz/5xx
  * beenden ihn leise. In beiden Fällen wird nichts verbucht – der Merkzettel bekommt nur, was nach dem Eintragen nachgelesen
@@ -24,6 +28,7 @@
  * (`siehtAnmeldungen`) und tut sonst nichts außer den Namen abzulegen (`ohneRecht`).
  */
 import { kategorieSuchen, werteLesen, type ModulPort } from '../ct/modulDaten';
+import { ohneEmail } from '../ct/personEmail';
 import { einstellungenLesen, type OeffentlicheEinstellungen } from './formular';
 import {
   anmeldungenAus,
@@ -108,6 +113,8 @@ export interface EintragErgebnis {
   neu: Map<number, number[]>;
   /** Arten, an denen ChurchTools das Eintragen verweigert hat (anderes 403). */
   verweigert: number[];
+  /** Nicht eingetragen, weil gelesen ohne E-Mail (E69) – je Art. */
+  ohneEmail: Map<number, number[]>;
   abbruch: EintragAbbruch | null;
 }
 
@@ -184,7 +191,13 @@ export async function nachweiseEintragen(
 ): Promise<EintragErgebnis> {
   const max = k.max ?? EINTRAGEN_MAX;
   const pause = k.pause ?? EINTRAGEN_PAUSE_MS;
-  const ergebnis: EintragErgebnis = { arten: [], neu: new Map(), verweigert: [], abbruch: null };
+  const ergebnis: EintragErgebnis = {
+    arten: [],
+    neu: new Map(),
+    verweigert: [],
+    ohneEmail: new Map(),
+    abbruch: null,
+  };
   const mitgliederDerArt = (g: number) => port.alleSeiten<ArtMitglied>(`/groups/${g}/members`);
 
   // 1. Meine Arten: fertig eingerichtet und (ohne Admin) von mir geleitet – samt allen, die schon drinstehen.
@@ -281,13 +294,27 @@ export async function nachweiseEintragen(
     }
   }
 
+  // 5b. Wer keine E-Mail hat, bleibt draußen (E69) – gelesen in Paketen zu 50; nicht gelesen heißt „unbekannt“, nicht „keine“.
+  const ohne = new Set<number>();
+  const kandidaten = [...new Set(plan.map((x) => x.person))];
+  for (let i = 0; i < kandidaten.length; i += 50) {
+    const teil = kandidaten.slice(i, i + 50);
+    const personen = await port.holen<{ id?: number; email?: string | null }[]>(
+      `/persons?${teil.map((x) => `ids[]=${x}`).join('&')}&limit=${teil.length}`,
+    );
+    for (const p of personen) if (typeof p.id === 'number' && ohneEmail(p)) ohne.add(p.id);
+  }
+  for (const { art, person } of plan)
+    if (ohne.has(person) && !ergebnis.ohneEmail.get(art)?.includes(person))
+      ergebnis.ohneEmail.set(art, [...(ergebnis.ohneEmail.get(art) ?? []), person]);
+
   // 6. Eintragen – der Reihe nach, mit Pause; jede Person je Art nur einmal (auch wenn sie in zwei Veranstaltungen ist).
   const versucht = new Map<number, Set<number>>();
   const schonDrin = new Map<number, Set<number>>();
   const gesperrt = new Set<number>();
   let n = 0;
   for (const { art, person } of plan) {
-    if (gesperrt.has(art) || versucht.get(art)?.has(person)) continue;
+    if (ohne.has(person) || gesperrt.has(art) || versucht.get(art)?.has(person)) continue;
     if (n >= max) {
       ergebnis.abbruch = 'obergrenze';
       break;

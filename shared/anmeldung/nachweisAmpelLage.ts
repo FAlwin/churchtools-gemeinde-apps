@@ -65,6 +65,7 @@ export function nachweisLageBauen(
               zaehlt: zaehltFuerNachweis(e, b, { x, p }),
               stand,
               personId: p.personId,
+              ohneEmail: p.ohneEmail === true,
               letzterTag,
               heute,
             }),

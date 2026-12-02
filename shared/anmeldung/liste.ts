@@ -11,6 +11,7 @@
  * für sich. Was es einmal je Anmeldung gibt (Kontakt, Unterschrift, Betrag …), steht bei der ersten Person (Variante A,
  * `senden.ts`) – hat sie abgesagt, kommt es aus dem Verlauf.
  */
+import { ohneEmail } from '../ct/personEmail';
 import type { AdresseAntwort } from './adresse';
 import {
   alterAm,
@@ -101,6 +102,8 @@ export interface ListenMitglied {
   /** Vom Team eingetragen, nicht über das Formular (Verlauf: `origin: default`, A7-4). */
   vonHand: boolean;
   email: string | null;
+  /** Gelesen und **ohne** E-Mail (`ohneEmail`, E69) – fehlt, wenn die Person eine hat oder nicht gelesen wurde. */
+  ohneEmail?: true;
   geburtstag: string | null;
   /** Aus dem Profil (F4b), nicht aus der Anmeldung – der aktuelle Stand. */
   adresse: AdresseAntwort | null;
@@ -240,6 +243,7 @@ export function mitgliederstandAus(
       angemeldetAm: tag(dazu.get(m.personId)) ?? tag(m.memberStartDate),
       vonHand: vonHand.has(m.personId),
       email: p?.email ?? null,
+      ...(ohneEmail(p) ? { ohneEmail: true as const } : {}),
       geburtstag: p?.geburtstag ?? null,
       adresse: p?.adresse ?? null,
       werte,
@@ -286,6 +290,8 @@ export interface ListenPerson {
   warteplatz: number | null;
   /** E-Mail-Adresse der Person in ChurchTools (A7-5: an wen die Rundmail je Anmeldung geht). */
   email: string | null;
+  /** Gelesen und ohne E-Mail (E69) – wie `ListenMitglied.ohneEmail`. */
+  ohneEmail?: true;
   /** Straße, PLZ, Ort aus dem Profil (F4b). */
   adresse: AdresseAntwort | null;
   werte: Werte;
@@ -405,6 +411,7 @@ export function anmeldungenAus(
       status: m.status === 'wartet' ? 'wartet' : 'aktiv',
       warteplatz: m.warteplatz,
       email: m.email,
+      ...(m.ohneEmail ? { ohneEmail: true as const } : {}),
       adresse: m.adresse,
       werte: m.werte,
     }));

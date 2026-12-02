@@ -71,6 +71,7 @@ function nachweisAntworten(e: OeffentlicheEinstellungen, art: number): string[] 
   const feste: AmpelWert[] = [
     'fehlt',
     'abgelaufen',
+    'ohneMail',
     'nochNicht',
     'laeuftAb',
     'gueltig',

@@ -321,6 +321,14 @@ export const NACHWEIS_ABLAUF_NAME = 'Nachweise: Aufforderung und Einsicht';
 export const NACHWEIS_AUFGABE_ERSTE = 'Einsicht nehmen';
 export const NACHWEIS_AUFGABE_ERNEUT = 'Erneut einsehen';
 
+/**
+ * Warum eine Person ohne E-Mail nicht eingetragen wird (E69, M14/M15): Der Ablauf scheitert an Mail und Einladung
+ * (`email.missing`), es entstehen keine Folgeaufgaben – die Person läge ohne „Einsicht nehmen“/„Erneut einsehen“ in der
+ * Gruppe. Ob sie keine hat, sagt `ohneEmail` (`shared/ct/personEmail.ts`).
+ */
+export const NACHWEIS_OHNE_MAIL =
+  'Ohne E-Mail kann ChurchTools keine Aufforderung schicken. E-Mail erst in ChurchTools ergänzen.';
+
 /** Wie lange die erste Folgeaufgabe offen bleibt, bevor sie fällig ist (gemessen N0: 14 Tage). */
 const EINSICHT_TAGE = 14;
 

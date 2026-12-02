@@ -147,7 +147,10 @@ gleich das **Notenblatt** – die App zeigt danach Akkorde, ohne dass man etwas 
    Copyright erscheint einen Moment später.
 4. **Ohne Kategorie** prüfen, dass „Lied anlegen" **gesperrt** ist. Dann eine Kategorie antippen.
 5. **Lied anlegen** – in der Erfolgsansicht steht bei einem SongSelect-Lied **„Notenblatt bearbeiten"**
-   (04.09.2026): Antippen zeigt das geholte ChordPro im Editor; eine Zeile ändern, **Speichern**. Dann
+   (04.09.2026): Antippen zeigt das geholte ChordPro im Editor; eine Zeile ändern. **Am Rechner jetzt Escape
+   drücken:** Der Editor bleibt offen, die Änderung steht noch da (02.12.2026 – vorher schloss Escape das Fenster
+   samt Editor, aus dem Ablauf heraus wurde dabei schon verknüpft). Dann **Speichern**: Der Editor schließt sich,
+   die Erfolgsansicht steht wieder da. Dann
    **Lied öffnen**: Das Blatt muss Akkorde **und die Änderung** zeigen. In ChurchTools liegt weiter genau
    **eine** `<Titel>.chordpro` – ersetzt, nicht danebengelegt.
 6. In ChurchTools nachsehen: Kategorie, Autor, CCLI, Copyright, Arrangement, Notenblatt.
@@ -175,8 +178,8 @@ gleich das **Notenblatt** – die App zeigt danach Akkorde, ohne dass man etwas 
 
 - **Priorität:** normal
 - **Betrifft:** `ui/lied/NewSongSheet.tsx`, `ui/lied/editor/ChordEditor.tsx`, `ui/lied/SongPicker.tsx`, `ui/lied/useLiedSuche.ts`, `ui/lied/SongSelectTrefferListe.tsx`, `ui/lied/useNeuesLied.ts`, `server/src/services/setlistBuilder.ts`, `ui/lied/liedFormular.ts`, `client/src/pages/AllSongs.tsx`, `server/src/services/songVerwaltung.ts`, `server/src/services/ctSongCategories.ts`, `ui/lied/LiedVerknuepfen.tsx`
-- **Automatisiert:** teilweise – `ui/lied/liedFormular.test.ts`, `ui/lied/useNeuesLied.test.tsx` (Gerüst vs. geholtes Blatt, Speichern zieht das Ergebnis nach), `ui/lied/NewSongSheet.test.tsx` (Knopf, Editor ohne Versionsname, nichts öffnet sich von selbst), `server/src/services/arrangementFileVerwaltung.test.ts` (`originalNotenblattSchreiben`: erst hochladen, dann ersetzen; Versionen bleiben), `ui/lied/SongSelectTrefferListe.test.tsx`, `server/src/services/songVerwaltung.test.ts`; von Hand bleibt das Zusammenspiel mit ChurchTools und CCLI
-- **Historie:** #322, #378 (Wegwahl weg, Suche im Einfüge-Dialog)
+- **Automatisiert:** teilweise – `ui/lied/liedFormular.test.ts`, `ui/lied/useNeuesLied.test.tsx` (Gerüst vs. geholtes Blatt, Speichern zieht das Ergebnis nach), `ui/lied/NewSongSheet.test.tsx` (Knopf, Editor ohne Versionsname, nichts öffnet sich von selbst; Escape im Editor schließt und verknüpft nicht, das Fenster tritt zurück, der Editor liegt in der Fenster-Ebene), `server/src/services/arrangementFileVerwaltung.test.ts` (`originalNotenblattSchreiben`: erst hochladen, dann ersetzen; Versionen bleiben), `ui/lied/SongSelectTrefferListe.test.tsx`, `server/src/services/songVerwaltung.test.ts`; von Hand bleibt das Zusammenspiel mit ChurchTools und CCLI
+- **Historie:** #322, #378 (Wegwahl weg, Suche im Einfüge-Dialog), 02.12.2026 (Escape im Editor – zweite Stelle zu #1231)
 
 </details>
 

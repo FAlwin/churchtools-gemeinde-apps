@@ -92,11 +92,13 @@ vi.mock('./editor/ChordEditor', () => ({
     initialText: string;
     mitVersionsname?: boolean;
     onSave: (t: string, n: string) => void;
+    onClose: () => void;
   }) => (
     <div>
       <div data-testid="editor-text">{p.initialText}</div>
       <div data-testid="editor-versionsname">{String(p.mitVersionsname)}</div>
       <button onClick={() => p.onSave('{title: Neu}\n[D]Text', '')}>Editor speichern</button>
+      <button onClick={p.onClose}>Editor schließen</button>
     </div>
   ),
 }));
@@ -363,6 +365,68 @@ describe('NewSongSheet – „Notenblatt schreiben/bearbeiten" nach dem Anlegen 
 
     expect(notenblattSpeichern).toHaveBeenCalledWith('{title: Neu}\n[D]Text');
     await vi.waitFor(() => expect(screen.queryByTestId('editor-text')).toBeNull());
+  });
+
+  /**
+   * **Escape im Editor verwirft nichts** (02.12.2026, Fund beim Suchen nach der zweiten Stelle zu #1231): Der Editor
+   * stand in den Kindern des Fensters „Lied angelegt“, dessen Escape blieb also aktiv – ein Druck auf die Taste schloss
+   * das Fenster samt Editor und ungespeichertem Text (aus dem Ablauf heraus: verknüpfte und schloss). Seitdem tritt das
+   * Fenster zurück, solange der Editor offen ist – dasselbe Muster wie im Stammdaten-Fenster (`EditSongSheet`, #1231).
+   * Geprüft wird an den Rückrufen: Ein „Editor noch da“ wäre auch ohne Fix grün, weil `onClose` hier nichts schließt.
+   */
+  it('Escape im Editor schließt das Fenster nicht', async () => {
+    hookErgebnis.mockReturnValue(ERGEBNIS);
+    const onClose = vi.fn();
+    zeige({ onClose });
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt schreiben' }));
+    await screen.findByTestId('editor-text');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('Escape im Editor verknüpft nicht und schließt nicht – auch aus „Lied verknüpfen“', async () => {
+    hookErgebnis.mockReturnValue(ERGEBNIS);
+    const onClose = vi.fn();
+    const onVerknuepfen = vi.fn();
+    zeige({ onClose, onVerknuepfen });
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt schreiben' }));
+    await screen.findByTestId('editor-text');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onVerknuepfen).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('solange der Editor offen ist, tritt das Fenster zurück – danach steht es wieder da', async () => {
+    hookErgebnis.mockReturnValue(ERGEBNIS);
+    zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Notenblatt schreiben' }));
+    await screen.findByTestId('editor-text');
+    expect(screen.queryByText('Lied angelegt')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editor schließen' }));
+    expect(screen.queryByTestId('editor-text')).toBeNull();
+    expect(screen.getByText('Lied angelegt')).toBeTruthy();
+  });
+
+  /**
+   * Ohne das Fenster drumherum muss der Editor **selbst** in die Fenster-Ebene: Sonst läge er dort im DOM, wo der
+   * Aufrufer das Blatt zeichnet – im Ablauf also in der Seite, unter Vollflächen und Leisten (#1231 in anderer Gestalt).
+   */
+  it('der Editor liegt in der Fenster-Ebene, nicht in der Seite', async () => {
+    const wurzel = document.createElement('div');
+    wurzel.id = 'root';
+    document.body.appendChild(wurzel);
+    try {
+      hookErgebnis.mockReturnValue(ERGEBNIS);
+      zeige();
+      fireEvent.click(screen.getByRole('button', { name: 'Notenblatt schreiben' }));
+      const editor = await screen.findByTestId('editor-text');
+      expect(editor.closest('[data-fenster-ebene]')).not.toBeNull();
+    } finally {
+      wurzel.remove();
+    }
   });
 
   it('der Editor ist ein Angebot – nichts öffnet sich von selbst', () => {

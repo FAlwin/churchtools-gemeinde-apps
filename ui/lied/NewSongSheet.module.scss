@@ -108,3 +108,10 @@
     cursor: default;
   }
 }
+
+// Der Notenblatt-Editor nach dem Anlegen steht ohne das Fenster (es tritt zurück, damit Escape nichts verwirft) – er
+// braucht dieselbe Höhe wie ein Fenster, sonst läge er unter einer Vollfläche (`--ebene-vollflaeche`).
+.editorEbene {
+  position: relative;
+  z-index: var(--ebene-fenster);
+}

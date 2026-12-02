@@ -3,9 +3,11 @@
  *
  * Lag bis dahin in `server/src/services/ctSongSelect.ts` und `setlistBuilder.ts`. Die App ist dabei nur
  * **Fernbedienung**: Nicht wir fragen bei CCLI an, sondern ChurchTools – der zertifizierte Partner, mit
- * dem Abo der Gemeinde und der Sitzung des Nutzers. Gesprochen wird über die alte Schnittstelle
- * (`index.php?q=churchservice/ajax`); den Aufruf macht der Aufrufer (Server: `ctAjax`, Browser:
- * `ctAltAnfrage`), hier steht, was gefragt wird und wie die Antwort zu lesen ist.
+ * dem Abo der Gemeinde und der Sitzung des Nutzers. **Suche und Liedangaben** laufen seit #1239 über die
+ * REST-API `GET /api/ccli/songs…` (`SongSelectPort.lese`); **Liedtext und ChordPro** noch über die alte
+ * Schnittstelle (`index.php?q=churchservice/ajax`, `SongSelectPort.anfrage`) – ChordPro zieht in P5 nach,
+ * die Liedtext-Vorschau bleibt bewusst dort (#1239). Den Aufruf macht der Aufrufer (Server: `ctGet`/`ctAjax`,
+ * Browser: `ctDaten`/`ctAltAnfrage`), hier steht, was gefragt wird und wie die Antwort zu lesen ist.
  *
  * Gemessen und begründet in `docs/entwicklung/churchtools-songselect.md`.
  */
@@ -21,15 +23,22 @@ import { arrangementAus } from './schreibKern';
 import type { CtVerwalter } from './liedVerwaltung';
 import { liedinfoBeimImport } from './liedinfoImport';
 
-/** Der Anschluss an ChurchTools – derselbe wie für jeden Aufruf der alten Schnittstelle. */
-export type SongSelectPort = AltPort;
+/**
+ * Der Anschluss an ChurchTools: die alte Schnittstelle (`AltPort`, für Liedtext und ChordPro) **plus** ein
+ * REST-Lesezugriff (#1239). `lese` bekommt den Pfad **ohne** `/api` (z. B. `/ccli/songs/4328979`) und liefert
+ * den ausgepackten `data`-Teil. Es wirft Fehler mit `status` (404 = unbekannte Nummer). **Ein 401 bei gültiger
+ * Sitzung ist hier „kein Recht „use ccli"" und muss vom Aufrufer als 403 gemeldet werden, nicht als Abmeldung.**
+ */
+export type SongSelectPort = AltPort & {
+  lese(pfad: string): Promise<unknown>;
+};
 
 /**
  * Die SongSelect-Wortlaute. Getrennt von denen der Lied-Kategorien, weil ein Fehler beim Liedersuchen
  * etwas anderes ist. Wichtig ist die Trennung der letzten beiden: „ChurchTools antwortete nicht
  * lesbar" heißt, unser Vermittler klemmt; „Die Antwort von CCLI war nicht lesbar" die Gegenstelle.
  */
-export const SS_MELDUNGEN: AjaxMeldungen = {
+export const SS_MELDUNGEN: Required<AjaxMeldungen> = {
   verweigert: 'Keine Berechtigung für CCLI SongSelect in ChurchTools.',
   abgelehnt: 'ChurchTools hat die SongSelect-Anfrage abgelehnt',
   unlesbar: 'ChurchTools lieferte keine lesbare Antwort für SongSelect.',
@@ -38,7 +47,9 @@ export const SS_MELDUNGEN: AjaxMeldungen = {
 };
 
 /**
- * Ein SongSelect-Aufruf – **mit Blick auf den inneren Status von CCLI.**
+ * Ein SongSelect-Aufruf über die **alte** Schnittstelle (Liedtext, ChordPro) – **mit Blick auf den inneren
+ * Status von CCLI.** Die REST-Wege (`lese`) brauchen das nicht: Dort meldet ChurchTools Fehler mit eigenem
+ * HTTP-Status.
  *
  * ChurchTools packt die Antwort von CCLI in seine eigene Hülle; innen steht `statusCode` (gemessen
  * 08.10.2026: `200`, `message: "Success"`). Meldet CCLI dort einen Fehler, sagt die Hülle trotzdem
@@ -46,11 +57,7 @@ export const SS_MELDUNGEN: AjaxMeldungen = {
  * Wahrheit CCLI nicht geantwortet hat (Durchklick 08.10.2026: „Treu" ergab einmal nichts, gleich danach
  * 100 Treffer). Ein Erfolgssignal ist kein Beleg.
  */
-async function ss(
-  p: SongSelectPort,
-  func: string,
-  felder: Record<string, string>,
-): Promise<unknown> {
+async function ss(p: AltPort, func: string, felder: Record<string, string>): Promise<unknown> {
   const antwort = await p.anfrage(func, felder, SS_MELDUNGEN);
   const innen = antwort as { statusCode?: unknown; message?: unknown } | null;
   if (typeof innen?.statusCode === 'number' && innen.statusCode >= 400) {
@@ -77,14 +84,17 @@ function verfuegbar(i: CtInhalt | undefined): boolean {
   return i?.exists === true && i.isAuthorized === true;
 }
 
-/** Ein Treffer/Lied, wie CCLI es liefert – nur die Felder, die wir wirklich lesen. */
+/**
+ * Ein Treffer/Lied von `GET /api/ccli/songs…` – nur die Felder, die wir wirklich lesen (gemessen 02.12.2026,
+ * CT 3.139.1). `songNumber` kommt als **Text**, `keys` ersetzt `defaultKey`, `copyrights` ist in der Suche leer
+ * und erst bei der Einzelabfrage gefüllt. `isPublicDomain` gibt es nicht mehr.
+ */
 interface CtSongSelectRoh {
-  songNumber?: number;
+  songNumber?: unknown;
   title?: string;
   authors?: string[];
   copyrights?: string[];
-  defaultKey?: string[];
-  isPublicDomain?: boolean;
+  keys?: string[];
   content?: Record<string, CtInhalt>;
 }
 
@@ -92,24 +102,36 @@ interface CtSongSelectRoh {
  * Aus CCLIs Rohform unsere. **Bewusst nicht alles durchreichen:** Die Antwort enthält auch die
  * Konto-Nummer der Gemeinde bei CCLI, interne IDs und Links zur CCLI-API.
  */
-function treffer(r: CtSongSelectRoh): SongSelectTreffer {
+function treffer(r: CtSongSelectRoh): SongSelectTreffer | null {
+  // Die Nummer ist Text („4328979"). Was keine Zahl > 0 ist, wird verworfen – ein Treffer ohne Nummer
+  // ließe sich weder öffnen noch einfügen.
+  const nummer = Number(r.songNumber);
+  if (!Number.isInteger(nummer) || nummer <= 0) return null;
   return {
-    songNumber: r.songNumber ?? 0,
+    songNumber: nummer,
     title: r.title ?? '',
     authors: r.authors ?? [],
-    // `defaultKey` ist eine Liste und kann LEER sein (Lieder ohne hinterlegte Tonart, gemessen).
-    defaultKey: r.defaultKey?.[0] ?? null,
-    isPublicDomain: r.isPublicDomain === true,
+    // `keys` ist eine Liste und kann LEER sein (Lieder ohne hinterlegte Tonart, gemessen).
+    defaultKey: r.keys?.[0] ?? null,
     hasLyrics: verfuegbar(r.content?.lyrics),
     hasChordPro: verfuegbar(r.content?.chordPro),
     hasChordSheet: verfuegbar(r.content?.chordSheet),
   };
 }
 
+/** Treffer je Seite – mehr erlaubt ChurchTools nicht (`limit` über 100 → 400, gemessen 02.12.2026). */
+const SEITE = 100;
+/** Höchstens so viele Seiten (= 300 Treffer): Bei einer unscharfen Suche bringt Seite 4 niemandem etwas. */
+const MAX_SEITEN = 3;
+
 /**
- * Nach Titel suchen – ändert nichts. **Die Suche ist unscharf** („Wo ich auch stehe" ergab 147 Treffer);
- * ChurchTools holt 100 auf einmal, einen Weg zu weiteren Seiten gibt es nicht. `vollstaendig` sagt, ob
- * noch mehr da wären.
+ * Nach Titel suchen – ändert nichts. **Die Suche ist unscharf** („Wo ich auch stehe" ergab 149 Treffer).
+ *
+ * **Gemessen 02.12.2026 (CT 3.139.1, #1239):** `GET /api/ccli/songs?query=…&limit=100&page=n` liefert
+ * `{ data, meta.pagination }` – aber `meta.pagination.total` zählt nur die EINE Seite und `lastPage` ist
+ * immer 1. Beides ist unbrauchbar. Deshalb: Seiten holen, **solange eine Seite voll (100) ist, höchstens 3**.
+ * `vollstaendig` heißt: die letzte Seite war nicht voll; `gesamt` ist die Zahl der **geholten** Treffer –
+ * die echte Gesamtzahl kennt CCLI nicht mehr.
  */
 export async function songSelectSuchen(
   p: SongSelectPort,
@@ -117,28 +139,47 @@ export async function songSelectSuchen(
 ): Promise<SongSelectSuchergebnis> {
   const titel = songTitle.trim();
   if (!titel) throw p.fehler(400, 'Bitte einen Titel eingeben.');
-  const antwort = (await ss(p, 'getCCLISongsMatchingTitle', { songTitle: titel })) as {
-    pagination?: { totalItems?: number };
-    data?: { results?: CtSongSelectRoh[] };
-  };
-  const roh = antwort.data?.results ?? [];
-  const gesamt = antwort.pagination?.totalItems ?? roh.length;
-  return { treffer: roh.map(treffer), gesamt, vollstaendig: gesamt <= roh.length };
+  const alle: SongSelectTreffer[] = [];
+  let vollstaendig = false;
+  for (let seite = 1; seite <= MAX_SEITEN; seite++) {
+    const roh = await p.lese(
+      `/ccli/songs?query=${encodeURIComponent(titel)}&limit=${SEITE}&page=${seite}`,
+    );
+    const liste = Array.isArray(roh) ? (roh as CtSongSelectRoh[]) : [];
+    for (const r of liste) {
+      const t = treffer(r);
+      if (t) alle.push(t);
+    }
+    if (liste.length < SEITE) {
+      vollstaendig = true;
+      break;
+    }
+  }
+  return { treffer: alle, gesamt: alle.length, vollstaendig };
 }
 
-/** Ein Lied per CCLI-Nummer – samt **Copyright** (steht nur hier, nicht in der Trefferliste). */
+/**
+ * Ein Lied per CCLI-Nummer – samt **Copyright** (steht nur hier, nicht in der Trefferliste).
+ * `GET /api/ccli/songs/{nr}`; eine unbekannte Nummer ist dort ein **404** (`ccli.songnumber.not.found`).
+ */
 export async function songSelectLied(
   p: SongSelectPort,
   songNumber: number,
 ): Promise<SongSelectSong> {
-  const antwort = (await ss(p, 'getCCLISongData', { songNumber: String(songNumber) })) as {
-    data?: CtSongSelectRoh;
-  };
-  const roh = antwort.data;
-  if (!roh?.songNumber) {
+  let roh: CtSongSelectRoh | null;
+  try {
+    roh = (await p.lese(`/ccli/songs/${songNumber}`)) as CtSongSelectRoh | null;
+  } catch (e) {
+    if ((e as { status?: unknown } | null)?.status === 404) {
+      throw p.fehler(404, `Zur CCLI-Nummer ${songNumber} wurde nichts gefunden.`);
+    }
+    throw e;
+  }
+  const t = roh ? treffer(roh) : null;
+  if (!roh || !t) {
     throw p.fehler(404, `Zur CCLI-Nummer ${songNumber} wurde nichts gefunden.`);
   }
-  return { ...treffer(roh), copyright: roh.copyrights?.[0] ?? null };
+  return { ...t, copyright: roh.copyrights?.[0] ?? null };
 }
 
 /** So liefert CCLI den Liedtext – gemessen am 14.08.2026 (`probe-ccli-lyrics.ts`). */
@@ -158,7 +199,7 @@ interface CtLyricsRoh {
  * erscheint, ist offen – deshalb ruft die Oberfläche ihn nur für bewusst geöffnete Treffer ab.
  */
 export async function songSelectLiedtext(
-  p: SongSelectPort,
+  p: AltPort,
   songNumber: number,
 ): Promise<SongSelectLiedtext> {
   const antwort = (await ss(p, 'getCCLILyrics', { songNumber: String(songNumber) })) as {
@@ -188,7 +229,7 @@ export async function songSelectLiedtext(
  * hochladen, dann aufräumen. `tonality` bestimmt die Tonart, in der CCLI liefert.
  */
 export async function songSelectChordPro(
-  p: SongSelectPort,
+  p: AltPort,
   auftrag: { arrangementId: number; songNumber: number; title: string; tonality: string },
 ): Promise<string> {
   const antwort = (await ss(p, 'getCCLIChordPro', {

@@ -7,8 +7,9 @@ import { FakeCt } from './ctFake.testutil';
 /**
  * CCLI SongSelect in der Erweiterung (#335, 3b-5). Die Regeln (Lizenzfilter, keine Interna, Tonart,
  * „erst holen, dann ersetzen") prüfen die Server-Tests – sie laufen seit dem Umzug durch dieselben
- * Funktionen in `@shared/ct/songselect`. Hier geht es um den Weg des Browsers: alte Schnittstelle mit
- * CSRF und `X-Requested-With`, die doppelt verpackte Antwort, das Schreiben in ChurchTools.
+ * Funktionen in `@shared/ct/songselect`. Hier geht es um den Weg des Browsers: Suche und Liedangaben über
+ * `GET /api/ccli/songs…` (#1239), Liedtext und ChordPro noch über die alte Schnittstelle mit CSRF und
+ * `X-Requested-With` (doppelt verpackte Antwort), das Schreiben in ChurchTools.
  */
 let ct: FakeCt;
 const AJAX = 'POST /index.php?q=churchservice/ajax';
@@ -22,19 +23,31 @@ function ccli(innen: unknown): () => Response {
     });
 }
 
+/** Ein Treffer von `GET /api/ccli/songs` in der GEMESSENEN Form (02.12.2026): Nummer als Text, `keys`. */
 const TREFFER = {
   title: 'Wo ich auch stehe',
-  songNumber: 4330228,
-  defaultKey: ['C'],
+  songNumber: '4330228',
+  keys: ['C'],
   authors: ['Albert Frey'],
-  copyrights: ['2002 Immanuel Lobpreisverlag'],
-  isPublicDomain: false,
+  copyrights: [] as string[],
+  tempo: null,
   ccliAccountNumber: 999,
   content: {
     lyrics: { exists: true, isAuthorized: true },
     chordPro: { exists: true, isAuthorized: false },
   },
 };
+
+/** Die Hülle von ChurchTools um eine Trefferliste. `pagination` ist nur die der einen Seite (gemessen). */
+function seite(treffer: unknown[]) {
+  return {
+    data: treffer,
+    meta: {
+      count: treffer.length,
+      pagination: { total: treffer.length, limit: 100, current: 1, lastPage: 1 },
+    },
+  };
+}
 
 const ORIGINAL = {
   name: 'Treu.chordpro',
@@ -75,53 +88,45 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Suchen und Abfragen über die alte Schnittstelle', () => {
-  it('Suche: richtige Funktion, CSRF-Token und X-Requested-With; Lizenz zählt, Interna bleiben draußen', async () => {
-    ct.schreibAntworten[AJAX] = ccli({
-      pagination: { totalItems: 147 },
-      data: { results: [TREFFER] },
-    });
+describe('Suchen und Abfragen über /api/ccli/songs', () => {
+  it('Suche: Titel, limit und page in der Anfrage; Lizenz zählt, Interna bleiben draußen', async () => {
+    ct.liefere('/api/ccli/songs', seite([TREFFER]));
     const r = await suchen('  Wo ich auch stehe ');
-    expect(ct.geschrieben).toMatchObject([
-      {
-        was: AJAX,
-        felder: { func: 'getCCLISongsMatchingTitle', songTitle: 'Wo ich auch stehe' },
-        csrf: 'csrf-123',
-        xrw: 'XMLHttpRequest',
-      },
+    expect(ct.aufrufe.filter((a) => a.includes('/api/ccli/'))).toEqual([
+      'GET /api/ccli/songs?query=Wo%20ich%20auch%20stehe&limit=100&page=1',
     ]);
-    expect(r.vollstaendig).toBe(false);
-    expect(r.treffer[0]).toMatchObject({ hasLyrics: true, hasChordPro: false, defaultKey: 'C' });
+    expect(r.vollstaendig).toBe(true);
+    expect(r.gesamt).toBe(1);
+    expect(r.treffer[0]).toEqual({
+      songNumber: 4330228,
+      title: 'Wo ich auch stehe',
+      authors: ['Albert Frey'],
+      defaultKey: 'C',
+      hasLyrics: true,
+      hasChordPro: false,
+      hasChordSheet: false,
+    });
     expect(JSON.stringify(r)).not.toContain('999');
-  });
-
-  it('meldet CCLI innen einen Fehler, ist das ein Fehler – keine leere Trefferliste', async () => {
-    // Die Hülle von ChurchTools sagt „success", innen steht der Status von CCLI.
-    ct.schreibAntworten[AJAX] = ccli({ statusCode: 503, message: 'Service Unavailable' });
-    await expect(suchen('Treu')).rejects.toMatchObject({
-      status: 502,
-      message: expect.stringContaining('CCLI 503') as unknown,
-    });
-  });
-
-  it('innen 200 (gemessen) ist kein Fehler', async () => {
-    ct.schreibAntworten[AJAX] = ccli({
-      statusCode: 200,
-      message: 'Success',
-      pagination: { totalItems: 1 },
-      data: { results: [TREFFER] },
-    });
-    expect((await suchen('Treu')).treffer).toHaveLength(1);
   });
 
   it('ein leerer Titel geht gar nicht erst raus', async () => {
     await expect(suchen('   ')).rejects.toMatchObject({ status: 400 });
-    expect(ct.geschrieben).toEqual([]);
+    expect(ct.aufrufe.filter((a) => a.includes('/api/ccli/'))).toEqual([]);
   });
 
-  it('Abfrage per Nummer liefert das Copyright, Liedtext samt Hinweis von CCLI', async () => {
-    ct.schreibAntworten[AJAX] = ccli({ data: TREFFER });
+  it('Abfrage per Nummer liefert das Copyright; unbekannte Nummer → die bisherige Meldung', async () => {
+    ct.liefere('/api/ccli/songs/4330228', {
+      data: { ...TREFFER, copyrights: ['2002 Immanuel Lobpreisverlag'] },
+    });
     expect(await lied(4330228)).toMatchObject({ copyright: '2002 Immanuel Lobpreisverlag' });
+    ct.liefere('/api/ccli/songs/1', { messageKey: 'ccli.songnumber.not.found' }, 404);
+    await expect(lied(1)).rejects.toMatchObject({
+      status: 404,
+      message: 'Zur CCLI-Nummer 1 wurde nichts gefunden.',
+    });
+  });
+
+  it('Liedtext läuft weiter über die alte Schnittstelle, samt Hinweis von CCLI', async () => {
     ct.schreibAntworten[AJAX] = ccli({
       data: {
         songNumber: 4330228,
@@ -133,11 +138,11 @@ describe('Suchen und Abfragen über die alte Schnittstelle', () => {
       teile: [{ label: 'Vers 1', text: 'Wo ich auch stehe' }],
       disclaimer: 'For use solely with the SongSelect Terms of Use.',
     });
+    expect(ct.geschrieben[0].felder).toMatchObject({ func: 'getCCLILyrics' });
   });
 
-  it('kein Recht → die SongSelect-Meldung, kein „Sitzung abgelaufen"', async () => {
-    ct.schreibAntworten[AJAX] = () =>
-      new Response(JSON.stringify({ message: 'Die Session ist abgelaufen' }), { status: 401 });
+  it('kein Recht (401 bei gültiger Sitzung) → die SongSelect-Meldung, kein „Sitzung abgelaufen"', async () => {
+    ct.liefere('/api/ccli/songs', { messageKey: 'exception.unauthorized' }, 401);
     const fehler = await suchen('Treu').catch((e: unknown) => e);
     expect(fehler).toBeInstanceOf(KeinSpeicherRecht);
     expect((fehler as Error).message).toBe(
@@ -183,8 +188,9 @@ describe('Notenblatt aus SongSelect holen', () => {
 
   it('ohne Tonart am Arrangement und ohne Vorschlag von CCLI: Abbruch statt Raten, nichts geschrieben', async () => {
     liedMitTonart(null);
-    ct.schreibAntworten[AJAX] = ccli({ data: { ...TREFFER, defaultKey: [] } });
+    ct.liefere('/api/ccli/songs/4330228', { data: { ...TREFFER, keys: [] } });
     await expect(notenblattAusCcli(7, 70, 4330228)).rejects.toMatchObject({ status: 400 });
-    expect(ct.geschrieben.map((g) => g.felder?.func ?? g.was)).toEqual(['getCCLISongData']);
+    // Die Tonart kam per REST – geschrieben wurde nichts (kein ChordPro-Abruf, kein Upload).
+    expect(ct.geschrieben).toEqual([]);
   });
 });

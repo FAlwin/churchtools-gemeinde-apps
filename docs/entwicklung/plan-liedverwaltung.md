@@ -129,11 +129,11 @@ ist der zertifizierte Partner, die Gemeinde hat das Abo, unsere App löst nur au
 
 Gemessen am 11.08.2026, Einzelheiten in [`churchtools-songselect.md`](./churchtools-songselect.md):
 
-| Was                      | Aufruf                          | Ändert etwas? |
-| ------------------------ | ------------------------------- | ------------- |
-| Nach Titel suchen        | `getCCLISongsMatchingTitle`     | nein          |
-| Per CCLI-Nummer abfragen | `getCCLISongData`               | nein          |
-| ChordPro holen           | `getCCLIChordPro` (mit Tonart!) | **ja**        |
+| Was                      | Aufruf                                                          | Ändert etwas? |
+| ------------------------ | --------------------------------------------------------------- | ------------- |
+| Nach Titel suchen        | `getCCLISongsMatchingTitle` (seit #1239: `GET /api/ccli/songs`) | nein          |
+| Per CCLI-Nummer abfragen | `getCCLISongData` (seit #1239: `GET /api/ccli/songs/{nr}`)      | nein          |
+| ChordPro holen           | `getCCLIChordPro` (mit Tonart!)                                 | **ja**        |
 
 Alle drei über `POST /index.php?q=churchservice/ajax` mit CSRF-Token und Sitzungs-Cookie – **beides
 hat unser Server bereits.**
@@ -208,8 +208,9 @@ halb gescheiterten Anlegen. Der zweite Versuch fände es dann nicht. Sie muss au
   Leere.
 - **Die Suche ist unscharf** (147 Treffer für „Wo ich auch stehe"). Die Trefferliste muss die
   Unterscheidungsmerkmale zeigen: Titel, Autoren, Nummer, verfügbare Formate.
-- **Blättern ist ungeklärt** – ChurchTools holt 100 von 147 und zeigt keinen Weg weiter. Die App darf
-  nicht so tun, als sei die Liste vollständig; besser zum Verfeinern der Suche raten.
+- **Blättern** – früher (alte Schnittstelle) holte ChurchTools 100 von 147 und zeigte keinen Weg weiter; seit
+  #1239 (`/api/ccli/songs`, `page`) holt die App bis zu 3 Seiten. Sie darf trotzdem nicht so tun, als sei die
+  Liste vollständig; bei vollen Seiten rät sie zum Verfeinern der Suche.
 - **Undokumentierte interne Schnittstelle.** Sie gehört hinter **eine** Stelle – seit Schritt 7 das
   eigene Modul `ctAjax.ts`, damit ein ChurchTools-Update genau einen Ort trifft. (Bis dahin stand sie
   privat in `ctSongSelect.ts`; mit den Lied-Kategorien kam ein zweiter Nutzer, und eine zweite Fassung

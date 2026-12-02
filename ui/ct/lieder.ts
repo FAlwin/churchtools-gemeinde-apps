@@ -35,6 +35,7 @@ import {
   songSelectLied,
   songSelectLiedtext,
   songSelectSuchen,
+  SS_MELDUNGEN,
   type SongSelectPort,
 } from '@shared/ct/songselect';
 import {
@@ -215,6 +216,9 @@ export async function arrangementVerwaltung(songId: number): Promise<Arrangement
 
 export const songSelect: SongSelectPort = {
   anfrage: (func, felder, meldungen) => ctAltAnfrage(func, felder, meldungen),
+  // Suche und Liedangaben über `/api/ccli/songs…` (#1239). Ein 401 ist hier fehlendes Recht „use ccli": `fehlerAus`
+  // fragt whoami und meldet es als `KeinSpeicherRecht` (403), nur „niemand angemeldet" bleibt 401.
+  lese: (pfad) => ctDaten<unknown>(pfad, { verweigert: SS_MELDUNGEN.verweigert }),
   fehler: (status, meldung) => new ApiError(status, meldung),
 };
 

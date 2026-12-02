@@ -128,8 +128,12 @@
     dann löschen, `(App)`-Versionen bleiben" – jetzt EINE Stelle für beide Wege. `ChordEditor` hat dafür
     `mitVersionsname={false}`. Die ChurchTools-Aufrufe liegen in **`ui/lied/useNotenblatt.ts`** (Starttext
     holen oder Gerüst, speichern, `['song-chart', songId]` verwerfen) – **eine** Stelle für `NewSongSheet`
-    (über `useNeuesLied`) **und** `EditSongSheet` („Notenblatt bearbeiten" im Stammdaten-Blatt, braucht
-    dafür `arrangementId` + `tonart` vom Aufrufer). Nicht in den Komponenten. **Gegen den Stub nicht
+    (über `useNeuesLied`) **und** `OriginalNotenblatt` (laden mit Fehler/„Erneut versuchen“, Editor, speichern) – den
+    nehmen „Notenblatt bearbeiten" im Stammdaten-Blatt (`EditSongSheet`) und im Lied-Menü (#1231). Nicht in den Komponenten.
+    ⚠️ **Der `ChordEditor` ist kein `Sheet`** (`z-index: 120` im Inhalt): Über einem `Sheet` geöffnet, lag er seit dem
+    20.11. UNTER dessen Fenster-Ebene – darum tritt das Stammdaten-Fenster zurück, solange er offen ist (#1231).
+    **Nach jeder Lied-, Arrangement- oder Notenblatt-Änderung lädt `musikLiedZugriff.nachAenderung` auch die Abläufe neu**
+    (#1231): Das Liedblatt aus einem Ablauf nimmt Tonart und Text aus der Ablauf-Abfrage, nicht aus `liedblaetter`. **Gegen den Stub nicht
     durchklickbar** – er kann keine Lieder anlegen (kein `POST /api/songs`); der Weg ist TF-LIB-03.
 
     **Beim Durchsehen der Liste wird nichts abgefragt** – geprüft am `enabled`-Argument beider Hooks.
@@ -494,7 +498,7 @@ beenden“, beim Ansehen nur „Zurück zu den eigenen Notizen“. Jeder Knopf s
 **Fenster darunter** (Aussehen, Tempo, Hinweis „Ablauf geändert“) hängen an der GEMESSENEN Unterkante
 (`--blatt-kopf-unten` im Blatt, `--blatt-kopf-unten-fix` für `fixed`; `--chart-kopf-unten` nur noch Vorgabe) und
 öffnen unter ihrem Knopf (`--werkzeug-links`). Das **Lied-Menü** ist seit 29.10.2026 ein Fenster in der Mitte (`Sheet`)
-mit Übersicht – Tonart, Anzeige, Version, Bearbeiten („Im Editor öffnen“ direkt), Teilen – und Unterseiten mit „‹“ (`Sheet zurueck`); eine Unterseite mit nur
+mit Übersicht – Tonart, Anzeige, Version, Bearbeiten („Notenblatt bearbeiten“, „Eigene Version anlegen“ direkt, #1231), Teilen – und Unterseiten mit „‹“ (`Sheet zurueck`); eine Unterseite mit nur
 einem Punkt entfällt (`SongMenu.tsx`). Die Fußleiste nutzt
 `--blatt-fuss-polster` (in der Erweiterung schmal wie `--reiter-polster`; `ui/design/polster.test.ts` verlangt für
 jedes `…-polster` das Gegenstück). Seit B3 (30.10.2026) ist die Fußleiste „‹ Zurück“ · „Nächstes

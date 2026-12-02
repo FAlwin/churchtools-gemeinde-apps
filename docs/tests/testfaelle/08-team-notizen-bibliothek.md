@@ -231,7 +231,7 @@ TF-LIB-03 – **nicht ein echtes Gemeindelied.** Dieser Test schreibt und lösch
 stehen unverändert daneben.** Das ist der eigentliche Prüfpunkt: ChurchTools ersetzt beim Speichern
 den ganzen Datensatz, und die App muss den Rest bewahren.
 
-1. Ein Lied öffnen, das gewählte Lied oben antippen, **Bearbeiten → Dateien · Stammdaten › „Stammdaten …"** wählen. Prüfen: Alle Felder sind mit dem
+1. Ein Lied öffnen, das gewählte Lied oben antippen, **Bearbeiten › „Lied und Arrangements …"** wählen. Prüfen: Alle Felder sind mit dem
    gefüllt, was in ChurchTools steht.
 2. **Speichern muss gesperrt sein**, solange nichts geändert ist.
 3. Nur den **Namen** ändern und speichern. Danach in ChurchTools nachsehen: Der Name ist neu –
@@ -247,19 +247,53 @@ den ganzen Datensatz, und die App muss den Rest bewahren.
    **Speichern**: Editor zu, Meldung „Das Notenblatt von … wurde gespeichert." Das Lied öffnen – das
    Blatt zeigt die Änderung. In ChurchTools: weiter genau **eine** `<Titel>.chordpro`, eigene Fassungen
    `(App)` unverändert.
+   **Seit #1231 auch aus dem geöffneten Lied:** Lied-Menü › „Lied und Arrangements …" › **„Notenblatt bearbeiten"** –
+   der Editor liegt **sichtbar oben** und lässt sich bearbeiten; das Stammdaten-Fenster ist so lange weg (vorher öffnete
+   der Editor unsichtbar darunter, man hing im Fenster fest). Vorher den Liednamen ändern, ohne zu speichern, dann
+   „Notenblatt bearbeiten" → **Abbrechen**: Das Stammdaten-Fenster ist wieder da, der geänderte Name steht noch drin.
+   Derselbe Editor kommt direkt über Lied-Menü › **„Notenblatt bearbeiten"**; Speichern → Meldung, zurück im Blatt.
+   Im Flugmodus „Notenblatt bearbeiten" → das Fenster sagt „Das Notenblatt konnte nicht geladen werden.“ mit
+   „Erneut versuchen“ (vorher geschah still nichts).
 8. **Löschen:** unten „Lied löschen …". Die Rückfrage muss die **Folgen** nennen (Arrangements,
    Notenblätter, Dateien, Ablauf). **Abbrechen** darf nichts tun.
 9. Nun wirklich löschen. Aus dem geöffneten Lied heraus muss die App die Blatt-Ansicht **verlassen**;
    im Liederheft verschwindet das Lied aus der Liste. In ChurchTools nachsehen: Es ist weg.
-10. Zum Schluss mit einem Konto **ohne** das Recht „Lieder bearbeiten" nachsehen: Weder „Stammdaten …"
+10. Zum Schluss mit einem Konto **ohne** das Recht „Lieder bearbeiten" nachsehen: Weder „Lied und Arrangements …"
     im Lied-Menü noch der Stift im Liederheft dürfen erscheinen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/components/EditSongSheet.tsx`, `ui/lied/useNotenblatt.ts`, `ui/lied/SongFields.tsx`, `ui/lied/liedFormular.ts`, `client/src/components/SongMenu.tsx`, `client/src/pages/AllSongs.tsx`, `server/src/services/songPayload.ts`, `server/src/services/songVerwaltung.ts`, `server/src/services/ctWrite.ts`
-- **Automatisiert:** teilweise – `server/src/services/songPayload.test.ts` (Feld-Erhalt!), `server/src/services/songVerwaltung.test.ts`, `ui/lied/liedFormular.test.ts`, `client/src/components/EditSongSheet.test.tsx` (auch „Notenblatt bearbeiten": Editor ohne Versionsname, Speichern meldet), `ui/lied/useNotenblatt.test.tsx`; von Hand bleibt, dass ChurchTools die Felder wirklich behält und das Original ersetzt statt danebengelegt wird
-- **Historie:** #322
+- **Betrifft:** `client/src/components/EditSongSheet.tsx`, `client/src/components/OriginalNotenblatt.tsx`, `ui/lied/useNotenblatt.ts`, `ui/lied/SongFields.tsx`, `ui/lied/liedFormular.ts`, `client/src/components/SongMenu.tsx`, `client/src/pages/AllSongs.tsx`, `server/src/services/songPayload.ts`, `server/src/services/songVerwaltung.ts`, `server/src/services/ctWrite.ts`
+- **Automatisiert:** teilweise – `server/src/services/songPayload.test.ts` (Feld-Erhalt!), `server/src/services/songVerwaltung.test.ts`, `ui/lied/liedFormular.test.ts`, `client/src/components/EditSongSheet.test.tsx` (auch „Notenblatt bearbeiten": Editor ohne Versionsname, Speichern meldet; seit #1231: Fenster weg, solange der Editor offen ist, Eingaben bleiben, Ladefehler mit „Erneut versuchen“), `ui/lied/useNotenblatt.test.tsx`; von Hand bleibt, dass ChurchTools die Felder wirklich behält und das Original ersetzt statt danebengelegt wird
+- **Historie:** #322; #1231 (Editor lag unter dem Stammdaten-Fenster, Alwin 02.12.2026)
+
+</details>
+
+### TF-LIB-10 · Neue Tonart steht sofort im Ablauf
+
+**Das brauchst du:** Ein Konto mit „Lieder bearbeiten“, ein **Testlied** (nicht ein echtes Gemeindelied) in einem
+Ablauf, Rechner, iPad und Handy. Dieser Test schreibt in ChurchTools – am Ende die alte Tonart wieder eintragen.
+
+**Das muss passieren:** Nach dem Speichern einer neuen Tonart zeigt das offene Liedblatt sie **sofort** – im Kopf des
+Blatts, in der Ablauf-Leiste oben und in der Liederliste. Vorher dauerte es bis zum nächsten Abgleich (Minuten).
+
+1. Den Ablauf öffnen, das Testlied aufschlagen, die Tonart oben in der Leiste merken (z. B. „E“).
+2. Lied-Menü › „Lied und Arrangements …“ › das Standard-Arrangement › **Tonart** ändern (z. B. „F“) › **Speichern** ›
+   **Schließen**.
+3. Ohne Neuladen: Leiste oben und Blattkopf zeigen „F“. Zurück in den Ablauf und wieder hinein: weiter „F“.
+4. Liederheft: In der Zeile des Liedes steht „F“.
+5. Dasselbe mit „Notenblatt bearbeiten“ (eine Zeile ändern, speichern): Das offene Blatt zeigt den neuen Text sofort.
+6. **Leiste oben:** Nummer, Titel, Tonart und Fassungsname („1 Treu E · Alwin Test ⌄“) stehen auf **einer**
+   Grundlinie – am Rechner, am iPad und am Handy hochkant (dort größere Schrift).
+7. Tonart wieder auf den alten Wert stellen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/hooks/musikLiedZugriff.ts`, `client/src/hooks/useServices.ts`, `ui/lied/liedDaten.ts`, `ui/lied/useNotenblatt.ts`, `client/src/components/AblaufLeiste.tsx`, `client/src/components/BlattKopf.module.scss`
+- **Automatisiert:** weitgehend – `client/src/hooks/aenderungErneuertAblauf.test.tsx` (Arrangement ändern, Standard wechseln, Notenblatt speichern → Ablauf veraltet), `client/src/hooks/musikLiedZugriff.test.ts`, `client/src/components/ablaufLeisteGrundlinie.test.tsx` (Aufbau + Grundlinien-Regel); von Hand bleibt der Blick aufs Gerät
+- **Historie:** #1231 (Alwin 02.12.2026). Nachgemessen in der Test-Instanz: ChurchTools liefert die neue Tonart im Ablauf sofort (`agenda` → `song.key`), es fehlte nur das Neuladen in der App. Gemessen im Browser (Demo): vorher saßen Nummer und Tonart 1 px über der Grundlinie des Titels, danach alle gleich (Rechner, iPad, Handy).
 
 </details>
 

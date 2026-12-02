@@ -29,13 +29,12 @@ const MIT_TREFFERN: SongSelectSuchergebnis = {
       title: 'Treu',
       authors: ['Autor A'],
       defaultKey: 'E',
-      isPublicDomain: false,
       hasLyrics: true,
       hasChordPro: true,
       hasChordSheet: true,
     },
   ],
-  gesamt: 147,
+  gesamt: 1,
   vollstaendig: false,
 };
 
@@ -62,12 +61,14 @@ describe('SongSelectTrefferListe – Regression zum Absturz vom 13.08.2026', () 
     expect(screen.getByText(/Nr. 5841527/)).toBeTruthy();
   });
 
-  it('sagt mit den Zahlen DES SERVERS, dass die Liste unvollständig ist', () => {
+  it('sagt „mehr als" die geholten, wenn der Server die Liste als unvollständig meldet', () => {
     // Vorher stand hier ein geratenes `laenge >= 100` – dieselbe Rechnung ein zweites Mal und schlechter.
+    // Die Gesamtzahl kennt CCLI seit #1239 nicht mehr: genannt wird nur, was geholt wurde.
     suche.mockReturnValue({ data: MIT_TREFFERN, isLoading: false, isError: false });
     zeige('Treu');
 
-    expect(screen.getByText(/147 Treffer/)).toBeTruthy();
+    expect(screen.getByText(/Mehr als 1 Treffer zu „Treu"/)).toBeTruthy();
+    expect(screen.getByText(/such genauer/)).toBeTruthy();
   });
 
   it('schweigt, wenn der Server die Liste als vollständig meldet', () => {

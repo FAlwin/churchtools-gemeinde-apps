@@ -71,7 +71,6 @@ const SS_TREFFER: SongSelectSuchergebnis = {
       title: 'Stub-Lied',
       authors: ['CCLI-Autor'],
       defaultKey: 'E',
-      isPublicDomain: false,
       hasLyrics: true,
       hasChordPro: true,
       hasChordSheet: true,

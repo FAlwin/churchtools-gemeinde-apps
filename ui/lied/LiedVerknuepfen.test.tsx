@@ -42,7 +42,6 @@ const TREFFER: SongSelectTreffer = {
   title: 'Treu',
   authors: ['Autor A'],
   defaultKey: 'E',
-  isPublicDomain: false,
   hasLyrics: true,
   hasChordPro: true,
   hasChordSheet: true,

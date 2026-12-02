@@ -94,14 +94,14 @@ export function SongSelectTrefferListe({
       ))}
 
       {/**
-       * Blättern gibt es bei ChurchTools nicht: Es holt 100 Treffer auf einmal und zeigt keinen Weg
-       * weiter (gemessen: 147 zu „Wo ich auch stehe"). **Ob die Liste vollständig ist, sagt der Server**
+       * Der Server holt bis zu 3 Seiten à 100 Treffer (#1239). Die Gesamtzahl kennt CCLI nicht mehr,
+       * deshalb steht hier nur „mehr als" die geholten. **Ob die Liste vollständig ist, sagt der Server**
        * (`vollstaendig`) – ein `liste.length >= 100` daneben wäre dieselbe Rechnung ein zweites Mal.
        */}
       {suche.data && !suche.data.vollstaendig && (
         <div className={styles.hinweis}>
-          SongSelect hat {suche.data.gesamt} Treffer zu „{begriff}", angezeigt werden {liste.length}
-          . Ist das gesuchte Lied nicht dabei, such genauer.
+          Mehr als {liste.length} Treffer zu „{begriff}". Ist das gesuchte Lied nicht dabei, such
+          genauer.
         </div>
       )}
     </div>

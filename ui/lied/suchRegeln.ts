@@ -30,7 +30,6 @@ export function trefferUnterzeile(t: SongSelectTreffer): string {
   if (t.hasChordPro) teile.push('Akkorde');
   else if (t.hasChordSheet) teile.push('nur Notenblatt (PDF)');
   else if (t.hasLyrics) teile.push('nur Text');
-  if (t.isPublicDomain) teile.push('gemeinfrei');
   return teile.join(' · ');
 }
 

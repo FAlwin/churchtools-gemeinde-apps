@@ -14,7 +14,6 @@ const TREFFER: SongSelectTreffer = {
   title: 'Treu',
   authors: ['Autor A', 'Autor B'],
   defaultKey: 'E',
-  isPublicDomain: false,
   hasLyrics: true,
   hasChordPro: true,
   hasChordSheet: true,
@@ -34,10 +33,6 @@ describe('trefferUnterzeile', () => {
 
   it('kommt ohne Autoren aus', () => {
     expect(trefferUnterzeile({ ...TREFFER, authors: [] })).toBe('Nr. 5841527 · Akkorde');
-  });
-
-  it('nennt gemeinfrei', () => {
-    expect(trefferUnterzeile({ ...TREFFER, isPublicDomain: true })).toContain('gemeinfrei');
   });
 });
 

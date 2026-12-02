@@ -589,22 +589,37 @@ const permissions = {
  * `getMasterData` direkt ein Objekt. Ein Stub, der das glättet, würde genau den Fehler verdecken, den
  * die Grenze zu ChurchTools produziert.
  */
+/**
+ * Die SongSelect-Treffer von `GET /api/ccli/songs` (#1239) – **in der Form, die am 02.12.2026 an CT 3.139.1
+ * gemessen wurde:** `songNumber` als Text, `keys` (Liste, kann leer sein), `copyrights` in der Suche leer,
+ * `content` je Format mit `exists`/`isAuthorized`; `isPublicDomain` gibt es nicht mehr.
+ */
 const CCLI_TREFFER = [
   {
-    songNumber: 5841527,
+    songNumber: '5841527',
     title: 'Stub-Lied bei SongSelect',
     authors: ['CCLI-Autor A', 'CCLI-Autor B'],
-    defaultKey: ['E'],
-    isPublicDomain: false,
-    content: { ChordPro: {}, Lyrics: {} },
+    copyrights: [],
+    keys: ['E'],
+    tempo: null,
+    content: {
+      lyrics: { exists: true, isAuthorized: true },
+      chordPro: { exists: true, isAuthorized: true },
+      chordSheet: { exists: false, isAuthorized: false },
+    },
   },
   {
-    songNumber: 7654321,
+    songNumber: '7654321',
     title: 'Stub-Lied bei SongSelect (andere Fassung)',
     authors: ['CCLI-Autor C'],
-    defaultKey: ['G'],
-    isPublicDomain: true,
-    content: { Lyrics: {} },
+    copyrights: [],
+    keys: [],
+    tempo: null,
+    content: {
+      lyrics: { exists: true, isAuthorized: true },
+      chordPro: { exists: false, isAuthorized: false },
+      chordSheet: { exists: false, isAuthorized: false },
+    },
   },
 ];
 
@@ -651,24 +666,6 @@ function ajaxAntwort(func) {
       },
     };
   }
-  if (func === 'getCCLISongsMatchingTitle') {
-    return {
-      status: 'success',
-      // Absichtlich mehr `totalItems` als Treffer: So ist der Hinweis „such genauer" sichtbar.
-      data: JSON.stringify({
-        pagination: { totalItems: 147 },
-        data: { results: CCLI_TREFFER },
-      }),
-    };
-  }
-  if (func === 'getCCLISongData') {
-    return {
-      status: 'success',
-      data: JSON.stringify({
-        data: { ...CCLI_TREFFER[0], copyrights: ['© 2019 Stub-Verlag'] },
-      }),
-    };
-  }
   /**
    * Der Liedtext (#381) – **in der Form, die am 14.08.2026 gemessen wurde**: strukturiert in
    * `lyricParts` mit `partLabel`, dazu `disclaimer`. Der Disclaimer ist hier absichtlich dabei: Er
@@ -680,7 +677,7 @@ function ajaxAntwort(func) {
       data: JSON.stringify({
         data: {
           type: 'songLyrics',
-          songNumber: CCLI_TREFFER[0].songNumber,
+          songNumber: Number(CCLI_TREFFER[0].songNumber),
           title: CCLI_TREFFER[0].title,
           authors: CCLI_TREFFER[0].authors,
           copyrights: ['© 2019 Stub-Verlag'],
@@ -809,6 +806,31 @@ const server = createServer((req, res) => {
     return;
   }
   if (path === '/api/logout') return json(res, { data: {} });
+  // SongSelect über die REST-Schnittstelle (#1239): Suche und Einzelabfrage in der gemessenen Form.
+  if (path === '/api/ccli/songs') {
+    const frage = (url.searchParams.get('query') ?? '').trim();
+    if (!frage)
+      return json(res, { message: 'Validation error', messageKey: 'validation.error' }, 400);
+    const seite = Number(url.searchParams.get('page') ?? '1');
+    // Beide Treffer nur auf Seite 1 – danach ist die Suche zu Ende (die Seite ist nicht voll).
+    const data = seite === 1 ? CCLI_TREFFER : [];
+    return json(res, {
+      data,
+      meta: {
+        count: data.length,
+        pagination: { total: data.length, limit: 100, current: seite, lastPage: 1 },
+      },
+    });
+  }
+  if (path.startsWith('/api/ccli/songs/')) {
+    const treffer = CCLI_TREFFER.find(
+      (t) => t.songNumber === path.slice('/api/ccli/songs/'.length),
+    );
+    if (!treffer) {
+      return json(res, { message: 'Not found', messageKey: 'ccli.songnumber.not.found' }, 404);
+    }
+    return json(res, { data: { ...treffer, copyrights: ['© 2019 Stub-Verlag'] } });
+  }
   if (path === '/api/whoami') return json(res, { data: istAdmin(req) ? ADMIN_PERSON : PERSON });
   if (path === '/api/calendars') {
     return json(res, {

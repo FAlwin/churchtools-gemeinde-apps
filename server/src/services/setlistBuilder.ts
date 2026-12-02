@@ -19,6 +19,7 @@ import { getAgenda, getAllSongs, getAppointmentSubtitle, getEvents, getSong } fr
 import * as noten from '@shared/ct/notenblaetter';
 import { verwalterFuer } from './ctVerwalter.js';
 import { altPortFuer } from './ctAjax.js';
+import { songSelectPortFuer } from './ctSongSelect.js';
 import { notenblattAusSongSelect } from '@shared/ct/songselect';
 import { liedStatistik, type LiedNutzung } from '@shared/ct/liedStatistik';
 import { dateiUrlFinden } from './arrangementFiles.js';
@@ -297,7 +298,7 @@ export function holeChordProAusSongSelect(
   // Tonart-Regel und Reihenfolge stehen seit 3b-5 in `@shared/ct/songselect` (#335).
   return notenblattAusSongSelect(
     verwalterFuer(cookie),
-    altPortFuer(cookie),
+    songSelectPortFuer(cookie),
     songId,
     arrangementId,
     songNumber,

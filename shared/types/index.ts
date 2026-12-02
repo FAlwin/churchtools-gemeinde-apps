@@ -444,7 +444,6 @@ export interface SongSelectTreffer {
   authors: string[];
   /** Tonart laut CCLI – `null`, wenn dort keine hinterlegt ist (kommt vor). */
   defaultKey: string | null;
-  isPublicDomain: boolean;
   /**
    * Verfügbar heißt: bei CCLI **vorhanden UND** von der Lizenz der Gemeinde **abgedeckt**.
    * Ein Knopf für etwas, das CCLI dann verweigert, führt ins Leere.
@@ -462,13 +461,13 @@ export interface SongSelectTreffer {
  * die HTTP-Grenze nur eine **Behauptung** – TypeScript prüft dort nichts nach. Die Trefferliste rief
  * dann `.map` auf einem Objekt auf und die App zeigte den Fehlerschirm.
  *
- * `vollstaendig` beantwortet, ob noch mehr Treffer da wären: ChurchTools holt 100 auf einmal und kennt
- * keinen Weg zu weiteren Seiten (gemessen: 147 zu „Wo ich auch stehe"). **Diese Rechnung gehört nicht
- * in die Oberfläche** – dort stand vorher ein geratenes `treffer.length >= 100` daneben.
+ * `vollstaendig` beantwortet, ob noch mehr Treffer da wären: Der Server holt bis zu 3 Seiten à 100 und
+ * hört auf, sobald eine Seite nicht voll ist (#1239). **Diese Rechnung gehört nicht in die Oberfläche** –
+ * dort stand vorher ein geratenes `treffer.length >= 100` daneben.
  */
 export interface SongSelectSuchergebnis {
   treffer: SongSelectTreffer[];
-  /** Wie viele Treffer CCLI insgesamt hat – auch die, die nicht mitkamen. */
+  /** Wie viele Treffer geholt wurden. Die Gesamtzahl kennt CCLI seit #1239 nicht mehr (nur die der Seite). */
   gesamt: number;
   vollstaendig: boolean;
 }

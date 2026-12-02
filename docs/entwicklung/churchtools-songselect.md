@@ -3,6 +3,12 @@
 > Stand: **11.08.2026**, gemessen an ChurchTools **3.135.2** (ecg-donrath.church.tools).
 > Status: **umgesetzt** (#321/#322): `server/src/services/ctSongSelect.ts`, Routen `/api/songselect/*`
 > (siehe `api-referenz.md`). Die Messwerte unten sind die Grundlage dafür.
+>
+> **Update 02.12.2026 (#1239, CT 3.139.1): Suche und Abfrage per Nummer laufen über die neue REST-API
+> `GET /api/ccli/songs…`** – siehe [Die neue Schnittstelle](#die-neue-schnittstelle-apiccli-seit-02122026).
+> Die Abschnitte „1. Abfragen" und „3. Suchen" darunter beschreiben die **alte** Schnittstelle (Stand
+> 11.08.2026) und gelten nur noch als Vorgeschichte. **Liedtext (`getCCLILyrics`) und ChordPro
+> (`getCCLIChordPro`) laufen weiter über die alte Schnittstelle.**
 
 ## Warum diese Seite existiert
 
@@ -26,7 +32,39 @@ in der ChurchTools-Oberfläche ohnehin vorhanden ist. Dafür brauchen wir keinen
 | Kann unser Server das aufrufen?            | **Ja** – er hat Sitzungs-Cookie und CSRF-Token bereits         |
 | Recht des Kontos                           | `use ccli: true` (aus `/api/permissions/global`)               |
 
-## Die drei Aufrufe
+## Die neue Schnittstelle: `/api/ccli` (seit 02.12.2026)
+
+Gemessen am 02.12.2026 an der Test-Instanz (ChurchTools **3.139.1**, nur lesend). Die alten Aufrufe
+`getCCLISongsMatchingTitle` / `getCCLISongData` fallen bei uns weg.
+
+| Aufruf                                            | Antwort                                                                                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `GET /api/ccli/songs?query=Treu&limit=100&page=1` | `{ data: [Treffer…], meta: { count, pagination: { total, limit, current, lastPage } } }` |
+| `GET /api/ccli/songs/4328979`                     | `{ data: Treffer }` – hier ist `copyrights` gefüllt                                      |
+
+- **Blättern geht über `page`**, aber **`meta.pagination.total` zählt nur die EINE Seite und `lastPage` ist
+  immer 1** – beides ist unbrauchbar. Gemessen: „Wo ich auch stehe" = 100 + 49 Treffer (Seite 1 + 2).
+  `limit` höchstens **100**, sonst 400. Die App holt deshalb Seiten, **solange eine Seite voll ist, höchstens
+  3** (300 Treffer); `vollstaendig` = die letzte Seite war nicht voll, `gesamt` = Zahl der geholten Treffer.
+  Die echte Gesamtzahl kennt CCLI nicht mehr – der Hinweis lautet „Mehr als N Treffer zu …".
+- **Ein Treffer:** `songNumber` als **Text** (`"4328979"`), `title`, `authors: string[]`, `copyrights: string[]`
+  (in der Suche **leer**), `keys: string[]` (statt `defaultKey`, kann leer sein), `tempo: number | null`,
+  `content: { lyrics | chordPro | chordSheet: { exists, isAuthorized } }`. **`isPublicDomain` fehlt ganz** –
+  „gemeinfrei" in der Trefferliste entfällt.
+- **Fehler:** leere oder fehlende `query` → 400 `validation.error`; unbekannte Nummer → **404**
+  `ccli.songnumber.not.found` (bei uns weiter die Meldung „Zur CCLI-Nummer … wurde nichts gefunden.");
+  Nummer aus Buchstaben → 400.
+- **⚠️ Fehlt das Recht „use ccli", kommt 401** (`exception.unauthorized`, „Die Session ist abgelaufen …"),
+  obwohl die Sitzung gültig ist (die alte Schnittstelle antwortete 403). Deshalb unterscheiden beide
+  Auslieferungen per whoami: angemeldet → fehlendes Recht (Server **403** mit „Keine Berechtigung für CCLI
+  SongSelect in ChurchTools.", Erweiterung `KeinSpeicherRecht`), niemand angemeldet → 401, unklar → 503.
+  Ohne das hielte der Client jede Suche eines Nutzers ohne Recht für eine abgelaufene Sitzung und meldete
+  ihn ab (#186).
+
+Die Regeln stehen in `shared/ct/songselect.ts` (`SongSelectPort.lese`); Server: `ccliLesen` in
+`server/src/services/ctSongSelect.ts`, Erweiterung: `ui/ct/lieder.ts`.
+
+## Die drei Aufrufe (alte Schnittstelle, Stand 11.08.2026)
 
 Gemeinsam für beide:
 
@@ -39,7 +77,7 @@ Cookie:          <ChurchTools-Sitzung>
 → application/json
 ```
 
-### 1. Abfragen: `getCCLISongData`
+### 1. Abfragen: `getCCLISongData` (ersetzt durch `/api/ccli/songs/{nr}`, #1239)
 
 ```
 func=getCCLISongData
@@ -182,7 +220,7 @@ Treffer bewusst öffnet – nie beim Durchsehen einer Liste –, und das Ergebni
 zwischengespeichert (`useSongSelectLiedtext`, `staleTime: Infinity`). Damit ist die Zahl der Abrufe die
 Zahl der wirklich angesehenen Lieder.
 
-### 3. Suchen: `getCCLISongsMatchingTitle`
+### 3. Suchen: `getCCLISongsMatchingTitle` (ersetzt durch `/api/ccli/songs`, #1239)
 
 ```
 func=getCCLISongsMatchingTitle
@@ -220,10 +258,8 @@ Die Trefferliste in unserer App muss deshalb **die Unterscheidungsmerkmale zeige
 den richtigen findet: Titel, Autoren, Nummer und was verfügbar ist. Genau das macht ChurchTools auch
 (Spalten „Texte" und „Akkorde" mit ✓/✗).
 
-**Blättern ist ungeklärt.** ChurchTools holt Seite 1 mit 100 Einträgen; ein Parameter dafür war in
-der Nutzlast **nicht** zu sehen. Ob und wie sich Seite 2 holen lässt, ist nicht gemessen. Für die
-App heißt das zunächst: die ersten 100 zeigen und zum Verfeinern der Suche raten – nicht so tun, als
-wäre die Liste vollständig.
+**Blättern war ungeklärt** (alte Schnittstelle: nur Seite 1 mit 100 Einträgen). Mit `/api/ccli/songs`
+gibt es `page` – siehe oben.
 
 **Suchen ändert nichts.** Anders als das Herunterladen ist dieser Aufruf gefahrlos wiederholbar.
 

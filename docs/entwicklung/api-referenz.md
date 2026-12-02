@@ -212,14 +212,17 @@
   Rumpf ist **400**, nicht eine 0-Byte-Datei (#321)
 - `GET  /api/songselect/search?title=…` → CCLI-SongSelect nach Titel durchsuchen → Treffer mit
   Titel, Autoren, Nummer, Tonart und je Format `hasLyrics`/`hasChordPro`/`hasChordSheet`
-  (**vorhanden UND lizenziert**). Zusätzlich `gesamt` und `vollstaendig` – ChurchTools liefert 100
-  auf einmal, mehr ist ungeklärt (#322)
+  (**vorhanden UND lizenziert**). Zusätzlich `gesamt` (= Zahl der geholten Treffer) und `vollstaendig`:
+  Gegenüber ChurchTools geht seit #1239 `GET /api/ccli/songs?query=…&limit=100&page=n` raus, bis zu **3
+  Seiten** (300 Treffer), solange eine Seite voll ist. „gemeinfrei" gibt es nicht mehr (#322, #1239)
 - `GET  /api/songselect/songs/:songNumber` → ein Lied per CCLI-Nummer, zusätzlich mit `copyright`
-  (fürs Anlegen-Formular) (#322)
+  (fürs Anlegen-Formular); gegenüber ChurchTools `GET /api/ccli/songs/{nr}` (#322, #1239). Fehlt dort das
+  Recht „use ccli", antwortet ChurchTools 401 – wir melden **403** (keine Abmeldung), 401 nur bei wirklich
+  abgelaufener Sitzung, 503 bei unklarem Zustand
 - `POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordpro` {songNumber} → holt das
   ChordPro bei CCLI **in der Tonart des Arrangements** und legt es ab → frische Dateiliste.
-  Ersetzt ein vorhandenes Original-ChordPro (erst hochladen, dann das alte löschen). Läuft über die
-  **alte** ChurchTools-Schnittstelle (`index.php?q=churchservice/ajax`), gekapselt in `ctAjax.ts`
+  Ersetzt ein vorhandenes Original-ChordPro (erst hochladen, dann das alte löschen). ChordPro (und der
+  Liedtext) laufen noch über die **alte** ChurchTools-Schnittstelle (`index.php?q=churchservice/ajax`), gekapselt in `ctAjax.ts`
   (die einzige Stelle, die sie kennt), CCLI-Aufrufe in `ctSongSelect.ts` – Einzelheiten in
   [`churchtools-songselect.md`](./churchtools-songselect.md)
 - `PUT /api/songs/:songId/arrangements/:arrangementId/chordpro` {text} → schreibt das **Original**-

@@ -24,6 +24,7 @@ import { nachweiseSeiteLaden, type NachweisArt } from './nachweisArten';
 import { personenMitStand, type PersonMitStand } from './nachweisPersonen';
 import { NachweisArtFenster } from './NachweisArtFenster';
 import { EinsichtFenster } from './EinsichtFenster';
+import { PersonEintragenFenster } from './PersonEintragenFenster';
 import { FaelligeFenster } from './FaelligeFenster';
 import type { Aenderung } from './Rueckgaengig';
 import s from './Startseite.module.scss';
@@ -79,6 +80,11 @@ export function NachweisSeite({
   const [einsicht, setEinsicht] = useState<{ art: NachweisArt; person: PersonMitStand } | null>(
     null,
   );
+  /** Die Art, für die gerade „Person eintragen“ offen ist (N4). */
+  const [eintragen, setEintragen] = useState<{
+    art: NachweisArt;
+    personen: PersonMitStand[];
+  } | null>(null);
 
   // „Neue Nachweis-Art“ (R3): am Rechner/iPad grün im Kopf, am Handy das schwebende Plus (`useNeuAnlegen`).
   const neuKnopf = useNeuAnlegen({
@@ -199,6 +205,17 @@ export function NachweisSeite({
                     </small>
                   </div>
                   <div className={n.artAktionen}>
+                    {/* N4: nur, wer die Personen der Art sieht – Admin oder Vertrauensperson dieser Art (die Seite zeigt
+                        anderen die Art gar nicht), und nur eine fertig eingerichtete Art. Still wie „Fällige anschreiben“. */}
+                    {a.einstellungen && personen && grundlage.typId !== null && (
+                      <KopfKnopf
+                        still
+                        label="Person eintragen"
+                        title={`${a.name}: Person eintragen`}
+                        symbol={<Icon name="people" size={18} />}
+                        onClick={() => setEintragen({ art: a, personen })}
+                      />
+                    )}
                     {/* Still (R1/R2): gefüllt ist nur der grüne Knopf oben. Nur, wenn es jemanden gibt, der Post braucht. */}
                     {a.einstellungen && personen && faelligeZahl(personen) > 0 && (
                       <KopfKnopf
@@ -252,6 +269,24 @@ export function NachweisSeite({
           }}
           onFertig={(text) => {
             setEinsicht(null);
+            onGeaendert({ text, rueckgaengig: null });
+            neu();
+          }}
+        />
+      )}
+      {eintragen && eintragen.art.einstellungen && grundlage.typId !== null && (
+        <PersonEintragenFenster
+          key={eintragen.art.id}
+          art={eintragen.art}
+          typId={grundlage.typId}
+          personen={eintragen.personen}
+          heute={heute}
+          onClose={(geaendert) => {
+            setEintragen(null);
+            if (geaendert) neu();
+          }}
+          onFertig={(text) => {
+            setEintragen(null);
             onGeaendert({ text, rueckgaengig: null });
             neu();
           }}

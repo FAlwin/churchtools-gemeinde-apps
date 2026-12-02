@@ -1179,6 +1179,12 @@ export function demoStarten(fall: string): void {
             typeof body.groupMemberStatus === 'string' ? body.groupMemberStatus : 'active',
         });
         nachweisMitglieder.set(Number(r[1]), liste);
+        // Der Ablauf der Art (N4, gemessen M13): aktiv eingetragen → „Einsicht nehmen“ steht schon beim Antworten.
+        if (liste.at(-1)!.groupMemberStatus === 'active') {
+          const a = nachweisAufgaben.get(Number(r[1])) ?? [];
+          a.push(aufgabe(Number(r[2]), 'Einsicht nehmen', 0, null));
+          nachweisAufgaben.set(Number(r[1]), a);
+        }
         return antwort({ data: {} });
       }
       if (!da) return antwort({}, 404);
@@ -1186,6 +1192,8 @@ export function demoStarten(fall: string): void {
         return antwort({
           data: {
             personId: da.personId,
+            groupTypeRoleId: da.groupTypeRoleId,
+            groupMemberStatus: da.groupMemberStatus,
             fields: Object.entries(da.fields ?? {}).map(([id, value]) => ({
               id: Number(id),
               value,
@@ -1359,13 +1367,15 @@ export function demoStarten(fall: string): void {
         m === 'PUT' ? 201 : m === 'DELETE' ? 204 : 200,
       );
     }
-    // Personensuche (Anmeldung von Hand): findet die Demo-Personen am Vor- oder Nachnamen.
+    // Personensuche (Anmeldung von Hand, Person eintragen N4): findet die Demo-Personen am Vor- oder Nachnamen.
     if (pfad === '/search') {
       const q = (url.searchParams.get('query') ?? '').toLowerCase();
       return antwort({
-        data: DEMO_PERSONEN.filter((p) =>
-          q.split(/\s+/).every((w) => `${p.firstName} ${p.lastName}`.toLowerCase().includes(w)),
-        ).map((p) => ({ domainType: 'person', domainIdentifier: String(p.id) })),
+        data: [...DEMO_PERSONEN, ...NACHWEIS_PERSONEN]
+          .filter((p) =>
+            q.split(/\s+/).every((w) => `${p.firstName} ${p.lastName}`.toLowerCase().includes(w)),
+          )
+          .map((p) => ({ domainType: 'person', domainIdentifier: String(p.id) })),
       });
     }
     if (pfad === '/persons' && m === 'GET' && url.searchParams.has('ids[]')) {

@@ -13,6 +13,7 @@ import {
   antragVorschau,
   bildAdresseOk,
   nachweisMailVorgabe,
+  NACHWEIS_SCHON_GEZEIGT,
   type AntragBlatt,
   type NachweisAntrag,
 } from './nachweisAntrag';
@@ -221,6 +222,13 @@ describe('Mail-Vorgabe', () => {
     const t = nachweisMailVorgabe('Führungszeugnis', false);
     expect(t).not.toContain('Bescheinigungen');
     expect(t).toContain('„Meine Gruppen“');
+  });
+  it('beide sagen: wer den Nachweis schon gezeigt hat, muss nichts tun (N4 – die Mail geht beim Eintragen immer raus)', () => {
+    for (const mitAntrag of [true, false]) {
+      const t = nachweisMailVorgabe('Führungszeugnis', mitAntrag);
+      expect(t).toContain(`\n\n${NACHWEIS_SCHON_GEZEIGT}\n\n`);
+      expect(t.indexOf(NACHWEIS_SCHON_GEZEIGT)).toBeLessThan(t.indexOf('Die Einladung'));
+    }
   });
 });
 

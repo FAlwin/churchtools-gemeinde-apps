@@ -15,6 +15,7 @@ import {
   standTon,
   type EinsichtWerte,
 } from '@shared/anmeldung/nachweisStand';
+import type { NachweisEinstellungen } from '@shared/anmeldung/nachweise';
 import { EinsichtTeilweise, einsichtFesthalten } from './nachweisEinsicht';
 import type { NachweisArt } from './nachweisArten';
 import type { PersonMitStand } from './nachweisPersonen';
@@ -137,6 +138,49 @@ export function EinsichtFenster({
           </span>
         </div>
       )}
+      <EinsichtFelder
+        w={w}
+        setW={setW}
+        ab={einst.ab}
+        heute={heute}
+        pruef={pruef}
+        fehler={fehler}
+        folge={folge}
+      />
+    </Sheet>
+  );
+}
+
+/**
+ * **Die Eingaben einer Einsicht** – Eingesehen am, Ausgestellt am, Ergebnis, Prüftext, Fehler, der blaue Kasten „Was
+ * passiert“ und der § 72a-Hinweis. Eine Stelle für „Einsicht festhalten“ und „Person eintragen → Einsicht gleich
+ * festhalten“ (N4).
+ */
+export function EinsichtFelder({
+  w,
+  setW,
+  ab,
+  heute,
+  pruef,
+  fehler,
+  folge,
+  vorweg,
+}: {
+  w: EinsichtWerte;
+  setW: (w: EinsichtWerte) => void;
+  ab: NachweisEinstellungen['ab'];
+  heute: string;
+  /** Der Prüftext (`einsichtFehler`) oder `null`. */
+  pruef: string | null;
+  fehler: string | null;
+  /** Die Zeilen „Was passiert“ (`einsichtFolgeTexte`). */
+  folge: string[];
+  /** Eine erste Zeile im blauen Kasten (N4: „… kommt in die Gruppe …“). */
+  vorweg?: string;
+}) {
+  const kasten = vorweg ? [vorweg, ...folge] : folge;
+  return (
+    <>
       <div className={n.datumReihe}>
         <label className={f.feld}>
           <span>Eingesehen am</span>
@@ -149,7 +193,7 @@ export function EinsichtFenster({
           />
         </label>
         <label className={f.feld}>
-          <span>Ausgestellt am{einst.ab === 'einsicht' ? ' (freiwillig)' : ''}</span>
+          <span>Ausgestellt am{ab === 'einsicht' ? ' (freiwillig)' : ''}</span>
           <input
             type="date"
             className={f.eingabe}
@@ -189,9 +233,9 @@ export function EinsichtFenster({
           {fehler}
         </p>
       )}
-      {folge.length > 0 && (
+      {kasten.length > 0 && (
         <div className={`${n.kasten} ${n.kastenBlau}`} aria-label="Was passiert">
-          {folge.map((t) => (
+          {kasten.map((t) => (
             <span key={t}>{t}</span>
           ))}
         </div>
@@ -200,6 +244,6 @@ export function EinsichtFenster({
         Gespeichert wird nur, was § 72a Abs. 5 SGB VIII erlaubt: eingesehen am, Datum des
         Zeugnisses, Ergebnis. Das Zeugnis selbst nicht kopieren oder hochladen.
       </small>
-    </Sheet>
+    </>
   );
 }

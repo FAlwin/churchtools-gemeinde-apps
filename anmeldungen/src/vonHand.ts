@@ -22,6 +22,7 @@ import {
   teilnehmerRolle,
   type AnmeldeEinstellungen,
 } from './einrichten';
+import type { NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import { angemeldeteId } from '@ui/ct/ich';
 import { personenRoh } from './mitglieder';
 import { personenSuchen, type Gefunden } from '@ui/ct/personen';
@@ -79,18 +80,17 @@ const WER_STIMMT_ZU = { selbst: 1, eltern: 2 } as const;
 /** `typeId` 3: außerhalb von ChurchTools (Telefon, Papier). */
 const AUSSERHALB = 3;
 
-async function personAnlegen(
-  gruppeId: number,
+/**
+ * **Eine neue Person in ChurchTools anlegen** – die eine Stelle dafür (Von Hand und „Person eintragen“ bei den Nachweisen,
+ * N4). `v`: Status, Standort, Bereich (Von Hand: die der Veranstaltung; Nachweise: die der Gemeinde). Gleicher Name →
+ * `GibtEsSchon`; `trotzdem` legt ein Doppel an. Nachgelesen.
+ */
+export async function personAnlegen(
+  v: NeuePersonVorgaben,
   p: NeuePerson,
   heute: string,
   trotzdem: boolean,
 ): Promise<number> {
-  const v = await neuePersonVorgaben(gruppeId);
-  if (!v)
-    throw new ApiError(
-      422,
-      'Für neue Personen fehlen Status, Standort oder Bereich. Das legt ein Gruppen-Admin beim Freigeben der Veranstaltung fest.',
-    );
   let id: unknown;
   try {
     const r = await ctAnfrage<{ data?: { id?: number } }>(
@@ -211,7 +211,13 @@ export async function vonHandAnmelden(
 ): Promise<VonHandErgebnis> {
   let personId: number;
   if (plan.person.art === 'neu') {
-    personId = await personAnlegen(id, plan.person.neu, heute, plan.person.trotzdem);
+    const v = await neuePersonVorgaben(id);
+    if (!v)
+      throw new ApiError(
+        422,
+        'Für neue Personen fehlen Status, Standort oder Bereich. Das legt ein Gruppen-Admin beim Freigeben der Veranstaltung fest.',
+      );
+    personId = await personAnlegen(v, plan.person.neu, heute, plan.person.trotzdem);
   } else {
     personId = plan.person.personId;
     // Schon dabei (auch wartend)? Dann nichts überschreiben – das wäre eine andere Anmeldung.

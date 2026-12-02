@@ -101,7 +101,7 @@ richtig – in ChurchTools selbst sieht jede Person weiter, was ihre Rechte erla
   ändert nicht, was vorher aufgeklappt war – nach ✕ oder Esc ist alles wie vorher. Wird eine Person gefunden, steht in Karten und Liste
   „Gefunden: …“ darunter. Ohne Treffer steht „Nichts gefunden für …“ (mit dem Bereich, wenn einer gewählt ist); solange die
   Personen noch laden, steht dabei, dass erst die Gruppen durchsucht sind. PDF und Präsentation bleiben, wie sie sind.
-- **Auch unter …** (O10-2): Hängt eine Gruppe unter **mehreren Obergruppen**, steht sie im Baum an jeder Stelle. In **Liste** und
+- **Auch unter …** (O10-2): Hängt eine Gruppe unter **mehreren Obergruppen**, steht sie im Baum an jeder Stelle. In **Karten**, **Liste** und
   **Diagrammen** (nicht in PDF und Präsentation) trägt sie an jeder Stelle ein leises **„2×“** hinter dem Namen (die Zahl sind die
   verschiedenen **direkten** Obergruppen; wer nur doppelt steht, weil eine Obergruppe zwei Eltern hat, bekommt es nicht;
   ausgeblendete Gruppen zählen nicht). Im **Gruppenfenster** steht dann **„Auch unter“**: je andere Obergruppe der Weg („Gottesdienst

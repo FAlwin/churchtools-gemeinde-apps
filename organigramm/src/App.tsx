@@ -299,7 +299,7 @@ export function App() {
     () => (start ? bereicheSortiert(baumOhneTypen(start.baum, typenAus, gruppenAus)) : []),
     [start, typenAus, gruppenAus],
   );
-  // Gruppen unter mehreren Obergruppen (O10-2): das Zeichen „2×“ in Liste und Diagrammen. Gerechnet am gezeigten Baum (ohne
+  // Gruppen unter mehreren Obergruppen (O10-2): das Zeichen „2×“ in Karten, Liste und Diagrammen. Gerechnet am gezeigten Baum (ohne
   // Ausgeblendetes), nicht am gefilterten der Suche.
   const mehrfach = useMemo(() => mehrfachStellen(sichtBaum), [sichtBaum]);
   // Eine Spitze, die es nicht mehr gibt (für alle ausgeblendet, Änderung in ChurchTools), wird vergessen – sonst spränge

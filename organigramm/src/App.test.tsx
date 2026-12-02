@@ -2230,6 +2230,19 @@ describe('O10-2: „Auch unter …“', () => {
     expect(screen.getAllByRole('img')).toHaveLength(2);
   });
 
+  it('Karten: „2×“ an beiden Stellen der Gruppe – an keiner anderen', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"karten"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    const zeichen = screen.getAllByRole('img', ZEICHEN);
+    expect(zeichen).toHaveLength(2);
+    expect(zeichen.map((z) => z.textContent)).toEqual(['2×', '2×']);
+    expect(zeichen.every((z) => z.closest('[data-stelle]')?.textContent?.includes('Stream'))).toBe(
+      true,
+    );
+  });
+
   it('Diagramm: das Zeichen steht im Bild; PDF und Präsentation zeigen es nicht', async () => {
     zwei();
     localStorage.setItem('organigramm-ansicht', '"oben"');

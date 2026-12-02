@@ -33,6 +33,7 @@ import { stufeBand } from './stufeTexte';
 import { Liste } from './Liste';
 import { Diagramm } from './Diagramm';
 import type { Ziel } from './useSprung';
+import { mehrfachText } from './messung';
 import styles from './Organigramm.module.scss';
 
 const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`;
@@ -227,7 +228,20 @@ export function Organigramm({
       >
         <GruppenKachel name={k.gruppe.name} farbe={gruppenFarbe(k.gruppe, start.typFarben)} />
         <span className={styles.text}>
-          <b>{k.gruppe.name}</b>
+          <b>
+            {k.gruppe.name}
+            {/* Wie in Liste und Diagramm (O10-2): Die Gruppe steht unter mehreren Obergruppen. */}
+            {mehrfach.has(k.gruppe.id) && (
+              <span
+                className={styles.mehrfach}
+                role="img"
+                aria-label={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
+                title={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
+              >
+                {mehrfachText(mehrfach.get(k.gruppe.id) ?? 0)}
+              </span>
+            )}
+          </b>
           <span className={styles.meta}>{meta(k)}</span>
           {gefundenText(pfad) && <span className={styles.gefunden}>{gefundenText(pfad)}</span>}
         </span>

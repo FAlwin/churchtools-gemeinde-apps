@@ -935,7 +935,7 @@ und deren Obergruppe zwei Eltern hat; Rechner und Handy.
 **Das muss passieren:** Eine Gruppe unter mehreren Obergruppen ist an jeder Stelle gekennzeichnet; das Gruppenfenster nennt die
 anderen Stellen und führt mit einem Klick dorthin – und wieder zurück.
 
-1. Reiter **Organigramm**, Ansicht **Liste**: Bei der Gruppe steht hinter dem Namen ein leises **„2×“** (Zeiger darüber:
+1. Reiter **Organigramm**, Ansicht **Liste** (ebenso **Karten**): Bei der Gruppe steht hinter dem Namen ein leises **„2×“** (Zeiger darüber:
    „steht unter 2 Obergruppen“), an **jeder** ihrer Stellen. Bei Gruppen mit nur einer Obergruppe steht es nicht – auch nicht bei
    einer Gruppe, die nur deshalb doppelt steht, weil ihre Obergruppe zwei Eltern hat. Dasselbe in **Von oben, Von links und
    Mindmap**: Das Kästchen ist breiter, das „2×“ überlappt den Namen nicht. In der **PDF** und der **Präsentation** fehlt es.

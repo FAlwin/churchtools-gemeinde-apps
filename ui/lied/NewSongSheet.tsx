@@ -27,6 +27,7 @@ import type { SongLibraryEntry, SongSelectTreffer } from '@shared/types/index';
 import { LIED_GRENZEN } from '@shared/types/index';
 import { FensterKnopf } from '../fenster/FensterKnopf';
 import { Sheet } from '../fenster/Sheet';
+import { FensterEbene } from '../fenster/FensterEbene';
 import { LiedSchonVorhanden } from './LiedSchonVorhanden';
 import { Icon } from '../icons/icons';
 import { CenterMessage } from '../bedienung/CenterMessage';
@@ -200,6 +201,37 @@ export function NewSongSheet({
     const verknuepfen = onVerknuepfen
       ? () => onVerknuepfen(ergebnis.arrangementId, ergebnis.name)
       : undefined;
+
+    /* **Solange der Editor offen ist, tritt das Fenster zurück** (02.12.2026, zweite Stelle zu #1231). Vorher stand der
+       Editor in den Kindern dieses Fensters – dessen Escape blieb aktiv, und ein Druck auf die Taste schloss das Fenster
+       samt Editor und ungespeichertem Text (aus dem Ablauf: verknüpfte und schloss). Dasselbe Muster wie im
+       Stammdaten-Fenster (`EditSongSheet`). `OriginalNotenblatt` passt hier nicht: Gespeichert wird über
+       `useNeuesLied`, damit die Erfolgsansicht danach „mit Notenblatt“ weiß, und das Gerüst kommt aus dem Formular.
+       **Die Fenster-Ebene braucht der Editor dann selbst** – ohne sie läge er dort, wo der Aufrufer das Blatt zeichnet
+       (im Ablauf: in der Seite, unter Vollflächen). Dieselbe Komponente wie im Lied, ohne Versionsname: geschrieben
+       wird das ORIGINAL. */
+    if (editor) {
+      return (
+        <FensterEbene>
+          <div className={styles.editorEbene}>
+            <ChordEditor
+              songTitle={ergebnis.name}
+              initialText={editor.text}
+              initialName=""
+              isNew
+              mitVersionsname={false}
+              liedinfo={liedinfo}
+              saving={neuesLied.notenblattLaeuft}
+              error={neuesLied.notenblattFehler}
+              onSave={(text) => {
+                void neuesLied.notenblattSpeichern(text).then((ok) => ok && setEditor(null));
+              }}
+              onClose={() => setEditor(null)}
+            />
+          </div>
+        </FensterEbene>
+      );
+    }
     return (
       <Sheet
         title="Lied angelegt"
@@ -273,25 +305,6 @@ export function NewSongSheet({
 
         {neuesLied.notenblattFehler && (
           <div className={styles.err}>{neuesLied.notenblattFehler}</div>
-        )}
-
-        {/* Als Überlagerung über dem Blatt – dieselbe Komponente wie im Lied, ohne Versionsname:
-            geschrieben wird das ORIGINAL. */}
-        {editor && (
-          <ChordEditor
-            songTitle={ergebnis.name}
-            initialText={editor.text}
-            initialName=""
-            isNew
-            mitVersionsname={false}
-            liedinfo={liedinfo}
-            saving={neuesLied.notenblattLaeuft}
-            error={neuesLied.notenblattFehler}
-            onSave={(text) => {
-              void neuesLied.notenblattSpeichern(text).then((ok) => ok && setEditor(null));
-            }}
-            onClose={() => setEditor(null)}
-          />
         )}
       </Sheet>
     );

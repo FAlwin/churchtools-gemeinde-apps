@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   addArrangementFile,
+  holeAkkordblattAusSongSelect,
   holeChordProAusSongSelect,
   listArrangementFiles,
   originalNotenblattSchreiben,
@@ -35,6 +36,7 @@ const datei = (name: string, id: number, size?: number | string) => ({
 const LIED = {
   id: 12,
   name: 'Treu',
+  ccli: '4328979',
   arrangements: [
     {
       id: 500,
@@ -289,18 +291,25 @@ describe('renameArrangementFile – direkt umbenennen, dann nachlesen', () => {
 });
 
 /**
- * #322, Schritt 9: Das Notenblatt aus CCLI SongSelect holen.
+ * #322, Schritt 9 / #1239: Das Notenblatt aus CCLI SongSelect holen – seit dem 02.12.2026 über
+ * `POST /api/songs/{id}/arrangements/{id}/files/ccli`.
  *
- * **Der Kern ist die REIHENFOLGE.** Ersetzt wird durch „erst holen, dann das alte löschen". Andersherum
- * stünde das Lied ohne Notenblatt da, sobald der Abruf bei CCLI scheitert – Netz, Lizenz,
- * Zeitüberschreitung. Im schlimmsten Fall bleibt ein Doppel liegen: ärgerlich, aber behebbar. Ein
- * Lied ohne Blatt im Gottesdienst ist es nicht.
+ * **ChurchTools legt die Datei dabei selbst an** (Datei X, gemessen: 201 mit der Liste der angelegten Dateien); die App
+ * lädt ihren Text, schreibt das Notenblatt über `notenblattSchreiben` (das ALLE Original-ChordPro ersetzt, X
+ * eingeschlossen) und räumt bei einem Fehlschlag NUR X auf. Geprüft am protokollierten `fetch`, damit Reihenfolge und
+ * Ziel-IDs wirklich stimmen. Die Fehlerzweige im Einzelnen stehen in `shared/ct/songselect.test.ts`; hier geht es um den
+ * Anschluss des Servers: Pfade, Rumpf, Status-Übersetzung, kein Abmelden bei 401.
  */
-describe('holeChordProAusSongSelect – erst holen, dann ersetzen', () => {
-  /** Wie `mockCt`, aber mit CSRF-Token und der doppelt verpackten SongSelect-Antwort. */
-  function mockSongSelect(opts: { downloadScheitert?: boolean; ohneText?: boolean } = {}) {
-    const w: { method: string; url: string; body: string }[] = [];
-    const ablage = liedAblage(LIED, { basis: 'https://x.church.tools' });
+describe('holeChordProAusSongSelect – ChurchTools legt an, die App ersetzt', () => {
+  const BOM_TEXT = '\uFEFF{title: Treu}\n{key: D}\n[D]Zeile';
+
+  /** Wie `mockCt`, aber mit CSRF-Token, `files/ccli` und dem Download von X (mit BOM, wie gemessen). */
+  function mockSongSelect(
+    opts: { importStatus?: number; downloadScheitert?: boolean; leererText?: boolean } = {},
+  ) {
+    const w: { method: string; url: string; body: unknown }[] = [];
+    const ablage = liedAblage(LIED, { basis: 'https://test.church.tools' });
+    const angelegt = new Map<string, string>();
     vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
       const u = String(url);
       const method = init?.method ?? 'GET';
@@ -308,101 +317,133 @@ describe('holeChordProAusSongSelect – erst holen, dann ersetzen', () => {
       if (method === 'GET' && /\/api\/songs\/12$/.test(u)) {
         return Promise.resolve(jsonRes(ablage.lesen()));
       }
-      w.push({ method, url: u, body: String(init?.body ?? '') });
-      ablage.merke(u, init);
-      if (u.includes('churchservice/ajax')) {
+      if (method === 'GET' && u.includes('q=public/filedownload')) {
         if (opts.downloadScheitert) return Promise.resolve(jsonRes(null, 502));
-        /**
-         * Die ECHTE Antwortform (gemessen): `data` ist ein Objekt mit `content` als Zeichenkette,
-         * und der Text steckt in `data.chordPro`. `opts.ohneText` stellt den Fall nach, der mich
-         * Daten gekostet hat: ChurchTools meldet Erfolg, liefert aber nichts.
-         */
-        const innen = opts.ohneText
-          ? { statusCode: 200, data: { type: 'songChordPro' } }
-          : {
-              statusCode: 200,
-              data: { type: 'songChordPro', chordPro: '{title: Treu}\n{key: D}' },
-            };
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              status: 'success',
-              data: { success: true, content: JSON.stringify(innen) },
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          ),
-        );
+        const text = angelegt.get(new URL(u).searchParams.get('id') ?? '');
+        return Promise.resolve(new Response(text ?? 'alt', { status: 200 }));
+      }
+      w.push({ method, url: u, body: init?.body });
+      ablage.merke(u, init);
+      if (/\/api\/songs\/12\/arrangements\/500\/files\/ccli$/.test(u)) {
+        if (opts.importStatus) return Promise.resolve(jsonRes(null, opts.importStatus));
+        const auftrag = JSON.parse(String(init?.body)) as { type: string; key: string };
+        const pdf = auftrag.type === 'chordSheet';
+        const datei = ablage.anlegen(500, pdf ? `Treu - ${auftrag.key}.pdf` : 'Treu.chordpro');
+        angelegt.set(String(datei.id), opts.leererText ? '\uFEFF ' : BOM_TEXT);
+        return Promise.resolve(jsonRes([{ ...datei, filename: datei.name, size: 123 }], 201));
       }
       return Promise.resolve(jsonRes(null, 200));
     });
     return w;
   }
 
-  it('holt zuerst und löscht das alte ChordPro erst danach', async () => {
+  const loeschen = (w: { method: string; url: string }[]) =>
+    w.filter((x) => x.method === 'DELETE').map((x) => x.url.split('/').pop());
+
+  it('holt zuerst, lädt das neue Blatt hoch und löscht ERST danach – X und das alte Original', async () => {
     const w = mockSongSelect();
     await holeChordProAusSongSelect(COOKIE, 12, 500, 4328979);
 
-    const holen = w.findIndex((x) => x.url.includes('churchservice/ajax'));
+    const holen = w.findIndex((x) => x.url.endsWith('/arrangements/500/files/ccli'));
     const hochladen = w.findIndex((x) => x.url.includes('/api/files/song_arrangement/'));
-    const loeschen = w.findIndex((x) => x.method === 'DELETE');
+    const erstesLoeschen = w.findIndex((x) => x.method === 'DELETE');
     expect(holen).toBeGreaterThanOrEqual(0);
     expect(hochladen).toBeGreaterThan(holen);
     // Die eigentliche Zusage: gelöscht wird ERST, wenn die neue Datei wirklich liegt.
-    expect(loeschen).toBeGreaterThan(hochladen);
-    // Und es trifft die alte Datei-ID, nicht irgendeine.
-    expect(w[loeschen].url).toContain('/api/files/1');
+    expect(erstesLoeschen).toBeGreaterThan(hochladen);
+    // Das alte Original (ID 1) und X (die von ChurchTools angelegte, ID 9000) – nicht die neue (9001), nicht die Version (3).
+    expect(loeschen(w).sort()).toEqual(['1', '9000']);
   });
 
-  it('schickt die Tonart DES ARRANGEMENTS mit', async () => {
-    // CCLI transponiert beim Herunterladen. Die falsche Tonart ergibt ein Blatt, das nicht zum
-    // Arrangement passt – und man merkt es erst beim Spielen.
+  it('schickt die Tonart DES ARRANGEMENTS an files/ccli', async () => {
+    // CCLI transponiert beim Holen. Die falsche Tonart ergibt ein Blatt, das nicht zum Arrangement passt.
     const w = mockSongSelect();
     await holeChordProAusSongSelect(COOKIE, 12, 500, 4328979);
-    const holen = w.find((x) => x.url.includes('churchservice/ajax'));
-    expect(holen?.body).toContain('func=getCCLIChordPro');
-    expect(holen?.body).toContain('tonality=D'); // Arrangement 500 steht auf D
-    expect(holen?.body).toContain('arrangementID=500');
+    const holen = w.find((x) => x.url.endsWith('/files/ccli'));
+    expect(holen?.method).toBe('POST');
+    expect(JSON.parse(String(holen?.body))).toEqual({ type: 'chordPro', key: 'D' }); // Arrangement 500 steht auf D
   });
 
-  it('löscht NICHTS, wenn das Holen scheitert', async () => {
-    // Der Fall, für den die Reihenfolge da ist.
-    const w = mockSongSelect({ downloadScheitert: true });
-    await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 4328979)).rejects.toThrow();
-    expect(w.filter((x) => x.method === 'DELETE')).toHaveLength(0);
-  });
-
-  /**
-   * **Der Test zu meinem teuersten Fehler (11.08.2026).**
-   *
-   * Ich hatte angenommen, `getCCLIChordPro` lege die Datei in ChurchTools an. Es liefert aber nur den
-   * Text. Der Aufruf meldete `status: success`, es entstand nichts – und mein Ablauf löschte
-   * anschließend das vorhandene Notenblatt. Bei Alwin waren danach ZWEI Arrangements ohne Blatt, und
-   * die App meldete „Notenblatt aus SongSelect geholt."
-   *
-   * Ein Erfolgssignal ist kein Beleg dafür, dass etwas entstanden ist.
-   */
-  it('löscht NICHTS, wenn CCLI zwar Erfolg meldet, aber keinen Text liefert', async () => {
-    const w = mockSongSelect({ ohneText: true });
-    await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 4328979)).rejects.toThrow(
-      /kein Notenblatt/,
-    );
-    expect(w.filter((x) => x.method === 'DELETE')).toHaveLength(0);
-    expect(w.filter((x) => x.url.includes('/api/files/song_arrangement/'))).toHaveLength(0);
-  });
-
-  it('lädt den gelieferten Text als <Titel>.chordpro hoch', async () => {
+  it('entfernt das BOM aus dem hochgeladenen Text (der Server liest Bytes, nicht `Response.text()`)', async () => {
     const w = mockSongSelect();
     await holeChordProAusSongSelect(COOKIE, 12, 500, 4328979);
     const hoch = w.find((x) => x.url.includes('/api/files/song_arrangement/500'));
-    expect(hoch).toBeDefined();
+    const datei = (hoch?.body as FormData).get('files[]') as File;
+    expect(datei.name).toBe('Treu.chordpro');
+    // Die Bytes prüfen, nicht `datei.text()`: Das dekodiert UTF-8 und verschluckt ein BOM selbst – der Test wäre blind.
+    const bytes = new Uint8Array(await datei.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).not.toEqual([0xef, 0xbb, 0xbf]);
+    const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+    // Die Kopfzeile „{title: Treu}“ verlässt das Blatt (ChurchTools führt den Titel) – das geht nur, wenn sie erkannt wird.
+    expect(text).not.toContain('{title');
+    expect(text).toContain('{key: D}');
+  });
+
+  it('löscht NICHTS, wenn der Abruf bei ChurchTools scheitert', async () => {
+    const w = mockSongSelect({ importStatus: 502 });
+    await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 4328979)).rejects.toMatchObject({
+      status: 502,
+      message: 'SongSelect antwortet gerade nicht. Bitte gleich noch einmal versuchen.',
+    });
+    expect(loeschen(w)).toEqual([]);
+    expect(w.filter((x) => x.url.includes('/api/files/song_arrangement/'))).toHaveLength(0);
+  });
+
+  it('löscht nur X, wenn sich der Text nicht laden lässt – das alte Blatt bleibt', async () => {
+    const w = mockSongSelect({ downloadScheitert: true });
+    await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 4328979)).rejects.toThrow();
+    expect(loeschen(w)).toEqual(['9000']);
+  });
+
+  it('löscht nur X, wenn der Text leer ist („Erfolg“ ohne Inhalt)', async () => {
+    const w = mockSongSelect({ leererText: true });
+    await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 4328979)).rejects.toThrow(
+      /kein Notenblatt/,
+    );
+    expect(loeschen(w)).toEqual(['9000']);
+    expect(w.filter((x) => x.url.includes('/api/files/song_arrangement/'))).toHaveLength(0);
+  });
+
+  it('übersetzt die Fehler von files/ccli in klare Meldungen – mit dem Status, nicht als 502', async () => {
+    for (const [status, text] of [
+      [409, /CCLI SongSelect neu verbinden/],
+      [422, /keine CCLI-Nummer/],
+      [404, /kennt dieses Lied/],
+    ] as const) {
+      const w = mockSongSelect({ importStatus: status });
+      await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 4328979)).rejects.toMatchObject({
+        status,
+        message: expect.stringMatching(text),
+      });
+      expect(loeschen(w)).toEqual([]);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('403 und 401 heißen „nicht erlaubt“ (403) – bei einer gültigen Sitzung wird NICHT abgemeldet', async () => {
+    for (const status of [403, 401]) {
+      mockSongSelect({ importStatus: status });
+      await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 4328979)).rejects.toMatchObject({
+        status: 403,
+        message: expect.stringContaining('Lizenz'),
+      });
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('weicht die CCLI-Nummer von der am Lied ab, gibt es 409 und KEINEN Abruf', async () => {
+    const w = mockSongSelect();
+    await expect(holeChordProAusSongSelect(COOKIE, 12, 500, 1234567)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(w).toHaveLength(0);
   });
 
   it('lässt die verwalteten Versionen in Ruhe – die gehören nicht CCLI', async () => {
     const w = mockSongSelect();
     await holeChordProAusSongSelect(COOKIE, 12, 500, 4328979);
-    const geloescht = w.filter((x) => x.method === 'DELETE').map((x) => x.url);
-    // Datei 3 ist „Treu — Akustik (App).chordpro" und muss bleiben.
-    expect(geloescht.some((u) => u.includes('/api/files/3'))).toBe(false);
+    // Datei 3 ist „Treu — Akustik (App).chordpro“ und muss bleiben.
+    expect(loeschen(w)).not.toContain('3');
   });
 
   it('holt nicht für ein fremdes Arrangement', async () => {
@@ -410,6 +451,68 @@ describe('holeChordProAusSongSelect – erst holen, dann ersetzen', () => {
     await expect(holeChordProAusSongSelect(COOKIE, 12, 999, 4328979)).rejects.toThrow(
       /Arrangement nicht gefunden/,
     );
+    expect(w).toHaveLength(0);
+  });
+});
+
+describe('holeAkkordblattAusSongSelect (#1223) – kommt dazu, ersetzt nichts', () => {
+  function mockAkkord() {
+    const w: { method: string; url: string; body: unknown }[] = [];
+    const ablage = liedAblage(LIED, { basis: 'https://test.church.tools' });
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      const u = String(url);
+      const method = init?.method ?? 'GET';
+      if (u.includes('/api/csrftoken')) return Promise.resolve(jsonRes('token'));
+      if (method === 'GET' && /\/api\/songs\/12$/.test(u)) {
+        return Promise.resolve(jsonRes(ablage.lesen()));
+      }
+      w.push({ method, url: u, body: init?.body });
+      ablage.merke(u, init);
+      if (u.endsWith('/files/ccli')) {
+        const auftrag = JSON.parse(String(init?.body)) as { key: string };
+        const d = ablage.anlegen(500, `Treu - ${auftrag.key}.pdf`);
+        return Promise.resolve(jsonRes([{ ...d, filename: d.name }], 201));
+      }
+      if (method === 'PATCH') {
+        const id = Number(u.split('/').pop());
+        const neuerName = (JSON.parse(String(init?.body)) as { name: string }).name;
+        ablage.umbenennen(id, neuerName);
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(jsonRes(null, 200));
+    });
+    return w;
+  }
+  const auftrag = {
+    songId: 12,
+    arrangementId: 500,
+    songNumber: 4328979,
+    key: 'D',
+    columns: 1 as const,
+  };
+
+  it('einspaltig: ein POST, nichts umbenannt, nichts gelöscht', async () => {
+    const w = mockAkkord();
+    const liste = await holeAkkordblattAusSongSelect(COOKIE, auftrag);
+    expect(w.map((x) => x.method)).toEqual(['POST']);
+    expect(JSON.parse(String(w[0].body))).toEqual({ type: 'chordSheet', key: 'D', columns: 1 });
+    expect(liste.map((f) => f.name)).toContain('Treu - D.pdf');
+  });
+
+  it('zweispaltig: PATCH auf „… (zweispaltig).pdf“ mit der ID der neuen Datei', async () => {
+    const w = mockAkkord();
+    const liste = await holeAkkordblattAusSongSelect(COOKIE, { ...auftrag, columns: 2 });
+    expect(w.map((x) => x.method)).toEqual(['POST', 'PATCH']);
+    expect(w[1].url).toMatch(/\/api\/files\/9000$/);
+    expect(JSON.parse(String(w[1].body))).toEqual({ name: 'Treu - D (zweispaltig).pdf' });
+    expect(liste.map((f) => f.name)).toContain('Treu - D (zweispaltig).pdf');
+  });
+
+  it('gibt es das Blatt in dieser Tonart schon (Datei „Treu - E.pdf“), kommt 409 und KEIN Abruf', async () => {
+    const w = mockAkkord();
+    await expect(
+      holeAkkordblattAusSongSelect(COOKIE, { ...auftrag, key: 'E' }),
+    ).rejects.toMatchObject({ status: 409 });
     expect(w).toHaveLength(0);
   });
 });

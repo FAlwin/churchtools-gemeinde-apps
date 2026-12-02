@@ -51,6 +51,8 @@ interface ArrangementFilesSheetProps {
   /** Umbenennen – öffnet das Fenster „Datei umbenennen“ (31.10.2026). */
   onRename: (file: ArrangementFileEntry) => void;
   onSongSelect: () => void;
+  /** „Akkordblatt (PDF) aus SongSelect holen …“ – öffnet das Fenster (#1223). */
+  onAkkordblatt: () => void;
   onClose: () => void;
   /** „‹“ – zurück ins Lied-Menü, aus dem „Dateien verwalten“ aufging (02.11.2026). */
   zurueck?: () => void;
@@ -69,6 +71,7 @@ export function ArrangementFilesSheet({
   onDelete,
   onRename,
   onSongSelect,
+  onAkkordblatt,
   onClose,
   zurueck,
 }: ArrangementFilesSheetProps) {
@@ -88,6 +91,28 @@ export function ArrangementFilesSheet({
    * Zum Auffrischen bleibt der Weg über ChurchTools – dort gehört er hin, denn er ist selten.
    */
   const hatNotenblatt = files.some((f) => f.kind === 'chordpro-original');
+
+  /**
+   * Die beiden Wege zu SongSelect – **ein Knopf-Element für beide** (kein zweiter roher Knopf, die Obergrenze in
+   * `ui/design/bedienKnoepfe.test.ts` darf nicht steigen).
+   *  - **Notenblatt** (#322): nur, wenn noch keines da ist (s. o.).
+   *  - **Akkordblatt (PDF)** (#1223): kommt DAZU und ersetzt nichts – deshalb auch dann, wenn schon ein Notenblatt da ist
+   *    (das Notenblatt-Holen würde dann dasselbe nur noch einmal holen, das PDF ist etwas Neues).
+   * Beide nur mit Lizenz UND CCLI-Nummer (`songSelect`).
+   */
+  const songSelectKnoepfe = songSelect
+    ? [
+        ...(hatNotenblatt
+          ? []
+          : [
+              {
+                text: songSelect.laeuft ? 'Wird geholt …' : 'Notenblatt aus SongSelect holen …',
+                onClick: onSongSelect,
+              },
+            ]),
+        { text: 'Akkordblatt (PDF) aus SongSelect holen …', onClick: onAkkordblatt },
+      ]
+    : [];
 
   return (
     <Sheet
@@ -173,18 +198,18 @@ export function ArrangementFilesSheet({
           >
             {laedtHoch ? 'Wird hochgeladen …' : 'Datei hinzufügen …'}
           </button>
-          {/* Aus SongSelect holen – nur mit Lizenz UND CCLI-Nummer (#322). Steht unter dem
-              Hochladen, weil es der seltenere Weg ist: Man holt einmal und lädt danach eigene
-              Dateien dazu. */}
-          {songSelect && !hatNotenblatt && (
+          {/* Aus SongSelect holen – nur mit Lizenz UND CCLI-Nummer (#322). Steht unter dem Hochladen, weil es der
+              seltenere Weg ist: Man holt einmal und lädt danach eigene Dateien dazu. */}
+          {songSelectKnoepfe.map((k) => (
             <button
+              key={k.text}
               className={styles.importBtn}
-              onClick={onSongSelect}
-              disabled={songSelect.laeuft}
+              onClick={k.onClick}
+              disabled={songSelect?.laeuft}
             >
-              {songSelect.laeuft ? 'Wird geholt …' : 'Notenblatt aus SongSelect holen …'}
+              {k.text}
             </button>
-          )}
+          ))}
         </>
       )}
     </Sheet>

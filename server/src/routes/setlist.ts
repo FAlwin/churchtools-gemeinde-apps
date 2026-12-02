@@ -67,6 +67,7 @@ import {
   getSongSelectSearch,
   getSongSelectByNumber,
   postSongSelectChordPro,
+  postSongSelectChordSheet,
   getSongSelectLyricsCtrl,
 } from '../controllers/songSelectController.js';
 
@@ -186,11 +187,16 @@ router.get('/songselect/search', asyncHandler(getSongSelectSearch));
 router.get('/songselect/songs/:songNumber', asyncHandler(getSongSelectByNumber));
 // Der Liedtext eines SongSelect-Liedes (#379) – Grundlage der Vorschau vor dem Anlegen.
 router.get('/songselect/songs/:songNumber/liedtext', asyncHandler(getSongSelectLyricsCtrl));
-// Der einzige SCHREIBENDE SongSelect-Weg: holt das Notenblatt ins Arrangement und ersetzt dabei ein
+// SCHREIBENDER SongSelect-Weg 1: holt das Notenblatt ins Arrangement und ersetzt dabei ein
 // vorhandenes Original-ChordPro (pro Arrangement genau eines, Begruendung am Dienst).
 router.post(
   '/songs/:songId/arrangements/:arrangementId/songselect/chordpro',
   asyncHandler(postSongSelectChordPro),
+);
+// Das Akkordblatt (PDF) aus SongSelect – legt eine Datei DAZU, ersetzt nichts (#1223).
+router.post(
+  '/songs/:songId/arrangements/:arrangementId/songselect/chordsheet',
+  asyncHandler(postSongSelectChordSheet),
 );
 // Das Original-Notenblatt aus eigenem Text schreiben (Editor nach dem Anlegen, 04.09.2026) – dieselbe
 // Ersetzen-Regel wie beim SongSelect-Import, an EINER Stelle im Dienst.

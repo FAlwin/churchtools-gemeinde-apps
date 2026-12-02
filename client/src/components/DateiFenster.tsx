@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { ArrangementFilesSheet } from './ArrangementFilesSheet';
+import { AkkordblattFenster } from './AkkordblattFenster';
 import { DateiUmbenennenFenster } from './DateiUmbenennenFenster';
 import type { useArrangementDateien } from '../hooks/useArrangementDateien';
 import { loeschFrage } from '../utils/dateiVerwaltung';
@@ -30,6 +31,12 @@ export function DateiFenster({
 }) {
   /** Rückfrage vor dem Holen aus SongSelect (#322) – es ersetzt ein vorhandenes Notenblatt. */
   const [songSelectFrage, setSongSelectFrage] = useState(false);
+  /** Das Fenster „Akkordblatt aus SongSelect“ (#1223) – kommt zusätzlich, ersetzt nichts. */
+  const [akkordblattOffen, setAkkordblattOffen] = useState(false);
+  const akkordblattZu = (): void => {
+    setAkkordblattOffen(false);
+    datei.setAkkordblattFehler(null);
+  };
   return (
     <>
       {/* Dateien des Arrangements (#321). Hochladen/Löschen folgt in Schritt 4. */}
@@ -61,6 +68,7 @@ export function DateiFenster({
           onDelete={datei.setLoeschDatei}
           onRename={datei.setUmbenennDatei}
           onSongSelect={() => setSongSelectFrage(true)}
+          onAkkordblatt={() => setAkkordblattOffen(true)}
           onClose={() => setOverlay(null)}
           zurueck={() => setOverlay('menu')}
         />
@@ -78,6 +86,30 @@ export function DateiFenster({
             void datei.chordProHolen(Number(song.ccli));
           }}
           onCancel={() => setSongSelectFrage(false)}
+        />
+      )}
+
+      {/* Akkordblatt (PDF) aus SongSelect (#1223): Tonart und Spalten wählen. Fehler stehen im Fenster, das offen bleibt;
+        nach dem Erfolg schließt es (der Toast kommt aus dem Hook). */}
+      {akkordblattOffen && song.ccli && (
+        <AkkordblattFenster
+          songId={song.id}
+          arrangementId={song.arrangementId}
+          titel={song.title}
+          songNumber={Number(song.ccli)}
+          arrangementName={ebenenNamen.arrangementName(song.arrangementId)}
+          holt={datei.holtAkkordblatt}
+          fehler={datei.akkordblattFehler}
+          onHolen={(key, spalten) =>
+            void datei.akkordblattHolen(Number(song.ccli), key, spalten).then((ok) => {
+              if (ok) setAkkordblattOffen(false);
+            })
+          }
+          onZurueck={akkordblattZu}
+          onClose={() => {
+            akkordblattZu();
+            setOverlay(null);
+          }}
         />
       )}
 

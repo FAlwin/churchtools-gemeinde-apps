@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ArrangementFileEntry, SetlistSong } from '@shared/types/index';
 import type { useArrangementDateien } from '../hooks/useArrangementDateien';
 import type { NamenQuelle } from '../utils/annotationLevelLabel';
 import type { ChartFenster } from '../hooks/useChartOverlay';
 import { DateiFenster } from './DateiFenster';
+
+// Das Fenster „Akkordblatt“ fragt die Vorgabe-Tonart (Arrangement, CCLI) – hier fest: das Arrangement steht auf E.
+vi.mock('../services/churchtoolsApi', () => ({
+  getArrangements: () => Promise.resolve([{ id: 1, name: 'Standard', key: 'E' }]),
+  getSongSelectSong: () => Promise.resolve({ defaultKey: null }),
+}));
 
 /**
  * `DateiFenster` (#845, 4e) – was die Fenster rund um die Dateien eines Arrangements mit dem Blatt verbinden. Die
@@ -39,6 +46,10 @@ function zeigen(
     dateien: { data: [PDF], isPending: false, fetchStatus: 'idle', error: null },
     laedtHoch: false,
     holtChordPro: false,
+    holtAkkordblatt: false,
+    akkordblattFehler: null,
+    akkordblattHolen: vi.fn().mockResolvedValue(true),
+    setAkkordblattFehler: vi.fn(),
     loeschDatei: null,
     umbenennDatei: null,
     uploadWarnung: null,
@@ -57,14 +68,16 @@ function zeigen(
   } as unknown as ReturnType<typeof useArrangementDateien>;
   const setOverlay = vi.fn();
   render(
-    <DateiFenster
-      song={song}
-      datei={datei}
-      overlay={overlay}
-      setOverlay={setOverlay}
-      ebenenNamen={ebenenNamen}
-      canUseCcli={canUseCcli}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <DateiFenster
+        song={song}
+        datei={datei}
+        overlay={overlay}
+        setOverlay={setOverlay}
+        ebenenNamen={ebenenNamen}
+        canUseCcli={canUseCcli}
+      />
+    </QueryClientProvider>,
   );
   return { datei, setOverlay };
 }
@@ -91,6 +104,49 @@ describe('DateiFenster', () => {
     expect(datei.chordProHolen).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Holen' }));
     expect(datei.chordProHolen).toHaveBeenCalledWith(7001);
+  });
+
+  /** #1223: Das Akkordblatt kommt zusätzlich – kein „ersetzt“-Hinweis, dafür Tonart und Spalten im Fenster. */
+  it('Akkordblatt: Knopf öffnet das Fenster; „Holen“ ruft den Weg mit CCLI-Nummer, Tonart und Spalten', async () => {
+    const { datei } = zeigen();
+    fireEvent.click(screen.getByText('Akkordblatt (PDF) aus SongSelect holen …'));
+    await screen.findByText('E (Tonart des Arrangements)');
+    fireEvent.click(screen.getByRole('button', { name: 'Zweispaltig' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Holen' }));
+    expect(datei.akkordblattHolen).toHaveBeenCalledWith(7001, 'E', 2);
+    // Der Notenblatt-Weg bleibt unberührt.
+    expect(datei.chordProHolen).not.toHaveBeenCalled();
+    // Erfolg → das Fenster schließt, die Dateiliste bleibt.
+    await waitFor(() => expect(screen.queryByText('Akkordblatt aus SongSelect')).toBeNull());
+    expect(screen.getByText('Dateien – Standard')).toBeTruthy();
+  });
+
+  it('Akkordblatt: bei einem Fehler bleibt das Fenster offen und zeigt ihn', async () => {
+    const { datei } = zeigen({
+      akkordblattHolen: vi.fn().mockResolvedValue(false),
+      akkordblattFehler:
+        'Das Akkordblatt in E gibt es hier schon – zum Neuholen erst die vorhandene Datei löschen.',
+    });
+    fireEvent.click(screen.getByText('Akkordblatt (PDF) aus SongSelect holen …'));
+    await screen.findByText('E (Tonart des Arrangements)');
+    fireEvent.click(screen.getByRole('button', { name: 'Holen' }));
+    await waitFor(() => expect(datei.akkordblattHolen).toHaveBeenCalled());
+    expect(screen.getByRole('alert').textContent).toContain('gibt es hier schon');
+    expect(screen.getByText('Akkordblatt aus SongSelect')).toBeTruthy();
+  });
+
+  it('Akkordblatt: „Abbrechen“ zurück zu den Dateien und der Fehler ist weg; X schließt alles', async () => {
+    const { datei, setOverlay } = zeigen();
+    fireEvent.click(screen.getByText('Akkordblatt (PDF) aus SongSelect holen …'));
+    await screen.findByText('E (Tonart des Arrangements)');
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(datei.setAkkordblattFehler).toHaveBeenCalledWith(null);
+    expect(screen.queryByText('Akkordblatt aus SongSelect')).toBeNull();
+    fireEvent.click(screen.getByText('Akkordblatt (PDF) aus SongSelect holen …'));
+    await screen.findByText('E (Tonart des Arrangements)');
+    const fenster = screen.getAllByRole('dialog').at(-1)!;
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Fenster schließen' }));
+    expect(setOverlay).toHaveBeenCalledWith(null);
   });
 
   it('Löschen erst nach der Rückfrage', () => {

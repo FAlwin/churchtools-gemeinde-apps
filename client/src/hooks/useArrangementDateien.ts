@@ -13,6 +13,7 @@ import {
   deleteSongFile,
   getArrangementFiles,
   getSongFileBlob,
+  holeAkkordblattAusSongSelect,
   holeChordProAusSongSelect,
   renameArrangementFile,
   updateVersion,
@@ -141,6 +142,35 @@ export function useArrangementDateien({
     }
   };
 
+  /**
+   * Das Akkordblatt (PDF) aus SongSelect holen (#1223) – **zusätzlich**, nichts wird ersetzt. Das Fenster bleibt bei
+   * einem Fehler offen und zeigt ihn dort (z. B. „gibt es hier schon“, „CCLI neu verbinden“): So kann man gleich eine
+   * andere Tonart wählen. Liefert `true`, wenn es geklappt hat – dann schließt der Aufrufer das Fenster.
+   */
+  const [holtAkkordblatt, setHoltAkkordblatt] = useState(false);
+  const [akkordblattFehler, setAkkordblattFehler] = useState<string | null>(null);
+  const akkordblattHolen = async (
+    songNumber: number,
+    key: string,
+    columns: 1 | 2,
+  ): Promise<boolean> => {
+    setHoltAkkordblatt(true);
+    setAkkordblattFehler(null);
+    try {
+      await holeAkkordblattAusSongSelect(songId, arrangementId, { songNumber, key, columns });
+      showToast('Akkordblatt aus SongSelect geholt.');
+      auffrischen();
+      return true;
+    } catch (e) {
+      setAkkordblattFehler(
+        e instanceof Error ? e.message : 'Das Holen aus SongSelect ist fehlgeschlagen.',
+      );
+      return false;
+    } finally {
+      setHoltAkkordblatt(false);
+    }
+  };
+
   const loeschenBestaetigen = async (): Promise<void> => {
     const f = loeschDatei;
     setLoeschDatei(null);
@@ -214,6 +244,10 @@ export function useArrangementDateien({
     herunterladen,
     holtChordPro,
     chordProHolen,
+    holtAkkordblatt,
+    akkordblattFehler,
+    setAkkordblattFehler,
+    akkordblattHolen,
     dateiGewaehlt,
     warnungBestaetigen,
     loeschenBestaetigen,

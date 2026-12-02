@@ -25,6 +25,9 @@ export function schreibFehler(e: unknown, auftrag: SchreibAuftrag): unknown {
   if (!(e instanceof ApiError)) return e;
   if (e instanceof KeinSpeicherRecht || e instanceof ChurchToolsBremst) return e;
   if ([401, 503, 504].includes(e.status)) return e;
+  // Eigene Meldung je Status (z. B. 409/422 beim SongSelect-Import, #1239) – mit genau diesem Status, wie im Server.
+  const eigen = auftrag.statusMeldungen?.[e.status];
+  if (eigen) return new ApiError(e.status, eigen);
   return new ApiError(502, `${auftrag.fehler} (${e.status}).`);
 }
 

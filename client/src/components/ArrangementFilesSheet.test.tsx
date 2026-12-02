@@ -41,6 +41,7 @@ function setup(over: Partial<Parameters<typeof ArrangementFilesSheet>[0]> = {}) 
     onDelete: vi.fn(),
     onRename: vi.fn(),
     onSongSelect: vi.fn(),
+    onAkkordblatt: vi.fn(),
     onClose: vi.fn(),
   };
   render(
@@ -265,7 +266,7 @@ describe('ArrangementFilesSheet – aus SongSelect holen', () => {
    */
   it('zeigt ihn NICHT, wenn schon ein Notenblatt im Arrangement liegt', () => {
     setup({ songSelect: { songNumber: 4328979, laeuft: false } }); // DATEIEN enthält das Original
-    expect(screen.queryByText(/SongSelect/)).toBeNull();
+    expect(screen.queryByText('Notenblatt aus SongSelect holen …')).toBeNull();
   });
 
   it('ist während des Holens beschäftigt und nicht anklickbar', () => {
@@ -279,5 +280,42 @@ describe('ArrangementFilesSheet – aus SongSelect holen', () => {
     // Ohne die Liste wüsste niemand, ob schon ein Notenblatt da ist, das ersetzt würde.
     setup({ songSelect: { songNumber: 4328979, laeuft: false }, files: [], laedt: true });
     expect(screen.queryByText(/SongSelect/)).toBeNull();
+  });
+});
+
+/**
+ * #1223: „Akkordblatt (PDF) aus SongSelect holen …" – **zusätzlich**, nichts wird ersetzt. Darum steht der Knopf unter
+ * derselben Bedingung wie der Notenblatt-Knopf (Lizenz UND CCLI-Nummer, Liste liegt vor), aber **auch dann, wenn schon
+ * ein Notenblatt da ist** – das Notenblatt-Holen würde dann dasselbe nur noch einmal holen, das PDF ist etwas Neues.
+ */
+describe('ArrangementFilesSheet – Akkordblatt aus SongSelect', () => {
+  const AKKORD = 'Akkordblatt (PDF) aus SongSelect holen …';
+
+  it('zeigt den Knopf nicht ohne Lizenz oder CCLI-Nummer', () => {
+    setup({ songSelect: null });
+    expect(screen.queryByText(AKKORD)).toBeNull();
+  });
+
+  it('zeigt ihn auch, wenn schon ein Notenblatt da ist, und meldet den Klick', () => {
+    const h = setup({ songSelect: { songNumber: 4328979, laeuft: false } }); // DATEIEN enthält das Original
+    expect(screen.queryByText('Notenblatt aus SongSelect holen …')).toBeNull();
+    screen.getByText(AKKORD).click();
+    expect(h.onAkkordblatt).toHaveBeenCalledTimes(1);
+    expect(h.onSongSelect).not.toHaveBeenCalled();
+  });
+
+  it('steht unter dem Notenblatt-Knopf, wenn beide da sind', () => {
+    setup({
+      songSelect: { songNumber: 4328979, laeuft: false },
+      files: DATEIEN.filter((f) => f.kind !== 'chordpro-original'),
+    });
+    const noten = screen.getByText('Notenblatt aus SongSelect holen …');
+    const akkord = screen.getByText(AKKORD);
+    expect(noten.compareDocumentPosition(akkord) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('erscheint nicht, solange die Liste nicht vorliegt', () => {
+    setup({ songSelect: { songNumber: 4328979, laeuft: false }, files: [], laedt: true });
+    expect(screen.queryByText(AKKORD)).toBeNull();
   });
 });

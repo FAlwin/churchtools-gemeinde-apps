@@ -31,11 +31,13 @@ import { arrangementAnsicht, stammdatenAnsicht, type CtVerwalter } from '@shared
 import * as noten from '@shared/ct/notenblaetter';
 import type { CtNotenSchreiber } from '@shared/ct/notenblaetter';
 import {
+  akkordblattAusSongSelect,
   notenblattAusSongSelect,
   songSelectLied,
   songSelectLiedtext,
   songSelectSuchen,
   SS_MELDUNGEN,
+  type AkkordblattAuftrag,
   type SongSelectPort,
 } from '@shared/ct/songselect';
 import {
@@ -308,4 +310,12 @@ export function notenblattAusCcli(
   songNumber: number,
 ): Promise<ArrangementFileEntry[]> {
   return notenblattAusSongSelect(liedSchreiber, songSelect, songId, arrangementId, songNumber);
+}
+
+/**
+ * `POST /api/songs/:id/arrangements/:arr/songselect/chordsheet` (#1223) – das **Akkordblatt (PDF)** aus CCLI SongSelect
+ * zusätzlich ins Arrangement holen; nichts wird ersetzt (`akkordblattAusSongSelect`).
+ */
+export function akkordblattAusCcli(auftrag: AkkordblattAuftrag): Promise<ArrangementFileEntry[]> {
+  return akkordblattAusSongSelect(liedSchreiber, auftrag);
 }

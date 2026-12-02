@@ -23,9 +23,11 @@ const deleteSongFile = vi.fn();
 const getSongFileBlob = vi.fn();
 const renameArrangementFile = vi.fn();
 const updateVersion = vi.fn();
+const holeAkkordblattAusSongSelect = vi.fn();
 vi.mock('../services/churchtoolsApi', () => ({
   renameArrangementFile: (...a: unknown[]) => renameArrangementFile(...a),
   updateVersion: (...a: unknown[]) => updateVersion(...a),
+  holeAkkordblattAusSongSelect: (...a: unknown[]) => holeAkkordblattAusSongSelect(...a),
   getArrangementFiles: (...a: unknown[]) => getArrangementFiles(...a),
   uploadArrangementFile: (...a: unknown[]) => uploadArrangementFile(...a),
   deleteSongFile: (...a: unknown[]) => deleteSongFile(...a),
@@ -265,5 +267,61 @@ describe('useArrangementDateien – umbenennen', () => {
     act(() => result.current.setUmbenennDatei(null));
     act(() => result.current.setUmbenennDatei(PDF));
     expect(result.current.umbenennFehler).toBeNull();
+  });
+});
+
+describe('useArrangementDateien – Akkordblatt aus SongSelect (#1223)', () => {
+  it('holt mit Nummer, Tonart und Spalten; meldet den Erfolg – auch wenn das Nachladen NIE zurückkommt', async () => {
+    holeAkkordblattAusSongSelect.mockResolvedValue(LISTE);
+    const { result, showToast, onReload } = starte({ invalidateHaengt: true });
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.akkordblattHolen(4328979, 'E', 2);
+    });
+    expect(ok).toBe(true);
+    expect(holeAkkordblattAusSongSelect).toHaveBeenCalledWith(12, 500, {
+      songNumber: 4328979,
+      key: 'E',
+      columns: 2,
+    });
+    expect(showToast).toHaveBeenCalledWith('Akkordblatt aus SongSelect geholt.');
+    expect(onReload).toHaveBeenCalled();
+    expect(result.current.akkordblattFehler).toBeNull();
+    expect(result.current.holtAkkordblatt).toBe(false);
+  });
+
+  it('ein Fehler steht im Fenster (nicht als Hinweis dahinter) und der Aufrufer erfährt: nicht geklappt', async () => {
+    holeAkkordblattAusSongSelect.mockRejectedValue(
+      new Error(
+        'Das Akkordblatt in E gibt es hier schon – zum Neuholen erst die vorhandene Datei löschen.',
+      ),
+    );
+    const { result, showToast, onReload } = starte();
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.akkordblattHolen(4328979, 'E', 1);
+    });
+    expect(ok).toBe(false);
+    expect(result.current.akkordblattFehler).toMatch(/gibt es hier schon/);
+    expect(result.current.holtAkkordblatt).toBe(false);
+    expect(showToast).not.toHaveBeenCalled();
+    expect(onReload).not.toHaveBeenCalled();
+  });
+
+  it('ein neuer Versuch (oder das Schließen) räumt den alten Fehler weg', async () => {
+    holeAkkordblattAusSongSelect.mockRejectedValueOnce(new Error('kaputt'));
+    holeAkkordblattAusSongSelect.mockResolvedValueOnce(LISTE);
+    const { result } = starte();
+    await act(async () => {
+      await result.current.akkordblattHolen(1, 'E', 1);
+    });
+    expect(result.current.akkordblattFehler).toBe('kaputt');
+    await act(async () => {
+      await result.current.akkordblattHolen(1, 'E', 1);
+    });
+    expect(result.current.akkordblattFehler).toBeNull();
+    act(() => result.current.setAkkordblattFehler('alt'));
+    act(() => result.current.setAkkordblattFehler(null));
+    expect(result.current.akkordblattFehler).toBeNull();
   });
 });

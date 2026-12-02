@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  fetchChordProText,
-  getSongSelectLyrics,
-  getSongSelectSong,
-  searchSongSelect,
-} from './ctSongSelect.js';
+import { getSongSelectLyrics, getSongSelectSong, searchSongSelect } from './ctSongSelect.js';
 import { __resetSessionMemosForTests } from './ctSessionMemos.js';
 
 /**
@@ -17,7 +12,7 @@ import { __resetSessionMemosForTests } from './ctSessionMemos.js';
  *
  * **Seit #1239 laufen Suche und Liedangaben über `GET /api/ccli/songs…`** – deren Vorlagen sind in der Form
  * gemessen, die CT 3.139.1 am 02.12.2026 lieferte (Nummer als Text, `keys`, leere `copyrights` in der Suche,
- * `meta.pagination` nur für die eine Seite). Liedtext und ChordPro bleiben auf der alten Schnittstelle.
+ * `meta.pagination` nur für die eine Seite). Der Liedtext bleibt auf der alten Schnittstelle (Notenblatt und Akkordblatt: `files/ccli`, siehe `arrangementFileVerwaltung.test.ts`).
  *
  * Geprüft wird vor allem, was **nicht** passieren darf: etwas anbieten, das die Lizenz nicht
  * abdeckt, und Interna der Gemeinde nach außen geben.
@@ -332,13 +327,7 @@ describe('401 von /api/ccli: Recht fehlt oder Sitzung weg?', () => {
 });
 
 describe('Fehler der alten Schnittstelle werden benannt, nicht verschluckt', () => {
-  const CHORDPRO = () =>
-    fetchChordProText(COOKIE, {
-      arrangementId: 155,
-      songNumber: 4330228,
-      title: 'Treu',
-      tonality: 'E',
-    });
+  const LIEDTEXT = () => getSongSelectLyrics(COOKIE, 4330228);
 
   it('eine Antwort ohne „success" gibt die Meldung von ChurchTools weiter', async () => {
     mockCt(
@@ -348,23 +337,23 @@ describe('Fehler der alten Schnittstelle werden benannt, nicht verschluckt', () 
           headers: { 'Content-Type': 'application/json' },
         }),
     );
-    await expect(CHORDPRO()).rejects.toThrow(/CCLI nicht aktiviert/);
+    await expect(LIEDTEXT()).rejects.toThrow(/CCLI nicht aktiviert/);
   });
 
   it('HTML statt JSON (abgelaufene Sitzung) wird als solches gemeldet', async () => {
     // Genau das passiert bei der alten Schnittstelle, wenn die Sitzung weg ist: eine Anmeldeseite.
     mockCt(() => new Response('<!DOCTYPE html><html>…', { status: 200 }));
-    await expect(CHORDPRO()).rejects.toThrow(/keine lesbare Antwort/);
+    await expect(LIEDTEXT()).rejects.toThrow(/keine lesbare Antwort/);
   });
 
   it('ein Fehlschlag von ChurchTools nennt den Statuscode', async () => {
     mockCt(() => new Response('', { status: 503 }));
-    await expect(CHORDPRO()).rejects.toThrow(/503/);
+    await expect(LIEDTEXT()).rejects.toThrow(/503/);
   });
 
   it('meldet CCLI innen einen Fehler, ist das ein Fehler – keine leere Antwort', async () => {
     mockCt(() => ctAntwort({ statusCode: 503, message: 'Service Unavailable' }));
-    await expect(CHORDPRO()).rejects.toMatchObject({ status: 502 });
+    await expect(LIEDTEXT()).rejects.toMatchObject({ status: 502 });
   });
 });
 
@@ -383,16 +372,6 @@ describe('Fehler der alten Schnittstelle werden benannt, nicht verschluckt', () 
 describe('alle SongSelect-Aufrufe tragen die SongSelect-Wortlaute', () => {
   const AUFRUFE: [string, () => Promise<unknown>][] = [
     ['Liedtext', () => getSongSelectLyrics(COOKIE, 4330228)],
-    [
-      'ChordPro holen',
-      () =>
-        fetchChordProText(COOKIE, {
-          arrangementId: 155,
-          songNumber: 4330228,
-          title: 'Treu',
-          tonality: 'E',
-        }),
-    ],
   ];
 
   for (const [name, aufruf] of AUFRUFE) {

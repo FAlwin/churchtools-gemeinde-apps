@@ -274,9 +274,14 @@ wenn noch keines da ist.
 3. **Tonart prüfen:** Hat das Arrangement z. B. D, müssen die Akkorde in D stehen – nicht in der
    Standard-Tonart des Liedes.
 4. **Zweites Arrangement** mit anderer Tonart → dort kommt die eigene Fassung.
-5. **Kein zweiter Knopf:** Wo schon ein Notenblatt liegt, erscheint er nicht.
+5. **Kein zweiter Knopf:** Wo schon ein Notenblatt liegt, erscheint er nicht (das **Akkordblatt** schon –
+   TF-EINST-23).
 6. **Ohne CCLI-Nummer** am Lied erscheint er ebenfalls nicht.
-7. **In ChurchTools nachsehen:** Genau **eine** ChordPro-Datei im Arrangement – keine Doppel.
+7. **In ChurchTools nachsehen:** Genau **eine** ChordPro-Datei im Arrangement – keine Doppel. Seit dem
+   02.12.2026 legt ChurchTools die Datei beim Holen selbst an und die App ersetzt damit das alte Blatt; es darf also
+   **keine zweite `Treu.chordpro`** (die Zwischendatei) und kein leeres Notenblatt zurückbleiben.
+8. **Stimmt die CCLI-Nummer am Lied nicht (mehr)** (z. B. in ChurchTools geändert, während die App offen war), kommt
+   die Meldung, die abweichende Nummer anzugleichen – es wird **nichts** geholt.
 
 Erscheint nach dem Holen **keine** Datei, obwohl Erfolg gemeldet wurde: **melden.** Genau dieser
 Fall hat schon einmal ein vorhandenes Notenblatt gekostet (#322).
@@ -285,11 +290,13 @@ Fall hat schon einmal ein vorhandenes Notenblatt gekostet (#322).
 
 - **Priorität:** hoch
 - **Warum:** schreibt in ChurchTools und wird bei CCLI vermerkt
-- **Betrifft:** `server/src/services/ctSongSelect.ts`, `server/src/services/ctAjax.ts`, `server/src/services/setlistBuilder.ts`, `client/src/components/ArrangementFilesSheet.tsx`, `client/src/hooks/useArrangementDateien.ts`
-- **Automatisiert:** weitgehend – `ctSongSelect.test.ts` (Antwortformen von `/api/ccli/songs`, Seiten, Lizenz, keine Interna nach
-  außen, 401 = Recht fehlt), `arrangementFileVerwaltung.test.ts` (erst holen/hochladen, dann löschen; nichts löschen
-  ohne Text). Von Hand bleibt der Blick nach ChurchTools und auf die **echte Tonart** im Blatt.
-- **Historie:** #322
+- **Betrifft:** `server/src/services/ctSongSelect.ts`, `shared/ct/songselect.ts`, `server/src/services/setlistBuilder.ts`, `client/src/components/ArrangementFilesSheet.tsx`, `client/src/hooks/useArrangementDateien.ts`
+- **Automatisiert:** weitgehend – `shared/ct/songselect.test.ts` (jeder Fehlerzweig gegen eine ChurchTools-Attrappe: CCLI-Nummer,
+  Tonart, Datei fehlt beim Nachlesen, nur die Zwischendatei wird aufgeräumt, BOM, Erfolg), `ctSongSelect.test.ts` (Antwortformen
+  von `/api/ccli/songs`, Seiten, Lizenz, keine Interna nach außen, 401 = Recht fehlt), `arrangementFileVerwaltung.test.ts`
+  (erst holen/hochladen, dann löschen; Pfad, Rumpf und Status-Meldungen von `files/ccli`). Von Hand bleibt der Blick nach
+  ChurchTools und auf die **echte Tonart** im Blatt.
+- **Historie:** #322; `files/ccli` statt `getCCLIChordPro` #1239
 
 </details>
 
@@ -726,5 +733,46 @@ trotzdem mit allen Akkorden.
   Bildschirmtastatur am echten iPhone/iPad (Rücktaste dort über die Eingabe des Systems).
 - **Historie:** Alwin am iPhone 29.10.2026; Entwurf Variante B (Umschalter wie im Lied-Menü), Löschen: „Akkord geht
   mit“
+
+</details>
+
+### TF-EINST-23 · Akkordblatt (PDF) aus CCLI SongSelect holen
+
+**Das brauchst du:** Ein Lied mit **CCLI-Nummer** und einer Tonart am Arrangement, eine Gemeinde mit aktiver
+SongSelect-Integration, ein Konto mit den Rechten „CCLI nutzen" und „Liedkategorie bearbeiten". **Achtung: Der Abruf wird
+bei CCLI vermerkt** – am besten am Test-Lied „Treu" und danach die PDFs in ChurchTools wieder löschen.
+
+**Das muss passieren:** In „Dateien verwalten" steht unter „Notenblatt aus SongSelect holen …" der Knopf
+**„Akkordblatt (PDF) aus SongSelect holen …"** – auch dann, wenn schon ein Notenblatt da ist. Das PDF kommt
+**zusätzlich**, nichts wird ersetzt oder gelöscht.
+
+1. **Dateien verwalten** → **Akkordblatt (PDF) aus SongSelect holen …** → das Fenster „Akkordblatt aus SongSelect" zeigt
+   „„Titel" · CCLI Nummer", die **Tonart** (vorbelegt mit „E (Tonart des Arrangements)" bzw. dem Vorschlag von CCLI, sonst
+   „Tonart wählen …" und **Holen** ist gesperrt), den Umschalter **Einspaltig | Zweispaltig** (Standard einspaltig) und den
+   Hinweis „Das PDF kommt zusätzlich in „…". Vorhandene Dateien bleiben."
+2. Bei einem Moll-Arrangement (z. B. Am) werden nur Moll-Tonarten angeboten.
+3. **Holen** (einspaltig) → „Wird geholt …", dann die Meldung „Akkordblatt aus SongSelect geholt.", das Fenster schließt, in
+   der Liste steht **„Titel - Tonart.pdf"**. Öffnen: Akkorde über dem Text, einspaltig, in der gewählten Tonart.
+4. Dasselbe **zweispaltig** → die Datei heißt **„Titel - Tonart (zweispaltig).pdf"**, die einspaltige bleibt daneben.
+5. **Dieselbe Tonart noch einmal holen** → im Fenster steht „Das Akkordblatt in … gibt es hier schon – zum Neuholen erst die
+   vorhandene Datei löschen." Das Fenster bleibt offen, es wurde **nichts** geholt (in ChurchTools gibt es keine zweite
+   gleichnamige Datei). Eine andere Tonart geht.
+6. **Ohne CCLI-Nummer** am Lied oder ohne Lizenz erscheint der Knopf nicht.
+7. **In ChurchTools nachsehen:** die PDFs liegen im Arrangement, das Notenblatt (`.chordpro`) und die Versionen sind unberührt.
+   Die Test-PDFs am Ende löschen.
+
+Erscheint nach dem Holen **keine** Datei, obwohl Erfolg gemeldet wurde, oder bleibt eine zweispaltige Datei ohne den Zusatz
+„(zweispaltig)" liegen: **melden.**
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Warum:** schreibt in ChurchTools und wird bei CCLI vermerkt
+- **Betrifft:** `shared/ct/songselect.ts`, `server/src/services/setlistBuilder.ts`, `server/src/controllers/songSelectController.ts`, `client/src/components/AkkordblattFenster.tsx`, `client/src/components/ArrangementFilesSheet.tsx`, `client/src/components/DateiFenster.tsx`, `client/src/hooks/useArrangementDateien.ts`
+- **Automatisiert:** weitgehend – `shared/ct/songselect.test.ts` (ein-/zweispaltig, Umbenennen, „gibt es schon" ohne Abruf, CCLI-Nummer,
+  Tonart), `arrangementFileVerwaltung.test.ts` (Server-Anschluss), `songSelectController.akkordblatt.test.ts` (Eingabe),
+  `AkkordblattFenster.test.tsx`, `DateiFenster.test.tsx`, `useArrangementDateien.test.tsx`. Von Hand bleiben das echte PDF
+  (Spalten, Akkorde, Tonart) und der Blick nach ChurchTools.
+- **Historie:** #1223 (Entwurf Alwin 02.12.2026), `files/ccli` #1239
 
 </details>

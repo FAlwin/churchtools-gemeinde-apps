@@ -20,7 +20,11 @@ import * as noten from '@shared/ct/notenblaetter';
 import { verwalterFuer } from './ctVerwalter.js';
 import { altPortFuer } from './ctAjax.js';
 import { songSelectPortFuer } from './ctSongSelect.js';
-import { notenblattAusSongSelect } from '@shared/ct/songselect';
+import {
+  akkordblattAusSongSelect,
+  notenblattAusSongSelect,
+  type AkkordblattAuftrag,
+} from '@shared/ct/songselect';
 import { liedStatistik, type LiedNutzung } from '@shared/ct/liedStatistik';
 import { dateiUrlFinden } from './arrangementFiles.js';
 import { setlistFingerprint, agendaSignatureList, fingerprintAusText } from './agendaDiff.js';
@@ -303,6 +307,17 @@ export function holeChordProAusSongSelect(
     arrangementId,
     songNumber,
   );
+}
+
+/**
+ * Das **Akkordblatt (PDF)** aus SongSelect zusätzlich ins Arrangement holen (#1223). Nichts wird ersetzt – die Regeln
+ * (CCLI-Nummer, Tonart, „gibt es schon“, Umbenennen bei zwei Spalten) stehen in `@shared/ct/songselect`.
+ */
+export function holeAkkordblattAusSongSelect(
+  cookie: string,
+  auftrag: AkkordblattAuftrag,
+): Promise<ArrangementFileEntry[]> {
+  return akkordblattAusSongSelect(verwalterFuer(cookie), auftrag);
 }
 
 export function originalNotenblattSchreiben(

@@ -71,6 +71,8 @@ async function schreibe(
     fehler: string;
     /** Für Löschvorgänge: „schon weg" ist kein Fehler. */
     okBei404?: boolean;
+    /** Eigene Meldung je Statuscode – der Fehler trägt dann genau diesen Status (siehe `SchreibAuftrag`). */
+    statusMeldungen?: Record<number, string>;
   },
 ): Promise<Response> {
   const csrf = await getCsrfToken(cookie);
@@ -89,6 +91,8 @@ async function schreibe(
 
   if (res.status === 401 || res.status === 403) csrfWriteDenied(cookie, opts.verweigert);
   if (!res.ok && !(opts.okBei404 && res.status === 404)) {
+    const eigen = opts.statusMeldungen?.[res.status];
+    if (eigen) throw new HttpError(res.status, eigen);
     throw new HttpError(502, `${opts.fehler} (${res.status}).`);
   }
   /**

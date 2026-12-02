@@ -1,10 +1,14 @@
 /**
- * **CCLI SongSelect** – suchen, ein Lied, Liedtext, ChordPro holen. Aus `setlistController.ts`
+ * **CCLI SongSelect** – suchen, ein Lied, Liedtext, Notenblatt (ChordPro) und Akkordblatt (PDF) holen. Aus `setlistController.ts`
  * herausgelöst (#465).
  */
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { holeChordProAusSongSelect } from '../services/setlistBuilder.js';
+import { CCLI_TONARTEN } from '@shared/ct/songselect';
+import {
+  holeAkkordblattAusSongSelect,
+  holeChordProAusSongSelect,
+} from '../services/setlistBuilder.js';
 import {
   getSongSelectLyrics,
   getSongSelectSong,
@@ -44,12 +48,38 @@ export async function getSongSelectLyricsCtrl(req: Request, res: Response): Prom
 /**
  * POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordpro
  *
- * Holt das Notenblatt aus CCLI SongSelect ins Arrangement (#322). **Der einzige schreibende
- * SongSelect-Weg** – er ersetzt ein vorhandenes Original-ChordPro (Begründung am Dienst).
+ * Holt das Notenblatt aus CCLI SongSelect ins Arrangement (#322). Er ersetzt ein vorhandenes Original-ChordPro (Begründung am Dienst).
  */
 export async function postSongSelectChordPro(req: Request, res: Response): Promise<void> {
   const songId = idSchema.parse(req.params.songId);
   const arrangementId = idSchema.parse(req.params.arrangementId);
   const { songNumber } = z.object({ songNumber: z.number().int().positive() }).parse(req.body);
   res.json(await holeChordProAusSongSelect(ctCookie(req), songId, arrangementId, songNumber));
+}
+
+/**
+ * POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordsheet
+ *
+ * Holt das **Akkordblatt (PDF)** aus CCLI SongSelect **zusätzlich** ins Arrangement (#1223) – es ersetzt nichts.
+ * `key` nur aus der Liste, die `files/ccli` kennt (`B` = H); `columns` ein- oder zweispaltig.
+ */
+export async function postSongSelectChordSheet(req: Request, res: Response): Promise<void> {
+  const songId = idSchema.parse(req.params.songId);
+  const arrangementId = idSchema.parse(req.params.arrangementId);
+  const { songNumber, key, columns } = z
+    .object({
+      songNumber: z.number().int().positive(),
+      key: z.enum(CCLI_TONARTEN),
+      columns: z.union([z.literal(1), z.literal(2)]),
+    })
+    .parse(req.body);
+  res.json(
+    await holeAkkordblattAusSongSelect(ctCookie(req), {
+      songId,
+      arrangementId,
+      songNumber,
+      key,
+      columns,
+    }),
+  );
 }

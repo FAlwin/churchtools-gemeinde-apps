@@ -1215,6 +1215,37 @@ const server = createServer((req, res) => {
   if (path === '/api/groups') return json(res, { data: [] });
   if (path === '/api/services') return json(res, { data: [] });
 
+  /**
+   * SongSelect-Import (#1239, #1223): `POST /api/songs/{id}/arrangements/{a}/files/ccli` – **in der Form, die am
+   * 02.12.2026 an CT 3.139.1 gemessen wurde:** 201 und `data` = Liste der **angelegten Dateien** (`id`, `name`,
+   * `filename`, `fileUrl`, `size`). `chordPro` legt `<Titel>.chordpro` an, dessen Inhalt mit einem BOM beginnt;
+   * `chordSheet` legt `<Titel> - <Tonart>.pdf` an – bei zwei Spalten mit GLEICHEM Namen. Ersetzt wird nie. Die Datei
+   * liegt wirklich im Arrangement (die App liest danach nach).
+   */
+  const ccliImport = /^\/api\/songs\/(\d+)\/arrangements\/(\d+)\/files\/ccli$/.exec(path);
+  if (ccliImport && req.method === 'POST') {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      const rumpf = JSON.parse(body || '{}');
+      const arr = SONG.arrangements.find((a) => a.id === Number(ccliImport[2]));
+      if (!arr) return json(res, { message: 'unbekannt' }, 404);
+      if (!SONG.ccli) return json(res, { messageKey: 'ccli.song.has.no.number' }, 422);
+      const pdf = rumpf.type === 'chordSheet';
+      const name = pdf ? `${SONG.name} - ${rumpf.key}.pdf` : `${SONG.name}.chordpro`;
+      const id = arrangementDateiId++;
+      arrangementDateiInhalt.set(
+        id,
+        pdf
+          ? '%PDF-1.4 stub'
+          : `\uFEFF{title: ${SONG.name}}\n{key: ${rumpf.key}}\n\n{comment: Vers 1 aus SongSelect}\n[${rumpf.key}]Zeile aus dem [A]Stub\n`,
+      );
+      const fileUrl = `http://localhost:${PORT}/?q=public/filedownload&id=${id}`;
+      arr.files.push({ name, fileUrl });
+      json(res, { data: [{ id, name, filename: name, fileUrl, size: 32768 }] }, 201);
+    });
+    return;
+  }
   // Datei-Upload an ein Arrangement – der Editor nach dem Anlegen schreibt das Original-Notenblatt darüber
   // (04.09.2026). Seit #842 (04.11.2026) legt der Stub die Datei wirklich ab: Die App liest nach dem Hochladen nach,
   // ein Stub, der nur bestätigte, ließe ihren Fehlerfall „Datei ist nicht da“ feuern.

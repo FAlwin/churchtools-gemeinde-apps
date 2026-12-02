@@ -220,11 +220,19 @@
   Recht „use ccli", antwortet ChurchTools 401 – wir melden **403** (keine Abmeldung), 401 nur bei wirklich
   abgelaufener Sitzung, 503 bei unklarem Zustand
 - `POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordpro` {songNumber} → holt das
-  ChordPro bei CCLI **in der Tonart des Arrangements** und legt es ab → frische Dateiliste.
-  Ersetzt ein vorhandenes Original-ChordPro (erst hochladen, dann das alte löschen). ChordPro (und der
-  Liedtext) laufen noch über die **alte** ChurchTools-Schnittstelle (`index.php?q=churchservice/ajax`), gekapselt in `ctAjax.ts`
-  (die einzige Stelle, die sie kennt), CCLI-Aufrufe in `ctSongSelect.ts` – Einzelheiten in
-  [`churchtools-songselect.md`](./churchtools-songselect.md)
+  Notenblatt bei CCLI **in der Tonart des Arrangements** und legt es ab → frische Dateiliste.
+  Ersetzt ein vorhandenes Original-ChordPro (erst hochladen, dann das alte löschen). Seit #1239 über
+  `POST /api/songs/{id}/arrangements/{id}/files/ccli` bei ChurchTools: Das legt die Datei selbst an, die App liest nach,
+  schreibt das Notenblatt und räumt bei einem Fehler nur diese eine Datei auf. Vorab (ohne Abruf): `songNumber` muss die am
+  Lied gespeicherte CCLI-Nummer sein (sonst **409**), die Tonart eine, die SongSelect kennt (sonst **400**). Nur der
+  **Liedtext** läuft noch über die **alte** ChurchTools-Schnittstelle (`index.php?q=churchservice/ajax`), gekapselt in `ctAjax.ts`
+  (die einzige Stelle, die sie kennt) – Einzelheiten in [`churchtools-songselect.md`](./churchtools-songselect.md)
+- `POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordsheet` {songNumber, key, columns} → holt das
+  **Akkordblatt (PDF)** bei CCLI **zusätzlich** ins Arrangement (#1223) → frische Dateiliste. `key` nur eine Tonart aus der Liste
+  von `files/ccli` (`B` = H), `columns` `1` oder `2`. Nichts wird ersetzt oder gelöscht. Vorab (ohne Abruf): CCLI-Nummer wie oben
+  (**409**); gibt es die Datei mit dem Namen `<Titel> - <Tonart>.pdf` (zweispaltig `… (zweispaltig).pdf`) schon: **409**. Zweispaltig
+  wird die neue Datei (bei ChurchTools gleich benannt wie die einspaltige) umbenannt. Fehler von ChurchTools tragen ihren Status
+  (403 nicht lizenziert/Recht fehlt, 404, 409 „CCLI neu verbinden", 422 keine CCLI-Nummer, 502 SongSelect antwortet nicht)
 - `PUT /api/songs/:songId/arrangements/:arrangementId/chordpro` {text} → schreibt das **Original**-
   Notenblatt aus eigenem Text (der Editor nach dem Anlegen, 04.09.2026) → frische Dateiliste. Dieselbe
   Stelle wie der SongSelect-Import (`originalNotenblattSchreiben`): pro Arrangement genau ein Original,

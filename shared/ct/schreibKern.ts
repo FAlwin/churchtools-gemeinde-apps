@@ -37,6 +37,12 @@ export interface SchreibAuftrag {
   fehler: string;
   /** Für Löschvorgänge: „schon weg" ist kein Fehler. */
   okBei404?: boolean;
+  /**
+   * Eigene Meldung je Statuscode (z. B. 409, 422, 502) – für Wege, deren Fehler etwas Bestimmtes heißen (SongSelect-
+   * Import, #1239). Der Schreiber wirft dann einen Fehler **mit diesem Status** und dieser Meldung, statt „<fehler>
+   * (<Status>)." als 502. 401/403 bleiben bei `verweigert`; Drosselung und Zeitüberschreitung gehen unverändert durch.
+   */
+  statusMeldungen?: Record<number, string>;
 }
 
 /** Was die Schreib-Regeln von ChurchTools brauchen – Server und Browser liefern es je auf ihre Art. */

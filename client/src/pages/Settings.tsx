@@ -201,7 +201,7 @@ export function Settings({
             />
           </div>
           <p className={styles.installHint}>
-            Für Lieder mit eigenem Ablauf: „Mit Ablaufhinweis“ zeigt oben „Ablauf: …“, die Teile
+            Für Lieder mit eigenem Ablauf: „Mit Ablaufhinweis“ zeigt oben die Ablaufzeile, die Teile
             bleiben wie im Text. „Wie gesungen“ stellt die Teile in diese Reihenfolge,
             Wiederholungen ausgeschrieben. Gilt auf allen deinen Geräten.
           </p>

@@ -109,6 +109,37 @@ describe('Kopfband (#1221): Band und Schreibweise verschieben den Text nicht', (
     ).toEqual(ausgeschrieben);
   });
 
+  it('„Groß“: die Kürzel stehen mit Luft IM Band, nicht auf seiner Kante (Abnahme 30.11.2026)', () => {
+    for (const song of Object.values(LIEDER)) {
+      for (const opts of [OPTIONEN.hinweis, OPTIONEN.hinweisGross, OPTIONEN.gesungen]) {
+        const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        const baender: number[][] = [];
+        const grundlinien: number[] = [];
+        const echtR = d.roundedRect.bind(d);
+        vi.spyOn(d, 'roundedRect').mockImplementation((x, y, w, h, rx, ry, stil) => {
+          baender.push([x, y, w, h]);
+          return echtR(x, y, w, h, rx, ry, stil);
+        });
+        const echtT = d.text.bind(d);
+        vi.spyOn(d, 'text').mockImplementation(((
+          t: string | string[],
+          x: number,
+          y: number,
+          ...rest: unknown[]
+        ) => {
+          if (t === 'V') grundlinien.push(y);
+          return (echtT as (...a: unknown[]) => jsPDF)(t, x, y, ...rest);
+        }) as typeof d.text);
+        generateChordPdf(song, { ...opts, rolle: false, ablaufSchrift: 'gross' }, d);
+        const [, by, , bh] = baender[0];
+        expect(grundlinien.length).toBeGreaterThan(0);
+        expect(by + bh - grundlinien[0]).toBeGreaterThanOrEqual(1.5);
+        // … und der Liedtext beginnt trotzdem, wo er immer begann.
+        expect(by + bh).toBeLessThan(satzplaene(song, opts).a4.kopfEnde);
+      }
+    }
+  });
+
   it('das Band liegt im Rand und endet vor dem ersten Teil', () => {
     for (const song of Object.values(LIEDER)) {
       for (const opts of Object.values(OPTIONEN)) {

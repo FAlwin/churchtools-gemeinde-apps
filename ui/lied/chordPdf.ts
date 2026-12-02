@@ -80,6 +80,8 @@ const KOPF_BLAU: [number, number, number] = [21, 93, 252]; // blue-600 (`--blue`
 const GROSS_FAKTOR = 1.3;
 /** Innenabstand des Bands links, rechts, oben (liegt im Seitenrand). */
 const KOPF_POLSTER = 3;
+/** Luft zwischen der Grundlinie der Kürzel und der Unterkante des Bands (vor allem bei „Groß“). */
+const KOPF_LUFT_UNTER_KUERZEL = 1.6;
 /** Innenabstand unten – kleiner als `KOPF_ABSTAND`, damit bis zum ersten Teil Luft bleibt. */
 const KOPF_POLSTER_UNTEN = 1.2;
 
@@ -273,6 +275,9 @@ export function generateChordPdf(
       d.setFont('helvetica', 'normal');
       d.setFontSize(subPt);
       const zeilen = d.splitTextToSize(ablaufText, kopfRechts - MARGIN) as string[];
+      // Wo die Kürzel stehen – auch im Messlauf: Bei „Groß“ reicht das Band unten danach (`bandUnten`).
+      if (ablaufSchrift !== 'dezent')
+        kuerzelGrund = kuerzelSatz(ky, ablaufSchrift === 'gross').grund;
       if (zeichnen) {
         if (ablaufSchrift !== 'dezent') kuerzelZeile(ky, ablaufSchrift === 'gross');
         else
@@ -334,7 +339,7 @@ export function generateChordPdf(
    * 30.11.2026: „Groß passt sich ein“) ~1,3-fach – aber NUR im Platz, den der Kopf ohnehin hat: die Grundlinie rückt
    * etwas tiefer, der Vorschub bleibt der von „Dezent“ (`kopfHoehe.test.ts`). Was zu breit ist, wird kleiner gesetzt.
    */
-  function kuerzelZeile(oben: number, gross: boolean) {
+  function kuerzelSatz(oben: number, gross: boolean) {
     const eintraege = ablaufKuerzelVon(flow);
     const wortBreite = (() => {
       d.setFont('helvetica', 'normal');
@@ -366,7 +371,11 @@ export function generateChordPdf(
     const h = pt * PT_TO_MM;
     // Grundlinie: bei „Groß“ so tief, dass die größeren Buchstaben nicht in die Zeile darüber ragen.
     const grund = oben + Math.max(subH, h * 0.96);
+    return { eintraege, wortBreite, pt, h, grund };
+  }
 
+  function kuerzelZeile(oben: number, gross: boolean) {
+    const { eintraege, wortBreite, pt, h, grund } = kuerzelSatz(oben, gross);
     d.setFont('helvetica', 'normal');
     d.setFontSize(subPt);
     d.setTextColor(...KOPF_BLAU);
@@ -394,8 +403,12 @@ export function generateChordPdf(
     });
   }
 
+  let kuerzelGrund = 0;
   const kopfEnde = kopf(false);
-  // Das Band: oben im Rand, unten im Abstand zum ersten Teil – beides außerhalb der Textfläche.
+  // Das Band: oben im Rand, unten im Abstand zum ersten Teil – beides außerhalb der Textfläche. Bei „Groß“ sitzen die
+  // Kürzel tiefer; das Band reicht dann bis knapp darunter (Abnahme 30.11.2026: „sitzt auf der Kante“) – immer noch
+  // weit über dem ersten Teil (`KOPF_ABSTAND`), der Liedtext rührt sich nicht.
+  const bandUnten = Math.max(kopfEnde + KOPF_POLSTER_UNTEN, kuerzelGrund + KOPF_LUFT_UNTER_KUERZEL);
   d.setFillColor(...KOPF_GRUND);
   d.setDrawColor(...KOPF_RAND);
   d.setLineWidth(0.25);
@@ -403,7 +416,7 @@ export function generateChordPdf(
     MARGIN - KOPF_POLSTER,
     MARGIN - KOPF_POLSTER,
     kopfRechts - MARGIN + 2 * KOPF_POLSTER,
-    kopfEnde - MARGIN + KOPF_POLSTER + KOPF_POLSTER_UNTEN,
+    bandUnten - MARGIN + KOPF_POLSTER,
     1.6,
     1.6,
     'FD',

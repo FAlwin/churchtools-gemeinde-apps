@@ -4,7 +4,11 @@ import type { ReactNode } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LiedZugriffKontext } from '@ui/lied/liedZugriff';
-import { useArrangementAendern, useArrangementStandard } from './useServices';
+import {
+  useArrangementAendern,
+  useArrangementLoeschen,
+  useArrangementStandard,
+} from './useServices';
 import { useNotenblatt } from '@ui/lied/useNotenblatt';
 import { musikLiedZugriff } from './musikLiedZugriff';
 import { schluessel } from './abfrageSchluessel';
@@ -16,7 +20,7 @@ import * as api from '../services/churchtoolsApi';
  * Liedblatt des Liedes. Geprüft gegen die ECHTEN Erzeuger – die Hooks, die das Stammdaten-Fenster und der Editor
  * benutzen, mit dem echten Liedzugriff der Musik-App; nur die Netzaufrufe sind Attrappen.
  *
- * Gegenprobe (02.12.2026): `agendaAlle` in `musikLiedZugriff.nachAenderung` wieder nur für `'lied'` → beide Tests rot.
+ * Gegenprobe (02.12.2026): `agendaAlle` in `musikLiedZugriff.nachAenderung` wieder nur für `'lied'` → alle vier Tests rot.
  */
 afterEach(cleanup);
 
@@ -52,6 +56,17 @@ describe('Änderungen am Lied erneuern den offenen Ablauf (#1231)', () => {
     vi.spyOn(api, 'arrangementZumStandard').mockResolvedValue([]);
     const { wrapper, ablaufVeraltet } = aufbau();
     const { result } = renderHook(() => useArrangementStandard(7), { wrapper });
+
+    await act(() => result.current.mutateAsync(71));
+
+    expect(ablaufVeraltet()).toBe(true);
+  });
+
+  // Vorher stand das Erneuern hier eigens im Hook; seit #1231 kommt es aus `nachAenderung` – derselbe Weg wie oben.
+  it('Arrangement löschen → ebenso (es kann im Ablauf gestanden haben)', async () => {
+    vi.spyOn(api, 'loescheArrangement').mockResolvedValue({ name: 'Akustik' });
+    const { wrapper, ablaufVeraltet } = aufbau();
+    const { result } = renderHook(() => useArrangementLoeschen(7), { wrapper });
 
     await act(() => result.current.mutateAsync(71));
 

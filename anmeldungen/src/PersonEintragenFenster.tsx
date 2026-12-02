@@ -14,7 +14,7 @@ import {
   type EinsichtWerte,
 } from '@shared/anmeldung/nachweisStand';
 import { EinsichtFelder } from './EinsichtFenster';
-import { PersonText, PersonWahlFenster } from './PersonWahl';
+import { PersonWahlFenster } from './PersonWahl';
 import { usePersonWahl } from './usePersonWahl';
 import {
   EingetragenOhneEinsicht,
@@ -144,16 +144,16 @@ export function PersonEintragenFenster({
     </p>
   );
   const personZeile = wahl && (
-    <p className={a.unterTitel}>
-      {wahl.art === 'da' ? (
-        <PersonText p={wahl.p} />
-      ) : (
-        <span>
-          <b>{name}</b>
-          <small>wird in ChurchTools neu angelegt{email ? ` · ${email}` : ''}</small>
-        </span>
-      )}
-    </p>
+    <div className={n.wahlPerson}>
+      <b>{name}</b>
+      <small>
+        {wahl.art === 'da'
+          ? [wahl.p.geburtstag && `geb. ${tagPunkt(wahl.p.geburtstag)}`, email]
+              .filter(Boolean)
+              .join(' · ') || 'ohne Geburtsdatum und E-Mail'
+          : `wird in ChurchTools neu angelegt${email ? ` · ${email}` : ''}`}
+      </small>
+    </div>
   );
   const ohneMail = wahl && !email?.trim() && (
     <div className={`${n.kasten} ${n.kastenRot}`}>
@@ -253,10 +253,10 @@ export function PersonEintragenFenster({
         <p className={a.unterTitel}>{art.name} · Was soll geschehen?</p>
         {personZeile}
         {ohneMail}
-        <ul className={f.optionen}>
+        <ul className={n.wege}>
           <li>
             <KlickZeile onClick={() => setSchritt('aufforderung')}>
-              <span>
+              <span className={n.weg}>
                 <b>Aufforderung schicken</b>
                 <small>
                   {vor || 'Die Person'} bekommt die Mail mit dem Antrag und legt den Nachweis vor.
@@ -266,7 +266,7 @@ export function PersonEintragenFenster({
           </li>
           <li>
             <KlickZeile onClick={() => setSchritt('einsicht')}>
-              <span>
+              <span className={n.weg}>
                 <b>Einsicht gleich festhalten</b>
                 <small>
                   Der Nachweis liegt schon vor; du trägst Datum und Ergebnis ein. Die Mail geht

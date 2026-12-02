@@ -24,7 +24,7 @@ import a from './AnmeldungenReiter.module.scss';
 const ganz = (p: { vor: string; nach: string }) => `${p.vor} ${p.nach}`.trim();
 
 /** Name, darunter Geburtstag und E-Mail – in der Suche und bei „Gibt es schon“ gleich. */
-export function PersonText({ p }: { p: Gefunden }) {
+function PersonText({ p }: { p: Gefunden }) {
   return (
     <span>
       <b>{ganz(p)}</b>

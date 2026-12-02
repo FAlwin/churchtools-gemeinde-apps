@@ -1192,6 +1192,8 @@ export function demoStarten(fall: string): void {
         return antwort({
           data: {
             personId: da.personId,
+            groupTypeRoleId: da.groupTypeRoleId,
+            groupMemberStatus: da.groupMemberStatus,
             fields: Object.entries(da.fields ?? {}).map(([id, value]) => ({
               id: Number(id),
               value,

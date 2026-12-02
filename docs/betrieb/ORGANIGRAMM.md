@@ -91,6 +91,16 @@ richtig – in ChurchTools selbst sieht jede Person weiter, was ihre Rechte erla
   dieser Hinweis. Die Zahl am **Filter** sagt, wie viele Rollen abgewählt sind. Das Gerät merkt sich die abgewählten Rollen; eine neue Rolle
   in ChurchTools ist so von selbst zu sehen. Gilt auch in der Präsentation und gibt den Filter im PDF vor.
 - **Personen (Reiter):** die Suche ist eine **Lupe** rechts neben den Reitern (seit B5; vorher ein festes Feld über der Tabelle) – ein Klick klappt das Feld auf, ✕ oder Esc schließt und leert es.
+- **Suche im Organigramm** (O10-1): dieselbe **Lupe** gibt es im Reiter **Organigramm** („Gruppe oder Person suchen …“), in allen
+  Ansichten – Karten, Liste, von oben, von links, Mindmap – und innerhalb des gewählten **Bereichs**. Gefunden werden
+  **Gruppen** über ihren Namen und **Personen** über ihren Namen – Personen aber nur in Gruppen, in denen das Organigramm
+  ihren Namen ohnehin zeigen darf (dieselbe Regel wie für die Anzeige: wo nur gezählt wird oder gar nichts, findet die
+  Suche keine Namen; bei „Nur Rollen“ nicht die Standardrolle). Die eigene Wahl unter **Filter → Personen** (Aus · Nur Rollen · Alle)
+  ändert daran nichts. Es bleiben nur **Treffer** (hervorgehoben) und ihre **Obergruppen** (blass) stehen; Untergruppen
+  eines Treffers ohne eigenen Treffer fehlen. Der Weg zu jedem Treffer ist aufgeklappt; Auf- und Zuklappen in der Suche
+  ändert nicht, was vorher aufgeklappt war – nach ✕ oder Esc ist alles wie vorher. Wird eine Person gefunden, steht in Karten und Liste
+  „Gefunden: …“ darunter. Ohne Treffer steht „Nichts gefunden für …“ (mit dem Bereich, wenn einer gewählt ist); solange die
+  Personen noch laden, steht dabei, dass erst die Gruppen durchsucht sind. PDF und Präsentation bleiben, wie sie sind.
 - **Alle aufklappen** / **Alle zuklappen** (Liste und Diagramme; seit B5 im **⋯**-Menü) wirken nur unter der Spitze.
 - **Die Werkzeugzeile** (seit B5): links die **Ansicht** als Auswahlknopf („Von oben ⌄“ – ein Klick zeigt Karten, Liste, Von
   oben, Von links, Mindmap), in der Mitte **Bereich: Ganze Gemeinde** (vorher „Anfangen bei“), rechts **Filter**,

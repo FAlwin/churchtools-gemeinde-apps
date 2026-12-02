@@ -2026,12 +2026,166 @@ describe('B5: Reiter Personen – die Lupe', () => {
     expect(screen.getByText('Alwin Friesen')).toBeTruthy();
   });
 
-  it('die Lupe gibt es nur im Reiter Personen', async () => {
+  it('die Lupe gibt es in den Reitern Personen und Organigramm (eigener Name), nicht in Hinweise', async () => {
     render(<App />);
     await screen.findByRole('button', { name: 'Präsentieren' });
+    // Im Organigramm sucht sie Gruppen und Personen – nicht „Person suchen“ wie im Reiter Personen.
+    expect(screen.getByRole('button', { name: 'Gruppe oder Person suchen' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Person suchen' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Hinweise' }));
     expect(screen.queryByRole('button', { name: 'Person suchen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gruppe oder Person suchen' })).toBeNull();
+  });
+});
+
+describe('O10-1: Suche im Organigramm', () => {
+  const lupe = () => screen.getByRole('button', { name: 'Gruppe oder Person suchen' });
+  const suchen = async (begriff: string) => {
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    if (!screen.queryByRole('searchbox')) fireEvent.click(lupe());
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Gruppe oder Person suchen' }), {
+      target: { value: begriff },
+    });
+  };
+  const schliessen = () => fireEvent.click(screen.getByRole('button', { name: 'Suche schließen' }));
+  const ohneLeitung = () => laden.mockResolvedValue(start({ rechte: rechte(), geleitet: [] }));
+  const personenStufe = (personen: PersonenStufe) =>
+    sichtbarkeitLaden.mockResolvedValue({
+      ok: true,
+      daten: {
+        version: 3,
+        zeit: '2026-11-12T10:00:00Z',
+        von: { personId: 1, name: 'Alwin' },
+        inhalt: { typen: [], gruppen: [], personen },
+      },
+    });
+
+  it('Karten: nur Treffer und ihr Weg; Treffer hervorgehoben, Obergruppen blass; ✕ stellt alles wieder her', async () => {
+    render(<App />);
+    await suchen('stream');
+    expect(screen.queryByRole('region', { name: 'Café' })).toBeNull();
+    const gd = within(screen.getByRole('region', { name: 'Gottesdienst' }));
+    expect(gd.getByRole('button', { name: /^Technik/ }).className).toMatch(/weg/);
+    expect(gd.getByRole('button', { name: /^Stream/ }).className).toMatch(/treffer/);
+    // Der Kopf nennt weiter die ganze Gruppe, nicht nur den Rest der Suche.
+    expect(gd.getByRole('button', { name: /^Gottesdienst/ }).textContent).toContain('1 Gruppe');
+    schliessen();
+    expect(screen.getByRole('region', { name: 'Café' })).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('eine Person findet ihre Gruppe – mit dem Namen als Hinweis; die Untergruppe ohne Treffer fehlt', async () => {
+    render(<App />);
+    await suchen('dora');
+    const gd = within(await screen.findByRole('region', { name: 'Gottesdienst' }));
+    expect(gd.getByText('Gefunden: Dora Dorn')).toBeTruthy();
+    expect(gd.getByRole('button', { name: /^Technik/ }).className).toMatch(/treffer/);
+    expect(gd.queryByRole('button', { name: /^Stream/ })).toBeNull();
+  });
+
+  it('Gegenprobe der Grenze: ohne Leitung und bei „Nur Zahlen“ findet die Suche keine Namen, aber die Gruppe', async () => {
+    personenStufe('zahl');
+    ohneLeitung();
+    render(<App />);
+    await suchen('dora');
+    expect(screen.getByText('Nichts gefunden für „dora“.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'technik' } });
+    expect(screen.queryByText(/Nichts gefunden/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Technik/ })).toBeTruthy();
+  });
+
+  it('„Nur Rollen“: die Standardrolle (Mitarbeiter) wird nicht gefunden, die Leitung schon', async () => {
+    personenStufe('rollen');
+    ohneLeitung();
+    render(<App />);
+    await suchen('carl');
+    expect(screen.getByText('Nichts gefunden für „carl“.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'dora' } });
+    expect(screen.getByText('Gefunden: Dora Dorn')).toBeTruthy();
+  });
+
+  it('Liste: der Weg steht offen; Auf-/Zuklappen in der Suche ändert die Auswahl davor nicht', async () => {
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    // Vor der Suche: Technik aufklappen (die normale Auswahl).
+    fireEvent.click(await screen.findByRole('button', { name: 'Technik aufklappen' }));
+    expect(screen.getByRole('button', { name: 'Stream' })).toBeTruthy();
+    await suchen('café');
+    // Nur Café bleibt, Gottesdienst und Technik sind weg.
+    expect(screen.queryByRole('button', { name: 'Technik zuklappen' })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'stream' } });
+    // Der Weg ist aufgeklappt, auch wenn Technik vorher zu gewesen wäre.
+    fireEvent.click(screen.getByRole('button', { name: 'Technik zuklappen' }));
+    expect(screen.queryByRole('button', { name: 'Stream' })).toBeNull();
+    // Ein neuer Begriff öffnet den Weg wieder.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'strea' } });
+    expect(screen.getByRole('button', { name: 'Stream' })).toBeTruthy();
+    // Nach ✕ gilt wieder, was vorher aufgeklappt war – hier: Technik offen.
+    fireEvent.click(screen.getByRole('button', { name: 'Technik zuklappen' }));
+    schliessen();
+    expect(screen.getByRole('button', { name: 'Technik zuklappen' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Café' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stream' })).toBeTruthy();
+  });
+
+  it('Liste: war Technik vorher zu, bleibt es nach der Suche zu (Esc schließt die Lupe)', async () => {
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Technik aufklappen' });
+    await suchen('stream');
+    expect(screen.getByRole('button', { name: 'Stream' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Technik zuklappen' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Technik aufklappen' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stream' })).toBeNull();
+  });
+
+  it('Diagramm (von oben): nur Treffer und Weg stehen im Bild', async () => {
+    localStorage.setItem('organigramm-ansicht', '"oben"');
+    render(<App />);
+    await suchen('stream');
+    const bild = within(screen.getByRole('group', { name: 'Organigramm' }));
+    expect(bild.getByRole('button', { name: 'Stream' })).toBeTruthy();
+    expect(bild.getByRole('button', { name: 'Technik' })).toBeTruthy();
+    expect(bild.queryByRole('button', { name: 'Café' })).toBeNull();
+    expect(bild.getByRole('button', { name: 'Stream' }).getAttribute('class')).toMatch(/treffer/);
+    expect(bild.getByRole('button', { name: 'Technik' }).getAttribute('class')).toMatch(/weg/);
+  });
+
+  it('mit „Bereich“: gesucht wird nur darin; sonst steht es in der Meldung – die Spitze bleibt', async () => {
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    waehleSpitze('Bereich', 'Café');
+    await suchen('stream');
+    expect(screen.getByText('Nichts gefunden für „stream“ im Bereich „Café“.')).toBeTruthy();
+    // Die Suche hat die Spitze nicht verworfen.
+    expect(spitzenName('Bereich')).toContain('Café');
+    schliessen();
+    expect(screen.getByRole('button', { name: 'Café' })).toBeTruthy();
+    expect(spitzenName('Bereich')).toContain('Café');
+  });
+
+  it('nichts gefunden: eine klare Meldung; solange die Personen laden, steht das dabei', async () => {
+    mitgliederLaden.mockReturnValue(new Promise(() => {}));
+    render(<App />);
+    await suchen('dora');
+    expect(screen.getByText('Nichts gefunden für „dora“.')).toBeTruthy();
+    expect(screen.getByText(/Die Personen werden noch geladen/)).toBeTruthy();
+    // Gruppen werden trotzdem schon gefunden – mit demselben Hinweis.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'café' } });
+    expect(screen.getByRole('region', { name: 'Café' })).toBeTruthy();
+    expect(screen.getByText(/Die Personen werden noch geladen/)).toBeTruthy();
+  });
+
+  it('Präsentation und PDF bekommen den vollen Baum, nicht die Treffer', async () => {
+    render(<App />);
+    await suchen('stream');
+    mehrKlick('PDF / Drucken');
+    // Das PDF-Fenster bietet als Ausschnitt weiter alle Gruppen an (nicht nur die gefundenen).
+    const fenster = within(screen.getByRole('dialog', { name: 'Organigramm als PDF' }));
+    expect(spitzenOptionen('Ausschnitt', fenster)).toContain('Café');
   });
 });
 

@@ -5,6 +5,7 @@ import { gruppenFarbe } from '@shared/organigramm/farbe';
 import { istLeitung, rollenRang, type Mitglied } from '@shared/organigramm/mitglieder';
 import { personenImBereich, type Sichtbereich } from '@shared/organigramm/sichtbereich';
 import { dienstGruppen, dienstTeamOhneEinsatz, fastJedeWoche } from '@shared/organigramm/hinweise';
+import { enthaelt, suchText } from '@shared/organigramm/ansichten';
 import type { Einsaetze } from '@shared/organigramm/einsaetze';
 import type { MitgliederDaten } from './ladeMitglieder';
 import type { EinsaetzeStand } from './ladeEinsaetze';
@@ -65,10 +66,10 @@ export function Personen({
     still: (p) => !!e && dienstTeamOhneEinsatz(p, teams, e),
     leitung: (p) => p.gruppen.some((g) => istLeitung(start.rollen, g.rolleId)),
   };
-  const s = suche.trim().toLowerCase();
+  const s = suchText(suche);
   const liste = personen
     .filter(passt[filter])
-    .filter((p) => !s || name(p.personId).toLowerCase().includes(s))
+    .filter((p) => !s || enthaelt(name(p.personId), s))
     .sort(
       (a, b) =>
         (e?.jePerson.get(b.personId)?.vergangen ?? 0) -

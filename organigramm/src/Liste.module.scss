@@ -120,3 +120,19 @@ button.name {
 .hinweis {
   color: var(--text3);
 }
+
+// Suche (O10-1): Treffer hervorgehoben, ihr Weg blass; wer gefunden wurde, steht eingerückt darunter (wie die Personen).
+.treffer {
+  background: var(--blue-soft);
+}
+
+.weg .name {
+  color: var(--text3);
+}
+
+.gefunden {
+  padding: 0 14px 6px calc(50px + var(--liste-kachel));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}

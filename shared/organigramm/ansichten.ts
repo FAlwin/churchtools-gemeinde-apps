@@ -36,7 +36,8 @@ export interface SichtKnoten {
   kinder: SichtKnoten[];
 }
 
-const pfadKind = (pfad: string, id: number) => (pfad === GEMEINDE ? String(id) : `${pfad}/${id}`);
+export const pfadKind = (pfad: string, id: number) =>
+  pfad === GEMEINDE ? String(id) : `${pfad}/${id}`;
 
 /** Die Gruppe an einem Pfad – `null`, wenn es ihn (für alle ausgeblendet oder in ChurchTools geändert) nicht mehr gibt. */
 export function knotenAmPfad(baum: readonly Knoten[], pfad: string): Knoten | null {
@@ -111,10 +112,17 @@ export function spitzenWahl(
  * Gemeinde selbst bleibt beim Suchen weg – sie ist kein Name, den man sucht.
  */
 export function spitzenSuche(wahl: readonly SpitzenWahl[], text: string): SpitzenWahl[] {
-  const such = text.trim().toLocaleLowerCase('de');
+  const such = suchText(text);
   if (!such) return [...wahl];
-  return wahl.filter((w) => w.wert !== '' && w.name.toLocaleLowerCase('de').includes(such));
+  return wahl.filter((w) => w.wert !== '' && enthaelt(w.name, such));
 }
+
+/** Der Suchbegriff, wie verglichen wird: ohne Rand, ohne Groß/klein (deutsch) – EINE Regel für „Bereich“, Lupe und Personen. */
+export const suchText = (text: string): string => text.trim().toLocaleLowerCase('de');
+
+/** Enthält der Text den Suchbegriff? `such` kommt aus `suchText`; ein leerer Begriff passt auf alles. */
+export const enthaelt = (text: string, such: string): boolean =>
+  text.toLocaleLowerCase('de').includes(such);
 
 /** Wie es anfangs aussieht: die Gemeinde und die Bereiche offen, darunter zu. */
 export function anfangsOffen(baum: readonly Knoten[]): Set<string> {

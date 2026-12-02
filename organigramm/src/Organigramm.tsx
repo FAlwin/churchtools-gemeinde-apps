@@ -4,7 +4,8 @@ import { PersonBild } from '@ui/bedienung/PersonBild';
 import { Icon } from '@ui/icons/icons';
 import { gruppenFarbe, sichtFarbe } from '@shared/organigramm/farbe';
 import type { Knoten } from '@shared/organigramm/gruppen';
-import { knotenAmPfad, type SichtKnoten } from '@shared/organigramm/ansichten';
+import { knotenAmPfad, pfadKind, type SichtKnoten } from '@shared/organigramm/ansichten';
+import type { SuchErgebnis } from '@shared/organigramm/suche';
 import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
 import { FilterKnopf } from '@ui/bedienung/FilterKnopf';
 import { eineWahl, type FilterAbschnitt } from '@ui/bedienung/filterAbschnitt';
@@ -53,6 +54,13 @@ interface Props {
   onFuerAlleNochmal: () => void;
   /** Der Baum ohne für alle Ausgeblendetes, große Bereiche zuerst – EINE Rechnung in `App` für Karten, Liste und Fenster. */
   baum: readonly Knoten[];
+  /**
+   * Die Suche (O10-1): der gefilterte Baum samt Treffern, `null` ohne Suche. Die Karten zeichnen ihn, Liste und Diagramm
+   * bekommen ihn über `sicht`; `baum` bleibt der volle (für „Bereich“ und die leere Seite). `sucheBegriff` ist der
+   * Begriff ohne Rand – für die Meldung.
+   */
+  suche: SuchErgebnis | null;
+  sucheBegriff: string;
   /** Ansicht, Spitze und was aufgeklappt ist (O7b-2) – liegt in `App`, weil das Gruppenfenster „Hier anfangen“ kann. */
   ansicht: BaumAnsicht;
   onAnsicht: (a: BaumAnsicht) => void;
@@ -97,6 +105,8 @@ export function Organigramm({
   grenze,
   onFuerAlleNochmal,
   baum,
+  suche,
+  sucheBegriff,
   ansicht,
   onAnsicht,
   personen,
@@ -125,9 +135,19 @@ export function Organigramm({
     [mitglieder, personen, start.rollen, rollenFilter.aus, grenze],
   );
   const name = (id: number) => mitglieder?.personen.get(id)?.name ?? '';
-  // Karten ab der Spitze: ein Bereich (oder eine Gruppe) allein – sonst alle Bereiche wie bisher.
-  const spitzenKnoten = spitze === null ? null : knotenAmPfad(baum, spitze);
-  const karten = spitzenKnoten ? [spitzenKnoten] : baum;
+  // Karten ab der Spitze: ein Bereich (oder eine Gruppe) allein – sonst alle Bereiche wie bisher. Bei einer Suche nur,
+  // was gefunden wurde.
+  const zeigt = suche ? suche.baum : baum;
+  const spitzenKnoten = spitze === null ? null : knotenAmPfad(zeigt, spitze);
+  const karten = spitzenKnoten ? [spitzenKnoten] : zeigt;
+  // Treffer hervorgehoben, ihr Weg (die Obergruppen) blass – nur bei einer Suche.
+  const markierung = (pfad: string): string | undefined =>
+    !suche ? undefined : suche.treffer.has(pfad) ? styles.treffer : styles.weg;
+  const gefundenText = (pfad: string) => {
+    const namen = suche?.personen.get(pfad);
+    return namen?.length ? `Gefunden: ${namen.join(', ')}` : null;
+  };
+  const bereichName = spitze === null ? null : (knotenAmPfad(baum, spitze)?.gruppe.name ?? null);
 
   const fuerAlleText = [
     fuerAlle.typen.length
@@ -177,13 +197,18 @@ export function Organigramm({
     return teile.join(' · ');
   };
 
-  const zeile = (k: Knoten, ebene: number): ReactNode => (
+  const zeile = (k: Knoten, ebene: number, pfad: string): ReactNode => (
     <li key={`${k.gruppe.id}-${ebene}`}>
-      <button type="button" className={styles.zeile} onClick={() => onGruppe(k.gruppe.id)}>
+      <button
+        type="button"
+        className={[styles.zeile, markierung(pfad)].filter(Boolean).join(' ')}
+        onClick={() => onGruppe(k.gruppe.id)}
+      >
         <GruppenKachel name={k.gruppe.name} farbe={gruppenFarbe(k.gruppe, start.typFarben)} />
         <span className={styles.text}>
           <b>{k.gruppe.name}</b>
           <span className={styles.meta}>{meta(k)}</span>
+          {gefundenText(pfad) && <span className={styles.gefunden}>{gefundenText(pfad)}</span>}
         </span>
         <span className={styles.dienste}>
           {dienste(k.gruppe.id).map((d) => (
@@ -199,7 +224,9 @@ export function Organigramm({
         </span>
       </button>
       {k.kinder.length > 0 && (
-        <ul className={styles.zeilen}>{k.kinder.map((c) => zeile(c, ebene + 1))}</ul>
+        <ul className={styles.zeilen}>
+          {k.kinder.map((c) => zeile(c, ebene + 1, pfadKind(pfad, c.gruppe.id)))}
+        </ul>
       )}
     </li>
   );
@@ -345,8 +372,21 @@ export function Organigramm({
 
       {baum.length === 0 && <p className={styles.leer}>Hier ist keine Gruppe zu sehen.</p>}
 
-      {ansicht === 'liste' && baum.length > 0 && (
+      {/* Die Personen durchsucht die Suche erst, wenn sie geladen sind – das darf man nicht für „nichts gefunden“ halten. */}
+      {suche && !mitglieder && (
+        <div className={styles.hinweis} role="status">
+          Die Personen werden noch geladen – bisher sind nur die Gruppen durchsucht.
+        </div>
+      )}
+      {suche?.leer && baum.length > 0 && (
+        <p className={styles.leer} role="status">
+          Nichts gefunden für „{sucheBegriff}“{bereichName ? ` im Bereich „${bereichName}“` : ''}.
+        </p>
+      )}
+
+      {ansicht === 'liste' && zeigt.length > 0 && (
         <Liste
+          suche={suche ?? undefined}
           sicht={sicht}
           onUmklappen={onUmklappen}
           onGruppe={onGruppe}
@@ -355,8 +395,9 @@ export function Organigramm({
         />
       )}
 
-      {(ansicht === 'oben' || ansicht === 'links' || ansicht === 'mindmap') && baum.length > 0 && (
+      {(ansicht === 'oben' || ansicht === 'links' || ansicht === 'mindmap') && zeigt.length > 0 && (
         <Diagramm
+          suche={suche ?? undefined}
           art={ansicht}
           sicht={sicht}
           onUmklappen={onUmklappen}
@@ -369,11 +410,18 @@ export function Organigramm({
       {ansicht === 'karten' && (
         <div className={styles.bereiche}>
           {karten.map((b) => {
+            const bPfad = spitze !== null && spitzenKnoten ? spitze : String(b.gruppe.id);
+            // Die Zahlen im Kopf gelten der ganzen Gruppe, nicht nur dem, was die Suche übrig lässt.
+            const voll = suche ? (knotenAmPfad(baum, bPfad) ?? b) : b;
             const l = leitung(b.gruppe.id);
-            const personen = mitglieder ? teilbaumPersonen(b, lesbar, name, rang).length : null;
+            const personen = mitglieder ? teilbaumPersonen(voll, lesbar, name, rang).length : null;
             return (
               <section key={b.gruppe.id} className={styles.karte} aria-label={b.gruppe.name}>
-                <button type="button" className={styles.kopf} onClick={() => onGruppe(b.gruppe.id)}>
+                <button
+                  type="button"
+                  className={[styles.kopf, markierung(bPfad)].filter(Boolean).join(' ')}
+                  onClick={() => onGruppe(b.gruppe.id)}
+                >
                   <GruppenKachel
                     name={b.gruppe.name}
                     farbe={gruppenFarbe(b.gruppe, start.typFarben)}
@@ -383,7 +431,7 @@ export function Organigramm({
                     <b className={styles.bereichName}>{b.gruppe.name}</b>
                     <span className={styles.meta}>
                       {[
-                        b.kinder.length ? anzahl(b.kinder.length, 'Gruppe', 'Gruppen') : null,
+                        voll.kinder.length ? anzahl(voll.kinder.length, 'Gruppe', 'Gruppen') : null,
                         personen === null
                           ? null
                           : personen
@@ -399,6 +447,9 @@ export function Organigramm({
                         .filter(Boolean)
                         .join(' · ') || meta(b)}
                     </span>
+                    {gefundenText(bPfad) && (
+                      <span className={styles.gefunden}>{gefundenText(bPfad)}</span>
+                    )}
                   </span>
                   <span className={styles.bilder}>
                     {l.namen.map((m) => {
@@ -415,8 +466,10 @@ export function Organigramm({
                   </span>
                 </button>
                 {b.kinder.length > 0 ? (
-                  <ul className={styles.zeilen}>{b.kinder.map((k) => zeile(k, 1))}</ul>
-                ) : (
+                  <ul className={styles.zeilen}>
+                    {b.kinder.map((k) => zeile(k, 1, pfadKind(bPfad, k.gruppe.id)))}
+                  </ul>
+                ) : suche ? null : (
                   <p className={styles.keine}>Keine Untergruppen.</p>
                 )}
               </section>

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { anordnen, type AnordnungsArt, type SichtKnoten } from '@shared/organigramm/ansichten';
 import type { PersonenWahl } from '@shared/organigramm/personen';
+import type { SuchErgebnis } from '@shared/organigramm/suche';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
@@ -31,6 +32,8 @@ interface Props {
   farbe: (k: SichtKnoten) => string | null;
   /** Personen unter dem Namen (O7b-6) – ohne Angabe nur der Name. */
   personen?: { wahl: PersonenWahl; inhalt: (id: number) => KastenInhalt | null };
+  /** Bei einer Suche (O10-1): Treffer hervorgehoben, ihr Weg blass – nur durch Farbe, die Kästchen bleiben so groß. */
+  suche?: Pick<SuchErgebnis, 'treffer'>;
 }
 
 /** Erst ab so viel Bewegung ist es Ziehen statt Klicken. */
@@ -52,6 +55,7 @@ export function Diagramm({
   fuellen,
   farbe,
   personen,
+  suche,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const knoepfe = useRef<HTMLDivElement>(null);
@@ -199,6 +203,7 @@ export function Diagramm({
             anordnung={anordnung}
             kuerzen={kuerzen}
             farbe={farbe}
+            marke={suche && ((k) => (suche.treffer.has(k.schluessel) ? 'treffer' : 'weg'))}
             zeilen={(k) => kasten(k).zeilen}
             knoten={({ knoten: k, x, y, breite: w, hoehe: h }) =>
               k.id !== null && klickbar && !klickbar(k.id)

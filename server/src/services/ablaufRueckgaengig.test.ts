@@ -21,7 +21,8 @@ import type { CtAgendaItem } from '@shared/ct/typen';
  * gemessen (12.10.2026):
  *  - `POST …/agenda/items` hängt hinten an und antwortet mit `{ data: { id } }`,
  *  - `PUT …/agenda` sortiert nach der Liste und setzt die Beginn-Grenze,
- *  - `PUT …/agenda/items/{id}` **ersetzt** die Felder – ohne `serviceGroupNotes` sind sie danach leer.
+ *  - `PATCH …/agenda/items/{id}` ändert nur die mitgeschickten Felder (gemessen 02.12.2026, #1239); das veraltete
+ *    `PUT …/items/{id}` ersetzte sie – ohne `serviceGroupNotes` waren sie danach leer. Das Fake lehnt es ab.
  * Vorlauf (`isBeforeEvent`) leitet es wie ChurchTools aus `eventStartPosition` ab.
  */
 function fakeCt(start: Partial<CtAgendaItem>[], eventStartPosition = 0) {
@@ -84,11 +85,21 @@ function fakeCt(start: Partial<CtAgendaItem>[], eventStartPosition = 0) {
       ordne();
       return Promise.resolve({ data: { id } });
     }
-    if (a.method === 'PUT' && einzel) {
+    if (a.method === 'PATCH' && einzel) {
       const it = items.find((i) => i.id === Number(einzel[1]))!;
-      // Wie ChurchTools: ersetzt – was fehlt, ist danach leer.
-      Object.assign(it, felderAus(body));
-      if (!('arrangementId' in body)) delete it.song;
+      // Wie ChurchTools: nur was mitkommt, ändert sich; ein Lied-Punkt bleibt Lied.
+      if (typeof body.title === 'string') it.title = body.title;
+      if (typeof body.note === 'string') it.note = body.note;
+      if (typeof body.duration === 'number') it.duration = body.duration;
+      if (typeof body.responsible === 'string') it.responsible = { text: body.responsible };
+      if (body.type === 'text') {
+        it.type = 'text';
+        delete it.song;
+      }
+      if (body.type === 'song' && typeof body.arrangementId === 'number') {
+        it.type = 'song';
+        it.song = { songId: 1, arrangementId: body.arrangementId } as CtAgendaItem['song'];
+      }
       return Promise.resolve({ data: it });
     }
     if (a.method === 'PUT' && pfad.endsWith('/agenda')) {

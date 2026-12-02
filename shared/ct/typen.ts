@@ -149,9 +149,9 @@ export interface CtAgendaItem {
   position?: number;
   song?: CtAgendaSong;
   /**
-   * Notizen je Dienstgruppe. **Muss beim Ändern eines Punkts mitgeschickt werden:** Ein
-   * `PUT …/agenda/items/{id}` ohne das Feld leert sie (gemessen an der Test-Instanz, 12.10.2026);
-   * das Umsortieren per `PUT …/agenda` lässt sie dagegen stehen.
+   * Notizen je Dienstgruppe. Das veraltete `PUT …/agenda/items/{id}` leerte sie ohne das Feld (gemessen 12.10.2026);
+   * der `PATCH` (seit #1239, gemessen 02.12.2026) lässt sie stehen, wenn sie fehlen. Mitgeschickt werden sie nur noch
+   * beim Anlegen/Zurückholen und in den Sammel-`PUT`s (Umsortieren, Vorlagen).
    */
   serviceGroupNotes?: { serviceGroupId: number; note: string }[];
 }

@@ -395,7 +395,7 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
         }
         const id = Number(url.pathname.split('/').pop());
         if (methode === 'DELETE') items = items.filter((i) => i.id !== id);
-        if (methode === 'PUT') {
+        if (methode === 'PATCH') {
           const rumpf = JSON.parse(String(init?.body)) as { title?: string };
           items = items.map((i) => (i.id === id ? { ...i, title: rumpf.title ?? i.title } : i));
         }
@@ -502,7 +502,7 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
     ersterPunkt();
     fireEvent.change(screen.getByPlaceholderText('Titel'), { target: { value: 'Technik-Check' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(ct.schreiben).toEqual(['PUT /api/events/7/agenda/items/1']));
+    await waitFor(() => expect(ct.schreiben).toEqual(['PATCH /api/events/7/agenda/items/1']));
     fireEvent.click(await screen.findByRole('button', { name: 'Fertig' }));
     const ablauf = screen.getByRole('region', { name: 'Ablauf' });
     expect(await within(ablauf).findByText('Technik-Check')).toBeTruthy();
@@ -672,7 +672,7 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
     expect(ct.schreiben).toEqual([]);
     await waitFor(() => expect(ct.lesen()).toBe(vorher + 2));
     fireEvent.click(screen.getByRole('button', { name: 'Trotzdem speichern' }));
-    await waitFor(() => expect(ct.schreiben).toEqual(['PUT /api/events/7/agenda/items/1']));
+    await waitFor(() => expect(ct.schreiben).toEqual(['PATCH /api/events/7/agenda/items/1']));
   });
   it('Hinweis (#676): wer nicht alle Dienstgruppen sieht, bekommt ihn beim Bearbeiten – wer alle sieht, nicht', async () => {
     ctMitAblauf();

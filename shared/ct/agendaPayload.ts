@@ -11,6 +11,14 @@
  * **Die Gefahr:** ChurchTools ignoriert ein verschachteltes `song`-Objekt und stuft den Punkt dann
  * **unwiderruflich auf `text` herab** – die Lied-Verknüpfung ist weg. Deshalb MUSS die
  * Verknüpfung als **top-level `arrangementId`** mitgeschickt werden, zusammen mit `type: 'song'`.
+ *
+ * **Einen einzelnen Punkt ändern geht per `PATCH` (#1239):** `PUT …/items/{id}` ist in ChurchTools veraltet (Termin
+ * und Vorlage). `agendaItemPatchPayload` schickt nur die geänderten Felder. Gemessen 02.12.2026 (CT 3.139.1, Termin
+ * und Vorlage gleich): weggelassene Felder bleiben – auch `serviceGroupNotes`, `{}` ist gültig, `note: ''` leert die
+ * Notiz; `{ type: 'song', arrangementId }` verknüpft einen Textpunkt (Titel, Notiz, Dauer, Zuständig, Gruppen-Infos
+ * bleiben); ein Lied bleibt beim Ändern von Titel/Notiz Lied (keine Herabstufung); ein Lied ohne Arrangement braucht
+ * kein `arrangementId: null` mehr. `agendaItemWritePayload` (voller Rumpf) bleibt für die Sammel-`PUT`s (Umsortieren,
+ * Vorlauf, Vorlagen), die nicht veraltet sind.
  */
 import type { CtAgendaItem } from './typen';
 
@@ -56,7 +64,8 @@ export function agendaItemWritePayload(
     // responsible ist ein Textfeld; ChurchTools löst Dienst-Tokens wie „[Musik]" selbst
     // zu den im Dienstplan zugewiesenen Personen auf.
     responsible: overrides.responsible ?? it.responsible?.text ?? '',
-    // Ohne dieses Feld leert ChurchTools beim Ändern die Notizen je Dienstgruppe (12.10.2026).
+    // Für Anlegen/Zurückholen und die Sammel-PUTs (Umsortieren, Vorlagen). Das veraltete Punkt-PUT leerte die Notizen je
+    // Dienstgruppe ohne dieses Feld (12.10.2026); den Punkt ändern wir seit #1239 per PATCH ohne dieses Feld.
     serviceGroupNotes: dienstgruppenNotizen(it),
     ...(overrides.position !== undefined ? { position: overrides.position } : {}),
     // Ein Lied OHNE Arrangement (`type: 'song'`, `song: null` – so liefert ChurchTools es, gemessen E10-V1 am
@@ -66,6 +75,36 @@ export function agendaItemWritePayload(
     // `null`“).
     ...(arrangementId ? { arrangementId } : type === 'song' ? { arrangementId: null } : {}),
   };
+}
+
+/** Was sich an einem Punkt ändert – Eingabe von `agendaItemPatchPayload` (Dauer in Sekunden). */
+export type AgendaItemPatchInput = Pick<
+  AgendaItemOverrides,
+  'title' | 'note' | 'responsible' | 'durationSec' | 'arrangementId' | 'unlink'
+>;
+
+/**
+ * Rumpf für `PATCH …/items/{id}`: **nur die geänderten Felder** (siehe Modul-Kommentar, #1239).
+ *  - `arrangementId` → `{ type: 'song', arrangementId }` (ChurchTools ignoriert das Feld sonst je nach Typ),
+ *  - `unlink` → `{ type: 'text', title }`; der Titel wird geleert, außer im selben Auftrag kommt ein neuer mit,
+ *  - nie `serviceGroupNotes`, `position` oder `isBeforeEvent` – die bleiben, wie sie sind.
+ */
+export function agendaItemPatchPayload(change: AgendaItemPatchInput): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (change.unlink) {
+    body.type = 'text';
+    body.title = change.title ?? '';
+  } else {
+    if (change.title !== undefined) body.title = change.title;
+    if (change.arrangementId !== undefined) {
+      body.type = 'song';
+      body.arrangementId = change.arrangementId;
+    }
+  }
+  if (change.note !== undefined) body.note = change.note;
+  if (change.responsible !== undefined) body.responsible = change.responsible;
+  if (change.durationSec !== undefined) body.duration = change.durationSec;
+  return body;
 }
 
 /** Die Notizen je Dienstgruppe in der Form, in der ChurchTools sie schreibend annimmt. */

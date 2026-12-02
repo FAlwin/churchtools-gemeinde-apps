@@ -127,7 +127,7 @@ function ct(
         return Promise.resolve(json(200, { data: {} }));
       }
       const id = Number(url.pathname.split('/').pop());
-      if (methode === 'PUT') {
+      if (methode === 'PATCH') {
         const rumpf = JSON.parse(String(init?.body)) as { title?: string };
         items = items.map((i) => (i.id === id ? { ...i, title: rumpf.title ?? i.title } : i));
       }
@@ -389,7 +389,7 @@ describe('Matrix – Ablauf (E6-6a)', () => {
     fireEvent.change(screen.getByPlaceholderText('Titel'), { target: { value: 'Technik-Check' } });
     const vorher = c.gelesen.filter((id) => id === '10').length;
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(c.schreiben).toEqual(['PUT /api/events/10/agenda/items/1']));
+    await waitFor(() => expect(c.schreiben).toEqual(['PATCH /api/events/10/agenda/items/1']));
     // Neu gelesen und übernommen – auch nach „Fertig“ steht der neue Titel in der schmalen Ansicht.
     await waitFor(() =>
       expect(c.gelesen.filter((id) => id === '10').length).toBeGreaterThan(vorher),

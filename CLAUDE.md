@@ -1134,8 +1134,8 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   hängen; jetzt ein dunkler Hinweis unten (`AblaufHinweis`, 6 s) und Schildchen „neu"/„geändert"
   (ab v2.34.1 nur so lange wie der Hinweis, `useKurzerHinweis`). „Gesehen" gilt nach dem Anzeigen (`useMarkSeenAfterShown`), nicht mehr beim
   Verlassen – in der Erweiterung verlässt man die ganze Seite. Rückgängig für Löschen/Verschieben
-  (`punktLoeschen` liefert einen Merkzettel, `punktWiederherstellen`). Gemessen und behoben: `PUT` auf
-  einen Punkt ohne `serviceGroupNotes` leert sie; CT zieht `eventStartPosition` beim Löschen nicht mit.
+  (`punktLoeschen` liefert einen Merkzettel, `punktWiederherstellen`). Gemessen und behoben: das alte `PUT` auf
+  einen Punkt ohne `serviceGroupNotes` leerte sie (seit #1239 ändert ein `PATCH` den Punkt, das lässt sie stehen); CT zieht `eventStartPosition` beim Löschen nicht mit.
   `Toast` hängt per Portal an `body`. Ref-Vergleich im Render ist unter StrictMode unsicher → Zustand
   (`AgendaFullView`, `usePageDraw`).
 - **v2.33.0 (12.10.2026) = Ablage in ChurchTools + Ablauf abschließen + Code-Check #455–#466**
@@ -1731,7 +1731,7 @@ Vollständige Endpunkt-Referenz: `docs/entwicklung/api-referenz.md`.
 ## ChurchTools-Schreibzugriff Ablauf – Eigenheiten (verifiziert 12.06.2026, Event 1500)
 
 - **Umsortieren:** `PUT /api/events/{id}/agenda` mit `{items:[…]}` (ganze Liste, position = Index).
-- **Einzelpunkt:** `PUT /…/agenda/items/{id}` (Titel/Notiz/responsible) – ignoriert `position`.
+- **Einzelpunkt:** `PATCH /…/agenda/items/{id}` mit nur den geänderten Feldern (seit #1239; das `PUT` ist veraltet) – ignoriert `position`, lässt Weggelassenes (auch `serviceGroupNotes`) stehen.
 - **`responsible` als String** senden (Text), nicht als Objekt – Personen bleiben erhalten.
 - **KRITISCH Lied-Punkte:** Verknüpfung als **top-level `arrangementId`**, NICHT verschachteltes
   `song:{…}` – sonst stuft CT den Punkt unwiderruflich auf `text` herab.

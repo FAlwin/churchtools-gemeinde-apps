@@ -15,6 +15,7 @@ import {
   type CtSchreiber,
   type SchreibAuftrag,
 } from './schreibKern';
+import { agendaItemPatchPayload } from './agendaPayload';
 import type { CtAgenda, CtAgendaItem } from './typen';
 
 /**
@@ -170,20 +171,18 @@ describe.each(ZIELE)('Schreib-Kern, Ziel: $name', ({ ziel, basis, liest }) => {
     if (typeof ziel !== 'number') expect(grenze.json).toMatchObject({ name: 'Sonntag' });
   });
 
-  it('punktAendern: PUT auf …/items/{id} mit dem vollen Punkt (Infos bleiben), Infos je Gruppe einzeln', async () => {
+  it('punktAendern: PATCH auf …/items/{id} nur mit dem Geänderten (Infos bleiben), Infos je Gruppe einzeln', async () => {
     const t = attrappe();
     await punktAendern(t.s, ziel, 12, { title: 'Begrüßung neu', infos: { 3: '', 4: 'Licht an' } });
     nurDort(t.gelesen);
     expect(t.geschrieben.map((w) => [w.method, w.pfad])).toEqual([
-      ['PUT', `${basis}/items/12`],
+      ['PATCH', `${basis}/items/12`],
       ['DELETE', `${basis}/items/12/servicegroups/3`],
       ['PUT', `${basis}/items/12/servicegroups/4`],
     ]);
-    expect(t.geschrieben[0].json).toMatchObject({
-      title: 'Begrüßung neu',
-      duration: 120,
-      serviceGroupNotes: [{ serviceGroupId: 3, note: 'Mikro 1' }],
-    });
+    // Nur der Titel – Dauer und Gruppen-Infos fehlen im Rumpf, ChurchTools lässt sie stehen (gemessen 02.12.2026, #1239).
+    expect(t.geschrieben[0].json).toEqual(agendaItemPatchPayload({ title: 'Begrüßung neu' }));
+    expect(t.geschrieben[0].json).not.toHaveProperty('serviceGroupNotes');
     expect(t.geschrieben[2].json).toEqual({ note: 'Licht an' });
   });
 

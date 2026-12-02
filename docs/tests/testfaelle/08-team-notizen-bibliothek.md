@@ -289,13 +289,17 @@ Blatts, in der Ablauf-Leiste oben und in der Liederliste. Vorher dauerte es bis 
 5. Dasselbe mit „Notenblatt bearbeiten“ (eine Zeile ändern, speichern): Das offene Blatt zeigt den neuen Text sofort.
 6. **Leiste oben:** Nummer, Titel, Tonart und Fassungsname („1 Treu E · Alwin Test ⌄“) stehen auf **einer**
    Grundlinie – am Rechner, am iPad und am Handy hochkant (dort größere Schrift).
-7. Tonart wieder auf den alten Wert stellen.
+7. **Leiste und Blatt gleich (#1240):** Nach jeder Tonart-Änderung (Arrangement, Editor mit „Transponieren“) zeigen
+   die Leiste oben und der Blattkopf dieselbe Tonart, und die Akkorde stehen darin – **ohne** „Transponieren“ ›
+   Original. Auch nach Verlassen und erneutem Öffnen des Liedes. Hattest du das Original vorher persönlich
+   transponiert, gilt nach dem Umschreiben im Editor wieder die Tonart des Arrangements.
+8. Tonart wieder auf den alten Wert stellen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/hooks/musikLiedZugriff.ts`, `client/src/hooks/useServices.ts`, `ui/lied/liedDaten.ts`, `ui/lied/useNotenblatt.ts`, `client/src/components/AblaufLeiste.tsx`, `client/src/components/BlattKopf.module.scss`
-- **Automatisiert:** weitgehend – `client/src/hooks/aenderungErneuertAblauf.test.tsx` (Arrangement ändern, Standard wechseln, Notenblatt speichern → Ablauf veraltet), `client/src/hooks/musikLiedZugriff.test.ts`, `client/src/components/ablaufLeisteGrundlinie.test.tsx` (Aufbau + Grundlinien-Regel); von Hand bleibt der Blick aufs Gerät
+- **Betrifft:** `client/src/hooks/musikLiedZugriff.ts`, `client/src/utils/blattSignatur.ts`, `client/src/hooks/useServices.ts`, `ui/lied/liedDaten.ts`, `ui/lied/useNotenblatt.ts`, `client/src/components/AblaufLeiste.tsx`, `client/src/components/BlattKopf.module.scss`
+- **Automatisiert:** weitgehend – `client/src/hooks/aenderungErneuertAblauf.test.tsx` (Arrangement ändern, Standard wechseln, Notenblatt speichern → Ablauf veraltet), `client/src/hooks/musikLiedZugriff.test.ts`, `client/src/components/ablaufLeisteGrundlinie.test.tsx` (Aufbau + Grundlinien-Regel), `client/src/utils/blattSignatur.test.ts` (Blatt zeichnet bei neuer Tonart neu, #1240); von Hand bleibt der Blick aufs Gerät
 - **Historie:** #1231 (Alwin 02.12.2026). Nachgemessen in der Test-Instanz: ChurchTools liefert die neue Tonart im Ablauf sofort (`agenda` → `song.key`), es fehlte nur das Neuladen in der App. Gemessen im Browser (Demo): vorher saßen Nummer und Tonart 1 px über der Grundlinie des Titels, danach alle gleich (Rechner, iPad, Handy).
 
 </details>

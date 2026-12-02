@@ -166,7 +166,7 @@ eingetragenen Formular-Adresse ohne Daten (`fetch(..., { mode: 'no-cors' })`, `a
 
 **Daten in ChurchTools**
 
-- Lesen: Termine mit Diensten, Dienstgruppen, eigene Anfragen, „Wer kann?“ (`possiblepersons`), Gruppenmitglieder mit
+- Lesen: Termine mit Diensten, Dienstgruppen, eigene Anfragen, „Wer kann?“ (`candidates`), Gruppenmitglieder mit
   Profilbild-Adresse, **Abwesenheiten der Gruppe** (nur mit ChurchTools-Recht, `dienstplaner/src/ladePersonen.ts:115`),
   Lieder, Abläufe und Termin-Dateien.
 - Schreiben:

@@ -2046,7 +2046,7 @@ describe('Einteilen in der Termin-Ansicht (F1, 09.11.2026)', () => {
     const spy = ct();
     const sonst = spy.getMockImplementation()!;
     spy.mockImplementation((input, init) =>
-      String(input).includes('possiblepersons')
+      String(input).includes('candidates')
         ? Promise.resolve(
             json(200, {
               data: [{ person: { domainIdentifier: '46', title: 'Ben Test' }, score: 0 }],

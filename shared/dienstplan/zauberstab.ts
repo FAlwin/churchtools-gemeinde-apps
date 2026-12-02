@@ -4,7 +4,7 @@
  *
  * **Wie der ChurchTools-Zauberstab** (nachgelesen 16.10.2026 in `cs_listview.js`, `selectPossiblePersonForService`):
  * je freiem Platz die Person mit der höchsten Punktzahl, **nur wenn sie über −100 liegt**, und nur wenn sie in
- * diesem Termin noch keinen Vorschlag hat. Die Punktzahl rechnet ChurchTools (`possiblepersons`); die Kandidaten
+ * diesem Termin noch keinen Vorschlag hat. Die Punktzahl rechnet ChurchTools (`candidates`); die Kandidaten
  * kommen aus derselben Funktion wie „Wer kann?“ (`kandidatenAus`). **Anders als dort zählt hier der Abzug „hat zuvor
  * abgesagt“ (−500) mit – wie im ChurchTools-Zauberstab** (Alwin, 16.10.2026, nach der Prüfung an Termin 148). Er
  * trifft auch, wer vom Planer herausgenommen wurde (ChurchTools unterscheidet das nicht); der Planer kann so jemanden
@@ -50,7 +50,7 @@ export interface ZauberPlatz {
   tag: string;
   /** Wer an diesem Dienst im Termin schon eingeteilt ist – steht nicht zur Wahl (wie in „Wer kann?“). */
   schonDa: readonly number[];
-  /** Die Antwort von `possiblepersons` für diesen Termin und Dienst. */
+  /** Die Antwort von `candidates` für diesen Termin und Dienst. */
   roh: readonly RohKandidat[];
   /**
    * Die Antworten aus „Verfügbarkeit“ für diesen Termin und Dienst, je Person (nur wer geantwortet hat) – `antwortenFuerPlatz`.

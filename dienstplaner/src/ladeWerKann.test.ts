@@ -32,7 +32,7 @@ describe('ladeWerKann', () => {
       .mockResolvedValue(json(200, { data: [{ score: 0 }] }));
     expect(await ladeWerKann(166, 6)).toEqual([{ score: 0 }]);
     expect(String(spy.mock.calls[0][0])).toBe(
-      'https://ct.test/api/events/166/services/6/possiblepersons',
+      'https://ct.test/api/events/166/services/6/candidates',
     );
   });
 

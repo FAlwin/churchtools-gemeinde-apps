@@ -336,7 +336,7 @@ function einteilenDemo(methode: string, pfad: string, rumpf: unknown): unknown {
 }
 
 /**
- * „Wer kann?“ in der Form, die E4-0 gemessen hat (`possiblepersons`): Punkte mit Begründungen, Auslastung je
+ * „Wer kann?“ in der Form, die E4-0 gemessen hat (`candidates`): Punkte mit Begründungen, Auslastung je
  * Monat, Abwesenheit mit Grund, Dienste am selben Tag. Ben hat einen „Hat zuvor abgesagt“-Abzug – der darf
  * ihn nicht nach unten schieben (Alwin, 14.10.2026).
  */
@@ -1467,7 +1467,7 @@ export function demoStarten(fall: string): void {
     if (fall === 'fehler' && url.pathname.endsWith('/servicegroups')) {
       return Promise.resolve(new Response('{}', { status: 502 }));
     }
-    const werKann = /^\/api\/events\/(\d+)\/services\/\d+\/possiblepersons$/.exec(url.pathname);
+    const werKann = /^\/api\/events\/(\d+)\/services\/\d+\/candidates$/.exec(url.pathname);
     const eingeteilt = einteilenDemo(
       methode,
       url.pathname,

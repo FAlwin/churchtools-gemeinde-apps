@@ -1,6 +1,6 @@
 /**
  * **„Wer kann?“ – die Kandidaten für einen freien Platz** (Bauplan E4-2, Entwurf v17). Nur Regeln; geladen
- * wird in `dienstplaner/src/ladeWerKann.ts` aus `GET /events/{e}/services/{dienst}/possiblepersons`.
+ * wird in `dienstplaner/src/ladeWerKann.ts` aus `GET /events/{e}/services/{dienst}/candidates`.
  *
  * Gemessen an der Test-Instanz (E4-0, 14.10.2026):
  * - Kandidaten sind die Mitglieder der ChurchTools-Gruppen des Dienstes; je Dienst ein Aufruf (0,2 s).

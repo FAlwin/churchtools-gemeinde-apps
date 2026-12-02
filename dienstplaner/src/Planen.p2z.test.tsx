@@ -95,7 +95,7 @@ const STAND: PersonenDaten = new Map<number, GruppenStand>([
   [9, da([person(12, 'Daniel Test')])],
 ]);
 
-/** Die Kandidaten von ChurchTools (`possiblepersons`) – Daniel, Eva, Frank. */
+/** Die Kandidaten von ChurchTools (`candidates`) – Daniel, Eva, Frank. */
 const KANDIDATEN = [
   { person: { domainIdentifier: '12', title: 'Daniel Test' }, score: 0 },
   { person: { domainIdentifier: '13', title: 'Eva Test' }, score: -5 },

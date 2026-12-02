@@ -1,5 +1,5 @@
 /**
- * **Für den Zauberstab „Wer kann?“ laden** (Bauplan E5-1): je Termin und Dienst einmal `possiblepersons`
+ * **Für den Zauberstab „Wer kann?“ laden** (Bauplan E5-1): je Termin und Dienst einmal `candidates`
  * (`ladeWerKann`, mit dessen Zwischenspeicher), **höchstens 4 gleichzeitig** (Bauplan E4, `mapLimit`), mit
  * Fortschritt und Abbrechen. Mehrere Plätze desselben Dienstes im Termin teilen sich eine Abfrage.
  *

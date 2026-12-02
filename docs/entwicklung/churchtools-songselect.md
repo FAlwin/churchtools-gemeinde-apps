@@ -7,8 +7,10 @@
 > **Update 02.12.2026 (#1239, CT 3.139.1): Suche und Abfrage per Nummer laufen über die neue REST-API
 > `GET /api/ccli/songs…`** – siehe [Die neue Schnittstelle](#die-neue-schnittstelle-apiccli-seit-02122026).
 > Die Abschnitte „1. Abfragen" und „3. Suchen" darunter beschreiben die **alte** Schnittstelle (Stand
-> 11.08.2026) und gelten nur noch als Vorgeschichte. **Liedtext (`getCCLILyrics`) und ChordPro
-> (`getCCLIChordPro`) laufen weiter über die alte Schnittstelle.**
+> 11.08.2026) und gelten nur noch als Vorgeschichte. **Notenblatt (ChordPro) und Akkordblatt (PDF) laufen seit
+> P5 (#1239/#1223) über `POST …/files/ccli`** – siehe [Notenblatt und Akkordblatt: `files/ccli`](#notenblatt-und-akkordblatt-filesccli-seit-02122026).
+> Der Abschnitt „2. Holen: `getCCLIChordPro`" ist damit nur noch Vorgeschichte. **Nur der Liedtext
+> (`getCCLILyrics`) läuft weiter über die alte Schnittstelle** – die Vorschau vor dem Anlegen, bewusst (#1239).
 
 ## Warum diese Seite existiert
 
@@ -64,6 +66,53 @@ Gemessen am 02.12.2026 an der Test-Instanz (ChurchTools **3.139.1**, nur lesend)
 Die Regeln stehen in `shared/ct/songselect.ts` (`SongSelectPort.lese`); Server: `ccliLesen` in
 `server/src/services/ctSongSelect.ts`, Erweiterung: `ui/ct/lieder.ts`.
 
+## Notenblatt und Akkordblatt: `files/ccli` (seit 02.12.2026)
+
+Gemessen am 02.12.2026 an der Test-Instanz (ChurchTools **3.139.1**): `POST /api/songs/{songId}/arrangements/{arrangementId}/files/ccli`
+an einem **Wegwerf-Arrangement** am Lied „Treu"; die Dateien wurden danach wieder gelöscht (`DELETE /files/{id}` → 204).
+
+| Frage                                          | Antwort                                                                                                                                                              |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Antwort                                        | **201**, `data` = **Liste der angelegten Dateien** (`id`, `name`, `filename`, `fileUrl`, `size`, …). Dauer 1–2,3 s                                                   |
+| Legt ChurchTools die Datei an?                 | **Ja** – anders als `getCCLIChordPro`. Trotzdem wird nachgelesen (ein 201 ist kein Beleg, Lehre 11.08.2026)                                                          |
+| `{ type: 'chordSheet', key: 'E', columns: 1 }` | legt **`Treu - E.pdf`** an (PDF, ~32 KB)                                                                                                                             |
+| `columns: 2`                                   | legt eine **zweite Datei mit GLEICHEM Namen** `Treu - E.pdf` an – es wird nie ersetzt, nur zusätzlich angelegt                                                       |
+| `{ type: 'chordPro', key: 'E' }`               | legt **`Treu.chordpro`** an (Name = Liedtitel, wird von `isOriginalChordpro` erkannt); ein zweiter Import legt eine zweite gleichnamige Datei an                     |
+| Inhalt der ChordPro-Datei                      | beginnt mit einem **BOM** (`U+FEFF`) vor `{title…}`; Direktiven wie beim alten Weg (title, artist, key, tempo, time, ccli_license, ccli, copyright, footer, comment) |
+| Dateien im Lied (`GET /songs/{id}`)            | haben **kein `id`-Feld**, nur `fileUrl` – die ID kommt per `fileIdFromUrl`                                                                                           |
+
+**OpenAPI:**
+
+- Rechte: „use ccli" **und** „edit songcategory".
+- `key` ist **Pflicht** für `chordSheet` und `chordPro`. Erlaubt sind nur: A A# A#m Ab Abm Am B B# B#m Bb Bbm Bm C C# C#m Cb Cbm Cm D D# D#m Db Dbm
+  Dm E E# E#m Eb Ebm Em F F# F#m Fb Fbm Fm G G# G#m Gb Gbm Gm (**„B" = deutsches H**). `columns` 1 oder 2 (Standard 1), `style`
+  Standard | Number | DoReMiFixed | DoReMiMovable (wir schicken nichts, Standard reicht).
+- Antworten: **403** `ccli.content.unavailable` (nicht lizenziert/vorhanden), **404** Lied/Arrangement/Nummer unbekannt, **409**
+  `ccli.token.outdated.login.required` (CCLI in ChurchTools neu verbinden), **422** keine CCLI-Nummer am Lied, **502**
+  `ccli.upstream.failed`; ein **401** kann – wie bei der Suche – „fehlendes Recht" bedeuten.
+- **Der Aufruf nimmt die CCLI-Nummer, die AM LIED gespeichert ist**, nicht eine mitgeschickte. Live (nur gelesen) stehen an
+  Arrangements nur Tonarten aus der Liste oben oder `null`.
+
+**Wie die App es nutzt** (`shared/ct/songselect.ts`, für Server und Erweiterung gleich):
+
+- **`ccliImport`** ist der eine Abruf (keine zweite Fassung): `POST`, danach die Arrangement-Dateien **frisch lesen** und jede gemeldete
+  Datei per ID dort finden – fehlt eine, 502 „ChurchTools hat die Datei nicht angelegt", nichts wird angefasst.
+- **Zwei Vorbedingungen, beide vor jedem Abruf:** (1) die gewünschte CCLI-Nummer muss die **am Lied gespeicherte** sein (als Zahl
+  verglichen), sonst **409** – sonst käme still das Blatt eines anderen Liedes; (2) die Tonart muss in `CCLI_TONARTEN` stehen, sonst **400**.
+- **Notenblatt (`notenblattAusSongSelect`):** Tonart des Arrangements, sonst Vorschlag von CCLI, sonst 400. `ccliImport(chordPro)` legt
+  `<Titel>.chordpro` an (Datei X) → Text über die `fileUrl` laden, **BOM entfernen** (der Server liest Bytes; `Response.text()` im Browser
+  entfernt es selbst) → `liedinfoBeimImport` → `notenblattSchreiben`, das **alle** Original-ChordPro ersetzt – auch X, weil es die Liste erst
+  bei seinem Aufruf liest. **Scheitert ein Schritt nach dem Import, wird NUR X gelöscht** (über die ID, Fehler dabei geschluckt) und der
+  ursprüngliche Fehler geworfen; andere Dateien bleiben.
+- **Akkordblatt (`akkordblattAusSongSelect`, #1223):** kommt **zusätzlich**, nichts wird ersetzt oder gelöscht. Vorab: Gibt es schon eine
+  Datei mit dem Namen, den ChurchTools anlegen wird (`<Liedtitel> - <Tonart>.pdf`, zweispaltig `… (zweispaltig).pdf`), kommt 409 und es
+  wird nicht geholt. Zweispaltig wird die neue Datei per `PATCH /files/{id}` (`dateiUmbenennen`, mit Nachlesen) umbenannt; scheitert das,
+  bleibt sie unter dem Namen von ChurchTools liegen und die Meldung nennt beide Namen.
+- **Fehlermeldungen je Status** (403 nicht lizenziert/Recht fehlt, 404, 409 „CCLI neu verbinden", 422 keine CCLI-Nummer, 502 „SongSelect
+  antwortet nicht"): `SchreibAuftrag.statusMeldungen` – beide Schreiber (Server `schreibe`, Erweiterung `browserSchreiber`) werfen dann einen
+  Fehler **mit diesem Status**, statt „… fehlgeschlagen (409)." als 502. 401 bei gültiger Sitzung heißt wie 403 „nicht erlaubt" – keine Abmeldung.
+- Route: `POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordsheet` {songNumber, key, columns} (siehe `api-referenz.md`).
+
 ## Die drei Aufrufe (alte Schnittstelle, Stand 11.08.2026)
 
 Gemeinsam für beide:
@@ -115,7 +164,7 @@ hergibt. Ein Angebot, das dann doch abgelehnt wird, muss es also nicht geben.
 **Nebenwert für #322:** Titel, Autoren, Copyright und Tonart kommen hier mit. Ein neues Lied ließe
 sich damit aus der CCLI-Nummer **vorausfüllen**, statt alles abzutippen.
 
-### 2. Holen: `getCCLIChordPro` – **liefert TEXT, legt keine Datei an**
+### 2. Holen: `getCCLIChordPro` – **liefert TEXT, legt keine Datei an** (Vorgeschichte – ersetzt durch `files/ccli`, #1239)
 
 ```
 func=getCCLIChordPro
@@ -279,10 +328,11 @@ der Schnittstellen-Beschreibung von ChurchTools (ecg-donrath.church.tools, OpenA
 **Folgen:**
 
 - Notenblätter bleiben Handarbeit: auf songselect.ccli.com laden, in der App über „Dateien verwalten“ hochladen.
-- **Der neue Aufruf legt die Datei selbst an** – anders als `getCCLIChordPro` (Text ohne Datei, oben). Damit wäre ein
-  „Akkordblatt aus SongSelect holen“ als PDF möglich, auch für Gemeinden ohne Premium-Abo (ChordPro braucht Premium).
-  Wer ihn nutzt, prüft das Ergebnis trotzdem durch **Nachlesen der Dateien** des Arrangements – ein 201 ist kein Beleg
-  (Lehre vom 11.08.2026). Issue: #1223.
+- **Der neue Aufruf legt die Datei selbst an** – anders als `getCCLIChordPro` (Text ohne Datei, oben). Damit ist das
+  „Akkordblatt aus SongSelect holen“ als PDF möglich (#1223, umgesetzt am 02.12.2026), auch für Gemeinden ohne Premium-Abo
+  (ChordPro braucht Premium), und das Notenblatt läuft seit #1239 ebenfalls darüber. Wer ihn nutzt, prüft das Ergebnis
+  trotzdem durch **Nachlesen der Dateien** des Arrangements – ein 201 ist kein Beleg (Lehre vom 11.08.2026). Was die App damit
+  macht: [Notenblatt und Akkordblatt: `files/ccli`](#notenblatt-und-akkordblatt-filesccli-seit-02122026).
 
 ## Was beim Bauen zählt
 

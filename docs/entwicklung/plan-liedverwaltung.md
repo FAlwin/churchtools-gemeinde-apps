@@ -329,6 +329,7 @@ den Text – die ChurchTools-Oberfläche lädt ihn selbst hoch. Weil ChurchTools
 `status: success` meldete, wurde ein vorhandenes Notenblatt gelöscht, ohne dass ein neues entstand.
 **Ein Erfolgssignal ist kein Beleg dafür, dass etwas entstanden ist.** Jetzt laden wir den Text
 selbst hoch (`uploadFile`) und löschen erst danach.
+_(Überholt seit #1239, 02.12.2026: Das Notenblatt kommt über `POST …/files/ccli`, das die Datei selbst anlegt – siehe `churchtools-songselect.md`.)_
 
 **Schritt 9 hat außerdem eine Entwurfsfrage geklärt:** Der Knopf erscheint nur, wenn das Arrangement
 **kein** Notenblatt hat. Liegt schon eines da, ersetzt er es durch dasselbe – er tut nichts und lädt

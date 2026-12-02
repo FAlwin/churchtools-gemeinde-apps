@@ -226,7 +226,8 @@ Server-Variante – aus dem Browser, ohne eigenen Server. Ohne `use ccli` ist So
    ein Notenblatt in der Tonart des Arrangements (in ChurchTools nachsehen: genau eine `.chordpro`).
 4. Bei einem Lied **mit** CCLI-Nummer, aber **ohne** Notenblatt: Lied öffnen → gewähltes Lied antippen → Bearbeiten → **Dateien verwalten** →
    **Notenblatt aus SongSelect holen …** → Rückfrage bestätigen → das Notenblatt erscheint (in ChurchTools genau eine
-   `.chordpro`). Hat das Lied schon eines, wird der Knopf nicht angeboten.
+   `.chordpro`). Hat das Lied schon eines, wird der Knopf nicht angeboten – der Knopf **Akkordblatt (PDF) aus SongSelect
+   holen …** schon (TF-EINST-23, auch in der Erweiterung).
 5. Mit einem Konto **ohne** `use ccli`: keine SongSelect-Treffer, kein Menüpunkt.
 
 <details><summary>Technisches</summary>
@@ -234,8 +235,8 @@ Server-Variante – aus dem Browser, ohne eigenen Server. Ohne `use ccli` ist So
 - **Priorität:** hoch
 - **Betrifft:** `ui/ct/lieder.ts`, `client/src/services/ctSongSelect.ts`, `client/src/services/ctSchreiben.ts`, `ui/ct/schreiber.ts`, `client/src/services/ctRuntime.ts`, `ui/ct/verbindung.ts`, `shared/ct/songselect.ts`
 - **Automatisiert:** teilweise – `ctSongSelect.test.ts` (Weg des Browsers: Funktion, CSRF,
-  `X-Requested-With`, Lizenz, Reihenfolge, Tonart), Server-Tests über dieselben Regeln; ob ChurchTools die
-  `getCCLI*`-Aufrufe aus dem Browser annimmt, nur hier
+  `X-Requested-With`, Lizenz, Reihenfolge, Tonart, `files/ccli` samt Status-Meldungen), Server-Tests über dieselben Regeln
+  (`shared/ct/songselect.test.ts`); ob ChurchTools `files/ccli` und den Liedtext aus dem Browser annimmt, nur hier
 - **Historie:** #335 (3b-5)
 
 </details>

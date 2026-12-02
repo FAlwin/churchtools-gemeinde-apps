@@ -661,6 +661,22 @@ export function holeChordProAusSongSelect(
 }
 
 /**
+ * Das **Akkordblatt (PDF)** aus CCLI SongSelect **zusätzlich** ins Arrangement holen (#1223). Ersetzt und löscht
+ * nichts; gibt es das Blatt in dieser Tonart (und Spaltenzahl) schon, kommt ein 409. Gibt die frische Dateiliste zurück.
+ */
+export function holeAkkordblattAusSongSelect(
+  songId: number,
+  arrangementId: number,
+  auftrag: { songNumber: number; key: string; columns: 1 | 2 },
+): Promise<ArrangementFileEntry[]> {
+  if (istExtension) return extSchreiben.akkordblattAusCcli({ songId, arrangementId, ...auftrag });
+  return apiFetch<ArrangementFileEntry[]>(
+    `/api/songs/${songId}/arrangements/${arrangementId}/songselect/chordsheet`,
+    { method: 'POST', body: JSON.stringify(auftrag) },
+  );
+}
+
+/**
  * Das **Original**-Notenblatt eines Arrangements aus eigenem Text schreiben – der Editor nach dem
  * Anlegen (Wunsch Alwin, 04.09.2026). Ersetzt ein vorhandenes Original; die verwalteten Versionen
  * bleiben. Dieselbe Server-Stelle wie der SongSelect-Import.

@@ -41,7 +41,14 @@ import { ApiError } from './api';
 import { browserAlsVorlageZugriff, browserVorlagenZugriff } from '@ui/ablauf/browserAblaufZugriff';
 // Der Schreiber samt Liedverwaltung und die Lied-Wege liegen seit LW2a (06.11.2026) in `@ui/ct/lieder`.
 import { liedSchreiber as schreiber } from '@ui/ct/lieder';
-export { arrangement, liedAendern, liedNeu, notenblatt, notenblattAusCcli } from '@ui/ct/lieder';
+export {
+  akkordblattAusCcli,
+  arrangement,
+  liedAendern,
+  liedNeu,
+  notenblatt,
+  notenblattAusCcli,
+} from '@ui/ct/lieder';
 
 const OK = { ok: true } as const;
 

@@ -1,15 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { _bremseLoesen, _vergissCsrf, KeinSpeicherRecht } from './ctRuntime';
 import { lied, liedtext, suchen } from './ctSongSelect';
-import { notenblattAusCcli } from './ctSchreiben';
+import { akkordblattAusCcli, notenblattAusCcli } from './ctSchreiben';
 import { FakeCt } from './ctFake.testutil';
 
 /**
  * CCLI SongSelect in der Erweiterung (#335, 3b-5). Die Regeln (Lizenzfilter, keine Interna, Tonart,
  * „erst holen, dann ersetzen") prüfen die Server-Tests – sie laufen seit dem Umzug durch dieselben
  * Funktionen in `@shared/ct/songselect`. Hier geht es um den Weg des Browsers: Suche und Liedangaben über
- * `GET /api/ccli/songs…` (#1239), Liedtext und ChordPro noch über die alte Schnittstelle mit CSRF und
- * `X-Requested-With` (doppelt verpackte Antwort), das Schreiben in ChurchTools.
+ * `GET /api/ccli/songs…` (#1239), der Liedtext noch über die alte Schnittstelle mit CSRF und
+ * `X-Requested-With` (doppelt verpackte Antwort), Notenblatt und Akkordblatt über `POST …/files/ccli` und das
+ * Schreiben in ChurchTools.
  */
 let ct: FakeCt;
 const AJAX = 'POST /index.php?q=churchservice/ajax';
@@ -59,6 +60,7 @@ function liedMitTonart(key: string | null) {
     data: {
       id: 7,
       name: 'Treu',
+      ccli: '4330228',
       category: { id: 1 },
       arrangements: [
         {
@@ -151,46 +153,159 @@ describe('Suchen und Abfragen über /api/ccli/songs', () => {
   });
 });
 
+const IMPORT = 'POST /api/songs/7/arrangements/70/files/ccli';
+const BOM_TEXT = '\uFEFF{title: Treu}\n{key: D}';
+
+/**
+ * `files/ccli` (#1239): ChurchTools legt die Datei selbst am Arrangement an (Datei X) und antwortet 201 mit der Liste.
+ * Der Text von X ist über die Adresse abrufbar. `luegt`: 201, aber nichts angelegt.
+ */
+function importAntwortet(luegt = false): number {
+  const id = ct.ablegen('Treu.chordpro', BOM_TEXT);
+  ct.schreibAntworten[IMPORT] = () => {
+    if (!luegt) ct.arrangementDateien.push({ arrangementId: 70, id, name: 'Treu.chordpro' });
+    return new Response(
+      JSON.stringify({
+        data: [
+          {
+            id,
+            name: 'Treu.chordpro',
+            filename: 'Treu.chordpro',
+            fileUrl: `https://ct.test/?q=public/filedownload&id=${id}`,
+          },
+        ],
+      }),
+      { status: 201, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+  return id;
+}
+
+/** Alle schreibenden Aufrufe – das Löschen verbucht das FakeCt nicht unter `geschrieben`. */
+const schreibend = () => ct.aufrufe.filter((a) => !a.startsWith('GET'));
+
 describe('Notenblatt aus SongSelect holen', () => {
-  it('in der Tonart des Arrangements – erst holen, dann hochladen, dann das alte Original löschen', async () => {
+  it('ChurchTools legt an, die App ersetzt: erst holen, dann hochladen, dann das alte Original UND X löschen', async () => {
     liedMitTonart('D');
-    ct.schreibAntworten[AJAX] = ccli({ data: { chordPro: '{title: Treu}\n{key: D}' } });
+    const x = importAntwortet();
     await notenblattAusCcli(7, 70, 4330228);
-    // Alle schreibenden Aufrufe – das Löschen verbucht das FakeCt nicht unter `geschrieben`.
-    const reihe = ct.aufrufe.filter((a) => !a.startsWith('GET'));
-    expect(reihe).toEqual([AJAX, 'POST /api/files/song_arrangement/70', 'DELETE /api/files/900']);
-    expect(ct.geschrieben[0].felder).toMatchObject({
-      func: 'getCCLIChordPro',
-      songNumber: '4330228',
-      title: 'Treu',
-      tonality: 'D',
-      arrangementID: '70',
-    });
+    expect(schreibend()).toEqual([
+      IMPORT,
+      'POST /api/files/song_arrangement/70',
+      'DELETE /api/files/900',
+      `DELETE /api/files/${x}`,
+    ]);
+    // Die Tonart des Arrangements ging an files/ccli – nicht an die alte Schnittstelle.
+    expect(ct.geschrieben[0].json).toEqual({ type: 'chordPro', key: 'D' });
+    expect(ct.aufrufe.some((a) => a.includes('churchservice/ajax'))).toBe(false);
     // Seit L4-4 (23.10.2026): Den Titel führt ChurchTools schon („Treu“) – die Kopfzeile verlässt das Notenblatt,
-    // {key} bleibt (notierte Tonart). Geschrieben wurde am Lied nichts (kein PUT in der Reihe oben).
+    // {key} bleibt (notierte Tonart). Das BOM vor {title …} ist weg, sonst bliebe die Kopfzeile stehen.
     expect(await ct.geschrieben[1].datei?.text()).toBe('{key: D}');
   });
 
-  it('meldet ChurchTools beim Hochladen Erfolg, legt aber nichts an: das alte Original bleibt (#842)', async () => {
+  it('meldet ChurchTools beim Hochladen Erfolg, legt aber nichts an: das alte Original bleibt, nur X geht (#842)', async () => {
     liedMitTonart('D');
-    ct.schreibAntworten[AJAX] = ccli({ data: { chordPro: '{title: Treu}\n{key: D}' } });
+    const x = importAntwortet();
     ct.uploadVerschwindet = true;
     await expect(notenblattAusCcli(7, 70, 4330228)).rejects.toMatchObject({ status: 502 });
-    expect(ct.aufrufe.filter((a) => a.startsWith('DELETE'))).toEqual([]);
+    expect(schreibend()).toEqual([
+      IMPORT,
+      'POST /api/files/song_arrangement/70',
+      `DELETE /api/files/${x}`,
+    ]);
   });
 
-  it('liefert CCLI nichts, wird auch nichts gelöscht', async () => {
+  it('legt files/ccli nichts an, obwohl es 201 sagt → 502, nichts weiter geschrieben', async () => {
     liedMitTonart('D');
-    ct.schreibAntworten[AJAX] = ccli({ data: { type: 'songChordPro' } });
+    importAntwortet(true);
     await expect(notenblattAusCcli(7, 70, 4330228)).rejects.toMatchObject({ status: 502 });
-    expect(ct.aufrufe.filter((a) => !a.startsWith('GET'))).toEqual([AJAX]);
+    expect(schreibend()).toEqual([IMPORT]);
+  });
+
+  it('409 „CCLI neu verbinden“ kommt MIT Status und klarer Meldung an – nichts weiter geschrieben', async () => {
+    liedMitTonart('D');
+    ct.schreibAntworten[IMPORT] = () =>
+      new Response(JSON.stringify({ messageKey: 'ccli.token.outdated.login.required' }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    await expect(notenblattAusCcli(7, 70, 4330228)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('CCLI SongSelect neu verbinden'),
+    });
+    expect(schreibend()).toEqual([IMPORT]);
+  });
+
+  it('403 „nicht lizenziert“ und 401 bei gültiger Sitzung: dieselbe Meldung, keine Abmeldung', async () => {
+    liedMitTonart('D');
+    ct.schreibAntworten[IMPORT] = () =>
+      new Response(JSON.stringify({ messageKey: 'ccli.content.unavailable' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    await expect(notenblattAusCcli(7, 70, 4330228)).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringContaining('Lizenz'),
+    });
+    ct.schreibAntworten[IMPORT] = () =>
+      new Response(JSON.stringify({ message: 'exception.unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const fehler = await notenblattAusCcli(7, 70, 4330228).catch((e: unknown) => e);
+    expect(fehler).toBeInstanceOf(KeinSpeicherRecht);
+    expect((fehler as Error).message).toContain('Lizenz');
   });
 
   it('ohne Tonart am Arrangement und ohne Vorschlag von CCLI: Abbruch statt Raten, nichts geschrieben', async () => {
     liedMitTonart(null);
     ct.liefere('/api/ccli/songs/4330228', { data: { ...TREFFER, keys: [] } });
     await expect(notenblattAusCcli(7, 70, 4330228)).rejects.toMatchObject({ status: 400 });
-    // Die Tonart kam per REST – geschrieben wurde nichts (kein ChordPro-Abruf, kein Upload).
+    // Die Tonart kam per REST – geschrieben wurde nichts (kein Import, kein Upload).
     expect(ct.geschrieben).toEqual([]);
+  });
+
+  it('weicht die CCLI-Nummer von der am Lied ab, gibt es 409 – kein Abruf', async () => {
+    liedMitTonart('D');
+    await expect(notenblattAusCcli(7, 70, 1)).rejects.toMatchObject({ status: 409 });
+    expect(ct.geschrieben).toEqual([]);
+  });
+});
+
+describe('Akkordblatt aus SongSelect holen (#1223)', () => {
+  it('zweispaltig: PATCH auf „… (zweispaltig).pdf“ über die Sitzung der Seite, nichts gelöscht', async () => {
+    liedMitTonart('D');
+    ct.schreibAntworten[IMPORT] = () => {
+      ct.arrangementDateien.push({ arrangementId: 70, id: 950, name: 'Treu - D.pdf' });
+      return new Response(
+        JSON.stringify({
+          data: [
+            {
+              id: 950,
+              name: 'Treu - D.pdf',
+              fileUrl: 'https://ct.test/?q=public/filedownload&id=950',
+            },
+          ],
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+    // Das Umbenennen liest nach: Der Name in der Liste muss danach ein anderer sein.
+    ct.schreibAntworten['PATCH /api/files/950'] = () => {
+      const d = ct.arrangementDateien.find((x) => x.id === 950);
+      if (d) d.name = 'Treu - D (zweispaltig).pdf';
+      return new Response(null, { status: 204 });
+    };
+    const liste = await akkordblattAusCcli({
+      songId: 7,
+      arrangementId: 70,
+      songNumber: 4330228,
+      key: 'D',
+      columns: 2,
+    });
+    expect(schreibend()).toEqual([IMPORT, 'PATCH /api/files/950']);
+    expect(ct.geschrieben[0].json).toEqual({ type: 'chordSheet', key: 'D', columns: 2 });
+    expect(ct.geschrieben[1].json).toEqual({ name: 'Treu - D (zweispaltig).pdf' });
+    expect(liste.map((f) => f.name)).toContain('Treu - D (zweispaltig).pdf');
   });
 });

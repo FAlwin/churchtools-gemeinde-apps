@@ -6,8 +6,8 @@
  * Datei löst nur aus, was in der ChurchTools-Oberfläche ohnehin vorhanden ist – mit dem Cookie des
  * Nutzers und seinem CSRF-Token.
  *
- * **Suche und Liedangaben laufen seit #1239 über `GET /api/ccli/songs…`** (`ccliLesen`); Liedtext und ChordPro
- * noch über die alte Schnittstelle.
+ * **Suche und Liedangaben laufen seit #1239 über `GET /api/ccli/songs…`** (`ccliLesen`), Notenblatt und Akkordblatt über
+ * `POST …/files/ccli` (`@shared/ct/songselect`); nur der Liedtext noch über die alte Schnittstelle.
  *
  * **Die alte Schnittstelle wird hier nicht selbst angesprochen.** `POST /index.php?q=churchservice/ajax`
  * ist undokumentiert und intern; sie liegt hinter `ctAjax.ts` – der einzigen Stelle, die sie kennt.
@@ -18,8 +18,7 @@
  *
  * Vollständig gemessen und begründet in `docs/entwicklung/churchtools-songselect.md`.
  *
- * Suche und Abfrage ändern nichts und dürfen beliebig wiederholt werden; `fetchChordProText` holt nur
- * Text und legt selbst keine Datei an.
+ * Suche und Abfrage ändern nichts und dürfen beliebig wiederholt werden.
  */
 import { whoamiId } from '@shared/ct/whoami';
 import { HttpError } from '../middleware/errorHandler.js';
@@ -28,7 +27,6 @@ import { ctGet } from './ctHttp.js';
 import {
   SS_MELDUNGEN,
   type SongSelectPort,
-  songSelectChordPro,
   songSelectLied,
   songSelectLiedtext,
   songSelectSuchen,
@@ -80,7 +78,7 @@ async function ccliLesen(cookie: string, pfad: string): Promise<unknown> {
   }
 }
 
-/** Der Anschluss für SongSelect: alte Schnittstelle (Liedtext, ChordPro) plus REST-Lesen (#1239). */
+/** Der Anschluss für SongSelect: alte Schnittstelle (nur Liedtext) plus REST-Lesen (#1239). */
 export function songSelectPortFuer(cookie: string): SongSelectPort {
   return { ...altPortFuer(cookie), lese: (pfad) => ccliLesen(cookie, pfad) };
 }
@@ -104,12 +102,4 @@ export function getSongSelectLyrics(
   songNumber: number,
 ): Promise<SongSelectLiedtext> {
   return songSelectLiedtext(altPortFuer(cookie), songNumber);
-}
-
-/** Den ChordPro-Text holen, ohne Datei (#322, Schritt 9) – siehe `songSelectChordPro`. */
-export function fetchChordProText(
-  cookie: string,
-  auftrag: { arrangementId: number; songNumber: number; title: string; tonality: string },
-): Promise<string> {
-  return songSelectChordPro(altPortFuer(cookie), auftrag);
 }

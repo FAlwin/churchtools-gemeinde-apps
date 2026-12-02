@@ -4,9 +4,11 @@
  * messung-termin-einstellungen.md`):
  *  - Das „i“ (alt `updateEventInfo`, Feld `special`) schreibt **`description`** an `/events/{id}`; `note` ist nur der
  *    veraltete zweite Name. Zeilen und Umlaute bleiben, `null` leert, **mehr als 4000 Zeichen → 400**.
- *  - **`PUT /events/{id}` ohne `isCanceled` setzt eine Absage auf `false` zurück** – ein abgesagter Termin wäre danach
- *    still wieder „findet statt“. Deshalb wird `isCanceled` vor jedem Speichern **frisch gelesen und mitgeschickt**.
- *    `adminIds` bleibt stehen, wenn es fehlt – das schicken wir bewusst nicht (ändern bräuchte „edit masterdata“).
+ *  - Geschrieben wird per **`PATCH /events/{id}`** (#1239: `PUT` ist bei ChurchTools veraltet; gemessen 02.12.2026,
+ *    CT 3.139.1): Weggelassene Felder bleiben unverändert – `isCanceled` und `adminIds` gehen **nicht** mit. Der alte `PUT`
+ *    setzte eine Absage ohne Angabe auf `false` zurück, darum musste `isCanceled` damals frisch gelesen und mitgeschickt
+ *    werden; mit `PATCH` entfällt das (`PATCH` darf `isCanceled` ohnehin nur auf `false` setzen – Absagen geht nur über
+ *    `POST /events/{id}/cancel`). `adminIds` zu ändern bräuchte „edit masterdata“ – das schicken wir bewusst nicht.
  *  - Ändern darf, wer Admin ist, `edit events` für den Kalender des Termins hat oder Admin dieses Termins ist
  *    (`darfTerminAendern`); sonst 403. Lesen dürfen alle, die den Termin sehen.
  */
@@ -49,7 +51,7 @@ export function darfTerminAendern(
 /** Der Anschluss: den Termin frisch lesen und schreiben (`CtSchreiber.schreibe`), Fehler in der Klasse des Aufrufers. */
 export interface TerminInfosPort {
   /** `GET /events/{id}` – **frisch**, nie aus einem Cache. */
-  termin(eventId: number): Promise<{ description?: unknown; isCanceled?: unknown }>;
+  termin(eventId: number): Promise<{ description?: unknown }>;
   schreibe(pfad: string, auftrag: SchreibAuftrag): Promise<unknown>;
   fehler(status: number, meldung: string): Error;
 }
@@ -62,8 +64,8 @@ export type InfosErgebnis =
 /**
  * **Infos speichern.** Erst frisch lesen: Steht dort nicht mehr, was das Fenster beim Öffnen sah (`gesehen`), und auch
  * nicht schon der neue Text, wird nicht still überschrieben (wie beim Ablauf, E6-3c) – außer mit `trotzdem`. Dann
- * schreiben, **mit dem frischen `isCanceled`**, und nachlesen: Erst der nachgelesene Text zählt (ein Erfolgssignal ist
- * kein Beleg). Wirft bei zu langem Text (400), Ablehnung (403 über `verweigert`) und wenn es nicht ankam (502).
+ * per `PATCH` **nur `description`** schreiben (`isCanceled` bleibt unberührt, #1239) und nachlesen: Erst der nachgelesene
+ * Text zählt (ein Erfolgssignal ist kein Beleg). Wirft bei zu langem Text (400), Ablehnung (403 über `verweigert`) und wenn es nicht ankam (502).
  */
 export async function infosSpeichern(
   port: TerminInfosPort,
@@ -76,13 +78,12 @@ export async function infosSpeichern(
     throw port.fehler(400, `Höchstens ${INFOS_MAX} Zeichen – es sind ${neu.length}.`);
   }
   const ziel = gespeichert(neu);
-  const frisch = await port.termin(eventId);
-  const aktuell = infosAus(frisch);
+  const aktuell = infosAus(await port.termin(eventId));
   if (!trotzdem && aktuell !== gespeichert(gesehen) && aktuell !== ziel)
     return { ok: false, aktuell };
   await port.schreibe(`/events/${eventId}`, {
-    method: 'PUT',
-    json: { description: ziel === '' ? null : ziel, isCanceled: frisch.isCanceled === true },
+    method: 'PATCH',
+    json: { description: ziel === '' ? null : ziel },
     verweigert: INFOS_VERWEIGERT,
     fehler: 'Infos speichern fehlgeschlagen',
   });

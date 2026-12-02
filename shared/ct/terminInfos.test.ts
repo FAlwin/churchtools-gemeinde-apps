@@ -19,17 +19,19 @@ class Fehler extends Error {
 }
 
 /**
- * Ein Termin in ChurchTools, nachgebaut wie gemessen (02.11.2026): `PUT /events/{id}` übernimmt `description`
- * (`null` leert) und setzt **`isCanceled` auf `false`, wenn es fehlt**; `adminIds` bleibt, wenn es fehlt.
+ * Ein Termin in ChurchTools, nachgebaut wie gemessen (02.12.2026, CT 3.139.1): `PATCH /events/{id}` ändert **nur, was
+ * im Rumpf steht** (`description`: `null` leert); `isCanceled` und `adminIds` bleiben, wenn sie fehlen. `PUT` gibt es nicht
+ * mehr – es antwortet wie veraltet mit einem Fehler.
  */
 class CtTermin implements TerminInfosPort {
   description: string | null = null;
   isCanceled = false;
   adminIds = [1];
   schreiben: SchreibAuftrag[] = [];
+  pfade: string[] = [];
   /** Schreiben meldet Erfolg, übernimmt aber nichts. */
   stumm = false;
-  termin(): Promise<{ description?: unknown; isCanceled?: unknown }> {
+  termin(): Promise<{ description?: unknown }> {
     const d = {
       description: this.description,
       isCanceled: this.isCanceled,
@@ -37,16 +39,19 @@ class CtTermin implements TerminInfosPort {
     };
     return Promise.resolve(d);
   }
-  schreibe(_pfad: string, a: SchreibAuftrag): Promise<unknown> {
+  schreibe(pfad: string, a: SchreibAuftrag): Promise<unknown> {
+    this.pfade.push(pfad);
     this.schreiben.push(a);
+    if (a.method !== 'PATCH')
+      return Promise.reject(new Fehler(405, 'PUT /events/{id} ist veraltet'));
     if (this.stumm) return Promise.resolve(null);
     const json = a.json as {
       description?: string | null;
       isCanceled?: boolean;
       adminIds?: number[];
     };
-    this.description = json.description ?? null;
-    this.isCanceled = json.isCanceled === true;
+    if ('description' in json) this.description = json.description ?? null;
+    if (json.isCanceled !== undefined) this.isCanceled = json.isCanceled;
     if (json.adminIds) this.adminIds = json.adminIds;
     return Promise.resolve(null);
   }
@@ -66,32 +71,27 @@ describe('infosAus', () => {
 });
 
 describe('infosSpeichern', () => {
-  it('schreibt description und schickt isCanceled frisch mit – ein abgesagter Termin bleibt abgesagt', async () => {
+  it('schreibt per PATCH an /events/{id} genau { description } – ohne isCanceled, die Absage bleibt', async () => {
     const ct = new CtTermin();
     ct.isCanceled = true;
     const r = await infosSpeichern(ct, 222, 'Zeile 1\nZeile 2 äöü', '');
     expect(r).toEqual({ ok: true, text: 'Zeile 1\nZeile 2 äöü' });
+    expect(ct.schreiben).toHaveLength(1);
+    expect(ct.pfade).toEqual(['/events/222']);
+    expect(ct.schreiben[0].method).toBe('PATCH');
+    expect(ct.schreiben[0].json).toEqual({ description: 'Zeile 1\nZeile 2 äöü' });
+    expect(ct.schreiben[0].json).not.toHaveProperty('isCanceled');
     expect(ct.isCanceled).toBe(true);
-    expect(ct.schreiben[0]).toMatchObject({
-      method: 'PUT',
-      json: { description: 'Zeile 1\nZeile 2 äöü', isCanceled: true },
-    });
     // Die Admins schickt der Dienstplaner nicht mit (ändern bräuchte „edit masterdata“) – sie bleiben.
     expect(ct.schreiben[0].json).not.toHaveProperty('adminIds');
     expect(ct.adminIds).toEqual([1]);
-  });
-
-  it('nicht abgesagt bleibt nicht abgesagt', async () => {
-    const ct = new CtTermin();
-    await infosSpeichern(ct, 222, 'x', '');
-    expect(ct.schreiben[0].json).toMatchObject({ isCanceled: false });
   });
 
   it('leer oder nur Leerraum leert das Feld (null) – wie ChurchTools es speichert', async () => {
     const ct = new CtTermin();
     ct.description = 'alt';
     expect(await infosSpeichern(ct, 222, '  \n ', 'alt')).toEqual({ ok: true, text: '' });
-    expect(ct.schreiben[0].json).toMatchObject({ description: null });
+    expect(ct.schreiben[0].json).toEqual({ description: null });
     expect(ct.description).toBeNull();
   });
 

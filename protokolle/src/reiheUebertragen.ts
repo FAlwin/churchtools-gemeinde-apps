@@ -8,8 +8,8 @@
  *   kommt je Event der Ablauf dazu (`GET /events/{id}/agenda`: 404 = kein Ablauf, `isLocked` = abgeschlossen) und das Recht
  *   „Ablauf bearbeiten“ (`darfAblaufBearbeiten`, `edit agenda` – ein anderes Recht als „Infos ändern“). **Ohne das Häkchen
  *   wird kein Ablauf angefasst – nicht einmal gelesen.**
- * - `uebertragen`: schreibt **nacheinander**, je Event in dieser Reihenfolge: **Infos** (`infosSpeichern`: frisch lesen, Absage
- *   mitschicken, nachlesen, Konflikt) → ggf. **Ablauf anlegen** (`ablaufAnlegen`: liest vorher und nachher, überschreibt nie
+ * - `uebertragen`: schreibt **nacheinander**, je Event in dieser Reihenfolge: **Infos** (`infosSpeichern`: frisch lesen, per
+ *   PATCH nur den Text schreiben, nachlesen, Konflikt) → ggf. **Ablauf anlegen** (`ablaufAnlegen`: liest vorher und nachher, überschreibt nie
  *   einen vorhandenen) → **Serie setzen** (`serieSetzen`, nur `{ series }`) und **nachlesen** – ein 200 ist kein Beleg (Lehre
  *   11.08.2026): erst wenn der gelesene Ablauf die Serie trägt, gilt sie als gesetzt. Ein Fehler an einem Schritt oder Event
  *   bricht die anderen nicht ab; **nie wird etwas gelöscht oder `series: null` geschrieben**, und ein unklarer Anlege-Aufruf

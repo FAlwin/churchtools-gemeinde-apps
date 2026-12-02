@@ -255,13 +255,13 @@ function einteilenDemo(methode: string, pfad: string, rumpf: unknown): unknown {
         : undefined);
     return t ? { data: { ...t, eventFiles: eventFiles(t.id) } } : undefined;
   }
-  // „Weitere Infos“ (T1) wie gemessen: `PUT` übernimmt `description` (`null` leert) und setzt `isCanceled` – fehlt es,
-  // auf false.
-  if (termin && methode === 'PUT') {
+  // „Weitere Infos“ (T1) wie gemessen (#1239): `PATCH` übernimmt nur, was mitgeschickt wird – `description` (`null`
+  // leert); `isCanceled` bleibt, wie es ist.
+  if (termin && methode === 'PATCH') {
     const t = TERMINE.find((x) => x.id === Number(termin[1]));
     if (!t) return undefined;
-    const r = rumpf as { description?: string | null; isCanceled?: boolean };
-    Object.assign(t, { description: r.description ?? null, isCanceled: r.isCanceled === true });
+    const r = rumpf as { description?: string | null };
+    if ('description' in r) Object.assign(t, { description: r.description ?? null });
     return { data: t };
   }
   // Anzahl der Plätze (E4-5-3), wie gemessen: mehr → neue freie Plätze, weniger → leere zuerst weg.

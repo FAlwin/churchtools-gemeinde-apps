@@ -54,6 +54,7 @@ function setup(
     onOpenFiles: vi.fn(),
     onOpenAblauf: vi.fn(),
     onEditSong: vi.fn(),
+    onEditNotenblatt: vi.fn(),
     onNewVersion: vi.fn(),
     onDeleteVersion: vi.fn(),
     onChange: vi.fn(),
@@ -112,20 +113,34 @@ describe('SongMenu – Übersicht und Unterseiten', () => {
    * Der Editor steht direkt in der Übersicht (Alwin am iPhone, 29.10.2026: unter „Lied › Teilen, Bearbeiten …“ fand er
    * ihn nicht). Rechts steht, was dabei entsteht: beim Original eine neue Version, sonst die gewählte.
    */
-  it('„Im Editor öffnen“ steht direkt unter „Bearbeiten“, öffnet den Editor und schließt', () => {
+  it('„Eigene Version anlegen“ steht am Original direkt unter „Bearbeiten“, öffnet den Editor und schließt', () => {
     const h = setup();
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
-    expect(bearbeiten.getByText('als neue Version')).toBeTruthy();
-    fireEvent.click(bearbeiten.getByText('Im Editor öffnen'));
+    fireEvent.click(bearbeiten.getByText('Eigene Version anlegen'));
     expect(h.onEditCurrent).toHaveBeenCalledTimes(1);
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('bei einer benannten Version steht ihr Name neben „Im Editor öffnen“', () => {
-    setup({ set: { versionKey: 'akustik' } });
+  it('bei einer benannten Version heißt es „Version bearbeiten“, mit ihrem Namen daneben', () => {
+    const h = setup({ set: { versionKey: 'akustik' } });
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
     expect(bearbeiten.getByText('Akustik')).toBeTruthy();
-    expect(bearbeiten.queryByText('als neue Version')).toBeNull();
+    expect(bearbeiten.queryByText('Eigene Version anlegen')).toBeNull();
+    fireEvent.click(bearbeiten.getByText('Version bearbeiten'));
+    expect(h.onEditCurrent).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * **Der Text des Liedes hat einen eigenen Eintrag** (#1231, Alwin 02.12.2026, Entwurf A): Vorher ging es nur über
+   * „Stammdaten …“ › „Notenblatt bearbeiten“, und „Im Editor öffnen – als neue Version“ sah aus wie der Weg dorthin.
+   */
+  it('„Notenblatt bearbeiten“ öffnet das Original – auch an einer eigenen Version – und schließt', () => {
+    const h = setup({ set: { versionKey: 'akustik' } });
+    const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
+    fireEvent.click(bearbeiten.getByText('Notenblatt bearbeiten'));
+    expect(h.onEditNotenblatt).toHaveBeenCalledTimes(1);
+    expect(h.onEditCurrent).not.toHaveBeenCalled();
+    expect(h.onClose).toHaveBeenCalledTimes(1);
   });
 
   it('in eine Unterseite und mit „‹“ zurück – beides schließt nicht', () => {
@@ -281,16 +296,18 @@ describe('SongMenu – was zum angezeigten Inhalt passt', () => {
     expect(screen.getByText('Als PDF teilen')).toBeTruthy();
     // Kein Editor beim Dokument – Dateien und Stammdaten stehen da wie immer.
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
-    expect(bearbeiten.queryByText('Im Editor öffnen')).toBeNull();
+    expect(bearbeiten.queryByText('Eigene Version anlegen')).toBeNull();
+    expect(bearbeiten.queryByText('Notenblatt bearbeiten')).toBeNull();
     expect(bearbeiten.getByText('Dateien verwalten')).toBeTruthy();
-    expect(bearbeiten.getByText('Stammdaten …')).toBeTruthy();
+    expect(bearbeiten.getByText('Lied und Arrangements …')).toBeTruthy();
     expect(screen.queryByText('Abschnitte transponieren')).toBeNull();
     expect(screen.queryByText('Akustik')).toBeNull();
   });
 
   it('ohne Bearbeitungsrecht fehlen Bearbeiten, Neue Version und Löschen', () => {
     setup({ canEdit: false, set: { versionKey: 'akustik' } });
-    expect(screen.queryByText('Im Editor öffnen')).toBeNull();
+    expect(screen.queryByText('Version bearbeiten')).toBeNull();
+    expect(screen.queryByText('Notenblatt bearbeiten')).toBeNull();
     unterseite('Version');
     expect(screen.queryByText('Neue Version…')).toBeNull();
     expect(screen.queryByText('„Akustik" löschen')).toBeNull();
@@ -377,9 +394,10 @@ describe('SongMenu – Dateien (#321)', () => {
     const bearbeiten = within(screen.getByRole('region', { name: 'Bearbeiten' }));
     expect(bearbeiten.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Ablauf ändernWie im Text',
-      'Im Editor öffnenals neue Version',
+      'Notenblatt bearbeitenText des Liedes',
+      'Eigene Version anlegen',
       'Dateien verwalten',
-      'Stammdaten …',
+      'Lied und Arrangements …Name, Tonart, Autor, CCLI',
     ]);
     bearbeiten.getByText('Dateien verwalten').click();
     expect(h.onOpenFiles).toHaveBeenCalledTimes(1);
@@ -433,7 +451,7 @@ describe('SongMenu – Dateien (#321)', () => {
     // „Dateien" muss bleiben, sonst käme man beim PDF nicht an die Dateiverwaltung.
     setup({ canEdit: true, set: { viewSource: 4711 } });
     expect(screen.getByText('Dateien verwalten')).toBeTruthy();
-    expect(screen.queryByText('Im Editor öffnen')).toBeNull();
+    expect(screen.queryByText('Eigene Version anlegen')).toBeNull();
   });
 });
 

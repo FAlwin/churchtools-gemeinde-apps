@@ -455,11 +455,8 @@ export function useArrangementLoeschen(songId: number) {
   const quelle = useLiedZugriff();
   return useMutation({
     mutationFn: (arrangementId: number) => api.loescheArrangement(songId, arrangementId),
-    onSuccess: () => {
-      arrangementListenErneuern(qc, quelle, songId);
-      // Ein gelöschtes Arrangement kann in einem Ablauf gestanden haben.
-      void qc.invalidateQueries({ queryKey: schluessel.agendaAlle() });
-    },
+    // Ein gelöschtes Arrangement kann in einem Ablauf gestanden haben – die Abläufe erneuert `nachAenderung` (#1231).
+    onSuccess: () => arrangementListenErneuern(qc, quelle, songId),
   });
 }
 

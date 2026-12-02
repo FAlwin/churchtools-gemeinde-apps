@@ -53,6 +53,7 @@ import { DateiFenster } from '../components/DateiFenster';
 import { useSeitenSchluessel } from '../hooks/useSeitenSchluessel';
 import { liedPdfBauen } from '../utils/liedPdf';
 import { EditSongSheet } from '../components/EditSongSheet';
+import { OriginalNotenblatt } from '../components/OriginalNotenblatt';
 import { AblaufFenster } from '../components/AblaufFenster';
 import { versionText } from '../utils/songVersions';
 import { useArrangementDateien } from '../hooks/useArrangementDateien';
@@ -698,6 +699,7 @@ export function ChordChart({
           onOpenFiles={() => setOverlay('files')}
           onOpenAblauf={() => setOverlay('ablauf')}
           onEditSong={() => setOverlay('stammdaten')}
+          onEditNotenblatt={() => setOverlay('notenblatt')}
           onEditCurrent={openEditCurrent}
           onNewVersion={openNewVersion}
           onDeleteVersion={() => setConfirmDelEdited(true)}
@@ -862,6 +864,20 @@ export function ChordChart({
             }}
             onClose={() => setOverlay(null)}
             zurueck={() => setOverlay('menu')}
+          />
+        )}
+
+        {/* Das Original-Notenblatt direkt aus dem Lied-Menü (#1231) – derselbe Baustein wie im Stammdaten-Fenster.
+            Tonart fürs Gerüst wie dort: die des Arrangements, nicht die transponierte. */}
+        {overlay === 'notenblatt' && (
+          <OriginalNotenblatt
+            songId={song.id}
+            arrangementId={song.arrangementId}
+            titel={song.title}
+            tonart={song.targetKey || song.originalKey}
+            ccli={song.ccli}
+            onSaved={showToast}
+            onClose={() => setOverlay(null)}
           />
         )}
 

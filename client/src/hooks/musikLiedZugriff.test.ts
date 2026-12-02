@@ -85,11 +85,16 @@ describe('musikLiedZugriff', () => {
 
     (qc.invalidateQueries as ReturnType<typeof vi.fn>).mockClear();
     musikLiedZugriff.nachAenderung(qc, { art: 'arrangement', songId: 7 });
-    expect(neu()).toEqual([schluessel.liedblaetter(7), schluessel.liedArrangements(7)]);
+    // Seit #1231 auch die Abläufe: Das Liedblatt aus dem Ablauf nimmt Tonart und Text aus ihnen.
+    expect(neu()).toEqual([
+      schluessel.liedblaetter(7),
+      schluessel.agendaAlle(),
+      schluessel.liedArrangements(7),
+    ]);
 
     (qc.invalidateQueries as ReturnType<typeof vi.fn>).mockClear();
     musikLiedZugriff.nachAenderung(qc, { art: 'notenblatt', songId: 7 });
-    expect(neu()).toEqual([schluessel.liedblaetter(7)]);
+    expect(neu()).toEqual([schluessel.liedblaetter(7), schluessel.agendaAlle()]);
   });
 
   it('liest das Notenblatt aus dem Liedblatt – ohne Text gibt es keins', async () => {

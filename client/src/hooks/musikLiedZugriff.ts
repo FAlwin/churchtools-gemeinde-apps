@@ -48,13 +48,17 @@ export const musikLiedZugriff: LiedZugriff = {
   arrangements: api.getArrangements,
   arrangementAendern: api.aendereArrangement,
   /**
-   * Was nur die Musik-App neu lädt – genau die Schlüssel, die vor LW1b-2 in `useServices`/`useNotenblatt` standen:
-   * nach einem Lied das Blatt und die Abläufe (Liedname), nach einem Arrangement das Blatt und die
-   * Arrangement-Auswahl, nach einem Notenblatt das Blatt.
+   * Was nur die Musik-App neu lädt: nach JEDER Änderung das Blatt des Liedes und die Abläufe, nach einem Arrangement
+   * zusätzlich die Arrangement-Auswahl.
+   *
+   * **Die Abläufe nach jeder Art, nicht nur nach dem Lied** (#1231, Alwin 02.12.2026: „Standardtonart ändern wirkt erst
+   * nach Minuten“): Das Liedblatt aus einem Ablauf bekommt Name, Tonart (`agendaSong.key` → `targetKey`) UND Text aus
+   * der Ablauf-Abfrage (`setlistKern`), nicht aus `liedblaetter`. Bis dahin erneuerte nur `'lied'` sie – eine neue
+   * Tonart oder ein neues Notenblatt erschien im offenen Ablauf erst beim nächsten Abgleich.
    */
   nachAenderung(qc, { art, songId }) {
     void qc.invalidateQueries({ queryKey: schluessel.liedblaetter(songId) });
-    if (art === 'lied') void qc.invalidateQueries({ queryKey: schluessel.agendaAlle() });
+    void qc.invalidateQueries({ queryKey: schluessel.agendaAlle() });
     if (art === 'arrangement')
       void qc.invalidateQueries({ queryKey: schluessel.liedArrangements(songId) });
   },

@@ -210,6 +210,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Nummer · Titel · Tonart · Fassung auf einer Grundlinie (#1231). Mittig (`.lied`) steht nur diese Zeile als Ganzes;
+// darin richten sich die Schriften (12–16 px) an der Grundlinie aus – mittig ausgerichtet saßen die kleineren höher.
+// Wächter: `ablaufLeisteGrundlinie.test.ts`.
+.liedZeile {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .liedTitel {
   flex: 0 1 auto;
   min-width: 0;
@@ -222,10 +233,10 @@
   color: var(--blue);
 }
 
-// Tonart · Fassung · Tempo neben dem gewählten Lied.
+// Tonart · Fassung · Tempo neben dem gewählten Lied – innen ebenfalls an der Grundlinie (#1231).
 .info {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
   flex-shrink: 0;
   font-size: 12px;
@@ -235,7 +246,7 @@
 
 .infoTeil {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
   white-space: nowrap;
 }
@@ -256,5 +267,7 @@
 }
 
 .infoMetronom {
+  // Ein Symbol hat keine Grundlinie – an ihr ausgerichtet säße es zu hoch (#1231).
+  align-self: center;
   color: var(--text3);
 }

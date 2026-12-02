@@ -86,13 +86,16 @@ export function AblaufLeiste({
               aria-expanded={istGewaehlt ? menuOffen : undefined}
               onClick={() => onTipp(l.idx)}
             >
-              {mitNummer && <span className={styles.nummer}>{l.idx + 1}</span>}
-              <span className={styles.liedTitel}>{l.titel}</span>
+              {/* Nummer, Titel und Info stehen auf EINER Grundlinie (#1231, Alwin 02.12.2026: „E · Alwin Test“ saß
+                  höher als „Treu“) – mittig ausgerichtet lagen die kleineren Schriften verschoben. Der Pfeil bleibt
+                  außerhalb und mittig: Ein Symbol hat keine Grundlinie. */}
+              <span className={styles.liedZeile}>
+                {mitNummer && <span className={styles.nummer}>{l.idx + 1}</span>}
+                <span className={styles.liedTitel}>{l.titel}</span>
+                {istGewaehlt && info}
+              </span>
               {istGewaehlt && (
-                <>
-                  {info}
-                  <Icon name="chev-down" size={14} stroke={2.4} className={styles.pfeil} />
-                </>
+                <Icon name="chev-down" size={14} stroke={2.4} className={styles.pfeil} />
               )}
             </button>
           </Fragment>

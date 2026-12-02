@@ -973,6 +973,13 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **v2.43.0 (02.12.2026) = Weg zum Notenblatt, Tonart sofort richtig.** Lied-Menü › Bearbeiten mit „Notenblatt
+  bearbeiten“ (Original, Baustein `OriginalNotenblatt`), „Eigene Version anlegen“ und „Lied und Arrangements …“ (#1231,
+  Entwurf A). Der Editor liegt nie mehr unter einem `Sheet` (Stammdaten #1232, „Neues Lied“ #1234). Nach jeder Lied-,
+  Arrangement- oder Notenblatt-Änderung lädt `nachAenderung` auch die Abläufe neu; Tonart in der Liedinfo umstellen
+  fragt „Akkorde transponieren?“ (#1235); das Blatt zeichnet bei jeder Änderung seines Inhalts neu (`blattSignatur`,
+  vorher nur Textlängen, #1240). Liedleiste auf einer Grundlinie. In der Test-Instanz von Alwin abgenommen (ZIP 02.12e).
+  Im Changelog nur die Musik-Einträge; Protokolle, Anmeldungen und Dienstplaner bleiben in `changelog.d/`.
 - **`protokolle-v1.11.0` (30.11.2026):** Gruppen-Filter mit „Alle“ und „Keine“ in To-Dos und Sitzungen (#1224, gemeinsamer Baustein `gruppenAbschnitt` in `ui/bedienung/filterAbschnitt.ts`). In der Demo am PC und Handy geprüft.
 - **`protokolle-v1.10.0` (30.11.2026) = Baustein „Reihe“.** S1–S4 (#1206, #1210, #1213, #1215) und die Funde aus dem Handtest (#1218: Vorbelegung Kalender/Vorlage, Hinweistext, „Reihe löschen“). Handtest in der Test-Instanz am 30.11. (`test-30.11`): Reihe anlegen, Events einzeln und gesammelt anlegen (Dienste aus der Vorlage, keine Mail), Übertragen (Infos, Ablauf aus Vorlage, Predigtserie – in ChurchTools nachgelesen), zweites Übertragen ohne Änderung, „schon da“ statt Doppel. Nicht von Hand: Konten ohne Rechte, Flugmodus, abgeschlossener Ablauf.
 - **`protokolle-v1.9.0` (27.11.2026):** Reiter „Sitzungen“ startet mit „Alle Gruppen“ (#1192); im Fenster „In Kalender

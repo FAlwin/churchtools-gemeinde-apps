@@ -117,10 +117,11 @@ export function siehtDienstgruppe(
 }
 
 /**
- * **Sieht man alle Dienstgruppen?** Wenn nicht, löscht man beim Ändern oder Umsortieren eines Ablaufpunkts unbemerkt die
- * Gruppen-Infos, die man nicht sieht: `PUT …/agenda/items/{id}` ersetzt sie, und man kann nur mitschicken, was
- * ChurchTools einem gezeigt hat (gemessen 22.10.2026, `messung-2026-10-07.md` E6-4-0). Musik-App und Dienstplaner
- * zeigen dann einen Hinweis.
+ * **Sieht man alle Dienstgruppen?** Wenn nicht, löscht man beim Umsortieren oder Vorlauf-Umschalten unbemerkt die
+ * Gruppen-Infos, die man nicht sieht: Der Sammel-`PUT …/agenda` schreibt die ganze Liste, und man kann nur mitschicken,
+ * was ChurchTools einem gezeigt hat (gemessen 22.10.2026, `messung-2026-10-07.md` E6-4-0). Das Ändern eines einzelnen
+ * Punkts ist seit #1239 ein `PATCH` mit nur den geänderten Feldern und fasst die Infos nicht mehr an. Musik-App und
+ * Dienstplaner zeigen den Hinweis weiterhin.
  */
 export function siehtAlleDienstgruppen(
   rechte: Pick<DienstRechte, 'sichtbareDienstgruppen' | 'planbareDienstgruppen'>,

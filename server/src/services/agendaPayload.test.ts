@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { agendaItemWritePayload, vorlaufUmschalten } from './agendaPayload.js';
+import {
+  agendaItemPatchPayload,
+  agendaItemWritePayload,
+  vorlaufUmschalten,
+} from './agendaPayload.js';
 import type { CtAgendaItem } from './ctTypes.js';
 
 /**
@@ -195,5 +199,69 @@ describe('vorlaufUmschalten – nur der eine Punkt wechselt die Seite', () => {
       reihenfolge: [8, 7],
       grenze: 1,
     });
+  });
+});
+
+/**
+ * #1239: Einen Punkt ändern geht per `PATCH` – der Rumpf trägt NUR die geänderten Felder (gemessen 02.12.2026,
+ * CT 3.139.1, Termin und Vorlage gleich). Weggelassenes bleibt, auch `serviceGroupNotes`.
+ */
+describe('agendaItemPatchPayload – nur das Geänderte (PATCH, #1239)', () => {
+  it('nichts geändert → leerer Rumpf (`{}` ist gültig)', () => {
+    expect(agendaItemPatchPayload({})).toEqual({});
+  });
+
+  it('Notiz, Titel, Zuständig und Dauer (in Sekunden) einzeln und zusammen', () => {
+    expect(agendaItemPatchPayload({ note: 'leise' })).toEqual({ note: 'leise' });
+    expect(agendaItemPatchPayload({ title: 'Neu' })).toEqual({ title: 'Neu' });
+    expect(agendaItemPatchPayload({ durationSec: 300, responsible: 'x' })).toEqual({
+      duration: 300,
+      responsible: 'x',
+    });
+  });
+
+  it('leere Notiz und Dauer 0 werden mitgeschickt (leeren/auf 0 setzen), nicht weggelassen', () => {
+    expect(agendaItemPatchPayload({ note: '' })).toEqual({ note: '' });
+    expect(agendaItemPatchPayload({ durationSec: 0 })).toEqual({ duration: 0 });
+  });
+
+  it('arrangementId kommt IMMER mit type song (ChurchTools ignoriert es sonst je nach Typ)', () => {
+    expect(agendaItemPatchPayload({ arrangementId: 99 })).toEqual({
+      type: 'song',
+      arrangementId: 99,
+    });
+  });
+
+  it('unlink → type text und leerer Titel; mit neuem Titel im selben Auftrag bleibt der', () => {
+    expect(agendaItemPatchPayload({ unlink: true })).toEqual({ type: 'text', title: '' });
+    expect(agendaItemPatchPayload({ unlink: true, title: 'Instrumental' })).toEqual({
+      type: 'text',
+      title: 'Instrumental',
+    });
+  });
+
+  it('unlink schlägt eine gleichzeitig übergebene arrangementId', () => {
+    const p = agendaItemPatchPayload({ unlink: true, arrangementId: 99 });
+    expect(p).toEqual({ type: 'text', title: '' });
+    expect(p).not.toHaveProperty('arrangementId');
+  });
+
+  it('nie serviceGroupNotes, position oder isBeforeEvent – auch nicht bei allem zugleich', () => {
+    const p = agendaItemPatchPayload({
+      title: 'a',
+      note: 'b',
+      responsible: 'c',
+      durationSec: 1,
+      arrangementId: 2,
+    });
+    for (const feld of ['serviceGroupNotes', 'position', 'isBeforeEvent']) {
+      expect(p).not.toHaveProperty(feld);
+    }
+  });
+
+  it('ein Titel/Notiz-Wechsel an einem Lied schickt weder type noch arrangementId (kein Herabstufen, kein null)', () => {
+    const p = agendaItemPatchPayload({ title: 'Lobpreis 1', note: 'n' });
+    expect(p).not.toHaveProperty('type');
+    expect(p).not.toHaveProperty('arrangementId');
   });
 });

@@ -920,7 +920,8 @@ function ablaufDemo(
           punkte = punkte.filter((p) => p.id !== id);
           return { status: 204 };
         }
-        if (methode === 'PUT') {
+        // Einzelner Punkt: `PATCH` (das alte `PUT` ist in ChurchTools veraltet, #1239) – nur Mitgeschicktes ändert sich.
+        if (methode === 'PATCH') {
           punkte = punkte.map((p) => (p.id === id ? { ...p, ...felder(r) } : p));
           return { status: 200, data: null };
         }

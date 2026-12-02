@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { agendaItemWritePayload } from '@shared/ct/agendaPayload';
+import { agendaItemPatchPayload, agendaItemWritePayload } from '@shared/ct/agendaPayload';
 import { arrangementWritePayload } from '@shared/ct/arrangementPayload';
 import type { CtAgenda, CtSong } from '@shared/ct/typen';
 import { ApiError } from './api';
@@ -120,19 +120,17 @@ describe('Punkte', () => {
   it('Verknüpfung aufheben leert den Titel und macht den Punkt zu Text', async () => {
     await punkt(500, 2, { unlink: true });
     const { was, json } = ct.geschrieben[0];
-    expect(was).toBe('PUT /api/events/500/agenda/items/2');
-    expect(json).toEqual(agendaItemWritePayload(AGENDA.items[1], { title: '', unlink: true }));
-    expect(json).toMatchObject({ type: 'text', title: '' });
+    expect(was).toBe('PATCH /api/events/500/agenda/items/2');
+    expect(json).toEqual(agendaItemPatchPayload({ title: '', unlink: true }));
+    expect(json).toEqual({ type: 'text', title: '' });
     expect(json).not.toHaveProperty('arrangementId');
   });
 
   it('ändert nur das Genannte – Verantwortlich bleibt erhalten', async () => {
     await punkt(500, 2, { note: 'leise' });
-    expect(ct.geschrieben[0].json).toMatchObject({
-      note: 'leise',
-      responsible: '[Musik]',
-      arrangementId: 70,
-    });
+    // PATCH (#1239): nur die Notiz geht raus – Verantwortlich, Lied und Gruppen-Infos lässt ChurchTools stehen.
+    expect(ct.geschrieben[0].json).toEqual(agendaItemPatchPayload({ note: 'leise' }));
+    expect(ct.geschrieben[0].json).not.toHaveProperty('serviceGroupNotes');
   });
 
   it('Punkt gibt es nicht mehr → 404, nichts geschrieben', async () => {
@@ -281,7 +279,7 @@ describe('Konflikt (E6-3c) – der Weg der Erweiterung', () => {
     await expect(punkt(500, 1, { title: 'Neu' }, gesehen)).rejects.toMatchObject({ status: 412 });
     expect(ct.geschrieben).toHaveLength(0);
     await punkt(500, 1, { title: 'Neu' });
-    expect(ct.geschrieben.map((g) => g.was)).toEqual(['PUT /api/events/500/agenda/items/1']);
+    expect(ct.geschrieben.map((g) => g.was)).toEqual(['PATCH /api/events/500/agenda/items/1']);
   });
 
   it('Reihenfolge woanders geändert → 412', async () => {

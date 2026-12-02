@@ -26,7 +26,7 @@ async function stubAblauf(page: Page): Promise<Punkt[]> {
 }
 
 async function vonAussen(page: Page, id: number, felder: { title: string; note?: string }) {
-  await page.request.put(`${STUB}/api/events/${EVENT_ID}/agenda/items/${id}`, {
+  await page.request.patch(`${STUB}/api/events/${EVENT_ID}/agenda/items/${id}`, {
     data: { duration: 300, responsible: '', note: '', ...felder },
   });
 }

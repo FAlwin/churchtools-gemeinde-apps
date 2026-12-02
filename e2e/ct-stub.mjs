@@ -991,7 +991,7 @@ const server = createServer((req, res) => {
     });
     return;
   }
-  // Konflikt-Termin (E6-3c): lesen, einen Punkt ändern (PUT ersetzt die Felder wie ChurchTools), umsortieren.
+  // Konflikt-Termin (E6-3c): lesen, einen Punkt ändern (PATCH ändert nur die mitgeschickten Felder wie ChurchTools, #1239), umsortieren.
   const kPunkt = path.match(new RegExp(`^/api/events/${EVENT_ID + 9}/agenda/items/(\\d+)$`));
   if (path === `/api/events/${EVENT_ID + 9}/agenda` || kPunkt) {
     const a = agendaKonflikt;
@@ -1000,15 +1000,14 @@ const server = createServer((req, res) => {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const neu = JSON.parse(body || '{}');
-      if (req.method === 'PUT' && kPunkt) {
+      if (req.method === 'PATCH' && kPunkt) {
         const punkt = a.items.find((i) => i.id === Number(kPunkt[1]));
         if (!punkt) return json(res, { message: 'AgendaItem not found' }, 404);
-        Object.assign(punkt, {
-          title: neu.title ?? punkt.title,
-          note: neu.note ?? '',
-          duration: neu.duration ?? 0,
-          responsible: { text: neu.responsible ?? '' },
-        });
+        // Teil-Semantik: nur Mitgeschicktes ändert sich.
+        if (neu.title !== undefined) punkt.title = neu.title;
+        if (neu.note !== undefined) punkt.note = neu.note;
+        if (neu.duration !== undefined) punkt.duration = neu.duration;
+        if (neu.responsible !== undefined) punkt.responsible = { text: neu.responsible };
         return json(res, { data: punkt });
       }
       if (req.method === 'PUT' && !kPunkt) {

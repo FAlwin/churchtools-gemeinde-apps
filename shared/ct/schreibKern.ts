@@ -15,7 +15,12 @@
  *  - **Gelesen wird frisch, nie aus einem Cache** – geschrieben wird auf diesem Stand.
  *  - **Kein Schreibvorgang wird automatisch wiederholt.** Nicht alle sind idempotent.
  */
-import { agendaItemWritePayload, dienstgruppenNotizen, vorlaufUmschalten } from './agendaPayload';
+import {
+  agendaItemPatchPayload,
+  agendaItemWritePayload,
+  dienstgruppenNotizen,
+  vorlaufUmschalten,
+} from './agendaPayload';
 import { arrangementWritePayload, type ArrangementOverrides } from './arrangementPayload';
 import { isHeaderType } from './agendaFormat';
 import { ablaufZeileAus, istWeggelassen, punktStand, type PunktStand } from './ablaufZeile';
@@ -449,9 +454,9 @@ export interface PunktAenderung {
 }
 
 /**
- * Ändert Felder eines Ablaufpunkts. Liest den Punkt frisch, überschreibt nur die übergebenen Felder
- * und sendet alle übrigen unverändert mit. Lied-Verknüpfung bleibt über top-level `arrangementId`
- * erhalten.
+ * Ändert Felder eines Ablaufpunkts. Liest den Punkt frisch (für 404, Konfliktprüfung und Infos) und schickt per
+ * `PATCH` nur die übergebenen Felder (#1239) – alles übrige, auch die Infos je Dienstgruppe und die Lied-Verknüpfung,
+ * lässt ChurchTools selbst unverändert.
  */
 export async function punktAendern(
   s: CtSchreiber,
@@ -527,11 +532,10 @@ async function punktSchreiben(
   it: CtAgendaItem,
   fields: Omit<PunktAenderung, 'infos'>,
 ): Promise<void> {
-  const body = agendaItemWritePayload(it, {
-    // Beim Aufheben der Lied-Verknüpfung den Titel leeren (der Liedtitel soll nicht als Text
-    // zurückbleiben) – es sei denn, im selben Auftrag kommt ein neuer Titel mit (Kombi-Speichern
-    // aus dem Bearbeiten-Dialog: aufheben + umbenennen in EINEM Schreibvorgang).
-    title: fields.unlink ? (fields.title ?? '') : fields.title,
+  // Beim Aufheben der Lied-Verknüpfung den Titel leeren – es sei denn, im selben Auftrag kommt ein neuer mit
+  // (Regel steckt in `agendaItemPatchPayload`).
+  const body = agendaItemPatchPayload({
+    title: fields.title,
     note: fields.note,
     arrangementId: fields.arrangementId,
     unlink: fields.unlink,
@@ -539,7 +543,7 @@ async function punktSchreiben(
     durationSec: fields.durationMin !== undefined ? fields.durationMin * 60 : undefined,
   });
   await ablaufSchreibe(s, ziel, `${ablaufBasis(ziel)}/items/${it.id}`, {
-    method: 'PUT',
+    method: 'PATCH',
     json: body,
     verweigert: verweigertFuer(ziel),
     fehler: 'Ablaufpunkt ändern fehlgeschlagen',

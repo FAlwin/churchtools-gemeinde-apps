@@ -60,7 +60,7 @@ function attrappe(o: { gesperrt?: boolean } = {}) {
           serviceGroupNotes:
             a.method === 'PUT' && note ? [...rest, { serviceGroupId: gruppe, note }] : rest,
         };
-      } else if (a.method === 'PUT') {
+      } else if (a.method === 'PATCH') {
         punkt = { ...punkt, ...(a.json as Partial<CtAgendaItem>), id: punkt.id };
       }
       return Promise.resolve(null);
@@ -143,7 +143,7 @@ describe('Infos je Dienstgruppe schreiben (E6-4)', () => {
     const a = attrappe();
     await punktAendern(a.s, 1, 7, { title: 'Willkommen', infos: { 3: 'Mikro 2' } }, gesehen);
     expect(a.geschrieben.map((g) => g.split(' ').slice(0, 2).join(' '))).toEqual([
-      'PUT /events/1/agenda/items/7',
+      'PATCH /events/1/agenda/items/7',
       'PUT /events/1/agenda/items/7/servicegroups/3',
     ]);
   });

@@ -537,6 +537,14 @@ export function ChordChart({
     selectVersion,
     uebernimmTonart: (id, key) => updateSetting(id, { key }),
   });
+  /**
+   * Das Original wurde im Editor in eine andere Tonart umgeschrieben (#1235): Das Blatt zeigt sie – sonst hielte eine
+   * frühere persönliche Tonartwahl (`set.key`) die alte fest. Nur, wenn gerade das Original zu sehen ist; eine eigene
+   * Version hat ihre eigene Tonart.
+   */
+  const originalTonart = (key: string) => {
+    if (isOriginal) updateSetting(song.id, { key });
+  };
   // Tastatur-Navigation aussetzen, solange Editor oder Zeichenmodus offen sind.
   navBlockedRef.current = showEditor || drawMode;
   // Liedinfo für den Editor (L4) – erst laden, wenn er offen ist.
@@ -858,6 +866,7 @@ export function ChordChart({
             tonart={song.targetKey || song.originalKey}
             songName={song.title}
             onSaved={showToast}
+            onTonart={originalTonart}
             onDeleted={(meldung) => {
               showToast(meldung);
               onBack();
@@ -877,6 +886,7 @@ export function ChordChart({
             tonart={song.targetKey || song.originalKey}
             ccli={song.ccli}
             onSaved={showToast}
+            onTonart={originalTonart}
             onClose={() => setOverlay(null)}
           />
         )}

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  inTonartUmschreiben,
+  istTonart,
   transposeChord,
   getSemitoneOffset,
   shiftKey,
@@ -201,5 +203,46 @@ describe('akkordLesen', () => {
       expect(akkordTeile(akkordLesen(e)!)).not.toBeNull();
     }
     expect(akkordTeile('F#m7/A')).toEqual({ grund: 'F#', art: 'm7', bass: 'A' });
+  });
+});
+
+/** Tonart im Editor umstellen (#1235): Akkorde UND `{key}` wandern mit – derselbe Weg wie der Start-Text des Editors. */
+describe('inTonartUmschreiben (#1235)', () => {
+  it('schreibt Akkorde und {key} von E nach F um – in F mit b wie die Akkord-Leiste', () => {
+    expect(inTonartUmschreiben('{title: Treu}\n{key: E}\n[E]Treu [A/C#]du', 'E', 'F')).toBe(
+      '{title: Treu}\n{key: F}\n[F]Treu [Bb/D]du',
+    );
+  });
+
+  it('Kreuz-Tonarten bleiben bei Kreuzen (E → F#)', () => {
+    expect(inTonartUmschreiben('[E]x [A]y', 'E', 'F#')).toBe('{key: F#}\n[F#]x [B]y');
+  });
+
+  it('legt die {key}-Zeile an, wenn sie fehlt (Original ohne Kopfzeile)', () => {
+    expect(inTonartUmschreiben('{title: Treu}\n[E]Treu', 'E', 'G')).toBe(
+      '{title: Treu}\n{key: G}\n[G]Treu',
+    );
+  });
+
+  it('nichts umzuschreiben: gleicher Grundton, unbekannte oder leere Tonart', () => {
+    expect(inTonartUmschreiben('[E]x', 'E', 'E')).toBeNull();
+    expect(inTonartUmschreiben('[E]x', 'E', '?')).toBeNull();
+    expect(inTonartUmschreiben('[E]x', null, 'F')).toBeNull();
+    expect(inTonartUmschreiben('[E]x', 'E', '')).toBeNull();
+  });
+
+  it('istTonart kennt Dur, Moll und Vorzeichen – keine freien Eingaben', () => {
+    expect([istTonart('E'), istTonart('F#m'), istTonart('Bb'), istTonart(' C ')]).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect([istTonart(''), istTonart('?'), istTonart(null), istTonart('H7')]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });

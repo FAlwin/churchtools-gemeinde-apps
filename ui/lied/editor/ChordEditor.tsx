@@ -5,7 +5,8 @@ import { Icon } from '../../icons/icons';
 import { Spinner } from '../../bedienung/Spinner';
 import { useOverlayKeyboardInset } from '../../fenster/useOverlayKeyboardInset';
 import styles from './ChordEditor.module.scss';
-import { shiftKey } from '@shared/lieder/transpose';
+import { inTonartUmschreiben, shiftKey } from '@shared/lieder/transpose';
+import { ConfirmDialog } from '../../fenster/ConfirmDialog';
 import {
   akkordVerschieben,
   flowSetzen,
@@ -235,8 +236,32 @@ export function ChordEditor({
       ...(ort ?? {}),
     });
   }
-  // Die Tonart, in der die Akkorde stehen: vom Aufrufer, sonst aus `{key}` des Texts.
-  const textTonart = tonart ?? parseMetadata(text).key;
+  /**
+   * **Tonart in der Liedinfo umgestellt → Akkorde mitnehmen?** (#1235, Alwin 02.12.2026, entschieden: erst nachfragen).
+   * Ja schreibt Akkorde und `{key}` im Text um – als EINE Änderung, Rückgängig inklusive – und ab da gilt die neue
+   * Tonart auch im Kopf. Nein lässt den Text, wie er ist (dann ändert sich nur die Tonart des Arrangements, etwa wenn
+   * die Datei falsch beschriftet war). Gefragt wird je Wert nur einmal: Enter und Verlassen des Felds melden beide.
+   */
+  const [gewechselteTonart, setGewechselteTonart] = useState<string | null>(null);
+  const [tonartFrage, setTonartFrage] = useState<{ von: string; nach: string } | null>(null);
+  const zuletztGefragt = useRef<string | null>(null);
+  // Die Tonart, in der die Akkorde stehen: nach einem Umschreiben die neue, sonst vom Aufrufer, sonst aus `{key}`.
+  const kopfTonart = gewechselteTonart ?? tonart;
+  const textTonart = kopfTonart ?? parseMetadata(text).key;
+  function tonartFertig(eingabe: string) {
+    const nach = eingabe.trim();
+    // Ohne `{key}` im Text (Original ohne Kopfzeile): die Tonart, die das Arrangement beim Öffnen hatte.
+    const von = textTonart ?? liedinfo?.arrangement.key ?? null;
+    if (!nach || nach === zuletztGefragt.current || !von) return;
+    if (inTonartUmschreiben(text, von, nach) === null) return;
+    zuletztGefragt.current = nach;
+    setTonartFrage({ von, nach });
+  }
+  function tonartUmschreiben(von: string, nach: string) {
+    const neu = inTonartUmschreiben(text, von, nach);
+    if (neu !== null) editorRef.current?.aendern(0, text.length, neu);
+    setGewechselteTonart(nach);
+  }
   /** Ablauf-Karte (L2): die Kärtchen-Reihenfolge als EINE Änderung am Text – Rückgängig inklusive. */
   function ablaufSetzen(eintraege: string[]) {
     const a = flowSetzen(text, eintraege);
@@ -293,13 +318,13 @@ export function ChordEditor({
           <span className={styles.title}>{songTitle}</span>
           {/* Die Tonart, in der der Text steht – dieselbe wie im Kopf des Blatts (#398). Was hier
               gespeichert wird, steht in genau dieser Tonart; die Vorschau beginnt bei ±0. */}
-          {tonart && (
+          {kopfTonart && (
             <span className={styles.tonartZeile}>
-              Tonart <strong>{tonart}</strong>
+              Tonart <strong>{kopfTonart}</strong>
               {kapo > 0 && (
                 <>
                   {' '}
-                  · mit Kapo {kapo} gegriffen als <strong>{shiftKey(tonart, -kapo)}</strong>
+                  · mit Kapo {kapo} gegriffen als <strong>{shiftKey(kopfTonart, -kapo)}</strong>
                 </>
               )}
             </span>
@@ -517,12 +542,28 @@ export function ChordEditor({
                   darf={liedinfo.darf}
                   aendern={(formular) => setLi({ ...li, formular })}
                   fokus={liFokus}
+                  onTonartFertig={tonartFertig}
                 />
               </div>
             )}
           </div>
         )}
       </div>
+      {tonartFrage && (
+        <ConfirmDialog
+          title={`Akkorde nach ${tonartFrage.nach} transponieren?`}
+          message={`Die Akkorde stehen in ${tonartFrage.von}. Mit „Transponieren“ werden sie nach ${tonartFrage.nach} umgeschrieben und du arbeitest gleich in ${tonartFrage.nach} weiter. Mit „Nur Tonart“ bleibt der Text, wie er ist.`}
+          confirmLabel="Transponieren"
+          cancelLabel="Nur Tonart"
+          // Nichts geht verloren (Rückgängig) – blau, nicht rot wie beim Löschen.
+          harmlos
+          onConfirm={() => {
+            tonartUmschreiben(tonartFrage.von, tonartFrage.nach);
+            setTonartFrage(null);
+          }}
+          onCancel={() => setTonartFrage(null)}
+        />
+      )}
       {menue && (
         <AkkordMenue
           name={menue.name}

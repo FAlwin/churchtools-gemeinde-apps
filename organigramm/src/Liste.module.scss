@@ -136,3 +136,34 @@ button.name {
   font-size: 13px;
   font-weight: 600;
 }
+
+// „Steht unter 2 Obergruppen“ (O10-2): ein leises Zeichen hinter dem Namen, kein zweiter Name.
+.mehrfach {
+  color: var(--text3);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+// Nach „Dorthin“ (O10-2): kurz aufblinken. Wer Bewegung abgewählt hat, sieht die Hervorhebung ohne Animation (sie
+// verschwindet mit dem Ablauf der Zeit, siehe `useSprung`).
+.blinkt {
+  background: var(--blue-soft);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: blinken 2s ease-out;
+  }
+}
+
+@keyframes blinken {
+  0%,
+  35% {
+    background: var(--blue-soft);
+    box-shadow: inset 3px 0 0 var(--blue);
+  }
+
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}

@@ -1,0 +1,16 @@
+// Der schwebende „zurück“-Knopf nach einem Sprung (O10-2): unten links über dem Inhalt, über dem Home-Strich bzw. der
+// Reiterleiste (`--plus-boden`, wie das schwebende Plus – nur auf der anderen Seite). `absolute` wie das Plus: Bezug ist die
+// Fläche ÜBER der Reiterleiste. Mit `fixed` lag der Knopf am Handy unter der Leiste (02.12.2026).
+.schwebt {
+  position: absolute;
+  left: 16px;
+  bottom: calc(var(--plus-boden) + 16px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--r-card);
+  background: var(--surface2);
+  box-shadow: var(--shadow);
+}

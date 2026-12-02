@@ -151,6 +151,8 @@ const HIERARCHIE = [
   { groupId: 7, parents: [10], children: [12, 15] },
   { groupId: 47, parents: [], children: [49] },
   { groupId: 11, parents: [], children: [24] },
+  // Stream hängt auch unter „Gemeinsam werden“ – für „Auch unter …“ (O10-2): zwei Obergruppen, zwei Stellen im Baum.
+  { groupId: 24, parents: [11], children: [12] },
   { groupId: 300, parents: [], children: [301, 302, 303, 311, 312] },
 ];
 

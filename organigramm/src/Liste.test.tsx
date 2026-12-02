@@ -75,7 +75,7 @@ describe('Liste (O7b-2)', () => {
   it('Klick auf eine Gruppe öffnet sie; die Gemeinde ist keine Gruppe und kein Knopf', () => {
     const { onGruppe } = zeigen();
     fireEvent.click(screen.getByRole('button', { name: 'Predigt' }));
-    expect(onGruppe).toHaveBeenCalledWith(8);
+    expect(onGruppe).toHaveBeenCalledWith(8, '10/8');
     expect(screen.queryByRole('button', { name: 'ECG' })).toBeNull();
   });
 

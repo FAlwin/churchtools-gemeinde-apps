@@ -54,6 +54,15 @@ const UNTEN = SCHALTER + 3;
 /** Abstand der Zeilen vom linken Rand des Kästchens. */
 export const ZEILEN_EINZUG = 14;
 
+/**
+ * Das Zeichen „2×“ hinter dem Namen (O10-2): Die Gruppe steht unter mehreren Obergruppen. Es sitzt rechts im Kästchen
+ * (`MEHRFACH_RAND` vom Rand – so bleibt das runde +/− davor frei) und wird mitgemessen, damit es den Namen nicht überlappt.
+ */
+export const MEHRFACH_PT = 11;
+export const MEHRFACH_RAND = 12;
+const MEHRFACH_ABSTAND = 6;
+export const mehrfachText = (n: number) => `${n}×`;
+
 /** Spitze und die Ebene darunter sind fett. */
 export const fett = (k: SichtKnoten) => k.ebene <= 1;
 
@@ -101,24 +110,38 @@ export function useSchrift(ref: RefObject<Element | null>): Schrift {
  * Wie breit und hoch ein Kästchen wird, was darin steht und wie sein Name gekürzt wird – EINE Messung für Bildschirm
  * und PDF. `inhalt` liefert je Gruppe die Personen (O7b-6); ohne steht im Kästchen nur der Name.
  */
-export function messung(schrift: Schrift, inhalt?: (id: number) => KastenInhalt | null) {
+export function messung(
+  schrift: Schrift,
+  inhalt?: (id: number) => KastenInhalt | null,
+  /** Gruppe → Zahl der Obergruppen (nur ab 2, O10-2): Dort wird Platz für das Zeichen „2×“ gelassen. */
+  mehrfach?: ReadonlyMap<number, number>,
+) {
   const mass = (text: string, f: boolean, pt = 14) => textBreite(text, f, schrift.name, pt);
   const passend = (text: string, f: boolean, pt: number, platz: number) =>
     kuerzenAuf(text, platz, (t) => mass(t, f, pt));
   const umbrechen = (namen: readonly string[], platz: number) =>
     nachKommasUmbrechen(namen, platz, (t) => mass(t, false, PERSON_PT));
 
+  // Platz für „2×“ hinter dem Namen – 0, wo es das Zeichen nicht gibt.
+  const zeichen = (k: SichtKnoten) => {
+    const n = k.id === null ? undefined : mehrfach?.get(k.id);
+    return n === undefined
+      ? 0
+      : Math.ceil(mass(mehrfachText(n), true, MEHRFACH_PT)) + MEHRFACH_ABSTAND;
+  };
+
   const cache = new WeakMap<SichtKnoten, Kasten>();
   const kasten = (k: SichtKnoten): Kasten => {
     const fertig = cache.get(k);
     if (fertig) return fertig;
-    const kachel = mitKachel(k) ? KACHEL_PLATZ : 0;
-    const nurName = Math.max(SCHMALST, Math.ceil(mass(k.name, fett(k))) + INNEN + kachel);
+    // Zusatzbreite neben dem Namen: Kachel davor, „2×“ dahinter.
+    const extra = (mitKachel(k) ? KACHEL_PLATZ : 0) + zeichen(k);
+    const nurName = Math.max(SCHMALST, Math.ceil(mass(k.name, fett(k))) + INNEN + extra);
     const i = k.id === null || !inhalt ? null : inhalt(k.id);
     let ergebnis: Kasten;
     if (!i) {
       ergebnis = {
-        breite: Math.min(k.ebene === 0 ? BREITEST_SPITZE : BREITEST + kachel, nurName),
+        breite: Math.min(k.ebene === 0 ? BREITEST_SPITZE : BREITEST + extra, nurName),
         hoehe: HOEHE,
         zeilen: [],
       };
@@ -145,7 +168,7 @@ export function messung(schrift: Schrift, inhalt?: (id: number) => KastenInhalt 
         ]),
       );
       const breite = Math.min(
-        k.ebene === 0 ? BREITEST_SPITZE : BREITEST_PERSONEN + kachel,
+        k.ebene === 0 ? BREITEST_SPITZE : BREITEST_PERSONEN + extra,
         Math.max(SCHMALST_PERSONEN, nurName, Math.ceil(inhaltBreite) + INNEN),
       );
       const platz = breite - INNEN;
@@ -179,6 +202,6 @@ export function messung(schrift: Schrift, inhalt?: (id: number) => KastenInhalt 
   const breite = (k: SichtKnoten) => kasten(k).breite;
   const hoehe = (k: SichtKnoten) => kasten(k).hoehe;
   const kuerzen = (k: SichtKnoten, w: number) =>
-    passend(k.name, fett(k), 14, w - INNEN + 4 - (mitKachel(k) ? KACHEL_PLATZ : 0));
+    passend(k.name, fett(k), 14, w - INNEN + 4 - (mitKachel(k) ? KACHEL_PLATZ : 0) - zeichen(k));
   return { breite, hoehe, kasten, kuerzen };
 }

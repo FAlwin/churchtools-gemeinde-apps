@@ -210,3 +210,32 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+// „Steht unter 2 Obergruppen“ (O10-2): leise hinter dem Namen, wie in der Liste.
+.mehrfach {
+  margin-left: 6px;
+  color: var(--text3);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+// Nach „Dorthin“ (O10-2) in den Karten: die Zeile blinkt kurz. Ohne Bewegung (Systemwunsch) bleibt sie nur hervorgehoben.
+.blinkt {
+  background: var(--blue-soft);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: blinken 2s ease-out;
+  }
+}
+
+@keyframes blinken {
+  0%,
+  35% {
+    background: var(--blue-soft);
+  }
+
+  100% {
+    background: transparent;
+  }
+}

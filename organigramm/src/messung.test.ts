@@ -116,3 +116,33 @@ describe('messung – die Kachel vor dem Namen (O7b-8)', () => {
     expect((HOEHE + KACHEL) / 2).toBeLessThanOrEqual(HOEHE - SCHALTER);
   });
 });
+
+describe('messung – das Zeichen „2×“ (O10-2)', () => {
+  const mehrfach = new Map([[7, 2]]);
+
+  it('ohne Zeichen ändert sich nichts; mit Zeichen wird das Kästchen breiter', () => {
+    const lang = k(7, 'Gottesdienst Technik');
+    const ohne = messung(SCHRIFT).breite(lang);
+    const mit = messung(SCHRIFT, undefined, mehrfach).breite(lang);
+    expect(mit).toBeGreaterThan(ohne);
+    // Andere Gruppen sind unberührt.
+    expect(messung(SCHRIFT, undefined, mehrfach).breite(k(8, 'Gottesdienst Technik'))).toBe(ohne);
+  });
+
+  it('der Name bleibt voll lesbar: Das Zeichen nimmt dem Namen keinen Platz weg', () => {
+    const name = k(7, 'Technik');
+    const { breite, kuerzen } = messung(SCHRIFT, undefined, mehrfach);
+    expect(kuerzen(name, breite(name))).toBe('Technik');
+  });
+
+  it('ist das Kästchen schon am Höchstmaß, wird der Name gekürzt statt unter das Zeichen zu laufen', () => {
+    const lang = k(7, 'Ein sehr langer Name einer Gruppe der Gemeinde die niemand lesen kann');
+    const ohne = messung(SCHRIFT);
+    const mit = messung(SCHRIFT, undefined, mehrfach);
+    // Mit Zeichen ist das Höchstmaß größer, und der Name bekommt davon weniger als das ganze Kästchen.
+    expect(mit.breite(lang)).toBeGreaterThan(ohne.breite(lang));
+    expect(mit.kuerzen(lang, mit.breite(lang)).length).toBeLessThanOrEqual(
+      ohne.kuerzen(lang, ohne.breite(lang)).length,
+    );
+  });
+});

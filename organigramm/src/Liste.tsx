@@ -5,18 +5,24 @@ import type { SuchErgebnis } from '@shared/organigramm/suche';
 import { Icon } from '@ui/icons/icons';
 import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import type { KastenInhalt } from './kastenPersonen';
+import { mehrfachText } from './messung';
 import styles from './Liste.module.scss';
 
 interface Props {
   sicht: SichtKnoten;
   onUmklappen: (schluessel: string) => void;
-  onGruppe: (id: number) => void;
+  /** `schluessel` ist der Pfad der Stelle im Baum – daran erkennt das Gruppenfenster, wo man herkam (O10-2). */
+  onGruppe: (id: number, schluessel: string) => void;
   /** Farbe der Kachel vor dem Namen (O7b-8) – dieselbe wie im Diagramm; `null` = keine (die Gemeinde). */
   farbe: (k: SichtKnoten) => string | null;
   /** Personen unter dem Namen (O7b-6) – dieselbe Regel wie in den Kästchen des Diagramms. */
   inhalt?: (id: number) => KastenInhalt | null;
   /** Bei einer Suche (O10-1): Treffer hervorgehoben, ihr Weg blass, darunter die gefundenen Personen. */
   suche?: Pick<SuchErgebnis, 'treffer' | 'personen'>;
+  /** Gruppe → Zahl der Obergruppen (nur ab 2, O10-2): ein leises „2×“ hinter dem Namen. */
+  mehrfach?: ReadonlyMap<number, number>;
+  /** Der Pfad, zu dem gerade gesprungen wurde (O10-2): blinkt kurz auf. */
+  blinkt?: string | null;
 }
 
 /** Größe der Kachel vor dem Namen – auch für den Einzug der Personen (`--liste-kachel` im Stil). */
@@ -30,7 +36,16 @@ const anzahl = (n: number) => `${n} ${n === 1 ? 'Untergruppe' : 'Untergruppen'}`
  * Gruppenfenster; die Gemeinde selbst ist keine Gruppe und öffnet nichts. Unter dem Namen auf Wunsch die Personen nach
  * Rollen (O7b-6), wie im Kästchen des Diagramms.
  */
-export function Liste({ sicht, onUmklappen, onGruppe, farbe, inhalt, suche }: Props) {
+export function Liste({
+  sicht,
+  onUmklappen,
+  onGruppe,
+  farbe,
+  inhalt,
+  suche,
+  mehrfach,
+  blinkt,
+}: Props) {
   const zeile = (k: SichtKnoten): ReactNode => {
     const fett = k.ebene <= 1;
     const id = k.id;
@@ -41,9 +56,19 @@ export function Liste({ sicht, onUmklappen, onGruppe, farbe, inhalt, suche }: Pr
     const marke =
       !suche || id === null ? null : suche.treffer.has(k.schluessel) ? 'treffer' : 'weg';
     const gefunden = suche?.personen.get(k.schluessel);
+    const obergruppen = id === null ? undefined : mehrfach?.get(id);
     return (
       <li key={k.schluessel}>
-        <div className={[styles.zeile, marke ? styles[marke] : ''].filter(Boolean).join(' ')}>
+        <div
+          data-stelle={k.schluessel}
+          className={[
+            styles.zeile,
+            marke ? styles[marke] : '',
+            blinkt === k.schluessel ? styles.blinkt : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
           {k.kinderZahl > 0 ? (
             <button
               type="button"
@@ -64,9 +89,23 @@ export function Liste({ sicht, onUmklappen, onGruppe, farbe, inhalt, suche }: Pr
             {id === null ? (
               <span className={styles.name}>{name}</span>
             ) : (
-              <button type="button" className={styles.name} onClick={() => onGruppe(id)}>
+              <button
+                type="button"
+                className={styles.name}
+                onClick={() => onGruppe(id, k.schluessel)}
+              >
                 {name}
               </button>
+            )}
+            {obergruppen !== undefined && (
+              <span
+                className={styles.mehrfach}
+                role="img"
+                aria-label={`steht unter ${obergruppen} Obergruppen`}
+                title={`steht unter ${obergruppen} Obergruppen`}
+              >
+                {mehrfachText(obergruppen)}
+              </span>
             )}
             {!k.offen && k.kinderZahl > 0 && (
               <span className={styles.zahl}>{anzahl(k.kinderZahl)}</span>

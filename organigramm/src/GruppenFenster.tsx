@@ -7,10 +7,12 @@ import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import type { Gefunden } from '@ui/ct/personen';
 import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import { PersonBild } from '@ui/bedienung/PersonBild';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ctBasis } from '@ui/ct/basis';
 import { useLaden } from '@ui/ct/useLaden';
 import { gruppenFarbe } from '@shared/organigramm/farbe';
 import type { Knoten, OrgGruppe } from '@shared/organigramm/gruppen';
+import type { Sperre, Stelle } from '@shared/organigramm/stellen';
 import {
   anlegbareTypenAus,
   darfStruktur,
@@ -73,7 +75,26 @@ interface Props {
    * darf, leitet oder ist Gruppen-Admin und sieht damit ohnehin alles.
    */
   personenStufe?: PersonenStufe;
+  /** „Auch unter …“ (O10-2) – siehe `AuchUnter`. */
+  auchUnter?: AuchUnter;
 }
+
+/**
+ * Die anderen Stellen dieser Gruppe im Organigramm (O10-2): Sie hängt unter mehreren Obergruppen. Ohne Angabe – nur eine
+ * Obergruppe oder nichts mehr zu zeigen – gibt es den Abschnitt nicht.
+ */
+export interface AuchUnter {
+  /** „Auch unter“ (aus dem Baum geöffnet, die eigene Stelle fehlt) oder „Steht im Organigramm unter“ (alle). */
+  titel: string;
+  stellen: (Stelle & { sperre: Sperre })[];
+  /** Fenster zu und zur Stelle springen. */
+  onDorthin: (pfad: string) => void;
+}
+
+const SPERRE_TEXT: Record<Exclude<Sperre, null>, string> = {
+  suche: 'während der Suche nicht',
+  bereich: 'außerhalb des gewählten Bereichs',
+};
 
 /** Was das Fenster gerade zeigt: die Gruppe – oder einen Schritt, der die Struktur ändert (O5). */
 type Modus =
@@ -109,6 +130,7 @@ export function GruppenFenster({
   onStruktur,
   onMitgliederNeu,
   personenStufe = 'alle',
+  auchUnter,
 }: Props) {
   const g = knoten.gruppe;
   const stand = mitglieder?.je.get(g.id);
@@ -607,6 +629,29 @@ export function GruppenFenster({
         <p className={styles.fehler} role="alert">
           {fehler}
         </p>
+      )}
+
+      {auchUnter && auchUnter.stellen.length > 0 && (
+        <section className={styles.abschnitt} aria-label={auchUnter.titel}>
+          <h3>{auchUnter.titel}</h3>
+          <ul className={styles.stellen}>
+            {auchUnter.stellen.map((s) => (
+              <li key={s.pfad}>
+                <span className={styles.weg}>{s.weg.join(' › ')}</span>
+                {s.sperre === null ? (
+                  <TextKnopf
+                    ariaLabel={`Dorthin: ${s.weg.join(' › ')}`}
+                    onClick={() => auchUnter.onDorthin(s.pfad)}
+                  >
+                    Dorthin
+                  </TextKnopf>
+                ) : (
+                  <span className={styles.leise}>{SPERRE_TEXT[s.sperre]}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {(obergruppen.length > 0 || knoten.kinder.length > 0 || darf) && (

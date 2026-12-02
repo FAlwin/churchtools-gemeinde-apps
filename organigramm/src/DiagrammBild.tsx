@@ -12,6 +12,8 @@ import {
   fett,
   KACHEL,
   KACHEL_LINKS,
+  MEHRFACH_RAND,
+  mehrfachText,
   NAME_NACH_KACHEL,
   ZEILEN_EINZUG,
   type KastenZeile,
@@ -30,6 +32,10 @@ interface Props {
   farbe: (k: SichtKnoten) => string | null;
   /** Bei einer Suche (O10-1): Treffer oder nur Weg – ohne Angabe keine Markierung. Die Gemeinde bleibt unmarkiert. */
   marke?: (k: SichtKnoten) => 'treffer' | 'weg';
+  /** Gruppe → Zahl der Obergruppen (nur ab 2, O10-2): „2×“ hinter dem Namen – nur am Bildschirm, nicht auf Papier. */
+  mehrfach?: ReadonlyMap<number, number>;
+  /** Der Pfad, zu dem gerade gesprungen wurde (O10-2): blinkt kurz auf. */
+  blinkt?: string | null;
   /** Was unter dem Namen steht (O7b-6) – ohne Angabe nur der Name. */
   zeilen?: (k: SichtKnoten) => KastenZeile[];
   /**
@@ -58,6 +64,8 @@ export function DiagrammBild({
   kuerzen,
   farbe,
   marke,
+  mehrfach,
+  blinkt,
   zeilen,
   knoten,
   schalter,
@@ -85,7 +93,10 @@ export function DiagrammBild({
         const klick = k.id === null || !knoten ? null : knoten(lage);
         const darunter = zeilen?.(k) ?? [];
         const kachel = farbe(k);
-        const markiert = marke && k.id !== null ? ' ' + styles[marke(k)] : '';
+        const markiert =
+          (marke && k.id !== null ? ' ' + styles[marke(k)] : '') +
+          (blinkt === k.schluessel ? ' ' + styles.blinkt : '');
+        const obergruppen = k.id === null ? undefined : mehrfach?.get(k.id);
         return (
           <g
             key={k.schluessel}
@@ -122,6 +133,12 @@ export function DiagrammBild({
             >
               {kuerzen(k, breite)}
             </text>
+            {obergruppen !== undefined && (
+              <text className={styles.mehrfach} x={x + breite - MEHRFACH_RAND} y={y + HOEHE / 2}>
+                <title>{`steht unter ${obergruppen} Obergruppen`}</title>
+                {mehrfachText(obergruppen)}
+              </text>
+            )}
             {darunter.length > 0 && (
               <line
                 className={styles.trenn}

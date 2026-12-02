@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import { PersonBild } from '@ui/bedienung/PersonBild';
 import { Icon } from '@ui/icons/icons';
@@ -32,6 +32,8 @@ import { nurLeitungAus, personenInhalt, type RollenFilter } from './kastenPerson
 import { stufeBand } from './stufeTexte';
 import { Liste } from './Liste';
 import { Diagramm } from './Diagramm';
+import type { Ziel } from './useSprung';
+import { mehrfachText } from './messung';
 import styles from './Organigramm.module.scss';
 
 const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`;
@@ -78,7 +80,12 @@ interface Props {
   onAlleAuf: () => void;
   onAlleZu: () => void;
   onNachladen: () => void;
-  onGruppe: (id: number) => void;
+  /** `schluessel` ist der Pfad der Stelle, aus der die Gruppe geöffnet wird – das Fenster nennt danach „Auch unter“ (O10-2). */
+  onGruppe: (id: number, schluessel: string) => void;
+  /** Gruppe → Zahl der Obergruppen (nur ab 2, O10-2): in Liste und Diagramm ein leises „2×“ hinter dem Namen. */
+  mehrfach: ReadonlyMap<number, number>;
+  /** Ein Sprung „Dorthin“ (O10-2): die Stelle in den Blick bringen und kurz aufblinken lassen; `null` = keiner. */
+  ziel: Ziel | null;
   /** Handy-Breite? Dann ist die Werkzeugzeile zweizeilig, Menü und Ansichtswahl kommen als Blatt von unten. */
   handy: boolean;
   /** „Präsentieren“ (Seitenkopf-Knopf von früher, E13: bleibt sichtbar) – bis die Mitglieder geladen sind gesperrt. */
@@ -120,6 +127,8 @@ export function Organigramm({
   onAlleZu,
   onNachladen,
   onGruppe,
+  mehrfach,
+  ziel,
   handy,
   onPraesentieren,
   praesentierenGesperrt,
@@ -147,6 +156,18 @@ export function Organigramm({
     const namen = suche?.personen.get(pfad);
     return namen?.length ? `Gefunden: ${namen.join(', ')}` : null;
   };
+  // „Dorthin“ (O10-2) in Liste und Karten: die Stelle in die Mitte scrollen. Im Diagramm rückt `Diagramm` den Blick.
+  const seite = useRef<HTMLDivElement>(null);
+  const zielNr = ziel?.nr;
+  const zielPfad = ziel?.schluessel;
+  useEffect(() => {
+    if (zielNr === undefined || zielPfad === undefined) return;
+    if (ansicht !== 'liste' && ansicht !== 'karten') return;
+    const stelle = seite.current?.querySelector(`[data-stelle="${zielPfad}"]`);
+    // jsdom kennt `scrollIntoView` nicht; im Browser liefert es ein Promise – darum ein Rumpf mit `{ }`.
+    stelle?.scrollIntoView?.({ block: 'center' });
+  }, [zielNr, zielPfad, ansicht]);
+  const blinkt = (pfad: string) => (ziel?.schluessel === pfad ? styles.blinkt : undefined);
   const bereichName = spitze === null ? null : (knotenAmPfad(baum, spitze)?.gruppe.name ?? null);
 
   const fuerAlleText = [
@@ -201,12 +222,26 @@ export function Organigramm({
     <li key={`${k.gruppe.id}-${ebene}`}>
       <button
         type="button"
-        className={[styles.zeile, markierung(pfad)].filter(Boolean).join(' ')}
-        onClick={() => onGruppe(k.gruppe.id)}
+        data-stelle={pfad}
+        className={[styles.zeile, markierung(pfad), blinkt(pfad)].filter(Boolean).join(' ')}
+        onClick={() => onGruppe(k.gruppe.id, pfad)}
       >
         <GruppenKachel name={k.gruppe.name} farbe={gruppenFarbe(k.gruppe, start.typFarben)} />
         <span className={styles.text}>
-          <b>{k.gruppe.name}</b>
+          <b>
+            {k.gruppe.name}
+            {/* Wie in Liste und Diagramm (O10-2): Die Gruppe steht unter mehreren Obergruppen. */}
+            {mehrfach.has(k.gruppe.id) && (
+              <span
+                className={styles.mehrfach}
+                role="img"
+                aria-label={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
+                title={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
+              >
+                {mehrfachText(mehrfach.get(k.gruppe.id) ?? 0)}
+              </span>
+            )}
+          </b>
           <span className={styles.meta}>{meta(k)}</span>
           {gefundenText(pfad) && <span className={styles.gefunden}>{gefundenText(pfad)}</span>}
         </span>
@@ -305,7 +340,7 @@ export function Organigramm({
   ];
 
   return (
-    <div className={styles.seite}>
+    <div ref={seite} className={styles.seite}>
       <Werkzeugzeile
         handy={handy}
         links={
@@ -392,6 +427,8 @@ export function Organigramm({
           onGruppe={onGruppe}
           farbe={farbe}
           inhalt={inhalt}
+          mehrfach={mehrfach}
+          blinkt={ziel?.schluessel ?? null}
         />
       )}
 
@@ -404,6 +441,8 @@ export function Organigramm({
           onGruppe={onGruppe}
           farbe={farbe}
           personen={{ wahl: personen, inhalt }}
+          mehrfach={mehrfach}
+          ziel={ziel}
         />
       )}
 
@@ -419,8 +458,11 @@ export function Organigramm({
               <section key={b.gruppe.id} className={styles.karte} aria-label={b.gruppe.name}>
                 <button
                   type="button"
-                  className={[styles.kopf, markierung(bPfad)].filter(Boolean).join(' ')}
-                  onClick={() => onGruppe(b.gruppe.id)}
+                  data-stelle={bPfad}
+                  className={[styles.kopf, markierung(bPfad), blinkt(bPfad)]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => onGruppe(b.gruppe.id, bPfad)}
                 >
                   <GruppenKachel
                     name={b.gruppe.name}

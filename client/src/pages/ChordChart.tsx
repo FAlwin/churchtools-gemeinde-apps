@@ -54,6 +54,7 @@ import { useSeitenSchluessel } from '../hooks/useSeitenSchluessel';
 import { liedPdfBauen } from '../utils/liedPdf';
 import { EditSongSheet } from '../components/EditSongSheet';
 import { OriginalNotenblatt } from '../components/OriginalNotenblatt';
+import { blattSignatur } from '../utils/blattSignatur';
 import { AblaufFenster } from '../components/AblaufFenster';
 import { versionText } from '../utils/songVersions';
 import { useArrangementDateien } from '../hooks/useArrangementDateien';
@@ -125,14 +126,9 @@ export function ChordChart({
 
   // Versions- und Arrangement-Umzug der lokalen Schlüssel – vor dem Zeichnen (`useLokaleUmzuege`).
   useLokaleUmzuege(songsAusAblauf, songs, reloadSettings);
-  // Signatur über den INHALT aller Versionen → der Strom wird neu erzeugt, sobald sich ein Lied-Text
-  // ändert (z. B. nach dem Bearbeiten/Anlegen einer Version), nicht nur bei geänderter Lied-Liste.
-  const songsSig = songs
-    .map(
-      (s) =>
-        `${s.id}:${s.chordpro?.length ?? 0}:${s.versions.map((v) => v.key + v.text.length).join('|')}`,
-    )
-    .join(',');
+  // Signatur über alles, was aufs Blatt kommt (Text, Tonarten, Kopfangaben, Versionen) → der Strom wird neu erzeugt,
+  // sobald sich davon etwas ändert. Bis #1240 nur die Textlängen – eine neue Tonart zeichnete das Blatt nicht neu.
+  const songsSig = blattSignatur(songs);
 
   const [drawMode, setDrawMode] = useState(false);
   /**
@@ -539,11 +535,13 @@ export function ChordChart({
   });
   /**
    * Das Original wurde im Editor in eine andere Tonart umgeschrieben (#1235): Das Blatt zeigt sie – sonst hielte eine
-   * frühere persönliche Tonartwahl (`set.key`) die alte fest. Nur, wenn gerade das Original zu sehen ist; eine eigene
-   * Version hat ihre eigene Tonart.
+   * frühere persönliche Tonartwahl (`set.key`) die alte fest. **Die Wahl wird zurückgesetzt, nicht auf die neue
+   * Tonart gestellt** (#1240): Text und Arrangement stehen jetzt beide in ihr, und ohne persönliche Wahl folgt das Blatt
+   * auch einer späteren Änderung der Arrangement-Tonart von selbst. Nur, wenn gerade das Original zu sehen ist; eine
+   * eigene Version hat ihre eigene Tonart.
    */
-  const originalTonart = (key: string) => {
-    if (isOriginal) updateSetting(song.id, { key });
+  const originalTonart = () => {
+    if (isOriginal) updateSetting(song.id, { key: null });
   };
   // Tastatur-Navigation aussetzen, solange Editor oder Zeichenmodus offen sind.
   navBlockedRef.current = showEditor || drawMode;

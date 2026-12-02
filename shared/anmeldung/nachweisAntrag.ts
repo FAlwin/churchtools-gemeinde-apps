@@ -137,12 +137,17 @@ export const antragVorgabe = (gemeinde: string | null): NachweisAntrag => ({
   vorlageId: null,
 });
 
+/** Der Satz für alle, deren Nachweis schon vorliegt (N4: die Mail geht beim Eintragen immer raus). */
+export const NACHWEIS_SCHON_GEZEIGT =
+  'Hast du deinen Nachweis schon einer Vertrauensperson gezeigt, musst du nichts tun.';
+
 /** Was in der Aufforderungs-Mail einer Art mit Antrag steht: der Weg zur Bescheinigung (Alwin, 19.11.2026). */
 export function nachweisMailVorgabe(artName: string, mitAntrag: boolean): string {
   const weg = mitAntrag
     ? `Den Antrag mit deinen Daten findest du in ChurchTools unter „Meine Gruppen“ → „Nachweis: ${artName.trim() || '…'}“ → Bescheinigungen. Zeig den Nachweis danach einer Vertrauensperson.`
     : 'Alles Weitere findest du in ChurchTools unter „Meine Gruppen“. Zeig den Nachweis danach einer Vertrauensperson.';
-  return `Hallo [Vorname],\n\nfür deine Mitarbeit brauchen wir einen Nachweis von dir. ${weg}\n\nDie Einladung zu ChurchTools kommt in einer eigenen Mail.`;
+  // N4 (Alwin 02.12.2026 nach M13): Auch wer schon vorgezeigt hat, bekommt beim Eintragen diese Mail.
+  return `Hallo [Vorname],\n\nfür deine Mitarbeit brauchen wir einen Nachweis von dir. ${weg}\n\n${NACHWEIS_SCHON_GEZEIGT}\n\nDie Einladung zu ChurchTools kommt in einer eigenen Mail.`;
 }
 
 // ── Platzhalter ─────────────────────────────────────────────────────────────────────────────────────────────────

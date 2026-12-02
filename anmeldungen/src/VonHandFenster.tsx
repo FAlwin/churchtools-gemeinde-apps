@@ -4,7 +4,6 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { ApiError } from '@ui/ct/fehler';
 import { Schalter } from '@ui/bedienung/Schalter';
-import { Segment } from '@ui/bedienung/Segment';
 import { FeldEingabe } from '@ui/anmeldeformular/FeldEingabe';
 import { useBedingungen } from '@ui/anmeldeformular/useBedingungen';
 import { useSchritte } from '@ui/anmeldeformular/useSchritte';
@@ -13,7 +12,6 @@ import { leeren } from '@shared/anmeldung/bedingungen';
 import pv from '@ui/anmeldeformular/AnmeldeFormular.module.scss';
 import {
   geburtsdatumAn,
-  mailGueltig,
   nurPersonenPfade,
   pruefeAntworten,
   type Antwort,
@@ -55,10 +53,10 @@ import {
   type Gefunden,
   type NeuePerson,
 } from './vonHand';
+import { PersonWahlFenster } from './PersonWahl';
+import { usePersonWahl } from './usePersonWahl';
 import { gruppenfelderLaden } from './mitglieder';
 import { PlatzWahl } from './PlatzWahl';
-import { PersonenSuche } from '@ui/bedienung/PersonenSuche';
-import { usePersonenSuche } from '@ui/bedienung/usePersonenSuche';
 import { fehlerMeldung } from './zustand';
 import type { Aenderung } from './Rueckgaengig';
 import f from './Formular.module.scss';
@@ -96,22 +94,11 @@ const FARBEN = {
 } as CSSProperties;
 
 type Wahl = { art: 'da'; p: Gefunden } | { art: 'neu'; neu: NeuePerson; trotzdem: boolean };
-type Schritt = 'suchen' | 'neu' | 'doppelt' | 'antworten';
+/** `person`: suchen, neu anlegen oder „Gibt es schon“ (`PersonWahlFenster`); `antworten`: die Fragen. */
+type Schritt = 'person' | 'antworten';
 
 const ganz = (p: { vor: string; nach: string }) => `${p.vor} ${p.nach}`.trim();
 
-/** Name, darunter Geburtstag und E-Mail – in der Suche und bei „Gibt es schon“ gleich. */
-function PersonText({ p }: { p: Gefunden }) {
-  return (
-    <span>
-      <b>{ganz(p)}</b>
-      <small>
-        {[p.geburtstag && `geb. ${tagPunkt(p.geburtstag)}`, p.email].filter(Boolean).join(' · ') ||
-          'ohne Geburtsdatum und E-Mail'}
-      </small>
-    </span>
-  );
-}
 const nameAus = (w: Antwort) => {
   const n = (w ?? {}) as { vor?: string; nach?: string };
   return `${n.vor ?? ''} ${n.nach ?? ''}`.trim();
@@ -170,17 +157,10 @@ export function VonHandFenster({
   /** Bestätigungsmails eingerichtet (A9-1). */
   mitBestaetigung?: boolean;
 }) {
-  const [schritt, setSchritt] = useState<Schritt>('suchen');
-  // Im Fenster gehalten: „‹“ zurück zur Suche zeigt Suchtext und Treffer wieder.
-  const suche = usePersonenSuche();
-  const [neu, setNeu] = useState<NeuePerson>({
-    vor: '',
-    nach: '',
-    geburtstag: null,
-    email: null,
-    zugestimmt: e.wer === 'kinder' ? 'eltern' : 'selbst',
-  });
-  const [gleiche, setGleiche] = useState<Gefunden[]>([]);
+  const [schritt, setSchritt] = useState<Schritt>('person');
+  // Im Fenster gehalten: „‹“ zurück zur Suche zeigt Suchtext, Treffer und die angefangene neue Person wieder.
+  const pw = usePersonWahl(e.wer === 'kinder' ? 'eltern' : 'selbst');
+  const neu = pw.neu;
   const [wahl, setWahl] = useState<Wahl | null>(null);
   const [option, setOption] = useState(() =>
     Math.max(
@@ -313,20 +293,6 @@ export function VonHandFenster({
       ? onZurueckholen(p.personId)
       : waehlen({ art: 'da', p });
 
-  const neuWeiter = () => {
-    if (!neu.vor.trim() || !neu.nach.trim()) return setFehler('Bitte Vor- und Nachname eintragen.');
-    if (mitGeburt && !neu.geburtstag) return setFehler('Bitte das Geburtsdatum eintragen.');
-    if (neu.email?.trim() && !mailGueltig(neu.email))
-      return setFehler('Die E-Mail-Adresse sieht nicht richtig aus.');
-    void laufen(async () => {
-      const da = await gleichNamige(neu.vor, neu.nach);
-      if (da.length) {
-        setGleiche(da);
-        setSchritt('doppelt');
-      } else waehlen({ art: 'neu', neu, trotzdem: false });
-    });
-  };
-
   const setAnmeldung = (fid: string, w: Antwort) =>
     setAntworten((x) => ({ ...x, anmeldung: { ...x.anmeldung, [fid]: w } }));
   const setPerson = (fid: string, w: Antwort) =>
@@ -413,8 +379,9 @@ export function VonHandFenster({
       } catch (x) {
         if (x instanceof GibtEsSchon) {
           // Jemand gleichen Namens ist inzwischen da – oder für mich nicht sichtbar.
-          setGleiche(await gleichNamige(neu.vor, neu.nach).catch(() => []));
-          setSchritt('doppelt');
+          pw.setGleiche(await gleichNamige(neu.vor, neu.nach).catch(() => []));
+          pw.setSchritt('doppelt');
+          setSchritt('person');
           return;
         }
         if (x instanceof PasstNicht)
@@ -441,7 +408,10 @@ export function VonHandFenster({
     if (!seite.erste) {
       seite.zurueck();
       oben.current?.scrollIntoView?.({ block: 'start' });
-    } else setSchritt(wahl?.art === 'neu' ? 'neu' : 'suchen');
+    } else {
+      pw.setSchritt(wahl?.art === 'neu' ? 'neu' : 'suchen');
+      setSchritt('person');
+    }
   };
 
   const fehlerZeile = fehler && (
@@ -450,187 +420,31 @@ export function VonHandFenster({
     </p>
   );
 
-  // ── 1 Suchen ──
-  if (schritt === 'suchen')
+  // ── 1 Wen? Suchen, neu anlegen, „Gibt es schon“ ──
+  if (schritt === 'person')
     return (
-      <Sheet
-        title={dazu ? 'Person zur Anmeldung dazu' : 'Anmeldung von Hand'}
+      <PersonWahlFenster
+        w={pw}
+        titel={dazu ? 'Person zur Anmeldung dazu' : 'Anmeldung von Hand'}
+        unterTitel={`${dazu ? `Anmeldung von ${dazu.wer} · Nr. ${nr}. ` : ''}Wen meldest du an? Erst in ChurchTools suchen.`}
+        neuUnterTitel="Anmeldung von Hand · wird in ChurchTools angelegt"
+        mitGeburt={mitGeburt}
+        gesperrt={(p) => dabei.has(p.personId)}
+        marke={(p) =>
+          dabei.has(p.personId) ? (
+            <Etikett ton="gruen">schon dabei</Etikett>
+          ) : abgesagt.has(p.personId) ? (
+            <Etikett ton="blau">
+              {onZurueckholen ? 'hat abgesagt – zurückholen' : 'hat abgesagt'}
+            </Etikett>
+          ) : null
+        }
+        onNehmen={nehmen}
+        onNeu={(n, trotzdem) => waehlen({ art: 'neu', neu: n, trotzdem })}
         onClose={onClose}
         zurueck={zurueck}
-        knoepfe={null}
-      >
-        <p className={a.unterTitel}>
-          {dazu ? `Anmeldung von ${dazu.wer} · Nr. ${nr}. ` : ''}Wen meldest du an? Erst in
-          ChurchTools suchen.
-        </p>
-        <PersonenSuche
-          klassen={{
-            form: a.handSuche,
-            feld: f.eingabe,
-            liste: f.optionen,
-            zeile: f.aktion,
-            leer: a.leise,
-            fehler: f.fehler,
-          }}
-          zustand={suche}
-          autoFocus
-          gesperrt={(p) => dabei.has(p.personId)}
-          onWahl={nehmen}
-          zeile={(p) => (
-            <>
-              <PersonText p={p} />
-              {dabei.has(p.personId) ? (
-                <Etikett ton="gruen">schon dabei</Etikett>
-              ) : (
-                abgesagt.has(p.personId) && (
-                  <Etikett ton="blau">
-                    {onZurueckholen ? 'hat abgesagt – zurückholen' : 'hat abgesagt'}
-                  </Etikett>
-                )
-              )}
-            </>
-          )}
-          danach={(text) => (
-            <li>
-              <button
-                type="button"
-                className={f.aktion}
-                onClick={() => {
-                  const [vor = '', ...rest] = text.trim().split(/\s+/);
-                  setNeu((x) => ({ ...x, vor, nach: rest.join(' ') }));
-                  setFehler(null);
-                  setSchritt('neu');
-                }}
-              >
-                <span>
-                  <b>＋ Nicht dabei – neue Person anlegen</b>
-                </span>
-              </button>
-            </li>
-          )}
-        />
-        {fehlerZeile}
-      </Sheet>
-    );
-
-  // ── 1c Neu anlegen ──
-  if (schritt === 'neu')
-    return (
-      <Sheet
-        title="Neue Person anlegen"
-        onClose={onClose}
-        // Schritte: „‹“ oben einen Schritt zurück, unten „Abbrechen · Weiter“ (Entwurf „Fenster mit Zurück“, 02.11.2026).
-        zurueck={() => setSchritt('suchen')}
         onAbbrechen={onAbbrechen}
-        beschaeftigt={arbeitet}
-        knoepfe={
-          <FensterKnopf disabled={arbeitet} onClick={neuWeiter}>
-            {arbeitet ? 'Einen Moment …' : 'Weiter'}
-          </FensterKnopf>
-        }
-      >
-        <p className={a.unterTitel}>Anmeldung von Hand · wird in ChurchTools angelegt</p>
-        <div className={f.zeile}>
-          <label className={f.feld}>
-            <span>Vorname</span>
-            <input
-              className={f.eingabe}
-              value={neu.vor}
-              autoFocus
-              onChange={(ev) => setNeu({ ...neu, vor: ev.target.value })}
-            />
-          </label>
-          <label className={f.feld}>
-            <span>Nachname</span>
-            <input
-              className={f.eingabe}
-              value={neu.nach}
-              onChange={(ev) => setNeu({ ...neu, nach: ev.target.value })}
-            />
-          </label>
-        </div>
-        <div className={f.zeile}>
-          <label className={f.feld}>
-            <span>Geburtsdatum{mitGeburt ? '' : ' (freiwillig)'}</span>
-            <input
-              type="date"
-              className={f.eingabe}
-              value={neu.geburtstag ?? ''}
-              onChange={(ev) => setNeu({ ...neu, geburtstag: ev.target.value || null })}
-            />
-          </label>
-          <label className={f.feld}>
-            <span>E-Mail (freiwillig)</span>
-            <input
-              type="email"
-              className={f.eingabe}
-              value={neu.email ?? ''}
-              onChange={(ev) => setNeu({ ...neu, email: ev.target.value || null })}
-            />
-          </label>
-        </div>
-        <div className={f.feld}>
-          <span>Dem Datenschutz zugestimmt hat</span>
-          <Segment
-            value={neu.zugestimmt}
-            options={[
-              { value: 'selbst', label: 'die Person selbst' },
-              { value: 'eltern', label: 'ein Elternteil' },
-            ]}
-            onChange={(zugestimmt) => setNeu({ ...neu, zugestimmt })}
-            ariaLabel="Dem Datenschutz zugestimmt hat"
-          />
-          <small className={a.leise}>
-            Wird in ChurchTools mit dem heutigen Tag vermerkt („außerhalb von ChurchTools“).
-          </small>
-        </div>
-        {fehlerZeile}
-      </Sheet>
-    );
-
-  // ── 1b Gibt es schon ──
-  if (schritt === 'doppelt')
-    return (
-      <Sheet
-        title="Neue Person anlegen"
-        onClose={onClose}
-        zurueck={() => setSchritt('neu')}
-        onAbbrechen={onAbbrechen}
-        knoepfe={
-          <>
-            {/* Der sichere Weg ist „Diese nehmen“ – „trotzdem“ legt ein Doppel an, deshalb nur hellblau. */}
-            <FensterKnopf art="hell" onClick={() => waehlen({ art: 'neu', neu, trotzdem: true })}>
-              Trotzdem neu anlegen
-            </FensterKnopf>
-          </>
-        }
-      >
-        <p className={a.hinweisBlau}>
-          <b>In ChurchTools gibt es schon {ganz(neu)}.</b> Ist es dieselbe Person? Dann bitte sie
-          nehmen – sonst entsteht ein Doppel.
-          {gleiche.length === 0 &&
-            ' (ChurchTools kennt den Namen, du kannst die Person aber nicht sehen.)'}
-        </p>
-        <ul className={f.optionen}>
-          {gleiche.map((p) => (
-            <li key={p.personId}>
-              <button
-                type="button"
-                className={f.aktion}
-                disabled={dabei.has(p.personId)}
-                onClick={() => nehmen(p)}
-              >
-                <PersonText p={p} />
-                {dabei.has(p.personId) ? (
-                  <Etikett ton="gruen">schon dabei</Etikett>
-                ) : (
-                  <em className={`${a.nachKnopf} ${a.trefferMarke}`}>Diese nehmen</em>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Sheet>
+      />
     );
 
   // ── 2 Antworten + Platz ──

@@ -1,0 +1,5 @@
+### Neu (Anmeldungen)
+
+- **Person eintragen bei den Nachweisen (N4).** Auf der Seite „Nachweise“ hat jede Art den Knopf „Person eintragen“ – für die Vertrauenspersonen dieser Art und Admins. Im Fenster sucht man die Person in ChurchTools (oder legt sie neu an, wie bei „Anmeldung von Hand“) und wählt dann „Aufforderung schicken“ oder „Einsicht gleich festhalten“ (Datum, Ausstellung, Ergebnis wie im Fenster „Einsicht festhalten“). Steht die Person schon in der Gruppe, steht ihr Stand da und nichts wird doppelt eingetragen.
+- Beide Wege sagen vorher, dass ChurchTools sofort die Aufforderung und die Einladung schickt – ohne Mail lässt sich niemand eintragen (gemessen). Neue Nachweis-Arten haben deshalb im Aufforderungstext den Satz „Hast du deinen Nachweis schon einer Vertrauensperson gezeigt, musst du nichts tun.“ Bestehende Arten behalten ihren Text.
+- Klappt nach dem Eintragen das Festhalten nicht, bleibt die Person in der Gruppe und das Fenster sagt, dass die Einsicht noch auf der Seite festzuhalten ist.

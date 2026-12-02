@@ -328,3 +328,37 @@ der Text aus ChurchTools da – nie eine leere Zelle oder eine weiße Seite.
 - **Historie:** F6c (28.11.2026, Entscheidungsliste E57–E61)
 
 </details>
+
+### TF-ANM-12 · Nachweise: Person eintragen
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz, eine fertig eingerichtete Nachweis-Art, ein Konto, das
+Vertrauensperson dieser Art ist (kein Admin), und zwei Testpersonen mit eigenen Adressen, die noch nicht in der
+Nachweis-Gruppe sind. Echte Mails gehen raus – nur eigene Adressen nehmen.
+
+**Das muss passieren:** Nur Vertrauenspersonen der Art und Admins sehen „Person eintragen“. Beide Wege sagen vor dem
+Speichern, dass ChurchTools sofort mailt; danach steht die Person mit ihrem Stand auf der Seite. Niemand wird doppelt
+eingetragen, niemand wird ausgetragen.
+
+1. Seite **Nachweise**: Im Kopf der Art steht still „Person eintragen“. Als Leitung einer Veranstaltung ohne diese Rolle ist die
+   Art gar nicht zu sehen.
+2. „Person eintragen“ → Name suchen → Person wählen → **Aufforderung schicken**: Der blaue Kasten sagt „ChurchTools schickt …
+   sofort die Mail mit der Aufforderung und eine Einladung …“. Absenden: Meldung auf der Seite, die Person steht mit
+   „angefordert“ in der Liste; im Postfach „Bitte Nachweis vorlegen“ und die Einladung. Kein „Rückgängig“.
+3. Zweite Person → **Einsicht gleich festhalten**: Ausgestellt am und Ergebnis eintragen; der Kasten „Was passiert“ nennt zuerst
+   die Mail, dann „Die Aufgabe „Einsicht nehmen“ wird erledigt. Die nächste „Erneut einsehen“ bekommt den …“. Festhalten:
+   Meldung „Einsicht bei … festgehalten – gültig bis … Die Aufforderung ging trotzdem raus.“; in ChurchTools die drei Felder,
+   „Einsicht nehmen“ erledigt, „Erneut einsehen“ auf Gültig bis; im Postfach Aufforderung und Einladung.
+4. Eine der beiden noch einmal suchen: Der Treffer trägt „schon in der Gruppe“, ein Klick zeigt den Stand – nichts wird eingetragen.
+5. „Nicht dabei – neue Person anlegen“: ohne E-Mail hält „Weiter“ an („Bitte die E-Mail-Adresse eintragen.“).
+6. Person ohne E-Mail-Adresse in ChurchTools wählen: roter Hinweis vor dem Absenden.
+7. Neue Arten: der Vorgabetext der Aufforderung enthält „Hast du deinen Nachweis schon einer Vertrauensperson gezeigt, musst
+   du nichts tun.“ Bestehende Arten behalten ihren Text.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/nachweisPersonEintragen.ts`, `anmeldungen/src/PersonEintragenFenster.tsx`, `anmeldungen/src/PersonWahl.tsx`, `anmeldungen/src/usePersonWahl.ts`, `anmeldungen/src/VonHandFenster.tsx`, `anmeldungen/src/EinsichtFenster.tsx`, `anmeldungen/src/NachweisSeite.tsx`, `anmeldungen/src/vonHand.ts`, `shared/anmeldung/nachweisAntrag.ts`
+- **Automatisiert:** ja – `nachweisPersonEintragen.test.ts` (Eintragen über `eintragPort`, neue Person, Fehlerzweige schon drin/403/404/429/5xx mit Nachsehen/Unklar, Nachlesen, Einsicht mit Aufgabe, nie austragen), `PersonEintragenFenster.test.tsx` (Knopf, Mail-Satz vorher, beide Wege, schon drin, Einsicht fehlt), `nachweisAntrag.test.ts` (Vorgabetext); echter Lauf in der Test-Instanz (beide Wege)
+- **Historie:** N4 (02.12.2026, Messung M13, Entscheidungsliste E63–E68)
+
+</details>

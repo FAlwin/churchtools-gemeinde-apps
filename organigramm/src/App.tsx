@@ -24,6 +24,12 @@ import {
 } from '@shared/organigramm/sichtbereich';
 import { hinweiseAus } from '@shared/organigramm/hinweise';
 import { findbarePersonen, sucheImBaum } from '@shared/organigramm/suche';
+import {
+  andereStellen,
+  mehrfachStellen,
+  sprungSperre,
+  unterSpitze,
+} from '@shared/organigramm/stellen';
 import type { Mitglied } from '@shared/organigramm/mitglieder';
 import { rollenZurWahl, type PersonenWahl } from '@shared/organigramm/personen';
 import { ladeStart, type Start } from './start';
@@ -36,6 +42,8 @@ import {
 } from './ladeMitglieder';
 import { ladeEinsaetze, type EinsaetzeStand } from './ladeEinsaetze';
 import { Organigramm } from './Organigramm';
+import { SprungZurueck } from './SprungZurueck';
+import { useSprung } from './useSprung';
 import { GruppenFenster } from './GruppenFenster';
 import { Personen } from './Personen';
 import { PersonFenster } from './PersonFenster';
@@ -111,6 +119,8 @@ export function App() {
   const [offenePerson, setOffenePerson] = useState<number | null>(null);
   /** Die Fenster davor, für „‹“ (02.11.2026, siehe `ausFensterGruppe`). */
   const [verlauf, setVerlauf] = useState<OffenesFenster[]>([]);
+  /** Die Stelle im Baum (Pfad), aus der das Gruppenfenster geöffnet wurde (O10-2) – `null`, wenn nicht aus dem Baum. */
+  const [herkunft, setHerkunft] = useState<string | null>(null);
   // Was das Organigramm für alle zeigt (O7b-7) – von Gruppen-Admins eingestellt, im Speicher der Erweiterung.
   const [zentral, setZentral] = useState<ZentralStand>({ art: 'laedt' });
   const [einstellungenOffen, setEinstellungenOffen] = useState(false);
@@ -289,6 +299,9 @@ export function App() {
     () => (start ? bereicheSortiert(baumOhneTypen(start.baum, typenAus, gruppenAus)) : []),
     [start, typenAus, gruppenAus],
   );
+  // Gruppen unter mehreren Obergruppen (O10-2): das Zeichen „2×“ in Liste und Diagrammen. Gerechnet am gezeigten Baum (ohne
+  // Ausgeblendetes), nicht am gefilterten der Suche.
+  const mehrfach = useMemo(() => mehrfachStellen(sichtBaum), [sichtBaum]);
   // Eine Spitze, die es nicht mehr gibt (für alle ausgeblendet, Änderung in ChurchTools), wird vergessen – sonst spränge
   // die Ansicht zurück, sobald die Gruppe wieder auftaucht. Das geschieht noch beim Zeichnen, nicht in einem Effekt
   // danach: Ein zweiter Klick (damals Doppelklick auf ein Typ-Schildchen) kam sonst vor dem Effekt, und die Spitze blieb
@@ -469,6 +482,14 @@ export function App() {
     window.location.hash = id === 'organigramm' ? '' : id;
     setHash(window.location.hash);
   };
+  // „Dorthin“ und „zurück“ (O10-2). Während der Suche gilt die Auswahl der Suche – dort springt man nicht (`sprungSperre`).
+  const sprung = useSprung({
+    offen,
+    aufklappen: setOffenWahl,
+    zumOrganigramm: () => {
+      if (ansicht !== 'organigramm') wechseln('organigramm');
+    },
+  });
   const fertig = zustand.art === 'fertig';
   const bereiche =
     fertig && zeigtReiter
@@ -505,26 +526,57 @@ export function App() {
       : offenePerson !== null
         ? { art: 'person', id: offenePerson }
         : null;
-  const gruppeOeffnen = (id: number) => {
+  /** Aus der Seite heraus; `pfad` = die Stelle im Baum, aus der geöffnet wird (Liste, Diagramm, Karten – sonst `null`). */
+  const gruppeOeffnen = (id: number, pfad: string | null = null) => {
     setVerlauf([]);
+    setHerkunft(pfad);
     zeigen({ art: 'gruppe', id });
   };
   const personOeffnen = (id: number) => {
     setVerlauf([]);
+    setHerkunft(null);
     zeigen({ art: 'person', id });
   };
   /** Aus einem offenen Fenster heraus: Das jetzige kommt in den Verlauf. */
   const ausFensterGruppe = (id: number) => {
     if (jetzt) setVerlauf((v) => [...v, jetzt]);
+    setHerkunft(null);
     zeigen({ art: 'gruppe', id });
   };
   const fensterZurueck =
     verlauf.length > 0
       ? () => {
+          setHerkunft(null);
           zeigen(verlauf[verlauf.length - 1]);
           setVerlauf(verlauf.slice(0, -1));
         }
       : undefined;
+  // „Auch unter …“ im Gruppenfenster (O10-2): die anderen Obergruppen der Gruppe. Aus dem Baum geöffnet fehlt die eigene
+  // Stelle; sonst stehen alle da.
+  const stellen = offeneGruppe === null ? [] : andereStellen(sichtBaum, offeneGruppe, herkunft);
+  const auchUnter = stellen.length
+    ? {
+        titel: herkunft === null ? 'Steht im Organigramm unter' : 'Auch unter',
+        stellen: stellen.map((s) => ({
+          ...s,
+          sperre: sprungSperre(s.pfad, spitze, suche !== null),
+        })),
+        onDorthin: (pfad: string) => {
+          const von = herkunft;
+          zeigen(null);
+          sprung.springen(pfad, von);
+        },
+      }
+    : undefined;
+  // „zurück“ gibt es nur, solange die Ausgangsstelle noch erreichbar ist (nicht in der Suche, nicht außerhalb von „Bereich“).
+  const zurueckZiel = sprung.zurueck;
+  const zurueckDa =
+    ansicht === 'organigramm' &&
+    jetzt === null &&
+    zurueckZiel !== null &&
+    suche === null &&
+    unterSpitze(zurueckZiel, spitze) &&
+    knotenAmPfad(sichtBaum, zurueckZiel) !== null;
   // Den Verlauf muss das X nicht leeren: Ein neues Fenster aus der Seite fängt ohnehin neu an.
   const fensterZu = () => zeigen(null);
 
@@ -605,7 +657,9 @@ export function App() {
           onAlleAuf={() => klappen(alleAuf(zeigtBaum, spitze, offenZeigen))}
           onAlleZu={() => klappen(alleZu(zeigtBaum, spitze, offenZeigen))}
           onNachladen={nachladen}
-          onGruppe={gruppeOeffnen}
+          onGruppe={(id, pfad) => gruppeOeffnen(id, pfad)}
+          mehrfach={mehrfach}
+          ziel={sprung.ziel}
           handy={handy}
           onPraesentieren={praesentieren}
           praesentierenGesperrt={!mitglieder}
@@ -613,6 +667,7 @@ export function App() {
           onGliederung={admin ? () => wechseln('gliederung') : undefined}
         />
       )}
+      {zurueckDa && <SprungZurueck onZurueck={sprung.zurueckSpringen} onWeg={sprung.zurueckAus} />}
       {start && ansicht === 'personen' && (
         <Personen
           start={start}
@@ -630,7 +685,7 @@ export function App() {
           hinweise={hinweise}
           mitglieder={mitglieder}
           einsaetze={einsaetze}
-          onGruppe={gruppeOeffnen}
+          onGruppe={(id) => gruppeOeffnen(id)}
           onPerson={personOeffnen}
           onEinsaetzeNachladen={einsaetzeLaden}
         />
@@ -678,6 +733,7 @@ export function App() {
           onStruktur={strukturNeu}
           onMitgliederNeu={() => mitgliederNeu(offenerKnoten.gruppe.id)}
           personenStufe={grenze(offenerKnoten.gruppe.id)}
+          auchUnter={auchUnter}
         />
       )}
       {start && offenePersonImBereich && (

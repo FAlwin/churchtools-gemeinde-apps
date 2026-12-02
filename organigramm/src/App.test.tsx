@@ -2189,6 +2189,226 @@ describe('O10-1: Suche im Organigramm', () => {
   });
 });
 
+describe('O10-2: „Auch unter …“', () => {
+  // Stream (12) hängt unter Technik (7, unter Gottesdienst 10) UND unter Café (47): zwei direkte Obergruppen. Wie der
+  // Baum entsteht, bestimmt `baumAus` – nicht ein handgeschriebener Baum.
+  const ELTERN_ZWEI = elternAus([
+    { groupId: 10, children: [7] },
+    { groupId: 7, children: [12] },
+    { groupId: 47, children: [12] },
+  ]);
+  const zwei = () =>
+    laden.mockResolvedValue(start({ baum: baumAus(GRUPPEN, ELTERN_ZWEI), eltern: ELTERN_ZWEI }));
+  const ZEICHEN = { name: 'steht unter 2 Obergruppen' };
+  /** Die Zeile „Stream“ unter Café (in der Liste sichtbar, ohne etwas aufzuklappen). */
+  const streamKlicken = async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(screen.getByRole('button', { name: 'Stream' }));
+    return within(screen.getByRole('dialog', { name: 'Stream' }));
+  };
+  const auchUnter = (d: ReturnType<typeof within>) =>
+    d.queryByRole('region', { name: 'Auch unter' });
+  const zeileVon = (name: string, nr = 0) =>
+    screen.getAllByRole('button', { name })[nr].closest('[data-stelle]') as HTMLElement;
+
+  afterEach(() => vi.useRealTimers());
+
+  it('Liste: „2×“ hinter jeder Stelle der Gruppe – an keiner anderen', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    // Unter Café steht Stream sofort; unter Technik erst nach dem Aufklappen – dann an BEIDEN Stellen.
+    expect(screen.getAllByRole('img', ZEICHEN)).toHaveLength(1);
+    expect(screen.getByRole('img', ZEICHEN).textContent).toBe('2×');
+    fireEvent.click(screen.getByRole('button', { name: 'Technik aufklappen' }));
+    expect(screen.getAllByRole('img', ZEICHEN)).toHaveLength(2);
+    // Gottesdienst, Technik und Café haben nur eine (oder keine) Obergruppe – kein Zeichen.
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+  });
+
+  it('Diagramm: das Zeichen steht im Bild; PDF und Präsentation zeigen es nicht', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"oben"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    mehrKlick('Alle aufklappen');
+    const bild = within(screen.getByRole('group', { name: 'Organigramm' }));
+    expect(bild.getAllByText('2×')).toHaveLength(2);
+    expect(bild.getAllByText('steht unter 2 Obergruppen')).toHaveLength(2);
+    mehrKlick('PDF / Drucken');
+    expect(
+      within(screen.getByRole('dialog', { name: 'Organigramm als PDF' })).queryByText('2×'),
+    ).toBeNull();
+  });
+
+  it('Gegenprobe: ohne zweite Obergruppe – oder wenn sie ausgeblendet ist – kein Zeichen', async () => {
+    render(<App />);
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    expect(screen.queryAllByRole('img', ZEICHEN)).toHaveLength(0);
+  });
+
+  it('nur indirekt doppelt (die Obergruppe hat zwei Eltern): kein Zeichen, kein „Auch unter“', async () => {
+    // Technik (7) steht unter Gottesdienst (10) und Café (47); Stream (12) hängt nur unter Technik.
+    const eltern = elternAus([
+      { groupId: 10, children: [7] },
+      { groupId: 47, children: [7] },
+      { groupId: 7, children: [12] },
+    ]);
+    laden.mockResolvedValue(start({ baum: baumAus(GRUPPEN, eltern), eltern }));
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    mehrKlick('Alle aufklappen');
+    // Stream steht zweimal im Baum – aber nur unter EINER Obergruppe. Technik selbst hat zwei.
+    expect(screen.getAllByRole('button', { name: 'Stream' })).toHaveLength(2);
+    expect(screen.getAllByRole('img', ZEICHEN)).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stream' })[0]);
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    expect(auchUnter(d)).toBeNull();
+    expect(d.queryByRole('button', { name: /^Dorthin/ })).toBeNull();
+  });
+
+  it('das Fenster aus dem Baum nennt nur die ANDEREN Obergruppen, mit Weg von oben', async () => {
+    const d = await streamKlicken();
+    const abschnitt = within(auchUnter(d));
+    expect(abschnitt.getByText('Gottesdienst › Technik')).toBeTruthy();
+    // Café ist die Stelle, von der aus geöffnet wurde.
+    expect(abschnitt.queryByText('Café')).toBeNull();
+    expect(abschnitt.getAllByRole('button', { name: /^Dorthin/ })).toHaveLength(1);
+  });
+
+  it('Fenster nicht aus dem Baum (Weg über die Untergruppe im Fenster): „Steht im Organigramm unter“ mit allen Stellen', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(screen.getByRole('button', { name: 'Technik' }));
+    const technik = within(screen.getByRole('dialog', { name: 'Technik' }));
+    fireEvent.click(technik.getByRole('button', { name: 'Stream' }));
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    expect(auchUnter(d)).toBeNull();
+    const alle = within(d.getByRole('region', { name: 'Steht im Organigramm unter' }));
+    expect(alle.getByText('Gottesdienst › Technik')).toBeTruthy();
+    expect(alle.getByText('Café')).toBeTruthy();
+    // Von hier gibt es kein „zurück“ – es ist keine Stelle im Baum, zu der man zurückkönnte.
+    fireEvent.click(alle.getByRole('button', { name: 'Dorthin: Café' }));
+    expect(screen.queryByRole('button', { name: 'zurück' })).toBeNull();
+  });
+
+  it('„Dorthin“: Fenster zu, Vorfahren aufgeklappt, die Stelle blinkt kurz; „zurück“ führt zur Ausgangsstelle', async () => {
+    const d = await streamKlicken();
+    expect(screen.getByRole('button', { name: 'Technik aufklappen' })).toBeTruthy();
+    vi.useFakeTimers();
+    fireEvent.click(d.getByRole('button', { name: /^Dorthin/ }));
+    expect(screen.queryByRole('dialog', { name: 'Stream' })).toBeNull();
+    // Technik ist aufgeklappt, die Stelle darunter steht da und blinkt.
+    expect(screen.getByRole('button', { name: 'Technik zuklappen' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Stream' })).toHaveLength(2);
+    expect(zeileVon('Stream', 0).className).toMatch(/blinkt/);
+    expect(zeileVon('Stream', 1).className).not.toMatch(/blinkt/);
+    // „zurück“ führt zur Stelle unter Café.
+    fireEvent.click(screen.getByRole('button', { name: 'zurück' }));
+    expect(zeileVon('Stream', 1).className).toMatch(/blinkt/);
+    expect(zeileVon('Stream', 0).className).not.toMatch(/blinkt/);
+    expect(screen.queryByRole('button', { name: 'zurück' })).toBeNull();
+    // Das Blinken endet von selbst (Fake-Timer – ein echter Timer ließe den Test ohne die Zeitgrenze grün).
+    expect(zeileVon('Stream', 1).className).toMatch(/blinkt/);
+    act(() => {
+      vi.advanceTimersByTime(2100);
+    });
+    expect(zeileVon('Stream', 1).className).not.toMatch(/blinkt/);
+  });
+
+  it('Aufgeklapptes bleibt: was vorher offen war, bleibt es nach dem Sprung', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    // Café (47) hat Stream als Kind; Gottesdienst ist offen, Technik zu. Erst etwas anderes aufklappen: Stream hat nichts.
+    fireEvent.click(screen.getByRole('button', { name: 'Stream' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Stream' })).getByRole('button', {
+        name: /^Dorthin/,
+      }),
+    );
+    // Die Bereiche (vorher von selbst offen) stehen weiter offen.
+    expect(screen.getByRole('button', { name: 'Gottesdienst zuklappen' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Café' })).toBeTruthy();
+  });
+
+  it('„zurück“ nimmt das ✕ weg – und Esc', async () => {
+    const d = await streamKlicken();
+    fireEvent.click(d.getByRole('button', { name: /^Dorthin/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück-Knopf ausblenden' }));
+    expect(screen.queryByRole('button', { name: 'zurück' })).toBeNull();
+    // Ein neuer Sprung bringt ihn wieder – und Esc blendet ihn aus.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stream' })[1]);
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Stream' })).getByRole('button', {
+        name: /^Dorthin/,
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'zurück' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'zurück' })).toBeNull();
+  });
+
+  it('während einer Suche: die Stelle wird genannt, aber ohne „Dorthin“', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(screen.getByRole('button', { name: 'Gruppe oder Person suchen' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'stream' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stream' })[0]);
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    const abschnitt = within(auchUnter(d));
+    expect(abschnitt.getByText('während der Suche nicht')).toBeTruthy();
+    expect(abschnitt.queryByRole('button', { name: /^Dorthin/ })).toBeNull();
+  });
+
+  it('außerhalb von „Bereich“: genannt, mit Zusatz, ohne „Dorthin“ – innerhalb geht es', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    waehleSpitze('Bereich', 'Café');
+    fireEvent.click(screen.getByRole('button', { name: 'Stream' }));
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    const abschnitt = within(auchUnter(d));
+    expect(abschnitt.getByText('Gottesdienst › Technik')).toBeTruthy();
+    expect(abschnitt.getByText('außerhalb des gewählten Bereichs')).toBeTruthy();
+    expect(abschnitt.queryByRole('button', { name: /^Dorthin/ })).toBeNull();
+  });
+
+  it('Diagramm: „Dorthin“ klappt auf und blinkt; „zurück“ springt zurück', async () => {
+    zwei();
+    localStorage.setItem('organigramm-ansicht', '"oben"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    const bild = () => within(screen.getByRole('group', { name: 'Organigramm' }));
+    fireEvent.click(bild().getByRole('button', { name: 'Stream' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Stream' })).getByRole('button', {
+        name: /^Dorthin/,
+      }),
+    );
+    // Technik ist aufgeklappt: Stream steht jetzt zweimal im Bild, die Stelle unter Technik blinkt.
+    const streams = bild().getAllByRole('button', { name: 'Stream' });
+    expect(streams).toHaveLength(2);
+    expect(streams.filter((g) => /blinkt/.test(g.getAttribute('class') ?? ''))).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'zurück' }));
+    const danach = bild().getAllByRole('button', { name: 'Stream' });
+    expect(danach.filter((g) => /blinkt/.test(g.getAttribute('class') ?? ''))).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'zurück' })).toBeNull();
+  });
+});
+
 describe('O7b-4: Organigramm als PDF', () => {
   it('„PDF / Drucken“ im „⋯“-Menü öffnet das Fenster mit Ansicht und Spitze des Reiters', async () => {
     localStorage.setItem('organigramm-ansicht', '"links"');

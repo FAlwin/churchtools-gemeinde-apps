@@ -248,3 +248,29 @@
 .schonDabei {
   margin-left: auto;
 }
+
+// „Auch unter …“ (O10-2): je andere Obergruppe eine Zeile – der Weg als Text, dahinter „Dorthin“ (oder der Grund, warum nicht).
+.stellen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 2px 0;
+    font-size: 15px;
+  }
+
+  .leise {
+    margin: 0;
+  }
+}
+
+.weg {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

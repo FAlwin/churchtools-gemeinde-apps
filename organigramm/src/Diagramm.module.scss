@@ -191,3 +191,35 @@
 .knoten.weg:not(.spitze) > text:not(.buchstabe) {
   fill: var(--text3);
 }
+
+// „Steht unter 2 Obergruppen“ (O10-2): leises Zeichen rechts im Kästchen, die Breite ist in `messung.ts` mitgerechnet.
+.knoten .mehrfach {
+  fill: var(--text3);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: end;
+}
+
+// Nach „Dorthin“ (O10-2): das Kästchen blinkt kurz. Ohne Bewegung (Systemwunsch) bleibt es nur hervorgehoben.
+.knoten.blinkt rect:first-of-type {
+  fill: var(--blue-soft);
+  stroke: var(--blue);
+  stroke-width: 2;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: blinken 2s ease-out;
+  }
+}
+
+@keyframes blinken {
+  0%,
+  35% {
+    fill: var(--blue-soft);
+    stroke: var(--blue);
+  }
+
+  100% {
+    fill: var(--surface2);
+    stroke: var(--border);
+  }
+}

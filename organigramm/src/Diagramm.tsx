@@ -13,17 +13,19 @@ import type { SuchErgebnis } from '@shared/organigramm/suche';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
-import { anfang, ganz, verschieben, zoomen, type Blick, type Flaeche } from './leinwand';
+import { anfang, ganz, mitte, verschieben, zoomen, type Blick, type Flaeche } from './leinwand';
 import { DiagrammBild } from './DiagrammBild';
 import { messung, useSchrift } from './messung';
 import type { KastenInhalt } from './kastenPersonen';
+import type { Ziel } from './useSprung';
 import styles from './Diagramm.module.scss';
 
 interface Props {
   art: AnordnungsArt;
   sicht: SichtKnoten;
   onUmklappen: (schluessel: string) => void;
-  onGruppe: (id: number) => void;
+  /** `schluessel` ist der Pfad der Stelle im Baum – daran erkennt das Gruppenfenster, wo man herkam (O10-2). */
+  onGruppe: (id: number, schluessel: string) => void;
   /** Welche Gruppen sich anklicken lassen – ohne Angabe alle (Reiter). Die Präsentation öffnet nur Bereiche (O7b-5). */
   klickbar?: (id: number) => boolean;
   /** Füllt die Höhe des Elternteils, statt selbst eine zu wählen (Präsentation). */
@@ -34,6 +36,10 @@ interface Props {
   personen?: { wahl: PersonenWahl; inhalt: (id: number) => KastenInhalt | null };
   /** Bei einer Suche (O10-1): Treffer hervorgehoben, ihr Weg blass – nur durch Farbe, die Kästchen bleiben so groß. */
   suche?: Pick<SuchErgebnis, 'treffer'>;
+  /** Gruppe → Zahl der Obergruppen (nur ab 2, O10-2): „2×“ hinter dem Namen, das Kästchen wird dafür breiter. */
+  mehrfach?: ReadonlyMap<number, number>;
+  /** Ein Sprung „Dorthin“ (O10-2): Der Blick rückt so, dass die Stelle mittig steht; sie blinkt kurz. `null` = keiner. */
+  ziel?: Ziel | null;
 }
 
 /** Erst ab so viel Bewegung ist es Ziehen statt Klicken. */
@@ -56,6 +62,8 @@ export function Diagramm({
   farbe,
   personen,
   suche,
+  mehrfach,
+  ziel,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const knoepfe = useRef<HTMLDivElement>(null);
@@ -65,8 +73,8 @@ export function Diagramm({
 
   const inhalt = personen?.inhalt;
   const { breite, hoehe, kasten, kuerzen } = useMemo(
-    () => messung(schrift, inhalt),
-    [schrift, inhalt],
+    () => messung(schrift, inhalt, mehrfach),
+    [schrift, inhalt, mehrfach],
   );
   const anordnung = useMemo(() => anordnen(art, sicht, breite, hoehe), [art, sicht, breite, hoehe]);
 
@@ -88,6 +96,17 @@ export function Diagramm({
     setBlick(anfang(anordnung, flaeche()));
     setEingepasst(wofuer);
   }, [wofuer, eingepasst, anordnung]);
+
+  // „Dorthin“ (O10-2): zur Stelle springen, Zoom bleibt. Läuft nach dem Einpassen oben (derselbe Durchgang, später), und nur
+  // einmal je Sprung – danach lässt der Blick sich wieder frei verschieben.
+  const zentriert = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ziel || zentriert.current === ziel.nr) return;
+    const lage = anordnung.knoten.find((l) => l.knoten.schluessel === ziel.schluessel);
+    if (!lage) return;
+    zentriert.current = ziel.nr;
+    setBlick((b) => mitte(b, lage, flaeche()));
+  }, [ziel, anordnung]);
 
   // Mausrad zoomt um den Mauszeiger. Nicht über React: dort ist das Ereignis „passiv“, die Seite scrollte mit.
   useEffect(() => {
@@ -204,6 +223,8 @@ export function Diagramm({
             kuerzen={kuerzen}
             farbe={farbe}
             marke={suche && ((k) => (suche.treffer.has(k.schluessel) ? 'treffer' : 'weg'))}
+            mehrfach={mehrfach}
+            blinkt={ziel?.schluessel ?? null}
             zeilen={(k) => kasten(k).zeilen}
             knoten={({ knoten: k, x, y, breite: w, hoehe: h }) =>
               k.id !== null && klickbar && !klickbar(k.id)
@@ -213,9 +234,9 @@ export function Diagramm({
                     tabIndex: 0,
                     'aria-label': k.name,
                     onClick: () => {
-                      if (!bewegt.current && k.id !== null) onGruppe(k.id);
+                      if (!bewegt.current && k.id !== null) onGruppe(k.id, k.schluessel);
                     },
-                    onKeyDown: (e) => taste(e, () => k.id !== null && onGruppe(k.id)),
+                    onKeyDown: (e) => taste(e, () => k.id !== null && onGruppe(k.id, k.schluessel)),
                     onFocus: () => sichtbarMachen(x, y, w, h),
                   }
             }

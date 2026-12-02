@@ -210,3 +210,23 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+// Nach „Dorthin“ (O10-2) in den Karten: die Zeile blinkt kurz. Ohne Bewegung (Systemwunsch) bleibt sie nur hervorgehoben.
+.blinkt {
+  background: var(--blue-soft);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: blinken 2s ease-out;
+  }
+}
+
+@keyframes blinken {
+  0%,
+  35% {
+    background: var(--blue-soft);
+  }
+
+  100% {
+    background: transparent;
+  }
+}

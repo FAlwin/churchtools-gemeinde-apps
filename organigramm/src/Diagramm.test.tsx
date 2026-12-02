@@ -5,7 +5,7 @@ import { anfangsOffen, anordnen, sichtbarerBaum } from '@shared/organigramm/ansi
 import type { Knoten } from '@shared/organigramm/gruppen';
 import { sichtFarbe, TAILWIND_500 } from '@shared/organigramm/farbe';
 import type { PersonenWahl } from '@shared/organigramm/personen';
-import { anfang, ganz } from './leinwand';
+import { anfang, ganz, mitte } from './leinwand';
 import { Diagramm } from './Diagramm';
 import type { KastenInhalt } from './kastenPersonen';
 import { messung, NAME_NACH_KACHEL } from './messung';
@@ -126,9 +126,9 @@ describe('Diagramm (O7b-3)', () => {
   it('Klick und Enter öffnen die Gruppe', () => {
     const { onGruppe } = zeigen();
     fireEvent.click(screen.getByRole('button', { name: 'Predigt' }));
-    expect(onGruppe).toHaveBeenLastCalledWith(8);
+    expect(onGruppe).toHaveBeenLastCalledWith(8, '10/8');
     fireEvent.keyDown(screen.getByRole('button', { name: 'Café' }), { key: 'Enter' });
-    expect(onGruppe).toHaveBeenLastCalledWith(47);
+    expect(onGruppe).toHaveBeenLastCalledWith(47, '47');
   });
 
   it('der Schalter zeigt die Zahl der versteckten Untergruppen, klappt über den Pfad – auch mit der Leertaste', () => {
@@ -191,7 +191,7 @@ describe('Diagramm (O7b-3)', () => {
     fireEvent.pointerMove(kaestchen, { pointerId: 1, clientX: 102, clientY: 101 });
     fireEvent.pointerUp(kaestchen, { pointerId: 1, clientX: 102, clientY: 101 });
     fireEvent.click(kaestchen);
-    expect(onGruppe).toHaveBeenCalledWith(8);
+    expect(onGruppe).toHaveBeenCalledWith(8, '10/8');
   });
 
   it('Mausrad und + vergrößern, − verkleinert, „Ganz zeigen“ passt alles ein', () => {
@@ -396,6 +396,93 @@ describe('Diagramm (O7b-3)', () => {
     expect(k.querySelectorAll('text')[1].textContent).toMatch(/…$/);
     expect(k.querySelector('title')!.textContent).toBe(
       'Ein ausgesprochen langer Gruppenname, der nicht passt',
+    );
+  });
+});
+
+describe('Diagramm: „Dorthin“ und „2×“ (O10-2)', () => {
+  const offen = new Set(['gemeinde', '10', '10/7', '47']);
+  const flaeche = () => ({ ...FLAECHE, unten: 0 });
+  const lageVon = (schluessel: string, s = sicht(offen)) =>
+    anordnen('oben', s, breite, messung({ name: 'Lato, sans-serif', stand: 0 }).hoehe).knoten.find(
+      (l) => l.knoten.schluessel === schluessel,
+    )!;
+
+  it('ein Sprung rückt den Blick so, dass die Stelle mittig steht – der Zoom bleibt', () => {
+    const s = sicht(offen);
+    const { rerender } = render(
+      <Diagramm art="oben" sicht={s} onGruppe={vi.fn()} onUmklappen={vi.fn()} farbe={FARBE} />,
+    );
+    const vorher = blick();
+    rerender(
+      <Diagramm
+        art="oben"
+        sicht={s}
+        onGruppe={vi.fn()}
+        onUmklappen={vi.fn()}
+        farbe={FARBE}
+        ziel={{ schluessel: '10/7/15', nr: 1 }}
+      />,
+    );
+    const anfangsBlick = anfang(
+      anordnen('oben', s, breite, () => 36),
+      flaeche(),
+    );
+    expect(blick()).not.toBe(vorher);
+    // Genau das, was die Rechnung sagt (Erzeuger `mitte`), mit dem Zoom des Anfangs-Blicks.
+    const erwartet = mitte(anfangsBlick, lageVon('10/7/15', s), flaeche());
+    expect(blick()).toBe(alsText(erwartet));
+  });
+
+  it('der Blick rückt nur einmal je Sprung – danach lässt er sich wieder verschieben', () => {
+    const s = sicht(offen);
+    const ziel = { schluessel: '10/7/15', nr: 1 };
+    const props = {
+      art: 'oben' as const,
+      sicht: s,
+      onGruppe: vi.fn(),
+      onUmklappen: vi.fn(),
+      farbe: FARBE,
+    };
+    const { rerender } = render(<Diagramm {...props} ziel={ziel} />);
+    const mittig = blick();
+    fireEvent.pointerDown(screen.getByRole('group', { name: 'Organigramm' }), {
+      clientX: 100,
+      clientY: 100,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(screen.getByRole('group', { name: 'Organigramm' }), {
+      clientX: 160,
+      clientY: 130,
+      pointerId: 1,
+    });
+    const verschoben = blick();
+    expect(verschoben).not.toBe(mittig);
+    // Neu gezeichnet (gleicher Sprung): der Blick bleibt, wo der Mensch ihn hingeschoben hat.
+    rerender(<Diagramm {...props} ziel={{ ...ziel }} />);
+    expect(blick()).toBe(verschoben);
+  });
+
+  it('„2×“ steht hinter dem Namen, ist beschriftet – und das Kästchen ist dafür breiter', () => {
+    const s = sicht(offen);
+    const { container } = render(
+      <Diagramm
+        art="oben"
+        sicht={s}
+        onGruppe={vi.fn()}
+        onUmklappen={vi.fn()}
+        farbe={FARBE}
+        mehrfach={new Map([[15, 2]])}
+      />,
+    );
+    const zeichen = container.querySelectorAll('text');
+    const treffer = [...zeichen].filter((t) => t.textContent?.includes('2×'));
+    expect(treffer).toHaveLength(1);
+    expect(treffer[0].querySelector('title')?.textContent).toBe('steht unter 2 Obergruppen');
+    // Messung und Bild nutzen dieselbe Breite: Mit Zeichen ist „Ton“ breiter als ohne.
+    const mit = messung({ name: 'Lato, sans-serif', stand: 0 }, undefined, new Map([[15, 2]]));
+    expect(mit.breite(lageVon('10/7/15', s).knoten)).toBeGreaterThan(
+      breite(lageVon('10/7/15', s).knoten),
     );
   });
 });

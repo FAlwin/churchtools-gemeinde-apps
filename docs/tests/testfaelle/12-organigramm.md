@@ -925,3 +925,39 @@ ihre Obergruppen; nach ✕ ist alles wie vorher.
 - **Historie:** #1244 (O10-1)
 
 </details>
+
+### TF-ORG-26 · „Auch unter …“: Gruppe unter mehreren Obergruppen
+
+**Das brauchst du:** Die Test-Instanz mit der Erweiterung; eine Gruppe, die unter **zwei** Obergruppen hängt (zum Beispiel
+„Stream“ unter „Technik“ und unter „Gemeinsam werden“; im Demo-Modus `?demo` ist das so) – dazu eine, die nur **eine** Obergruppe hat
+und deren Obergruppe zwei Eltern hat; Rechner und Handy.
+
+**Das muss passieren:** Eine Gruppe unter mehreren Obergruppen ist an jeder Stelle gekennzeichnet; das Gruppenfenster nennt die
+anderen Stellen und führt mit einem Klick dorthin – und wieder zurück.
+
+1. Reiter **Organigramm**, Ansicht **Liste**: Bei der Gruppe steht hinter dem Namen ein leises **„2×“** (Zeiger darüber:
+   „steht unter 2 Obergruppen“), an **jeder** ihrer Stellen. Bei Gruppen mit nur einer Obergruppe steht es nicht – auch nicht bei
+   einer Gruppe, die nur deshalb doppelt steht, weil ihre Obergruppe zwei Eltern hat. Dasselbe in **Von oben, Von links und
+   Mindmap**: Das Kästchen ist breiter, das „2×“ überlappt den Namen nicht. In der **PDF** und der **Präsentation** fehlt es.
+2. Die Gruppe in der Liste anklicken: Im Fenster steht **„Auch unter“** mit dem Weg der **anderen** Obergruppe (zum Beispiel
+   „Gottesdienst › Technik“) – nicht der, von der aus du geklickt hast – und **Dorthin**.
+3. **Dorthin**: Das Fenster schließt, die Obergruppen sind aufgeklappt (was vorher offen war, bleibt offen), die Stelle steht
+   mittig im Blick und **blinkt kurz** (etwa 2 Sekunden). Unten links schwebt ein leiser Knopf **zurück**.
+4. **zurück**: Die Ausgangsstelle kommt in den Blick und blinkt; der Knopf verschwindet. Noch einmal springen und das **✕** am
+   Knopf (oder **Esc**) drücken: Er verschwindet, ohne zu springen. Im Diagramm bleibt dabei der Zoom, wie er war.
+5. Das Fenster **nicht** aus dem Baum öffnen (in einem Fenster die Untergruppe anklicken, oder im Reiter Hinweise): Der Abschnitt
+   heißt **„Steht im Organigramm unter“** und nennt alle Stellen; nach **Dorthin** gibt es kein „zurück“.
+6. **Suche** öffnen und die Gruppe suchen, im Ergebnis anklicken: Die andere Stelle steht mit **„während der Suche nicht“**, ohne
+   Dorthin. Suche schließen, **Bereich** auf die Gruppe einer der Obergruppen stellen, die Gruppe öffnen: Die Stelle der anderen
+   Obergruppe steht mit **„außerhalb des gewählten Bereichs“**, ohne Dorthin.
+7. Am **Handy** (Liste): „2×“ ist lesbar, das Fenster passt, der „zurück“-Knopf schwebt über der Reiterleiste und verdeckt nichts
+   Wichtiges.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/organigramm/stellen.ts`, `organigramm/src/useSprung.ts`, `organigramm/src/SprungZurueck.tsx`, `organigramm/src/App.tsx`, `organigramm/src/GruppenFenster.tsx`, `organigramm/src/Liste.tsx`, `organigramm/src/Diagramm.tsx`, `organigramm/src/DiagrammBild.tsx`, `organigramm/src/messung.ts`, `organigramm/src/leinwand.ts`
+- **Automatisiert:** größtenteils – `stellen.test.ts` (Zahl der direkten Obergruppen, Stellen und Weg, Herkunft, Spitze, Sperre), `leinwand.test.ts` (`mitte`), `messung.test.ts` (Platz für „2×“), `Diagramm.test.tsx` (Blick rückt einmal je Sprung), `App.test.tsx` („O10-2“: Zeichen, Fenster, Dorthin/zurück mit Fake-Timern, Suche, Bereich, Diagramm); Aussehen (Blinken, Handy, Lage des Knopfs) nur am Gerät
+- **Historie:** #1250 (O10-2)
+
+</details>

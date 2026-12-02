@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anfang, ganz, GROESST, KLEINST, verschieben, zoomen } from './leinwand';
+import { anfang, ganz, GROESST, KLEINST, mitte, verschieben, zoomen } from './leinwand';
 
 const F = { breite: 800, hoehe: 600 };
 
@@ -97,5 +97,26 @@ describe('Streifen der Knöpfe unten (O7b-5, Alwin 28.10.2026)', () => {
     };
     expect(anfang(gross, MIT).y).toBeCloseTo(0.5 * 550);
     expect(anfang(gross, F).y).toBeCloseTo(0.5 * 600);
+  });
+});
+
+describe('mitte (O10-2: „Dorthin“)', () => {
+  const kasten = { x: 100, y: 40, breite: 80, hoehe: 36 };
+  it('das Kästchen steht mittig, der Zoom bleibt', () => {
+    const b = mitte({ s: 2, x: -500, y: -90 }, kasten, { breite: 800, hoehe: 600 });
+    expect(b.s).toBe(2);
+    // Mitte des Kästchens (140 / 58) landet in der Mitte der Fläche (400 / 300).
+    expect(140 * b.s + b.x).toBe(400);
+    expect(58 * b.s + b.y).toBe(300);
+  });
+
+  it('der Streifen der Knöpfe unten wird nicht mitgerechnet', () => {
+    const b = mitte({ s: 1, x: 0, y: 0 }, kasten, { breite: 800, hoehe: 600, unten: 100 });
+    expect(58 * b.s + b.y).toBe(250);
+  });
+
+  it('ohne Fläche bleibt der Blick', () => {
+    const vorher = { s: 1.5, x: 7, y: 9 };
+    expect(mitte(vorher, kasten, { breite: 0, hoehe: 0 })).toBe(vorher);
   });
 });

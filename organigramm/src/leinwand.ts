@@ -81,3 +81,20 @@ export function zoomen(b: Blick, faktor: number, px: number, py: number): Blick 
 export function verschieben(b: Blick, dx: number, dy: number): Blick {
   return { ...b, x: b.x + dx, y: b.y + dy };
 }
+
+/**
+ * Zu einem Kästchen springen („Dorthin“, O10-2): Der Zoom bleibt, das Kästchen steht mittig in der Fläche über dem Streifen
+ * der Knöpfe. Ohne Fläche (noch nicht gezeichnet) bleibt der Blick, wie er ist.
+ */
+export function mitte(
+  b: Blick,
+  k: { x: number; y: number; breite: number; hoehe: number },
+  f: Flaeche,
+): Blick {
+  if (leer(f)) return b;
+  return {
+    s: b.s,
+    x: f.breite / 2 - (k.x + k.breite / 2) * b.s,
+    y: nutzbar(f) / 2 - (k.y + k.hoehe / 2) * b.s,
+  };
+}

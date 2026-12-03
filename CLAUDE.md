@@ -982,6 +982,11 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **`dienstplan-v2.3.0` (03.12.2026) = Termin bearbeiten wie in ChurchTools (T3, #1257/#1258/#1265) + Live-Start nur am
+  Termintag (#1259).** Stift „Termin bearbeiten“: Titel/Zeit/Kalender über den Kalendereintrag (Teilen wie Protokolle K2b-2,
+  gemeinsamer Baustein `shared/ct/terminSerie.ts`), Rückfrage bei Serien; „Absagen …“ per `POST /events/{id}/cancel`
+  (+ optional `DELETE`); „Verantwortlich“ per `PATCH adminIds` (nur mit `edit masterdata`, 401 dort ≠ Abmeldung). Messung
+  `dienstplaner-planung/docs/messung-t3.md`. In der Test-Instanz abgenommen (ZIPs 03.12b–d).
 - **v2.44.0 · `dienstplan-v2.2.0` · `protokolle-v1.11.1` (03.12.2026) = veraltete ChurchTools-APIs umgestellt (#1239).**
   `candidates` statt `possiblepersons`, Termin-Infos und Ablaufpunkt (Termin + Vorlage) per `PATCH` mit nur den geänderten
   Feldern, SongSelect-Suche/-Angaben über `/api/ccli/songs` (bis 300 Treffer, „gemeinfrei“ weg, 401 ohne „use ccli“ ≠

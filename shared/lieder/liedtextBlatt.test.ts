@@ -74,6 +74,29 @@ describe('liedtextZuChordPro', () => {
     expect(r.chordpro).toContain('{ccli_license: 7654321}');
   });
 
+  it('eine unbekannte Kopfzeile wird nicht zum Copyright – der Fuß geht vor (Messung 03.12.2026: Zeile 3 ist keine „(c)“-Zeile)', () => {
+    const { chordpro } = liedtextZuChordPro(
+      exportTxt({
+        kopf: ['Beispiellied', 'Authors: Erika Muster', 'Irgendeine andere Angabe hier'],
+      }),
+    );
+    expect(chordpro).toContain('{copyright: 2001 Beispielverlag}');
+    expect(chordpro).not.toContain('Irgendeine');
+    // „Copyrights:“ im Kopf wird erkannt, aber der Fuß entscheidet.
+    const zwei = liedtextZuChordPro(
+      exportTxt({ kopf: ['Beispiellied', 'Copyrights: 1999 Alter Verlag'] }),
+    ).chordpro;
+    expect(zwei).toContain('{copyright: 2001 Beispielverlag}');
+    // Ohne Fuß-Copyright bleibt das aus dem Kopf.
+    const kopfAllein = liedtextZuChordPro(
+      exportTxt({
+        kopf: ['Beispiellied', 'Copyrights: 1999 Alter Verlag'],
+        fuss: ['CCLI Song #1234567', LIZENZ, 'CCLI License #7654321'],
+      }),
+    ).chordpro;
+    expect(kopfAllein).toContain('{copyright: 1999 Alter Verlag}');
+  });
+
   it('ohne Tonart steht keine {key}-Zeile im Blatt', () => {
     expect(liedtextZuChordPro(exportTxt()).chordpro).not.toContain('{key');
     expect(liedtextZuChordPro(exportTxt(), null).chordpro).not.toContain('{key');

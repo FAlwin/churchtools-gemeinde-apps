@@ -11,7 +11,7 @@
  * ```
  * Titel
  * Authors: …
- * (c) Jahr Verlag
+ * (eine dritte Zeile – gemessen KEINE „(c)“-Zeile; unbekannte Kopfzeilen werden übergangen)
  *
  * Verse 1
  * Zeile …
@@ -44,6 +44,8 @@ const FUSS_ANFANG = /^CCLI Song #/i;
 const LIZENZ_NUMMER = /^CCLI License #\s*(\d+)/i;
 const SONG_NUMMER = /^CCLI Song #\s*(\d+)/i;
 const COPYRIGHT_ZEILE = /^(?:\(c\)|©)\s*/i;
+/** Copyright im Kopf: „Copyright(s): …“ oder „(c) …“ – alles andere im Kopf wird übergangen. */
+const COPYRIGHT_KOPF = /^(?:Copyrights?:\s*(.+)|((?:\(c\)|©).*))$/i;
 
 /** ChordPro-Zeichen, die im Liedtext als Akkord oder Anweisung gelesen würden, werden zu Klammern. */
 function bereinigen(zeile: string): string {
@@ -91,10 +93,13 @@ export function liedtextZuChordPro(txt: string, tonart?: string | null): Liedtex
   const titel = kopf[0] ?? '';
   let autoren = '';
   let copyright = '';
+  // Nur erkannte Kopfzeilen zählen. Die dritte Zeile der gemessenen `.txt` ist KEINE „(c)“-Zeile (29 Zeichen, vier
+  // Wörter, das Copyright steht dort mit 21 Zeichen nur im Fuß) – eine unbekannte Zeile darf nicht als Copyright landen.
   for (const z of kopf.slice(1)) {
     const a = /^Authors?:\s*(.*)$/i.exec(z);
+    const c = COPYRIGHT_KOPF.exec(z);
     if (a) autoren = a[1].trim();
-    else if (!copyright) copyright = z.replace(COPYRIGHT_ZEILE, '').trim();
+    else if (c && !copyright) copyright = (c[1] ?? c[2]).replace(COPYRIGHT_ZEILE, '').trim();
   }
 
   let ccli = '';
@@ -105,7 +110,8 @@ export function liedtextZuChordPro(txt: string, tonart?: string | null): Liedtex
     const l = LIZENZ_NUMMER.exec(z);
     if (s) ccli = s[1];
     else if (l) lizenz = l[1];
-    else if (COPYRIGHT_ZEILE.test(z)) copyright ||= z.replace(COPYRIGHT_ZEILE, '').trim();
+    // Der Fuß ist die verlässliche Quelle (gemessen: „(c) Jahr Verlag“) – er geht der Kopfzeile vor.
+    else if (COPYRIGHT_ZEILE.test(z)) copyright = z.replace(COPYRIGHT_ZEILE, '').trim();
     else hinweis.push(z);
   }
 

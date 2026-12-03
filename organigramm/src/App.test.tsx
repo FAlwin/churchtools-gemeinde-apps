@@ -3633,3 +3633,243 @@ describe('O10-3: „Gruppen unter mehreren Obergruppen“ im Reiter Hinweise', (
     expect(screen.getByText('unter Gottesdienst › Technik · Café')).toBeTruthy();
   });
 });
+
+describe('O10-4: Obergruppen, die man nicht sehen darf (#1263)', () => {
+  // Gruppe 900 steht nur in der Hierarchie, nicht in `/groups`: Hauskreis Nord (80) und Süd (81) hängen darunter. Dazu
+  // hängt eine zweite unsichtbare Gruppe (901) unter Gottesdienst (10) und trägt „Gast“ (82). Den Baum baut `baumAus` –
+  // nicht ein handgeschriebener.
+  const NAME = 'Gruppe, die du nicht sehen kannst';
+  const GRUPPEN_U = [...GRUPPEN, g(80, 'Hauskreis Nord'), g(81, 'Hauskreis Süd'), g(82, 'Gast')];
+  const ELTERN_U = elternAus([
+    { groupId: 10, children: [7, 901] },
+    { groupId: 7, children: [12] },
+    { groupId: 900, children: [80, 81] },
+    { groupId: 901, children: [82] },
+  ]);
+  const mitUnsichtbaren = () =>
+    laden.mockResolvedValue(
+      start({ gruppen: GRUPPEN_U, baum: baumAus(GRUPPEN_U, ELTERN_U), eltern: ELTERN_U }),
+    );
+  const bereit = async () => {
+    mitUnsichtbaren();
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+  };
+  /** Die grauen Kästen „Gruppe, die du nicht sehen kannst“ auf der Seite. */
+  const kaesten = () => [...document.querySelectorAll('[data-verborgen]')];
+
+  it('Karten: eine eigene Karte mit dem Kasten statt zwei einzelner Bereiche – und der Kasten ist kein Knopf', async () => {
+    await bereit();
+    const karte = within(screen.getByRole('region', { name: NAME }));
+    expect(karte.queryByRole('button', { name: NAME })).toBeNull();
+    // Beide Hauskreise stehen zusammen darunter und lassen sich öffnen.
+    expect(karte.getByRole('button', { name: /^Hauskreis Nord/ })).toBeTruthy();
+    expect(karte.getByRole('button', { name: /^Hauskreis Süd/ })).toBeTruthy();
+    // Kein eigener Bereich mehr für die Hauskreise.
+    expect(screen.queryByRole('region', { name: 'Hauskreis Nord' })).toBeNull();
+    // Ein Klick auf den Kasten öffnet nichts.
+    fireEvent.click(karte.getByText(NAME));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Karten: der Kasten steht HINTER den echten Bereichen, auch wenn er mehr Gruppen hat (Reihenfolge der Bereiche)', async () => {
+    await bereit();
+    const regionen = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
+    expect(regionen.slice(0, 3)).toEqual(['Gottesdienst', 'Café', 'Infos']);
+    expect(regionen[3]).toBe(NAME);
+  });
+
+  it('Gruppenfenster ohne Recht zum Ändern: „Gehört zu“ nennt die unsichtbare Obergruppe trotzdem – ohne Knöpfe, ohne „Weitere Obergruppe“', async () => {
+    laden.mockResolvedValue(
+      start({
+        gruppen: GRUPPEN_U,
+        baum: baumAus(GRUPPEN_U, ELTERN_U),
+        eltern: ELTERN_U,
+        rechte: rechte(),
+      }),
+    );
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(screen.getByRole('button', { name: /^Hauskreis Nord/ }));
+    const d = within(screen.getByRole('dialog', { name: 'Hauskreis Nord' }));
+    expect(d.getByRole('heading', { name: 'Gehört zu' })).toBeTruthy();
+    expect(d.getByText(NAME)).toBeTruthy();
+    expect(d.queryByRole('button', { name: /Obergruppe|hängen/ })).toBeNull();
+  });
+
+  it('Karten: der Kasten unter Gottesdienst (Gruppe 901) steht in dessen Karte – ohne Knopf, mit „Gast“ darunter', async () => {
+    await bereit();
+    const gd = within(screen.getByRole('region', { name: 'Gottesdienst' }));
+    expect(gd.queryByRole('button', { name: NAME })).toBeNull();
+    expect(gd.getByText(NAME)).toBeTruthy();
+    expect(gd.getByRole('button', { name: /^Gast/ })).toBeTruthy();
+    fireEvent.click(gd.getByText(NAME));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Liste: der Kasten ist eine Zeile ohne Knopf, seine Untergruppen darunter sind Knöpfe', async () => {
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    await bereit();
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull();
+    expect(screen.getAllByText(NAME).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getAllByText(NAME)[0]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Hauskreis Nord' }));
+    expect(screen.getByRole('dialog', { name: 'Hauskreis Nord' })).toBeTruthy();
+  });
+
+  it('Diagramm: der Kasten ist grau und gestrichelt gezeichnet, mit Schloss, ohne Knopf – die Gruppen darunter sind Knöpfe', async () => {
+    localStorage.setItem('organigramm-ansicht', '"oben"');
+    await bereit();
+    const bild = screen.getByRole('group', { name: 'Organigramm' });
+    const grau = [...bild.querySelectorAll('g')].filter(
+      (x) => x.querySelector(':scope > title')?.textContent === NAME,
+    );
+    expect(grau.length).toBeGreaterThanOrEqual(1);
+    for (const k of grau) {
+      expect(k.getAttribute('role')).toBeNull();
+      expect(k.className.baseVal).toMatch(/verborgen/);
+      expect(k.querySelectorAll('path')).toHaveLength(2); // Schloss: Körper und Bügel
+      fireEvent.click(k);
+    }
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(bild).getByRole('button', { name: 'Hauskreis Nord' })).toBeTruthy();
+  });
+
+  it('„Bereich“: die Hauskreise bleiben wählbar (kein Rückschritt), der Kasten ist keine Wahl', async () => {
+    await bereit();
+    const optionen = spitzenOptionen('Bereich');
+    expect(optionen).toContain('Hauskreis Nord');
+    expect(optionen).toContain('Hauskreis Süd');
+    expect(optionen).toContain('Gast');
+    expect(optionen.some((o) => o.includes(NAME))).toBe(false);
+    waehleSpitze('Bereich', 'Hauskreis Süd');
+    expect(spitzenName('Bereich')).toBe('Hauskreis Süd');
+    expect(spitzenWert('Bereich')).toBe('900/81');
+    expect(screen.getByRole('region', { name: 'Hauskreis Süd' })).toBeTruthy();
+  });
+
+  it('Gruppenfenster: „Gehört zu“ nennt die unsichtbare Obergruppe grau – ohne Ändern/Lösen, „Weitere Obergruppe“, nicht „eigener Bereich“', async () => {
+    await bereit();
+    fireEvent.click(screen.getByRole('button', { name: /^Hauskreis Nord/ }));
+    const d = within(screen.getByRole('dialog', { name: 'Hauskreis Nord' }));
+    expect(d.getByRole('heading', { name: 'Gehört zu' })).toBeTruthy();
+    expect(d.getByText(NAME)).toBeTruthy();
+    expect(d.queryByRole('button', { name: NAME })).toBeNull();
+    expect(d.queryByRole('button', { name: 'Ändern' })).toBeNull();
+    expect(d.queryByRole('button', { name: 'Lösen' })).toBeNull();
+    expect(d.queryByText(/ist ein eigener Bereich/)).toBeNull();
+    expect(d.getByRole('button', { name: '＋ Weitere Obergruppe' })).toBeTruthy();
+    expect(d.queryByRole('button', { name: '＋ Unter eine Gruppe hängen' })).toBeNull();
+  });
+
+  it('Gruppenfenster: eine Gruppe mit sichtbarer UND unsichtbarer Obergruppe zeigt beide – nur die sichtbare mit Knöpfen', async () => {
+    const eltern = elternAus([
+      { groupId: 10, children: [7] },
+      { groupId: 7, children: [12] },
+      { groupId: 900, children: [12] },
+    ]);
+    laden.mockResolvedValue(start({ baum: baumAus(GRUPPEN, eltern), eltern }));
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(screen.getByRole('button', { name: /^Stream/ }));
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    expect(d.getByText(NAME)).toBeTruthy();
+    expect(d.getByRole('button', { name: 'Technik' })).toBeTruthy();
+    expect(d.getAllByRole('button', { name: 'Ändern' })).toHaveLength(1);
+    expect(d.getAllByRole('button', { name: 'Lösen' })).toHaveLength(1);
+  });
+
+  it('Gruppenfenster: der Kasten unter der Gruppe steht unter „Untergruppen“ – grau, ohne Knopf', async () => {
+    await bereit();
+    fireEvent.click(screen.getByRole('button', { name: /^Gottesdienst/ }));
+    const d = within(screen.getByRole('dialog', { name: 'Gottesdienst' }));
+    expect(d.getByRole('heading', { name: 'Untergruppen' })).toBeTruthy();
+    expect(d.getByText(NAME)).toBeTruthy();
+    expect(d.queryByRole('button', { name: NAME })).toBeNull();
+  });
+
+  it('Gegenprobe: ohne unsichtbare Obergruppen gibt es keinen Kasten, und „eigener Bereich“ gilt wie bisher', async () => {
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    expect(kaesten()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /^Café/ }));
+    const d = within(screen.getByRole('dialog', { name: 'Café' }));
+    expect(d.getByText(/ist ein eigener Bereich/)).toBeTruthy();
+    expect(d.getByRole('button', { name: '＋ Unter eine Gruppe hängen' })).toBeTruthy();
+  });
+
+  it('Suche: der Kasten ist nie Treffer – auch nicht bei „gruppe“ –, bleibt aber als blasser Weg stehen', async () => {
+    await bereit();
+    fireEvent.click(screen.getByRole('button', { name: 'Gruppe oder Person suchen' }));
+    const suche = screen.getByRole('searchbox', { name: 'Gruppe oder Person suchen' });
+    fireEvent.change(suche, { target: { value: 'sehen' } });
+    expect(screen.getByText('Nichts gefunden für „sehen“.')).toBeTruthy();
+    fireEvent.change(suche, { target: { value: 'süd' } });
+    const karte = within(screen.getByRole('region', { name: NAME }));
+    expect(karte.getByRole('button', { name: /^Hauskreis Süd/ }).className).toMatch(/treffer/);
+    expect(karte.queryByRole('button', { name: /^Hauskreis Nord/ })).toBeNull();
+    // Der Kasten steht blass als Weg, nicht als Treffer.
+    expect(karte.getByText(NAME).closest('[data-stelle]')!.className).toMatch(/weg/);
+  });
+
+  it('Einstellungen: der Kasten hat kein Häkchen zum Ausblenden – seine Untergruppen schon', async () => {
+    await bereit();
+    fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    const d = within(screen.getByRole('dialog', { name: 'Was das Organigramm zeigt' }));
+    expect(d.getAllByText(NAME).length).toBeGreaterThanOrEqual(1);
+    expect(d.queryByRole('checkbox', { name: new RegExp(NAME) })).toBeNull();
+    expect(d.getByRole('checkbox', { name: /Hauskreis Nord/ })).toBeTruthy();
+  });
+
+  it('Typ-Filter leert den Kasten: sind beide Hauskreise für alle ausgeblendet, verschwindet auch er', async () => {
+    const GRUPPEN_T = GRUPPEN_U.map((x) => (x.id === 80 || x.id === 81 ? { ...x, typId: 9 } : x));
+    laden.mockResolvedValue(
+      start({ gruppen: GRUPPEN_T, baum: baumAus(GRUPPEN_T, ELTERN_U), eltern: ELTERN_U }),
+    );
+    render(<App />);
+    await screen.findByRole('region', { name: NAME });
+    await typFuerAlleUmschalten(/^Verteiler/);
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull();
+    expect(screen.queryByText(NAME, { selector: '[data-verborgen]' })).toBeTruthy(); // der Kasten unter Gottesdienst
+  });
+
+  describe('Präsentation', () => {
+    const oeffnen = async () => {
+      await bereit();
+      const knopf = screen.getByRole('button', { name: /Präsentieren/ });
+      await vi.waitFor(() => expect((knopf as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(knopf);
+      return screen.findByRole('dialog', { name: 'Präsentation' });
+    };
+
+    it('Übersicht: der Kasten steht ZULETZT, ist kein Knopf, hat ein Schloss und keine Leitung; „Weiter“ führt zu seiner Seite mit den Hauskreisen als Spalten', async () => {
+      const d = await oeffnen();
+      // Hinter den echten Bereichen – obwohl er mit 2 Gruppen größer ist als Café (0) und Infos (0).
+      expect(
+        within(d)
+          .getAllByRole('heading', { level: 2 })
+          .map((h) => h.textContent),
+      ).toEqual(['Gottesdienst', 'Café', 'Infos', NAME]);
+      const h2 = within(d).getByRole('heading', { name: NAME });
+      expect(h2.closest('button')).toBeNull();
+      const kachel = h2.closest<HTMLElement>('[data-verborgen]')!;
+      expect(kachel.querySelector('svg')).not.toBeNull(); // das Schloss
+      expect(within(kachel).queryByText('Leitung')).toBeNull();
+      expect(within(kachel).getByText(/2 Gruppen/)).toBeTruthy();
+      fireEvent.click(kachel);
+      expect(within(d).queryByRole('heading', { level: 1, name: NAME })).toBeNull();
+      for (let i = 0; i < 4; i++)
+        fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+      expect(within(d).getByRole('heading', { level: 1, name: NAME })).toBeTruthy();
+      expect(within(d).getByRole('region', { name: 'Hauskreis Nord' })).toBeTruthy();
+      expect(within(d).getByRole('region', { name: 'Hauskreis Süd' })).toBeTruthy();
+    });
+
+    it('die Zahl der Gruppen zählt den Kasten unter Gottesdienst als Untergruppe, die Personen nur die echten', async () => {
+      const d = await oeffnen();
+      // 4 Bereiche: Gottesdienst, Café, Infos und der Kasten (900).
+      expect(within(d).getByText(/^4 Bereiche/)).toBeTruthy();
+    });
+  });
+});

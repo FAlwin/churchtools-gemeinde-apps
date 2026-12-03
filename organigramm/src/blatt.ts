@@ -216,7 +216,8 @@ export function listenSeiten(
   const zeilen: ListenZeile[] = [];
   const lauf = (k: SichtKnoten, tiefe: number) => {
     zeilen.push({ art: 'gruppe', knoten: k, tiefe });
-    const i = k.id === null || !leute ? null : leute.inhalt(k.id);
+    // Ein Platzhalter (O10-4) hat keine Personen.
+    const i = k.id === null || k.verborgen || !leute ? null : leute.inhalt(k.id);
     if (i && leute)
       zeilen.push(...personenZeilen(k, tiefe, i, f.x + f.breite - personenX(f, tiefe), leute.mass));
     k.kinder.forEach((c) => lauf(c, tiefe + 1));

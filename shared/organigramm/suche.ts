@@ -69,15 +69,17 @@ export function sucheImBaum(
 
   const lauf = (k: Knoten, pfad: string): Knoten | null => {
     const kinder = k.kinder.flatMap((c) => lauf(c, pfadKind(pfad, c.gruppe.id)) ?? []);
-    const namen = personenIn(k.gruppe.id).filter((n) => enthaelt(n, such));
-    const selbst = enthaelt(k.gruppe.name, such) || namen.length > 0;
+    // Ein Platzhalter (O10-4) ist nie selbst Treffer – sein Name „Gruppe, die du nicht sehen kannst“ ist kein Gruppenname,
+    // und Personen hat er nicht. Er bleibt nur als Weg stehen, wenn darunter etwas gefunden wird.
+    const namen = k.verborgen ? [] : personenIn(k.gruppe.id).filter((n) => enthaelt(n, such));
+    const selbst = !k.verborgen && (enthaelt(k.gruppe.name, such) || namen.length > 0);
     if (!selbst && kinder.length === 0) return null;
     if (selbst) {
       treffer.add(pfad);
       if (namen.length > 0) personen.set(pfad, namen);
     }
     if (kinder.length > 0) offen.add(pfad);
-    return { gruppe: k.gruppe, kinder };
+    return { ...k, kinder };
   };
 
   // Mit Spitze: der Weg dorthin bleibt (ohne ihn fände `sichtbarerBaum` die Spitze nicht), gesucht wird nur ab ihr.
@@ -90,7 +92,7 @@ export function sucheImBaum(
           return r ? [r] : [];
         }
         const kinder = ersetze(k.kinder, ids, tiefe + 1);
-        return kinder.length ? [{ gruppe: k.gruppe, kinder }] : [];
+        return kinder.length ? [{ ...k, kinder }] : [];
       });
 
   const gefiltert =

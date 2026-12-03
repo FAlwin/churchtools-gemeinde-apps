@@ -32,6 +32,7 @@ import { nurLeitungAus, personenInhalt, type RollenFilter } from './kastenPerson
 import { stufeBand } from './stufeTexte';
 import { Liste } from './Liste';
 import { Diagramm } from './Diagramm';
+import { VerborgeneGruppe } from './VerborgeneGruppe';
 import type { Ziel } from './useSprung';
 import { mehrfachText } from './messung';
 import styles from './Organigramm.module.scss';
@@ -220,44 +221,56 @@ export function Organigramm({
 
   const zeile = (k: Knoten, ebene: number, pfad: string): ReactNode => (
     <li key={`${k.gruppe.id}-${ebene}`}>
-      <button
-        type="button"
-        data-stelle={pfad}
-        className={[styles.zeile, markierung(pfad), blinkt(pfad)].filter(Boolean).join(' ')}
-        onClick={() => onGruppe(k.gruppe.id, pfad)}
-      >
-        <GruppenKachel name={k.gruppe.name} farbe={gruppenFarbe(k.gruppe, start.typFarben)} />
-        <span className={styles.text}>
-          <b>
-            {k.gruppe.name}
-            {/* Wie in Liste und Diagramm (O10-2): Die Gruppe steht unter mehreren Obergruppen. */}
-            {mehrfach.has(k.gruppe.id) && (
-              <span
-                className={styles.mehrfach}
-                role="img"
-                aria-label={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
-                title={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
-              >
-                {mehrfachText(mehrfach.get(k.gruppe.id) ?? 0)}
+      {k.verborgen ? (
+        // Eine Obergruppe, die man nicht sehen darf (O10-4): grauer Kasten, KEIN Knopf – ihre ID öffnet kein Fenster.
+        <div
+          data-stelle={pfad}
+          className={[styles.verborgenZeile, markierung(pfad), blinkt(pfad)]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          <VerborgeneGruppe />
+        </div>
+      ) : (
+        <button
+          type="button"
+          data-stelle={pfad}
+          className={[styles.zeile, markierung(pfad), blinkt(pfad)].filter(Boolean).join(' ')}
+          onClick={() => onGruppe(k.gruppe.id, pfad)}
+        >
+          <GruppenKachel name={k.gruppe.name} farbe={gruppenFarbe(k.gruppe, start.typFarben)} />
+          <span className={styles.text}>
+            <b>
+              {k.gruppe.name}
+              {/* Wie in Liste und Diagramm (O10-2): Die Gruppe steht unter mehreren Obergruppen. */}
+              {mehrfach.has(k.gruppe.id) && (
+                <span
+                  className={styles.mehrfach}
+                  role="img"
+                  aria-label={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
+                  title={`steht unter ${mehrfach.get(k.gruppe.id)} Obergruppen`}
+                >
+                  {mehrfachText(mehrfach.get(k.gruppe.id) ?? 0)}
+                </span>
+              )}
+            </b>
+            <span className={styles.meta}>{meta(k)}</span>
+            {gefundenText(pfad) && <span className={styles.gefunden}>{gefundenText(pfad)}</span>}
+          </span>
+          <span className={styles.dienste}>
+            {dienste(k.gruppe.id).map((d) => (
+              <span key={d.id} className={styles.dienst}>
+                {d.name}
+              </span>
+            ))}
+            {offen(k.gruppe.id) > 0 && (
+              <span className={styles.offen} title="Freie Plätze in den nächsten 3 Monaten">
+                {offen(k.gruppe.id)} offen
               </span>
             )}
-          </b>
-          <span className={styles.meta}>{meta(k)}</span>
-          {gefundenText(pfad) && <span className={styles.gefunden}>{gefundenText(pfad)}</span>}
-        </span>
-        <span className={styles.dienste}>
-          {dienste(k.gruppe.id).map((d) => (
-            <span key={d.id} className={styles.dienst}>
-              {d.name}
-            </span>
-          ))}
-          {offen(k.gruppe.id) > 0 && (
-            <span className={styles.offen} title="Freie Plätze in den nächsten 3 Monaten">
-              {offen(k.gruppe.id)} offen
-            </span>
-          )}
-        </span>
-      </button>
+          </span>
+        </button>
+      )}
       {k.kinder.length > 0 && (
         <ul className={styles.zeilen}>
           {k.kinder.map((c) => zeile(c, ebene + 1, pfadKind(pfad, c.gruppe.id)))}
@@ -453,60 +466,77 @@ export function Organigramm({
             // Die Zahlen im Kopf gelten der ganzen Gruppe, nicht nur dem, was die Suche übrig lässt.
             const voll = suche ? (knotenAmPfad(baum, bPfad) ?? b) : b;
             const l = leitung(b.gruppe.id);
+            const verborgenKopf = b.verborgen && (
+              <div
+                data-stelle={bPfad}
+                className={[styles.verborgenKopf, markierung(bPfad), blinkt(bPfad)]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <VerborgeneGruppe />
+                <span className={styles.meta}>
+                  {anzahl(voll.kinder.length, 'Gruppe', 'Gruppen')}
+                </span>
+              </div>
+            );
             const personen = mitglieder ? teilbaumPersonen(voll, lesbar, name, rang).length : null;
             return (
               <section key={b.gruppe.id} className={styles.karte} aria-label={b.gruppe.name}>
-                <button
-                  type="button"
-                  data-stelle={bPfad}
-                  className={[styles.kopf, markierung(bPfad), blinkt(bPfad)]
-                    .filter(Boolean)
-                    .join(' ')}
-                  onClick={() => onGruppe(b.gruppe.id, bPfad)}
-                >
-                  <GruppenKachel
-                    name={b.gruppe.name}
-                    farbe={gruppenFarbe(b.gruppe, start.typFarben)}
-                    groesse={40}
-                  />
-                  <span className={styles.text}>
-                    <b className={styles.bereichName}>{b.gruppe.name}</b>
-                    <span className={styles.meta}>
-                      {[
-                        voll.kinder.length ? anzahl(voll.kinder.length, 'Gruppe', 'Gruppen') : null,
-                        personen === null
-                          ? null
-                          : personen
-                            ? anzahl(personen, 'Person', 'Personen')
+                {verborgenKopf || (
+                  <button
+                    type="button"
+                    data-stelle={bPfad}
+                    className={[styles.kopf, markierung(bPfad), blinkt(bPfad)]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => onGruppe(b.gruppe.id, bPfad)}
+                  >
+                    <GruppenKachel
+                      name={b.gruppe.name}
+                      farbe={gruppenFarbe(b.gruppe, start.typFarben)}
+                      groesse={40}
+                    />
+                    <span className={styles.text}>
+                      <b className={styles.bereichName}>{b.gruppe.name}</b>
+                      <span className={styles.meta}>
+                        {[
+                          voll.kinder.length
+                            ? anzahl(voll.kinder.length, 'Gruppe', 'Gruppen')
                             : null,
-                        leitungText(l),
-                        // Der Bereich selbst nicht lesbar oder gerade nicht ladbar → hier sagen, nicht nur oben.
-                        stand(b.gruppe.id)?.art === 'verborgen' ||
-                        stand(b.gruppe.id)?.art === 'fehler'
-                          ? meta(b)
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || meta(b)}
+                          personen === null
+                            ? null
+                            : personen
+                              ? anzahl(personen, 'Person', 'Personen')
+                              : null,
+                          leitungText(l),
+                          // Der Bereich selbst nicht lesbar oder gerade nicht ladbar → hier sagen, nicht nur oben.
+                          stand(b.gruppe.id)?.art === 'verborgen' ||
+                          stand(b.gruppe.id)?.art === 'fehler'
+                            ? meta(b)
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || meta(b)}
+                      </span>
+                      {gefundenText(bPfad) && (
+                        <span className={styles.gefunden}>{gefundenText(bPfad)}</span>
+                      )}
                     </span>
-                    {gefundenText(bPfad) && (
-                      <span className={styles.gefunden}>{gefundenText(bPfad)}</span>
-                    )}
-                  </span>
-                  <span className={styles.bilder}>
-                    {l.namen.map((m) => {
-                      const p = mitglieder?.personen.get(m.personId);
-                      return p ? (
-                        <PersonBild
-                          key={p.id}
-                          name={p.name}
-                          bild={p.bild}
-                          initialen={p.initialen}
-                        />
-                      ) : null;
-                    })}
-                  </span>
-                </button>
+                    <span className={styles.bilder}>
+                      {l.namen.map((m) => {
+                        const p = mitglieder?.personen.get(m.personId);
+                        return p ? (
+                          <PersonBild
+                            key={p.id}
+                            name={p.name}
+                            bild={p.bild}
+                            initialen={p.initialen}
+                          />
+                        ) : null;
+                      })}
+                    </span>
+                  </button>
+                )}
                 {b.kinder.length > 0 ? (
                   <ul className={styles.zeilen}>
                     {b.kinder.map((k) => zeile(k, 1, pfadKind(bPfad, k.gruppe.id)))}

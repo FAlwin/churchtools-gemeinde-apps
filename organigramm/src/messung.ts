@@ -25,6 +25,7 @@ const INNEN = 28;
 export const KACHEL = 18;
 export const KACHEL_LINKS = SCHALTER + 2;
 const KACHEL_RAND = 8;
+/** Platz vor dem Namen: die Kachel der Gruppe – beim Platzhalter (O10-4) das Schloss an derselben Stelle. */
 export const mitKachel = (k: SichtKnoten) => k.id !== null;
 /** Wo der Name beginnt, wenn eine Kachel davor steht (vom linken Rand des Kästchens). */
 export const NAME_NACH_KACHEL = KACHEL_LINKS + KACHEL + KACHEL_RAND;
@@ -124,7 +125,7 @@ export function messung(
 
   // Platz für „2×“ hinter dem Namen – 0, wo es das Zeichen nicht gibt.
   const zeichen = (k: SichtKnoten) => {
-    const n = k.id === null ? undefined : mehrfach?.get(k.id);
+    const n = k.id === null || k.verborgen ? undefined : mehrfach?.get(k.id);
     return n === undefined
       ? 0
       : Math.ceil(mass(mehrfachText(n), true, MEHRFACH_PT)) + MEHRFACH_ABSTAND;
@@ -137,11 +138,14 @@ export function messung(
     // Zusatzbreite neben dem Namen: Kachel davor, „2×“ dahinter.
     const extra = (mitKachel(k) ? KACHEL_PLATZ : 0) + zeichen(k);
     const nurName = Math.max(SCHMALST, Math.ceil(mass(k.name, fett(k))) + INNEN + extra);
-    const i = k.id === null || !inhalt ? null : inhalt(k.id);
+    const i = k.id === null || k.verborgen || !inhalt ? null : inhalt(k.id);
     let ergebnis: Kasten;
     if (!i) {
       ergebnis = {
-        breite: Math.min(k.ebene === 0 ? BREITEST_SPITZE : BREITEST + extra, nurName),
+        // Der Platzhalter (O10-4) wird nie gekürzt: Sein Name ist der Hinweis, „Gruppe, die du nicht sehe…“ sagte nichts.
+        breite: k.verborgen
+          ? nurName
+          : Math.min(k.ebene === 0 ? BREITEST_SPITZE : BREITEST + extra, nurName),
         hoehe: HOEHE,
         zeilen: [],
       };

@@ -3,10 +3,12 @@ import {
   baumAus,
   baumOhneTypen,
   elternAus,
+  gehoertZu,
   kinderVon,
   knotenNachId,
   nachfahren,
   orgGruppenAus,
+  VERBORGENE_GRUPPE,
   type Knoten,
   type OrgGruppe,
 } from './gruppen';
@@ -100,10 +102,13 @@ describe('baumAus', () => {
     ]);
   });
 
-  it('Obergruppe nicht sichtbar → die Gruppe wird Wurzel statt zu verschwinden', () => {
+  it('Obergruppe nicht sichtbar → die Gruppe steht unter einem Platzhalter (O10-4), statt zu verschwinden', () => {
     const ohneGd = orgGruppenAus(ROH).filter((g) => g.id !== 10);
     const b = baumAus(ohneGd, elternAus(HIER));
-    expect(b.map((k) => k.gruppe.name)).toEqual(['Café Team', 'Technik']);
+    expect(namen(b)).toEqual([
+      'Café Team',
+      [VERBORGENE_GRUPPE, [['Technik', ['Stream', 'Tontechnik']]]],
+    ]);
   });
 
   it('zwei Obergruppen → steht unter beiden (wie in ChurchTools)', () => {
@@ -190,5 +195,190 @@ describe('knotenNachId', () => {
     const m = knotenNachId(baumAus(g3, new Map([[3, [1, 2]]])));
     expect([...m.keys()].sort()).toEqual([1, 2, 3]);
     expect(m.get(3)?.gruppe.name).toBe('C');
+  });
+});
+
+// ── O10-4: Obergruppen, die man nicht sehen darf ──
+describe('baumAus mit unsichtbaren Obergruppen (O10-4)', () => {
+  const g = (id: number, name: string): OrgGruppe => ({
+    id,
+    name,
+    typId: 2,
+    statusId: 1,
+    farbe: null,
+  });
+  const gr = (...liste: [number, string][]) => liste.map(([id, n]) => g(id, n));
+  /** Der Platzhalter-Knoten (Kasten) und seine Namen darunter. */
+  const kasten = (b: Knoten[]) => b.filter((k) => k.verborgen);
+
+  it('Wurzel-Kasten mit zwei Untergruppen: nur der Kasten ist Wurzel, die Gruppen stehen zusammen darunter', () => {
+    const b = baumAus(
+      gr([1, 'Zeta'], [2, 'Alpha']),
+      new Map([
+        [1, [9]],
+        [2, [9]],
+      ]),
+    );
+    expect(namen(b)).toEqual([[VERBORGENE_GRUPPE, ['Alpha', 'Zeta']]]);
+    expect(b[0].verborgen).toBe(true);
+    expect(b[0].gruppe).toEqual({
+      id: 9,
+      name: VERBORGENE_GRUPPE,
+      typId: null,
+      statusId: null,
+      farbe: null,
+    });
+  });
+
+  it('der Name steht an EINER Stelle: der Platzhalter trägt die Konstante, die Gruppen tragen ihren eigenen Namen', () => {
+    const b = baumAus(gr([1, 'A']), new Map([[1, [9]]]));
+    expect(b[0].gruppe.name).toBe(VERBORGENE_GRUPPE);
+    expect(b[0].kinder[0].verborgen).toBeUndefined();
+  });
+
+  it('zwei unsichtbare Obergruppen → zwei Kästen, nach ID, hinter den echten Wurzeln', () => {
+    const b = baumAus(
+      gr([1, 'A'], [2, 'B'], [3, 'Zzz echt']),
+      new Map([
+        [1, [20]],
+        [2, [10]],
+      ]),
+    );
+    expect(b.map((k) => [k.gruppe.id, !!k.verborgen])).toEqual([
+      [3, false],
+      [10, true],
+      [20, true],
+    ]);
+    expect(namen(b)).toEqual(['Zzz echt', [VERBORGENE_GRUPPE, ['B']], [VERBORGENE_GRUPPE, ['A']]]);
+  });
+
+  it('gemischte Obergruppen (sichtbar + unsichtbar): kein Kasten, die Gruppe steht nur unter der sichtbaren', () => {
+    const b = baumAus(gr([1, 'Sichtbar'], [2, 'Kind']), new Map([[2, [1, 9]]]));
+    expect(namen(b)).toEqual([['Sichtbar', ['Kind']]]);
+    expect(kasten(b)).toEqual([]);
+  });
+
+  it('eine Gruppe mit zwei unsichtbaren Obergruppen steht unter beiden Kästen', () => {
+    const b = baumAus(gr([1, 'Kind']), new Map([[1, [9, 8]]]));
+    expect(namen(b)).toEqual([
+      [VERBORGENE_GRUPPE, ['Kind']],
+      [VERBORGENE_GRUPPE, ['Kind']],
+    ]);
+    expect(b.map((k) => k.gruppe.id)).toEqual([8, 9]);
+  });
+
+  it('hat die unsichtbare Obergruppe eine sichtbare Obergruppe, hängt der Kasten dort darunter (hinter den echten Kindern)', () => {
+    // 5 (sichtbar) → 9 (unsichtbar) → 1; 5 hat außerdem das echte Kind 2.
+    const b = baumAus(
+      gr([5, 'Groß'], [2, 'Echt'], [1, 'Unter Kasten']),
+      new Map([
+        [2, [5]],
+        [9, [5]],
+        [1, [9]],
+      ]),
+    );
+    expect(namen(b)).toEqual([['Groß', ['Echt', [VERBORGENE_GRUPPE, ['Unter Kasten']]]]]);
+    expect(b).toHaveLength(1); // kein zusätzlicher Wurzel-Kasten
+  });
+
+  it('nur EINE Ebene Platzhalter: unsichtbar unter unsichtbar → ein Kasten als Wurzel', () => {
+    const b = baumAus(
+      gr([1, 'Kind']),
+      new Map([
+        [1, [9]],
+        [9, [8]],
+      ]),
+    );
+    expect(namen(b)).toEqual([[VERBORGENE_GRUPPE, ['Kind']]]);
+    expect(b[0].gruppe.id).toBe(9);
+  });
+
+  it('der Platzhalter kommt nie in nachfahren() vor – seine Untergruppen schon', () => {
+    const b = baumAus(
+      gr([5, 'Groß'], [1, 'Unter Kasten']),
+      new Map([
+        [9, [5]],
+        [1, [9]],
+      ]),
+    );
+    expect(nachfahren(b[0])).toEqual([1]);
+  });
+
+  it('knotenNachId kennt den Platzhalter nicht (sein Klick dürfte nie ein Fenster öffnen), die Gruppen darunter schon', () => {
+    const m = knotenNachId(baumAus(gr([1, 'Kind']), new Map([[1, [9]]])));
+    expect([...m.keys()]).toEqual([1]);
+  });
+});
+
+describe('baumOhneTypen mit Platzhaltern (O10-4)', () => {
+  const g = (id: number, name: string, typId: number): OrgGruppe => ({
+    id,
+    name,
+    typId,
+    statusId: 1,
+    farbe: null,
+  });
+  const baum = baumAus(
+    [g(1, 'Gruppe A', 9), g(2, 'Gruppe B', 9), g(3, 'Gruppe C', 2)],
+    new Map([
+      [1, [9]],
+      [2, [9]],
+      [3, [9]],
+    ]),
+  );
+
+  it('blendet nur einzelne Untergruppen aus: der Kasten bleibt mit dem Rest', () => {
+    expect(namen(baumOhneTypen(baum, new Set([9])))).toEqual([[VERBORGENE_GRUPPE, ['Gruppe C']]]);
+  });
+
+  it('sind alle Untergruppen ausgeblendet, verschwindet der Kasten – kein leerer Kasten', () => {
+    expect(baumOhneTypen(baum, new Set([9, 2]))).toEqual([]);
+    expect(namen(baumOhneTypen(baum, new Set(), new Set([1, 2, 3])))).toEqual([]);
+  });
+
+  it('der Kasten selbst wird nie nach Typ oder Gruppe ausgeblendet (auch nicht, wenn seine ID in der Menge steht)', () => {
+    const r = baumOhneTypen(baum, new Set(), new Set([9]));
+    expect(namen(r)).toEqual([[VERBORGENE_GRUPPE, ['Gruppe A', 'Gruppe B', 'Gruppe C']]]);
+    expect(r[0].verborgen).toBe(true);
+  });
+
+  it('ohne Auswahl bleibt alles, der Kasten samt Merkmal', () => {
+    expect(baumOhneTypen(baum, new Set())).toEqual(baum);
+  });
+});
+
+describe('gehoertZu – Abschnitt „Gehört zu“ im Gruppenfenster (O10-4)', () => {
+  const gruppen: OrgGruppe[] = [{ id: 1, name: 'Sichtbar', typId: 2, statusId: 1, farbe: null }];
+
+  it('nur eine unsichtbare Obergruppe: Überschrift da, NICHT „eigener Bereich“, „Weitere Obergruppe“', () => {
+    const z = gehoertZu([9], gruppen, true);
+    expect(z).toMatchObject({
+      sichtbar: [],
+      verborgen: 1,
+      ueberschrift: true,
+      keine: false,
+      weitere: true,
+    });
+  });
+
+  it('auch ohne Recht steht „Gehört zu“, wenn nur eine unsichtbare Obergruppe da ist', () => {
+    expect(gehoertZu([9], gruppen, false)).toMatchObject({ ueberschrift: true, keine: false });
+  });
+
+  it('sichtbar und unsichtbar gemischt: beide werden gezählt', () => {
+    const z = gehoertZu([1, 9, 8], gruppen, false);
+    expect(z.sichtbar.map((x) => x.id)).toEqual([1]);
+    expect(z.verborgen).toBe(2);
+    expect(z.ueberschrift).toBe(true);
+  });
+
+  it('wirklich keine Obergruppe: „eigener Bereich“ nur mit Recht, ohne Recht keine Überschrift', () => {
+    expect(gehoertZu([], gruppen, true)).toMatchObject({
+      ueberschrift: true,
+      keine: true,
+      weitere: false,
+      verborgen: 0,
+    });
+    expect(gehoertZu([], gruppen, false)).toMatchObject({ ueberschrift: false, keine: false });
   });
 });

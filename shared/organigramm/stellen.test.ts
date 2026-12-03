@@ -166,3 +166,36 @@ describe('Mehrfach mit Wegen (O10-3)', () => {
     expect(wegText(['Café'])).toBe('Café');
   });
 });
+
+describe('Platzhalter und „Auch unter“ (O10-4)', () => {
+  const MIT = baumAus(
+    [g(1, 'Einzel'), g(2, 'Doppelt'), g(3, 'Echt'), g(4, 'Kind')],
+    elternAus([
+      { groupId: 8, children: [1, 2] },
+      { groupId: 9, children: [2] },
+      { groupId: 3, children: [4] },
+    ]),
+  );
+
+  it('eine Gruppe nur unter EINEM Kasten hat eine Obergruppe – kein „2×“; der Kasten selbst bekommt keine Stellen', () => {
+    const m = mehrfachStellen(MIT);
+    expect(m.has(1)).toBe(false);
+    expect(m.has(8)).toBe(false);
+    expect(m.has(9)).toBe(false);
+  });
+
+  it('unter zwei Kästen steht die Gruppe an zwei Stellen: „2×“, und der Weg nennt den Kasten, wie der Baum ihn zeigt', () => {
+    expect(mehrfachStellen(MIT).get(2)).toBe(2);
+    const wege = mehrfachWege(MIT).get(2)!;
+    expect(wege.map((s) => s.obergruppeId)).toEqual([8, 9]);
+    expect(wege.map((s) => wegText(s.weg))).toEqual([
+      'Gruppe, die du nicht sehen kannst',
+      'Gruppe, die du nicht sehen kannst',
+    ]);
+    expect(wege.map((s) => s.pfad)).toEqual(['8/2', '9/2']);
+  });
+
+  it('andereStellen aus dem Baum: die andere Stelle unter dem zweiten Kasten', () => {
+    expect(andereStellen(MIT, 2, '8/2').map((s) => s.pfad)).toEqual(['9/2']);
+  });
+});

@@ -110,6 +110,22 @@ richtig – in ChurchTools selbst sieht jede Person weiter, was ihre Rechte erla
   springt (✕ oder Esc blendet es aus). Das gibt es nur, wenn das Fenster aus dem Baum geöffnet wurde; sonst (Personen, Hinweise, „‹“)
   heißt der Abschnitt **„Steht im Organigramm unter“** und nennt alle Stellen, ohne „zurück“. **Kein Sprung, nur genannt:**
   während einer **Suche** („während der Suche nicht“) und außerhalb des gewählten **Bereichs** („außerhalb des gewählten Bereichs“).
+- **Obergruppen, die du nicht sehen kannst** (O10-4): ChurchTools nennt in der Hierarchie (`/groups/hierarchies`, für alle gleich) auch
+  Gruppen, die eine Person nicht sehen darf – ihren **Namen** verrät es nicht (`/groups/{id}` antwortet mit 403). Eine Gruppe, deren
+  Obergruppen **alle** unsichtbar sind, wurde früher zum eigenen Bereich. Jetzt steht über ihr ein **grauer, gestrichelter Kasten mit
+  Schloss „Gruppe, die du nicht sehen kannst“**; die Untergruppen **derselben** unsichtbaren Obergruppe stehen zusammen darunter. Der Kasten
+  ist **kein Knopf**: Er öffnet nie ein Gruppenfenster, hat keine Mitglieder (es wird nichts für ihn abgefragt) und zählt nirgends als
+  Gruppe. Er gilt in **Karten, Liste, Diagrammen, Präsentation und PDF** (im PDF und im Diagramm als Vektor-Schloss; in der
+  Präsentation ist er eine gestrichelte Kachel ohne Klick, seine Seite mit den Untergruppen erreicht man mit „Weiter“). Die Kästen
+  stehen unter den Bereichen **immer hinter den echten** (untereinander nach ID), auch wenn sie mehr Gruppen haben (`bereicheSortiert`). Regeln: Hat die Gruppe auch nur **eine sichtbare** Obergruppe, steht sie nur
+  dort (kein Kasten, „2×“ und „Auch unter“ bleiben wie in O10-2); je unsichtbarer Obergruppe **ein** Kasten (hat die Gruppe zwei, steht sie
+  unter beiden); hat die unsichtbare Obergruppe selbst eine sichtbare Obergruppe, hängt der Kasten **dort darunter**, sonst ist er eine
+  Wurzel – **eine** Ebene Platzhalter, mehr nicht; Kästen stehen hinter den echten Gruppen derselben Ebene, untereinander nach ID. Unter
+  **Bereich** („Anfangen bei“) sind die Untergruppen eines Kastens weiter wählbar, der Kasten selbst nicht. Die **Suche** findet den
+  Kasten nie als Treffer; er bleibt nur als blasser Weg stehen. Blendet man (Einstellungen, Typ oder Gruppe) alle Untergruppen eines Kastens
+  aus, verschwindet auch der Kasten. Im **Gruppenfenster** steht unter **„Gehört zu“** je unsichtbarer Obergruppe eine graue Zeile mit
+  Schloss, **ohne Ändern/Lösen**; „Keiner Gruppe – … ist ein eigener Bereich“ erscheint nur, wenn die Hierarchie wirklich keine Obergruppe
+  nennt. Ein unsichtbarer Kasten unter einer Gruppe steht dort unter „Untergruppen“ (grau, ohne Knopf).
 - **Alle aufklappen** / **Alle zuklappen** (Liste und Diagramme; seit B5 im **⋯**-Menü) wirken nur unter der Spitze.
 - **Die Werkzeugzeile** (seit B5): links die **Ansicht** als Auswahlknopf („Von oben ⌄“ – ein Klick zeigt Karten, Liste, Von
   oben, Von links, Mindmap), in der Mitte **Bereich: Ganze Gemeinde** (vorher „Anfangen bei“), rechts **Filter**,
@@ -291,6 +307,11 @@ Im **Gruppenfenster** (Klick auf eine Gruppe) unter „Gehört zu“:
 Vor jeder Änderung steht, was sich an den **Rechten** ändert: Rechte wirken in ChurchTools nach unten – wer in der neuen
 Obergruppe ist, sieht danach auch diese Gruppe samt Untergruppen; wer sie nur über die alte sah, sieht sie nicht mehr.
 Danach zeigt das Fenster **„Rückgängig“** (auch eine neue Gruppe lässt sich so wieder löschen).
+
+**Grenze (O10-4):** „Umhängen“ in der **Neuen Gliederung** (`obergruppenGenau`, nur mit „Gruppen verwalten“) liest die Obergruppen über
+`/groups/{id}/parents`, und das verschweigt unsichtbare Obergruppen – eine unsichtbare Verbindung würde deshalb nicht gelöst. Praktisch
+unkritisch, weil „Gruppen verwalten“ vermutlich alle Gruppen sehen lässt (**Annahme, nicht gemessen**). Im Gruppenfenster gibt es für
+unsichtbare Obergruppen weder „Ändern“ noch „Lösen“ (ChurchTools verrät sie nur als ID).
 
 ## Leitung und Mitglieder pflegen (ab O6)
 

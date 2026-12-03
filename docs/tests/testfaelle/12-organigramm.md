@@ -993,7 +993,8 @@ alle heraus und lässt sich zurücknehmen; nichts geht bei gleichzeitigem Speich
    **Erneut versuchen**.
 8. **Messen (zugleich O10-0):** Mit „Person simulieren“ eine Leitung, die **nicht** alle Obergruppen einer abgehakten Gruppe sehen darf:
    Bleibt die Gruppe abgehakt? Taucht sie wieder auf, liefert ChurchTools die Obergruppen je nach Recht unterschiedlich – dann notieren
-   (Folge: Haken gilt für diese Leitung nicht).
+   (Folge: Haken gilt für diese Leitung nicht). **Auf API-Ebene gemessen 03.12.2026:** `/groups/hierarchies` liefert für alle Personen
+   dieselben Obergruppen (auch unsichtbare, als IDs) – der Haken hält. Offen bleibt nur die Gegenprobe in der Oberfläche.
 
 <details><summary>Technisches</summary>
 
@@ -1001,5 +1002,43 @@ alle heraus und lässt sich zurücknehmen; nichts geht bei gleichzeitigem Speich
 - **Betrifft:** `shared/organigramm/gewollt.ts`, `shared/organigramm/hinweise.ts`, `shared/organigramm/stellen.ts`, `organigramm/src/gewolltSpeicher.ts`, `organigramm/src/useGewollt.ts`, `organigramm/src/Hinweise.tsx`, `organigramm/src/App.tsx`, `organigramm/src/demo.ts`
 - **Automatisiert:** größtenteils – `gewollt.test.ts` (Format, Obergruppen geändert, Konflikt-Wiederholung), `hinweise.test.ts` (Karte, Bereich, Schlüssel), `stellen.test.ts` (eine Zählregel, `wegText`), `gewolltSpeicher.test.ts` (Lesen in vier Fällen, kein Recht beim Anlegen, zwei Schreiber), `App.test.tsx` („O10-3“: Karte, Abhaken, leise Zeile, Sperren, Konflikt, kein optimistischer Haken); Aussehen und die echten Rechte von ChurchTools nur in der Test-Instanz
 - **Historie:** #1255 (O10-3)
+
+</details>
+
+### TF-ORG-28 · Obergruppen, die du nicht sehen kannst: grauer Kasten
+
+**Das brauchst du:** Die Test-Instanz mit der Erweiterung, als **Spike Musiker** angemeldet (sieht viele Gruppen nicht); dazu
+Rechner und Handy (375 px). Im Demo-Modus `?demo` gibt es dasselbe im Kleinen: „Hauskreis Nord“ und „Hauskreis Süd“ hängen unter einer
+Gruppe, die es nur in der Hierarchie gibt.
+
+**Das muss passieren:** Statt vieler einzelner Bereiche stehen die Gruppen, deren Obergruppe du nicht sehen darfst, zusammen unter
+einem grauen, gestrichelten Kasten mit Schloss „Gruppe, die du nicht sehen kannst“. Der Kasten öffnet nichts.
+
+1. Reiter **Organigramm**, Ansicht **Karten**: Statt 16 einzelner Bereiche stehen **drei Kästen**: über „TEST Lobpreisabend“,
+   „Lobpreisfreizeit“ u. a. (Obergruppe **9**), über „Kindertag“ und „TEST Tontechnik-Grundkurs“ (**7**) und über „TEST O9 Wechsel Kinder →
+   Ziel“ (**312**). Der Kasten ist grau, gestrichelt, mit Schloss – ein Klick darauf öffnet **kein** Fenster.
+2. **Liste** und die **Diagramme** (Von oben, Von links, Mindmap): derselbe Kasten, ebenfalls ohne Klick; die Gruppen darunter lassen sich
+   öffnen; das Kästchen im Diagramm ist so breit, dass der Name nicht abgeschnitten wird.
+3. **Bereich**: Die Gruppen unter den Kästen sind weiter wählbar (einzeln, wie vorher), „Gruppe, die du nicht sehen kannst“ steht
+   **nicht** in der Auswahl. Eine wählen: Das Organigramm zeigt nur sie.
+4. Eine Gruppe unter einem Kasten öffnen: Unter **„Gehört zu“** steht eine graue Zeile mit Schloss „Gruppe, die du nicht sehen kannst“,
+   **ohne** „Ändern“ und „Lösen“; der Knopf heißt **„＋ Weitere Obergruppe“** (nicht „Unter eine Gruppe hängen“), und „… ist ein eigener
+   Bereich“ steht **nicht** da.
+5. **Suche** (Lupe) nach „gruppe“ oder „sehen“: Der Kasten wird **nie** als Treffer markiert; sucht man eine Gruppe darunter, steht
+   er blass als Weg da.
+6. **Präsentieren**: In der Übersicht stehen die Kästen **ganz hinten** (hinter allen echten Bereichen, auch wenn sie mehr Gruppen
+   haben) als gestrichelte Kacheln mit Schloss, ohne Leitung und **ohne Klick**. Mit **Weiter** kommst du zu ihrer Seite mit den Gruppen
+   darunter als Spalten. Auch in der Karten- und Listenansicht stehen die Kästen **hinter** den echten Bereichen.
+7. **PDF / Drucken** (Von oben und Liste): Der Kasten steht grau mit Schloss auf dem Blatt; das Schloss ist ein Bild, kein Fragezeichen
+   oder leeres Kästchen. Die PDF öffnen und prüfen.
+8. **Einstellungen** (als Admin): Der Kasten hat kein Häkchen zum Ausblenden; blendest du alle Gruppen darunter aus, verschwindet er.
+9. Am **Handy** (375 px, Liste und Karten): Der Kasten bricht um, nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/organigramm/gruppen.ts`, `shared/organigramm/ansichten.ts`, `shared/organigramm/suche.ts`, `shared/organigramm/stellen.ts`, `shared/organigramm/praesentation.ts`, `organigramm/src/VerborgeneGruppe.tsx`, `organigramm/src/Schloss.tsx`, `organigramm/src/Organigramm.tsx`, `organigramm/src/Liste.tsx`, `organigramm/src/DiagrammBild.tsx`, `organigramm/src/BlattSeite.tsx`, `organigramm/src/Praesentation.tsx`, `organigramm/src/GruppenFenster.tsx`, `organigramm/src/EinstellungenFenster.tsx`, `ui/teilen/svgSeitenPdf.ts`, `organigramm/src/demo.ts`
+- **Automatisiert:** größtenteils – `gruppen.test.ts` (Baum mit Platzhaltern, Typ-Filter, „Gehört zu“), `ansichten.test.ts` (Bereich-Auswahl, Pfade), `suche.test.ts`, `stellen.test.ts`, `praesentation.test.ts`, `Diagramm.test.tsx`, `PdfFenster.test.tsx`, `svgSeitenPdf.test.ts`, `App.test.tsx` („O10-4“); die echte Hierarchie von ChurchTools, das Aussehen, das Schloss in der erzeugten PDF und das Handy nur in der Test-Instanz
+- **Historie:** #1263 (O10-4)
 
 </details>

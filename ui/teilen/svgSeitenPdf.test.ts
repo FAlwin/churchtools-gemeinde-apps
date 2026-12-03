@@ -63,6 +63,18 @@ describe('stileEinbetten', () => {
   });
 });
 
+describe('stileEinbetten – Strichelung (O10-4)', () => {
+  it('eine gestrichelte Linie bleibt gestrichelt (ohne px, mit Leerzeichen); „none“ wird nicht zum Attribut', () => {
+    const svg = seite(
+      '<rect class="grau" width="10" height="5"/><rect class="voll" width="10" height="5"/>',
+      '.grau { stroke: #999; stroke-dasharray: 4 3; } .voll { stroke: #999; }',
+    );
+    const [grau, voll] = [...stileEinbetten(svg, 'GemeindeSans').querySelectorAll('rect')];
+    expect(grau.getAttribute('stroke-dasharray')).toMatch(/^4[ ,]+3$/);
+    expect(voll.hasAttribute('stroke-dasharray')).toBe(false);
+  });
+});
+
 describe('stileEinbetten – Rundungen aus dem Stil (O7b-8)', () => {
   it('eine Rundung per Stil (`rx: var(--r-tile)`) wird Attribut; „auto“ (keine Angabe) nicht – damit käme svg2pdf nicht zurecht', () => {
     const svg = seite(

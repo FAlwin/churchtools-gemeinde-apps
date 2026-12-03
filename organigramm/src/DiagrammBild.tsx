@@ -18,6 +18,7 @@ import {
   ZEILEN_EINZUG,
   type KastenZeile,
 } from './messung';
+import { Schloss } from './Schloss';
 import styles from './Diagramm.module.scss';
 
 type GruppenEigenschaften = SVGProps<SVGGElement>;
@@ -91,20 +92,30 @@ export function DiagrammBild({
         const { knoten: k, x, y, breite, hoehe } = lage;
         const stil = k.ebene === 0 ? styles.spitze : fett(k) ? styles.fett : '';
         const klick = k.id === null || !knoten ? null : knoten(lage);
-        const darunter = zeilen?.(k) ?? [];
-        const kachel = farbe(k);
+        // Ein Platzhalter (O10-4) hat weder Personen noch ein „2×“ und statt der Kachel ein Schloss.
+        const darunter = k.verborgen ? [] : (zeilen?.(k) ?? []);
+        const kachel = k.verborgen ? null : farbe(k);
         const markiert =
           (marke && k.id !== null ? ' ' + styles[marke(k)] : '') +
           (blinkt === k.schluessel ? ' ' + styles.blinkt : '');
-        const obergruppen = k.id === null ? undefined : mehrfach?.get(k.id);
+        const obergruppen = k.id === null || k.verborgen ? undefined : mehrfach?.get(k.id);
         return (
           <g
             key={k.schluessel}
-            className={`${styles.knoten}${klick ? ' ' + styles.klickbar : ''} ${stil}${markiert}`}
+            className={`${styles.knoten}${klick ? ' ' + styles.klickbar : ''} ${stil}${markiert}${k.verborgen ? ' ' + styles.verborgen : ''}`}
             {...klick}
           >
             <title>{k.name}</title>
             <rect x={x} y={y} width={breite} height={hoehe} rx={6} />
+            {k.verborgen && (
+              <Schloss
+                x={x + KACHEL_LINKS}
+                y={y + (HOEHE - KACHEL) / 2}
+                groesse={KACHEL}
+                korper={styles.schlossKorper}
+                buegel={styles.schlossBuegel}
+              />
+            )}
             {kachel !== null && (
               <>
                 <rect
@@ -127,8 +138,8 @@ export function DiagrammBild({
               </>
             )}
             <text
-              className={kachel !== null ? styles.nameNachKachel : undefined}
-              x={kachel !== null ? x + NAME_NACH_KACHEL : x + breite / 2}
+              className={kachel !== null || k.verborgen ? styles.nameNachKachel : undefined}
+              x={kachel !== null || k.verborgen ? x + NAME_NACH_KACHEL : x + breite / 2}
               y={y + HOEHE / 2}
             >
               {kuerzen(k, breite)}

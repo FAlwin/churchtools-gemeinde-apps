@@ -129,14 +129,14 @@ ist der zertifizierte Partner, die Gemeinde hat das Abo, unsere App löst nur au
 
 Gemessen am 11.08.2026, Einzelheiten in [`churchtools-songselect.md`](./churchtools-songselect.md):
 
-| Was                      | Aufruf                                                          | Ändert etwas? |
-| ------------------------ | --------------------------------------------------------------- | ------------- |
-| Nach Titel suchen        | `getCCLISongsMatchingTitle` (seit #1239: `GET /api/ccli/songs`) | nein          |
-| Per CCLI-Nummer abfragen | `getCCLISongData` (seit #1239: `GET /api/ccli/songs/{nr}`)      | nein          |
-| ChordPro holen           | `getCCLIChordPro` (mit Tonart!)                                 | **ja**        |
+| Was                      | Aufruf                                                                        | Ändert etwas? |
+| ------------------------ | ----------------------------------------------------------------------------- | ------------- |
+| Nach Titel suchen        | `getCCLISongsMatchingTitle` (seit #1239: `GET /api/ccli/songs`)               | nein          |
+| Per CCLI-Nummer abfragen | `getCCLISongData` (seit #1239: `GET /api/ccli/songs/{nr}`)                    | nein          |
+| ChordPro holen           | `getCCLIChordPro` (seit #1239: `POST …/files/ccli`, legt die Datei selbst an) | **ja**        |
 
-Alle drei über `POST /index.php?q=churchservice/ajax` mit CSRF-Token und Sitzungs-Cookie – **beides
-hat unser Server bereits.**
+Damals alle drei über `POST /index.php?q=churchservice/ajax` mit CSRF-Token und Sitzungs-Cookie – **beides
+hat unser Server bereits.** Seit #1239 (02.12.2026) laufen sie über die REST-API (Spalte „Aufruf“).
 
 ### 5.1 Was daraus für den Nutzer wird
 

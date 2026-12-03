@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { parseChordPro, parseLine, parseMetadata, teileImFlow } from '@shared/lieder/chordpro';
 import { ablaufKuerzel as ablaufKuerzelVon } from '@shared/lieder/ablaufKuerzel';
+import { metaWerte } from '@shared/ct/chordproMeta';
 import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import type { Abbildung, Satzplan, Stueck } from './rollenAbbildung';
@@ -605,12 +606,45 @@ export function generateChordPdf(
     d.setTextColor(...MUTED_COLOR);
     d.text(`CCLI-Liednummer ${song.ccli}`, PAGE_W / 2, ccliY, { align: 'center' });
   }
+  // Lizenzhinweis `{footer: …}` (CCLI-Blätter, #1267): SongSelect-Bedingungen 5.7: CCLI-Hinweise nicht entfernen. Klein
+  // unter der Liednummer – auf A4 im unteren Rand, der Inhalt rückt dafür NICHT: Anmerkungen sind in
+  // A4-Lagen gespeichert (#614) und lägen sonst auf jedem CCLI-Blatt daneben. Ohne `{footer}` läuft hier nichts.
+  const hinweis = lizenzHinweis(song.chordpro);
+  let fussY = ccliY; // Grundlinie der untersten Fußzeile
+  if (hinweis) {
+    d.setFont('helvetica', 'normal');
+    d.setFontSize(HINWEIS_PT);
+    d.setTextColor(...MUTED_COLOR);
+    const zeilen = d.splitTextToSize(hinweis, PAGE_W - 2 * MARGIN) as string[];
+    let hy = song.ccli ? ccliY + HINWEIS_ABSTAND : ccliY;
+    // Ein überlanger Hinweis rückt auf A4 als Ganzes hoch, statt über den Blattrand zu laufen.
+    if (!rolle) hy = Math.min(hy, PAGE_H - 4 - (zeilen.length - 1) * HINWEIS_ZEILE);
+    zeilen.forEach((z, i) => {
+      fussY = hy + i * HINWEIS_ZEILE;
+      d.text(z, PAGE_W / 2, fussY, { align: 'center' });
+    });
+  }
   if (protokoll) {
-    protokoll.hoehe = (song.ccli ? ccliY + 2 : inhaltEnde) + MARGIN;
+    protokoll.hoehe = (song.ccli || hinweis ? fussY + 2 : inhaltEnde) + MARGIN;
     protokoll.seiten = pageNo + 1;
   }
 
   return d;
+}
+
+/** Schriftgröße des Lizenzhinweises (pt) – kleiner als die CCLI-Liednummer darüber. */
+const HINWEIS_PT = 6.5;
+/** Abstand Liednummer → Hinweis und Hinweis-Zeile → Zeile (mm, Grundlinie zu Grundlinie). */
+const HINWEIS_ABSTAND = 3.2;
+const HINWEIS_ZEILE = 2.6;
+
+/**
+ * **Der Lizenzhinweis eines Blatts:** alle `{footer: …}`-Zeilen, in Dateireihenfolge zu einem Text verbunden – leer
+ * heißt „keiner“. Gelesen mit derselben Grammatik wie die übrigen Kopfzeilen (`metaWerte`); eine Version trägt ihn
+ * mit, weil das Blatt den angezeigten Text liest.
+ */
+export function lizenzHinweis(chordpro: string | null | undefined): string {
+  return metaWerte(chordpro ?? '', 'footer').join(' ');
 }
 
 function neuesA4(): jsPDF {

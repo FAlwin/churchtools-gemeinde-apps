@@ -20,6 +20,7 @@ import {
   uploadArrangementFile,
 } from '../services/churchtoolsApi';
 import { umbenannteVersionMitnehmen } from '../services/versionUmbenannt';
+import type { NotenblattArt } from '@shared/ct/songselect';
 import { shareOrDownload } from '@ui/teilen/shareFile';
 import { pruefeUpload, umbenennVorlage } from '../utils/dateiVerwaltung';
 import { schluessel } from './abfrageSchluessel';
@@ -127,13 +128,23 @@ export function useArrangementDateien({
    * **Ersetzt** ein vorhandenes Original-ChordPro – deshalb fragt die Oberfläche vorher, und deshalb
    * steht die Folge im Text der Rückfrage. Der Server erledigt die Reihenfolge (erst holen, dann das
    * alte löschen); hier zählt nur, dass ein Fehlschlag **benannt** wird.
+   *
+   * `art` `liedtext` (#1262): hat SongSelect für das Lied keine Akkorde, aber den Text, entsteht ein Notenblatt nur aus
+   * dem Text. Welche Art, entscheidet der Aufrufer an den Format-Flags von SongSelect.
    */
   const [holtChordPro, setHoltChordPro] = useState(false);
-  const chordProHolen = async (songNumber: number): Promise<void> => {
+  const chordProHolen = async (
+    songNumber: number,
+    art: NotenblattArt = 'chordPro',
+  ): Promise<void> => {
     setHoltChordPro(true);
     try {
-      await holeChordProAusSongSelect(songId, arrangementId, songNumber);
-      showToast('Notenblatt aus SongSelect geholt.');
+      await holeChordProAusSongSelect(songId, arrangementId, songNumber, art);
+      showToast(
+        art === 'liedtext'
+          ? 'Notenblatt aus dem Liedtext von SongSelect angelegt.'
+          : 'Notenblatt aus SongSelect geholt.',
+      );
       auffrischen();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Das Holen aus SongSelect ist fehlgeschlagen.');

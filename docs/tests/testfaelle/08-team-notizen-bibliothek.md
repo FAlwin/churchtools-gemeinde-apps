@@ -553,3 +553,33 @@ würde Tonart, Tempo und Länge löschen, und das ließe sich über die App nich
 - **Historie:** #396 (20.09.2026), gemessen mit `server/scripts/probe-arrangements.ts` und `-alt.ts`; Schritt 4b aus dem Code-Check (v2.25.1, 21.09.2026)
 
 </details>
+
+### TF-LIB-11 · Notenblatt aus dem Liedtext von SongSelect (Lied ohne Akkorde)
+
+**Das brauchst du:** SongSelect-Recht in ChurchTools, die Test-Instanz und ein **Lied, zu dem CCLI keine Akkorde (kein
+ChordPro), aber den Liedtext hat** – in der SongSelect-Suche steht dann „nur Text“ in der Unterzeile. Ein **Testlied**,
+das du anlegen und wieder löschen darfst (wie in TF-LIB-03). Dieser Test schreibt in ChurchTools.
+
+**Das muss passieren:** Das Lied bekommt ein Notenblatt **nur mit dem Text** (ohne Akkorde), darin der **Lizenzhinweis von
+CCLI**. Es bleibt **keine** `.txt` und keine `.sng` im Arrangement zurück – nur das Notenblatt.
+
+1. Plus › in der SongSelect-Suche das Lied „nur Text“ antippen › Kategorie wählen › **Anlegen**. Die Erfolgsansicht sagt
+   „… mit Notenblatt aus dem Liedtext von SongSelect“ und darunter, dass die Akkorde im Editor ergänzt werden können.
+2. **Notenblatt bearbeiten** tippen: Der Editor zeigt die Abschnitte („Vers 1“, „Chorus 1“ …) mit dem Text, ohne Akkorde.
+   Der Hinweis von CCLI („For use solely with the SongSelect Terms of Use …“) ist Teil der Datei (Kopfzeile `{footer: …}`).
+3. Lied-Menü › Bearbeiten › **Dateien verwalten**: Es liegt **ein** Notenblatt (`….chordpro`), **keine** `.txt`/`.sng`.
+4. **Bestehendes Arrangement:** Ein zweites Testlied **ohne Notenblatt** und mit dieser CCLI-Nummer anlegen (z. B. über
+   „Trotzdem neu anlegen“ ohne Nummer abbrechen, dann in ChurchTools die Nummer eintragen). **Dateien verwalten**: Dort
+   steht **„Liedtext aus SongSelect holen …“** (nicht „Notenblatt aus SongSelect holen …“) – antippen, bestätigen. Das
+   Notenblatt erscheint, `.txt`/`.sng` nicht.
+5. Ein Lied **mit** Akkorden bei CCLI: Dort heißt der Eintrag weiterhin „Notenblatt aus SongSelect holen …“.
+6. Beide Testlieder löschen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/lieder/liedtextBlatt.ts`, `shared/ct/songselect.ts`, `ui/lied/liedFormular.ts`, `ui/lied/useNeuesLied.ts`, `ui/lied/NewSongSheet.tsx`, `client/src/components/DateiFenster.tsx`, `client/src/components/ArrangementFilesSheet.tsx`, `client/src/hooks/useArrangementDateien.ts`, `server/src/controllers/songSelectController.ts`
+- **Automatisiert:** weitgehend – `shared/lieder/liedtextBlatt.test.ts` (Umwandlung, Lizenzhinweis, BOM/CRLF), `shared/ct/songselect.test.ts` (Ablauf mit Attrappe: Import → schreiben → `.txt`/`.sng` gelöscht, Fehlerzweige, 502 beim ChordPro-Weg ergibt KEIN Text-Blatt), `ui/lied/liedFormular.test.ts` und `ui/lied/useNeuesLied.test.tsx` (Plan nach Format-Flags, Hand-Nummer), `client/src/components/DateiFenster.test.tsx` (welcher Eintrag), `server/src/services/arrangementFileVerwaltung.test.ts`; von Hand bleibt, dass ChurchTools `lyrics` wirklich so liefert und aufräumbar anlegt
+- **Historie:** #1262 (gemessen 03.12.2026 an der Test-Instanz, ChurchTools 3.139.1)
+
+</details>

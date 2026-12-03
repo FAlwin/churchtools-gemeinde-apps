@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { SetlistSong } from '@shared/types/index';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { ArrangementFilesSheet } from './ArrangementFilesSheet';
@@ -6,6 +7,7 @@ import { AkkordblattFenster } from './AkkordblattFenster';
 import { DateiUmbenennenFenster } from './DateiUmbenennenFenster';
 import type { useArrangementDateien } from '../hooks/useArrangementDateien';
 import { loeschFrage } from '../utils/dateiVerwaltung';
+import { getSongSelectSong } from '../services/churchtoolsApi';
 import type { NamenQuelle } from '../utils/annotationLevelLabel';
 import type { ChartFenster } from '../hooks/useChartOverlay';
 
@@ -33,6 +35,22 @@ export function DateiFenster({
   const [songSelectFrage, setSongSelectFrage] = useState(false);
   /** Das Fenster „Akkordblatt aus SongSelect“ (#1223) – kommt zusätzlich, ersetzt nichts. */
   const [akkordblattOffen, setAkkordblattOffen] = useState(false);
+  /**
+   * **Welches Format hat SongSelect für dieses Lied?** (#1262) Nur gefragt, wenn der Eintrag überhaupt angeboten würde
+   * (Fenster offen, Lizenz, CCLI-Nummer, noch kein Notenblatt) – sonst fragte jedes Öffnen bei CCLI. Dieselbe Abfrage wie
+   * im Akkordblatt-Fenster (gleicher Schlüssel, ein Abruf). **Nur diese Auskunft entscheidet:** Ist sie noch offen oder
+   * gescheitert, bleibt es beim „Notenblatt“ wie bisher – ein Fehler macht nie ein Text-Blatt.
+   */
+  const hatNotenblatt = (datei.dateien.data ?? []).some((f) => f.kind === 'chordpro-original');
+  const ccliNummer = canUseCcli && song.ccli ? Number(song.ccli) : null;
+  const formate = useQuery({
+    queryKey: ['songselect-lied', ccliNummer],
+    queryFn: () => getSongSelectSong(ccliNummer as number),
+    enabled: overlay === 'files' && ccliNummer !== null && !hatNotenblatt,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const nurLiedtext = formate.data?.hasChordPro === false && formate.data.hasLyrics === true;
   const akkordblattZu = (): void => {
     setAkkordblattOffen(false);
     datei.setAkkordblattFehler(null);
@@ -60,7 +78,7 @@ export function DateiFenster({
            */
           songSelect={
             canUseCcli && song.ccli
-              ? { songNumber: Number(song.ccli), laeuft: datei.holtChordPro }
+              ? { songNumber: Number(song.ccli), laeuft: datei.holtChordPro, nurLiedtext }
               : null
           }
           onDownload={(f) => void datei.herunterladen(f)}
@@ -78,12 +96,18 @@ export function DateiFenster({
         kommt aus dem Arrangement (CCLI transponiert beim Herunterladen). */}
       {songSelectFrage && song.ccli && (
         <ConfirmDialog
-          title="Notenblatt aus SongSelect holen?"
-          message={`Für „${song.title}" (CCLI-Nummer ${song.ccli}) wird das Notenblatt bei SongSelect geholt und in „${song.arrangementName}" abgelegt – in der Tonart des Arrangements. Ein vorhandenes Notenblatt dieses Arrangements wird dabei ERSETZT; deine eigenen Versionen bleiben.`}
+          title={
+            nurLiedtext ? 'Liedtext aus SongSelect holen?' : 'Notenblatt aus SongSelect holen?'
+          }
+          message={
+            nurLiedtext
+              ? `Für „${song.title}" (CCLI-Nummer ${song.ccli}) hat SongSelect keine Akkorde, aber den Liedtext. Er wird geholt und als Notenblatt ohne Akkorde in „${song.arrangementName}" abgelegt; die Akkorde kannst du danach im Editor ergänzen. Ein vorhandenes Notenblatt dieses Arrangements wird dabei ERSETZT; deine eigenen Versionen bleiben.`
+              : `Für „${song.title}" (CCLI-Nummer ${song.ccli}) wird das Notenblatt bei SongSelect geholt und in „${song.arrangementName}" abgelegt – in der Tonart des Arrangements. Ein vorhandenes Notenblatt dieses Arrangements wird dabei ERSETZT; deine eigenen Versionen bleiben.`
+          }
           confirmLabel="Holen"
           onConfirm={() => {
             setSongSelectFrage(false);
-            void datei.chordProHolen(Number(song.ccli));
+            void datei.chordProHolen(Number(song.ccli), nurLiedtext ? 'liedtext' : 'chordPro');
           }}
           onCancel={() => setSongSelectFrage(false)}
         />

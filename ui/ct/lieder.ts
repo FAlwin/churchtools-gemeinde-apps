@@ -32,7 +32,8 @@ import * as noten from '@shared/ct/notenblaetter';
 import type { CtNotenSchreiber } from '@shared/ct/notenblaetter';
 import {
   akkordblattAusSongSelect,
-  notenblattAusSongSelect,
+  notenblattNachArt,
+  type NotenblattArt,
   songSelectLied,
   songSelectLiedtext,
   songSelectSuchen,
@@ -302,14 +303,15 @@ export function notenblatt(
 
 /**
  * `POST /api/songs/:id/arrangements/:arr/songselect/chordpro` (3b-5) – das Original-Notenblatt aus
- * CCLI SongSelect holen und ersetzen; erst holen, dann das alte löschen (`notenblattAusSongSelect`).
+ * CCLI SongSelect holen und ersetzen; erst holen, dann das alte löschen (`notenblattNachArt`; `art` `liedtext` = nur Text, #1262).
  */
 export function notenblattAusCcli(
   songId: number,
   arrangementId: number,
   songNumber: number,
+  art: NotenblattArt = 'chordPro',
 ): Promise<ArrangementFileEntry[]> {
-  return notenblattAusSongSelect(liedSchreiber, songSelect, songId, arrangementId, songNumber);
+  return notenblattNachArt(liedSchreiber, songSelect, songId, arrangementId, songNumber, art);
 }
 
 /**

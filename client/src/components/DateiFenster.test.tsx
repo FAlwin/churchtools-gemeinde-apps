@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ArrangementFileEntry, SetlistSong } from '@shared/types/index';
@@ -9,9 +9,11 @@ import type { ChartFenster } from '../hooks/useChartOverlay';
 import { DateiFenster } from './DateiFenster';
 
 // Das Fenster „Akkordblatt“ fragt die Vorgabe-Tonart (Arrangement, CCLI) – hier fest: das Arrangement steht auf E.
+// Dieselbe Abfrage sagt dem Fenster auch, welche Formate SongSelect für das Lied hat (#1262) – je Test umstellbar.
+const { songSelectSong } = vi.hoisted(() => ({ songSelectSong: vi.fn() }));
 vi.mock('../services/churchtoolsApi', () => ({
   getArrangements: () => Promise.resolve([{ id: 1, name: 'Standard', key: 'E' }]),
-  getSongSelectSong: () => Promise.resolve({ defaultKey: null }),
+  getSongSelectSong: (...a: unknown[]) => songSelectSong(...a),
 }));
 
 /**
@@ -82,6 +84,11 @@ function zeigen(
   return { datei, setOverlay };
 }
 
+beforeEach(() => {
+  songSelectSong.mockReset();
+  songSelectSong.mockResolvedValue({ defaultKey: null, hasChordPro: true, hasLyrics: true });
+});
+
 describe('DateiFenster', () => {
   it('nur offen, wenn das Fenster „Dateien“ gewählt ist; „‹“ führt ins Menü, X schließt', () => {
     const zu = zeigen({}, { overlay: null });
@@ -103,7 +110,7 @@ describe('DateiFenster', () => {
     fireEvent.click(screen.getByText('Notenblatt aus SongSelect holen …'));
     expect(datei.chordProHolen).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Holen' }));
-    expect(datei.chordProHolen).toHaveBeenCalledWith(7001);
+    expect(datei.chordProHolen).toHaveBeenCalledWith(7001, 'chordPro');
   });
 
   /** #1223: Das Akkordblatt kommt zusätzlich – kein „ersetzt“-Hinweis, dafür Tonart und Spalten im Fenster. */
@@ -147,6 +154,62 @@ describe('DateiFenster', () => {
     const fenster = screen.getAllByRole('dialog').at(-1)!;
     fireEvent.click(within(fenster).getByRole('button', { name: 'Fenster schließen' }));
     expect(setOverlay).toHaveBeenCalledWith(null);
+  });
+
+  /** #1262: Welcher der beiden Einträge erscheint, entscheiden NUR die Format-Flags von SongSelect. */
+  describe('Liedtext statt Notenblatt (#1262)', () => {
+    const NOTENBLATT: ArrangementFileEntry = {
+      fileId: 4,
+      name: 'Treu.chordpro',
+      label: 'Treu.chordpro',
+      size: 100,
+      kind: 'chordpro-original',
+    };
+    const ohneBlatt = {
+      dateien: { data: [PDF], isPending: false, fetchStatus: 'idle', error: null },
+    };
+
+    it('ohne Akkorde, mit Text: „Liedtext aus SongSelect holen …“ statt „Notenblatt …“, geholt als Liedtext', async () => {
+      songSelectSong.mockResolvedValue({ defaultKey: null, hasChordPro: false, hasLyrics: true });
+      const { datei } = zeigen(ohneBlatt as never);
+      fireEvent.click(await screen.findByText('Liedtext aus SongSelect holen …'));
+      expect(screen.queryByText('Notenblatt aus SongSelect holen …')).toBeNull();
+      expect(songSelectSong).toHaveBeenCalledWith(7001);
+      fireEvent.click(screen.getByRole('button', { name: 'Holen' }));
+      expect(datei.chordProHolen).toHaveBeenCalledWith(7001, 'liedtext');
+    });
+
+    it('mit Akkorden: bleibt beim Notenblatt', async () => {
+      const { datei } = zeigen(ohneBlatt as never);
+      await waitFor(() => expect(songSelectSong).toHaveBeenCalled());
+      expect(screen.queryByText('Liedtext aus SongSelect holen …')).toBeNull();
+      fireEvent.click(screen.getByText('Notenblatt aus SongSelect holen …'));
+      fireEvent.click(screen.getByRole('button', { name: 'Holen' }));
+      expect(datei.chordProHolen).toHaveBeenCalledWith(7001, 'chordPro');
+    });
+
+    it('die Abfrage scheitert (502): es bleibt beim Notenblatt – ein Fehler macht nie ein Text-Blatt', async () => {
+      songSelectSong.mockRejectedValue(new Error('SongSelect antwortet nicht.'));
+      const { datei } = zeigen(ohneBlatt as never);
+      await waitFor(() => expect(songSelectSong).toHaveBeenCalled());
+      fireEvent.click(screen.getByText('Notenblatt aus SongSelect holen …'));
+      fireEvent.click(screen.getByRole('button', { name: 'Holen' }));
+      expect(datei.chordProHolen).toHaveBeenCalledWith(7001, 'chordPro');
+      expect(screen.queryByText('Liedtext aus SongSelect holen …')).toBeNull();
+    });
+
+    it('mit Notenblatt, ohne Recht oder ohne offenes Fenster: kein Liedtext-Eintrag und keine Abfrage bei CCLI', () => {
+      songSelectSong.mockResolvedValue({ defaultKey: null, hasChordPro: false, hasLyrics: true });
+      zeigen({
+        dateien: { data: [NOTENBLATT], isPending: false, fetchStatus: 'idle', error: null },
+      } as never);
+      expect(screen.queryByText('Liedtext aus SongSelect holen …')).toBeNull();
+      cleanup();
+      zeigen(ohneBlatt as never, { canUseCcli: false });
+      cleanup();
+      zeigen(ohneBlatt as never, { overlay: null });
+      expect(songSelectSong).not.toHaveBeenCalled();
+    });
   });
 
   it('Löschen erst nach der Rückfrage', () => {

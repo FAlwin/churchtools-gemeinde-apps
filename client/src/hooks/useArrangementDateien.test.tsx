@@ -24,10 +24,12 @@ const getSongFileBlob = vi.fn();
 const renameArrangementFile = vi.fn();
 const updateVersion = vi.fn();
 const holeAkkordblattAusSongSelect = vi.fn();
+const holeChordProAusSongSelect = vi.fn();
 vi.mock('../services/churchtoolsApi', () => ({
   renameArrangementFile: (...a: unknown[]) => renameArrangementFile(...a),
   updateVersion: (...a: unknown[]) => updateVersion(...a),
   holeAkkordblattAusSongSelect: (...a: unknown[]) => holeAkkordblattAusSongSelect(...a),
+  holeChordProAusSongSelect: (...a: unknown[]) => holeChordProAusSongSelect(...a),
   getArrangementFiles: (...a: unknown[]) => getArrangementFiles(...a),
   uploadArrangementFile: (...a: unknown[]) => uploadArrangementFile(...a),
   deleteSongFile: (...a: unknown[]) => deleteSongFile(...a),
@@ -267,6 +269,25 @@ describe('useArrangementDateien – umbenennen', () => {
     act(() => result.current.setUmbenennDatei(null));
     act(() => result.current.setUmbenennDatei(PDF));
     expect(result.current.umbenennFehler).toBeNull();
+  });
+});
+
+describe('useArrangementDateien – Notenblatt aus SongSelect (#322, #1262)', () => {
+  it('Akkorde (Standard) und Liedtext gehen mit ihrer Art an den Weg und melden sich verschieden', async () => {
+    holeChordProAusSongSelect.mockResolvedValue(LISTE);
+    const { result, showToast } = starte();
+    await act(async () => {
+      await result.current.chordProHolen(4328979);
+    });
+    expect(holeChordProAusSongSelect).toHaveBeenLastCalledWith(12, 500, 4328979, 'chordPro');
+    expect(showToast).toHaveBeenLastCalledWith('Notenblatt aus SongSelect geholt.');
+    await act(async () => {
+      await result.current.chordProHolen(4328979, 'liedtext');
+    });
+    expect(holeChordProAusSongSelect).toHaveBeenLastCalledWith(12, 500, 4328979, 'liedtext');
+    expect(showToast).toHaveBeenLastCalledWith(
+      'Notenblatt aus dem Liedtext von SongSelect angelegt.',
+    );
   });
 });
 

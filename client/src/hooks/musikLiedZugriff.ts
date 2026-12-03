@@ -35,8 +35,8 @@ export const musikLiedZugriff: LiedZugriff = {
   kategorien: api.getSongCategories,
   liedAnlegen: api.legeLiedAn,
   anlegenUngewiss: anlegenUngewissAus,
-  notenblattAusSongSelect: async (songId, arrangementId, songNumber) => {
-    await api.holeChordProAusSongSelect(songId, arrangementId, songNumber);
+  notenblattAusSongSelect: async (songId, arrangementId, songNumber, art) => {
+    await api.holeChordProAusSongSelect(songId, arrangementId, songNumber, art);
   },
   notenblattLesen: async (songId, arrangementId) =>
     notenblattTextAus(await api.getSongChart(songId, arrangementId)),

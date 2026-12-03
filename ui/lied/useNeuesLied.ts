@@ -3,7 +3,7 @@
  * scheitern können.**
  *
  * Anlegen (Lied + Arrangement, serverseitig ein Aufruf), auf Wunsch der Ablauf-Eintrag, danach das
- * Notenblatt aus SongSelect. Warum das ein Hook mit Tests ist und nicht in der Komponente steht: Hier
+ * Notenblatt aus SongSelect (mit Akkorden, oder – hat CCLI keine – nur der Liedtext, #1262). Warum das ein Hook mit Tests ist und nicht in der Komponente steht: Hier
  * liegen die Regeln, die sich nicht ansehen lassen, ohne sie auszulösen –
  *
  *  - **ein Fehlschlag beim Notenblatt macht das Lied nicht ungültig.** Es existiert; die Oberfläche
@@ -31,8 +31,11 @@ export interface NeuesLiedErgebnis {
   name: string;
   /** Hat das Lied jetzt ein Notenblatt aus SongSelect? */
   notenblatt: boolean;
-  /** Woher das Notenblatt kam – für den Satz in der Erfolgsansicht. */
-  notenblattQuelle: 'songselect' | 'eigenes' | null;
+  /**
+   * Woher das Notenblatt kam – für den Satz in der Erfolgsansicht: `songselect` (mit Akkorden), `songselect-text`
+   * (nur der Liedtext von SongSelect, #1262) oder `eigenes` (im Editor geschrieben).
+   */
+  notenblattQuelle: 'songselect' | 'songselect-text' | 'eigenes' | null;
   /**
    * Was außerdem gesagt werden muss: Notenblatt nicht geholt, Ablauf-Eintrag fehlgeschlagen.
    *
@@ -113,22 +116,37 @@ export function useNeuesLied({ canUseCcli }: Args) {
       const hinweise: string[] = [];
 
       let notenblatt = false;
-      const plan = notenblattPlan(formular, treffer, canUseCcli);
+      let nurText = false;
+      let plan = notenblattPlan(formular, treffer, canUseCcli);
+      if (plan && 'art' in plan && plan.art === 'pruefen') {
+        // Von Hand eingetippte Nummer: erst fragen, was SongSelect für dieses Lied hat (#1262). **Nur die Auskunft
+        // entscheidet** – scheitert die Abfrage (Netz, 502), bleibt es beim ChordPro-Versuch wie bisher; aus einem
+        // Fehler wird nie ein Text-Blatt.
+        const gefunden = await quelle.songSelectLied(plan.songNumber).catch(() => null);
+        const genauer = gefunden ? notenblattPlan(formular, gefunden, canUseCcli) : null;
+        plan =
+          genauer && !('art' in genauer && genauer.art === 'pruefen')
+            ? genauer
+            : { ...plan, art: 'chordPro' };
+      }
       if (plan && 'grund' in plan) {
         hinweise.push(plan.grund);
       } else if (plan) {
+        const art = plan.art === 'liedtext' ? 'liedtext' : 'chordPro';
         try {
           await quelle.notenblattAusSongSelect(
             angelegt.songId,
             angelegt.arrangementId,
             plan.songNumber,
+            art,
           );
           notenblatt = true;
+          nurText = art === 'liedtext';
         } catch (e) {
           // Das Lied bleibt bestehen – nur das Blatt fehlt. Der Grund kommt vom Server (Lizenz, Netz),
           // damit klar ist, ob ein zweiter Versuch überhaupt Sinn hat (#270).
           hinweise.push(
-            `Das Notenblatt konnte nicht aus SongSelect geholt werden: ${
+            `Das Notenblatt${art === 'liedtext' ? ' mit dem Liedtext' : ''} konnte nicht aus SongSelect geholt werden: ${
               e instanceof Error ? e.message : 'unbekannter Fehler'
             } Im Lied-Menü unter „Bearbeiten" → „Dateien verwalten" lässt es sich nachholen.`,
           );
@@ -140,7 +158,7 @@ export function useNeuesLied({ canUseCcli }: Args) {
         arrangementId: angelegt.arrangementId,
         name: formular.name.trim(),
         notenblatt,
-        notenblattQuelle: notenblatt ? 'songselect' : null,
+        notenblattQuelle: notenblatt ? (nurText ? 'songselect-text' : 'songselect') : null,
         hinweise,
       });
     } catch (e) {

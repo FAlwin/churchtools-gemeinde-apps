@@ -21,15 +21,16 @@ export const SONGSELECT_MIN_ZEICHEN = 3;
  * gemessen). Ohne Autor und Nummer stehen in der Liste zwanzig Zeilen mit demselben Titel.
  *
  * „Akkorde" meint das ChordPro, das die App danach holt – deshalb steht es hier und nicht nur als
- * Häkchen: Ohne Akkorde bekommt das Lied kein Notenblatt.
+ * Häkchen: Ohne Akkorde bekommt das Lied nur ein Notenblatt aus dem Text (falls es den gibt, #1262).
  */
 export function trefferUnterzeile(t: SongSelectTreffer): string {
   const teile: string[] = [];
   if (t.authors.length > 0) teile.push(t.authors.join(', '));
   teile.push(`Nr. ${t.songNumber}`);
   if (t.hasChordPro) teile.push('Akkorde');
+  // Mit Liedtext legt die App auch ohne Akkorde ein Notenblatt an (#1262) – das PDF kommt als Akkordblatt dazu.
+  else if (t.hasLyrics) teile.push(t.hasChordSheet ? 'nur Text und Notenblatt (PDF)' : 'nur Text');
   else if (t.hasChordSheet) teile.push('nur Notenblatt (PDF)');
-  else if (t.hasLyrics) teile.push('nur Text');
   return teile.join(' · ');
 }
 

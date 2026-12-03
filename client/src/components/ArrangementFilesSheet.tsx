@@ -43,8 +43,11 @@ interface ArrangementFilesSheetProps {
    *
    * `null`, wenn nicht: keine SongSelect-Lizenz der Gemeinde, oder das Lied hat keine CCLI-Nummer.
    * Ein Knopf, der ohne beides immer scheitert, ist schlimmer als keiner.
+   *
+   * `nurLiedtext` (#1262): SongSelect hat für das Lied keine Akkorde, aber den Text – dann heißt der Eintrag „Liedtext aus
+   * SongSelect holen …“ statt „Notenblatt …“ (gleiche Bedingungen, anderes Format). Unbekannt oder `false` = Notenblatt.
    */
-  songSelect: { songNumber: number; laeuft: boolean } | null;
+  songSelect: { songNumber: number; laeuft: boolean; nurLiedtext?: boolean } | null;
   onDownload: (file: ArrangementFileEntry) => void;
   onUpload: (datei: File) => void;
   onDelete: (file: ArrangementFileEntry) => void;
@@ -106,7 +109,11 @@ export function ArrangementFilesSheet({
           ? []
           : [
               {
-                text: songSelect.laeuft ? 'Wird geholt …' : 'Notenblatt aus SongSelect holen …',
+                text: songSelect.laeuft
+                  ? 'Wird geholt …'
+                  : songSelect.nurLiedtext
+                    ? 'Liedtext aus SongSelect holen …'
+                    : 'Notenblatt aus SongSelect holen …',
                 onClick: onSongSelect,
               },
             ]),

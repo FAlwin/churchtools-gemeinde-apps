@@ -35,7 +35,7 @@ const stufeAus = (x: unknown): PersonenStufe =>
       ? (x as PersonenStufe)
       : 'zahl';
 
-const ids = (x: unknown): number[] | null =>
+export const ids = (x: unknown): number[] | null =>
   Array.isArray(x) && x.every((n) => Number.isInteger(n) && (n as number) > 0)
     ? [...new Set(x as number[])].sort((a, b) => a - b)
     : null;

@@ -11,6 +11,13 @@ export interface Gespeichertes {
   kategorie: string;
 }
 
+/** „Geprüfte Hinweise“ (O10-3): die Haken „gewollt“ im Reiter Hinweise. */
+export const GEPRUEFT: Gespeichertes = {
+  akk: 'die Haken „gewollt“',
+  alt: 'der alte Stand',
+  kategorie: 'Geprüfte Hinweise',
+};
+
 export const PLAN: Gespeichertes = { akk: 'den Plan', alt: 'der alte Plan', kategorie: 'Plan' };
 
 /**

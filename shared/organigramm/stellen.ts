@@ -47,14 +47,22 @@ function stellenJeGruppe(baum: readonly Knoten[]): Map<number, Stelle[]> {
   return je;
 }
 
-/** Gruppe → Zahl der verschiedenen direkten Obergruppen – nur die Gruppen mit mindestens `MEHRFACH_AB`. */
-export function mehrfachStellen(baum: readonly Knoten[]): Map<number, number> {
-  const out = new Map<number, number>();
+/** Gruppe → ihre Stellen – nur die Gruppen mit mindestens `MEHRFACH_AB` verschiedenen direkten Obergruppen. EINE Zählregel. */
+export function mehrfachWege(baum: readonly Knoten[]): Map<number, Stelle[]> {
+  const out = new Map<number, Stelle[]>();
   for (const [id, stellen] of stellenJeGruppe(baum)) {
-    if (stellen.length >= MEHRFACH_AB) out.set(id, stellen.length);
+    if (stellen.length >= MEHRFACH_AB) out.set(id, stellen);
   }
   return out;
 }
+
+/** Gruppe → Zahl der verschiedenen direkten Obergruppen – nur die Gruppen mit mindestens `MEHRFACH_AB`. */
+export function mehrfachStellen(baum: readonly Knoten[]): Map<number, number> {
+  return new Map([...mehrfachWege(baum)].map(([id, stellen]) => [id, stellen.length]));
+}
+
+/** Der Weg einer Stelle als Text: „Gottesdienst › Technik“ – für Gruppenfenster und Hinweis EINE Schreibweise. */
+export const wegText = (weg: readonly string[]): string => weg.join(' › ');
 
 /** Die Obergruppe, unter der der Pfad steht (vorletzter Teil) – `null` bei einem Bereich. */
 export function obergruppeAmPfad(pfad: string): number | null {

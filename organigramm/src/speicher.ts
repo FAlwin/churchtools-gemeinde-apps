@@ -43,7 +43,8 @@ export const dokumentGenau = <T>(
   aus: (roh: unknown) => T | null,
 ): Promise<KategorieDokument<T>> => dokumentLesenAls(kuerzel, art, aus, true);
 
-const grundAus = (e: unknown): SpeicherGrund =>
+/** Ein Fehler beim Lesen oder Schreiben als Grund – abgemeldet, kein Recht oder vorübergehend. */
+export const grundAus = (e: unknown): SpeicherGrund =>
   port.istAbgemeldet(e) ? 'abgemeldet' : port.istKeinRecht(e) ? 'kein-recht' : 'voruebergehend';
 
 async function dokumentLesenAls<T>(

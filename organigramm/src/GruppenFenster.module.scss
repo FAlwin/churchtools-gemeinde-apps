@@ -271,6 +271,8 @@
 }
 
 .weg {
+  // Der Weg bricht um, „Dorthin“ bleibt rechts in seiner Zeile (am Handy rutschte es bei langen Wegen darunter, 03.12.2026).
+  flex: 1 1 10em;
   min-width: 0;
   overflow-wrap: anywhere;
 }

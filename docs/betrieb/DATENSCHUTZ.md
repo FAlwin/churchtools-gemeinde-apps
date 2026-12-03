@@ -234,8 +234,9 @@ Namen enthalten.
   - Gruppen anlegen, umhängen und ändern, Mitglieder pflegen.
   - Rechte am Gruppentyp „Gruppenwechsel“.
   - Routinen, die nach 90 Tagen aus der Wechsel-Gruppe austragen (`shared/organigramm/gruppenwechsel.ts:56,580-607`).
-- Erweiterungs-Speicher `plan`, `sichtbar`, `gruppenwechsel`: Gruppen-IDs und Einstellungen, dazu Personen-ID und
-  Name der letzten Bearbeitung. Keine Mitgliederdaten.
+- Erweiterungs-Speicher `plan`, `sichtbar`, `gewollt`, `gruppenwechsel`: Gruppen-IDs und Einstellungen, dazu Personen-ID und
+  Name der letzten Bearbeitung (der Vorname der Person, die zuletzt gespeichert hat; `gewollt`: die abgehakten Hinweise
+  „Gruppe unter mehreren Obergruppen“). Keine Mitgliederdaten.
 
 **Fremddienste:** keine.
 

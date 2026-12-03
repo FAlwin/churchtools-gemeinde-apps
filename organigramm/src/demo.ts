@@ -150,7 +150,8 @@ const HIERARCHIE = [
   { groupId: 10, parents: [], children: [6, 9, 7] },
   { groupId: 7, parents: [10], children: [12, 15] },
   { groupId: 47, parents: [], children: [49] },
-  { groupId: 11, parents: [], children: [24] },
+  // Café Team 1 hängt auch unter dem Leitungsteam – die zweite Gruppe unter mehreren Obergruppen (O10-3: abhaken → eine bleibt).
+  { groupId: 11, parents: [], children: [24, 49] },
   // Stream hängt auch unter „Gemeinsam werden“ – für „Auch unter …“ (O10-2): zwei Obergruppen, zwei Stellen im Baum.
   { groupId: 24, parents: [11], children: [12] },
   { groupId: 300, parents: [], children: [301, 302, 303, 311, 312] },

@@ -18,6 +18,14 @@ import {
 import { ladeEinsaetze } from './ladeEinsaetze';
 import { ladePlan } from './plan';
 import { ladeSichtbarkeit, speichereSichtbarkeit } from './sichtbarkeitSpeicher';
+import { aendereGewolltImSpeicher, ladeGewollt } from './gewolltSpeicher';
+import {
+  aendereGewollt,
+  gewolltSetzen,
+  type Gewolltes,
+  type GewolltSpeichern,
+} from '@shared/organigramm/gewollt';
+import type { SpeicherGrund, Versioniert } from '@shared/ct/versionierterWert';
 import { ladeGruppenRechte, ladeTeilnehmerRolle } from './mitgliedschaft';
 import { personenSuchen } from '@ui/ct/personen';
 import type { PersonenStufe } from '@shared/organigramm/personen';
@@ -178,6 +186,14 @@ vi.mock('./sichtbarkeitSpeicher', () => ({
   ladeSichtbarkeit: vi.fn(),
   speichereSichtbarkeit: vi.fn(),
 }));
+// Die Haken „gewollt“ (O10-3) – ohne Angabe nichts abgehakt; Lesen und Speichern stellt der Block „O10-3“ ein.
+vi.mock('./gewolltSpeicher', async (original) => ({
+  ...(await original<typeof import('./gewolltSpeicher')>()),
+  ladeGewollt: vi.fn(),
+  aendereGewolltImSpeicher: vi.fn(),
+}));
+const gewolltLaden = vi.mocked(ladeGewollt);
+const gewolltAendern = vi.mocked(aendereGewolltImSpeicher);
 // Gruppenwechsel der Kinder (O9-2) – ohne Angabe nicht eingerichtet; die eigenen Tests stellen es ein.
 vi.mock('./gruppenwechselSpeicher', () => ({ ladeEinrichtung: vi.fn() }));
 vi.mock('./ladeKinderJugend', () => ({ ladeFerien: vi.fn(), ladeKjDaten: vi.fn() }));
@@ -398,6 +414,9 @@ beforeEach(() => {
   einsaetzeLaden.mockResolvedValue(EINSAETZE);
   einrichtungLaden.mockReset();
   einrichtungLaden.mockResolvedValue({ art: 'keine' });
+  gewolltLaden.mockReset();
+  gewolltLaden.mockResolvedValue({ art: 'keine' });
+  gewolltAendern.mockReset();
 });
 
 describe('App des Organigramms (O2)', () => {
@@ -3257,5 +3276,360 @@ describe('O9-3: Ausnahme setzen', () => {
       expect(screen.getByText('bleibt noch ein Jahr')).toBeTruthy();
       expect(screen.queryByText(/Ausnahme vom letzten Jahr/)).toBeNull();
     });
+  });
+});
+
+describe('O10-3: „Gruppen unter mehreren Obergruppen“ im Reiter Hinweise', () => {
+  // Stream (12): unter Technik (7, unter Gottesdienst 10) UND Café (47). Infos (34): unter Gottesdienst (10) UND Café (47).
+  const ELTERN_DREI = elternAus([
+    { groupId: 10, children: [7, 34] },
+    { groupId: 7, children: [12] },
+    { groupId: 47, children: [12, 34] },
+  ]);
+  const OBER_STREAM = [7, 47];
+  const OBER_INFOS = [10, 47];
+  const ueberschrift = (n: number) =>
+    n === 1 ? '1 Gruppe unter mehreren Obergruppen' : `${n} Gruppen unter mehreren Obergruppen`;
+
+  /** Ein nachgebauter Speicher von ChurchTools: Version, Konflikt – und Pannen, die ein Test auslöst. */
+  const gw: {
+    server: Versioniert<Gewolltes> | null;
+    /** Kaputter Inhalt statt eines lesbaren (andere Fassung). */
+    kaputt: boolean;
+    lesen: { art: 'unlesbar' } | { art: 'fehler'; grund: SpeicherGrund } | null;
+    panne: SpeicherGrund | null;
+    /** Läuft vor dem nächsten Speichern (ein anderer war schneller). */
+    vorSpeichern: (() => void) | null;
+    aufschub: Promise<void> | null;
+    gespeichert: number;
+  } = {
+    server: null,
+    kaputt: false,
+    lesen: null,
+    panne: null,
+    vorSpeichern: null,
+    aufschub: null,
+    gespeichert: 0,
+  };
+  const stand = (version: number, inhalt: Gewolltes, name = 'Bea'): Versioniert<Gewolltes> => ({
+    version,
+    zeit: `2026-12-03T10:0${version}:00Z`,
+    von: { personId: 2, name },
+    inhalt,
+  });
+  const fakeSpeichern =
+    (von: { personId: number; name: string }): GewolltSpeichern =>
+    async (inhalt, erwartet) => {
+      if (gw.aufschub) await gw.aufschub;
+      gw.vorSpeichern?.();
+      gw.vorSpeichern = null;
+      if (gw.panne) return { ok: false, grund: gw.panne };
+      if ((gw.server?.version ?? null) !== erwartet) {
+        return { ok: false, grund: 'konflikt', jetzt: gw.server };
+      }
+      gw.server = { ...stand((gw.server?.version ?? 0) + 1, inhalt), von };
+      gw.gespeichert++;
+      return { ok: true, daten: gw.server };
+    };
+
+  beforeEach(() => {
+    Object.assign(gw, {
+      server: null,
+      kaputt: false,
+      lesen: null,
+      panne: null,
+      vorSpeichern: null,
+      aufschub: null,
+      gespeichert: 0,
+    });
+    laden.mockResolvedValue(start({ baum: baumAus(GRUPPEN, ELTERN_DREI), eltern: ELTERN_DREI }));
+    gewolltLaden.mockImplementation(
+      async () => gw.lesen ?? (gw.server ? { art: 'da', daten: gw.server } : { art: 'keine' }),
+    );
+    gewolltAendern.mockImplementation((alt, aendern, von) =>
+      aendereGewollt(alt, aendern, fakeSpeichern(von)),
+    );
+  });
+
+  /** Leitung von Stream und Infos: sonst sind nur diese Hinweise da (die anderen brauchen lesbare Mitglieder). */
+  const nurDieseGruppen = () => {
+    mitgliederLaden.mockResolvedValue({ ...MITGLIEDER, je: new Map(), personen: new Map() });
+    laden.mockResolvedValue(
+      start({
+        baum: baumAus(GRUPPEN, ELTERN_DREI),
+        eltern: ELTERN_DREI,
+        rechte: rechte(),
+        geleitet: [12, 34],
+      }),
+    );
+  };
+  const hinweiseOeffnen = async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hinweise' }));
+    await screen.findAllByRole('heading', { level: 3 });
+  };
+  const karte = () => screen.queryByRole('region', { name: /unter mehreren Obergruppen$/ });
+  const haken = (name: string) =>
+    screen.getByRole<HTMLInputElement>('checkbox', { name: `„${name}“ ist gewollt` });
+  const leise = () => screen.queryByRole('button', { name: /als gewollt markiert$/ });
+  const inhaltDer = (v: Versioniert<Gewolltes> | null) => v?.inhalt.gruppen.map((x) => x.gruppeId);
+
+  it('Karte: je Gruppe eine Zeile mit allen Wegen und einem Haken – der Name öffnet das Gruppenfenster', async () => {
+    await hinweiseOeffnen();
+    const k = within(screen.getByRole('region', { name: ueberschrift(2) }));
+    expect(
+      k.getByText('Gewollt? Dann abhaken. Sonst in ChurchTools eine Obergruppe entfernen.'),
+    ).toBeTruthy();
+    expect(k.getByText('unter Gottesdienst › Technik · Café')).toBeTruthy();
+    expect(k.getByText('unter Gottesdienst · Café')).toBeTruthy();
+    expect(haken('Stream').checked).toBe(false);
+    expect(haken('Stream').disabled).toBe(false);
+    fireEvent.click(k.getByRole('button', { name: 'Stream' }));
+    expect(screen.getByRole('dialog', { name: 'Stream' })).toBeTruthy();
+  });
+
+  it('Abhaken: gespeichert für alle (mit Obergruppen und Person), die Karte schrumpft – und bleibt dieselbe, der Fokus bleibt', async () => {
+    await hinweiseOeffnen();
+    const vorher = screen.getByRole('region', { name: ueberschrift(2) });
+    haken('Stream').focus();
+    fireEvent.click(haken('Stream'));
+    await screen.findByRole('region', { name: ueberschrift(1) });
+    expect(screen.getByRole('region', { name: ueberschrift(1) })).toBe(vorher); // fester Schlüssel: nicht neu montiert
+    expect(gw.server?.inhalt).toEqual({ gruppen: [{ gruppeId: 12, obergruppen: OBER_STREAM }] });
+    expect(gw.server?.von).toEqual({ personId: 1, name: 'Alwin' });
+    expect(screen.queryByRole('checkbox', { name: '„Stream“ ist gewollt' })).toBeNull();
+    expect(
+      (await screen.findByRole('button', { name: '1 Gruppe als gewollt markiert' })).getAttribute(
+        'aria-expanded',
+      ),
+    ).toBe('false');
+  });
+
+  it('Abgehaktes bleibt erreichbar: aufklappen, Haken zurücknehmen – die Gruppe ist wieder in der Karte', async () => {
+    gw.server = stand(3, gewolltSetzen(null, 12, OBER_STREAM));
+    await hinweiseOeffnen();
+    expect(screen.getByRole('region', { name: ueberschrift(1) })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: '1 Gruppe als gewollt markiert' }));
+    expect(haken('Stream').checked).toBe(true);
+    fireEvent.click(haken('Stream'));
+    await screen.findByRole('region', { name: ueberschrift(2) });
+    expect(gw.server?.inhalt.gruppen).toEqual([]);
+    expect(gw.server?.version).toBe(4);
+    expect(leise()).toBeNull();
+  });
+
+  it('alles abgehakt: „Keine Hinweise“ UND die leise Zeile zum Zurücknehmen', async () => {
+    nurDieseGruppen();
+    gw.server = stand(3, gewolltSetzen(gewolltSetzen(null, 12, OBER_STREAM), 34, OBER_INFOS));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hinweise' }));
+    expect(await screen.findByText('Keine Hinweise in deinem Bereich.')).toBeTruthy();
+    expect(karte()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '2 Gruppen als gewollt markiert' }));
+    expect(haken('Stream').checked).toBe(true);
+    expect(haken('Infos').checked).toBe(true);
+  });
+
+  it('hängt die Gruppe inzwischen anders (andere Obergruppen), taucht sie wieder auf', async () => {
+    gw.server = stand(3, gewolltSetzen(null, 12, [7])); // damals nur unter Technik
+    await hinweiseOeffnen();
+    expect(screen.getByRole('region', { name: ueberschrift(2) })).toBeTruthy();
+    expect(haken('Stream').checked).toBe(false);
+    expect(leise()).toBeNull();
+    // Ein neuer Haken ERSETZT den veralteten Eintrag, statt einen zweiten anzulegen.
+    fireEvent.click(haken('Stream'));
+    await screen.findByRole('region', { name: ueberschrift(1) });
+    expect(gw.server?.inhalt.gruppen).toEqual([{ gruppeId: 12, obergruppen: OBER_STREAM }]);
+  });
+
+  describe('Lesen', () => {
+    it('noch nie gespeichert (keine Kategorie): nichts abgehakt, Haken bedienbar', async () => {
+      await hinweiseOeffnen();
+      expect(haken('Stream').disabled).toBe(false);
+      expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
+    });
+
+    it('nicht lesbar: alles zeigen, Haken gesperrt, „Erneut versuchen“ – nichts wird geschrieben', async () => {
+      gw.lesen = { art: 'unlesbar' };
+      await hinweiseOeffnen();
+      expect(haken('Stream').disabled).toBe(true);
+      expect(screen.getByText(/ließ sich nicht lesen/)).toBeTruthy();
+      fireEvent.click(haken('Stream'));
+      expect(gewolltAendern).not.toHaveBeenCalled();
+      gw.lesen = null;
+      fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+      await vi.waitFor(() => expect(haken('Stream').disabled).toBe(false));
+    });
+
+    it('vorübergehender Fehler (auch eine Ausnahme): gesperrt, „Erneut versuchen“ – nicht „nichts abgehakt“', async () => {
+      gw.lesen = { art: 'fehler', grund: 'voruebergehend' };
+      await hinweiseOeffnen();
+      expect(haken('Stream').disabled).toBe(true);
+      expect(screen.getByText(/antwortet gerade nicht/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy();
+      cleanup();
+      gewolltLaden.mockRejectedValue(new Error('Netz'));
+      await hinweiseOeffnen();
+      expect(haken('Stream').disabled).toBe(true);
+    });
+
+    it('kein Leserecht: alles zeigen, Haken gesperrt mit kurzem Satz, kein „Erneut versuchen“', async () => {
+      gw.lesen = { art: 'fehler', grund: 'kein-recht' };
+      await hinweiseOeffnen();
+      expect(haken('Stream').disabled).toBe(true);
+      expect(
+        screen.getByText(
+          /Dir fehlt in ChurchTools das Recht, die Kategorie „Geprüfte Hinweise“ zu lesen/,
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
+    });
+
+    it('abgemeldet beim Lesen: gesperrt, Seite neu laden', async () => {
+      gw.lesen = { art: 'fehler', grund: 'abgemeldet' };
+      await hinweiseOeffnen();
+      expect(haken('Stream').disabled).toBe(true);
+      expect(screen.getByText(/nicht mehr bei ChurchTools angemeldet/i)).toBeTruthy();
+    });
+
+    it('geladen wird nur, wenn es den Reiter Hinweise gibt', async () => {
+      laden.mockResolvedValue(start({ rechte: rechte(), geleitet: [] }));
+      render(<App />);
+      await screen.findByRole('button', { name: 'Organigramm' }).catch(() => undefined);
+      await vi.waitFor(() => expect(laden).toHaveBeenCalled());
+      expect(gewolltLaden).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Speichern', () => {
+    it('kein Recht beim Speichern: klare Meldung, NICHT abgehakt, danach gesperrt', async () => {
+      gw.panne = 'kein-recht';
+      await hinweiseOeffnen();
+      fireEvent.click(haken('Stream'));
+      expect(
+        await screen.findByText(
+          /Abhaken dürfen Leitungen, denen in ChurchTools die Kategorie „Geprüfte Hinweise“ zum Bearbeiten freigegeben ist/,
+        ),
+      ).toBeTruthy();
+      expect(haken('Stream').checked).toBe(false);
+      expect(haken('Stream').disabled).toBe(true);
+      expect(screen.getByRole('region', { name: ueberschrift(2) })).toBeTruthy();
+    });
+
+    it('abgemeldet beim Speichern: Meldung, nicht abgehakt, gesperrt', async () => {
+      gw.panne = 'abgemeldet';
+      await hinweiseOeffnen();
+      fireEvent.click(haken('Stream'));
+      expect(await screen.findByText(/nicht mehr bei ChurchTools angemeldet/i)).toBeTruthy();
+      expect(haken('Stream').checked).toBe(false);
+      expect(haken('Stream').disabled).toBe(true);
+    });
+
+    it('vorübergehender Fehler: Meldung, der Haken bleibt NICHT stehen, man kann es noch einmal versuchen', async () => {
+      gw.panne = 'voruebergehend';
+      await hinweiseOeffnen();
+      fireEvent.click(haken('Stream'));
+      expect(await screen.findByText(/antwortet gerade nicht – nicht gespeichert/)).toBeTruthy();
+      expect(haken('Stream').checked).toBe(false);
+      expect(haken('Stream').disabled).toBe(false);
+      expect(screen.getByRole('region', { name: ueberschrift(2) })).toBeTruthy();
+      gw.panne = null;
+      fireEvent.click(haken('Stream'));
+      await screen.findByRole('region', { name: ueberschrift(1) });
+    });
+
+    it('während des Speicherns sind ALLE Haken gesperrt und keiner steht – danach geht es weiter', async () => {
+      let frei!: () => void;
+      gw.aufschub = new Promise<void>((r) => (frei = r));
+      await hinweiseOeffnen();
+      fireEvent.click(haken('Stream'));
+      await vi.waitFor(() => expect(haken('Infos').disabled).toBe(true));
+      expect(haken('Stream').disabled).toBe(true);
+      expect(haken('Stream').checked).toBe(false); // kein optimistischer Haken
+      fireEvent.click(haken('Infos')); // ein zweiter Klick tut nichts
+      frei();
+      await screen.findByRole('region', { name: ueberschrift(1) });
+      expect(gewolltAendern).toHaveBeenCalledTimes(1);
+      expect(haken('Infos').disabled).toBe(false);
+    });
+
+    it('zwei Leitungen haken verschiedene Gruppen ab: beide kommen an (Konflikt → auf den frischen Stand gelegt)', async () => {
+      nurDieseGruppen();
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Hinweise' }));
+      await screen.findByRole('checkbox', { name: '„Stream“ ist gewollt' });
+      // Bea war schneller und hat Infos abgehakt – wir haben „noch nichts“ gesehen.
+      gw.vorSpeichern = () => (gw.server = stand(5, gewolltSetzen(null, 34, OBER_INFOS)));
+      fireEvent.click(haken('Stream'));
+      await screen.findByText('Keine Hinweise in deinem Bereich.');
+      expect(inhaltDer(gw.server)).toEqual([12, 34]);
+      expect(gw.server?.version).toBe(6);
+      expect(gw.gespeichert).toBe(1);
+      expect(screen.getByRole('button', { name: '2 Gruppen als gewollt markiert' })).toBeTruthy();
+    });
+
+    it('zweiter Konflikt: gemeldet, nichts überschrieben, der neue Stand gilt', async () => {
+      await hinweiseOeffnen();
+      let n = 5;
+      gewolltAendern.mockImplementation((alt, aendern) =>
+        aendereGewollt(alt, aendern, async () => ({
+          ok: false,
+          grund: 'konflikt',
+          jetzt: stand(n++, gewolltSetzen(null, 34, OBER_INFOS)),
+        })),
+      );
+      fireEvent.click(haken('Stream'));
+      expect(
+        await screen.findByText(/Bea hat gerade ebenfalls geändert – nichts überschrieben/),
+      ).toBeTruthy();
+      // Was dasteht (Infos abgehakt) gilt jetzt; Stream ist NICHT abgehakt.
+      expect(screen.getByRole('region', { name: ueberschrift(1) })).toBeTruthy();
+      expect(haken('Stream').checked).toBe(false);
+      expect(haken('Stream').disabled).toBe(false);
+    });
+
+    it('Konflikt, und was dasteht ist unlesbar: nichts geschrieben, gesperrt mit „Erneut versuchen“', async () => {
+      await hinweiseOeffnen();
+      gw.vorSpeichern = () =>
+        (gw.server = {
+          ...stand(5, { gruppen: [] }),
+          inhalt: { gruppen: 'x' } as unknown as Gewolltes,
+        });
+      fireEvent.click(haken('Stream'));
+      expect(await screen.findAllByText(/ließ sich nicht lesen/)).not.toHaveLength(0);
+      expect(gw.gespeichert).toBe(0);
+      expect(haken('Stream').disabled).toBe(true);
+      expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy();
+    });
+  });
+
+  it('Leitung eines Bereichs: nur Gruppen im eigenen Bereich – Karte, Zeile und leise Zeile', async () => {
+    laden.mockResolvedValue(
+      start({
+        baum: baumAus(GRUPPEN, ELTERN_DREI),
+        eltern: ELTERN_DREI,
+        rechte: rechte(),
+        geleitet: [7],
+      }),
+    );
+    gw.server = stand(3, gewolltSetzen(null, 34, OBER_INFOS)); // Infos liegt außerhalb von Technik
+    await hinweiseOeffnen();
+    expect(screen.getByRole('region', { name: ueberschrift(1) })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: '„Stream“ ist gewollt' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: '„Infos“ ist gewollt' })).toBeNull();
+    expect(leise()).toBeNull(); // Infos ist abgehakt, aber nicht im Bereich
+  });
+
+  it('Gruppenfenster und Karte schreiben den Weg gleich', async () => {
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    await hinweiseOeffnen();
+    fireEvent.click(
+      within(screen.getByRole('region', { name: ueberschrift(2) })).getByRole('button', {
+        name: 'Stream',
+      }),
+    );
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    expect(d.getByText('Gottesdienst › Technik')).toBeTruthy();
+    expect(screen.getByText('unter Gottesdienst › Technik · Café')).toBeTruthy();
   });
 });

@@ -4,10 +4,12 @@ import { pfadVon } from './ansichten';
 import {
   andereStellen,
   mehrfachStellen,
+  mehrfachWege,
   obergruppeAmPfad,
   sprungSperre,
   unterSpitze,
   vorfahren,
+  wegText,
 } from './stellen';
 
 const g = (id: number, name: string, typId = 2): OrgGruppe => ({
@@ -141,5 +143,26 @@ describe('Pfade, Bereich und Sperre', () => {
   it('alle Vorfahren plus die Gemeinde', () => {
     expect(vorfahren('1/5/7')).toEqual(['gemeinde', '1', '1/5']);
     expect(vorfahren('1')).toEqual(['gemeinde']);
+  });
+});
+
+describe('Mehrfach mit Wegen (O10-3)', () => {
+  it('dieselben Gruppen und Zahlen wie das Zeichen „2×“ – eine Zählregel', () => {
+    const wege = mehrfachWege(BAUM);
+    expect([...wege.keys()]).toEqual([...mehrfachStellen(BAUM).keys()]);
+    for (const [id, n] of mehrfachStellen(BAUM)) expect(wege.get(id)).toHaveLength(n);
+  });
+
+  it('je Gruppe die Wege von oben bis zur direkten Obergruppe', () => {
+    const ziel = mehrfachWege(BAUM).get(63)!;
+    expect(ziel.map((s) => wegText(s.weg)).sort()).toEqual([
+      'Gemeinschaft › Hälfte A',
+      'Gemeinschaft › Hälfte B',
+    ]);
+  });
+
+  it('wegText', () => {
+    expect(wegText(['Gottesdienst', 'Technik'])).toBe('Gottesdienst › Technik');
+    expect(wegText(['Café'])).toBe('Café');
   });
 });

@@ -89,7 +89,7 @@ export type VerlaufAlle =
 
 /**
  * Ein Wechsel, wie er im Wert steht – mit kurzen Schlüsseln, damit viele Wechsel in die 10.000 Zeichen eines Werts passen:
- * `s` Stelle, `p` Punkt-ID, `t` Titel, `z` Zeit, `d` Zusatzzeit davor, `a` Ausgleich, `n` neu gestartet, `l` Lied.
+ * `s` Stelle, `p` Punkt-ID, `t` Titel, `z` Zeit, `d` Zusatzzeit davor, `a` Ausgleich, `n` neu gestartet, `l` Lied, `r` zurückgesetzt („Zurücksetzen“, Alwin 03.12.2026).
  */
 const ablageSchema = z.object({
   s: z.number().int().min(0),
@@ -100,6 +100,7 @@ const ablageSchema = z.object({
   a: z.number().int().optional(),
   n: z.literal(true).optional(),
   l: z.literal(true).optional(),
+  r: z.literal(true).optional(),
 });
 
 /** Eine Markierung „nicht im Schnitt“, wie sie im Wert steht: `p` Punkt-ID (`null` = ganzer Termin), `z` Zeit, `a` heraus. */
@@ -127,6 +128,7 @@ const zuAblage = (w: Wechsel): z.infer<typeof ablageSchema> => ({
   ...(w.ausgleich === undefined ? {} : { a: w.ausgleich }),
   ...(w.neu === true ? { n: true as const } : {}),
   ...(w.lied === true ? { l: true as const } : {}),
+  ...(w.reset === true ? { r: true as const } : {}),
 });
 
 /**
@@ -153,6 +155,7 @@ function inhaltVon(
         ...(a.a === undefined ? {} : { ausgleich: a.a }),
         ...(a.n === true ? { neu: true as const } : {}),
         ...(a.l === true ? { lied: true as const } : {}),
+        ...(a.r === true ? { reset: true as const } : {}),
       },
     ];
   });

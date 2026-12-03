@@ -10,9 +10,18 @@
  *    gespeichert: Jedes Gerät rechnet aus denselben Wechseln dasselbe.
  *  - `wirksamerStand`: der Live-Stand von ChurchTools mit dem **wirksamen** Beginn und der **wirksamen** Zusatzzeit.
  *  - `abweichungen`, `warumPunkte`, `prognose`: ± je Punkt, die drei größten Abweichungen, „Ende voraussichtlich“.
- *  - `wechselBeiKlick`, `nachzutragen`: die Wechsel, die ein Klick bzw. ein offenes Gerät festhält.
+ *  - `wechselBeiKlick`, `nachzutragen`, `resetWechsel`: die Wechsel, die ein Klick bzw. ein offenes Gerät festhält (bzw. das Zurücksetzen).
  *  - `gelaufenJePunkt`: die gelaufene Dauer je Punkt – die EINE Rechnung hinter ± (`abweichungen`), Rückblick und Ø
  *    (`liveRueckblick.ts`, L4-4).
+ *  - **Start nur am Termintag, Zurücksetzen, nicht gemessene Läufe** (Alwin 03.12.2026, nach dem 29.11.: Jemand hatte am Donnerstag
+ *    vorher „Starten“ gedrückt, Live nie beendet – Soundcheck „−3760:41“, durchgeklickte Punkte mit sinnlosem ±). Alles **abgeleitet,
+ *    nichts gespeichert** (bis auf den Vermerk `reset` am Wechsel), alles in `laeufeAus`, damit ±, Rückblick, Ø und Beginn es erben:
+ *    - `reset` („Zurücksetzen“ in der Live-Ansicht): Ein Wechsel mit `reset` verwirft alle Läufe und `uebersprungen` davor.
+ *    - `Lauf.nichtGemessen`: `vorTermin` (der Lauf begann vor 0:00 des Termintags, Option `ab`, `termintagBeginn`), `ueberlang` (länger
+ *      als 3 h UND länger als das 4-Fache der Plan-Dauer, Option `liste`; ohne Plan-Dauer nur die 3 h) und `durchgeklickt` (abgeschlossen,
+ *      unter `FEHLKLICK_MS`, nicht per Fehlklick-Regel fortgesetzt). Ein solcher Lauf bleibt in der Liste (`wirksamerStand` und die
+ *      Fehlklick-Regel sehen ihn wie bisher), zählt aber nicht als gemessen: `gelaufenJePunkt` liefert `gemessen: false`, und damit
+ *      gibt es kein ± (`abweichungen`), keinen Eintrag im Ø (`schnittAus`) und keinen „am meisten …“ (`rueckblickAus`).
  *  - `Ausnahme`, `ausnahmenZusammenfuehren`, `ausnahmeSetzen`, `ausgenommen`: **Aus dem Schnitt nehmen** (A9, L4-4) – Markierungen
  *    am Verlauf eines Termins, die zwei Geräte sich nicht wegschreiben.
  *
@@ -22,6 +31,7 @@
  * (`ausgleich`), damit auch Geräte, die nur lesen, die logische Zusatzzeit (±1 Min) richtig herausrechnen.
  */
 import { planEnde, type LivePunkt, type LiveStand } from './liveAgenda';
+import { utcAus } from './zeit';
 
 /** Kürzer als so lange dran = Fehlklick (A19). Genau 30 Sekunden zählen schon als gelaufen. */
 export const FEHLKLICK_MS = 30_000;
@@ -43,6 +53,8 @@ export interface Wechsel {
   neu?: true;
   /** Der Punkt ist ein Lied – für den Schnitt im Rückblick (alle Lieder zählen zusammen als „Lied“, T5). */
   lied?: true;
+  /** „Zurücksetzen“: Der Wechsel auf Stelle 0 verwirft alles, was davor gelaufen ist (`laeufeAus`). Geht beim Zusammenführen nie verloren. */
+  reset?: true;
 }
 
 const schluessel = (w: Pick<Wechsel, 'zeit' | 'stelle'>) => `${w.zeit}:${w.stelle}`;
@@ -53,7 +65,7 @@ export const hatWechsel = (verlauf: readonly Wechsel[], zeit: number, stelle: nu
 
 /**
  * **Zwei Stände des Verlaufs zu einem** – nach Zeit sortiert. Derselbe Wechsel (gleiche Zeit UND Stelle) steht nur einmal da:
- * Felder, die nur eine Seite kennt, bleiben erhalten, bei beiden gewinnt `b` (der neuere Stand); „neu“ geht nie wieder
+ * Felder, die nur eine Seite kennt, bleiben erhalten, bei beiden gewinnt `b` (der neuere Stand); „neu“ und „reset“ gehen nie wieder
  * verloren. So verlieren sich zwei Geräte, die gleichzeitig schreiben, nichts – sie führen zusammen, nicht ersetzen.
  */
 export function zusammenfuehren(a: readonly Wechsel[], b: readonly Wechsel[]): Wechsel[] {
@@ -71,6 +83,7 @@ export function zusammenfuehren(a: readonly Wechsel[], b: readonly Wechsel[]): W
     if (w.ausgleich !== undefined) neu.ausgleich = w.ausgleich;
     if (w.neu === true) neu.neu = true;
     if (w.lied === true) neu.lied = true;
+    if (w.reset === true) neu.reset = true;
     karte.set(schluessel(w), neu);
   }
   return [...karte.values()].sort((x, y) => x.zeit - y.zeit || x.stelle - y.stelle);
@@ -84,6 +97,7 @@ export function enthaelt(verlauf: readonly Wechsel[], neue: readonly Wechsel[]):
     if (n.zusatzDavor !== undefined && w.zusatzDavor !== n.zusatzDavor) return false;
     if (n.ausgleich !== undefined && w.ausgleich !== n.ausgleich) return false;
     if (n.lied === true && w.lied !== true) return false;
+    if (n.reset === true && w.reset !== true) return false;
     return n.neu !== true || w.neu === true;
   });
 }
@@ -111,7 +125,28 @@ export interface Lauf {
   wechsel: Wechsel[];
   /** Der Punkt ist ein Lied (für den Schnitt, T5). */
   lied: boolean;
+  /** Warum der Lauf nicht als gemessen zählt (kein ±, kein Ø) – `undefined`: er zählt. Abgeleitet in `laeufeAus`. */
+  nichtGemessen?: NichtGemessen;
 }
+
+/** Warum ein Lauf nicht gemessen ist: vor dem Termintag begonnen, viel zu lang, oder durchgeklickt (kürzer als `FEHLKLICK_MS`). */
+export type NichtGemessen = 'vorTermin' | 'ueberlang' | 'durchgeklickt';
+
+/** Länger als 3 Stunden dran – und zugleich länger als das 4-Fache der Plan-Dauer – ist kein echter Lauf (`ueberlang`). */
+export const UEBERLANG_MS = 3 * 60 * 60 * 1000;
+export const UEBERLANG_FAKTOR = 4;
+
+/** Was `laeufeAus` über den Verlauf hinaus kennt, um Läufe als „nicht gemessen“ zu erkennen (beides optional). */
+export interface LaeufeOptionen {
+  /** Beginn des Termintags (ms, 0:00 Ortszeit der Gemeinde, `termintagBeginn`): Läufe, die davor begannen, zählen nicht. */
+  ab?: number;
+  /** Die Punkte des Ablaufs – ihre Plan-Dauer für die Regel „überlang“. Ohne sie gilt nur die 3-Stunden-Grenze. */
+  liste?: readonly LivePunkt[];
+}
+
+/** 0:00 Uhr des Tages `tag` (`JJJJ-MM-TT`) in der Zeitzone der Gemeinde, als Zeitpunkt (ms) – der Beginn des Termintags. */
+export const termintagBeginn = (tag: string, zeitzone: string): number =>
+  Date.parse(utcAus(`${tag.slice(0, 10)}T00:00`, zeitzone));
 
 export interface Laeufe {
   laeufe: Lauf[];
@@ -143,12 +178,22 @@ const dauerMs = (l: Lauf) => (l.bis ?? l.seit) - l.seit;
  * Wechsel: Die kurzen Stopps dazwischen bleiben Fehlklicks (nicht gelaufen), der frühere Lauf zählt weiter. Gilt für Weiter→Zurück, Zurück→Weiter und
  * mehrere Schritte; ab 30 Sekunden ist es ein normaler Wechsel. Nur Stellen ab 1 (Punkte und „Ende“) können fortgesetzt
  * werden, nicht „nicht gestartet“.
+ *
+ * **Reset und „nicht gemessen“** (Alwin 03.12.2026, siehe Dateikopf): Ein Wechsel mit `reset` verwirft alle Läufe und
+ * `uebersprungen` davor. Danach bekommt jeder Lauf, der nicht zählt, seinen Grund (`Lauf.nichtGemessen`, `optionen`).
  */
-export function laeufeAus(verlauf: readonly Wechsel[]): Laeufe {
+export function laeufeAus(verlauf: readonly Wechsel[], optionen: LaeufeOptionen = {}): Laeufe {
   const laeufe: Lauf[] = [];
   const uebersprungen: Wechsel[] = [];
   const sortiert = [...verlauf].sort((x, y) => x.zeit - y.zeit || x.stelle - y.stelle);
   for (const w of sortiert) {
+    if (w.reset === true) {
+      // „Zurücksetzen“: Was davor lief, zählt nicht mehr – auch nicht als Fehlklick (`uebersprungen`).
+      laeufe.length = 0;
+      uebersprungen.length = 0;
+      laeufe.push(neuerLauf(w));
+      continue;
+    }
     const letzter = laeufe[laeufe.length - 1];
     if (letzter) {
       letzter.bis = w.zeit;
@@ -185,7 +230,32 @@ export function laeufeAus(verlauf: readonly Wechsel[]): Laeufe {
       laeufe.push(neuerLauf(w));
     }
   }
+  const planSek = new Map<number, number>();
+  for (const p of optionen.liste ?? []) {
+    if (!p.weggelassen && !p.liedOhneDauer && p.dauerSek > 0) planSek.set(p.id, p.dauerSek);
+  }
+  for (const l of laeufe) {
+    const grund = nichtGemessenGrund(l, optionen.ab, planSek);
+    if (grund) l.nichtGemessen = grund;
+  }
   return { laeufe, uebersprungen };
+}
+
+/** Warum der Lauf nicht gemessen ist (`undefined`: er zählt). Der laufende Lauf (`bis` = `null`) hat nur den Grund `vorTermin`. */
+function nichtGemessenGrund(
+  l: Lauf,
+  ab: number | undefined,
+  planSek: ReadonlyMap<number, number>,
+): NichtGemessen | undefined {
+  if (ab !== undefined && l.seit < ab) return 'vorTermin';
+  if (l.bis === null) return undefined;
+  const dauer = l.bis - l.seit;
+  const plan = l.punktId === null ? undefined : planSek.get(l.punktId);
+  if (dauer > UEBERLANG_MS && (plan === undefined || dauer > plan * 1000 * UEBERLANG_FAKTOR)) {
+    return 'ueberlang';
+  }
+  if (dauer < FEHLKLICK_MS && !l.fortgesetzt) return 'durchgeklickt';
+  return undefined;
 }
 
 /**
@@ -208,22 +278,39 @@ export function wirksamerStand(stand: LiveStand | null, laeufe: readonly Lauf[])
  * **Wie lange ein Punkt gelaufen ist** – die EINE Rechnung hinter ± (`abweichungen`), Rückblick und Ø (L4-4): die Summe aller
  * wirksamen Läufe dieses Punkts (Schlüssel: Punkt-ID). Ein Fehlklick-Lauf zählt vom ersten Beginn an, die kurzen Stopps
  * dazwischen gar nicht (`laeufeAus`). `laeuft`: Ein Lauf des Punkts ist noch offen und zählt bis `jetzt`.
+ *
+ * **`gemessen`** (Alwin 03.12.2026): Zählt von den Läufen des Punkts mindestens einer (`Lauf.nichtGemessen` fehlt), gilt der Punkt als
+ * gemessen – dann ist `ms` die Summe seiner Läufe **ohne** die „vor dem Termintag“ und „überlang“ (ein kurzer, durchgeklickter Lauf
+ * desselben Punkts zählt weiter mit: Er ist echte Zeit auf dem Punkt, z. B. bei „Neu starten“). Ist keiner gemessen, ist `gemessen`
+ * `false` – dann ist `ms` die Summe aller Läufe, nur zur Anzeige („Gelaufen“), und es gibt kein ±, keinen Eintrag im Ø und keinen
+ * „am meisten …“.
  */
 export function gelaufenJePunkt(
   laeufe: readonly Lauf[],
   jetzt: number,
-): Map<number, { ms: number; laeuft: boolean }> {
-  const gelaufen = new Map<number, { ms: number; laeuft: boolean }>();
+): Map<number, { ms: number; laeuft: boolean; gemessen: boolean }> {
+  const alle = new Map<
+    number,
+    { ms: number; msZaehlt: number; laeuft: boolean; gemessen: boolean }
+  >();
   for (const l of laeufe) {
     if (l.punktId === null) continue;
-    const bis = l.bis ?? jetzt;
-    const alt = gelaufen.get(l.punktId) ?? { ms: 0, laeuft: false };
-    gelaufen.set(l.punktId, {
-      ms: alt.ms + Math.max(0, bis - l.seit),
+    const ms = Math.max(0, (l.bis ?? jetzt) - l.seit);
+    const alt = alle.get(l.punktId) ?? { ms: 0, msZaehlt: 0, laeuft: false, gemessen: false };
+    const unbrauchbar = l.nichtGemessen === 'vorTermin' || l.nichtGemessen === 'ueberlang';
+    alle.set(l.punktId, {
+      ms: alt.ms + ms,
+      msZaehlt: alt.msZaehlt + (unbrauchbar ? 0 : ms),
       laeuft: alt.laeuft || l.bis === null,
+      gemessen: alt.gemessen || l.nichtGemessen === undefined,
     });
   }
-  return gelaufen;
+  return new Map(
+    [...alle].map(([id, g]) => [
+      id,
+      { ms: g.gemessen ? g.msZaehlt : g.ms, laeuft: g.laeuft, gemessen: g.gemessen },
+    ]),
+  );
 }
 
 /** Plus/Minus eines Punkts: geplante minus gelaufene Dauer (Sekunden; + gespart, − überzogen). */
@@ -239,7 +326,8 @@ export interface Abweichung {
  * Schlüssel ist die Punkt-ID. Weggelassene Punkte und Lieder ohne Dauer haben keine Plan-Zeit und kein ±. `jetzt` = Uhr
  * von ChurchTools; der laufende Punkt kommt nur vor, wenn er überzieht (dann mit `laeuft`). **Nur Punkte vor der aktuellen
  * `stelle`** (alle bei „Ende“): Ein Punkt, der in der Liste noch kommt, hat noch kein ± – auch wenn er schon einmal kurz lief;
- * ohne Stelle („nicht gestartet“) gibt es keins.
+ * ohne Stelle („nicht gestartet“) gibt es keins. **Nicht gemessene Punkte** (`gelaufenJePunkt`: vor dem Termintag, überlang,
+ * durchgeklickt) haben kein ±.
  */
 export function abweichungen(
   liste: readonly LivePunkt[],
@@ -252,7 +340,7 @@ export function abweichungen(
   for (const [i, p] of liste.entries()) {
     if (stelle === null || i + 1 > stelle) continue;
     const g = gelaufen.get(p.id);
-    if (!g || p.weggelassen || p.liedOhneDauer) continue;
+    if (!g || !g.gemessen || p.weggelassen || p.liedOhneDauer) continue;
     const sek = Math.round(p.dauerSek - g.ms / 1000) + 0; // `+ 0`: kein „−0“
     // Ein laufender Punkt gehört erst dazu, wenn er überzieht – vorher gibt es nichts zu verbuchen.
     if (g.laeuft && sek >= 0) continue;
@@ -309,6 +397,23 @@ export function wechselAus(
     ...(zusatzDavor === undefined ? {} : { zusatzDavor }),
     ...(p?.lied === true ? { lied: true as const } : {}),
   };
+}
+
+/**
+ * **Der Wechsel „Zurücksetzen“** (Alwin 03.12.2026): Stelle 0 mit dem Vermerk `reset` – `laeufeAus` verwirft damit alles davor.
+ * Er trägt den `switchdate`, den ChurchTools nach dem Zurücksetzen nennt (`neu`, damit `nachzutragen` ihn nicht noch einmal
+ * einträgt); ist der nicht neuer als alles, was schon im Verlauf steht (oder fehlt er), kommt er eine Millisekunde danach – bei
+ * gleichem Zeitpunkt würde der Reset VOR den bisherigen Wechseln sortiert und nichts verwerfen. `vorher` = der Stand davor.
+ */
+export function resetWechsel(
+  verlauf: readonly Wechsel[],
+  vorher: LiveStand | null,
+  neu: LiveStand,
+  jetzt: number,
+): Wechsel {
+  const letzte = Math.max(0, vorher?.seit ?? 0, ...verlauf.map((w) => w.zeit));
+  const zeit = Math.max(neu.seit ?? jetzt, letzte + 1);
+  return { ...wechselAus([], 0, zeit), reset: true };
 }
 
 /** Was ein Fehlklick-Ausgleich braucht: bis wann der Punkt schon lief und welche Zusatzzeit er hatte. */

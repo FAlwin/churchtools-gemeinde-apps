@@ -7,7 +7,7 @@ import type { Option } from '@ui/bedienung/OptionWaehlen';
 import { itemLabel } from '@shared/ct/ablaufZeile';
 import { tagMonat } from '@shared/ct/datum';
 import { kontoText, liveListe, restText } from '@shared/ct/liveAgenda';
-import { ausnahmeSetzen, type Ausnahme } from '@shared/ct/liveVerlauf';
+import { ausnahmeSetzen, termintagBeginn, type Ausnahme } from '@shared/ct/liveVerlauf';
 import {
   rueckblickAus,
   schnittSchluessel,
@@ -48,6 +48,9 @@ function PlusMinus({ sek }: { sek: number | null }) {
  * ganze Termin – wenn jemand das Weiterklicken vergessen hat. Die Markierung wird zusammengeführt festgehalten
  * (`schreibeAusnahmen`); die Zeile bleibt stehen, trägt das Etikett „nicht im Schnitt“ und zählt nicht für „Ø bisher“ und
  * die größten Abweichungen.
+ *
+ * **Nicht gemessene Punkte** (Alwin 03.12.2026: vor dem Termintag gestartet, überlang, durchgeklickt – siehe `liveVerlauf.ts`)
+ * bleiben als Zeile stehen, zeigen aber „–“ statt ±; „Gelaufen“ bleibt.
  */
 export function Rueckblick({
   terminId,
@@ -84,8 +87,9 @@ export function Rueckblick({
     return (p: { id: number; title: string }) => nachId.get(p.id) ?? p.title;
   }, [items]);
   const rb = useMemo(
-    () => rueckblickAus(liveListe(items, terminId), verlauf),
-    [items, terminId, verlauf],
+    // Läufe, die vor 0:00 des Termintags begannen, zählen nicht (Alwin 03.12.2026): Der Termintag kommt von hier.
+    () => rueckblickAus(liveListe(items, terminId), verlauf, termintagBeginn(tag, zeitzone)),
+    [items, terminId, verlauf, tag, zeitzone],
   );
   // Die Punkte in den Abschnitten des Ablaufs – ein Band je Überschrift, die Punkte hat.
   const abschnitte = useMemo(() => {

@@ -8,10 +8,15 @@
  *    nicht für den Schnitt (sonst verfälschte ein vergessenes „Ende“ ihn).
  *  - `rueckblickAus`: Beginn und Ende gegen den Plan, am meisten eingeholt/überzogen, je Punkt Plan / Gelaufen / ±. Die
  *    gelaufene Dauer ist dieselbe Rechnung wie beim ± in der Live-Ansicht (`gelaufenJePunkt` / `abweichungen`).
+ *    **Nicht gemessene Punkte** (Alwin 03.12.2026, `Lauf.nichtGemessen` in `liveVerlauf.ts`: vor dem Termintag, überlang,
+ *    durchgeklickt) behalten ihre Zeile und ihr „Gelaufen“, haben aber kein ± (`abweichungSek` `null`, „—“) und zählen nicht für
+ *    „am meisten eingeholt/überzogen“. Ist der erste Lauf nach dem Vorlauf nicht gemessen, ist der Beginn unbekannt (`beginn: null`).
+ *    `ab` (`termintagBeginn`) kennt nur der Aufrufer, der den Termin kennt – für den Rückblick eines Termins, nicht für den Ø.
  *  - `schnittAus`: **Ø bisher** (T5) – beim Anzeigen aus allen Verläufen gerechnet, kein zweiter Speicher. Schlüssel ist
  *    der Punkt-Titel, **alle Lieder zählen zusammen als „Lied“**. Es zählen nur Termine mit Ende, ohne die aus dem Schnitt
  *    genommenen (ganzer Termin oder einzelner Punkt, A9) und nur Punkte, deren Titel im Verlauf steht (bei Überlänge
- *    entfallen die Titel, `liveVerlaufSpeicher.ts`).
+ *    entfallen die Titel, `liveVerlaufSpeicher.ts`) – und nur **gemessene** Punkte (siehe oben). Der Ø kennt weder den Termintag noch
+ *    die Plan-Dauer je Termin: Er wendet Reset, „überlang“ (nur die 3 Stunden) und „durchgeklickt“ an, nicht „vor dem Termintag“.
  */
 import { endeStelle, planEnde, type LivePunkt } from './liveAgenda';
 import {
@@ -69,7 +74,7 @@ export function schnittAus(verlaeufe: Iterable<VerlaufTermin>): Schnitt {
     }
     for (const [id, g] of gelaufen) {
       const l = erster.get(id);
-      if (!l || aus.punkte.has(id) || l.titel === '') continue;
+      if (!l || !g.gemessen || aus.punkte.has(id) || l.titel === '') continue;
       const schluessel = schnittSchluessel(l.titel, l.lied);
       if (schluessel === null) continue;
       const alt = summe.get(schluessel) ?? { ms: 0, n: 0 };
@@ -93,7 +98,10 @@ export interface RueckblickZeile {
 }
 
 export interface Rueckblick {
-  /** Beginn des Live (erster Punkt nach dem Vorlauf), ± = Plan-Beginn minus tatsächlicher Beginn (+ früher, − später). */
+  /**
+   * Beginn des Live (erster Punkt nach dem Vorlauf), ± = Plan-Beginn minus tatsächlicher Beginn (+ früher, − später).
+   * `null`, wenn der Beginn unbekannt ist (der erste Lauf nach dem Vorlauf ist nicht gemessen).
+   */
   beginn: { zeit: number; abweichungSek: number | null } | null;
   /** Das „Ende“ von Live, ± wie beim Beginn gegen das Plan-Ende. */
   ende: { zeit: number; abweichungSek: number | null };
@@ -112,8 +120,10 @@ const sekunden = (ms: number) => Math.round(ms / 1000) + 0; // `+ 0`: kein „�
 export function rueckblickAus(
   liste: readonly LivePunkt[],
   verlauf: VerlaufTermin,
+  /** Beginn des Termintags (`termintagBeginn`) – Läufe, die davor begannen, zählen nicht als gemessen. */
+  ab?: number,
 ): Rueckblick | null {
-  const { laeufe } = laeufeAus(verlauf.wechsel);
+  const { laeufe } = laeufeAus(verlauf.wechsel, { ab, liste });
   if (!terminBeendet(laeufe)) return null;
   const endeLauf = laeufe[laeufe.length - 1];
   const aus = ausgenommen(verlauf.ausnahmen);
@@ -149,12 +159,13 @@ export function rueckblickAus(
   const ersterPlan = ersterLauf ? (vonListe(ersterLauf)?.planBeginn ?? null) : null;
   const plan = planEnde(liste);
   return {
-    beginn: ersterLauf
-      ? {
-          zeit: ersterLauf.seit,
-          abweichungSek: ersterPlan === null ? null : sekunden(ersterPlan - ersterLauf.seit),
-        }
-      : null,
+    beginn:
+      ersterLauf && ersterLauf.nichtGemessen === undefined
+        ? {
+            zeit: ersterLauf.seit,
+            abweichungSek: ersterPlan === null ? null : sekunden(ersterPlan - ersterLauf.seit),
+          }
+        : null,
     ende: {
       zeit: endeLauf.seit,
       abweichungSek: plan === null ? null : sekunden(plan - endeLauf.seit),

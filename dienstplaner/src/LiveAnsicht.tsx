@@ -4,6 +4,10 @@ import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { NachbarKnopf } from '@ui/ablauf/NachbarKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { MehrMenue } from '@ui/bedienung/MehrMenue';
+import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
+import type { Option } from '@ui/bedienung/OptionWaehlen';
+import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { useVollbild } from '@ui/bedienung/useVollbild';
 import { useWakeLock } from '@ui/bedienung/useWakeLock';
 import { itemLabel, zustaendigeText, type AblaufZeile } from '@shared/ct/ablaufZeile';
@@ -28,11 +32,13 @@ import {
   abweichungen,
   laeufeAus,
   prognose,
+  resetWechsel,
+  termintagBeginn,
   warumPunkte,
   wechselBeiKlick,
   wirksamerStand,
 } from '@shared/ct/liveVerlauf';
-import { ortszeitAus } from '@shared/ct/zeit';
+import { ortszeitAus, tagAusIso } from '@shared/ct/zeit';
 import type { CtAgenda, CtAgendaItem } from '@shared/ct/typen';
 import type { InfoGruppe } from '@shared/types/index';
 import { ladeAblauf } from './ladeBeiwerk';
@@ -110,6 +116,12 @@ export const FEHLKLICK_HINWEIS_MS = 5_000;
  * der Punkt läuft mit seiner alten Zeit weiter; unten ca. 5 s der Hinweis mit „Neu starten“). Die Anzeige rechnet nichts nach – mit dem
  * wirksamen Stand (`wirksamerStand`) rechnet `liveLage`, geschrieben wird der rohe Stand von ChurchTools.
  *
+ * **Start nur am Termintag, Zurücksetzen** (Alwin 03.12.2026, nach dem 29.11.: am Donnerstag gestartet, nie beendet): „Starten“ gibt es erst
+ * ab 0:00 Uhr (Ortszeit der Gemeinde) des Termintags – davor steht „Starten ab …“ (nur hier; CT-App und CT-Web starten jederzeit; läuft
+ * Live schon, sperrt nichts). Wer steuern darf, kann Live im „⋯“-Menü **zurücksetzen** (Stelle 0 in CT, im Verlauf ein Wechsel mit
+ * `reset`); hat Live in CT schon vor dem Termintag begonnen, steht oben der Hinweis mit demselben Zurücksetzen. Was als „nicht
+ * gemessen“ zählt (vor dem Termintag, überlang, durchgeklickt), rechnet `laeufeAus` – hier bekommt es nur den Termintag und die Liste.
+ *
  * **Steuern** (L3, Alwin 02.11.2026: „genau wie ChurchTools“): Wer an diesem Termin in einem Dienst mit „Live-Agenda
  * steuern“ eingeteilt ist (`steuern`), bekommt ‹ Zurück, Weiter ›, −1/+1 Min bzw. „Starten“ – ChurchTools selbst prüft
  * beim Speichern nichts. Vor jedem Schalten wird der Ablauf frisch gelesen: Hat er sich geändert, wird die Stelle
@@ -186,7 +198,12 @@ export function LiveAnsicht({
     lesen: verlaufLesen,
     schreiben: verlaufSchreiben,
   });
-  const { laeufe } = useMemo(() => laeufeAus(verlauf.verlauf), [verlauf.verlauf]);
+  // Der Termintag beginnt um 0:00 Uhr (Ortszeit der Gemeinde): davor gestartet zählt nicht (Start-Sperre, Hinweis, `laeufeAus`).
+  const termintag = useMemo(() => termintagBeginn(tag, zeitzone), [tag, zeitzone]);
+  const { laeufe } = useMemo(
+    () => laeufeAus(verlauf.verlauf, { ab: termintag, liste }),
+    [verlauf.verlauf, termintag, liste],
+  );
   // Der Stand mit wirksamem Beginn und Zusatzzeit (Fehlklick, A19) – mit ihm rechnet alles; geschrieben wird der rohe Stand.
   const wirksam = useMemo(() => wirksamerStand(live.stand, laeufe), [live.stand, laeufe]);
   const zeileVon = useMemo(() => new Map(zeilen.map((z) => [z.id, z])), [zeilen]);
@@ -194,6 +211,14 @@ export function LiveAnsicht({
   // Gerechnet wird in der Uhr von ChurchTools, damit Restzeit und Abweichung auf allen Geräten gleich sind.
   const jetzt = live.jetzt - live.versatz;
   const lage = liveLage(liste, wirksam, jetzt, betriebsart);
+  const handy = useMedienAbfrage(HANDY_BREITE);
+  const [zuruecksetzenFrage, setZuruecksetzenFrage] = useState(false);
+  const laeuftInCt = (live.stand?.stelle ?? 0) >= 1;
+  // „Starten“ erst am Termintag (nur hier – CT-App und CT-Web starten jederzeit): vorher ein leiser Satz statt der Knöpfe.
+  const startGesperrt = !laeuftInCt && jetzt < termintag;
+  // Live läuft in CT schon seit vor dem Termintag (Test, Versehen): Hinweis oben, mit „zurücksetzen?“ für alle, die steuern dürfen.
+  const altStart =
+    laeuftInCt && live.stand?.seit != null && live.stand.seit < termintag ? live.stand.seit : null;
 
   /**
    * Schalten: Ablauf frisch lesen und die Stelle nachziehen, wenn er sich geändert hat; dann schreiben. Scheitert das
@@ -277,6 +302,31 @@ export function LiveAnsicht({
       live.uebernehmen(neuerStand, Date.now());
     } finally {
       setBeschaeftigt(false);
+    }
+  }
+
+  /**
+   * **„Zurücksetzen“** (Alwin 03.12.2026): Die Agenda steht wieder auf „nicht gestartet“ (Stelle 0, Zusatzzeit 0 in CT), im Verlauf steht
+   * ein Wechsel auf Stelle 0 mit `reset` – alle bisherigen Wechsel zählen nicht mehr für ±, Rückblick und Ø. Scheitert das Schreiben
+   * in CT, bleibt alles, wie es war (der Fehler steht neben den Steuerknöpfen wie bei `schalten`).
+   */
+  async function zuruecksetzen(): Promise<void> {
+    setBeschaeftigt(true);
+    setSteuerFehler(null);
+    try {
+      const r = await schreiben(terminId, agendaId, { stelle: 0, zusatzSek: 0 });
+      if (!r.ok) {
+        setSteuerFehler(r.grund);
+        return;
+      }
+      verlauf.notieren([
+        resetWechsel(verlauf.verlauf, live.stand, r.stand, Date.now() - live.versatz),
+      ]);
+      live.uebernehmen(r.stand, Date.now());
+      setFehlklick(null);
+    } finally {
+      setBeschaeftigt(false);
+      setZuruecksetzenFrage(false);
     }
   }
 
@@ -424,6 +474,19 @@ export function LiveAnsicht({
   // Nach der Uhr gibt es nur „Starten“ – außer die Betriebsart „bis Beginn“ zeigt schon einen Punkt: dann ‹ Zurück / Weiter ›.
   const nurStarten = lage.art === 'nach-plan' && !(lage.weiterAbJetzt && lage.jetzt !== null);
 
+  // Das „⋯“-Menü der Leiste: „Zurücksetzen“ nur mit Steuer-Recht und nur, wenn Live läuft.
+  const mehrOptionen: Option[] =
+    steuern && laeuftInCt
+      ? [
+          {
+            label: 'Zurücksetzen',
+            symbol: <Icon name="refresh" size={16} />,
+            gesperrt: beschaeftigt,
+            onClick: () => setZuruecksetzenFrage(true),
+          },
+        ]
+      : [];
+
   const standVon =
     live.gelesenUm !== null ? uhrzeit(live.gelesenUm - live.versatz, zeitzone) : null;
 
@@ -454,6 +517,7 @@ export function LiveAnsicht({
             <span className={styles.uhr} aria-label="Uhrzeit">
               {uhrzeit(jetzt, zeitzone)}
             </span>
+            <MehrMenue optionen={mehrOptionen} handy={handy} titel="Mehr – Live" />
             {vollbild.kann && (
               <KopfKnopf
                 onClick={vollbildUmschalten}
@@ -472,6 +536,23 @@ export function LiveAnsicht({
         {live.fehler && (
           <p className={styles.fehler} role="status">
             {fehlerText(live.fehler, standVon)}
+          </p>
+        )}
+
+        {altStart !== null && (
+          <p className={styles.fehler} role="status">
+            Live läuft seit {tagKurz(tagAusIso(new Date(altStart).toISOString(), zeitzone))}{' '}
+            {uhrzeit(altStart, zeitzone)}
+            {steuern ? ' – ' : '.'}
+            {steuern && (
+              <TextKnopf
+                onClick={() => setZuruecksetzenFrage(true)}
+                disabled={beschaeftigt}
+                kompakt
+              >
+                zurücksetzen?
+              </TextKnopf>
+            )}
           </p>
         )}
 
@@ -672,7 +753,9 @@ export function LiveAnsicht({
             role="group"
             aria-label="Live-Agenda steuern"
           >
-            {nurStarten ? (
+            {startGesperrt ? (
+              <p className={styles.startAb}>Starten ab {tagKurz(tag)}</p>
+            ) : nurStarten ? (
               <KopfKnopf
                 onClick={() => void schalten('weiter')}
                 label="Starten"
@@ -738,6 +821,16 @@ export function LiveAnsicht({
               </p>
             )}
           </div>
+        )}
+        {zuruecksetzenFrage && (
+          <ConfirmDialog
+            title="Live zurücksetzen?"
+            message="Die Agenda steht danach auf „nicht gestartet“; alle bisherigen Wechsel zählen nicht mehr für ±, Rückblick und Ø."
+            confirmLabel="Zurücksetzen"
+            onConfirm={() => void zuruecksetzen()}
+            onCancel={() => setZuruecksetzenFrage(false)}
+            beschaeftigt={beschaeftigt}
+          />
         )}
       </div>
     </BodyPortal>

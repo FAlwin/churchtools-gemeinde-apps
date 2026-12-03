@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { endeStelle, liveListe, type LivePunkt } from './liveAgenda';
+import { endeStelle, liveListe, liveStandAus, type LivePunkt } from './liveAgenda';
 import {
   ausnahmeSetzen,
   laeufeAus,
+  resetWechsel,
+  termintagBeginn,
   wechselAus,
   zusammenfuehren,
   type Ausnahme,
@@ -332,5 +334,100 @@ describe('schnittAus – Ø bisher (T5)', () => {
 
   it('ohne Verläufe: leer', () => {
     expect(schnittAus([]).size).toBe(0);
+  });
+});
+
+describe('der 29.11.: am Donnerstag gestartet, nie beendet, am Sonntag durchgeklickt', () => {
+  const DONNERSTAG = Date.parse('2027-03-04T19:18:54Z');
+  const SONNTAG = Date.parse('2027-03-07T09:29:35Z');
+  const AB = termintagBeginn('2027-03-07', 'UTC');
+  /** Soundcheck ab Donnerstag, dann im Sekundentakt alle Punkte bis zum Ende – wie im Verlauf von Termin 839. */
+  const verlauf = [
+    wechselAus(liste, 1, DONNERSTAG),
+    ...[2, 3, 4, 5, 6, ENDE].map((stelle, i) => wechselAus(liste, stelle, SONNTAG + i * 1000)),
+  ];
+
+  it('der Soundcheck hat kein ±, die durchgeklickten Punkte auch nicht – die Zeilen bleiben, „Gelaufen“ auch', () => {
+    const rb = rueckblickAus(liste, ohne(verlauf), AB)!;
+    expect(rb.zeilen.map((z) => z.punkt.title)).toEqual([
+      'Soundcheck',
+      'Begrüßung',
+      'Anbetung',
+      'Gnade',
+      'Gebet',
+      'Predigt',
+    ]);
+    expect(rb.zeilen.every((z) => z.abweichungSek === null)).toBe(true);
+    expect(rb.zeilen[0].gelaufenSek).toBe(Math.round((SONNTAG - DONNERSTAG) / 1000));
+    expect(rb.zeilen[1].gelaufenSek).toBe(1);
+  });
+
+  it('der Beginn ist unbekannt (der erste Lauf nach dem Vorlauf ist durchgeklickt), nichts ist am meisten eingeholt oder überzogen', () => {
+    const rb = rueckblickAus(liste, ohne(verlauf), AB)!;
+    expect(rb.beginn).toBeNull();
+    expect(rb.eingeholt).toBeNull();
+    expect(rb.ueberzogen).toBeNull();
+    expect(rb.ende.zeit).toBe(SONNTAG + 5000);
+  });
+
+  it('auch ohne Termintag (`ab`) fällt der Soundcheck als „überlang“ heraus', () => {
+    const rb = rueckblickAus(liste, ohne(verlauf))!;
+    expect(rb.zeilen[0].abweichungSek).toBeNull();
+    expect(rb.beginn).toBeNull();
+  });
+
+  it('keiner dieser Punkte zählt im Ø – ein ordentlicher Termin daneben schon', () => {
+    expect(schnittAus([ohne(verlauf)]).size).toBe(0);
+    const gut = durchgang(
+      [
+        [2, 0],
+        [3, 500],
+        [ENDE, 900],
+      ],
+      T0 + 7 * 24 * 60 * MIN,
+    );
+    const s = schnittAus([ohne(verlauf), ohne(gut)]);
+    expect(s.get(schnittSchluessel('Begrüßung', false)!)).toEqual({ sek: 500, n: 1 });
+  });
+
+  it('nach „Zurücksetzen“ und einem ordentlichen Durchgang sieht der Rückblick nur den neuen', () => {
+    const jetzt = SONNTAG + 60_000;
+    const reset = resetWechsel(
+      verlauf.slice(0, 2),
+      null,
+      liveStandAus({
+        pos_id: '0',
+        switchdate: new Date(jetzt).toISOString(),
+        addseconds: '0',
+        currentTime: jetzt,
+      })!,
+      jetzt,
+    );
+    const neu = durchgang(NACH_PLAN, T0 + 24 * 60 * MIN);
+    const rb = rueckblickAus(
+      liste,
+      ohne(zusammenfuehren(verlauf.slice(0, 2), [reset, ...neu])),
+      AB,
+    )!;
+    expect(rb.beginn).not.toBeNull();
+    expect(rb.zeilen.find((z) => z.punkt.title === 'Soundcheck')?.gelaufenSek).toBe(300);
+    expect(rb.zeilen.find((z) => z.punkt.title === 'Predigt')?.abweichungSek).toBe(-400);
+  });
+});
+
+describe('schnittAus / rueckblickAus – gleiche Rechnung für nicht gemessene Punkte', () => {
+  it('ein durchgeklickter Punkt fehlt im Ø genau dort, wo der Rückblick sein ± weglässt', () => {
+    const v = durchgang([
+      [2, 0],
+      [3, 10], // Begrüßung 10 s: durchgeklickt
+      [4, 310],
+      [ENDE, 610],
+    ]);
+    const rb = rueckblickAus(liste, ohne(v))!;
+    const s = schnittAus([ohne(v)]);
+    expect(rb.zeilen.find((z) => z.punkt.id === 2)?.abweichungSek).toBeNull();
+    expect(s.has(schnittSchluessel('Begrüßung', false)!)).toBe(false);
+    expect(rb.zeilen.find((z) => z.punkt.id === 3)?.abweichungSek).toBe(0);
+    expect(s.get('lied')).toEqual({ sek: 300, n: 2 });
   });
 });

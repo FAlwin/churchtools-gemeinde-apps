@@ -583,6 +583,15 @@
   font-size: 13px;
 }
 
+// Vor dem Termintag gibt es kein „Starten“ – nur diesen leisen Satz über die ganze Breite der Leiste.
+.startAb {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text3);
+  font-size: 14px;
+  text-align: center;
+}
+
 .steuerFehler {
   grid-column: 1 / -1;
   margin: 0;

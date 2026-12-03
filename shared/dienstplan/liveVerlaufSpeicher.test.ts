@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { liveListe } from '../ct/liveAgenda';
+import { liveListe, liveStandAus, type LiveStand } from '../ct/liveAgenda';
 import {
   ausgenommen,
   ausnahmeSetzen,
+  resetWechsel,
   wechselAus,
   zusammenfuehren,
   type Ausnahme,
@@ -47,6 +48,15 @@ const w = (stelle: number, sek: number, extra: Partial<Wechsel> = {}): Wechsel =
   ...wechselAus(liste, stelle, T0 + sek * 1000),
   ...extra,
 });
+
+/** Der Stand „nicht gestartet“ nach dem Zurücksetzen, wie ChurchTools ihn nennt (`zeit` = `switchdate`). */
+const standVon0 = (zeit: number): LiveStand =>
+  liveStandAus({
+    pos_id: '0',
+    switchdate: new Date(zeit).toISOString(),
+    addseconds: '0',
+    currentTime: zeit,
+  }) as LiveStand;
 
 /** Der Wert, so wie die App ihn ablegt – über den Erzeuger, nicht von Hand. */
 const wertMit = (id: number, wechsel: Wechsel[], termin = TERMIN): Wert => ({
@@ -534,6 +544,39 @@ describe('Lied-Merkmal im Wert', () => {
     const text = verlaufText(TERMIN, viele) as string;
     const gelesen = wechselAusWert({ id: 1, dataCategoryId: KAT, value: text }, TERMIN)!;
     expect(gelesen.every((x) => x.lied === true && x.titel === '')).toBe(true);
+  });
+});
+
+describe('Zurücksetzen (reset) im Speicher', () => {
+  it('wird mit dem Schlüssel `r` abgelegt und wieder gelesen (über den Erzeuger)', () => {
+    const wechsel = [w(1, 0), resetWechsel([], null, standVon0(T0 + 1000), T0 + 1000)];
+    expect(wechsel[1].reset).toBe(true);
+    const text = verlaufText(TERMIN, wechsel) as string;
+    expect(JSON.parse(text).wechsel[1]).toMatchObject({ s: 0, r: true });
+    expect(JSON.parse(text).wechsel[0]).not.toHaveProperty('r');
+    expect(wechselAusWert({ id: 1, dataCategoryId: KAT, value: text }, TERMIN)).toEqual(wechsel);
+  });
+
+  it('übersteht das Weglassen der Titel bei Überlänge', () => {
+    const viele = [
+      ...Array.from({ length: 200 }, (_, i) => ({ ...w(1, i), titel: 'x'.repeat(60) })),
+      resetWechsel([], null, standVon0(T0 + 999_000), T0 + 999_000),
+    ];
+    const text = verlaufText(TERMIN, viele) as string;
+    const gelesen = wechselAusWert({ id: 1, dataCategoryId: KAT, value: text }, TERMIN)!;
+    expect(gelesen.filter((x) => x.reset === true)).toHaveLength(1);
+  });
+
+  it('geht beim Schreiben nicht verloren: ein Gerät ohne den Vermerk überschreibt ihn nicht', async () => {
+    const reset = resetWechsel([], null, standVon0(T0 + 1000), T0 + 1000);
+    const { s, p } = aufbau(true, [wertMit(1, [w(1, 0)])]);
+    const r = await verlaufSchreiben(p, modul, TERMIN, [reset]);
+    expect(r.ok && r.wechsel.some((x) => x.reset === true)).toBe(true);
+    const ohneVermerk: Wechsel = { ...reset };
+    delete ohneVermerk.reset;
+    const r2 = await verlaufSchreiben(p, modul, TERMIN, [ohneVermerk]);
+    expect(r2.ok && r2.wechsel.filter((x) => x.reset === true)).toHaveLength(1);
+    expect(gespeichert(s.werte)).toContainEqual(reset);
   });
 });
 

@@ -301,6 +301,7 @@ export function TerminAnsicht({
     kalenderRecht: start.kalenderBearbeiten,
     kalender: s.kalender?.id ?? null,
     hatEintrag: typeof s.eintrag === 'number',
+    stammdaten: start.stammdaten,
   });
   const terminKnopf = terminRecht.stift && (
     <KopfKnopf
@@ -549,10 +550,12 @@ export function TerminAnsicht({
               rechte={terminRecht}
               kalenderRecht={start.kalenderBearbeiten ?? []}
               infos={infos}
+              verantwortliche={s.ablaufTermin.terminAdminIds}
               zeitzone={zeitzone}
               onGespeichert={(r) => {
                 // Titel, Zeit oder Kalender: der Termin ist in ChurchTools ein anderer – leise neu lesen.
-                if (r.termin) leiseNeuLesen();
+                // Auch die Verantwortlichen (T3c): Wer Termin-Admin ist, entscheidet, wer den Termin ändern darf.
+                if (r.termin || r.verantwortliche) leiseNeuLesen();
                 if (r.infos !== null) setInfosNeu(r.infos);
                 onGeaendert?.();
               }}

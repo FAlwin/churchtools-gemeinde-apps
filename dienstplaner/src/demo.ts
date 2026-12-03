@@ -24,6 +24,8 @@ const PLANER = {
   'edit servicegroup': [3, 4],
   'edit agenda': [1, 2, 3, 4, 5],
   'edit events': [1, 2, 3, 4, 5],
+  // „Verantwortlich“ im Fenster „Termin bearbeiten“ (T3c): Stammdaten bearbeiten – nur der Planer, das Mitglied nicht.
+  'edit masterdata': true,
   // Nicht global: Die Ansicht „Personen“ (Wunsch 5, P1) prüft das Recht je Gruppe – Technik und Musik ja, Programm nein
   // (`/api/permissions/internal/groups` unten), damit „Abwesenheiten nicht sichtbar“ zu sehen ist.
   'manage absent': false,
@@ -34,6 +36,7 @@ const MITGLIED = {
   'edit servicegroup': [],
   'edit agenda': [],
   'edit events': [],
+  'edit masterdata': false,
   'manage absent': false,
 };
 
@@ -196,6 +199,8 @@ const TERMINE = [
   // Der Kalendereintrag dazu (T3a, „Termin bearbeiten“): Die beiden Gebetsabende teilen sich eine Serie (alle zwei Wochen),
   // jeder andere Termin hat seinen eigenen Eintrag. Das Event behält seine ID, wenn der Eintrag geteilt oder verschoben wird.
   appointmentId: t.name === 'Gebetsabend' ? 902 : 900 + t.id,
+  // Die Verantwortlichen (T3c): `adminIds` am Event – beim ersten Gottesdienst ist Spike eingetragen, sonst niemand.
+  adminIds: t.id === 101 ? [19] : ([] as number[]),
 }));
 /** Die Kalendereinträge der Demo – `GET/PUT/POST /calendars/{k}/appointments/{id}` (siehe `demoEintraege.ts`). */
 const EINTRAEGE = eintraegeDemo(TERMINE);
@@ -243,6 +248,41 @@ function absagenDemo(methode: string, pfad: string): Response | undefined {
     TERMINE.splice(TERMINE.indexOf(t), 1);
   }
   return new Response(null, { status: 204 });
+}
+
+/**
+ * Personen für „Verantwortlich“ (T3c) wie gemessen: `GET /persons?ids[]=…` liefert `id`, `firstName`, `lastName`; die Suche
+ * (`GET /search?query=…&domain_types[]=person`) nur Nummer und Titel. Es gibt die Personen aus `NAMEN`.
+ */
+function personenDemo(pfad: string, suche: URLSearchParams): { data: unknown } | undefined {
+  const teile = (id: number) => (NAMEN[id] ?? '').split(' ');
+  const person = (id: number) => ({
+    id,
+    firstName: teile(id)[0],
+    lastName: teile(id).slice(1).join(' '),
+  });
+  if (pfad === '/api/persons') {
+    return {
+      data: suche
+        .getAll('ids[]')
+        .map(Number)
+        .filter((id) => id in NAMEN)
+        .map(person),
+    };
+  }
+  if (pfad === '/api/search') {
+    const q = (suche.get('query') ?? '').toLowerCase();
+    return {
+      data: Object.entries(NAMEN)
+        .filter(([, name]) => name.toLowerCase().includes(q))
+        .map(([id, name]) => ({
+          domainType: 'person',
+          domainIdentifier: id,
+          title: name,
+        })),
+    };
+  }
+  return undefined;
 }
 
 /** Abgesagte Plätze, wie sie vorher waren – für `undo` (E7-1). */
@@ -295,8 +335,10 @@ function einteilenDemo(methode: string, pfad: string, rumpf: unknown): unknown {
   if (termin && methode === 'PATCH') {
     const t = TERMINE.find((x) => x.id === Number(termin[1]));
     if (!t) return undefined;
-    const r = rumpf as { description?: string | null };
+    const r = rumpf as { description?: string | null; adminIds?: number[] };
     if ('description' in r) Object.assign(t, { description: r.description ?? null });
+    // Verantwortliche (T3c) wie gemessen: `adminIds` ersetzt die Liste, keine Mail (die Demo verschickt ohnehin nichts).
+    if (Array.isArray(r.adminIds)) Object.assign(t, { adminIds: r.adminIds });
     return { data: t };
   }
   // Anzahl der Plätze (E4-5-3), wie gemessen: mehr → neue freie Plätze, weniger → leere zuerst weg.
@@ -1510,6 +1552,12 @@ export function demoStarten(fall: string): void {
     if (fall === 'fehler' && url.pathname.endsWith('/servicegroups')) {
       return Promise.resolve(new Response('{}', { status: 502 }));
     }
+    const personen = personenDemo(url.pathname, url.searchParams);
+    if (personen)
+      return new Response(JSON.stringify(personen), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
     const werKann = /^\/api\/events\/(\d+)\/services\/\d+\/candidates$/.exec(url.pathname);
     const absage = absagenDemo(methode, url.pathname);
     if (absage) return Promise.resolve(absage);

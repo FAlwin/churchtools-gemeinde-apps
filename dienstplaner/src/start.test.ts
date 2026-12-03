@@ -87,6 +87,8 @@ describe('ladeStart (Dienstplaner)', () => {
       verwalten: false,
       // Ohne `churchcal` „edit category“ in der Antwort: kein Kalender, in dem man Termine bearbeiten darf (T3a).
       kalenderBearbeiten: [],
+      // Ohne `churchservice` „edit masterdata“ in der Antwort: keine Verantwortlichen ändern (T3c).
+      stammdaten: false,
       ichId: 1,
       vorname: 'Alwin',
       nachname: 'Friesen',
@@ -152,6 +154,26 @@ describe('ladeStart (Dienstplaner)', () => {
         }),
     });
     expect((await ladeStart()).kalenderBearbeiten).toEqual([2, 3]);
+  });
+
+  it('Stammdaten bearbeiten (churchservice „edit masterdata“, T3c): nur ein eindeutiges true zählt', async () => {
+    const mit = (wert: unknown) =>
+      ct({
+        ...GUT,
+        '/permissions/global': () =>
+          json(200, {
+            data: {
+              churchcore: { 'administer persons': false },
+              churchservice: { 'edit servicegroup': [3], 'edit masterdata': wert },
+            },
+          }),
+      });
+    mit(true);
+    expect((await ladeStart()).stammdaten).toBe(true);
+    mit(false);
+    expect((await ladeStart()).stammdaten).toBe(false);
+    mit('ja');
+    expect((await ladeStart()).stammdaten).toBe(false);
   });
 
   it('Dienste ohne Liste → Fehler 502 (ohne Dienste keine Namen und keine freien Plätze)', async () => {

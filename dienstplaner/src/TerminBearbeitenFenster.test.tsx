@@ -2,10 +2,27 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { terminRechte, type TerminFelder } from '@shared/dienstplan/terminAendern';
-import { ApiError } from '@ui/ct/fehler';
+import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { KeinSpeicherRecht } from '@ui/ct/verbindung';
+import type { Gefunden } from '@ui/ct/personen';
 import { TerminBearbeitenFenster } from './TerminBearbeitenFenster';
 import { TERMIN_VERWEIGERT } from './terminAendern';
+import { VERANTWORTLICH_VERWEIGERT } from './verantwortliche';
+
+// Die Personensuche (T3c) sucht über ChurchTools – hier feste Treffer.
+const suche = vi.hoisted(() => ({ personenSuchen: vi.fn() }));
+vi.mock('@ui/ct/personen', async (orig) => ({
+  ...(await orig<typeof import('@ui/ct/personen')>()),
+  personenSuchen: suche.personenSuchen,
+}));
+const ANNA: Gefunden = {
+  personId: 46,
+  vor: 'Anna',
+  nach: 'Klassen',
+  geburtstag: null,
+  email: null,
+  adresse: null,
+};
 
 // Das Absagen-Fenster liest beim Öffnen das Event – hier nur die Zahl, alles Weitere testet `TerminAbsagenFenster.test`.
 vi.mock('./terminAbsagen', async (orig) => ({
@@ -48,6 +65,8 @@ function zeige(
     aendern?: ReturnType<typeof vi.fn>;
     infosSpeichern?: ReturnType<typeof vi.fn>;
     onAbgesagt?: (meldung: string) => void;
+    verantwortliche?: number[];
+    verantwortlicheSpeichern?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
   const aendern = o.aendern ?? vi.fn().mockResolvedValue(undefined);
@@ -60,6 +79,14 @@ function zeige(
       ? { erster: o.serie.erster, anzahl: 4, von: '2027-02-07', bis: '2027-02-28' }
       : null,
   });
+  const verantwortlicheSpeichern =
+    o.verantwortlicheSpeichern ??
+    vi.fn().mockImplementation((q: { gewollt: number[] }) => Promise.resolve(q.gewollt));
+  const namenLaden = vi
+    .fn()
+    .mockImplementation((ids: number[]) =>
+      Promise.resolve(new Map(ids.map((id) => [id, NAMEN[id] ?? `Person ${id}`]))),
+    );
   const onGespeichert = vi.fn();
   const onClose = vi.fn();
   render(
@@ -73,6 +100,7 @@ function zeige(
       rechte={o.rechte ?? ALLES}
       kalenderRecht={[2, 3]}
       infos={o.infos ?? ''}
+      verantwortliche={o.verantwortliche}
       zeitzone="Europe/Berlin"
       onGespeichert={onGespeichert}
       onAbgesagt={o.onAbgesagt}
@@ -81,10 +109,20 @@ function zeige(
       pruefen={pruefen as never}
       aendern={aendern as never}
       infosSpeichern={infosSpeichern as never}
+      verantwortlicheSpeichern={verantwortlicheSpeichern as never}
+      namenLaden={namenLaden as never}
     />,
   );
-  return { aendern, infosSpeichern, pruefen, onGespeichert, onClose };
+  return { aendern, infosSpeichern, pruefen, onGespeichert, onClose, verantwortlicheSpeichern };
 }
+const NAMEN: Record<number, string> = { 1: 'Alwin Friesen', 19: 'Spike Musiker' };
+const MIT_VERANTWORTLICH = terminRechte({
+  aenderbar: true,
+  kalenderRecht: [2, 3],
+  kalender: 2,
+  hatEintrag: true,
+  stammdaten: true,
+});
 const titel = () => screen.getByLabelText<HTMLInputElement>('Titel');
 const feld = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const speichern = () => screen.getByRole('button', { name: 'Speichern' });
@@ -332,6 +370,206 @@ describe('Fehler und Teilerfolg', () => {
       await waitFor(() => expect(screen.queryByText('Termin am 14.02. absagen')).toBeNull());
       expect(titel().value).toBe('Neuer Titel');
       expect(t.onClose).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Verantwortlich (T3c)', () => {
+    const zeile = () => screen.queryByRole('group', { name: 'Verantwortlich' });
+    const kaertchen = () =>
+      screen
+        .getByRole('group', { name: 'Verantwortlich' })
+        .querySelector('ul')!
+        .querySelectorAll('li');
+
+    it('ohne „Stammdaten bearbeiten“ fehlt die Zeile ganz – auch mit allen anderen Rechten', () => {
+      zeige({ verantwortliche: [1, 19] });
+      expect(zeile()).toBeNull();
+      expect(screen.queryByText('+ Person')).toBeNull();
+    });
+
+    it('nur mit Stammdaten-Recht, ohne Termin ändern zu dürfen: keine Zeile (ChurchTools lehnt ab)', () => {
+      const nurStammdaten = terminRechte({
+        aenderbar: false,
+        kalenderRecht: [2],
+        kalender: 2,
+        hatEintrag: true,
+        stammdaten: true,
+      });
+      zeige({ rechte: nurStammdaten, verantwortliche: [1] });
+      expect(zeile()).toBeNull();
+    });
+
+    it('mit beiden Rechten: die Verantwortlichen als Kärtchen mit Namen, dazu „+ Person“', async () => {
+      zeige({ rechte: MIT_VERANTWORTLICH, verantwortliche: [1, 19] });
+      expect(await screen.findByText('Alwin Friesen')).toBeTruthy();
+      expect(screen.getByText('Spike Musiker')).toBeTruthy();
+      expect(kaertchen()).toHaveLength(2);
+      expect(screen.getByRole('button', { name: '+ Person' })).toBeTruthy();
+    });
+
+    it('Speichern erst nach einer Änderung; ohne Änderung wird nichts geschrieben', async () => {
+      const t = zeige({ rechte: MIT_VERANTWORTLICH, verantwortliche: [1, 19] });
+      await screen.findByText('Alwin Friesen');
+      expect((speichern() as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Spike Musiker entfernen' }));
+      expect((speichern() as HTMLButtonElement).disabled).toBe(false);
+      // Wieder hinzufügen (hier: dieselbe Person über die Suche) macht die Änderung rückgängig → nichts zu speichern.
+      suche.personenSuchen.mockResolvedValue([
+        { ...ANNA, personId: 19, vor: 'Spike', nach: 'Musiker' },
+      ]);
+      fireEvent.click(screen.getByRole('button', { name: '+ Person' }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'Person suchen' }), {
+        target: { value: 'Spi' },
+      });
+      fireEvent.click(await screen.findByRole('option', { name: /Spike Musiker/ }));
+      expect((speichern() as HTMLButtonElement).disabled).toBe(true);
+      expect(t.verantwortlicheSpeichern).not.toHaveBeenCalled();
+    });
+
+    it('entfernen und hinzufügen: „Speichern“ schreibt die Liste (gesehen, gewollt) und meldet es', async () => {
+      suche.personenSuchen.mockResolvedValue([ANNA]);
+      const t = zeige({ rechte: MIT_VERANTWORTLICH, verantwortliche: [1, 19] });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.click(screen.getByRole('button', { name: 'Spike Musiker entfernen' }));
+      fireEvent.click(screen.getByRole('button', { name: '+ Person' }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'Person suchen' }), {
+        target: { value: 'Anna' },
+      });
+      fireEvent.click(await screen.findByRole('option', { name: /Anna Klassen/ }));
+      // Die Suche ist zu, das Kärtchen steht da.
+      expect(screen.getByText('Anna Klassen')).toBeTruthy();
+      fireEvent.click(speichern());
+      await waitFor(() => expect(t.onClose).toHaveBeenCalled());
+      expect(t.verantwortlicheSpeichern).toHaveBeenCalledWith({
+        eventId: 12,
+        gesehen: [1, 19],
+        gewollt: [1, 46],
+      });
+      expect(t.onGespeichert).toHaveBeenCalledWith({
+        termin: false,
+        infos: null,
+        verantwortliche: true,
+      });
+      // Titel/Zeit und Infos sind nicht angefasst.
+      expect(t.aendern).not.toHaveBeenCalled();
+      expect(t.infosSpeichern).not.toHaveBeenCalled();
+    });
+
+    it('wer schon eingetragen ist, lässt sich nicht noch einmal wählen', async () => {
+      suche.personenSuchen.mockResolvedValue([
+        { ...ANNA, personId: 1, vor: 'Alwin', nach: 'Friesen' },
+      ]);
+      const t = zeige({ rechte: MIT_VERANTWORTLICH, verantwortliche: [1] });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.click(screen.getByRole('button', { name: '+ Person' }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'Person suchen' }), {
+        target: { value: 'Alw' },
+      });
+      fireEvent.click(await screen.findByRole('option', { name: /schon eingetragen/ }));
+      expect(kaertchen()).toHaveLength(1);
+      expect((speichern() as HTMLButtonElement).disabled).toBe(true);
+      expect(t.verantwortlicheSpeichern).not.toHaveBeenCalled();
+    });
+
+    it('mit Titel und Infos zusammen: alle drei Schritte, jeder nur bei Änderung', async () => {
+      const t = zeige({ rechte: MIT_VERANTWORTLICH, verantwortliche: [1], infos: 'alt' });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.change(titel(), { target: { value: 'Neuer Titel' } });
+      fireEvent.change(feld('Weitere Infos'), { target: { value: 'neu' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Alwin Friesen entfernen' }));
+      fireEvent.click(speichern());
+      await waitFor(() => expect(t.onClose).toHaveBeenCalled());
+      expect(t.aendern).toHaveBeenCalledTimes(1);
+      expect(t.infosSpeichern).toHaveBeenCalledTimes(1);
+      expect(t.verantwortlicheSpeichern).toHaveBeenCalledTimes(1);
+    });
+
+    it('ohne Verantwortliche-Änderung wird beim Speichern von Titel nichts bei den Verantwortlichen geschrieben', async () => {
+      const t = zeige({ rechte: MIT_VERANTWORTLICH, verantwortliche: [1] });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.change(titel(), { target: { value: 'Neuer Titel' } });
+      fireEvent.click(speichern());
+      await waitFor(() => expect(t.onClose).toHaveBeenCalled());
+      expect(t.verantwortlicheSpeichern).not.toHaveBeenCalled();
+    });
+
+    it('fehlendes Recht (auch aus einem 401): die Meldung steht im Fenster, es bleibt offen, nichts meldet ab', async () => {
+      const verantwortlicheSpeichern = vi
+        .fn()
+        .mockRejectedValue(new KeinSpeicherRecht(VERANTWORTLICH_VERWEIGERT));
+      const t = zeige({
+        rechte: MIT_VERANTWORTLICH,
+        verantwortliche: [1, 19],
+        verantwortlicheSpeichern,
+      });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.click(screen.getByRole('button', { name: 'Spike Musiker entfernen' }));
+      fireEvent.click(speichern());
+      expect((await screen.findByRole('alert')).textContent).toBe(VERANTWORTLICH_VERWEIGERT);
+      expect(t.onClose).not.toHaveBeenCalled();
+      // Die Liste im Fenster bleibt, wie sie war – ein zweiter Klick versucht es erneut.
+      expect(kaertchen()).toHaveLength(1);
+      expect((speichern() as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('nicht übernommen / Netzfehler: Meldung im Fenster, Fenster bleibt offen', async () => {
+      const verantwortlicheSpeichern = vi
+        .fn()
+        .mockRejectedValue(new NichtUebernommen('die Verantwortlichen'));
+      const t = zeige({
+        rechte: MIT_VERANTWORTLICH,
+        verantwortliche: [1, 19],
+        verantwortlicheSpeichern,
+      });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.click(screen.getByRole('button', { name: 'Spike Musiker entfernen' }));
+      fireEvent.click(speichern());
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'ChurchTools hat die Verantwortlichen nicht übernommen. Bitte noch einmal versuchen.',
+      );
+      expect(t.onClose).not.toHaveBeenCalled();
+    });
+
+    it('Teilerfolg: Titel gespeichert, Verantwortliche nicht – das Fenster sagt es, ein zweiter Klick schreibt nur den Rest', async () => {
+      const verantwortlicheSpeichern = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(504, 'Zeit'))
+        .mockImplementation((q: { gewollt: number[] }) => Promise.resolve(q.gewollt));
+      const t = zeige({
+        rechte: MIT_VERANTWORTLICH,
+        verantwortliche: [1, 19],
+        verantwortlicheSpeichern,
+      });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.change(titel(), { target: { value: 'Neuer Titel' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Spike Musiker entfernen' }));
+      fireEvent.click(speichern());
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /^Titel, Zeit und Kalender sind gespeichert – die Verantwortlichen nicht\. /,
+      );
+      expect(t.onClose).not.toHaveBeenCalled();
+      fireEvent.click(speichern());
+      await waitFor(() => expect(t.onClose).toHaveBeenCalled());
+      expect(t.aendern).toHaveBeenCalledTimes(1);
+      expect(verantwortlicheSpeichern).toHaveBeenCalledTimes(2);
+    });
+
+    it('Teilerfolg mit Titel und Infos: beide stehen in der Meldung', async () => {
+      const verantwortlicheSpeichern = vi.fn().mockRejectedValue(new ApiError(504, 'Zeit'));
+      zeige({
+        rechte: MIT_VERANTWORTLICH,
+        verantwortliche: [1, 19],
+        infos: 'alt',
+        verantwortlicheSpeichern,
+      });
+      await screen.findByText('Alwin Friesen');
+      fireEvent.change(titel(), { target: { value: 'Neuer Titel' } });
+      fireEvent.change(feld('Weitere Infos'), { target: { value: 'neu' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Spike Musiker entfernen' }));
+      fireEvent.click(speichern());
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /^Titel, Zeit, Kalender und Infos sind gespeichert – die Verantwortlichen nicht\. /,
+      );
     });
   });
 });

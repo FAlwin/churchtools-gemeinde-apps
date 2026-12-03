@@ -19,9 +19,12 @@ import {
   type TerminFelder,
   type TerminRechte,
 } from '@shared/dienstplan/terminAendern';
+import { verantwortlicheGeaendert } from '@shared/dienstplan/verantwortliche';
 import { SerieFrage } from './SerieFrage';
 import { TerminAbsagenFenster } from './TerminAbsagenFenster';
 import { terminAendern, terminVorschau, type Vorschau } from './terminAendern';
+import { VerantwortlichFeld } from './VerantwortlichFeld';
+import { ladeNamen, verantwortlicheAendern } from './verantwortliche';
 import styles from './TerminBearbeitenFenster.module.scss';
 
 /** Was sich beim Speichern geändert hat – die Termin-Ansicht liest den Termin dann leise neu. */
@@ -30,6 +33,8 @@ export interface Gespeichert {
   termin: boolean;
   /** Die neuen Infos, wenn sie geändert wurden (sonst `null`). */
   infos: string | null;
+  /** Die Verantwortlichen sind in ChurchTools geändert (T3c) – nur gesetzt, wenn es so ist. */
+  verantwortliche?: true;
 }
 
 /**
@@ -42,6 +47,10 @@ export interface Gespeichert {
  * Kalendereintrag (`terminAendern`), die Infos über `speichereInfos` (T1). Klappt der erste und der zweite nicht, sagt das
  * Fenster das ausdrücklich – ein zweiter Klick schreibt nur noch die Infos. Wer die Infos in der Zwischenzeit woanders
  * geändert hat, bekommt dieselbe Rückfrage wie im Infos-Fenster (nie still überschreiben).
+ *
+ * **Verantwortlich (T3c):** die Zeile gibt es nur mit `rechte.verantwortlich` (Termin ändern **und** „Stammdaten bearbeiten“).
+ * Sie ist ein dritter, eigener Schritt (`verantwortlicheAendern`, nur wenn sich die Liste geändert hat); die Personensuche ist
+ * der gemeinsame Baustein `PersonenSuche`.
  */
 export function TerminBearbeitenFenster({
   fuer,
@@ -53,6 +62,7 @@ export function TerminBearbeitenFenster({
   rechte,
   kalenderRecht,
   infos,
+  verantwortliche = [],
   zeitzone,
   onGespeichert,
   onAbgesagt,
@@ -61,6 +71,8 @@ export function TerminBearbeitenFenster({
   pruefen = terminVorschau,
   aendern = terminAendern,
   infosSpeichern = speichereInfos,
+  verantwortlicheSpeichern = verantwortlicheAendern,
+  namenLaden = ladeNamen,
 }: {
   /** „Gottesdienst · So, 08.11.2026“ – steht über den Feldern. */
   fuer: string;
@@ -77,6 +89,8 @@ export function TerminBearbeitenFenster({
   /** Kalender, in denen man Termine bearbeiten darf – daraus die Auswahl (plus der aktuelle). */
   kalenderRecht: readonly number[];
   infos: string;
+  /** Die Verantwortlichen (Personennummern, `adminIds`) beim Öffnen – gebraucht nur mit `rechte.verantwortlich`. */
+  verantwortliche?: readonly number[];
   zeitzone: string;
   onGespeichert: (r: Gespeichert) => void;
   /**
@@ -90,12 +104,19 @@ export function TerminBearbeitenFenster({
   pruefen?: typeof terminVorschau;
   aendern?: typeof terminAendern;
   infosSpeichern?: typeof speichereInfos;
+  verantwortlicheSpeichern?: typeof verantwortlicheAendern;
+  namenLaden?: typeof ladeNamen;
 }) {
   // Was beim Öffnen (bzw. nach dem letzten erfolgreichen Schritt) in ChurchTools stand – daran misst sich „geändert“.
   const [gesehen, setGesehen] = useState(felder);
   const [gesehenInfos, setGesehenInfos] = useState(infos);
   const [w, setW] = useState<FensterFelder>(() => fensterFelder(felder, zeitzone));
   const [infosText, setInfosText] = useState(infos);
+  // Verantwortliche (T3c): der Stand beim Öffnen (bleibt stehen – liest die Termin-Ansicht im Hintergrund neu, darf sich
+  // „gesehen“ nicht verschieben), die Liste im Fenster und die gelesenen Namen (wer fehlt, steht als „Person {Nummer}“ da).
+  const [gesehenVerantw] = useState<readonly number[]>(verantwortliche);
+  const [verantw, setVerantw] = useState<readonly number[]>(verantwortliche);
+  const [personNamen, setPersonNamen] = useState<ReadonlyMap<number, string>>(new Map());
   const [kalender, setKalender] = useState<readonly KalenderEintrag[]>([]);
   const [kalenderFehler, setKalenderFehler] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
@@ -118,6 +139,21 @@ export function TerminBearbeitenFenster({
     };
   }, [rechte.felder, kalenderRecht, ladeKalender]);
 
+  // Die Namen der Verantwortlichen – nur, wenn die Zeile da ist und etwas fehlt. `namenLaden` liefert für jede Nummer einen
+  // Namen (zur Not „Person {Nummer}“), die Schleife endet also.
+  useEffect(() => {
+    if (!rechte.verantwortlich) return;
+    const fehlen = verantw.filter((id) => !personNamen.has(id));
+    if (fehlen.length === 0) return;
+    let weg = false;
+    void namenLaden(fehlen).then((neu) => {
+      if (!weg) setPersonNamen((alt) => new Map([...alt, ...neu]));
+    });
+    return () => {
+      weg = true;
+    };
+  }, [rechte.verantwortlich, verantw, personNamen, namenLaden]);
+
   const namen = new Map<number, string>(kalender.map((k) => [k.id, k.name]));
   namen.set(felder.kalender, namen.get(felder.kalender) ?? kalenderName);
   const kalenderMitName = (id: number) => namen.get(id) ?? `Kalender ${id}`;
@@ -127,13 +163,15 @@ export function TerminBearbeitenFenster({
   const a = aenderungen(gesehen, neu);
   const terminGeaendert = rechte.felder && a.irgendeine;
   const infosGeaendert = rechte.infos && infosText !== gesehenInfos;
+  const verantwGeaendert =
+    rechte.verantwortlich && verantwortlicheGeaendert(gesehenVerantw, verantw);
   const zuLang = infosText.length > INFOS_MAX;
   const eingabeFehler = !rechte.felder
     ? null
     : (felderFehler(w) ?? (endeVorBeginn(neu) ? 'Das Ende liegt vor dem Beginn.' : null));
   const kannSpeichern =
     !laeuft &&
-    (terminGeaendert || infosGeaendert) &&
+    (terminGeaendert || infosGeaendert || verantwGeaendert) &&
     !zuLang &&
     (!terminGeaendert || eingabeFehler === null);
 
@@ -146,7 +184,9 @@ export function TerminBearbeitenFenster({
   async function speichern(umfang?: SerienUmfang, trotzdem = false): Promise<void> {
     setLaeuft(true);
     setFehler(null);
-    let terminFertig = false;
+    // Was schon in ChurchTools steht, wenn ein späterer Schritt scheitert – und welcher Schritt gerade dran ist.
+    const fertig: ('termin' | 'infos')[] = [];
+    let schritt: 'termin' | 'infos' | 'verantwortliche' = 'termin';
     try {
       if (terminGeaendert) {
         let wahl = umfang;
@@ -159,11 +199,12 @@ export function TerminBearbeitenFenster({
           wahl = 'diese';
         }
         await aendern({ eventId, zeitzone, gesehen, gewollt: neu, umfang: wahl });
-        terminFertig = true;
+        fertig.push('termin');
         setGesehen(neu);
         onGespeichert({ termin: true, infos: null });
       }
       if (infosGeaendert) {
+        schritt = 'infos';
         const r = await infosSpeichern(eventId, infosText, gesehenInfos, trotzdem);
         if (!r.ok) {
           setFrage(null);
@@ -171,15 +212,28 @@ export function TerminBearbeitenFenster({
           return;
         }
         setKonflikt(null);
+        fertig.push('infos');
         setGesehenInfos(r.text);
         onGespeichert({ termin: false, infos: r.text });
+      }
+      if (verantwGeaendert) {
+        schritt = 'verantwortliche';
+        // Zusammengeführt wird im Schreiber auf dem frisch gelesenen Stand; danach schließt das Fenster.
+        await verantwortlicheSpeichern({ eventId, gesehen: gesehenVerantw, gewollt: verantw });
+        onGespeichert({ termin: false, infos: null, verantwortliche: true });
       }
       onClose();
     } catch (e) {
       const text = fehlerMeldung(e).text;
-      if (terminFertig) {
+      if (fertig.length > 0) {
         setFrage(null);
-        setFehler(`Titel, Zeit und Kalender sind gespeichert – die Infos nicht. ${text}`);
+        const wasFehlt = schritt === 'infos' ? 'die Infos' : 'die Verantwortlichen';
+        const wasSteht = fertig.includes('termin')
+          ? fertig.includes('infos')
+            ? 'Titel, Zeit, Kalender und Infos sind'
+            : 'Titel, Zeit und Kalender sind'
+          : 'Die Infos sind';
+        setFehler(`${wasSteht} gespeichert – ${wasFehlt} nicht. ${text}`);
       } else {
         setFehler(text);
       }
@@ -214,7 +268,7 @@ export function TerminBearbeitenFenster({
     );
   }
 
-  const geaendert = terminGeaendert || infosGeaendert;
+  const geaendert = terminGeaendert || infosGeaendert || verantwGeaendert;
   return (
     <>
       <Sheet
@@ -339,6 +393,18 @@ export function TerminBearbeitenFenster({
             <b>Die Infos wurden eben woanders geändert.</b> In ChurchTools steht jetzt:
             <p>{konflikt || '(keine Infos)'}</p>
           </div>
+        )}
+        {rechte.verantwortlich && (
+          <VerantwortlichFeld
+            ids={verantw}
+            namen={personNamen}
+            deaktiviert={laeuft}
+            onWahl={(p) => {
+              setPersonNamen((alt) => new Map(alt).set(p.id, p.name));
+              setVerantw((alt) => (alt.includes(p.id) ? alt : [...alt, p.id]));
+            }}
+            onEntfernen={(id) => setVerantw((alt) => alt.filter((x) => x !== id))}
+          />
         )}
         {eingabeFehler && geaendert && <p className={styles.hinweis}>{eingabeFehler}</p>}
         {fehler && (

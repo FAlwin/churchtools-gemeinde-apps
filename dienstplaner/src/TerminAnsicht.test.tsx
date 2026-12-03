@@ -2277,4 +2277,76 @@ describe('„Termin bearbeiten“ (T3a)', () => {
     // Leise neu gelesen: der Kopf zeigt den neuen Titel und Beginn (11:00 Uhr Ortszeit = 09:00Z, Sommerzeit).
     expect(await screen.findByRole('heading', { name: 'Ostergottesdienst' })).toBeTruthy();
   });
+
+  describe('Verantwortlich (T3c)', () => {
+    /** ChurchTools mit `adminIds` am Event: `PATCH /events/{id}` übernimmt sie (gemessen 02.12.2026). */
+    function ctVerantwortliche() {
+      const termin = {
+        ...TERMIN,
+        appointmentId: 70,
+        calendar: { title: 'Gottesdienste', domainIdentifier: '2' },
+        description: null as string | null,
+        adminIds: [1, 19],
+      };
+      const anfragen: { methode: string; url: string; body: unknown }[] = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const url = String(input);
+        const methode = init?.method ?? 'GET';
+        anfragen.push({ methode, url, body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (url.endsWith('/api/csrftoken')) return Promise.resolve(json(200, { data: 'c' }));
+        if (url.includes('/agenda')) return Promise.resolve(json(200, { data: ABLAUF }));
+        if (url.includes('/persons?'))
+          return Promise.resolve(
+            json(200, {
+              data: [
+                { id: 1, firstName: 'Alwin', lastName: 'Friesen' },
+                { id: 19, firstName: 'Spike', lastName: 'Musiker' },
+              ],
+            }),
+          );
+        if (url.includes('/calendars')) return Promise.resolve(json(200, { data: [] }));
+        if (url.includes('/events/') && methode === 'PATCH') {
+          Object.assign(termin, JSON.parse(String(init?.body)));
+          return Promise.resolve(json(200, { data: termin }));
+        }
+        if (url.includes('/events/')) return Promise.resolve(json(200, { data: { ...termin } }));
+        return Promise.resolve(json(200, { data: [] }));
+      });
+      return { anfragen, termin };
+    }
+    const rechteMit = (stammdaten: boolean) =>
+      startFuer({ rechte: { ...startFuer().rechte, terminKalender: [2] }, stammdaten });
+
+    it('ohne Stammdaten-Recht fehlt die Zeile, auch wenn man den Termin ändern darf', async () => {
+      ctVerantwortliche();
+      zeige({ start: rechteMit(false) });
+      fireEvent.click(await screen.findByRole('button', { name: 'Termin bearbeiten' }));
+      const f = screen.getByRole('dialog', { name: 'Termin bearbeiten' });
+      expect(within(f).getByLabelText('Weitere Infos')).toBeTruthy();
+      expect(within(f).queryByRole('group', { name: 'Verantwortlich' })).toBeNull();
+    });
+
+    it('mit dem Recht: die Verantwortlichen des Termins stehen da; Entfernen schreibt PATCH adminIds und liest die Ansicht neu', async () => {
+      const ct = ctVerantwortliche();
+      const { onGeaendert } = zeige({ start: rechteMit(true) });
+      fireEvent.click(await screen.findByRole('button', { name: 'Termin bearbeiten' }));
+      const f = screen.getByRole('dialog', { name: 'Termin bearbeiten' });
+      await within(f).findByText('Spike Musiker');
+      const ansichtLesen = () =>
+        ct.anfragen.filter((a) => a.url.includes('include=eventServices')).length;
+      const vorher = ansichtLesen();
+      fireEvent.click(within(f).getByRole('button', { name: 'Spike Musiker entfernen' }));
+      fireEvent.click(within(f).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Termin bearbeiten' })).toBeNull(),
+      );
+      const patch = ct.anfragen.filter((a) => a.methode !== 'GET' && a.url.includes('/events/'));
+      expect(patch).toHaveLength(1);
+      expect(patch[0]).toMatchObject({ methode: 'PATCH', body: { adminIds: [1] } });
+      expect(ct.termin.adminIds).toEqual([1]);
+      expect(onGeaendert).toHaveBeenCalled();
+      // Die Termin-Ansicht hat leise neu gelesen (Termin-Admins bestimmen, wer den Termin ändern darf).
+      await waitFor(() => expect(ansichtLesen()).toBeGreaterThan(vorher));
+    });
+  });
 });

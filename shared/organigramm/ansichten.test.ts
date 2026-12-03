@@ -19,7 +19,7 @@ import {
   type Hoehe,
   type SichtKnoten,
 } from './ansichten';
-import type { Knoten } from './gruppen';
+import { VERBORGENE_GRUPPE, type Knoten } from './gruppen';
 
 const g = (id: number, name: string, kinder: Knoten[] = []): Knoten => ({
   gruppe: { id, name, typId: 2, statusId: 1, farbe: null },
@@ -491,5 +491,65 @@ describe('kantenPfad', () => {
         rund: true,
       }),
     ).toBe('M0 0C10 0 10 10 20 10');
+  });
+});
+
+describe('Platzhalter „Gruppe, die du nicht sehen kannst“ (O10-4)', () => {
+  const kasten = (id: number, kinder: Knoten[]): Knoten => ({
+    gruppe: { id, name: VERBORGENE_GRUPPE, typId: null, statusId: null, farbe: null },
+    kinder,
+    verborgen: true,
+  });
+  // Wurzel-Kasten (9) mit Hauskreis Nord (12) und Süd (13); dazu Gottesdienst (1) mit Kasten (8) und Musik (2) darunter.
+  const MIT: Knoten[] = [
+    g(1, 'Gottesdienst', [g(2, 'Musik'), kasten(8, [g(3, 'Band')])]),
+    kasten(9, [g(12, 'Hauskreis Nord'), g(13, 'Hauskreis Süd', [g(14, 'Kreis Mitte')])]),
+  ];
+
+  it('spitzenWahl bietet den Kasten NICHT an, seine Untergruppen aber weiter (Bereich-Auswahl, kein Rückschritt)', () => {
+    const wahl = spitzenWahl(MIT, null);
+    expect(wahl.some((w) => w.name === VERBORGENE_GRUPPE)).toBe(false);
+    // Die Untergruppen eines Wurzel-Kastens bleiben als Bereiche wählbar – auf Ebene 1, ohne Platzhalter im Weg.
+    expect(wahl.filter((w) => w.ebene === 1).map((w) => w.name)).toEqual([
+      'Gottesdienst',
+      'Hauskreis Nord',
+      'Hauskreis Süd',
+    ]);
+    const nord = wahl.find((w) => w.name === 'Hauskreis Nord')!;
+    expect(nord).toMatchObject({ wert: '9/12', weg: '' });
+    expect(wahl.find((w) => w.name === 'Kreis Mitte')).toMatchObject({
+      wert: '9/13/14',
+      ebene: 2,
+      weg: 'Hauskreis Süd',
+    });
+    // Der Kasten unter Gottesdienst: seine Untergruppe steht auf der Ebene der Geschwister des Kastens.
+    expect(wahl.find((w) => w.name === 'Band')).toMatchObject({
+      wert: '1/8/3',
+      ebene: 2,
+      weg: 'Gottesdienst',
+    });
+  });
+
+  it('eine Untergruppe unter einem Wurzel-Kasten lässt sich als Spitze wählen (knotenAmPfad, sichtbarerBaum)', () => {
+    expect(knotenAmPfad(MIT, '9/13')?.gruppe.name).toBe('Hauskreis Süd');
+    const sicht = sichtbarerBaum(MIT, 'Gemeinde', '9/13', new Set(['9/13']));
+    expect(sicht).toMatchObject({ name: 'Hauskreis Süd', id: 13 });
+    expect(sicht.verborgen).toBeUndefined();
+  });
+
+  it('sichtbarerBaum trägt das Merkmal an den Kasten – und nur an ihn', () => {
+    const sicht = sichtbarerBaum(MIT, 'Gemeinde', null, anfangsOffen(MIT));
+    const kinder = sicht.kinder;
+    expect(kinder.map((k) => !!k.verborgen)).toEqual([false, true]);
+    expect(kinder[1].kinder.map((k) => !!k.verborgen)).toEqual([false, false]);
+  });
+
+  it('pfadVon findet nie einen Kasten (seine ID ist keine Gruppe), aber die Gruppen darunter', () => {
+    expect(pfadVon(MIT, 9)).toBeNull();
+    expect(pfadVon(MIT, 12)).toBe('9/12');
+  });
+
+  it('anfangsOffen öffnet auch einen Wurzel-Kasten – die Untergruppen sind sofort zu sehen', () => {
+    expect(anfangsOffen(MIT).has('9')).toBe(true);
   });
 });

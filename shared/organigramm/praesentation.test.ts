@@ -198,3 +198,82 @@ describe('Personen für alle ohne Leitung in der Präsentation (#915 C)', () => 
     expect(ids(ton.gezeigt)).toEqual(ids(ton.personen));
   });
 });
+
+describe('bereicheSortiert mit Platzhaltern (O10-4)', () => {
+  // Zwei Kästen (20 mit drei, 10 mit einer Gruppe) und echte Bereiche – ein kleiner und einer mit zwei Untergruppen.
+  const MIT = baumAus(
+    [
+      g(1, 'Klein'),
+      g(2, 'Zeta'),
+      g(3, 'Z1'),
+      g(4, 'Z2'),
+      g(5, 'A'),
+      g(6, 'B'),
+      g(7, 'C'),
+      g(8, 'D'),
+    ],
+    elternAus([
+      { groupId: 2, children: [3, 4] },
+      { groupId: 20, children: [5, 6, 7] },
+      { groupId: 10, children: [8] },
+    ]),
+  );
+
+  it('die Kästen stehen immer hinter den echten Bereichen, untereinander nach ID – auch der größte rückt nicht nach vorn', () => {
+    const r = bereicheSortiert(MIT);
+    expect(r.map((k) => k.gruppe.id)).toEqual([2, 1, 10, 20]);
+    expect(r.map((k) => !!k.verborgen)).toEqual([false, false, true, true]);
+  });
+
+  it('egal in welcher Reihenfolge der Baum hereinkommt', () => {
+    expect(bereicheSortiert([...MIT].reverse()).map((k) => k.gruppe.id)).toEqual([2, 1, 10, 20]);
+  });
+
+  it('praesentationAus nutzt dieselbe Reihenfolge', () => {
+    const p = praesentationAus(MIT, new Map(), ROLLEN, name);
+    expect(p.bereiche.map((b) => b.knoten.gruppe.id)).toEqual([2, 1, 10, 20]);
+  });
+});
+
+describe('Platzhalter in der Präsentation (O10-4)', () => {
+  // Kasten (900) → Nord (80), Süd (81); Café (30) → Kasten (901) → Tief (82).
+  const MIT = baumAus(
+    [g(80, 'Nord'), g(81, 'Süd'), g(30, 'Café'), g(82, 'Tief')],
+    elternAus([
+      { groupId: 900, children: [80, 81] },
+      { groupId: 30, children: [901] },
+      { groupId: 901, children: [82] },
+    ]),
+  );
+  const alle = new Map<number, Mitglied[]>([
+    [80, [m(2, 16)]],
+    [81, [m(3, 15)]],
+    [30, [m(5, 16)]],
+    [82, [m(6, 15)]],
+  ]);
+  const p = praesentationAus(MIT, alle, ROLLEN, name);
+
+  it('der Wurzel-Kasten ist ein Bereich: ohne Leitung („nicht sichtbar“ zählt nicht), mit den Personen darunter, vollständig', () => {
+    const b = p.bereiche.find((x) => x.knoten.verborgen && x.knoten.gruppe.id === 900)!;
+    expect(b.sichtbar).toBe(false);
+    expect(b.leitung).toEqual([]);
+    expect(b.personen).toBe(2);
+    expect(b.vollstaendig).toBe(true);
+    expect(b.spalten.map((s) => s.knoten.gruppe.name)).toEqual(['Nord', 'Süd']);
+  });
+
+  it('der Kasten unter Café zählt nicht als Gruppe mit Personen: Café ist vollständig, wenn Tief lesbar ist', () => {
+    const cafe = p.bereiche.find((x) => x.knoten.gruppe.name === 'Café')!;
+    expect(cafe.vollstaendig).toBe(true);
+    expect(ids(cafe.spalten[0].personen)).toEqual([6]);
+    // …und fehlt Tief, ist Café nicht mehr vollständig – der Kasten (ID 901) darf das nie auslösen oder verdecken.
+    const ohneTief = new Map(alle);
+    ohneTief.delete(82);
+    const q = praesentationAus(MIT, ohneTief, ROLLEN, name);
+    expect(q.bereiche.find((x) => x.knoten.gruppe.name === 'Café')!.vollstaendig).toBe(false);
+  });
+
+  it('Gruppen und Personen zählen jede echte Person einmal', () => {
+    expect(p.personen).toBe(4);
+  });
+});

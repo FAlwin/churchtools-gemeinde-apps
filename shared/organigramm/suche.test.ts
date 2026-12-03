@@ -215,3 +215,38 @@ describe('Suche im Organigramm', () => {
     expect(anfangsOffen(BAUM).has('1')).toBe(true);
   });
 });
+
+describe('Suche mit Platzhaltern (O10-4)', () => {
+  // Kasten (9) → Hauskreis Nord (12), Hauskreis Süd (13); Gruppe 14 „Gruppenleiter“ unter Gottesdienst (1).
+  const MIT = baumAus(
+    [g(1, 'Gottesdienst'), g(12, 'Hauskreis Nord'), g(13, 'Hauskreis Süd'), g(14, 'Gruppenleiter')],
+    elternAus([
+      { groupId: 1, children: [14] },
+      { groupId: 9, children: [12, 13] },
+    ]),
+  );
+  const finde = (begriff: string, spitze: string | null = null) =>
+    sucheImBaum(MIT, spitze, begriff, findbarePersonen(new Map(), ROLLEN, OHNE_GRENZE, name));
+
+  it('der Kasten ist nie selbst Treffer – auch nicht, wenn der Begriff in „Gruppe, die du nicht sehen kannst“ steckt', () => {
+    const e = finde('gruppe')!;
+    // Nur „Gruppenleiter“ passt; der Kasten (Name enthält „Gruppe“) darf es nicht.
+    expect([...e.treffer]).toEqual(['1/14']);
+    expect(idsIm(e.baum)).toEqual([1, 14]);
+    expect(finde('nicht sehen')!.leer).toBe(true);
+  });
+
+  it('der Kasten bleibt als blasser Weg stehen, wenn darunter etwas gefunden wird – und behält sein Merkmal', () => {
+    const e = finde('süd')!;
+    expect(idsIm(e.baum)).toEqual([9, 13]);
+    expect([...e.treffer]).toEqual(['9/13']);
+    expect(e.baum[0].verborgen).toBe(true);
+    expect(e.offen.has('9')).toBe(true);
+  });
+
+  it('mit Spitze unter dem Kasten: der Weg dorthin (der Kasten) bleibt, das Merkmal auch', () => {
+    const e = finde('hauskreis', '9/12')!;
+    expect(idsIm(e.baum)).toEqual([9, 12]);
+    expect(e.baum[0].verborgen).toBe(true);
+  });
+});

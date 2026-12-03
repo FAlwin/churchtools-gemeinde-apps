@@ -18,6 +18,7 @@ import {
 } from './blatt';
 import type { SichtKnoten } from '@shared/organigramm/ansichten';
 import { fett } from './messung';
+import { Schloss } from './Schloss';
 import styles from './Blatt.module.scss';
 
 export interface BlattKopf {
@@ -153,11 +154,21 @@ export function ListenInhalt({
         }
         const k = z.knoten;
         const stil = k.ebene === 0 ? styles.listeSpitze : fett(k) ? styles.listeFett : '';
-        const kachel = farbe(k);
+        // Ein Platzhalter (O10-4) bekommt statt der Kachel ein Schloss und einen grauen Namen.
+        const kachel = k.verborgen ? null : farbe(k);
         const x = namenX(f, z.tiefe);
         return (
           <g key={k.schluessel}>
             {striche}
+            {k.verborgen && (
+              <Schloss
+                x={x}
+                y={oben + 1.6}
+                groesse={KACHEL_MM}
+                korper={styles.listeSchlossKorper}
+                buegel={styles.listeSchlossBuegel}
+              />
+            )}
             {kachel !== null && (
               <>
                 <rect
@@ -174,8 +185,8 @@ export function ListenInhalt({
               </>
             )}
             <text
-              className={`${styles.listeName} ${stil}`}
-              x={kachel !== null ? x + KACHEL_PLATZ_MM : x}
+              className={`${styles.listeName} ${stil}${k.verborgen ? ' ' + styles.listeVerborgen : ''}`}
+              x={kachel !== null || k.verborgen ? x + KACHEL_PLATZ_MM : x}
               y={oben + 4.6}
             >
               {k.name}

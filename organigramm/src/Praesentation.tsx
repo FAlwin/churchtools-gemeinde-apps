@@ -11,10 +11,12 @@ import { gruppenFarbe, sichtFarbe } from '@shared/organigramm/farbe';
 import { alleAuf, anfangsOffen, sichtbarerBaum } from '@shared/organigramm/ansichten';
 import { istLeitung, type Mitglied } from '@shared/organigramm/mitglieder';
 import { OHNE_GRENZE, type PersonenGrenze, type PersonenWahl } from '@shared/organigramm/personen';
-import type { PBereich, PSpalte, Praesentation as Daten } from '@shared/organigramm/praesentation';
+import type { Knoten } from '@shared/organigramm/gruppen';
+import type { PBereich, Praesentation as Daten } from '@shared/organigramm/praesentation';
 import type { MitgliederDaten } from './ladeMitglieder';
 import type { Start } from './start';
 import { Diagramm } from './Diagramm';
+import { VerborgeneKachel } from './VerborgeneGruppe';
 import { personenInhalt, type RollenFilter } from './kastenPersonen';
 import { RollenAuswahl } from './RollenAuswahl';
 import {
@@ -144,7 +146,17 @@ export function Praesentation({
     return () => window.removeEventListener('keydown', taste);
   }, [seite, gehe, vollbildUmschalten, schliessen]);
 
-  const farbe = (k: PBereich | PSpalte) => gruppenFarbe(k.knoten.gruppe, start.typFarben);
+  // Die Kachel vor dem Namen – bei einer Obergruppe, die man nicht sehen darf (O10-4), ein graues Schloss statt des Buchstabens.
+  const kachel = (k: Knoten, groesse: number) =>
+    k.verborgen ? (
+      <VerborgeneKachel groesse={groesse} />
+    ) : (
+      <GruppenKachel
+        name={k.gruppe.name}
+        farbe={gruppenFarbe(k.gruppe, start.typFarben)}
+        groesse={groesse}
+      />
+    );
   const person = (id: number) => mitglieder.personen.get(id);
   const wer = (m: Mitglied) => {
     const p = person(m.personId);
@@ -216,57 +228,69 @@ export function Praesentation({
     <>
       {uebersichtTitel}
       <div className={styles.kacheln}>
-        {daten.bereiche.map((b, i) => (
-          <button
-            key={b.knoten.gruppe.id}
-            type="button"
-            className={styles.kachel}
-            onClick={() => gehe(i)}
-          >
-            <span className={styles.kachelKopf}>
-              <GruppenKachel name={b.knoten.gruppe.name} farbe={farbe(b)} groesse={44} />
-              <span>
-                <h2>{b.knoten.gruppe.name}</h2>
-                <span className={styles.meta}>
-                  {b.knoten.kinder.length
-                    ? anzahl(b.knoten.kinder.length, 'Gruppe', 'Gruppen') + ' · '
-                    : ''}
-                  {personenText(b.personen, b.vollstaendig)}
+        {daten.bereiche.map((b, i) => {
+          const inhalt = (
+            <>
+              <span className={styles.kachelKopf}>
+                {kachel(b.knoten, 44)}
+                <span>
+                  <h2>{b.knoten.gruppe.name}</h2>
+                  <span className={styles.meta}>
+                    {b.knoten.kinder.length
+                      ? anzahl(b.knoten.kinder.length, 'Gruppe', 'Gruppen') + ' · '
+                      : ''}
+                    {personenText(b.personen, b.vollstaendig)}
+                  </span>
                 </span>
               </span>
-            </span>
-            {b.sichtbar && (
-              <span className={styles.abschnitt}>
-                <span className={styles.label}>Leitung</span>
-                {leitung(b)}
-              </span>
-            )}
-            {b.knoten.kinder.length > 0 && (
-              <span className={styles.abschnitt}>
-                <span className={styles.label}>Gruppen</span>
-                <span className={styles.gruppen}>
-                  {b.knoten.kinder.map((c) => (
-                    <span key={c.gruppe.id}>
-                      <GruppenKachel
-                        name={c.gruppe.name}
-                        farbe={gruppenFarbe(c.gruppe, start.typFarben)}
-                        groesse={20}
-                      />
-                      {c.gruppe.name}
-                    </span>
-                  ))}
+              {b.sichtbar && (
+                <span className={styles.abschnitt}>
+                  <span className={styles.label}>Leitung</span>
+                  {leitung(b)}
                 </span>
-              </span>
-            )}
-          </button>
-        ))}
+              )}
+              {b.knoten.kinder.length > 0 && (
+                <span className={styles.abschnitt}>
+                  <span className={styles.label}>Gruppen</span>
+                  <span className={styles.gruppen}>
+                    {b.knoten.kinder.map((c) => (
+                      <span key={c.gruppe.id}>
+                        {kachel(c, 20)}
+                        {c.gruppe.name}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+              )}
+            </>
+          );
+          // Ein Platzhalter (O10-4) ist kein Knopf: Er öffnet nichts. Seine Seite erreicht man mit „Weiter“.
+          return b.knoten.verborgen ? (
+            <div
+              key={b.knoten.gruppe.id}
+              className={`${styles.kachel} ${styles.kachelVerborgen}`}
+              data-verborgen
+            >
+              {inhalt}
+            </div>
+          ) : (
+            <button
+              key={b.knoten.gruppe.id}
+              type="button"
+              className={styles.kachel}
+              onClick={() => gehe(i)}
+            >
+              {inhalt}
+            </button>
+          );
+        })}
       </div>
     </>
   );
 
   const bereichTitel = (b: PBereich) => (
     <div className={styles.titel}>
-      <GruppenKachel name={b.knoten.gruppe.name} farbe={farbe(b)} groesse={56} />
+      {kachel(b.knoten, 56)}
       <div>
         <h1>{b.knoten.gruppe.name}</h1>
         <div className={styles.meta}>
@@ -296,7 +320,7 @@ export function Praesentation({
             aria-label={s.knoten.gruppe.name}
           >
             <div className={styles.spaltenKopf}>
-              <GruppenKachel name={s.knoten.gruppe.name} farbe={farbe(s)} groesse={24} />
+              {kachel(s.knoten, 24)}
               <b>{s.knoten.gruppe.name}</b>
               {s.personen.length > 0 && <span className={styles.zahl}>{s.personen.length}</span>}
             </div>
@@ -313,15 +337,11 @@ export function Praesentation({
                 {s.unter.map((u) => (
                   <div key={u.knoten.gruppe.id} className={styles.untergruppe}>
                     <div className={styles.untergruppeName}>
-                      <GruppenKachel
-                        name={u.knoten.gruppe.name}
-                        farbe={gruppenFarbe(u.knoten.gruppe, start.typFarben)}
-                        groesse={16}
-                      />
+                      {kachel(u.knoten, 16)}
                       <span>{[...u.pfad, u.knoten.gruppe.name].join(' › ')}</span>
                       {u.sichtbar && <span className={styles.zahl}>{u.personen.length}</span>}
                     </div>
-                    {u.sichtbar ? (
+                    {u.knoten.verborgen ? null : u.sichtbar ? (
                       liste(u.personen, u.gezeigt)
                     ) : (
                       <div className={styles.gesucht}>Mitglieder nicht sichtbar</div>
@@ -375,7 +395,7 @@ export function Praesentation({
           sicht={sicht}
           onUmklappen={umklappen}
           onGruppe={(id) => gehe(bereichNr(id))}
-          klickbar={(id) => !bereich && bereichNr(id) >= 0}
+          klickbar={(id) => !bereich && bereichNr(id) >= 0 && !baum[bereichNr(id)].verborgen}
           fuellen
           farbe={kachelFarbe}
           personen={{ wahl: personen.wahl, inhalt }}

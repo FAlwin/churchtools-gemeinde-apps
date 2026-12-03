@@ -101,6 +101,33 @@
   fill: var(--text3);
 }
 
+// Platzhalter „Gruppe, die du nicht sehen kannst“ (O10-4): grau, gestrichelt, mit Schloss – nicht anklickbar. Das
+// Schloss ist Vektorzeichnung (`Schloss.tsx`), damit es auch auf dem PDF-Blatt ankommt.
+.knoten.verborgen {
+  rect {
+    fill: var(--section);
+    stroke: var(--text3);
+    stroke-dasharray: 4 3;
+  }
+
+  text {
+    fill: var(--text2);
+    font-weight: 400;
+  }
+}
+
+.knoten .schlossKorper {
+  fill: var(--text3);
+  stroke: none;
+}
+
+.knoten .schlossBuegel {
+  fill: none;
+  stroke: var(--text3);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
 .spitze {
   rect {
     fill: var(--blue-tile);

@@ -9,6 +9,7 @@ import { speichereSichtbarkeit } from './sichtbarkeitSpeicher';
 import { STUFE_WAHL } from './stufeTexte';
 import { planFehlerText, type Gespeichertes } from './planTexte';
 import type { Start } from './start';
+import { VerborgeneGruppe } from './VerborgeneGruppe';
 import fenster from './GruppenFenster.module.scss';
 import styles from './EinstellungenFenster.module.scss';
 
@@ -60,11 +61,24 @@ export function EinstellungenFenster({ start, stand, onStand, onSchliessen }: Pr
   };
 
   const such = suche.trim().toLocaleLowerCase('de');
+  // Ein Platzhalter (O10-4) passt nie selbst auf die Suche – nur über seine Untergruppen.
   const passt = (k: Knoten): boolean =>
-    !such || k.gruppe.name.toLocaleLowerCase('de').includes(such) || k.kinder.some(passt);
+    !such ||
+    (!k.verborgen && k.gruppe.name.toLocaleLowerCase('de').includes(such)) ||
+    k.kinder.some(passt);
 
   const zweig = (k: Knoten, pfad: string, obenAus: boolean): ReactNode => {
     if (!passt(k)) return null;
+    // Eine Obergruppe, die man nicht sehen darf: nichts zum Ausblenden, nur der Hinweis – die Untergruppen darunter schon.
+    if (k.verborgen)
+      return (
+        <li key={pfad}>
+          <VerborgeneGruppe />
+          {k.kinder.length > 0 && (
+            <ul>{k.kinder.map((c) => zweig(c, `${pfad}/${c.gruppe.id}`, obenAus))}</ul>
+          )}
+        </li>
+      );
     const typAus = k.gruppe.typId !== null && typen.has(k.gruppe.typId);
     const selbstAus = gruppen.has(k.gruppe.id);
     const aus = obenAus || typAus || selbstAus;

@@ -55,7 +55,14 @@ const GRUPPEN: ReturnType<typeof gruppe>[] = [
   gruppe(303, 'Jungschar', 7, 'sky'),
   gruppe(311, 'Schäfchen → Fische', 20, 'gray'),
   gruppe(312, 'Fische → Jungschar', 20, 'gray'),
+  // Zwei Gruppen unter einer Obergruppe, die man nicht sehen darf (O10-4): Gruppe 900 steht nur in der Hierarchie, nicht
+  // in `/groups` – im Baum sind es ein Kasten „Gruppe, die du nicht sehen kannst“ und die zwei Gruppen darunter.
+  gruppe(80, 'Hauskreis Nord', 2, 'teal'),
+  gruppe(81, 'Hauskreis Süd', 2, 'teal'),
 ];
+
+/** Die Obergruppe, die es in der Demo nur in der Hierarchie gibt (O10-4). */
+const UNSICHTBAR = 900;
 
 // Erfundene Personen; Rollen wie gemessen: 16 Leiter, 17 Co-Leiter, 15 Mitarbeiter, 39 leader (Verteiler)
 const NAMEN = [
@@ -97,6 +104,8 @@ const m = (personId: number, groupTypeRoleId: number) => ({
   groupMemberStatus: 'active',
 });
 const MITGLIEDER: Record<number, ReturnType<typeof m>[] | undefined> = {
+  80: [m(4, 16), m(5, 15)],
+  81: [m(6, 16)],
   10: [m(1, 16), m(2, 16)],
   6: [m(2, 16), m(3, 15), m(4, 15)],
   9: [m(1, 16), m(5, 17), m(6, 15), m(7, 15), m(8, 15)],
@@ -155,6 +164,7 @@ const HIERARCHIE = [
   // Stream hängt auch unter „Gemeinsam werden“ – für „Auch unter …“ (O10-2): zwei Obergruppen, zwei Stellen im Baum.
   { groupId: 24, parents: [11], children: [12] },
   { groupId: 300, parents: [], children: [301, 302, 303, 311, 312] },
+  { groupId: UNSICHTBAR, parents: [], children: [80, 81] },
 ];
 
 /** Obergruppen je Gruppe – die veränderliche Fassung von `HIERARCHIE` (O5). */
@@ -170,7 +180,11 @@ function hierarchie() {
   return GRUPPEN.filter((g) => da.has(g.id))
     .map((g) => ({
       groupId: g.id,
-      parents: (ELTERN.get(g.id) ?? []).filter((p) => da.has(p)),
+      // Wie ChurchTools: Auch eine Obergruppe, die man nicht sehen darf (steht nicht in `/groups`), steht in `parents`.
+      // Nur archivierte fehlen (Messung O7-3).
+      parents: (ELTERN.get(g.id) ?? []).filter(
+        (p) => da.has(p) || !GRUPPEN.some((x) => x.id === p),
+      ),
       children: [...ELTERN].filter(([k, e]) => da.has(k) && e.includes(g.id)).map(([k]) => k),
     }))
     .filter((h) => h.parents.length || h.children.length);

@@ -34,6 +34,8 @@ export interface SichtKnoten {
   offen: boolean;
   /** Nur die sichtbaren: leer, wenn zugeklappt. */
   kinder: SichtKnoten[];
+  /** Platzhalter für eine Obergruppe, die man nicht sehen darf (O10-4): grauer Kasten mit Schloss, nicht anklickbar. */
+  verborgen?: true;
 }
 
 export const pfadKind = (pfad: string, id: number) =>
@@ -56,7 +58,7 @@ export function pfadVon(baum: readonly Knoten[], id: number): string | null {
   const lauf = (ks: readonly Knoten[], pfad: string): string | null => {
     for (const k of ks) {
       const p = pfadKind(pfad, k.gruppe.id);
-      if (k.gruppe.id === id) return p;
+      if (!k.verborgen && k.gruppe.id === id) return p;
       const t = lauf(k.kinder, p);
       if (t) return t;
     }
@@ -92,16 +94,22 @@ export function spitzenWahl(
   const gesehen = new Set<number>();
   const lauf = (ks: readonly Knoten[], pfad: string, ebene: number, weg: string[]) => {
     for (const k of ks) {
+      const p = pfadKind(pfad, k.gruppe.id);
+      // Ein Platzhalter (O10-4) ist kein Bereich zum Wählen – seine Untergruppen bleiben es, auf seiner Ebene und ohne
+      // „Gruppe, die du nicht sehen kannst“ im Weg.
+      if (k.verborgen) {
+        lauf(k.kinder, p, ebene, weg);
+        continue;
+      }
       if (gesehen.has(k.gruppe.id)) continue;
       gesehen.add(k.gruppe.id);
-      const p = pfadKind(pfad, k.gruppe.id);
       wahl.push({ wert: p, name: k.gruppe.name, ebene, weg: weg.join(' › ') });
       lauf(k.kinder, p, ebene + 1, [...weg, k.gruppe.name]);
     }
   };
   lauf(baum, GEMEINDE, 1, []);
   const tief = spitze ? knotenAmPfad(baum, spitze) : null;
-  if (tief && spitze && !wahl.some((w) => w.wert === spitze)) {
+  if (tief && !tief.verborgen && spitze && !wahl.some((w) => w.wert === spitze)) {
     wahl.push({ wert: spitze, name: tief.gruppe.name, ebene: 1, weg: '' });
   }
   return wahl;
@@ -152,6 +160,7 @@ export function sichtbarerBaum(
       kinderZahl: k.kinder.length,
       offen: auf,
       kinder: auf ? k.kinder.map((c) => lauf(c, pfadKind(pfad, c.gruppe.id), ebene + 1)) : [],
+      ...(k.verborgen ? { verborgen: true as const } : {}),
     };
   };
   const k = spitze === null ? null : knotenAmPfad(baum, spitze);

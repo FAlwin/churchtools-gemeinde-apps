@@ -327,6 +327,22 @@ describe('holeChordProAusSongSelect – ChurchTools legt an, die App ersetzt', (
       if (/\/api\/songs\/12\/arrangements\/500\/files\/ccli$/.test(u)) {
         if (opts.importStatus) return Promise.resolve(jsonRes(null, opts.importStatus));
         const auftrag = JSON.parse(String(init?.body)) as { type: string; key: string };
+        if (auftrag.type === 'lyrics') {
+          // Gemessen (03.12.2026): `.txt` und `.sng`, beide in `data`. Ausgedachte Zeilen.
+          const txt = ablage.anlegen(500, 'Treu.txt');
+          const sng = ablage.anlegen(500, 'Treu.sng');
+          angelegt.set(
+            String(txt.id),
+            'Treu\nAuthors: Erika Muster\n\nVerse 1\nErste Zeile\n\n\nCCLI Song #4328979\nFor use solely with the SongSelect Terms of Use. Beispiel.\nCCLI License #1\n',
+          );
+          angelegt.set(String(sng.id), '\uFEFF#Title=Treu\n');
+          return Promise.resolve(
+            jsonRes(
+              [txt, sng].map((d) => ({ ...d, filename: d.name, size: 12 })),
+              201,
+            ),
+          );
+        }
         const pdf = auftrag.type === 'chordSheet';
         const datei = ablage.anlegen(500, pdf ? `Treu - ${auftrag.key}.pdf` : 'Treu.chordpro');
         angelegt.set(String(datei.id), opts.leererText ? '\uFEFF ' : BOM_TEXT);
@@ -353,6 +369,19 @@ describe('holeChordProAusSongSelect – ChurchTools legt an, die App ersetzt', (
     expect(erstesLoeschen).toBeGreaterThan(hochladen);
     // Das alte Original (ID 1) und X (die von ChurchTools angelegte, ID 9000) – nicht die neue (9001), nicht die Version (3).
     expect(loeschen(w).sort()).toEqual(['1', '9000']);
+  });
+
+  it('art „liedtext“ (#1262): holt `lyrics` ohne Tonart, schreibt das Blatt und löscht `.txt`/`.sng` (und das alte Original)', async () => {
+    const w = mockSongSelect();
+    await holeChordProAusSongSelect(COOKIE, 12, 500, 4328979, 'liedtext');
+
+    const importe = w.filter((x) => x.url.endsWith('/arrangements/500/files/ccli'));
+    expect(importe.map((x) => JSON.parse(String(x.body)))).toEqual([{ type: 'lyrics' }]);
+    const hochgeladen = w.findIndex((x) => x.url.includes('/api/files/song_arrangement/'));
+    expect(hochgeladen).toBeGreaterThan(w.indexOf(importe[0]));
+    expect(w.findIndex((x) => x.method === 'DELETE')).toBeGreaterThan(hochgeladen);
+    // Altes Original (1), `.txt` (9000), `.sng` (9001) – nicht das neue Blatt (9002), nicht die Version (3).
+    expect(loeschen(w).sort()).toEqual(['1', '9000', '9001']);
   });
 
   it('schickt die Tonart DES ARRANGEMENTS an files/ccli', async () => {

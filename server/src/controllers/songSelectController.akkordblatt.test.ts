@@ -13,7 +13,8 @@ vi.mock('../services/setlistBuilder.js', () => ({
 }));
 vi.mock('../utils/ctCookie.js', () => ({ ctCookie: () => 'cookie' }));
 
-const { postSongSelectChordSheet } = await import('./songSelectController.js');
+const { postSongSelectChordSheet, postSongSelectChordPro } =
+  await import('./songSelectController.js');
 const dienst = await import('../services/setlistBuilder.js');
 
 const anfrage = (body: unknown) =>
@@ -50,4 +51,36 @@ describe('POST …/songselect/chordsheet', () => {
       expect(vi.mocked(dienst.holeAkkordblattAusSongSelect)).not.toHaveBeenCalled();
     });
   }
+});
+
+/** `POST …/songselect/chordpro` (#322, #1262): `art` wählt Akkorde oder nur den Liedtext – ungültige Werte gehen nirgends hin. */
+describe('POST …/songselect/chordpro – art', () => {
+  const aufruf = (body: unknown) =>
+    postSongSelectChordPro(anfrage(body), { json: vi.fn() } as unknown as Response);
+
+  it('ohne art: Akkorde (wie bisher); mit „liedtext“: nur Liedtext', async () => {
+    vi.mocked(dienst.holeChordProAusSongSelect).mockClear();
+    await aufruf({ songNumber: 4328979 });
+    expect(vi.mocked(dienst.holeChordProAusSongSelect)).toHaveBeenLastCalledWith(
+      'cookie',
+      12,
+      500,
+      4328979,
+      'chordPro',
+    );
+    await aufruf({ songNumber: 4328979, art: 'liedtext' });
+    expect(vi.mocked(dienst.holeChordProAusSongSelect)).toHaveBeenLastCalledWith(
+      'cookie',
+      12,
+      500,
+      4328979,
+      'liedtext',
+    );
+  });
+
+  it('eine unbekannte art → Fehler, nichts weitergereicht', async () => {
+    vi.mocked(dienst.holeChordProAusSongSelect).mockClear();
+    await expect(aufruf({ songNumber: 4328979, art: 'pdf' })).rejects.toThrow();
+    expect(vi.mocked(dienst.holeChordProAusSongSelect)).not.toHaveBeenCalled();
+  });
 });

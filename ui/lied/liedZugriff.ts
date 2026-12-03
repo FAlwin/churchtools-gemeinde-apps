@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../ct/fehler';
+import type { NotenblattArt } from '@shared/ct/songselect';
 import type {
   ArrangementAnsicht,
   ArrangementAuftrag,
@@ -79,8 +80,16 @@ export interface LiedZugriff {
    * ein zweiter Versuch legte ein zweites Lied an. Welche Fehler das sind, weiß nur die App (Musik-App: 502).
    */
   anlegenUngewiss(fehler: unknown): boolean;
-  /** Holt das Notenblatt aus SongSelect und legt es am Arrangement ab. */
-  notenblattAusSongSelect(songId: number, arrangementId: number, songNumber: number): Promise<void>;
+  /**
+   * Holt das Notenblatt aus SongSelect und legt es am Arrangement ab. `art` (Standard `chordPro`): `liedtext` = ein Blatt
+   * nur aus dem Liedtext, für Lieder, zu denen CCLI keine Akkorde hat (#1262).
+   */
+  notenblattAusSongSelect(
+    songId: number,
+    arrangementId: number,
+    songNumber: number,
+    art?: NotenblattArt,
+  ): Promise<void>;
   /** Der ChordPro-Text des Original-Notenblatts – `null`, wenn es keins gibt. */
   notenblattLesen(songId: number, arrangementId: number): Promise<string | null>;
   /** Speichert den Text als Original-Notenblatt. */

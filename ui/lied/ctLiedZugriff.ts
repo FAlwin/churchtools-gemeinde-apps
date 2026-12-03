@@ -28,8 +28,8 @@ export function ctLiedZugriff(app: LiedZugriffAppTeil): LiedZugriff {
     kategorien: ct.bearbeitbareKategorien,
     liedAnlegen: ct.liedNeu,
     anlegenUngewiss: anlegenUngewissAus,
-    notenblattAusSongSelect: async (songId, arrangementId, songNumber) => {
-      await ct.notenblattAusCcli(songId, arrangementId, songNumber);
+    notenblattAusSongSelect: async (songId, arrangementId, songNumber, art) => {
+      await ct.notenblattAusCcli(songId, arrangementId, songNumber, art);
     },
     notenblattLesen: async (songId, arrangementId) =>
       notenblattTextAus(await ct.blatt(songId, arrangementId)),

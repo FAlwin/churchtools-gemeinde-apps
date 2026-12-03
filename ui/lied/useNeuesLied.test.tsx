@@ -18,6 +18,7 @@ import type { SongSelectTreffer } from '@shared/types/index';
  */
 const liedAnlegen = vi.fn();
 const notenblattAusSongSelect = vi.fn();
+const songSelectLied = vi.fn();
 const notenblattSpeichern = vi.fn();
 const notenblattLesen = vi.fn();
 // Der Liedzugriff der App (LW1b-2): Hier eine Attrappe – was die Musik-App konkret anbindet (ChurchTools-Aufrufe,
@@ -34,6 +35,7 @@ const nachAenderung = vi.fn();
 const zugriff = {
   liedAnlegen: (...a: unknown[]) => liedAnlegen(...a),
   notenblattAusSongSelect: (...a: unknown[]) => notenblattAusSongSelect(...a),
+  songSelectLied: (...a: unknown[]) => songSelectLied(...a),
   notenblattSpeichern: (...a: unknown[]) => notenblattSpeichern(...a),
   notenblattLesen: (...a: unknown[]) => notenblattLesen(...a),
   anlegenUngewiss: (e: unknown) => e instanceof ChurchToolsFehler && e.status === 502,
@@ -83,7 +85,10 @@ describe('useNeuesLied – der gute Fall', () => {
     expect(liedAnlegen).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Treu', categoryId: 0, ccli: '5841527' }),
     );
-    expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527);
+    expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527, 'chordPro');
+    expect(result.current.ergebnis?.notenblattQuelle).toBe('songselect');
+    // Der Treffer kennt die Formate – es wird nichts nachgefragt.
+    expect(songSelectLied).not.toHaveBeenCalled();
     expect(result.current.ergebnis?.notenblatt).toBe(true);
     expect(result.current.ergebnis?.hinweise).toEqual([]);
     expect(result.current.fehler).toBeNull();
@@ -104,13 +109,13 @@ describe('useNeuesLied – Teilerfolge', () => {
     expect(result.current.fehler).toBeNull();
   });
 
-  it('sagt ohne Akkorde bei CCLI Bescheid, statt es zu versuchen', async () => {
+  it('sagt ohne Akkorde UND ohne Text bei CCLI Bescheid, statt es zu versuchen', async () => {
     const { result } = starte();
-    await result.current.anlegen(FORMULAR, 0, { ...TREFFER, hasChordPro: false });
+    await result.current.anlegen(FORMULAR, 0, { ...TREFFER, hasChordPro: false, hasLyrics: false });
 
     await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
     expect(notenblattAusSongSelect).not.toHaveBeenCalled();
-    expect(result.current.ergebnis?.hinweise.join(' ')).toContain('keine Akkorde');
+    expect(result.current.ergebnis?.hinweise.join(' ')).toContain('weder Akkorde');
   });
 
   it('holt ohne SongSelect-Lizenz nichts und behauptet auch nichts', async () => {
@@ -120,6 +125,95 @@ describe('useNeuesLied – Teilerfolge', () => {
     await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
     expect(notenblattAusSongSelect).not.toHaveBeenCalled();
     expect(result.current.ergebnis?.hinweise).toEqual([]);
+    expect(result.current.ergebnis?.notenblatt).toBe(false);
+  });
+});
+
+describe('useNeuesLied – nur Liedtext (#1262)', () => {
+  const NUR_TEXT = { ...TREFFER, hasChordPro: false, hasLyrics: true };
+
+  it('ohne Akkorde, aber mit Text: holt das Notenblatt aus dem Liedtext und sagt es', async () => {
+    const { result } = starte();
+    await result.current.anlegen(FORMULAR, 0, NUR_TEXT);
+
+    await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+    expect(notenblattAusSongSelect).toHaveBeenCalledTimes(1);
+    expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527, 'liedtext');
+    expect(result.current.ergebnis?.notenblatt).toBe(true);
+    expect(result.current.ergebnis?.notenblattQuelle).toBe('songselect-text');
+    expect(result.current.ergebnis?.hinweise).toEqual([]);
+  });
+
+  it('nur ein PDF-Akkordblatt, aber Text: ebenfalls das Text-Blatt', async () => {
+    const { result } = starte();
+    await result.current.anlegen(FORMULAR, 0, { ...NUR_TEXT, hasChordSheet: true });
+    await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+    expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527, 'liedtext');
+  });
+
+  it('scheitert das Text-Blatt, bleibt das Lied und der Hinweis nennt Grund und Nachholweg', async () => {
+    notenblattAusSongSelect.mockRejectedValue(new Error('CCLI hat keinen Liedtext geliefert.'));
+    const { result } = starte();
+    await result.current.anlegen(FORMULAR, 0, NUR_TEXT);
+    await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+    expect(result.current.ergebnis?.songId).toBe(77);
+    expect(result.current.ergebnis?.notenblatt).toBe(false);
+    expect(result.current.ergebnis?.notenblattQuelle).toBeNull();
+    expect(result.current.ergebnis?.hinweise.join(' ')).toContain('keinen Liedtext');
+    expect(result.current.ergebnis?.hinweise.join(' ')).toContain('Dateien verwalten');
+  });
+
+  describe('Nummer von Hand eingetippt (kein Treffer)', () => {
+    it('fragt die Formate bei SongSelect ab und holt bei „nur Text“ das Text-Blatt', async () => {
+      songSelectLied.mockResolvedValue({ ...NUR_TEXT, copyright: null });
+      const { result } = starte();
+      await result.current.anlegen(FORMULAR, 0, null);
+      await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+      expect(songSelectLied).toHaveBeenCalledWith(5841527);
+      expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527, 'liedtext');
+    });
+
+    it('mit Akkorden: das ChordPro-Notenblatt wie bisher', async () => {
+      songSelectLied.mockResolvedValue({ ...TREFFER, copyright: null });
+      const { result } = starte();
+      await result.current.anlegen(FORMULAR, 0, null);
+      await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+      expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527, 'chordPro');
+    });
+
+    it('weder Akkorde noch Text: der ruhige Hinweis, kein Abruf', async () => {
+      songSelectLied.mockResolvedValue({
+        ...TREFFER,
+        hasChordPro: false,
+        hasLyrics: false,
+        copyright: null,
+      });
+      const { result } = starte();
+      await result.current.anlegen(FORMULAR, 0, null);
+      await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+      expect(notenblattAusSongSelect).not.toHaveBeenCalled();
+      expect(result.current.ergebnis?.hinweise.join(' ')).toContain('weder Akkorde');
+    });
+
+    it('scheitert die Abfrage der Formate (502/Netz): ChordPro-Versuch wie bisher – KEIN Text-Blatt', async () => {
+      songSelectLied.mockRejectedValue(new ChurchToolsFehler(502, 'SongSelect antwortet nicht.'));
+      const { result } = starte();
+      await result.current.anlegen(FORMULAR, 0, null);
+      await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+      expect(notenblattAusSongSelect).toHaveBeenCalledTimes(1);
+      expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527, 'chordPro');
+    });
+  });
+
+  it('ein Fehler beim ChordPro-Weg (502) führt NIE zu einem zweiten Versuch als Text', async () => {
+    notenblattAusSongSelect.mockRejectedValue(
+      new ChurchToolsFehler(502, 'SongSelect antwortet nicht.'),
+    );
+    const { result } = starte();
+    await result.current.anlegen(FORMULAR, 0, TREFFER);
+    await waitFor(() => expect(result.current.ergebnis).not.toBeNull());
+    expect(notenblattAusSongSelect).toHaveBeenCalledTimes(1);
+    expect(notenblattAusSongSelect).toHaveBeenCalledWith(77, 500, 5841527, 'chordPro');
     expect(result.current.ergebnis?.notenblatt).toBe(false);
   });
 });

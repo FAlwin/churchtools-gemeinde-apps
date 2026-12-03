@@ -264,6 +264,20 @@ describe('ArrangementFilesSheet – aus SongSelect holen', () => {
    * recht. Liegt schon eines im Arrangement, ersetzt der Knopf es durch dasselbe. Er tut nichts und
    * lädt trotzdem zum Drücken ein.
    */
+  it('nurLiedtext (#1262): der Eintrag heißt „Liedtext aus SongSelect holen …“ – gleiche Bedingungen, gleicher Klick', () => {
+    const h = setup({
+      songSelect: { songNumber: 4328979, laeuft: false, nurLiedtext: true },
+      files: OHNE_NOTENBLATT,
+    });
+    expect(screen.queryByText('Notenblatt aus SongSelect holen …')).toBeNull();
+    screen.getByText('Liedtext aus SongSelect holen …').click();
+    expect(h.onSongSelect).toHaveBeenCalledTimes(1);
+    cleanup();
+    // Mit Notenblatt: weder das eine noch das andere.
+    setup({ songSelect: { songNumber: 4328979, laeuft: false, nurLiedtext: true } });
+    expect(screen.queryByText('Liedtext aus SongSelect holen …')).toBeNull();
+  });
+
   it('zeigt ihn NICHT, wenn schon ein Notenblatt im Arrangement liegt', () => {
     setup({ songSelect: { songNumber: 4328979, laeuft: false } }); // DATEIEN enthält das Original
     expect(screen.queryByText('Notenblatt aus SongSelect holen …')).toBeNull();

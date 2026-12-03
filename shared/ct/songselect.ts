@@ -35,6 +35,7 @@ import {
 import { arrangementAus, type CtSchreiber } from './schreibKern';
 import type { CtVerwalter } from './liedVerwaltung';
 import { liedinfoBeimImport } from './liedinfoImport';
+import { liedtextZuChordPro } from '../lieder/liedtextBlatt';
 import type { CtArrangementFile, CtSong } from './typen';
 
 /**
@@ -342,10 +343,22 @@ export function ccliTonartenAuswahl(vorgabe: string | null): CcliTonart[] {
   return liste;
 }
 
-/** Der Auftrag an `files/ccli`: ChordPro-Notenblatt oder Akkordblatt (PDF, ein- oder zweispaltig). */
+/**
+ * Der Auftrag an `files/ccli`: ChordPro-Notenblatt, Akkordblatt (PDF, ein- oder zweispaltig) oder **Liedtext** (#1262, legt
+ * `<Titel>.txt` und `<Titel>.sng` an – ohne Tonart).
+ */
 export type CcliImportAuftrag =
   | { type: 'chordPro'; key: CcliTonart }
-  | { type: 'chordSheet'; key: CcliTonart; columns: 1 | 2 };
+  | { type: 'chordSheet'; key: CcliTonart; columns: 1 | 2 }
+  | { type: 'lyrics' };
+
+/**
+ * Was für das Notenblatt aus SongSelect geholt wird: die Akkorde (`chordPro`) oder – wenn CCLI keine hat – nur der
+ * Liedtext (`liedtext`, #1262). **Entschieden wird das nur an den Format-Flags von SongSelect (`hasChordPro`,
+ * `hasLyrics`), nie aus einem `catch`:** Ein 502 oder eine Zeitüberschreitung beim ChordPro-Weg heißt „antwortet nicht“,
+ * nicht „hat keine Akkorde“.
+ */
+export type NotenblattArt = 'chordPro' | 'liedtext';
 
 const CCLI_VERWEIGERT =
   'SongSelect liefert dieses Blatt für die Lizenz der Gemeinde nicht, oder dir fehlt in ChurchTools ein Recht („CCLI nutzen“, „Liedkategorie bearbeiten“).';
@@ -489,6 +502,87 @@ export async function notenblattAusSongSelect(
     for (const id of xIds) await dateiLoeschen(s, id).catch(() => undefined);
     throw e;
   }
+}
+
+/**
+ * **Notenblatt nur aus dem Liedtext** (#1262) – für Lieder, zu denen CCLI keine Akkorde, aber den Text hat.
+ *
+ * Wie `notenblattAusSongSelect`, nur mit `files/ccli {type: 'lyrics'}`: Vorbedingung CCLI-Nummer (vor dem Abruf),
+ * Import (ChurchTools legt `.txt` und `.sng` an, nachgelesen), `.txt` laden, in ChordPro ohne Akkorde umwandeln
+ * (`liedtextZuChordPro`), Kopfzeilen nach ChurchTools (`liedinfoBeimImport`), `notenblattSchreiben`. Eine Tonart wird
+ * nicht verlangt und nicht geprüft – es geht keine an CCLI; `{key}` im Blatt ist die des Arrangements, falls gesetzt.
+ *
+ * **Danach werden `.txt` und `.sng` gelöscht** (Entscheidung Alwin: nur das Notenblatt bleibt) – über die IDs, die der
+ * Import gemeldet hat; Fehler dabei werden geschluckt, das Blatt liegt dann schon da. **Scheitert ein Schritt nach dem
+ * Import**, werden nur diese beiden gelöscht (Fehler dabei geschluckt) und der ursprüngliche Fehler geworfen.
+ *
+ * **Ohne Lizenzhinweis von CCLI entsteht kein Blatt** (Lizenzbedingung), ebenso nicht ohne erkannten Liedtext.
+ */
+export async function liedtextNotenblattAusSongSelect(
+  s: CtNotenSchreiber & CtVerwalter,
+  songId: number,
+  arrangementId: number,
+  songNumber: number,
+): Promise<ArrangementFileEntry[]> {
+  const song = await s.song(songId);
+  const arrangement = arrangementAus(song, arrangementId, (st, m) => s.fehler(st, m));
+  ccliNummerPruefen(s, song, songNumber);
+  const tonart = arrangement.keyOfArrangement ?? arrangement.key ?? null;
+
+  const { angelegt } = await ccliImport(s, songId, arrangementId, { type: 'lyrics' });
+  const xIds = angelegt
+    .map((f) => fileIdFromUrl(f.fileUrl))
+    .filter((id): id is number => id !== null);
+  const aufraeumen = async (): Promise<Set<number>> => {
+    const weg = new Set<number>();
+    for (const id of xIds) {
+      await dateiLoeschen(s, id).then(
+        () => weg.add(id),
+        () => undefined,
+      );
+    }
+    return weg;
+  };
+
+  let blatt: ArrangementFileEntry[];
+  try {
+    const txt = angelegt.find((f) => /\.txt$/i.test(f.name));
+    if (!txt) throw s.fehler(502, 'CCLI hat keinen Liedtext geliefert.');
+    const roh = await s.dateiText(txt.fileUrl);
+    const { chordpro, abschnitte, lizenzhinweis } = liedtextZuChordPro(roh, tonart);
+    if (abschnitte === 0) throw s.fehler(502, 'CCLI hat keinen Liedtext geliefert.');
+    if (!lizenzhinweis) {
+      throw s.fehler(
+        502,
+        'CCLI hat den Liedtext ohne Lizenzhinweis geliefert – ohne ihn wird kein Blatt angelegt.',
+      );
+    }
+    const fertig = await liedinfoBeimImport(s, songId, arrangementId, chordpro);
+    blatt = await notenblattSchreiben(s, songId, arrangementId, fertig);
+  } catch (e) {
+    await aufraeumen();
+    throw e;
+  }
+  const weg = await aufraeumen();
+  return blatt.filter((f) => !weg.has(f.fileId));
+}
+
+/**
+ * Das Notenblatt aus SongSelect holen – **die eine Weiche** für beide Auslieferungen: `chordPro` = mit Akkorden
+ * (`notenblattAusSongSelect`), `liedtext` = nur der Text (`liedtextNotenblattAusSongSelect`, #1262). Die Art bestimmt der
+ * Aufrufer aus den Format-Flags (`NotenblattArt`), hier wird nichts geraten.
+ */
+export function notenblattNachArt(
+  s: CtNotenSchreiber & CtVerwalter,
+  p: SongSelectPort,
+  songId: number,
+  arrangementId: number,
+  songNumber: number,
+  art: NotenblattArt = 'chordPro',
+): Promise<ArrangementFileEntry[]> {
+  return art === 'liedtext'
+    ? liedtextNotenblattAusSongSelect(s, songId, arrangementId, songNumber)
+    : notenblattAusSongSelect(s, p, songId, arrangementId, songNumber);
 }
 
 /** Die Eingabe für das Akkordblatt (PDF) aus SongSelect (#1223). */

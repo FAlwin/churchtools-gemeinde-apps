@@ -219,12 +219,15 @@
   (fürs Anlegen-Formular); gegenüber ChurchTools `GET /api/ccli/songs/{nr}` (#322, #1239). Fehlt dort das
   Recht „use ccli", antwortet ChurchTools 401 – wir melden **403** (keine Abmeldung), 401 nur bei wirklich
   abgelaufener Sitzung, 503 bei unklarem Zustand
-- `POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordpro` {songNumber} → holt das
+- `POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordpro` {songNumber, art?} → holt das
   Notenblatt bei CCLI **in der Tonart des Arrangements** und legt es ab → frische Dateiliste.
   Ersetzt ein vorhandenes Original-ChordPro (erst hochladen, dann das alte löschen). Seit #1239 über
   `POST /api/songs/{id}/arrangements/{id}/files/ccli` bei ChurchTools: Das legt die Datei selbst an, die App liest nach,
   schreibt das Notenblatt und räumt bei einem Fehler nur diese eine Datei auf. Vorab (ohne Abruf): `songNumber` muss die am
-  Lied gespeicherte CCLI-Nummer sein (sonst **409**), die Tonart eine, die SongSelect kennt (sonst **400**). Nur der
+  Lied gespeicherte CCLI-Nummer sein (sonst **409**), die Tonart eine, die SongSelect kennt (sonst **400**).
+  `art` (`chordPro`, Standard, oder `liedtext`, #1262): `liedtext` holt über `files/ccli {type: 'lyrics'}` den Liedtext, wandelt ihn in ein
+  Notenblatt ohne Akkorde um (mit Lizenzhinweis) und löscht danach die dabei angelegten `.txt`/`.sng`; keine Tonart nötig. Welche Art
+  passt, entscheidet der Client an den Format-Flags von SongSelect (`hasChordPro`/`hasLyrics`), nie der Server. Nur der
   **Liedtext** läuft noch über die **alte** ChurchTools-Schnittstelle (`index.php?q=churchservice/ajax`), gekapselt in `ctAjax.ts`
   (die einzige Stelle, die sie kennt) – Einzelheiten in [`churchtools-songselect.md`](./churchtools-songselect.md)
 - `POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordsheet` {songNumber, key, columns} → holt das

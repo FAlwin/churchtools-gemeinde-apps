@@ -36,6 +36,7 @@ import { apiFetch, apiFetchBlob } from './api';
 import { liedDateiPfad } from './apiBase';
 import { istExtension, ohneServer } from './ctRuntime';
 import type { BlattGruppe } from '@shared/ct/terminBlatt';
+import type { NotenblattArt } from '@shared/ct/songselect';
 import * as ext from './ctLesen';
 import * as extSchreiben from './ctSchreiben';
 import * as extSongSelect from './ctSongSelect';
@@ -646,17 +647,18 @@ export function uploadArrangementFile(
  *
  * **Ersetzt ein vorhandenes Original-ChordPro** – pro Arrangement gehört genau eines hin, sonst
  * entscheidet die Reihenfolge von ChurchTools, welche Tonart angezeigt wird. Gibt die frische
- * Dateiliste zurück.
+ * Dateiliste zurück. `art` `liedtext` (#1262): Notenblatt nur aus dem Liedtext, für Lieder, zu denen CCLI keine Akkorde hat.
  */
 export function holeChordProAusSongSelect(
   songId: number,
   arrangementId: number,
   songNumber: number,
+  art: NotenblattArt = 'chordPro',
 ): Promise<ArrangementFileEntry[]> {
-  if (istExtension) return extSchreiben.notenblattAusCcli(songId, arrangementId, songNumber);
+  if (istExtension) return extSchreiben.notenblattAusCcli(songId, arrangementId, songNumber, art);
   return apiFetch<ArrangementFileEntry[]>(
     `/api/songs/${songId}/arrangements/${arrangementId}/songselect/chordpro`,
-    { method: 'POST', body: JSON.stringify({ songNumber }) },
+    { method: 'POST', body: JSON.stringify({ songNumber, art }) },
   );
 }
 

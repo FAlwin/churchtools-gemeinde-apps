@@ -2186,3 +2186,95 @@ describe('Einteilen in der Termin-Ansicht (F1, 09.11.2026)', () => {
     await waitFor(() => expect(leiste()).toBe('1 EntwurfVerwerfenAnsehen & senden'));
   });
 });
+
+describe('„Termin bearbeiten“ (T3a)', () => {
+  /** ChurchTools mit einem Termin und seinem Kalendereintrag – `PUT` auf den Eintrag ändert das Event (gemessen 02.12.2026). */
+  function ctTermin() {
+    const termin = {
+      ...TERMIN,
+      appointmentId: 70,
+      calendar: { title: 'Gottesdienste', domainIdentifier: '2' },
+      description: null as string | null,
+    };
+    const eintrag = {
+      title: termin.name,
+      startDate: termin.startDate,
+      endDate: termin.endDate,
+      repeatId: 0,
+      exceptions: [],
+      additionals: [],
+    };
+    const schreiben: { methode: string; url: string; body: unknown }[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input);
+      const methode = init?.method ?? 'GET';
+      if (url.endsWith('/api/csrftoken')) return Promise.resolve(json(200, { data: 'c' }));
+      if (url.includes('/agenda')) return Promise.resolve(json(200, { data: ABLAUF }));
+      if (url.includes('/calendars/2/appointments/70')) {
+        if (methode === 'GET')
+          return Promise.resolve(
+            json(200, { data: { appointment: { ...eintrag }, calculatedDates: {} } }),
+          );
+        const b = JSON.parse(String(init?.body)) as typeof eintrag;
+        schreiben.push({ methode, url, body: b });
+        Object.assign(eintrag, b);
+        Object.assign(termin, { name: b.title, startDate: b.startDate, endDate: b.endDate });
+        return Promise.resolve(json(200, { data: eintrag }));
+      }
+      if (url.includes('/calendars')) return Promise.resolve(json(200, { data: [] }));
+      if (url.includes('/events/')) return Promise.resolve(json(200, { data: { ...termin } }));
+      return Promise.resolve(json(200, { data: [] }));
+    });
+    return { schreiben, termin };
+  }
+  const stift = () => screen.queryByRole('button', { name: 'Termin bearbeiten' });
+
+  it('ohne Recht kein Stift; mit dem Recht für den Kalender oder für den Termin (T1) schon', async () => {
+    ctTermin();
+    zeige();
+    await screen.findByRole('heading', { name: 'Gottesdienst' });
+    expect(stift()).toBeNull();
+    cleanup();
+    zeige({ start: startFuer({ kalenderBearbeiten: [2] }) });
+    await screen.findByRole('heading', { name: 'Gottesdienst' });
+    expect(stift()).toBeTruthy();
+    cleanup();
+    zeige({ start: startFuer({ rechte: { ...startFuer().rechte, terminKalender: [2] } }) });
+    await screen.findByRole('heading', { name: 'Gottesdienst' });
+    expect(stift()).toBeTruthy();
+  });
+
+  it('nur Termin-Recht, kein Kalenderrecht: Titel und Zeit grau mit dem Satz, Infos frei', async () => {
+    ctTermin();
+    zeige({ start: startFuer({ rechte: { ...startFuer().rechte, terminKalender: [2] } }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Termin bearbeiten' }));
+    const f = screen.getByRole('dialog', { name: 'Termin bearbeiten' });
+    expect(
+      within(f).getByText(
+        'Titel, Zeit und Kalender darf nur ändern, wer den Kalender „Gottesdienste“ bearbeiten darf.',
+      ),
+    ).toBeTruthy();
+    expect(within(f).getByLabelText<HTMLInputElement>('Titel').disabled).toBe(true);
+    expect(within(f).getByLabelText<HTMLTextAreaElement>('Weitere Infos').disabled).toBe(false);
+  });
+
+  it('Titel und Zeit speichern: PUT auf den Kalendereintrag, danach zeigt die Ansicht den neuen Titel', async () => {
+    const ct = ctTermin();
+    const { onGeaendert } = zeige({ start: startFuer({ kalenderBearbeiten: [2] }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Termin bearbeiten' }));
+    fireEvent.change(screen.getByLabelText('Titel'), { target: { value: 'Ostergottesdienst' } });
+    fireEvent.change(screen.getByLabelText('Beginn'), { target: { value: '11:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Termin bearbeiten' })).toBeNull(),
+    );
+    expect(ct.schreiben).toHaveLength(1);
+    expect(ct.schreiben[0]).toMatchObject({
+      methode: 'PUT',
+      body: { title: 'Ostergottesdienst', startDate: '2026-10-18T09:00:00Z' },
+    });
+    expect(onGeaendert).toHaveBeenCalled();
+    // Leise neu gelesen: der Kopf zeigt den neuen Titel und Beginn (11:00 Uhr Ortszeit = 09:00Z, Sommerzeit).
+    expect(await screen.findByRole('heading', { name: 'Ostergottesdienst' })).toBeTruthy();
+  });
+});

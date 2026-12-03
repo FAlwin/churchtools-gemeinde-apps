@@ -16,6 +16,7 @@ import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { verlaufText } from '@shared/dienstplan/liveVerlaufSpeicher';
 import type { CtAgendaItem } from '@shared/ct/typen';
+import { DEMO_KALENDER, eintraegeDemo } from './demoEintraege';
 
 const PLANER = {
   view: true,
@@ -192,7 +193,12 @@ const TERMINE = [
     t.name === 'Gebetsabend'
       ? { title: 'Gemeindeveranstaltungen', domainIdentifier: '2' }
       : { title: 'Gottesdienste', domainIdentifier: '1' },
+  // Der Kalendereintrag dazu (T3a, „Termin bearbeiten“): Die beiden Gebetsabende teilen sich eine Serie (alle zwei Wochen),
+  // jeder andere Termin hat seinen eigenen Eintrag. Das Event behält seine ID, wenn der Eintrag geteilt oder verschoben wird.
+  appointmentId: t.name === 'Gebetsabend' ? 902 : 900 + t.id,
 }));
+/** Die Kalendereinträge der Demo – `GET/PUT/POST /calendars/{k}/appointments/{id}` (siehe `demoEintraege.ts`). */
+const EINTRAEGE = eintraegeDemo(TERMINE);
 // Wie ChurchTools: Hat ein Dienst mehrere Plätze, sind sie durchgezählt (1, 2, …), sonst `null`.
 function durchzaehlen(t: (typeof TERMINE)[number]) {
   for (const p of t.eventServices) {
@@ -221,6 +227,8 @@ const DEMO_ABGESAGT = new Map<number, (typeof TERMINE)[number]['eventServices'][
  * Anna, Ben, … – die Demo verschickt natürlich nichts.
  */
 function einteilenDemo(methode: string, pfad: string, rumpf: unknown): unknown {
+  const eintrag = EINTRAEGE.anfrage(methode, pfad, rumpf);
+  if (eintrag !== undefined) return eintrag;
   const dateien = /^\/api\/files\/service\/(\d+)(\/link)?$/.exec(pfad);
   if (dateien && methode === 'GET') return { data: DEMO_DATEIEN.get(Number(dateien[1])) ?? [] };
   if (dateien && dateien[2] && methode === 'POST') {
@@ -469,11 +477,15 @@ function daten(fall: string): Record<string, unknown> {
         { id: 15, name: 'Mitarbeiter', isLeader: false },
       ],
     },
+    '/api/calendars': { data: DEMO_KALENDER },
     '/api/info': { siteName: 'Evangeliumschristen- Gemeinde e.V.' },
     '/api/permissions/global': {
       data: {
         churchcore: { 'administer persons': fall !== 'mitglied' },
         churchservice: fall === 'mitglied' ? MITGLIED : PLANER,
+        // „Termin bearbeiten“ (T3a): Titel, Zeit und Kalender nur in Kalendern mit „Kalender bearbeiten“ – der Planer in
+        // „Gottesdienste“ und „Gemeindeveranstaltungen“, nicht in „Jugend“.
+        churchcal: { 'edit category': fall === 'mitglied' ? [] : [1, 2] },
       },
     },
     // Abwesend am Tag der offenen Anfrage (Gesang, erster Gottesdienst) – die Startseite warnt.

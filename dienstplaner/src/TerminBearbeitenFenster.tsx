@@ -1,0 +1,330 @@
+import { useEffect, useState } from 'react';
+import { Sheet } from '@ui/fenster/Sheet';
+import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import { Icon } from '@ui/icons/icons';
+import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
+import { ladeSchreibKalender, type KalenderEintrag } from '@ui/ct/kalenderListe';
+import { speichereInfos } from '@ui/ct/terminInfosPort';
+import { INFOS_MAX } from '@shared/ct/terminInfos';
+import {
+  aenderungen,
+  aenderungsZeilen,
+  endeVorBeginn,
+  felderAusFenster,
+  felderFehler,
+  fensterFelder,
+  graueFelderSatz,
+  type FensterFelder,
+  type SerienUmfang,
+  type TerminFelder,
+  type TerminRechte,
+} from '@shared/dienstplan/terminAendern';
+import { SerieFrage } from './SerieFrage';
+import { terminAendern, terminVorschau, type Vorschau } from './terminAendern';
+import styles from './TerminBearbeitenFenster.module.scss';
+
+/** Was sich beim Speichern geändert hat – die Termin-Ansicht liest den Termin dann leise neu. */
+export interface Gespeichert {
+  /** Titel, Zeit oder Kalender sind in ChurchTools geändert. */
+  termin: boolean;
+  /** Die neuen Infos, wenn sie geändert wurden (sonst `null`). */
+  infos: string | null;
+}
+
+/**
+ * **„Termin bearbeiten“** (Scheibe T3a, Entwurf `termin-bearbeiten-t3.html` Variante B, Alwin 02.12.2026): das Fenster hinter
+ * dem Stift im Kopf der Termin-Ansicht – Titel, Datum, Beginn, Ende, Kalender und Weitere Infos wie in ChurchTools' „Änderungen
+ * im Datensatz“. Wer den Kalender des Termins nicht bearbeiten darf, sieht Titel, Zeit und Kalender ausgegraut mit dem
+ * Satz, warum; die Infos bleiben frei (T1-Regel). Bei einer Serie fragt nach „Speichern“ erst `SerieFrage`.
+ *
+ * Geschrieben wird in zwei getrennten Schritten, jeder nur, wenn er sich geändert hat: Titel/Zeit/Kalender über den
+ * Kalendereintrag (`terminAendern`), die Infos über `speichereInfos` (T1). Klappt der erste und der zweite nicht, sagt das
+ * Fenster das ausdrücklich – ein zweiter Klick schreibt nur noch die Infos. Wer die Infos in der Zwischenzeit woanders
+ * geändert hat, bekommt dieselbe Rückfrage wie im Infos-Fenster (nie still überschreiben).
+ */
+export function TerminBearbeitenFenster({
+  fuer,
+  eventId,
+  felder,
+  eintrag,
+  kalenderName,
+  rechte,
+  kalenderRecht,
+  infos,
+  zeitzone,
+  onGespeichert,
+  onClose,
+  ladeKalender = ladeSchreibKalender,
+  pruefen = terminVorschau,
+  aendern = terminAendern,
+  infosSpeichern = speichereInfos,
+}: {
+  /** „Gottesdienst · So, 08.11.2026“ – steht über den Feldern. */
+  fuer: string;
+  eventId: number;
+  /** Titel, Zeit und Kalender, wie die Termin-Ansicht sie zuletzt kennt. */
+  felder: TerminFelder;
+  /** Der Kalendereintrag – `null`, wenn der Termin keinen hat. */
+  eintrag: number | null;
+  /** Name des Kalenders des Termins (für den Satz bei fehlendem Recht und für „Kalender“). */
+  kalenderName: string;
+  rechte: TerminRechte;
+  /** Kalender, in denen man Termine bearbeiten darf – daraus die Auswahl (plus der aktuelle). */
+  kalenderRecht: readonly number[];
+  infos: string;
+  zeitzone: string;
+  onGespeichert: (r: Gespeichert) => void;
+  onClose: () => void;
+  /** Nur für Tests. */
+  ladeKalender?: typeof ladeSchreibKalender;
+  pruefen?: typeof terminVorschau;
+  aendern?: typeof terminAendern;
+  infosSpeichern?: typeof speichereInfos;
+}) {
+  // Was beim Öffnen (bzw. nach dem letzten erfolgreichen Schritt) in ChurchTools stand – daran misst sich „geändert“.
+  const [gesehen, setGesehen] = useState(felder);
+  const [gesehenInfos, setGesehenInfos] = useState(infos);
+  const [w, setW] = useState<FensterFelder>(() => fensterFelder(felder, zeitzone));
+  const [infosText, setInfosText] = useState(infos);
+  const [kalender, setKalender] = useState<readonly KalenderEintrag[]>([]);
+  const [kalenderFehler, setKalenderFehler] = useState(false);
+  const [laeuft, setLaeuft] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [konflikt, setKonflikt] = useState<string | null>(null);
+  const [frage, setFrage] = useState<Vorschau | null>(null);
+
+  // Die Kalender zum Wählen – nur, wenn man sie ändern darf. Scheitert das Laden, bleibt der aktuelle Kalender stehen.
+  useEffect(() => {
+    if (!rechte.felder) return;
+    let weg = false;
+    ladeKalender(kalenderRecht).then(
+      (liste) => !weg && setKalender(liste),
+      () => !weg && setKalenderFehler(true),
+    );
+    return () => {
+      weg = true;
+    };
+  }, [rechte.felder, kalenderRecht, ladeKalender]);
+
+  const namen = new Map<number, string>(kalender.map((k) => [k.id, k.name]));
+  namen.set(felder.kalender, namen.get(felder.kalender) ?? kalenderName);
+  const kalenderMitName = (id: number) => namen.get(id) ?? `Kalender ${id}`;
+  const auswahl = [...namen].map(([id, name]) => ({ id, name }));
+
+  const neu = felderAusFenster(w, gesehen, zeitzone);
+  const a = aenderungen(gesehen, neu);
+  const terminGeaendert = rechte.felder && a.irgendeine;
+  const infosGeaendert = rechte.infos && infosText !== gesehenInfos;
+  const zuLang = infosText.length > INFOS_MAX;
+  const eingabeFehler = !rechte.felder
+    ? null
+    : (felderFehler(w) ?? (endeVorBeginn(neu) ? 'Das Ende liegt vor dem Beginn.' : null));
+  const kannSpeichern =
+    !laeuft &&
+    (terminGeaendert || infosGeaendert) &&
+    !zuLang &&
+    (!terminGeaendert || eingabeFehler === null);
+
+  const setze = (teil: Partial<FensterFelder>) => setW((alt) => ({ ...alt, ...teil }));
+
+  /**
+   * Speichern. `umfang` ist die Antwort der Rückfrage (nur bei Serien); ohne wird zuerst nachgesehen, ob eine Rückfrage
+   * nötig ist. Nach dem ersten Schritt gilt der Stand als gesehen – ein erneuter Versuch schreibt nur noch den Rest.
+   */
+  async function speichern(umfang?: SerienUmfang, trotzdem = false): Promise<void> {
+    setLaeuft(true);
+    setFehler(null);
+    let terminFertig = false;
+    try {
+      if (terminGeaendert) {
+        let wahl = umfang;
+        if (!wahl) {
+          const v = await pruefen(eventId, zeitzone);
+          if (v.serie) {
+            setFrage(v);
+            return;
+          }
+          wahl = 'diese';
+        }
+        await aendern({ eventId, zeitzone, gesehen, gewollt: neu, umfang: wahl });
+        terminFertig = true;
+        setGesehen(neu);
+        onGespeichert({ termin: true, infos: null });
+      }
+      if (infosGeaendert) {
+        const r = await infosSpeichern(eventId, infosText, gesehenInfos, trotzdem);
+        if (!r.ok) {
+          setFrage(null);
+          setKonflikt(r.aktuell);
+          return;
+        }
+        setKonflikt(null);
+        setGesehenInfos(r.text);
+        onGespeichert({ termin: false, infos: r.text });
+      }
+      onClose();
+    } catch (e) {
+      const text = fehlerMeldung(e).text;
+      if (terminFertig) {
+        setFrage(null);
+        setFehler(`Titel, Zeit und Kalender sind gespeichert – die Infos nicht. ${text}`);
+      } else {
+        setFehler(text);
+      }
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  /** „Ihre übernehmen“: der Text von ChurchTools ins Feld – so ist er der Stand, auf dem man weiterarbeitet. */
+  function uebernehmen(): void {
+    if (konflikt === null) return;
+    setGesehenInfos(konflikt);
+    setInfosText(konflikt);
+    setKonflikt(null);
+    onGespeichert({ termin: false, infos: konflikt });
+  }
+
+  if (frage?.serie) {
+    return (
+      <SerieFrage
+        tag={frage.tag}
+        serie={frage.serie}
+        zeilen={aenderungsZeilen(gesehen, neu, zeitzone, kalenderMitName)}
+        laeuft={laeuft}
+        fehler={fehler}
+        onZurueck={() => {
+          setFrage(null);
+          setFehler(null);
+        }}
+        onAusfuehren={(umfang) => void speichern(umfang)}
+      />
+    );
+  }
+
+  const geaendert = terminGeaendert || infosGeaendert;
+  return (
+    <Sheet
+      title="Termin bearbeiten"
+      onClose={onClose}
+      mittel
+      beschaeftigt={laeuft}
+      // Ein Tipp daneben soll nichts verwerfen.
+      onHintergrund={geaendert ? () => {} : undefined}
+      knoepfe={
+        konflikt !== null ? (
+          <>
+            <FensterKnopf art="zweit" disabled={laeuft} onClick={uebernehmen}>
+              Ihre übernehmen
+            </FensterKnopf>
+            <FensterKnopf disabled={laeuft} onClick={() => void speichern(undefined, true)}>
+              Meine speichern
+            </FensterKnopf>
+          </>
+        ) : (
+          <FensterKnopf disabled={!kannSpeichern} onClick={() => void speichern()}>
+            {laeuft ? 'Speichert …' : 'Speichern'}
+          </FensterKnopf>
+        )
+      }
+    >
+      <p className={styles.fuer}>{fuer}</p>
+      {!rechte.felder && (
+        <p className={styles.sperre}>
+          <Icon name="lock" size={14} />
+          <span>{graueFelderSatz(eintrag !== null, kalenderName)}</span>
+        </p>
+      )}
+      <label className={styles.feld}>
+        <span>Titel</span>
+        <input
+          className={styles.eingabe}
+          value={w.titel}
+          disabled={!rechte.felder || laeuft}
+          autoFocus={rechte.felder}
+          onChange={(ev) => setze({ titel: ev.target.value })}
+        />
+      </label>
+      <label className={styles.feld}>
+        <span>Datum</span>
+        <input
+          type="date"
+          className={styles.eingabe}
+          value={w.tag}
+          disabled={!rechte.felder || laeuft}
+          onChange={(ev) => setze({ tag: ev.target.value })}
+        />
+      </label>
+      <div className={styles.zeit}>
+        <label className={styles.feld}>
+          <span>Beginn</span>
+          <input
+            type="time"
+            className={styles.eingabe}
+            value={w.von}
+            disabled={!rechte.felder || laeuft}
+            onChange={(ev) => setze({ von: ev.target.value })}
+          />
+        </label>
+        <label className={styles.feld}>
+          <span>Ende</span>
+          <input
+            type="time"
+            className={styles.eingabe}
+            value={w.bis}
+            disabled={!rechte.felder || laeuft}
+            onChange={(ev) => setze({ bis: ev.target.value })}
+          />
+        </label>
+      </div>
+      <label className={styles.feld}>
+        <span>Kalender</span>
+        <select
+          className={`${styles.eingabe} ${styles.auswahl}`}
+          value={w.kalender}
+          disabled={!rechte.felder || laeuft}
+          onChange={(ev) => setze({ kalender: Number(ev.target.value) })}
+        >
+          {auswahl.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.name}
+            </option>
+          ))}
+        </select>
+        {kalenderFehler && (
+          <small className={styles.hinweis}>
+            Die anderen Kalender ließen sich nicht laden – bitte das Fenster neu öffnen.
+          </small>
+        )}
+      </label>
+      <label className={styles.feld}>
+        <span>Weitere Infos</span>
+        <textarea
+          className={`${styles.eingabe} ${styles.textarea}`}
+          value={infosText}
+          rows={5}
+          disabled={!rechte.infos || laeuft}
+          onChange={(ev) => setInfosText(ev.target.value)}
+        />
+      </label>
+      {rechte.infos && (
+        <p className={`${styles.zaehler}${zuLang ? ` ${styles.zuLang}` : ''}`} aria-live="polite">
+          {infosText.length} / {INFOS_MAX}
+          {zuLang && ' – zu lang, ChurchTools nimmt höchstens 4000 Zeichen'}
+        </p>
+      )}
+      {konflikt !== null && (
+        <div className={styles.konflikt} role="alert">
+          <b>Die Infos wurden eben woanders geändert.</b> In ChurchTools steht jetzt:
+          <p>{konflikt || '(keine Infos)'}</p>
+        </div>
+      )}
+      {eingabeFehler && geaendert && <p className={styles.hinweis}>{eingabeFehler}</p>}
+      {fehler && (
+        <p className={styles.fehler} role="alert">
+          {fehler}
+        </p>
+      )}
+    </Sheet>
+  );
+}

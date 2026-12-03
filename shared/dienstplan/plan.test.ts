@@ -160,6 +160,8 @@ describe('planAus', () => {
         infos: '',
         dateien: [],
         kalender: null,
+        // Ohne `appointmentId` am Termin: kein Kalendereintrag (T3a).
+        eintrag: null,
       },
       {
         id: 11,
@@ -176,7 +178,18 @@ describe('planAus', () => {
         infos: '',
         dateien: [],
         kalender: null,
+        // Ohne `appointmentId` am Termin: kein Kalendereintrag (T3a).
+        eintrag: null,
       },
+    ]);
+  });
+
+  it('der Kalendereintrag des Termins (`appointmentId`, T3a) steht an der Spalte – ohne: null', () => {
+    const mit = { ...termin(12, '2026-11-01T09:00:00Z', []), appointmentId: 77 };
+    expect(plan([mit, ...roh]).spalten.map((s) => [s.id, s.eintrag])).toEqual([
+      [10, null],
+      [11, null],
+      [12, 77],
     ]);
   });
 

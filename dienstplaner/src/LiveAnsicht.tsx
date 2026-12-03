@@ -448,6 +448,8 @@ export function LiveAnsicht({
   /** Der Satz unter „Jetzt“, solange niemand gestartet hat – je nach Betriebsart. */
   const nachPlanHinweis = (l: Extract<typeof lage, { art: 'nach-plan' }>): string => {
     const knopf = l.jetzt ? 'Weiter' : 'Starten';
+    // Vor dem Termintag gibt es „Starten“ noch nicht (siehe Leiste unten) – kein „drück ‚Starten‘“.
+    if (startGesperrt) return `Noch nicht gestartet – „Starten“ gibt es ab ${tagKurz(tag)}.`;
     if (l.betriebsart === 'klicken')
       return `Nichts läuft von selbst – ${steuern ? `drück „${knopf}“` : `jemand drückt „${knopf}“`}, wenn es losgeht.`;
     if (l.betriebsart === 'bis-beginn' && l.weiterAbJetzt)

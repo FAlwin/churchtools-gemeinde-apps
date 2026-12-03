@@ -143,6 +143,9 @@ describe('„Starten“ erst am Termintag', () => {
     await fertig();
     expect(screen.queryByRole('button', { name: 'Live-Agenda starten' })).toBeNull();
     expect(screen.getByText('Starten ab So, 07.03.')).toBeTruthy();
+    // Der Satz unter „Jetzt“ fordert nicht zum Drücken eines Knopfs auf, den es noch nicht gibt.
+    expect(screen.queryByText(/drück „Starten“/)).toBeNull();
+    expect(screen.getByText(/„Starten“ gibt es ab So, 07\.03\./)).toBeTruthy();
   });
 
   it('ab 0:00 des Termintags gibt es „Starten“, der Satz verschwindet – auch genau um 0:00', async () => {

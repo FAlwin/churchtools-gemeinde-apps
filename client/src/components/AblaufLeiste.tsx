@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
 import styles from './BlattKopf.module.scss';
+import { leistenZiel, type LeistenSpanne } from '../utils/leistenZiel';
 
 /** Ein Lied in der Leiste: seine Stelle im Ablauf und sein Titel (derselbe Weg wie auf dem Blatt, `chartHead`). */
 export interface LeistenLied {
@@ -30,8 +31,8 @@ interface AblaufLeisteProps {
  * Ablaufs nebeneinander, mit Trennstrichen – wie die Reiter der Ablaufpläne in ChurchTools. Ersetzt die
  * Titel-Kapseln im Kopf und das Springen über die Punkte.
  *
- * **Waagerecht scrollbar**, der Rand blendet aus. Ändert sich das gewählte Lied (Blättern, Pedal, Tipp), scrollt die
- * Leiste so weit mit, dass es zu sehen ist – von Hand wischen zeigt, was kommt, ohne umzublättern: Die Leiste liegt
+ * **Waagerecht scrollbar**, der Rand blendet aus. Ändert sich das gewählte oder ein sichtbares Lied (Blättern, Pedal,
+ * Tipp), scrollt die Leiste so weit mit, dass alle zu sehen sind (`leistenZiel`) – von Hand wischen zeigt, was kommt, ohne umzublättern: Die Leiste liegt
  * im Kopf, außerhalb der Wisch-Fläche des Blatts.
  */
 export function AblaufLeiste({
@@ -47,21 +48,33 @@ export function AblaufLeiste({
   const leisteRef = useRef<HTMLElement>(null);
 
   // Mitscrollen. Effekt-Rumpf in `{ }` – `scrollTo` liefert in neueren Browsern ein Promise, das React sonst als
-  // Aufräum-Funktion aufriefe (Chrome 152, weiße Seite beim Verlassen).
+  // Aufräum-Funktion aufriefe (Chrome 152, weiße Seite beim Verlassen). Abhängig vom Schlüssel der sichtbaren Lieder,
+  // nicht von der Menge selbst – die entsteht bei jedem Zeichnen neu und würde jedes Wischen von Hand zurückholen.
+  const sichtbarSchluessel = [...sichtbar].sort((a, b) => a - b).join(',');
   useEffect(() => {
     const leiste = leisteRef.current;
-    const knopf = leiste?.querySelector<HTMLElement>(`[data-lied="${gewaehlt}"]`);
-    if (!leiste || !knopf || typeof leiste.scrollTo !== 'function') return;
-    const links = knopf.offsetLeft;
-    const rechts = links + knopf.offsetWidth;
-    const rand = 24; // so weit blendet der Rand aus
-    if (
-      links < leiste.scrollLeft + rand ||
-      rechts > leiste.scrollLeft + leiste.clientWidth - rand
-    ) {
-      leiste.scrollTo({ left: Math.max(0, links - rand), behavior: 'smooth' });
-    }
-  }, [gewaehlt]);
+    if (!leiste || typeof leiste.scrollTo !== 'function') return;
+    const spanne = (idx: number): LeistenSpanne | null => {
+      const knopf = leiste.querySelector<HTMLElement>(`[data-lied="${idx}"]`);
+      return knopf
+        ? { links: knopf.offsetLeft, rechts: knopf.offsetLeft + knopf.offsetWidth }
+        : null;
+    };
+    const gewaehltSpanne = spanne(gewaehlt);
+    if (!gewaehltSpanne) return;
+    const sichtbarSpannen = sichtbarSchluessel
+      .split(',')
+      .filter(Boolean)
+      .map((s) => spanne(Number(s)))
+      .filter((s): s is LeistenSpanne => s !== null);
+    const ziel = leistenZiel(
+      gewaehltSpanne,
+      sichtbarSpannen,
+      leiste.scrollLeft,
+      leiste.clientWidth,
+    );
+    if (ziel !== null) leiste.scrollTo({ left: ziel, behavior: 'smooth' });
+  }, [gewaehlt, sichtbarSchluessel]);
 
   return (
     <nav

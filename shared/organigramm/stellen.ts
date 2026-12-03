@@ -35,8 +35,10 @@ function stellenJeGruppe(baum: readonly Knoten[]): Map<number, Stelle[]> {
   const lauf = (k: Knoten, pfad: string, weg: string[]) => {
     for (const c of k.kinder) {
       const p = pfadKind(pfad, c.gruppe.id);
+      // Ein Platzhalter (O10-4) ist keine Gruppe: Er bekommt kein „2×“ und keine Stellen – seine Untergruppen schon (mit
+      // „Gruppe, die du nicht sehen kannst“ im Weg, wie der Baum sie zeigt).
       const stellen = je.get(c.gruppe.id) ?? [];
-      if (!stellen.some((s) => s.obergruppeId === k.gruppe.id)) {
+      if (!c.verborgen && !stellen.some((s) => s.obergruppeId === k.gruppe.id)) {
         stellen.push({ obergruppeId: k.gruppe.id, pfad: p, weg });
         je.set(c.gruppe.id, stellen);
       }

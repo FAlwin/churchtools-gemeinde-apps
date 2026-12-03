@@ -22,6 +22,7 @@ const EIGENSCHAFTEN = [
   'fill-opacity',
   'stroke',
   'stroke-width',
+  'stroke-dasharray',
   'stroke-opacity',
   'stroke-linecap',
   'stroke-linejoin',
@@ -47,7 +48,10 @@ export function stileEinbetten(svg: SVGSVGElement, schrift: string): SVGSVGEleme
     const stil = getComputedStyle(q);
     for (const e of EIGENSCHAFTEN) {
       const wert = stil.getPropertyValue(e);
-      if (wert) z.setAttribute(e, ohnePx(wert));
+      // Strichelung (O10-4): „none“ ist der Normalfall und bleibt weg; „4px, 3px“ wird zu „4 3“.
+      if (e === 'stroke-dasharray') {
+        if (wert && wert !== 'none') z.setAttribute(e, wert.replace(/px/g, '').replace(/,/g, ' '));
+      } else if (wert) z.setAttribute(e, ohnePx(wert));
     }
     const gewicht = Number(stil.getPropertyValue('font-weight'));
     if (gewicht) z.setAttribute('font-weight', gewicht >= 600 ? 'bold' : 'normal');

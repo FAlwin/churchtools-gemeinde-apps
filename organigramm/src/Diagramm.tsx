@@ -227,7 +227,9 @@ export function Diagramm({
             blinkt={ziel?.schluessel ?? null}
             zeilen={(k) => kasten(k).zeilen}
             knoten={({ knoten: k, x, y, breite: w, hoehe: h }) =>
-              k.id !== null && klickbar && !klickbar(k.id)
+              // Ein Platzhalter (O10-4) ist nie klickbar – seine ID öffnet kein Gruppenfenster und führt auch in der
+              // Präsentation nirgends hin.
+              k.id !== null && (k.verborgen || (klickbar && !klickbar(k.id)))
                 ? null
                 : {
                     role: 'button',

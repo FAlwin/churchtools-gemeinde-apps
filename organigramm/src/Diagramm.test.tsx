@@ -486,3 +486,57 @@ describe('Diagramm: „Dorthin“ und „2×“ (O10-2)', () => {
     );
   });
 });
+
+describe('Platzhalter im Diagramm (O10-4)', () => {
+  const MIT: Knoten[] = [
+    ...BAUM,
+    {
+      gruppe: {
+        id: 9,
+        name: 'Gruppe, die du nicht sehen kannst',
+        typId: null,
+        statusId: null,
+        farbe: null,
+      },
+      kinder: [g(80, 'Hauskreis Nord')],
+      verborgen: true,
+    },
+  ];
+  const sichtMit = sichtbarerBaum(MIT, 'ECG', null, anfangsOffen(MIT));
+  const NAME = 'Gruppe, die du nicht sehen kannst';
+
+  it('ohne „klickbar“ nie ein Knopf – und „2×“ gibt es für ihn auch dann nicht, wenn seine ID in der Zählung steht', () => {
+    render(
+      <Diagramm
+        art="oben"
+        sicht={sichtMit}
+        onGruppe={vi.fn()}
+        onUmklappen={vi.fn()}
+        farbe={FARBE}
+        mehrfach={new Map([[9, 2]])}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hauskreis Nord' })).toBeTruthy();
+    expect(screen.queryByText('2×')).toBeNull();
+  });
+
+  it('auch wenn „klickbar“ ihn freigäbe (Präsentation): nie ein Knopf, nie ein Aufruf mit seiner ID', () => {
+    const onGruppe = vi.fn();
+    render(
+      <Diagramm
+        art="oben"
+        sicht={sichtMit}
+        onGruppe={onGruppe}
+        onUmklappen={vi.fn()}
+        farbe={FARBE}
+        klickbar={() => true}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull();
+    fireEvent.click(screen.getByText(NAME, { selector: 'text' }));
+    expect(onGruppe).not.toHaveBeenCalled();
+    // Die echten Gruppen daneben bleiben so klickbar, wie „klickbar“ es sagt.
+    expect(screen.getByRole('button', { name: 'Gottesdienst' })).toBeTruthy();
+  });
+});

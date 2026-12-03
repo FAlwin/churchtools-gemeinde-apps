@@ -81,6 +81,22 @@
   rx: calc(var(--r-tile) * 0.155);
 }
 
+// Platzhalter „Gruppe, die du nicht sehen kannst“ (O10-4): grauer Name, Schloss als Vektor (`Schloss.tsx`).
+.listeVerborgen {
+  fill: var(--text2);
+}
+
+.listeSchlossKorper {
+  fill: var(--text3);
+}
+
+.listeSchlossBuegel {
+  fill: none;
+  stroke: var(--text3);
+  stroke-width: 0.3;
+  stroke-linecap: round;
+}
+
 .listeBuchstabe {
   fill: #fff;
   font-size: 2.2px;

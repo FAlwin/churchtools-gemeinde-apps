@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { jsPDF } from 'jspdf';
 import { anfangsOffen } from '@shared/organigramm/ansichten';
-import type { Knoten } from '@shared/organigramm/gruppen';
+import { VERBORGENE_GRUPPE, type Knoten } from '@shared/organigramm/gruppen';
 import { svgSeitenPdf } from '@ui/teilen/svgSeitenPdf';
 import { downloadPdf, oeffnePdf } from '@ui/teilen/sharePdf';
 import { ladeGemeindeLogo } from '@ui/ct/logo';
@@ -355,6 +355,38 @@ describe('Organigramm als PDF (O7b-4)', () => {
     expect(
       [...letzteSeiten()[0].svg.querySelectorAll('rect')].filter((r) => r.style.fill),
     ).toHaveLength(6);
+  });
+
+  it('ein Platzhalter „Gruppe, die du nicht sehen kannst“ (O10-4) steht auf dem Blatt: Schloss als Vektor, grau, ohne Kachel – in Diagramm und Liste', async () => {
+    const kasten: Knoten = {
+      gruppe: { id: 9, name: VERBORGENE_GRUPPE, typId: null, statusId: null, farbe: null },
+      kinder: [g(80, 'Hauskreis Nord'), g(81, 'Hauskreis Süd')],
+      verborgen: true,
+    };
+    const MIT = [...BAUM, kasten];
+    await zeigen({ baum: MIT, offen: anfangsOffen(MIT) });
+    // Diagramm: Kachel nur für die echten Gruppen (6 + 2), nicht für den Kasten; das Schloss sind zwei Pfade.
+    const kachelRects = () =>
+      [...vorschau().querySelectorAll<SVGRectElement>('rect')].filter((r) => r.style.fill);
+    expect(kachelRects()).toHaveLength(8);
+    const knoten = [...vorschau().querySelectorAll('g')].filter(
+      (x) => x.querySelector(':scope > title')?.textContent === VERBORGENE_GRUPPE,
+    );
+    expect(knoten).toHaveLength(1);
+    expect(knoten[0].className.baseVal).toMatch(/verborgen/);
+    expect(knoten[0].querySelectorAll('path')).toHaveLength(2);
+    // Die Seite, die in die PDF geht, enthält es.
+    await act(async () => {});
+    expect(letzteSeiten()[0].svg.textContent).toContain(VERBORGENE_GRUPPE);
+    // Liste: derselbe Platzhalter, Schloss statt Kachel, Name grau.
+    fireEvent.change(auswahl('Ansicht'), { target: { value: 'liste' } });
+    await act(async () => {});
+    expect(kachelRects()).toHaveLength(8);
+    const zeile = [...letzteSeiten()[0].svg.querySelectorAll('text')].find(
+      (t) => t.textContent === VERBORGENE_GRUPPE,
+    )!;
+    expect(zeile.getAttribute('class')).toMatch(/listeVerborgen/);
+    expect(zeile.parentElement!.querySelectorAll('path')).toHaveLength(2);
   });
 
   it('eine tiefere Spitze aus dem Reiter steht als Ausschnitt bereit', async () => {

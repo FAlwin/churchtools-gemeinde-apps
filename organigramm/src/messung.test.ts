@@ -146,3 +146,24 @@ describe('messung – das Zeichen „2×“ (O10-2)', () => {
     );
   });
 });
+
+describe('messung – Platzhalter „Gruppe, die du nicht sehen kannst“ (O10-4)', () => {
+  const kasten = (): SichtKnoten => ({
+    ...k(9, 'Gruppe, die du nicht sehen kannst', 1),
+    verborgen: true,
+  });
+  const lang = k(7, 'Gruppe, die du nicht sehen kannst', 1);
+
+  it('wird nie gekürzt – eine gleich lange Gruppe schon (der Hinweis muss lesbar bleiben)', () => {
+    const m = messung(SCHRIFT);
+    expect(m.kuerzen(kasten(), m.breite(kasten()))).toBe('Gruppe, die du nicht sehen kannst');
+    expect(m.kuerzen(lang, m.breite(lang))).not.toBe('Gruppe, die du nicht sehen kannst');
+    expect(m.breite(kasten())).toBeGreaterThan(m.breite(lang));
+  });
+
+  it('keine Personen darunter, auch wenn die Auswahl für seine ID welche lieferte; kein Platz fürs „2×“', () => {
+    const m = messung(SCHRIFT, () => ROLLEN, new Map([[9, 2]]));
+    const ohne = messung(SCHRIFT).breite(kasten());
+    expect(m.kasten(kasten())).toMatchObject({ hoehe: HOEHE, zeilen: [], breite: ohne });
+  });
+});

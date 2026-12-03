@@ -211,6 +211,18 @@
   }
 }
 
+// Ein Platzhalter „Gruppe, die du nicht sehen kannst“ (O10-4): gestrichelt, kein Knopf – nichts zum Antippen.
+.kachelVerborgen {
+  border-style: dashed;
+  cursor: default;
+
+  @media (hover: hover) {
+    &:hover {
+      background: transparent;
+    }
+  }
+}
+
 .kachelKopf {
   display: flex;
   align-items: center;

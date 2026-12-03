@@ -6,6 +6,7 @@ import { Icon } from '@ui/icons/icons';
 import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import type { KastenInhalt } from './kastenPersonen';
 import { mehrfachText } from './messung';
+import { VerborgeneGruppe } from './VerborgeneGruppe';
 import styles from './Liste.module.scss';
 
 interface Props {
@@ -50,13 +51,14 @@ export function Liste({
     const fett = k.ebene <= 1;
     const id = k.id;
     const name = <span className={fett ? styles.fett : undefined}>{k.name}</span>;
-    const leute = id === null || !inhalt ? null : inhalt(id);
-    const kachel = farbe(k);
+    // Ein Platzhalter (O10-4) ist keine Gruppe: weder Kachel noch Personen noch „2×“ noch Klick.
+    const leute = id === null || k.verborgen || !inhalt ? null : inhalt(id);
+    const kachel = k.verborgen ? null : farbe(k);
     // Die Gemeinde an der Spitze ist weder Treffer noch Weg.
     const marke =
       !suche || id === null ? null : suche.treffer.has(k.schluessel) ? 'treffer' : 'weg';
     const gefunden = suche?.personen.get(k.schluessel);
-    const obergruppen = id === null ? undefined : mehrfach?.get(id);
+    const obergruppen = id === null || k.verborgen ? undefined : mehrfach?.get(id);
     return (
       <li key={k.schluessel}>
         <div
@@ -86,7 +88,11 @@ export function Liste({
           {/* Name und „13 Untergruppen“ brechen gemeinsam um: Ist kein Platz, steht die Zahl unter dem Namen – vorher
               schob sie sich am Handy über ihn (16.11.2026). */}
           <span className={styles.nameZahl}>
-            {id === null ? (
+            {k.verborgen ? (
+              <span className={styles.name}>
+                <VerborgeneGruppe />
+              </span>
+            ) : id === null ? (
               <span className={styles.name}>{name}</span>
             ) : (
               <button

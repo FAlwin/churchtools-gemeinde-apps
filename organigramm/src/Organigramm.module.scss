@@ -90,6 +90,23 @@
   }
 }
 
+// Eine Obergruppe, die man nicht sehen darf (O10-4): Kasten statt Knopf, an der Stelle von Kopf bzw. Zeile.
+.verborgenKopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.verborgenZeile {
+  padding: 8px 16px;
+
+  .zeilen .zeilen & {
+    padding-left: 12px;
+  }
+}
+
 .bereichName {
   font-size: 16px;
 }

@@ -24,13 +24,20 @@ import {
   type PersonenGrenze,
 } from './personen';
 
-/** Große Bereiche zuerst (die meisten Gruppen darunter), dann nach Name – EINE Reihenfolge für Baum und Präsentation. */
+/**
+ * Große Bereiche zuerst (die meisten Gruppen darunter), dann nach Name – EINE Reihenfolge für Baum und Präsentation.
+ * Platzhalter für Obergruppen, die man nicht sehen darf (`verborgen`, O10-4), stehen immer HINTER den echten Bereichen,
+ * untereinander nach ID – auch der größte Kasten rückt nicht nach vorn (alle heißen gleich, der Name entschiede nichts).
+ */
 export function bereicheSortiert(baum: readonly Knoten[]): Knoten[] {
-  return [...baum].sort(
-    (a, b) =>
+  return [...baum].sort((a, b) => {
+    if (!!a.verborgen !== !!b.verborgen) return a.verborgen ? 1 : -1;
+    if (a.verborgen) return a.gruppe.id - b.gruppe.id;
+    return (
       nachfahren(b).length - nachfahren(a).length ||
-      a.gruppe.name.localeCompare(b.gruppe.name, 'de'),
-  );
+      a.gruppe.name.localeCompare(b.gruppe.name, 'de')
+    );
+  });
 }
 
 export interface PUntergruppe {
@@ -89,8 +96,9 @@ export function praesentationAus(
   const rang = rollenRang(rollen);
   const eigene = (k: Knoten) => mitglieder.get(k.gruppe.id) ?? [];
   const sichtbar = (k: Knoten) => mitglieder.has(k.gruppe.id);
+  // Ein Platzhalter (O10-4) hat keine eigenen Mitglieder – „vollständig“ heißt dort: alle Untergruppen darunter lesbar.
   const vollstaendig = (k: Knoten) =>
-    sichtbar(k) && nachfahren(k).every((id) => mitglieder.has(id));
+    (k.verborgen || sichtbar(k)) && nachfahren(k).every((id) => mitglieder.has(id));
 
   const zeigen = (personen: Mitglied[], gruppen: number[]) =>
     gezeigtePersonen(personen, gruppen, mitglieder, rollen, aus, grenze);

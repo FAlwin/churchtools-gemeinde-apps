@@ -11,7 +11,7 @@ import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ctBasis } from '@ui/ct/basis';
 import { useLaden } from '@ui/ct/useLaden';
 import { gruppenFarbe } from '@shared/organigramm/farbe';
-import type { Knoten, OrgGruppe } from '@shared/organigramm/gruppen';
+import { gehoertZu, type Knoten, type OrgGruppe } from '@shared/organigramm/gruppen';
 import { wegText, type Sperre, type Stelle } from '@shared/organigramm/stellen';
 import {
   anlegbareTypenAus,
@@ -47,6 +47,7 @@ import type { Start } from './start';
 import { ladeAktivStatus, strukturZugriff as z } from './struktur';
 import { Anlegen, Bestaetigen, ZielWaehlen } from './StrukturSchritte';
 import { PersonAufnehmen, RolleWaehlen } from './MitgliedSchritte';
+import { VerborgeneGruppe } from './VerborgeneGruppe';
 import { ladeGruppenRechte, mitgliedZugriff as mz } from './mitgliedschaft';
 import styles from './GruppenFenster.module.scss';
 
@@ -272,9 +273,10 @@ export function GruppenFenster({
   const ohneNamen =
     liste.length > 0 && (personenStufe === 'aus' || abschnitte.some((a) => !a.namen));
 
-  const obergruppen = (start.eltern.get(g.id) ?? [])
-    .map((id) => start.gruppen.find((x) => x.id === id))
-    .filter((x) => x !== undefined);
+  // Obergruppen: die sichtbaren als Knöpfe, die nicht sichtbaren (O10-4) als graue Zeile mit Schloss – alle Bedingungen des
+  // Abschnitts „Gehört zu“ hängen an `alleEltern`, nicht nur an den sichtbaren.
+  const zugehoerig = gehoertZu(alleEltern, start.gruppen, darf);
+  const obergruppen = zugehoerig.sichtbar;
   const dienste = start.dienste
     ? [...start.dienste.values()].filter((d) => d.gruppenIds.includes(g.id))
     : [];
@@ -654,13 +656,16 @@ export function GruppenFenster({
         </section>
       )}
 
-      {(obergruppen.length > 0 || knoten.kinder.length > 0 || darf) && (
+      {(alleEltern.length > 0 || knoten.kinder.length > 0 || darf) && (
         <section className={styles.abschnitt}>
-          {(obergruppen.length > 0 || darf) && <h3>Gehört zu</h3>}
-          {obergruppen.length === 0 && darf && (
+          {zugehoerig.ueberschrift && <h3>Gehört zu</h3>}
+          {zugehoerig.keine && (
             <p className={styles.leise}>Keiner Gruppe – „{g.name}“ ist ein eigener Bereich.</p>
           )}
           <div className={styles.gruppen}>
+            {Array.from({ length: zugehoerig.verborgen }, (_, i) => (
+              <VerborgeneGruppe key={`verborgen-${i}`} />
+            ))}
             {obergruppen.map((o) => (
               <span key={o.id} className={styles.mitAktion}>
                 <button type="button" className={styles.gruppe} onClick={() => onGruppe(o.id)}>
@@ -698,26 +703,30 @@ export function GruppenFenster({
               className={styles.dazu}
               onClick={() => beginnen({ art: 'waehlen', zweck: 'dazu' })}
             >
-              {obergruppen.length ? '＋ Weitere Obergruppe' : '＋ Unter eine Gruppe hängen'}
+              {zugehoerig.weitere ? '＋ Weitere Obergruppe' : '＋ Unter eine Gruppe hängen'}
             </button>
           )}
           {(knoten.kinder.length > 0 || typen.length > 0) && <h3>Untergruppen</h3>}
           <div className={styles.gruppen}>
-            {knoten.kinder.map((k) => (
-              <button
-                key={k.gruppe.id}
-                type="button"
-                className={styles.gruppe}
-                onClick={() => onGruppe(k.gruppe.id)}
-              >
-                <GruppenKachel
-                  name={k.gruppe.name}
-                  farbe={gruppenFarbe(k.gruppe, start.typFarben)}
-                  groesse={20}
-                />
-                {k.gruppe.name}
-              </button>
-            ))}
+            {knoten.kinder.map((k) =>
+              k.verborgen ? (
+                <VerborgeneGruppe key={`verborgen-${k.gruppe.id}`} />
+              ) : (
+                <button
+                  key={k.gruppe.id}
+                  type="button"
+                  className={styles.gruppe}
+                  onClick={() => onGruppe(k.gruppe.id)}
+                >
+                  <GruppenKachel
+                    name={k.gruppe.name}
+                    farbe={gruppenFarbe(k.gruppe, start.typFarben)}
+                    groesse={20}
+                  />
+                  {k.gruppe.name}
+                </button>
+              ),
+            )}
           </div>
           {typen.length > 0 && (
             <button

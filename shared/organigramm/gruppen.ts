@@ -92,27 +92,61 @@ export function kinderVon(
   return kinder.sort((a, b) => a - b);
 }
 
+/** Der EINE Name für eine Gruppe, die man in ChurchTools nicht sehen darf (ihren echten Namen liefert ChurchTools nicht). */
+export const VERBORGENE_GRUPPE = 'Gruppe, die du nicht sehen kannst';
+
 export interface Knoten {
   gruppe: OrgGruppe;
   kinder: Knoten[];
+  /**
+   * Platzhalter (O10-4, #1263): eine Obergruppe, die man nicht sehen darf. `gruppe.id` ist ihre echte ID (nur als Schlüssel
+   * im Pfad), `gruppe.name` immer `VERBORGENE_GRUPPE`. Sie steht NIE in `start.gruppen`, ist nicht anklickbar, hat keine
+   * Mitglieder und zählt nirgends als Gruppe.
+   */
+  verborgen?: true;
 }
 
 /**
- * **Der Baum, wie man ihn sehen darf.** Wurzeln sind Gruppen ohne SICHTBARE Obergruppe – auch die, deren
- * Obergruppe man nicht lesen darf (sonst verschwänden sie ganz). Hat eine Gruppe zwei Obergruppen, steht sie
- * unter beiden, wie in ChurchTools. Kreise (bei ChurchTools abgelehnt, gemessen O0) brechen trotzdem nicht:
+ * **Der Baum, wie man ihn sehen darf.** Wurzeln sind Gruppen ohne SICHTBARE Obergruppe. Hat eine Gruppe zwei Obergruppen,
+ * steht sie unter beiden, wie in ChurchTools. Kreise (bei ChurchTools abgelehnt, gemessen O0) brechen trotzdem nicht:
  * Eine Gruppe erscheint auf einem Pfad höchstens einmal. Reihenfolge: nach Name.
+ *
+ * **Obergruppen, die man nicht sehen darf** (O10-4, #1263; `/groups/hierarchies` nennt sie, `/groups` nicht): Eine Gruppe
+ * OHNE jede sichtbare, aber MIT mindestens einer unsichtbaren Obergruppe steht unter einem Platzhalter-Knoten
+ * (`verborgen`, Name `VERBORGENE_GRUPPE`) – je unsichtbarer Obergruppe einer, die Untergruppen derselben Obergruppe
+ * zusammen. Hat die unsichtbare Obergruppe selbst sichtbare Obergruppen, hängt der Platzhalter dort darunter, sonst ist er
+ * eine Wurzel; eine Ebene Platzhalter, mehr nicht. Hat eine Gruppe auch nur EINE sichtbare Obergruppe, bleibt sie dort
+ * allein (kein Platzhalter). Die Platzhalter stehen hinter den echten Gruppen derselben Ebene, untereinander nach ID.
  */
 export function baumAus(gruppen: readonly OrgGruppe[], eltern: Map<number, number[]>): Knoten[] {
   const byId = new Map(gruppen.map((g) => [g.id, g]));
+  const sichtbareEltern = (id: number) => (eltern.get(id) ?? []).filter((v) => byId.has(v));
   const kinderVon = new Map<number, OrgGruppe[]>();
+  // Unsichtbare Obergruppe → ihre Untergruppen ohne jede sichtbare Obergruppe.
+  const unterVerborgen = new Map<number, OrgGruppe[]>();
   for (const g of gruppen) {
-    for (const v of eltern.get(g.id) ?? []) {
+    const vaeter = eltern.get(g.id) ?? [];
+    for (const v of vaeter) {
       if (!byId.has(v)) continue;
       const liste = kinderVon.get(v) ?? [];
       liste.push(g);
       kinderVon.set(v, liste);
     }
+    if (sichtbareEltern(g.id).length === 0) {
+      for (const v of vaeter) {
+        const liste = unterVerborgen.get(v) ?? [];
+        liste.push(g);
+        unterVerborgen.set(v, liste);
+      }
+    }
+  }
+  // Sichtbare Obergruppe → die unsichtbaren Obergruppen, die unter ihr hängen (Platzhalter unter Großeltern).
+  const verborgenUnter = new Map<number, number[]>();
+  const verborgeneWurzeln: number[] = [];
+  for (const u of unterVerborgen.keys()) {
+    const oben = sichtbareEltern(u);
+    if (oben.length === 0) verborgeneWurzeln.push(u);
+    for (const v of oben) verborgenUnter.set(v, [...(verborgenUnter.get(v) ?? []), u]);
   }
   const nachName = (a: OrgGruppe, b: OrgGruppe) =>
     a.name.localeCompare(b.name, 'de') || a.id - b.id;
@@ -122,21 +156,46 @@ export function baumAus(gruppen: readonly OrgGruppe[], eltern: Map<number, numbe
       .filter((k) => !weiter.has(k.id))
       .sort(nachName)
       .map((k) => bauen(k, weiter));
-    return { gruppe: g, kinder };
+    const platzhalter = (verborgenUnter.get(g.id) ?? [])
+      .sort((a, b) => a - b)
+      .flatMap((u) => verborgener(u, weiter));
+    return { gruppe: g, kinder: [...kinder, ...platzhalter] };
   };
-  const istWurzel = (g: OrgGruppe) => !(eltern.get(g.id) ?? []).some((v) => byId.has(v));
-  return gruppen
-    .filter(istWurzel)
+  // Der Platzhalter einer unsichtbaren Obergruppe – leer (z. B. wegen eines Kreises), gibt es ihn nicht.
+  const verborgener = (id: number, pfad: Set<number>): Knoten[] => {
+    const kinder = (unterVerborgen.get(id) ?? [])
+      .filter((k) => !pfad.has(k.id))
+      .sort(nachName)
+      .map((k) => bauen(k, pfad));
+    if (kinder.length === 0) return [];
+    return [
+      {
+        gruppe: { id, name: VERBORGENE_GRUPPE, typId: null, statusId: null, farbe: null },
+        kinder,
+        verborgen: true,
+      },
+    ];
+  };
+  // Gruppen, deren Obergruppen ALLE unsichtbar sind, hängen unter ihrem Platzhalter – nicht zusätzlich als Wurzel.
+  const echteWurzeln = gruppen
+    .filter((g) => (eltern.get(g.id) ?? []).length === 0)
     .sort(nachName)
     .map((g) => bauen(g, new Set()));
+  const platzhalter = verborgeneWurzeln
+    .sort((a, b) => a - b)
+    .flatMap((u) => verborgener(u, new Set()));
+  return [...echteWurzeln, ...platzhalter];
 }
 
-/** Alle Gruppen-IDs eines Teilbaums ohne die Wurzel selbst, jede einmal (bei zwei Obergruppen doppelt im Baum). */
+/**
+ * Alle Gruppen-IDs eines Teilbaums ohne die Wurzel selbst, jede einmal (bei zwei Obergruppen doppelt im Baum). Ein
+ * Platzhalter (`verborgen`) ist keine Gruppe und fehlt – seine Untergruppen zählen mit.
+ */
 export function nachfahren(knoten: Knoten): number[] {
   const ids = new Set<number>();
   const lauf = (k: Knoten) => {
     for (const c of k.kinder) {
-      ids.add(c.gruppe.id);
+      if (!c.verborgen) ids.add(c.gruppe.id);
       lauf(c);
     }
   };
@@ -147,7 +206,8 @@ export function nachfahren(knoten: Knoten): number[] {
 /**
  * Der Baum ohne ausgeblendete Gruppentypen (z. B. Verteiler) und ohne ausgeblendete Gruppen – jeweils mitsamt allem,
  * was darunter hängt. Welche Typen das sind, wählt jede Person selbst (je Gerät) und für alle die Gruppen-Admins
- * (O7b-7); der Code kennt keinen Typ beim Namen (andere Gemeinden nennen ihre Typen anders).
+ * (O7b-7); der Code kennt keinen Typ beim Namen (andere Gemeinden nennen ihre Typen anders). Ein Platzhalter (`verborgen`)
+ * wird nie selbst ausgeblendet – bleiben ihm aber keine Untergruppen, verschwindet auch er (O10-4: kein leerer Kasten).
  */
 export function baumOhneTypen(
   baum: readonly Knoten[],
@@ -155,20 +215,50 @@ export function baumOhneTypen(
   gruppen: ReadonlySet<number> = new Set(),
 ): Knoten[] {
   if (ausgeblendet.size === 0 && gruppen.size === 0) return [...baum];
-  const lauf = (k: Knoten): Knoten[] =>
-    (k.gruppe.typId !== null && ausgeblendet.has(k.gruppe.typId)) || gruppen.has(k.gruppe.id)
+  const lauf = (k: Knoten): Knoten[] => {
+    if (k.verborgen) {
+      const kinder = k.kinder.flatMap(lauf);
+      return kinder.length ? [{ ...k, kinder }] : [];
+    }
+    return (k.gruppe.typId !== null && ausgeblendet.has(k.gruppe.typId)) || gruppen.has(k.gruppe.id)
       ? []
-      : [{ gruppe: k.gruppe, kinder: k.kinder.flatMap(lauf) }];
+      : [{ ...k, kinder: k.kinder.flatMap(lauf) }];
+  };
   return baum.flatMap(lauf);
 }
 
-/** Jede Gruppe des Baums nach ID (bei zwei Obergruppen der erste Fund) – fürs Gruppenfenster. */
+/** Jede Gruppe des Baums nach ID (bei zwei Obergruppen der erste Fund) – fürs Gruppenfenster. Platzhalter fehlen: Sie sind keine Gruppe, die sich öffnen ließe. */
 export function knotenNachId(baum: readonly Knoten[]): Map<number, Knoten> {
   const m = new Map<number, Knoten>();
   const lauf = (k: Knoten) => {
-    if (!m.has(k.gruppe.id)) m.set(k.gruppe.id, k);
+    if (!k.verborgen && !m.has(k.gruppe.id)) m.set(k.gruppe.id, k);
     k.kinder.forEach(lauf);
   };
   baum.forEach(lauf);
   return m;
+}
+
+/**
+ * **„Gehört zu“ im Gruppenfenster** (O10-4): die sichtbaren Obergruppen UND die Zahl der unsichtbaren. Alle Bedingungen
+ * des Abschnitts hängen an `alleEltern` (aus `/groups/hierarchies`, auch unsichtbare) – eine Gruppe mit nur einer
+ * unsichtbaren Obergruppe ist KEIN „eigener Bereich“.
+ */
+export function gehoertZu(
+  alleEltern: readonly number[],
+  gruppen: readonly OrgGruppe[],
+  darf: boolean,
+) {
+  const byId = new Map(gruppen.map((g) => [g.id, g]));
+  const sichtbar = alleEltern.flatMap((id) => byId.get(id) ?? []);
+  return {
+    sichtbar,
+    /** Zahl der Obergruppen, die man nicht sehen darf – je eine graue Zeile mit Schloss. */
+    verborgen: alleEltern.length - sichtbar.length,
+    /** Überschrift „Gehört zu“: es gibt Obergruppen, oder man darf welche setzen. */
+    ueberschrift: alleEltern.length > 0 || darf,
+    /** „Keiner Gruppe – … ist ein eigener Bereich“. */
+    keine: alleEltern.length === 0 && darf,
+    /** „＋ Weitere Obergruppe“ statt „＋ Unter eine Gruppe hängen“. */
+    weitere: alleEltern.length > 0,
+  };
 }

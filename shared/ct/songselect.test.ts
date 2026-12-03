@@ -9,7 +9,9 @@ import {
   ccliImport,
   ccliTonartenAuswahl,
   istCcliTonart,
+  liedtextNotenblattAusSongSelect,
   notenblattAusSongSelect,
+  notenblattNachArt,
   type SongSelectPort,
 } from './songselect';
 
@@ -40,6 +42,33 @@ interface Optionen {
   hochladenScheitert?: boolean;
   loeschenScheitert?: boolean;
   umbenennenScheitert?: boolean;
+  /** Was `dateiText` für die `.txt` des Liedtext-Imports liefert (Standard: Export wie gemessen, ohne BOM). */
+  liedtext?: string;
+  /** Der Liedtext-Import legt nur die `.sng` an (kein `.txt`). */
+  ohneTxt?: boolean;
+}
+
+/** Der Liedtext-Export, wie gemessen (03.12.2026) – mit ausgedachten Zeilen. */
+function liedtextTxt(): string {
+  return [
+    'Treu',
+    'Authors: Erika Muster',
+    '(c) 2001 Beispielverlag',
+    '',
+    'Verse 1',
+    'Erste Zeile',
+    'Zweite Zeile',
+    '',
+    'Chorus 1',
+    'Refrain Zeile',
+    '',
+    '',
+    'CCLI Song #4328979',
+    '(c) 2001 Beispielverlag',
+    'For use solely with the SongSelect Terms of Use. Beispielhinweis.',
+    'CCLI License #2395145',
+    '',
+  ].join('\n');
 }
 
 const BOM = '﻿';
@@ -96,6 +125,22 @@ function ct(o: Optionen = {}) {
           return Promise.reject(fehler(o.importMitStatus, `Meldung ${o.importMitStatus}`));
         }
         const auftrag = a.json as { type: string; key: string };
+        if (auftrag.type === 'lyrics') {
+          // Gemessen: zwei Dateien, `.txt` ohne BOM und `.sng` mit BOM.
+          const neue: { id: number; name: string }[] = [];
+          for (const [name, inhalt] of [
+            ['Treu.txt', o.liedtext ?? liedtextTxt()],
+            ['Treu.sng', BOM + '#Title=Treu\n---\nVerse 1\nErste Zeile\n'],
+          ] as const) {
+            if (o.ohneTxt && name.endsWith('.txt')) continue;
+            const id = naechste++;
+            if (!o.importLuegt) dateien.set(id, { name, inhalt });
+            neue.push({ id, name });
+          }
+          return Promise.resolve({
+            data: neue.map((d) => ({ ...d, filename: d.name, fileUrl: url(d.id) })),
+          });
+        }
         const pdf = auftrag.type === 'chordSheet';
         const name = pdf ? `Treu - ${auftrag.key}.pdf` : 'Treu.chordpro';
         const id = naechste++;
@@ -360,6 +405,184 @@ describe('notenblattAusSongSelect', () => {
       status: 409,
     });
     expect(c.geloescht()).toEqual([]);
+  });
+});
+
+describe('liedtextNotenblattAusSongSelect (#1262)', () => {
+  /** Ohne vorhandenes Original – so ist der Fall „Lied ohne Notenblatt“. */
+  const ohneBlatt = { dateien: [['Treu — Akustik (App).chordpro', 3]] as [string, number][] };
+  const alleImporte = (c: ReturnType<typeof ct>) =>
+    c.geschrieben.filter((g) => /\/files\/ccli$/.test(g.pfad)).map((g) => g.json);
+
+  it('Erfolg: Blatt liegt da, `.txt` und `.sng` sind weg, die Version bleibt – der Auftrag trägt keine Tonart', async () => {
+    const c = ct(ohneBlatt);
+    const liste = await liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979);
+
+    expect(alleImporte(c)).toEqual([{ type: 'lyrics' }]);
+    expect(c.namen().sort()).toEqual(['Treu — Akustik (App).chordpro', 'Treu.chordpro']);
+    expect(c.geloescht().sort()).toEqual(['9000', '9001']);
+    expect(liste.map((f) => f.name).sort()).toEqual([
+      'Treu — Akustik (App).chordpro',
+      'Treu.chordpro',
+    ]);
+    // Reihenfolge: erst das Blatt schreiben, DANN `.txt`/`.sng` löschen.
+    const i = (a: string) => c.aufrufe.findIndex((x) => x.startsWith(a));
+    expect(i('POST')).toBeLessThan(i('UPLOAD'));
+    expect(i('UPLOAD')).toBeLessThan(i('DELETE'));
+  });
+
+  it('das Blatt: Abschnitte ohne Akkorde, Tonart des Arrangements, Lizenzhinweis als {footer}', async () => {
+    const c = ct(ohneBlatt);
+    await liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979);
+    expect(c.hochgeladen).toHaveLength(1);
+    const blatt = c.hochgeladen[0];
+    expect(blatt).toContain('{key: D}');
+    expect(blatt).toContain('{comment: Vers 1}\nErste Zeile\nZweite Zeile');
+    expect(blatt).toContain('{comment: Chorus 1}\nRefrain Zeile');
+    expect(blatt).toContain('{footer: For use solely with the SongSelect Terms of Use.');
+    expect(blatt).toContain('{ccli_license: 2395145}');
+    // ChurchTools führt Titel und Nummer schon: Die Kopfzeilen verlassen das Blatt wie beim ChordPro-Weg.
+    expect(blatt).not.toContain('{title');
+    expect(blatt).not.toContain('{ccli:');
+    expect(blatt.charCodeAt(0)).not.toBe(0xfeff);
+  });
+
+  it('verlangt keine Tonart: auch „H“ oder keine am Arrangement – kein 400, {key} entfällt dann', async () => {
+    for (const key of ['H', null]) {
+      const c = ct({ ...ohneBlatt, key });
+      await liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979);
+      expect(alleImporte(c)).toEqual([{ type: 'lyrics' }]);
+      expect(c.hochgeladen[0]).toContain(key ? `{key: ${key}}` : '{comment: Vers 1}');
+      if (!key) expect(c.hochgeladen[0]).not.toContain('{key');
+    }
+  });
+
+  it('CCLI-Nummer weicht von der am Lied ab → 409, KEIN Abruf', async () => {
+    const c = ct(ohneBlatt);
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 5555555)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(c.aufrufe).toEqual([]);
+  });
+
+  it('ein Fehler des Imports (409 „CCLI neu verbinden“) geht durch, nichts wird gelöscht', async () => {
+    const c = ct({ ...ohneBlatt, importMitStatus: 409 });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(c.geloescht()).toEqual([]);
+  });
+
+  it('ChurchTools meldet 201, legt aber nichts an → 502, nichts wird gelöscht oder hochgeladen', async () => {
+    const c = ct({ ...ohneBlatt, importLuegt: true });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 502,
+    });
+    expect(c.aufrufe).toEqual([`POST ${IMPORT_PFAD}`]);
+  });
+
+  it('der Text lässt sich nicht laden → NUR `.txt` und `.sng` werden gelöscht, der Fehler bleibt der ursprüngliche', async () => {
+    const c = ct({ ...ohneBlatt, textScheitert: true });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 504,
+      message: 'Text scheitert',
+    });
+    expect(c.geloescht().sort()).toEqual(['9000', '9001']);
+    expect(c.namen()).toEqual(['Treu — Akustik (App).chordpro']);
+    expect(c.hochgeladen).toEqual([]);
+  });
+
+  it('das Schreiben des Blatts scheitert → NUR `.txt` und `.sng` werden gelöscht (ein altes Original bleibt)', async () => {
+    const c = ct({ hochladenScheitert: true });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 502,
+      message: 'Hochladen scheitert',
+    });
+    expect(c.geloescht().sort()).toEqual(['9000', '9001']);
+    expect(c.namen().sort()).toEqual(['Treu — Akustik (App).chordpro', 'Treu.chordpro']);
+  });
+
+  it('scheitert auch das Aufräumen, kommt trotzdem der URSPRÜNGLICHE Fehler', async () => {
+    const c = ct({ ...ohneBlatt, textScheitert: true, loeschenScheitert: true });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 504,
+      message: 'Text scheitert',
+    });
+  });
+
+  it('Lizenzhinweis fehlt im Export → 502, KEIN Blatt, `.txt`/`.sng` weg', async () => {
+    const ohneHinweis = liedtextTxt().replace(/^For use solely.*\n/m, '');
+    const c = ct({ ...ohneBlatt, liedtext: ohneHinweis });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('Lizenzhinweis'),
+    });
+    expect(c.hochgeladen).toEqual([]);
+    expect(c.geloescht().sort()).toEqual(['9000', '9001']);
+  });
+
+  it('kein erkennbarer Liedtext → 502, KEIN Blatt, `.txt`/`.sng` weg', async () => {
+    const c = ct({ ...ohneBlatt, liedtext: '\n  \n' });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 502,
+      message: 'CCLI hat keinen Liedtext geliefert.',
+    });
+    expect(c.hochgeladen).toEqual([]);
+    expect(c.geloescht().sort()).toEqual(['9000', '9001']);
+  });
+
+  it('keine `.txt` unter den angelegten Dateien → 502, die angelegte `.sng` wird gelöscht', async () => {
+    const c = ct({ ...ohneBlatt, ohneTxt: true });
+    await expect(liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979)).rejects.toMatchObject({
+      status: 502,
+    });
+    expect(c.geloescht()).toEqual(['9000']);
+    expect(c.hochgeladen).toEqual([]);
+  });
+
+  it('scheitert nur das Löschen NACH dem Erfolg, bleibt es ein Erfolg – das Blatt liegt da', async () => {
+    const c = ct({ ...ohneBlatt, loeschenScheitert: true });
+    const liste = await liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979);
+    expect(c.hochgeladen).toHaveLength(1);
+    expect(liste.some((f) => f.name === 'Treu.chordpro')).toBe(true);
+  });
+
+  it('löscht nur, was der Import eben angelegt hat – eine gleichnamige `.txt` vom Vortag bleibt', async () => {
+    const c = ct({ dateien: [['Treu.txt', 5]] });
+    await liedtextNotenblattAusSongSelect(c.s, 7, 70, 4328979);
+    expect(c.geloescht().sort()).toEqual(['9000', '9001']);
+    expect(c.dateien.has(5)).toBe(true);
+  });
+});
+
+describe('notenblattNachArt – die Weiche (#1262)', () => {
+  const ohneBlatt = { dateien: [] as [string, number][] };
+  const typen = (c: ReturnType<typeof ct>) =>
+    c.geschrieben
+      .filter((g) => /\/files\/ccli$/.test(g.pfad))
+      .map((g) => (g.json as { type: string }).type);
+
+  it('`liedtext` holt den Liedtext, `chordPro` und ohne Angabe die Akkorde', async () => {
+    const a = ct(ohneBlatt);
+    await notenblattNachArt(a.s, a.p, 7, 70, 4328979, 'liedtext');
+    expect(typen(a)).toEqual(['lyrics']);
+
+    const b = ct(ohneBlatt);
+    await notenblattNachArt(b.s, b.p, 7, 70, 4328979, 'chordPro');
+    expect(typen(b)).toEqual(['chordPro']);
+
+    const c = ct(ohneBlatt);
+    await notenblattNachArt(c.s, c.p, 7, 70, 4328979);
+    expect(typen(c)).toEqual(['chordPro']);
+  });
+
+  it('ein 502 beim ChordPro-Weg macht KEIN Text-Blatt – es bleibt bei einem Abruf und dem Fehler', async () => {
+    const c = ct({ ...ohneBlatt, importMitStatus: 502 });
+    await expect(notenblattNachArt(c.s, c.p, 7, 70, 4328979, 'chordPro')).rejects.toMatchObject({
+      status: 502,
+    });
+    expect(typen(c)).toEqual(['chordPro']);
+    expect(c.hochgeladen).toEqual([]);
   });
 });
 

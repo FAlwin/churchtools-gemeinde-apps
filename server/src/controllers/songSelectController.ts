@@ -49,12 +49,19 @@ export async function getSongSelectLyricsCtrl(req: Request, res: Response): Prom
  * POST /api/songs/:songId/arrangements/:arrangementId/songselect/chordpro
  *
  * Holt das Notenblatt aus CCLI SongSelect ins Arrangement (#322). Er ersetzt ein vorhandenes Original-ChordPro (Begründung am Dienst).
+ * `art` (Standard `chordPro`): `liedtext` legt ein Notenblatt nur aus dem Liedtext an, für Lieder ohne Akkorde bei CCLI (#1262) –
+ * welche Art passt, entscheidet der Client an den Format-Flags von SongSelect, nicht der Server.
  */
 export async function postSongSelectChordPro(req: Request, res: Response): Promise<void> {
   const songId = idSchema.parse(req.params.songId);
   const arrangementId = idSchema.parse(req.params.arrangementId);
-  const { songNumber } = z.object({ songNumber: z.number().int().positive() }).parse(req.body);
-  res.json(await holeChordProAusSongSelect(ctCookie(req), songId, arrangementId, songNumber));
+  const { songNumber, art } = z
+    .object({
+      songNumber: z.number().int().positive(),
+      art: z.enum(['chordPro', 'liedtext']).default('chordPro'),
+    })
+    .parse(req.body);
+  res.json(await holeChordProAusSongSelect(ctCookie(req), songId, arrangementId, songNumber, art));
 }
 
 /**

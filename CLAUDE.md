@@ -120,6 +120,15 @@
     das sofort einfügt – im Gottesdienst zählt der kurze Weg. Der erste Entwurf („Text zeigen"-Knopf je
     Zeile) ist zurückgebaut: Der Text ist die **Entscheidungsgrundlage**, nicht eine Randnotiz.
 
+    **Nur Liedtext (#1262, 03.12.2026):** Hat CCLI für ein Lied keine Akkorde (kein ChordPro), aber den Text, entsteht ein
+    Notenblatt ohne Akkorde: `files/ccli {type:'lyrics'}` → nur die `.txt` lesen (Lizenzhinweis als `{footer}`, Pflicht) →
+    `liedtextZuChordPro` (`shared/lieder/liedtextBlatt.ts`) → `notenblattSchreiben`, danach `.txt`/`.sng` löschen
+    (`liedtextNotenblattAusSongSelect`, Weiche `notenblattNachArt`, Art `chordPro`|`liedtext`, gleiche Route mit `art`).
+    **Die Art bestimmen NUR die Format-Flags (`hasChordPro`/`hasLyrics`), nie ein `catch`** – ein 502 beim ChordPro-Weg
+    darf kein Text-Blatt erzeugen. Neues Lied: `notenblattPlan` (`art: chordPro|liedtext|pruefen`, `pruefen` = Nummer von Hand
+    → `useNeuesLied` fragt `songSelectLied`); „Dateien verwalten“: `DateiFenster` fragt die Flags, Eintrag „Liedtext aus
+    SongSelect holen …“. Siehe `docs/entwicklung/churchtools-songselect.md`.
+
     **Editor nach dem Anlegen (04.09.2026, Idee Alwin):** In der Erfolgsansicht von `NewSongSheet` steht
     „Notenblatt schreiben" (ohne Blatt: Gerüst aus Titel/Tonart/Nummer via `chordproVorlage`) bzw.
     „Notenblatt bearbeiten" (mit SongSelect-Blatt: dessen ChordPro zum Anpassen). **Ein Angebot, kein

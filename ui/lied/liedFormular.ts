@@ -172,10 +172,16 @@ export function auftragAus(f: NeuesLiedFormular, categoryId: number): LiedAnlege
  * ist nicht idempotent: Ein zweiter Aufruf legte eine zweite gleichnamige Datei an.
  *
  * Drei Antworten, und die dritte ist der Grund für diese Funktion:
- *  - `{ songNumber }` – holen,
+ *  - `{ songNumber, art }` – holen. `art` sagt **was**: `chordPro` (mit Akkorden), `liedtext` (hat CCLI keine
+ *    Akkorde, aber den Text, entsteht ein Notenblatt nur aus dem Text, #1262) oder `pruefen` (die Nummer ist von
+ *    Hand eingetippt, die Format-Flags sind unbekannt – der Aufrufer fragt sie bei SongSelect ab und ruft diese
+ *    Funktion mit dem Ergebnis noch einmal auf),
  *  - `null` – nichts zu holen und nichts zu sagen (keine Nummer oder keine SongSelect-Lizenz),
- *  - `{ grund }` – **nicht holen, aber sagen warum.** Wenn CCLI für dieses Lied gar keine Akkorde hat,
- *    wäre der Aufruf ein sicherer Fehlschlag; dann ist ein ruhiger Satz besser als eine Fehlermeldung.
+ *  - `{ grund }` – **nicht holen, aber sagen warum.** Hat CCLI weder Akkorde noch Text, wäre der Aufruf ein sicherer
+ *    Fehlschlag; dann ist ein ruhiger Satz besser als eine Fehlermeldung.
+ *
+ * **Die Art hängt NUR an den Format-Flags (`hasChordPro`, `hasLyrics`) – nie an einem Fehlschlag.** Ein 502 oder eine
+ * Zeitüberschreitung beim ChordPro-Weg darf kein Text-Blatt erzeugen.
  *
  * **Ohne Nummer im Formular zählt die des Treffers** (#395, 20.09.2026). Das ist der Fall „Trotzdem neu
  * anlegen": Wer ein zweites Lied neben einem vorhandenen will, muss die CCLI-Nummer abgeben – die
@@ -185,22 +191,22 @@ export function notenblattPlan(
   f: NeuesLiedFormular,
   treffer: SongSelectTreffer | null,
   canUseCcli: boolean,
-): { songNumber: number } | { grund: string } | null {
+): { songNumber: number; art: 'chordPro' | 'liedtext' | 'pruefen' } | { grund: string } | null {
   const eingetippt = Number(f.ccli.trim());
   const nummer =
     Number.isInteger(eingetippt) && eingetippt > 0 ? eingetippt : (treffer?.songNumber ?? 0);
   if (!canUseCcli || !Number.isInteger(nummer) || nummer <= 0) return null;
 
   // Nur wenn der Treffer zur eingetippten Nummer gehört, wissen wir etwas über die Formate. Wer die
-  // Nummer selbst eingibt, bekommt einen Versuch – ein Fehlschlag kostet nur einen Hinweis.
-  if (treffer && treffer.songNumber === nummer && !treffer.hasChordPro) {
-    return {
-      grund: treffer.hasChordSheet
-        ? 'SongSelect hat für dieses Lied keine Akkorde als ChordPro, nur ein PDF – das Notenblatt musst du in ChurchTools hochladen.'
-        : 'SongSelect hat für dieses Lied keine Akkorde – das Notenblatt musst du selbst hinzufügen.',
-    };
-  }
-  return { songNumber: nummer };
+  // Nummer selbst eingibt, bekommt erst die Abfrage der Formate – scheitert sie, einen ChordPro-Versuch.
+  if (!treffer || treffer.songNumber !== nummer) return { songNumber: nummer, art: 'pruefen' };
+  if (treffer.hasChordPro) return { songNumber: nummer, art: 'chordPro' };
+  if (treffer.hasLyrics) return { songNumber: nummer, art: 'liedtext' };
+  return {
+    grund: treffer.hasChordSheet
+      ? 'SongSelect hat für dieses Lied weder Akkorde als ChordPro noch den Liedtext, nur ein PDF – das Akkordblatt holst du im Lied-Menü unter „Bearbeiten“ → „Dateien verwalten“.'
+      : 'SongSelect hat für dieses Lied weder Akkorde noch den Liedtext – das Notenblatt musst du selbst hinzufügen.',
+  };
 }
 
 /* ══════════════════════════════════════ Stammdaten ändern (#322, Schritt 11) ══════════════════ */

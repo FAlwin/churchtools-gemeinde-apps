@@ -35,6 +35,8 @@
 }
 
 .inhalt {
+  // Die ganze Breite der Karte, damit der Haken „gewollt“ (O10-3) rechts steht wie in „als gewollt markiert“.
+  flex: 1;
   min-width: 0;
 
   h3 {

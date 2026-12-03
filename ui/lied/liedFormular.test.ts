@@ -175,8 +175,11 @@ describe('auftragAus', () => {
 describe('notenblattPlan', () => {
   const mitNummer = { ...LEERES_FORMULAR, name: 'Treu', ccli: '5841527' };
 
-  it('holt das Notenblatt zur CCLI-Nummer', () => {
-    expect(notenblattPlan(mitNummer, TREFFER, true)).toEqual({ songNumber: 5841527 });
+  it('holt das Notenblatt mit Akkorden zur CCLI-Nummer', () => {
+    expect(notenblattPlan(mitNummer, TREFFER, true)).toEqual({
+      songNumber: 5841527,
+      art: 'chordPro',
+    });
   });
 
   it('holt nichts ohne SongSelect-Lizenz', () => {
@@ -187,26 +190,49 @@ describe('notenblattPlan', () => {
     expect(notenblattPlan(LEERES_FORMULAR, null, true)).toBeNull();
   });
 
-  it('sagt es, wenn CCLI für dieses Lied keine Akkorde hat – statt sicher zu scheitern', () => {
-    const plan = notenblattPlan(mitNummer, { ...TREFFER, hasChordPro: false }, true);
-    expect(plan).not.toBeNull();
-    expect(plan).toHaveProperty('grund');
-    if (plan && 'grund' in plan) expect(plan.grund).toContain('PDF');
+  it('ohne Akkorde, aber mit Text: das Notenblatt aus dem Liedtext (#1262)', () => {
+    expect(notenblattPlan(mitNummer, { ...TREFFER, hasChordPro: false }, true)).toEqual({
+      songNumber: 5841527,
+      art: 'liedtext',
+    });
   });
 
-  it('nennt bei ganz fehlenden Akkorden keinen PDF-Weg', () => {
-    const plan = notenblattPlan(
+  it('nur ein PDF-Akkordblatt, aber mit Text: ebenfalls Liedtext – nicht „PDF hochladen“', () => {
+    const treffer = { ...TREFFER, hasChordPro: false, hasChordSheet: true, hasLyrics: true };
+    expect(notenblattPlan(mitNummer, treffer, true)).toEqual({
+      songNumber: 5841527,
+      art: 'liedtext',
+    });
+  });
+
+  it('weder Akkorde noch Text: der Grund nennt bei einem PDF das Akkordblatt, ohne PDF nichts davon', () => {
+    const mitPdf = notenblattPlan(
       mitNummer,
-      { ...TREFFER, hasChordPro: false, hasChordSheet: false },
+      { ...TREFFER, hasChordPro: false, hasLyrics: false },
       true,
     );
-    if (plan && 'grund' in plan) expect(plan.grund).not.toContain('PDF');
+    if (mitPdf && 'grund' in mitPdf) {
+      expect(mitPdf.grund).toContain('PDF');
+      expect(mitPdf.grund).toContain('Dateien verwalten');
+      // Seit #1223 holt die App das Akkordblatt selbst – „in ChurchTools hochladen“ stimmt nicht mehr.
+      expect(mitPdf.grund).not.toContain('hochladen');
+    } else expect.unreachable('Es muss ein Grund genannt werden.');
+
+    const ohne = notenblattPlan(
+      mitNummer,
+      { ...TREFFER, hasChordPro: false, hasLyrics: false, hasChordSheet: false },
+      true,
+    );
+    if (ohne && 'grund' in ohne) expect(ohne.grund).not.toContain('PDF');
     else expect.unreachable('Es muss ein Grund genannt werden.');
   });
 
-  it('versucht es bei einer selbst eingetippten Nummer', () => {
-    // Ohne Treffer weiß niemand, welche Formate es gibt – ein Versuch kostet nur einen Hinweis.
-    expect(notenblattPlan(mitNummer, null, true)).toEqual({ songNumber: 5841527 });
+  it('bei einer selbst eingetippten Nummer sind die Formate unbekannt: erst prüfen lassen', () => {
+    // Ohne Treffer weiß niemand, welche Formate es gibt – der Aufrufer fragt SongSelect.
+    expect(notenblattPlan(mitNummer, null, true)).toEqual({
+      songNumber: 5841527,
+      art: 'pruefen',
+    });
   });
 
   it('wendet die Format-Auskunft NICHT auf eine andere Nummer an', () => {
@@ -215,6 +241,7 @@ describe('notenblattPlan', () => {
     const andere = { ...mitNummer, ccli: '999' };
     expect(notenblattPlan(andere, { ...TREFFER, hasChordPro: false }, true)).toEqual({
       songNumber: 999,
+      art: 'pruefen',
     });
   });
 
@@ -364,6 +391,7 @@ describe('notenblattPlan – ohne Nummer im Formular zählt die des Treffers (#3
   it('„Trotzdem neu anlegen" leert die Nummer – die Akkorde kommen trotzdem', () => {
     expect(notenblattPlan({ ...LEERES_FORMULAR, name: 'Treu' }, TREFFER, true)).toEqual({
       songNumber: TREFFER.songNumber,
+      art: 'chordPro',
     });
   });
 
@@ -373,6 +401,7 @@ describe('notenblattPlan – ohne Nummer im Formular zählt die des Treffers (#3
 
   it('eine eingetippte Nummer schlägt die des Treffers – sie ist die Ansage des Nutzers', () => {
     const f = { ...LEERES_FORMULAR, name: 'Treu', ccli: '4327499' };
-    expect(notenblattPlan(f, TREFFER, true)).toEqual({ songNumber: 4327499 });
+    // Die Formate des Treffers gelten für eine andere Nummer nicht – sie werden erst abgefragt.
+    expect(notenblattPlan(f, TREFFER, true)).toEqual({ songNumber: 4327499, art: 'pruefen' });
   });
 });

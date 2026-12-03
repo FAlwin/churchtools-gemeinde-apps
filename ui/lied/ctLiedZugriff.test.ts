@@ -57,7 +57,10 @@ describe('ctLiedZugriff', () => {
     await z.notenblattSpeichern(7, 70, '{title: X}');
     expect(schreiben).toHaveBeenCalledWith(7, 70, '{title: X}');
     await z.notenblattAusSongSelect(7, 70, 123);
-    expect(ccli).toHaveBeenCalledWith(7, 70, 123);
+    expect(ccli).toHaveBeenLastCalledWith(7, 70, 123, undefined);
+    // Die Art (nur Liedtext, #1262) geht unverändert durch.
+    await z.notenblattAusSongSelect(7, 70, 123, 'liedtext');
+    expect(ccli).toHaveBeenLastCalledWith(7, 70, 123, 'liedtext');
   });
 });
 

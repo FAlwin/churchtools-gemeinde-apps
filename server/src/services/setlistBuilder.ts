@@ -22,7 +22,8 @@ import { altPortFuer } from './ctAjax.js';
 import { songSelectPortFuer } from './ctSongSelect.js';
 import {
   akkordblattAusSongSelect,
-  notenblattAusSongSelect,
+  notenblattNachArt,
+  type NotenblattArt,
   type AkkordblattAuftrag,
 } from '@shared/ct/songselect';
 import { liedStatistik, type LiedNutzung } from '@shared/ct/liedStatistik';
@@ -298,14 +299,16 @@ export function holeChordProAusSongSelect(
   songId: number,
   arrangementId: number,
   songNumber: number,
+  art: NotenblattArt = 'chordPro',
 ): Promise<ArrangementFileEntry[]> {
-  // Tonart-Regel und Reihenfolge stehen seit 3b-5 in `@shared/ct/songselect` (#335).
-  return notenblattAusSongSelect(
+  // Tonart-Regel und Reihenfolge stehen seit 3b-5 in `@shared/ct/songselect` (#335); `art` = Akkorde oder nur Liedtext (#1262).
+  return notenblattNachArt(
     verwalterFuer(cookie),
     songSelectPortFuer(cookie),
     songId,
     arrangementId,
     songNumber,
+    art,
   );
 }
 

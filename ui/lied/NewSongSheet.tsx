@@ -286,9 +286,11 @@ export function NewSongSheet({
             „{ergebnis.name}" ist angelegt
             {ergebnis.notenblattQuelle === 'songselect'
               ? ' – mit Notenblatt aus SongSelect'
-              : ergebnis.notenblatt
-                ? ' – mit Notenblatt'
-                : ''}
+              : ergebnis.notenblattQuelle === 'songselect-text'
+                ? ' – mit Notenblatt aus dem Liedtext von SongSelect'
+                : ergebnis.notenblatt
+                  ? ' – mit Notenblatt'
+                  : ''}
             {/* Neutral, weil derselbe Weg beim Bearbeiten („Speichern") und beim Anlegen („Hinzufügen")
                 endet – 05.10.2026. */}
             {verknuepfen ? ' und wird mit dem Eintrag gespeichert' : ''}.
@@ -297,6 +299,11 @@ export function NewSongSheet({
 
         {/* Teilerfolge stehen hier als ganze Sätze: Was fehlt, erfährt man jetzt – nicht erst, wenn
             man es vermisst. */}
+        {ergebnis.notenblattQuelle === 'songselect-text' && (
+          <div className={styles.hint}>
+            Notenblatt mit dem Liedtext aus SongSelect – Akkorde kannst du im Editor ergänzen.
+          </div>
+        )}
         {ergebnis.hinweise.map((h) => (
           <div key={h} className={styles.hint}>
             {h}

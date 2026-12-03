@@ -24,10 +24,16 @@ describe('trefferUnterzeile', () => {
     expect(trefferUnterzeile(TREFFER)).toBe('Autor A, Autor B · Nr. 5841527 · Akkorde');
   });
 
-  it('sagt, wenn es nur ein PDF oder nur Text gibt', () => {
-    expect(trefferUnterzeile({ ...TREFFER, hasChordPro: false })).toContain('nur Notenblatt (PDF)');
+  it('sagt, wenn es nur ein PDF, nur Text oder Text und PDF gibt', () => {
+    expect(trefferUnterzeile({ ...TREFFER, hasChordPro: false, hasLyrics: false })).toContain(
+      'nur Notenblatt (PDF)',
+    );
     expect(trefferUnterzeile({ ...TREFFER, hasChordPro: false, hasChordSheet: false })).toContain(
       'nur Text',
+    );
+    // Text vorhanden: Die App legt daraus ein Notenblatt an, das PDF kommt als Akkordblatt dazu (#1262).
+    expect(trefferUnterzeile({ ...TREFFER, hasChordPro: false })).toContain(
+      'nur Text und Notenblatt (PDF)',
     );
   });
 

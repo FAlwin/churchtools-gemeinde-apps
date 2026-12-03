@@ -1,0 +1,118 @@
+// Die Zeile „Verantwortlich“ im Fenster „Termin bearbeiten“ (T3c): Kärtchen mit Namen und Kreuz, darunter „+ Person“ und
+// die Suche beim Tippen. Keine Kapseln (Wächter `etiketten.test`): die Kärtchen sind eckig mit `--r-ctrl`.
+@use '@ui/design/mixins' as m;
+
+.feld {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+
+.titel {
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leer {
+  color: var(--text3);
+  font-size: 13.5px;
+}
+
+.karte {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.hulle {
+  position: relative;
+  min-width: 0;
+}
+
+.suchfeld {
+  @include m.eingabefeld;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  font-size: 15px;
+}
+
+.treffer {
+  // Rahmen, Fläche und Schatten wie das Aufklapp-Menü (`OptionWaehlen`).
+  @include m.card-list;
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: var(--r-ctrl);
+  box-shadow: 0 10px 30px rgba(15, 23, 43, 0.18);
+}
+
+.vorschlag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--r-ctrl);
+  color: var(--text);
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  small {
+    color: var(--text3);
+    font-size: 12.5px;
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    &:not([aria-disabled='true']):hover {
+      background: var(--surface3);
+    }
+  }
+}
+
+.aktiv {
+  background: var(--surface3);
+}
+
+.trefferLeer {
+  padding: 10px 8px;
+  color: var(--text2);
+  font-size: 13.5px;
+}
+
+.fehler {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 13px;
+}

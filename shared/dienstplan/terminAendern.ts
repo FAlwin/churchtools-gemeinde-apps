@@ -176,24 +176,32 @@ export interface TerminRechte {
   felder: boolean;
   /** „Weitere Infos“ sind bearbeitbar. */
   infos: boolean;
+  /** Die Zeile „Verantwortlich“ gibt es (T3c): Termin ändern **und** Stammdaten bearbeiten – sonst fehlt sie ganz. */
+  verantwortlich: boolean;
 }
 
 /**
  * **Wer darf was im Fenster „Termin bearbeiten“** (gemessen 02.12.2026): Infos, wer den Termin ändern darf
  * (`aenderbar`, T1); Titel, Zeit und Kalender nur, wer den Kalender des Termins bearbeiten darf – und nur, wenn der
- * Termin einen Kalendereintrag hat. Den Stift sieht, wer eins von beiden darf.
+ * Termin einen Kalendereintrag hat. Den Stift sieht, wer eins von beiden darf. Die Verantwortlichen (T3c) ändert, wer den
+ * Termin ändern darf **und** das Stammdaten-Recht hat.
  */
 export function terminRechte(q: {
   aenderbar: boolean;
   kalenderRecht: readonly number[] | undefined;
   kalender: number | null;
   hatEintrag: boolean;
+  /** `churchservice` „edit masterdata“ (`darfStammdaten`) – fehlt es (Tests, ältere Aufrufer), gilt „nein“. */
+  stammdaten?: boolean;
 }): TerminRechte {
   const imKalender = darfKalenderBearbeiten(q.kalenderRecht, q.kalender);
   return {
     stift: q.aenderbar || imKalender,
     felder: imKalender && q.hatEintrag,
     infos: q.aenderbar,
+    // Verantwortliche (T3c, gemessen 02.12.2026): zusätzlich zum Ändern des Termins braucht es „edit masterdata“ – ohne
+    // antwortet ChurchTools mit 401. Die Zeile wird dann gar nicht angeboten (Alwin).
+    verantwortlich: q.aenderbar && q.stammdaten === true,
   };
 }
 

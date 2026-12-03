@@ -28,6 +28,7 @@ import { darfTerminAendern } from '@shared/ct/terminInfos';
 import { rechteAus, STANDARD_ADMIN_RECHT } from '@shared/ct/rechte';
 import { darfVerwalten } from '@shared/ct/rollenRechte';
 import { schreibbareKalender } from '@shared/ct/kalenderRechte';
+import { darfStammdaten } from '@shared/dienstplan/verantwortliche';
 import { liedRechteAus, type LiedRechte } from '@ui/lied/liedZugriff';
 
 /** Das Kürzel des Dienstplaners in ChurchTools – aus der Bau-Adresse (`/ccm/dienstplaner/`). */
@@ -62,6 +63,11 @@ export interface Start {
    * sich Titel, Zeit und Kalender eines Termins ändern (T3a, gemessen 02.12.2026). Fehlt es (Tests), gilt „keiner“.
    */
   kalenderBearbeiten?: readonly number[];
+  /**
+   * „Stammdaten bearbeiten“ (`churchservice` „edit masterdata“, `darfStammdaten`) – nur damit lassen sich die Verantwortlichen
+   * eines Termins ändern (T3c, gemessen 02.12.2026). Fehlt es (Tests), gilt „nein“.
+   */
+  stammdaten?: boolean;
 }
 
 export interface StartLieder {
@@ -96,6 +102,7 @@ export async function ladeStart(): Promise<Start> {
     lieder: startLiederAus(rechteRoh),
     verwalten: darfVerwalten(rechteRoh),
     kalenderBearbeiten: [...schreibbareKalender(rechteRoh)],
+    stammdaten: darfStammdaten(rechteRoh),
   };
 }
 

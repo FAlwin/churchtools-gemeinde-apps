@@ -148,13 +148,19 @@ describe('Rechte', () => {
 
   const q = { aenderbar: false, kalenderRecht: [2], kalender: 2, hatEintrag: true };
   it('nur Kalenderrecht: Stift und Felder, aber keine Infos', () => {
-    expect(terminRechte(q)).toEqual({ stift: true, felder: true, infos: false });
+    expect(terminRechte(q)).toEqual({
+      stift: true,
+      felder: true,
+      infos: false,
+      verantwortlich: false,
+    });
   });
   it('nur Termin-Admin (T1-Regel): Stift und Infos, Felder grau', () => {
     expect(terminRechte({ ...q, aenderbar: true, kalenderRecht: [] })).toEqual({
       stift: true,
       felder: false,
       infos: true,
+      verantwortlich: false,
     });
   });
   it('beides: alles; keins: kein Stift', () => {
@@ -162,12 +168,22 @@ describe('Rechte', () => {
       stift: true,
       felder: true,
       infos: true,
+      verantwortlich: false,
     });
     expect(terminRechte({ ...q, kalenderRecht: [] })).toEqual({
       stift: false,
       felder: false,
       infos: false,
+      verantwortlich: false,
     });
+  });
+  it('Verantwortlich (T3c): Termin ändern UND Stammdaten – eins von beiden reicht nicht, ohne Angabe: nein', () => {
+    const t = { ...q, aenderbar: true, stammdaten: true };
+    expect(terminRechte(t).verantwortlich).toBe(true);
+    expect(terminRechte({ ...t, stammdaten: false }).verantwortlich).toBe(false);
+    expect(terminRechte({ ...t, stammdaten: undefined }).verantwortlich).toBe(false);
+    // Stammdaten allein (Termin nicht ändern dürfen): ChurchTools lässt das Schreiben am Termin nicht zu.
+    expect(terminRechte({ ...t, aenderbar: false }).verantwortlich).toBe(false);
   });
   it('Kalenderrecht für einen anderen Kalender zählt nicht; ohne Kalendereintrag sind die Felder grau', () => {
     expect(terminRechte({ ...q, kalenderRecht: [3] }).felder).toBe(false);

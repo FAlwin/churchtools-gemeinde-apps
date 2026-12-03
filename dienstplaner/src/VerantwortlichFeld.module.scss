@@ -42,6 +42,13 @@
   overflow-wrap: anywhere;
 }
 
+// Platz unter der offenen Suche: Die Trefferliste liegt absolut darüber und zählt nicht zur Höhe – ohne diesen Raum könnte das
+// Fenster nicht weit genug scrollen und die Liste klappte außerhalb des sichtbaren Bereichs auf (Test-Instanz 03.12.2026).
+.sucheRaum {
+  padding-bottom: 15rem;
+  scroll-margin-top: 8px;
+}
+
 .hulle {
   position: relative;
   min-width: 0;

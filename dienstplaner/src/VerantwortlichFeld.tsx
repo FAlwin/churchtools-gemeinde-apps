@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PersonBild } from '@ui/bedienung/PersonBild';
 import { PersonenSuche } from '@ui/bedienung/PersonenSuche';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
@@ -31,6 +31,15 @@ export function VerantwortlichFeld({
   onEntfernen: (id: number) => void;
 }) {
   const [sucht, setSucht] = useState(false);
+  // Die Suche steht unten im Fenster: Beim Öffnen rückt sie nach oben, damit die Trefferliste darunter Platz hat und nicht
+  // außerhalb des sichtbaren Bereichs aufklappt (Test-Instanz 03.12.2026). Klammern: Chrome 152 gibt bei `scrollIntoView` ein
+  // Promise zurück – als Rückgabe des Effekts hielte React es für eine Aufräumfunktion.
+  const suche = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (sucht) {
+      suche.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+  }, [sucht]);
   const waehlen = (p: Gefunden) => {
     onWahl({ id: p.personId, name: volleName(p) || personOhneName(p.personId) });
     setSucht(false);
@@ -57,34 +66,36 @@ export function VerantwortlichFeld({
         })}
       </ul>
       {sucht ? (
-        <PersonenSuche
-          beimTippen
-          autoFocus
-          label="Person suchen"
-          klassen={{
-            form: styles.hulle,
-            feld: styles.suchfeld,
-            liste: styles.treffer,
-            zeile: styles.vorschlag,
-            aktiv: styles.aktiv,
-            leer: styles.trefferLeer,
-            fehler: styles.fehler,
-          }}
-          gesperrt={(p) => ids.includes(p.personId)}
-          zeile={(p) => (
-            <>
-              <PersonBild
-                name={volleName(p)}
-                bild={p.bild ?? null}
-                initialen={`${p.vor.charAt(0)}${p.nach.charAt(0)}`.toUpperCase()}
-                groesse={28}
-              />
-              <span>{volleName(p)}</span>
-              {ids.includes(p.personId) && <small>schon eingetragen</small>}
-            </>
-          )}
-          onWahl={waehlen}
-        />
+        <div ref={suche} className={styles.sucheRaum}>
+          <PersonenSuche
+            beimTippen
+            autoFocus
+            label="Person suchen"
+            klassen={{
+              form: styles.hulle,
+              feld: styles.suchfeld,
+              liste: styles.treffer,
+              zeile: styles.vorschlag,
+              aktiv: styles.aktiv,
+              leer: styles.trefferLeer,
+              fehler: styles.fehler,
+            }}
+            gesperrt={(p) => ids.includes(p.personId)}
+            zeile={(p) => (
+              <>
+                <PersonBild
+                  name={volleName(p)}
+                  bild={p.bild ?? null}
+                  initialen={`${p.vor.charAt(0)}${p.nach.charAt(0)}`.toUpperCase()}
+                  groesse={28}
+                />
+                <span>{volleName(p)}</span>
+                {ids.includes(p.personId) && <small>schon eingetragen</small>}
+              </>
+            )}
+            onWahl={waehlen}
+          />
+        </div>
       ) : (
         <div>
           <TextKnopf onClick={() => setSucht(true)} disabled={deaktiviert}>

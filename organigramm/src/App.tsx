@@ -22,11 +22,13 @@ import {
   personenImBereich,
   sichtbereich,
 } from '@shared/organigramm/sichtbereich';
-import { hinweiseAus } from '@shared/organigramm/hinweise';
+import { hinweiseAus, mehrfachZeilen } from '@shared/organigramm/hinweise';
+import { istGewollt } from '@shared/organigramm/gewollt';
 import { findbarePersonen, sucheImBaum } from '@shared/organigramm/suche';
 import {
   andereStellen,
   mehrfachStellen,
+  mehrfachWege,
   sprungSperre,
   unterSpitze,
 } from '@shared/organigramm/stellen';
@@ -53,6 +55,7 @@ import { ladePlan } from './plan';
 import { planAlsBaum, planBaum, planGruppen, type PlanAenderungen } from '@shared/organigramm/plan';
 import { NeueGliederung } from './NeueGliederung';
 import { ladeSichtbarkeit } from './sichtbarkeitSpeicher';
+import { useGewollt } from './useGewollt';
 import { EinstellungenFenster } from './EinstellungenFenster';
 import { ALLES_SICHTBAR, type Sichtbarkeit } from '@shared/organigramm/sichtbarkeit';
 import type { Versioniert } from '@shared/ct/versionierterWert';
@@ -464,6 +467,26 @@ export function App() {
       },
     );
   };
+  // Gruppen unter mehreren Obergruppen im Reiter Hinweise (O10-3): dieselbe Zählregel wie das Zeichen „2×“ (am gezeigten
+  // Baum), die Haken „gewollt“ für alle aus dem Speicher. Ob ein Haken noch gilt, entscheiden die Obergruppen aus den
+  // UNGEFILTERTEN Gruppendaten (`start.eltern`) – nicht aus dem, was diese Person im Baum sieht.
+  const ich = useMemo(
+    () => (start ? { personId: start.ichId, name: start.vorname } : null),
+    [start],
+  );
+  const gewolltHalter = useGewollt(zeigtMehr, ich);
+  const mehrfachMitWegen = useMemo(() => mehrfachWege(sichtBaum), [sichtBaum]);
+  const gewolltInhalt =
+    gewolltHalter.stand.art === 'da' ? (gewolltHalter.stand.stand?.inhalt ?? null) : null;
+  const abgehakt = useMemo(
+    () =>
+      new Set(
+        [...mehrfachMitWegen.keys()].filter((id) =>
+          istGewollt(gewolltInhalt, id, start?.eltern.get(id) ?? []),
+        ),
+      ),
+    [mehrfachMitWegen, gewolltInhalt, start],
+  );
   const hinweise = useMemo(
     () =>
       start && mitglieder
@@ -473,9 +496,15 @@ export function App() {
             einsaetze: einsaetze.art === 'fertig' ? einsaetze.einsaetze : null,
             dienste: start.dienste,
             bereich,
+            mehrfach: mehrfachMitWegen,
+            abgehakt,
           })
         : [],
-    [start, mitglieder, lesbar, einsaetze, bereich],
+    [start, mitglieder, lesbar, einsaetze, bereich, mehrfachMitWegen, abgehakt],
+  );
+  const gewolltZeilen = useMemo(
+    () => mehrfachZeilen({ mehrfach: mehrfachMitWegen, abgehakt, bereich }).gewollt,
+    [mehrfachMitWegen, abgehakt, bereich],
   );
 
   const wechseln = (id: Ansicht) => {
@@ -685,6 +714,16 @@ export function App() {
           hinweise={hinweise}
           mitglieder={mitglieder}
           einsaetze={einsaetze}
+          gewolltZeilen={gewolltZeilen}
+          gewollt={{
+            stand: gewolltHalter.stand,
+            beschaeftigt: gewolltHalter.beschaeftigt,
+            schreibSperre: gewolltHalter.schreibSperre,
+            meldung: gewolltHalter.meldung,
+            onUmschalten: (id, an) =>
+              void gewolltHalter.umschalten(id, start.eltern.get(id) ?? [], an),
+            onNochmal: gewolltHalter.nochmal,
+          }}
           onGruppe={(id) => gruppeOeffnen(id)}
           onPerson={personOeffnen}
           onEinsaetzeNachladen={einsaetzeLaden}

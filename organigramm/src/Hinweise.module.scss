@@ -73,3 +73,43 @@
 .link {
   @include m.textKnopf; // EINE Bauart für Textknöpfe (E6-O F5) – vorher drei gleiche Kopien
 }
+
+// „Gruppen unter mehreren Obergruppen“ (O10-3): je Gruppe eine Zeile – Name, Wege, Haken „gewollt“.
+.zeilen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.wege {
+  flex: 1 1 12em;
+  min-width: 0;
+  color: var(--text2);
+  font-size: 13px;
+}
+
+.haken {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+// Das leise „N Gruppen als gewollt markiert“ unter den Karten.
+.gewollt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}

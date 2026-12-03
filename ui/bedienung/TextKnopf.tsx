@@ -14,6 +14,7 @@ export function TextKnopf({
   dataTour,
   titel,
   ariaLabel,
+  ariaExpanded,
   kompakt = false,
 }: {
   onClick: () => void;
@@ -24,6 +25,8 @@ export function TextKnopf({
   titel?: string;
   /** Name für Screenreader, wenn der Inhalt allein nicht sagt, was der Knopf tut. */
   ariaLabel?: string;
+  /** Der Knopf klappt etwas auf und zu („3 Gruppen als gewollt markiert“): ob es gerade offen ist. */
+  ariaExpanded?: boolean;
   /**
    * Ohne Mindesthöhe und Rand – für ein Wort mitten in einem Kopf, der nicht wachsen darf (Predigtserie im Spaltenkopf der
    * Matrix, nur am Rechner/iPad). Am Handy bleibt die 40-px-Fläche die Regel.
@@ -39,6 +42,7 @@ export function TextKnopf({
       data-tour={dataTour}
       title={titel}
       aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
     >
       {children}
     </button>

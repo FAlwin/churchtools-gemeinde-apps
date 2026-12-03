@@ -961,3 +961,39 @@ anderen Stellen und führt mit einem Klick dorthin – und wieder zurück.
 - **Historie:** #1250 (O10-2)
 
 </details>
+
+### TF-ORG-27 · „Gruppen unter mehreren Obergruppen“: Hinweis mit Haken „gewollt“
+
+**Das brauchst du:** Die Test-Instanz mit der Erweiterung; zwei Gruppen, die unter **je zwei** Obergruppen hängen (im Demo-Modus
+`?demo`: „Stream“ und „Café Team 1“); eine Person mit „Daten sehen“ **und** „Daten anlegen, ändern, löschen“ an der Kategorie „Geprüfte
+Hinweise“ (Leitung oder Admin), eine zweite Person (anderer Browser) ebenso, eine Leitung eines einzelnen Bereichs; Rechner.
+
+**Das muss passieren:** Im Reiter Hinweise führt eine Karte alle Gruppen unter mehreren Obergruppen auf; ein Haken „gewollt“ nimmt sie für
+alle heraus und lässt sich zurücknehmen; nichts geht bei gleichzeitigem Speichern oder Fehlern verloren.
+
+1. Reiter **Hinweise**: Die Karte **„2 Gruppen unter mehreren Obergruppen“** steht da (blau). Je Gruppe eine Zeile: Name, alle Wege
+   („unter Gottesdienst › Technik · Café“ – so wie im Gruppenfenster unter „Steht im Organigramm unter“) und ein Haken **gewollt**.
+   Ein Klick auf den Namen öffnet das Gruppenfenster.
+2. Bei einer Gruppe **„gewollt“** anhaken: Während des Speicherns sind die Haken kurz gesperrt, dann verschwindet die Gruppe aus der
+   Karte (die Karte selbst springt nicht, der Titel zählt herunter). Darunter steht leise **„1 Gruppe als gewollt markiert“**.
+   Beim **ersten Haken überhaupt** legt ein Admin die Kategorie an; eine Leitung ohne dieses Recht sieht: „Abhaken dürfen Leitungen, denen in
+   ChurchTools die Kategorie „Geprüfte Hinweise“ zum Bearbeiten freigegeben ist …“, der Haken steht danach **nicht**.
+3. Mit der **zweiten Person** (anderer Browser, Seite schon offen): dieselbe Karte neu laden – die abgehakte Gruppe fehlt **auch dort**.
+   Beide haken **fast gleichzeitig** je eine andere Gruppe ab: Danach fehlen **beide** (nach Neuladen bei beiden); keine Meldung über
+   Verlust.
+4. Die leise Zeile anklicken: Die abgehakten Gruppen stehen mit gesetztem Haken da. Haken **zurücknehmen**: Die Gruppe ist wieder in der
+   Karte. Alles abhaken: Es steht **„Keine Hinweise in deinem Bereich.“** und **darunter** die leise Zeile.
+5. In ChurchTools bei einer abgehakten Gruppe eine Obergruppe **entfernen und wieder hinzufügen** (oder eine dritte setzen): Die Gruppe
+   steht wieder in der Karte, weil sich die Obergruppen geändert haben (bei „entfernen und wieder dieselbe setzen“ bleibt der Haken).
+6. Mit der **Leitung eines Bereichs** (nur eine der beiden Gruppen darin): Nur diese Gruppe steht in der Karte und in der leisen Zeile.
+7. Fehler: In ChurchTools der Person das Sehrecht an der Kategorie nehmen und die Seite laden – alle Gruppen stehen da, die Haken sind
+   **gesperrt**, ein kurzer Satz nennt den Grund. Bei „ChurchTools antwortet gerade nicht“ steht zusätzlich **Erneut versuchen**.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/organigramm/gewollt.ts`, `shared/organigramm/hinweise.ts`, `shared/organigramm/stellen.ts`, `organigramm/src/gewolltSpeicher.ts`, `organigramm/src/useGewollt.ts`, `organigramm/src/Hinweise.tsx`, `organigramm/src/App.tsx`, `organigramm/src/demo.ts`
+- **Automatisiert:** größtenteils – `gewollt.test.ts` (Format, Obergruppen geändert, Konflikt-Wiederholung), `hinweise.test.ts` (Karte, Bereich, Schlüssel), `stellen.test.ts` (eine Zählregel, `wegText`), `gewolltSpeicher.test.ts` (Lesen in vier Fällen, kein Recht beim Anlegen, zwei Schreiber), `App.test.tsx` („O10-3“: Karte, Abhaken, leise Zeile, Sperren, Konflikt, kein optimistischer Haken); Aussehen und die echten Rechte von ChurchTools nur in der Test-Instanz
+- **Historie:** #1255 (O10-3)
+
+</details>

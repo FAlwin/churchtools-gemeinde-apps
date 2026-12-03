@@ -249,6 +249,30 @@ Untergruppen; Gruppen-Admins sehen alles; wer nichts leitet, sieht nur den Baum.
 - Lassen sich die Termine gerade nicht laden, steht das da („Erneut versuchen“); die Hinweise, die Einsätze brauchen,
   entfallen dann.
 
+### Hinweis „Gruppen unter mehreren Obergruppen“ (O10-3)
+
+Eine Karte (blau, „info“) führt alle Gruppen im **eigenen Bereich** auf, die unter mehreren Obergruppen hängen – genau die,
+die in Karten, Liste und Diagrammen das Zeichen „2×“ tragen (dieselbe Zählregel, `mehrfachWege` in
+`shared/organigramm/stellen.ts`; gezählt werden die verschiedenen **direkten** Obergruppen im gezeigten Baum, also ohne
+für alle Ausgeblendetes). Je Gruppe eine Zeile: der Name als Knopf (öffnet das Gruppenfenster, dort steht „Steht im
+Organigramm unter“ mit „Dorthin“), alle Wege und der Haken **„gewollt“**.
+
+- **Haken setzen** nimmt die Gruppe **für alle** aus der Karte; es braucht keine Änderung in ChurchTools. Wer es nicht
+  will, entfernt in ChurchTools eine Obergruppe – dann verschwindet auch das „2×“.
+- **Zurücknehmen:** Unter den Karten steht – auch bei „Keine Hinweise in deinem Bereich“ – die leise Zeile „N Gruppen als
+  gewollt markiert“. Aufklappen zeigt dieselben Zeilen mit gesetztem Haken. Auch hier nur Gruppen im eigenen Bereich.
+- **Gilt nur, solange die Obergruppen dieselben sind.** Gespeichert wird je Gruppe, unter welchen direkten Obergruppen sie
+  beim Abhaken hing (IDs, aus den vollständigen Gruppendaten, nicht aus dem, was die abhakende Person im Baum sieht).
+  Hängt die Gruppe später anders, steht sie wieder in der Karte.
+- **Mehrere Leitungen gleichzeitig:** Speichert eine zweite Person zeitgleich, wird die eigene Änderung (genau dieser Haken)
+  auf den frischen Stand gelegt und einmal erneut gespeichert – beide Haken kommen an. Ein zweiter Konflikt wird gemeldet,
+  nichts überschrieben. Während des Speicherns sind alle Haken gesperrt; angezeigt wird immer, was gespeichert ist.
+- **Wenn es nicht geht:** Lässt sich der Stand nicht sicher lesen (nicht lesbar, ChurchTools antwortet nicht, kein
+  Leserecht), werden alle Gruppen gezeigt und die Haken sind gesperrt, mit einem kurzen Satz und – wo es hilft – „Erneut
+  versuchen“. Es wird dann nie gespeichert (sonst entstünde ein zweiter Wert oder ein vorhandener ginge verloren).
+  Fehlt beim Speichern das Recht, steht: „Abhaken dürfen Leitungen, denen in ChurchTools die Kategorie „Geprüfte Hinweise“
+  zum Bearbeiten freigegeben ist …“, und der Haken bleibt gesperrt.
+
 ## Gruppen umhängen und anlegen (ab O5)
 
 Nur wer es in ChurchTools darf: Gruppen-Admins („Gruppen verwalten“) oder wer die Gruppe bzw. ihren Gruppentyp
@@ -592,6 +616,24 @@ und wer zuletzt gespeichert hat.
 > **Rechte dieser Kategorie – anders als beim Plan:** **Daten sehen** brauchen **alle**, die das Organigramm öffnen
 > (sonst sehen sie alles, auch was ausgeblendet sein soll); **Daten anlegen, ändern, löschen** nur die Gruppen-Admins.
 > Dieselbe Vorsicht wie oben: den anderen Admins das Sehrecht geben, bevor sie zum ersten Mal speichern.
+
+Ab O10-3 liegen dort auch die **Haken „gewollt“** des Hinweises „Gruppen unter mehreren Obergruppen“: ein Eintrag in der
+Kategorie **„Geprüfte Hinweise“** (Kürzel `gewollt`). Darin stehen je abgehakter Gruppe ihre ID und die IDs ihrer direkten
+Obergruppen zum Zeitpunkt des Abhakens sowie wer zuletzt gespeichert hat.
+
+> **Einrichtung für den Admin:** Die Kategorie legt der **erste Haken einer Person an, die in ChurchTools Kategorien
+> anlegen darf** (Admins) – dafür den Hinweis einmal als Admin öffnen und eine Gruppe abhaken (und gleich wieder
+> zurücknehmen). Eine Leitung ohne dieses Recht bekommt beim ersten Haken die Meldung „Abhaken dürfen Leitungen …“ (der
+> Aufruf wird abgelehnt, nichts wird angelegt). Danach in ChurchTools die Rechte der Kategorie setzen: **Daten sehen** für
+> **alle**, die den Reiter Hinweise sehen (Leitungen und Admins), **Daten anlegen, ändern, löschen** für die Leitungen.
+> **Vorsicht:** Fehlt einer Person das Sehrecht, sieht sie „noch nie gespeichert“ (ChurchTools liefert dann eine leere Liste,
+> keinen Fehler) – hat sie zugleich das Recht, Kategorien anzulegen, würde ihr erster Haken eine **zweite** Kategorie mit
+> demselben Kürzel anlegen. Deshalb zuerst die Sehrechte geben. Gibt es doch zwei, nimmt die Erweiterung die mit der
+> kleinsten Nummer.
+>
+> **Grenze:** „Nur Gruppen im eigenen Bereich“ gilt nur in der Oberfläche. Wer in ChurchTools Schreibrecht an der Kategorie
+> hat, könnte über die Schnittstelle jeden Haken ändern. Die Folge ist harmlos: Es ändert sich nur, ob ein Hinweis angezeigt
+> wird.
 
 Ab O9-2 liegt dort auch die **Einrichtung des Gruppenwechsels**: ein Eintrag in der Kategorie **„Gruppenwechsel“**
 (Kürzel `gruppenwechsel`). Darin stehen die Stufen (Gruppe und Alter ab), die Bereichsgruppe, je Übergang die

@@ -12,7 +12,7 @@ import { ctBasis } from '@ui/ct/basis';
 import { useLaden } from '@ui/ct/useLaden';
 import { gruppenFarbe } from '@shared/organigramm/farbe';
 import type { Knoten, OrgGruppe } from '@shared/organigramm/gruppen';
-import type { Sperre, Stelle } from '@shared/organigramm/stellen';
+import { wegText, type Sperre, type Stelle } from '@shared/organigramm/stellen';
 import {
   anlegbareTypenAus,
   darfStruktur,
@@ -637,10 +637,10 @@ export function GruppenFenster({
           <ul className={styles.stellen}>
             {auchUnter.stellen.map((s) => (
               <li key={s.pfad}>
-                <span className={styles.weg}>{s.weg.join(' › ')}</span>
+                <span className={styles.weg}>{wegText(s.weg)}</span>
                 {s.sperre === null ? (
                   <TextKnopf
-                    ariaLabel={`Dorthin: ${s.weg.join(' › ')}`}
+                    ariaLabel={`Dorthin: ${wegText(s.weg)}`}
                     onClick={() => auchUnter.onDorthin(s.pfad)}
                   >
                     Dorthin

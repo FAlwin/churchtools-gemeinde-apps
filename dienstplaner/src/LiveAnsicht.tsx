@@ -8,6 +8,7 @@ import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
+import { FensterImBody } from '@ui/fenster/fensterImBody';
 import { useVollbild } from '@ui/bedienung/useVollbild';
 import { useWakeLock } from '@ui/bedienung/useWakeLock';
 import { itemLabel, zustaendigeText, type AblaufZeile } from '@shared/ct/ablaufZeile';
@@ -517,7 +518,9 @@ export function LiveAnsicht({
             <span className={styles.uhr} aria-label="Uhrzeit">
               {uhrzeit(jetzt, zeitzone)}
             </span>
-            <MehrMenue optionen={mehrOptionen} handy={handy} titel="Mehr – Live" />
+            <FensterImBody.Provider value>
+              <MehrMenue optionen={mehrOptionen} handy={handy} titel="Mehr – Live" />
+            </FensterImBody.Provider>
             {vollbild.kann && (
               <KopfKnopf
                 onClick={vollbildUmschalten}
@@ -822,16 +825,19 @@ export function LiveAnsicht({
             )}
           </div>
         )}
-        {zuruecksetzenFrage && (
-          <ConfirmDialog
-            title="Live zurücksetzen?"
-            message="Die Agenda steht danach auf „nicht gestartet“; alle bisherigen Wechsel zählen nicht mehr für ±, Rückblick und Ø."
-            confirmLabel="Zurücksetzen"
-            onConfirm={() => void zuruecksetzen()}
-            onCancel={() => setZuruecksetzenFrage(false)}
-            beschaeftigt={beschaeftigt}
-          />
-        )}
+        {/* Die Fläche hängt an `body` (über `#root`): Auch ihre Fenster müssen dorthin, sonst lägen sie dahinter (`FensterEbene`). */}
+        <FensterImBody.Provider value>
+          {zuruecksetzenFrage && (
+            <ConfirmDialog
+              title="Live zurücksetzen?"
+              message="Die Agenda steht danach auf „nicht gestartet“; alle bisherigen Wechsel zählen nicht mehr für ±, Rückblick und Ø."
+              confirmLabel="Zurücksetzen"
+              onConfirm={() => void zuruecksetzen()}
+              onCancel={() => setZuruecksetzenFrage(false)}
+              beschaeftigt={beschaeftigt}
+            />
+          )}
+        </FensterImBody.Provider>
       </div>
     </BodyPortal>
   );

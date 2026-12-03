@@ -277,6 +277,21 @@ describe('Zurücksetzen', () => {
     expect(screen.queryByRole('button', { name: 'Mehr – Live' })).toBeNull();
   });
 
+  it('die Nachfrage liegt über der Live-Ansicht: an `body`, nicht in `#root` (der ist in der Erweiterung ein Stapel darunter)', async () => {
+    const wurzel = document.body.appendChild(document.createElement('div'));
+    wurzel.id = 'root';
+    try {
+      vi.setSystemTime(T0);
+      zeige(alt);
+      await fertig();
+      fireEvent.click(knopf('zurücksetzen?'));
+      expect(wurzel.contains(dialog())).toBe(false);
+      expect(screen.getByRole('dialog', { name: /^Live:/ })).toBeTruthy();
+    } finally {
+      wurzel.remove();
+    }
+  });
+
   it('bestätigt (⋯-Menü) – dieselbe Funktion, dasselbe Fenster', async () => {
     vi.setSystemTime(T0);
     const { schreiben, speicher } = zeige({ stelle: 2, seit: T0 - 5 * MIN });

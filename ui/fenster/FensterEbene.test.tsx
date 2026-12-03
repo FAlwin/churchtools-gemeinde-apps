@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { BEREICH_ATTRIBUT } from '../erweiterung/cssBereich';
 import { ConfirmDialog } from './ConfirmDialog';
+import { FensterImBody } from './fensterImBody';
 import { Sheet } from './Sheet';
 import { AuswahlFenster } from '../bedienung/OptionWaehlen';
 
@@ -119,5 +120,41 @@ describe('FensterEbene – Fenster hängen unter #root, nie im Inhalt', () => {
     expect(inKasten(dialog)).toBe(false);
     expect(dialog.closest(`[${BEREICH_ATTRIBUT}]`)?.parentElement).toBe(document.body);
     document.body.appendChild(wurzel); // damit afterEach aufräumen kann
+  });
+});
+
+describe('FensterEbene – Fenster aus einer Fläche, die selbst an `body` hängt', () => {
+  it('liegen an `body` (im App-Bereich), nicht in `#root` – sonst lägen sie hinter der Fläche', () => {
+    render(
+      <FensterImBody.Provider value>
+        <ConfirmDialog
+          title="Zurücksetzen?"
+          message="Wirklich?"
+          confirmLabel="Ja"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </FensterImBody.Provider>,
+      { container: wurzel.appendChild(document.createElement('div')) },
+    );
+    const dialog = screen.getByRole('alertdialog');
+    expect(wurzel.contains(dialog)).toBe(false);
+    expect(dialog.closest(`[${BEREICH_ATTRIBUT}]`)?.parentElement).toBe(document.body);
+  });
+
+  it('ohne die Fläche bleibt alles in #root (kein anderes Fenster ändert seinen Ort)', () => {
+    render(
+      <FensterImBody.Provider value={false}>
+        <ConfirmDialog
+          title="Löschen?"
+          message="Wirklich?"
+          confirmLabel="Ja"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </FensterImBody.Provider>,
+      { container: wurzel.appendChild(document.createElement('div')) },
+    );
+    expect(wurzel.contains(screen.getByRole('alertdialog'))).toBe(true);
   });
 });

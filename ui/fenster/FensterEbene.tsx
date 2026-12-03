@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BodyPortal } from './BodyPortal';
+import { FensterImBody } from './fensterImBody';
 
 /** Das Merkmal der einen Fenster-Ebene in `#root` – nur hier vergeben. */
 const EBENE_ATTRIBUT = 'data-fenster-ebene';
@@ -29,10 +30,12 @@ function ebeneIn(wurzel: HTMLElement): HTMLElement {
  * zwischen ihm und dem Plus, der Reiterleiste oder den Leisten der Seiten, und `--ebene-fenster` (`_variables.scss`) liegt
  * über allem, was die App zeichnet. **Nicht `body`:** In der Erweiterung ist `#root` der Bereich unter der Leiste von
  * ChurchTools (`transform` macht ihn zum Bezug für `position: fixed`); an `body` gehängt, deckte das Fenster auch diese Leiste.
- * Ohne `#root` (Tests, andere Seiten) fällt es auf `body` zurück (`BodyPortal`, mit Bereichs-Attribut).
+ * Ohne `#root` (Tests, andere Seiten) fällt es auf `body` zurück (`BodyPortal`, mit Bereichs-Attribut) – ebenso, wo eine Fläche
+ * an `body` das verlangt (`FensterImBody` in `fensterImBody.ts`: die Live-Ansicht, 03.12.2026).
  */
 export function FensterEbene({ children }: { children: ReactNode }) {
+  const imBody = useContext(FensterImBody);
   const wurzel = document.getElementById('root');
-  if (!wurzel) return <BodyPortal>{children}</BodyPortal>;
+  if (!wurzel || imBody) return <BodyPortal>{children}</BodyPortal>;
   return createPortal(children, ebeneIn(wurzel));
 }

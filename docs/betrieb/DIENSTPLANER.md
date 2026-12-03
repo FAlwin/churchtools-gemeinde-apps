@@ -239,6 +239,15 @@ zusammengeführt** (frisch lesen, zusammenführen, schreiben, nachlesen – höc
 5xx) löscht und überschreibt nichts – Ausstehendes wird im nächsten Takt wiederholt. Fehlt das Recht (403), schreibt das Gerät nicht mehr;
 die Anzeige läuft mit dem Verlauf, den es kennt.
 
+**Start nur am Termintag, Zurücksetzen, nicht gemessene Punkte** (Alwin 03.12.2026, nach dem 29.11.: am Donnerstag gestartet, nie beendet):
+„Starten“ gibt es in der Live-Ansicht erst ab **0:00 Uhr des Termintags** (Ortszeit der Gemeinde) – davor steht „Starten ab …“; nur die
+Erweiterung, CT-App und CT-Web starten weiter jederzeit. Wer steuern darf, kann Live im ⋯-Menü **zurücksetzen** (Nachfrage; ChurchTools auf
+„nicht gestartet“, im Verlauf ein Wechsel mit dem Vermerk `r`); begann Live in ChurchTools schon vor dem Termintag, steht oben ein Hinweis
+mit demselben Zurücksetzen. Ein Punkt, der **vor dem Termintag begann**, **länger als 3 Stunden und länger als das Vierfache seiner Plan-Dauer**
+dran war oder **nur durchgeklickt** wurde (unter 30 Sekunden, kein Fehlklick), zählt als **nicht gemessen**: kein ±, nicht im Ø, nicht bei „am
+meisten eingeholt/überzogen“; im Rückblick bleibt die Zeile mit „Gelaufen“, das ± ist „–“. Der Ø kennt den Termintag der anderen Termine nicht
+und wendet „vor dem Termintag“ nicht an. Das ist alles **abgeleitet** (`laeufeAus`), gespeichert wird nur der Vermerk `r`.
+
 **Rückblick und Schnitt** (Live-Ansicht 2, L4-4, Alwin 23.11.2026): Ist Live **zu Ende** (zuletzt „Ende“ im Verlauf – wer danach wieder
 zurückgeht, ist noch nicht fertig), steht im Termin unter dem Ablauf die Karte **„Rückblick · Live am TT.MM.“**: Beginn und Ende mit ± gegen den
 Plan (+ früher/gespart, − später), „Am meisten eingeholt“ und „Am meisten überzogen“, dazu je Punkt **Plan / Gelaufen / ± / Ø bisher**,
@@ -831,6 +840,11 @@ aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
   ChurchTools setzt `switchdate` bei jedem Wechsel neu; das klickende Gerät gleicht die Restzeit für CT-App/CT-Web über `addseconds` aus
   (`addseconds` nimmt Sekunden und ist ein Gesamtwert – gemessen L4-0): **alte Zusatzzeit − schon gelaufene Sekunden**, im Wechsel als `ausgleich`
   vermerkt (damit „−1 / +1 Min“ danach richtig mitzählt). „Neu starten“ schreibt `addseconds` 0 zurück und vermerkt „neu“ am Wechsel.
+  **Reset und „nicht gemessen“ (03.12.2026):** Ein Wechsel mit `reset` (Speicherschlüssel `r`, `resetWechsel`) verwirft in `laeufeAus` alle Läufe und
+  `uebersprungen` davor; `laeufeAus(verlauf, { ab, liste })` markiert Läufe mit `Lauf.nichtGemessen` (`vorTermin` – `ab` = `termintagBeginn(tag, zeitzone)`,
+  `ueberlang` – 3 h UND 4-faches der Plan-Dauer aus `liste`, `durchgeklickt`); `gelaufenJePunkt` liefert `gemessen`, darauf bauen `abweichungen`, `schnittAus`
+  und `rueckblickAus` (Beginn `null`, wenn der erste Lauf nach dem Vorlauf nicht gemessen ist). Die Fenster der Live-Ansicht (Nachfrage, ⋯ am Handy) hängen
+  über `FensterImBody` an `body`: `#root` ist in der Erweiterung ein eigener Stapel UNTER der Fläche der Live-Ansicht.
   Die Demo (`?demo`, Live-Probe) hat die Ablage „Live-Verlauf“ im Speicher.
 - **Rückblick, Ø und Schnitt** (L4-4): **eine** Rechnung in `shared/ct/liveRueckblick.ts` (`terminBeendet`, `rueckblickAus`, `schnittAus`,
   `schnittSchluessel`) über `gelaufenJePunkt` aus `shared/ct/liveVerlauf.ts` (dieselbe Zahl wie das ± in der Live-Ansicht); die Markierungen

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { itemLabel } from '@shared/ct/ablaufZeile';
-import { endeStelle, liveListe } from '@shared/ct/liveAgenda';
+import { endeStelle, kontoText, liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { schnittAus, schnittSchluessel, type VerlaufTermin } from '@shared/ct/liveRueckblick';
 import { VERLAUF_VERWEIGERT } from '@shared/dienstplan/liveVerlaufSpeicher';
@@ -106,6 +106,52 @@ const MINUS = '−';
 
 beforeEach(() => setzeHandy(false));
 afterEach(cleanup);
+
+describe('Rückblick – nicht gemessene Punkte (Alwin 03.12.2026)', () => {
+  /** Soundcheck ab 22:00 Ortszeit am Vortag (2 h – weder überlang noch durchgeklickt), danach ein ganz normaler Durchgang. */
+  const vorTermin: VerlaufTermin = {
+    wechsel: [
+      [1, Date.parse('2026-11-21T21:00:00Z')],
+      [2, Date.parse('2026-11-21T23:00:00Z') + 30 * MIN],
+      [3, Date.parse('2026-11-21T23:00:00Z') + 30 * MIN + 250_000],
+      [4, Date.parse('2026-11-21T23:00:00Z') + 30 * MIN + 250_000 + 600_000],
+      [ENDE, Date.parse('2026-11-21T23:00:00Z') + 30 * MIN + 250_000 + 600_000 + 300_000],
+    ].reduce<Wechsel[]>(
+      (acc, [stelle, zeit]) => zusammenfuehren(acc, [wechselAus(liste, stelle, zeit)]),
+      [],
+    ),
+    ausnahmen: [],
+  };
+
+  it('ein Punkt, der vor dem Termintag begann, behält Zeile und „Gelaufen“, zeigt aber „–“ statt ±', () => {
+    zeige({}, vorTermin);
+    const soundcheck = zeileVon('Soundcheck');
+    // „Gelaufen“ bleibt stehen (2,5 Stunden); das ± fehlt: kein Minus, nur der Strich.
+    expect(soundcheck.textContent).toContain('Gelaufen 150:00');
+    expect(soundcheck.textContent).not.toContain(MINUS);
+    expect(soundcheck.querySelector('[class*="pm"]')?.textContent).toBe('–');
+    // Die anderen Punkte haben ihr ±.
+    expect(zeileVon('Begrüßung').textContent).toContain('+0:00'.replace('+', '±'));
+  });
+
+  it('der Beginn ist der erste gemessene Lauf nach dem Vorlauf – hier das Lied, nicht der Soundcheck', () => {
+    zeige({}, vorTermin);
+    expect(screen.getByText('Beginn').parentElement?.textContent).toContain('00:30');
+  });
+});
+
+describe('Rückblick – „überlang“ kennt die Plan-Dauer des Punkts', () => {
+  it('3,5 Stunden bei 1 Stunde Plan sind (unter dem 4-Fachen) noch gemessen – das ± steht da', () => {
+    const lang = ITEMS.map((i) => (i.id === 7 ? { ...i, duration: 3600 } : i));
+    const l2 = liveListe(lang, EVENT);
+    const v: VerlaufTermin = {
+      wechsel: [wechselAus(l2, 5, T0), wechselAus(l2, endeStelle(l2), T0 + 3.5 * 60 * MIN)],
+      ausnahmen: [],
+    };
+    zeige({ items: lang }, v);
+    expect(zeileVon('Predigt').textContent).toContain(kontoText(3600 - 3.5 * 3600));
+  });
+});
 
 describe('Rückblick – was die Karte zeigt (A6, A18)', () => {
   it('Kopf mit dem Datum, Beginn und Ende mit ± gegen den Plan, eingeholt und überzogen', () => {

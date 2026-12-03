@@ -16,10 +16,13 @@ import {
   enthaelt,
   gelaufenJePunkt,
   FEHLKLICK_MS,
+  UEBERLANG_MS,
   hatWechsel,
   laeufeAus,
   nachzutragen,
   prognose,
+  resetWechsel,
+  termintagBeginn,
   warumPunkte,
   wechselAus,
   wechselBeiKlick,
@@ -827,8 +830,8 @@ describe('gelaufenJePunkt – die eine Rechnung hinter ±, Rückblick und Ø', (
       wechselAus(liste, 2, T0 + 400_000),
     ];
     const g = gelaufenJePunkt(laeufeAus(v).laeufe, T0 + 500_000);
-    expect(g.get(liste[0].id)).toEqual({ ms: 400_000, laeuft: false });
-    expect(g.get(liste[1].id)).toEqual({ ms: 100_000, laeuft: true });
+    expect(g.get(liste[0].id)).toEqual({ ms: 400_000, laeuft: false, gemessen: true });
+    expect(g.get(liste[1].id)).toEqual({ ms: 100_000, laeuft: true, gemessen: true });
   });
 
   it('`abweichungen` rechnet mit denselben Zahlen', () => {
@@ -883,5 +886,219 @@ describe('Ausnahmen – aus dem Schnitt nehmen (A9)', () => {
     expect(ausnahmenEnthalten([], [neu])).toBe(false);
     expect(ausnahmenEnthalten([neu], [neu])).toBe(true);
     expect(ausnahmenEnthalten([], [])).toBe(true);
+  });
+});
+
+// ── Start nur am Termintag, Zurücksetzen, nicht gemessene Läufe (Alwin 03.12.2026) ─────────────────────────────────────
+
+describe('termintagBeginn – 0:00 Uhr Ortszeit der Gemeinde', () => {
+  it('rechnet in der Zeitzone der Gemeinde, nicht in der des Geräts – auch mit Sommer- und Winterzeit', () => {
+    expect(new Date(termintagBeginn('2026-11-29', 'Europe/Berlin')).toISOString()).toBe(
+      '2026-11-28T23:00:00.000Z',
+    );
+    expect(new Date(termintagBeginn('2026-07-12', 'Europe/Berlin')).toISOString()).toBe(
+      '2026-07-11T22:00:00.000Z',
+    );
+    expect(new Date(termintagBeginn('2026-11-29', 'UTC')).toISOString()).toBe(
+      '2026-11-29T00:00:00.000Z',
+    );
+  });
+});
+
+describe('laeufeAus – Zurücksetzen (reset)', () => {
+  it('ein Wechsel mit reset verwirft alle Läufe und die übersprungenen davor', () => {
+    const s = sitzung();
+    s.klick(1, 0);
+    s.klick(2, 100);
+    s.klick(3, 5); // Fehlklick-Kandidat: B nur 5 s
+    s.klick(2, 5); // zurück auf B → C steht unter „übersprungen“
+    expect(laeufeAus(s.verlauf).uebersprungen.length).toBeGreaterThan(0);
+    const reset = resetWechsel(s.verlauf, s.stand, standVon(0, s.zeit + 1000), s.zeit + 1000);
+    const { laeufe, uebersprungen } = laeufeAus(zusammenfuehren(s.verlauf, [reset]));
+    expect(uebersprungen).toEqual([]);
+    expect(laeufe.map((l) => l.stelle)).toEqual([0]);
+    expect(laeufe[0].bis).toBeNull();
+  });
+
+  it('danach zählt nur, was nach dem Reset kam – ± ohne die Wechsel davor', () => {
+    const s = sitzung();
+    s.klick(1, 0);
+    s.klick(2, 100); // A: 100 s
+    const reset = resetWechsel(s.verlauf, s.stand, standVon(0, s.zeit + 1000), s.zeit + 1000);
+    const nachher = [
+      wechselAus(liste, 1, reset.zeit + 60_000),
+      wechselAus(liste, 2, reset.zeit + 360_000),
+    ];
+    const laeufe = laeufeAus(zusammenfuehren(zusammenfuehren(s.verlauf, [reset]), nachher)).laeufe;
+    const a = abweichungen(liste, laeufe, reset.zeit + 400_000, 2);
+    expect(a.get(liste[0].id)?.sek).toBe(0); // A: 300 s geplant, 300 s gelaufen – die 100 s von vorher zählen nicht
+  });
+
+  it('der Reset steht vor Wechseln mit gleichem Zeitpunkt nicht – resetWechsel liegt immer NACH allem Bekannten', () => {
+    const v = [wechselAus(liste, 1, T0), wechselAus(liste, 2, T0 + 5000)];
+    // CT nennt denselben switchdate wie der letzte Wechsel (oder keinen): der Reset kommt trotzdem danach.
+    expect(resetWechsel(v, standVon(2, T0 + 5000), standVon(0, T0 + 5000), 0).zeit).toBe(T0 + 5001);
+    expect(resetWechsel(v, standVon(2, T0 + 5000), standVon(0, null), 0).zeit).toBe(T0 + 5001);
+    expect(resetWechsel(v, null, standVon(0, T0 + 90_000), 0).zeit).toBe(T0 + 90_000);
+    const r = resetWechsel(v, null, standVon(0, T0 + 5000), 0);
+    expect(laeufeAus(zusammenfuehren(v, [r])).laeufe.map((l) => l.stelle)).toEqual([0]);
+  });
+
+  it('„reset“ geht beim Zusammenführen nie verloren und gehört zu „enthält“', () => {
+    const r = resetWechsel([], null, standVon(0, T0), T0);
+    const ohneVermerk: Wechsel = { ...r };
+    delete ohneVermerk.reset;
+    expect(zusammenfuehren([r], [ohneVermerk])[0].reset).toBe(true);
+    expect(zusammenfuehren([ohneVermerk], [r])[0].reset).toBe(true);
+    expect(enthaelt([ohneVermerk], [r])).toBe(false);
+    expect(enthaelt([r], [ohneVermerk])).toBe(true);
+    expect(enthaelt(zusammenfuehren([ohneVermerk], [r]), [r])).toBe(true);
+  });
+});
+
+describe('laeufeAus – nicht gemessen', () => {
+  const TAG_BEGINN = Date.parse('2027-03-07T00:00:00Z');
+  const STUNDE = 60 * MIN;
+
+  it('vorTermin: ein Lauf, der vor 0:00 des Termintags begann, zählt nicht – ohne `ab` wird nichts gefiltert', () => {
+    const v = [
+      wechselAus(liste, 1, TAG_BEGINN - 2 * STUNDE), // 22:00 am Vortag, 2 h dran (also weder überlang noch durchgeklickt)
+      wechselAus(liste, 2, TAG_BEGINN),
+      wechselAus(liste, 3, TAG_BEGINN + 5 * MIN),
+    ];
+    const mit = laeufeAus(v, { ab: TAG_BEGINN }).laeufe;
+    expect(mit.map((l) => l.nichtGemessen)).toEqual(['vorTermin', undefined, undefined]);
+    expect(laeufeAus(v).laeufe.map((l) => l.nichtGemessen)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    // Genau um 0:00 begonnen zählt (nicht davor).
+    expect(mit[1].seit).toBe(TAG_BEGINN);
+  });
+
+  it('vorTermin: der Lauf, der vor `ab` begann und danach noch lief, zählt auch ab `ab` nicht als gemessen', () => {
+    const v = [
+      wechselAus(liste, 1, TAG_BEGINN - 10 * MIN),
+      wechselAus(liste, 2, TAG_BEGINN + 20 * MIN),
+    ];
+    const laeufe = laeufeAus(v, { ab: TAG_BEGINN }).laeufe;
+    expect(laeufe[0].nichtGemessen).toBe('vorTermin');
+    const a = abweichungen(liste, laeufe, TAG_BEGINN + 25 * MIN, 2);
+    expect(a.has(liste[0].id)).toBe(false);
+  });
+
+  it('vorTermin gilt auch für den laufenden Lauf', () => {
+    const v = [wechselAus(liste, 1, TAG_BEGINN - STUNDE)];
+    expect(laeufeAus(v, { ab: TAG_BEGINN }).laeufe[0]).toMatchObject({
+      bis: null,
+      nichtGemessen: 'vorTermin',
+    });
+  });
+
+  it('ueberlang: länger als 3 h UND länger als das 4-Fache der Plan-Dauer – ohne Plan-Dauer nur die 3 h', () => {
+    const v = [
+      wechselAus(liste, 1, T0),
+      wechselAus(liste, 2, T0 + UEBERLANG_MS + MIN), // A: 3 h 1 min bei 5 min Plan
+      wechselAus(liste, 3, T0 + UEBERLANG_MS + 10 * MIN),
+    ];
+    expect(laeufeAus(v, { liste }).laeufe.map((l) => l.nichtGemessen)).toEqual([
+      'ueberlang',
+      undefined,
+      undefined,
+    ]);
+    expect(laeufeAus(v).laeufe[0].nichtGemessen).toBe('ueberlang');
+    // Genau 3 h sind noch nicht überlang.
+    const genau = [wechselAus(liste, 1, T0), wechselAus(liste, 2, T0 + UEBERLANG_MS)];
+    expect(laeufeAus(genau, { liste }).laeufe[0].nichtGemessen).toBeUndefined();
+  });
+
+  it('ueberlang: ein langer Punkt mit langer Plan-Dauer ist unter dem 4-Fachen noch gemessen', () => {
+    const lang: LivePunkt[] = liste.map((p, i) => (i === 0 ? { ...p, dauerSek: 3600 } : p)); // 1 h Plan → 4 h Grenze
+    const v = [wechselAus(lang, 1, T0), wechselAus(lang, 2, T0 + 3.5 * STUNDE)];
+    expect(laeufeAus(v, { liste: lang }).laeufe[0].nichtGemessen).toBeUndefined();
+    expect(laeufeAus(v).laeufe[0].nichtGemessen).toBe('ueberlang'); // ohne Plan-Dauer: nur die 3 h
+    const zuLang = [wechselAus(lang, 1, T0), wechselAus(lang, 2, T0 + 4 * STUNDE + MIN)];
+    expect(laeufeAus(zuLang, { liste: lang }).laeufe[0].nichtGemessen).toBe('ueberlang');
+  });
+
+  it('ueberlang: ein weggelassener Punkt oder ein Lied ohne Dauer hat keine Plan-Dauer – dann gelten die 3 h', () => {
+    const ohnePlan: LivePunkt[] = liste.map((p, i) =>
+      i === 0 ? { ...p, liedOhneDauer: true } : p,
+    );
+    const v = [wechselAus(ohnePlan, 1, T0), wechselAus(ohnePlan, 2, T0 + 4 * STUNDE)];
+    expect(laeufeAus(v, { liste: ohnePlan }).laeufe[0].nichtGemessen).toBe('ueberlang');
+  });
+
+  it('durchgeklickt: abgeschlossen, unter 30 s, nicht per Fehlklick fortgesetzt', () => {
+    const v = [
+      wechselAus(liste, 1, T0),
+      wechselAus(liste, 2, T0 + 10 * MIN),
+      wechselAus(liste, 3, T0 + 10 * MIN + 29_000), // B: 29 s
+      wechselAus(liste, 4, T0 + 10 * MIN + 29_000 + FEHLKLICK_MS), // C: genau 30 s → gemessen
+    ];
+    expect(laeufeAus(v).laeufe.map((l) => l.nichtGemessen)).toEqual([
+      undefined,
+      'durchgeklickt',
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('durchgeklickt: der laufende Lauf nie, auch nicht gleich nach dem Wechsel', () => {
+    const v = [wechselAus(liste, 1, T0), wechselAus(liste, 2, T0 + 10 * MIN)];
+    expect(laeufeAus(v).laeufe[1]).toMatchObject({ bis: null });
+    expect(laeufeAus(v).laeufe[1].nichtGemessen).toBeUndefined();
+  });
+
+  it('durchgeklickt: ein per Fehlklick-Regel fortgesetzter Lauf zählt (auch ohne Lauf über 30 s dazwischen)', () => {
+    const s = sitzung();
+    s.klick(1, 0);
+    s.klick(2, 10); // A: 10 s
+    s.klick(1, 5); // zurück auf A nach 5 s → A läuft weiter (Fortsetzung)
+    s.klick(2, 5); // A insgesamt 20 s – kürzer als 30 s, aber fortgesetzt, also kein Durchklicken
+    const { laeufe } = laeufeAus(s.verlauf);
+    expect(laeufe[0].fortgesetzt).toBe(true);
+    expect(laeufe[0].bis! - laeufe[0].seit).toBeLessThan(FEHLKLICK_MS);
+    expect(laeufe[0].nichtGemessen).toBeUndefined();
+  });
+
+  it('der Rest der Rechnung sieht den Lauf wie bisher: wirksamerStand und Fehlklick-Regel kennen auch nicht gemessene Läufe', () => {
+    const v = [wechselAus(liste, 1, T0 - 3 * STUNDE * 24), wechselAus(liste, 2, T0)];
+    const { laeufe } = laeufeAus(v, { ab: T0 - STUNDE, liste });
+    expect(laeufe).toHaveLength(2);
+    expect(laeufe[0]).toMatchObject({ nichtGemessen: 'vorTermin', bis: T0 });
+  });
+});
+
+describe('gelaufenJePunkt / abweichungen – nicht gemessene Punkte', () => {
+  it('ein Punkt ohne gemessenen Lauf hat kein ± und `gemessen: false`; „Gelaufen“ bleibt stehen', () => {
+    const v = [
+      wechselAus(liste, 1, T0),
+      wechselAus(liste, 2, T0 + 10_000), // A: 10 s, durchgeklickt
+      wechselAus(liste, 3, T0 + 400_000), // B: 390 s, gemessen
+    ];
+    const laeufe = laeufeAus(v).laeufe;
+    const g = gelaufenJePunkt(laeufe, T0 + 500_000);
+    expect(g.get(liste[0].id)).toEqual({ ms: 10_000, laeuft: false, gemessen: false });
+    expect(g.get(liste[1].id)).toMatchObject({ ms: 390_000, gemessen: true });
+    const a = abweichungen(liste, laeufe, T0 + 500_000, 3);
+    expect(a.has(liste[0].id)).toBe(false);
+    expect(a.get(liste[1].id)?.sek).toBe(300 - 390);
+    expect(warumPunkte(liste, a).map((x) => x.punkt.id)).toEqual([liste[1].id]);
+  });
+
+  it('hat ein Punkt einen gemessenen und einen nicht gemessenen Lauf, zählt der „vor dem Termintag“ nicht mit (ein „durchgeklickter“ schon, siehe „Neu starten“)', () => {
+    const TAG = T0 - 12 * 60 * MIN;
+    // A: erst vor dem Termintag (vorTermin, 2 h), später noch einmal 100 s.
+    const v = [
+      wechselAus(liste, 1, TAG - 2 * 60 * MIN),
+      wechselAus(liste, 2, TAG),
+      wechselAus(liste, 1, T0),
+      wechselAus(liste, 2, T0 + 100_000),
+    ];
+    const laeufe = laeufeAus(v, { ab: TAG }).laeufe;
+    const g = gelaufenJePunkt(laeufe, T0 + 200_000);
+    expect(g.get(liste[0].id)).toMatchObject({ ms: 100_000, gemessen: true });
   });
 });

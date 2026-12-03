@@ -1687,3 +1687,25 @@ Termin, dessen Ablauf in ChurchTools abgeschlossen ist („Ablaufplan festlegen�
 - **Historie:** 27.11.2026, gemessen an Test-Termin 160 (`server/scripts/probe-agenda-series.ts --serie-rumpf`)
 
 </details>
+
+### TF-ABLAUF-57 · „Live“: Starten erst am Termintag, Zurücksetzen, alter Start
+
+**Das brauchst du:** Die Test-Instanz, einen Termin **in der Zukunft** (nicht heute) und einen **heutigen** Termin mit Ablauf, an dem du in einem Dienst mit „Live-Agenda steuern“ eingeteilt bist; dazu die ChurchTools-App oder -Web zum Starten. Eine zweite Person ohne Steuer-Recht. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Aus der Erweiterung startet man Live nur am Termintag; wer es vorher in ChurchTools gestartet hat, kann es zurücksetzen – danach zählt nichts davon für ±, Rückblick und Ø.
+
+1. Den **zukünftigen** Termin → **„Live“** öffnen: unten steht **kein „Starten“**, sondern leise „Starten ab Mo, 14.12.“ (Wochentag und Tag des Termins). Den **heutigen** Termin: „Starten“ ist da.
+2. Beim zukünftigen Termin in der **CT-App oder CT-Web** die Live-Agenda starten → in der Live-Ansicht (nach spätestens 2,5 s) folgt „Jetzt“, die Leiste mit Zurück/Weiter ist da, der Satz „Starten ab …“ ist weg. Oben steht **„Live läuft seit … – zurücksetzen?“** mit Datum und Uhrzeit des Starts.
+3. **zurücksetzen?** antippen → Fenster „Live zurücksetzen?“ mit dem Text zu „nicht gestartet“, ±, Rückblick und Ø. **Abbrechen** → nichts passiert. Noch einmal, **Zurücksetzen** → die Ansicht steht auf „nicht gestartet“, der Hinweis ist weg, **„Starten ab …“** steht wieder da; die Live-Agenda in ChurchTools zeigt ebenfalls „nicht gestartet“.
+4. Beim heutigen Termin Live starten, ein, zwei Mal weiter. Oben rechts **⋯ → Zurücksetzen** → Fenster, **Zurücksetzen** → „nicht gestartet“ und „Starten“ ist wieder da. Im **Rückblick** (nach einem neuen Durchgang bis „Ende“) taucht nichts von den Wechseln davor auf.
+5. Mit der zweiten Person (ohne Recht) bei einem Termin, der in ChurchTools schon länger läuft: derselbe Satz „Live läuft seit …“, aber **ohne** Knopf; kein ⋯-Menü.
+6. **Handy** (390 px): der Satz „Starten ab …“ steht mittig in der Leiste unten, das ⋯ öffnet ein Fenster mit „Zurücksetzen“, das Nachfrage-Fenster liegt **über** der Live-Ansicht (in der Erweiterung, nicht nur in der Entwicklerseite).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/LiveAnsicht.module.scss`, `dienstplaner/src/Rueckblick.tsx`, `shared/ct/liveVerlauf.ts`, `shared/ct/liveRueckblick.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`, `ui/fenster/ConfirmDialog.tsx`, `ui/fenster/FensterEbene.tsx`, `ui/bedienung/MehrMenue.tsx`
+- **Automatisiert:** ja – `dienstplaner/src/LiveAnsicht.termintag.test.tsx` (Starten-Sperre mit fester Uhr: davor/genau um 0:00/Uhr läuft weiter/läuft schon/ohne Recht, Hinweis mit und ohne Steuer-Recht, ⋯-Menü nur mit Recht und laufendem Live, Nachfrage, Abbrechen, CT-Fehler, Verlauf mit `reset`, Termintag und Plan-Dauer in der Anzeige), `shared/ct/liveVerlauf.test.ts` (Reset, `vorTermin`, `ueberlang`, `durchgeklickt`, `gemessen`), `shared/ct/liveRueckblick.test.ts` (der 29.11. nachgestellt: Soundcheck, durchgeklickte Punkte, Beginn, Ø), `shared/dienstplan/liveVerlaufSpeicher.test.ts` (Schlüssel `r`), `dienstplaner/src/Rueckblick.test.tsx`; Gegenproben (Reset, vorTermin, überlang samt 4-Fachem, durchgeklickt samt Fortsetzung, Starten-Sperre, Hinweis, ⋯-Menü, Nachfrage, `FensterImBody`) einzeln rot; von Hand bleibt der Blick am Gerät und gegen die echte Live-Agenda
+- **Historie:** 03.12.2026, nach dem 29.11. (Termin 839: am 26.11. gestartet, nie beendet, am Sonntag durchgeklickt); Bauplan Dienstplaner, Live-Ansicht 2 (L4)
+
+</details>

@@ -26,6 +26,8 @@ import type { EntwurfAnschluss } from './ladeEntwuerfe';
 import { andereTermineText } from './planEntwuerfe';
 import { terminAenderbar, type Start } from './start';
 import { InfosFenster } from './InfosFenster';
+import { TerminBearbeitenFenster } from './TerminBearbeitenFenster';
+import { terminRechte } from '@shared/dienstplan/terminAendern';
 import { CtSymbol } from './CtSymbol';
 import { DateienFenster } from './DateienFenster';
 import { blattGruppenAus } from '@shared/dienstplan/terminBlattDienste';
@@ -150,6 +152,14 @@ export function TerminAnsicht({
   // Rückblick und Schnitt (L4-4): alle Live-Verläufe, einmal je Seitenaufruf gelesen; nach „Live“ neu (`neuLesen`).
   const anzeige = useMeineAnzeige();
   const verlaeufe = useVerlaufDaten(anzeige.rueckblick || anzeige.schnittBeimPlanen);
+  // Danach leise neu lesen, was in ChurchTools steht (nach Senden und nach „Termin bearbeiten“); scheitert das, wie beim
+  // ersten Laden mit Fehlerkasten.
+  const leiseNeuLesen = () => {
+    ladeTermin(start, terminId, zeitzone).then(
+      (daten) => setzeGeladen((alt) => ({ ...alt, daten })),
+      () => neu(),
+    );
+  };
   // Einteilen wie in „Planen“ (F1) – mit dem Plan dieses einen Termins; gesendet wird damit nur, was hier steht.
   const einteilen = useEinteilen({
     plan: zustand.art === 'fertig' ? zustand.daten.plan : null,
@@ -163,12 +173,8 @@ export function TerminAnsicht({
     // Die Vorgabe „Anfrage | direkt“ je Dienst gilt auch hier (P2m) – eingestellt wird sie in der Matrix, gelesen frisch aus
     // dem Gerät (die Termin-Ansicht hält keine eigene Ansicht).
     modusFuer: (dienstId) => modusFuerDienst(leseAnsicht().direktDienste, dienstId),
-    // Danach leise neu lesen, was in ChurchTools steht; scheitert das, wie beim ersten Laden mit Fehlerkasten.
     onGesendet: () => {
-      ladeTermin(start, terminId, zeitzone).then(
-        (daten) => setzeGeladen((alt) => ({ ...alt, daten })),
-        () => neu(),
-      );
+      leiseNeuLesen();
       onGeaendert?.();
     },
   });
@@ -182,6 +188,8 @@ export function TerminAnsicht({
   const [dateienOffen, setDateienOffen] = useState(false);
   const [dateienNeu, setDateienNeu] = useState<TerminDatei[] | null>(null);
   const [teilenOffen, setTeilenOffen] = useState(false);
+  // „Termin bearbeiten“ (T3a): das Fenster.
+  const [terminOffen, setTerminOffen] = useState(false);
 
   // Ein anderer Termin: Fenster und frisch Gespeichertes des alten gelten nicht mehr.
   useEffect(() => {
@@ -191,6 +199,7 @@ export function TerminAnsicht({
     setDateienOffen(false);
     setDateienNeu(null);
     setTeilenOffen(false);
+    setTerminOffen(false);
   }, [start, terminId, zeitzone]);
 
   const blaettern = (
@@ -278,6 +287,24 @@ export function TerminAnsicht({
     />
   );
 
+  // Der Stift „Termin bearbeiten“ (T3a): für alle, die den Termin ändern dürfen (T1) oder den Kalender bearbeiten dürfen.
+  // Titel, Zeit und Kalender nur mit dem Kalenderrecht (gemessen 02.12.2026) – das Fenster graut sie sonst aus.
+  const terminRecht = terminRechte({
+    aenderbar: darf,
+    kalenderRecht: start.kalenderBearbeiten,
+    kalender: s.kalender?.id ?? null,
+    hatEintrag: typeof s.eintrag === 'number',
+  });
+  const terminKnopf = terminRecht.stift && (
+    <KopfKnopf
+      onClick={() => setTerminOffen(true)}
+      label="Termin bearbeiten"
+      title="Termin bearbeiten"
+      symbol={<CtSymbol name="pen" size={16} />}
+      nurSymbol
+    />
+  );
+
   return (
     <TerminAblauf
       key={terminId}
@@ -352,6 +379,7 @@ export function TerminAnsicht({
             </div>
             {infoKnopf}
             {dateiKnopf}
+            {terminKnopf}
             {blaettern}
           </div>
 
@@ -496,6 +524,31 @@ export function TerminAnsicht({
                 onGeaendert?.();
               }}
               onClose={() => setInfosOffen(false)}
+            />
+          )}
+          {terminOffen && (
+            <TerminBearbeitenFenster
+              fuer={`${s.name} · ${datumText(s.tag)}`}
+              eventId={s.id}
+              felder={{
+                titel: s.name,
+                beginn: s.beginn,
+                ende: s.ende,
+                kalender: s.kalender?.id ?? 0,
+              }}
+              eintrag={typeof s.eintrag === 'number' ? s.eintrag : null}
+              kalenderName={s.kalender?.name ?? 'unbekannt'}
+              rechte={terminRecht}
+              kalenderRecht={start.kalenderBearbeiten ?? []}
+              infos={infos}
+              zeitzone={zeitzone}
+              onGespeichert={(r) => {
+                // Titel, Zeit oder Kalender: der Termin ist in ChurchTools ein anderer – leise neu lesen.
+                if (r.termin) leiseNeuLesen();
+                if (r.infos !== null) setInfosNeu(r.infos);
+                onGeaendert?.();
+              }}
+              onClose={() => setTerminOffen(false)}
             />
           )}
           {teilenOffen && (

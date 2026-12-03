@@ -1,0 +1,175 @@
+// „Termin bearbeiten“ (T3a) und die Rückfrage „Was soll sich ändern?“ bei einer Serie: Felder wie im Punkt-Fenster
+// (`m.eingabefeld`), Beschriftung über dem Feld. Ein Satz Stile für beide Fenster.
+@use '@ui/design/mixins' as m;
+
+.fuer {
+  margin: 0 0 10px;
+  color: var(--text2);
+  font-size: 13px;
+}
+
+.sperre {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+  color: var(--text2);
+  font-size: 13.5px;
+  line-height: 1.4;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}
+
+.feld {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  min-width: 0;
+
+  > span {
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+.zeit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.eingabe {
+  @include m.eingabefeld;
+  @include m.datumsfeld;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  font-size: 15px;
+
+  &:disabled {
+    color: var(--text3);
+    background: var(--surface3);
+  }
+}
+
+.auswahl {
+  @include m.auswahlpfeil;
+}
+
+.textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.zaehler {
+  margin: -8px 0 0;
+  color: var(--text3);
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.zuLang {
+  color: var(--red);
+}
+
+.hinweis {
+  margin: 6px 0 0;
+  color: var(--text3);
+  font-size: 12.5px;
+}
+
+.konflikt {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+  color: var(--text2);
+  font-size: 13.5px;
+
+  p {
+    margin: 0;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.fehler {
+  margin: 10px 0 0;
+  color: var(--red);
+  font-size: 13.5px;
+}
+
+// ── Rückfrage bei einer Serie ──
+
+.aenderungen {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+  font-size: 14px;
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  del {
+    color: var(--text3);
+  }
+}
+
+.wahl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  cursor: pointer;
+
+  input {
+    margin-top: 3px;
+  }
+
+  b {
+    display: block;
+    font-size: 14.5px;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text2);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+}
+
+.optionAn {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}

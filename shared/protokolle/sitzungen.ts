@@ -11,7 +11,7 @@
  * begonnene Protokolle (egal wann) und Termine/Treffen ab heute ohne Protokoll. „Protokolle“ sind die freigegebenen,
  * neueste zuerst.
  */
-import { tagAusIso } from '../ct/zeit';
+import { minute, tagAusIso } from '../ct/zeit';
 import type { ProtokollKopf } from './speicher';
 
 /** Die Antwort einer Person auf die Besprechungsanfrage (S3-3). */
@@ -68,8 +68,8 @@ export interface Sitzung {
   abgeschlossen?: boolean;
 }
 
-/** Gleicher Beginn auf die Minute – so gehören Termin und Treffen derselben Sitzung zusammen. */
-export const minute = (iso: string): string => new Date(iso).toISOString().slice(0, 16);
+/** Gleicher Beginn auf die Minute – so gehören Termin und Treffen derselben Sitzung zusammen (die Regel steht in `ct/zeit`). */
+export { minute };
 
 /**
  * **Gehört dieser Protokoll-Kopf zu der Sitzung?** – gleiches Gruppentreffen, oder gleicher Termin. Bei einem

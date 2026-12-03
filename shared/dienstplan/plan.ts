@@ -75,6 +75,11 @@ export interface PlanSpalte {
   dateien: TerminDatei[];
   /** Der Kalender des Termins – für den Filter „Kalender“ (Wunsch 6), `null` ohne Angabe. */
   kalender: TerminKalender | null;
+  /**
+   * Der Kalendereintrag des Termins (`appointmentId`, T3a) – `null`/fehlt ohne: dann lassen sich Titel, Zeit und Kalender
+   * nicht ändern. Geschrieben wird immer über den Eintrag; gelesen wird beim Speichern frisch (`terminAendern`).
+   */
+  eintrag?: number | null;
 }
 
 export interface PlanZeile {
@@ -208,6 +213,7 @@ export function planAus(
       infos: infosAus(t),
       dateien: dateienAus(t),
       kalender: terminKalenderAus(t),
+      eintrag: typeof t.appointmentId === 'number' ? t.appointmentId : null,
     };
   });
 

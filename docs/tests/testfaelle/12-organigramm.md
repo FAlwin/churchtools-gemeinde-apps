@@ -986,8 +986,14 @@ alle heraus und lässt sich zurücknehmen; nichts geht bei gleichzeitigem Speich
 5. In ChurchTools bei einer abgehakten Gruppe eine Obergruppe **entfernen und wieder hinzufügen** (oder eine dritte setzen): Die Gruppe
    steht wieder in der Karte, weil sich die Obergruppen geändert haben (bei „entfernen und wieder dieselbe setzen“ bleibt der Haken).
 6. Mit der **Leitung eines Bereichs** (nur eine der beiden Gruppen darin): Nur diese Gruppe steht in der Karte und in der leisen Zeile.
-7. Fehler: In ChurchTools der Person das Sehrecht an der Kategorie nehmen und die Seite laden – alle Gruppen stehen da, die Haken sind
-   **gesperrt**, ein kurzer Satz nennt den Grund. Bei „ChurchTools antwortet gerade nicht“ steht zusätzlich **Erneut versuchen**.
+7. **Messen:** In ChurchTools der Person (ohne Recht, Kategorien anzulegen) das Sehrecht an der Kategorie nehmen und die Seite laden.
+   Erwartet laut `ORGANIGRAMM.md`: ChurchTools liefert eine leere Liste – alle Gruppen stehen da (auch abgehakte), ein Haken scheitert
+   mit „Abhaken dürfen Leitungen …“ und es wird **nichts** angelegt. Kommt stattdessen ein Fehler, sind die Haken **gesperrt** und ein
+   kurzer Satz nennt den Grund. Was tatsächlich passiert, hier notieren. Bei „ChurchTools antwortet gerade nicht“ steht zusätzlich
+   **Erneut versuchen**.
+8. **Messen (zugleich O10-0):** Mit „Person simulieren“ eine Leitung, die **nicht** alle Obergruppen einer abgehakten Gruppe sehen darf:
+   Bleibt die Gruppe abgehakt? Taucht sie wieder auf, liefert ChurchTools die Obergruppen je nach Recht unterschiedlich – dann notieren
+   (Folge: Haken gilt für diese Leitung nicht).
 
 <details><summary>Technisches</summary>
 

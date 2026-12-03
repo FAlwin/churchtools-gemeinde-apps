@@ -60,6 +60,8 @@ import { entwurfAnschluss } from './ladeEntwuerfe';
 import type { AbfrageAnschluss } from './AbfrageFenster';
 import { EinstellungenSeite } from './EinstellungenSeite';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
+import { Toast } from '@ui/fenster/Toast';
+import { useToast } from '@ui/fenster/useToast';
 import { MeineAnzeigeAnschluss } from './MeineAnzeigeAnschluss';
 
 /** Solange keine Termine da sind – ein fester Wert, damit `useVertretung` nicht bei jedem Zeichnen neu rechnet. */
@@ -293,6 +295,9 @@ export function App() {
     return { ...termine, zeilen: mitAntworten(termine.zeilen, antworten.karte, antworten.jetzt) };
   }, [termine, antworten.karte, antworten.jetzt]);
 
+  // Rückmeldung nach „Termin absagen“ (T3b) – hier, nicht in der Termin-Ansicht: Die ist danach schon weg.
+  const { toast: hinweis, showToast: zeigeHinweis } = useToast();
+
   // Vertretung suchen (E5c-6): „Für dich offen“ lädt die Antworten der eigenen Dienstgruppen, solange die Startseite offen ist;
   // nach einer Suche oder einem Übernehmen die Termine leise neu.
   const vertretung = useVertretung({
@@ -362,6 +367,12 @@ export function App() {
                   // Infos oder Dateien geändert: Start, Termine und Planen zeigen dieselben Termine – leise neu, sonst stünde
                   // in der Matrix bis zum Neuladen der Seite noch der alte Stand (Test-Instanz T2b, 03.11.2026).
                   onGeaendert={() => termineLaden(start, geladen, true)}
+                  // Abgesagt (T3b): zurück, Termine leise neu (der Termin fehlt dann in der Liste), kurze Rückmeldung.
+                  onAbgesagt={(meldung) => {
+                    termineLaden(start, geladen, true);
+                    window.location.hash = herkunftAdresse.current;
+                    zeigeHinweis(meldung);
+                  }}
                   tausch={tausch}
                   vertretung={vertretung}
                   entwuerfe={entwuerfe}
@@ -500,6 +511,7 @@ export function App() {
             </MeineAnzeigeAnschluss>
           )}
         </ErweiterungsSeite>
+        <Toast message={hinweis} />
       </LiedZugriffKontext.Provider>
     </QueryClientProvider>
   );

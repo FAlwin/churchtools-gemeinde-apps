@@ -126,6 +126,7 @@ export const HILFE_TERMIN: readonly HilfeAbschnitt[] = [
     punkte: [
       'Der Stift oben ändert Titel, Zeit, Kalender und Infos. Titel, Zeit und Kalender darf nur ändern, wer den Kalender bearbeiten darf.',
       'Bei einer Terminserie fragt das Fenster: nur dieser Termin, dieser und alle folgenden oder die ganze Serie. Eingeteilte bleiben eingeteilt, es geht keine Mail raus.',
+      '„Absagen …“ unten links sagt den Termin ab – auf Wunsch mit Mail an alle Eingeteilten und mit endgültigem Löschen des Events (der Kalendereintrag bleibt). Abgesagte Termine zeigt der Dienstplaner danach nicht mehr.',
     ],
   },
 ];

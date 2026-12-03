@@ -1,0 +1,36 @@
+// „Termin absagen“ (T3b): zwei Haken mit je einem erklärenden Satz darunter.
+.haken {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--blue);
+  }
+}
+
+.satz {
+  margin: 4px 0 16px 28px;
+  color: var(--text2);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.ohneHaken {
+  margin-left: 0;
+}
+
+.fehler {
+  margin: 10px 0 0;
+  color: var(--red);
+  font-size: 13.5px;
+}

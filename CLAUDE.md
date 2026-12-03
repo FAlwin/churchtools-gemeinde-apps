@@ -973,6 +973,11 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **v2.44.0 · `dienstplan-v2.2.0` · `protokolle-v1.11.1` (03.12.2026) = veraltete ChurchTools-APIs umgestellt (#1239).**
+  `candidates` statt `possiblepersons`, Termin-Infos und Ablaufpunkt (Termin + Vorlage) per `PATCH` mit nur den geänderten
+  Feldern, SongSelect-Suche/-Angaben über `/api/ccli/songs` (bis 300 Treffer, „gemeinfrei“ weg, 401 ohne „use ccli“ ≠
+  Abmeldung), Notenblatt über `files/ccli`, neu **Akkordblatt (PDF) aus SongSelect** (#1223). Liedtext-Vorschau bleibt
+  bewusst auf `getCCLILyrics` (CT-Support um Lese-Weg gebeten). In der Test-Instanz abgenommen (ZIPs 03.12 / 03.12b).
 - **v2.43.0 (02.12.2026) = Weg zum Notenblatt, Tonart sofort richtig.** Lied-Menü › Bearbeiten mit „Notenblatt
   bearbeiten“ (Original, Baustein `OriginalNotenblatt`), „Eigene Version anlegen“ und „Lied und Arrangements …“ (#1231,
   Entwurf A). Der Editor liegt nie mehr unter einem `Sheet` (Stammdaten #1232, „Neues Lied“ #1234). Nach jeder Lied-,

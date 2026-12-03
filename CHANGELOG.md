@@ -7,6 +7,24 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [Unreleased]
 
+## [2.44.0] – 2026-12-03
+
+### Neu (Musik-App)
+
+- Akkordblatt (PDF) aus SongSelect holen: unter „Dateien verwalten“ den Knopf „Akkordblatt (PDF) aus SongSelect holen …“ – Tonart wählbar (vorbelegt mit der des Arrangements) und ein- oder zweispaltig; das PDF kommt zusätzlich, vorhandene Dateien bleiben, und eine schon vorhandene Datei gleichen Namens wird nicht doppelt geholt (#1223).
+
+### Intern (Musik-App + Dienstplaner)
+
+- Das Notenblatt aus SongSelect (auch beim Neuanlegen eines Liedes) wird über den neuen ChurchTools-Aufruf `POST …/files/ccli` statt über den veralteten Ajax-Aufruf `getCCLIChordPro` geholt; vorab wird geprüft, dass die CCLI-Nummer am Lied stimmt und die Tonart SongSelect bekannt ist, und bei einem Fehler wird nur die dabei angelegte Zwischendatei aufgeräumt. Fehler von ChurchTools (nicht lizenziert, CCLI neu verbinden, keine CCLI-Nummer, SongSelect antwortet nicht) kommen mit klarer Meldung an (#1239).
+
+### Geändert (Musik-App + Dienstplaner)
+
+- Die SongSelect-Suche nutzt die neue ChurchTools-Schnittstelle, zeigt bis zu 300 Treffer, „gemeinfrei" entfällt, weil CCLI es nicht mehr liefert (#1239).
+
+### Intern (Musik-App + Dienstplaner + Protokolle)
+
+- Ein einzelner Ablaufpunkt wird per `PATCH …/items/{id}` statt über das veraltete `PUT` gespeichert (Termin und Vorlage); nur die geänderten Felder gehen mit, Gruppen-Infos und Lied-Verknüpfung bleiben unberührt (#1239).
+
 ## [2.43.0] – 2026-12-02
 
 ### Behoben (Musik-App)

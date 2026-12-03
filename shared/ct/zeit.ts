@@ -42,6 +42,9 @@ function wanduhr(ms: number, zeitzone: string): number[] {
   return [wert('year'), wert('month'), wert('day'), wert('hour'), wert('minute')];
 }
 
+/** Gleicher Zeitpunkt auf die Minute (`YYYY-MM-DDTHH:mm` in UTC) – Termine vergleichen, deren Sekunden ChurchTools anders führt. */
+export const minute = (iso: string): string => new Date(iso).toISOString().slice(0, 16);
+
 const zwei = (n: number) => String(n).padStart(2, '0');
 
 /**

@@ -85,6 +85,8 @@ describe('ladeStart (Dienstplaner)', () => {
       lieder: { sehen: false, rechte: { statistik: false, ccli: false, liederAendern: false } },
       // Ohne „Berechtigungen verwalten“ (R-5a): keine Einrichtung der Erinnerungen.
       verwalten: false,
+      // Ohne `churchcal` „edit category“ in der Antwort: kein Kalender, in dem man Termine bearbeiten darf (T3a).
+      kalenderBearbeiten: [],
       ichId: 1,
       vorname: 'Alwin',
       nachname: 'Friesen',
@@ -135,6 +137,21 @@ describe('ladeStart (Dienstplaner)', () => {
     expect((await ladeStart()).verwalten).toBe(true);
     admin(false);
     expect((await ladeStart()).verwalten).toBe(false);
+  });
+
+  it('Kalender, in denen man Termine bearbeiten darf (churchcal „edit category“, T3a): die Liste aus der Antwort', async () => {
+    ct({
+      ...GUT,
+      '/permissions/global': () =>
+        json(200, {
+          data: {
+            churchcore: { 'administer persons': false },
+            churchservice: { 'edit servicegroup': [3] },
+            churchcal: { 'edit category': [2, 3] },
+          },
+        }),
+    });
+    expect((await ladeStart()).kalenderBearbeiten).toEqual([2, 3]);
   });
 
   it('Dienste ohne Liste → Fehler 502 (ohne Dienste keine Namen und keine freien Plätze)', async () => {

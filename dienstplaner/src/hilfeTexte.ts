@@ -121,6 +121,13 @@ export const HILFE_TERMIN: readonly HilfeAbschnitt[] = [
       'Entwürfe anderer Termine sendest du unter „Planen“.',
     ],
   },
+  {
+    titel: 'Termin bearbeiten',
+    punkte: [
+      'Der Stift oben ändert Titel, Zeit, Kalender und Infos. Titel, Zeit und Kalender darf nur ändern, wer den Kalender bearbeiten darf.',
+      'Bei einer Terminserie fragt das Fenster: nur dieser Termin, dieser und alle folgenden oder die ganze Serie. Eingeteilte bleiben eingeteilt, es geht keine Mail raus.',
+    ],
+  },
 ];
 
 export const HILFE_VERFUEGBARKEIT: readonly HilfeAbschnitt[] = [

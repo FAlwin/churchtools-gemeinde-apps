@@ -27,6 +27,7 @@ import {
 import { darfTerminAendern } from '@shared/ct/terminInfos';
 import { rechteAus, STANDARD_ADMIN_RECHT } from '@shared/ct/rechte';
 import { darfVerwalten } from '@shared/ct/rollenRechte';
+import { schreibbareKalender } from '@shared/ct/kalenderRechte';
 import { liedRechteAus, type LiedRechte } from '@ui/lied/liedZugriff';
 
 /** Das Kürzel des Dienstplaners in ChurchTools – aus der Bau-Adresse (`/ccm/dienstplaner/`). */
@@ -56,6 +57,11 @@ export interface Start {
    * Erweiterungen (`darfVerwalten`); fehlt es (Tests), gilt „nein“.
    */
   verwalten?: boolean;
+  /**
+   * Kalender, in denen man Termine bearbeiten darf (`churchcal` „edit category“, `schreibbareKalender`) – nur dort lassen
+   * sich Titel, Zeit und Kalender eines Termins ändern (T3a, gemessen 02.12.2026). Fehlt es (Tests), gilt „keiner“.
+   */
+  kalenderBearbeiten?: readonly number[];
 }
 
 export interface StartLieder {
@@ -89,6 +95,7 @@ export async function ladeStart(): Promise<Start> {
     rechte: dienstRechteAus(rechteRoh, (status, meldung) => new ApiError(status, meldung)),
     lieder: startLiederAus(rechteRoh),
     verwalten: darfVerwalten(rechteRoh),
+    kalenderBearbeiten: [...schreibbareKalender(rechteRoh)],
   };
 }
 

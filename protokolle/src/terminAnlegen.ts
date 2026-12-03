@@ -18,21 +18,12 @@ import { terminPfad, type TerminRoh } from '@shared/ct/kalenderTermine';
 import { minute } from '@shared/protokolle/sitzungen';
 import { buchungRumpf } from '@shared/protokolle/terminRessourcen';
 import type { TerminZusatz } from '@shared/protokolle/terminFelder';
-import { ApiError, Unklar } from '@ui/ct/fehler';
-import { ctAnfrage, ctDaten, KeinSpeicherRecht } from '@ui/ct/verbindung';
+import { Unklar } from '@ui/ct/fehler';
+import { abgelehnt } from '@ui/ct/abgelehnt';
+import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 
-/**
- * ChurchTools hat ausdrücklich abgelehnt – dann ist nichts angelegt: fehlendes Recht (`KeinSpeicherRecht`) oder ein
- * anderes 4xx. Ein 403 ohne ChurchTools-Rumpf (Proxy) und eine Zeitgrenze sind dagegen unklar (`fehlerAus`). Die eine
- * Stelle dafür – auch für „Sitzung bearbeiten“ (K2b, `bearbeiten.ts`) und den Beitrag.
- */
-export const abgelehnt = (e: unknown): boolean =>
-  e instanceof KeinSpeicherRecht ||
-  (e instanceof ApiError &&
-    e.status >= 400 &&
-    e.status < 500 &&
-    e.status !== 403 &&
-    e.status !== 408);
+// Die eine Stelle dafür steht seit Dienstplaner T3a in `@ui/ct/abgelehnt` (auch für „Termin bearbeiten“ im Dienstplaner).
+export { abgelehnt };
 
 /** Nach einer Sitzung mit Einladungen: wer es noch einmal versucht, lädt alle doppelt ein. */
 export const UNKLAR =

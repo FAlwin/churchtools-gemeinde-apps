@@ -121,11 +121,48 @@ const ABLAUF: SetlistSong[] = [
   },
 ];
 
+/**
+ * `?demo=chart&lied=ccli`: Blätter mit CCLI-Lizenzhinweis `{footer: …}` – eins mit Liednummer (wie aus SongSelect),
+ * eins ohne Akkorde und ohne Nummer. Der Hinweis steht klein unter der Liednummer, auf Blatt und PDF. Text ausgedacht.
+ */
+const CCLI: SetlistSong[] = [
+  {
+    ...song(
+      999011,
+      'Beispiellied (SongSelect)',
+      'G',
+      `{title: Beispiellied}
+{ccli_license: 7654321}
+{footer: For use solely with the SongSelect® Terms of Use. All rights reserved. www.ccli.com}
+{comment: Vers 1}
+[G]Erste Zeile des [D]Beispiels,
+[Em]zweite Zeile [C]folgt sogleich.
+{comment: Chorus}
+[C]Ein Refrain zum [G]Ausprobieren,
+[D]nichts davon ist [G]echt.`,
+    ),
+    ccli: '1234567',
+  },
+  song(
+    999012,
+    'Nur Liedtext (ohne Nummer)',
+    'C',
+    `{title: Nur Liedtext}
+{footer: For use solely with the SongSelect Terms of Use. All rights reserved. www.ccli.com Beispielhinweis.}
+{comment: Verse 1}
+Erste Zeile eins
+Erste Zeile zwei
+{comment: Chorus 1}
+Refrain eins
+Refrain zwei`,
+  ),
+];
+
 export function DemoChart() {
   const lied = new URLSearchParams(window.location.search).get('lied');
   return (
     <ChordChart
-      songs={lied === 'lang' ? LANG : lied === 'ablauf' ? ABLAUF : SONGS}
+      songs={lied === 'lang' ? LANG : lied === 'ablauf' ? ABLAUF : lied === 'ccli' ? CCLI : SONGS}
       startIndex={0}
       kopf={{ titel: 'Demo – Liedblatt', zurueckZiel: 'Ablauf' }}
       onBack={() => undefined}

@@ -5,6 +5,7 @@ import {
   chartHead,
   generateChordPdf,
   generateSetlistPdfWithOwners,
+  lizenzHinweis,
   rollenHoehe,
   satzplaene,
 } from './chordPdf';
@@ -520,5 +521,114 @@ describe('Kopf: Infozeile (#1221, Entwurf K2)', () => {
     const t = geschrieben(lied({ author: 'Sehr langer Name '.repeat(20) }));
     expect(t.some((x) => x.startsWith('Sehr langer Name') && x.endsWith('…'))).toBe(true);
     expect(t).toEqual(expect.arrayContaining(['Tonart E', 'Takt 2/2', '72 BPM']));
+  });
+});
+
+/**
+ * **CCLI-Lizenzhinweis `{footer}`** – SongSelect-Bedingungen 5.7: Hinweise von CCLI nicht entfernen oder verdecken.
+ * Bis Dezember 2026 hat das Blatt die Zeile still übersprungen. Jetzt steht sie klein unter der CCLI-Liednummer – auf
+ * A4 im unteren Rand, ohne dass der Inhalt rückt (Anmerkungen hängen an A4-Lagen, #614).
+ */
+describe('generateChordPdf – CCLI-Lizenzhinweis {footer} (#1267)', () => {
+  const HINWEIS =
+    'For use solely with the SongSelect® Terms of Use. All rights reserved. www.ccli.com';
+  const TEXT = '{comment: Vers}\n[C]Eine Zeile\n[G]Noch eine Zeile';
+  const mitFuss = (over: Partial<SetlistSong> = {}, hinweis = HINWEIS) =>
+    song({ ccli: '1234567', chordpro: `{footer: ${hinweis}}\n${TEXT}`, ...over });
+
+  /** Jede geschriebene Zeile mit Grundlinie und Seite – über den echten Satz, nicht nachgebaut. */
+  function zeilen(lied: SetlistSong, opts: Parameters<typeof generateChordPdf>[1] = {}) {
+    const d = opts.rolle
+      ? new jsPDF({ unit: 'mm', format: [210, rollenHoehe(lied, opts)] })
+      : new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const out: { text: string; y: number; seite: number }[] = [];
+    vi.spyOn(d, 'text').mockImplementation((t: string | string[], _x: number, y: number) => {
+      for (const z of Array.isArray(t) ? t : [t])
+        out.push({ text: z, y, seite: d.getCurrentPageInfo().pageNumber });
+      return d;
+    });
+    generateChordPdf(lied, opts, d);
+    return { out, seiten: d.getNumberOfPages() };
+  }
+
+  it('lizenzHinweis: alle {footer}-Zeilen in Dateireihenfolge, leere zählen nicht, ohne Zeile leer', () => {
+    expect(lizenzHinweis('{footer: Eins}\n{title: X}\n{footer: }\n{footer: Zwei}')).toBe(
+      'Eins Zwei',
+    );
+    expect(lizenzHinweis(TEXT)).toBe('');
+    expect(lizenzHinweis(null)).toBe('');
+  });
+
+  it('A4: klein unter der CCLI-Liednummer, auf der letzten Seite, im unteren Rand', () => {
+    const lied = mitFuss({ chordpro: `{footer: ${HINWEIS}}\n${longSong(150).chordpro}` });
+    const { out, seiten } = zeilen(lied);
+    expect(seiten).toBeGreaterThan(1);
+    const nr = out.find((z) => z.text.startsWith('CCLI-Liednummer'));
+    const fuss = out.find((z) => z.text === HINWEIS);
+    expect(nr && fuss).toBeTruthy();
+    expect(fuss!.seite).toBe(seiten);
+    expect(nr!.y).toBe(297 - 8); // die Liednummer bleibt, wo sie war
+    expect(fuss!.y).toBeGreaterThan(nr!.y);
+    expect(fuss!.y).toBeLessThanOrEqual(297 - 4);
+    // Der Inhalt endet über dem unteren Rand – der Hinweis liegt darunter, nicht im Inhalt.
+    const inhalt = out.filter((z) => z.text.startsWith('Zeile'));
+    expect(Math.max(...inhalt.map((z) => z.y))).toBeLessThanOrEqual(297 - 12);
+  });
+
+  it('ohne CCLI-Nummer steht der Hinweis an deren Platz', () => {
+    const { out } = zeilen(mitFuss({ ccli: null }));
+    expect(out.some((z) => z.text.startsWith('CCLI'))).toBe(false);
+    expect(out.find((z) => z.text === HINWEIS)?.y).toBe(297 - 8);
+  });
+
+  it('bricht der Hinweis um, rückt auf A4 der ganze Fußblock hoch – nichts überdeckt sich', () => {
+    const lang = `${HINWEIS} ${HINWEIS} ${HINWEIS}`;
+    const { out } = zeilen(mitFuss({}, lang));
+    // Alles, was nach der Liednummer geschrieben wird, ist der Hinweis.
+    const i = out.findIndex((z) => z.text.startsWith('CCLI-Liednummer'));
+    const nr = out[i];
+    const fuss = out.slice(i + 1);
+    expect(fuss).toHaveLength(2);
+    expect(fuss.map((z) => z.text).join(' ')).toBe(lang);
+    // Unter der Nummer mit vollem Abstand, über dem Blattrand – und die Nummer bleibt unter dem Inhalt (≤ 285).
+    expect(fuss[0].y - nr.y).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...fuss.map((z) => z.y))).toBeLessThanOrEqual(297 - 4);
+    expect(nr.y).toBeLessThan(297 - 8);
+    expect(nr.y).toBeGreaterThanOrEqual(287);
+  });
+
+  it('Rolle: direkt unter der Liednummer, und die Rolle reicht über den Hinweis hinaus', () => {
+    const lied = mitFuss();
+    const { out } = zeilen(lied, { rolle: true });
+    const nr = out.find((z) => z.text.startsWith('CCLI-Liednummer'))!;
+    const fuss = out.find((z) => z.text === HINWEIS)!;
+    expect(fuss.y).toBeGreaterThan(nr.y);
+    expect(fuss.y - nr.y).toBeLessThan(6);
+    expect(rollenHoehe(lied)).toBeGreaterThan(fuss.y);
+  });
+
+  it('die Rolle wird um den Hinweis höher – auch ohne CCLI-Nummer', () => {
+    // Lang genug, dass die Mindesthöhe der Rolle nicht greift.
+    const body = `{comment: Vers}\n${Array.from({ length: 40 }, (_, i) => `[C]Zeile ${i}`).join('\n')}`;
+    const ohne = song({ ccli: null, chordpro: body });
+    const mit = song({ ccli: null, chordpro: `{footer: ${HINWEIS}}\n${body}` });
+    expect(rollenHoehe(mit)).toBeGreaterThan(rollenHoehe(ohne));
+  });
+
+  it('der Satz ändert sich nicht: dieselben Lagen auf A4 und Rolle, mit und ohne {footer} (#614)', () => {
+    const body = longSong(150).chordpro;
+    const ohne = song({ ccli: '1', chordpro: body });
+    const mit = song({ ccli: '1', chordpro: `{footer: ${HINWEIS}}\n${body}` });
+    const a = satzplaene(ohne);
+    const b = satzplaene(mit);
+    expect(b.a4).toEqual(a.a4);
+    const { hoehe: _ha, ...rolleOhne } = a.rolle;
+    const { hoehe: _hb, ...rolleMit } = b.rolle;
+    expect(rolleMit).toEqual(rolleOhne);
+  });
+
+  it('ohne {footer} bleibt die CCLI-Liednummer die letzte Zeile des Blatts', () => {
+    const { out } = zeilen(song({ ccli: '1234567', chordpro: TEXT }));
+    expect(out[out.length - 1].text).toBe('CCLI-Liednummer 1234567');
   });
 });

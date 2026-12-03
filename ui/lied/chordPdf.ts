@@ -599,27 +599,36 @@ export function generateChordPdf(
   // CCLI-Fußzeile: auf A4 zentriert unten auf der letzten Seite, auf der Rolle direkt unter dem
   // letzten Teil (sonst stünde dort wieder die Lücke, die die Rolle vermeiden soll).
   const inhaltEnde = y - sectionGap; // nach dem letzten Teil steht noch der Abstand zum nächsten
-  const ccliY = rolle ? inhaltEnde + 6 : PAGE_H - 8;
+  // Lizenzhinweis `{footer: …}` (CCLI-Blätter, #1267; SongSelect-Bedingungen 5.7: CCLI-Hinweise nicht entfernen).
+  // Klein unter der Liednummer – auf A4 im unteren Rand, der Inhalt rückt dafür NICHT: Anmerkungen sind in A4-Lagen
+  // gespeichert (#614) und lägen sonst auf jedem CCLI-Blatt daneben. Ohne `{footer}` läuft hier nichts Neues.
+  const hinweis = lizenzHinweis(song.chordpro);
+  let hinweisZeilen: string[] = [];
+  if (hinweis) {
+    d.setFont('helvetica', 'normal');
+    d.setFontSize(HINWEIS_PT);
+    hinweisZeilen = d.splitTextToSize(hinweis, PAGE_W - 2 * MARGIN) as string[];
+  }
+  // Wie weit der Hinweis unter die Liednummer reicht. Bricht er um, rückt auf A4 der GANZE Fußblock hoch (Nummer
+  // samt Hinweis, Abstände bleiben), statt über den Blattrand zu laufen oder die Nummer zu überdecken.
+  const unterNummer =
+    hinweisZeilen.length > 0
+      ? (song.ccli ? HINWEIS_ABSTAND : 0) + (hinweisZeilen.length - 1) * HINWEIS_ZEILE
+      : 0;
+  const ccliY = rolle ? inhaltEnde + 6 : Math.min(PAGE_H - 8, PAGE_H - 4 - unterNummer);
   if (song.ccli) {
     d.setFont('helvetica', 'italic');
     d.setFontSize(8);
     d.setTextColor(...MUTED_COLOR);
     d.text(`CCLI-Liednummer ${song.ccli}`, PAGE_W / 2, ccliY, { align: 'center' });
   }
-  // Lizenzhinweis `{footer: …}` (CCLI-Blätter, #1267): SongSelect-Bedingungen 5.7: CCLI-Hinweise nicht entfernen. Klein
-  // unter der Liednummer – auf A4 im unteren Rand, der Inhalt rückt dafür NICHT: Anmerkungen sind in
-  // A4-Lagen gespeichert (#614) und lägen sonst auf jedem CCLI-Blatt daneben. Ohne `{footer}` läuft hier nichts.
-  const hinweis = lizenzHinweis(song.chordpro);
   let fussY = ccliY; // Grundlinie der untersten Fußzeile
-  if (hinweis) {
+  if (hinweisZeilen.length > 0) {
     d.setFont('helvetica', 'normal');
     d.setFontSize(HINWEIS_PT);
     d.setTextColor(...MUTED_COLOR);
-    const zeilen = d.splitTextToSize(hinweis, PAGE_W - 2 * MARGIN) as string[];
-    let hy = song.ccli ? ccliY + HINWEIS_ABSTAND : ccliY;
-    // Ein überlanger Hinweis rückt auf A4 als Ganzes hoch, statt über den Blattrand zu laufen.
-    if (!rolle) hy = Math.min(hy, PAGE_H - 4 - (zeilen.length - 1) * HINWEIS_ZEILE);
-    zeilen.forEach((z, i) => {
+    const hy = song.ccli ? ccliY + HINWEIS_ABSTAND : ccliY;
+    hinweisZeilen.forEach((z, i) => {
       fussY = hy + i * HINWEIS_ZEILE;
       d.text(z, PAGE_W / 2, fussY, { align: 'center' });
     });

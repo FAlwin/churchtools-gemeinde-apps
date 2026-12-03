@@ -581,19 +581,20 @@ describe('generateChordPdf – CCLI-Lizenzhinweis {footer} (#1267)', () => {
     expect(out.find((z) => z.text === HINWEIS)?.y).toBe(297 - 8);
   });
 
-  it('ein überlanger Hinweis bricht um und bleibt auf dem Blatt', () => {
-    const lang = `${HINWEIS} `.repeat(6).trim();
+  it('bricht der Hinweis um, rückt auf A4 der ganze Fußblock hoch – nichts überdeckt sich', () => {
+    const lang = `${HINWEIS} ${HINWEIS} ${HINWEIS}`;
     const { out } = zeilen(mitFuss({}, lang));
     // Alles, was nach der Liednummer geschrieben wird, ist der Hinweis.
-    const fuss = out.slice(out.findIndex((z) => z.text.startsWith('CCLI-Liednummer')) + 1);
-    expect(fuss.length).toBeGreaterThan(1);
-    expect(
-      fuss
-        .map((z) => z.text)
-        .join(' ')
-        .replace(/\s+/g, ' '),
-    ).toBe(lang);
+    const i = out.findIndex((z) => z.text.startsWith('CCLI-Liednummer'));
+    const nr = out[i];
+    const fuss = out.slice(i + 1);
+    expect(fuss).toHaveLength(2);
+    expect(fuss.map((z) => z.text).join(' ')).toBe(lang);
+    // Unter der Nummer mit vollem Abstand, über dem Blattrand – und die Nummer bleibt unter dem Inhalt (≤ 285).
+    expect(fuss[0].y - nr.y).toBeGreaterThanOrEqual(3);
     expect(Math.max(...fuss.map((z) => z.y))).toBeLessThanOrEqual(297 - 4);
+    expect(nr.y).toBeLessThan(297 - 8);
+    expect(nr.y).toBeGreaterThanOrEqual(287);
   });
 
   it('Rolle: direkt unter der Liednummer, und die Rolle reicht über den Hinweis hinaus', () => {

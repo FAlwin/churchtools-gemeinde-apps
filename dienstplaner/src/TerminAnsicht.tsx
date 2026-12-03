@@ -96,6 +96,7 @@ export function TerminAnsicht({
   onTermin,
   onZurueck,
   onGeaendert,
+  onAbgesagt,
   tausch,
   vertretung,
   entwuerfe,
@@ -116,6 +117,12 @@ export function TerminAnsicht({
   onZurueck: () => void;
   /** Infos oder Dateien haben sich geändert – die Termine anderswo (Matrix, Liste) sind damit veraltet. */
   onGeaendert?: () => void;
+  /**
+   * Der Termin ist abgesagt (und ggf. gelöscht, T3b): Der Aufrufer geht zurück, lädt die Termine neu und zeigt die Meldung –
+   * ChurchTools liefert abgesagte Termine nicht mehr in der Liste, dieser Termin gibt es hier danach nicht mehr. Ohne
+   * Anschluss geht es einfach zurück.
+   */
+  onAbgesagt?: (meldung: string) => void;
   /** Dienste tauschen (E7-3) – ohne: kein „Tauschen“. */
   tausch?: Tausch;
   /** Vertretung suchen (E5c-6) – ohne: kein „Vertretung suchen“ neben „Tauschen“. */
@@ -530,6 +537,7 @@ export function TerminAnsicht({
             <TerminBearbeitenFenster
               fuer={`${s.name} · ${datumText(s.tag)}`}
               eventId={s.id}
+              tag={s.tag}
               felder={{
                 titel: s.name,
                 beginn: s.beginn,
@@ -547,6 +555,14 @@ export function TerminAnsicht({
                 if (r.termin) leiseNeuLesen();
                 if (r.infos !== null) setInfosNeu(r.infos);
                 onGeaendert?.();
+              }}
+              onAbgesagt={(meldung) => {
+                setTerminOffen(false);
+                if (onAbgesagt) onAbgesagt(meldung);
+                else {
+                  onGeaendert?.();
+                  onZurueck();
+                }
               }}
               onClose={() => setTerminOffen(false)}
             />

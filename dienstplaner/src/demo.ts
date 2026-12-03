@@ -218,6 +218,33 @@ const NAMEN: Record<number, string> = {
   55: 'David Penner',
 };
 
+/**
+ * Termine, die in der Demo über „Absagen“ (T3b) abgesagt wurden. Wie in ChurchTools (gemessen 02.12.2026) fehlen sie danach in
+ * `GET /events?from&to` (ohne `canceled=true`), `GET /events/{id}` liefert sie weiter mit `isCanceled: true`. (Die Gemeinde-
+ * versammlung 104 ist von Anfang an als abgesagt angelegt und bleibt in der Liste – sie zeigt das Etikett „abgesagt“.)
+ */
+const DEMO_ABSAGEN = new Set<number>();
+
+/**
+ * „Termin absagen“ (T3b) wie gemessen: `POST /events/{id}/cancel` `{ sendMail }` → 204 (die Demo verschickt keine Mail),
+ * `DELETE /events/{id}` → 204 (danach 404; der Kalendereintrag bleibt). `undefined` = nicht meine Anfrage.
+ */
+function absagenDemo(methode: string, pfad: string): Response | undefined {
+  const absage = /^\/api\/events\/(\d+)\/cancel$/.exec(pfad);
+  const loeschen = /^\/api\/events\/(\d+)$/.exec(pfad);
+  if (!(absage && methode === 'POST') && !(loeschen && methode === 'DELETE')) return undefined;
+  const id = Number((absage ?? loeschen)![1]);
+  const t = TERMINE.find((x) => x.id === id);
+  if (!t) return new Response('{}', { status: 404 });
+  if (absage) {
+    Object.assign(t, { isCanceled: true });
+    DEMO_ABSAGEN.add(id);
+  } else {
+    TERMINE.splice(TERMINE.indexOf(t), 1);
+  }
+  return new Response(null, { status: 204 });
+}
+
 /** Abgesagte Plätze, wie sie vorher waren – für `undo` (E7-1). */
 const DEMO_ABGESAGT = new Map<number, (typeof TERMINE)[number]['eventServices'][number]>();
 
@@ -640,7 +667,10 @@ function einTermin(id: number): { data: unknown } | undefined {
 /** Wie ChurchTools: nur Termine ab `from` (Tag) und vor `to` (Tag, ausgeschlossen) – sonst stimmt „Oktober“ nicht. */
 function termineVonBis(von: string | null, bis: string | null) {
   return TERMINE.filter(
-    (t) => (!von || t.startDate.slice(0, 10) >= von) && (!bis || t.startDate.slice(0, 10) < bis),
+    (t) =>
+      !DEMO_ABSAGEN.has(t.id) &&
+      (!von || t.startDate.slice(0, 10) >= von) &&
+      (!bis || t.startDate.slice(0, 10) < bis),
   ).map((t) => ({ ...t, eventFiles: eventFiles(t.id) }));
 }
 
@@ -1481,6 +1511,8 @@ export function demoStarten(fall: string): void {
       return Promise.resolve(new Response('{}', { status: 502 }));
     }
     const werKann = /^\/api\/events\/(\d+)\/services\/\d+\/candidates$/.exec(url.pathname);
+    const absage = absagenDemo(methode, url.pathname);
+    if (absage) return Promise.resolve(absage);
     const eingeteilt = einteilenDemo(
       methode,
       url.pathname,

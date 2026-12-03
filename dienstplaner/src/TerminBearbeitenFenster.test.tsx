@@ -7,6 +7,12 @@ import { KeinSpeicherRecht } from '@ui/ct/verbindung';
 import { TerminBearbeitenFenster } from './TerminBearbeitenFenster';
 import { TERMIN_VERWEIGERT } from './terminAendern';
 
+// Das Absagen-Fenster liest beim Öffnen das Event – hier nur die Zahl, alles Weitere testet `TerminAbsagenFenster.test`.
+vi.mock('./terminAbsagen', async (orig) => ({
+  ...(await orig<typeof import('./terminAbsagen')>()),
+  ladeAbsageStand: vi.fn().mockResolvedValue({ abgesagt: false, empfaenger: 2 }),
+}));
+
 /**
  * Das Fenster „Termin bearbeiten“ (T3a): wer was ändern darf, wann die Rückfrage bei einer Serie kommt und wie die zwei
  * Schritte (Titel/Zeit/Kalender, Infos) einzeln gelten. Der Test-Aufbau räumt nach jedem Test auf (`src/test-setup.ts`).
@@ -41,6 +47,7 @@ function zeige(
     serie?: { erster: boolean } | null;
     aendern?: ReturnType<typeof vi.fn>;
     infosSpeichern?: ReturnType<typeof vi.fn>;
+    onAbgesagt?: (meldung: string) => void;
   } = {},
 ) {
   const aendern = o.aendern ?? vi.fn().mockResolvedValue(undefined);
@@ -59,6 +66,7 @@ function zeige(
     <TerminBearbeitenFenster
       fuer="Gottesdienst · So, 14.02.2027"
       eventId={12}
+      tag="2027-02-14"
       felder={FELDER}
       eintrag={200}
       kalenderName="Gottesdienste"
@@ -67,6 +75,7 @@ function zeige(
       infos={o.infos ?? ''}
       zeitzone="Europe/Berlin"
       onGespeichert={onGespeichert}
+      onAbgesagt={o.onAbgesagt}
       onClose={onClose}
       ladeKalender={() => Promise.resolve(KALENDER)}
       pruefen={pruefen as never}
@@ -288,5 +297,41 @@ describe('Fehler und Teilerfolg', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Meine speichern' }));
     await waitFor(() => expect(t.onClose).toHaveBeenCalled());
     expect(infosSpeichern).toHaveBeenLastCalledWith(12, 'meine', 'alt', true);
+  });
+
+  describe('Absagen … (T3b)', () => {
+    const absagenKnopf = () => screen.queryByRole('button', { name: 'Absagen …' });
+
+    it('roter Textknopf links unten für alle, die den Termin ändern dürfen (dieselbe Regel wie die Infos)', () => {
+      zeige({ onAbgesagt: vi.fn() });
+      expect(absagenKnopf()?.className).toContain('loeschen');
+    });
+
+    it('wer nur den Kalender bearbeiten darf, aber den Termin nicht ändern: kein Knopf (403 bei ChurchTools)', () => {
+      const nurKalender = terminRechte({
+        aenderbar: false,
+        kalenderRecht: [2],
+        kalender: 2,
+        hatEintrag: true,
+      });
+      zeige({ rechte: nurKalender, onAbgesagt: vi.fn() });
+      expect(absagenKnopf()).toBeNull();
+    });
+
+    it('ohne Anschluss (onAbgesagt) kein Knopf', () => {
+      zeige();
+      expect(absagenKnopf()).toBeNull();
+    });
+
+    it('öffnet das Fenster darüber; „Abbrechen“ führt zurück, Eingegebenes bleibt', async () => {
+      const t = zeige({ onAbgesagt: vi.fn() });
+      fireEvent.change(titel(), { target: { value: 'Neuer Titel' } });
+      fireEvent.click(absagenKnopf()!);
+      await screen.findByText('Termin am 14.02. absagen');
+      fireEvent.click(screen.getAllByRole('button', { name: 'Abbrechen' }).at(-1)!);
+      await waitFor(() => expect(screen.queryByText('Termin am 14.02. absagen')).toBeNull());
+      expect(titel().value).toBe('Neuer Titel');
+      expect(t.onClose).not.toHaveBeenCalled();
+    });
   });
 });

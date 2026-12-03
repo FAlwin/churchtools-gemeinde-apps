@@ -20,6 +20,7 @@ import {
   type TerminRechte,
 } from '@shared/dienstplan/terminAendern';
 import { SerieFrage } from './SerieFrage';
+import { TerminAbsagenFenster } from './TerminAbsagenFenster';
 import { terminAendern, terminVorschau, type Vorschau } from './terminAendern';
 import styles from './TerminBearbeitenFenster.module.scss';
 
@@ -45,6 +46,7 @@ export interface Gespeichert {
 export function TerminBearbeitenFenster({
   fuer,
   eventId,
+  tag,
   felder,
   eintrag,
   kalenderName,
@@ -53,6 +55,7 @@ export function TerminBearbeitenFenster({
   infos,
   zeitzone,
   onGespeichert,
+  onAbgesagt,
   onClose,
   ladeKalender = ladeSchreibKalender,
   pruefen = terminVorschau,
@@ -62,6 +65,8 @@ export function TerminBearbeitenFenster({
   /** „Gottesdienst · So, 08.11.2026“ – steht über den Feldern. */
   fuer: string;
   eventId: number;
+  /** Der Tag des Termins (`JJJJ-MM-TT`, Ortszeit) – für das Fenster „Termin absagen“. */
+  tag: string;
   /** Titel, Zeit und Kalender, wie die Termin-Ansicht sie zuletzt kennt. */
   felder: TerminFelder;
   /** Der Kalendereintrag – `null`, wenn der Termin keinen hat. */
@@ -74,6 +79,11 @@ export function TerminBearbeitenFenster({
   infos: string;
   zeitzone: string;
   onGespeichert: (r: Gespeichert) => void;
+  /**
+   * Der Termin ist abgesagt (und ggf. gelöscht, T3b) – mit der Meldung dafür. Ohne diesen Anschluss gibt es kein „Absagen …“.
+   * Wer absagen darf, entscheidet `rechte.infos` – dieselbe Regel wie für die Infos (gemessen 02.12.2026).
+   */
+  onAbgesagt?: (meldung: string) => void;
   onClose: () => void;
   /** Nur für Tests. */
   ladeKalender?: typeof ladeSchreibKalender;
@@ -92,6 +102,8 @@ export function TerminBearbeitenFenster({
   const [fehler, setFehler] = useState<string | null>(null);
   const [konflikt, setKonflikt] = useState<string | null>(null);
   const [frage, setFrage] = useState<Vorschau | null>(null);
+  // „Absagen …“ (T3b): das Fenster liegt über diesem – „Abbrechen“ dort führt hierher zurück, nichts Eingegebenes geht verloren.
+  const [absageOffen, setAbsageOffen] = useState(false);
 
   // Die Kalender zum Wählen – nur, wenn man sie ändern darf. Scheitert das Laden, bleibt der aktuelle Kalender stehen.
   useEffect(() => {
@@ -204,127 +216,146 @@ export function TerminBearbeitenFenster({
 
   const geaendert = terminGeaendert || infosGeaendert;
   return (
-    <Sheet
-      title="Termin bearbeiten"
-      onClose={onClose}
-      mittel
-      beschaeftigt={laeuft}
-      // Ein Tipp daneben soll nichts verwerfen.
-      onHintergrund={geaendert ? () => {} : undefined}
-      knoepfe={
-        konflikt !== null ? (
-          <>
-            <FensterKnopf art="zweit" disabled={laeuft} onClick={uebernehmen}>
-              Ihre übernehmen
+    <>
+      <Sheet
+        title="Termin bearbeiten"
+        onClose={onClose}
+        mittel
+        beschaeftigt={laeuft || absageOffen}
+        // Roter Text links unten (E6-O O3): ein Weg, der nichts speichert, sondern etwas anderes tut.
+        links={
+          rechte.infos && onAbgesagt ? (
+            <FensterKnopf art="loeschen" disabled={laeuft} onClick={() => setAbsageOffen(true)}>
+              Absagen …
             </FensterKnopf>
-            <FensterKnopf disabled={laeuft} onClick={() => void speichern(undefined, true)}>
-              Meine speichern
+          ) : undefined
+        }
+        // Ein Tipp daneben soll nichts verwerfen.
+        onHintergrund={geaendert ? () => {} : undefined}
+        knoepfe={
+          konflikt !== null ? (
+            <>
+              <FensterKnopf art="zweit" disabled={laeuft} onClick={uebernehmen}>
+                Ihre übernehmen
+              </FensterKnopf>
+              <FensterKnopf disabled={laeuft} onClick={() => void speichern(undefined, true)}>
+                Meine speichern
+              </FensterKnopf>
+            </>
+          ) : (
+            <FensterKnopf disabled={!kannSpeichern} onClick={() => void speichern()}>
+              {laeuft ? 'Speichert …' : 'Speichern'}
             </FensterKnopf>
-          </>
-        ) : (
-          <FensterKnopf disabled={!kannSpeichern} onClick={() => void speichern()}>
-            {laeuft ? 'Speichert …' : 'Speichern'}
-          </FensterKnopf>
-        )
-      }
-    >
-      <p className={styles.fuer}>{fuer}</p>
-      {!rechte.felder && (
-        <p className={styles.sperre}>
-          <Icon name="lock" size={14} />
-          <span>{graueFelderSatz(eintrag !== null, kalenderName)}</span>
-        </p>
-      )}
-      <label className={styles.feld}>
-        <span>Titel</span>
-        <input
-          className={styles.eingabe}
-          value={w.titel}
-          disabled={!rechte.felder || laeuft}
-          autoFocus={rechte.felder}
-          onChange={(ev) => setze({ titel: ev.target.value })}
-        />
-      </label>
-      <label className={styles.feld}>
-        <span>Datum</span>
-        <input
-          type="date"
-          className={styles.eingabe}
-          value={w.tag}
-          disabled={!rechte.felder || laeuft}
-          onChange={(ev) => setze({ tag: ev.target.value })}
-        />
-      </label>
-      <div className={styles.zeit}>
-        <label className={styles.feld}>
-          <span>Beginn</span>
-          <input
-            type="time"
-            className={styles.eingabe}
-            value={w.von}
-            disabled={!rechte.felder || laeuft}
-            onChange={(ev) => setze({ von: ev.target.value })}
-          />
-        </label>
-        <label className={styles.feld}>
-          <span>Ende</span>
-          <input
-            type="time"
-            className={styles.eingabe}
-            value={w.bis}
-            disabled={!rechte.felder || laeuft}
-            onChange={(ev) => setze({ bis: ev.target.value })}
-          />
-        </label>
-      </div>
-      <label className={styles.feld}>
-        <span>Kalender</span>
-        <select
-          className={`${styles.eingabe} ${styles.auswahl}`}
-          value={w.kalender}
-          disabled={!rechte.felder || laeuft}
-          onChange={(ev) => setze({ kalender: Number(ev.target.value) })}
-        >
-          {auswahl.map((k) => (
-            <option key={k.id} value={k.id}>
-              {k.name}
-            </option>
-          ))}
-        </select>
-        {kalenderFehler && (
-          <small className={styles.hinweis}>
-            Die anderen Kalender ließen sich nicht laden – bitte das Fenster neu öffnen.
-          </small>
+          )
+        }
+      >
+        <p className={styles.fuer}>{fuer}</p>
+        {!rechte.felder && (
+          <p className={styles.sperre}>
+            <Icon name="lock" size={14} />
+            <span>{graueFelderSatz(eintrag !== null, kalenderName)}</span>
+          </p>
         )}
-      </label>
-      <label className={styles.feld}>
-        <span>Weitere Infos</span>
-        <textarea
-          className={`${styles.eingabe} ${styles.textarea}`}
-          value={infosText}
-          rows={5}
-          disabled={!rechte.infos || laeuft}
-          onChange={(ev) => setInfosText(ev.target.value)}
-        />
-      </label>
-      {rechte.infos && (
-        <p className={`${styles.zaehler}${zuLang ? ` ${styles.zuLang}` : ''}`} aria-live="polite">
-          {infosText.length} / {INFOS_MAX}
-          {zuLang && ' – zu lang, ChurchTools nimmt höchstens 4000 Zeichen'}
-        </p>
-      )}
-      {konflikt !== null && (
-        <div className={styles.konflikt} role="alert">
-          <b>Die Infos wurden eben woanders geändert.</b> In ChurchTools steht jetzt:
-          <p>{konflikt || '(keine Infos)'}</p>
+        <label className={styles.feld}>
+          <span>Titel</span>
+          <input
+            className={styles.eingabe}
+            value={w.titel}
+            disabled={!rechte.felder || laeuft}
+            autoFocus={rechte.felder}
+            onChange={(ev) => setze({ titel: ev.target.value })}
+          />
+        </label>
+        <label className={styles.feld}>
+          <span>Datum</span>
+          <input
+            type="date"
+            className={styles.eingabe}
+            value={w.tag}
+            disabled={!rechte.felder || laeuft}
+            onChange={(ev) => setze({ tag: ev.target.value })}
+          />
+        </label>
+        <div className={styles.zeit}>
+          <label className={styles.feld}>
+            <span>Beginn</span>
+            <input
+              type="time"
+              className={styles.eingabe}
+              value={w.von}
+              disabled={!rechte.felder || laeuft}
+              onChange={(ev) => setze({ von: ev.target.value })}
+            />
+          </label>
+          <label className={styles.feld}>
+            <span>Ende</span>
+            <input
+              type="time"
+              className={styles.eingabe}
+              value={w.bis}
+              disabled={!rechte.felder || laeuft}
+              onChange={(ev) => setze({ bis: ev.target.value })}
+            />
+          </label>
         </div>
+        <label className={styles.feld}>
+          <span>Kalender</span>
+          <select
+            className={`${styles.eingabe} ${styles.auswahl}`}
+            value={w.kalender}
+            disabled={!rechte.felder || laeuft}
+            onChange={(ev) => setze({ kalender: Number(ev.target.value) })}
+          >
+            {auswahl.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+          </select>
+          {kalenderFehler && (
+            <small className={styles.hinweis}>
+              Die anderen Kalender ließen sich nicht laden – bitte das Fenster neu öffnen.
+            </small>
+          )}
+        </label>
+        <label className={styles.feld}>
+          <span>Weitere Infos</span>
+          <textarea
+            className={`${styles.eingabe} ${styles.textarea}`}
+            value={infosText}
+            rows={5}
+            disabled={!rechte.infos || laeuft}
+            onChange={(ev) => setInfosText(ev.target.value)}
+          />
+        </label>
+        {rechte.infos && (
+          <p className={`${styles.zaehler}${zuLang ? ` ${styles.zuLang}` : ''}`} aria-live="polite">
+            {infosText.length} / {INFOS_MAX}
+            {zuLang && ' – zu lang, ChurchTools nimmt höchstens 4000 Zeichen'}
+          </p>
+        )}
+        {konflikt !== null && (
+          <div className={styles.konflikt} role="alert">
+            <b>Die Infos wurden eben woanders geändert.</b> In ChurchTools steht jetzt:
+            <p>{konflikt || '(keine Infos)'}</p>
+          </div>
+        )}
+        {eingabeFehler && geaendert && <p className={styles.hinweis}>{eingabeFehler}</p>}
+        {fehler && (
+          <p className={styles.fehler} role="alert">
+            {fehler}
+          </p>
+        )}
+      </Sheet>
+      {absageOffen && onAbgesagt && (
+        <TerminAbsagenFenster
+          eventId={eventId}
+          titel={gesehen.titel}
+          tag={tag}
+          onFertig={onAbgesagt}
+          onClose={() => setAbsageOffen(false)}
+        />
       )}
-      {eingabeFehler && geaendert && <p className={styles.hinweis}>{eingabeFehler}</p>}
-      {fehler && (
-        <p className={styles.fehler} role="alert">
-          {fehler}
-        </p>
-      )}
-    </Sheet>
+    </>
   );
 }

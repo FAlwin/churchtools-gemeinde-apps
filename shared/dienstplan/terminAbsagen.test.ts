@@ -69,10 +69,10 @@ describe('Sätze', () => {
   it('Mail an mehrere, an eine Person', () => {
     expect(
       absageMailSatz({ ...q, stand: { abgesagt: false, empfaenger: 3 }, informieren: true }),
-    ).toBe('3 Eingeteilte bekommen die Mail „Absage von Gottesdienst am 14.02.2027“.');
+    ).toBe('3 eingeteilte Personen bekommen die Mail „Absage von Gottesdienst am 14.02.2027“.');
     expect(
       absageMailSatz({ ...q, stand: { abgesagt: false, empfaenger: 1 }, informieren: true }),
-    ).toBe('1 Eingeteilte bekommt die Mail „Absage von Gottesdienst am 14.02.2027“.');
+    ).toBe('Eine eingeteilte Person bekommt die Mail „Absage von Gottesdienst am 14.02.2027“.');
   });
   it('ohne Haken, ohne Eingeteilte, schon abgesagt', () => {
     expect(

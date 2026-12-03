@@ -45,7 +45,7 @@ describe('TerminAbsagenFenster', () => {
     zeige();
     expect(screen.getByText('Termin am 14.02. absagen')).toBeTruthy();
     await screen.findByText(
-      '3 Eingeteilte bekommen die Mail „Absage von Gottesdienst am 14.02.2027“.',
+      '3 eingeteilte Personen bekommen die Mail „Absage von Gottesdienst am 14.02.2027“.',
     );
     expect(informieren().checked).toBe(true);
     expect(loeschenHaken().checked).toBe(false);
@@ -56,13 +56,13 @@ describe('TerminAbsagenFenster', () => {
   it('bis die Zahl da ist, ist „Absagen“ gesperrt', async () => {
     zeige();
     expect((knopf('Absagen') as HTMLButtonElement).disabled).toBe(true);
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     expect((knopf('Absagen') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('ohne Haken: „Es geht keine Mail raus.“ und sendMail false', async () => {
     const { absagen, onFertig } = zeige();
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(informieren());
     expect(screen.getByText('Es geht keine Mail raus.')).toBeTruthy();
     fireEvent.click(knopf('Absagen'));
@@ -86,7 +86,7 @@ describe('TerminAbsagenFenster', () => {
 
   it('absagen: sendMail true, Meldung mit Zahl der Mails', async () => {
     const { absagen, loeschen, onFertig } = zeige();
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(knopf('Absagen'));
     await waitFor(() =>
       expect(onFertig).toHaveBeenCalledWith('Termin am 14.02. abgesagt – 3 Mails verschickt'),
@@ -106,7 +106,7 @@ describe('TerminAbsagenFenster', () => {
       return Promise.resolve();
     });
     const { onFertig } = zeige({ absagen, loeschen });
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(loeschenHaken());
     fireEvent.click(knopf('Absagen und löschen'));
     await waitFor(() =>
@@ -119,7 +119,7 @@ describe('TerminAbsagenFenster', () => {
 
   it('war es schon abgesagt (mailGesendet false): Meldung ohne Mails', async () => {
     const { onFertig } = zeige({ absagen: vi.fn().mockResolvedValue({ mailGesendet: false }) });
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(knopf('Absagen'));
     await waitFor(() => expect(onFertig).toHaveBeenCalledWith('Termin am 14.02. abgesagt'));
   });
@@ -128,7 +128,7 @@ describe('TerminAbsagenFenster', () => {
     const { onFertig } = zeige({
       absagen: vi.fn().mockRejectedValue(new KeinSpeicherRecht(ABSAGE_VERWEIGERT)),
     });
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(knopf('Absagen'));
     await screen.findByText('ChurchTools erlaubt dir nicht, diesen Termin abzusagen.');
     expect(onFertig).not.toHaveBeenCalled();
@@ -140,7 +140,7 @@ describe('TerminAbsagenFenster', () => {
       .mockRejectedValueOnce(new ApiError(502, 'Bad Gateway'))
       .mockResolvedValueOnce({ mailGesendet: true });
     const { onFertig } = zeige({ absagen });
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(knopf('Absagen'));
     await screen.findByText(
       'ChurchTools antwortet gerade nicht. Bitte versuch es gleich noch einmal.',
@@ -154,7 +154,7 @@ describe('TerminAbsagenFenster', () => {
     const { onFertig } = zeige({
       absagen: vi.fn().mockRejectedValue(new NichtUebernommen('die Absage')),
     });
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(knopf('Absagen'));
     await screen.findByText(
       'ChurchTools hat die Absage nicht übernommen. Bitte noch einmal versuchen.',
@@ -169,7 +169,7 @@ describe('TerminAbsagenFenster', () => {
       .mockRejectedValueOnce(new ApiError(502, 'Bad Gateway'))
       .mockResolvedValueOnce(undefined);
     const { onFertig } = zeige({ absagen, loeschen });
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(loeschenHaken());
     fireEvent.click(knopf('Absagen und löschen'));
     await screen.findByText(/Der Termin ist abgesagt – das Löschen nicht geklappt\./);
@@ -194,7 +194,7 @@ describe('TerminAbsagenFenster', () => {
 
   it('Abbrechen schließt, ohne etwas zu schreiben', async () => {
     const { absagen, onClose } = zeige();
-    await screen.findByText(/Eingeteilte bekommen/);
+    await screen.findByText(/eingeteilte Personen bekommen/);
     fireEvent.click(knopf('Abbrechen'));
     expect(onClose).toHaveBeenCalled();
     expect(absagen).not.toHaveBeenCalled();

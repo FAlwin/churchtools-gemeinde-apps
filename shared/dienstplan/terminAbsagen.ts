@@ -62,7 +62,7 @@ export function absageMailSatz(q: {
   if (q.stand.empfaenger === 0) return 'Niemand ist eingeteilt – es geht keine Mail raus.';
   if (!q.informieren) return 'Es geht keine Mail raus.';
   const n = q.stand.empfaenger;
-  return `${n === 1 ? '1 Eingeteilte bekommt' : `${n} Eingeteilte bekommen`} die Mail „Absage von ${q.titel} am ${tagPunkt(q.tag)}“.`;
+  return `${n === 1 ? 'Eine eingeteilte Person bekommt' : `${n} eingeteilte Personen bekommen`} die Mail „Absage von ${q.titel} am ${tagPunkt(q.tag)}“.`;
 }
 
 /** Der Satz unter „Event endgültig löschen“. */

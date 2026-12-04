@@ -150,11 +150,19 @@ const CCLI: SetlistSong[] = [
     `{title: Nur Liedtext}
 {footer: For use solely with the SongSelect Terms of Use. All rights reserved. www.ccli.com Beispielhinweis.}
 {comment: Verse 1}
-Erste Zeile eins
-Erste Zeile zwei
+Erste Zeile eins, ein wenig länger
+Erste Zeile zwei, damit man etwas sieht
+Erste Zeile drei
+Erste Zeile vier, die letzte im Vers
 {comment: Chorus 1}
-Refrain eins
-Refrain zwei`,
+Refrain eins, so wie man ihn singt
+Refrain zwei
+Refrain drei, noch eine Zeile
+{comment: Verse 2}
+Zweite Zeile eins
+Zweite Zeile zwei, ebenfalls ausgedacht
+Zweite Zeile drei
+Zweite Zeile vier`,
   ),
 ];
 

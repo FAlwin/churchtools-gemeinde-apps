@@ -265,7 +265,7 @@ export const SETLIST_EDIT_STEPS: CoachStep[] = [
   {
     selector: '[data-tour="edit-lock"]',
     title: 'Mehr: Abschließen, Vorlage, Neu aufsetzen',
-    body: 'Im Menü „Mehr“ (drei Punkte) liegt das Seltene. „Ablauf abschließen“ sperrt ihn in ChurchTools – dann kann ihn niemand mehr versehentlich ändern; zum Ändern öffnest du ihn dort wieder. „Als Vorlage …“ speichert den Ablauf als Ablaufvorlage (nur, wenn du Vorlagen bearbeiten darfst), „Neu aufsetzen …“ ersetzt ihn durch eine Vorlage oder einen früheren Termin.',
+    body: 'Im Menü „Mehr“ (drei Punkte) liegt das Seltene. „Ablauf abschließen …“ sperrt ihn in ChurchTools – dann kann ihn niemand mehr versehentlich ändern; das geht auch ohne „Bearbeiten“ im Menü „Mehr“ der Ansicht, und zum Ändern tippst du oben auf „Öffnen“. „Als Vorlage …“ speichert den Ablauf als Ablaufvorlage (nur, wenn du Vorlagen bearbeiten darfst), „Neu aufsetzen …“ ersetzt ihn durch eine Vorlage oder einen früheren Termin.',
   },
 ];
 

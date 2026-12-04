@@ -8,6 +8,7 @@ import { leisesFeldKlasse } from './leisesFeld.testutil';
 import { mehrEintrag, mehrEintragOder, oeffneMehr } from './mehrMenue.testutil';
 import { fensterKnoepfe } from '@ui/fenster/fenster.testutil';
 import { TerminAnsicht } from './TerminAnsicht';
+import { GESPERRT } from './ablaufAktionen';
 import { TERMIN_VERWEIGERT } from './ladeTermine';
 import { einteilungSchluessel } from '@shared/dienstplan/tausch';
 import { tauschAttrappe } from './tausch.testutil';
@@ -365,8 +366,11 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
       serie?: string | null;
       /** Weitere Termine, die sich den Ablauf teilen – wie ChurchTools als Schlüssel in `startTimes` (`verbundeneTermine`). */
       verbunden?: number[];
+      /** `lock`/`unlock` scheitert mit 500 (Meldung „… fehlgeschlagen (500).“). */
+      sperreScheitert?: boolean;
     } = {},
   ) {
+    let gesperrt = o.gesperrt ?? false;
     let items = ABLAUF.items.map((i, n) => ({ ...i, position: n }));
     let serie = o.serie ?? null;
     /** Die Rümpfe aller `PUT …/agenda` (Ablauf selbst, nicht seine Punkte). */
@@ -381,7 +385,14 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
       if (url.pathname.endsWith('/csrftoken')) return Promise.resolve(json(200, { data: 'tok' }));
       if (methode !== 'GET') {
         schreiben.push(`${methode} ${url.pathname}`);
-        if (o.gesperrt) return Promise.resolve(json(403, { message: 'Forbidden' }));
+        // Abschließen/Öffnen – wie gemessen `POST …/agenda/lock|unlock` (204), danach `isLocked`.
+        const sperre = /\/agenda\/(lock|unlock)$/.exec(url.pathname);
+        if (sperre) {
+          if (o.sperreScheitert) return Promise.resolve(json(500, {}));
+          gesperrt = sperre[1] === 'lock';
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        if (gesperrt) return Promise.resolve(json(403, { message: 'Forbidden' }));
         if (methode === 'PUT' && url.pathname.endsWith('/agenda')) {
           const rumpf = JSON.parse(String(init?.body)) as { series?: string | null };
           ablaufRuempfe.push(rumpf);
@@ -424,7 +435,7 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
         const antwort = json(200, {
           data: {
             calendarId: 2,
-            isLocked: o.gesperrt ?? false,
+            isLocked: gesperrt,
             series: serie,
             items: mitAuge,
           },
@@ -446,6 +457,8 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
       ablaufRuempfe,
       lesen: () => lesen,
       weiter: () => weiter(),
+      /** Ein anderer schließt den Ablauf in ChurchTools ab. */
+      fremdSperren: () => (gesperrt = true),
       /** Ein anderer löscht in ChurchTools einen Punkt. */
       fremdWeg: (id: number) => (items = items.filter((i) => i.id !== id)),
       fremdTitel: (id: number, title: string) =>
@@ -522,13 +535,20 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
   });
 
   it('abgeschlossener Ablauf: Punkt antippen zeigt den Hinweis, kein Punkt-Fenster, nichts geschrieben', async () => {
-    const ct = ctMitAblauf({ gesperrt: true });
+    // Abgeschlossen ist der Ablauf nur noch zu erreichen, wenn ihn jemand während des Bearbeitens sperrt: Das Löschen
+    // scheitert, der Ablauf wird neu gelesen – danach kommt der Hinweis.
+    const ct = ctMitAblauf();
     zeige({ start: darfKalender([2]) });
-    fireEvent.click(await screen.findByRole('button', { name: 'Ablauf bearbeiten' }));
+    await screen.findByText('Soundcheck');
+    ct.fremdSperren();
+    await ersterWeg();
+    await screen.findByRole('img', { name: 'In ChurchTools abgeschlossen' });
+    const davor = ct.schreiben.length;
     ersterPunkt();
-    expect(await screen.findByText(/Dieser Ablauf ist in ChurchTools abgeschlossen/)).toBeTruthy();
+    // Der Hinweis aus `ablaufAktionen` (die Fehlerzeile vom Löschen steht daneben und klingt ähnlich).
+    expect(await screen.findByText(GESPERRT)).toBeTruthy();
     expect(screen.queryByPlaceholderText('Titel')).toBeNull();
-    expect(ct.schreiben).toEqual([]);
+    expect(ct.schreiben).toHaveLength(davor); // der Tipp schreibt nichts
   });
 
   it('Punkt inzwischen woanders gelöscht (404 beim Ändern): Meldung, und der Ablauf wird frisch gelesen', async () => {
@@ -610,7 +630,8 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
     const ct = ctMitAblauf({ gesperrt: true, serie: 'Die Psalmen' });
     zeige({ start: darfKalender([2]) });
     expect(await screen.findByRole('img', { name: 'In ChurchTools abgeschlossen' })).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: 'Ablauf bearbeiten' }));
+    // „Bearbeiten“ entfällt: Es ginge ohnehin nicht, an seiner Stelle steht „Öffnen“.
+    expect(screen.queryByRole('button', { name: 'Ablauf bearbeiten' })).toBeNull();
     expect(await screen.findByText('Die Psalmen')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Predigtserie/ })).toBeNull();
     expect(ct.schreiben).toEqual([]);
@@ -703,6 +724,99 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
   });
 
   /**
+   * **Ablauf abschließen und öffnen ohne „Bearbeiten“** (Alwin, 04.12.2026, Entwurf `entwurf/ablauf-abschliessen.html`) –
+   * mit dem echten Schreibweg (`ablaufAbschliessen` → `browserSchreiber`). Der Wortlaut und die Rückfrage stehen im
+   * gemeinsamen Baustein `ui/ablauf/useAblaufAbschluss` (Test dort); hier zählt die Verdrahtung im Dienstplaner.
+   */
+  describe('Ablauf abschließen und öffnen (04.12.2026)', () => {
+    it('offen, mit Recht: letzter Punkt im „⋯“ der Ansicht; erst die Rückfrage, dann `lock` – danach Schloss und „Öffnen“', async () => {
+      const ct = ctMitAblauf();
+      zeige({ start: darfKalender([2]) });
+      await screen.findByText('Soundcheck');
+      oeffneMehr();
+      const punkte = within(screen.getByRole('menu', { name: 'Mehr' }))
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent);
+      expect(punkte[punkte.length - 1]).toBe('Ablauf abschließen …');
+      mehrEintrag('Ablauf abschließen …');
+      expect(ct.schreiben).toEqual([]); // erst die Rückfrage
+      fireEvent.click(screen.getByRole('button', { name: 'Abschließen' }));
+      await waitFor(() => expect(ct.schreiben).toContain('POST /api/events/7/agenda/lock'));
+      // Neu gelesen: Schloss da, „Bearbeiten“ weg, „Öffnen“ an seiner Stelle.
+      expect(await screen.findByRole('img', { name: 'In ChurchTools abgeschlossen' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Ablauf bearbeiten' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Ablauf öffnen' })).toBeTruthy();
+      expect(mehrEintragOder('Ablauf abschließen …')).toBeNull();
+    });
+
+    it('abgeschlossen: „Öffnen“ öffnet ohne Rückfrage (`unlock`), danach wieder „Bearbeiten“ und kein Schloss', async () => {
+      const ct = ctMitAblauf({ gesperrt: true });
+      zeige({ start: darfKalender([2]) });
+      fireEvent.click(await screen.findByRole('button', { name: 'Ablauf öffnen' }));
+      await waitFor(() => expect(ct.schreiben).toEqual(['POST /api/events/7/agenda/unlock']));
+      expect(await screen.findByRole('button', { name: 'Ablauf bearbeiten' })).toBeTruthy();
+      expect(screen.queryByRole('img', { name: 'In ChurchTools abgeschlossen' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Ablauf öffnen' })).toBeNull();
+    });
+
+    it('ohne Recht: nur das Schloss – kein Punkt, kein „Öffnen“', async () => {
+      ctMitAblauf({ gesperrt: true });
+      zeige({ start: darfKalender([3]) });
+      expect(await screen.findByRole('img', { name: 'In ChurchTools abgeschlossen' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Ablauf öffnen' })).toBeNull();
+      expect(mehrEintragOder('Ablauf abschließen …')).toBeNull();
+      cleanup();
+      vi.restoreAllMocks();
+
+      ctMitAblauf();
+      zeige({ start: darfKalender([3]) });
+      await screen.findByText('Soundcheck');
+      expect(mehrEintragOder('Ablauf abschließen …')).toBeNull();
+    });
+
+    it('im Bearbeiten bleibt der Punkt (letzter), und „Fertig“ steht neben „Öffnen“, wenn inzwischen gesperrt', async () => {
+      const ct = ctMitAblauf();
+      zeige({ start: darfKalender([2]) });
+      fireEvent.click(await screen.findByRole('button', { name: 'Ablauf bearbeiten' }));
+      const punkte = within(oeffneMehr())
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent);
+      expect(punkte[punkte.length - 1]).toBe('Ablauf abschließen …');
+      fireEvent.keyDown(document, { key: 'Escape' });
+      // Jemand sperrt währenddessen: Das Löschen scheitert, der Ablauf wird neu gelesen – „Öffnen“ erscheint, „Fertig“ bleibt.
+      ct.fremdSperren();
+      ersterPunkt();
+      fireEvent.click(await screen.findByRole('button', { name: /Eintrag löschen/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Löschen$/ }));
+      expect(await screen.findByRole('button', { name: 'Ablauf öffnen' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Fertig' })).toBeTruthy();
+      expect(mehrEintragOder('Ablauf abschließen …')).toBeNull();
+    });
+
+    it('scheitert das Öffnen: die Meldung steht in einem Fenster, nichts bleibt hängen', async () => {
+      const ct = ctMitAblauf({ gesperrt: true, sperreScheitert: true });
+      zeige({ start: darfKalender([2]) });
+      fireEvent.click(await screen.findByRole('button', { name: 'Ablauf öffnen' }));
+      expect(await screen.findByText('Ablauf öffnen fehlgeschlagen (500).')).toBeTruthy();
+      expect(ct.schreiben).toEqual(['POST /api/events/7/agenda/unlock']);
+      fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+      expect(screen.queryByText('Ablauf öffnen fehlgeschlagen (500).')).toBeNull();
+      // Immer noch abgeschlossen – das Schloss und „Öffnen“ stehen weiter da.
+      expect(screen.getByRole('button', { name: 'Ablauf öffnen' })).toBeTruthy();
+    });
+
+    it('scheitert das Abschließen: Meldung, der Ablauf bleibt offen', async () => {
+      ctMitAblauf({ sperreScheitert: true });
+      zeige({ start: darfKalender([2]) });
+      await screen.findByText('Soundcheck');
+      mehrEintrag('Ablauf abschließen …');
+      fireEvent.click(screen.getByRole('button', { name: 'Abschließen' }));
+      expect(await screen.findByText('Ablauf abschließen fehlgeschlagen (500).')).toBeTruthy();
+      expect(screen.queryByRole('img', { name: 'In ChurchTools abgeschlossen' })).toBeNull();
+    });
+  });
+
+  /**
    * **Der Ablauf wie in der Musik-App (Ruhige Bedienung B8, Alwin 20.11.2026):** Tipp auf den Punkt → Einzelansicht,
    * kein Stift an der Zeile, der Kopf in Stufen („Bearbeiten“ + „⋯“, im Bearbeiten „+ Eintrag hinzufügen“, „⋯“ und
    * „Fertig“). Dieselben Bausteine (`ui/ablauf`) – hier nur die Verdrahtung im Dienstplaner.
@@ -763,7 +877,7 @@ describe('TerminAnsicht – Bearbeiten (E6-3a)', () => {
         within(oeffneMehr())
           .getAllByRole('menuitem')
           .map((m) => m.textContent),
-      ).toEqual(['Spalten wählen', 'Ablauf zeigen']);
+      ).toEqual(['Spalten wählen', 'Ablauf zeigen', 'Ablauf abschließen …']);
       fireEvent.click(screen.getByRole('button', { name: 'Ablauf bearbeiten' }));
       // Im Bearbeiten: grünes „+“, „⋯“ (Als Vorlage …/Neu aufsetzen …), blaues „Fertig“ – und es steht nichts dazwischen.
       expect(knoepfe(ablaufKarte()).slice(0, 3)).toEqual(['Eintrag hinzufügen', 'Mehr', 'Fertig']);
@@ -1112,7 +1226,7 @@ describe('TerminAnsicht – Als Vorlage … (E10-V5)', () => {
     const namen = within(oeffneMehr())
       .getAllByRole('menuitem')
       .map((b) => b.textContent?.trim());
-    expect(namen).toEqual(['Als Vorlage …', 'Neu aufsetzen …']);
+    expect(namen).toEqual(['Als Vorlage …', 'Neu aufsetzen …', 'Ablauf abschließen …']);
     mehrEintrag(/Als Vorlage/);
     expect(
       await screen.findByText(/Ablauf von: Gottesdienst · So, 18.10.2026 · 3 Punkte/),

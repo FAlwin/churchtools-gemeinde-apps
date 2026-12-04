@@ -15,7 +15,6 @@ import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import { CenterMessage } from '@ui/bedienung/CenterMessage';
-import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { AgendaFullView } from '../components/AgendaFullView';
 import { LiedVerknuepfen } from '@ui/lied/LiedVerknuepfen';
 import { AblaufNeuAufsetzen } from '../components/AblaufAnlegenFenster';
@@ -31,6 +30,7 @@ import {
 } from '@ui/ablauf/useAblaufBearbeiten';
 import { ApiError } from '../services/api';
 import { useAblaufAbschliessen } from '../hooks/useServices';
+import { useAblaufAbschluss } from '@ui/ablauf/useAblaufAbschluss';
 import { Coachmarks } from '../components/Coachmarks';
 import {
   SETLIST_STEPS,
@@ -58,7 +58,7 @@ import { terminZeile } from '../utils/terminZeile';
 
 /** Der Hinweis, wenn man einen abgeschlossenen Ablauf ändern will (Alwin, 13.10.2026). */
 const GESPERRT =
-  'Dieser Ablauf ist in ChurchTools abgeschlossen. Zum Ändern oben rechts das Schloss antippen.';
+  'Dieser Ablauf ist in ChurchTools abgeschlossen. Zum Ändern oben „Öffnen“ antippen.';
 
 /**
  * Eine Zeile der Musik-App fürs Termin-Blatt (E8-1b) – dieselbe Zeile wie in der Ansicht, nur der Name des Arrangements
@@ -143,8 +143,7 @@ export function Setlist({
    * Hinweis `GESPERRT` (Alwin, 13.10.2026: „nur der Knopf"; vorher ein großer Kasten über dem Ablauf).
    */
   const abgeschlossen = service.ablaufAbgeschlossen === true;
-  const abschluss = useAblaufAbschliessen(service.id);
-  const [abschliessenFrage, setAbschliessenFrage] = useState(false);
+  const abschlussSchreiben = useAblaufAbschliessen(service.id);
   // „Neu aufsetzen …“ (E6-5b) – Fenster und Nachfrage in `AblaufNeuAufsetzen`.
   const [neuAufsetzenOffen, setNeuAufsetzenOffen] = useState(false);
   const qc = useQueryClient();
@@ -196,18 +195,17 @@ export function Setlist({
     ohneStift: true,
     plusImKopf: true,
   });
-  const { fehlerZeigen } = bearbeiten;
 
-  function abschlussSetzen(zu: boolean): void {
-    bearbeiten.fehlerLoeschen();
-    abschluss.mutate(zu, {
-      onError: (e) =>
-        fehlerZeigen(
-          e,
-          zu ? 'Ablauf konnte nicht abgeschlossen werden.' : 'Ablauf konnte nicht geöffnet werden.',
-        ),
-    });
-  }
+  // Abschließen/Öffnen – Punkt im „⋯“, „Öffnen“-Knopf, Rückfrage und Fehlermeldung stehen in `ui/ablauf/useAblaufAbschluss`
+  // (derselbe Baustein wie im Dienstplaner). Schon in der Ansicht, ohne vorher „Bearbeiten“ zu tippen (Alwin, 04.12.2026).
+  const abschluss = useAblaufAbschluss({
+    abgeschlossen,
+    darf: canEdit,
+    setzen: (zu) => {
+      bearbeiten.fehlerLoeschen();
+      return abschlussSchreiben.mutateAsync(zu);
+    },
+  });
 
   // Einführung Ablauf-Ansicht beim ersten Öffnen (Daten geladen, Ansicht-Modus).
   useEffect(() => {
@@ -307,7 +305,7 @@ export function Setlist({
    */
   // Auch bei einem LEEREN Ablauf (13.10.2026): Sonst gab es keinen Stift, und ein in der App leer
   // angelegter Ablauf ließ sich nicht füllen. Das Teilen braucht Lieder und fragt selbst (`teilbar`).
-  const mehrAnsehen: Option[] =
+  const ansehenGrund: Option[] =
     !editMode && items.length > 0
       ? [
           ...(infoGruppen && infoGruppen.length > 0
@@ -326,45 +324,27 @@ export function Setlist({
           },
         ]
       : [];
+  // „Ablauf abschließen …“ ist in beiden Stufen der LETZTE Punkt (auch bei leerem Ablauf). Abgeschlossen steht „Öffnen“
+  // sichtbar im Kopf (ein Zustand, kein Seltenes – sonst fragt man sich, warum nichts geht); der Punkt fehlt dann.
+  const abschliessenPunkt: Option[] = abschluss.option ? [abschluss.option] : [];
+  const mehrAnsehen: Option[] = editMode ? [] : [...ansehenGrund, ...abschliessenPunkt];
   const mehrBearbeiten: Option[] =
-    canEdit && editMode
-      ? [
-          ...bearbeiten.mehrOptionen,
-          // Abgeschlossen steht „Öffnen“ sichtbar im Kopf (ein Zustand, kein Seltenes – sonst fragt man sich, warum nichts
-          // geht); abschließen kann man nur, solange er offen ist.
-          ...(abgeschlossen
-            ? []
-            : [
-                {
-                  label: 'Ablauf abschließen',
-                  symbol: <Icon name="lock" size={16} />,
-                  onClick: () => setAbschliessenFrage(true),
-                },
-              ]),
-        ]
-      : [];
+    canEdit && editMode ? [...bearbeiten.mehrOptionen, ...abschliessenPunkt] : [];
   const aktionen =
     !isLoading && !isError ? (
       <>
         {/* Grünes „+ Eintrag hinzufügen“ am iPad/Rechner (S2) – am Handy schwebt das Plus. */}
         {canEdit && editMode && bearbeiten.kopfKnopf}
-        {/* Öffnen ohne Rückfrage – es zerstört nichts. */}
-        {canEdit && editMode && abgeschlossen && (
-          <KopfKnopf
-            onClick={() => !abschluss.isPending && abschlussSetzen(false)}
-            label="Öffnen"
-            title="Ablauf öffnen"
-            aktiv
-            symbol={<Icon name="lock-open" size={18} stroke={2.2} />}
-          />
-        )}
+        {/* Im Bearbeiten steht „Öffnen“ vor dem Menü „Mehr“ (ohne Rückfrage – es zerstört nichts); in der Ansicht an der Stelle von „Bearbeiten“. */}
+        {editMode && abschluss.oeffnenKnopf}
         <MehrMenue
           optionen={editMode ? mehrBearbeiten : mehrAnsehen}
           handy={handy}
           titel="Mehr"
           dataTour={editMode ? 'edit-lock' : 'setlist-share'}
         />
-        {canEdit && (
+        {!editMode && abschluss.oeffnenKnopf}
+        {canEdit && (editMode || !abgeschlossen) && (
           <KopfKnopf
             onClick={() => {
               bearbeiten.fehlerLoeschen();
@@ -447,18 +427,7 @@ export function Setlist({
         />
       )}
 
-      {abschliessenFrage && (
-        <ConfirmDialog
-          title="Ablauf abschließen?"
-          message="Danach kann niemand den Ablauf mehr ändern – weder hier noch in ChurchTools –, bis ihn jemand wieder öffnet. Teilen sich mehrere Termine diesen Ablauf, gilt es für alle."
-          confirmLabel="Abschließen"
-          onConfirm={() => {
-            setAbschliessenFrage(false);
-            abschlussSetzen(true);
-          }}
-          onCancel={() => setAbschliessenFrage(false)}
-        />
-      )}
+      {abschluss.dialog}
 
       {bearbeiten.ueberlagerung}
       {alsVorlage.ueberlagerung}

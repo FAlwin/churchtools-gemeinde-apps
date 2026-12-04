@@ -7,11 +7,12 @@
 import { terminAktionen } from '@ui/ablauf/browserAblaufZugriff';
 
 /**
- * Hinweis, wenn man einen abgeschlossenen Ablauf ändern will – öffnen kann man ihn hier (noch) nicht. Eine Stelle für
- * die Bearbeiten-Liste und das Ziehen zwischen Terminen (E6-6b).
+ * Hinweis, wenn man einen abgeschlossenen Ablauf ändern will. Öffnen geht seit dem 04.12.2026 hier: in der Termin-Ansicht
+ * oben „Öffnen“ (`ui/ablauf/useAblaufAbschluss`). Eine Stelle für die Bearbeiten-Liste und das Ziehen zwischen Terminen
+ * (E6-6b) – auch die Matrix nennt die Termin-Ansicht, denn dort gibt es den Knopf nicht.
  */
 export const GESPERRT =
-  'Dieser Ablauf ist in ChurchTools abgeschlossen. Zum Ändern erst in ChurchTools oder in der Musik-App öffnen.';
+  'Dieser Ablauf ist in ChurchTools abgeschlossen. Zum Ändern erst in der Termin-Ansicht oben „Öffnen“ tippen.';
 
 /** Die Aktionen für den Ablauf eines Termins – mit Auge. */
 export const ablaufAktionen = terminAktionen;

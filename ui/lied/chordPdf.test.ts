@@ -632,3 +632,33 @@ describe('generateChordPdf – CCLI-Lizenzhinweis {footer} (#1267)', () => {
     expect(out[out.length - 1].text).toBe('CCLI-Liednummer 1234567');
   });
 });
+
+describe('generateChordPdf – Blatt ohne Akkorde steht eng (#1270)', () => {
+  // Lang genug, dass die Rolle über ihre Mindesthöhe hinausgeht – dann misst `rollenHoehe` den Inhalt.
+  const zeilen = Array.from({ length: 120 }, (_, i) => `Zeile ${i} nur mit Text`);
+  const ohne = song({ chordpro: `{comment: Vers 1}\n${zeilen.join('\n')}` });
+  const einAkkord = song({
+    chordpro: `{comment: Vers 1}\n[C]${zeilen[0]}\n${zeilen.slice(1).join('\n')}`,
+  });
+
+  it('ganz ohne Akkorde: keine leere Akkordzeile – so hoch wie „Nur Text“', () => {
+    expect(rollenHoehe(ohne)).toBe(rollenHoehe(ohne, { lyricsOnly: true }));
+  });
+
+  it('ganz ohne Akkorde: der Text steht an derselben Stelle wie bei „Nur Text“ (nicht eine Akkordzeile tiefer)', () => {
+    const yVon = (opts: { lyricsOnly?: boolean }) => {
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const spion = vi.spyOn(doc, 'text');
+      generateChordPdf(ohne, opts, doc);
+      // Ohne „Nur Text“ zeichnet die App jede Zeile in Stücken; das Stück mit „Zeile“ steht am Zeilenanfang.
+      return spion.mock.calls.filter(([t]) => String(t).includes('Zeile')).map((r) => r[2]);
+    };
+    const eng = yVon({});
+    expect(eng.length).toBeGreaterThan(10);
+    expect(eng).toEqual(yVon({ lyricsOnly: true }));
+  });
+
+  it('schon ein Akkord: die Akkordzeilen bleiben (Anmerkungen liegen in A4-Lagen, #614)', () => {
+    expect(rollenHoehe(einAkkord)).toBeGreaterThan(rollenHoehe(einAkkord, { lyricsOnly: true }));
+  });
+});

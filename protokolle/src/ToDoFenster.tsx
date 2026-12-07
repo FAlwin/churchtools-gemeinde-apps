@@ -196,6 +196,8 @@ export function ToDoFenster({
   const [loeschenFragen, setLoeschenFragen] = useState(false);
   // W17: das Fenster „Punkt vorschlagen“ tritt an die Stelle des To-Do-Fensters – „Abbrechen“ führt hierher zurück.
   const [alsPunkt, setAlsPunkt] = useState(false);
+  // Die ID des Vorschlags lebt so lange wie dieses Fenster: Abbrechen und neu öffnen legt keinen zweiten an.
+  const [punktId] = useState(() => crypto.randomUUID());
   // Neues To-Do als Mitarbeiter (W9b): für mich oder als Vorschlag an die Gruppe. „Warum?“ ist beim Vorschlag die erste Notiz.
   const [ziel, setZiel] = useState<'mich' | 'gruppe'>('mich');
   const [warum, setWarum] = useState(a?.vorschlag ? warumVon(a) : '');
@@ -679,6 +681,7 @@ export function ToDoFenster({
     const ort = { modul, kategorie: urspruenglich.mitarbeit };
     return (
       <VorschlagNeu
+        id={punktId}
         modul={modul}
         gruppen={vorschlagen.gruppen}
         start={urspruenglich.id}

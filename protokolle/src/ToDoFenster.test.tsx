@@ -826,6 +826,21 @@ describe('ToDoFenster: „Als Punkt für eine Sitzung vorschlagen“ (W17)', () 
     expect(W.toDoAendern).toHaveBeenCalledTimes(2);
   });
 
+  it('Abhaken scheitert, abbrechen, neu öffnen: wieder dieselbe ID – kein zweiter Vorschlag', async () => {
+    vi.mocked(W.toDoAendern).mockRejectedValueOnce(new ApiError(503, 'weg'));
+    const { onFertig } = zeige({ vorschlagen: VORSCHLAGEN });
+    fireEvent.click(knopf(AKTION));
+    fireEvent.click(dialog().getByRole('button', { name: 'Vorschlagen' }));
+    await dialog().findByRole('alert');
+    fireEvent.click(dialog().getByRole('button', { name: 'Abbrechen' }));
+    fireEvent.click(knopf(AKTION));
+    fireEvent.click(dialog().getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(onFertig).toHaveBeenCalled());
+    const ids = vi.mocked(V.vorschlagEinreichen).mock.calls.map((c) => c[1].id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
   it('„Abbrechen“ führt zurück ins To-Do-Fenster – nichts geschrieben', () => {
     zeige({ vorschlagen: VORSCHLAGEN });
     fireEvent.click(knopf(AKTION));

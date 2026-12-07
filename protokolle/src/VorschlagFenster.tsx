@@ -225,6 +225,7 @@ export function VorschlagFenster({
  * „Vorschlagen“ versucht beides noch einmal – der Vorschlag selbst bleibt dabei, wie er ist.
  */
 export function VorschlagNeu({
+  id: festeId,
   modul,
   gruppen,
   start,
@@ -236,6 +237,11 @@ export function VorschlagNeu({
   onFertig,
   onClose,
 }: {
+  /**
+   * Die ID des Vorschlags, wenn sie das Fenster überdauern muss: aus einem To-Do kann man nach einem halben Erfolg
+   * (Vorschlag steht, Abhaken scheiterte) abbrechen und neu öffnen – dann darf kein zweiter Vorschlag entstehen.
+   */
+  id?: string;
   modul: number;
   gruppen: readonly FensterGruppe[];
   /** Vorgewählte Gruppe – fehlt sie (oder ist sie nicht dabei), die erste. */
@@ -248,7 +254,8 @@ export function VorschlagNeu({
   onFertig: (g: FensterGruppe) => void;
   onClose: () => void;
 }) {
-  const [id] = useState(() => crypto.randomUUID());
+  const [eigeneId] = useState(() => crypto.randomUUID());
+  const id = festeId ?? eigeneId;
   const erste = gruppen.find((g) => g.id === start) ?? gruppen[0];
   if (!erste) return null;
   return (

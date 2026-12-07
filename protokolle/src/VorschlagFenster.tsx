@@ -18,6 +18,7 @@ import { datumText } from '@shared/ct/datum';
 import { ortszeitAus } from '@shared/ct/zeit';
 import type { FensterGruppe } from './vorschlagGruppen';
 import { vorschlagEinreichen } from './vorschlaegeSchreiben';
+import { GruppeFeld } from './GruppeFeld';
 import felder from './Fensterfelder.module.scss';
 import styles from './Vorschlaege.module.scss';
 
@@ -125,26 +126,16 @@ export function VorschlagFenster({
       }
     >
       {waehlbar ? (
-        <label className={felder.feld}>
-          <span>Gruppe</span>
-          <select
-            className={felder.eingabe}
-            value={gruppe?.id}
-            disabled={laeuft}
-            onChange={(e) => {
-              const g = gruppen.find((x) => x.id === Number(e.target.value));
-              setGruppeId(Number(e.target.value));
-              // „Nur vormerken“ bleibt; sonst die nächste Sitzung der neuen Gruppe.
-              if (fuer !== VORGEMERKT_WERT) setFuer(fuerStart(g));
-            }}
-          >
-            {gruppen.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <GruppeFeld
+          gruppen={gruppen}
+          wert={gruppe?.id}
+          gesperrt={laeuft}
+          onWahl={(id) => {
+            setGruppeId(id);
+            // „Nur vormerken“ bleibt; sonst die nächste Sitzung der neuen Gruppe.
+            if (fuer !== VORGEMERKT_WERT) setFuer(fuerStart(gruppen.find((x) => x.id === id)));
+          }}
+        />
       ) : (
         <p className={felder.unter}>{gruppe?.name}</p>
       )}

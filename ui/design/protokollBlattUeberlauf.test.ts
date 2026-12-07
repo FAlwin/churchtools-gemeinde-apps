@@ -32,3 +32,29 @@ describe('Protokoll-Kasten im Editor', () => {
     expect(sichtbar, 'overflow: visible fehlt in .blatt').toBeGreaterThan(mixin);
   });
 });
+
+/**
+ * **„Neu ⌄“ auf dem Start wird nicht abgeschnitten** (Alwin 07.12.2026, Test-Instanz `test-07.12b`): Das Menü steht im Kopf
+ * der Karte „Nächste Sitzungen“, die ebenfalls `card-list` nimmt – mit einer einzigen Sitzung darunter war nur „Neue
+ * Sitzung“ zu sehen. Dieselbe Lehre wie oben, an der zweiten Stelle.
+ */
+describe('Karte „Nächste Sitzungen“ auf dem Start', () => {
+  const startScss = readFileSync(join(WURZEL, 'protokolle/src/Startseite.module.scss'), 'utf8');
+  const startTsx = readFileSync(join(WURZEL, 'protokolle/src/Startseite.tsx'), 'utf8');
+
+  it('die Karte mit dem Menü trägt die Klasse mitMenue', () => {
+    const zeile = startTsx
+      .split('\n')
+      .find((z) => z.includes('<section') && z.includes('aria-labelledby="naechste"'));
+    expect(zeile, 'Karte „Nächste Sitzungen“ fehlt').toBeDefined();
+    expect(zeile).toContain('styles.mitMenue');
+  });
+
+  it('mitMenue hebt overflow: hidden auf', () => {
+    const start = startScss.indexOf('.mitMenue {');
+    expect(start, '.mitMenue fehlt').toBeGreaterThanOrEqual(0);
+    expect(startScss.slice(start, startScss.indexOf('}', start))).toMatch(
+      /\n\s*overflow:\s*visible;/,
+    );
+  });
+});

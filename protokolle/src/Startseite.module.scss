@@ -24,6 +24,18 @@
   @include m.card-list;
 }
 
+// Die Karte „Nächste Sitzungen“ trägt im Kopf „Neu ⌄“ (W18). `card-list` schneidet ab (`overflow: hidden`), damit
+// Listenzeilen die runden Ecken nicht übermalen – das Menü wurde dadurch an der Unterkante der Karte abgeschnitten
+// (Alwin 07.12.2026, gleiche Lehre wie #1119 im Protokoll-Kasten). Darum hier sichtbar, und die letzte Zeile rundet ihre
+// unteren Ecken selbst.
+.mitMenue {
+  overflow: visible;
+
+  .liste > li:last-child .zeile {
+    border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+  }
+}
+
 .kopf {
   display: flex;
   align-items: center;

@@ -35,6 +35,7 @@ import type { MitarbeitOrt } from './mitarbeitWerte';
 import { themenreiheLoeschen, themenreiheSpeichern, ReiheGeaendert } from './themenreiheSchreiben';
 import { useToDoEinstellungen } from './useToDoEinstellungen';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
+import { GruppeFeld } from './GruppeFeld';
 import felder from './Fensterfelder.module.scss';
 import styles from './ReiheFenster.module.scss';
 
@@ -207,21 +208,12 @@ export function ReiheFenster({
         }
       >
         {gruppenwahl && (
-          <label className={felder.feld}>
-            <span>Gruppe</span>
-            <select
-              className={felder.eingabe}
-              value={gruppenwahl.gewaehlt}
-              disabled={laeuft || versucht}
-              onChange={(e) => gruppenwahl.onWahl(Number(e.target.value))}
-            >
-              {gruppenwahl.gruppen.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <GruppeFeld
+            gruppen={gruppenwahl.gruppen}
+            wert={gruppenwahl.gewaehlt}
+            gesperrt={laeuft || versucht}
+            onWahl={gruppenwahl.onWahl}
+          />
         )}
         <label className={felder.feld}>
           <span>Name der Reihe</span>

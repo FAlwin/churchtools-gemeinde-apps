@@ -43,7 +43,7 @@ import { NaechsteSitzung } from './NaechsteSitzung';
 import { ProtokollNeu } from './ProtokollNeu';
 import { HinzufuegenMenue, type Option } from '@ui/bedienung/OptionWaehlen';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
-import { darfSchreibenIn, istLeitungIn } from '@shared/protokolle/zugang';
+import { darfSchreibenIn, darfSitzungFestlegen, istLeitungIn } from '@shared/protokolle/zugang';
 import styles from './Sitzungen.module.scss';
 
 // Der Editor (BlockNote, gut 1 MB) wird erst geladen, wenn die Leitung ein Protokoll schreibt (S4-1) – wer nur liest,
@@ -204,7 +204,8 @@ export function Sitzungen({
 
   const alle =
     zustand.art === 'fertig' ? [...zustand.daten.kommend, ...zustand.daten.protokolle] : [];
-  const darfFestlegen = istLeitung && zustand.art === 'fertig' && zustand.daten.kalender !== null;
+  const darfFestlegen =
+    !!gruppe && zustand.art === 'fertig' && darfSitzungFestlegen(gruppe, schreibbar, zustand.daten);
   // Bearbeiten darf die Leitung, was nicht freigegeben ist und einen Termin oder ein Protokoll hat (K2b).
   const darfBearbeiten = (s: Sitzung) =>
     istLeitung && s.kopf?.status !== 'frei' && (s.termin !== null || s.kopf !== null);

@@ -43,7 +43,7 @@ import {
   type ToDoEintrag,
 } from '@shared/protokolle/uebersicht';
 import { ladeUebersicht, type GruppenUebersicht } from './lesen';
-import { ladeGruppenMitglieder } from './mitglieder';
+import { ladeMitgliederJeGruppe } from './mitgliederJeGruppe';
 import { ToDoFenster, type Herkunft } from './ToDoFenster';
 import {
   TabellenKopf,
@@ -62,7 +62,7 @@ import { ToDoZiehBereich, ZiehKarte, ZiehSpalte } from './ToDoZiehen';
 import { listenForm, useKastenBreite } from './useKastenBreite';
 import { useToDoEinstellungen } from './useToDoEinstellungen';
 import type { AufgabenStand } from './useFaellige';
-import { istLeitungIn } from '@shared/protokolle/zugang';
+import { darfToDoAnlegen, istLeitungIn } from '@shared/protokolle/zugang';
 import styles from './ToDos.module.scss';
 
 type Zustand =
@@ -186,15 +186,7 @@ export function ToDos({
             : setZustand({ art: 'fehler', fehler: fehlerMeldung(e) }),
       );
       // Namen und Bilder der Zuständigen – fehlen sie (Mitglieder verborgen, Netz), zeigt die Liste nur Zahlen.
-      void Promise.allSettled(gruppen.map((g) => ladeGruppenMitglieder(g.id))).then((alle) =>
-        setMitglieder(
-          new Map(
-            alle.flatMap((r, i) =>
-              r.status === 'fulfilled' ? [[gruppen[i].id, r.value] as const] : [],
-            ),
-          ),
-        ),
-      );
+      void ladeMitgliederJeGruppe(gruppen.map((g) => g.id)).then(setMitglieder);
     },
     [modul, gruppen],
   );
@@ -444,7 +436,7 @@ export function ToDos({
       ? { titel: s.titel, schluessel: s.schluessel, entwurf: s.kopf?.status === 'entwurf' }
       : null;
   };
-  const mitMitarbeit = gruppen.filter((g) => g.mitarbeit !== null);
+  const mitMitarbeit = gruppen.filter(darfToDoAnlegen);
   // „Neues To-Do“ (R3): am Rechner/iPad grün in der Werkzeugzeile, am Handy das schwebende Plus (`useNeuAnlegen`).
   const neuKnopf = useNeuAnlegen({
     label: 'Neues To-Do',

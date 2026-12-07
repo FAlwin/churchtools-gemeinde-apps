@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icons';
 import { Sheet } from '../fenster/Sheet';
 import { KopfKnopf } from './KopfKnopf';
@@ -18,6 +18,20 @@ export interface Option {
   gesperrt?: boolean;
   /** Eine Linie davor – trennt „… dahinter“ von „… davor einfügen“ wie in ChurchTools (Alwin, 30.10.2026). */
   trenner?: boolean;
+  /**
+   * Eine kleine Überschrift davor – sie nennt die Gruppe der folgenden Einträge (Protokolle, „Neu ⌄“ auf dem Start: der
+   * Reiter, zu dem ein Eintrag gehört, Alwin 07.12.2026). Ersetzt dort die Linie (`trenner`).
+   */
+  ueberschrift?: string;
+}
+
+/** Die Überschrift einer Gruppe von Einträgen (`Option.ueberschrift`) – für Menü und Fenster dieselbe. */
+function Ueberschrift({ text }: { text: string }) {
+  return (
+    <div className={styles.ueberschrift} role="presentation">
+      {text}
+    </div>
+  );
 }
 
 /**
@@ -48,21 +62,23 @@ export function MenueListe({
       aria-label={titel}
     >
       {optionen.map((o) => (
-        <button
-          key={o.label}
-          type="button"
-          role="menuitem"
-          className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}`}
-          disabled={o.gesperrt}
-          aria-current={o.gewaehlt || undefined}
-          onClick={() => {
-            schliessen();
-            o.onClick();
-          }}
-        >
-          {o.symbol}
-          {o.label}
-        </button>
+        <Fragment key={o.label}>
+          {o.ueberschrift && <Ueberschrift text={o.ueberschrift} />}
+          <button
+            type="button"
+            role="menuitem"
+            className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}`}
+            disabled={o.gesperrt}
+            aria-current={o.gewaehlt || undefined}
+            onClick={() => {
+              schliessen();
+              o.onClick();
+            }}
+          >
+            {o.symbol}
+            {o.label}
+          </button>
+        </Fragment>
       ))}
     </div>
   );
@@ -91,17 +107,19 @@ export function AuswahlFenster({
     <Sheet title={titel} onClose={onClose} knoepfe={null}>
       <div className={styles.liste}>
         {optionen.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}`}
-            disabled={o.gesperrt}
-            aria-current={o.gewaehlt || undefined}
-            onClick={o.onClick}
-          >
-            {o.symbol}
-            {o.label}
-          </button>
+          <Fragment key={o.label}>
+            {o.ueberschrift && <Ueberschrift text={o.ueberschrift} />}
+            <button
+              type="button"
+              className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}`}
+              disabled={o.gesperrt}
+              aria-current={o.gewaehlt || undefined}
+              onClick={o.onClick}
+            >
+              {o.symbol}
+              {o.label}
+            </button>
+          </Fragment>
         ))}
       </div>
     </Sheet>

@@ -52,3 +52,31 @@ export function istLeitungIn(
   if (rolle === null || rolle === undefined) return g.treffenPflegen === true;
   return !stufen.some((s) => s.typ === rolle && s.stufe === 'schreibtMit');
 }
+
+/**
+ * **Was man in einer Gruppe anlegen darf** (W18, 07.12.2026) – dieselbe Regel für die Reiter („Sitzungen“, „Reihen“, „To-Dos“) und
+ * das „Neu ⌄“ der Startseite, das sie vorher nachbaute:
+ * - **Neue Sitzung** (auch „Nächste Sitzung festlegen“): die Leitung, und die Gruppe hat einen Kalender.
+ * - **Neue Reihe**: wer schreiben darf, in einer Gruppe mit „Mitarbeit“ (dort liegen die Reihen).
+ * - **Neues To-Do**: jede Gruppe mit „Mitarbeit“ – wer dort nicht Leitung ist, legt ein eigenes To-Do an oder schlägt eines vor
+ *   (das entscheidet das Fenster, W9b).
+ * Protokoll beginnen, nachtragen und „Neues Protokoll“ hängen allein an `darfSchreibenIn`.
+ */
+export function darfSitzungFestlegen(
+  g: Pick<ProtokollGruppe, 'protokolle' | 'rolle' | 'treffenPflegen'>,
+  schreibbar: readonly number[],
+  sitzungen: { kalender: number | null; stufen?: readonly RollenStufe[] | null },
+): boolean {
+  return sitzungen.kalender !== null && istLeitungIn(g, schreibbar, sitzungen.stufen);
+}
+
+export function darfReiheAnlegen(
+  g: Pick<ProtokollGruppe, 'protokolle' | 'mitarbeit'>,
+  schreibbar: readonly number[],
+): boolean {
+  return g.mitarbeit !== null && darfSchreibenIn(g, schreibbar);
+}
+
+export function darfToDoAnlegen(g: Pick<ProtokollGruppe, 'mitarbeit'>): boolean {
+  return g.mitarbeit !== null;
+}

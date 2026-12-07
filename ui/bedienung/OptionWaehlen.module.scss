@@ -78,6 +78,18 @@
   }
 }
 
+// Überschrift einer Gruppe von Einträgen (`Option.ueberschrift`, Protokolle „Neu ⌄“ auf dem Start) – leise, nicht tippbar.
+.ueberschrift {
+  padding: 10px 14px 4px;
+  background: var(--surface2);
+  color: var(--text3);
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 // Linie vor „… davor einfügen“ (Plus an einer Ablauf-Zeile, Alwin 30.10.2026) – wie das Menü in ChurchTools.
 .trenner {
   border-top: 6px solid var(--surface3);

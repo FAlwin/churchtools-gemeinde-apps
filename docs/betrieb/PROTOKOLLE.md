@@ -108,6 +108,17 @@ zugewiesenen, nicht erledigten aus allen Gruppen. „Nächste Sitzungen“ sind 
 Sitzungen ohne Protokoll stehen dort nicht, sondern in „Noch ohne Protokoll“ (Reiter „Sitzungen“, nur Leitung);
 dahinter steht die eigene Antwort auf die Anfrage – wer nicht eingeladen ist, sieht keine. Ein Tipp öffnet die
 Sitzung bzw. die Gruppe im Reiter „Sitzungen“.
+
+**„Neu ⌄“ auf der Startseite (W18, 07.12.2026):** Im Kopf von „Nächste Sitzungen“ (am Handy das schwebende grüne Plus) steht
+**ein** grüner Knopf mit allem, was man anlegen kann – je mit dem Reiter als Überschrift, zu dem es gehört: **Sitzungen** (Neue Sitzung ·
+Neues Protokoll · Protokoll nachtragen · Punkt vorschlagen), **To-Dos** (Neues To-Do), **Reihen** (Neue Reihe); die Überschrift steht in
+`Option.ueberschrift` (`ui/bedienung/OptionWaehlen`). Es steht nur da, was man in mindestens einer Gruppe darf (dieselben
+Regeln wie in den Reitern, `@shared/protokolle/zugang`); ein Mitglied sieht z. B. nur „Punkt vorschlagen“ und „Neues To-Do“ (das
+Fenster ist dasselbe wie im Reiter „To-Dos“ – eigenes To-Do oder Vorschlag an die Gruppe).
+„Neue Sitzung“, „Protokoll nachtragen“, „Punkt vorschlagen“ und „Neues To-Do“ erscheinen, sobald die Startseite geladen ist. Die
+Gruppe wählt man **im Fenster** (Feld „Gruppe“, nur Gruppen, in denen man das darf), vorbelegt mit der zuletzt gewählten; gibt es
+nur eine, steht sie fest. Danach öffnet sich die neue Sitzung bzw. das Protokoll im Reiter „Sitzungen“; Vorschlag, To-Do und Reihe melden
+sich mit einem kurzen Hinweis. Die anderen Reiter behalten ihre eigenen Knöpfe.
 „Alle anzeigen“ an „Meine offenen To-Dos“ öffnet den Reiter „To-Dos“.
 
 **Hinweis auf fällige To-Dos:** Hat man **eigene** offene To-Dos (mir zugewiesen, nicht erledigt, aus allen Gruppen – dieselbe
@@ -262,7 +273,7 @@ und öffnet die Sitzung. Der **Filter** neben der Überschrift blendet Gruppen a
 und, hinter einer Linie, **Protokoll nachtragen**. Die Leitung sieht alle vier, „Schreibt mit“ alle außer „Neue Sitzung“ (W16), ein Mitglied nur „Punkt vorschlagen“, „Neue Sitzung“ gibt es nur mit Kalender; ohne Eintrag gibt es den Knopf nicht. Am Handy klappt
 das Menü als Blatt von unten auf. Vorher standen die vier als Knöpfe in der Kopfzeile von „Kommend“, zwei davon grün.
 
-**Neues Protokoll (Leitung und „Schreibt mit“, K2a/W16):** „Neues Protokoll“ auf der Startseite und im Menü „Neu ⌄“ des Reiters „Sitzungen“ legt ein Protokoll
+**Neues Protokoll (Leitung und „Schreibt mit“, K2a/W16):** „Neues Protokoll“ im Menü „Neu ⌄“ der Startseite und des Reiters „Sitzungen“ legt ein Protokoll
 **ohne Termin** an – Gruppe wählen, Titel, Datum/Uhrzeit (auch nachträglich), Vorlage / „Wie letztes Mal“ / leer, auf
 Wunsch mit Gruppentreffen für die Anwesenheit. Keine Mail; der Editor öffnet sich gleich.
 

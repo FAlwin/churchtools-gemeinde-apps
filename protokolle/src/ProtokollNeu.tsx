@@ -7,6 +7,7 @@ import { KeinSpeicherRecht } from '@ui/ct/verbindung';
 import { tagAusIso } from '@shared/ct/zeit';
 import { anfangsDokument } from '@shared/protokolle/beginnen';
 import type { ProtokollGruppe } from '@shared/protokolle/gruppen';
+import { GruppeFeld } from './GruppeFeld';
 import {
   planungFehler,
   schonBelegt,
@@ -205,21 +206,7 @@ export function ProtokollNeu({
       ) : (
         <>
           {gruppen.length > 1 && (
-            <label className={felder.feld}>
-              <span>Gruppe</span>
-              <select
-                className={felder.eingabe}
-                value={gruppeId}
-                disabled={laeuft}
-                onChange={(e) => setGruppeId(Number(e.target.value))}
-              >
-                {gruppen.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <GruppeFeld gruppen={gruppen} wert={gruppeId} gesperrt={laeuft} onWahl={setGruppeId} />
           )}
           {daten.art === 'laedt' && <p className={felder.leise}>Wird geladen …</p>}
           {daten.art === 'fehler' && (

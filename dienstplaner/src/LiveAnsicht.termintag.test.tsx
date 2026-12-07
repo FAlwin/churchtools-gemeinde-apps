@@ -224,6 +224,26 @@ describe('Hinweis bei altem Start', () => {
     await fertig();
     expect(hinweisAltStart()).toBeNull();
   });
+
+  // Alwin, 07.12.2026: Die hohe Zahl im Zeitkonto bleibt stehen, aber mit dem Grund darunter.
+  const grund = () => screen.getByLabelText('Zeitkonto').querySelector('small');
+
+  it('Zeitkonto nennt den Grund für die hohe Zahl – auch ohne Steuer-Recht', async () => {
+    vi.setSystemTime(T0);
+    zeige(alt, { steuern: false });
+    await fertig();
+    expect(grund()?.textContent).toBe(
+      'Zählt seit dem Start am Do, 04.03. 20:18 – Live wurde vor dem Termintag gestartet.',
+    );
+  });
+
+  it('Start am Termintag: Zeitkonto ohne Grund', async () => {
+    vi.setSystemTime(T0);
+    zeige({ stelle: 3, seit: AB });
+    await fertig();
+    expect(screen.getByLabelText('Zeitkonto')).toBeTruthy();
+    expect(grund()).toBeNull();
+  });
 });
 
 describe('Zurücksetzen', () => {

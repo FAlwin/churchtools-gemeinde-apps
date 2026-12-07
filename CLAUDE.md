@@ -982,6 +982,12 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **`organigramm-v0.5.0` (07.12.2026) = Suchen und Finden (O10-1 bis O10-4, #1245/#1251/#1256/#1266).** Lupe für Gruppen
+  und Personen in allen Ansichten; „2×“ und „Auch unter“ mit „Dorthin“/„zurück“; Hinweis „Gruppen unter mehreren
+  Obergruppen“ mit Haken „gewollt“ (Kategorie `gewollt` „Geprüfte Hinweise“: Kategorien sehen + Daten sehen für alle mit
+  Hinweisen, Daten bearbeiten für Leitungen – der erste Admin-Haken legt sie an); unsichtbare Obergruppen als grauer Kasten
+  mit Schloss (`/groups/hierarchies` ist rechteunabhängig, `/groups/{id}/parents` verschweigt sie). In der Test-Instanz
+  abgenommen (TF-ORG-25–28, ZIP `test-07.12`, Spike simuliert). Organigramm hat keine Einführung.
 - **`dienstplan-v2.3.0` (03.12.2026) = Termin bearbeiten wie in ChurchTools (T3, #1257/#1258/#1265) + Live-Start nur am
   Termintag (#1259).** Stift „Termin bearbeiten“: Titel/Zeit/Kalender über den Kalendereintrag (Teilen wie Protokolle K2b-2,
   gemeinsamer Baustein `shared/ct/terminSerie.ts`), Rückfrage bei Serien; „Absagen …“ per `POST /events/{id}/cancel`

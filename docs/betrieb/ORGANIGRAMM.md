@@ -1,6 +1,6 @@
 # Organigramm – ChurchTools-Erweiterung
 
-> **Stand: v0.4.0 (20.11.2026, „Ruhige Bedienung“: eine Werkzeugzeile mit Ansicht, Bereich, Filter, Präsentieren und ⋯; „Neue Gliederung“ jetzt im ⋯ des Reiters Organigramm statt als eigener Reiter, am Handy heißt „Kinder & Jugend“ kurz „Kinder“; Einstellungen als letzter Reiter; Auswahlen am Handy als Fenster. v0.3.3, 19.11.2026: Stufe über die Überschrift wählen, Fenster am iPhone ruckeln nicht mehr, Esc schließt Fenster; Gruppenwechsel O9 seit v0.3.0–v0.3.2)** – der ganze Baum (Bereiche als Karten, Gruppen mit Personen, Leitung, Diensten und
+> **Stand: v0.5.0 (07.12.2026, „Suchen und Finden“: eine Lupe sucht Gruppen und Personen in allen Ansichten; eine Gruppe unter mehreren Obergruppen trägt „2×“, das Gruppenfenster nennt „Auch unter“ mit „Dorthin“ und „zurück“; im Reiter Hinweise eine Karte „Gruppen unter mehreren Obergruppen“ mit Haken „gewollt“ (Kategorie „Geprüfte Hinweise“, Rechte siehe unten); Gruppen unter einer Obergruppe, die man nicht sehen darf, stehen zusammen unter einem grauen Kasten mit Schloss. v0.4.0, 20.11.2026, „Ruhige Bedienung“: eine Werkzeugzeile mit Ansicht, Bereich, Filter, Präsentieren und ⋯; „Neue Gliederung“ jetzt im ⋯ des Reiters Organigramm statt als eigener Reiter, am Handy heißt „Kinder & Jugend“ kurz „Kinder“; Einstellungen als letzter Reiter; Auswahlen am Handy als Fenster. v0.3.3, 19.11.2026: Stufe über die Überschrift wählen, Fenster am iPhone ruckeln nicht mehr, Esc schließt Fenster; Gruppenwechsel O9 seit v0.3.0–v0.3.2)** – der ganze Baum (Bereiche als Karten, Gruppen mit Personen, Leitung, Diensten und
 > offenen Plätzen; Gruppenfenster), die **Präsentation** (für Gruppen-Admins auch die
 > **neue Gliederung**), für Gruppen-Admins **Gruppen umhängen und anlegen** und die Seite **Neue Gliederung** (Plan
 > und Umbau, im „⋯“ des Reiters Organigramm) und – für alle, die es in ChurchTools dürfen – **Leitung und Mitglieder pflegen**. Für die **Leitung eines
@@ -645,8 +645,11 @@ Obergruppen zum Zeitpunkt des Abhakens sowie wer zuletzt gespeichert hat.
 > **Einrichtung für den Admin:** Die Kategorie legt der **erste Haken einer Person an, die in ChurchTools Kategorien
 > anlegen darf** (Admins) – dafür den Hinweis einmal als Admin öffnen und eine Gruppe abhaken (und gleich wieder
 > zurücknehmen). Eine Leitung ohne dieses Recht bekommt beim ersten Haken die Meldung „Abhaken dürfen Leitungen …“ (der
-> Aufruf wird abgelehnt, nichts wird angelegt). Danach in ChurchTools die Rechte der Kategorie setzen: **Daten sehen** für
-> **alle**, die den Reiter Hinweise sehen (Leitungen und Admins), **Daten anlegen, ändern, löschen** für die Leitungen.
+> Aufruf wird abgelehnt, nichts wird angelegt). Danach in ChurchTools die Rechte der Kategorie setzen (Rechteverwaltung ›
+> Organigramm, je nur „Geprüfte Hinweise“, nie „-- Alle --“): **Kategorien sehen** und **Daten in Kategorie sehen** für
+> **alle**, die den Reiter Hinweise sehen (Leitungen und Admins), dazu **Daten in Kategorie bearbeiten** für die Leitungen.
+> Mehr braucht es nicht: Den Eintrag legt der erste Haken des Admins an, danach wird er nur noch geändert, nie gelöscht
+> (in der Test-Instanz so eingerichtet und abgenommen, 07.12.2026: Gruppentyp Kindergruppe › Leiter).
 > **Vorsicht:** Fehlt einer Person das Sehrecht, sieht sie „noch nie gespeichert“ (ChurchTools liefert dann eine leere Liste,
 > keinen Fehler) – hat sie zugleich das Recht, Kategorien anzulegen, würde ihr erster Haken eine **zweite** Kategorie mit
 > demselben Kürzel anlegen. Deshalb zuerst die Sehrechte geben. Gibt es doch zwei, nimmt die Erweiterung die mit der

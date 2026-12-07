@@ -982,6 +982,10 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **`dienstplan-v2.5.0` (07.12.2026) = Live-Ansicht kompakt am Handy, Tabelle am iPad, Dauer je Punkt (#1278).** Am Handy
+  scrollt alles zusammen, eine feste Zeile (Titel, Restzeit, Zeitkonto) erscheint, sobald die Überschrift unter „Jetzt“ aus dem
+  Bild ist; am iPad eine Tabelle mit je Dienstgruppe einer Info-Spalte (quer Kreis daneben, hochkant darüber). Dauer je Punkt aus
+  `dauerJePunkt` (`shared/ct/liveVerlauf.ts`), der laufende ohne ±. In der Test-Instanz abgenommen (ZIP 07.12c, Termin 397).
 - **v2.45.0 · `dienstplan-v2.4.0` (07.12.2026) = Ablauf abschließen/öffnen ohne „Bearbeiten“ (#1273) + Live-Ansicht:
   Grund unter dem Zeitkonto bei Start vor dem Termintag (#1274), lange Zahl im Ring kleiner (#1275).** Gemeinsamer Baustein
   `ui/ablauf/useAblaufAbschluss.tsx` (⋯ „Ablauf abschließen …“ mit Rückfrage, „Öffnen“ ohne Rückfrage), geschrieben nur über

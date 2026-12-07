@@ -982,6 +982,11 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **`protokolle-v1.12.0` (07.12.2026) = Punkt vorschlagen von überall (W17, #1279) + „Neu ⌄“ auf der Startseite (W18, #1281).**
+  W17: „Punkt vorschlagen“ auch in „Alle Gruppen“, in einer geöffneten kommenden Sitzung und aus einem To-Do; Vorschlag ohne
+  Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
+  Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
+  `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
 - **`dienstplan-v2.5.0` (07.12.2026) = Live-Ansicht kompakt am Handy, Tabelle am iPad, Dauer je Punkt (#1278).** Am Handy
   scrollt alles zusammen, eine feste Zeile (Titel, Restzeit, Zeitkonto) erscheint, sobald die Überschrift unter „Jetzt“ aus dem
   Bild ist; am iPad eine Tabelle mit je Dienstgruppe einer Info-Spalte (quer Kreis daneben, hochkant darüber). Dauer je Punkt aus

@@ -1,4 +1,5 @@
-import { useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useState, type ReactNode } from 'react';
+import { useLaden } from '@ui/ct/useLaden';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Person } from '@shared/organigramm/mitglieder';
 import type { ProtokollGruppe } from '@shared/protokolle/gruppen';
@@ -39,6 +40,9 @@ export function inAbschnitten(abschnitte: readonly (readonly Option[])[]): Optio
 function startGruppe<T extends { id: number }>(liste: readonly T[], letzte: number | null) {
   return liste.find((g) => g.id === letzte) ?? liste[0];
 }
+
+/** Solange die Mitglieder noch laden (oder ein Fehler kam): „Zuständig“ ohne Vorschläge – wie vorher. */
+const KEINE_MITGLIEDER: ReadonlyMap<number, Person[] | 'verborgen'> = new Map();
 
 /**
  * **„Neu ⌄“ auf dem Start** (W18, Alwin 07.12.2026): EIN grüner Knopf (am Handy das schwebende Plus) mit allem, was man
@@ -84,9 +88,7 @@ export function useStartNeu({
 }): { optionen: Option[]; fenster: ReactNode } {
   const [offen, setOffen] = useState<Offen | null>(null);
   const [letzte, setLetzte] = useState<number | null>(null);
-  const [mitglieder, setMitglieder] = useState<ReadonlyMap<number, Person[] | 'verborgen'>>(
-    new Map(),
-  );
+  const [mitgliederNoetig, setMitgliederNoetig] = useState(false);
   const zu = () => setOffen(null);
 
   const leitungIn = useCallback(
@@ -108,17 +110,15 @@ export function useStartNeu({
   const reiheGruppen = gruppen.filter((g) => darfReiheAnlegen(g, schreibbar));
 
   // Die Mitglieder für „Zuständig“ – erst, wenn das Fenster „To-Do“ aufgeht, und nur einmal.
-  const todoOffen = offen?.art === 'todo';
-  useEffect(() => {
-    if (!todoOffen || mitglieder.size) return;
-    let aktuell = true;
-    void ladeMitgliederJeGruppe(gruppen.filter((g) => g.mitarbeit !== null).map((g) => g.id)).then(
-      (m) => aktuell && setMitglieder(m),
-    );
-    return () => {
-      aktuell = false;
-    };
-  }, [todoOffen, mitglieder.size, gruppen]);
+  if (offen?.art === 'todo' && !mitgliederNoetig) setMitgliederNoetig(true);
+  const mitgliederStand = useLaden(
+    () =>
+      mitgliederNoetig
+        ? ladeMitgliederJeGruppe(gruppen.filter((g) => g.mitarbeit !== null).map((g) => g.id))
+        : null,
+    [mitgliederNoetig, gruppen],
+  ).stand;
+  const mitglieder = mitgliederStand.art === 'fertig' ? mitgliederStand.daten : KEINE_MITGLIEDER;
 
   // „Neue Reihe“: dieselben Fenster wie im Reiter „Reihen“ (`useReiheFenster`), Rechte und Kalender aus der App.
   const basis = useContext(ReiheBasis);

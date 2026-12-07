@@ -965,7 +965,7 @@ anderen Stellen und führt mit einem Klick dorthin – und wieder zurück.
 ### TF-ORG-27 · „Gruppen unter mehreren Obergruppen“: Hinweis mit Haken „gewollt“
 
 **Das brauchst du:** Die Test-Instanz mit der Erweiterung; zwei Gruppen, die unter **je zwei** Obergruppen hängen (im Demo-Modus
-`?demo`: „Stream“ und „Café Team 1“); eine Person mit „Daten sehen“ **und** „Daten anlegen, ändern, löschen“ an der Kategorie „Geprüfte
+`?demo`: „Stream“ und „Café Team 1“); eine Person mit „Kategorien sehen“, „Daten in Kategorie sehen“ **und** „Daten in Kategorie bearbeiten“ an der Kategorie „Geprüfte
 Hinweise“ (Leitung oder Admin), eine zweite Person (anderer Browser) ebenso, eine Leitung eines einzelnen Bereichs; Rechner.
 
 **Das muss passieren:** Im Reiter Hinweise führt eine Karte alle Gruppen unter mehreren Obergruppen auf; ein Haken „gewollt“ nimmt sie für

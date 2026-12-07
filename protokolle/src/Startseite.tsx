@@ -281,7 +281,7 @@ export function Startseite({
         </div>
 
         <div className={styles.spalte}>
-          <section className={styles.karte} aria-labelledby="naechste">
+          <section className={`${styles.karte} ${styles.mitMenue}`} aria-labelledby="naechste">
             <div className={styles.kopf}>
               <h2 id="naechste">Nächste Sitzungen</h2>
               <HinzufuegenMenue

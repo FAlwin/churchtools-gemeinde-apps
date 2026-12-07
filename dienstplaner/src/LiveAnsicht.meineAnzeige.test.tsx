@@ -136,6 +136,8 @@ describe('LiveAnsicht – Meine Anzeige (L4-5)', () => {
     zeige({});
     await fertig();
     expect(screen.queryByText(/Mikro 2 an/)).toBeNull();
-    expect(screen.getByText(/Licht warm/).textContent).toBe('Technik: Licht warm');
+    // In der Tabelle (iPad/Rechner) steht die Info in der Spalte ihrer Dienstgruppe.
+    expect(screen.getByText(/Licht warm/).textContent).toBe('Licht warm');
+    expect(screen.getByText('Technik')).toBeTruthy();
   });
 });

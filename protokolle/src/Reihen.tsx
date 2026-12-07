@@ -18,7 +18,7 @@ import {
   reiheZeitraumText,
   type Themenreihe,
 } from '@shared/protokolle/themenreihe';
-import { darfSchreibenIn } from '@shared/protokolle/zugang';
+import { darfReiheAnlegen, darfSchreibenIn } from '@shared/protokolle/zugang';
 import { ReiheKarte } from './ReiheKarte';
 import { ladeThemenreihen } from './themenreiheSchreiben';
 import { ReiheKontext, type ReiheKontextWert } from './themenreiheKontext';
@@ -161,9 +161,8 @@ export function Reihen({
     eventAnlegen,
   });
 
-  const mitMitarbeit = gruppen.filter((g) => g.mitarbeit !== null);
-  // Hier darf man Reihen anlegen: Mitarbeit-Kategorie da und im Protokoll schreiben dürfen.
-  const baubar = mitMitarbeit.filter((g) => darfSchreibenIn(g, schreibbar));
+  // Hier darf man Reihen anlegen: Mitarbeit-Kategorie da und im Protokoll schreiben dürfen (`darfReiheAnlegen`).
+  const baubar = gruppen.filter((g) => darfReiheAnlegen(g, schreibbar));
   const vorbelegt = baubar.find((g) => String(g.id) === auswahl) ?? baubar[0];
   // „Neue Reihe“ (R3): am Rechner/iPad grün in der Werkzeugzeile, am Handy das schwebende Plus (`useNeuAnlegen`).
   const neuKnopf = useNeuAnlegen({

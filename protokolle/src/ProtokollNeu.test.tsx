@@ -262,11 +262,13 @@ describe('Einstieg auf der Startseite', () => {
     );
 
   it('nur, wer irgendwo schreiben darf; das Fenster bietet nur diese Gruppen', async () => {
+    // Seit W18 steckt „Neues Protokoll“ im „Neu ⌄“ – ohne Schreibrecht (und ohne geladene Übersicht) gibt es den Knopf nicht.
     start([]);
-    expect(screen.queryByRole('button', { name: /Neues Protokoll/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Neu' })).toBeNull();
     cleanup();
     start([60]);
-    fireEvent.click(screen.getByRole('button', { name: /Neues Protokoll/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Neues Protokoll' }));
     const fenster = await screen.findByRole('dialog');
     expect(within(fenster).queryByLabelText('Gruppe')).toBeNull();
     expect(await within(fenster).findByText(/Leitungsteam · ohne Termin/)).toBeTruthy();

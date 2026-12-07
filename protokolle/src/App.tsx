@@ -155,6 +155,7 @@ export function App() {
           <Startseite
             modul={start.modul}
             ich={{ person: start.id, name: start.vorname }}
+            vollerName={`${start.vorname} ${start.nachname}`.trim()}
             gruppen={start.gruppen}
             schreibbar={start.schreibbar}
             onSitzung={(gruppe, sitzung) => zuSitzungen({ gruppe, sitzung })}
@@ -169,6 +170,7 @@ export function App() {
           <ToDos
             modul={start.modul}
             ich={{ person: start.id, name: start.vorname }}
+            vollerName={`${start.vorname} ${start.nachname}`.trim()}
             gruppen={start.gruppen}
             schreibbar={start.schreibbar}
             onSitzung={(gruppe, sitzung) => zuSitzungen({ gruppe, sitzung })}

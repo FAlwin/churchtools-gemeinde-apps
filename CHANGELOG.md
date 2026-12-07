@@ -7,6 +7,44 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [Unreleased]
 
+## [2.45.0] – 2026-12-07
+
+### Neu (Musik-App + Dienstplaner)
+
+- **Ablauf abschließen und öffnen – ohne vorher „Bearbeiten“ zu tippen, in beiden Apps gleich.** Im Menü „⋯“ des Ablaufs steht als letzter Punkt „Ablauf abschließen …“ (mit derselben Rückfrage wie bisher). Ist der Ablauf abgeschlossen, steht an der Stelle von „Bearbeiten“ der Knopf „Öffnen“ – ein Tipp, ohne Rückfrage. Das Schloss am Titel bleibt. Nur wer den Ablauf bearbeiten darf, sieht Punkt und Knopf; alle anderen sehen nur das Schloss. In der Musik-App bleibt „Ablauf abschließen …“ zusätzlich im Menü des Bearbeitens. Klappt es nicht, erscheint eine Meldung in einem kleinen Fenster.
+
+### Geändert (Dienstplaner)
+
+- Der Hinweis bei einem abgeschlossenen Ablauf nennt jetzt „Öffnen“ in der Termin-Ansicht – nicht mehr den Umweg über ChurchTools oder die Musik-App.
+
+### Geändert (Musik-App)
+
+- Ein Blatt ganz ohne Akkorde, etwa der Liedtext aus SongSelect, steht jetzt so eng wie die Anzeige „Nur Text“: keine leeren Akkordzeilen mehr, die Teile heben sich klar ab. Blätter mit Akkorden bleiben unverändert (#1270).
+
+### Intern
+
+- `dompurify` (optional über `jspdf`) von 3.4.17 auf 3.5.1 angehoben – `npm audit` meldete am 04.12.2026 eine hohe Lücke (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j) und hielt damit jeden PR auf.
+
+### Behoben (Musik-App)
+
+- **CCLI-Lizenzhinweis wird jetzt angezeigt** (#1267): Steht in einem Notenblatt `{footer: …}` – bei SongSelect-Blättern
+  „For use solely with the SongSelect® Terms of Use …“ –, erscheint der Text klein unter der CCLI-Liednummer: auf dem
+  Blatt (Blättern und Scrollen), in der Editor-Vorschau und im geteilten PDF. Bisher wurde die Zeile still übergangen;
+  die SongSelect-Bedingungen (5.7) verlangen, Hinweise von CCLI nicht zu entfernen. Blätter ohne `{footer}` bleiben
+  unverändert, und der Liedinhalt rückt nicht – Anmerkungen bleiben an ihrem Platz.
+
+### Neu (Musik-App)
+
+- **Notenblatt aus dem Liedtext von SongSelect** (#1262): Hat CCLI für ein Lied keine Akkorde, aber den Liedtext, entsteht trotzdem ein Notenblatt – nur mit Text, mit den Abschnitten (Vers, Chorus …) und dem Lizenzhinweis von CCLI; Akkorde lassen sich danach im Editor ergänzen. Bei **„Neues Lied“** aus SongSelect geschieht das automatisch wie bisher beim Notenblatt mit Akkorden; bei einem **bestehenden Arrangement ohne Notenblatt** heißt der Eintrag in „Dateien verwalten“ dann **„Liedtext aus SongSelect holen …“**. Welcher Eintrag erscheint, entscheiden allein die Angaben von SongSelect (Akkorde / Text vorhanden) – nie ein Fehler beim Abruf. Die dabei angelegten Dateien `.txt` und `.sng` werden gleich wieder entfernt, es bleibt nur das Notenblatt.
+
+### Geändert (Musik-App)
+
+- Hat SongSelect weder Akkorde noch Text, sondern nur ein PDF, verweist der Hinweis beim Anlegen jetzt auf das Akkordblatt unter „Dateien verwalten“ (statt „in ChurchTools hochladen“). In der Trefferliste steht bei Lieder mit Text und PDF, aber ohne Akkorde, „nur Text und Notenblatt (PDF)“.
+
+### Behoben (Musik-App)
+
+- Die Lied-Leiste über dem Blatt scrollt im Querformat auch das Lied der rechten Seite ganz ins Bild – auf der letzten Doppelseite steht das letzte Lied nicht mehr halb abgeschnitten da (#1260).
+
 ## [2.44.0] – 2026-12-03
 
 ### Neu (Musik-App)

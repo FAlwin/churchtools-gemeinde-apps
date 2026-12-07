@@ -31,6 +31,11 @@ import {
   type VerlaufEintrag,
 } from '@shared/protokolle/aufgaben';
 import { warumVon } from '@shared/protokolle/todoVorschlag';
+import { punktAusToDo, punktAusToDoText } from '@shared/protokolle/punktAusToDo';
+import { themaAus } from '@shared/protokolle/vorschlaege';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { VorschlagNeu } from './VorschlagFenster';
+import type { FensterGruppe } from './vorschlagGruppen';
 import { ohneHerkunft, type ToDoEintrag } from '@shared/protokolle/uebersicht';
 import { Einladeliste } from './Planungsfelder';
 import { Klappbar } from './Klappbar';
@@ -43,6 +48,7 @@ import {
   todoVorschlagUebernehmen,
   vorschlagAnlegen,
 } from './todoVorschlagSchreiben';
+import { GruppeFeld } from './GruppeFeld';
 import felder from './Fensterfelder.module.scss';
 import styles from './ToDoFenster.module.scss';
 
@@ -134,9 +140,11 @@ export function ToDoFenster({
   mitglieder,
   eintrag,
   vorlage,
+  startGruppe,
   modus,
   herkunft,
   leitungIn,
+  vorschlagen,
   onSitzung,
   onFertig,
   onClose,
@@ -151,10 +159,17 @@ export function ToDoFenster({
   eintrag: ToDoEintrag | null;
   /** Neues To-Do aus einer Board-Spalte (S7-3): Status bzw. Zuständige vorbelegt. */
   vorlage?: { status?: AufgabenStatus; wer?: number[] };
+  /** Neues To-Do: vorgewählte Gruppe (W18, „Neu ⌄“ auf dem Start – die zuletzt gewählte); sonst die erste. */
+  startGruppe?: number;
   /** Bei einem Vorschlag (W9b): die Leitung übernimmt ihn, oder wer vorschlug ändert ihn. */
   modus?: 'uebernehmen' | 'aendern';
   herkunft: Herkunft | null;
   leitungIn: (g: ProtokollGruppe) => boolean;
+  /**
+   * „Als Punkt für eine Sitzung vorschlagen …“ (W17): die Gruppen fürs Fenster und mein voller Name (so steht man unter
+   * einem Vorschlag). Fehlt es, gibt es die Aktion nicht.
+   */
+  vorschlagen?: { gruppen: readonly FensterGruppe[]; vollerName: string };
   onSitzung: (gruppe: number, schluessel: string) => void;
   /** Gespeichert – die Übersicht lädt neu; `hinweis`, wenn etwas nur halb ging. */
   onFertig: (hinweis: string | null) => void;
@@ -165,7 +180,9 @@ export function ToDoFenster({
   // Eigene Fenster-Kennung für die Schreibsperre des Protokolls (S7-2b) – wie ein Editor-Fenster.
   const [schreiber] = useState(() => ({ ...ich, fenster: crypto.randomUUID() }));
   const [text, setText] = useState(a?.text ?? '');
-  const [gruppeId, setGruppeId] = useState(eintrag?.gruppe.id ?? gruppen[0]?.id ?? 0);
+  const [gruppeId, setGruppeId] = useState(
+    eintrag?.gruppe.id ?? gruppen.find((g) => g.id === startGruppe)?.id ?? gruppen[0]?.id ?? 0,
+  );
   const [bis, setBis] = useState(a?.bis ?? '');
   const [status, setStatus] = useState<AufgabenStatus>(a?.status ?? vorlage?.status ?? 'offen');
   // „Jeder für sich“ (W8a): gewählter Modus und welche Teile ich im Fenster umgeschaltet habe (gegenüber dem Stand,
@@ -183,6 +200,10 @@ export function ToDoFenster({
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<Fehlermeldung | null>(null);
   const [loeschenFragen, setLoeschenFragen] = useState(false);
+  // W17: das Fenster „Punkt vorschlagen“ tritt an die Stelle des To-Do-Fensters – „Abbrechen“ führt hierher zurück.
+  const [alsPunkt, setAlsPunkt] = useState(false);
+  // Die ID des Vorschlags lebt so lange wie dieses Fenster: Abbrechen und neu öffnen legt keinen zweiten an.
+  const [punktId] = useState(() => crypto.randomUUID());
   // Neues To-Do als Mitarbeiter (W9b): für mich oder als Vorschlag an die Gruppe. „Warum?“ ist beim Vorschlag die erste Notiz.
   const [ziel, setZiel] = useState<'mich' | 'gruppe'>('mich');
   const [warum, setWarum] = useState(a?.vorschlag ? warumVon(a) : '');
@@ -606,21 +627,12 @@ export function ToDoFenster({
           {a ? (
             <Lesen titel="Gruppe">{eintrag?.gruppe.name}</Lesen>
           ) : (
-            <label className={felder.feld}>
-              <span>Gruppe</span>
-              <select
-                className={felder.eingabe}
-                value={gruppeId}
-                disabled={laeuft || gruppen.length < 2}
-                onChange={(e) => setGruppeId(Number(e.target.value))}
-              >
-                {gruppen.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <GruppeFeld
+              gruppen={gruppen}
+              wert={gruppeId}
+              gesperrt={laeuft || gruppen.length < 2}
+              onWahl={setGruppeId}
+            />
           )}
           <label className={felder.feld}>
             <span>Bis (Vorschlag)</span>
@@ -654,6 +666,46 @@ export function ToDoFenster({
         )}
       </Sheet>
     );
+
+  // **Als Punkt vorschlagen** (W17): nur, wenn ich das To-Do danach abhaken darf und noch etwas abzuhaken ist – die Regel
+  // `punktAusToDo` (dieselben Rechte prüft `toDoAendern` am frischen Stand noch einmal). Nicht beim Übernehmen/Ändern
+  // eines To-Do-Vorschlags.
+  const punkt =
+    a && vorschlagen && !modus && urspruenglich?.mitarbeit != null
+      ? punktAusToDo(a, { ich: ich.person, leitung: leitungOrig, imEntwurf })
+      : null;
+  if (alsPunkt && punkt && a && vorschlagen && urspruenglich?.mitarbeit != null) {
+    const ort = { modul, kategorie: urspruenglich.mitarbeit };
+    return (
+      <VorschlagNeu
+        id={punktId}
+        modul={modul}
+        gruppen={vorschlagen.gruppen}
+        start={urspruenglich.id}
+        ich={{ person: ich.person, name: vorschlagen.vollerName }}
+        zeitzone={gemeindeZeitzone()}
+        vorbelegt={themaAus(a.text)}
+        hinweis={punktAusToDoText(punkt)}
+        danach={() =>
+          toDoAendern(ort, a.id, punkt.aenderung, ich, leitungOrig, imEntwurf).then(
+            () => undefined,
+            (e: unknown) => {
+              throw new ApiError(
+                409,
+                `Dein Vorschlag steht. Das To-Do ist noch nicht abgehakt: ${fehlerMeldung(e).text} – „Vorschlagen“ versucht es noch einmal.`,
+              );
+            },
+          )
+        }
+        onFertig={(g) =>
+          onFertig(
+            `Punkt vorgeschlagen in „${g.name}“ – ${punkt.wirkung === 'teil' ? 'dein Teil ist abgehakt' : 'das To-Do ist erledigt'}.`,
+          )
+        }
+        onClose={() => setAlsPunkt(false)}
+      />
+    );
+  }
 
   if (loeschenFragen)
     return (
@@ -735,28 +787,18 @@ export function ToDoFenster({
         {a && !darf.gruppe ? (
           <Lesen titel="Gruppe">{eintrag?.gruppe.name}</Lesen>
         ) : (
-          <label className={felder.feld}>
-            <span>Gruppe</span>
-            <select
-              className={felder.eingabe}
-              value={gruppeId}
-              disabled={laeuft || gruppen.length < 2}
-              onChange={(e) => {
-                const g = Number(e.target.value);
-                setGruppeId(g);
-                // Zuständig sein können nur Mitglieder der Gruppe – wer dort nicht ist, fällt weg.
-                const neu = mitglieder.get(g);
-                if (Array.isArray(neu))
-                  setWer(new Set([...wer].filter((p) => neu.some((x) => x.id === p))));
-              }}
-            >
-              {gruppen.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <GruppeFeld
+            gruppen={gruppen}
+            wert={gruppeId}
+            gesperrt={laeuft || gruppen.length < 2}
+            onWahl={(g) => {
+              setGruppeId(g);
+              // Zuständig sein können nur Mitglieder der Gruppe – wer dort nicht ist, fällt weg.
+              const neu = mitglieder.get(g);
+              if (Array.isArray(neu))
+                setWer(new Set([...wer].filter((p) => neu.some((x) => x.id === p))));
+            }}
+          />
         )}
         {darf.frist ? (
           <label className={felder.feld}>
@@ -1022,6 +1064,13 @@ export function ToDoFenster({
             </button>
           ) : (
             <p className={felder.leise}>{ohneHerkunft(a)}</p>
+          )}
+          {punkt && (
+            <div className={styles.alsPunkt}>
+              <TextKnopf disabled={laeuft} onClick={() => setAlsPunkt(true)}>
+                <Icon name="idee" size={16} /> Als Punkt für eine Sitzung vorschlagen …
+              </TextKnopf>
+            </div>
           )}
         </div>
       )}

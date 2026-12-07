@@ -40,6 +40,8 @@ export interface VorschlagAktionen<T extends ZeilenDaten = Vorschlag> {
   uebernehmen?: (v: T) => Promise<void>;
   naechstesMal?: (v: T) => Promise<void>;
   ablehnen?: (v: T) => void;
+  /** Ein vorgemerkter Vorschlag (W17): einer Sitzung geben (Fenster „Sitzung wählen“). */
+  zuordnen?: (v: T) => void;
 }
 
 /** Das Schild in der Zeile: nur wo es etwas sagt – „offen“ ist der Normalfall der Liste, Übernommene stehen nicht darin. */
@@ -95,6 +97,13 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
   const eigen = darfAendern(v, ich);
   const verschoben = v.stand === 'offen' && v.verlauf[v.verlauf.length - 1]?.art === 'verschoben';
   const entscheiden = v.stand === 'offen' && !direkt;
+  // Der blaue Knopf: „Übernehmen“ – oder bei einem vorgemerkten ohne Sitzung (W17) „Sitzung wählen …“.
+  const haupt =
+    v.stand === 'offen' && aktionen.zuordnen
+      ? { text: 'Sitzung wählen …', klick: () => aktionen.zuordnen!(v) }
+      : entscheiden && aktionen.uebernehmen
+        ? { text: texte.uebernehmen ?? 'Übernehmen', klick: tun(aktionen.uebernehmen) }
+        : null;
   const knoepfe = [
     eigen && aktionen.aendern && (
       <button
@@ -118,15 +127,15 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
         Zurückziehen
       </button>
     ),
-    entscheiden && aktionen.uebernehmen && (
+    haupt && (
       <button
         key="u"
         type="button"
         className={`${styles.knopf} ${styles.blau}`}
         disabled={laeuft}
-        onClick={tun(aktionen.uebernehmen)}
+        onClick={haupt.klick}
       >
-        {texte.uebernehmen ?? 'Übernehmen'}
+        {haupt.text}
       </button>
     ),
     entscheiden && aktionen.naechstesMal && (
@@ -238,7 +247,8 @@ export function BereichKopf({
  * je kommende Sitzung, dann „Nächste Sitzung“ (noch nicht festgelegt) – darunter, nur für den Vorschlagenden und die
  * Leitung, die kleine Gruppe „Abgelehnt“ (7 Tage). Übernommene stehen nicht hier, sondern als Marke an der Sitzung. Der
  * Kopf klappt den Bereich auf und zu (das Gerät merkt es). Die Leitung kann offene Vorschläge einer festgelegten Sitzung
- * schon hier übernehmen – eingefügt wird beim Öffnen des Protokolls.
+ * schon hier übernehmen – eingefügt wird beim Öffnen des Protokolls. Zuletzt die **vorgemerkten** ohne Sitzung (W17) mit
+ * `vorgemerktAktionen` – dort „Sitzung wählen …“ statt Übernehmen.
  */
 export function VorschlaegeKarte({
   gruppe,
@@ -250,6 +260,7 @@ export function VorschlaegeKarte({
   ich,
   direkt,
   aktionen,
+  vorgemerktAktionen,
   fehler,
 }: {
   /** Die Gruppe – das Gerät merkt Einklappen und Ausblenden je Person und Gruppe. */
@@ -264,12 +275,14 @@ export function VorschlaegeKarte({
   direkt: boolean;
   /** Die Aktionen für eine Sitzung – ohne Sitzung („Nächste Sitzung“) gibt es nichts zu übernehmen. */
   aktionen: (s: Sitzung | null) => VorschlagAktionen;
+  /** Für vorgemerkte Vorschläge (W17) – ohne Sitzung gibt es nichts zu übernehmen, aber eine zu wählen. */
+  vorgemerktAktionen: VorschlagAktionen;
   fehler: string | null;
 }) {
   const [aufId, setAufId] = useState<string | null>(null);
   const [wahl, setWahl] = useBereichWahl(ich, gruppe);
   const [aus, ausblenden] = useAusgeblendet(ich, gruppe);
-  const { gruppen } = vorschlaegeOrdnen(liste, kommend, heute, zeitzone);
+  const { gruppen, vorgemerkt } = vorschlaegeOrdnen(liste, kommend, heute, zeitzone);
   const abgelehnt = abgelehntSichtbar(liste, ich, leitung, heute, zeitzone, aus);
   const offen = liste.filter((v) => v.stand === 'offen').length;
   const bereichAuf = bereichOffen(wahl, offen);
@@ -289,7 +302,7 @@ export function VorschlaegeKarte({
       )}
       {bereichAuf && (
         <div className={styles.rumpf}>
-          {!gruppen.length && !abgelehnt.length && (
+          {!gruppen.length && !vorgemerkt.length && !abgelehnt.length && (
             <p className={styles.leer}>
               Keine offenen Vorschläge. Mit „Punkt vorschlagen“ bringst du ein Thema für eine
               Sitzung ein.
@@ -318,6 +331,26 @@ export function VorschlaegeKarte({
               </ul>
             </div>
           ))}
+          {vorgemerkt.length > 0 && (
+            <div>
+              <div className={styles.gruppe}>Vorgemerkt · noch keine Sitzung</div>
+              <ul className={styles.liste}>
+                {vorgemerkt.map((v) => (
+                  <VorschlagZeile
+                    key={v.id}
+                    v={v}
+                    ich={ich}
+                    direkt={direkt}
+                    aktionen={vorgemerktAktionen}
+                    // „kommt ins Protokoll“ stimmt hier nicht – ohne Sitzung kommt er nirgends hinein.
+                    ohneMarke
+                    auf={aufId === v.id}
+                    onKlick={() => umschalten(v.id)}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
           {abgelehnt.length > 0 && (
             <div>
               <div className={styles.gruppe}>Abgelehnt · verschwindet nach 7 Tagen</div>

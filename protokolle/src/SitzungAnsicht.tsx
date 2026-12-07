@@ -46,6 +46,7 @@ export function SitzungAnsicht({
   naechste,
   teilen,
   onBeginnen,
+  onVorschlagen,
   onBearbeiten,
   onZuruecknehmen,
   onLoeschen,
@@ -69,6 +70,11 @@ export function SitzungAnsicht({
   teilen?: TeilenRahmen;
   /** Wer schreiben darf (S5-1, seit W16 auch „Schreibt mit“): Protokoll zu dieser Sitzung beginnen – fehlt sonst. */
   onBeginnen?: () => void;
+  /**
+   * W17: „Punkt vorschlagen“ für diese Sitzung – der Aufrufer gibt es nur für kommende Sitzungen ab heute in Gruppen mit
+   * „Mitarbeit“ (freigegebene stehen nie unter „Kommend“).
+   */
+  onVorschlagen?: () => void;
   /** Nur für die Leitung (K2b): Titel, Zeit, Eingeladene ändern oder absagen – fehlt bei freigegebenen Protokollen. */
   onBearbeiten?: () => void;
   /** Nur für die Leitung (S6-1): „Freigabe zurücknehmen“ bei einem freigegebenen Protokoll. */
@@ -135,8 +141,16 @@ export function SitzungAnsicht({
             )}
             {kopf?.status === 'frei' && <FreigabeMarke kopf={kopf} zeitzone={zeitzone} />}
           </div>
-          {(onBearbeiten || onZuruecknehmen || onLoeschen || darfTeilen) && (
+          {(onVorschlagen || onBearbeiten || onZuruecknehmen || onLoeschen || darfTeilen) && (
             <div className={styles.aktionen}>
+              {onVorschlagen && (
+                <KopfKnopf
+                  label="Punkt vorschlagen"
+                  title="Einen Punkt für diese Sitzung vorschlagen"
+                  symbol={<Icon name="idee" size={16} />}
+                  onClick={onVorschlagen}
+                />
+              )}
               {onBearbeiten && (
                 <KopfKnopf
                   label="Bearbeiten"

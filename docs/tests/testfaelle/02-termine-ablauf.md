@@ -402,16 +402,18 @@ Person, die an dem Termin **nirgends** eingeteilt ist.
 sehen; Weiter/Zurück stehen unten; du siehst nur die Infos deiner Dienstgruppe.
 
 1. **„Live“** öffnen, bei Breite 1280, 900 und am Handy: lange Titel und Namen stehen **neben- bzw. untereinander, nie
-   übereinander**; nichts läuft aus dem Bild. Am Handy stehen die Namen unter dem Titel.
+   übereinander**; nichts läuft aus dem Bild. Ab iPad-Breite ist die Liste eine Tabelle (Eintrag und Zuständig in eigenen
+   Spalten, TF-ABLAUF-58), am Handy stehen die Namen unter dem Titel.
 2. Die **Überschriften** des Ablaufs stehen als leise Bänder in der Liste; zwischen dem letzten Punkt vor Beginn und dem ersten
    danach steht eine **blaue Linie „Beginn 10:00“**. Die Stelle (nach „Starten“ und „Weiter“) stimmt weiter mit der
    Live-Agenda von ChurchTools überein.
 3. Unten steht die Leiste: links **‹ ZURÜCK** mit dem Titel des vorigen Punkts, in der Mitte **− 1 Min / + 1 Min** (nur wenn
    Live läuft), rechts **WEITER ›** blau gefüllt mit dem Titel des nächsten Punkts (am letzten Punkt „Ende“). Vor dem Start nur
-   **Starten**. Am Handy: dieselbe Leiste über dem Home-Strich, lange Titel enden mit „…“. Rechts neben der Liste bleiben nur
-   Kreis und Zeitkonto (TF-ABLAUF-46).
-4. **Infos:** Unter „Jetzt“ stehen nur die Infos der Dienstgruppe, in der du eingeteilt bist, und klein unter jedem Punkt mit
-   Info – auch unter dem laufenden, nicht unter erledigten. Die Infos der anderen Gruppe stehen nirgends.
+   **Starten**. Am Handy: dieselbe Leiste über dem Home-Strich, lange Titel enden mit „…“. Neben (quer) bzw. über (hochkant,
+   Handy) der Liste stehen nur Kreis, Zeitkonto und Ende (TF-ABLAUF-46, TF-ABLAUF-58).
+4. **Infos:** Unter „Jetzt“ stehen nur die Infos der Dienstgruppe, in der du eingeteilt bist, und bei jedem Punkt mit Info – am
+   Handy klein darunter, am iPad in der Spalte der Dienstgruppe –, auch beim laufenden, nicht bei erledigten. Die Infos der
+   anderen Gruppe stehen nirgends.
 5. Mit der zweiten Person (nirgends eingeteilt): es gilt wie bisher die Auswahl unter „Spalten“.
 6. Die Restzeit im Kreis zeigt bei überzogener Zeit „−0:45“ (Minus), nicht „+0:45“.
 7. Ohne Steuer-Recht: keine Leiste unten, die Liste sonst wie oben.
@@ -1710,5 +1712,42 @@ Termin, dessen Ablauf in ChurchTools abgeschlossen ist („Ablaufplan festlegen�
 - **Betrifft:** `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/LiveAnsicht.module.scss`, `dienstplaner/src/Rueckblick.tsx`, `shared/ct/liveVerlauf.ts`, `shared/ct/liveRueckblick.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`, `ui/fenster/ConfirmDialog.tsx`, `ui/fenster/FensterEbene.tsx`, `ui/bedienung/MehrMenue.tsx`
 - **Automatisiert:** ja – `dienstplaner/src/LiveAnsicht.termintag.test.tsx` (Starten-Sperre mit fester Uhr: davor/genau um 0:00/Uhr läuft weiter/läuft schon/ohne Recht, Hinweis mit und ohne Steuer-Recht, Grund unter dem Zeitkonto bei altem Start und nicht bei Start am Termintag, kleinere Schrift für lange Zahlen im Ring (`ringLaenge` in `shared/ct/liveAgenda.test.ts`), ⋯-Menü nur mit Recht und laufendem Live, Nachfrage, Abbrechen, CT-Fehler, Verlauf mit `reset`, Termintag und Plan-Dauer in der Anzeige), `shared/ct/liveVerlauf.test.ts` (Reset, `vorTermin`, `ueberlang`, `durchgeklickt`, `gemessen`), `shared/ct/liveRueckblick.test.ts` (der 29.11. nachgestellt: Soundcheck, durchgeklickte Punkte, Beginn, Ø), `shared/dienstplan/liveVerlaufSpeicher.test.ts` (Schlüssel `r`), `dienstplaner/src/Rueckblick.test.tsx`; Gegenproben (Reset, vorTermin, überlang samt 4-Fachem, durchgeklickt samt Fortsetzung, Starten-Sperre, Hinweis, ⋯-Menü, Nachfrage, `FensterImBody`) einzeln rot; von Hand bleibt der Blick am Gerät und gegen die echte Live-Agenda
 - **Historie:** 07.12.2026 Ring: lange Zahl ragte über den Ring (Testbau 07.12b, Termin 397); 07.12.2026 Grund unter dem Zeitkonto (Alwin, nach der Prüfung am 04.12.: „+2834:21 gespart“); 03.12.2026, nach dem 29.11. (Termin 839: am 26.11. gestartet, nie beendet, am Sonntag durchgeklickt); Bauplan Dienstplaner, Live-Ansicht 2 (L4)
+
+</details>
+
+### TF-ABLAUF-58 · „Live“ kompakt am Handy, Tabelle am iPad, Dauer je Punkt
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`?demo`, Termin „Gottesdienst (Live-Probe)“), einen **heutigen** Termin mit
+Ablauf, an dem du in einem Dienst mit „Live-Agenda steuern“ eingeteilt bist. Im Ablauf: ein Lied **ohne Dauer** direkt nach einem
+Punkt mit Dauer und eine Info deiner Dienstgruppe an einem kommenden Punkt. Ein Handy (oder Breite 390) und ein iPad (quer und
+hochkant). **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Am Handy bleibt Platz für den Ablauf, am iPad nutzt die Liste die ganze Breite als Tabelle, und jeder Punkt
+nennt seine Dauer – auch die tatsächliche.
+
+1. **Handy:** „Live“ öffnen und starten. Kreis, Zeitkonto und Ende stehen als **schmale Reihe** oben; nichts ragt rechts heraus.
+   Darunter „Jetzt“, „Dann“ und der Ablauf – alles scrollt **zusammen**.
+2. Nach unten scrollen, bis der große Titel weg ist: oben erscheint eine **schmale Zeile** „Titel · 3:58 noch · +6:47 ⌃“
+   (Restzeit rot, wenn über der Zeit; Zeitkonto grün/rot). Ein Tipp darauf scrollt **nach oben**; dort verschwindet die Zeile.
+3. Gescrollt lassen und **Weiter** drücken: die Ansicht **springt nicht** nach oben; der neue Punkt steht unter der schmalen Zeile
+   im Bild, die Zeile zeigt seinen Titel. Ganz oben (Titel zu sehen) drückt man Weiter → die Ansicht bleibt oben.
+4. **Dauer:** kommende Punkte grau „5 Min“, der laufende „0:10 / 20 Min“ (zählt mit), erledigte die **gelaufene Zeit** (z. B. „4:10“)
+   mit ± daneben – grün „+0:50“ gespart, rot „−1:40“ überzogen. Ein durchgeklickter Punkt (unter 30 Sekunden) zeigt „–“. Der laufende
+   Punkt hat noch kein ±, auch wenn er überzieht.
+5. **Lied ohne Dauer:** läuft es mit dem aktuellen Punkt mit, steht es unter „Jetzt“ als eigene Zeile **„♪ Lied – … · ohne eigene
+   Zeit“**, nicht mehr als „mit …“. In der Liste steht es weiter mit seiner Uhrzeit, ohne Dauer.
+6. **iPad quer** (1180): die Liste ist eine **Tabelle** über die ganze Breite – Kopf „Zeit · Eintrag · Zuständig · <deine
+   Dienstgruppe> · Dauer · ±“, der Kopf bleibt beim Scrollen stehen. Infos stehen in der Spalte der Dienstgruppe (nicht bei
+   erledigten); eine Dienstgruppe ohne Infos in diesem Ablauf bekommt keine Spalte. Kreis, Zeitkonto und Ende stehen rechts.
+7. **iPad hochkant** (820): Kreis, Zeitkonto und Ende stehen als **Reihe über „Jetzt“**, die Zahl passt in den kleineren Kreis;
+   die Tabelle nutzt die volle Breite. Weiter drücken: der laufende Punkt bleibt in der Tabelle zu sehen (nicht unter dem Kopf).
+8. Unter „Meine Anzeige“ die Infos ausschalten → keine Info-Spalte mehr, die Tabelle bleibt.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/LiveAnsicht.module.scss`, `shared/ct/liveVerlauf.ts`, `shared/ct/liveAgenda.ts`, `ui/bedienung/KlickZeile.tsx`
+- **Automatisiert:** ja – `shared/ct/liveVerlauf.test.ts` (`dauerJePunkt`: Plan, laufend, erledigt mit ±, Überziehen ohne ±, ohne Lauf ab dem Stand, durchgeklickt, Ende/weggelassen/Lied ohne Dauer), `shared/ct/liveAgenda.test.ts` (`planDauerText`), `dienstplaner/src/LiveAnsicht.test.tsx` (Tabellenkopf nur mit Spalten, die Infos haben; Handy ohne Tabelle; feste Zeile mit nachgestelltem IntersectionObserver und Tipp nach oben; kein Sprung nach Weiter, wenn der Titel zu sehen ist; neuer Punkt ins Bild, wenn nicht; ♪-Zeilen), `dienstplaner/src/LiveAnsicht.verlauf.test.tsx` (gelaufene Zeit neben dem ±), `ui/design/liveListeUeberlauf.test.ts` (Raster als Quelltext); Gegenproben (Wächter „Titel zu sehen“, Scrollen, Spaltenfilter, Infos erledigter in der Tabelle, feste Zeile, gelaufene Zeit) einzeln rot; von Hand bleibt der Blick am echten Handy und iPad
+- **Historie:** 07.12.2026, Alwin nach dem Gottesdienst 06.12. („der obere Teil nimmt zu viel Platz ein“, „mir fehlt die Dauer der einzelnen Punkte“); Entwurf `dienstplaner-planung/entwurf/live-kompakt.html`; Bauplan Dienstplaner, Live-Ansicht 2 (L4-6)
 
 </details>

@@ -988,6 +988,22 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Hinweisen, Daten bearbeiten für Leitungen – der erste Admin-Haken legt sie an); unsichtbare Obergruppen als grauer Kasten
   mit Schloss (`/groups/hierarchies` ist rechteunabhängig, `/groups/{id}/parents` verschweigt sie). In der Test-Instanz
   abgenommen (TF-ORG-25–28, ZIP `test-07.12`, Spike simuliert). Organigramm hat keine Einführung.
+- **`protokolle-v1.12.0` (07.12.2026) = Punkt vorschlagen von überall (W17, #1279) + „Neu ⌄“ auf der Startseite (W18, #1281).**
+  W17: „Punkt vorschlagen“ auch in „Alle Gruppen“, in einer geöffneten kommenden Sitzung und aus einem To-Do; Vorschlag ohne
+  Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
+  Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
+  `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
+- **`dienstplan-v2.5.0` (07.12.2026) = Live-Ansicht kompakt am Handy, Tabelle am iPad, Dauer je Punkt (#1278).** Am Handy
+  scrollt alles zusammen, eine feste Zeile (Titel, Restzeit, Zeitkonto) erscheint, sobald die Überschrift unter „Jetzt“ aus dem
+  Bild ist; am iPad eine Tabelle mit je Dienstgruppe einer Info-Spalte (quer Kreis daneben, hochkant darüber). Dauer je Punkt aus
+  `dauerJePunkt` (`shared/ct/liveVerlauf.ts`), der laufende ohne ±. In der Test-Instanz abgenommen (ZIP 07.12c, Termin 397).
+- **v2.45.0 · `dienstplan-v2.4.0` (07.12.2026) = Ablauf abschließen/öffnen ohne „Bearbeiten“ (#1273) + Live-Ansicht:
+  Grund unter dem Zeitkonto bei Start vor dem Termintag (#1274), lange Zahl im Ring kleiner (#1275).** Gemeinsamer Baustein
+  `ui/ablauf/useAblaufAbschluss.tsx` (⋯ „Ablauf abschließen …“ mit Rückfrage, „Öffnen“ ohne Rückfrage), geschrieben nur über
+  `ablaufAbschliessen` (`shared/ct/schreibKern.ts`); Ring-Schrift nach `ringLaenge()` (`shared/ct/liveAgenda.ts`). Musik-App
+  bringt dazu #1260 (Lied-Leiste), #1262 (Notenblatt aus Liedtext), #1267 (CCLI-Lizenzhinweis), #1270 (kompaktes Blatt).
+  Tour `setlist-v3` bewusst nicht erhöht (Alwin, 07.12.: nur Text ergänzt). In der Test-Instanz abgenommen (ZIPs 04.12a,
+  07.12/07.12b; #1260/#1267 am 07.12. lesend nachgeprüft, #1262 nur per Tests – SongSelect-Kontingent).
 - **`dienstplan-v2.3.0` (03.12.2026) = Termin bearbeiten wie in ChurchTools (T3, #1257/#1258/#1265) + Live-Start nur am
   Termintag (#1259).** Stift „Termin bearbeiten“: Titel/Zeit/Kalender über den Kalendereintrag (Teilen wie Protokolle K2b-2,
   gemeinsamer Baustein `shared/ct/terminSerie.ts`), Rückfrage bei Serien; „Absagen …“ per `POST /events/{id}/cancel`

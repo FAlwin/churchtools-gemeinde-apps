@@ -18,6 +18,7 @@ import type { Sitzung } from '@shared/protokolle/sitzungen';
 import { ladeGruppenMitglieder } from './mitglieder';
 import { sitzungFestlegen } from './planen';
 import { EinladungHinweis } from './EinladungHinweis';
+import { GruppeFeld } from './GruppeFeld';
 import { Einladeliste, Planungsfelder } from './Planungsfelder';
 import felder from './Fensterfelder.module.scss';
 import styles from './SitzungFestlegen.module.scss';
@@ -29,6 +30,9 @@ type Mitglieder = { art: 'laedt' } | { art: 'fertig'; liste: Person[] } | { art:
  * Uhrzeit, Dauer (vorbelegt wie die letzte Sitzung) und wer eingeladen wird (alle aktiven Mitglieder, abwählbar). Legt
  * den Kalendertermin mit Besprechungsanfrage, das Gruppentreffen und die geplante Sitzung an. Das Fenster sagt vor dem
  * Festlegen, dass die Einladungen **sofort** per Mail rausgehen. „Neue Sitzung“ (außerordentlich) ist dasselbe Fenster.
+ *
+ * **Vom Start aus** (W18) mit dem Feld „Gruppe“ (`gruppenwahl`): Der Aufrufer reicht beim Wechsel die Daten der neuen Gruppe
+ * herein (`gruppe`, `kategorie`, `kalender`, `sitzungen`); das Fenster belegt dann neu vor und lädt deren Mitglieder.
  */
 export function SitzungFestlegen({
   art,
@@ -41,6 +45,7 @@ export function SitzungFestlegen({
   ich,
   zeitzone,
   jetzt,
+  gruppenwahl,
   onFestgelegt,
   onClose,
 }: {
@@ -59,6 +64,8 @@ export function SitzungFestlegen({
   zeitzone: string;
   /** Für Tests; sonst die Uhr. */
   jetzt?: Date;
+  /** Das Feld „Gruppe“ (W18, vom Start aus): die Gruppen, in denen man festlegen darf – gewählt ist `gruppe`. */
+  gruppenwahl?: { gruppen: readonly { id: number; name: string }[]; onWahl: (id: number) => void };
   /** Festgelegt – `sitzung` ist die ID der geplanten Sitzung (`null`, wenn sie nicht vermerkt werden konnte). */
   onFestgelegt: (sitzung: string | null) => void;
   onClose: () => void;
@@ -66,14 +73,14 @@ export function SitzungFestlegen({
   const [heute] = useState(() => tagAusIso((jetzt ?? new Date()).toISOString(), zeitzone));
   // „Neue Sitzung“ (außerordentlich): wie die letzte, die schon war – nicht nach der schon geplanten nächsten
   // (beim Durchklicken 28.10.2026: sonst schlug das Fenster einen Tag Monate nach der März-Sitzung vor).
-  const [p, setP] = useState<Planung>(() =>
+  const vorbelegt = () =>
     vorbelegung({
       sitzungen,
       bis: bis ?? (art === 'neu' ? { beginn: (jetzt ?? new Date()).toISOString() } : null),
       heute,
       zeitzone,
-    }),
-  );
+    });
+  const [p, setP] = useState<Planung>(vorbelegt);
   const geladen = useLaden(() => ladeGruppenMitglieder(gruppe.id), [gruppe.id]).stand;
   const mitglieder: Mitglieder =
     geladen.art !== 'fertig'
@@ -86,6 +93,14 @@ export function SitzungFestlegen({
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<Fehlermeldung | null>(null);
   const [ende, setEnde] = useState<{ sitzung: string | null; texte: string[] } | null>(null);
+  // Eine andere Gruppe gewählt (W18): neu vorbelegen wie beim Öffnen, die Einladeliste gilt wieder für alle ihre Mitglieder.
+  const [fuer, setFuer] = useState(gruppe.id);
+  if (fuer !== gruppe.id) {
+    setFuer(gruppe.id);
+    setP(vorbelegt());
+    setEingeladen(null);
+    setFehler(null);
+  }
 
   const liste = useMemo(
     () => (geladen.art === 'fertig' && geladen.daten !== 'verborgen' ? geladen.daten : []),
@@ -160,10 +175,19 @@ export function SitzungFestlegen({
         )
       }
     >
-      <p className={felder.unter}>
-        {gruppe.name}
-        {art === 'neu' ? ' · außerordentlich' : ''}
-      </p>
+      {gruppenwahl && !ende ? (
+        <GruppeFeld
+          gruppen={gruppenwahl.gruppen}
+          wert={gruppe.id}
+          gesperrt={laeuft || gruppenwahl.gruppen.length < 2}
+          onWahl={gruppenwahl.onWahl}
+        />
+      ) : (
+        <p className={felder.unter}>
+          {gruppe.name}
+          {art === 'neu' ? ' · außerordentlich' : ''}
+        </p>
+      )}
       {ende ? (
         <div className={styles.ende} role="status">
           <p>Die Sitzung ist festgelegt.</p>

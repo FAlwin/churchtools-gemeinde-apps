@@ -797,7 +797,16 @@ const ABLAUF_107: DemoPunkt[] = [
   { id: 33, type: 'header', title: 'Lobpreis' },
   { id: 34, type: 'normal', title: 'Begrüßung', duration: 300 },
   { id: 35, type: 'song', title: 'Lied', duration: 300, song: { title: 'Halleluja' } },
-  { id: 36, type: 'normal', title: 'Predigt', duration: 1200, note: 'Thema: Psalm 23' },
+  {
+    id: 36,
+    type: 'normal',
+    title: 'Predigt',
+    duration: 1200,
+    note: 'Thema: Psalm 23',
+    serviceGroupNotes: [{ serviceGroupId: 3, note: 'Headset, Folien ab Folie 4' }],
+  },
+  // Ein Lied ohne eigene Zeit läuft mit der Predigt mit – unter „Jetzt“ als eigene Zeile mit ♪ (07.12.2026).
+  { id: 38, type: 'song', title: 'Lied', duration: 0, song: { title: 'Der Herr ist mein Hirte' } },
   { id: 37, type: 'normal', title: 'Segen', duration: 300 },
 ];
 

@@ -17,12 +17,13 @@ import {
   uebernommenFuer,
   vorschlagAendern,
   zielSitzung,
+  zuordnen,
   zurueckziehen,
   type Vorschlag,
 } from '@shared/protokolle/vorschlaege';
 import { ladeMitarbeit, ladeSitzungen, type GruppenSitzungen } from './lesen';
 import { VorschlaegeKarte, type VorschlagAktionen } from './Vorschlaege';
-import { VorschlagAblehnen, VorschlagFenster } from './VorschlagFenster';
+import { SitzungWaehlen, VorschlagAblehnen, VorschlagFenster } from './VorschlagFenster';
 import { vorschlagEinreichen, vorschlagSchreiben } from './vorschlaegeSchreiben';
 import { freigabeZuruecknehmen } from './schreiben';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -42,7 +43,7 @@ import { NaechsteSitzung } from './NaechsteSitzung';
 import { ProtokollNeu } from './ProtokollNeu';
 import { HinzufuegenMenue, type Option } from '@ui/bedienung/OptionWaehlen';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
-import { darfSchreibenIn, istLeitungIn } from '@shared/protokolle/zugang';
+import { darfSchreibenIn, darfSitzungFestlegen, istLeitungIn } from '@shared/protokolle/zugang';
 import styles from './Sitzungen.module.scss';
 
 // Der Editor (BlockNote, gut 1 MB) wird erst geladen, wenn die Leitung ein Protokoll schreibt (S4-1) – wer nur liest,
@@ -127,9 +128,10 @@ export function Sitzungen({
   const [herkunft, setHerkunft] = useState<string | null>(null);
   // Vorschläge (S5-4): das offene Fenster und eine Meldung, wenn eine Aktion in der Karte scheiterte.
   const [vorschlagFenster, setVorschlagFenster] = useState<
-    | { art: 'neu'; id: string }
+    | { art: 'neu'; id: string; sitzung?: string }
     | { art: 'aendern'; v: Vorschlag }
     | { art: 'ablehnen'; v: Vorschlag }
+    | { art: 'zuordnen'; v: Vorschlag }
     | null
   >(null);
   const [vorschlagFehler, setVorschlagFehler] = useState<string | null>(null);
@@ -202,7 +204,8 @@ export function Sitzungen({
 
   const alle =
     zustand.art === 'fertig' ? [...zustand.daten.kommend, ...zustand.daten.protokolle] : [];
-  const darfFestlegen = istLeitung && zustand.art === 'fertig' && zustand.daten.kalender !== null;
+  const darfFestlegen =
+    !!gruppe && zustand.art === 'fertig' && darfSitzungFestlegen(gruppe, schreibbar, zustand.daten);
   // Bearbeiten darf die Leitung, was nicht freigegeben ist und einen Termin oder ein Protokoll hat (K2b).
   const darfBearbeiten = (s: Sitzung) =>
     istLeitung && s.kopf?.status !== 'frei' && (s.termin !== null || s.kopf !== null);
@@ -331,6 +334,19 @@ export function Sitzungen({
       ? { ablehnen: (v: Vorschlag) => setVorschlagFenster({ art: 'ablehnen', v }) }
       : {}),
   });
+  // Vorgemerkt ohne Sitzung (W17): ändern und zurückziehen wie sonst; eine Sitzung geben darf, wer schreibt – solange es
+  // eine ab heute gibt. „Übernehmen“ gibt es hier nicht: Erst bekommt der Punkt eine Sitzung, dann entscheidet man dort.
+  const abHeute = kommend.filter((s) => tagAusIso(s.beginn, zone) >= heute);
+  const vorgemerktAktionen: VorschlagAktionen = {
+    aendern: (v) => setVorschlagFenster({ art: 'aendern', v }),
+    zurueckziehen: (v) => vorschlagTun(v.id, (x) => zurueckziehen(x, ichV, jetzt())),
+    ...(schreibtHier && abHeute.length
+      ? { zuordnen: (v: Vorschlag) => setVorschlagFenster({ art: 'zuordnen', v }) }
+      : {}),
+    ...(istLeitung
+      ? { ablehnen: (v: Vorschlag) => setVorschlagFenster({ art: 'ablehnen', v }) }
+      : {}),
+  };
   const offeneFuerZeile = (s: Sitzung) => offeneFuer(vorschlaege, s, kommend, heute, zone).length;
   const uebernommenFuerZeile = (s: Sitzung) =>
     uebernommenFuer(vorschlaege, s, kommend, heute, zone);
@@ -351,17 +367,43 @@ export function Sitzungen({
         />
       );
     }
+    if (vorschlagFenster.art === 'zuordnen') {
+      const v = vorschlagFenster.v;
+      return (
+        <SitzungWaehlen
+          vorschlag={v}
+          sitzungen={abHeute}
+          zeitzone={zone}
+          onWaehlen={async (s) => {
+            vorschlagSetzen(
+              await vorschlagSchreiben(mOrt, v.id, (x) => zuordnen(x, s, ichV, jetzt())),
+            );
+            setVorschlagFenster(null);
+          }}
+          onClose={() => setVorschlagFenster(null)}
+        />
+      );
+    }
     const f = vorschlagFenster;
     const vorher = f.art === 'aendern' ? f.v : null;
     return (
       <VorschlagFenster
-        gruppe={gruppe.name}
-        sitzungen={kommend.filter((s) => tagAusIso(s.beginn, zone) >= heute)}
+        gruppen={[
+          {
+            id: gruppe.id,
+            name: gruppe.name,
+            mitarbeit: mOrt.kategorie,
+            sitzungen: abHeute,
+            direkt,
+          },
+        ]}
+        start={{ gruppe: gruppe.id, sitzung: f.art === 'neu' ? f.sitzung : null }}
+        gruppeFest
         vorher={vorher}
         jetzt={vorher ? zielSitzung(vorher, kommend, heute, zone) : null}
-        direkt={direkt}
         zeitzone={zone}
-        onSpeichern={async (x) => {
+        onSpeichern={async ({ titel, text, ziel }) => {
+          const x = { titel, text, ziel };
           vorschlagSetzen(
             f.art === 'aendern'
               ? await vorschlagSchreiben(mOrt, f.v.id, (y) => vorschlagAendern(y, x, ichV, jetzt()))
@@ -414,6 +456,7 @@ export function Sitzungen({
         modul={modul}
         gruppen={gruppen}
         ich={ich}
+        vollerName={vollerName}
         schreibbar={schreibbar}
         titelWahl={titelWahl}
         onOeffnen={(g, schluessel) => {
@@ -561,6 +604,17 @@ export function Sitzungen({
           naechste={naechsteVon(offen)}
           teilen={teilenVon(offen)}
           onBeginnen={darfSchreiben ? () => setBeginnt(offen) : undefined}
+          // W17: einen Punkt für diese Sitzung vorschlagen – nur für kommende ab heute, nur mit „Mitarbeit“.
+          onVorschlagen={
+            mOrt && abHeute.some((s) => s.schluessel === offen.schluessel)
+              ? () =>
+                  setVorschlagFenster({
+                    art: 'neu',
+                    id: crypto.randomUUID(),
+                    sitzung: offen.schluessel,
+                  })
+              : undefined
+          }
           onBearbeiten={darfBearbeiten(offen) ? () => setBearbeiten(offen) : undefined}
           onZuruecknehmen={
             istLeitung && offen.kopf?.status === 'frei'
@@ -592,6 +646,7 @@ export function Sitzungen({
         {beginnenFenster()}
         {festlegenFenster(false)}
         {bearbeitenFenster(false)}
+        {vorschlagFensterAnzeigen()}
         {loeschen && offen.kopf && gruppe.protokolle !== null && (
           <ProtokollLoeschen
             sitzung={offen}
@@ -698,6 +753,7 @@ export function Sitzungen({
               ich={ich.person}
               direkt={direkt}
               aktionen={vorschlagAktionen}
+              vorgemerktAktionen={vorgemerktAktionen}
               fehler={vorschlagFehler}
             />
           )}

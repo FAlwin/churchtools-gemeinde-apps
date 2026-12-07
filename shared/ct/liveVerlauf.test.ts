@@ -10,6 +10,7 @@ import {
 import {
   abweichungen,
   ausgenommen,
+  dauerJePunkt,
   ausnahmenEnthalten,
   ausnahmenZusammenfuehren,
   ausnahmeSetzen,
@@ -1100,5 +1101,82 @@ describe('gelaufenJePunkt / abweichungen – nicht gemessene Punkte', () => {
     const laeufe = laeufeAus(v, { ab: TAG }).laeufe;
     const g = gelaufenJePunkt(laeufe, T0 + 200_000);
     expect(g.get(liste[0].id)).toMatchObject({ ms: 100_000, gemessen: true });
+  });
+});
+
+describe('dauerJePunkt – Dauer je Punkt in der Live-Liste (Alwin 07.12.2026)', () => {
+  const stand = (stelle: number | null, seit: number | null) => standVon(stelle, seit);
+
+  it('nicht gestartet: jeder Punkt zeigt seine geplante Dauer', () => {
+    const d = dauerJePunkt(liste, [], T0, null);
+    expect([...d.values()]).toEqual(liste.map(() => ({ art: 'plan', planSek: 300 })));
+  });
+
+  it('läuft: erledigt mit gelaufener Zeit und ±, der laufende mit gelaufener Zeit, der Rest nach Plan', () => {
+    const v = [wechselAus(liste, 1, T0), wechselAus(liste, 2, T0 + 360_000)];
+    const laeufe = laeufeAus(v).laeufe;
+    const d = dauerJePunkt(liste, laeufe, T0 + 480_000, stand(2, T0 + 360_000));
+    expect(d.get(liste[0].id)).toEqual({
+      art: 'gelaufen',
+      planSek: 300,
+      gelaufenSek: 360,
+      pm: -60,
+      gemessen: true,
+    });
+    expect(d.get(liste[1].id)).toEqual({ art: 'laeuft', planSek: 300, gelaufenSek: 120 });
+    expect(d.get(liste[2].id)).toEqual({ art: 'plan', planSek: 300 });
+  });
+
+  it('der laufende Punkt hat auch beim Überziehen kein ± (A14) – nur die gelaufene Zeit', () => {
+    const v = [wechselAus(liste, 1, T0)];
+    const d = dauerJePunkt(liste, laeufeAus(v).laeufe, T0 + 400_000, stand(1, T0));
+    expect(d.get(liste[0].id)).toEqual({ art: 'laeuft', planSek: 300, gelaufenSek: 400 });
+  });
+
+  it('ohne Lauf im Verlauf zählt der laufende Punkt ab dem Stand von ChurchTools', () => {
+    const d = dauerJePunkt(liste, [], T0 + 90_000, stand(1, T0));
+    expect(d.get(liste[0].id)).toEqual({ art: 'laeuft', planSek: 300, gelaufenSek: 90 });
+  });
+
+  it('nicht gemessen (durchgeklickt): gelaufene Zeit ohne ±', () => {
+    const v = [wechselAus(liste, 1, T0), wechselAus(liste, 2, T0 + 10_000)];
+    const d = dauerJePunkt(liste, laeufeAus(v).laeufe, T0 + 20_000, stand(2, T0 + 10_000));
+    expect(d.get(liste[0].id)).toEqual({
+      art: 'gelaufen',
+      planSek: 300,
+      gelaufenSek: 10,
+      pm: null,
+      gemessen: false,
+    });
+  });
+
+  it('Ende: alle erledigt; weggelassene Punkte und Lieder ohne Dauer haben keinen Eintrag', () => {
+    const items: CtAgendaItem[] = [
+      ...ITEMS.slice(0, 2),
+      {
+        id: 200,
+        title: 'Lied',
+        type: 'song',
+        duration: 0,
+        song: { songId: 1, arrangementId: 5, title: 'Treu' },
+        startTimes: { [String(EVENT)]: new Date(T0 + 10 * MIN).toISOString() },
+      } as CtAgendaItem,
+      { ...ITEMS[2], startTimes: { [String(EVENT)]: null } },
+    ];
+    const l = liveListe(items, EVENT);
+    expect(l.map((p) => [p.liedOhneDauer, p.weggelassen])).toEqual([
+      [false, false],
+      [false, false],
+      [true, false],
+      [false, true],
+    ]);
+    const v = [
+      wechselAus(l, 1, T0),
+      wechselAus(l, 2, T0 + 300_000),
+      wechselAus(l, 5, T0 + 500_000),
+    ];
+    const d = dauerJePunkt(l, laeufeAus(v).laeufe, T0 + 600_000, stand(5, T0 + 500_000));
+    expect([...d.keys()]).toEqual([l[0].id, l[1].id]);
+    expect(d.get(l[1].id)).toMatchObject({ art: 'gelaufen', gelaufenSek: 200, pm: 100 });
   });
 });

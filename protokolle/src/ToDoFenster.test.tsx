@@ -7,7 +7,12 @@ import type { Person } from '@shared/organigramm/mitglieder';
 import type { ToDoEintrag } from '@shared/protokolle/uebersicht';
 import * as W from './todoSchreiben';
 import * as N from './nachziehen';
+import * as V from './vorschlaegeSchreiben';
 import { ToDoFenster, type Herkunft } from './ToDoFenster';
+import type { FensterGruppe } from './vorschlagGruppen';
+import type { Sitzung } from '@shared/protokolle/sitzungen';
+import { zielVon, type Vorschlag } from '@shared/protokolle/vorschlaege';
+import { ApiError } from '@ui/ct/fehler';
 
 /** Fenster „To-Do“ (S7-2a) – der Schreibweg ist eine Attrappe; was er tut, prüft `todoSchreiben.test.ts`. */
 vi.mock('./todoSchreiben', () => ({
@@ -17,6 +22,10 @@ vi.mock('./todoSchreiben', () => ({
   toDoVerschieben: vi.fn(),
 }));
 vi.mock('./nachziehen', () => ({ imEntwurfNachziehen: vi.fn() }));
+vi.mock('./vorschlaegeSchreiben', () => ({
+  vorschlagEinreichen: vi.fn((_o: unknown, v: Vorschlag) => Promise.resolve(v)),
+  vorschlagSchreiben: vi.fn(),
+}));
 afterEach(cleanup);
 
 const LT: ProtokollGruppe = {
@@ -70,6 +79,8 @@ const zeige = (
     /** Leitung je Gruppe (statt für alle gleich). */
     leitungIn?: (g: ProtokollGruppe) => boolean;
     vorlage?: { status?: 'offen' | 'arbeit'; wer?: number[] };
+    /** „Als Punkt vorschlagen“ (W17) – ohne Angabe gibt es die Aktion nicht. */
+    vorschlagen?: { gruppen: readonly FensterGruppe[]; vollerName: string };
   } = {},
 ) => {
   const props = {
@@ -87,6 +98,7 @@ const zeige = (
       herkunft={q.herkunft === undefined ? FREI : q.herkunft}
       leitungIn={q.leitungIn ?? (() => q.leitung ?? true)}
       vorlage={q.vorlage}
+      vorschlagen={q.vorschlagen}
       {...props}
     />,
   );
@@ -718,5 +730,155 @@ describe('ToDoFenster: Mitarbeiter-Sicht (W9a)', () => {
     aufklappen('Zuständig');
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
     expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
+describe('ToDoFenster: „Als Punkt für eine Sitzung vorschlagen“ (W17)', () => {
+  const KLAUSUR: Sitzung = {
+    schluessel: 't:4:114',
+    beginn: '2099-03-17T17:00:00Z',
+    titel: 'Klausur',
+    termin: { kalender: 4, id: 114 },
+    treffen: null,
+    kopf: null,
+    anfragen: [],
+  };
+  const VORSCHLAGEN = {
+    gruppen: [
+      { id: 11, name: 'Leitungsteam', mitarbeit: 61, sitzungen: [KLAUSUR], direkt: false },
+      { id: 194, name: 'Jugend', mitarbeit: 65, sitzungen: [], direkt: false },
+    ],
+    vollerName: 'Alwin Friesen',
+  };
+  const AKTION = 'Als Punkt für eine Sitzung vorschlagen …';
+  const dialog = () => within(screen.getByRole('dialog', { name: 'Punkt vorschlagen' }));
+
+  it('Leitung: vorbelegt mit Gruppe, nächster Sitzung und Thema; erst der Vorschlag, dann das To-Do erledigt', async () => {
+    const { onFertig } = zeige({ vorschlagen: VORSCHLAGEN });
+    fireEvent.click(knopf(AKTION));
+    const d = dialog();
+    expect(d.getByLabelText<HTMLSelectElement>('Gruppe').value).toBe('11');
+    expect(d.getByLabelText<HTMLSelectElement>(/^Für/).value).toBe(KLAUSUR.schluessel);
+    expect(d.getByPlaceholderText<HTMLInputElement>(/Kinderbetreuung/).value).toBe('Beamer');
+    expect(d.getByText('Danach wird das To-Do als erledigt abgehakt.')).toBeTruthy();
+    fireEvent.click(d.getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(onFertig).toHaveBeenCalled());
+    const [ort, v] = vi.mocked(V.vorschlagEinreichen).mock.calls[0];
+    expect(ort).toEqual({ modul: 24, kategorie: 61 });
+    expect(v).toMatchObject({ titel: 'Beamer', name: 'Alwin Friesen', ziel: zielVon(KLAUSUR) });
+    // Kein Bezug zum To-Do im Vorschlag (entschieden 07.12.2026).
+    expect(JSON.stringify(v)).not.toContain('"b"');
+    expect(W.toDoAendern).toHaveBeenCalledWith(
+      { modul: 24, kategorie: 61 },
+      'b',
+      { status: 'erledigt' },
+      { person: 1, name: 'Alwin' },
+      true,
+      false,
+    );
+    // Erst eingereicht, dann abgehakt.
+    expect(vi.mocked(V.vorschlagEinreichen).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(W.toDoAendern).mock.invocationCallOrder[0],
+    );
+    expect(onFertig).toHaveBeenCalledWith(
+      'Punkt vorgeschlagen in „Leitungsteam“ – das To-Do ist erledigt.',
+    );
+  });
+
+  it('Mitglied, „Jeder für sich“: nur mein Teil – das Fenster sagt es', async () => {
+    const jeder = modusSetzen(BEAMER, true, 1, AM);
+    const { onFertig } = zeige({
+      eintrag: { aufgabe: jeder, gruppe: LT },
+      leitung: false,
+      vorschlagen: VORSCHLAGEN,
+    });
+    fireEvent.click(knopf(AKTION));
+    expect(
+      dialog().getByText(/dein Teil des To-Dos abgehakt – die anderen bleiben offen/),
+    ).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(onFertig).toHaveBeenCalled());
+    expect(vi.mocked(W.toDoAendern).mock.calls[0][2]).toEqual({
+      teile: [{ person: 1, fertig: true }],
+    });
+    expect(vi.mocked(W.toDoAendern).mock.calls[0][4]).toBe(false);
+    expect(onFertig).toHaveBeenCalledWith(
+      'Punkt vorgeschlagen in „Leitungsteam“ – dein Teil ist abgehakt.',
+    );
+  });
+
+  it('Abhaken scheitert: der Vorschlag steht, das Fenster sagt es – ein zweiter Versuch nimmt dieselbe ID', async () => {
+    vi.mocked(W.toDoAendern).mockRejectedValueOnce(new ApiError(503, 'weg'));
+    const { onFertig } = zeige({ vorschlagen: VORSCHLAGEN });
+    fireEvent.click(knopf(AKTION));
+    fireEvent.click(dialog().getByRole('button', { name: 'Vorschlagen' }));
+    expect(
+      (await dialog().findByRole('alert')).textContent?.startsWith(
+        'Dein Vorschlag steht. Das To-Do ist noch nicht abgehakt:',
+      ),
+    ).toBe(true);
+    expect(onFertig).not.toHaveBeenCalled();
+    fireEvent.click(dialog().getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(onFertig).toHaveBeenCalled());
+    const ids = vi.mocked(V.vorschlagEinreichen).mock.calls.map((c) => c[1].id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+    expect(W.toDoAendern).toHaveBeenCalledTimes(2);
+  });
+
+  it('Abhaken scheitert, abbrechen, neu öffnen: wieder dieselbe ID – kein zweiter Vorschlag', async () => {
+    vi.mocked(W.toDoAendern).mockRejectedValueOnce(new ApiError(503, 'weg'));
+    const { onFertig } = zeige({ vorschlagen: VORSCHLAGEN });
+    fireEvent.click(knopf(AKTION));
+    fireEvent.click(dialog().getByRole('button', { name: 'Vorschlagen' }));
+    await dialog().findByRole('alert');
+    fireEvent.click(dialog().getByRole('button', { name: 'Abbrechen' }));
+    fireEvent.click(knopf(AKTION));
+    fireEvent.click(dialog().getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(onFertig).toHaveBeenCalled());
+    const ids = vi.mocked(V.vorschlagEinreichen).mock.calls.map((c) => c[1].id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('„Abbrechen“ führt zurück ins To-Do-Fenster – nichts geschrieben', () => {
+    zeige({ vorschlagen: VORSCHLAGEN });
+    fireEvent.click(knopf(AKTION));
+    fireEvent.click(dialog().getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByRole('dialog', { name: 'To-Do' })).toBeTruthy();
+    expect(V.vorschlagEinreichen).not.toHaveBeenCalled();
+    expect(W.toDoAendern).not.toHaveBeenCalled();
+  });
+
+  it('langer Text: Thema gekürzt, der ganze Text unter „Worum geht es?“', () => {
+    const lang = 'Mit dem Hausmeister klären, '.repeat(6).trim();
+    zeige({
+      eintrag: { aufgabe: { ...BEAMER, text: lang }, gruppe: LT },
+      vorschlagen: VORSCHLAGEN,
+    });
+    fireEvent.click(knopf(AKTION));
+    const thema = dialog().getByPlaceholderText<HTMLInputElement>(/Kinderbetreuung/).value;
+    expect(thema.length).toBeLessThanOrEqual(120);
+    expect(thema.endsWith('…')).toBe(true);
+    expect(dialog().getByDisplayValue(lang)).toBeTruthy();
+  });
+
+  it('keine Aktion: schon erledigt, ohne Recht zum Abhaken, beim Übernehmen eines To-Do-Vorschlags, ohne `vorschlagen`', () => {
+    zeige({
+      vorschlagen: VORSCHLAGEN,
+      eintrag: { aufgabe: statusSetzen(BEAMER, 'erledigt', 1, AM), gruppe: LT },
+    });
+    expect(screen.queryByRole('button', { name: AKTION })).toBeNull();
+    cleanup();
+    // Mitglied, nicht zuständig: darf nicht abhaken.
+    zeige({
+      vorschlagen: VORSCHLAGEN,
+      leitung: false,
+      eintrag: { aufgabe: { ...BEAMER, wer: [23] }, gruppe: LT },
+    });
+    expect(screen.queryByRole('button', { name: AKTION })).toBeNull();
+    cleanup();
+    zeige();
+    expect(screen.queryByRole('button', { name: AKTION })).toBeNull();
   });
 });

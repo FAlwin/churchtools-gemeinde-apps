@@ -34,7 +34,7 @@ import { praefix } from '@shared/protokolle/tabellenZeile';
 import { neuerToDoVorschlag, vorschlagAblehnen } from '@shared/protokolle/todoVorschlag';
 import { plusTage } from '@shared/ct/datum';
 import { gemeindeZeitzone, heuteImKalender, ortszeitAus } from '@shared/ct/zeit';
-import { ablehnen, NAECHSTE, neuerVorschlag } from '@shared/protokolle/vorschlaege';
+import { ablehnen, NAECHSTE, neuerVorschlag, VORGEMERKT } from '@shared/protokolle/vorschlaege';
 import type { Block } from '@shared/protokolle/dokument';
 import { schnappschussWert } from '@shared/protokolle/anwesenheit';
 
@@ -878,6 +878,16 @@ const DEMO_VORSCHLAEGE = [
     ziel: NAECHSTE,
     ich: { person: 1, name: 'Alwin Friesen' },
     am: '2026-11-02T18:00:00Z',
+  }),
+  // W17: „Noch keine Sitzung – nur vormerken“ – wartet unter „Vorgemerkt“, bis jemand ihm eine Sitzung gibt.
+  neuerVorschlag({
+    id: 'demo-v6',
+    gruppe: 11,
+    titel: 'Neue Liederbücher für die Jugend',
+    text: 'Irgendwann im Frühjahr besprechen – kein fester Termin nötig.',
+    ziel: VORGEMERKT,
+    ich: { person: 19, name: 'Peter Wiens' },
+    am: '2026-11-04T18:00:00Z',
   }),
   ablehnen(
     neuerVorschlag({

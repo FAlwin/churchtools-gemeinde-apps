@@ -237,6 +237,15 @@ describe('Hinweis bei altem Start', () => {
     );
   });
 
+  it('alter Start: die lange Restzeit im Ring bekommt die kleinste Schrift (Fund 07.12.2026)', async () => {
+    vi.setSystemTime(T0);
+    zeige(alt, { steuern: false });
+    await fertig();
+    const zahl = screen.getByLabelText('Restzeit').querySelector('b');
+    expect(zahl?.textContent?.length).toBeGreaterThan(7);
+    expect(zahl?.getAttribute('data-laenge')).toBe('sehr-lang');
+  });
+
   it('Start am Termintag: Zeitkonto ohne Grund', async () => {
     vi.setSystemTime(T0);
     zeige({ stelle: 3, seit: AB });

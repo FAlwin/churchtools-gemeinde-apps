@@ -393,6 +393,14 @@ export function restText(sek: number): string {
   return sek < 0 ? `−${text}` : text;
 }
 
+/**
+ * Wie lang die Zahl im Ring der Live-Ansicht ist – danach richtet sich ihre Schriftgröße: „kurz“ bis „−12:34“, „lang“ bis
+ * „−123:45“, darüber „sehr-lang“ (bei altem Start z. B. „−5169:45“, ragte über den Ring – Fund 07.12.2026).
+ */
+export function ringLaenge(text: string): 'kurz' | 'lang' | 'sehr-lang' {
+  return text.length <= 6 ? 'kurz' : text.length === 7 ? 'lang' : 'sehr-lang';
+}
+
 // ── Steuern ──────────────────────────────────────────────────────────────────
 
 /** Ein Platz am Termin, wie `include=eventServices` ihn liefert – nur, was die Regel braucht. */

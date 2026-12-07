@@ -122,7 +122,10 @@ ChurchTools). Ausnahme: der ChordPro-**Editor** nutzt bewusst Monospace (`'JetBr
     (`dazu`). Wer eine Werkzeugzeile braucht, nimmt diese Bausteine (B4–B8) und hängt nichts Eigenes an.
   - **`MehrMenue`** (`ui/bedienung`, B3; R6/E3): das „⋯“-Menü für Seltenes. Rechner: kleines Menü (`KnopfMitMenue`), Handy: ein
     Fenster (`AuswahlFenster`). Jeder Eintrag (`Option`) mit `symbol` und Wort, `gesperrt` für „gerade nicht möglich“; Linien
-    zwischen Gruppen über `trenner`. **Erst schließt das Menü, dann läuft die Aktion** – eine Aktion, die ein Fenster öffnet, wird
+    zwischen Gruppen über `trenner`, eine kleine Gruppen-Überschrift über `ueberschrift` (Protokolle, „Neu ⌄“ auf dem Start:
+    der Reiter, zu dem die Einträge gehören). ⚠️ **Steht ein Menü in einer Karte mit `card-list`, schneidet deren
+    `overflow: hidden` es ab** – die Karte braucht dann `overflow: visible` (Protokolle dreimal: #1119, Start, Termine; Wächter
+    `ui/design/protokollBlattUeberlauf.test.ts`). **Erst schließt das Menü, dann läuft die Aktion** – eine Aktion, die ein Fenster öffnet, wird
     sonst vom Schließen zurückgesetzt (Lehre 05.08.2026); jeder Eintrag bekommt einen eigenen Test (`MehrMenue.test.tsx`).
     Fenster, die ein Eintrag öffnet, gehören der Seite (eigener Zustand), nicht dem Menü (`HilfeFenster`).
   - **`ZeitraumLeiste`** (`ui/bedienung`, B4; R5): ‹ Zeitraum › als EIN gerahmter Baustein für die Mitte der Werkzeugzeile; die Pfeile

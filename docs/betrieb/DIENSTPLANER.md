@@ -248,6 +248,13 @@ dran war oder **nur durchgeklickt** wurde (unter 30 Sekunden, kein Fehlklick), z
 meisten eingeholt/überzogen“; im Rückblick bleibt die Zeile mit „Gelaufen“, das ± ist „–“. Der Ø kennt den Termintag der anderen Termine nicht
 und wendet „vor dem Termintag“ nicht an. Das ist alles **abgeleitet** (`laeufeAus`), gespeichert wird nur der Vermerk `r`.
 
+**Handy kompakt, iPad als Tabelle, Dauer je Punkt** (Alwin 07.12.2026): Am Handy stehen Kreis, Zeitkonto und Ende als schmale Reihe oben,
+und alles scrollt zusammen; ist der große Titel unter „Jetzt“ aus dem Bild, bleibt oben eine Zeile „Titel · Restzeit · Zeitkonto“ – ein
+Tipp darauf führt nach oben. Beim Weiterschalten bleibt die Ansicht, wo sie ist. Ab iPad-Breite ist die Liste eine Tabelle über die ganze
+Breite: Zeit · Eintrag · Zuständig · je Dienstgruppe mit Infos eine Spalte · Dauer · ±; quer steht der Kreis rechts, hochkant darüber.
+Jeder Punkt zeigt seine Dauer: kommend grau die geplante, laufend „gelaufen / geplant“, erledigt die gelaufene Zeit mit ± (grün gespart,
+rot überzogen, „–“ wenn nicht gemessen). Lieder ohne eigene Zeit stehen unter „Jetzt“ als eigene Zeilen mit ♪.
+
 **Rückblick und Schnitt** (Live-Ansicht 2, L4-4, Alwin 23.11.2026): Ist Live **zu Ende** (zuletzt „Ende“ im Verlauf – wer danach wieder
 zurückgeht, ist noch nicht fertig), steht im Termin unter dem Ablauf die Karte **„Rückblick · Live am TT.MM.“**: Beginn und Ende mit ± gegen den
 Plan (+ früher/gespart, − später), „Am meisten eingeholt“ und „Am meisten überzogen“, dazu je Punkt **Plan / Gelaufen / ± / Ø bisher**,

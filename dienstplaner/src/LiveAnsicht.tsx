@@ -224,7 +224,8 @@ export function LiveAnsicht({
   /** Was scrollt: am Handy der ganze Rumpf („Jetzt“ scrollt mit), sonst nur die Liste. */
   const rumpfRef = useRef<HTMLDivElement>(null);
   const listeRef = useRef<HTMLDivElement>(null);
-  const jetztRef = useRef<HTMLElement>(null);
+  /** Der große Titel unter „Jetzt“ – ist er aus dem Bild, erscheint am Handy die feste Zeile. */
+  const jetztRef = useRef<HTMLHeadingElement>(null);
   const festRef = useRef<HTMLDivElement>(null);
   const kopfRef = useRef<HTMLLIElement>(null);
   const vollbild = useVollbild(wurzel);
@@ -448,7 +449,7 @@ export function LiveAnsicht({
 
   /**
    * **Handy: „Jetzt“ scrollt mit** (Alwin 07.12.2026, Gottesdienst 06.12.: der feste Kopf ließ nur einen Streifen für den Ablauf).
-   * Ist „Jetzt“ aus dem Bild, steht oben eine schmale Zeile: Titel · Restzeit · Zeitkonto. Gemessen mit einem
+   * Ist der Titel unter „Jetzt“ aus dem Bild, steht oben eine schmale Zeile: Titel · Restzeit · Zeitkonto. Gemessen mit einem
    * IntersectionObserver – die Ansicht zeichnet alle 2,5 s neu, ein Scroll-Lauscher müsste jedes Mal rechnen.
    */
   const [jetztWeg, setJetztWeg] = useState(false);
@@ -687,9 +688,9 @@ export function LiveAnsicht({
           )}
           <div className={styles.rumpf} ref={rumpfRef} data-testid="live-rumpf">
             <div className={styles.links}>
-              <section className={styles.jetzt} aria-label="Jetzt" ref={jetztRef}>
+              <section className={styles.jetzt} aria-label="Jetzt">
                 <span className={styles.etikett}>{label}</span>
-                <h2>{grossTitel}</h2>
+                <h2 ref={jetztRef}>{grossTitel}</h2>
                 {lage.art === 'nach-plan' && !lage.jetzt && !lage.vorbei && (
                   <p className={styles.unter}>Beginn {beginn}</p>
                 )}

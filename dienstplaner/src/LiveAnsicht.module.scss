@@ -694,9 +694,28 @@
     height: 140px;
   }
 
+  .zahl b {
+    font-size: 36px;
+
+    &[data-laenge='lang'] {
+      font-size: 29px;
+    }
+
+    &[data-laenge='sehr-lang'] {
+      font-size: 23px;
+    }
+  }
+
+  .zahl span {
+    font-size: 11.5px;
+  }
+
   .konto,
   .prog {
+    display: flex;
     flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
     width: auto;
   }
 
@@ -749,6 +768,13 @@
 
   .progWenn {
     display: none;
+  }
+
+  // In der schmalen Kachel stehen Wort und Uhrzeit untereinander.
+  .progEnde {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
 
   .ring {

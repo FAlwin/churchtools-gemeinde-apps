@@ -127,6 +127,15 @@ export function Startseite({
 
   useEffect(laden, [laden]);
 
+  // Still nachladen nach „Neu ⌄“ (W18), ohne „Wird geladen …“: Scheitert es, bleibt die alte Liste – das nächste Laden holt es nach.
+  const nachladen = useCallback(() => {
+    if (!gruppen.length) return;
+    ladeUebersicht(modul, gruppen, gemeindeZeitzone()).then(
+      (uebersicht) => setZustand({ art: 'fertig', uebersicht }),
+      () => {},
+    );
+  }, [modul, gruppen]);
+
   useEffect(() => {
     if (zustand.art === 'fertig')
       onAufgaben?.(zustand.uebersicht.map((u) => ({ gruppe: u.gruppe.id, aufgaben: u.aufgaben })));
@@ -168,7 +177,7 @@ export function Startseite({
     ue: zustand.art === 'fertig' ? ue : null,
     zeitzone: gemeindeZeitzone(),
     onSitzung,
-    onGeaendert: laden,
+    onGeaendert: nachladen,
     melden: showToast,
   });
   return (

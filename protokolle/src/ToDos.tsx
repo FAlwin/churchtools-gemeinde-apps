@@ -62,7 +62,7 @@ import { ToDoZiehBereich, ZiehKarte, ZiehSpalte } from './ToDoZiehen';
 import { listenForm, useKastenBreite } from './useKastenBreite';
 import { useToDoEinstellungen } from './useToDoEinstellungen';
 import type { AufgabenStand } from './useFaellige';
-import { istLeitungIn } from '@shared/protokolle/zugang';
+import { darfToDoAnlegen, istLeitungIn } from '@shared/protokolle/zugang';
 import styles from './ToDos.module.scss';
 
 type Zustand =
@@ -436,7 +436,7 @@ export function ToDos({
       ? { titel: s.titel, schluessel: s.schluessel, entwurf: s.kopf?.status === 'entwurf' }
       : null;
   };
-  const mitMitarbeit = gruppen.filter((g) => g.mitarbeit !== null);
+  const mitMitarbeit = gruppen.filter(darfToDoAnlegen);
   // „Neues To-Do“ (R3): am Rechner/iPad grün in der Werkzeugzeile, am Handy das schwebende Plus (`useNeuAnlegen`).
   const neuKnopf = useNeuAnlegen({
     label: 'Neues To-Do',

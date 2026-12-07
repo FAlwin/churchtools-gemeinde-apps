@@ -3,7 +3,13 @@ import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Person } from '@shared/organigramm/mitglieder';
 import type { ProtokollGruppe } from '@shared/protokolle/gruppen';
 import { protokollSchluessel } from '@shared/protokolle/sitzungen';
-import { darfSchreibenIn, istLeitungIn } from '@shared/protokolle/zugang';
+import {
+  darfReiheAnlegen,
+  darfSchreibenIn,
+  darfSitzungFestlegen,
+  darfToDoAnlegen,
+  istLeitungIn,
+} from '@shared/protokolle/zugang';
 import type { GruppenUebersicht } from './lesen';
 import { ladeMitgliederJeGruppe } from './mitgliederJeGruppe';
 import { ProtokollNachtragen } from './ProtokollNachtragen';
@@ -43,9 +49,10 @@ function startGruppe<T extends { id: number }>(liste: readonly T[], letzte: numb
  * Die Fenster sind dieselben wie in den Reitern – hier bekommen sie ihre Daten aus der Übersicht des Starts (`ue`). Was davon
  * abhängt (Neue Sitzung, Nachtragen, Vorschlagen, To-Do: Leitung oder nicht), erscheint erst, wenn sie geladen ist.
  *
- * Rechte wie in den Reitern: Neue Sitzung die Leitung einer Gruppe mit Kalender (`istLeitungIn`), Protokoll und Nachtragen
- * wer schreiben darf (`darfSchreibenIn`), Vorschlagen jedes Mitglied einer Gruppe mit „Mitarbeit“ (`fensterGruppen`), To-Do
- * jede Gruppe mit „Mitarbeit“ (Mitglieder schlagen dort vor, W9b), Reihe wer in einer Gruppe mit „Mitarbeit“ schreiben darf.
+ * Rechte aus denselben Regeln wie die Reiter (`@shared/protokolle/zugang`): Neue Sitzung `darfSitzungFestlegen`, Protokoll und
+ * Nachtragen `darfSchreibenIn`, Vorschlagen `fensterGruppen` (jedes Mitglied einer Gruppe mit „Mitarbeit“), To-Do
+ * `darfToDoAnlegen` (das Fenster entscheidet wie im Reiter „To-Dos“, ob ein Mitglied ein eigenes To-Do anlegt oder vorschlägt),
+ * Reihe `darfReiheAnlegen`. Das Feld „Gruppe“ gibt es nur bei mehr als einer wählbaren Gruppe.
  */
 export function useStartNeu({
   modul,
@@ -70,7 +77,7 @@ export function useStartNeu({
   zeitzone: string;
   /** Eine Sitzung im Reiter „Sitzungen“ öffnen (neue Sitzung, neues oder nachgetragenes Protokoll). */
   onSitzung: (gruppe: number, sitzung: string) => void;
-  /** Etwas wurde angelegt, das der Start zeigt – neu laden. */
+  /** Etwas wurde angelegt, das der Start zeigt – still neu laden (ohne „Wird geladen …“). */
   onGeaendert: () => void;
   /** Kurze Meldung (Toast). */
   melden: (text: string) => void;
@@ -90,16 +97,15 @@ export function useStartNeu({
   const schreibtIn = (g: ProtokollGruppe) => darfSchreibenIn(g, schreibbar);
 
   const geladen = ue ?? [];
-  const sitzungGruppen = geladen.filter(
-    (u) => u.gruppe.protokolle !== null && u.sitzungen.kalender !== null && leitungIn(u.gruppe),
+  const sitzungGruppen = geladen.filter((u) =>
+    darfSitzungFestlegen(u.gruppe, schreibbar, u.sitzungen),
   );
   const protokollGruppen = gruppen.filter(schreibtIn);
-  const nachtragGruppen = geladen.filter(
-    (u) => u.gruppe.protokolle !== null && schreibtIn(u.gruppe),
-  );
+  const nachtragGruppen = geladen.filter((u) => schreibtIn(u.gruppe));
   const vorschlagGruppen = fensterGruppen(geladen, zeitzone);
-  const todoGruppen = ue ? gruppen.filter((g) => g.mitarbeit !== null) : [];
-  const reiheGruppen = gruppen.filter((g) => g.mitarbeit !== null && schreibtIn(g));
+  // Das Fenster „To-Do“ braucht `leitungIn` – und das kennt erst die geladene Übersicht.
+  const todoGruppen = ue ? gruppen.filter(darfToDoAnlegen) : [];
+  const reiheGruppen = gruppen.filter((g) => darfReiheAnlegen(g, schreibbar));
 
   // Die Mitglieder für „Zuständig“ – erst, wenn das Fenster „To-Do“ aufgeht, und nur einmal.
   const todoOffen = offen?.art === 'todo';
@@ -168,10 +174,14 @@ export function useStartNeu({
     }),
   ]);
 
-  const waehlbar = (liste: readonly GruppenUebersicht[]) => ({
-    gruppen: liste.map((u) => ({ id: u.gruppe.id, name: u.gruppe.name })),
-    onWahl: setLetzte,
-  });
+  // Das Feld „Gruppe“ nur, wenn es etwas zu wählen gibt – sonst steht die Gruppe wie im Reiter als Zeile unter dem Titel.
+  const waehlbar = (liste: readonly GruppenUebersicht[]) =>
+    liste.length > 1
+      ? {
+          gruppen: liste.map((u) => ({ id: u.gruppe.id, name: u.gruppe.name })),
+          onWahl: setLetzte,
+        }
+      : undefined;
   const fuerSitzung = startGruppe(
     sitzungGruppen.map((u) => ({ ...u, id: u.gruppe.id })),
     letzte,
@@ -214,6 +224,7 @@ export function useStartNeu({
           zeitzone={zeitzone}
           onAngelegt={(g, id) => {
             zu();
+            setLetzte(g);
             onSitzung(g, protokollSchluessel(id));
           }}
           onClose={zu}
@@ -253,8 +264,8 @@ export function useStartNeu({
           onFertig={(g) => {
             zu();
             setLetzte(g.id);
+            // Die Startseite zeigt keine Vorschläge – kein Neuladen.
             melden(`Punkt vorgeschlagen in „${g.name}“`);
-            onGeaendert();
           }}
           onClose={zu}
         />

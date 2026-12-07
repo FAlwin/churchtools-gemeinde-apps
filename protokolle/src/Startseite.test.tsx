@@ -447,7 +447,7 @@ describe('Startseite: „Neu ⌄“ (W18)', () => {
     ]);
   });
 
-  it('Mitglied ohne Schreibrecht: nur Vorschlagen und To-Do (das wird dort ein Vorschlag)', async () => {
+  it('Mitglied ohne Schreibrecht: nur Vorschlagen und To-Do', async () => {
     geraet(false);
     zeigenNeu({ schreibbar: [] });
     expect((await menue()).map((e) => e.textContent)).toEqual(['Punkt vorschlagen', 'Neues To-Do']);
@@ -504,7 +504,7 @@ describe('Startseite: „Neu ⌄“ (W18)', () => {
     expect(within(todo).getByLabelText<HTMLSelectElement>('Gruppe').value).toBe('7');
   });
 
-  it('„Neue Sitzung“: ohne Kalender oder ohne Leitung steht die Gruppe nicht zur Wahl', async () => {
+  it('„Neue Sitzung“: ohne Kalender steht die Gruppe nicht zur Wahl – bleibt eine, gibt es kein Feld', async () => {
     geraet(false);
     m.ladeUebersicht.mockResolvedValue([
       UEBERSICHT[0],
@@ -527,8 +527,9 @@ describe('Startseite: „Neu ⌄“ (W18)', () => {
     await menue();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Neue Sitzung' }));
     const fenster = await screen.findByRole('dialog', { name: 'Neue Sitzung' });
-    const feld = within(fenster).getByLabelText<HTMLSelectElement>('Gruppe');
-    expect([...feld.options].map((o) => o.textContent)).toEqual(['Leitungsteam']);
+    // Nur eine Gruppe zur Wahl: kein Feld, die Gruppe steht wie im Reiter unter dem Titel.
+    expect(within(fenster).queryByLabelText('Gruppe')).toBeNull();
+    expect(within(fenster).getByText('Leitungsteam · außerordentlich')).toBeTruthy();
   });
 
   it('„Protokoll nachtragen“ und „Neues To-Do“: mit Feld „Gruppe“', async () => {

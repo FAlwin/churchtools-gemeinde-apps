@@ -9,4 +9,5 @@
 
 - Das Feld „Gruppe“ der Fenster steht einmal in `GruppeFeld.tsx` (vorher fünfmal kopiert); „Neue Sitzung“ und „Protokoll
   nachtragen“ kennen es jetzt auch (`gruppenwahl`). Die Mitglieder mehrerer Gruppen lädt `mitgliederJeGruppe.ts` für den Reiter
-  „To-Dos“ und den Start.
+  „To-Dos“ und den Start. Was man in einer Gruppe anlegen darf (Sitzung, Reihe, To-Do), steht in `shared/protokolle/zugang.ts`
+  (`darfSitzungFestlegen`, `darfReiheAnlegen`, `darfToDoAnlegen`) – die Reiter und der Start nutzen dieselbe Regel.

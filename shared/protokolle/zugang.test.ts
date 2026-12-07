@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { RollenStufe } from './einrichten';
-import { darfSchreibenIn, istLeitungIn } from './zugang';
+import {
+  darfReiheAnlegen,
+  darfSchreibenIn,
+  darfSitzungFestlegen,
+  darfToDoAnlegen,
+  istLeitungIn,
+} from './zugang';
 
 /** Schreiben und Leitung sind seit W16 zwei Fragen (Stufe „Schreibt mit“). */
 const SCHREIBBAR = [60];
@@ -69,5 +75,34 @@ describe('istLeitungIn', () => {
     expect(
       istLeitungIn({ protokolle: 60, rolle: 9, treffenPflegen: false }, SCHREIBBAR, STUFEN),
     ).toBe(true);
+  });
+});
+
+describe('Was man anlegen darf (W18)', () => {
+  it('Neue Sitzung: nur die Leitung, und nur mit Kalender', () => {
+    const leitung = { protokolle: 60, rolle: 9 };
+    expect(darfSitzungFestlegen(leitung, SCHREIBBAR, { kalender: 4, stufen: STUFEN })).toBe(true);
+    expect(darfSitzungFestlegen(leitung, SCHREIBBAR, { kalender: null, stufen: STUFEN })).toBe(
+      false,
+    );
+    // „Schreibt mit“ schreibt, legt aber keine Sitzung fest.
+    expect(
+      darfSitzungFestlegen({ protokolle: 60, rolle: 8 }, SCHREIBBAR, {
+        kalender: 4,
+        stufen: STUFEN,
+      }),
+    ).toBe(false);
+    expect(darfSitzungFestlegen({ protokolle: 61 }, SCHREIBBAR, { kalender: 4 })).toBe(false);
+  });
+
+  it('Neue Reihe: schreiben dürfen UND „Mitarbeit“', () => {
+    expect(darfReiheAnlegen({ protokolle: 60, mitarbeit: 61 }, SCHREIBBAR)).toBe(true);
+    expect(darfReiheAnlegen({ protokolle: 60, mitarbeit: null }, SCHREIBBAR)).toBe(false);
+    expect(darfReiheAnlegen({ protokolle: 70, mitarbeit: 71 }, SCHREIBBAR)).toBe(false);
+  });
+
+  it('Neues To-Do: jede Gruppe mit „Mitarbeit“ – auch ohne Schreibrecht', () => {
+    expect(darfToDoAnlegen({ mitarbeit: 61 })).toBe(true);
+    expect(darfToDoAnlegen({ mitarbeit: null })).toBe(false);
   });
 });

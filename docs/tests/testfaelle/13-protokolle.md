@@ -1499,14 +1499,14 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
    To-Dos“, wenn du zuständig bist.
 6. **Neue Reihe**: Fenster „Neue Reihe“ mit Feld **Gruppe**; speichern → Hinweis „Reihe „…“ angelegt“, die Reihe steht im Reiter „Reihen“.
 7. Als **„Schreibt mit“**: „Neue Sitzung“ fehlt, der Rest ist da. Als **Mitglied**: nur **Punkt vorschlagen** und **Neues To-Do** (das
-   Fenster heißt bei dir ggf. „To-Do vorschlagen“).
+   Fenster ist dasselbe wie im Reiter „To-Dos“).
 8. Am Handy (375 px): statt des Knopfs das schwebende grüne **Plus**; es öffnet das Fenster „Neu“ mit denselben Einträgen.
 9. Die anderen Reiter sind unverändert: „To-Dos“ hat „Neues To-Do“, „Reihen“ „Neue Reihe“, „Sitzungen“ sein eigenes „Neu ⌄“.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `protokolle/src/StartNeu.tsx`, `protokolle/src/Startseite.tsx`, `protokolle/src/GruppeFeld.tsx`, `protokolle/src/SitzungFestlegen.tsx`, `protokolle/src/ProtokollNachtragen.tsx`, `protokolle/src/ToDoFenster.tsx`, `protokolle/src/mitgliederJeGruppe.ts`
+- **Betrifft:** `protokolle/src/StartNeu.tsx`, `shared/protokolle/zugang.ts`, `protokolle/src/Startseite.tsx`, `protokolle/src/GruppeFeld.tsx`, `protokolle/src/SitzungFestlegen.tsx`, `protokolle/src/ProtokollNachtragen.tsx`, `protokolle/src/ToDoFenster.tsx`, `protokolle/src/mitgliederJeGruppe.ts`
 - **Automatisiert:** größtenteils – `protokolle/src/Startseite.test.tsx` (Menü und Reihenfolge mit Linien, Rechte Leitung/Mitglied, Kalender-Filter, Handy-Plus, Gruppenwechsel mit neuer Vorbelegung, zuletzt gewählte Gruppe, Nachtragen/To-Do/Reihe mit Feld „Gruppe“), `protokolle/src/ProtokollNeu.test.tsx`; **nur von Hand:** echtes ChurchTools, „Schreibt mit“, Aussehen hell/dunkel
 - **Historie:** 07.12.2026 (Alwin: „nur Start bekommt alles“, nach Art gruppiert, Gruppe im Fenster); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt. Offen: Test-Instanz.
 

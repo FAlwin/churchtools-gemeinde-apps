@@ -112,10 +112,11 @@ Sitzung bzw. die Gruppe im Reiter „Sitzungen“.
 **„Neu ⌄“ auf der Startseite (W18, 07.12.2026):** Im Kopf von „Nächste Sitzungen“ (am Handy das schwebende grüne Plus) steht
 **ein** grüner Knopf mit allem, was man anlegen kann – nach Art gruppiert: **Neue Sitzung · Neues Protokoll · Protokoll nachtragen**,
 Linie, **Punkt vorschlagen · Neues To-Do**, Linie, **Neue Reihe**. Es steht nur da, was man in mindestens einer Gruppe darf (dieselben
-Rechte wie in den Reitern); ein Mitglied sieht z. B. nur „Punkt vorschlagen“ und „Neues To-Do“ (dort wird es ein To-Do-Vorschlag).
+Regeln wie in den Reitern, `@shared/protokolle/zugang`); ein Mitglied sieht z. B. nur „Punkt vorschlagen“ und „Neues To-Do“ (das
+Fenster ist dasselbe wie im Reiter „To-Dos“ – eigenes To-Do oder Vorschlag an die Gruppe).
 „Neue Sitzung“, „Protokoll nachtragen“, „Punkt vorschlagen“ und „Neues To-Do“ erscheinen, sobald die Startseite geladen ist. Die
-Gruppe wählt man **im Fenster** (Feld „Gruppe“, nur Gruppen, in denen man das darf; bei nur einer gesperrt), vorbelegt mit der
-zuletzt gewählten. Danach öffnet sich die neue Sitzung bzw. das Protokoll im Reiter „Sitzungen“; Vorschlag, To-Do und Reihe melden
+Gruppe wählt man **im Fenster** (Feld „Gruppe“, nur Gruppen, in denen man das darf), vorbelegt mit der zuletzt gewählten; gibt es
+nur eine, steht sie fest. Danach öffnet sich die neue Sitzung bzw. das Protokoll im Reiter „Sitzungen“; Vorschlag, To-Do und Reihe melden
 sich mit einem kurzen Hinweis. Die anderen Reiter behalten ihre eigenen Knöpfe.
 „Alle anzeigen“ an „Meine offenen To-Dos“ öffnet den Reiter „To-Dos“.
 

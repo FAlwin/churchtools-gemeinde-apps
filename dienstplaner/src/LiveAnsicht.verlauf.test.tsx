@@ -157,6 +157,8 @@ describe('± je erledigtem Punkt, „Ende voraussichtlich“ und „Warum“ (A1
     const plus = screen.getByLabelText('Plus/Minus +0:50');
     expect(plus.className).toMatch(/deltaPlus/);
     expect(plus.closest('li')?.textContent).toContain('Begrüßung');
+    // Die gelaufene Zeit statt der Plan-Dauer (Alwin 07.12.2026), das ± daneben.
+    expect(plus.previousElementSibling?.textContent).toBe('4:10');
     expect(konto()).toBe('Zeitkonto+0:50gespart');
     // Plan-Ende 09:25 (10:25 Ortszeit) minus 50 s = 09:24:10 → 10:24; Plan 10:25.
     expect(prognose()).toBe(

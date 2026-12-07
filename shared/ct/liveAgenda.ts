@@ -23,7 +23,7 @@
  * der Ablauf während Live, zieht das steuernde Gerät die Stelle nach (`stelleNachziehen`).
  */
 import type { AltAnfragePort } from './altSchnittstelle';
-import { ablaufBeginn, istWeggelassen } from './ablaufZeile';
+import { ablaufBeginn, dauerText, istWeggelassen } from './ablaufZeile';
 import { ctId } from './ctId';
 import type { Dienst } from './dienste';
 import type { CtAgendaItem } from './typen';
@@ -391,6 +391,14 @@ export function restText(sek: number): string {
   const a = Math.abs(Math.round(sek));
   const text = `${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`;
   return sek < 0 ? `−${text}` : text;
+}
+
+/**
+ * **Geplante Dauer** in der Live-Liste (Alwin 07.12.2026): volle Minuten wie im Ablauf („5 Min“, „1 Std. 5 Min“ – `dauerText`),
+ * sonst wie die Restzeit („0:45“).
+ */
+export function planDauerText(sek: number): string {
+  return sek % 60 === 0 ? dauerText(sek / 60) : restText(sek);
 }
 
 /**

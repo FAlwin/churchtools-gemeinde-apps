@@ -367,7 +367,7 @@ describe('der Verlauf rechnet mit dem Termintag', () => {
     ];
     zeige({ stelle: 3, seit: AB + 96 * MIN }, { verlauf: v });
     await fertig();
-    const zeilen = screen.getByRole('list', { name: 'Ablauf' }).querySelectorAll('li');
+    const zeilen = within(screen.getByRole('list', { name: 'Ablauf' })).getAllByRole('listitem');
     expect(zeilen[0].textContent).toContain('Begrüßung');
     expect(zeilen[0].querySelector('[aria-label^="Plus/Minus"]')).toBeNull();
     expect(zeilen[1].textContent).toContain('Lobpreis');
@@ -383,7 +383,7 @@ describe('der Verlauf rechnet mit dem Termintag', () => {
     ];
     zeige({ stelle: 3, seit: AB + 10 * MIN + 7 * 60 * MIN }, { verlauf: v, lobpreisSek: 3600 });
     await fertig();
-    const zeilen = screen.getByRole('list', { name: 'Ablauf' }).querySelectorAll('li');
+    const zeilen = within(screen.getByRole('list', { name: 'Ablauf' })).getAllByRole('listitem');
     expect(zeilen[0].querySelector('[aria-label^="Plus/Minus"]')).toBeNull();
     expect(zeilen[1].textContent).toContain('Lobpreis');
     expect(

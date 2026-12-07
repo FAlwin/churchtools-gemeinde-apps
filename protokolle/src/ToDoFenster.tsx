@@ -1076,9 +1076,11 @@ export function ToDoFenster({
             <p className={felder.leise}>{ohneHerkunft(a)}</p>
           )}
           {punkt && (
-            <TextKnopf disabled={laeuft} onClick={() => setAlsPunkt(true)}>
-              <Icon name="idee" size={16} /> Als Punkt für eine Sitzung vorschlagen …
-            </TextKnopf>
+            <div className={styles.alsPunkt}>
+              <TextKnopf disabled={laeuft} onClick={() => setAlsPunkt(true)}>
+                <Icon name="idee" size={16} /> Als Punkt für eine Sitzung vorschlagen …
+              </TextKnopf>
+            </div>
           )}
         </div>
       )}

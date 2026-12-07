@@ -219,10 +219,6 @@ export function VorschlagFenster({
 }
 
 /**
- * **„Sitzung wählen“** (W17) für einen vorgemerkten Vorschlag: eine der kommenden Sitzungen der Gruppe. Der Vorschlag bleibt
- * offen und steht danach bei ihr. Speichern übernimmt der Aufrufer.
- */
-/**
  * **„Punkt vorschlagen“ über Gruppen hinweg** (W17: „Alle Gruppen“, To-Do): das Fenster samt Einreichen in die „Mitarbeit“
  * der gewählten Gruppe. Die ID steht beim Öffnen fest – ein zweiter Versuch legt keinen zweiten Vorschlag an. `danach`
  * läuft erst, wenn der Vorschlag nachgelesen steht (aus einem To-Do: abhaken); scheitert es, bleibt das Fenster offen und
@@ -283,6 +279,10 @@ export function VorschlagNeu({
   );
 }
 
+/**
+ * **„Sitzung wählen“** (W17) für einen vorgemerkten Vorschlag: eine der kommenden Sitzungen der Gruppe. Der Vorschlag bleibt
+ * offen und steht danach bei ihr. Speichern übernimmt der Aufrufer.
+ */
 export function SitzungWaehlen({
   vorschlag,
   sitzungen,

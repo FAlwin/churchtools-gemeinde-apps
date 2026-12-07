@@ -36,6 +36,12 @@
   gap: 5px;
 }
 
+// „Als Punkt für eine Sitzung vorschlagen …“ (W17): linksbündig unter „im Protokoll zeigen“ – der Textknopf hat 4 px Polster.
+.alsPunkt {
+  align-self: flex-start;
+  margin-left: -4px;
+}
+
 .link {
   align-self: flex-start;
   padding: 0;

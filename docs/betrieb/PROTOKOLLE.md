@@ -255,8 +255,8 @@ die Liste aller Gruppen auf, die aktuelle trägt ein Häkchen. Wer nur eine Grup
 **„Alle Gruppen“ (27.11.2026):** Oben in der Liste steht **„Alle Gruppen“** – und der Reiter startet damit (ein Sprung von der Startseite oder der Suche öffnet
 weiter gleich die Gruppe). Zwei Karten: **Kommend** (alle Gruppen gemischt, früheste zuerst – dieselben wie „Kommend“ in der einzelnen Gruppe, also auch begonnene Protokolle von früher; anders als „Nächste Sitzungen“ auf der Startseite, die erst ab heute zählt) und
 **Protokolle** (freigegeben, neueste zuerst, erst 8, dann „Weitere Protokolle zeigen“). Jede Zeile trägt die Gruppe als Etikett; ein Tipp wechselt in die Gruppe
-und öffnet die Sitzung. Der **Filter** neben der Überschrift blendet Gruppen aus (gemerkt je Person, auf allen Geräten); unter den Gruppen stehen die Kurzwege **„Alle“** und **„Keine“** (30.11.2026) – erst „Keine“, dann die eine Gruppe anhaken. „Neu ⌄“ bietet dort nur „Neues Protokoll“
-(mit Gruppenwahl im Fenster); Nachtragen, Nächste Sitzung festlegen, Vorschläge und „Noch ohne Protokoll“ gibt es nur in einer einzelnen Gruppe.
+und öffnet die Sitzung. Der **Filter** neben der Überschrift blendet Gruppen aus (gemerkt je Person, auf allen Geräten); unter den Gruppen stehen die Kurzwege **„Alle“** und **„Keine“** (30.11.2026) – erst „Keine“, dann die eine Gruppe anhaken. „Neu ⌄“ bietet dort „Neues Protokoll“
+(mit Gruppenwahl im Fenster) und – seit W17 (07.12.2026) für alle, auch Mitglieder – **„Punkt vorschlagen“** (erst die Gruppe, dann ihre Sitzung); Nachtragen, Nächste Sitzung festlegen, die Karte „Vorschläge“ und „Noch ohne Protokoll“ gibt es nur in einer einzelnen Gruppe.
 
 **Neu ⌄ (B6):** Im Reiter „Sitzungen“ steht rechts neben der Gruppen-Überschrift **ein grüner Knopf „Neu ⌄“** für alles, was etwas hinzufügt (Grün heißt immer hinzufügen): **Neues Protokoll · Neue Sitzung · Punkt vorschlagen**
 und, hinter einer Linie, **Protokoll nachtragen**. Die Leitung sieht alle vier, „Schreibt mit“ alle außer „Neue Sitzung“ (W16), ein Mitglied nur „Punkt vorschlagen“, „Neue Sitzung“ gibt es nur mit Kalender; ohne Eintrag gibt es den Knopf nicht. Am Handy klappt
@@ -429,9 +429,17 @@ zählen beim Freigeben nicht als „noch offen“ und werden von der automatisch
 geht auch, wenn das Gruppentreffen schon abgeschlossen ist (das Tippen von Anwesend/Abwesend dann nicht mehr). Ein neues
 Protokoll über „Wie letztes Mal“ übernimmt die ausgeblendeten Personen **nicht** – dort steht wieder die ganze Gruppe.
 
-**Punkte vorschlagen (S5-4):** Im Reiter „Sitzungen“ steht im Menü **„Neu ⌄“** der Eintrag **„Punkt vorschlagen“** – für alle, die die
-Gruppe sehen. Man wählt die Sitzung (vorbelegt die nächste; ohne festgelegte heißt sie „Nächste Sitzung“, der
-Vorschlag rutscht dann von selbst dorthin), ein Thema und freiwillig ein, zwei Sätze. Die Karte **„Vorschläge“** unter
+**Punkte vorschlagen (S5-4, W17):** Im Reiter „Sitzungen“ steht im Menü **„Neu ⌄“** der Eintrag **„Punkt vorschlagen“** – für alle, die die
+Gruppe sehen, auch in „Alle Gruppen“ (dort erst die Gruppe wählen). Man wählt die Sitzung (vorbelegt die nächste; ohne festgelegte heißt sie „Nächste Sitzung“, der
+Vorschlag rutscht dann von selbst dorthin), ein Thema und freiwillig ein, zwei Sätze. **In einer geöffneten kommenden Sitzung** steht oben der
+graue Knopf **„Punkt vorschlagen“** – das Fenster steht schon auf dieser Sitzung. **„Noch keine Sitzung – nur vormerken“** (immer im Feld „Für“):
+Der Vorschlag rutscht **nicht** von selbst zur nächsten Sitzung, sondern wartet in der Karte unter **„Vorgemerkt · noch keine Sitzung“**, bis
+jemand, der schreibt, **„Sitzung wählen …“** tippt (oder wer vorschlug, ihn über „Ändern“ einer Sitzung gibt); erst dort wird übernommen oder
+abgelehnt. **Aus einem To-Do:** Im To-Do-Fenster steht unter „Aus welcher Sitzung“ **„Als Punkt für eine Sitzung vorschlagen …“** – nur, wenn man
+das To-Do abhaken darf und noch etwas offen ist. Das Fenster ist mit Gruppe und Text des To-Dos vorbelegt (Thema über 120 Zeichen gekürzt, der
+ganze Text unter „Worum geht es?“); der Vorschlag hat danach keinen Bezug zum To-Do. Erst steht der Vorschlag, **dann** wird das To-Do abgehakt:
+die Leitung erledigt es ganz (auch bei „Jeder für sich“), ein Mitglied hakt bei „Jeder für sich“ nur **seinen Teil** ab. Scheitert das Abhaken,
+bleibt der Vorschlag stehen, das Fenster sagt es, und „Vorschlagen“ versucht es noch einmal (ohne zweiten Vorschlag). Die Karte **„Vorschläge“** unter
 „Kommend“ zeigt die **offenen** Vorschläge der Gruppe in der Kurzform (W8c): Titel, darunter höchstens eine Zeile Text
 und „von …“. **Antippen klappt den Vorschlag auf** – dann stehen der ganze Text und die Knöpfe da (eigene, offene:
 **Ändern**, **Zurückziehen**; Leitung: **Übernehmen**, **Nächstes Mal**, **Ablehnen**); aufgeklappt ist immer nur einer.

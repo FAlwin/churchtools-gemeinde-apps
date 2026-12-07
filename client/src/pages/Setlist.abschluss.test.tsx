@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { schluessel } from '../hooks/abfrageSchluessel';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ApiError } from '../services/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AgendaItem, InfoGruppe, Service } from '@shared/types/index';
@@ -23,6 +23,9 @@ const { Setlist } = await import('./Setlist');
  * **Abgeschlossener Ablauf** (Alwin, 09.10.2026): Beim Bearbeiten sagt die App, dass der Ablauf in
  * ChurchTools abgeschlossen ist, sperrt das Ändern und bietet „Ablauf öffnen" an. Ist er offen, schließt
  * das Schloss ihn nach Rückfrage ab. In der Ansicht bewusst kein Hinweis (Alwin).
+ *
+ * **Seit 04.12.2026 auch ohne „Bearbeiten“** (gemeinsamer Baustein `ui/ablauf/useAblaufAbschluss`, wie im
+ * Dienstplaner): „Ablauf abschließen …“ als letzter Punkt im „⋯“ der Ansicht, abgeschlossen „Öffnen“ statt „Bearbeiten“.
  */
 const SERVICE = {
   id: 1,
@@ -52,12 +55,15 @@ const ITEM = {
   durationMin: 5,
 } as unknown as AgendaItem;
 
+let fremdAbschluss: (zu: boolean) => void = () => {};
+
 function zeige(
   abgeschlossen: boolean,
   remove: () => Promise<unknown> = () => Promise.resolve(),
   items: AgendaItem[] = [ITEM],
   gruppenVerborgen = false,
   infoGruppen?: InfoGruppe[],
+  canEdit = true,
 ) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const actions = {
@@ -68,10 +74,10 @@ function zeige(
     setVorBeginn: vi.fn(() => Promise.resolve()),
     setWeggelassen: vi.fn(() => Promise.resolve()),
   };
-  render(
+  const ansicht = (zu: boolean) => (
     <QueryClientProvider client={qc}>
       <Setlist
-        service={{ ...SERVICE, ablaufAbgeschlossen: abgeschlossen }}
+        service={{ ...SERVICE, ablaufAbgeschlossen: zu }}
         items={items}
         isLoading={false}
         isError={false}
@@ -80,12 +86,15 @@ function zeige(
         onBack={() => {}}
         actions={actions as never}
         services={[]}
-        canEdit
+        canEdit={canEdit}
         gruppenVerborgen={gruppenVerborgen}
         infoGruppen={infoGruppen}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(ansicht(abgeschlossen));
+  // Jemand anders schließt den Ablauf ab, während man bearbeitet: Der Termin wird neu geholt (423 → `invalidateQueries`).
+  fremdAbschluss = (zu) => rerender(ansicht(zu));
   return qc;
 }
 
@@ -123,6 +132,7 @@ describe('Kopf in Stufen (B8, R1/R2/R6)', () => {
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
       'Spalten wählen',
       'Als PDF teilen',
+      'Ablauf abschließen …', // seit 04.12.2026 schon in der Ansicht – als LETZTER Punkt
     ]);
     fireEvent.keyDown(document, { key: 'Escape' });
     // Die alten Einzelknöpfe sind weg – nichts anderes als „⋯“ führt zu Teilen und Spalten.
@@ -133,7 +143,7 @@ describe('Kopf in Stufen (B8, R1/R2/R6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
       'Neu aufsetzen …',
-      'Ablauf abschließen',
+      'Ablauf abschließen …',
     ]);
     const blau = [...document.querySelectorAll('button')].filter((b) => /haupt/.test(b.className));
     expect(blau.map((b) => b.title)).toEqual(['Fertig']);
@@ -141,39 +151,85 @@ describe('Kopf in Stufen (B8, R1/R2/R6)', () => {
 });
 
 describe('Ablauf abgeschlossen', () => {
-  it('in der Ansicht kein Hinweis und kein Schloss', () => {
+  it('in der Ansicht kein Hinweis – aber „Öffnen“ steht an der Stelle von „Bearbeiten“ (04.12.2026)', () => {
     zeige(true);
     expect(screen.queryByText(/abgeschlossen/)).toBeNull();
+    expect(screen.getByTitle('Ablauf öffnen')).toBeTruthy();
+    expect(screen.queryByTitle('Ablauf bearbeiten')).toBeNull();
+    // Im „⋯“ fehlt „Ablauf abschließen …“, solange er abgeschlossen ist.
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    expect(screen.queryByRole('menuitem', { name: /Ablauf abschließen/ })).toBeNull();
+  });
+
+  it('in der Ansicht: „Öffnen“ öffnet ohne Rückfrage', async () => {
+    zeige(true);
+    fireEvent.click(screen.getByTitle('Ablauf öffnen'));
+    await waitFor(() => expect(api.setAblaufAbgeschlossen).toHaveBeenCalledWith(1, false));
+    expect(screen.queryByText('Ablauf abschließen?')).toBeNull();
+  });
+
+  it('in der Ansicht: der Punkt fragt erst, schließt dann ab – ganz ohne Bearbeiten', async () => {
+    zeige(false);
     expect(screen.queryByTitle('Ablauf öffnen')).toBeNull();
+    imMenue('Ablauf abschließen …');
+    expect(screen.getByText('Ablauf abschließen?')).toBeTruthy();
+    expect(api.setAblaufAbgeschlossen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Abschließen' }));
+    await waitFor(() => expect(api.setAblaufAbgeschlossen).toHaveBeenCalledWith(1, true));
+  });
+
+  it('in der Ansicht scheitert das Abschließen: die Meldung steht in einem Fenster', async () => {
+    api.setAblaufAbgeschlossen.mockRejectedValue(
+      new ApiError(502, 'Ablauf abschließen fehlgeschlagen (500).'),
+    );
+    zeige(false);
+    imMenue('Ablauf abschließen …');
+    fireEvent.click(screen.getByRole('button', { name: 'Abschließen' }));
+    expect(await screen.findByText('Ablauf abschließen fehlgeschlagen (500).')).toBeTruthy();
+  });
+
+  it('ohne Bearbeiten-Recht: weder Punkt noch „Öffnen“ – offen wie abgeschlossen', () => {
+    zeige(false, undefined, [ITEM], false, [{ id: 3, name: 'Technik' }], false);
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    expect(screen.queryByRole('menuitem', { name: /Ablauf abschließen/ })).toBeNull();
+    cleanup();
+    zeige(true, undefined, [ITEM], false, undefined, false);
+    expect(screen.queryByTitle('Ablauf öffnen')).toBeNull();
+    expect(screen.queryByTitle('Ablauf bearbeiten')).toBeNull();
   });
 
   /**
    * Alwin, 13.10.2026: „nur der Knopf" – kein Kasten mehr über dem Ablauf. Oben rechts „Ablauf öffnen"
    * statt „Ablauf abschließen"; wer trotzdem etwas ändern will, bekommt den Hinweis.
    */
-  it('beim Bearbeiten: kein Kasten, oben „Ablauf öffnen" – öffnet ohne Rückfrage', async () => {
-    zeige(true);
+  it('beim Bearbeiten, inzwischen gesperrt: kein Kasten, oben „Ablauf öffnen" – öffnet ohne Rückfrage', async () => {
+    zeige(false);
     fireEvent.click(screen.getByTitle('Ablauf bearbeiten'));
+    fremdAbschluss(true);
     expect(screen.queryByText(/abgeschlossen/)).toBeNull();
+    // „Fertig“ bleibt neben „Öffnen“ – sonst käme man aus dem Bearbeiten nicht heraus.
+    expect(screen.getByTitle('Fertig')).toBeTruthy();
     // Abgeschlossen: „Öffnen“ steht im Kopf, „Ablauf abschließen“ gibt es im „⋯“ nicht.
     fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
-    expect(screen.queryByRole('menuitem', { name: 'Ablauf abschließen' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Ablauf abschließen/ })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(screen.getByTitle('Ablauf öffnen'));
     await waitFor(() => expect(api.setAblaufAbgeschlossen).toHaveBeenCalledWith(1, false));
   });
 
   it('wer trotzdem ändern will – Punkt antippen oder Plus –, bekommt den Hinweis', async () => {
-    zeige(true);
+    zeige(false);
     fireEvent.click(screen.getByTitle('Ablauf bearbeiten'));
+    fremdAbschluss(true);
     ersterPunkt();
     expect(await screen.findByText(/Dieser Ablauf ist in ChurchTools abgeschlossen/)).toBeTruthy();
     expect(screen.queryByText('Eintrag löschen')).toBeNull(); // kein Bearbeiten-Fenster
   });
 
   it('auch das Plus zeigt den Hinweis statt des Fensters', async () => {
-    zeige(true);
+    zeige(false);
     fireEvent.click(screen.getByTitle('Ablauf bearbeiten'));
+    fremdAbschluss(true);
     fireEvent.click(screen.getByLabelText('Eintrag hinzufügen'));
     expect(await screen.findByText(/Dieser Ablauf ist in ChurchTools abgeschlossen/)).toBeTruthy();
     expect(screen.queryByText('Neuer Eintrag')).toBeNull();
@@ -182,7 +238,7 @@ describe('Ablauf abgeschlossen', () => {
   it('offen: das Schloss schließt erst nach der Rückfrage ab', async () => {
     zeige(false);
     fireEvent.click(screen.getByTitle('Ablauf bearbeiten'));
-    imMenue('Ablauf abschließen');
+    imMenue('Ablauf abschließen …');
     expect(api.setAblaufAbgeschlossen).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Abschließen' }));
     await waitFor(() => expect(api.setAblaufAbgeschlossen).toHaveBeenCalledWith(1, true));

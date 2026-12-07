@@ -18,6 +18,7 @@ import { PredigtserieFenster } from '@ui/ablauf/PredigtserieFenster';
 import { InfoSpaltenFenster } from '@ui/ablauf/InfoSpalten';
 import { useInfoSpalten } from '@ui/ablauf/infoSpaltenWahl';
 import { browserAblaufLeser, browserSchreiber } from '@ui/ct/schreiber';
+import { useAblaufAbschluss } from '@ui/ablauf/useAblaufAbschluss';
 import { infoGruppen, siehtAlleDienstgruppen } from '@shared/ct/dienstRechte';
 import {
   ablaufDauer,
@@ -38,7 +39,7 @@ import {
 import { vorlagenFuer } from '@shared/ct/ablaufVorschlaege';
 import { liveInfoGruppen } from '@shared/ct/liveAgenda';
 import { ortszeitAus } from '@shared/ct/zeit';
-import { serieAus } from '@shared/ct/schreibKern';
+import { ablaufAbschliessen, serieAus } from '@shared/ct/schreibKern';
 import type { CtAgenda, CtSong } from '@shared/ct/typen';
 import type { AblaufQuelle, AblaufVorlage, InfoGruppe } from '@shared/types/index';
 import { autorVon, ladeAblauf, ladeLiedDaten } from './ladeBeiwerk';
@@ -113,6 +114,11 @@ export interface AblaufTeile {
   serie: string | null;
   /** In ChurchTools abgeschlossen (`isLocked`) – die Termin-Ansicht zeigt dann ein Schloss im Ablauf-Kopf. */
   abgeschlossen: boolean;
+  /**
+   * „Öffnen“ für einen abgeschlossenen Ablauf – nur mit dem Recht, ihn zu bearbeiten, nur in der Termin-Ansicht (04.12.2026,
+   * `useAblaufAbschluss`). Die Ansicht setzt ihn an die Stelle von „Bearbeiten“, im Bearbeiten davor.
+   */
+  oeffnenKnopf: ReactNode;
   /**
    * Fürs Teilen (E8-1): die Zeilen, wie die Ansicht sie zeigt, die Infos-Gruppen, die man sieht, und die unter
    * „Spalten“ gewählten – damit das Termin-Blatt nichts davon ein zweites Mal rechnet.
@@ -282,6 +288,20 @@ export function TerminAblauf({
     terminText: `${termin.name} · ${datumText(termin.tag)}`,
     punkte: zeilen.length,
     zugriff: alsVorlageZugriff,
+  });
+
+  // „Ablauf abschließen …“ im „⋯“ und „Öffnen“ – derselbe Baustein wie in der Musik-App. Nur in der Termin-Ansicht, nicht in der
+  // Matrix (`schmal`). Nach dem Schreiben – auch nach einem Fehler, der Stand kann inzwischen ein anderer sein – neu lesen.
+  const abschluss = useAblaufAbschluss({
+    abgeschlossen: ablauf?.isLocked === true,
+    darf: darf && !schmal && ablauf !== null,
+    setzen: async (zu) => {
+      try {
+        await ablaufAbschliessen(browserSchreiber, terminId, zu);
+      } finally {
+        ablaufNeuLaden();
+      }
+    },
   });
 
   const liste = useAblaufBearbeiten({
@@ -538,6 +558,7 @@ export function TerminAblauf({
           onAblauf={onAblauf}
         />
       )}
+      {abschluss.dialog}
       {serieOffen && aktiv && ablauf !== null && (
         <PredigtserieFenster
           serie={serie}
@@ -594,7 +615,7 @@ export function TerminAblauf({
   const dauer = ablauf !== null ? ablaufDauerKurz(ablaufDauer(zeilen, termin.uhrzeit)) : null;
 
   // Das „⋯“-Menü (R6): in der Ansicht „Spalten wählen“ und „Ablauf zeigen“, im Bearbeiten „Als Vorlage …“/„Neu aufsetzen …“.
-  const mehrOptionen: Option[] = aktiv
+  const mehrGrund: Option[] = aktiv
     ? liste.mehrOptionen
     : ansichtKnoepfe
       ? [
@@ -614,6 +635,8 @@ export function TerminAblauf({
           },
         ]
       : [];
+  // „Ablauf abschließen …“ ist der LETZTE Punkt – in der Ansicht und im Bearbeiten.
+  const mehrOptionen: Option[] = [...mehrGrund, ...(abschluss.option ? [abschluss.option] : [])];
 
   return children({
     inhalt,
@@ -625,6 +648,7 @@ export function TerminAblauf({
     dauer,
     serie,
     abgeschlossen,
+    oeffnenKnopf: abschluss.oeffnenKnopf,
     zeilen,
     infoGruppen: gruppen,
     infoSpalten: spalten.ids,

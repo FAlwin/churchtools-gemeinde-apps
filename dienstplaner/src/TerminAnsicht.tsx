@@ -419,13 +419,17 @@ export function TerminAnsicht({
                     still
                   />
                 )}
-                {/* Das Menü „Mehr“ (R6, wie in der Musik-App): Spalten wählen, Ablauf zeigen – im Bearbeiten Als Vorlage, Neu aufsetzen. */}
+                {/* Im Bearbeiten steht „Öffnen“ (abgeschlossen) vor dem Menü „Mehr“, in der Ansicht an der Stelle von „Bearbeiten“. */}
+                {bearbeiten && teile.oeffnenKnopf}
+                {/* Das Menü „Mehr“ (R6, wie in der Musik-App): Spalten wählen, Ablauf zeigen – im Bearbeiten Als Vorlage, Neu aufsetzen;
+                    als letzter Punkt „Ablauf abschließen …“ (offen, mit Recht). */}
                 {teile.mehrKnopf}
                 {/* Auch bei einem leeren Ablauf – sonst ließe er sich nicht füllen (wie in der Musik-App). */}
                 {/* „Bearbeiten“ mit Wort wie in der Musik-App und der Matrix – grau, blau erst „Fertig“ (E6-Abschluss,
                     Alwin 30.10.2026: vorher ein runder Stift ohne Wort, leicht zu übersehen). Seit B8 die Stufen der Musik-App:
                     „Bearbeiten“ + „Mehr“, im Bearbeiten grünes „+ Eintrag hinzufügen“, „Mehr“ und blaues „Fertig“. */}
-                {teile.darf && ablauf !== null && (
+                {!bearbeiten && teile.oeffnenKnopf}
+                {teile.darf && ablauf !== null && (bearbeiten || !teile.abgeschlossen) && (
                   <KopfKnopf
                     onClick={() => {
                       teile.fehlerLoeschen();

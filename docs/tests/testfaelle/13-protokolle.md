@@ -1489,8 +1489,9 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
 
 **Das muss passieren:** Auf dem Start gibt es EIN grünes „Neu ⌄“ mit allem, was man darf; die Gruppe wählt man im Fenster.
 
-1. Als **Leitung** am PC: Im Kopf von „Nächste Sitzungen“ steht **„Neu ⌄“**. Das Menü zeigt **Neue Sitzung · Neues Protokoll ·
-   Protokoll nachtragen**, Linie, **Punkt vorschlagen · Neues To-Do**, Linie, **Neue Reihe**.
+1. Als **Leitung** am PC: Im Kopf von „Nächste Sitzungen“ steht **„Neu ⌄“**. Das Menü zeigt unter der Überschrift **SITZUNGEN**
+   Neue Sitzung · Neues Protokoll · Protokoll nachtragen · Punkt vorschlagen, unter **TO-DOS** Neues To-Do, unter **REIHEN** Neue
+   Reihe. Mit nur einer Sitzung darunter wird das Menü nicht von der Karte abgeschnitten.
 2. **Neue Sitzung**: oben das Feld **Gruppe** (beide Gruppen). Die zweite Gruppe wählen → Titel, Datum und Einladeliste wechseln zu ihr.
    **Abbrechen** – es wird nichts angelegt, keine Mail.
 3. **Neues Protokoll**: Die eben gewählte Gruppe ist vorbelegt. Anlegen → das Protokoll öffnet sich im Reiter „Sitzungen“.

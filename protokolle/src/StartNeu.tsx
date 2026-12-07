@@ -29,11 +29,16 @@ type Offen =
   | { art: 'vorschlag'; id: string }
   | { art: 'todo' };
 
-/** Die Abschnitte des Menüs (Alwin 07.12.2026: „nach Art gruppiert“) – zwischen zwei gezeigten steht eine Linie. */
-export function inAbschnitten(abschnitte: readonly (readonly Option[])[]): Option[] {
-  return abschnitte
-    .filter((a) => a.length > 0)
-    .flatMap((a, i) => a.map((o, j) => (i > 0 && j === 0 ? { ...o, trenner: true } : o)));
+/**
+ * Die Abschnitte des Menüs, je mit der Überschrift des Reiters, zu dem sie gehören (Alwin 07.12.2026: „darüber schreiben,
+ * von welcher Seite die einzelnen neuen Dinge kommen“). Leere Abschnitte fallen samt Überschrift weg.
+ */
+export function inAbschnitten(
+  abschnitte: readonly { reiter: string; optionen: readonly Option[] }[],
+): Option[] {
+  return abschnitte.flatMap(({ reiter, optionen }) =>
+    optionen.map((o, j) => (j === 0 ? { ...o, ueberschrift: reiter } : o)),
+  );
 }
 
 /** Die zuletzt gewählte Gruppe, wenn sie hier wählbar ist – sonst die erste. */
@@ -46,8 +51,8 @@ const KEINE_MITGLIEDER: ReadonlyMap<number, Person[] | 'verborgen'> = new Map();
 
 /**
  * **„Neu ⌄“ auf dem Start** (W18, Alwin 07.12.2026): EIN grüner Knopf (am Handy das schwebende Plus) mit allem, was man
- * anlegen kann – nach Art gruppiert: Neue Sitzung · Neues Protokoll · Protokoll nachtragen │ Punkt vorschlagen · Neues To-Do
- * │ Neue Reihe. Es stehen nur Aktionen da, die man in mindestens einer Gruppe darf; die Gruppe wählt man im Fenster (Feld
+ * anlegen kann – je unter dem Reiter, zu dem es gehört: Sitzungen (Neue Sitzung · Neues Protokoll · Protokoll nachtragen · Punkt
+ * vorschlagen), To-Dos (Neues To-Do), Reihen (Neue Reihe). Es stehen nur Aktionen da, die man in mindestens einer Gruppe darf; die Gruppe wählt man im Fenster (Feld
  * „Gruppe“, vorbelegt mit der zuletzt gewählten). Die anderen Reiter behalten ihre eigenen Knöpfe.
  *
  * Die Fenster sind dieselben wie in den Reitern – hier bekommen sie ihre Daten aus der Übersicht des Starts (`ue`). Was davon
@@ -146,32 +151,40 @@ export function useStartNeu({
 
   const option = (label: string, an: boolean, onClick: () => void): Option[] =>
     an ? [{ label, onClick }] : [];
+  // „Punkt vorschlagen“ steht im Reiter „Sitzungen“ (dort unter „Neu ⌄“, W17) – darum hier unter „Sitzungen“.
   const optionen = inAbschnitten([
-    [
-      ...option('Neue Sitzung', sitzungGruppen.length > 0, () => setOffen({ art: 'sitzung' })),
-      ...option('Neues Protokoll', protokollGruppen.length > 0, () =>
-        setOffen({ art: 'protokoll' }),
-      ),
-      ...option('Protokoll nachtragen', nachtragGruppen.length > 0, () =>
-        setOffen({ art: 'nachtragen' }),
-      ),
-    ],
-    [
-      ...option('Punkt vorschlagen', vorschlagGruppen.length > 0, () =>
-        setOffen({ art: 'vorschlag', id: crypto.randomUUID() }),
-      ),
-      ...option('Neues To-Do', todoGruppen.length > 0, () => setOffen({ art: 'todo' })),
-    ],
-    option('Neue Reihe', !!basis && reiheGruppen.length > 0, () => {
-      const g = startGruppe(reiheGruppen, letzte);
-      reihe.neu({
-        gruppe: g.id,
-        gruppenwahl:
-          reiheGruppen.length > 1
-            ? reiheGruppen.map((x) => ({ id: x.id, name: x.name }))
-            : undefined,
-      });
-    }),
+    {
+      reiter: 'Sitzungen',
+      optionen: [
+        ...option('Neue Sitzung', sitzungGruppen.length > 0, () => setOffen({ art: 'sitzung' })),
+        ...option('Neues Protokoll', protokollGruppen.length > 0, () =>
+          setOffen({ art: 'protokoll' }),
+        ),
+        ...option('Protokoll nachtragen', nachtragGruppen.length > 0, () =>
+          setOffen({ art: 'nachtragen' }),
+        ),
+        ...option('Punkt vorschlagen', vorschlagGruppen.length > 0, () =>
+          setOffen({ art: 'vorschlag', id: crypto.randomUUID() }),
+        ),
+      ],
+    },
+    {
+      reiter: 'To-Dos',
+      optionen: option('Neues To-Do', todoGruppen.length > 0, () => setOffen({ art: 'todo' })),
+    },
+    {
+      reiter: 'Reihen',
+      optionen: option('Neue Reihe', !!basis && reiheGruppen.length > 0, () => {
+        const g = startGruppe(reiheGruppen, letzte);
+        reihe.neu({
+          gruppe: g.id,
+          gruppenwahl:
+            reiheGruppen.length > 1
+              ? reiheGruppen.map((x) => ({ id: x.id, name: x.name }))
+              : undefined,
+        });
+      }),
+    },
   ]);
 
   // Das Feld „Gruppe“ nur, wenn es etwas zu wählen gibt – sonst steht die Gruppe wie im Reiter als Zeile unter dem Titel.

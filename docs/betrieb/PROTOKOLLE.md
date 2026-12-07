@@ -110,8 +110,9 @@ dahinter steht die eigene Antwort auf die Anfrage – wer nicht eingeladen ist, 
 Sitzung bzw. die Gruppe im Reiter „Sitzungen“.
 
 **„Neu ⌄“ auf der Startseite (W18, 07.12.2026):** Im Kopf von „Nächste Sitzungen“ (am Handy das schwebende grüne Plus) steht
-**ein** grüner Knopf mit allem, was man anlegen kann – nach Art gruppiert: **Neue Sitzung · Neues Protokoll · Protokoll nachtragen**,
-Linie, **Punkt vorschlagen · Neues To-Do**, Linie, **Neue Reihe**. Es steht nur da, was man in mindestens einer Gruppe darf (dieselben
+**ein** grüner Knopf mit allem, was man anlegen kann – je mit dem Reiter als Überschrift, zu dem es gehört: **Sitzungen** (Neue Sitzung ·
+Neues Protokoll · Protokoll nachtragen · Punkt vorschlagen), **To-Dos** (Neues To-Do), **Reihen** (Neue Reihe); die Überschrift steht in
+`Option.ueberschrift` (`ui/bedienung/OptionWaehlen`). Es steht nur da, was man in mindestens einer Gruppe darf (dieselben
 Regeln wie in den Reitern, `@shared/protokolle/zugang`); ein Mitglied sieht z. B. nur „Punkt vorschlagen“ und „Neues To-Do“ (das
 Fenster ist dasselbe wie im Reiter „To-Dos“ – eigenes To-Do oder Vorschlag an die Gruppe).
 „Neue Sitzung“, „Protokoll nachtragen“, „Punkt vorschlagen“ und „Neues To-Do“ erscheinen, sobald die Startseite geladen ist. Die

@@ -420,7 +420,7 @@ describe('Startseite: „Neu ⌄“ (W18)', () => {
   };
   afterEach(() => vi.unstubAllGlobals());
 
-  it('Rechner/iPad: grün in der Karte „Nächste Sitzungen“ – alle sechs, nach Art, mit Linien', async () => {
+  it('Rechner/iPad: grün in der Karte „Nächste Sitzungen“ – alle sechs, je mit dem Reiter als Überschrift', async () => {
     geraet(false);
     zeigenNeu();
     const karte = await screen.findByRole('region', { name: 'Nächste Sitzungen' });
@@ -437,13 +437,18 @@ describe('Startseite: „Neu ⌄“ (W18)', () => {
       'Neues To-Do',
       'Neue Reihe',
     ]);
-    expect(eintraege.map((e) => /trenner/.test(e.className))).toEqual([
-      false,
-      false,
-      false,
-      true,
-      false,
-      true,
+    // Über jeder Gruppe der Reiter, zu dem sie gehört (Alwin 07.12.2026) – „Punkt vorschlagen“ steht dort unter „Sitzungen“.
+    const liste = screen.getByRole('menu', { name: 'Neu' });
+    expect([...liste.children].map((k) => k.textContent)).toEqual([
+      'Sitzungen',
+      'Neue Sitzung',
+      'Neues Protokoll',
+      'Protokoll nachtragen',
+      'Punkt vorschlagen',
+      'To-Dos',
+      'Neues To-Do',
+      'Reihen',
+      'Neue Reihe',
     ]);
   });
 
@@ -451,6 +456,10 @@ describe('Startseite: „Neu ⌄“ (W18)', () => {
     geraet(false);
     zeigenNeu({ schreibbar: [] });
     expect((await menue()).map((e) => e.textContent)).toEqual(['Punkt vorschlagen', 'Neues To-Do']);
+    // Ein leerer Abschnitt nimmt seine Überschrift mit – „Reihen“ fehlt, „Sitzungen“ steht über „Punkt vorschlagen“.
+    expect(
+      [...screen.getByRole('menu', { name: 'Neu' }).children].map((k) => k.textContent),
+    ).toEqual(['Sitzungen', 'Punkt vorschlagen', 'To-Dos', 'Neues To-Do']);
   });
 
   it('ohne Mitarbeit und ohne Schreibrecht: kein Knopf', async () => {
@@ -469,6 +478,8 @@ describe('Startseite: „Neu ⌄“ (W18)', () => {
     const plus = screen.getByRole('button', { name: 'Neu' });
     expect(plus.className).toMatch(/plus/);
     fireEvent.click(plus);
+    // Die Überschriften stehen auch im Fenster.
+    expect(within(screen.getByRole('dialog', { name: 'Neu' })).getByText('To-Dos')).toBeTruthy();
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Neu' })).getByRole('button', {
         name: 'Neues Protokoll',

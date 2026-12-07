@@ -224,8 +224,11 @@ export function LiveAnsicht({
   /** Was scrollt: am Handy der ganze Rumpf („Jetzt“ scrollt mit), sonst nur die Liste. */
   const rumpfRef = useRef<HTMLDivElement>(null);
   const listeRef = useRef<HTMLDivElement>(null);
-  /** Der große Titel unter „Jetzt“ – ist er aus dem Bild, erscheint am Handy die feste Zeile. */
-  const jetztRef = useRef<HTMLHeadingElement>(null);
+  /**
+   * Der große Titel unter „Jetzt“ – ist er aus dem Bild, erscheint am Handy die feste Zeile. Als Zustand (Callback-Ref), damit
+   * der Beobachter neu ansetzt, wenn die Überschrift neu entsteht.
+   */
+  const [jetztZiel, setJetztZiel] = useState<HTMLHeadingElement | null>(null);
   const festRef = useRef<HTMLDivElement>(null);
   const kopfRef = useRef<HTMLLIElement>(null);
   const vollbild = useVollbild(wurzel);
@@ -456,7 +459,7 @@ export function LiveAnsicht({
   const jetztWegRef = useRef(false);
   jetztWegRef.current = handy && jetztWeg;
   useEffect(() => {
-    const ziel = jetztRef.current;
+    const ziel = jetztZiel;
     const box = rumpfRef.current;
     if (!handy || !ziel || !box || typeof IntersectionObserver === 'undefined') {
       setJetztWeg(false);
@@ -467,7 +470,7 @@ export function LiveAnsicht({
     });
     beobachter.observe(ziel);
     return () => beobachter.disconnect();
-  }, [handy]);
+  }, [handy, jetztZiel]);
 
   /**
    * Der aktuelle Punkt bleibt in der Liste zu sehen – von Hand gescrollt, nie `scrollIntoView` (das scrollt alle Behälter
@@ -690,7 +693,7 @@ export function LiveAnsicht({
             <div className={styles.links}>
               <section className={styles.jetzt} aria-label="Jetzt">
                 <span className={styles.etikett}>{label}</span>
-                <h2 ref={jetztRef}>{grossTitel}</h2>
+                <h2 ref={setJetztZiel}>{grossTitel}</h2>
                 {lage.art === 'nach-plan' && !lage.jetzt && !lage.vorbei && (
                   <p className={styles.unter}>Beginn {beginn}</p>
                 )}

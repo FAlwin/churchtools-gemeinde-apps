@@ -401,6 +401,15 @@
   span {
     font-size: 13px;
   }
+
+  // Grund für eine hohe Zahl (Live vor dem Termintag gestartet).
+  .kontoGrund {
+    display: block;
+    margin-top: 4px;
+    color: var(--text3);
+    font-size: 12px;
+    line-height: 1.35;
+  }
 }
 
 // Zeitkonto im Plus (gespart): grün – im Minus (Rückstand): rot, wie die Restzeit über der Zeit.

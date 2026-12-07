@@ -220,6 +220,10 @@ export function LiveAnsicht({
   // Live läuft in CT schon seit vor dem Termintag (Test, Versehen): Hinweis oben, mit „zurücksetzen?“ für alle, die steuern dürfen.
   const altStart =
     laeuftInCt && live.stand?.seit != null && live.stand.seit < termintag ? live.stand.seit : null;
+  const altStartText =
+    altStart === null
+      ? null
+      : `${tagKurz(tagAusIso(new Date(altStart).toISOString(), zeitzone))} ${uhrzeit(altStart, zeitzone)}`;
 
   /**
    * Schalten: Ablauf frisch lesen und die Stelle nachziehen, wenn er sich geändert hat; dann schreiben. Scheitert das
@@ -546,8 +550,7 @@ export function LiveAnsicht({
 
         {altStart !== null && (
           <p className={styles.fehler} role="status">
-            Live läuft seit {tagKurz(tagAusIso(new Date(altStart).toISOString(), zeitzone))}{' '}
-            {uhrzeit(altStart, zeitzone)}
+            Live läuft seit {altStartText}
             {steuern ? ' – ' : '.'}
             {steuern && (
               <TextKnopf
@@ -722,6 +725,12 @@ export function LiveAnsicht({
                 Zeitkonto
                 <b>{kontoText(konto)}</b>
                 <span>{kontoWort(konto)}</span>
+                {/* Alter Start (Alwin, 07.12.2026): die Zahl bleibt, aber mit dem Grund, warum sie so hoch ist. */}
+                {altStartText !== null && (
+                  <small className={styles.kontoGrund}>
+                    Zählt seit dem Start am {altStartText} – Live wurde vor dem Termintag gestartet.
+                  </small>
+                )}
               </div>
             )}
             {prog && (

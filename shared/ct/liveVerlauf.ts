@@ -379,6 +379,56 @@ export function prognose(
   return { ende: minute(plan - konto * 1000), plan: minute(plan), konto };
 }
 
+/**
+ * Was die Live-Liste je Punkt als **Dauer** zeigt (Alwin 07.12.2026, Gottesdienst 06.12.: „mir fehlt die Dauer der einzelnen Punkte“):
+ *  - `plan`: noch nicht dran (oder ohne bekannten Lauf) – die geplante Dauer, grau.
+ *  - `laeuft`: der aktuelle Punkt – gelaufene Zeit gegen den **ursprünglichen** Plan (`addseconds` ändert nur den Kreis, A13);
+ *    kein ± (A14) – ein Überziehen steht im „Warum“ und im Kreis.
+ *  - `gelaufen`: erledigt – gelaufene Zeit und ±; `gemessen: false` (vor dem Termintag, überlang, durchgeklickt) zeigt „–“ statt ±.
+ * Weggelassene Punkte und Lieder ohne Dauer haben keinen Eintrag. Gelaufen und ± kommen aus `gelaufenJePunkt` und `abweichungen` –
+ * dieselbe Rechnung wie Rückblick und Ø (T8). Hat der laufende Punkt noch keinen Lauf im Verlauf (kein Gerät mit Schreibrecht hat
+ * ihn festgehalten), zählt er ab `stand.seit`. `stand` ist der wirksame Stand (`wirksamerStand`).
+ */
+export type PunktDauer =
+  | { art: 'plan'; planSek: number }
+  | { art: 'laeuft'; planSek: number; gelaufenSek: number }
+  | { art: 'gelaufen'; planSek: number; gelaufenSek: number; pm: number | null; gemessen: boolean };
+
+export function dauerJePunkt(
+  liste: readonly LivePunkt[],
+  laeufe: readonly Lauf[],
+  jetzt: number,
+  stand: LiveStand | null,
+): Map<number, PunktDauer> {
+  const stelle = stand?.stelle ?? null;
+  const gelaufen = gelaufenJePunkt(laeufe, jetzt);
+  const abw = abweichungen(liste, laeufe, jetzt, stelle);
+  const aus = new Map<number, PunktDauer>();
+  for (const [i, p] of liste.entries()) {
+    if (p.weggelassen || p.liedOhneDauer) continue;
+    const planSek = p.dauerSek;
+    const pos = i + 1;
+    const g = gelaufen.get(p.id);
+    const pm = abw.get(p.id)?.sek ?? null;
+    if (stelle !== null && pos === stelle) {
+      // Kein ± am laufenden Punkt (A14) – ein Überziehen steht im „Warum“ und im Kreis.
+      const ms = g ? g.ms : stand?.seit != null ? jetzt - stand.seit : 0;
+      aus.set(p.id, { art: 'laeuft', planSek, gelaufenSek: Math.max(0, Math.round(ms / 1000)) });
+    } else if (stelle !== null && pos < stelle && g) {
+      aus.set(p.id, {
+        art: 'gelaufen',
+        planSek,
+        gelaufenSek: Math.round(g.ms / 1000),
+        pm,
+        gemessen: g.gemessen,
+      });
+    } else {
+      aus.set(p.id, { art: 'plan', planSek });
+    }
+  }
+  return aus;
+}
+
 // ── Festhalten ───────────────────────────────────────────────────────────────
 
 /** Der Wechsel auf `stelle` zum Zeitpunkt `zeit` – mit Punkt-ID und Titel aus der Liste. */

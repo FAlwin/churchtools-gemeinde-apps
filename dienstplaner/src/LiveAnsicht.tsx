@@ -5,6 +5,7 @@ import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { NachbarKnopf } from '@ui/ablauf/NachbarKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { MehrMenue } from '@ui/bedienung/MehrMenue';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -19,6 +20,7 @@ import {
   kontoWort,
   liveLage,
   liveListe,
+  planDauerText,
   restText,
   ringLaenge,
   stelleNachziehen,
@@ -30,8 +32,10 @@ import {
   type LiveStand,
   type LiveZiel,
 } from '@shared/ct/liveAgenda';
+import type { PunktDauer } from '@shared/ct/liveVerlauf';
 import {
   abweichungen,
+  dauerJePunkt,
   laeufeAus,
   prognose,
   resetWechsel,
@@ -88,6 +92,44 @@ function steuerFehlerText(grund: LiveGrund): string {
     case 'unlesbar':
       return 'ChurchTools antwortet anders als erwartet – Schalten geht gerade nicht.';
   }
+}
+
+/**
+ * **Dauer eines Punkts** in der Live-Liste (Alwin 07.12.2026): geplant „5 Min“ (grau, über die Klasse), beim Laufen „3:10 / 5 Min“,
+ * erledigt die gelaufene Zeit „6:12“. Weggelassen steht „weggelassen“; Lieder ohne Dauer bleiben leer.
+ */
+function dauerText(d: PunktDauer | undefined, weggelassen: boolean) {
+  if (!d) return weggelassen ? 'weggelassen' : '';
+  if (d.art === 'plan')
+    return d.planSek > 0 ? (
+      <span className={styles.planDauer}>{planDauerText(d.planSek)}</span>
+    ) : (
+      ''
+    );
+  if (d.art === 'laeuft')
+    return d.planSek > 0
+      ? `${restText(d.gelaufenSek)} / ${planDauerText(d.planSek)}`
+      : restText(d.gelaufenSek);
+  return restText(d.gelaufenSek);
+}
+
+/** **±** neben der Dauer: grün gespart, rot überzogen; nicht gemessen „–“ (wie im Rückblick). */
+function PlusMinus({ dauer: d }: { dauer: PunktDauer | undefined }) {
+  if (d?.art === 'gelaufen' && !d.gemessen)
+    return (
+      <span className={styles.delta} aria-label="nicht gemessen">
+        –
+      </span>
+    );
+  if (d?.art !== 'gelaufen' || d.pm === null) return <span className={styles.delta} />;
+  return (
+    <span
+      className={`${styles.delta}${d.pm > 0 ? ` ${styles.deltaPlus}` : d.pm < 0 ? ` ${styles.deltaMinus}` : ''}`}
+      aria-label={`Plus/Minus ${kontoText(d.pm)}`}
+    >
+      {kontoText(d.pm)}
+    </span>
+  );
 }
 
 type Schalten = 'weiter' | 'zurueck' | 'plus' | 'minus';
@@ -179,6 +221,16 @@ export function LiveAnsicht({
 }) {
   const wurzel = useRef<HTMLDivElement>(null);
   const aktuell = useRef<HTMLLIElement>(null);
+  /** Was scrollt: am Handy der ganze Rumpf („Jetzt“ scrollt mit), sonst nur die Liste. */
+  const rumpfRef = useRef<HTMLDivElement>(null);
+  const listeRef = useRef<HTMLDivElement>(null);
+  /**
+   * Der große Titel unter „Jetzt“ – ist er aus dem Bild, erscheint am Handy die feste Zeile. Als Zustand (Callback-Ref), damit
+   * der Beobachter neu ansetzt, wenn die Überschrift neu entsteht.
+   */
+  const [jetztZiel, setJetztZiel] = useState<HTMLHeadingElement | null>(null);
+  const festRef = useRef<HTMLDivElement>(null);
+  const kopfRef = useRef<HTMLLIElement>(null);
   const vollbild = useVollbild(wurzel);
   const { umschalten: vollbildUmschalten } = vollbild;
   useWakeLock(true);
@@ -397,10 +449,48 @@ export function LiveAnsicht({
 
   const jetztPunkt = lage.art === 'ende' ? null : lage.jetzt;
   const index = jetztPunkt ? liste.indexOf(jetztPunkt) : -1;
-  // Der aktuelle Punkt bleibt in der Liste zu sehen.
+
+  /**
+   * **Handy: „Jetzt“ scrollt mit** (Alwin 07.12.2026, Gottesdienst 06.12.: der feste Kopf ließ nur einen Streifen für den Ablauf).
+   * Ist der Titel unter „Jetzt“ aus dem Bild, steht oben eine schmale Zeile: Titel · Restzeit · Zeitkonto. Gemessen mit einem
+   * IntersectionObserver – die Ansicht zeichnet alle 2,5 s neu, ein Scroll-Lauscher müsste jedes Mal rechnen.
+   */
+  const [jetztWeg, setJetztWeg] = useState(false);
+  const jetztWegRef = useRef(false);
+  jetztWegRef.current = handy && jetztWeg;
   useEffect(() => {
-    aktuell.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [index]);
+    const ziel = jetztZiel;
+    const box = rumpfRef.current;
+    if (!handy || !ziel || !box || typeof IntersectionObserver === 'undefined') {
+      setJetztWeg(false);
+      return;
+    }
+    const beobachter = new IntersectionObserver(([e]) => setJetztWeg(!e.isIntersecting), {
+      root: box,
+    });
+    beobachter.observe(ziel);
+    return () => beobachter.disconnect();
+  }, [handy, jetztZiel]);
+
+  /**
+   * Der aktuelle Punkt bleibt in der Liste zu sehen – von Hand gescrollt, nie `scrollIntoView` (das scrollt alle Behälter
+   * darüber mit). Am Handy nur, wenn „Jetzt“ schon aus dem Bild ist (Alwin 07.12.2026: nach „Weiter“ bleiben, wo man ist,
+   * und den neuen Punkt unter der festen Zeile zeigen); sonst steht oben ohnehin „Jetzt“.
+   */
+  useEffect(() => {
+    const li = aktuell.current;
+    const box = handy ? rumpfRef.current : listeRef.current;
+    if (!li || !box) return;
+    if (handy && !jetztWegRef.current) return;
+    const verdeckt = handy
+      ? (festRef.current?.offsetHeight ?? 0)
+      : (kopfRef.current?.offsetHeight ?? 0);
+    const b = box.getBoundingClientRect();
+    const r = li.getBoundingClientRect();
+    const oben = b.top + verdeckt;
+    if (r.top < oben) box.scrollTop -= oben - r.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+  }, [index, handy]);
 
   /** Titel mit Lied („Lied – Treu“) und Zuständige – aus der Zeile, die auch der Ablauf zeigt. */
   const teile = (p: LivePunkt) => {
@@ -420,7 +510,7 @@ export function LiveAnsicht({
   const infosVon = (z: AblaufZeile | null) =>
     (anzeige.infosMeinerGruppen ? infoGruppen : []).flatMap((g) => {
       const text = z?.infos?.find((i) => i.gruppeId === g.id)?.text;
-      return text ? [{ gruppe: g.name, text }] : [];
+      return text ? [{ id: g.id, gruppe: g.name, text }] : [];
     });
 
   const jetztTeile = jetztPunkt ? teile(jetztPunkt) : null;
@@ -440,6 +530,13 @@ export function LiveAnsicht({
   // ± je Punkt, „Warum“ und „Ende voraussichtlich“ – gerechnet in `shared/ct/liveVerlauf.ts` (T8), hier nur gezeigt.
   const abw = abweichungen(liste, laeufe, jetzt, wirksam?.stelle ?? null);
   const warum = warumPunkte(liste, abw);
+  // Dauer je Punkt (Alwin 07.12.2026): geplant grau, beim Laufen gelaufen / Plan, erledigt gelaufen und ± – dieselbe Rechnung.
+  const dauern = dauerJePunkt(liste, laeufe, jetzt, wirksam);
+  /** Die Info-Spalten der Tabelle (iPad, Rechner): die gezeigten Gruppen, die im Ablauf überhaupt eine Info haben. */
+  const infoSpalten = (anzeige.infosMeinerGruppen ? infoGruppen : []).filter((g) =>
+    zeilen.some((z) => z.infos?.some((i) => i.gruppeId === g.id && i.text)),
+  );
+  const tabelle = !handy;
   const prog = lage.art === 'ende' ? null : prognose(liste, konto);
 
   const label =
@@ -565,201 +662,268 @@ export function LiveAnsicht({
           </p>
         )}
 
-        <div className={styles.rumpf}>
-          <div className={styles.links}>
-            <section className={styles.jetzt} aria-label="Jetzt">
-              <span className={styles.etikett}>{label}</span>
-              <h2>{grossTitel}</h2>
-              {lage.art === 'nach-plan' && !lage.jetzt && !lage.vorbei && (
-                <p className={styles.unter}>Beginn {beginn}</p>
-              )}
-              {lage.art === 'ende' && lage.seit !== null && (
-                <p className={styles.unter}>Fertig um {uhrzeit(lage.seit, zeitzone)}</p>
-              )}
-              {/* Die Notiz wie in der Live-Agenda von ChurchTools („Thema folgt“, Test-Instanz 02.11.2026). */}
-              {jetztTeile?.zeile?.note && <p className={styles.notiz}>{jetztTeile.zeile.note}</p>}
-              {jetztTeile?.wer && <p className={styles.wer}>{jetztTeile.wer}</p>}
-              {infosVon(jetztTeile?.zeile ?? null).map((x) => (
-                <p key={x.gruppe} className={styles.info}>
-                  <i>{x.gruppe}:</i> {x.text}
-                </p>
-              ))}
-              {mit.length > 0 && (
-                <p className={styles.unter}>mit {mit.map((p) => teile(p).titel).join(', ')}</p>
-              )}
-              {lage.art === 'nach-plan' && (
-                <p className={styles.hinweis}>{nachPlanHinweis(lage)}</p>
-              )}
-            </section>
-
-            {dann && (
-              <section className={styles.dann} aria-label="Dann">
-                <span className={styles.etikett}>Dann</span>
-                {dann === 'ende' ? (
-                  <b>Ende</b>
-                ) : (
-                  <>
-                    <b>{teile(dann).titel}</b>
-                    {teile(dann).wer && <span className={styles.wer}>{teile(dann).wer}</span>}
-                  </>
-                )}
-              </section>
-            )}
-
-            <ol className={styles.liste} aria-label="Ablauf">
-              {items.map((item, n) => {
-                // Die Grenze „Beginn“: vor der ersten Zeile nach dem Vorlauf (`isBeforeEvent` wechselt von ja auf nein).
-                const grenze =
-                  n > 0 && items[n - 1].isBeforeEvent === true && item.isBeforeEvent !== true ? (
-                    <li key={`beginn-${item.id}`} className={styles.beginn} role="presentation">
-                      <span>Beginn</span>
-                      <span>{beginn}</span>
-                    </li>
-                  ) : null;
-                // Überschriften nur anzeigen – dieselbe Prüfung wie in `liveListe`, damit beides zusammenpasst.
-                if (item.type === 'header')
-                  return (
-                    <Fragment key={item.id}>
-                      {grenze}
-                      <li className={styles.band} role="presentation">
-                        <span role="heading" aria-level={3}>
-                          {item.title}
-                        </span>
-                      </li>
-                    </Fragment>
-                  );
-                const i = indexVon.get(item.id) ?? -1;
-                const p = liste[i];
-                if (!p) return null;
-                const t = teile(p);
-                const erledigt =
-                  lage.art === 'ende' || (lage.art === 'laeuft' && i < lage.stelle - 1);
-                const klasse = [
-                  styles.punkt,
-                  p.weggelassen ? styles.weggelassen : erledigt ? styles.erledigt : '',
-                  i === index ? styles.aktuell : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-                // Infos der eigenen Dienstgruppen klein darunter – auch beim laufenden Punkt, nicht bei erledigten (A16).
-                const infos = erledigt || p.weggelassen ? [] : infosVon(t.zeile);
-                const a = abw.get(p.id);
-                const delta =
-                  erledigt && !p.weggelassen && i !== index && a && !a.laeuft ? a.sek : null;
-                return (
-                  <Fragment key={p.id}>
-                    {grenze}
-                    <li
-                      ref={i === index ? aktuell : undefined}
-                      className={klasse}
-                      aria-current={i === index ? 'step' : undefined}
-                    >
-                      <span className={styles.zeit}>{t.zeile?.time ?? ''}</span>
-                      <span className={styles.titel}>
-                        {erledigt && !p.weggelassen && (
-                          <Icon name="check" size={14} className={styles.haken} />
-                        )}
-                        {t.titel}
-                      </span>
-                      <span className={styles.werKlein}>{t.wer}</span>
-                      {delta !== null && (
-                        <span
-                          className={`${styles.delta}${delta > 0 ? ` ${styles.deltaPlus}` : delta < 0 ? ` ${styles.deltaMinus}` : ''}`}
-                          aria-label={`Plus/Minus ${kontoText(delta)}`}
-                        >
-                          {kontoText(delta)}
-                        </span>
-                      )}
-                      {infos.map((x) => (
-                        <span key={x.gruppe} className={styles.infoKlein}>
-                          <i>{x.gruppe}:</i> {x.text}
-                        </span>
-                      ))}
-                    </li>
-                  </Fragment>
-                );
-              })}
-            </ol>
-          </div>
-
-          <div className={styles.rechts}>
-            {rest && (
-              <div
-                className={`${styles.ring}${ueber ? ` ${styles.ueber}` : ''}`}
-                aria-label="Restzeit"
+        <div className={styles.rumpfRahmen}>
+          {/* Am Handy, sobald „Jetzt“ aus dem Bild gescrollt ist: die schmale Zeile – ein Tipp holt „Jetzt“ zurück. */}
+          {handy && jetztWeg && (
+            <div ref={festRef} className={styles.festZeile}>
+              <KlickZeile
+                className={styles.festKnopf}
+                pfeil="auf"
+                onClick={() => rumpfRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' })}
               >
-                <svg viewBox="0 0 100 100" aria-hidden="true">
-                  <circle className={styles.spur} cx="50" cy="50" r="44" />
-                  {/* Ohne Rest kein Bogen – die runde Kappe ließe sonst einen Punkt oben stehen. */}
-                  {anteil > 0 && (
-                    <circle
-                      className={styles.fortschritt}
-                      cx="50"
-                      cy="50"
-                      r="44"
-                      style={{ strokeDasharray: `${(anteil * 276.5).toFixed(1)} 276.5` }}
-                    />
-                  )}
-                </svg>
-                {/* Lange Zahlen (ab „−123:45“, etwa bei altem Start) bekommen eine kleinere Schrift, sonst ragen sie über den Ring. */}
-                <div className={styles.zahl}>
-                  <b data-laenge={ringLaenge(restText(rest.sek))}>{restText(rest.sek)}</b>
-                  <span>
-                    {ueber ? (
-                      'über der Zeit'
-                    ) : (
-                      <>
-                        noch
-                        <span className={styles.vonDauer}>
-                          , von {Math.round(rest.dauer / 60)} Min
-                        </span>
-                      </>
-                    )}
+                <b>
+                  <span className={styles.vorleser}>Jetzt: </span>
+                  {grossTitel}
+                </b>
+                {rest && (
+                  <span className={ueber ? styles.rot : undefined}>
+                    {restText(rest.sek)} {ueber ? 'über' : 'noch'}
                   </span>
-                </div>
-              </div>
-            )}
-            {konto !== null && (
-              <div
-                className={`${styles.konto}${konto > 0 ? ` ${styles.plus}` : konto < 0 ? ` ${styles.minus}` : ''}`}
-                aria-label="Zeitkonto"
-              >
-                Zeitkonto
-                <b>{kontoText(konto)}</b>
-                <span>{kontoWort(konto)}</span>
-                {/* Alter Start (Alwin, 07.12.2026): die Zahl bleibt, aber mit dem Grund, warum sie so hoch ist. */}
-                {altStartText !== null && (
-                  <small className={styles.kontoGrund}>
-                    Zählt seit dem Start am {altStartText} – Live wurde vor dem Termintag gestartet.
-                  </small>
                 )}
-              </div>
-            )}
-            {prog && (
-              <div className={styles.prog} aria-label="Voraussichtliches Ende">
-                <div className={styles.progEnde}>
-                  <span>Ende voraussichtlich</span>
-                  <b className={Math.round(prog.konto) < 0 ? styles.progSpaeter : undefined}>
-                    {uhrzeit(prog.ende, zeitzone)}
-                  </b>
-                </div>
-                <div className={styles.progPlan}>
-                  Plan {uhrzeit(prog.plan, zeitzone)} · wenn der Rest nach Plan läuft
-                </div>
-                {warum.length > 0 && (
-                  <ul className={styles.warum} aria-label="Warum">
-                    {warum.map((x) => (
-                      <li key={x.punkt.id}>
-                        <span>{teile(x.punkt).titel}</span>
-                        <i className={x.sek > 0 ? styles.deltaPlus : styles.deltaMinus}>
-                          {kontoText(x.sek)}
-                        </i>
+                {konto !== null && (
+                  <span className={konto > 0 ? styles.gruen : konto < 0 ? styles.rot : undefined}>
+                    {kontoText(konto)}
+                  </span>
+                )}
+                <span className={styles.vorleser}> – nach oben</span>
+              </KlickZeile>
+            </div>
+          )}
+          <div className={styles.rumpf} ref={rumpfRef} data-testid="live-rumpf">
+            <div className={styles.links}>
+              <section className={styles.jetzt} aria-label="Jetzt">
+                <span className={styles.etikett}>{label}</span>
+                <h2 ref={setJetztZiel}>{grossTitel}</h2>
+                {lage.art === 'nach-plan' && !lage.jetzt && !lage.vorbei && (
+                  <p className={styles.unter}>Beginn {beginn}</p>
+                )}
+                {lage.art === 'ende' && lage.seit !== null && (
+                  <p className={styles.unter}>Fertig um {uhrzeit(lage.seit, zeitzone)}</p>
+                )}
+                {/* Die Notiz wie in der Live-Agenda von ChurchTools („Thema folgt“, Test-Instanz 02.11.2026). */}
+                {jetztTeile?.zeile?.note && <p className={styles.notiz}>{jetztTeile.zeile.note}</p>}
+                {jetztTeile?.wer && <p className={styles.wer}>{jetztTeile.wer}</p>}
+                {infosVon(jetztTeile?.zeile ?? null).map((x) => (
+                  <p key={x.gruppe} className={styles.info}>
+                    <i>{x.gruppe}:</i> {x.text}
+                  </p>
+                ))}
+                {/* Lieder ohne Dauer laufen mit „Jetzt“ mit – je eine eigene Zeile statt „mit …“ (Alwin 07.12.2026). */}
+                {mit.length > 0 && (
+                  <ul className={styles.mitListe} aria-label="Läuft mit">
+                    {mit.map((p) => (
+                      <li key={p.id} className={styles.mitLied}>
+                        <Icon name="music" size={15} className={styles.mitSymbol} />
+                        <b>{teile(p).titel}</b>
+                        <small>ohne eigene Zeit</small>
                       </li>
                     ))}
                   </ul>
                 )}
+                {lage.art === 'nach-plan' && (
+                  <p className={styles.hinweis}>{nachPlanHinweis(lage)}</p>
+                )}
+              </section>
+
+              {dann && (
+                <section className={styles.dann} aria-label="Dann">
+                  <span className={styles.etikett}>Dann</span>
+                  {dann === 'ende' ? (
+                    <b>Ende</b>
+                  ) : (
+                    <>
+                      <b>{teile(dann).titel}</b>
+                      {teile(dann).wer && <span className={styles.wer}>{teile(dann).wer}</span>}
+                    </>
+                  )}
+                </section>
+              )}
+
+              <div className={styles.listeRahmen} ref={listeRef}>
+                <ol
+                  className={`${styles.liste}${tabelle ? ` ${styles.tabelle}` : ''}`}
+                  aria-label="Ablauf"
+                  style={
+                    tabelle
+                      ? {
+                          gridTemplateColumns: `52px minmax(180px, 1.4fr) minmax(120px, 1fr)${infoSpalten
+                            .map(() => ' fit-content(280px)')
+                            .join('')} max-content max-content`,
+                        }
+                      : undefined
+                  }
+                >
+                  {tabelle && (
+                    <li className={styles.kopf} role="presentation" ref={kopfRef}>
+                      <span>Zeit</span>
+                      <span>Eintrag</span>
+                      <span>Zuständig</span>
+                      {infoSpalten.map((g) => (
+                        <span key={g.id}>{g.name}</span>
+                      ))}
+                      <span className={styles.rechtsbuendig}>Dauer</span>
+                      <span className={styles.rechtsbuendig}>±</span>
+                    </li>
+                  )}
+                  {items.map((item, n) => {
+                    // Die Grenze „Beginn“: vor der ersten Zeile nach dem Vorlauf (`isBeforeEvent` wechselt von ja auf nein).
+                    const grenze =
+                      n > 0 &&
+                      items[n - 1].isBeforeEvent === true &&
+                      item.isBeforeEvent !== true ? (
+                        <li key={`beginn-${item.id}`} className={styles.beginn} role="presentation">
+                          <span>Beginn</span>
+                          <span>{beginn}</span>
+                        </li>
+                      ) : null;
+                    // Überschriften nur anzeigen – dieselbe Prüfung wie in `liveListe`, damit beides zusammenpasst.
+                    if (item.type === 'header')
+                      return (
+                        <Fragment key={item.id}>
+                          {grenze}
+                          <li className={styles.band} role="presentation">
+                            <span role="heading" aria-level={3}>
+                              {item.title}
+                            </span>
+                          </li>
+                        </Fragment>
+                      );
+                    const i = indexVon.get(item.id) ?? -1;
+                    const p = liste[i];
+                    if (!p) return null;
+                    const t = teile(p);
+                    const erledigt =
+                      lage.art === 'ende' || (lage.art === 'laeuft' && i < lage.stelle - 1);
+                    const klasse = [
+                      styles.punkt,
+                      p.weggelassen ? styles.weggelassen : erledigt ? styles.erledigt : '',
+                      i === index ? styles.aktuell : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+                    // Infos der eigenen Dienstgruppen – auch beim laufenden Punkt, nicht bei erledigten (A16): am Handy klein
+                    // darunter, in der Tabelle in ihrer Spalte (bei erledigten bleibt die Zelle leer).
+                    const infos = erledigt || p.weggelassen ? [] : infosVon(t.zeile);
+                    const d = dauern.get(p.id);
+                    return (
+                      <Fragment key={p.id}>
+                        {grenze}
+                        <li
+                          ref={i === index ? aktuell : undefined}
+                          className={klasse}
+                          aria-current={i === index ? 'step' : undefined}
+                        >
+                          <span className={styles.zeit}>{t.zeile?.time ?? ''}</span>
+                          <span className={styles.titel}>
+                            {erledigt && !p.weggelassen && (
+                              <Icon name="check" size={14} className={styles.haken} />
+                            )}
+                            {t.titel}
+                          </span>
+                          <span className={styles.werKlein}>{t.wer}</span>
+                          {tabelle &&
+                            infoSpalten.map((g) => (
+                              <span key={g.id} className={styles.infoZelle}>
+                                {infos.find((x) => x.id === g.id)?.text ?? ''}
+                              </span>
+                            ))}
+                          <span className={styles.dauer}>{dauerText(d, p.weggelassen)}</span>
+                          <PlusMinus dauer={d} />
+                          {!tabelle &&
+                            infos.map((x) => (
+                              <span key={x.gruppe} className={styles.infoKlein}>
+                                <i>{x.gruppe}:</i> {x.text}
+                              </span>
+                            ))}
+                        </li>
+                      </Fragment>
+                    );
+                  })}
+                </ol>
               </div>
-            )}
+            </div>
+
+            <div className={styles.rechts}>
+              {rest && (
+                <div
+                  className={`${styles.ring}${ueber ? ` ${styles.ueber}` : ''}`}
+                  aria-label="Restzeit"
+                >
+                  <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle className={styles.spur} cx="50" cy="50" r="44" />
+                    {/* Ohne Rest kein Bogen – die runde Kappe ließe sonst einen Punkt oben stehen. */}
+                    {anteil > 0 && (
+                      <circle
+                        className={styles.fortschritt}
+                        cx="50"
+                        cy="50"
+                        r="44"
+                        style={{ strokeDasharray: `${(anteil * 276.5).toFixed(1)} 276.5` }}
+                      />
+                    )}
+                  </svg>
+                  {/* Lange Zahlen (ab „−123:45“, etwa bei altem Start) bekommen eine kleinere Schrift, sonst ragen sie über den Ring. */}
+                  <div className={styles.zahl}>
+                    <b data-laenge={ringLaenge(restText(rest.sek))}>{restText(rest.sek)}</b>
+                    <span>
+                      {ueber ? (
+                        'über der Zeit'
+                      ) : (
+                        <>
+                          noch
+                          <span className={styles.vonDauer}>
+                            , von {Math.round(rest.dauer / 60)} Min
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              )}
+              {konto !== null && (
+                <div
+                  className={`${styles.konto}${konto > 0 ? ` ${styles.plus}` : konto < 0 ? ` ${styles.minus}` : ''}`}
+                  aria-label="Zeitkonto"
+                >
+                  Zeitkonto
+                  <b>{kontoText(konto)}</b>
+                  <span>{kontoWort(konto)}</span>
+                  {/* Alter Start (Alwin, 07.12.2026): die Zahl bleibt, aber mit dem Grund, warum sie so hoch ist. */}
+                  {altStartText !== null && (
+                    <small className={styles.kontoGrund}>
+                      Zählt seit dem Start am {altStartText} – Live wurde vor dem Termintag
+                      gestartet.
+                    </small>
+                  )}
+                </div>
+              )}
+              {prog && (
+                <div className={styles.prog} aria-label="Voraussichtliches Ende">
+                  <div className={styles.progEnde}>
+                    <span>Ende voraussichtlich</span>
+                    <b className={Math.round(prog.konto) < 0 ? styles.progSpaeter : undefined}>
+                      {uhrzeit(prog.ende, zeitzone)}
+                    </b>
+                  </div>
+                  <div className={styles.progPlan}>
+                    Plan {uhrzeit(prog.plan, zeitzone)}
+                    <span className={styles.progWenn}> · wenn der Rest nach Plan läuft</span>
+                  </div>
+                  {warum.length > 0 && !handy && (
+                    <ul className={styles.warum} aria-label="Warum">
+                      {warum.map((x) => (
+                        <li key={x.punkt.id}>
+                          <span>{teile(x.punkt).titel}</span>
+                          <i className={x.sek > 0 ? styles.deltaPlus : styles.deltaMinus}>
+                            {kontoText(x.sek)}
+                          </i>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

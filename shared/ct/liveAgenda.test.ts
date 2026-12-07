@@ -17,6 +17,7 @@ import {
   naechsteStelle,
   restText,
   ringLaenge,
+  planDauerText,
   STANDARD_BETRIEBSART,
   stelleNachziehen,
   uhrVersatz,
@@ -304,6 +305,13 @@ describe('liveLage', () => {
     expect(ringLaenge(restText(-(999 * 60 + 59)))).toBe('lang'); // −999:59
     expect(ringLaenge(restText(-(1000 * 60)))).toBe('sehr-lang'); // −1000:00
     expect(ringLaenge(restText(-(5169 * 60 + 45)))).toBe('sehr-lang'); // der Fund: −5169:45
+  });
+
+  it('geplante Dauer: volle Minuten wie im Ablauf, sonst Minuten:Sekunden', () => {
+    expect(planDauerText(300)).toBe('5 Min');
+    expect(planDauerText(3900)).toBe('1 Std. 5 Min');
+    expect(planDauerText(45)).toBe('0:45');
+    expect(planDauerText(330)).toBe('5:30');
   });
 
   it('Lieder ohne Dauer laufen mit „Jetzt“ mit, „Dann“ ist der nächste eigene Punkt', () => {

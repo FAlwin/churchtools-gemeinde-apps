@@ -15,6 +15,7 @@ import type { EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
 import type { VerlaufLesen, VerlaufSchreiben } from '@shared/dienstplan/liveVerlaufSpeicher';
 import { LiveAnsicht as LiveAnsichtEcht } from './LiveAnsicht';
 import { TAKT_MS } from './useLive';
+import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { BETRIEBSART_NOCHMAL_MS, BETRIEBSART_TAKT_MS } from './useBetriebsart';
 
 /** Die Betriebsart, wie `ladeEinstellungen` sie liefert – ohne ChurchTools. `fehler`: das Lesen ist gescheitert. */
@@ -179,12 +180,33 @@ const spulen = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const jetztBereich = () => screen.getByRole('region', { name: 'Jetzt' });
 const restzeit = () => screen.getByLabelText('Restzeit').textContent;
 
+/**
+ * **Bildschirmbreite** (Alwin 07.12.2026): Ab 760 px zeigt die Ansicht die Liste als Tabelle, darunter wie am Handy.
+ * jsdom kennt kein `matchMedia` – hier steht es fest; Vorgabe ist die Tabelle (iPad/Rechner).
+ */
+let handyBreite = false;
+function alsHandy() {
+  handyBreite = true;
+}
+
 function sichtbarkeit(wert: 'visible' | 'hidden') {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => wert });
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
 beforeEach(() => {
+  handyBreite = false;
+  window.matchMedia = (abfrage: string) =>
+    ({
+      matches: handyBreite && abfrage === HANDY_BREITE,
+      media: abfrage,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList;
   vi.useFakeTimers();
   vi.setSystemTime(ms('2027-03-07T09:08:00Z'));
   sichtbarkeit('visible');
@@ -206,7 +228,14 @@ describe('LiveAnsicht', () => {
     expect(within(jetzt).getByText('Clara Test')).toBeTruthy();
     expect(within(jetzt).getByText(/Headset/).textContent).toBe('Technik: Headset');
     // Das Lied ohne Dauer läuft mit „Jetzt“ mit, „Dann“ ist der nächste eigene Punkt.
-    expect(within(jetzt).getByText('mit Lied – Wie groß')).toBeTruthy();
+    // Eine eigene Zeile mit ♪ statt „mit …“ (Alwin 07.12.2026: „als einzelner Punkt deutlicher sichtbar“).
+    const mit = within(jetzt).getByRole('list', { name: 'Läuft mit' });
+    expect(
+      within(mit)
+        .getAllByRole('listitem')
+        .map((l) => l.textContent),
+    ).toEqual(['Lied – Wie großohne eigene Zeit']);
+    expect(within(mit).getByRole('listitem').querySelector('svg')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Dann' })).getByText('Ansagen')).toBeTruthy();
     expect(restzeit()).toBe('29:00noch, von 30 Min');
     // Zeitkonto statt „Gesamt“: Predigt Plan 10:05, begonnen 10:07 → 2 Min. Rückstand (A5: Minus rot).
@@ -215,14 +244,15 @@ describe('LiveAnsicht', () => {
     expect(screen.queryByText(/Gesamt|später|früher/)).toBeNull();
     const liste = screen.getByRole('list', { name: 'Ablauf' });
     const punkte = within(liste).getAllByRole('listitem');
+    // Als Tabelle: Zeit · Eintrag · Zuständig · Info der eigenen Dienstgruppe (A16) · Dauer · ±. Der laufende Punkt zeigt
+    // „gelaufen / Plan“, die kommenden ihre Plan-Dauer; das Lied ohne Dauer hat keine.
     expect(punkte.map((p) => p.textContent)).toEqual([
-      '10:00Begrüßung',
-      'Lied',
-      // Die Info der eigenen Dienstgruppe steht auch beim laufenden Punkt klein darunter (A16).
-      '10:05PredigtClara TestTechnik: Headset',
+      '10:00Begrüßung5 Min',
+      'Liedweggelassen',
+      '10:05PredigtClara TestHeadset1:00 / 30 Min',
       '10:35Lied – Wie groß',
-      '10:35Ansagen',
-      '10:40Segen',
+      '10:35Ansagen5 Min',
+      '10:40Segen5 Min',
     ]);
     expect(punkte[0].className).toMatch(/erledigt/);
     expect(punkte[0].querySelector('svg')).toBeTruthy();
@@ -740,6 +770,7 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
   const liste = () => screen.getByRole('list', { name: 'Ablauf' });
 
   it('Überschriften als Bänder, „Beginn 10:00“ an der Grenze – in der Reihenfolge des Ablaufs', async () => {
+    alsHandy();
     zeigeAblauf(VOR, { stelle: 3 });
     await fertig();
     expect(
@@ -747,12 +778,12 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
         li.textContent?.replace(/Technik: .*|Musik: .*/, ''),
       ),
     ).toEqual([
-      '09:40Soundcheck',
-      '09:55Countdown',
+      '09:40Soundcheck20 Min',
+      '09:55Countdown5 Min',
       'Beginn10:00',
       'Lobpreis',
-      '10:00Begrüßung',
-      '10:05Lied',
+      '10:00Begrüßung1:00 / 5 Min',
+      '10:05Lied4 Min',
     ]);
     // Die Überschrift ist eine Überschrift (für Vorlesegeräte), kein Listenpunkt.
     expect(within(liste()).getByRole('heading', { name: 'Lobpreis' })).toBeTruthy();
@@ -766,6 +797,7 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
   });
 
   it('Anzeige ändert die Zählung nicht: Stelle 3 ist der dritte Punkt ohne Überschriften wie in ChurchTools (T6)', async () => {
+    alsHandy();
     zeigeAblauf(VOR, { stelle: 3 });
     await fertig();
     expect(within(jetztBereich()).getByRole('heading', { level: 2 }).textContent).toBe('Begrüßung');
@@ -780,7 +812,7 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
         .getAllByRole('listitem')
         .filter((p) => /erledigt/.test(p.className))
         .map((p) => p.textContent),
-    ).toEqual(['09:40Soundcheck', '09:55Countdown']);
+    ).toEqual(['09:40Soundcheck20 Min', '09:55Countdown5 Min']);
   });
 
   it('Leiste unten: Zurück mit dem Titel des vorigen, Weiter mit dem Titel des nächsten Punkts; Weiter ist der gefüllte Knopf', async () => {
@@ -838,15 +870,16 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
     expect(schreiben).toHaveBeenCalledWith(T, 126, { stelle: 4, zusatzSek: 0 });
   });
 
-  it('Infos: groß unter „Jetzt“, klein in der Liste auch beim laufenden Punkt und bei kommenden – bei erledigten nicht', async () => {
+  it('Infos am Handy: groß unter „Jetzt“, klein in der Liste auch beim laufenden Punkt und bei kommenden – bei erledigten nicht', async () => {
+    alsHandy();
     zeigeAblauf(VOR, { stelle: 3 });
     await fertig();
     expect(within(jetztBereich()).getByText(/Mikro 2 an/).textContent).toBe('Technik: Mikro 2 an');
     const zeilen = within(liste()).getAllByRole('listitem');
     const begruessung = zeilen.find((z) => /Begrüßung/.test(z.textContent ?? ''))!;
     const lied = zeilen.find((z) => /^10:05Lied/.test(z.textContent ?? ''))!;
-    expect(begruessung.textContent).toBe('10:00BegrüßungTechnik: Mikro 2 an');
-    expect(lied.textContent).toBe('10:05LiedMusik: Band leise');
+    expect(begruessung.textContent).toBe('10:00Begrüßung1:00 / 5 MinTechnik: Mikro 2 an');
+    expect(lied.textContent).toBe('10:05Lied4 MinMusik: Band leise');
     cleanup();
     // Eine Stelle weiter: Die Begrüßung ist erledigt, ihre Info steht nirgends mehr.
     zeigeAblauf(VOR, { stelle: 4 });
@@ -856,10 +889,152 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
   });
 
   it('Infos: nur die übergebenen Dienstgruppen – eine andere Gruppe erscheint weder groß noch klein', async () => {
+    alsHandy();
     zeigeAblauf(VOR, { stelle: 3, infoGruppen: [MUSIK] });
     await fertig();
     expect(screen.queryByText(/Mikro 2 an/)).toBeNull();
     expect(screen.getByText(/Band leise/).textContent).toBe('Musik: Band leise');
+  });
+});
+
+/**
+ * **Kompakt am Handy, Tabelle am iPad** (Alwin 07.12.2026, nach dem Gottesdienst 06.12.): Am Handy scrollt „Jetzt“ mit; ist es
+ * aus dem Bild, steht oben eine schmale Zeile. Ab 760 px ist die Liste eine Tabelle mit einer Spalte je Dienstgruppe.
+ * jsdom misst nichts – der IntersectionObserver und die Rechtecke stehen hier fest.
+ */
+describe('LiveAnsicht – kompakt am Handy, Tabelle am iPad', () => {
+  let meldeSichtbar: ((sichtbar: boolean) => void) | null = null;
+  beforeEach(() => {
+    meldeSichtbar = null;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: (e: { isIntersecting: boolean }[]) => void) {
+          meldeSichtbar = (sichtbar) => cb([{ isIntersecting: sichtbar }]);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const rumpf = () => screen.getByTestId('live-rumpf');
+  const festeZeile = () => screen.queryByRole('button', { name: /– nach oben$/ });
+  const sichtbarerText = (el: Element) => {
+    const kopie = el.cloneNode(true) as Element;
+    kopie.querySelectorAll('[class*="vorleser"]').forEach((v) => v.remove());
+    return kopie.textContent;
+  };
+
+  it('iPad: Tabellenkopf mit Zuständig, einer Spalte je Dienstgruppe mit Infos, Dauer und ±', async () => {
+    render(
+      <LiveAnsicht
+        titel="Gottesdienst"
+        tag="2027-03-07"
+        beginn="10:00"
+        terminId={T}
+        agendaId={126}
+        items={ITEMS}
+        zeilen={ZEILEN}
+        // „Licht“ hat in diesem Ablauf keine Info – dafür keine leere Spalte.
+        infoGruppen={[
+          { id: 3, name: 'Technik' },
+          { id: 8, name: 'Licht' },
+        ]}
+        zeitzone="Europe/Berlin"
+        onSchliessen={() => {}}
+        lesen={() =>
+          Promise.resolve({ ok: true, stand: stand(3, '2027-03-07T09:07:00Z') } as const)
+        }
+      />,
+    );
+    await fertig();
+    const liste = screen.getByRole('list', { name: 'Ablauf' });
+    expect(liste.className).toMatch(/tabelle/);
+    expect(liste.children[0].textContent).toBe('ZeitEintragZuständigTechnikDauer±');
+    expect(liste.getAttribute('style')).toContain('fit-content(280px)');
+    expect(festeZeile()).toBeNull();
+  });
+
+  it('Handy: keine Tabelle, die Infos klein unter dem Punkt', async () => {
+    alsHandy();
+    zeige([{ stelle: 3, seit: '2027-03-07T09:07:00Z' }]);
+    await fertig();
+    const liste = screen.getByRole('list', { name: 'Ablauf' });
+    expect(liste.className).not.toMatch(/tabelle/);
+    expect(liste.textContent).not.toContain('Zuständig');
+    expect(within(liste).getByText(/Headset/).textContent).toBe('Technik: Headset');
+  });
+
+  it('Handy: ist „Jetzt“ aus dem Bild, steht oben Titel · Restzeit · Zeitkonto; ein Tipp scrollt nach oben', async () => {
+    alsHandy();
+    zeige([{ stelle: 3, seit: '2027-03-07T09:07:00Z' }]);
+    await fertig();
+    expect(festeZeile()).toBeNull();
+    act(() => meldeSichtbar!(false));
+    const zeile = festeZeile()!;
+    expect(zeile.textContent).toBe('Jetzt: Predigt29:00 noch−2:00 – nach oben');
+    expect(sichtbarerText(zeile)).toBe('Predigt29:00 noch−2:00');
+    const scrollTo = vi.fn();
+    rumpf().scrollTo = scrollTo;
+    fireEvent.click(zeile);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    act(() => meldeSichtbar!(true));
+    expect(festeZeile()).toBeNull();
+  });
+
+  it('iPad: keine feste Zeile – dort bleibt „Jetzt“ stehen', async () => {
+    zeige([{ stelle: 3, seit: '2027-03-07T09:07:00Z' }]);
+    await fertig();
+    expect(meldeSichtbar).toBeNull();
+    expect(festeZeile()).toBeNull();
+  });
+
+  /** Rechtecke: der Rumpf 600 px hoch, der aktuelle Punkt bei 700–740 px (unter dem sichtbaren Teil). */
+  function rechtecke() {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const r =
+        this.getAttribute('data-testid') === 'live-rumpf'
+          ? { top: 0, bottom: 600 }
+          : this.getAttribute('aria-current') === 'step'
+            ? { top: 700, bottom: 740 }
+            : { top: 0, bottom: 0 };
+      return { ...r, left: 0, right: 0, width: 0, height: r.bottom - r.top, x: 0, y: 0 } as DOMRect;
+    });
+  }
+
+  it('Handy, „Jetzt“ zu sehen: nach dem Weiterschalten bleibt die Ansicht, wo sie ist', async () => {
+    alsHandy();
+    rechtecke();
+    zeige([
+      { stelle: 3, seit: '2027-03-07T09:07:00Z' },
+      { stelle: 5, seit: '2027-03-07T09:08:00Z' },
+    ]);
+    await fertig();
+    act(() => meldeSichtbar!(true));
+    rumpf().scrollTop = 120;
+    await spulen(TAKT_MS);
+    expect(within(jetztBereich()).getByRole('heading').textContent).toBe('Ansagen');
+    expect(rumpf().scrollTop).toBe(120);
+  });
+
+  it('Handy, „Jetzt“ aus dem Bild: nach dem Weiterschalten kommt der neue Punkt ins Bild – nicht nach oben', async () => {
+    alsHandy();
+    rechtecke();
+    zeige([
+      { stelle: 3, seit: '2027-03-07T09:07:00Z' },
+      { stelle: 5, seit: '2027-03-07T09:08:00Z' },
+    ]);
+    await fertig();
+    act(() => meldeSichtbar!(false));
+    rumpf().scrollTop = 120;
+    await spulen(TAKT_MS);
+    expect(within(jetztBereich()).getByRole('heading').textContent).toBe('Ansagen');
+    // 740 − 600 = 140 px weiter, damit der Punkt unten ganz zu sehen ist.
+    expect(rumpf().scrollTop).toBe(260);
   });
 });
 

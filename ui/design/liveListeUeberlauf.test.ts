@@ -6,11 +6,13 @@ import { WURZEL } from './quelltexte.testutil';
 /**
  * **Die Live-Liste überlappt nicht mehr** (Gottesdienst 22.11.2026, Live-Ansicht 2 L4-1): `.punkt` hatte
  * `48px minmax(0,1fr) auto` und `.werKlein` `white-space: nowrap` – die Namensspalte nahm ihre volle Breite und drückte den
- * Titel auf fast 0; am Handy liefen die Namen aus dem Bild. Jetzt hat der Titel Vorrang (3 : 2), die Namen brechen um, am
- * Handy stehen sie unter dem Titel. jsdom rechnet kein Layout und Vitest liefert `.scss` leer aus – darum die Regeln als
- * Text.
+ * Titel auf fast 0; am Handy liefen die Namen aus dem Bild. Seit dem Umbau vom 07.12.2026 (Alwin: am iPad eine Tabelle, am
+ * Handy kompakt) gilt dieselbe Lehre in neuer Form: Am Handy stehen die Namen UNTER dem Titel, in der Tabelle hat die
+ * Eintrag-Spalte Vorrang vor „Zuständig“. jsdom rechnet kein Layout und Vitest liefert `.scss` leer aus – darum die Regeln
+ * als Text.
  */
 const scss = readFileSync(join(WURZEL, 'dienstplaner/src/LiveAnsicht.module.scss'), 'utf8');
+const ansicht = readFileSync(join(WURZEL, 'dienstplaner/src/LiveAnsicht.tsx'), 'utf8');
 const nachbar = readFileSync(join(WURZEL, 'ui/ablauf/NachbarKnopf.module.scss'), 'utf8');
 
 /** Der Rumpf der ersten Regel mit diesem Kopf, bis zur schließenden Klammer in Spalte 0 bzw. Einrückung. */
@@ -21,24 +23,22 @@ function regel(text: string, kopf: string): string {
 }
 
 describe('Live-Liste: Titel vor Namen', () => {
-  it('der Titel hat Vorrang vor den Namen: 48px · 3fr · 2fr', () => {
-    expect(regel(scss, '.punkt')).toMatch(
-      /grid-template-columns:\s*48px minmax\(0, 3fr\) minmax\(0, 2fr\)/,
-    );
+  it('in der Tabelle hat die Eintrag-Spalte Vorrang vor „Zuständig“ (1,4 : 1, beide mit Mindestbreite)', () => {
+    expect(ansicht).toMatch(/52px minmax\(180px, 1\.4fr\) minmax\(120px, 1fr\)/);
   });
 
-  it('Namen brechen um und laufen nicht aus dem Bild (kein nowrap, rechtsbündig)', () => {
-    const wer = regel(scss, '.werKlein');
+  it('Namen brechen um und laufen nicht aus dem Bild (kein nowrap)', () => {
+    const wer = regel(scss, '\n.werKlein');
     expect(wer).not.toMatch(/nowrap/);
     expect(wer).toMatch(/overflow-wrap:\s*anywhere/);
-    expect(wer).toMatch(/text-align:\s*right/);
     expect(wer).toMatch(/min-width:\s*0/);
   });
 
-  it('am Handy stehen die Namen unter dem Titel (eine Spalte neben der Zeit)', () => {
-    const handy = scss.slice(scss.indexOf('@media (max-width: 759px)'));
-    expect(handy).toMatch(/\.punkt\s*{[^}]*grid-template-columns:\s*44px minmax\(0, 1fr\)/);
-    expect(handy).toMatch(/\.werKlein\s*{[^}]*grid-column:\s*2/);
+  it('am Handy stehen die Namen unter dem Titel (der Titel allein neben Zeit, Dauer und ±)', () => {
+    expect(regel(scss, '.punkt')).toMatch(
+      /grid-template-columns:\s*44px minmax\(0, 1fr\) auto auto/,
+    );
+    expect(regel(scss, '\n.werKlein')).toMatch(/grid-column:\s*2 \/ -1/);
   });
 });
 

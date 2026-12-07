@@ -16,6 +16,7 @@ import {
   liveStandAus,
   naechsteStelle,
   restText,
+  ringLaenge,
   STANDARD_BETRIEBSART,
   stelleNachziehen,
   uhrVersatz,
@@ -294,6 +295,15 @@ describe('liveLage', () => {
     // A5: „−0:45“ (echtes Minus), nicht „+0:45“ – dasselbe Vorzeichen wie beim Zeitkonto: Minus = Rückstand.
     expect(restText(-45)).toBe('−0:45');
     expect(restText(132)).toBe('2:12');
+  });
+
+  it('Ring: lange Zahlen bekommen eine kleinere Schrift (aus restText erzeugt, Fund 07.12.2026)', () => {
+    expect(ringLaenge(restText(-45))).toBe('kurz');
+    expect(ringLaenge(restText(-(59 * 60 + 59)))).toBe('kurz'); // −59:59
+    expect(ringLaenge(restText(-(100 * 60)))).toBe('lang'); // −100:00
+    expect(ringLaenge(restText(-(999 * 60 + 59)))).toBe('lang'); // −999:59
+    expect(ringLaenge(restText(-(1000 * 60)))).toBe('sehr-lang'); // −1000:00
+    expect(ringLaenge(restText(-(5169 * 60 + 45)))).toBe('sehr-lang'); // der Fund: −5169:45
   });
 
   it('Lieder ohne Dauer laufen mit „Jetzt“ mit, „Dann“ ist der nächste eigene Punkt', () => {

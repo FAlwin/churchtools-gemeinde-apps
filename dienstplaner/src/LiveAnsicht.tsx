@@ -20,6 +20,7 @@ import {
   liveLage,
   liveListe,
   restText,
+  ringLaenge,
   stelleNachziehen,
   weiterZiel,
   zurueckZiel,
@@ -700,8 +701,9 @@ export function LiveAnsicht({
                     />
                   )}
                 </svg>
+                {/* Lange Zahlen (ab „−123:45“, etwa bei altem Start) bekommen eine kleinere Schrift, sonst ragen sie über den Ring. */}
                 <div className={styles.zahl}>
-                  <b>{restText(rest.sek)}</b>
+                  <b data-laenge={ringLaenge(restText(rest.sek))}>{restText(rest.sek)}</b>
                   <span>
                     {ueber ? (
                       'über der Zeit'

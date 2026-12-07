@@ -361,6 +361,15 @@
     font-size: 54px;
     font-weight: 300;
     line-height: 1;
+
+    // Lange Zahlen passen sonst nicht in den Ring (−5169:45 bei altem Start, Fund 07.12.2026).
+    &[data-laenge='lang'] {
+      font-size: 44px;
+    }
+
+    &[data-laenge='sehr-lang'] {
+      font-size: 34px;
+    }
   }
 
   span {
@@ -522,6 +531,14 @@
 
   .zahl b {
     font-size: 28px;
+
+    &[data-laenge='lang'] {
+      font-size: 22px;
+    }
+
+    &[data-laenge='sehr-lang'] {
+      font-size: 18px;
+    }
   }
 
   .zahl span {

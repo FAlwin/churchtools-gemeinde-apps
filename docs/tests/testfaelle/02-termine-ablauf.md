@@ -181,20 +181,23 @@ kurz sperren darfst.
 **Das muss passieren:** Abschließen und Öffnen gehen in der App. Ist der Ablauf abgeschlossen, sagt die
 App das – nicht mehr „Keine Berechtigung".
 
-1. Den Ablauf öffnen und oben auf **Bearbeiten** tippen.
-2. Oben das **⋯-Menü** antippen → **Ablauf abschließen** → Rückfrage „Ablauf abschließen?" → **Abschließen**
-   (seit 20.11.2026 im Menü; vorher ein eigener Schloss-Knopf).
-3. Oben rechts steht jetzt der Knopf **Öffnen** mit dem **offenen Schloss** („Ablauf öffnen"); es
-   gibt keinen Kasten über dem Ablauf, und im ⋯-Menü fehlt „Ablauf abschließen". In ChurchTools ist der Ablauf ebenfalls abgeschlossen.
-4. Einen Punkt antippen, einen Punkt ziehen und das **Plus** antippen → jedes Mal erscheint unten
-   „Dieser Ablauf ist in ChurchTools abgeschlossen. Zum Ändern oben rechts das Schloss antippen." –
-   es öffnet sich kein Fenster, der gezogene Punkt springt zurück.
-5. **Öffnen** antippen (ohne Rückfrage) → der Knopf ist weg, im ⋯-Menü steht wieder „Ablauf abschließen“,
-   Bearbeiten geht wie vorher.
-6. Gegenprobe von außen: In ChurchTools den Ablauf abschließen, in der App (noch im Bearbeiten) einen
+1. Den Ablauf öffnen – **ohne** auf Bearbeiten zu tippen.
+2. Oben das **⋯-Menü** antippen → letzter Punkt **Ablauf abschließen …** → Rückfrage „Ablauf abschließen?" →
+   **Abschließen** (seit 04.12.2026 schon in der Ansicht, im Bearbeiten steht er zusätzlich; vorher nur dort).
+3. Oben steht jetzt an der Stelle von „Bearbeiten“ der Knopf **Öffnen** mit dem **offenen Schloss** („Ablauf öffnen"),
+   „Bearbeiten“ fehlt; es gibt keinen Kasten über dem Ablauf, und im ⋯-Menü fehlt „Ablauf abschließen …". In ChurchTools
+   ist der Ablauf ebenfalls abgeschlossen.
+4. Gegenprobe ohne Recht (Konto ohne „Ablauf bearbeiten“): kein Punkt im ⋯, kein „Öffnen“.
+5. **Öffnen** antippen (ohne Rückfrage) → der Knopf ist weg, „Bearbeiten“ ist wieder da, im ⋯-Menü steht wieder
+   „Ablauf abschließen …“.
+6. Dasselbe im **Dienstplaner** (Termin-Ansicht): ⋯ → „Ablauf abschließen …“, danach Schloss am Titel und „Öffnen“ statt
+   „Bearbeiten“.
+7. Gegenprobe von außen: In ChurchTools den Ablauf abschließen, in der App (noch im Bearbeiten) einen
    Punkt löschen → statt „Keine Berechtigung" erscheint die Meldung „abgeschlossen", und kurz danach
-   oben der Knopf „Öffnen“.
-7. Außerhalb des Bearbeitens zeigt die Ansicht bewusst keinen Hinweis.
+   oben der Knopf „Öffnen“ (neben „Fertig“). Jetzt einen Punkt antippen, einen ziehen und das **Plus** antippen →
+   jedes Mal erscheint unten „Dieser Ablauf ist in ChurchTools abgeschlossen. Zum Ändern oben „Öffnen“ antippen." –
+   es öffnet sich kein Fenster, der gezogene Punkt springt zurück.
+8. Außerhalb des Bearbeitens zeigt die Ansicht bewusst keinen Hinweis (nur Schloss und „Öffnen“).
 
 <details><summary>Technisches</summary>
 

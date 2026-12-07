@@ -58,3 +58,24 @@ describe('Karte „Nächste Sitzungen“ auf dem Start', () => {
     );
   });
 });
+
+/**
+ * **Das „⋯“-Menü der letzten Zeile im Reiter „Termine“ wird nicht abgeschnitten** (gefunden beim Festhalten von W18,
+ * 07.12.2026): `.karte` nimmt `card-list`, jede Zeile trägt ein `MehrMenue`. In der Demo lag „Nicht eintragen“ 35 px
+ * unter der Kante der Karte und war nicht erreichbar. Dritte Stelle derselben Lehre.
+ */
+describe('Karte im Reiter „Termine“', () => {
+  const termineScss = readFileSync(join(WURZEL, 'protokolle/src/Termine.module.scss'), 'utf8');
+
+  it('nimmt card-list, hebt dessen overflow: hidden aber wieder auf (danach, damit es gewinnt)', () => {
+    const start = termineScss.indexOf('.karte {');
+    expect(start, '.karte fehlt').toBeGreaterThanOrEqual(0);
+    const regel = termineScss.slice(start, termineScss.indexOf('\n}', start));
+    const mixin = regel.indexOf('@include m.card-list');
+    expect(mixin).toBeGreaterThanOrEqual(0);
+    expect(
+      regel.search(/\n\s*overflow:\s*visible;/),
+      'overflow: visible fehlt in .karte',
+    ).toBeGreaterThan(mixin);
+  });
+});

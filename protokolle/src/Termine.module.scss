@@ -9,6 +9,18 @@
 
 .karte {
   @include m.card-list;
+  // Jede Zeile trägt ein „⋯“-Menü. `card-list` schneidet ab (`overflow: hidden`) – in der letzten Zeile war „Nicht
+  // eintragen“ dadurch nicht erreichbar (gefunden beim Festhalten von W18, 07.12.2026; gleiche Lehre wie #1119 und der
+  // Start). Darum sichtbar; die erste und letzte Kante runden ihre Ecken selbst (der graue Bereichskopf oben).
+  overflow: visible;
+
+  > :first-child {
+    border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
+  }
+
+  > :last-child {
+    border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+  }
 }
 
 .bereich {

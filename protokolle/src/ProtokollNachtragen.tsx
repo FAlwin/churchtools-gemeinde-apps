@@ -13,6 +13,7 @@ import { kachelVon } from './anzeige';
 import { FruehereText } from './FruehereText';
 import { koepfeAus, sitzungenOhneProtokoll } from './lesen';
 import { ProtokollBeginnen } from './ProtokollBeginnen';
+import { GruppeFeld } from './GruppeFeld';
 import styles from './Fruehere.module.scss';
 
 /**
@@ -20,6 +21,7 @@ import styles from './Fruehere.module.scss';
  * (‹ ›, vorwärts nicht über den laufenden Monat hinaus) alle Treffen und Termine **ohne Protokoll**, beliebig weit
  * zurück. Gelesen wird **nur der gezeigte Monat** (bis gestern). Eine Zeile wählen → derselbe Schritt wie „Protokoll
  * beginnen“ (`ProtokollBeginnen`: Vorlage / „Wie letztes Mal“ / leer), im selben Fenster, mit „‹“ zurück zur Auswahl.
+ * Vom Start aus (W18) mit dem Feld „Gruppe“ (`gruppenwahl`) – der Aufrufer reicht beim Wechsel die Daten der neuen Gruppe herein.
  */
 export function ProtokollNachtragen({
   gruppeId,
@@ -34,6 +36,7 @@ export function ProtokollNachtragen({
   ich,
   zeitzone,
   jetzt = new Date(),
+  gruppenwahl,
   onBegonnen,
   onClose,
 }: {
@@ -49,6 +52,8 @@ export function ProtokollNachtragen({
   ich: { person: number; name: string };
   zeitzone: string;
   jetzt?: Date;
+  /** Das Feld „Gruppe“ (W18, vom Start aus): die Gruppen, in denen man nachtragen darf – gewählt ist `gruppeId`. */
+  gruppenwahl?: { gruppen: readonly { id: number; name: string }[]; onWahl: (id: number) => void };
   onBegonnen: (sitzung: string) => void;
   onClose: () => void;
 }) {
@@ -101,8 +106,17 @@ export function ProtokollNachtragen({
   };
   return (
     <Sheet title="Protokoll nachtragen" onClose={onClose} knoepfe={null} einblenden={!ersetzt}>
+      {gruppenwahl && (
+        <GruppeFeld
+          gruppen={gruppenwahl.gruppen}
+          wert={gruppeId}
+          gesperrt={gruppenwahl.gruppen.length < 2}
+          onWahl={gruppenwahl.onWahl}
+        />
+      )}
       <p className={styles.unter}>
-        {gruppeName} · Treffen und Termine, zu denen es noch kein Protokoll gibt.
+        {gruppenwahl ? '' : `${gruppeName} · `}Treffen und Termine, zu denen es noch kein Protokoll
+        gibt.
       </p>
       <div className={styles.monat}>
         <button

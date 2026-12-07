@@ -1481,3 +1481,33 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
 - **Historie:** 07.12.2026 (Entwurf `w17-vorschlagen-v1`, von Alwin freigegeben, mit „nur vormerken“ und „Jeder für sich“ ergänzt); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt. Offen: Test-Instanz.
 
 </details>
+
+### TF-PROT-40 · „Neu ⌄“ auf der Startseite
+
+**Das brauchst du:** In der Test-Instanz zwei Gruppen mit Protokollen, Mitarbeit und Kalender; ein Konto mit **Leitung** in beiden, ein
+**Mitglieds**-Konto und eines mit **„Schreibt mit“**.
+
+**Das muss passieren:** Auf dem Start gibt es EIN grünes „Neu ⌄“ mit allem, was man darf; die Gruppe wählt man im Fenster.
+
+1. Als **Leitung** am PC: Im Kopf von „Nächste Sitzungen“ steht **„Neu ⌄“**. Das Menü zeigt **Neue Sitzung · Neues Protokoll ·
+   Protokoll nachtragen**, Linie, **Punkt vorschlagen · Neues To-Do**, Linie, **Neue Reihe**.
+2. **Neue Sitzung**: oben das Feld **Gruppe** (beide Gruppen). Die zweite Gruppe wählen → Titel, Datum und Einladeliste wechseln zu ihr.
+   **Abbrechen** – es wird nichts angelegt, keine Mail.
+3. **Neues Protokoll**: Die eben gewählte Gruppe ist vorbelegt. Anlegen → das Protokoll öffnet sich im Reiter „Sitzungen“.
+4. **Protokoll nachtragen**: Feld **Gruppe**, nach dem Wechsel stehen die Treffen ohne Protokoll der anderen Gruppe da.
+5. **Punkt vorschlagen** und **Neues To-Do**: speichern → kurzer Hinweis unten; die Startseite zeigt das neue To-Do bei „Meine offenen
+   To-Dos“, wenn du zuständig bist.
+6. **Neue Reihe**: Fenster „Neue Reihe“ mit Feld **Gruppe**; speichern → Hinweis „Reihe „…“ angelegt“, die Reihe steht im Reiter „Reihen“.
+7. Als **„Schreibt mit“**: „Neue Sitzung“ fehlt, der Rest ist da. Als **Mitglied**: nur **Punkt vorschlagen** und **Neues To-Do** (das
+   Fenster heißt bei dir ggf. „To-Do vorschlagen“).
+8. Am Handy (375 px): statt des Knopfs das schwebende grüne **Plus**; es öffnet das Fenster „Neu“ mit denselben Einträgen.
+9. Die anderen Reiter sind unverändert: „To-Dos“ hat „Neues To-Do“, „Reihen“ „Neue Reihe“, „Sitzungen“ sein eigenes „Neu ⌄“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `protokolle/src/StartNeu.tsx`, `protokolle/src/Startseite.tsx`, `protokolle/src/GruppeFeld.tsx`, `protokolle/src/SitzungFestlegen.tsx`, `protokolle/src/ProtokollNachtragen.tsx`, `protokolle/src/ToDoFenster.tsx`, `protokolle/src/mitgliederJeGruppe.ts`
+- **Automatisiert:** größtenteils – `protokolle/src/Startseite.test.tsx` (Menü und Reihenfolge mit Linien, Rechte Leitung/Mitglied, Kalender-Filter, Handy-Plus, Gruppenwechsel mit neuer Vorbelegung, zuletzt gewählte Gruppe, Nachtragen/To-Do/Reihe mit Feld „Gruppe“), `protokolle/src/ProtokollNeu.test.tsx`; **nur von Hand:** echtes ChurchTools, „Schreibt mit“, Aussehen hell/dunkel
+- **Historie:** 07.12.2026 (Alwin: „nur Start bekommt alles“, nach Art gruppiert, Gruppe im Fenster); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt. Offen: Test-Instanz.
+
+</details>

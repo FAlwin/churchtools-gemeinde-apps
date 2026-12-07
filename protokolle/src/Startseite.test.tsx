@@ -17,11 +17,14 @@ import { faellige, type Vorlauf } from '@shared/protokolle/hinweis';
 import * as L from './lesen';
 import { Startseite } from './Startseite';
 import { uhrzeit } from './anzeige';
+import { ReiheBasis } from './themenreiheKontext';
 
 vi.mock('./lesen', async (orig) => ({
   ...(await orig<typeof import('./lesen')>()),
   ladeUebersicht: vi.fn(),
+  sitzungenOhneProtokoll: vi.fn(),
 }));
+vi.mock('./mitglieder', () => ({ ladeGruppenMitglieder: vi.fn(() => Promise.resolve([])) }));
 const m = vi.mocked(L);
 
 const GRUPPEN: ProtokollGruppe[] = [
@@ -374,9 +377,30 @@ const geraet = (handy: boolean) =>
     removeEventListener: () => {},
   }));
 
-describe('Startseite: „Neues Protokoll“ (R3)', () => {
-  const zeigenMitRecht = (gruppen = GRUPPEN, schreibbar: number[] = [60]) =>
-    render(
+describe('Startseite: „Neu ⌄“ (W18)', () => {
+  // Zwei Gruppen, in denen man alles darf (Leitung, Kalender, Mitarbeit) – so gibt es im Fenster das Feld „Gruppe“.
+  const ZWEI: ProtokollGruppe[] = [GRUPPEN[0], { ...GRUPPEN[1], mitarbeit: 71 }];
+  const BASIS = {
+    modul: 24,
+    gruppen: ZWEI,
+    schreibbar: [60, 70],
+    ich: { person: ICH, name: 'Alwin' },
+    eventKalender: [],
+    ablaufKalender: [],
+    eventAnlegen: [],
+  };
+  const zeigenNeu = ({
+    gruppen = ZWEI,
+    schreibbar = [60, 70],
+    basis = true,
+  }: { gruppen?: ProtokollGruppe[]; schreibbar?: number[]; basis?: boolean } = {}) => {
+    m.ladeUebersicht.mockResolvedValue(
+      UEBERSICHT.flatMap((u) => {
+        const g = gruppen.find((x) => x.id === u.gruppe.id);
+        return g ? [{ ...u, gruppe: g }] : [];
+      }),
+    );
+    const seite = (
       <Startseite
         modul={24}
         ich={{ person: ICH, name: 'Alwin' }}
@@ -384,38 +408,158 @@ describe('Startseite: „Neues Protokoll“ (R3)', () => {
         schreibbar={schreibbar}
         onSitzung={onSitzung}
         onGruppe={onGruppe}
-      />,
+      />
     );
+    return render(basis ? <ReiheBasis.Provider value={BASIS}>{seite}</ReiheBasis.Provider> : seite);
+  };
+  /** Das Menü öffnen, sobald die Übersicht geladen ist – die Einträge in ihrer Reihenfolge. */
+  const menue = async () => {
+    await screen.findByText('Beamer-Angebote');
+    fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    return screen.getAllByRole('menuitem');
+  };
   afterEach(() => vi.unstubAllGlobals());
 
-  it('Rechner/iPad: grüner Knopf in der Karte „Nächste Sitzungen“, kein schwebendes Plus', async () => {
+  it('Rechner/iPad: grün in der Karte „Nächste Sitzungen“ – alle sechs, nach Art, mit Linien', async () => {
     geraet(false);
-    zeigenMitRecht();
+    zeigenNeu();
     const karte = await screen.findByRole('region', { name: 'Nächste Sitzungen' });
-    const knopf = within(karte).getByRole('button', { name: /Neues Protokoll/ });
-    expect(knopf.className).toMatch(/(^|[\s_])neu([\s_]|$)/);
+    expect(within(karte).getByRole('button', { name: 'Neu' }).className).toMatch(
+      /(^|[\s_])neu([\s_]|$)/,
+    );
     expect(document.querySelector('button[class*="plus"]')).toBeNull();
+    const eintraege = await menue();
+    expect(eintraege.map((e) => e.textContent)).toEqual([
+      'Neue Sitzung',
+      'Neues Protokoll',
+      'Protokoll nachtragen',
+      'Punkt vorschlagen',
+      'Neues To-Do',
+      'Neue Reihe',
+    ]);
+    expect(eintraege.map((e) => /trenner/.test(e.className))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+    ]);
   });
 
-  it('Handy: das schwebende Plus statt des grünen Quadrats in der Karte', async () => {
+  it('Mitglied ohne Schreibrecht: nur Vorschlagen und To-Do (das wird dort ein Vorschlag)', async () => {
+    geraet(false);
+    zeigenNeu({ schreibbar: [] });
+    expect((await menue()).map((e) => e.textContent)).toEqual(['Punkt vorschlagen', 'Neues To-Do']);
+  });
+
+  it('ohne Mitarbeit und ohne Schreibrecht: kein Knopf', async () => {
+    geraet(false);
+    zeigenNeu({ gruppen: [GRUPPEN[1]], schreibbar: [] });
+    await screen.findByText('Andacht vorbereiten');
+    expect(screen.queryByRole('button', { name: 'Neu' })).toBeNull();
+  });
+
+  it('Handy: das schwebende Plus öffnet die Auswahl, dort geht „Neues Protokoll“ auf', async () => {
     geraet(true);
-    zeigenMitRecht();
-    const karte = await screen.findByRole('region', { name: 'Nächste Sitzungen' });
-    expect(within(karte).queryByRole('button', { name: /Neues Protokoll/ })).toBeNull();
-    const plus = screen.getByRole('button', { name: 'Neues Protokoll' });
+    zeigenNeu();
+    await screen.findByText('Beamer-Angebote');
+    // Kein grünes Quadrat – nur das schwebende Plus (R3).
+    expect(document.querySelector('button[class*="neu"]')).toBeNull();
+    const plus = screen.getByRole('button', { name: 'Neu' });
     expect(plus.className).toMatch(/plus/);
     fireEvent.click(plus);
-    expect(screen.getByRole('dialog', { name: /Neues Protokoll/ })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Neu' })).getByRole('button', {
+        name: 'Neues Protokoll',
+      }),
+    );
+    expect(await screen.findByRole('dialog', { name: /Neues Protokoll/ })).toBeTruthy();
   });
 
-  it('ohne Schreibrecht in einer Gruppe: weder Knopf noch Plus', async () => {
-    for (const handy of [false, true]) {
-      geraet(handy);
-      const { unmount } = zeigenMitRecht([GRUPPEN[1]], []);
-      await screen.findByRole('region', { name: 'Nächste Sitzungen' });
-      expect(screen.queryByRole('button', { name: /Neues Protokoll/ })).toBeNull();
-      unmount();
-    }
+  it('„Neue Sitzung“: Feld „Gruppe“ – nur Gruppen mit Leitung und Kalender', async () => {
+    geraet(false);
+    zeigenNeu();
+    await menue();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Neue Sitzung' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Neue Sitzung' });
+    const feld = within(fenster).getByLabelText<HTMLSelectElement>('Gruppe');
+    expect([...feld.options].map((o) => o.textContent)).toEqual(['Leitungsteam', 'Jugendleitung']);
+    const titel = within(fenster).getByLabelText<HTMLInputElement>('Titel');
+    // Vorbelegt wie die letzte Sitzung DIESER Gruppe – nach dem Wechsel die der anderen.
+    expect(titel.value).toBe('Leitungssitzung Oktober');
+    fireEvent.change(feld, { target: { value: '7' } });
+    expect(feld.value).toBe('7');
+    expect(titel.value).not.toBe('Leitungssitzung Oktober');
+    // Die gewählte Gruppe bleibt fürs nächste Fenster vorbelegt.
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Fenster schließen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Neues Protokoll' }));
+    const neu = await screen.findByRole('dialog', { name: /Neues Protokoll/ });
+    expect(within(neu).getByLabelText<HTMLSelectElement>('Gruppe').value).toBe('7');
+    fireEvent.click(within(neu).getByRole('button', { name: 'Fenster schließen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Neues To-Do' }));
+    const todo = await screen.findByRole('dialog', { name: 'Neues To-Do' });
+    expect(within(todo).getByLabelText<HTMLSelectElement>('Gruppe').value).toBe('7');
+  });
+
+  it('„Neue Sitzung“: ohne Kalender oder ohne Leitung steht die Gruppe nicht zur Wahl', async () => {
+    geraet(false);
+    m.ladeUebersicht.mockResolvedValue([
+      UEBERSICHT[0],
+      {
+        ...UEBERSICHT[1],
+        gruppe: ZWEI[1],
+        sitzungen: { ...UEBERSICHT[1].sitzungen, kalender: null },
+      },
+    ]);
+    render(
+      <Startseite
+        modul={24}
+        ich={{ person: ICH, name: 'Alwin' }}
+        gruppen={ZWEI}
+        schreibbar={[60, 70]}
+        onSitzung={onSitzung}
+        onGruppe={onGruppe}
+      />,
+    );
+    await menue();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Neue Sitzung' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Neue Sitzung' });
+    const feld = within(fenster).getByLabelText<HTMLSelectElement>('Gruppe');
+    expect([...feld.options].map((o) => o.textContent)).toEqual(['Leitungsteam']);
+  });
+
+  it('„Protokoll nachtragen“ und „Neues To-Do“: mit Feld „Gruppe“', async () => {
+    geraet(false);
+    m.sitzungenOhneProtokoll.mockResolvedValue({ sitzungen: [], treffenNichtFreigegeben: false });
+    zeigenNeu();
+    await menue();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Protokoll nachtragen' }));
+    const nachtragen = await screen.findByRole('dialog', { name: 'Protokoll nachtragen' });
+    fireEvent.change(within(nachtragen).getByLabelText('Gruppe'), { target: { value: '7' } });
+    expect(m.sitzungenOhneProtokoll).toHaveBeenLastCalledWith(
+      expect.objectContaining({ gruppe: 7 }),
+    );
+    fireEvent.click(within(nachtragen).getByRole('button', { name: 'Fenster schließen' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Neues To-Do' }));
+    const todo = await screen.findByRole('dialog', { name: 'Neues To-Do' });
+    expect(within(todo).getByLabelText('Gruppe')).toBeTruthy();
+  });
+
+  it('„Neue Reihe“: nur mit dem Rahmen der App (Kalender-Rechte) – dann mit Feld „Gruppe“', async () => {
+    geraet(false);
+    zeigenNeu({ basis: false });
+    expect((await menue()).map((e) => e.textContent)).not.toContain('Neue Reihe');
+    cleanup();
+    zeigenNeu();
+    await menue();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Neue Reihe' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Neue Reihe' });
+    expect(within(fenster).getByLabelText('Gruppe')).toBeTruthy();
   });
 });
 

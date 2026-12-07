@@ -48,6 +48,7 @@ import {
   todoVorschlagUebernehmen,
   vorschlagAnlegen,
 } from './todoVorschlagSchreiben';
+import { GruppeFeld } from './GruppeFeld';
 import felder from './Fensterfelder.module.scss';
 import styles from './ToDoFenster.module.scss';
 
@@ -139,6 +140,7 @@ export function ToDoFenster({
   mitglieder,
   eintrag,
   vorlage,
+  startGruppe,
   modus,
   herkunft,
   leitungIn,
@@ -157,6 +159,8 @@ export function ToDoFenster({
   eintrag: ToDoEintrag | null;
   /** Neues To-Do aus einer Board-Spalte (S7-3): Status bzw. Zuständige vorbelegt. */
   vorlage?: { status?: AufgabenStatus; wer?: number[] };
+  /** Neues To-Do: vorgewählte Gruppe (W18, „Neu ⌄“ auf dem Start – die zuletzt gewählte); sonst die erste. */
+  startGruppe?: number;
   /** Bei einem Vorschlag (W9b): die Leitung übernimmt ihn, oder wer vorschlug ändert ihn. */
   modus?: 'uebernehmen' | 'aendern';
   herkunft: Herkunft | null;
@@ -176,7 +180,9 @@ export function ToDoFenster({
   // Eigene Fenster-Kennung für die Schreibsperre des Protokolls (S7-2b) – wie ein Editor-Fenster.
   const [schreiber] = useState(() => ({ ...ich, fenster: crypto.randomUUID() }));
   const [text, setText] = useState(a?.text ?? '');
-  const [gruppeId, setGruppeId] = useState(eintrag?.gruppe.id ?? gruppen[0]?.id ?? 0);
+  const [gruppeId, setGruppeId] = useState(
+    eintrag?.gruppe.id ?? gruppen.find((g) => g.id === startGruppe)?.id ?? gruppen[0]?.id ?? 0,
+  );
   const [bis, setBis] = useState(a?.bis ?? '');
   const [status, setStatus] = useState<AufgabenStatus>(a?.status ?? vorlage?.status ?? 'offen');
   // „Jeder für sich“ (W8a): gewählter Modus und welche Teile ich im Fenster umgeschaltet habe (gegenüber dem Stand,
@@ -621,21 +627,12 @@ export function ToDoFenster({
           {a ? (
             <Lesen titel="Gruppe">{eintrag?.gruppe.name}</Lesen>
           ) : (
-            <label className={felder.feld}>
-              <span>Gruppe</span>
-              <select
-                className={felder.eingabe}
-                value={gruppeId}
-                disabled={laeuft || gruppen.length < 2}
-                onChange={(e) => setGruppeId(Number(e.target.value))}
-              >
-                {gruppen.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <GruppeFeld
+              gruppen={gruppen}
+              wert={gruppeId}
+              gesperrt={laeuft || gruppen.length < 2}
+              onWahl={setGruppeId}
+            />
           )}
           <label className={felder.feld}>
             <span>Bis (Vorschlag)</span>
@@ -790,28 +787,18 @@ export function ToDoFenster({
         {a && !darf.gruppe ? (
           <Lesen titel="Gruppe">{eintrag?.gruppe.name}</Lesen>
         ) : (
-          <label className={felder.feld}>
-            <span>Gruppe</span>
-            <select
-              className={felder.eingabe}
-              value={gruppeId}
-              disabled={laeuft || gruppen.length < 2}
-              onChange={(e) => {
-                const g = Number(e.target.value);
-                setGruppeId(g);
-                // Zuständig sein können nur Mitglieder der Gruppe – wer dort nicht ist, fällt weg.
-                const neu = mitglieder.get(g);
-                if (Array.isArray(neu))
-                  setWer(new Set([...wer].filter((p) => neu.some((x) => x.id === p))));
-              }}
-            >
-              {gruppen.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <GruppeFeld
+            gruppen={gruppen}
+            wert={gruppeId}
+            gesperrt={laeuft || gruppen.length < 2}
+            onWahl={(g) => {
+              setGruppeId(g);
+              // Zuständig sein können nur Mitglieder der Gruppe – wer dort nicht ist, fällt weg.
+              const neu = mitglieder.get(g);
+              if (Array.isArray(neu))
+                setWer(new Set([...wer].filter((p) => neu.some((x) => x.id === p))));
+            }}
+          />
         )}
         {darf.frist ? (
           <label className={felder.feld}>

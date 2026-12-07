@@ -18,7 +18,6 @@ import {
 import {
   meineAntwort,
   naechsteSitzungen,
-  protokollSchluessel,
   type Antwort,
   type Sitzung,
 } from '@shared/protokolle/sitzungen';
@@ -30,10 +29,13 @@ import type { AufgabenStand } from './useFaellige';
 import type { Faellige, Vorlauf } from '@shared/protokolle/hinweis';
 import { kachelVon, uhrzeit } from './anzeige';
 import { Etikett } from '@ui/bedienung/Etikett';
-import { ProtokollNeu } from './ProtokollNeu';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
-import { useNeuAnlegen } from '@ui/bedienung/NeuAnlegen';
-import { darfSchreibenIn, istLeitungIn } from '@shared/protokolle/zugang';
+import { HinzufuegenMenue } from '@ui/bedienung/OptionWaehlen';
+import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
+import { Toast } from '@ui/fenster/Toast';
+import { useToast } from '@ui/fenster/useToast';
+import { istLeitungIn } from '@shared/protokolle/zugang';
+import { useStartNeu } from './StartNeu';
 import styles from './Startseite.module.scss';
 
 const LAGE: Record<ProtokollGruppe['lage'], { text: string; ton: 'gruen' | 'rot' }> = {
@@ -57,8 +59,10 @@ export interface StartseiteProps {
   modul: number;
   /** Personen-ID – für „meine“ To-Dos und „du hast zugesagt“. */
   ich: { person: number; name: string };
+  /** Vor- und Nachname – so steht man unter einem Vorschlag (W17, „Neu ⌄“). */
+  vollerName?: string;
   gruppen: ProtokollGruppe[];
-  /** Kategorien, in denen man schreiben darf (`Start.schreibbar`) – dort geht „Neues Protokoll“ (K2a). */
+  /** Kategorien, in denen man schreiben darf (`Start.schreibbar`) – danach richtet sich, was „Neu ⌄“ anbietet (W18). */
   schreibbar?: readonly number[];
   /** Eine Sitzung im Reiter „Sitzungen“ öffnen. */
   onSitzung: (gruppe: number, sitzung: string) => void;
@@ -97,6 +101,7 @@ function herkunft(a: Aufgabe, u: GruppenUebersicht): Sitzung | null {
 export function Startseite({
   modul,
   ich,
+  vollerName = ich.name,
   gruppen,
   schreibbar = [],
   onSitzung,
@@ -107,9 +112,8 @@ export function Startseite({
   onAufgaben,
 }: StartseiteProps) {
   const [zustand, setZustand] = useState<Zustand>({ art: 'laedt' });
-  const [neu, setNeu] = useState(false);
-  // „Neues Protokoll“ darf, wer schreiben darf – Leitung oder „Schreibt mit“ (W16).
-  const schreibGruppen = gruppen.filter((g) => darfSchreibenIn(g, schreibbar));
+  const { toast, showToast } = useToast();
+  const handy = useMedienAbfrage(HANDY_BREITE);
   const heute = heuteImKalender();
 
   const laden = useCallback(() => {
@@ -154,15 +158,22 @@ export function Startseite({
       </div>
     ) : null;
 
-  // „Neues Protokoll“ (R3): am Rechner/iPad grün in der Karte, am Handy das schwebende Plus (`useNeuAnlegen`).
-  const neuKnopf = useNeuAnlegen({
-    label: 'Neues Protokoll',
-    onClick: () => setNeu(true),
-    sichtbar: schreibGruppen.length > 0,
-    title: 'Neues Protokoll ohne Termin',
+  // „Neu ⌄“ (W18, R3): alles, was man anlegen kann, in EINEM grünen Knopf – am Handy das schwebende Plus.
+  const neu = useStartNeu({
+    modul,
+    ich,
+    vollerName,
+    gruppen,
+    schreibbar,
+    ue: zustand.art === 'fertig' ? ue : null,
+    zeitzone: gemeindeZeitzone(),
+    onSitzung,
+    onGeaendert: laden,
+    melden: showToast,
   });
   return (
     <>
+      {toast && <Toast message={toast} />}
       <FaelligBand faellige={faellige} vorlauf={vorlauf} heute={heute} onZuToDos={onAlleToDos} />
       <div className={styles.raster}>
         <div className={styles.spalte}>
@@ -264,7 +275,13 @@ export function Startseite({
           <section className={styles.karte} aria-labelledby="naechste">
             <div className={styles.kopf}>
               <h2 id="naechste">Nächste Sitzungen</h2>
-              {neuKnopf.kopf}
+              <HinzufuegenMenue
+                label="Neu"
+                titel="Neu"
+                pfeil
+                handy={handy}
+                optionen={neu.optionen}
+              />
             </div>
             {ladeTeil}
             {zustand.art === 'fertig' &&
@@ -351,20 +368,7 @@ export function Startseite({
             </p>
           </section>
         </div>
-        {neuKnopf.schwebend}
-        {neu && (
-          <ProtokollNeu
-            modul={modul}
-            gruppen={schreibGruppen}
-            ich={ich}
-            zeitzone={gemeindeZeitzone()}
-            onAngelegt={(g, id) => {
-              setNeu(false);
-              onSitzung(g, protokollSchluessel(id));
-            }}
-            onClose={() => setNeu(false)}
-          />
-        )}
+        {neu.fenster}
       </div>
     </>
   );

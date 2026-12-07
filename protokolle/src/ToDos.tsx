@@ -43,7 +43,7 @@ import {
   type ToDoEintrag,
 } from '@shared/protokolle/uebersicht';
 import { ladeUebersicht, type GruppenUebersicht } from './lesen';
-import { ladeGruppenMitglieder } from './mitglieder';
+import { ladeMitgliederJeGruppe } from './mitgliederJeGruppe';
 import { ToDoFenster, type Herkunft } from './ToDoFenster';
 import {
   TabellenKopf,
@@ -186,15 +186,7 @@ export function ToDos({
             : setZustand({ art: 'fehler', fehler: fehlerMeldung(e) }),
       );
       // Namen und Bilder der Zuständigen – fehlen sie (Mitglieder verborgen, Netz), zeigt die Liste nur Zahlen.
-      void Promise.allSettled(gruppen.map((g) => ladeGruppenMitglieder(g.id))).then((alle) =>
-        setMitglieder(
-          new Map(
-            alle.flatMap((r, i) =>
-              r.status === 'fulfilled' ? [[gruppen[i].id, r.value] as const] : [],
-            ),
-          ),
-        ),
-      );
+      void ladeMitgliederJeGruppe(gruppen.map((g) => g.id)).then(setMitglieder);
     },
     [modul, gruppen],
   );

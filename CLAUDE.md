@@ -982,6 +982,13 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **v2.45.0 · `dienstplan-v2.4.0` (07.12.2026) = Ablauf abschließen/öffnen ohne „Bearbeiten“ (#1273) + Live-Ansicht:
+  Grund unter dem Zeitkonto bei Start vor dem Termintag (#1274), lange Zahl im Ring kleiner (#1275).** Gemeinsamer Baustein
+  `ui/ablauf/useAblaufAbschluss.tsx` (⋯ „Ablauf abschließen …“ mit Rückfrage, „Öffnen“ ohne Rückfrage), geschrieben nur über
+  `ablaufAbschliessen` (`shared/ct/schreibKern.ts`); Ring-Schrift nach `ringLaenge()` (`shared/ct/liveAgenda.ts`). Musik-App
+  bringt dazu #1260 (Lied-Leiste), #1262 (Notenblatt aus Liedtext), #1267 (CCLI-Lizenzhinweis), #1270 (kompaktes Blatt).
+  Tour `setlist-v3` bewusst nicht erhöht (Alwin, 07.12.: nur Text ergänzt). In der Test-Instanz abgenommen (ZIPs 04.12a,
+  07.12/07.12b; #1260/#1267 am 07.12. lesend nachgeprüft, #1262 nur per Tests – SongSelect-Kontingent).
 - **`dienstplan-v2.3.0` (03.12.2026) = Termin bearbeiten wie in ChurchTools (T3, #1257/#1258/#1265) + Live-Start nur am
   Termintag (#1259).** Stift „Termin bearbeiten“: Titel/Zeit/Kalender über den Kalendereintrag (Teilen wie Protokolle K2b-2,
   gemeinsamer Baustein `shared/ct/terminSerie.ts`), Rückfrage bei Serien; „Absagen …“ per `POST /events/{id}/cancel`

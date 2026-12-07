@@ -7,6 +7,8 @@ import { teileBauen, type ProtokollKopf } from '@shared/protokolle/speicher';
 import type { ProtokollGruppe } from '@shared/protokolle/gruppen';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
 import * as L from './lesen';
+import * as V from './vorschlaegeSchreiben';
+import { zielVon } from '@shared/protokolle/vorschlaege';
 import { Sitzungen } from './Sitzungen';
 import { merkSchluessel } from './useToDoEinstellungen';
 import { pruefen, VORGABE } from './todoEinstellungen';
@@ -28,6 +30,11 @@ vi.mock('./lesen', async (orig) => ({
 vi.mock('./useToDoEinstellungen', async (orig) =>
   (await import('./ohneAbgleich.testutil')).ohneAbgleich(orig),
 );
+// Vorschläge (W17): Einreichen wird festgehalten statt geschrieben.
+vi.mock('./vorschlaegeSchreiben', () => ({
+  vorschlagEinreichen: vi.fn((_o: unknown, v: unknown) => Promise.resolve(v)),
+  vorschlagSchreiben: vi.fn(),
+}));
 vi.mock('./mitglieder', () => ({
   ladeGruppenMitglieder: vi.fn(() => Promise.resolve('verborgen')),
 }));
@@ -342,16 +349,84 @@ describe('Filter „Gruppen“', () => {
 });
 
 describe('„Neu ⌄“ in „Alle Gruppen“', () => {
-  it('bietet nur „Neues Protokoll“', async () => {
+  it('bietet „Neues Protokoll“ und „Punkt vorschlagen“ (W17)', async () => {
     render(<Sitzungen ich={ICH} modul={24} gruppen={GRUPPEN} schreibbar={[60, 70]} />);
     await screen.findByText('Klausur Leitung');
-    expect(await neuAngebot()).toEqual(['Neues Protokoll']);
+    expect(await neuAngebot()).toEqual(['Neues Protokoll', 'Punkt vorschlagen']);
   });
 
-  it('ohne beschreibbare Gruppe: kein Neu-Knopf', async () => {
+  it('Mitglied ohne beschreibbare Gruppe: nur „Punkt vorschlagen“', async () => {
     render(<Sitzungen ich={ICH} modul={24} gruppen={GRUPPEN} schreibbar={[]} />);
     await screen.findByText('Klausur Leitung');
+    expect(await neuAngebot()).toEqual(['Punkt vorschlagen']);
+  });
+
+  it('keine Gruppe mit „Mitarbeit“: kein Neu-Knopf', async () => {
+    const ohne = GRUPPEN.map((g) => ({ ...g, mitarbeit: null }));
+    m.ladeUebersicht.mockResolvedValue([
+      uebersicht(ohne[0], sitzungen([L_KLAUSUR], [])),
+      uebersicht(ohne[1], sitzungen([J_TREFF], [])),
+    ]);
+    render(<Sitzungen ich={ICH} modul={24} gruppen={ohne} schreibbar={[]} />);
+    await screen.findByText('Klausur Leitung');
     expect(await neuAngebot()).toEqual([]);
+  });
+
+  it('„Punkt vorschlagen“: erst die Gruppe, dann ihre Sitzung – eingereicht in deren „Mitarbeit“', async () => {
+    // „Kommend“ kommt nach Beginn sortiert (`sitzungenOrdnen`).
+    m.ladeUebersicht.mockResolvedValue([
+      uebersicht(LEITUNG, sitzungen([L_JAHR, L_KLAUSUR], [])),
+      uebersicht(JUGEND, sitzungen([J_TREFF], [])),
+    ]);
+    render(
+      <Sitzungen
+        ich={ICH}
+        vollerName="Alwin Friesen"
+        modul={24}
+        gruppen={GRUPPEN}
+        schreibbar={[]}
+      />,
+    );
+    await screen.findByText('Klausur Leitung');
+    fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Punkt vorschlagen' }));
+    const f = within(await screen.findByRole('dialog', { name: 'Punkt vorschlagen' }));
+    const fuer = () => f.getByLabelText<HTMLSelectElement>(/^Für/);
+    // Vorgewählt: die erste Gruppe, deren nächste Sitzung.
+    expect(f.getByLabelText<HTMLSelectElement>('Gruppe').value).toBe(String(LEITUNG.id));
+    expect(fuer().value).toBe(L_JAHR.schluessel);
+    fireEvent.change(f.getByLabelText('Gruppe'), { target: { value: String(JUGEND.id) } });
+    expect(fuer().value).toBe(J_TREFF.schluessel);
+    expect([...fuer().options].map((o) => o.textContent)).toEqual([
+      expect.stringMatching(/^Jugendtreff · /),
+      'Noch keine Sitzung – nur vormerken',
+    ]);
+    fireEvent.change(f.getByPlaceholderText(/Kinderbetreuung/), {
+      target: { value: 'Mitarbeiterdank' },
+    });
+    fireEvent.click(f.getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(V.vorschlagEinreichen).toHaveBeenCalledTimes(1));
+    const [ort, v] = vi.mocked(V.vorschlagEinreichen).mock.calls[0];
+    expect(ort).toEqual({ modul: 24, kategorie: 71 });
+    expect(v).toMatchObject({
+      gruppe: JUGEND.id,
+      titel: 'Mitarbeiterdank',
+      name: 'Alwin Friesen',
+      ziel: zielVon(J_TREFF),
+    });
+    expect(await screen.findByText('Punkt vorgeschlagen in „Jugendleitung“')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('„nur vormerken“ bleibt beim Gruppenwechsel stehen', async () => {
+    render(<Sitzungen ich={ICH} modul={24} gruppen={GRUPPEN} schreibbar={[]} />);
+    await screen.findByText('Klausur Leitung');
+    fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Punkt vorschlagen' }));
+    const f = within(await screen.findByRole('dialog', { name: 'Punkt vorschlagen' }));
+    fireEvent.change(f.getByLabelText(/^Für/), { target: { value: 'vorgemerkt' } });
+    fireEvent.change(f.getByLabelText('Gruppe'), { target: { value: String(JUGEND.id) } });
+    expect(f.getByLabelText<HTMLSelectElement>(/^Für/).value).toBe('vorgemerkt');
   });
 
   it('das Fenster bietet nur die beschreibbaren Gruppen an', async () => {

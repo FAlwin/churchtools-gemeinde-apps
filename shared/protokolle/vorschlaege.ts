@@ -11,6 +11,9 @@
  * - Im Protokoll trägt der Punkt die Block-ID `vorschlag-<ID>` (`vorschlagBlockId`): So wird er nie doppelt eingefügt,
  *   auch wenn das Vermerken „im Protokoll“ danach scheitert und beim nächsten Öffnen erneut versucht wird.
  * - **Nie hart löschen** (wie bei den To-Dos, S0): Zurückziehen ist ein Stand, kein Löschen.
+ * - **„Nur vormerken“** (W17, Alwin 07.12.2026: „Punkt ohne Sitzung, einfach für die Gruppe vormerken“): Ein Vorschlag mit
+ *   Ziel `vorgemerkt` gehört zu **keiner** Sitzung und rutscht **nicht** von selbst weiter – er wartet, bis die Leitung ihn
+ *   beim Übernehmen einer Sitzung gibt oder wer vorschlug ihn über „Ändern“ zuordnet.
  */
 import { tagAusIso } from '../ct/zeit';
 import { punktEbene, textAus, type Block } from './dokument';
@@ -26,7 +29,8 @@ export type VorschlagStand =
 
 /**
  * Wofür der Vorschlag gilt: eine bestimmte Sitzung (wie `gehoertZu` sie wiederfindet, dazu die Protokoll-ID, falls
- * schon eines begonnen war) – oder die nächste Sitzung **nach** einem Zeitpunkt (`null` = ab heute).
+ * schon eines begonnen war) – oder die nächste Sitzung **nach** einem Zeitpunkt (`null` = ab heute) – oder noch keine
+ * (`vorgemerkt`, W17).
  */
 export type VorschlagZiel =
   | {
@@ -36,7 +40,8 @@ export type VorschlagZiel =
       treffen: number | null;
       sitzung: string | null;
     }
-  | { art: 'naechste'; nach: string | null };
+  | { art: 'naechste'; nach: string | null }
+  | { art: 'vorgemerkt' };
 
 export interface VorschlagVerlauf {
   /** ISO-Zeit. */
@@ -79,6 +84,7 @@ const istZiel = (z: unknown): z is VorschlagZiel => {
   const x = z as Partial<Record<string, unknown>> | null;
   if (!x) return false;
   if (x.art === 'naechste') return x.nach === null || typeof x.nach === 'string';
+  if (x.art === 'vorgemerkt') return true;
   return (
     x.art === 'sitzung' &&
     typeof x.beginn === 'string' &&
@@ -147,6 +153,27 @@ export function zielVon(s: Pick<Sitzung, 'beginn' | 'termin' | 'treffen' | 'kopf
 }
 
 export const NAECHSTE: VorschlagZiel = { art: 'naechste', nach: null };
+
+/** „Noch keine Sitzung – nur vormerken“ (W17). */
+export const VORGEMERKT: VorschlagZiel = { art: 'vorgemerkt' };
+
+/** Wartet der Vorschlag auf eine Sitzung (W17)? Dann gehört er zu keiner – auch nicht zur nächsten. */
+export function istVorgemerkt(v: Pick<Vorschlag, 'ziel'>): boolean {
+  return v.ziel.art === 'vorgemerkt';
+}
+
+/**
+ * **Thema und Text aus einem längeren Text** (W17, aus einem To-Do): passt er ins Thema (`TITEL_MAX`), steht er dort allein;
+ * sonst kommt ein gekürztes Thema mit „…“ und der **ganze** Text unter „Worum geht es?“ – so geht nichts verloren.
+ */
+export function themaAus(text: string): { titel: string; text: string } {
+  const t = text.trim();
+  // Das Thema ist eine Zeile – Zeilenumbrüche des To-Dos werden zu Leerzeichen.
+  const flach = t.replace(/\s+/g, ' ');
+  if (flach.length <= TITEL_MAX) return { titel: flach, text: '' };
+  const kurz = flach.slice(0, TITEL_MAX - 1).trimEnd();
+  return { titel: `${kurz}…`, text: t };
+}
 
 export function neuerVorschlag(q: {
   id: string;
@@ -237,6 +264,20 @@ export function annehmen(
 }
 
 /**
+ * **„Sitzung wählen“** (W17): ein vorgemerkter Vorschlag bekommt eine Sitzung – er bleibt **offen** und steht danach bei ihr
+ * (dort übernimmt die Leitung ihn wie jeden anderen; bei „Direkt eintragen“ kommt er von selbst hinein).
+ */
+export function zuordnen(
+  v: Vorschlag,
+  s: Pick<Sitzung, 'beginn' | 'termin' | 'treffen' | 'kopf'>,
+  ich: Vorschlagend,
+  am: string,
+): Vorschlag {
+  nurOffen(v);
+  return { ...v, ziel: zielVon(s), verlauf: [...v.verlauf, eintrag('verschoben', ich, am)] };
+}
+
+/**
  * „Nächstes Mal“: zur nächsten Sitzung **nach** dieser – auch zu einer, die es noch nicht gibt. Ein schon angenommener
  * Vorschlag wird dabei wieder offen.
  */
@@ -274,6 +315,7 @@ export function imProtokoll(
 /**
  * **Zu welcher Sitzung gehört der Vorschlag gerade?** `kommend` wie `sitzungenOrdnen` (nach Beginn sortiert).
  * - Eine bestimmte Sitzung, die noch kommt (auch ein begonnenes Protokoll von gestern): diese.
+ * - Vorgemerkt (W17): keiner – `null`, und er rutscht nicht weiter.
  * - Sonst die nächste ab heute (bzw. nach `nach`) – `null`, wenn keine festgelegt ist („Nächste Sitzung“).
  */
 export function zielSitzung(
@@ -283,6 +325,7 @@ export function zielSitzung(
   zeitzone: string,
 ): Sitzung | null {
   const z = v.ziel;
+  if (z.art === 'vorgemerkt') return null;
   const da = genau(z, kommend);
   if (da) return da;
   const nach = z.art === 'naechste' ? z.nach : z.beginn;
@@ -308,19 +351,25 @@ export interface VorschlagGruppe {
 
 /**
  * **Die Karte „Vorschläge“** (Reiter „Sitzungen“, W8c): nur die **offenen** Vorschläge – je kommende Sitzung (in ihrer
- * Reihenfolge), dann „Nächste Sitzung“. Übernommene (`angenommen`, `imProtokoll`), zurückgezogene und abgelehnte stehen
- * nicht mehr in der Liste: Übernommene zeigt die Sitzungszeile (`uebernommenFuer`), Abgelehnte eine eigene kleine
- * Gruppe (`abgelehntSichtbar`). Gespeichert bleiben alle – nie hart löschen.
+ * Reihenfolge), dann „Nächste Sitzung“, getrennt davon die vorgemerkten ohne Sitzung (`vorgemerkt`, W17, älteste zuerst).
+ * Übernommene (`angenommen`, `imProtokoll`), zurückgezogene und abgelehnte stehen nicht mehr in der Liste: Übernommene
+ * zeigt die Sitzungszeile (`uebernommenFuer`), Abgelehnte eine eigene kleine Gruppe (`abgelehntSichtbar`). Gespeichert
+ * bleiben alle – nie hart löschen.
  */
 export function vorschlaegeOrdnen(
   liste: readonly Vorschlag[],
   kommend: readonly Sitzung[],
   heute: string,
   zeitzone: string,
-): { gruppen: VorschlagGruppe[] } {
+): { gruppen: VorschlagGruppe[]; vorgemerkt: Vorschlag[] } {
   const je = new Map<Sitzung | null, Vorschlag[]>();
+  const vorgemerkt: Vorschlag[] = [];
   for (const v of liste) {
     if (v.stand !== 'offen') continue;
+    if (istVorgemerkt(v)) {
+      vorgemerkt.push(v);
+      continue;
+    }
     const s = zielSitzung(v, kommend, heute, zeitzone);
     je.set(s, [...(je.get(s) ?? []), v]);
   }
@@ -329,6 +378,9 @@ export function vorschlaegeOrdnen(
       ...kommend.filter((s) => je.has(s)).map((s) => ({ sitzung: s, vorschlaege: je.get(s)! })),
       ...(je.has(null) ? [{ sitzung: null, vorschlaege: je.get(null)! }] : []),
     ],
+    vorgemerkt: vorgemerkt.sort((a, b) =>
+      (a.verlauf[0]?.am ?? '').localeCompare(b.verlauf[0]?.am ?? ''),
+    ),
   };
 }
 

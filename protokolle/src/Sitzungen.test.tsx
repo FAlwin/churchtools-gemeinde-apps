@@ -12,6 +12,7 @@ import {
   annehmen,
   NAECHSTE,
   neuerVorschlag,
+  VORGEMERKT,
   zielVon,
   type Vorschlag,
 } from '@shared/protokolle/vorschlaege';
@@ -647,6 +648,118 @@ describe('Vorschläge (S5-4)', () => {
     await screen.findByRole('region', { name: 'Kommend' });
     expect(await neuAngebot()).not.toContain('Punkt vorschlagen');
     expect(screen.queryByRole('region', { name: 'Vorschläge' })).toBeNull();
+  });
+});
+
+describe('Punkt vorschlagen (W17)', () => {
+  const PETER = { person: 19, name: 'Peter Wiens' };
+  const vorgemerkt = (id: string): Vorschlag => {
+    const v = neuerVorschlag({
+      id,
+      gruppe: 11,
+      titel: `Thema ${id}`,
+      text: '',
+      ziel: VORGEMERKT,
+      ich: PETER,
+      am: '2026-11-01T10:00:00Z',
+    });
+    VS.stand.set(id, v);
+    return v;
+  };
+  const karte = () => screen.findByRole('region', { name: 'Vorschläge' });
+  const zeigen = (schreibbar: number[] = []) =>
+    render(
+      <Sitzungen
+        ich={ICH}
+        vollerName="Alwin Friesen"
+        modul={24}
+        gruppen={GRUPPEN}
+        schreibbar={schreibbar}
+        auswahl={{ gruppe: GRUPPEN[0].id }}
+      />,
+    );
+
+  it('„Noch keine Sitzung – nur vormerken“: steht unter „Vorgemerkt“, nicht an einer Sitzung', async () => {
+    zeigen();
+    await neuWaehlen('Punkt vorschlagen');
+    fireEvent.change(screen.getByLabelText(/^Für/), { target: { value: 'vorgemerkt' } });
+    expect(screen.getByText(/wartet in der Gruppe, bis jemand ihm eine Sitzung gibt/)).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText(/Kinderbetreuung beim Gemeindeessen/), {
+      target: { value: 'Liederbücher' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(V.vorschlagEinreichen).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(V.vorschlagEinreichen).mock.calls[0][1].ziel).toEqual(VORGEMERKT);
+    const k = await karte();
+    expect(within(k).getByText('Vorgemerkt · noch keine Sitzung')).toBeTruthy();
+    expect(within(k).getByText('Liederbücher')).toBeTruthy();
+    const kommend = screen.getByRole('region', { name: 'Kommend' });
+    expect(within(kommend).queryByText(/Vorschlag offen/)).toBeNull();
+  });
+
+  it('wer schreibt, gibt einem vorgemerkten eine Sitzung – danach ist er dort offen', async () => {
+    m.ladeMitarbeit.mockResolvedValue({
+      aufgaben: [],
+      todoVorschlaege: [],
+      vorschlaege: [vorgemerkt('v1')],
+    });
+    zeigen([60]);
+    const k = await karte();
+    fireEvent.click(within(k).getByRole('button', { name: /Thema v1/ }));
+    // Kein „Übernehmen“: erst bekommt er eine Sitzung, entschieden wird dort.
+    expect(within(k).queryByRole('button', { name: 'Übernehmen' })).toBeNull();
+    fireEvent.click(within(k).getByRole('button', { name: 'Sitzung wählen …' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zuordnen' }));
+    await waitFor(() =>
+      expect(VS.stand.get('v1')).toMatchObject({ stand: 'offen', ziel: zielVon(KOMMEND) }),
+    );
+    const kommend = screen.getByRole('region', { name: 'Kommend' });
+    expect(await within(kommend).findByText('1 Vorschlag offen')).toBeTruthy();
+    expect(within(k).queryByText('Vorgemerkt · noch keine Sitzung')).toBeNull();
+  });
+
+  it('ein Mitglied kann einen vorgemerkten nicht zuordnen – nur ändern oder zurückziehen (eigene)', async () => {
+    m.ladeMitarbeit.mockResolvedValue({
+      aufgaben: [],
+      todoVorschlaege: [],
+      vorschlaege: [vorgemerkt('v1')],
+    });
+    zeigen();
+    const k = await karte();
+    fireEvent.click(within(k).getByRole('button', { name: /Thema v1/ }));
+    expect(within(k).queryByRole('button', { name: 'Sitzung wählen …' })).toBeNull();
+  });
+
+  it('in der geöffneten Sitzung: „Punkt vorschlagen“ steht schon auf dieser Sitzung, die Gruppe fest', async () => {
+    zeigen();
+    fireEvent.click(await screen.findByText('Klausur'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Einen Punkt für diese Sitzung vorschlagen' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Punkt vorschlagen' });
+    expect(within(dialog).queryByLabelText('Gruppe')).toBeNull();
+    expect(within(dialog).getByText('Leitungsteam')).toBeTruthy();
+    expect(within(dialog).getByLabelText<HTMLSelectElement>(/^Für/).value).toBe(KOMMEND.schluessel);
+    fireEvent.change(within(dialog).getByPlaceholderText(/Kinderbetreuung/), {
+      target: { value: 'Raumfrage' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(V.vorschlagEinreichen).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(V.vorschlagEinreichen).mock.calls[0][1]).toMatchObject({
+      titel: 'Raumfrage',
+      name: 'Alwin Friesen',
+      ziel: zielVon(KOMMEND),
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('freigegebenes Protokoll: kein „Punkt vorschlagen“', async () => {
+    zeigen();
+    fireEvent.click(await screen.findByText('Leitungssitzung'));
+    await screen.findByRole('button', { name: /Teilen/ });
+    expect(
+      screen.queryByRole('button', { name: 'Einen Punkt für diese Sitzung vorschlagen' }),
+    ).toBeNull();
   });
 });
 

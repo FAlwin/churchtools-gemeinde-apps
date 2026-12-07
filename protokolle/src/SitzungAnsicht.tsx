@@ -46,6 +46,7 @@ export function SitzungAnsicht({
   naechste,
   teilen,
   onBeginnen,
+  onVorschlagen,
   onBearbeiten,
   onZuruecknehmen,
   onLoeschen,
@@ -69,6 +70,8 @@ export function SitzungAnsicht({
   teilen?: TeilenRahmen;
   /** Wer schreiben darf (S5-1, seit W16 auch „Schreibt mit“): Protokoll zu dieser Sitzung beginnen – fehlt sonst. */
   onBeginnen?: () => void;
+  /** W17: „Punkt vorschlagen“ für diese Sitzung – nur für kommende Sitzungen in Gruppen mit „Mitarbeit“. */
+  onVorschlagen?: () => void;
   /** Nur für die Leitung (K2b): Titel, Zeit, Eingeladene ändern oder absagen – fehlt bei freigegebenen Protokollen. */
   onBearbeiten?: () => void;
   /** Nur für die Leitung (S6-1): „Freigabe zurücknehmen“ bei einem freigegebenen Protokoll. */
@@ -107,6 +110,8 @@ export function SitzungAnsicht({
   });
   const [teilenOffen, setTeilenOffen] = useState(false);
   const darfTeilen = !!teilen && !!dokument && kopf?.status !== 'geplant';
+  // Zu einem freigegebenen Protokoll kommt nichts mehr hinzu.
+  const vorschlagen = kopf?.status === 'frei' ? undefined : onVorschlagen;
 
   // Zum Punkt springen, sobald er da ist. Effekt-Rumpf mit { } – `scrollIntoView` liefert in neuen Browsern ein
   // Promise, und ein zurückgegebenes Promise hielte React für die Aufräum-Funktion (Chrome 152, weiße Seite).
@@ -135,8 +140,16 @@ export function SitzungAnsicht({
             )}
             {kopf?.status === 'frei' && <FreigabeMarke kopf={kopf} zeitzone={zeitzone} />}
           </div>
-          {(onBearbeiten || onZuruecknehmen || onLoeschen || darfTeilen) && (
+          {(vorschlagen || onBearbeiten || onZuruecknehmen || onLoeschen || darfTeilen) && (
             <div className={styles.aktionen}>
+              {vorschlagen && (
+                <KopfKnopf
+                  label="Punkt vorschlagen"
+                  title="Einen Punkt für diese Sitzung vorschlagen"
+                  symbol={<Icon name="idee" size={16} />}
+                  onClick={vorschlagen}
+                />
+              )}
               {onBearbeiten && (
                 <KopfKnopf
                   label="Bearbeiten"

@@ -19,13 +19,17 @@ import {
   offeneFuer,
   SchonEntschieden,
   schonImDokument,
+  themaAus,
+  TITEL_MAX,
   uebernommenFuer,
   vorschlaegeOrdnen,
   vorschlagAendern,
   vorschlagBloecke,
+  VORGEMERKT,
   zielSitzung,
   zielVon,
   zumEinfuegen,
+  zuordnen,
   zurueckziehen,
   type Vorschlag,
 } from './vorschlaege';
@@ -379,5 +383,88 @@ describe('Beim Schreiben', () => {
     expect(schonImDokument([punkt('a', 'Andacht'), ...bl], v)).toBe(true);
     expect(schonImDokument([{ ...punkt('a', 'Andacht'), children: bl }], v)).toBe(true);
     expect(schonImDokument([punkt('a', 'Andacht')], v)).toBe(false);
+  });
+});
+
+describe('Nur vormerken (W17)', () => {
+  const k = kommend({ termine: [T11, T12], koepfe: [kopf({})] });
+  const vm = (id = 'm', am = AM) => vorschlag({ id, ziel: VORGEMERKT, am });
+
+  it('wird erkannt und gehört zu keiner Sitzung – auch wenn welche festgelegt sind', () => {
+    expect(istVorschlag(vm())).toBe(true);
+    expect(zielSitzung(vm(), k, HEUTE, ZONE)).toBeNull();
+    expect(zielSitzung(vm(), [], HEUTE, ZONE)).toBeNull();
+  });
+
+  it('steht in der Karte getrennt unter „Vorgemerkt“ (älteste zuerst), nicht bei „Nächste Sitzung“', () => {
+    const naechste = vorschlag({ id: 'n' });
+    const o = vorschlaegeOrdnen(
+      [vm('spaet', '2026-11-06T12:00:00Z'), naechste, vm('frueh', '2026-11-05T12:00:00Z')],
+      [],
+      HEUTE,
+      ZONE,
+    );
+    expect(o.vorgemerkt.map((v) => v.id)).toEqual(['frueh', 'spaet']);
+    expect(o.gruppen).toEqual([{ sitzung: null, vorschlaege: [naechste] }]);
+    // Entschiedene vorgemerkte stehen nicht darin.
+    expect(vorschlaegeOrdnen([zurueckziehen(vm(), ANNA, AM)], k, HEUTE, ZONE).vorgemerkt).toEqual(
+      [],
+    );
+  });
+
+  it('kommt nie von selbst ins Protokoll – auch nicht bei „Direkt eintragen“', () => {
+    expect(zumEinfuegen([vm()], k[0], true, k, HEUTE, ZONE)).toEqual([]);
+    expect(offeneFuer([vm()], k[0], k, HEUTE, ZONE)).toEqual([]);
+  });
+
+  it('Übernehmen gibt ihm eine Sitzung; Ändern kann ihn zuordnen oder wieder vormerken', () => {
+    const an = annehmen(vm(), k[1], LEITUNG, AM);
+    expect(an.stand).toBe('angenommen');
+    expect(zielSitzung(an, k, HEUTE, ZONE)).toBe(k[1]);
+    expect(zumEinfuegen([an], k[1], false, k, HEUTE, ZONE)).toEqual([an]);
+    const zugeordnet = vorschlagAendern(
+      vm(),
+      { titel: 'x', text: '', ziel: zielVon(k[0]) },
+      ANNA,
+      AM,
+    );
+    expect(zielSitzung(zugeordnet, k, HEUTE, ZONE)).toBe(k[0]);
+    const zurueck = vorschlagAendern(
+      zugeordnet,
+      { titel: 'x', text: '', ziel: VORGEMERKT },
+      ANNA,
+      AM,
+    );
+    expect(zielSitzung(zurueck, k, HEUTE, ZONE)).toBeNull();
+  });
+
+  it('„Sitzung wählen“: bleibt offen, steht danach bei der Sitzung – nur solange offen', () => {
+    const z = zuordnen(vm(), k[1], LEITUNG, AM);
+    expect(z.stand).toBe('offen');
+    expect(z.verlauf.at(-1)).toMatchObject({ art: 'verschoben', von: 1 });
+    expect(vorschlaegeOrdnen([z], k, HEUTE, ZONE).gruppen[0].sitzung).toBe(k[1]);
+    expect(zumEinfuegen([z], k[1], true, k, HEUTE, ZONE)).toEqual([z]);
+    expect(() => zuordnen(zurueckziehen(vm(), ANNA, AM), k[1], LEITUNG, AM)).toThrow(
+      SchonEntschieden,
+    );
+  });
+});
+
+describe('Thema aus einem längeren Text (W17, aus einem To-Do)', () => {
+  it('passt er ins Thema, steht er allein dort – Zeilenumbrüche werden Leerzeichen', () => {
+    expect(themaAus('  Saal klären\nmit Hausmeister ')).toEqual({
+      titel: 'Saal klären mit Hausmeister',
+      text: '',
+    });
+  });
+
+  it('zu lang: gekürztes Thema mit „…“, der ganze Text unter „Worum geht es?“', () => {
+    const lang = `${'a'.repeat(TITEL_MAX)} Ende`;
+    const t = themaAus(lang);
+    expect(t.titel.length).toBe(TITEL_MAX);
+    expect(t.titel.endsWith('…')).toBe(true);
+    expect(t.text).toBe(lang);
+    // Genau an der Grenze wird nicht gekürzt.
+    expect(themaAus('b'.repeat(TITEL_MAX))).toEqual({ titel: 'b'.repeat(TITEL_MAX), text: '' });
   });
 });

@@ -14,6 +14,10 @@ import { ladeUebersicht, type GruppenUebersicht } from './lesen';
 import { ProtokollNeu } from './ProtokollNeu';
 import { SitzungZeile } from './SitzungZeile';
 import { useToDoEinstellungen } from './useToDoEinstellungen';
+import { VorschlagNeu } from './VorschlagFenster';
+import { fensterGruppen } from './vorschlagGruppen';
+import { Toast } from '@ui/fenster/Toast';
+import { useToast } from '@ui/fenster/useToast';
 import styles from './Sitzungen.module.scss';
 
 /** Der Wert der Gruppenwahl für „Alle Gruppen“ – eine Gruppen-ID ist immer eine Zahl, kollidiert also nie. */
@@ -38,6 +42,7 @@ export function SitzungenAlle({
   modul,
   gruppen,
   ich,
+  vollerName = ich.name,
   schreibbar,
   titelWahl,
   onOeffnen,
@@ -46,6 +51,8 @@ export function SitzungenAlle({
   gruppen: readonly ProtokollGruppe[];
   /** Wer angemeldet ist – der Filter gilt je Person (`ich.person`), `ich.name` trägt „Neues Protokoll“ ein. */
   ich: { person: number; name: string };
+  /** Vor- und Nachname – so steht man unter einem Vorschlag (W17). */
+  vollerName?: string;
   schreibbar: readonly number[];
   /** Die Überschrift mit der Gruppenwahl – gehört dem Reiter. */
   titelWahl: ReactNode;
@@ -55,6 +62,9 @@ export function SitzungenAlle({
   const [zustand, setZustand] = useState<Zustand>({ art: 'laedt' });
   const [alleProtokolle, setAlleProtokolle] = useState(false);
   const [neu, setNeu] = useState(false);
+  // „Punkt vorschlagen“ (W17): erst die Gruppe, dann die Sitzung – im Fenster.
+  const [vorschlagen, setVorschlagen] = useState(false);
+  const { toast, showToast } = useToast();
   const [einst, setzen] = useToDoEinstellungen(ich.person);
   const aus = einst.sitzungenAus;
   const handy = useMedienAbfrage(HANDY_BREITE);
@@ -69,11 +79,19 @@ export function SitzungenAlle({
   useEffect(laden, [laden]);
 
   const schreibGruppen = gruppen.filter((g) => darfSchreibenIn(g, schreibbar));
-  const neuOptionen: Option[] =
-    schreibGruppen.length > 0 ? [{ label: 'Neues Protokoll', onClick: () => setNeu(true) }] : [];
-
   const ue = zustand.art === 'fertig' ? zustand.uebersicht : [];
   const imBlick = ue.filter((u) => !aus.includes(String(u.gruppe.id)));
+  const zone = gemeindeZeitzone();
+  // Vorschlagen darf jedes Mitglied – in jeder Gruppe mit „Mitarbeit“ (W17); vorgewählt die erste, die der Filter zeigt.
+  const vorschlagGruppen = fensterGruppen(ue, zone);
+  const neuOptionen: Option[] = [
+    ...(schreibGruppen.length > 0
+      ? [{ label: 'Neues Protokoll', onClick: () => setNeu(true) } satisfies Option]
+      : []),
+    ...(vorschlagGruppen.length > 0
+      ? [{ label: 'Punkt vorschlagen', onClick: () => setVorschlagen(true) } satisfies Option]
+      : []),
+  ];
   // „Kommend“ wie in der Gruppe (`sitzungenOrdnen`), nur gemischt: auch begonnene Protokolle von gestern – NICHT
   // `naechsteSitzungen` der Startseite, das schneidet ab heute ab und ließe einen offenen Entwurf hier verschwinden.
   const kommend = imBlick
@@ -87,6 +105,7 @@ export function SitzungenAlle({
 
   return (
     <div className={styles.seite}>
+      {toast && <Toast message={toast} />}
       <div className={styles.kopf}>
         <div className={styles.links}>
           {titelWahl}
@@ -160,6 +179,20 @@ export function SitzungenAlle({
             )}
           </section>
         </>
+      )}
+      {vorschlagen && (
+        <VorschlagNeu
+          modul={modul}
+          gruppen={vorschlagGruppen}
+          start={vorschlagGruppen.find((g) => imBlick.some((u) => u.gruppe.id === g.id))?.id}
+          ich={{ person: ich.person, name: vollerName }}
+          zeitzone={zone}
+          onFertig={(g) => {
+            setVorschlagen(false);
+            showToast(`Punkt vorgeschlagen in „${g.name}“`);
+          }}
+          onClose={() => setVorschlagen(false)}
+        />
       )}
       {neu && (
         <ProtokollNeu

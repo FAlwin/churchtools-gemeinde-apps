@@ -57,6 +57,7 @@ import { todoVorschlagAblehnen, todoVorschlagZurueckziehen } from './todoVorschl
 import { ToDoVorschlaege, type ToDoVorschlagZeile } from './ToDoVorschlaege';
 import type { VorschlagAktionen } from './Vorschlaege';
 import { VorschlagAblehnen } from './VorschlagFenster';
+import { fensterGruppen } from './vorschlagGruppen';
 import { ToDoZiehBereich, ZiehKarte, ZiehSpalte } from './ToDoZiehen';
 import { listenForm, useKastenBreite } from './useKastenBreite';
 import { useToDoEinstellungen } from './useToDoEinstellungen';
@@ -118,6 +119,7 @@ interface Gehalten {
 export function ToDos({
   modul,
   ich,
+  vollerName = ich.name,
   gruppen,
   schreibbar,
   onSitzung,
@@ -125,6 +127,8 @@ export function ToDos({
 }: {
   modul: number;
   ich: { person: number; name: string };
+  /** Vor- und Nachname – so steht man unter einem Vorschlag („Als Punkt vorschlagen“, W17). */
+  vollerName?: string;
   gruppen: ProtokollGruppe[];
   /**
    * Kategorien, in denen man schreiben darf (`Start.schreibbar`). Leitung ist, wer dort schreibt – außer die eigene Rolle
@@ -618,6 +622,7 @@ export function ToDos({
           modus={fenster.modus}
           herkunft={fenster.eintrag ? herkunftVon(fenster.eintrag) : null}
           leitungIn={leitungIn}
+          vorschlagen={{ gruppen: fensterGruppen(ue, gemeindeZeitzone()), vollerName }}
           onSitzung={(g, s) => {
             setFenster(null);
             onSitzung(g, s);

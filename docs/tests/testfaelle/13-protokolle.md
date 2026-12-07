@@ -1442,3 +1442,42 @@ und nach einem Speicherversuch lässt sich die Gruppe nicht mehr wechseln.
 - **Historie:** 28.11.2026 (Entwurf `reihe-predigtserie-s4-v1`, von Alwin abgenommen; Scheibe 4; gemessen an Test-Instanz 28.11.2026, `probe-agenda-series.ts --nur-serie`); 30.11.2026 Handtest test-30.11b (`index-BhDaRN5v.js`) als Admin, Reihe aus dem Reiter „Reihen“ (Gruppe ohne zweite baubare Gruppe, also ohne Feld „Gruppe“), Abende 08.12./15.12.2026 (Vorschlag +7 Tage), Event im Kalender „Jugend“ aus der Eventvorlage „Standard“ (Event 343, Termin 547): Vorschau „1 Event hat noch keinen Ablauf“, Ablauf aus Vorlage „Test-Gottesdienst (Musik-App)“ → „1 Ablauf angelegt, 1 Predigtserie gesetzt, 1 Infos übertragen.“; in ChurchTools Ablauf mit 5 Punkten, nicht abgeschlossen, `series` = „Test-Reihe Claude“ (per API nachgelesen) – bestanden. Offen: „ersetzt“, „aktuell“, abgeschlossen, kein Recht (403/423 im Browser), Vorlage aus fremdem Kalender.
 
 </details>
+
+### TF-PROT-39 · Punkt vorschlagen aus „Alle Gruppen“, aus der Sitzung, aus einem To-Do und „nur vormerken“
+
+**Das brauchst du:** In der Test-Instanz zwei Gruppen mit Protokollen, beide mit mindestens einer **kommenden** Sitzung; ein Konto, das in
+Gruppe A **schreibt** (Leitung), und ein **Mitglieds**-Konto. In Gruppe A ein offenes To-Do mit dir als Zuständigem und eines mit
+**„Jeder für sich“** (du und eine zweite Person).
+
+**Das muss passieren:** Vorschlagen geht aus „Alle Gruppen“, aus der geöffneten Sitzung und aus einem To-Do mit demselben Fenster; „nur
+vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann abgehakt.
+
+1. **Sitzungen → Alle Gruppen → Neu ⌄**: Als Leitung stehen „Neues Protokoll“ und **„Punkt vorschlagen“** da, als Mitglied nur
+   „Punkt vorschlagen“. Das Fenster hat **Gruppe** und **Für**; Gruppe B wählen → „Für“ zeigt die Sitzungen von B und unten immer
+   **„Noch keine Sitzung – nur vormerken“**. Thema eintippen, **Vorschlagen** → Meldung „Punkt vorgeschlagen in „B““; in Gruppe B steht
+   der Vorschlag bei der gewählten Sitzung.
+2. In Gruppe A eine **kommende** Sitzung öffnen: oben der graue Knopf **„Punkt vorschlagen“**, das Fenster steht auf **dieser** Sitzung,
+   die Gruppe ist nicht wählbar. Bei einem freigegebenen Protokoll fehlt der Knopf.
+3. Einen Vorschlag mit **„nur vormerken“** einreichen: In der Karte „Vorschläge“ steht er unter **„Vorgemerkt · noch keine Sitzung“**,
+   „Kommend“ zählt ihn nicht. Als Leitung aufklappen → **„Sitzung wählen …“** → Sitzung wählen → **Zuordnen**: Er steht jetzt bei der
+   Sitzung (offen) und „Kommend“ zählt „1 Vorschlag offen“. Als Mitglied gibt es „Sitzung wählen …“ nicht (nur Ändern/Zurückziehen bei eigenen).
+4. **To-Dos** → eigenes offenes To-Do öffnen: unter „Aus welcher Sitzung“ steht **„Als Punkt für eine Sitzung vorschlagen …“**. Das
+   Fenster ist mit Gruppe, nächster Sitzung und dem Text als Thema vorbelegt; darüber „Danach wird das To-Do als erledigt abgehakt.“
+   **Vorschlagen** → Hinweis „… – das To-Do ist erledigt.“, das To-Do steht unter „Erledigt“, der Vorschlag in der Karte der Gruppe.
+5. Als **Mitglied** das „Jeder für sich“-To-Do: Das Fenster sagt „Danach wird dein Teil des To-Dos abgehakt – die anderen bleiben
+   offen.“; danach ist nur **dein** Teil fertig.
+6. Ein To-Do mit **langem Text** (über 120 Zeichen): Thema gekürzt mit „…“, der ganze Text unter „Worum geht es?“.
+7. **Flugmodus** nach dem Öffnen des Fensters aus dem To-Do, dann **Vorschlagen**, Netz wieder an, noch einmal **Vorschlagen**: Am Ende
+   gibt es den Vorschlag **einmal**, das To-Do ist abgehakt. Gibt es die Meldung „Dein Vorschlag steht. Das To-Do ist noch nicht
+   abgehakt …“, steht der Vorschlag schon – der zweite Versuch legt keinen zweiten an.
+8. „Abbrechen“ im Vorschlagsfenster aus dem To-Do führt zurück ins To-Do-Fenster; nichts wurde geschrieben.
+9. Hell und dunkel, PC und 375 px: Fenster, Karte und Knöpfe laufen nicht über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/protokolle/vorschlaege.ts`, `shared/protokolle/punktAusToDo.ts`, `protokolle/src/VorschlagFenster.tsx`, `protokolle/src/vorschlagGruppen.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/Sitzungen.tsx`, `protokolle/src/SitzungenAlle.tsx`, `protokolle/src/SitzungAnsicht.tsx`, `protokolle/src/ToDoFenster.tsx`, `protokolle/src/ToDos.tsx`, `protokolle/src/App.tsx`, `protokolle/src/demo.ts`
+- **Automatisiert:** größtenteils – `shared/protokolle/vorschlaege.test.ts` (vormerken, `zuordnen`, `themaAus`), `shared/protokolle/punktAusToDo.test.ts` (ganz/Teil, Rechte), `protokolle/src/Sitzungen.test.tsx` (vormerken, „Sitzung wählen …“, Knopf in der Sitzung), `protokolle/src/SitzungenAlle.test.tsx` (Neu-Menü, Gruppe → Sitzung, Kategorie der Gruppe), `protokolle/src/ToDoFenster.test.tsx` (Reihenfolge Vorschlag → Abhaken, Fehler, gleiche ID, Abbrechen, Kürzen); **nur von Hand:** echtes ChurchTools, Flugmodus, Aussehen am Handy
+- **Historie:** 07.12.2026 (Entwurf `w17-vorschlagen-v1`, von Alwin freigegeben, mit „nur vormerken“ und „Jeder für sich“ ergänzt); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt. Offen: Test-Instanz.
+
+</details>

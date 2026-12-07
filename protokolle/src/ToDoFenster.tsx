@@ -31,6 +31,11 @@ import {
   type VerlaufEintrag,
 } from '@shared/protokolle/aufgaben';
 import { warumVon } from '@shared/protokolle/todoVorschlag';
+import { punktAusToDo, punktAusToDoText } from '@shared/protokolle/punktAusToDo';
+import { themaAus } from '@shared/protokolle/vorschlaege';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { VorschlagNeu } from './VorschlagFenster';
+import type { FensterGruppe } from './vorschlagGruppen';
 import { ohneHerkunft, type ToDoEintrag } from '@shared/protokolle/uebersicht';
 import { Einladeliste } from './Planungsfelder';
 import { Klappbar } from './Klappbar';
@@ -137,6 +142,7 @@ export function ToDoFenster({
   modus,
   herkunft,
   leitungIn,
+  vorschlagen,
   onSitzung,
   onFertig,
   onClose,
@@ -155,6 +161,11 @@ export function ToDoFenster({
   modus?: 'uebernehmen' | 'aendern';
   herkunft: Herkunft | null;
   leitungIn: (g: ProtokollGruppe) => boolean;
+  /**
+   * „Als Punkt für eine Sitzung vorschlagen …“ (W17): die Gruppen fürs Fenster und mein voller Name (so steht man unter
+   * einem Vorschlag). Fehlt es, gibt es die Aktion nicht.
+   */
+  vorschlagen?: { gruppen: readonly FensterGruppe[]; vollerName: string };
   onSitzung: (gruppe: number, schluessel: string) => void;
   /** Gespeichert – die Übersicht lädt neu; `hinweis`, wenn etwas nur halb ging. */
   onFertig: (hinweis: string | null) => void;
@@ -183,6 +194,10 @@ export function ToDoFenster({
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<Fehlermeldung | null>(null);
   const [loeschenFragen, setLoeschenFragen] = useState(false);
+  // W17: das Fenster „Punkt vorschlagen“ tritt an die Stelle des To-Do-Fensters – „Abbrechen“ führt hierher zurück.
+  const [alsPunkt, setAlsPunkt] = useState(false);
+  // Die ID des Vorschlags lebt so lange wie dieses Fenster: Abbrechen und neu öffnen legt keinen zweiten an.
+  const [punktId] = useState(() => crypto.randomUUID());
   // Neues To-Do als Mitarbeiter (W9b): für mich oder als Vorschlag an die Gruppe. „Warum?“ ist beim Vorschlag die erste Notiz.
   const [ziel, setZiel] = useState<'mich' | 'gruppe'>('mich');
   const [warum, setWarum] = useState(a?.vorschlag ? warumVon(a) : '');
@@ -655,6 +670,46 @@ export function ToDoFenster({
       </Sheet>
     );
 
+  // **Als Punkt vorschlagen** (W17): nur, wenn ich das To-Do danach abhaken darf und noch etwas abzuhaken ist – die Regel
+  // `punktAusToDo` (dieselben Rechte prüft `toDoAendern` am frischen Stand noch einmal). Nicht beim Übernehmen/Ändern
+  // eines To-Do-Vorschlags.
+  const punkt =
+    a && vorschlagen && !modus && urspruenglich?.mitarbeit != null
+      ? punktAusToDo(a, { ich: ich.person, leitung: leitungOrig, imEntwurf })
+      : null;
+  if (alsPunkt && punkt && a && vorschlagen && urspruenglich?.mitarbeit != null) {
+    const ort = { modul, kategorie: urspruenglich.mitarbeit };
+    return (
+      <VorschlagNeu
+        id={punktId}
+        modul={modul}
+        gruppen={vorschlagen.gruppen}
+        start={urspruenglich.id}
+        ich={{ person: ich.person, name: vorschlagen.vollerName }}
+        zeitzone={gemeindeZeitzone()}
+        vorbelegt={themaAus(a.text)}
+        hinweis={punktAusToDoText(punkt)}
+        danach={() =>
+          toDoAendern(ort, a.id, punkt.aenderung, ich, leitungOrig, imEntwurf).then(
+            () => undefined,
+            (e: unknown) => {
+              throw new ApiError(
+                409,
+                `Dein Vorschlag steht. Das To-Do ist noch nicht abgehakt: ${fehlerMeldung(e).text} – „Vorschlagen“ versucht es noch einmal.`,
+              );
+            },
+          )
+        }
+        onFertig={(g) =>
+          onFertig(
+            `Punkt vorgeschlagen in „${g.name}“ – ${punkt.wirkung === 'teil' ? 'dein Teil ist abgehakt' : 'das To-Do ist erledigt'}.`,
+          )
+        }
+        onClose={() => setAlsPunkt(false)}
+      />
+    );
+  }
+
   if (loeschenFragen)
     return (
       <ConfirmDialog
@@ -1022,6 +1077,13 @@ export function ToDoFenster({
             </button>
           ) : (
             <p className={felder.leise}>{ohneHerkunft(a)}</p>
+          )}
+          {punkt && (
+            <div className={styles.alsPunkt}>
+              <TextKnopf disabled={laeuft} onClick={() => setAlsPunkt(true)}>
+                <Icon name="idee" size={16} /> Als Punkt für eine Sitzung vorschlagen …
+              </TextKnopf>
+            </div>
           )}
         </div>
       )}

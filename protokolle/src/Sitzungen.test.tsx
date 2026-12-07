@@ -731,6 +731,16 @@ describe('Punkt vorschlagen (W17)', () => {
   });
 
   it('in der geöffneten Sitzung: „Punkt vorschlagen“ steht schon auf dieser Sitzung, die Gruppe fest', async () => {
+    // Eine frühere Sitzung davor – sonst wäre die geöffnete ohnehin die erste und vorgewählt.
+    const FRUEHER: Sitzung = {
+      ...KOMMEND,
+      schluessel: 't:4:113',
+      beginn: '2027-02-17T17:00:00Z',
+      titel: 'Februar',
+      termin: { kalender: 4, id: 113 },
+      treffen: null,
+    };
+    m.ladeSitzungen.mockResolvedValue({ ...DATEN, kommend: [FRUEHER, KOMMEND] });
     zeigen();
     fireEvent.click(await screen.findByText('Klausur'));
     fireEvent.click(

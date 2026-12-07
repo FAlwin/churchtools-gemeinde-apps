@@ -70,7 +70,10 @@ export function SitzungAnsicht({
   teilen?: TeilenRahmen;
   /** Wer schreiben darf (S5-1, seit W16 auch „Schreibt mit“): Protokoll zu dieser Sitzung beginnen – fehlt sonst. */
   onBeginnen?: () => void;
-  /** W17: „Punkt vorschlagen“ für diese Sitzung – nur für kommende Sitzungen in Gruppen mit „Mitarbeit“. */
+  /**
+   * W17: „Punkt vorschlagen“ für diese Sitzung – der Aufrufer gibt es nur für kommende Sitzungen ab heute in Gruppen mit
+   * „Mitarbeit“ (freigegebene stehen nie unter „Kommend“).
+   */
   onVorschlagen?: () => void;
   /** Nur für die Leitung (K2b): Titel, Zeit, Eingeladene ändern oder absagen – fehlt bei freigegebenen Protokollen. */
   onBearbeiten?: () => void;
@@ -110,8 +113,6 @@ export function SitzungAnsicht({
   });
   const [teilenOffen, setTeilenOffen] = useState(false);
   const darfTeilen = !!teilen && !!dokument && kopf?.status !== 'geplant';
-  // Zu einem freigegebenen Protokoll kommt nichts mehr hinzu.
-  const vorschlagen = kopf?.status === 'frei' ? undefined : onVorschlagen;
 
   // Zum Punkt springen, sobald er da ist. Effekt-Rumpf mit { } – `scrollIntoView` liefert in neuen Browsern ein
   // Promise, und ein zurückgegebenes Promise hielte React für die Aufräum-Funktion (Chrome 152, weiße Seite).
@@ -140,14 +141,14 @@ export function SitzungAnsicht({
             )}
             {kopf?.status === 'frei' && <FreigabeMarke kopf={kopf} zeitzone={zeitzone} />}
           </div>
-          {(vorschlagen || onBearbeiten || onZuruecknehmen || onLoeschen || darfTeilen) && (
+          {(onVorschlagen || onBearbeiten || onZuruecknehmen || onLoeschen || darfTeilen) && (
             <div className={styles.aktionen}>
-              {vorschlagen && (
+              {onVorschlagen && (
                 <KopfKnopf
                   label="Punkt vorschlagen"
                   title="Einen Punkt für diese Sitzung vorschlagen"
                   symbol={<Icon name="idee" size={16} />}
-                  onClick={vorschlagen}
+                  onClick={onVorschlagen}
                 />
               )}
               {onBearbeiten && (

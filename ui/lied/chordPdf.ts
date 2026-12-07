@@ -1,5 +1,11 @@
 import { jsPDF } from 'jspdf';
-import { parseChordPro, parseLine, parseMetadata, teileImFlow } from '@shared/lieder/chordpro';
+import {
+  akkordeImText,
+  parseChordPro,
+  parseLine,
+  parseMetadata,
+  teileImFlow,
+} from '@shared/lieder/chordpro';
 import { ablaufKuerzel as ablaufKuerzelVon } from '@shared/lieder/ablaufKuerzel';
 import { metaWerte } from '@shared/ct/chordproMeta';
 import { transposeChord } from '@shared/lieder/transpose';
@@ -147,7 +153,12 @@ export function generateChordPdf(
   const lyricH = fontPt * PT_TO_MM * 1.18; // Höhe einer Textzeile
   const chordPt = Math.max(8, Math.round(fontPt * 0.95));
   const chordH = chordPt * PT_TO_MM * 1.15; // Höhe einer Akkordzeile
-  const rowH = (lyricsOnly ? 0 : chordH) + lyricH; // eine „musikalische" Zeile
+  // Ein Blatt GANZ ohne Akkorde (etwa der Liedtext aus SongSelect, #1262) steht so eng wie „Nur Text“: Sonst bliebe
+  // über jeder Zeile eine leere Akkordzeile stehen, und der Abstand vor dem nächsten Teil wirkte kleiner als der
+  // zwischen den Zeilen (#1270, Alwin 04.12.2026). Blätter mit auch nur einem Akkord bleiben, wie sie sind – Anmerkungen
+  // liegen in A4-Lagen (#614) und dürfen dort nicht verrutschen.
+  const ohneAkkordzeile = lyricsOnly || akkordeImText(song.chordpro ?? '').length === 0;
+  const rowH = (ohneAkkordzeile ? 0 : chordH) + lyricH; // eine „musikalische" Zeile
   const emptyGap = lyricH * 0.5;
   const sectionGap = lyricH * 0.8;
   // Labels deutlicher: fett, etwas größer als der Text, mit klarem Abstand darüber.
@@ -500,7 +511,7 @@ export function generateChordPdf(
     const cells = row.slice(s);
     let cx = x;
     const yChord = y + chordPt * PT_TO_MM;
-    const yLyric = y + (lyricsOnly ? 0 : chordH) + fontPt * PT_TO_MM;
+    const yLyric = y + (ohneAkkordzeile ? 0 : chordH) + fontPt * PT_TO_MM;
     // Ein Akkord, der breiter ist als seine Silbe, darf über die folgenden akkordlosen Wörter
     // ragen (wie in Lead-Sheets üblich). Extra-Platz wird nur erzwungen, wenn direkt danach
     // wieder ein Akkord käme – sonst entstünde eine unnötige Lücke. `chordDebt` = Restbreite,

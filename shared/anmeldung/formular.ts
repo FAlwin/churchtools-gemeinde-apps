@@ -511,6 +511,28 @@ export function ctAblage(x: Feld): CtAblage {
 }
 
 /**
+ * Wie lang der Name einer Spalte in ChurchTools sein darf – **2 bis 100 Zeichen** (gemessen 09.12.2026 in der
+ * Test-Instanz: ein `PATCH` mit 117 Zeichen antwortet 400 „Die Länge der Eingabe muss zwischen 2 und 100 sein.“).
+ */
+export const CT_FELDNAME_MAX = 100;
+
+/** Einen Text auf höchstens `max` Zeichen kürzen – gekürzt endet er auf „…“. */
+export function kuerzeAuf(text: string, max: number): string {
+  const t = text.trim();
+  return t.length <= max ? t : `${t.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+}
+
+/**
+ * **Der Name einer weiteren Spalte** („Frage (Sonstiges)“, „Frage (Daten)“): Gekürzt wird nur die Frage, der Zusatz
+ * bleibt stehen – sonst hieße die Spalte bei einer langen Frage wie die Frage selbst und bekäme in `ctFeldName` bloß
+ * „(2)“; in der Liste wäre nicht mehr zu erkennen, was darin steht (Abnahme AC 2027, 09.12.2026).
+ */
+export function zusatzName(frage: string, zusatz: string): string {
+  const ende = ` (${zusatz})`;
+  return kuerzeAuf(frage, CT_FELDNAME_MAX - ende.length) + ende;
+}
+
+/**
  * **Weitere Spalten eines Felds** – die Striche der Unterschrift (Alwin, 15.10.2026: „zwei Spalten“): In der ersten
  * steht lesbar, wer wann unterschrieben hat, in dieser die Striche (höchstens 4.000 Zeichen, gemessen). Und der Text
  * der freien Antwort (F3): „Frage (Beschriftung)“ – die Auswahl in ChurchTools kennt nur feste Antworten.
@@ -520,12 +542,22 @@ export function ctZusatzSpalten(
   x: Feld,
 ): { schluessel: string; name: string; fieldTypeCode: 'textarea' | 'text' | 'number' }[] {
   if (x.typ === 'unterschrift')
-    return [{ schluessel: `${x.id}.daten`, name: `${x.frage} (Daten)`, fieldTypeCode: 'textarea' }];
+    return [
+      {
+        schluessel: `${x.id}.daten`,
+        name: zusatzName(x.frage, 'Daten'),
+        fieldTypeCode: 'textarea',
+      },
+    ];
   // F6 (E1): die Zeilen in fester Form – und mit „Summe zeigen“ ein Zahl-Feld, in ChurchTools sortier- und filterbar.
   if (x.typ === 'liste') {
     const summe = listeSummenName(x);
     return [
-      { schluessel: `${x.id}.daten`, name: `${x.frage} (Daten)`, fieldTypeCode: 'textarea' },
+      {
+        schluessel: `${x.id}.daten`,
+        name: zusatzName(x.frage, 'Daten'),
+        fieldTypeCode: 'textarea',
+      },
       ...(summe
         ? [{ schluessel: `${x.id}.summe`, name: summe, fieldTypeCode: 'number' as const }]
         : []),
@@ -535,7 +567,7 @@ export function ctZusatzSpalten(
     return [
       {
         schluessel: freiSchluessel(x.id),
-        name: `${x.frage} (${freiName(x)})`,
+        name: zusatzName(x.frage, freiName(x)!),
         fieldTypeCode: 'text',
       },
     ];

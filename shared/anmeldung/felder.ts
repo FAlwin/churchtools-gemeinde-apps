@@ -5,7 +5,7 @@
  * **neuen** Nummern (gemessen A0 #5) –, die Beschreibung mit den alten Nummern kommt aber unverändert mit.
  * Deshalb wird nach dem Kopieren über den Namen neu zugeordnet.
  */
-import { SYSTEMFELDER, ctAblage, type Feld } from './formular';
+import { CT_FELDNAME_MAX, SYSTEMFELDER, ctAblage, kuerzeAuf, type Feld } from './formular';
 import type { Bereich } from './baukasten';
 
 /** Der Rumpf für `POST /groups/{id}/memberfields/group` (Pflichtangaben gemessen 12.10.2026). */
@@ -77,12 +77,6 @@ export interface CtFeldDefinition {
 }
 
 /**
- * Wie lang der Name einer Spalte in ChurchTools sein darf – **2 bis 100 Zeichen** (gemessen 09.12.2026 in der
- * Test-Instanz: ein `PATCH` mit 117 Zeichen antwortet 400 „Die Länge der Eingabe muss zwischen 2 und 100 sein.“).
- */
-export const CT_FELDNAME_MAX = 100;
-
-/**
  * Der Name der Spalte in ChurchTools – die Frage, gekürzt und **eindeutig** in der Gruppe: Die Kopie („wie
  * frühere“) ordnet die Felder über den Namen neu zu (`felderNeuZuordnen`), zwei gleiche Namen wären dort nicht
  * auseinanderzuhalten. Belegte Namen (auch die Systemfelder) bekommen „(2)“, „(3)“ …
@@ -95,10 +89,7 @@ export function ctFeldName(frage: string, belegt: Iterable<string>): string {
   const vergeben = new Set([...belegt].map((n) => n.trim().toLowerCase()));
   const text = frage.trim();
   const basis = text.length >= 2 ? text : `Frage ${text}`.trim();
-  const kuerzen = (zusatz: string) => {
-    const platz = CT_FELDNAME_MAX - zusatz.length;
-    return (basis.length <= platz ? basis : `${basis.slice(0, platz - 1).trimEnd()}…`) + zusatz;
-  };
+  const kuerzen = (zusatz: string) => kuerzeAuf(basis, CT_FELDNAME_MAX - zusatz.length) + zusatz;
   const erster = kuerzen('');
   if (!vergeben.has(erster.toLowerCase())) return erster;
   for (let i = 2; ; i++) {

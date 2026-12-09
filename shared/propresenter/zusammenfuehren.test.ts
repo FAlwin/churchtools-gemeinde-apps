@@ -146,6 +146,37 @@ describe('zusammenfuehren', () => {
     expect(pp.merk.find((m) => pp.finde('Trailer').id.uuid === m.uuid)?.key).toBeNull();
   });
 
+  it('Regression §11 (Prototyp `pruefen.mjs`): fremder UND vorbereiteter Eintrag überstehen zwei Runden mit neuen Punkten', () => {
+    const pp = new PpNachbau();
+    const [a, b, c] = [punkt({ title: 'A' }), punkt({ title: 'B' }), punkt({ title: 'C' })];
+    aktualisiere(pp, [a, b, c]);
+    // Der Operator fügt hinter B einen eigenen Eintrag ein und bereitet C vor (Platzhalter → Präsentation, UUID bleibt).
+    const ansage: PpEintrag = {
+      id: { uuid: 'FREMD', name: 'Ansage', index: 0 },
+      type: 'presentation',
+      is_hidden: false,
+      is_pco: false,
+    };
+    pp.playlist.splice(3, 0, ansage);
+    pp.lege('C', vorbereitetesLied('C (vorbereitet)'));
+    const d = punkt({ title: 'D' });
+    aktualisiere(pp, [a, b, c, d]);
+    expect(pp.namen(), 'Runde 1').toEqual(['Beginn', 'A', 'B', 'Ansage', 'C (vorbereitet)', 'D']);
+    // Runde 2: Der fremde Eintrag hat jetzt eine neue UUID und steht mit `key: null` in der Merkliste.
+    const e = punkt({ title: 'E' });
+    aktualisiere(pp, [a, b, c, d, e]);
+    expect(pp.namen(), 'Runde 2: fremder Eintrag muss bleiben').toEqual([
+      'Beginn',
+      'A',
+      'B',
+      'Ansage',
+      'C (vorbereitet)',
+      'D',
+      'E',
+    ]);
+    expect(zusammenfuehren(pp.playlist, pp.merk, soll([a, b, c, d, e])).aenderungen).toEqual([]);
+  });
+
   it('fremder Eintrag hinter einem gelöschten Punkt rutscht zu dessen Vorgänger', () => {
     const pp = new PpNachbau();
     const a = ablauf();

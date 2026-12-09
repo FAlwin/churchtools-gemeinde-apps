@@ -60,7 +60,7 @@ export const NACHWEIS_LEITER_RECHTE: readonly SollRecht[] = [
 
 /**
  * Das **Modulrecht „‚Anmeldungen‘ sehen“** (Alwin, 20.11.2026): Ohne es kommt eine Vertrauensperson ohne Admin gar nicht in
- * die Erweiterung. Es hängt – wie die fünf oben – an der Leiter-Rolle, **nicht** an den Teilnehmern. Die `authId` steht
+ * die Erweiterung. Es hängt – wie die Rechte oben – an der Leiter-Rolle, **nicht** an den Teilnehmern. Die `authId` steht
  * nicht fest (je Instanz anders): Sie wird per Schlüssel aus `/permissions/definitions` gelesen (`modulRechtHolen`).
  */
 export const NACHWEIS_MODULRECHT = {

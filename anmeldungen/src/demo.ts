@@ -3,7 +3,7 @@
  * nach – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
  * zu sehen und zu bedienen ist. Seit A3 merkt sich die Demo auch, was geschrieben wird (Anlegen,
  * Einrichten, Termine), bis die Seite neu geladen wird. `?demo=leer` zeigt „keine Gruppen",
- * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise` zeigt sie. Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Wird nie mitgebaut (siehe `main.tsx`).
+ * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise` zeigt sie. Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Wird nie mitgebaut (siehe `main.tsx`).
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
@@ -111,6 +111,15 @@ const DEMO_SPALTEN = {
   technik: 82,
   'technik.daten': 83,
   'technik.summe': 84,
+  // R1 (09.12.2026): Telefon, Bemerkungen und Allergien aus dem Grundformular – ohne ihre Spalten scheiterte „Von Hand“
+  // mit „das Feld ‚Telefon‘ fehlt im Anmeldeformular“.
+  tel: 85,
+  note: 86,
+  allergy: 87,
+  // Systemfelder für Preis und Extras – ohne sie scheiterte „Von Hand“ danach am „Betrag“.
+  betrag: 88,
+  aufschluesselung: 89,
+  extras: 90,
 };
 
 /**
@@ -269,6 +278,12 @@ const DEMO_FELDER = [
   { id: 82, name: 'Was bringst du mit?' },
   { id: 83, name: 'Was bringst du mit? (Daten)' },
   { id: 84, name: 'Technik – Summe Wert gesamt', fieldTypeCode: 'number' },
+  { id: 85, name: 'Telefon' },
+  { id: 86, name: 'Bemerkungen' },
+  { id: 87, name: 'Allergien oder Unverträglichkeiten' },
+  { id: 88, name: 'Betrag' },
+  { id: 89, name: 'Aufschlüsselung' },
+  { id: 90, name: 'Extras' },
 ];
 /** Ein Tag (`YYYY-MM-DD`) relativ zu heute, optional Jahre davor/danach – für die Nachweise (N2a). */
 function isoTag(abHeute: number, jahre = 0): string {
@@ -670,6 +685,9 @@ function demoGruppen(): Map<number, G> {
           allowWaitinglist: true,
           signUpOpeningDate: utc(tag(-27)),
           signUpClosingDate: utc(tag(29)),
+          // R1: Vorgaben fürs Anlegen neuer Personen (wie beim Freigeben gesetzt) – sonst bricht „Von Hand“ mit „neue
+          // Person“ ab.
+          newMember: { statusId: 2, campusId: 0, departmentId: 1 },
         },
       ),
     ],
@@ -702,9 +720,11 @@ const mitglieder = (aktiv: (string | null)[], wartend = 0) => ({
   meta: { pagination: { lastPage: 1 } },
 });
 
+// R1: Die Anmeldungen der Lobpreisfreizeit ändert die Demo („Von Hand“), bis neu geladen wird.
+const freizeitMitglieder = familie(tag(-5).slice(0, 10));
 const MITGLIEDER: Record<number, unknown> = {
   40: mitglieder([null, null, null, null, null], 2),
-  46: familie(tag(-5).slice(0, 10)),
+  46: freizeitMitglieder,
   52: mitglieder(['0', '0']),
 };
 
@@ -964,8 +984,9 @@ export function demoStarten(fall: string): void {
     if (pfad === '/group/roles') {
       return antwort({
         data: [
-          { id: 16, name: 'Leiter', isLeader: true },
-          { id: 15, name: 'Mitarbeiter', isLeader: false },
+          // R1: Rollen der Gruppenart 5 (Veranstaltungen) – ohne `groupTypeId` fand „Von Hand“ keine Teilnehmer-Rolle.
+          { id: 16, name: 'Leiter', groupTypeId: 5, isLeader: true },
+          { id: 15, name: 'Mitarbeiter', groupTypeId: 5, isLeader: false, isDefault: true },
           // Gruppenart „Nachweis“ (N1b): Teilnehmer und Leiter, wie ChurchTools sie beim Anlegen der Art erzeugt.
           { id: TEILNEHMER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: false, isDefault: true },
           { id: LEITER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: true },
@@ -1212,6 +1233,46 @@ export function demoStarten(fall: string): void {
         return antwort({}, 204);
       }
     }
+    // R1: „Von Hand“ in der Lobpreisfreizeit – Eintragen, Nachlesen und Zurücknehmen wie bei ChurchTools (`PUT` mit
+    // `only_add`, `GET`, `DELETE` je Person). Die Liste (`/groups/46/members`) ist dieselbe wie die Anmeldeliste.
+    r = /^\/groups\/46\/members\/(\d+)$/.exec(pfad);
+    if (r) {
+      const personId = Number(r[1]);
+      const liste = freizeitMitglieder.data;
+      const da = liste.find((x) => x.personId === personId);
+      if (m === 'PUT') {
+        // Wie ChurchTools (M11): 403 mit `messageKey`, nichts wird überschrieben.
+        if (da)
+          return antwort(
+            {
+              message: 'Die Person ist bereits in der Gruppe',
+              messageKey: 'member.add.already-in-group',
+            },
+            403,
+          );
+        const p = personName(personId);
+        if (!p) return antwort({}, 404);
+        const felder = (body.fields ?? {}) as Record<string, unknown>;
+        liste.push({
+          personId,
+          person: { domainAttributes: { firstName: p.firstName, lastName: p.lastName } },
+          groupTypeRoleId: Number(body.groupTypeRoleId),
+          groupMemberStatus:
+            typeof body.groupMemberStatus === 'string' ? body.groupMemberStatus : 'active',
+          waitinglistPosition:
+            typeof body.waitinglistPosition === 'number' ? body.waitinglistPosition : null,
+          memberStartDate: new Date().toISOString().slice(0, 10),
+          fields: Object.entries(felder).map(([f, value]) => ({ id: Number(f), value })),
+        });
+        return antwort({ data: {} });
+      }
+      if (!da) return antwort({}, 404);
+      if (m === 'GET') return antwort({ data: da });
+      if (m === 'DELETE') {
+        liste.splice(liste.indexOf(da), 1);
+        return antwort({}, 204);
+      }
+    }
     r = /^\/groups\/(\d+)\/members$/.exec(pfad);
     if (r && gruppen.get(Number(r[1]))?.typ === NACHWEIS_TYP)
       return antwort({
@@ -1364,6 +1425,37 @@ export function demoStarten(fall: string): void {
           )
           .map((p) => ({ domainType: 'person', domainIdentifier: String(p.id) })),
       });
+    }
+    // R1: Neue Person anlegen (Von Hand, „Nicht dabei“) – gleicher Name → 400 mit `args.duplicatePersonId`, `force=true`
+    // legt trotzdem an (gemessen 19.10.2026, siehe `vonHand.ts`). Die Person bleibt bis zum Neuladen in Suche und Listen.
+    if (pfad === '/persons' && m === 'POST') {
+      const vor = (typeof body.firstName === 'string' ? body.firstName : '').trim();
+      const nach = (typeof body.lastName === 'string' ? body.lastName : '').trim();
+      const doppelt = [...DEMO_PERSONEN, ...NACHWEIS_PERSONEN, ...FREIZEIT_PERSONEN].find(
+        (p) =>
+          p.firstName.toLowerCase() === vor.toLowerCase() &&
+          p.lastName.toLowerCase() === nach.toLowerCase(),
+      );
+      if (doppelt && url.searchParams.get('force') !== 'true')
+        return antwort(
+          {
+            message: 'Es gibt schon eine Person mit diesem Namen.',
+            args: { duplicatePersonId: doppelt.id },
+          },
+          400,
+        );
+      const id = Math.max(...DEMO_PERSONEN.map((p) => p.id), 950) + 1;
+      DEMO_PERSONEN.push({
+        id,
+        firstName: vor,
+        lastName: nach,
+        email: typeof body.email === 'string' ? body.email : null,
+        birthday: typeof body.birthday === 'string' ? body.birthday : '',
+        street: '',
+        zip: '',
+        city: '',
+      });
+      return antwort({ data: { id } }, 201);
     }
     if (pfad === '/persons' && m === 'GET' && url.searchParams.has('ids[]')) {
       const ids = url.searchParams.getAll('ids[]').map(Number);

@@ -14,12 +14,13 @@ export const absageText = (b: Absage) =>
 
 /**
  * **Der Hinweis nach dem Anmelden** – im Fenster der Anmeldung, nicht in der Zeile mit „Rückgängig“ (der lange Satz
- * drückte dort die Knöpfe zusammen, 22.10.2026). F4c: Kam die Adresse nicht ins Profil, steht die Anmeldung trotzdem.
+ * drückte dort die Knöpfe zusammen, 22.10.2026). F4c/E77: Kam die Adresse (oder die Anrede) nicht ins Profil, steht die Anmeldung trotzdem.
  */
 export function fertigHinweis(
   name: string,
   neu: boolean,
   adresseFehlt: boolean,
+  anredeFehlt = false,
 ): { hinweis?: string } {
   const teile = [
     neu
@@ -27,6 +28,9 @@ export function fertigHinweis(
       : '',
     adresseFehlt
       ? `Die Adresse ließ sich nicht in ChurchTools speichern – bitte dort bei ${name} von Hand eintragen.`
+      : '',
+    anredeFehlt
+      ? `Die Anrede ließ sich nicht in ChurchTools speichern – bitte dort bei ${name} von Hand eintragen.`
       : '',
   ].filter(Boolean);
   return teile.length ? { hinweis: teile.join(' ') } : {};

@@ -886,8 +886,8 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     expect(kopf.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('button', { name: 'Kurzer Text' })).toBeNull();
     expect(screen.getByRole('button', { name: /Empfohlen/ }).textContent).toMatch(
-      // Kinder-Vorlage: seit A6-2b mit Erziehungsberechtigten und Unterschrift.
-      /7 von 10 im Formular/,
+      // Kinder-Vorlage: seit A6-2b mit Erziehungsberechtigten und Unterschrift; alle Kacheln aus `EMPFOHLEN` (E77: Anrede).
+      new RegExp(`7 von ${EMPFOHLEN.length} im Formular`),
     );
     const telefon = screen.getByRole('button', { name: 'Telefon' });
     expect(telefon.querySelector('[class*="haken"]')).toBeTruthy();

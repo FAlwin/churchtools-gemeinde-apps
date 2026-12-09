@@ -81,8 +81,9 @@ export function ZurueckFenster({
           felder: plan.felder,
           nrFeld: e.ctFelder.nr,
           platz,
-          // Zurückholen ändert das Profil nicht – die Adresse steht dort schon (F4c).
+          // Zurückholen ändert das Profil nicht – Adresse und Anrede stehen dort schon (F4c, E77).
           adresse: null,
+          anrede: null,
         },
         heute,
       );

@@ -756,6 +756,7 @@ describe('Anmeldung von Hand (A7-4a)', () => {
       warteplatz: null,
       rueckgaengig: zurueck,
       adresseFehlt: false,
+      anredeFehlt: false,
     });
     const z = zeigen(fertig());
     fireEvent.click(screen.getByRole('button', { name: 'Von Hand' }));
@@ -838,6 +839,7 @@ describe('Anmeldung von Hand (A7-4a)', () => {
       warteplatz: 2,
       rueckgaengig: vi.fn(),
       adresseFehlt: false,
+      anredeFehlt: false,
     });
     zeigen(fertig());
     fireEvent.click(screen.getByRole('button', { name: 'Von Hand' }));
@@ -890,6 +892,7 @@ describe('Person dazu (A7-4b)', () => {
       warteplatz: null,
       rueckgaengig: vi.fn(),
       adresseFehlt: false,
+      anredeFehlt: false,
     });
     const z = zeigen(fertig());
     fireEvent.click(screen.getByRole('button', { name: /Maria Beispiel/ }));
@@ -965,6 +968,7 @@ describe('Zurückholen (A7-4c)', () => {
       warteplatz: null,
       rueckgaengig: vi.fn(),
       adresseFehlt: false,
+      anredeFehlt: false,
     });
   });
   afterEach(() => {
@@ -2082,6 +2086,7 @@ describe('Von Hand in Schritten (F2d)', () => {
       warteplatz: null,
       rueckgaengig: vi.fn(),
       adresseFehlt: false,
+      anredeFehlt: false,
     });
   });
   afterEach(() => {
@@ -2272,6 +2277,7 @@ describe('Von Hand: freie Antwort (F3b)', () => {
       warteplatz: null,
       rueckgaengig: vi.fn(),
       adresseFehlt: false,
+      anredeFehlt: false,
     });
   });
   afterEach(() => {
@@ -2377,6 +2383,7 @@ describe('Adresse von Hand (F4c, Entwurf f4c-von-hand-v1)', () => {
       warteplatz: null,
       rueckgaengig: vi.fn(),
       adresseFehlt: false,
+      anredeFehlt: false,
     });
   });
   afterEach(() => {
@@ -2518,5 +2525,131 @@ describe('Adresse von Hand (F4c, Entwurf f4c-von-hand-v1)', () => {
     expect(fertigHinweis('Paul Probe', true, true).hinweis).toMatch(
       /^Paul Probe wurde in ChurchTools neu angelegt\..* Die Adresse ließ sich nicht/,
     );
+  });
+});
+
+describe('Anrede (E77): im Fenster einer Anmeldung und von Hand', () => {
+  const mitBaustein = () => {
+    const x = e();
+    x.formular.person.splice(1, 0, { ...EMPFOHLEN.find((y) => y.id === 'anrede')!.feld });
+    return x;
+  };
+
+  it('im Fenster: je Person „Frau“/„Herr“ aus dem Profil – ohne Angabe keine Zeile', () => {
+    const stand = mitgliederstandAus(
+      mitglieder('AAAAAA', [true, false], 10),
+      [dazu(10, '2026-10-17')],
+      FELDER,
+      new Set([35]),
+      new Map([
+        [10, { ...PERSONEN.get(10)!, sexId: 1 }],
+        [11, { ...PERSONEN.get(11)!, sexId: 3 }],
+      ]),
+    );
+    zeigen(
+      { art: 'fertig', stand: { ...stand, verlaufGekuerzt: false } },
+      10,
+      false,
+      true,
+      false,
+      false,
+      mitBaustein(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Maria Beispiel/ }));
+    const fenster = within(screen.getByRole('dialog'));
+    expect(fenster.getAllByText('Anrede')).toHaveLength(1);
+    expect(fenster.getByText('Herr')).toBeTruthy();
+  });
+
+  describe('von Hand', () => {
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = () => Promise.resolve() as unknown as void;
+      mm.gruppenfelderLaden.mockResolvedValue(FELDER);
+      hm.meinName.mockResolvedValue('Alwin Friesen');
+      hm.vonHandAnmelden.mockResolvedValue({
+        personId: 50,
+        warteplatz: null,
+        rueckgaengig: vi.fn(),
+        adresseFehlt: false,
+        anredeFehlt: false,
+      });
+    });
+    afterEach(() => {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+    const einst = () => {
+      const x = mitBaustein();
+      const frei = (f: Feld): Feld =>
+        f.art === 'fest' || f.zustand !== 'pflicht' ? f : { ...f, zustand: 'freiwillig' };
+      x.formular.anmeldung = x.formular.anmeldung.map(frei);
+      x.formular.person = x.formular.person.map(frei);
+      return x;
+    };
+    const radio = (name: string) => screen.getByRole('radio', { name });
+    async function paulNehmen(sexId?: number) {
+      pm.personenSuchen.mockResolvedValue([
+        {
+          personId: 50,
+          vor: 'Paul',
+          nach: 'Probe',
+          geburtstag: '2016-04-03',
+          email: null,
+          adresse: null,
+          ...(sexId === undefined ? {} : { sexId }),
+        },
+      ]);
+      zeigen(fertig(), 10, false, true, false, false, einst());
+      fireEvent.click(screen.getByRole('button', { name: 'Von Hand' }));
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Name' }), {
+        target: { value: 'Probe' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Suchen' }));
+      fireEvent.click(await screen.findByRole('button', { name: /Paul Probe/ }));
+      fireEvent.change(document.getElementById('af-anmeldung.name-vor')!, {
+        target: { value: 'Petra' },
+      });
+      fireEvent.change(document.getElementById('af-anmeldung.name-nach')!, {
+        target: { value: 'Probe' },
+      });
+    }
+    const anmelden = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      await waitFor(() => expect(hm.vonHandAnmelden).toHaveBeenCalled());
+      return hm.vonHandAnmelden.mock.calls[0][1].anrede;
+    };
+
+    it('steht schon eine im Profil: vorbelegt und gesperrt – nichts zu schreiben', async () => {
+      await paulNehmen(1);
+      expect(radio('Herr').checked).toBe(true);
+      expect(radio('Herr').disabled).toBe(true);
+      expect(radio('Frau').disabled).toBe(true);
+      expect(await anmelden()).toBeNull();
+    });
+
+    it('„divers“ im Profil: nichts vorbelegt, aber gesperrt – wird nie überschrieben', async () => {
+      await paulNehmen(3);
+      expect(radio('Frau').checked).toBe(false);
+      expect(radio('Frau').disabled).toBe(true);
+      expect(await anmelden()).toBeNull();
+    });
+
+    it('ohne Anrede im Profil: was gewählt wird, kommt ins Profil (Frau → 2)', async () => {
+      await paulNehmen(0);
+      expect(radio('Frau').disabled).toBe(false);
+      fireEvent.click(radio('Frau'));
+      expect(await anmelden()).toBe('2');
+    });
+
+    it('ohne Anrede im Profil und nichts gewählt: nichts zu schreiben', async () => {
+      await paulNehmen();
+      expect(await anmelden()).toBeNull();
+    });
+  });
+
+  it('kam die Anrede nicht an, sagt der Hinweis es', () => {
+    expect(fertigHinweis('Paul Probe', false, false, true).hinweis).toBe(
+      'Die Anrede ließ sich nicht in ChurchTools speichern – bitte dort bei Paul Probe von Hand eintragen.',
+    );
+    expect(fertigHinweis('Paul Probe', false, false)).toEqual({});
   });
 });

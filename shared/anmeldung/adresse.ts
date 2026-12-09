@@ -7,7 +7,7 @@
  * `zip`, `city`), ins Anmeldeformular genommen über `PUT /groups/{id}/memberfields/person/{Feldnummer}`. Eine neue
  * Person hat sie sofort; bei einer bekannten schreibt ChurchTools sie mit dem Klick in der Bestätigungsmail in die
  * Person – vorhandene Werte werden **überschrieben**. Entschieden (Alwin): so lassen, mit festem Hinweis
- * (`ADRESSE_HINWEIS`); leere Teile werden nie geschickt (`adresseWerte`), damit nichts gelöscht wird.
+ * (`PROFIL_HINWEIS`); leere Teile werden nie geschickt (`adresseWerte`), damit nichts gelöscht wird.
  */
 import type { Antwort, Antworten, Feld, Formular } from './formular';
 
@@ -32,8 +32,11 @@ export const ADRESSE_TEILE: readonly {
   { teil: 'ort', name: 'Ort', ct: 'city', max: 40 },
 ];
 
-/** Der feste Hinweis unter dem Baustein – bekannte Personen bekommen ihre Adresse überschrieben (M1). */
-export const ADRESSE_HINWEIS = 'Wird im Profil in ChurchTools gespeichert.';
+/**
+ * Der feste Hinweis unter den Bausteinen, die ins Profil schreiben (Adresse, Anrede) – bekannte Personen bekommen das
+ * Vorhandene überschrieben (M1).
+ */
+export const PROFIL_HINWEIS = 'Wird im Profil in ChurchTools gespeichert.';
 
 /** Die Antwort als Adresse – fehlende oder falsche Teile sind leer. */
 export function adresseAus(w: Antwort): AdresseAntwort {

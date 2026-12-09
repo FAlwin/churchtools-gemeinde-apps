@@ -85,6 +85,8 @@ export interface PersonDaten {
   geburtstag: string | null;
   /** Straße, PLZ, Ort aus dem Profil (F4b) – `null`, wenn leer oder nicht zu sehen. */
   adresse: AdresseAntwort | null;
+  /** `sexId` aus dem Profil (E77) – fehlt, wenn nicht zu sehen. Lesbar über `anredeVonPerson`. */
+  sexId?: number | null;
 }
 
 /** Werte der Gruppenfelder je Feldnummer – lesbar (Auswahl als Text), leere weggelassen. */
@@ -107,6 +109,8 @@ export interface ListenMitglied {
   geburtstag: string | null;
   /** Aus dem Profil (F4b), nicht aus der Anmeldung – der aktuelle Stand. */
   adresse: AdresseAntwort | null;
+  /** Anrede aus dem Profil (E77) – wie die Adresse. */
+  sexId?: number | null;
   werte: Werte;
 }
 
@@ -246,6 +250,7 @@ export function mitgliederstandAus(
       ...(ohneEmail(p) ? { ohneEmail: true as const } : {}),
       geburtstag: p?.geburtstag ?? null,
       adresse: p?.adresse ?? null,
+      ...(p?.sexId != null ? { sexId: p.sexId } : {}),
       werte,
     });
   }
@@ -294,6 +299,8 @@ export interface ListenPerson {
   ohneEmail?: true;
   /** Straße, PLZ, Ort aus dem Profil (F4b). */
   adresse: AdresseAntwort | null;
+  /** Anrede aus dem Profil (E77). */
+  sexId?: number | null;
   werte: Werte;
 }
 
@@ -413,6 +420,7 @@ export function anmeldungenAus(
       email: m.email,
       ...(m.ohneEmail ? { ohneEmail: true as const } : {}),
       adresse: m.adresse,
+      ...(m.sexId != null ? { sexId: m.sexId } : {}),
       werte: m.werte,
     }));
     const kontakt = e.ctFelder.kontakt === undefined ? undefined : w[e.ctFelder.kontakt];

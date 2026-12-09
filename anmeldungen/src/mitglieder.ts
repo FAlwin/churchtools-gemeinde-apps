@@ -50,6 +50,7 @@ async function personenLaden(ids: number[]): Promise<Map<number, PersonDaten>> {
       email: p.email || null,
       geburtstag: p.birthday || null,
       adresse: adresseVonPerson(p),
+      ...(p.sexId != null ? { sexId: p.sexId } : {}),
     });
   return m;
 }

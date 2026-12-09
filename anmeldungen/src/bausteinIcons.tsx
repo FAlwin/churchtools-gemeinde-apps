@@ -4,6 +4,8 @@
  */
 const PFADE = {
   geburt: 'M4 20h16M6 20v-6h12v6M9 14v-3m6 3v-3m-3 3v-4',
+  // E77 „Anrede“: eine Person.
+  anrede: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1',
   telefon:
     'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
   anschrift:

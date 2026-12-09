@@ -23,7 +23,7 @@ import {
   type Strich,
 } from '@shared/anmeldung/unterschrift';
 import {
-  ADRESSE_HINWEIS,
+  PROFIL_HINWEIS,
   ADRESSE_TEILE,
   adresseAus,
   type AdressTeil,
@@ -246,7 +246,7 @@ export function AdresseEingabe({ feld: f, wert, onWert, pfad, fehler, gesperrt, 
         {eingabe('plz')}
         {eingabe('ort')}
       </div>
-      <span className={s.help}>{ADRESSE_HINWEIS}</span>
+      <span className={s.help}>{PROFIL_HINWEIS}</span>
     </div>
   );
 }

@@ -46,6 +46,7 @@ import { freiName } from '@shared/anmeldung/freieAntwort';
 import { mitNachweisenUmbenannt } from '@shared/anmeldung/nachweisBedarf';
 import { istLeer, rohWert } from '@shared/anmeldung/feldwert';
 import { ADRESSE_TEILE } from '@shared/anmeldung/adresse';
+import { ANREDE_CT } from '@shared/anmeldung/anrede';
 import { NichtUebernommen, aendereEinstellungen, einstellungenVon } from './einrichten';
 
 export type { Bereich };
@@ -243,9 +244,9 @@ export async function feldSpeichern(
     await spalteSpeichern(id, bisher, definition, bisher.name);
   }
 
-  // F4: Die Adresse liegt an der Person – ihre drei Personenfelder kommen ins Anmeldeformular (oder heraus).
-  if (ablage.ort === 'person' && ablage.feld === 'adresse')
-    await adresseImFormular(id, feld.zustand !== 'aus');
+  // F4/E77: Adresse und Anrede liegen an der Person – ihre Personenfelder kommen ins Anmeldeformular (oder heraus).
+  if (ablage.ort === 'person' && (ablage.feld === 'adresse' || ablage.feld === 'anrede'))
+    await profilfelderImFormular(id, ablage.feld, feld.zustand !== 'aus');
 
   const gespeichert: Feld = { ...feld, verborgen };
   if (!gespeichert.verborgen) delete gespeichert.verborgen;
@@ -261,7 +262,7 @@ export async function feldSpeichern(
   }));
 }
 
-/** Welche Personenfelder im Anmeldeformular stehen – ihre Schlüssel (`street`, `zip` …). */
+/** Welche Personenfelder im Anmeldeformular stehen – ihre Schlüssel (`street`, `zip`, `sexId` …). */
 async function personenfelderImFormular(id: number): Promise<Set<string>> {
   const roh = await ctDaten<{ type?: string; field?: { dbField?: { key?: string } } }[]>(
     `/groups/${id}/memberfields`,
@@ -271,21 +272,43 @@ async function personenfelderImFormular(id: number): Promise<Set<string>> {
   );
 }
 
+export type ProfilBaustein = 'adresse' | 'anrede';
+/** Die eingebauten Nummern von Straße, PLZ, Ort – die Schlüssel selbst stehen in `adresse.ts`. */
+const ADRESSE_EINGEBAUT = { street: 4, zip: 6, city: 7 } as const;
 /**
- * Die Nummern der Personenfelder Straße, PLZ, Ort (`/fields`). Darf man die Liste nicht lesen (403), gelten die
- * Nummern der eingebauten Felder (gemessen auf der Test-Instanz: 4, 6, 7) – ob sie stimmen, zeigt das Nachlesen.
+ * **Die Bausteine, die in Personenfelder schreiben** (F4 Adresse, E77 Anrede) – je Baustein die Schlüssel in `/fields`
+ * mit der Nummer des eingebauten Felds (gemessen auf der Test-Instanz: Straße 4, PLZ 6, Ort 7 – F0/M1; Anrede 9 – M18)
+ * und wie er in Fehlermeldungen heißt. Die EINE Stelle für beide.
  */
-async function adressNummern(): Promise<Map<string, number>> {
-  const eingebaut = new Map([
-    ['street', 4],
-    ['zip', 6],
-    ['city', 7],
-  ]);
+const PROFILFELDER: Record<
+  ProfilBaustein,
+  { felder: { key: string; eingebaut: number }[]; name: string; entfernen: string }
+> = {
+  adresse: {
+    felder: ADRESSE_TEILE.map((t) => ({ key: t.ct, eingebaut: ADRESSE_EINGEBAUT[t.ct] })),
+    name: 'die Adresse',
+    entfernen: 'das Entfernen der Adresse',
+  },
+  anrede: {
+    felder: [{ key: ANREDE_CT, eingebaut: 9 }],
+    name: 'die Anrede',
+    entfernen: 'das Entfernen der Anrede',
+  },
+};
+
+/**
+ * Die Nummern der Personenfelder eines Bausteins (`/fields`). Darf man die Liste nicht lesen (403) oder fehlt dort ein
+ * Schlüssel des Bausteins, gelten seine eingebauten Nummern – je Baustein, damit eine Liste ohne `sexId` nicht auch die
+ * Adresse umstellt. Ob sie stimmen, zeigt das Nachlesen.
+ */
+async function profilNummern(baustein: ProfilBaustein): Promise<Map<string, number>> {
+  const felder = PROFILFELDER[baustein].felder;
+  const eingebaut = new Map<string, number>(felder.map((f) => [f.key, f.eingebaut]));
   try {
     const roh = await ctDaten<{ id?: number; key?: string }[]>('/fields');
     const m = new Map<string, number>();
     for (const f of roh) if (f.key && typeof f.id === 'number') m.set(f.key, f.id);
-    return ADRESSE_TEILE.every((t) => m.has(t.ct)) ? m : eingebaut;
+    return felder.every((f) => m.has(f.key)) ? m : eingebaut;
   } catch (x) {
     if (x instanceof ApiError && x.status === 403) return eingebaut;
     throw x;
@@ -293,17 +316,22 @@ async function adressNummern(): Promise<Map<string, number>> {
 }
 
 /**
- * **Straße, PLZ und Ort ins Anmeldeformular nehmen – oder heraus** (F4, gemessen F0/M1). Nie Pflicht in ChurchTools:
- * Die Pflicht prüft unser Formular, und bei „einmal je Anmeldung“ trägt jede Person dieselbe Adresse. Nachgelesen –
- * ein 200 allein beweist nichts.
+ * **Die Personenfelder eines Bausteins ins Anmeldeformular nehmen – oder heraus** (F4 Adresse, gemessen F0/M1; E77
+ * Anrede, gemessen M18). Nie Pflicht in ChurchTools: Die Pflicht prüft unser Formular, und bei „einmal je Anmeldung“
+ * trägt jede Person dieselbe Adresse. Nachgelesen – ein 200 allein beweist nichts.
  */
-export async function adresseImFormular(id: number, an: boolean): Promise<void> {
+export async function profilfelderImFormular(
+  id: number,
+  baustein: ProfilBaustein,
+  an: boolean,
+): Promise<void> {
+  const { felder, name, entfernen } = PROFILFELDER[baustein];
   const da = await personenfelderImFormular(id);
-  const aendern = ADRESSE_TEILE.filter((t) => da.has(t.ct) !== an);
+  const aendern = felder.filter((t) => da.has(t.key) !== an);
   if (!aendern.length) return;
-  const nummern = await adressNummern();
+  const nummern = await profilNummern(baustein);
   for (const [i, t] of aendern.entries()) {
-    const pfad = `/groups/${id}/memberfields/person/${nummern.get(t.ct)}`;
+    const pfad = `/groups/${id}/memberfields/person/${nummern.get(t.key)}`;
     await ctAnfrage(
       pfad,
       an
@@ -312,8 +340,8 @@ export async function adresseImFormular(id: number, an: boolean): Promise<void> 
     );
   }
   const nachher = await personenfelderImFormular(id);
-  if (ADRESSE_TEILE.some((t) => nachher.has(t.ct) !== an))
-    throw new NichtUebernommen(an ? 'die Adresse im Anmeldeformular' : 'das Entfernen der Adresse');
+  if (felder.some((t) => nachher.has(t.key) !== an))
+    throw new NichtUebernommen(an ? `${name} im Anmeldeformular` : entfernen);
 }
 
 /**
@@ -510,7 +538,7 @@ export async function regelSpeichern(
 
 /**
  * **Ältere Veranstaltungen und Kopien nachziehen** (#597): Felder der Anmeldung, deren Spalte (oder weitere Spalte) in
- * ChurchTools noch „Pflicht“ ist, neu speichern; die Adresse (F4) ins Anmeldeformular – über `feldSpeichern`, also mit der Regel aus `feldDefinition` und
+ * ChurchTools noch „Pflicht“ ist, neu speichern; Adresse (F4) und Anrede (E77) ins Anmeldeformular – über `feldSpeichern`, also mit der Regel aus `feldDefinition` und
  * nachgelesen. Was schon stimmt, bleibt unberührt. Aufgerufen beim Freigeben (`anmeldenVorbereiten`).
  */
 export async function pflichtNachziehen(id: number): Promise<void> {
@@ -524,11 +552,13 @@ export async function pflichtNachziehen(id: number): Promise<void> {
     };
     if (spalten.some(pflicht)) await feldSpeichern(id, 'anmeldung', f);
   }
-  // F4: Steht die Adresse im Formular, müssen Straße, PLZ und Ort im Anmeldeformular von ChurchTools sein – auch bei
-  // einer Kopie (ob ChurchTools die Personenfelder mitkopiert, ist nicht gemessen). Ohne den Baustein bleibt alles,
-  // wie es ist: Was die Leitung in ChurchTools selbst eingestellt hat, nimmt das Tool nicht heraus.
-  const adresse = [...e.formular.anmeldung, ...e.formular.person].find((f) => f.typ === 'adresse');
-  if (adresse) await adresseImFormular(id, adresse.zustand !== 'aus');
+  // F4/E77: Steht die Adresse (oder die Anrede) im Formular, müssen ihre Personenfelder im Anmeldeformular von
+  // ChurchTools sein – auch bei einer Kopie (ob ChurchTools die Personenfelder mitkopiert, ist nicht gemessen). Ohne den
+  // Baustein bleibt alles, wie es ist: Was die Leitung in ChurchTools selbst eingestellt hat, nimmt das Tool nicht heraus.
+  for (const baustein of ['adresse', 'anrede'] as const) {
+    const f = [...e.formular.anmeldung, ...e.formular.person].find((x) => x.typ === baustein);
+    if (f) await profilfelderImFormular(id, baustein, f.zustand !== 'aus');
+  }
 }
 
 /**

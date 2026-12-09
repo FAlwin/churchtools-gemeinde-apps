@@ -47,6 +47,7 @@ let personen: Map<
     street?: string;
     zip?: string;
     city?: string;
+    sexId?: number;
   }
 >;
 /** F4c: Schreibrechte an der Person fehlen – ChurchTools sagt 200, übernimmt die Adresse aber nicht. */
@@ -125,6 +126,11 @@ beforeEach(() => {
           for (const k of ['street', 'zip', 'city'] as const)
             if (k in body) p[k] = body[k] as string;
       }
+      // E77: dieselben Rechte wie die Adresse (Kategorie `f_address`, M18).
+      if ('sexId' in body) {
+        if (adresseFehler) throw adresseFehler;
+        if (!adresseOhneRecht) p.sexId = body.sexId as number;
+      }
       return null;
     }
     const pid = Number(/members\/(\d+)/.exec(pfad)![1]);
@@ -162,6 +168,7 @@ const plan = (mehr: Partial<VonHandPlan> = {}): VonHandPlan => ({
   nrFeld: NR_FELD,
   platz: PLATZ,
   adresse: null,
+  anrede: null,
   ...mehr,
 });
 
@@ -387,5 +394,63 @@ describe('Adresse ins Profil (F4c)', () => {
       'PATCH /persons/200',
     ]);
     expect(personen.get(200)?.city).toBe('Lohmar');
+  });
+});
+
+describe('Anrede ins Profil (E77)', () => {
+  const hanna = () => personen.get(HANNA)!;
+  const methoden = () => anfragen.map((x) => `${x.method} ${x.pfad.split('?')[0]}`);
+
+  it('erst eintragen, dann die Anrede (sexId als Zahl) – nachgelesen', async () => {
+    const r = await vonHandAnmelden(GRUPPE, plan({ anrede: '2' }), HEUTE);
+    expect(r.anredeFehlt).toBe(false);
+    expect(hanna().sexId).toBe(2);
+    expect(methoden()).toEqual([
+      `PUT /groups/${GRUPPE}/members/${HANNA}`,
+      `PATCH /persons/${HANNA}`,
+    ]);
+    expect(anfragen.find((x) => x.method === 'PATCH')?.body).toEqual({ sexId: 2 });
+  });
+
+  it('ohne Anrede im Plan wird die Person nicht angefasst', async () => {
+    const r = await vonHandAnmelden(GRUPPE, plan({ anrede: null }), HEUTE);
+    expect(r.anredeFehlt).toBe(false);
+    expect(methoden().filter((m) => m.startsWith('PATCH'))).toEqual([]);
+  });
+
+  it('kein Recht an der Person (200, aber nicht übernommen) → die Anmeldung steht, „Anrede fehlt“', async () => {
+    adresseOhneRecht = true;
+    const r = await vonHandAnmelden(GRUPPE, plan({ anrede: '1' }), HEUTE);
+    expect(r.anredeFehlt).toBe(true);
+    expect(gruppe.has(HANNA)).toBe(true);
+  });
+
+  it('vorübergehender Fehler beim Schreiben → die Anmeldung steht trotzdem, „Anrede fehlt“', async () => {
+    adresseFehler = new ApiError(502, 'weg');
+    const r = await vonHandAnmelden(GRUPPE, plan({ anrede: '1' }), HEUTE);
+    expect(r.anredeFehlt).toBe(true);
+    expect(gruppe.has(HANNA)).toBe(true);
+  });
+
+  it('neue Person: erst anlegen, dann eintragen, dann die Anrede', async () => {
+    personen.delete(200);
+    await vonHandAnmelden(
+      GRUPPE,
+      plan({
+        person: {
+          art: 'neu',
+          neu: { vor: 'Nora', nach: 'Neu', geburtstag: null, email: null, zugestimmt: 'selbst' },
+          trotzdem: false,
+        },
+        anrede: '2',
+      }),
+      HEUTE,
+    );
+    expect(methoden()).toEqual([
+      'POST /persons',
+      `PUT /groups/${GRUPPE}/members/200`,
+      'PATCH /persons/200',
+    ]);
+    expect(personen.get(200)?.sexId).toBe(2);
   });
 });

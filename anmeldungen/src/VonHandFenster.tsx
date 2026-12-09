@@ -45,6 +45,7 @@ import {
   adresseText,
   adresseVergleich,
 } from '@shared/anmeldung/adresse';
+import { anredeAntwort, anredeOffen, anredeWert } from '@shared/anmeldung/anrede';
 import {
   GibtEsSchon,
   gleichNamige,
@@ -219,6 +220,11 @@ export function VonHandFenster({
     vergleich === 'ergaenzen' || (vergleich === 'anders' && adresseErsetzen)
       ? { neu: adresseAus(eingetragen), vorher: profil }
       : null;
+  // ── E77: Anrede – wie das Geburtsdatum: nachgetragen nur, wo im Profil noch keine steht (sonst gesperrt) ──
+  const anredeNachtragen =
+    wahl && (wahl.art === 'neu' || anredeOffen(wahl.p))
+      ? anredeWert(anredeAntwort(e.formular, geleert, 0))
+      : null;
   const name = wahl ? ganz(wahl.art === 'da' ? wahl.p : wahl.neu) : '';
   /** Unter dem Baustein „Adresse“: was beim Anmelden mit ihr passiert. */
   const adresseStand =
@@ -341,6 +347,7 @@ export function VonHandFenster({
             nrFeld: e.ctFelder.nr,
             platz,
             adresse: adresseSchreiben,
+            anrede: anredeNachtragen,
           },
           heute,
         );
@@ -358,7 +365,7 @@ export function VonHandFenster({
             rueckgaengig: r.rueckgaengig,
           },
           // Der lange Satz stand zuerst in der Zeile mit „Rückgängig“ und drückte die Knöpfe zusammen (22.10.2026).
-          ...fertigHinweis(name, wahl.art === 'neu', r.adresseFehlt),
+          ...fertigHinweis(name, wahl.art === 'neu', r.adresseFehlt, r.anredeFehlt),
           mail: bescheidMail(e, {
             art: 'angemeldet',
             veranstaltung,
@@ -451,7 +458,10 @@ export function VonHandFenster({
   const person = wahl?.art === 'da' ? wahl.p : wahl?.neu;
   const vor = person?.vor ?? '';
   const gesperrt = (x: Feld) =>
-    x.typ === 'name' || (x.id === 'birth' && (wahl?.art === 'neu' || !!person?.geburtstag));
+    x.typ === 'name' ||
+    (x.id === 'birth' && (wahl?.art === 'neu' || !!person?.geburtstag)) ||
+    // E77: Steht die Anrede schon im Profil (auch „divers“), ändert sie „Von Hand“ nicht.
+    (x.typ === 'anrede' && wahl?.art === 'da' && !anredeOffen(wahl.p));
   const g = e.preis.grundpreis;
   // Die Kontakt-Fragen dieser Seite; ohne Schritte alle. Unterschrift, Auswahl und Platz stehen im letzten Schritt
   // (Entwurf f2-schritte-v1, Von Hand) – ohne Kontakt-Fragen auf einer Seite auch keine leere Überschrift.

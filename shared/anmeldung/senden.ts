@@ -5,7 +5,7 @@
  * - `POST /publicgroups/{id}/signup` `{token, forms: [{form: [{id, type, value}]}], hasAcceptedPrivacyForSelf}`.
  * - Feldnummern aus `GET /publicgroups/{id}/form?token=`: Personenfelder über ihren Namen (`firstName`, `lastName`,
  *   `email`, `birthday` – Geburtstag steht nur im Kinder-Formular, wird im normalen aber angenommen; seit F4 auch
- *   `street`, `zip`, `city`, wenn die Adresse im Formular ist), Gruppenfelder
+ *   `street`, `zip`, `city`, wenn die Adresse im Formular ist, seit E77 `sexId` für die Anrede), Gruppenfelder
  *   mit ihrer Nummer (`type: custom`), Datenschutz `type: privacy`.
  * - ChurchTools kennt kein „einmal je Anmeldung“: Jede Person ist ein eigenes Mitglied mit eigenen Feldern.
  *
@@ -30,6 +30,7 @@ import { tagPunkt } from '../ct/datum';
 import { leeren } from './bedingungen';
 import { freiMitText, freiSchluessel, freiText } from './freieAntwort';
 import { adresseAntwort, adresseWerte } from './adresse';
+import { ANREDE_CT, anredeAntwort, anredeWert } from './anrede';
 import { GRUPPENFELD_MAX } from './feldwert';
 import { listeAus, listeDaten, listeLesbar, listenSumme, summeFuerCt } from './zeilenListe';
 import {
@@ -453,6 +454,9 @@ export function anmeldungAufbauen(
     // vorhandene Adresse löschen (die Bestätigung überschreibt, gemessen M1).
     for (const { ct: name, wert } of adresseWerte(adresseAntwort(e.formular, a, i)))
       form.push({ id: pflichtPerson(name), type: 'person', value: wert });
+    // E77: die Anrede ins Personenfeld `sexId` (gemessen M18) – ohne Antwort nichts, wie bei der Adresse.
+    const anrede = anredeWert(anredeAntwort(e.formular, a, i));
+    if (anrede) form.push({ id: pflichtPerson(ANREDE_CT), type: 'person', value: anrede });
     for (const f of e.formular.person.filter(sichtbar)) form.push(...feldWerte(f, p));
     if (nr && e.ctFelder.nr !== undefined) form.push(systemWert('nr', nr));
     if (i === 0) form.push(...einmal);

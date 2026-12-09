@@ -5,6 +5,8 @@ import { wahlAntworten, type AntwortZustand } from '@shared/anmeldung/bedingunge
 import { freiGewaehlt, freiMitText, freiName } from '@shared/anmeldung/freieAntwort';
 import { hinweisTeile } from '@shared/anmeldung/hinweisLinks';
 import { datumText } from '@shared/ct/datum';
+import { PROFIL_HINWEIS } from '@shared/anmeldung/adresse';
+import { ANREDEN } from '@shared/anmeldung/anrede';
 import { AdresseEingabe, ErziehungsEingabe, UnterschriftEingabe } from './Bausteine';
 import { ListeEingabe } from './ListeEingabe';
 import s from './AnmeldeFormular.module.scss';
@@ -77,7 +79,10 @@ export function FeldEingabe({
   const hatFehler = (unter = '') => fehler.includes(unter ? `${pfad}.${unter}` : pfad);
   const fehlerText = (text: string, unter = '') =>
     hatFehler(unter) ? <span className={s.err}>{text}</span> : null;
-  const hilfe = f.hilfe ? <span className={s.help}>{f.hilfe}</span> : null;
+  // E77: Die Anrede kommt ins Profil – darunter derselbe feste Hinweis wie bei der Adresse.
+  const hilfeText =
+    f.typ === 'anrede' ? [f.hilfe, PROFIL_HINWEIS].filter(Boolean).join(' ') : f.hilfe;
+  const hilfe = hilfeText ? <span className={s.help}>{hilfeText}</span> : null;
   const id = `af-${pfad}`;
   // F1b: Antworten mit Bedingung – „weg“ fehlt ganz, „grau“ ist gesperrt und sagt warum.
   const zustand = (a: string): AntwortZustand => antwortZu?.(a) ?? { art: 'frei' };
@@ -264,8 +269,11 @@ export function FeldEingabe({
         onChange={(e) => onWert(e.target.value)}
       />
     );
-  } else if (f.typ === 'janein' || f.typ === 'radio') {
-    const antworten = sichtbareAntworten(wahlAntworten(f));
+  } else if (f.typ === 'janein' || f.typ === 'radio' || f.typ === 'anrede') {
+    // E77: Die Anrede hat feste Antworten (`anrede.ts`), nicht die des Felds.
+    const antworten = sichtbareAntworten(
+      f.typ === 'anrede' ? ANREDEN.map((x) => x.name) : wahlAntworten(f),
+    );
     eingabe = (
       <div
         className={f.typ === 'janein' ? s.yn : s.choices}

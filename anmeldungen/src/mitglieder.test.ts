@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import { VERLAUF_MAX, ladeMitglieder } from './mitglieder';
+import { anredeVonPerson } from '@shared/anmeldung/anrede';
 
 /** Mitglieder laden (A7-1): ohne Leitung, Verlauf, Gruppenfelder, Personen in Paketen – Rechte einzeln. */
 vi.mock('@ui/ct/verbindung', () => ({ ctAlleSeiten: vi.fn(), ctDaten: vi.fn() }));
@@ -52,6 +53,8 @@ function antworten(fehler: Record<string, ApiError> = {}, verlauf: unknown[] = V
         birthday: '2018-05-01',
         // F4b: Person 2 hat eine Adresse im Profil, die anderen nicht.
         ...(id === '2' ? { street: 'Hauptstr. 4', zip: '53797', city: 'Lohmar' } : {}),
+        // E77: Person 2 ist „Frau“ (sexId 2), Person 3 hat „unbekannt“ (0).
+        ...(id === '2' ? { sexId: 2 } : id === '3' ? { sexId: 0 } : {}),
       }));
     throw new Error(`unerwartet: ${pfad}`);
   });
@@ -85,6 +88,16 @@ describe('ladeMitglieder', () => {
     const st = await ladeMitglieder(165);
     expect(st?.mitglieder.map((m) => [m.personId, m.adresse])).toEqual([
       [2, { strasse: 'Hauptstr. 4', plz: '53797', ort: 'Lohmar' }],
+      [3, null],
+    ]);
+  });
+
+  it('E77: die Anrede aus dem Profil – nur Frau/Herr, sonst keine', async () => {
+    ct.ctAlleSeiten.mockResolvedValue([mitglied(2, 'active'), mitglied(3, 'active')]);
+    antworten({}, []);
+    const st = await ladeMitglieder(165);
+    expect(st?.mitglieder.map((m) => [m.personId, anredeVonPerson(m)])).toEqual([
+      [2, 'Frau'],
       [3, null],
     ]);
   });

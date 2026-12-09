@@ -407,3 +407,33 @@ wieder. Leitungen ohne Vertrauensrolle sehen nichts davon.
 - **Historie:** N5b (09.12.2026, Entscheidungen E71/E74, Messung M16, Entwurf `n5b-loeschen-v1`)
 
 </details>
+
+### TF-ANM-14 · Baustein „Anrede“ landet im Personenprofil
+
+**Das brauchst du:** Das aktuelle Paket (Erweiterung **und** Formular-Paket) in der Test-Instanz, eine Wegwerf-Veranstaltung
+mit Recht zum Einrichten, den Link zum öffentlichen Formular und eine eigene Mail-Adresse mit `+` für eine neue Testperson.
+
+**Das muss passieren:** Die Anrede ist ein Personenfeld: Gewählt wird „Frau“ oder „Herr“, gespeichert wird sie im Profil der
+Person (Geschlecht weiblich/männlich), nicht als Spalte der Gruppe. Ohne Wahl bleibt das Profil unberührt.
+
+1. Baukasten der Veranstaltung: unter **Empfohlen** die Kachel **Anrede** antippen – sie landet bei „Wer nimmt teil?“, die
+   Vorschau zeigt „Frau · Herr“ und „Wird im Profil in ChurchTools gespeichert.“. In ChurchTools steht unter
+   **Gruppe → Anmeldeformular** das Personenfeld „Geschlecht“, nicht Pflicht; eine neue Gruppenfeld-Spalte gibt es nicht.
+2. Im öffentlichen Formular eine neue Testperson anmelden und **Frau** wählen. In ChurchTools hat die neue Person im Profil
+   Geschlecht **weiblich**.
+3. In der Erweiterung, Reiter **Anmeldungen**: Die Anmeldung öffnen – bei der Person steht „Anrede: Frau“. Ist die Spalte
+   „Anrede“ eingeblendet, steht dort „Frau“.
+4. **Von Hand** eine Person wählen, die im Profil schon ein Geschlecht hat: Die Anrede ist vorbelegt und gesperrt. Eine
+   Person ohne Geschlecht: **Herr** wählen, anmelden – im Profil steht danach männlich.
+5. Im Baukasten die Anrede entfernen: Das Personenfeld „Geschlecht“ ist aus dem Anmeldeformular in ChurchTools heraus; das
+   Profil der Testperson bleibt unverändert.
+6. Aufräumen: Veranstaltung und Testperson löschen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/anrede.ts`, `shared/anmeldung/senden.ts`, `shared/anmeldung/druckliste.ts`, `shared/anmeldung/vonHand.ts`, `anmeldungen/src/formularFelder.ts`, `anmeldungen/src/vonHand.ts`, `anmeldungen/src/VonHandFenster.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `ui/anmeldeformular/FeldEingabe.tsx`
+- **Automatisiert:** teilweise – `anrede.test.ts` (Werte, Pflicht, Absenden, Vorbelegen, Anzeige, Mail), `einrichten.test.ts` (Personenfeld ins Formular, Nummern, Freigeben, Fehler), `vonHand.test.ts` (Schreiben ins Profil, Fehler), `AnmeldungenReiter.test.tsx` (Fenster, Von Hand gesperrt/nachtragen), `AnmeldeFormular.test.tsx` (Eingabe); ob ChurchTools die Anrede bei einer bekannten Person mit der Bestätigung überschreibt, ist nicht gemessen
+- **Historie:** E77 (09.12.2026, Messung M18)
+
+</details>

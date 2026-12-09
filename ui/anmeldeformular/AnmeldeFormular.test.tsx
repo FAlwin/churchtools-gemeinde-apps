@@ -1254,7 +1254,7 @@ describe('Anrede im Formular (E77)', () => {
     const gruppe = () => screen.getByRole('radiogroup', { name: /^Anrede/ }).parentElement!;
     expect(within(gruppe()).getByText('Bitte ausfüllen.')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Herr' }));
-    expect(screen.getByRole('radio', { name: 'Herr' }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Herr' }).checked).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
     expect(screen.queryByText('Bitte ausfüllen.')).toBeNull();
   });

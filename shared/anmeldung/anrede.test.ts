@@ -64,7 +64,7 @@ describe('Baustein „Anrede“ (E77)', () => {
       ['Frau', '2'],
       ['Herr', '1'],
     ]);
-    for (const w of [undefined, '', ' ', 'divers', true, { x: 1 }])
+    for (const w of [undefined, '', ' ', 'divers', true, ['Frau']])
       expect(anredeWert(w)).toBeNull();
     expect(anredeAus('Herr')).toBe('Herr');
     expect(anredeAus('herr')).toBeNull();

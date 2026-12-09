@@ -2585,7 +2585,7 @@ describe('Anrede (E77): im Fenster einer Anmeldung und von Hand', () => {
       x.formular.person = x.formular.person.map(frei);
       return x;
     };
-    const radio = (name: string) => screen.getByRole('radio', { name });
+    const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
     async function paulNehmen(sexId?: number) {
       pm.personenSuchen.mockResolvedValue([
         {

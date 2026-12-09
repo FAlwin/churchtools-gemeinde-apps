@@ -77,16 +77,32 @@ export interface CtFeldDefinition {
 }
 
 /**
+ * Wie lang der Name einer Spalte in ChurchTools sein darf – **2 bis 100 Zeichen** (gemessen 09.12.2026 in der
+ * Test-Instanz: ein `PATCH` mit 117 Zeichen antwortet 400 „Die Länge der Eingabe muss zwischen 2 und 100 sein.“).
+ */
+export const CT_FELDNAME_MAX = 100;
+
+/**
  * Der Name der Spalte in ChurchTools – die Frage, gekürzt und **eindeutig** in der Gruppe: Die Kopie („wie
  * frühere“) ordnet die Felder über den Namen neu zu (`felderNeuZuordnen`), zwei gleiche Namen wären dort nicht
  * auseinanderzuhalten. Belegte Namen (auch die Systemfelder) bekommen „(2)“, „(3)“ …
+ *
+ * Höchstens `CT_FELDNAME_MAX` Zeichen, **samt** Zusatz: Eine längere Frage (in der Jotform-Vorlage des AC bis 129
+ * Zeichen) wird mit „…“ gekürzt – sonst lehnt ChurchTools das Speichern ab, und die Frage steht nach dem Neuladen
+ * wieder auf dem alten Text. Die Frage selbst (im Formular, in der Beschreibung) bleibt ungekürzt.
  */
 export function ctFeldName(frage: string, belegt: Iterable<string>): string {
   const vergeben = new Set([...belegt].map((n) => n.trim().toLowerCase()));
-  const basis = (frage.trim() || 'Frage').slice(0, 120);
-  if (!vergeben.has(basis.toLowerCase())) return basis;
+  const text = frage.trim();
+  const basis = text.length >= 2 ? text : `Frage ${text}`.trim();
+  const kuerzen = (zusatz: string) => {
+    const platz = CT_FELDNAME_MAX - zusatz.length;
+    return (basis.length <= platz ? basis : `${basis.slice(0, platz - 1).trimEnd()}…`) + zusatz;
+  };
+  const erster = kuerzen('');
+  if (!vergeben.has(erster.toLowerCase())) return erster;
   for (let i = 2; ; i++) {
-    const name = `${basis} (${i})`;
+    const name = kuerzen(` (${i})`);
     if (!vergeben.has(name.toLowerCase())) return name;
   }
 }

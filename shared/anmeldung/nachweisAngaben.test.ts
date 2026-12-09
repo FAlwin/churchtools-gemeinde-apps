@@ -222,6 +222,7 @@ describe('nachweisAngabenSchreiben', () => {
 describe('Rechte', () => {
   it('fünf Rechte, alle nur an dieser Kategorie', () => {
     const n = {
+      modulSehen: recht('view'),
       kategorieSehen: recht('view custom category'),
       datenSehen: recht('view custom data'),
       datenAnlegen: recht('create custom data'),
@@ -229,7 +230,9 @@ describe('Rechte', () => {
       datenLoeschen: recht('delete custom data'),
     };
     const r = nachweisAngabenRechte(n, kat, 'Führungszeugnis');
-    expect(r.map((x) => x.authId).sort()).toEqual(Object.values(n).sort());
+    // Das Modulrecht gehört nicht dazu: Es hängt an keiner Kategorie (Vertrauenspersonen haben es über ihre Rolle).
+    const { modulSehen: _m, ...kategorieRechte } = n;
+    expect(r.map((x) => x.authId).sort()).toEqual(Object.values(kategorieRechte).sort());
     expect(r.every((x) => x.dataId === kat)).toBe(true);
   });
 });

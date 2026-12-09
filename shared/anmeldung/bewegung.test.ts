@@ -224,7 +224,7 @@ describe('Mail', () => {
       /Bitte überweise 6,00 € bis zum 02\.11\.2026:\nKontoinhaber: Gemeinde e\.V\./,
     );
     expect(m.text).toMatch(
-      /Verwendungszweck: Beispiel\n\nBei Fragen: freizeit@gemeinde\.test\n\nViele Grüße$/,
+      /Verwendungszweck: Beispiel\n\nBei Fragen: freizeit@gemeinde\.test\n\nViele Grüße\neuer Team von „Kinderfreizeit“$/,
     );
     expect(mailtoLink(m)).toMatch(
       /^mailto:maria%40beispiel\.test\?subject=Kinderfreizeit%3A%20Lena/,

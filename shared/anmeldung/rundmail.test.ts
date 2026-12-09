@@ -95,7 +95,9 @@ describe('Vorlagen', () => {
     expect(v.text).toMatch(
       /Kontoinhaber: Gemeinde e\.V\.\nIBAN: XXTE ST\nVerwendungszweck: Freizeit \[Nachname\]/,
     );
-    expect(v.text).toMatch(/Bei Fragen: freizeit@gemeinde\.test\n\nViele Grüße$/);
+    expect(v.text).toMatch(
+      /Bei Fragen: freizeit@gemeinde\.test\n\nViele Grüße\neuer Team von „Kinderfreizeit“$/,
+    );
     // Alle Platzhalter der Vorlage gibt es (mit den Feldern einer Anmeldung).
     const ct = new Map(['Angemeldet von', 'Anmelde-Nr.', 'Betrag'].map((n) => [n, `{{{${n}}}}`]));
     expect(mitCtPlatzhaltern(v.text, ct).unbekannt).toEqual([]);

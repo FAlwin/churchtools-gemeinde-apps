@@ -420,7 +420,10 @@ export function bescheidMail(
   },
 ): Mail {
   const b = e.bezahlung;
-  const gruss = grussZeilen(e);
+  const gruss = grussZeilen(e, a.veranstaltung);
+  // E80: Bei Einzelpersonen meldet sich die Person selbst an – die Mail spricht sie direkt an (du).
+  const du = e.wer === 'einzeln';
+  const anrede = du ? a.person.vor : a.x.wer;
   const zahlen =
     a.betragCent <= 0
       ? []
@@ -432,19 +435,26 @@ export function bescheidMail(
             }:`,
             ...bankZeilen(b, a.person.nach),
           ]
-        : ['', `Der Betrag: ${euroText(a.betragCent)}. Wie ihr bezahlt, sagen wir euch noch.`];
+        : [
+            '',
+            `Der Betrag: ${euroText(a.betragCent)}. ${du ? 'Wie du bezahlst, sagen wir dir noch.' : 'Wie ihr bezahlt, sagen wir euch noch.'}`,
+          ];
   if (a.art === 'angemeldet') {
     const wartet = a.warteplatz !== undefined && a.warteplatz !== null;
     return {
       an: a.x.email,
-      betreff: `${a.veranstaltung}: Anmeldung für ${a.person.vor}${wartet ? ' (Warteliste)' : ''}`,
+      betreff: `${a.veranstaltung}: ${du ? 'Deine Anmeldung' : `Anmeldung für ${a.person.vor}`}${wartet ? ' (Warteliste)' : ''}`,
       text: [
-        `Hallo ${a.x.wer},`,
+        `Hallo ${anrede},`,
         '',
         wartet
-          ? `wie besprochen haben wir ${a.person.vor} für „${a.veranstaltung}“ angemeldet. Im Moment ist kein Platz frei – ${a.person.vor} steht auf der Warteliste (Platz ${a.warteplatz}). Sobald ein Platz frei wird, melden wir uns.`
-          : `wie besprochen haben wir ${a.person.vor} für „${a.veranstaltung}“ angemeldet – ${a.person.vor} ist dabei.`,
-        ...(a.x.nr ? ['', `Eure Anmelde-Nr.: ${a.x.nr}`] : []),
+          ? du
+            ? `wie besprochen haben wir dich für „${a.veranstaltung}“ angemeldet. Im Moment ist kein Platz frei – du stehst auf der Warteliste (Platz ${a.warteplatz}). Sobald ein Platz frei wird, melden wir uns.`
+            : `wie besprochen haben wir ${a.person.vor} für „${a.veranstaltung}“ angemeldet. Im Moment ist kein Platz frei – ${a.person.vor} steht auf der Warteliste (Platz ${a.warteplatz}). Sobald ein Platz frei wird, melden wir uns.`
+          : du
+            ? `wie besprochen haben wir dich für „${a.veranstaltung}“ angemeldet – du bist dabei.`
+            : `wie besprochen haben wir ${a.person.vor} für „${a.veranstaltung}“ angemeldet – ${a.person.vor} ist dabei.`,
+        ...(a.x.nr ? ['', `${du ? 'Deine' : 'Eure'} Anmelde-Nr.: ${a.x.nr}`] : []),
         // Wer wartet, hat den Betrag 0 (`betragAus`) – dann gibt es keine Zahlungszeilen.
         ...zahlen,
         ...gruss,
@@ -454,11 +464,13 @@ export function bescheidMail(
   if (a.art === 'nachgerueckt') {
     return {
       an: a.x.email,
-      betreff: `${a.veranstaltung}: ${a.person.vor} hat einen Platz`,
+      betreff: `${a.veranstaltung}: ${du ? 'Du hast' : `${a.person.vor} hat`} einen Platz`,
       text: [
-        `Hallo ${a.x.wer},`,
+        `Hallo ${anrede},`,
         '',
-        `gute Nachricht: Für ${a.person.vor} ist ein Platz frei geworden – ${a.person.vor} ist jetzt bei „${a.veranstaltung}“ dabei.`,
+        du
+          ? `gute Nachricht: Für dich ist ein Platz frei geworden – du bist jetzt bei „${a.veranstaltung}“ dabei.`
+          : `gute Nachricht: Für ${a.person.vor} ist ein Platz frei geworden – ${a.person.vor} ist jetzt bei „${a.veranstaltung}“ dabei.`,
         ...zahlen,
         ...gruss,
       ].join('\n'),
@@ -466,22 +478,49 @@ export function bescheidMail(
   }
   return {
     an: a.x.email,
-    betreff: `${a.veranstaltung}: Absage für ${a.person.vor}`,
+    betreff: `${a.veranstaltung}: ${du ? 'Deine Abmeldung' : `Absage für ${a.person.vor}`}`,
     text: [
-      `Hallo ${a.x.wer},`,
+      `Hallo ${anrede},`,
       '',
-      `wie besprochen haben wir ${a.person.vor} von „${a.veranstaltung}“ abgemeldet.`,
+      du
+        ? `wie besprochen haben wir dich von „${a.veranstaltung}“ abgemeldet.`
+        : `wie besprochen haben wir ${a.person.vor} von „${a.veranstaltung}“ abgemeldet.`,
       ...(a.rueckzahlungCent > 0
-        ? ['', `Bereits bezahlte ${euroText(a.rueckzahlungCent)} überweisen wir euch zurück.`]
+        ? [
+            '',
+            `Bereits bezahlte ${euroText(a.rueckzahlungCent)} überweisen wir ${du ? 'dir' : 'euch'} zurück.`,
+          ]
         : []),
       ...gruss,
     ].join('\n'),
   };
 }
 
-/** Der Schluss jeder Mail an Familien – „Bei Fragen: …“ und der Gruß (Bescheid A7-3/4, Rundmail A7-5). */
-export function grussZeilen(e: OeffentlicheEinstellungen): string[] {
-  return [...(e.kontakt ? ['', `Bei Fragen: ${e.kontakt}`] : []), '', 'Viele Grüße'];
+/**
+ * **Der Standardgruß** (E80): „Viele Grüße“ und darunter der Absender – „dein Team von „V““ bei Einzelpersonen,
+ * „euer Team von „V““ bei Familien und Kindern. Die eine Stelle dafür; auch das Feld „Gruß“ im Fenster „Mails“ zeigt ihn.
+ */
+export function standardGruss(
+  e: Pick<OeffentlicheEinstellungen, 'wer'>,
+  veranstaltung: string,
+): string[] {
+  return ['Viele Grüße', `${e.wer === 'einzeln' ? 'dein' : 'euer'} Team von „${veranstaltung}“`];
+}
+
+/**
+ * Der Schluss jeder Mail an Angemeldete – „Bei Fragen: …“ und der Gruß (Bescheid A7-3/4, Rundmail A7-5, Ablauf-Mails).
+ * `eigen`: ein eigener Gruß der Leitung ersetzt den Standard (beide Zeilen).
+ */
+export function grussZeilen(
+  e: OeffentlicheEinstellungen,
+  veranstaltung: string,
+  eigen = '',
+): string[] {
+  return [
+    ...(e.kontakt ? ['', `Bei Fragen: ${e.kontakt}`] : []),
+    '',
+    ...(eigen.trim() ? [eigen.trim()] : standardGruss(e, veranstaltung)),
+  ];
 }
 
 /** Die Mail als `mailto:`-Link (Empfänger, Betreff, Text). */

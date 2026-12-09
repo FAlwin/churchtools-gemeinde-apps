@@ -1,0 +1,4 @@
+### Geändert (Anmeldungen)
+
+- **Mails an Einzelpersonen sprechen direkt an** (Abnahme AC 2027, E80): Bei Veranstaltungen, zu denen sich jede Person selbst anmeldet, lauten Bestätigung, Warteliste, Erinnerung, Check-in-Code, Zahlungstext, die Mails „Von Hand“ (angemeldet, nachgerückt, abgemeldet) und die Rundmail-Vorlagen jetzt „Hallo ‹Vorname›, deine Anmeldung zu … ist bestätigt – du bist dabei.“ statt „die Anmeldung von Anton … Anton ist dabei“. Familien und Kinder bleiben bei „ihr“. Bereits freigegebene Veranstaltungen ziehen die neuen Texte beim nächsten Öffnen durch die Leitung nach (Abgleich der Abläufe).
+- **Gruß mit Absender:** Der Standardgruß lautet jetzt „Viele Grüße“ und darunter „dein Team von „Veranstaltung““ (Einzelpersonen) bzw. „euer Team von „Veranstaltung““ (Familien, Kinder) – in allen Mails an Angemeldete. Ein eigener Gruß der Leitung ersetzt weiterhin beide Zeilen; das Feld „Gruß“ im Fenster „Mails“ zeigt den Standard als Vorschlag.

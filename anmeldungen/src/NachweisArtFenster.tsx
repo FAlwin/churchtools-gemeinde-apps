@@ -234,7 +234,7 @@ export function NachweisArtFenster({
               <span className={n.fertig} aria-hidden="true">
                 ✓
               </span>
-              Angaben je Person: {b.felder.join(', ')}
+              Angaben je Person: {b.angaben.join(', ')}
             </li>
             <li>
               <span className={n.fertig} aria-hidden="true">

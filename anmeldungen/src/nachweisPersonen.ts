@@ -1,38 +1,34 @@
 /**
  * **Die Personen einer Nachweis-Art lesen** (N2a, „Stand lesen“) – nur lesen, nie schreiben. Je Art, parallel:
  *
- * 1. die **Mitglieder** (Rolle Teilnehmer, aktiv) mit ihren Gruppenfeldern „Eingesehen am“, „Ausgestellt am“, „Ergebnis“,
- * 2. die **Optionen** des Felds „Ergebnis“ (der Wert kommt als Options-NUMMER, gemessen 20.11.2026),
+ * 1. die **Mitglieder** (Rolle Teilnehmer, aktiv),
+ * 2. die **Angaben** „Eingesehen am“, „Ausgestellt am“, „Ergebnis“ aus dem Datenspeicher (N5a, `nachweisAngaben.ts` – nicht
+ *    mehr aus Gruppenfeldern, M16/E72),
  * 3. die **Folgeaufgaben** der Gruppe (`GET /groups/{g}/followups`: alle, auch erledigte; offen = `doneDate` leer),
  * 4. nur bei Arten mit Antrag: **Geburtstag und Adresse** der Personen (für „Antrag unvollständig“).
  *
- * Nicht lesbar (403) ist „für dich nicht sichtbar“ (`null`), nicht „niemand“; jeder andere Fehler wirft – vorübergehend ist
+ * Nicht lesbar (403, Kategorie der Angaben nicht zu sehen) ist „für dich nicht sichtbar“ (`null`), nicht „niemand“ – und nie
+ * „keine Angaben“: Der Stand für die Leitungen wird für solche Arten nicht überschrieben; jeder andere Fehler wirft – vorübergehend ist
  * nicht „leer“. Die Regeln (Stand, Text, Farbe) stehen in `shared/anmeldung/nachweisStand.ts`.
  */
 import { ctAlleSeiten } from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import { personenRoh } from '@ui/ct/personen';
 import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
-import { rohWert } from '@shared/anmeldung/feldwert';
-import type { CtGruppenfeld } from '@shared/anmeldung/liste';
 import {
-  ERGEBNIS_EINTRAG,
-  ERGEBNIS_OHNE,
   NACHWEIS_AUFGABE_ERNEUT,
   NACHWEIS_AUFGABE_ERSTE,
-  NACHWEIS_FELDER,
   gleicherGruppenName,
 } from '@shared/anmeldung/nachweise';
 import {
   nachStand,
   personStand,
   tagAus,
-  type NachweisErgebnisWert,
   type PersonAngaben,
   type PersonStand,
 } from '@shared/anmeldung/nachweisStand';
 import { personName } from './einrichten';
-import { gruppenfelderLaden } from './mitglieder';
+import { nachweisAngabenDerArt } from './nachweisAngaben';
 import type { NachweisArt } from './nachweisArten';
 
 /** Die offene Folgeaufgabe einer Person (N2b: mit Nummer, Titel, Anlagetag und Fälligkeit – zum Erledigen und Verschieben). */
@@ -62,13 +58,12 @@ export interface NachweisArtMitPersonen extends NachweisArt {
   personen: NachweisPerson[] | null;
 }
 
-interface MitgliedMitFeldern {
+interface MitgliedRoh {
   personId?: number;
   groupTypeRoleId?: number;
   groupMemberStatus?: string;
   memberStartDate?: string | null;
   person?: { title?: string; domainAttributes?: { firstName?: string; lastName?: string } };
-  fields?: { id?: number; name?: string; value?: unknown }[];
 }
 
 export interface AufgabeRoh {
@@ -91,25 +86,6 @@ async function oder403<T>(p: Promise<T>): Promise<T | null> {
     if (verboten(x)) return null;
     throw x;
   }
-}
-
-/** Das Feld einer Person mit diesem Namen (nach Namen, sonst nach der Nummer aus `memberfields`). */
-function feldWert(m: MitgliedMitFeldern, name: string, def: CtGruppenfeld | undefined): unknown {
-  const f = (m.fields ?? []).find(
-    (x) =>
-      (typeof x.name === 'string' && gleicherGruppenName(x.name, name)) || (def && x.id === def.id),
-  );
-  return f?.value;
-}
-
-function ergebnisAus(wert: unknown, def: CtGruppenfeld | undefined): NachweisErgebnisWert {
-  const w = rohWert(wert);
-  if (typeof w !== 'string' || w.trim() === '') return null;
-  // Der Wert ist die Nummer der Option; als Name (Verlauf zeigt Text) lassen wir ihn auch gelten.
-  const name = def?.options?.find((o) => String(o.id) === w.trim())?.name ?? w;
-  if (gleicherGruppenName(name, ERGEBNIS_EINTRAG)) return 'eintrag';
-  if (gleicherGruppenName(name, ERGEBNIS_OHNE)) return 'ohne';
-  return null;
 }
 
 /**
@@ -156,18 +132,17 @@ export async function nachweisPersonenLesen(
   art: Pick<NachweisArt, 'id' | 'einstellungen'>,
   teilnehmerRolle: number | null,
 ): Promise<NachweisPerson[] | null> {
-  const [mitglieder, felder, aufgaben] = await Promise.all([
-    oder403(ctAlleSeiten<MitgliedMitFeldern>(`/groups/${art.id}/members`, 200)),
-    oder403(gruppenfelderLaden(art.id)),
+  const [mitglieder, angaben, aufgaben] = await Promise.all([
+    oder403(ctAlleSeiten<MitgliedRoh>(`/groups/${art.id}/members`, 200)),
+    // `null`: Kategorie nicht zu sehen oder kein Recht – nie „keine Angaben“ (`nachweisAngabenDerArt`).
+    nachweisAngabenDerArt(art.id),
     // Seitenweise: `limit`/`page` greifen hier (gemessen 20.11.2026); mit jeder Erneuerung kommen erledigte Aufgaben dazu.
     oder403(aufgabenLesen(art.id)),
   ]);
-  if (mitglieder === null || felder === null || aufgaben === null) return null;
+  if (mitglieder === null || angaben === null || aufgaben === null) return null;
 
-  const def = (name: string) => [...felder.values()].find((f) => gleicherGruppenName(f.name, name));
-  const [eingesehen, ausgestellt, ergebnis] = NACHWEIS_FELDER.map((f) => def(f.name));
   const dabei = mitglieder.filter(
-    (m): m is MitgliedMitFeldern & { personId: number } =>
+    (m): m is MitgliedRoh & { personId: number } =>
       teilnehmerRolle !== null &&
       m.groupTypeRoleId === teilnehmerRolle &&
       m.groupMemberStatus === 'active' &&
@@ -196,9 +171,9 @@ export async function nachweisPersonenLesen(
   return dabei.map((m) => ({
     personId: m.personId,
     name: personName(m),
-    eingesehenAm: tagAus(feldWert(m, NACHWEIS_FELDER[0].name, eingesehen)),
-    ausgestelltAm: tagAus(feldWert(m, NACHWEIS_FELDER[1].name, ausgestellt)),
-    ergebnis: ergebnisAus(feldWert(m, NACHWEIS_FELDER[2].name, ergebnis), ergebnis),
+    eingesehenAm: angaben.get(m.personId)?.eingesehen ?? null,
+    ausgestelltAm: angaben.get(m.personId)?.ausgestellt ?? null,
+    ergebnis: angaben.get(m.personId)?.ergebnis ?? null,
     aufgabe: offen.has(m.personId)
       ? // „Angefordert am“: der Tag der Aufgabe, sonst der Beginn der Mitgliedschaft.
         {

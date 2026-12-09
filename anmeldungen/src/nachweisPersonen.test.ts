@@ -2,13 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import { _vergissGemeindeZeitzone, merkeGemeindeZeitzone } from '@shared/ct/zeit';
-import {
-  ERGEBNIS_EINTRAG,
-  ERGEBNIS_OHNE,
-  NACHWEIS_FELDER,
-  nachweisNotiz,
-  type NachweisEinstellungen,
-} from '@shared/anmeldung/nachweise';
+import { nachweisNotiz, type NachweisEinstellungen } from '@shared/anmeldung/nachweise';
 import { antragVorgabe } from '@shared/anmeldung/nachweisAntrag';
 import { nachweisPersonenLesen, personenMitStand } from './nachweisPersonen';
 import { nachweisArtenLesen, nachweisEinstieg, nachweiseSeiteLaden } from './nachweisArten';
@@ -19,11 +13,16 @@ import { FalschesNachweisCt } from './nachweisArten.testutil';
  * Test-Instanz am 20.11.2026 geantwortet hat: Felder MIT Namen, „Ergebnis“ als Nummer der Option, Aufgaben samt erledigter.
  */
 vi.mock('@ui/ct/verbindung', () => ({
+  KeinSpeicherRecht: class KeinSpeicherRecht extends Error {},
   ctAnfrage: vi.fn(),
   ctDaten: vi.fn(),
   ctAlleSeiten: vi.fn(),
 }));
 const ct = vi.mocked(V);
+/** Der Datenspeicher (Angaben je Person, N5a) läuft über denselben ersetzten Anschluss. */
+vi.mock('@ui/ct/modulPort', async () =>
+  (await import('./nachweisArten.testutil')).modulPortImTest(),
+);
 
 let falsch: FalschesNachweisCt;
 
@@ -48,23 +47,10 @@ beforeEach(() => {
 });
 afterEach(() => _vergissGemeindeZeitzone());
 
-/** Eine Art mit ihren drei Feldern (Optionen mit Nummern) und den Teilnehmern, wie die Erweiterung sie anlegt. */
+/** Eine Art mit der Kategorie ihrer Angaben im Datenspeicher (N5a) – wie die Erweiterung sie einrichtet. */
 function art(e: NachweisEinstellungen | null = E, name = 'Nachweis: Führungszeugnis') {
   const g = falsch.gruppeAnlegen(name, e ? nachweisNotiz(e) : null);
-  falsch.felder.set(
-    g.id,
-    NACHWEIS_FELDER.map((f, i) => ({
-      id: 500 + i,
-      name: f.name,
-      fieldTypeCode: f.fieldTypeCode,
-      securityLevel: 4,
-      useInRegistrationForm: false,
-      requiredInRegistrationForm: false,
-      ...('optionen' in f
-        ? { options: f.optionen.map((o, j) => ({ id: String(335 + j * 3), name: o })) }
-        : {}),
-    })),
-  );
+  falsch.angabenKategorieAnlegen(g.id, name);
   return g;
 }
 const dabei = (g: number, personId: number, titel: string, extra = {}) =>
@@ -82,25 +68,15 @@ const person = (id: number, extra: Partial<Parameters<typeof falsch.personen.set
   });
 
 describe('Personen einer Nachweis-Art lesen', () => {
-  it('liest die Felder nach NAMEN und das Ergebnis als Option: Nummer → Name', async () => {
+  it('liest eingesehen, ausgestellt und Ergebnis je Person aus dem Datenspeicher (N5a)', async () => {
     const g = art();
     dabei(g.id, 10, 'Anna Eins');
     dabei(g.id, 11, 'Ben Zwei');
     dabei(g.id, 12, 'Cleo Drei');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[0].name, '2026-11-03');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[1].name, '2026-10-20');
-    falsch.feldSetzen(
-      g.id,
-      10,
-      NACHWEIS_FELDER[2].name,
-      falsch.optionsNummer(g.id, NACHWEIS_FELDER[2].name, ERGEBNIS_EINTRAG),
-    );
-    falsch.feldSetzen(
-      g.id,
-      11,
-      NACHWEIS_FELDER[2].name,
-      falsch.optionsNummer(g.id, NACHWEIS_FELDER[2].name, ERGEBNIS_OHNE),
-    );
+    falsch.angabenSetzen(g.id, { person: 10, eingesehen: '2026-11-03' });
+    falsch.angabenSetzen(g.id, { person: 10, ausgestellt: '2026-10-20' });
+    falsch.angabenSetzen(g.id, { person: 10, ergebnis: 'eintrag' });
+    falsch.angabenSetzen(g.id, { person: 11, ergebnis: 'ohne' });
     const l = (await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER))!;
     expect(l.map((p) => p.name)).toEqual(['Anna Eins', 'Ben Zwei', 'Cleo Drei']);
     expect(l[0]).toMatchObject({
@@ -115,12 +91,56 @@ describe('Personen einer Nachweis-Art lesen', () => {
     expect(l[2].ergebnis).toBeNull();
   });
 
-  it('die Nummer der Option kommt aus der Gruppe: eine fremde Nummer ist kein Ergebnis', async () => {
+  it('kaputte, fremde und unbekannte Werte: nie eine Ausnahme, nie ein falsches Ergebnis', async () => {
     const g = art();
     dabei(g.id, 10, 'Anna Eins');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[2].name, '999');
+    dabei(g.id, 11, 'Ben Zwei');
+    const k = falsch.angabenKategorieAnlegen(g.id);
+    falsch.basis.werte.push(
+      { id: 1, dataCategoryId: k, value: 'kein json {' },
+      { id: 2, dataCategoryId: k, value: JSON.stringify({ v: 2, person: 10, ergebnis: 'ohne' }) },
+      {
+        id: 3,
+        dataCategoryId: k,
+        value: JSON.stringify({ v: 1, person: 11, ergebnis: '999', eingesehen: 'gestern' }),
+      },
+    );
     const l = (await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER))!;
-    expect(l[0].ergebnis).toBeNull();
+    expect(l[0]).toMatchObject({ eingesehenAm: null, ergebnis: null });
+    expect(l[1]).toMatchObject({ eingesehenAm: null, ergebnis: null });
+  });
+
+  it('doppelte Werte derselben Person: der mit der höchsten Nummer gilt', async () => {
+    const g = art();
+    dabei(g.id, 10, 'Anna Eins');
+    falsch.angabenSetzen(g.id, { person: 10, eingesehen: '2020-01-01' });
+    const k = falsch.angabenKategorieAnlegen(g.id);
+    const alt = falsch.angabenWerte(g.id)[0];
+    falsch.basis.werte.push({
+      id: alt.id + 50,
+      dataCategoryId: k,
+      value: alt.value.replace('2020-01-01', '2026-05-05'),
+    });
+    const l = (await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER))!;
+    expect(l[0].eingesehenAm).toBe('2026-05-05');
+  });
+
+  it('die Gruppenfelder einer älteren Art zählen nicht mehr: alte Feldwerte sind keine Angaben (E73)', async () => {
+    const g = art();
+    dabei(g.id, 10, 'Anna Eins');
+    falsch.felder.set(g.id, [
+      {
+        id: 1,
+        name: 'Eingesehen am',
+        fieldTypeCode: 'date',
+        securityLevel: 4,
+        useInRegistrationForm: false,
+        requiredInRegistrationForm: false,
+      },
+    ]);
+    falsch.feldSetzen(g.id, 10, 'Eingesehen am', '2026-11-03');
+    const l = (await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER))!;
+    expect(l[0].eingesehenAm).toBeNull();
   });
 
   it('Leiter stehen nicht in der Liste, inaktive Mitglieder ebenfalls', async () => {
@@ -182,29 +202,22 @@ describe('Personen einer Nachweis-Art lesen', () => {
     expect(l[2].aufgabe).toMatchObject({ seit: '2026-11-01' });
   });
 
-  it('die Felder werden nach ihrem NAMEN gefunden, nicht nach einer Nummer (ChurchTools nummeriert je Gruppe)', async () => {
-    const g = art();
-    dabei(g.id, 10, 'Anna Eins');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[0].name, '2026-11-03');
-    // Die Mitglieder-Antwort trägt andere Nummern als die Felddefinition – nur der Name verbindet beide.
-    const echt = ct.ctAlleSeiten.getMockImplementation()!;
-    ct.ctAlleSeiten.mockImplementation(async (pfad: string, limit?: number) => {
-      const liste = (await echt(pfad, limit)) as { fields?: { id: number }[] }[];
-      return liste.map((m) => ({
-        ...m,
-        fields: m.fields?.map((f) => ({ ...f, id: f.id + 7000 })),
-      }));
-    });
-    const l = (await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER))!;
-    expect(l[0].eingesehenAm).toBe('2026-11-03');
-  });
-
   it('liest die Folgeaufgaben seitenweise – mit jeder Erneuerung kommen erledigte dazu (limit/page greifen, gemessen 20.11.2026)', async () => {
     const g = art();
     dabei(g.id, 10, 'Anna Eins');
     await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER);
     expect(ct.ctAlleSeiten).toHaveBeenCalledWith(`/groups/${g.id}/followups`);
     expect(ct.ctDaten).not.toHaveBeenCalledWith(`/groups/${g.id}/followups`);
+  });
+
+  it('Angaben nicht lesbar (Kategorie fehlt oder nicht zu sehen, 403 an den Werten): null, nie „keine Angaben“', async () => {
+    const g = art();
+    dabei(g.id, 10, 'Anna Eins');
+    falsch.angabenLesenScheitert = 403;
+    expect(await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER)).toBeNull();
+    falsch.angabenLesenScheitert = null;
+    falsch.basis.kategorien = [];
+    expect(await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER)).toBeNull();
   });
 
   it('Mitglieder nicht lesbar (403): null, nicht „niemand“ – ebenso die Aufgaben', async () => {
@@ -214,6 +227,18 @@ describe('Personen einer Nachweis-Art lesen', () => {
     falsch.ohneMitgliederRecht.clear();
     falsch.ohneAufgabenRecht.add(g.id);
     expect(await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER)).toBeNull();
+  });
+
+  it('Angaben gerade nicht lesbar (500/503/429): wirft – nie „keine Angaben“', async () => {
+    const g = art();
+    dabei(g.id, 10, 'Anna Eins');
+    for (const status of [500, 503, 429]) {
+      falsch.angabenLesenScheitert = status;
+      await expect(
+        nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER),
+        String(status),
+      ).rejects.toMatchObject({ status });
+    }
   });
 
   it('ein vorübergehender Fehler (500/503) wirft – bei Mitgliedern, Aufgaben und Personen', async () => {
@@ -272,8 +297,8 @@ describe('Personen einer Nachweis-Art lesen', () => {
     const g = art(E_ANTRAG);
     dabei(g.id, 10, 'Zoe Gültig');
     dabei(g.id, 11, 'Anna Fehlt');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[0].name, '2026-11-03');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[1].name, '2026-10-20');
+    falsch.angabenSetzen(g.id, { person: 10, eingesehen: '2026-11-03' });
+    falsch.angabenSetzen(g.id, { person: 10, ausgestellt: '2026-10-20' });
     falsch.aufgabeSetzen(g.id, { personId: 11, createdDate: '2026-09-01T10:00:00Z' });
     person(10);
     person(11, { street: null });

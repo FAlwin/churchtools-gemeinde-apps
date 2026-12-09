@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { NACHWEIS_FELDER, type NachweisEinstellungen } from '@shared/anmeldung/nachweise';
+import type { NachweisEinstellungen } from '@shared/anmeldung/nachweise';
+import { NACHWEIS_ANGABEN_NAMEN } from '@shared/anmeldung/nachweisAngaben';
 import {
   antragVorgabe,
   pdfFeldStil,
@@ -70,7 +71,7 @@ const alles: NachweisErgebnis = {
   befund: {
     gruppeId: 99,
     gruppenName: 'Nachweis: Führungszeugnis',
-    felder: NACHWEIS_FELDER.map((f) => f.name),
+    angaben: [...NACHWEIS_ANGABEN_NAMEN],
     vertrauen: [{ personId: 7, name: 'Anna Leitung' }],
     ablauf: { an: true, schritte: 4 },
     antrag: { vorlageId: 17, haengt: true },

@@ -36,7 +36,7 @@ import {
   type ModulPort,
   type Wert,
 } from '../ct/modulDaten';
-import { datenRechteNummernAus } from '../ct/rollenRechte';
+import { datenRechteNummernAus, type DatenRechteNummern } from '../ct/rollenRechte';
 import { NACHWEIS_MODULRECHT, NACHWEIS_STAND_KATEGORIE } from './nachweise';
 import type { StandFuerLeitung } from './nachweisStand';
 
@@ -351,6 +351,24 @@ export async function artNamenLesen(
 
 // ── Einrichten (Admin) ──────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Die Nummern der Datenspeicher-Rechte der Erweiterung aus `GET /permissions/definitions` – die eine Stelle dafür (Stand und
+ * Angaben je Nachweis-Art, `nachweisAngaben.ts`). Wirft `anders`, wenn ChurchTools sie nicht kennt.
+ */
+export async function datenRechteLesen(ct: CtPort): Promise<DatenRechteNummern> {
+  const n = datenRechteNummernAus(
+    await ct.holen<unknown>('/permissions/definitions'),
+    NACHWEIS_MODULRECHT.modul,
+  );
+  if (!n)
+    throw new GruppenartFehler(
+      'anders',
+      `ChurchTools kennt die Rechte des Datenspeichers der Erweiterung nicht (Modul „${NACHWEIS_MODULRECHT.modul}“). Ist die Erweiterung richtig installiert?`,
+      '',
+    );
+  return n;
+}
+
 const zielName = (z: RechtZiel): string => {
   switch (z.art) {
     case 'status':
@@ -385,16 +403,7 @@ export async function standAblageSichern(
     NACHWEIS_STAND_KATEGORIE,
     verweigert,
   );
-  const n = datenRechteNummernAus(
-    await ct.holen<unknown>('/permissions/definitions'),
-    NACHWEIS_MODULRECHT.modul,
-  );
-  if (!n)
-    throw new GruppenartFehler(
-      'anders',
-      `ChurchTools kennt die Rechte des Datenspeichers der Erweiterung nicht (Modul „${NACHWEIS_MODULRECHT.modul}“). Ist die Erweiterung richtig installiert?`,
-      '',
-    );
+  const n = await datenRechteLesen(ct);
   const lesen: SollRecht[] = [
     { authId: n.kategorieSehen, name: 'Kategorie „Nachweis-Stand“ sehen', dataId: kategorie },
     { authId: n.datenSehen, name: 'Daten „Nachweis-Stand“ sehen', dataId: kategorie },

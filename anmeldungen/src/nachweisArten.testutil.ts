@@ -11,6 +11,14 @@
 import { vi } from 'vitest';
 import { ApiError } from '@ui/ct/fehler';
 import { FalschesCt, type Aufruf } from '@shared/ct/gruppenart.testutil';
+import {
+  NACHWEIS_ANGABEN_KUERZEL_PRAEFIX,
+  angabenAusWert,
+  angabenWert,
+  nachweisAngabenKategorie,
+  nachweisAngabenKuerzel,
+  type NachweisAngaben,
+} from '@shared/anmeldung/nachweisAngaben';
 
 export interface FeldStand {
   id: number;
@@ -150,6 +158,8 @@ export class FalschesNachweisCt {
   ignoriere: string[] = [];
   scheitert: { muster: string; status: number }[] = [];
   sichtbarkeitFest: string | null = null;
+  /** Lesen der Werte einer Angaben-Kategorie scheitert mit diesem Status (403 = kein Recht, 503 = vorübergehend). */
+  angabenLesenScheitert: number | null = null;
   /** Rechte der angemeldeten Person (`/permissions/global`). */
   global: unknown = {
     churchcore: { 'administer persons': true, 'administer church html templates': true },
@@ -188,6 +198,61 @@ export class FalschesNachweisCt {
     return g;
   }
 
+  /** Die Kategorie der Angaben einer Art im Datenspeicher (N5a) – angelegt, wenn es sie noch nicht gibt. Aus dem Erzeuger. */
+  angabenKategorieAnlegen(gruppeId: number, artName = 'Test'): number {
+    const k = nachweisAngabenKategorie(gruppeId, artName);
+    const da = this.basis.kategorien.find((x) => x.shorty === k.kuerzel);
+    if (da) return da.id;
+    const id = 100 + this.basis.kategorien.length;
+    this.basis.kategorien.push({ id, shorty: k.kuerzel, name: k.name });
+    return id;
+  }
+
+  /** Angaben einer Person im Datenspeicher setzen (Wert aus dem Erzeuger `angabenWert`; ersetzt vorhandene der Person). */
+  angabenSetzen(
+    gruppeId: number,
+    a: Partial<Omit<NachweisAngaben, 'person'>> & { person: number },
+  ): void {
+    const kategorie = this.angabenKategorieAnlegen(gruppeId);
+    // Mehrere Aufrufe für dieselbe Person ergänzen sich (wie die drei Felder früher).
+    const voll: NachweisAngaben = {
+      eingesehen: null,
+      ausgestellt: null,
+      ergebnis: null,
+      ...this.angabenVon(gruppeId, a.person),
+      ...a,
+    };
+    this.basis.werte = this.basis.werte.filter(
+      (w) => !(w.dataCategoryId === kategorie && angabenAusWert(w)?.person === a.person),
+    );
+    this.basis.werte.push({
+      id: this.naechste++,
+      dataCategoryId: kategorie,
+      value: angabenWert(voll),
+    });
+  }
+
+  /** Was im Datenspeicher für diese Person steht – nachsichtig gelesen, mehrere: der mit der höchsten Nummer. */
+  angabenVon(gruppeId: number, personId: number): NachweisAngaben | null {
+    const kategorie = this.basis.kategorien.find(
+      (x) => x.shorty === nachweisAngabenKuerzel(gruppeId),
+    )?.id;
+    const alle = this.basis.werte
+      .filter((w) => w.dataCategoryId === kategorie)
+      .sort((x, y) => y.id - x.id)
+      .map((w) => angabenAusWert(w))
+      .filter((a) => a?.person === personId);
+    return alle[0] ?? null;
+  }
+
+  /** Alle Werte (roh) der Angaben-Kategorie einer Art. */
+  angabenWerte(gruppeId: number) {
+    const kategorie = this.basis.kategorien.find(
+      (x) => x.shorty === nachweisAngabenKuerzel(gruppeId),
+    )?.id;
+    return this.basis.werte.filter((w) => w.dataCategoryId === kategorie);
+  }
+
   mitgliedSetzen(gruppeId: number, m: Partial<MitgliedStand> & { personId: number }): void {
     const liste = this.mitglieder.get(gruppeId) ?? [];
     liste.push({
@@ -213,10 +278,19 @@ export class FalschesNachweisCt {
   rollenVon(gruppeId: number): GruppenRolleStand[] {
     let liste = this.gruppenRollen.get(gruppeId);
     if (!liste) {
-      liste = [
-        { id: 3000 + gruppeId, groupTypeRoleId: 53, htmlTemplateIds: [] },
-        { id: 4000 + gruppeId, groupTypeRoleId: 56, htmlTemplateIds: [] },
-      ];
+      // Je Gruppenart-Rolle der Art der Gruppe eine Gruppenrolle (Teilnehmer 3000 + Gruppe, Leiter 4000 + Gruppe).
+      const typ = this.gruppen.get(gruppeId)?.groupTypeId;
+      const art = this.basis.rollen.filter((r) => r.groupTypeId === typ);
+      liste = art.length
+        ? art.map((r) => ({
+            id: (r.isLeader ? 4000 : 3000) + gruppeId,
+            groupTypeRoleId: r.id,
+            htmlTemplateIds: [],
+          }))
+        : [
+            { id: 3000 + gruppeId, groupTypeRoleId: 53, htmlTemplateIds: [] },
+            { id: 4000 + gruppeId, groupTypeRoleId: 56, htmlTemplateIds: [] },
+          ];
       this.gruppenRollen.set(gruppeId, liste);
     }
     return liste;
@@ -295,6 +369,15 @@ export class FalschesNachweisCt {
   holen = async <T>(pfad: string): Promise<T> => {
     await Promise.resolve();
     if (pfad === '/permissions/global') return this.global as T;
+    if (
+      this.angabenLesenScheitert !== null &&
+      /^\/custommodules\/\d+\/customdatacategories\/\d+\/customdatavalues$/.test(pfad)
+    ) {
+      const kategorie = Number(/customdatacategories\/(\d+)\//.exec(pfad)![1]);
+      const k = this.basis.kategorien.find((x) => x.id === kategorie);
+      if (k?.shorty.startsWith(NACHWEIS_ANGABEN_KUERZEL_PRAEFIX))
+        throw new ApiError(this.angabenLesenScheitert, 'ChurchTools antwortet nicht');
+    }
     if (pfad === '/whoami') return { id: this.ichId, firstName: 'Anna', lastName: 'Leitung' } as T;
     let m: RegExpExecArray | null;
     if ((m = /^\/notes\/follow_up\/(\d+)$/.exec(pfad))) {

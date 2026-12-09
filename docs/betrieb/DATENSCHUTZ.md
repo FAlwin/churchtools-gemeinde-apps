@@ -138,6 +138,17 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
   (`ui/anmeldeformular/FeldEingabe.tsx`, `VERLAUF_BLEIBT` in `anmeldungen/src/anzeige.ts`). Anfrage an den
   ChurchTools-Support ist gestellt.
 
+**Nachweise (Führungszeugnis, JuLeiCa u. Ä.)**
+
+- „Eingesehen am“, „Ausgestellt am“ und „Ergebnis“ je Person stehen im **Datenspeicher der Erweiterung**
+  (Kategorie `nachweis-angaben-<Gruppe>`, ein Wert je Person), **nicht in Gruppenfeldern**. ChurchTools behält jeden Wert, der je in
+  einem Gruppenfeld stand, dauerhaft im Verlauf von Gruppe und Person – das ließe sich nicht löschen (§ 72a Abs. 5 SGB VIII).
+  Im Datenspeicher gibt es keinen Verlauf; ein gelöschter Wert ist weg.
+- Sehen und ändern dürfen die Angaben nur die Vertrauenspersonen der jeweiligen Nachweis-Gruppe (Rechte an genau dieser Kategorie
+  und der Gruppenrolle der Leitung dieser Gruppe).
+- Die **Mitgliedschaft** in „Nachweis: …“ bleibt im Verlauf der Person sichtbar (ChurchTools-Verhalten, nicht beeinflussbar).
+- Ältere Werte in den früheren Gruppenfeldern werden nicht übernommen und nicht angefasst.
+
 **Fremddienste:** keine. Einzige Anfrage außerhalb von ChurchTools ist eine Erreichbarkeitsprüfung der
 eingetragenen Formular-Adresse ohne Daten (`fetch(..., { mode: 'no-cors' })`, `anmeldungen/src/gemeinde.ts:193`).
 

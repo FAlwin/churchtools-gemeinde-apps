@@ -2,23 +2,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import {
-  ERGEBNIS_EINTRAG,
-  ERGEBNIS_OHNE,
   NACHWEIS_ABLAUF_NAME,
-  NACHWEIS_FELDER,
   NACHWEIS_LEITER_RECHTE,
   NACHWEIS_STAND_KATEGORIE,
   NACHWEIS_TEILNEHMER_RECHTE,
   nachweisEinstellungenLesen,
-  nachweisFeldAnlage,
   nachweisGruppenName,
   nachweisNotiz,
   nachweisSchritte,
   type NachweisEinstellungen,
 } from '@shared/anmeldung/nachweise';
-import { STUFE_NACHWEIS } from '@shared/anmeldung/felder';
+import {
+  NACHWEIS_ANGABEN_NAMEN,
+  nachweisAngabenKategorie,
+  nachweisAngabenKuerzel,
+  nachweisAngabenRechte,
+} from '@shared/anmeldung/nachweisAngaben';
+import { datenRechteNummernAus } from '@shared/ct/rollenRechte';
 import {
   NACHWEIS_SCHRITTE,
+  adminNachziehen,
   nachweisArtSichern,
   nachweisArtenKurz,
   nachweisArtenLesen,
@@ -29,10 +32,11 @@ import { FalschesNachweisCt, type SchrittStand } from './nachweisArten.testutil'
 
 /**
  * Die Nachweis-Arten gegen ein nachgestelltes ChurchTools (`FalschesNachweisCt`): Der Anschluss `@ui/ct/verbindung` ist
- * ersetzt. Soll-Werte kommen aus den Erzeugern (`NACHWEIS_LEITER_RECHTE`, `nachweisSchritte`, `nachweisFeldAnlage`), nicht
+ * ersetzt. Soll-Werte kommen aus den Erzeugern (`NACHWEIS_LEITER_RECHTE`, `nachweisSchritte`, `nachweisAngabenRechte`), nicht
  * aus abgeschriebenen Zahlen.
  */
 vi.mock('@ui/ct/verbindung', () => ({
+  KeinSpeicherRecht: class KeinSpeicherRecht extends Error {},
   ctAnfrage: vi.fn(),
   ctDaten: vi.fn(),
   ctAlleSeiten: vi.fn(),
@@ -76,7 +80,7 @@ beforeEach(() => {
 
 /** Schreibaufrufe in der Reihenfolge, in der sie stattfanden – als „METHODE pfad“. */
 const reihe = () => falsch.aufrufe.map((a) => `${a.methode} ${a.pfad}`);
-/** Die Aufrufe, die eine Gruppe anlegen (nicht die Felder darin: auch die beginnen mit „POST /groups“). */
+/** Die Aufrufe, die eine Gruppe anlegen. */
 const gruppenAngelegt = () =>
   falsch.aufrufe.filter((a) => a.methode === 'POST' && a.pfad === '/groups');
 const gruppeDerArt = () => [...falsch.gruppen.values()].find((g) => g.name.startsWith('Nachweis'))!;
@@ -94,8 +98,15 @@ describe('Anlegen einer neuen Nachweis-Art', () => {
     expect(nach('POST /group/grouptypes')).toBeLessThan(nach('PUT /permissions'));
     expect(nach('PUT /permissions')).toBeLessThan(nach('POST /groups'));
     expect(nach('POST /groups')).toBeLessThan(nach('PATCH /groups'));
-    expect(nach('PATCH /groups')).toBeLessThan(nach('POST /groups/' + g.id + '/memberfields'));
-    expect(nach('memberfields/group')).toBeLessThan(nach('PUT /groups/' + g.id + '/members'));
+    // N5a: Kategorie der Angaben VOR den Vertrauenspersonen, nie ein Gruppenfeld.
+    const kategorie = r.findIndex(
+      (x, i) =>
+        x.includes('customdatacategories') &&
+        JSON.stringify(falsch.aufrufe[i].json).includes(nachweisAngabenKuerzel(g.id)),
+    );
+    expect(nach('PATCH /groups')).toBeLessThan(kategorie);
+    expect(kategorie).toBeLessThan(nach('PUT /groups/' + g.id + '/members'));
+    expect(falsch.schreibend('memberfields')).toEqual([]);
     expect(nach('PUT /groups/' + g.id + '/members')).toBeLessThan(nach('POST /routines'));
     expect(nach('POST /routines')).toBeLessThan(nach('PATCH /routines'));
 
@@ -110,7 +121,7 @@ describe('Anlegen einer neuen Nachweis-Art', () => {
     expect(erg.befund).toMatchObject({
       gruppeId: g.id,
       gruppenName: 'Nachweis: Führungszeugnis',
-      felder: NACHWEIS_FELDER.map((f) => f.name),
+      angaben: [...NACHWEIS_ANGABEN_NAMEN],
       ablauf: { an: true, schritte: 4 },
     });
   });
@@ -155,17 +166,54 @@ describe('Anlegen einer neuen Nachweis-Art', () => {
     expect(erg.gruppeId).toBe(gruppeDerArt().id);
   });
 
-  it('Felder: drei, Stufe aus der Konstante, nicht im Anmeldeformular', async () => {
+  it('Angaben (N5a): Kategorie je Art mit Namen aus dem Erzeuger, keine Gruppenfelder', async () => {
+    const erg = await nachweisArtSichern(EINGABE, ICH);
+    expect(erg.fehler).toBeNull();
+    const g = gruppeDerArt();
+    const soll = nachweisAngabenKategorie(g.id, 'Führungszeugnis');
+    expect(falsch.basis.kategorien.filter((k) => k.shorty === soll.kuerzel)).toEqual([
+      expect.objectContaining({ shorty: soll.kuerzel, name: soll.name }),
+    ]);
+    expect(falsch.felder.get(g.id) ?? []).toEqual([]);
+    expect(falsch.schreibend('memberfields')).toEqual([]);
+  });
+
+  it('Angaben (N5a): fünf Rechte NUR an dieser Kategorie, an die Gruppenrolle der Leitung dieser Art – nicht an die Gruppenart-Rolle', async () => {
     await nachweisArtSichern(EINGABE, ICH);
-    const felder = falsch.felder.get(gruppeDerArt().id)!;
-    expect(felder.map((f) => f.name)).toEqual(['Eingesehen am', 'Ausgestellt am', 'Ergebnis']);
-    for (const f of felder) {
-      expect(f.securityLevel).toBe(STUFE_NACHWEIS);
-      expect(f.useInRegistrationForm).toBe(false);
-    }
-    expect(felder[2].options?.map((o) => o.name)).toEqual([ERGEBNIS_OHNE, ERGEBNIS_EINTRAG]);
-    const post = falsch.schreibend('memberfields/group').map((a) => a.json);
-    expect(post).toEqual(NACHWEIS_FELDER.map((f) => nachweisFeldAnlage(f)));
+    const g = gruppeDerArt();
+    const kategorie = falsch.basis.kategorien.find(
+      (k) => k.shorty === nachweisAngabenKuerzel(g.id),
+    )!.id;
+    const n = datenRechteNummernAus(falsch.basis.definitionen, 'anmeldungen')!;
+    const soll = nachweisAngabenRechte(n, kategorie, 'Führungszeugnis').map(
+      ({ authId, dataId }) => ({ authId, dataId }),
+    );
+    expect(soll).toHaveLength(5);
+    // Die Leiter-Gruppenrolle dieser Gruppe: 4000 + Gruppe (die Gruppenart-Rolle „Leiter“ ist 54, eine andere Nummer).
+    const leiterRolle = falsch.basis.rollen.find((r) => r.isLeader)!.id;
+    const rolleInGruppe = falsch.rollenVon(g.id).find((r) => r.groupTypeRoleId === leiterRolle)!.id;
+    expect(falsch.basis.rechteAn.get(`group_role:${rolleInGruppe}`)).toEqual(soll);
+    // Nie an die Teilnehmer-Gruppenrolle und nicht an die Gruppenart-Rolle.
+    for (const r of falsch.rollenVon(g.id).filter((x) => x.id !== rolleInGruppe))
+      expect(falsch.basis.rechteAn.get(`group_role:${r.id}`)).toBeUndefined();
+    expect(
+      (falsch.basis.rechte.get(leiterRolle) ?? []).filter((r) => r.dataId === kategorie),
+    ).toEqual([]);
+  });
+
+  it('Angaben (N5a): ChurchTools nimmt die Rechte nicht an (200, nichts übernommen) → NichtUebernommen, Schritt nicht erledigt', async () => {
+    falsch.basis.ignoriere = ['PUT /permissions/group_role'];
+    const erg = await nachweisArtSichern(EINGABE, ICH);
+    expect(erg.fehler).toBeInstanceOf(NichtUebernommen);
+    expect(erg.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen']);
+  });
+
+  it('Angaben (N5a): „Erfolg“ ohne Kategorie (201, nichts angelegt) → Fehler, keine Rechte an einer Kategorie ins Leere', async () => {
+    falsch.basis.ignoriere = ['POST /custommodules'];
+    const erg = await nachweisArtSichern(EINGABE, ICH);
+    expect(erg.fehler).toBeInstanceOf(ApiError);
+    expect(erg.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen']);
+    expect(falsch.schreibend('PUT /permissions/group_role')).toEqual([]);
   });
 
   it('Vertrauensperson ist Leiter der Gruppe', async () => {
@@ -226,71 +274,22 @@ describe('Anlegen einer neuen Nachweis-Art', () => {
     expect(falsch.schreibend('memberfields')).toEqual([]);
   });
 
-  it('(c) Felder: ChurchTools übernimmt die Stufe nicht → NichtUebernommen, nicht „fertig“', async () => {
+  it('(c) bestehende Gruppenfelder einer älteren Art bleiben unberührt: nichts angelegt, geändert, gelöscht (E73)', async () => {
     falsch.mitArt();
     const g = falsch.gruppeAnlegen('Nachweis: Führungszeugnis');
-    falsch.felder.set(g.id, [
-      {
-        id: 1,
-        name: 'Eingesehen am',
-        fieldTypeCode: 'date',
-        securityLevel: 1,
-        useInRegistrationForm: false,
-        requiredInRegistrationForm: false,
-      },
-    ]);
-    falsch.ignoriere = ['PATCH /groups/' + g.id + '/memberfields'];
-    const erg = await nachweisArtSichern({ ...EINGABE, gruppeId: g.id }, ICH);
-    expect(erg.fehler).toBeInstanceOf(NichtUebernommen);
-    expect(erg.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen']);
-  });
-
-  it('(c) allein die zu niedrige Stufe genügt: ein sonst vollständiges Feld wird heraufgesetzt', async () => {
-    falsch.mitArt();
-    const g = falsch.gruppeAnlegen('Nachweis: Führungszeugnis');
-    falsch.felder.set(
-      g.id,
-      NACHWEIS_FELDER.map((f, i) => ({
-        ...nachweisFeldAnlage(f),
-        id: i + 1,
-        // Eine Stufe weit unter der Vorgabe – sonst ist alles da (Antworten, nicht im Anmeldeformular).
-        securityLevel: STUFE_NACHWEIS - 2,
-        options: 'optionen' in f ? f.optionen.map((name, k) => ({ id: `o${k}`, name })) : undefined,
-      })),
-    );
+    const feld = {
+      id: 1,
+      name: 'Eingesehen am',
+      fieldTypeCode: 'date',
+      securityLevel: 1,
+      useInRegistrationForm: false,
+      requiredInRegistrationForm: false,
+    };
+    falsch.felder.set(g.id, [{ ...feld }]);
     const erg = await nachweisArtSichern({ ...EINGABE, gruppeId: g.id }, ICH);
     expect(erg.fehler).toBeNull();
-    expect(falsch.felder.get(g.id)!.map((f) => f.securityLevel)).toEqual([
-      STUFE_NACHWEIS,
-      STUFE_NACHWEIS,
-      STUFE_NACHWEIS,
-    ]);
-    // keine neuen Felder, die Antworten behalten ihre Nummern
-    expect(falsch.felder.get(g.id)).toHaveLength(3);
-    expect(falsch.felder.get(g.id)![2].options?.map((o) => o.id)).toEqual(['o0', 'o1']);
-  });
-
-  it('(c) ein Feld mit zu niedriger Stufe wird auf die Stufe heraufgesetzt, die Antworten bleiben', async () => {
-    falsch.mitArt();
-    const g = falsch.gruppeAnlegen('Nachweis: Führungszeugnis');
-    falsch.felder.set(g.id, [
-      {
-        id: 1,
-        name: 'Ergebnis',
-        fieldTypeCode: 'radioselect',
-        securityLevel: 1,
-        useInRegistrationForm: false,
-        requiredInRegistrationForm: false,
-        options: [{ id: 'a1', name: ERGEBNIS_OHNE }],
-      },
-    ]);
-    const erg = await nachweisArtSichern({ ...EINGABE, gruppeId: g.id }, ICH);
-    expect(erg.fehler).toBeNull();
-    const f = falsch.felder.get(g.id)!.find((x) => x.name === 'Ergebnis')!;
-    expect(f.securityLevel).toBe(STUFE_NACHWEIS);
-    // die vorhandene Antwort behält ihre Nummer, die zweite kommt dazu
-    expect(f.options?.map((o) => o.name)).toEqual([ERGEBNIS_OHNE, ERGEBNIS_EINTRAG]);
-    expect(f.options?.[0].id).toBe('a1');
+    expect(falsch.schreibend('memberfields')).toEqual([]);
+    expect(falsch.felder.get(g.id)).toEqual([feld]);
   });
 });
 
@@ -344,7 +343,7 @@ describe('Teilerfolg und „Nochmal“', () => {
     const erst = await nachweisArtSichern(EINGABE, ICH);
     expect(erst.fehler).toBeInstanceOf(ApiError);
     expect((erst.fehler as ApiError).status).toBe(503);
-    expect(erst.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen', 'felder', 'leitung']);
+    expect(erst.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen', 'angaben', 'leitung']);
     expect(erst.befund).toBeNull();
     expect(erst.gruppeId).not.toBeNull();
 
@@ -359,7 +358,10 @@ describe('Teilerfolg und „Nochmal“', () => {
     expect(neu.filter((x) => x.includes('memberfields'))).toEqual([]);
     expect(neu.filter((x) => x.includes('/members/'))).toEqual([]);
     expect(falsch.gruppen.size).toBe(1);
-    expect(falsch.felder.get(erst.gruppeId!)).toHaveLength(3);
+    // Die Kategorie der Angaben steht schon: „Nochmal“ legt keine zweite an, Rechte werden nicht doppelt gesetzt.
+    expect(
+      falsch.basis.kategorien.filter((k) => k.shorty === nachweisAngabenKuerzel(erst.gruppeId!)),
+    ).toHaveLength(1);
     expect(falsch.routinen.size).toBe(1);
   });
 
@@ -385,7 +387,7 @@ describe('Teilerfolg und „Nochmal“', () => {
   });
 
   it('ein 5xx bricht ab, ohne etwas zu löschen oder zu verwerfen', async () => {
-    falsch.scheitert = [{ muster: 'memberfields/group', status: 503 }];
+    falsch.scheitert = [{ muster: 'POST /custommodules', status: 503 }];
     const erg = await nachweisArtSichern(EINGABE, ICH);
     expect((erg.fehler as ApiError).status).toBe(503);
     expect(erg.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen']);
@@ -406,7 +408,7 @@ describe('Teilerfolg und „Nochmal“', () => {
     falsch.ignoriere = ['PATCH /routines'];
     const erg = await nachweisArtSichern(EINGABE, ICH);
     expect(erg.fehler).toBeInstanceOf(NichtUebernommen);
-    expect(erg.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen', 'felder', 'leitung']);
+    expect(erg.erledigt).toEqual(['grundlage', 'gruppe', 'einstellungen', 'angaben', 'leitung']);
   });
 });
 
@@ -550,11 +552,9 @@ describe('Bearbeiten', () => {
     expect(falsch.schreibende('DELETE')).toEqual([]);
   });
 
-  it('eine Leitung mit eigenen Angaben wird nicht entfernt (das löschte sie): 409, nichts gelöscht', async () => {
+  it('eine Leitung mit eigenen Angaben im Datenspeicher wird nicht entfernt: 409, nichts gelöscht', async () => {
     const id = await angelegt();
-    falsch.mitglieder.get(id)!.find((m) => m.personId === 8)!.fields = [
-      { id: 1, value: '2026-01-02' },
-    ];
+    falsch.angabenSetzen(id, { person: 8, eingesehen: '2026-01-02' });
     const erg = await nachweisArtSichern(
       { gruppeId: id, name: 'Führungszeugnis', einstellungen: E, vertrauen: [7], entfernen: [8] },
       ICH,
@@ -562,6 +562,22 @@ describe('Bearbeiten', () => {
     expect((erg.fehler as ApiError).status).toBe(409);
     expect(falsch.schreibende('DELETE')).toEqual([]);
     expect(falsch.mitglieder.get(id)).toHaveLength(2);
+  });
+
+  it('Entfernen: sind die Angaben nicht lesbar (403, 503), wird nicht entfernt – nie „keine Angaben“', async () => {
+    const id = await angelegt();
+    for (const status of [403, 503]) {
+      falsch.angabenLesenScheitert = status;
+      const erg = await nachweisArtSichern(
+        { gruppeId: id, name: 'Führungszeugnis', einstellungen: E, vertrauen: [7], entfernen: [8] },
+        ICH,
+      );
+      // 403: eigene Meldung (409, „ließ sich nicht lesen“); vorübergehend: der Fehler selbst – keine Folgefehler.
+      expect((erg.fehler as ApiError).status).toBe(status === 403 ? 409 : 503);
+      if (status === 403) expect((erg.fehler as Error).message).toContain('ließ sich nicht lesen');
+      expect(falsch.schreibende('DELETE')).toEqual([]);
+      expect(falsch.mitglieder.get(id)).toHaveLength(2);
+    }
   });
 
   it('die letzte Vertrauensperson lässt sich nicht entfernen', async () => {
@@ -699,6 +715,7 @@ describe('Einstieg auf der Startseite', () => {
     falsch.mitArt();
     falsch.global = OHNE_ADMIN;
     const g = falsch.gruppeAnlegen('Nachweis: X', nachweisNotiz(E));
+    falsch.angabenKategorieAnlegen(g.id);
     expect(await nachweisEinstieg(new Set([g.id]))).toMatchObject({
       darfEinrichten: false,
       arten: [{ id: g.id, personen: [] }],
@@ -715,5 +732,63 @@ describe('Einstieg auf der Startseite', () => {
   it('nicht lesbar (5xx): null – die Startseite bleibt, die Karte fehlt nur', async () => {
     ct.ctDaten.mockRejectedValue(new ApiError(503, 'weg'));
     expect(await nachweisEinstieg(new Set([1]))).toBeNull();
+  });
+});
+
+describe('Admin zieht nach (N5a): Kategorie und Rechte für Arten von früher', () => {
+  /** Zwei fertige Arten und eine unfertige (ohne Einstellungen), wie vor N5a angelegt: ohne Kategorie der Angaben. */
+  function altBestand() {
+    falsch.mitArt();
+    const a = falsch.gruppeAnlegen('Nachweis: Führungszeugnis', nachweisNotiz(E));
+    const b = falsch.gruppeAnlegen('Nachweis: Erste Hilfe', nachweisNotiz(E));
+    const unfertig = falsch.gruppeAnlegen('Nachweis: Halbfertig');
+    return { a, b, unfertig };
+  }
+  const anKategorie = (gruppe: number) => {
+    const k = falsch.basis.kategorien.find((x) => x.shorty === nachweisAngabenKuerzel(gruppe));
+    const rolle = falsch.rollenVon(gruppe).find((r) => r.groupTypeRoleId === 56)!.id;
+    return { k, rechte: falsch.basis.rechteAn.get(`group_role:${rolle}`) };
+  };
+
+  it('legt je fertiger Art Kategorie und fünf Rechte an die Leitung DIESER Art an; die unfertige bleibt unberührt', async () => {
+    const { a, b, unfertig } = altBestand();
+    expect(await adminNachziehen()).toBe(true);
+    for (const g of [a, b]) {
+      const { k, rechte } = anKategorie(g.id);
+      expect(k).toBeDefined();
+      expect(rechte).toHaveLength(5);
+      expect(rechte!.every((r) => r.dataId === k!.id)).toBe(true);
+    }
+    // Zwei Arten, zwei verschiedene Kategorien und Rollen – keine Rechte quer.
+    expect(anKategorie(a.id).k!.id).not.toBe(anKategorie(b.id).k!.id);
+    expect(anKategorie(unfertig.id).k).toBeUndefined();
+  });
+
+  it('ein zweiter Lauf schreibt nichts mehr (nur Fehlendes wird ergänzt)', async () => {
+    altBestand();
+    await adminNachziehen();
+    falsch.aufrufe = [];
+    expect(await adminNachziehen()).toBe(true);
+    expect(falsch.aufrufe).toEqual([]);
+  });
+
+  it('fehlt nur ein Recht, wird genau dieses nachgeholt; nichts wird entzogen', async () => {
+    const { a } = altBestand();
+    await adminNachziehen();
+    const rolle = falsch.rollenVon(a.id).find((r) => r.groupTypeRoleId === 56)!.id;
+    const schluessel = `group_role:${rolle}`;
+    const alle = falsch.basis.rechteAn.get(schluessel)!;
+    const fehlt = alle.pop()!;
+    falsch.aufrufe = [];
+    expect(await adminNachziehen()).toBe(true);
+    const puts = falsch.schreibend('PUT /permissions/group_role');
+    expect(puts.map((x) => x.json)).toEqual([{ authId: fehlt.authId, dataId: [fehlt.dataId] }]);
+    expect(falsch.basis.rechteAn.get(schluessel)).toHaveLength(5);
+  });
+
+  it('scheitert das Nachziehen (503), meldet sie false und wirft nicht – die Seite bleibt', async () => {
+    altBestand();
+    falsch.scheitert = [{ muster: 'PUT /permissions/group_role', status: 503 }];
+    expect(await adminNachziehen()).toBe(false);
   });
 });

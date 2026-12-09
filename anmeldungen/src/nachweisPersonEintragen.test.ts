@@ -4,10 +4,8 @@ import { ApiError, NichtUebernommen, Unklar } from '@ui/ct/fehler';
 import { plusTage } from '@shared/ct/datum';
 import { _vergissGemeindeZeitzone, heuteImKalender, merkeGemeindeZeitzone } from '@shared/ct/zeit';
 import {
-  ERGEBNIS_OHNE,
   NACHWEIS_AUFGABE_ERNEUT,
   NACHWEIS_AUFGABE_ERSTE,
-  NACHWEIS_FELDER,
   nachweisNotiz,
   type NachweisEinstellungen,
 } from '@shared/anmeldung/nachweise';
@@ -25,7 +23,7 @@ import { FalschesNachweisCt } from './nachweisArten.testutil';
 /**
  * „Person eintragen“ (N4) gegen das nachgestellte ChurchTools der Nachweise. Der Ablauf der Art ist nachgebaut wie gemessen
  * (M13): Wer aktiv als Teilnehmer eingetragen wird, hat im selben Aufruf die Aufgabe „Einsicht nehmen“. Soll-Werte aus den
- * Erzeugern (`nachweisGueltigBis`, `NACHWEIS_FELDER`). Die Fehlerzweige des Eintragens einzeln; und: es wird **nie**
+ * Erzeugern (`nachweisGueltigBis`, `angabenWert`). Die Fehlerzweige des Eintragens einzeln; und: es wird **nie**
  * ausgetragen.
  */
 vi.mock('@ui/ct/verbindung', async (original) => ({
@@ -103,20 +101,8 @@ afterEach(() => _vergissGemeindeZeitzone());
 
 function art() {
   const g = falsch.gruppeAnlegen('Nachweis: Führungszeugnis', nachweisNotiz(E));
-  falsch.felder.set(
-    g.id,
-    NACHWEIS_FELDER.map((f, i) => ({
-      id: 500 + i,
-      name: f.name,
-      fieldTypeCode: f.fieldTypeCode,
-      securityLevel: 4,
-      useInRegistrationForm: false,
-      requiredInRegistrationForm: false,
-      ...('optionen' in f
-        ? { options: f.optionen.map((o, j) => ({ id: String(335 + j * 3), name: o })) }
-        : {}),
-    })),
-  );
+  // N5a: Die Angaben liegen im Datenspeicher – die Kategorie dieser Art ist eingerichtet.
+  falsch.angabenKategorieAnlegen(g.id);
   return g;
 }
 
@@ -135,9 +121,11 @@ const EINSICHT = { eingesehenAm: HEUTE, ausgestelltAm: AUSGESTELLT, ergebnis: 'o
 const zeit = { warte: sofort, pauseMs: 0 };
 const mitglied = (g: number, p: number) => falsch.mitglieder.get(g)?.find((x) => x.personId === p);
 const nieAusgetragen = () => expect(falsch.schreibend('DELETE')).toEqual([]);
-const feld = (g: number, p: number, name: string) => {
-  const f = falsch.felder.get(g)!.find((x) => x.name === name)!;
-  return mitglied(g, p)!.fields.find((x) => x.id === f.id)?.value;
+const angaben = (g: number, p: number) => falsch.angabenVon(g, p);
+/** Nichts davon schreibt Angaben oder Gruppenfelder. */
+const keineAngaben = () => {
+  expect(falsch.schreibend('customdatavalues')).toEqual([]);
+  expect(falsch.schreibend('PATCH')).toEqual([]);
 };
 
 describe('Aufforderung schicken', () => {
@@ -157,7 +145,7 @@ describe('Aufforderung schicken', () => {
       text: 'Lena Probst ist in „Nachweis: Führungszeugnis“ – ChurchTools hat die Aufforderung geschickt.',
     });
     // Ohne Einsicht: keine Felder, keine Aufgabe angefasst.
-    expect(falsch.schreibend('PATCH')).toEqual([]);
+    keineAngaben();
     expect(falsch.schreibend('/followups/')).toEqual([]);
   });
 
@@ -285,7 +273,7 @@ describe('Fehler beim Eintragen – die Zweige einzeln', () => {
     );
     expect((e as Error).message).toMatch(/Lena Probst ist nicht eingetragen/);
     expect(e).not.toBeInstanceOf(EingetragenOhneEinsicht);
-    expect(falsch.schreibend('PATCH')).toEqual([]);
+    keineAngaben();
   });
 
   it('Drosselung (429) zählt wie vorübergehend – erst nachsehen', async () => {
@@ -310,16 +298,19 @@ describe('Fehler beim Eintragen – die Zweige einzeln', () => {
 });
 
 describe('Einsicht gleich festhalten', () => {
-  it('trägt ein, schreibt die drei Felder, erledigt „Einsicht nehmen“ und legt „Erneut einsehen“ auf Gültig bis', async () => {
+  it('trägt ein, schreibt die Angaben, erledigt „Einsicht nehmen“ und legt „Erneut einsehen“ auf Gültig bis', async () => {
     const g = art();
     const r = await personZumNachweis(eingabe(g, { einsicht: EINSICHT }), zeit);
     const bis = nachweisGueltigBis(E, { eingesehenAm: HEUTE, ausgestelltAm: AUSGESTELLT })!;
     expect(bis).toBe(plusJahre(AUSGESTELLT, 3));
-    expect(feld(g.id, 20, NACHWEIS_FELDER[0].name)).toBe(HEUTE);
-    expect(feld(g.id, 20, NACHWEIS_FELDER[1].name)).toBe(AUSGESTELLT);
-    expect(feld(g.id, 20, NACHWEIS_FELDER[2].name)).toBe(
-      falsch.optionsNummer(g.id, NACHWEIS_FELDER[2].name, ERGEBNIS_OHNE),
-    );
+    expect(angaben(g.id, 20)).toEqual({
+      person: 20,
+      eingesehen: HEUTE,
+      ausgestellt: AUSGESTELLT,
+      ergebnis: 'ohne',
+    });
+    // Nie in ein Gruppenfeld (M16/E72).
+    expect(falsch.schreibend('PATCH')).toEqual([]);
     const aufg = falsch.aufgaben.get(g.id)!;
     expect(aufg.find((a) => a.title === NACHWEIS_AUFGABE_ERSTE)?.doneDate).toBeTruthy();
     expect(aufg.find((a) => a.title === NACHWEIS_AUFGABE_ERNEUT)?.effectiveDueDate).toBe(bis);
@@ -342,7 +333,7 @@ describe('Einsicht gleich festhalten', () => {
     expect((e as Error).message).toMatch(/Lena Probst ist eingetragen, die Aufforderung ist raus/);
     expect(warte).toHaveBeenCalledTimes(2);
     expect(mitglied(g.id, 20)?.groupMemberStatus).toBe('active');
-    expect(falsch.schreibend('PATCH')).toEqual([]);
+    keineAngaben();
     nieAusgetragen();
   });
 
@@ -362,9 +353,9 @@ describe('Einsicht gleich festhalten', () => {
     expect(r.text).toContain('festgehalten');
   });
 
-  it('scheitert das Schreiben der Felder → „eingetragen, Einsicht fehlt“, Person bleibt drin', async () => {
+  it('scheitert das Schreiben der Angaben → „eingetragen, Einsicht fehlt“, Person bleibt drin', async () => {
     const g = art();
-    falsch.scheitert.push({ muster: `PATCH /groups/${g.id}/members/20`, status: 503 });
+    falsch.scheitert.push({ muster: 'POST /custommodules', status: 503 });
     const e = await personZumNachweis(eingabe(g, { einsicht: EINSICHT }), zeit).catch(
       (x: unknown) => x,
     );
@@ -382,7 +373,7 @@ describe('Einsicht gleich festhalten', () => {
     );
     expect(e).toBeInstanceOf(EingetragenOhneEinsicht);
     expect((e as Error).message).toMatch(/Die Angaben sind in ChurchTools gespeichert/);
-    expect(feld(g.id, 20, NACHWEIS_FELDER[0].name)).toBe(HEUTE);
+    expect(angaben(g.id, 20)?.eingesehen).toBe(HEUTE);
     nieAusgetragen();
   });
 

@@ -16,6 +16,11 @@ import {
   nachweisNotiz,
   nachweisSchritte,
 } from '@shared/anmeldung/nachweise';
+import {
+  angabenWert,
+  nachweisAngabenKuerzel,
+  type NachweisAngaben,
+} from '@shared/anmeldung/nachweisAngaben';
 import { artAngabenWert, standWert } from '@shared/anmeldung/nachweisStandAblage';
 import {
   listeDaten,
@@ -514,27 +519,6 @@ const familie = (seit: string) => ({
   meta: { pagination: { lastPage: 1 } },
 });
 
-/** Die Angaben je Person einer Nachweis-Gruppe – Stufe 4, nicht im Anmeldeformular (N1b). */
-const nachweisFelder = () =>
-  [
-    { id: 91, name: 'Eingesehen am', fieldTypeCode: 'date' },
-    { id: 92, name: 'Ausgestellt am', fieldTypeCode: 'date' },
-    {
-      id: 93,
-      name: 'Ergebnis',
-      fieldTypeCode: 'radioselect',
-      options: [
-        { id: '931', name: 'Keine Eintragung, die einer Mitarbeit entgegensteht' },
-        { id: '932', name: 'Eintragung – Rücksprache mit der Leitung nötig' },
-      ],
-    },
-  ].map((f) => ({
-    ...f,
-    securityLevel: 4,
-    useInRegistrationForm: false,
-    requiredInRegistrationForm: false,
-  }));
-
 function demoGruppen(): Map<number, G> {
   return new Map([
     [
@@ -552,7 +536,8 @@ function demoGruppen(): Map<number, G> {
           { visibility: 'restricted' },
         ),
         typ: 11,
-        felder: nachweisFelder(),
+        // N5a: Die Angaben je Person stehen im Datenspeicher (unten, `NACHWEIS_ANGABEN_DEMO`), nicht in Gruppenfeldern (M16/E72).
+        felder: [],
       },
     ],
     [
@@ -570,7 +555,8 @@ function demoGruppen(): Map<number, G> {
           { visibility: 'restricted' },
         ),
         typ: 11,
-        felder: nachweisFelder(),
+        // N5a: Die Angaben je Person stehen im Datenspeicher (unten, `NACHWEIS_ANGABEN_DEMO`), nicht in Gruppenfeldern (M16/E72).
+        felder: [],
       },
     ],
     [
@@ -774,6 +760,7 @@ export function demoStarten(fall: string): void {
   const TEILNEHMER_ROLLE = 53;
   // Rechte je Rolle der Gruppenart (Leiter und – seit M6 – Teilnehmer).
   const nachweisRechte = new Map<number, { authId: number; dataId: number | null }[]>();
+  const gruppenRollenRechte = new Map<number, { authId: number; dataId: number | null }[]>();
   // Bescheinigungen (N1c): Vorlagen, Dateien und Rollen IN den Gruppen (andere Nummern als die der Art).
   const vorlagen = new Map<
     number,
@@ -816,17 +803,16 @@ export function demoStarten(fall: string): void {
       groupMemberStatus: string;
     }
   >();
-  // N2a: Teilnehmer mit Angaben (Feld 91 Eingesehen am, 92 Ausgestellt am, 93 Ergebnis: '931' ohne, '932' Eintragung).
-  type Angaben = Partial<Record<91 | 92 | 93, string>>;
-  const teilnehmer = (personId: number, fields: Angaben = {}) => ({
+  // N2a: Teilnehmer; ihre Angaben (Eingesehen am, Ausgestellt am, Ergebnis) stehen seit N5a im Datenspeicher
+  // (`NACHWEIS_ANGABEN_DEMO`, unten).
+  const teilnehmer = (personId: number) => ({
     personId,
     groupTypeRoleId: TEILNEHMER_ROLLE,
     groupMemberStatus: 'active',
-    fields,
   });
   const nachweisMitglieder = new Map<
     number,
-    { personId: number; groupTypeRoleId: number; groupMemberStatus: string; fields?: Angaben }[]
+    { personId: number; groupTypeRoleId: number; groupMemberStatus: string }[]
   >([
     [
       61,
@@ -834,13 +820,7 @@ export function demoStarten(fall: string): void {
         { personId: 903, groupTypeRoleId: LEITER_ROLLE, groupMemberStatus: 'active' },
         // Die angemeldete Demo-Person leitet „Führungszeugnis“ (`?demo=vertrauen`, `/persons/1/groups`).
         { personId: 1, groupTypeRoleId: LEITER_ROLLE, groupMemberStatus: 'active' },
-        teilnehmer(911),
-        teilnehmer(912, { 91: isoTag(-17), 92: isoTag(-31), 93: '932' }),
-        teilnehmer(913, { 91: isoTag(-42, -3), 92: isoTag(-49, -3), 93: '931' }),
-        teilnehmer(914, { 91: isoTag(45, -3), 92: isoTag(38, -3), 93: '931' }),
-        teilnehmer(915),
-        teilnehmer(916, { 91: isoTag(-9), 92: isoTag(-17), 93: '931' }),
-        teilnehmer(917, { 91: isoTag(-3), 92: isoTag(20, -3), 93: '931' }),
+        ...[911, 912, 913, 914, 915, 916, 917].map(teilnehmer),
       ],
     ],
     [
@@ -848,7 +828,7 @@ export function demoStarten(fall: string): void {
       [
         { personId: 903, groupTypeRoleId: LEITER_ROLLE, groupMemberStatus: 'active' },
         { personId: 901, groupTypeRoleId: LEITER_ROLLE, groupMemberStatus: 'active' },
-        teilnehmer(916, { 91: isoTag(-9), 93: '931' }),
+        teilnehmer(916),
       ],
     ],
   ]);
@@ -1066,6 +1046,17 @@ export function demoStarten(fall: string): void {
       return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
     }
     if (r) return antwort({ data: [] });
+    // Rechte an Gruppenrollen (N5a: Daten-Rechte der Leitung an der Kategorie der Angaben) – merkt sich die Demo.
+    r = /^\/permissions\/group_role\/(\d+)$/.exec(pfad);
+    if (r) {
+      const liste = gruppenRollenRechte.get(Number(r[1])) ?? [];
+      if (m === 'PUT') {
+        const dataId = Array.isArray(body.dataId) ? Number(body.dataId[0]) : null;
+        gruppenRollenRechte.set(Number(r[1]), [...liste, { authId: Number(body.authId), dataId }]);
+        return antwort({ data: {} });
+      }
+      return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
+    }
     // ── Bescheinigungen (N1c) ──
     if (pfad === '/htmltemplates') {
       if (m === 'POST') {
@@ -1194,23 +1185,13 @@ export function demoStarten(fall: string): void {
             personId: da.personId,
             groupTypeRoleId: da.groupTypeRoleId,
             groupMemberStatus: da.groupMemberStatus,
-            fields: Object.entries(da.fields ?? {}).map(([id, value]) => ({
-              id: Number(id),
-              value,
-            })),
+            fields: [],
           },
         });
       if (m === 'PATCH') {
         if (typeof body.groupTypeRoleId === 'number') da.groupTypeRoleId = body.groupTypeRoleId;
         if (typeof body.groupMemberStatus === 'string')
           da.groupMemberStatus = body.groupMemberStatus;
-        // Gruppenfelder (N2b: „Einsicht festhalten“): `{<Nummer>: Wert}`, `null` leert.
-        for (const [nr, wert] of Object.entries((body.fields ?? {}) as Record<string, unknown>)) {
-          const fields = (da.fields ?? {}) as Record<string, string>;
-          if (wert === null) delete fields[nr];
-          else fields[nr] = typeof wert === 'string' ? wert : JSON.stringify(wert);
-          da.fields = fields;
-        }
         return antwort({ data: {} });
       }
       if (m === 'DELETE') {
@@ -1232,11 +1213,7 @@ export function demoStarten(fall: string): void {
               lastName: personName(x.personId)?.lastName,
             },
           },
-          fields: Object.entries(x.fields ?? {}).map(([id, value]) => ({
-            id: Number(id),
-            name: gruppen.get(Number(r![1]))?.felder.find((f) => f.id === Number(id))?.name,
-            value,
-          })),
+          fields: [],
         })),
         meta: { pagination: { lastPage: 1 } },
       });
@@ -1571,6 +1548,12 @@ export function demoStarten(fall: string): void {
         const w = DATEN.werte.find((x) => x.id === Number(r[2]));
         if (w) w.value = String(body.value);
       }
+      if (m === 'DELETE') {
+        const i = DATEN.werte.findIndex((x) => x.id === Number(r[2]));
+        if (i < 0) return antwort({}, 404);
+        DATEN.werte.splice(i, 1);
+        return antwort({}, 204);
+      }
       return antwort(
         { data: m === 'GET' ? DATEN.werte.filter((w) => w.dataCategoryId === kategorie) : {} },
         m === 'POST' ? 201 : 200,
@@ -1579,6 +1562,49 @@ export function demoStarten(fall: string): void {
     return antwort({}, 404);
   };
 }
+
+/** Die Angaben der Demo-Teilnehmer (Gruppe 61 Führungszeugnis, 62 JuLeiCa) – Soll-Werte wie vor N5a. */
+const NACHWEIS_ANGABEN_DEMO: { gruppe: number; angaben: NachweisAngaben }[] = [
+  {
+    gruppe: 61,
+    angaben: {
+      person: 912,
+      eingesehen: isoTag(-17),
+      ausgestellt: isoTag(-31),
+      ergebnis: 'eintrag',
+    },
+  },
+  {
+    gruppe: 61,
+    angaben: {
+      person: 913,
+      eingesehen: isoTag(-42, -3),
+      ausgestellt: isoTag(-49, -3),
+      ergebnis: 'ohne',
+    },
+  },
+  {
+    gruppe: 61,
+    angaben: {
+      person: 914,
+      eingesehen: isoTag(45, -3),
+      ausgestellt: isoTag(38, -3),
+      ergebnis: 'ohne',
+    },
+  },
+  {
+    gruppe: 61,
+    angaben: { person: 916, eingesehen: isoTag(-9), ausgestellt: isoTag(-17), ergebnis: 'ohne' },
+  },
+  {
+    gruppe: 61,
+    angaben: { person: 917, eingesehen: isoTag(-3), ausgestellt: isoTag(20, -3), ergebnis: 'ohne' },
+  },
+  {
+    gruppe: 62,
+    angaben: { person: 916, eingesehen: isoTag(-9), ausgestellt: null, ergebnis: 'ohne' },
+  },
+];
 
 /** Was die Demo im Datenbereich der Erweiterung hält (`?demo=einrichten`: noch nichts). */
 const DATEN: {
@@ -1589,6 +1615,9 @@ const DATEN: {
   kategorien: [
     { id: 50, shorty: 'anmeldungen-einstellungen' },
     { id: 51, shorty: NACHWEIS_STAND_KATEGORIE.kuerzel },
+    // N5a: die Angaben je Person der beiden Nachweis-Arten (wie die Erweiterung sie einrichtet).
+    { id: 52, shorty: nachweisAngabenKuerzel(61) },
+    { id: 53, shorty: nachweisAngabenKuerzel(62) },
   ],
   werte: [
     {
@@ -1626,5 +1655,11 @@ const DATEN: {
       dataCategoryId: 51,
       value: artAngabenWert({ gruppe: 61, name: 'Führungszeugnis', eingetragen: new Map() }),
     },
+    // N5a: Eingesehen am / Ausgestellt am / Ergebnis je Person (früher Gruppenfelder 91–93 – gleiche Werte wie vorher).
+    ...NACHWEIS_ANGABEN_DEMO.map((x, i) => ({
+      id: 200 + i,
+      dataCategoryId: x.gruppe === 61 ? 52 : 53,
+      value: angabenWert(x.angaben),
+    })),
   ],
 };

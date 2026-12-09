@@ -4,7 +4,6 @@ import {
   ERGEBNIS_EINTRAG,
   ERGEBNIS_OHNE,
   NACHWEIS_ABLAUF_NAME,
-  NACHWEIS_FELDER,
   NACHWEIS_HINWEIS_SATZ,
   NACHWEIS_LEITER_RECHTE,
   NACHWEIS_VERWEIS,
@@ -13,7 +12,6 @@ import {
   nachweisAblaufStimmt,
   nachweisEinstellungenFehler,
   nachweisEinstellungenLesen,
-  nachweisFeldAnlage,
   nachweisGruppenName,
   nachweisGueltigText,
   nachweisMail,
@@ -41,11 +39,9 @@ describe('Rechte der Leiter-Rolle', () => {
     );
   });
 
-  it('die Stufe der Felder-Rechte ist die der Felder – eine Quelle', () => {
+  it('die Stufe der Felder-Rechte bleibt die Stufe Nachweis – eine Quelle (alte Gruppenfelder, N5a)', () => {
     for (const authId of [10126, 10133])
       expect(NACHWEIS_LEITER_RECHTE.find((r) => r.authId === authId)?.dataId).toBe(STUFE_NACHWEIS);
-    for (const f of NACHWEIS_FELDER)
-      expect(nachweisFeldAnlage(f).securityLevel).toBe(STUFE_NACHWEIS);
   });
 
   it('Infos und Mitglieder sehen mit Stufe 1, Follow-ups ohne Stufe', () => {
@@ -76,19 +72,10 @@ describe('Name der Gruppe', () => {
   });
 });
 
-describe('Felder', () => {
-  it('Eingesehen am, Ausgestellt am (Datum), Ergebnis (Auswahl mit den zwei Antworten) – nicht im Anmeldeformular', () => {
-    const a = NACHWEIS_FELDER.map((f) => nachweisFeldAnlage(f));
-    expect(a.map((x) => [x.name, x.fieldTypeCode])).toEqual([
-      ['Eingesehen am', 'date'],
-      ['Ausgestellt am', 'date'],
-      ['Ergebnis', 'radioselect'],
-    ]);
-    expect(a.every((x) => !x.useInRegistrationForm && !x.requiredInRegistrationForm)).toBe(true);
-    expect(a[2].options).toEqual([{ name: ERGEBNIS_OHNE }, { name: ERGEBNIS_EINTRAG }]);
+describe('Ergebnis-Texte', () => {
+  it('die zwei Antworten bleiben wörtlich (Anzeige im Fenster)', () => {
     expect(ERGEBNIS_OHNE).toBe('Keine Eintragung, die einer Mitarbeit entgegensteht');
     expect(ERGEBNIS_EINTRAG).toBe('Eintragung – Rücksprache mit der Leitung nötig');
-    expect(a[0]).not.toHaveProperty('options');
   });
 });
 

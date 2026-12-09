@@ -1,7 +1,7 @@
 /**
  * **Nachweise** (Etappe F, N1a/N1b) – was die Erweiterung in ChurchTools für Nachweis-Arten (z. B. Führungszeugnis) anlegt:
- * die **Gruppenart „Nachweis“** und je Nachweis-Art eine **Gruppe „Nachweis: …“** mit ihren Gruppenfeldern, ihren
- * Einstellungen, den Vertrauenspersonen (Leiter) und einem **Ablauf** (Aufforderung → Einladung → Folgeaufgabe „Einsicht
+ * die **Gruppenart „Nachweis“** und je Nachweis-Art eine **Gruppe „Nachweis: …“** mit ihren
+ * Einstellungen (die Angaben je Person liegen seit N5a im Datenspeicher, `nachweisAngaben.ts`), den Vertrauenspersonen (Leiter) und einem **Ablauf** (Aufforderung → Einladung → Folgeaufgabe „Einsicht
  * nehmen“ → Kreislauf „Erneut einsehen“). Gemessen an der Test-Instanz am 19.11.2026: `GET /group/grouptypes/11`, Rollen
  * 53 (Teilnehmer) und 56 (Leiter) (N1a); Ablauf 113 mit den Schritten unten (N0, M4). Das Anlegen der Gruppenart macht der
  * gemeinsame Baustein `shared/ct/gruppenart.ts` (auch das Organigramm nutzt ihn).
@@ -37,7 +37,7 @@ const STUFE_SEHEN = 1;
 
 /**
  * Die gruppeninternen Rechte der Leiter-Rolle (Alwin, 19.11.2026): die Vertrauenspersonen sehen die Gruppe und ihre
- * Mitglieder, sehen und ändern die Angaben (Stufe `STUFE_NACHWEIS`) und führen Follow-ups durch. Seit N3a (E19, Messung M10
+ * Mitglieder, sehen und ändern Gruppenmitgliedsfelder (Stufe `STUFE_NACHWEIS`; seit N5a liegen die Angaben nicht mehr dort, die Rechte bleiben unberührt – nur ergänzen, nie entziehen) und führen Follow-ups durch. Seit N3a (E19, Messung M10
  * Punkt 7, 27.11.2026) dürfen sie auch **Personen in die Gruppe eintragen** (10107) – für „Eintragen beim Öffnen“ (N3c) und
  * „Person eintragen“ (N4). Dazu kommt das Modulrecht `NACHWEIS_MODULRECHT` (Nummer je Instanz anders, darum nicht in dieser
  * Liste). Die Teilnehmer-Rolle bekommt keins davon. Churchauth-Nummern (gruppenintern, auf allen Instanzen gleich):
@@ -144,39 +144,20 @@ export function nachweisNameFehler(name: string): string | null {
   return null;
 }
 
-// ── Gruppenfelder ───────────────────────────────────────────────────────────────────────────────────────────────
+// ── Ergebnis der Einsicht ───────────────────────────────────────────────────────────────────────────────────────
 
 export const ERGEBNIS_OHNE = 'Keine Eintragung, die einer Mitarbeit entgegensteht';
 export const ERGEBNIS_EINTRAG = 'Eintragung – Rücksprache mit der Leitung nötig';
 
 /**
- * Die drei Angaben je Person (Entwurf N Version 2: nur, was § 72a Abs. 5 SGB VIII erlaubt – eingesehen am, Datum des
- * Zeugnisses, Ergebnis). Gruppenfelder der Nachweis-Gruppe, **nicht** im Anmeldeformular, Stufe `STUFE_NACHWEIS`.
+ * **Die drei Angaben je Person** (Entwurf N Version 2: nur, was § 72a Abs. 5 SGB VIII erlaubt – eingesehen am, Datum des
+ * Zeugnisses, Ergebnis) stehen **nicht mehr in Gruppenfeldern** der Nachweis-Gruppe (bis N4 `NACHWEIS_FELDER`, Stufe
+ * `STUFE_NACHWEIS`), sondern seit N5a im **Datenspeicher der Erweiterung**: Kategorie je Art, ein Wert je Person
+ * (`nachweisAngaben.ts`). Grund (Messung M16, Entscheidung E72): ChurchTools behält jeden Wert, der je in einem Gruppenfeld
+ * stand, dauerhaft im Verlauf von Gruppe und Person – das widerspricht der Löschpflicht nach § 72a Abs. 5 SGB VIII. Alte
+ * Felder bestehender Test-Arten bleiben ungenutzt stehen (E73, keine Übernahme); neue Arten legen sie nicht mehr an. Hier nie
+ * wieder Gruppenfelder für diese Angaben einführen.
  */
-export const NACHWEIS_FELDER = [
-  { id: 'eingesehenAm', name: 'Eingesehen am', fieldTypeCode: 'date' },
-  { id: 'ausgestelltAm', name: 'Ausgestellt am', fieldTypeCode: 'date' },
-  {
-    id: 'ergebnis',
-    name: 'Ergebnis',
-    fieldTypeCode: 'radioselect',
-    optionen: [ERGEBNIS_OHNE, ERGEBNIS_EINTRAG],
-  },
-] as const;
-
-export type NachweisFeld = (typeof NACHWEIS_FELDER)[number];
-
-/** Der Rumpf für `POST /groups/{id}/memberfields/group` (Form wie `systemfeldAnlage`/`feldDefinition` in `felder.ts`). */
-export function nachweisFeldAnlage(f: NachweisFeld) {
-  return {
-    name: f.name,
-    fieldTypeCode: f.fieldTypeCode,
-    securityLevel: STUFE_NACHWEIS,
-    useInRegistrationForm: false,
-    requiredInRegistrationForm: false,
-    ...('optionen' in f ? { options: f.optionen.map((name) => ({ name })) } : {}),
-  };
-}
 
 // ── Einstellungen der Art (stehen unsichtbar in der Beschreibung der Gruppe) ────────────────────────────────────
 

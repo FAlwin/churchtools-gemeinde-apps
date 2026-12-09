@@ -1,14 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
-import { NichtUebernommen } from '@ui/ct/fehler';
 import { plusTage } from '@shared/ct/datum';
 import { _vergissGemeindeZeitzone, heuteImKalender, merkeGemeindeZeitzone } from '@shared/ct/zeit';
 import {
-  ERGEBNIS_EINTRAG,
-  ERGEBNIS_OHNE,
   NACHWEIS_AUFGABE_ERNEUT,
   NACHWEIS_AUFGABE_ERSTE,
-  NACHWEIS_FELDER,
   NACHWEIS_LEITER_RECHTE,
   NACHWEIS_STAND_KATEGORIE,
   nachweisNotiz,
@@ -20,19 +16,21 @@ import {
   plusJahre,
   standFuerLeitung,
 } from '@shared/anmeldung/nachweisStand';
+import { angabenWert, nachweisAngabenKuerzel } from '@shared/anmeldung/nachweisAngaben';
 import { standAusWert } from '@shared/anmeldung/nachweisStandAblage';
 import { EinsichtTeilweise, einsichtFesthalten, einsichtNachziehen } from './nachweisEinsicht';
 import { nachweisPersonenLesen, type NachweisPerson } from './nachweisPersonen';
 import { nachweiseSeiteLaden } from './nachweisArten';
-import { FalschesNachweisCt } from './nachweisArten.testutil';
+import { FalschesNachweisCt, offeneAufgabe } from './nachweisArten.testutil';
 
 /**
  * Einsicht festhalten und Nachziehen (N2b) gegen ein nachgestelltes ChurchTools. „Heute“ ist der echte Kalendertag der
  * Gemeinde (die Seite liest ihn selbst); alle Tage werden daraus gerechnet. Soll-Werte aus den Erzeugern
- * (`nachweisGueltigBis`, `NACHWEIS_FELDER`), nicht aus abgeschriebenen Literalen. Die Wartezeit ist eine eingespritzte
+ * (`nachweisGueltigBis`, `angabenWert`), nicht aus abgeschriebenen Literalen. Die Wartezeit ist eine eingespritzte
  * Funktion – kein Test wartet wirklich.
  */
 vi.mock('@ui/ct/verbindung', () => ({
+  KeinSpeicherRecht: class KeinSpeicherRecht extends Error {},
   ctAnfrage: vi.fn(),
   ctDaten: vi.fn(),
   ctAlleSeiten: vi.fn(),
@@ -70,20 +68,10 @@ beforeEach(() => {
 });
 afterEach(() => _vergissGemeindeZeitzone());
 
-function art(e: NachweisEinstellungen = E, felderUmgekehrt = false) {
+function art(e: NachweisEinstellungen = E) {
   const g = falsch.gruppeAnlegen('Nachweis: Führungszeugnis', nachweisNotiz(e));
-  const felder = NACHWEIS_FELDER.map((f, i) => ({
-    id: 500 + i,
-    name: f.name,
-    fieldTypeCode: f.fieldTypeCode,
-    securityLevel: 4,
-    useInRegistrationForm: false,
-    requiredInRegistrationForm: false,
-    ...('optionen' in f
-      ? { options: f.optionen.map((o, j) => ({ id: String(335 + j * 3), name: o })) }
-      : {}),
-  }));
-  falsch.felder.set(g.id, felderUmgekehrt ? felder.reverse() : felder);
+  // N5a: die Angaben liegen im Datenspeicher – die Kategorie dieser Art ist eingerichtet (kein Gruppenfeld mehr).
+  falsch.angabenKategorieAnlegen(g.id);
   return g;
 }
 const dabei = (g: number, personId: number, titel = `Person ${personId}`) =>
@@ -91,12 +79,11 @@ const dabei = (g: number, personId: number, titel = `Person ${personId}`) =>
 const reihe = () => falsch.aufrufe.map((a) => `${a.methode} ${a.pfad}`);
 const lesen = async (g: number, e: NachweisEinstellungen = E) =>
   (await nachweisPersonenLesen({ id: g, einstellungen: e }, TEILNEHMER))!;
-const feld = (g: number, personId: number, name: string) => {
-  const f = falsch.felder.get(g)!.find((x) => x.name === name)!;
-  return falsch.mitglieder
-    .get(g)!
-    .find((m) => m.personId === personId)!
-    .fields.find((x) => x.id === f.id)?.value;
+const angaben = (g: number, personId: number) => falsch.angabenVon(g, personId);
+/** Der Pfad der Werte der Angaben-Kategorie einer Art (Modul 13 des falschen ChurchTools). */
+const werte = (g: number) => {
+  const k = falsch.basis.kategorien.find((x) => x.shorty === nachweisAngabenKuerzel(g))!.id;
+  return `/custommodules/13/customdatacategories/${k}/customdatavalues`;
 };
 const aufgaben = (g: number) => falsch.aufgaben.get(g) ?? [];
 const sofort = () => vi.fn(() => Promise.resolve());
@@ -148,22 +135,28 @@ describe('Lesen: die offene Aufgabe trägt Nummer, Titel, Anlagetag und Fälligk
   });
 });
 
-describe('Einsicht festhalten: Reihenfolge Felder → erledigen → verschieben', () => {
-  it('neue Einsicht bei „Einsicht nehmen“: PATCH, complete, postpone – und alles steht danach in ChurchTools', async () => {
+describe('Einsicht festhalten: Reihenfolge Angaben → erledigen → verschieben', () => {
+  it('neue Einsicht bei „Einsicht nehmen“: Wert anlegen, complete, postpone – und alles steht danach in ChurchTools', async () => {
     const { g, person } = await ersteEinsicht();
     const alt = aufgaben(g.id)[0];
     const erg = await einsichtFesthalten(eingabe(g, person), { warte: sofort() });
     const neu = aufgaben(g.id).find((a) => a.title === NACHWEIS_AUFGABE_ERNEUT)!;
     expect(reihe()).toEqual([
-      `PATCH /groups/${g.id}/members/10`,
+      `POST ${werte(g.id)}`,
       `POST /followups/${alt.id}/complete`,
       `POST /followups/${neu.id}/postpone`,
     ]);
+    // Nie wieder in ein Gruppenfeld (M16/E72).
+    expect(falsch.schreibend('/members/')).toEqual([]);
     expect(falsch.aufrufe[2].json).toEqual({ dueDate: BIS });
     expect(alt.doneDate).not.toBeNull();
     expect(neu.effectiveDueDate).toBe(BIS);
-    expect(feld(g.id, 10, NACHWEIS_FELDER[0].name)).toBe(HEUTE);
-    expect(feld(g.id, 10, NACHWEIS_FELDER[1].name)).toBe(AUSGESTELLT);
+    expect(angaben(g.id, 10)).toEqual({
+      person: 10,
+      eingesehen: HEUTE,
+      ausgestellt: AUSGESTELLT,
+      ergebnis: 'ohne',
+    });
     expect(erg).toMatchObject({
       neu: true,
       erledigt: NACHWEIS_AUFGABE_ERSTE,
@@ -176,31 +169,31 @@ describe('Einsicht festhalten: Reihenfolge Felder → erledigen → verschieben'
     );
   });
 
-  it('die Felder werden nach NAMEN zugeordnet (andere Reihenfolge, andere Nummern) und das Ergebnis als Options-Nummer geschrieben', async () => {
-    const g = art(E, true);
+  it('der Wert je Person kommt aus dem Erzeuger – Ergebnis „eintrag“ und „ohne“ sind verschieden, ein zweites Festhalten ändert denselben Wert', async () => {
+    const g = art();
     dabei(g.id, 10);
     const [p] = await lesen(g.id);
     await einsichtFesthalten(eingabe(g, p, { ergebnis: 'eintrag' }), { warte: sofort() });
-    const nr = (name: string) => falsch.felder.get(g.id)!.find((f) => f.name === name)!.id;
     expect(falsch.aufrufe[0].json).toEqual({
-      fields: {
-        [nr(NACHWEIS_FELDER[0].name)]: HEUTE,
-        [nr(NACHWEIS_FELDER[1].name)]: AUSGESTELLT,
-        [nr(NACHWEIS_FELDER[2].name)]: falsch.optionsNummer(
-          g.id,
-          NACHWEIS_FELDER[2].name,
-          ERGEBNIS_EINTRAG,
-        ),
-      },
+      dataCategoryId: falsch.basis.kategorien.find(
+        (k) => k.shorty === nachweisAngabenKuerzel(g.id),
+      )!.id,
+      value: angabenWert({
+        person: 10,
+        eingesehen: HEUTE,
+        ausgestellt: AUSGESTELLT,
+        ergebnis: 'eintrag',
+      }),
     });
-    // Und „ohne“ ist eine andere Nummer.
+    const wertId = falsch.angabenWerte(g.id)[0].id;
+    // Berichtigen: dieselbe Wert-Nummer, PUT statt POST, kein zweiter Wert.
     await einsichtFesthalten(eingabe(g, p), { warte: sofort() });
-    expect(feld(g.id, 10, NACHWEIS_FELDER[2].name)).toBe(
-      falsch.optionsNummer(g.id, NACHWEIS_FELDER[2].name, ERGEBNIS_OHNE),
-    );
+    expect(falsch.angabenWerte(g.id)).toHaveLength(1);
+    expect(reihe().filter((r) => r.startsWith('PUT '))).toEqual([`PUT ${werte(g.id)}/${wertId}`]);
+    expect(angaben(g.id, 10)?.ergebnis).toBe('ohne');
   });
 
-  it('ohne „Ausgestellt am“ (Art ab Einsicht): das Feld wird geleert', async () => {
+  it('ohne „Ausgestellt am“ (Art ab Einsicht): die Angabe ist leer (null)', async () => {
     const e: NachweisEinstellungen = { ...E, ab: 'einsicht' };
     const g = art(e);
     dabei(g.id, 10);
@@ -209,34 +202,107 @@ describe('Einsicht festhalten: Reihenfolge Felder → erledigen → verschieben'
       { ...eingabe(g, p, { ausgestelltAm: null }), art: { id: g.id, einstellungen: e } },
       { warte: sofort() },
     );
-    const nr = falsch.felder.get(g.id)!.find((f) => f.name === NACHWEIS_FELDER[1].name)!.id;
-    expect((falsch.aufrufe[0].json as { fields: Record<number, unknown> }).fields[nr]).toBeNull();
+    expect(angaben(g.id, 10)).toMatchObject({ eingesehen: HEUTE, ausgestellt: null });
   });
 
-  it('scheitern die Felder, passiert nichts weiter – kein complete, kein postpone', async () => {
+  it('scheitern die Angaben (503), passiert nichts weiter – kein complete, kein postpone', async () => {
     const { g, person } = await ersteEinsicht();
-    falsch.scheitert = [{ muster: 'PATCH /groups', status: 503 }];
+    falsch.scheitert = [{ muster: 'POST /custommodules', status: 503 }];
     await expect(einsichtFesthalten(eingabe(g, person), { warte: sofort() })).rejects.toMatchObject(
       {
         status: 503,
       },
     );
-    expect(reihe()).toEqual([`PATCH /groups/${g.id}/members/10`]);
+    expect(reihe()).toEqual([`POST ${werte(g.id)}`]);
+    expect(aufgaben(g.id)[0].doneDate).toBeNull();
+    expect(angaben(g.id, 10)).toBeNull();
+  });
+
+  it('ein 201, das nichts übernimmt: Fehler „nicht übernommen“, nichts weiter (nachgelesen)', async () => {
+    const { g, person } = await ersteEinsicht();
+    falsch.basis.ignoriere = ['customdatavalues'];
+    await expect(einsichtFesthalten(eingabe(g, person), { warte: sofort() })).rejects.toMatchObject(
+      { status: 502, message: expect.stringContaining('nicht übernommen') },
+    );
+    expect(reihe()).toEqual([`POST ${werte(g.id)}`]);
     expect(aufgaben(g.id)[0].doneDate).toBeNull();
   });
 
-  it('ein 200 für die Felder, das nichts übernimmt: NichtUebernommen, nichts weiter', async () => {
+  it('ein Wert, der anders dasteht als geschrieben (anderes Ergebnis nachgelesen): Fehler, kein Erledigen', async () => {
     const { g, person } = await ersteEinsicht();
-    falsch.ignoriere = ['PATCH /groups'];
+    // Eine zweite Sitzung hat gleichzeitig einen NEUEREN Wert (höhere Nummer) mit anderem Ergebnis angelegt.
+    const k = falsch.angabenKategorieAnlegen(g.id);
+    const echt = falsch.basis.schicken;
+    falsch.basis.schicken = async (pfad, methode, json) => {
+      const r = await echt(pfad, methode, json);
+      if (methode === 'POST' && pfad.endsWith('/customdatavalues'))
+        falsch.basis.werte.push({
+          id: 9999,
+          dataCategoryId: k,
+          value: angabenWert({
+            person: 10,
+            eingesehen: HEUTE,
+            ausgestellt: AUSGESTELLT,
+            ergebnis: 'eintrag',
+          }),
+        });
+      return r;
+    };
+    await expect(einsichtFesthalten(eingabe(g, person), { warte: sofort() })).rejects.toMatchObject(
+      { status: 502 },
+    );
+    expect(aufgaben(g.id)[0].doneDate).toBeNull();
+  });
+
+  it('doppelte Werte derselben Person: geschrieben wird in den mit der höchsten Nummer, die übrigen werden danach gelöscht – andere Personen bleiben', async () => {
+    const { g, person } = await ersteEinsicht();
+    const k = falsch.angabenKategorieAnlegen(g.id);
+    const wert = (id: number, p: number, e: string | null) => ({
+      id,
+      dataCategoryId: k,
+      value: angabenWert({ person: p, eingesehen: e, ausgestellt: null, ergebnis: null }),
+    });
+    falsch.basis.werte.push(
+      wert(5, 10, '2020-01-01'),
+      wert(6, 10, '2021-01-01'),
+      wert(7, 11, null),
+    );
+    await einsichtFesthalten(eingabe(g, person), { warte: sofort() });
+    expect(reihe().filter((r) => r.startsWith('PUT '))).toEqual([`PUT ${werte(g.id)}/6`]);
+    expect(reihe().filter((r) => r.startsWith('DELETE '))).toEqual([`DELETE ${werte(g.id)}/5`]);
+    expect(falsch.angabenWerte(g.id).map((w) => w.id)).toEqual([6, 7]);
+    expect(angaben(g.id, 10)?.eingesehen).toBe(HEUTE);
+  });
+
+  it('die Ablage der Art fehlt (nicht eingerichtet): Fehler 409, nichts geschrieben, nichts erledigt', async () => {
+    const g = falsch.gruppeAnlegen('Nachweis: Führungszeugnis', nachweisNotiz(E));
+    dabei(g.id, 10, 'Paula Messnull');
+    falsch.aufgabeSetzen(g.id, { personId: 10, createdDate: `${plusTage(HEUTE, -10)}T10:00:00Z` });
+    // Ohne Kategorie liest die Seite nicht (null) – die Person kommt mit der Aufgabe, wie das Fenster sie hielt.
+    const person = {
+      personId: 10,
+      name: 'Paula Messnull',
+      aufgabe: offeneAufgabe(plusTage(HEUTE, -10)),
+    };
     await expect(
-      einsichtFesthalten(eingabe(g, person), { warte: sofort() }),
-    ).rejects.toBeInstanceOf(NichtUebernommen);
-    expect(reihe()).toEqual([`PATCH /groups/${g.id}/members/10`]);
+      einsichtFesthalten(eingabe(g, person as never), { warte: sofort() }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(reihe()).toEqual([]);
+    expect(aufgaben(g.id)[0].doneDate).toBeNull();
+  });
+
+  it('die Werte lassen sich gerade nicht lesen (503): nichts geschrieben – sonst entstünde ein zweiter Wert', async () => {
+    const { g, person } = await ersteEinsicht();
+    falsch.angabenLesenScheitert = 503;
+    await expect(einsichtFesthalten(eingabe(g, person), { warte: sofort() })).rejects.toMatchObject(
+      { status: 503 },
+    );
+    expect(reihe()).toEqual([]);
   });
 });
 
 describe('Einsicht festhalten: Fehler beim Erledigen sind vorübergehend, nichts geht kaputt', () => {
-  it('complete scheitert (503): Felder bleiben, Meldung sagt es; der zweite Versuch erledigt – ohne Doppel', async () => {
+  it('complete scheitert (503): Angaben bleiben, Meldung sagt es; der zweite Versuch erledigt – ohne Doppel', async () => {
     const { g, person } = await ersteEinsicht();
     falsch.scheitert = [{ muster: '/complete', status: 503 }];
     const fehler = await einsichtFesthalten(eingabe(g, person), { warte: sofort() }).catch(
@@ -245,7 +311,7 @@ describe('Einsicht festhalten: Fehler beim Erledigen sind vorübergehend, nichts
     expect(fehler).toBeInstanceOf(EinsichtTeilweise);
     expect((fehler as Error).message).toContain('gespeichert');
     expect((fehler as Error).message).toContain('Einsicht nehmen');
-    expect(feld(g.id, 10, NACHWEIS_FELDER[0].name)).toBe(HEUTE);
+    expect(angaben(g.id, 10)?.eingesehen).toBe(HEUTE);
     expect(aufgaben(g.id)[0].doneDate).toBeNull();
     // Noch einmal – dieselbe (veraltete) Person wie im offenen Fenster.
     falsch.scheitert = [];
@@ -264,14 +330,14 @@ describe('Einsicht festhalten: Fehler beim Erledigen sind vorübergehend, nichts
     expect(reihe().some((r) => r.includes('/postpone'))).toBe(false);
   });
 
-  it('die Aufgaben lassen sich gerade nicht lesen (503): EinsichtTeilweise, die Felder stehen', async () => {
+  it('die Aufgaben lassen sich gerade nicht lesen (503): EinsichtTeilweise, die Angaben stehen', async () => {
     const { g, person } = await ersteEinsicht();
     falsch.aufgabenLesenScheitert = 503;
     await expect(
       einsichtFesthalten(eingabe(g, person), { warte: sofort() }),
     ).rejects.toBeInstanceOf(EinsichtTeilweise);
-    expect(feld(g.id, 10, NACHWEIS_FELDER[2].name)).toBeDefined();
-    expect(reihe()).toEqual([`PATCH /groups/${g.id}/members/10`]);
+    expect(angaben(g.id, 10)?.ergebnis).toBe('ohne');
+    expect(reihe()).toEqual([`POST ${werte(g.id)}`]);
   });
 
   it('war die Aufgabe schon erledigt (Abbruch nach dem Erledigen), wird sie nicht noch einmal erledigt', async () => {
@@ -314,7 +380,7 @@ describe('Einsicht festhalten: „Erneut einsehen“ nachziehen', () => {
   it('nach „Erneut einsehen“ kommt die nächste erst morgen: kein Warten, kein Verschieben, Hinweis', async () => {
     const g = art();
     dabei(g.id, 10, 'Mia Muster');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[0].name, plusTage(HEUTE, -1000));
+    falsch.angabenSetzen(g.id, { person: 10, eingesehen: plusTage(HEUTE, -1000) });
     falsch.aufgabeSetzen(g.id, {
       personId: 10,
       title: NACHWEIS_AUFGABE_ERNEUT,
@@ -332,7 +398,7 @@ describe('Einsicht festhalten: „Erneut einsehen“ nachziehen', () => {
     const g = art();
     dabei(g.id, 10, 'Mia Muster');
     // Einsicht vor 20 Tagen; „Erneut einsehen“ ist danach angelegt (vor 10 Tagen) → eine Berichtigung erledigt sie nicht.
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[0].name, plusTage(HEUTE, -20));
+    falsch.angabenSetzen(g.id, { person: 10, eingesehen: plusTage(HEUTE, -20) });
     falsch.aufgabeSetzen(g.id, {
       personId: 10,
       title: NACHWEIS_AUFGABE_ERNEUT,
@@ -368,7 +434,7 @@ describe('Einsicht festhalten: „Erneut einsehen“ nachziehen', () => {
     dabei(g.id, 10, 'Jonas Weber');
     // Wie in ChurchTools: Einsicht festgehalten vor 17 Tagen, „Erneut einsehen“ am selben Tag angelegt; jetzt nur das
     // Ergebnis ändern (Rücksprache → keine Eintragung).
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[0].name, plusTage(HEUTE, -17));
+    falsch.angabenSetzen(g.id, { person: 10, eingesehen: plusTage(HEUTE, -17) });
     falsch.aufgabeSetzen(g.id, {
       personId: 10,
       title: NACHWEIS_AUFGABE_ERNEUT,
@@ -428,8 +494,8 @@ describe('Nachziehen beim Öffnen der Seite', () => {
     const g = art();
     const gesehen = (id: number, tage = -30) => {
       dabei(g.id, id, `Person ${id}`);
-      falsch.feldSetzen(g.id, id, NACHWEIS_FELDER[0].name, plusTage(HEUTE, tage));
-      falsch.feldSetzen(g.id, id, NACHWEIS_FELDER[1].name, AUSGESTELLT);
+      falsch.angabenSetzen(g.id, { person: id, eingesehen: plusTage(HEUTE, tage) });
+      falsch.angabenSetzen(g.id, { person: id, ausgestellt: AUSGESTELLT });
     };
     const erneut = (id: number, angelegt: number, faellig: string | null) =>
       falsch.aufgabeSetzen(g.id, {
@@ -452,8 +518,8 @@ describe('Nachziehen beim Öffnen der Seite', () => {
     falsch.aufgabeSetzen(g.id, { personId: 13, createdDate: `${plusTage(HEUTE, -5)}T10:00:00Z` });
     // 14: Gültig bis ist heute – nie verschieben
     dabei(g.id, 14);
-    falsch.feldSetzen(g.id, 14, NACHWEIS_FELDER[0].name, plusTage(HEUTE, -30));
-    falsch.feldSetzen(g.id, 14, NACHWEIS_FELDER[1].name, plusJahre(HEUTE, -3));
+    falsch.angabenSetzen(g.id, { person: 14, eingesehen: plusTage(HEUTE, -30) });
+    falsch.angabenSetzen(g.id, { person: 14, ausgestellt: plusJahre(HEUTE, -3) });
     erneut(14, -5, plusTage(HEUTE, 700));
     // 15: noch keine Einsicht
     dabei(g.id, 15);
@@ -476,8 +542,8 @@ describe('Nachziehen beim Öffnen der Seite', () => {
   it('ein Fehler bei einer Person blockiert nichts: die nächste wird trotzdem versucht, nichts wird geworfen', async () => {
     const g = welt();
     dabei(g.id, 20);
-    falsch.feldSetzen(g.id, 20, NACHWEIS_FELDER[0].name, plusTage(HEUTE, -30));
-    falsch.feldSetzen(g.id, 20, NACHWEIS_FELDER[1].name, AUSGESTELLT);
+    falsch.angabenSetzen(g.id, { person: 20, eingesehen: plusTage(HEUTE, -30) });
+    falsch.angabenSetzen(g.id, { person: 20, ausgestellt: AUSGESTELLT });
     falsch.aufgabeSetzen(g.id, {
       personId: 20,
       title: NACHWEIS_AUFGABE_ERNEUT,
@@ -538,23 +604,21 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
   function welt() {
     const g = art();
     dabei(g.id, 10, 'Paula Messnull');
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[0].name, plusTage(HEUTE, -3));
-    falsch.feldSetzen(g.id, 10, NACHWEIS_FELDER[1].name, AUSGESTELLT);
+    falsch.angabenSetzen(g.id, { person: 10, eingesehen: plusTage(HEUTE, -3) });
+    falsch.angabenSetzen(g.id, { person: 10, ausgestellt: AUSGESTELLT });
     dabei(g.id, 11, 'Rita Messvier');
-    falsch.feldSetzen(g.id, 11, NACHWEIS_FELDER[0].name, plusTage(HEUTE, -3));
-    falsch.feldSetzen(g.id, 11, NACHWEIS_FELDER[1].name, AUSGESTELLT);
-    falsch.feldSetzen(
-      g.id,
-      11,
-      'Ergebnis',
-      falsch.optionsNummer(g.id, 'Ergebnis', ERGEBNIS_EINTRAG),
-    );
+    falsch.angabenSetzen(g.id, { person: 11, eingesehen: plusTage(HEUTE, -3) });
+    falsch.angabenSetzen(g.id, { person: 11, ausgestellt: AUSGESTELLT });
+    falsch.angabenSetzen(g.id, { person: 11, ergebnis: 'eintrag' });
     dabei(g.id, 12, 'Otto Messnull');
     falsch.aufgabeSetzen(g.id, { personId: 12, createdDate: `${HEUTE}T10:00:00Z` });
     return g;
   }
-  const kategorieDa = () =>
-    (falsch.basis.kategorien = [{ id: 100, shorty: NACHWEIS_STAND_KATEGORIE.kuerzel, name: 'x' }]);
+  /** Die Kategorie „Nachweis-Stand“ ist da (neben den Kategorien der Angaben, die `art()` angelegt hat). */
+  const kategorieDa = () => {
+    falsch.basis.kategorien.push({ id: 900, shorty: NACHWEIS_STAND_KATEGORIE.kuerzel, name: 'x' });
+    return 900;
+  };
   const stand = (gruppe: number) =>
     falsch.basis.werte.map((w) => standAusWert(w)).find((x) => x?.gruppe === gruppe)?.personen;
   const alsVertrauensperson = (g: { id: number }) => {
@@ -580,8 +644,9 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
     expect(stand(g.id)!.get(11)).toBe('rot');
     expect(stand(g.id)!.get(12)).toBe('offen');
     // Nichts aus den Gruppenfeldern außer dem Tag: kein Ergebnis, kein Ausstellungsdatum.
-    expect(falsch.basis.werte[0].value).not.toContain(AUSGESTELLT);
-    expect(falsch.basis.werte[0].value).not.toContain(ERGEBNIS_EINTRAG);
+    const standText = falsch.basis.werte.find((w) => standAusWert(w))!.value;
+    expect(standText).not.toContain(AUSGESTELLT);
+    expect(standText).not.toContain('eintrag');
   });
 
   it('wer ausgetreten ist, fällt beim nächsten Öffnen weg', async () => {
@@ -593,11 +658,11 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
     );
     await nachweiseSeiteLaden();
     expect([...stand(g.id)!.keys()].sort()).toEqual([10, 11]);
-    expect(falsch.basis.werte).toHaveLength(1);
+    expect(falsch.basis.werte.filter((w) => standAusWert(w))).toHaveLength(1);
   });
 
   it('Admin öffnet: fehlende Rechte der Leiter-Rolle (z. B. 10107 aus N3a) und die Ablage werden nachgezogen', async () => {
-    welt();
+    const g = welt();
     falsch.basis.rechte.set(
       56,
       NACHWEIS_LEITER_RECHTE.filter((r) => r.authId !== 10107).map(({ authId, dataId }) => ({
@@ -607,9 +672,10 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
     );
     const s = await nachweiseSeiteLaden();
     expect(falsch.basis.rechte.get(56)).toContainEqual({ authId: 10107, dataId: null });
-    expect(falsch.basis.kategorien.map((k) => k.shorty)).toEqual([
-      NACHWEIS_STAND_KATEGORIE.kuerzel,
-    ]);
+    // Die Ablage „Nachweis-Stand“ ist angelegt; die Kategorie der Angaben (aus `art()`) bleibt die eine, keine zweite.
+    expect(falsch.basis.kategorien.map((k) => k.shorty).sort()).toEqual(
+      [NACHWEIS_STAND_KATEGORIE.kuerzel, nachweisAngabenKuerzel(g.id)].sort(),
+    );
     expect(s.grundlage.rechtFehlt).toBe(false);
   });
 
@@ -644,12 +710,36 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
     const g = welt();
     alsVertrauensperson(g);
     kategorieDa();
-    falsch.basis.werte = [{ id: 1, dataCategoryId: 100, value: 'alt' }];
+    const alt = { id: 1, dataCategoryId: 900, value: 'alt' };
+    falsch.basis.werte.push(alt);
     falsch.basis.werteLesenScheitert = 503;
+    falsch.basis.werteLesenScheitertKategorie = 900;
     const s = await nachweiseSeiteLaden();
     expect(s.arten[0].personen).toHaveLength(3);
     expect(falsch.aufrufe.filter((a) => a.pfad.includes('/customdatavalues'))).toEqual([]);
-    expect(falsch.basis.werte).toEqual([{ id: 1, dataCategoryId: 100, value: 'alt' }]);
+    expect(falsch.basis.werte).toContainEqual(alt);
+  });
+
+  it('Angaben gerade nicht lesbar (503): die Seite wirft – nie „keine Angaben“; der Stand wird nicht überschrieben', async () => {
+    const g = welt();
+    alsVertrauensperson(g);
+    kategorieDa();
+    falsch.angabenLesenScheitert = 503;
+    await expect(nachweiseSeiteLaden()).rejects.toMatchObject({ status: 503 });
+    expect(falsch.aufrufe.filter((a) => a.pfad.includes('/customdatavalues'))).toEqual([]);
+  });
+
+  it('Kategorie der Angaben nicht zu sehen (fehlt noch / kein Recht): Personen null – der Stand bleibt unberührt, kein „alle offen“', async () => {
+    const g = welt();
+    falsch.basis.kategorien = falsch.basis.kategorien.filter(
+      (k) => k.shorty !== nachweisAngabenKuerzel(g.id),
+    );
+    alsVertrauensperson(g);
+    const stand0 = kategorieDa();
+    falsch.basis.werte.push({ id: 1, dataCategoryId: stand0, value: 'alt' });
+    const s = await nachweiseSeiteLaden();
+    expect(s.arten[0].personen).toBeNull();
+    expect(falsch.aufrufe.filter((a) => a.pfad.includes('/customdatavalues'))).toEqual([]);
   });
 
   it('eine Art ohne gültige Einstellungen bekommt keinen Stand', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SYSTEMFELDER } from './formular';
-import { CT_FELDNAME_MAX, ctFeldName, felderNeuZuordnen, systemfeldAnlage } from './felder';
+import { ctFeldName, felderNeuZuordnen, systemfeldAnlage } from './felder';
+import { CT_FELDNAME_MAX, ctZusatzSpalten, type Feld } from './formular';
 
 describe('Gruppenfelder (A3, #486)', () => {
   it('Systemfelder: beim Anmelden befüllbar nur, was die Seite beim Anmelden schreibt', () => {
@@ -81,5 +82,48 @@ describe('Name der Spalte in ChurchTools (ctFeldName)', () => {
   it('zu kurze Frage (ChurchTools will mindestens 2 Zeichen) bekommt „Frage“ davor', () => {
     expect(ctFeldName('?', [])).toBe('Frage ?');
     expect(ctFeldName('  ', [])).toBe('Frage');
+  });
+});
+
+describe('Name der weiteren Spalten (ctZusatzSpalten)', () => {
+  const lang =
+    'Aufgrund der Tätigkeit in der Jugendhilfe müssen alle Mitarbeiter auf dem AC regelmäßig ein erweitertes Führungszeugnis vorlegen.';
+  const auswahl = {
+    id: 'f1',
+    art: 'eigen',
+    typ: 'radio',
+    frage: lang,
+    antworten: ['Ja', 'Nein'],
+    zustand: 'pflicht',
+    frei: { name: 'Sonstiges', textfeld: 'auf' },
+  } as unknown as Feld;
+
+  it('freie Antwort einer langen Frage: „(Sonstiges)“ bleibt lesbar, höchstens 100 Zeichen', () => {
+    const [z] = ctZusatzSpalten(auswahl);
+    expect(z.name.endsWith(' (Sonstiges)')).toBe(true);
+    expect(z.name.length).toBeLessThanOrEqual(CT_FELDNAME_MAX);
+    expect(z.name).not.toBe(ctFeldName(lang, []));
+  });
+
+  it('zusammen mit der Frage angelegt → zwei verschiedene Namen, ohne „(2)“', () => {
+    const frage = ctFeldName(lang, []);
+    const frei = ctFeldName(ctZusatzSpalten(auswahl)[0].name, [frage]);
+    expect(frei).not.toBe(frage);
+    expect(frei.endsWith(' (Sonstiges)')).toBe(true);
+  });
+
+  it('Unterschrift mit langer Frage: „(Daten)“ bleibt, höchstens 100 Zeichen', () => {
+    const [z] = ctZusatzSpalten({
+      ...auswahl,
+      typ: 'unterschrift',
+      frei: undefined,
+    } as unknown as Feld);
+    expect(z.name.endsWith(' (Daten)')).toBe(true);
+    expect(z.name.length).toBeLessThanOrEqual(CT_FELDNAME_MAX);
+  });
+
+  it('kurze Frage: Name wie bisher', () => {
+    const [z] = ctZusatzSpalten({ ...auswahl, frage: 'Bist du getauft?' });
+    expect(z.name).toBe('Bist du getauft? (Sonstiges)');
   });
 });

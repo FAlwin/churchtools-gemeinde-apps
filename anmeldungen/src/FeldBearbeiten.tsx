@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { Schalter } from '@ui/bedienung/Schalter';
 import { Segment } from '@ui/bedienung/Segment';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { PROFIL_HINWEIS } from '@shared/anmeldung/adresse';
 import { ANREDEN } from '@shared/anmeldung/anrede';
 import type { Bereich } from '@shared/anmeldung/baukasten';
@@ -100,6 +101,7 @@ export function FeldBearbeiten({
   formular,
   onAendern,
   onSofortSichern,
+  speicherFehler,
   beantwortet,
   entferntGewaehlt,
   wozuGeburtsdatum: wozu,
@@ -115,6 +117,8 @@ export function FeldBearbeiten({
   onAendern: (d: FeldEntwurf) => void;
   /** Gleich speichern – nach „Speichern“ im Fenster einer Bedingung (sonst erst nach der Pause). */
   onSofortSichern: () => void;
+  /** E82: Das Speichern dieser Frage ist gescheitert – die Meldung steht hier, wo gearbeitet wird, nicht nur oben. */
+  speicherFehler?: { text: string; nochmal: () => void };
   /** Wie viele Anmeldungen das Feld schon beantwortet haben (`null` = nicht bekannt). */
   beantwortet: number | null;
   /** Entfernte Antworten, die schon jemand gewählt hat – bleiben in ChurchTools, im Formular ausgeblendet. */
@@ -478,6 +482,14 @@ export function FeldBearbeiten({
       {fehler && (
         <p className={k.fehler} role="alert">
           {fehler}
+        </p>
+      )}
+      {speicherFehler && (
+        <p className={`${k.fehler} ${k.speicherFehler}`} role="alert">
+          {speicherFehler.text}{' '}
+          <TextKnopf kompakt onClick={speicherFehler.nochmal}>
+            Nochmal
+          </TextKnopf>
         </p>
       )}
       {fenster && (

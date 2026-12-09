@@ -765,6 +765,102 @@ describe('Baukasten (A5): Speichern eins nach dem anderen', () => {
   });
 });
 
+describe('Baukasten (E82): Speicherfehler dort zeigen, wo gearbeitet wird', () => {
+  const fehler400 = () => new ApiError(400, 'Die eingegebenen Daten waren nicht korrekt.');
+
+  /** Die Frage „Gruppe“ ändern und die Tipp-Pause abwarten – das Speichern geht an `feldSpeichern`. */
+  async function frageAendern(huelle: (id: string) => Element, neu = 'Welche Gruppe?') {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(huelle('f1'));
+    fireEvent.change(screen.getByLabelText('Frage'), { target: { value: neu } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAUSE_FELD_MS);
+    });
+  }
+
+  it('scheitert das Speichern der offenen Frage → Meldung mit Fragetext IN der Frage (und oben)', async () => {
+    ff.feldSpeichern.mockRejectedValueOnce(fehler400());
+    const { huelle } = zeigen();
+    await frageAendern(huelle);
+    await waitFor(() =>
+      expect(within(huelle('f1') as HTMLElement).getByRole('alert')).toBeTruthy(),
+    );
+    const imFeld = within(huelle('f1') as HTMLElement).getByRole('alert');
+    expect(imFeld.textContent).toContain(
+      '„Welche Gruppe?“ wurde nicht gespeichert: ' + fehlerMeldung(fehler400()).text,
+    );
+    expect(within(imFeld).getByRole('button', { name: 'Nochmal' })).toBeTruthy();
+    // Die Kopfleiste zeigt sie weiterhin.
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+
+  it('lange Fragen werden in der Meldung gekürzt', async () => {
+    ff.feldSpeichern.mockRejectedValueOnce(fehler400());
+    const { huelle } = zeigen();
+    await frageAendern(huelle, 'Aufgrund der Tätigkeit '.repeat(4));
+    const imFeld = await waitFor(() => within(huelle('f1') as HTMLElement).getByRole('alert'));
+    expect(imFeld.textContent).toContain('Aufgrund der Tätigkeit');
+    expect(imFeld.textContent).toContain(' …“ wurde nicht gespeichert');
+    expect(imFeld.textContent.length).toBeLessThan(200);
+  });
+
+  it('„Nochmal“ klappt → die Meldung ist überall weg', async () => {
+    ff.feldSpeichern.mockRejectedValueOnce(fehler400());
+    const { huelle } = zeigen();
+    await frageAendern(huelle);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    fireEvent.click(within(huelle('f1') as HTMLElement).getByRole('button', { name: 'Nochmal' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(2));
+    expect(ff.feldSpeichern.mock.calls[1]).toEqual(ff.feldSpeichern.mock.calls[0]);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('die Meldung bleibt, wenn danach etwas ANDERES gespeichert wird – die Frage ist ja nicht gespeichert', async () => {
+    ff.feldSpeichern.mockRejectedValueOnce(fehler400());
+    const { huelle } = zeigen();
+    await frageAendern(huelle);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    // Etwas anderes speichern (Name im Kopf) – gelingt.
+    fireEvent.change(screen.getByLabelText('Name der Veranstaltung'), {
+      target: { value: 'Kindertag 2' },
+    });
+    fireEvent.blur(screen.getByLabelText('Name der Veranstaltung'));
+    await waitFor(() => expect(ei.umbenennen).toHaveBeenCalled());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(within(huelle('f1') as HTMLElement).getByRole('alert').textContent).toContain(
+      'wurde nicht gespeichert',
+    );
+  });
+
+  it('wird die Frage danach erneut gespeichert und es klappt → Meldung weg', async () => {
+    ff.feldSpeichern.mockRejectedValueOnce(fehler400());
+    const { huelle } = zeigen();
+    await frageAendern(huelle);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    fireEvent.change(screen.getByLabelText('Frage'), { target: { value: 'Kürzer?' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAUSE_FELD_MS);
+    });
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('die Frage entfernen räumt ihren Fehler weg („Nochmal“ brächte sie sonst zurück)', async () => {
+    ff.feldSpeichern.mockRejectedValueOnce(fehler400());
+    const { huelle } = zeigen();
+    await frageAendern(huelle);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    fireEvent.click(
+      within(huelle('f1') as HTMLElement).getByRole('button', { name: 'Welche Gruppe? entfernen' }),
+    );
+    await waitFor(() => expect(ff.feldEntfernen).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});
+
 describe('Baukasten (A5): Design', () => {
   it('mehrere Änderungen kurz hintereinander → EIN Speichern mit allen', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

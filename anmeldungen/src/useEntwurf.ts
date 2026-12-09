@@ -139,8 +139,11 @@ export function useFeldEntwurf({
     setEntwurf(weiter);
     setHinweis(null);
     const zusatz = weggefallenText(weggefallen);
-    void tun(`„${feld.frage || 'Trennlinie'}“ gespeichert.${zusatz ? ` ${zusatz}` : ''}`, () =>
-      feldSpeichern(id, bereich, feld, antworten),
+    void tun(
+      `„${feld.frage || 'Trennlinie'}“ gespeichert.${zusatz ? ` ${zusatz}` : ''}`,
+      () => feldSpeichern(id, bereich, feld, antworten),
+      true,
+      { feldId: feld.id, name: feld.frage },
     );
   }, [id, tun, formularRef, setLokalF]);
 
@@ -247,8 +250,11 @@ export function useFeldEntwurf({
     setLokalF(formular);
     neuerEntwurf(feldIn(formular, feld.id) ?? feld);
     const zusatz = weggefallenText(weggefallen);
-    void tun(`Fragetyp von „${feld.frage}“ geändert.${zusatz ? ` ${zusatz}` : ''}`, () =>
-      feldTypAendern(id, feld),
+    void tun(
+      `Fragetyp von „${feld.frage}“ geändert.${zusatz ? ` ${zusatz}` : ''}`,
+      () => feldTypAendern(id, feld),
+      true,
+      { feldId: feld.id, name: feld.frage },
     );
   }
 

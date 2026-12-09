@@ -7,8 +7,10 @@ import {
   angabenWert,
   leiterGruppenRolle,
   nachweisAngabenKategorie,
+  nachweisAngabenAendern,
   nachweisAngabenKuerzel,
   nachweisAngabenLesen,
+  nachweisAngabenLoeschen,
   nachweisAngabenRechte,
   nachweisAngabenSchreiben,
   type NachweisAngaben,
@@ -231,6 +233,109 @@ describe('nachweisAngabenSchreiben', () => {
     ct.kategorien = [];
     await expect(schreiben(A)).rejects.toMatchObject({ status: 409 });
     expect(ct.schreibende('POST')).toEqual([]);
+  });
+});
+
+describe('Format alt/neu (N5b) – „zuletzt“ und „behalten“ im selben Wert, Fassung 1', () => {
+  const Z = { tag: '2026-08-14', veranstaltung: 'Kinderfreizeit' };
+
+  it('alter Wert ohne die neuen Felder: gelesen, beide null', () => {
+    const alt = { id: 1, dataCategoryId: kat, value: JSON.stringify({ v: 1, person: 10, eingesehen: '2026-11-03', ausgestellt: null, ergebnis: 'ohne' }) };
+    expect(angabenAusWert(alt)).toEqual({ ...A, ausgestellt: null });
+  });
+
+  it('neuer Wert hin und zurück; kaputtes „zuletzt“ wird null, die übrigen Angaben bleiben', () => {
+    const neu = { ...A, zuletzt: Z, behalten: '2026-01-02' };
+    expect(angabenAusWert(wert(1, neu))).toEqual(neu);
+    const kaputt = (z: unknown) => ({
+      id: 1,
+      dataCategoryId: kat,
+      value: JSON.stringify({ ...JSON.parse(angabenWert(A)), zuletzt: z, behalten: 'gestern' }),
+    });
+    for (const z of [{ tag: 'x', veranstaltung: 'V' }, { tag: '2026-01-01' }, 'irgendwas', 7])
+      expect(angabenAusWert(kaputt(z))).toEqual(A);
+  });
+
+  it('ein Schreiber ändert nur sein Feld – Einsicht-Felder überleben „zuletzt“, „zuletzt“ überlebt eine Einsicht', async () => {
+    ct.werte = [wert(5, { ...A, behalten: '2026-01-02' })];
+    await nachweisAngabenAendern(
+      ct.modulPort,
+      MODUL,
+      GRUPPE,
+      new Map([[10, (alt: NachweisAngaben) => ({ ...alt, zuletzt: Z })]]),
+      V,
+    );
+    expect(angabenAusWert(ct.werte[0])).toEqual({ ...A, behalten: '2026-01-02', zuletzt: Z });
+    await schreiben({ ...A, ergebnis: 'eintrag' });
+    // `schreiben` ersetzt alles – darum schreibt die Einsicht mit `{...alt, …}` (anmeldungen/nachweisEinsicht).
+    await nachweisAngabenSchreiben(
+      ct.modulPort,
+      MODUL,
+      GRUPPE,
+      10,
+      (alt) => ({ ...alt, zuletzt: Z, eingesehen: '2026-12-01' }),
+      V,
+    );
+    expect(angabenAusWert(ct.werte[0])).toMatchObject({ ergebnis: 'eintrag', zuletzt: Z, eingesehen: '2026-12-01' });
+  });
+
+  it('mehrere Personen: nur Geänderte schreiben (mit Pause dazwischen)', async () => {
+    ct.werte = [wert(5, { ...A, zuletzt: Z }), wert(6, { ...A, person: 11 })];
+    ct.aufrufe = [];
+    let pausen = 0;
+    const r = await nachweisAngabenAendern(
+      ct.modulPort,
+      MODUL,
+      GRUPPE,
+      new Map([
+        [10, (alt: NachweisAngaben) => ({ ...alt, zuletzt: Z })], // unverändert
+        [11, (alt: NachweisAngaben) => ({ ...alt, zuletzt: Z })],
+        [12, (alt: NachweisAngaben) => ({ ...alt, zuletzt: Z })], // neu
+      ]),
+      V,
+      () => {
+        pausen++;
+        return Promise.resolve();
+      },
+    );
+    expect(r).toEqual([11, 12]);
+    expect(ct.schreibende('PUT').map((a) => a.pfad.split('/').pop())).toEqual(['6']);
+    expect(ct.schreibende('POST')).toHaveLength(1);
+    expect(pausen).toBe(1);
+  });
+});
+
+describe('nachweisAngabenLoeschen (N5b)', () => {
+  it('alle Werte der Person (auch doppelte) – andere Personen bleiben', async () => {
+    ct.werte = [wert(5, A), wert(6, A), wert(7, { ...A, person: 11 })];
+    expect(await nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).toBe(2);
+    expect(ct.werte.map((w) => w.id)).toEqual([7]);
+  });
+
+  it('nichts da: nichts gelöscht, kein Fehler', async () => {
+    expect(await nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).toBe(0);
+    expect(ct.schreibende('DELETE')).toEqual([]);
+  });
+
+  it('DELETE meldet Erfolg, der Wert steht noch: Fehler 502 (nachgelesen)', async () => {
+    ct.werte = [wert(5, A)];
+    ct.ignoriere = ['DELETE'];
+    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject({
+      status: 502,
+    });
+  });
+
+  it('Kategorie fehlt: 409; Werte nicht lesbar (503): wirft, nichts gelöscht', async () => {
+    ct.werte = [wert(5, A)];
+    ct.werteLesenScheitert = 503;
+    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(ct.schreibende('DELETE')).toEqual([]);
+    ct.kategorien = [];
+    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject({
+      status: 409,
+    });
   });
 });
 

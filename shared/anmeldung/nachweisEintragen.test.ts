@@ -7,6 +7,13 @@ import { mitNachweisBedarf, type NachweisBedarf } from './nachweisBedarf';
 import { NACHWEIS_STAND_KATEGORIE, nachweisNotiz } from './nachweise';
 import { artAngabenAus, artAngabenWert } from './nachweisStandAblage';
 import {
+  angabenAusWert,
+  angabenWert,
+  leereAngaben,
+  nachweisAngabenKuerzel,
+  type NachweisAngaben,
+} from './nachweisAngaben';
+import {
   EINTRAGEN_PAUSE_MS,
   eintragPlan,
   nachweiseEintragen,
@@ -118,6 +125,7 @@ class FalschesEintragCt {
         if (pfad === `/groups?group_type_ids[]=${ANMELDUNG_TYP}&group_status_ids[]=1`)
           return [...this.veranstaltungen].map(([id, v]) => ({
             id,
+            name: `Freizeit ${id}`,
             information: { note: einstellungenAlsText(v.e), groupStatusId: 1 },
           })) as T[];
         const m = /^\/groups\/(\d+)\/members$/.exec(pfad);
@@ -499,6 +507,85 @@ describe('Fehler beim Eintragen – die Zweige einzeln', () => {
     const r = await lauf();
     expect(r.neu.get(FZ)).toEqual([11, 20]);
     expect(ct.angaben().get(FZ)!.eingetragen.get(V1)).toEqual([11, 20]);
+  });
+});
+
+describe('„Zuletzt dabei“ (N5b) – das Ende der Veranstaltung in den Angaben der Teilnehmer', () => {
+  const KAT = 125;
+  const ENDE = '2026-11-22';
+  const Z = { tag: ENDE, veranstaltung: `Freizeit ${V1}` };
+  beforeEach(() => {
+    ct.ct.kategorien.push({ id: KAT, shorty: nachweisAngabenKuerzel(FZ), name: 'Angaben' });
+  });
+  const zuletzt = (person: number) =>
+    ct.ct.werte
+      .filter((w) => w.dataCategoryId === KAT)
+      .map((w) => angabenAusWert(w))
+      .find((a) => a?.person === person)?.zuletzt ?? null;
+  const angabe = (a: NachweisAngaben) => ({ id: 900 + a.person, dataCategoryId: KAT, value: angabenWert(a) });
+
+  it('„Alle“: die Eingetragenen bekommen Ende und Namen – nie Wartende, nie die Leitung', async () => {
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    const r = await lauf();
+    for (const p of [10, 11, 20]) expect(zuletzt(p)).toEqual(Z);
+    expect(zuletzt(21)).toBeNull();
+    expect(zuletzt(90)).toBeNull();
+    expect(r.zuletzt.get(FZ)?.sort()).toEqual([10, 11, 20]);
+    expect(r.zuletztFehler).toEqual([]);
+  });
+
+  it('„Nur wenn …“ (Vertrauensperson): wer schon Teilnehmer der Art ist, bekommt es – wer nicht drin ist, nicht', async () => {
+    ct.mitglieder.get(FZ)!.push({ personId: 11, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
+    ct.veranstaltungen.set(V1, { e: mit(nurFotoJa(FZ)), roh: anmeldungenRoh() });
+    await lauf();
+    expect(eingetragen()).toEqual([]);
+    expect(zuletzt(11)).toEqual(Z);
+    expect(zuletzt(10)).toBeNull();
+  });
+
+  it('nur nach vorn: ein späteres Datum bleibt, die übrigen Angaben auch', async () => {
+    const spaeter = { tag: '2027-02-01', veranstaltung: 'Später' };
+    ct.mitglieder.get(FZ)!.push({ personId: 10, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
+    ct.ct.werte.push(angabe({ ...leereAngaben(10), eingesehen: '2026-01-01', zuletzt: spaeter }));
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    await lauf();
+    expect(zuletzt(10)).toEqual(spaeter);
+    expect(ct.ct.werte.find((w) => w.id === 910)?.value).toBe(
+      angabenWert({ ...leereAngaben(10), eingesehen: '2026-01-01', zuletzt: spaeter }),
+    );
+  });
+
+  it('früheres Datum wird vorgezogen – Einsicht-Felder bleiben', async () => {
+    ct.mitglieder.get(FZ)!.push({ personId: 10, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
+    ct.ct.werte.push(
+      angabe({ ...leereAngaben(10), eingesehen: '2026-01-01', ergebnis: 'ohne', zuletzt: { tag: '2025-08-01', veranstaltung: 'Alt' } }),
+    );
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    await lauf();
+    expect(angabenAusWert(ct.ct.werte.find((w) => w.id === 910)!)).toEqual({
+      ...leereAngaben(10),
+      eingesehen: '2026-01-01',
+      ergebnis: 'ohne',
+      zuletzt: Z,
+    });
+  });
+
+  it('Schreiben scheitert (nachgelesen nicht da): Eintragen und Merkzettel stehen trotzdem, die Art steht im Ergebnis', async () => {
+    ct.ct.ignoriere = [`customdatacategories/${KAT}/`];
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    const r = await lauf();
+    expect(eingetragen()).toEqual([`${FZ}:10`, `${FZ}:11`, `${FZ}:20`]);
+    expect(r.abbruch).toBeNull();
+    expect(r.zuletztFehler).toEqual([FZ]);
+    expect(ct.angaben().get(FZ)?.eingetragen.get(V1)).toEqual([10, 11, 20]);
+  });
+
+  it('ohne Ablage der Angaben (409): still übersprungen, kein Fehler', async () => {
+    ct.ct.kategorien = ct.ct.kategorien.filter((k) => k.id !== KAT);
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    const r = await lauf();
+    expect(r.zuletztFehler).toEqual([]);
+    expect(r.zuletzt.size).toBe(0);
   });
 });
 

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { plusTage } from '@shared/ct/datum';
+import { LOESCH_ETIKETT, loeschHinweisText } from '@shared/anmeldung/nachweisLoeschen';
 import { heuteImKalender } from '@shared/ct/zeit';
 import type { NachweisEinstellungen } from '@shared/anmeldung/nachweise';
 import { NACHWEIS_ANGABEN_NAMEN } from '@shared/anmeldung/nachweisAngaben';
@@ -330,6 +331,49 @@ describe('Seite „Nachweise“: Stand je Person', () => {
     await screen.findByRole('table');
     fireEvent.click(screen.getByRole('button', { name: /Braucht Aufmerksamkeit/ }));
     expect(gewaehlt).toHaveBeenCalledWith('aufmerksam');
+  });
+
+  describe('Vorschlag „Angaben löschen“ (N5b)', () => {
+    const LANG = { eingetragenAm: plusTage(HEUTE, -400) };
+    // Sara: gültig, aber seit 400 Tagen eingetragen und keine Veranstaltung; Lena: fehlt UND Vorschlag – zählt einmal.
+    const MIT_VORSCHLAG: NachweisArtMitPersonen = {
+      ...JULEICA,
+      personen: [P(6, 'Sara Weber', eingesehen(900, LANG)), P(7, 'Ole Neu', eingesehen(900))],
+    };
+
+    it('blaues Etikett statt des Stands, Hinweiszeile mit „Ansehen“ öffnet „Angaben löschen?“', async () => {
+      seite(grundlage(true), [MIT_VORSCHLAG]);
+      oeffnen();
+      await screen.findByRole('table');
+      const etikett = within(screen.getByText('Sara Weber').closest('tr')!).getAllByRole('cell')[1]
+        .firstElementChild!;
+      expect(etikett.textContent).toBe(LOESCH_ETIKETT);
+      expect(screen.getByText(loeschHinweisText(1))).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Ansehen' }));
+      const fenster = await screen.findByRole('dialog', { name: 'Angaben löschen?' });
+      expect(within(fenster).getByText('Sara Weber')).toBeTruthy();
+      expect(within(fenster).queryByText('Ole Neu')).toBeNull();
+    });
+
+    it('ohne Vorschlag: keine Hinweiszeile', async () => {
+      seite(grundlage(true), [JULEICA]);
+      oeffnen();
+      await screen.findByRole('table');
+      expect(screen.queryByRole('button', { name: 'Ansehen' })).toBeNull();
+    });
+
+    it('„Braucht Aufmerksamkeit“ zählt Vorschläge mit – jede Person einmal', async () => {
+      seite(grundlage(true), [
+        { ...FZ_STAND, personen: [TOM, { ...LENA, ...LANG }, JONAS] },
+        MIT_VORSCHLAG,
+      ]);
+      oeffnen('aufmerksam');
+      await screen.findAllByRole('table');
+      expect(screen.getByText('Sara Weber')).toBeTruthy();
+      expect(screen.queryByText('Ole Neu')).toBeNull();
+      // Lena (fehlt + Vorschlag), Jonas (Rücksprache), Sara (Vorschlag) = 3.
+      expect(screen.getByRole('button', { name: /Braucht Aufmerksamkeit, 3/ })).toBeTruthy();
+    });
   });
 
   it('„Braucht Aufmerksamkeit“ ohne Fälle: sagt es', async () => {

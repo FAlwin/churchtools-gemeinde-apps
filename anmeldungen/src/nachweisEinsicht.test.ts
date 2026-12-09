@@ -140,6 +140,21 @@ describe('Lesen: die offene Aufgabe trägt Nummer, Titel, Anlagetag und Fälligk
 });
 
 describe('Einsicht festhalten: Reihenfolge Angaben → erledigen → verschieben', () => {
+  it('N5b: „zuletzt dabei“ und „behalten“ überleben das Festhalten einer Einsicht', async () => {
+    const { g, person } = await ersteEinsicht();
+    const z = { tag: plusTage(HEUTE, -30), veranstaltung: 'Kinderfreizeit' };
+    falsch.angabenSetzen(g.id, { person: 10, zuletzt: z, behalten: plusTage(HEUTE, -5) });
+    await einsichtFesthalten(eingabe(g, person), { warte: sofort() });
+    expect(angaben(g.id, 10)).toEqual({
+      ...leereAngaben(10),
+      eingesehen: HEUTE,
+      ausgestellt: AUSGESTELLT,
+      ergebnis: 'ohne',
+      zuletzt: z,
+      behalten: plusTage(HEUTE, -5),
+    });
+  });
+
   it('neue Einsicht bei „Einsicht nehmen“: Wert anlegen, complete, postpone – und alles steht danach in ChurchTools', async () => {
     const { g, person } = await ersteEinsicht();
     const alt = aufgaben(g.id)[0];

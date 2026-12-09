@@ -416,6 +416,8 @@ export async function nachweiseEintragen(
       );
       if (geschrieben.length) ergebnis.zuletzt.set(a.id, geschrieben);
     } catch (e) {
+      // Ohne Ablage der Angaben (Art noch nicht nachgezogen, 409): nichts zu tun – kein Fehler.
+      if ((e as { status?: unknown } | null)?.status === 409) continue;
       ergebnis.zuletztFehler.push(a.id);
       if (port.fehlerArt(e) === 'bremse') break;
     }

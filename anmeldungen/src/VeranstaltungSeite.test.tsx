@@ -5,6 +5,7 @@ import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { ApiError } from '@ui/ct/fehler';
 import { ZEITRAUM_ZU } from '@shared/anmeldung/vorbereiten';
+import { VERLAUF_BLEIBT } from './anzeige';
 import * as E from './einrichten';
 import * as G from './gemeinde';
 import * as FF from './formularFelder';
@@ -1721,6 +1722,8 @@ describe('Löschen (A9-3a)', () => {
       target: { value: '6' },
     });
     expect(screen.getByText(/15\.07\.2099/)).toBeTruthy();
+    // M16: Das Fenster sagt, dass der Verlauf der Personen bleibt (ein Wortlaut, `VERLAUF_BLEIBT`).
+    expect(screen.getByText(new RegExp(VERLAUF_BLEIBT))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(geaendert).toHaveBeenCalled());
     expect(screen.queryByText('Sofort löschen?')).toBeNull();

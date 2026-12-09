@@ -163,6 +163,14 @@ export function mailAnbieten<T>(
 }
 
 /**
+ * **Was ChurchTools nicht löscht** (M16, 09.12.2026): Jeder Wert, der je in einem Gruppenfeld stand, bleibt im Verlauf der
+ * Person – auch nach dem Entfernen und nach dem Löschen der Gruppe; löschen lässt er sich nicht. Ein Wortlaut für das
+ * Fenster „Daten löschen“ und „Endgültig löschen“ (das öffentliche Formular sagt es mit eigenen Worten, `FeldEingabe`).
+ */
+export const VERLAUF_BLEIBT =
+  'Im Verlauf der Personen bleiben die Angaben für Berechtigte sichtbar – das kann ChurchTools nicht löschen.';
+
+/**
  * **Anmeldeschluss vor dem Löschen** (A9-3a): Die Anmeldung schließt spätestens am Tag vor dem Löschdatum – ein Wortlaut
  * für die Karte „Datenschutz“, das Fenster „Daten löschen“ und das Fenster „Anmeldung“.
  */

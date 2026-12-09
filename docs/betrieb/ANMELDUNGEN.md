@@ -181,7 +181,8 @@ nicht (sonst schickt ChurchTools „Du stehst auf der Warteliste“).
 Erst die Person in ChurchTools suchen; gibt es sie nicht, legt ihr sie neu an (mit Geburtsdatum, E-Mail und wer dem
 Datenschutz zugestimmt hat – die Person selbst oder ein Elternteil). Kennt ChurchTools den Namen schon, fragt die
 Erweiterung nach, ob es dieselbe Person ist. Dann dieselben Fragen wie im Formular; die E-Mail-Adresse ist hier
-freiwillig. Unterschreiben kann nur die Familie selbst – liegt die Unterschrift auf Papier vor, schaltet ihr „liegt
+freiwillig. Die **Anrede** (Baustein „Anrede“, seit E77) kommt ins Profil, wenn dort noch keine steht; steht schon
+eine (auch „divers“), ist sie gesperrt und wird nicht geändert. Unterschreiben kann nur die Familie selbst – liegt die Unterschrift auf Papier vor, schaltet ihr „liegt
 auf Papier vor“ ein, dann steht in ChurchTools „auf Papier – vermerkt von …“ mit eurem Namen und dem Tag. Platz wie im
 Formular: Wartet jemand oder ist alles voll, kommt die Person hinten auf die Warteliste – oder ihr gebt ihr trotzdem
 einen Platz (bei voller Gruppe werden dabei die Plätze erhöht). Sind die Mails eingerichtet, schickt ChurchTools die

@@ -2577,16 +2577,18 @@ describe('Anrede (E77): im Fenster einer Anmeldung und von Hand', () => {
     afterEach(() => {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     });
-    const einst = () => {
+    const einst = (anredePflicht = false) => {
       const x = mitBaustein();
       const frei = (f: Feld): Feld =>
         f.art === 'fest' || f.zustand !== 'pflicht' ? f : { ...f, zustand: 'freiwillig' };
       x.formular.anmeldung = x.formular.anmeldung.map(frei);
-      x.formular.person = x.formular.person.map(frei);
+      x.formular.person = x.formular.person.map((f) =>
+        anredePflicht && f.typ === 'anrede' ? { ...f, zustand: 'pflicht' } : frei(f),
+      );
       return x;
     };
     const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
-    async function paulNehmen(sexId?: number) {
+    async function paulNehmen(sexId?: number, anredePflicht = false) {
       pm.personenSuchen.mockResolvedValue([
         {
           personId: 50,
@@ -2598,7 +2600,7 @@ describe('Anrede (E77): im Fenster einer Anmeldung und von Hand', () => {
           ...(sexId === undefined ? {} : { sexId }),
         },
       ]);
-      zeigen(fertig(), 10, false, true, false, false, einst());
+      zeigen(fertig(), 10, false, true, false, false, einst(anredePflicht));
       fireEvent.click(screen.getByRole('button', { name: 'Von Hand' }));
       fireEvent.change(screen.getByRole('searchbox', { name: 'Name' }), {
         target: { value: 'Probe' },
@@ -2643,6 +2645,19 @@ describe('Anrede (E77): im Fenster einer Anmeldung und von Hand', () => {
     it('ohne Anrede im Profil und nichts gewählt: nichts zu schreiben', async () => {
       await paulNehmen();
       expect(await anmelden()).toBeNull();
+    });
+
+    it('Pflicht-Anrede, „divers“ im Profil: gesperrt, aber keine Sackgasse – anmelden geht', async () => {
+      await paulNehmen(3, true);
+      expect(radio('Frau').disabled).toBe(true);
+      expect(await anmelden()).toBeNull();
+    });
+
+    it('Pflicht-Anrede ohne Angabe im Profil: bleibt Pflicht', async () => {
+      await paulNehmen(0, true);
+      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      expect(await screen.findByText('Bitte die markierten Felder ausfüllen.')).toBeTruthy();
+      expect(hm.vonHandAnmelden).not.toHaveBeenCalled();
     });
   });
 

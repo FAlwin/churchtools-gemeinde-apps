@@ -39,12 +39,17 @@ const vonHandFreiwillig = (f: Feld): Feld =>
 /**
  * **Die Fragen von Hand** – wie im Formular, ohne das Datenschutz-Häkchen (das bestätigt das Team beim Anlegen der
  * Person), ohne die Unterschrift (dafür der Schalter „liegt auf Papier vor“) und ohne Auswahl und Extras (eigener
- * Bereich im Fenster). Die E-Mail-Adresse ist freiwillig.
+ * Bereich im Fenster). Die E-Mail-Adresse ist freiwillig, die Anrede auch, wenn sie im Profil steht (`anredeFest`).
  */
-export function handFormular(f: Formular): Formular {
+export function handFormular(f: Formular, anredeFest = false): Formular {
+  // E77: Steht die Anrede schon im Profil (auch „divers“), ist sie gesperrt – Pflicht darf dann nicht blockieren.
+  const frei = (x: Feld): Feld =>
+    anredeFest && x.typ === 'anrede' && x.zustand === 'pflicht'
+      ? { ...x, zustand: 'freiwillig' }
+      : vonHandFreiwillig(x);
   return {
-    anmeldung: f.anmeldung.filter(vonHandGeht).map(vonHandFreiwillig),
-    person: f.person.filter(vonHandGeht).map(vonHandFreiwillig),
+    anmeldung: f.anmeldung.filter(vonHandGeht).map(frei),
+    person: f.person.filter(vonHandGeht).map(frei),
   };
 }
 

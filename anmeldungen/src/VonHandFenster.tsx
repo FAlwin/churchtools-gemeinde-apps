@@ -179,7 +179,9 @@ export function VonHandFenster({
   const [fehler, setFehler] = useState<string | null>(null);
   const [nr] = useState(() => dazu?.nr ?? neueAnmeldeNr());
 
-  const hf = useMemo(() => handFormular(e.formular), [e.formular]);
+  // E77: Anrede schon im Profil → gesperrt und nie Pflicht (sonst Sackgasse bei „divers“).
+  const anredeFest = wahl?.art === 'da' && !anredeOffen(wahl.p);
+  const hf = useMemo(() => handFormular(e.formular, anredeFest), [e.formular, anredeFest]);
   // F1b: dieselben Bedingungen wie im Formular (`useBedingungen`) – ausblenden, Antworten sperren, Wahl lösen.
   const { antworten, setAntworten, zeigen, bedingt } = useBedingungen(hf, () => ({
     anmeldung: {},
@@ -461,7 +463,7 @@ export function VonHandFenster({
     x.typ === 'name' ||
     (x.id === 'birth' && (wahl?.art === 'neu' || !!person?.geburtstag)) ||
     // E77: Steht die Anrede schon im Profil (auch „divers“), ändert sie „Von Hand“ nicht.
-    (x.typ === 'anrede' && wahl?.art === 'da' && !anredeOffen(wahl.p));
+    (x.typ === 'anrede' && anredeFest);
   const g = e.preis.grundpreis;
   // Die Kontakt-Fragen dieser Seite; ohne Schritte alle. Unterschrift, Auswahl und Platz stehen im letzten Schritt
   // (Entwurf f2-schritte-v1, Von Hand) – ohne Kontakt-Fragen auf einer Seite auch keine leere Überschrift.

@@ -63,4 +63,55 @@ describe('Links in Hinweistexten (F5b)', () => {
     );
     expect(linkEntfernen(t, l)).toBe('Siehe hier bitte.');
   });
+
+  it('nackte Adresse wird ein Link – Linktext ist die Adresse (E82)', () => {
+    expect(hinweisTeile('Mehr unter https://ac-zeltlager.de/info bitte lesen')).toEqual([
+      { art: 'text', text: 'Mehr unter ' },
+      {
+        art: 'link',
+        text: 'https://ac-zeltlager.de/info',
+        adresse: 'https://ac-zeltlager.de/info',
+      },
+      { art: 'text', text: ' bitte lesen' },
+    ]);
+  });
+
+  it('Satzzeichen am Ende und eine Satz-Klammer gehören nicht zur Adresse', () => {
+    for (const ende of ['.', ',', ';', ':', '!', '?', '.)', ')']) {
+      const t = `Siehe (https://ecg-donrath.de/k${ende}`;
+      const link = hinweisTeile(t).find((x) => x.art === 'link');
+      expect(link).toEqual({
+        art: 'link',
+        text: 'https://ecg-donrath.de/k',
+        adresse: 'https://ecg-donrath.de/k',
+      });
+    }
+    expect(hinweisTeile('Ende: https://ecg-donrath.de/k.')).toEqual([
+      { art: 'text', text: 'Ende: ' },
+      { art: 'link', text: 'https://ecg-donrath.de/k', adresse: 'https://ecg-donrath.de/k' },
+      { art: 'text', text: '.' },
+    ]);
+  });
+
+  it('nackte Adresse neben einem [Text](Adresse)-Link: beide Links, der geklammerte nicht doppelt', () => {
+    const t = 'Lies [Bedingungen](https://a.de/b) oder https://c.de/d, danke.';
+    expect(hinweisTeile(t)).toEqual([
+      { art: 'text', text: 'Lies ' },
+      { art: 'link', text: 'Bedingungen', adresse: 'https://a.de/b' },
+      { art: 'text', text: ' oder ' },
+      { art: 'link', text: 'https://c.de/d', adresse: 'https://c.de/d' },
+      { art: 'text', text: ', danke.' },
+    ]);
+  });
+
+  it('http: und javascript: bleiben Text; https ohne Rechnername auch', () => {
+    for (const t of ['http://a.de/x', 'javascript:alert(1)', 'siehe https://localhost/x']) {
+      expect(hinweisTeile(t)).toEqual([{ art: 'text', text: t }]);
+    }
+  });
+
+  it('„ändern/entfernen“ sehen nackte Adressen nicht – nur [..](..)-Links', () => {
+    const t = 'https://a.de/x und [B](https://b.de/y)';
+    expect(hinweisLinks(t)).toEqual([{ von: 19, bis: 38, text: 'B', adresse: 'https://b.de/y' }]);
+  });
 });

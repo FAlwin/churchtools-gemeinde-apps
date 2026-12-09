@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
 import { amEnde } from '@shared/anmeldung/baukasten';
+import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { betragAus, personenNamen, wartelistenZeile } from '@shared/anmeldung/senden';
@@ -100,11 +101,15 @@ export function AnmeldeFormular({
   const g = e.gestaltung;
   const kinder = e.wer === 'kinder';
   // F1b: Bedingungen (ausblenden, Antworten sperren, Wahl lösen) – im Baukasten aus, dort sieht man alles.
-  const { antworten, setAntworten, zeigen, bedingt } = useBedingungen(
-    e.formular,
-    () => start ?? leereAntworten(),
-    !baukasten,
-  );
+  const {
+    antworten: eingaben,
+    setAntworten,
+    zeigen,
+    bedingt,
+  } = useBedingungen(e.formular, () => start ?? leereAntworten(), !baukasten);
+  // E79: Einzelpersonen geben den Namen nur einmal an – Person 1 heißt wie der Kontakt (`einzelnName.ts`). Alles
+  // Weitere (Prüfung, Zusammenfassung, Absenden) rechnet mit diesen Antworten.
+  const antworten = useMemo(() => kontaktnameEinsetzen(e, eingaben), [e, eingaben]);
   // F2b: das Formular in Schritten (Entwurf f2-schritte-v1) – im Baukasten nicht, dort steht alles auf einer Bühne.
   const schritt = useSchritte({ e, antworten, aktiv: !baukasten });
   const formular = useRef<HTMLFormElement>(null);
@@ -132,7 +137,7 @@ export function AnmeldeFormular({
   const kopf = e.formular.anmeldung.filter((f) => sichtbar(f) && zeigen(f) && !amEnde(f));
   const ende = e.formular.anmeldung.filter((f) => sichtbar(f) && zeigen(f) && f.typ === 'privacy');
   const preisFeld = e.formular.anmeldung.find((f) => f.typ === 'price' && sichtbar(f));
-  const personFelder = e.formular.person.filter(sichtbar);
+  const personFelder = e.formular.person.filter((f) => sichtbar(f) && !personNameVersteckt(e, f));
   // Derselbe Tag, an dem ChurchTools löscht – die eine Regel aus `termin.ts`.
   const loeschtag = loeschDatum(e);
   // Dieselbe Buchung wie beim Abschicken (`buchungAus`) – angezeigter und gespeicherter Betrag sind eine Regel.

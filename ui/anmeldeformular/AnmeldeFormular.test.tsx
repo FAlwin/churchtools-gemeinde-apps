@@ -223,6 +223,59 @@ describe('Anmeldeformular (A5)', () => {
     expect(screen.queryByRole('button', { name: /Weitere Person/ })).toBeNull();
   });
 
+  it('Einzelpersonen: der Name wird nur einmal gefragt (E79) – Person 1 heißt wie der Kontakt', async () => {
+    const e = { ...freizeit(), wer: 'einzeln' as const };
+    const muster = musterAntworten(e, HEUTE);
+    // Wie ein Gast: Kontaktname eingetragen, unter „Person 1“ gibt es kein Namensfeld, also keinen Namen.
+    const start = { ...muster, personen: muster.personen.map(({ pname: _weg, ...p }) => p) };
+    const onAbsenden = vi.fn().mockResolvedValue({
+      personen: [{ index: 0, name: 'Maria Beispiel', ergebnis: 'angemeldet' }],
+      mail: '',
+    } satisfies Abgeschickt);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-10-16T10:00:00Z'));
+      render(
+        <AnmeldeFormular
+          ansicht={{ basis: BASIS, name: 'F', gemeinde: 'ECG', einstellungen: e, freiePlaetze: 3 }}
+          heute={HEUTE}
+          start={start}
+          onAbsenden={onAbsenden}
+        />,
+      );
+      expect(screen.getAllByLabelText(/Vorname/)).toHaveLength(1);
+      expect(screen.getAllByLabelText(/Nachname/)).toHaveLength(1);
+      fireEvent.click(screen.getByLabelText(/Ich bin einverstanden/));
+      vi.setSystemTime(new Date('2026-10-16T10:00:10Z'));
+      fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
+      await act(async () => {});
+      expect(onAbsenden).toHaveBeenCalledTimes(1);
+      const geschickt = onAbsenden.mock.calls[0][0].antworten;
+      const feld = e.formular.person.find((f) => f.typ === 'name')!.id;
+      expect(geschickt.personen[0][feld]).toEqual({ vor: 'Maria', nach: 'Beispiel' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Familie: Name je Person bleibt – Kontakt plus Person 1 und Person 2 fragen ihn, ohne Namen geht es nicht', () => {
+    const e = { ...freizeit(), wer: 'familie' as const };
+    const muster = musterAntworten(e, HEUTE);
+    const start = { ...muster, personen: muster.personen.map(({ pname: _weg, ...p }) => p) };
+    render(
+      <AnmeldeFormular
+        ansicht={{ basis: BASIS, name: 'F', gemeinde: 'ECG', einstellungen: e, freiePlaetze: 3 }}
+        heute={HEUTE}
+        vorschau
+        start={start}
+      />,
+    );
+    expect(screen.getAllByLabelText(/Vorname/)).toHaveLength(3);
+    fireEvent.click(screen.getByLabelText(/Ich bin einverstanden/));
+    fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
+    expect(screen.queryByText('Danke für die Anmeldung!')).toBeNull();
+  });
+
   it('kostenlos: keine Summe in Euro, „Die Teilnahme ist kostenlos.“', () => {
     zeigen(neueEinstellungen('einfach'), false);
     expect(screen.getByText('Die Teilnahme ist kostenlos.')).toBeTruthy();
@@ -943,7 +996,7 @@ describe('Formular in Schritten (F2b)', () => {
     expect(screen.queryByRole('button', { name: 'Entfernen' })).toBeNull();
     expect(screen.getAllByLabelText(/Anreise/)).toHaveLength(2);
     // Hier steht der Name nicht mehr dabei – die Personen heißen wie eingetragen.
-    expect(screen.getByText('Maria Beispiel')).toBeTruthy();
+    expect(screen.getAllByText(/Maria Beispiel/).length).toBeGreaterThan(0);
     expect(screen.getByText('Jonas Beispiel')).toBeTruthy();
   });
 

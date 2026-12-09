@@ -6,6 +6,7 @@ import {
   auftragStand,
   auftragText,
   auftragVon,
+  FEHLER_ZEICHEN,
   istKennung,
   merkAus,
   merkText,
@@ -94,6 +95,36 @@ describe('Lebenszeichen', () => {
     expect(zurueck?.offen[OFFEN_HOECHSTENS - 1]).toBe('… und 481 weitere');
   });
 
+  it('lange Fehlertexte (HTML zu einem 502) werden gekürzt – das Lebenszeichen passt immer in einen Wert', () => {
+    const lang = '<html>' + 'x'.repeat(50_000);
+    const text = rechnerText(
+      rechner({
+        abgleich: { zeit: T0, ok: false, text: lang },
+        quittung: { auftrag: 'a-1', ergebnis: 'fehlgeschlagen', zeit: T0, text: lang },
+      }),
+    );
+    expect(text.length).toBeLessThanOrEqual(MAX_ZEICHEN);
+    expect(rechnerAus(wert(text))?.abgleich?.text).toHaveLength(FEHLER_ZEICHEN);
+  });
+
+  it('auch wenn JSON die gekürzten Texte aufbläht (Steuerzeichen): dann ohne Texte, aber lesbar', () => {
+    const roh = '\u0001'.repeat(FEHLER_ZEICHEN);
+    const r = rechner({
+      offen: Array.from({ length: 30 }, () => '\u0001'.repeat(200)),
+      abgleich: { zeit: T0, ok: false, text: roh },
+      quittung: { auftrag: 'a-1', ergebnis: 'fehlgeschlagen', zeit: T0, text: roh },
+    });
+    const text = rechnerText(r);
+    expect(text.length).toBeLessThanOrEqual(MAX_ZEICHEN);
+    const zurueck = rechnerAus(wert(text));
+    expect(zurueck?.quittung).toMatchObject({
+      auftrag: 'a-1',
+      ergebnis: 'fehlgeschlagen',
+      text: '',
+    });
+    expect(zurueck?.offen).toEqual(['30 offene Änderungen']);
+  });
+
   it('je Kennung zählt der älteste Wert', () => {
     const a = wert(rechnerText(rechner({ name: 'erster' })));
     const b = wert(rechnerText(rechner({ name: 'zweiter' })));
@@ -161,6 +192,13 @@ describe('Auftrag und Quittung', () => {
     expect(auftragOffen(auftrag(), rechner())).toBe(true);
     expect(auftragOffen(auftrag(), rechner({ quittung: q }))).toBe(false);
     expect(auftragOffen(auftrag({ id: 'a-2' }), rechner({ quittung: q }))).toBe(true);
+  });
+
+  it('ein Rechner auf einem anderen Termin hat zu diesem Auftrag keinen Stand', () => {
+    expect(
+      auftragStand(auftrag(), rechner({ termin: { id: 400, playlist: null } }), T0),
+    ).toBeNull();
+    expect(auftragStand(auftrag(), rechner({ termin: null }), T0)).toBeNull();
   });
 
   it('Stand: erledigt / fehlgeschlagen nur mit passender Quittung, sonst unterwegs oder „meldet sich nicht“', () => {

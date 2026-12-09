@@ -57,8 +57,14 @@ export function terminWahl<T extends TerminZeiten>(
 
 /**
  * **Der Name der Playlist** (Entscheidung Alwin 09.12.2026): nur das Datum („13.12.2026“). Haben zwei Termine am selben Tag
- * einen Ablauf, kommt die Uhrzeit dazu („13.12.2026 10:00“ / „13.12.2026 19:00“) – ohne Terminnamen. `mitAblauf` = die
- * Termine, deren Ablauf die Brücke kennt (Kandidaten mit Punkten); der Tag zählt in der Uhr der Gemeinde.
+ * einen Ablauf, kommt die Uhrzeit dazu („13.12.2026 10:00“ / „13.12.2026 19:00“) – ohne Terminnamen. Der Tag zählt in der
+ * Uhr der Gemeinde.
+ *
+ * Zwei Bedingungen an den Aufrufer, sonst heißen zwei Playlists gleich:
+ *  - `mitAblauf` enthält **alle** Termine dieses Tages mit Ablauf – auch die, die nach dem Nachlauf nicht mehr zu den
+ *    Kandidaten zählen (die Terminliste reicht ab gestern). Sonst bekäme der Abend nach 12 Uhr nur das Datum wie der Vormittag.
+ *  - Der Name wird **einmal beim Anlegen** festgelegt und mit der Merkliste gemerkt, nie umbenannt – kommt später ein zweiter
+ *    Ablauf am selben Tag dazu, bleibt die erste Playlist, wie sie heißt.
  */
 export function playlistName(
   termin: Pick<CtEvent, 'id' | 'startDate'>,

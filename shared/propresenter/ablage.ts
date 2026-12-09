@@ -17,8 +17,8 @@
  */
 import { z } from 'zod';
 import { inhaltAus, MAX_ZEICHEN, type KategorieAngabe, type Wert } from '../ct/modulDaten';
-import type { PauseGrund } from './abgleich';
-import type { MerkEintrag, Schluessel } from './typen';
+import { PAUSE_GRUENDE, type PauseGrund } from './abgleich';
+import { istSchluessel, type MerkEintrag } from './typen';
 
 export const PP_KATEGORIE: KategorieAngabe = {
   kuerzel: 'dienstplaner-propresenter',
@@ -40,6 +40,9 @@ export const VERBUNDEN_MS = 5 * 60_000;
 /** Höchstens so viele offene Änderungen stehen im Lebenszeichen, jede höchstens so lang – der Wert fasst 10.000 Zeichen. */
 export const OFFEN_HOECHSTENS = 20;
 export const OFFEN_ZEICHEN = 120;
+/** Fehlertexte (Abgleich, Quittung) höchstens so lang, Name/Versionen/Playlist-Name höchstens `KURZ_ZEICHEN`. */
+export const FEHLER_ZEICHEN = 500;
+export const KURZ_ZEICHEN = 200;
 
 const KENNUNG = /^[a-z0-9][a-z0-9-]{7,63}$/;
 
@@ -78,7 +81,7 @@ export interface Rechner {
 }
 
 const quittungSchema = z.object({
-  auftrag: z.string().min(1),
+  auftrag: z.string().min(1).max(100),
   ergebnis: z.enum(['erledigt', 'fehlgeschlagen']),
   zeit: z.number().int(),
   text: z.string().optional(),
@@ -95,19 +98,47 @@ const rechnerSchema = z.object({
   abgleich: z
     .object({ zeit: z.number().int(), ok: z.boolean(), text: z.string().optional() })
     .nullable(),
-  pause: z.array(z.enum(['live-ansicht', 'playlist-live'])),
+  pause: z.array(z.enum(PAUSE_GRUENDE)),
   offen: z.array(z.string()),
   quittung: quittungSchema.nullable(),
 });
 
 const kuerzen = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
-/** Der Text des Lebenszeichens. Offene Änderungen werden gekürzt (Anzahl und Länge) – sie sind nur ein Hinweis. */
+/**
+ * Der Text des Lebenszeichens – passt immer in einen Wert: Offene Änderungen werden gekürzt (Anzahl und Länge), Name und
+ * Fehlertexte (Abgleich, Quittung) auch – eine lange Antwort von ProPresenter oder ChurchTools (z. B. eine HTML-Seite zu
+ * einem 502) ließe das Schreiben sonst scheitern, und der Dienstplaner zeigte „meldet sich nicht“, obwohl die Brücke läuft.
+ */
 export function rechnerText(r: Rechner): string {
   const offen = r.offen.slice(0, OFFEN_HOECHSTENS).map((t) => kuerzen(t, OFFEN_ZEICHEN));
   if (r.offen.length > OFFEN_HOECHSTENS)
     offen[OFFEN_HOECHSTENS - 1] = `… und ${r.offen.length - OFFEN_HOECHSTENS + 1} weitere`;
-  return JSON.stringify({ ...RECHNER_ART, ...r, name: kuerzen(r.name, 200), offen });
+  const text = (ohneTexte: boolean) =>
+    JSON.stringify({
+      ...RECHNER_ART,
+      ...r,
+      name: kuerzen(r.name, KURZ_ZEICHEN),
+      version: {
+        bruecke: kuerzen(r.version.bruecke, KURZ_ZEICHEN),
+        pp: r.version.pp === null ? null : kuerzen(r.version.pp, KURZ_ZEICHEN),
+      },
+      termin: r.termin && {
+        id: r.termin.id,
+        playlist: r.termin.playlist === null ? null : kuerzen(r.termin.playlist, KURZ_ZEICHEN),
+      },
+      abgleich: r.abgleich && mitText(r.abgleich, ohneTexte),
+      quittung: r.quittung && mitText(r.quittung, ohneTexte),
+      offen: ohneTexte ? [`${r.offen.length} offene Änderungen`] : offen,
+    });
+  // Zeichen, die JSON maskiert (Anführungszeichen, Steuerzeichen), können den gekürzten Text noch verlängern – dann ohne Texte.
+  const voll = text(false);
+  return voll.length <= MAX_ZEICHEN ? voll : text(true);
+}
+
+function mitText<T extends { text?: string }>(x: T, ohne: boolean): T {
+  if (x.text === undefined) return x;
+  return { ...x, text: ohne ? '' : kuerzen(x.text, FEHLER_ZEICHEN) };
 }
 
 /** Ein Lebenszeichen aus einem Wert – `null`, wenn er nicht von uns ist. */
@@ -142,8 +173,6 @@ export interface Merkliste {
   eintraege: MerkEintrag[];
 }
 
-const SCHLUESSEL = /^(p:\d+|h:vor|h:beginn)$/;
-
 const merkSchema = z.object({
   art: z.literal(MERK_ART.art),
   fassung: z.literal(MERK_ART.fassung),
@@ -153,7 +182,7 @@ const merkSchema = z.object({
   e: z.array(
     z.object({
       u: z.string().min(1),
-      k: z.string().regex(SCHLUESSEL).nullable(),
+      k: z.string().refine(istSchluessel).nullable(),
       g: z.string().nullable(),
     }),
   ),
@@ -179,7 +208,7 @@ export function merkAus(wert: Wert): Merkliste | null {
     terminId: s.data.terminId,
     kennung: s.data.kennung,
     playlist: s.data.playlist,
-    eintraege: s.data.e.map((x) => ({ uuid: x.u, key: x.k as Schluessel | null, gesendet: x.g })),
+    eintraege: s.data.e.map((x) => ({ uuid: x.u, key: x.k, gesendet: x.g })),
   };
 }
 
@@ -211,7 +240,7 @@ const auftragSchema = z.object({
   art: z.literal(AUFTRAG_ART.art),
   fassung: z.literal(AUFTRAG_ART.fassung),
   terminId: z.number().int(),
-  id: z.string().min(1),
+  id: z.string().min(1).max(100),
   wer: z.object({ personId: z.number().int(), name: z.string() }),
   zeit: z.number().int(),
 });
@@ -254,8 +283,10 @@ export type AuftragStand =
 /**
  * **Stand eines Auftrags bei einem Rechner:** Antwortet seine Quittung auf genau diesen Auftrag, gilt sie (die Brücke quittiert
  * erst nach dem Nachlesen der Playlist). Sonst unterwegs – außer die Brücke meldet sich nicht; dann bleibt der Auftrag liegen.
+ * `null`: Der Rechner ist auf einem anderen Termin – er liest diesen Auftrag gar nicht, er gehört nicht in die Anzeige.
  */
-export function auftragStand(a: Auftrag, r: Rechner, jetzt: number): AuftragStand {
+export function auftragStand(a: Auftrag, r: Rechner, jetzt: number): AuftragStand | null {
+  if (r.termin?.id !== a.terminId) return null;
   const q = r.quittung;
   if (q && q.auftrag === a.id) {
     return q.ergebnis === 'erledigt'

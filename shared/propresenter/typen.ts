@@ -50,6 +50,10 @@ export const KOPF_BEGINN: Schluessel = 'h:beginn';
 
 export const punktSchluessel = (id: number): Schluessel => `p:${id}`;
 
+/** Ist das ein Schlüssel (für Werte, die von außen kommen – die Ablage)? */
+export const istSchluessel = (s: string): s is Schluessel =>
+  /^(p:[1-9]\d*|h:vor|h:beginn)$/.test(s);
+
 /** Die ID des Ablaufpunkts hinter einem Schlüssel – `null` für Kopfzeilen und fremde Einträge. */
 export function punktIdAus(schluessel: Schluessel | null | undefined): number | null {
   if (!schluessel || !schluessel.startsWith('p:')) return null;

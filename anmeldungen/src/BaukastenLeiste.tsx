@@ -33,6 +33,7 @@ export interface NeuerBaustein {
 
 const SYMBOL_EMPFOHLEN: Record<string, BausteinIcon> = {
   birth: 'geburt',
+  anrede: 'anrede',
   tel: 'telefon',
   adresse: 'anschrift',
   notfall: 'notfall',

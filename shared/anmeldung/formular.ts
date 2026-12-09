@@ -83,6 +83,8 @@ export type Feldtyp =
   | 'schritt'
   // F4: Straße, PLZ, Ort – Personenfelder in ChurchTools (`adresse.ts`).
   | 'adresse'
+  // E77: Frau / Herr – Personenfeld `sexId` in ChurchTools (`anrede.ts`).
+  | 'anrede'
   // F6: Liste mit Zeilen (`zeilenListe.ts`).
   | 'liste';
 
@@ -436,7 +438,7 @@ export function pruefeFormular(f: Formular): string[] {
 
 /** Wo ein Feld in ChurchTools liegt. `fieldTypeCode` wie bei `POST /groups/{id}/memberfields/group`. */
 export type CtAblage =
-  | { ort: 'person'; feld: 'firstName/lastName' | 'email' | 'birthday' | 'adresse' }
+  | { ort: 'person'; feld: 'firstName/lastName' | 'email' | 'birthday' | 'adresse' | 'anrede' }
   | {
       ort: 'gruppenfeld';
       fieldTypeCode:
@@ -453,8 +455,8 @@ export type CtAblage =
   | { ort: 'keins' };
 
 /**
- * **Wo ein Feld in ChurchTools gespeichert wird.** Name, E-Mail, Geburtsdatum und Adresse (F4) sind Personenfelder;
- * Hinweistext, Preisbereich und Datenschutz haben kein eigenes Gruppenfeld (Preis: siehe `SYSTEMFELDER`).
+ * **Wo ein Feld in ChurchTools gespeichert wird.** Name, E-Mail, Geburtsdatum, Adresse (F4) und Anrede (E77) sind
+ * Personenfelder; Hinweistext, Preisbereich und Datenschutz haben kein eigenes Gruppenfeld (Preis: siehe `SYSTEMFELDER`).
  */
 export function ctAblage(x: Feld): CtAblage {
   switch (x.typ) {
@@ -464,6 +466,8 @@ export function ctAblage(x: Feld): CtAblage {
       return { ort: 'person', feld: 'email' };
     case 'adresse':
       return { ort: 'person', feld: 'adresse' };
+    case 'anrede':
+      return { ort: 'person', feld: 'anrede' };
     case 'info':
     case 'ueberschrift':
     case 'trenner':
@@ -891,6 +895,8 @@ const feldSchema = z.object({
     'schritt',
     // Seit F4. Dasselbe: Paket und Erweiterung zusammen hochladen.
     'adresse',
+    // Seit E77 (Anrede). Dasselbe.
+    'anrede',
     // Seit F6a. Dasselbe.
     'liste',
   ]),

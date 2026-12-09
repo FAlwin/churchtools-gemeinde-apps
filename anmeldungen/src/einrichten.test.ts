@@ -85,9 +85,10 @@ interface G {
  * absichtlich andere als die eingebauten (4, 6, 7), damit sichtbar ist, woher sie kommen.
  */
 let feldListe: { id: number; key: string }[] | 403;
-const EINGEBAUT: Record<number, string> = { 4: 'street', 6: 'zip', 7: 'city' };
+const EINGEBAUT: Record<number, string> = { 4: 'street', 6: 'zip', 7: 'city', 9: 'sexId' };
+/** Das Feld zur Nummer – die eingebauten gibt es immer, auch wenn `/fields` sie nicht nennt. */
 const personenfeldKey = (nr: number) =>
-  feldListe === 403 ? EINGEBAUT[nr] : feldListe.find((f) => f.id === nr)?.key;
+  (feldListe === 403 ? undefined : feldListe.find((f) => f.id === nr)?.key) ?? EINGEBAUT[nr];
 
 let gruppen: Map<number, G>;
 let naechste: number;
@@ -437,6 +438,8 @@ beforeEach(() => {
     { id: 61, key: 'zip' },
     { id: 71, key: 'city' },
     { id: 16, key: 'birthday' },
+    // E77: Anrede – auf der Test-Instanz 9 (M18), hier absichtlich eine andere.
+    { id: 91, key: 'sexId' },
   ];
   vi.stubGlobal('window', {
     settings: { base_url: 'https://ct.test/' },
@@ -2059,6 +2062,84 @@ describe('Adresse in den Personenfeldern (F4)', () => {
       'die Adresse im Anmeldeformular',
     );
     expect(ids(id).anmeldung).not.toContain('adresse');
+  });
+});
+
+describe('Anrede im Personenfeld sexId (E77)', () => {
+  const neu = () => legeVeranstaltungAn({ name: 'Camp', teamId: 7, artId: 5, vorlage: 'einfach' });
+  const anrede = (zustand: Feld['zustand'] = 'freiwillig'): Feld => ({
+    ...EMPFOHLEN.find((x) => x.id === 'anrede')!.feld,
+    zustand,
+  });
+  const adresse = (): Feld => ({ ...EMPFOHLEN.find((x) => x.id === 'adresse')!.feld });
+  const imFormular = (id: number) => [...(gruppen.get(id)!.personenfelder ?? [])].sort();
+  const formular = (id: number) => einstellungenLesen(gruppen.get(id)!.note)!;
+  const schreibend = () =>
+    aufrufe.filter((a) => !a.startsWith('GET') && a.includes('/memberfields/person/'));
+
+  it('einfügen: sexId kommt ins Anmeldeformular – keine Spalte, nicht Pflicht in ChurchTools', async () => {
+    const id = await neu();
+    const vorher = gruppen.get(id)!.felder.length;
+    const bodies: unknown[] = [];
+    const fetchVorher = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (String(input).includes('/memberfields/person/'))
+        bodies.push(JSON.parse(String(init?.body)));
+      return fetchVorher(input, init);
+    });
+    await feldSpeichern(id, 'person', anrede('pflicht'), undefined, null);
+    expect(imFormular(id)).toEqual(['sexId']);
+    expect(schreibend()).toEqual([`PUT /groups/${id}/memberfields/person/91`]);
+    expect(bodies).toEqual([expect.objectContaining({ requiredInRegistrationForm: false })]);
+    expect(gruppen.get(id)!.felder).toHaveLength(vorher);
+    expect(formular(id).formular.person.find((f) => f.id === 'anrede')?.zustand).toBe('pflicht');
+    expect(formular(id).ctFelder.anrede).toBeUndefined();
+  });
+
+  it('herausnehmen: sexId kommt aus dem Anmeldeformular, der Baustein bleibt ausgeschaltet', async () => {
+    const id = await neu();
+    await feldSpeichern(id, 'person', anrede(), undefined, null);
+    expect(await feldEntfernen(id, 'anrede')).toEqual({ art: 'ausgeblendet', antworten: 0 });
+    expect(imFormular(id)).toEqual([]);
+    expect(formular(id).formular.person.find((f) => f.id === 'anrede')?.zustand).toBe('aus');
+  });
+
+  it('Nummer aus /fields; ohne Leserecht (403) die eingebaute 9', async () => {
+    const id = await neu();
+    feldListe = 403;
+    await feldSpeichern(id, 'person', anrede(), undefined, null);
+    expect(schreibend()).toEqual([`PUT /groups/${id}/memberfields/person/9`]);
+    expect(imFormular(id)).toEqual(['sexId']);
+  });
+
+  it('fehlt sexId in /fields, gilt die 9 nur für die Anrede – die Adresse behält ihre Nummern', async () => {
+    const id = await neu();
+    feldListe = (feldListe as { id: number; key: string }[]).filter((f) => f.key !== 'sexId');
+    await feldSpeichern(id, 'person', anrede(), undefined, null);
+    await feldSpeichern(id, 'anmeldung', adresse(), undefined, null);
+    expect(schreibend()).toEqual([
+      `PUT /groups/${id}/memberfields/person/9`,
+      `PUT /groups/${id}/memberfields/person/41`,
+      `PUT /groups/${id}/memberfields/person/61`,
+      `PUT /groups/${id}/memberfields/person/71`,
+    ]);
+  });
+
+  it('beim Freigeben nachgezogen (Kopie): fehlt sexId, kommt es ins Anmeldeformular', async () => {
+    const id = await neu();
+    await feldSpeichern(id, 'person', anrede(), undefined, null);
+    gruppen.get(id)!.personenfelder = [];
+    await pflichtNachziehen(id);
+    expect(imFormular(id)).toEqual(['sexId']);
+  });
+
+  it('übernimmt ChurchTools es nicht, gibt es einen Fehler – und die Einstellungen bleiben, wie sie waren', async () => {
+    const id = await neu();
+    schlucken.add('PERSONENFELD');
+    await expect(feldSpeichern(id, 'person', anrede(), undefined, null)).rejects.toThrow(
+      'die Anrede im Anmeldeformular',
+    );
+    expect(formular(id).formular.person.map((f) => f.id)).not.toContain('anrede');
   });
 });
 

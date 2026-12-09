@@ -10,8 +10,8 @@
  * der Spalten kommen darum mit (`spalten`, Nummer → Name).
  *
  * Grenzen (Entwurf): Fragen der Anmeldung (Telefon, Bemerkungen …) stehen nur bei der ersten Person (`senden.ts`) –
- * in den Mails der übrigen bleiben sie leer. Ein Häkchen (`check`) fehlt: Was ChurchTools dafür einsetzt, ist nicht
- * gemessen.
+ * in den Mails der übrigen bleiben sie leer. Ein Häkchen (`check`) und die Anrede (E77) fehlen: Was ChurchTools dafür
+ * einsetzt, ist nicht gemessen.
  */
 import { kurzname } from './bedingungen';
 import { fragen } from './druckliste';
@@ -27,9 +27,12 @@ export function mailText(text: string): string {
   return htmlSicher(text).replace(/\{/g, '&#123;').split('\n').join('<br>');
 }
 
-/** Fragen, deren Antwort in eine Mail kann – die Spalten der Tabelle ohne Häkchen (nicht gemessen). */
+/**
+ * Fragen, deren Antwort in eine Mail kann – die Spalten der Tabelle ohne Häkchen und ohne Anrede (E77): Für beide ist
+ * nicht gemessen, was ChurchTools einsetzt (`{{person.sexId}}` gäbe die Zahl, nicht „Frau“).
+ */
 export function mailFragen(e: OeffentlicheEinstellungen): Feld[] {
-  return fragen(e).filter((f) => f.typ !== 'check');
+  return fragen(e).filter((f) => f.typ !== 'check' && f.typ !== 'anrede');
 }
 
 /** Wie die Antwort einer Frage im Text heißt – `[Kurzname]`, wie in Regeln und Tabelle. */

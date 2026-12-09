@@ -34,6 +34,7 @@ import {
   adresseWerte,
   type AdresseAntwort,
 } from '@shared/anmeldung/adresse';
+import { ANREDE_CT } from '@shared/anmeldung/anrede';
 
 /** Vor- und Nachname der angemeldeten Person – für den Vermerk „Unterschrift auf Papier“. */
 export async function meinName(): Promise<string> {
@@ -155,6 +156,11 @@ export interface VonHandPlan {
    * `vorher`: was im Profil stand – „Rückgängig“ stellt es wieder her.
    */
   adresse: { neu: AdresseAntwort; vorher: AdresseAntwort | null } | null;
+  /**
+   * **Die Anrede ins Profil** (E77) – `sexId` als Text (`'2'` Frau, `'1'` Herr), `null`: nichts zu schreiben. Wie beim
+   * Geburtsdatum nur, wenn im Profil noch keine steht (`anredeOffen`) – sonst ist das Feld gesperrt.
+   */
+  anrede: string | null;
 }
 
 export interface VonHandErgebnis {
@@ -168,6 +174,8 @@ export interface VonHandErgebnis {
    * steht trotzdem – sie ist das Wichtigere.
    */
   adresseFehlt: boolean;
+  /** Dasselbe für die Anrede (E77). */
+  anredeFehlt: boolean;
 }
 
 /** Steht im Profil, was geschrieben wurde? Leere Teile wurden nicht geschickt – die zählen nicht. */
@@ -197,6 +205,16 @@ async function adresseSchreiben(
     ? ADRESSE_TEILE.every(({ teil }) => (ist?.[teil] ?? '') === a[teil].trim())
     : adresseDa(a, ist);
   if (!ok) throw new NichtUebernommen('die Adresse');
+}
+
+/** **Die Anrede ins Profil schreiben** (E77) – `PATCH /persons/{id}` mit `sexId`, nachgelesen. Wirft, wenn es nicht ankam. */
+async function anredeSchreiben(personId: number, sexId: string): Promise<void> {
+  await ctAnfrage(`/persons/${personId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ [ANREDE_CT]: Number(sexId) }),
+  });
+  const [p] = await personenRoh([personId]);
+  if (String(p?.sexId ?? '') !== sexId) throw new NichtUebernommen('die Anrede');
 }
 
 /**
@@ -291,10 +309,23 @@ export async function vonHandAnmelden(
   }
   const adresseVorher = plan.adresse?.vorher ?? null;
 
+  // E77: die Anrede wie die Adresse nach dem Eintragen – `PATCH`, nachgelesen. Nachgetragen wird nur, wo noch keine
+  // stand; „Rückgängig“ nimmt sie (wie das nachgetragene Geburtsdatum) nicht zurück.
+  let anredeFehlt = false;
+  if (plan.anrede) {
+    try {
+      await anredeSchreiben(personId, plan.anrede);
+    } catch (x) {
+      console.warn('Anrede nicht ins Profil geschrieben', x);
+      anredeFehlt = true;
+    }
+  }
+
   return {
     personId,
     warteplatz,
     adresseFehlt,
+    anredeFehlt,
     rueckgaengig: async () => {
       await mitgliedEntfernen(id, personId);
       if (await mitgliedDa(id, personId)) throw new NichtUebernommen('das Zurücknehmen');

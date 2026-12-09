@@ -11,6 +11,7 @@
  * Mail bestätigen muss (mit Vermerk); alle Antworten an, die Leitung wählt ab. Bei „Von Hand“ gibt es keine.
  */
 import { adresseText } from './adresse';
+import { anredeAus } from './anrede';
 import { kurzname, leeren } from './bedingungen';
 import { fragen } from './druckliste';
 import {
@@ -56,6 +57,9 @@ export function antwortAlsText(f: Feld, teil: Record<string, Antwort>): string |
       return 'ja';
     case 'adresse':
       return adresseText(w) || null;
+    // E77: nur „Frau“ oder „Herr“ – alles andere ist keine Antwort.
+    case 'anrede':
+      return anredeAus(w);
     case 'erziehungsberechtigte':
       return erziehungText(w);
     case 'unterschrift':

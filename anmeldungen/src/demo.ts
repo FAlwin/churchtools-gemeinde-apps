@@ -381,6 +381,8 @@ const DEMO_PERSONEN = [
     street: 'Hauptstr. 4',
     zip: '53797',
     city: 'Lohmar',
+    // E77: Anrede aus dem Profil (`sexId` 2 Frau, 1 Herr) – zu sehen, sobald der Baustein „Anrede“ im Formular ist.
+    sexId: 2,
   },
   {
     id: 902,
@@ -391,6 +393,7 @@ const DEMO_PERSONEN = [
     street: 'Hauptstr. 4',
     zip: '53797',
     city: 'Lohmar',
+    sexId: 1,
   },
   {
     id: 903,
@@ -401,6 +404,7 @@ const DEMO_PERSONEN = [
     street: 'Am Bach 2',
     zip: '51766',
     city: 'Engelskirchen',
+    sexId: 1,
   },
   // Zum Finden bei „Person dazu“ (noch in keiner Veranstaltung). F4c: mit Adresse – „Von Hand“ zeigt sie vorbelegt.
   {
@@ -412,6 +416,8 @@ const DEMO_PERSONEN = [
     street: 'Am Bach 2',
     zip: '51766',
     city: 'Engelskirchen',
+    // E77: ohne Anrede im Profil – „Von Hand“ trägt sie nach.
+    sexId: 0,
   },
 ];
 /**
@@ -951,13 +957,15 @@ export function demoStarten(fall: string): void {
     if (fall === 'fehler' && pfad.endsWith('/children')) return antwort({}, 502);
     if (pfad === '/csrftoken') return antwort({ data: 'demo' });
     if (pfad === '/whoami') return antwort({ data: { id: 1, firstName: 'Alwin' } });
-    // F4: die eingebauten Personenfelder für die Adresse – Nummern wie auf der Test-Instanz (gemessen 17.11.2026).
+    // F4/E77: die eingebauten Personenfelder für Adresse und Anrede – Nummern wie auf der Test-Instanz (gemessen
+    // 17.11.2026 und M18).
     if (pfad === '/fields')
       return antwort({
         data: [
           { id: 4, key: 'street' },
           { id: 6, key: 'zip' },
           { id: 7, key: 'city' },
+          { id: 9, key: 'sexId' },
         ],
       });
     if (pfad === '/info') return antwort({ siteName: 'Evangeliumschristen- Gemeinde e.V.' });
@@ -1454,8 +1462,19 @@ export function demoStarten(fall: string): void {
         street: '',
         zip: '',
         city: '',
+        sexId: 0,
       });
       return antwort({ data: { id } }, 201);
+    }
+    // E77: Profil ändern (Von Hand trägt Anrede und Adresse nach) – bis zum Neuladen.
+    r = /^\/persons\/(\d+)$/.exec(pfad);
+    if (r && m === 'PATCH') {
+      const p = [...DEMO_PERSONEN, ...NACHWEIS_PERSONEN, ...FREIZEIT_PERSONEN].find(
+        (x) => x.id === Number(r![1]),
+      );
+      if (!p) return antwort({}, 404);
+      Object.assign(p, body);
+      return antwort({ data: p });
     }
     if (pfad === '/persons' && m === 'GET' && url.searchParams.has('ids[]')) {
       const ids = url.searchParams.getAll('ids[]').map(Number);
@@ -1521,7 +1540,7 @@ export function demoStarten(fall: string): void {
     r = /^\/groups\/(\d+)\/memberfields\/person\/(\d+)$/.exec(pfad);
     if (r) {
       const x = gruppen.get(Number(r[1]))!;
-      const key = { 4: 'street', 6: 'zip', 7: 'city' }[Number(r[2])];
+      const key = { 4: 'street', 6: 'zip', 7: 'city', 9: 'sexId' }[Number(r[2])];
       if (!key) return antwort({}, 404);
       const ohne = (x.personenfelder ?? []).filter((k) => k !== key);
       x.personenfelder = m === 'DELETE' ? ohne : [...ohne, key];

@@ -20,6 +20,8 @@ export interface PersonRoh {
   street?: string | null;
   zip?: string | null;
   city?: string | null;
+  /** Anrede (E77): 0 unbekannt · 1 männlich · 2 weiblich · 3 divers – nur, wenn man sie sehen darf (`anrede.ts`). */
+  sexId?: number | null;
 }
 
 /** **Personen je Nummer** – in Paketen, eine Anfrage je 50 Personen. */
@@ -45,6 +47,8 @@ export interface Gefunden {
   email: string | null;
   /** Straße, PLZ, Ort aus dem Profil (F4c) – `null`, wenn leer oder nicht zu sehen. */
   adresse: AdresseAntwort | null;
+  /** `sexId` aus dem Profil (E77) – fehlt, wenn nicht zu sehen. Lesbar über `anredeVonPerson`. */
+  sexId?: number | null;
   /** Profilbild für die Vorschlagsliste – `null` ohne Bild (dann Initialen). */
   bild?: string | null;
 }
@@ -65,6 +69,7 @@ const gefunden = (p: PersonRoh): Gefunden => ({
   geburtstag: p.birthday || null,
   email: p.email || null,
   adresse: adresseVonPerson(p),
+  sexId: p.sexId,
   bild: p.imageUrl?.trim() || null,
 });
 

@@ -106,10 +106,10 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
 
 **Daten in ChurchTools**
 
-- Personen lesen: Name, E-Mail, Geburtstag, Adresse (`ui/ct/personen.ts`). Personen suchen.
+- Personen lesen: Name, E-Mail, Geburtstag, Adresse, Anrede (Geschlecht, `sexId`) (`ui/ct/personen.ts`). Personen suchen.
 - Personen schreiben: **„Von Hand“ anlegen** mit Name, optional Geburtstag und E-Mail, Status, Standort, Bereich und
-  **Datenschutz-Zustimmung** samt Datum und „wer stimmt zu“ (`anmeldungen/src/vonHand.ts:97-117`). Geburtsdatum und
-  Adresse nachtragen (`PATCH /persons/{id}`).
+  **Datenschutz-Zustimmung** samt Datum und „wer stimmt zu“ (`anmeldungen/src/vonHand.ts:97-117`). Geburtsdatum,
+  Adresse und Anrede (→ Geschlecht im Personenprofil) nachtragen (`PATCH /persons/{id}`).
 - Personen werden nie gelöscht.
 - Je Veranstaltung eine **Gruppe** mit Mitgliedern und Gruppenfeldern (Antworten, Telefon, Erziehungsberechtigte,
   Unterschrift-Daten, Betrag, bezahlt). Die Einstellungen stehen gepackt in der **Gruppenbeschreibung**
@@ -178,8 +178,8 @@ eingetragenen Formular-Adresse ohne Daten (`fetch(..., { mode: 'no-cors' })`, `a
   `/publicgroups/{id}/form`.
 - Schreiben: `/publicgroups/{id}/token` und `/signup`, je teilnehmender Person eine Anmeldung. Daraus entsteht in
   ChurchTools eine Person bzw. ChurchTools gleicht mit dem Bestand ab. Übermittelt werden Vorname, Nachname, E-Mail
-  der Kontaktperson, Geburtsdatum und Adresse nur, wenn abgefragt, sowie die Antworten als Gruppenfelder
-  (`shared/anmeldung/senden.ts`).
+  der Kontaktperson, Geburtsdatum, Adresse und Anrede (→ Geschlecht im Personenprofil, `sexId`) nur, wenn abgefragt,
+  sowie die Antworten als Gruppenfelder (`shared/anmeldung/senden.ts`).
   - **Erziehungsberechtigte** (Name, Telefon, Häkchen) landen als Text im Gruppenfeld. Es wird keine eigene Person
     angelegt.
   - **Unterschrift** wird als Strich-Daten (Text, höchstens 4.000 Zeichen) gespeichert, nicht als Bild

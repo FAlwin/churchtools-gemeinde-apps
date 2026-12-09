@@ -17,6 +17,7 @@ import { antwortenAus } from './antwortenAusListe';
 import { platzPlan, platzStandAus } from './oeffentlich';
 import { anmeldungAufbauen, type CtFormular, type PreisWahl } from './senden';
 import { ADRESSE_TEILE, adresseFeld, type AdresseAntwort } from './adresse';
+import { ANREDE_CT, anredeFeld, anredeVonPerson } from './anrede';
 
 /** Die Person, die von Hand angemeldet wird – aus ChurchTools oder eben angelegt. */
 export interface HandPerson {
@@ -26,6 +27,8 @@ export interface HandPerson {
   email: string | null;
   /** Straße, PLZ, Ort aus dem Profil (F4c) – bei einer neuen Person `null`. */
   adresse: AdresseAntwort | null;
+  /** Anrede im Profil (`sexId`, E77) – fehlt bei einer neuen Person. */
+  sexId?: number | null;
 }
 
 const vonHandGeht = (f: Feld) => !['privacy', 'unterschrift', 'price'].includes(f.typ);
@@ -36,12 +39,17 @@ const vonHandFreiwillig = (f: Feld): Feld =>
 /**
  * **Die Fragen von Hand** – wie im Formular, ohne das Datenschutz-Häkchen (das bestätigt das Team beim Anlegen der
  * Person), ohne die Unterschrift (dafür der Schalter „liegt auf Papier vor“) und ohne Auswahl und Extras (eigener
- * Bereich im Fenster). Die E-Mail-Adresse ist freiwillig.
+ * Bereich im Fenster). Die E-Mail-Adresse ist freiwillig, die Anrede auch, wenn sie im Profil steht (`anredeFest`).
  */
-export function handFormular(f: Formular): Formular {
+export function handFormular(f: Formular, anredeFest = false): Formular {
+  // E77: Steht die Anrede schon im Profil (auch „divers“), ist sie gesperrt – Pflicht darf dann nicht blockieren.
+  const frei = (x: Feld): Feld =>
+    anredeFest && x.typ === 'anrede' && x.zustand === 'pflicht'
+      ? { ...x, zustand: 'freiwillig' }
+      : vonHandFreiwillig(x);
   return {
-    anmeldung: f.anmeldung.filter(vonHandGeht).map(vonHandFreiwillig),
-    person: f.person.filter(vonHandGeht).map(vonHandFreiwillig),
+    anmeldung: f.anmeldung.filter(vonHandGeht).map(frei),
+    person: f.person.filter(vonHandGeht).map(frei),
   };
 }
 
@@ -72,6 +80,9 @@ export function handStart(
   const adresseJePerson = adr?.jePerson ? adr.feld : undefined;
   const adresseEinmal = adr && !adr.jePerson ? adr.feld : undefined;
   const einmalVorbelegt = dazu ? (dazu.personen[0]?.adresse ?? null) : p.adresse;
+  // E77: die Anrede aus dem Profil – wie das Geburtsdatum.
+  const anrede = anredeFeld(e.formular);
+  const anredeVorbelegt = anredeVonPerson(p);
   return {
     anmeldung: {
       ...(dazu
@@ -89,6 +100,7 @@ export function handStart(
         ...(name ? { [name.id]: { vor: p.vor, nach: p.nach } } : {}),
         ...(p.geburtstag ? { birth: p.geburtstag.slice(0, 10) } : {}),
         ...(adresseJePerson && p.adresse ? { [adresseJePerson.id]: { ...p.adresse } } : {}),
+        ...(anrede && anredeVorbelegt ? { [anrede.id]: anredeVorbelegt } : {}),
       },
     ],
   };
@@ -154,18 +166,23 @@ export function handPlatz(lage: HandLage, trotzdem: boolean): HandPlatz {
  * Das ChurchTools-Formular, wie `anmeldungAufbauen` es erwartet – aus den Gruppenfeldern der Veranstaltung. Die
  * Personenfelder schreibt die Anmeldung von Hand nicht über die Gruppe (die Person gibt es schon; die Adresse schreibt
  * `vonHandAnmelden` danach ins Profil, F4c). Sie stehen hier nur, damit `anmeldungAufbauen` sie findet – übernommen
- * werden unten nur die Gruppenfelder. Ohne Straße, PLZ und Ort scheiterte „Von Hand“ an jeder Adresse (F4c, Test).
+ * werden unten nur die Gruppenfelder. Ohne Straße, PLZ und Ort scheiterte „Von Hand“ an jeder Adresse (F4c, Test) – ohne `sexId` an jeder Anrede (E77).
  */
 function formularAus(felder: ReadonlyMap<number, CtGruppenfeld>): CtFormular {
   return {
     form: [
-      ...['firstName', 'lastName', 'email', 'birthday', ...ADRESSE_TEILE.map((t) => t.ct)].map(
-        (n) => ({
-          id: n,
-          type: 'person',
-          name: n,
-        }),
-      ),
+      ...[
+        'firstName',
+        'lastName',
+        'email',
+        'birthday',
+        ...ADRESSE_TEILE.map((t) => t.ct),
+        ANREDE_CT,
+      ].map((n) => ({
+        id: n,
+        type: 'person',
+        name: n,
+      })),
       ...[...felder.values()].map((f) => ({
         id: f.id,
         type: 'custom',

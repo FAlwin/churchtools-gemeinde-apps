@@ -1225,6 +1225,41 @@ describe('Adresse im Formular (F4)', () => {
   });
 });
 
+describe('Anrede im Formular (E77)', () => {
+  function mitAnrede(): OeffentlicheEinstellungen {
+    const e = freizeit();
+    e.wer = 'einzeln';
+    e.formular.person.splice(1, 0, {
+      ...EMPFOHLEN.find((x) => x.id === 'anrede')!.feld,
+      zustand: 'pflicht',
+    });
+    return e;
+  }
+
+  it('„Frau“ und „Herr“ zur Wahl, darunter der feste Hinweis zum Profil', () => {
+    zeigen(mitAnrede());
+    const gruppe = screen.getByRole('radiogroup', { name: /^Anrede/ });
+    expect(
+      within(gruppe)
+        .getAllByRole('radio')
+        .map((r) => (r as HTMLInputElement).value),
+    ).toEqual(['Frau', 'Herr']);
+    expect(screen.getByText('Wird im Profil in ChurchTools gespeichert.')).toBeTruthy();
+  });
+
+  it('Pflicht: ohne Wahl „Bitte ausfüllen.“ – gewählt geht es weiter', () => {
+    zeigen(mitAnrede());
+    fireEvent.click(screen.getByLabelText(/Ich bin einverstanden/));
+    fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
+    const gruppe = () => screen.getByRole('radiogroup', { name: /^Anrede/ }).parentElement!;
+    expect(within(gruppe()).getByText('Bitte ausfüllen.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Herr' }));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Herr' }).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
+    expect(screen.queryByText('Bitte ausfüllen.')).toBeNull();
+  });
+});
+
 // ── F6b: Länge vor dem Absenden (M9: ohne Login kürzt ChurchTools still auf 4.000 Zeichen) ──
 describe('Absenden mit Liste und langen Texten (F6b)', () => {
   afterEach(() => vi.useRealTimers());

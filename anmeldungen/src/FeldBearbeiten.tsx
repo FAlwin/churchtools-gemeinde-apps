@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { Schalter } from '@ui/bedienung/Schalter';
 import { Segment } from '@ui/bedienung/Segment';
-import { ADRESSE_HINWEIS } from '@shared/anmeldung/adresse';
+import { PROFIL_HINWEIS } from '@shared/anmeldung/adresse';
+import { ANREDEN } from '@shared/anmeldung/anrede';
 import type { Bereich } from '@shared/anmeldung/baukasten';
 import {
   BAUSTEINE,
@@ -81,8 +82,13 @@ function Muster({ f }: { f: Feld }) {
       );
     // F4: drei Felder und der feste Hinweis (`adresse.ts`).
     case 'adresse':
+      return <div className={k.muster}>Straße und Hausnummer · PLZ · Ort – „{PROFIL_HINWEIS}“</div>;
+    // E77: zwei feste Antworten und derselbe Hinweis (`anrede.ts`).
+    case 'anrede':
       return (
-        <div className={k.muster}>Straße und Hausnummer · PLZ · Ort – „{ADRESSE_HINWEIS}“</div>
+        <div className={k.muster}>
+          {ANREDEN.map((x) => x.name).join(' · ')} – „{PROFIL_HINWEIS}“
+        </div>
       );
     default:
       return null;

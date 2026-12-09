@@ -27,6 +27,8 @@ beforeEach(() => {
           street: 'Hauptstr. 4',
           zip: '53797',
           city: 'Lohmar',
+          // E77: die Anrede (`sexId`) kommt mit.
+          sexId: 2,
         },
       ]);
     return Promise.reject(new Error(`unerwartet: ${pfad}`));
@@ -44,6 +46,7 @@ describe('personenSuchen', () => {
         geburtstag: null,
         email: null,
         adresse: { strasse: 'Hauptstr. 4', plz: '53797', ort: 'Lohmar' },
+        sexId: 2,
         bild: null,
       },
     ]);

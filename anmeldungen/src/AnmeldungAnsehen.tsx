@@ -18,6 +18,7 @@ import { euroText } from '@shared/anmeldung/preis';
 import { zahlungTitel } from '@shared/anmeldung/zahlung';
 import { fragen } from '@shared/anmeldung/druckliste';
 import { adresseText } from '@shared/anmeldung/adresse';
+import { anredeVonPerson } from '@shared/anmeldung/anrede';
 import { unterschriftLesen } from '@shared/anmeldung/unterschrift';
 import {
   mitEinheit,
@@ -203,6 +204,8 @@ export function AnmeldungAnsehen({
   const [modus, setModus] = useState<FensterModus>(start);
   /** F4b: Fragt das Formular nach der Adresse? Dieselbe Regel wie Tabelle und Druckliste (`fragen`). */
   const adresse = fragen(e).find((f) => f.typ === 'adresse');
+  /** E77: dasselbe für die Anrede – aus dem Profil, nur „Frau“/„Herr“. */
+  const anrede = fragen(e).find((f) => f.typ === 'anrede');
   const [kopiert, setKopiert] = useState<Kopiert>(null);
   const { arbeitet, fehler, speichern } = useSpeichern(() => {});
   const einmal = antwortZeilen(e.formular.anmeldung, x.einmal, e.ctFelder);
@@ -401,6 +404,11 @@ export function AnmeldungAnsehen({
                 </div>
                 <Antworten
                   zeilen={[
+                    ...(anrede
+                      ? [anredeVonPerson(p)].flatMap((t) =>
+                          t ? [{ frage: anrede.frage, text: t }] : [],
+                        )
+                      : []),
                     ...(p.geburtstag ? [{ frage: 'Geburtsdatum', text: lang(p.geburtstag) }] : []),
                     // F4b: aus dem Profil, nur wenn das Formular nach der Adresse fragt.
                     ...(adresse && p.adresse

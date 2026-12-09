@@ -12,8 +12,8 @@ export type Bereich = keyof Formular;
 /**
  * **Empfohlene Bausteine** – Felder mit fester Bedeutung (Übersicht, Check-in, Preise nach Alter). Jedes gibt es
  * höchstens einmal im Formular; daher feste Kennungen. Die fünf aus dem Grundformular (`standardFormular`)
- * werden von dort übernommen, damit Frage und Hilfetext an EINER Stelle stehen; Adresse (F4), Gesundheit und
- * Notfallkontakt sind mit dem Baukasten dazugekommen.
+ * werden von dort übernommen, damit Frage und Hilfetext an EINER Stelle stehen; Adresse (F4), Anrede (E77), Gesundheit
+ * und Notfallkontakt sind mit dem Baukasten dazugekommen.
  */
 export interface Empfohlen {
   id: string;
@@ -42,6 +42,13 @@ const neuesStandardFeld = (id: string, typ: Feldtyp, frage: string, hilfe: strin
 
 export const EMPFOHLEN: Empfohlen[] = [
   { id: 'birth', name: 'Geburtsdatum', bereich: 'person', feld: ausGrund('birth') },
+  // E77 (Alwin 09.12.2026, gemessen M18): Frau / Herr ins Personenfeld `sexId` – je Person, wie das Geburtsdatum.
+  {
+    id: 'anrede',
+    name: 'Anrede',
+    bereich: 'person',
+    feld: neuesStandardFeld('anrede', 'anrede', 'Anrede', ''),
+  },
   { id: 'tel', name: 'Telefon', bereich: 'anmeldung', feld: ausGrund('tel') },
   // F4 (Entwurf `f4-adresse-v1`, Alwin 17.11.2026): Straße, PLZ und Ort in den Personenfeldern – ersetzt die
   // frühere „Anschrift“ (ein Textfeld, Kennung `addr`). Formulare, die sie schon haben, behalten sie.
@@ -117,6 +124,8 @@ export const BEREICH_FEST: Record<string, Bereich> = {
   sign: 'anmeldung',
   pname: 'person',
   birth: 'person',
+  // E77: die Anrede gehört zur Person – ein Personenfeld je Teilnehmer (`anrede.ts`).
+  anrede: 'person',
 };
 
 // `amEnde` steht seit F2a im Regel-Baustein – die Sichtbarkeit je Schritt braucht es dort (Ringabhängigkeit sonst).

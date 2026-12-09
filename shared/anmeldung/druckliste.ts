@@ -17,6 +17,7 @@ import {
   type Werte,
 } from './liste';
 import { adresseText } from './adresse';
+import { anredeVonPerson } from './anrede';
 import { euroText, kannEtwasKosten } from './preis';
 import { zahlungTitel } from './zahlung';
 import { EINVERSTANDEN_ZEILE } from './senden';
@@ -61,14 +62,15 @@ export const frageSchluessel = (f: Pick<Feld, 'id'>) => `frage:${f.id}`;
 
 /**
  * Fragen mit eigener Spalte in ChurchTools, die das Formular auch stellt – der **eine** Spaltenkatalog der Fragen für
- * Druckliste und Tabelle (U2-1). Dazu die Adresse (F4b): Sie steht an der Person, ist aber eine Frage des Formulars.
+ * Druckliste und Tabelle (U2-1). Dazu Adresse (F4b) und Anrede (E77): Sie stehen an der Person, sind aber Fragen des
+ * Formulars.
  */
 export function fragen(e: OeffentlicheEinstellungen): Feld[] {
   return [...e.formular.person, ...e.formular.anmeldung].filter(
     (f) =>
       f.zustand !== 'aus' &&
       !nurText(f.typ) &&
-      (ctAblage(f).ort === 'gruppenfeld' || f.typ === 'adresse'),
+      (ctAblage(f).ort === 'gruppenfeld' || f.typ === 'adresse' || f.typ === 'anrede'),
   );
 }
 
@@ -160,6 +162,8 @@ function frageLesen(
     return e.formular.person.includes(f) && !p
       ? null
       : adresseText((p ?? x.personen[0])?.adresse ?? undefined) || null;
+  // E77: Die Anrede gibt es nur je Person – aus dem Profil, „Frau“/„Herr“, sonst keine Antwort.
+  if (f.typ === 'anrede') return p ? anredeVonPerson(p) : null;
   return frageWert(e, f, x, p, lesen);
 }
 

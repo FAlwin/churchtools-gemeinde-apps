@@ -260,8 +260,7 @@ export async function nachweiseSeiteLaden(): Promise<NachweiseSeite> {
   if (geaendert > 0) arten = (await artenMitPersonen(typId, meine)).filter(meine);
   // N5b: Angaben von Personen, die nicht mehr in der Nachweis-Gruppe sind, löschen – nur nach frischem Nachlesen (404).
   // Ein Fehler stört die Seite nicht, das nächste Öffnen versucht es wieder.
-  for (const a of arten)
-    if (a.waisen?.length) await nachweisWaisenAufraeumen(a.id, a.waisen);
+  for (const a of arten) if (a.waisen?.length) await nachweisWaisenAufraeumen(a.id, a.waisen);
   // N3a: den Stand für die Leitungen schreiben (nur Änderungen) – auch nach „Einsicht festhalten“, denn danach lädt die Seite
   // neu. Ein Fehler stört die Seite nicht; nichts wird dabei gelöscht.
   try {

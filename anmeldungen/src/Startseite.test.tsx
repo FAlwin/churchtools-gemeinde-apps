@@ -813,9 +813,10 @@ describe('Nachweise auf der Startseite (N2a)', () => {
       expect(screen.queryByText(/Angaben löschen\?/)).toBeNull();
     });
 
-    it('ohne Einstieg (kein Recht): keine Zeile', () => {
+    it('ohne Einstieg (kein Recht): keine Zeile – und keine leere Karte, die mitzählt', () => {
       mit({ darfEinrichten: false, arten: [MIT_VORSCHLAG] }, LEER_UEBERSICHT, false);
       expect(screen.queryByText(/Angaben löschen\?/)).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Braucht deine Aufmerksamkeit' })).toBeNull();
     });
 
     it('niemand länger als 12 Monate: keine Zeile', () => {

@@ -522,7 +522,11 @@ describe('„Zuletzt dabei“ (N5b) – das Ende der Veranstaltung in den Angabe
       .filter((w) => w.dataCategoryId === KAT)
       .map((w) => angabenAusWert(w))
       .find((a) => a?.person === person)?.zuletzt ?? null;
-  const angabe = (a: NachweisAngaben) => ({ id: 900 + a.person, dataCategoryId: KAT, value: angabenWert(a) });
+  const angabe = (a: NachweisAngaben) => ({
+    id: 900 + a.person,
+    dataCategoryId: KAT,
+    value: angabenWert(a),
+  });
 
   it('„Alle“: die Eingetragenen bekommen Ende und Namen – nie Wartende, nie die Leitung', async () => {
     ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
@@ -535,7 +539,9 @@ describe('„Zuletzt dabei“ (N5b) – das Ende der Veranstaltung in den Angabe
   });
 
   it('„Nur wenn …“ (Vertrauensperson): wer schon Teilnehmer der Art ist, bekommt es – wer nicht drin ist, nicht', async () => {
-    ct.mitglieder.get(FZ)!.push({ personId: 11, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
+    ct.mitglieder
+      .get(FZ)!
+      .push({ personId: 11, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
     ct.veranstaltungen.set(V1, { e: mit(nurFotoJa(FZ)), roh: anmeldungenRoh() });
     await lauf();
     expect(eingetragen()).toEqual([]);
@@ -543,9 +549,21 @@ describe('„Zuletzt dabei“ (N5b) – das Ende der Veranstaltung in den Angabe
     expect(zuletzt(10)).toBeNull();
   });
 
+  it('wartet in der Veranstaltung: kein „zuletzt dabei“ – auch wer schon Teilnehmer der Art ist', async () => {
+    ct.mitglieder
+      .get(FZ)!
+      .push({ personId: 21, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    await lauf();
+    expect(zuletzt(21)).toBeNull();
+    expect(zuletzt(10)).toEqual(Z);
+  });
+
   it('nur nach vorn: ein späteres Datum bleibt, die übrigen Angaben auch', async () => {
     const spaeter = { tag: '2027-02-01', veranstaltung: 'Später' };
-    ct.mitglieder.get(FZ)!.push({ personId: 10, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
+    ct.mitglieder
+      .get(FZ)!
+      .push({ personId: 10, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
     ct.ct.werte.push(angabe({ ...leereAngaben(10), eingesehen: '2026-01-01', zuletzt: spaeter }));
     ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
     await lauf();
@@ -556,9 +574,16 @@ describe('„Zuletzt dabei“ (N5b) – das Ende der Veranstaltung in den Angabe
   });
 
   it('früheres Datum wird vorgezogen – Einsicht-Felder bleiben', async () => {
-    ct.mitglieder.get(FZ)!.push({ personId: 10, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
+    ct.mitglieder
+      .get(FZ)!
+      .push({ personId: 10, groupTypeRoleId: TEILNEHMER, groupMemberStatus: 'active' });
     ct.ct.werte.push(
-      angabe({ ...leereAngaben(10), eingesehen: '2026-01-01', ergebnis: 'ohne', zuletzt: { tag: '2025-08-01', veranstaltung: 'Alt' } }),
+      angabe({
+        ...leereAngaben(10),
+        eingesehen: '2026-01-01',
+        ergebnis: 'ohne',
+        zuletzt: { tag: '2025-08-01', veranstaltung: 'Alt' },
+      }),
     );
     ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
     await lauf();

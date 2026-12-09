@@ -15,11 +15,7 @@ import { tagPunkt } from '@shared/ct/datum';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { nachweisGueltigText } from '@shared/anmeldung/nachweise';
 import { faelligeZahl } from '@shared/anmeldung/nachweisFaellige';
-import {
-  brauchtAufmerksamkeit,
-  standText,
-  standTon,
-} from '@shared/anmeldung/nachweisStand';
+import { brauchtAufmerksamkeit, standText, standTon } from '@shared/anmeldung/nachweisStand';
 import { LOESCH_ETIKETT, loeschHinweisText } from '@shared/anmeldung/nachweisLoeschen';
 import { nachweiseSeiteLaden, type NachweisArt } from './nachweisArten';
 import { personenMitStand, type PersonMitStand } from './nachweisPersonen';

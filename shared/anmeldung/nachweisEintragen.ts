@@ -325,7 +325,8 @@ export async function nachweiseEintragen(
       const jeP = dabei.get(a.id) ?? new Map<number, NachweisZuletzt>();
       for (const x of anmeldungen)
         for (const p of x.personen)
-          if (p.status === 'aktiv') jeP.set(p.personId, zuletztNachVorn(jeP.get(p.personId) ?? null, bis));
+          if (p.status === 'aktiv')
+            jeP.set(p.personId, zuletztNachVorn(jeP.get(p.personId) ?? null, bis));
       dabei.set(a.id, jeP);
     }
     for (const a of relevant) {

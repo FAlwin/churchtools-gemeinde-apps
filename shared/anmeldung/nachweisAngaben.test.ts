@@ -205,7 +205,14 @@ describe('nachweisAngabenSchreiben', () => {
     ct.ignoriere = ['/customdatavalues'];
     ct.werte = [wert(5, { ...A, ergebnis: 'eintrag' })];
     await expect(
-      nachweisAngabenSchreiben(echt, MODUL, GRUPPE, A.person, () => ({ ...A, ergebnis: 'ohne' }), V),
+      nachweisAngabenSchreiben(
+        echt,
+        MODUL,
+        GRUPPE,
+        A.person,
+        () => ({ ...A, ergebnis: 'ohne' }),
+        V,
+      ),
     ).rejects.toMatchObject({ status: 502 });
   });
 
@@ -240,7 +247,17 @@ describe('Format alt/neu (N5b) – „zuletzt“ und „behalten“ im selben We
   const Z = { tag: '2026-08-14', veranstaltung: 'Kinderfreizeit' };
 
   it('alter Wert ohne die neuen Felder: gelesen, beide null', () => {
-    const alt = { id: 1, dataCategoryId: kat, value: JSON.stringify({ v: 1, person: 10, eingesehen: '2026-11-03', ausgestellt: null, ergebnis: 'ohne' }) };
+    const alt = {
+      id: 1,
+      dataCategoryId: kat,
+      value: JSON.stringify({
+        v: 1,
+        person: 10,
+        eingesehen: '2026-11-03',
+        ausgestellt: null,
+        ergebnis: 'ohne',
+      }),
+    };
     expect(angabenAusWert(alt)).toEqual({ ...A, ausgestellt: null });
   });
 
@@ -276,7 +293,11 @@ describe('Format alt/neu (N5b) – „zuletzt“ und „behalten“ im selben We
       (alt) => ({ ...alt, zuletzt: Z, eingesehen: '2026-12-01' }),
       V,
     );
-    expect(angabenAusWert(ct.werte[0])).toMatchObject({ ergebnis: 'eintrag', zuletzt: Z, eingesehen: '2026-12-01' });
+    expect(angabenAusWert(ct.werte[0])).toMatchObject({
+      ergebnis: 'eintrag',
+      zuletzt: Z,
+      eingesehen: '2026-12-01',
+    });
   });
 
   it('mehrere Personen: nur Geänderte schreiben (mit Pause dazwischen)', async () => {
@@ -320,22 +341,28 @@ describe('nachweisAngabenLoeschen (N5b)', () => {
   it('DELETE meldet Erfolg, der Wert steht noch: Fehler 502 (nachgelesen)', async () => {
     ct.werte = [wert(5, A)];
     ct.ignoriere = ['DELETE'];
-    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject({
-      status: 502,
-    });
+    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject(
+      {
+        status: 502,
+      },
+    );
   });
 
   it('Kategorie fehlt: 409; Werte nicht lesbar (503): wirft, nichts gelöscht', async () => {
     ct.werte = [wert(5, A)];
     ct.werteLesenScheitert = 503;
-    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject({
-      status: 503,
-    });
+    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject(
+      {
+        status: 503,
+      },
+    );
     expect(ct.schreibende('DELETE')).toEqual([]);
     ct.kategorien = [];
-    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject({
-      status: 409,
-    });
+    await expect(nachweisAngabenLoeschen(ct.modulPort, MODUL, GRUPPE, 10, V)).rejects.toMatchObject(
+      {
+        status: 409,
+      },
+    );
   });
 });
 

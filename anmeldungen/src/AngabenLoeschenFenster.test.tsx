@@ -70,7 +70,9 @@ afterEach(cleanup);
 describe('Angaben löschen? – Ansicht', () => {
   it('Untertitel, Info-Text, je Person der Grund, alle vorausgewählt, „2 austragen“', () => {
     oeffnen();
-    expect(screen.getByText('Führungszeugnis · 2 Personen ohne Einsatz seit 12 Monaten')).toBeTruthy();
+    expect(
+      screen.getByText('Führungszeugnis · 2 Personen ohne Einsatz seit 12 Monaten'),
+    ).toBeTruthy();
     expect(screen.getByText(/„Behalten“ heißt: noch 12 Monate/)).toBeTruthy();
     expect(screen.getByText(loeschGrundText(BEN.vorschlag!))).toBeTruthy();
     expect(screen.getByText(loeschGrundText(MIA.vorschlag!))).toBeTruthy();
@@ -134,7 +136,9 @@ describe('Austragen', () => {
   });
 
   it('alles gut: nur die Gewählten, Fenster schließt mit „… ausgetragen.“', async () => {
-    austragen.mockResolvedValue(ergebnis([[21, { art: 'ausgetragen' }]], 'Mia Muster ausgetragen.'));
+    austragen.mockResolvedValue(
+      ergebnis([[21, { art: 'ausgetragen' }]], 'Mia Muster ausgetragen.'),
+    );
     oeffnen();
     fireEvent.click(screen.getByLabelText(/Ben Alt/));
     fireEvent.click(austragenKnopf());

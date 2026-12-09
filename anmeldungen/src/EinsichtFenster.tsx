@@ -112,78 +112,78 @@ export function EinsichtFenster({
 
   return (
     <>
-    <Sheet
-      title="Einsicht festhalten"
-      onClose={() => onClose(teilweise)}
-      beschaeftigt={arbeitet}
-      mittel
-      links={
-        <FensterKnopf art="link" disabled={arbeitet} onClick={() => setRueckfrage(true)}>
-          Austragen …
-        </FensterKnopf>
-      }
-      knoepfe={
-        <FensterKnopf disabled={arbeitet || !!pruef} onClick={() => void festhalten()}>
-          {arbeitet ? 'Wird festgehalten …' : 'Festhalten'}
-        </FensterKnopf>
-      }
-    >
-      <div className={n.einsichtKopf}>
-        <b>{person.name}</b>
-        <span>· {art.name} ·</span>
-        <Etikett ton={standTon(person.stand)}>{standText(person.stand)}</Etikett>
-      </div>
-      {person.luecke && (
-        <div className={`${n.kasten} ${n.kastenRot}`}>
-          <span>
-            <b>{person.luecke}.</b> In ChurchTools fehlt etwas im Profil – der Antrag hätte an
-            diesen Stellen Lücken.
-          </span>
-          <a className={`${n.kastenLink} ${f.textKnopf}`} href={personLink(person.personId)}>
-            Person in ChurchTools öffnen <Icon name="external" size={13} />
-          </a>
-        </div>
-      )}
-      {hatBisher && (
-        <div className={n.kasten}>
-          <span>
-            Bisher:{' '}
-            {[
-              person.eingesehenAm ? `eingesehen ${tagPunkt(person.eingesehenAm)}` : null,
-              person.ausgestelltAm ? `ausgestellt ${tagPunkt(person.ausgestelltAm)}` : null,
-              person.ergebnis === 'eintrag'
-                ? 'Ergebnis „Eintragung“'
-                : person.gueltigBis
-                  ? `gültig bis ${tagPunkt(person.gueltigBis)}`
-                  : null,
-            ]
-              .filter((t) => t !== null)
-              .join(', ')}
-            .
-          </span>
-        </div>
-      )}
-      <EinsichtFelder
-        w={w}
-        setW={setW}
-        ab={einst.ab}
-        heute={heute}
-        pruef={pruef}
-        fehler={fehler}
-        folge={folge}
-      />
-    </Sheet>
-    {rueckfrage && (
-      <ConfirmDialog
-        title={`${person.name} austragen?`}
-        message={austragenRueckfrage(true, art.gruppenName)}
-        confirmLabel={arbeitet ? 'Wird ausgetragen …' : 'Austragen'}
-        cancelLabel="Zurück"
+      <Sheet
+        title="Einsicht festhalten"
+        onClose={() => onClose(teilweise)}
         beschaeftigt={arbeitet}
-        onConfirm={() => void austragen()}
-        onCancel={() => setRueckfrage(false)}
-      />
-    )}
+        mittel
+        links={
+          <FensterKnopf art="link" disabled={arbeitet} onClick={() => setRueckfrage(true)}>
+            Austragen …
+          </FensterKnopf>
+        }
+        knoepfe={
+          <FensterKnopf disabled={arbeitet || !!pruef} onClick={() => void festhalten()}>
+            {arbeitet ? 'Wird festgehalten …' : 'Festhalten'}
+          </FensterKnopf>
+        }
+      >
+        <div className={n.einsichtKopf}>
+          <b>{person.name}</b>
+          <span>· {art.name} ·</span>
+          <Etikett ton={standTon(person.stand)}>{standText(person.stand)}</Etikett>
+        </div>
+        {person.luecke && (
+          <div className={`${n.kasten} ${n.kastenRot}`}>
+            <span>
+              <b>{person.luecke}.</b> In ChurchTools fehlt etwas im Profil – der Antrag hätte an
+              diesen Stellen Lücken.
+            </span>
+            <a className={`${n.kastenLink} ${f.textKnopf}`} href={personLink(person.personId)}>
+              Person in ChurchTools öffnen <Icon name="external" size={13} />
+            </a>
+          </div>
+        )}
+        {hatBisher && (
+          <div className={n.kasten}>
+            <span>
+              Bisher:{' '}
+              {[
+                person.eingesehenAm ? `eingesehen ${tagPunkt(person.eingesehenAm)}` : null,
+                person.ausgestelltAm ? `ausgestellt ${tagPunkt(person.ausgestelltAm)}` : null,
+                person.ergebnis === 'eintrag'
+                  ? 'Ergebnis „Eintragung“'
+                  : person.gueltigBis
+                    ? `gültig bis ${tagPunkt(person.gueltigBis)}`
+                    : null,
+              ]
+                .filter((t) => t !== null)
+                .join(', ')}
+              .
+            </span>
+          </div>
+        )}
+        <EinsichtFelder
+          w={w}
+          setW={setW}
+          ab={einst.ab}
+          heute={heute}
+          pruef={pruef}
+          fehler={fehler}
+          folge={folge}
+        />
+      </Sheet>
+      {rueckfrage && (
+        <ConfirmDialog
+          title={`${person.name} austragen?`}
+          message={austragenRueckfrage(true, art.gruppenName)}
+          confirmLabel={arbeitet ? 'Wird ausgetragen …' : 'Austragen'}
+          cancelLabel="Zurück"
+          beschaeftigt={arbeitet}
+          onConfirm={() => void austragen()}
+          onCancel={() => setRueckfrage(false)}
+        />
+      )}
     </>
   );
 }

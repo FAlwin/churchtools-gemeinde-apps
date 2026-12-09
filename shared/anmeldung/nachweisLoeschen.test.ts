@@ -30,7 +30,9 @@ describe('Stichtag (N5b) – das späteste von zuletzt dabei, eingetragen am, be
 
   it('jeweils das späteste gewinnt – jede Reihenfolge', () => {
     const z = { tag: '2025-08-14', veranstaltung: 'Kinderfreizeit' };
-    expect(loeschStichtag({ eingetragenAm: '2024-01-01', zuletzt: z, behalten: '2025-01-01' })).toEqual({
+    expect(
+      loeschStichtag({ eingetragenAm: '2024-01-01', zuletzt: z, behalten: '2025-01-01' }),
+    ).toEqual({
       art: 'zuletzt',
       ...z,
     });

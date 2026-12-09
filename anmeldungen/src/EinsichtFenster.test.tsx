@@ -346,7 +346,9 @@ describe('Austragen … (N5b) – für jede Person, unten links', () => {
     });
     oeffnen(JONAS);
     fireEvent.click(rueckfrage().getByRole('button', { name: 'Austragen' }));
-    expect(await screen.findByText('Jonas Weber wurde nicht ausgetragen. Kein Recht.')).toBeTruthy();
+    expect(
+      await screen.findByText('Jonas Weber wurde nicht ausgetragen. Kein Recht.'),
+    ).toBeTruthy();
     expect(onFertig).not.toHaveBeenCalled();
   });
 

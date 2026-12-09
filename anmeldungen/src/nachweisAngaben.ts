@@ -59,7 +59,11 @@ export async function nachweisAngabenFesthalten(
 }
 
 /** **„Behalten“** (N5b): Die Person bleibt, die Erweiterung fragt in 12 Monaten wieder – nur „behalten“ wird geändert. */
-export async function nachweisBehalten(gruppe: number, person: number, heute: string): Promise<void> {
+export async function nachweisBehalten(
+  gruppe: number,
+  person: number,
+  heute: string,
+): Promise<void> {
   await nachweisAngabenFesthalten(gruppe, person, (alt) => ({ ...alt, behalten: heute }));
 }
 

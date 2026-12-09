@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import {
   austragenRueckfrage,
   loeschGrundText,
@@ -127,20 +128,21 @@ export function AngabenLoeschenFenster({
                 <b>{p.name}</b>
                 {p.vorschlag && <small>{loeschGrundText(p.vorschlag)}</small>}
               </label>
-              <button
-                type="button"
-                className={f.textKnopf}
-                title="noch 12 Monate, dann fragt die Erweiterung wieder"
+              <TextKnopf
+                titel="noch 12 Monate, dann fragt die Erweiterung wieder"
                 disabled={arbeitet}
                 onClick={() => void behalten(p)}
               >
                 Behalten
-              </button>
+              </TextKnopf>
             </div>
           ))}
         </div>
         {meldung && (
-          <p className={meldung.fehler ? f.fehler : f.hinweis} role={meldung.fehler ? 'alert' : 'status'}>
+          <p
+            className={meldung.fehler ? f.fehler : f.hinweis}
+            role={meldung.fehler ? 'alert' : 'status'}
+          >
             {meldung.text}
           </p>
         )}

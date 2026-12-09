@@ -194,7 +194,9 @@ describe('Austragen – die Fehlerzweige einzeln', () => {
 
   it('(2) Stand lässt sich nicht schreiben: ebenfalls „Angaben noch nicht gelöscht“', async () => {
     const g = welt();
-    falsch.scheitert = [{ muster: `/customdatacategories/${STAND_KAT}/customdatavalues/5000`, status: 503 }];
+    falsch.scheitert = [
+      { muster: `/customdatacategories/${STAND_KAT}/customdatavalues/5000`, status: 503 },
+    ];
     const r = await personenAustragen(g.id, [BEN], sofort);
     expect(falsch.angabenVon(g.id, 20)).toBeNull();
     expect(r.ausgang.get(20)?.art).toBe('ohneLoeschen');

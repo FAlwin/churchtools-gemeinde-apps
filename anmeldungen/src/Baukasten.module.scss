@@ -1149,8 +1149,18 @@
 }
 
 // ── Bedingungen (F1c, Entwurf f1-bedingungen-nachweise-v1, Ansicht 1) ──
-.bedingt {
-  box-shadow: inset 2px 0 0 var(--p-accent, #155dfc);
+// Ein gerader Strich links, nicht `box-shadow: inset`: Der folgte den runden Ecken der Hülle, bog sich oben und unten
+// nach innen und ragte bei zwei bedingten Fragen hintereinander als Haken in den ersten Buchstaben (Abnahme AC 2027).
+.bedingt::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--p-accent, #155dfc);
+  pointer-events: none;
 }
 .bedChips {
   display: flex;

@@ -104,9 +104,10 @@ export function EinsichtFenster({
     const r = await personenAustragen(art.id, [person]);
     setArbeitet(false);
     setRueckfrage(false);
-    if (r.allesGut) return onFertig(r.text);
-    // Nicht (ganz) gelungen: Meldung im Fenster; ist sie aus der Gruppe, lädt die Seite beim Schließen neu.
-    if (r.ausgang.get(person.personId)?.art === 'ohneLoeschen') setTeilweise(true);
+    // Aus der Gruppe (auch wenn die Angaben noch stehen): Das Fenster schließt – „Festhalten“ ergäbe für sie keinen Sinn
+    // mehr; die Meldung sagt, was noch fehlt, und die Seite lädt neu.
+    if (r.allesGut || r.ausgang.get(person.personId)?.art === 'ohneLoeschen')
+      return onFertig(r.text);
     setFehler(r.text);
   };
 

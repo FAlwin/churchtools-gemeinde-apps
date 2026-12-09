@@ -352,7 +352,7 @@ describe('Austragen … (N5b) – für jede Person, unten links', () => {
     expect(onFertig).not.toHaveBeenCalled();
   });
 
-  it('ausgetragen, Angaben noch da: Meldung, beim Schließen lädt die Seite neu', async () => {
+  it('ausgetragen, Angaben noch da: Fenster schließt mit der ehrlichen Meldung (kein „Festhalten“ mehr für sie)', async () => {
     austragen.mockResolvedValue({
       ausgang: new Map([[JONAS.personId, { art: 'ohneLoeschen', fehler: new ApiError(503, 'x') }]]),
       allesGut: false,
@@ -360,8 +360,10 @@ describe('Austragen … (N5b) – für jede Person, unten links', () => {
     });
     oeffnen(JONAS);
     fireEvent.click(rueckfrage().getByRole('button', { name: 'Austragen' }));
-    await screen.findByText(/Angaben noch nicht gelöscht/);
-    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(onClose).toHaveBeenCalledWith(true);
+    await waitFor(() =>
+      expect(onFertig).toHaveBeenCalledWith(
+        'Jonas Weber ausgetragen, Angaben noch nicht gelöscht – beim nächsten Öffnen erneut.',
+      ),
+    );
   });
 });

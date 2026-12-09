@@ -80,8 +80,11 @@ export function AngabenLoeschenFenster({
       const a = r.ausgang.get(p.personId)?.art;
       return a === 'ausgetragen' || a === 'ohneLoeschen';
     };
-    if (liste.some(weg)) setGeaendert(true);
-    setListe(liste.filter((p) => !weg(p)));
+    const rest = liste.filter((p) => !weg(p));
+    // Niemand mehr übrig (alle aus der Gruppe, einige Angaben noch da): Fenster zu, die Meldung steht auf der Seite.
+    if (rest.length === 0) return onFertig(r.text);
+    if (rest.length < liste.length) setGeaendert(true);
+    setListe(rest);
     setMeldung({ text: r.text, fehler: true });
   };
 

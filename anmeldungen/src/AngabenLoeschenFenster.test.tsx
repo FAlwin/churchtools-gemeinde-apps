@@ -125,6 +125,25 @@ describe('Behalten', () => {
 });
 
 describe('Austragen', () => {
+  it('alle aus der Gruppe, aber Angaben noch da: Fenster schließt mit der ehrlichen Meldung', async () => {
+    const fehler = new ApiError(503, 'x');
+    austragen.mockResolvedValue(
+      ergebnis(
+        [
+          [20, { art: 'ausgetragen' }],
+          [21, { art: 'ohneLoeschen', fehler }],
+        ],
+        '2 von 2 ausgetragen. Bei Mia Muster: Angaben noch nicht gelöscht – beim nächsten Öffnen erneut.',
+      ),
+    );
+    oeffnen();
+    fireEvent.click(austragenKnopf());
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Austragen' }),
+    );
+    await waitFor(() => expect(onFertig).toHaveBeenCalledWith(expect.stringMatching(/^2 von 2/)));
+  });
+
   it('erst die Rückfrage mit dem Entwurfstext – „Zurück“ tut nichts', () => {
     oeffnen();
     fireEvent.click(austragenKnopf());

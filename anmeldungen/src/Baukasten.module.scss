@@ -16,6 +16,16 @@
   align-items: center;
   gap: 8px 16px;
 }
+.kopfleisteKlebt {
+  // Bei einem Fehler bleibt die Leiste beim Scrollen oben stehen – die Meldung soll nie außer Sicht sein (E82).
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface2);
+  padding: 8px 12px;
+  border: 1px solid var(--red);
+  border-radius: var(--r-card);
+}
 .rechts {
   margin-left: auto;
   display: flex;
@@ -529,6 +539,13 @@
   margin: 0;
   font-size: 0.87em;
   color: var(--p-err, #b42318);
+}
+// Fehler beim Speichern einer Frage: gut sichtbar, mit „Nochmal“ (E82).
+.speicherFehler {
+  padding: 8px 10px;
+  border: 1px solid var(--p-err, #b42318);
+  border-radius: var(--r-card);
+  font-size: 0.95em;
 }
 
 // ── Leiste: Bausteine und Design ──

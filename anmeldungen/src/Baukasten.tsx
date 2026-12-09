@@ -128,7 +128,7 @@ export function Baukasten({
   /** Nach jedem Speichern: neu laden und – wenn `umkehrbar` – „Rückgängig“ anbieten. */
   onGespeichert: (text: string, umkehrbar: boolean) => void;
 }) {
-  const { stand, tun, laeuft, auftraege } = useSchlange(onGespeichert);
+  const { stand, feldFehler, vergiss, tun, laeuft, auftraege } = useSchlange(onGespeichert);
   const [lokalF, setLokalFZustand] = useState<Formular | null>(null);
   const [lokalG, setLokalG] = useState<Gestaltung | null>(null);
   const [lokalWer, setLokalWer] = useState<OeffentlicheEinstellungen['wer'] | null>(null);
@@ -317,7 +317,12 @@ export function Baukasten({
     setAktiv(feld.id);
     neuerEntwurf(feld);
     insBild.current = feld.id;
-    void tun(`„${b.name}“ hinzugefügt.`, () => feldSpeichern(id, bereich, feld, undefined, vorId));
+    void tun(
+      `„${b.name}“ hinzugefügt.`,
+      () => feldSpeichern(id, bereich, feld, undefined, vorId),
+      true,
+      { feldId: feld.id, name: feld.frage || b.name },
+    );
   }
 
   function verschieben(feldId: string, bereich: Bereich, vorId: string | null) {
@@ -335,6 +340,8 @@ export function Baukasten({
   }
 
   function entfernen(f: Feld) {
+    // Ein Fehler an dieser Frage gilt nicht mehr – „Nochmal“ brächte die entfernte Frage sonst zurück.
+    vergiss(f.id);
     if (aktiv === f.id) verwerfen();
     else feldSichern();
     const fo = formularRef.current;
@@ -561,6 +568,7 @@ export function Baukasten({
             formular={anzeigeFormular}
             onAendern={aendern}
             onSofortSichern={feldSichern}
+            speicherFehler={feldFehler[f.id]}
             beantwortet={entfernt ? entfernt.beantwortet : null}
             entferntGewaehlt={entferntGewaehlt}
             wozuGeburtsdatum={wozuGeburtsdatum(e.preis)}
@@ -748,7 +756,7 @@ export function Baukasten({
 
   return (
     <div className={k.baukasten} onDragEnd={ziehenEnde}>
-      <div className={k.kopfleiste}>
+      <div className={`${k.kopfleiste} ${stand.art === 'fehler' ? k.kopfleisteKlebt : ''}`}>
         {darf ? (
           status
         ) : (

@@ -1,10 +1,11 @@
 /**
  * **Einsicht festhalten** (N2b; Entwurf `n2-stand-v1`, Ansicht 3) – in ChurchTools, in fester Reihenfolge:
  *
- * 1. die drei Angaben in die Gruppenfelder schreiben **und nachlesen** (`felderSchreiben`). Scheitert das: nichts weiter.
+ * 1. die drei Angaben in den Datenspeicher schreiben **und nachlesen** (`nachweisAngabenFesthalten`, N5a – nicht mehr in
+ *    Gruppenfelder, M16/E72). Scheitert das: nichts weiter.
  * 2. ist die offene Aufgabe durch die Einsicht erledigt (`aufgabeErledigtDurch`): `POST /followups/{id}/complete` und
- *    **nachlesen** (`doneDate` gesetzt, sonst `NichtUebernommen` – ein 200 beweist nichts). Scheitert das, sind die Felder
- *    schon gespeichert: `EinsichtTeilweise` sagt es; noch einmal „Festhalten“ ist gefahrlos (gleiche Felder, die Aufgabe
+ *    **nachlesen** (`doneDate` gesetzt, sonst `NichtUebernommen` – ein 200 beweist nichts). Scheitert das, sind die Angaben
+ *    schon gespeichert: `EinsichtTeilweise` sagt es; noch einmal „Festhalten“ ist gefahrlos (gleiche Angaben, die Aufgabe
  *    wird nur erledigt, wenn sie noch offen ist).
  * 3. „Erneut einsehen“ auf „Gültig bis“ legen (`POST /followups/{id}/postpone`, gemessen 20.11.2026). Nach dem Erledigen
  *    von „Einsicht nehmen“ legt der Ablauf die nächste binnen Sekunden an (gemessen: 3 s) – darum ein paar Mal kurz
@@ -23,21 +24,16 @@ import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { tagPunkt } from '@shared/ct/datum';
 import {
   gleicherGruppenName,
-  ERGEBNIS_EINTRAG,
-  ERGEBNIS_OHNE,
   NACHWEIS_AUFGABE_ERNEUT,
-  NACHWEIS_FELDER,
   type NachweisEinstellungen,
 } from '@shared/anmeldung/nachweise';
-import type { CtFeldwert } from '@shared/anmeldung/feldwert';
 import {
   aufgabeErledigtDurch,
   einsichtPlan,
   istErsteAufgabe,
   nachweisGueltigBis,
 } from '@shared/anmeldung/nachweisStand';
-import { felderSchreiben } from './zahlung';
-import { gruppenfelderLaden } from './mitglieder';
+import { nachweisAngabenFesthalten } from './nachweisAngaben';
 import { aufgabenLesen, offeneAufgaben, type NachweisPerson } from './nachweisPersonen';
 
 /** Die Angaben sind gespeichert, aber ein späterer Schritt ist gescheitert – die Meldung sagt, was steht. */
@@ -89,24 +85,14 @@ const postpone = (id: number, tag: string) =>
     body: JSON.stringify({ dueDate: tag }),
   });
 
-/** Die Meldung, wenn nach dem Speichern der Felder etwas scheitert. */
+/** Die Meldung, wenn nach dem Speichern der Angaben etwas scheitert. */
 function teilweise(wasFehlt: string, ursache: unknown): EinsichtTeilweise {
   return new EinsichtTeilweise(
     `Die Angaben sind in ChurchTools gespeichert, ${wasFehlt}. ${fehlerMeldung(ursache).text} Du kannst noch einmal „Festhalten“ wählen – es wird nichts doppelt angelegt.`,
   );
 }
 
-/** Die Nummer der Option eines Auswahlfelds nach ihrem NAMEN. */
-function optionsNummer(
-  options: { id: string | number; name: string }[] | undefined,
-  name: string,
-): string {
-  const o = options?.find((x) => gleicherGruppenName(x.name, name));
-  if (!o) throw new NichtUebernommen(`das Ergebnis (die Option „${name}“ fehlt in der Gruppe)`);
-  return String(o.id);
-}
-
-/** **Einsicht festhalten** – siehe oben. Wirft, wenn schon das Schreiben der Felder scheitert; `EinsichtTeilweise` beim Erledigen. */
+/** **Einsicht festhalten** – siehe oben. Wirft, wenn schon das Schreiben der Angaben scheitert; `EinsichtTeilweise` beim Erledigen. */
 export async function einsichtFesthalten(
   e: EinsichtEingabe,
   zeit: EinsichtZeit = {},
@@ -121,22 +107,14 @@ export async function einsichtFesthalten(
     aufgabe: e.person.aufgabe,
     heute: e.heute,
   });
-  const ergebnisName = e.ergebnis === 'eintrag' ? ERGEBNIS_EINTRAG : ERGEBNIS_OHNE;
 
-  // ── 1. Felder (nach Namen) schreiben und nachlesen ──
-  const defs = [...(await gruppenfelderLaden(e.art.id)).values()];
-  const feld = (name: string) => {
-    const d = defs.find((x) => gleicherGruppenName(x.name, name));
-    if (!d) throw new NichtUebernommen(`das Feld „${name}“ (es fehlt in der Gruppe)`);
-    return d;
-  };
-  const [fEin, fAus, fErg] = NACHWEIS_FELDER.map((f) => feld(f.name));
-  const felder: Record<number, CtFeldwert> = {
-    [fEin.id]: e.eingesehenAm,
-    [fAus.id]: e.ausgestelltAm || null,
-    [fErg.id]: optionsNummer(fErg.options, ergebnisName),
-  };
-  await felderSchreiben(e.art.id, e.person.personId, felder, 'die Einsicht');
+  // ── 1. Angaben in den Datenspeicher schreiben und nachlesen (wirft, wenn sie nicht genau so dastehen) ──
+  await nachweisAngabenFesthalten(e.art.id, {
+    person: e.person.personId,
+    eingesehen: e.eingesehenAm,
+    ausgestellt: e.ausgestelltAm || null,
+    ergebnis: e.ergebnis,
+  });
 
   // ── 2. Aufgabe erledigen (nur wenn sie noch offen ist) ──
   const aufgabe = e.person.aufgabe;

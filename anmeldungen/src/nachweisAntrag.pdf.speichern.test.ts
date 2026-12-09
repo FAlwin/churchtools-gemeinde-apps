@@ -29,6 +29,7 @@ import { FalschesNachweisCt } from './nachweisArten.testutil';
  * HTML-Datei, `htmlFileId`, Teilnehmer-Rolle, Nachlesen) – nur mit Seitenbild statt Logo. Soll-Werte aus den Erzeugern.
  */
 vi.mock('@ui/ct/verbindung', () => ({
+  KeinSpeicherRecht: class KeinSpeicherRecht extends Error {},
   ctAnfrage: vi.fn(),
   ctDaten: vi.fn(),
   ctAlleSeiten: vi.fn(),

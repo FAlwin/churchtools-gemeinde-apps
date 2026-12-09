@@ -28,6 +28,7 @@ import { FalschesNachweisCt } from './nachweisArten.testutil';
  * Anschluss `@ui/ct/verbindung` ist ersetzt, ebenso das Logo der Gemeinde. Soll-Werte stammen aus den Erzeugern.
  */
 vi.mock('@ui/ct/verbindung', () => ({
+  KeinSpeicherRecht: class KeinSpeicherRecht extends Error {},
   ctAnfrage: vi.fn(),
   ctDaten: vi.fn(),
   ctAlleSeiten: vi.fn(),
@@ -99,7 +100,9 @@ const dateiHochgeladen = () => falsch.schreibend('POST /files/html_template');
 const teilnehmer = (gruppeId: number) =>
   falsch.rollenVon(gruppeId).find((r) => r.groupTypeRoleId === 53)!;
 const leiter = (gruppeId: number) =>
-  falsch.rollenVon(gruppeId).find((r) => r.groupTypeRoleId === 56)!;
+  falsch
+    .rollenVon(gruppeId)
+    .find((r) => r.groupTypeRoleId === falsch.basis.rollen.find((x) => x.isLeader)!.id)!;
 const vorlage = () => [...falsch.vorlagen.values()][0];
 const inhalt = (v = vorlage()) => falsch.dateien.get(v.htmlFileId!)!;
 

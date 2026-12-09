@@ -5,7 +5,8 @@ import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { plusTage } from '@shared/ct/datum';
 import { heuteImKalender } from '@shared/ct/zeit';
-import { NACHWEIS_FELDER, type NachweisEinstellungen } from '@shared/anmeldung/nachweise';
+import type { NachweisEinstellungen } from '@shared/anmeldung/nachweise';
+import { NACHWEIS_ANGABEN_NAMEN } from '@shared/anmeldung/nachweisAngaben';
 import { antragVorgabe } from '@shared/anmeldung/nachweisAntrag';
 import { plusJahre } from '@shared/anmeldung/nachweisStand';
 import { NACHWEIS_SCHRITTE, type NachweisErgebnis } from './nachweisArten';
@@ -73,7 +74,7 @@ const alles: NachweisErgebnis = {
   befund: {
     gruppeId: 99,
     gruppenName: 'Nachweis: JuLeiCa',
-    felder: NACHWEIS_FELDER.map((f) => f.name),
+    angaben: [...NACHWEIS_ANGABEN_NAMEN],
     vertrauen: [{ personId: 7, name: 'Anna Leitung' }],
     ablauf: { an: true, schritte: 4 },
     antrag: null,
@@ -450,7 +451,7 @@ describe('Fenster „Nachweis-Art“', () => {
       .mockResolvedValueOnce({
         gruppeId: 99,
         vorlageId: null,
-        erledigt: ['grundlage', 'gruppe', 'einstellungen', 'felder', 'leitung'],
+        erledigt: ['grundlage', 'gruppe', 'einstellungen', 'angaben', 'leitung'],
         fehler: new NichtUebernommen('den Ablauf'),
         befund: null,
       })

@@ -350,8 +350,8 @@ eingetragen, niemand wird ausgetragen.
    „angefordert“ in der Liste; im Postfach „Bitte Nachweis vorlegen“ und die Einladung. Kein „Rückgängig“.
 3. Zweite Person → **Einsicht gleich festhalten**: Ausgestellt am und Ergebnis eintragen; der Kasten „Was passiert“ nennt zuerst
    die Mail, dann „Die Aufgabe „Einsicht nehmen“ wird erledigt. Die nächste „Erneut einsehen“ bekommt den …“. Festhalten:
-   Meldung „Einsicht bei … festgehalten – gültig bis … Die Aufforderung ging trotzdem raus.“; in ChurchTools die drei Felder,
-   „Einsicht nehmen“ erledigt, „Erneut einsehen“ auf Gültig bis; im Postfach Aufforderung und Einladung.
+   Meldung „Einsicht bei … festgehalten – gültig bis … Die Aufforderung ging trotzdem raus.“; in der Liste die drei Angaben (sie stehen im Datenspeicher der Erweiterung, nicht
+   in Gruppenfeldern – die Gruppe hat keine neuen Feldwerte), „Einsicht nehmen“ erledigt, „Erneut einsehen“ auf Gültig bis; im Postfach Aufforderung und Einladung.
 4. Eine der beiden noch einmal suchen: Der Treffer trägt „schon in der Gruppe“, ein Klick zeigt den Stand – nichts wird eingetragen.
 5. „Nicht dabei – neue Person anlegen“: ohne E-Mail hält „Weiter“ an („Bitte die E-Mail-Adresse eintragen.“).
 6. Person ohne E-Mail-Adresse in ChurchTools wählen: **beide Wege sind weg**, nur der rote Hinweis „… hat in ChurchTools keine

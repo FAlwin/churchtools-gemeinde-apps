@@ -3,7 +3,7 @@
  * der Gruppenart „Nachweis“ (Grundlage: `nachweise.ts`, N1a) mit
  *
  * 1. ihren **Einstellungen** (Gültigkeit, Aufforderung) unsichtbar in der Beschreibung (`nachweisNotiz`),
- * 2. drei **Gruppenfeldern** auf Stufe 4 (`NACHWEIS_FELDER`),
+ * 2. der **Ablage der Angaben je Person** im Datenspeicher der Erweiterung (Kategorie + Rechte der Leitung, N5a, `nachweisAngaben.ts`),
  * 3. den **Vertrauenspersonen** als Leiter,
  * 4. einem **Ablauf** für die Rolle Teilnehmer (`nachweisSchritte`),
  * 5. (N1c, optional) dem **Antrag als Bescheinigung**: eine globale HTML-Vorlage (`antragSichern`), an die **Gruppenrolle**
@@ -27,7 +27,6 @@ import { heuteImKalender } from '@shared/ct/zeit';
 import { gruppenartRollen, gruppenartSuchen, type CtPort } from '@shared/ct/gruppenart';
 import {
   NACHWEIS_ABLAUF_NAME,
-  NACHWEIS_FELDER,
   gleicheNachweisEinstellungen,
   gleicherGruppenName,
   istNachweisArt,
@@ -35,7 +34,6 @@ import {
   nachweisAblaufStimmt,
   nachweisEinstellungenFehler,
   nachweisEinstellungenLesen,
-  nachweisFeldAnlage,
   nachweisGruppenName,
   nachweisNameAus,
   nachweisNameFehler,
@@ -45,7 +43,7 @@ import {
   type NachweisEinstellungen,
   type NachweisSchrittRoh,
 } from '@shared/anmeldung/nachweise';
-import { STUFE_NACHWEIS } from '@shared/anmeldung/felder';
+import { NACHWEIS_ANGABEN_NAMEN } from '@shared/anmeldung/nachweisAngaben';
 import {
   antragBilderLesen,
   antragBlatt,
@@ -57,9 +55,13 @@ import {
 } from '@shared/anmeldung/nachweisAntrag';
 import { absenderAus } from './ablaeufe';
 import { gemeindeLogo, personName, type MitgliedRoh } from './einrichten';
-import { optionenVon, spalteSpeichern, type CtFeld } from './formularFelder';
 import { nachweisGrundlageLesen, nachweisGrundlageSichern } from './nachweise';
 import { nachweisStandAktualisieren, nachweisStandEinrichten } from './nachweisStandAblage';
+import {
+  nachweisAngabenDerArt,
+  nachweisAngabenEinrichten,
+  nachweisAngabenKategorieDa,
+} from './nachweisAngaben';
 import { einsichtNachziehen } from './nachweisEinsicht';
 import { nachweisPersonenLesen, type NachweisArtMitPersonen } from './nachweisPersonen';
 
@@ -73,10 +75,6 @@ interface GruppeRoh {
   name: string;
   information?: { note?: string | null; groupTypeId?: number; groupStatusId?: number };
   settings?: { visibility?: string };
-}
-
-interface MitgliedMitFeldern extends MitgliedRoh {
-  fields?: { value?: unknown }[];
 }
 
 interface ZuordnungRoh {
@@ -221,16 +219,21 @@ export interface NachweiseSeite {
 
 /**
  * **Beim Öffnen durch einen Admin nachziehen** (N3a, E19/E22): fehlende Rechte der Leiter-Rolle (z. B. 10107 bei Arten von
- * vor N3a, „Gruppen eines Gruppentyps sehen“ seit N3c – auch beim Öffnen der Erweiterung, `nachweiseBeimOeffnen`), die Ablage „Nachweis-Stand“ und das Leserecht für neue Träger von „Anmeldungen sehen“ – nur ergänzen. Ein Fehler
+ * vor N3a, „Gruppen eines Gruppentyps sehen“ seit N3c – auch beim Öffnen der Erweiterung, `nachweiseBeimOeffnen`), die Ablage „Nachweis-Stand“ und das Leserecht für neue Träger von „Anmeldungen sehen“, seit N5a je Art die Kategorie der Angaben mit den Rechten der Leitung dieser Art – nur ergänzen. Ein Fehler
  * stört die Seite nicht (er kommt beim nächsten Öffnen wieder dran); `true`, wenn alles steht.
  */
 export async function adminNachziehen(): Promise<boolean> {
   try {
     const g = await nachweisGrundlageSichern();
     await nachweisStandEinrichten(g.leiterRolle);
+    // N5a: je fertiger Art die Kategorie der Angaben samt Rechten der Leitung – nur, was fehlt (Arten von vor N5a).
+    const arten = (await gruppenDerArt(g.typId))
+      .filter((x) => nachweisEinstellungenLesen(x.information?.note) !== null)
+      .map((x) => ({ id: x.id, name: nachweisNameAus(x.name) }));
+    await nachweisAngabenEinrichten(arten, g.leiterRolle);
     return true;
   } catch (e) {
-    console.warn('Nachweise: Rechte oder Ablage „Nachweis-Stand“ nicht nachgezogen', e);
+    console.warn('Nachweise: Rechte oder Ablagen („Nachweis-Stand“, Angaben) nicht nachgezogen', e);
     return false;
   }
 }
@@ -308,7 +311,7 @@ export const NACHWEIS_SCHRITTE = [
   'grundlage',
   'gruppe',
   'einstellungen',
-  'felder',
+  'angaben',
   'leitung',
   'ablauf',
   'antrag',
@@ -320,7 +323,7 @@ export const NACHWEIS_SCHRITT_TEXT: Record<NachweisSchrittName, string> = {
   grundlage: 'Gruppenart „Nachweis“ mit den Rechten der Leiter',
   gruppe: 'Gruppe „Nachweis: …“',
   einstellungen: 'Einstellungen der Nachweis-Art',
-  felder: 'Angaben je Person (Eingesehen am, Ausgestellt am, Ergebnis)',
+  angaben: 'Angaben je Person (Eingesehen am, Ausgestellt am, Ergebnis)',
   leitung: 'Vertrauenspersonen',
   ablauf: 'Ablauf (Aufforderung, Einladung, Folgeaufgaben)',
   antrag: 'Antrag als Bescheinigung (Vorlage, Inhalt, Rolle Teilnehmer)',
@@ -358,7 +361,8 @@ export interface NachweisEingabe {
 export interface NachweisBefund {
   gruppeId: number;
   gruppenName: string;
-  felder: string[];
+  /** Die Angaben je Person, die im Datenspeicher einen Platz haben (leer: die Ablage fehlt oder ist nicht zu sehen). */
+  angaben: string[];
   vertrauen: Vertrauensperson[];
   ablauf: { an: boolean; schritte: number } | null;
   /** Der Antrag (nur mit „Mit Antrag“): Nummer der Vorlage und ob sie an der Rolle Teilnehmer hängt. */
@@ -376,14 +380,6 @@ export interface NachweisErgebnis {
   /** Das Gesamtbild nach dem Nachlesen – nur, wenn alles gelungen ist. */
   befund: NachweisBefund | null;
 }
-
-const felderLesen = async (id: number): Promise<CtFeld[]> =>
-  (await ctDaten<{ type?: string; field?: CtFeld }[]>(`/groups/${id}/memberfields`)).flatMap((f) =>
-    f.type === 'group' && f.field ? [f.field] : [],
-  );
-
-const feldDa = (felder: CtFeld[], name: string) =>
-  felder.find((f) => gleicherGruppenName(f.name, name));
 
 /** Schritt 2: Gruppe anlegen (oder die vom letzten Versuch wiederfinden), umbenennen, nachlesen. Gibt Nummer und alte Notiz. */
 async function gruppeSichern(
@@ -468,43 +464,9 @@ async function einstellungenSichern(
 }
 
 /**
- * Schritt 4: die drei Gruppenfelder – fehlende anlegen (Stufe 4, nicht im Anmeldeformular), vorhandene mit zu niedriger
- * Stufe heraufsetzen. Danach muss jedes da sein; meldet ChurchTools die Stufe, muss sie stimmen.
- */
-async function felderSichern(id: number): Promise<void> {
-  const vorhanden = await felderLesen(id);
-  for (const f of NACHWEIS_FELDER) {
-    const anlage = nachweisFeldAnlage(f);
-    const da = feldDa(vorhanden, f.name);
-    if (!da) {
-      await spalteSpeichern(id, undefined, anlage, f.name);
-      continue;
-    }
-    const alt = optionenVon(da);
-    const fehlt = (anlage.options ?? []).some((o) => !alt.some((a) => a.name === o.name));
-    const zuNiedrig = typeof da.securityLevel === 'number' && da.securityLevel < STUFE_NACHWEIS;
-    if (!fehlt && !zuNiedrig && da.useInRegistrationForm !== true) continue;
-    // Mit den vorhandenen Antworten samt Nummern (ohne Nummer legt ChurchTools neue an; Weglassen löschte Wahlen).
-    const options = anlage.options
-      ? [...alt, ...anlage.options.filter((o) => !alt.some((a) => a.name === o.name))]
-      : undefined;
-    await spalteSpeichern(id, da, { ...anlage, ...(options ? { options } : {}) }, f.name);
-  }
-  const nachher = await felderLesen(id);
-  for (const f of NACHWEIS_FELDER) {
-    const da = feldDa(nachher, f.name);
-    if (!da) throw new NichtUebernommen(`das Feld „${f.name}“`);
-    if (typeof da.securityLevel === 'number' && da.securityLevel < STUFE_NACHWEIS)
-      throw new NichtUebernommen(`die Sicherheitsstufe des Felds „${f.name}“`);
-    if (da.useInRegistrationForm === true)
-      throw new NichtUebernommen(`das Herausnehmen des Felds „${f.name}“ aus dem Anmeldeformular`);
-  }
-}
-
-/**
  * Schritt 5: Vertrauenspersonen als Leiter. Neue per PUT mit `only_add`, Vorhandene per PATCH (`mitglieder.ts`) – nur, wenn
- * sie es noch nicht sind. Entfernt wird nur, wer ausdrücklich genannt ist und **keine eigenen Angaben** hat (eine Person
- * mit Eintrag „Eingesehen am“ zu löschen nähme ihre Angaben mit). Danach muss die Liste so stehen.
+ * sie es noch nicht sind. Entfernt wird nur, wer ausdrücklich genannt ist und **keine eigenen Angaben** hat (gelesen aus
+ * dem Datenspeicher, N5a: Wer Angaben hat, darf nicht still aus der Gruppe verschwinden). Danach muss die Liste so stehen.
  */
 async function leitungSichern(
   id: number,
@@ -513,7 +475,7 @@ async function leitungSichern(
 ): Promise<Vertrauensperson[]> {
   const entfernen = new Set(e.entfernen ?? []);
   const wollen = e.vertrauen.filter((p) => !entfernen.has(p));
-  const vorher = await ctAlleSeiten<MitgliedMitFeldern>(`/groups/${id}/members`);
+  const vorher = await ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`);
   const bleiben = new Set([
     ...wollen,
     ...vorher
@@ -522,13 +484,26 @@ async function leitungSichern(
   ]);
   if (bleiben.size === 0)
     throw new ApiError(422, 'Bitte mindestens eine Person als Vertrauensperson eintragen.');
-  for (const personId of entfernen) {
+  const zuEntfernen = [...entfernen].flatMap((personId) => {
     const m = vorher.find((x) => x.personId === personId && istLeitung(x, leiterRolle));
-    if (m?.fields?.some((f) => f.value !== null && f.value !== undefined && f.value !== ''))
-      throw new ApiError(
-        409,
-        `${personName(m)} hat selbst Angaben zu einem Nachweis in dieser Gruppe – Entfernen würde sie löschen. Bitte in ChurchTools die Rolle ändern.`,
-      );
+    return m ? [{ personId, m }] : [];
+  });
+  if (zuEntfernen.length > 0) {
+    const angaben = await nachweisAngabenDerArt(id);
+    for (const { personId, m } of zuEntfernen) {
+      // Nicht lesbar ist nicht „keine Angaben“ – dann wird nicht entfernt.
+      if (angaben === null)
+        throw new ApiError(
+          409,
+          `Ob ${personName(m)} selbst Angaben zu einem Nachweis in dieser Gruppe hat, ließ sich nicht lesen. Es wurde nichts entfernt – bitte die Seite neu laden und noch einmal versuchen.`,
+        );
+      const a = angaben.get(personId);
+      if (a && (a.eingesehen !== null || a.ausgestellt !== null || a.ergebnis !== null))
+        throw new ApiError(
+          409,
+          `${personName(m)} hat selbst Angaben zu einem Nachweis in dieser Gruppe – Entfernen ließe sie verwaist zurück. Bitte erst in ChurchTools die Rolle ändern.`,
+        );
+    }
   }
   for (const personId of wollen) {
     const m = vorher.find((x) => x.personId === personId);
@@ -925,9 +900,9 @@ export async function nachweisArtBefund(
   leiterRolle: number,
   teilnehmerRolle: number,
 ): Promise<NachweisBefund> {
-  const [g, felder, vertrauen, zuordnungen] = await Promise.all([
+  const [g, kategorieDa, vertrauen, zuordnungen] = await Promise.all([
     gruppe(id),
-    felderLesen(id),
+    nachweisAngabenKategorieDa(id),
     vertrauenspersonen(id, leiterRolle),
     ctDaten<ZuordnungRoh[]>(`/groups/${id}/members/routines`),
   ]);
@@ -951,7 +926,7 @@ export async function nachweisArtBefund(
   return {
     gruppeId: id,
     gruppenName: g.name,
-    felder: NACHWEIS_FELDER.filter((f) => feldDa(felder, f.name)).map((f) => f.name),
+    angaben: kategorieDa ? [...NACHWEIS_ANGABEN_NAMEN] : [],
     vertrauen: vertrauen ?? [],
     ablauf: routine
       ? { an: routine.isEnabled === true, schritte: routine.steps?.length ?? 0 }
@@ -1028,8 +1003,9 @@ export async function nachweisArtSichern(
     erg.vorlageId = einstellungen.antrag?.vorlageId ?? null;
     await einstellungenSichern(id, note, einstellungen);
     erg.erledigt.push('einstellungen');
-    await felderSichern(id);
-    erg.erledigt.push('felder');
+    // N5a: Kategorie der Angaben im Datenspeicher + Rechte an der Leitung DIESER Art (nicht mehr Gruppenfelder, M16/E72).
+    await nachweisAngabenEinrichten([{ id, name: e.name }], grundlage.leiterRolle);
+    erg.erledigt.push('angaben');
     const vertrauen = await leitungSichern(id, grundlage.leiterRolle, e);
     erg.erledigt.push('leitung');
     await ablaufSichern(

@@ -58,6 +58,8 @@ export class FalschesCt {
   werte: Wert[] = [];
   /** Lesen der Werte scheitert mit diesem Status (z. B. 503 – vorübergehend, oder 403 – kein Recht). */
   werteLesenScheitert: number | null = null;
+  /** … nur für diese Kategorie (sonst für alle) – z. B. nur der Nachweis-Stand, nicht die Angaben. */
+  werteLesenScheitertKategorie: number | null = null;
   private naechsterWert = 500;
   aufrufe: Aufruf[] = [];
   /** Schreibaufrufe, die „200“ sagen und nichts übernehmen (`"PUT /permissions"` genügt als Teil von „METHODE pfad“). */
@@ -86,7 +88,11 @@ export class FalschesCt {
     if ((m = /^\/custommodules\/(\d+)\/customdatacategories$/.exec(pfad)))
       return JSON.parse(JSON.stringify(this.kategorien)) as T;
     if ((m = /^\/custommodules\/\d+\/customdatacategories\/(\d+)\/customdatavalues$/.exec(pfad))) {
-      if (this.werteLesenScheitert !== null)
+      if (
+        this.werteLesenScheitert !== null &&
+        (this.werteLesenScheitertKategorie === null ||
+          this.werteLesenScheitertKategorie === Number(m[1]))
+      )
         throw Object.assign(new Error('Werte nicht lesbar'), { status: this.werteLesenScheitert });
       return JSON.parse(
         JSON.stringify(this.werte.filter((w) => w.dataCategoryId === Number(m![1]))),
@@ -172,6 +178,13 @@ export class FalschesCt {
       ))
     ) {
       const k = json as { value: string };
+      if ((methode as string) === 'DELETE') {
+        // Wie ChurchTools (gemessen 08.10.2026): 204, ein zweites Mal 404.
+        const i = this.werte.findIndex((x) => x.id === Number(m![2]));
+        if (i < 0) throw Object.assign(new Error('Wert nicht gefunden'), { status: 404 });
+        this.werte.splice(i, 1);
+        return {};
+      }
       if (methode === 'POST') {
         const w = { id: this.naechsterWert++, dataCategoryId: Number(m[1]), value: k.value };
         this.werte.push(w);

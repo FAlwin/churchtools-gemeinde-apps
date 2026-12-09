@@ -224,7 +224,7 @@ describe('Eigener Text (A9-2a)', () => {
     expect(m.platz.html).toContain('<p>Bei Fragen: anna@x.de<br>Liebe Grüße<br>Anna</p>');
     // Die Warteliste bleibt beim Standard.
     expect(m.warte.betreff).toBe(standardBetreff('warte', 'Freizeit'));
-    expect(m.warte.html).toContain('Viele Grüße</p>');
+    expect(m.warte.html).toContain('Viele Grüße<br>euer Team von „Freizeit“</p>');
     expect(m.warte.html).not.toContain('Bitte mitbringen');
   });
 

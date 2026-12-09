@@ -127,20 +127,23 @@ export function rundmailVorlage(
   veranstaltung: string,
 ): { betreff: string; text: string } {
   if (art === 'leer') return { betreff: '', text: '' };
-  const gruss = grussZeilen(e);
+  const gruss = grussZeilen(e, veranstaltung);
+  const du = e.wer === 'einzeln';
   if (art === 'zahlung') {
     const b = e.bezahlung;
     const bank = b.iban
-      ? ['Bitte überweist ihn an:', ...bankZeilen(b, '[Nachname]')]
-      : ['Wie ihr bezahlt, sagen wir euch noch.'];
+      ? [du ? 'Bitte überweise ihn an:' : 'Bitte überweist ihn an:', ...bankZeilen(b, '[Nachname]')]
+      : [du ? 'Wie du bezahlst, sagen wir dir noch.' : 'Wie ihr bezahlt, sagen wir euch noch.'];
     return {
       betreff: `${veranstaltung}: Bitte noch überweisen`,
       text: [
         'Hallo [Angemeldet von],',
         '',
-        `für eure Anmeldung [Anmelde-Nr.] zu „${veranstaltung}“ ist noch [Betrag] offen.`,
+        `für ${du ? 'deine' : 'eure'} Anmeldung [Anmelde-Nr.] zu „${veranstaltung}“ ist noch [Betrag] offen.`,
         ...bank,
-        'Habt ihr schon überwiesen? Dann ist alles gut – danke!',
+        du
+          ? 'Hast du schon überwiesen? Dann ist alles gut – danke!'
+          : 'Habt ihr schon überwiesen? Dann ist alles gut – danke!',
         ...gruss,
       ].join('\n'),
     };

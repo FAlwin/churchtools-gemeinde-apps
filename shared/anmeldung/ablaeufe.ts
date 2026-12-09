@@ -386,7 +386,11 @@ export function ablaufMails(
   };
 
   const v = { v: veranstaltung, termin: terminZeile(e) };
-  const hallo = wenn(feld('kontakt'), html(`<p>Hallo [${feld('kontakt')}],</p>`), '<p>Hallo,</p>');
+  // E80: Bei Einzelpersonen meldet sich die Person selbst an – die Mails sprechen sie direkt an (du).
+  const du = e.wer === 'einzeln';
+  const hallo = du
+    ? html('<p>Hallo [Vorname],</p>')
+    : wenn(feld('kontakt'), html(`<p>Hallo [${feld('kontakt')}],</p>`), '<p>Hallo,</p>');
   const nr = wenn(feld('nr'), html(`<br>Anmelde-Nr.: [${feld('nr')}]`));
   const link = (was: string) =>
     wenn(
@@ -416,8 +420,7 @@ export function ablaufMails(
   };
   /** „Bei Fragen …“ und der Gruß wie in den übrigen Mails (`grussZeilen`) – nur der Gruß selbst ist austauschbar. */
   const gruss = (t: EigenerText) => {
-    const zeilen = grussZeilen(e).filter(Boolean);
-    if (t.gruss.trim()) zeilen[zeilen.length - 1] = t.gruss.trim();
+    const zeilen = grussZeilen(e, veranstaltung, t.gruss).filter(Boolean);
     return `<p>${zeilen.map((z) => wert(z)).join('<br>')}</p>`;
   };
   /** Der Betreff ist reiner Text – `{{` darin läse ChurchTools sonst als Platzhalter. */
@@ -441,14 +444,18 @@ export function ablaufMails(
                 { bank: bank.join('\n') },
                 // `[Nachname]` im Verwendungszweck = Nachname der Person, an die die Mail geht.
               ).replace(/§nachname§/g, '{{person.lastName}}')
-            : '<p>Wie ihr bezahlt, sagen wir euch noch.</p>'),
+            : du
+              ? '<p>Wie du bezahlst, sagen wir dir noch.</p>'
+              : '<p>Wie ihr bezahlt, sagen wir euch noch.</p>'),
       )
     : '';
   // Ohne Code (z. B. vor dem Einschalten angemeldet) fällt der Absatz weg – gemessen 28.10.2026, `{{#if}}` greift.
   const code = qr
     ? wenn(
         QR_CODE,
-        html(`<p>Check-in-Code für [Vorname] – bitte beim Ankommen zeigen:<br>[${QR_CODE}]</p>`),
+        html(
+          `<p>${du ? 'Dein Check-in-Code' : 'Check-in-Code für [Vorname]'} – bitte beim Ankommen zeigen:<br>[${QR_CODE}]</p>`,
+        ),
       )
     : '';
 
@@ -457,7 +464,9 @@ export function ablaufMails(
     html: [
       hallo,
       html(
-        '<p>die Anmeldung von [Vorname] zu „§v§“ (§termin§) ist bestätigt – [Vorname] ist dabei.',
+        du
+          ? '<p>deine Anmeldung zu „§v§“ (§termin§) ist bestätigt – du bist dabei.'
+          : '<p>die Anmeldung von [Vorname] zu „§v§“ (§termin§) ist bestätigt – [Vorname] ist dabei.',
         v,
       ) +
         nr +
@@ -474,15 +483,17 @@ export function ablaufMails(
     html: [
       hallo,
       html(
-        '<p>die Anmeldung von [Vorname] zu „§v§“ (§termin§) ist eingegangen. Im Moment ist kein Platz frei – [Vorname] steht auf Platz [Wartelistenplatz] der Warteliste.',
+        du
+          ? '<p>deine Anmeldung zu „§v§“ (§termin§) ist eingegangen. Im Moment ist kein Platz frei – du stehst auf Platz [Wartelistenplatz] der Warteliste.'
+          : '<p>die Anmeldung von [Vorname] zu „§v§“ (§termin§) ist eingegangen. Im Moment ist kein Platz frei – [Vorname] steht auf Platz [Wartelistenplatz] der Warteliste.',
         v,
       ) +
         nr +
         '</p>',
       html(
         kannEtwasKosten(e.preis)
-          ? '<p>Wird ein Platz frei, bekommt ihr eine Mail mit Betrag und Bankdaten – erst dann ist etwas zu bezahlen.</p>'
-          : '<p>Wird ein Platz frei, bekommt ihr eine Mail.</p>',
+          ? `<p>Wird ein Platz frei, ${du ? 'bekommst du' : 'bekommt ihr'} eine Mail mit Betrag und Bankdaten – erst dann ist etwas zu bezahlen.</p>`
+          : `<p>Wird ein Platz frei, ${du ? 'bekommst du' : 'bekommt ihr'} eine Mail.</p>`,
       ),
       absatz(eigen.warte),
       link('zurückziehen'),
@@ -495,7 +506,14 @@ export function ablaufMails(
     betreff: betreff('erinnerung'),
     html: [
       hallo,
-      html('<p>bald ist es so weit: [Vorname] ist bei „§v§“ dabei – §termin§.', v) + nr + '</p>',
+      html(
+        du
+          ? '<p>bald ist es so weit: du bist bei „§v§“ dabei – §termin§.'
+          : '<p>bald ist es so weit: [Vorname] ist bei „§v§“ dabei – §termin§.',
+        v,
+      ) +
+        nr +
+        '</p>',
       absatz(er),
       link('absagen'),
       gruss(er),

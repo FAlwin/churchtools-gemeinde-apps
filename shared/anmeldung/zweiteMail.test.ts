@@ -139,7 +139,7 @@ describe('ablaufMails – die zweite Mail', () => {
     });
     expect(m.zweite?.betreff).toBe('Infos');
     expect(m.zweite?.html).toBe(
-      '<p>Hallo {{person.firstName}}!</p><p>&lt;b&gt;Bis bald&lt;/b&gt;</p><p>Bei Fragen: info@x.de<br>Viele Grüße</p>',
+      '<p>Hallo {{person.firstName}}!</p><p>&lt;b&gt;Bis bald&lt;/b&gt;</p><p>Bei Fragen: info@x.de<br>Viele Grüße<br>euer Team von „Kinderfreizeit“</p>',
     );
     const ohne = ablaufMails(e, 'Kinderfreizeit', new Map(), {
       platz: OHNE_EIGENEN_TEXT,

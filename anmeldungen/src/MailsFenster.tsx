@@ -32,6 +32,7 @@ import { ZweiteMailWahl } from './ZweiteMailWahl';
 import { TeamMailWahl } from './TeamMailWahl';
 import { TEAM_STANDARD, teamMailText, teamMailVon } from '@shared/anmeldung/teamMail';
 import { htmlSicher } from '@shared/anmeldung/rundmail';
+import { standardGruss } from '@shared/anmeldung/bewegung';
 import type { TeamMailEinstellung } from '@shared/anmeldung/formular';
 import { entwurfAus, zweiteAusEntwurf, type ZweiteEntwurf } from './zweiteEntwurf';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -345,7 +346,7 @@ export function MailsFenster({
               className={f.eingabe}
               rows={2}
               value={t.gruss}
-              placeholder="Viele Grüße"
+              placeholder={standardGruss(e, veranstaltung).join('\n')}
               onChange={(ev) => aendern({ gruss: ev.target.value })}
             />
           </label>

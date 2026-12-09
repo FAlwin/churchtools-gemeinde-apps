@@ -148,6 +148,20 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
   und der Gruppenrolle der Leitung dieser Gruppe).
 - Die **Mitgliedschaft** in „Nachweis: …“ bleibt im Verlauf der Person sichtbar (ChurchTools-Verhalten, nicht beeinflussbar).
 - Ältere Werte in den früheren Gruppenfeldern werden nicht übernommen und nicht angefasst.
+- **Löschen nach § 72a Abs. 5 SGB VIII (N5b):** Im selben Wert stehen auch „zuletzt dabei“ (Ende und Name der letzten
+  Veranstaltung mit dieser Art, an der die Person aktiv teilnahm) und „behalten“ (Tag des letzten „Behalten“). War jemand
+  12 Monate in keiner solchen Veranstaltung (gerechnet ab dem spätesten von „zuletzt dabei“, Beginn der Mitgliedschaft,
+  „behalten“), schlägt die Erweiterung den Vertrauenspersonen und Admins vor, die Angaben zu löschen – **nie automatisch**.
+  „Austragen“ entfernt die Mitgliedschaft (ChurchTools löscht dabei die offenen Aufgaben, keine Mail) und danach alle Werte
+  der Person in der Kategorie sowie ihren Eintrag im Stand für die Leitungen; beides wird nachgelesen. Was nach dem
+  Austragen noch an Angaben übrig ist (Fehler im zweiten Schritt), räumt die Erweiterung beim nächsten Öffnen der Seite
+  „Nachweise“ weg – aber nur, wenn die Mitgliederliste sicher gelesen wurde und ChurchTools für die einzelne Person
+  „nicht in der Gruppe“ antwortet.
+- „Zuletzt dabei“ entsteht nur, wenn eine Vertrauensperson oder ein Admin die Erweiterung öffnet, während die Veranstaltung
+  läuft; öffnet in dieser Zeit niemand, fehlt das Datum – der Vorschlag kommt dann womöglich früher, gelöscht wird trotzdem
+  nur von Hand.
+- Der **Merkzettel** „schon eingetragen“ je laufender Veranstaltung (nur Personennummern) bleibt beim Austragen stehen, bis
+  die Veranstaltung vorbei ist – sonst trüge die Erweiterung die Person sofort wieder ein und ChurchTools mailte erneut.
 
 **Fremddienste:** keine. Einzige Anfrage außerhalb von ChurchTools ist eine Erreichbarkeitsprüfung der
 eingetragenen Formular-Adresse ohne Daten (`fetch(..., { mode: 'no-cors' })`, `anmeldungen/src/gemeinde.ts:193`).

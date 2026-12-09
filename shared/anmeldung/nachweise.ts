@@ -39,9 +39,10 @@ const STUFE_SEHEN = 1;
  * Die gruppeninternen Rechte der Leiter-Rolle (Alwin, 19.11.2026): die Vertrauenspersonen sehen die Gruppe und ihre
  * Mitglieder, sehen und ändern Gruppenmitgliedsfelder (Stufe `STUFE_NACHWEIS`; seit N5a liegen die Angaben nicht mehr dort, die Rechte bleiben unberührt – nur ergänzen, nie entziehen) und führen Follow-ups durch. Seit N3a (E19, Messung M10
  * Punkt 7, 27.11.2026) dürfen sie auch **Personen in die Gruppe eintragen** (10107) – für „Eintragen beim Öffnen“ (N3c) und
- * „Person eintragen“ (N4). Dazu kommt das Modulrecht `NACHWEIS_MODULRECHT` (Nummer je Instanz anders, darum nicht in dieser
+ * „Person eintragen“ (N4), seit N5b (E71, Messung M16) auch **austragen** (10118) – für das Löschen nach § 72a. Dazu kommt das Modulrecht `NACHWEIS_MODULRECHT` (Nummer je Instanz anders, darum nicht in dieser
  * Liste). Die Teilnehmer-Rolle bekommt keins davon. Churchauth-Nummern (gruppenintern, auf allen Instanzen gleich):
- * 10101 Gruppenmitglieder sehen, 10102 Gruppeninfos sehen, 10107 Gruppenmitglieder hinzufügen, 10126 Gruppenmitgliedsfelder
+ * 10101 Gruppenmitglieder sehen, 10102 Gruppeninfos sehen, 10107 Gruppenmitglieder hinzufügen, 10118 Gruppenmitglieder
+ * entfernen, 10126 Gruppenmitgliedsfelder
  * sehen, 10133 Gruppenmitgliedsfelder bearbeiten, 10110 Follow-ups durchführen. Die Stufe steht in `dataId`; der PUT schickt
  * `dataId: [stufe]` (`rechteErgaenzen`).
  */
@@ -53,11 +54,13 @@ export const NACHWEIS_LEITER_RECHTE: readonly SollRecht[] = [
   { authId: 10110, name: 'Follow-ups durchführen', dataId: null },
   // M10: ohne Stufe gesetzt (`PUT … {authId: 10107}`) – Otto konnte danach eintragen.
   { authId: 10107, name: 'Gruppenmitglieder hinzufügen', dataId: null },
+  // N5b (E71, M16): Austragen nach § 72a – ohne 10118 antwortet `DELETE …/members/{p}` mit 403, mit ihm 204. Wie 10107 ohne Stufe.
+  { authId: 10118, name: 'Gruppenmitglieder entfernen', dataId: null },
 ];
 
 /**
  * Das **Modulrecht „‚Anmeldungen‘ sehen“** (Alwin, 20.11.2026): Ohne es kommt eine Vertrauensperson ohne Admin gar nicht in
- * die Erweiterung. Es hängt – wie die fünf oben – an der Leiter-Rolle, **nicht** an den Teilnehmern. Die `authId` steht
+ * die Erweiterung. Es hängt – wie die Rechte oben – an der Leiter-Rolle, **nicht** an den Teilnehmern. Die `authId` steht
  * nicht fest (je Instanz anders): Sie wird per Schlüssel aus `/permissions/definitions` gelesen (`modulRechtHolen`).
  */
 export const NACHWEIS_MODULRECHT = {

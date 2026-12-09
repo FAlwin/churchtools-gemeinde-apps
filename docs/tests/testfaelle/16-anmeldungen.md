@@ -368,3 +368,42 @@ eingetragen, niemand wird ausgetragen.
 - **Historie:** N4 (02.12.2026, Messung M13, Entscheidungsliste E63–E68); ohne E-Mail gesperrt (02.12.2026, M14/M15, E69)
 
 </details>
+
+### TF-ANM-13 · Nachweise: Angaben löschen nach § 72a
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz, eine fertig eingerichtete Nachweis-Art, ein Konto, das
+Vertrauensperson dieser Art ist (kein Admin), und zwei Testpersonen, die seit mindestens 12 Monaten in der Nachweis-Gruppe
+stehen (Beginn der Mitgliedschaft in ChurchTools vordatieren) und in keiner laufenden Veranstaltung mit dieser Art angemeldet
+sind. Austragen löscht wirklich – nur Testpersonen nehmen.
+
+**Das muss passieren:** Wer 12 Monate in keiner Veranstaltung mit diesem Nachweis war, erscheint als blauer Vorschlag – nie
+wird von selbst gelöscht. Austragen nimmt die Person aus der Gruppe und löscht ihre Angaben; „Behalten“ fragt in 12 Monaten
+wieder. Leitungen ohne Vertrauensrolle sehen nichts davon.
+
+1. Startseite: unter „Braucht deine Aufmerksamkeit“ die Zeile „<Art>: 2 Personen seit 12 Monaten ohne Einsatz – Angaben
+   löschen?“. Ein Klick öffnet die Seite **Nachweise** mit „Braucht Aufmerksamkeit“; beide stehen dort, der Merker zählt sie.
+2. In der Karte der Art: blaues Etikett „seit 12 Monaten ohne Einsatz“ an beiden, darüber die blaue Zeile „2 Personen waren
+   seit 12 Monaten …“ mit „Ansehen“.
+3. „Ansehen“: Fenster „Angaben löschen?“, Untertitel „<Art> · 2 Personen ohne Einsatz seit 12 Monaten“, beide vorausgewählt,
+   je Person der Grund („eingetragen am …, seitdem keine Veranstaltung“ bzw. „zuletzt dabei: …, bis …“).
+4. Bei der ersten **Behalten**: Meldung „<Name> bleibt. Die Erweiterung fragt in 12 Monaten wieder.“, die Zeile ist weg; nach
+   dem Neuladen hat die Person kein Etikett mehr, ihre Einsicht-Angaben sind unverändert.
+5. Bei der zweiten **1 austragen** → Rückfrage „1 Person austragen?“ mit dem Satz „… In ChurchTools bleibt nur sichtbar, dass
+   sie in der Gruppe „Nachweis: …“ war.“ → **Austragen**: Fenster zu, Meldung „1 Person ausgetragen.“ ohne Rückgängig. In
+   ChurchTools ist sie nicht mehr Mitglied, ihre offenen Aufgaben sind weg, keine Mail ging raus; im Datenspeicher der
+   Erweiterung steht kein Wert mehr für sie.
+6. Fenster „Einsicht festhalten“ einer beliebigen Person: unten links „Austragen …“ → Rückfrage „<Name> austragen?“ →
+   „Zurück“ ändert nichts.
+7. Als Leitung einer Veranstaltung ohne Vertrauensrolle: keine Startseiten-Zeile, keine Etiketten.
+8. Ohne das Recht 10118 an der Leiter-Rolle (in ChurchTools vorher entziehen, dann nicht als Admin öffnen): Austragen meldet
+   „Dir fehlt in ChurchTools das Recht „Gruppenmitglieder entfernen“ …“, nichts wird gelöscht. Einmal als Admin öffnen – danach
+   ist das Recht wieder da.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/nachweisLoeschen.ts`, `shared/anmeldung/nachweisAngaben.ts`, `shared/anmeldung/nachweisEintragen.ts`, `shared/anmeldung/nachweise.ts`, `anmeldungen/src/nachweisAustragen.ts`, `anmeldungen/src/AngabenLoeschenFenster.tsx`, `anmeldungen/src/EinsichtFenster.tsx`, `anmeldungen/src/NachweisSeite.tsx`, `anmeldungen/src/Startseite.tsx`, `anmeldungen/src/nachweisPersonen.ts`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisStandAblage.ts`
+- **Automatisiert:** ja – `nachweisLoeschen.test.ts` (Stichtag, 12 Monate, nur nach vorn, Texte), `nachweisAngaben.test.ts` (Format alt/neu, Zusammenführen, Löschen), `nachweisEintragen.test.ts` („zuletzt dabei“ im Lauf, Fehler stören nichts), `nachweisAustragen.test.ts` (Reihenfolge, jeder Fehlerzweig, Bremse, Waisen, Behalten), `nachweisEinsicht.test.ts` (Felder bleiben), `AngabenLoeschenFenster.test.tsx`, `EinsichtFenster.test.tsx`, `Startseite.test.tsx`, `NachweisSeite.test.tsx`; der echte Lauf (Austragen in der Test-Instanz) nur von Hand
+- **Historie:** N5b (09.12.2026, Entscheidungen E71/E74, Messung M16, Entwurf `n5b-loeschen-v1`)
+
+</details>

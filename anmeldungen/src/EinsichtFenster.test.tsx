@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import { plusTage, tagPunkt } from '@shared/ct/datum';
 import { heuteImKalender } from '@shared/ct/zeit';
@@ -13,6 +13,8 @@ import {
 } from '@shared/anmeldung/nachweise';
 import { personStand, plusJahre } from '@shared/anmeldung/nachweisStand';
 import * as Einsicht from './nachweisEinsicht';
+import * as Austragen from './nachweisAustragen';
+import { austragenRueckfrage } from '@shared/anmeldung/nachweisLoeschen';
 import { EinsichtFenster } from './EinsichtFenster';
 import { offeneAufgabe } from './nachweisArten.testutil';
 import type { NachweisPerson, PersonMitStand } from './nachweisPersonen';
@@ -26,10 +28,20 @@ vi.mock('./nachweisEinsicht', async (original) => ({
   einsichtFesthalten: vi.fn(),
 }));
 const schreiben = vi.mocked(Einsicht.einsichtFesthalten);
+vi.mock('./nachweisAustragen', async (original) => ({
+  ...(await original<typeof import('./nachweisAustragen')>()),
+  personenAustragen: vi.fn(),
+}));
+const austragen = vi.mocked(Austragen.personenAustragen);
 
 const HEUTE = heuteImKalender();
 const E: NachweisEinstellungen = { gueltigJahre: 3, ab: 'ausstellung', betreff: 'B', text: 'T' };
-const ART = { id: 61, name: 'Führungszeugnis', einstellungen: E };
+const ART = {
+  id: 61,
+  name: 'Führungszeugnis',
+  gruppenName: 'Nachweis: Führungszeugnis',
+  einstellungen: E,
+};
 const AUSGESTELLT = plusTage(HEUTE, -8);
 const BIS = plusJahre(AUSGESTELLT, 3);
 
@@ -42,9 +54,12 @@ const mitStand = (p: Partial<NachweisPerson>, e = E): PersonMitStand => {
     ergebnis: null,
     aufgabe: null,
     profil: null,
+    eingetragenAm: null,
+    zuletzt: null,
+    behalten: null,
     ...p,
   };
-  return { ...person, ...personStand(person, e, HEUTE) };
+  return { ...person, ...personStand(person, e, HEUTE), vorschlag: null };
 };
 const PAULA = mitStand({ aufgabe: offeneAufgabe(plusTage(HEUTE, -3)) });
 /** Mia: eingesehen vor Jahren, Gültig bis in 30 Tagen, „Erneut einsehen“ offen. */
@@ -85,6 +100,7 @@ beforeEach(() => {
   onClose.mockReset();
   onFertig.mockReset();
   schreiben.mockReset();
+  austragen.mockReset();
 });
 afterEach(cleanup);
 
@@ -291,5 +307,63 @@ describe('Festhalten', () => {
     oeffnen(PAULA);
     fireEvent.click(screen.getByRole('button', { name: /Abbrechen/ }));
     expect(onClose).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('Austragen … (N5b) – für jede Person, unten links', () => {
+  const rueckfrage = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Austragen …' }));
+    return within(screen.getByRole('alertdialog'));
+  };
+
+  it('Rückfrage „<Name> austragen?“ mit dem Text für eine Person; „Zurück“ tut nichts', () => {
+    oeffnen(JONAS);
+    const dlg = rueckfrage();
+    expect(dlg.getByText('Jonas Weber austragen?')).toBeTruthy();
+    expect(dlg.getByText(austragenRueckfrage(true, ART.gruppenName))).toBeTruthy();
+    fireEvent.click(dlg.getByRole('button', { name: 'Zurück' }));
+    expect(austragen).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('ausgetragen: Fenster schließt mit der Meldung', async () => {
+    austragen.mockResolvedValue({
+      ausgang: new Map([[JONAS.personId, { art: 'ausgetragen' }]]),
+      allesGut: true,
+      text: 'Jonas Weber ausgetragen.',
+    });
+    oeffnen(JONAS);
+    fireEvent.click(rueckfrage().getByRole('button', { name: 'Austragen' }));
+    await waitFor(() => expect(onFertig).toHaveBeenCalledWith('Jonas Weber ausgetragen.'));
+    expect(austragen).toHaveBeenCalledWith(ART.id, [JONAS]);
+  });
+
+  it('nicht ausgetragen (z. B. 403): Meldung im Fenster, es bleibt offen', async () => {
+    austragen.mockResolvedValue({
+      ausgang: new Map([[JONAS.personId, { art: 'nicht', fehler: new ApiError(403, 'x') }]]),
+      allesGut: false,
+      text: 'Jonas Weber wurde nicht ausgetragen. Kein Recht.',
+    });
+    oeffnen(JONAS);
+    fireEvent.click(rueckfrage().getByRole('button', { name: 'Austragen' }));
+    expect(
+      await screen.findByText('Jonas Weber wurde nicht ausgetragen. Kein Recht.'),
+    ).toBeTruthy();
+    expect(onFertig).not.toHaveBeenCalled();
+  });
+
+  it('ausgetragen, Angaben noch da: Fenster schließt mit der ehrlichen Meldung (kein „Festhalten“ mehr für sie)', async () => {
+    austragen.mockResolvedValue({
+      ausgang: new Map([[JONAS.personId, { art: 'ohneLoeschen', fehler: new ApiError(503, 'x') }]]),
+      allesGut: false,
+      text: 'Jonas Weber ausgetragen, Angaben noch nicht gelöscht – beim nächsten Öffnen erneut.',
+    });
+    oeffnen(JONAS);
+    fireEvent.click(rueckfrage().getByRole('button', { name: 'Austragen' }));
+    await waitFor(() =>
+      expect(onFertig).toHaveBeenCalledWith(
+        'Jonas Weber ausgetragen, Angaben noch nicht gelöscht – beim nächsten Öffnen erneut.',
+      ),
+    );
   });
 });

@@ -139,16 +139,17 @@ describe('fehlendeRechte', () => {
       s.map(({ authId, dataId }) => ({ authId, dataId }));
     expect(fehlendeRechte(alle(NACHWEIS_LEITER_RECHTE), NACHWEIS_LEITER_RECHTE)).toEqual([]);
     expect(fehlendeRechte(alle(LEITER_RECHTE), LEITER_RECHTE)).toEqual([]);
-    // Gruppeninfos/Mitglieder sehen (Stufe 1) haben beide; es fehlen die Feld-Rechte, die Folgeaufgaben und „Gruppenmitglieder hinzufügen“.
+    // Gruppeninfos/Mitglieder sehen (Stufe 1) haben beide; es fehlen die Feld-Rechte, die Folgeaufgaben, „Gruppenmitglieder
+    // hinzufügen“ und – seit N5b (E71) – „Gruppenmitglieder entfernen“.
     expect(
       fehlendeRechte(alle(LEITER_RECHTE), NACHWEIS_LEITER_RECHTE).map((r) => r.authId),
-    ).toEqual([10126, 10133, 10110, 10107]);
+    ).toEqual([10126, 10133, 10110, 10107, 10118]);
   });
 });
 
 /**
  * Der Baustein wird mit **einem** Recht geprüft – unabhängig davon, welche Rechte eine App verlangt (die Nachweis-Leiter
- * haben seit N3a sechs; das prüfen die Tests der Anmeldungen gegen `NACHWEIS_LEITER_RECHTE`).
+ * haben seit N5b sieben; das prüfen die Tests der Anmeldungen gegen `NACHWEIS_LEITER_RECHTE`).
  */
 const EIN_RECHT = [{ authId: 10110, name: 'Follow-ups durchführen', dataId: null }] as const;
 

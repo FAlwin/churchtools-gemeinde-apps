@@ -662,6 +662,9 @@ describe('Nachweise auf der Startseite (N2a)', () => {
     ergebnis: null,
     aufgabe: null,
     profil: null,
+    eingetragenAm: null,
+    zuletzt: null,
+    behalten: null,
     ...p,
   });
   const eingesehen = (tage: number, p: Partial<NachweisPerson> = {}): Partial<NachweisPerson> => ({
@@ -782,5 +785,43 @@ describe('Nachweise auf der Startseite (N2a)', () => {
     mit({ darfEinrichten: false, arten: [FZ] }, uebersicht(), false);
     expect(screen.queryByRole('region', { name: 'Nachweise' })).toBeNull();
     expect(screen.queryByText('1 fehlt seit über 4 Wochen')).toBeNull();
+  });
+
+  describe('Vorschlag „Angaben löschen“ (N5b)', () => {
+    const LANG = { eingetragenAm: plusTage(HEUTE, -400) };
+    const MIT_VORSCHLAG = art(65, 'Erste Hilfe', [
+      P(11, { ...eingesehen(900), ...LANG }),
+      P(12, { ...eingesehen(900), ...LANG }),
+      P(13, { ...eingesehen(900), eingetragenAm: plusTage(HEUTE, -30) }),
+    ]);
+
+    it('Vertrauensperson/Admin (Personen lesbar): eine Zeile je Art mit Zahl, sie zählt im Kopf mit; Klick → „Braucht Aufmerksamkeit“', () => {
+      const auf = mit({ darfEinrichten: false, arten: [MIT_VORSCHLAG] }, LEER_UEBERSICHT);
+      const aufm = abschnitt('Braucht deine Aufmerksamkeit');
+      const zeile = within(aufm).getByRole('button', {
+        name: /Erste Hilfe: 2 Personen seit 12 Monaten ohne Einsatz – Angaben löschen\?/,
+      });
+      expect(aufm.querySelector('h2')!.parentElement!.textContent).toBe(
+        'Braucht deine Aufmerksamkeit1',
+      );
+      fireEvent.click(zeile);
+      expect(auf).toHaveBeenCalledWith('aufmerksam');
+    });
+
+    it('Leitung ohne Einsicht in die Personen (personen: null): keine Zeile', () => {
+      mit({ darfEinrichten: false, arten: [art(65, 'Erste Hilfe', null)] }, LEER_UEBERSICHT);
+      expect(screen.queryByText(/Angaben löschen\?/)).toBeNull();
+    });
+
+    it('ohne Einstieg (kein Recht): keine Zeile – und keine leere Karte, die mitzählt', () => {
+      mit({ darfEinrichten: false, arten: [MIT_VORSCHLAG] }, LEER_UEBERSICHT, false);
+      expect(screen.queryByText(/Angaben löschen\?/)).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Braucht deine Aufmerksamkeit' })).toBeNull();
+    });
+
+    it('niemand länger als 12 Monate: keine Zeile', () => {
+      mit({ darfEinrichten: false, arten: [JULEICA] }, LEER_UEBERSICHT);
+      expect(screen.queryByText(/Angaben löschen\?/)).toBeNull();
+    });
   });
 });

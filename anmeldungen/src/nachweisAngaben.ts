@@ -8,9 +8,11 @@ import { ctPortMit } from '@ui/ct/ctPort';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import {
   nachweisAngabenLesen as lesen,
+  nachweisAngabenLoeschen,
   nachweisAngabenSchreiben as schreiben,
   nachweisAngabenKuerzel,
   nachweisAngabenSichern,
+  type AngabenAenderung,
   type NachweisAngaben,
 } from '@shared/anmeldung/nachweisAngaben';
 import { kategorieSuchen } from '@shared/ct/modulDaten';
@@ -19,6 +21,8 @@ import { uebersetzt } from './nachweise';
 const WER = 'Die Erweiterung „Anmeldungen“';
 const VERWEIGERT =
   'Dir fehlt in ChurchTools das Recht, die Angaben zu diesem Nachweis zu speichern.';
+const VERWEIGERT_LOESCHEN =
+  'Dir fehlt in ChurchTools das Recht, die Angaben zu diesem Nachweis zu löschen.';
 
 /** Kein Recht (403) oder Modul nicht zu finden (404, ohne „Anmeldungen sehen“): für dich nicht sichtbar, nicht „keine Angaben“. */
 const nichtSichtbar = (e: unknown): boolean =>
@@ -42,12 +46,30 @@ export async function nachweisAngabenDerArt(
   }
 }
 
-/** **Die Angaben einer Person festhalten und nachlesen** – wirft, wenn sie nicht genau so dastehen. */
+/**
+ * **Die Angaben einer Person ändern und nachlesen** – lesen, `aendern`, schreiben (nur Geändertes, die übrigen Felder bleiben
+ * wie gelesen); wirft, wenn sie danach nicht genau so dastehen.
+ */
 export async function nachweisAngabenFesthalten(
   gruppe: number,
-  angaben: NachweisAngaben,
+  person: number,
+  aendern: AngabenAenderung,
 ): Promise<void> {
-  await schreiben(modulPort, await modulId(WER), gruppe, angaben, VERWEIGERT);
+  await schreiben(modulPort, await modulId(WER), gruppe, person, aendern, VERWEIGERT);
+}
+
+/** **„Behalten“** (N5b): Die Person bleibt, die Erweiterung fragt in 12 Monaten wieder – nur „behalten“ wird geändert. */
+export async function nachweisBehalten(
+  gruppe: number,
+  person: number,
+  heute: string,
+): Promise<void> {
+  await nachweisAngabenFesthalten(gruppe, person, (alt) => ({ ...alt, behalten: heute }));
+}
+
+/** **Alle Angaben einer Person löschen** (N5b, Austragen) und nachlesen – wirft, wenn noch etwas dasteht. */
+export async function nachweisAngabenEntfernen(gruppe: number, person: number): Promise<void> {
+  await nachweisAngabenLoeschen(modulPort, await modulId(WER), gruppe, person, VERWEIGERT_LOESCHEN);
 }
 
 /** Gibt es die Kategorie der Art (und ist sie sichtbar)? Für die Zusammenfassung nach dem Speichern der Art. */

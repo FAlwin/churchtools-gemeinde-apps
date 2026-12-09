@@ -602,3 +602,53 @@
     line-height: 1.4;
   }
 }
+
+// ── Angaben löschen nach § 72a (N5b) ─────────────────────────────────────────────────────────────────────────────
+
+// Die Hinweiszeile in der Karte einer Art: Text links, „Ansehen“ rechts (am Handy darunter).
+.loeschHinweis {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 12px 14px 0;
+
+  span {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+}
+
+// Eine Zeile im Fenster „Angaben löschen?“: Kästchen, Name mit Grund, „Behalten“.
+.vorschlag {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+
+  & + & {
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+
+  input {
+    margin-top: 4px;
+    flex: none;
+  }
+
+  label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--text);
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  small {
+    color: var(--text2);
+    font-size: 13px;
+  }
+}

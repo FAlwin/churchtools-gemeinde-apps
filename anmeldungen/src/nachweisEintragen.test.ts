@@ -124,6 +124,8 @@ describe('eintragMeldung – höchstens eine stille Meldung', () => {
     neu: new Map(),
     verweigert: [],
     ohneEmail: new Map(),
+    zuletzt: new Map(),
+    zuletztFehler: [],
     abbruch: null,
     ...x,
   });
@@ -195,6 +197,8 @@ describe('nachweiseBeimOeffnen – der Lauf drumherum (Admin nachziehen, Stand d
     neu: new Map(),
     verweigert: [],
     ohneEmail: new Map(),
+    zuletzt: new Map(),
+    zuletztFehler: [],
     abbruch: null,
     ...x,
   });

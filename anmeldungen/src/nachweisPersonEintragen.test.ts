@@ -308,6 +308,8 @@ describe('Einsicht gleich festhalten', () => {
       eingesehen: HEUTE,
       ausgestellt: AUSGESTELLT,
       ergebnis: 'ohne',
+      zuletzt: null,
+      behalten: null,
     });
     // Nie in ein Gruppenfeld (M16/E72).
     expect(falsch.schreibend('PATCH')).toEqual([]);

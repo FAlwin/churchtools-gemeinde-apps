@@ -15,6 +15,7 @@ import {
   NACHWEIS_ANGABEN_KUERZEL_PRAEFIX,
   angabenAusWert,
   angabenWert,
+  leereAngaben,
   nachweisAngabenKategorie,
   nachweisAngabenKuerzel,
   type NachweisAngaben,
@@ -216,9 +217,7 @@ export class FalschesNachweisCt {
     const kategorie = this.angabenKategorieAnlegen(gruppeId);
     // Mehrere Aufrufe für dieselbe Person ergänzen sich (wie die drei Felder früher).
     const voll: NachweisAngaben = {
-      eingesehen: null,
-      ausgestellt: null,
-      ergebnis: null,
+      ...leereAngaben(a.person),
       ...this.angabenVon(gruppeId, a.person),
       ...a,
     };

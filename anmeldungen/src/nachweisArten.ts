@@ -63,7 +63,8 @@ import {
   nachweisAngabenKategorieDa,
 } from './nachweisAngaben';
 import { einsichtNachziehen } from './nachweisEinsicht';
-import { nachweisPersonenLesen, type NachweisArtMitPersonen } from './nachweisPersonen';
+import { nachweisArtLesen, type NachweisArtMitPersonen } from './nachweisPersonen';
+import { nachweisWaisenAufraeumen } from './nachweisAustragen';
 
 /** Sichtbarkeit der Nachweis-Gruppen: „eingeschränkt“ wie beim Gruppenwechsel – nicht öffentlich, nicht versteckt. */
 export const NACHWEIS_SICHTBARKEIT = 'restricted';
@@ -204,10 +205,10 @@ async function artenMitPersonen(
 ): Promise<NachweisArtMitPersonen[]> {
   const { arten, teilnehmer } = await artenUndRollen(typId);
   return await Promise.all(
-    arten.map(async (a) => ({
-      ...a,
-      personen: sichtbar(a) ? await nachweisPersonenLesen(a, teilnehmer) : null,
-    })),
+    arten.map(async (a) => {
+      const gelesen = sichtbar(a) ? await nachweisArtLesen(a, teilnehmer) : null;
+      return { ...a, personen: gelesen?.personen ?? null, waisen: gelesen?.waisen ?? [] };
+    }),
   );
 }
 
@@ -257,6 +258,9 @@ export async function nachweiseSeiteLaden(): Promise<NachweiseSeite> {
   for (const a of arten)
     if (a.personen) geaendert += await einsichtNachziehen(a, a.personen, heute);
   if (geaendert > 0) arten = (await artenMitPersonen(typId, meine)).filter(meine);
+  // N5b: Angaben von Personen, die nicht mehr in der Nachweis-Gruppe sind, löschen – nur nach frischem Nachlesen (404).
+  // Ein Fehler stört die Seite nicht, das nächste Öffnen versucht es wieder.
+  for (const a of arten) if (a.waisen?.length) await nachweisWaisenAufraeumen(a.id, a.waisen);
   // N3a: den Stand für die Leitungen schreiben (nur Änderungen) – auch nach „Einsicht festhalten“, denn danach lädt die Seite
   // neu. Ein Fehler stört die Seite nicht; nichts wird dabei gelöscht.
   try {

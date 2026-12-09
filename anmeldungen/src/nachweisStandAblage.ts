@@ -73,6 +73,35 @@ export async function nachweisStandAktualisieren(
 }
 
 /**
+ * **Personen aus dem Stand einer Art nehmen** (N5b, Austragen): den Stand der Art frisch lesen, die Personen weglassen,
+ * schreiben und nachlesen (`nachweisStandSchreiben`, wirft `fehler(502)`, wenn es nicht so dasteht). Stehen sie nicht darin,
+ * geschieht nichts. Ohne sichtbare Ablage (noch nicht eingerichtet, kein Recht) gibt es dort auch keinen Stand von ihnen,
+ * den diese Person ändern könnte – dann nichts; beim Öffnen der Seite schreibt eine Vertrauensperson den Stand ohnehin aus
+ * den gelesenen Mitgliedern neu. Lesefehler werfen.
+ */
+export async function nachweisStandOhne(
+  gruppe: number,
+  personen: readonly number[],
+): Promise<void> {
+  const modul = await modulId(WER);
+  const kategorie = await kategorieSuchen(modulPort, modul, NACHWEIS_STAND_KATEGORIE.kuerzel);
+  if (kategorie === null) return;
+  const r = await nachweisAblageLesen(modulPort, modul, [gruppe]);
+  if (r.art !== 'gelesen') return;
+  const stand = new Map(r.staende.get(gruppe));
+  // Jede Person einzeln löschen (nicht `some` – das hörte nach der ersten auf).
+  const weg = personen.filter((p) => stand.delete(p));
+  if (weg.length === 0) return;
+  await nachweisStandSchreiben(
+    modulPort,
+    modul,
+    kategorie,
+    [{ gruppe, eintraege: stand }],
+    VERWEIGERT,
+  );
+}
+
+/**
  * **Die Namen der Nachweis-Arten aus der Ablage** (E35) – für Leitungen, die die eingeschränkten Gruppen nicht sehen (M11).
  * `null`: nicht lesbar (kein Recht, Ablage fehlt); eine leere Liste heißt, dass noch keine Vertrauensperson und kein Admin
  * die Erweiterung geöffnet hat. Wirft bei vorübergehenden Fehlern.

@@ -4,6 +4,9 @@
  * im Baukasten genau, was gespeichert ist. Die EINE Stelle, die dieses Format kennt: Zerlegen für die Anzeige,
  * Einsetzen, Ändern, Entfernen und die Prüfung der Adresse.
  *
+ * Eine nackte Adresse `https://…` im Text wird in der Anzeige (`hinweisTeile`) ebenfalls zum Link (E82); „ändern“ und
+ * „entfernen“ im Baukasten kennen weiter nur `[..](..)` (`hinweisLinks`).
+ *
  * Sicherheit: Als Link gilt nur, was mit `https://` beginnt und sich als Adresse lesen lässt. Alles andere bleibt
  * Text – `javascript:` oder `http:` werden nie zu einem Link. Angezeigt wird über React, also ohne eigenes HTML.
  */
@@ -47,11 +50,42 @@ export function hinweisLinks(text: string): HinweisLink[] {
     .map((m) => ({ von: m.index, bis: m.index + m[0].length, text: m[1], adresse: m[2] }));
 }
 
-/** **Der Text in Stücken** – für die Anzeige im Formular. */
+/** Eine nackte Adresse im Text: `https://…` bis zum nächsten Leerraum (Satzzeichen am Ende schneidet `nackteAdressen`). */
+const NACKT = /https:\/\/\S+/g;
+
+/**
+ * **Nackte Adressen im Text** (E82): `https://…` ohne `[Text](…)` drumherum. Satzzeichen am Ende (`.,;:!?`) gehören nicht
+ * zur Adresse, eine schließende `)` nur, wenn die Adresse selbst eine `(` enthält (sonst ist sie die Klammer des Satzes).
+ * Was in `belegt` liegt (die `[..](..)`-Links), zählt nicht noch einmal. Taugt die Adresse nicht (`adresseGueltig`),
+ * bleibt sie Text.
+ */
+function nackteAdressen(text: string, belegt: readonly HinweisLink[]): HinweisLink[] {
+  const treffer: HinweisLink[] = [];
+  for (const m of text.matchAll(NACKT)) {
+    let adresse = m[0];
+    for (;;) {
+      const letzte = adresse.at(-1) ?? '';
+      const offeneKlammer = letzte === ')' && !adresse.slice(0, -1).includes('(');
+      if (!'.,;:!?'.includes(letzte) && !offeneKlammer) break;
+      adresse = adresse.slice(0, -1);
+    }
+    const von = m.index;
+    const bis = von + adresse.length;
+    if (belegt.some((l) => von < l.bis && bis > l.von)) continue;
+    // Eine Adresse mit `)` lehnt `adresseGueltig` ab (sie ginge im Format `[..](..)` kaputt) – sie bleibt Text.
+    if (!adresseGueltig(adresse)) continue;
+    treffer.push({ von, bis, text: adresse, adresse });
+  }
+  return treffer;
+}
+
+/** **Der Text in Stücken** – für die Anzeige im Formular. Auch eine nackte `https://…`-Adresse ist ein Link (E82). */
 export function hinweisTeile(text: string): HinweisTeil[] {
+  const geklammert = hinweisLinks(text);
+  const alle = [...geklammert, ...nackteAdressen(text, geklammert)].sort((a, b) => a.von - b.von);
   const teile: HinweisTeil[] = [];
   let pos = 0;
-  for (const l of hinweisLinks(text)) {
+  for (const l of alle) {
     if (l.von > pos) teile.push({ art: 'text', text: text.slice(pos, l.von) });
     teile.push({ art: 'link', text: l.text, adresse: l.adresse });
     pos = l.bis;

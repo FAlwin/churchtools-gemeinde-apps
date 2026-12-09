@@ -47,6 +47,9 @@ const TOM: NachweisPerson = {
   ergebnis: 'ohne',
   aufgabe: null,
   profil: null,
+  eingetragenAm: null,
+  zuletzt: null,
+  behalten: null,
 };
 const FZ: NachweisArtMitPersonen = {
   id: 61,

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { Icon } from '@ui/icons/icons';
 import { personLink } from '@ui/ct/links';
 import { tagPunkt } from '@shared/ct/datum';
@@ -16,6 +17,8 @@ import {
   type EinsichtWerte,
 } from '@shared/anmeldung/nachweisStand';
 import type { NachweisEinstellungen } from '@shared/anmeldung/nachweise';
+import { austragenRueckfrage } from '@shared/anmeldung/nachweisLoeschen';
+import { personenAustragen } from './nachweisAustragen';
 import { EinsichtTeilweise, einsichtFesthalten } from './nachweisEinsicht';
 import type { NachweisArt } from './nachweisArten';
 import type { PersonMitStand } from './nachweisPersonen';
@@ -28,6 +31,9 @@ import n from './Nachweise.module.scss';
  * blauer Kasten, der vorher sagt, was in ChurchTools geschieht (aus `einsichtPlan`, derselben Regel wie beim Schreiben).
  * Fehler stehen im Fenster, das Fenster bleibt offen. Nach einem Teilerfolg (Angaben gespeichert, Aufgabe noch offen)
  * lädt die Seite beim Schließen neu (`onClose(true)`).
+ *
+ * Unten links (N5b, Entwurf `n5b-loeschen-v1` Ansicht 4): „Austragen …“ – für jede Person, nicht nur Vorschläge. Dieselbe
+ * Rückfrage wie im Fenster „Angaben löschen?“, dann `personenAustragen` mit dieser einen Person.
  */
 export function EinsichtFenster({
   art,
@@ -36,7 +42,7 @@ export function EinsichtFenster({
   onClose,
   onFertig,
 }: {
-  art: Pick<NachweisArt, 'id' | 'name' | 'einstellungen'>;
+  art: Pick<NachweisArt, 'id' | 'name' | 'gruppenName' | 'einstellungen'>;
   person: PersonMitStand;
   heute: string;
   /** `geaendert`: Es wurde schon etwas gespeichert – die Seite soll neu lesen. */
@@ -48,6 +54,7 @@ export function EinsichtFenster({
   const [arbeitet, setArbeitet] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [teilweise, setTeilweise] = useState(false);
+  const [rueckfrage, setRueckfrage] = useState(false);
   if (!einst) return null;
 
   const pruef = einsichtFehler(w, einst.ab, heute);
@@ -91,12 +98,30 @@ export function EinsichtFenster({
     }
   };
 
+  const austragen = async () => {
+    setArbeitet(true);
+    setFehler(null);
+    const r = await personenAustragen(art.id, [person]);
+    setArbeitet(false);
+    setRueckfrage(false);
+    if (r.allesGut) return onFertig(r.text);
+    // Nicht (ganz) gelungen: Meldung im Fenster; ist sie aus der Gruppe, lädt die Seite beim Schließen neu.
+    if (r.ausgang.get(person.personId)?.art === 'ohneLoeschen') setTeilweise(true);
+    setFehler(r.text);
+  };
+
   return (
+    <>
     <Sheet
       title="Einsicht festhalten"
       onClose={() => onClose(teilweise)}
       beschaeftigt={arbeitet}
       mittel
+      links={
+        <FensterKnopf art="link" disabled={arbeitet} onClick={() => setRueckfrage(true)}>
+          Austragen …
+        </FensterKnopf>
+      }
       knoepfe={
         <FensterKnopf disabled={arbeitet || !!pruef} onClick={() => void festhalten()}>
           {arbeitet ? 'Wird festgehalten …' : 'Festhalten'}
@@ -148,6 +173,18 @@ export function EinsichtFenster({
         folge={folge}
       />
     </Sheet>
+    {rueckfrage && (
+      <ConfirmDialog
+        title={`${person.name} austragen?`}
+        message={austragenRueckfrage(true, art.gruppenName)}
+        confirmLabel={arbeitet ? 'Wird ausgetragen …' : 'Austragen'}
+        cancelLabel="Zurück"
+        beschaeftigt={arbeitet}
+        onConfirm={() => void austragen()}
+        onCancel={() => setRueckfrage(false)}
+      />
+    )}
+    </>
   );
 }
 

@@ -2,7 +2,7 @@
  * **Einsicht festhalten** (N2b; Entwurf `n2-stand-v1`, Ansicht 3) – in ChurchTools, in fester Reihenfolge:
  *
  * 1. die drei Angaben in den Datenspeicher schreiben **und nachlesen** (`nachweisAngabenFesthalten`, N5a – nicht mehr in
- *    Gruppenfelder, M16/E72). Scheitert das: nichts weiter.
+ *    Gruppenfelder, M16/E72; nur diese drei – „zuletzt dabei“ und „behalten“ aus N5b bleiben stehen). Scheitert das: nichts weiter.
  * 2. ist die offene Aufgabe durch die Einsicht erledigt (`aufgabeErledigtDurch`): `POST /followups/{id}/complete` und
  *    **nachlesen** (`doneDate` gesetzt, sonst `NichtUebernommen` – ein 200 beweist nichts). Scheitert das, sind die Angaben
  *    schon gespeichert: `EinsichtTeilweise` sagt es; noch einmal „Festhalten“ ist gefahrlos (gleiche Angaben, die Aufgabe
@@ -109,12 +109,13 @@ export async function einsichtFesthalten(
   });
 
   // ── 1. Angaben in den Datenspeicher schreiben und nachlesen (wirft, wenn sie nicht genau so dastehen) ──
-  await nachweisAngabenFesthalten(e.art.id, {
-    person: e.person.personId,
+  // Nur die drei Angaben ändern – „zuletzt dabei“ und „behalten“ (N5b) bleiben, wie sie gelesen wurden.
+  await nachweisAngabenFesthalten(e.art.id, e.person.personId, (alt) => ({
+    ...alt,
     eingesehen: e.eingesehenAm,
     ausgestellt: e.ausgestelltAm || null,
     ergebnis: e.ergebnis,
-  });
+  }));
 
   // ── 2. Aufgabe erledigen (nur wenn sie noch offen ist) ──
   const aufgabe = e.person.aufgabe;

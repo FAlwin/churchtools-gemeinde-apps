@@ -27,6 +27,8 @@ import {
   type PersonAngaben,
   type PersonStand,
 } from '@shared/anmeldung/nachweisStand';
+import { loeschVorschlag, type LoeschGrund } from '@shared/anmeldung/nachweisLoeschen';
+import type { NachweisZuletzt } from '@shared/anmeldung/nachweisAngaben';
 import { personName } from './einrichten';
 import { nachweisAngabenDerArt } from './nachweisAngaben';
 import type { NachweisArt } from './nachweisArten';
@@ -48,14 +50,27 @@ export interface NachweisPerson extends PersonAngaben {
   personId: number;
   name: string;
   aufgabe: OffeneAufgabe | null;
+  /** N5b: Beginn der Mitgliedschaft in der Nachweis-Gruppe (`YYYY-MM-DD`) – `null`, wenn ChurchTools keinen nennt. */
+  eingetragenAm: string | null;
+  /** N5b: „zuletzt dabei“ und „behalten“ aus den Angaben. */
+  zuletzt: NachweisZuletzt | null;
+  behalten: string | null;
 }
 
-/** Eine Person mit ihrem Stand für einen Tag. */
-export interface PersonMitStand extends NachweisPerson, PersonStand {}
+/** Eine Person mit ihrem Stand für einen Tag – und (N5b) dem Vorschlag, ihre Angaben zu löschen (`null`: keiner). */
+export interface PersonMitStand extends NachweisPerson, PersonStand {
+  vorschlag: LoeschGrund | null;
+}
 
 /** Eine Nachweis-Art samt ihren Personen. `personen: null` = für dich nicht sichtbar (403 oder nicht deine Art). */
 export interface NachweisArtMitPersonen extends NachweisArt {
   personen: NachweisPerson[] | null;
+  /**
+   * N5b: Personen mit Angaben, die in der gelesenen Mitgliederliste fehlen (jede Rolle, jeder Status) – **nur Kandidaten**:
+   * Gelöscht wird erst, wenn ein frisches Nachlesen der einzelnen Mitgliedschaft „nicht in der Gruppe“ (404) sagt
+   * (`nachweisWaisenAufraeumen`). Leer, wenn die Liste leer war (leer ist kein „niemand“, M11).
+   */
+  waisen?: number[];
 }
 
 interface MitgliedRoh {
@@ -132,6 +147,14 @@ export async function nachweisPersonenLesen(
   art: Pick<NachweisArt, 'id' | 'einstellungen'>,
   teilnehmerRolle: number | null,
 ): Promise<NachweisPerson[] | null> {
+  return (await nachweisArtLesen(art, teilnehmerRolle))?.personen ?? null;
+}
+
+/** **Die Personen einer Art und (N5b) die Kandidaten für verwaiste Angaben** (`waisen`, siehe `NachweisArtMitPersonen`). */
+export async function nachweisArtLesen(
+  art: Pick<NachweisArt, 'id' | 'einstellungen'>,
+  teilnehmerRolle: number | null,
+): Promise<{ personen: NachweisPerson[]; waisen: number[] } | null> {
   const [mitglieder, angaben, aufgaben] = await Promise.all([
     oder403(ctAlleSeiten<MitgliedRoh>(`/groups/${art.id}/members`, 200)),
     // `null`: Kategorie nicht zu sehen oder kein Recht – nie „keine Angaben“ (`nachweisAngabenDerArt`).
@@ -140,6 +163,9 @@ export async function nachweisPersonenLesen(
     oder403(aufgabenLesen(art.id)),
   ]);
   if (mitglieder === null || angaben === null || aufgaben === null) return null;
+  // N5b: Angaben ohne Mitgliedschaft (jede Rolle, jeder Status). Eine leere Liste ist kein „niemand“ – dann keine Kandidaten.
+  const alle = new Set(mitglieder.map((m) => m.personId));
+  const waisen = mitglieder.length > 0 ? [...angaben.keys()].filter((p) => !alle.has(p)) : [];
 
   const dabei = mitglieder.filter(
     (m): m is MitgliedRoh & { personId: number } =>
@@ -168,12 +194,15 @@ export async function nachweisPersonenLesen(
       );
   }
 
-  return dabei.map((m) => ({
+  const personen = dabei.map((m) => ({
     personId: m.personId,
     name: personName(m),
     eingesehenAm: angaben.get(m.personId)?.eingesehen ?? null,
     ausgestelltAm: angaben.get(m.personId)?.ausgestellt ?? null,
     ergebnis: angaben.get(m.personId)?.ergebnis ?? null,
+    eingetragenAm: tagAus(m.memberStartDate),
+    zuletzt: angaben.get(m.personId)?.zuletzt ?? null,
+    behalten: angaben.get(m.personId)?.behalten ?? null,
     aufgabe: offen.has(m.personId)
       ? // „Angefordert am“: der Tag der Aufgabe, sonst der Beginn der Mitgliedschaft.
         {
@@ -186,15 +215,23 @@ export async function nachweisPersonenLesen(
       ? (profile.get(m.personId) ?? { geburtstag: null, strasse: null, plz: null, ort: null })
       : null,
   }));
+  return { personen, waisen };
 }
 
-/** Die Personen einer Art mit ihrem Stand für `heute`, sortiert (rot, blau, angefordert, gültig; dann nach Name). `null`: nicht sichtbar. */
+/**
+ * Die Personen einer Art mit ihrem Stand für `heute`, sortiert (rot, blau, angefordert, gültig; dann nach Name), dazu der
+ * Vorschlag „Angaben löschen“ (N5b, `loeschVorschlag`). `null`: nicht sichtbar – dann gibt es auch keine Vorschläge.
+ */
 export function personenMitStand(
   art: Pick<NachweisArtMitPersonen, 'einstellungen' | 'personen'>,
   heute: string,
 ): PersonMitStand[] | null {
   if (art.personen === null) return null;
   return nachStand(
-    art.personen.map((p) => ({ ...p, ...personStand(p, art.einstellungen, heute) })),
+    art.personen.map((p) => ({
+      ...p,
+      ...personStand(p, art.einstellungen, heute),
+      vorschlag: loeschVorschlag(p, heute),
+    })),
   );
 }

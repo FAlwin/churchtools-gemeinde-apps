@@ -16,7 +16,11 @@ import {
   plusJahre,
   standFuerLeitung,
 } from '@shared/anmeldung/nachweisStand';
-import { angabenWert, nachweisAngabenKuerzel } from '@shared/anmeldung/nachweisAngaben';
+import {
+  angabenWert,
+  leereAngaben,
+  nachweisAngabenKuerzel,
+} from '@shared/anmeldung/nachweisAngaben';
 import { standAusWert } from '@shared/anmeldung/nachweisStandAblage';
 import { EinsichtTeilweise, einsichtFesthalten, einsichtNachziehen } from './nachweisEinsicht';
 import { nachweisPersonenLesen, type NachweisPerson } from './nachweisPersonen';
@@ -156,6 +160,8 @@ describe('Einsicht festhalten: Reihenfolge Angaben → erledigen → verschieben
       eingesehen: HEUTE,
       ausgestellt: AUSGESTELLT,
       ergebnis: 'ohne',
+      zuletzt: null,
+      behalten: null,
     });
     expect(erg).toMatchObject({
       neu: true,
@@ -179,7 +185,7 @@ describe('Einsicht festhalten: Reihenfolge Angaben → erledigen → verschieben
         (k) => k.shorty === nachweisAngabenKuerzel(g.id),
       )!.id,
       value: angabenWert({
-        person: 10,
+        ...leereAngaben(10),
         eingesehen: HEUTE,
         ausgestellt: AUSGESTELLT,
         ergebnis: 'eintrag',
@@ -240,7 +246,7 @@ describe('Einsicht festhalten: Reihenfolge Angaben → erledigen → verschieben
           id: 9999,
           dataCategoryId: k,
           value: angabenWert({
-            person: 10,
+            ...leereAngaben(10),
             eingesehen: HEUTE,
             ausgestellt: AUSGESTELLT,
             ergebnis: 'eintrag',
@@ -260,7 +266,7 @@ describe('Einsicht festhalten: Reihenfolge Angaben → erledigen → verschieben
     const wert = (id: number, p: number, e: string | null) => ({
       id,
       dataCategoryId: k,
-      value: angabenWert({ person: p, eingesehen: e, ausgestellt: null, ergebnis: null }),
+      value: angabenWert({ ...leereAngaben(p), eingesehen: e }),
     });
     falsch.basis.werte.push(
       wert(5, 10, '2020-01-01'),

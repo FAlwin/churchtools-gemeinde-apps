@@ -28,6 +28,8 @@ const A: NachweisAngaben = {
   eingesehen: '2026-11-03',
   ausgestellt: '2026-10-20',
   ergebnis: 'ohne',
+  zuletzt: null,
+  behalten: null,
 };
 
 let ct: FalschesCt;
@@ -43,7 +45,7 @@ const wert = (id: number, a: NachweisAngaben) => ({
   value: angabenWert(a),
 });
 const schreiben = (a: NachweisAngaben) =>
-  nachweisAngabenSchreiben(ct.modulPort, MODUL, GRUPPE, a, V);
+  nachweisAngabenSchreiben(ct.modulPort, MODUL, GRUPPE, a.person, () => a, V);
 
 describe('Kategorie und Wert', () => {
   it('Kürzel je Art, Name mit der Art, Beschreibung bittet, nicht zu löschen', () => {
@@ -54,13 +56,15 @@ describe('Kategorie und Wert', () => {
     expect(k.kuerzel.length).toBeLessThanOrEqual(50);
   });
 
-  it('der Wert hat genau die vereinbarte Form', () => {
+  it('der Wert hat genau die vereinbarte Form (seit N5b mit „zuletzt“ und „behalten“, Fassung bleibt 1)', () => {
     expect(JSON.parse(angabenWert(A))).toEqual({
       v: 1,
       person: 10,
       eingesehen: '2026-11-03',
       ausgestellt: '2026-10-20',
       ergebnis: 'ohne',
+      zuletzt: null,
+      behalten: null,
     });
     expect(Object.keys(JSON.parse(angabenWert(A)) as object)).toEqual([
       'v',
@@ -68,6 +72,8 @@ describe('Kategorie und Wert', () => {
       'eingesehen',
       'ausgestellt',
       'ergebnis',
+      'zuletzt',
+      'behalten',
     ]);
   });
 
@@ -77,6 +83,8 @@ describe('Kategorie und Wert', () => {
       eingesehen: null,
       ausgestellt: null,
       ergebnis: null,
+      zuletzt: null,
+      behalten: null,
     };
     for (const a of [A, leer, { ...A, ergebnis: 'eintrag' as const }])
       expect(angabenAusWert(wert(1, a))).toEqual(a);
@@ -96,7 +104,14 @@ describe('Kategorie und Wert', () => {
           JSON.stringify({ v: 1, person: 5, eingesehen: 'gestern', ausgestellt: 7, ergebnis: 'x' }),
         ),
       ),
-    ).toEqual({ person: 5, eingesehen: null, ausgestellt: null, ergebnis: null });
+    ).toEqual({
+      person: 5,
+      eingesehen: null,
+      ausgestellt: null,
+      ergebnis: null,
+      zuletzt: null,
+      behalten: null,
+    });
   });
 });
 
@@ -188,7 +203,7 @@ describe('nachweisAngabenSchreiben', () => {
     ct.ignoriere = ['/customdatavalues'];
     ct.werte = [wert(5, { ...A, ergebnis: 'eintrag' })];
     await expect(
-      nachweisAngabenSchreiben(echt, MODUL, GRUPPE, { ...A, ergebnis: 'ohne' }, V),
+      nachweisAngabenSchreiben(echt, MODUL, GRUPPE, A.person, () => ({ ...A, ergebnis: 'ohne' }), V),
     ).rejects.toMatchObject({ status: 502 });
   });
 

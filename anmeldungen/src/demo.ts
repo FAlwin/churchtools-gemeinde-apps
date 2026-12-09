@@ -3,7 +3,7 @@
  * nach – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
  * zu sehen und zu bedienen ist. Seit A3 merkt sich die Demo auch, was geschrieben wird (Anlegen,
  * Einrichten, Termine), bis die Seite neu geladen wird. `?demo=leer` zeigt „keine Gruppen",
- * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise` zeigt sie. Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Wird nie mitgebaut (siehe `main.tsx`).
+ * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise` zeigt sie. Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Wird nie mitgebaut (siehe `main.tsx`).
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
@@ -18,6 +18,7 @@ import {
 } from '@shared/anmeldung/nachweise';
 import {
   angabenWert,
+  leereAngaben,
   nachweisAngabenKuerzel,
   type NachweisAngaben,
 } from '@shared/anmeldung/nachweisAngaben';
@@ -805,14 +806,23 @@ export function demoStarten(fall: string): void {
   >();
   // N2a: Teilnehmer; ihre Angaben (Eingesehen am, Ausgestellt am, Ergebnis) stehen seit N5a im Datenspeicher
   // (`NACHWEIS_ANGABEN_DEMO`, unten).
+  // N5b: „eingetragen am“ (Beginn der Mitgliedschaft) – Ben Alt (913) und Mia Muster (914) sind schon lange dabei
+  // und erscheinen als Vorschlag „Angaben löschen“ (Ben mit „zuletzt dabei“, Mia seit dem Eintragen ohne Veranstaltung).
+  const NACHWEIS_SEIT: Record<number, number> = { 913: -800, 914: -395 };
   const teilnehmer = (personId: number) => ({
     personId,
     groupTypeRoleId: TEILNEHMER_ROLLE,
     groupMemberStatus: 'active',
+    memberStartDate: `${isoTag(NACHWEIS_SEIT[personId] ?? -60)}T00:00:00Z`,
   });
   const nachweisMitglieder = new Map<
     number,
-    { personId: number; groupTypeRoleId: number; groupMemberStatus: string }[]
+    {
+      personId: number;
+      groupTypeRoleId: number;
+      groupMemberStatus: string;
+      memberStartDate?: string;
+    }[]
   >([
     [
       61,
@@ -1564,7 +1574,11 @@ export function demoStarten(fall: string): void {
 }
 
 /** Die Angaben der Demo-Teilnehmer (Gruppe 61 Führungszeugnis, 62 JuLeiCa) – Soll-Werte wie vor N5a. */
-const NACHWEIS_ANGABEN_DEMO: { gruppe: number; angaben: NachweisAngaben }[] = [
+const NACHWEIS_ANGABEN_DEMO: {
+  gruppe: number;
+  angaben: Omit<NachweisAngaben, 'zuletzt' | 'behalten'> &
+    Partial<Pick<NachweisAngaben, 'zuletzt' | 'behalten'>>;
+}[] = [
   {
     gruppe: 61,
     angaben: {
@@ -1581,6 +1595,8 @@ const NACHWEIS_ANGABEN_DEMO: { gruppe: number; angaben: NachweisAngaben }[] = [
       eingesehen: isoTag(-42, -3),
       ausgestellt: isoTag(-49, -3),
       ergebnis: 'ohne',
+      // N5b: zuletzt dabei vor gut 13 Monaten – Vorschlag „Angaben löschen“.
+      zuletzt: { tag: isoTag(-400), veranstaltung: 'Kinderfreizeit' },
     },
   },
   {
@@ -1659,7 +1675,7 @@ const DATEN: {
     ...NACHWEIS_ANGABEN_DEMO.map((x, i) => ({
       id: 200 + i,
       dataCategoryId: x.gruppe === 61 ? 52 : 53,
-      value: angabenWert(x.angaben),
+      value: angabenWert({ ...leereAngaben(x.angaben.person), ...x.angaben }),
     })),
   ],
 };

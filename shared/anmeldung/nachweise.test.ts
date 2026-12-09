@@ -33,10 +33,11 @@ const E: NachweisEinstellungen = {
 const ART = { name: 'Führungszeugnis', ...E };
 
 describe('Rechte der Leiter-Rolle', () => {
-  it('genau sechs: Infos, Mitglieder, Felder sehen und bearbeiten, Follow-ups, Mitglieder hinzufügen (E19)', () => {
+  it('genau sieben: Infos, Mitglieder, Felder sehen und bearbeiten, Follow-ups, Mitglieder hinzufügen (E19) und entfernen (N5b)', () => {
     expect(NACHWEIS_LEITER_RECHTE.map((r) => r.authId).sort()).toEqual(
-      [10101, 10102, 10107, 10110, 10126, 10133].sort(),
+      [10101, 10102, 10107, 10110, 10118, 10126, 10133].sort(),
     );
+    expect(NACHWEIS_LEITER_RECHTE.find((r) => r.authId === 10118)?.dataId).toBeNull();
   });
 
   it('die Stufe der Felder-Rechte bleibt die Stufe Nachweis – eine Quelle (alte Gruppenfelder, N5a)', () => {

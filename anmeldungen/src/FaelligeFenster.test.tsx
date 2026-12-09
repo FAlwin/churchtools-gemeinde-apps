@@ -40,9 +40,12 @@ const P = (id: number, name: string, tage: number | null, p: Partial<NachweisPer
     ergebnis: tage === null ? null : 'ohne',
     aufgabe: offeneAufgabe(plusTage(HEUTE, -3), 'Erneut einsehen', null, id * 10),
     profil: null,
+    eingetragenAm: null,
+    zuletzt: null,
+    behalten: null,
     ...p,
   };
-  return { ...person, ...personStand(person, E, HEUTE) };
+  return { ...person, ...personStand(person, E, HEUTE), vorschlag: null };
 };
 const MIA = P(1, 'Mia Muster', 30);
 const BEN = {

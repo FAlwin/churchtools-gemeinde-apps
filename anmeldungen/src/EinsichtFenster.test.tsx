@@ -29,7 +29,12 @@ const schreiben = vi.mocked(Einsicht.einsichtFesthalten);
 
 const HEUTE = heuteImKalender();
 const E: NachweisEinstellungen = { gueltigJahre: 3, ab: 'ausstellung', betreff: 'B', text: 'T' };
-const ART = { id: 61, name: 'Führungszeugnis', einstellungen: E };
+const ART = {
+  id: 61,
+  name: 'Führungszeugnis',
+  gruppenName: 'Nachweis: Führungszeugnis',
+  einstellungen: E,
+};
 const AUSGESTELLT = plusTage(HEUTE, -8);
 const BIS = plusJahre(AUSGESTELLT, 3);
 
@@ -42,9 +47,12 @@ const mitStand = (p: Partial<NachweisPerson>, e = E): PersonMitStand => {
     ergebnis: null,
     aufgabe: null,
     profil: null,
+    eingetragenAm: null,
+    zuletzt: null,
+    behalten: null,
     ...p,
   };
-  return { ...person, ...personStand(person, e, HEUTE) };
+  return { ...person, ...personStand(person, e, HEUTE), vorschlag: null };
 };
 const PAULA = mitStand({ aufgabe: offeneAufgabe(plusTage(HEUTE, -3)) });
 /** Mia: eingesehen vor Jahren, Gültig bis in 30 Tagen, „Erneut einsehen“ offen. */

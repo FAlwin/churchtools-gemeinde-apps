@@ -290,11 +290,11 @@ describe('nachweiseEintragen – Vertrauensperson', () => {
     expect(ct.ct.aufrufe.length).toBe(vorher);
   });
 
-  it('„Nur wenn …“: übersprungen – nicht einmal die Mitglieder der Veranstaltung werden gelesen', async () => {
+  it('„Nur wenn …“: nicht eingetragen – gelesen werden die Mitglieder nur noch für „zuletzt dabei“ (N5b), die Felder nicht', async () => {
     ct.veranstaltungen.set(V1, { e: mit(nurFotoJa(FZ)), roh: anmeldungenRoh() });
     const r = await lauf();
     expect(eingetragen()).toEqual([]);
-    expect(ct.gelesen).not.toContain(`/groups/${V1}/members`);
+    expect(ct.gelesen).not.toContain(`/groups/${V1}/memberfields`);
     expect(r.abbruch).toBeNull();
     expect(ct.angaben().get(FZ)?.name).toBe('Führungszeugnis');
   });

@@ -6,7 +6,14 @@
  * der Erweiterung gibt es keinen Verlauf; ein gelöschter Wert ist weg.
  *
  * - **Kategorie** je Nachweis-Art: `nachweis-angaben-<Gruppe>` (`nachweisAngabenKategorie`).
- * - **Ein Wert je Person:** `{"v":1,"person":<Nr>,"eingesehen":"JJJJ-MM-TT"|null,"ausgestellt":…|null,"ergebnis":"ohne"|"eintrag"|null}`.
+ * - **Ein Wert je Person:** `{"v":1,"person":<Nr>,"eingesehen":"JJJJ-MM-TT"|null,"ausgestellt":…|null,"ergebnis":"ohne"|"eintrag"|null,
+ *   "zuletzt":{"tag":"JJJJ-MM-TT","veranstaltung":"…"}|null,"behalten":"JJJJ-MM-TT"|null}`. Seit N5b (§ 72a-Löschen) stehen
+ *   dort auch **„zuletzt dabei“** (Ende der letzten Veranstaltung mit dieser Art, an der die Person teilnahm – der Merkzettel
+ *   vergisst beendete Veranstaltungen) und **„behalten“** (Tag des letzten „Behalten“). Die Fassung bleibt 1: Die beiden
+ *   Felder sind dazugekommen, ein Wert ohne sie liest sich als `null` (Werte von N5a bleiben gültig).
+ * - **Jeder Schreiber ändert nur, was ihm gehört** (`nachweisAngabenAendern`: lesen – ändern – schreiben – nachlesen): Einsicht
+ *   festhalten ändert die drei Angaben, das Eintragen beim Öffnen nur „zuletzt“, „Behalten“ nur „behalten“. Wer den Wert
+ *   neu baut, statt den gelesenen zu ändern, löschte still die Felder der anderen.
  *   Lesen ist nachsichtig (`angabenAusWert`: ein Wert, der nicht passt, zählt nicht – nie eine Ausnahme), bei doppelten Werten
  *   derselben Person gilt der mit der **höchsten Nummer** (ChurchTools nennt am Wert kein Änderungsdatum; geschrieben wird
  *   immer in diesen, `angabenJePerson`), beim nächsten Schreiben fallen die übrigen weg.
@@ -51,6 +58,13 @@ const ISO_TAG = /^\d{4}-\d{2}-\d{2}$/;
 /** Die drei Angaben, wie sie auf der Seite heißen (Nachfolger der Namen der Gruppenfelder `NACHWEIS_FELDER`). */
 export const NACHWEIS_ANGABEN_NAMEN = ['Eingesehen am', 'Ausgestellt am', 'Ergebnis'] as const;
 
+/** „Zuletzt dabei“ (N5b): Ende der letzten Veranstaltung mit dieser Art, an der die Person teilnahm, und ihr Name. */
+export interface NachweisZuletzt {
+  /** `YYYY-MM-DD` – der letzte Tag der Veranstaltung. */
+  tag: string;
+  veranstaltung: string;
+}
+
 /** Die Angaben EINER Person zu EINER Nachweis-Art. */
 export interface NachweisAngaben {
   person: number;
@@ -58,7 +72,21 @@ export interface NachweisAngaben {
   eingesehen: string | null;
   ausgestellt: string | null;
   ergebnis: NachweisErgebnisWert;
+  /** N5b: zuletzt dabei – `null`, solange nichts bekannt ist. */
+  zuletzt: NachweisZuletzt | null;
+  /** N5b: Tag des letzten „Behalten“ (`YYYY-MM-DD`) oder `null`. */
+  behalten: string | null;
 }
+
+/** Leere Angaben einer Person – der Ausgangspunkt, wenn noch kein Wert da ist. */
+export const leereAngaben = (person: number): NachweisAngaben => ({
+  person,
+  eingesehen: null,
+  ausgestellt: null,
+  ergebnis: null,
+  zuletzt: null,
+  behalten: null,
+});
 
 /** Das Kürzel der Kategorie einer Art beginnt so; dahinter die Nummer der Nachweis-Gruppe. */
 export const NACHWEIS_ANGABEN_KUERZEL_PRAEFIX = 'nachweis-angaben-';
@@ -84,15 +112,27 @@ export function angabenWert(a: NachweisAngaben): string {
     eingesehen: a.eingesehen,
     ausgestellt: a.ausgestellt,
     ergebnis: a.ergebnis,
+    zuletzt: a.zuletzt ? { tag: a.zuletzt.tag, veranstaltung: a.zuletzt.veranstaltung } : null,
+    behalten: a.behalten,
   });
 }
 
 const tagOderNull = (x: unknown): string | null =>
   typeof x === 'string' && ISO_TAG.test(x) ? x : null;
 
+/** „Zuletzt dabei“ aus dem Wert – `null`, wenn es fehlt (Wert von N5a) oder nicht passt. */
+function zuletztAus(x: unknown): NachweisZuletzt | null {
+  if (!x || typeof x !== 'object') return null;
+  const z = x as { tag?: unknown; veranstaltung?: unknown };
+  const tag = tagOderNull(z.tag);
+  return tag && typeof z.veranstaltung === 'string'
+    ? { tag, veranstaltung: z.veranstaltung }
+    : null;
+}
+
 /**
  * Ein Wert als Angaben – `null`, wenn er nicht von uns ist (kein JSON, keine Fassung 1, keine Person). Einzelne Angaben, die
- * nicht passen (kein Datum, unbekanntes Ergebnis), zählen als „nicht angegeben“: Der Wert bleibt der Person zugeordnet, damit
+ * nicht passen oder fehlen (kein Datum, unbekanntes Ergebnis, „zuletzt“/„behalten“ aus der Zeit vor N5b), zählen als „nicht angegeben“: Der Wert bleibt der Person zugeordnet, damit
  * ihn das nächste Schreiben überschreibt, statt einen zweiten daneben zu legen.
  */
 export function angabenAusWert(w: Wert): NachweisAngaben | null {
@@ -106,6 +146,8 @@ export function angabenAusWert(w: Wert): NachweisAngaben | null {
       eingesehen: tagOderNull(roh.eingesehen),
       ausgestellt: tagOderNull(roh.ausgestellt),
       ergebnis: roh.ergebnis === 'ohne' || roh.ergebnis === 'eintrag' ? roh.ergebnis : null,
+      zuletzt: zuletztAus(roh.zuletzt),
+      behalten: tagOderNull(roh.behalten),
     };
   } catch {
     return null;
@@ -117,7 +159,10 @@ export const gleicheAngaben = (a: NachweisAngaben, b: NachweisAngaben): boolean 
   a.person === b.person &&
   a.eingesehen === b.eingesehen &&
   a.ausgestellt === b.ausgestellt &&
-  a.ergebnis === b.ergebnis;
+  a.ergebnis === b.ergebnis &&
+  a.zuletzt?.tag === b.zuletzt?.tag &&
+  a.zuletzt?.veranstaltung === b.zuletzt?.veranstaltung &&
+  a.behalten === b.behalten;
 
 /**
  * **Die Angaben je Person aus den Werten einer Kategorie** – die eine Regel für Lesen und Schreiben: Werte, die nicht von uns
@@ -170,40 +215,92 @@ export async function nachweisAngabenLesen(
 
 // ── Schreiben ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Wie die Angaben einer Person geändert werden: aus den gelesenen (oder leeren) die neuen. Muss die Person behalten. */
+export type AngabenAenderung = (alt: NachweisAngaben) => NachweisAngaben;
+
+const ohneAblage = (p: ModulPort) =>
+  p.fehler(
+    409,
+    'Die Ablage für die Angaben dieser Nachweis-Art ist noch nicht eingerichtet (oder für dich nicht sichtbar). Bitte eine Person mit „Berechtigungen verwalten“ die Seite „Nachweise“ öffnen lassen.',
+  );
+
 /**
- * **Die Angaben einer Person festhalten** – lesen, anlegen oder ändern, **danach nachlesen**: Steht dort nicht genau das, was
- * geschrieben wurde, wirft sie `fehler(502)` und der Aufrufer macht nicht weiter. Erst danach fallen doppelte Werte derselben
- * Person weg (`wertLoeschen`; „schon weg“ ist kein Fehler). Fehlt die Kategorie, ist die Ablage nicht eingerichtet (das macht
- * ein Admin beim Speichern der Art bzw. beim Öffnen der Seite) – `fehler(409)`.
+ * **Die Angaben von Personen ändern** – die eine Stelle für jeden Schreiber (Einsicht, „zuletzt dabei“, „Behalten“): einmal
+ * lesen, je Person `aendern(gelesen oder leer)`, nur geänderte Werte schreiben (`warte` dazwischen, 429-Lehre), **danach
+ * einmal nachlesen**: Steht dort nicht genau das, was geschrieben wurde, wirft sie `fehler(502)`. Erst danach fallen doppelte
+ * Werte derselben Personen weg (`wertLoeschen`; „schon weg“ ist kein Fehler). Fehlt die Kategorie, ist die Ablage nicht
+ * eingerichtet (das macht ein Admin beim Speichern der Art bzw. beim Öffnen der Seite) – `fehler(409)`. Liefert die
+ * Personen, deren Wert geschrieben wurde.
  */
+export async function nachweisAngabenAendern(
+  p: ModulPort,
+  modul: number,
+  gruppe: number,
+  aenderungen: ReadonlyMap<number, AngabenAenderung>,
+  verweigert: string,
+  warte: () => Promise<void> = () => Promise.resolve(),
+): Promise<number[]> {
+  const kategorie = await kategorieSuchen(p, modul, nachweisAngabenKuerzel(gruppe));
+  if (kategorie === null) throw ohneAblage(p);
+  const vorher = angabenJePerson(await werteLesen(p, modul, kategorie));
+  const soll = new Map<number, NachweisAngaben>();
+  for (const [person, aendern] of aenderungen) {
+    const da = vorher.angaben.get(person);
+    const neu = { ...aendern(da?.angaben ?? leereAngaben(person)), person };
+    const text = angabenWert(neu);
+    if (da?.wert.value === text) continue;
+    if (soll.size > 0) await warte();
+    if (da) await wertAendern(p, modul, kategorie, da.wert.id, text, verweigert);
+    else await wertAnlegen(p, modul, kategorie, text, verweigert);
+    soll.set(person, neu);
+  }
+  const nachher = soll.size > 0 ? angabenJePerson(await werteLesen(p, modul, kategorie)) : vorher;
+  for (const [person, neu] of soll) {
+    const steht = nachher.angaben.get(person);
+    if (!steht || !gleicheAngaben(steht.angaben, neu))
+      throw p.fehler(
+        502,
+        'ChurchTools hat die Angaben nicht übernommen. Bitte noch einmal versuchen.',
+      );
+  }
+  for (const d of nachher.ueberzaehlig)
+    if (aenderungen.has(d.person)) await wertLoeschen(p, modul, kategorie, d.wert.id, verweigert);
+  return [...soll.keys()];
+}
+
+/** **Die Angaben EINER Person ändern** und nachlesen – `nachweisAngabenAendern` mit einer Person. */
 export async function nachweisAngabenSchreiben(
   p: ModulPort,
   modul: number,
   gruppe: number,
-  neu: NachweisAngaben,
+  person: number,
+  aendern: AngabenAenderung,
   verweigert: string,
 ): Promise<void> {
+  await nachweisAngabenAendern(p, modul, gruppe, new Map([[person, aendern]]), verweigert);
+}
+
+/**
+ * **Alle Werte einer Person löschen** (N5b, Austragen nach § 72a) – auch doppelte, danach nachlesen: Steht noch einer da,
+ * wirft sie `fehler(502)`. Fehlt die Kategorie (oder ist sie nicht zu sehen), wirft sie `fehler(409)` – nicht zu sehen ist
+ * nicht „schon gelöscht“. Liefert, wie viele Werte gelöscht wurden.
+ */
+export async function nachweisAngabenLoeschen(
+  p: ModulPort,
+  modul: number,
+  gruppe: number,
+  person: number,
+  verweigert: string,
+): Promise<number> {
   const kategorie = await kategorieSuchen(p, modul, nachweisAngabenKuerzel(gruppe));
-  if (kategorie === null)
-    throw p.fehler(
-      409,
-      'Die Ablage für die Angaben dieser Nachweis-Art ist noch nicht eingerichtet (oder für dich nicht sichtbar). Bitte eine Person mit „Berechtigungen verwalten“ die Seite „Nachweise“ öffnen lassen.',
-    );
-  const da = angabenJePerson(await werteLesen(p, modul, kategorie)).angaben.get(neu.person);
-  const text = angabenWert(neu);
-  if (!da || da.wert.value !== text) {
-    if (da) await wertAendern(p, modul, kategorie, da.wert.id, text, verweigert);
-    else await wertAnlegen(p, modul, kategorie, text, verweigert);
-  }
-  const nachher = angabenJePerson(await werteLesen(p, modul, kategorie));
-  const steht = nachher.angaben.get(neu.person);
-  if (!steht || !gleicheAngaben(steht.angaben, neu))
-    throw p.fehler(
-      502,
-      'ChurchTools hat die Angaben nicht übernommen. Bitte noch einmal versuchen.',
-    );
-  for (const d of nachher.ueberzaehlig)
-    if (d.person === neu.person) await wertLoeschen(p, modul, kategorie, d.wert.id, verweigert);
+  if (kategorie === null) throw ohneAblage(p);
+  const vonIhr = (werte: readonly Wert[]) =>
+    werte.filter((w) => angabenAusWert(w)?.person === person);
+  const weg = vonIhr(await werteLesen(p, modul, kategorie));
+  for (const w of weg) await wertLoeschen(p, modul, kategorie, w.id, verweigert);
+  if (weg.length > 0 && vonIhr(await werteLesen(p, modul, kategorie)).length > 0)
+    throw p.fehler(502, 'ChurchTools hat die Angaben nicht gelöscht. Bitte noch einmal versuchen.');
+  return weg.length;
 }
 
 // ── Einrichten (Admin) ──────────────────────────────────────────────────────────────────────────────────────────

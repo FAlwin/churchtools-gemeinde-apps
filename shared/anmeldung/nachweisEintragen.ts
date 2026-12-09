@@ -23,11 +23,25 @@
  * in der Gruppe steht. Höchstens `EINTRAGEN_MAX` Versuche je Öffnen, mit `EINTRAGEN_PAUSE_MS` dazwischen (jeder Versuch
  * verschickt zwei Mails – die Grenze bremst auch eine Mailflut aus einem Fehler). Der Rest kommt beim nächsten Öffnen.
  *
+ * **„Zuletzt dabei“ (N5b, § 72a-Löschen):** Nach dem Eintragen schreibt der Lauf je Art für alle aktiven Teilnehmer der
+ * Nachweis-Gruppe, die in einer laufenden Veranstaltung mit dieser Art aktiv dabei sind (jeder Bedarf – auch wer bei „Nur
+ * wenn …“ den Nachweis nicht neu vorlegen muss, arbeitet dort mit), das Ende dieser Veranstaltung samt Namen in ihre Angaben
+ * (`zuletzt`, nur nach vorn, `zuletztNachVorn`). Der Merkzettel vergisst beendete Veranstaltungen – hier bleibt das Datum.
+ * Nur wer die Angaben der Art schreiben darf (Vertrauensperson der Art, Admin), kommt bis hierher; ein Fehler dabei stört
+ * weder das Eintragen noch den Merkzettel (`zuletztFehler`), das nächste Öffnen holt es nach.
+ *
  * **Leere Liste ist kein „niemand“:** Ohne „Gruppen eines Gruppentyps sehen“ für „Anmeldung“ liefert ChurchTools die
  * Mitglieder einer Veranstaltung still leer (M11). Darum prüft der Lauf das Recht vorher an `/permissions/global`
  * (`siehtAnmeldungen`) und tut sonst nichts außer den Namen abzulegen (`ohneRecht`).
  */
 import { kategorieSuchen, werteLesen, type ModulPort } from '../ct/modulDaten';
+import {
+  nachweisAngabenAendern,
+  type NachweisAngaben,
+  type NachweisZuletzt,
+} from './nachweisAngaben';
+import { zuletztNachVorn } from './nachweisLoeschen';
+import { letzterTagVon } from './termin';
 import { ohneEmail } from '../ct/personEmail';
 import { einstellungenLesen, type OeffentlicheEinstellungen } from './formular';
 import {
@@ -116,6 +130,10 @@ export interface EintragErgebnis {
   /** Nicht eingetragen, weil gelesen ohne E-Mail (E69) – je Art. */
   ohneEmail: Map<number, number[]>;
   abbruch: EintragAbbruch | null;
+  /** N5b: Arten, bei denen „zuletzt dabei“ geschrieben wurde (je Art die Personen). */
+  zuletzt: Map<number, number[]>;
+  /** N5b: Arten, bei denen das Schreiben von „zuletzt dabei“ scheiterte (das nächste Öffnen holt es nach). */
+  zuletztFehler: number[];
 }
 
 interface GruppeRoh {
@@ -197,11 +215,15 @@ export async function nachweiseEintragen(
     verweigert: [],
     ohneEmail: new Map(),
     abbruch: null,
+    zuletzt: new Map(),
+    zuletztFehler: [],
   };
   const mitgliederDerArt = (g: number) => port.alleSeiten<ArtMitglied>(`/groups/${g}/members`);
 
   // 1. Meine Arten: fertig eingerichtet und (ohne Admin) von mir geleitet – samt allen, die schon drinstehen.
   const drin = new Map<number, Set<number>>();
+  // N5b: nur aktive Teilnehmer bekommen „zuletzt dabei“ (nicht die Vertrauenspersonen selbst).
+  const teilnehmer = new Map<number, Set<number>>();
   const gruppen = await port.alleSeiten<GruppeRoh>(
     `/groups?group_type_ids[]=${k.nachweisTyp}&group_status_ids[]=1`,
   );
@@ -224,6 +246,14 @@ export async function nachweiseEintragen(
     );
     if (!k.admin && !leite) continue;
     drin.set(g.id, zuMenge(m));
+    teilnehmer.set(
+      g.id,
+      zuMenge(
+        m.filter(
+          (x) => x.groupTypeRoleId === k.teilnehmerRolle && x.groupMemberStatus === 'active',
+        ),
+      ),
+    );
     ergebnis.arten.push({ id: g.id, name: nachweisNameAus(g.name ?? ''), einstellungen });
   }
   if (ergebnis.arten.length === 0) return ergebnis;
@@ -257,24 +287,24 @@ export async function nachweiseEintragen(
   }
 
   // 4. Die laufenden Veranstaltungen (Ende ≥ heute).
-  const laufend: { id: number; e: OeffentlicheEinstellungen }[] = [];
+  const laufend: { id: number; name: string; e: OeffentlicheEinstellungen }[] = [];
   for (const g of await port.alleSeiten<GruppeRoh>(
     `/groups?group_type_ids[]=${k.anmeldungTyp}&group_status_ids[]=1`,
   )) {
     const e = einstellungenLesen(g.information?.note);
     if (e && phaseVon(g.information?.groupStatusId ?? 1, e.termin, k.heute) === 'anstehend')
-      laufend.push({ id: g.id, e });
+      laufend.push({ id: g.id, name: g.name ?? '', e });
   }
 
   // 5. Plan je Veranstaltung und Art.
   const plan: { art: number; v: number; person: number }[] = [];
   const erledigt = new Map<number, Map<number, Set<number>>>();
+  // N5b: je Art, wer in einer laufenden Veranstaltung mit ihr aktiv dabei ist – mit dem spätesten Ende.
+  const dabei = new Map<number, Map<number, NachweisZuletzt>>();
   for (const v of laufend) {
-    const relevant = ergebnis.arten.filter((a) => {
-      const b = nachweisBedarfVon(v.e, a.id);
-      return b && (b.fuer === 'alle' || k.admin);
-    });
-    if (relevant.length === 0) continue;
+    const mitArt = ergebnis.arten.filter((a) => nachweisBedarfVon(v.e, a.id));
+    const relevant = mitArt.filter((a) => nachweisBedarfVon(v.e, a.id)?.fuer === 'alle' || k.admin);
+    if (mitArt.length === 0) continue;
     const roh = await port.alleSeiten<MitgliedRoh>(`/groups/${v.id}/members`);
     const mitBedingung = relevant.some((a) => nachweisBedarfVon(v.e, a.id)?.fuer === 'nurWenn');
     const felder = mitBedingung
@@ -286,6 +316,18 @@ export async function nachweiseEintragen(
       : new Map<number, CtGruppenfeld>();
     const stand = mitgliederstandAus(roh, [], felder, k.leitung, new Map());
     const anmeldungen = anmeldungenAus(v.e, stand, k.heute);
+    // Ohne Termin läuft die Veranstaltung (`phaseVon`): dann zählt heute.
+    const bis: NachweisZuletzt = {
+      tag: v.e.termin ? letzterTagVon(v.e.termin) : k.heute,
+      veranstaltung: v.name,
+    };
+    for (const a of mitArt) {
+      const jeP = dabei.get(a.id) ?? new Map<number, NachweisZuletzt>();
+      for (const x of anmeldungen)
+        for (const p of x.personen)
+          if (p.status === 'aktiv') jeP.set(p.personId, zuletztNachVorn(jeP.get(p.personId) ?? null, bis));
+      dabei.set(a.id, jeP);
+    }
     for (const a of relevant) {
       const gemerkt = new Set(angaben.get(a.id)?.eingetragen.get(v.id) ?? []);
       const p = eintragPlan(v.e, a.id, anmeldungen, k.admin, drin.get(a.id)!, gemerkt);
@@ -348,5 +390,35 @@ export async function nachweiseEintragen(
 
   // 8. Merkzettel und Namen – frisch gelesen, zusammengeführt, nur bei Änderung.
   await namenAbgleichen(erledigt, new Set(laufend.map((v) => v.id)));
+
+  // 9. „Zuletzt dabei“ (N5b) – je Art einmal lesen, nur nach vorn schreiben, einmal nachlesen. Fehler stören nichts.
+  for (const a of ergebnis.arten) {
+    const jeP = dabei.get(a.id);
+    if (!jeP) continue;
+    const wer = new Set([...(teilnehmer.get(a.id) ?? []), ...(ergebnis.neu.get(a.id) ?? [])]);
+    const aenderungen = new Map(
+      [...jeP]
+        .filter(([p]) => wer.has(p))
+        .map(([p, z]) => [
+          p,
+          (alt: NachweisAngaben) => ({ ...alt, zuletzt: zuletztNachVorn(alt.zuletzt, z) }),
+        ]),
+    );
+    if (aenderungen.size === 0) continue;
+    try {
+      const geschrieben = await nachweisAngabenAendern(
+        port.modul,
+        modul,
+        a.id,
+        aenderungen,
+        k.verweigert,
+        () => port.warte(pause),
+      );
+      if (geschrieben.length) ergebnis.zuletzt.set(a.id, geschrieben);
+    } catch (e) {
+      ergebnis.zuletztFehler.push(a.id);
+      if (port.fehlerArt(e) === 'bremse') break;
+    }
+  }
   return ergebnis;
 }

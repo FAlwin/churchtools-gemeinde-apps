@@ -189,6 +189,9 @@ const P = (personId: number, name: string, p: Partial<NachweisPerson> = {}): Nac
   ergebnis: null,
   aufgabe: null,
   profil: null,
+  eingetragenAm: null,
+  zuletzt: null,
+  behalten: null,
   ...p,
 });
 /** Eingesehen; „Gültig bis“ liegt `tage` Tage nach heute (3 Jahre ab Ausstellung). */

@@ -662,6 +662,9 @@ describe('Nachweise auf der Startseite (N2a)', () => {
     ergebnis: null,
     aufgabe: null,
     profil: null,
+    eingetragenAm: null,
+    zuletzt: null,
+    behalten: null,
     ...p,
   });
   const eingesehen = (tage: number, p: Partial<NachweisPerson> = {}): Partial<NachweisPerson> => ({

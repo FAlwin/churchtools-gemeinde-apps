@@ -14,6 +14,7 @@ import {
   brauchenDichText,
   zaehlText,
 } from '@shared/anmeldung/nachweisStand';
+import { loeschStartText } from '@shared/anmeldung/nachweisLoeschen';
 import type { Start } from './start';
 import type { Uebersicht } from './veranstaltungen';
 import type { Aenderung } from './Rueckgaengig';
@@ -405,14 +406,24 @@ export function Startseite({
   const gruppenAus = start.gruppen.filter((g) => !auswahl.has(g.id)).map((g) => String(g.id));
 
   // Nachweise (N2a): je Art, die ich sehen darf, mit dem Stand für heute.
+  // N5b: dazu je Art die Vorschläge „Angaben löschen“ – nur, wer die Personen sieht (Vertrauensperson, Admin).
   const nachweisArten = (nachweise?.arten ?? []).flatMap((a) => {
     const personen = personenMitStand(a, heute);
-    return personen ? [{ art: a, staende: personen.map((p) => p.stand) }] : [];
+    return personen
+      ? [
+          {
+            art: a,
+            staende: personen.map((p) => p.stand),
+            vorschlaege: personen.filter((p) => p.vorschlag !== null).length,
+          },
+        ]
+      : [];
   });
   const nachweisFaelle = nachweisArten
     .map((k) => ({ ...k, auf: aufmerksamkeitZaehlen(k.staende) }))
     .filter((k) => k.auf.summe > 0);
-  const zahlAufmerksam = hinweise.length + nachweisFaelle.length;
+  const loeschFaelle = onNachweise ? nachweisArten.filter((k) => k.vorschlaege > 0) : [];
+  const zahlAufmerksam = hinweise.length + nachweisFaelle.length + loeschFaelle.length;
 
   const zahlEinrichten = hinweise.filter((h) => h.art === 'einrichten').length;
   const sammeln = zahlEinrichten >= EINRICHTEN_ZUSAMMEN;
@@ -477,6 +488,22 @@ export function Startseite({
                       </span>
                       <small>{brauchenDichText(k.auf.summe)}</small>
                     </div>
+                  </KlickZeile>
+                ))}
+              {onNachweise &&
+                loeschFaelle.map((k) => (
+                  <KlickZeile
+                    key={`loeschen-${k.art.id}`}
+                    className={styles.zeile}
+                    onClick={() => onNachweise('aufmerksam')}
+                  >
+                    <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                      <Icon name="kreis-haken" size={18} />
+                    </span>
+                    <div className={styles.mitte}>
+                      <b>{loeschStartText(k.art.name, k.vorschlaege)}</b>
+                    </div>
+                    <Etikett ton="blau">{k.vorschlaege}</Etikett>
                   </KlickZeile>
                 ))}
             </div>

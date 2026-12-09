@@ -7,6 +7,7 @@ import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { useNeuAnlegen } from '@ui/bedienung/NeuAnlegen';
 import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { Werkzeugzeile } from '@ui/bedienung/Werkzeugzeile';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { useLaden } from '@ui/ct/useLaden';
@@ -15,17 +16,18 @@ import { heuteImKalender } from '@shared/ct/zeit';
 import { nachweisGueltigText } from '@shared/anmeldung/nachweise';
 import { faelligeZahl } from '@shared/anmeldung/nachweisFaellige';
 import {
-  aufmerksamkeitZaehlen,
   brauchtAufmerksamkeit,
   standText,
   standTon,
 } from '@shared/anmeldung/nachweisStand';
+import { LOESCH_ETIKETT, loeschHinweisText } from '@shared/anmeldung/nachweisLoeschen';
 import { nachweiseSeiteLaden, type NachweisArt } from './nachweisArten';
 import { personenMitStand, type PersonMitStand } from './nachweisPersonen';
 import { NachweisArtFenster } from './NachweisArtFenster';
 import { EinsichtFenster } from './EinsichtFenster';
 import { PersonEintragenFenster } from './PersonEintragenFenster';
 import { FaelligeFenster } from './FaelligeFenster';
+import { AngabenLoeschenFenster } from './AngabenLoeschenFenster';
 import type { Aenderung } from './Rueckgaengig';
 import s from './Startseite.module.scss';
 import v from './VeranstaltungSeite.module.scss';
@@ -80,6 +82,11 @@ export function NachweisSeite({
   const [einsicht, setEinsicht] = useState<{ art: NachweisArt; person: PersonMitStand } | null>(
     null,
   );
+  /** Die Art, für die gerade „Angaben löschen?“ offen ist (N5b) – mit ihren Vorschlägen. */
+  const [loeschen, setLoeschen] = useState<{
+    art: NachweisArt;
+    personen: PersonMitStand[];
+  } | null>(null);
   /** Die Art, für die gerade „Person eintragen“ offen ist (N4). */
   const [eintragen, setEintragen] = useState<{
     art: NachweisArt;
@@ -119,11 +126,11 @@ export function NachweisSeite({
   const darf = grundlage.darfEinrichten;
   // Der Stand je Art für heute; `null` = für dich nicht sichtbar.
   const karten = arten.map((a) => ({ art: a, personen: personenMitStand(a, heute) }));
+  // Braucht Aufmerksamkeit: der Stand (fehlt, läuft ab, abgelaufen, Rücksprache) ODER der Vorschlag „Angaben löschen“ (N5b) –
+  // jede Person einmal.
   const faelle = (l: PersonMitStand[] | null) =>
-    (l ?? []).filter((p) => brauchtAufmerksamkeit(p.stand));
-  const merker = aufmerksamkeitZaehlen(
-    karten.flatMap((k) => (k.personen ?? []).map((p) => p.stand)),
-  ).summe;
+    (l ?? []).filter((p) => brauchtAufmerksamkeit(p.stand) || p.vorschlag !== null);
+  const merker = karten.reduce((n, k) => n + faelle(k.personen).length, 0);
   const nurFaelle = filter === 'aufmerksam';
   const sichtbar = nurFaelle ? karten.filter((k) => faelle(k.personen).length > 0) : karten;
 
@@ -241,6 +248,16 @@ export function NachweisSeite({
                     )}
                   </div>
                 </div>
+                {vorschlaege(personen).length > 0 && (
+                  <div className={`${n.kasten} ${n.kastenBlau} ${n.loeschHinweis}`}>
+                    <span>{loeschHinweisText(vorschlaege(personen).length)}</span>
+                    <TextKnopf
+                      onClick={() => setLoeschen({ art: a, personen: vorschlaege(personen) })}
+                    >
+                      Ansehen
+                    </TextKnopf>
+                  </div>
+                )}
                 <PersonenBereich
                   personen={zeilen}
                   handy={handy}
@@ -269,6 +286,23 @@ export function NachweisSeite({
           }}
           onFertig={(text) => {
             setEinsicht(null);
+            onGeaendert({ text, rueckgaengig: null });
+            neu();
+          }}
+        />
+      )}
+      {loeschen && (
+        <AngabenLoeschenFenster
+          key={loeschen.art.id}
+          art={loeschen.art}
+          personen={loeschen.personen}
+          heute={heute}
+          onClose={(geaendert) => {
+            setLoeschen(null);
+            if (geaendert) neu();
+          }}
+          onFertig={(text) => {
+            setLoeschen(null);
             onGeaendert({ text, rueckgaengig: null });
             neu();
           }}
@@ -327,6 +361,9 @@ export function NachweisSeite({
   );
 }
 
+/** Die Vorschläge „Angaben löschen“ einer Art (N5b) – nur, wer die Personen sieht (Vertrauensperson, Admin). */
+const vorschlaege = (l: PersonMitStand[] | null) => (l ?? []).filter((p) => p.vorschlag !== null);
+
 /** Die Personen einer Art: Hinweis statt Tabelle, wenn es nichts zu zeigen gibt. */
 function PersonenBereich({
   personen,
@@ -369,7 +406,9 @@ function NameMitLuecke({ p }: { p: PersonMitStand }) {
   );
 }
 
+/** Der Stand – oder (N5b) blau „seit 12 Monaten ohne Einsatz“, wenn die Person als Vorschlag zum Löschen erscheint. */
 function StandEtikett({ p }: { p: PersonMitStand }) {
+  if (p.vorschlag) return <Etikett ton="blau">{LOESCH_ETIKETT}</Etikett>;
   return <Etikett ton={standTon(p.stand)}>{standText(p.stand)}</Etikett>;
 }
 

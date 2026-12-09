@@ -332,4 +332,22 @@ describe('ArrangementFilesSheet – Akkordblatt aus SongSelect', () => {
     setup({ songSelect: { songNumber: 4328979, laeuft: false }, files: [], laedt: true });
     expect(screen.queryByText(AKKORD)).toBeNull();
   });
+
+  // #1285: nur ein ausdrückliches „SongSelect hat keines“ blendet ihn aus.
+  it('hatAkkordblatt: false → kein Akkordblatt-Eintrag, das Notenblatt bleibt', () => {
+    setup({
+      songSelect: { songNumber: 4328979, laeuft: false, hatAkkordblatt: false },
+      files: DATEIEN.filter((f) => f.kind !== 'chordpro-original'),
+    });
+    expect(screen.queryByText(AKKORD)).toBeNull();
+    screen.getByText('Notenblatt aus SongSelect holen …');
+  });
+
+  it.each([true, undefined])(
+    'hatAkkordblatt: %s (da/unbekannt) → Eintrag bleibt',
+    (hatAkkordblatt) => {
+      setup({ songSelect: { songNumber: 4328979, laeuft: false, hatAkkordblatt } });
+      screen.getByText(AKKORD);
+    },
+  );
 });

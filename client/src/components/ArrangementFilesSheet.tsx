@@ -46,8 +46,16 @@ interface ArrangementFilesSheetProps {
    *
    * `nurLiedtext` (#1262): SongSelect hat für das Lied keine Akkorde, aber den Text – dann heißt der Eintrag „Liedtext aus
    * SongSelect holen …“ statt „Notenblatt …“ (gleiche Bedingungen, anderes Format). Unbekannt oder `false` = Notenblatt.
+   *
+   * `hatAkkordblatt` (#1285): `false` = SongSelect hat für das Lied kein Akkordblatt (PDF) – dann fehlt dieser Eintrag
+   * (er führte nur zu einer Fehlermeldung). Nur ein ausdrückliches `false` blendet aus; unbekannt/ladend = anbieten.
    */
-  songSelect: { songNumber: number; laeuft: boolean; nurLiedtext?: boolean } | null;
+  songSelect: {
+    songNumber: number;
+    laeuft: boolean;
+    nurLiedtext?: boolean;
+    hatAkkordblatt?: boolean;
+  } | null;
   onDownload: (file: ArrangementFileEntry) => void;
   onUpload: (datei: File) => void;
   onDelete: (file: ArrangementFileEntry) => void;
@@ -101,7 +109,7 @@ export function ArrangementFilesSheet({
    *  - **Notenblatt** (#322): nur, wenn noch keines da ist (s. o.).
    *  - **Akkordblatt (PDF)** (#1223): kommt DAZU und ersetzt nichts – deshalb auch dann, wenn schon ein Notenblatt da ist
    *    (das Notenblatt-Holen würde dann dasselbe nur noch einmal holen, das PDF ist etwas Neues).
-   * Beide nur mit Lizenz UND CCLI-Nummer (`songSelect`).
+   * Beide nur mit Lizenz UND CCLI-Nummer (`songSelect`); das Akkordblatt zusätzlich nur, wenn SongSelect eines hat (#1285).
    */
   const songSelectKnoepfe = songSelect
     ? [
@@ -117,7 +125,9 @@ export function ArrangementFilesSheet({
                 onClick: onSongSelect,
               },
             ]),
-        { text: 'Akkordblatt (PDF) aus SongSelect holen …', onClick: onAkkordblatt },
+        ...(songSelect.hatAkkordblatt === false
+          ? []
+          : [{ text: 'Akkordblatt (PDF) aus SongSelect holen …', onClick: onAkkordblatt }]),
       ]
     : [];
 

@@ -198,17 +198,65 @@ describe('DateiFenster', () => {
       expect(screen.queryByText('Liedtext aus SongSelect holen …')).toBeNull();
     });
 
-    it('mit Notenblatt, ohne Recht oder ohne offenes Fenster: kein Liedtext-Eintrag und keine Abfrage bei CCLI', () => {
+    it('mit Notenblatt: kein Liedtext-Eintrag (er würde es ersetzen)', async () => {
       songSelectSong.mockResolvedValue({ defaultKey: null, hasChordPro: false, hasLyrics: true });
       zeigen({
         dateien: { data: [NOTENBLATT], isPending: false, fetchStatus: 'idle', error: null },
       } as never);
+      await waitFor(() => expect(songSelectSong).toHaveBeenCalled());
       expect(screen.queryByText('Liedtext aus SongSelect holen …')).toBeNull();
-      cleanup();
+      expect(screen.queryByText('Notenblatt aus SongSelect holen …')).toBeNull();
+    });
+
+    it('ohne Recht oder ohne offenes Fenster: keine Abfrage bei CCLI', () => {
       zeigen(ohneBlatt as never, { canUseCcli: false });
       cleanup();
       zeigen(ohneBlatt as never, { overlay: null });
       expect(songSelectSong).not.toHaveBeenCalled();
+    });
+  });
+
+  // #1285: „Akkordblatt (PDF)“ nur, wenn SongSelect eines hat – ein ausdrückliches „nein“, sonst bleibt der Eintrag.
+  describe('Akkordblatt nur wenn vorhanden (#1285)', () => {
+    const AKKORD = 'Akkordblatt (PDF) aus SongSelect holen …';
+    const FORMATE = { defaultKey: null, hasChordPro: false, hasLyrics: true };
+
+    it('hasChordSheet: false → kein Eintrag', async () => {
+      songSelectSong.mockResolvedValue({ ...FORMATE, hasChordSheet: false });
+      zeigen();
+      await waitFor(() => expect(songSelectSong).toHaveBeenCalledWith(7001));
+      await waitFor(() => expect(screen.queryByText(AKKORD)).toBeNull());
+    });
+
+    it('hasChordSheet: false → kein Eintrag, auch wenn schon ein Notenblatt da ist (häufigster Fall)', async () => {
+      songSelectSong.mockResolvedValue({ ...FORMATE, hasChordSheet: false });
+      const notenblatt: ArrangementFileEntry = { ...PDF, fileId: 4, kind: 'chordpro-original' };
+      zeigen({
+        dateien: { data: [notenblatt], isPending: false, fetchStatus: 'idle', error: null },
+      } as never);
+      await waitFor(() => expect(songSelectSong).toHaveBeenCalledWith(7001));
+      await waitFor(() => expect(screen.queryByText(AKKORD)).toBeNull());
+    });
+
+    it('hasChordSheet: true → Eintrag da', async () => {
+      songSelectSong.mockResolvedValue({ ...FORMATE, hasChordSheet: true });
+      zeigen();
+      await waitFor(() => expect(songSelectSong).toHaveBeenCalled());
+      screen.getByText(AKKORD);
+    });
+
+    it('noch ladend → Eintrag da, dann verschwindet er mit dem „nein“', async () => {
+      songSelectSong.mockResolvedValue({ ...FORMATE, hasChordSheet: false });
+      zeigen();
+      screen.getByText(AKKORD); // Antwort steht noch aus
+      await waitFor(() => expect(screen.queryByText(AKKORD)).toBeNull());
+    });
+
+    it('Abfrage scheitert → Eintrag bleibt (vorübergehend ist nicht ungültig)', async () => {
+      songSelectSong.mockRejectedValue(new Error('SongSelect antwortet nicht.'));
+      zeigen();
+      await waitFor(() => expect(songSelectSong).toHaveBeenCalled());
+      screen.getByText(AKKORD);
     });
   });
 

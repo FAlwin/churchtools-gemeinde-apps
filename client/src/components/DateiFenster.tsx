@@ -36,21 +36,27 @@ export function DateiFenster({
   /** Das Fenster „Akkordblatt aus SongSelect“ (#1223) – kommt zusätzlich, ersetzt nichts. */
   const [akkordblattOffen, setAkkordblattOffen] = useState(false);
   /**
-   * **Welches Format hat SongSelect für dieses Lied?** (#1262) Nur gefragt, wenn der Eintrag überhaupt angeboten würde
-   * (Fenster offen, Lizenz, CCLI-Nummer, noch kein Notenblatt) – sonst fragte jedes Öffnen bei CCLI. Dieselbe Abfrage wie
-   * im Akkordblatt-Fenster (gleicher Schlüssel, ein Abruf). **Nur diese Auskunft entscheidet:** Ist sie noch offen oder
-   * gescheitert, bleibt es beim „Notenblatt“ wie bisher – ein Fehler macht nie ein Text-Blatt.
+   * **Welches Format hat SongSelect für dieses Lied?** (#1262, #1285) Nur gefragt, wenn ein SongSelect-Eintrag überhaupt
+   * angeboten würde (Fenster offen, Lizenz, CCLI-Nummer) – sonst fragte jedes Öffnen bei CCLI. Auch mit vorhandenem
+   * Notenblatt: das Akkordblatt (PDF) wird dann trotzdem angeboten und soll nur erscheinen, wenn es eines gibt. Dieselbe
+   * Abfrage wie im Akkordblatt-Fenster (gleicher Schlüssel, ein Abruf). **Nur diese Auskunft entscheidet:** Ist sie noch
+   * offen oder gescheitert, bleibt es beim „Notenblatt“ und das Akkordblatt wird angeboten wie bisher – ein Fehler
+   * blendet nichts aus und macht nie ein Text-Blatt.
    */
   const hatNotenblatt = (datei.dateien.data ?? []).some((f) => f.kind === 'chordpro-original');
   const ccliNummer = canUseCcli && song.ccli ? Number(song.ccli) : null;
   const formate = useQuery({
     queryKey: ['songselect-lied', ccliNummer],
     queryFn: () => getSongSelectSong(ccliNummer as number),
-    enabled: overlay === 'files' && ccliNummer !== null && !hatNotenblatt,
+    enabled: overlay === 'files' && ccliNummer !== null,
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const nurLiedtext = formate.data?.hasChordPro === false && formate.data.hasLyrics === true;
+  // Das Liedtext-Blatt ersetzt das Notenblatt – mit Notenblatt gibt es den Eintrag nicht (#1262).
+  const nurLiedtext =
+    !hatNotenblatt && formate.data?.hasChordPro === false && formate.data.hasLyrics === true;
+  // Nur ein ausdrückliches „nein“ blendet das Akkordblatt (PDF) aus; unbekannt/ladend/Fehler = anbieten (#1285).
+  const hatAkkordblatt = formate.data?.hasChordSheet !== false;
   const akkordblattZu = (): void => {
     setAkkordblattOffen(false);
     datei.setAkkordblattFehler(null);
@@ -78,7 +84,12 @@ export function DateiFenster({
            */
           songSelect={
             canUseCcli && song.ccli
-              ? { songNumber: Number(song.ccli), laeuft: datei.holtChordPro, nurLiedtext }
+              ? {
+                  songNumber: Number(song.ccli),
+                  laeuft: datei.holtChordPro,
+                  nurLiedtext,
+                  hatAkkordblatt,
+                }
               : null
           }
           onDownload={(f) => void datei.herunterladen(f)}

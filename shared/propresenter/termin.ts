@@ -4,7 +4,8 @@
  *
  * Reihenfolge: (1) ein Termin, dessen Live-Ansicht schon läuft; (2) sonst der laufende oder nächste mit Ablauf.
  */
-import { plusTage } from '../ct/datum';
+import { plusTage, tagPunkt } from '../ct/datum';
+import { tagAusIso, uhrText } from '../ct/zeit';
 import type { CtEvent } from '../ct/typen';
 
 /** So lange gilt ein Termin nach seinem Ende noch (ms) – für das Nachgespräch, Abbau, späte Klicks. */
@@ -52,4 +53,21 @@ export function terminWahl<T extends TerminZeiten>(
 ): T | null {
   const mitAblauf = kandidaten.filter((t) => hatAblauf(t.id));
   return mitAblauf.find((t) => liveLaeuft.has(t.id)) ?? mitAblauf[0] ?? null;
+}
+
+/**
+ * **Der Name der Playlist** (Entscheidung Alwin 09.12.2026): nur das Datum („13.12.2026“). Haben zwei Termine am selben Tag
+ * einen Ablauf, kommt die Uhrzeit dazu („13.12.2026 10:00“ / „13.12.2026 19:00“) – ohne Terminnamen. `mitAblauf` = die
+ * Termine, deren Ablauf die Brücke kennt (Kandidaten mit Punkten); der Tag zählt in der Uhr der Gemeinde.
+ */
+export function playlistName(
+  termin: Pick<CtEvent, 'id' | 'startDate'>,
+  mitAblauf: readonly Pick<CtEvent, 'id' | 'startDate'>[],
+  zeitzone: string,
+): string {
+  const tag = tagAusIso(termin.startDate, zeitzone);
+  const geteilt = mitAblauf.some(
+    (t) => t.id !== termin.id && tagAusIso(t.startDate, zeitzone) === tag,
+  );
+  return geteilt ? `${tagPunkt(tag)} ${uhrText(termin.startDate, zeitzone)}` : tagPunkt(tag);
 }

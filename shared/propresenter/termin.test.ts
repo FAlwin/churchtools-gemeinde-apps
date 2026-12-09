@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HOECHSTENS_ABLAEUFE,
+  playlistName,
   TERMIN_NACHLAUF_MS,
   terminKandidaten,
   terminWahl,
@@ -57,5 +58,27 @@ describe('terminWahl', () => {
 
   it('keiner mit Ablauf: null', () => {
     expect(terminWahl([A, B], () => false)).toBeNull();
+  });
+});
+
+describe('playlistName – Datum, bei zwei Terminen am Tag mit Uhrzeit', () => {
+  const ZZ = 'Europe/Berlin';
+  const morgen = { id: 1, startDate: '2026-12-13T09:00:00Z' };
+  const abend = { id: 2, startDate: '2026-12-13T18:00:00Z' };
+  const naechste = { id: 3, startDate: '2026-12-20T09:00:00Z' };
+
+  it('allein am Tag: nur das Datum', () => {
+    expect(playlistName(morgen, [morgen, naechste], ZZ)).toBe('13.12.2026');
+  });
+
+  it('zwei Termine mit Ablauf am selben Tag: Datum + Uhrzeit in der Uhr der Gemeinde', () => {
+    expect(playlistName(morgen, [morgen, abend], ZZ)).toBe('13.12.2026 10:00');
+    expect(playlistName(abend, [morgen, abend], ZZ)).toBe('13.12.2026 19:00');
+  });
+
+  it('der Tag zählt in der Uhr der Gemeinde, nicht in UTC', () => {
+    const nachMitternacht = { id: 4, startDate: '2026-12-12T23:30:00Z' };
+    expect(playlistName(nachMitternacht, [nachMitternacht, morgen], ZZ)).toBe('13.12.2026 00:30');
+    expect(playlistName(morgen, [morgen, nachMitternacht], ZZ)).toBe('13.12.2026 10:00');
   });
 });

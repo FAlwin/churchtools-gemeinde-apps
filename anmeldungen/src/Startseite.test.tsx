@@ -398,7 +398,11 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
     // Die ganze Zeile öffnet die Rückfrage – gelöscht wird erst dort, nach dem Eintippen des Namens.
     fireEvent.click(bereich().getByRole('button', { name: /^Sommerfest/ }));
     const fenster = screen.getByRole('dialog', { name: 'Endgültig löschen?' });
-    expect(within(fenster).getByText(/Verlauf mit allen Antworten/)).toBeTruthy();
+    // M16: Im Verlauf der Personen bleiben die Antworten – der Text darf nicht „samt Verlauf“ versprechen.
+    expect(
+      within(fenster).getByText(/Im Verlauf der Personen bleiben die früheren Antworten/),
+    ).toBeTruthy();
+    expect(within(fenster).queryByText(/samt dem/)).toBeNull();
     const los = within(fenster).getByRole<HTMLButtonElement>('button', {
       name: 'Endgültig löschen',
     });

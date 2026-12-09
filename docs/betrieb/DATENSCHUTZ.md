@@ -128,8 +128,15 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
 - Frist je Veranstaltung: Standard 3 Monate nach dem Ende, wählbar 1–36 Monate (`shared/anmeldung/termin.ts:145-155`).
   Eine ChurchTools-Routine wartet bis zu diesem Tag und entfernt dann die Mitgliedschaften (`remove-member`,
   `shared/anmeldung/ablaeufe.ts:736-745`).
-- Gelöscht werden damit die Gruppenfelder. **Die Person bleibt in ChurchTools.** Ohne Termin wird nicht gelöscht.
-- Archivieren geht erst nach dem Löschen. Endgültig löschen entfernt die Gruppe samt Verlauf.
+- Gelöscht werden damit die Mitgliedschaften samt Gruppenfeldern. **Die Person bleibt in ChurchTools.** Ohne Termin
+  wird nicht gelöscht.
+- Archivieren geht erst nach dem Löschen. Endgültig löschen entfernt die Gruppe samt dem Verlauf der Gruppe.
+- **Was ChurchTools nicht löscht** (gemessen 09.12.2026, Messung M16 in der Anmelde-Planung): Jeder Wert, der je in
+  einem Gruppenfeld stand, bleibt im **Verlauf der Person** (`/history`, „hat die Mitgliedschaft bearbeitet“ mit altem
+  und neuem Wert) – auch nach dem Entfernen und nach dem Löschen der Gruppe. Die API kann ihn nur lesen. Sehen kann ihn,
+  wer in ChurchTools „Personen-Historie sehen“ hat. Formular, Fenster „Daten löschen“ und „Endgültig löschen“ sagen das
+  (`ui/anmeldeformular/FeldEingabe.tsx`, `VERLAUF_BLEIBT` in `anmeldungen/src/anzeige.ts`). Anfrage an den
+  ChurchTools-Support ist gestellt.
 
 **Fremddienste:** keine. Einzige Anfrage außerhalb von ChurchTools ist eine Erreichbarkeitsprüfung der
 eingetragenen Formular-Adresse ohne Daten (`fetch(..., { mode: 'no-cors' })`, `anmeldungen/src/gemeinde.ts:193`).

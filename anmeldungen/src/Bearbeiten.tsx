@@ -35,7 +35,13 @@ import {
   termineIn,
   type AnmeldeEinstellungen,
 } from './einrichten';
-import { WER_TEXT, datumText, geburtsdatumNoetigText, schlussVorLoeschenText } from './anzeige';
+import {
+  VERLAUF_BLEIBT,
+  WER_TEXT,
+  datumText,
+  geburtsdatumNoetigText,
+  schlussVorLoeschenText,
+} from './anzeige';
 import { ablaeufeEinrichten, type AblaufStand } from './ablaeufe';
 import { anmeldeschlussAm, letzterAnmeldetag } from '@shared/anmeldung/ablaeufe';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -888,9 +894,9 @@ export function LoeschfristFenster({
       </label>
       <p className={f.hinweis}>
         {datum
-          ? `Am ${datumText(datum)} entfernt ChurchTools alle Anmeldungen mit allen Angaben (auch Allergien). ${schlussVorLoeschenText(datum)}`
+          ? `Am ${datumText(datum)} entfernt ChurchTools alle Anmeldungen mit allen Angaben (auch Allergien). ${VERLAUF_BLEIBT} ${schlussVorLoeschenText(datum)}`
           : e.termin
-            ? 'Danach entfernt ChurchTools alle Anmeldungen mit allen Angaben (auch Allergien).'
+            ? `Danach entfernt ChurchTools alle Anmeldungen mit allen Angaben (auch Allergien). ${VERLAUF_BLEIBT}`
             : 'Ohne Termin gibt es kein Löschdatum – erst einen Termin wählen.'}
       </p>
       <Fehler text={fehler} />

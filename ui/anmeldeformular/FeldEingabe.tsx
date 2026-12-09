@@ -191,7 +191,9 @@ export function FeldEingabe({
     const text =
       f.typ === 'privacy'
         ? `Ich bin einverstanden, dass die Gemeinde die Angaben für diese Veranstaltung speichert.${
-            loeschtag ? ` Sie werden am ${datumText(loeschtag)} gelöscht.` : ''
+            loeschtag
+              ? ` Am ${datumText(loeschtag)} werden sie aus der Anmeldung gelöscht. ChurchTools behält zusätzlich einen Änderungsverlauf, den nur Berechtigte einsehen können.`
+              : ''
           }`
         : f.frage;
     return (

@@ -186,7 +186,16 @@ describe('Anmeldeformular (A5)', () => {
   it('Datenschutz nennt das Löschdatum: Ende + Löschfrist', () => {
     zeigen(freizeit());
     // Ende 02.01.2027 + 3 Monate
-    expect(screen.getByText(/Sie werden am Fr, 02.04.2027 gelöscht/)).toBeTruthy();
+    expect(
+      screen.getByText(/Am Fr, 02.04.2027 werden sie aus der Anmeldung gelöscht/),
+    ).toBeTruthy();
+  });
+
+  it('sagt ehrlich, dass ChurchTools einen Änderungsverlauf behält (M16) – nur mit Löschdatum', () => {
+    zeigen(freizeit());
+    expect(
+      screen.getByText(/ChurchTools behält zusätzlich einen Änderungsverlauf, den nur Berechtigte/),
+    ).toBeTruthy();
   });
 
   it('nennt denselben Tag, an dem ChurchTools löscht – auch am Monatsende (30.11. + 3 → 28.02.)', () => {
@@ -197,7 +206,9 @@ describe('Anmeldeformular (A5)', () => {
     // Gegen den Erzeuger: die Regel, nach der auch die Routine schreibt. Vorher rechnete das Formular selbst (02.03.).
     expect(loeschDatum(e)).toBe('2028-02-29');
     expect(
-      screen.getByText(new RegExp(`Sie werden am ${datumText(loeschDatum(e)!)} gelöscht`)),
+      screen.getByText(
+        new RegExp(`Am ${datumText(loeschDatum(e)!)} werden sie aus der Anmeldung gelöscht`),
+      ),
     ).toBeTruthy();
   });
 

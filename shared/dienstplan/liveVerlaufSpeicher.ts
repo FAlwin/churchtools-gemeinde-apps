@@ -65,7 +65,9 @@ export type VerlaufGrund =
   /** ChurchTools hat das Schreiben angenommen, nachgelesen fehlt aber, was geschrieben wurde. */
   | 'nicht-angekommen'
   /** Auch ohne Titel größer als ChurchTools in einem Wert annimmt. */
-  | 'zu-gross';
+  | 'zu-gross'
+  /** Die Kategorie gibt es nicht (oder man sieht sie nicht) – und anlegen ist ausgeschlossen (`anlegen: false`). */
+  | 'keine-kategorie';
 
 export type VerlaufLesen =
   | {
@@ -280,6 +282,10 @@ export async function verlaufAlleLesen(
  * dasteht, ist der Erfolg. Steht schon alles da, wird nichts geschrieben. Die Kategorie wird bei Bedarf angelegt (nur wer
  * Kategorien anlegen darf) und danach nachgesehen. Gibt es zum Termin zwei Werte, wird in den mit der kleinsten ID
  * geschrieben und der Rest nur gelesen – gelöscht wird nie etwas.
+ *
+ * **`anlegen: false`** (die ProPresenter-Brücke, A17-2c-2): Die Kategorie nur finden, nie anlegen. Sieht ein Konto sie nicht,
+ * fände `kategorieSuchen` nichts – und mit dem Recht zum Anlegen entstünde eine **zweite** Kategorie mit demselben Kürzel
+ * (ChurchTools nimmt das an); dorthin geschrieben, sähe die Live-Ansicht den Verlauf nie.
  */
 export async function verlaufSchreiben(
   p: VersionPort,
@@ -287,6 +293,7 @@ export async function verlaufSchreiben(
   terminId: number,
   neue: readonly Wechsel[],
   neueAusnahmen: readonly Ausnahme[] = [],
+  o: { anlegen?: boolean } = {},
 ): Promise<VerlaufSchreiben> {
   let letzterGrund: VerlaufGrund = 'nicht-angekommen';
   for (let versuch = 0; versuch < VERLAUF_VERSUCHE; versuch++) {
@@ -295,7 +302,12 @@ export async function verlaufSchreiben(
     let kategorie: number;
     try {
       modulId = await modul();
-      kategorie = await kategorieSicherstellen(p, modulId, VERLAUF_KATEGORIE, VERLAUF_VERWEIGERT);
+      const k =
+        o.anlegen === false
+          ? await kategorieSuchen(p, modulId, VERLAUF_KATEGORIE.kuerzel)
+          : await kategorieSicherstellen(p, modulId, VERLAUF_KATEGORIE, VERLAUF_VERWEIGERT);
+      if (k === null) return { ok: false, grund: 'keine-kategorie' };
+      kategorie = k;
       da = werteVon(await werteLesen(p, modulId, kategorie), terminId);
     } catch (e) {
       return { ok: false, grund: grundAus(p, e) };

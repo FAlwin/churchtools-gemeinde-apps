@@ -43,7 +43,7 @@ import {
   warumPunkte,
   wirksamerStand,
 } from '@shared/ct/liveVerlauf';
-import { wechselSchreiben } from '@shared/ct/liveKlick';
+import { wechselLageAus, wechselSchreiben } from '@shared/ct/liveKlick';
 import { ortszeitAus, tagAusIso } from '@shared/ct/zeit';
 import type { CtAgenda, CtAgendaItem } from '@shared/ct/typen';
 import type { InfoGruppe } from '@shared/types/index';
@@ -327,12 +327,11 @@ export function LiveAnsicht({
       }
       // Festhalten, was geschaltet wurde (T4), samt Fehlklick-Ausgleich (A19/T9) – dieselbe Abfolge wie das Mitschalten
       // der ProPresenter-Brücke (`wechselSchreiben`, A17-2a).
-      const w = await wechselSchreiben((z) => schreiben(terminId, agendaId, z), ziel, {
-        verlauf: verlaufJetzt,
-        punkte,
-        vorher: live.stand,
-        vorherZusatz: wirksam?.zusatzSek ?? 0,
-      });
+      const w = await wechselSchreiben(
+        (z) => schreiben(terminId, agendaId, z),
+        ziel,
+        wechselLageAus({ verlauf: verlaufJetzt, punkte, vorher: live.stand, termintag }),
+      );
       if (!w.ok) {
         setSteuerFehler(w.grund);
         return;

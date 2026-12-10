@@ -19,7 +19,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { ablageZugang } from './ablage';
 import { CtFehler } from './ct';
 import { PpFehler, type PpVerbindung } from './pp';
-import { bruecke, KATALOG_MS, LEBENSZEICHEN_MS, TERMINE_MS } from './runde';
+import {
+  bruecke,
+  KATALOG_MS,
+  LEBENSZEICHEN_MS,
+  SPERRE_NACH_MS,
+  SPERRE_VOR_MS,
+  TERMINE_MS,
+} from './runde';
 
 const KENNUNG = 'a1b2c3d4-0000-4000-8000-000000000001';
 const ZONE = 'Europe/Berlin';
@@ -152,6 +159,8 @@ class Pp {
   folie: { uuid: string; index: number } | null = null;
   anfragen: string[] = [];
   putFehler = false;
+  /** Wird beim `PUT` gerufen – um den Zustand der Brücke während des Schreibens zu sehen. */
+  beimPut: (() => void) | null = null;
   /** Nachlesen nach dem `PUT` liefert einen Eintrag zu wenig. */
   nachlesenKuerzen = false;
   private zaehler = 0;
@@ -193,6 +202,7 @@ class Pp {
     if (!pl || !p) throw new PpFehler(404, `ProPresenter ${pfad} → 404`);
     if (pl[2]) return null; // focus, trigger
     if (art === 'PUT') {
+      this.beimPut?.();
       if (this.putFehler) throw new PpFehler(400, `ProPresenter ${pfad} → 400`);
       p.items = (JSON.parse(init.body as string) as PpEintrag[]).map((e) => ({
         ...e,
@@ -629,5 +639,48 @@ describe('Auftrag „In ProPresenter aktualisieren“', () => {
     speicher.auftrag({ ...auftrag('k9', ct.jetzt), terminId: 999 });
     await b.runde();
     expect(speicher.rechner()[0].quittung).toBeNull();
+  });
+});
+
+describe('Sperre fürs Mitschalten (A17-2c-2)', () => {
+  it('gibt Termin und Merkliste in der Hand heraus', async () => {
+    const { b } = aufbau();
+    expect(b.mitschaltLage()).toEqual({ termin: null, merk: null, sperreBis: 0 });
+    await b.runde();
+    const l = b.mitschaltLage();
+    expect(l.termin?.id).toBe(397);
+    expect(l.merk).toBe(b.merkliste());
+  });
+
+  it('sperrt während des Schreibens nach ProPresenter und bis kurz danach', async () => {
+    const { b, ct, pp } = aufbau();
+    let waehrend = 0;
+    pp.beimPut = () => {
+      waehrend = b.mitschaltLage().sperreBis;
+      ct.jetzt += 2_000;
+    };
+    const start = ct.jetzt;
+    await b.runde();
+    expect(waehrend).toBe(start + SPERRE_VOR_MS);
+    expect(b.mitschaltLage().sperreBis).toBe(ct.jetzt + SPERRE_NACH_MS);
+  });
+
+  it('sperrt auch nach einem gescheiterten Schreiben', async () => {
+    const { b, ct, pp } = aufbau();
+    await b.runde();
+    pp.putFehler = true;
+    ct.jetzt += 60_000;
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(b.mitschaltLage().sperreBis).toBe(ct.jetzt + SPERRE_NACH_MS);
+  });
+
+  it('ohne Schreiben keine neue Sperre', async () => {
+    const { b, ct } = aufbau();
+    await b.runde();
+    const nach = b.mitschaltLage().sperreBis;
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(b.mitschaltLage().sperreBis).toBe(nach);
   });
 });

@@ -495,7 +495,11 @@ describe('MailsFenster – Team-Mail (F7c)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Allergien oder Unverträglichkeiten' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorschau' }));
     const rahmen = await screen.findByTitle<HTMLIFrameElement>('Vorschau der Mail');
-    expect(rahmen.getAttribute('srcdoc')).toContain('Neu: ABC234 | Anmelde-Nr. ABC234');
+    // M19: dieselben Teile wie in der Mail – eigener Absatz, Nr. fett, Antworten als Liste, je Person ein Kopf.
+    expect(rahmen.getAttribute('srcdoc')).toContain(
+      '<p>Neu: ABC234</p><p><b>Anmelde-Nr.:</b> ABC234</p><ul>',
+    );
+    expect(rahmen.getAttribute('srcdoc')).toContain('<p><b>Vorname Nachname</b> (Platz)</p>');
     expect(rahmen.getAttribute('srcdoc')).not.toContain('Allergien');
     expect(ru.vorschauLaden).not.toHaveBeenCalled();
     await speichern();

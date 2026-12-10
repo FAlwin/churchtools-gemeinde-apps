@@ -115,9 +115,12 @@ describe('Deine Anmeldung (A6-4)', () => {
     expect(screen.getByRole('link', { name: 'kinder@gemeinde.test' }).getAttribute('href')).toBe(
       'mailto:kinder@gemeinde.test',
     );
-    expect(screen.getByRole('link', { name: 'Weitere Person anmelden' }).getAttribute('href')).toBe(
-      `${window.location.origin}/#test.church.tools/66`,
-    );
+    expect(
+      screen
+        .getByRole('link', { name: 'Noch jemanden anmelden (neue Anmeldung)' })
+        .getAttribute('href'),
+    ).toBe(`${window.location.origin}/#test.church.tools/66`);
+    expect(screen.getByText(/neue, eigene Anmeldung ausfüllen – diese hier bleibt/)).toBeTruthy();
     expect(aufrufe.find((a) => a.pfad.endsWith('/signoutdata'))?.suche).toBe(
       '?token=ltmB5wFTNw2N8Izw1bJ3',
     );

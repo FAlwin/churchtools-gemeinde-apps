@@ -4,8 +4,11 @@ import type { Feld, OeffentlicheEinstellungen } from './formular';
 import { FREI_STANDARD } from './freieAntwort';
 import { antworten, einstellungen } from './senden.testdaten';
 import {
+  alsHtml,
+  alsMarkdown,
   antwortAlsText,
   teamBausteinNamen,
+  teamMailTeile,
   teamMailText,
   teamMailVon,
   teamPersonen,
@@ -33,30 +36,55 @@ describe('teamMailVon', () => {
   });
 });
 
-describe('teamMailText', () => {
-  it('ein Absatz: Nr., Antworten zur Anmeldung, je Person Name, Stand und ihre Antworten', () => {
+describe('teamMailText (Markdown, M19)', () => {
+  it('Nr. fett, Antworten zur Anmeldung als Liste, je Person Name fett, Stand und ihre Antworten', () => {
     const text = teamMailText(einstellungen(), antworten(), BEIDE, '7K2P9X');
-    expect(text).not.toMatch(/\n/);
-    expect(text.split(' | ')).toEqual([
-      'Anmelde-Nr. 7K2P9X',
-      'Telefon: 0151 111; Erziehungsberechtigte: Maria Beispiel, 0151 111, Tom Beispiel, ✓ erziehungsberechtigt und einverstanden; Unterschrift: unterschrieben',
-      'Jonas Beispiel (Platz): Allergien oder Unverträglichkeiten: Nüsse; Dürfen Fotos veröffentlicht werden?: Ja',
-      'Lena Beispiel (Warteliste): Dürfen Fotos veröffentlicht werden?: Nein',
+    expect(text.split('\n\n')).toEqual([
+      '**Anmelde-Nr.:** 7K2P9X',
+      [
+        '- **Telefon:** 0151 111',
+        '- **Erziehungsberechtigte:** Maria Beispiel, 0151 111, Tom Beispiel, ✓ erziehungsberechtigt und einverstanden',
+        '- **Unterschrift:** unterschrieben',
+      ].join('\n'),
+      '**Jonas Beispiel** (Platz)',
+      '- **Allergien oder Unverträglichkeiten:** Nüsse\n- **Dürfen Fotos veröffentlicht werden?:** Ja',
+      '**Lena Beispiel** (Warteliste)',
+      '- **Dürfen Fotos veröffentlicht werden?:** Nein',
     ]);
   });
 
-  it('abgewählte Fragen fehlen; eigener Text mit [Frage] – je Person die verschiedenen Antworten', () => {
+  it('abgewählte Fragen fehlen; eigener Text mit [Frage] – Zeilen und Absätze bleiben, je Person die verschiedenen Antworten', () => {
     const e = mit({
-      text: 'Neu: [Anmelde-Nr.]\nFotos: [Dürfen Fotos veröffentlicht werden?], Tel. [Telefon], [Gibt es nicht]',
+      text: 'Neu: [Anmelde-Nr.]\nFotos: [Dürfen Fotos veröffentlicht werden?], Tel. [Telefon]\n\n[Gibt es nicht]',
       ohne: ['allergy', 'eltern', 'sign'],
     });
-    expect(teamMailText(e, antworten(), BEIDE, '7K2P9X').split(' | ')).toEqual([
-      'Neu: 7K2P9X Fotos: Ja, Nein, Tel. 0151 111, [Gibt es nicht]',
-      'Anmelde-Nr. 7K2P9X',
-      'Telefon: 0151 111',
-      'Jonas Beispiel (Platz): Dürfen Fotos veröffentlicht werden?: Ja',
-      'Lena Beispiel (Warteliste): Dürfen Fotos veröffentlicht werden?: Nein',
+    expect(teamMailText(e, antworten(), BEIDE, '7K2P9X').split('\n\n')).toEqual([
+      'Neu: 7K2P9X  \nFotos: Ja, Nein, Tel. 0151 111',
+      '\\[Gibt es nicht\\]',
+      '**Anmelde-Nr.:** 7K2P9X',
+      '- **Telefon:** 0151 111',
+      '**Jonas Beispiel** (Platz)',
+      '- **Dürfen Fotos veröffentlicht werden?:** Ja',
+      '**Lena Beispiel** (Warteliste)',
+      '- **Dürfen Fotos veröffentlicht werden?:** Nein',
     ]);
+  });
+
+  it('Antworten können nichts umformatieren: Markdown-Zeichen geschützt, Umbrüche werden „, “', () => {
+    const a = antworten();
+    a.anmeldung.tel = '*0151* _111_ [x] `y` \\';
+    a.personen[0].allergy = '# Nüsse\n- Milch';
+    const text = teamMailText(einstellungen(), a, BEIDE.slice(0, 1));
+    expect(text).toContain('- **Telefon:** \\*0151\\* \\_111\\_ \\[x\\] \\`y\\` \\\\');
+    // Mitten in der Zeile sind # und - harmlos – nur ein Umbruch würde sie zum Zeilenanfang machen.
+    expect(text).toContain('- **Allergien oder Unverträglichkeiten:** # Nüsse, - Milch');
+    // Im eigenen Text am Zeilenanfang: Überschrift, Liste, Nummer würden greifen – also geschützt.
+    const eigen = teamMailText(
+      mit({ text: '# Neu\n- da\n2026. Jahr', ohne: ['tel', 'eltern', 'sign', 'allergy', 'foto'] }),
+      a,
+      [],
+    );
+    expect(eigen).toBe('\\# Neu  \n\\- da  \n2026\\. Jahr');
   });
 
   it('noch zu bestätigen: Stand und Vermerk; offen Gebliebene gehören nicht hinein', () => {
@@ -69,7 +97,7 @@ describe('teamMailText', () => {
       ],
     );
     expect(text).toBe(
-      'Jonas Beispiel (muss die Anmeldung noch per Mail bestätigen) | Die Person muss ihre Anmeldung noch per Mail bestätigen – erst dann ist sie angemeldet.',
+      '**Jonas Beispiel** (muss die Anmeldung noch per Mail bestätigen)\n\nDie Person muss ihre Anmeldung noch per Mail bestätigen – erst dann ist sie angemeldet.',
     );
     expect(teamPersonen(BEIDE.concat({ index: 2, name: 'X', ergebnis: 'ausgebucht' }))).toEqual(
       BEIDE,
@@ -81,20 +109,29 @@ describe('teamMailText', () => {
     // „Fotos?“ nur zeigen, wenn „Allergien“ leer ist – bei Jonas (Nüsse) ausgeblendet, seine Antwort fällt weg.
     feld(e, 'foto').bed = { modus: 'alle', regeln: [{ feld: 'allergy', op: 'leer' }] };
     const text = teamMailText(e, antworten(), BEIDE);
-    expect(text).toContain('Jonas Beispiel (Platz): Allergien oder Unverträglichkeiten: Nüsse |');
-    expect(text).toContain('Lena Beispiel (Warteliste): Dürfen Fotos veröffentlicht werden?: Nein');
-    expect(text).not.toContain(': Ja');
+    expect(text).toContain(
+      '**Jonas Beispiel** (Platz)\n\n- **Allergien oder Unverträglichkeiten:** Nüsse\n\n**Lena',
+    );
+    expect(text).toContain(
+      '**Lena Beispiel** (Warteliste)\n\n- **Dürfen Fotos veröffentlicht werden?:** Nein',
+    );
+    expect(text).not.toContain(':** Ja');
   });
 
-  it('Vorschau: eigene Werte statt Antworten', () => {
-    const text = teamMailText(
-      mit({ ohne: ['eltern', 'sign', 'allergy', 'foto', 'note'], text: 'Tel. [Telefon]' }),
+  it('Vorschau: eigene Werte statt Antworten; HTML aus denselben Teilen, Sonderzeichen geschützt', () => {
+    const teile = teamMailTeile(
+      mit({ ohne: ['eltern', 'sign', 'allergy', 'foto', 'note'], text: 'Tel. [Telefon] <b>' }),
       { anmeldung: {}, personen: [{}] },
       [{ index: 0, name: 'Vorname Nachname', ergebnis: 'angemeldet' }],
       'ABC234',
       () => '…',
     );
-    expect(text).toBe('Tel. … | Anmelde-Nr. ABC234 | Telefon: … | Vorname Nachname (Platz)');
+    expect(alsMarkdown(teile)).toBe(
+      'Tel. … <b>\n\n**Anmelde-Nr.:** ABC234\n\n- **Telefon:** …\n\n**Vorname Nachname** (Platz)',
+    );
+    expect(alsHtml(teile)).toBe(
+      '<p>Tel. … &lt;b&gt;</p><p><b>Anmelde-Nr.:</b> ABC234</p><ul><li><b>Telefon:</b> …</li></ul><p><b>Vorname Nachname</b> (Platz)</p>',
+    );
   });
 });
 

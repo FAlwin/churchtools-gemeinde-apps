@@ -1,0 +1,409 @@
+/**
+ * **Eine Runde der Brücke: ChurchTools → ProPresenter** (A17-2c-1). Jede Minute und auf einen Auftrag hin:
+ *
+ * 1. Den Termin bestimmen (`terminKandidaten`/`terminWahl`, Termine alle 10 Minuten neu), Ablauf und Live-Stand lesen.
+ * 2. Die Ablage lesen – **ein** Aufruf für Lebenszeichen, Merkliste und Auftrag.
+ * 3. Unsere Playlist lesen (UUID aus der Merkliste) oder anlegen (`playlistName`, einmal festgelegt, nie umbenannt).
+ * 4. Soll-Liste bilden, zusammenführen, und nur schreiben, wenn `abgleichPause` nichts dagegen hat (oder der Knopf gedrückt
+ *    wurde). Nach dem Schreiben **nachlesen**, die Merkliste neu setzen und in der Ablage festhalten; lief etwas, reparieren.
+ * 5. Den Auftrag erst **nach dem Lesen der Playlist** quittieren – bei einem Schreiben erst nach dem Nachlesen.
+ * 6. Das Lebenszeichen schreiben, wenn sich etwas geändert hat, sonst alle 2 Minuten – in der Uhr von ChurchTools.
+ *
+ * **Die Merkliste in der Hand ist maßgeblich.** Hat ProPresenter geschrieben (neue UUIDs!), die Ablage aber nicht, gilt die
+ * neue Merkliste weiter; vor dem nächsten Schreiben nach ProPresenter muss sie in der Ablage stehen. Sonst hielte die nächste
+ * Runde mit der alten Merkliste alles für fremd und verdoppelte die Playlist.
+ *
+ * Mitschalten (ProPresenter → ChurchTools) kommt mit A17-2c-2.
+ */
+import type { AltAnfragePort } from '@shared/ct/altSchnittstelle';
+import { liveLesen as ctLiveLesen } from '@shared/ct/liveAgenda';
+import type { Wert } from '@shared/ct/modulDaten';
+import type { CtAgenda, CtEvent } from '@shared/ct/typen';
+import { heuteImKalender, tagAusIso } from '@shared/ct/zeit';
+import { abgleichPause, liveAnsichtLaeuft, type PauseGrund } from '@shared/propresenter/abgleich';
+import {
+  auftragOffen,
+  auftragVon,
+  MERK_ART,
+  merkText,
+  merkVon,
+  RECHNER_ART,
+  rechnerListe,
+  rechnerText,
+  type Merkliste,
+  type Quittung,
+  type Rechner,
+} from '@shared/propresenter/ablage';
+import { benoetigteLieder, liedKatalog, sollListe } from '@shared/propresenter/soll';
+import {
+  playlistName,
+  TERMIN_NACHLAUF_MS,
+  terminKandidaten,
+  terminWahl,
+  terminZeitraum,
+} from '@shared/propresenter/termin';
+import type { PpArrangement } from '@shared/propresenter/typen';
+import { zusammenfuehren, type NeuerEintrag } from '@shared/propresenter/zusammenfuehren';
+import type { AblageZugang } from './ablage';
+import type { PpVerbindung } from './pp';
+import {
+  arrangementsLesen,
+  bibliothekenLesen,
+  folieLesen,
+  liveLesen as ppLiveLesen,
+  playlistAnlegen,
+  playlistLesen,
+  playlistSchreiben,
+  reparieren,
+  versionLesen,
+} from './ppPlaylist';
+
+/** Termine werden so oft neu gelesen (ms). */
+export const TERMINE_MS = 10 * 60_000;
+/** So lange gelten Lieder-Katalog und Arrangements aus ProPresenter (ms). */
+export const KATALOG_MS = 5 * 60_000;
+/** Spätestens so oft schreibt die Brücke ihr Lebenszeichen, auch ohne Änderung (ms). */
+export const LEBENSZEICHEN_MS = 2 * 60_000;
+/** Eine UUID von ProPresenter ist so lang – für die Probe, ob die Merkliste nach dem Schreiben in einen Wert passt. */
+const UUID_LAENGE = 36;
+
+export interface RundeUmgebung {
+  ct: {
+    daten<T>(pfad: string): Promise<T>;
+    /** Jetzt nach der Uhr von ChurchTools (ms). */
+    ctJetzt(): number;
+  };
+  alt: AltAnfragePort;
+  ablage: AblageZugang;
+  pp: PpVerbindung['anfrage'];
+  kennung: string;
+  /** Name aus der Einstellungsdatei – gilt, wenn ProPresenter keinen nennt. */
+  name: string;
+  version: string;
+  zeitzone: () => string;
+  log: (text: string) => void;
+}
+
+interface Gewaehlt {
+  e: CtEvent;
+  /** Alle Termine aus dem Zeitraum – für den Playlist-Namen (alle Termine des Tages mit Ablauf). */
+  alle: CtEvent[];
+  geholt: number;
+}
+
+const meldung = (f: unknown): string => (f instanceof Error ? f.message : String(f));
+const istNichtGefunden = (f: unknown): boolean =>
+  typeof f === 'object' && f !== null && (f as { status?: unknown }).status === 404;
+
+export function bruecke(u: RundeUmgebung) {
+  let gewaehlt: Gewaehlt | null = null;
+  let katalog: { karte: Map<string, string>; zeit: number } | null = null;
+  const arrangements = new Map<string, { liste: PpArrangement[] | undefined; zeit: number }>();
+  let merk: Merkliste | null = null;
+  /** Steht `merk` so in der Ablage? */
+  let merkGespeichert = true;
+  let quittung: Quittung | null = null;
+  let quittungGelesen = false;
+  let abgleich: Rechner['abgleich'] = null;
+  let pause: PauseGrund[] = [];
+  let offen: string[] = [];
+  let ppName: string | null = null;
+  let ppVersion: string | null = null;
+  let playlist: string | null = null;
+  let geschrieben: { zeichen: string; zeit: number } | null = null;
+  let letzterHinweis = '';
+  let laeuft = false;
+
+  async function ablauf(id: number): Promise<CtAgenda | null> {
+    try {
+      return await u.ct.daten<CtAgenda>(`/events/${id}/agenda`);
+    } catch (f) {
+      if (istNichtGefunden(f)) return null;
+      throw f;
+    }
+  }
+
+  const hatAblauf = (a: CtAgenda | null) => !!a?.items?.length;
+
+  /** Der Termin der Brücke – Termine alle 10 Minuten neu, und sobald der gewählte samt Nachlauf vorbei ist. */
+  async function termin(jetzt: number): Promise<Gewaehlt | null> {
+    if (
+      gewaehlt &&
+      jetzt - gewaehlt.geholt < TERMINE_MS &&
+      Date.parse(gewaehlt.e.endDate) > jetzt - TERMIN_NACHLAUF_MS
+    ) {
+      return gewaehlt;
+    }
+    const { von, bis } = terminZeitraum(heuteImKalender(new Date(jetzt), u.zeitzone()));
+    const alle = (await u.ct.daten<CtEvent[]>(`/events?from=${von}&to=${bis}`)) ?? [];
+    const kandidaten = terminKandidaten(alle, jetzt);
+    const mit = new Set<number>();
+    const live = new Set<number>();
+    for (const k of kandidaten) {
+      const a = await ablauf(k.id);
+      if (!hatAblauf(a) || !a) continue;
+      mit.add(k.id);
+      if (a.id === undefined) continue;
+      const s = await ctLiveLesen(u.alt, k.id, a.id);
+      if (s.ok && liveAnsichtLaeuft(s.stand.stelle, a.items, k.id)) live.add(k.id);
+    }
+    const e = terminWahl(kandidaten, (id) => mit.has(id), live);
+    if (e && e.id !== gewaehlt?.e.id) u.log(`Termin: ${e.name} (ID ${e.id})`);
+    if (!e && gewaehlt) u.log('Kein Termin mit Ablauf in den nächsten zwei Wochen');
+    gewaehlt = e ? { e, alle, geholt: jetzt } : null;
+    return gewaehlt;
+  }
+
+  /** Der Name einer neuen Playlist: alle Termine desselben Tages mit Ablauf zählen (Bauplan, Vormerkung 2). */
+  async function neuerName(g: Gewaehlt): Promise<string> {
+    const zone = u.zeitzone();
+    const tag = tagAusIso(g.e.startDate, zone);
+    const mitAblauf: CtEvent[] = [g.e];
+    for (const t of g.alle) {
+      if (t.id === g.e.id || tagAusIso(t.startDate, zone) !== tag) continue;
+      if (hatAblauf(await ablauf(t.id))) mitAblauf.push(t);
+    }
+    return playlistName(g.e, mitAblauf, zone);
+  }
+
+  async function soll(items: CtAgenda['items'], jetzt: number) {
+    if (!katalog || jetzt - katalog.zeit >= KATALOG_MS) {
+      katalog = { karte: liedKatalog(await bibliothekenLesen(u.pp)), zeit: jetzt };
+    }
+    for (const uuid of benoetigteLieder(items, katalog.karte)) {
+      const da = arrangements.get(uuid);
+      if (da && jetzt - da.zeit < KATALOG_MS) continue;
+      arrangements.set(uuid, { liste: await arrangementsLesen(u.pp, uuid), zeit: jetzt });
+    }
+    return sollListe(items, katalog.karte, (uuid) => arrangements.get(uuid)?.liste);
+  }
+
+  /** Die Merkliste in der Ablage festhalten (nachgelesen). Liefert die frischen Werte. */
+  async function merkSpeichern(
+    o: { modul: number; kategorie: number },
+    werte: Wert[],
+    m: Merkliste,
+  ): Promise<Wert[]> {
+    const text = merkText(m);
+    if (text === null) throw new Error('Die Merkliste passt nicht in einen Wert der Ablage.');
+    const nach = await u.ablage.schreiben(
+      o,
+      MERK_ART.art,
+      werte,
+      (w) => merkVon(w, m.terminId, u.kennung)?.wert ?? null,
+      text,
+    );
+    if (merk === m) merkGespeichert = true;
+    return nach;
+  }
+
+  /** Wird die Merkliste nach diesem Schreiben noch in einen Wert passen? Sonst gar nicht erst nach ProPresenter schreiben. */
+  function passtNachSchreiben(m: Merkliste, neu: readonly NeuerEintrag[]): boolean {
+    const probe = neu.map((n) => ({
+      uuid: 'x'.repeat(UUID_LAENGE),
+      key: n.key,
+      gesendet: n.gesendet,
+    }));
+    return merkText({ ...m, eintraege: probe }) !== null;
+  }
+
+  async function lebenszeichen(
+    o: { modul: number; kategorie: number },
+    werte: Wert[],
+    jetzt: number,
+  ): Promise<void> {
+    const r: Rechner = {
+      kennung: u.kennung,
+      name: ppName ?? u.name,
+      zeit: jetzt,
+      version: { bruecke: u.version, pp: ppVersion },
+      termin: gewaehlt ? { id: gewaehlt.e.id, playlist } : null,
+      abgleich,
+      pause,
+      offen,
+      quittung,
+    };
+    // Verglichen wird ohne die Zeiten, die sich jede Runde ändern – sonst schriebe die Brücke jede Minute.
+    const zeichen = JSON.stringify({
+      ...r,
+      zeit: 0,
+      abgleich: abgleich && { ok: abgleich.ok, text: abgleich.text },
+    });
+    if (geschrieben?.zeichen === zeichen && jetzt - geschrieben.zeit < LEBENSZEICHEN_MS) return;
+    await u.ablage.schreiben(
+      o,
+      RECHNER_ART.art,
+      werte,
+      (w) => rechnerListe(w).find((x) => x.rechner.kennung === u.kennung)?.wert ?? null,
+      rechnerText(r),
+    );
+    geschrieben = { zeichen, zeit: jetzt };
+  }
+
+  async function runde(): Promise<void> {
+    if (laeuft) return;
+    laeuft = true;
+    const jetzt = u.ct.ctJetzt();
+    let ort: { modul: number; kategorie: number } | null = null;
+    let werte: Wert[] | null = null;
+    let auftrag: { id: string } | null = null;
+    try {
+      ort = await u.ablage.finden();
+      if (!ort) {
+        u.log(
+          'Die Ablage „ProPresenter“ fehlt in ChurchTools (oder ist nicht sichtbar) – die Brücke wartet.',
+        );
+        return;
+      }
+      werte = await u.ablage.lesen(ort);
+      if (!quittungGelesen) {
+        // Nach einem Neustart: Worauf hat die Brücke zuletzt geantwortet? Sonst führte sie den letzten Auftrag noch einmal aus.
+        quittung =
+          rechnerListe(werte).find((x) => x.rechner.kennung === u.kennung)?.rechner.quittung ??
+          null;
+        quittungGelesen = true;
+      }
+      const v = await versionLesen(u.pp).catch(() => null);
+      if (v) ({ name: ppName, pp: ppVersion } = v);
+
+      const g = await termin(jetzt);
+      if (!g) {
+        pause = [];
+        offen = [];
+        playlist = null;
+        return;
+      }
+      const a = await ablauf(g.e.id);
+      if (!a || !hatAblauf(a) || a.id === undefined) {
+        gewaehlt = null; // beim nächsten Mal neu wählen
+        throw new Error('Der Ablauf des Termins ist nicht (mehr) zu lesen.');
+      }
+      const live = await ctLiveLesen(u.alt, g.e.id, a.id);
+      if (!live.ok) throw new Error(`Live-Stand nicht lesbar (${live.grund}).`);
+
+      const a2 = auftragVon(werte, g.e.id)?.auftrag ?? null;
+      auftrag = a2 && auftragOffen(a2, { quittung }) ? a2 : null;
+      if (auftrag) u.log(`Auftrag „In ProPresenter aktualisieren“ (${auftrag.id})`);
+
+      if (!merk || merk.terminId !== g.e.id) {
+        merk = merkVon(werte, g.e.id, u.kennung)?.merk ?? null;
+        merkGespeichert = true;
+      }
+      if (merk && !merkGespeichert) {
+        // Erst festhalten, was ProPresenter zuletzt vergeben hat – vorher wird nicht geschrieben.
+        werte = await merkSpeichern(ort, werte, merk);
+      }
+
+      let stand = merk ? await playlistLesen(u.pp, merk.playlist) : null;
+      if (!merk || !stand) {
+        if (merk) u.log('Die Playlist gibt es in ProPresenter nicht mehr – lege sie neu an');
+        const name = await neuerName(g);
+        const uuid = await playlistAnlegen(u.pp, name);
+        u.log(`Playlist „${name}“ in ProPresenter angelegt`);
+        merk = { terminId: g.e.id, kennung: u.kennung, playlist: uuid, eintraege: [] };
+        merkGespeichert = false;
+        werte = await merkSpeichern(ort, werte, merk);
+        stand = { name, items: [] };
+      }
+      playlist = stand.name;
+
+      const { neu, aenderungen } = zusammenfuehren(
+        stand.items,
+        merk.eintraege,
+        await soll(a.items, jetzt),
+      );
+      const ppLive = await ppLiveLesen(u.pp);
+      const lage = {
+        ctStelle: live.stand.stelle,
+        items: a.items,
+        terminId: g.e.id,
+        playlistLive: ppLive.playlist === merk.playlist,
+        playlistLeer: stand.items.length === 0,
+      };
+      pause = abgleichPause({ ...lage, knopf: false });
+      const gruende = abgleichPause({ ...lage, knopf: !!auftrag });
+
+      if (aenderungen.length && gruende.length) {
+        offen = aenderungen;
+        const zeichen = aenderungen.join('|');
+        if (zeichen !== letzterHinweis) {
+          letzterHinweis = zeichen;
+          u.log(`Ablauf geändert – pausiert (${gruende.join(', ')}): ${aenderungen.join(' · ')}`);
+        }
+      } else if (aenderungen.length) {
+        if (!passtNachSchreiben(merk, neu)) {
+          throw new Error('Die Playlist wäre zu lang für die Merkliste – nicht geschrieben.');
+        }
+        const folie = lage.playlistLive ? await folieLesen(u.pp) : null;
+        const liveKey = lage.playlistLive
+          ? (merk.eintraege.find((m) => m.uuid === ppLive.item)?.key ?? null)
+          : null;
+        const r = await playlistSchreiben(u.pp, merk.playlist, neu);
+        merk = { ...merk, eintraege: r.merk };
+        merkGespeichert = false;
+        offen = [];
+        letzterHinweis = '';
+        u.log(`Aktualisiert: ${aenderungen.join(' · ')}`);
+        if (lage.playlistLive) u.log(await reparieren(u.pp, merk.playlist, folie, liveKey, neu));
+        try {
+          werte = await merkSpeichern(ort, werte, merk);
+        } catch (f) {
+          u.log(
+            `Merkliste nicht gespeichert (${meldung(f)}) – nächster Versuch vor dem nächsten Schreiben`,
+          );
+        }
+      } else {
+        offen = [];
+      }
+      abgleich = { zeit: jetzt, ok: true };
+      if (auftrag) {
+        quittung = { auftrag: auftrag.id, ergebnis: 'erledigt', zeit: jetzt };
+        u.log('Auftrag erledigt');
+      }
+    } catch (f) {
+      u.log(`Abgleich: ${meldung(f)}`);
+      abgleich = { zeit: jetzt, ok: false, text: meldung(f) };
+      if (auftrag) {
+        quittung = {
+          auftrag: auftrag.id,
+          ergebnis: 'fehlgeschlagen',
+          zeit: jetzt,
+          text: meldung(f),
+        };
+      }
+    } finally {
+      laeuft = false;
+    }
+    if (ort && werte) {
+      await lebenszeichen(ort, werte, jetzt).catch((f: unknown) =>
+        u.log(`Lebenszeichen: ${meldung(f)}`),
+      );
+    }
+  }
+
+  /**
+   * **Während der Pause alle 10 Sekunden:** Liegt ein offener Auftrag in der Ablage, gleich eine Runde – sonst wartete der
+   * Knopf im Dienstplaner bis zur nächsten Minute. Außerhalb der Pause gleicht die Minuten-Runde ohnehin ab.
+   */
+  async function auftragPruefen(): Promise<void> {
+    if (laeuft || !pause.length || !gewaehlt) return;
+    const ort = await u.ablage.finden().catch(() => null);
+    if (!ort) return;
+    const werte = await u.ablage.lesen(ort).catch(() => null);
+    const a = werte && auftragVon(werte, gewaehlt.e.id)?.auftrag;
+    if (a && auftragOffen(a, { quittung })) await runde();
+  }
+
+  return {
+    runde,
+    auftragPruefen,
+    /** Nach dem Aufwachen: Termin neu bestimmen. */
+    vergessen(): void {
+      gewaehlt = null;
+    },
+    /** Für 2c-2 und Tests: die Merkliste in der Hand. */
+    merkliste: () => merk,
+  };
+}
+
+export type Bruecke = ReturnType<typeof bruecke>;

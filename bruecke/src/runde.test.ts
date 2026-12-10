@@ -1,0 +1,602 @@
+/**
+ * Tests der Abgleichsrunde (A17-2c-1) gegen nachgebaute Gegenstellen: ChurchTools (Termine, Ablauf, Live-Stand), die Ablage
+ * mit dem echten `ablageZugang` und ein ProPresenter, das beim `PUT` jedem Eintrag eine neue UUID gibt (§8). Soll-Listen und
+ * Werte entstehen über die echten Erzeuger in `shared/propresenter`.
+ */
+import type { AltAnfragePort } from '@shared/ct/altSchnittstelle';
+import type { ModulPort, Wert } from '@shared/ct/modulDaten';
+import type { CtAgenda, CtAgendaItem, CtEvent } from '@shared/ct/typen';
+import {
+  auftragText,
+  merkVon,
+  rechnerListe,
+  type Auftrag,
+  type Rechner,
+} from '@shared/propresenter/ablage';
+import { ARRANGEMENTS, BIBLIOTHEKEN, lied, punkt } from '@shared/propresenter/testdaten.testutil';
+import type { PpEintrag } from '@shared/propresenter/typen';
+import { describe, expect, it } from 'vitest';
+import { ablageZugang } from './ablage';
+import { CtFehler } from './ct';
+import { PpFehler, type PpVerbindung } from './pp';
+import { bruecke, KATALOG_MS, LEBENSZEICHEN_MS, TERMINE_MS } from './runde';
+
+const KENNUNG = 'a1b2c3d4-0000-4000-8000-000000000001';
+const ZONE = 'Europe/Berlin';
+const MODUL = 7;
+const KATEGORIE = 50;
+const WERTE_PFAD = `/custommodules/${MODUL}/customdatacategories/${KATEGORIE}/customdatavalues`;
+
+// ── ChurchTools ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+class Ct {
+  jetzt = Date.parse('2026-12-12T12:00:00Z');
+  events: CtEvent[] = [];
+  ablaeufe = new Map<number, CtAgenda>();
+  /** `pos_id` je Termin – `null` = nie gestartet. */
+  stelle = new Map<number, number | null>();
+  liveFehler = false;
+  termineGelesen = 0;
+
+  daten = <T>(pfad: string): Promise<T> => {
+    if (pfad.startsWith('/events?')) {
+      this.termineGelesen++;
+      return Promise.resolve(this.events as T);
+    }
+    const m = /^\/events\/(\d+)\/agenda$/.exec(pfad);
+    const a = m && this.ablaeufe.get(Number(m[1]));
+    if (a) return Promise.resolve(structuredClone(a) as T);
+    return Promise.reject(new CtFehler(404, 'nicht gefunden'));
+  };
+
+  alt: AltAnfragePort = {
+    anfrage: (_func, felder) => {
+      if (this.liveFehler) return Promise.reject(new CtFehler(503, 'weg'));
+      return Promise.resolve({
+        pos_id: this.stelle.get(Number(felder.event_id)) ?? null,
+        addseconds: 0,
+        currentTime: Math.floor(this.jetzt / 1000),
+        switchdate: null,
+      });
+    },
+    status: (e) => (e instanceof CtFehler ? e.status : null),
+  };
+
+  termin(id: number, start: string, ende: string, items: CtAgendaItem[] | null): void {
+    this.events.push({ id, name: `Termin ${id}`, startDate: start, endDate: ende });
+    if (items) this.ablaeufe.set(id, { id: id + 10_000, items });
+  }
+}
+
+// ── Ablage (Modul-Daten) ───────────────────────────────────────────────────────────────────────────────────────────────
+
+class Speicher {
+  werte: Wert[] = [];
+  kategorie = true;
+  /** Wie oft das Lesen der Werte noch vorübergehend scheitert. */
+  lesenFehler = 0;
+  /** ChurchTools liefert ohne Leserecht eine leere Liste. */
+  unsichtbar = false;
+  /** Scheitert ein Schreiben mit diesem Inhalt? */
+  schreibFehler: ((value: string) => boolean) | null = null;
+  private naechste = 1;
+
+  port: ModulPort = {
+    kuerzel: () => 'dienstplaner',
+    daten: <T>(pfad: string): Promise<T> => {
+      if (pfad === '/custommodules')
+        return Promise.resolve([{ id: MODUL, shorty: 'dienstplaner' }] as T);
+      if (pfad === `/custommodules/${MODUL}/customdatacategories`) {
+        return Promise.resolve(
+          (this.kategorie ? [{ id: KATEGORIE, shorty: 'dienstplaner-propresenter' }] : []) as T,
+        );
+      }
+      if (pfad === WERTE_PFAD) {
+        if (this.lesenFehler > 0) {
+          this.lesenFehler--;
+          return Promise.reject(new CtFehler(503, 'ChurchTools antwortet gerade nicht'));
+        }
+        return Promise.resolve((this.unsichtbar ? [] : structuredClone(this.werte)) as T);
+      }
+      return Promise.reject(new CtFehler(404, pfad));
+    },
+    schreibe: (pfad, a) => {
+      const value = (a.json as { value?: string } | undefined)?.value ?? '';
+      if (this.schreibFehler?.(value))
+        return Promise.reject(new CtFehler(503, 'Schreiben gescheitert'));
+      if (a.method === 'POST' && pfad === WERTE_PFAD) {
+        this.werte.push({ id: this.naechste++, dataCategoryId: KATEGORIE, value });
+        return Promise.resolve();
+      }
+      const id = Number(pfad.split('/').pop());
+      const w = this.werte.find((x) => x.id === id);
+      if (!w) return Promise.reject(new CtFehler(404, pfad));
+      if (a.method === 'PUT') w.value = value;
+      if (a.method === 'DELETE') this.werte = this.werte.filter((x) => x !== w);
+      return Promise.resolve();
+    },
+    fehler: (s, m) => new CtFehler(s, m),
+    istKeinRecht: (e) => e instanceof CtFehler && e.status === 403,
+    istNichtGefunden: (e) => e instanceof CtFehler && e.status === 404,
+  };
+
+  rechner(): Rechner[] {
+    return rechnerListe(this.werte).map((x) => x.rechner);
+  }
+
+  auftrag(a: Auftrag): void {
+    this.werte.push({ id: this.naechste++, dataCategoryId: KATEGORIE, value: auftragText(a) });
+  }
+}
+
+// ── ProPresenter ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+class Pp {
+  playlists = new Map<string, { name: string; items: PpEintrag[] }>();
+  live: { playlist: string; item: string } | null = null;
+  folie: { uuid: string; index: number } | null = null;
+  anfragen: string[] = [];
+  putFehler = false;
+  /** Nachlesen nach dem `PUT` liefert einen Eintrag zu wenig. */
+  nachlesenKuerzen = false;
+  private zaehler = 0;
+
+  anfrage = (async (pfad: string, init: RequestInit = {}) => {
+    const art = init.method ?? 'GET';
+    this.anfragen.push(`${art} ${pfad}`);
+    if (pfad === '/version') return { name: 'Mac-mini', host_description: 'ProPresenter 22' };
+    if (pfad === '/v1/libraries') return [{ uuid: 'BIB-1' }];
+    if (pfad === '/v1/library/BIB-1') return BIBLIOTHEKEN[0];
+    if (pfad === '/v1/playlist/active') {
+      return {
+        presentation: this.live && {
+          playlist: { uuid: this.live.playlist },
+          item: { uuid: this.live.item },
+        },
+      };
+    }
+    if (pfad === '/v1/presentation/slide_index') {
+      return (
+        this.folie && {
+          presentation_index: {
+            presentation_id: { uuid: this.folie.uuid },
+            index: this.folie.index,
+          },
+        }
+      );
+    }
+    const praes = /^\/v1\/presentation\/([^/]+)$/.exec(pfad);
+    if (praes) return { presentation: { arrangements: ARRANGEMENTS[praes[1]] ?? [] } };
+    if (pfad === '/v1/playlists' && art === 'POST') {
+      const uuid = `PL-${++this.zaehler}`;
+      const { name } = JSON.parse(init.body as string) as { name: string };
+      this.playlists.set(uuid, { name, items: [] });
+      return { id: { uuid, name } };
+    }
+    const pl = /^\/v1\/playlist\/([^/]+)(\/.*)?$/.exec(pfad);
+    const p = pl && this.playlists.get(pl[1]);
+    if (!pl || !p) throw new PpFehler(404, `ProPresenter ${pfad} → 404`);
+    if (pl[2]) return null; // focus, trigger
+    if (art === 'PUT') {
+      if (this.putFehler) throw new PpFehler(400, `ProPresenter ${pfad} → 400`);
+      p.items = (JSON.parse(init.body as string) as PpEintrag[]).map((e) => ({
+        ...e,
+        id: { ...e.id, uuid: `E-${++this.zaehler}` },
+      }));
+      if (this.nachlesenKuerzen) p.items = p.items.slice(1);
+      return null;
+    }
+    return { id: { uuid: pl[1], name: p.name }, items: structuredClone(p.items) };
+  }) as PpVerbindung['anfrage'];
+
+  zaehle(was: string): number {
+    return this.anfragen.filter((a) => a.startsWith(was)).length;
+  }
+
+  einzige(): { uuid: string; name: string; items: PpEintrag[] } {
+    expect(this.playlists.size).toBe(1);
+    const [uuid, p] = [...this.playlists][0];
+    return { uuid, ...p };
+  }
+}
+
+// ── Aufbau ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const ABLAUF = (): CtAgendaItem[] => [
+  punkt({ id: 1, title: 'Ankommen', isBeforeEvent: true, duration: 600 }),
+  punkt({ id: 2, title: 'Begrüßung', duration: 300 }),
+  { ...lied('Du hast Erbarmen'), id: 3 },
+  punkt({ id: 4, title: 'Predigt', duration: 1800 }),
+];
+
+function aufbau() {
+  const ct = new Ct();
+  const speicher = new Speicher();
+  const pp = new Pp();
+  const log: string[] = [];
+  ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', ABLAUF());
+  const neu = () =>
+    bruecke({
+      ct: { daten: ct.daten, ctJetzt: () => ct.jetzt },
+      alt: ct.alt,
+      ablage: ablageZugang(speicher.port, 'Der Dienstplaner'),
+      pp: pp.anfrage,
+      kennung: KENNUNG,
+      name: 'aus der Datei',
+      version: '0.1.0',
+      zeitzone: () => ZONE,
+      log: (t) => log.push(t),
+    });
+  return { ct, speicher, pp, log, b: neu(), neu };
+}
+
+const auftrag = (id: string, zeit: number): Auftrag => ({
+  terminId: 397,
+  id,
+  wer: { personId: 5, name: 'Alwin' },
+  zeit,
+});
+
+const namen = (items: readonly PpEintrag[]) => items.map((e) => e.id.name);
+const SOLL_NAMEN = [
+  'Vor Beginn',
+  'Ankommen (10 Min)',
+  'Beginn',
+  'Begrüßung (5 Min)',
+  'Du hast Erbarmen',
+  'Predigt (30 Min)',
+];
+
+// ── Tests ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('erste Runde', () => {
+  it('legt die Playlist an (nur Datum), füllt sie und hält Merkliste und Lebenszeichen fest', async () => {
+    const { b, pp, speicher } = aufbau();
+    await b.runde();
+    const pl = pp.einzige();
+    expect(pl.name).toBe('13.12.2026');
+    expect(namen(pl.items)).toEqual(SOLL_NAMEN);
+    const merk = merkVon(speicher.werte, 397, KENNUNG)?.merk;
+    expect(merk?.playlist).toBe(pl.uuid);
+    expect(merk?.eintraege.map((e) => e.uuid)).toEqual(pl.items.map((e) => e.id.uuid));
+    const [r] = speicher.rechner();
+    expect(r).toMatchObject({
+      kennung: KENNUNG,
+      name: 'Mac-mini',
+      version: { bruecke: '0.1.0', pp: 'ProPresenter 22' },
+      termin: { id: 397, playlist: '13.12.2026' },
+      abgleich: { ok: true },
+      pause: [],
+      offen: [],
+      quittung: null,
+    });
+  });
+
+  it('schreibt das Lebenszeichen in der Uhr von ChurchTools', async () => {
+    const { b, ct, speicher } = aufbau();
+    ct.jetzt += 12_345;
+    await b.runde();
+    expect(speicher.rechner()[0].zeit).toBe(ct.jetzt);
+  });
+
+  it('nennt die Uhrzeit, wenn am selben Tag ein zweiter Termin einen Ablauf hat – auch einer, der schon vorbei ist', async () => {
+    const { b, ct, pp } = aufbau();
+    ct.events = [];
+    ct.termin(396, '2026-12-13T07:00:00Z', '2026-12-13T08:00:00Z', ABLAUF());
+    ct.termin(397, '2026-12-13T18:00:00Z', '2026-12-13T19:30:00Z', ABLAUF());
+    ct.jetzt = Date.parse('2026-12-13T12:00:00Z'); // der Morgen samt Nachlauf ist vorbei
+    await b.runde();
+    expect(pp.einzige().name).toBe('13.12.2026 19:00');
+  });
+
+  it('wartet ohne Kategorie „ProPresenter“ und schreibt nichts nach ProPresenter', async () => {
+    const { b, pp, speicher, log } = aufbau();
+    speicher.kategorie = false;
+    await b.runde();
+    expect(pp.zaehle('POST')).toBe(0);
+    expect(pp.zaehle('PUT')).toBe(0);
+    expect(speicher.werte).toEqual([]);
+    expect(log.join('\n')).toMatch(/Ablage „ProPresenter“ fehlt/);
+  });
+});
+
+describe('Termin', () => {
+  it('liest die Termine nur alle 10 Minuten neu', async () => {
+    const { b, ct } = aufbau();
+    await b.runde();
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(ct.termineGelesen).toBe(1);
+    ct.jetzt += TERMINE_MS;
+    await b.runde();
+    expect(ct.termineGelesen).toBe(2);
+  });
+
+  it('wechselt eine Stunde nach dem Ende zum nächsten Termin mit Ablauf – mit eigener Playlist', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    ct.termin(398, '2026-12-20T09:00:00Z', '2026-12-20T10:30:00Z', ABLAUF());
+    ct.jetzt = Date.parse('2026-12-13T11:25:00Z'); // noch im Nachlauf
+    await b.runde();
+    expect(pp.playlists.size).toBe(1);
+    ct.jetzt = Date.parse('2026-12-13T11:31:00Z'); // keine 10 Minuten später, aber der Nachlauf ist um
+    await b.runde();
+    expect(pp.playlists.size).toBe(2);
+    expect([...pp.playlists.values()].map((p) => p.name)).toEqual(['13.12.2026', '20.12.2026']);
+    expect(speicher.rechner()[0].termin).toEqual({ id: 398, playlist: '20.12.2026' });
+  });
+
+  it('nimmt den Termin, dessen Live-Ansicht schon läuft', async () => {
+    const { b, ct, pp } = aufbau();
+    ct.termin(398, '2026-12-13T18:00:00Z', '2026-12-13T19:30:00Z', ABLAUF());
+    ct.stelle.set(398, 1);
+    await b.runde();
+    expect(pp.einzige().name).toBe('13.12.2026 19:00');
+  });
+});
+
+describe('Abgleich', () => {
+  it('liest die Bibliotheken von ProPresenter nicht jede Minute', async () => {
+    const { b, ct, pp } = aufbau();
+    await b.runde();
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(pp.zaehle('GET /v1/libraries')).toBe(1);
+    ct.jetzt += KATALOG_MS;
+    await b.runde();
+    expect(pp.zaehle('GET /v1/libraries')).toBe(2);
+  });
+
+  it('schreibt nicht, wenn sich nichts geändert hat', async () => {
+    const { b, pp } = aufbau();
+    await b.runde();
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(1);
+  });
+
+  it('gleicht eine Änderung im Ablauf ab und hält die neuen UUIDs fest', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    const pl = pp.einzige();
+    expect(namen(pl.items)).toEqual([...SOLL_NAMEN, 'Segen (2 Min)']);
+    const merk = merkVon(speicher.werte, 397, KENNUNG)?.merk;
+    expect(merk?.eintraege.map((e) => e.uuid)).toEqual(pl.items.map((e) => e.id.uuid));
+  });
+
+  it('pausiert, solange die Live-Ansicht läuft – nur „offen“ im Lebenszeichen', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    ct.stelle.set(397, 2);
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(1);
+    expect(speicher.rechner()[0]).toMatchObject({
+      pause: ['live-ansicht'],
+      offen: ['neu: Segen (2 Min)'],
+    });
+  });
+
+  it('pausiert, solange unsere Playlist in ProPresenter live ist', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    const pl = pp.einzige();
+    pp.live = { playlist: pl.uuid, item: pl.items[1].id.uuid };
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(1);
+    expect(speicher.rechner()[0].pause).toEqual(['playlist-live']);
+  });
+
+  it('schreibt nicht, wenn der Live-Stand nicht zu lesen ist – sonst schriebe sie womöglich mitten in den Gottesdienst', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    ct.liveFehler = true;
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(1);
+    expect(speicher.rechner()[0].abgleich).toMatchObject({ ok: false });
+  });
+
+  it('legt die Playlist neu an, wenn es sie in ProPresenter nicht mehr gibt – mit einer Merkliste je Termin', async () => {
+    const { b, pp, speicher } = aufbau();
+    await b.runde();
+    pp.playlists.clear();
+    await b.runde();
+    const pl = pp.einzige();
+    expect(namen(pl.items)).toEqual(SOLL_NAMEN);
+    expect(speicher.werte.filter((w) => merkVon([w], 397, KENNUNG))).toHaveLength(1);
+    expect(merkVon(speicher.werte, 397, KENNUNG)?.merk.playlist).toBe(pl.uuid);
+  });
+
+  it('schreibt nicht nach ProPresenter, wenn die Merkliste danach nicht in einen Wert passte', async () => {
+    const { b, ct, pp, log } = aufbau();
+    const viele = Array.from({ length: 200 }, (_, i) =>
+      punkt({ id: 100 + i, title: `Punkt ${i}`, duration: 60 }),
+    );
+    ct.ablaeufe.set(397, { id: 10_397, items: viele });
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(0);
+    expect(log.join('\n')).toMatch(/zu lang für die Merkliste/);
+  });
+
+  it('repariert nach dem Schreiben, wenn etwas lief: fokussieren und dieselbe Folie neu auslösen', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    const pl = pp.einzige();
+    pp.live = { playlist: pl.uuid, item: pl.items[4].id.uuid };
+    pp.folie = { uuid: 'PRAES-ERBARMEN', index: 3 };
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    await b.runde();
+    expect(pp.anfragen).toContain(`GET /v1/playlist/${pl.uuid}/focus`);
+    expect(pp.anfragen).toContain('GET /v1/presentation/PRAES-ERBARMEN/3/trigger');
+  });
+
+  it('repariert nicht, wenn nichts lief', async () => {
+    const { b, ct, pp } = aufbau();
+    await b.runde();
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('GET /v1/playlist/PL-1/')).toBe(0);
+  });
+});
+
+describe('Merkliste in der Ablage', () => {
+  it('schreibt nach einem gescheiterten Festhalten erst die Merkliste – und verdoppelt die Playlist nicht', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    speicher.schreibFehler = (v) => v.includes('dienstplaner-pp-merk');
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(2);
+    speicher.schreibFehler = null;
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 6, title: 'Gebet', duration: 120 }));
+    await b.runde();
+    const pl = pp.einzige();
+    expect(namen(pl.items)).toEqual([...SOLL_NAMEN, 'Segen (2 Min)', 'Gebet (2 Min)']);
+    expect(merkVon(speicher.werte, 397, KENNUNG)?.merk.eintraege.map((e) => e.uuid)).toEqual(
+      pl.items.map((e) => e.id.uuid),
+    );
+  });
+
+  it('schreibt nicht nach ProPresenter, solange die neue Merkliste nicht festgehalten ist', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    speicher.schreibFehler = (v) => v.includes('dienstplaner-pp-merk');
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 6, title: 'Gebet', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(2);
+  });
+});
+
+describe('Lebenszeichen', () => {
+  it('schreibt ohne Änderung erst nach 2 Minuten wieder', async () => {
+    const { b, ct, speicher } = aufbau();
+    await b.runde();
+    const erst = speicher.rechner()[0].zeit;
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(speicher.rechner()[0].zeit).toBe(erst);
+    ct.jetzt += LEBENSZEICHEN_MS;
+    await b.runde();
+    expect(speicher.rechner()[0].zeit).toBe(ct.jetzt);
+  });
+
+  it('legt nach einem vorübergehenden Lesefehler kein zweites Lebenszeichen an', async () => {
+    const { b, ct, speicher } = aufbau();
+    await b.runde();
+    speicher.lesenFehler = 1;
+    ct.jetzt += LEBENSZEICHEN_MS;
+    await b.runde();
+    await b.runde();
+    expect(speicher.rechner()).toHaveLength(1);
+    expect(rechnerListe(speicher.werte)).toHaveLength(1);
+    expect(speicher.werte.filter((w) => w.value.includes('dienstplaner-pp-rechner'))).toHaveLength(
+      1,
+    );
+  });
+
+  it('legt ohne Leserecht an der Kategorie nicht bei jedem Takt ein neues an', async () => {
+    const { b, ct, speicher } = aufbau();
+    speicher.unsichtbar = true;
+    for (let i = 0; i < 3; i++) {
+      await b.runde();
+      ct.jetzt += LEBENSZEICHEN_MS;
+    }
+    expect(speicher.werte.filter((w) => w.value.includes('dienstplaner-pp-rechner'))).toHaveLength(
+      1,
+    );
+  });
+});
+
+describe('Auftrag „In ProPresenter aktualisieren“', () => {
+  it('schreibt trotz Pause und quittiert erst danach', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    ct.stelle.set(397, 2);
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    await b.runde();
+    expect(namen(pp.einzige().items)).toContain('Segen (2 Min)');
+    expect(speicher.rechner()[0].quittung).toEqual({
+      auftrag: 'k1',
+      ergebnis: 'erledigt',
+      zeit: ct.jetzt,
+    });
+  });
+
+  it('führt denselben Auftrag nicht zweimal aus – auch nicht nach einem Neustart', async () => {
+    const { b, ct, pp, speicher, neu } = aufbau();
+    await b.runde();
+    ct.stelle.set(397, 2);
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    await b.runde();
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 6, title: 'Gebet', duration: 120 }));
+    await b.runde();
+    await neu().runde();
+    expect(pp.zaehle('PUT')).toBe(2);
+  });
+
+  it('quittiert ohne Änderung als erledigt, ohne zu schreiben', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(1);
+    expect(speicher.rechner()[0].quittung).toMatchObject({ auftrag: 'k1', ergebnis: 'erledigt' });
+  });
+
+  it('quittiert „fehlgeschlagen“, wenn ProPresenter das Schreiben ablehnt', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    pp.putFehler = true;
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    await b.runde();
+    expect(speicher.rechner()[0].quittung).toMatchObject({
+      auftrag: 'k1',
+      ergebnis: 'fehlgeschlagen',
+      text: expect.stringMatching(/400/) as string,
+    });
+  });
+
+  it('quittiert nicht „erledigt“, wenn das Nachlesen nicht passt – ein 204 ist kein Beleg', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    pp.nachlesenKuerzen = true;
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    await b.runde();
+    expect(speicher.rechner()[0].quittung).toMatchObject({
+      auftrag: 'k1',
+      ergebnis: 'fehlgeschlagen',
+    });
+  });
+
+  it('wird während der Pause binnen 10 Sekunden ausgeführt (auftragPruefen)', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    await b.runde();
+    ct.stelle.set(397, 2);
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(1);
+    await b.auftragPruefen();
+    expect(pp.zaehle('PUT')).toBe(1);
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    await b.auftragPruefen();
+    expect(pp.zaehle('PUT')).toBe(2);
+    expect(speicher.rechner()[0].quittung).toMatchObject({ auftrag: 'k1', ergebnis: 'erledigt' });
+  });
+
+  it('übergeht den Auftrag eines anderen Termins', async () => {
+    const { b, ct, speicher } = aufbau();
+    await b.runde();
+    speicher.auftrag({ ...auftrag('k9', ct.jetzt), terminId: 999 });
+    await b.runde();
+    expect(speicher.rechner()[0].quittung).toBeNull();
+  });
+});

@@ -96,7 +96,10 @@ export function Freigaben({
   zugang: Zugang;
   ich: Schreiber;
   gemeinde: string | null;
-  /** Die Website-Gruppe – Mails gehen an die Einreichenden und lesen die Leitung dort (W3b-3; Bereiche erst W3b-4c). */
+  /**
+   * Die Website-Gruppe – Mails gehen an die Einreichenden (W3b-3); gesendet wird mit einer Gruppe, in der man Mitglied ist
+   * (`mailGruppe`, je Bereich der Seite – W3b-4c).
+   */
   gruppe: number;
   /** Die Namen der Bereiche – für Meldungen und die Zeile unter dem Titel (W3b-4b). */
   bereiche?: BereichsNamen;
@@ -144,7 +147,7 @@ export function Freigaben({
   const ziel = (e: Eintrag): Ziel => ({ einheit: e.einheit, id: e.id });
 
   /** Wohin die Mails gehören (W3b-3). */
-  const mailOrt = { modul: kategorien.modul, entwuerfe: kategorien.entwuerfe, gruppe };
+  const mailOrt = { modul: kategorien.modul, entwuerfe: kategorien.entwuerfe, gruppe, zugang };
   /** Den Hinweis zur Mail an eine Meldung hängen – ohne Hinweis bleibt die Meldung, wie sie ist. */
   const mitHinweis = (text: string, ergebnis: MailErgebnis, zweck: MailZweck): string => {
     const h = mailHinweis(ergebnis, zweck);
@@ -168,7 +171,11 @@ export function Freigaben({
       if (!eingereicht) return text;
       return mitHinweis(
         text,
-        await mailFreigaben(mailOrt, [{ titel: e.titel, einreicher: eingereicht.von }], ich),
+        await mailFreigaben(
+          mailOrt,
+          [{ titel: e.titel, einreicher: eingereicht.von, bereich: e.bereich }],
+          ich,
+        ),
         'freigeben',
       );
     }, `„${e.titel}“ wurde nicht veröffentlicht – online steht weiter die bisherige Fassung.`);
@@ -190,7 +197,12 @@ export function Freigaben({
         `„${e.titel}“ ist mit deiner Anmerkung zurückgegeben.`,
         await mailZurueck(
           mailOrt,
-          { seite: e.titel, anmerkung: anmerkung.trim(), einreicher: e.status?.von ?? null },
+          {
+            seite: e.titel,
+            anmerkung: anmerkung.trim(),
+            einreicher: e.status?.von ?? null,
+            bereich: e.bereich,
+          },
           ich,
         ),
         'zurueck',
@@ -237,7 +249,7 @@ export function Freigaben({
       const freigegeben = r.geschafft.flatMap((z) => {
         const e = fuerAlle.find((x) => x.schluessel === `${z.einheit}:${z.id}`);
         return e?.einheit === 'seite' && e.status?.zustand === 'eingereicht'
-          ? [{ titel: e.titel, einreicher: e.status.von }]
+          ? [{ titel: e.titel, einreicher: e.status.von, bereich: e.bereich }]
           : [];
       });
       const mailHinweisText =

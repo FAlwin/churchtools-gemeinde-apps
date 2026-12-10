@@ -13,6 +13,14 @@
  * - **unklar** – ChurchTools hat nicht (rechtzeitig) geantwortet und nichts ist belegt: **nichts wird wiederholt** (doppelte Mails).
  * Ist der Schalter aus oder niemand übrig, gibt es weder Aufruf noch Hinweis (`aus`, `niemand`).
  *
+ * **Bereiche (W3b-4c, E-W29):** Bei einer Seite einer Untergruppe U geht die Mail an die Leitung von U (live gelesen: Rollen,
+ * Wert `website-leitung` von U, Mitglieder) **und** an die Leitung der Website – diese aus dem Wert `website-empfaenger`, den
+ * `empfaengerNachziehen` beim Öffnen durch die Leitung der Website festhält (fehlt er: nur die Leitung von U, kein Fehler).
+ * **Offene Lücke (ungemessen):** Ob ein Website-Redakteur, der nicht in U ist, Mitglieder und Rollen von U lesen kann. Liefert
+ * ChurchTools dort `[]`, bekommt nur die Leitung der Website die Mail; ein echter Lesefehler (Netz, 5xx, 401/403) lässt – wie
+ * bisher – die Planung scheitern (`nichtVerschickt` mit Grund, die Handlung selbst bleibt gültig).
+ * Gesendet wird mit einer Gruppe, in der der Handelnde Mitglied ist (`mailGruppe`).
+ *
  * Keine Namen, IDs oder Adressen in `console.*`.
  */
 import { modulPort } from '@ui/ct/modulPort';
@@ -27,10 +35,12 @@ import type { Schreiber } from '@shared/ct/sperre';
 import { mitgliederAus, type RohMitglied } from '@shared/organigramm/mitglieder';
 import {
   freigabeMails,
-  leitungEmpfaenger,
   leitungsRollen,
   leitungsTypen,
+  leitungVon,
+  mailGruppe,
   mailText,
+  ohneMich,
   zurueckEmpfaenger,
   type FreigegebeneSeite,
   type GruppenMitglied,
@@ -38,17 +48,35 @@ import {
   type MailInhalt,
   type MailPerson,
 } from '@shared/website/mail';
-import { leitungAusWerten, mailAnAusWerten } from '@shared/website/mailWerte';
+import {
+  empfaengerAusWerten,
+  empfaengerSetzen,
+  leitungAusWerten,
+  mailAnAusWerten,
+} from '@shared/website/mailWerte';
+import { leitetWebsite, type Zugang } from '@shared/website/zugang';
 
-/** Wohin die Mails gehören: das Modul, die Kategorie „Entwürfe“ (dort liegen Schalter und Leitung) und die Website-Gruppe. */
+/**
+ * Wohin die Mails gehören: das Modul, die Kategorie „Entwürfe“ (dort liegen Schalter, Leitung und Empfänger), die
+ * Website-Gruppe und der Zugang des Handelnden (für die Absender-Gruppe, `mailGruppe`).
+ */
 export interface MailOrt {
   modul: number;
   entwuerfe: number;
   /**
-   * Die Website-Gruppe (Obergruppe). Untergruppen kommen in W3b-4c dazu (E-W29). Bis dahin liest ein Redakteur, der nur in einer
-   * Untergruppe ist, hier eine leere Mitgliederliste (unsichtbar, Messung W3b-4-0) → „niemand“, keine Mail (`mail.ts`).
+   * Die Website-Gruppe (Obergruppe) – bei Seiten der Website wird ihre Leitung hier live gelesen. Seiten eines Bereichs lesen
+   * die Leitung der Website aus dem Wert `website-empfaenger` (W3b-4c), weil ein Redakteur, der nur in einer Untergruppe ist,
+   * ihre Mitglieder nicht sieht (Messung W3b-4-0).
    */
   gruppe: number;
+  /** Der Zugang des Handelnden – `null`: unbekannt (dann sendet die Website-Gruppe). */
+  zugang: Zugang | null;
+}
+
+/** Der Bereich einer Seite für die Mail: Gruppe (Absender, Leitung) und Name (Mailtext). `null` = die Website. */
+export interface MailBereich {
+  gruppe: number;
+  name: string;
 }
 
 export type MailErgebnis =
@@ -93,23 +121,49 @@ async function gruppenMitglieder(gruppe: number): Promise<GruppenMitglied[]> {
   }));
 }
 
-/** **Die Leitung der Website-Gruppe** als Empfänger – ohne den Handelnden (Rollen aus dem Wert, sonst die Vorbelegung). */
+/**
+ * **Die Leitung einer Gruppe, live gelesen** – mit dem Handelnden (herausgenommen wird erst nach der Vereinigung). Rollen aus
+ * dem Wert `website-leitung` dieser Gruppe (`werteGruppe`: `null` = der Wert der Website ohne `gruppe`), sonst die Vorbelegung.
+ * Wirft bei jedem Lesefehler.
+ */
+async function leitungLive(
+  gruppe: number,
+  werte: readonly Wert[],
+  werteGruppe: number | null,
+): Promise<{ leitung: GruppenMitglied[]; mitglieder: GruppenMitglied[] }> {
+  const [rollenRoh, mitglieder] = await Promise.all([
+    rollenLesen(modulPort, gruppe),
+    gruppenMitglieder(gruppe),
+  ]);
+  const rollen = leitungsRollen(leitungAusWerten(werte, werteGruppe), gruppenRollenAus(rollenRoh));
+  return { leitung: leitungVon(mitglieder, leitungsTypen(rollen, rollenRoh)), mitglieder };
+}
+
+/**
+ * **Wer beim Einreichen / Löschen anfragen benachrichtigt wird** – ohne den Handelnden. Seite der Website: deren Leitung, live
+ * (wie seit W3b-3). Seite des Bereichs U (W3b-4c): die Leitung von U (live) **und** die der Website aus `website-empfaenger`
+ * (fehlt der Wert: nur U).
+ */
 async function leitungLaden(
   o: MailOrt,
   werte: readonly Wert[],
+  bereich: MailBereich | null,
   ichId: number,
 ): Promise<MailPerson[]> {
-  const [rollenRoh, mitglieder] = await Promise.all([
-    rollenLesen(modulPort, o.gruppe),
-    gruppenMitglieder(o.gruppe),
-  ]);
-  const rollen = leitungsRollen(leitungAusWerten(werte), gruppenRollenAus(rollenRoh));
-  return leitungEmpfaenger(mitglieder, leitungsTypen(rollen, rollenRoh), ichId);
+  if (bereich === null) {
+    const { leitung } = await leitungLive(o.gruppe, werte, null);
+    return ohneMich([leitung], ichId);
+  }
+  const { leitung: imBereich } = await leitungLive(bereich.gruppe, werte, bereich.gruppe);
+  const website = (empfaengerAusWerten(werte) ?? []).map((personId) => ({ personId }));
+  return ohneMich([imBereich, website], ichId);
 }
 
 interface GeplanteMail {
   an: MailPerson[];
   inhalt: MailInhalt;
+  /** Die Absender-Gruppe (`group_id`, `mailGruppe`). */
+  gruppe: number;
 }
 
 /**
@@ -134,7 +188,7 @@ async function lauf(
   const ausgaenge: MailErgebnis[] = [];
   for (const m of geplant) {
     try {
-      await mailSenden(o.gruppe, m.an, m.inhalt.betreff, m.inhalt.html, {
+      await mailSenden(m.gruppe, m.an, m.inhalt.betreff, m.inhalt.html, {
         verweigert: VERWEIGERT,
         unklar: UNKLAR,
       });
@@ -153,22 +207,37 @@ async function lauf(
   );
 }
 
-/** **Einreichen / Löschen anfragen → Mail an die Leitung.** */
+/**
+ * **Einreichen / Löschen anfragen → Mail an die Leitung** – bei einer Seite eines Bereichs an dessen Leitung und die der Website
+ * (W3b-4c); der Text nennt dann den Bereich.
+ */
 export function mailAnLeitung(
   o: MailOrt,
-  anlass: { art: 'eingereicht' | 'loeschenAngefragt'; seite: string },
+  anlass: { art: 'eingereicht' | 'loeschenAngefragt'; seite: string; bereich: MailBereich | null },
   ich: Schreiber,
 ): Promise<MailErgebnis> {
-  const text: MailAnlass = { ...anlass, wer: ich.name };
+  const { bereich, ...rest } = anlass;
+  const text: MailAnlass = {
+    ...rest,
+    wer: ich.name,
+    ...(bereich ? { bereich: bereich.name } : {}),
+  };
   return lauf(o, async (werte) => [
-    { an: await leitungLaden(o, werte, ich.person), inhalt: mailText(text, link()) },
+    {
+      an: await leitungLaden(o, werte, bereich, ich.person),
+      inhalt: mailText(text, link()),
+      gruppe: mailGruppe(o.zugang, o.gruppe, bereich?.gruppe ?? null),
+    },
   ]);
 }
 
-/** **Zurückgeben → Mail an den Einreichenden** (`einreicher`: seine Person-ID, `null` = unbekannt). */
+/**
+ * **Zurückgeben → Mail an den Einreichenden** (`einreicher`: seine Person-ID, `null` = unbekannt; `bereich`: der Bereich der
+ * Seite, nur für die Absender-Gruppe).
+ */
 export function mailZurueck(
   o: MailOrt,
-  angaben: { seite: string; anmerkung: string; einreicher: number | null },
+  angaben: { seite: string; anmerkung: string; einreicher: number | null; bereich: number | null },
   ich: Schreiber,
 ): Promise<MailErgebnis> {
   const an = zurueckEmpfaenger(angaben.einreicher, ich.person);
@@ -178,6 +247,7 @@ export function mailZurueck(
         ? []
         : [
             {
+              gruppe: mailGruppe(o.zugang, o.gruppe, angaben.bereich),
               an: [{ personId: an }],
               inhalt: mailText(
                 {
@@ -196,7 +266,8 @@ export function mailZurueck(
 
 /**
  * **Freigeben → Mail an die Einreichenden: eine Mail je Person** mit allen ihren freigegebenen Seiten (auch bei „Alles
- * freigeben“). `seiten` = nur die **eingereichten** Seiten, die jetzt online sind.
+ * freigeben“). `seiten` = nur die **eingereichten** Seiten, die jetzt online sind; die Absender-Gruppe folgt dem Bereich der
+ * ersten Seite dieser Person.
  */
 export function mailFreigaben(
   o: MailOrt,
@@ -206,9 +277,38 @@ export function mailFreigaben(
   return lauf(o, () =>
     Promise.resolve(
       freigabeMails(seiten, ich.person).map((m) => ({
+        gruppe: mailGruppe(o.zugang, o.gruppe, m.bereich),
         an: [{ personId: m.personId }],
         inhalt: mailText({ art: 'freigegeben', wer: ich.name, seiten: m.seiten }, link()),
       })),
     ),
   );
+}
+
+/**
+ * **Die Leitung der Website als Personen festhalten** (W3b-4c, Wert `website-empfaenger`) – beim Öffnen, **nur wer die Website
+ * leitet** (`leitet === 'alle'`, auch der Admin). Die Leitung wird live bestimmt wie beim Einreichen (Rollen, Wert
+ * `website-leitung` ohne `gruppe`, Mitglieder) – **mit** dem Öffnenden selbst; geschrieben wird nur, wenn es abweicht.
+ *
+ * **Vorübergehend ist nicht leer:** Bei jedem Lesefehler (Werte, Rollen, Mitglieder) wird **nicht** geschrieben. Ebenso nicht
+ * bei einer leeren Mitgliederliste – ChurchTools liefert für Unsichtbares `200 []`, und eine sichtbare Website-Gruppe hat
+ * Mitglieder. Läuft nebenher, **wirft nie**; ein Fehler erscheint höchstens als `console.warn` ohne Namen, IDs oder Adressen.
+ * Der Schalter „Mails“ spielt hier keine Rolle: Der Wert sagt nur, wer die Leitung ist – gesendet wird nur, wenn er an ist.
+ */
+export async function empfaengerNachziehen(
+  o: { modul: number; entwuerfe: number; gruppe: number },
+  zugang: Zugang | null,
+): Promise<void> {
+  if (!leitetWebsite(zugang)) return;
+  try {
+    const werte = await werteLesen(modulPort, o.modul, o.entwuerfe);
+    const { leitung, mitglieder } = await leitungLive(o.gruppe, werte, null);
+    if (mitglieder.length === 0) return;
+    await empfaengerSetzen(
+      { p: modulPort, modul: o.modul, kategorie: o.entwuerfe },
+      leitung.map((m) => m.personId),
+    );
+  } catch {
+    console.warn('Website: Empfänger der Mails im Freigabe-Weg nicht nachgezogen');
+  }
 }

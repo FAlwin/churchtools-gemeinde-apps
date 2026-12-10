@@ -332,3 +332,62 @@ describe('Bereich ändern → die Online-Fassung wandert sofort mit (W3b-4b-2, E
     expect(screen.queryByText(/steht online jetzt/)).toBeNull();
   });
 });
+
+describe('Mails je Bereich (W3b-4c)', () => {
+  const ICH = { person: 5, name: 'Rita', fenster: 'f1' };
+  beforeEach(() => {
+    d.setzeStatus.mockImplementation(async (_k, _id, e) => ({
+      zustand: e.zustand,
+      von: 5,
+      name: 'Rita',
+      zeit: '2026-12-10T10:00:00.000Z',
+    }));
+  });
+
+  it('Jugend-Redakteur reicht ein: die Mail bekommt Bereich (Gruppe + Name) und den Zugang für die Absender-Gruppe', async () => {
+    zeigen(JUGEND_REDAKTEUR);
+    await liste();
+    fireEvent.click(await screen.findByRole('button', { name: 'Zur Prüfung einreichen' }));
+    await waitFor(() => expect(m.mailAnLeitung).toHaveBeenCalledTimes(1));
+    expect(m.mailAnLeitung).toHaveBeenCalledWith(
+      { modul: 7, entwuerfe: 20, gruppe: 344, zugang: JUGEND_REDAKTEUR },
+      {
+        art: 'eingereicht',
+        seite: 'Jugendabend',
+        bereich: { gruppe: JUGEND, name: 'Website – Jugend' },
+      },
+      ICH,
+    );
+  });
+
+  it('Seite der Website: ohne Bereich (Text wie bisher)', async () => {
+    zeigen(WEBSITE_REDAKTEUR);
+    const l = await liste();
+    fireEvent.click(within(l).getByText('Impressum'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Zur Prüfung einreichen' }));
+    await waitFor(() => expect(m.mailAnLeitung).toHaveBeenCalledTimes(1));
+    expect(m.mailAnLeitung.mock.calls[0][1]).toEqual({
+      art: 'eingereicht',
+      seite: 'Impressum',
+      bereich: null,
+    });
+  });
+
+  it('Leitung der Jugend veröffentlicht eine eingereichte Jugend-Seite: Freigabe-Mail mit dem Bereich der Seite', async () => {
+    d.ladeWebsite.mockResolvedValue(
+      stand({ status: { j: { zustand: 'eingereicht', von: 9, name: 'Jona', zeit: 'x' } } }),
+    );
+    d.gebeFrei.mockResolvedValue({ stand: 'x', statusEntfernt: true });
+    m.mailFreigaben.mockResolvedValue({ art: 'aus' });
+    zeigen(JUGEND_LEITUNG);
+    await liste();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mehr' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Veröffentlichen' }));
+    await waitFor(() => expect(m.mailFreigaben).toHaveBeenCalledTimes(1));
+    expect(m.mailFreigaben).toHaveBeenCalledWith(
+      { modul: 7, entwuerfe: 20, gruppe: 344, zugang: JUGEND_LEITUNG },
+      [{ titel: 'Jugendabend', einreicher: 9, bereich: JUGEND }],
+      ICH,
+    );
+  });
+});

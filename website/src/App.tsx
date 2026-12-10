@@ -21,6 +21,7 @@ import { Hinweis, Leise } from './Hinweis';
 import { RechteHinweis } from './RechteHinweis';
 import { Seiten } from './Seiten';
 import { ladeFreigaben } from './daten';
+import { empfaengerNachziehen } from './mailVersand';
 import { neueId } from './ids';
 import { ladeStart, type Start } from './start';
 
@@ -127,6 +128,17 @@ export function App() {
   );
   /** Die Website-Gruppe – an ihre Leitung gehen die Mails im Freigabe-Weg (W3b-3). Mit `kategorien` immer da. */
   const gruppe = editor?.einrichtung?.gruppe ?? null;
+  // Die Leitung der Website als Personen festhalten (W3b-4c, `website-empfaenger`) – einmal je Öffnen (je Start), nebenher: Der
+  // Start wartet nicht darauf, und ein Fehler wird nie sichtbar. Nur wer die Website leitet (die Regel prüft `empfaengerNachziehen`).
+  useEffect(() => {
+    if (start?.stand !== 'fertig' || !start.zugang || ohneBereich(start.zugang)) return;
+    const e = start.einrichtung;
+    if (!e || e.entwuerfe === null) return;
+    void empfaengerNachziehen(
+      { modul: start.modul, entwuerfe: e.entwuerfe, gruppe: e.gruppe },
+      start.zugang,
+    );
+  }, [start]);
   // Entwurf und Online-Stand zusammen: für die Liste „Freigaben“ **und** den Zähler am Reiter. Neu gelesen wird beim Wechsel des
   // Reiters (so sieht man, was andere inzwischen eingereicht haben) und nach jeder Handlung (`freigabeStand`); die bisherigen
   // Daten bleiben stehen, bis neue da sind (vorübergehend ist nicht leer).

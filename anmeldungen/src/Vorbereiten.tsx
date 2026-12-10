@@ -310,9 +310,7 @@ export function Vorbereiten(p: VorbereitenProps) {
                   und es gibt keinen Anmeldelink.
                 </p>
                 {darf && (
-                  <FensterKnopf art="zweit" onClick={() => p.onOeffnen('freigeben')}>
-                    Freigeben
-                  </FensterKnopf>
+                  <FensterKnopf onClick={() => p.onOeffnen('freigeben')}>Freigeben</FensterKnopf>
                 )}
               </section>
             )}

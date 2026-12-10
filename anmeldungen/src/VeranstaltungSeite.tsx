@@ -439,8 +439,11 @@ export function VeranstaltungSeite({
     );
   }
   const schritte = schritteBisZurFreigabe(e, a, zeitzone);
+  // A4: Unter „Vorbereiten“ führt die Schrittleiste (erledigt/offen) – das Band „Nächster Schritt“ steht nur noch daneben.
+  const bandDa = entwurf && offen !== 'vorbereiten';
   const kopfMenue: Option[] = [
-    ...(freigebenPlatz(schritte, entwurf, darf) === 'menue'
+    // Das Band trägt „Freigeben“ nur, wo es steht – unter „Vorbereiten“ ersetzt die Schrittleiste es (Schritt 5 hat den Knopf).
+    ...(freigebenPlatz(schritte, entwurf, darf) === 'menue' || (bandDa === false && entwurf && darf)
       ? [
           {
             label: 'Freigeben',
@@ -509,7 +512,7 @@ export function VeranstaltungSeite({
 
       {/* Einstieg (U1, Variante D): vor der Freigabe die Schritte, danach die Kennzahlen. */}
       {entwurf ? (
-        <SchrittLeiste schritte={schritte} darf={darf} onSchritt={schritt} />
+        bandDa && <SchrittLeiste schritte={schritte} darf={darf} onSchritt={schritt} />
       ) : (
         <Kennzahlen
           einstellungen={e}

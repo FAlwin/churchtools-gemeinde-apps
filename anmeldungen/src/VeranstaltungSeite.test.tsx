@@ -1868,7 +1868,8 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
     stelle(true, 2);
     const onReiter = seite();
     expect(await karteIn('Termin')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Nächster Schritt' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Schritte' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Nächster Schritt' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Kennzahlen' })).toBeNull();
     expect(bereich('Vorbereiten').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(bereich('Anmeldungen'));
@@ -1948,9 +1949,9 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
     expect(await screen.findByRole('region', { name: 'Kennzahlen' })).toBeTruthy();
   });
 
-  it('Schrittleiste: der Knopf des nächsten Schritts öffnet sein Fenster', async () => {
+  it('Band „Nächster Schritt“ (neben „Vorbereiten“): der Knopf des nächsten Schritts öffnet sein Fenster', async () => {
     stelle(true, 2, { termin: null });
-    seite();
+    zeigen(undefined, 'anmeldungen');
     fireEvent.click(await screen.findByRole('button', { name: 'Termin wählen' }));
     expect(await screen.findByRole('dialog', { name: 'Termin' })).toBeTruthy();
   });
@@ -2166,10 +2167,12 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
     status: number,
     einstellungen: Partial<OeffentlicheEinstellungen>,
     ab: string | null,
+    // Das Band „Nächster Schritt“ steht nicht unter „Vorbereiten“ (A4: dort führt die Schrittleiste), sondern daneben.
+    reiter: Reiter = 'anmeldungen',
   ) {
     stelle(darf, status, einstellungen);
     m.anmeldungVon.mockResolvedValue({ maxPlaetze: null, warteliste: false, ab, bis: null });
-    zeigen(undefined, 'vorbereiten');
+    zeigen(undefined, reiter);
     await screen.findByRole('heading', { level: 1 });
   }
 
@@ -2192,6 +2195,18 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
       ).toBeTruthy();
       expect(menue()).toEqual(freigebenImMenue ? ['Freigeben', 'Verwalten'] : ['Verwalten']);
     });
+
+  it('unter „Vorbereiten“ gibt es kein Band: „Freigeben“ im Schritt 5 ist der eine blaue Knopf, das Menü hat es auch', async () => {
+    await oeffne(true, 2, kostet('DE02120300000000202051'), AB, 'vorbereiten');
+    expect(screen.queryByRole('region', { name: 'Nächster Schritt' })).toBeNull();
+    // Alles erledigt → die Seite beginnt beim letzten Schritt.
+    expect(blaue()).toEqual(['Freigeben']);
+    expect(menue()).toEqual(['Freigeben', 'Verwalten']);
+    cleanup();
+    await oeffne(true, 2, {}, null, 'vorbereiten');
+    expect(blaue()).toEqual([]);
+    expect(menue()).toEqual(['Freigeben', 'Verwalten']);
+  });
 
   it('der blaue Knopf wandert: nach „Termin wählen“ ist der Anmeldebeginn dran', async () => {
     await oeffne(true, 2, {}, null);
@@ -2239,7 +2254,7 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
   });
 
   it('„Bearbeiten“ an den Karten ist stiller Text, kein Knopf mit Rahmen', async () => {
-    await oeffne(true, 2, {}, null);
+    await oeffne(true, 2, {}, null, 'vorbereiten');
     // Vor der Freigabe zeigt „Vorbereiten“ einen Schritt – alle Schritte der Reihe nach, wie jemand, der alles durchgeht.
     const bearbeiten: HTMLElement[] = [];
     for (const schritt of ['Was & wann', 'Formular', 'Preis & Bezahlen', 'Mails & Datenschutz']) {

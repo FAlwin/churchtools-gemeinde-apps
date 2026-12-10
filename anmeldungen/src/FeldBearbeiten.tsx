@@ -17,8 +17,8 @@ import {
   ANTWORT_MAX,
   JA_NEIN,
   KURZ_MAX,
+  kurznameVorschlag,
   bedingungSatz,
-  istQuelle,
   kurzname,
   moeglicheQuellen,
   type AntwortBedingung,
@@ -36,6 +36,8 @@ import {
 import { geburtsdatumNoetigText } from './anzeige';
 import { ListeBearbeiten } from './ListeBearbeiten';
 import k from './Baukasten.module.scss';
+
+const KURZNAME_LABEL = 'Kurzname · Spalte, Druckliste, Team-Mail';
 
 /**
  * **Ein Feld direkt im Formular bearbeiten** (A5, wie bei Google Forms): Frage, Hilfetext, Antworten und „Pflicht“
@@ -140,6 +142,8 @@ export function FeldBearbeiten({
   const setAntworten = (antworten: AntwortEntwurf[]) => onAendern({ ...d, antworten });
   const eigen = f.art === 'eigen';
   const text = nurText(f.typ);
+  // Nur, solange das Feld leer ist – gespeichert wird, was im Feld steht (Paket D).
+  const vorschlag = f.kurz?.trim() ? null : kurznameVorschlag(f.frage);
   /** F2c: Ein Schritt hat nur seinen Namen (Pflicht) und – wie jedes Feld – „Nur zeigen, wenn …“. */
   const schritt = f.typ === 'schritt';
   const fehler = entwurfFehler(d);
@@ -302,22 +306,30 @@ export function FeldBearbeiten({
           />
         )
       )}
-      {/* F6a: Bei einer Liste benennt der Kurzname die Spalte in der Tabelle und die Summe (Entwurf). */}
-      {!text && (istQuelle(formular, f.id) || f.typ === 'liste') && (
-        <input
-          className={k.hilfe}
-          value={f.kurz ?? ''}
-          maxLength={KURZ_MAX}
-          aria-label={
-            f.typ === 'liste' ? 'Kurzname für Tabelle und Summe' : 'Kurzname für Bedingungen'
-          }
-          placeholder={`${f.typ === 'liste' ? 'Kurzname für Tabelle und Summe' : 'Kurzname für Bedingungen'} (freiwillig): ${kurzname({ ...f, kurz: undefined })}`}
-          onChange={(e) => {
-            const neu: Feld = { ...f, kurz: e.target.value };
-            if (!e.target.value) delete neu.kurz;
-            onAendern({ ...d, feld: neu });
-          }}
-        />
+      {/* Paket D (Fund 23): Der Kurzname ist die Überschrift der Frage – Spalte, Druckliste, Team-Mail, Bedingungen. */}
+      {!text && (
+        <>
+          <input
+            className={k.hilfe}
+            value={f.kurz ?? ''}
+            maxLength={KURZ_MAX}
+            aria-label={KURZNAME_LABEL}
+            placeholder={`${KURZNAME_LABEL} (freiwillig): ${kurzname({ ...f, kurz: undefined })}`}
+            onChange={(e) => {
+              const neu: Feld = { ...f, kurz: e.target.value };
+              if (!e.target.value) delete neu.kurz;
+              onAendern({ ...d, feld: neu });
+            }}
+          />
+          {vorschlag && (
+            <p className={k.kurzVorschlag}>
+              Vorschlag: <b>{vorschlag}</b>{' '}
+              <TextKnopf onClick={() => onAendern({ ...d, feld: { ...f, kurz: vorschlag } })}>
+                Übernehmen
+              </TextKnopf>
+            </p>
+          )}
+        </>
       )}
       {f.typ === 'janein' && kannBedingung ? (
         <div className={k.antworten}>

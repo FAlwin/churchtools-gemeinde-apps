@@ -17,6 +17,7 @@ import {
   ansichtGeaendert,
   ansichtNameFehler,
   ansichtPlatzFehler,
+  ansichtDruckSpalten,
   ansichtSpalten,
   ansichtStand,
   mitAnsichtName,
@@ -49,14 +50,19 @@ import {
 import type { GeladenerStand } from './mitglieder';
 import {
   gezeigteSpalten,
+  istAntwortSpalte,
   mitSpaltenWahl,
+  namensSpalten,
   personSchluessel,
   personZeilen,
   personZellText,
   personSumme,
   type PersonZeile,
+  sichtbareSpalten,
+  spaltenKatalog,
   spaltenWahl,
   summe,
+  wahlAusSpalten,
   wahlGeaendert,
   zellText,
   zellTitel,
@@ -76,7 +82,7 @@ import { FilterChips } from '@ui/bedienung/SpaltenFilter';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { AnmeldungenTabelle } from './AnmeldungenTabelle';
 import { SpaltenFilterFenster } from './SpaltenFilterFenster';
-import { AnsichtFenster, type AnsichtFensterArt } from './AnsichtFenster';
+import { AnsichtFenster, type AnsichtFensterArt, type SpaltenAuswahl } from './AnsichtFenster';
 import { SpaltenFenster } from './SpaltenFenster';
 import { leseZeilenOben, zeileUmschalten } from './zeilenOben';
 import { aendereEinstellungen } from './einrichten';
@@ -221,6 +227,8 @@ export function AnmeldungenReiter({
   } | null>(null);
   const [ansichtFenster, setAnsichtFenster] = useState<AnsichtFensterArt | null>(null);
   const [ansichtFehler, setAnsichtFehler] = useState<string | null>(null);
+  // „Als Ansicht merken“ aus der Druckliste (Paket D): die Spalten, die in „Neue Ansicht“ vorgewählt sind – je Person.
+  const [ansichtSpaltenVon, setAnsichtSpaltenVon] = useState<string[] | null>(null);
   const [geloescht, setGeloescht] = useState<{ ansicht: EigeneAnsicht; stelle: number } | null>(
     null,
   );
@@ -542,6 +550,31 @@ export function AnmeldungenReiter({
     setSortierung(null);
     setSpaltenFilter([]);
   };
+  // Eine Ansicht aus der Druckliste ist je Person (die Druckliste hat eine Zeile je Person), sonst gilt die Tabelle.
+  const neuModus: TabellenModus = ansichtSpaltenVon ? 'person' : modus;
+  /** „Neue Ansicht“: alle Spalten zum Anhaken (ohne die Namen, die immer vorn stehen) – vorgewählt, was jetzt zu sehen ist. */
+  const spaltenAuswahl = (): SpaltenAuswahl => {
+    const katalog = spaltenKatalog(e, neuModus).filter(
+      (x) => !namensSpalten(neuModus).includes(x.schluessel),
+    );
+    const zeile = (x: TabellenSpalte) => ({ schluessel: x.schluessel, titel: x.titel });
+    const da = new Set(katalog.map((x) => x.schluessel));
+    return {
+      gruppen: [
+        {
+          titel: neuModus === 'person' ? 'Zur Person' : 'Zur Anmeldung',
+          zeilen: katalog.filter((x) => !istAntwortSpalte(x.schluessel)).map(zeile),
+        },
+        {
+          titel: 'Antworten',
+          zeilen: katalog.filter((x) => istAntwortSpalte(x.schluessel)).map(zeile),
+        },
+      ],
+      vorgewaehlt: (
+        ansichtSpaltenVon ?? sichtbareSpalten(neuModus === modus ? wahl : spaltenWahl(e, neuModus))
+      ).filter((k) => da.has(k)),
+    };
+  };
   /** Was eine neue Ansicht mitnimmt – für das Fenster „Als Ansicht speichern“. */
   const ansichtWas = (neu: boolean) => [
     {
@@ -551,15 +584,20 @@ export function AnmeldungenReiter({
           ? filterAktiv.map((f) => `${filterName(e, f.spalte)}: ${filterText(f)}`).join(' · ')
           : 'keiner – du kannst ihn danach in der Ansicht setzen',
     },
-    {
-      titel: 'Spalten',
-      text: gezeigteSpalten(e, modus, wahl, { warteliste: false })
-        .map((x) => x.titel)
-        .join(', '),
-    },
+    // Eine neue Ansicht wählt ihre Spalten im Fenster selbst (Paket D).
+    ...(neu
+      ? []
+      : [
+          {
+            titel: 'Spalten',
+            text: gezeigteSpalten(e, modus, wahl, { warteliste: false })
+              .map((x) => x.titel)
+              .join(', '),
+          },
+        ]),
     {
       titel: 'Zeilen',
-      text: jePerson ? 'je Person' : 'je Anmeldung',
+      text: (neu ? neuModus : modus) === 'person' ? 'je Person' : 'je Anmeldung',
     },
     {
       titel: 'Sortierung',
@@ -569,8 +607,9 @@ export function AnmeldungenReiter({
           : 'nach Anmeldetag',
     },
   ];
-  const ansichtSpeichern = (art: AnsichtFensterArt, name: string) => {
+  const ansichtSpeichern = (art: AnsichtFensterArt, name: string, gewaehlt?: string[]) => {
     setAnsichtFenster(null);
+    setAnsichtSpaltenVon(null);
     if (art === 'umbenennen' && aktiveAnsicht) {
       ansichtenAendern((x) => mitAnsichtName(x, aktiveAnsicht.id, name));
       return;
@@ -578,11 +617,14 @@ export function AnmeldungenReiter({
     const neueId = neueAnsichtId(eA);
     const stand =
       art === 'neu'
-        ? { filter: [], sortierung: null, jePerson }
+        ? { filter: [], sortierung: null, jePerson: neuModus === 'person' }
         : { filter: filterAktiv, sortierung, jePerson };
+    // Neue Ansicht: genau die angehakten Spalten (Paket D); sonst die, die gerade gelten.
+    const spalten = art === 'neu' ? gewaehlt && wahlAusSpalten(eA, neuModus, gewaehlt) : wahl;
     ansichtenAendern((x) =>
-      mitNeuerAnsicht(x, { id: neueId, name, stand, ...(art === 'neu' ? {} : { spalten: wahl }) }),
+      mitNeuerAnsicht(x, { id: neueId, name, stand, ...(spalten ? { spalten } : {}) }),
     );
+    setJePerson(stand.jePerson);
     setFilter(`ansicht:${neueId}`);
     setSpaltenFilter(stand.filter);
     setSortierung(stand.sortierung);
@@ -1074,13 +1116,17 @@ export function AnmeldungenReiter({
           art={ansichtFenster}
           startName={ansichtFenster === 'umbenennen' ? (aktiveAnsicht?.name ?? '') : ''}
           was={ansichtFenster === 'umbenennen' ? undefined : ansichtWas(ansichtFenster === 'neu')}
+          spalten={ansichtFenster === 'neu' ? spaltenAuswahl() : undefined}
           fehler={(name) =>
             ansichtFenster === 'umbenennen'
               ? ansichtNameFehler(eA, name, aktiveAnsicht?.id)
               : (ansichtPlatzFehler(eA) ?? ansichtNameFehler(eA, name))
           }
-          onSpeichern={(name) => ansichtSpeichern(ansichtFenster, name)}
-          onClose={() => setAnsichtFenster(null)}
+          onSpeichern={(name, gewaehlt) => ansichtSpeichern(ansichtFenster, name, gewaehlt)}
+          onClose={() => {
+            setAnsichtFenster(null);
+            setAnsichtSpaltenVon(null);
+          }}
         />
       )}
 
@@ -1128,6 +1174,19 @@ export function AnmeldungenReiter({
         <DrucklisteFenster
           id={id}
           e={e}
+          ansichten={ansichten.map((x) => ({
+            id: x.id,
+            name: x.name,
+            spalten: ansichtDruckSpalten(eA, x),
+          }))}
+          ansichtId={aktiveAnsicht?.id ?? null}
+          onAlsAnsicht={(spalten) => {
+            setDruck(false);
+            setAnsichtFehler(ansichtPlatzFehler(eA));
+            if (ansichtPlatzFehler(eA)) return;
+            setAnsichtSpaltenVon(spalten);
+            setAnsichtFenster('neu');
+          }}
           veranstaltung={veranstaltung}
           gemeinde={gemeinde}
           liste={fuerDruck}

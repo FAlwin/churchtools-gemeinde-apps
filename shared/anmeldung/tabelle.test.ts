@@ -8,6 +8,7 @@ import {
 } from './liste';
 import { FELDER, PERSONEN, STICHTAG, e, mitglieder } from './liste.testdaten';
 import { druckWahlFuer, fragen, teilnehmerSpalten, teilnehmerZelle } from './druckliste';
+import { ueberschrift } from './bedingungen';
 import {
   einstellungenEntpacken,
   einstellungenPacken,
@@ -18,6 +19,10 @@ import { euroText } from './preis';
 import {
   frageSumme,
   gezeigteSpalten,
+  istAntwortSpalte,
+  namensSpalten,
+  sichtbareSpalten,
+  wahlAusSpalten,
   mitSpaltenWahl,
   passtZurSuche,
   obenZuerst,
@@ -128,6 +133,62 @@ describe('Spalten je Anmeldung', () => {
     expect(zellText(x, 'frage:tel', a)).toBe('0151 111');
     expect(zellText(x, 'name', a)).toBe('Maria Beispiel');
     expect(zellText(x, 'nr', a)).toBe('AAAAAA');
+  });
+});
+
+describe('Überschriften der Spalten (Paket D, Fund 23)', () => {
+  it('jede Frage heißt in der Tabelle wie ihr Kurzname, sonst wie die ganze Frage – je Anmeldung und je Person', () => {
+    const x = e();
+    const foto = x.formular.person.find((f) => f.id === 'foto')!;
+    const tel = x.formular.anmeldung.find((f) => f.id === 'tel')!;
+    const titel = (modus: TabellenModus, schluessel: string) =>
+      spaltenKatalog(x, modus).find((s) => s.schluessel === schluessel)?.titel;
+    expect(titel('person', 'frage:foto')).toBe(foto.frage);
+    foto.kurz = 'Fotos';
+    tel.kurz = 'Mobil';
+    expect(titel('person', 'frage:foto')).toBe(ueberschrift(foto));
+    expect(titel('person', 'frage:foto')).toBe('Fotos');
+    expect(titel('anmeldung', 'frage:tel')).toBe('Mobil');
+    // Auch die Spalten der Druckliste (je Person) sind dieselbe Überschrift.
+    expect(titel('person', 'frage:tel')).toBe('Mobil');
+    expect(teilnehmerSpalten(x).find((s) => s.schluessel === 'frage:tel')?.titel).toBe('Mobil');
+  });
+
+  it('lang bleibt lang – gekürzt wird nur beim Zeichnen (CSS)', () => {
+    const x = e();
+    const tel = x.formular.anmeldung.find((f) => f.id === 'tel')!;
+    tel.frage = 'Unter welcher Nummer erreichen wir dich während der gesamten Freizeit am besten?';
+    expect(spaltenKatalog(x, 'anmeldung').find((s) => s.schluessel === 'frage:tel')?.titel).toBe(
+      tel.frage,
+    );
+  });
+});
+
+describe('Wahl aus Haken (Paket D)', () => {
+  it.each<TabellenModus>(['anmeldung', 'person'])(
+    '%s: genau die angehakten Spalten sind sichtbar, die Namen immer',
+    (modus) => {
+      const x = e();
+      const katalog = spaltenKatalog(x, modus).map((s) => s.schluessel);
+      const gewaehlt = katalog.filter((k) => k.startsWith('frage:')).slice(0, 1);
+      const w = wahlAusSpalten(x, modus, gewaehlt);
+      expect(new Set(sichtbareSpalten(w))).toEqual(new Set([...namensSpalten(modus), ...gewaehlt]));
+      // Ergebnis ist eine gültige Wahl: Die Tabelle zeigt sie, und `spaltenWahl` bereinigt nichts weg.
+      expect(gezeigteSpalten(x, modus, w, { warteliste: false }).map((s) => s.schluessel)).toEqual(
+        expect.arrayContaining(gewaehlt),
+      );
+      expect(w.reihe).toEqual(katalog);
+    },
+  );
+
+  it('keine Haken: nur die Namen – die Tabelle bleibt nie leer', () => {
+    const x = e();
+    expect(sichtbareSpalten(wahlAusSpalten(x, 'person', []))).toEqual(namensSpalten('person'));
+  });
+
+  it('Antwort-Spalten erkennt man am Schlüssel (Frage, Summe) – Alter, Nr. und Betrag nicht', () => {
+    expect(['frage:tel', 'summe:inv'].every(istAntwortSpalte)).toBe(true);
+    expect(['alter', 'nr', 'betrag', 'name'].some(istAntwortSpalte)).toBe(false);
   });
 });
 

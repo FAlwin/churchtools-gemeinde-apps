@@ -14,7 +14,7 @@ import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
 import { fensterKnoepfe } from '@ui/fenster/fenster.testutil';
 import { vorlageVon } from '@shared/anmeldung/gestaltung';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import type { Bedingung } from '@shared/anmeldung/bedingungen';
+import { kurznameVorschlag, type Bedingung } from '@shared/anmeldung/bedingungen';
 import * as FF from './formularFelder';
 import * as EI from './einrichten';
 import { ApiError } from '@ui/ct/fehler';
@@ -1306,17 +1306,48 @@ describe('Baukasten (F1c): Bedingungen einstellen', () => {
     ).toBeTruthy();
   });
 
-  it('Kurzname nur an Fragen, auf die eine Bedingung schaut', async () => {
+  it('Kurzname an jeder Frage (Paket D): Spalte, Druckliste, Team-Mail – mit dem Namen der Frage als Platzhalter', async () => {
     const { huelle } = zeigen(mitZiel());
+    // Auch f2, auf die keine Bedingung schaut, hat das Feld.
     fireEvent.click(huelle('f2'));
-    expect(screen.queryByLabelText('Kurzname für Bedingungen')).toBeNull();
+    expect(screen.getByLabelText('Kurzname · Spalte, Druckliste, Team-Mail')).toBeTruthy();
     fireEvent.click(huelle('f1'));
-    const kurz = screen.getByLabelText<HTMLInputElement>('Kurzname für Bedingungen');
-    expect(kurz.placeholder).toBe('Kurzname für Bedingungen (freiwillig): Gruppe');
+    const kurz = screen.getByLabelText<HTMLInputElement>(
+      'Kurzname · Spalte, Druckliste, Team-Mail',
+    );
+    expect(kurz.placeholder).toBe('Kurzname · Spalte, Druckliste, Team-Mail (freiwillig): Gruppe');
     fireEvent.change(kurz, { target: { value: 'Gr.' } });
     fireEvent.click(huelle('f2'));
     await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
     expect(ff.feldSpeichern.mock.calls[0][2]).toMatchObject({ id: 'f1', kurz: 'Gr.' });
+  });
+
+  it('Kurzname: leeres Feld zeigt „Vorschlag: X · Übernehmen“, Übernehmen füllt es; gespeichert wird, was drinsteht', async () => {
+    const { huelle } = zeigen(mitZiel());
+    fireEvent.click(huelle('f2'));
+    // Der Vorschlag kommt aus derselben Funktion wie die Regeln (`kurznameVorschlag`), nicht aus einem Literal.
+    const vorschlag = kurznameVorschlag('Welche Kids-Gruppe?');
+    expect(vorschlag).toBe('Kids-Gruppe');
+    expect(screen.getByText(vorschlag!)).toBeTruthy();
+    const kurz = screen.getByLabelText<HTMLInputElement>(
+      'Kurzname · Spalte, Druckliste, Team-Mail',
+    );
+    expect(kurz.value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(kurz.value).toBe(vorschlag);
+    expect(screen.queryByRole('button', { name: 'Übernehmen' })).toBeNull();
+    fireEvent.click(huelle('f1'));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    expect(ff.feldSpeichern.mock.calls[0][2]).toMatchObject({ id: 'f2', kurz: vorschlag });
+  });
+
+  it('Kurzname: ohne Übernehmen wird nichts gespeichert (kein stiller Vorschlag)', async () => {
+    const { huelle } = zeigen(mitZiel());
+    fireEvent.click(huelle('f2'));
+    fireEvent.change(screen.getByLabelText('Hilfetext'), { target: { value: 'x' } });
+    fireEvent.click(huelle('f1'));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    expect(ff.feldSpeichern.mock.calls[0][2].kurz).toBeUndefined();
   });
 
   it('Verschieben, das eine Bedingung kaputt machte, wird gesperrt – mit Satz', async () => {
@@ -1334,7 +1365,7 @@ describe('Baukasten (F1c): Bedingungen einstellen', () => {
   it('eben getippt, gleich verschoben: die Sperre kennt schon den neuen Kurznamen', async () => {
     const { huelle } = zeigen(mitZiel());
     fireEvent.click(huelle('f1'));
-    fireEvent.change(screen.getByLabelText('Kurzname für Bedingungen'), {
+    fireEvent.change(screen.getByLabelText('Kurzname · Spalte, Druckliste, Team-Mail'), {
       target: { value: 'Gr.' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Gruppe nach unten' }));

@@ -2,11 +2,18 @@ import { useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { ANSICHT_NAME_MAX } from '@shared/anmeldung/ansichten';
+import { SpaltenHaken } from './SpaltenHaken';
 import f from './Formular.module.scss';
 import a from './AnmeldungenReiter.module.scss';
 
 /** Was das Fenster tut: den Filter von jetzt speichern, eine leere Ansicht anlegen oder eine umbenennen. */
 export type AnsichtFensterArt = 'speichern' | 'neu' | 'umbenennen';
+
+/** Die Spalten zur Wahl in „Neue Ansicht“ – in Gruppen, mit dem, was zu Beginn angehakt ist (Paket D, Fund 3). */
+export interface SpaltenAuswahl {
+  gruppen: { titel: string; zeilen: { schluessel: string; titel: string }[] }[];
+  vorgewaehlt: string[];
+}
 
 /**
  * **„Als Ansicht speichern“ / „Neue Ansicht“ / „Ansicht umbenennen“** (U3, Entwurf `r2-u3-filter-ansichten-v1`) – ein
@@ -17,6 +24,7 @@ export function AnsichtFenster({
   art,
   startName = '',
   was,
+  spalten,
   fehler,
   onSpeichern,
   onClose,
@@ -25,13 +33,17 @@ export function AnsichtFenster({
   startName?: string;
   /** Beim Anlegen: was mitgespeichert wird – je Zeile Überschrift und Text. */
   was?: { titel: string; text: string }[];
+  /** Beim Anlegen einer leeren Ansicht: die Spalten zum Anhaken – gespeichert wird genau diese Wahl (Paket D). */
+  spalten?: SpaltenAuswahl;
   /** Prüft den Namen (und den Platz) – `null` = in Ordnung. */
   fehler: (name: string) => string | null;
-  onSpeichern: (name: string) => void;
+  onSpeichern: (name: string, spalten?: string[]) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(startName);
   const [meldung, setMeldung] = useState<string | null>(null);
+  const [gewaehlt, setGewaehlt] = useState(() => new Set(spalten?.vorgewaehlt));
+  const alle = spalten?.gruppen.flatMap((g) => g.zeilen.map((z) => z.schluessel)) ?? [];
   const titel =
     art === 'umbenennen'
       ? 'Ansicht umbenennen'
@@ -41,7 +53,7 @@ export function AnsichtFenster({
   const speichern = () => {
     const x = fehler(name);
     if (x) return setMeldung(x);
-    onSpeichern(name.trim());
+    onSpeichern(name.trim(), spalten ? alle.filter((k) => gewaehlt.has(k)) : undefined);
   };
   return (
     <Sheet
@@ -68,6 +80,25 @@ export function AnsichtFenster({
         <p className={a.hinweisRot} role="alert">
           {meldung}
         </p>
+      )}
+      {spalten && (
+        <SpaltenHaken
+          zweiSpaltig
+          ueberschrift={`Spalten · ${gewaehlt.size} gewählt`}
+          gruppen={spalten.gruppen.map((g) => ({
+            titel: g.titel,
+            zeilen: g.zeilen.map((z) => ({ ...z, an: gewaehlt.has(z.schluessel) })),
+          }))}
+          onWechsel={(k) =>
+            setGewaehlt((alt) => {
+              const neu = new Set(alt);
+              if (!neu.delete(k)) neu.add(k);
+              return neu;
+            })
+          }
+          onAlle={() => setGewaehlt(new Set(alle))}
+          onKeine={() => setGewaehlt(new Set())}
+        />
       )}
       {was && (
         <dl className={a.ansichtWas}>

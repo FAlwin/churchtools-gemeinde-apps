@@ -25,6 +25,8 @@ export interface ListenBlatt {
   oben?: string;
   /** Fett unter der Tabelle. */
   summe?: string;
+  /** „Unten zählen“ (Paket D): je Auswahl-Spalte, wie oft jede Antwort vorkommt – unter der Summe. */
+  zaehlung?: { titel: string; zahlen: string[] }[];
 }
 
 // A4 in mm.
@@ -146,6 +148,19 @@ export async function listenPdf(b: ListenBlatt): Promise<jsPDF> {
     if (y + ZEILE + 4 > unten) neueSeite(false);
     d.setFont('helvetica', 'bold');
     d.text(b.summe, RAND + POLSTER, y + 6);
+    y += 8;
+  }
+  // „Unten zählen“: je Spalte eine fette Überschrift, darunter die Antworten mit Anzahl, umbrochen.
+  for (const z of b.zaehlung ?? []) {
+    d.setFont('helvetica', 'normal');
+    const zeilen = d.splitTextToSize(z.zahlen.join(' · '), innen - 2 * POLSTER) as string[];
+    const h = (zeilen.length + 1) * ZEILE + 3;
+    if (y + h > unten) neueSeite(false);
+    d.setFont('helvetica', 'bold');
+    d.text(z.titel, RAND + POLSTER, y + 4);
+    d.setFont('helvetica', 'normal');
+    d.text(zeilen, RAND + POLSTER, y + 4 + ZEILE, { lineHeightFactor: 1.2 });
+    y += h;
   }
 
   // Kopf und Fuß zuletzt – erst jetzt steht fest, wie viele Seiten es sind.

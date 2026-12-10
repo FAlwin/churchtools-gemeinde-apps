@@ -499,6 +499,19 @@ describe('N3d: Hinweis „ohne gültigen Nachweis“ – wer gefragt wird', () =
     expect(h.map((x) => [x.v.id, x.n])).toEqual([[70, 3]]);
   });
 
+  it('liest die Nachweise neben der Prüfung der Abläufe, nicht danach (Fund 22)', async () => {
+    const f = ct(antworten());
+    const routinen = () => f.filter((p) => p.endsWith('/members/routines')).length;
+    let beimStart = -1;
+    vi.mocked(nachweisHinweiseLesen).mockImplementationOnce(() => {
+      beimStart = routinen();
+      return Promise.resolve(new Map());
+    });
+    await ladeUebersicht([LOBPREIS, TECHNIK], JETZT);
+    // Beim Start der Nachweise ist erst die erste Runde (PARALLEL = 3) losgeschickt – vorher waren alle schon durch.
+    expect([beimStart, routinen()]).toEqual([3, 5]);
+  });
+
   it('ohne Kandidaten bekommt der Leser eine leere Liste (und liest dann nichts)', async () => {
     ct(standard());
     await ladeUebersicht([LOBPREIS, TECHNIK], JETZT);

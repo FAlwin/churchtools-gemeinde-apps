@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
 import { ladeStart } from './start';
 import { ladeUebersicht } from './veranstaltungen';
-import { anlegenMoeglich, istGruppenAdmin } from './einrichten';
+import { anlegenMoeglich, anmeldungsArt, istGruppenAdmin } from './einrichten';
+import { gemerktVergessen } from './gemerkt';
 import { datumText } from './anzeige';
 import { Startseite } from './Startseite';
 import { VeranstaltungSeite, type Reiter } from './VeranstaltungSeite';
@@ -82,14 +83,18 @@ export function App() {
 
   const laden = useCallback(() => {
     setZustand({ art: 'laedt' });
+    // Neu laden heißt frisch fragen – auch nach „Rückgängig“, Freigeben oder Einrichten (Fund 22).
+    gemerktVergessen();
     ladeStart()
       .then(async (start) => {
         const teamIds = start.gruppen.map((g) => g.id);
         // Erst die Gruppenart: Die Übersicht erkennt daran Veranstaltungen, deren Einstellungen in
-        // ChurchTools überschrieben wurden, und repariert sie (A5).
-        const anlegen = await anlegenMoeglich(teamIds);
-        const [uebersicht, admin, gemeinde, nachweise] = await Promise.all([
-          ladeUebersicht(start.gruppen, new Date(), anlegen.artId),
+        // ChurchTools überschrieben wurden, und repariert sie (A5). Das Anlegen-Recht je Team läuft daneben
+        // (Fund 22: vorher davor, 0,8 s) – es fragt die Gruppenart nicht noch einmal (`gemerkt`).
+        const artId = await anmeldungsArt();
+        const [anlegen, uebersicht, admin, gemeinde, nachweise] = await Promise.all([
+          anlegenMoeglich(teamIds),
+          ladeUebersicht(start.gruppen, new Date(), artId),
           istGruppenAdmin(),
           gemeindeEinstellungen(),
           // Der Einstieg „Nachweise“ (N1b): wirft nie – ist er nicht lesbar, fehlt nur die Karte.

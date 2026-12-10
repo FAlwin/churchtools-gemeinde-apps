@@ -35,6 +35,7 @@ vi.mock('./veranstaltungen', () => ({ ladeUebersicht: vi.fn() }));
 vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
   anlegenMoeglich: vi.fn(),
+  anmeldungsArt: vi.fn().mockResolvedValue(5),
   istGruppenAdmin: vi.fn().mockResolvedValue(false),
 }));
 vi.mock('./gemeinde', () => ({ gemeindeEinstellungen: vi.fn() }));
@@ -250,6 +251,21 @@ describe('Anlegen auf der Startseite (A3, #486)', () => {
     render(<App />);
     expect(await screen.findByText(/fehlt die Gruppenart „Anmeldung“/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Neue Veranstaltung/ })).toBeNull();
+  });
+  it('lädt das Anlegen-Recht neben der Übersicht, nicht davor (Fund 22)', async () => {
+    laden.mockResolvedValue(START);
+    ladenUebersicht.mockClear();
+    ladenUebersicht.mockResolvedValue(LEER);
+    let freigeben: (x: Awaited<ReturnType<typeof anlegenMoeglich>>) => void = () => {};
+    anlegen.mockReturnValue(new Promise((r) => (freigeben = r)));
+    render(<App />);
+    // Die Übersicht startet, obwohl das Anlegen-Recht noch aussteht – mit der Gruppenart von `anmeldungsArt`.
+    await waitFor(() =>
+      expect(ladenUebersicht).toHaveBeenCalledWith(expect.anything(), expect.any(Date), 5),
+    );
+    expect(screen.queryByText('Hallo Alwin')).toBeNull();
+    freigeben({ artId: 5, teamIds: [7] });
+    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
   });
 });
 

@@ -29,3 +29,12 @@ if (typeof document !== 'undefined') {
   const { cleanup } = await import('@testing-library/react');
   afterEach(cleanup);
 }
+
+/**
+ * Die Anmeldungen merken Rechte, Rollen und Gruppenarten je Seitenaufruf (`anmeldungen/src/gemerkt.ts`, Fund 22). In Tests
+ * gilt jeder Fall als eigener Seitenaufruf – sonst nähme ein späterer Test die Rechte aus dem Nachbau des vorigen mit.
+ * Erst nach dem Test geladen: So greift das `vi.mock` der Testdatei auch für diesen Speicher.
+ */
+afterEach(async () => {
+  (await import('../../anmeldungen/src/gemerkt')).gemerktVergessen();
+});

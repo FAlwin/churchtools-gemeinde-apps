@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
 import { amEnde } from '@shared/anmeldung/baukasten';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
@@ -210,8 +210,18 @@ export function AnmeldeFormular({
 
   const zeilen = betrag.posten.filter((p) => p.betragCent !== null);
 
-  // F2b: blättern – nach oben ins Formular, damit die neue Seite von vorn beginnt.
-  const nachOben = () => formular.current?.scrollIntoView?.({ block: 'start' });
+  // F2b: blättern – nach oben ins Formular, damit die neue Seite von vorn beginnt. Erst NACH dem Aufbau der neuen Seite
+  // (Alwins Test 10.12.2026: in Chrome landete er nach „Weiter“ ganz unten): Vorher sprang die Seite, solange noch die
+  // alte, lange Seite dastand, und der Browser hielt danach beim Austausch eine Stelle weiter unten fest.
+  const blaettern = useRef(false);
+  const nachOben = () => {
+    blaettern.current = true;
+  };
+  useLayoutEffect(() => {
+    if (!blaettern.current) return;
+    blaettern.current = false;
+    formular.current?.scrollIntoView?.({ block: 'start' });
+  }, [schritt.nr]);
   function weiter() {
     const fehlt = schritt.weiter();
     setFehler(fehlt);

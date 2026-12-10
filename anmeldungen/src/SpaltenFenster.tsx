@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { Icon } from '@ui/icons/icons';
 import type { OeffentlicheEinstellungen, TabellenWahl } from '@shared/anmeldung/formular';
 import {
+  alleZeigen,
+  keineZeigen,
   spalteAnheften,
   spaltenGruppen,
   spaltenKatalog,
@@ -67,6 +70,10 @@ export function SpaltenFenster({
           ? 'Gilt für alle im Team.'
           : 'Du darfst die Veranstaltung nicht bearbeiten – die Wahl gilt nur hier, bis die Seite neu lädt.'}
       </p>
+      <div className={f.alleKeine}>
+        <TextKnopf onClick={() => setW(alleZeigen(w))}>Alle</TextKnopf>
+        <TextKnopf onClick={() => setW(keineZeigen(w))}>Keine</TextKnopf>
+      </div>
       {GRUPPEN.filter((g) => gruppen[g.k].length > 0).map((g) => (
         <section key={g.k} className={a.teil} aria-label={g.titel}>
           <h3>{g.titel}</h3>

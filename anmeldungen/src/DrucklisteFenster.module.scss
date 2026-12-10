@@ -97,3 +97,9 @@
   font-size: 13px;
   cursor: pointer;
 }
+
+// „Alle“ / „Keine“ neben „Spalten“ (Alwins Test 10.12.2026) – stille Textknöpfe, die Pillen folgen darunter.
+.alleKeine {
+  display: inline-flex;
+  gap: 4px;
+}

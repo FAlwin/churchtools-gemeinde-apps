@@ -693,6 +693,21 @@ export function spalteZeigen(w: TabellenWahl, k: string): TabellenWahl {
   return { ...w, aus: [...w.aus, k], fest: w.fest.filter((x) => x !== k) };
 }
 
+/** **Alle zeigen** (Alwins Test 10.12.2026) – jede Spalte wird sichtbar; Angeheftete bleiben angeheftet. */
+export function alleZeigen(w: TabellenWahl): TabellenWahl {
+  return { ...w, aus: [] };
+}
+
+/**
+ * **Keine zeigen** (Alwins Test 10.12.2026: „nur Namen und T-Shirt“ ohne alles einzeln abzuwählen) – es bleiben nur die
+ * angehefteten Spalten (in der Vorgabe die Namen). Ist keine angeheftet, bleibt die erste sichtbare – wie bei
+ * `spalteZeigen`: eine leere Tabelle hilft niemandem.
+ */
+export function keineZeigen(w: TabellenWahl): TabellenWahl {
+  const bleibt = w.fest.length > 0 ? w.fest : w.reihe.filter((k) => !w.aus.includes(k)).slice(0, 1);
+  return { ...w, aus: w.reihe.filter((k) => !bleibt.includes(k)) };
+}
+
 /** **Anheften oder loslassen** – angeheftet wird hinter die schon angehefteten; eine ausgeblendete Spalte erscheint. */
 export function spalteAnheften(w: TabellenWahl, k: string): TabellenWahl {
   return w.fest.includes(k)

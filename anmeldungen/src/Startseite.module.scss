@@ -12,6 +12,13 @@
   }
 }
 
+.einspaltig {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .spalte {
   display: flex;
   flex-direction: column;

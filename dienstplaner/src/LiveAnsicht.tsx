@@ -41,9 +41,9 @@ import {
   resetWechsel,
   termintagBeginn,
   warumPunkte,
-  wechselBeiKlick,
   wirksamerStand,
 } from '@shared/ct/liveVerlauf';
+import { wechselSchreiben } from '@shared/ct/liveKlick';
 import { ortszeitAus, tagAusIso } from '@shared/ct/zeit';
 import type { CtAgenda, CtAgendaItem } from '@shared/ct/typen';
 import type { InfoGruppe } from '@shared/types/index';
@@ -316,48 +316,30 @@ export function LiveAnsicht({
             : stand
               ? zusatzZiel(stand, art === 'plus' ? 1 : -1)
               : { stelle: 0, zusatzSek: 0 };
-      const r = await schreiben(terminId, agendaId, ziel);
-      if (!r.ok) {
-        setSteuerFehler(r.grund);
+      if (!wechselt) {
+        const r = await schreiben(terminId, agendaId, ziel);
+        if (!r.ok) {
+          setSteuerFehler(r.grund);
+          return;
+        }
+        live.uebernehmen(r.stand, Date.now());
         return;
       }
-      let neuerStand = r.stand;
-      if (wechselt) {
-        // Festhalten, was geschaltet wurde (T4). Wird daraus nach der Regel (A19) ein Fehlklick, gleicht CT die Restzeit per
-        // `addseconds` aus (T9) – erst danach kommt der Wechsel samt Ausgleich in den Verlauf.
-        const k = wechselBeiKlick(
-          verlaufJetzt,
-          punkte,
-          live.stand,
-          wirksam?.zusatzSek ?? 0,
-          r.stand,
-        );
-        let neue = k.neue;
-        const f = k.fortsetzung;
-        if (f && r.stand.stelle !== null && r.stand.seit !== null) {
-          const { stelle, seit } = r.stand;
-          let ausgeglichen = f.ausgleich === r.stand.zusatzSek;
-          if (!ausgeglichen) {
-            const r2 = await schreiben(terminId, agendaId, { stelle, zusatzSek: f.ausgleich });
-            if (r2.ok) {
-              neuerStand = r2.stand;
-              ausgeglichen = true;
-            }
-          }
-          // Ohne gelungenen Ausgleich steht der Wechsel ohne ihn da: Unsere Anzeige rechnet trotzdem richtig, nur die
-          // Restzeit in CT-App und CT-Web bleibt vorerst bei der vollen Dauer.
-          if (ausgeglichen) {
-            neue = neue.map((w) =>
-              w.zeit === seit && w.stelle === stelle ? { ...w, ausgleich: f.ausgleich } : w,
-            );
-          }
-          setFehlklick({ zeit: seit, stelle });
-        } else {
-          setFehlklick(null);
-        }
-        verlauf.notieren(neue);
+      // Festhalten, was geschaltet wurde (T4), samt Fehlklick-Ausgleich (A19/T9) – dieselbe Abfolge wie das Mitschalten
+      // der ProPresenter-Brücke (`wechselSchreiben`, A17-2a).
+      const w = await wechselSchreiben((z) => schreiben(terminId, agendaId, z), ziel, {
+        verlauf: verlaufJetzt,
+        punkte,
+        vorher: live.stand,
+        vorherZusatz: wirksam?.zusatzSek ?? 0,
+      });
+      if (!w.ok) {
+        setSteuerFehler(w.grund);
+        return;
       }
-      live.uebernehmen(neuerStand, Date.now());
+      setFehlklick(w.fehlklick);
+      verlauf.notieren(w.neue);
+      live.uebernehmen(w.stand, Date.now());
     } finally {
       setBeschaeftigt(false);
     }

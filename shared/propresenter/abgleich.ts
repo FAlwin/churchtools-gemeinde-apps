@@ -7,7 +7,8 @@ import { liveListe } from '../ct/liveAgenda';
 import type { CtAgendaItem } from '../ct/typen';
 
 /** Warum pausiert wird – so steht es auch im Lebenszeichen der Brücke (`live-ansicht`/`playlist-live`). */
-export type PauseGrund = 'live-ansicht' | 'playlist-live';
+export const PAUSE_GRUENDE = ['live-ansicht', 'playlist-live'] as const;
+export type PauseGrund = (typeof PAUSE_GRUENDE)[number];
 
 export interface AbgleichLage {
   /** Die Stelle, auf der die Live-Ansicht in ChurchTools steht (`pos_id`), `null` = unbekannt/nie gestartet. */

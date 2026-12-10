@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  // Läuft unter Node (tsx, später als Einzeldatei – A17-6). `@shared` wie im Server; die Tests laufen im Client-Testlauf mit
+  // (Alias dort in client/vitest.config.ts).
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@shared/*": ["../shared/*"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

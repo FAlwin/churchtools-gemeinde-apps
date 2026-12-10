@@ -1,0 +1,20 @@
+{
+  "name": "@worship/bruecke",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ProPresenter-Brücke des Dienstplaners (A17) – läuft auf dem ProPresenter-Rechner, gleicht den Ablauf aus ChurchTools als Playlist ab und schaltet die Live-Ansicht mit.",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/start.ts",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@worship/shared": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

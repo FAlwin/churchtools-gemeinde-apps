@@ -310,7 +310,14 @@ export function Vorbereiten(p: VorbereitenProps) {
                   und es gibt keinen Anmeldelink.
                 </p>
                 {darf && (
-                  <FensterKnopf onClick={() => p.onOeffnen('freigeben')}>Freigeben</FensterKnopf>
+                  // Blau (R1) erst, wenn Schritt 1–4 erledigt sind – sonst wäre „Freigeben“ der Hauptweg,
+                  // obwohl z. B. die Bankverbindung noch fehlt. Freigeben bleibt trotzdem möglich.
+                  <FensterKnopf
+                    art={schritte.slice(0, -1).every((x) => x.fertig) ? 'haupt' : 'zweit'}
+                    onClick={() => p.onOeffnen('freigeben')}
+                  >
+                    Freigeben
+                  </FensterKnopf>
                 )}
               </section>
             )}

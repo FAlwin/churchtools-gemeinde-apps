@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { OHNE_EIGENEN_TEXT } from '@shared/anmeldung/ablaeufe';
@@ -114,6 +114,21 @@ describe('Vorbereiten geführt (A4): Entwurf', () => {
       within(karte('Freigabe durch die Leitung')).getByRole('button', { name: 'Freigeben' }),
     );
     expect(onOeffnen).toHaveBeenCalledWith('freigeben');
+  });
+
+  it('„Freigeben“ ist erst blau, wenn Schritt 1–4 erledigt sind – vorher ein zweiter Weg', () => {
+    const blau = () =>
+      /haupt/.test(
+        within(karte('Freigabe durch die Leitung')).getByRole('button', { name: 'Freigeben' })
+          .className,
+      );
+    zeigen({ e: kostet('') }); // Bankverbindung fehlt → Schritt 3 offen
+    wechsle('Prüfen');
+    expect(blau()).toBe(false);
+    cleanup();
+    zeigen(); // alles da
+    wechsle('Prüfen');
+    expect(blau()).toBe(true);
   });
 
   it('ohne Recht: nichts zu bearbeiten, das Formular heißt „Ansehen“, keine Freigabe', () => {

@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { ctBasis } from '@ui/ct/basis';
-import { heuteImKalender, tagAusIso } from '@shared/ct/zeit';
+import { heuteImKalender } from '@shared/ct/zeit';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import {
-  anmeldeLink,
-  ortszeitAus,
-  terminWann,
-  terminZeile,
-  type KalenderVergleich,
-} from '@shared/anmeldung/termin';
+import { ortszeitAus, terminWann, type KalenderVergleich } from '@shared/anmeldung/termin';
 import { kannEtwasKosten, wozuGeburtsdatum } from '@shared/anmeldung/preis';
-import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
 import { STANDARD_ZAHLARTEN, zahlartenFuer } from '@shared/anmeldung/zahlung';
 import { loeschDatum } from '@shared/anmeldung/termin';
-import { zweiteWannText } from '@shared/anmeldung/ablaeufe';
 import type { MeineGruppe } from '@shared/ct/gruppen';
 import {
   anmeldungVon,
@@ -37,14 +29,12 @@ import {
   TerminFenster,
   WerFenster,
 } from './Bearbeiten';
-import { PreisFensterZeigen, PreiseKarte, ProbeRechnen, type PreisFenster } from './Preise';
+import { PreisFensterZeigen } from './Preise';
 import { VerwaltenFenster } from './Verwalten';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { FreigebenFenster } from './FreigebenFenster';
-import { AnmeldeLinkKarte } from './AnmeldeLink';
 import { NachpruefungKarte, type NachpruefungStand } from './NachpruefungKarte';
-import { Karte, Zeile } from './VeranstaltungKarte';
-import { NachweiseKarte } from './NachweiseKarte';
+import { Vorbereiten, type VorbereitenFenster } from './Vorbereiten';
 import { ablaeufeAbgleichen, ablaeufeLesen, type AblaufStand } from './ablaeufe';
 import { MailsFenster } from './MailsFenster';
 import { nachpruefungAus } from './nachpruefung';
@@ -61,7 +51,7 @@ import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Aenderung } from './Rueckgaengig';
-import { WER_TEXT, datumText, schlussVorLoeschenText } from './anzeige';
+import { datumText } from './anzeige';
 import { fehlerMeldung, type Fehlermeldung } from './zustand';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import s from './Startseite.module.scss';
@@ -101,97 +91,7 @@ interface Daten {
   admin: boolean;
 }
 
-type Fenster =
-  | 'termin'
-  | 'anmeldung'
-  | 'wer'
-  | 'bezahlung'
-  | 'loeschfrist'
-  | 'freigeben'
-  | 'verwalten'
-  | 'mails'
-  | 'einrichten'
-  | { preis: PreisFenster }
-  | null;
-
-/**
- * **Karte „Datenschutz“** (A4, Löschdatum seit A9-3a): Frist und das Datum, an dem ChurchTools die Anmeldungen entfernt –
- * so, wie es in den Routinen steht. Ein erreichtes Datum, das noch nicht geschrieben ist (`loeschenOffen`, E3), steht als
- * Hinweis da; „Bearbeiten“ fragt dann, ob jetzt gelöscht wird. Mit dem Löschdatum schließt die Anmeldung spätestens am
- * Tag davor – das steht mit da.
- */
-function DatenschutzKarte({
-  monate,
-  mitTermin,
-  stand,
-  heute,
-  onBearbeiten,
-}: {
-  monate: number;
-  mitTermin: boolean;
-  stand: AblaufStand | 'entwurf' | 'fehler' | null;
-  heute: string;
-  onBearbeiten?: () => void;
-}) {
-  const am = (() => {
-    if (!mitTermin)
-      return (
-        <>
-          <span className={v.fehlt}>kein Löschdatum</span>
-          <small className={v.klein}>
-            Ohne Termin wird nicht gelöscht – erst einen Termin wählen.
-          </small>
-        </>
-      );
-    if (stand === 'entwurf') return 'wird beim Freigeben eingerichtet';
-    if (stand === null) return 'Wird geladen …';
-    if (stand === 'fehler') return 'Ließ sich gerade nicht lesen.';
-    if (stand.loeschenOffen)
-      return (
-        <>
-          <span className={v.fehlt}>{datumText(stand.loeschenOffen)} – schon erreicht</span>
-          <small className={v.klein}>
-            Noch nicht in ChurchTools eingetragen. „Bearbeiten“ fragt, ob jetzt gelöscht wird.
-          </small>
-        </>
-      );
-    if (stand.loeschDatum)
-      return (
-        <>
-          {datumText(stand.loeschDatum)}
-          <small className={v.klein}>
-            {stand.loeschDatum <= heute
-              ? 'ChurchTools hat die Anmeldungen entfernt, die Anmeldung ist geschlossen.'
-              : `Dann entfernt ChurchTools alle Anmeldungen. ${schlussVorLoeschenText(stand.loeschDatum)}`}
-          </small>
-        </>
-      );
-    if (!stand.platz || !stand.warte)
-      return (
-        <>
-          <span className={v.fehlt}>noch nicht eingerichtet</span>
-          <small className={v.klein}>Gelöscht wird erst, wenn die Mails eingerichtet sind.</small>
-        </>
-      );
-    return (
-      <>
-        <span className={v.fehlt}>noch nicht eingetragen</span>
-        <small className={v.klein}>
-          Trägt die Erweiterung ein, sobald jemand mit dem Recht für Routinen die Veranstaltung
-          öffnet.
-        </small>
-      </>
-    );
-  })();
-  return (
-    <Karte titel="Datenschutz" onBearbeiten={onBearbeiten}>
-      <Zeile titel="Daten löschen">
-        {monate} {monate === 1 ? 'Monat' : 'Monate'} nach dem Ende
-      </Zeile>
-      <Zeile titel="Am">{am}</Zeile>
-    </Karte>
-  );
-}
+type Fenster = VorbereitenFenster | 'verwalten' | null;
 
 /** Erster Tag der Veranstaltung (fürs Alter in Liste und Nachprüfung), ohne Termin heute – die eine Stelle dafür. */
 const stichtagVon = (e: OeffentlicheEinstellungen) =>
@@ -271,102 +171,6 @@ function VerschobenHinweis({
         </FensterKnopf>
       </div>
     </section>
-  );
-}
-
-/**
- * **Karte „Mails“** (A9-1, Entwurf `a9-ablaeufe-v1`) – was ChurchTools nach dem Anmelden verschickt. Eingerichtet wird
- * beim Freigeben; „Bearbeiten“ (A9-2a) öffnet das Fenster „Mails“, sobald beide Abläufe da sind. Fehlt einer (vor A9-1
- * freigegeben, oder aus), steht dort „Jetzt einrichten“ (A9-5, F1) – für alle sichtbar, der Knopf nur, wer Routinen
- * verwalten darf (`onEinrichten`, F3).
- */
-function MailsKarte({
-  stand,
-  kostet,
-  heute,
-  onBearbeiten,
-  onEinrichten,
-}: {
-  stand: AblaufStand | 'entwurf' | 'fehler' | null;
-  kostet: boolean;
-  heute: string;
-  onBearbeiten?: () => void;
-  onEinrichten?: () => void;
-}) {
-  if (stand === 'entwurf')
-    return (
-      <Karte titel="Mails">
-        <Zeile titel="Nach dem Anmelden">wird beim Freigeben eingerichtet</Zeile>
-      </Karte>
-    );
-  if (stand === null || stand === 'fehler')
-    return (
-      <Karte titel="Mails">
-        <Zeile titel="Stand">
-          {stand === null ? 'Wird geladen …' : 'Ließ sich gerade nicht lesen.'}
-        </Zeile>
-      </Karte>
-    );
-  const einrichten = !stand.platz || !stand.warte;
-  const ohneRecht = einrichten && !onEinrichten && (
-    <small className={v.klein}>Einrichten kann, wer in ChurchTools Routinen verwalten darf.</small>
-  );
-  if (!stand.platz && !stand.warte)
-    return (
-      <Karte titel="Mails" onBearbeiten={onEinrichten} knopf="Jetzt einrichten">
-        <Zeile titel="Nach dem Anmelden">
-          <span className={v.fehlt}>noch nicht eingerichtet</span>
-          <small className={v.klein}>
-            {stand.standardMail
-              ? 'Bisher schickt ChurchTools seine Standard-Mail, und gelöscht wird nie.'
-              : 'Bisher schickt ChurchTools keine Mail, und gelöscht wird nie.'}
-          </small>
-          {ohneRecht}
-        </Zeile>
-      </Karte>
-    );
-  const fehlt = <span className={v.fehlt}>nicht eingerichtet</span>;
-  const eigen = (['platz', 'warte', 'erinnerung'] as const).filter(
-    (x) => stand.eigen[x].betreff || stand.eigen[x].absatz || stand.eigen[x].gruss,
-  );
-  const EIGEN_NAME = { platz: 'Bestätigung', warte: 'Warteliste', erinnerung: 'Erinnerung' };
-  // F7a: „Alle Angaben mitschicken“ steht mit in der Zeile der Bestätigung.
-  const mitWas = [kostet && 'Betrag, Bankdaten', stand.eigen.platz.alle && 'allen Angaben']
-    .filter(Boolean)
-    .join(', ');
-  return (
-    <Karte
-      titel="Mails"
-      onBearbeiten={einrichten ? onEinrichten : onBearbeiten}
-      knopf={einrichten ? 'Jetzt einrichten' : 'Bearbeiten'}
-    >
-      <Zeile titel="Nach dem Anmelden">
-        {stand.platz ? `✓ Bestätigung${mitWas ? ` mit ${mitWas}` : ''} und Link` : fehlt}
-        {ohneRecht}
-      </Zeile>
-      <Zeile titel="Warteliste">{stand.warte ? '✓ Mitteilung mit Platz' : fehlt}</Zeile>
-      <Zeile titel="Nachrücken">{stand.platz ? '✓ Bestätigung wie oben' : fehlt}</Zeile>
-      <Zeile titel="Erinnerung">
-        {stand.erinnerungen.length === 0
-          ? 'aus'
-          : stand.erinnerungen.map((x) => (
-              // A9-3b, R7: vorbei und an = die zuletzt fällige, sie geht noch an Spätangemeldete.
-              <span key={x.datum} className={v.zeile}>
-                {datumText(x.datum)}
-                {x.datum <= heute &&
-                  (x.an ? ' (vorbei – geht noch an Spätangemeldete)' : ' (vorbei)')}
-              </span>
-            ))}
-      </Zeile>
-      <Zeile titel="Zweite Mail">
-        {stand.zweite ? `✓ ${zweiteWannText(stand.zweite.wann)}` : 'aus'}
-      </Zeile>
-      <Zeile titel="Check-in-Code">{stand.qr ? '✓ in der Bestätigung' : 'aus'}</Zeile>
-      {stand.absender && <Zeile titel="Absender">{stand.absender}</Zeile>}
-      <Zeile titel="Eigener Text">
-        {eigen.length === 0 ? 'keiner' : eigen.map((x) => EIGEN_NAME[x]).join(', ')}
-      </Zeile>
-    </Karte>
   );
 }
 
@@ -635,8 +439,11 @@ export function VeranstaltungSeite({
     );
   }
   const schritte = schritteBisZurFreigabe(e, a, zeitzone);
+  // A4: Unter „Vorbereiten“ führt die Schrittleiste (erledigt/offen) – das Band „Nächster Schritt“ steht nur noch daneben.
+  const bandDa = entwurf && offen !== 'vorbereiten';
   const kopfMenue: Option[] = [
-    ...(freigebenPlatz(schritte, entwurf, darf) === 'menue'
+    // Das Band trägt „Freigeben“ nur, wo es steht – unter „Vorbereiten“ ersetzt die Schrittleiste es (Schritt 5 hat den Knopf).
+    ...(freigebenPlatz(schritte, entwurf, darf) === 'menue' || (bandDa === false && entwurf && darf)
       ? [
           {
             label: 'Freigeben',
@@ -705,7 +512,7 @@ export function VeranstaltungSeite({
 
       {/* Einstieg (U1, Variante D): vor der Freigabe die Schritte, danach die Kennzahlen. */}
       {entwurf ? (
-        <SchrittLeiste schritte={schritte} darf={darf} onSchritt={schritt} />
+        bandDa && <SchrittLeiste schritte={schritte} darf={darf} onSchritt={schritt} />
       ) : (
         <Kennzahlen
           einstellungen={e}
@@ -733,137 +540,35 @@ export function VeranstaltungSeite({
       />
 
       {offen === 'vorbereiten' && (
-        <>
-          {/* Erst freigegeben nimmt das Formular etwas an – vorher gibt es keinen Link (14.10.2026). */}
-          {!entwurf && formularAdresse && (
-            <AnmeldeLinkKarte
-              id={id}
-              link={anmeldeLink(formularAdresse, ctBasis(), id)}
-              titel={daten.name}
-              stand={daten}
-              aushang={{
-                gemeinde,
-                termin: terminZeile(e),
-                anmeldeschluss: a.bis ? tagAusIso(a.bis, zeitzone) : null,
-              }}
-              onEinrichten={darf ? () => setFenster('freigeben') : undefined}
-            />
-          )}
-          <div className={s.raster}>
-            <div className={s.spalte}>
-              <Karte titel="Termin" onBearbeiten={bearbeiten('termin')}>
-                {t ? (
-                  <>
-                    <Zeile titel="Wann">{terminWann(t)}</Zeile>
-                    <Zeile titel="Ort">{t.ort || '–'}</Zeile>
-                    <Zeile titel="Kalender">
-                      {t.terminId ? `Termin Nr. ${t.terminId}` : '–'}
-                      {kalender?.art === 'weg' && (
-                        // K1 (V3, V7): Das Datum bleibt – Formular und Löschdatum stimmen so weiter.
-                        <small className={v.klein}>
-                          <span className={v.fehlt}>Im Kalender nicht mehr da</span> (gelöscht,
-                          verschoben oder abgesagt) – bitte den Termin neu wählen.
-                        </small>
-                      )}
-                    </Zeile>
-                  </>
-                ) : (
-                  <Zeile titel="Wann">noch kein Termin gewählt</Zeile>
-                )}
-              </Karte>
-              <Karte titel="Anmeldung" onBearbeiten={bearbeiten('anmeldung')}>
-                <Zeile titel="Zeitraum">
-                  {a.ab ? `ab ${zeit(a.ab)}` : 'noch nicht geöffnet'}
-                  {a.bis ? ` bis ${zeit(a.bis)}` : ''}
-                </Zeile>
-                <Zeile titel="Plätze">
-                  {a.maxPlaetze ?? 'unbegrenzt'}
-                  {a.maxPlaetze !== null &&
-                    (a.warteliste ? ' · danach Warteliste' : ' · ohne Warteliste')}
-                </Zeile>
-                <Zeile titel="Freie Plätze zeigen">
-                  {e.plaetze.zeigen === 'immer'
-                    ? 'immer'
-                    : e.plaetze.zeigen === 'nie'
-                      ? 'nie'
-                      : `wenn weniger als ${e.plaetze.knappUnter} frei sind`}
-                </Zeile>
-                <Zeile titel="Kontakt">{e.kontakt || '–'}</Zeile>
-              </Karte>
-              <Karte titel="Wer meldet sich an?" onBearbeiten={bearbeiten('wer')}>
-                <Zeile titel="Anmeldung">{WER_TEXT[e.wer][0]}</Zeile>
-                <Zeile titel="Geburtsdatum">
-                  {geburt ? 'wird abgefragt (Pflicht)' : 'wird nicht abgefragt'}
-                </Zeile>
-              </Karte>
-              <Karte
-                titel="Formular"
-                knopf={darf ? 'Bearbeiten' : 'Ansehen'}
-                onBearbeiten={() => onReiter('formular')}
-              >
-                <Zeile titel="Fragen">{schritte.find((x) => x.id === 'formular')?.text}</Zeile>
-                <Zeile titel="Gestaltung">im Baukasten unter „Design“</Zeile>
-              </Karte>
-              <PreiseKarte
-                preis={e.preis}
-                geburtsdatum={geburt}
-                darf={darf}
-                onOeffnen={(w) => setFenster({ preis: w })}
-                onGeburtsdatum={() => setFenster('wer')}
-              />
-              <Karte titel="Bezahlung" onBearbeiten={bearbeiten('bezahlung')}>
-                <Zeile titel="Bankverbindung">
-                  {b.iban ? (
-                    <>
-                      {b.kontoinhaber}
-                      <br />
-                      {ibanText(b.iban)}
-                      {b.bic && ` · ${b.bic}`}
-                    </>
-                  ) : kostet ? (
-                    <span className={v.fehlt}>fehlt noch</span>
-                  ) : (
-                    'keine (kostenlos)'
-                  )}
-                </Zeile>
-                <Zeile titel="Zahlungsfrist">
-                  {b.fristTage === 0 ? 'keine' : `${b.fristTage} Tage nach der Anmeldung`}
-                </Zeile>
-                <Zeile titel="Zahlarten">{zahlartenHier.join(', ')}</Zeile>
-                <Zeile titel="Verwendungszweck">
-                  {b.zweck || '–'}
-                  {b.zweck.includes('[') && (
-                    <small className={v.klein}>z. B. „{verwendungszweck(b.zweck, 'Müller')}“</small>
-                  )}
-                </Zeile>
-              </Karte>
-              <MailsKarte
-                stand={entwurf ? 'entwurf' : ablauf}
-                kostet={kostet}
-                heute={heute}
-                onBearbeiten={bearbeiten('mails')}
-                onEinrichten={darfMails ? () => setFenster('einrichten') : undefined}
-              />
-              <NachweiseKarte
-                id={id}
-                name={daten.name}
-                e={e}
-                darf={darf}
-                onGespeichert={gespeichert('Nachweise gespeichert.')}
-              />
-              <DatenschutzKarte
-                monate={e.loeschfristMonate}
-                mitTermin={!!e.termin}
-                stand={entwurf ? 'entwurf' : ablauf}
-                heute={heute}
-                onBearbeiten={bearbeiten('loeschfrist')}
-              />
-            </div>
-            <div className={`${s.spalte} ${v.klebt}`}>
-              <ProbeRechnen preis={e.preis} wer={e.wer} geburtsdatum={geburt} heute={heute} />
-            </div>
-          </div>
-        </>
+        <Vorbereiten
+          id={id}
+          name={daten.name}
+          e={e}
+          a={a}
+          zeitzone={zeitzone}
+          heute={heute}
+          entwurf={entwurf}
+          darf={darf}
+          gemeinde={gemeinde}
+          formularAdresse={formularAdresse}
+          zahlarten={zahlarten}
+          ablauf={ablauf}
+          darfMails={darfMails}
+          kalender={kalender}
+          hinweise={
+            pruef?.art === 'fertig'
+              ? pruef.n.hinweise
+              : pruef === null
+                ? entwurf
+                  ? null
+                  : 0
+                : null
+          }
+          stand={daten}
+          onOeffnen={setFenster}
+          onFormular={() => onReiter('formular')}
+          onNachweiseGespeichert={gespeichert('Nachweise gespeichert.')}
+        />
       )}
 
       {offen === 'anmeldungen' && (

@@ -182,6 +182,53 @@ function zeigen(
       onZurueck={() => {}}
     />,
   );
+  schritteAufklappen();
+}
+
+/**
+ * „Vorbereiten“ ist geführt (Paket A4): Bei einer freigegebenen Veranstaltung sind die fünf Schritte zugeklappt. Die
+ * meisten Tests hier prüfen aber, was IN den Karten steht – für sie klappt eine Hand (der Beobachter) jeden Schritt
+ * auf, sobald er erscheint, wie eine Person, die alles aufmacht. Ob zu und auf stimmt, prüft `Vorbereiten.test.tsx`.
+ */
+function schritteAufklappen() {
+  const auf = () =>
+    act(() => {
+      document
+        .querySelectorAll<HTMLButtonElement>(
+          'section[aria-label^="Schritt "] button[aria-expanded="false"]',
+        )
+        .forEach((b) => b.click());
+    });
+  const beobachter = new MutationObserver(auf);
+  beobachter.observe(document.body, { childList: true, subtree: true });
+  onTestFinished(() => beobachter.disconnect());
+}
+
+/** Welcher Schritt von „Vorbereiten“ (Paket A4) eine Karte trägt. */
+const SCHRITT_DER_KARTE: Record<string, string> = {
+  Termin: 'Was & wann',
+  Anmeldung: 'Was & wann',
+  Formular: 'Formular',
+  'Wer meldet sich an?': 'Formular',
+  Preise: 'Preis & Bezahlen',
+  Bezahlung: 'Preis & Bezahlen',
+  Mails: 'Mails & Datenschutz',
+  Datenschutz: 'Mails & Datenschutz',
+  Nachweise: 'Mails & Datenschutz',
+};
+
+/**
+ * Die Karte einer Veranstaltung finden. Im Entwurf zeigt „Vorbereiten“ nur den gewählten Schritt – dann wird er
+ * zuerst in der Leiste angewählt wie von Hand; bei einer freigegebenen Veranstaltung klappt `schritteAufklappen` auf.
+ */
+async function karteIn(name: string) {
+  await screen.findByRole('heading', { level: 1 });
+  const leiste = screen.queryByRole('navigation', { name: 'Schritte' });
+  if (leiste)
+    fireEvent.click(
+      within(leiste).getByRole('button', { name: new RegExp(SCHRITT_DER_KARTE[name]) }),
+    );
+  return screen.findByRole('region', { name });
 }
 
 /**
@@ -261,13 +308,13 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
   it('N3b: Karte „Nachweise“ im Bereich „Vorbereiten“ – mit Recht änderbar, ohne nur zu sehen', async () => {
     stelle(true, 2, { nachweise: [{ artGruppeId: 61, fuer: 'alle' }] });
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Nachweise' });
+    const karte = await karteIn('Nachweise');
     expect(await within(karte).findByText('alle Angemeldeten')).toBeTruthy();
     expect(within(karte).getByRole('button', { name: 'Bearbeiten' })).toBeTruthy();
     cleanup();
     stelle(false, 2, { nachweise: [{ artGruppeId: 61, fuer: 'alle' }] });
     zeigen();
-    const nurAnsehen = await screen.findByRole('region', { name: 'Nachweise' });
+    const nurAnsehen = await karteIn('Nachweise');
     expect(await within(nurAnsehen).findByText('alle Angemeldeten')).toBeTruthy();
     expect(within(nurAnsehen).queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
   });
@@ -285,7 +332,8 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
         onGeaendert={geaendert}
       />,
     );
-    const karte = await screen.findByRole('region', { name: 'Nachweise' });
+    schritteAufklappen();
+    const karte = await karteIn('Nachweise');
     fireEvent.click(await within(karte).findByRole('button', { name: 'Bearbeiten' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Führungszeugnis' }));
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -409,6 +457,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
         onGeaendert={gemeldet}
       />,
     );
+    schritteAufklappen();
     await freigebenKlicken();
     await screen.findByRole('button', { name: 'Alwin Friesen' });
     fireEvent.click(screen.getByRole('button', { name: 'Jetzt freigeben' }));
@@ -427,13 +476,13 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
   it('A9-1: Karte „Mails“ – Entwurf, eingerichtet, noch nicht eingerichtet', async () => {
     stelle(true, 2);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Mails' });
+    const karte = await karteIn('Mails');
     expect(within(karte).getByText('wird beim Freigeben eingerichtet')).toBeTruthy();
     expect(ab.ablaeufeLesen).not.toHaveBeenCalled();
     cleanup();
     stelle(true, 1);
     zeigen();
-    const fertig = await screen.findByRole('region', { name: 'Mails' });
+    const fertig = await karteIn('Mails');
     await waitFor(() => expect(within(fertig).getByText('✓ Mitteilung mit Platz')).toBeTruthy());
     expect(within(fertig).getByText('Alwin Friesen')).toBeTruthy();
     // A9-2b: der Check-in-Code steht in der Karte – aus, solange er in ChurchTools aus ist.
@@ -456,7 +505,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     });
     stelle(true, 1);
     zeigen();
-    const alt = await screen.findByRole('region', { name: 'Mails' });
+    const alt = await karteIn('Mails');
     await waitFor(() => expect(within(alt).getByText('noch nicht eingerichtet')).toBeTruthy());
     expect(
       within(alt).getByText(
@@ -496,7 +545,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       stelle(true, 1);
       m.anmeldungenIn.mockRejectedValue(new TypeError('Failed to fetch'));
       zeigen();
-      const karte = await screen.findByRole('region', { name: 'Mails' });
+      const karte = await karteIn('Mails');
       fireEvent.click(await within(karte).findByRole('button', { name: 'Jetzt einrichten' }));
       const fenster = screen.getByRole('dialog', { name: 'Mails und Löschen einrichten?' });
       expect((await within(fenster).findByRole('alert')).textContent).toMatch(
@@ -524,7 +573,8 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
           onGeaendert={geaendert}
         />,
       );
-      const karte = await screen.findByRole('region', { name: 'Mails' });
+      schritteAufklappen();
+      const karte = await karteIn('Mails');
       fireEvent.click(await within(karte).findByRole('button', { name: 'Jetzt einrichten' }));
       const fenster = screen.getByRole('dialog', { name: 'Mails und Löschen einrichten?' });
       expect(
@@ -546,7 +596,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       ohne({ platz: true, absender: 'Alwin Friesen', absenderId: 1 });
       stelle(true, 1);
       zeigen();
-      const karte = await screen.findByRole('region', { name: 'Mails' });
+      const karte = await karteIn('Mails');
       expect(await within(karte).findByRole('button', { name: 'Jetzt einrichten' })).toBeTruthy();
       expect(within(karte).queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
     });
@@ -556,7 +606,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       stelle(true, 1);
       m.darfAblaeufeEinrichten.mockResolvedValue(false);
       zeigen();
-      const karte = await screen.findByRole('region', { name: 'Mails' });
+      const karte = await karteIn('Mails');
       expect(
         await within(karte).findByText(
           /Einrichten kann, wer in ChurchTools Routinen verwalten darf/,
@@ -569,7 +619,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       stelle(true, 1);
       m.darfAblaeufeEinrichten.mockClear();
       zeigen();
-      const karte = await screen.findByRole('region', { name: 'Mails' });
+      const karte = await karteIn('Mails');
       await waitFor(() => expect(within(karte).getByText('✓ Mitteilung mit Platz')).toBeTruthy());
       expect(m.darfAblaeufeEinrichten).not.toHaveBeenCalled();
     });
@@ -588,7 +638,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     });
     stelle(false, 1);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Mails' });
+    const karte = await karteIn('Mails');
     await waitFor(() => expect(within(karte).getByText(/01\.01\.2099/)).toBeTruthy());
     expect(within(karte).getByText('Erinnerung', { selector: 'dt' }).nextSibling?.textContent).toBe(
       [
@@ -608,7 +658,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     });
     stelle(false, 1);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Mails' });
+    const karte = await karteIn('Mails');
     await waitFor(() =>
       expect(
         within(karte).getByText('Zweite Mail', { selector: 'dt' }).nextSibling?.textContent,
@@ -624,7 +674,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     });
     stelle(false, 1);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Mails' });
+    const karte = await karteIn('Mails');
     await waitFor(() =>
       expect(
         within(karte).getByText(/✓ Bestätigung mit (.+, )?allen Angaben und Link/),
@@ -635,14 +685,14 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
   it('A9-2a: mit Recht wird abgeglichen, ohne nur gelesen; „Bearbeiten“ öffnet das Fenster „Mails“', async () => {
     stelle(false, 1);
     zeigen();
-    const nurLesen = await screen.findByRole('region', { name: 'Mails' });
+    const nurLesen = await karteIn('Mails');
     await waitFor(() => expect(within(nurLesen).getByText('✓ Mitteilung mit Platz')).toBeTruthy());
     expect(ab.ablaeufeAbgleichen).not.toHaveBeenCalled();
     expect(within(nurLesen).queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
     cleanup();
     stelle(true, 1);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Mails' });
+    const karte = await karteIn('Mails');
     await waitFor(() => expect(ab.ablaeufeAbgleichen).toHaveBeenCalledWith(91));
     fireEvent.click(await within(karte).findByRole('button', { name: 'Bearbeiten' }));
     expect(await screen.findByRole('dialog', { name: 'Mails' })).toBeTruthy();
@@ -722,7 +772,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       address: { name: 'Saal' },
     });
     zeigen();
-    const termin = await screen.findByRole('region', { name: 'Termin' });
+    const termin = await karteIn('Termin');
     fireEvent.click(within(termin).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Neu anlegen' }));
     const kalender = await screen.findByRole('combobox', { name: 'Kalender' });
@@ -773,7 +823,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       },
     ]);
     zeigen();
-    const termin = await screen.findByRole('region', { name: 'Termin' });
+    const termin = await karteIn('Termin');
     fireEvent.click(within(termin).getByRole('button', { name: 'Bearbeiten' }));
     const wahl = await screen.findByRole('button', { name: /Herbstfest/ });
     expect(wahl.textContent).toContain('Sa, 28.11.2026, 15:00 Uhr · Garten');
@@ -797,7 +847,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       { id: 1, name: 'Sonstige Veranstaltung', schreiben: true },
     ]);
     zeigen();
-    const termin = await screen.findByRole('region', { name: 'Termin' });
+    const termin = await karteIn('Termin');
     fireEvent.click(within(termin).getByRole('button', { name: 'Bearbeiten' }));
     const kalender = await screen.findByRole('combobox', { name: 'Kalender' });
     expect(kalender).toHaveProperty('value', '1');
@@ -811,7 +861,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       termin: { beginn: '2026-11-15T19:00', ende: null, ort: '', terminId: null },
     });
     zeigen();
-    const termin = await screen.findByRole('region', { name: 'Termin' });
+    const termin = await karteIn('Termin');
     fireEvent.click(within(termin).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Neu anlegen' }));
     expect(await screen.findByText('Das Ende muss nach dem Beginn liegen.')).toBeTruthy();
@@ -829,7 +879,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       configurable: true,
     });
     zeigen();
-    const termin = await screen.findByRole('region', { name: 'Termin' });
+    const termin = await karteIn('Termin');
     fireEvent.click(within(termin).getByRole('button', { name: 'Bearbeiten' }));
     const link = await screen.findByRole('textbox', { name: 'Link zur Anmeldung' });
     expect(link).toHaveProperty('value', 'https://anmeldung.beispiel.de/#ct.test/91');
@@ -845,7 +895,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       configurable: true,
     });
     zeigen();
-    const termin = await screen.findByRole('region', { name: 'Termin' });
+    const termin = await karteIn('Termin');
     fireEvent.click(within(termin).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Link kopieren' }));
     expect(await screen.findByText(/kopiere ihn von Hand/)).toBeTruthy();
@@ -891,12 +941,12 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
   it('Anmeldelink: nicht im Entwurf, nicht ohne Formular-Adresse; ohne Teilen-Menü kein „Teilen“', async () => {
     stelle(true, 2);
     zeigen();
-    await screen.findByRole('region', { name: 'Termin' });
+    await karteIn('Termin');
     expect(screen.queryByRole('region', { name: 'Anmeldelink' })).toBeNull();
     cleanup();
     stelle(true, 1);
     zeigen(null);
-    await screen.findByRole('region', { name: 'Termin' });
+    await karteIn('Termin');
     expect(screen.queryByRole('region', { name: 'Anmeldelink' })).toBeNull();
     cleanup();
     stelle(true, 1);
@@ -969,7 +1019,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     stelle(true);
     m.speichereAnmeldung.mockResolvedValue();
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Anmeldung' });
+    const karte = await karteIn('Anmeldung');
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.change(screen.getByLabelText('Anmeldung ab'), { target: { value: '2026-10-20' } });
     fireEvent.change(screen.getByLabelText('Anmeldeschluss'), { target: { value: '2026-11-12' } });
@@ -991,7 +1041,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     stelle(true);
     m.speichereAnmeldung.mockResolvedValue();
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Anmeldung' });
+    const karte = await karteIn('Anmeldung');
     expect(within(karte).getByText('Kontakt')).toBeTruthy();
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
     const feld = screen.getByLabelText('Kontakt für Rückfragen (E-Mail)');
@@ -1015,7 +1065,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
   it('Preise ohne Bankverbindung: Karte sagt „fehlt noch“, Freigeben weist darauf hin', async () => {
     stelle(true, 2, { preis: zwoelfEuro });
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Bezahlung' });
+    const karte = await karteIn('Bezahlung');
     expect(within(karte).getByText('fehlt noch')).toBeTruthy();
     await freigebenKlicken();
     expect(screen.getByText(/Es gibt Preise, aber noch keine Bankverbindung/)).toBeTruthy();
@@ -1024,7 +1074,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
   it('kostenlos: kein Konto nötig, kein Hinweis', async () => {
     stelle(true);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Bezahlung' });
+    const karte = await karteIn('Bezahlung');
     expect(within(karte).getByText('keine (kostenlos)')).toBeTruthy();
     await freigebenKlicken();
     expect(screen.queryByText(/noch keine Bankverbindung/)).toBeNull();
@@ -1034,7 +1084,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
     stelle(true, 2);
     m.speichereBezahlung.mockResolvedValue();
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Bezahlung' });
+    const karte = await karteIn('Bezahlung');
     expect(within(karte).getByText('Überweisung, Bar, PayPal')).toBeTruthy();
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.click(screen.getByRole('button', { name: '✓ PayPal' }));
@@ -1058,7 +1108,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
       bezahlung: { ...neueEinstellungen('einfach').bezahlung, ohneZahlarten: ['PayPal'] },
     });
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Bezahlung' });
+    const karte = await karteIn('Bezahlung');
     expect(within(karte).getByText('Überweisung, Bar')).toBeTruthy();
   });
 
@@ -1066,7 +1116,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
     stelle(true, 2, { preis: zwoelfEuro });
     m.speichereBezahlung.mockResolvedValue();
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Bezahlung' });
+    const karte = await karteIn('Bezahlung');
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.change(screen.getByLabelText('Kontoinhaber'), { target: { value: 'Gemeinde e.V.' } });
     fireEvent.change(screen.getByLabelText('IBAN'), {
@@ -1094,7 +1144,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
   it('Wer meldet sich an?: Geburtsdatum einschalten schreibt es ins Formular (setzeGeburtsdatum)', async () => {
     stelle(true);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Wer meldet sich an?' });
+    const karte = await karteIn('Wer meldet sich an?');
     expect(within(karte).getByText('wird nicht abgefragt')).toBeTruthy();
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pflicht' }));
@@ -1109,6 +1159,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
       preis: { ...zwoelfEuro, alter: [{ von: 0, bis: 2, art: 'frei', wert: 0 }] },
     });
     zeigen();
+    await karteIn('Preise');
     fireEvent.click(await screen.findByRole('button', { name: 'Geburtsdatum abfragen' }));
     expect(screen.getByText(/Ohne Geburtsdatum kann das Formular sie nicht rechnen/)).toBeTruthy();
   });
@@ -1117,7 +1168,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
     stelle(true, 2, { preis: zwoelfEuro });
     m.anmeldungenZahl.mockResolvedValue(12);
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Preise' });
+    const karte = await karteIn('Preise');
     fireEvent.click(within(karte).getByRole('button', { name: /Grundpreis/ }));
     expect(screen.getByText(/Es gibt schon 12 Anmeldungen/)).toBeTruthy();
   });
@@ -1137,7 +1188,8 @@ describe('Rückgängig nach dem Speichern (A4-Nachtrag)', () => {
         onGeaendert={geaendert}
       />,
     );
-    const karte = await screen.findByRole('region', { name: 'Datenschutz' });
+    schritteAufklappen();
+    const karte = await karteIn('Datenschutz');
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
     fireEvent.change(screen.getByLabelText('Monate nach dem Ende (1–36)'), {
       target: { value: '6' },
@@ -1256,7 +1308,7 @@ describe('Neue Veranstaltung (A3, #486)', () => {
 describe('Laden in den Fenstern (#845, Scheibe 3d)', () => {
   const fenster = () => screen.getByRole('dialog');
   const terminFenster = async () => {
-    const termin = await screen.findByRole('region', { name: 'Termin' });
+    const termin = await karteIn('Termin');
     fireEvent.click(within(termin).getByRole('button', { name: 'Bearbeiten' }));
   };
 
@@ -1344,7 +1396,7 @@ describe('Nachprüfung (A6-5c, #623)', () => {
     mg.ladeMitglieder.mockClear();
     stelle(true, 2);
     zeigen();
-    await screen.findByRole('region', { name: 'Anmeldung' });
+    await karteIn('Anmeldung');
     expect(mg.ladeMitglieder).not.toHaveBeenCalled();
     expect(screen.queryByRole('region', { name: 'Nachprüfung' })).toBeNull();
   });
@@ -1359,7 +1411,7 @@ describe('Nachprüfung (A6-5c, #623)', () => {
     expect(karten().indexOf('Nachprüfung')).toBeGreaterThan(karten().indexOf('Anmeldungen'));
     cleanup();
     zeigen();
-    await screen.findByRole('region', { name: 'Anmeldung' });
+    await karteIn('Anmeldung');
     expect(screen.queryByRole('region', { name: 'Nachprüfung' })).toBeNull();
   });
 
@@ -1432,6 +1484,7 @@ describe('Reiter Anmeldungen (A7-2)', () => {
         onZurueck={() => {}}
       />,
     );
+    schritteAufklappen();
     fireEvent.click(await screen.findByRole('button', { name: /Maria Beispiel/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Als bezahlt markieren' }));
     await waitFor(() => expect(za.zahlungSpeichern).toHaveBeenCalled());
@@ -1487,7 +1540,7 @@ describe('QR-Code und Aushang (A8-4)', () => {
 describe('Fenster der Veranstaltung im ChurchTools-Aufbau', () => {
   const oeffne = async (karte: string) => {
     zeigen();
-    const k = await screen.findByRole('region', { name: karte });
+    const k = await karteIn(karte);
     fireEvent.click(within(k).getByRole('button', { name: 'Bearbeiten' }));
   };
 
@@ -1575,7 +1628,7 @@ describe('Löschen (A9-3a)', () => {
       zweite: null,
       ...x,
     });
-  const karte = () => screen.findByRole('region', { name: 'Datenschutz' });
+  const karte = () => karteIn('Datenschutz');
 
   it('Karte: das Datum aus ChurchTools; ohne Termin kein Löschdatum; erreicht und nicht eingetragen → Hinweis', async () => {
     stand({ loeschDatum: '2099-04-15' });
@@ -1623,6 +1676,7 @@ describe('Löschen (A9-3a)', () => {
         onGeaendert={geaendert}
       />,
     );
+    schritteAufklappen();
     const k = await karte();
     await waitFor(() => expect(within(k).getByRole('button', { name: 'Bearbeiten' })).toBeTruthy());
     fireEvent.click(within(k).getByRole('button', { name: 'Bearbeiten' }));
@@ -1678,6 +1732,7 @@ describe('Löschen (A9-3a)', () => {
         onGeaendert={geaendert}
       />,
     );
+    schritteAufklappen();
     const k = await karte();
     await waitFor(() => expect(within(k).getByRole('button', { name: 'Bearbeiten' })).toBeTruthy());
     fireEvent.click(within(k).getByRole('button', { name: 'Bearbeiten' }));
@@ -1715,6 +1770,7 @@ describe('Löschen (A9-3a)', () => {
         onGeaendert={geaendert}
       />,
     );
+    schritteAufklappen();
     const k = await karte();
     await waitFor(() => expect(within(k).getByRole('button', { name: 'Bearbeiten' })).toBeTruthy());
     fireEvent.click(within(k).getByRole('button', { name: 'Bearbeiten' }));
@@ -1744,7 +1800,7 @@ describe('Löschen (A9-3a)', () => {
       bis: null,
     });
     zeigen();
-    const k = await screen.findByRole('region', { name: 'Anmeldung' });
+    const k = await karteIn('Anmeldung');
     await waitFor(() => expect(k.textContent).toMatch(/bis .*14\.04\.2099/));
     expect(m.anmeldungVon).toHaveBeenCalledTimes(1);
   });
@@ -1754,7 +1810,7 @@ describe('Löschen (A9-3a)', () => {
     stelle(true, 1, termin('2099-01-15'));
     m.speichereAnmeldung.mockResolvedValue();
     zeigen();
-    const k = await screen.findByRole('region', { name: 'Anmeldung' });
+    const k = await karteIn('Anmeldung');
     await waitFor(() => expect(k.textContent).toMatch(/14\.04\.2099/));
     fireEvent.click(within(k).getByRole('button', { name: 'Bearbeiten' }));
     const schluss = screen.getByLabelText('Anmeldeschluss');
@@ -1802,6 +1858,7 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
         onZurueck={() => {}}
       />,
     );
+    schritteAufklappen();
     return onReiter;
   };
   const bereich = (name: string) =>
@@ -1810,8 +1867,9 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
   it('Entwurf ohne Angabe → „Vorbereiten“ mit der Schrittleiste; „Anmeldungen“ führt in die Liste', async () => {
     stelle(true, 2);
     const onReiter = seite();
-    expect(await screen.findByRole('region', { name: 'Termin' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Nächster Schritt' })).toBeTruthy();
+    expect(await karteIn('Termin')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Schritte' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Nächster Schritt' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Kennzahlen' })).toBeNull();
     expect(bereich('Vorbereiten').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(bereich('Anmeldungen'));
@@ -1855,7 +1913,7 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
   it('Karte „Formular“ öffnet den Baukasten; „‹ Zurück“ in seiner Kopfzeile führt zurück', async () => {
     stelle(true, 2);
     const onReiter = seite('vorbereiten');
-    const karte = await screen.findByRole('region', { name: 'Formular' });
+    const karte = await karteIn('Formular');
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
     expect(onReiter).toHaveBeenCalledWith('formular');
     cleanup();
@@ -1891,9 +1949,9 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
     expect(await screen.findByRole('region', { name: 'Kennzahlen' })).toBeTruthy();
   });
 
-  it('Schrittleiste: der Knopf des nächsten Schritts öffnet sein Fenster', async () => {
+  it('Band „Nächster Schritt“ (neben „Vorbereiten“): der Knopf des nächsten Schritts öffnet sein Fenster', async () => {
     stelle(true, 2, { termin: null });
-    seite();
+    zeigen(undefined, 'anmeldungen');
     fireEvent.click(await screen.findByRole('button', { name: 'Termin wählen' }));
     expect(await screen.findByRole('dialog', { name: 'Termin' })).toBeTruthy();
   });
@@ -1925,6 +1983,7 @@ describe('Termin im Kalender verschoben (K1, V1–V7)', () => {
         onZurueck={() => {}}
       />,
     );
+    schritteAufklappen();
     const h = await screen.findByRole('region', { name: 'Termin verschoben' });
     expect(h.textContent).toContain(
       'Der Termin wurde im Kalender verschoben: vorher Fr, 20.11.2026, 10:00 Uhr bis 12:00 Uhr – jetzt Sa, 21.11.2026, 15:00 Uhr bis 17:00 Uhr.',
@@ -1946,7 +2005,7 @@ describe('Termin im Kalender verschoben (K1, V1–V7)', () => {
     expect(hinweis()).toBeNull();
     cleanup();
     zeigen();
-    await screen.findByRole('region', { name: 'Termin' });
+    await karteIn('Termin');
     expect(hinweis()).toBeNull();
     cleanup();
     stelle(true, 1, verschoben('2026-11-09T08:00:00.000Z'));
@@ -1971,7 +2030,7 @@ describe('Termin im Kalender verschoben (K1, V1–V7)', () => {
     let fertig: (r: Awaited<ReturnType<typeof E.terminNachziehen>>) => void = () => {};
     m.terminNachziehen.mockReturnValue(new Promise((r) => (fertig = r)));
     zeigen();
-    await screen.findByRole('region', { name: 'Termin' });
+    await karteIn('Termin');
     await waitFor(() => expect(m.terminNachziehen).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
     expect(ab.ablaeufeAbgleichen).not.toHaveBeenCalled();
@@ -1994,7 +2053,7 @@ describe('Termin im Kalender verschoben (K1, V1–V7)', () => {
     stelle(true, 1, mitTermin());
     m.terminNachziehen.mockResolvedValue({ vergleich: { art: 'weg' }, einstellungen: mitTermin() });
     zeigen();
-    const karte = await screen.findByRole('region', { name: 'Termin' });
+    const karte = await karteIn('Termin');
     await waitFor(() =>
       expect(karte.textContent).toContain(
         'Im Kalender nicht mehr da (gelöscht, verschoben oder abgesagt)',
@@ -2006,7 +2065,7 @@ describe('Termin im Kalender verschoben (K1, V1–V7)', () => {
   it('ohne Bearbeiten-Recht: nichts nachgezogen (V2)', async () => {
     stelle(false, 1, mitTermin());
     zeigen();
-    await screen.findByRole('region', { name: 'Termin' });
+    await karteIn('Termin');
     expect(m.terminNachziehen).not.toHaveBeenCalled();
   });
 
@@ -2058,6 +2117,7 @@ describe('Nachprüfung: Bedingungen (F1e)', () => {
         onReiter={onReiter}
       />,
     );
+    schritteAufklappen();
     // Erst warten, bis geprüft ist – die Karte steht schon während „Wird geprüft …“ da.
     expect(await screen.findByText('1 Hinweis')).toBeTruthy();
     const karte = screen.getByRole('region', { name: 'Nachprüfung' });
@@ -2107,10 +2167,12 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
     status: number,
     einstellungen: Partial<OeffentlicheEinstellungen>,
     ab: string | null,
+    // Das Band „Nächster Schritt“ steht nicht unter „Vorbereiten“ (A4: dort führt die Schrittleiste), sondern daneben.
+    reiter: Reiter = 'anmeldungen',
   ) {
     stelle(darf, status, einstellungen);
     m.anmeldungVon.mockResolvedValue({ maxPlaetze: null, warteliste: false, ab, bis: null });
-    zeigen(undefined, 'vorbereiten');
+    zeigen(undefined, reiter);
     await screen.findByRole('heading', { level: 1 });
   }
 
@@ -2133,6 +2195,18 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
       ).toBeTruthy();
       expect(menue()).toEqual(freigebenImMenue ? ['Freigeben', 'Verwalten'] : ['Verwalten']);
     });
+
+  it('unter „Vorbereiten“ gibt es kein Band: „Freigeben“ im Schritt 5 ist der eine blaue Knopf, das Menü hat es auch', async () => {
+    await oeffne(true, 2, kostet('DE02120300000000202051'), AB, 'vorbereiten');
+    expect(screen.queryByRole('region', { name: 'Nächster Schritt' })).toBeNull();
+    // Alles erledigt → die Seite beginnt beim letzten Schritt.
+    expect(blaue()).toEqual(['Freigeben']);
+    expect(menue()).toEqual(['Freigeben', 'Verwalten']);
+    cleanup();
+    await oeffne(true, 2, {}, null, 'vorbereiten');
+    expect(blaue()).toEqual([]);
+    expect(menue()).toEqual(['Freigeben', 'Verwalten']);
+  });
 
   it('der blaue Knopf wandert: nach „Termin wählen“ ist der Anmeldebeginn dran', async () => {
     await oeffne(true, 2, {}, null);
@@ -2180,8 +2254,17 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
   });
 
   it('„Bearbeiten“ an den Karten ist stiller Text, kein Knopf mit Rahmen', async () => {
-    await oeffne(true, 2, {}, null);
-    const bearbeiten = screen.getAllByRole('button', { name: 'Bearbeiten' });
+    await oeffne(true, 2, {}, null, 'vorbereiten');
+    // Vor der Freigabe zeigt „Vorbereiten“ einen Schritt – alle Schritte der Reihe nach, wie jemand, der alles durchgeht.
+    const bearbeiten: HTMLElement[] = [];
+    for (const schritt of ['Was & wann', 'Formular', 'Preis & Bezahlen', 'Mails & Datenschutz']) {
+      fireEvent.click(
+        within(screen.getByRole('navigation', { name: 'Schritte' })).getByRole('button', {
+          name: new RegExp(schritt),
+        }),
+      );
+      bearbeiten.push(...screen.getAllByRole('button', { name: 'Bearbeiten' }));
+    }
     expect(bearbeiten.length).toBeGreaterThan(3);
     for (const b of bearbeiten) expect(b.className).toMatch(/knopf/);
     for (const b of bearbeiten) expect(b.className).not.toMatch(/zweit|haupt/);

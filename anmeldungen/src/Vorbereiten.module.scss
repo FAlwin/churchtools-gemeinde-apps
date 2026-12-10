@@ -1,0 +1,171 @@
+// Vorbereiten, geführt (Paket A4, Entwurf a-einfacher-anlegen-v4 ②) – Tokens aus ui/design, keine eigenen Farben.
+// Nur Klassen am Anfang einer Regel (der Extension-Build lehnt Regeln ab, die mit einem Element beginnen).
+@use '@ui/design/mixins' as m;
+
+// Entwurf: links die Schritte, rechts der gewählte; am Handy untereinander.
+.fuehrung {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2.4fr);
+  gap: 16px;
+  align-items: start;
+
+  @media (max-width: 860px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.schritte {
+  @include m.card-list;
+  display: flex;
+  flex-direction: column;
+}
+
+// Eine Zeile der Schritte (Entwurf) oder eines Blocks (freigegeben) – die Fläche ist `KlickZeile`.
+.schrittZeile {
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.schritte > .schrittZeile + .schrittZeile {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+
+.aktiv {
+  background: var(--surface3);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+
+.punkt {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface3);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.erledigt {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.titel {
+  flex: 1;
+  min-width: 0;
+
+  b {
+    display: block;
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.tipp {
+  padding: 8px 14px 10px;
+  color: var(--text3);
+  font-size: 12px;
+}
+
+.panel {
+  @include m.card-list;
+  min-width: 0;
+
+  > header,
+  > footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  > header {
+    border-bottom: 1px solid var(--hair);
+
+    h2 {
+      font-size: 17px;
+      color: var(--text);
+    }
+  }
+
+  > footer {
+    border-top: 1px solid var(--hair);
+    background: var(--section);
+    color: var(--text2);
+    font-size: 13px;
+  }
+}
+
+.rumpf {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+}
+
+// Freigegeben: die Schritte als Zeilen, aufgeklappt mit ihrem Inhalt.
+.liste {
+  @include m.card-list;
+}
+
+.block + .block {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+
+.offen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 14px 14px;
+  border-top: 1px solid var(--hair);
+  background: var(--section);
+}
+
+.selten > summary {
+  cursor: pointer;
+  color: var(--text2);
+  font-size: 14px;
+  padding: 4px 0;
+}
+
+.seltenInnen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding-top: 10px;
+}
+
+.freigabe {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+
+  h2 {
+    font-size: 15px;
+  }
+}

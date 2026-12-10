@@ -3,6 +3,7 @@ import { useLaden } from '@ui/ct/useLaden';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { listenPdf } from '@ui/teilen/listenPdf';
 import { downloadPdf, sharePdf } from '@ui/teilen/sharePdf';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
@@ -196,6 +197,16 @@ export function DrucklisteFenster({
           <>
             <div className={d.zeile}>
               <span>Spalten</span>
+              <span className={d.alleKeine}>
+                <TextKnopf
+                  onClick={() =>
+                    setWahl((w) => ({ ...w, spalten: spalten.map((x) => x.schluessel) }))
+                  }
+                >
+                  Alle
+                </TextKnopf>
+                <TextKnopf onClick={() => setWahl((w) => ({ ...w, spalten: [] }))}>Keine</TextKnopf>
+              </span>
               <div className={d.chips}>
                 {spalten.map((x) => (
                   <button

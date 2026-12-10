@@ -33,6 +33,8 @@ import {
   spaltenWahl,
   spalteVerschieben,
   spalteZeigen,
+  alleZeigen,
+  keineZeigen,
   summe,
   vorgabeWahl,
   wahlGeaendert,
@@ -387,6 +389,18 @@ describe('Spalten wählen (U2-3)', () => {
     const ohneFest = k.slice(3);
     expect(ohneFest.indexOf('betrag')).toBeLessThan(ohneFest.indexOf(anmFragen(x).at(-1)!));
     expect(spaltenGruppen(w).aus).toEqual(['am']);
+  });
+
+  it('„Keine“: nur die Angehefteten bleiben; ohne Angeheftete die erste sichtbare; „Alle“ zeigt alles', () => {
+    const x = e();
+    const w = vorgabeWahl(x, 'person');
+    expect(spaltenGruppen(keineZeigen(w)).sichtbar).toEqual([]);
+    expect(spaltenGruppen(keineZeigen(w)).fest).toEqual(['vor', 'nach']);
+    const ohneFest = { ...w, fest: [] };
+    const erste = ohneFest.reihe.find((k) => !ohneFest.aus.includes(k));
+    expect(spaltenGruppen(keineZeigen(ohneFest)).sichtbar).toEqual([erste]);
+    expect(spaltenGruppen(alleZeigen(keineZeigen(w))).aus).toEqual([]);
+    expect(alleZeigen(keineZeigen(w)).fest).toEqual(['vor', 'nach']);
   });
 
   it('eine angeheftete Spalte ausblenden lässt sie los; eine ausgeblendete anheften zeigt sie; die letzte bleibt', () => {

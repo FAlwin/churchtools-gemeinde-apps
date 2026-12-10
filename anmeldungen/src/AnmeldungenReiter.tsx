@@ -855,7 +855,9 @@ export function AnmeldungenReiter({
               onChange={(ev) => setSuche(ev.target.value)}
             />
           </label>
-          {basis !== 'abgesagt' && (
+          {/* Alwins Test 10.12.2026: Bei Einzelpersonen ist jede Anmeldung genau eine Person – beide Ansichten zeigen
+              dasselbe, der Schalter wäre nur Rauschen. */}
+          {basis !== 'abgesagt' && e.wer !== 'einzeln' && (
             <Segment
               verbunden
               ariaLabel="Zeilen"

@@ -957,6 +957,35 @@ describe('Formular in Schritten (F2b)', () => {
     ).toBe(true);
   });
 
+  it('blättert erst nach oben, wenn die neue Seite dasteht – nicht, solange noch die alte zu sehen ist', () => {
+    // Alwins Test 10.12.2026: Nach „Weiter“ landete er in Chrome ganz unten. Gescrollt wurde, bevor die neue Seite stand.
+    const beimScrollen: (string | null)[] = [];
+    const vorher = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = vi.fn(() => {
+      beimScrollen.push(stand());
+    });
+    try {
+      const { container } = zeigen(inSchritten());
+      weiter();
+      expect(beimScrollen).toEqual(['Schritt 2 von 3 · Wer kommt mit']);
+      // Fehlt etwas, bleibt die Seite – und es wird nicht gescrollt.
+      weiter();
+      expect(beimScrollen).toHaveLength(1);
+      ja(container, 'anmeldung.mit', 'Nein');
+      ja(container, 'personen.0.foto');
+      ja(container, 'personen.1.foto', 'Nein');
+      weiter();
+      zurueck();
+      expect(beimScrollen).toEqual([
+        'Schritt 2 von 3 · Wer kommt mit',
+        'Schritt 3 von 3 · Abschluss',
+        'Schritt 2 von 3 · Wer kommt mit',
+      ]);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = vorher;
+    }
+  });
+
   it('ein Schritt mit Bedingung wird übersprungen – bei „Ja“ kommt er dazu', () => {
     const { container } = zeigen(inSchritten());
     weiter();

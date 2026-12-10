@@ -445,6 +445,14 @@ describe('Je Person (U2-2)', () => {
     expect(screen.getByRole('table', { name: 'Personen' })).toBeTruthy();
   });
 
+  it('Einzelpersonen: kein Umschalter – jede Anmeldung ist genau eine Person (Alwins Test 10.12.2026)', () => {
+    const einzeln = e();
+    einzeln.wer = 'einzeln';
+    zeigen(fertig(), 10, false, true, false, false, einzeln);
+    expect(screen.queryByRole('button', { name: 'Je Person' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Je Anmeldung' })).toBeNull();
+  });
+
   it('Suche je Person: nach dem Namen der Person oder der Anmeldung', () => {
     zeigen(fertig());
     jePerson();
@@ -1726,6 +1734,22 @@ describe('Druckliste (A8-1)', () => {
     expect(em.aendereEinstellungen).not.toHaveBeenCalled();
   });
 
+  it('Spalten: „Alle“ wählt jede, „Keine“ keine (Alwins Test 10.12.2026)', async () => {
+    zeigen(fertig());
+    await oeffnen();
+    // Nur die Pillen der Zeile „Spalten“ – die Listen oben (Teilnehmer, Küche …) sind auch Pillen.
+    const chips = () =>
+      within(within(fenster()).getByText('Spalten').parentElement!)
+        .getAllByRole('button')
+        .filter((b) => b.hasAttribute('aria-pressed'))
+        .map((b) => b.getAttribute('aria-pressed'));
+    expect(chips().length).toBeGreaterThan(2);
+    fireEvent.click(within(fenster()).getByRole('button', { name: 'Keine' }));
+    expect(chips().every((x) => x === 'false')).toBe(true);
+    fireEvent.click(within(fenster()).getByRole('button', { name: 'Alle' }));
+    expect(chips().every((x) => x === 'true')).toBe(true);
+  });
+
   it('„Heruntergeladen“ gilt nur für das PDF, das heruntergeladen wurde – eine andere Wahl nimmt es weg', async () => {
     zeigen(fertig());
     await oeffnen();
@@ -1829,6 +1853,19 @@ describe('Spalten wählen (U2-3)', () => {
     expect(em.aendereEinstellungen.mock.calls[0][0]).toBe(165);
     expect(gespeichert()?.anmeldung?.aus).toEqual(['am']);
     expect(gespeichert()?.person).toBeUndefined();
+  });
+
+  it('„Keine“ lässt nur die Angehefteten, „Alle“ zeigt wieder jede Spalte (Alwins Test 10.12.2026)', () => {
+    zeigen(fertig());
+    const vorher = kopf();
+    spalten();
+    fireEvent.click(within(fenster()).getByRole('button', { name: 'Keine' }));
+    uebernehmen();
+    expect(kopf()).toEqual(['Name']);
+    spalten();
+    fireEvent.click(within(fenster()).getByRole('button', { name: 'Alle' }));
+    uebernehmen();
+    expect(kopf()).toEqual(vorher);
   });
 
   it('anheften: mehrere, vorn in der Reihenfolge des Anheftens; nur die erste bleibt am Handy stehen (Klasse)', () => {

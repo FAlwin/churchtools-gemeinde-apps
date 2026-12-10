@@ -417,6 +417,15 @@ describe('Fehlklick zählt nicht (A19, T9)', () => {
     );
   });
 
+  it('„Weiter“ nach einem Fehlklick hält die WIRKSAME Zusatzzeit fest, nicht den Ausgleich in ChurchTools', async () => {
+    const { v } = await fehlklick();
+    await spulen(60_000);
+    await klick('Zum nächsten Punkt');
+    // In CT steht für Lobpreis −105 (der Ausgleich); der Punkt selbst hatte keine Zusatzzeit (`wechselLageAus`).
+    const weiter = v.s.wechsel.find((w) => w.stelle === 3 && w.zeit > T0 + 420_000);
+    expect(weiter?.zusatzDavor).toBe(0);
+  });
+
   it('der Hinweis verschwindet nach etwa fünf Sekunden, die Zeit läuft weiter', async () => {
     await fehlklick();
     await spulen(FEHLKLICK_HINWEIS_MS - 1000);

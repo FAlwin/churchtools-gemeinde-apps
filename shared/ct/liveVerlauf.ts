@@ -102,6 +102,21 @@ export function enthaelt(verlauf: readonly Wechsel[], neue: readonly Wechsel[]):
   });
 }
 
+/**
+ * **Gelesenes übernehmen** – EINE Regel für die Live-Ansicht (`useVerlauf`) und die ProPresenter-Brücke (A17-2c-2): Der
+ * bekannte Verlauf wird mit dem Gelesenen vereint; was bekannt ist und im Gelesenen **fehlt**, ist (wieder) auszustehen –
+ * auch schon Bestätigtes. ChurchTools prüft beim Schreiben keine Version: Ein anderes Gerät kann einen Wert überschreiben,
+ * nachdem das eigene Nachlesen gelungen war. Wer den Wechsel noch kennt, schreibt ihn so wieder hinein – samt `ausgleich`
+ * und `zusatzDavor`, die ein bloßes Nachtragen aus dem Stand von ChurchTools nicht kennt.
+ */
+export function gelesenUebernehmen(
+  bekannt: readonly Wechsel[],
+  gelesen: readonly Wechsel[],
+): { alle: Wechsel[]; ausstehend: Wechsel[] } {
+  const alle = zusammenfuehren(bekannt, gelesen);
+  return { alle, ausstehend: alle.filter((w) => !enthaelt(gelesen, [w])) };
+}
+
 // ── Läufe und die Fehlklick-Regel ────────────────────────────────────────────
 
 /** Ein wirksamer Lauf: ein Punkt, der dran war – bei einem Fehlklick vom ersten Beginn an gerechnet. */

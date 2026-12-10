@@ -18,7 +18,13 @@
 import type { AltAnfragePort } from '@shared/ct/altSchnittstelle';
 import { liveLesen, liveListe, liveSchreiben } from '@shared/ct/liveAgenda';
 import { wechselLageAus, wechselSchreiben } from '@shared/ct/liveKlick';
-import { enthaelt, termintagBeginn, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
+import {
+  enthaelt,
+  gelesenUebernehmen,
+  termintagBeginn,
+  zusammenfuehren,
+  type Wechsel,
+} from '@shared/ct/liveVerlauf';
 import { modulSuchen } from '@shared/ct/modulDaten';
 import type { CtAgenda, CtEvent } from '@shared/ct/typen';
 import type { VersionPort } from '@shared/ct/versionierterWert';
@@ -107,11 +113,21 @@ export function mitschalten(u: MitschaltUmgebung) {
   const inSchlange = (arbeit: () => Promise<void>): Promise<void> =>
     (schlange = schlange.then(arbeit).catch((f: unknown) => u.log(`Mitschalten: ${meldung(f)}`)));
 
-  /** Den Verlauf frisch lesen – scheitert das, gilt der bekannte (vorübergehend ist nicht ungültig). */
+  /**
+   * Den Verlauf frisch lesen – scheitert das, gilt der bekannte (vorübergehend ist nicht ungültig). Was die Brücke kennt und
+   * im Gelesenen fehlt (von einem anderen Gerät überschrieben), steht wieder aus (`gelesenUebernehmen`, wie die Live-Ansicht).
+   */
   async function verlaufHolen(terminId: number): Promise<Wechsel[]> {
     const r = await verlaufLesen(u.speicher, modul, terminId);
-    if (r.ok) bekannt.set(terminId, zusammenfuehren(r.wechsel, ausstehend.get(terminId) ?? []));
-    else u.log(`Live-Verlauf nicht lesbar (${VERLAUF_TEXT[r.grund]}) – mit dem bekannten weiter`);
+    if (r.ok) {
+      const { alle, ausstehend: offen } = gelesenUebernehmen(
+        bekannt.get(terminId) ?? [],
+        r.wechsel,
+      );
+      bekannt.set(terminId, alle);
+      if (offen.length) ausstehend.set(terminId, offen);
+      else ausstehend.delete(terminId);
+    } else u.log(`Live-Verlauf nicht lesbar (${VERLAUF_TEXT[r.grund]}) – mit dem bekannten weiter`);
     return bekannt.get(terminId) ?? [];
   }
 
@@ -134,7 +150,7 @@ export function mitschalten(u: MitschaltUmgebung) {
         continue;
       }
       letzterVerlaufGrund = null;
-      bekannt.set(terminId, r.wechsel);
+      bekannt.set(terminId, zusammenfuehren(bekannt.get(terminId) ?? [], r.wechsel));
       const rest = (ausstehend.get(terminId) ?? []).filter((w) => !enthaelt(r.wechsel, [w]));
       if (rest.length) ausstehend.set(terminId, rest);
       else ausstehend.delete(terminId);

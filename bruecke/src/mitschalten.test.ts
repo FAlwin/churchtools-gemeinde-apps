@@ -386,6 +386,18 @@ describe('Mitschalten – ProPresenter schaltet die Live-Ansicht mit', () => {
     expect(sp.verlauf().map((w) => w.zeit)).toEqual([T0, T0 + 300_000]);
   });
 
+  it('von einem anderen Gerät überschrieben: der eigene Wechsel kommt beim nächsten Mitschalten wieder hinein', async () => {
+    const { ct, sp, live } = aufbau();
+    await live(null);
+    await live('U-11');
+    // Ein anderes Gerät schreibt seinen Stand über unseren Wert (ChurchTools prüft keine Version).
+    sp.werte = [];
+    sp.legen([{ stelle: 9, punktId: null, titel: '', zeit: T0 + 1 }]);
+    ct.jetzt = T0 + 300_000;
+    await live('U-13');
+    expect(sp.verlauf().map((w) => w.zeit)).toEqual([T0, T0 + 1, T0 + 300_000]);
+  });
+
   it('ohne Termin der Runde: nichts', async () => {
     const { ct, basis, live } = aufbau();
     basis.termin = null;

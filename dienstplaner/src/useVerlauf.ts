@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LivePunkt, LiveStand } from '@shared/ct/liveAgenda';
-import { enthaelt, nachzutragen, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
+import {
+  enthaelt,
+  gelesenUebernehmen,
+  nachzutragen,
+  zusammenfuehren,
+  type Wechsel,
+} from '@shared/ct/liveVerlauf';
 import { ladeVerlauf, schreibeVerlauf } from './ladeVerlauf';
 
 /** Wie oft der Verlauf nachgelesen (und Ausstehendes erneut geschrieben) wird, solange die Live-Ansicht offen ist. */
@@ -83,8 +89,8 @@ export function useVerlauf({
    */
   const uebernehmen = useCallback(
     (gelesenWechsel: Wechsel[]) => {
-      const alle = zusammenfuehren(verlaufRef.current, gelesenWechsel);
-      ausstehend.current = alle.filter((w) => !enthaelt(gelesenWechsel, [w]));
+      const { alle, ausstehend: offen } = gelesenUebernehmen(verlaufRef.current, gelesenWechsel);
+      ausstehend.current = offen;
       setzen(alle);
     },
     [setzen],

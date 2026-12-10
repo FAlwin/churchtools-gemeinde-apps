@@ -15,7 +15,7 @@ export function hinweisZu(wo: string, wer: OeffentlicheEinstellungen['wer']): st
     case 'pname':
       return 'Pflicht: Jede Person wird in ChurchTools einzeln als Teilnehmer eingetragen – dafür braucht es ihren Namen.';
     case 'birth':
-      return 'Kommt aus „Geburtsdatum abfragen“ unter „Wer meldet sich an?“ (Leiste rechts oder Bereich „Vorbereiten“). Preise nach Alter und der Geschwister-Rabatt brauchen es.';
+      return 'Der Baustein „Geburtsdatum“ aus der Leiste rechts. Preise nach Alter und der Geschwister-Rabatt brauchen es – dann ist er Pflicht.';
     case 'priv':
       return 'Pflicht: Ohne Einwilligung dürfen die Angaben nicht gespeichert werden (Datenschutz). Steht immer direkt vor dem Absenden.';
     case 'kontakt':

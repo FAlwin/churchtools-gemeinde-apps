@@ -610,6 +610,30 @@ export function VeranstaltungSeite({
   // Welcher Bereich offen ist: aus der Adresse, sonst je nach Stand (U1).
   const offen: Reiter = reiter ?? (entwurf ? 'vorbereiten' : 'anmeldungen');
   const bereich: Bereich = offen === 'anmeldungen' ? 'anmeldungen' : 'vorbereiten';
+
+  // Im Formular-Baukasten steht NUR der Baukasten (A1, E85): ohne Kennzahlen, Nachprüfung und die Reiter der
+  // Veranstaltung – seine Kopfzeile bringt den Weg zurück und den Namen mit.
+  if (offen === 'formular') {
+    return (
+      <div className={v.seite}>
+        <Baukasten
+          id={id}
+          name={daten.name}
+          gemeinde={gemeinde}
+          einstellungen={e}
+          bildUrl={daten.bildUrl}
+          darf={darf}
+          heute={heute}
+          onZurueck={() => onReiter('vorbereiten')}
+          onGespeichert={(text, umkehrbar) =>
+            umkehrbar
+              ? gespeichert(text)()
+              : (onGeaendert({ text, rueckgaengig: null }, false), laden())
+          }
+        />
+      </div>
+    );
+  }
   const schritte = schritteBisZurFreigabe(e, a, zeitzone);
   const kopfMenue: Option[] = [
     ...(freigebenPlatz(schritte, entwurf, darf) === 'menue'
@@ -702,36 +726,11 @@ export function VeranstaltungSeite({
         oben
         aktiv={bereich}
         onWechsel={(b) => onReiter(b)}
-        // Aus dem Formular zurück: Der Reiter „Vorbereiten“ ist dort schon an – ein Tipp führt zu den Karten.
-        onErneut={() => offen === 'formular' && onReiter('vorbereiten')}
         reiter={[
           { id: 'vorbereiten', label: 'Vorbereiten', icon: 'cog' },
           { id: 'anmeldungen', label: 'Anmeldungen', icon: 'people' },
         ]}
       />
-
-      {offen === 'formular' && (
-        <>
-          <button type="button" className={v.zurueck} onClick={() => onReiter('vorbereiten')}>
-            <Icon name="chev-left" size={18} />
-            Zurück
-          </button>
-          <Baukasten
-            id={id}
-            name={daten.name}
-            gemeinde={gemeinde}
-            einstellungen={e}
-            bildUrl={daten.bildUrl}
-            darf={darf}
-            heute={heute}
-            onGespeichert={(text, umkehrbar) =>
-              umkehrbar
-                ? gespeichert(text)()
-                : (onGeaendert({ text, rueckgaengig: null }, false), laden())
-            }
-          />
-        </>
-      )}
 
       {offen === 'vorbereiten' && (
         <>

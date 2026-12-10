@@ -30,7 +30,7 @@ type App = (typeof APPS)[number];
 
 /** Stand 20.11.2026 nach B8b/B8c. */
 const OBERGRENZE: Record<App, number> = {
-  anmeldungen: 10,
+  anmeldungen: 9,
   protokolle: 1,
   dienstplaner: 2,
   organigramm: 1,

@@ -1,6 +1,7 @@
 import { Icon } from '@ui/icons/icons';
 import type { Feld } from '@shared/anmeldung/formular';
 import { BausteinSymbol } from './bausteinIcons';
+import { darfEntfernen } from './baukastenEntwurf';
 
 /**
  * **Die Knöpfe an einem Feld im Baukasten** (#845, Scheibe 4b-1: aus der Hülle herausgezogen, unverändert): hoch,
@@ -10,7 +11,6 @@ import { BausteinSymbol } from './bausteinIcons';
 export function FeldWerkzeug({
   f,
   beweglich,
-  fest,
   hochGesperrt,
   runterGesperrt,
   onHoch,
@@ -20,7 +20,6 @@ export function FeldWerkzeug({
 }: {
   f: Feld;
   beweglich: boolean;
-  fest: boolean;
   hochGesperrt: boolean;
   runterGesperrt: boolean;
   onHoch: () => void;
@@ -69,7 +68,7 @@ export function FeldWerkzeug({
           <BausteinSymbol name="kopie" size={16} />
         </button>
       )}
-      {!fest && (
+      {darfEntfernen(f) && (
         <button
           type="button"
           aria-label={`${f.frage || 'Trennlinie'} entfernen`}

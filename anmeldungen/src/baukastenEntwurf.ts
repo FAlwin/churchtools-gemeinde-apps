@@ -36,3 +36,13 @@ export const ersetzeFeld = (fo: Formular, feld: Feld): Formular => ({
 
 /** Name, E-Mail, Datenschutz, Preisbereich: gehören immer dazu – nicht zu bearbeiten oder zu entfernen. */
 export const istFest = (f: Feld) => f.art === 'fest' || f.art === 'preis';
+
+/**
+ * **Darf die Frage im Baukasten entfernt werden?** Die EINE Regel für das ✕ an der Frage und den Papierkorb im
+ * Werkzeug (A1): fest sind Name, E-Mail, Datenschutz und der Preisbereich. Hat eine Frage schon Antworten, wird sie
+ * beim Entfernen ausgeblendet statt gelöscht (`feldEntfernen`) – das sperrt nichts.
+ */
+export const darfEntfernen = (f: Feld) => !istFest(f);
+
+/** Wie lange eine Frage nach einem Tipp auf „Schon im Formular“ hervorgehoben bleibt (A1). */
+export const HERVOR_MS = 1600;

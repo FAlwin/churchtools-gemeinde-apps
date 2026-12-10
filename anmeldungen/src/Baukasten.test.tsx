@@ -13,7 +13,7 @@ import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
 import { fensterKnoepfe } from '@ui/fenster/fenster.testutil';
 import { vorlageVon } from '@shared/anmeldung/gestaltung';
-import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { kurznameVorschlag, type Bedingung } from '@shared/anmeldung/bedingungen';
 import * as FF from './formularFelder';
 import * as EI from './einrichten';
@@ -22,6 +22,8 @@ import { Baukasten } from './Baukasten';
 import { _blickVergessen } from './baukastenBlick';
 import { RegelListe } from './RegelListe';
 import { PAUSE_DESIGN_MS, PAUSE_FELD_MS } from './useEntwurf';
+import { HERVOR_MS } from './baukastenEntwurf';
+import { GEBURTSDATUM_KINDER_TEXT } from './anzeige';
 import { fehlerMeldung } from './zustand';
 
 vi.mock('./formularFelder', () => ({
@@ -75,6 +77,7 @@ function zeigen(e = einstellungen(), darf = true) {
       bildUrl={null}
       darf={darf}
       heute="2026-10-13"
+      onZurueck={() => {}}
       onGespeichert={gespeichert}
     />,
   );
@@ -160,12 +163,10 @@ describe('Baukasten (A5): Bausteine ins Formular', () => {
     expect([bereich, vorId]).toEqual(['person', 'foto']);
   });
 
-  it('empfohlene Bausteine: was schon im Formular ist, ist ausgegraut; die Adresse kommt in den Kontakt', async () => {
+  it('empfohlene Bausteine: was schon im Formular ist, steht nicht mehr bei den Bausteinen; die Adresse kommt in den Kontakt', async () => {
     zeigen();
-    expect(screen.getByRole('button', { name: 'Telefon' }).getAttribute('aria-disabled')).toBe(
-      'true',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Telefon' }));
+    // Telefon ist schon im Formular – es steht unter „Schon im Formular“ (zugeklappt), nicht in der Gruppe.
+    expect(screen.queryByRole('button', { name: 'Telefon' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Adresse' }));
     await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(1));
     const [, bereich, feld] = ff.feldSpeichern.mock.calls[0];
@@ -683,28 +684,81 @@ describe('Baukasten: Woher kommt was (Entwurf v5, 14.10.2026)', () => {
     expect(screen.getByLabelText('Frage')).toBeTruthy();
   });
 
-  it('„Wer meldet sich an?“ in der Leiste: Formular ändert sich sofort, gespeichert wie im Reiter', async () => {
+  it('„Wer meldet sich an?“ in der Leiste: Formular ändert sich sofort, gespeichert wie im Reiter – das Geburtsdatum bleibt, wie es ist', async () => {
     const { container } = zeigen();
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: /^Einzelpersonen/ }));
     expect(screen.queryByText(/Weiteres Kind|Weitere Person/)).toBeNull();
-    // Die Kinder-Vorlage fragt es ab – ausschalten.
+    // Die Kinder-Vorlage fragt das Geburtsdatum ab – der Wechsel rührt es nicht an (A1, Fund 11).
     expect(container.querySelector('[data-feld="birth"]')).toBeTruthy();
-    fireEvent.click(within(leiste).getByRole('button', { name: /Geburtsdatum abfragen/ }));
-    expect(container.querySelector('[data-feld="birth"]')).toBeNull();
-    await waitFor(() => expect(ei.aendereEinstellungen).toHaveBeenCalledTimes(2));
-    const zuletzt = ei.aendereEinstellungen.mock.calls[1][1](neueEinstellungen('kinder'));
+    await waitFor(() => expect(ei.aendereEinstellungen).toHaveBeenCalledTimes(1));
+    const vorher = neueEinstellungen('kinder');
+    vorher.formular.person.find((f) => f.id === 'birth')!.zustand = 'freiwillig';
+    const zuletzt = ei.aendereEinstellungen.mock.calls[0][1](vorher);
     expect(zuletzt.wer).toBe('einzeln');
-    expect(geburtsdatumAn(zuletzt.formular)).toBe(false);
+    // Auch ein freiwilliges Geburtsdatum wird nicht still zur Pflicht (früher setzte der Schalter es mit jedem Wechsel).
+    expect(zuletzt.formular).toEqual(vorher.formular);
   });
 
-  it('Preise nach Alter, Geburtsdatum aus → Warnung in der Leiste', () => {
+  it('Preise nach Alter, Geburtsdatum nicht im Formular → Hinweis am Preis mit Knopf; der Knopf fügt den Baustein ein', async () => {
     const e = einstellungen();
     e.preis = { ...e.preis, alter: [{ von: 0, bis: 2, art: 'frei', wert: 0 }] };
     zeigen(e);
     expect(screen.queryByRole('alert')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Geburtsdatum abfragen/ }));
-    expect(screen.getByRole('alert').textContent).toMatch(/Es gibt Preise nach Alter/);
+    // Nimmt man das Geburtsdatum heraus, erscheint der Hinweis – von selbst ändert sich nichts.
+    fireEvent.click(screen.getByRole('button', { name: 'Frage entfernen: Geburtsdatum' }));
+    const hinweis = screen.getByRole('alert');
+    expect(hinweis.textContent).toMatch(/Es gibt Preise nach Alter/);
+    fireEvent.click(within(hinweis).getByRole('button', { name: 'Geburtsdatum hinzufügen' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    expect(ff.feldSpeichern.mock.calls.at(-1)![2]).toMatchObject({
+      id: 'birth',
+      zustand: 'pflicht',
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('Baukasten (A1): Hinweis „Geburtsdatum“ bei „Nur Kinder“ und für ein nicht-Pflicht-Geburtsdatum', () => {
+  it('„Nur Kinder“ ohne Geburtsdatum → Hinweis im Teil „Welche Kinder“; Knopf fügt es ein; von selbst ändert sich nichts', async () => {
+    const { container } = zeigen();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Frage entfernen: Geburtsdatum' }));
+    const hinweis = screen.getByRole('alert');
+    expect(hinweis.textContent).toContain(GEBURTSDATUM_KINDER_TEXT);
+    // Der Hinweis steht beim Teil „Welche Kinder“, nicht am Preis.
+    expect(
+      container.querySelector('[data-hinweis="teil"]')!.closest('section')!.contains(hinweis),
+    ).toBe(true);
+    // Nichts wurde still gesetzt: nur das ✕ hat gespeichert (Geburtsdatum ausgeschaltet), sonst nichts.
+    await waitFor(() => expect(ff.feldEntfernen).toHaveBeenCalledTimes(1));
+    expect(ff.feldSpeichern).not.toHaveBeenCalled();
+    fireEvent.click(within(hinweis).getByRole('button', { name: 'Geburtsdatum hinzufügen' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(1));
+    expect(ff.feldSpeichern.mock.calls[0][2]).toMatchObject({ id: 'birth', zustand: 'pflicht' });
+  });
+
+  it('Altersstaffel und ein Geburtsdatum, das nicht Pflicht ist → „als Pflicht“ ändert nur den Zustand, am selben Platz', async () => {
+    const e = einstellungen();
+    e.preis = { ...e.preis, alter: [{ von: 0, bis: 2, art: 'frei', wert: 0 }] };
+    e.formular.person.find((f) => f.id === 'birth')!.zustand = 'freiwillig';
+    zeigen(e);
+    const hinweis = screen.getByRole('alert');
+    fireEvent.click(within(hinweis).getByRole('button', { name: 'als Pflicht' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(1));
+    const [, bereich, feld, , vorId] = ff.feldSpeichern.mock.calls[0];
+    expect(bereich).toBe('person');
+    expect(feld).toMatchObject({ id: 'birth', zustand: 'pflicht' });
+    // Der Platz bleibt: vor dem Feld, das darauf folgt.
+    const person = e.formular.person;
+    expect(vorId).toBe(person[person.findIndex((f) => f.id === 'birth') + 1].id);
+  });
+
+  it('ist das Geburtsdatum Pflicht, gibt es keinen Hinweis – auch mit Altersstaffel', () => {
+    const e = einstellungen();
+    e.preis = { ...e.preis, alter: [{ von: 0, bis: 2, art: 'frei', wert: 0 }] };
+    zeigen(e);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -928,6 +982,7 @@ describe('Baukasten (A5): Design', () => {
         bildUrl={null}
         darf
         heute="2026-10-13"
+        onZurueck={() => {}}
         onGespeichert={vi.fn()}
       />,
     );
@@ -974,20 +1029,58 @@ describe('Baukasten (A5): Ansichten', () => {
 });
 
 describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
-  it('Gruppen klappen ein und aus; Zahlen; was schon drin ist, hat einen Haken', () => {
-    const { container } = zeigen();
-    const kopf = screen.getByRole('button', { name: /Eigene Fragen/ });
-    expect(kopf.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(kopf);
+  it('Bausteine in Gruppen: Personen · Häufig · Eigene Frage · Gestaltung; „Schon im Formular“ ist beim Öffnen zugeklappt', () => {
+    zeigen();
+    const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
+    expect(
+      within(leiste)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['Wer meldet sich an?', 'Personen', 'Häufig', 'Eigene Frage', 'Gestaltung']);
+    const kopf = within(leiste).getByRole('button', { name: /^Schon im Formular \(\d+\)$/ });
     expect(kopf.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('button', { name: 'Kurzer Text' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Empfohlen/ }).textContent).toMatch(
-      // Kinder-Vorlage: seit A6-2b mit Erziehungsberechtigten und Unterschrift; alle Kacheln aus `EMPFOHLEN` (E77: Anrede).
-      new RegExp(`7 von ${EMPFOHLEN.length} im Formular`),
+    // Zugeklappt: Telefon (schon im Formular) ist nirgends zu sehen.
+    expect(within(leiste).queryByRole('button', { name: 'Telefon' })).toBeNull();
+    fireEvent.click(kopf);
+    expect(kopf.getAttribute('aria-expanded')).toBe('true');
+    expect(within(leiste).getByRole('button', { name: 'Telefon' })).toBeTruthy();
+    // Die eigene Frage „Gruppe“ steht auch dort.
+    expect(within(leiste).getByRole('button', { name: 'Gruppe' })).toBeTruthy();
+  });
+
+  it('„Schon im Formular“: ein Tipp springt zur Frage und hebt sie kurz hervor', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sprung = vi.fn();
+    Element.prototype.scrollIntoView = sprung;
+    const { huelle } = zeigen();
+    fireEvent.click(screen.getByRole('button', { name: /^Schon im Formular/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Telefon' }));
+    expect(sprung).toHaveBeenCalled();
+    expect(sprung.mock.contexts.at(-1)).toBe(huelle('tel'));
+    expect(huelle('tel').className).toMatch(/hervor/);
+    expect(huelle('allergy').className).not.toMatch(/hervor/);
+    act(() => void vi.advanceTimersByTime(HERVOR_MS + 50));
+    expect(huelle('tel').className).not.toMatch(/hervor/);
+    // Springen wählt die Frage nicht aus (nichts wird gespeichert, kein Entwurf).
+    expect(screen.queryByLabelText('Frage')).toBeNull();
+    // @ts-expect-error – nur im Test wieder aufräumen
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('✕ an jeder Frage – nicht an den festen (Name, E-Mail, Datenschutz); es nimmt den Weg des Papierkorbs, „Rückgängig“ kommt von der App', async () => {
+    const { gespeichert, huelle } = zeigen();
+    const kreuz = (id: string) =>
+      huelle(id).querySelector<HTMLButtonElement>('button[aria-label^="Frage entfernen"]');
+    expect(kreuz('allergy')!.getAttribute('aria-label')).toBe(
+      'Frage entfernen: Allergien oder Unverträglichkeiten',
     );
-    const telefon = screen.getByRole('button', { name: 'Telefon' });
-    expect(telefon.querySelector('[class*="haken"]')).toBeTruthy();
-    expect(container.querySelector('[class*="haken"]')).toBeTruthy();
+    for (const fest of ['name', 'mail', 'pname', 'priv']) expect(kreuz(fest)).toBeNull();
+    // Die Regel steht an EINER Stelle – jede Frage, die der Papierkorb im Werkzeug löschen darf, bekommt ein ✕.
+    fireEvent.click(kreuz('f1')!);
+    await waitFor(() => expect(ff.feldEntfernen).toHaveBeenCalledWith(91, 'f1'));
+    await waitFor(() => expect(gespeichert).toHaveBeenCalledWith('„Gruppe“ entfernt.', true));
+    // Das ✕ wählt die Frage nicht aus.
+    expect(screen.queryByLabelText('Frage')).toBeNull();
   });
 
   it('Fragetyp ändern: mit allem, was gerade am Feld steht; Antworten bleiben', async () => {
@@ -1456,7 +1549,7 @@ describe('Baukasten (F1c): Bedingungen einstellen', () => {
     expect(Object.keys(ff.feldSpeichern.mock.calls[1][2].antwortBed ?? {})).toEqual(['Große']);
   });
 
-  it('Geburtsdatum ausgeschaltet, während ein Feld mit Bedingung darauf gewählt ist → der Entwurf übernimmt das', async () => {
+  it('Geburtsdatum entfernt, während ein Feld mit Bedingung darauf gewählt ist → der Entwurf übernimmt das', async () => {
     const e = einstellungen();
     e.formular.person.push({
       id: 'f3',
@@ -1471,7 +1564,8 @@ describe('Baukasten (F1c): Bedingungen einstellen', () => {
     const { huelle } = zeigen(e);
     fireEvent.click(huelle('f3'));
     expect(screen.getByRole('button', { name: 'Bedingung ändern' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Geburtsdatum abfragen/ }));
+    // Das ✕ am Geburtsdatum, während f3 offen ist: Die Bedingung darauf fällt weg, der Entwurf von f3 übernimmt das.
+    fireEvent.click(screen.getByRole('button', { name: 'Frage entfernen: Geburtsdatum' }));
     expect(screen.getByRole('button', { name: 'Nur zeigen, wenn …' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Hilfetext'), { target: { value: 'x' } });
     fireEvent.click(huelle('allergy'));

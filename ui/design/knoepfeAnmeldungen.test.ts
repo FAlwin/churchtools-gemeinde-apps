@@ -54,6 +54,8 @@ const ERLAUBT: Record<string, string> = {
   // Besondere Lagen.
   'k.bildKnopf': 'liegt über dem Titelbild',
   'k.info': 'Symbol „i“ neben einer Frage',
+  'k.entfernen':
+    '✕ an einer Frage im Baukasten – erscheint beim Darüberfahren bzw. wenn die Frage gewählt ist (A1, E85)',
   'rueckgaengigStile.knopf': 'gemeinsam aus ui/fenster/aenderung',
   'v.leisteZu': 'Schließen-Kreuz der Rückgängig-Leiste',
   'k.bedWeg': 'Kreuz am Ende einer Bedingungszeile – wie das Kreuz an einer Antwort (F1c)',

@@ -9,12 +9,33 @@
   gap: 12px;
 }
 
-// ── Kopfleiste: Speicherstand, Computer/Handy, Vorschau ──
-.kopfleiste {
+// ── Kopfzeile (A1, E85): zurück · Name · Formular/Bedingungen · Computer/Handy · Vorschau · Speicherhinweis ──
+// Eine Zeile, am Handy umbrechend – nie waagrecht scrollen (`min-width: 0` an allem, was Text trägt).
+.kopfzeile {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 6px 16px;
+  min-width: 0;
+}
+.kopfName {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 700;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+// Das Wort hinter dem Namen: der Speicherhinweis, dezent, ganz rechts; am Handy in eigener Zeile.
+.kopfStatus {
+  margin-left: auto;
+  min-width: 0;
+  text-align: right;
+
+  @media (max-width: 899px) {
+    flex: 1 0 100%;
+    text-align: left;
+  }
 }
 .kopfleisteKlebt {
   // Bei einem Fehler bleibt die Leiste beim Scrollen oben stehen – die Meldung soll nie außer Sicht sein (E82).
@@ -25,12 +46,6 @@
   padding: 8px 12px;
   border: 1px solid var(--red);
   border-radius: var(--r-card);
-}
-.rechts {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 14px;
 }
 .status {
   font-size: 13px;
@@ -205,6 +220,69 @@
   font-size: 0.87em;
   color: var(--p-muted, #5b6b70);
 }
+// ✕ zum Entfernen (A1): nur beim Darüberfahren (Maus) oder wenn die Frage gewählt ist (Finger); per Tastatur erreichbar.
+.entfernen {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--p-fill, #eef3f3);
+  color: var(--p-text, #17242a);
+  box-shadow: 0 0 0 1px var(--p-line-strong, #9fb0b4);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+
+  &:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    outline: 2px solid var(--blue, #155dfc);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--red);
+    }
+  }
+}
+.aktiv > .entfernen {
+  opacity: 1;
+  pointer-events: auto;
+}
+.huelle:focus-within > .entfernen {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .huelle:hover > .entfernen {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+// Kurz hervorgehoben, nachdem man unter „Schon im Formular“ darauf getippt hat.
+.hervor {
+  animation: hervor 1.6s ease-out;
+}
+@keyframes hervor {
+  0%,
+  60% {
+    background: color-mix(in srgb, var(--blue, #155dfc) 22%, transparent);
+  }
+}
+// Hinweis „Geburtsdatum fehlt“ (A1): ein leiser Satz mit Textknopf, kein Kasten.
+.geburtHinweis {
+  margin: 4px 0 0;
+  font-size: 0.87em;
+  color: var(--p-err, #b42318);
+}
 // Die Lücke beim Ziehen (Campflow): öffnet sich sanft dort, wo abgelegt wird; die Felder rücken auseinander.
 .luecke {
   display: grid;
@@ -272,10 +350,10 @@
   margin-left: -6px;
   resize: none;
   field-sizing: content;
-  min-height: 2.6em;
+  min-height: 1.8em;
 
-  // Auf bunten Hintergründen (Konfetti, Foto) lesbar: leicht hinterlegt, solange leer oder in Arbeit.
-  &:placeholder-shown,
+  // Leer ein leiser Textknopf (A1) – erst beim Darüberfahren oder Schreiben hinterlegt, auf bunten Hintergründen
+  // (Konfetti, Foto) dann lesbar.
   &:focus {
     background: color-mix(in srgb, var(--p-card, #fff) 88%, transparent);
   }
@@ -585,27 +663,27 @@
     color: var(--text3);
   }
 }
-.kacheln {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.kachel {
+.bausteinGruppe {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+// Eine schlanke Zeile: Symbol, Name, „+“ rechts (A1, E85). Ein <div role="button"> – in Firefox lassen sich Knöpfe nicht ziehen.
+.zeile {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 12px 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-tile);
-  background: var(--surface2);
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-ctrl);
   color: var(--text);
-  font-size: 13px;
-  text-align: center;
+  font-size: 14px;
   cursor: grab;
   user-select: none;
 
   svg {
+    flex: none;
     color: var(--text2);
   }
 
@@ -616,15 +694,22 @@
 
   @media (hover: hover) {
     &:hover {
-      border-color: var(--blue);
+      background: var(--surface3);
     }
   }
 
-  &[aria-disabled='true'] {
-    opacity: 0.45;
-    cursor: default;
-    border-color: var(--border);
+  &:active {
+    cursor: grabbing;
   }
+}
+.zeileName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+// Unter „Schon im Formular“ gibt es nichts zu ziehen – ein Tipp springt zur Frage.
+.zeileSprung {
+  cursor: pointer;
 }
 .ausgeblendet {
   list-style: none;
@@ -782,7 +867,7 @@
 
 // ── Feinheiten: eigene Farben, Schriften, Kürzel ──
 
-// ── Feinheiten: Leiste wie Campflow – Gruppen zum Einklappen, Kacheln heben sich, Haken bei „schon drin“ ──
+// ── Leiste (A1): „Schon im Formular“ zum Auf- und Zuklappen ──
 .gruppenKopf {
   display: flex;
   align-items: center;
@@ -808,47 +893,6 @@
     transform: rotate(-90deg);
   }
 }
-.zahl {
-  margin-left: auto;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--surface3);
-  color: var(--text2);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.kachel {
-  position: relative;
-  transition:
-    transform 0.12s,
-    box-shadow 0.12s,
-    border-color 0.12s;
-
-  @media (hover: hover) {
-    &:not([aria-disabled='true']):hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 14px rgba(21, 93, 252, 0.14);
-    }
-  }
-
-  &:not([aria-disabled='true']):active {
-    cursor: grabbing;
-    transform: scale(0.97);
-  }
-}
-.haken {
-  position: absolute;
-  top: 5px;
-  right: 6px;
-  color: var(--green);
-}
-// `hidden` allein reicht nicht: `display: grid` oben schlägt die Vorgabe des Browsers.
-.kacheln[hidden] {
-  display: none;
-}
-
 .typ {
   font: inherit;
   font-size: 0.95em;
@@ -1110,11 +1154,11 @@
 .werWahl {
   display: grid;
   gap: 6px;
-  padding-bottom: 6px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
 
   .gruppe {
-    margin-top: 4px;
+    margin: 2px 0 0;
   }
 }
 .info {
@@ -1486,12 +1530,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 2px 10px;
   min-width: 0;
-  padding: 8px 12px;
-  border: 1px dashed var(--p-accent, #155dfc);
-  border-radius: var(--p-r, 8px);
-  background: color-mix(in srgb, var(--p-accent, #155dfc) 8%, var(--p-card, #fff));
+  // A1: eine schmale Zeile mit Linie statt eines gestrichelten Kastens.
+  padding: 2px 0;
+  border-bottom: 1px solid var(--p-accent, #155dfc);
   color: var(--p-text, #1d2a2e);
 }
 .schrittNr {
@@ -1510,7 +1553,7 @@
 .schrittNameEingabe {
   flex: 1 1 160px;
   min-width: 0;
-  height: 32px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--p-accent, #155dfc);
   border-radius: var(--p-r, 8px);
@@ -1534,8 +1577,11 @@
 }
 // Die Hülle um einen Schritt: Bedingungs-Linie und Chips wie bei jedem Feld, aber ohne eigene Fläche.
 .schrittHuelle.bedingt .schrittBalken {
-  border-left-style: solid;
-  border-left-width: 3px;
+  padding-left: 8px;
+}
+// Das ✕ steht rechts – der Balken lässt ihm Platz.
+.schrittHuelle .schrittBalken {
+  padding-right: 28px;
 }
 
 // ── F3c: freie Antwort im Baukasten (Entwurf f3-freie-antwort-v1) ──

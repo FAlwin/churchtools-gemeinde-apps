@@ -1852,7 +1852,7 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
     expect(chip().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('Karte „Formular“ öffnet den Baukasten; „‹ Zurück“ und der Reiter „Vorbereiten“ führen zurück', async () => {
+  it('Karte „Formular“ öffnet den Baukasten; „‹ Zurück“ in seiner Kopfzeile führt zurück', async () => {
     stelle(true, 2);
     const onReiter = seite('vorbereiten');
     const karte = await screen.findByRole('region', { name: 'Formular' });
@@ -1862,10 +1862,33 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
     const zurueck = seite('formular');
     fireEvent.click(await screen.findByRole('button', { name: 'Zurück' }));
     expect(zurueck).toHaveBeenCalledWith('vorbereiten');
-    expect(bereich('Vorbereiten').getAttribute('aria-pressed')).toBe('true');
-    zurueck.mockClear();
-    fireEvent.click(bereich('Vorbereiten'));
-    expect(zurueck).toHaveBeenCalledWith('vorbereiten');
+  });
+
+  it('im Baukasten steht nur der Baukasten (A1): keine Kennzahlen, Nachprüfung, Bereiche, Übersicht', async () => {
+    const freigegeben = () => {
+      stelle(true, 1, eListe());
+      mg.ladeMitglieder.mockResolvedValue({
+        ...standListe(mitgliederListe('AAAAAA', [true, false], 10)),
+        verlaufGekuerzt: false,
+      });
+      np.nachpruefungAus.mockReturnValue(PRUEF_OK);
+    };
+    freigegeben();
+    m.einstellungenVon.mockResolvedValue(neueEinstellungen('einfach'));
+    seite('formular');
+    // Die Kopfzeile des Baukastens ist da …
+    expect(await screen.findByRole('button', { name: 'Zurück' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Formular oder Bedingungen' })).toBeTruthy();
+    // … und alles, was zur Veranstaltung gehört, nicht.
+    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Kennzahlen' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Nachprüfung' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Übersicht' })).toBeNull();
+    // Auch freigegeben, mit Kennzahlen im „Anmeldungen“-Bereich: Dort sind sie wieder da.
+    cleanup();
+    freigegeben();
+    seite('anmeldungen');
+    expect(await screen.findByRole('region', { name: 'Kennzahlen' })).toBeTruthy();
   });
 
   it('Schrittleiste: der Knopf des nächsten Schritts öffnet sein Fenster', async () => {

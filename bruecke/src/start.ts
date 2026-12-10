@@ -1,8 +1,9 @@
 /**
- * **Start der ProPresenter-Brücke** (A17-2b Anschlüsse, A17-2c-1 Abgleich). Meldet sich bei ChurchTools an und gleicht jede
- * Minute den Ablauf als Playlist ab (`runde.ts`); während der Pause schaut sie alle 10 Sekunden nach einem Auftrag. Nach dem
- * Aufwachen aus dem Ruhezustand: ProPresenter neu verbinden, Termin neu bestimmen, gleich abgleichen. Mitschalten kommt
- * mit A17-2c-2 – bis dahin wird der Strom nur protokolliert.
+ * **Start der ProPresenter-Brücke** (A17-2b Anschlüsse, A17-2c-1 Abgleich, A17-2c-2 Mitschalten). Meldet sich bei ChurchTools
+ * an und gleicht jede Minute den Ablauf als Playlist ab (`runde.ts`); während der Pause schaut sie alle 10 Sekunden nach
+ * einem Auftrag. Jede Meldung „live“ aus ProPresenter geht an das Mitschalten (`mitschalten.ts`), das jede Minute auch
+ * ausstehende Wechsel des Live-Verlaufs nachträgt. Nach dem Aufwachen aus dem Ruhezustand: ProPresenter neu verbinden
+ * (die erste Meldung danach ist wieder der Startwert), Termin neu bestimmen, gleich abgleichen.
  *
  * Start: `npm start -w bruecke -- [--ordner <pfad>]` – im Ordner (Standard `~/propresenter-bruecke`) liegen
  * `einstellungen.json` und `token`.
@@ -14,6 +15,7 @@ import { ablageZugang } from './ablage';
 import { aufwachen } from './aufwachen';
 import { ctVerbindung } from './ct';
 import { einstellungenLaden, STANDARD_ORDNER, tokenLesen } from './einstellungen';
+import { mitschalten } from './mitschalten';
 import { ppVerbindung } from './pp';
 import { bruecke } from './runde';
 
@@ -47,21 +49,13 @@ async function main(): Promise<void> {
     `Brücke ${version} „${e.name}“ (${e.kennung}) startet – ChurchTools ${e.churchtools}, ProPresenter ${e.propresenter}`,
   );
 
-  const strom = pp.strom({
-    themen: ['playlist/active'],
-    melde: (m) => {
-      const x = m as {
-        url?: string;
-        data?: { presentation?: { item?: { name?: string } | null } };
-      };
-      if (x.url === 'playlist/active')
-        log(`ProPresenter: live „${x.data?.presentation?.item?.name ?? '–'}“`);
-    },
-  });
+  const alt = ct.altPort(PP_VERWEIGERT);
+  const speicher = ct.modulPort(e.modul);
+  const wer = `Die Erweiterung „${e.modul}“`;
   const b = bruecke({
     ct,
-    alt: ct.altPort(PP_VERWEIGERT),
-    ablage: ablageZugang(ct.modulPort(e.modul), `Die Erweiterung „${e.modul}“`),
+    alt,
+    ablage: ablageZugang(speicher, wer),
     pp: pp.anfrage,
     kennung: e.kennung,
     name: e.name,
@@ -69,10 +63,37 @@ async function main(): Promise<void> {
     zeitzone: () => zone,
     log,
   });
+  const m = mitschalten({
+    ct,
+    alt,
+    speicher,
+    wer,
+    eingeschaltet: e.mitschalten,
+    lage: b.mitschaltLage,
+    zeitzone: () => zone,
+    log,
+  });
+  if (!e.mitschalten) log('Mitschalten ist aus (einstellungen.json)');
+  const strom = pp.strom({
+    themen: ['playlist/active'],
+    melde: (x) => {
+      const y = x as {
+        url?: string;
+        data?: { presentation?: { item?: { name?: string } | null } };
+      };
+      if (y.url === 'playlist/active')
+        log(`ProPresenter: live „${y.data?.presentation?.item?.name ?? '–'}“`);
+      m.melde(x);
+    },
+    beiVerbindung: (verbunden) => {
+      if (verbunden) m.verbunden();
+    },
+  });
   const aufwachenAus = aufwachen((pause) => {
     log(
       `Aufgewacht nach ${Math.round(pause / 1000)} s Pause (Ruhezustand?) – verbinde ProPresenter neu, gleiche ab`,
     );
+    m.verbunden();
     strom.neuVerbinden();
     b.vergessen();
     void b.runde();
@@ -85,7 +106,10 @@ async function main(): Promise<void> {
     log(`ChurchTools: ${(f as Error).message}`);
   }
   void b.runde();
-  const takt = setInterval(() => void b.runde(), RUNDE_MS);
+  const takt = setInterval(() => {
+    void b.runde();
+    void m.nachtragen();
+  }, RUNDE_MS);
   const auftragTakt = setInterval(() => void b.auftragPruefen().catch(() => undefined), AUFTRAG_MS);
 
   const ende = (): void => {

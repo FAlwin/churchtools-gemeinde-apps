@@ -18,6 +18,7 @@ import {
   gelaufenJePunkt,
   FEHLKLICK_MS,
   UEBERLANG_MS,
+  gelesenUebernehmen,
   hatWechsel,
   laeufeAus,
   nachzutragen,
@@ -157,6 +158,25 @@ describe('zusammenfuehren – kein Doppel, nichts geht verloren', () => {
     expect(hatWechsel([a], T0, 1)).toBe(true);
     expect(hatWechsel([a], T0, 2)).toBe(false);
     expect(hatWechsel([a], T0 + 1000, 1)).toBe(false);
+  });
+});
+
+describe('gelesenUebernehmen – was fehlt, steht wieder aus', () => {
+  const a = wechselAus(liste, 1, T0);
+  const b = { ...wechselAus(liste, 2, T0 + 300_000, 12), ausgleich: -40 };
+  const c = wechselAus(liste, 3, T0 + 600_000);
+
+  it('alles gelesen: vereint, nichts aus', () => {
+    expect(gelesenUebernehmen([a, b], [a, b, c])).toEqual({ alle: [a, b, c], ausstehend: [] });
+  });
+
+  it('Bekanntes fehlt im Gelesenen (überschrieben): steht wieder aus – samt Ausgleich', () => {
+    expect(gelesenUebernehmen([a, b], [a, c])).toEqual({ alle: [a, b, c], ausstehend: [b] });
+  });
+
+  it('gelesen ohne den Ausgleich: der Wechsel steht aus, bis der Ausgleich dasteht', () => {
+    const ohne = wechselAus(liste, 2, T0 + 300_000, 12);
+    expect(gelesenUebernehmen([b], [ohne]).ausstehend).toEqual([b]);
   });
 });
 

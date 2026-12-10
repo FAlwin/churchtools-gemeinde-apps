@@ -13,7 +13,7 @@
  * Den Verlauf schreibt der Aufrufer (`neue`) – die Live-Ansicht über ihren Halter, die Brücke über `verlaufSchreiben`.
  */
 import type { LiveGrund, LivePunkt, LiveStand, LiveZiel } from './liveAgenda';
-import { wechselBeiKlick, type Wechsel } from './liveVerlauf';
+import { laeufeAus, wechselBeiKlick, wirksamerStand, type Wechsel } from './liveVerlauf';
 
 export type LiveSchreiber = (
   ziel: LiveZiel,
@@ -28,6 +28,28 @@ export interface WechselLage {
   vorher: LiveStand | null;
   /** Wirksame Zusatzzeit des verlassenen Punkts (`wirksamerStand`). */
   vorherZusatz: number;
+}
+
+/**
+ * **Die Lage eines Klicks** aus Verlauf, Punkten und Stand – EINE Rechnung für Live-Ansicht und Brücke (A17-2c-2). Die
+ * Zusatzzeit des verlassenen Punkts ist die **wirksame** (`wirksamerStand` über `laeufeAus` mit Termintag und Liste): Nach
+ * einem Fehlklick steht in ChurchTools der Ausgleich, der Punkt hat aber seine alte Zusatzzeit. Mit dem rohen Wert stimmte
+ * `zusatzDavor` im Verlauf nicht, und eine spätere Fortsetzung rechnete falsch.
+ */
+export function wechselLageAus(a: {
+  verlauf: readonly Wechsel[];
+  punkte: readonly LivePunkt[];
+  vorher: LiveStand | null;
+  /** Beginn des Termintags (`termintagBeginn`): davor Begonnenes zählt nicht. */
+  termintag: number;
+}): WechselLage {
+  const { laeufe } = laeufeAus(a.verlauf, { ab: a.termintag, liste: a.punkte });
+  return {
+    verlauf: a.verlauf,
+    punkte: a.punkte,
+    vorher: a.vorher,
+    vorherZusatz: wirksamerStand(a.vorher, laeufe)?.zusatzSek ?? 0,
+  };
 }
 
 export type WechselErgebnis =

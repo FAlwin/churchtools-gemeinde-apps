@@ -14,7 +14,9 @@
  * Runde mit der alten Merkliste alles für fremd und verdoppelte die Playlist. ⚠️ Das gilt nur, solange die Brücke läuft:
  * Startet sie in genau diesem Fenster neu, kommt die alte Merkliste aus der Ablage zurück (offen für A17-5/6).
  *
- * Mitschalten (ProPresenter → ChurchTools) kommt mit A17-2c-2.
+ * **Für das Mitschalten** (A17-2c-2, `mitschalten.ts`) gibt die Runde Termin, Merkliste und eine **Sperre** heraus: Vor dem
+ * eigenen Schreiben nach ProPresenter bis 3 Sekunden danach (auch nach einem Fehler) zählen Meldungen aus ProPresenter nicht
+ * – sonst schaltete die eigene Rückkopplung (neue UUIDs, Reparatur) die Live-Ansicht.
  */
 import type { AltAnfragePort } from '@shared/ct/altSchnittstelle';
 import { liveLesen as ctLiveLesen } from '@shared/ct/liveAgenda';
@@ -65,6 +67,10 @@ export const TERMINE_MS = 10 * 60_000;
 export const KATALOG_MS = 5 * 60_000;
 /** Spätestens so oft schreibt die Brücke ihr Lebenszeichen, auch ohne Änderung (ms). */
 export const LEBENSZEICHEN_MS = 2 * 60_000;
+/** Sperre fürs Mitschalten ab dem Beginn des eigenen Schreibens nach ProPresenter (ms) … */
+export const SPERRE_VOR_MS = 10_000;
+/** … und nach seinem Ende (die letzten Meldungen des Stroms abwarten, wie im Prototyp). */
+export const SPERRE_NACH_MS = 3_000;
 /** Eine UUID von ProPresenter ist so lang – für die Probe, ob die Merkliste nach dem Schreiben in einen Wert passt. */
 const UUID_LAENGE = 36;
 
@@ -83,6 +89,12 @@ export interface RundeUmgebung {
   version: string;
   zeitzone: () => string;
   log: (text: string) => void;
+}
+
+export interface MitschaltBasis {
+  termin: CtEvent | null;
+  merk: Merkliste | null;
+  sperreBis: number;
 }
 
 interface Gewaehlt {
@@ -114,6 +126,8 @@ export function bruecke(u: RundeUmgebung) {
   let geschrieben: { zeichen: string; zeit: number } | null = null;
   let letzterHinweis = '';
   let laeuft = false;
+  /** Bis wann Meldungen aus ProPresenter nicht mitschalten (Uhr von ChurchTools, ms). */
+  let sperreBis = 0;
 
   async function ablauf(id: number): Promise<CtAgenda | null> {
     try {
@@ -348,13 +362,18 @@ export function bruecke(u: RundeUmgebung) {
         const liveKey = lage.playlistLive
           ? (merk.eintraege.find((m) => m.uuid === ppLive.item)?.key ?? null)
           : null;
-        const r = await playlistSchreiben(u.pp, merk.playlist, neu);
-        merk = { ...merk, eintraege: r.merk };
-        merkGespeichert = false;
-        offen = [];
-        letzterHinweis = '';
-        u.log(`Aktualisiert: ${aenderungen.join(' · ')}`);
-        if (lage.playlistLive) u.log(await reparieren(u.pp, merk.playlist, folie, liveKey, neu));
+        sperreBis = u.ct.ctJetzt() + SPERRE_VOR_MS;
+        try {
+          const r = await playlistSchreiben(u.pp, merk.playlist, neu);
+          merk = { ...merk, eintraege: r.merk };
+          merkGespeichert = false;
+          offen = [];
+          letzterHinweis = '';
+          u.log(`Aktualisiert: ${aenderungen.join(' · ')}`);
+          if (lage.playlistLive) u.log(await reparieren(u.pp, merk.playlist, folie, liveKey, neu));
+        } finally {
+          sperreBis = u.ct.ctJetzt() + SPERRE_NACH_MS;
+        }
         try {
           werte = await merkSpeichern(ort, werte, merk);
         } catch (f) {
@@ -409,8 +428,10 @@ export function bruecke(u: RundeUmgebung) {
     vergessen(): void {
       gewaehlt = null;
     },
-    /** Für 2c-2 und Tests: die Merkliste in der Hand. */
+    /** Die Merkliste in der Hand (Tests). */
     merkliste: () => merk,
+    /** Was das Mitschalten braucht: Termin, Merkliste in der Hand, Sperre nach dem eigenen Schreiben (Uhr von ChurchTools). */
+    mitschaltLage: (): MitschaltBasis => ({ termin: gewaehlt?.e ?? null, merk, sperreBis }),
   };
 }
 

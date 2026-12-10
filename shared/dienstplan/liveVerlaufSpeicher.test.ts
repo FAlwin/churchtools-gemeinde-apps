@@ -233,6 +233,21 @@ describe('verlaufSchreiben', () => {
     expect(gespeichert(s.werte)).toEqual([w(1, 0)]);
   });
 
+  it('anlegen: false – ohne Kategorie wird nichts angelegt, weder Kategorie noch Wert (Brücke, A17-2c-2)', async () => {
+    const { s, k, p } = aufbau(false);
+    const r = await verlaufSchreiben(p, modul, TERMIN, [w(1, 0)], [], { anlegen: false });
+    expect(r).toEqual({ ok: false, grund: 'keine-kategorie' });
+    expect(k.angelegt).toBe(0);
+    expect(s.werte).toEqual([]);
+  });
+
+  it('anlegen: false – gibt es die Kategorie, wird wie sonst geschrieben und nachgelesen', async () => {
+    const { s, p } = aufbau(true);
+    const r = await verlaufSchreiben(p, modul, TERMIN, [w(1, 0)], [], { anlegen: false });
+    expect(r).toEqual({ ok: true, wechsel: [w(1, 0)], ausnahmen: [] });
+    expect(gespeichert(s.werte)).toEqual([w(1, 0)]);
+  });
+
   it('führt mit dem zusammen, was ein anderes Gerät schon geschrieben hat – nichts geht verloren', async () => {
     const { s, p } = aufbau(true, [wertMit(100, [w(1, 0), w(2, 300)])]);
     const r = await verlaufSchreiben(p, modul, TERMIN, [w(3, 600)]);

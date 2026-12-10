@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { liveListe, type LiveStand, type LiveZiel } from './liveAgenda';
-import { wechselSchreiben, type LiveSchreiber } from './liveKlick';
+import { wechselLageAus, wechselSchreiben, type LiveSchreiber } from './liveKlick';
 import { wechselAus } from './liveVerlauf';
 import type { CtAgendaItem } from './typen';
 
@@ -105,5 +105,31 @@ describe('wechselSchreiben – ein Wechsel wie ein Klick in der Live-Ansicht', (
     expect(schreiben).toHaveBeenCalledTimes(1);
     if (!r.ok) throw new Error('erwartet ok');
     expect(r.neue.find((w) => w.zeit === T0 + 110_000)?.ausgleich).toBe(-110);
+  });
+});
+
+describe('wechselLageAus – die Lage eines Klicks, eine Rechnung für Live-Ansicht und Brücke', () => {
+  /** P1 seit T0, nach 100 s P2, nach 10 s zurück auf P1: CT steht auf P1 mit Ausgleich −110, wirksam läuft P1 seit T0 mit 0. */
+  const verlauf = [
+    wechselAus(punkte, 1, T0),
+    wechselAus(punkte, 2, T0 + 100_000),
+    { ...wechselAus(punkte, 1, T0 + 110_000, 0), ausgleich: -110 },
+  ];
+  const termintag = Date.parse('2027-03-06T23:00:00Z');
+
+  it('nimmt die wirksame Zusatzzeit des verlassenen Punkts, nicht den Ausgleich in ChurchTools', () => {
+    const l = wechselLageAus({
+      verlauf,
+      punkte,
+      vorher: stand(1, T0 + 110_000, -110),
+      termintag,
+    });
+    expect(l.vorherZusatz).toBe(0);
+    expect(l.verlauf).toBe(verlauf);
+    expect(l.punkte).toBe(punkte);
+  });
+
+  it('ohne Stand: 0', () => {
+    expect(wechselLageAus({ verlauf: [], punkte, vorher: null, termintag }).vorherZusatz).toBe(0);
   });
 });

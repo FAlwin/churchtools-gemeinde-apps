@@ -24,6 +24,7 @@ import * as A from './archiv';
 import * as AB from './ablaeufe';
 import type { Aenderung } from './Rueckgaengig';
 import type { Start } from './start';
+import type { ReiterId } from './reiter';
 import type { Uebersicht } from './veranstaltungen';
 
 /**
@@ -137,17 +138,24 @@ function uebersicht(
   };
 }
 
-function zeigen(u = uebersicht()) {
+/** Der Reiter, den `zeigen` gerade zeichnet, und das Umschalten auf einen anderen – für Tests, die zwei Reiter brauchen. */
+let wechseln: (r: ReiterId) => void = () => {};
+
+function zeigen(u = uebersicht(), reiter: ReiterId = 'start') {
   const oeffnen = vi.fn();
-  render(
+  const seite = (r: ReiterId) => (
     <Startseite
       start={START}
       uebersicht={u}
       heute={HEUTE}
       zeitzone="Europe/Berlin"
+      reiter={r}
+      onReiter={vi.fn()}
       onOeffnen={oeffnen}
-    />,
+    />
   );
+  const { rerender } = render(seite(reiter));
+  wechseln = (r) => rerender(seite(r));
   return oeffnen;
 }
 
@@ -228,7 +236,7 @@ describe('Startseite (A2, #480)', () => {
   });
 
   it('Anstehend mit Monatsüberschriften; Zähler an den Reitern; Entwürfe und Vorbei auf Klick', () => {
-    zeigen();
+    zeigen(undefined, 'veranstaltungen');
     const liste = abschnitt('Veranstaltungen');
     expect(within(liste).getByRole('button', { name: 'Anstehend, 3' })).toBeTruthy();
     expect(within(liste).getByRole('button', { name: 'Entwürfe, 1' })).toBeTruthy();
@@ -246,7 +254,7 @@ describe('Startseite (A2, #480)', () => {
   });
 
   it('eine Zeile: Datum · Gruppe · Preis, Stand, Anmeldeschluss, Belegung', () => {
-    zeigen();
+    zeigen(undefined, 'veranstaltungen');
     const liste = abschnitt('Veranstaltungen');
     expect(within(liste).getByText('Sa, 14.11.2026 · Technik · 12,00 € p. P.')).toBeTruthy();
     expect(within(liste).getAllByText('Anmeldung offen').length).toBeGreaterThan(0);
@@ -257,7 +265,7 @@ describe('Startseite (A2, #480)', () => {
   });
 
   it('Gruppen-Filter blendet die Veranstaltungen einer Gruppe aus und wieder ein', () => {
-    zeigen();
+    zeigen(undefined, 'veranstaltungen');
     const liste = abschnitt('Veranstaltungen');
     // Die Gruppen stehen im Filter (R6, B7): angehakt heißt „wird gezeigt“, die Zahl am Knopf sagt, wie viel fehlt.
     fireEvent.click(within(liste).getByRole('button', { name: 'Filter' }));
@@ -278,6 +286,7 @@ describe('Startseite (A2, #480)', () => {
           [7, 2],
         ]),
       ),
+      'veranstaltungen',
     );
     const zeilen = within(abschnitt('Deine Gruppen'))
       .getAllByRole('listitem')
@@ -289,11 +298,12 @@ describe('Startseite (A2, #480)', () => {
   });
 
   it('die ganze Zeile öffnet die Veranstaltung (E24); beim Entwurf in „Braucht deine Aufmerksamkeit“ ebenso (A3)', () => {
-    const oeffnen = zeigen();
+    const oeffnen = zeigen(undefined, 'veranstaltungen');
     fireEvent.click(
       within(abschnitt('Veranstaltungen')).getByRole('button', { name: /^Grundkurs/ }),
     );
     expect(oeffnen).toHaveBeenLastCalledWith(52);
+    wechseln('start');
     fireEvent.click(
       within(abschnitt('Braucht deine Aufmerksamkeit')).getByRole('button', {
         name: /^Workshop wartet auf Freigabe/,
@@ -303,9 +313,11 @@ describe('Startseite (A2, #480)', () => {
   });
 
   it('keine Zeile hat mehr einen eigenen Knopf daneben: jede ist EIN Knopf oder Link mit „›“', () => {
-    zeigen();
+    zeigen(undefined, 'veranstaltungen');
+    const liste = [...within(abschnitt('Veranstaltungen')).getAllByRole('button')];
+    wechseln('start');
     const zeilen = [
-      ...within(abschnitt('Veranstaltungen')).getAllByRole('button'),
+      ...liste,
       ...within(abschnitt('Braucht deine Aufmerksamkeit')).getAllByRole('button'),
       ...within(abschnitt('Braucht deine Aufmerksamkeit')).getAllByRole('link'),
     ].filter((z) => z.querySelector('svg:last-child') && z.textContent !== 'Filter');
@@ -319,7 +331,110 @@ describe('Startseite (A2, #480)', () => {
       name: /^Lobpreisabend.*in ChurchTools/,
     });
     expect(link.getAttribute('href')).toMatch(/\/groups\/40$/);
+    wechseln('veranstaltungen');
     expect(within(abschnitt('Veranstaltungen')).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('Reiter der Startseite (Paket A3, Fund 8)', () => {
+  it('Start: nur „Braucht deine Aufmerksamkeit“ und „Als Nächstes“ – weder Liste noch „Deine Gruppen“ noch „Nachweise“', () => {
+    zeigen(undefined, 'start');
+    expect(abschnitt('Braucht deine Aufmerksamkeit')).toBeTruthy();
+    expect(abschnitt('Als Nächstes')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Veranstaltungen' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Deine Gruppen' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Nachweise' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Entwürfe/ })).toBeNull();
+  });
+
+  it('„Als Nächstes“: die nächsten drei anstehenden Veranstaltungen; ein Klick öffnet, „Alle Veranstaltungen ansehen“ wechselt den Reiter', () => {
+    const u = uebersicht();
+    const onReiter = vi.fn();
+    const oeffnen = vi.fn();
+    render(
+      <Startseite
+        start={START}
+        uebersicht={{
+          ...u,
+          einteilung: {
+            ...u.einteilung,
+            anstehend: [...u.einteilung.anstehend, ...u.einteilung.anstehend].map((x, i) => ({
+              ...x,
+              id: x.id + 1000 * i,
+              name: `${x.name} ${i}`,
+            })),
+          },
+        }}
+        heute={HEUTE}
+        zeitzone="Europe/Berlin"
+        reiter="start"
+        onReiter={onReiter}
+        onOeffnen={oeffnen}
+      />,
+    );
+    const karte = within(abschnitt('Als Nächstes'));
+    // sechs anstehende vorhanden, drei gezeigt
+    expect(karte.getAllByRole('button').filter((b) => b.querySelector('div > b'))).toHaveLength(3);
+    fireEvent.click(karte.getAllByRole('button')[0]);
+    expect(oeffnen).toHaveBeenCalledTimes(1);
+    fireEvent.click(karte.getByRole('button', { name: 'Alle Veranstaltungen ansehen' }));
+    expect(onReiter).toHaveBeenCalledWith('veranstaltungen');
+  });
+
+  it('Start ohne Gruppen: „Als Nächstes“ erklärt, warum nichts da ist', () => {
+    const onReiter = vi.fn();
+    render(
+      <Startseite
+        start={{ ...START, gruppen: [] }}
+        uebersicht={{ ...uebersicht(), einteilung: { anstehend: [], entwuerfe: [], vorbei: [] } }}
+        heute={HEUTE}
+        zeitzone="Europe/Berlin"
+        reiter="start"
+        onReiter={onReiter}
+        onOeffnen={vi.fn()}
+      />,
+    );
+    expect(within(abschnitt('Als Nächstes')).getByText(/Du bist in keiner Gruppe/)).toBeTruthy();
+  });
+
+  it('Veranstaltungen: Liste, „Deine Gruppen“ und der Archiv-Link; „Braucht deine Aufmerksamkeit“ steht dort nicht', () => {
+    const onArchiv = vi.fn();
+    render(
+      <Startseite
+        start={START}
+        uebersicht={uebersicht()}
+        heute={HEUTE}
+        zeitzone="Europe/Berlin"
+        reiter="veranstaltungen"
+        onReiter={vi.fn()}
+        onOeffnen={vi.fn()}
+        onArchiv={onArchiv}
+      />,
+    );
+    expect(abschnitt('Veranstaltungen')).toBeTruthy();
+    expect(abschnitt('Deine Gruppen')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Braucht deine Aufmerksamkeit' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Als Nächstes' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Gelöschte Veranstaltungen (Archiv)' }));
+    expect(onArchiv).toHaveBeenCalled();
+  });
+
+  it('Veranstaltungen: „Neue Veranstaltung“ steht im Kopf der Liste (am Rechner), nicht nur auf Start', () => {
+    render(
+      <Startseite
+        start={START}
+        uebersicht={uebersicht()}
+        heute={HEUTE}
+        zeitzone="Europe/Berlin"
+        reiter="veranstaltungen"
+        onReiter={vi.fn()}
+        neu={<button type="button">Neue Veranstaltung</button>}
+        onOeffnen={vi.fn()}
+      />,
+    );
+    expect(
+      within(abschnitt('Veranstaltungen')).getByRole('button', { name: 'Neue Veranstaltung' }),
+    ).toBeTruthy();
   });
 });
 
@@ -352,6 +467,8 @@ describe('Freigabe-Hinweis für Admins (A5, aus der A3-Abnahme)', () => {
         uebersicht={technikEntwurf()}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
+        reiter="start"
+        onReiter={vi.fn()}
         onOeffnen={() => {}}
         admin
       />,
@@ -379,6 +496,8 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
         }}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
+        reiter="start"
+        onReiter={vi.fn()}
         onOeffnen={() => {}}
         admin={admin}
         onGeaendert={geaendert}
@@ -470,6 +589,8 @@ describe('Ohne Abläufe: „Mails und Löschen einrichten“ (A9-5, F1–F3)', (
         }}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
+        reiter="start"
+        onReiter={vi.fn()}
         onOeffnen={oeffnen}
         onGeaendert={geaendert}
       />,
@@ -573,6 +694,8 @@ describe('Viele ohne Abläufe: ab 3 eine Sammelzeile (A9-5, Fund der echten Prü
         }}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
+        reiter="start"
+        onReiter={vi.fn()}
         onOeffnen={() => {}}
       />,
     );
@@ -622,6 +745,8 @@ describe('Viele ohne Abläufe: ab 3 eine Sammelzeile (A9-5, Fund der echten Prü
         }}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
+        reiter="start"
+        onReiter={vi.fn()}
         onOeffnen={() => {}}
       />,
     );
@@ -702,7 +827,12 @@ describe('Nachweise auf der Startseite (N2a)', () => {
     verborgen: new Map(),
   };
 
-  function mit(nachweise: NachweisEinstiegDaten | undefined, u = uebersicht(), mitKlick = true) {
+  function mit(
+    nachweise: NachweisEinstiegDaten | undefined,
+    u = uebersicht(),
+    mitKlick = true,
+    reiter: ReiterId = 'start',
+  ) {
     const onNachweise = vi.fn();
     render(
       <Startseite
@@ -710,6 +840,8 @@ describe('Nachweise auf der Startseite (N2a)', () => {
         uebersicht={u}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
+        reiter={reiter}
+        onReiter={vi.fn()}
         onOeffnen={vi.fn()}
         nachweise={nachweise}
         onNachweise={mitKlick ? onNachweise : undefined}
@@ -758,7 +890,12 @@ describe('Nachweise auf der Startseite (N2a)', () => {
   });
 
   it('Karte „Nachweise“: je Art eine Zeile mit der Zählung; Klick öffnet die Seite (alle)', () => {
-    const auf = mit({ darfEinrichten: true, arten: [FZ, JULEICA] });
+    const auf = mit(
+      { darfEinrichten: true, arten: [FZ, JULEICA] },
+      uebersicht(),
+      true,
+      'nachweise',
+    );
     const karte = within(abschnitt('Nachweise'));
     expect(karte.getByText('7 Personen: 2 gültig · 1 angefordert · 4 brauchen dich')).toBeTruthy();
     expect(karte.getByText('2 Personen: alle gültig')).toBeTruthy();
@@ -767,14 +904,19 @@ describe('Nachweise auf der Startseite (N2a)', () => {
   });
 
   it('eine Art ohne Personen: „Noch niemand eingetragen“; eine nicht sichtbare Art fehlt ganz', () => {
-    mit({ darfEinrichten: true, arten: [art(63, 'Leer', []), art(64, 'Fremd', null)] });
+    mit(
+      { darfEinrichten: true, arten: [art(63, 'Leer', []), art(64, 'Fremd', null)] },
+      uebersicht(),
+      true,
+      'nachweise',
+    );
     const karte = within(abschnitt('Nachweise'));
     expect(karte.getByText('Noch niemand eingetragen')).toBeTruthy();
     expect(karte.queryByText('Fremd')).toBeNull();
   });
 
   it('keine sichtbare Art (nichts gelesen oder nichts geleitet): die bisherige Zeile zum Einrichten', () => {
-    const auf = mit({ darfEinrichten: true, arten: [] });
+    const auf = mit({ darfEinrichten: true, arten: [] }, uebersicht(), true, 'nachweise');
     const karte = within(abschnitt('Nachweise'));
     expect(karte.getByText('Nachweis-Arten ansehen und einrichten')).toBeTruthy();
     fireEvent.click(karte.getByRole('button', { name: /Führungszeugnis & Co/ }));
@@ -782,7 +924,7 @@ describe('Nachweise auf der Startseite (N2a)', () => {
   });
 
   it('ohne Recht (kein Einstieg): weder Karte noch Zeilen', () => {
-    mit({ darfEinrichten: false, arten: [FZ] }, uebersicht(), false);
+    mit({ darfEinrichten: false, arten: [FZ] }, uebersicht(), false, 'nachweise');
     expect(screen.queryByRole('region', { name: 'Nachweise' })).toBeNull();
     expect(screen.queryByText('1 fehlt seit über 4 Wochen')).toBeNull();
   });

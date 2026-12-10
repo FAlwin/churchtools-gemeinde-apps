@@ -1,6 +1,6 @@
 import { useNeuAnlegen } from '@ui/bedienung/NeuAnlegen';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
 import { ladeStart } from './start';
 import { ladeUebersicht } from './veranstaltungen';
@@ -8,6 +8,7 @@ import { anlegenMoeglich, anmeldungsArt, istGruppenAdmin } from './einrichten';
 import { gemerktVergessen } from './gemerkt';
 import { datumText } from './anzeige';
 import { Startseite } from './Startseite';
+import { adresseFuer, reiterAusAdresse, sichtbareReiter, type ReiterId } from './reiter';
 import { VeranstaltungSeite, type Reiter } from './VeranstaltungSeite';
 import { NeueVeranstaltung } from './NeueVeranstaltung';
 import { ArchivSeite } from './ArchivSeite';
@@ -30,14 +31,16 @@ import {
  * (#480, A2) und das Anlegen und Einrichten (#486, A3). Erst Person und Gruppen, dann Veranstaltungen und
  * Anlege-Rechte – scheitert eines vorübergehend, gibt es „Erneut versuchen“ statt einer halben Seite.
  *
- * Welche Seite offen ist, steht in der Adresse (`#/v/91` = Veranstaltung 91, `#/archiv` = Archiv, `#/nachweise` = die
- * Nachweis-Arten, N1b), damit Neuladen und der Zurück-Knopf des Browsers funktionieren.
+ * Welche Seite offen ist, steht in der Adresse (`#/v/91` = Veranstaltung 91, `#/archiv` = Archiv, `#/nachweise/arten` = die
+ * Nachweis-Arten, N1b), damit Neuladen und der Zurück-Knopf des Browsers funktionieren. Die Startseite hat seit Paket A3
+ * Reiter (`#/veranstaltungen`, `#/nachweise`; Start ohne Adresse); „Zurück“ aus einer Seite führt in den Reiter, von dem
+ * man kam.
  *
  * Über jeder Seite steht nach einer Änderung die Leiste „Rückgängig“ (A4-Nachtrag) – auch nach einem
  * Seitenwechsel, denn nach dem Archivieren geht es zur Übersicht.
  */
 type Ansicht =
-  | { art: 'start' }
+  | { art: 'start'; hash: string }
   | { art: 'veranstaltung'; id: number; reiter?: Reiter }
   | { art: 'archiv' }
   | { art: 'nachweise'; filter: NachweisFilter };
@@ -56,11 +59,12 @@ function ansichtAusAdresse(): Ansicht {
       reiter: m[2] === 'gestaltung' ? 'formular' : (m[2] as Reiter | undefined),
     };
   if (window.location.hash === '#/archiv') return { art: 'archiv' };
-  if (window.location.hash === '#/nachweise') return { art: 'nachweise', filter: 'alle' };
+  if (window.location.hash === '#/nachweise/arten') return { art: 'nachweise', filter: 'alle' };
   // Die Ansicht „Braucht Aufmerksamkeit“ (N2a): von der Startseite aus, per Lesezeichen erreichbar.
   if (window.location.hash === '#/nachweise/aufmerksam')
     return { art: 'nachweise', filter: 'aufmerksam' };
-  return { art: 'start' };
+  // Alles andere gehört der Startseite; welcher Reiter es ist, klärt sich erst, wenn bekannt ist, was die Person sieht.
+  return { art: 'start', hash: window.location.hash };
 }
 
 export function App() {
@@ -138,14 +142,19 @@ export function App() {
     window.location.hash = `#/v/${id}`;
   };
   const nachweiseOeffnen = (filter: NachweisFilter) => {
-    window.location.hash = filter === 'aufmerksam' ? '#/nachweise/aufmerksam' : '#/nachweise';
-  };
-  const zurUebersicht = () => {
-    window.location.hash = '';
-    laden();
+    window.location.hash = filter === 'aufmerksam' ? '#/nachweise/aufmerksam' : '#/nachweise/arten';
   };
 
   const fertig = zustand.art === 'fertig' ? zustand : null;
+  const reiterListe = sichtbareReiter(!!fertig?.nachweise);
+  // „Zurück“ führt in den Reiter, von dem man kam – gemerkt, solange die Startseite offen ist (Muster des Dienstplaners).
+  // Ohne Vorgeschichte (Lesezeichen auf eine Veranstaltung) ist es der Reiter, zu dem die Seite gehört.
+  const herkunft = useRef<ReiterId>('veranstaltungen');
+  if (ansicht.art === 'start') herkunft.current = reiterAusAdresse(ansicht.hash, reiterListe);
+  const zurUebersicht = () => {
+    window.location.hash = adresseFuer(herkunft.current);
+    laden();
+  };
 
   const anlegeTeams = fertig
     ? fertig.start.gruppen.filter((g) => fertig.anlegen.teamIds.includes(g.id))
@@ -234,6 +243,7 @@ export function App() {
   }
 
   // Der Rahmen (Kopf, Laden, Fehlerkasten, Fuß) ist für alle Erweiterungen derselbe (`ui/erweiterung`).
+  const aktiv = reiterAusAdresse(ansicht.hash, reiterListe);
   const seite: SeitenZustand =
     zustand.art === 'fertig'
       ? { art: 'fertig', vorname: zustand.start.vorname, gemeinde: zustand.start.gemeinde }
@@ -255,6 +265,18 @@ export function App() {
           : undefined
       }
       kopfAktion={neuKnopf.kopf ?? undefined}
+      // Die Reiter erst zeigen, wenn klar ist, wer was darf – sonst taucht „Nachweise“ nachträglich auf.
+      bereiche={
+        fertig?.formular
+          ? {
+              reiter: reiterListe,
+              aktiv,
+              onWechsel: (id) => {
+                window.location.hash = adresseFuer(id);
+              },
+            }
+          : undefined
+      }
       hinweis={
         fertig?.anlegen.artId === null &&
         'In dieser Gemeinde fehlt die Gruppenart „Anmeldung“ – ohne sie lassen sich keine Veranstaltungen anlegen. Wie man sie einrichtet, steht in der Anleitung der Erweiterung.'
@@ -271,6 +293,11 @@ export function App() {
           uebersicht={fertig.uebersicht}
           heute={heute}
           zeitzone={zeitzone}
+          reiter={aktiv}
+          onReiter={(id) => {
+            window.location.hash = adresseFuer(id);
+          }}
+          neu={neuKnopf.kopf}
           onOeffnen={oeffnen}
           admin={fertig.admin}
           onGeaendert={(a) => {

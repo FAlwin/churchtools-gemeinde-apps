@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
 import { FilterKnopf } from '@ui/bedienung/FilterKnopf';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
@@ -16,6 +16,7 @@ import {
 } from '@shared/anmeldung/nachweisStand';
 import { loeschStartText } from '@shared/anmeldung/nachweisLoeschen';
 import type { Start } from './start';
+import type { ReiterId } from './reiter';
 import type { Uebersicht } from './veranstaltungen';
 import type { Aenderung } from './Rueckgaengig';
 import { EinrichtenFenster } from './EinrichtenFenster';
@@ -32,18 +33,28 @@ import styles from './Startseite.module.scss';
 import f from './Formular.module.scss';
 
 /**
- * **Die Startseite der Anmeldungen** (A2, #480) – wie im Entwurf: links „Braucht deine Aufmerksamkeit“
- * und die Veranstaltungen, rechts „Deine Gruppen“. In A2 nur lesen: Wer etwas ändern will, springt über
- * „In ChurchTools“ zur Gruppe; Anlegen, Freigeben und Bearbeiten kommen mit A3.
+ * **Die Startseite der Anmeldungen** (A2, #480; seit Paket A3 mit Reitern, Fund 8). **Start** zeigt nur, was jetzt dran ist:
+ * „Braucht deine Aufmerksamkeit“ und „Als Nächstes“. **Veranstaltungen** hat die Liste (Anstehend · Entwürfe · Vorbei, Filter
+ * „Gruppen“) und „Deine Gruppen“, **Nachweise** die Karte der Nachweis-Arten. Welcher Reiter offen ist, hält die App in der
+ * Adresse.
  */
 
-type Reiter = 'anstehend' | 'entwuerfe' | 'vorbei';
+type Ansicht = 'anstehend' | 'entwuerfe' | 'vorbei';
+
+/** Wie viele Veranstaltungen „Als Nächstes“ auf Start zeigt. */
+const NAECHSTE = 3;
 
 interface Props {
   start: Start;
   uebersicht: Uebersicht;
   heute: string;
   zeitzone: string;
+  /** Welcher Reiter offen ist (Paket A3). */
+  reiter: ReiterId;
+  /** In einen anderen Reiter wechseln („Alle Veranstaltungen ansehen“). */
+  onReiter: (id: ReiterId) => void;
+  /** Der grüne „Neue Veranstaltung“ (R3) – im Reiter „Veranstaltungen“ steht er auch dort, nicht nur auf Start; am Handy nie (dort schwebt das Plus). */
+  neu?: ReactNode;
   /** Eine Veranstaltung zum Einrichten öffnen (A3). */
   onOeffnen: (id: number) => void;
   /** Zum Archiv der gelöschten Veranstaltungen (A4-Nachtrag); fehlt, wenn es die Gruppenart nicht gibt. */
@@ -360,6 +371,9 @@ export function Startseite({
   uebersicht,
   heute,
   zeitzone,
+  reiter,
+  onReiter,
+  neu,
   onOeffnen,
   onArchiv,
   onNachweise,
@@ -367,7 +381,7 @@ export function Startseite({
   admin = false,
   onGeaendert = () => {},
 }: Props) {
-  const [reiter, setReiter] = useState<Reiter>('anstehend');
+  const [ansicht, setAnsicht] = useState<Ansicht>('anstehend');
   const handy = useMedienAbfrage(HANDY_BREITE);
   const [loeschen, setLoeschen] = useState<Veranstaltung | null>(null);
   const [einrichten, setEinrichten] = useState<Veranstaltung | null>(null);
@@ -391,7 +405,7 @@ export function Startseite({
   const namen = new Map(start.gruppen.map((g) => [g.id, g.name]));
   const gruppenName = (id: number) => namen.get(id) ?? 'Gruppe';
   const { einteilung, hinweise } = uebersicht;
-  const liste = einteilung[reiter].filter((v) => auswahl.has(v.gruppeId));
+  const liste = einteilung[ansicht].filter((v) => auswahl.has(v.gruppeId));
 
   // Monatsüberschriften: eine je Monat, in der Reihenfolge der Liste.
   const monate: { titel: string; eintraege: Veranstaltung[] }[] = [];
@@ -441,254 +455,309 @@ export function Startseite({
     />
   );
 
-  return (
-    <div className={styles.raster}>
-      <div className={styles.spalte}>
-        {zahlAufmerksam > 0 && (
-          <section className={styles.karte} aria-labelledby="aufmerksamkeit">
-            <div className={styles.kopf}>
-              <h2 id="aufmerksamkeit">Braucht deine Aufmerksamkeit</h2>
-              <span className={styles.leise}>{zahlAufmerksam}</span>
-            </div>
-            <div className={styles.liste}>
-              {hinweise.map((h, i) => {
-                // Viele ohne Abläufe: an der Stelle der ersten eine Sammelzeile; aufgeklappt stehen alle gleich darunter –
-                // nicht verstreut zwischen den anderen Hinweisen (echte Prüfung 05.11.2026).
-                if (h.art !== 'einrichten' || !sammeln) return zeile(h);
-                if (hinweise.findIndex((x) => x.art === 'einrichten') !== i) return null;
-                return (
-                  <Fragment key="einrichten-alle">
-                    <EinrichtenSammelZeile
-                      anzahl={zahlEinrichten}
-                      offen={einrichtenOffen}
-                      onUmschalten={() => setEinrichtenOffen((x) => !x)}
-                    />
-                    {einrichtenOffen && hinweise.filter((x) => x.art === 'einrichten').map(zeile)}
-                  </Fragment>
-                );
-              })}
-              {onNachweise &&
-                nachweisFaelle.map((k) => (
-                  <KlickZeile
-                    key={`nachweis-${k.art.id}`}
-                    className={styles.zeile}
-                    onClick={() => onNachweise('aufmerksam')}
-                  >
-                    <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-                      <Icon name="kreis-haken" size={18} />
-                    </span>
-                    <div className={styles.mitte}>
-                      <b>{k.art.name}</b>
-                      <span className={styles.chips}>
-                        {aufmerksamkeitEtiketten(k.auf).map((e) => (
-                          <Etikett key={e.text} ton={e.ton}>
-                            {e.text}
-                          </Etikett>
-                        ))}
-                      </span>
-                      <small>{brauchenDichText(k.auf.summe)}</small>
-                    </div>
-                  </KlickZeile>
-                ))}
-              {onNachweise &&
-                loeschFaelle.map((k) => (
-                  <KlickZeile
-                    key={`loeschen-${k.art.id}`}
-                    className={styles.zeile}
-                    onClick={() => onNachweise('aufmerksam')}
-                  >
-                    <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-                      <Icon name="kreis-haken" size={18} />
-                    </span>
-                    <div className={styles.mitte}>
-                      <b>{loeschStartText(k.art.name, k.vorschlaege)}</b>
-                    </div>
-                    <Etikett ton="blau">{k.vorschlaege}</Etikett>
-                  </KlickZeile>
-                ))}
-            </div>
-            {hinweisFehler && (
-              <p className={f.fehler} role="alert">
-                {hinweisFehler}
-              </p>
-            )}
-          </section>
-        )}
-
-        <section className={styles.karte} aria-labelledby="veranstaltungen">
-          <div className={styles.kopf}>
-            <h2 id="veranstaltungen">Veranstaltungen</h2>
-          </div>
-          <div className={styles.werkzeuge}>
-            <Werkzeugzeile
-              handy={handy}
-              ariaLabel="Veranstaltungen"
-              links={
-                <AnsichtWahl<Reiter>
-                  ariaLabel="Auswahl"
-                  value={reiter}
-                  onChange={setReiter}
-                  handy={handy}
-                  options={[
-                    { value: 'anstehend', label: 'Anstehend', anzahl: einteilung.anstehend.length },
-                    { value: 'entwuerfe', label: 'Entwürfe', anzahl: einteilung.entwuerfe.length },
-                    { value: 'vorbei', label: 'Vorbei', anzahl: einteilung.vorbei.length },
-                  ]}
-                />
-              }
-              rechts={
-                <FilterKnopf
-                  still
-                  abschnitte={[
-                    {
-                      titel: 'Gruppen',
-                      optionen: start.gruppen.map((g) => ({ wert: String(g.id), text: g.name })),
-                      aus: gruppenAus,
-                      onAus: (aus) =>
-                        setAuswahl(
-                          new Set(
-                            start.gruppen
-                              .filter((g) => !aus.includes(String(g.id)))
-                              .map((g) => g.id),
-                          ),
-                        ),
-                    },
-                  ]}
-                />
-              }
-            />
-          </div>
-          <div className={styles.liste}>
-            {start.gruppen.length === 0 ? (
-              <div className={styles.leer}>
-                <b>Hier sind noch keine Veranstaltungen für dich.</b>
-                <span className={styles.leise}>
-                  Jede Veranstaltung gehört zu einer ChurchTools-Gruppe. Du siehst die
-                  Veranstaltungen der Gruppen, in denen du Mitglied bist. Fehlt dir eine Gruppe,
-                  frag deren Leitung.
-                </span>
-              </div>
-            ) : liste.length === 0 ? (
-              <div className={styles.leer}>
-                <span className={styles.leise}>
-                  {reiter === 'entwuerfe'
-                    ? 'Keine Entwürfe.'
-                    : reiter === 'vorbei'
-                      ? 'Noch nichts vorbei.'
-                      : 'Keine anstehenden Veranstaltungen für diese Auswahl.'}
-                </span>
-              </div>
-            ) : (
-              monate.map((m) => (
-                <div key={m.titel}>
-                  <div className={styles.monat}>{m.titel}</div>
-                  {m.eintraege.map((v) => (
-                    <VeranstaltungZeile
-                      key={v.id}
-                      v={v}
-                      gruppenName={gruppenName}
-                      heute={heute}
-                      zeitzone={zeitzone}
-                      onOeffnen={onOeffnen}
-                    />
+  const aufmerksamKarte = zahlAufmerksam > 0 && (
+    <section className={styles.karte} aria-labelledby="aufmerksamkeit">
+      <div className={styles.kopf}>
+        <h2 id="aufmerksamkeit">Braucht deine Aufmerksamkeit</h2>
+        <span className={styles.leise}>{zahlAufmerksam}</span>
+      </div>
+      <div className={styles.liste}>
+        {hinweise.map((h, i) => {
+          // Viele ohne Abläufe: an der Stelle der ersten eine Sammelzeile; aufgeklappt stehen alle gleich darunter –
+          // nicht verstreut zwischen den anderen Hinweisen (echte Prüfung 05.11.2026).
+          if (h.art !== 'einrichten' || !sammeln) return zeile(h);
+          if (hinweise.findIndex((x) => x.art === 'einrichten') !== i) return null;
+          return (
+            <Fragment key="einrichten-alle">
+              <EinrichtenSammelZeile
+                anzahl={zahlEinrichten}
+                offen={einrichtenOffen}
+                onUmschalten={() => setEinrichtenOffen((x) => !x)}
+              />
+              {einrichtenOffen && hinweise.filter((x) => x.art === 'einrichten').map(zeile)}
+            </Fragment>
+          );
+        })}
+        {onNachweise &&
+          nachweisFaelle.map((k) => (
+            <KlickZeile
+              key={`nachweis-${k.art.id}`}
+              className={styles.zeile}
+              onClick={() => onNachweise('aufmerksam')}
+            >
+              <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                <Icon name="kreis-haken" size={18} />
+              </span>
+              <div className={styles.mitte}>
+                <b>{k.art.name}</b>
+                <span className={styles.chips}>
+                  {aufmerksamkeitEtiketten(k.auf).map((e) => (
+                    <Etikett key={e.text} ton={e.ton}>
+                      {e.text}
+                    </Etikett>
                   ))}
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-        <p className={styles.fussnote}>
-          Welche Veranstaltungen du siehst, entscheidet ChurchTools: die deiner Gruppen. Bearbeiten
-          und freigeben darf die Leitung der Gruppe.
-          {onArchiv && (
-            <>
-              {' '}
-              <button type="button" className={styles.titelKnopf} onClick={onArchiv}>
-                Gelöschte Veranstaltungen (Archiv)
-              </button>
-            </>
-          )}
-        </p>
-      </div>
-
-      <div className={styles.spalte}>
-        <section className={styles.karte} aria-labelledby="deine-gruppen">
-          <div className={styles.kopf}>
-            <h2 id="deine-gruppen">Deine Gruppen</h2>
-          </div>
-          <ul className={styles.liste}>
-            {start.gruppen.length === 0 && (
-              <li className={styles.zeile}>
-                <span className={styles.leise}>
-                  Du bist in keiner Gruppe. Veranstaltungen gehören immer zu einer Gruppe – frag die
-                  Verantwortlichen deiner Gemeinde, wenn du Anmeldungen anlegen möchtest.
                 </span>
-              </li>
-            )}
-            {start.gruppen.map((g) => {
-              const n = uebersicht.offen.get(g.id) ?? 0;
-              const verborgen = uebersicht.verborgen.get(g.id) ?? 0;
-              return (
-                <li key={g.id} className={styles.zeile}>
-                  <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-                    <Icon name="people" size={18} />
-                  </span>
-                  <div className={styles.mitte}>
-                    <b>{g.name}</b>
-                    <small>
-                      {n > 0 ? anzahlText(n, 'Veranstaltung', 'Veranstaltungen') : 'nichts geplant'}
-                      {verborgen > 0 && ' · Untergruppen für dich nicht freigegeben'}
-                    </small>
-                  </div>
-                  <Etikett ton={g.leitung ? 'blau' : 'neutral'}>
-                    {g.leitung ? 'Leitung' : 'Mitglied'}
-                  </Etikett>
-                </li>
-              );
-            })}
-          </ul>
-          <p className={styles.hinweis}>
-            Alle in der Gruppe: Anmeldungen bearbeiten (bezahlt, nachrücken, absagen). Die Leitung
-            ändert außerdem Eckdaten, Preise, Formular und Gestaltung und gibt frei.
-          </p>
-        </section>
-        {onNachweise && (
-          <section className={styles.karte} aria-labelledby="nachweise-karte">
-            <div className={styles.kopf}>
-              <h2 id="nachweise-karte">Nachweise</h2>
-            </div>
-            <ul className={styles.liste}>
-              {nachweisArten.length === 0 ? (
-                <li>
-                  <KlickZeile className={styles.zeile} onClick={() => onNachweise('alle')}>
-                    <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-                      <Icon name="kreis-haken" size={18} />
-                    </span>
-                    <div className={styles.mitte}>
-                      <b>Führungszeugnis &amp; Co.</b>
-                      <small>Nachweis-Arten ansehen und einrichten</small>
-                    </div>
-                  </KlickZeile>
-                </li>
-              ) : (
-                nachweisArten.map((k) => (
-                  <li key={k.art.id}>
-                    <KlickZeile className={styles.zeile} onClick={() => onNachweise('alle')}>
-                      <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-                        <Icon name="kreis-haken" size={18} />
-                      </span>
-                      <div className={styles.mitte}>
-                        <b>{k.art.name}</b>
-                        <small>{zaehlText(k.staende)}</small>
-                      </div>
-                    </KlickZeile>
-                  </li>
-                ))
-              )}
-            </ul>
-          </section>
+                <small>{brauchenDichText(k.auf.summe)}</small>
+              </div>
+            </KlickZeile>
+          ))}
+        {onNachweise &&
+          loeschFaelle.map((k) => (
+            <KlickZeile
+              key={`loeschen-${k.art.id}`}
+              className={styles.zeile}
+              onClick={() => onNachweise('aufmerksam')}
+            >
+              <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                <Icon name="kreis-haken" size={18} />
+              </span>
+              <div className={styles.mitte}>
+                <b>{loeschStartText(k.art.name, k.vorschlaege)}</b>
+              </div>
+              <Etikett ton="blau">{k.vorschlaege}</Etikett>
+            </KlickZeile>
+          ))}
+      </div>
+      {hinweisFehler && (
+        <p className={f.fehler} role="alert">
+          {hinweisFehler}
+        </p>
+      )}
+    </section>
+  );
+
+  // „Als Nächstes“ (Start): die nächsten anstehenden Veranstaltungen aller meiner Gruppen – der Rest steht im Reiter „Veranstaltungen“.
+  const naechste = einteilung.anstehend.slice(0, NAECHSTE);
+  const naechsteKarte = (
+    <section className={styles.karte} aria-labelledby="naechste">
+      <div className={styles.kopf}>
+        <h2 id="naechste">Als Nächstes</h2>
+      </div>
+      <div className={styles.liste}>
+        {naechste.length === 0 ? (
+          <div className={styles.leer}>
+            <span className={styles.leise}>
+              {start.gruppen.length === 0
+                ? 'Du bist in keiner Gruppe. Veranstaltungen gehören immer zu einer Gruppe – frag die Verantwortlichen deiner Gemeinde.'
+                : 'Keine anstehenden Veranstaltungen.'}
+            </span>
+          </div>
+        ) : (
+          naechste.map((v) => (
+            <VeranstaltungZeile
+              key={v.id}
+              v={v}
+              gruppenName={gruppenName}
+              heute={heute}
+              zeitzone={zeitzone}
+              onOeffnen={onOeffnen}
+            />
+          ))
         )}
       </div>
+      <p className={styles.hinweis}>
+        <TextKnopf onClick={() => onReiter('veranstaltungen')}>
+          Alle Veranstaltungen ansehen
+        </TextKnopf>
+      </p>
+    </section>
+  );
+
+  const veranstaltungenKarte = (
+    <section className={styles.karte} aria-labelledby="veranstaltungen">
+      <div className={styles.kopf}>
+        <h2 id="veranstaltungen">Veranstaltungen</h2>
+        {neu}
+      </div>
+      <div className={styles.werkzeuge}>
+        <Werkzeugzeile
+          handy={handy}
+          ariaLabel="Veranstaltungen"
+          links={
+            <AnsichtWahl<Ansicht>
+              ariaLabel="Auswahl"
+              value={ansicht}
+              onChange={setAnsicht}
+              handy={handy}
+              options={[
+                { value: 'anstehend', label: 'Anstehend', anzahl: einteilung.anstehend.length },
+                { value: 'entwuerfe', label: 'Entwürfe', anzahl: einteilung.entwuerfe.length },
+                { value: 'vorbei', label: 'Vorbei', anzahl: einteilung.vorbei.length },
+              ]}
+            />
+          }
+          rechts={
+            <FilterKnopf
+              still
+              abschnitte={[
+                {
+                  titel: 'Gruppen',
+                  optionen: start.gruppen.map((g) => ({ wert: String(g.id), text: g.name })),
+                  aus: gruppenAus,
+                  onAus: (aus) =>
+                    setAuswahl(
+                      new Set(
+                        start.gruppen.filter((g) => !aus.includes(String(g.id))).map((g) => g.id),
+                      ),
+                    ),
+                },
+              ]}
+            />
+          }
+        />
+      </div>
+      <div className={styles.liste}>
+        {start.gruppen.length === 0 ? (
+          <div className={styles.leer}>
+            <b>Hier sind noch keine Veranstaltungen für dich.</b>
+            <span className={styles.leise}>
+              Jede Veranstaltung gehört zu einer ChurchTools-Gruppe. Du siehst die Veranstaltungen
+              der Gruppen, in denen du Mitglied bist. Fehlt dir eine Gruppe, frag deren Leitung.
+            </span>
+          </div>
+        ) : liste.length === 0 ? (
+          <div className={styles.leer}>
+            <span className={styles.leise}>
+              {ansicht === 'entwuerfe'
+                ? 'Keine Entwürfe.'
+                : ansicht === 'vorbei'
+                  ? 'Noch nichts vorbei.'
+                  : 'Keine anstehenden Veranstaltungen für diese Auswahl.'}
+            </span>
+          </div>
+        ) : (
+          monate.map((m) => (
+            <div key={m.titel}>
+              <div className={styles.monat}>{m.titel}</div>
+              {m.eintraege.map((v) => (
+                <VeranstaltungZeile
+                  key={v.id}
+                  v={v}
+                  gruppenName={gruppenName}
+                  heute={heute}
+                  zeitzone={zeitzone}
+                  onOeffnen={onOeffnen}
+                />
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+  const archivFuss = (
+    <p className={styles.fussnote}>
+      Welche Veranstaltungen du siehst, entscheidet ChurchTools: die deiner Gruppen. Bearbeiten und
+      freigeben darf die Leitung der Gruppe.
+      {onArchiv && (
+        <>
+          {' '}
+          <button type="button" className={styles.titelKnopf} onClick={onArchiv}>
+            Gelöschte Veranstaltungen (Archiv)
+          </button>
+        </>
+      )}
+    </p>
+  );
+  const gruppenKarte = (
+    <section className={styles.karte} aria-labelledby="deine-gruppen">
+      <div className={styles.kopf}>
+        <h2 id="deine-gruppen">Deine Gruppen</h2>
+      </div>
+      <ul className={styles.liste}>
+        {start.gruppen.length === 0 && (
+          <li className={styles.zeile}>
+            <span className={styles.leise}>
+              Du bist in keiner Gruppe. Veranstaltungen gehören immer zu einer Gruppe – frag die
+              Verantwortlichen deiner Gemeinde, wenn du Anmeldungen anlegen möchtest.
+            </span>
+          </li>
+        )}
+        {start.gruppen.map((g) => {
+          const n = uebersicht.offen.get(g.id) ?? 0;
+          const verborgen = uebersicht.verborgen.get(g.id) ?? 0;
+          return (
+            <li key={g.id} className={styles.zeile}>
+              <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                <Icon name="people" size={18} />
+              </span>
+              <div className={styles.mitte}>
+                <b>{g.name}</b>
+                <small>
+                  {n > 0 ? anzahlText(n, 'Veranstaltung', 'Veranstaltungen') : 'nichts geplant'}
+                  {verborgen > 0 && ' · Untergruppen für dich nicht freigegeben'}
+                </small>
+              </div>
+              <Etikett ton={g.leitung ? 'blau' : 'neutral'}>
+                {g.leitung ? 'Leitung' : 'Mitglied'}
+              </Etikett>
+            </li>
+          );
+        })}
+      </ul>
+      <p className={styles.hinweis}>
+        Alle in der Gruppe: Anmeldungen bearbeiten (bezahlt, nachrücken, absagen). Die Leitung
+        ändert außerdem Eckdaten, Preise, Formular und Gestaltung und gibt frei.
+      </p>
+    </section>
+  );
+  const nachweiseKarte = onNachweise && (
+    <section className={styles.karte} aria-labelledby="nachweise-karte">
+      <div className={styles.kopf}>
+        <h2 id="nachweise-karte">Nachweise</h2>
+      </div>
+      <ul className={styles.liste}>
+        {nachweisArten.length === 0 ? (
+          <li>
+            <KlickZeile className={styles.zeile} onClick={() => onNachweise('alle')}>
+              <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                <Icon name="kreis-haken" size={18} />
+              </span>
+              <div className={styles.mitte}>
+                <b>Führungszeugnis &amp; Co.</b>
+                <small>Nachweis-Arten ansehen und einrichten</small>
+              </div>
+            </KlickZeile>
+          </li>
+        ) : (
+          nachweisArten.map((k) => (
+            <li key={k.art.id}>
+              <KlickZeile className={styles.zeile} onClick={() => onNachweise('alle')}>
+                <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                  <Icon name="kreis-haken" size={18} />
+                </span>
+                <div className={styles.mitte}>
+                  <b>{k.art.name}</b>
+                  <small>{zaehlText(k.staende)}</small>
+                </div>
+              </KlickZeile>
+            </li>
+          ))
+        )}
+      </ul>
+    </section>
+  );
+
+  return (
+    <>
+      {reiter === 'start' && (
+        <div className={styles.einspaltig}>
+          {aufmerksamKarte}
+          {naechsteKarte}
+        </div>
+      )}
+      {reiter === 'veranstaltungen' && (
+        <div className={styles.raster}>
+          <div className={styles.spalte}>
+            {veranstaltungenKarte}
+            {archivFuss}
+          </div>
+          <div className={styles.spalte}>{gruppenKarte}</div>
+        </div>
+      )}
+      {reiter === 'nachweise' && onNachweise && (
+        <div className={styles.einspaltig}>{nachweiseKarte}</div>
+      )}
       {einrichten && (
         <EinrichtenFenster
           id={einrichten.id}
@@ -715,6 +784,6 @@ export function Startseite({
           }}
         />
       )}
-    </div>
+    </>
   );
 }

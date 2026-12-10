@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import { ChurchToolsBremst } from '@ui/ct/verbindung';
@@ -44,8 +44,19 @@ vi.mock('./nachweisArten', () => ({ nachweisEinstieg: vi.fn() }));
 const nachweisEinstiegMock = vi.mocked(nachweisEinstieg);
 // Die Seite „Nachweise“ selbst prüft `NachweisSeite.test.tsx`; hier zählt, welche Ansicht die Adresse ihr gibt.
 vi.mock('./NachweisSeite', () => ({
-  NachweisSeite: ({ filter, onFilter }: { filter: string; onFilter: (f: string) => void }) => (
+  NachweisSeite: ({
+    filter,
+    onFilter,
+    onZurueck,
+  }: {
+    filter: string;
+    onFilter: (f: string) => void;
+    onZurueck: () => void;
+  }) => (
     <div>
+      <button type="button" onClick={onZurueck}>
+        Zurück zur Übersicht
+      </button>
       <span>Seite Nachweise: {filter}</span>
       <button type="button" onClick={() => onFilter(filter === 'alle' ? 'aufmerksam' : 'alle')}>
         Ansicht wechseln
@@ -70,6 +81,11 @@ const LEER: Uebersicht = {
   offen: new Map(),
   verborgen: new Map(),
 };
+
+// Welcher Reiter offen ist, steht in der Adresse – jeder Test fängt wieder auf Start an.
+afterEach(() => {
+  window.location.hash = '';
+});
 
 beforeEach(() => {
   adresse.mockResolvedValue('https://anmeldung.beispiel.de/');
@@ -98,7 +114,14 @@ describe('App der Anmeldungen (#474, #480)', () => {
     // Neben dem Gruß steht das heutige Datum („Di, 13.10.2026“) – über den gemeinsamen Rahmen.
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     expect(screen.getByText(datumText(tagAusIso(new Date().toISOString(), zone)))).toBeTruthy();
-    const zeilen = screen.getAllByRole('listitem').map((z) => z.textContent);
+    // „Deine Gruppen“ steht seit Paket A3 im Reiter „Veranstaltungen“, nicht auf Start.
+    expect(screen.queryByRole('region', { name: 'Deine Gruppen' })).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Bereiche' })).getByRole('button', {
+        name: 'Veranstaltungen',
+      }),
+    );
+    const zeilen = (await screen.findAllByRole('listitem')).map((z) => z.textContent);
     expect(zeilen).toEqual(['Lobpreisteamnichts geplantLeitung', 'Techniknichts geplantMitglied']);
     // Die Übersicht wird mit genau den Gruppen der Person geladen.
     // Dazu die Gruppenart (A5: erkennt Veranstaltungen, deren Einstellungen überschrieben wurden).
@@ -112,34 +135,44 @@ describe('App der Anmeldungen (#474, #480)', () => {
     );
   });
 
-  it('Nachweise (N1b): die Karte gibt es nur, wenn der Einstieg etwas liefert – und „Öffnen“ geht zu #/nachweise', async () => {
+  it('Nachweise (N1b, A3): der Reiter „Nachweise“ gibt es nur, wenn der Einstieg etwas liefert – die Zeile dort öffnet #/nachweise/arten', async () => {
     laden.mockResolvedValue({ vorname: 'Alwin', gemeinde: null, gruppen: [] });
     ladenUebersicht.mockResolvedValue(LEER);
     const erst = render(<App />);
     expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
+    const nav = () => screen.getByRole('navigation', { name: 'Bereiche' });
+    expect(within(nav()).queryByRole('button', { name: 'Nachweise' })).toBeNull();
+    // Auch die Adresse allein macht ihn nicht auf.
+    window.location.hash = '#/nachweise';
+    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Nachweise' })).toBeNull();
+    window.location.hash = '';
     erst.unmount();
 
     nachweisEinstiegMock.mockResolvedValue({ darfEinrichten: false, arten: [] });
     render(<App />);
+    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
+    // Auf Start steht die Karte nicht mehr (A3) – sie wohnt im Reiter „Nachweise“.
+    expect(screen.queryByRole('heading', { name: 'Nachweise' })).toBeNull();
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Nachweise' }));
+    expect(window.location.hash).toBe('#/nachweise');
     expect(await screen.findByRole('heading', { name: 'Nachweise' })).toBeTruthy();
     // Die ganze Zeile „Führungszeugnis & Co.“ ist der Knopf (E24, B7).
     fireEvent.click(screen.getByRole('button', { name: /Führungszeugnis/ }));
-    expect(window.location.hash).toBe('#/nachweise');
-    window.location.hash = '';
+    expect(window.location.hash).toBe('#/nachweise/arten');
   });
 
-  it('Nachweise (N2a): #/nachweise = alle, #/nachweise/aufmerksam = „Braucht Aufmerksamkeit“; der Umschalter ändert die Adresse', async () => {
+  it('Nachweise (N2a): #/nachweise/arten = alle, #/nachweise/aufmerksam = „Braucht Aufmerksamkeit“; der Umschalter ändert die Adresse', async () => {
     laden.mockResolvedValue({ vorname: 'Alwin', gemeinde: null, gruppen: [] });
     ladenUebersicht.mockResolvedValue(LEER);
-    window.location.hash = '#/nachweise';
+    window.location.hash = '#/nachweise/arten';
     const a = render(<App />);
     expect(await screen.findByText('Seite Nachweise: alle')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ansicht wechseln' }));
     expect(window.location.hash).toBe('#/nachweise/aufmerksam');
     expect(await screen.findByText('Seite Nachweise: aufmerksam')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ansicht wechseln' }));
-    expect(window.location.hash).toBe('#/nachweise');
+    expect(window.location.hash).toBe('#/nachweise/arten');
     a.unmount();
 
     window.location.hash = '#/nachweise/aufmerksam';
@@ -281,7 +314,7 @@ describe('Kopf: „Einstellungen“ als letzter Reiter (E24, B8b)', () => {
     anlegen.mockResolvedValue({ artId: 5, teamIds: [7] });
   });
 
-  it('Admin: Reiter „Start“ · „Einstellungen“ (letzter), der Reiter öffnet das Fenster; „Neue Veranstaltung“ bleibt im Kopf', async () => {
+  it('Admin: Reiter „Start“ · „Veranstaltungen“ · „Einstellungen“ (letzter), der Reiter öffnet das Fenster; „Neue Veranstaltung“ bleibt im Kopf', async () => {
     admin.mockResolvedValue(true);
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Hallo Alwin' })).toBeTruthy();
@@ -290,18 +323,23 @@ describe('Kopf: „Einstellungen“ als letzter Reiter (E24, B8b)', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Start', 'Einstellungen']);
+    ).toEqual(['Start', 'Veranstaltungen', 'Einstellungen']);
     expect(screen.getAllByRole('button', { name: 'Einstellungen' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Neue Veranstaltung/ })).toBeTruthy();
     fireEvent.click(within(nav).getByRole('button', { name: 'Einstellungen' }));
     expect(await screen.findByRole('dialog', { name: 'Einstellungen der Gemeinde' })).toBeTruthy();
   });
 
-  it('ohne Admin-Recht: kein Reiter „Einstellungen“, keine Leiste', async () => {
+  it('ohne Admin-Recht: kein Reiter „Einstellungen“, aber Start und Veranstaltungen', async () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Hallo Alwin' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Einstellungen' })).toBeNull();
-    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Bereiche' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Start', 'Veranstaltungen']);
   });
 });
 
@@ -343,12 +381,82 @@ describe('Leiste „Rückgängig“ über den Seitenwechsel (A4-Nachtrag)', () =
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'archivieren' }));
     expect(await screen.findByText('„X“ ist im Archiv.')).toBeTruthy();
-    expect(window.location.hash).toBe('');
+    // Direkt in eine Veranstaltung geöffnet (Lesezeichen): zurück in den Reiter „Veranstaltungen“.
+    expect(window.location.hash).toBe('#/veranstaltungen');
     const vorher = laden.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
     await waitFor(() => expect(laden.mock.calls.length).toBeGreaterThan(vorher));
     expect(await screen.findByText('Rückgängig gemacht.')).toBeTruthy();
     expect(zurueckholen).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
+  });
+});
+
+describe('Reiter der Startseite in der Adresse (Paket A3, Fund 8)', () => {
+  const START = {
+    vorname: 'Alwin',
+    gemeinde: null,
+    gruppen: [{ id: 7, name: 'Technik', leitung: true }],
+  };
+  beforeEach(() => {
+    laden.mockResolvedValue(START);
+    ladenUebersicht.mockResolvedValue(LEER);
+    anlegen.mockResolvedValue({ artId: 5, teamIds: [7] });
+  });
+  const nav = () => screen.getByRole('navigation', { name: 'Bereiche' });
+
+  it('ein Reiterklick setzt die Adresse; Start hat keine; „Hallo …“ steht nur auf Start', async () => {
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Hallo Alwin' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Als Nächstes' })).toBeTruthy();
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Veranstaltungen' }));
+    expect(window.location.hash).toBe('#/veranstaltungen');
+    expect(await screen.findByRole('region', { name: 'Deine Gruppen' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Hallo Alwin' })).toBeNull();
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Start' }));
+    expect(window.location.hash).toBe('');
+    expect(await screen.findByRole('heading', { name: 'Hallo Alwin' })).toBeTruthy();
+  });
+
+  it('die Adresse #/veranstaltungen öffnet gleich den Reiter (Neuladen, Lesezeichen)', async () => {
+    window.location.hash = '#/veranstaltungen';
+    render(<App />);
+    expect(await screen.findByRole('region', { name: 'Deine Gruppen' })).toBeTruthy();
+  });
+
+  it('„Neue Veranstaltung“ ist auch im Reiter „Veranstaltungen“ erreichbar', async () => {
+    window.location.hash = '#/veranstaltungen';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Neue Veranstaltung/ }));
+    expect(await screen.findByRole('combobox', { name: 'Gehört zur Gruppe' })).toBeTruthy();
+  });
+
+  it('Zurück aus einer Veranstaltung führt in den Reiter, von dem man kam', async () => {
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Hallo Alwin' })).toBeTruthy();
+    // Von Start (z. B. „Als Nächstes“) in eine Veranstaltung – zurück auf Start …
+    window.location.hash = '#/v/91';
+    fireEvent.click(await screen.findByRole('button', { name: 'archivieren' }));
+    expect(await screen.findByRole('heading', { name: 'Hallo Alwin' })).toBeTruthy();
+    expect(window.location.hash).toBe('');
+    // … aus dem Reiter „Veranstaltungen“ zurück dorthin.
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Veranstaltungen' }));
+    expect(await screen.findByRole('region', { name: 'Deine Gruppen' })).toBeTruthy();
+    window.location.hash = '#/v/91';
+    fireEvent.click(await screen.findByRole('button', { name: 'archivieren' }));
+    expect(await screen.findByRole('region', { name: 'Deine Gruppen' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/veranstaltungen');
+  });
+
+  it('Zurück von der Nachweis-Seite führt in den Reiter „Nachweise“', async () => {
+    nachweisEinstiegMock.mockResolvedValue({ darfEinrichten: false, arten: [] });
+    window.location.hash = '#/nachweise';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Führungszeugnis/ }));
+    expect(window.location.hash).toBe('#/nachweise/arten');
+    expect(await screen.findByText('Seite Nachweise: alle')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück zur Übersicht' }));
+    expect(window.location.hash).toBe('#/nachweise');
+    expect(await screen.findByRole('heading', { name: 'Nachweise' })).toBeTruthy();
   });
 });

@@ -15,6 +15,7 @@
  * schlimmer, ein echter Sitzungsverlust bliebe unbemerkt. Deshalb fragt `fehlerAus` bei 401 nach,
  * wer angemeldet ist (`id > 0`, #381).
  */
+import { istCtVerbot } from '@shared/ct/verbot';
 import { ajaxMeldungen, ajaxNutzlast, type AjaxMeldungen } from '@shared/ct/altSchnittstelle';
 import { parseRetryAfter, STANDARD_SPERRE_MS } from '@shared/ct/bremse';
 import { merkeVersprechen } from '@shared/ct/versprechenMerker';
@@ -71,21 +72,6 @@ function meldungAus(body: unknown, status: number): string {
     if (typeof b.message === 'string' && b.message) return b.message;
   }
   return `ChurchTools-Fehler ${status}`;
-}
-
-/**
- * Ist das ein „verboten" von ChurchTools selbst – oder ein 403 von irgendetwas dazwischen?
- *
- * Nur die JSON-Antwort von ChurchTools trägt `messageKey`/`message` (gemessen: `error.forbidden.view`,
- * „Forbidden to edit person files", „Keine ausreichende Berechtigung"). Ein 403 ohne diesen Rumpf
- * (Proxy, Firewall) kann vorübergehend sein und darf den Abgleich NICHT dauerhaft abschalten.
- */
-function istCtVerbot(body: unknown): boolean {
-  if (!body || typeof body !== 'object') return false;
-  const b = body as { messageKey?: unknown; message?: unknown };
-  const key = typeof b.messageKey === 'string' ? b.messageKey : '';
-  const msg = typeof b.message === 'string' ? b.message : '';
-  return key.startsWith('error.forbidden') || /forbidden|berechtigung/i.test(msg);
 }
 
 /** Wer ist angemeldet? `null` = unklar (Netz, Fehler), `0` = niemand, sonst die Person. */

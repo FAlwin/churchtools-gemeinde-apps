@@ -1,0 +1,3 @@
+### Geändert (Anmeldungen)
+
+- **„Vorbereiten“ führt in fünf Schritten:** Statt rund elf Karten nebeneinander gibt es 1 Was & wann · 2 Formular · 3 Preis & Bezahlen · 4 Mails & Datenschutz · 5 Prüfen & Freigeben. Jeder Schritt zeigt „erledigt“ oder „offen“ (Termin und Anmeldebeginn, Bankverbindung bei Preisen, Mails und Löschdatum, Hinweise der Nachprüfung). Vor der Freigabe stehen die Schritte links und der gewählte rechts, ein neuer Entwurf beginnt beim ersten offenen, „Weiter“ führt zum nächsten. Nach der Freigabe sind es fünf Zeilen mit Zusammenfassung, die sich aufklappen lassen. „Probe rechnen“ und „Nachweise“ sind eingeklappt („Seltener gebraucht“). Alle Karten und Knöpfe bleiben, nur an anderer Stelle.

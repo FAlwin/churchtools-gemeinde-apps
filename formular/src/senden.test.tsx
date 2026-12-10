@@ -166,7 +166,7 @@ describe('Echt anmelden (A6-2)', () => {
     expect(screen.queryByRole('button', { name: 'Zurück zum Formular' })).toBeNull();
   });
 
-  it('F7c Team-Mail: Absender ist, wer anmeldet; die Antworten in einem Absatz', async () => {
+  it('F7c Team-Mail: Absender ist, wer anmeldet; die Antworten als Liste (Markdown, M19)', async () => {
     await ausfuellenUndAbschicken();
     expect(await screen.findByText('Danke für die Anmeldung!')).toBeTruthy();
     const team = aufrufe.find((a) => a.pfad.endsWith('/mailToLeaders'))!.body as Record<
@@ -177,7 +177,7 @@ describe('Echt anmelden (A6-2)', () => {
     expect(team.name).toBe('Maria Beispiel');
     expect(team.email).toBe('maria@beispiel.test');
     expect(team.message).toMatch(
-      /^Anmelde-Nr\. [A-Z0-9]{6} \| Telefon: 0151 111 \| Jonas Beispiel \(Platz\)$/,
+      /^\*\*Anmelde-Nr\.:\*\* [A-Z0-9]{6}\n\n- \*\*Telefon:\*\* 0151 111\n\n\*\*Jonas Beispiel\*\* \(Platz\)$/,
     );
   });
 
@@ -220,7 +220,9 @@ describe('Echt anmelden (A6-2)', () => {
     const team = aufrufe.find((x) => x.pfad.endsWith('/mailToLeaders'))!.body as {
       message: string;
     };
-    expect(team.message).toContain('Jonas Beispiel (muss die Anmeldung noch per Mail bestätigen)');
+    expect(team.message).toContain(
+      '**Jonas Beispiel** (muss die Anmeldung noch per Mail bestätigen)',
+    );
     expect(team.message).toContain('Die Person muss ihre Anmeldung noch per Mail bestätigen');
   });
 

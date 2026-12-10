@@ -30,8 +30,7 @@ import { AntwortKnoepfe } from './AntwortKnoepfe';
 import { ErinnerungWahl } from './ErinnerungWahl';
 import { ZweiteMailWahl } from './ZweiteMailWahl';
 import { TeamMailWahl } from './TeamMailWahl';
-import { TEAM_STANDARD, teamMailText, teamMailVon } from '@shared/anmeldung/teamMail';
-import { htmlSicher } from '@shared/anmeldung/rundmail';
+import { alsHtml, TEAM_STANDARD, teamMailTeile, teamMailVon } from '@shared/anmeldung/teamMail';
 import { standardGruss } from '@shared/anmeldung/bewegung';
 import type { TeamMailEinstellung } from '@shared/anmeldung/formular';
 import { entwurfAus, zweiteAusEntwurf, type ZweiteEntwurf } from './zweiteEntwurf';
@@ -140,7 +139,8 @@ export function MailsFenster({
   async function zeigeVorschau() {
     // F7c: Die Team-Mail baut das Formular selbst – die Vorschau zeigt ihren Text mit „…“ statt Antworten.
     if (art === 'team') {
-      const text = teamMailText(
+      // M19: ChurchTools setzt die Nachricht als Markdown – die Vorschau zeigt dieselben Teile als HTML.
+      const teile = teamMailTeile(
         { ...e, teamMail: team },
         { anmeldung: {}, personen: [{}] },
         [{ index: 0, name: 'Vorname Nachname', ergebnis: 'angemeldet' }],
@@ -149,7 +149,7 @@ export function MailsFenster({
       );
       setVorschau({
         betreff: `Formularanfrage zur Gruppe ${veranstaltung}`,
-        html: `<p style="font-family:sans-serif">${htmlSicher(text)}</p>`,
+        html: `<div style="font-family:sans-serif">${alsHtml(teile)}</div>`,
         echt: true,
       });
       return;

@@ -4,8 +4,12 @@
  * der Gruppe. Ohne Server-Teil (Alwin ausdrücklich).
  *
  * Gemessen M2 (18.11.2026): Betreff legt ChurchTools fest („Formularanfrage zur Gruppe …“), die Nachricht steht im
- * Kasten „Kommentar“ – **Zeilenumbrüche gehen verloren, HTML erscheint als Text**. Darum ist die Nachricht reiner Text
- * in einem Absatz, Teile getrennt mit „ | “. Absender ist die Person, die anmeldet: Antworten gehen an sie.
+ * Kasten „Kommentar“, HTML erscheint als Text. Absender ist die Person, die anmeldet: Antworten gehen an sie.
+ * **Gemessen M19 (10.12.2026, Fund 19 im Nutzertest):** ChurchTools liest den Kommentar als **Markdown** – ein einzelner
+ * Umbruch verschwindet (darum kam bis dahin alles in einem Absatz an), aber Leerzeilen machen Absätze, „- “-Zeilen eine
+ * Aufzählung, `**…**` Fettdruck, zwei Leerzeichen am Zeilenende einen Umbruch. Tabellen gehen nicht. Darum ist die
+ * Nachricht jetzt eine Liste „**Frage:** Antwort“ je Anmeldung und je Person (`teamMailTeile` → `alsMarkdown`); Antworten
+ * werden geschützt, damit ein `*` oder `#` darin nichts umformatiert.
  *
  * Entschieden (Klick-Runde 12): eine Mail je Anmeldung, auch bei Warteliste (Stand je Person) und wenn jemand noch per
  * Mail bestätigen muss (mit Vermerk); alle Antworten an, die Leitung wählt ab. Bei „Von Hand“ gibt es keine.
@@ -25,6 +29,7 @@ import {
 import { freiAnzeige, freiText } from './freieAntwort';
 import { MEHRFACH_TRENNER } from './liste';
 import { erziehungText, type PersonErgebnis } from './senden';
+import { htmlSicher } from './rundmail';
 import { listeAus, listeLesbar } from './zeilenListe';
 
 /** Ohne Einstellung: an, ohne eigenen Text, alle Antworten (Alwin: Standard an). */
@@ -91,18 +96,28 @@ const STAND: Partial<Record<PersonErgebnis, string>> = {
 export const teamPersonen = (personen: readonly TeamPerson[]): TeamPerson[] =>
   personen.filter((p) => STAND[p.ergebnis] !== undefined);
 
+/** Ein Teil der Team-Mail: Absatz (Zeilen mit Umbruch), fette Zeile mit Zusatz, oder Liste „Frage: Antwort“. */
+export type TeamTeil =
+  | { art: 'absatz'; zeilen: string[] }
+  | { art: 'kopf'; fett: string; zusatz?: string }
+  | { art: 'liste'; punkte: { frage: string; antwort: string }[] };
+
+/** Umbrüche in einer Antwort werden „, “ – in einem Listenpunkt hat nur eine Zeile Platz. */
+const einzeilig = (x: string) => x.replace(/\s*\n\s*/g, ', ');
+
 /**
- * **Die Nachricht der Team-Mail** – reiner Text in einem Absatz (ChurchTools übernimmt keine Umbrüche): eigener Text
- * mit gefüllten `[Frage]`, Anmelde-Nr., die Antworten zur Anmeldung, dann je Person Name, Stand und ihre Antworten.
- * Ausgeblendetes zählt nicht (`leeren`, wie beim Absenden). `wert` ersetzt die Antworten – für die Vorschau im Fenster.
+ * **Die Teile der Team-Mail** – eigener Text mit gefüllten `[Frage]` (Absätze und Zeilen bleiben), Anmelde-Nr., die
+ * Antworten zur Anmeldung, dann je Person Name, Stand und ihre Antworten. Ausgeblendetes zählt nicht (`leeren`, wie beim
+ * Absenden). `wert` ersetzt die Antworten – für die Vorschau im Fenster. Daraus werden Mail (`teamMailText`) und
+ * Vorschau (`teamMailHtml`) – eine Quelle, damit beide dasselbe zeigen.
  */
-export function teamMailText(
+export function teamMailTeile(
   e: OeffentlicheEinstellungen,
   roh: Antworten,
   personen: readonly TeamPerson[],
   nr?: string,
   wert: (f: Feld, teil: Record<string, Antwort>) => string | null = antwortAlsText,
-): string {
+): TeamTeil[] {
   const a = leeren(e.formular, roh);
   const t = teamMailVon(e);
   const jePerson = (f: Feld) => e.formular.person.includes(f);
@@ -112,42 +127,82 @@ export function teamMailText(
 
   /** `[Frage]` → die Antwort; je Person die verschiedenen Antworten aller Personen. Unbekanntes bleibt stehen. */
   const eigen = t.text
+    .replace(/\r\n?/g, '\n')
     .replace(/\[([^[\]\n]+)\]/g, (ganz, name: string) => {
       if (name === nrName) return nr ?? '–';
       const f = teamFragen(e).find((x) => kurzname(x) === name);
       if (!f) return ganz;
       const werte = jePerson(f) ? dabei.map((p) => wert(f, teilVon(p))) : [wert(f, a.anmeldung)];
-      const da = [...new Set(werte.filter((x): x is string => !!x))];
+      const da = [...new Set(werte.filter((x): x is string => !!x).map(einzeilig))];
       return da.length ? da.join(', ') : '–';
     })
-    .replace(/\s*\n\s*/g, ' ')
     .trim();
 
   const mit = teamFragen(e).filter((f) => !t.ohne.includes(f.id));
-  const zeile = (felder: Feld[], teil: Record<string, Antwort>) =>
+  const punkte = (felder: Feld[], teil: Record<string, Antwort>) =>
     felder
       .map((f) => {
         const x = wert(f, teil);
-        return x === null ? null : `${kurzname(f)}: ${x.replace(/\s*\n\s*/g, ', ')}`;
+        return x === null ? null : { frage: kurzname(f), antwort: einzeilig(x) };
       })
-      .filter((x): x is string => !!x)
-      .join('; ');
+      .filter((x): x is { frage: string; antwort: string } => !!x);
 
-  const teile: string[] = [];
-  if (eigen) teile.push(eigen);
-  if (nr) teile.push(`${nrName} ${nr}`);
-  const einmal = zeile(
+  const teile: TeamTeil[] = [];
+  if (eigen)
+    for (const absatz of eigen.split(/\n\s*\n/))
+      teile.push({ art: 'absatz', zeilen: absatz.split('\n').map((z) => z.trim()) });
+  if (nr) teile.push({ art: 'kopf', fett: `${nrName}:`, zusatz: nr });
+  const einmal = punkte(
     mit.filter((f) => !jePerson(f)),
     a.anmeldung,
   );
-  if (einmal) teile.push(einmal);
+  if (einmal.length) teile.push({ art: 'liste', punkte: einmal });
   for (const p of dabei) {
-    const z = zeile(mit.filter(jePerson), teilVon(p));
-    teile.push(`${p.name} (${STAND[p.ergebnis]})${z ? `: ${z}` : ''}`);
+    teile.push({ art: 'kopf', fett: p.name, zusatz: `(${STAND[p.ergebnis]})` });
+    const z = punkte(mit.filter(jePerson), teilVon(p));
+    if (z.length) teile.push({ art: 'liste', punkte: z });
   }
   if (dabei.some((p) => p.ergebnis === 'bestaetigen'))
-    teile.push(
-      'Die Person muss ihre Anmeldung noch per Mail bestätigen – erst dann ist sie angemeldet.',
-    );
-  return teile.join(' | ');
+    teile.push({
+      art: 'absatz',
+      zeilen: [
+        'Die Person muss ihre Anmeldung noch per Mail bestätigen – erst dann ist sie angemeldet.',
+      ],
+    });
+  return teile;
 }
+
+/** Zeichen, die Markdown als Formatierung liest (M19) – mit `\\` davor erscheinen sie wörtlich. */
+const md = (x: string) => x.replace(/[\\`*_[\]]/g, '\\$&');
+/** Am Zeilenanfang machen `#`, `>`, `-`, `+` und „1.“ eine Überschrift, ein Zitat oder eine Liste – auch schützen. */
+const mdZeile = (x: string) =>
+  md(x)
+    .replace(/^([#>+-])/, '\\$1')
+    .replace(/^(\d+)([.)])/, '$1\\$2');
+
+/** **Die Nachricht als Markdown** – so, wie ChurchTools sie in der Mail setzt (M19). */
+export function alsMarkdown(teile: readonly TeamTeil[]): string {
+  return teile
+    .map((x) => {
+      if (x.art === 'absatz') return x.zeilen.map(mdZeile).join('  \n');
+      if (x.art === 'kopf') return `**${md(x.fett)}**${x.zusatz ? ` ${md(x.zusatz)}` : ''}`;
+      return x.punkte.map((p) => `- **${md(p.frage)}:** ${md(p.antwort)}`).join('\n');
+    })
+    .join('\n\n');
+}
+
+/** **Die Nachricht als HTML** – für die Vorschau im Fenster „Mails“, aus denselben Teilen wie die Mail. */
+export function alsHtml(teile: readonly TeamTeil[]): string {
+  return teile
+    .map((x) => {
+      if (x.art === 'absatz') return `<p>${x.zeilen.map(htmlSicher).join('<br>')}</p>`;
+      if (x.art === 'kopf')
+        return `<p><b>${htmlSicher(x.fett)}</b>${x.zusatz ? ` ${htmlSicher(x.zusatz)}` : ''}</p>`;
+      return `<ul>${x.punkte.map((p) => `<li><b>${htmlSicher(p.frage)}:</b> ${htmlSicher(p.antwort)}</li>`).join('')}</ul>`;
+    })
+    .join('');
+}
+
+/** **Die Nachricht der Team-Mail** (Markdown, M19) – siehe `teamMailTeile`. */
+export const teamMailText = (...x: Parameters<typeof teamMailTeile>): string =>
+  alsMarkdown(teamMailTeile(...x));

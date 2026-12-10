@@ -14,7 +14,8 @@ import s from './AnmeldeFormular.module.scss';
  * keine Antworten, keinen Betrag. Absagen geht, Ändern nicht. Die Seite zeigt deshalb:
  * - **Angemeldet:** jede Person mit „Absagen“ – mit Rückfrage direkt darunter; danach grau „abgesagt“.
  * - **Bezahlung:** nur wenn die Veranstaltung etwas kostet und ein Konto hat – Bankdaten und Verwendungszweck.
- * - **Etwas ändern?** an wen man schreibt (Kontakt der Veranstaltung) und „Weitere Person anmelden“.
+ * - **Etwas ändern?** an wen man schreibt (Kontakt der Veranstaltung) und „Noch jemanden anmelden“ – das ist eine
+ *   **neue, eigene** Anmeldung; ohne Login lässt ChurchTools an der bestehenden nichts ändern (Fund 20 im Nutzertest).
  */
 export function DeineAnmeldung({
   ansicht,
@@ -24,7 +25,7 @@ export function DeineAnmeldung({
 }: {
   ansicht: Ansicht;
   daten: AbmeldeDaten;
-  /** Link zum Anmeldeformular derselben Veranstaltung („Weitere Person anmelden“). */
+  /** Link zum Anmeldeformular derselben Veranstaltung („Noch jemanden anmelden“ – eine neue, eigene Anmeldung). */
   formularLink: string;
   /** Sagt eine Person ab und gibt den neuen Stand zurück; wirft mit einer Meldung für Menschen. */
   onAbsagen: (personId: number) => Promise<AbmeldeDaten>;
@@ -178,10 +179,11 @@ export function DeineAnmeldung({
             ) : (
               'Wende dich dafür an die Gemeinde.'
             )}{' '}
-            Wer noch mitkommt, meldet sich einfach zusätzlich an.
+            Kommt noch jemand mit? Dann bitte eine neue, eigene Anmeldung ausfüllen – diese hier
+            bleibt, wie sie ist.
           </p>
           <a className={s.addbtn} href={formularLink}>
-            Weitere Person anmelden
+            Noch jemanden anmelden (neue Anmeldung)
           </a>
         </section>
       </div>

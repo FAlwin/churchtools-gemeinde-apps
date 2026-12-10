@@ -33,8 +33,9 @@ if (typeof document !== 'undefined') {
 /**
  * Die Anmeldungen merken Rechte, Rollen und Gruppenarten je Seitenaufruf (`anmeldungen/src/gemerkt.ts`, Fund 22). In Tests
  * gilt jeder Fall als eigener Seitenaufruf – sonst nähme ein späterer Test die Rechte aus dem Nachbau des vorigen mit.
- * Erst nach dem Test geladen: So greift das `vi.mock` der Testdatei auch für diesen Speicher.
+ * **Synchron und ohne Import:** Ein `await import(…)` hier verschob den Zeitablauf aller Tests – `formular/src/App.test.tsx`
+ * warf danach jedes Mal „reading 'instanz'“ (CI rot an PR #1304). Das Modul trägt sich selbst ein, sobald es geladen ist.
  */
-afterEach(async () => {
-  (await import('../../anmeldungen/src/gemerkt')).gemerktVergessen();
+afterEach(() => {
+  (globalThis as { __gemerktVergessen?: () => void }).__gemerktVergessen?.();
 });

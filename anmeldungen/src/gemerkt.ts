@@ -24,3 +24,7 @@ export function gemerkt<T>(pfad: GemerktPfad): Promise<T> {
 export function gemerktVergessen(): void {
   merker.vergiss();
 }
+
+// Für `client/src/test-setup.ts`: nach jedem Test vergessen, ohne das Modul dort zu laden (Zeitablauf, PR #1304).
+if (import.meta.env?.MODE === 'test')
+  (globalThis as { __gemerktVergessen?: () => void }).__gemerktVergessen = gemerktVergessen;

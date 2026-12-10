@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Wert } from '../ct/modulDaten';
 import {
+  EMPFAENGER_ART,
   LEITUNG_ART,
   MAIL_ART,
+  empfaengerAusWerten,
+  empfaengerSetzen,
+  istEmpfaengerWert,
   istLeitungsWert,
   istMailWert,
   leitungAusWerten,
@@ -16,8 +20,8 @@ import { fakeSpeicher, fehlerMit } from './speicher.testutil';
 import { baustein, seiteMit } from './website.testdaten';
 
 /**
- * Die zwei kleinen Werte für die Mails im Freigabe-Weg (W3b-3): `website-leitung` (welche Rollen sind die Leitung) und
- * `website-mail` (der Schalter). Gegen einen nachgebauten Speicher – die Werte werden mit den Schreibfunktionen erzeugt, nicht
+ * Die kleinen Werte für die Mails im Freigabe-Weg (W3b-3, W3b-4c): `website-leitung` (welche Rollen sind die Leitung),
+ * `website-mail` (der Schalter) und `website-empfaenger` (die Leitung der Website als Personen). Gegen einen nachgebauten Speicher – die Werte werden mit den Schreibfunktionen erzeugt, nicht
  * als Literale hingeschrieben (nur die beschädigten Fälle brauchen Literale).
  */
 const T = new Date('2026-11-23T10:00:00Z');
@@ -148,7 +152,7 @@ describe('website-mail (der Schalter)', () => {
   });
 });
 
-describe('beide Werte beim Lesen der Website', () => {
+describe('alle drei Werte beim Lesen der Website', () => {
   it('werden übersprungen: kein Problem, nichts davon in Seiten, Status oder Sperren – bei ALLEN Sonderwerten dieselbe Regel', async () => {
     const s = fakeSpeicher();
     await seiteSpeichern(
@@ -165,6 +169,8 @@ describe('beide Werte beim Lesen der Website', () => {
     );
     await leitungSetzen(s.ort, [3290]);
     await mailSchalterSetzen(s.ort, false);
+    await empfaengerSetzen(s.ort, [1, 2]); // W3b-4c: der dritte Wert
+    expect(s.werte.some(istEmpfaengerWert)).toBe(true);
     const stand = await websiteLesen(s.port, 7, 1);
     expect(stand.probleme).toEqual([]);
     expect(stand.seiten.map((x) => x.id)).toEqual(['a']);
@@ -177,6 +183,7 @@ describe('beide Werte beim Lesen der Website', () => {
     const s = fakeSpeicher();
     await leitungSetzen(s.ort, [1]);
     await mailSchalterSetzen(s.ort, false);
+    await empfaengerSetzen(s.ort, [4]);
     await seiteSpeichern(
       s.ort,
       seiteMit([baustein('text')], { id: 'a', pfad: 'a', titel: 'A' }),
@@ -184,6 +191,7 @@ describe('beide Werte beim Lesen der Website', () => {
     );
     expect(leitungAusWerten(s.werte)).toEqual([1]);
     expect(mailAnAusWerten(s.werte)).toBe(false);
+    expect(empfaengerAusWerten(s.werte)).toEqual([4]);
     expect(websiteAusWerten(s.werte).probleme).toEqual([]);
   });
 
@@ -229,5 +237,78 @@ describe('website-leitung je Gruppe (W3b-4a)', () => {
     expect(s.werte).toHaveLength(2);
     expect(leitungAusWerten(s.werte)).toEqual([3290]);
     expect(leitungAusWerten(s.werte, 347)).toEqual([3320]);
+  });
+});
+
+describe('website-empfaenger (W3b-4c: die Leitung der Website als Personen)', () => {
+  it('kein Wert: null (dann bekommt bei Seiten eines Bereichs nur dessen Leitung die Mail)', () => {
+    expect(empfaengerAusWerten([])).toBeNull();
+  });
+
+  it('schreiben und wieder lesen – sortiert, ohne Doppelte, ein Wert', async () => {
+    const s = fakeSpeicher();
+    await empfaengerSetzen(s.ort, [12, 3, 12]);
+    expect(empfaengerAusWerten(s.werte)).toEqual([3, 12]);
+    expect(s.werte).toHaveLength(1);
+    expect(istEmpfaengerWert(s.werte[0])).toBe(true);
+    // Die anderen beiden Werte erkennen ihn nicht als ihren.
+    expect(istLeitungsWert(s.werte[0])).toBe(false);
+    expect(istMailWert(s.werte[0])).toBe(false);
+  });
+
+  it('ein leerer Wert ist eine Aussage („keine Leitung“), nicht „kein Wert“', async () => {
+    const s = fakeSpeicher();
+    await empfaengerSetzen(s.ort, []);
+    expect(empfaengerAusWerten(s.werte)).toEqual([]);
+  });
+
+  it('steht es schon genau so da, wird nichts geschrieben (nurWennAnders); sonst geändert, kein zweiter Wert', async () => {
+    const s = fakeSpeicher();
+    await empfaengerSetzen(s.ort, [1, 2]);
+    s.neuesLog();
+    await empfaengerSetzen(s.ort, [2, 1]);
+    expect(s.schreibzugriffe()).toEqual([]);
+    await empfaengerSetzen(s.ort, [2]);
+    expect(s.schreibzugriffe()).toEqual(['PUT 1']);
+    expect(empfaengerAusWerten(s.werte)).toEqual([2]);
+    expect(s.werte).toHaveLength(1);
+  });
+
+  it('nachlesen: ohne Wirkung gemeldet = Fehler (ein Erfolgssignal ist kein Beleg)', async () => {
+    const s = fakeSpeicher();
+    s.port.schreibe = () => Promise.resolve();
+    await expect(empfaengerSetzen(s.ort, [1])).rejects.toMatchObject({ status: 502 });
+    expect(empfaengerAusWerten(s.werte)).toBeNull();
+  });
+
+  it('Nachlesen scheitert (503): wirft', async () => {
+    const s = fakeSpeicher();
+    let lesen = 0;
+    s.steuerung.ausfall = (z) => (z.art === 'LESEN' && ++lesen === 2 ? fehlerMit(503) : undefined);
+    await expect(empfaengerSetzen(s.ort, [1])).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('beschädigt (falsche Typen, kein JSON): gilt wie fehlend, wird gemeldet und beim nächsten Schreiben überschrieben', async () => {
+    const s = fakeSpeicher();
+    s.lege(roh({ art: EMPFAENGER_ART, fassung: 1, personen: ['Helene'] }));
+    expect(empfaengerAusWerten(s.werte)).toBeNull();
+    expect(istEmpfaengerWert(s.werte[0])).toBe(false);
+    expect(websiteAusWerten(s.werte).probleme).toHaveLength(1);
+    await empfaengerSetzen(s.ort, [4]);
+    expect(s.werte).toHaveLength(1);
+    expect(empfaengerAusWerten(s.werte)).toEqual([4]);
+    expect(empfaengerAusWerten([wert(1, 'kein json')])).toBeNull();
+  });
+
+  it('mehrere Werte: es gilt der mit der kleinsten ID', () => {
+    const a = wert(5, roh({ art: EMPFAENGER_ART, fassung: 1, personen: [5] }));
+    const b = wert(2, roh({ art: EMPFAENGER_ART, fassung: 1, personen: [2] }));
+    expect(empfaengerAusWerten([a, b])).toEqual([2]);
+  });
+
+  it('eine unbekannte Fassung zählt nicht', () => {
+    expect(
+      empfaengerAusWerten([wert(1, roh({ art: EMPFAENGER_ART, fassung: 2, personen: [1] }))]),
+    ).toBeNull();
   });
 });

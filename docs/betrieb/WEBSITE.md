@@ -1,10 +1,11 @@
 # Website – ChurchTools-Erweiterung
 
-> **Stand: W3b-4b-2 (25.11.2026) – noch kein Release.** Gebaut: Grundgerüst (Einrichten, Seitenliste, Vorschau, Seiten anlegen und
+> **Stand: W3b-4c (10.12.2026) – noch kein Release.** Gebaut: Grundgerüst (Einrichten, Seitenliste, Vorschau, Seiten anlegen und
 > löschen – W3a), **Aussehen** und **Einstellungen** (W3a-3), **Wer darf was** und **Freigabe** für Redakteure und Leitung (W3b-1/-2),
 > **Mails im Freigabe-Weg** (W3b-3: Einreichen, Löschen anfragen, Zurückgeben, Freigeben), **Untergruppen einrichten** (W3b-4a: Kategorie
 > und Rechte je Untergruppe, „Wer darf was“, Hinweis beim Start – Abschnitt „Untergruppen – Stand W3b-4a“), **Bereiche** (W3b-4b: Bereich
-> je Seite, Untergruppen sehen nur ihre Seiten, Freigeben und Verschieben je Bereich – Abschnitt „Bereiche – Stand W3b-4b“) und
+> je Seite, Untergruppen sehen nur ihre Seiten, Freigeben und Verschieben je Bereich – Abschnitt „Bereiche – Stand W3b-4b“), **Mails je
+> Bereich** (W3b-4c: an die Leitung der Untergruppe und der Website, Text nennt den Bereich – Abschnitt „Mails im Freigabe-Weg“) und
 > der neue **Designer in der Vorschau** (W3c): Text direkt tippen, Bausteine und Abschnitte ziehen, Spaltenbreite und Abstand ziehen,
 > Rückgängig/Wiederholen für die Seite – Abschnitte „Wer darf was“, „Freigabe“ und „Bearbeiten in der Vorschau“ unten. Noch **nicht**
 > da: siehe „Was noch fehlt“. Das Bild der ganzen Website: Bauplan „Neue Website“
@@ -161,7 +162,7 @@ ist eine Entscheidung und kein Hinweis. Lesefehler → kein Hinweis.
 
 **`website-leitung` je Gruppe:** Der Wert der Website trägt **kein** `gruppe` (wie seit W3b-3 – abwärtskompatibel, die Mails der Website lesen
 ihn unverändert); der Wert einer Untergruppe trägt `"gruppe": <ID>`. Die Rollen sind `group_role`-IDs der jeweiligen Gruppe. Gelesen wird
-erst in W3b-4c (Mails je Bereich).
+der Wert einer Untergruppe für die Mails je Bereich (W3b-4c, Abschnitt „Mails im Freigabe-Weg“).
 
 **Seit W3b-4b** sieht und bearbeitet eine Untergruppe nur ihre Seiten – nächster Abschnitt.
 
@@ -252,9 +253,8 @@ dort; die Meldung nennt den Bereich, und die Leitung der Website sieht sie als �
 Leserecht fehlt einfach, jeder andere Fehler heißt „Online-Stand unbekannt“). Der Stand einer Seite kommt aus der Kategorie ihres Bereichs;
 liegt sie (auch) in einer anderen, gilt sie als „Geändert“ (`falsch`). Menü und Einstellungen kommen aus der Kategorie der Website.
 
-**Mails (bis W3b-4c):** unverändert an die Leitung der Website-Gruppe. Ein Redakteur, der nur in einer Untergruppe ist, sieht deren
-Mitglieder nicht (Messung W3b-4-0) – „niemand“, keine Mail, kein Hinweis. Die Leitung sieht die Seite trotzdem unter „Freigaben“ samt
-Zähler. W3b-4c bringt die Mail an die Leitung der Untergruppe **und** der Website (E-W29).
+**Mails je Bereich (W3b-4c, E-W29):** Einreichen und Löschen anfragen einer Seite einer Untergruppe gehen an die Leitung der Untergruppe
+**und** an die Leitung der Website; der Text nennt den Bereich. Einzelheiten im Abschnitt „Mails im Freigabe-Weg“.
 
 **Demo:** `?demo=jugend-redakteur` (nur Jugend-Seiten, einreichen), `?demo=jugend-leitung` (Jugend-Seiten freigeben; „Freizeit 2027“
 verschieben scheitert am Recht in der Website-Kategorie → Meldung), `?demo=bereiche` (Leitung der Website: Bereich-Feld, Verschieben gelingt; den Bereich einer online stehenden Seite wie „Impressum“ auf
@@ -339,12 +339,12 @@ des Speichers); der nächste Versuch nutzt oder räumt die liegengebliebenen Tei
 
 **Wer bekommt wann eine Mail?** (Bauplan E-W20, Alwins Entscheidung 23.11.2026)
 
-| Was geschieht                                 | Mail an                                                                                |
-| --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Redakteur **reicht eine Seite ein**           | die **Leitung** der Website-Gruppe                                                     |
-| Redakteur **fragt das Löschen an**            | die **Leitung**                                                                        |
-| Leitung **gibt mit Anmerkung zurück**         | die Person, die **eingereicht** hatte (steht im Status) – die Mail nennt die Anmerkung |
-| Leitung **gibt eine eingereichte Seite frei** | die Person, die **eingereicht** hatte („ist jetzt freigegeben“)                        |
+| Was geschieht                                 | Mail an                                                                                                               |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Redakteur **reicht eine Seite ein**           | die **Leitung** der Website-Gruppe – bei einer Seite einer Untergruppe deren Leitung **und** die der Website (W3b-4c) |
+| Redakteur **fragt das Löschen an**            | wie beim Einreichen                                                                                                   |
+| Leitung **gibt mit Anmerkung zurück**         | die Person, die **eingereicht** hatte (steht im Status) – die Mail nennt die Anmerkung                                |
+| Leitung **gibt eine eingereichte Seite frei** | die Person, die **eingereicht** hatte („ist jetzt freigegeben“)                                                       |
 
 - **Bei „Alles freigeben“ eine Mail je Person**, die alle ihre jetzt freigegebenen Seiten nennt – nicht eine je Seite.
 - **Nie an sich selbst:** Wer handelt, wird aus den Empfängern genommen (die Leitung, die selbst eingereicht hat und selbst freigibt,
@@ -368,8 +368,34 @@ der Rechte. Fehlt der Wert (bestehende Installationen), gilt dieselbe **Vorbeleg
 Vorbelegung ersetzt. Empfänger sind die aktiven Mitglieder der Website-Gruppe mit einer dieser Rollen (Mitglieder samt Rollen der
 eigenen Gruppe sind auch für Redakteure lesbar – gemessen W3b-0). Gelingt das Setzen der Rechte, aber nicht das Festhalten, sagt die
 Meldung das („Die Rechte sind gesetzt. …“); ein zweites „Rechte setzen“ holt es nach. **W3b-4 (Untergruppen):** Seit W3b-4a gibt es den Wert
-je Gruppe (der Wert der Website bleibt ohne `gruppe`); mit W3b-4c kommt die Leitung des Bereichs der Seite dazu – an der Stelle
-`leitungEmpfaenger`.
+je Gruppe (der Wert der Website bleibt ohne `gruppe`); seit W3b-4c kommt die Leitung des Bereichs der Seite dazu (nächster Absatz).
+
+**Mails je Bereich (W3b-4c, E-W29, Alwins Entscheidung 10.12.2026):** Gehört die Seite einer Untergruppe U (`bereich`), gehen Einreichen
+und Löschen anfragen an die **Leitung von U und die Leitung der Website**. Erst werden beide Listen vereinigt, dann je Person einmal, dann
+der Handelnde herausgenommen (`leitungVon` + `ohneMich` in `shared/website/mail.ts`; `leitungEmpfaenger` ist nur noch eine Hülle). Der Text
+nennt dann den Bereich – z. B. „Spike hat die Seite „Jugendabend“ im Bereich „Website – Jugend“ zur Prüfung eingereicht.“ –, der Betreff
+bleibt; Seiten ohne Bereich bekommen den Text wie bisher. Zurückgeben und Freigeben gehen weiter an den Einreichenden.
+
+- **Leitung von U:** live gelesen wie bei der Website – Rollen von U (`GET /groups/{U}/roles`), Wert `website-leitung` mit `gruppe` = U
+  (sonst Vorbelegung), Mitglieder von U.
+- **Leitung der Website:** ein Redakteur, der nur in U ist, sieht die Mitglieder der Website-Gruppe nicht (CT liefert `200 []`, Messung
+  W3b-4-0). Darum gibt es den **dritten eigenen Wert `website-empfaenger`** in „Entwürfe“: die **Personen-IDs** der Leitung der Website.
+  **Schreiber:** wer die Website leitet (oder Admin), **beim Öffnen der Erweiterung** (`empfaengerNachziehen` in
+  `website/src/mailVersand.ts`, aufgerufen aus `App.tsx`, einmal je Start, nebenher – der Start wartet nicht darauf, ein Fehler wird nie
+  sichtbar). Die Leitung wird dabei live bestimmt (wie oben, **einschließlich** der öffnenden Person) und nur geschrieben, wenn es abweicht.
+  **Nie nach einem Lesefehler** (Werte, Rollen, Mitglieder – vorübergehend ist nicht leer) und **nie bei leerer Mitgliederliste** (eine
+  sichtbare Website-Gruppe hat Mitglieder; leer heißt „unsichtbar“). Fehlt der Wert, bekommt nur die Leitung von U die Mail – kein Fehler.
+  Bei Seiten eines Bereichs kommt die Leitung der Website **immer** aus diesem Wert, auch wenn die handelnde Person sie live lesen könnte.
+- **Absender-Gruppe (`group_id`, `mailGruppe`):** `sendEMailToPersonIds` nahm Empfänger an, die der Absender nicht sieht – gemessen aber
+  nur mit `group_id` = einer Untergruppe, in der der Absender Mitglied ist (`l-w3b4-messung.cjs`). Darum sendet jede Mail im Freigabe-Weg
+  (Einreichen, Löschen anfragen, Zurückgeben, Freigeben, Alles freigeben) mit einer Gruppe, in der der Handelnde Mitglied ist: Wer alle
+  Seiten sieht → Website-Gruppe; sonst der Bereich der Seite (wenn er ihn sieht), sonst sein erster Bereich, sonst die Website-Gruppe. Bei
+  „Alles freigeben“ zählt je Person der Bereich ihrer ersten Seite.
+- **Offene Lücken (ungemessen):** (1) Ob ein Website-Redakteur, der **nicht** in U ist, Mitglieder und Rollen von U lesen darf. Liefert
+  ChurchTools dort `[]`, bekommt nur die Leitung der Website die Mail. Ein echter Lesefehler (Netz, 5xx, 401/403) lässt die Planung
+  scheitern → „nicht verschickt“ mit Grund; die Handlung selbst bleibt gültig. (2) Ob `sendEMailToPersonIds` mit `group_id` = Website
+  einen Empfänger annimmt, der nicht in der Website-Gruppe ist (die Leitung von U) – gemessen ist nur der umgekehrte Fall (Absender in U,
+  `group_id` = U). Beides prüft TF-WEBSITE-20, Schritt 4.
 
 **Der Schalter** „Mails im Freigabe-Weg“ steht im Fenster **Einstellungen** (nur Leitung und Admin, E-W22), als Haken, und **wirkt
 sofort**: eigener Wert `website-mail` in „Entwürfe“, **nicht** in der Einheit „Einstellungen“ (die geht erst über „Freigeben“ online).
@@ -443,10 +469,10 @@ dieselbe Seite gleichzeitig, gewinnt die spätere. Deshalb gilt je Seite: **eine
   zwei Personen, die zugleich das Menü ändern (an verschiedenen Seiten), könnten sich überschreiben – die Menü-Sperre kommt,
   wenn das in der Praxis vorkommt.
 
-**Zwei weitere eigene Werte (W3b-3):** `website-leitung` (welche Rollen die Leitung sind) und `website-mail` (der Schalter für die Mails) –
-je ein Wert in „Entwürfe“, je ein Schreiber, vorher frisch lesen, nachher nachlesen (`shared/website/mailWerte.ts`). Beschädigt gilt
-wie fehlend und wird – wie ein beschädigter Status – gemeldet, nie gelöscht. Das Lesen der Website überspringt beide (wie Status und
-Sperre); siehe „Mails im Freigabe-Weg“.
+**Drei weitere eigene Werte (W3b-3, W3b-4c):** `website-leitung` (welche Rollen die Leitung sind), `website-mail` (der Schalter für die
+Mails) und `website-empfaenger` (die Personen-IDs der Leitung der Website, W3b-4c) – je ein Wert in „Entwürfe“, je ein Schreiber, vorher
+frisch lesen, nachher nachlesen (`shared/website/mailWerte.ts`). Beschädigt gilt wie fehlend und wird – wie ein beschädigter Status –
+gemeldet, nie gelöscht. Das Lesen der Website überspringt alle drei (wie Status und Sperre); siehe „Mails im Freigabe-Weg“.
 
 **Der eine Anschluss:** Alles, was die Erweiterung vom Speicher von ChurchTools braucht, steht in
 `shared/website/speicher.ts` (und dort über `shared/ct/modulDaten.ts`). Ändert ChurchTools die Ablage (Dev-Plattform, Bauplan
@@ -738,7 +764,7 @@ mit Begründung bewusst keine).
 
 ## Was noch fehlt
 
-W3b-4c Mails je Bereich (bis dahin bekommt bei Seiten einer Untergruppe niemand eine Mail, siehe „Bereiche – Stand W3b-4b“) · W4 Bilder · W5 Bau-Dienst und Veröffentlichen · Release
+W4 Bilder · W5 Bau-Dienst und Veröffentlichen · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

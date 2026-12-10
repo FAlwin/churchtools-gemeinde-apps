@@ -301,7 +301,7 @@ describe('Etikett in der Liste', () => {
 });
 
 describe('Mails im Freigabe-Weg (W3b-3): Einreichen, Löschen anfragen, Veröffentlichen', () => {
-  const ORT_MAIL = { modul: 7, entwuerfe: 20, gruppe: GRUPPE };
+  const ORT_MAIL = { modul: 7, entwuerfe: 20, gruppe: GRUPPE, zugang: WEBSITE_REDAKTEUR };
 
   async function einreichen() {
     zeigen(WEBSITE_REDAKTEUR);
@@ -316,7 +316,7 @@ describe('Mails im Freigabe-Weg (W3b-3): Einreichen, Löschen anfragen, Veröffe
     expect(m.mailAnLeitung).toHaveBeenCalledTimes(1);
     expect(m.mailAnLeitung).toHaveBeenCalledWith(
       ORT_MAIL,
-      { art: 'eingereicht', seite: 'Unsere Gruppen' },
+      { art: 'eingereicht', seite: 'Unsere Gruppen', bereich: null },
       ICH,
     );
   });
@@ -386,7 +386,7 @@ describe('Mails im Freigabe-Weg (W3b-3): Einreichen, Löschen anfragen, Veröffe
     await waitFor(() => expect(m.mailAnLeitung).toHaveBeenCalledTimes(1));
     expect(m.mailAnLeitung).toHaveBeenCalledWith(
       ORT_MAIL,
-      { art: 'loeschenAngefragt', seite: 'Unsere Gruppen' },
+      { art: 'loeschenAngefragt', seite: 'Unsere Gruppen', bereich: null },
       ICH,
     );
     expect(d.setzeStatus.mock.invocationCallOrder[0]).toBeLessThan(
@@ -425,8 +425,8 @@ describe('Mails im Freigabe-Weg (W3b-3): Einreichen, Löschen anfragen, Veröffe
       await screen.findByText('Wer eingereicht hatte, ist per Mail benachrichtigt.'),
     ).toBeTruthy();
     expect(m.mailFreigaben).toHaveBeenCalledWith(
-      ORT_MAIL,
-      [{ titel: 'Unsere Gruppen', einreicher: 5 }],
+      { ...ORT_MAIL, zugang: WEBSITE_LEITUNG },
+      [{ titel: 'Unsere Gruppen', einreicher: 5, bereich: null }],
       ICH,
     );
     expect(d.gebeFrei.mock.invocationCallOrder[0]).toBeLessThan(

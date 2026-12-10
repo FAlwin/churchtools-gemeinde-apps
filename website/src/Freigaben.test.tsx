@@ -427,7 +427,7 @@ describe('Redakteur: nur lesen', () => {
 });
 
 describe('Mails im Freigabe-Weg (W3b-3): Zurückgeben und Freigeben', () => {
-  const ORT_MAIL = { modul: 7, entwuerfe: ENTWUERFE, gruppe: GRUPPE };
+  const ORT_MAIL = { modul: 7, entwuerfe: ENTWUERFE, gruppe: GRUPPE, zugang: WEBSITE_LEITUNG };
 
   async function zurueckgeben(anmerkung = 'Bitte die Uhrzeit prüfen.') {
     await zeigen(WEBSITE_LEITUNG);
@@ -446,7 +446,7 @@ describe('Mails im Freigabe-Weg (W3b-3): Zurückgeben und Freigeben', () => {
     ).toBeTruthy();
     expect(m.mailZurueck).toHaveBeenCalledWith(
       ORT_MAIL,
-      { seite: 'A', anmerkung: 'Bitte die Uhrzeit prüfen.', einreicher: 5 },
+      { seite: 'A', anmerkung: 'Bitte die Uhrzeit prüfen.', einreicher: 5, bereich: null },
       HELENE,
     );
     expect(d.setzeStatus.mock.invocationCallOrder[0]).toBeLessThan(
@@ -496,7 +496,11 @@ describe('Mails im Freigabe-Weg (W3b-3): Zurückgeben und Freigeben', () => {
         /„A“ ist online\. Wer eingereicht hatte, ist per Mail benachrichtigt\./,
       ),
     ).toBeTruthy();
-    expect(m.mailFreigaben).toHaveBeenCalledWith(ORT_MAIL, [{ titel: 'A', einreicher: 5 }], HELENE);
+    expect(m.mailFreigaben).toHaveBeenCalledWith(
+      ORT_MAIL,
+      [{ titel: 'A', einreicher: 5, bereich: null }],
+      HELENE,
+    );
     expect(d.gebeFrei.mock.invocationCallOrder[0]).toBeLessThan(
       m.mailFreigaben.mock.invocationCallOrder[0],
     );
@@ -547,8 +551,8 @@ describe('Mails im Freigabe-Weg (W3b-3): Zurückgeben und Freigeben', () => {
     expect(m.mailFreigaben).toHaveBeenCalledWith(
       ORT_MAIL,
       [
-        { titel: 'A', einreicher: 5 },
-        { titel: 'B', einreicher: 5 },
+        { titel: 'A', einreicher: 5, bereich: null },
+        { titel: 'B', einreicher: 5, bereich: null },
       ],
       HELENE,
     );
@@ -563,7 +567,11 @@ describe('Mails im Freigabe-Weg (W3b-3): Zurückgeben und Freigeben', () => {
     m.mailFreigaben.mockResolvedValue({ art: 'gesendet' });
     const dialog = await alleFreigeben();
     expect(await within(dialog).findByText(/Bei „B“ ist es abgebrochen/)).toBeTruthy();
-    expect(m.mailFreigaben).toHaveBeenCalledWith(ORT_MAIL, [{ titel: 'A', einreicher: 5 }], HELENE);
+    expect(m.mailFreigaben).toHaveBeenCalledWith(
+      ORT_MAIL,
+      [{ titel: 'A', einreicher: 5, bereich: null }],
+      HELENE,
+    );
     expect(within(dialog).getByText(/per Mail benachrichtigt/)).toBeTruthy();
   });
 

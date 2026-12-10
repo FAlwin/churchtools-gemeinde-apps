@@ -15,6 +15,7 @@ import { ladeFreigaben } from './daten';
 import type { Start } from './start';
 import * as S from './start';
 import { pruefeRechte } from './rechte';
+import { empfaengerNachziehen } from './mailVersand';
 
 vi.mock('./start', () => ({ ladeStart: vi.fn() }));
 // Der Reiter „Freigaben“ ist in `Freigaben.test.tsx` geprüft; hier geht es um den Zähler am Reiter und wer was sieht. Gelesen wird
@@ -40,6 +41,9 @@ vi.mock('./Seiten', () => ({
 }));
 // Die Prüfung der Rechte beim Start liest bei ChurchTools – hier steht ihr Ergebnis fest (`rechte.test.ts` prüft sie selbst).
 vi.mock('./rechte', () => ({ pruefeRechte: vi.fn() }));
+// Der Schreiber der Empfänger (W3b-4c) ist in `mailVersand.test.ts` geprüft – hier nur: wann der Rahmen ihn aufruft.
+vi.mock('./mailVersand', () => ({ empfaengerNachziehen: vi.fn() }));
+const nachziehen = vi.mocked(empfaengerNachziehen);
 const pruefung = vi.mocked(pruefeRechte);
 vi.mock('./Einrichtung', () => ({ Einrichtung: () => <p>EINRICHTUNG</p> }));
 // … ebenso das Aussehen (`Aussehen.test.tsx`).
@@ -121,6 +125,8 @@ beforeEach(async () => {
   });
   ladeStart.mockResolvedValue(start());
   pruefung.mockResolvedValue(null);
+  nachziehen.mockReset();
+  nachziehen.mockResolvedValue(undefined);
 });
 
 const rechteDerSeiten = () =>
@@ -428,5 +434,37 @@ describe('Bereiche (W3b-4b)', () => {
     fireEvent.click(screen.getByText('EINSTELLUNGEN-FENSTER'));
     fireEvent.click(await screen.findByRole('button', { name: 'Wer darf was' }));
     expect(screen.getByText('EINSTELLUNGEN-FENSTER').getAttribute('data-springen')).toBe('ja');
+  });
+});
+
+describe('Empfänger der Mails festhalten (W3b-4c)', () => {
+  it('einmal je Öffnen, mit Modul, „Entwürfe“, Website-Gruppe und dem Zugang – auch nach Reiterwechseln nicht erneut', async () => {
+    render(<App />);
+    await screen.findByText('SEITEN-INHALT');
+    fireEvent.click(screen.getByRole('button', { name: 'Freigaben' }));
+    await screen.findByText(/FREIGABEN-INHALT/);
+    fireEvent.click(screen.getByRole('button', { name: 'Seiten' }));
+    await screen.findByText('SEITEN-INHALT');
+    expect(nachziehen).toHaveBeenCalledTimes(1);
+    expect(nachziehen).toHaveBeenCalledWith(
+      { modul: 7, entwuerfe: einrichtung!.entwuerfe, gruppe: einrichtung!.gruppe },
+      WEBSITE_LEITUNG,
+    );
+  });
+
+  it('der Start wartet nicht darauf: hängt das Festhalten, steht der Editor trotzdem', async () => {
+    nachziehen.mockReturnValue(new Promise(() => {}));
+    render(<App />);
+    expect(await screen.findByText('SEITEN-INHALT')).toBeTruthy();
+  });
+
+  it('ohne Editor (nicht eingerichtet, kein Zugang): kein Aufruf', async () => {
+    ladeStart.mockResolvedValue(start({ zugang: null }));
+    render(<App />);
+    await screen.findByText(/Die Website bearbeiten dürfen/);
+    ladeStart.mockResolvedValue(start({ einrichtung: null, stand: 'fehlt' }));
+    render(<App />);
+    await screen.findByText(/Die Website ist noch nicht eingerichtet/);
+    expect(nachziehen).not.toHaveBeenCalled();
   });
 });

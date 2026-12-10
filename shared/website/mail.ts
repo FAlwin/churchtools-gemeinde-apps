@@ -5,8 +5,8 @@
  *
  * | Anlass                      | Empfänger                                  |
  * |-----------------------------|--------------------------------------------|
- * | Zur Prüfung einreichen      | die **Leitung** der Website-Gruppe         |
- * | Löschen anfragen            | die **Leitung**                            |
+ * | Zur Prüfung einreichen      | die **Leitung** der Website-Gruppe; bei einer Seite eines Bereichs (Untergruppe U) die Leitung von U **und** die der Website (W3b-4c, E-W29) |
+ * | Löschen anfragen            | wie beim Einreichen                        |
  * | Mit Anmerkung zurückgeben   | die Person, die **eingereicht** hatte      |
  * | Freigeben (eingereichte Seite) | die Person, die **eingereicht** hatte – bei „Alles freigeben“ **eine Mail je Person** mit allen ihren Seiten |
  *
@@ -15,11 +15,16 @@
  *
  * **Wer ist „Leitung“?** Der Wert `website-leitung` (`mailWerte.ts`, vom Admin beim Festlegen der Stufen geschrieben); fehlt er
  * (bestehende Installationen), gilt dieselbe Vorbelegung wie in „Wer darf was“ (`vorschlag` in `rechte.ts` – nicht nachgebaut).
- * Empfänger sind die aktiven Mitglieder der Website-Gruppe mit einer dieser Rollen. **W3b-4c (Untergruppen, E-W29):** Seit W3b-4b
- * gehört zur Seite ein Bereich, und die Leitung dieses Bereichs ist zusätzlich gemeint – an dieser Stelle (`leitungEmpfaenger`)
- * kommt sie in W3b-4c dazu. **Bis dahin** findet ein Redakteur, der nur in einer Untergruppe ist, die Leitung der Website nicht
- * (ihre Mitglieder sind für ihn unsichtbar, Messung W3b-4-0) – „niemand“, keine Mail, kein Hinweis; die Leitung sieht die Seite
- * trotzdem unter „Freigaben“ samt Zähler.
+ * Empfänger sind die aktiven Mitglieder der Gruppe mit einer dieser Rollen (`leitungVon`). **Bereiche (W3b-4c, E-W29):** Bei einer
+ * Seite einer Untergruppe U gehen die Mails an die Leitung von U (live gelesen, Rollen aus dem Wert `website-leitung` mit
+ * `gruppe` = U) **und** an die Leitung der Website. Letztere liest ein Redakteur, der nur in U ist, nicht live (die Mitglieder
+ * der Website sind für ihn unsichtbar, Messung W3b-4-0), sondern aus dem Wert `website-empfaenger` (`mailWerte.ts`), den die
+ * Leitung der Website beim Öffnen festhält. Erst wird vereinigt, dann je Person einmal, **dann** der Handelnde herausgenommen
+ * (`ohneMich`) – die Regel steht nur einmal.
+ *
+ * **Absender-Gruppe (`group_id`, `mailGruppe`):** ChurchTools nimmt Empfänger an, die der Absender nicht sieht – gemessen aber
+ * nur mit einer Gruppe, in der der Absender Mitglied ist. Darum wird mit einer solchen gesendet: Wer alle Seiten sieht, mit
+ * der Website-Gruppe; sonst mit dem Bereich der Seite (falls er ihn sieht), sonst dem ersten seiner Bereiche.
  *
  * **Mailtext „kurz mit Link“:** wer, welche Seite, beim Zurückgeben die Anmerkung, ein Link in die Erweiterung. Alles, was ein
  * Mensch getippt hat (Seitentitel, Namen, Anmerkung), geht durch `htmlText` (`html.ts`) – ein Titel wie `<script>` bleibt Text.
@@ -29,6 +34,7 @@ import { ctId } from '../ct/ctId';
 import type { GruppenRolle, RolleRoh } from '../ct/rollenRechte';
 import { htmlAttr, htmlText } from './html';
 import { vorschlag } from './rechte';
+import type { Zugang } from './zugang';
 
 /** Ein Empfänger – die Adresse ist freiwillig (Redakteure sehen die der Leitung evtl. nicht). */
 export interface MailPerson {
@@ -90,30 +96,68 @@ function alsEmpfaenger(p: MailPerson): MailPerson {
 }
 
 /**
- * **Die Leitung als Empfänger** (Einreichen, Löschen anfragen): die Mitglieder mit einer Leitungs-Rolle, je Person einmal,
- * **ohne den Handelnden** (`ichId`).
+ * **Wer ist die Leitung einer Gruppe?** Die Mitglieder mit einer Leitungs-Rolle (`rollenDerLeitung` = Rollen der Gruppenart,
+ * siehe `leitungsTypen`) – **mit** dem Handelnden; herausgenommen wird er erst in `ohneMich`, nach der Vereinigung.
+ */
+export function leitungVon(
+  mitglieder: readonly GruppenMitglied[],
+  rollenDerLeitung: readonly number[],
+): GruppenMitglied[] {
+  const leitung = new Set(rollenDerLeitung);
+  return mitglieder.filter((m) => m.rolleId !== null && leitung.has(m.rolleId));
+}
+
+/**
+ * **Die Empfänger aus einer oder mehreren Listen:** vereinigt (in dieser Reihenfolge – die erste Fundstelle einer Person gilt,
+ * dort steht ggf. die Adresse), je Person einmal, und **erst danach ohne den Handelnden** (`ichId`).
+ */
+export function ohneMich(listen: readonly (readonly MailPerson[])[], ichId: number): MailPerson[] {
+  return einzeln(listen.flat())
+    .filter((p) => p.personId !== ichId)
+    .map(alsEmpfaenger);
+}
+
+/**
+ * **Die Leitung als Empfänger** (Einreichen, Löschen anfragen; Seite der Website): die Mitglieder mit einer Leitungs-Rolle, je
+ * Person einmal, **ohne den Handelnden** (`ichId`). Dünne Hülle um `leitungVon` + `ohneMich`.
  */
 export function leitungEmpfaenger(
   mitglieder: readonly GruppenMitglied[],
   rollenDerLeitung: readonly number[],
   ichId: number,
 ): MailPerson[] {
-  const leitung = new Set(rollenDerLeitung);
-  return einzeln(
-    mitglieder.filter((m) => m.rolleId !== null && leitung.has(m.rolleId) && m.personId !== ichId),
-  ).map(alsEmpfaenger);
+  return ohneMich([leitungVon(mitglieder, rollenDerLeitung)], ichId);
+}
+
+/**
+ * **Mit welcher Gruppe wird gesendet?** (`group_id` von `sendEMailToPersonIds`, W3b-4c) – eine, in der der Handelnde Mitglied
+ * ist: Wer alle Seiten sieht, mit der Website-Gruppe; sonst der Bereich der Seite, wenn er ihn sieht; sonst sein erster
+ * Bereich; ohne Bereiche (oder ohne Zugang) die Website-Gruppe. Gilt für alle Mails im Freigabe-Weg.
+ */
+export function mailGruppe(
+  zugang: Zugang | null,
+  websiteGruppe: number,
+  bereich: number | null,
+): number {
+  if (!zugang || zugang.sieht === 'alle') return websiteGruppe;
+  if (bereich !== null && zugang.sieht.includes(bereich)) return bereich;
+  return zugang.sieht[0] ?? websiteGruppe;
 }
 
 /** Eine freigegebene Seite und wer sie eingereicht hatte (`null`: unbekannt). */
 export interface FreigegebeneSeite {
   titel: string;
   einreicher: number | null;
+  /** Der Bereich der Seite (W3b-4c) – `null`/fehlt: die Website. Bestimmt die Absender-Gruppe (`mailGruppe`). */
+  bereich?: number | null;
 }
 
 /** Eine Mail an eine Person mit allen ihren freigegebenen Seiten. */
 export interface FreigabeMail {
   personId: number;
   seiten: string[];
+  /** Der Bereich der ersten Seite dieser Person – für die Absender-Gruppe. */
+  bereich: number | null;
 }
 
 /**
@@ -122,12 +166,14 @@ export interface FreigabeMail {
  * Reihenfolge ist die der Seiten (wer zuerst vorkommt, steht zuerst).
  */
 export function freigabeMails(seiten: readonly FreigegebeneSeite[], ichId: number): FreigabeMail[] {
-  const je = new Map<number, string[]>();
+  const je = new Map<number, { seiten: string[]; bereich: number | null }>();
   for (const s of seiten) {
     if (s.einreicher === null || s.einreicher === ichId) continue;
-    je.set(s.einreicher, [...(je.get(s.einreicher) ?? []), s.titel]);
+    const da = je.get(s.einreicher);
+    if (da) da.seiten.push(s.titel);
+    else je.set(s.einreicher, { seiten: [s.titel], bereich: s.bereich ?? null });
   }
-  return [...je].map(([personId, titel]) => ({ personId, seiten: titel }));
+  return [...je].map(([personId, m]) => ({ personId, ...m }));
 }
 
 /** Der Einreichende, der bei „Zurückgeben“ die Mail bekommt – `null`, wenn er unbekannt oder der Handelnde selbst ist. */
@@ -137,10 +183,13 @@ export function zurueckEmpfaenger(einreicher: number | null, ichId: number): num
 
 // ── Die Texte ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Was geschehen ist – der Anlass für Betreff und Text. `wer` ist der Name des Handelnden. */
+/**
+ * Was geschehen ist – der Anlass für Betreff und Text. `wer` ist der Name des Handelnden; `bereich` (W3b-4c) der Name des
+ * Bereichs bei Seiten einer Untergruppe – fehlt er, steht der Text wie bisher da.
+ */
 export type MailAnlass =
-  | { art: 'eingereicht'; wer: string; seite: string }
-  | { art: 'loeschenAngefragt'; wer: string; seite: string }
+  | { art: 'eingereicht'; wer: string; seite: string; bereich?: string }
+  | { art: 'loeschenAngefragt'; wer: string; seite: string; bereich?: string }
   | { art: 'zurueck'; wer: string; seite: string; anmerkung: string }
   | { art: 'freigegeben'; wer: string; seiten: readonly string[] };
 
@@ -167,19 +216,24 @@ const anmerkungHtml = (a: string): string => htmlText(a.trim()).replace(/\r?\n/g
 export function mailText(anlass: MailAnlass, link: string): MailInhalt {
   const zumLink = (satz: string): string =>
     `<p>${satz}</p><p><a href="${htmlAttr(link)}">Website in ChurchTools öffnen</a></p>`;
+  /** „die Seite „X““ – bei Seiten eines Bereichs mit „im Bereich „B““ (W3b-4c). */
+  const dieSeite = (a: { seite: string; bereich?: string }): string =>
+    a.bereich !== undefined
+      ? `die Seite ${titel(a.seite)} im Bereich ${titel(a.bereich)}`
+      : `die Seite ${titel(a.seite)}`;
   switch (anlass.art) {
     case 'eingereicht':
       return {
         betreff: `Website: ${kopfTitel(anlass.seite)} wartet auf Freigabe`,
         html: zumLink(
-          `${wer(anlass.wer)} hat die Seite ${titel(anlass.seite)} zur Prüfung eingereicht. Du findest sie im Reiter „Freigaben“.`,
+          `${wer(anlass.wer)} hat ${dieSeite(anlass)} zur Prüfung eingereicht. Du findest sie im Reiter „Freigaben“.`,
         ),
       };
     case 'loeschenAngefragt':
       return {
         betreff: `Website: ${kopfTitel(anlass.seite)} – Löschen angefragt`,
         html: zumLink(
-          `${wer(anlass.wer)} bittet darum, die Seite ${titel(anlass.seite)} zu löschen. Entscheiden kannst du im Reiter „Freigaben“.`,
+          `${wer(anlass.wer)} bittet darum, ${dieSeite(anlass)} zu löschen. Entscheiden kannst du im Reiter „Freigaben“.`,
         ),
       };
     case 'zurueck':

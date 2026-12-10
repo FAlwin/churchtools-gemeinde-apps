@@ -708,8 +708,9 @@ wie bisher. Damit ein Jugend-Redakteur die Leitung der Website findet, hält die
    „…“ **im Bereich „Website – Jugend“** zur Prüfung eingereicht.“ Spike bekommt keine.
 3. **Löschen anfragen (Spike):** Bei einer anderen Jugend-Seite **Löschen anfragen** → dieselben beiden Empfänger, Text „… bittet darum, die
    Seite „…“ im Bereich „Website – Jugend“ zu löschen.“
-4. **Website-Leitung reicht eine Jugend-Seite ein:** Als Redakteur der Website (Mitglied in 344, keine Leitung) eine Jugend-Seite einreichen:
-   Der **Leiter von 347** bekommt die Mail, ebenso Alwin; der Handelnde nicht.
+4. **Redakteur der Website reicht eine Jugend-Seite ein (Messung):** Als Redakteur der Website (Mitglied in 344, keine Leitung, nicht in 347) eine Jugend-Seite einreichen: Alwin bekommt die Mail, der Handelnde nicht. Der **Leiter von 347** bekommt sie, **falls** ChurchTools
+   dem Redakteur die Mitglieder von 347 zeigt und die Mail mit der Gruppe 344 an ihn zulässt – sonst nur Alwin (oder „nicht verschickt“ mit
+   Grund, die Seite ist trotzdem eingereicht). **Notieren, welcher Fall eintrat** – das ist die noch fehlende Messung, kein Fehler.
 5. **Nie an sich selbst:** Alwin zusätzlich als Leiter in 347 eintragen, Spike reicht ein: Alwin bekommt **genau eine** Mail (nicht zwei).
    Danach Alwin wieder aus 347 nehmen.
 6. **Seite der Website:** Spike sieht keine; mit dem Redakteur der Website eine Seite ohne Bereich einreichen: Text **ohne** „im Bereich“,

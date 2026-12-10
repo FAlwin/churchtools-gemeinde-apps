@@ -3,7 +3,8 @@
 - **Mails je Bereich (W3b-4c):** Reicht jemand eine Seite einer Untergruppe ein oder fragt ihr Löschen an, bekommen die Leitung der
   Untergruppe **und** die Leitung der Website eine Mail – jede Person genau eine, nie die handelnde Person selbst. Der Text nennt den
   Bereich („… hat die Seite „Jugendabend“ im Bereich „Website – Jugend“ zur Prüfung eingereicht.“); Seiten der Website bekommen den Text
-  wie bisher. Vorher bekam bei Seiten einer Untergruppe niemand eine Mail.
+  wie bisher. Vorher bekam die Leitung der Untergruppe nie eine Mail, und wer nur in der Untergruppe war, erreichte auch die Leitung
+  der Website nicht.
 
 ### Intern (Website)
 

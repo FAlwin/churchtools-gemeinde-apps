@@ -391,9 +391,11 @@ bleibt; Seiten ohne Bereich bekommen den Text wie bisher. Zurückgeben und Freig
   (Einreichen, Löschen anfragen, Zurückgeben, Freigeben, Alles freigeben) mit einer Gruppe, in der der Handelnde Mitglied ist: Wer alle
   Seiten sieht → Website-Gruppe; sonst der Bereich der Seite (wenn er ihn sieht), sonst sein erster Bereich, sonst die Website-Gruppe. Bei
   „Alles freigeben“ zählt je Person der Bereich ihrer ersten Seite.
-- **Offene Lücke (ungemessen):** Ob ein Website-Redakteur, der **nicht** in U ist, Mitglieder und Rollen von U lesen darf. Liefert
+- **Offene Lücken (ungemessen):** (1) Ob ein Website-Redakteur, der **nicht** in U ist, Mitglieder und Rollen von U lesen darf. Liefert
   ChurchTools dort `[]`, bekommt nur die Leitung der Website die Mail. Ein echter Lesefehler (Netz, 5xx, 401/403) lässt die Planung
-  scheitern → „nicht verschickt“ mit Grund; die Handlung selbst bleibt gültig.
+  scheitern → „nicht verschickt“ mit Grund; die Handlung selbst bleibt gültig. (2) Ob `sendEMailToPersonIds` mit `group_id` = Website
+  einen Empfänger annimmt, der nicht in der Website-Gruppe ist (die Leitung von U) – gemessen ist nur der umgekehrte Fall (Absender in U,
+  `group_id` = U). Beides prüft TF-WEBSITE-20, Schritt 4.
 
 **Der Schalter** „Mails im Freigabe-Weg“ steht im Fenster **Einstellungen** (nur Leitung und Admin, E-W22), als Haken, und **wirkt
 sofort**: eigener Wert `website-mail` in „Entwürfe“, **nicht** in der Einheit „Einstellungen“ (die geht erst über „Freigeben“ online).

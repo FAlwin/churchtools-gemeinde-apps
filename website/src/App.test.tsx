@@ -464,7 +464,7 @@ describe('Empfänger der Mails festhalten (W3b-4c)', () => {
     await screen.findByText(/Die Website bearbeiten dürfen/);
     ladeStart.mockResolvedValue(start({ einrichtung: null, stand: 'fehlt' }));
     render(<App />);
-    await waitFor(() => expect(ladeStart).toHaveBeenCalledTimes(2));
+    await screen.findByText(/Die Website ist noch nicht eingerichtet/);
     expect(nachziehen).not.toHaveBeenCalled();
   });
 });

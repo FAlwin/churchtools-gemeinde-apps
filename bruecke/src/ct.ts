@@ -5,8 +5,10 @@
  * in `shared/` unverändert laufen.
  *
  * Regeln, alle aus dem Browser bzw. dem Server übernommen – nicht nachgebaut:
- * - **Anmelden** wie der Server (`sitzungAusSchluessel`): `GET /api/whoami` mit `Authorization: Login …`, das Cookie
- *   nach #381 (`sitzungsCookieAus`), die Person über `whoamiId`. Der Schlüssel steht nie in einer Adresse.
+ * - **Anmelden** über `GET /api/whoami?login_token=…` – der gemessene Weg (A17-0 §13 b/k): Die alte Schnittstelle nimmt
+ *   den Schlüssel im Kopf nicht, sie braucht die Sitzung (Cookie nach #381, `sitzungsCookieAus`) samt CSRF-Token; auch
+ *   die 24 Stunden sind an dieser Sitzung gemessen. Die Person kommt über `whoamiId`. Weil der Schlüssel in der Adresse
+ *   steht, trägt keine Meldung und kein Protokoll die Adresse (Test „Schlüssel in keiner Meldung“).
  * - **Die Sitzung lebt genau 24 Stunden**, Benutzen verlängert sie nicht (gemessen A17-0). Deshalb meldet sich die
  *   Brücke nach `ERNEUERN_MS` von selbst neu an – gerechnet mit der Uhr (`jetzt`), nicht mit einem Timer: Timer stehen
  *   im Ruhezustand still. Schlägt das Erneuern fehl, bleibt die alte Sitzung, solange sie noch lebt.
@@ -122,8 +124,8 @@ export function ctVerbindung(u: CtUmgebung) {
       );
     }
     letzterVersuch = jetzt();
-    const res = await rufen(`${u.basis}/api/whoami`, {
-      headers: { Authorization: `Login ${u.token}`, Accept: 'application/json' },
+    const res = await rufen(`${u.basis}/api/whoami?login_token=${encodeURIComponent(u.token)}`, {
+      headers: { Accept: 'application/json' },
     });
     if (res.status === 401 || res.status === 403) {
       throw new CtFehler(401, 'ChurchTools lehnt den Anmelde-Schlüssel ab – bitte prüfen.');
@@ -295,6 +297,8 @@ export function ctVerbindung(u: CtUmgebung) {
         },
         body: new URLSearchParams({ func, ...felder }).toString(),
       });
+      // Eine Weiterleitung (meist zur Anmeldeseite) kann eine tote Sitzung sein – `whoami` entscheidet.
+      if (res.status >= 300 && res.status < 400) return { pruefen: 'ja' };
       const text = await res.text();
       if (res.status === 401 || res.status === 403) {
         let body: unknown = null;

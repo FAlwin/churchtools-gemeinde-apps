@@ -44,9 +44,10 @@ function attrappe(o: { person?: number } = {}) {
     const sitzung = lebend.has(cookie);
     const eigen = antwort?.(a, sitzung);
     if (eigen) return eigen;
-    if (a.url === `${BASIS}/api/whoami` && kopf(init.headers, 'Authorization')) {
+    if (a.url.startsWith(`${BASIS}/api/whoami?login_token=`)) {
       if (anmeldung) return anmeldung();
-      if (kopf(init.headers, 'Authorization') !== `Login ${TOKEN}`) return json(401, {});
+      if (a.url !== `${BASIS}/api/whoami?login_token=${encodeURIComponent(TOKEN)}`)
+        return json(401, {});
       const c = `ChurchToolsV2_ct_test=s${++nr}`;
       lebend.add(c);
       return json(200, { data: { id: o.person ?? 421 } }, [
@@ -81,7 +82,7 @@ function attrappe(o: { person?: number } = {}) {
     setzeAnmeldung(f: typeof anmeldung) {
       anmeldung = f;
     },
-    anmeldungen: () => aufrufe.filter((a) => kopf(a.init.headers, 'Authorization')).length,
+    anmeldungen: () => aufrufe.filter((a) => a.url.includes('login_token=')).length,
     json,
   };
 }
@@ -107,16 +108,38 @@ async function fehlerVon(p: Promise<unknown>): Promise<CtFehler> {
 }
 
 describe('Anmelden', () => {
-  it('meldet sich mit dem Schlüssel im Kopf an – nie in der Adresse – und nutzt danach das Cookie', async () => {
+  it('meldet sich einmal mit dem Schlüssel an und nutzt danach nur das Cookie', async () => {
     const t = attrappe();
     const ct = verbindung(t);
     expect(await ct.daten('/events')).toEqual({ ok: true });
     expect(t.anmeldungen()).toBe(1);
-    expect(t.aufrufe.every((a) => !a.url.includes(TOKEN))).toBe(true);
+    expect(t.aufrufe.slice(1).every((a) => !a.url.includes(TOKEN))).toBe(true);
     expect((t.aufrufe[1].init.headers as Record<string, string>).Cookie).toBe(
       'ChurchToolsV2_ct_test=s1',
     );
     expect(ct.person()).toBe(421);
+  });
+
+  it('der Schlüssel steht in keiner Meldung und keinem Protokoll – auch wenn das Netz mit der Adresse scheitert', async () => {
+    const log: string[] = [];
+    const meldungen: string[] = [];
+    for (const fehler of [
+      new TypeError(`fetch failed: ${BASIS}/api/whoami?login_token=${TOKEN}`),
+      null,
+    ]) {
+      const holen = (async (url: string | URL) => {
+        if (fehler) throw fehler;
+        return new Response('kaputt', { status: 500, statusText: String(url) });
+      }) as typeof fetch;
+      const ct = ctVerbindung({
+        basis: BASIS,
+        token: TOKEN,
+        fetch: holen,
+        log: (x) => log.push(x),
+      });
+      meldungen.push((await fehlerVon(ct.daten('/events'))).message);
+    }
+    expect([...meldungen, ...log].some((x) => x.includes(TOKEN))).toBe(false);
   });
 
   it('ein abgelehnter Schlüssel ist 401', async () => {
@@ -298,6 +321,24 @@ describe('alte Schnittstelle', () => {
         html = false;
         t.alleTot();
         return new Response('<html>Anmelden</html>', { status: 200 });
+      }
+      return null;
+    });
+    expect(await ct.alt('loadAgendaLivePosition', {})).toEqual(LIVE);
+    expect(t.anmeldungen()).toBe(2);
+  });
+
+  it('eine Weiterleitung (Anmeldeseite) → whoami entscheidet → neu anmelden', async () => {
+    const t = attrappe();
+    const ct = verbindung(t);
+    await ct.anmelden();
+    t.vor(ANMELDE_ABSTAND_MS);
+    let weiter = true;
+    t.setzeAntwort((a) => {
+      if (a.url.includes('index.php') && weiter) {
+        weiter = false;
+        t.alleTot();
+        return new Response(null, { status: 302, headers: { location: '/?q=login' } });
       }
       return null;
     });

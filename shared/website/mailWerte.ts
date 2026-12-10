@@ -1,6 +1,6 @@
 /**
- * **Zwei kleine Werte für die Mails im Freigabe-Weg** (Bauplan Website W3b-3, E-W20, Alwins Entscheidung 23.11.2026). Beide
- * liegen – wie Status (`status.ts`) und Sperre (`sperre.ts`) – als **eigener Wert** in „Entwürfe“, nicht in einer Einheit:
+ * **Drei kleine Werte für die Mails im Freigabe-Weg** (Bauplan Website W3b-3, E-W20, Alwins Entscheidung 23.11.2026; der dritte
+ * seit W3b-4c). Alle liegen – wie Status (`status.ts`) und Sperre (`sperre.ts`) – als **eigener Wert** in „Entwürfe“, nicht in einer Einheit:
  *
  * - **`website-leitung`** – welche Rollen der Website-Gruppe die **Leitung** sind (`rollen` = Rollen-IDs). Die Stufe je Rolle
  *   steht sonst nur in den ChurchTools-Rechten, die nur ein Admin lesen kann; ein Redakteur, der einreicht, muss aber wissen,
@@ -12,6 +12,12 @@
  * - **`website-mail`** – der Schalter „Mails im Freigabe-Weg“. **Kein Wert = an.** In „Entwürfe“ und nicht in der Einheit
  *   „Einstellungen“, weil die erst über „Freigeben“ online geht – der Schalter soll **sofort** wirken. Einziger Schreiber: die
  *   Leitung im Fenster „Einstellungen“.
+ * - **`website-empfaenger`** (W3b-4c, E-W29) – die **Personen-IDs der Leitung der Website** (`personen`). Ein Redakteur, der
+ *   nur in einer Untergruppe ist, sieht die Mitglieder der Gruppe „Website“ nicht (CT liefert `200 []`, Messung W3b-4-0) – beim
+ *   Einreichen einer Seite seines Bereichs liest er die Leitung der Website darum hier. **Einziger Schreiber: wer die Website
+ *   leitet (oder Admin), beim Öffnen der Erweiterung** (`empfaengerNachziehen` in `website/src/mailVersand.ts`) – nur, wenn es
+ *   abweicht, und nie nach einem Lesefehler oder einer leeren Mitgliederliste. Fehlt der Wert, bekommt bei Seiten eines
+ *   Bereichs nur dessen Leitung die Mail. Bleibt nur in „Entwürfe“ – das Freigeben kopiert nur Kopf und Teile einer Einheit.
  *
  * Wie überall: **vorher frisch lesen, nachher nachlesen** – ein `201` ist kein Beleg (Lehre vom 11.08.2026). Ein beschädigter
  * Wert gilt wie ein fehlender (die Vorgabe greift), wird aber beim Lesen der Website als Problem gemeldet und nie gelöscht;
@@ -24,6 +30,7 @@ import type { SpeicherOrt } from './speicher';
 
 export const LEITUNG_ART = 'website-leitung';
 export const MAIL_ART = 'website-mail';
+export const EMPFAENGER_ART = 'website-empfaenger';
 
 export const leitungSchema = z.object({
   art: z.literal(LEITUNG_ART),
@@ -41,6 +48,14 @@ export const mailSchema = z.object({
 });
 export type WebsiteMail = z.infer<typeof mailSchema>;
 
+export const empfaengerSchema = z.object({
+  art: z.literal(EMPFAENGER_ART),
+  fassung: z.literal(1),
+  /** Die Personen-IDs der Leitung der Website – sortiert, je Person einmal. */
+  personen: z.array(z.number().int().positive()).max(200),
+});
+export type WebsiteEmpfaenger = z.infer<typeof empfaengerSchema>;
+
 const VERWEIGERT = 'Du darfst die Website nicht bearbeiten.';
 
 /** Der gültige Inhalt – `null`, wenn der Wert keiner von dieser Art ist (oder beschädigt). */
@@ -57,6 +72,10 @@ export const istLeitungsWert = (w: Wert): boolean =>
 
 /** Ist das ein gültiger Schalter-Wert? Das Lesen der Website überspringt ihn. */
 export const istMailWert = (w: Wert): boolean => gueltig(w, MAIL_ART, mailSchema) !== null;
+
+/** Ist das ein gültiger Empfänger-Wert (W3b-4c)? Das Lesen der Website überspringt ihn. */
+export const istEmpfaengerWert = (w: Wert): boolean =>
+  gueltig(w, EMPFAENGER_ART, empfaengerSchema) !== null;
 
 /**
  * Der Wert dieser Art mit der kleinsten Wert-ID – auch wenn er beschädigt ist (dann gilt „fehlt“, aber er wird überschrieben).
@@ -95,6 +114,15 @@ export function leitungAusWerten(
 export function mailAnAusWerten(werte: readonly Wert[]): boolean {
   const w = ersterDerArt(werte, MAIL_ART);
   return w ? (gueltig(w, MAIL_ART, mailSchema)?.an ?? true) : true;
+}
+
+/**
+ * **Die Leitung der Website als Personen** (W3b-4c) – `null`, wenn es keinen (gültigen) Wert gibt. Ein leerer Wert (`[]`) ist
+ * eine echte Aussage (die Gruppe hat keine Leitung).
+ */
+export function empfaengerAusWerten(werte: readonly Wert[]): number[] | null {
+  const w = ersterDerArt(werte, EMPFAENGER_ART);
+  return w ? (gueltig(w, EMPFAENGER_ART, empfaengerSchema)?.personen ?? null) : null;
 }
 
 /**
@@ -164,5 +192,28 @@ export async function mailSchalterSetzen(o: SpeicherOrt, an: boolean): Promise<v
     text,
     (w) => ersterDerArt(w, MAIL_ART) !== null && mailAnAusWerten(w) === an,
     'ChurchTools hat den Schalter für die Mails nicht übernommen.',
+  );
+}
+
+/**
+ * **Die Leitung der Website als Personen festhalten** (W3b-4c; nur wer die Website leitet, beim Öffnen). Sortiert, je Person
+ * einmal; steht es schon so da, wird nichts geschrieben.
+ */
+export async function empfaengerSetzen(o: SpeicherOrt, personen: readonly number[]): Promise<void> {
+  const soll = [...new Set(personen)].sort((a, b) => a - b);
+  const text = JSON.stringify(
+    empfaengerSchema.parse({
+      art: EMPFAENGER_ART,
+      fassung: 1,
+      personen: soll,
+    }) satisfies WebsiteEmpfaenger,
+  );
+  await schreiben(
+    o,
+    EMPFAENGER_ART,
+    text,
+    (w) => JSON.stringify(empfaengerAusWerten(w)) === JSON.stringify(soll),
+    'ChurchTools hat nicht übernommen, wer die Leitung der Website ist.',
+    true,
   );
 }

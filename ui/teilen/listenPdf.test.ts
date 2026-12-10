@@ -59,6 +59,28 @@ describe('Listen-PDF', () => {
     expect(roh.split('(120 Personen · 40 Kinder unter 12)').length - 1).toBe(1);
   });
 
+  it('Zählung unter der Tabelle (Paket D): Überschrift und Antworten mit Anzahl, auch auf einer langen Liste', async () => {
+    const doc = await listenPdf({
+      titel: 'T',
+      liste: 'Teilnehmer',
+      stand: 'Stand',
+      kopf: ['Name', 'Größe'],
+      zeilen: Array.from({ length: 70 }, (_, i) => ({ zellen: [`Person ${i}`, 'M'] })),
+      summe: '70 mit Platz',
+      zaehlung: [{ titel: 'T-Shirt-Größe', zahlen: ['M: 40', 'L: 20', 'S: 10'] }],
+    });
+    const roh = doc.output();
+    expect(roh).toContain('(T-Shirt-Größe)');
+    expect(roh).toContain('(M: 40 · L: 20 · S: 10)');
+    // Nur einmal gedruckt, nicht auf jeder Seite.
+    expect(roh.split('(T-Shirt-Größe)').length - 1).toBe(1);
+  });
+
+  it('ohne Zählung steht nichts darunter', async () => {
+    const { roh } = await text(3);
+    expect(roh).not.toContain('T-Shirt');
+  });
+
   it('viele Spalten → quer', async () => {
     const { doc } = await text(3, 7);
     expect(doc.internal.pageSize.getWidth()).toBeGreaterThan(doc.internal.pageSize.getHeight());

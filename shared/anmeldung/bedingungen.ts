@@ -115,6 +115,56 @@ export function kurzname(x: Feld, max = 45): string {
 }
 
 /**
+ * **Die Überschrift einer Frage** (Paket D, Fund 23) – überall, wo eine Frage als Spalte, Auswahl oder Kopf steht
+ * (Tabelle, Spalten-Fenster, Druckliste): der eigene Kurzname, sonst die ganze Frage (die Oberfläche kürzt lange per
+ * CSS, mit `title`). Der Feldname in ChurchTools bleibt, wie er ist. Die EINE Stelle dafür.
+ */
+export const ueberschrift = (x: Feld): string => kurzname(x, Infinity);
+
+const PRAEPOSITION = '(?:in|für|mit|auf|von|an|bei|zu|aus|nach|um|über|durch|gegen|ohne)';
+/** „Welche/r/m/n …“ – danach folgt das Hauptwort. */
+const WELCH = new RegExp(`^(?:${PRAEPOSITION}\\s+)?(?:welch\\p{L}*|wie\\s+viele)\\s+(.+)$`, 'iu');
+/** „Bist du …?“, „Hast du …?“ – danach folgt, worum es geht („getauft“). */
+const VERB_DU =
+  /^(?:bist|hast|warst|hattest|kannst|darfst|willst|möchtest|brauchst|nimmst)\s+(?:du|ihr)\s+(.+)$/iu;
+const ARTIKEL = /^(?:ein|eine|einen|einem|einer|der|die|das|den|dem)\s+/iu;
+const WORT = /^[\p{L}\d][\p{L}\d-]*/u;
+
+const gross = (t: string) => t.charAt(0).toLocaleUpperCase('de') + t.slice(1);
+
+/**
+ * **Ein Vorschlag für den Kurznamen** (Paket D, Fund 23) – aus festen Regeln, ohne KI: Fragewort samt Präposition und
+ * Verb fallen weg, das Hauptwort bleibt; ein Klammerzusatz am Ende bleibt stehen. „In welcher Gemeinde bist du
+ * Mitglied?“ → „Gemeinde“, „Bist du getauft?“ → „Getauft“. `null`, wenn die Regeln nichts Sinnvolles finden (kurzer
+ * Name wie „Mobilfunknummer“, langer Aussagesatz) oder der Vorschlag zu lang für ein Kurzname-Feld wäre.
+ */
+export function kurznameVorschlag(frage: string): string | null {
+  const t = frage.trim();
+  const klammer = /^(.*?)\s*(\([^()]*\))\s*$/u.exec(t);
+  const kern = (klammer ? klammer[1] : t).replace(/[?.!:\s]+$/u, '');
+  const welch = WELCH.exec(kern)?.[1];
+  const verb = VERB_DU.exec(kern)?.[1];
+  if (welch === undefined && verb === undefined) return null;
+  let name: string | undefined;
+  if (welch !== undefined) {
+    // Nach „welche“ das erste Hauptwort (groß geschrieben) unter den ersten beiden Wörtern – „welche weiteren Allergien“.
+    const hauptwort = welch
+      .replace(ARTIKEL, '')
+      .split(/\s+/u)
+      .slice(0, 2)
+      .find((w) => /^\p{Lu}/u.test(w));
+    name = hauptwort && WORT.exec(hauptwort)?.[0];
+  } else {
+    // „Bist du getauft?“ – ein bis zwei Wörter; mehr ist ein Satz, kein Name.
+    const worte = verb!.replace(ARTIKEL, '').split(/\s+/u);
+    name = worte.length <= 2 ? worte.join(' ') : undefined;
+  }
+  if (!name) return null;
+  const voll = gross(klammer ? `${name} ${klammer[2]}` : name);
+  return voll.length > KURZ_MAX ? null : voll;
+}
+
+/**
  * **Wie ein Feld in Sätzen heißt** – „Kurzname“, ein Schritt als Schritt „Name“ (F2c: Sonst stünde in Regel-Liste und
  * Meldungen „Team“, und niemand wüsste, dass eine ganze Seite gemeint ist). Die EINE Stelle für Meldungen und Listen.
  */

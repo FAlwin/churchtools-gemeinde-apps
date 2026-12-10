@@ -184,3 +184,56 @@ describe('Leitung der Untergruppe', () => {
     ).toBeTruthy();
   });
 });
+
+describe('Mails je Bereich (W3b-4c)', () => {
+  const ORT = { modul: 7, entwuerfe: ENTWUERFE, gruppe: 344, zugang: JUGEND_LEITUNG };
+  const HELENE = { person: 1, name: 'Helene', fenster: 'f1' };
+
+  it('Freigeben einer Jugend-Seite: die Mail trägt Bereich und Zugang (Absender-Gruppe Jugend)', async () => {
+    await zeigen(JUGEND_LEITUNG);
+    fireEvent.click(within(liste()).getByText('Jugendabend'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));
+    await waitFor(() => expect(m.mailFreigaben).toHaveBeenCalledTimes(1));
+    expect(m.mailFreigaben).toHaveBeenCalledWith(
+      ORT,
+      [{ titel: 'Jugendabend', einreicher: RITA.person, bereich: JUGEND }],
+      HELENE,
+    );
+  });
+
+  it('Zurückgeben einer Jugend-Seite: der Bereich reist mit', async () => {
+    m.mailZurueck.mockResolvedValue({ art: 'aus' });
+    d.setzeStatus.mockResolvedValue({ zustand: 'zurueck', von: 1, name: 'Helene', zeit: 'x' });
+    await zeigen(JUGEND_LEITUNG);
+    fireEvent.click(within(liste()).getByText('Jugendabend'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mit Anmerkung zurück' }));
+    const fenster = await screen.findByRole('dialog');
+    fireEvent.change(within(fenster).getByRole('textbox'), { target: { value: 'Foto' } });
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Zurückgeben' }));
+    await waitFor(() => expect(m.mailZurueck).toHaveBeenCalledTimes(1));
+    expect(m.mailZurueck).toHaveBeenCalledWith(
+      ORT,
+      { seite: 'Jugendabend', anmerkung: 'Foto', einreicher: RITA.person, bereich: JUGEND },
+      HELENE,
+    );
+  });
+
+  it('Alles freigeben: je Seite der Bereich (für die Absender-Gruppe je Person)', async () => {
+    d.gebeAllesFrei.mockResolvedValue({
+      geschafft: [{ einheit: 'seite', id: 'j' }],
+      fehler: null,
+      offen: 0,
+    });
+    await zeigen(JUGEND_LEITUNG);
+    fireEvent.click(screen.getByRole('button', { name: 'Alles freigeben' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Alles freigeben',
+      }),
+    );
+    await waitFor(() => expect(m.mailFreigaben).toHaveBeenCalledTimes(1));
+    expect(m.mailFreigaben.mock.calls[0][1]).toEqual([
+      { titel: 'Jugendabend', einreicher: RITA.person, bereich: JUGEND },
+    ]);
+  });
+});

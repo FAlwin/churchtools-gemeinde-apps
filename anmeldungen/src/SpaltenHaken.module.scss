@@ -1,0 +1,71 @@
+// Hakenliste für Spalten (Paket D, Entwurf d-ansichten-druckliste-v1) – Tokens aus ui/design, keine eigenen Farben.
+// Die Zeilen stammen aus dem Spalten-Fenster (U2-3, Entwurf u2-tabelle-v1).
+
+.haken {
+  min-width: 0;
+}
+
+// „Alle“ / „Keine“ über den Gruppen (Alwins Test 10.12.2026).
+.alleKeine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 2px;
+}
+
+.ueberschrift {
+  flex: 1;
+  color: var(--text2);
+  font-size: 13px;
+}
+
+// Kurze Listen (Ansicht, Druckliste): zwei Spalten, am schmalen Handy eine.
+.zweiSpalten {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+
+  @media (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.zeile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.wahl {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--knopf-hoehe);
+  font-size: 14px;
+  cursor: pointer;
+
+  input {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--blue);
+  }
+
+  // Lange Fragen: höchstens zwei Zeilen, ganz im `title` (Hover).
+  span {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}

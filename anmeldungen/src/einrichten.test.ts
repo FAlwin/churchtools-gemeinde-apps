@@ -28,6 +28,9 @@ import {
   logoHochladen,
   logoListe,
   anlegenMoeglich,
+  darfAblaeufeEinrichten,
+  darfVeranstaltungEinrichten,
+  leitungsRollen,
   freigeben,
   kalenderListe,
   kopiereVeranstaltung,
@@ -56,6 +59,7 @@ import {
   feldTypAendern,
   regelSpeichern,
 } from './formularFelder';
+import { gemerktVergessen } from './gemerkt';
 import type { Feld } from '@shared/anmeldung/formular';
 import { terminAusCt } from '@shared/anmeldung/termin';
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
@@ -627,6 +631,37 @@ describe('Einrichten', () => {
 describe('Rechte und Kalender', () => {
   it('anlegen nur unter Teams mit „Anmeldung“ in +create group', async () => {
     expect(await anlegenMoeglich([9, 7])).toEqual({ artId: 5, teamIds: [7] });
+  });
+  it('Rechte, Rollen und Gruppenarten nur einmal je Seitenaufruf (Fund 22)', async () => {
+    const zahl = (pfad: string) => aufrufe.filter((a) => a === `GET ${pfad}`).length;
+    await Promise.all([
+      anlegenMoeglich([9, 7]),
+      darfAblaeufeEinrichten(9),
+      darfVeranstaltungEinrichten(7),
+      leitungsRollen(),
+      leitungsRollen(),
+    ]);
+    expect([zahl('/permissions/global'), zahl('/group/grouptypes'), zahl('/group/roles')]).toEqual([
+      1, 1, 1,
+    ]);
+    // Neu laden (`App` → `laden`) fragt frisch.
+    gemerktVergessen();
+    await anlegenMoeglich([7]);
+    expect([zahl('/permissions/global'), zahl('/group/grouptypes')]).toEqual([2, 2]);
+  });
+  it('fragt die Teams gleichzeitig ab (höchstens drei) und behält ihre Reihenfolge (Fund 22)', async () => {
+    const vorher = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    let laufend = 0;
+    let hoechstens = 0;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (!String(input).includes('/permissions/internal/groups/')) return vorher(input, init);
+      hoechstens = Math.max(hoechstens, ++laufend);
+      await new Promise((r) => setTimeout(r, 5));
+      laufend--;
+      return vorher(input, init);
+    });
+    expect(await anlegenMoeglich([1, 2, 7, 4, 5])).toEqual({ artId: 5, teamIds: [7] });
+    expect(hoechstens).toBe(3);
   });
   it('Kalender: alle sichtbar, schreiben nur mit edit category; nach Namen sortiert', async () => {
     expect(await kalenderListe()).toEqual([

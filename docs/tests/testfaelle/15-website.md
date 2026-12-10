@@ -591,7 +591,7 @@ Freigabe-Weg**; ist er aus, geht keine Mail und es erscheint kein Hinweis. Eine 
 
 - **Priorität:** hoch
 - **Betrifft:** `ui/ct/mailSenden.ts`, `shared/website/mail.ts`, `shared/website/mailWerte.ts`, `shared/website/speicher.ts`, `website/src/mailVersand.ts`, `website/src/MailSchalter.tsx`, `website/src/EinstellungenFenster.tsx`, `website/src/Seiten.tsx`, `website/src/Freigaben.tsx`, `website/src/rechte.ts`, `website/src/WerDarfWas.tsx`, `website/src/freigabeAnzeige.ts`, `anmeldungen/src/rundmail.ts`
-- **Automatisiert:** teilweise – `shared/website/mail.test.ts` (Empfänger je Anlass, Vorbelegung statt Wert, nie an sich selbst, Bündeln, Texte, HTML-Schutz, Link), `shared/website/mailWerte.test.ts` (beide Werte lesen/schreiben/nachlesen, beschädigt = fehlend, beim Lesen der Website übersprungen), `ui/ct/mailSenden.test.ts` (Zweige des Versands; die früheren Tests des Anmelde-Tools), `website/src/mailVersand.test.ts` (Schalter, Leitung, Mitglieder, die fünf Ausgänge), `website/src/Seiten.freigabe.test.tsx` und `website/src/Freigaben.test.tsx` (richtige Empfänger, erst nach dem Nachlesen, keine Mail bei gescheiterter Handlung, drei Hinweise), `website/src/EinstellungenFenster.mail.test.tsx` (Haken wirkt sofort, getrennte Fehler), `website/src/rechte.test.ts` (Admin setzt Stufen → Wert geschrieben); dass die Mail wirklich ankommt, der Link stimmt und wie sie in einem Mailprogramm aussieht, nur von Hand in der Test-Instanz
+- **Automatisiert:** teilweise – `shared/website/mail.test.ts` (Empfänger je Anlass, Vorbelegung statt Wert, nie an sich selbst, Bündeln, Texte, HTML-Schutz, Link), `shared/website/mailWerte.test.ts` (alle drei Werte lesen/schreiben/nachlesen, beschädigt = fehlend, beim Lesen der Website übersprungen), `ui/ct/mailSenden.test.ts` (Zweige des Versands; die früheren Tests des Anmelde-Tools), `website/src/mailVersand.test.ts` (Schalter, Leitung, Mitglieder, die fünf Ausgänge), `website/src/Seiten.freigabe.test.tsx` und `website/src/Freigaben.test.tsx` (richtige Empfänger, erst nach dem Nachlesen, keine Mail bei gescheiterter Handlung, drei Hinweise), `website/src/EinstellungenFenster.mail.test.tsx` (Haken wirkt sofort, getrennte Fehler), `website/src/rechte.test.ts` (Admin setzt Stufen → Wert geschrieben); dass die Mail wirklich ankommt, der Link stimmt und wie sie in einem Mailprogramm aussieht, nur von Hand in der Test-Instanz
 - **Historie:** neu mit W3b-3 (23.11.2026)
 
 </details>
@@ -666,8 +666,8 @@ Entwurf gehen nicht online; was dabei nicht gelingt, steht in der Meldung.
    leer, kein Hinweis „Startseite anlegen“); kein Reiter Aussehen, kein Einstellungen. Die Vorschau zeigt Kopf und Menü der Website.
    **Neue Seite** mit dem Titel einer Website-Seite, die Spike nicht sieht (z. B. „Impressum“): Die Adresse wird `/impressum-2/`. Anlegen: Die
    Seite gehört zu Jugend (Alwin sieht sie in „Seite einstellen“ mit Bereich „Website – Jugend“). Sie **Zur Prüfung einreichen**.
-4. **Als Alwin:** Unter **Freigaben** steht Spikes Seite als „Eingereicht“ mit „· Bereich „Website – Jugend““. (Mail: bis W3b-4c keine – Spike
-   sieht die Leitung der Website nicht.) Noch **nicht** freigeben.
+4. **Als Alwin:** Unter **Freigaben** steht Spikes Seite als „Eingereicht“ mit „· Bereich „Website – Jugend““. (Die Mail dazu prüft
+   TF-WEBSITE-20.) Noch **nicht** freigeben.
 5. **Als Spike, Leiter in 347** (Rolle per Werkzeug, Erweiterung neu laden): Reiter **Freigaben** mit Zähler 1; die Liste zeigt nur Seiten von
    Jugend, **kein** Menü, **keine** Einstellungen. Spikes Seite **Freigeben** → online in 117. **„Freizeit 2027“ Veröffentlichen**: „„Freizeit 2027“
    ist online.“ – **ohne** Zusatz „steht zusätzlich noch online“: Sie steht nur in 117, jetzt mit der Änderung aus Schritt 2 (kein Doppel mehr wie
@@ -687,5 +687,45 @@ Entwurf gehen nicht online; was dabei nicht gelingt, steht in der Meldung.
 - **Betrifft:** `shared/website/modell.ts`, `shared/website/zugang.ts`, `shared/website/freigabe.ts`, `shared/website/einrichten.ts`, `website/src/start.ts`, `website/src/App.tsx`, `website/src/Seiten.tsx`, `website/src/Seitenarbeit.tsx`, `website/src/Freigaben.tsx`, `website/src/SeiteEinstellen.tsx`, `website/src/NeueSeite.tsx`, `website/src/daten.ts`, `website/src/freigabeAnzeige.ts`, `website/src/WerDarfWas.tsx`, `website/src/RollenStufen.tsx`, `website/src/demo.ts`
 - **Automatisiert:** teilweise – `shared/website/zugang.test.ts` (alle Zweige des Zugangs, Website geht vor, ohne Bereich, Rechte je Bereich), `shared/website/freigabe.test.ts` (richtige Kategorie, nicht eingerichtet, Verschieben in der Reihenfolge, alt löschen scheitert, Entfernen aus allen Kategorien, Online-Vergleich mit falschem Bereich, Liste/Zähler je Bereich; Bereichswechsel: Online-Fassung statt Entwurf, nur `bereich` geändert, Reihenfolge, „danach Online“, Fehlerzweige einzeln), `website/src/start.test.ts` (Untergruppen, Mitgliedschaften, Lesefehler), `website/src/Seiten.bereiche.test.tsx` (auch: erst speichern, dann verschieben; Meldungen getrennt), `website/src/Freigaben.bereiche.test.tsx`, `website/src/Seitenarbeit.test.tsx` (Feld „Bereich“; Auslöser nur nach gelungenem Speichern, nie bei fremdem Stand), `website/src/App.test.tsx`, `website/src/WerDarfWas.test.tsx`, `website/src/demo.test.ts` (Demo-Fälle `jugend-redakteur`, `jugend-leitung`, `bereiche`); die echten Rechte in ChurchTools und Spikes Rollen nur in der Test-Instanz
 - **Historie:** neu mit W3b-4b (23.11.2026); W3b-4b-2 (25.11.2026): Bereich ändern verschiebt sofort (Schritte 1, 2, 5, 6 neu)
+
+</details>
+
+### TF-WEBSITE-20 · Mails je Bereich: Leitung der Untergruppe und der Website, Text nennt den Bereich
+
+**Das brauchst du:** Die Test-Instanz (**sie verschickt echte Mails** – nur an Testadressen) mit eingerichteter Untergruppe **„Website –
+Jugend“** (347, TF-WEBSITE-18/-19). Alwin als Leiter der Website (344), **Spike** nur in 347 als Mitarbeiter (Redakteur), ein Konto als
+**Leiter von 347** (nicht in 344), alle mit Mail-Adresse zum Mitlesen. Rollen per Werkzeug, **nicht** „Person simulieren“. Drei Browser.
+
+**Das muss passieren:** Reicht jemand eine Seite eines Bereichs ein (oder fragt das Löschen an), bekommen die **Leitung dieses Bereichs und
+die Leitung der Website** eine Mail – jede Person genau eine, nie die handelnde Person selbst. Der Text nennt den Bereich, der Betreff bleibt
+wie bisher. Damit ein Jugend-Redakteur die Leitung der Website findet, hält die Leitung der Website sie beim Öffnen der Erweiterung fest.
+
+1. **Leiter öffnet → Wert steht (Alwin):** Die Erweiterung öffnen. In ChurchTools (Administration → Erweiterung „Website“ → Daten, Kategorie
+   „Entwürfe“) steht ein Wert `website-empfaenger` mit den Personen-IDs der Leitung der Website – **einschließlich Alwin**. Neu laden: der
+   Wert wird nicht noch einmal geschrieben (gleiche Wert-ID, keine zweite Zeile). Spike öffnen lassen: am Wert ändert sich nichts.
+2. **Jugend-Redakteur reicht ein (Spike):** Eine Jugend-Seite **Zur Prüfung einreichen** → Hinweis „Die Leitung ist per Mail benachrichtigt.“
+   Alwin **und** der Leiter von 347 bekommen je **eine** Mail: Betreff **Website: „…“ wartet auf Freigabe**, im Text „Spike … hat die Seite
+   „…“ **im Bereich „Website – Jugend“** zur Prüfung eingereicht.“ Spike bekommt keine.
+3. **Löschen anfragen (Spike):** Bei einer anderen Jugend-Seite **Löschen anfragen** → dieselben beiden Empfänger, Text „… bittet darum, die
+   Seite „…“ im Bereich „Website – Jugend“ zu löschen.“
+4. **Redakteur der Website reicht eine Jugend-Seite ein (Messung):** Als Redakteur der Website (Mitglied in 344, keine Leitung, nicht in 347) eine Jugend-Seite einreichen: Alwin bekommt die Mail, der Handelnde nicht. Der **Leiter von 347** bekommt sie, **falls** ChurchTools
+   dem Redakteur die Mitglieder von 347 zeigt und die Mail mit der Gruppe 344 an ihn zulässt – sonst nur Alwin (oder „nicht verschickt“ mit
+   Grund, die Seite ist trotzdem eingereicht). **Notieren, welcher Fall eintrat** – das ist die noch fehlende Messung, kein Fehler.
+5. **Nie an sich selbst:** Alwin zusätzlich als Leiter in 347 eintragen, Spike reicht ein: Alwin bekommt **genau eine** Mail (nicht zwei).
+   Danach Alwin wieder aus 347 nehmen.
+6. **Seite der Website:** Spike sieht keine; mit dem Redakteur der Website eine Seite ohne Bereich einreichen: Text **ohne** „im Bereich“,
+   genau wie bisher (TF-WEBSITE-17).
+7. **Zurückgeben/Freigeben durch den Leiter von 347:** Spikes eingereichte Seite **Mit Anmerkung zurück** und nach erneutem Einreichen
+   **Freigeben**: Spike bekommt die Mails (TF-WEBSITE-17); gesendet wird über die Gruppe 347 (der Leiter von 347 ist nicht in 344).
+8. **Wert fehlt:** Den Wert `website-empfaenger` in ChurchTools löschen (Test-Instanz), **ohne** dass Alwin die Erweiterung öffnet, Spike reicht
+   ein: Nur der Leiter von 347 bekommt die Mail, **kein Fehler**. Danach Alwin öffnen → der Wert steht wieder.
+9. **Schalter aus:** Im Fenster **Einstellungen** „Mails im Freigabe-Weg“ aus → Spike reicht ein: keine Mail, kein Hinweis. Wieder einschalten.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/website/mail.ts`, `shared/website/mailWerte.ts`, `shared/website/speicher.ts`, `website/src/mailVersand.ts`, `website/src/App.tsx`, `website/src/Seiten.tsx`, `website/src/Freigaben.tsx`
+- **Automatisiert:** teilweise – `shared/website/mail.test.ts` (Vereinigung U ∪ Website, je Person einmal, nie an sich selbst – auch wenn nur im Wert –, Text mit Bereich und HTML-Schutz, ohne Bereich wie bisher, Absender-Gruppe alle Zweige), `shared/website/mailWerte.test.ts` (`website-empfaenger` lesen/schreiben/nur bei Abweichung/nachlesen, beschädigt, kleinste ID, beim Lesen der Website übersprungen), `website/src/mailVersand.test.ts` (Empfänger aus Wert + live U, Wert fehlt → nur U, Lesefehler → nicht verschickt, Schalter, Absender-Gruppe; Schreiber beim Öffnen: nur bei Abweichung, nie nach Lesefehler oder leerer Liste, nur Leitung der Website, mit sich selbst), `website/src/Seiten.bereiche.test.tsx`, `website/src/Freigaben.bereiche.test.tsx`, `website/src/App.test.tsx` (einmal je Öffnen); ob ein Website-Redakteur ohne Mitgliedschaft in 347 deren Leitung lesen kann (Schritt 4) und dass die Mails wirklich ankommen, nur von Hand in der Test-Instanz
+- **Historie:** neu mit W3b-4c (10.12.2026)
 
 </details>

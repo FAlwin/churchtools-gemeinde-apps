@@ -143,7 +143,8 @@ export function teamMailTeile(
     felder
       .map((f) => {
         const x = wert(f, teil);
-        return x === null ? null : { frage: kurzname(f), antwort: einzeilig(x) };
+        // Fund 21: die ganze Frage (die Mail hat Platz) – gekürzt waren „… (KidsWoche)“ und „… (TeensWoche)“ gleich.
+        return x === null ? null : { frage: kurzname(f, Infinity), antwort: einzeilig(x) };
       })
       .filter((x): x is { frage: string; antwort: string } => !!x);
 

@@ -11,7 +11,7 @@ import { AntwortKnoepfe } from './AntwortKnoepfe';
 import f from './Formular.module.scss';
 import a from './AnmeldungenReiter.module.scss';
 import bk from './Baukasten.module.scss';
-import sp from './SpaltenFenster.module.scss';
+import haken from './SpaltenHaken.module.scss';
 
 /**
  * **Reiter „Team-Mail“ im Fenster „Mails“** (F7c, Entwurf `f7-mails-v1`, Klick-Runden 11 und 12): Schalter (Standard an),
@@ -81,7 +81,7 @@ export function TeamMailWahl({
             <fieldset className={a.teamFragen}>
               <legend>Diese Antworten kommen mit</legend>
               {fragen.map((x) => (
-                <label key={x.id} className={sp.wahl}>
+                <label key={x.id} className={haken.wahl}>
                   <input
                     type="checkbox"
                     checked={!wert.ohne.includes(x.id)}

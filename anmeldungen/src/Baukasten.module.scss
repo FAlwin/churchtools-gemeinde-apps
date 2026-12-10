@@ -359,6 +359,14 @@
     border-bottom: 2px solid var(--p-accent, #155dfc);
   }
 }
+// „Vorschlag: Gemeinde · Übernehmen“ unter dem Kurznamen (Paket D) – leise, solange nichts übernommen ist.
+.kurzVorschlag {
+  margin: 0;
+  padding: 2px 10px 0;
+  color: var(--p-muted);
+  font-size: 0.87em;
+}
+
 .antworten {
   display: flex;
   flex-direction: column;

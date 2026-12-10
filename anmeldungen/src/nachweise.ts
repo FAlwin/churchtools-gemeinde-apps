@@ -10,7 +10,6 @@
  * Fehler: `ApiError` (auch vom Anschluss durchgereicht) und `NichtUebernommen` – der gemeinsame Baustein wirft
  * `GruppenartFehler`, hier in die Fehlerarten des Projekts übersetzt.
  */
-import { ctDaten } from '@ui/ct/verbindung';
 import { ctPortMit } from '@ui/ct/ctPort';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { rechteAus, STANDARD_ADMIN_RECHT } from '@shared/ct/rechte';
@@ -36,6 +35,7 @@ import {
   NACHWEIS_TEILNEHMER_RECHTE,
 } from '@shared/anmeldung/nachweise';
 import { istAnmeldungArt } from '@shared/anmeldung/uebersicht';
+import { gemerkt, gemerktVergessen } from './gemerkt';
 
 const port = (): CtPort =>
   ctPortMit('Dir fehlt in ChurchTools das Recht dafür (Berechtigungen verwalten).');
@@ -91,7 +91,7 @@ export function uebersetzt(e: unknown): unknown {
 export async function nachweisGrundlageLesen(): Promise<NachweisGrundlage> {
   try {
     const p = port();
-    const global = await ctDaten<Record<string, Record<string, unknown>>>('/permissions/global');
+    const global = await gemerkt<Record<string, Record<string, unknown>>>('/permissions/global');
     const darfEinrichten = rechteAus(
       global,
       STANDARD_ADMIN_RECHT,
@@ -135,6 +135,8 @@ export async function nachweisGrundlageSichern(): Promise<{
     const { typId, leiter, teilnehmer } = await gruppenartAnlegen(p, NACHWEIS_ART, istNachweisArt);
     await rechteErgaenzen(p, leiter, await leiterSoll(p));
     await rechteErgaenzen(p, teilnehmer, NACHWEIS_TEILNEHMER_RECHTE, 'Teilnehmer');
+    // Neue Gruppenart samt Rollen: die gemerkten Stammdaten gelten nicht mehr (Fund 22).
+    gemerktVergessen();
     return { typId, leiterRolle: leiter, teilnehmerRolle: teilnehmer };
   } catch (e) {
     throw uebersetzt(e);

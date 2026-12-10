@@ -5,11 +5,15 @@ import {
   leitungEmpfaenger,
   leitungsRollen,
   leitungsTypen,
+  leitungVon,
+  mailGruppe,
   mailText,
+  ohneMich,
   zurueckEmpfaenger,
   type GruppenMitglied,
 } from './mail';
 import { vorschlag } from './rechte';
+import { WEBSITE_LEITUNG, WEBSITE_REDAKTEUR, zugangFuer } from './zugang';
 
 /**
  * Die Mails im Freigabe-Weg (W3b-3): wer bekommt was, was steht drin. Reine Regeln – kein ChurchTools. Die Vorbelegung der
@@ -127,8 +131,8 @@ describe('Empfänger: die Einreichenden', () => {
       1,
     );
     expect(mails).toEqual([
-      { personId: 5, seiten: ['A', 'C'] },
-      { personId: 6, seiten: ['B'] },
+      { personId: 5, seiten: ['A', 'C'], bereich: null },
+      { personId: 6, seiten: ['B'], bereich: null },
     ]);
   });
 
@@ -142,7 +146,7 @@ describe('Empfänger: die Einreichenden', () => {
         ],
         1,
       ),
-    ).toEqual([{ personId: 5, seiten: ['C'] }]);
+    ).toEqual([{ personId: 5, seiten: ['C'], bereich: null }]);
   });
 
   it('niemand übrig: keine Mail', () => {
@@ -220,5 +224,147 @@ describe('Mailtexte: kurz, mit Link', () => {
   it('ohne Namen: „Jemand“ statt eines leeren Satzanfangs', () => {
     const t = mailText({ art: 'eingereicht', wer: '  ', seite: 'A' }, LINK);
     expect(t.html).toMatch(/^<p>Jemand hat/);
+  });
+});
+
+// ── W3b-4c: Mails je Bereich ─────────────────────────────────────────────────────────────────────────────────────────
+
+describe('W3b-4c: Leitung von U und Leitung der Website zusammen', () => {
+  /** Rollen der Gruppenart der Jugend – andere Zahlen als die der Website. */
+  const JUGEND_LEITER = 26;
+  const jugend = [m(8, JUGEND_LEITER, 'j@example.org'), m(9, 25), m(1, JUGEND_LEITER)];
+  /** Die Leitung der Website, wie sie im Wert `website-empfaenger` steht: nur IDs. */
+  const website = [{ personId: 1 }, { personId: 2 }];
+
+  it('leitungVon: nur die Leitungs-Rollen – der Handelnde wird hier NICHT herausgenommen', () => {
+    expect(leitungVon(jugend, [JUGEND_LEITER]).map((p) => p.personId)).toEqual([8, 1]);
+  });
+
+  it('Vereinigung: Leitung von U und der Website, je Person einmal (die erste Fundstelle mit Adresse gilt)', () => {
+    const an = ohneMich([leitungVon(jugend, [JUGEND_LEITER]), website], 9);
+    expect(an).toEqual([{ personId: 8, email: 'j@example.org' }, { personId: 1 }, { personId: 2 }]);
+  });
+
+  it('der Handelnde steht nur in der Leitung der Website (der Normalfall: der Wert enthält sie selbst) – keine Mail an ihn', () => {
+    const an = ohneMich([leitungVon([m(8, JUGEND_LEITER)], [JUGEND_LEITER]), website], 2);
+    expect(an.map((p) => p.personId)).toEqual([8, 1]);
+  });
+
+  it('der Handelnde steht in BEIDEN Listen – keine Mail an ihn', () => {
+    const an = ohneMich([leitungVon(jugend, [JUGEND_LEITER]), website], 1);
+    expect(an.map((p) => p.personId)).toEqual([8, 2]);
+  });
+
+  it('nur der Handelnde selbst: niemand', () => {
+    expect(ohneMich([[m(1, JUGEND_LEITER)], [{ personId: 1 }]], 1)).toEqual([]);
+  });
+
+  it('leitungEmpfaenger ist dieselbe Regel (Hülle) – gleiches Ergebnis wie leitungVon + ohneMich', () => {
+    const mitglieder = [m(1, 16), m(2, 17), m(5, 15)];
+    expect(leitungEmpfaenger(mitglieder, [16, 17], 1)).toEqual(
+      ohneMich([leitungVon(mitglieder, [16, 17])], 1),
+    );
+  });
+});
+
+describe('W3b-4c: mit welcher Gruppe gesendet wird (`mailGruppe`)', () => {
+  const WEBSITE = 344;
+  const JUGEND = 347;
+  const KINDER = 348;
+
+  it('wer alle Seiten sieht (Leitung, Redakteur der Website): die Website-Gruppe – auch bei einer Seite eines Bereichs', () => {
+    expect(mailGruppe(WEBSITE_LEITUNG, WEBSITE, JUGEND)).toBe(WEBSITE);
+    expect(mailGruppe(WEBSITE_REDAKTEUR, WEBSITE, null)).toBe(WEBSITE);
+  });
+
+  it('nur über Bereiche dabei: der Bereich der Seite, wenn man ihn sieht', () => {
+    expect(mailGruppe({ sieht: [KINDER, JUGEND], leitet: [] }, WEBSITE, JUGEND)).toBe(JUGEND);
+  });
+
+  it('Bereich der Seite nicht unter den eigenen (oder Seite der Website): der erste eigene Bereich', () => {
+    expect(mailGruppe({ sieht: [KINDER, JUGEND], leitet: [] }, WEBSITE, 999)).toBe(KINDER);
+    expect(mailGruppe({ sieht: [KINDER], leitet: [] }, WEBSITE, null)).toBe(KINDER);
+  });
+
+  it('ohne Bereiche oder ohne Zugang: die Website-Gruppe', () => {
+    expect(mailGruppe({ sieht: [], leitet: [] }, WEBSITE, JUGEND)).toBe(WEBSITE);
+    expect(mailGruppe(null, WEBSITE, JUGEND)).toBe(WEBSITE);
+  });
+
+  it('aus dem echten Zugang (`zugangFuer`): Jugend-Redakteur sendet mit der Jugend', () => {
+    const z = zugangFuer({
+      admin: false,
+      schreibt: [20],
+      website: { gruppe: WEBSITE, entwuerfe: 20, veroeffentlicht: 21 },
+      untergruppen: [{ gruppe: JUGEND, kategorie: 30 }],
+      meineGruppen: [JUGEND],
+    });
+    expect(mailGruppe(z, WEBSITE, JUGEND)).toBe(JUGEND);
+  });
+});
+
+describe('W3b-4c: Mailtext nennt den Bereich', () => {
+  it('Einreichen mit Bereich: „… im Bereich „Website – Jugend“ zur Prüfung eingereicht“; Betreff unverändert', () => {
+    const t = mailText(
+      { art: 'eingereicht', wer: 'Spike', seite: 'Jugendabend', bereich: 'Website – Jugend' },
+      LINK,
+    );
+    expect(t.html).toContain(
+      '<p>Spike hat die Seite „Jugendabend“ im Bereich „Website – Jugend“ zur Prüfung eingereicht. Du findest sie im Reiter „Freigaben“.</p>',
+    );
+    expect(t.betreff).toBe('Website: „Jugendabend“ wartet auf Freigabe');
+  });
+
+  it('Löschen anfragen mit Bereich', () => {
+    const t = mailText(
+      { art: 'loeschenAngefragt', wer: 'Spike', seite: 'Alte Seite', bereich: 'Website – Jugend' },
+      LINK,
+    );
+    expect(t.html).toContain(
+      'Spike bittet darum, die Seite „Alte Seite“ im Bereich „Website – Jugend“ zu löschen.',
+    );
+    expect(t.betreff).toBe('Website: „Alte Seite“ – Löschen angefragt');
+  });
+
+  it('der Bereichsname ist getippt – `<script>` bleibt Text', () => {
+    const t = mailText(
+      { art: 'eingereicht', wer: 'Spike', seite: 'A', bereich: '<script>x</script>' },
+      LINK,
+    );
+    expect(t.html).not.toContain('<script>');
+    expect(t.html).toContain('im Bereich „&lt;script&gt;x&lt;/script&gt;“');
+  });
+
+  it('ohne Bereich: Text und Betreff exakt wie bisher (Stand vor W3b-4c)', () => {
+    expect(
+      mailText({ art: 'eingereicht', wer: 'Rita Redakteurin', seite: 'Jugendabend' }, LINK),
+    ).toEqual({
+      betreff: 'Website: „Jugendabend“ wartet auf Freigabe',
+      html: '<p>Rita Redakteurin hat die Seite „Jugendabend“ zur Prüfung eingereicht. Du findest sie im Reiter „Freigaben“.</p><p><a href="https://ecg.church.tools/ccm/website/">Website in ChurchTools öffnen</a></p>',
+    });
+    expect(
+      mailText({ art: 'loeschenAngefragt', wer: 'Rita <b>', seite: 'Alte <i>Seite' }, LINK),
+    ).toEqual({
+      betreff: 'Website: „Alte <i>Seite“ – Löschen angefragt',
+      html: '<p>Rita &lt;b&gt; bittet darum, die Seite „Alte &lt;i&gt;Seite“ zu löschen. Entscheiden kannst du im Reiter „Freigaben“.</p><p><a href="https://ecg.church.tools/ccm/website/">Website in ChurchTools öffnen</a></p>',
+    });
+  });
+});
+
+describe('W3b-4c: Alles freigeben – Bereich der ersten Seite je Person', () => {
+  it('die Mail trägt den Bereich der ersten Seite dieser Person', () => {
+    expect(
+      freigabeMails(
+        [
+          { titel: 'A', einreicher: 5, bereich: 347 },
+          { titel: 'B', einreicher: 6 },
+          { titel: 'C', einreicher: 5, bereich: null },
+        ],
+        1,
+      ),
+    ).toEqual([
+      { personId: 5, seiten: ['A', 'C'], bereich: 347 },
+      { personId: 6, seiten: ['B'], bereich: null },
+    ]);
   });
 });

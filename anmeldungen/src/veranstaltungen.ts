@@ -214,9 +214,11 @@ export async function ladeUebersicht(
     offen.set(g.id, liste.filter((v) => v.gruppeId === g.id && v.phase !== 'vorbei').length);
   }
 
+  // Die drei Prüfungen hängen nicht voneinander ab und laufen nebeneinander (Fund 22: nacheinander kosteten sie
+  // gut 1,5 s); jede bleibt für sich bei höchstens PARALLEL gleichzeitig.
   // D4: Wer darf endgültig löschen? Der Probelauf von ChurchTools sagt es je Veranstaltung (nur für die abgelaufenen).
   const loeschbar = new Set<number>();
-  await mapLimit(
+  const loeschLauf = mapLimit(
     liste.filter((v) => abgelaufen(v, heute)),
     PARALLEL,
     async (v) => {
@@ -229,7 +231,7 @@ export async function ladeUebersicht(
   // fehlt der Hinweis eben; anderes kann vorübergehend sein – auch dann lieber ohne Hinweis als ohne Übersicht.
   const freigegeben = new Set(lesbar.filter(({ r }) => r.statusId === 1).map(({ r }) => r.id));
   const einrichten = new Map<number, boolean>();
-  await mapLimit(
+  const einrichtenLauf = mapLimit(
     liste.filter((v) => freigegeben.has(v.id) && !abgelaufen(v, heute)),
     PARALLEL,
     async (v) => {
@@ -245,7 +247,11 @@ export async function ladeUebersicht(
   );
 
   // N3d: Personen ohne gültigen Nachweis – wirft nie (ohne Hinweis lieber als ohne Übersicht).
-  const nachweise = await nachweisHinweiseLesen(nachweisKandidaten, leitung, heute);
+  const [, , nachweise] = await Promise.all([
+    loeschLauf,
+    einrichtenLauf,
+    nachweisHinweiseLesen(nachweisKandidaten, leitung, heute),
+  ]);
   return {
     einteilung: einteilen(liste),
     hinweise: aufmerksamkeit(liste, kaputt, leitungIn, heute, loeschbar, einrichten, nachweise),

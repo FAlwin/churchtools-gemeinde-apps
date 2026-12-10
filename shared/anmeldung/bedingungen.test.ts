@@ -33,7 +33,10 @@ import {
   weggefallenText,
   feldSichtbar,
   geloestHinweis,
+  KURZ_MAX,
   kurzname,
+  kurznameVorschlag,
+  ueberschrift,
   leeren,
   loesen,
   moeglicheQuellen,
@@ -606,9 +609,68 @@ describe('kleine Helfer', () => {
     expect(lang.endsWith('…')).toBe(true);
   });
 
+  it('ueberschrift (Paket D): der eigene Kurzname, sonst die ganze Frage – nie gekürzt', () => {
+    const lang =
+      'Mit welchem Leiter möchtest du gerne zusammen in eine Gruppe? (KidsWoche) und noch viel mehr Text dahinter';
+    expect(ueberschrift(frage('a', 'text', { frage: lang }))).toBe(lang);
+    expect(ueberschrift(frage('a', 'text', { frage: lang, kurz: ' Leiter ' }))).toBe('Leiter');
+    // Dieselbe Regel wie `kurzname`, nur ohne Grenze.
+    expect(ueberschrift(frage('a', 'text', { frage: lang }))).toBe(
+      kurzname(frage('a', 'text', { frage: lang }), Infinity),
+    );
+  });
+
   it('wahlAntworten: Ja/Nein fest, sonst die eigenen', () => {
     expect(wahlAntworten(frage('a', 'janein'))).toEqual(['Ja', 'Nein']);
     expect(wahlAntworten(frage('a', 'radio', { antworten: ['x', 'y'] }))).toEqual(['x', 'y']);
+  });
+});
+
+describe('kurznameVorschlag (Paket D, Fund 23) – feste Regeln, keine KI', () => {
+  it.each([
+    ['In welcher Gemeinde bist du Mitglied?', 'Gemeinde'],
+    ['Welche T-Shirt-Größe würdest du auf dem Camp kaufen?', 'T-Shirt-Größe'],
+    ['Für welchen Zeitraum möchtest du dich anmelden?', 'Zeitraum'],
+    ['Bist du getauft?', 'Getauft'],
+    [
+      'In welchem Bereich möchtest du mitarbeiten? (1. Wunsch KidsWoche)',
+      'Bereich (1. Wunsch KidsWoche)',
+    ],
+    [
+      'Mit welchem Leiter möchtest du gerne zusammen in eine Gruppe? (KidsWoche)',
+      'Leiter (KidsWoche)',
+    ],
+    // eigene Fälle
+    ['Welche weiteren Allergien hast du?', 'Allergien'],
+    ['Hast du einen Führerschein?', 'Führerschein'],
+    ['Wie viele Personen kommen mit?', 'Personen'],
+    ['Auf welchem Zeltplatz möchtest du schlafen?', 'Zeltplatz'],
+  ])('%s → %s', (frage, name) => {
+    expect(kurznameVorschlag(frage)).toBe(name);
+  });
+
+  it('kein sinnvoller Vorschlag → null: kurzer Name, langer Aussagesatz, Frage ohne Hauptwort', () => {
+    expect(kurznameVorschlag('Mobilfunknummer')).toBeNull();
+    expect(kurznameVorschlag('Telefon')).toBeNull();
+    expect(
+      kurznameVorschlag(
+        'Aufgrund der Tätigkeit in der Jugendhilfe müssen alle Mitarbeiter auf dem AC regelmäßig ein erweitertes Führungszeugnis vorlegen …',
+      ),
+    ).toBeNull();
+    expect(kurznameVorschlag('Warum möchtest du gerne beim AC mitarbeiten?')).toBeNull();
+    expect(kurznameVorschlag('Wie oft warst du schon als Mitarbeiter beim AC?')).toBeNull();
+    // „Hast du …“ mit langem Rest ist ein Satz, kein Name.
+    expect(
+      kurznameVorschlag('Hast du schon einmal an einer Freizeit unserer Gemeinde teilgenommen?'),
+    ).toBeNull();
+    expect(kurznameVorschlag('')).toBeNull();
+  });
+
+  it('passt in ein Kurzname-Feld: nie länger als KURZ_MAX', () => {
+    const lang = `Welche ${'Superlangeswort'.repeat(4)} meinst du?`;
+    expect(kurznameVorschlag(lang)).toBeNull();
+    for (const f of ['In welcher Gemeinde bist du Mitglied?', 'Bist du getauft?'])
+      expect(kurznameVorschlag(f)!.length).toBeLessThanOrEqual(KURZ_MAX);
   });
 });
 

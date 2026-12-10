@@ -118,6 +118,24 @@ describe('teamMailText (Markdown, M19)', () => {
     expect(text).not.toContain(':** Ja');
   });
 
+  it('lange Fragen ganz, ein eigener Kurzname bleibt vorne (Fund 21)', () => {
+    const e = einstellungen();
+    // Gekürzt (45 Zeichen) wären „… (KidsWoche)“ und „… (TeensWoche)“ dieselbe Zeile gewesen.
+    feld(e, 'allergy').frage =
+      'Mit welchem Leiter möchtest du gerne zusammen in eine Gruppe? (KidsWoche)';
+    feld(e, 'foto').frage =
+      'Mit welchem Leiter möchtest du gerne zusammen in eine Gruppe? (TeensWoche)';
+    const text = teamMailText(e, antworten(), BEIDE);
+    expect(text).toContain(
+      '- **Mit welchem Leiter möchtest du gerne zusammen in eine Gruppe? (KidsWoche):** Nüsse',
+    );
+    expect(text).toContain(
+      '- **Mit welchem Leiter möchtest du gerne zusammen in eine Gruppe? (TeensWoche):** Nein',
+    );
+    feld(e, 'foto').kurz = 'Leiter Teens';
+    expect(teamMailText(e, antworten(), BEIDE)).toContain('- **Leiter Teens:** Nein');
+  });
+
   it('Vorschau: eigene Werte statt Antworten; HTML aus denselben Teilen, Sonderzeichen geschützt', () => {
     const teile = teamMailTeile(
       mit({ ohne: ['eltern', 'sign', 'allergy', 'foto', 'note'], text: 'Tel. [Telefon] <b>' }),

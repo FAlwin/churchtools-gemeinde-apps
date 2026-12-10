@@ -54,6 +54,7 @@ import {
   type NachweisAntrag,
 } from '@shared/anmeldung/nachweisAntrag';
 import { absenderAus } from './ablaeufe';
+import { gemerkt } from './gemerkt';
 import { gemeindeLogo, personName, type MitgliedRoh } from './einrichten';
 import { nachweisGrundlageLesen, nachweisGrundlageSichern } from './nachweise';
 import { nachweisStandAktualisieren, nachweisStandEinrichten } from './nachweisStandAblage';
@@ -894,7 +895,7 @@ async function antragSichern(a: {
 
 /** Vor dem ersten Schreiben: Darf die Person Vorlagen anlegen? Nur ein ausdrückliches „nein“ weist ab (`htmlVorlagenRecht`). */
 async function vorlagenRechtPruefen(): Promise<void> {
-  const global = await ctDaten<unknown>('/permissions/global');
+  const global = await gemerkt<unknown>('/permissions/global');
   if (htmlVorlagenRecht(global) === false) throw new ApiError(422, VORLAGEN_RECHT_MELDUNG);
 }
 

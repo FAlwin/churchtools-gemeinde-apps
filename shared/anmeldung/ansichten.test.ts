@@ -8,6 +8,7 @@ import {
 import {
   ANSICHTEN_MAX,
   ansichtenAus,
+  ansichtDruckSpalten,
   ansichtGeaendert,
   ansichtNameFehler,
   ansichtPlatzFehler,
@@ -23,7 +24,14 @@ import {
   ohneAnsicht,
   type AnsichtStand,
 } from './ansichten';
-import { mitSpaltenWahl, spalteZeigen, spaltenWahl } from './tabelle';
+import { teilnehmerSpalten } from './druckliste';
+import {
+  mitSpaltenWahl,
+  sichtbareSpalten,
+  spalteZeigen,
+  spaltenWahl,
+  wahlAusSpalten,
+} from './tabelle';
 
 /**
  * Eigene Ansichten (U3) – gegen die Einstellungen, wie die Erweiterung sie schreibt und liest (`einstellungenPacken`
@@ -108,6 +116,46 @@ describe('Anlegen', () => {
     const id = neueAnsichtId(e, () => z.shift()!);
     expect(id).not.toBe('abc123');
     expect(id).toMatch(/^[a-z0-9]+$/);
+  });
+});
+
+describe('Eine Ansicht als Vorlage der Druckliste (Paket D, Fund 7)', () => {
+  it('die Spalten der Ansicht, die die Druckliste kennt – in der Reihenfolge der Druckliste', () => {
+    const x = einst();
+    const druck = teilnehmerSpalten(x).map((s) => s.schluessel);
+    const wunsch = ['frage:foto', 'alter'];
+    const e = mitNeuerAnsicht(x, {
+      id: 'a',
+      name: 'Fotos',
+      stand: KUECHE,
+      spalten: wahlAusSpalten(x, 'person', wunsch),
+    });
+    const ansicht = e.ansichten![0];
+    // Aus der Ansicht selbst gelesen, nicht aus dem Wunsch: Name, Vor-/Nachname und Status sind in der Druckliste keine Spalten.
+    expect(sichtbareSpalten(ansichtSpalten(e, ansicht, 'person'))).toEqual(
+      expect.arrayContaining(wunsch),
+    );
+    expect(ansichtDruckSpalten(e, ansicht)).toEqual(druck.filter((k) => wunsch.includes(k)));
+  });
+
+  it('eine Ansicht ohne eigene Spalten bringt die des Teams (soweit die Druckliste sie kennt)', () => {
+    const x = einst();
+    const e = mit(x, 'k', 'Küche');
+    const team = sichtbareSpalten(spaltenWahl(x, 'person'));
+    const druck = teilnehmerSpalten(x).map((s) => s.schluessel);
+    expect(ansichtDruckSpalten(e, e.ansichten![0])).toEqual(druck.filter((k) => team.includes(k)));
+  });
+
+  it('je Anmeldung: Spalten nur der Tabelle (Betrag, Angemeldet am) bleiben weg', () => {
+    const x = einst();
+    const e = mitNeuerAnsicht(x, {
+      id: 'b',
+      name: 'Zahlen',
+      stand: { filter: [], sortierung: null, jePerson: false },
+    });
+    const druck = new Set(teilnehmerSpalten(x).map((s) => s.schluessel));
+    for (const k of ansichtDruckSpalten(e, e.ansichten![0])) expect(druck.has(k)).toBe(true);
+    expect(ansichtDruckSpalten(e, e.ansichten![0])).not.toContain('betrag');
   });
 });
 

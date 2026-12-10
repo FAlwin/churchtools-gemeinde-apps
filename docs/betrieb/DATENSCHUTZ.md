@@ -313,6 +313,17 @@ Namen enthalten.
   Nummer, **Name** (Vor- und Nachname), Zeit des letzten Lebenszeichens und eine zufällige Fenster-Kennung (`shared/website/sperre.ts`).
   Der Name erscheint anderen Bearbeitern als „Gerade bearbeitet von …“. Beim Verlassen der Seite wird die Sperre auf „frei“ gesetzt
   (der Name bleibt dabei nicht stehen), gelöscht wird sie mit der Seite; ein verlassener Wert verfällt nach zehn Minuten.
+- **Mails im Freigabe-Weg (seit W3b-3):** Beim Einreichen, Löschen anfragen, Zurückgeben und Freigeben schickt die Erweiterung über
+  ChurchTools (`sendEMailToPersonIds`, derselbe Weg wie der Mail-Editor) eine kurze Mail: Name der handelnden Person, Seitentitel, ggf.
+  Bereich und Anmerkung, Link auf die Erweiterung. Empfänger sind die Leitung (Mitglieder der Gruppe mit Leitungs-Rolle, live gelesen)
+  bzw. die Person, die eingereicht hatte. Dazu liest sie Mitglieder und Rollen der Gruppe „Website“ bzw. der Untergruppe und danach das
+  ChurchTools-Protokoll (nur zum Nachweis „Mail gespeichert“). Abschaltbar im Fenster „Einstellungen“ (Wert `website-mail` in
+  „Entwürfe“, nur an/aus). Der Wert `website-leitung` in „Entwürfe“ hält nur Rollen-IDs, keine Personen.
+- **Leitung der Website als Personen (seit W3b-4c):** Der Wert `website-empfaenger` in „Entwürfe“ speichert die **ChurchTools-Personen-IDs**
+  der Leitung der Website (keine Namen, keine Adressen) – damit Redakteure einer Untergruppe, die die Mitglieder der Gruppe „Website“ nicht
+  sehen, die Leitung benachrichtigen können. Geschrieben beim Öffnen der Erweiterung durch die Leitung der Website, nur wenn er abweicht;
+  lesen kann ihn, wer „Entwürfe“ lesen darf. Er bleibt in „Entwürfe“ – das Freigeben kopiert nur Seiten, Menü und Einstellungen nach
+  „Veröffentlicht“, die Personen-IDs gehen also nie auf die Website. In `console.*` stehen keine Namen, IDs oder Adressen.
 
 **Fremddienste:** keine. Die Vorschau ist ein abgeschottetes `iframe` (`sandbox="allow-scripts"`, kein `allow-same-origin`,
 `website/src/vorschauHtml.ts`); Stylesheet und Platzhalter-Bild stecken als `data:`-Adressen im Dokument, Schriften werden in der

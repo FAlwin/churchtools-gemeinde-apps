@@ -4,6 +4,7 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { Schalter } from '@ui/bedienung/Schalter';
 import { listenPdf } from '@ui/teilen/listenPdf';
 import { downloadPdf, sharePdf } from '@ui/teilen/sharePdf';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
@@ -14,16 +15,29 @@ import {
   druckWahlFuer,
   listenAngebot,
   teilnehmerSpalten,
+  zaehlbareFragen,
   type DruckSortierung,
   type ListenArt,
   type DruckWahl,
 } from '@shared/anmeldung/druckliste';
+import { istAntwortSpalte } from '@shared/anmeldung/tabelle';
 import { aendereEinstellungen } from './einrichten';
+import { SpaltenHaken } from './SpaltenHaken';
 import { fehlerMeldung } from './zustand';
 import s from './Startseite.module.scss';
 import a from './AnmeldungenReiter.module.scss';
 import d from './DrucklisteFenster.module.scss';
 import { datumUhrText } from '@shared/ct/zeit';
+
+/** Eine eigene Ansicht des Teams als Vorlage: ihr Name und die Spalten, die die Druckliste davon kennt. */
+export interface DruckAnsicht {
+  id: string;
+  name: string;
+  spalten: string[];
+}
+
+/** Was in der Zeile „Liste“ gewählt ist: eine feste Liste, eine eigene Ansicht oder „Frei zusammenstellen“. */
+type Auswahl = ListenArt | 'frei' | `ansicht:${string}`;
 
 /**
  * **Druckliste** (A8, Entwurf `a8-druckliste-v1`, abgenommen 23.10.2026) – Listen als PDF, auf Wunsch mit Warteliste;
@@ -33,6 +47,10 @@ import { datumUhrText } from '@shared/ct/zeit';
  *
  * Das PDF entsteht, sobald sich etwas ändert, nicht erst beim Antippen: iOS öffnet das Teilen-Menü nur direkt nach
  * dem Tippen (wie im Teilen-Fenster der Musik-App).
+ *
+ * Paket D (Entwurf `d-ansichten-druckliste-v1`): Die Spalten sind eine Hakenliste mit Kurznamen (`SpaltenHaken`); jede
+ * eigene Ansicht ist zugleich eine Vorlage (ihre Spalten kommen vorbelegt), „Frei zusammenstellen“ lässt sich als
+ * Ansicht merken; „Unten zählen“ zählt je Auswahl-Spalte die Antworten (`antwortZaehlung` – Vorschau und PDF gleich).
  */
 export function DrucklisteFenster({
   id,
@@ -42,6 +60,9 @@ export function DrucklisteFenster({
   liste,
   darf,
   gefiltert = null,
+  ansichten = [],
+  ansichtId = null,
+  onAlsAnsicht,
   onGemerkt,
   onClose,
 }: {
@@ -56,24 +77,46 @@ export function DrucklisteFenster({
    * (`gefilterteListe`); das Fenster sagt es nur dazu. `null`: ungefiltert.
    */
   gefiltert?: string | null;
+  /** Die eigenen Ansichten der Veranstaltung – jede ist eine Vorlage für die Spalten. */
+  ansichten?: DruckAnsicht[];
+  /** Die Ansicht, aus der die Druckliste geöffnet wurde (Reiter aktiv) – sie ist vorgewählt. */
+  ansichtId?: string | null;
+  /** „Als Ansicht merken …“ – die Spalten, die gerade angehakt sind; die Seite legt die Ansicht an. */
+  onAlsAnsicht?: (spalten: string[]) => void;
   /** Die Wahl wurde gespeichert – die Seite liest die Einstellungen neu. */
   onGemerkt: () => void;
   onClose: () => void;
 }) {
   const gemerkt = useMemo(() => druckWahlFuer(e), [e]);
-  const [wahl, setWahl] = useState<DruckWahl>(gemerkt);
+  // Aus einer eigenen Ansicht heraus geöffnet: ihre Spalten sind vorbelegt.
+  const startAnsicht = ansichten.find((x) => x.id === ansichtId);
+  const [auswahl, setAuswahl] = useState<Auswahl>(
+    startAnsicht ? `ansicht:${startAnsicht.id}` : 'teilnehmer',
+  );
+  const [wahl, setWahl] = useState<DruckWahl>(
+    startAnsicht ? { ...gemerkt, spalten: startAnsicht.spalten } : gemerkt,
+  );
   const [mitWarteliste, setMitWarteliste] = useState(false);
   const angebot = useMemo(() => listenAngebot(e), [e]);
-  const [art, setArt] = useState<ListenArt>('teilnehmer');
+  const ansicht = auswahl.startsWith('ansicht:')
+    ? ansichten.find((x) => `ansicht:${x.id}` === auswahl)
+    : undefined;
+  // Ansichten und „Frei zusammenstellen“ sind Teilnehmerlisten mit eigenen Spalten.
+  const art: ListenArt = angebot.find((l) => l.art === auswahl)?.art ?? 'teilnehmer';
   const [alleZeigen, setAlleZeigen] = useState(false);
   const gewaehlt = angebot.find((l) => l.art === art) ?? angebot[0];
+  const listenTitel = ansicht?.name ?? gewaehlt.titel;
+  // „Unten zählen“: von selbst an, sobald eine Auswahl-Spalte gewählt ist (`null` = noch nicht entschieden).
+  const [zaehlenWahl, setZaehlenWahl] = useState<boolean | null>(null);
+  const kannZaehlen = art === 'teilnehmer' && zaehlbareFragen(e, wahl.spalten).length > 0;
+  const zaehlen = kannZaehlen && (zaehlenWahl ?? true);
   const [merkFehler, setMerkFehler] = useState<string | null>(null);
   const [geladen, setGeladen] = useState(false);
 
   const spalten = teilnehmerSpalten(e);
   const tabelle = useMemo(
-    () => druckTabelle(art, e, liste, wahl, mitWarteliste),
-    [art, e, liste, wahl, mitWarteliste],
+    () => druckTabelle(art, e, liste, wahl, mitWarteliste, zaehlen),
+    [art, e, liste, wahl, mitWarteliste, zaehlen],
   );
   // Dieselben Zahlen wie oben im Reiter.
   const { belegt: mitPlatz, wartend } = listenZahlen(e, liste);
@@ -82,50 +125,66 @@ export function DrucklisteFenster({
 
   // Wer während des Bauens umschaltet, bekommt das PDF zur NEUEN Wahl – das alte wird verworfen (`useLaden`).
   const gebaut = useLaden(
-    () => listenPdf({ titel, liste: gewaehlt.titel, stand, ...tabelle }),
-    [titel, stand, tabelle, gewaehlt.titel],
+    () => listenPdf({ titel, liste: listenTitel, stand, ...tabelle }),
+    [titel, stand, tabelle, listenTitel],
   ).stand;
   const pdf = gebaut.art === 'fertig' ? gebaut.daten : null;
   const fehler = gebaut.art === 'fehler' ? gebaut.fehler.text : null;
   // „Heruntergeladen“ gilt nur für das PDF, das heruntergeladen wurde.
   useEffect(() => {
     setGeladen(false);
-  }, [titel, stand, tabelle, gewaehlt.titel]);
+  }, [titel, stand, tabelle, listenTitel]);
 
+  /** Spalten ändern: Wer Haken setzt, stellt frei zusammen – die Wahl springt auf „Frei zusammenstellen“. */
+  const spaltenSetzen = (neu: (w: DruckWahl) => string[]) => {
+    setWahl((w) => ({ ...w, spalten: neu(w) }));
+    setAuswahl('frei');
+  };
   const umschalten = (schluessel: string) =>
-    setWahl((w) => ({
-      ...w,
+    spaltenSetzen((w) =>
       // In der Reihenfolge der Spalten, nicht der Klicks – so steht es auch auf dem Blatt.
-      spalten: spalten
+      spalten
         .map((x) => x.schluessel)
         .filter((k) => (k === schluessel ? !w.spalten.includes(k) : w.spalten.includes(k))),
-    }));
+    );
+  const waehlen = (neu: Auswahl) => {
+    setAuswahl(neu);
+    if (neu === 'teilnehmer') setWahl((w) => ({ ...w, spalten: gemerkt.spalten }));
+    const x = ansichten.find((y) => `ansicht:${y.id}` === neu);
+    if (x) setWahl((w) => ({ ...w, spalten: x.spalten }));
+  };
 
   /** Die Wahl merken – ein Fehler dabei hält das Drucken nicht auf, er wird nur genannt. */
   function merken() {
     const gleich =
       wahl.sortierung === gemerkt.sortierung &&
       wahl.spalten.join('|') === gemerkt.spalten.join('|');
-    if (!darf || gleich) return;
+    // Die Spalten einer Ansicht gehören der Ansicht, nicht der Druck-Wahl der Veranstaltung.
+    if (!darf || gleich || ansicht) return;
     setMerkFehler(null);
     aendereEinstellungen(id, (x) => ({ ...x, druck: wahl })).then(onGemerkt, (x: unknown) =>
       setMerkFehler(`Die Spaltenwahl ist nicht gemerkt: ${fehlerMeldung(x).text}`),
     );
   }
 
-  const datei = druckDateiname(veranstaltung, gewaehlt.titel);
-  const sichtbar = angebot.filter((l) => l.passt || alleZeigen || l.art === art);
-  const listenKnopf = (l: (typeof angebot)[number]) => (
+  const datei = druckDateiname(veranstaltung, listenTitel);
+  const sichtbar = angebot.filter((l) => l.passt || alleZeigen || l.art === auswahl);
+  const listenKnopf = (id: Auswahl, text: string, eigene = false) => (
     <button
-      key={l.art}
+      key={id}
       type="button"
       className={s.filterChip}
-      aria-pressed={l.art === art}
-      onClick={() => setArt(l.art)}
+      aria-pressed={id === auswahl}
+      onClick={() => waehlen(id)}
     >
-      {l.titel}
+      {eigene && <span className={d.punkt} aria-hidden="true" />}
+      {text}
     </button>
   );
+  const hakenZeile = (x: { schluessel: string; titel: string }) => ({
+    ...x,
+    an: wahl.spalten.includes(x.schluessel),
+  });
 
   return (
     <Sheet
@@ -168,14 +227,21 @@ export function DrucklisteFenster({
       <section className={a.teil}>
         <h3>Liste</h3>
         <div className={d.chips}>
-          {sichtbar.map(listenKnopf)}
+          {sichtbar.map((l) => listenKnopf(l.art, l.titel))}
+          {ansichten.map((x) => listenKnopf(`ansicht:${x.id}`, x.name, true))}
+          {listenKnopf('frei', 'Frei zusammenstellen')}
           {sichtbar.length < angebot.length && (
             <button type="button" className={d.weitere} onClick={() => setAlleZeigen(true)}>
               ＋ weitere
             </button>
           )}
         </div>
-        {gewaehlt.hinweis && <p className={a.hinweisBlau}>{gewaehlt.hinweis}</p>}
+        {ansichten.length > 0 && (
+          <p className={a.leise}>Punkt = eine eigene Ansicht deines Teams.</p>
+        )}
+        {gewaehlt.hinweis && !ansicht && auswahl !== 'frei' && (
+          <p className={a.hinweisBlau}>{gewaehlt.hinweis}</p>
+        )}
       </section>
       <section className={a.teil}>
         <h3>Einstellungen</h3>
@@ -195,32 +261,50 @@ export function DrucklisteFenster({
         )}
         {art === 'teilnehmer' && (
           <>
-            <div className={d.zeile}>
-              <span>Spalten</span>
-              <span className={d.alleKeine}>
+            <SpaltenHaken
+              zweiSpaltig
+              ueberschrift={`Spalten · ${wahl.spalten.length} gewählt`}
+              gruppen={[
+                {
+                  titel: 'Zur Person',
+                  zeilen: spalten.filter((x) => !istAntwortSpalte(x.schluessel)).map(hakenZeile),
+                },
+                {
+                  titel: 'Antworten',
+                  zeilen: spalten.filter((x) => istAntwortSpalte(x.schluessel)).map(hakenZeile),
+                },
+              ]}
+              onWechsel={umschalten}
+              onAlle={() => spaltenSetzen(() => spalten.map((x) => x.schluessel))}
+              onKeine={() => spaltenSetzen(() => [])}
+            />
+            {kannZaehlen && (
+              <button
+                type="button"
+                className={d.schalterZeile}
+                aria-pressed={zaehlen}
+                onClick={() => setZaehlenWahl(!zaehlen)}
+              >
+                <Schalter an={zaehlen} />
+                <span>
+                  <b>Unten zählen</b>
+                  <small>
+                    Je Auswahl-Spalte, wie oft jede Antwort vorkommt – zum Beispiel je
+                    T-Shirt-Größe.
+                  </small>
+                </span>
+              </button>
+            )}
+            {auswahl === 'frei' && onAlsAnsicht && (
+              <div>
                 <TextKnopf
-                  onClick={() =>
-                    setWahl((w) => ({ ...w, spalten: spalten.map((x) => x.schluessel) }))
-                  }
+                  disabled={wahl.spalten.length === 0}
+                  onClick={() => onAlsAnsicht(wahl.spalten)}
                 >
-                  Alle
+                  Als Ansicht merken …
                 </TextKnopf>
-                <TextKnopf onClick={() => setWahl((w) => ({ ...w, spalten: [] }))}>Keine</TextKnopf>
-              </span>
-              <div className={d.chips}>
-                {spalten.map((x) => (
-                  <button
-                    key={x.schluessel}
-                    type="button"
-                    className={s.filterChip}
-                    aria-pressed={wahl.spalten.includes(x.schluessel)}
-                    onClick={() => umschalten(x.schluessel)}
-                  >
-                    {x.titel}
-                  </button>
-                ))}
               </div>
-            </div>
+            )}
             <div className={d.zeile}>
               <span>Sortiert nach</span>
               <Segment<DruckSortierung>
@@ -242,7 +326,7 @@ export function DrucklisteFenster({
         <div className={d.papier} aria-label="Vorschau">
           <div className={d.kopf}>
             <b>{titel}</b>
-            <span>{gewaehlt.titel}</span>
+            <span>{listenTitel}</span>
           </div>
           {tabelle.oben && <p className={d.oben}>{tabelle.oben}</p>}
           <table>
@@ -271,6 +355,12 @@ export function DrucklisteFenster({
             </tbody>
           </table>
           <p className={d.summe}>{tabelle.summe}</p>
+          {tabelle.zaehlung?.map((z) => (
+            <div key={z.titel} className={d.zaehlung}>
+              <b>{z.titel}</b>
+              <span>{z.zahlen.join(' · ')}</span>
+            </div>
+          ))}
           <div className={d.fuss}>
             <span>{stand}</span>
             <span>

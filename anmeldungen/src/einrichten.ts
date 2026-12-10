@@ -14,6 +14,8 @@ import { schreibbareKalender } from '@shared/ct/kalenderRechte';
 import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
+import { mapLimit } from '@shared/ct/mapLimit';
+import { gemerkt } from './gemerkt';
 import {
   SYSTEMFELDER,
   einstellungenAlsText,
@@ -110,7 +112,7 @@ function gruppe(id: number): Promise<GruppeRoh> {
  * sie, sagt die Erweiterung, was einzurichten ist (Anleitung `docs/betrieb/ANMELDUNGEN.md`).
  */
 export async function anmeldungsArt(): Promise<number | null> {
-  const arten = await ctDaten<{ id: number; name: string }[]>('/group/grouptypes');
+  const arten = await gemerkt<{ id: number; name: string }[]>('/group/grouptypes');
   return arten.find((a) => istAnmeldungArt(a.name))?.id ?? null;
 }
 
@@ -118,7 +120,7 @@ function globaleRechte(): Promise<{
   churchdb?: Record<string, unknown>;
   churchcal?: Record<string, unknown>;
 }> {
-  return ctDaten('/permissions/global');
+  return gemerkt('/permissions/global');
 }
 
 function gruppenRechte(id: number): Promise<Record<string, unknown>> {
@@ -130,11 +132,12 @@ function gruppenRechte(id: number): Promise<Record<string, unknown>> {
 /** Unter welchen eigenen Teams darf man eine Anmeldung anlegen? */
 export async function teamsZumAnlegen(teamIds: number[], artId: number): Promise<number[]> {
   const global = (await globaleRechte()).churchdb;
-  const erlaubt: number[] = [];
-  for (const id of teamIds) {
-    if (darfAnlegen(await gruppenRechte(id), global, artId)) erlaubt.push(id);
-  }
-  return erlaubt;
+  const erlaubt = new Set<number>();
+  // Fund 22: gleichzeitig (höchstens 3, schont ChurchTools – #300) statt nacheinander; zehn Teams kosteten 0,8 s.
+  await mapLimit(teamIds, 3, async (id) => {
+    if (darfAnlegen(await gruppenRechte(id), global, artId)) erlaubt.add(id);
+  });
+  return teamIds.filter((id) => erlaubt.has(id));
 }
 
 /**
@@ -745,12 +748,12 @@ const istLeitung = (r: RolleRoh) => r.type === 'leader' || r.isLeader === true;
 
 /** **Die Leitungsrollen** (alle Gruppenarten) – sie zählen nicht als Teilnehmer (`belegungAus`, #623). */
 export async function leitungsRollen(): Promise<Set<number>> {
-  const rollen = await ctDaten<RolleRoh[]>('/group/roles');
+  const rollen = await gemerkt<RolleRoh[]>('/group/roles');
   return new Set(rollen.filter(istLeitung).map((r) => r.id));
 }
 
 async function leiterRolle(gruppenart: number): Promise<number> {
-  const rollen = await ctDaten<RolleRoh[]>('/group/roles');
+  const rollen = await gemerkt<RolleRoh[]>('/group/roles');
   const r = rollen.find((x) => x.groupTypeId === gruppenart && istLeitung(x));
   if (!r) throw new ApiError(422, 'Die Gruppenart dieser Veranstaltung hat keine Leiter-Rolle.');
   return r.id;
@@ -763,7 +766,7 @@ async function leiterRolle(gruppenart: number): Promise<number> {
 export async function teilnehmerRolle(id: number): Promise<number> {
   const g = await gruppe(id);
   if (typeof g.settings?.signUpOverrideRoleId === 'number') return g.settings.signUpOverrideRoleId;
-  const rollen = (await ctDaten<RolleRoh[]>('/group/roles')).filter(
+  const rollen = (await gemerkt<RolleRoh[]>('/group/roles')).filter(
     (r) => r.groupTypeId === Number(g.information?.groupTypeId) && !istLeitung(r),
   );
   const r = rollen.find((x) => x.isDefault) ?? rollen.find((x) => x.type === 'participant');

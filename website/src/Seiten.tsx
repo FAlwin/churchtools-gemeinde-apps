@@ -113,10 +113,8 @@ export function Seiten({
     /** Nach jedem Statuswechsel und jedem Veröffentlichen: Der Zähler am Reiter „Freigaben“ liest neu. */
     onGeaendert: () => void;
     /**
-     * Die Website-Gruppe – an ihre Leitung gehen die Mails beim Einreichen und Löschen anfragen (W3b-3). **Bis W3b-4c** auch für
-     * Seiten einer Untergruppe: Ein Untergruppen-Redakteur sieht die Mitglieder der Website-Gruppe nicht (Messung W3b-4-0),
-     * findet also keine Leitung – „niemand“, es geht keine Mail und es erscheint kein Hinweis. Die Leitung sieht die Seite
-     * trotzdem unter „Freigaben“ (Zähler am Reiter).
+     * Die Website-Gruppe – an ihre Leitung gehen die Mails beim Einreichen und Löschen anfragen (W3b-3). Bei Seiten einer
+     * Untergruppe zusätzlich an deren Leitung, und der Text nennt den Bereich (W3b-4c, `mailVersand.ts`).
      */
     gruppe: number;
   };
@@ -248,8 +246,15 @@ export function Seiten({
     }
   };
 
-  /** Wohin die Mails gehören (W3b-3). */
-  const mailOrt = (gruppe: number) => ({ modul, entwuerfe: kategorie, gruppe });
+  /** Wohin die Mails gehören (W3b-3) – mit dem Zugang für die Absender-Gruppe (W3b-4c). */
+  const mailOrt = (gruppe: number) => ({ modul, entwuerfe: kategorie, gruppe, zugang });
+  /** Der Bereich einer Seite für die Mail (W3b-4c): Gruppe und Name – `null` = die Website. */
+  const mailBereich = (s: Seite) => {
+    const b = bereichVon(s);
+    return b === null
+      ? null
+      : { gruppe: b, name: bereichsName(namen ?? { website: 'Website', untergruppen: [] }, b) };
+  };
   /** Der kurze Hinweis zur Mail – hängt an einen schon gesetzten Hinweis an, ersetzt ihn nicht. */
   const hinweisen = (ergebnis: MailErgebnis, zweck: MailZweck) => {
     const h = mailHinweis(ergebnis, zweck);
@@ -264,7 +269,11 @@ export function Seiten({
       freigabe.onGeaendert();
       // Erst jetzt, nachdem der Status geschrieben und nachgelesen ist – und die Mail ändert nichts an dem, was gilt.
       hinweisen(
-        await mailAnLeitung(mailOrt(freigabe.gruppe), { art: 'eingereicht', seite: s.titel }, ich),
+        await mailAnLeitung(
+          mailOrt(freigabe.gruppe),
+          { art: 'eingereicht', seite: s.titel, bereich: mailBereich(s) },
+          ich,
+        ),
         'einreichen',
       );
     }, 'Die Seite wurde nicht eingereicht.');
@@ -282,7 +291,7 @@ export function Seiten({
       hinweisen(
         await mailAnLeitung(
           mailOrt(freigabe.gruppe),
-          { art: 'loeschenAngefragt', seite: s.titel },
+          { art: 'loeschenAngefragt', seite: s.titel, bereich: mailBereich(s) },
           ich,
         ),
         'loeschen',
@@ -313,7 +322,7 @@ export function Seiten({
         hinweisen(
           await mailFreigaben(
             mailOrt(freigabe.gruppe),
-            [{ titel: s.titel, einreicher: eingereicht.von }],
+            [{ titel: s.titel, einreicher: eingereicht.von, bereich: bereichVon(s) }],
             ich,
           ),
           'freigeben',

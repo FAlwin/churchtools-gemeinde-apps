@@ -40,7 +40,7 @@ export default defineConfig({
     // Aufrufen des vorigen Tests). Dieselbe Fehlerklasse, dieselbe Antwort: einmal hier.
     clearMocks: true,
     // ui/ (gemeinsame Bausteine, #469), shared/ (Regeln aller Apps), anmeldungen/ (#474), formular/ (das
-    // öffentliche Formular, A6-1 #542), dienstplaner/, organigramm/, protokolle/, gebetsabend/, website/ und scripts/ haben keinen eigenen Testlauf – ihre Tests laufen hier mit.
+    // öffentliche Formular, A6-1 #542), dienstplaner/, organigramm/, protokolle/, gebetsabend/, website/, bruecke/ (die ProPresenter-Brücke, A17-2b) und scripts/ haben keinen eigenen Testlauf – ihre Tests laufen hier mit.
     include: [
       'src/**/*.test.{ts,tsx}',
       '../ui/**/*.test.{ts,tsx}',
@@ -52,6 +52,7 @@ export default defineConfig({
       '../protokolle/src/**/*.test.{ts,tsx}',
       '../gebetsabend/src/**/*.test.{ts,tsx}',
       '../website/src/**/*.test.{ts,tsx}',
+      '../bruecke/src/**/*.test.ts',
       // Werkzeuge mit eigenen Regeln (Formular hochladen, 15.10.2026).
       '../scripts/**/*.test.mjs',
     ],

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLaden } from '@ui/ct/useLaden';
 import { Icon } from '@ui/icons/icons';
 import { Segment } from '@ui/bedienung/Segment';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ReiterLeiste } from '@ui/bedienung/ReiterLeiste';
 import { Sheet } from '@ui/fenster/Sheet';
 import { AnmeldeFormular, type BaukastenHaken } from '@ui/anmeldeformular/AnmeldeFormular';
@@ -9,8 +10,6 @@ import { musterAntworten } from '@ui/anmeldeformular/daten';
 import {
   ERSTER_SCHRITT,
   FELDER_MAX,
-  geburtsdatumAn,
-  mitWer,
   platzBelegt,
   type Feld,
   type Formular,
@@ -18,6 +17,7 @@ import {
   type OeffentlicheEinstellungen,
 } from '@shared/anmeldung/formular';
 import {
+  EMPFOHLEN,
   amEnde,
   bereichVon,
   einordnen,
@@ -52,9 +52,11 @@ import {
   umbenennen,
 } from './einrichten';
 import { FeldBearbeiten } from './FeldBearbeiten';
-import { BausteineTafel, type NeuerBaustein } from './BaukastenLeiste';
+import { BausteineTafel } from './BaukastenLeiste';
+import { empfohlenBaustein, type NeuerBaustein } from './bausteinGruppen';
+import { geburtsdatumHinweis, type GeburtsHinweis } from './geburtsdatumHinweis';
 import { DesignTafel } from './DesignTafel';
-import { ersetzeFeld, istFest, mitAntworten } from './baukastenEntwurf';
+import { HERVOR_MS, darfEntfernen, ersetzeFeld, istFest, mitAntworten } from './baukastenEntwurf';
 import { BausteinSymbol } from './bausteinIcons';
 import { useSchlange } from './useSchlange';
 import { hinweisZu } from './hinweise';
@@ -116,6 +118,7 @@ export function Baukasten({
   bildUrl,
   darf,
   heute,
+  onZurueck,
   onGespeichert,
 }: {
   id: number;
@@ -125,6 +128,8 @@ export function Baukasten({
   bildUrl: string | null;
   darf: boolean;
   heute: string;
+  /** „‹ Zurück“ in der Kopfzeile – zurück zur Veranstaltung (Vorbereiten). */
+  onZurueck: () => void;
   /** Nach jedem Speichern: neu laden und – wenn `umkehrbar` – „Rückgängig“ anbieten. */
   onGespeichert: (text: string, umkehrbar: boolean) => void;
 }) {
@@ -197,6 +202,24 @@ export function Baukasten({
       ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   });
 
+  /**
+   * „Schon im Formular“: zur Frage springen und sie kurz hervorheben (A1). `n` zählt hoch, damit ein zweiter Tipp
+   * auf dieselbe Zeile neu beginnt.
+   */
+  const [hervor, setHervor] = useState<{ feldId: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!hervor) return;
+    document
+      .querySelector(`[data-feld="${hervor.feldId}"]`)
+      ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    const uhr = setTimeout(() => setHervor(null), HERVOR_MS);
+    return () => clearTimeout(uhr);
+  }, [hervor]);
+  function springen(feldId: string) {
+    setBlatt(null);
+    setHervor((alt) => ({ feldId, n: (alt?.n ?? 0) + 1 }));
+  }
+
   // Das Gemeindelogo aus ChurchTools einmal holen (`undefined` = lädt noch, `null` = keins hinterlegt).
   const logoStand = useLaden(() => gemeindeLogo(), []).stand;
   const ctLogo: string | null | undefined =
@@ -237,17 +260,15 @@ export function Baukasten({
   }, [ctLogo, darf]);
 
   /**
-   * **„Wer meldet sich an?“ direkt im Baukasten** (Alwin, 14.10.2026) – dieselbe Änderung wie im Reiter
-   * Veranstaltung (`mitWer`), gleich im Formular zu sehen.
+   * **„Wer meldet sich an?“ direkt im Baukasten** (Alwin, 14.10.2026) – dieselbe Änderung wie im Reiter Veranstaltung,
+   * gleich im Formular zu sehen. Seit A1 ändert sie nur noch `wer`: Das Geburtsdatum ist ein Baustein und bleibt, wie
+   * es ist (vorher setzte der Schalter es mit jedem Wechsel auf Pflicht oder aus).
    */
-  function werAendern(neu: OeffentlicheEinstellungen['wer'], geburt: boolean) {
+  function werAendern(neu: OeffentlicheEinstellungen['wer']) {
     feldSichern();
     setLokalWer(neu);
-    const formularNeu = mitWer({ ...e, formular: formularRef.current }, neu, geburt).formular;
-    setLokalF(formularNeu);
-    bedingungenAuffrischen(formularNeu);
     void tun('„Wer meldet sich an?“ gespeichert.', () =>
-      aendereEinstellungen(id, (frisch) => mitWer(frisch, neu, geburt)),
+      aendereEinstellungen(id, (frisch) => ({ ...frisch, wer: neu })),
     );
   }
 
@@ -356,6 +377,9 @@ export function Baukasten({
     );
     setSperre(null);
     setLokalF(neu);
+    // Das ✕ steht an jeder Frage – auch während eine andere bearbeitet wird: Fiel deren Bedingung mit weg, übernimmt
+    // der Entwurf das, sonst schriebe das nächste Speichern sie zurück.
+    bedingungenAuffrischen(neu);
     const zusatz = weggefallenText(weggefallen);
     void tun(
       (ergebnis) => {
@@ -522,7 +546,6 @@ export function Baukasten({
       <FeldWerkzeug
         f={f}
         beweglich={beweglich}
-        fest={fest}
         hochGesperrt={i <= 0}
         runterGesperrt={i < 0 || i >= liste.length - 1}
         onHoch={() => hochRunter(f, bereich, -1)}
@@ -538,7 +561,7 @@ export function Baukasten({
       lueckeDavor && luecke(),
       <div
         key="feld"
-        className={`${k.huelle} ${schritt ? k.schrittHuelle : ''} ${istAktiv ? k.aktiv : ''} ${fest ? k.fest : ''} ${ziehbar ? k.ziehbar : ''} ${ziehtFeld === f.id ? k.wirdGezogen : ''} ${f.bed ? k.bedingt : ''}`}
+        className={`${k.huelle} ${schritt ? k.schrittHuelle : ''} ${istAktiv ? k.aktiv : ''} ${fest ? k.fest : ''} ${ziehbar ? k.ziehbar : ''} ${ziehtFeld === f.id ? k.wirdGezogen : ''} ${f.bed ? k.bedingt : ''} ${hervor?.feldId === f.id ? k.hervor : ''}`}
         data-feld={f.id}
         data-bereich={bereich}
         data-ende={amEnde(f) ? '' : undefined}
@@ -597,6 +620,22 @@ export function Baukasten({
             )}
           </>
         )}
+        {/* ✕ beim Darüberfahren (am Handy: sobald die Frage gewählt ist) – dieselbe Regel und derselbe Weg wie der
+            Papierkorb im Werkzeug: `darfEntfernen`, `entfernen` (mit „Rückgängig“ der App). */}
+        {darfEntfernen(f) && (
+          <button
+            type="button"
+            className={k.entfernen}
+            aria-label={`Frage entfernen: ${f.typ === 'schritt' ? feldName(f) : f.frage || 'Trennlinie'}`}
+            title="Entfernen"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              entfernen(f);
+            }}
+          >
+            <Icon name="x" size={14} stroke={2.2} />
+          </button>
+        )}
       </div>,
       lueckeDanach && luecke(),
     ];
@@ -609,6 +648,32 @@ export function Baukasten({
     einstellungen: { ...e, wer, formular: anzeigeFormular, gestaltung },
     bildUrl,
   };
+
+  /**
+   * **Geburtsdatum fehlt, wo es gebraucht wird** (A1, Fund 11): ein Hinweis mit Knopf statt des Schalters. Der Knopf
+   * setzt den Baustein auf dem Weg, den auch das Antippen in der Leiste nimmt (`einfuegen`) – an seinem Platz, wenn
+   * er schon im Formular steht, sonst unter dem gewählten Feld. Von selbst ändert sich nichts.
+   */
+  function geburtsdatumNachtragen() {
+    const fo = formularRef.current;
+    const x = EMPFOHLEN.find((y) => y.id === 'birth')!;
+    const vorhanden = [...fo.anmeldung, ...fo.person].find((f) => f.id === 'birth');
+    const bereich = bereichVon(fo, 'birth');
+    einfuegen(
+      empfohlenBaustein(x, vorhanden),
+      bereich ? { bereich, vorId: naechsteId(fo, 'birth') } : undefined,
+    );
+  }
+  const geburtsHinweis = geburtsdatumHinweis(formular, wozuGeburtsdatum(e.preis), wer);
+  const hinweisZeile = (h: GeburtsHinweis | null) =>
+    h && (
+      <p className={k.geburtHinweis} role="alert">
+        {h.text}{' '}
+        <TextKnopf kompakt onClick={geburtsdatumNachtragen}>
+          {h.knopf === 'hinzufuegen' ? 'Geburtsdatum hinzufügen' : 'als Pflicht'}
+        </TextKnopf>
+      </p>
+    );
 
   const haken: BaukastenHaken = {
     feld: huelle,
@@ -633,7 +698,12 @@ export function Baukasten({
       </div>
     ) : undefined,
     hinweis: hinweisKnopf,
-    hinweisText: hinweisKasten,
+    hinweisText: (wo) => (
+      <>
+        {hinweisKasten(wo)}
+        {wo === 'teil' && hinweisZeile(geburtsHinweis.kinder)}
+      </>
+    ),
     // Ein mehrzeiliges Feld, damit lange Namen umbrechen wie im Formular (am Handy wurde „TEST A5 Bauka…“
     // abgeschnitten); Enter speichert statt einer neuen Zeile.
     titel: (
@@ -656,17 +726,21 @@ export function Baukasten({
         }}
       />
     ),
+    // Begrüßungstext als leiser Textknopf, solange er leer ist; darunter der Hinweis zum Preis (Geburtsdatum, A1).
     einleitung: (
-      <textarea
-        className={k.einleitung}
-        value={gestaltung.text}
-        maxLength={1200}
-        rows={Math.max(2, gestaltung.text.split('\n').length)}
-        placeholder="+ Begrüßungstext hinzufügen"
-        aria-label="Begrüßungstext"
-        onChange={(ev) => gestalten({ ...gestaltung, text: ev.target.value })}
-        onBlur={designSichern}
-      />
+      <>
+        <textarea
+          className={k.einleitung}
+          value={gestaltung.text}
+          maxLength={1200}
+          rows={Math.max(1, gestaltung.text.split('\n').length)}
+          placeholder="+ Begrüßungstext"
+          aria-label="Begrüßungstext"
+          onChange={(ev) => gestalten({ ...gestaltung, text: ev.target.value })}
+          onBlur={designSichern}
+        />
+        {hinweisZeile(geburtsHinweis.preis)}
+      </>
     ),
     // Das Titelbild gibt es nur hier, direkt im Bild (Alwin: „Titelbild ändern gibt es zweimal“).
     bild: (
@@ -707,10 +781,9 @@ export function Baukasten({
     <BausteineTafel
       formular={formular}
       wer={wer}
-      geburtsdatum={geburtsdatumAn(formular)}
-      wozuGeburtsdatum={wozuGeburtsdatum(e.preis)}
       onWer={werAendern}
       ziehbar={ziehenAn}
+      onSpringen={springen}
       onNeu={(b) => {
         setBlatt(null);
         einfuegen(b);
@@ -756,47 +829,20 @@ export function Baukasten({
 
   return (
     <div className={k.baukasten} onDragEnd={ziehenEnde}>
-      <div className={`${k.kopfleiste} ${stand.art === 'fehler' ? k.kopfleisteKlebt : ''}`}>
-        {darf ? (
-          status
-        ) : (
-          <span className={k.status}>Nur die Leitung kann das Formular ändern.</span>
-        )}
-        <div className={k.rechts}>
-          {(zeigeVorschau || blick === 'formular') && (
-            <Segment
-              ariaLabel="Größe der Ansicht"
-              value={geraet}
-              onChange={setGeraet}
-              options={[
-                { value: 'computer', label: 'Computer' },
-                { value: 'handy', label: 'Handy' },
-              ]}
-            />
-          )}
-          {darf && (
-            <button
-              type="button"
-              className={k.schalterZeile}
-              aria-pressed={vorschau}
-              onClick={() => {
-                feldSichern();
-                setAktiv(null);
-                neuerEntwurf(null);
-                setVorschau(!vorschau);
-              }}
-            >
-              Vorschau
-              <span className={`${k.miniSchalter} ${vorschau ? k.an : ''}`} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {!zeigeVorschau && (
-        <div className={k.formularReiter}>
+      {/* EINE Zeile (A1, E85): zurück · Name · Formular/Bedingungen · Computer/Handy · Vorschau, rechts der Speicherhinweis.
+          Am Handy bricht sie um, scrollt aber nie waagrecht. */}
+      <div className={`${k.kopfzeile} ${stand.art === 'fehler' ? k.kopfleisteKlebt : ''}`}>
+        <TextKnopf onClick={onZurueck}>
+          <Icon name="chev-left" size={16} />
+          Zurück
+        </TextKnopf>
+        <span className={k.kopfName} title={name}>
+          {name}
+        </span>
+        {!zeigeVorschau && (
           <ReiterLeiste
             oben
+            flach
             name="Formular oder Bedingungen"
             aktiv={blick}
             onWechsel={blickWechseln}
@@ -810,8 +856,42 @@ export function Baukasten({
               },
             ]}
           />
-        </div>
-      )}
+        )}
+        {(zeigeVorschau || blick === 'formular') && (
+          <Segment
+            ariaLabel="Größe der Ansicht"
+            value={geraet}
+            onChange={setGeraet}
+            options={[
+              { value: 'computer', label: 'Computer' },
+              { value: 'handy', label: 'Handy' },
+            ]}
+          />
+        )}
+        {darf && (
+          <button
+            type="button"
+            className={k.schalterZeile}
+            aria-pressed={vorschau}
+            onClick={() => {
+              feldSichern();
+              setAktiv(null);
+              neuerEntwurf(null);
+              setVorschau(!vorschau);
+            }}
+          >
+            Vorschau
+            <span className={`${k.miniSchalter} ${vorschau ? k.an : ''}`} aria-hidden="true" />
+          </button>
+        )}
+        <span className={k.kopfStatus}>
+          {darf ? (
+            status
+          ) : (
+            <span className={k.status}>Nur die Leitung kann das Formular ändern.</span>
+          )}
+        </span>
+      </div>
 
       {!zeigeVorschau && blick === 'bedingungen' ? (
         <RegelListe

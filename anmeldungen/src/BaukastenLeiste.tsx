@@ -1,13 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@ui/icons/icons';
-import { Schalter } from '@ui/bedienung/Schalter';
-import {
-  BAUSTEINE,
-  FELDER_MAX,
-  type Feld,
-  type Feldtyp,
-  type Formular,
-} from '@shared/anmeldung/formular';
+import { Segment } from '@ui/bedienung/Segment';
+import { BAUSTEINE, FELDER_MAX, type Feld, type Formular } from '@shared/anmeldung/formular';
 import {
   EMPFOHLEN,
   bausteinFeld,
@@ -15,140 +9,81 @@ import {
   type Bereich,
 } from '@shared/anmeldung/baukasten';
 import { BausteinSymbol, type BausteinIcon } from './bausteinIcons';
-import { WER_TEXT, geburtsdatumNoetigText } from './anzeige';
+import {
+  EMPFOHLEN_GRUPPE,
+  GRUPPEN_NAME,
+  SYMBOL_EMPFOHLEN,
+  SYMBOL_TYP,
+  empfohlenBaustein,
+  schonImFormular,
+  type NeuerBaustein,
+  type LeistenGruppe,
+} from './bausteinGruppen';
+import { WER_TEXT } from './anzeige';
 import k from './Baukasten.module.scss';
 
 /**
- * **Die Leiste rechts im Baukasten** (A5): „Bausteine“ wie bei Campflow (Kacheln zum Ziehen oder Antippen, mit
- * Suche); „Design“ steht in `DesignTafel.tsx`. Sie ändert nichts selbst – sie meldet dem Baukasten, was gezogen
- * oder angetippt wurde.
+ * **Die Leiste rechts im Baukasten** (A5, aufgeräumt in A1/E85): „Bausteine“ als schlanke Zeilen in Gruppen (Personen ·
+ * Häufig · Eigene Frage · Gestaltung) zum Ziehen oder Antippen, mit Suche; darunter „Schon im Formular“ – zugeklappt,
+ * ein Tipp springt zur Frage. „Design“ steht in `DesignTafel.tsx`. Sie ändert nichts selbst – sie meldet dem Baukasten,
+ * was gezogen oder angetippt wurde.
  */
 
-/** Ein Baustein, der ins Formular kommt: das fertige Feld und wohin es beim Antippen gehört. */
-export interface NeuerBaustein {
-  name: string;
-  feld: Feld;
-  bereich: Bereich;
-}
-
-const SYMBOL_EMPFOHLEN: Record<string, BausteinIcon> = {
-  birth: 'geburt',
-  anrede: 'anrede',
-  tel: 'telefon',
-  adresse: 'anschrift',
-  notfall: 'notfall',
-  allergy: 'essen',
-  health: 'gesund',
-  foto: 'foto',
-  note: 'notiz',
-  eltern: 'eltern',
-  sign: 'unterschrift',
-};
-
-const SYMBOL_TYP: Partial<Record<Feldtyp, BausteinIcon>> = {
-  text: 'text',
-  textarea: 'textarea',
-  janein: 'janein',
-  check: 'check',
-  radio: 'radio',
-  select: 'select',
-  multi: 'multi',
-  date: 'date',
-  number: 'number',
-  liste: 'liste',
-  ueberschrift: 'ueberschrift',
-  info: 'info',
-  trenner: 'trenner',
-  schritt: 'schritt',
-};
+export type { NeuerBaustein };
 
 type Wer = 'familie' | 'einzeln' | 'kinder';
 
 /**
- * **„Wer meldet sich an?“ oben in der Leiste** (Alwin, 14.10.2026: „ja, auch im Baukasten“) – dieselbe
- * Einstellung wie im Reiter Veranstaltung; bestimmt den Bereich „Wer nimmt teil?“ und „+ Weitere Person“.
+ * **„Wer meldet sich an?“ oben in der Leiste** (Alwin, 14.10.2026: „ja, auch im Baukasten“) – dieselbe Einstellung wie
+ * im Reiter Veranstaltung; bestimmt den Bereich „Wer nimmt teil?“ und „+ Weitere Person“. In A1 in einer Zeile; A2
+ * ersetzt sie durch Bausteine (E85). Das Geburtsdatum hängt nicht mehr daran (A1, Fund 11).
  */
-function WerWahl({
-  wer,
-  geburtsdatum,
-  wozuGeburtsdatum: wozu,
-  onWer,
-}: {
-  wer: Wer;
-  geburtsdatum: boolean;
-  wozuGeburtsdatum: 'alter' | 'geschwister' | null;
-  onWer: (wer: Wer, geburtsdatum: boolean) => void;
-}) {
+function WerWahl({ wer, onWer }: { wer: Wer; onWer: (wer: Wer) => void }) {
   return (
     <div className={k.werWahl}>
       <h3 className={k.gruppe}>Wer meldet sich an?</h3>
-      {(Object.keys(WER_TEXT) as Wer[]).map((x) => (
-        <button
-          key={x}
-          type="button"
-          className={k.vorlage}
-          aria-pressed={x === wer}
-          onClick={() => x !== wer && onWer(x, geburtsdatum)}
-        >
-          <b>{WER_TEXT[x][0]}</b>
-          <small>{WER_TEXT[x][1]}</small>
-        </button>
-      ))}
-      <button
-        type="button"
-        className={k.schalterZeile}
-        aria-pressed={geburtsdatum}
-        onClick={() => onWer(wer, !geburtsdatum)}
-      >
-        <Schalter an={geburtsdatum} />
-        Geburtsdatum abfragen (Pflicht)
-      </button>
-      {wozu && !geburtsdatum && (
-        <p className={k.fehler} role="alert">
-          {geburtsdatumNoetigText(wozu)}
-        </p>
-      )}
+      <Segment
+        verbunden
+        ariaLabel="Wer meldet sich an?"
+        value={wer}
+        onChange={(x) => x !== wer && onWer(x)}
+        options={(Object.keys(WER_TEXT) as Wer[]).map((x) => ({
+          value: x,
+          label: WER_TEXT[x][0],
+          name: `${WER_TEXT[x][0]} – ${WER_TEXT[x][1]}`,
+        }))}
+      />
     </div>
   );
 }
 
-function alleFelder(f: Formular): Feld[] {
-  return [...f.anmeldung, ...f.person];
-}
-
-function Kachel({
+/**
+ * Eine schlanke Zeile: kleines Symbol, Name, „+“ rechts. Ein <div> statt <button>: In Firefox lassen sich Knöpfe nicht
+ * ziehen. Bedienbar bleibt es per Tastatur. Das „+“ ist nur ein Zeichen – die ganze Zeile ist der Knopf.
+ */
+function Zeile({
   name,
   symbol,
-  benutzt,
   ziehbar,
   onNeu,
   onZiehen,
 }: {
   name: string;
   symbol: BausteinIcon;
-  benutzt: boolean;
   ziehbar: boolean;
   onNeu: () => void;
   onZiehen: () => void;
 }) {
-  // Ein <div> statt <button>: In Firefox lassen sich Knöpfe nicht ziehen. Bedienbar bleibt es per Tastatur.
   return (
     <div
       role="button"
-      tabIndex={benutzt ? -1 : 0}
-      className={k.kachel}
-      draggable={!benutzt && ziehbar}
-      aria-disabled={benutzt}
-      title={
-        benutzt
-          ? 'Ist schon im Formular'
-          : ziehbar
-            ? 'Ins Formular ziehen oder antippen'
-            : 'Antippen'
-      }
-      onClick={() => !benutzt && onNeu()}
+      tabIndex={0}
+      className={k.zeile}
+      draggable={ziehbar}
+      title={ziehbar ? 'Ins Formular ziehen oder antippen' : 'Antippen'}
+      onClick={onNeu}
       onKeyDown={(e) => {
-        if (benutzt || (e.key !== 'Enter' && e.key !== ' ')) return;
+        if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         onNeu();
       }}
@@ -158,26 +93,49 @@ function Kachel({
         onZiehen();
       }}
     >
-      {benutzt && (
-        <span className={k.haken} aria-hidden="true">
-          <Icon name="check" size={14} stroke={2.6} />
-        </span>
-      )}
-      <BausteinSymbol name={symbol} />
-      {name}
+      <BausteinSymbol name={symbol} size={16} />
+      <span className={k.zeileName}>{name}</span>
+      <Icon name="plus" size={14} stroke={2.2} />
     </div>
   );
 }
 
-/** Kopf einer Kachel-Gruppe – zum Ein- und Ausklappen, mit Zahl. */
+/** Eine Zeile unter „Schon im Formular“: gleiche Form, ein Tipp springt zur Frage (kein Ziehen, kein „+“). */
+function ZeileImFormular({
+  name,
+  symbol,
+  onSpringen,
+}: {
+  name: string;
+  symbol: BausteinIcon;
+  onSpringen: () => void;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`${k.zeile} ${k.zeileSprung}`}
+      title="Zur Frage springen"
+      onClick={onSpringen}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        onSpringen();
+      }}
+    >
+      <BausteinSymbol name={symbol} size={16} />
+      <span className={k.zeileName}>{name}</span>
+    </div>
+  );
+}
+
+/** Kopf einer Gruppe zum Ein- und Ausklappen. */
 function GruppenKopf({
   name,
-  zahl,
   offen,
   onKlick,
 }: {
   name: string;
-  zahl: string;
   offen: boolean;
   onKlick: () => void;
 }) {
@@ -185,7 +143,6 @@ function GruppenKopf({
     <button type="button" className={k.gruppenKopf} aria-expanded={offen} onClick={onKlick}>
       <Icon name="chev-down" size={14} stroke={2.4} />
       {name}
-      <span className={k.zahl}>{zahl}</span>
     </button>
   );
 }
@@ -193,25 +150,24 @@ function GruppenKopf({
 export function BausteineTafel({
   formular,
   wer,
-  geburtsdatum,
-  wozuGeburtsdatum,
   onWer,
   ziehbar,
   onNeu,
   onZiehen,
+  onSpringen,
   ausgeblendet,
   onWiederZeigen,
   platz,
 }: {
   formular: Formular;
   wer: Wer;
-  geburtsdatum: boolean;
-  wozuGeburtsdatum: 'alter' | 'geschwister' | null;
-  onWer: (wer: Wer, geburtsdatum: boolean) => void;
-  /** Mit Maus: Kacheln lassen sich ziehen; am Handy nur antippen (landet unter dem gewählten Feld). */
+  onWer: (wer: Wer) => void;
+  /** Mit Maus: Zeilen lassen sich ziehen; am Handy nur antippen (landet unter dem gewählten Feld). */
   ziehbar: boolean;
   onNeu: (b: NeuerBaustein) => void;
   onZiehen: (b: NeuerBaustein) => void;
+  /** Ein Tipp auf eine Zeile unter „Schon im Formular“: zur Frage springen. */
+  onSpringen: (feldId: string) => void;
   /** Eigene Felder, die ausgeblendet sind (Antworten bleiben) – lassen sich zurückholen. */
   ausgeblendet: Feld[];
   onWiederZeigen: (f: Feld) => void;
@@ -219,21 +175,21 @@ export function BausteineTafel({
   platz: number;
 }) {
   const [suche, setSuche] = useState('');
-  const [offen, setOffen] = useState({ empfohlen: true, frage: true, gestaltung: true });
-  const umschalten = (g: keyof typeof offen) => setOffen({ ...offen, [g]: !offen[g] });
+  // Beim Öffnen immer zugeklappt (A1, E85).
+  const [imFormularOffen, setImFormularOffen] = useState(false);
   const passt = (name: string) => name.toLowerCase().includes(suche.trim().toLowerCase());
-  const da = new Map(alleFelder(formular).map((f) => [f.id, f]));
+  const da = new Map([...formular.anmeldung, ...formular.person].map((f) => [f.id, f]));
 
-  const empfohlen = EMPFOHLEN.filter((x) => passt(x.name)).map((x) => {
+  // Empfohlene Bausteine, die noch nicht im Formular sind (die anderen stehen unter „Schon im Formular“).
+  const empfohlen = EMPFOHLEN.filter((x) => {
     const vorhanden = da.get(x.id);
-    const b: NeuerBaustein = {
-      name: x.name,
-      // Ein ausgeschaltetes Feld wird wieder eingeschaltet – mit seiner Spalte und seinen Antworten.
-      feld: vorhanden ? { ...vorhanden, zustand: x.feld.zustand } : x.feld,
-      bereich: x.bereich,
-    };
-    return { b, benutzt: !!vorhanden && vorhanden.zustand !== 'aus', id: x.id };
-  });
+    return passt(x.name) && !(vorhanden && vorhanden.zustand !== 'aus');
+  }).map((x) => ({
+    b: empfohlenBaustein(x, da.get(x.id)),
+    gruppe: EMPFOHLEN_GRUPPE[x.id],
+    symbol: SYMBOL_EMPFOHLEN[x.id],
+    id: x.id,
+  }));
   // Eigene Fragen gelten meist pro Person; bei „einzeln“ gibt es ohnehin nur eine.
   const eigenerBereich: Bereich = wer === 'einzeln' ? 'anmeldung' : 'person';
   const eigene = (gruppe: 'frage' | 'gestaltung') =>
@@ -245,7 +201,33 @@ export function BausteineTafel({
         bereich: eigenerBereich,
       },
     }));
+  const imFormular = schonImFormular(formular).filter((z) => passt(z.name));
   const prozent = Math.min(100, Math.round(platz * 100));
+
+  const gruppe = (g: LeistenGruppe) => {
+    const zeilen =
+      g === 'personen' || g === 'haeufig'
+        ? empfohlen
+            .filter((x) => x.gruppe === g)
+            .map((x) => ({ key: x.id, b: x.b, symbol: x.symbol }))
+        : eigene(g).map((x) => ({ key: x.typ, b: x.b, symbol: SYMBOL_TYP[x.typ] ?? 'text' }));
+    if (!zeilen.length) return null;
+    return (
+      <div key={g} className={k.bausteinGruppe}>
+        <h3 className={k.gruppe}>{GRUPPEN_NAME[g]}</h3>
+        {zeilen.map(({ key, b, symbol }) => (
+          <Zeile
+            key={key}
+            name={b.name}
+            symbol={symbol}
+            ziehbar={ziehbar}
+            onNeu={() => onNeu(b)}
+            onZiehen={() => onZiehen(b)}
+          />
+        ))}
+      </div>
+    );
+  };
 
   return (
     <div className={k.tafel}>
@@ -257,64 +239,26 @@ export function BausteineTafel({
         aria-label="Bausteine durchsuchen"
         onChange={(e) => setSuche(e.target.value)}
       />
-      {!suche.trim() && (
-        <WerWahl
-          wer={wer}
-          geburtsdatum={geburtsdatum}
-          wozuGeburtsdatum={wozuGeburtsdatum}
-          onWer={onWer}
-        />
-      )}
-      {empfohlen.length > 0 && (
-        <>
+      {!suche.trim() && <WerWahl wer={wer} onWer={onWer} />}
+      {(['personen', 'haeufig', 'frage', 'gestaltung'] as const).map(gruppe)}
+      {imFormular.length > 0 && (
+        <div className={k.bausteinGruppe}>
           <GruppenKopf
-            name="Empfohlen"
-            zahl={`${empfohlen.filter((x) => x.benutzt).length} von ${empfohlen.length} im Formular`}
-            offen={offen.empfohlen}
-            onKlick={() => umschalten('empfohlen')}
+            name={`Schon im Formular (${imFormular.length})`}
+            offen={imFormularOffen}
+            onKlick={() => setImFormularOffen(!imFormularOffen)}
           />
-          <div className={k.kacheln} hidden={!offen.empfohlen}>
-            {empfohlen.map(({ b, benutzt, id }) => (
-              <Kachel
-                key={id}
-                name={b.name}
-                symbol={SYMBOL_EMPFOHLEN[id]}
-                benutzt={benutzt}
-                ziehbar={ziehbar}
-                onNeu={() => onNeu(b)}
-                onZiehen={() => onZiehen(b)}
+          {imFormularOffen &&
+            imFormular.map((z) => (
+              <ZeileImFormular
+                key={z.feldId}
+                name={z.name}
+                symbol={z.symbol}
+                onSpringen={() => onSpringen(z.feldId)}
               />
             ))}
-          </div>
-        </>
+        </div>
       )}
-      {(['frage', 'gestaltung'] as const).map((gruppe) => {
-        const liste = eigene(gruppe);
-        if (!liste.length) return null;
-        return (
-          <div key={gruppe}>
-            <GruppenKopf
-              name={gruppe === 'frage' ? 'Eigene Fragen' : 'Gestaltung'}
-              zahl={String(liste.length)}
-              offen={offen[gruppe]}
-              onKlick={() => umschalten(gruppe)}
-            />
-            <div className={k.kacheln} hidden={!offen[gruppe]}>
-              {liste.map(({ typ, b }) => (
-                <Kachel
-                  key={typ}
-                  name={b.name}
-                  symbol={SYMBOL_TYP[typ] ?? 'text'}
-                  benutzt={false}
-                  ziehbar={ziehbar}
-                  onNeu={() => onNeu(b)}
-                  onZiehen={() => onZiehen(b)}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })}
       {ausgeblendet.length > 0 && (
         <>
           <h3 className={k.gruppe}>Ausgeblendet</h3>

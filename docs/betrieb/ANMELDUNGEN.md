@@ -456,11 +456,17 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
 
 ## Formular und Gestaltung
 
-- **Formular** – der Baukasten („Bearbeiten“ an der Karte „Formular“ im Bereich „Vorbereiten“). In der Mitte steht das Formular so, wie Gäste es sehen; rechts die
-  Leiste mit **Bausteine** und **Design**.
+- **Formular** – der Baukasten („Bearbeiten“ an der Karte „Formular“ im Bereich „Vorbereiten“). Hier steht nur der
+  Baukasten: oben **eine Zeile** mit „‹ Zurück“, dem Namen, „Formular | Bedingungen“, „Computer | Handy“, „Vorschau“
+  und dem Speicherhinweis; Kennzahlen und Reiter der Veranstaltung sind ausgeblendet. In der Mitte steht das Formular
+  so, wie Gäste es sehen; rechts die Leiste mit **Bausteine** und **Design**.
   - **Hinzufügen:** einen Baustein an die richtige Stelle ins Formular ziehen oder antippen (er landet unter
-    dem gewählten Feld). Empfohlene Bausteine (Geburtsdatum, Telefon, Anschrift …) gibt es je einmal; ist
-    einer schon im Formular, ist seine Kachel grau.
+    dem gewählten Feld). Die Bausteine stehen als schlanke Zeilen in Gruppen: **Personen** · **Häufig** · **Eigene
+    Frage** · **Gestaltung**. Empfohlene Bausteine (Geburtsdatum, Telefon, Anschrift …) gibt es je einmal; ist
+    einer schon im Formular, steht er unten unter **„Schon im Formular (N)“** (beim Öffnen zugeklappt) – ein Tipp
+    springt zur Frage und hebt sie kurz hervor.
+  - **Entfernen:** beim Darüberfahren erscheint an jeder Frage ein ✕ (am Handy, sobald die Frage gewählt ist) –
+    nicht an Name, E-Mail, Datenschutz und dem Preisbereich. „Rückgängig“ steht danach wie überall in der Meldung.
   - **Bearbeiten:** ein Feld anklicken – Frage, Hilfetext, Antworten und „Pflicht“ stehen direkt im Feld.
     Am gewählten Feld stehen unten Pfeile, Kopieren und Entfernen; am Computer lässt sich jedes Feld auch
     ziehen. **Am Handy wird nicht gezogen** – Feld antippen und mit den Pfeilen verschieben; ein neuer Baustein
@@ -471,8 +477,11 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
     „Computer/Handy“ und „Vorschau“ (zum Ausprobieren, ohne Bearbeiten).
   - **Woher kommt was?** Ein kleines ⓘ steht dort, wo etwas Pflicht ist oder aus einer Einstellung kommt
     (Name, E-Mail, Name jeder Person, Geburtsdatum, Datenschutz, „Wer nimmt teil?“, „Auswahl und Extras“);
-    antippen zeigt den Grund. **„Wer meldet sich an?“** und „Geburtsdatum abfragen“ lassen sich oben in der
-    Leiste „Bausteine“ umstellen – dieselbe Einstellung wie an der Karte im Bereich „Vorbereiten“.
+    antippen zeigt den Grund. **„Wer meldet sich an?“** lässt sich oben in der Leiste „Bausteine“ umstellen –
+    dieselbe Einstellung wie an der Karte im Bereich „Vorbereiten“. Das **Geburtsdatum** ist ein Baustein wie
+    jeder andere: Brauchen es Preise nach Alter, der Geschwister-Rabatt oder „Nur Kinder“ und fehlt es (oder ist
+    es nicht Pflicht), steht beim Preis bzw. bei den Kindern ein Hinweis mit dem Knopf „Geburtsdatum hinzufügen“
+    bzw. „als Pflicht“ – von selbst ändert sich nichts.
   - **Erziehungsberechtigte und Unterschrift** (empfohlene Bausteine, in der Vorlage „Kinder-Event“ schon drin,
     je einmal je Anmeldung): Bei „Erziehungsberechtigte“ tragen Gäste Name und Telefon ein (eine zweite Person
     freiwillig) und setzen das Häkchen „erziehungsberechtigt und einverstanden“. Die **Unterschrift** zeichnen sie

@@ -66,10 +66,14 @@ export function ohneGeburtsdatumText(wozu: 'alter' | 'geschwister'): string {
   return `${WOZU_GEBURTSDATUM[wozu]}, aber das Geburtsdatum wird nicht abgefragt. Ohne Alter zahlt jede Person den Grundpreis.`;
 }
 
-/** Warnung dort, wo man das Geburtsdatum ausschaltet („Wer meldet sich an?“, Baukasten). */
+/** Warnung dort, wo das Geburtsdatum fehlt oder ausgeschaltet wird („Wer meldet sich an?“, Baustein, Hinweis im Baukasten). */
 export function geburtsdatumNoetigText(wozu: 'alter' | 'geschwister'): string {
   return `${WOZU_GEBURTSDATUM[wozu]}. Ohne Geburtsdatum kann das Formular sie nicht rechnen – jede Person zahlt dann den Grundpreis.`;
 }
+
+/** Hinweis bei „Nur Kinder“, wenn das Geburtsdatum fehlt (A1). */
+export const GEBURTSDATUM_KINDER_TEXT =
+  'Bei „Nur Kinder“ gehört das Geburtsdatum der Kinder dazu – sonst fehlt ihr Alter.';
 
 /**
  * **Ein Euro-Betrag aus einem Eingabefeld, in Cent** (A4): „12“, „12,5“, „12,50“, „12.50“, „1.234,50“,

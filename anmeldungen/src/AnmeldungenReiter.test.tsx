@@ -30,6 +30,16 @@ import { mitgliederstandAus } from '@shared/anmeldung/liste';
 import { antworten } from '@shared/anmeldung/senden.testdaten';
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
 import type { Feld } from '@shared/anmeldung/formular';
+import { ansichtDruckSpalten } from '@shared/anmeldung/ansichten';
+import { druckWahlFuer, teilnehmerSpalten } from '@shared/anmeldung/druckliste';
+import {
+  istAntwortSpalte,
+  namensSpalten,
+  sichtbareSpalten,
+  spaltenKatalog,
+  spaltenWahl,
+  wahlAusSpalten,
+} from '@shared/anmeldung/tabelle';
 
 vi.mock('./zahlung', () => ({
   zahlungSpeichern: vi.fn().mockResolvedValue(undefined),
@@ -1676,6 +1686,43 @@ describe('Filter über die Spaltenüberschrift (R2)', () => {
       expect(screen.getByRole('alert').textContent).toMatch(/Höchstens 12 eigene Ansichten/);
     });
 
+    it('„＋ Ansicht“ (Paket D): Hakenliste unter dem Namen – gespeichert werden genau die gewählten Spalten', () => {
+      zeigen(drei());
+      fireEvent.click(screen.getByRole('button', { name: '＋ Ansicht' }));
+      const f = screen.getByRole('dialog', { name: 'Neue Ansicht' });
+      const haken = () => within(f).getAllByRole<HTMLInputElement>('checkbox');
+      // Vorgewählt: was die Tabelle jetzt zeigt (ohne den Namen – der steht immer vorn und ist keine Wahl).
+      const ohneName = sichtbareSpalten(spaltenWahl(e(), 'anmeldung')).filter(
+        (k) => !namensSpalten('anmeldung').includes(k),
+      );
+      // In der Liste stehen erst die Spalten „Zur Anmeldung“, dann die „Antworten“.
+      const teamSichtbar = [
+        ...ohneName.filter((k) => !istAntwortSpalte(k)),
+        ...ohneName.filter(istAntwortSpalte),
+      ];
+      const titel = (k: string) =>
+        spaltenKatalog(e(), 'anmeldung').find((x) => x.schluessel === k)!.titel;
+      expect(
+        haken()
+          .filter((c) => c.checked)
+          .map((c) => c.parentElement?.textContent),
+      ).toEqual(teamSichtbar.map(titel));
+      expect(within(f).queryByRole('checkbox', { name: 'Name' })).toBeNull();
+      fireEvent.click(within(f).getByRole('button', { name: 'Keine' }));
+      expect(haken().some((c) => c.checked)).toBe(false);
+      fireEvent.click(within(f).getByRole('checkbox', { name: 'Telefon' }));
+      fireEvent.change(within(f).getByLabelText('Name der Ansicht'), {
+        target: { value: 'Nur Telefon' },
+      });
+      fireEvent.click(within(f).getByRole('button', { name: 'Speichern' }));
+      const [neu] = em.aendereEinstellungen.mock.calls[0][1](e()).ansichten!;
+      expect(neu.tabelle).toEqual({ anmeldung: wahlAusSpalten(e(), 'anmeldung', ['frage:tel']) });
+      // Die Tabelle zeigt die Ansicht sofort mit diesen Spalten.
+      const koepfe = spaltenKoepfe().map((k) => k.textContent);
+      expect(koepfe).toContain('Telefon');
+      expect(koepfe).not.toContain('Angemeldet am');
+    });
+
     it('ohne Recht: Ansichten nutzen und filtern ja – anlegen, ändern, löschen nein', () => {
       zeigenMit(false);
       expect(screen.queryByRole('button', { name: '＋ Ansicht' })).toBeNull();
@@ -1737,17 +1784,13 @@ describe('Druckliste (A8-1)', () => {
   it('Spalten: „Alle“ wählt jede, „Keine“ keine (Alwins Test 10.12.2026)', async () => {
     zeigen(fertig());
     await oeffnen();
-    // Nur die Pillen der Zeile „Spalten“ – die Listen oben (Teilnehmer, Küche …) sind auch Pillen.
-    const chips = () =>
-      within(within(fenster()).getByText('Spalten').parentElement!)
-        .getAllByRole('button')
-        .filter((b) => b.hasAttribute('aria-pressed'))
-        .map((b) => b.getAttribute('aria-pressed'));
-    expect(chips().length).toBeGreaterThan(2);
+    // Die Hakenliste (Paket D, `SpaltenHaken`) – die Listen oben (Teilnehmer, Küche …) sind Knöpfe, keine Haken.
+    const haken = () => within(fenster()).getAllByRole<HTMLInputElement>('checkbox');
+    expect(haken().length).toBeGreaterThan(2);
     fireEvent.click(within(fenster()).getByRole('button', { name: 'Keine' }));
-    expect(chips().every((x) => x === 'false')).toBe(true);
+    expect(haken().every((x) => !x.checked)).toBe(true);
     fireEvent.click(within(fenster()).getByRole('button', { name: 'Alle' }));
-    expect(chips().every((x) => x === 'true')).toBe(true);
+    expect(haken().every((x) => x.checked)).toBe(true);
   });
 
   it('„Heruntergeladen“ gilt nur für das PDF, das heruntergeladen wurde – eine andere Wahl nimmt es weg', async () => {
@@ -1776,7 +1819,13 @@ describe('Druckliste (A8-1)', () => {
   it('andere Spalten → beim Teilen gemerkt; ohne Recht nicht', async () => {
     const r = zeigen(fertig());
     await oeffnen();
-    fireEvent.click(within(fenster()).getByRole('button', { name: 'Telefon' }));
+    fireEvent.click(within(fenster()).getByRole('checkbox', { name: 'Telefon' }));
+    // Wer Haken setzt, stellt frei zusammen (Paket D).
+    expect(
+      within(fenster())
+        .getByRole('button', { name: 'Frei zusammenstellen' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
     await pdfFertig();
     fireEvent.click(within(fenster()).getByRole('button', { name: 'Teilen …' }));
     expect(tm.sharePdf).toHaveBeenCalledTimes(1);
@@ -1791,7 +1840,7 @@ describe('Druckliste (A8-1)', () => {
     em.aendereEinstellungen.mockClear();
     zeigen(fertig(), 10, false, false);
     await oeffnen();
-    fireEvent.click(within(fenster()).getByRole('button', { name: 'Telefon' }));
+    fireEvent.click(within(fenster()).getByRole('checkbox', { name: 'Telefon' }));
     await pdfFertig();
     fireEvent.click(within(fenster()).getByRole('button', { name: 'Teilen …' }));
     expect(em.aendereEinstellungen).not.toHaveBeenCalled();
@@ -1810,7 +1859,7 @@ describe('Druckliste (A8-1)', () => {
     ).toBeTruthy();
     // Spalten gibt es nur bei den Teilnehmern (im Fenster – die Tabelle dahinter hat ihre eigene Spalte „Telefon“).
     expect(
-      within(screen.getByRole('dialog')).queryByRole('button', { name: 'Telefon' }),
+      within(screen.getByRole('dialog')).queryByRole('checkbox', { name: 'Telefon' }),
     ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '＋ weitere' }));
     fireEvent.click(screen.getByRole('button', { name: 'Zimmer' }));
@@ -1819,6 +1868,164 @@ describe('Druckliste (A8-1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Herunterladen' }));
     await waitFor(() => expect(tm.downloadPdf).toHaveBeenCalled());
     expect(tm.downloadPdf.mock.calls.at(-1)![1]).toBe('Kinderfreizeit – Zimmer');
+  });
+
+  describe('Hakenliste, Ansichten als Vorlage, Unten zählen (Paket D)', () => {
+    beforeEach(() => {
+      em.aendereEinstellungen.mockReset();
+      em.aendereEinstellungen.mockResolvedValue(e());
+    });
+    /** Eine eigene Ansicht „T-Shirts“ mit Alter und Fotos – ihre Spalten kommen aus dem Erzeuger `wahlAusSpalten`. */
+    const mitAnsicht = (kurz = true) => {
+      const x = e();
+      if (kurz) x.formular.person.find((f) => f.id === 'foto')!.kurz = 'Fotos';
+      return {
+        ...x,
+        ansichten: [
+          {
+            id: 'shirt',
+            name: 'T-Shirts',
+            filter: [],
+            jePerson: true,
+            tabelle: { person: wahlAusSpalten(x, 'person', ['alter', 'frage:foto']) },
+          },
+        ],
+      };
+    };
+    const angehakt = () =>
+      within(fenster())
+        .getAllByRole<HTMLInputElement>('checkbox')
+        .filter((c) => c.checked)
+        .map((c) => c.parentElement?.textContent);
+    const gedrueckt = (name: string) =>
+      within(fenster()).getByRole('button', { name }).getAttribute('aria-pressed');
+    const ausDemMenue = (name: RegExp) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Mehr zur Liste' }));
+      fireEvent.click(screen.getByRole('menuitem', { name }));
+    };
+
+    it('Spalten als Hakenliste in zwei Gruppen, mit dem Kurznamen statt der ganzen Frage', async () => {
+      zeigen(fertig(), 10, false, true, false, false, mitAnsicht());
+      await oeffnen();
+      const f = within(fenster());
+      expect(f.getByRole('region', { name: 'Zur Person' })).toBeTruthy();
+      const antworten = f.getByRole('region', { name: 'Antworten' });
+      expect(within(antworten).getByRole('checkbox', { name: 'Fotos' })).toBeTruthy();
+      expect(within(antworten).queryByRole('checkbox', { name: /Dürfen Fotos/ })).toBeNull();
+      // Die Frage steht im title – für lange, per CSS gekürzte Überschriften.
+      expect(within(antworten).getByTitle('Fotos')).toBeTruthy();
+      // Tabellenkopf der Vorschau: ebenfalls der Kurzname.
+      fireEvent.click(within(antworten).getByRole('checkbox', { name: 'Fotos' }));
+      expect(
+        within(within(fenster()).getByLabelText('Vorschau')).getByRole('columnheader', {
+          name: 'Fotos',
+        }),
+      ).toBeTruthy();
+    });
+
+    it('Zeile „Liste“: feste Listen, deine Ansichten (Punkt), „Frei zusammenstellen“ – eine Ansicht belegt die Spalten vor', async () => {
+      const x = mitAnsicht();
+      zeigen(fertig(), 10, false, true, false, false, x);
+      await oeffnen();
+      expect(gedrueckt('Teilnehmer')).toBe('true');
+      expect(within(fenster()).getByRole('button', { name: 'Frei zusammenstellen' })).toBeTruthy();
+      fireEvent.click(within(fenster()).getByRole('button', { name: 'T-Shirts' }));
+      expect(gedrueckt('T-Shirts')).toBe('true');
+      // Erwartet: genau die Spalten, die die Ansicht der Druckliste mitgibt – Titel aus dem Katalog der Druckliste.
+      const erwartet = ansichtDruckSpalten(x, x.ansichten[0]).map(
+        (k) => teilnehmerSpalten(x).find((s) => s.schluessel === k)!.titel,
+      );
+      expect(erwartet).toEqual(['Alter', 'Fotos']);
+      expect(angehakt()).toEqual(erwartet);
+      await pdfFertig();
+      const vorschau = within(fenster()).getByLabelText('Vorschau');
+      expect(
+        within(vorschau)
+          .getAllByRole('columnheader')
+          .map((c) => c.textContent),
+      ).toEqual(['Name', ...erwartet]);
+      // Das Blatt heißt wie die Ansicht – auch die Datei.
+      fireEvent.click(within(fenster()).getByRole('button', { name: 'Herunterladen' }));
+      await waitFor(() => expect(tm.downloadPdf).toHaveBeenCalled());
+      expect(tm.downloadPdf.mock.calls.at(-1)![1]).toBe('Kinderfreizeit – T-Shirts');
+      // Ein Haken ändern → „Frei zusammenstellen“.
+      fireEvent.click(within(fenster()).getByRole('checkbox', { name: 'Telefon' }));
+      expect(gedrueckt('Frei zusammenstellen')).toBe('true');
+      expect(gedrueckt('T-Shirts')).toBe('false');
+      // Zurück auf „Teilnehmer“: die gemerkten Spalten der Veranstaltung.
+      fireEvent.click(within(fenster()).getByRole('button', { name: 'Teilnehmer' }));
+      expect(angehakt()).toEqual(
+        druckWahlFuer(x).spalten.map(
+          (k) => teilnehmerSpalten(x).find((s) => s.schluessel === k)!.titel,
+        ),
+      );
+    });
+
+    it('aus einer Ansicht geöffnet (Reiter aktiv): sie ist vorgewählt; ihre Spalten werden nicht als Druck-Wahl der Veranstaltung gemerkt', async () => {
+      zeigen(fertig(), 10, false, true, false, false, mitAnsicht());
+      fireEvent.click(screen.getByRole('button', { name: /^T-Shirts/ }));
+      ausDemMenue(/^Druckliste/);
+      await pdfFertig();
+      expect(gedrueckt('T-Shirts')).toBe('true');
+      expect(gedrueckt('Teilnehmer')).toBe('false');
+      expect(angehakt()).toEqual(['Alter', 'Fotos']);
+      fireEvent.click(within(fenster()).getByRole('button', { name: 'Teilen …' }));
+      expect(tm.sharePdf).toHaveBeenCalled();
+      expect(em.aendereEinstellungen).not.toHaveBeenCalled();
+    });
+
+    it('„Als Ansicht merken …“ nur bei „Frei zusammenstellen“ – öffnet „Neue Ansicht“ mit genau diesen Spalten und speichert sie', async () => {
+      const x = mitAnsicht();
+      zeigen(fertig(), 10, false, true, false, false, x);
+      await oeffnen();
+      expect(within(fenster()).queryByRole('button', { name: /Als Ansicht merken/ })).toBeNull();
+      fireEvent.click(within(fenster()).getByRole('button', { name: 'Keine' }));
+      fireEvent.click(within(fenster()).getByRole('checkbox', { name: 'Telefon' }));
+      fireEvent.click(within(fenster()).getByRole('checkbox', { name: 'Fotos' }));
+      fireEvent.click(within(fenster()).getByRole('button', { name: 'Als Ansicht merken …' }));
+      await waitFor(() =>
+        expect(screen.getByRole('dialog', { name: 'Neue Ansicht' })).toBeTruthy(),
+      );
+      expect(screen.queryByRole('dialog', { name: 'Druckliste' })).toBeNull();
+      const neu = within(screen.getByRole('dialog', { name: 'Neue Ansicht' }));
+      expect(
+        neu
+          .getAllByRole<HTMLInputElement>('checkbox')
+          .filter((c) => c.checked)
+          .map((c) => c.parentElement?.textContent),
+      ).toEqual(['Fotos', 'Telefon']);
+      fireEvent.change(neu.getByLabelText('Name der Ansicht'), { target: { value: 'Fotoliste' } });
+      fireEvent.click(neu.getByRole('button', { name: 'Speichern' }));
+      const gespeichert = em.aendereEinstellungen.mock.calls[0][1](x).ansichten ?? [];
+      expect(gespeichert).toHaveLength(2);
+      expect(gespeichert[1]).toMatchObject({
+        name: 'Fotoliste',
+        jePerson: true,
+        tabelle: { person: wahlAusSpalten(x, 'person', ['frage:foto', 'frage:tel']) },
+      });
+    });
+
+    it('Unten zählen: von selbst an, sobald eine Auswahl-Spalte gewählt ist – Vorschau und PDF zählen gleich', async () => {
+      zeigen(fertig(), 10, false, true, false, false, mitAnsicht());
+      await oeffnen();
+      // Ohne Auswahl-Spalte gibt es den Schalter nicht.
+      expect(within(fenster()).queryByRole('button', { name: /Unten zählen/ })).toBeNull();
+      fireEvent.click(within(fenster()).getByRole('checkbox', { name: 'Fotos' }));
+      const schalter = within(fenster()).getByRole('button', { name: /Unten zählen/ });
+      expect(schalter.getAttribute('aria-pressed')).toBe('true');
+      await pdfFertig();
+      const vorschau = within(fenster()).getByLabelText('Vorschau');
+      expect(within(vorschau).getByText('Fotos', { selector: 'b' })).toBeTruthy();
+      expect(within(vorschau).getByText('Ja: 1')).toBeTruthy();
+      // Das PDF bekommt dieselbe Zählung wie die Vorschau (EINE Rechnung: `DruckTabelle.zaehlung`).
+      const blatt = vi.mocked(LP.listenPdf).mock.calls.at(-1)![0];
+      expect(blatt.zaehlung).toEqual([{ titel: 'Fotos', zahlen: ['Ja: 1'] }]);
+      // Ausschalten → weg, in Vorschau und PDF.
+      fireEvent.click(schalter);
+      await pdfFertig();
+      expect(within(vorschau).queryByText('Ja: 1')).toBeNull();
+      expect(vi.mocked(LP.listenPdf).mock.calls.at(-1)![0].zaehlung).toBeUndefined();
+    });
   });
 });
 

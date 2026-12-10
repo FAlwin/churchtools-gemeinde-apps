@@ -9,6 +9,7 @@ import {
   verschiebbar,
 } from './baukasten';
 import { standardFormular, type Formular } from './formular';
+import { KURZ_MAX, ueberschrift } from './bedingungen';
 
 const ids = (f: Formular) => ({
   anmeldung: f.anmeldung.map((x) => x.id),
@@ -141,6 +142,21 @@ describe('Empfohlene Bausteine (A5)', () => {
       const imGrund = [...grund.anmeldung, ...grund.person].find((f) => f.id === x.id);
       if (imGrund) expect(x.feld.frage).toBe(imGrund.frage);
     }
+  });
+});
+
+describe('Kurznamen der Bausteine (Paket D, Fund 23)', () => {
+  it('wo der Fragetext lang ist, bringt der Baustein einen kürzeren Kurznamen mit – in ein Kurzname-Feld passt er', () => {
+    const mit = EMPFOHLEN.filter((x) => x.feld.kurz);
+    expect(mit.map((x) => x.id).sort()).toEqual(['allergy', 'foto', 'health', 'notfall']);
+    for (const x of mit) {
+      expect(x.feld.kurz!.length).toBeLessThan(x.feld.frage.length);
+      expect(x.feld.kurz!.length).toBeLessThanOrEqual(KURZ_MAX);
+      expect(ueberschrift(x.feld)).toBe(x.feld.kurz);
+    }
+    // Kurze Fragen brauchen keinen.
+    for (const x of EMPFOHLEN.filter((y) => !y.feld.kurz))
+      expect(x.feld.frage.length).toBeLessThanOrEqual(21);
   });
 });
 

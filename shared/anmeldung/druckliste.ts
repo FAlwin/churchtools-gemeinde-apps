@@ -12,11 +12,13 @@ import {
   antwortRoh,
   antwortText,
   listenZahlen,
+  mehrfachAntworten,
   type ListenAnmeldung,
   type ListenPerson,
   type Werte,
 } from './liste';
 import { adresseText } from './adresse';
+import { ueberschrift } from './bedingungen';
 import { anredeVonPerson } from './anrede';
 import { euroText, kannEtwasKosten } from './preis';
 import { zahlungTitel } from './zahlung';
@@ -32,6 +34,14 @@ export interface DruckTabelle {
   zeilen: DruckZeile[];
   /** Unter der Tabelle, z. B. „8 mit Platz · 2 auf der Warteliste“. */
   summe: string;
+  /** Unter der Tabelle, wenn gezählt wird (`antwortZaehlung`): je Auswahl-Spalte, wie oft jede Antwort vorkommt. */
+  zaehlung?: Zaehlung[];
+}
+
+/** Die Zählung einer Auswahl-Spalte: „T-Shirt-Größe“ → „M: 3“, „L: 2“ (häufigste zuerst) – fertig zum Drucken. */
+export interface Zaehlung {
+  titel: string;
+  zahlen: string[];
 }
 
 export type DruckSortierung = 'nachname' | 'alter' | 'anmeldung';
@@ -85,7 +95,7 @@ export function teilnehmerSpalten(e: OeffentlicheEinstellungen): DruckSpalte[] {
   const mitGeburt = fragtGeburtstag(e);
   return [
     ...FEST.filter((s) => mitGeburt || (s.schluessel !== 'alter' && s.schluessel !== 'geburtstag')),
-    ...fragen(e).map((f) => ({ schluessel: frageSchluessel(f), titel: f.frage })),
+    ...fragen(e).map((f) => ({ schluessel: frageSchluessel(f), titel: ueberschrift(f) })),
   ];
 }
 
@@ -245,6 +255,7 @@ export function teilnehmerTabelle(
   liste: ListenAnmeldung[],
   wahl: DruckWahl,
   mitWarteliste: boolean,
+  zaehlen = false,
 ): DruckTabelle {
   const spalten = teilnehmerSpalten(e).filter((s) => wahl.spalten.includes(s.schluessel));
   const reihe = (u: Eintrag, w: Eintrag) => {
@@ -258,7 +269,69 @@ export function teilnehmerTabelle(
     nameVon(p),
     ...spalten.map((s) => teilnehmerZelle(e, s.schluessel, x, p)),
   ]);
-  return { kopf: ['Name', ...spalten.map((s) => s.titel)], zeilen, summe };
+  return {
+    kopf: ['Name', ...spalten.map((s) => s.titel)],
+    zeilen,
+    summe,
+    ...(zaehlen ? { zaehlung: antwortZaehlung(e, liste, wahl.spalten, mitWarteliste) } : {}),
+  };
+}
+
+const OHNE_ANGABE = 'ohne Angabe';
+
+/** Fragetypen mit festen Antworten – nur bei ihnen ergibt „Unten zählen“ einen Sinn (Freitext hat so viele Antworten wie Leute). */
+const ZAEHLBAR = new Set<Feld['typ']>(['radio', 'select', 'multi', 'check', 'janein']);
+
+/** Welche der Spalten Auswahl-Fragen sind, die sich zählen lassen – in der Reihenfolge der Spalten. */
+export function zaehlbareFragen(e: OeffentlicheEinstellungen, spalten: string[]): Feld[] {
+  return spalten.flatMap((k) => {
+    const f = fragen(e).find((y) => frageSchluessel(y) === k);
+    return f && ZAEHLBAR.has(f.typ) ? [f] : [];
+  });
+}
+
+/**
+ * **Unten zählen** (Paket D, Fund 7) – je gewählter Auswahl-Spalte, wie oft jede Antwort unter den gedruckten Personen
+ * vorkommt, die häufigste zuerst; wer nichts angegeben hat, steht als „ohne Angabe“ dabei (außer beim Ankreuzen: dort
+ * heißt nicht angekreuzt nicht „fehlt“). Die EINE Rechnung für Vorschau und PDF – beide lesen `DruckTabelle.zaehlung`.
+ * Gezählt wird die Antwort, wie sie in ChurchTools steht (`frageAntwortRoh`): eine freie Antwort zählt als ihre
+ * Beschriftung, nicht als jeder eingetippte Text.
+ */
+export function antwortZaehlung(
+  e: OeffentlicheEinstellungen,
+  liste: ListenAnmeldung[],
+  spalten: string[],
+  mitWarteliste: boolean,
+): Zaehlung[] {
+  const dabei = liste.flatMap((x) =>
+    x.personen
+      .filter((p) => p.status === 'aktiv' || (mitWarteliste && p.status === 'wartet'))
+      .map((p) => ({ x, p })),
+  );
+  return zaehlbareFragen(e, spalten)
+    .map((f) => {
+      const zaehler = new Map<string, number>();
+      const plus = (a: string) => zaehler.set(a, (zaehler.get(a) ?? 0) + 1);
+      for (const { x, p } of dabei) {
+        const roh = frageAntwortRoh(e, f, x, p);
+        if (!roh) {
+          if (f.typ !== 'check') plus(OHNE_ANGABE);
+        } else if (f.typ === 'check') plus('Angekreuzt');
+        else if (f.typ === 'multi') {
+          const teile = mehrfachAntworten(f, roh);
+          for (const a of teile.length > 0 ? teile : [roh]) plus(a);
+        } else plus(roh);
+      }
+      const zahlen = [...zaehler]
+        // „ohne Angabe“ steht immer zuletzt, sonst die häufigste Antwort zuerst, bei Gleichstand nach Alphabet.
+        .sort(
+          ([a, n], [b, m]) =>
+            Number(a === OHNE_ANGABE) - Number(b === OHNE_ANGABE) || m - n || vergleich(a, b),
+        )
+        .map(([a, n]) => `${a}: ${n}`);
+      return { titel: ueberschrift(f), zahlen };
+    })
+    .filter((z) => z.zahlen.length > 0);
 }
 
 // ── Weitere Listen (A8-2) ─────────────────────────────────────────────────────────────────────
@@ -496,6 +569,7 @@ export function druckTabelle(
   liste: ListenAnmeldung[],
   wahl: DruckWahl,
   mitWarteliste: boolean,
+  zaehlen = false,
 ): DruckTabelle {
   const t =
     art === 'kueche'
@@ -506,7 +580,7 @@ export function druckTabelle(
           ? abholTabelle(e, liste, mitWarteliste)
           : art === 'zahlungen'
             ? zahlungenTabelle(e, liste, mitWarteliste)
-            : teilnehmerTabelle(e, liste, wahl, mitWarteliste);
+            : teilnehmerTabelle(e, liste, wahl, mitWarteliste, zaehlen);
   // Ganz leer (z. B. alle warten, gedruckt wird nur mit Platz): ein Satz statt einer leeren Tabelle – wie bei der Küche.
   if (t.zeilen.length === 0)
     t.zeilen = [

@@ -22,7 +22,7 @@ import {
   teilnehmerSpalten,
   teilnehmerZelle,
 } from './druckliste';
-import { kurzname, wahlAntworten } from './bedingungen';
+import { ueberschrift, wahlAntworten } from './bedingungen';
 import {
   listeVon,
   listenSummeVon,
@@ -75,9 +75,8 @@ const spalte = (schluessel: string, titel: string, zahl = false): TabellenSpalte
   titel,
   zahl,
 });
-/** Eine Frage als Spalte – Zahlenfragen rechtsbündig; eine Liste mit Zeilen unter ihrem Kurznamen (Entwurf F6). */
-const frageSpalte = (f: Feld) =>
-  spalte(frageSchluessel(f), f.typ === 'liste' ? kurzname(f) : f.frage, ZAHL_TYPEN.has(f.typ));
+/** Eine Frage als Spalte – Zahlenfragen rechtsbündig; die Überschrift ist ihr Kurzname, sonst die Frage (`ueberschrift`). */
+const frageSpalte = (f: Feld) => spalte(frageSchluessel(f), ueberschrift(f), ZAHL_TYPEN.has(f.typ));
 
 /** Der Schlüssel der Summen-Spalte einer Liste mit Zeilen (F6c) – `summe:<Feld-ID>`. */
 export const summenSchluessel = (f: Pick<Feld, 'id'>) => `summe:${f.id}`;
@@ -630,6 +629,33 @@ export function vorgabeWahl(e: OeffentlicheEinstellungen, modus: TabellenModus):
     fest: VORGABE_FEST[modus].filter((k) => reihe.includes(k)),
   };
 }
+
+/**
+ * **Eine Wahl aus angehakten Spalten** (Paket D) – „Neue Ansicht“ und „Als Ansicht merken“: genau diese Spalten sind
+ * sichtbar, die übrigen ausgeblendet; die Namen bleiben immer vorn (Vorgabe `fest`), Reihenfolge wie in der Vorgabe.
+ */
+export function wahlAusSpalten(
+  e: OeffentlicheEinstellungen,
+  modus: TabellenModus,
+  gewaehlt: string[],
+): TabellenWahl {
+  const v = vorgabeWahl(e, modus);
+  const an = new Set([...gewaehlt, ...v.fest]);
+  return { ...v, aus: v.reihe.filter((k) => !an.has(k)) };
+}
+
+/** **Die Spalten, die eine Wahl zeigt** – angeheftete zuerst, dann die sichtbaren (`spaltenGruppen`). */
+export function sichtbareSpalten(w: TabellenWahl): string[] {
+  const g = spaltenGruppen(w);
+  return [...g.fest, ...g.sichtbar];
+}
+
+/** Gehört die Spalte zu den Antworten des Formulars (eine Frage oder ihre Summe) – sonst steht sie an der Person/Anmeldung. */
+export const istAntwortSpalte = (schluessel: string): boolean =>
+  schluessel.startsWith('frage:') || schluessel.startsWith('summe:');
+
+/** Die Namen, die in jeder Tabelle vorn stehen und nicht abwählbar sind (`VORGABE_FEST`) – die Hakenliste lässt sie weg. */
+export const namensSpalten = (modus: TabellenModus): string[] => VORGABE_FEST[modus];
 
 /**
  * **Die gemerkte Wahl** (gilt fürs ganze Team), bereinigt wie die Druckliste (`nurVorhandene`: gelöschte Fragen fallen

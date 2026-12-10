@@ -13,7 +13,14 @@ import {
   type TabellenWahl,
 } from './formular';
 import { filterBereinigt } from './tabellenFilter';
-import { spaltenKatalog, spaltenWahl, type Sortierung, type TabellenModus } from './tabelle';
+import { teilnehmerSpalten } from './druckliste';
+import {
+  sichtbareSpalten,
+  spaltenKatalog,
+  spaltenWahl,
+  type Sortierung,
+  type TabellenModus,
+} from './tabelle';
 
 export { ANSICHTEN_MAX, ANSICHT_NAME_MAX, type EigeneAnsicht };
 
@@ -64,6 +71,20 @@ export function ansichtSpalten(
   modus: TabellenModus,
 ): TabellenWahl {
   return spaltenWahl({ ...e, tabelle: { ...e.tabelle, ...a.tabelle } }, modus);
+}
+
+/**
+ * **Die Spalten einer Ansicht als Spalten der Druckliste** (Paket D, Fund 7) – eine eigene Ansicht ist zugleich eine
+ * Vorlage für die Druckliste: Was die Ansicht zeigt und die Druckliste kennt (`teilnehmerSpalten`), kommt vorbelegt
+ * mit; Spalten nur der Tabelle (Betrag, Status …) bleiben weg. Reihenfolge wie im Katalog der Druckliste.
+ */
+export function ansichtDruckSpalten(e: OeffentlicheEinstellungen, a: EigeneAnsicht): string[] {
+  const zeigt = new Set(
+    sichtbareSpalten(ansichtSpalten(e, a, a.jePerson ? 'person' : 'anmeldung')),
+  );
+  return teilnehmerSpalten(e)
+    .map((s) => s.schluessel)
+    .filter((k) => zeigt.has(k));
 }
 
 /**

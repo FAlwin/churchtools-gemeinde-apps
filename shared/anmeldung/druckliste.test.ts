@@ -13,7 +13,10 @@ import {
   druckWahlFuer,
   teilnehmerSpalten,
   teilnehmerTabelle,
+  antwortZaehlung,
+  zaehlbareFragen,
 } from './druckliste';
+import { ueberschrift } from './bedingungen';
 
 /**
  * Druckliste (A8-1): Spalten aus dem Formular, Zeilen aus den Anmeldungen, wie das Formular sie schreibt
@@ -54,6 +57,106 @@ describe('Spalten', () => {
     const x = e();
     x.druck = { spalten: ['frage:tel', 'frage:gibtsnicht'], sortierung: 'alter' };
     expect(druckWahlFuer(x)).toEqual({ spalten: ['frage:tel'], sortierung: 'alter' });
+  });
+});
+
+describe('Überschriften (Paket D): Kurzname statt ganzer Frage', () => {
+  it('Spalten der Druckliste heißen wie ihr Kurzname, sonst wie die Frage – Feldname in ChurchTools bleibt', () => {
+    const x = e();
+    const foto = x.formular.person.find((f) => f.id === 'foto')!;
+    const ohneKurz = teilnehmerSpalten(x).find((s) => s.schluessel === 'frage:foto')!;
+    expect(ohneKurz.titel).toBe(foto.frage);
+    foto.kurz = 'Fotos';
+    const mitKurz = teilnehmerSpalten(x).find((s) => s.schluessel === 'frage:foto')!;
+    expect(mitKurz.titel).toBe(ueberschrift(foto));
+    expect(mitKurz.titel).toBe('Fotos');
+    // Der Tabellenkopf des Blatts ist dieselbe Überschrift.
+    const t = teilnehmerTabelle(
+      x,
+      liste(x),
+      { spalten: ['frage:foto'], sortierung: 'nachname' },
+      false,
+    );
+    expect(t.kopf).toEqual(['Name', 'Fotos']);
+    // Was in ChurchTools als Feldname steht, bleibt die Frage.
+    expect(foto.frage).toBe('Dürfen Fotos veröffentlicht werden?');
+  });
+});
+
+describe('Unten zählen (Paket D, Fund 7)', () => {
+  const wahl = (spalten: string[]) => ({ spalten, sortierung: 'nachname' as const });
+
+  it('zählt nur Auswahl-Spalten – Freitext und Person-Spalten nicht', () => {
+    const x = e();
+    const kandidaten = ['alter', 'kontakt', 'frage:allergy', 'frage:foto', 'frage:tel'];
+    expect(zaehlbareFragen(x, kandidaten).map((f) => f.id)).toEqual(['foto']);
+  });
+
+  it('je Antwort die Anzahl, häufigste zuerst; Wartende nur mit Warteliste', () => {
+    const x = e();
+    // Foto: Jonas „Ja“ (zwei Anmeldungen), Lena „Nein“ (eine mit Platz, eine wartet).
+    expect(antwortZaehlung(x, liste(x), ['frage:foto'], false)).toEqual([
+      { titel: 'Dürfen Fotos veröffentlicht werden?', zahlen: ['Ja: 2', 'Nein: 1'] },
+    ]);
+    expect(antwortZaehlung(x, liste(x), ['frage:foto'], true)[0].zahlen).toEqual([
+      'Ja: 2',
+      'Nein: 2',
+    ]);
+  });
+
+  it('„ohne Angabe“ zählt mit und steht zuletzt', () => {
+    const x = e();
+    const l = liste(x);
+    // Lena (Platz) hat keine Antwort: „Nein“ → leer.
+    const foto = x.ctFelder.foto;
+    for (const a of l) for (const p of a.personen) if (p.vor === 'Lena') delete p.werte[foto];
+    const z = antwortZaehlung(x, l, ['frage:foto'], false)[0];
+    expect(z.zahlen).toEqual(['Ja: 2', 'ohne Angabe: 1']);
+  });
+
+  it('Reihenfolge: nach Häufigkeit (nicht nach Alphabet), bei Gleichstand nach Alphabet, „ohne Angabe“ immer zuletzt', () => {
+    const x = e();
+    const foto = x.ctFelder.foto;
+    // Die drei Personen mit Platz in Listenreihenfolge: Jonas (AAAAAA), Lena (AAAAAA), Jonas (BBBBBB).
+    const setze = (antworten: (string | null)[]) => {
+      const l = liste(x);
+      const mitPlatz = l.flatMap((a) => a.personen).filter((p) => p.status === 'aktiv');
+      expect(mitPlatz).toHaveLength(3);
+      mitPlatz.forEach((p, i) => {
+        if (antworten[i] === null) delete p.werte[foto];
+        else p.werte[foto] = antworten[i]!;
+      });
+      return antwortZaehlung(x, l, ['frage:foto'], false)[0].zahlen;
+    };
+    expect(setze(['Nein', 'Nein', 'Ja'])).toEqual(['Nein: 2', 'Ja: 1']);
+    expect(setze(['Nein', 'Ja', null])).toEqual(['Ja: 1', 'Nein: 1', 'ohne Angabe: 1']);
+    expect(setze(['Ja', null, null])).toEqual(['Ja: 1', 'ohne Angabe: 2']);
+  });
+
+  it('Überschrift der Zählung = Überschrift der Spalte (Kurzname)', () => {
+    const x = e();
+    x.formular.person.find((f) => f.id === 'foto')!.kurz = 'Fotos';
+    expect(antwortZaehlung(x, liste(x), ['frage:foto'], false)[0].titel).toBe('Fotos');
+  });
+
+  it('die Teilnehmerliste hängt die Zählung nur an, wenn gezählt wird – aus derselben Rechnung', () => {
+    const x = e();
+    const l = liste(x);
+    const w = wahl(['alter', 'frage:foto']);
+    expect(teilnehmerTabelle(x, l, w, false).zaehlung).toBeUndefined();
+    expect(teilnehmerTabelle(x, l, w, false, true).zaehlung).toEqual(
+      antwortZaehlung(x, l, w.spalten, false),
+    );
+    // Über `druckTabelle` (Vorschau und PDF) dasselbe; andere Listen zählen nicht.
+    expect(druckTabelle('teilnehmer', x, l, w, false, true).zaehlung).toEqual(
+      antwortZaehlung(x, l, w.spalten, false),
+    );
+    expect(druckTabelle('kueche', x, l, w, false, true).zaehlung).toBeUndefined();
+  });
+
+  it('ohne Auswahl-Spalte keine Zählung, auch wenn „zählen“ an ist', () => {
+    const x = e();
+    expect(teilnehmerTabelle(x, liste(x), wahl(['alter']), false, true).zaehlung).toEqual([]);
   });
 });
 

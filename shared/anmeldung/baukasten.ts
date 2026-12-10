@@ -40,6 +40,7 @@ const neuesStandardFeld = (id: string, typ: Feldtyp, frage: string, hilfe: strin
   antworten: [],
 });
 
+// Paket D (Fund 23): Wo der Fragetext lang ist, bringt der Baustein seinen Kurznamen mit (Spalte, Druckliste, Team-Mail).
 export const EMPFOHLEN: Empfohlen[] = [
   { id: 'birth', name: 'Geburtsdatum', bereich: 'person', feld: ausGrund('birth') },
   // E77 (Alwin 09.12.2026, gemessen M18): Frau / Herr ins Personenfeld `sexId` – je Person, wie das Geburtsdatum.
@@ -62,12 +63,15 @@ export const EMPFOHLEN: Empfohlen[] = [
     id: 'notfall',
     name: 'Notfallkontakt',
     bereich: 'anmeldung',
-    feld: neuesStandardFeld(
-      'notfall',
-      'text',
-      'Notfallkontakt während der Veranstaltung',
-      'Name und Telefonnummer',
-    ),
+    feld: {
+      ...neuesStandardFeld(
+        'notfall',
+        'text',
+        'Notfallkontakt während der Veranstaltung',
+        'Name und Telefonnummer',
+      ),
+      kurz: 'Notfallkontakt',
+    },
   },
   // A6-2b (Alwin, 14./15.10.2026, Entwurf `a6-2b-entwurf-v2`): einmal je Anmeldung, gilt für alle Kinder.
   {
@@ -93,19 +97,32 @@ export const EMPFOHLEN: Empfohlen[] = [
       zustand: 'pflicht',
     },
   },
-  { id: 'allergy', name: 'Allergien & Essen', bereich: 'person', feld: ausGrund('allergy') },
+  {
+    id: 'allergy',
+    name: 'Allergien & Essen',
+    bereich: 'person',
+    feld: { ...ausGrund('allergy'), kurz: 'Allergien' },
+  },
   {
     id: 'health',
     name: 'Gesundheit',
     bereich: 'person',
-    feld: neuesStandardFeld(
-      'health',
-      'textarea',
-      'Gesundheitliche Hinweise',
-      'z. B. Medikamente, Asthma',
-    ),
+    feld: {
+      ...neuesStandardFeld(
+        'health',
+        'textarea',
+        'Gesundheitliche Hinweise',
+        'z. B. Medikamente, Asthma',
+      ),
+      kurz: 'Gesundheit',
+    },
   },
-  { id: 'foto', name: 'Foto-Erlaubnis', bereich: 'person', feld: ausGrund('foto') },
+  {
+    id: 'foto',
+    name: 'Foto-Erlaubnis',
+    bereich: 'person',
+    feld: { ...ausGrund('foto'), kurz: 'Fotos' },
+  },
   { id: 'note', name: 'Bemerkungen', bereich: 'anmeldung', feld: ausGrund('note') },
 ];
 

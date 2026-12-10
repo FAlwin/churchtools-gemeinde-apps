@@ -11,7 +11,8 @@
  *
  * **Die Merkliste in der Hand ist maßgeblich.** Hat ProPresenter geschrieben (neue UUIDs!), die Ablage aber nicht, gilt die
  * neue Merkliste weiter; vor dem nächsten Schreiben nach ProPresenter muss sie in der Ablage stehen. Sonst hielte die nächste
- * Runde mit der alten Merkliste alles für fremd und verdoppelte die Playlist.
+ * Runde mit der alten Merkliste alles für fremd und verdoppelte die Playlist. ⚠️ Das gilt nur, solange die Brücke läuft:
+ * Startet sie in genau diesem Fenster neu, kommt die alte Merkliste aus der Ablage zurück (offen für A17-5/6).
  *
  * Mitschalten (ProPresenter → ChurchTools) kommt mit A17-2c-2.
  */
@@ -240,9 +241,18 @@ export function bruecke(u: RundeUmgebung) {
     geschrieben = { zeichen, zeit: jetzt };
   }
 
+  /** Eine Runde – nie zwei zugleich, auch nicht während des Lebenszeichens (sonst legten zwei Runden je eines an). */
   async function runde(): Promise<void> {
     if (laeuft) return;
     laeuft = true;
+    try {
+      await rundeOhneSperre();
+    } finally {
+      laeuft = false;
+    }
+  }
+
+  async function rundeOhneSperre(): Promise<void> {
     const jetzt = u.ct.ctJetzt();
     let ort: { modul: number; kategorie: number } | null = null;
     let werte: Wert[] | null = null;
@@ -371,8 +381,6 @@ export function bruecke(u: RundeUmgebung) {
           text: meldung(f),
         };
       }
-    } finally {
-      laeuft = false;
     }
     if (ort && werte) {
       await lebenszeichen(ort, werte, jetzt).catch((f: unknown) =>

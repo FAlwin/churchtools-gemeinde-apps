@@ -15,7 +15,7 @@ import {
 } from '@shared/propresenter/ablage';
 import { ARRANGEMENTS, BIBLIOTHEKEN, lied, punkt } from '@shared/propresenter/testdaten.testutil';
 import type { PpEintrag } from '@shared/propresenter/typen';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ablageZugang } from './ablage';
 import { CtFehler } from './ct';
 import { PpFehler, type PpVerbindung } from './pp';
@@ -77,6 +77,9 @@ class Speicher {
   lesenFehler = 0;
   /** ChurchTools liefert ohne Leserecht eine leere Liste. */
   unsichtbar = false;
+  /** Hält das Schreiben eines Werts mit diesem Inhalt an, bis `freigeben` gerufen wird. */
+  anhalten: ((value: string) => boolean) | null = null;
+  freigeben: () => void = () => undefined;
   /** Scheitert ein Schreiben mit diesem Inhalt? */
   schreibFehler: ((value: string) => boolean) | null = null;
   private naechste = 1;
@@ -105,7 +108,19 @@ class Speicher {
       if (this.schreibFehler?.(value))
         return Promise.reject(new CtFehler(503, 'Schreiben gescheitert'));
       if (a.method === 'POST' && pfad === WERTE_PFAD) {
-        this.werte.push({ id: this.naechste++, dataCategoryId: KATEGORIE, value });
+        const anlegen = () => {
+          this.werte.push({ id: this.naechste++, dataCategoryId: KATEGORIE, value });
+        };
+        if (this.anhalten?.(value)) {
+          this.anhalten = null;
+          return new Promise<void>((ok) => {
+            this.freigeben = () => {
+              anlegen();
+              ok();
+            };
+          });
+        }
+        anlegen();
         return Promise.resolve();
       }
       const id = Number(pfad.split('/').pop());
@@ -494,6 +509,22 @@ describe('Lebenszeichen', () => {
     await b.runde();
     expect(speicher.rechner()).toHaveLength(1);
     expect(rechnerListe(speicher.werte)).toHaveLength(1);
+    expect(speicher.werte.filter((w) => w.value.includes('dienstplaner-pp-rechner'))).toHaveLength(
+      1,
+    );
+  });
+
+  it('legt kein zweites an, wenn während des ersten Anlegens eine weitere Runde anstößt', async () => {
+    const { b, ct, speicher } = aufbau();
+    ct.stelle.set(397, 2); // Pause – dann schaut auftragPruefen nach
+    speicher.auftrag(auftrag('k1', ct.jetzt));
+    speicher.anhalten = (v) => v.includes('dienstplaner-pp-rechner');
+    const erste = b.runde();
+    await vi.waitFor(() => expect(speicher.anhalten).toBeNull());
+    await b.auftragPruefen();
+    await b.runde();
+    speicher.freigeben();
+    await erste;
     expect(speicher.werte.filter((w) => w.value.includes('dienstplaner-pp-rechner'))).toHaveLength(
       1,
     );

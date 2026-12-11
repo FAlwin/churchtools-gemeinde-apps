@@ -563,19 +563,20 @@ describe('Schriften in der Vorschau (W3a-3)', () => {
     ).not.toContain('@font-face');
   });
 
-  it('eine eigene Schrift bekommt bis W4 keine Adresse: Ersatzschrift, kein Fehlerhinweis', () => {
+  it('eine eigene Schrift ohne gelesene Liste (kein Anbieter der Bildablage): Ersatzschrift, weder „fehlt“ noch „ließ sich nicht laden“', () => {
     const eigene = {
       seiten: [],
       menue: null,
       einstellungen: einstellungen({
         schriften: {
-          text: { art: 'eigene', name: 'Meine Schrift', datei: 'x.woff2' },
-          ueberschrift: { art: 'eigene', name: 'Meine Schrift', datei: 'x.woff2' },
+          text: { art: 'eigene', name: 'Meine Schrift', datei: '2563' },
+          ueberschrift: { art: 'eigene', name: 'Meine Schrift', datei: '2563' },
         },
       }),
     };
     render(<Vorschau seite={SEITE} stand={eigene} gemeinde="ECG" ansicht="computer" />);
     expect(screen.queryByText(/Schrift ließ sich gerade nicht laden/)).toBeNull();
+    expect(screen.queryByText(/Schrift fehlt/)).toBeNull();
     expect(
       screen.getByTitle<HTMLIFrameElement>('Vorschau: Start').getAttribute('srcdoc'),
     ).toContain('url("data:,")');

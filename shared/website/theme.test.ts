@@ -94,24 +94,70 @@ describe('Theme im Kopf der Seite', () => {
     expect(andere).toContain('url("https://cdn.beispiel.de/quicksand-var.woff2")');
   });
 
-  it('eigene Schrift: Name, Datei über den Kontext, Gewichte', () => {
+  it('eigene Schrift: interne Familie aus der Datei, Adresse nur über schriftAdresse, Gewichte', () => {
     const e = einstellungen({
       schriften: {
-        text: { art: 'eigene', name: 'Meine Schrift-2', datei: 'asset-9', gewichte: '300 700' },
+        text: { art: 'eigene', name: 'Meine Schrift-2', datei: '2563', gewichte: '300 700' },
         ueberschrift: {
           art: 'eigene',
           name: 'Meine Schrift-2',
-          datei: 'asset-9',
+          datei: '2563',
           gewichte: '300 700',
         },
       },
     });
+    // Der Schlüssel der Adresse ist die Datei selbst (`schriftDateien` liefert dasselbe).
     const css = themeCss(e, adresse);
     expect(css).toContain(
-      '@font-face{font-family:\'Meine Schrift-2\';src:url("/schriften/asset-9");font-weight:300 700;font-display:swap}',
+      "@font-face{font-family:'w-eigen-2563';src:url(\"/schriften/2563\") format('woff2');font-weight:300 700;font-display:swap}",
     );
-    expect(css).toContain("--schrift-text:'Meine Schrift-2', system-ui, sans-serif");
+    expect(css).toContain("--schrift-text:'w-eigen-2563', system-ui, sans-serif");
+    expect(css).not.toContain('Meine Schrift-2'); // der Name ist nur für die Auswahl da
     expect(css.match(/@font-face/g)).toHaveLength(1);
+  });
+
+  it('eine eigene Schrift namens „Inter“ überschreibt die Auswahl-Schrift Inter nicht', () => {
+    const e = einstellungen({
+      schriften: {
+        text: { art: 'auswahl', name: 'Inter' },
+        ueberschrift: { art: 'eigene', name: 'Inter', datei: '2563' },
+      },
+    });
+    const css = themeCss(e, adresse);
+    expect(css.match(/@font-face/g)).toHaveLength(2);
+    expect(css).toContain('url("/schriften/inter-var.woff2")');
+    expect(css).toContain('url("/schriften/2563")');
+    expect(css).toContain("--schrift-text:'Inter', ");
+    expect(css).toContain("--schrift-ueberschrift:'w-eigen-2563', ");
+  });
+
+  it('zwei eigene Schriften gleichen Namens mit verschiedenen Dateien bleiben getrennt', () => {
+    const e = einstellungen({
+      schriften: {
+        text: { art: 'eigene', name: 'Meine', datei: '2563' },
+        ueberschrift: { art: 'eigene', name: 'Meine', datei: '2564' },
+      },
+    });
+    const css = themeCss(e, adresse);
+    expect(css.match(/@font-face/g)).toHaveLength(2);
+    expect(css).toContain("--schrift-text:'w-eigen-2563', ");
+    expect(css).toContain("--schrift-ueberschrift:'w-eigen-2564', ");
+    expect(css).toContain('url("/schriften/2563")');
+    expect(css).toContain('url("/schriften/2564")');
+  });
+
+  it('eine eigene Schrift mit etwas anderem als einer Dateinummer als Datei wird abgewiesen (die Datei steckt im CSS)', () => {
+    for (const datei of ["2563'}", 'x.woff2', '', '0', '2563;}</style>']) {
+      const e = einstellungen({
+        schriften: {
+          text: { art: 'eigene', name: 'Meine', datei },
+          ueberschrift: { art: 'auswahl', name: 'Quicksand' },
+        },
+      } as never);
+      const css = themeCss(e, adresse);
+      expect(css, datei).not.toContain('w-eigen');
+      expect(css, datei).toContain(`--schrift-text:${SYSTEM_SCHRIFT}`);
+    }
   });
 
   it('Reihenfolge: @font-face, :root, dann das eigene CSS', () => {
@@ -185,7 +231,7 @@ describe('Schutz: Schriftnamen, Gewichte, Adressen, Farben', () => {
   const eigene = (name: string, extra: object = {}) =>
     einstellungen({
       schriften: {
-        text: { art: 'eigene', name, datei: 'asset-1', ...extra },
+        text: { art: 'eigene', name, datei: '2563', ...extra },
         ueberschrift: { art: 'auswahl', name: 'Quicksand' },
       },
     } as never);

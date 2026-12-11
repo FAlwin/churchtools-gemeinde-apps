@@ -8,15 +8,20 @@ import { ApiError, Unklar } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 import { werteLesen } from '@shared/ct/modulDaten';
 import {
-  ablageBilderLesen,
+  ablageBilderAus,
   ablageBildHochladen,
   ablageBildLoeschen,
+  ablageHochladen,
+  ablagePfad,
+  ablageSchriftenAus,
   type AblageBild,
   type AblagePort,
+  type AblageSchrift,
 } from '@shared/website/bilder';
 import type { Benutzung } from '@shared/website/bildBenutzung';
 import { bilderAusWerten, type WebsiteBilder } from '@shared/website/mailWerte';
 import { bildVorbereiten } from './bildVorbereiten';
+import { schriftPruefen } from './schriftPruefen';
 import type { EntwurfsOrt } from './daten';
 
 export const LOESCHEN_VERWEIGERT =
@@ -39,24 +44,43 @@ const port: AblagePort = {
     status === 502 ? new Unklar(meldung) : new ApiError(status, meldung),
 };
 
-/** Alles, was das Fenster und die Bildfelder von der Ablage wissen: wo sie liegt (`null`: nicht eingerichtet) und was darin liegt. */
+/**
+ * Alles, was die Fenster und Felder von der Ablage wissen: wo sie liegt (`null`: nicht eingerichtet) und was darin liegt – die
+ * **Bilder** und die **Schriften** (W4-3b), beide aus **demselben** Lesen der Dateiliste.
+ */
 export interface BilderLage {
   ablage: WebsiteBilder | null;
   bilder: AblageBild[];
+  schriften: AblageSchrift[];
 }
 
+/** Die Bilder und die Schriften aus einem Lesen der Dateiliste (`ablageBilderAus`, `ablageSchriftenAus`). */
+const listenAus = (roh: unknown): Pick<BilderLage, 'bilder' | 'schriften'> => ({
+  bilder: ablageBilderAus(roh),
+  schriften: ablageSchriftenAus(roh),
+});
+
+/** Die Dateiliste der Ablage, einmal gelesen. Ein Lesefehler wird geworfen – nie „leer“. */
+const ablageLesen = (ablage: WebsiteBilder): Promise<unknown> => port.lesen(ablagePfad(ablage));
+
 /**
- * Wo die Ablage liegt (Wert `website-bilder`) und – wenn sie da ist – ihre Bilder. **Ein Lesefehler wird geworfen**, nie als
- * „nicht eingerichtet“ gemeldet (sonst bekäme jemand bei einem Netz-Schluckauf den Hinweis „Ablage fehlt“).
+ * Wo die Ablage liegt (Wert `website-bilder`) und – wenn sie da ist – ihre Bilder und Schriften. **Ein Lesefehler wird
+ * geworfen**, nie als „nicht eingerichtet“ gemeldet (sonst bekäme jemand bei einem Netz-Schluckauf den Hinweis „Ablage fehlt“).
  */
 export async function bilderLageLesen(o: EntwurfsOrt): Promise<BilderLage> {
   const ablage = bilderAusWerten(await werteLesen(modulPort, o.modul, o.kategorie));
-  return { ablage, bilder: ablage ? await ablageBilderLesen(port, ablage) : [] };
+  return {
+    ablage,
+    ...(ablage ? listenAus(await ablageLesen(ablage)) : { bilder: [], schriften: [] }),
+  };
 }
 
-/** Die Bilder der Ablage neu lesen (nach einem Fehler beim Hochladen, „Erneut versuchen“). */
-export const bilderNeuLesen = (ablage: WebsiteBilder): Promise<AblageBild[]> =>
-  ablageBilderLesen(port, ablage);
+/** Die Bilder und Schriften der Ablage neu lesen (nach einem Fehler beim Hochladen, „Erneut versuchen“). */
+export async function bilderNeuLesen(
+  ablage: WebsiteBilder,
+): Promise<Pick<BilderLage, 'bilder' | 'schriften'>> {
+  return listenAus(await ablageLesen(ablage));
+}
 
 /** Ein Bild verkleinern und hochladen; liefert das Bild und die frische Liste (`ablageBildHochladen`). */
 export async function bildHochladen(
@@ -77,3 +101,19 @@ export const bildLoeschen = (
   bild: AblageBild,
   pruefen: () => Promise<Benutzung>,
 ): Promise<AblageBild[]> => ablageBildLoeschen(port, ablage, bild, pruefen);
+
+/**
+ * **Eine Schrift hochladen** (W4-3b): erst prüfen (`schriftPruefen` – nur WOFF2, höchstens 1 MB, Kennung `wOF2`; bei einer
+ * Ablehnung geht **nichts** an ChurchTools), dann wie ein Bild: vorher lesen, hochladen, nachlesen, die neue Schrift in der
+ * Liste finden (`ablageHochladen`). Liefert die Schrift und – aus **demselben** Nachlesen – frische Listen der Bilder UND
+ * Schriften.
+ */
+export async function schriftHochladen(
+  ablage: WebsiteBilder,
+  datei: File,
+  fortschritt?: (anteil: number) => void,
+): Promise<{ neu: AblageSchrift } & Pick<BilderLage, 'bilder' | 'schriften'>> {
+  await schriftPruefen(datei);
+  const { neu, roh } = await ablageHochladen(port, ablage, datei, ablageSchriftenAus, fortschritt);
+  return { neu, ...listenAus(roh) };
+}

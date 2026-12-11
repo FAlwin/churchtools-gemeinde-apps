@@ -18,7 +18,12 @@
  * `Einstellungen.eigenesCss` (siehe dort).
  */
 import { z } from 'zod';
-import { GEWICHTE_MUSTER, findeSchrift, istSichererSchriftname } from './schriften';
+import {
+  EIGENE_DATEI_MUSTER,
+  GEWICHTE_MUSTER,
+  findeSchrift,
+  istSichererSchriftname,
+} from './schriften';
 
 // ── Adressen ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -374,8 +379,11 @@ export const schriftSchema = z.discriminatedUnion('art', [
       message:
         'Der Schriftname darf nur Buchstaben, Ziffern, Leerzeichen und Bindestriche enthalten.',
     }),
-    /** Kennung der hochgeladenen Datei – was sie ist, legt W4 fest; die Adresse bildet der Kontext. */
-    datei: z.string().min(1).max(200),
+    /**
+     * Die hochgeladene Datei: ihre **ChurchTools-Dateinummer als Zeichenfolge** (`"2563"`, W4-3b) – zugleich der Schlüssel in
+     * `schriftDateien`, `schriftAdresse` und im Zwischenspeicher der Vorschau. Die Adresse bildet der Kontext.
+     */
+    datei: z.string().regex(EIGENE_DATEI_MUSTER, 'Das ist keine Dateinummer.'),
     /** `font-weight`: `400` oder ein Bereich wie `300 700`. */
     gewichte: z.string().regex(GEWICHTE_MUSTER, 'Gewichte als „400“ oder „300 700“.').optional(),
   }),

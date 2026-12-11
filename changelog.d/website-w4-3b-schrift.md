@@ -1,0 +1,7 @@
+### Neu (Website)
+
+- **Eigene Schrift:** Im Reiter „Aussehen“ öffnet „Eigene Schrift …“ (in den Auswahlen Text, Überschriften und Handschrift-Zeile) ein Fenster. Dort lädst du eine WOFF2-Schrift hoch (nur WOFF2, höchstens 1 MB – bei einer anderen Datei steht eine klare Meldung und nichts wird hochgeladen) oder wählst eine, die schon in der Ablage liegt. Jede Zeile zeigt „ABC abc ÄÖÜ äöü ß 123“ in der Schrift selbst. Den Namen, der in der Auswahl steht, schlägt das Fenster aus dem Dateinamen vor; „Übernehmen“ setzt die Schrift. In der Auswahl stehen die benutzten eigenen Schriften danach unter „Eigene“ als „Name (eigene Schrift)“ und lassen sich direkt wählen. Die Vorschau zeigt die Schrift – im Reiter „Aussehen“, bei den Seiten und bei den Freigaben. Fehlt die Datei später in der Ablage, steht in der Vorschau leise „Schrift fehlt: …“; die Einstellungen bleiben unberührt. Schriftdateien löschen und die Schriftstärken kommen später.
+
+### Intern (Website)
+
+- Bilder und Schriften liegen in derselben Wiki-Seite und kommen aus **einem** Lesen der Dateiliste (`ablageBilderAus`/`ablageSchriftenAus`, `BilderLage.schriften`); das Hochladen ist allgemein (`ablageHochladen`, `ablageBildHochladen` ist eine dünne Hülle). `datei` einer eigenen Schrift ist die ChurchTools-Dateinummer als Zeichenfolge und überall derselbe Schlüssel (`schriftDateien`, `schriftAdresse`, `Schriftspeicher`); im CSS steht die interne Familie `w-eigen-<Nummer>`, damit eine eigene Schrift namens „Inter“ die Auswahl-Schrift nicht überschreibt. Demo: `?demo=schrift`.

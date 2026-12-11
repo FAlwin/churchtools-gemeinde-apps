@@ -15,7 +15,7 @@
  * ausbrechen (`cssFuerStyleTag`).
  */
 import { HEX_MUSTER, type Einstellungen, type Farben, type SchriftWahl } from './modell';
-import { GEWICHTE_MUSTER, findeSchrift, istSichererSchriftname } from './schriften';
+import { GEWICHTE_MUSTER, eigeneFamilie, findeSchrift, istSichererSchriftname } from './schriften';
 
 /**
  * Farben, wenn die Gemeinde keine angibt: **neutral, nicht die einer bestimmten Gemeinde.** (Die Farben der ECG
@@ -144,15 +144,19 @@ function gesicht(
       regel: `@font-face{font-family:'${s.familie}';src:url("${cssAdresse(k.schriftAdresse(s.datei))}") format('woff2');font-weight:${s.gewichte};font-display:swap}`,
     };
   }
-  if (!istSichererSchriftname(wahl.name)) return null;
+  // Der Name ist nur das, was die Auswahl der Gemeinde zeigt – im CSS steht die interne Familie aus der Datei
+  // (`w-eigen-<Dateinummer>`): Eine eigene Schrift „Inter“ überschreibt so nicht die Auswahl-Schrift Inter, und zwei eigene
+  // Schriften gleichen Namens mit verschiedenen Dateien bleiben getrennt. Die Datei ist Teil des CSS – sie wird geprüft.
+  const familie = eigeneFamilie(wahl.datei);
+  if (familie === null || !istSichererSchriftname(wahl.name)) return null;
   const gewichte =
     wahl.gewichte !== undefined && GEWICHTE_MUSTER.test(wahl.gewichte)
       ? `font-weight:${wahl.gewichte};`
       : '';
   return {
-    familie: wahl.name,
-    stack: `'${wahl.name}', ${ERSATZ_EIGENE}`,
-    regel: `@font-face{font-family:'${wahl.name}';src:url("${cssAdresse(k.schriftAdresse(wahl.datei))}");${gewichte}font-display:swap}`,
+    familie,
+    stack: `'${familie}', ${ERSATZ_EIGENE}`,
+    regel: `@font-face{font-family:'${familie}';src:url("${cssAdresse(k.schriftAdresse(wahl.datei))}") format('woff2');${gewichte}font-display:swap}`,
   };
 }
 

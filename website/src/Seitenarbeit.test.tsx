@@ -375,6 +375,7 @@ describe('Abschnitt gestalten', () => {
     vi.mocked(A.bilderLageLesen).mockResolvedValue({
       ablage: { art: 'website-bilder', fassung: 1, kategorie: 951, seite: 's' },
       bilder: [{ bild, dateiId: 7, name: 'sommer.jpg', groesse: 10, erstellt: null }],
+      schriften: [],
     });
     render(<Seitenarbeit {...props()} />);
     const f = await oeffnen();

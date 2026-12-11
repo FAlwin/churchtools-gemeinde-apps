@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@ui/ct/fehler';
 import { useLaden } from '@ui/ct/useLaden';
-import { bildHochladen, bildLoeschen, bilderLageLesen } from './bildablage';
+import { bildHochladen, bildLoeschen, bilderLageLesen, schriftHochladen } from './bildablage';
 import { BilderKontext, type BilderWert } from './bilderKontext';
 import { ladeBenutzung, type EntwurfsOrt, type FreigabeKategorien } from './daten';
 
@@ -35,7 +35,20 @@ export function BilderProvider({
       if (s.art !== 'fertig' || !s.daten.ablage)
         throw new ApiError(409, 'Die Bildablage ist nicht eingerichtet.');
       const r = await bildHochladen(s.daten.ablage, datei, fortschritt);
-      setze({ ablage: s.daten.ablage, bilder: r.liste });
+      // Die Schriften bleiben, wie gelesen – ein Bild-Upload ändert sie nicht.
+      setze({ ablage: s.daten.ablage, bilder: r.liste, schriften: s.daten.schriften });
+      return r.neu;
+    },
+    [setze],
+  );
+  const schriftHochladenWert = useCallback<BilderWert['schriftHochladen']>(
+    async (datei, fortschritt) => {
+      const s = standRef.current;
+      if (s.art !== 'fertig' || !s.daten.ablage)
+        throw new ApiError(409, 'Die Bildablage ist nicht eingerichtet.');
+      const r = await schriftHochladen(s.daten.ablage, datei, fortschritt);
+      // Beide Listen aus demselben Nachlesen – nicht die Bilder mit altem Stand.
+      setze({ ablage: s.daten.ablage, bilder: r.bilder, schriften: r.schriften });
       return r.neu;
     },
     [setze],
@@ -53,15 +66,23 @@ export function BilderProvider({
               const liste = await bildLoeschen(s.daten.ablage, bild, () =>
                 ladeBenutzung(loeschenOrt, bild.bild.id, ausserdem, name),
               );
-              setze({ ablage: s.daten.ablage, bilder: liste });
+              // Die Schriften bleiben, wie gelesen – ein Löschen betrifft nur Bilder.
+              setze({ ablage: s.daten.ablage, bilder: liste, schriften: s.daten.schriften });
             },
           }
         : null,
     [loeschenOrt, setze],
   );
   const wert = useMemo(
-    () => ({ stand, anfordern, neu, hochladen, loeschen }),
-    [stand, anfordern, neu, hochladen, loeschen],
+    () => ({
+      stand,
+      anfordern,
+      neu,
+      hochladen,
+      schriftHochladen: schriftHochladenWert,
+      loeschen,
+    }),
+    [stand, anfordern, neu, hochladen, schriftHochladenWert, loeschen],
   );
   return <BilderKontext.Provider value={wert}>{children}</BilderKontext.Provider>;
 }

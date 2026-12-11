@@ -57,6 +57,36 @@ export function bildIdAusAdresse(adresse: unknown): string | null {
 const masse = (n: unknown): number | undefined =>
   typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20000 ? n : undefined;
 
+/** Was jeder Eintrag der Dateiliste gemeinsam hat – Bilder und Schriften lesen es über `dateiAus`. */
+interface DateiKopf {
+  dateiId: number;
+  /** Bytes; `null`, wenn ChurchTools sie nicht nennt. */
+  groesse: number | null;
+  /** Wann hochgeladen (ISO) – `null`, wenn ChurchTools es nicht nennt. */
+  erstellt: string | null;
+}
+
+/** Die gemeinsamen Felder eines Eintrags der Dateiliste (Nummer, Größe, Zeitpunkt) – `null`, wenn es kein Eintrag mit Nummer ist. */
+function dateiAus(e: unknown): (DateiKopf & { roh: Record<string, unknown> }) | null {
+  if (e === null || typeof e !== 'object') return null;
+  const roh = e as Record<string, unknown>;
+  const dateiId = ctId(roh.id);
+  if (dateiId === null) return null;
+  const angelegt = (roh.meta as Record<string, unknown> | undefined)?.createdDate;
+  return {
+    dateiId,
+    groesse: typeof roh.size === 'number' && roh.size >= 0 ? roh.size : null,
+    erstellt: typeof angelegt === 'string' && !Number.isNaN(Date.parse(angelegt)) ? angelegt : null,
+    roh,
+  };
+}
+
+/** **Neueste zuerst** (`erstellt`, bei Gleichstand oder ohne Angabe die Dateinummer absteigend) – für Bilder und Schriften gleich. */
+function neuesteZuerst<T extends DateiKopf>(liste: T[]): T[] {
+  const zeit = (d: T): number => (d.erstellt === null ? 0 : Date.parse(d.erstellt));
+  return liste.sort((a, b) => zeit(b) - zeit(a) || b.dateiId - a.dateiId);
+}
+
 /**
  * **Die Bilder aus der Dateiliste einer Wiki-Seite** (`GET /files/wiki_<kategorie>/<seite>`, gemessen 11.12.2026): nur Einträge
  * mit gültiger Bild-Kennung in der `imageUrl` – alles andere (Schriftdateien, PDFs …) ist kein Bild und bleibt weg –, **neueste
@@ -65,24 +95,53 @@ const masse = (n: unknown): number | undefined =>
 export function ablageBilderAus(roh: unknown): AblageBild[] {
   if (!Array.isArray(roh)) return [];
   const bilder: AblageBild[] = [];
-  for (const e of roh as Record<string, unknown>[]) {
-    if (e === null || typeof e !== 'object') continue;
-    const id = bildIdAusAdresse(e.imageUrl);
-    const dateiId = ctId(e.id);
-    if (id === null || dateiId === null) continue;
-    const meta = (e.imageMetadata ?? {}) as Record<string, unknown>;
-    const angelegt = (e.meta as Record<string, unknown> | undefined)?.createdDate;
+  for (const e of roh) {
+    const d = dateiAus(e);
+    const id = d === null ? null : bildIdAusAdresse(d.roh.imageUrl);
+    if (d === null || id === null) continue;
+    const meta = (d.roh.imageMetadata ?? {}) as Record<string, unknown>;
     bilder.push({
       bild: ohneLeere({ id, breite: masse(meta.width), hoehe: masse(meta.height) }),
-      dateiId,
-      name: typeof e.name === 'string' && e.name !== '' ? e.name : `Bild ${dateiId}`,
-      groesse: typeof e.size === 'number' && e.size >= 0 ? e.size : null,
-      erstellt:
-        typeof angelegt === 'string' && !Number.isNaN(Date.parse(angelegt)) ? angelegt : null,
+      dateiId: d.dateiId,
+      name: typeof d.roh.name === 'string' && d.roh.name !== '' ? d.roh.name : `Bild ${d.dateiId}`,
+      groesse: d.groesse,
+      erstellt: d.erstellt,
     });
   }
-  const zeit = (b: AblageBild): number => (b.erstellt === null ? 0 : Date.parse(b.erstellt));
-  return bilder.sort((a, b) => zeit(b) - zeit(a) || b.dateiId - a.dateiId);
+  return neuesteZuerst(bilder);
+}
+
+/** Eine Schrift der Ablage (W4-3b): eine WOFF2-Datei, die jemand hochgeladen hat. */
+export interface AblageSchrift extends DateiKopf {
+  /** Der Dateiname, wie hochgeladen (endet auf `.woff2`). */
+  name: string;
+  /** Die `fileUrl` aus der Liste – **nie selbst gebaut** (absolut oder relativ, wie ChurchTools sie nennt). */
+  adresse: string;
+}
+
+/**
+ * **Die Schriften aus derselben Dateiliste** (W4-3b, gemessen 11.12.2026): Einträge, deren Name auf `.woff2` endet (Groß- und
+ * Kleinschreibung egal) und die eine `fileUrl` haben – sie ist die Adresse, von der die Datei geholt wird. Bilder bleiben draußen,
+ * neueste zuerst wie bei den Bildern.
+ */
+export function ablageSchriftenAus(roh: unknown): AblageSchrift[] {
+  if (!Array.isArray(roh)) return [];
+  const schriften: AblageSchrift[] = [];
+  for (const e of roh) {
+    const d = dateiAus(e);
+    if (d === null) continue;
+    const { name, fileUrl } = d.roh;
+    if (typeof name !== 'string' || !/\.woff2$/i.test(name)) continue;
+    if (typeof fileUrl !== 'string' || fileUrl === '') continue;
+    schriften.push({
+      dateiId: d.dateiId,
+      name,
+      groesse: d.groesse,
+      erstellt: d.erstellt,
+      adresse: fileUrl,
+    });
+  }
+  return neuesteZuerst(schriften);
 }
 
 /** Ein `BildRef` ohne die Felder, die `undefined` sind (das Modell kennt sie nur, wenn sie da sind). */
@@ -125,22 +184,26 @@ function dateiIdAusAntwort(antwort: unknown): number | null {
 }
 
 /**
- * **Ein Bild hochladen – und erst glauben, wenn es in der Liste steht** (Lehre vom 11.08.2026: ein 200 ist kein Beleg).
- * 1. Vorher die Liste lesen (scheitert das, wird **nichts** hochgeladen) und die Bild-Kennungen merken.
+ * **Eine Datei hochladen – und erst glauben, wenn sie in der Liste steht** (Lehre vom 11.08.2026: ein 200 ist kein Beleg). Für
+ * Bilder und Schriften derselbe Ablauf; `aus` liest aus der rohen Dateiliste, was der Aufrufer sucht (`ablageBilderAus`,
+ * `ablageSchriftenAus`).
+ * 1. Vorher die Liste lesen (scheitert das, wird **nichts** hochgeladen) und die Dateinummern merken.
  * 2. Hochladen. Ein Fehler (Zeitgrenze, 5xx, Netz) wird gemerkt, **nicht sofort geworfen**: Vielleicht ist die Datei trotzdem
  *    angekommen.
- * 3. Die Liste neu lesen. Neu ist die Datei, deren Nummer die Antwort nannte, sonst das neueste Bild, das vorher nicht da war.
+ * 3. Die Liste neu lesen. Neu ist die Datei, deren Nummer die Antwort nannte, sonst der neueste Eintrag, der vorher nicht da war.
  *    Gefunden → Erfolg, auch nach einem Fehler beim Hochladen. Nicht gefunden → der gemerkte Fehler, sonst eine Meldung.
  *
- * Liefert das Bild und die frische Liste (damit das Fenster nicht noch einmal lesen muss).
+ * Liefert den neuen Eintrag und die **rohe, frisch gelesene** Liste – der Aufrufer liest daraus beide Listen (Bilder UND
+ * Schriften) aus demselben Nachlesen, damit keine Liste auf altem Stand stehen bleibt.
  */
-export async function ablageBildHochladen(
+export async function ablageHochladen<T extends { dateiId: number }>(
   p: AblagePort,
   a: { kategorie: number; seite: string },
   datei: File,
+  aus: (roh: unknown) => T[],
   fortschritt?: (anteil: number) => void,
-): Promise<{ neu: AblageBild; liste: AblageBild[] }> {
-  const vorher = new Set((await ablageBilderLesen(p, a)).map((b) => b.bild.id));
+): Promise<{ neu: T; roh: unknown }> {
+  const vorher = new Set(aus(await p.lesen(ablagePfad(a))).map((e) => e.dateiId));
   let antwort: unknown = null;
   let fehler: Error | null = null;
   try {
@@ -148,26 +211,38 @@ export async function ablageBildHochladen(
   } catch (e) {
     fehler = e instanceof Error ? e : new Error(String(e));
   }
-  let liste: AblageBild[];
+  let roh: unknown;
   try {
-    liste = await ablageBilderLesen(p, a);
+    roh = await p.lesen(ablagePfad(a));
   } catch {
     if (fehler !== null) throw fehler;
     throw p.fehler(
       502,
-      `„${datei.name}“ ist vermutlich hochgeladen, die Liste der Bilder lässt sich aber gerade nicht lesen. Bitte öffne das Fenster gleich noch einmal.`,
+      `„${datei.name}“ ist vermutlich hochgeladen, die Liste der Ablage lässt sich aber gerade nicht lesen. Bitte öffne das Fenster gleich noch einmal.`,
     );
   }
+  const liste = aus(roh);
   const genannt = dateiIdAusAntwort(antwort);
   const neu =
-    (genannt !== null ? liste.find((b) => b.dateiId === genannt) : undefined) ??
-    liste.find((b) => !vorher.has(b.bild.id));
-  if (neu) return { neu, liste };
+    (genannt !== null ? liste.find((e) => e.dateiId === genannt) : undefined) ??
+    liste.find((e) => !vorher.has(e.dateiId));
+  if (neu) return { neu, roh };
   if (fehler !== null) throw fehler;
   throw p.fehler(
     502,
-    `ChurchTools meldet „${datei.name}“ als hochgeladen, in der Bildablage ist es aber nicht zu finden. Bitte noch einmal versuchen.`,
+    `ChurchTools meldet „${datei.name}“ als hochgeladen, in der Ablage ist es aber nicht zu finden. Bitte noch einmal versuchen.`,
   );
+}
+
+/** Ein Bild hochladen (`ablageHochladen` mit den Bildern) – liefert das Bild und die frische Liste der Bilder. */
+export async function ablageBildHochladen(
+  p: AblagePort,
+  a: { kategorie: number; seite: string },
+  datei: File,
+  fortschritt?: (anteil: number) => void,
+): Promise<{ neu: AblageBild; liste: AblageBild[] }> {
+  const { neu, roh } = await ablageHochladen(p, a, datei, ablageBilderAus, fortschritt);
+  return { neu, liste: ablageBilderAus(roh) };
 }
 
 /**

@@ -49,7 +49,7 @@ describe('Angriffe über Theme, eigenes CSS und Vorlagen (unabhängige Gegenprü
         text: '#000',
       },
       schriften: {
-        text: { art: 'eigene', name: "x';}</style><script>1</script>", datei: 'a' },
+        text: { art: 'eigene', name: "x';}</style><script>1</script>", datei: '2563' },
         ueberschrift: { art: 'auswahl', name: 'Gibtsnicht' },
       } as never,
     });

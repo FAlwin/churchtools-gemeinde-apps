@@ -644,15 +644,16 @@ export function Seitenarbeit({
       {freigabeBand}
       <SperrBaender a={sperre} ich={ich} texte={SEITEN_TEXTE} />
 
-      <Vorschau
-        seite={arbeit}
-        stand={vorschauStand}
-        gemeinde={gemeinde}
-        ansicht={ansicht}
-        bearbeiten={fremd ? undefined : bearbeiten}
-        version={zeichneNeu}
-      />
+      {/* Die Vorschau steht mit im Anbieter der Bildablage: Eine eigene Schrift (W4-3b) holt ihre Adresse aus dessen Liste. */}
       <BilderProvider ort={ort} loeschen={bildLoeschen}>
+        <Vorschau
+          seite={arbeit}
+          stand={vorschauStand}
+          gemeinde={gemeinde}
+          ansicht={ansicht}
+          bearbeiten={fremd ? undefined : bearbeiten}
+          version={zeichneNeu}
+        />
         {fenster}
       </BilderProvider>
     </section>

@@ -1,11 +1,15 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHRIFTEN } from '@shared/website/schriften';
 import {
   KEINE_SCHRIFT,
   Schriftspeicher,
+  eigenerLader,
   ladeTabelle,
+  woff2DatenAdresse,
   SCHRIFT_LADER,
   type Lader,
+  type LaderFuer,
 } from './schriftLader';
 
 /** Ein Lader, den der Test von Hand auflöst oder scheitern lässt – so lässt sich „lädt gerade“ festhalten. */
@@ -137,5 +141,95 @@ describe('Schriftspeicher', () => {
 
   it('die Vorgabe-Adresse ist leer – der Browser nimmt die Ersatzschrift', () => {
     expect(KEINE_SCHRIFT).toBe('data:,');
+  });
+});
+
+// ── Eigene Schriften (W4-3b) ───────────────────────────────────────────────────────────────────────────────────────────
+
+/** Bytes einer WOFF2-Datei: Kennung `wOF2`, danach beliebiger Inhalt. */
+const woff2 = (laenge: number): Uint8Array => {
+  const bytes = new Uint8Array(laenge);
+  bytes.set([0x77, 0x4f, 0x46, 0x32]);
+  for (let i = 4; i < laenge; i++) bytes[i] = (i * 31 + 7) % 256;
+  return bytes;
+};
+const dekodiert = (adresse: string): Uint8Array =>
+  Uint8Array.from(atob(adresse.slice('data:font/woff2;base64,'.length)), (z) => z.charCodeAt(0));
+
+describe('woff2DatenAdresse: Base64 in Blöcken', () => {
+  it('ein Puffer von 300 KB (echte Schriftgröße) wirft nicht und kommt unverändert wieder heraus', () => {
+    const bytes = woff2(300 * 1024);
+    const adresse = woff2DatenAdresse(bytes);
+    expect(adresse.startsWith('data:font/woff2;base64,')).toBe(true);
+    expect(dekodiert(adresse)).toEqual(bytes);
+  });
+
+  it('kleine und leere Puffer, auch an der Blockgrenze (0x8000)', () => {
+    for (const n of [0, 1, 3, 0x7fff, 0x8000, 0x8001, 0x10000])
+      expect(dekodiert(woff2DatenAdresse(woff2(Math.max(n, 4)).slice(0, n)))).toHaveLength(n);
+  });
+});
+
+describe('eigenerLader', () => {
+  it('holt von der Adresse und liefert die Datei als data:-Adresse', async () => {
+    const holen = vi.fn(() => Promise.resolve(new Blob([woff2(300 * 1024).buffer as ArrayBuffer])));
+    const adresse = await eigenerLader('https://ct.example/?q=x', holen)();
+    expect(holen).toHaveBeenCalledWith('https://ct.example/?q=x');
+    expect(dekodiert(adresse)).toEqual(woff2(300 * 1024));
+  });
+
+  it('keine WOFF2-Kennung (eine Login- oder Fehlerseite) ist ein Fehler – nie eine „Schrift“', async () => {
+    const html = new Blob(['<!doctype html><title>Login</title>']);
+    await expect(eigenerLader('x', () => Promise.resolve(html))()).rejects.toThrow(/keine WOFF2/);
+    await expect(eigenerLader('x', () => Promise.resolve(new Blob([])))()).rejects.toThrow();
+  });
+
+  it('ein Fehler beim Holen (Netz, HTTP-Fehler) wird weitergereicht', async () => {
+    await expect(eigenerLader('x', () => Promise.reject(new Error('504')))()).rejects.toThrow(
+      '504',
+    );
+  });
+});
+
+describe('Schriftspeicher mit eigenen Schlüsseln', () => {
+  it('der Lader kommt aus der Auskunft „Schlüssel → Lader“ – derselbe Zwischenspeicher: Doppel-Ladeschutz und Ergebnis wie bei den Auswahl-Schriften', async () => {
+    const { lader, aufrufe } = steuerbar();
+    const fuer = vi.fn<LaderFuer>((d) => (d === '2563' ? lader : undefined));
+    const s = new Schriftspeicher({ 'a.woff2': () => Promise.resolve('data:a') });
+    s.anfordern(['2563', 'a.woff2'], fuer);
+    s.anfordern(['2563'], fuer);
+    expect(aufrufe).toHaveLength(1);
+    aufrufe[0].ok('data:eigen');
+    await warte();
+    expect(s.adresse('2563')).toBe('data:eigen');
+    expect(s.adresse('a.woff2')).toBe('data:a');
+    s.anfordern(['2563'], fuer); // ist sie da, wird nicht noch einmal geladen
+    expect(aufrufe).toHaveLength(1);
+  });
+
+  it('(a) ohne Auskunft oder wenn sie die Datei nicht kennt: übergangen – kein Laden, kein „gescheitert“', async () => {
+    const s = new Schriftspeicher({});
+    s.anfordern(['2563']);
+    s.anfordern(['2563'], () => undefined);
+    await warte();
+    expect(s.adresse('2563')).toBeUndefined();
+    expect(s.gescheitertFuer('2563')).toBe(false);
+  });
+
+  it('(c) Ladefehler: gescheitert (nur für den Hinweis), der nächste Bedarf versucht neu', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let versuch = 0;
+    const lader: Lader = () =>
+      ++versuch === 1 ? Promise.reject(new Error('Netz weg')) : Promise.resolve('data:eigen');
+    const s = new Schriftspeicher({});
+    s.anfordern(['2563'], () => lader);
+    await warte();
+    expect(s.gescheitertFuer('2563')).toBe(true);
+    expect(s.adresse('2563')).toBeUndefined();
+    s.anfordern(['2563'], () => lader);
+    await warte();
+    expect(versuch).toBe(2);
+    expect(s.adresse('2563')).toBe('data:eigen');
+    expect(s.gescheitertFuer('2563')).toBe(false);
   });
 });

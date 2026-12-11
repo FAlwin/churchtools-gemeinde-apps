@@ -100,6 +100,7 @@ beforeEach(() => {
   a.bilderLageLesen.mockReset().mockImplementation(async () => ({
     ablage: ABLAGE,
     bilder: ablageBilderAus(liste),
+    schriften: [],
   }));
   a.bildLoeschen
     .mockReset()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { SCHRIFTEN } from './schriften';
+import { SCHRIFTEN, lizenzDatei } from './schriften';
 
 /**
  * **Wächter: Schriftliste und Schriftdateien gehören zusammen** (Bauplan Website W3a-3, E-W15). Die Dateien in
@@ -22,9 +22,6 @@ const dateien = readdirSync(ORDNER)
   .filter((d) => d.endsWith('.woff2'))
   .sort();
 const quellen = readFileSync(join(ORDNER, 'QUELLEN.md'), 'utf8');
-
-/** `caveat-var.woff2` → `caveat`, `caveat-brush.woff2` → `caveat-brush`: so heißt das Paket, dessen Lizenz daneben liegt. */
-const paketVon = (datei: string) => datei.replace(/(-var)?\.woff2$/, '');
 
 describe('Schriftdateien (Wächter)', () => {
   it('jede Schrift der Liste hat ihre Datei – und `datei` ist ein einfacher Dateiname', () => {
@@ -61,8 +58,8 @@ describe('Schriftdateien (Wächter)', () => {
   it.each(dateien)(
     '%s hat ihren Lizenztext daneben – und der passt zur Angabe in QUELLEN.md',
     (datei) => {
-      const lizenz = join(ORDNER, `${paketVon(datei)}.LICENSE.txt`);
-      expect(existsSync(lizenz), `${paketVon(datei)}.LICENSE.txt fehlt`).toBe(true);
+      const lizenz = join(ORDNER, lizenzDatei(datei));
+      expect(existsSync(lizenz), `${lizenzDatei(datei)} fehlt`).toBe(true);
       const text = readFileSync(lizenz, 'utf8');
       const zeile = quellen.split('\n').find((z) => z.startsWith(`| ${datei} `)) ?? '';
       if (zeile.includes('Apache 2.0')) expect(text).toMatch(/Apache License/);
@@ -76,8 +73,7 @@ describe('Schriftdateien (Wächter)', () => {
   it('jeder Lizenztext gehört zu einer Schrift der Liste (keine übrig gebliebene Lizenz)', () => {
     const lizenzen = readdirSync(ORDNER)
       .filter((d) => d.endsWith('.LICENSE.txt'))
-      .map((d) => d.replace('.LICENSE.txt', ''))
       .sort();
-    expect(lizenzen).toEqual([...new Set(SCHRIFTEN.map((s) => paketVon(s.datei)))].sort());
+    expect(lizenzen).toEqual([...new Set(SCHRIFTEN.map((s) => lizenzDatei(s.datei)))].sort());
   });
 });

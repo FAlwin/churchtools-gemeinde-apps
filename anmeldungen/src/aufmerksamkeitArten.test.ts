@@ -162,11 +162,20 @@ describe('Zeilen einer Art (A3b)', () => {
   });
 
   it('höchstens ein Etikett: bei Freigabe der nächste Termin, sonst keins', () => {
-    expect(artEtikett(gruppe('freigabe'))).toEqual({
+    expect(artEtikett(gruppe('freigabe'), '2026-11-01')).toEqual({
       text: 'nächste: Do, 05.11.2026',
       ton: 'blau',
     });
-    expect(artEtikett(gruppe('nachruecken'))).toBeNull();
+    expect(artEtikett(gruppe('nachruecken'), '2026-11-01')).toBeNull();
+  });
+
+  it('„nächste“ ist der nächste Termin ab heute – ein vergangener zählt nicht, alle vorbei: kein Etikett', () => {
+    expect(artEtikett(gruppe('freigabe'), '2026-11-20')).toEqual({
+      text: 'nächste: Sa, 05.12.2026',
+      ton: 'blau',
+    });
+    expect(artEtikett(gruppe('freigabe'), '2026-12-05')?.text).toBe('nächste: Sa, 05.12.2026');
+    expect(artEtikett(gruppe('freigabe'), '2026-12-11')).toBeNull();
   });
 });
 

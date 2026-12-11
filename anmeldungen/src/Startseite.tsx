@@ -141,14 +141,16 @@ function EinrichtenSammelZeile({
  */
 function ArtZeile({
   g,
+  heute,
   offen,
   onUmschalten,
 }: {
   g: ArtGruppe;
+  heute: string;
   offen: boolean;
   onUmschalten: () => void;
 }) {
-  const etikett = artEtikett(g);
+  const etikett = artEtikett(g, heute);
   return (
     <KlickZeile
       className={styles.zeile}
@@ -505,7 +507,12 @@ export function Startseite({
       <div className={styles.liste}>
         {artGruppen.map((g) => (
           <div key={g.art}>
-            <ArtZeile g={g} offen={artOffen.has(g.art)} onUmschalten={() => artUmschalten(g.art)} />
+            <ArtZeile
+              g={g}
+              heute={heute}
+              offen={artOffen.has(g.art)}
+              onUmschalten={() => artUmschalten(g.art)}
+            />
             {artOffen.has(g.art) && <div className={styles.unter}>{g.hinweise.map(zeile)}</div>}
           </div>
         ))}

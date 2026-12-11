@@ -16,7 +16,7 @@ import {
   type AufgabenPlan,
 } from '@shared/protokolle/aufgaben';
 import type { Schreiber } from '@shared/protokolle/speicher';
-import { ApiError } from '@ui/ct/fehler';
+import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 import {
   aufgabenAusRoh,
@@ -76,15 +76,14 @@ export async function aufgabenSchreiben(
   for (const a of plan.aendern) {
     const wert = wertVon.get(a.id);
     if (wert === undefined)
-      throw new Error('Ein To-Do ist inzwischen verschwunden – bitte neu laden.');
+      throw new ApiError(409, 'Ein To-Do ist inzwischen verschwunden – bitte neu laden.');
     await wertAendern(modulPort, ort.modul, ort.kategorie, wert, JSON.stringify(a), VERWEIGERT);
   }
   const danach = await aufgabenWerte(ort);
   const je = new Map(danach.map((x) => [x.aufgabe.id, x.aufgabe]));
-  for (const a of plan.anlegen)
-    if (!je.has(a.id)) throw new Error('ChurchTools hat ein neues To-Do nicht übernommen.');
+  for (const a of plan.anlegen) if (!je.has(a.id)) throw new NichtUebernommen('ein neues To-Do');
   for (const a of plan.aendern)
-    if (!gleich(je.get(a.id), a)) throw new Error('ChurchTools hat ein To-Do nicht übernommen.');
+    if (!gleich(je.get(a.id), a)) throw new NichtUebernommen('ein To-Do');
   return danach.map((x) => x.aufgabe);
 }
 
@@ -113,7 +112,7 @@ export function aufgabeAendern(
     anlegen,
     {
       verweigert: VERWEIGERT,
-      nichtUebernommen: 'ChurchTools hat das To-Do nicht übernommen.',
+      was: 'das To-Do',
     },
   );
 }

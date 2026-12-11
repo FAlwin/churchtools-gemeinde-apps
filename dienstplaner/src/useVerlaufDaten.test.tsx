@@ -5,7 +5,9 @@ import { endeStelle, liveListe } from '@shared/ct/liveAgenda';
 import { wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { schnittSchluessel } from '@shared/ct/liveRueckblick';
 import type { CtAgendaItem } from '@shared/ct/typen';
-import { schnittKurz, useVerlaufDaten } from './useVerlaufDaten';
+import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
+import type { VerlaufGrund } from '@shared/dienstplan/liveVerlaufSpeicher';
+import { schnittKurz, useVerlaufDaten, verlaufFehler } from './useVerlaufDaten';
 import type { ladeAlleVerlaeufe } from './ladeVerlauf';
 
 const liste = liveListe(
@@ -91,4 +93,34 @@ describe('useVerlaufDaten', () => {
     // Der Termin ist ausgenommen: der Schnitt rechnet ihn nicht mehr
     expect(result.current.schnitt?.size).toBe(0);
   });
+});
+
+/** Jeder Grund einzeln (#1320): vorher war es `new Error(grund)` – `fehlerMeldung` machte daraus immer „antwortet gerade nicht“. */
+describe('verlaufFehler', () => {
+  const alle: Record<VerlaufGrund, { text: string; nochmal: boolean }> = {
+    abgemeldet: {
+      text: 'Du bist bei ChurchTools nicht mehr angemeldet. Bitte lade die Seite neu und melde dich an.',
+      nochmal: false,
+    },
+    'kein-recht': {
+      text: 'Den Live-Verlauf darfst du in ChurchTools nicht sehen.',
+      nochmal: true,
+    },
+    voruebergehend: {
+      text: 'ChurchTools antwortet gerade nicht. Bitte versuch es gleich noch einmal.',
+      nochmal: true,
+    },
+    'nicht-angekommen': {
+      text: 'ChurchTools hat den Live-Verlauf nicht übernommen. Bitte noch einmal versuchen.',
+      nochmal: true,
+    },
+    'zu-gross': { text: 'Der Live-Verlauf ist nicht lesbar.', nochmal: true },
+    'keine-kategorie': { text: 'Der Live-Verlauf ist nicht lesbar.', nochmal: true },
+  };
+  it.each(Object.entries(alle) as [VerlaufGrund, { text: string; nochmal: boolean }][])(
+    '%s',
+    (grund, erwartet) => {
+      expect(fehlerMeldung(verlaufFehler(grund))).toEqual(erwartet);
+    },
+  );
 });

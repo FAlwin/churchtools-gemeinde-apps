@@ -30,7 +30,7 @@ import {
 } from '@shared/protokolle/speicher';
 import { festePunkteLoesen } from '@shared/protokolle/festePunkte';
 import { freigegebenerKopf, zurueckgenommenerKopf, type Wer } from '@shared/protokolle/freigabe';
-import { NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 
 /** Wo das Protokoll liegt. */
@@ -77,7 +77,7 @@ function sperrePruefen(f: Frisch, ich: Schreiber, jetzt: Date): SchreibErgebnis 
   if (!kopf) return { art: 'weg' };
   if (sperreLage(kopf.sperre, ich, jetzt) === 'meine') return { art: 'ok', kopf };
   if (kopf.sperre) return { art: 'gesperrt', sperre: kopf.sperre };
-  throw new Error('ChurchTools hat die Schreibsperre nicht übernommen.');
+  throw new NichtUebernommen('die Schreibsperre');
 }
 
 /**
@@ -138,7 +138,7 @@ export async function schreibenUebernehmen(
     ergebnis.kopf,
     danach.teile.map((t) => t.teil),
   );
-  if (!dokument) throw new Error('Das Protokoll ist gerade nicht vollständig lesbar.');
+  if (!dokument) throw new ApiError(409, 'Das Protokoll ist gerade nicht vollständig lesbar.');
   return { art: 'ok', kopf: ergebnis.kopf, dokument };
 }
 
@@ -175,8 +175,7 @@ export async function speichern(
   const f3 = await frisch(ort);
   const ergebnis = sperrePruefen(f3, ich, jetzt);
   if (ergebnis.art !== 'ok') return ergebnis;
-  if (ergebnis.kopf.stand !== stand)
-    throw new Error('ChurchTools hat den neuen Stand des Protokolls nicht übernommen.');
+  if (ergebnis.kopf.stand !== stand) throw new NichtUebernommen('den neuen Stand des Protokolls');
 
   await alteTeileWeg(ort, f3, stand);
   return ergebnis;
@@ -208,7 +207,7 @@ async function teileSichern(
       f2.teile.map((t) => t.teil),
     )
   )
-    throw new Error('ChurchTools hat das Protokoll nicht vollständig übernommen.');
+    throw new NichtUebernommen('alle Teile des Protokolls');
   return { stand, f2 };
 }
 
@@ -274,7 +273,7 @@ export async function freigabeZuruecknehmen(
     f.kopf.inhalt,
     f.teile.map((t) => t.teil),
   );
-  if (!dokument) throw new Error('Das Protokoll ist gerade nicht vollständig lesbar.');
+  if (!dokument) throw new ApiError(409, 'Das Protokoll ist gerade nicht vollständig lesbar.');
   const { stand, f2 } = await teileSichern(ort, f, festePunkteLoesen(dokument));
   if (!f2.kopf) return { art: 'weg' };
   await kopfSchreiben(ort, f2.kopf.id, {
@@ -310,7 +309,7 @@ export async function sperreFreigeben(
  */
 export async function treffenVerknuepfen(ort: ProtokollOrt, treffen: number): Promise<void> {
   const f = await frisch(ort);
-  if (!f.kopf) throw new Error('Das Protokoll ist gerade nicht lesbar.');
+  if (!f.kopf) throw new ApiError(409, 'Das Protokoll ist gerade nicht lesbar.');
   if (f.kopf.inhalt.treffen === treffen) return;
   await kopfSchreiben(ort, f.kopf.id, { ...f.kopf.inhalt, treffen });
   const f2 = await frisch(ort);

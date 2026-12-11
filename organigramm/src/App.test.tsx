@@ -9,6 +9,7 @@ import type { OrgRechte } from '@shared/organigramm/rechte';
 import { diensteAus } from '@shared/ct/dienste';
 import { App } from './App';
 import { ladeStart, type Start } from './start';
+import { ladeAktivStatus } from './struktur';
 import {
   fehlendeNachladen,
   gruppenNachladen,
@@ -155,7 +156,7 @@ const ct = vi.hoisted(() => {
 });
 vi.mock('./struktur', () => ({
   strukturZugriff: ct.zugriff,
-  ladeAktivStatus: () => Promise.resolve(1),
+  ladeAktivStatus: vi.fn((): Promise<number | null> => Promise.resolve(1)),
 }));
 vi.mock('./ladeEinsaetze', () => ({ ladeEinsaetze: vi.fn() }));
 // jsdom hat keine Zeichenfläche zum Messen – geschätzt wie im Browser ohne Canvas.
@@ -1185,6 +1186,19 @@ describe('O5: Gruppen umhängen und anlegen', () => {
     fireEvent.click(knopf('Rückgängig'));
     await screen.findByText('Rückgängig gemacht.');
     expect(ct.log).toContain('loeschen 300');
+  });
+
+  it('Untergruppe anlegen ohne Status „aktiv“ in ChurchTools: sagt das – nicht „ChurchTools antwortet gerade nicht“ (#1320)', async () => {
+    await technikOeffnen();
+    fireEvent.click(knopf('＋ Untergruppe anlegen'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Kamera' },
+    });
+    vi.mocked(ladeAktivStatus).mockResolvedValueOnce(null);
+    fireEvent.click(knopf('Anlegen'));
+    expect(await screen.findByText('ChurchTools nennt keinen Status „aktiv“.')).toBeTruthy();
+    expect(screen.queryByText(/antwortet gerade nicht/)).toBeNull();
+    expect(ct.log).toEqual([]);
   });
 
   it('ohne Obergruppe: „unter …“ und „Einhängen“ statt „zusätzlich“/„auch“ (Abnahme 23.10.2026)', async () => {

@@ -25,6 +25,7 @@ const ORDNER = [
   'organigramm/src',
   'protokolle/src',
   'gebetsabend/src',
+  'anmelden/src',
   'website/src',
 ];
 

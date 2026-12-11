@@ -1,0 +1,83 @@
+@use '@ui/design/mixins' as m;
+
+// „Anmelden“ (Paket L, L1): Abschnitte untereinander, wie die Startseiten der anderen Erweiterungen – Tokens aus
+// `ui/design`, keine festen Farben oder Rundungen.
+.abschnitt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ueberschrift {
+  @include m.group-header;
+}
+
+.personen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--r-ctrl);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.liste {
+  @include m.card-list;
+  list-style: none;
+}
+
+.zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 13px 14px;
+
+  & + & {
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.wann {
+  color: var(--text2);
+  font-size: 14px;
+}
+
+.etiketten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.leer {
+  @include m.card-list;
+  padding: 16px;
+  color: var(--text2);
+  font-size: 15px;
+  line-height: 1.45;
+}

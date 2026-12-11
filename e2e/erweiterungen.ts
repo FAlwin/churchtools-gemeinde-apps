@@ -11,6 +11,7 @@ export const ERWEITERUNGEN = [
   { app: 'protokolle', port: 5284 },
   { app: 'gebetsabend', port: 5285 },
   { app: 'website', port: 5286 },
+  { app: 'anmelden', port: 5287 },
 ] as const;
 
 export type Erweiterung = (typeof ERWEITERUNGEN)[number]['app'];

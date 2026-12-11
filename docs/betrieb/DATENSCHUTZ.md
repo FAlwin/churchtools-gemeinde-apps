@@ -18,6 +18,7 @@
 | Protokolle            | nein                             | keine (KI nur von Hand über die Zwischenablage)  | keine                                                  |
 | Organigramm           | nein                             | keine                                            | keine                                                  |
 | Gebetsabend           | nein                             | **VDO.Ninja** (iframe: Video/Audio, Zuhörername) | VDO.Ninja                                              |
+| Anmelden (im Aufbau)  | nein                             | keine                                            | keine                                                  |
 | Website (im Aufbau)   | nein                             | keine (Vorschau lädt nichts nach)                | keine                                                  |
 
 Für alle Erweiterungen gilt:
@@ -299,6 +300,23 @@ Namen enthalten.
   Das muss vor einer Store-Angabe bei VDO.Ninja nachgelesen werden.
 
 **Im Browser:** nichts gespeichert.
+
+## Anmelden (im Aufbau, Paket L, L1)
+
+Die Seite „Anmelden“ ist für **alle Gemeindeglieder mit Login**. Sie liest nur – in L1 schreibt sie nichts.
+
+**Daten in ChurchTools (nur lesen, mit der Sitzung der angemeldeten Person)**
+
+- `GET /whoami`: Vorname der angemeldeten Person („Hallo …“).
+- `GET /groups?is_open_for_members=true` und je Gruppe `GET /publicgroups/{id}`: Name, Termin und Ort der offenen
+  Veranstaltungen der Erweiterung „Anmeldungen“ – und **`signUpPersons`**: Die Personen, die die angemeldete Person anmelden darf
+  (sie selbst, Ehepartner, Kinder unter 16, Personen mit derselben Mail-Adresse – das entscheidet ChurchTools), mit **Namen** und
+  dem Stand je Veranstaltung („angemeldet“, „angefragt“). Die Namen der Familie sind also Teil der Anzeige – aber nur für die
+  angemeldete Person selbst, so wie ChurchTools sie ihr auch auf der eigenen Anmeldeseite zeigt.
+
+**Fremddienste:** keine.
+
+**Im Browser:** nichts gespeichert. Keine Personendaten in `console.*`.
 
 ## Website (im Aufbau, W3a-2)
 

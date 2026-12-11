@@ -8,6 +8,8 @@ name: Release Anmeldungen
 # falschen Update-Hinweis bzw. keinen mehr (gefunden beim Dienstplaner, E1). Der Tag-Filter `v*` der
 # Musik-App greift hier nicht: `anmeldung-v…` beginnt nicht mit `v`.
 #
+# Seit Paket L hängt an diesem Release zusätzlich die ZIP der Seite „Anmelden“ (`anmelden/`, Kürzel `anmelden`).
+#
 # Ablauf: erst in main mergen (CI grün) → `git tag anmeldung-vX.Y.Z && git push origin anmeldung-vX.Y.Z`.
 on:
   push:
@@ -45,6 +47,17 @@ jobs:
           npm run paket -w anmeldungen
         env:
           VITE_KEY: anmeldungen
+          VITE_APP_VERSION: ${{ env.VERSION }}
+
+      # **Die Seite „Anmelden“ (Paket L, L1) hängt an DEMSELBEN Release** (Entscheidung E110): eigene ZIP, kein eigener Tag –
+      # beide teilen `shared/anmeldung`. **Eigener Schritt mit eigenem `VITE_KEY`:** `paket-erweiterung.mjs` liest das Kürzel
+      # aus dem gebauten `index.html`; mit `VITE_KEY: anmeldungen` überschriebe die ZIP von „Anmelden“ die der Anmeldungen.
+      - name: Anmelden-Erweiterung bauen und packen
+        run: |
+          npm run build -w anmelden
+          npm run paket -w anmelden
+        env:
+          VITE_KEY: anmelden
           VITE_APP_VERSION: ${{ env.VERSION }}
 
       # Das öffentliche Formular legt jede Gemeinde auf ihren EIGENEN Webspace (Alwin, 14.10.2026: Voraussetzung
@@ -87,8 +100,12 @@ jobs:
             nicht nutzbar. Beim Aktualisieren den Inhalt ersetzen.
             Anleitung: https://github.com/FAlwin/churchtools-gemeinde-apps/blob/main/docs/betrieb/ANMELDUNGEN.md
 
+            **Seite „Anmelden“ für alle mit Login:** `anmelden-${{ env.VERSION }}.zip` genauso hochladen, aber mit dem
+            **Kürzel `anmelden`** (eigene Erweiterung, eigener Menüpunkt, eigenes Recht „sehen“).
+
             ${{ steps.notizen.outputs.text }}
           files: |
             anmeldungen/releases/anmeldungen-${{ env.VERSION }}.zip
             anmeldungen/releases/anmeldungen-formular-${{ env.VERSION }}.zip
+            anmelden/releases/anmelden-${{ env.VERSION }}.zip
           fail_on_unmatched_files: true

@@ -27,6 +27,7 @@ export const APPS = [
   'organigramm',
   'website',
   'gebetsabend',
+  'anmelden',
   'formular',
 ] as const;
 type App = (typeof APPS)[number];
@@ -40,6 +41,7 @@ const OBERGRENZE: Record<App, { knoepfe: number; hoehen: number }> = {
   organigramm: { knoepfe: 61, hoehen: 2 },
   website: { knoepfe: 12, hoehen: 3 },
   gebetsabend: { knoepfe: 0, hoehen: 0 },
+  anmelden: { knoepfe: 0, hoehen: 0 },
   formular: { knoepfe: 2, hoehen: 0 },
 };
 

@@ -21,9 +21,12 @@ const schema = z.object({
   propresenter: z.url({ protocol: /^https?$/ }),
   /** Kürzel der Erweiterung in ChurchTools (`shorty`) – in der Test-Instanz womöglich anders. */
   modul: z.string().min(1).default('dienstplaner'),
-  /** Anzeigename des Rechners im Dienstplaner. */
+  /** Anzeigename des Rechners im Dienstplaner – hat Vorrang vor dem Namen aus ProPresenter (Entscheidung Alwin 11.12.2026). */
   name: z.string().min(1).max(200).optional(),
-  /** Ein Klick auf einen Ablaufpunkt in ProPresenter schaltet die Live-Ansicht mit (A17-2c; Feld im Dienstplaner erst A17-3). */
+  /**
+   * Ein Klick auf einen Ablaufpunkt in ProPresenter schaltet die Live-Ansicht mit (A17-2c). Seit A17-3 gibt es dazu den
+   * Planer-Schalter im Dienstplaner – mitgeschaltet wird nur, wenn beide an sind.
+   */
   mitschalten: z.boolean().default(true),
   kennung: z.string().optional(),
 });
@@ -32,7 +35,10 @@ export interface Einstellungen {
   churchtools: string;
   propresenter: string;
   modul: string;
-  name: string;
+  /** Der Name aus der Datei – `null`: nicht eingetragen, dann gilt der Name aus ProPresenter, zuletzt `rechner`. */
+  name: string | null;
+  /** Der Name des Rechners im Betriebssystem. */
+  rechner: string;
   mitschalten: boolean;
   kennung: string;
 }
@@ -73,7 +79,8 @@ export function einstellungenAus(
       churchtools,
       propresenter: r.data.propresenter.replace(/\/+$/, ''),
       modul: r.data.modul,
-      name: r.data.name ?? rechner,
+      name: r.data.name ?? null,
+      rechner,
       mitschalten: r.data.mitschalten,
       kennung,
     },

@@ -18,6 +18,14 @@ import * as schreiben from './einrichtenAbfragen';
 // ProPresenter (A17-3): hier nicht eingerichtet – der Abschnitt fehlt, nichts geht ans Netz.
 vi.mock('./ladePropresenter', () => ({
   ladePpAblage: () => Promise.resolve({ kategorie: null, werte: [], jetzt: 0 }),
+  ladePpEinstellung: () =>
+    Promise.resolve({
+      inhalt: { mitschalten: true },
+      gespeichert: null,
+      unlesbar: false,
+      fehler: null,
+    }),
+  speicherePpEinstellung: () => Promise.resolve({ ok: true, daten: null }),
 }));
 
 /**

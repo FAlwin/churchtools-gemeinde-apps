@@ -28,7 +28,12 @@ import {
   PP_VERWEIGERT,
   type Auftrag,
 } from '@shared/propresenter/ablage';
-import { NichtUebernommen } from '@ui/ct/fehler';
+import {
+  ppEinstellungLesen,
+  ppEinstellungSpeichern,
+  type PpEinstellung,
+} from '@shared/propresenter/einstellung';
+import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { ctJetzt } from '@ui/ct/verbindung';
 import { modulId, port } from './ladeEntwuerfe';
 
@@ -67,7 +72,9 @@ export async function ladePpAblage(): Promise<PpAblage> {
 async function brauche(): Promise<{ modul: number; kategorie: number }> {
   const o = await finden();
   if (!o)
-    throw new Error(
+    // 409 mit Text statt Klartext-`Error` (#1320): sonst hieße es beim Nutzer „ChurchTools antwortet gerade nicht“.
+    throw new ApiError(
+      409,
       'In ChurchTools gibt es die Ablage „ProPresenter“ des Dienstplaners nicht (oder du siehst sie nicht).',
     );
   return o;
@@ -106,3 +113,12 @@ export async function ppAuftragZuruecknehmen(terminId: number): Promise<PpAblage
   if (nach.some(dieses)) throw new NichtUebernommen('das Zurücknehmen des Auftrags');
   return { kategorie: o.kategorie, werte: nach, jetzt: ctJetzt() };
 }
+
+/** Der Planer-Schalter „ProPresenter schaltet die Live-Ansicht mit“ (Regeln in `shared/propresenter/einstellung.ts`). */
+export const ladePpEinstellung = () => ppEinstellungLesen(port, modulId);
+
+export const speicherePpEinstellung = (
+  neu: PpEinstellung,
+  von: { personId: number; name: string },
+  erwartet: number | null,
+) => ppEinstellungSpeichern(port, modulId, neu, von, erwartet);

@@ -19,7 +19,8 @@ describe('einstellungenAus', () => {
       churchtools: ERLAUBTE_INSTANZ,
       propresenter: 'http://127.0.0.1:64375',
       modul: 'dienstplaner',
-      name: 'Mac mini',
+      name: null,
+      rechner: 'Mac mini',
       mitschalten: true,
       kennung: KENNUNG,
     });

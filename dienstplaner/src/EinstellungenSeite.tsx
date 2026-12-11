@@ -12,7 +12,8 @@ import {
   einstellungenFehlerText,
 } from './einstellungenTexte';
 import { ErinnerungsplanAbschnitt } from './ErinnerungsplanAbschnitt';
-import { ProPresenterAbschnitt } from './ProPresenterAbschnitt';
+import { ProPresenterAbschnitt, PpSchalterTeil } from './ProPresenterAbschnitt';
+import { usePpSchalter, type PpSchalterAnschluss } from './usePpSchalter';
 import type { ladePpAblage } from './ladePropresenter';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
 import { useErinnerungsplan, type ErinnerungenAnschluss } from './useErinnerungsplan';
@@ -38,6 +39,7 @@ interface Props {
   lesen?: typeof ladeEinstellungen;
   speichern?: typeof speichereEinstellungen;
   ppLesen?: typeof ladePpAblage;
+  ppSchalter?: PpSchalterAnschluss;
 }
 
 /**
@@ -46,11 +48,12 @@ interface Props {
  * Person auf allen Geräten, `MeineAnzeigeAnschluss`; die Schalter wirken sofort, zählen nie als Änderung; scheitert
  * ChurchTools, bleibt die Wahl auf diesem Gerät stehen und wird nachgeholt), dann **„Live-Ansicht – für alle“** (die drei
  * Betriebsarten; alle sehen die Wahl, **ändern dürfen nur Planer**), dann **„ProPresenter“** (A17-3, `ProPresenterAbschnitt`:
- * je ProPresenter-Rechner, ob seine Brücke sich meldet – nur, wenn eine eingerichtet ist), dann der Abschnitt „Verfügbarkeit &
+ * je ProPresenter-Rechner, ob seine Brücke sich meldet, darunter der Planer-Schalter „schaltet mit“ – nur, wenn eine eingerichtet
+ * ist), dann der Abschnitt „Verfügbarkeit &
  * Erinnerungen“ (nur Planer, `ErinnerungsplanAbschnitt`).
  *
  * **Eine Leiste unten statt Fenster-Knöpfen**, nur für Planer und nur, solange es Ungespeichertes gibt: „N Änderung(en) nicht
- * gespeichert · Verwerfen · Speichern“. N zählt `anzahlAenderungen` (Live-Ansicht, Art der Abfrage, Erinnerungsplan – je eine).
+ * gespeichert · Verwerfen · Speichern“. N zählt `anzahlAenderungen` (Live-Ansicht, Art der Abfrage, Erinnerungsplan, ProPresenter-Schalter – je eine).
  * Nach dem Speichern schließt nichts mehr: Der Stand ist nachgezogen, die Leiste verschwindet. Gelesen wird beim Öffnen frisch;
  * ein Lesefehler sperrt das Speichern (es gilt der Standard, nichts wird auf „kein Wert“ hin überschrieben). Hat inzwischen
  * ein anderer gespeichert, wird nichts überschrieben: Die Seite zeigt dann dessen Stand.
@@ -70,6 +73,7 @@ export function EinstellungenSeite({
   lesen = ladeEinstellungen,
   speichern = speichereEinstellungen,
   ppLesen,
+  ppSchalter,
 }: Props) {
   const [stand, setStand] = useState<EinstellungenStand | null>(null);
   const [wahl, setWahl] = useState<Betriebsart>(STANDARD_BETRIEBSART);
@@ -104,6 +108,7 @@ export function EinstellungenSeite({
   const zeigeErinnerungen = darfAendern && !!abfragen && abfragen.gruppen.length > 0;
 
   const { anzeige, setzen: anzeigeSetzen, abgleichFehler } = useMeineAnzeigeAendern();
+  const pp = usePpSchalter(darfAendern, ppSchalter);
 
   const gesperrt = !darfAendern || stand === null || stand.fehler !== null;
 
@@ -113,6 +118,7 @@ export function EinstellungenSeite({
     live: liveGeaendert,
     art: darfAendern && erinnerungen.artGeaendert,
     plan: darfAendern && erinnerungen.planGeaendert,
+    pp: pp.geaendert,
   });
   const zeigeLeiste = darfAendern && anzahl > 0;
 
@@ -176,7 +182,7 @@ export function EinstellungenSeite({
   const speichernKlick = async () => {
     if (stand === null) return;
     const betriebsartNoetig = wahl !== stand.betriebsart;
-    if (!betriebsartNoetig && !erinnerungen.geaendert) return;
+    if (!betriebsartNoetig && !erinnerungen.geaendert && !pp.geaendert) return;
     setArbeitet(true);
     setProblem(null);
     try {
@@ -186,6 +192,11 @@ export function EinstellungenSeite({
         const m = await betriebsartSpeichern(stand);
         if (m === null) gespeichertes.push('Live-Ansicht');
         else probleme.push(`Live-Ansicht: ${m}`);
+      }
+      if (pp.geaendert) {
+        const m = await pp.speichern(ich);
+        if (m === null) gespeichertes.push('ProPresenter');
+        else probleme.push(`ProPresenter: ${m}`);
       }
       if (erinnerungen.geaendert) {
         const name = erinnerungen.gruppe?.name ?? 'Dienstgruppe';
@@ -210,6 +221,7 @@ export function EinstellungenSeite({
   const verwerfen = () => {
     if (stand) setWahl(stand.betriebsart);
     erinnerungen.verwerfen();
+    pp.verwerfen();
     setProblem(null);
   };
 
@@ -268,7 +280,11 @@ export function EinstellungenSeite({
           </>
         )}
       </section>
-      <ProPresenterAbschnitt zeitzone={zeitzone} lesen={ppLesen} />
+      <ProPresenterAbschnitt
+        zeitzone={zeitzone}
+        lesen={ppLesen}
+        kinder={<PpSchalterTeil z={pp} darfAendern={darfAendern} arbeitet={arbeitet} />}
+      />
       {zeigeErinnerungen && <ErinnerungsplanAbschnitt z={erinnerungen} gesperrt={arbeitet} />}
       {zeigeLeiste ? (
         // Die Leiste klebt unten und bleibt beim Scrollen sichtbar – gestaltet nach `.sendeLeiste` in `Planen.module.scss`,

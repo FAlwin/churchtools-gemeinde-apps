@@ -16,6 +16,7 @@ import { aufwachen } from './aufwachen';
 import { ctVerbindung } from './ct';
 import { einstellungenLaden, STANDARD_ORDNER, tokenLesen } from './einstellungen';
 import { mitschalten } from './mitschalten';
+import { PLANER_SCHALTER_MS, planerSchalter } from './planerSchalter';
 import { ppVerbindung } from './pp';
 import { bruecke } from './runde';
 
@@ -46,7 +47,7 @@ async function main(): Promise<void> {
   const ct = ctVerbindung({ basis: e.churchtools, token: geheim, log });
   const pp = ppVerbindung({ basis: e.propresenter, log });
   log(
-    `Brücke ${version} „${e.name}“ (${e.kennung}) startet – ChurchTools ${e.churchtools}, ProPresenter ${e.propresenter}`,
+    `Brücke ${version} „${e.name ?? e.rechner}“ (${e.kennung}) startet – ChurchTools ${e.churchtools}, ProPresenter ${e.propresenter}`,
   );
 
   const alt = ct.altPort(PP_VERWEIGERT);
@@ -59,16 +60,18 @@ async function main(): Promise<void> {
     pp: pp.anfrage,
     kennung: e.kennung,
     name: e.name,
+    rechner: e.rechner,
     version,
     zeitzone: () => zone,
     log,
   });
+  const planer = planerSchalter({ speicher, wer, log });
   const m = mitschalten({
     ct,
     alt,
     speicher,
     wer,
-    eingeschaltet: e.mitschalten,
+    eingeschaltet: () => e.mitschalten && planer.an(),
     lage: b.mitschaltLage,
     zeitzone: () => zone,
     log,
@@ -105,7 +108,9 @@ async function main(): Promise<void> {
   } catch (f) {
     log(`ChurchTools: ${(f as Error).message}`);
   }
+  void planer.lesen();
   void b.runde();
+  const planerTakt = setInterval(() => void planer.lesen(), PLANER_SCHALTER_MS);
   const takt = setInterval(() => {
     void b.runde();
     void m.nachtragen();
@@ -116,6 +121,7 @@ async function main(): Promise<void> {
     log('Brücke beendet');
     aufwachenAus();
     clearInterval(takt);
+    clearInterval(planerTakt);
     clearInterval(auftragTakt);
     void strom.stoppen().then(() => process.exit(0));
   };

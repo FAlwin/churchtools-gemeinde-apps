@@ -11,6 +11,7 @@
  *
  * Die Werte entstehen über die Erzeuger der Brücke (`rechnerText`), wie in ChurchTools.
  */
+import { gemeindeZeitzone } from '@shared/ct/zeit';
 import type { Wert } from '@shared/ct/modulDaten';
 import { auftragVon, rechnerAus, rechnerText, type Rechner } from '@shared/propresenter/ablage';
 import { playlistName } from '@shared/propresenter/termin';
@@ -38,7 +39,7 @@ export function ppDemo(art: string | null): {
       playlist: playlistName(
         { id: TERMIN, startDate: new Date(jetzt).toISOString() },
         [],
-        'Europe/Berlin',
+        gemeindeZeitzone(),
       ),
     },
     abgleich: { zeit: jetzt - 18 * 60_000, ok: true },

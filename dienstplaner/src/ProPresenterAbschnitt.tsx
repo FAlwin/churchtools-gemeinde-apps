@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
+import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
 import { ctJetzt } from '@ui/ct/verbindung';
 import { rechnerAnzeige } from '@shared/propresenter/anzeige';
 import { ladePpAblage } from './ladePropresenter';
@@ -11,6 +13,8 @@ import {
   ZUSTAND_ETIKETT,
 } from './propresenterTexte';
 import { usePpAblage } from './usePpAblage';
+import type { PpSchalter } from './usePpSchalter';
+import { einstellungenFehlerText } from './einstellungenTexte';
 import styles from './ProPresenterAbschnitt.module.scss';
 
 /** So oft liest der Abschnitt die Ablage nach – die Brücke meldet sich höchstens alle 2 Minuten. */
@@ -93,5 +97,48 @@ export function ProPresenterAbschnitt({
       })}
       {kinder}
     </section>
+  );
+}
+
+/**
+ * **Der Planer-Schalter „ProPresenter schaltet die Live-Ansicht mit“** (A17-3, Wortlaut aus dem Entwurf). Steht unter den
+ * Rechnern (`kinder` von `ProPresenterAbschnitt`); alle sehen ihn, ändern dürfen nur Planer. Gespeichert wird über die Leiste
+ * der Seite. Die Brücke liest ihn alle 10 Minuten (`bruecke/src/planerSchalter.ts`).
+ */
+export function PpSchalterTeil({
+  z,
+  darfAendern,
+  arbeitet,
+}: {
+  z: PpSchalter;
+  darfAendern: boolean;
+  arbeitet: boolean;
+}) {
+  return (
+    <>
+      <div className={styles.schalter}>
+        <SchalterKnopf
+          an={z.wahl}
+          disabled={z.gesperrt || arbeitet}
+          onClick={() => z.setWahl(!z.wahl)}
+        >
+          ProPresenter schaltet die Live-Ansicht mit
+        </SchalterKnopf>
+        <p className={styles.leise}>
+          Geht ein Eintrag mit Inhalt (Lied, Folien) live, springt „Jetzt“ auf seinen Punkt. Leere
+          Platzhalter schalten nicht.{darfAendern ? '' : ' Ändern dürfen nur Planer.'}
+        </p>
+      </div>
+      {z.stand?.fehler && (
+        <>
+          <p className={styles.fehler} role="alert">
+            {einstellungenFehlerText(z.stand.fehler, true)}
+          </p>
+          <FensterKnopf art="zweit" onClick={z.laden}>
+            Nochmal versuchen
+          </FensterKnopf>
+        </>
+      )}
+    </>
   );
 }

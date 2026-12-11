@@ -29,7 +29,6 @@
 
 .karte {
   @include m.card-list;
-  max-width: 640px;
   margin: 8px 0 12px;
   padding: 0;
   list-style: none;
@@ -64,4 +63,9 @@
 
 .rot small {
   color: var(--red);
+}
+
+// Der Planer-Schalter „schaltet mit“ – `SchalterKnopf` wie „Erinnerungen per Mail“, die Erklärung darunter.
+.schalter {
+  margin-top: 4px;
 }

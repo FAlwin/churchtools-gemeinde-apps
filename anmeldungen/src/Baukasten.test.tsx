@@ -1286,7 +1286,7 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     const e = weitere();
     const { container } = zeigen(e);
     kastenOeffnen(container);
-    const box = screen.getByRole('checkbox', {
+    const box = screen.getByRole<HTMLInputElement>('checkbox', {
       name: 'Allergien oder Unverträglichkeiten',
     });
     expect(box.checked).toBe(true);
@@ -1298,7 +1298,7 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     // Der Haken ist aus; die Vorschau (Person 2) zeigt die Frage nicht mehr.
     await waitFor(() =>
       expect(
-        screen.getByRole('checkbox', {
+        screen.getByRole<HTMLInputElement>('checkbox', {
           name: 'Allergien oder Unverträglichkeiten',
         }).checked,
       ).toBe(false),
@@ -1306,7 +1306,11 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     expect(container.querySelector('[data-kasten="weitere"] > div')!.textContent).not.toMatch(
       /Allergien oder/,
     );
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Allergien oder Unverträglichkeiten' }));
+    fireEvent.click(
+      screen.getByRole<HTMLInputElement>('checkbox', {
+        name: 'Allergien oder Unverträglichkeiten',
+      }),
+    );
     await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(2));
     const f2 = ff.feldSpeichern.mock.calls[1][2];
     expect('nurErste' in f2).toBe(false);
@@ -1320,7 +1324,7 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     kastenOeffnen(container);
     await waitFor(() =>
       expect(
-        screen.getByRole('checkbox', {
+        screen.getByRole<HTMLInputElement>('checkbox', {
           name: 'Allergien oder Unverträglichkeiten',
         }).disabled,
       ).toBe(true),

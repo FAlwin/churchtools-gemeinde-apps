@@ -25,6 +25,7 @@ import {
   type Stammdaten,
 } from '@shared/anmeldung/vorbereiten';
 import { stammdaten } from './einrichten';
+import { einstellungenLeserechtWennAdmin } from './einstellungenLeserecht';
 
 /**
  * **Was für die ganze Gemeinde gilt** (A6-2, #548) – zuerst die Vorgaben für neue Personen (Alwin, 14.10.2026:
@@ -122,6 +123,9 @@ export async function speichereGemeindeEinstellungen(g: {
       502,
       'ChurchTools hat die Einstellungen nicht übernommen. Bitte erneut versuchen.',
     );
+  // Alle mit „Anmeldungen sehen“ sollen die Einstellungen lesen können – sonst halten sie die Gemeinde für „nicht
+  // eingerichtet“. Gespeichert ist schon; scheitert das hier, merkt es nur die Konsole (wirft nie).
+  await einstellungenLeserechtWennAdmin();
 }
 
 /** Was die Prüfung der Formular-Seite ergeben hat. `erlaubt: null` = in ChurchTools nicht lesbar. */

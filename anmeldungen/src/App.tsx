@@ -16,6 +16,7 @@ import { ArchivSeite } from './ArchivSeite';
 import { NachweisSeite, type NachweisFilter } from './NachweisSeite';
 import { nachweisEinstieg } from './nachweisArten';
 import { nachweiseBeimOeffnen } from './nachweisEintragen';
+import { einstellungenLeserechtBeimOeffnen } from './einstellungenLeserecht';
 import { GemeindeFenster } from './GemeindeFenster';
 import { ErstEinrichten } from './ErstEinrichten';
 import { gemeindeEinstellungen } from './gemeinde';
@@ -132,6 +133,12 @@ export function App() {
       if (text) setAenderung({ text, rueckgaengig: null });
     });
   }, [geladen, setAenderung]);
+
+  // Ein Admin ergänzt allen Trägern von „Anmeldungen sehen“ das Leserecht auf die Einstellungen der Gemeinde (still,
+  // einmal je Seite) – sonst sehen Nicht-Admins „Erst einrichten“, obwohl alles eingerichtet ist.
+  useEffect(() => {
+    if (geladen) void einstellungenLeserechtBeimOeffnen();
+  }, [geladen]);
 
   useEffect(() => {
     const folgen = () => setAnsicht(ansichtAusAdresse());

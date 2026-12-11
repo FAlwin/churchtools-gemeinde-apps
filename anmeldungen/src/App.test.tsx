@@ -13,6 +13,7 @@ import { ladeUebersicht, type Uebersicht } from './veranstaltungen';
 import { anlegenMoeglich, istGruppenAdmin } from './einrichten';
 import { gemeindeEinstellungen } from './gemeinde';
 import { nachweisEinstieg } from './nachweisArten';
+import { einstellungenLeserechtBeimOeffnen } from './einstellungenLeserecht';
 
 vi.mock('./start', () => ({ ladeStart: vi.fn() }));
 // Die Veranstaltungsseite als Attrappe: Ein Knopf meldet „archiviert“ – wie „Verwalten → Löschen“.
@@ -41,6 +42,10 @@ vi.mock('./einrichten', async (original) => ({
 vi.mock('./gemeinde', () => ({ gemeindeEinstellungen: vi.fn() }));
 // Der Einstieg „Nachweise“ (N1b) liest ChurchTools – hier gibt es ihn (oder nicht) auf Zuruf.
 vi.mock('./nachweisArten', () => ({ nachweisEinstieg: vi.fn() }));
+vi.mock('./einstellungenLeserecht', () => ({
+  einstellungenLeserechtBeimOeffnen: vi.fn().mockResolvedValue(undefined),
+}));
+const leserechtBeimOeffnen = vi.mocked(einstellungenLeserechtBeimOeffnen);
 const nachweisEinstiegMock = vi.mocked(nachweisEinstieg);
 // Die Seite „Nachweise“ selbst prüft `NachweisSeite.test.tsx`; hier zählt, welche Ansicht die Adresse ihr gibt.
 vi.mock('./NachweisSeite', () => ({
@@ -91,10 +96,19 @@ beforeEach(() => {
   adresse.mockResolvedValue('https://anmeldung.beispiel.de/');
   admin.mockResolvedValue(false);
   nachweisEinstiegMock.mockResolvedValue(null);
+  leserechtBeimOeffnen.mockClear();
 });
 
 describe('App der Anmeldungen (#474, #480)', () => {
   beforeEach(() => anlegen.mockResolvedValue({ artId: 5, teamIds: [] }));
+
+  it('Öffnen: das Leserecht auf die Einstellungen wird im Hintergrund genau einmal angestoßen (erst nach dem Laden)', async () => {
+    laden.mockResolvedValue({ vorname: 'Alwin', gemeinde: null, gruppen: [] });
+    ladenUebersicht.mockResolvedValue(LEER);
+    render(<App />);
+    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
+    await waitFor(() => expect(leserechtBeimOeffnen).toHaveBeenCalledTimes(1));
+  });
 
   it('zeigt Gruß, App-Name (ohne Gemeinde) und die Gruppen mit Leitung/Mitglied', async () => {
     laden.mockResolvedValue({

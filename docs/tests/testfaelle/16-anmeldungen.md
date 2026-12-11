@@ -463,3 +463,28 @@ geändert wird nichts.
 - **Historie:** E120 (11.12.2026, Messung `messung-publicgroup-2026-12-11.md`)
 
 </details>
+
+### TF-ANM-16 · Einstellungen der Gemeinde: Leserecht für alle mit „Anmeldungen sehen“
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz, ein Admin-Konto und ein Konto **ohne** Admin-Rechte, das
+„Anmeldungen“ sehen darf (z. B. Leiter der Gruppenart „Nachweis“), aber kein Recht an der Kategorie „Einstellungen der
+Anmeldungen“ hat. Die Einstellungen der Gemeinde (Formular-Adresse) sind schon gespeichert.
+
+**Das muss passieren:** Das Konto ohne Admin-Rechte sieht die Startseite normal – nicht „Erst einrichten“ –, sobald ein
+Admin die Erweiterung einmal geöffnet hat. Es bekommt nur Lesen, nie Ändern.
+
+1. Als Nicht-Admin die Erweiterung öffnen, **bevor** ein Admin sie geöffnet hat: „Erst einrichten“ (bekanntes Verhalten).
+2. Als Admin die Erweiterung öffnen und kurz warten. In ChurchTools (Administration → Berechtigungen) hat die Rolle des
+   Kontos jetzt an der Kategorie „Einstellungen der Anmeldungen“ **Kategorie sehen** und **Daten sehen** – sonst nichts.
+3. Als Nicht-Admin neu laden: Die Startseite zeigt die Formular-Adresse, kein „Erst einrichten“.
+4. Als Admin im Reiter „Einstellungen“ speichern: Die Rechte sind danach unverändert (nichts doppelt, nichts entzogen).
+   Ein Recht, das die Rolle schon hatte (z. B. Daten ändern), bleibt.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/einstellungenLeserecht.ts`, `shared/anmeldung/nachweisStandAblage.ts`, `shared/anmeldung/vorlagenAblage.ts`, `anmeldungen/src/einstellungenLeserecht.ts`, `anmeldungen/src/gemeinde.ts`, `anmeldungen/src/App.tsx`
+- **Automatisiert:** ja – `einstellungenLeserecht.test.ts` (shared: genau zwei Leserechte an der richtigen Kategorie, nur ergänzen, Kategorie fehlt → nichts geschrieben, geschluckte Rechte), `einstellungenLeserecht.test.ts` (Erweiterung: nur Admin, wirft nie, einmal je Seite), `gemeinde.test.ts` (nach dem Speichern), `App.test.tsx` (beim Öffnen). Von Hand bleibt der Blick auf die echten Rechte in ChurchTools
+- **Historie:** 11.12.2026 (Alwin; gemessen in der Test-Instanz: Rolle „Leiter“ ohne Recht auf die Einstellungs-Kategorie sah „Erst einrichten“)
+
+</details>

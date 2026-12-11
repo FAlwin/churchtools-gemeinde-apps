@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ui/ct/fehler';
 import { KeinSpeicherRecht } from '@ui/ct/verbindung';
 import * as E from './einrichten';
+import { einstellungenLeserechtWennAdmin } from './einstellungenLeserecht';
 import {
   formularAdresse,
   gemeindeEinstellungen,
@@ -64,6 +65,8 @@ vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
   stammdaten: vi.fn(),
 }));
+vi.mock('./einstellungenLeserecht', () => ({ einstellungenLeserechtWennAdmin: vi.fn() }));
+const leserecht = vi.mocked(einstellungenLeserechtWennAdmin);
 const ei = vi.mocked(E);
 
 const STAMM = {
@@ -84,6 +87,7 @@ beforeEach(() => {
   stoerung = null;
   schluckeWert = false;
   ei.stammdaten.mockResolvedValue(STAMM);
+  leserecht.mockReset().mockResolvedValue(undefined);
 });
 
 describe('Gemeinde-Einstellung: Vorgaben für neue Personen', () => {
@@ -131,6 +135,28 @@ describe('Gemeinde-Einstellung: Vorgaben für neue Personen', () => {
     });
     stoerung = new ApiError(503, 'kurz weg');
     await expect(gemeindeVorgaben()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('nach dem Speichern: Leserecht für alle mit „Anmeldungen sehen“ – erst NACH dem Nachlesen, nie bei Fehlern', async () => {
+    await speichereGemeindeEinstellungen({
+      neuePersonen: VORSCHLAG,
+      formularAdresse: ADRESSE,
+      zahlarten: Z,
+    });
+    expect(leserecht).toHaveBeenCalledTimes(1);
+    // Die Kategorie steht dann schon da (sie wird gesucht, nicht angelegt).
+    expect(kategorien.map((k) => k.shorty)).toEqual(['anmeldungen-einstellungen']);
+    leserecht.mockClear();
+    schluckeWert = true;
+    werte = [];
+    await expect(
+      speichereGemeindeEinstellungen({
+        neuePersonen: VORSCHLAG,
+        formularAdresse: ADRESSE,
+        zahlarten: Z,
+      }),
+    ).rejects.toThrow(/nicht übernommen/);
+    expect(leserecht).not.toHaveBeenCalled();
   });
 
   it('übernimmt ChurchTools den Wert nicht → Fehler statt „gespeichert“', async () => {

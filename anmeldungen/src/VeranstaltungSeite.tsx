@@ -4,7 +4,7 @@ import { ctBasis } from '@ui/ct/basis';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { ortszeitAus, terminWann, type KalenderVergleich } from '@shared/anmeldung/termin';
-import { kannEtwasKosten, wozuGeburtsdatum } from '@shared/anmeldung/preis';
+import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { STANDARD_ZAHLARTEN, zahlartenFuer } from '@shared/anmeldung/zahlung';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import type { MeineGruppe } from '@shared/ct/gruppen';
@@ -27,7 +27,6 @@ import {
   BezahlungFenster,
   LoeschfristFenster,
   TerminFenster,
-  WerFenster,
 } from './Bearbeiten';
 import { PreisFensterZeigen } from './Preise';
 import { VerwaltenFenster } from './Verwalten';
@@ -427,6 +426,7 @@ export function VeranstaltungSeite({
           einstellungen={e}
           bildUrl={daten.bildUrl}
           darf={darf}
+          anmeldungen={daten.anmeldungen}
           heute={heute}
           onZurueck={() => onReiter('vorbereiten')}
           onGespeichert={(text, umkehrbar) =>
@@ -623,16 +623,6 @@ export function VeranstaltungSeite({
           loeschDatum={ablauf !== null && ablauf !== 'fehler' ? ablauf.loeschDatum : null}
           onClose={() => setFenster(null)}
           onGespeichert={gespeichert('Anmeldung gespeichert.')}
-        />
-      )}
-      {fenster === 'wer' && (
-        <WerFenster
-          id={id}
-          wer={e.wer}
-          geburtsdatum={geburt}
-          wozu={wozuGeburtsdatum(e.preis)}
-          onClose={() => setFenster(null)}
-          onGespeichert={gespeichert('„Wer meldet sich an?“ gespeichert.')}
         />
       )}
       {fenster === 'bezahlung' && (

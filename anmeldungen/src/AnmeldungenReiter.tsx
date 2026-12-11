@@ -30,6 +30,7 @@ import {
   ohneAnsicht,
 } from '@shared/anmeldung/ansichten';
 import { euroText } from '@shared/anmeldung/preis';
+import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 import { tagPunkt } from '@shared/ct/datum';
 import {
   ampelDerAnmeldung,
@@ -899,7 +900,7 @@ export function AnmeldungenReiter({
           </label>
           {/* Alwins Test 10.12.2026: Bei Einzelpersonen ist jede Anmeldung genau eine Person – beide Ansichten zeigen
               dasselbe, der Schalter wäre nur Rauschen. */}
-          {basis !== 'abgesagt' && e.wer !== 'einzeln' && (
+          {basis !== 'abgesagt' && mehrerePersonen(e.wer) && (
             <Segment
               verbunden
               ariaLabel="Zeilen"

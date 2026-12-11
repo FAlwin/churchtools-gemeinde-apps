@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Icon } from '@ui/icons/icons';
-import { Segment } from '@ui/bedienung/Segment';
 import { BAUSTEINE, FELDER_MAX, type Feld, type Formular } from '@shared/anmeldung/formular';
 import {
   EMPFOHLEN,
@@ -8,6 +7,7 @@ import {
   neueFeldKennung,
   type Bereich,
 } from '@shared/anmeldung/baukasten';
+import { kastenVon } from '@shared/anmeldung/teilnehmende';
 import { BausteinSymbol, type BausteinIcon } from './bausteinIcons';
 import {
   EMPFOHLEN_GRUPPE,
@@ -19,7 +19,7 @@ import {
   type NeuerBaustein,
   type LeistenGruppe,
 } from './bausteinGruppen';
-import { WER_TEXT } from './anzeige';
+import { KASTEN_TEXT } from './anzeige';
 import k from './Baukasten.module.scss';
 
 /**
@@ -34,56 +34,36 @@ export type { NeuerBaustein };
 type Wer = 'familie' | 'einzeln' | 'kinder';
 
 /**
- * **„Wer meldet sich an?“ oben in der Leiste** (Alwin, 14.10.2026: „ja, auch im Baukasten“) – dieselbe Einstellung wie
- * im Reiter Veranstaltung; bestimmt den Bereich „Wer nimmt teil?“ und „+ Weitere Person“. In A1 in einer Zeile; A2
- * ersetzt sie durch Bausteine (E85). Das Geburtsdatum hängt nicht mehr daran (A1, Fund 11).
- */
-function WerWahl({ wer, onWer }: { wer: Wer; onWer: (wer: Wer) => void }) {
-  return (
-    <div className={k.werWahl}>
-      <h3 className={k.gruppe}>Wer meldet sich an?</h3>
-      <Segment
-        verbunden
-        ariaLabel="Wer meldet sich an?"
-        value={wer}
-        onChange={(x) => x !== wer && onWer(x)}
-        options={(Object.keys(WER_TEXT) as Wer[]).map((x) => ({
-          value: x,
-          label: WER_TEXT[x][0],
-          name: `${WER_TEXT[x][0]} – ${WER_TEXT[x][1]}`,
-        }))}
-      />
-    </div>
-  );
-}
-
-/**
  * Eine schlanke Zeile: kleines Symbol, Name, „+“ rechts. Ein <div> statt <button>: In Firefox lassen sich Knöpfe nicht
- * ziehen. Bedienbar bleibt es per Tastatur. Das „+“ ist nur ein Zeichen – die ganze Zeile ist der Knopf.
+ * ziehen. Bedienbar bleibt es per Tastatur. Das „+“ ist nur ein Zeichen – die ganze Zeile ist der Knopf. `grund`:
+ * Die Zeile ist gesperrt (kein Klick, kein Ziehen) und nennt den Grund darunter.
  */
 function Zeile({
   name,
   symbol,
   ziehbar,
+  grund,
   onNeu,
   onZiehen,
 }: {
   name: string;
   symbol: BausteinIcon;
   ziehbar: boolean;
+  grund?: string | null;
   onNeu: () => void;
   onZiehen: () => void;
 }) {
   return (
     <div
       role="button"
-      tabIndex={0}
-      className={k.zeile}
-      draggable={ziehbar}
-      title={ziehbar ? 'Ins Formular ziehen oder antippen' : 'Antippen'}
-      onClick={onNeu}
+      tabIndex={grund ? -1 : 0}
+      aria-disabled={grund ? true : undefined}
+      className={`${k.zeile} ${grund ? k.zeileGesperrt : ''}`}
+      draggable={ziehbar && !grund}
+      title={grund ?? (ziehbar ? 'Ins Formular ziehen oder antippen' : 'Antippen')}
+      onClick={grund ? undefined : onNeu}
       onKeyDown={(e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (grund || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         onNeu();
       }}
@@ -94,8 +74,11 @@ function Zeile({
       }}
     >
       <BausteinSymbol name={symbol} size={16} />
-      <span className={k.zeileName}>{name}</span>
-      <Icon name="plus" size={14} stroke={2.2} />
+      <span className={k.zeileName}>
+        {name}
+        {grund && <small>{grund}</small>}
+      </span>
+      {!grund && <Icon name="plus" size={14} stroke={2.2} />}
     </div>
   );
 }
@@ -150,7 +133,9 @@ function GruppenKopf({
 export function BausteineTafel({
   formular,
   wer,
-  onWer,
+  kastenGrund,
+  onKasten,
+  onKastenZiehen,
   ziehbar,
   onNeu,
   onZiehen,
@@ -161,7 +146,11 @@ export function BausteineTafel({
 }: {
   formular: Formular;
   wer: Wer;
-  onWer: (wer: Wer) => void;
+  /** Warum „Weitere Personen“/„Kinder anmelden“ gerade nicht hinzugefügt oder getauscht werden kann (`kastenSperre`). */
+  kastenGrund: string | null;
+  /** Antippen: den Baustein ins Formular setzen – oder, steht der andere schon da, tauschen. */
+  onKasten: (kasten: 'weitere' | 'kinder') => void;
+  onKastenZiehen: (kasten: 'weitere' | 'kinder') => void;
   /** Mit Maus: Zeilen lassen sich ziehen; am Handy nur antippen (landet unter dem gewählten Feld). */
   ziehbar: boolean;
   onNeu: (b: NeuerBaustein) => void;
@@ -190,8 +179,14 @@ export function BausteineTafel({
     symbol: SYMBOL_EMPFOHLEN[x.id],
     id: x.id,
   }));
-  // Eigene Fragen gelten meist pro Person; bei „einzeln“ gibt es ohnehin nur eine.
-  const eigenerBereich: Bereich = wer === 'einzeln' ? 'anmeldung' : 'person';
+  // Eine neue eigene Frage kommt oben zur Anmeldung, einmal je Anmeldung (E87) – nur bei „Kinder anmelden“ gibt es
+  // den Kasten mit den Fragen je Kind, in den sie gehört.
+  const eigenerBereich: Bereich = kastenVon(wer) === 'kinder' ? 'person' : 'anmeldung';
+  // „Weitere Personen“ und „Kinder anmelden“ (A2-4): der Baustein, der gerade im Formular steht, ist hier nicht mehr zu
+  // sehen; der andere tauscht ihn aus.
+  const kastenZeilen = (['weitere', 'kinder'] as const).filter(
+    (x) => x !== kastenVon(wer) && passt(KASTEN_TEXT[x][0]),
+  );
   const eigene = (gruppe: 'frage' | 'gestaltung') =>
     BAUSTEINE.filter((x) => x.gruppe === gruppe && passt(x.name)).map((x) => ({
       typ: x.typ,
@@ -211,10 +206,22 @@ export function BausteineTafel({
             .filter((x) => x.gruppe === g)
             .map((x) => ({ key: x.id, b: x.b, symbol: x.symbol }))
         : eigene(g).map((x) => ({ key: x.typ, b: x.b, symbol: SYMBOL_TYP[x.typ] ?? 'text' }));
-    if (!zeilen.length) return null;
+    const kasten = g === 'personen' ? kastenZeilen : [];
+    if (!zeilen.length && !kasten.length) return null;
     return (
       <div key={g} className={k.bausteinGruppe}>
         <h3 className={k.gruppe}>{GRUPPEN_NAME[g]}</h3>
+        {kasten.map((x) => (
+          <Zeile
+            key={x}
+            name={KASTEN_TEXT[x][0]}
+            symbol="eltern"
+            ziehbar={ziehbar}
+            grund={kastenGrund}
+            onNeu={() => onKasten(x)}
+            onZiehen={() => onKastenZiehen(x)}
+          />
+        ))}
         {zeilen.map(({ key, b, symbol }) => (
           <Zeile
             key={key}
@@ -239,7 +246,6 @@ export function BausteineTafel({
         aria-label="Bausteine durchsuchen"
         onChange={(e) => setSuche(e.target.value)}
       />
-      {!suche.trim() && <WerWahl wer={wer} onWer={onWer} />}
       {(['personen', 'haeufig', 'frage', 'gestaltung'] as const).map(gruppe)}
       {imFormular.length > 0 && (
         <div className={k.bausteinGruppe}>

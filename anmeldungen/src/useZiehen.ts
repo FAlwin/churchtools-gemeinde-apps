@@ -5,8 +5,21 @@ import { bereichVon, type Bereich, type Ziel } from '@shared/anmeldung/baukasten
 import { kastenStelle } from '@shared/anmeldung/teilnehmende';
 import type { NeuerBaustein } from './BaukastenLeiste';
 
-export type Gezogen = { art: 'neu'; b: NeuerBaustein } | { art: 'feld'; id: string };
+/**
+ * Was gezogen wird: ein neuer Baustein aus der Leiste, ein Feld im Formular – oder der Kasten („Weitere Personen“,
+ * „Kinder anmelden“), neu aus der Leiste oder schon im Formular. Der Kasten ist kein Feld.
+ */
+export type Gezogen =
+  | { art: 'neu'; b: NeuerBaustein }
+  | { art: 'feld'; id: string }
+  | { art: 'kasten'; kasten: 'weitere' | 'kinder' };
 export type { Ziel };
+
+/**
+ * Die Kennung des Kastens als Platz und als „gezogenes Feld“ (blass). Kein Feld hat sie – sie kann mit keiner Kennung
+ * aus dem Formular zusammenfallen (`neueFeldKennung` vergibt `f1`, `f2` …).
+ */
+export const KASTEN_ID = '__kasten';
 
 /** Wo ein Feld beim Start des Ziehens stand – relativ zur Bühne (scrollt mit). */
 export interface Platz {
@@ -46,7 +59,8 @@ function stelleBei(liste: readonly Platz[], y: number, kasten: string | null): Z
     const davor = liste[i - 1];
     if (davor && davor.bereich !== p.bereich && y < (davor.unten + p.oben) / 2)
       return { bereich: davor.bereich, vorId: davor.bereich === 'anmeldung' ? kasten : null };
-    return { bereich: p.bereich, vorId: p.id };
+    // Über dem Kasten selbst: das Ende der oberen Fragen (die Stelle des Kastens), nie „vor dem Kasten“ als Feld.
+    return { bereich: p.bereich, vorId: p.id === KASTEN_ID ? kasten : p.id };
   }
   const letzte = liste.at(-1);
   return letzte ? { bereich: letzte.bereich, vorId: null } : null;
@@ -77,14 +91,17 @@ export function useZiehen({
   formularRef,
   einfuegen,
   verschieben,
+  kastenAblegen,
   pruefen,
 }: {
   /** Der Stand von jetzt – das Ziehen endet später als das Zeichnen, in dem es begann. */
   formularRef: { readonly current: Formular };
   einfuegen: (b: NeuerBaustein, wohin: { bereich: Bereich; vorId: string | null }) => void;
   verschieben: (feldId: string, bereich: Bereich, vorId: string | null) => void;
+  /** Der Kasten wird vor das Anmeldungsfeld `vorId` gelegt (`null` = hinter alle) – neu aus der Leiste oder verschoben. */
+  kastenAblegen: (kasten: 'weitere' | 'kinder', vorId: string | null) => void;
   /** Darf der Baustein dorthin? `null` = ja, sonst der Grund (`darf` aus `baukasten.ts`, mit den beantworteten Fragen). */
-  pruefen: (was: Feld, ziel: Ziel) => string | null;
+  pruefen: (was: Feld | 'kasten', ziel: Ziel) => string | null;
 }) {
   /** Das Feld, das gerade gezogen wird – es wird blass, damit man sieht, was man bewegt. */
   const [ziehtFeld, setZiehtFeld] = useState<string | null>(null);
@@ -113,31 +130,42 @@ export function useZiehen({
           el.getBoundingClientRect().top - oben,
         ]),
       );
-    const weg = gezogen.current?.art === 'feld' ? gezogen.current.id : null;
-    plaetze.current = [...b.querySelectorAll<HTMLElement>('[data-feld][data-bereich]')]
-      .filter((el) => el.dataset.ende === undefined && el.dataset.feld !== weg)
+    const g = gezogen.current;
+    const weg = g?.art === 'feld' ? g.id : null;
+    // Der Kasten selbst ist nur dann ein Platz, wenn ein Feld gezogen wird – und nur, wo er keine eigenen Felder trägt
+    // („Weitere Personen“: nur eine Vorschau; bei „Kinder“ liegen die echten Felder im Kasten). Wird der Kasten
+    // gezogen, zählen nur die Fragen der Anmeldung: Er steht zwischen ihnen, nicht zwischen den Personen.
+    plaetze.current = [
+      ...b.querySelectorAll<HTMLElement>('[data-feld][data-bereich], [data-kasten-platz]'),
+    ]
+      .filter((el) => el.dataset.feld !== weg)
       .map((el) => {
         const r = el.getBoundingClientRect();
         return {
-          id: el.dataset.feld!,
-          bereich: el.dataset.bereich as Bereich,
+          id: el.dataset.feld ?? KASTEN_ID,
+          bereich: (el.dataset.bereich ?? 'anmeldung') as Bereich,
           oben: r.top - oben,
           unten: r.bottom - oben,
         };
-      });
+      })
+      .filter((p) =>
+        g?.art === 'kasten' ? p.bereich === 'anmeldung' && p.id !== KASTEN_ID : true,
+      );
   }
 
   /** Die Stelle für eine Höhe `y` (relativ zur Bühne) – und ob der gezogene Baustein dorthin darf. */
   function zielBei(y: number) {
     const g = gezogen.current;
     const was =
-      g?.art === 'neu'
-        ? g.b.feld
-        : g
-          ? [...formularRef.current.anmeldung, ...formularRef.current.person].find(
-              (f) => f.id === g.id,
-            )
-          : undefined;
+      g?.art === 'kasten'
+        ? ('kasten' as const)
+        : g?.art === 'neu'
+          ? g.b.feld
+          : g
+            ? [...formularRef.current.anmeldung, ...formularRef.current.person].find(
+                (f) => f.id === g.id,
+              )
+            : undefined;
     return zielAus(
       plaetze.current,
       y,
@@ -155,7 +183,8 @@ export function useZiehen({
     if (!g || !z) return;
     // „Ganz unten“ heißt beim Ziehen wirklich ganz unten (`vorId: null`) – auch unter den Bemerkungen. Ohne Angabe
     // (Antippen) kommt es an die Standardstelle davor (`standardStelle`).
-    if (g.art === 'neu') einfuegen(g.b, z);
+    if (g.art === 'kasten') kastenAblegen(g.kasten, z.vorId);
+    else if (g.art === 'neu') einfuegen(g.b, z);
     else verschieben(g.id, z.bereich, z.vorId);
   }
 
@@ -242,6 +271,17 @@ export function useZiehen({
   const ziehenBeginnen = (g: Gezogen) => {
     gezogen.current = g;
     plaetzeMerken();
+    if (g.art === 'kasten') {
+      // Der Kasten im Formular wird blass, die Lücke steht erst an seinem Platz (`kastenStelle`). Aus der Leiste (neu)
+      // beginnt sie, wo der Mauszeiger ist.
+      window.setTimeout(() => {
+        if (gezogen.current !== g) return;
+        flushSync(() => setZiehtFeld(KASTEN_ID));
+        plaetzeMerken(false);
+        zielSetzen({ bereich: 'anmeldung', vorId: kastenStelle(formularRef.current) });
+      }, 0);
+      return;
+    }
     if (g.art !== 'feld') return;
     // Das gezogene Feld verschwindet, an seiner Stelle steht nur die Lücke (Alwin, 14.10.2026: „muss nicht mehr
     // in grau angezeigt werden“). Erst NACH dem Start: Wird es noch während `dragstart` ausgeblendet, bricht

@@ -31,6 +31,7 @@ vi.mock('./formularFelder', () => ({
   feldTypAendern: vi.fn(),
   feldEntfernen: vi.fn(),
   feldEinordnen: vi.fn(),
+  kastenSpeichern: vi.fn(),
   regelSpeichern: vi.fn(),
   ctFelderLesen: vi.fn(),
   antwortenZaehlen: vi.fn(),
@@ -66,7 +67,7 @@ function einstellungen(): OeffentlicheEinstellungen {
   return e;
 }
 
-function zeigen(e = einstellungen(), darf = true) {
+function zeigen(e = einstellungen(), darf = true, anmeldungen: number | null = 0) {
   const gespeichert = vi.fn();
   const r = render(
     <Baukasten
@@ -76,6 +77,7 @@ function zeigen(e = einstellungen(), darf = true) {
       einstellungen={e}
       bildUrl={null}
       darf={darf}
+      anmeldungen={anmeldungen}
       heute="2026-10-13"
       onZurueck={() => {}}
       onGespeichert={gespeichert}
@@ -811,8 +813,8 @@ describe('Baukasten: Woher kommt was (Entwurf v5, 14.10.2026)', () => {
     const orte = [...container.querySelectorAll<HTMLElement>('[data-hinweis]')].map(
       (el) => el.dataset.hinweis,
     );
-    // Die Kinder-Vorlage fragt das Geburtsdatum ab – es kommt aus „Wer meldet sich an?“.
-    expect(orte).toEqual(['kontakt', 'name', 'mail', 'teil', 'pname', 'birth', 'priv']);
+    // Die Kinder-Vorlage fragt das Geburtsdatum ab.
+    expect(orte).toEqual(['kontakt', 'name', 'mail', 'teil', 'pname', 'birth', 'preis', 'priv']);
     // Ein ⓘ im (inerten) Feld: Der Tipp landet bei der Hülle.
     fireEvent.click(huelle('mail').querySelector('[data-hinweis]')!);
     expect(screen.getByRole('note').textContent).toMatch(/schickt ChurchTools die Bestätigung/);
@@ -821,7 +823,9 @@ describe('Baukasten: Woher kommt was (Entwurf v5, 14.10.2026)', () => {
     expect(screen.queryByRole('note')).toBeNull();
     // Am Bereich: nennt die Einstellung und den Knopf „+ Weiteres Kind“.
     fireEvent.click(container.querySelector('[data-hinweis="teil"]')!);
-    expect(screen.getByRole('note').textContent).toMatch(/hier: Nur Kinder.*Weiteres Kind/);
+    expect(screen.getByRole('note').textContent).toMatch(
+      /Baustein „Kinder anmelden“.*Weiteres Kind/,
+    );
   });
 
   it('im Browser ist der Feldinhalt inert: Der Tipp landet bei der Hülle und trifft das ⓘ an seiner Stelle', () => {
@@ -854,20 +858,58 @@ describe('Baukasten: Woher kommt was (Entwurf v5, 14.10.2026)', () => {
     expect(screen.getByLabelText('Frage')).toBeTruthy();
   });
 
-  it('„Wer meldet sich an?“ in der Leiste: Formular ändert sich sofort, gespeichert wie im Reiter – das Geburtsdatum bleibt, wie es ist', async () => {
+  it('A2-4: der Kasten ist ein Baustein – ✕ nimmt ihn heraus (wer wird nur über kastenSpeichern gesetzt), Geburtsdatum bleibt', async () => {
+    const { container } = zeigen();
+    expect(container.querySelector('[data-kasten="kinder"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Baustein entfernen: Kinder anmelden' }));
+    expect(container.querySelector('[data-kasten]')).toBeNull();
+    expect(screen.queryByText(/Weiteres Kind|Weitere Person$/)).toBeNull();
+    // Die Kinder-Vorlage fragt das Geburtsdatum ab – das Herausnehmen rührt es nicht an (A1, Fund 11).
+    expect(container.querySelector('[data-feld="birth"]')).toBeTruthy();
+    await waitFor(() => expect(ff.kastenSpeichern).toHaveBeenCalledTimes(1));
+    expect(ff.kastenSpeichern).toHaveBeenCalledWith(91, null, undefined);
+    expect(ei.aendereEinstellungen).not.toHaveBeenCalled();
+  });
+
+  it('A2-4: in der Leiste steht der andere Baustein; Antippen tauscht (ein Kasten höchstens)', async () => {
     const { container } = zeigen();
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
-    fireEvent.click(within(leiste).getByRole('button', { name: /^Einzelpersonen/ }));
-    expect(screen.queryByText(/Weiteres Kind|Weitere Person/)).toBeNull();
-    // Die Kinder-Vorlage fragt das Geburtsdatum ab – der Wechsel rührt es nicht an (A1, Fund 11).
-    expect(container.querySelector('[data-feld="birth"]')).toBeTruthy();
-    await waitFor(() => expect(ei.aendereEinstellungen).toHaveBeenCalledTimes(1));
-    const vorher = neueEinstellungen('kinder');
-    vorher.formular.person.find((f) => f.id === 'birth')!.zustand = 'freiwillig';
-    const zuletzt = ei.aendereEinstellungen.mock.calls[0][1](vorher);
-    expect(zuletzt.wer).toBe('einzeln');
-    // Auch ein freiwilliges Geburtsdatum wird nicht still zur Pflicht (früher setzte der Schalter es mit jedem Wechsel).
-    expect(zuletzt.formular).toEqual(vorher.formular);
+    // Der vorhandene Baustein steht nicht noch einmal in der Leiste.
+    expect(within(leiste).queryByRole('button', { name: /^Kinder anmelden/ })).toBeNull();
+    fireEvent.click(within(leiste).getByRole('button', { name: /^Weitere Personen/ }));
+    expect(container.querySelectorAll('[data-kasten]')).toHaveLength(1);
+    expect(container.querySelector('[data-kasten="weitere"]')).toBeTruthy();
+    await waitFor(() => expect(ff.kastenSpeichern).toHaveBeenCalledWith(91, 'weitere', undefined));
+    expect(within(leiste).getByRole('button', { name: /^Kinder anmelden/ })).toBeTruthy();
+  });
+
+  it('A2-4: mit Anmeldungen sind Hinzufügen, Entfernen und Tauschen gesperrt – der Grund steht da, geschrieben wird nichts', () => {
+    const { container } = zeigen(einstellungen(), true, 3);
+    const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
+    expect(
+      within(leiste)
+        .getByRole('button', { name: /^Weitere Personen/ })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(within(leiste).getByText(/schon Anmeldungen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Baustein entfernen: Kinder anmelden' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/schon Anmeldungen/);
+    expect(container.querySelector('[data-kasten="kinder"]')).toBeTruthy();
+    expect(ff.kastenSpeichern).not.toHaveBeenCalled();
+  });
+
+  it('A2-4: jede Kennung steht für alle drei Teilnehmenden-Arten genau einmal als data-feld da (die Vorschau trägt keins)', () => {
+    for (const wer of ['einzeln', 'familie', 'kinder'] as const) {
+      const e = einstellungen();
+      e.wer = wer;
+      const { container, unmount } = zeigen(e);
+      const ids = [...container.querySelectorAll('[data-feld]')].map((x) =>
+        x.getAttribute('data-feld'),
+      );
+      expect(new Set(ids).size, `${wer}: ${ids.join(',')}`).toBe(ids.length);
+      expect(ids).toContain('priv');
+      unmount();
+    }
   });
 
   it('Preise nach Alter, Geburtsdatum nicht im Formular → Hinweis am Preis mit Knopf; der Knopf fügt den Baustein ein', async () => {
@@ -1151,6 +1193,7 @@ describe('Baukasten (A5): Design', () => {
         einstellungen={einstellungen()}
         bildUrl={null}
         darf
+        anmeldungen={0}
         heute="2026-10-13"
         onZurueck={() => {}}
         onGespeichert={vi.fn()}
@@ -1206,7 +1249,7 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
       within(leiste)
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(['Wer meldet sich an?', 'Personen', 'Häufig', 'Eigene Frage', 'Gestaltung']);
+    ).toEqual(['Personen', 'Häufig', 'Eigene Frage', 'Gestaltung']);
     const kopf = within(leiste).getByRole('button', { name: /^Schon im Formular \(\d+\)$/ });
     expect(kopf.getAttribute('aria-expanded')).toBe('false');
     // Zugeklappt: Telefon (schon im Formular) ist nirgends zu sehen.

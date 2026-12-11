@@ -49,11 +49,23 @@ export function anzahlText(n: number, eins: string, viele: string): string {
   return `${n} ${n === 1 ? eins : viele}`;
 }
 
-/** „Wer meldet sich an?“ – Name und Erklärung (A3). */
+/** Die beiden Bausteine „Weitere Personen“/„Kinder anmelden“ (A2-4, E85) – Name und Erklärung, wie die Leiste sie zeigt. */
+export const KASTEN_TEXT: Record<'weitere' | 'kinder', [string, string]> = {
+  weitere: [
+    'Weitere Personen',
+    'Die erste Person füllt aus, für jede weitere kommen die angehakten Fragen',
+  ],
+  kinder: ['Kinder anmelden', 'Eltern geben ihre Kontaktdaten an, angemeldet werden die Kinder'],
+};
+
+/**
+ * Was die Veranstaltung gerade zulässt, mit dem Namen des Bausteins (E87: die Karte „Formular“ nennt ihn). Gespeichert
+ * ist es als `wer` (E86); ohne Baustein meldet sich eine Person an.
+ */
 export const WER_TEXT: Record<OeffentlicheEinstellungen['wer'], [string, string]> = {
-  familie: ['Familien', 'Erwachsene und Kinder in einer Anmeldung'],
-  einzeln: ['Einzelpersonen', 'Jede Person meldet sich selbst an'],
-  kinder: ['Nur Kinder', 'Eltern geben ihre Kontaktdaten an, angemeldet werden die Kinder'],
+  familie: KASTEN_TEXT.weitere,
+  einzeln: ['Eine Person', 'Jede Person meldet sich selbst an'],
+  kinder: KASTEN_TEXT.kinder,
 };
 
 const WOZU_GEBURTSDATUM = {
@@ -66,14 +78,22 @@ export function ohneGeburtsdatumText(wozu: 'alter' | 'geschwister'): string {
   return `${WOZU_GEBURTSDATUM[wozu]}, aber das Geburtsdatum wird nicht abgefragt. Ohne Alter zahlt jede Person den Grundpreis.`;
 }
 
-/** Warnung dort, wo das Geburtsdatum fehlt oder ausgeschaltet wird („Wer meldet sich an?“, Baustein, Hinweis im Baukasten). */
+/** Warnung dort, wo das Geburtsdatum fehlt oder ausgeschaltet wird (Baustein, Hinweis im Baukasten). */
 export function geburtsdatumNoetigText(wozu: 'alter' | 'geschwister'): string {
   return `${WOZU_GEBURTSDATUM[wozu]}. Ohne Geburtsdatum kann das Formular sie nicht rechnen – jede Person zahlt dann den Grundpreis.`;
 }
 
-/** Hinweis bei „Nur Kinder“, wenn das Geburtsdatum fehlt (A1). */
+/** Hinweis bei „Kinder anmelden“, wenn das Geburtsdatum fehlt (A1). */
 export const GEBURTSDATUM_KINDER_TEXT =
-  'Bei „Nur Kinder“ gehört das Geburtsdatum der Kinder dazu – sonst fehlt ihr Alter.';
+  'Bei „Kinder anmelden“ gehört das Geburtsdatum der Kinder dazu – sonst fehlt ihr Alter.';
+
+/**
+ * Hinweis bei „Weitere Personen“: Das Geburtsdatum steht im Formular, wird aber nur Person 1 gefragt – die weiteren
+ * Personen bekommen dann keinen Preis nach Alter (A2-4).
+ */
+export function geburtsdatumWeitereText(wozu: 'alter' | 'geschwister'): string {
+  return `${WOZU_GEBURTSDATUM[wozu]}. Das Geburtsdatum wird aber nur der ersten Person gefragt – weitere Personen zahlen dann den Grundpreis. Es muss für jede weitere Person angehakt sein.`;
+}
 
 /**
  * **Ein Euro-Betrag aus einem Eingabefeld, in Cent** (A4): „12“, „12,5“, „12,50“, „12.50“, „1.234,50“,

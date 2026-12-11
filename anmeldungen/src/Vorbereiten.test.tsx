@@ -159,13 +159,13 @@ describe('Vorbereiten geführt (A4): alle alten Karten und Knöpfe sind erreichb
     expect(karte('Termin').textContent).toMatch(/Im Kalender nicht mehr da/);
   });
 
-  it('Schritt 2: Formular springt in den Baukasten, „Wer meldet sich an?“ öffnet sein Fenster', () => {
-    const { onOeffnen, onFormular } = zeigen();
+  it('Schritt 2: Formular springt in den Baukasten; „Wer meldet sich an?“ ist keine Karte mehr, die Karte Formular nennt den Baustein (E87)', () => {
+    const { onFormular } = zeigen();
     wechsle('Formular');
     bearbeiten('Formular');
     expect(onFormular).toHaveBeenCalledTimes(1);
-    bearbeiten('Wer meldet sich an?');
-    expect(onOeffnen).toHaveBeenLastCalledWith('wer');
+    expect(screen.queryByText('Wer meldet sich an?')).toBeNull();
+    expect(karte('Formular').textContent).toMatch(/Teilnehmende/);
   });
 
   it('Schritt 3: Preise (Grundpreis), Bezahlung und „Probe rechnen“ – dieses eingeklappt', () => {

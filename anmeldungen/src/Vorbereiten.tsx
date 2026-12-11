@@ -50,7 +50,6 @@ import w from './Vorbereiten.module.scss';
 export type VorbereitenFenster =
   | 'termin'
   | 'anmeldung'
-  | 'wer'
   | 'bezahlung'
   | 'loeschfrist'
   | 'freigeben'
@@ -199,14 +198,12 @@ export function Vorbereiten(p: VorbereitenProps) {
               onBearbeiten={p.onFormular}
             >
               <Zeile titel="Fragen">{formularText}</Zeile>
-              <Zeile titel="Gestaltung">im Baukasten unter „Design“</Zeile>
-            </Karte>
-            {/* A2 ersetzt diese Karte später durch den Baustein im Formular – bis dahin bleibt sie hier. */}
-            <Karte titel="Wer meldet sich an?" onBearbeiten={bearbeiten('wer')}>
-              <Zeile titel="Anmeldung">{WER_TEXT[e.wer][0]}</Zeile>
+              {/* A2-4 (E87): Die Auswahl „Wer meldet sich an?“ ist ein Baustein im Formular – die Karte nennt ihn. */}
+              <Zeile titel="Teilnehmende">{WER_TEXT[e.wer][0]}</Zeile>
               <Zeile titel="Geburtsdatum">
                 {geburt ? 'wird abgefragt (Pflicht)' : 'wird nicht abgefragt'}
               </Zeile>
+              <Zeile titel="Gestaltung">im Baukasten unter „Design“</Zeile>
             </Karte>
           </>
         );
@@ -218,7 +215,7 @@ export function Vorbereiten(p: VorbereitenProps) {
               geburtsdatum={geburt}
               darf={darf}
               onOeffnen={(f) => p.onOeffnen({ preis: f })}
-              onGeburtsdatum={() => p.onOeffnen('wer')}
+              onGeburtsdatum={p.onFormular}
             />
             <Karte titel="Bezahlung" onBearbeiten={bearbeiten('bezahlung')}>
               <Zeile titel="Bankverbindung">

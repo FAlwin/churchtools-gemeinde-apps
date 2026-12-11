@@ -7,7 +7,6 @@ import { Segment } from '@ui/bedienung/Segment';
 import { ctBasis } from '@ui/ct/basis';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { mailGueltig, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import { kastenVon, mitKasten } from '@shared/anmeldung/teilnehmende';
 import {
   NACHNAME,
   ZWECK_MAX,
@@ -36,13 +35,7 @@ import {
   termineIn,
   type AnmeldeEinstellungen,
 } from './einrichten';
-import {
-  VERLAUF_BLEIBT,
-  WER_TEXT,
-  datumText,
-  geburtsdatumNoetigText,
-  schlussVorLoeschenText,
-} from './anzeige';
+import { VERLAUF_BLEIBT, datumText, schlussVorLoeschenText } from './anzeige';
 import { ablaeufeEinrichten, type AblaufStand } from './ablaeufe';
 import { anmeldeschlussAm, letzterAnmeldetag } from '@shared/anmeldung/ablaeufe';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -535,80 +528,6 @@ export function AnmeldungFenster({
       ) : (
         <p className={f.fehler}>Bitte eine gültige E-Mail-Adresse eintragen.</p>
       )}
-      <Fehler text={fehler} />
-    </Sheet>
-  );
-}
-
-// ── Wer meldet sich an, Löschfrist ──────────────────────────────────────────────────────────────
-
-/**
- * **Wer meldet sich an?** – und ob das Geburtsdatum abgefragt wird (A4: Preise nach Alter und der
- * Geschwister-Rabatt brauchen es; im Entwurf steht der Schalter hier). Geschaltet wird über
- * `mitKasten`, die eine Stelle, die auch die Leiste im Formular-Baukasten nutzt.
- */
-export function WerFenster({
-  id,
-  wer,
-  geburtsdatum,
-  wozu,
-  onClose,
-  onGespeichert,
-}: {
-  id: number;
-  wer: OeffentlicheEinstellungen['wer'];
-  geburtsdatum: boolean;
-  /** Wozu die Preise das Geburtsdatum brauchen (`wozuGeburtsdatum`). */
-  wozu: 'alter' | 'geschwister' | null;
-  onClose: () => void;
-  onGespeichert: () => void;
-}) {
-  const [wahl, setWahl] = useState(wer);
-  const [geburt, setGeburt] = useState(geburtsdatum);
-  const { arbeitet, fehler, speichern } = useSpeichern(onGespeichert);
-  return (
-    <Sheet
-      title="Wer meldet sich an?"
-      onClose={onClose}
-      beschaeftigt={arbeitet}
-      knoepfe={
-        <FensterKnopf
-          disabled={arbeitet}
-          onClick={() =>
-            speichern(() => aendereEinstellungen(id, (e) => mitKasten(e, kastenVon(wahl), geburt)))
-          }
-        >
-          {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
-        </FensterKnopf>
-      }
-    >
-      <div className={f.optionen} style={{ marginBottom: 14 }}>
-        {(Object.keys(WER_TEXT) as OeffentlicheEinstellungen['wer'][]).map((k) => (
-          <button
-            key={k}
-            type="button"
-            className={f.option}
-            aria-pressed={wahl === k}
-            onClick={() => setWahl(k)}
-          >
-            {WER_TEXT[k][0]}
-            <small>{WER_TEXT[k][1]}</small>
-          </button>
-        ))}
-      </div>
-      <div className={f.feld}>
-        <span>Geburtsdatum</span>
-        <Segment
-          ariaLabel="Geburtsdatum"
-          value={geburt ? 'ja' : 'nein'}
-          onChange={(x) => setGeburt(x === 'ja')}
-          options={[
-            { value: 'ja', label: 'Pflicht' },
-            { value: 'nein', label: 'Nicht abfragen' },
-          ]}
-        />
-      </div>
-      {wozu && !geburt && <p className={f.fehler}>{geburtsdatumNoetigText(wozu)}</p>}
       <Fehler text={fehler} />
     </Sheet>
   );

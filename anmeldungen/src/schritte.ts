@@ -5,6 +5,7 @@
  */
 import { nurText, type Feld, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { kannEtwasKosten, wozuGeburtsdatum } from '@shared/anmeldung/preis';
+import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 import { datumText } from '@shared/ct/datum';
 import { tagAusIso } from '@shared/ct/zeit';
 import type { AnmeldeEinstellungen } from './einrichten';
@@ -57,10 +58,9 @@ export function schritteBisZurFreigabe(
       id: 'formular',
       titel: 'Formular',
       text:
-        (e.wer === 'einzeln'
-          ? `${proAnmeldung + proPerson} Fragen`
-          : `${proAnmeldung} Fragen · ${proPerson} je Person`) +
-        (geburtFehlt ? ' · Geburtsdatum fehlt' : ''),
+        (mehrerePersonen(e.wer)
+          ? `${proAnmeldung} Fragen · ${proPerson} je Person`
+          : `${proAnmeldung + proPerson} Fragen`) + (geburtFehlt ? ' · Geburtsdatum fehlt' : ''),
       fertig: !geburtFehlt,
     },
   ];

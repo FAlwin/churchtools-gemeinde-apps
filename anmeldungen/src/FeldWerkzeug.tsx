@@ -10,7 +10,6 @@ import { darfEntfernen } from './baukastenEntwurf';
  */
 export function FeldWerkzeug({
   f,
-  beweglich,
   hochGesperrt,
   runterGesperrt,
   onHoch,
@@ -19,7 +18,6 @@ export function FeldWerkzeug({
   onEntfernen,
 }: {
   f: Feld;
-  beweglich: boolean;
   hochGesperrt: boolean;
   runterGesperrt: boolean;
   onHoch: () => void;
@@ -29,32 +27,28 @@ export function FeldWerkzeug({
 }) {
   return (
     <>
-      {beweglich && (
-        <>
-          <button
-            type="button"
-            aria-label={`${f.frage || 'Trennlinie'} nach oben`}
-            disabled={hochGesperrt}
-            onClick={(ev) => {
-              ev.stopPropagation();
-              onHoch();
-            }}
-          >
-            <Icon name="chev-down" size={16} style={{ transform: 'rotate(180deg)' }} />
-          </button>
-          <button
-            type="button"
-            aria-label={`${f.frage || 'Trennlinie'} nach unten`}
-            disabled={runterGesperrt}
-            onClick={(ev) => {
-              ev.stopPropagation();
-              onRunter();
-            }}
-          >
-            <Icon name="chev-down" size={16} />
-          </button>
-        </>
-      )}
+      <button
+        type="button"
+        aria-label={`${f.frage || 'Trennlinie'} nach oben`}
+        disabled={hochGesperrt}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          onHoch();
+        }}
+      >
+        <Icon name="chev-down" size={16} style={{ transform: 'rotate(180deg)' }} />
+      </button>
+      <button
+        type="button"
+        aria-label={`${f.frage || 'Trennlinie'} nach unten`}
+        disabled={runterGesperrt}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          onRunter();
+        }}
+      >
+        <Icon name="chev-down" size={16} />
+      </button>
       {f.art === 'eigen' && (
         <button
           type="button"

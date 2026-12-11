@@ -148,6 +148,8 @@ describe('Reihenfolge im öffentlichen Formular (A2-3a): ältere Einstellungen w
     pruefeReihenfolge(imDom(), erwartet(e, start.personen.length));
   });
 
+  // A2-4: Bei „Weitere Personen“ zeigt der Baukasten zusätzlich eine Vorschau von Person 2 im Kasten – alles andere
+  // steht wie bisher da (eine Person mit echten Feldern, alles auf einer Bühne).
   it.each(faelle())('%s – im Baukasten (eine Person, alles auf einer Bühne)', (_, e) => {
     render(
       <AnmeldeFormular
@@ -157,7 +159,7 @@ describe('Reihenfolge im öffentlichen Formular (A2-3a): ältere Einstellungen w
         baukasten={{ feld: (_f, _b, inhalt) => inhalt }}
       />,
     );
-    pruefeReihenfolge(imDom(), erwartet(e, 1));
+    pruefeReihenfolge(imDom(), erwartet(e, e.wer === 'familie' ? 2 : 1));
   });
 
   it.each(faelle())('%s – in Schritten, Seite für Seite', (_, roh) => {

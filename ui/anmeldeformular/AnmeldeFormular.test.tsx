@@ -401,8 +401,10 @@ describe('Haken für den Baukasten (A5)', () => {
         }}
       />,
     );
-    // Musterdaten haben zwei Personen – der Baukasten zeigt eine.
-    expect(gesehen.filter((x) => x === 'person:pname')).toHaveLength(1);
+    // Musterdaten haben zwei Personen – der Baukasten zeigt eine. Bei „Weitere Personen“ (freizeit) heißt Person 1 wie
+    // der Kontakt (kein Namensfeld, A2-4); das Namensfeld steht nur in der Vorschau von Person 2, ohne Hülle.
+    expect(gesehen.filter((x) => x === 'person:pname')).toHaveLength(0);
+    expect(gesehen.filter((x) => x === 'person:allergy')).toHaveLength(1);
     expect(gesehen).toContain('anmeldung:mail');
     expect(gesehen).toContain('anmeldung:priv');
     expect(gesehen).not.toContain('person:foto'); // aus
@@ -1080,7 +1082,8 @@ describe('Formular in Schritten (F2b)', () => {
     );
     expect(screen.queryByText(/^Schritt \d+ von/)).toBeNull();
     expect(screen.getByText('Schritt · Mitarbeit')).toBeTruthy();
-    expect(screen.getByLabelText(/Anreise/)).toBeTruthy();
+    // Person 1 mit echten Feldern; dazu die Vorschau von Person 2 im Kasten (A2-4) – ihr Schritt-Balken fehlt.
+    expect(screen.getAllByLabelText(/Anreise/).length).toBeGreaterThan(0);
   });
 });
 

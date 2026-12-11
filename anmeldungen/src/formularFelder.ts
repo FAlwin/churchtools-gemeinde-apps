@@ -35,9 +35,12 @@ import {
   bereichVon,
   darf,
   einordnen,
+  kastenAnwenden,
+  kastenSperre,
   standardStelle,
   type Bereich,
 } from '@shared/anmeldung/baukasten';
+import { kastenVon, type Kasten } from '@shared/anmeldung/teilnehmende';
 import {
   bedingungenNachziehen,
   festeAntworten,
@@ -49,11 +52,17 @@ import {
   type RegelZiel,
 } from '@shared/anmeldung/bedingungen';
 import { freiName } from '@shared/anmeldung/freieAntwort';
+import { ersetzeFeld } from './baukastenEntwurf';
 import { mitNachweisenUmbenannt } from '@shared/anmeldung/nachweisBedarf';
 import { istLeer, rohWert } from '@shared/anmeldung/feldwert';
 import { ADRESSE_TEILE } from '@shared/anmeldung/adresse';
 import { ANREDE_CT } from '@shared/anmeldung/anrede';
-import { NichtUebernommen, aendereEinstellungen, einstellungenVon } from './einrichten';
+import {
+  NichtUebernommen,
+  aendereEinstellungen,
+  anmeldungenIn,
+  einstellungenVon,
+} from './einrichten';
 
 export type { Bereich };
 
@@ -145,13 +154,8 @@ function ersetzen(
   const ersetzt = !da
     ? einordnen(formular, feld.id, bereich, stelle ?? null, feld)
     : stelle === undefined
-      ? { ...formular, [da]: formular[da].map((f) => (f.id === feld.id ? feld : f)) }
-      : einordnen(
-          { ...formular, [da]: formular[da].map((f) => (f.id === feld.id ? feld : f)) },
-          feld.id,
-          bereich,
-          stelle,
-        );
+      ? ersetzeFeld(formular, feld)
+      : einordnen(ersetzeFeld(formular, feld), feld.id, bereich, stelle);
   return bedingungenNachziehen(ersetzt, { feldId: feld.id, antworten: umbenannt }).formular;
 }
 
@@ -533,6 +537,32 @@ export async function feldEinordnen(
     const sperre = verschiebenSperre(frisch.formular, formular);
     if (sperre) throw new ApiError(409, sperre);
     return { ...frisch, formular };
+  });
+}
+
+/**
+ * **Den Kasten „Weitere Personen“/„Kinder anmelden“ ändern** (A2-4): hinzufügen, entfernen (`null`), tauschen und/oder
+ * an eine andere Stelle setzen (`vorId`: vor dieses Anmeldungsfeld, `null` = hinter alle) – in EINEM Schreiben, also mit
+ * einem „Rückgängig“. Ändert sich der Baustein, gilt `kastenSperre`: Mit Anmeldungen geht es nicht (409) – gezählt wird
+ * hier frisch, nicht nach dem Stand des Baukastens; scheitert das Zählen, wird nichts geschrieben. Das Verschieben des
+ * Kastens bleibt möglich. Dieselbe Stellen-Regel wie beim Ziehen (`darf` mit `'kasten'`).
+ */
+export async function kastenSpeichern(
+  id: number,
+  kasten: Kasten,
+  vorId?: string | null,
+): Promise<void> {
+  if (kastenVon((await einstellungenVon(id)).wer) !== kasten) {
+    const grund = kastenSperre((await anmeldungenIn(id)) > 0);
+    if (grund) throw new ApiError(409, grund);
+  }
+  await aendereEinstellungen(id, (frisch) => {
+    const grund =
+      vorId === undefined
+        ? null
+        : darf({ formular: frisch.formular }, 'kasten', { bereich: 'anmeldung', vorId });
+    if (grund) throw new ApiError(409, `Nicht hier: ${grund}`);
+    return kastenAnwenden(frisch, kasten, vorId);
   });
 }
 

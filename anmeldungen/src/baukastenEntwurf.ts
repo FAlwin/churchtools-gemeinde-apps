@@ -29,10 +29,21 @@ export function entwurfFehler(d: FeldEntwurf): string | null {
 export const mitAntworten = (f: Feld) =>
   f.typ === 'radio' || f.typ === 'select' || f.typ === 'multi';
 
-export const ersetzeFeld = (fo: Formular, feld: Feld): Formular => ({
-  anmeldung: fo.anmeldung.map((f) => (f.id === feld.id ? feld : f)),
-  person: fo.person.map((f) => (f.id === feld.id ? feld : f)),
-});
+/**
+ * **Das Feld im Formular durch `feld` ersetzen** – an seinem Platz. Die Stelle unter oder über dem Kasten
+ * (`unterKasten`) kommt immer vom Feld, das schon im Formular steht, nicht von `feld`: Ein Entwurf hält die Marke vom
+ * Zeitpunkt, an dem das Feld gewählt wurde. Wurde es seither verschoben, schriebe das Speichern des Entwurfs sie
+ * zurück, und der Kasten spränge (A2-4). Ein neues Feld (noch nicht im Formular) trägt seine Marke selbst.
+ */
+export const ersetzeFeld = (fo: Formular, feld: Feld): Formular => {
+  const ersetze = (liste: Feld[]) =>
+    liste.map((f) => {
+      if (f.id !== feld.id) return f;
+      const { unterKasten: _u, ...rest } = feld;
+      return f.unterKasten ? { ...rest, unterKasten: true as const } : rest;
+    });
+  return { anmeldung: ersetze(fo.anmeldung), person: ersetze(fo.person) };
+};
 
 /** Name, E-Mail, Datenschutz, Preisbereich: gehören immer dazu – nicht zu bearbeiten oder zu entfernen. */
 export const istFest = (f: Feld) => f.art === 'fest' || f.art === 'preis';

@@ -11,11 +11,11 @@ import {
   kastenSperre,
   naechsteId,
   neueFeldKennung,
+  kastenSetzen,
   standardStelle,
-  verschiebbar,
 } from './baukasten';
 import { standardFormular, type Feld, type Formular } from './formular';
-import { reihe } from './teilnehmende';
+import { kastenStelle, reihe } from './teilnehmende';
 import { neueEinstellungen } from './vorlagen';
 import { KURZ_MAX, ueberschrift } from './bedingungen';
 
@@ -143,16 +143,8 @@ describe('Baukasten: einordnen (A5)', () => {
     expect(ids(mitNote).anmeldung).toEqual(['name', 'mail', 'tel', 'note', 'price', 'priv']);
   });
 
-  it('verschiebbar, naechsteId, neue Kennung', () => {
+  it('naechsteId, neue Kennung', () => {
     const f = grund();
-    // A2-3a: Der Datenschutz ist frei; nur der Preis hat (noch) keine Hülle zum Ziehen (A2-4).
-    expect(f.anmeldung.filter(verschiebbar).map((x) => x.id)).toEqual([
-      'name',
-      'mail',
-      'tel',
-      'note',
-      'priv',
-    ]);
     expect(naechsteId(f, 'f1')).toBe('f2');
     expect(naechsteId(f, 'f2')).toBeNull();
     expect(neueFeldKennung(f)).toBe('f3');
@@ -322,7 +314,9 @@ describe('A2-2: darf – Gründe für „Nicht hier: …“', () => {
 
   it('kastenSperre: nur mit Anmeldungen gesperrt', () => {
     expect(kastenSperre(false)).toBeNull();
-    expect(kastenSperre(true)).toMatch(/Es gibt schon Anmeldungen/);
+    expect(kastenSperre(true)).toMatch(
+      /Es gibt schon Anmeldungen.*hinzufügen, entfernen oder tauschen/,
+    );
   });
 });
 
@@ -400,5 +394,100 @@ describe('A2-2: beantworteteIds', () => {
     const zaehler: Record<number, number> = { 10: 2, 11: 0, 12: 5 };
     const da = beantworteteIds(f, ctFelder, (c) => zaehler[c] ?? 0);
     expect([...da].sort()).toEqual(['allergy', 'sign']);
+  });
+});
+
+describe('Baukasten: den Kasten setzen (A2-4)', () => {
+  const formular = (): Formular => {
+    const fo = neueEinstellungen('freizeit').formular;
+    return {
+      ...fo,
+      anmeldung: [
+        ...fo.anmeldung.slice(0, -2),
+        { ...bausteinFeld('text', 'fa'), art: 'eigen' as const },
+        ...fo.anmeldung.slice(-2),
+      ],
+    };
+  };
+  /** Alle Stellen, an die der Kasten soll – jede Kennung der Anmeldung und ganz unten. */
+  const stellen = (fo: Formular): (string | null)[] => [...fo.anmeldung.map((f) => f.id), null];
+
+  it('die Stelle landet in kastenStelle – und Preis wie Datenschutz stehen dort, wo darf es sagt', () => {
+    const fo = formular();
+    for (const vorId of stellen(fo)) {
+      const erlaubt = darf({ formular: fo }, 'kasten', { bereich: 'anmeldung', vorId }) === null;
+      const neu = kastenSetzen(fo, vorId);
+      if (!erlaubt) {
+        expect(neu).toBe(fo);
+        continue;
+      }
+      // Dieselbe Frage gestellt an `darf` und an das, was `reihe` danach zeigt: Der Preis steht unter dem Kasten.
+      expect(reihe(neu).unten.some((f) => f.typ === 'price')).toBe(true);
+      if (vorId !== null) expect(kastenStelle(neu)).toBe(vorId);
+      // Nichts geht verloren, nichts kommt dazu.
+      expect(neu.anmeldung.map((f) => f.id).sort()).toEqual(fo.anmeldung.map((f) => f.id).sort());
+      expect(neu.person).toEqual(fo.person);
+    }
+  });
+
+  it('hinter dem Preis nicht – „der Kasten muss davor stehen“', () => {
+    const fo = formular();
+    expect(darf({ formular: fo }, 'kasten', { bereich: 'anmeldung', vorId: null })).toMatch(
+      /davor/,
+    );
+    expect(kastenSetzen(fo, null)).toBe(fo);
+    // Direkt vor dem Preis darf er.
+    expect(kastenStelle(kastenSetzen(fo, 'price'))).toBe('price');
+  });
+
+  it('die Marken folgen der angezeigten Folge, nicht der Rohfolge der Liste', () => {
+    const fo = formular();
+    // Rohfolge: `note` steht vor `fa`, ist aber „unter dem Kasten“ – das Formular zeigt `fa` also vor `note`.
+    const unter = new Set(['note', 'price', 'priv']);
+    const verdreht: Formular = {
+      ...fo,
+      anmeldung: fo.anmeldung.map((f) =>
+        unter.has(f.id) ? { ...f, unterKasten: true as const } : f,
+      ),
+    };
+    expect(verdreht.anmeldung.map((f) => f.id).indexOf('note')).toBeLessThan(
+      verdreht.anmeldung.map((f) => f.id).indexOf('fa'),
+    );
+    const angezeigt = [...reihe(verdreht).oben, ...reihe(verdreht).unten].map((f) => f.id);
+    const neu = kastenSetzen(verdreht, 'price');
+    expect(kastenStelle(neu)).toBe('price');
+    // Die Felder stehen danach in der angezeigten Folge – alles vor dem Preis liegt über dem Kasten.
+    expect(neu.anmeldung.map((f) => f.id)).toEqual(angezeigt);
+    expect(reihe(neu).oben.map((f) => f.id)).toContain('fa');
+    expect(reihe(neu).oben.map((f) => f.id)).toContain('note');
+  });
+
+  it('die Stelle von Preis und Datenschutz unter dem Kasten wird nicht gespeichert (kastenMarkenKnapp)', () => {
+    const fo = formular();
+    const standard = fo.anmeldung.find((f) => f.typ === 'price')!.id;
+    const vorher = kastenSetzen(fo, 'tel');
+    expect(vorher.anmeldung.some((f) => f.unterKasten)).toBe(true);
+    // Zurück an die ältere Stelle: keine Marke bleibt, der Code ist wie bei älteren Einstellungen.
+    const zurueck = kastenSetzen(vorher, standard);
+    expect(kastenStelle(zurueck)).toBe(standard);
+    expect(zurueck.anmeldung.some((f) => f.unterKasten)).toBe(false);
+  });
+
+  it('einordnen: nurErste bleibt bei Personenfragen, geht bei der Anmeldung', () => {
+    const fo = formular();
+    const mit: Formular = {
+      ...fo,
+      person: fo.person.map((f) => (f.id === 'birth' ? { ...f, nurErste: true as const } : f)),
+    };
+    const inPerson = einordnen(mit, 'birth', 'person', 'pname');
+    expect(inPerson.person.find((f) => f.id === 'birth')?.nurErste).toBe(true);
+    // In die Anmeldung darf das Geburtsdatum nicht (BEREICH_FEST); eine eigene Personenfrage schon.
+    const eigene: Formular = {
+      ...mit,
+      person: [...mit.person, { ...bausteinFeld('text', 'fp'), nurErste: true as const }],
+    };
+    const hinaus = einordnen(eigene, 'fp', 'anmeldung', 'note');
+    expect(bereichVon(hinaus, 'fp')).toBe('anmeldung');
+    expect(hinaus.anmeldung.find((f) => f.id === 'fp')).not.toHaveProperty('nurErste');
   });
 });

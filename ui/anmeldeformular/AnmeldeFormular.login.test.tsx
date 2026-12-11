@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { mitKasten } from '@shared/anmeldung/teilnehmende';
 import { personenNamen, kontaktVon, type Abgeschickt } from '@shared/anmeldung/senden';
-import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import { setzeGeburtsdatum, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { AnmeldeFormular } from './AnmeldeFormular';
 import { loginAntworten, loginVersteckt, type LoginModus } from './daten';
 import type { Abschicken } from './useAbsenden';
@@ -129,6 +129,56 @@ describe('Anmeldeformular im Login', () => {
     expect(feld('af-personen.0.pname-vor')).toBeNull();
     expect(feld('af-anmeldung.name-vor')).toBeNull();
     expect(screen.getByText('Ben Muster')).toBeTruthy();
+  });
+});
+
+describe('Geburtsdatum vorbelegen (L2b)', () => {
+  const mitGeburt = () => {
+    const e = einstellungen();
+    e.formular = setzeGeburtsdatum(e.formular, true);
+    return e;
+  };
+
+  it('loginAntworten: wer ein Datum hat, bekommt es als Antwort `birth`; wer keins hat, bleibt leer', () => {
+    const a = loginAntworten(
+      mitGeburt(),
+      LOGIN({
+        personen: [
+          { vor: 'Anna', nach: 'Muster', geburt: '1985-03-14' },
+          { vor: 'Ben', nach: 'Muster' },
+        ],
+      }),
+    );
+    expect(a.personen[0].birth).toBe('1985-03-14');
+    expect('birth' in a.personen[1]).toBe(false);
+  });
+
+  it('ohne Geburtsdatum-Feld im Formular wird nichts vorbelegt', () => {
+    const e = einstellungen();
+    e.formular = setzeGeburtsdatum(e.formular, false);
+    const a = loginAntworten(
+      e,
+      LOGIN({ personen: [{ vor: 'Anna', nach: 'Muster', geburt: '1985-03-14' }] }),
+    );
+    expect('birth' in a.personen[0]).toBe(false);
+  });
+
+  it('im Formular steht das Datum im Feld und bleibt änderbar', () => {
+    zeigen(
+      mitGeburt(),
+      LOGIN({
+        personen: [
+          { vor: 'Anna', nach: 'Muster', geburt: '1985-03-14' },
+          { vor: 'Ben', nach: 'Muster' },
+        ],
+      }),
+    );
+    const anna = feld('af-personen.0.birth') as HTMLInputElement;
+    const ben = feld('af-personen.1.birth') as HTMLInputElement;
+    expect(anna.value).toBe('1985-03-14');
+    expect(ben.value).toBe('');
+    fireEvent.change(anna, { target: { value: '1985-03-15' } });
+    expect(anna.value).toBe('1985-03-15');
   });
 });
 

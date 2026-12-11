@@ -115,6 +115,8 @@ export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
   // Nur zur Laufzeit, nie gespeichert.
   nachweisLage: 'weg',
   kopieVon: 'weg',
+  // Gehört zur Gemeinde, nicht zur Vorlage – jede Veranstaltung bekommt sie beim Speichern neu (E113).
+  formularAdresse: 'weg',
 };
 
 /** Der Preis mit dem Stand der Belegung auf 0 (`belegt` je Auswahl-Option zählt die Anmeldungen dieser Veranstaltung). */
@@ -133,7 +135,13 @@ function ohneBelegung(preis: PreisRegeln): PreisRegeln {
  * Verwendungszweck der Bezahlung wird beim Anlegen aus dem neuen Namen gesetzt.
  */
 export function alsVorlage(e: OeffentlicheEinstellungen): OeffentlicheEinstellungen {
-  const { terminVerschoben: _verschoben, nachweisLage: _lage, kopieVon: _kopie, ...rest } = e;
+  const {
+    terminVerschoben: _verschoben,
+    nachweisLage: _lage,
+    kopieVon: _kopie,
+    formularAdresse: _adresse,
+    ...rest
+  } = e;
   return {
     ...rest,
     termin: null,

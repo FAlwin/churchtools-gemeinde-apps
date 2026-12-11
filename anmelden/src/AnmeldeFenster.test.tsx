@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { offeneVeranstaltungAus, type OffeneVeranstaltung } from '@shared/anmeldung/offene';
 import { beschreibungMit, publicGroup, signUpPerson } from '@shared/anmeldung/offene.testdaten';
 import { SendeProblem, VORUEBERGEHEND } from '@shared/anmeldung/sendeSchleife';
+import { setzeGeburtsdatum } from '@shared/anmeldung/formular';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { anmeldeLink } from '@shared/anmeldung/termin';
 import { ctBasis } from '@ui/ct/verbindung';
 import { AnmeldeFenster } from './AnmeldeFenster';
@@ -14,7 +16,13 @@ import { senderSetzen, type Sender } from './senden';
  * Das Fenster „Anmelden“ (L2). Abgeschickt wird mit einem Sender-Ersatz (kein Netz); die echte Schleife ist in
  * `shared/anmeldung/sendeSchleife.test.ts` gegen ein nachgestelltes ChurchTools geprüft.
  */
-const ICH: Profil = { id: 201, vor: 'Anna', nach: 'Muster', mail: 'anna@beispiel.test' };
+const ICH: Profil = {
+  id: 201,
+  vor: 'Anna',
+  nach: 'Muster',
+  mail: 'anna@beispiel.test',
+  geburt: '',
+};
 
 const veranstaltung = (
   stand: [string, string, string],
@@ -120,6 +128,70 @@ describe('Fenster „Anmelden“: Fragen und Abschicken', () => {
     const link = screen.getByRole('link', { name: 'Anmelde-Link' });
     // Gegen den Erzeuger gerechnet, nicht gegen ein Literal.
     expect(link.getAttribute('href')).toBe(anmeldeLink('https://anmeldung.example/', ctBasis(), 7));
+  });
+
+  it('die Adresse der Veranstaltung gilt vor dem Rückfall – für den Link „Jemand fehlt?“ und fürs Senden (L2b)', async () => {
+    sender.mockResolvedValue({
+      personen: [{ index: 0, name: 'Anna Muster', ergebnis: 'angemeldet' }],
+      mail: 'anna@beispiel.test',
+    });
+    const v = offeneVeranstaltungAus(
+      7,
+      publicGroup(
+        'Kindertag',
+        beschreibungMit(
+          { beginn: '2027-01-20T10:00', ort: 'Saal' },
+          { formularAdresse: 'https://veranstaltung.example/' },
+        ),
+        [signUpPerson(201, 'Anna Muster', 'NOT_CLICKED')],
+      ),
+    )!;
+    // Das Mitglied hat keine Adresse der Gemeinde lesen dürfen (`null`) – die der Veranstaltung reicht.
+    zeigen(v, { adresse: null });
+    fireEvent.click(weiter());
+    const link = screen.getByRole('link', { name: 'Anmelde-Link' });
+    expect(link.getAttribute('href')).toBe(
+      anmeldeLink('https://veranstaltung.example/', ctBasis(), 7),
+    );
+    abschicken();
+    await screen.findByText('Danke für die Anmeldung!');
+    expect(sender.mock.calls[0][0].formularBasis).toBe('https://veranstaltung.example/');
+  });
+
+  it('Geburtsdatum vorbelegt: ich aus dem Profil, das Kind aus formData, sonst leer – und änderbar (L2b)', () => {
+    const v = offeneVeranstaltungAus(
+      7,
+      publicGroup(
+        'Freizeit',
+        beschreibungMit(
+          { beginn: '2027-01-20T10:00', ort: 'Saal' },
+          { formular: setzeGeburtsdatum(neueEinstellungen('einfach').formular, true) },
+        ),
+        [
+          signUpPerson(201, 'Anna Muster', 'NOT_CLICKED'),
+          signUpPerson(202, 'Ben Muster', 'NOT_CLICKED', { birthday: '2015-06-02' }),
+          signUpPerson(203, 'Lia Muster', 'NOT_CLICKED'),
+        ],
+      ),
+    )!;
+    render(
+      <AnmeldeFenster
+        veranstaltung={v}
+        ich={{ ...ICH, geburt: '1985-03-14' }}
+        gemeinde="ECG"
+        formularAdresse={null}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(haken('Ben Muster'));
+    fireEvent.click(haken('Lia Muster'));
+    fireEvent.click(weiter());
+    const wert = (i: number) =>
+      (document.getElementById(`af-personen.${i}.birth`) as HTMLInputElement).value;
+    expect([wert(0), wert(1), wert(2)]).toEqual(['1985-03-14', '2015-06-02', '']);
+    const ben = document.getElementById('af-personen.1.birth') as HTMLInputElement;
+    fireEvent.change(ben, { target: { value: '2015-06-03' } });
+    expect(ben.value).toBe('2015-06-03');
   });
 
   it('Abschicken: der Sender bekommt Gruppe, ich und die Nummern in der Reihenfolge der Antworten; danach das Ergebnis', async () => {

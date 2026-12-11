@@ -1,3 +1,4 @@
+import { formularAdresseAus } from './oeffentlich';
 import { describe, expect, it } from 'vitest';
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import { z } from 'zod';
@@ -356,6 +357,42 @@ describe('Einstellungen in der Gruppen-Beschreibung', () => {
     expect(einstellungenLesen(`oben\n${zeile}\nunten`)).toEqual(einstellungen());
     expect(sichtbarerText(null)).toBe(HINWEIS_SATZ);
     expect(sichtbarerText(zeile)).toBe(HINWEIS_SATZ);
+  });
+
+  it('Adresse des Formulars (L2b): eine gültige wird gelesen, jede ungültige fällt beim LESEN weg, ältere Einstellungen ohne Feld bleiben gültig', () => {
+    // Am Packen vorbei geschrieben (so könnte ein Fremder die Beschreibung bearbeiten): einmal im alten Format, einmal als v2.
+    const v1 = (a: unknown) =>
+      einstellungenLesen(
+        EINSTELLUNGEN_KENNUNG + JSON.stringify({ ...einstellungen(), formularAdresse: a }),
+      );
+    const v2 = (a: unknown) =>
+      einstellungenLesen(
+        `${VERWEIS}${base64url(deflateSync(strToU8(JSON.stringify({ ...einstellungen(), formularAdresse: a }))))}`,
+      );
+    // Schema und Lesen aus einer Hand: Was `formularAdresseAus` ergibt, bleibt unverändert stehen.
+    const gut = formularAdresseAus('anmeldung.beispiel.de/anmelden')!;
+    for (const lesen of [v1, v2]) {
+      expect(lesen(gut)?.formularAdresse).toBe(gut);
+      for (const schlecht of [
+        'javascript:alert(1)',
+        'http://anmeldung.beispiel.de/',
+        'https://nutzer:geheim@anmeldung.beispiel.de/',
+        'https://anmeldung.beispiel.de/?x=1',
+        'kein link',
+        '',
+        42,
+      ]) {
+        const e = lesen(schlecht);
+        // Die übrigen Einstellungen bleiben lesbar – nur das Feld fällt weg.
+        expect(e).toEqual(einstellungen());
+        expect(e?.formularAdresse).toBeUndefined();
+      }
+    }
+    // Schreiben und wieder lesen; und ohne Feld (ältere Einstellungen) ändert sich nichts.
+    expect(
+      einstellungenLesen(einstellungenAlsText({ ...einstellungen(), formularAdresse: gut })),
+    ).toEqual({ ...einstellungen(), formularAdresse: gut });
+    expect(einstellungenLesen(einstellungenAlsText(einstellungen()))).toEqual(einstellungen());
   });
 
   it('das alte, sichtbare Format (bis A4) wird weiter gelesen – und als alt erkannt', () => {

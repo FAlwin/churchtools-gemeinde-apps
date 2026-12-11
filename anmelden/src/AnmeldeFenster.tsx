@@ -11,7 +11,7 @@ import { initialenAus } from '@shared/organigramm/mitglieder';
 import { anmeldeLink } from '@shared/anmeldung/termin';
 import { standWort, type OffeneVeranstaltung } from '@shared/anmeldung/offene';
 import { heuteImKalender } from '@shared/ct/zeit';
-import type { Profil } from './laden';
+import { adresseFuer, type Profil } from './laden';
 import { aktuellerSender } from './senden';
 import styles from './AnmeldeFenster.module.scss';
 
@@ -54,6 +54,7 @@ export function AnmeldeFenster({
   const [sendet, setSendet] = useState(false);
   const [gesendet, setGesendet] = useState(false);
   const heute = heuteImKalender();
+  const adresse = adresseFuer(v, formularAdresse);
   const einzeln = e.wer === 'einzeln';
 
   const umschalten = (id: number) =>
@@ -68,9 +69,14 @@ export function AnmeldeFenster({
   const personen = frei.filter((p) => gewaehlt.has(p.id));
   const instanz = new URL(ctBasis()).host;
   const login: LoginModus = {
-    personen: personen.map((p) => ({ vor: p.vorname, nach: p.nachname })),
+    personen: personen.map((p) => ({
+      vor: p.vorname,
+      nach: p.nachname,
+      // Ich: das Profil (`/whoami`), die anderen: `formData` der Gruppe – was ChurchTools nicht nennt, bleibt leer.
+      geburt: (p.id === ich.id ? ich.geburt : '') || p.geburtstag,
+    })),
     kontakt: { vor: ich.vor, nach: ich.nach, mail: ich.mail },
-    weitereLink: formularAdresse ? anmeldeLink(formularAdresse, ctBasis(), v.id) : null,
+    weitereLink: adresse ? anmeldeLink(adresse, ctBasis(), v.id) : null,
   };
 
   const onAbsenden: Abschicken = async ({ antworten, wahl, nur, nr }) => {
@@ -85,7 +91,7 @@ export function AnmeldeFenster({
         antworten,
         wahl,
         heute,
-        formularBasis: formularAdresse,
+        formularBasis: adresse,
         nur,
         nr,
       });

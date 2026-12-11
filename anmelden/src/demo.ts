@@ -38,6 +38,8 @@ const beschreibung = (
     aendern({
       ...neueEinstellungen('einfach'),
       termin: { beginn, ende, ort, terminId: null },
+      // Wie im Betrieb (L2b): „Anmeldungen“ schreibt die Adresse beim Speichern in die Veranstaltung.
+      formularAdresse: 'https://anmeldung.beispiel.example/',
     }),
   );
 
@@ -69,6 +71,8 @@ const signUpPersons = (staende: [Stand, Stand, Stand]) =>
       domainAttributes: { firstName: p.vorname },
     },
     status: staende[i],
+    // ChurchTools nennt den Geburtstag, wo es ihn kennt (L2b) – bei Ben, bei Lia nicht.
+    ...(p.id === 202 ? { formData: { birthday: '2015-06-02' } } : {}),
   }));
 
 interface DemoGruppe {
@@ -178,6 +182,7 @@ export function demoStarten(fall: string): void {
         firstName: 'Anna',
         lastName: 'Muster',
         email: 'anna.muster@beispiel.example',
+        birthday: '1985-03-14',
       });
     // `/info` liefert den Namen ohne `data`-Hülle.
     if (pfad === '/info')

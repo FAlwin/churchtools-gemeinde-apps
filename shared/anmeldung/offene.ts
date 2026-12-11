@@ -35,6 +35,14 @@ export interface AnmeldePerson {
   nachname: string;
   /** Der Stand bei DIESER Veranstaltung; unbekannte Werte gelten als `NOT_CLICKED` (nichts anzeigen). */
   stand: PersonStand;
+  /** Geburtstag (`JJJJ-MM-TT`), wenn ChurchTools ihn in `formData` nennt (L2b) – sonst fehlt er. */
+  geburtstag?: string;
+}
+
+/** Ein Datum als `JJJJ-MM-TT` – alles andere (leer, andere Form) ergibt `null`. */
+export function tagAus(roh: unknown): string | null {
+  const m = typeof roh === 'string' ? /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(roh.trim()) : null;
+  return m ? m[1] : null;
 }
 
 /**
@@ -52,6 +60,7 @@ export function personenAus(roh: unknown): AnmeldePerson[] {
         domainAttributes?: { firstName?: unknown; lastName?: unknown } | null;
       } | null;
       status?: unknown;
+      formData?: { birthday?: unknown } | null;
     } | null;
     const p = eintrag?.person;
     const id = Number(p?.domainIdentifier);
@@ -72,7 +81,8 @@ export function personenAus(roh: unknown): AnmeldePerson[] {
       eintrag?.status === 'IN_GROUP' || eintrag?.status === 'REQUESTED'
         ? eintrag.status
         : 'NOT_CLICKED';
-    aus.push({ id, name, vorname, nachname, stand });
+    const geburtstag = tagAus(eintrag?.formData?.birthday);
+    aus.push({ id, name, vorname, nachname, stand, ...(geburtstag ? { geburtstag } : {}) });
   }
   return aus;
 }

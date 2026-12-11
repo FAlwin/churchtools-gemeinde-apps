@@ -26,7 +26,7 @@ const v = (
   offeneVeranstaltungAus(id, publicGroup(name, beschreibungMit(termin), PERSONEN(stand)))!;
 
 const start = (veranstaltungen: OffeneVeranstaltung[]): Start => ({
-  ich: { id: 201, vor: 'Anna', nach: 'Muster', mail: 'anna@beispiel.test' },
+  ich: { id: 201, vor: 'Anna', nach: 'Muster', mail: 'anna@beispiel.test', geburt: '' },
   veranstaltungen,
   formularAdresse: null,
   gemeinde: null,

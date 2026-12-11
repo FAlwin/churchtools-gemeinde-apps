@@ -732,11 +732,17 @@
 }
 // „Abschnitte bunt“ (B4d): `FormularRahmen` setzt `--p-bunt-1 … --p-bunt-n` und die Klasse `bunt-n`; die Reihe wiederholt sich.
 // Die Farben selbst stehen nur in `gestaltung.ts` (Standardreihe) bzw. in der Gestaltung der Veranstaltung.
+// Gezählt werden die Kinder des Formular-Stapels, nicht die Abschnitte selbst: Im Designer steckt ein Teil der
+// Abschnitte in Hüllen zum Ziehen und Bearbeiten – `.sec:nth-child` zählte dort jede Hülle als „1“ (in der
+// Test-Instanz gesehen 11.12.: Abschnitt 2 und 3 trugen die Farbe von Abschnitt 1). Die Farbe erbt nach innen.
 @for $n from 1 through 6 {
   @for $i from 1 through $n {
-    .bunt-#{$n} .sec:nth-child(#{$n}n + #{$i}) {
-      background: color-mix(in srgb, var(--p-bunt-#{$i}) 28%, var(--p-card));
+    .bunt-#{$n} .formstack > :nth-child(#{$n}n + #{$i}) {
+      --p-bunt-akt: var(--p-bunt-#{$i});
     }
+  }
+  .bunt-#{$n} .sec {
+    background: color-mix(in srgb, var(--p-bunt-akt, var(--p-bunt-1)) 28%, var(--p-card));
   }
 }
 .gross {

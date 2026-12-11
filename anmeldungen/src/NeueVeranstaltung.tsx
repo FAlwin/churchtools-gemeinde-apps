@@ -209,20 +209,22 @@ export function NeueVeranstaltung({
                   darfEntfernen(v) ? (
                     <div key={eigen(v)} className={f.optionZeile}>
                       {zeile(eigen(v), v.name, v.beschreibung)}
-                      <MehrMenue
-                        handy={handy}
-                        titel={`Mehr zur Vorlage „${v.name}“`}
-                        optionen={[
-                          {
-                            label: 'Entfernen',
-                            symbol: <Icon name="trash" size={16} />,
-                            onClick: () => {
-                              setEntfernenFehler(null);
-                              setEntfernen(v);
+                      <span className={f.optionMehr}>
+                        <MehrMenue
+                          handy={handy}
+                          titel={`Mehr zur Vorlage „${v.name}“`}
+                          optionen={[
+                            {
+                              label: 'Entfernen',
+                              symbol: <Icon name="trash" size={16} />,
+                              onClick: () => {
+                                setEntfernenFehler(null);
+                                setEntfernen(v);
+                              },
                             },
-                          },
-                        ]}
-                      />
+                          ]}
+                        />
+                      </span>
                     </div>
                   ) : (
                     zeile(eigen(v), v.name, v.beschreibung)

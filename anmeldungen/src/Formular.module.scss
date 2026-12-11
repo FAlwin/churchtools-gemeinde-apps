@@ -102,16 +102,24 @@
   }
 }
 
-// Eine eigene Vorlage mit ⋯ rechts (A5b): der Knopf füllt die Zeile, das Menü sitzt daneben – nicht darin (Knopf im Knopf).
+// Eine eigene Vorlage mit ⋯ rechts (A5b): Das ⋯ liegt ÜBER dem rechten Rand des Knopfs (nicht darin – kein Knopf im
+// Knopf), damit alle Vorlagen gleich breit bleiben, ob mit ⋯ oder ohne.
 .optionZeile {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  position: relative;
 
   > .option {
-    flex: 1;
-    min-width: 0;
+    width: 100%;
+    padding-right: 44px;
   }
+}
+
+.optionMehr {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
 }
 
 .option {

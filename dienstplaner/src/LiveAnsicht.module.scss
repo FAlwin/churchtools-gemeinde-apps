@@ -92,6 +92,16 @@
   font-weight: 700;
 }
 
+// Band „In ProPresenter aktualisieren“ (A17-3): unter der Kopfzeile wie die Hinweise; ohne Band kein Platz.
+.ppBand {
+  flex: none;
+  margin: 12px 20px 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
 .fehler {
   flex: none;
   margin: 12px 20px 0;

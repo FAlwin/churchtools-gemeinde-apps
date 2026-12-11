@@ -6,14 +6,21 @@
  *   „In ProPresenter aktualisieren“ quittiert sie nach 4 s als erledigt.
  * - `verbunden` – Brücke verbunden, nichts pausiert, kein Band.
  * - `fehl` – wie `pausiert`, die Brücke quittiert aber „fehlgeschlagen“.
- * - `weg` – die Brücke meldet sich seit 12 Minuten nicht; ein Auftrag bleibt liegen.
+ * - `weg` – die Brücke meldet sich seit 12 Minuten nicht; ein Auftrag von vor 3 Minuten liegt → Band „meldet sich nicht“.
+ * - `fremd` – die Brücke ist auf einem anderen Termin; ein Auftrag für die Live-Probe liegt → Band „keine Brücke“.
  * - `keine` – keine Ablage: ProPresenter nicht eingerichtet, der Abschnitt fehlt.
  *
  * Die Werte entstehen über die Erzeuger der Brücke (`rechnerText`), wie in ChurchTools.
  */
 import { gemeindeZeitzone } from '@shared/ct/zeit';
 import type { Wert } from '@shared/ct/modulDaten';
-import { auftragVon, rechnerAus, rechnerText, type Rechner } from '@shared/propresenter/ablage';
+import {
+  auftragText,
+  auftragVon,
+  rechnerAus,
+  rechnerText,
+  type Rechner,
+} from '@shared/propresenter/ablage';
 import { playlistName } from '@shared/propresenter/termin';
 
 export const PP_DEMO_KATEGORIE = 46;
@@ -35,7 +42,7 @@ export function ppDemo(art: string | null): {
     zeit: art === 'weg' ? jetzt - 12 * 60_000 : jetzt,
     version: { bruecke: '0.1.0', pp: '22' },
     termin: {
-      id: TERMIN,
+      id: art === 'fremd' ? TERMIN + 1 : TERMIN,
       playlist: playlistName(
         { id: TERMIN, startDate: new Date(jetzt).toISOString() },
         [],
@@ -54,13 +61,29 @@ export function ppDemo(art: string | null): {
     quittung: null,
   };
   const werte: Wert[] = [{ id: 4601, dataCategoryId: PP_DEMO_KATEGORIE, value: rechnerText(r) }];
+  if (art === 'weg' || art === 'fremd')
+    werte.push({
+      id: 4602,
+      dataCategoryId: PP_DEMO_KATEGORIE,
+      value: auftragText({
+        terminId: TERMIN,
+        id: 'demo-auftrag',
+        wer: { personId: 1, name: 'Demo' },
+        zeit: jetzt - 3 * 60_000,
+      }),
+    });
   const tick = (liste: Wert[]) => {
     const i = liste.findIndex((w) => rechnerAus(w) !== null);
     const alt = i >= 0 ? rechnerAus(liste[i]) : null;
     if (!alt || art === 'weg') return;
     const neu: Rechner = { ...alt, zeit: Date.now() };
     const a = auftragVon(liste, TERMIN)?.auftrag;
-    if (a && alt.quittung?.auftrag !== a.id && Date.now() - a.zeit >= QUITTIERT_NACH_MS) {
+    if (
+      a &&
+      art !== 'fremd' &&
+      alt.quittung?.auftrag !== a.id &&
+      Date.now() - a.zeit >= QUITTIERT_NACH_MS
+    ) {
       if (art === 'fehl') {
         neu.quittung = {
           auftrag: a.id,

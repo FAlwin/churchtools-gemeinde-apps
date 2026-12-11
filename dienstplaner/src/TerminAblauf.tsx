@@ -50,6 +50,8 @@ import { ablaufBearbeitbar, vorlageBearbeitbar, type Start } from './start';
 import { LiedAnsicht } from './LiedAnsicht';
 import { AblaufAnzeige } from './AblaufAnzeige';
 import { LiveAnsicht } from './LiveAnsicht';
+import { ProPresenterBand } from './ProPresenterBand';
+import { darfPpAuftrag, LIVE_BAND_TAKT_MS, ppBandUeberAblauf, TERMIN_BAND_TAKT_MS } from './ppBand';
 import { ladeLiveLaeuft } from './ladeLive';
 import { LiedWahl } from './LiedWahl';
 import { LivePunkt } from './LivePunkt';
@@ -104,6 +106,11 @@ export interface AblaufTeile {
    */
   liveKnopf: ReactNode;
   /**
+   * Band „In ProPresenter aktualisieren“ (A17-3) – nur in der Termin-Ansicht, nur für Planer und wer Live steuern darf; `null`,
+   * solange die Brücke nichts zu diesem Termin meldet. Liest nicht, solange „Live“ offen ist (dort steht es selbst).
+   */
+  ppBand: ReactNode;
+  /**
    * Wann der Ablauf endet („10:48“, `ablaufEnde`) – für den Kopf der Termin-Ansicht und die Anzeige. Kein „ca.“ und nicht
    * das Ende des Termins aus ChurchTools: Das Ende ist, wann der letzte Punkt vorbei ist (Alwin, 30.10.2026). `null` ohne
    * Ablauf oder ohne Punkt mit Uhrzeit – dann steht kein Ende da.
@@ -155,6 +162,7 @@ export function TerminAblauf({
   schnittText,
   onLiveGeschlossen,
   liveStart = false,
+  planer = false,
   children,
 }: {
   start: Start;
@@ -182,10 +190,15 @@ export function TerminAblauf({
   onLiveGeschlossen?: () => void;
   /** „Live“ gleich offen (Adresse `#/termin/ID/live`, Knopf „Live“ auf der Startseite). Gilt nur beim ersten Zeigen. */
   liveStart?: boolean;
+  /** Plant man an diesem Termin (Termin-Ansicht) – mit Steuer-Recht die Bedingung für das ProPresenter-Band (A17-3). */
+  planer?: boolean;
   children: (teile: AblaufTeile) => ReactNode;
 }) {
   const terminId = termin.id;
   const darf = ablaufBearbeitbar(start, termin.ablaufTermin);
+  // „In ProPresenter aktualisieren“ (A17-3): Planer und wer die Live-Agenda steuern darf.
+  const darfPp = darfPpAuftrag(planer, termin.liveSteuern === true);
+  const ich = { personId: start.ichId, name: start.vorname };
   const aktiv = bearbeiten && darf;
   // Die Lied-Ansicht (E6-O O4): aus der Ablauf-Ansicht der angetippte Punkt.
   const [liedOffen, setLiedOffen] = useState<AblaufZeile | null>(null);
@@ -560,6 +573,15 @@ export function TerminAblauf({
           }}
           steuern={termin.liveSteuern === true}
           onAblauf={onAblauf}
+          ppBand={
+            <ProPresenterBand
+              an={darfPp}
+              terminId={terminId}
+              wer={ich}
+              zeitzone={zeitzone}
+              taktMs={LIVE_BAND_TAKT_MS}
+            />
+          }
         />
       )}
       {abschluss.dialog}
@@ -657,6 +679,19 @@ export function TerminAblauf({
     infoGruppen: gruppen,
     infoSpalten: spalten.ids,
     mehrKnopf: <MehrMenue optionen={mehrOptionen} handy={handy} titel="Mehr" />,
+    ppBand: (
+      <ProPresenterBand
+        an={ppBandUeberAblauf(darfPp, {
+          schmal,
+          liveOffen: live,
+          mitAblauf: agendaId !== undefined,
+        })}
+        terminId={terminId}
+        wer={ich}
+        zeitzone={zeitzone}
+        taktMs={TERMIN_BAND_TAKT_MS}
+      />
+    ),
     liveKnopf:
       ansichtKnoepfe && agendaId !== undefined ? (
         <KopfKnopf

@@ -6,19 +6,25 @@ import type { EtikettTon } from '@ui/bedienung/Etikett';
 import { wannText } from '@shared/ct/zeit';
 import type { PauseGrund } from '@shared/propresenter/abgleich';
 import type { Rechner } from '@shared/propresenter/ablage';
-import type { RechnerZustand } from '@shared/propresenter/anzeige';
+import type { BandStand, RechnerZustand } from '@shared/propresenter/anzeige';
+import { uhrText } from '@shared/ct/zeit';
 
 const ISO = (ms: number) => new Date(ms).toISOString();
 
+/** „20 s“, „12 Min“, „3 Std“ – eine Dauer, gröber, je länger sie ist (Tage zählen als Stunden). */
+export function dauerText(ms: number): string {
+  const sek = Math.max(0, Math.round(ms / 1000));
+  if (sek < 60) return `${sek} s`;
+  const min = Math.floor(sek / 60);
+  if (min < 60) return `${min} Min`;
+  return `${Math.floor(min / 60)} Std`;
+}
+
 /** „vor 20 s“, „vor 12 Min“, „vor 3 Std“ – wie lange etwas her ist; über einen Tag „am 12.10. 18:42“. */
 export function vorText(zeit: number, jetzt: number, zeitzone: string): string {
-  const sek = Math.max(0, Math.round((jetzt - zeit) / 1000));
-  if (sek < 60) return `vor ${sek} s`;
-  const min = Math.floor(sek / 60);
-  if (min < 60) return `vor ${min} Min`;
-  const std = Math.floor(min / 60);
-  if (std < 24) return `vor ${std} Std`;
-  return `am ${wannText(ISO(zeit), zeitzone, new Date(jetzt))}`;
+  if (jetzt - zeit >= 24 * 60 * 60_000)
+    return `am ${wannText(ISO(zeit), zeitzone, new Date(jetzt))}`;
+  return `vor ${dauerText(jetzt - zeit)}`;
 }
 
 export const ZUSTAND_ETIKETT: Record<RechnerZustand, { ton: EtikettTon; text: string }> = {
@@ -111,3 +117,83 @@ export function abgleichZeile(
         fehler: true,
       };
 }
+
+// ── Band „In ProPresenter aktualisieren“ (Entwurf Teil 4) ──────────────────────────────────────────────────────────────────
+
+/** Was das Band sagt: Ton (Farbe), fett der Kern, danach der Rest der Zeile, darunter klein die Erklärung. */
+export interface BandText {
+  ton: 'blau' | 'gruen' | 'rot';
+  titel: string;
+  rest: string;
+  unter: string;
+}
+
+const namen = (rechner: readonly Rechner[]): string =>
+  [...new Set(rechner.map((r) => r.name))].join(', ');
+
+/** Die Worte zu einem Stand des Bandes – `null` bei „keins“ (dann steht kein Band da). */
+export function bandText(s: BandStand, zeitzone: string, jetzt: number): BandText | null {
+  switch (s.art) {
+    case 'keins':
+      return null;
+    case 'offen':
+      return {
+        ton: 'blau',
+        titel: 'Ablauf geändert',
+        rest: ` – ${aenderungenZahl(s.offen.length)} noch nicht in ProPresenter`,
+        unter: `${namen(s.rechner)} · Abgleich pausiert, weil ${pauseWarum(s.gruende)}`,
+      };
+    case 'unterwegs':
+      return {
+        ton: 'blau',
+        titel: 'Wird an ProPresenter geschickt …',
+        rest: '',
+        unter:
+          'Die Brücke holt den Auftrag in höchstens 10 s ab und meldet sich, wenn die Playlist nachgelesen ist.',
+      };
+    case 'erledigt':
+      return {
+        ton: 'gruen',
+        titel: 'In ProPresenter aktualisiert',
+        rest: ` um ${uhrText(ISO(s.zeit), zeitzone)}`,
+        unter: `${namen(s.rechner)} · Playlist nachgelesen`,
+      };
+    case 'fehlgeschlagen':
+      return {
+        ton: 'rot',
+        titel: 'Nicht ausgeführt',
+        rest: ` – ${s.rechner.name} um ${uhrText(ISO(s.zeit), zeitzone)}`,
+        unter: s.text,
+      };
+    case 'meldet-sich-nicht':
+      return {
+        ton: 'rot',
+        titel: 'Nicht ausgeführt',
+        rest: ` – ${s.rechner.name} meldet sich seit ${dauerText(jetzt - s.seit)} nicht`,
+        unter:
+          'ProPresenter-Rechner an? Der Auftrag bleibt liegen und wird ausgeführt, sobald die Brücke wieder da ist.',
+      };
+    case 'keine-bruecke':
+      return {
+        ton: 'rot',
+        titel: 'Nicht ausgeführt',
+        rest: ' – kein ProPresenter-Rechner ist gerade auf diesem Termin',
+        unter:
+          'Die Brücke nimmt den nächsten Termin mit Ablauf. Der Auftrag bleibt bis zu 6 Stunden liegen.',
+      };
+  }
+}
+
+/** Der Knopf des Bandes (Neben-Knopf – „Weiter“ der Live-Ansicht bleibt gefüllt, R1). */
+export const BAND_KNOPF = 'In ProPresenter aktualisieren …';
+export const BAND_ZURUECKNEHMEN = 'Auftrag zurücknehmen';
+
+/** Die Rückfrage vor dem Auftrag: Satz über der Liste der Änderungen (wie die Brücke sie gemeldet hat). */
+export function rueckfrageSatz(rechner: readonly Rechner[], hatListe: boolean): string {
+  const playlists = [...new Set(rechner.flatMap((r) => (r.termin ? [r.termin.playlist] : [])))];
+  const pl = playlists.length > 0 ? `Die Playlist „${playlists.join('“, „')}“` : 'Die Playlist';
+  return `${pl} auf ${namen(rechner)} wird an den Ablauf angeglichen${hatListe ? ':' : '.'}`;
+}
+
+export const RUECKFRAGE_WARNUNG =
+  'Das Bild flackert kurz. Läuft gerade etwas, schickt die Brücke danach dieselbe Folie noch einmal, damit die Pfeiltasten weiter gehen.';

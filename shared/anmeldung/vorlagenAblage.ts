@@ -21,6 +21,9 @@
  * - **Entfernen (A5b):** `vorlageEntfernen` löscht den Wert („schon weg“ = 404 ist kein Fehler, alles andere wirft); wer
  *   es darf, entscheidet `darfVorlageEntfernen`: die Person, die sie gespeichert hat (`von`), und wer in ChurchTools
  *   „Daten löschen“ an der Kategorie hat (Admins). Der Aufrufer liest danach NEU – ein Erfolgssignal ist kein Beleg.
+ *   **Nur eine Regel der Oberfläche:** ChurchTools prüft beim Löschen eines Werts KEIN Löschrecht – wer „Daten ändern“
+ *   an der Kategorie hat, kann per Schnittstelle jede Vorlage löschen (gemessen 11.12.2026: eine Person ohne Löschrecht
+ *   löschte die Vorlage eines Admins, 204). Überschreiben konnte sie sie ohnehin schon; für Vorlagen hingenommen.
  */
 import {
   rechteErgaenzenAn,
@@ -337,8 +340,8 @@ export const VORLAGE_ENTFERNEN_VERWEIGERT =
 /**
  * **Darf diese Person die Vorlage entfernen?** – wer sie gespeichert hat (`von === ich`; ist `ich` unbekannt, zählt das
  * nicht) ODER wer in ChurchTools „Daten löschen“ an der Kategorie der Vorlagen hat (`darfLoeschen`, aus
- * `loeschKategorienAus`; so sieht es bei Admins aus). Ersteller dürfen in ChurchTools eigene Werte auch ohne dieses Recht
- * löschen (gemessen 11.12.2026).
+ * `loeschKategorienAus`; so sieht es bei Admins aus). Das steuert nur, wem die Oberfläche „Entfernen“ anbietet –
+ * ChurchTools selbst prüft beim Löschen kein Löschrecht (s. Kopf der Datei).
  */
 export function darfVorlageEntfernen(
   v: Pick<GespeicherteVorlage, 'von'>,
@@ -375,7 +378,8 @@ export async function vorlageEntfernen(
 /**
  * **Kategorie anlegen und Rechte ergänzen** – nur mit „Berechtigungen verwalten“ (Admin). Wiederholbar: legt nur an, was
  * fehlt, entzieht nie etwas, liest jedes Ziel nach. Die Träger von „Anmeldungen sehen“ bekommen Kategorie sehen, Daten
- * sehen, anlegen und ändern – so sehen und speichern alle Veranstalter Vorlagen. Löschen bekommt niemand.
+ * sehen, anlegen und ändern – so sehen und speichern alle Veranstalter Vorlagen. Löschen bekommt niemand (ChurchTools
+ * prüft es beim Löschen zwar nicht, aber es wird auch nicht vergeben).
  */
 export async function vorlagenAblageSichern(
   ct: CtPort,

@@ -1,6 +1,6 @@
 /**
  * **Ein Lauf des Bau-Dienstes** (Bauplan Website W5-2, lokal): liest die Veröffentlicht-Kategorien aus ChurchTools, baut die
- * Website (`websiteBauen`, W5-1) und schreibt sie in `ZIEL_ORDNER/aktuell`. Hochladen, Takt und Container kommen erst in W5-3/W5-4.
+ * Website (`websiteBauen`, W5-1) und schreibt sie in `ZIEL_ORDNER/aktuell`. Hochladen (W5-3, `hochladen.ts`, verkabelt in `ablauf.ts`) ist ein eigener Schritt danach; Takt und Container kommen in W5-4.
  *
  * **Reihenfolge – und warum:**
  * 1. Zielordner prüfen (`fremdesPruefen`) und Reste eines abgebrochenen Laufs wegräumen – vor allem anderen, auch vor dem Vergleich
@@ -67,6 +67,8 @@ export interface LaufErgebnis {
   seiten: number;
   bilder: number;
   dauerMs: number;
+  /** Fingerabdruck des Stands in `aktuell/` – nur bei `gebaut` und `unveraendert` (W5-3 braucht ihn zum Hochladen). */
+  fingerabdruck?: string;
 }
 
 /** Der Stand des letzten Baus in `.baudienst.json`. */
@@ -244,7 +246,7 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
   const fertig = (
     ergebnis: Ergebnis,
     meldung: string,
-    extra: Partial<Pick<LaufErgebnis, 'hinweise' | 'seiten' | 'bilder'>> = {},
+    extra: Partial<Pick<LaufErgebnis, 'hinweise' | 'seiten' | 'bilder' | 'fingerabdruck'>> = {},
   ): LaufErgebnis => ({
     ergebnis,
     meldung,
@@ -252,6 +254,7 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
     seiten: extra.seiten ?? 0,
     bilder: extra.bilder ?? 0,
     dauerMs: jetzt() - start,
+    ...(extra.fingerabdruck ? { fingerabdruck: extra.fingerabdruck } : {}),
   });
 
   let neu: string | null = null;
@@ -293,7 +296,12 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
       livestream: undefined,
     });
     const hinweise = bau.warnungen.map((w) => w.text);
-    const zahlen = { hinweise, seiten: stand.seiten.length, bilder: bau.bilder.length };
+    const zahlen = {
+      hinweise,
+      seiten: stand.seiten.length,
+      bilder: bau.bilder.length,
+      fingerabdruck: bau.fingerabdruck,
+    };
 
     // 5. Unverändert?
     const letzter = await standLesen(ziel);

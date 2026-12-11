@@ -1,0 +1,493 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { hochladen, pruefDateien, type HochladenErgebnis } from './hochladen';
+import { opensshPort, type Starter } from './sftp';
+import { FakeWebspace, fakeWeb, type WebOptionen } from './sftp.testutil';
+import { dateienLesen, htaccess, htaccessLesen } from './webspace';
+
+const ADRESSE = 'https://neu.example.test';
+const FP1 = 'aaaaaaaa';
+const FP2 = 'bbbbbbbb';
+const FP3 = 'cccccccc';
+const FP4 = 'dddddddd';
+
+const aufraeumer: string[] = [];
+afterEach(async () => {
+  for (const o of aufraeumer.splice(0)) await rm(o, { recursive: true, force: true });
+});
+
+/** Ein lokaler Bau (`aktuell/`) – der Text hängt am Fingerabdruck, damit sich „andere Fassung“ auch im Inhalt zeigt. */
+async function bau(fp: string, extra: Record<string, string> = {}): Promise<string> {
+  const ordner = await mkdtemp(join(tmpdir(), 'hochladen-test-'));
+  aufraeumer.push(ordner);
+  const dateien: Record<string, string> = {
+    'index.html': `<h1>Start ${fp}</h1>`,
+    '404.html': `<h1>Nicht gefunden ${fp}</h1>`,
+    'jugendabend/index.html': `<h1>Jugend ${fp}</h1>`,
+    'assets/website-11111111.css': `body{--x:${fp}}`,
+    'assets/website-22222222.js': `void '${fp}';`,
+    'schriften/inter-var.woff2': 'wOF2daten',
+    'bilder/1-abc-1600.webp': 'RIFFxxxxWEBPdaten',
+    'robots.txt': 'User-agent: *\nAllow: /\n',
+    ...extra,
+  };
+  for (const [pfad, inhalt] of Object.entries(dateien)) {
+    await mkdir(dirname(join(ordner, pfad)), { recursive: true });
+    await writeFile(join(ordner, pfad), inhalt);
+  }
+  return ordner;
+}
+
+interface Lauf {
+  ws: FakeWebspace;
+  aktuell: string;
+  fp: string;
+  web?: WebOptionen;
+  fetchFehler?: boolean;
+}
+const los = async (l: Lauf): Promise<HochladenErgebnis> =>
+  hochladen({
+    sftp: l.ws,
+    aktuellOrdner: l.aktuell,
+    fingerabdruck: l.fp,
+    websiteAdresse: ADRESSE,
+    holen: l.fetchFehler ? () => Promise.reject(new Error('Netz')) : fakeWeb(l.ws, ADRESSE, l.web),
+    zufall: () => 'zufall',
+  });
+
+describe('hochladen – der Normalfall', () => {
+  it('erster Lauf auf leerem Webspace: v1, .htaccess mit Kommentar, Prüfabrufe, Website liefert die neue Startseite', async () => {
+    const ws = new FakeWebspace();
+    const abrufe: string[] = [];
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1, web: { protokoll: abrufe } });
+    expect(r).toMatchObject({ ergebnis: 'hochgeladen', version: 1 });
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+    expect(htaccessLesen(ws.text('.htaccess') ?? '')).toEqual({ version: 1, fingerabdruck: FP1 });
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+    expect(ws.text('v1/jugendabend/index.html')).toBe(`<h1>Jugend ${FP1}</h1>`);
+    // Die Dateiliste liegt mit im Ordner, stimmt mit dem Inhalt überein und führt sich nicht selbst auf.
+    const liste = dateienLesen(ws.text('v1/.dateien') ?? '');
+    expect(liste?.fingerabdruck).toBe(FP1);
+    const echt = ws
+      .unter('v1')
+      .filter((p) => ws.dateien.get(p) !== null && !p.endsWith('/.dateien'));
+    expect(liste?.dateien.map((d) => `v1/${d.pfad}`).sort()).toEqual(echt);
+    for (const d of liste?.dateien ?? [])
+      expect(ws.dateien.get(`v1/${d.pfad}`)?.length).toBe(d.groesse);
+    // Geprüft wurde direkt in v1/ (vor dem Umschalten) – Startseite, Stylesheet, Skript, Schrift, Bild.
+    expect(abrufe.slice(0, 5)).toEqual([
+      '/v1/index.html',
+      '/v1/assets/website-11111111.css',
+      '/v1/assets/website-22222222.js',
+      '/v1/schriften/inter-var.woff2',
+      '/v1/bilder/1-abc-1600.webp',
+    ]);
+    // Danach die Nachprüfung über die Wurzel.
+    expect(abrufe.slice(5)).toEqual(['/', '/gibt-es-nicht-zufall']);
+  });
+
+  it('zweiter Lauf mit gleichem Fingerabdruck: nichts hochgeladen, kein schreibender Befehl', async () => {
+    const ws = new FakeWebspace();
+    const aktuell = await bau(FP1);
+    await los({ ws, aktuell, fp: FP1 });
+    const vorher = ws.schreibend.length;
+    const r = await los({ ws, aktuell, fp: FP1 });
+    expect(r).toMatchObject({ ergebnis: 'online-unveraendert', version: 1 });
+    expect(ws.schreibend.length).toBe(vorher);
+  });
+
+  it('gleicher Fingerabdruck, aber der Ordner der Version fehlt: wird neu hochgeladen', async () => {
+    const ws = new FakeWebspace().datei('.htaccess', htaccess(1, FP1));
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    expect(r).toMatchObject({ ergebnis: 'hochgeladen', version: 1 });
+  });
+
+  it('neue Fassung: v2, v1 bleibt; dritte: v3, v1 weg (genau seine Dateien), v2 bleibt', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    const v1 = ws.unter('v1');
+    expect(v1.length).toBeGreaterThan(8);
+
+    const r2 = await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    expect(r2).toMatchObject({ ergebnis: 'hochgeladen', version: 2, hinweise: [] });
+    expect(ws.namen()).toEqual(['.htaccess', 'v1', 'v2']);
+    expect(ws.unter('v1')).toEqual(v1);
+
+    const r3 = await los({ ws, aktuell: await bau(FP3), fp: FP3 });
+    expect(r3).toMatchObject({ ergebnis: 'hochgeladen', version: 3, hinweise: [] });
+    expect(ws.namen()).toEqual(['.htaccess', 'v2', 'v3']);
+    expect(ws.unter('v1')).toEqual([]);
+    expect(ws.text('.htaccess')).toBe(htaccess(3, FP3));
+    // Gelöscht wurde nur v1, und zwar Datei für Datei nach seiner Liste – nie ein Befehl außerhalb von v1/.
+    const loeschend = ws.schreibend.filter((b) => /^-?rm(dir)? /.test(b));
+    expect(loeschend.length).toBeGreaterThan(0);
+    for (const b of loeschend) expect(b).toMatch(/^-rm(dir)? v1(\/|$)/);
+  });
+
+  it('die Versionsnummer kommt aus der Ordnerliste, nicht nur aus der .htaccess', async () => {
+    const ws = new FakeWebspace().datei('.htaccess', htaccess(1, FP1)).ordner('v1').ordner('v7');
+    const r = await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    expect(r.version).toBe(8);
+  });
+
+  it('Aufräumen: bleibt die direkt vorherige UND die online gewesene Version (auch nach einem Zurückschalten)', async () => {
+    const ws = new FakeWebspace();
+    for (const [fp, n] of [
+      [FP1, 1],
+      [FP2, 2],
+      [FP3, 3],
+    ] as const) {
+      await los({ ws, aktuell: await bau(fp), fp });
+      expect(n).toBeGreaterThan(0);
+    }
+    // v2 und v3 liegen da; online sei (nach Zurückschalten) v2.
+    ws.dateien.set('.htaccess', Buffer.from(htaccess(2, FP2)));
+    const r = await los({ ws, aktuell: await bau(FP4), fp: FP4 });
+    expect(r.version).toBe(4);
+    expect(ws.namen()).toEqual(['.htaccess', 'v2', 'v3', 'v4']);
+  });
+
+  it('ein Fehler beim Aufräumen macht den Lauf nicht kaputt: hochgeladen, mit Hinweis', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    ws.fehler = (b) => b.includes('v1/'); // Löschen von v1 scheitert (tolerante Befehle laufen weiter, bleiben aber stehen)
+    const r = await los({ ws, aktuell: await bau(FP3), fp: FP3 });
+    expect(r.ergebnis).toBe('hochgeladen');
+    expect(r.version).toBe(3);
+    expect(r.hinweise.join(' ')).toMatch(/v1.*liegen/);
+    expect(ws.text('.htaccess')).toBe(htaccess(3, FP3));
+  });
+
+  it('fehlt die .dateien einer alten Version: sie bleibt liegen (Hinweis), es wird nichts blind gelöscht', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    ws.dateien.delete('v1/.dateien');
+    const vorher = ws.unter('v1');
+    const r = await los({ ws, aktuell: await bau(FP3), fp: FP3 });
+    expect(r.ergebnis).toBe('hochgeladen');
+    expect(r.hinweise.join(' ')).toMatch(/v1.*bleibt liegen/);
+    expect(ws.unter('v1')).toEqual(vorher);
+  });
+});
+
+describe('hochladen – Fremdes und Unsicheres', () => {
+  it.each([
+    ['wp-config.php', (ws: FakeWebspace) => ws.datei('wp-config.php', '<?php')],
+    ['wp-content', (ws: FakeWebspace) => ws.ordner('wp-content')],
+    [
+      'eine einzige fremde Datei neben Eigenem',
+      (ws: FakeWebspace) =>
+        ws.datei('.htaccess', htaccess(1, FP1)).ordner('v1').datei('index.php', 'x'),
+    ],
+    ['eine Datei namens v1', (ws: FakeWebspace) => ws.datei('v1', 'x')],
+    ['v01 (keine gültige Version)', (ws: FakeWebspace) => ws.ordner('v01')],
+  ])('%s → Abbruch ohne einen einzigen schreibenden Befehl', async (_n, vorbereiten) => {
+    const ws = new FakeWebspace();
+    vorbereiten(ws);
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/Webspace enthält fremde Dateien – nichts geschrieben/);
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('die Meldung nennt die fremden Namen', async () => {
+    const ws = new FakeWebspace().datei('wp-config.php', '<?php').ordner('wp-content');
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    expect(r.meldung).toContain('wp-config.php');
+    expect(r.meldung).toContain('wp-content');
+  });
+
+  it('eine fremde .htaccess ohne unsere Kommentarzeile → Abbruch, nichts geschrieben', async () => {
+    const ws = new FakeWebspace().datei('.htaccess', 'RewriteEngine On\n# WordPress\n');
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/nicht vom Bau-Dienst/);
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it.each([
+    ['Leerzeichen', 'seite mit leerzeichen/index.html'],
+    ['Semikolon', 'a;b.html'],
+    ['Sternchen', 'a*.html'],
+    ['Anführungszeichen', 'a"b.html'],
+  ])('unsicherer Pfad (%s) → Abbruch, bevor irgendein SFTP-Aufruf läuft', async (_n, pfad) => {
+    const ws = new FakeWebspace();
+    const aktuell = await bau(FP1);
+    await mkdir(dirname(join(aktuell, pfad)), { recursive: true });
+    await writeFile(join(aktuell, pfad), 'x');
+    const r = await los({ ws, aktuell, fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/Unzulässiger Pfad/);
+    expect(ws.aufrufe).toBe(0);
+  });
+
+  it('eine reservierte Datei im Bau (.dateien) → Abbruch ohne SFTP-Aufruf', async () => {
+    const ws = new FakeWebspace();
+    const r = await los({ ws, aktuell: await bau(FP1, { 'a/.dateien': 'x' }), fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.aufrufe).toBe(0);
+  });
+
+  it('ohne index.html im Bau → Abbruch ohne SFTP-Aufruf', async () => {
+    const ws = new FakeWebspace();
+    const ordner = await mkdtemp(join(tmpdir(), 'hochladen-test-'));
+    aufraeumer.push(ordner);
+    await writeFile(join(ordner, 'x.html'), 'x');
+    const r = await los({ ws, aktuell: ordner, fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.aufrufe).toBe(0);
+  });
+});
+
+describe('hochladen – Prüfen vor dem Umschalten', () => {
+  const abweichung = (teil: string, antwort: () => Response) => ({
+    ueberschreiben: (pfad: string) =>
+      pfad.startsWith('/v') && pfad.includes(teil) ? antwort() : undefined,
+  });
+
+  it('andere Bytes bei einer Prüfdatei → v<neu> gelöscht, .htaccess unverändert, kein Umschalten', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    const vorher = ws.text('.htaccess');
+    const htaccessBefehle = () => ws.schreibend.filter((b) => b.includes('.htaccess')).length;
+    const davor = htaccessBefehle();
+    const r = await los({
+      ws,
+      aktuell: await bau(FP2),
+      fp: FP2,
+      web: abweichung('website-11111111.css', () => new Response('ganz anders', { status: 200 })),
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/Inhalt weicht ab/);
+    expect(ws.text('.htaccess')).toBe(vorher);
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+    expect(htaccessBefehle()).toBe(davor); // kein einziger Schreibbefehl an die .htaccess
+  });
+
+  it('HTTP 404 bei einer Prüfdatei → ebenso', async () => {
+    const ws = new FakeWebspace();
+    const r = await los({
+      ws,
+      aktuell: await bau(FP1),
+      fp: FP1,
+      web: abweichung('schriften/', () => new Response('weg', { status: 404 })),
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/HTTP 404/);
+    expect(ws.namen()).toEqual([]);
+  });
+
+  it('Status 200, aber falsche Bytes (z. B. eine Fehlerseite des Hosters) zählt nicht', async () => {
+    const ws = new FakeWebspace();
+    const r = await los({
+      ws,
+      aktuell: await bau(FP1),
+      fp: FP1,
+      web: abweichung(
+        '/v1/index.html',
+        () => new Response('<html>403 Hoster</html>', { status: 200 }),
+      ),
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.text('.htaccess')).toBeNull();
+    expect(ws.namen()).toEqual([]);
+  });
+
+  it('Webseite nicht erreichbar → Abbruch, v<neu> gelöscht', async () => {
+    const ws = new FakeWebspace();
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1, fetchFehler: true });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/nicht erreichbar/);
+    expect(ws.namen()).toEqual([]);
+  });
+
+  it('auf leerem Webspace ohne .htaccess geht der Prüfabruf direkt in /v1/ (und die Wurzel liefert vorher 403)', async () => {
+    const ws = new FakeWebspace();
+    const web = fakeWeb(ws, ADRESSE);
+    expect((await web(`${ADRESSE}/`)).status).toBe(403);
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    expect(r.ergebnis).toBe('hochgeladen');
+  });
+
+  it('pruefDateien: Startseite, Stylesheet, Skript, Schrift, Bild – je falls vorhanden', () => {
+    const d = (...p: string[]) => p.map((pfad) => ({ pfad, groesse: 1 }));
+    expect(
+      pruefDateien(
+        d('index.html', 'assets/a.css', 'assets/b.js', 'schriften/x.woff2', 'bilder/y.webp'),
+      ),
+    ).toEqual(['index.html', 'assets/a.css', 'assets/b.js', 'schriften/x.woff2', 'bilder/y.webp']);
+    expect(pruefDateien(d('index.html', 'assets/a.css'))).toEqual(['index.html', 'assets/a.css']);
+  });
+});
+
+describe('hochladen – unbekanntes Listenformat (Fremd-Schutz darf nie blind sein)', () => {
+  it('der echte Anschluss (Prozessstart als Attrappe) mit fremdem Format: Abbruch nach genau EINEM Aufruf, nichts geschrieben', async () => {
+    const stdins: string[] = [];
+    const starter: Starter = (_p, _a, o) => {
+      stdins.push(o.stdin);
+      return Promise.resolve({
+        code: 0,
+        stdout:
+          'drwx 4 u g 4096 2026-12-11 14:39 .\n-rw 1 u g 136 2026-12-11 14:39 wp-config.php\n',
+        stderr: '',
+        zeitUeberschreitung: false,
+      });
+    };
+    const sftp = opensshPort(
+      { host: 'h.example', port: 22, user: 'u', passwort: 'p', knownHosts: '/k' },
+      { starter },
+    );
+    const r = await hochladen({
+      sftp,
+      aktuellOrdner: await bau(FP1),
+      fingerabdruck: FP1,
+      websiteAdresse: ADRESSE,
+      holen: () => Promise.reject(new Error('kein Netz im Test')),
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/unbekanntes Format/);
+    expect(stdins).toEqual(['ls -la .\n']);
+  });
+});
+
+describe('hochladen – SFTP-Fehler', () => {
+  it('ein Befehl scheitert beim Hochladen → Abbruch, v<neu> weg, alte Version bleibt online', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    ws.fehler = (b) => b.startsWith('put jugendabend/');
+    const r = await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+  });
+
+  it('mkdir der neuen Version scheitert (der Ordner ist doch schon da, die Liste war unvollständig) → der vorhandene Ordner wird NICHT gelöscht', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    const vorher = ws.unter('v1');
+    const echt = ws.liste.bind(ws);
+    ws.liste = async (o) => (await echt(o)).filter((x) => x.name !== 'v1'); // v1 „unsichtbar“
+    const r = await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.unter('v1')).toEqual(vorher);
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+  });
+
+  it('SFTP scheitert schon beim Lesen der Wurzel → Abbruch ohne schreibenden Befehl', async () => {
+    const ws = new FakeWebspace();
+    ws.liste = () =>
+      Promise.reject(new Error('SFTP (Liste .) fehlgeschlagen – Zeitüberschreitung'));
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/Zeitüberschreitung/);
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('Umschalten scheitert wirklich (nichts geändert) → Abbruch, v<neu> gelöscht, alte Version bleibt', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    ws.fehler = (b) => b.startsWith('rename ');
+    const r = await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+  });
+
+  it('Umschalten meldet Fehler, hat aber gewirkt (Zeitüberschreitung danach) → es wird nachgesehen, v<neu> bleibt, Lauf gilt als geglückt', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    ws.fehler = (b) => b.startsWith('rename ');
+    ws.trotzdemAusfuehren = true;
+    const r = await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    expect(r.ergebnis).toBe('hochgeladen');
+    expect(r.hinweise.join(' ')).toMatch(/hat aber gewirkt/);
+    expect(ws.text('.htaccess')).toBe(htaccess(2, FP2));
+    expect(ws.unter('v2').length).toBeGreaterThan(5);
+  });
+
+  it('Umschalten scheitert und der Stand ist nicht lesbar → v<neu> wird NICHT gelöscht', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    ws.fehler = (b) => b.startsWith('rename ');
+    ws.holenFehler = (d) => d === '.htaccess' && ws.unter('v2').length > 0; // erst nach dem Hochladen
+    const r = await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/unklar/);
+    expect(ws.unter('v2').length).toBeGreaterThan(5);
+  });
+});
+
+describe('hochladen – Nachprüfen nach dem Umschalten', () => {
+  const nachUmschalten = (ws: FakeWebspace, pfad: string, antwort: () => Response) => ({
+    ueberschreiben: (p: string) =>
+      ws.text('.htaccess')?.includes('v2 ') && p === pfad ? antwort() : undefined,
+  });
+
+  it('die Wurzel liefert nicht die neue Startseite → alte .htaccess zurück, v<neu> gelöscht', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    const r = await los({
+      ws,
+      aktuell: await bau(FP2),
+      fp: FP2,
+      web: nachUmschalten(ws, '/', () => new Response('500', { status: 500 })),
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/Startseite: HTTP 500/);
+    expect(r.meldung).toMatch(/zurückgeschrieben/);
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+  });
+
+  it('eine unbekannte Adresse liefert nicht 404 → alte .htaccess zurück', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    const r = await los({
+      ws,
+      aktuell: await bau(FP2),
+      fp: FP2,
+      web: nachUmschalten(ws, '/gibt-es-nicht-zufall', () => new Response('ok', { status: 200 })),
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/statt 404/);
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+  });
+
+  it('erster Lauf (es gab keine .htaccess) und die Nachprüfung scheitert → .htaccess wird wieder gelöscht', async () => {
+    const ws = new FakeWebspace();
+    const r = await los({
+      ws,
+      aktuell: await bau(FP1),
+      fp: FP1,
+      web: { ueberschreiben: (p) => (p === '/' ? new Response('x', { status: 500 }) : undefined) },
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.text('.htaccess')).toBeNull();
+  });
+
+  it('das Zurückschreiben scheitert → klare Warnung, v<neu> bleibt (sicher ist sicher)', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    let umgeschaltet = false;
+    ws.fehler = (b) => {
+      if (b.startsWith('rename ')) {
+        const erster = !umgeschaltet;
+        umgeschaltet = true;
+        return !erster;
+      }
+      return false;
+    };
+    const r = await los({
+      ws,
+      aktuell: await bau(FP2),
+      fp: FP2,
+      web: nachUmschalten(ws, '/', () => new Response('500', { status: 500 })),
+    });
+    expect(r.meldung).toMatch(/ACHTUNG/);
+    expect(ws.unter('v2').length).toBeGreaterThan(5);
+  });
+});

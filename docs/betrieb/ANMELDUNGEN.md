@@ -568,7 +568,27 @@ Recht „sehen“). Sie ist für **alle Gemeindeglieder mit Login** gedacht – 
 **Stand L1 (nur lesen):** Oben „Für wen?“ – die Personen, die man anmelden darf (das sagt ChurchTools: man selbst, Ehepartner,
 Kinder unter 16, Personen mit derselben Mail-Adresse). Darunter alle **offenen Veranstaltungen** der Erweiterung „Anmeldungen“ mit
 Datum und Ort und – je Person – dem Etikett „angemeldet“ oder „angefragt“. Ist nichts offen, steht dort: „Gerade ist nichts offen –
-über einen Anmelde-Link geht es wie bisher.“ Anmelden, „passt zu mir“ und Sortieren kommen mit L2 und L3.
+über einen Anmelde-Link geht es wie bisher.“ „Passt zu mir“ und Sortieren kommen mit L3.
+
+**Stand L2 (Anmelden im Fenster):** Jede Zeile hat **Anmelden** (nicht, wenn alle Personen schon `angemeldet` oder `angefragt` sind).
+Vergangene Veranstaltungen (Ende bzw. Beginn vor heute, E111) werden nicht gezeigt; ohne Termin bleibt sie stehen. Das Fenster hat
+zwei Schritte: **Wer kommt mit?** (die Personen aus ChurchTools zum Anhaken, Bereits-Angemeldete grau mit Etikett, Kontakt aus dem
+Profil nur als Anzeige, „einzeln“ erlaubt nur eine Person) und **die Fragen** – `AnmeldeFormular` im Login-Modus (Preise,
+Bedingungen, Warteliste, Datenschutz wie beim Link; keine Namensfelder; statt „Weiteres Kind“ der Hinweis „Jemand fehlt?“ mit dem
+Link zum öffentlichen Formular, sofern die Adresse lesbar ist). Danach die Ergebnis-Seite.
+
+**Ein Sendeweg (E112):** `shared/anmeldung/sendeSchleife.ts` (`abschickenMit`) schickt für das öffentliche Formular und für
+„Anmelden“. Der **Zugang** schaltet um: `anonym` (Schlüssel ohne Angaben, Name und Mail aus dem Formular) oder `login` (Schlüssel mit
+`{personId: ich}`, jede Anfrage trägt die `personId` der gewählten Person; je Person eine Anfrage, wie gemessen in L2-0). Im Login
+lässt `anmeldungAufbauen` aus: Vor- und Nachname (ChurchTools kennt die Person; ein Überschreiben wäre falsch), das Datenschutz-Feld
+des öffentlichen Formulars (stattdessen `privacyForSelf` nur in der Form der angemeldeten Person, oben beide Einwilligungen) und die
+Kontakt-Mail für alle (jede Person nimmt ihre eigene aus `signUpPersons[].formData`, sonst die des Profils). Der Spam-Schutz
+(Mindestzeit, Honigtopf) und das Einsetzen des Kontaktnamens als Person 1 gelten im Login nicht.
+
+**Noch nur an der Test-Instanz zu klären:** ob ChurchTools `signOutUrlTemplate` und das Link-Feld im Login annimmt; ob der Schlüssel
+mit `personId` auch für `mailToLeaders` gilt; ob das Anmelden Profilfelder (Geburtstag, Adresse) überschreibt; die genaue Form von
+`formData`; ob ein normales Mitglied die Adresse des Formulars (Modul „Anmeldungen“) überhaupt lesen darf – sonst gibt es keinen Link
+im Hinweis und die Abmelde-Links führen auf die Seite von ChurchTools.
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status
@@ -581,6 +601,8 @@ Mitglied, Freund und Interessent (L6).
   dieselben wie beim Dienstplaner.
 - Ansehen ohne ChurchTools: `npm run dev -w anmeldungen`, dann
   `http://localhost:5176/ccm/anmeldungen/?demo` (`?demo=leer`, `?demo=fehler` für die Sonderfälle).
+  Die Seite „Anmelden“: `npm run dev -w anmelden`, dann `http://localhost:5195/ccm/anmelden/?demo` – mit erfundenen Fragen und
+  Preisen, abgeschickt wird ohne Netz.
 - Release: Tag `anmeldung-vX.Y.Z` (Workflow `anmeldungen-release.yml`, **nie „latest"** – sonst sähen
   die Musik-Apps einen falschen Update-Hinweis).
 - Formular: `npm run dev -w formular` (Port 5177; die Test-Instanz erlaubt `http://localhost:5177`). Am Release

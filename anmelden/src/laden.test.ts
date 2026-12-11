@@ -33,6 +33,8 @@ function ct(antworten: Antworten): string[] {
   return gefragt;
 }
 
+/** Vor allen Terminen der Testdaten – sonst fiele Vergangenes weg (E111). */
+const HEUTE = '2026-12-01';
 const OFFEN = '/groups?is_open_for_members=true';
 const liste = (ids: number[]) => json(200, { data: ids.map((id) => ({ id })), meta: {} });
 const gruppe = (name: string, note: string | null, personen: unknown[] = []) =>
@@ -65,7 +67,7 @@ afterEach(() => {
 describe('ladeOffene – die offenen Veranstaltungen der Erweiterung', () => {
   it('nur Gruppen, die die Erweiterung verwaltet, nach Beginn sortiert, mit dem Stand der Personen', async () => {
     const gefragt = ct(standard());
-    const v = await ladeOffene();
+    const v = await ladeOffene(HEUTE);
     expect(v.map((x) => x.name)).toEqual(['Kindertag', 'Frauentreff']);
     expect(v[0].personen.map((p) => [p.vorname, p.stand])).toEqual([
       ['Anna', 'NOT_CLICKED'],
@@ -98,12 +100,12 @@ describe('ladeOffene – die offenen Veranstaltungen der Erweiterung', () => {
         ),
       );
     });
-    expect((await ladeOffene()).map((x) => x.id)).toEqual([601, 602]);
+    expect((await ladeOffene(HEUTE)).map((x) => x.id)).toEqual([601, 602]);
   });
 
   it('nichts offen → leere Liste (das ist der leere Zustand, kein Fehler)', async () => {
     ct({ [OFFEN]: () => liste([]) });
-    expect(await ladeOffene()).toEqual([]);
+    expect(await ladeOffene(HEUTE)).toEqual([]);
   });
 
   it('403 und 404 bei einer Gruppe: sie fehlt, die übrigen stehen da', async () => {
@@ -112,39 +114,102 @@ describe('ladeOffene – die offenen Veranstaltungen der Erweiterung', () => {
       '/publicgroups/601': () => json(403, { message: 'Forbidden' }),
       '/publicgroups/650': () => json(404, { message: 'Not found' }),
     });
-    expect((await ladeOffene()).map((x) => x.name)).toEqual(['Kindertag']);
+    expect((await ladeOffene(HEUTE)).map((x) => x.name)).toEqual(['Kindertag']);
   });
 
   it('ein 5xx bei EINER Gruppe wirft – nie „Gerade ist nichts offen“ (vorübergehend ist nicht leer)', async () => {
     ct({ ...standard(), '/publicgroups/601': () => json(503, { message: 'down' }) });
-    await expect(ladeOffene()).rejects.toMatchObject({ status: 503 });
+    await expect(ladeOffene(HEUTE)).rejects.toMatchObject({ status: 503 });
   });
 
   it('ChurchTools bremst (429) → wirft die Bremse, nicht „leer“', async () => {
     ct({ ...standard(), '/publicgroups/602': () => json(429, {}) });
-    await expect(ladeOffene()).rejects.toBeInstanceOf(ChurchToolsBremst);
+    await expect(ladeOffene(HEUTE)).rejects.toBeInstanceOf(ChurchToolsBremst);
   });
 
   it('ein Fehler beim Lesen der Liste selbst wirft ebenfalls', async () => {
     ct({ [OFFEN]: () => json(502, { message: 'bad gateway' }) });
-    await expect(ladeOffene()).rejects.toBeInstanceOf(ApiError);
+    await expect(ladeOffene(HEUTE)).rejects.toBeInstanceOf(ApiError);
   });
 
   it('Netz weg → wirft (kein Ergebnis aus „keine Antwort“)', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(ladeOffene()).rejects.toBeInstanceOf(TypeError);
+    await expect(ladeOffene(HEUTE)).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('ladeOffene – E111: Vergangenes bleibt weg', () => {
+  it('eine Veranstaltung, die vor heute zu Ende war, steht nicht in der Liste – eine ohne Termin schon', async () => {
+    ct({
+      [OFFEN]: () => liste([601, 602, 603]),
+      '/publicgroups/601': () =>
+        gruppe(
+          'Alt',
+          beschreibungMit({ beginn: '2026-10-21T19:00', ende: '2026-10-21T21:00' }),
+          PERSONEN,
+        ),
+      '/publicgroups/602': () =>
+        gruppe('Heute', beschreibungMit({ beginn: '2026-12-01T10:00' }), PERSONEN),
+      '/publicgroups/603': () => gruppe('Ohne Termin', beschreibungMit(null), PERSONEN),
+    });
+    expect((await ladeOffene('2026-12-01')).map((x) => x.name)).toEqual(['Heute', 'Ohne Termin']);
   });
 });
 
 describe('ladeStart', () => {
-  it('Vorname und Liste', async () => {
+  const whoami = () =>
+    json(200, {
+      data: { id: 201, firstName: ' Anna ', lastName: 'Muster', email: ' anna@beispiel.test ' },
+    });
+
+  it('Profil und Liste; ohne lesbare Formular-Adresse bleibt sie null (die Seite lädt trotzdem)', async () => {
+    ct({ ...standard(), '/whoami': whoami });
+    const s = await ladeStart();
+    expect(s.ich).toEqual({ id: 201, vor: 'Anna', nach: 'Muster', mail: 'anna@beispiel.test' });
+    expect(s.veranstaltungen.length).toBeGreaterThan(0);
+    // `ct()` kennt `/custommodules` nicht (404): für diese Person nicht lesbar → keine Adresse, kein Fehler.
+    expect(s.formularAdresse).toBeNull();
+  });
+
+  it('die Adresse des Formulars kommt aus der Einstellung der Gemeinde in „Anmeldungen“', async () => {
     ct({
       ...standard(),
-      '/whoami': () => json(200, { data: { id: 201, firstName: ' Anna ', lastName: 'Muster' } }),
+      '/whoami': whoami,
+      '/custommodules': () => json(200, { data: [{ id: 5, shorty: 'anmeldungen' }] }),
+      '/custommodules/5/customdatacategories': () =>
+        json(200, { data: [{ id: 9, shorty: 'anmeldungen-einstellungen' }] }),
+      '/custommodules/5/customdatacategories/9/customdatavalues': () =>
+        json(200, {
+          data: [
+            {
+              id: 1,
+              dataCategoryId: 9,
+              value: JSON.stringify({
+                art: 'anmeldungen-einstellungen',
+                fassung: 1,
+                formularAdresse: 'https://anmeldung.example/',
+              }),
+            },
+          ],
+        }),
+    });
+    expect((await ladeStart()).formularAdresse).toBe('https://anmeldung.example/');
+  });
+
+  it('ein Aussetzer beim Lesen der Adresse macht die Seite nicht kaputt', async () => {
+    ct({
+      ...standard(),
+      '/whoami': whoami,
+      '/custommodules': () => json(503, { message: 'down' }),
     });
     const s = await ladeStart();
-    expect(s.vorname).toBe('Anna');
-    expect(s.veranstaltungen).toHaveLength(2);
+    expect(s.formularAdresse).toBeNull();
+    expect(s.veranstaltungen.length).toBeGreaterThan(0);
+  });
+
+  it('ohne Mail im Profil: leer (das Formular fragt dann selbst danach)', async () => {
+    ct({ ...standard(), '/whoami': () => json(200, { data: { id: 201, firstName: 'Anna' } }) });
+    expect((await ladeStart()).ich).toMatchObject({ vor: 'Anna', nach: '', mail: '' });
   });
 
   it('abgemeldet (whoami: id −1) → 401, damit die Seite „nicht angemeldet“ sagt', async () => {

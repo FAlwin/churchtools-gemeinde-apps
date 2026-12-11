@@ -8,7 +8,7 @@ import { betragAus, personenNamen, wartelistenZeile } from '@shared/anmeldung/se
 import { platzPlan, type PlatzStand } from '@shared/anmeldung/oeffentlich';
 import { mehrAlsVorgesehen, optionRest } from '@shared/anmeldung/kontingent';
 import { euroText, kannEtwasKosten, preisKurz } from '@shared/anmeldung/preis';
-import { leereAntworten } from './daten';
+import { leereAntworten, loginAntworten, loginVersteckt, type LoginModus } from './daten';
 import { HONIGTOPF_NAME } from '@shared/anmeldung/spamschutz';
 import s from './AnmeldeFormular.module.scss';
 import { FeldEingabe } from './FeldEingabe';
@@ -86,6 +86,7 @@ export function AnmeldeFormular({
   probe = false,
   start,
   baukasten,
+  login,
   onAbsenden,
   plaetzeNachfragen,
 }: {
@@ -101,6 +102,13 @@ export function AnmeldeFormular({
   start?: Antworten;
   /** Im Baukasten: Felder auswählen, ziehen, bearbeiten (siehe `BaukastenHaken`). */
   baukasten?: BaukastenHaken;
+  /**
+   * **Im Login** (Paket L, L2, Seite „Anmelden“): Die Personen stehen fest (Namen aus ChurchTools), der Kontakt kommt aus
+   * dem Profil. Es gibt keine Namensfelder, kein „Person hinzufügen“ und kein „Entfernen“; statt „Weiteres Kind“ steht
+   * ein Hinweis auf den Anmelde-Link. Alles andere – Fragen, Preis, Warteliste, Datenschutz – ist dasselbe Formular.
+   * Ohne die Angabe ändert sich nichts.
+   */
+  login?: LoginModus;
 }) {
   const e = ansicht.einstellungen;
   const g = e.gestaltung;
@@ -111,11 +119,19 @@ export function AnmeldeFormular({
     setAntworten,
     zeigen,
     bedingt,
-  } = useBedingungen(e.formular, () => start ?? leereAntworten(), !baukasten);
+  } = useBedingungen(
+    e.formular,
+    () => start ?? (login ? loginAntworten(e, login) : leereAntworten()),
+    !baukasten,
+  );
   // E79/A2-3b: Wer ausfüllt und teilnimmt (`einzeln`, `familie`), gibt den Namen nur einmal an – Person 1 heißt wie der
   // Kontakt (`einzelnName.ts`). Alles
   // Weitere (Prüfung, Zusammenfassung, Absenden) rechnet mit diesen Antworten.
-  const antworten = useMemo(() => kontaktnameEinsetzen(e, eingaben), [e, eingaben]);
+  // Im Login heißt jede Person wie in ChurchTools: Der Kontakt gibt Person 1 keinen Namen (sonst hieße Ben „Anna“).
+  const antworten = useMemo(
+    () => (login ? eingaben : kontaktnameEinsetzen(e, eingaben)),
+    [e, eingaben, login],
+  );
   // F2b: das Formular in Schritten (Entwurf f2-schritte-v1) – im Baukasten nicht, dort steht alles auf einer Bühne.
   const schritt = useSchritte({ e, antworten, aktiv: !baukasten });
   const formular = useRef<HTMLFormElement>(null);
@@ -147,6 +163,7 @@ export function AnmeldeFormular({
   // Im Baukasten steht der Preis immer da (mit Platzhalter): Er ist ein Baustein, den man an seine Stelle ziehen kann.
   const gezeigt = (f: Feld) =>
     sichtbar(f) &&
+    !loginVersteckt(login, f, 'anmeldung') &&
     (f.typ === 'price' ? preisBereich || !!baukasten : zeigen(f)) &&
     schritt.zeigtKontakt(f);
   const personFelder = e.formular.person.filter(sichtbar);
@@ -218,6 +235,7 @@ export function AnmeldeFormular({
     echt,
     baukasten: !!baukasten,
     onAbsenden,
+    spamschutz: !login,
   });
 
   const zeilen = betrag.posten.filter((p) => p.betragCent !== null);
@@ -253,7 +271,7 @@ export function AnmeldeFormular({
   const untenSchluss = untenHier.slice(preisZuletzt + 1);
   // F2b: Auf späteren Seiten steht der Name nicht mehr dabei – dort heißt die Person wie eingetragen (Entwurf).
   const namen = personenNamen(e, antworten);
-  const mitNamen = schritt.mit && !schritt.personenAnlegen;
+  const mitNamen = login ? true : schritt.mit && !schritt.personenAnlegen;
   const zurueckKnopf = schritt.mit && !schritt.erste && (
     <button type="button" className={s.zurueck} onClick={zurueck}>
       Zurück
@@ -374,10 +392,12 @@ export function AnmeldeFormular({
   // Füllt Person 1 selbst aus (`einzeln`, `familie`), stehen ihre Fragen oben bei „Deine Angaben“ – ohne „Person 1“.
   // Bei „Weitere Personen“ folgen Person 2 … N im Kasten, je nur mit den Fragen, die auch für sie gelten (`gefragt`).
   // Bei „Kinder anmelden“ bleibt alles, wie es war.
-  const fuellt = ersteFuelltAus(e.wer);
+  // Im Login gibt es kein „Deine Angaben“ mit Person 1 darin: Wer sich anmeldet, muss nicht selbst dabei sein.
+  const fuellt = !login && ersteFuelltAus(e.wer);
   // Im Baukasten gilt dieselbe Regel wie im Formular: Person 1 heißt wie der Kontakt (Name oben nicht gezeichnet), das
   // Namensfeld gehört zu Person 2 … N – im Baukasten steht es in der Vorschau des Kastens „Weitere Personen“.
-  const nameVersteckt = (f: Feld, i: number) => personNameVersteckt(e, f, i);
+  const nameVersteckt = (f: Feld, i: number) =>
+    loginVersteckt(login, f, 'person') || personNameVersteckt(e, f, i);
   /** Die Fragen, die Person `i` auf dieser Seite sieht – dieselbe Regel wie beim Prüfen (`gefragt`, `pruefeAntworten`). */
   const felderVon = (i: number) =>
     personFelder.filter(
@@ -462,7 +482,7 @@ export function AnmeldeFormular({
           {plan?.[i] === 'warteliste' && <small className={s.platzWarte}>Warteliste</small>}
           {plan?.[i] === 'kein' && <small className={s.platzNein}>kein Platz</small>}
         </strong>
-        {!baukasten && schritt.personenAnlegen && antworten.personen.length > 1 && (
+        {!baukasten && !login && schritt.personenAnlegen && antworten.personen.length > 1 && (
           <button
             type="button"
             className={s.xbtn}
@@ -484,23 +504,37 @@ export function AnmeldeFormular({
         .map((f) => personFeld(p, i, f, vorschau))}
     </div>
   );
-  const dazuKnopf = mehrerePersonen(e.wer) && (
-    <>
-      {naechster === 'kein' && (
-        <p className={`${s.platzHinweis} ${s.platzHinweisRot}`} role="status">
-          <b>Kein Platz mehr frei</b> – {kinder ? 'ein weiteres Kind' : 'eine weitere Person'} kann
-          nicht angemeldet werden (es gibt keine Warteliste).
-        </p>
-      )}
-      <button
-        type="button"
-        className={s.addbtn}
-        disabled={naechster === 'kein' || fragtNach}
-        onClick={() => void hinzufuegen()}
-      >
-        + {kinder ? 'Weiteres Kind' : 'Weitere Person'}
-      </button>
-    </>
+  const dazuKnopf = login ? (
+    <p className={s.hintline}>
+      Jemand fehlt? Über den{' '}
+      {login.weitereLink ? (
+        <a href={login.weitereLink} target="_blank" rel="noopener noreferrer">
+          Anmelde-Link
+        </a>
+      ) : (
+        'Anmelde-Link'
+      )}{' '}
+      lassen sich weitere Personen anmelden.
+    </p>
+  ) : (
+    mehrerePersonen(e.wer) && (
+      <>
+        {naechster === 'kein' && (
+          <p className={`${s.platzHinweis} ${s.platzHinweisRot}`} role="status">
+            <b>Kein Platz mehr frei</b> – {kinder ? 'ein weiteres Kind' : 'eine weitere Person'}{' '}
+            kann nicht angemeldet werden (es gibt keine Warteliste).
+          </p>
+        )}
+        <button
+          type="button"
+          className={s.addbtn}
+          disabled={naechster === 'kein' || fragtNach}
+          onClick={() => void hinzufuegen()}
+        >
+          + {kinder ? 'Weiteres Kind' : 'Weitere Person'}
+        </button>
+      </>
+    )
   );
 
   /** Im Baukasten steckt der Kasten in einer eigenen Hülle (ziehbar, mit Bearbeitung); sonst steht er einfach da. */
@@ -585,10 +619,12 @@ export function AnmeldeFormular({
                   // A2-3b: Wer selbst teilnimmt, gibt oben seine Angaben – Kontakt und eigene Fragen in einem Block.
                   fuellt
                     ? 'Deine Angaben'
-                    : // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
-                      schritt.mit && !schritt.erste
+                    : login
                       ? 'Für die ganze Anmeldung'
-                      : 'Kontakt der Eltern',
+                      : // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
+                        schritt.mit && !schritt.erste
+                        ? 'Für die ganze Anmeldung'
+                        : 'Kontakt der Eltern',
                   baukasten?.hinweis?.('kontakt'),
                 )}
               </h2>
@@ -609,7 +645,12 @@ export function AnmeldeFormular({
             inKasten(
               'kinder',
               <section className={s.sec}>
-                <h2>{mitHinweis('Welche Kinder meldest du an?', baukasten?.hinweis?.('teil'))}</h2>
+                <h2>
+                  {mitHinweis(
+                    login ? 'Angaben je Person' : 'Welche Kinder meldest du an?',
+                    baukasten?.hinweis?.('teil'),
+                  )}
+                </h2>
                 {baukasten?.hinweisText?.('teil')}
                 {alleWarten && platzBanner}
                 {personen.map((p, i) => personKarte(p, i))}

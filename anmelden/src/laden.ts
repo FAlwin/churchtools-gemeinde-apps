@@ -12,11 +12,17 @@
  */
 import { ApiError } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
-import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
+import { ctAlleSeiten, ctAnfrage, ctDaten } from '@ui/ct/verbindung';
+import { gemeindeNameAus } from '@shared/ct/info';
 import { mapLimit } from '@shared/ct/mapLimit';
+import { heuteImKalender } from '@shared/ct/zeit';
+import { modulSuchen } from '@shared/ct/modulDaten';
+import { modulPortFuer } from '@ui/ct/modulPort';
+import { gemeindeEinstellungenLesen } from '@ui/anmeldeformular/gemeindeAblage';
 import {
   nachBeginn,
   offeneVeranstaltungAus,
+  ohneVergangene,
   type AnmeldeGruppeRoh,
   type OffeneVeranstaltung,
 } from '@shared/anmeldung/offene';
@@ -24,13 +30,31 @@ import {
 /** Gleichzeitige Anfragen – schont ChurchTools (#300), die Bremse in der Verbindung greift zusätzlich. */
 const PARALLEL = 3;
 
-export interface Start {
-  vorname: string;
-  veranstaltungen: OffeneVeranstaltung[];
+/** Wer angemeldet ist – aus dem Profil (`/whoami`); er ist der Kontakt der Anmeldung (E-Mail und Name nur zur Anzeige). */
+export interface Profil {
+  id: number;
+  vor: string;
+  nach: string;
+  mail: string;
 }
 
-/** Alle offenen Veranstaltungen der Erweiterung „Anmeldungen“, nach Beginn sortiert. */
-export async function ladeOffene(): Promise<OffeneVeranstaltung[]> {
+export interface Start {
+  ich: Profil;
+  veranstaltungen: OffeneVeranstaltung[];
+  /**
+   * Die Adresse des öffentlichen Formulars (Einstellung der Gemeinde in „Anmeldungen“) – für den Hinweis „Jemand fehlt?“
+   * und den Abmelde-Link in der Mail. `null`, wenn sie nicht da ist oder diese Person sie nicht lesen darf.
+   */
+  formularAdresse: string | null;
+  /** Name der Gemeinde (Fuß des Formulars); `null`, wenn `/info` nicht antwortet – Beiwerk. */
+  gemeinde: string | null;
+}
+
+/**
+ * Alle offenen Veranstaltungen der Erweiterung „Anmeldungen“, nach Beginn sortiert – **ohne Vergangenes** (E111:
+ * ChurchTools führt Gruppen auch nach dem Termin als „offen“). `heute` in der Uhr der Gemeinde.
+ */
+export async function ladeOffene(heute = heuteImKalender()): Promise<OffeneVeranstaltung[]> {
   const gruppen = await ctAlleSeiten<{ id?: unknown }>('/groups?is_open_for_members=true');
   const ids = gruppen.map((g) => Number(g.id)).filter((id) => Number.isInteger(id) && id > 0);
   const gefunden: OffeneVeranstaltung[] = [];
@@ -45,15 +69,48 @@ export async function ladeOffene(): Promise<OffeneVeranstaltung[]> {
     const v = offeneVeranstaltungAus(id, roh);
     if (v) gefunden.push(v);
   });
-  return nachBeginn(gefunden);
+  return nachBeginn(ohneVergangene(gefunden, heute));
+}
+
+/**
+ * Die Adresse des öffentlichen Formulars aus der Einstellung der Gemeinde (Datenbereich der Erweiterung „Anmeldungen“,
+ * Kürzel `anmeldungen`). **Mit dieser Person nicht lesbar** (ChurchTools zeigt Datenbereiche nur mit Recht, gemessen bei
+ * der Musik-App: leere Liste) → `null`. Ein Netzfehler ist ebenfalls `null`: Die Seite lädt trotzdem, nur ohne Link –
+ * nichts geht dabei verloren, die Anmeldung selbst braucht die Adresse nicht.
+ */
+export async function ladeFormularAdresse(): Promise<string | null> {
+  const port = modulPortFuer(() => 'anmeldungen');
+  try {
+    const g = await gemeindeEinstellungenLesen(port, () =>
+      modulSuchen(port, 'Die Erweiterung „Anmeldungen“'),
+    );
+    return g.formularAdresse;
+  } catch {
+    return null;
+  }
+}
+
+/** Das Profil aus `/whoami` – leere Teile bleiben leer (das Formular fragt dann selbst danach). */
+export function profilAus(
+  ich: { id?: unknown; firstName?: unknown; lastName?: unknown; email?: unknown } | null,
+): Profil {
+  const text = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
+  return {
+    id: angemeldeteId(ich),
+    vor: text(ich?.firstName),
+    nach: text(ich?.lastName),
+    mail: text(ich?.email),
+  };
 }
 
 export async function ladeStart(): Promise<Start> {
-  const [ich, veranstaltungen] = await Promise.all([
-    ctDaten<{ id?: unknown; firstName?: unknown } | null>('/whoami'),
+  const [ich, veranstaltungen, formularAdresse, gemeinde] = await Promise.all([
+    ctDaten<{ id?: unknown; firstName?: unknown; lastName?: unknown; email?: unknown } | null>(
+      '/whoami',
+    ),
     ladeOffene(),
+    ladeFormularAdresse(),
+    ctAnfrage<unknown>('/info').then(gemeindeNameAus, () => null),
   ]);
-  angemeldeteId(ich);
-  const vorname = typeof ich?.firstName === 'string' ? ich.firstName.trim() : '';
-  return { vorname, veranstaltungen };
+  return { ich: profilAus(ich), veranstaltungen, formularAdresse, gemeinde };
 }

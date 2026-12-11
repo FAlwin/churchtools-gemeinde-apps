@@ -64,9 +64,24 @@ export interface FormWert {
   value: string | string[];
 }
 
+/**
+ * Die Einwilligung der angemeldeten Person im Login – genau so gemessen (`messung-l2-0` (h)): Nummer `0` und `true` als
+ * Zahl und Wahrheitswert, nicht als Text wie das Häkchen des öffentlichen Formulars. Darum der Cast: `FormWert` bleibt
+ * für alles andere, was Text ist.
+ */
+const EINWILLIGUNG_LOGIN = { id: 0, type: 'privacyForSelf', value: true } as unknown as FormWert;
+
+/** Eine Person in der Anmeldung. `personId` steht nur im Login (L2): dann ist es eine Person, die ChurchTools kennt. */
+export interface FormPerson {
+  form: FormWert[];
+  personId?: number;
+}
+
 export interface Anmeldung {
-  forms: { form: FormWert[] }[];
+  forms: FormPerson[];
   hasAcceptedPrivacyForSelf: true;
+  /** Nur im Login (L2): auch die weiteren Personen (Familie) angemeldet zu haben, zählt als eingewilligt (gemessen L2-0 (h)). */
+  hasAcceptedPrivacyForOther?: true;
   /**
    * A9-1: das Feld „Link zur Anmeldung“ im Anmeldeformular von ChurchTools, `null` bei älteren Veranstaltungen ohne
    * das Feld. Den Wert setzt erst, wer den Schlüssel der Person kennt (`mitLink`) – er entsteht je Person beim Senden.
@@ -75,13 +90,28 @@ export interface Anmeldung {
 }
 
 /** **Den Link zu „Deine Anmeldung“ zu einer Person dazu** (A9-1) – ohne das Feld bleibt die Person, wie sie ist. */
-export function mitLink(
-  a: Anmeldung,
-  form: { form: FormWert[] },
-  link: string,
-): { form: FormWert[] } {
+export function mitLink(a: Anmeldung, form: FormPerson, link: string): FormPerson {
   if (!a.linkFeld) return form;
-  return { form: [...form.form, { id: a.linkFeld, type: 'custom', value: link }] };
+  // `...form`: im Login steht hier auch die `personId` (L2) – sie darf nicht verloren gehen.
+  return { ...form, form: [...form.form, { id: a.linkFeld, type: 'custom', value: link }] };
+}
+
+/**
+ * **Wer im Login angemeldet wird** (Paket L, L2) – statt neuer Personen aus dem Formular Personen, die ChurchTools
+ * kennt (`signUpPersons` der Gruppe). In derselben Reihenfolge wie `Antworten.personen`.
+ */
+export interface LoginPersonen {
+  /** Wer angemeldet ist und anmeldet – ihre Form trägt die Einwilligung `privacyForSelf`. */
+  ich: number;
+  personen: {
+    personId: number;
+    /**
+     * Die E-Mail-Adresse, die ChurchTools von dieser Person schon hat (`formData` im Formular-Aufbau). Fehlt sie, gilt
+     * die Adresse des Kontakts. Nie die Kontakt-Adresse über eine vorhandene legen: Im Login gibt es keine Bestätigung,
+     * Bens Adresse bliebe sonst still überschrieben.
+     */
+    mail: string | null;
+  }[];
 }
 
 /** Was die Teilnehmenden außer den Feldern gewählt haben (Preisbereich). */
@@ -341,6 +371,17 @@ export function anmeldungAufbauen(
      * Auswahl ließe sonst die ganze Anmeldung scheitern).
      */
     nurPerson?: boolean;
+    /**
+     * **Im Login** (L2, gemessen 11.12.2026 `messung-l1` 6a und `messung-l2-0` (h)): Jede Person trägt ihre `personId`.
+     * Anders als beim öffentlichen Formular fehlen
+     * - **Vor- und Nachname**: ChurchTools kennt die Person über die `personId`; ein Name aus der Anmeldung würde den
+     *   Namen im Profil überschreiben (und der Name steht ohnehin aus ChurchTools da),
+     * - die Datenschutz-Einwilligung als Feld des Formulars: Im Login heißt sie `privacyForSelf` (nur in der Form der
+     *   angemeldeten Person) und `hasAcceptedPrivacyForOther` oben für die übrigen.
+     * Die E-Mail-Adresse bleibt (gemessen: 200 nur mit ihr), je Person die schon bekannte (`LoginPersonen.mail`).
+     * Alles andere – Gruppenfelder, Betrag, Geburtstag, Adresse, Anrede – ist dieselbe Regel wie ohne Login.
+     */
+    login?: LoginPersonen;
   } = {},
 ): Anmeldung {
   // F1b: Was die Person zuletzt nicht mehr gesehen hat (ausgeblendete Frage, gesperrte Antwort), kommt nicht nach
@@ -463,13 +504,18 @@ export function anmeldungAufbauen(
   const extras = e.preis.extras.filter((_, i) => wahl.extras[i]).map((x) => x.bezeichnung);
   if (extras.length) einmal.push(systemWert('extras', extras.join(', ')));
 
+  const { login } = weiteres;
   const forms = a.personen.map((p, i) => {
     const n = nameVon(namePerson ? p[namePerson.id] : undefined);
-    const form: FormWert[] = [
-      { id: pflichtPerson('firstName'), type: 'person', value: n.vor },
-      { id: pflichtPerson('lastName'), type: 'person', value: n.nach },
-      { id: pflichtPerson('email'), type: 'person', value: mail },
-    ];
+    const lp = login?.personen[i];
+    if (login && !lp) throw new PasstNicht(`für Person ${i + 1} fehlt die Nummer in ChurchTools`);
+    const form: FormWert[] = login
+      ? [{ id: pflichtPerson('email'), type: 'person', value: lp!.mail ?? mail }]
+      : [
+          { id: pflichtPerson('firstName'), type: 'person', value: n.vor },
+          { id: pflichtPerson('lastName'), type: 'person', value: n.nach },
+          { id: pflichtPerson('email'), type: 'person', value: mail },
+        ];
     const geburt = e.formular.person.find((f) => f.id === 'birth' && sichtbar(f));
     if (geburt && typeof p.birth === 'string' && p.birth.trim())
       form.push({ id: pflichtPerson('birthday'), type: 'person', value: p.birth.trim() });
@@ -483,9 +529,17 @@ export function anmeldungAufbauen(
     for (const f of e.formular.person.filter(sichtbar)) form.push(...feldWerte(f, p));
     if (nr && e.ctFelder.nr !== undefined) form.push(systemWert('nr', nr));
     if (i === 0) form.push(...einmal);
-    if (datenschutz) form.push({ id: String(datenschutz.id), type: 'privacy', value: 'true' });
-    return { form };
+    if (login) {
+      if (lp!.personId === login.ich) form.push(EINWILLIGUNG_LOGIN);
+    } else if (datenschutz)
+      form.push({ id: String(datenschutz.id), type: 'privacy', value: 'true' });
+    return login ? { form, personId: lp!.personId } : { form };
   });
   const link = gruppenfeld(e.ctFelder.link);
-  return { forms, hasAcceptedPrivacyForSelf: true, linkFeld: link ? String(link.id) : null };
+  return {
+    forms,
+    hasAcceptedPrivacyForSelf: true,
+    ...(login ? { hasAcceptedPrivacyForOther: true as const } : {}),
+    linkFeld: link ? String(link.id) : null,
+  };
 }

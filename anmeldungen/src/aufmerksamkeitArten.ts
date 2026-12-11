@@ -98,12 +98,15 @@ export function artNamen(g: ArtGruppe, hoechstens = 3): string {
   return namen.join(', ') + (g.hinweise.length > hoechstens ? ' …' : '');
 }
 
-/** Höchstens ein Etikett je Art: bei „Freigabe“ der nächste Termin (die Hinweise sind nach Datum sortiert). */
-export function artEtikett(g: ArtGruppe): { text: string; ton: 'blau' } | null {
+/**
+ * Höchstens ein Etikett je Art: bei „Freigabe“ der nächste Termin ab `heute` (die Hinweise sind nach Datum sortiert).
+ * Ein Entwurf, dessen Termin schon vorbei ist, ist nicht „der nächste“ – liegen alle Termine zurück, gibt es keins.
+ */
+export function artEtikett(g: ArtGruppe, heute: string): { text: string; ton: 'blau' } | null {
   if (g.art !== 'freigabe') return null;
-  const erste = g.hinweise[0];
-  if (erste?.art !== 'freigabe' || !erste.v.tag) return null;
-  return { text: `nächste: ${datumText(erste.v.tag)}`, ton: 'blau' };
+  const naechste = g.hinweise.find((h) => h.art === 'freigabe' && !!h.v.tag && h.v.tag >= heute);
+  if (naechste?.art !== 'freigabe' || !naechste.v.tag) return null;
+  return { text: `nächste: ${datumText(naechste.v.tag)}`, ton: 'blau' };
 }
 
 // ── Nachweise: Reiter „Nachweise“ und Abzeichen ──────────────────────────────────────────────────────────────────

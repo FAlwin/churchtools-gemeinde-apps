@@ -1,0 +1,3 @@
+### Neu (Anmeldungen)
+
+- **Anmeldungen ohne Anmeldeformular fallen auf:** Wer sich über die ChurchTools-eigene Seite einer Veranstaltung (`/publicgroup/…`) anmeldet oder direkt in ChurchTools eingetragen wird, umgeht Preise, Fragen und die Mail ans Team. Solche Anmeldungen stehen jetzt unter „Braucht deine Aufmerksamkeit“ („Ohne Anmeldeformular“) und in der Nachprüfung der Veranstaltung, mit „Anmeldung öffnen“. Erkannt werden sie an der fehlenden Anmelde-Nr. (gilt für Anmeldungen ab dem 17.10.2026). Sperren lässt sich die ChurchTools-Seite nicht – sie nutzt dieselben Schnittstellen wie das Formular (gemessen 11.12.2026).

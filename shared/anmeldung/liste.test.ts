@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { abgesagteIds, anmeldungenAus, antwortText, antwortZeilen, listenZahlen } from './liste';
+import {
+  ANMELDE_NR_SEIT,
+  abgesagteIds,
+  anmeldungenAus,
+  antwortText,
+  antwortZeilen,
+  listenZahlen,
+  ohneFormular,
+} from './liste';
 import { unterschriftLesen } from './unterschrift';
 import { STRICHE } from './senden.testdaten';
-import { BEZAHLT, STICHTAG, absage, dazu, e, mitglieder, stand } from './liste.testdaten';
+import { BEZAHLT, STICHTAG, absage, ctSeite, dazu, e, mitglieder, stand } from './liste.testdaten';
 
 /**
  * Liste der Anmeldungen (A7-1). Die Mitglieder entstehen aus dem, was das Formular schickt (`liste.testdaten.ts` über
@@ -284,5 +292,51 @@ describe('Antwort als Text (Fenster und Druckliste, A8)', () => {
     expect(antwortText(f, { 7: 'Do, 13.05., Fr, 14.05.' }, { q: 7 })).toBe(
       'Do, 13.05., Fr, 14.05.',
     );
+  });
+});
+
+describe('ohneFormular – an der Erweiterung vorbei angemeldet (E120)', () => {
+  const welche = (
+    x: ReturnType<typeof e>,
+    roh: Parameters<typeof stand>[0],
+    verlauf: Parameters<typeof stand>[1] = [],
+  ) =>
+    anmeldungenAus(x, stand(roh, verlauf), STICHTAG).map((a) => [
+      a.personen[0].personId,
+      ohneFormular(x, a),
+    ]);
+
+  it('über das Formular (mit Anmelde-Nr.) nie – über die CT-Seite (gemessen: ohne Nr.) immer', () => {
+    expect(
+      welche(
+        e(),
+        [...mitglieder('AAAAAA', [true, true], 10), ctSeite(30)],
+        [dazu(30, '2026-12-11')],
+      ),
+    ).toEqual([
+      [10, false],
+      [30, true],
+    ]);
+  });
+
+  it('Stichtag der Anmelde-Nr.: am Tag selbst zählt es, am Tag davor nicht (ältere Anmeldungen ohne Nr.)', () => {
+    expect(ANMELDE_NR_SEIT).toBe('2026-10-17');
+    // Früher Angemeldete stehen zuerst (Reihenfolge der Liste).
+    expect(welche(e(), [ctSeite(30, '2026-10-17'), ctSeite(31, '2026-10-16')])).toEqual([
+      [31, false],
+      [30, true],
+    ]);
+  });
+
+  it('Veranstaltung ohne Feld „Anmelde-Nr.“ (vor A6-5a angelegt): nie – dort schreibt auch das Formular keine', () => {
+    const x = e();
+    const { nr, ...ohneNr } = x.ctFelder;
+    expect(nr).toBeDefined();
+    x.ctFelder = ohneNr;
+    expect(welche(x, [ctSeite(30)])).toEqual([[30, false]]);
+  });
+
+  it('auch ohne Verlauf (Start liest keinen): Anmeldetag = Eintrittsdatum', () => {
+    expect(welche(e(), [ctSeite(30)])).toEqual([[30, true]]);
   });
 });

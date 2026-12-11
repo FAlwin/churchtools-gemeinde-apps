@@ -7,11 +7,14 @@ import {
   type PruefMitglied,
 } from './nachpruefung';
 import {
+  ctSeite,
   dazu,
   e as eListe,
   mitglieder as mitgliederListe,
   stand as standListe,
+  STICHTAG as STICHTAG_LISTE,
 } from './liste.testdaten';
+import { anmeldungenAus } from './liste';
 import { aufschluesselungText, betragAus, wartelistenZeile } from './senden';
 import { euroText } from './preis';
 import type { OeffentlicheEinstellungen } from './formular';
@@ -276,5 +279,33 @@ describe('Anmeldetag aus dem Verlauf (A7-1, gemessen 19.10.2026)', () => {
     const n = nachpruefen(x, pruefMitgliederAus(x, st), PLAETZE);
     expect(n.betraege.map((b) => [b.grund, b.angemeldetAm])).toEqual([['preise', '2026-10-17']]);
     expect(n.hinweise).toBe(0);
+  });
+});
+
+describe('Ohne Anmeldeformular (E120)', () => {
+  const pruef = (roh: Parameters<typeof standListe>[0]) => {
+    const e = eListe();
+    const st = standListe(roh, [
+      dazu(10, '2026-10-17'),
+      dazu(11, '2026-10-17'),
+      dazu(30, '2026-12-11'),
+    ]);
+    return nachpruefen(
+      e,
+      pruefMitgliederAus(e, st),
+      { belegt: roh.length, wartend: 0, max: null },
+      anmeldungenAus(e, st, STICHTAG_LISTE),
+    );
+  };
+
+  it('eine Anmeldung über die CT-Seite steht als Befund da und zählt als Hinweis – Formular-Anmeldungen nicht', () => {
+    const formular = mitgliederListe('AAAAAA', [true, true], 10);
+    const mit = pruef([...formular, ctSeite(30)]);
+    const ohne = pruef(formular);
+    expect(mit.ohneFormular).toEqual([
+      { schluessel: 'p30', name: 'Pg Messung', personId: 30, angemeldetAm: '2026-12-11' },
+    ]);
+    expect(ohne.ohneFormular).toEqual([]);
+    expect(mit.hinweise - ohne.hinweise).toBe(1);
   });
 });

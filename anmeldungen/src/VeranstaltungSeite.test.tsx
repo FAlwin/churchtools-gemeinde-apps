@@ -128,6 +128,7 @@ const PRUEF_OK = {
   betraege: [],
   geprueft: 3,
   bedingungen: [],
+  ohneFormular: [],
   hinweise: 0,
 };
 const PRUEF_HINWEISE = {
@@ -1442,6 +1443,24 @@ describe('Nachprüfung (A6-5c, #623)', () => {
     expect(screen.queryByText(/Platz ist frei, aber/)).toBeNull();
     expect(screen.getByText('Betrag weicht von den Regeln ab – bitte prüfen')).toBeTruthy();
     expect(screen.getByText(/gemeldet nichts|gemeldet 0,00 €/)).toBeTruthy();
+  });
+
+  it('E120: „Ohne Anmeldeformular“ – wer an der Erweiterung vorbei angemeldet ist, mit Tag und „Anmeldung öffnen“', async () => {
+    stelle(true, 1);
+    mg.ladeMitglieder.mockResolvedValue(STAND);
+    np.nachpruefungAus.mockReturnValue({
+      ...PRUEF_OK,
+      ohneFormular: [
+        { schluessel: 'p30', name: 'Pg Messung', personId: 30, angemeldetAm: '2026-12-11' },
+      ],
+      hinweise: 1,
+    });
+    zeigen();
+    expect(await screen.findByText('1 Hinweis')).toBeTruthy();
+    const teil = screen.getByRole('heading', { name: 'Ohne Anmeldeformular' }).parentElement!;
+    const zeile = within(teil).getByText('Pg Messung').closest('li')!;
+    expect(zeile.textContent).toMatch(/Angemeldet am Fr, 11\.12\.2026$/);
+    expect(within(zeile).getByRole('button', { name: 'Anmeldung öffnen' })).toBeTruthy();
   });
 
   it('auch ohne Bearbeiten-Recht sichtbar; Mitglieder nicht lesbar (null) → keine Karte', async () => {

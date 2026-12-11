@@ -96,6 +96,13 @@ jemand, rückt in ChurchTools niemand von selbst nach, auch wenn ihr Plätze daz
 hinten an. Das zeigen seit U2-1 die blaue Kachel „Warteliste“ und der Reiter „Warteliste“ im Bereich „Anmeldungen“
 (dort mit „… nachrücken lassen“) – die Nachprüfung wiederholt es nicht mehr.
 
+**Ohne Anmeldeformular** (E120): Jede Veranstaltung hat auch eine ChurchTools-eigene Anmeldeseite
+(`/publicgroup/<Nummer>`). Wer sich dort anmeldet – oder wer direkt in ChurchTools eingetragen wird –, umgeht Preise,
+Fragen und die Mail ans Team. Sperren lässt sich die Seite nicht, ohne auch das eigene Formular zu sperren (beide nutzen
+dieselben Schnittstellen, gemessen 11.12.2026). Solche Anmeldungen haben keine Anmelde-Nr. und stehen deshalb unter
+„Braucht deine Aufmerksamkeit“ und in der Nachprüfung. Dann: die Person anschreiben und auf den Anmeldelink schicken
+oder sie austragen.
+
 **Aufbau einer Veranstaltung** (U1, 29.10.2026): zwei Bereiche – **„Vorbereiten“** (Termin, Anmeldung, „Wer meldet sich
 an?“, Formular, Preise, Bezahlung, Mails, Datenschutz, nach der Freigabe oben der Anmeldelink) und **„Anmeldungen“**
 (was danach reinkommt). Ohne Angabe in der Adresse öffnet ein Entwurf „Vorbereiten“, eine freigegebene Veranstaltung

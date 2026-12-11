@@ -293,6 +293,26 @@ function HinweisZeile({
       </KlickZeile>
     );
   }
+  if (h.art === 'ohneFormular') {
+    // E120: an der Erweiterung vorbei angemeldet – die Zeile öffnet die Veranstaltung, dort zeigt die Nachprüfung, wer es ist.
+    return (
+      <KlickZeile className={styles.zeile} onClick={() => onOeffnen(v.id)}>
+        <Kachel tag={v.tag} />
+        <div className={styles.mitte}>
+          <b>{v.name}</b>
+          <span className={styles.chips}>
+            <Etikett ton="rot">
+              {anzahlText(h.n, 'Anmeldung', 'Anmeldungen')} ohne Anmeldeformular
+            </Etikett>
+          </span>
+          <small>
+            {gruppenName(v.gruppeId)} · Über die ChurchTools-Seite angemeldet oder direkt in
+            ChurchTools eingetragen. Wer es ist, steht in der Nachprüfung.
+          </small>
+        </div>
+      </KlickZeile>
+    );
+  }
   if (h.art === 'nachweise') {
     // N3d (E25): nur für die Leitung; die Zeile öffnet die Veranstaltung (freigegeben → Reiter „Anmeldungen“, dort die Spalte).
     return (

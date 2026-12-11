@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Segment } from '@ui/bedienung/Segment';
 import { Schalter } from '@ui/bedienung/Schalter';
 import { ReiterLeiste, type Reiter } from '@ui/bedienung/ReiterLeiste';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { SCHRIFT } from '@ui/anmeldeformular/daten';
 import type { Gestaltung, GestaltungWerte, Schrift } from '@shared/anmeldung/formular';
 import {
@@ -15,7 +16,9 @@ import {
   vorlageVon,
   vorlageWechseln,
 } from '@shared/anmeldung/gestaltung';
+import { farbeSauber } from '@shared/anmeldung/farbFavoriten';
 import { LogoAuswahl } from './LogoAuswahl';
+import type { Favoriten } from './farbFavoriten';
 import k from './Baukasten.module.scss';
 
 /**
@@ -168,12 +171,18 @@ export function DesignTafel({
   onGestaltung,
   ctLogo,
   veranstaltungId,
+  favoriten,
+  onMerken,
 }: {
   gestaltung: Gestaltung;
   onGestaltung: (g: Gestaltung) => void;
   veranstaltungId: number;
   /** Das Gemeindelogo aus ChurchTools (`undefined` = wird noch geladen, `null` = keins hinterlegt). */
   ctLogo: string | null | undefined;
+  /** Die Lieblingsfarben des Teams (B3): lädt noch, nicht lesbar (dann ist das Merken aus) oder bereit. */
+  favoriten: Favoriten;
+  /** Eine Farbe fürs Team merken (`true`) oder nicht mehr merken; wirft mit einer Meldung zum Anzeigen. */
+  onMerken: (hex: string, merken: boolean) => Promise<void>;
 }) {
   const setze = <K extends keyof Gestaltung>(feld: K, wert: Gestaltung[K]) =>
     onGestaltung({ ...g, [feld]: wert });
@@ -181,13 +190,35 @@ export function DesignTafel({
   // „Eigenes“ angetippt, aber noch keins gewählt: Auswahl zeigen, das Formular bleibt, wie es ist.
   const [eigenOffen, setEigenOffen] = useState(false);
   const eigenesZeigen = g.logo === 'eigen' || eigenOffen;
-  // Reiter „Farben“: gewählte Rolle, eigene Farben dieser Sitzung (B3 speichert Favoriten), letzte Farbe des offenen Wählers.
+  // Reiter „Farben“: gewählte Rolle, eigene Farben dieser Sitzung, letzte Farbe des offenen Wählers; die Lieblingsfarben
+  // des Teams (B3) kommen von außen und stehen in „Deine Farben“ vorn.
+  const [merkenLaeuft, setMerkenLaeuft] = useState(false);
+  const [merkenHinweis, setMerkenHinweis] = useState<string | null>(null);
   const [rolle, setRolle] = useState<FarbRolle>('farbe');
   const [eigene, setEigene] = useState<string[]>([]);
   const zuletzt = useRef<string | null>(null);
   const rollen = ROLLEN.filter(([id]) => id !== 'musterfarbe' || g.hintergrund === 'muster');
   const aktRolle = rollen.some(([id]) => id === rolle) ? rolle : 'farbe';
   const aktFarbe = g[aktRolle];
+  const lieblinge = favoriten.art === 'bereit' ? favoriten.farben : [];
+  const sitzungsFarben = eigene.filter((h) => !lieblinge.includes(h));
+  const aktSauber = farbeSauber(aktFarbe);
+  const gemerkt = aktSauber !== null && lieblinge.includes(aktSauber);
+  const merkenMoeglich = favoriten.art === 'bereit' && aktSauber !== null && !merkenLaeuft;
+  const merkenUmschalten = () => {
+    if (aktSauber === null) return;
+    setMerkenLaeuft(true);
+    setMerkenHinweis(null);
+    onMerken(aktSauber, !gemerkt)
+      .catch((e: unknown) =>
+        setMerkenHinweis(
+          e instanceof Error && e.message
+            ? e.message
+            : 'Merken hat nicht geklappt – bitte später noch einmal.',
+        ),
+      )
+      .finally(() => setMerkenLaeuft(false));
+  };
   const eigeneWaehlen = (hex: string) => {
     setze(aktRolle, hex);
     const h = hex.toLowerCase();
@@ -207,6 +238,7 @@ export function DesignTafel({
     onKlick: () => void,
     name: string,
     wort?: string,
+    stern?: boolean,
   ) => (
     <button
       key={id}
@@ -219,6 +251,11 @@ export function DesignTafel({
     >
       {wort && <span className={k.rollenPunkt} style={{ background: hex }} />}
       {wort}
+      {stern && (
+        <span className={k.stern} aria-hidden="true">
+          ★
+        </span>
+      )}
     </button>
   );
   const punkt = (hex: string, name: string) =>
@@ -423,7 +460,18 @@ export function DesignTafel({
 
           <Gruppe titel="Deine Farben">
             <div className={k.farben} role="group" aria-label="Deine Farben">
-              {eigene.map((hex) => punkt(hex, `Eigene Farbe ${hex}`))}
+              {lieblinge.map((hex) =>
+                farbKnopf(
+                  hex,
+                  hex,
+                  aktFarbe.toLowerCase() === hex,
+                  () => setze(aktRolle, hex),
+                  `Lieblingsfarbe ${hex}`,
+                  undefined,
+                  true,
+                ),
+              )}
+              {sitzungsFarben.map((hex) => punkt(hex, `Eigene Farbe ${hex}`))}
               <label className={`${k.farbe} ${k.farbePlus}`} title="Eigene Farbe wählen">
                 +
                 <input
@@ -437,7 +485,25 @@ export function DesignTafel({
                   }}
                 />
               </label>
+              <TextKnopf
+                kompakt
+                disabled={!merkenMoeglich}
+                titel="Die Farbe der gewählten Rolle fürs ganze Team merken"
+                onClick={merkenUmschalten}
+              >
+                {gemerkt ? '★ gemerkt' : '☆ merken'}
+              </TextKnopf>
             </div>
+            {favoriten.art === 'fehler' && (
+              <p className={k.klein} role="status">
+                Gemerkte Farben konnten nicht geladen werden.
+              </p>
+            )}
+            {merkenHinweis && (
+              <p className={k.klein} role="status">
+                {merkenHinweis}
+              </p>
+            )}
             {schriftSchwer && (
               <p className={k.klein}>
                 Schrift auf Formular ist schwer lesbar – dunkler oder heller wählen.

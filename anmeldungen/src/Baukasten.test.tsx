@@ -48,6 +48,18 @@ vi.mock('./einrichten', async (original) => ({
   logoEntfernen: vi.fn(),
   istGruppenAdmin: vi.fn(),
 }));
+// B3: Lieblingsfarben des Teams – hier nur durchgereicht (Ablage und Tafel haben eigene Tests).
+const FAVORITEN = vi.hoisted(() => ({
+  favoriten: { art: 'bereit', farben: ['#e4003a'] } satisfies import('./farbFavoriten').Favoriten,
+  merken: vi.fn(),
+  aktiv: [] as boolean[],
+}));
+vi.mock('./farbFavoriten', () => ({
+  useFarbFavoriten: (aktiv: boolean) => {
+    FAVORITEN.aktiv.push(aktiv);
+    return { favoriten: FAVORITEN.favoriten, merken: FAVORITEN.merken };
+  },
+}));
 const ff = vi.mocked(FF);
 const ei = vi.mocked(EI);
 
@@ -1639,6 +1651,17 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     await waitFor(() => expect(ei.aendereEinstellungen).toHaveBeenCalled());
     const g = ei.aendereEinstellungen.mock.calls.at(-1)![1](neueEinstellungen('kinder')).gestaltung;
     expect(g).toMatchObject({ logo: 'keins', logoUrl: null });
+  });
+
+  it('Lieblingsfarben (B3): geladen wird erst mit dem Design; der Reiter „Farben“ zeigt sie vorn', () => {
+    FAVORITEN.aktiv.length = 0;
+    zeigen();
+    expect(FAVORITEN.aktiv.at(-1)).toBe(false);
+    const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
+    fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    expect(FAVORITEN.aktiv.at(-1)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Farben' }));
+    expect(screen.getByRole('button', { name: 'Lieblingsfarbe #e4003a' })).toBeTruthy();
   });
 
   it('Gemeindelogo lässt sich nicht holen: wie „keins hinterlegt“ – nicht wählbar statt ewig „lädt“', async () => {

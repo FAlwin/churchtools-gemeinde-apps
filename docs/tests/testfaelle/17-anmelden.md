@@ -58,3 +58,29 @@ steht in der Liste das Etikett. Eine Veranstaltung, bei der alle dabei sind, hat
 - **Historie:** neu mit L2 (11.12.2026)
 
 </details>
+
+### TF-ANMELDEN-03 · Formular-Adresse und Geburtsdatum für Mitglieder ohne Rechte (L2b)
+
+**Das brauchst du:** Eine Person **ohne** Rechte in „Anmeldungen“ (normales Mitglied) mit Familie; eine Veranstaltung, die **nach L2b
+einmal in „Anmeldungen“ gespeichert** wurde, fragt das Geburtsdatum und hat im Feld „Link zur Anmeldung“ Platz. **Nur Test-Instanz –
+es wird wirklich angemeldet.**
+
+**Das muss passieren:** Im Fenster steht unten bei „Jemand fehlt?“ der **Anmelde-Link** (mit Adresse). Das Geburtsdatum ist bei der
+eigenen Person und bei Kindern, die ChurchTools mit Geburtstag nennt, schon eingetragen (änderbar), sonst leer. Die
+Bestätigungsmail enthält den Link **„Deine Anmeldung“**. Eine Veranstaltung, die noch nicht neu gespeichert wurde, hat keinen Link
+(erwartet).
+
+1. Als Mitglied ohne Rechte **Anmelden** öffnen, Person(en) anhaken, **Weiter**.
+2. „Jemand fehlt?“ → Link vorhanden, öffnet das öffentliche Formular dieser Veranstaltung.
+3. Geburtsdatum prüfen (Ich/Kind vorbelegt, sonst leer), eines ändern, **Verbindlich anmelden**.
+4. In der Mail: Link „Deine Anmeldung“; in ChurchTools: die geänderte Angabe richtig, der Geburtstag der Person nicht verfälscht.
+5. In „Anmeldungen“ eine Veranstaltung ändern und speichern: In ChurchTools „Infos“ ändert sich nichts Sichtbares.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/einrichten.ts`, `shared/anmeldung/formular.ts`, `anmelden/src/laden.ts`, `anmelden/src/AnmeldeFenster.tsx`, `ui/anmeldeformular/daten.ts`, `shared/anmeldung/offene.ts`
+- **Automatisiert:** teilweise – `einrichten.test.ts` (alle Schreibwege, Aussetzer), `formular.test.ts` (Lesen), `laden.test.ts`, `AnmeldeFenster.test.tsx`, `AnmeldeFormular.login.test.tsx`, `offene.test.ts`; ob ChurchTools `birthday` in `formData` für Kinder liefert, nur in der Test-Instanz
+- **Historie:** neu mit L2b (11.12.2026)
+
+</details>

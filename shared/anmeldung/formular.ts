@@ -49,6 +49,7 @@ import {
 import { adresseAus, type AdresseAntwort } from './adresse';
 // Aus `reihe.ts` (ohne Laufzeit-Importe), nicht aus `teilnehmende.ts` – sonst ein Ring über `bedingungen.ts`.
 import { gefragt } from './reihe';
+import { formularAdresseAus } from './oeffentlich';
 import { GRUPPENFELD_MAX } from './feldwert';
 import {
   listePruefen,
@@ -859,6 +860,13 @@ export interface OeffentlicheEinstellungen {
    * werden). Fehlt = neu angelegt.
    */
   kopieVon?: number;
+  /**
+   * **Adresse des öffentlichen Formulars** (Paket L, L2b, E113): Die Erweiterung „Anmeldungen“ schreibt sie bei jedem
+   * Speichern aus den Einstellungen der Gemeinde hierher (`einstellungenSchreiben`). Ein Mitglied ohne Rechte kann die
+   * Gemeinde-Einstellungen nicht lesen – die Beschreibung der Veranstaltung ist öffentlich. „Anmelden“ liest sie hier
+   * für „Deine Anmeldung“ und „Jemand fehlt?“. Das Formular selbst braucht sie nicht. Fehlt = nicht bekannt.
+   */
+  formularAdresse?: string;
 }
 
 const geltung = z.enum(['person', 'anmeldung']);
@@ -1141,6 +1149,14 @@ const einstellungenSchema = z.object({
   // Seit N3b: nur, wenn mindestens eine Nachweis-Art eingeschaltet ist (hält die Einstellungen kurz).
   nachweise: z.array(nachweisBedarfSchema).max(NACHWEISE_MAX).optional(),
   kopieVon: z.number().int().positive().optional(),
+  // E113: nur eine gültige Adresse (`formularAdresseAus`) – alles andere zählt als „nicht angegeben“, die Einstellungen
+  // bleiben gültig.
+  formularAdresse: z
+    .string()
+    .max(300)
+    .refine((a) => formularAdresseAus(a) === a)
+    .optional()
+    .catch(undefined),
 });
 
 /**

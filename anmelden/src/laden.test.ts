@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ui/ct/fehler';
 import { _bremseLoesen, ChurchToolsBremst } from '@ui/ct/verbindung';
 import { beschreibungMit, signUpPerson } from '@shared/anmeldung/offene.testdaten';
-import { ladeOffene, ladeStart } from './laden';
+import { adresseFuer, ladeOffene, ladeStart, profilAus } from './laden';
 
 /**
  * Lesen für die Seite „Anmelden“ gegen eine nachgestellte ChurchTools-Instanz. Die Antworten haben die Form, die an der
@@ -165,7 +165,13 @@ describe('ladeStart', () => {
   it('Profil und Liste; ohne lesbare Formular-Adresse bleibt sie null (die Seite lädt trotzdem)', async () => {
     ct({ ...standard(), '/whoami': whoami });
     const s = await ladeStart();
-    expect(s.ich).toEqual({ id: 201, vor: 'Anna', nach: 'Muster', mail: 'anna@beispiel.test' });
+    expect(s.ich).toEqual({
+      id: 201,
+      vor: 'Anna',
+      nach: 'Muster',
+      mail: 'anna@beispiel.test',
+      geburt: '',
+    });
     expect(s.veranstaltungen.length).toBeGreaterThan(0);
     // `ct()` kennt `/custommodules` nicht (404): für diese Person nicht lesbar → keine Adresse, kein Fehler.
     expect(s.formularAdresse).toBeNull();
@@ -215,5 +221,69 @@ describe('ladeStart', () => {
   it('abgemeldet (whoami: id −1) → 401, damit die Seite „nicht angemeldet“ sagt', async () => {
     ct({ ...standard(), '/whoami': () => json(200, { data: { id: -1 } }) });
     await expect(ladeStart()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe('Adresse des Formulars je Veranstaltung (L2b, E113)', () => {
+  it('„Anmelden“ liest sie aus den Einstellungen der Veranstaltung – je Veranstaltung die eigene', async () => {
+    ct({
+      [OFFEN]: () => liste([601, 602, 603]),
+      '/publicgroups/601': () =>
+        gruppe(
+          'Frauentreff',
+          beschreibungMit(
+            { beginn: '2026-12-20T19:00' },
+            { formularAdresse: 'https://a.example/' },
+          ),
+          PERSONEN,
+        ),
+      '/publicgroups/602': () =>
+        gruppe(
+          'Kindertag',
+          beschreibungMit(
+            { beginn: '2026-12-21T19:00' },
+            { formularAdresse: 'https://b.example/' },
+          ),
+          PERSONEN,
+        ),
+      // Eine ältere Veranstaltung, die seit L2b noch nie gespeichert wurde.
+      '/publicgroups/603': () =>
+        gruppe('Alt', beschreibungMit({ beginn: '2026-12-22T19:00' }), PERSONEN),
+    });
+    const v = await ladeOffene(HEUTE);
+    expect(v.map((x) => adresseFuer(x, null))).toEqual([
+      'https://a.example/',
+      'https://b.example/',
+      null,
+    ]);
+  });
+
+  it('die Adresse der Veranstaltung geht dem Rückfall (Einstellung der Gemeinde) vor; ohne sie gilt der Rückfall', async () => {
+    ct({
+      [OFFEN]: () => liste([601, 603]),
+      '/publicgroups/601': () =>
+        gruppe(
+          'Mit',
+          beschreibungMit(
+            { beginn: '2026-12-20T19:00' },
+            { formularAdresse: 'https://a.example/' },
+          ),
+          PERSONEN,
+        ),
+      '/publicgroups/603': () =>
+        gruppe('Ohne', beschreibungMit({ beginn: '2026-12-22T19:00' }), PERSONEN),
+    });
+    const [mit, ohne] = await ladeOffene(HEUTE);
+    expect(adresseFuer(mit, 'https://gemeinde.example/')).toBe('https://a.example/');
+    expect(adresseFuer(ohne, 'https://gemeinde.example/')).toBe('https://gemeinde.example/');
+    expect(adresseFuer(ohne, null)).toBeNull();
+  });
+});
+
+describe('profilAus – Geburtstag (L2b)', () => {
+  it('der Geburtstag aus /whoami als JJJJ-MM-TT; fehlt er oder hat er eine andere Form: leer', () => {
+    expect(profilAus({ id: 201, birthday: '1985-03-14' }).geburt).toBe('1985-03-14');
+    expect(profilAus({ id: 201, birthday: '14.03.1985' }).geburt).toBe('');
+    expect(profilAus({ id: 201 }).geburt).toBe('');
   });
 });

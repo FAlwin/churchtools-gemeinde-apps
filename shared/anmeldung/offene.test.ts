@@ -14,6 +14,30 @@ import {
 import { beschreibungMit, publicGroup, signUpPerson } from './offene.testdaten';
 import { terminZeile } from './termin';
 
+describe('personenAus – Geburtstag aus formData (L2b)', () => {
+  const roh = (formData: unknown) =>
+    personenAus([signUpPerson(202, 'Ben Muster', 'NOT_CLICKED', formData)])[0];
+
+  it('ein Datum als JJJJ-MM-TT wird übernommen (auch mit Uhrzeit dahinter)', () => {
+    expect(roh({ birthday: '2015-06-02' }).geburtstag).toBe('2015-06-02');
+    expect(roh({ birthday: '2015-06-02T00:00:00Z' }).geburtstag).toBe('2015-06-02');
+  });
+
+  it('fehlt er oder hat er eine andere Form, bleibt er leer – nie etwas Erratenes', () => {
+    for (const x of [
+      undefined,
+      null,
+      {},
+      { birthday: '' },
+      { birthday: '02.06.2015' },
+      { birthday: 5 },
+      'x',
+    ]) {
+      expect('geburtstag' in roh(x)).toBe(false);
+    }
+  });
+});
+
 describe('personenAus – signUpPersons lesen', () => {
   it('Nummer, Name, Vorname (erstes Wort des Titels) und Stand', () => {
     expect(

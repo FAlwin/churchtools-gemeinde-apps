@@ -587,8 +587,14 @@ Kontakt-Mail für alle (jede Person nimmt ihre eigene aus `signUpPersons[].formD
 
 **Noch nur an der Test-Instanz zu klären:** ob ChurchTools `signOutUrlTemplate` und das Link-Feld im Login annimmt; ob der Schlüssel
 mit `personId` auch für `mailToLeaders` gilt; ob das Anmelden Profilfelder (Geburtstag, Adresse) überschreibt; die genaue Form von
-`formData`; ob ein normales Mitglied die Adresse des Formulars (Modul „Anmeldungen“) überhaupt lesen darf – sonst gibt es keinen Link
-im Hinweis und die Abmelde-Links führen auf die Seite von ChurchTools.
+`formData`.
+
+**Adresse des Formulars für Mitglieder (L2b, E113):** Ein Mitglied ohne Rechte kann die Einstellungen der Gemeinde (Modul
+„Anmeldungen“) nicht lesen (gemessen: leer bzw. 403). Darum übernimmt die Erweiterung „Anmeldungen“ die Adresse **beim Speichern in
+die Einstellungen der Veranstaltung** (Beschreibung, ohnehin öffentlich); „Anmelden“ liest sie dort – für „Jemand fehlt?“ und den
+Link „Deine Anmeldung“ in der Mail. **Alte Veranstaltungen einmal speichern** (irgendeine Änderung genügt), dann haben sie die
+Adresse; bis dahin gibt es dort keinen Link und die Abmelde-Seite von ChurchTools. Das **Geburtsdatum** (wenn das Formular danach
+fragt) ist im Fenster vorbelegt: die eigene Person aus dem Profil, die anderen aus ChurchTools, wo es es nennt – änderbar.
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status

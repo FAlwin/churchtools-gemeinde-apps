@@ -14,6 +14,8 @@ import { schreibbareKalender } from '@shared/ct/kalenderRechte';
 import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
+import { modulId, modulPort } from '@ui/ct/modulPort';
+import { gemeindeEinstellungenLesen } from '@ui/anmeldeformular/gemeindeAblage';
 import { mapLimit } from '@shared/ct/mapLimit';
 import { gemerkt } from './gemerkt';
 import {
@@ -182,13 +184,37 @@ function alsText(e: OeffentlicheEinstellungen, sichtbar?: string): string {
 }
 
 /**
+ * **Die Adresse des öffentlichen Formulars in die Einstellungen der Veranstaltung** (Paket L, L2b, E113) – die EINE
+ * Stelle: Jeder Weg, der Einstellungen in die Beschreibung schreibt, geht durch `einstellungenSchreiben` (Speichern,
+ * Anlegen, Freigeben, Kopieren, Vorlagen, Wiederherstellen, Reparieren). Ein Mitglied ohne Rechte kann die Einstellungen
+ * der Gemeinde nicht lesen, die Beschreibung der Veranstaltung schon; „Anmelden“ liest die Adresse dort.
+ * Gilt die Gemeinde-Einstellung, steht sie drin. Kennt man sie gerade nicht (ChurchTools antwortet nicht, kein Recht,
+ * noch nicht eingerichtet), bleibt die bisherige Angabe stehen – ein Aussetzer löscht sie nicht. Ohne beides: kein Feld.
+ */
+async function mitFormularAdresse(
+  e: OeffentlicheEinstellungen,
+): Promise<OeffentlicheEinstellungen> {
+  let adresse: string | null = null;
+  try {
+    adresse = (
+      await gemeindeEinstellungenLesen(modulPort, () => modulId('Die Erweiterung „Anmeldungen“'))
+    ).formularAdresse;
+  } catch {
+    // vorübergehend nicht lesbar: die bisherige Adresse behalten
+  }
+  const { formularAdresse: _alt, ...ohne } = e;
+  const neu = adresse ?? _alt;
+  return neu ? { ...ohne, formularAdresse: neu } : ohne;
+}
+
+/**
  * **Einstellungen schreiben** (A5): unsichtbar und gepackt unter dem sichtbaren Text der Beschreibung – hat
  * jemand dort in ChurchTools eigenen Text geschrieben, bleibt er stehen. Danach die Sicherung. Beides
  * nachgelesen.
  */
 async function einstellungenSchreiben(id: number, e: OeffentlicheEinstellungen): Promise<void> {
   const vorher = (await gruppe(id)).information?.note;
-  const text = alsText(e, sichtbarerText(vorher));
+  const text = alsText(await mitFormularAdresse(e), sichtbarerText(vorher));
   await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ note: text }) });
   if ((await gruppe(id)).information?.note !== text)
     throw new NichtUebernommen('die Einstellungen');

@@ -22,6 +22,7 @@ import { gemeindeEinstellungenLesen } from '@ui/anmeldeformular/gemeindeAblage';
 import {
   nachBeginn,
   offeneVeranstaltungAus,
+  tagAus,
   ohneVergangene,
   type AnmeldeGruppeRoh,
   type OffeneVeranstaltung,
@@ -36,6 +37,8 @@ export interface Profil {
   vor: string;
   nach: string;
   mail: string;
+  /** Geburtstag (`JJJJ-MM-TT`) aus `/whoami` – die eigene Person darf ihn lesen (gemessen); leer, wenn nicht genannt. */
+  geburt: string;
 }
 
 export interface Start {
@@ -90,9 +93,24 @@ export async function ladeFormularAdresse(): Promise<string | null> {
   }
 }
 
+/**
+ * **Die Adresse des öffentlichen Formulars für eine Veranstaltung** (L2b, E113): zuerst die in den Einstellungen der
+ * Veranstaltung (lesen darf sie jede Person; die Erweiterung „Anmeldungen“ schreibt sie beim Speichern), sonst die
+ * Einstellung der Gemeinde (`ladeFormularAdresse`, nur mit Recht lesbar), sonst `null` (kein Link).
+ */
+export function adresseFuer(v: OffeneVeranstaltung, rueckfall: string | null): string | null {
+  return v.veranstaltung.einstellungen.formularAdresse ?? rueckfall;
+}
+
 /** Das Profil aus `/whoami` – leere Teile bleiben leer (das Formular fragt dann selbst danach). */
 export function profilAus(
-  ich: { id?: unknown; firstName?: unknown; lastName?: unknown; email?: unknown } | null,
+  ich: {
+    id?: unknown;
+    firstName?: unknown;
+    lastName?: unknown;
+    email?: unknown;
+    birthday?: unknown;
+  } | null,
 ): Profil {
   const text = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
   return {
@@ -100,14 +118,13 @@ export function profilAus(
     vor: text(ich?.firstName),
     nach: text(ich?.lastName),
     mail: text(ich?.email),
+    geburt: tagAus(ich?.birthday) ?? '',
   };
 }
 
 export async function ladeStart(): Promise<Start> {
   const [ich, veranstaltungen, formularAdresse, gemeinde] = await Promise.all([
-    ctDaten<{ id?: unknown; firstName?: unknown; lastName?: unknown; email?: unknown } | null>(
-      '/whoami',
-    ),
+    ctDaten<Parameters<typeof profilAus>[0]>('/whoami'),
     ladeOffene(),
     ladeFormularAdresse(),
     ctAnfrage<unknown>('/info').then(gemeindeNameAus, () => null),

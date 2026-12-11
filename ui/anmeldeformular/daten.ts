@@ -26,7 +26,7 @@ export function textAufFarbe(hex: string): string {
  */
 export interface LoginModus {
   /** Die gewählten Personen in der Reihenfolge der Antworten – Namen wie in ChurchTools. */
-  personen: { vor: string; nach: string }[];
+  personen: { vor: string; nach: string; geburt?: string }[];
   /** Wer angemeldet ist (Profil). Eine leere Angabe heißt: Das Feld bleibt im Formular stehen und wird ausgefüllt. */
   kontakt: { vor: string; nach: string; mail: string };
   /** Der Anmelde-Link der Veranstaltung (öffentliches Formular) für den Hinweis „Jemand fehlt?“; `null`: unbekannt. */
@@ -42,6 +42,7 @@ export function loginAntworten(e: OeffentlicheEinstellungen, login: LoginModus):
   const kontaktName = e.formular.anmeldung.find((f) => f.typ === 'name');
   const kontaktMail = e.formular.anmeldung.find((f) => f.typ === 'email');
   const personName = e.formular.person.find((f) => f.typ === 'name');
+  const geburt = e.formular.person.find((f) => f.id === 'birth' && f.zustand !== 'aus');
   const k = login.kontakt;
   return {
     anmeldung: {
@@ -50,9 +51,11 @@ export function loginAntworten(e: OeffentlicheEinstellungen, login: LoginModus):
         : {}),
       ...(kontaktMail && k.mail ? { [kontaktMail.id]: k.mail } : {}),
     },
-    personen: login.personen.map((p) =>
-      personName ? { [personName.id]: { vor: p.vor, nach: p.nach } } : {},
-    ),
+    personen: login.personen.map((p) => ({
+      ...(personName ? { [personName.id]: { vor: p.vor, nach: p.nach } } : {}),
+      // L2b: das Geburtsdatum, das ChurchTools kennt – bleibt im Formular änderbar.
+      ...(geburt && p.geburt ? { birth: p.geburt } : {}),
+    })),
   };
 }
 

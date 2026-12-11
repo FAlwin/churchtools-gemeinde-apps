@@ -68,6 +68,21 @@ import { reihe } from '@shared/anmeldung/teilnehmende';
 import { LOGO_KENNUNG } from '@shared/anmeldung/uebersicht';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { alsVorlage } from '@shared/anmeldung/vorlagenAblage';
+import { NICHTS } from '@ui/anmeldeformular/gemeindeAblage';
+
+/**
+ * L2b (E113): Was die Einstellung der Gemeinde zur Formular-Adresse sagt – Standard: nichts eingestellt. `wirft` =
+ * ChurchTools antwortet nicht. Die echte Lese-Funktion hat ihre eigenen Tests (`gemeindeAblage`); hier zählt nur, was
+ * `einstellungenSchreiben` daraus macht.
+ */
+const gemeinde = vi.hoisted(() => ({ adresse: null as string | null, wirft: false }));
+vi.mock('@ui/anmeldeformular/gemeindeAblage', async (original) => ({
+  ...(await original<typeof import('@ui/anmeldeformular/gemeindeAblage')>()),
+  gemeindeEinstellungenLesen: async () => {
+    if (gemeinde.wirft) throw new Error('ChurchTools antwortet nicht');
+    return { ...NICHTS(), formularAdresse: gemeinde.adresse };
+  },
+}));
 
 /**
  * Anlegen und Einrichten (A3, #486) gegen eine nachgestellte ChurchTools-Instanz, die sich merkt, was
@@ -434,6 +449,8 @@ beforeEach(() => {
   gruppen = new Map();
   naechste = 100;
   schlucken = new Set();
+  gemeinde.adresse = null;
+  gemeinde.wirft = false;
   loeschRecht = true;
   schluckeNach = null;
   termine = new Map();
@@ -2456,5 +2473,94 @@ describe('Liste mit Zeilen in ChurchTools (F6a)', () => {
     await feldEntfernen(id, 'f1');
     expect(gruppen.get(id)!.felder.some((f) => f.id === frei)).toBe(false);
     expect(schluessel(id)).toEqual([]);
+  });
+});
+
+describe('Adresse des Formulars in den Einstellungen der Veranstaltung (L2b, E113)', () => {
+  const ADRESSE = 'https://anmeldung.example/';
+  const adresseIn = (id: number) => einstellungenLesen(gruppen.get(id)!.note)!.formularAdresse;
+  const neu = () =>
+    legeVeranstaltungAn({ name: 'Essen', teamId: 7, artId: 5, vorlage: 'freizeit' });
+
+  it('Anlegen schreibt sie (beide Schreibvorgänge) – auch in die Sicherung', async () => {
+    gemeinde.adresse = ADRESSE;
+    const id = await neu();
+    expect(adresseIn(id)).toBe(ADRESSE);
+    const notizen = gruppen.get(id)!.felder.map((f) => f.note);
+    expect(sicherungLesen(notizen)?.formularAdresse).toBe(ADRESSE);
+  });
+
+  it('ohne Adresse in der Gemeinde: kein Feld (nicht leer geschrieben)', async () => {
+    const id = await neu();
+    expect('formularAdresse' in einstellungenLesen(gruppen.get(id)!.note)!).toBe(false);
+  });
+
+  it('jede Änderung der Einstellungen (Speichern, Preise, Bezahlung, Umbenennen) trägt sie nach', async () => {
+    const id = await neu();
+    expect(adresseIn(id)).toBeUndefined();
+    gemeinde.adresse = ADRESSE;
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 7 }));
+    expect(adresseIn(id)).toBe(ADRESSE);
+    // Umbenennen schreibt die Einstellungen (Verwendungszweck) ebenfalls.
+    gemeinde.adresse = 'https://neu.example/';
+    await umbenennen(id, 'Essen 2');
+    expect(adresseIn(id)).toBe('https://neu.example/');
+  });
+
+  it('Kopieren: die neue Veranstaltung bekommt die aktuelle Adresse, nicht die der Quelle', async () => {
+    gemeinde.adresse = ADRESSE;
+    const quelle = await neu();
+    gemeinde.adresse = 'https://neu.example/';
+    const kopie = await kopiereVeranstaltung(quelle, 'Essen 2027');
+    expect(adresseIn(kopie)).toBe('https://neu.example/');
+    expect(adresseIn(quelle)).toBe(ADRESSE);
+  });
+
+  it('Rückgängig (wiederherstellen) schreibt sie ebenfalls', async () => {
+    const id = await neu();
+    const alt = {
+      name: 'Essen',
+      statusId: gruppen.get(id)!.status,
+      einstellungen: einstellungenLesen(gruppen.get(id)!.note)!,
+      anmeldung: { maxPlaetze: null, warteliste: false, ab: null, bis: null },
+    };
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 9 }));
+    gemeinde.adresse = ADRESSE;
+    await wiederherstellen(id, alt);
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.loeschfristMonate).toBe(
+      alt.einstellungen.loeschfristMonate,
+    );
+    expect(adresseIn(id)).toBe(ADRESSE);
+  });
+
+  it('Reparieren aus der Sicherung und die Umstellung vom alten Format schreiben sie ebenfalls', async () => {
+    const id = await neu();
+    gemeinde.adresse = ADRESSE;
+    gruppen.get(id)!.note = 'Treffpunkt ist der Parkplatz.';
+    await einstellungenVon(id);
+    expect(adresseIn(id)).toBe(ADRESSE);
+    const e = einstellungenLesen(gruppen.get(id)!.note)!;
+    gemeinde.adresse = 'https://neu.example/';
+    gruppen.get(id)!.note = EINSTELLUNGEN_KENNUNG + JSON.stringify(e);
+    await einstellungenVon(id);
+    expect(adresseIn(id)).toBe('https://neu.example/');
+  });
+
+  it('antwortet ChurchTools nicht oder sieht man die Einstellung nicht, bleibt die bisherige Adresse – nichts geht verloren', async () => {
+    gemeinde.adresse = ADRESSE;
+    const id = await neu();
+    gemeinde.wirft = true;
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 8 }));
+    expect(adresseIn(id)).toBe(ADRESSE);
+    gemeinde.wirft = false;
+    gemeinde.adresse = null;
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 9 }));
+    expect(adresseIn(id)).toBe(ADRESSE);
+  });
+
+  it('eine Vorlage nimmt sie nicht mit (gehört zur Gemeinde, nicht zur Vorlage)', async () => {
+    gemeinde.adresse = ADRESSE;
+    const id = await neu();
+    expect('formularAdresse' in alsVorlage(einstellungenLesen(gruppen.get(id)!.note)!)).toBe(false);
   });
 });

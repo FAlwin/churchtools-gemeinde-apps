@@ -354,6 +354,15 @@ describe('Anmeldeformular (A5)', () => {
   const regel = (scss: string, kopf: string) =>
     scss.match(new RegExp(`${kopf.replaceAll('.', '\\.')} \\{([^}]*)\\}`))![1];
 
+  it('E90: Kopfhöhe steuert Abstand, Titel und Logo; Karte und Zweigeteilt bleiben bei „Mittel“', () => {
+    const scss = gestaltungsQuelltext();
+    for (const k of ['.kh-klein', '.kh-gross'])
+      for (const v of ['--p-kopf-pad', '--p-titel', '--p-logo'])
+        expect(regel(scss, k)).toContain(v);
+    expect(regel(scss, '.a-karte')).toContain('--p-titel');
+    expect(scss).toMatch(/\.a-geteilt \.side \{\s*--p-kopf-pad/);
+  });
+
   it('E93: die Antworten (Auswahl, Ja/Nein, Extras, Haken) haben eine eigene Regel – normal statt fett', () => {
     const r = regel(gestaltungsQuelltext(), '.pv .pf .choice,\n.pv .pf .ynb,\n.pv .pf .check');
     expect(r).toContain('font-weight: 400');

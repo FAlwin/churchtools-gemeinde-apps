@@ -603,7 +603,15 @@ Alle Fenster sind die gewohnten Fenster der Erweiterungen (`Sheet`, mittig):
   „Fertig“ prüft und speichert. Leistenaktionen (verschieben, kopieren, einfügen, löschen) und direkt getippter Text speichern gleich.
 - **Weniger Spalten:** Die Inhalte der wegfallenden Spalten wandern hinten in die letzte – nie geht ein Baustein verloren
   (`aufteilungAendern`, getestet für jede Aufteilung in jede andere).
-- **Bilder** wählt man seit W4-2a im Fenster „Bild wählen“ (Bildablage, „Hochladen“, bei der Galerie mehrere auf einmal); „Keine Beschreibung“ schreibt einen leeren Alternativtext. Beim Baustein „Termine“ kommt die
+- **Bilder** wählt man seit W4-2a im Fenster „Bild wählen“ (Bildablage, „Hochladen“, bei der Galerie mehrere auf einmal); „Keine Beschreibung“ schreibt einen leeren Alternativtext.
+  **Seit W4-2b ist die Bildbeschreibung Pflicht** (E-W35): Solange bei einem Bild (Bild, Bild + Text, jedes Galerie-Bild) die Beschreibung leer ist oder noch der Vorlagen-Text „Bildbeschreibung“ dasteht – und der Haken
+  „Keine Beschreibung“ fehlt – oder ein Bild noch das Platzhalter-Bild zeigt, sind **„Zur Prüfung einreichen“ und jedes Veröffentlichen/Freigeben gesperrt**; ein Hinweis nennt die Stellen (Abschnitt, Baustein, bei der Galerie „Bild n“).
+  Hintergrundbilder zählen nie. **Speichern geht immer**, schon Online-Gestelltes wird nicht angerührt. Die Regel steht in `shared/website/bildPflicht.ts`; gesperrt wird an den zwei Stellen, über die jede Seite nach „Eingereicht“ bzw.
+  „Veröffentlicht“ kommt (`statusSetzen`, `gibFrei` – Editor, Reiter „Freigaben“ und „Alles freigeben“ laufen darüber); die Oberfläche zeigt denselben Hinweis. „Alles freigeben“ lässt solche Seiten draußen und nennt sie.
+  **Bilder löschen** (E-W34) kann nur die Leitung der Website, im Fenster „Bild wählen“ (unten links, bei genau einem gewählten Bild): Ein Bild lässt sich erst löschen, wenn es **nirgends** benutzt wird – gezählt werden alle Seiten
+  der Entwürfe **und jeder Veröffentlicht-Kategorie** (auch Untergruppen), Bild, Bild + Text, Galerie, Abschnitt- und Spalten-Hintergrund und das Logo (`shared/website/bildBenutzung.ts`). Lässt sich etwas davon nicht lesen (Lesefehler, kein
+  Leserecht, eine unlesbare oder ungültige Seite), heißt das „unklar“ und das Löschen bleibt gesperrt. Beim Löschen wird die Benutzung **noch einmal frisch gelesen**, dann `DELETE /files/<dateiId>`, danach die Liste neu gelesen – erst wenn das Bild
+  dort fehlt, gilt es als gelöscht (`ablageBildLoeschen`). Beim Baustein „Termine“ kommt die
   Kalenderliste aus ChurchTools (`GET /calendars`, dieselbe wie bei den Ablaufvorlagen); geht das nicht, bleibt die Eingabe der
   Nummern. Ob ChurchTools dort nur öffentliche Kalender liefert, ist **nicht gemessen** – der Hinweis im Fenster sagt, dass auf
   der Website nur Termine aus öffentlichen Kalendern erscheinen.

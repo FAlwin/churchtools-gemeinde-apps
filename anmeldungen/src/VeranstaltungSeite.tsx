@@ -52,6 +52,7 @@ import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Aenderung } from './Rueckgaengig';
 import { datumText } from './anzeige';
 import { fehlerMeldung, type Fehlermeldung } from './zustand';
+import { alsVorlageSpeichern } from './vorlagenAblage';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import s from './Startseite.module.scss';
 import v from './VeranstaltungSeite.module.scss';
@@ -208,6 +209,9 @@ export function VeranstaltungSeite({
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState<Fehlermeldung | null>(null);
   const [fenster, setFenster] = useState<Fenster>(null);
+  // A5: „Als Vorlage speichern“ im ⋯-Menü – läuft gerade? Und was ging schief (steht unter der Kopfzeile)?
+  const vorlageLaeuft = useRef(false);
+  const [vorlageFehler, setVorlageFehler] = useState<string | null>(null);
   const handy = useMedienAbfrage(HANDY_BREITE);
   // A7-1: Mitglieder einmal laden – für die Liste und die Nachprüfung (A6-5c). `null` = Entwurf, nichts geladen.
   const [mitglieder, setMitglieder] = useState<MitgliederZustand | null>(null);
@@ -455,6 +459,11 @@ export function VeranstaltungSeite({
     ...(darf
       ? [
           {
+            label: 'Als Vorlage speichern',
+            symbol: <Icon name="kopieren" size={16} />,
+            onClick: () => void alsVorlage(),
+          },
+          {
             label: 'Verwalten',
             symbol: <Icon name="zahnrad" size={16} />,
             onClick: () => setFenster('verwalten'),
@@ -462,6 +471,37 @@ export function VeranstaltungSeite({
         ]
       : []),
   ];
+  /**
+   * **Als Vorlage speichern** (A5): sofort, unter dem Namen der Veranstaltung – ohne eigenes Fenster. Die Rückmeldung steht
+   * in der Leiste (Erfolg, auch „ersetzt“); scheitert es (kein Recht, Ablage nicht eingerichtet, zu groß, Netz), steht der
+   * Grund unter der Kopfzeile.
+   */
+  const alsVorlage = async () => {
+    if (vorlageLaeuft.current) return;
+    vorlageLaeuft.current = true;
+    setVorlageFehler(null);
+    try {
+      const ergebnis = await alsVorlageSpeichern({
+        name: daten.name,
+        gruppe: daten.team?.name ?? '',
+        einstellungen: daten.einstellungen,
+      });
+      onGeaendert(
+        {
+          text:
+            ergebnis === 'ersetzt'
+              ? `Gespeichert – die Vorlage „${daten.name}“ wurde ersetzt und steht unter „Eure Vorlagen“.`
+              : 'Gespeichert – die Vorlage steht jetzt unter „Eure Vorlagen“.',
+          rueckgaengig: null,
+        },
+        false,
+      );
+    } catch (x) {
+      setVorlageFehler(fehlerMeldung(x).text);
+    } finally {
+      vorlageLaeuft.current = false;
+    }
+  };
   const schritt = (id: SchrittId) => {
     if (id === 'formular') onReiter('formular');
     else setFenster(id);
@@ -494,6 +534,11 @@ export function VeranstaltungSeite({
       {!darf && (
         <p className={v.hinweis}>
           Einrichten und freigeben kann die Leitung der Gruppe. Du kannst alles ansehen.
+        </p>
+      )}
+      {vorlageFehler && (
+        <p className={f.fehler} role="alert">
+          {vorlageFehler}
         </p>
       )}
       <VerschobenHinweis

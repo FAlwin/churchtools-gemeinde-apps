@@ -61,7 +61,11 @@ describe('Leer beginnen und die Bausteine der Teilnehmenden (A5)', () => {
     expect(e.wer).toBe('einzeln');
     expect(kastenVon(e.wer)).toBeNull();
     // Der Preis ist kein Baustein der Leiste und erscheint im Formular erst mit Auswahl oder Extras.
-    expect(nichtAus(e, 'anmeldung').filter((id) => id !== 'price')).toEqual(['name', 'mail', 'priv']);
+    expect(nichtAus(e, 'anmeldung').filter((id) => id !== 'price')).toEqual([
+      'name',
+      'mail',
+      'priv',
+    ]);
     expect(nichtAus(e, 'person')).toEqual(['pname']);
     expect(e.preis.grundpreis.art).toBe('fest');
     expect(e.preis.extras).toEqual([]);
@@ -77,7 +81,9 @@ describe('Leer beginnen und die Bausteine der Teilnehmenden (A5)', () => {
   it('Leer: alles, was die Leiste anbietet, ist „aus“, nicht gelöscht – die Bausteine lassen sich hinzufügen', () => {
     const e = neueEinstellungen('leer');
     const alle = [...e.formular.anmeldung, ...e.formular.person];
-    for (const b of EMPFOHLEN.filter((x) => ['tel', 'note', 'allergy', 'foto', 'birth'].includes(x.id)))
+    for (const b of EMPFOHLEN.filter((x) =>
+      ['tel', 'note', 'allergy', 'foto', 'birth'].includes(x.id),
+    ))
       expect(alle.find((f) => f.id === b.feld.id)?.zustand, b.id).toBe('aus');
     expect(geburtsdatumAn(e.formular)).toBe(false);
   });

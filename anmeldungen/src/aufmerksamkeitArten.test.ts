@@ -28,7 +28,12 @@ const JETZT = new Date('2026-10-12T10:00:00Z');
 
 function v(
   roh: Omit<VeranstaltungRoh, 'beschreibung'> & { beginn: string },
-  belegung: { aktiv: number; wartend: number; unbezahlt: number | null } | null,
+  belegung: {
+    aktiv: number;
+    wartend: number;
+    unbezahlt: number | null;
+    ohneFormular?: number;
+  } | null,
   max: number | null = 20,
 ): Veranstaltung {
   const e = {
@@ -77,6 +82,10 @@ function viel(): Hinweis[] {
       { id: 54, name: 'Alt', gruppeId: 9, statusId: 1, beginn: '2026-11-25T10:00' },
       { aktiv: 1, wartend: 0, unbezahlt: null },
     ),
+    v(
+      { id: 56, name: 'Ohne', gruppeId: 7, statusId: 1, beginn: '2026-11-26T10:00' },
+      { aktiv: 1, wartend: 0, unbezahlt: null, ohneFormular: 1 },
+    ),
   ];
   const abgelaufen = v(
     { id: 55, name: 'Fest', gruppeId: 9, statusId: 1, beginn: '2026-06-01T10:00' },
@@ -102,6 +111,7 @@ describe('buendeln (A3b)', () => {
       'freigabe',
       'endgueltig',
       'nachruecken',
+      'ohneFormular',
       'zahlungen',
     ]);
     // Freigabe (und Löschdatum) vor Warteliste, Warteliste vor Zahlungen.
@@ -260,6 +270,7 @@ describe('Tabelle der Arten (A3c): keine Art ohne Symbol, Ton und Rang', () => {
       freigabe: ['schild-haken', 'blau'],
       kaputt: ['warnung', 'rot'],
       nachruecken: ['people', 'orange'],
+      ohneFormular: ['dokument', 'orange'],
       zahlungen: ['euro', 'gruen'],
       endgueltig: ['trash', 'grau'],
       nachweise: ['abzeichen', 'rot'],

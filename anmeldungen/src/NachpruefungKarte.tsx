@@ -2,7 +2,11 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Icon } from '@ui/icons/icons';
 import { personLink } from '@ui/ct/links';
 import { euroText } from '@shared/anmeldung/preis';
-import type { Betragsbefund, Nachpruefung } from '@shared/anmeldung/nachpruefung';
+import type {
+  Betragsbefund,
+  Nachpruefung,
+  OhneFormularBefund,
+} from '@shared/anmeldung/nachpruefung';
 import { bedingungsText, type Bedingungsbefund } from '@shared/anmeldung/antwortenAusListe';
 import { datumText } from './anzeige';
 import { Etikett } from '@ui/bedienung/Etikett';
@@ -90,6 +94,37 @@ function BedingungsZeile({
       </div>
       <div className={v.befundGrund}>
         <span className={v.pruefInfo}>{bedingungsText(b)}</span>
+      </div>
+    </li>
+  );
+}
+
+function OhneFormularZeile({
+  b,
+  onOeffnen,
+}: {
+  b: OhneFormularBefund;
+  onOeffnen?: (schluessel: string) => void;
+}) {
+  return (
+    <li className={v.befund}>
+      <div className={v.befundOben}>
+        <span>
+          <b>{b.name}</b>
+        </span>
+        {onOeffnen ? (
+          <FensterKnopf art="link" onClick={() => onOeffnen(b.schluessel)}>
+            Anmeldung öffnen
+          </FensterKnopf>
+        ) : (
+          <a className={s.link} href={personLink(b.personId)}>
+            In ChurchTools
+            <Icon name="external" size={13} />
+          </a>
+        )}
+      </div>
+      <div className={v.befundGrund}>
+        <span className={v.pruefInfo}>Angemeldet am {datumText(b.angemeldetAm)}</span>
       </div>
     </li>
   );
@@ -202,6 +237,20 @@ export function NachpruefungKarte({
               <ul className={v.befunde}>
                 {n.bedingungen.map((b, i) => (
                   <BedingungsZeile key={i} b={b} onOeffnen={onOeffnen} />
+                ))}
+              </ul>
+            </div>
+          )}
+          {n.ohneFormular.length > 0 && (
+            <div className={v.pruefTeil}>
+              <h3>Ohne Anmeldeformular</h3>
+              <p className={v.pruefText}>
+                Über die ChurchTools-Seite angemeldet oder direkt in ChurchTools eingetragen –
+                Preis, Angaben und die Mail ans Team fehlen. Bitte nachfassen oder austragen.
+              </p>
+              <ul className={v.befunde}>
+                {n.ohneFormular.map((b) => (
+                  <OhneFormularZeile key={b.schluessel} b={b} onOeffnen={onOeffnen} />
                 ))}
               </ul>
             </div>

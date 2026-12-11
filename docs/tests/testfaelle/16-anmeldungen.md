@@ -437,3 +437,29 @@ Person (Geschlecht weiblich/männlich), nicht als Spalte der Gruppe. Ohne Wahl b
 - **Historie:** E77 (09.12.2026, Messung M18)
 
 </details>
+
+### TF-ANM-15 · Anmeldung ohne Anmeldeformular fällt auf
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz, eine freigegebene Wegwerf-Veranstaltung, deren Termin noch
+ansteht, und eine eigene Mail-Adresse mit `+` für eine neue Testperson. Ein privates Browserfenster (ohne Anmeldung).
+
+**Das muss passieren:** Eine Anmeldung, die an der Erweiterung vorbei kommt, erscheint auf Start und in der Nachprüfung –
+geändert wird nichts.
+
+1. Im privaten Fenster `https://<instanz>/publicgroup/<Gruppennummer>` öffnen, **Weiter ohne Login**, Vorname, Nachname,
+   Mail-Adresse und Datenschutz ausfüllen, **Anmeldung abschließen**.
+2. Erweiterung **Anmeldungen**, Start: Unter „Braucht deine Aufmerksamkeit“ steht die Art **Ohne Anmeldeformular**.
+   Aufgeklappt zeigt die Zeile der Veranstaltung „1 Anmeldung ohne Anmeldeformular“; ein Klick öffnet die Veranstaltung.
+3. In der Veranstaltung steht die Karte **Nachprüfung** oben mit „1 Hinweis“ und dem Abschnitt **Ohne Anmeldeformular**:
+   Name, „Angemeldet am …“ und **Anmeldung öffnen**.
+4. Gegenprobe: eine Anmeldung über den Anmeldelink der Erweiterung erscheint dort **nicht**.
+5. Aufräumen: Testperson aus der Veranstaltung austragen und löschen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/liste.ts`, `shared/anmeldung/nachpruefung.ts`, `shared/anmeldung/uebersicht.ts`, `anmeldungen/src/aufmerksamkeitArten.ts`, `anmeldungen/src/Startseite.tsx`, `anmeldungen/src/NachpruefungKarte.tsx`
+- **Automatisiert:** ja – `liste.test.ts` (Regel, Stichtag, Veranstaltung ohne Nr.-Feld, ohne Verlauf), `nachpruefung.test.ts` (Befund + Hinweis), `uebersicht.test.ts` (Belegung, Aufmerksamkeit), `aufmerksamkeitArten.test.ts`, `Startseite.test.tsx`, `VeranstaltungSeite.test.tsx`; die Anmeldung über die CT-Seite ist in `liste.testdaten.ts` (`ctSeite`) so nachgebaut, wie sie gemessen wurde
+- **Historie:** E120 (11.12.2026, Messung `messung-publicgroup-2026-12-11.md`)
+
+</details>

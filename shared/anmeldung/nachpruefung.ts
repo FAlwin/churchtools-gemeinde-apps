@@ -5,14 +5,15 @@
  * Gerechnet wird mit denselben Regeln wie im Formular (`sollBetrag` → `betragAus`, `optionenBelegt`, `optionRest`) – aus dem, was in
  * ChurchTools steht: Geburtstag, Auswahl, Extras, wer einen Platz hat, Anmeldetag. Zusammengehalten über die
  * Anmelde-Nr. (A6-5a); Anmeldungen ohne Nr. (vor dem 17.10.2026) werden beim Betrag nicht geprüft – dort weiß man nicht,
- * wer dazugehörte, und jede Prüfung wäre ein Fehlalarm.
+ * wer dazugehörte, und jede Prüfung wäre ein Fehlalarm. Anmeldungen ohne Nr. **danach** kamen an der Erweiterung vorbei
+ * (CT-Seite, direkt in ChurchTools) und stehen als eigener Befund da (`ohneFormular`, E120).
  */
 import type { OeffentlicheEinstellungen } from './formular';
 import { optionenBelegt } from './kontingent';
 import { centAusEuroText, kannEtwasKosten } from './preis';
 import { istEigeneZahlung, vonHandBetrag } from './zahlung';
 import { sollBetrag } from './sollbetrag';
-import type { ListenAnmeldung, Mitgliederstand } from './liste';
+import { ohneFormular, type ListenAnmeldung, type Mitgliederstand } from './liste';
 import { bedingungsBefunde, type Bedingungsbefund } from './antwortenAusListe';
 
 /** Ein Mitglied der Veranstaltung, wie die Nachprüfung es braucht. */
@@ -68,6 +69,14 @@ export interface AuswahlBelegung {
   zustand: 'frei' | 'ausgebucht' | 'ueberbucht' | 'unbegrenzt';
 }
 
+/** Eine Anmeldung an der Erweiterung vorbei (E120, `ohneFormular`). */
+export interface OhneFormularBefund {
+  schluessel: string;
+  name: string;
+  personId: number;
+  angemeldetAm: string;
+}
+
 export interface Nachpruefung {
   plaetze: PlatzZahlen;
   /** `null`, wenn es keinen Grundpreis „nach Auswahl“ gibt. */
@@ -77,6 +86,8 @@ export interface Nachpruefung {
   geprueft: number;
   /** Was das Formular wegen seiner Bedingungen verhindert hätte (F1e) – von Hand in ChurchTools eingetragen. */
   bedingungen: Bedingungsbefund[];
+  /** Ohne Anmeldeformular angemeldet (CT-Seite oder direkt in ChurchTools, E120) – ohne Preis und Angaben. */
+  ohneFormular: OhneFormularBefund[];
   /** Was Aufmerksamkeit braucht – `preise` ist nur eine Info und zählt nicht. */
   hinweise: number;
 }
@@ -242,16 +253,26 @@ export function nachpruefen(
   // „Platz frei – jemand wartet“ zählt seit U2-1 nicht mehr: Er steht in der Kachel und im Reiter Warteliste, wo man
   // auch nachrücken lässt (Alwin, 29.10.2026) – die Nachprüfung wiederholt ihn nicht.
   const bedingungen = bedingungsBefunde(e, anmeldungen);
+  const ohne: OhneFormularBefund[] = anmeldungen
+    .filter((a) => ohneFormular(e, a))
+    .map((a) => ({
+      schluessel: a.schluessel,
+      name: a.wer,
+      personId: a.personen[0].personId,
+      angemeldetAm: a.angemeldetAm!,
+    }));
   const hinweise =
     (auswahl?.optionen.filter((o) => o.zustand === 'ueberbucht').length ?? 0) +
     betraege.filter((b) => b.grund !== 'preise').length +
-    bedingungen.length;
+    bedingungen.length +
+    ohne.length;
   return {
     plaetze,
     auswahl,
     betraege,
     geprueft,
     bedingungen,
+    ohneFormular: ohne,
     hinweise,
   };
 }

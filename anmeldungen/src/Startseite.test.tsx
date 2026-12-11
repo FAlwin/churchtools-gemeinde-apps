@@ -187,6 +187,23 @@ describe('Startseite (A2, #480)', () => {
     expect(namen).toEqual(expect.arrayContaining(['Lobpreisabend', 'Freizeit', 'Workshop']));
   });
 
+  it('E120: „n Anmeldungen ohne Anmeldeformular“ – auch ohne Leitung, ein Klick öffnet die Veranstaltung', () => {
+    const grundkurs = v(
+      { id: 52, name: 'Grundkurs', gruppeId: 7, statusId: 1, beginn: '2026-11-14T09:30' },
+      { aktiv: 2, wartend: 0, unbezahlt: null, ohneFormular: 2 },
+      12,
+    );
+    const oeffnen = zeigen({
+      ...uebersicht(),
+      hinweise: aufmerksamkeit([grundkurs], [], new Set([9])),
+    });
+    const karte = within(abschnitt('Braucht deine Aufmerksamkeit'));
+    expect(karte.getByText('Ohne Anmeldeformular')).toBeTruthy();
+    aufklappen();
+    fireEvent.click(karte.getByText('2 Anmeldungen ohne Anmeldeformular'));
+    expect(oeffnen).toHaveBeenCalledWith(52);
+  });
+
   it('N3d: „n Personen ohne gültigen Nachweis“ – eine Zeile je Veranstaltung der Leitung, ein Klick öffnet sie', () => {
     const u = uebersicht();
     const liste = [...u.einteilung.anstehend];

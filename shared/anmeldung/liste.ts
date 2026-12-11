@@ -734,3 +734,28 @@ export function mehrfachAnzeigeTeile(f: Feld, text: string): string[] {
   const bekannt = mehrfachAntworten(f, text);
   return bekannt.length ? bekannt : [text];
 }
+
+// ── Ohne Anmeldeformular (Messung `messung-publicgroup-2026-12-11.md`, E120) ─────────────────────
+
+/**
+ * Seit diesem Tag schreibt jede Anmeldung der Erweiterung eine **Anmelde-Nr.** (A6-5a, #612) – das Formular, „Von
+ * Hand“ und später die Seite „Anmelden“ (Paket L). Ältere Anmeldungen haben keine; sie fielen sonst alle auf.
+ */
+export const ANMELDE_NR_SEIT = '2026-10-17';
+
+/**
+ * **An der Erweiterung vorbei angemeldet** (E120): ohne Anmelde-Nr., obwohl die Veranstaltung das Feld hat und die
+ * Anmeldung nach `ANMELDE_NR_SEIT` kam. So sieht eine Anmeldung über die ChurchTools-eigene Seite
+ * `/publicgroup/{id}` aus (gemessen 11.12.2026: `origin: sign-up`, Nr. leer) – oder eine Person, die jemand direkt in
+ * ChurchTools eingetragen hat. Beiden fehlen Preis, Angaben und die Mail ans Team. Sperren lässt sich das nicht: Die
+ * CT-Seite nutzt dieselben Schnittstellen wie das Formular. **Die eine Regel** für Nachprüfung und Start
+ * („Braucht deine Aufmerksamkeit“) – nicht nachbauen.
+ */
+export function ohneFormular(e: OeffentlicheEinstellungen, a: ListenAnmeldung): boolean {
+  return (
+    e.ctFelder.nr !== undefined &&
+    a.nr === null &&
+    a.angemeldetAm !== null &&
+    a.angemeldetAm >= ANMELDE_NR_SEIT
+  );
+}

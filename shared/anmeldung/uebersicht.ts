@@ -16,7 +16,13 @@ import {
   type OeffentlicheEinstellungen,
   type TerminAngabe,
 } from './formular';
-import { anmeldungenAus, listenZahlen, mitgliederstandAus, type MitgliedRoh } from './liste';
+import {
+  anmeldungenAus,
+  listenZahlen,
+  mitgliederstandAus,
+  ohneFormular,
+  type MitgliedRoh,
+} from './liste';
 import { letzterTagVon, loeschDatum } from './termin';
 import { wartenTrotzPlatz } from './nachpruefung';
 import { preisKurz } from './preis';
@@ -53,6 +59,8 @@ export interface Belegung {
    * Feld „bezahlt“ gibt – dann gibt es auch nichts zu zahlen.
    */
   unbezahlt: number | null;
+  /** Anmeldungen an der Erweiterung vorbei (E120, `ohneFormular`) – fehlt, wenn es keine gibt. */
+  ohneFormular?: number;
 }
 
 export type Phase = 'entwurf' | 'anstehend' | 'vorbei';
@@ -170,9 +178,20 @@ export function belegungAus(
     if (m.groupMemberStatus === 'waiting') wartend++;
     if (m.groupMemberStatus === 'active') aktiv++;
   }
-  if (!e || e.ctFelder.bezahlt === undefined) return { aktiv, wartend, unbezahlt: null };
-  const stand = mitgliederstandAus(mitglieder, [], new Map(), leitung, new Map());
-  return { aktiv, wartend, unbezahlt: listenZahlen(e, anmeldungenAus(e, stand, stichtag)).offen };
+  if (!e) return { aktiv, wartend, unbezahlt: null };
+  // Ohne Verlauf: Anmeldetag = Eintrittsdatum – reicht für `ohneFormular` (nur der Stichtag der Anmelde-Nr. zählt).
+  const anmeldungen = anmeldungenAus(
+    e,
+    mitgliederstandAus(mitglieder, [], new Map(), leitung, new Map()),
+    stichtag,
+  );
+  const ohne = anmeldungen.filter((a) => ohneFormular(e, a)).length;
+  return {
+    aktiv,
+    wartend,
+    unbezahlt: e.ctFelder.bezahlt === undefined ? null : listenZahlen(e, anmeldungen).offen,
+    ...(ohne > 0 ? { ohneFormular: ohne } : {}),
+  };
 }
 
 /**
@@ -244,7 +263,9 @@ export type Hinweis =
   /** A9-5 (F1): freigegeben, aber ohne Abläufe – keine eigene Bestätigung, nie gelöscht. `darf`: Routinen verwalten (F3). */
   | { art: 'einrichten'; v: Veranstaltung; darf: boolean }
   /** N3d (E25): ab 6 Wochen vor Beginn `n` verschiedene Personen ohne gültigen Nachweis – nur für die Leitung. */
-  | { art: 'nachweise'; v: Veranstaltung; n: number };
+  | { art: 'nachweise'; v: Veranstaltung; n: number }
+  /** E120: `n` Anmeldungen an der Erweiterung vorbei (CT-Seite, direkt in ChurchTools) – ohne Preis und Angaben. */
+  | { art: 'ohneFormular'; v: Veranstaltung; n: number };
 
 /**
  * **„Braucht deine Aufmerksamkeit“**, wie im Entwurf:
@@ -259,6 +280,8 @@ export type Hinweis =
  *   fragt der Aufrufer ChurchTools (`ablaeufeFehlen`).
  * - N3d (E25): `nachweise` = Veranstaltung → Zahl der Personen ohne gültigen Nachweis (nur > 0; das Fenster „ab 6 Wochen vor
  *   Beginn“ entscheidet, wer hineinkommt, `imHinweisFenster`) – **nur für die Leitung**, nur anstehend.
+ * - E120: `ohneFormular` = Anmeldungen an der Erweiterung vorbei (CT-Seite `/publicgroup/{id}`, direkt in ChurchTools) – für
+ *   alle, die die Veranstaltung sehen, nur anstehend.
  * Sonst ist vorbei vorbei: dort gibt es keine Hinweise.
  */
 export function aufmerksamkeit(
@@ -290,6 +313,7 @@ export function aufmerksamkeit(
       const frei = v.maxPlaetze === null ? null : v.maxPlaetze - aktiv;
       out.push({ art: 'nachruecken', v, frei, wartend });
     }
+    if (v.belegung.ohneFormular) out.push({ art: 'ohneFormular', v, n: v.belegung.ohneFormular });
     if (unbezahlt && leitungIn.has(v.gruppeId)) out.push({ art: 'zahlungen', v, offen: unbezahlt });
     const ohneNachweis = nachweise.get(v.id);
     if (ohneNachweis && leitungIn.has(v.gruppeId))

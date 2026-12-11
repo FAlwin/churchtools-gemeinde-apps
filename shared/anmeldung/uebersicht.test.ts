@@ -22,7 +22,7 @@ import {
   type VeranstaltungRoh,
 } from './uebersicht';
 import { anmeldungenAus, listenZahlen } from './liste';
-import { STICHTAG, e as eListe, mitglieder, stand as standListe } from './liste.testdaten';
+import { STICHTAG, ctSeite, e as eListe, mitglieder, stand as standListe } from './liste.testdaten';
 import { neueEinstellungen } from './vorlagen';
 
 /**
@@ -197,6 +197,24 @@ describe('belegungAus', () => {
     });
   });
 
+  it('ohne Anmeldeformular (E120): dieselbe Regel wie die Nachprüfung – fehlt, wenn es keine gibt', () => {
+    const formular = mitglieder('AAAAAA', [true], 10);
+    expect(belegungAus(formular, eListe(), new Set(), STICHTAG)).not.toHaveProperty('ohneFormular');
+    expect(
+      belegungAus([...formular, ctSeite(30), ctSeite(31)], eListe(), new Set(), STICHTAG),
+    ).toMatchObject({ aktiv: 3, ohneFormular: 2 });
+    // Auch ohne Feld „bezahlt“ – das Zählen hängt nicht an den Zahlungen.
+    const e = eListe();
+    const { bezahlt: _b, ...ohneBezahlt } = e.ctFelder;
+    e.ctFelder = ohneBezahlt;
+    expect(belegungAus([ctSeite(30)], e, new Set(), STICHTAG)).toEqual({
+      aktiv: 1,
+      wartend: 0,
+      unbezahlt: null,
+      ohneFormular: 1,
+    });
+  });
+
   it('ohne Feld „bezahlt“ gibt es nichts zu zahlen (null, nicht 0)', () => {
     const e = eListe();
     const { bezahlt, ...ohneBezahlt } = e.ctFelder;
@@ -310,6 +328,21 @@ describe('aufmerksamkeit', () => {
     const alt = v(roh(3, 'C', termin('2026-09-01T10:00')), { aktiv: 5, wartend: 2, unbezahlt: 2 });
     expect(aufmerksamkeit([offen, andere, alt], [], LEITUNG)).toEqual([
       { art: 'zahlungen', v: offen, offen: 2 },
+    ]);
+  });
+  it('ohne Anmeldeformular (E120): für alle, die die Veranstaltung sehen, nur solange sie ansteht', () => {
+    const b = { aktiv: 5, wartend: 0, unbezahlt: null, ohneFormular: 2 };
+    const eigene = v(roh(1, 'A', termin('2026-11-01T10:00')), b);
+    const fremde = v(roh(2, 'B', termin('2026-11-01T10:00'), { gruppeId: 7 }), b);
+    const alt = v(roh(3, 'C', termin('2026-09-01T10:00')), b);
+    const keine = v(roh(4, 'D', termin('2026-11-01T10:00')), {
+      aktiv: 5,
+      wartend: 0,
+      unbezahlt: null,
+    });
+    expect(aufmerksamkeit([eigene, fremde, alt, keine], [], LEITUNG)).toEqual([
+      { art: 'ohneFormular', v: eigene, n: 2 },
+      { art: 'ohneFormular', v: fremde, n: 2 },
     ]);
   });
   describe('N3d: Personen ohne gültigen Nachweis (E25)', () => {

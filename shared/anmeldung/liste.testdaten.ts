@@ -95,6 +95,27 @@ export function mitglieder(
   }));
 }
 
+/**
+ * **Eine Anmeldung über die ChurchTools-eigene Seite** `/publicgroup/{id}` – so, wie sie gemessen wurde
+ * (`messung-publicgroup-2026-12-11.md`, 6): nur, was der Gast ins CT-Formular tippt (hier „Betrag = 0 €“), keine
+ * Anmelde-Nr., `origin: sign-up` (Verlauf mit `dazu`).
+ */
+export function ctSeite(personId: number, am = '2026-12-11'): MitgliedRoh {
+  const betrag = e().ctFelder.betrag;
+  return {
+    personId,
+    person: { title: 'Pg Messung', domainAttributes: { firstName: 'Pg', lastName: 'Messung' } },
+    groupTypeRoleId: 32,
+    groupMemberStatus: 'active',
+    waitinglistPosition: null,
+    memberStartDate: am,
+    fields: [
+      { id: betrag, value: '0 €' },
+      { id: BEZAHLT, value: '0' },
+    ],
+  };
+}
+
 /** Der Verlaufseintrag „ist dazugekommen“ (Anmeldetag). */
 export const dazu = (
   memberId: number,

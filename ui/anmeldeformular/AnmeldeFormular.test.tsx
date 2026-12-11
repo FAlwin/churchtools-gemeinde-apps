@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
@@ -340,6 +342,22 @@ describe('Anmeldeformular (A5)', () => {
     expect(mitBild(e.gestaltung)).not.toMatch(/m-sterne|bild-seite/);
     expect(mitBild({ ...e.gestaltung, hintergrund: 'bild' })).toMatch(/bild-seite/);
     expect(mitBild({ ...e.gestaltung, aufbau: 'seite' })).toMatch(/bild-seite/);
+  });
+
+  // CSS lässt sich in jsdom nicht messen – deshalb prüfen diese zwei Tests den Quelltext der Gestaltung (gemessen
+  // wurde zusätzlich im Browser).
+  const gestaltungsQuelltext = () =>
+    readFileSync(
+      resolve(process.cwd(), '../ui/anmeldeformular/AnmeldeFormular.module.scss'),
+      'utf8',
+    );
+  const regel = (scss: string, kopf: string) =>
+    scss.match(new RegExp(`${kopf.replaceAll('.', '\\.')} \\{([^}]*)\\}`))![1];
+
+  it('E93: die Antworten (Auswahl, Ja/Nein, Extras, Haken) haben eine eigene Regel – normal statt fett', () => {
+    const r = regel(gestaltungsQuelltext(), '.pv .pf .choice,\n.pv .pf .ynb,\n.pv .pf .check');
+    expect(r).toContain('font-weight: 400');
+    expect(r).toContain('0.93em');
   });
 
   it('Schrift auf der Akzentfarbe: hell auf dunkel, dunkel auf hell', () => {

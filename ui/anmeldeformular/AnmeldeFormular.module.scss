@@ -106,7 +106,7 @@
   border-radius: var(--p-r);
   padding: 16px;
   display: grid;
-  gap: 12px;
+  gap: 22px;
 }
 .pv .sec h2 {
   font-family: var(--p-head);
@@ -116,7 +116,7 @@
 .pv .g2 {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 20px 10px;
 }
 @container pv (min-width: 520px) {
   .pv .g2 {
@@ -131,6 +131,14 @@
 .pv .pf label {
   font-size: 0.87em;
   font-weight: 700;
+}
+// E93: Die ANTWORTEN (Auswahl, Ja/Nein, Extras, Haken) sind normal und etwas größer als die fette Frage darüber –
+// sonst ist alles gleich schwer. Eigene Regel, weil `.pf label` (Frage) sie sonst mit überschreibt.
+.pv .pf .choice,
+.pv .pf .ynb,
+.pv .pf .check {
+  font-size: 0.93em;
+  font-weight: 400;
 }
 .pv .pf .opt {
   font-weight: 400;
@@ -189,7 +197,7 @@
   border-radius: calc(var(--p-r) * 0.7);
   padding: 12px;
   display: grid;
-  gap: 10px;
+  gap: 20px;
 }
 .pv .wiederholt {
   margin-left: 8px;
@@ -331,7 +339,7 @@
 }
 .pv .yn {
   display: flex;
-  gap: 8px;
+  gap: 9px;
 }
 .pv .ynb {
   flex: 1;
@@ -360,7 +368,7 @@
 }
 .pv .choices {
   display: grid;
-  gap: 6px;
+  gap: 9px;
 }
 .pv .choice {
   display: flex;

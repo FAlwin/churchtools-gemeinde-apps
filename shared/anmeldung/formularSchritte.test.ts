@@ -281,7 +281,7 @@ describe('Preis und Datenschutz auf einer übersprungenen Seite (A2-3a)', () => 
       anmeldung:
         wo === 'oben'
           ? [...ohne.slice(0, i), sb, priv, ...ohne.slice(i), price]
-          : [...ohne, price, sb, priv],
+          : [...ohne, price, { ...sb, unterKasten: true as const }, priv],
     };
   }
 
@@ -306,6 +306,8 @@ describe('Preis und Datenschutz auf einer übersprungenen Seite (A2-3a)', () => 
     const a = antworten({ mit: 'Nein' });
     const alle = seiten(f);
     const gezeigt = gezeigteSeiten(f, a, alle);
+    // Seine Seite ist die von „sb“ (unter dem Kasten, nach dem Preis) – sie wird übersprungen.
+    expect(alle.find((x) => x.unten.includes(feld(f, 'priv')))?.schritt?.id).toBe('sb');
     expect(gezeigt.at(-1)?.schritt?.id).toBe('s4');
     expect(seiteVon(alle, gezeigt, feld(f, 'priv'))).toBe(gezeigt.at(-1));
     expect(seiteFehlt(f, a, gezeigt.at(-1)!, alle)).toContain('anmeldung.priv');

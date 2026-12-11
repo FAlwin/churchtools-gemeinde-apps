@@ -7,6 +7,7 @@ import { personenNamen, kontaktVon, type Abgeschickt } from '@shared/anmeldung/s
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { AnmeldeFormular } from './AnmeldeFormular';
 import { loginAntworten, loginVersteckt, type LoginModus } from './daten';
+import type { Abschicken } from './useAbsenden';
 
 /**
  * Das Formular im Login-Modus (Paket L, L2): Die Personen stehen fest, der Kontakt kommt aus dem Profil. Geprüft gegen
@@ -36,7 +37,7 @@ const LOGIN = (o: Partial<LoginModus> = {}): LoginModus => ({
 function zeigen(
   e: OeffentlicheEinstellungen,
   login: LoginModus | undefined,
-  onAbsenden?: ReturnType<typeof vi.fn>,
+  onAbsenden?: Abschicken,
 ) {
   return render(
     <AnmeldeFormular

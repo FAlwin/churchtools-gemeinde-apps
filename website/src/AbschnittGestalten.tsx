@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ctBasis } from '@ui/ct/basis';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
@@ -6,6 +7,7 @@ import {
   AUFTEILUNGEN,
   type Abschnitt,
   type Aufteilung,
+  type BildRef,
   type Einstellungen,
   type Gestaltung,
   type Hintergrund,
@@ -14,7 +16,8 @@ import { aufteilungAendern, gestaltungAendern } from '@shared/website/bearbeiten
 import { wirksameFarben } from '@shared/website/theme';
 import { PLATZHALTER_BILD } from '@shared/website/vorlagen';
 import { Feld, Gruppe } from './Felder';
-import { PLATZHALTER_ADRESSE } from './vorschauHtml';
+import { BildFeld } from './BildFeld';
+import { bildAdresseFuer } from './vorschauHtml';
 import { neueId } from './ids';
 import { ankerMeldung } from './regeln';
 import styles from './Fenster.module.scss';
@@ -123,7 +126,9 @@ export function AbschnittGestalten({
           >
             <span
               className={styles.farbe}
-              style={{ background: `center / cover url("${PLATZHALTER_ADRESSE}")` }}
+              style={{
+                background: `center / cover url("${bildAdresseFuer(ctBasis(), g.hintergrund.art === 'bild' ? g.hintergrund.bild : PLATZHALTER_BILD, 96)}")`,
+              }}
             />
             Foto
           </button>
@@ -142,6 +147,10 @@ export function AbschnittGestalten({
         )}
         {g.hintergrund.art === 'bild' && (
           <FotoWahl
+            bild={g.hintergrund.bild}
+            onBild={(bild) =>
+              g.hintergrund.art === 'bild' && hintergrund({ ...g.hintergrund, bild })
+            }
             abdunkeln={g.hintergrund.abdunkeln}
             onAbdunkeln={(n) =>
               g.hintergrund.art === 'bild' && hintergrund({ ...g.hintergrund, abdunkeln: n })
@@ -297,23 +306,21 @@ export function AbschnittGestalten({
   );
 }
 
-/** Das Foto eines Abschnitts: vorerst nur das Platzhalter-Bild – echte Bilder kommen mit W4 (Bilder-Ablage). */
+/** Das Foto eines Abschnitts (W4-2a): das Bildfeld der Ablage, darunter wie stark es abgedunkelt wird. */
 function FotoWahl({
+  bild,
+  onBild,
   abdunkeln,
   onAbdunkeln,
 }: {
+  bild: BildRef;
+  onBild: (bild: BildRef) => void;
   abdunkeln: number;
   onAbdunkeln: (n: number) => void;
 }) {
   return (
     <>
-      <div className={styles.fotoPlatz}>
-        <img src={PLATZHALTER_ADRESSE} alt="" />
-        <p>
-          Hier steht vorerst ein Platzhalter-Bild. Eigene Bilder hochladen und auswählen kommt in
-          einem der nächsten Schritte.
-        </p>
-      </div>
+      <BildFeld label="Foto" bild={bild} onAendern={onBild} />
       <Feld label={`Abdunkeln: ${abdunkeln} %`} hilfe="Damit der Text auf dem Foto lesbar bleibt.">
         {(id) => (
           <input

@@ -603,7 +603,7 @@ Alle Fenster sind die gewohnten Fenster der Erweiterungen (`Sheet`, mittig):
   „Fertig“ prüft und speichert. Leistenaktionen (verschieben, kopieren, einfügen, löschen) und direkt getippter Text speichern gleich.
 - **Weniger Spalten:** Die Inhalte der wegfallenden Spalten wandern hinten in die letzte – nie geht ein Baustein verloren
   (`aufteilungAendern`, getestet für jede Aufteilung in jede andere).
-- **Bilder** sind in W3a-2 ein Platzhalter (klar beschriftet); die Bildwahl kommt mit W4. Beim Baustein „Termine“ kommt die
+- **Bilder** wählt man seit W4-2a im Fenster „Bild wählen“ (Bildablage, „Hochladen“, bei der Galerie mehrere auf einmal); „Keine Beschreibung“ schreibt einen leeren Alternativtext. Beim Baustein „Termine“ kommt die
   Kalenderliste aus ChurchTools (`GET /calendars`, dieselbe wie bei den Ablaufvorlagen); geht das nicht, bleibt die Eingabe der
   Nummern. Ob ChurchTools dort nur öffentliche Kalender liefert, ist **nicht gemessen** – der Hinweis im Fenster sagt, dass auf
   der Website nur Termine aus öffentlichen Kalendern erscheinen.
@@ -627,7 +627,7 @@ ChurchTools noch an die Sitzung noch an die Erweiterung (`website/src/Vorschau.t
 - Die Vorschau bekommt **kein Seiten-Skript** (`skriptAdresse` fehlt, es steht kein `<script src>` im Dokument).
 - **Schriften** kommen als `data:`-Adresse ins Dokument (s. „Aussehen“); bis eine Datei geladen ist – und für eigene Schriften
   bis W4 – gilt die Ersatzschrift.
-- **Bilder** sind ein neutrales Platzhalter-Bild (echte Bilder: W4).
+- **Bilder** aus der Ablage erscheinen in echt; ohne Auswahl bleibt das neutrale Platzhalter-Bild.
 - Termine, Beiträge, Slider, Livestream und Gruppen sind in der Vorschau leer – der Renderer zeigt seine Leer-Hinweise.
 - Links auf andere Seiten führen in der Vorschau nirgendwohin; mit der Bearbeiten-Ebene tut auch ein Klick auf einen Link und das
   Abschicken eines Formulars nichts.

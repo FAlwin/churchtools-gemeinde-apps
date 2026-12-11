@@ -7,11 +7,12 @@ import { Icon } from '@ui/icons/icons';
 import { kalenderAus } from '@shared/ct/ablaufAnlegen';
 import type { CtKalender } from '@shared/ct/typen';
 import { istErlaubteAdresse, type Baustein, type Seite } from '@shared/website/modell';
-import { PLATZHALTER_BILD, PLATZHALTER_LINK } from '@shared/website/vorlagen';
+import { PLATZHALTER_LINK } from '@shared/website/vorlagen';
+import { BildFeld, BilderHinzufuegen } from './BildFeld';
 import { Feld, Gruppe, Haken, ZahlenListe, ZahlFeld } from './Felder';
 import { markdownAnwenden, type MarkdownArt } from './markdownLeiste';
 import { ohneFeld, zielAusWert, zielWert } from './regeln';
-import { PLATZHALTER_ADRESSE } from './vorschauHtml';
+import bildStile from './Bilder.module.scss';
 import styles from './Fenster.module.scss';
 
 /**
@@ -68,18 +69,8 @@ export function BausteinFelder({
     case 'bild':
       return (
         <>
-          <BildPlatz />
-          <Feld label="Beschreibung für Blinde und Suchmaschinen">
-            {(id) => (
-              <input
-                id={id}
-                className={styles.eingabe}
-                value={b.alt}
-                maxLength={300}
-                onChange={(e) => onAendern({ ...b, alt: e.target.value })}
-              />
-            )}
-          </Feld>
+          <BildFeld bild={b.bild} onAendern={(bild) => onAendern({ ...b, bild })} />
+          <BeschreibungFeld b={b} onAendern={onAendern} />
           <Feld label="Bildunterschrift (optional)">
             {(id) => (
               <input
@@ -104,18 +95,8 @@ export function BausteinFelder({
     case 'bildText':
       return (
         <>
-          <BildPlatz />
-          <Feld label="Beschreibung für Blinde und Suchmaschinen">
-            {(id) => (
-              <input
-                id={id}
-                className={styles.eingabe}
-                value={b.alt}
-                maxLength={300}
-                onChange={(e) => onAendern({ ...b, alt: e.target.value })}
-              />
-            )}
-          </Feld>
+          <BildFeld bild={b.bild} onAendern={(bild) => onAendern({ ...b, bild })} />
+          <BeschreibungFeld b={b} onAendern={onAendern} />
           <Gruppe label="Bild steht">
             <Segment
               verbunden
@@ -412,20 +393,55 @@ function MarkdownFeld({
   );
 }
 
-// ── Bilder (vorerst Platzhalter) ─────────────────────────────────────────────────────────────────────────────
+// ── Bilder ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Die Bildwahl kommt mit W4 (Bilder-Ablage) – bis dahin steht überall das Platzhalter-Bild. */
-function BildPlatz() {
+/**
+ * **Die Beschreibung eines Bildes** (W4-2a, E-W35; Entwurf w4-2-v1): ein Feld, darunter die Erklärung und der Haken „Keine
+ * Beschreibung“. Der Haken sperrt das Feld; der Renderer schreibt dann `alt=""` (`bildAlt`). Der Text bleibt dabei stehen, falls
+ * der Haken wieder verschwindet. Gilt für Bild, Bild + Text und jedes Galerie-Bild. Dass eins von beiden da sein muss, prüft W4-2b.
+ */
+function BeschreibungFeld<T extends { alt: string; ohneBeschreibung?: true }>({
+  b,
+  titel = 'Bildbeschreibung',
+  onAendern,
+}: {
+  b: T;
+  titel?: string;
+  onAendern: (neu: T) => void;
+}) {
+  const ohne = b.ohneBeschreibung === true;
   return (
-    <div className={styles.fotoPlatz}>
-      <img src={PLATZHALTER_ADRESSE} alt="" />
-      <p>
-        Hier steht vorerst ein Platzhalter-Bild. Eigene Bilder hochladen und auswählen kommt in
-        einem der nächsten Schritte.
-      </p>
-    </div>
+    <>
+      <Feld
+        label={titel}
+        hilfe="Für Menschen, die das Bild nicht sehen – zum Beispiel mit einer Vorlese-Hilfe. Ein kurzer Satz genügt."
+      >
+        {(id) => (
+          <input
+            id={id}
+            className={styles.eingabe}
+            value={b.alt}
+            maxLength={300}
+            disabled={ohne}
+            placeholder="Was ist auf dem Bild zu sehen?"
+            onChange={(e) => onAendern({ ...b, alt: e.target.value })}
+          />
+        )}
+      </Feld>
+      <Haken
+        an={ohne}
+        onChange={(an) =>
+          onAendern(an ? { ...b, ohneBeschreibung: true } : (ohneFeld(b, 'ohneBeschreibung') as T))
+        }
+      >
+        Keine Beschreibung – das Bild zeigt nichts Wichtiges
+      </Haken>
+    </>
   );
 }
+
+/** Mehr als 50 Bilder nimmt das Modell in einer Galerie nicht an. */
+const GALERIE_MAX = 50;
 
 function GalerieFelder({
   b,
@@ -434,32 +450,20 @@ function GalerieFelder({
   b: Extract<Baustein, { typ: 'galerie' }>;
   onAendern: Aendern<Extract<Baustein, { typ: 'galerie' }>>;
 }) {
-  const setze = (n: number, teil: Partial<(typeof b.bilder)[number]>) =>
-    onAendern({ ...b, bilder: b.bilder.map((x, i) => (i === n ? { ...x, ...teil } : x)) });
+  const setze = (n: number, neu: (typeof b.bilder)[number]) =>
+    onAendern({ ...b, bilder: b.bilder.map((x, i) => (i === n ? neu : x)) });
   return (
     <>
-      <BildPlatz />
       {b.bilder.map((x, n) => (
-        <div key={n} className={styles.knopfBlock}>
-          <input
-            className={styles.eingabe}
-            aria-label={`Beschreibung von Bild ${n + 1}`}
-            placeholder={`Beschreibung von Bild ${n + 1}`}
-            value={x.alt}
-            maxLength={300}
-            onChange={(e) => setze(n, { alt: e.target.value })}
-          />
-          <input
-            className={styles.eingabe}
-            aria-label={`Unterschrift von Bild ${n + 1}`}
-            placeholder="Unterschrift (optional)"
-            value={x.unterschrift ?? ''}
-            maxLength={300}
-            onChange={(e) => setze(n, { unterschrift: e.target.value || undefined })}
+        <div key={n} className={bildStile.galerieBild}>
+          <BildFeld
+            label={`Bild ${n + 1}`}
+            bild={x.bild}
+            onAendern={(bild) => setze(n, { ...x, bild })}
           />
           <button
             type="button"
-            className={styles.sehrKlein}
+            className={bildStile.entfernen}
             title={`Bild ${n + 1} entfernen`}
             aria-label={`Bild ${n + 1} entfernen`}
             disabled={b.bilder.length <= 1}
@@ -467,21 +471,33 @@ function GalerieFelder({
           >
             <Icon name="x" size={16} />
           </button>
+          <BeschreibungFeld
+            b={x}
+            titel={`Bildbeschreibung von Bild ${n + 1}`}
+            onAendern={(neu) => setze(n, neu)}
+          />
+          <Feld label={`Unterschrift von Bild ${n + 1} (optional)`}>
+            {(id) => (
+              <input
+                id={id}
+                className={styles.eingabe}
+                value={x.unterschrift ?? ''}
+                maxLength={300}
+                onChange={(e) => setze(n, { ...x, unterschrift: e.target.value || undefined })}
+              />
+            )}
+          </Feld>
         </div>
       ))}
-      <FensterKnopf
-        art="zweit"
-        disabled={b.bilder.length >= 50}
-        onClick={() =>
+      <BilderHinzufuegen
+        platz={GALERIE_MAX - b.bilder.length}
+        onHinzufuegen={(neue) =>
           onAendern({
             ...b,
-            bilder: [...b.bilder, { bild: PLATZHALTER_BILD, alt: 'Bildbeschreibung' }],
+            bilder: [...b.bilder, ...neue.map((bild) => ({ bild, alt: '' }))],
           })
         }
-      >
-        <Icon name="plus" size={16} />
-        Bild
-      </FensterKnopf>
+      />
     </>
   );
 }

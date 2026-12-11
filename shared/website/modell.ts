@@ -89,7 +89,10 @@ export const linkSchema = z.discriminatedUnion('art', [
 ]);
 export type Link = z.infer<typeof linkSchema>;
 
-/** Undurchsichtige Bild-Kennung – was die `id` ist, legt W4 fest. Der Renderer bildet nie selbst Adressen. */
+/**
+ * Undurchsichtige Bild-Kennung. Seit W4-1: `"<dateiId>/<hash>"` einer ChurchTools-Datei (Adresse: `ctBildAdresse` in `bilder.ts`);
+ * alles andere (`'platzhalter'`) ist ein Platzhalter. Der Renderer bildet nie selbst Adressen.
+ */
 export const bildRefSchema = z.object({
   id: z.string().min(1).max(200),
   breite: z.number().int().min(1).max(20000).optional(),
@@ -99,6 +102,12 @@ export type BildRef = z.infer<typeof bildRefSchema>;
 
 const altSchema = z.string().max(300); // Pflichtfeld, darf aber leer sein (reine Zierbilder)
 const unterschriftSchema = z.string().max(300).optional();
+/**
+ * „Keine Beschreibung – das Bild zeigt nichts Wichtiges“ (W4-2a, E-W35): ein bewusster Haken statt eines leeren Feldes. Ist er
+ * gesetzt, schreibt der Renderer `alt=""` (`bildAlt` in `render.ts`) – gleich, was im Feld steht; die Pflicht, eins von beiden zu
+ * tun, prüft W4-2b. Nur `true` oder fehlend: „aus“ gibt es nicht, damit ein Stand ohne Haken genauso aussieht wie vorher.
+ */
+const ohneBeschreibungSchema = z.literal(true).optional();
 
 // ── Bausteine (§3.4) ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -120,6 +129,7 @@ export const bausteinSchema = z.discriminatedUnion('typ', [
     id: idSchema,
     bild: bildRefSchema,
     alt: altSchema,
+    ohneBeschreibung: ohneBeschreibungSchema,
     unterschrift: unterschriftSchema,
     /** Das Bild füllt die ganze Spalte (für die Foto-Hälfte neben einer Farbfläche). */
     fuellen: z.boolean().optional(),
@@ -129,6 +139,7 @@ export const bausteinSchema = z.discriminatedUnion('typ', [
     id: idSchema,
     bild: bildRefSchema,
     alt: altSchema,
+    ohneBeschreibung: ohneBeschreibungSchema,
     markdown: markdownSchema,
     bildSeite: z.enum(['links', 'rechts']),
   }),
@@ -136,7 +147,14 @@ export const bausteinSchema = z.discriminatedUnion('typ', [
     typ: z.literal('galerie'),
     id: idSchema,
     bilder: z
-      .array(z.object({ bild: bildRefSchema, alt: altSchema, unterschrift: unterschriftSchema }))
+      .array(
+        z.object({
+          bild: bildRefSchema,
+          alt: altSchema,
+          ohneBeschreibung: ohneBeschreibungSchema,
+          unterschrift: unterschriftSchema,
+        }),
+      )
       .min(1)
       .max(50),
   }),

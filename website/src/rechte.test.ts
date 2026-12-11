@@ -4,7 +4,7 @@ import { _vergissModul } from '@ui/ct/modulPort';
 import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 import { leitungAusWerten } from '@shared/website/mailWerte';
 import type { Wert } from '@shared/ct/modulDaten';
-import { sollRechte, type Kategorien } from '@shared/website/rechte';
+import { sollRechte, wikiNummernAus, type Kategorien } from '@shared/website/rechte';
 import { datenRechteNummernAus, type Recht } from '@shared/ct/rollenRechte';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
 import {
@@ -35,10 +35,22 @@ const DEFINITIONEN = {
         { authId: 2088, key: 'delete custom data' },
       ],
     },
+    {
+      // Wiki-Rechte je Kategorie (Messung W4: 502/503); „view“ (501) wird nicht gebraucht.
+      key: 'churchwiki',
+      permissions: [
+        { authId: 501, key: 'view' },
+        { authId: 502, key: 'view category' },
+        { authId: 503, key: 'edit category' },
+      ],
+    },
   ],
 };
-const N = datenRechteNummernAus(DEFINITIONEN, 'website')!;
+const N = { ...datenRechteNummernAus(DEFINITIONEN, 'website')!, ...wikiNummernAus(DEFINITIONEN)! };
 const KAT: Kategorien = { entwuerfe: 104, veroeffentlicht: 107 };
+/** Die Bildablage, wie der Nachbau sie anlegt: die erste Wiki-Kategorie bekommt 301 – darauf rechnet das Soll in den Tests. */
+const BILDER = 301;
+const KAT_B: Kategorien = { ...KAT, bilder: BILDER };
 const GRUPPE = 344;
 const ROLLEN = [
   { id: 3290, name: 'Leiter', isLeader: true, isActive: true },
@@ -79,6 +91,13 @@ let kategorien: { id: number; shorty: string; name: string }[];
 let kategorieAufrufe: string[];
 /** Option: Schreibaufrufe an diese Rolle scheitern (503) – z. B. eine Website-Rolle beim Nachziehen. */
 let scheitereAnRolle: number | null;
+/** Das Wiki: Kategorien und ihre Seiten; je Schreibaufruf mitgeschrieben. Optionen: ChurchTools „nimmt an“, legt aber nichts an. */
+let wikiKategorien: { id: number; name: string }[];
+let wikiSeiten: Map<number, { identifier: string; title: string }[]>;
+let wikiAufrufe: string[];
+let wikiIgnoriert: 'kategorie' | 'seite' | null;
+let wikiVerweigert: boolean;
+let ohneWikiRechte: boolean;
 
 const r = (rolle: number, authId: number, dataId: number | null = null): Recht => ({
   rolle,
@@ -99,6 +118,12 @@ beforeEach(() => {
   kategorien = [];
   kategorieAufrufe = [];
   scheitereAnRolle = null;
+  wikiKategorien = [];
+  wikiSeiten = new Map();
+  wikiAufrufe = [];
+  wikiIgnoriert = null;
+  wikiVerweigert = false;
+  ohneWikiRechte = false;
   scheitereBei = null;
   ignoriere = null;
   leseFehler = false;
@@ -106,16 +131,28 @@ beforeEach(() => {
   vi.mocked(ctDaten).mockImplementation((pfad: string) => {
     aufrufe.push(`GET ${pfad}`);
     if (leseFehler) return Promise.reject(new ApiError(504, 'weg'));
-    if (pfad === '/permissions/definitions') return Promise.resolve(DEFINITIONEN as never);
+    if (pfad === '/permissions/definitions')
+      return Promise.resolve(
+        (ohneWikiRechte
+          ? { modules: DEFINITIONEN.modules.filter((m) => m.key !== 'churchwiki') }
+          : DEFINITIONEN) as never,
+      );
     if (pfad === '/custommodules')
       return Promise.resolve([{ id: MODUL, shorty: 'website' }] as never);
     if (pfad === WERTE_PFAD) return Promise.resolve(werte.map((w) => ({ ...w })) as never);
     if (pfad === `/groups/${GRUPPE}/roles`) return Promise.resolve(ROLLEN as never);
     if (pfad === `/groups/${JUGEND}/roles`) return Promise.resolve(ROLLEN_JUGEND as never);
+    if (pfad === `/groups/${GRUPPE}`)
+      return Promise.resolve({ id: GRUPPE, name: 'Website' } as never);
     if (pfad === `/groups/${JUGEND}`)
       return Promise.resolve({ id: JUGEND, name: 'Website – Jugend' } as never);
     if (pfad === '/groups/hierarchies') return Promise.resolve(hierarchie as never);
     if (pfad === KAT_PFAD) return Promise.resolve(kategorien.map((k) => ({ ...k })) as never);
+    if (pfad === '/wiki/categories')
+      return Promise.resolve(wikiKategorien.map((k) => ({ ...k })) as never);
+    const wikiSeitenPfad = /^\/wiki\/categories\/(\d+)\/pages$/.exec(pfad);
+    if (wikiSeitenPfad)
+      return Promise.resolve((wikiSeiten.get(Number(wikiSeitenPfad[1])) ?? []) as never);
     const rolle = Number(/group_role\/(\d+)$/.exec(pfad)?.[1]);
     return Promise.resolve(
       rechte
@@ -124,13 +161,30 @@ beforeEach(() => {
     );
   });
   vi.mocked(ctAnfrage).mockImplementation((pfad: string, init) => {
+    if (pfad.startsWith('/wiki/')) {
+      wikiAufrufe.push(`${init?.method ?? 'GET'} ${pfad}`);
+      if (wikiVerweigert) return Promise.reject(new ApiError(403, 'Nur Admin.'));
+      const j = JSON.parse(String(init?.body)) as { name?: string; title?: string };
+      if (pfad === '/wiki/categories') {
+        const id = 301 + wikiKategorien.length;
+        if (wikiIgnoriert !== 'kategorie') wikiKategorien.push({ id, name: j.name ?? '' });
+        return Promise.resolve({ data: { id } } as never);
+      }
+      const k = Number(/categories\/(\d+)\/pages/.exec(pfad)?.[1]);
+      const identifier = `seite-${k}-${(wikiSeiten.get(k) ?? []).length}`;
+      if (wikiIgnoriert !== 'seite')
+        wikiSeiten.set(k, [...(wikiSeiten.get(k) ?? []), { identifier, title: j.title ?? '' }]);
+      return Promise.resolve({ data: { identifier } } as never);
+    }
     if (pfad.startsWith(WERTE_PFAD)) {
       const methode = init?.method ?? 'GET';
       wertAufrufe.push(methode);
-      if (wertFehler === 503) return Promise.reject(new ApiError(503, 'kurz weg'));
-      if (wertFehler === 401) return Promise.reject(new ApiError(401, 'abgemeldet'));
-      rechteBeimWertSchreiben = rechte.map((x) => ({ ...x }));
       const j = JSON.parse(String(init?.body)) as { id?: number; value: string };
+      // Der Fehler gilt dem Leitungs-Wert; der Wert der Bildablage kommt vorher und geht durch (eigene Tests unten).
+      const leitung = j.value.includes('website-leitung');
+      if (leitung && wertFehler === 503) return Promise.reject(new ApiError(503, 'kurz weg'));
+      if (leitung && wertFehler === 401) return Promise.reject(new ApiError(401, 'abgemeldet'));
+      if (leitung) rechteBeimWertSchreiben = rechte.map((x) => ({ ...x }));
       if (methode === 'POST')
         werte.push({ id: 900 + werte.length, dataCategoryId: KAT.entwuerfe, value: j.value });
       else werte = werte.map((w) => (w.id === j.id ? { ...w, value: j.value } : w));
@@ -164,7 +218,7 @@ beforeEach(() => {
 const soll = (...p: [number, 'keine' | 'redakteur' | 'leitung'][]) =>
   sollRechte(
     p.map(([rolle, stufe]) => ({ rolle, stufe })),
-    KAT,
+    KAT_B,
     N,
   );
 const schl = (x: Recht) => `${x.rolle}:${x.authId}:${x.dataId ?? '-'}`;
@@ -274,10 +328,30 @@ describe('rechteSetzen', () => {
 
   it('Schreiben ohne Recht: Meldung nennt „Personen administrieren“', async () => {
     await rechteSetzen(GRUPPE, KAT, [{ rolle: 3290, stufe: 'leitung' }]);
-    const init = vi.mocked(ctAnfrage).mock.calls[0][1];
+    const init = vi.mocked(ctAnfrage).mock.calls.find(([pfad]) => pfad.includes('group_role'))![1];
     expect(init?.verweigert).toMatch(/Personen administrieren/);
   });
 });
+
+/** Die Bildablage ist schon eingerichtet: Wiki-Kategorie 301 mit ihrer Seite, dazu der Wert in „Entwürfe“. */
+const BILDER_SEITE = 'seite-301-0';
+const bildablageVorhanden = () => {
+  wikiKategorien = [{ id: BILDER, name: 'Website: Bilder · Website' }];
+  wikiSeiten = new Map([[BILDER, [{ identifier: BILDER_SEITE, title: 'Bilder' }]]]);
+  werte.push({
+    id: 800,
+    dataCategoryId: KAT.entwuerfe,
+    value: JSON.stringify({
+      art: 'website-bilder',
+      fassung: 1,
+      kategorie: BILDER,
+      seite: BILDER_SEITE,
+    }),
+  });
+};
+
+/** Die Werte der Leitung – daneben liegt seit W4-1 der Wert der Bildablage in „Entwürfe“. */
+const leitungWerte = () => werte.filter((w) => w.value.includes('"website-leitung"'));
 
 describe('rechteSetzen – wer die Leitung ist, wird festgehalten (W3b-3)', () => {
   const WAHL = [
@@ -289,7 +363,7 @@ describe('rechteSetzen – wer die Leitung ist, wird festgehalten (W3b-3)', () =
   it('schreibt `website-leitung` in „Entwürfe“: genau die Rollen mit Stufe Leitung', async () => {
     await rechteSetzen(GRUPPE, KAT, [...WAHL, { rolle: 3296, stufe: 'leitung' }]);
     expect(leitungAusWerten(werte)).toEqual([3290, 3296]);
-    expect(werte).toHaveLength(1);
+    expect(leitungWerte()).toHaveLength(1);
   });
 
   it('erst NACH dem Setzen der Rechte – zu dem Zeitpunkt stehen sie schon so da', async () => {
@@ -302,8 +376,7 @@ describe('rechteSetzen – wer die Leitung ist, wird festgehalten (W3b-3)', () =
   it('übernimmt ChurchTools die Rechte nicht (NichtUebernommen), wird die Leitung NICHT festgehalten', async () => {
     ignoriere = 'PUT';
     await expect(rechteSetzen(GRUPPE, KAT, WAHL)).rejects.toThrow(NichtUebernommen);
-    expect(wertAufrufe).toEqual([]);
-    expect(werte).toEqual([]);
+    expect(leitungWerte()).toEqual([]);
   });
 
   it('Rollen fremder Gruppen kommen nicht in die Leitung', async () => {
@@ -322,8 +395,9 @@ describe('rechteSetzen – wer die Leitung ist, wird festgehalten (W3b-3)', () =
     await rechteSetzen(GRUPPE, KAT, WAHL);
     await rechteSetzen(GRUPPE, KAT, [{ rolle: 3287, stufe: 'leitung' }]);
     expect(leitungAusWerten(werte)).toEqual([3287]);
-    expect(werte).toHaveLength(1);
-    expect(wertAufrufe).toEqual(['POST', 'PUT']);
+    expect(leitungWerte()).toHaveLength(1);
+    // Bildablage (einmal angelegt, danach unverändert), Leitung angelegt, Leitung geändert.
+    expect(wertAufrufe).toEqual(['POST', 'POST', 'PUT']);
   });
 
   it('scheitert das Festhalten (503): eigene Meldung – die Rechte STEHEN –, der nächste Versuch holt es nach', async () => {
@@ -332,7 +406,7 @@ describe('rechteSetzen – wer die Leitung ist, wird festgehalten (W3b-3)', () =
     expect(e).toBeInstanceOf(LeitungNichtFestgehalten);
     expect((e as Error).message).toMatch(/Die Rechte sind gesetzt/);
     expect(sortiert(rechte)).toEqual(sortiert(soll([3290, 'leitung'], [3287, 'redakteur'])));
-    expect(werte).toEqual([]);
+    expect(leitungWerte()).toEqual([]);
     wertFehler = null;
     await rechteSetzen(GRUPPE, KAT, WAHL);
     expect(leitungAusWerten(werte)).toEqual([3290]);
@@ -381,6 +455,7 @@ describe('ladeRollen / pruefeRechte', () => {
   });
 
   it('pruefeRechte: nichts gesetzt → „nichts“; Soll gesetzt → null; abweichend → mit Namen', async () => {
+    bildablageVorhanden();
     expect(await pruefeRechte(GRUPPE, KAT)).toEqual({ art: 'nichts' });
     rechte = [...soll([3290, 'leitung']), ...soll([3287, 'redakteur'])];
     expect(await pruefeRechte(GRUPPE, KAT)).toBeNull();
@@ -407,7 +482,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
     name: 'Website: Veröffentlicht · Website – Jugend',
   };
   const VOLL = (kategorie = 117): Kategorien => ({
-    ...KAT,
+    ...KAT_B,
     untergruppen: [{ gruppe: JUGEND, kategorie }],
   });
   const sollUG = (kategorie = 117) =>
@@ -418,7 +493,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   ) =>
     sollRechte(
       p.map(([rolle, stufe]) => ({ rolle, stufe })),
-      kategorie === null ? KAT : VOLL(kategorie),
+      kategorie === null ? KAT_B : VOLL(kategorie),
       N,
     );
 
@@ -565,6 +640,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('pruefeRechte: nicht eingerichtete Untergruppe → Hinweis; eingerichtet → keiner; fehlt den Website-Rollen das Recht an ihr → „weicht ab“', async () => {
+    bildablageVorhanden();
     expect(await pruefeRechte(GRUPPE, KAT)).toEqual({
       art: 'untergruppen',
       untergruppen: [{ name: 'Website – Jugend', art: 'nicht-eingerichtet' }],
@@ -587,5 +663,134 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
     );
     expect(await pruefeRechte(GRUPPE, KAT)).toBeNull();
     expect(aufrufe).toContain('GET /permissions/definitions');
+  });
+});
+
+describe('Bildablage (W4-1, E-W33): sicherstellen, Rechte daran, Startprüfung', () => {
+  const WAHL = [
+    { rolle: 3290, stufe: 'leitung' as const },
+    { rolle: 3287, stufe: 'redakteur' as const },
+    { rolle: 3296, stufe: 'keine' as const },
+  ];
+  const wikiRechte = (rolle: number) =>
+    rechte.filter(
+      (x) => x.rolle === rolle && (x.authId === N.wikiSehen || x.authId === N.wikiBearbeiten),
+    );
+  const bilderWerte = () => werte.filter((w) => w.value.includes('"website-bilder"'));
+
+  it('„Rechte setzen“ legt zuerst die Bildablage an (Kategorie, Seite „Bilder“, Wert) und setzt DANN die Rechte – Redakteur wie Leitung bekommen beide Wiki-Rechte', async () => {
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    expect(wikiKategorien).toEqual([{ id: BILDER, name: 'Website: Bilder · Website' }]);
+    expect(wikiSeiten.get(BILDER)).toHaveLength(1);
+    expect(bilderWerte()).toHaveLength(1);
+    // Das allererste Schreiben ist das Anlegen der Wiki-Kategorie – vor jedem Recht.
+    expect(vi.mocked(ctAnfrage).mock.calls[0][0]).toBe('/wiki/categories');
+    expect(sortiert(wikiRechte(3290))).toEqual(
+      sortiert([r(3290, N.wikiSehen, BILDER), r(3290, N.wikiBearbeiten, BILDER)]),
+    );
+    expect(wikiRechte(3287)).toHaveLength(2);
+    expect(wikiRechte(3296)).toEqual([]); // „Kein Zugriff“
+    expect(sortiert(rechte)).toEqual(sortiert(soll([3290, 'leitung'], [3287, 'redakteur'])));
+  });
+
+  it('erneut: die Bildablage wird wiederverwendet – nichts Neues im Wiki, kein neuer Wert', async () => {
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    wikiAufrufe = [];
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    expect(wikiAufrufe).toEqual([]);
+    expect(wikiKategorien).toHaveLength(1);
+    expect(bilderWerte()).toHaveLength(1);
+  });
+
+  it('Herabstufen auf „Kein Zugriff“ entzieht die Wiki-Rechte; Wiki-Rechte an einer FREMDEN Kategorie bleiben', async () => {
+    rechte = [r(3287, N.wikiSehen, 555), r(3287, N.wikiBearbeiten, 555)];
+    await rechteSetzen(GRUPPE, KAT, [{ rolle: 3287, stufe: 'redakteur' }]);
+    expect(wikiRechte(3287)).toHaveLength(4);
+    await rechteSetzen(GRUPPE, KAT, [{ rolle: 3287, stufe: 'keine' }]);
+    expect(wikiRechte(3287).map((x) => x.dataId)).toEqual([555, 555]);
+  });
+
+  it('mit eingerichteter Untergruppe: „Rechte setzen“ der Website entzieht die Wiki-Rechte nicht wieder (`bilder` geht beim Zusammenbauen nicht verloren)', async () => {
+    hierarchie = [
+      { groupId: GRUPPE, children: [JUGEND] },
+      { groupId: JUGEND, parents: [GRUPPE] },
+    ];
+    kategorien = [
+      {
+        id: 117,
+        shorty: 'veroeffentlicht-g347',
+        name: 'Website: Veröffentlicht · Website – Jugend',
+      },
+    ];
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    expect(aufrufe.filter((a) => a.startsWith('DELETE'))).toEqual([]);
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    expect(aufrufe.filter((a) => a.startsWith('DELETE'))).toEqual([]);
+    expect(wikiRechte(3290)).toHaveLength(2);
+  });
+
+  it('Untergruppe einrichten: auch ihre Rollen bekommen die Wiki-Rechte; die Bildablage entsteht, wenn sie fehlt', async () => {
+    hierarchie = [
+      { groupId: GRUPPE, children: [JUGEND] },
+      { groupId: JUGEND, parents: [GRUPPE] },
+    ];
+    rechte = [];
+    await untergruppeRechteSetzen(GRUPPE, KAT, { id: JUGEND, name: 'Website – Jugend' }, [
+      { rolle: 3323, stufe: 'leitung' },
+      { rolle: 3320, stufe: 'redakteur' },
+    ]);
+    expect(wikiKategorien).toHaveLength(1);
+    expect(wikiRechte(3323)).toHaveLength(2);
+    expect(wikiRechte(3320)).toHaveLength(2);
+    // Die Website-Rollen (hier ohne Rechte = „Kein Zugriff“) bekommen nichts.
+    expect(wikiRechte(3290)).toEqual([]);
+  });
+
+  it('403 beim Anlegen im Wiki: verständliche Meldung (nur Admin), und es wird KEIN Recht gesetzt', async () => {
+    wikiVerweigert = true;
+    await expect(rechteSetzen(GRUPPE, KAT, WAHL)).rejects.toMatchObject({ status: 403 });
+    expect(vi.mocked(ctAnfrage).mock.calls[0][1]?.verweigert).toMatch(
+      /nur, wer in ChurchTools Wiki-Kategorien anlegen darf/,
+    );
+    expect(schreibAufrufe).toBe(0);
+    expect(bilderWerte()).toEqual([]);
+  });
+
+  it('ChurchTools meldet „angelegt“, die Kategorie fehlt aber in der Liste: wirft, kein Wert, kein Recht', async () => {
+    wikiIgnoriert = 'kategorie';
+    await expect(rechteSetzen(GRUPPE, KAT, WAHL)).rejects.toMatchObject({ status: 502 });
+    expect(bilderWerte()).toEqual([]);
+    expect(schreibAufrufe).toBe(0);
+  });
+
+  it('fehlen die Wiki-Rechte in den Definitionen: klare Meldung, nichts wird angelegt oder gesetzt', async () => {
+    ohneWikiRechte = true;
+    await expect(rechteSetzen(GRUPPE, KAT, WAHL)).rejects.toThrow(/Wiki-Rechte/);
+    expect(wikiAufrufe).toEqual([]);
+    expect(schreibAufrufe).toBe(0);
+  });
+
+  it('Lesen legt nichts an: ladeWerDarfWas/pruefeRechte ohne Wert melden „nicht eingerichtet“ und schreiben nie', async () => {
+    rechte = soll([3290, 'leitung'], [3287, 'redakteur']).filter(
+      (x) => x.authId !== N.wikiSehen && x.authId !== N.wikiBearbeiten,
+    );
+    const w = await ladeWerDarfWas(GRUPPE, KAT);
+    expect(w.bildablage).toBe(false);
+    expect(await pruefeRechte(GRUPPE, KAT)).toEqual({ art: 'bildablage' });
+    expect(wikiAufrufe).toEqual([]);
+    expect(schreibAufrufe).toBe(0);
+    expect(werte).toEqual([]);
+  });
+
+  it('Bildablage da, aber den Rollen fehlen die Wiki-Rechte: der gewöhnliche Hinweis „Rechte weichen ab“ (gewollt), kein Bildablage-Hinweis', async () => {
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    rechte = rechte.filter((x) => !(x.rolle === 3287 && x.authId === N.wikiBearbeiten));
+    expect(await pruefeRechte(GRUPPE, KAT)).toEqual({ art: 'abweicht', rollen: ['Mitarbeiter'] });
+    expect((await ladeWerDarfWas(GRUPPE, KAT)).bildablage).toBe(true);
+  });
+
+  it('Lesefehler: kein Hinweis (wie bisher)', async () => {
+    leseFehler = true;
+    expect(await pruefeRechte(GRUPPE, KAT)).toBeNull();
   });
 });

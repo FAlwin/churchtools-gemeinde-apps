@@ -28,6 +28,7 @@ import { neuerBaustein, type Vorlage } from '@shared/website/vorlagen';
 import { AbschnittEinfuegen } from './AbschnittEinfuegen';
 import { AbschnittGestalten } from './AbschnittGestalten';
 import { BausteinBearbeiten } from './BausteinBearbeiten';
+import { BilderProvider } from './BilderProvider';
 import { BausteinHinzufuegen } from './BausteinHinzufuegen';
 import { SeiteEinstellen, type BereichsWahl } from './SeiteEinstellen';
 import { Vorschau, type Ansicht } from './Vorschau';
@@ -647,7 +648,7 @@ export function Seitenarbeit({
         bearbeiten={fremd ? undefined : bearbeiten}
         version={zeichneNeu}
       />
-      {fenster}
+      <BilderProvider ort={ort}>{fenster}</BilderProvider>
     </section>
   );
 }

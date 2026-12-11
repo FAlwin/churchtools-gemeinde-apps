@@ -84,8 +84,8 @@ const FAELLE: Record<BausteinTyp, () => Promise<void> | void> = {
   },
   bild: () => {
     const t = zeigen(beispiel('bild'));
-    expect(screen.getByText(/Platzhalter-Bild/)).toBeTruthy();
-    tippe('Beschreibung für Blinde und Suchmaschinen', 'Ein Haus');
+    expect(screen.getByRole('button', { name: 'Bild wählen' })).toBeTruthy(); // noch kein echtes Bild
+    tippe('Bildbeschreibung', 'Ein Haus');
     expect(t.letzter()).toMatchObject({ alt: 'Ein Haus' });
     tippe('Bildunterschrift (optional)', '');
     expect('unterschrift' in t.letzter()).toBe(false); // ein leeres Feld steht gar nicht erst im Baustein
@@ -98,17 +98,15 @@ const FAELLE: Record<BausteinTyp, () => Promise<void> | void> = {
     expect(t.letzter()).toMatchObject({ bildSeite: 'rechts' });
     tippe('Text', 'Neben dem Bild');
     expect(t.letzter()).toMatchObject({ markdown: 'Neben dem Bild' });
-    tippe('Beschreibung für Blinde und Suchmaschinen', 'Gruppe');
+    tippe('Bildbeschreibung', 'Gruppe');
     expect(t.letzter()).toMatchObject({ alt: 'Gruppe' });
   },
   galerie: () => {
     const t = zeigen(beispiel('galerie')); // zwei Bilder
-    knopf('Bild');
-    expect(t.letzter()).toMatchObject({ bilder: expect.arrayContaining([]) });
-    expect((t.letzter() as Extract<Baustein, { typ: 'galerie' }>).bilder).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Bilder hinzufügen' })).toBeTruthy();
     knopf('Bild 1 entfernen');
     expect((t.letzter() as Extract<Baustein, { typ: 'galerie' }>).bilder).toHaveLength(1);
-    tippe('Beschreibung von Bild 1', 'Neu');
+    tippe('Bildbeschreibung von Bild 1', 'Neu');
     expect((t.letzter() as Extract<Baustein, { typ: 'galerie' }>).bilder[0].alt).toBe('Neu');
   },
   knoepfe: () => {

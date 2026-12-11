@@ -12,7 +12,7 @@ import { derArt, mitarbeitRoh, wertNachgelesen, type MitarbeitOrt } from './mita
 
 const TEXTE = {
   verweigert: 'Du darfst in dieser Gruppe keine Punkte vorschlagen.',
-  nichtUebernommen: 'ChurchTools hat den Vorschlag nicht übernommen.',
+  was: 'den Vorschlag',
 };
 
 // 409 statt einfachem Fehler: `fehlerMeldung` zeigt den Text, statt „ChurchTools antwortet gerade nicht“.

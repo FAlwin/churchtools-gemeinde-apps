@@ -291,11 +291,92 @@
   background: var(--surface3);
 }
 
-// Gekürzte Namen unter einer Art – eine Zeile, der Rest wird abgeschnitten.
-.namen {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+// A3c „Art mit Symbol“ (Entwurf `a3-aufmerksamkeit-v2`, Fassung 1): Die Art ist eine Überschrift – Symbol im getönten
+// Kreis, Titel, Hinweiszeile, Zahl als Kapsel. Der Ton je Art steht in `ARTEN` (`aufmerksamkeitArten.ts`).
+.art + .art {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+
+.sym {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.tonBlau {
+  background: var(--blue-soft);
+  color: var(--blue-ink);
+}
+
+.tonOrange {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.tonGruen {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+}
+
+.tonRot {
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  color: var(--red);
+}
+
+.tonGrau {
+  background: var(--surface3);
+  color: var(--text2);
+}
+
+// Die aufgeklappten Veranstaltungen: eingerückt (unter dem Symbol), leicht grauer Kasten, links die Linie in der Tönung.
+.kasten {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0 14px 14px 31px;
+  padding: 6px;
+  background: var(--surface3);
+  border: 1px solid var(--hair);
+  border-left-width: 3px;
+  border-radius: 0 var(--r-tile) var(--r-tile) 0;
+
+  @media (max-width: 420px) {
+    margin-left: 20px;
+    margin-right: 8px;
+  }
+
+  // Die Einträge sind echte Veranstaltungszeilen, hier als eigene Karten im Kasten.
+  .zeile {
+    background: var(--surface2);
+    border: 1px solid var(--hair);
+    border-radius: var(--r-tile);
+    padding: 8px 10px;
+    box-shadow: none;
+  }
+}
+
+.linieBlau {
+  border-left-color: var(--blue);
+}
+
+.linieOrange {
+  border-left-color: var(--amber);
+}
+
+.linieGruen {
+  border-left-color: var(--green);
+}
+
+.linieRot {
+  border-left-color: var(--red);
+}
+
+.linieGrau {
+  border-left-color: var(--text3);
 }
 
 // „Mails und Löschen einrichten“ über der Liste: leiser als eine Karte (A3b).

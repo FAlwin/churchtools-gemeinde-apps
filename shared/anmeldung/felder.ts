@@ -125,6 +125,17 @@ export function optionenPlanen(
 }
 
 /**
+ * **Ist die Spalte in ChurchTools Pflicht?** Nur eine Pflicht-Personenfrage, die bei JEDER Person gestellt wird. ChurchTools
+ * prüft „Pflicht“ bei jeder angemeldeten Person (#597): Eine Frage, die nur Person 1 gestellt wird (`nurErste`, E87 –
+ * „Weitere Personen“), würde sonst jede Anmeldung mit mehr als einer Person mit 400 ablehnen. Die Regel gilt unabhängig
+ * von `wer` – so muss beim Wechsel des Bausteins nichts neu gespeichert werden (`gefragt` in `teilnehmende.ts` ist die
+ * Gegenseite fürs Formular). Ob alles ausgefüllt ist, prüft ohnehin unser Formular (`pruefeAntworten`).
+ */
+export function ctPflicht(f: Feld, bereich: Bereich): boolean {
+  return bereich === 'person' && f.zustand === 'pflicht' && !f.nurErste;
+}
+
+/**
  * **Die Definition eines Formularfelds in ChurchTools** – `null`, wenn es kein Gruppenfeld ist (Name, E-Mail,
  * Geburtsdatum liegen an der Person; Hinweistext, Preis, Datenschutz haben keine Spalte). Ausgeschaltet heißt:
  * nicht im Anmeldeformular – die Spalte (und ihre Antworten) bleibt.
@@ -151,7 +162,7 @@ export function feldDefinition(
     fieldTypeCode: ablage.fieldTypeCode,
     securityLevel: STUFE_ANTWORTEN,
     useInRegistrationForm: f.zustand !== 'aus',
-    requiredInRegistrationForm: bereich === 'person' && f.zustand === 'pflicht',
+    requiredInRegistrationForm: ctPflicht(f, bereich),
     ...(mitOptionen ? { options: optionen ?? ablage.optionen.map((n) => ({ name: n })) } : {}),
   };
 }

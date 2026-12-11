@@ -398,19 +398,25 @@ export function ProtokollSchreiben({
   // Sich selbst kennt man auch, wenn die Mitgliederliste verborgen ist (S7-2a).
   const nameVon = useMemo(() => nameAusListe(mitglieder, schreiber), [mitglieder, schreiber]);
 
-  // Beim Verlassen der Seite (anderer Reiter, ChurchTools-Menü): noch speichern und die Sperre freigeben – ohne zu
-  // warten. Klappt es nicht, verfällt die Sperre nach `SPERRE_MINUTEN`.
-  useEffect(
-    () => () => {
+  // Beim Verlassen der Seite: noch speichern und die Sperre freigeben – ohne zu warten. Klappt es nicht, verfällt die
+  // Sperre nach `SPERRE_MINUTEN`. Zwei Wege, denn ein Reiterwechsel oder das ChurchTools-Menü baut nur die Komponente
+  // ab (Aufräumen), **Tab schließen oder Neuladen** baut gar nichts ab – dort kommt allein `pagehide` (#1320; die
+  // Website macht es in `useSperrarbeit` ebenso).
+  useEffect(() => {
+    const speichernUndFreigeben = () => {
       const s = steuerung.current;
       if (!s || s.zustand.lage !== 'schreibe') return;
       void s
         .jetzt()
         .then(() => sperreFreigeben(ort, schreiber))
         .catch(() => undefined);
-    },
-    [ort, schreiber],
-  );
+    };
+    window.addEventListener('pagehide', speichernUndFreigeben);
+    return () => {
+      window.removeEventListener('pagehide', speichernUndFreigeben);
+      speichernUndFreigeben();
+    };
+  }, [ort, schreiber]);
 
   // Fenster schließen mit Ungespeichertem: der Browser fragt nach.
   useEffect(() => {

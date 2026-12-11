@@ -44,6 +44,10 @@ class Ct {
   stelle = new Map<number, number | null>();
   liveFehler = false;
   termineGelesen = 0;
+  /** Termine, deren Ablauf ChurchTools mit „verboten“ (403) beantwortet. */
+  verboten = new Set<number>();
+  /** Status, mit dem jedes Lesen eines Ablaufs scheitert (`null` = keiner). */
+  ablaufFehler: number | null = null;
 
   daten = <T>(pfad: string): Promise<T> => {
     if (pfad.startsWith('/events?')) {
@@ -51,6 +55,10 @@ class Ct {
       return Promise.resolve(this.events as T);
     }
     const m = /^\/events\/(\d+)\/agenda$/.exec(pfad);
+    if (m && this.ablaufFehler !== null)
+      return Promise.reject(new CtFehler(this.ablaufFehler, 'ChurchTools antwortet gerade nicht'));
+    if (m && this.verboten.has(Number(m[1])))
+      return Promise.reject(new CtFehler(403, 'Keine Berechtigung in ChurchTools.'));
     const a = m && this.ablaeufe.get(Number(m[1]));
     if (a) return Promise.resolve(structuredClone(a) as T);
     return Promise.reject(new CtFehler(404, 'nicht gefunden'));
@@ -350,6 +358,39 @@ describe('Termin', () => {
     expect(speicher.rechner()[0].termin).toEqual({ id: 398, playlist: '20.12.2026' });
   });
 
+  it('übergeht beim Wählen einen Termin, dessen Ablauf das Konto nicht sehen darf – und meldet ihn einmal', async () => {
+    const { b, ct, pp, log } = aufbau();
+    ct.events = [];
+    ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', ABLAUF());
+    ct.termin(396, '2026-12-14T07:00:00Z', '2026-12-14T08:00:00Z', null); // anderer Kalender, anderer Tag
+    ct.verboten.add(396);
+    await b.runde();
+    expect(pp.einzige().name).toBe('13.12.2026');
+    ct.jetzt += TERMINE_MS;
+    await b.runde();
+    expect(log.filter((z) => /396.*übergangen/.test(z))).toHaveLength(1);
+    expect(log.join('\n')).not.toMatch(/Keine Berechtigung/);
+  });
+
+  it('übergeht beim Benennen einen Termin desselben Tages, dessen Ablauf das Konto nicht sehen darf', async () => {
+    const { b, ct, pp } = aufbau();
+    ct.events = [];
+    ct.termin(396, '2026-12-13T07:00:00Z', '2026-12-13T08:00:00Z', null); // vorbei, also kein Kandidat
+    ct.verboten.add(396);
+    ct.termin(397, '2026-12-13T18:00:00Z', '2026-12-13T19:30:00Z', ABLAUF());
+    ct.jetzt = Date.parse('2026-12-13T12:00:00Z');
+    await b.runde();
+    expect(pp.einzige().name).toBe('13.12.2026');
+  });
+
+  it('bricht weiter ab, wenn ChurchTools beim Ablauf anders scheitert', async () => {
+    const { b, ct, pp, log } = aufbau();
+    ct.ablaufFehler = 502;
+    await b.runde();
+    expect(pp.playlists.size).toBe(0);
+    expect(log.join('\n')).toMatch(/antwortet gerade nicht/);
+  });
+
   it('nimmt den Termin, dessen Live-Ansicht schon läuft', async () => {
     const { b, ct, pp } = aufbau();
     ct.termin(398, '2026-12-13T18:00:00Z', '2026-12-13T19:30:00Z', ABLAUF());
@@ -498,6 +539,31 @@ describe('Merkliste in der Ablage', () => {
 });
 
 describe('Lebenszeichen', () => {
+  it('meldet sich auch ohne Termin – und wieder nach 2 Minuten', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    ct.events = [];
+    await b.runde();
+    expect(speicher.rechner()).toHaveLength(1);
+    expect(speicher.rechner()[0]).toMatchObject({ termin: null, abgleich: { ok: true } });
+    const erstes = speicher.rechner()[0].zeit;
+    ct.jetzt += LEBENSZEICHEN_MS;
+    await b.runde();
+    expect(speicher.rechner()[0].zeit).toBeGreaterThan(erstes);
+    expect(pp.zaehle('POST')).toBe(0);
+  });
+
+  it('nimmt einen alten Fehler zurück, wenn danach schlicht kein Termin da ist', async () => {
+    const { b, ct, speicher } = aufbau();
+    ct.ablaufFehler = 502;
+    await b.runde();
+    expect(speicher.rechner()[0].abgleich).toMatchObject({ ok: false });
+    ct.ablaufFehler = null;
+    ct.events = [];
+    ct.jetzt += TERMINE_MS;
+    await b.runde();
+    expect(speicher.rechner()[0].abgleich).toMatchObject({ ok: true });
+  });
+
   it('schreibt ohne Änderung erst nach 2 Minuten wieder', async () => {
     const { b, ct, speicher } = aufbau();
     await b.runde();

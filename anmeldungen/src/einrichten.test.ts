@@ -1228,6 +1228,43 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(aufrufe.filter((a) => !a.startsWith('GET'))).toEqual([]);
   });
 
+  it('A2-1 (E87): pflichtNachziehen nimmt „Pflicht“ auch von Personenfragen „nur für die erste Person“ – die anderen bleiben', async () => {
+    const id = await legeVeranstaltungAn({
+      name: 'Kindertag',
+      teamId: 7,
+      artId: 5,
+      vorlage: 'kinder',
+    });
+    await felderAnlegen(id);
+    expect(ctFeld(id, 'foto').requiredInRegistrationForm).toBe(true);
+    // „Fotos?“ wird nur noch Person 1 gestellt – die Spalte darf in ChurchTools nicht mehr Pflicht sein.
+    await aendereEinstellungen(id, (e) => ({
+      ...e,
+      formular: {
+        ...e.formular,
+        person: e.formular.person.map((f) =>
+          f.id === 'foto' ? { ...f, nurErste: true as const } : f,
+        ),
+      },
+    }));
+    ctFeld(id, 'foto').requiredInRegistrationForm = true;
+    await pflichtNachziehen(id);
+    expect(ctFeld(id, 'foto').requiredInRegistrationForm).toBe(false);
+    // Auch ohne Haken Pflicht und von der Leitung selbst eingestellte Spalten bleiben, wie sie sind.
+    const frei = 'allergy';
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.formular.person.map((f) => f.id)).toContain(
+      frei,
+    );
+    ctFeld(id, frei).requiredInRegistrationForm = true;
+    await pflichtNachziehen(id);
+    expect(ctFeld(id, frei).requiredInRegistrationForm).toBe(true);
+    // Stimmt schon alles, wird nichts geschrieben.
+    aufrufe = [];
+    ctFeld(id, frei).requiredInRegistrationForm = false;
+    await pflichtNachziehen(id);
+    expect(aufrufe.filter((a) => !a.startsWith('GET'))).toEqual([]);
+  });
+
   it('A6-2b: nimmt ChurchTools die Spalte für die Striche nicht an → Fehler, Einstellungen unverändert', async () => {
     const id = await neu();
     const sign = EMPFOHLEN.find((x) => x.id === 'sign')!.feld;

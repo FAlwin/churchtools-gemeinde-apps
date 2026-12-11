@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { neueAufgabe, statusSetzen, type Aufgabe } from '@shared/protokolle/aufgaben';
+import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { aufgabeAendern, aufgabenSchreiben, aufgabenWerte } from './aufgabenSchreiben';
 import { MODUL, nachbauEnde, nachbauStarten, werteVon, type Nachbau } from './nachbau.testhilfe';
 
@@ -79,23 +80,35 @@ describe('aufgabenSchreiben', () => {
 
   it('ChurchTools sagt 201, legt aber nichts an → Fehler', async () => {
     ct.schluckeWert = () => true;
-    await expect(schreiben(() => ({ anlegen: [todo('t1')], aendern: [] }))).rejects.toThrow(
-      /nicht übernommen/,
+    const e = await schreiben(() => ({ anlegen: [todo('t1')], aendern: [] })).catch(
+      (x: unknown) => x,
+    );
+    // Nicht „ChurchTools antwortet gerade nicht“ (#1320): ChurchTools hat geantwortet, nur nicht übernommen.
+    expect(fehlerMeldung(e).text).toBe(
+      'ChurchTools hat ein neues To-Do nicht übernommen. Bitte noch einmal versuchen.',
     );
   });
 
   it('ChurchTools sagt 200, ändert aber nichts → Fehler', async () => {
     ablegen(todo('t1'));
     ct.schlucken.add('PUT WERT');
-    await expect(
-      schreiben(() => ({ anlegen: [], aendern: [{ ...todo('t1'), text: 'x' }] })),
-    ).rejects.toThrow(/nicht übernommen/);
+    const e = await schreiben(() => ({
+      anlegen: [],
+      aendern: [{ ...todo('t1'), text: 'x' }],
+    })).catch((x: unknown) => x);
+    expect(fehlerMeldung(e).text).toBe(
+      'ChurchTools hat ein To-Do nicht übernommen. Bitte noch einmal versuchen.',
+    );
   });
 
   it('ein zu änderndes To-Do ist verschwunden → Fehler statt still neu anlegen', async () => {
-    await expect(schreiben(() => ({ anlegen: [], aendern: [todo('t1')] }))).rejects.toThrow(
-      /verschwunden/,
+    const e = await schreiben(() => ({ anlegen: [], aendern: [todo('t1')] })).catch(
+      (x: unknown) => x,
     );
+    expect(fehlerMeldung(e)).toEqual({
+      text: 'Ein To-Do ist inzwischen verschwunden – bitte neu laden.',
+      nochmal: true,
+    });
   });
 });
 
@@ -125,13 +138,15 @@ describe('aufgabeAendern', () => {
   it('nicht übernommen → Fehler', async () => {
     ablegen(todo('t1'));
     ct.schlucken.add('PUT WERT');
-    await expect(
-      aendern(
-        't1',
-        (a) => ({ ...a, wer: [7] }),
-        () => todo('x'),
-      ),
-    ).rejects.toThrow();
+    const e = await aendern(
+      't1',
+      (a) => ({ ...a, wer: [7] }),
+      () => todo('x'),
+    ).catch((x: unknown) => x);
+    // Der Weg über `mitarbeitWerte` (To-Dos, Vorschläge, Reihen, Vermerke): derselbe Typ, der Text nennt das Was.
+    expect(fehlerMeldung(e).text).toBe(
+      'ChurchTools hat das To-Do nicht übernommen. Bitte noch einmal versuchen.',
+    );
   });
 });
 

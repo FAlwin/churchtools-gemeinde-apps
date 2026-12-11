@@ -1270,6 +1270,31 @@ describe('Protokoll löschen im Editor (W6)', () => {
     expect(S.sperreFreigeben).not.toHaveBeenCalled();
     expect(S.speichern).not.toHaveBeenCalled();
   });
+
+  // #1320: Tab schließen/Neuladen baut die Komponente nicht ab – dort hilft nur `pagehide`.
+  describe('pagehide (Tab schließen, Neuladen)', () => {
+    it('gibt die eigene Sperre frei, ohne dass die Komponente abgebaut wird', async () => {
+      zeige(vi.fn());
+      fireEvent.click(await screen.findByRole('button', { name: 'tippen' }));
+      await waitFor(() => expect(S.speichern).toHaveBeenCalled());
+      vi.mocked(S.sperreFreigeben).mockClear();
+      // Das Speichern selbst gibt die Sperre nicht frei – erst Verlassen tut es.
+      expect(S.sperreFreigeben).not.toHaveBeenCalled();
+      window.dispatchEvent(new Event('pagehide'));
+      await waitFor(() => expect(S.sperreFreigeben).toHaveBeenCalledTimes(1));
+    });
+
+    it('ohne eigene Sperre (nichts getippt) gibt es nichts freizugeben', async () => {
+      zeige(vi.fn());
+      await screen.findByRole('button', { name: 'tippen' });
+      // Das asynchrone Aufräumen des vorigen Tests (Abbau → Freigabe) soll nicht in die Zählung hineinlaufen.
+      await new Promise((x) => setTimeout(x, 30));
+      vi.mocked(S.sperreFreigeben).mockClear();
+      window.dispatchEvent(new Event('pagehide'));
+      await new Promise((x) => setTimeout(x, 30));
+      expect(S.sperreFreigeben).not.toHaveBeenCalled();
+    });
+  });
 });
 
 /**

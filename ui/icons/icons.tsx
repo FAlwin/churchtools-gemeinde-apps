@@ -102,7 +102,10 @@ export type IconName =
   | 'tabelle'
   | 'sortieren'
   | 'verlauf'
-  | 'sprechblase';
+  | 'sprechblase'
+  | 'schild-haken'
+  | 'euro'
+  | 'abzeichen';
 
 interface IconProps {
   name: IconName;
@@ -867,6 +870,29 @@ export function Icon({ name, size = 22, stroke = 2, style, className }: IconProp
       return (
         <svg {...p}>
           <path d="M4 6h16M10 12h10M7 18h13" />
+        </svg>
+      );
+    // „Braucht deine Aufmerksamkeit“ (Anmeldungen A3c): Freigabe, Zahlungen, Nachweise.
+    case 'schild-haken':
+      return (
+        <svg {...p}>
+          <path d="M12 3l7 3v5.5c0 4.4-2.9 7.6-7 9.5-4.1-1.9-7-5.1-7-9.5V6z" />
+          <path d="M8.8 12l2.3 2.3 4.2-4.6" />
+        </svg>
+      );
+    case 'euro':
+      return (
+        <svg {...p}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M15.6 8.6a4.2 4.2 0 1 0 0 6.8" />
+          <path d="M7.5 10.7h6M7.5 13.3h6" />
+        </svg>
+      );
+    case 'abzeichen':
+      return (
+        <svg {...p}>
+          <circle cx="12" cy="9" r="5.5" />
+          <path d="M8.7 13.6 7.5 21l4.5-2.6 4.5 2.6-1.2-7.4" />
         </svg>
       );
     default:

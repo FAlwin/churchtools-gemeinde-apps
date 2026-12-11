@@ -387,7 +387,10 @@ describe('Eintragen', () => {
     // Ab jetzt nimmt ChurchTools keine Werte mehr an – nur der Vermerk scheitert.
     ct.schluckeWert = () => true;
     fireEvent.click(within(f).getByRole('button', { name: 'Speichern' }));
-    expect((await within(f).findByRole('alert')).textContent).toMatch(/antwortet gerade nicht/);
+    const meldung = (await within(f).findByRole('alert')).textContent;
+    // ChurchTools hat geantwortet, den Vermerk aber nicht übernommen – nicht „antwortet gerade nicht“ (#1320).
+    expect(meldung).toMatch(/hat den Vermerk nicht übernommen/);
+    expect(meldung).not.toMatch(/antwortet gerade nicht/);
     expect(within(f).getByText(/Es fehlt nur noch der Vermerk/)).toBeTruthy();
     expect(ct.termine).toHaveLength(1);
     expect(staende()).toEqual([]);

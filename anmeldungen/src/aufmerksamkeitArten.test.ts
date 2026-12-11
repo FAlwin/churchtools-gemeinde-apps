@@ -11,8 +11,10 @@ import { einstellungenAlsText } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import {
   artEtikett,
-  artNamen,
+  ARTEN,
+  artHinweis,
   artTitel,
+  artZahlText,
   buendeln,
   nachweiseAbzeichen,
   nachweiseBrauchen,
@@ -148,17 +150,19 @@ describe('buendeln (A3b)', () => {
 describe('Zeilen einer Art (A3b)', () => {
   const gruppe = (art: string) => buendeln(viel(), true).start.find((g) => g.art === art)!;
 
-  it('Titel mit Zahl: „Freigabe · 2 Veranstaltungen“, „Warteliste · 4 Veranstaltungen, 11 Personen“', () => {
-    expect(artTitel(gruppe('freigabe'))).toBe('Freigabe · 2 Veranstaltungen');
-    expect(artTitel(gruppe('nachruecken'))).toBe('Warteliste · 4 Veranstaltungen, 11 Personen');
-    expect(artTitel(gruppe('kaputt'))).toBe('Einstellungen nicht lesbar · 1 Veranstaltung');
-    expect(artTitel(gruppe('endgueltig'))).toBe('Anmeldungen gelöscht · 1 Veranstaltung');
-    expect(artTitel(gruppe('zahlungen'))).toBe('Zahlungen offen · 1 Veranstaltung');
+  it('Titel ist die Art selbst, die Zahl steht daneben (Kapsel): Text für Screenreader mit „Veranstaltung(en)“', () => {
+    expect(artTitel(gruppe('freigabe'))).toBe('Freigabe');
+    expect(artTitel(gruppe('nachruecken'))).toBe('Warteliste');
+    expect(artTitel(gruppe('kaputt'))).toBe('Einstellungen nicht lesbar');
+    expect(artTitel(gruppe('endgueltig'))).toBe('Anmeldungen gelöscht');
+    expect(artTitel(gruppe('zahlungen'))).toBe('Zahlungen offen');
+    expect(artZahlText(gruppe('freigabe'))).toBe('2 Veranstaltungen');
+    expect(artZahlText(gruppe('kaputt'))).toBe('1 Veranstaltung');
   });
 
-  it('Namen gekürzt: höchstens drei, dann „ …“', () => {
-    expect(artNamen(gruppe('nachruecken'))).toBe('Wl A, Wl B, Wl C …');
-    expect(artNamen(gruppe('freigabe'))).toBe('Fr B, Fr A');
+  it('Hinweiszeile: bei der Warteliste die Personen (nicht die Veranstaltungen), sonst ein fester Satz', () => {
+    expect(artHinweis(gruppe('nachruecken'))).toBe('11 Personen warten – wer rückt nach?');
+    expect(artHinweis(gruppe('freigabe'))).toBe('Warten auf deine Freigabe');
   });
 
   it('höchstens ein Etikett: bei Freigabe der nächste Termin, sonst keins', () => {
@@ -225,5 +229,46 @@ describe('Reiter „Nachweise“: Abzeichen (A3b)', () => {
         .map((r) => r.id),
     ).toEqual(['nachweise']);
     expect(sichtbareReiter(false, 5).map((r) => r.id)).toEqual(['start', 'veranstaltungen']);
+  });
+});
+
+describe('Tabelle der Arten (A3c): keine Art ohne Symbol, Ton und Rang', () => {
+  const arten = Object.keys(ARTEN) as (keyof typeof ARTEN)[];
+
+  it('jede Art der Tabelle steht genau einmal in START_ARTEN, und START_ARTEN hat nichts anderes', () => {
+    expect([...START_ARTEN].sort()).toEqual([...arten].sort());
+    expect(new Set(START_ARTEN).size).toBe(START_ARTEN.length);
+  });
+
+  it('jede Art hat genau einen Rang – die Ränge sind eindeutig – und die Reihenfolge folgt dem Rang', () => {
+    const raenge = arten.map((a) => ARTEN[a].rang);
+    expect(raenge.every((r) => Number.isInteger(r))).toBe(true);
+    expect(new Set(raenge).size).toBe(arten.length);
+    expect(START_ARTEN.map((a) => ARTEN[a].rang)).toEqual([...raenge].sort((a, b) => a - b));
+  });
+
+  it('jede Art hat Symbol, Ton und Titel', () => {
+    for (const a of arten) {
+      expect(ARTEN[a].symbol, a).toBeTruthy();
+      expect(ARTEN[a].ton, a).toBeTruthy();
+      expect(ARTEN[a].titel, a).toBeTruthy();
+    }
+  });
+
+  it('Symbol und Ton je Art laut Entwurf (Fassung 1)', () => {
+    expect(Object.fromEntries(arten.map((a) => [a, [ARTEN[a].symbol, ARTEN[a].ton]]))).toEqual({
+      freigabe: ['schild-haken', 'blau'],
+      kaputt: ['warnung', 'rot'],
+      nachruecken: ['people', 'orange'],
+      zahlungen: ['euro', 'gruen'],
+      endgueltig: ['trash', 'grau'],
+      nachweise: ['abzeichen', 'rot'],
+    });
+  });
+
+  it('jede Art, die es als Hinweis gibt, kommt auf Start an (ohne Nachweise-Reiter: auch „nachweise“)', () => {
+    const gruppen = buendeln(viel(), false).start.map((g) => g.art);
+    const hinweisArten = new Set(viel().map((h) => h.art));
+    for (const a of hinweisArten) if (a !== 'einrichten') expect(gruppen).toContain(a);
   });
 });

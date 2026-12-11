@@ -228,7 +228,7 @@ function alleFelder(f: Formular): Feld[] {
   return [...f.anmeldung, ...f.person];
 }
 
-/** Wird das Geburtsdatum abgefragt? Die EINE Stelle – „Wer meldet sich an?“ und der Baukasten lesen hier. */
+/** Wird das Geburtsdatum abgefragt? Die EINE Stelle – die Karte „Formular“ und der Baukasten lesen hier. */
 export function geburtsdatumAn(f: Formular): boolean {
   const b = alleFelder(f).find((x) => x.id === 'birth');
   return !!b && b.zustand !== 'aus';

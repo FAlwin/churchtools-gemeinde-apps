@@ -1288,7 +1288,7 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     kastenOeffnen(container);
     const box = screen.getByRole('checkbox', {
       name: 'Allergien oder Unverträglichkeiten',
-    }) as HTMLInputElement;
+    });
     expect(box.checked).toBe(true);
     fireEvent.click(box);
     await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(1));
@@ -1298,11 +1298,9 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     // Der Haken ist aus; die Vorschau (Person 2) zeigt die Frage nicht mehr.
     await waitFor(() =>
       expect(
-        (
-          screen.getByRole('checkbox', {
-            name: 'Allergien oder Unverträglichkeiten',
-          }) as HTMLInputElement
-        ).checked,
+        screen.getByRole('checkbox', {
+          name: 'Allergien oder Unverträglichkeiten',
+        }).checked,
       ).toBe(false),
     );
     expect(container.querySelector('[data-kasten="weitere"] > div')!.textContent).not.toMatch(
@@ -1322,11 +1320,9 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     kastenOeffnen(container);
     await waitFor(() =>
       expect(
-        (
-          screen.getByRole('checkbox', {
-            name: 'Allergien oder Unverträglichkeiten',
-          }) as HTMLInputElement
-        ).disabled,
+        screen.getByRole('checkbox', {
+          name: 'Allergien oder Unverträglichkeiten',
+        }).disabled,
       ).toBe(true),
     );
     expect(screen.getByText(/hat schon Antworten – der Haken bleibt/)).toBeTruthy();
@@ -1387,6 +1383,27 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     }
     const ids = kastenIds(container);
     expect(ids.indexOf('kasten:weitere')).toBeLessThan(ids.indexOf('price'));
+  });
+
+  it('kopieren: eine Personenfrage „nur für die erste Person“ gibt das an die Kopie weiter', async () => {
+    const e = weitere();
+    e.formular.person.push({
+      id: 'p9',
+      art: 'eigen',
+      typ: 'text',
+      frage: 'Beruf',
+      hilfe: '',
+      zustand: 'freiwillig',
+      antworten: [],
+      nurErste: true,
+    });
+    const { huelle } = zeigen(e);
+    fireEvent.click(huelle('p9'));
+    fireEvent.click(screen.getByRole('button', { name: 'Beruf kopieren' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    const [, bereich, kopie] = ff.feldSpeichern.mock.calls[0];
+    expect(bereich).toBe('person');
+    expect(kopie).toMatchObject({ frage: 'Beruf (Kopie)', nurErste: true });
   });
 
   it('kopieren: die Kopie erbt „nur für die erste Person“, aber nicht die Stelle unter dem Kasten', async () => {

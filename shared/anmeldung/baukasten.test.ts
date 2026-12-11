@@ -462,6 +462,35 @@ describe('Baukasten: den Kasten setzen (A2-4)', () => {
     expect(reihe(neu).oben.map((f) => f.id)).toContain('note');
   });
 
+  it('darf(…, „kasten“) rechnet mit der angezeigten Folge, nicht mit der Rohfolge: der Preis steht roh vor `fa`, angezeigt dahinter', () => {
+    const fo = formular();
+    const preis = fo.anmeldung.find((f) => f.typ === 'price')!;
+    const ohnePreis = fo.anmeldung.filter((f) => f !== preis);
+    const i = ohnePreis.findIndex((f) => f.id === 'fa');
+    const roh: Formular = {
+      ...fo,
+      anmeldung: [
+        ...ohnePreis.slice(0, i),
+        { ...preis, unterKasten: true as const },
+        ...ohnePreis.slice(i),
+      ],
+    };
+    const priv = roh.anmeldung.map((f) =>
+      f.typ === 'privacy' ? { ...f, unterKasten: true as const } : f,
+    );
+    const verdreht: Formular = { ...roh, anmeldung: priv };
+    const ids = verdreht.anmeldung.map((f) => f.id);
+    expect(ids.indexOf(preis.id)).toBeLessThan(ids.indexOf('fa'));
+    const angezeigt = [...reihe(verdreht).oben, ...reihe(verdreht).unten].map((f) => f.id);
+    expect(angezeigt.indexOf('fa')).toBeLessThan(angezeigt.indexOf(preis.id));
+    // Vor `fa` (= `fa` rutscht unter den Kasten) steht der Kasten noch vor dem Preis – erlaubt, wie angezeigt.
+    expect(
+      darf({ formular: verdreht }, 'kasten', { bereich: 'anmeldung', vorId: 'fa' }),
+    ).toBeNull();
+    // Dasselbe schreibt `kastenSetzen`, ohne zu verweigern.
+    expect(kastenStelle(kastenSetzen(verdreht, 'fa'))).toBe('fa');
+  });
+
   it('die Stelle von Preis und Datenschutz unter dem Kasten wird nicht gespeichert (kastenMarkenKnapp)', () => {
     const fo = formular();
     const standard = fo.anmeldung.find((f) => f.typ === 'price')!.id;

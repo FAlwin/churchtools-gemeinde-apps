@@ -211,7 +211,6 @@ const SCHRITT_DER_KARTE: Record<string, string> = {
   Termin: 'Was & wann',
   Anmeldung: 'Was & wann',
   Formular: 'Formular',
-  'Wer meldet sich an?': 'Formular',
   Preise: 'Preis & Bezahlen',
   Bezahlung: 'Preis & Bezahlen',
   Mails: 'Mails & Datenschutz',

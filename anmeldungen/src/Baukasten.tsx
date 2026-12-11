@@ -370,11 +370,7 @@ export function Baukasten({
     const fo = formularRef.current;
     const f = fo.person.find((x) => x.id === feldId);
     if (!f) return;
-    const verbot = hakenSperre(lageJetzt(), f);
-    if (verbot) {
-      setSperre(verbot);
-      return;
-    }
+    // Gesperrt (`hakenSperre`) ist der Haken schon in der Bearbeitung des Kastens: ausgegraut, der Grund darunter.
     setSperre(null);
     const neu: Feld = { ...f };
     if (f.nurErste) delete neu.nurErste;

@@ -1416,6 +1416,18 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(einstellungenLesen(gruppen.get(id)!.note)!.wer).toBe('familie');
   });
 
+  it('A2-4: ein Feld, das mit veraltetem Stand gespeichert wird, behält seine Stelle zum Kasten (die Marke kommt aus dem Formular)', async () => {
+    const id = await neu();
+    await feldSpeichern(id, 'anmeldung', feld({ id: 'f2' }));
+    await kastenSpeichern(id, 'weitere', 'f2');
+    const marke = () =>
+      einstellungenLesen(gruppen.get(id)!.note)!.formular.anmeldung.find((x) => x.id === 'f2')!;
+    expect(marke().unterKasten).toBe(true);
+    // Der Entwurf stammt von früher (ohne Marke): Das Speichern setzt das Feld nicht wieder über den Kasten.
+    await feldSpeichern(id, 'anmeldung', feld({ id: 'f2', frage: 'Neu' }));
+    expect(marke()).toMatchObject({ frage: 'Neu', unterKasten: true });
+  });
+
   it('A2-4: der Kasten nicht hinter den Preis (409 mit Grund) – geschrieben wird nichts', async () => {
     const id = await neu();
     const vorher = gruppen.get(id)!.note;

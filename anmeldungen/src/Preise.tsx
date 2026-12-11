@@ -574,7 +574,7 @@ function AlterFenster(props: FensterProps) {
       </p>
       {!props.geburtsdatum && (
         <p className={f.fehler}>
-          Das Geburtsdatum wird noch nicht abgefragt – einschalten unter „Wer meldet sich an?“.
+          Das Geburtsdatum wird noch nicht abgefragt – als Baustein im Formular ergänzen.
         </p>
       )}
       <ul className={f.optionen}>

@@ -2,7 +2,11 @@ import { type ReactNode } from 'react';
 import { type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { terminZeile } from '@shared/anmeldung/termin';
 import { SCHRIFT, textAufFarbe } from './daten';
-import { titelbildGross } from '@shared/anmeldung/gestaltung';
+import {
+  abschnittFarbenVon,
+  schriftAufHauptfarbe,
+  titelbildGross,
+} from '@shared/anmeldung/gestaltung';
 import s from './AnmeldeFormular.module.scss';
 import { adresseInInstanz } from '@shared/ct/sichereAdresse';
 
@@ -73,6 +77,7 @@ export function FormularRahmen({
   const logoUrl = g.logo !== 'keins' ? adresseInInstanz(g.logoUrl, ansicht.basis) : null;
   const logoOben = !!logoUrl && g.logoOrt === 'oben';
   const bildAlsSeite = mitBild && (g.hintergrund === 'bild' || g.aufbau === 'seite');
+  const abschnitte = g.bunt ? abschnittFarbenVon(g) : [];
   const klassen = [
     s.pv,
     s[`a-${g.aufbau}`],
@@ -86,14 +91,17 @@ export function FormularRahmen({
     s[`ek-${g.ecken}`],
     g.schatten ? s.schatten : '',
     g.rahmen ? s.rahmen : '',
-    g.bunt ? s.bunt : '',
+    g.bunt ? s[`bunt-${abschnitte.length}`] : '',
     g.gross ? s.gross : '',
     g.hintergrund === 'muster' ? s[`m-${g.muster}`] : '',
     bildAlsSeite ? s['bild-seite'] : mitBild ? s['bild-kopf'] : '',
   ].join(' ');
   const stil = {
     '--p-accent': g.farbe,
-    '--p-on-accent': textAufFarbe(g.farbe),
+    '--p-on-accent': schriftAufHauptfarbe(g.farbe, g.schriftfarbe),
+    // Kopf und linke Spalte („Zweigeteilt“) stehen auf der Hauptfarbe – dieselbe Regel (E92 a); auf einem Titelbild
+    // (abgedunkelt) bleibt die Schrift weiß.
+    '--p-ink': mitBild ? '#ffffff' : schriftAufHauptfarbe(g.farbe, g.schriftfarbe),
     '--p-page': g.seitenfarbe,
     // Text direkt auf der Seite (Hinweise, Begrüßung) muss auf der Seitenfarbe lesbar sein.
     '--p-auf-seite': bildAlsSeite ? '#ffffff' : textAufFarbe(g.seitenfarbe),
@@ -102,6 +110,8 @@ export function FormularRahmen({
     '--p-muster': g.musterfarbe,
     '--p-head': SCHRIFT[g.kopfSchrift],
     '--p-body': SCHRIFT[g.textSchrift],
+    // „Abschnitte bunt“ (B4d): Variable je Farbe der Reihe, die Länge steht in der Klasse `bunt-n` (siehe SCSS).
+    ...Object.fromEntries(abschnitte.map((hex, i) => [`--p-bunt-${i + 1}`, hex])),
     ...(mitBild ? { '--user-img': `url("${titelbildGross(ansicht.bildUrl!)}")` } : {}),
   } as React.CSSProperties;
   const logo = logoUrl ? (

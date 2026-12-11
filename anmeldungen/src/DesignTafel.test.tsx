@@ -4,12 +4,16 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import {
   FARBEN,
   NEUTRALFARBEN,
+  STANDARD_ABSCHNITT_FARBEN,
   kontrastVerhaeltnis,
   vorlageVon,
 } from '@shared/anmeldung/gestaltung';
 import type { Gestaltung } from '@shared/anmeldung/formular';
 import { DesignTafel } from './DesignTafel';
 import type { Favoriten } from './farbFavoriten';
+
+/** Der Name des Sterns (B3): bleibt gleich, ob die Farbe gemerkt ist oder nicht – das sagt `aria-pressed`. */
+const STERN_NAME = 'Farbe der gewählten Rolle fürs ganze Team merken';
 
 /** Eine Gestaltung aus der Vorlage „klassisch“, der Aufbau lässt sich je Test setzen. */
 const gestaltung = (aufbau: Gestaltung['aufbau']): Gestaltung =>
@@ -195,7 +199,9 @@ describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
         ...screen
           .getByRole('group', { name: 'Deine Farben' })
           .querySelectorAll('button[aria-label]'),
-      ].map((b) => b.getAttribute('aria-label'));
+      ]
+        .map((b) => b.getAttribute('aria-label'))
+        .filter((n) => n !== STERN_NAME);
 
     it('setzt die Farbe der gewählten Rolle und nimmt sie vorn in „Deine Farben“ auf', () => {
       const gesetzt = vi.fn();
@@ -246,11 +252,11 @@ describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
   });
 
   describe('Lieblingsfarben des Teams (B3/E92 d): Stern', () => {
-    const stern = () => screen.getByRole('button', { name: /^(☆ merken|★ gemerkt)$/ });
+    const stern = () => screen.getByRole('button', { name: STERN_NAME });
     const deine = () =>
       [...screen.getByRole('group', { name: 'Deine Farben' }).querySelectorAll('button')]
         .map((b) => b.getAttribute('aria-label'))
-        .filter((n): n is string => n !== null);
+        .filter((n): n is string => n !== null && n !== STERN_NAME);
     const kartenfarbe = gestaltung('kopfband').kartenfarbe.toLowerCase();
 
     it('„☆ merken“ merkt die Farbe der gewählten Rolle fürs Team', () => {
@@ -275,6 +281,17 @@ describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
       expect(stern().textContent).toBe('★ gemerkt');
       fireEvent.click(stern());
       expect(merken).toHaveBeenCalledExactlyOnceWith('#e4003a', false);
+    });
+
+    it('der Stern ist ein Schalter: aria-pressed zeigt „gemerkt“, der Name bleibt gleich', () => {
+      zeigen('kopfband', { farbe: '#e4003a', kartenfarbe: '#ffffff' }, vi.fn(), {
+        art: 'bereit',
+        farben: ['#e4003a'],
+      });
+      reiter('Farben');
+      expect(stern().getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(rolle('Formular'));
+      expect(stern().getAttribute('aria-pressed')).toBe('false');
     });
 
     it('der Stern folgt der gewählten Rolle', () => {
@@ -376,5 +393,128 @@ describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
       reiter('Farben');
       expect(screen.queryByText(text)).toBeNull();
     });
+  });
+});
+
+describe('DesignTafel (B4d/E92 c): Farbreihe für „Abschnitte bunt“', () => {
+  const rolle = (name: string) =>
+    within(screen.getByRole('group', { name: 'Was einfärben?' })).getByRole('button', { name });
+  const rollenNamen = () =>
+    [...screen.getByRole('group', { name: 'Was einfärben?' }).querySelectorAll('button')].map(
+      (b) => b.textContent,
+    );
+  const letzte = (f: ReturnType<typeof vi.fn>) => f.mock.lastCall![0] as Gestaltung;
+  const [A, B, C] = STANDARD_ABSCHNITT_FARBEN;
+
+  it('die Rollen „Abschnitt 1 … n“ und „+ Farbe“ gibt es nur bei „bunt“', () => {
+    zeigen('kopfband', { bunt: false });
+    reiter('Farben');
+    expect(rollenNamen()).toEqual(['Haupt', 'Seite', 'Formular', 'Schrift']);
+  });
+
+  it('bei „bunt“ ohne Angabe stehen die drei Standardfarben als Rollen da, dazu „+ Farbe“ und „– Farbe“', () => {
+    zeigen('kopfband', { bunt: true });
+    reiter('Farben');
+    expect(rollenNamen()).toEqual([
+      'Haupt',
+      'Seite',
+      'Formular',
+      'Schrift',
+      'Abschnitt 1',
+      'Abschnitt 2',
+      'Abschnitt 3',
+      '+ Farbe',
+      '– Farbe',
+    ]);
+  });
+
+  it('ein Tipp auf eine Farbe setzt bei „Abschnitt 2“ genau diesen Eintrag – die erste Änderung schreibt die ganze Reihe', () => {
+    const gesetzt = vi.fn();
+    zeigen('kopfband', { bunt: true }, gesetzt);
+    reiter('Farben');
+    fireEvent.click(rolle('Abschnitt 2'));
+    fireEvent.click(screen.getByRole('button', { name: FARBEN[0][1] }));
+    const g = letzte(gesetzt);
+    expect(g.abschnittFarben).toEqual([A, FARBEN[0][0], C]);
+    expect(g.farbe).toBe(gestaltung('kopfband').farbe);
+  });
+
+  it('ein Tipp auf eine eigene Farbe (Wähler) setzt den Abschnitt', () => {
+    const gesetzt = vi.fn();
+    zeigen('kopfband', { bunt: true, abschnittFarben: ['#111111', '#222222'] }, gesetzt);
+    reiter('Farben');
+    fireEvent.click(rolle('Abschnitt 1'));
+    fireEvent.change(screen.getByLabelText('Eigene Farbe wählen'), {
+      target: { value: '#abcdef' },
+    });
+    expect(letzte(gesetzt).abschnittFarben).toEqual(['#abcdef', '#222222']);
+  });
+
+  it('„+ Farbe“ hängt die nächste Farbe der Standardreihe an, bis höchstens sechs', () => {
+    const gesetzt = vi.fn();
+    const { rerender } = zeigen('kopfband', { bunt: true, abschnittFarben: [A, B, C] }, gesetzt);
+    reiter('Farben');
+    const plus = () => screen.getByRole('button', { name: '+ Farbe' });
+    fireEvent.click(plus());
+    expect(letzte(gesetzt).abschnittFarben).toEqual([A, B, C, A]);
+    const sechs = [A, B, C, A, B, C];
+    rerender(
+      <DesignTafel
+        gestaltung={{ ...gestaltung('kopfband'), bunt: true, abschnittFarben: sechs }}
+        onGestaltung={gesetzt}
+        ctLogo={null}
+        veranstaltungId={1}
+        favoriten={{ art: 'bereit', farben: [] }}
+        onMerken={vi.fn()}
+      />,
+    );
+    expect(plus().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('„– Farbe“ entfernt die letzte, nicht unter eine; war sie gewählt, fällt die Wahl auf Haupt zurück', () => {
+    const gesetzt = vi.fn();
+    const { rerender } = zeigen('kopfband', { bunt: true, abschnittFarben: [A, B, C] }, gesetzt);
+    reiter('Farben');
+    fireEvent.click(rolle('Abschnitt 3'));
+    fireEvent.click(screen.getByRole('button', { name: '– Farbe' }));
+    expect(letzte(gesetzt).abschnittFarben).toEqual([A, B]);
+    const mit = (abschnittFarben: string[]) =>
+      rerender(
+        <DesignTafel
+          gestaltung={{ ...gestaltung('kopfband'), bunt: true, abschnittFarben }}
+          onGestaltung={gesetzt}
+          ctLogo={null}
+          veranstaltungId={1}
+          favoriten={{ art: 'bereit', farben: [] }}
+          onMerken={vi.fn()}
+        />,
+      );
+    mit([A, B]);
+    expect(rolle('Haupt').getAttribute('aria-pressed')).toBe('true');
+    // Kommt die Farbe wieder dazu, bleibt Haupt gewählt (die Wahl ist wirklich zurückgesetzt, nicht nur verdeckt).
+    mit([A, B, C]);
+    expect(rolle('Haupt').getAttribute('aria-pressed')).toBe('true');
+    expect(rolle('Abschnitt 3').getAttribute('aria-pressed')).toBe('false');
+    mit([A, B]);
+    mit([A]);
+    expect(screen.getByRole('button', { name: '– Farbe' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('wird „bunt“ ausgeschaltet, verschwinden die Abschnitts-Rollen und Haupt ist gewählt', () => {
+    const { rerender } = zeigen('kopfband', { bunt: true });
+    reiter('Farben');
+    fireEvent.click(rolle('Abschnitt 2'));
+    rerender(
+      <DesignTafel
+        gestaltung={{ ...gestaltung('kopfband'), bunt: false }}
+        onGestaltung={vi.fn()}
+        ctLogo={null}
+        veranstaltungId={1}
+        favoriten={{ art: 'bereit', farben: [] }}
+        onMerken={vi.fn()}
+      />,
+    );
+    expect(rollenNamen()).toEqual(['Haupt', 'Seite', 'Formular', 'Schrift']);
+    expect(rolle('Haupt').getAttribute('aria-pressed')).toBe('true');
   });
 });

@@ -400,7 +400,11 @@ export function UnterschriftEingabe({
   const striche = (text && unterschriftLesen(text)) || [];
   const handy = useMedienAbfrage('(pointer: coarse), (max-width: 599px)');
   // Das Vollbild hängt an `body`, außerhalb des Formulars – es nimmt dessen Akzentfarbe mit.
-  const [vollbild, setVollbild] = useState<{ vorher: string; akzent: string } | null>(null);
+  const [vollbild, setVollbild] = useState<{
+    vorher: string;
+    akzent: string;
+    aufAkzent: string;
+  } | null>(null);
   const kasten = useRef<HTMLDivElement>(null);
   const hat = fehler.includes(pfad);
   const setze = (st: Strich[]) => onWert({ striche: unterschriftText(st) ?? '' });
@@ -425,6 +429,10 @@ export function UnterschriftEingabe({
               vorher: text,
               akzent: kasten.current
                 ? getComputedStyle(kasten.current).getPropertyValue('--p-accent').trim()
+                : '',
+              // E92 a: Schrift auf der Hauptfarbe – das Vollbild hängt außerhalb des Formulars, erbt sie also nicht.
+              aufAkzent: kasten.current
+                ? getComputedStyle(kasten.current).getPropertyValue('--p-on-accent').trim()
                 : '',
             })
           }
@@ -451,7 +459,12 @@ export function UnterschriftEingabe({
             aria-modal="true"
             aria-label="Unterschreiben"
             style={
-              vollbild.akzent ? ({ '--p-accent': vollbild.akzent } as CSSProperties) : undefined
+              vollbild.akzent
+                ? ({
+                    '--p-accent': vollbild.akzent,
+                    ...(vollbild.aufAkzent ? { '--p-on-accent': vollbild.aufAkzent } : {}),
+                  } as CSSProperties)
+                : undefined
             }
           >
             <div className={s.vollbildKopf}>

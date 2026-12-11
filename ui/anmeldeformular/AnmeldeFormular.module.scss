@@ -106,7 +106,7 @@
   border-radius: var(--p-r);
   padding: 16px;
   display: grid;
-  gap: 12px;
+  gap: 22px;
 }
 .pv .sec h2 {
   font-family: var(--p-head);
@@ -116,7 +116,7 @@
 .pv .g2 {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 20px 10px;
 }
 @container pv (min-width: 520px) {
   .pv .g2 {
@@ -131,6 +131,14 @@
 .pv .pf label {
   font-size: 0.87em;
   font-weight: 700;
+}
+// E93: Die ANTWORTEN (Auswahl, Ja/Nein, Extras, Haken) sind normal und etwas größer als die fette Frage darüber –
+// sonst ist alles gleich schwer. Eigene Regel, weil `.pf label` (Frage) sie sonst mit überschreibt.
+.pv .pf .choice,
+.pv .pf .ynb,
+.pv .pf .check {
+  font-size: 0.93em;
+  font-weight: 400;
 }
 .pv .pf .opt {
   font-weight: 400;
@@ -189,7 +197,7 @@
   border-radius: calc(var(--p-r) * 0.7);
   padding: 12px;
   display: grid;
-  gap: 10px;
+  gap: 20px;
 }
 .pv .wiederholt {
   margin-left: 8px;
@@ -331,7 +339,7 @@
 }
 .pv .yn {
   display: flex;
-  gap: 8px;
+  gap: 9px;
 }
 .pv .ynb {
   flex: 1;
@@ -360,7 +368,7 @@
 }
 .pv .choices {
   display: grid;
-  gap: 6px;
+  gap: 9px;
 }
 .pv .choice {
   display: flex;
@@ -444,6 +452,12 @@
   --p-field: var(--p-card);
   --p-accent-text: color-mix(in srgb, var(--p-accent) 85%, var(--p-text));
   --p-kopf-h: 200px;
+  // E90: Kopfhöhe = Abstand, Titel- und Logogröße (`kh-*` setzt sie). Mittel = die Werte von vor E90.
+  --p-kopf-pad: 28px 20px;
+  --p-kopf-pad-breit: 40px 36px;
+  --p-titel: 30px;
+  --p-titel-breit: 40px;
+  --p-logo: 84px;
   --p-weite: calc(680px * var(--p-breite, 1));
   background-color: var(--p-page);
   padding-bottom: 32px;
@@ -452,7 +466,7 @@
   display: flex;
   align-items: flex-end;
   min-height: var(--p-kopf-h);
-  padding: 28px 20px;
+  padding: var(--p-kopf-pad);
   background: linear-gradient(
     135deg,
     var(--p-accent),
@@ -465,7 +479,7 @@
   margin-inline: auto;
 }
 .pv .hero h1 {
-  font-size: 30px;
+  font-size: var(--p-titel);
   color: inherit;
 }
 .pv .info,
@@ -484,19 +498,30 @@
 }
 @container pv (min-width: 600px) {
   .pv .hero {
-    padding: 40px 36px;
+    padding: var(--p-kopf-pad-breit);
   }
   .pv .hero h1 {
-    font-size: 40px;
+    font-size: var(--p-titel-breit);
   }
 }
 
 // Kopfhöhe und Ausrichtung
+// Bei „Karte“ und „Zweigeteilt“ (ab 760 px) setzen die Aufbauten die Werte auf „Mittel“ zurück (unten).
 .kh-klein {
-  --p-kopf-h: 130px;
+  --p-kopf-h: 0px;
+  --p-kopf-pad: 16px 20px;
+  --p-kopf-pad-breit: 20px 36px;
+  --p-titel: 24px;
+  --p-titel-breit: 30px;
+  --p-logo: 56px;
 }
 .kh-gross {
   --p-kopf-h: 300px;
+  --p-kopf-pad: 56px 20px;
+  --p-kopf-pad-breit: 72px 36px;
+  --p-titel: 36px;
+  --p-titel-breit: 48px;
+  --p-logo: 112px;
 }
 .kopf-mitte .hero-in {
   text-align: center;
@@ -508,8 +533,8 @@
 // Logo: oben in der Mitte (Alwin) oder links neben dem Titel
 .pv .logo {
   display: block;
-  width: 84px;
-  height: 84px;
+  width: var(--p-logo);
+  height: var(--p-logo);
   object-fit: contain;
   padding: 8px;
   border-radius: 50%;
@@ -620,6 +645,11 @@
     min-height: 100%;
   }
   .a-geteilt .side {
+    --p-kopf-pad: 28px 20px;
+    --p-kopf-pad-breit: 40px 36px;
+    --p-titel: 30px;
+    --p-titel-breit: 40px;
+    --p-logo: 84px;
     position: sticky;
     top: 0;
     align-self: start;
@@ -644,7 +674,7 @@
     padding-top: 56px;
   }
   .a-geteilt .info {
-    color: #fff;
+    color: var(--p-ink);
   }
   .a-geteilt .main {
     padding-top: 40px;
@@ -661,6 +691,11 @@
   outline: 1px solid color-mix(in srgb, var(--p-accent) 60%, transparent);
   outline-offset: -10px;
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
+}
+.a-karte {
+  --p-titel: 30px;
+  --p-titel-breit: 40px;
+  --p-logo: 84px;
 }
 .a-karte .hero {
   background: none;
@@ -695,14 +730,20 @@
 .rahmen .sec {
   border-color: var(--p-line);
 }
-.bunt .sec:nth-child(3n + 1) {
-  background: color-mix(in srgb, #ffcf3f 30%, var(--p-card));
-}
-.bunt .sec:nth-child(3n + 2) {
-  background: color-mix(in srgb, #58c4a4 24%, var(--p-card));
-}
-.bunt .sec:nth-child(3n) {
-  background: color-mix(in srgb, #8fc4ff 26%, var(--p-card));
+// „Abschnitte bunt“ (B4d): `FormularRahmen` setzt `--p-bunt-1 … --p-bunt-n` und die Klasse `bunt-n`; die Reihe wiederholt sich.
+// Die Farben selbst stehen nur in `gestaltung.ts` (Standardreihe) bzw. in der Gestaltung der Veranstaltung.
+// Gezählt werden die Kinder des Formular-Stapels, nicht die Abschnitte selbst: Im Designer steckt ein Teil der
+// Abschnitte in Hüllen zum Ziehen und Bearbeiten – `.sec:nth-child` zählte dort jede Hülle als „1“ (in der
+// Test-Instanz gesehen 11.12.: Abschnitt 2 und 3 trugen die Farbe von Abschnitt 1). Die Farbe erbt nach innen.
+@for $n from 1 through 6 {
+  @for $i from 1 through $n {
+    .bunt-#{$n} .formstack > :nth-child(#{$n}n + #{$i}) {
+      --p-bunt-akt: var(--p-bunt-#{$i});
+    }
+  }
+  .bunt-#{$n} .sec {
+    background: color-mix(in srgb, var(--p-bunt-akt, var(--p-bunt-1)) 28%, var(--p-card));
+  }
 }
 .gross {
   --p-fs: 19px;
@@ -913,7 +954,7 @@
 .vollbildFertig {
   background: var(--p-accent, #2563eb);
   border-color: var(--p-accent, #2563eb);
-  color: #fff;
+  color: var(--p-on-accent, #fff);
 }
 @media (orientation: landscape) {
   .quer {

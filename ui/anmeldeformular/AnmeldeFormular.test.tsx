@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
@@ -8,7 +10,7 @@ import { alterAm, type OeffentlicheEinstellungen } from '@shared/anmeldung/formu
 import { AnmeldeFormular } from './AnmeldeFormular';
 import { FeldEingabe } from './FeldEingabe';
 import { SCHRIFT, musterAntworten, textAufFarbe } from './daten';
-import { titelbildGross } from '@shared/anmeldung/gestaltung';
+import { STANDARD_ABSCHNITT_FARBEN, titelbildGross } from '@shared/anmeldung/gestaltung';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { datumText } from '@shared/ct/datum';
 import type { Abgeschickt } from '@shared/anmeldung/senden';
@@ -320,6 +322,37 @@ describe('Anmeldeformular (A5)', () => {
     expect(k).not.toMatch(/bt-voll|t-bunt/);
   });
 
+  describe('Abschnitte bunt: Farbreihe (B4d)', () => {
+    const wurzel = (aenderung: Partial<OeffentlicheEinstellungen['gestaltung']>) => {
+      const e = freizeit();
+      e.gestaltung = { ...e.gestaltung, ...aenderung };
+      return zeigen(e).container.firstElementChild as HTMLElement;
+    };
+
+    it('bei „bunt“ mit vier Farben trägt die Wurzel vier Variablen und die Klasse bunt-4', () => {
+      const reihe = ['#111111', '#222222', '#333333', '#444444'];
+      const w = wurzel({ bunt: true, abschnittFarben: reihe });
+      expect(w.className).toMatch(/bunt-4/);
+      expect(w.className).not.toMatch(/undefined/);
+      reihe.forEach((hex, i) => expect(w.style.getPropertyValue(`--p-bunt-${i + 1}`)).toBe(hex));
+      expect(w.style.getPropertyValue('--p-bunt-5')).toBe('');
+    });
+
+    it('ohne Angabe gilt die Standardreihe', () => {
+      const w = wurzel({ bunt: true, abschnittFarben: undefined });
+      expect(w.className).toMatch(/bunt-3/);
+      STANDARD_ABSCHNITT_FARBEN.forEach((hex, i) =>
+        expect(w.style.getPropertyValue(`--p-bunt-${i + 1}`)).toBe(hex),
+      );
+    });
+
+    it('ohne „bunt“ weder Variablen noch Klasse', () => {
+      const w = wurzel({ bunt: false, abschnittFarben: ['#111111'] });
+      expect(w.className).not.toMatch(/bunt|undefined/);
+      expect(w.style.getPropertyValue('--p-bunt-1')).toBe('');
+    });
+  });
+
   it('Muster nur bei „Muster“; Titelbild als Seite nur bei „Titelbild“ oder „Bild über alles“', () => {
     const e = freizeit();
     e.gestaltung = { ...e.gestaltung, aufbau: 'kopfband', hintergrund: 'farbe', muster: 'sterne' };
@@ -340,6 +373,65 @@ describe('Anmeldeformular (A5)', () => {
     expect(mitBild(e.gestaltung)).not.toMatch(/m-sterne|bild-seite/);
     expect(mitBild({ ...e.gestaltung, hintergrund: 'bild' })).toMatch(/bild-seite/);
     expect(mitBild({ ...e.gestaltung, aufbau: 'seite' })).toMatch(/bild-seite/);
+  });
+
+  it('E92: --p-on-accent kommt aus der Hauptfarbe – weiß, bei sehr heller Farbe die Schriftfarbe der Gestaltung', () => {
+    const e = freizeit();
+    const wert = (farbe: string) =>
+      zeigen({
+        ...e,
+        gestaltung: { ...e.gestaltung, farbe, schriftfarbe: '#123456' },
+      }).container.firstElementChild!.getAttribute('style');
+    expect(wert('#00616e')).toMatch(/--p-on-accent:\s*#ffffff/);
+    expect(wert('#ffe600')).toMatch(/--p-on-accent:\s*#123456/);
+  });
+
+  it('E92: Kopftext (--p-ink) folgt derselben Regel – auf einem Titelbild bleibt er weiß', () => {
+    const e = freizeit();
+    const stil = (farbe: string, bildUrl?: string) =>
+      render(
+        <AnmeldeFormular
+          ansicht={{
+            basis: BASIS,
+            name: 'X',
+            gemeinde: null,
+            einstellungen: {
+              ...e,
+              gestaltung: { ...e.gestaltung, farbe, schriftfarbe: '#123456' },
+            },
+            bildUrl,
+          }}
+          heute={HEUTE}
+        />,
+      ).container.firstElementChild!.getAttribute('style');
+    expect(stil('#00616e')).toMatch(/--p-ink:\s*#ffffff/);
+    expect(stil('#ffe600')).toMatch(/--p-ink:\s*#123456/);
+    expect(stil('#ffe600', 'https://ct.test/b')).toMatch(/--p-ink:\s*#ffffff/);
+  });
+
+  // CSS lässt sich in jsdom nicht messen – deshalb prüfen diese zwei Tests den Quelltext der Gestaltung (gemessen
+  // wurde zusätzlich im Browser).
+  const gestaltungsQuelltext = () =>
+    readFileSync(
+      resolve(process.cwd(), '../ui/anmeldeformular/AnmeldeFormular.module.scss'),
+      'utf8',
+    );
+  const regel = (scss: string, kopf: string) =>
+    scss.match(new RegExp(`${kopf.replaceAll('.', '\\.')} \\{([^}]*)\\}`))![1];
+
+  it('E90: Kopfhöhe steuert Abstand, Titel und Logo; Karte und Zweigeteilt bleiben bei „Mittel“', () => {
+    const scss = gestaltungsQuelltext();
+    for (const k of ['.kh-klein', '.kh-gross'])
+      for (const v of ['--p-kopf-pad', '--p-titel', '--p-logo'])
+        expect(regel(scss, k)).toContain(v);
+    expect(regel(scss, '.a-karte')).toContain('--p-titel');
+    expect(scss).toMatch(/\.a-geteilt \.side \{\s*--p-kopf-pad/);
+  });
+
+  it('E93: die Antworten (Auswahl, Ja/Nein, Extras, Haken) haben eine eigene Regel – normal statt fett', () => {
+    const r = regel(gestaltungsQuelltext(), '.pv .pf .choice,\n.pv .pf .ynb,\n.pv .pf .check');
+    expect(r).toContain('font-weight: 400');
+    expect(r).toContain('0.93em');
   });
 
   it('Schrift auf der Akzentfarbe: hell auf dunkel, dunkel auf hell', () => {

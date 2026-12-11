@@ -102,6 +102,18 @@
   }
 }
 
+// Eine eigene Vorlage mit ⋯ rechts (A5b): der Knopf füllt die Zeile, das Menü sitzt daneben – nicht darin (Knopf im Knopf).
+.optionZeile {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  > .option {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 .option {
   @include m.auswahlKnopf;
   display: flex;

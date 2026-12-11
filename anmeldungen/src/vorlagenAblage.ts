@@ -4,19 +4,26 @@
  * Rechte). Fehler kommen in den Fehlerarten des Projekts heraus (`fehlerMeldung`).
  */
 import { ApiError } from '@ui/ct/fehler';
+import { angemeldeteId } from '@ui/ct/ich';
+import { ctDaten } from '@ui/ct/verbindung';
 import { ctPortMit } from '@ui/ct/ctPort';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import { heuteImKalender } from '@shared/ct/zeit';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import {
+  VORLAGEN_KATEGORIE,
   VORLAGEN_NICHT_EINGERICHTET,
   VorlageZuGross,
+  loeschKategorienAus,
+  vorlageEntfernen,
   vorlageSpeichern,
   vorlagenAblageSichern,
   vorlagenLesen,
   type GespeicherteVorlage,
 } from '@shared/anmeldung/vorlagenAblage';
+import { kategorieSuchen } from '@shared/ct/modulDaten';
 import { darfBerechtigungenVerwalten, uebersetzt } from './nachweise';
+import { gemerkt } from './gemerkt';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
 
@@ -34,6 +41,41 @@ export async function eigeneVorlagen(): Promise<GespeicherteVorlage[]> {
   }
   const r = await vorlagenLesen(modulPort, modul);
   return r.art === 'gelesen' ? r.vorlagen : [];
+}
+
+/** Die Nummer der angemeldeten Person – `null`, wenn sie sich nicht klären lässt (dann zählt niemand als Ersteller). */
+async function meineNummer(): Promise<number | null> {
+  try {
+    return angemeldeteId(await ctDaten<unknown>('/whoami'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * **Wer darf hier Vorlagen entfernen?** (A5b) – `ich` (Ersteller-Prüfung) und `admin`: „Daten löschen“ an der Kategorie
+ * der Vorlagen. Lässt sich etwas davon nicht klären (Netz, kein Recht), gilt es als „nein“: Das Fenster zeigt dann kein ⋯
+ * – Entfernen ist Beiwerk, nichts bricht.
+ */
+export async function entfernenRechte(): Promise<{ ich: number | null; admin: boolean }> {
+  const ich = await meineNummer();
+  try {
+    const modul = await modulId(WER);
+    const kategorie = await kategorieSuchen(modulPort, modul, VORLAGEN_KATEGORIE.kuerzel);
+    if (kategorie === null) return { ich, admin: false };
+    const global = await gemerkt<unknown>('/permissions/global');
+    return { ich, admin: loeschKategorienAus(global).includes(kategorie) };
+  } catch {
+    return { ich, admin: false };
+  }
+}
+
+/**
+ * **Eine Vorlage entfernen** (für alle Teams). „Schon weg“ ist kein Fehler; sonst wirft es (Netz, 5xx, 403) – die Vorlage
+ * steht dann noch. Danach liest das Fenster die Vorlagen neu (`eigeneVorlagen`).
+ */
+export async function entferneVorlage(wertId: number): Promise<void> {
+  await vorlageEntfernen(modulPort, await modulId(WER), wertId);
 }
 
 /** Kategorie anlegen und Rechte ergänzen (nur mit „Berechtigungen verwalten“). Wirft bei jedem Fehler. */
@@ -76,7 +118,7 @@ export async function alsVorlageSpeichern(v: {
     return await vorlageSpeichern(
       modulPort,
       await modulId(WER),
-      { ...v, heute: heuteImKalender() },
+      { ...v, heute: heuteImKalender(), von: await meineNummer() },
       VORLAGEN_NICHT_EINGERICHTET,
     );
   } catch (e) {

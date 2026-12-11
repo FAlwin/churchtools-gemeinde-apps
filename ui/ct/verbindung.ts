@@ -235,6 +235,24 @@ export async function ctAnfrage<T = unknown>(
   return (await antwortAuswerten(res, method, init.verweigert)) as T;
 }
 
+/** Um wie viele ms die Uhr von ChurchTools der des Geräts vorausgeht – aus dem `Date`-Kopf der letzten Antwort. */
+let uhrVersatzMs = 0;
+
+/**
+ * **Jetzt in der Uhr von ChurchTools** (A17-3) – wie die Brücke (`bruecke/src/ct.ts`) aus dem `Date`-Kopf der letzten Antwort
+ * (sekundengenau). Wer Zeitpunkte vergleicht, die ein anderes Gerät in der Uhr von ChurchTools geschrieben hat
+ * (Lebenszeichen der ProPresenter-Brücke), nimmt diese Uhr – eine falsch gehende Uhr am Handy zeigte sonst „meldet sich
+ * nicht“. Vor der ersten Antwort: die Uhr des Geräts.
+ */
+export function ctJetzt(): number {
+  return Date.now() + uhrVersatzMs;
+}
+
+/** Nur für Tests. */
+export function _uhrVersatzLoeschen(): void {
+  uhrVersatzMs = 0;
+}
+
 /** Was nach jeder Antwort gilt – für `ctAnfrage` und `ctHochladen` dieselbe Regel (erreichbar, Bremse, Fehler). */
 async function antwortAuswerten(
   res: Response,
@@ -242,6 +260,8 @@ async function antwortAuswerten(
   verweigert: string | undefined,
 ): Promise<unknown> {
   meldeErreichbar(![502, 503, 504].includes(res.status));
+  const datum = Date.parse(res.headers?.get?.('date') ?? '');
+  if (!Number.isNaN(datum)) uhrVersatzMs = datum - Date.now();
   if (res.status === 429) throw bremsen(res);
   const text = await res.text();
   let body: unknown = null;

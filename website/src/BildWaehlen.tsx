@@ -56,6 +56,7 @@ export function BildWaehlen({
   mehrfach = false,
   gewaehlt = null,
   platz = Infinity,
+  benutztAls,
   onUebernehmen,
   onAbbrechen,
 }: {
@@ -64,6 +65,8 @@ export function BildWaehlen({
   gewaehlt?: string | null;
   /** Wie viele Bilder höchstens dazukommen dürfen (Galerie: 50 minus die vorhandenen). */
   platz?: number;
+  /** Wie die Zeile „Wird benutzt auf …“ das gewählte Bild nennt, solange es noch in keinem Stand steht (Vorgabe „Dieser Baustein“; beim Logo „Logo“). */
+  benutztAls?: string;
   onUebernehmen: (bilder: AblageBild[]) => void;
   onAbbrechen: () => void;
 }) {
@@ -85,7 +88,7 @@ export function BildWaehlen({
   const letztes = gewaehlteBilder.at(-1);
 
   // ── Löschen (nur Leitung der Website) ──
-  /** Das Bild im Baustein zählt als benutzt – man löscht nicht das, was man gerade bearbeitet. */
+  /** Das Bild im Baustein (oder das Logo) zählt als benutzt – man löscht nicht das, was man gerade bearbeitet. */
   const ausserdem = useRef<string[]>(gewaehlt ? [gewaehlt] : []).current;
   const loeschbar = loeschen !== null && gewaehlteBilder.length === 1 ? gewaehlteBilder[0] : null;
   const loeschbarId = loeschbar?.bild.id ?? null;
@@ -97,11 +100,14 @@ export function BildWaehlen({
       if (!benutzungPruefen || loeschbarId === null) return null;
       const bild = bilder.find((b) => b.bild.id === loeschbarId);
       if (!bild) return null;
-      return benutzungPruefen(bild, ausserdem).then((lage) => ({ id: loeschbarId, lage }));
+      return benutzungPruefen(bild, ausserdem, benutztAls).then((lage) => ({
+        id: loeschbarId,
+        lage,
+      }));
     },
     // `bilder` bleibt draußen: Eine neu gelesene Liste ändert nichts daran, wo das Bild steckt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [benutzungPruefen, loeschbarId, ausserdem],
+    [benutzungPruefen, loeschbarId, ausserdem, benutztAls],
   );
   /** Die Lage zum gerade gewählten Bild – `null`, solange sie noch gelesen wird (dann bleibt „Löschen“ gesperrt). */
   const lage: Benutzung | null =
@@ -123,7 +129,7 @@ export function BildWaehlen({
       setLoeschtGerade(true);
       setLoeschFehler(null);
       try {
-        await loeschen.ausfuehren(bild, ausserdem);
+        await loeschen.ausfuehren(bild, ausserdem, benutztAls);
         setWahl((w) => w.filter((id) => id !== bild.bild.id));
         setFrage(false);
       } catch (e) {
@@ -134,7 +140,7 @@ export function BildWaehlen({
         setLoeschtGerade(false);
       }
     },
-    [loeschen, ausserdem, neu, benutzungNeu],
+    [loeschen, ausserdem, benutztAls, neu, benutzungNeu],
   );
 
   const klick = (b: AblageBild) => {

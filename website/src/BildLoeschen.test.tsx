@@ -9,7 +9,12 @@ import {
   type AblageBild,
   type AblagePort,
 } from '@shared/website/bilder';
-import type { Benutzung } from '@shared/website/bildBenutzung';
+import {
+  DIESER_BAUSTEIN,
+  bildBenutzung,
+  benutztText,
+  type Benutzung,
+} from '@shared/website/bildBenutzung';
 import type { Baustein } from '@shared/website/modell';
 import { BEISPIELE } from '@shared/website/website.testdaten';
 import * as A from './bildablage';
@@ -128,6 +133,23 @@ describe('„Löschen“ im Fenster „Bild wählen“ (E-W34)', () => {
       /Wird benutzt auf: „Start“, „Über uns“ – löschen lässt es sich erst/,
     );
     expect(loeschenKnopf()).toHaveProperty('disabled', true);
+  });
+
+  it('aus einem Baustein heraus heißt das Bild im Baustein weiter „Dieser Baustein“ (Vorgabe des Namens)', async () => {
+    d.ladeBenutzung.mockImplementation(async (_o, bildId, ausserdem, name) =>
+      bildBenutzung(bildId, [], ausserdem, name),
+    );
+    const bild = ablageBilderAus(ROH).find((b) => b.name === 'neu.jpg')!;
+    zeigen(true, bild);
+    await oeffnen();
+    await within(fenster()).findByText(benutztText([DIESER_BAUSTEIN]));
+    // Aus einem Baustein kommt kein Name mit – die Regel nimmt ihre Vorgabe.
+    expect(d.ladeBenutzung).toHaveBeenCalledWith(
+      KATEGORIEN,
+      bild.bild.id,
+      [bild.bild.id],
+      undefined,
+    );
   });
 
   it('unbenutzt → „Noch nirgends benutzt.“ und der Knopf ist frei', async () => {

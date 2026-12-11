@@ -9,7 +9,7 @@ import type { BilderLage } from './bildablage';
  * **Die Bildablage für alle Bildfelder und das Fenster „Bild wählen“ einer Seite** (W4-2a): Wo sie liegt und was darin liegt wird
  * **einmal** gelesen (erst, wenn ein Bildfeld es braucht – `anfordern`) und von allen geteilt: Das Bildfeld zeigt daraus
  * Name und Maße, das Fenster die Kacheln. Hochladen hängt das neue Bild an und setzt die frisch gelesene Liste. Den Anbieter
- * (`BilderProvider`) setzt die Seitenarbeit; ohne ihn (andere Stellen, Tests) ist nichts zu lesen.
+ * (`BilderProvider`) setzen die Seitenarbeit und der Reiter „Aussehen“ (Logo, W4-3a); ohne ihn (andere Stellen, Tests) ist nichts zu lesen.
  */
 export interface BilderWert {
   /** `aus`: nichts angefordert oder keine Ablage zu lesen (z. B. außerhalb der Seitenarbeit). */
@@ -22,13 +22,22 @@ export interface BilderWert {
   hochladen: (datei: File, fortschritt?: (anteil: number) => void) => Promise<AblageBild>;
   /**
    * **Löschen** (W4-2b, E-W34) – nur für die Leitung der Website; `null`: Es gibt hier kein Löschen (Redakteure, Leitung einer
-   * Untergruppe, außerhalb der Seitenarbeit). `ausserdem`: Kennungen, die gerade im Fenster gewählt sind (das Bild im Baustein).
+   * Untergruppe, außerhalb der Seitenarbeit). `ausserdem`: Kennungen, die gerade im Fenster gewählt sind (das Bild im Baustein,
+   * das Logo), `ausserdemName`: wie die Zeile „Wird benutzt auf …“ diese Stelle nennt (Vorgabe „Dieser Baustein“).
    */
   loeschen: {
     /** Wo steckt das Bild? Frisch gelesen, bei jedem Aufruf. */
-    benutzung: (bild: AblageBild, ausserdem?: readonly string[]) => Promise<Benutzung>;
+    benutzung: (
+      bild: AblageBild,
+      ausserdem?: readonly string[],
+      ausserdemName?: string,
+    ) => Promise<Benutzung>;
     /** Frisch prüfen, löschen, die Liste nachlesen – wirft mit einer Meldung für das Fenster; setzt danach die frische Liste. */
-    ausfuehren: (bild: AblageBild, ausserdem?: readonly string[]) => Promise<void>;
+    ausfuehren: (
+      bild: AblageBild,
+      ausserdem?: readonly string[],
+      ausserdemName?: string,
+    ) => Promise<void>;
   } | null;
 }
 

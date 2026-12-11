@@ -164,6 +164,16 @@ describe('Demo: Aussehen', () => {
     expect((await beginneBearbeiten(o, start.id, ICH)).art).toBe('ok');
   });
 
+  it('`logo` trägt ein Logo, das in der Bildablage liegt; `seiten` hat keins (W4-3a)', async () => {
+    const { ort: o } = await ort('logo');
+    const logo = (await ladeWebsite(o)).einstellungen?.logo;
+    expect(logo).toBeDefined();
+    const bilder = (await bilderLageLesen(o)).bilder;
+    expect(bilder.find((b) => b.bild.id === logo!.id)?.name).toBe('logo-gemeinde.png');
+    _vergissModul();
+    expect((await ladeWebsite((await ort('seiten')).ort)).einstellungen?.logo).toBeUndefined();
+  });
+
   it('in den anderen Fällen ist das Aussehen frei', async () => {
     const { ort: o } = await ort('seiten');
     expect((await beginneEinstellungen(o, ICH)).art).toBe('ok');
@@ -386,6 +396,15 @@ describe('Demo: Bilder löschen (W4-2b)', () => {
       wo: ['Impressum'],
     });
     expect(await ladeBenutzung(kat, frei.bild.id)).toEqual({ art: 'frei' });
+    // Der Name für „ausserdem“ kommt bis in die Regel (W4-3a): Aus dem Aussehen heißt das gewählte Bild „Logo“.
+    expect(await ladeBenutzung(kat, frei.bild.id, [frei.bild.id])).toEqual({
+      art: 'benutzt',
+      wo: ['Dieser Baustein'],
+    });
+    expect(await ladeBenutzung(kat, frei.bild.id, [frei.bild.id], 'Logo')).toEqual({
+      art: 'benutzt',
+      wo: ['Logo'],
+    });
     const neu = await bildLoeschen(lage.ablage!, frei, () => ladeBenutzung(kat, frei.bild.id));
     expect(neu.map((b) => b.name)).not.toContain('gemeindecafe.jpg');
     expect((await bilderLageLesen(o)).bilder.map((b) => b.name)).not.toContain('gemeindecafe.jpg');

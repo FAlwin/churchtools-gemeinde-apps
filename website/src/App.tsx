@@ -13,6 +13,7 @@ import {
 import type { Reiter } from '@ui/bedienung/ReiterLeiste';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { Aussehen } from './Aussehen';
+import { BilderProvider } from './BilderProvider';
 import { EinstellungenFenster } from './EinstellungenFenster';
 import { EinstellungenProvider } from './EinstellungenQuelle';
 import { Einrichtung } from './Einrichtung';
@@ -240,7 +241,16 @@ export function App() {
             ich={ich}
             onGespeichert={() => setEinstellungenStand((n) => n + 1)}
           >
-            {reiterAktiv === 'aussehen' && <Aussehen />}
+            {reiterAktiv === 'aussehen' && (
+              // Die Bildablage für das Logo (W4-3a): dieselbe wie in der Seitenarbeit; „Löschen“ im Fenster nur hier, weil
+              // der Reiter nur die Leitung der Website sieht.
+              <BilderProvider
+                ort={{ modul: editor.modul, kategorie: entwuerfe }}
+                loeschen={freigabeKategorien ?? undefined}
+              >
+                <Aussehen />
+              </BilderProvider>
+            )}
             {einstellungenOffen && (
               <EinstellungenFenster
                 onSchliessen={schliesseEinstellungen}

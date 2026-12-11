@@ -216,7 +216,8 @@ export const ladeBenutzung = (
   o: FreigabeKategorien,
   bildId: string,
   ausserdem: readonly string[] = [],
-): Promise<Benutzung> => bildBenutzungLesen(freigabeOrt(o), bildId, ausserdem);
+  ausserdemName?: string,
+): Promise<Benutzung> => bildBenutzungLesen(freigabeOrt(o), bildId, ausserdem, ausserdemName);
 
 /** Bereich geändert (W3b-4b-2): die veröffentlichte Fassung sofort in die Kategorie des neuen Bereichs (`bereichWechseln`). */
 export const wechsleBereich = (

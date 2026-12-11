@@ -311,7 +311,7 @@ describe('Schriften', () => {
   });
 });
 
-describe('Eigenes CSS und Logo', () => {
+describe('Eigenes CSS', () => {
   it('das Vorschau-CSS folgt verzögert, gespeichert wird nach der Speicher-Verzögerung', async () => {
     await zeige();
     await tippe(cssFeld(), '.w-fuss{color:red}');
@@ -334,14 +334,6 @@ describe('Eigenes CSS und Logo', () => {
     expect(screen.queryByText(/Noch nicht gespeichert/)).toBeNull();
     await warte(SPEICHER_VERZOEGERUNG_MS);
     expect(gespeichert()).toHaveLength(1);
-  });
-
-  it('das Logo: das vorhandene wird genannt, „Ändern“ ist ein Hinweis auf das Hochladen der Bilder', async () => {
-    await zeige(stand({ einstellungen: einstellungen({ logo: { id: 'logo-1' } }) }));
-    const karte = screen.getByRole('region', { name: 'Logo' });
-    expect(within(karte).getByText('Ein Logo ist hinterlegt.')).toBeTruthy();
-    expect(within(karte).getByText(/Hochladen der Bilder/)).toBeTruthy();
-    expect(within(karte).queryByRole('button')).toBeNull();
   });
 });
 

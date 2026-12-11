@@ -67,12 +67,14 @@ function unlesbar(s: WebsiteStand): string | null {
 /**
  * **Die Antwort aus gelesenen Ständen** (Entwürfe und alle Veröffentlicht-Kategorien) – rein. `bildId`: die Kennung des Bildes;
  * `ausserdem`: Kennungen, die gerade irgendwo im Fenster gewählt sind und noch in keinem Stand stehen (das Bild im Baustein,
- * den man gerade bearbeitet).
+ * den man gerade bearbeitet, oder das Logo im Aussehen); `ausserdemName`: wie die Aufzählung diese Stelle nennt –
+ * `DIESER_BAUSTEIN` oder `LOGO_NAME` (dann erscheint das Logo nur einmal, auch wenn es schon gespeichert ist).
  */
 export function bildBenutzung(
   bildId: string,
   staende: readonly WebsiteStand[],
   ausserdem: readonly string[] = [],
+  ausserdemName: string = DIESER_BAUSTEIN,
 ): Benutzung {
   const wo = new Set<string>();
   for (const stand of staende) {
@@ -82,7 +84,7 @@ export function bildBenutzung(
     if (stand.einstellungen && bildIdsDerEinstellungen(stand.einstellungen).has(bildId))
       wo.add(LOGO_NAME);
   }
-  if (ausserdem.includes(bildId)) wo.add(DIESER_BAUSTEIN);
+  if (ausserdem.includes(bildId)) wo.add(ausserdemName);
   return wo.size === 0 ? { art: 'frei' } : { art: 'benutzt', wo: [...wo] };
 }
 
@@ -95,13 +97,14 @@ export async function bildBenutzungLesen(
   o: FreigabeOrt,
   bildId: string,
   ausserdem: readonly string[] = [],
+  ausserdemName: string = DIESER_BAUSTEIN,
 ): Promise<Benutzung> {
   const lesen = (p: ModulPort, kategorie: number) => werteLesen(p, o.modul, kategorie);
   try {
     const kategorien = [o.entwuerfe, ...onlineKategorien(o).map((k) => k.kategorie)];
     const staende: WebsiteStand[] = [];
     for (const k of kategorien) staende.push(websiteAusWerten(await lesen(o.p, k)));
-    return bildBenutzung(bildId, staende, ausserdem);
+    return bildBenutzung(bildId, staende, ausserdem, ausserdemName);
   } catch (e) {
     console.warn('Website: Benutzung eines Bildes nicht lesbar', e);
     return { art: 'unklar', grund: UNKLAR_TEXT };

@@ -92,6 +92,21 @@ describe('bildBenutzung (rein)', () => {
       wo: [DIESER_BAUSTEIN],
     });
   });
+
+  it('„ausserdem“ trägt den Namen, den der Aufrufer nennt (das Logo im Aussehen heißt „Logo“, nicht „Dieser Baustein“)', () => {
+    expect(bildBenutzung(B.id, [stand()], [B.id], LOGO_NAME)).toEqual({
+      art: 'benutzt',
+      wo: [LOGO_NAME],
+    });
+  });
+
+  it('das Logo steht gespeichert UND als „ausserdem“: „Logo“ erscheint nur einmal', () => {
+    const gespeichert = { ...stand(), einstellungen: einstellungen({ logo: B }) };
+    expect(bildBenutzung(B.id, [gespeichert], [B.id], LOGO_NAME)).toEqual({
+      art: 'benutzt',
+      wo: [LOGO_NAME],
+    });
+  });
 });
 
 /** Entwurf + online + Untergruppe Jugend, wie die Erweiterung sie liest. */
@@ -102,6 +117,18 @@ async function lage() {
 }
 
 describe('bildBenutzungLesen – frisch, aus ALLEN Kategorien, im Zweifel gesperrt', () => {
+  it('reicht den Namen für „ausserdem“ durch (Vorgabe „Dieser Baustein“)', async () => {
+    const s = await lage();
+    expect(await bildBenutzungLesen(s.bereichsOrt, B.id, [B.id])).toEqual({
+      art: 'benutzt',
+      wo: [DIESER_BAUSTEIN],
+    });
+    expect(await bildBenutzungLesen(s.bereichsOrt, B.id, [B.id], LOGO_NAME)).toEqual({
+      art: 'benutzt',
+      wo: [LOGO_NAME],
+    });
+  });
+
   it('unbenutzt → frei', async () => {
     const s = await lage();
     await seiteSpeichern(s.entwurfsOrt, mitBild('a', 'A', [baustein('text')]), JETZT);

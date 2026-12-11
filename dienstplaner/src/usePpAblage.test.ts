@@ -61,6 +61,16 @@ describe('usePpAblage', () => {
     expect(lesen).toHaveBeenCalledTimes(1);
   });
 
+  it('nicht eingerichtet: einmal lesen, dann nicht mehr fragen – auch nicht beim Sichtbarwerden', async () => {
+    const lesen = vi.fn(() => Promise.resolve<PpAblage>({ kategorie: null, werte: [], jetzt: 1 }));
+    const { result } = renderHook(() => usePpAblage(true, 1000, lesen));
+    await schritt(5000);
+    expect(result.current.ablage?.kategorie).toBeNull();
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await schritt(5000);
+    expect(lesen).toHaveBeenCalledTimes(1);
+  });
+
   it('übernommener Stand gewinnt gegen eine ältere, noch laufende Abfrage', async () => {
     let fertig: (a: PpAblage) => void = () => {};
     const lesen = vi

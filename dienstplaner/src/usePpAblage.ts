@@ -15,7 +15,9 @@ export interface PpAblageZustand {
 /**
  * **Die Ablage „ProPresenter“ verfolgen** (A17-3): sofort lesen, dann alle `taktMs` – die nächste Abfrage erst, wenn die vorige
  * zurück ist, nur bei sichtbarer Seite (wird sie wieder sichtbar, sofort). `an: false` liest gar nicht. Ein vorübergehender
- * Fehler lässt den letzten Stand stehen; nach „abgemeldet“ oder „kein Recht“ wird nicht mehr gefragt. Ändert sich `taktMs`,
+ * Fehler lässt den letzten Stand stehen; nach „abgemeldet“ oder „kein Recht“ wird nicht mehr gefragt. **Gibt es die Ablage
+ * nicht (nicht eingerichtet oder nicht sichtbar), auch nicht** – sonst fragte in jeder Gemeinde ohne ProPresenter jeder Planer
+ * und Steuernde alle 10 bzw. 30 Sekunden nach; wird sie angelegt, gilt sie nach dem Neuladen der Seite. Ändert sich `taktMs`,
  * gilt der neue Takt ab sofort (z. B. schneller, solange ein Auftrag unterwegs ist).
  */
 export function usePpAblage(
@@ -48,6 +50,7 @@ export function usePpAblage(
           setAblage(a);
           setFehler(null);
         }
+        if (a.kategorie === null) beendet = true;
       } catch (e) {
         if (aus) return;
         setFehler(fehlerMeldung(e).text);

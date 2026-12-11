@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import type { Schreiber } from '@shared/ct/sperre';
+import { fehltVorDemOnline } from '@shared/website/bildPflicht';
 import { freigabeListe, type Eintrag, type EintragArt, type Ziel } from '@shared/website/freigabe';
 import type { Seite } from '@shared/website/modell';
 import { menueOhneSeite } from '@shared/website/seitenListe';
@@ -121,6 +122,17 @@ export function Freigaben({
 
   const aktuell = liste.find((e) => e.schluessel === gewaehlt) ?? liste[0] ?? null;
 
+  /**
+   * **Fehlt vor dem Veröffentlichen noch etwas?** (Bildbeschreibung, E-W35) – der Hinweis, gerechnet am Entwurf wie in `gibFrei`
+   * (das die Sperre selbst noch einmal an frisch gelesenen Daten prüft). Nur, wo „Freigeben/Veröffentlichen“ überhaupt gilt.
+   */
+  function fehltBei(e: Eintrag): string | null {
+    if (e.einheit !== 'seite' || e.art === 'loeschenAngefragt' || e.art === 'nurOnline')
+      return null;
+    const seite = daten.entwurf.seiten.find((x) => x.id === e.id);
+    return seite ? fehltVorDemOnline(seite, 'veroeffentlichen') : null;
+  }
+
   /** Eine Handlung: Fehler und Meldung einheitlich – **was nicht nachgelesen ist, gilt nicht als geschehen**. */
   const handle = async (tun: () => Promise<string | void>, nichtGeschehen: string) => {
     setLaeuft(true);
@@ -235,12 +247,15 @@ export function Freigaben({
    * Was „Alles freigeben“ nimmt: eingereichte Seiten, das Menü und die Einstellungen (nie nicht eingereichte Entwürfe) – und nur,
    * was die Person freigeben darf (die Leitung einer Untergruppe: nur ihren Bereich; eigene eingereichte Seiten der Website nicht).
    */
-  const fuerAlle = liste.filter(
+  const kandidaten = liste.filter(
     (e) =>
       e.lesbar &&
       darfFreigeben(zugang, e.bereich) &&
       (e.art === 'eingereicht' || e.art === 'menue' || e.art === 'einstellungen'),
   );
+  /** Seiten, denen vor dem Veröffentlichen noch eine Bildbeschreibung fehlt (E-W35) – sie gehen nicht mit „Alles freigeben“. */
+  const ohneBeschreibung = kandidaten.filter((e) => fehltBei(e) !== null);
+  const fuerAlle = kandidaten.filter((e) => fehltBei(e) === null);
   const alleFreigeben = () =>
     handle(async () => {
       const r = await gebeAllesFrei(kategorien, fuerAlle.map(ziel));
@@ -382,6 +397,11 @@ export function Freigaben({
                   status={aktuell.status}
                   darfFreigeben={darfFreigeben(zugang, aktuell.bereich)}
                 />
+                {darfFreigeben(zugang, aktuell.bereich) && fehltBei(aktuell) && (
+                  <div className={baender.band} role="status">
+                    <p>{fehltBei(aktuell)}</p>
+                  </div>
+                )}
                 {aktuell.warnung && (
                   <div className={baender.band} role="status">
                     <p>{aktuell.warnung}</p>
@@ -392,6 +412,7 @@ export function Freigaben({
                     <Aktionen
                       e={aktuell}
                       aus={laeuft}
+                      fehlt={fehltBei(aktuell) !== null}
                       onFreigeben={() => void freigeben(aktuell)}
                       onZurueck={() => oeffne({ art: 'zurueck', eintrag: aktuell })}
                       onLoeschen={() => oeffne({ art: 'loeschen', eintrag: aktuell })}
@@ -451,7 +472,11 @@ export function Freigaben({
       {dialog?.art === 'alle' && (
         <ConfirmDialog
           title="Alles freigeben?"
-          message={`Nacheinander gehen online: ${fuerAlle.map((e) => `„${e.titel}“`).join(', ')}. Bricht etwas ab, siehst du, was schon geschafft ist.`}
+          message={`Nacheinander gehen online: ${fuerAlle.map((e) => `„${e.titel}“`).join(', ')}. Bricht etwas ab, siehst du, was schon geschafft ist.${
+            ohneBeschreibung.length > 0
+              ? ` Nicht dabei, weil noch eine Bildbeschreibung fehlt: ${ohneBeschreibung.map((e) => `„${e.titel}“`).join(', ')}.`
+              : ''
+          }`}
           confirmLabel={laeuft ? 'Wird veröffentlicht …' : 'Alles freigeben'}
           harmlos
           beschaeftigt={laeuft}
@@ -491,6 +516,7 @@ function statusWort(e: Eintrag): string {
 function Aktionen({
   e,
   aus,
+  fehlt,
   onFreigeben,
   onZurueck,
   onLoeschen,
@@ -499,6 +525,8 @@ function Aktionen({
 }: {
   e: Eintrag;
   aus: boolean;
+  /** Es fehlt noch eine Bildbeschreibung (E-W35): Freigeben ist gesperrt, der Hinweis steht darüber. */
+  fehlt: boolean;
   onFreigeben: () => void;
   onZurueck: () => void;
   onLoeschen: () => void;
@@ -524,7 +552,7 @@ function Aktionen({
     );
   return (
     <>
-      <FensterKnopf disabled={aus || !e.lesbar} onClick={onFreigeben}>
+      <FensterKnopf disabled={aus || !e.lesbar || fehlt} onClick={onFreigeben}>
         {e.art === 'eingereicht' ? 'Freigeben' : 'Veröffentlichen'}
       </FensterKnopf>
       {e.art === 'eingereicht' && (

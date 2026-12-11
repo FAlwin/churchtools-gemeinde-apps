@@ -3,19 +3,24 @@
  * und im Ergebnis wiederfinden) stehen in `@shared/website/bilder`; hier nur die Wege zu ChurchTools: `ctDaten` zum Lesen,
  * `ctHochladen` (mit Fortschritt) zum Hochladen und der Wert `website-bilder` in „Entwürfe“ für den Ort der Ablage.
  */
-import { ctDaten, ctHochladen } from '@ui/ct/verbindung';
-import { ApiError } from '@ui/ct/fehler';
+import { ctAnfrage, ctDaten, ctHochladen } from '@ui/ct/verbindung';
+import { ApiError, Unklar } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 import { werteLesen } from '@shared/ct/modulDaten';
 import {
   ablageBilderLesen,
   ablageBildHochladen,
+  ablageBildLoeschen,
   type AblageBild,
   type AblagePort,
 } from '@shared/website/bilder';
+import type { Benutzung } from '@shared/website/bildBenutzung';
 import { bilderAusWerten, type WebsiteBilder } from '@shared/website/mailWerte';
 import { bildVorbereiten } from './bildVorbereiten';
 import type { EntwurfsOrt } from './daten';
+
+export const LOESCHEN_VERWEIGERT =
+  'Bilder löschen darf nur, wer in ChurchTools Dateien im Wiki löschen darf (die Leitung der Website).';
 
 export const HOCHLADEN_VERWEIGERT =
   'Hochladen darf nur, wer bei der Website Redakteur oder Leitung ist. Frag die Leitung der Website.';
@@ -27,7 +32,11 @@ const port: AblagePort = {
     form.append('files[]', datei, datei.name);
     return ctHochladen(pfad, form, { verweigert: HOCHLADEN_VERWEIGERT, fortschritt });
   },
-  fehler: (status, meldung) => new ApiError(status, meldung),
+  loeschen: (pfad) => ctAnfrage(pfad, { method: 'DELETE', verweigert: LOESCHEN_VERWEIGERT }),
+  // Ein 502 aus der Regel („nicht in der Liste“, „lässt sich nicht prüfen“) sagt selbst, was Sache ist – ohne `Unklar` machte
+  // `fehlerMeldung` daraus „ChurchTools antwortet gerade nicht“ und die Meldung ginge verloren.
+  fehler: (status, meldung) =>
+    status === 502 ? new Unklar(meldung) : new ApiError(status, meldung),
 };
 
 /** Alles, was das Fenster und die Bildfelder von der Ablage wissen: wo sie liegt (`null`: nicht eingerichtet) und was darin liegt. */
@@ -58,3 +67,13 @@ export async function bildHochladen(
   const klein = await bildVorbereiten(datei);
   return ablageBildHochladen(port, ablage, klein, fortschritt);
 }
+
+/**
+ * Ein Bild löschen (W4-2b): `pruefen` liest die Benutzung **frisch** (`bildBenutzungLesen`), danach `DELETE`, danach wird die Liste
+ * neu gelesen und das Verschwinden belegt (`ablageBildLoeschen`). Liefert die frische Liste.
+ */
+export const bildLoeschen = (
+  ablage: WebsiteBilder,
+  bild: AblageBild,
+  pruefen: () => Promise<Benutzung>,
+): Promise<AblageBild[]> => ablageBildLoeschen(port, ablage, bild, pruefen);

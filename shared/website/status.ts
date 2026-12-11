@@ -28,7 +28,10 @@ import {
   type Wert,
 } from '../ct/modulDaten';
 import type { Schreiber } from '../ct/sperre';
-import type { SpeicherOrt } from './speicher';
+// Zwei Dateien nennen einander (`speicher` kennt die Status-Werte) – beide benutzen das andere nur beim Aufruf, nie beim Laden.
+import { einheitText, type SpeicherOrt } from './speicher';
+import { fehltVorDemOnline } from './bildPflicht';
+import { seiteAusText } from './modell';
 
 export const STATUS_ZUSTAENDE = ['eingereicht', 'zurueck', 'loeschenAngefragt'] as const;
 export type StatusZustand = (typeof STATUS_ZUSTAENDE)[number];
@@ -194,6 +197,17 @@ export async function statusSetzen(
   const vorher = await werteLesen(o.p, o.modul, o.kategorie);
   if (!hatSeite(vorher, seiteId))
     throw o.p.fehler(404, 'Diese Seite gibt es nicht mehr – der Status wurde nicht gesetzt.');
+  if (eingabe.zustand === 'eingereicht') {
+    // Bildbeschreibung ist Pflicht (W4-2b, E-W35): am frisch gelesenen Entwurf, nicht an dem, was die Oberfläche glaubt.
+    const gespeichert = einheitText(vorher, 'seite', seiteId);
+    const seite = gespeichert ? seiteAusText(gespeichert.text) : null;
+    const fehlt = seite?.ok ? fehltVorDemOnline(seite.wert, 'einreichen') : null;
+    if (fehlt)
+      throw o.p.fehler(
+        422,
+        `„${seite?.ok ? seite.wert.titel : seiteId}“ wurde nicht eingereicht. ${fehlt}`,
+      );
+  }
   const text = inhaltText(seiteId, eingabe, ich, jetzt);
   const da = statusWerte(vorher, seiteId)[0];
   if (da) await wertAendern(o.p, o.modul, o.kategorie, da.wert, text, VERWEIGERT);

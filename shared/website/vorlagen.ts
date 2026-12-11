@@ -20,6 +20,8 @@ import { STANDARD_GESTALTUNG } from './modell';
 
 /** Kennung des Platzhalter-Bildes. */
 export const PLATZHALTER_BILD: BildRef = { id: 'platzhalter' };
+/** Die Bildbeschreibung, die jede Vorlage mitbringt – sie zählt als „noch nicht beschrieben“ (`bildPflicht.ts`, E-W35). */
+export const PLATZHALTER_ALT = 'Bildbeschreibung';
 /** Platzhalter-Link (`example.org` ist für Beispiele reserviert). */
 export const PLATZHALTER_LINK = {
   art: 'extern',
@@ -60,7 +62,7 @@ const bild = (id: Id, fuellen = false): Baustein => ({
   typ: 'bild',
   id: id(),
   bild: PLATZHALTER_BILD,
-  alt: 'Bildbeschreibung',
+  alt: PLATZHALTER_ALT,
   ...(fuellen ? { fuellen: true } : {}),
 });
 const knoepfe = (id: Id, zwei = true): Baustein => ({
@@ -93,14 +95,14 @@ const bildText = (id: Id): Baustein => ({
   typ: 'bildText',
   id: id(),
   bild: PLATZHALTER_BILD,
-  alt: 'Bildbeschreibung',
+  alt: PLATZHALTER_ALT,
   markdown: 'Hier steht dein Text.',
   bildSeite: 'links',
 });
 const galerie = (id: Id): Baustein => ({
   typ: 'galerie',
   id: id(),
-  bilder: [1, 2, 3].map(() => ({ bild: PLATZHALTER_BILD, alt: 'Bildbeschreibung' })),
+  bilder: [1, 2, 3].map(() => ({ bild: PLATZHALTER_BILD, alt: PLATZHALTER_ALT })),
 });
 
 /**

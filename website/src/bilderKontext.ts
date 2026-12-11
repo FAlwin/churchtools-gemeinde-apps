@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import { ApiError } from '@ui/ct/fehler';
 import type { Ladestand } from '@ui/ct/useLaden';
 import type { AblageBild } from '@shared/website/bilder';
+import type { Benutzung } from '@shared/website/bildBenutzung';
 import type { BilderLage } from './bildablage';
 
 /**
@@ -19,6 +20,16 @@ export interface BilderWert {
   neu: () => void;
   /** Verkleinern, hochladen, in der Liste wiederfinden – wirft mit einer Meldung für das Fenster. */
   hochladen: (datei: File, fortschritt?: (anteil: number) => void) => Promise<AblageBild>;
+  /**
+   * **Löschen** (W4-2b, E-W34) – nur für die Leitung der Website; `null`: Es gibt hier kein Löschen (Redakteure, Leitung einer
+   * Untergruppe, außerhalb der Seitenarbeit). `ausserdem`: Kennungen, die gerade im Fenster gewählt sind (das Bild im Baustein).
+   */
+  loeschen: {
+    /** Wo steckt das Bild? Frisch gelesen, bei jedem Aufruf. */
+    benutzung: (bild: AblageBild, ausserdem?: readonly string[]) => Promise<Benutzung>;
+    /** Frisch prüfen, löschen, die Liste nachlesen – wirft mit einer Meldung für das Fenster; setzt danach die frische Liste. */
+    ausfuehren: (bild: AblageBild, ausserdem?: readonly string[]) => Promise<void>;
+  } | null;
 }
 
 export const OHNE_BILDER: BilderWert = {
@@ -26,6 +37,7 @@ export const OHNE_BILDER: BilderWert = {
   anfordern: () => {},
   neu: () => {},
   hochladen: () => Promise.reject(new ApiError(409, 'Die Bildablage ist nicht eingerichtet.')),
+  loeschen: null,
 };
 
 export const BilderKontext = createContext<BilderWert>(OHNE_BILDER);

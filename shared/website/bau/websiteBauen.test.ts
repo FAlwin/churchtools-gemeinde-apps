@@ -254,13 +254,13 @@ describe('websiteBauen – Bilder', () => {
     expect(new Set(r.bilder.map((b) => b.pfad)).size).toBe(4);
   });
 
-  it('kein ChurchTools-Bild (Platzhalter): Warnung, leere Adresse – der Bau bricht nicht ab', async () => {
+  it('kein ChurchTools-Bild (Platzhalter): Warnung, kein <img> – der Bau bricht nicht ab', async () => {
     const r = await bauen([
       startseite(),
       weitere('a', [baustein('bild', { id: 'bi', bild: { id: 'platzhalter' } })]),
     ]);
     expect(r.bilder).toEqual([]);
-    expect(datei(r, 'a/index.html')).toContain('src=""');
+    expect(datei(r, 'a/index.html')).not.toContain('<img'); // kein kaputtes Bild auf der Website
     expect(texte(r.warnungen)).toContain(
       'Auf der Seite „Seite a“ steht ein Bild („platzhalter“), das kein Bild aus ChurchTools ist – es fehlt auf der Website.',
     );

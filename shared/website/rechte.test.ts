@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { modulRechtAus } from '../ct/gruppenart';
 import {
   datenRechteNummernAus,
   rechteVergleichen,
@@ -15,10 +16,12 @@ import {
   untergruppenHinweise,
   verwaltetVon,
   vorschlag,
+  wikiNummernAus,
   wahlAus,
   websiteHinweis,
   type Kategorien,
   type UntergruppeStand,
+  type WikiNummern,
 } from './rechte';
 
 /** Aufbau wie `GET /permissions/definitions` (Test-Instanz, Modul `website`; Nummern aus Messung W3b-0). */
@@ -33,6 +36,15 @@ const DEFINITIONEN = {
         { authId: 2086, key: 'create custom data' },
         { authId: 2087, key: 'edit custom data' },
         { authId: 2088, key: 'delete custom data' },
+      ],
+    },
+    {
+      // Wiki-Rechte (Messung W4, Test-Instanz); `view` (501) wird nicht gebraucht.
+      key: 'churchwiki',
+      permissions: [
+        { authId: 501, key: 'view' },
+        { authId: 502, key: 'view category' },
+        { authId: 503, key: 'edit category' },
       ],
     },
   ],
@@ -460,6 +472,120 @@ describe('Hinweise beim Start mit Untergruppen (W3b-4a)', () => {
       art: 'abweicht',
       rollen: ['A'],
       untergruppen: u,
+    });
+  });
+});
+
+describe('Bildablage (W4-1): Wiki-Rechte 502/503 an der Wiki-Kategorie', () => {
+  const NW: DatenRechteNummern & WikiNummern = { ...N, ...wikiNummernAus(DEFINITIONEN)! };
+  const BILDER = 999;
+  const MIT: Kategorien = { ...KAT, bilder: BILDER };
+  const UG = { gruppe: 347, kategorie: 117 };
+  const wiki = (rechte: Recht[], rolle?: number) =>
+    rechte.filter(
+      (x) =>
+        (rolle === undefined || x.rolle === rolle) &&
+        (x.authId === NW.wikiSehen || x.authId === NW.wikiBearbeiten),
+    );
+  const WIKI_VIEW_ALLE = modulRechtAus(DEFINITIONEN, 'churchwiki', 'view');
+
+  it('die Nummern kommen aus den Definitionen – fehlt eines der zwei Rechte, gibt es keine', () => {
+    expect(wikiNummernAus(DEFINITIONEN)).toEqual({ wikiSehen: 502, wikiBearbeiten: 503 });
+    expect(wikiNummernAus({ modules: [] })).toBeNull();
+    expect(
+      wikiNummernAus({
+        modules: [{ key: 'churchwiki', permissions: [{ authId: 502, key: 'view category' }] }],
+      }),
+    ).toBeNull();
+  });
+
+  it('Redakteur UND Leitung der Website: je beide Wiki-Rechte an der Bildablage – und sonst nichts im Wiki', () => {
+    for (const stufe of ['redakteur', 'leitung'] as const) {
+      const s = sollRechte([{ rolle: 1, stufe }], MIT, NW);
+      expect(wiki(s).map((x) => [x.authId, x.dataId])).toEqual([
+        [NW.wikiSehen, BILDER],
+        [NW.wikiBearbeiten, BILDER],
+      ]);
+      expect(s.some((x) => x.authId === WIKI_VIEW_ALLE)).toBe(false); // „alle Wiki-Kategorien sehen“ nie
+    }
+  });
+
+  it('Redakteur UND Leitung einer Untergruppe: ebenfalls beide Wiki-Rechte', () => {
+    for (const stufe of ['redakteur', 'leitung'] as const) {
+      const s = sollRechte([{ rolle: 3320, stufe }], { ...MIT, untergruppen: [UG] }, NW, UG);
+      expect(wiki(s).map((x) => [x.authId, x.dataId])).toEqual([
+        [NW.wikiSehen, BILDER],
+        [NW.wikiBearbeiten, BILDER],
+      ]);
+    }
+  });
+
+  it('„Kein Zugriff“ bekommt nichts; ohne `bilder` im Soll steht auch kein Wiki-Recht darin', () => {
+    expect(sollRechte([{ rolle: 1, stufe: 'keine' }], MIT, NW)).toEqual([]);
+    expect(sollRechte([{ rolle: 3320, stufe: 'keine' }], MIT, NW, UG)).toEqual([]);
+    expect(wiki(sollRechte([{ rolle: 1, stufe: 'leitung' }], KAT, NW))).toEqual([]);
+  });
+
+  it('ohne Wiki-Nummern lässt sich keine Bildablage rechnen: es wirft, statt sie still wegzulassen', () => {
+    expect(() => sollRechte([{ rolle: 1, stufe: 'redakteur' }], MIT, N)).toThrow(/Wiki-Rechte/);
+  });
+
+  it('verwaltetVon: genau die zwei Wiki-Rechte an der Bildablage – Wiki-Rechte an ANDEREN Wiki-Kategorien nie', () => {
+    const v = verwaltetVon(MIT, NW);
+    expect(v(r(1, NW.wikiSehen, BILDER))).toBe(true);
+    expect(v(r(1, NW.wikiBearbeiten, BILDER))).toBe(true);
+    expect(v(r(1, NW.wikiSehen, 555))).toBe(false);
+    expect(v(r(1, NW.wikiBearbeiten, 555))).toBe(false);
+    expect(v(r(1, WIKI_VIEW_ALLE as number, null))).toBe(false);
+    expect(v(r(1, WIKI_VIEW_ALLE as number, BILDER))).toBe(false);
+    // Ohne Bildablage im Soll gehört uns im Wiki gar nichts.
+    expect(verwaltetVon(KAT, NW)(r(1, NW.wikiSehen, BILDER))).toBe(false);
+  });
+
+  it('Herabstufen auf „Kein Zugriff“ entzieht die Wiki-Rechte an der Bildablage – und nur die', () => {
+    const fremd = [r(1, NW.wikiSehen, 555), r(1, NW.wikiBearbeiten, 555)];
+    const ist = [...sollRechte([{ rolle: 1, stufe: 'redakteur' }], MIT, NW), ...fremd];
+    const p = rechteVergleichen(
+      sollRechte([{ rolle: 1, stufe: 'keine' }], MIT, NW),
+      ist,
+      verwaltetVon(MIT, NW),
+      NW.modulSehen,
+    );
+    expect(wiki(p.entziehen).map((x) => x.dataId)).toEqual([BILDER, BILDER]);
+    expect(p.entziehen.some((x) => x.dataId === 555)).toBe(false);
+  });
+
+  it('stufeAus: ohne die Wiki-Rechte weicht die Rolle ab; mit ihnen ist sie, was sie war; Wiki-Rechte allein sind „weicht ab“, nicht „keine“', () => {
+    const ohne = sollRechte([{ rolle: 1, stufe: 'leitung' }], KAT, NW);
+    expect(stufeAus(1, ohne, MIT, NW)).toBe('abweicht');
+    for (const st of ['redakteur', 'leitung'] as const) {
+      expect(stufeAus(1, sollRechte([{ rolle: 1, stufe: st }], MIT, NW), MIT, NW)).toBe(st);
+    }
+    expect(stufeAus(1, [r(1, NW.wikiSehen, BILDER)], MIT, NW)).toBe('abweicht');
+    // Ohne Bildablage im Soll bleibt alles beim Alten.
+    expect(stufeAus(1, ohne, KAT, NW)).toBe('leitung');
+  });
+
+  it('stufenZumNachziehen: eine Website-Rolle ohne Wiki-Rechte wird mit ihrer Stufe nachgezogen, nicht übersprungen', () => {
+    const ist = sollRechte([{ rolle: 1, stufe: 'leitung' }], KAT, NW);
+    expect(stufenZumNachziehen([1], ist, { ...MIT, untergruppen: [UG] }, NW)).toEqual([
+      { rolle: 1, stufe: 'leitung' },
+    ]);
+  });
+
+  it('Hinweis: fehlende Bildablage steht zusätzlich da – allein oder neben den anderen Hinweisen', () => {
+    expect(websiteHinweis(null, [], true)).toEqual({ art: 'bildablage' });
+    expect(websiteHinweis(null, [], false)).toBeNull();
+    expect(websiteHinweis({ art: 'nichts' }, [], true)).toEqual({
+      art: 'nichts',
+      bildablage: true,
+    });
+    expect(
+      websiteHinweis(null, [{ name: 'Jugend', art: 'nicht-eingerichtet' }], true),
+    ).toMatchObject({ art: 'untergruppen', bildablage: true });
+    expect(websiteHinweis({ art: 'abweicht', rollen: ['X'] }, [], false)).toEqual({
+      art: 'abweicht',
+      rollen: ['X'],
     });
   });
 });

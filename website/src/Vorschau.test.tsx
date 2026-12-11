@@ -4,6 +4,8 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { htmlAttr } from '@shared/website/html';
 import { cssFuerStyleTag } from '@shared/website/theme';
 import { renderSeite } from '@shared/website/render';
+import { ctBildAdresse } from '@shared/website/bilder';
+import { ctBasis } from '@ui/ct/basis';
 import { baustein, einstellungen, seiteMit } from '@shared/website/website.testdaten';
 import { schriftspeicher } from './schriftLader';
 import { EBENE_WARTEZEIT_MS, Vorschau } from './Vorschau';
@@ -79,6 +81,30 @@ describe('vorschauHtml: nichts wird nachgeladen', () => {
   it('Bilder sind das Platzhalter-Bild als `data:` – keine Adresse auf ChurchTools oder ins Netz', () => {
     expect(html).toContain(htmlAttr(PLATZHALTER_ADRESSE));
     expect(html).not.toMatch(/src="(?:https?:)?\/\//);
+  });
+
+  it('Bilder mit einer ChurchTools-Kennung zeigen die echte Adresse – aus DER Funktion, nicht aus einem Literal; Platzhalter bleiben Platzhalter (W4-1)', () => {
+    const bild = { id: `4711/${'0123456789abcdef'.repeat(2)}` };
+    const mitBild = seiteMit([{ ...baustein('bild'), bild }, baustein('bild')], {
+      titel: 'Start',
+    });
+    const basis = 'https://ecg.church.tools';
+    const doc = vorschauHtml(mitBild, STAND, 'ECG', 'Europe/Berlin', undefined, undefined, basis);
+    const echt = ctBildAdresse(basis, bild, 800) as string;
+    expect(echt).toContain(`${basis}/images/4711/`);
+    expect(doc).toContain(htmlAttr(echt));
+    // Das zweite Bild (Platzhalter) bleibt das data:-Bild.
+    expect(doc).toContain(htmlAttr(PLATZHALTER_ADRESSE));
+    // Der Kontext ist dieselbe Regel: ChurchTools-Kennung → echt, sonst Platzhalter.
+    const k = vorschauKontext(STAND, 'ECG', 'Europe/Berlin', undefined, basis);
+    expect(k.bildAdresse(bild, 640)).toBe(ctBildAdresse(basis, bild, 640));
+    expect(k.bildAdresse({ id: 'platzhalter' }, 640)).toBe(PLATZHALTER_ADRESSE);
+  });
+
+  it('ohne Basis-Angabe gilt die Adresse der ChurchTools-Instanz (`ctBasis`)', () => {
+    const bild = { id: `4711/${'0123456789abcdef'.repeat(2)}` };
+    const k = vorschauKontext(STAND, 'ECG', 'Europe/Berlin');
+    expect(k.bildAdresse(bild, 640)).toBe(ctBildAdresse(ctBasis(), bild, 640));
   });
 
   it('keine Schriftdatei: `schriftAdresse` ist leer, die Seite fällt auf die Ersatzschrift zurück', () => {

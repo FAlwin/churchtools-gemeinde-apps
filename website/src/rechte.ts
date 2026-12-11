@@ -12,7 +12,10 @@
  * **Untergruppen (W3b-4a, E-W28):** Die direkten Untergruppen der Gruppe „Website“ (`/groups/hierarchies`) und welche davon
  * eingerichtet sind (ihre `veroeffentlicht-g<ID>`) werden bei jedem Lesen und Setzen **frisch** gelesen (`untergruppenLesen`) –
  * so gehören die Rechte an allen eingerichteten Untergruppen immer zum Soll der Website-Rollen, und „Rechte setzen“ bei der
- * Website entzieht sie nicht. Eine Untergruppe richtet `untergruppeRechteSetzen` ein: Kategorie sicherstellen → Rechte ihrer
+ * Website entzieht sie nicht.
+ *
+ * **Bildablage (W4-1, E-W33):** `rechteSetzen` und `untergruppeRechteSetzen` stellen vor dem Ausrichten die Wiki-Kategorie der Bilder
+ * sicher (`bildablageDa`, Wert `website-bilder`); gelesen wird der Wert von `ladeWerDarfWas`/`pruefeRechte` – **ohne etwas anzulegen**. Eine Untergruppe richtet `untergruppeRechteSetzen` ein: Kategorie sicherstellen → Rechte ihrer
  * Rollen → **danach** die Rollen der Website nachziehen (mit ihren heutigen Stufen) → ihre Leitung festhalten.
  */
 import {
@@ -21,7 +24,6 @@ import {
   rechteAusrichten,
   rechteDerRollen,
   rollenLesen,
-  type DatenRechteNummern,
   type GruppenRolle,
 } from '@shared/ct/rollenRechte';
 import {
@@ -33,13 +35,17 @@ import {
   untergruppenHinweise,
   verwaltetVon,
   websiteHinweis,
+  wikiNummernAus,
   type Kategorien,
   type RolleIst,
   type RollenStufe,
   type UntergruppeStand,
   type UntergruppenKategorie,
   type WebsiteHinweis,
+  type WebsiteNummern,
 } from '@shared/website/rechte';
+import { bildablageSicherstellen, type BilderPort } from '@shared/website/bilder';
+import { bilderAusWerten } from '@shared/website/mailWerte';
 import {
   untergruppenAus,
   untergruppenKategorie,
@@ -47,12 +53,12 @@ import {
 } from '@shared/website/einrichten';
 import { leitungSetzen } from '@shared/website/mailWerte';
 import { gruppenAus } from '@shared/ct/gruppen';
-import { kategorienLesen, kategorieSicherstellen } from '@shared/ct/modulDaten';
+import { kategorienLesen, kategorieSicherstellen, werteLesen } from '@shared/ct/modulDaten';
 import type { RohHierarchie } from '@shared/organigramm/gruppen';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { modulId, modulPort } from '@ui/ct/modulPort';
-import { ctDaten } from '@ui/ct/verbindung';
+import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 
 const NUR_ADMIN =
   'Rechte setzen darf nur, wer in ChurchTools „Personen administrieren“ (Berechtigungen verwalten) hat.';
@@ -60,14 +66,59 @@ const KATEGORIE_VERWEIGERT =
   'Eine Untergruppe einrichten darf nur, wer in ChurchTools bei der Erweiterung „Kategorien erstellen“ hat.';
 const MODUL_WER = 'Die Erweiterung „Website“';
 
-async function nummernLesen(): Promise<DatenRechteNummern> {
-  const n = datenRechteNummernAus(await ctDaten('/permissions/definitions'), MODUL_KUERZEL);
+/** Die Nummern der Rechte – die der Erweiterung **und** die zwei Wiki-Rechte der Bildablage (W4-1), nie fest im Code. */
+async function nummernLesen(): Promise<WebsiteNummern> {
+  const definitionen = await ctDaten('/permissions/definitions');
+  const n = datenRechteNummernAus(definitionen, MODUL_KUERZEL);
   if (!n)
     throw new ApiError(
       404,
       'Die Rechte der Erweiterung „Website“ fehlen in ChurchTools – ist sie mit dem Kürzel „website“ installiert?',
     );
-  return n;
+  const wiki = wikiNummernAus(definitionen);
+  if (!wiki)
+    throw new ApiError(
+      404,
+      'Die Wiki-Rechte „Einzelne Wiki-Kategorien sehen / bearbeiten“ fehlen in ChurchTools – für die Bildablage der Website werden sie gebraucht.',
+    );
+  return { ...n, ...wiki };
+}
+
+/** Der Anschluss ans Wiki: der Speicher-Anschluss plus `POST` mit Antwort (die ID der neuen Kategorie steht nur dort). */
+const wikiPort: BilderPort = {
+  ...modulPort,
+  async anlegen<T>(pfad: string, json: unknown, verweigert: string): Promise<T> {
+    const body = await ctAnfrage<{ data?: T } | null>(pfad, {
+      method: 'POST',
+      body: JSON.stringify(json),
+      verweigert,
+    });
+    return (body?.data ?? body) as T;
+  },
+};
+
+/**
+ * Die Wiki-Kategorie der Bildablage laut Wert `website-bilder` – `undefined`, wenn noch nicht eingerichtet. **Legt nichts an**
+ * (das tut nur `bildablageDa`). Ein Lesefehler wird geworfen.
+ */
+async function bilderLesen(entwuerfe: number): Promise<number | undefined> {
+  const modul = await modulId(MODUL_WER);
+  return bilderAusWerten(await werteLesen(modulPort, modul, entwuerfe))?.kategorie;
+}
+
+/**
+ * **Die Bildablage sicherstellen** (W4-1, E-W33) und die Kategorien samt ihrer Wiki-Kategorie zurückgeben – vor jedem Ausrichten,
+ * das die Wiki-Rechte rechnet. Alles Weitere (vorhanden → wiederverwenden, anlegen, nachlesen, Wert schreiben) steht in
+ * `bildablageSicherstellen`.
+ */
+async function bildablageDa(gruppe: number, kat: Kategorien): Promise<Kategorien> {
+  const modul = await modulId(MODUL_WER);
+  const b = await bildablageSicherstellen(
+    wikiPort,
+    { p: modulPort, modul, kategorie: kat.entwuerfe },
+    await gruppenName(gruppe),
+  );
+  return { ...kat, bilder: b.kategorie };
 }
 
 /** Die aktiven Rollen der Gruppe – für die Wahl der Stufen beim Einrichten (noch ohne Kategorien, also ohne Rechte zu lesen). */
@@ -81,6 +132,8 @@ export interface WerDarfWas {
   ist: RolleIst[];
   /** Die direkten Untergruppen der Gruppe (W3b-4a) – eingerichtet oder nicht. */
   untergruppen: UntergruppeStand[];
+  /** Ist die Bildablage eingerichtet (Wert `website-bilder` da)? Gelesen, nie angelegt (W4-1). */
+  bildablage: boolean;
 }
 
 /** Eine Untergruppe, wie sie frisch aus ChurchTools kommt – noch ohne Rollen. */
@@ -108,11 +161,14 @@ async function untergruppenLesen(gruppe: number): Promise<Untergruppe[]> {
   }));
 }
 
-/** Die Kategorien samt aller eingerichteten Untergruppen – das, wogegen das Soll der Website gerechnet wird. */
+/**
+ * Die Kategorien samt aller eingerichteten Untergruppen – das, wogegen das Soll der Website gerechnet wird. **`...kat` nimmt alles
+ * mit, was schon dasteht – auch `bilder`** (W4-1): Ein Neuaufbau Feld für Feld ließ die Bildablage fallen, und „Rechte setzen“
+ * hätte die Wiki-Rechte wieder entzogen.
+ */
 function mitUntergruppen(kat: Kategorien, untergruppen: readonly Untergruppe[]): Kategorien {
   return {
-    entwuerfe: kat.entwuerfe,
-    veroeffentlicht: kat.veroeffentlicht,
+    ...kat,
     untergruppen: untergruppen.flatMap((u) =>
       u.kategorie === null ? [] : [{ gruppe: u.gruppe, kategorie: u.kategorie }],
     ),
@@ -133,12 +189,13 @@ export async function gruppenName(gruppe: number): Promise<string> {
  * gespeichert – die Rechte sind die einzige Quelle. Ein Lesefehler wird geworfen (nie „keine Rechte“).
  */
 export async function ladeWerDarfWas(gruppe: number, kat: Kategorien): Promise<WerDarfWas> {
-  const [nummern, roh, unter] = await Promise.all([
+  const [nummern, roh, unter, bilder] = await Promise.all([
     nummernLesen(),
     rollenLesen(modulPort, gruppe),
     untergruppenLesen(gruppe),
+    bilderLesen(kat.entwuerfe),
   ]);
-  const voll = mitUntergruppen(kat, unter);
+  const voll = mitUntergruppen(bilder === undefined ? kat : { ...kat, bilder }, unter);
   const rollen = gruppenRollenAus(roh);
   const rechte = await rechteDerRollen(
     modulPort,
@@ -171,6 +228,7 @@ export async function ladeWerDarfWas(gruppe: number, kat: Kategorien): Promise<W
       nummern,
     ),
     untergruppen,
+    bildablage: bilder !== undefined,
   };
 }
 
@@ -181,7 +239,7 @@ export async function ladeWerDarfWas(gruppe: number, kat: Kategorien): Promise<W
 async function ausrichten(
   rollen: readonly RollenStufe[],
   kat: Kategorien,
-  nummern: DatenRechteNummern,
+  nummern: WebsiteNummern,
   was: string,
   unter?: UntergruppenKategorie,
 ): Promise<void> {
@@ -216,7 +274,9 @@ export async function rechteSetzen(
 ): Promise<void> {
   const nummern = await nummernLesen();
   const rollen = await eigeneWahl(gruppe, wahl);
-  const voll = mitUntergruppen(kat, await untergruppenLesen(gruppe));
+  // Erst die Bildablage (Kategorie, Seite, Wert – alles nachgelesen), dann die Rechte daran.
+  const mitBildern = await bildablageDa(gruppe, kat);
+  const voll = mitUntergruppen(mitBildern, await untergruppenLesen(gruppe));
   await ausrichten(rollen, voll, nummern, 'die Rechte der Rollen');
   await leitungFesthalten(kat.entwuerfe, leitungsRollen(rollen), null);
 }
@@ -226,6 +286,7 @@ export async function rechteSetzen(
  * nachgelesen:
  * 1. Ist es (noch) eine direkte Untergruppe der Website? Sonst nichts tun.
  * 2. Ihre Kategorie `veroeffentlicht-g<ID>` sicherstellen (vorhanden → wiederverwendet).
+ *    Ebenso die Bildablage (W4-1) – auch die Rollen der Untergruppe bekommen die Wiki-Rechte an ihr.
  * 3. Die Rechte ihrer Rollen ausrichten.
  * 4. **Danach die Rollen der Website nachziehen**, damit sie die neue Kategorie lesen bzw. schreiben – mit ihren **heutigen**
  *    Stufen (`stufenZumNachziehen`), nicht neu vorbelegt; eine abweichende Rolle bleibt unberührt.
@@ -255,8 +316,10 @@ export async function untergruppeRechteSetzen(
     KATEGORIE_VERWEIGERT,
   );
   const eigene: UntergruppenKategorie = { gruppe: unter.id, kategorie };
+  // Auch die Rollen der Untergruppe bekommen die Wiki-Rechte an der Bildablage – sie muss also da sein.
+  const mitBildern = await bildablageDa(website, kat);
   const voll = mitUntergruppen(
-    kat,
+    mitBildern,
     vorher.map((u) => (u.gruppe === unter.id ? { gruppe: u.gruppe, kategorie } : u)),
   );
   const rollen = await eigeneWahl(unter.id, wahl);
@@ -312,7 +375,11 @@ export async function pruefeRechte(
 ): Promise<WebsiteHinweis | null> {
   try {
     const w = await ladeWerDarfWas(gruppe, kat);
-    return websiteHinweis(rechteHinweis(w.rollen, w.ist), untergruppenHinweise(w.untergruppen));
+    return websiteHinweis(
+      rechteHinweis(w.rollen, w.ist),
+      untergruppenHinweise(w.untergruppen),
+      !w.bildablage,
+    );
   } catch {
     return null;
   }

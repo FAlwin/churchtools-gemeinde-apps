@@ -89,7 +89,10 @@ export const linkSchema = z.discriminatedUnion('art', [
 ]);
 export type Link = z.infer<typeof linkSchema>;
 
-/** Undurchsichtige Bild-Kennung – was die `id` ist, legt W4 fest. Der Renderer bildet nie selbst Adressen. */
+/**
+ * Undurchsichtige Bild-Kennung. Seit W4-1: `"<dateiId>/<hash>"` einer ChurchTools-Datei (Adresse: `ctBildAdresse` in `bilder.ts`);
+ * alles andere (`'platzhalter'`) ist ein Platzhalter. Der Renderer bildet nie selbst Adressen.
+ */
 export const bildRefSchema = z.object({
   id: z.string().min(1).max(200),
   breite: z.number().int().min(1).max(20000).optional(),

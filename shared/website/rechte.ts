@@ -40,6 +40,7 @@ import {
   type GruppenRolle,
   type Recht,
 } from '../ct/rollenRechte';
+import { modulRechtAus } from '../ct/gruppenart';
 import type { UntergruppenKategorie } from './einrichten';
 
 export type { UntergruppenKategorie };
@@ -58,6 +59,33 @@ export const STUFEN: { wert: Stufe; text: string }[] = [
 /** Die Stufe als Wort („Redakteur“) – für Meldungen. */
 export const stufenText = (s: Stufe): string => STUFEN.find((x) => x.wert === s)?.text ?? s;
 
+/** Kürzel des Wiki-Moduls in ChurchTools – dort liegen die Rechte an der Bildablage (E-W33, gemessen auf der Test-Instanz). */
+export const WIKI_KUERZEL = 'churchwiki';
+
+/** Die zwei Wiki-Rechte je Kategorie, die die Bildablage braucht („Einzelne Wiki-Kategorien sehen / bearbeiten“). */
+export interface WikiNummern {
+  /** `view category` – die Liste der Bilder lesen (der Bau-Dienst braucht nur das). */
+  wikiSehen: number;
+  /** `edit category` – mit beiden können Redakteure Bilder hochladen und löschen. */
+  wikiBearbeiten: number;
+}
+
+/**
+ * Die Nummern, mit denen das Soll gerechnet wird: die Daten-Rechte der Erweiterung, dazu **wenn bekannt** die Wiki-Rechte.
+ * Ohne die Wiki-Nummern kann `sollRechte` keine Bildablage rechnen – es wirft dann, statt sie still wegzulassen.
+ */
+export type WebsiteNummern = DatenRechteNummern & Partial<WikiNummern>;
+
+/**
+ * Die Nummern der Wiki-Rechte aus `GET /permissions/definitions` – **nie fest im Code** (je Instanz verschieden; Test-Instanz:
+ * 502/503). `view` (501, „alle Wiki-Kategorien sehen“) wird nicht gebraucht und nie gesetzt. `null`, wenn eines fehlt.
+ */
+export function wikiNummernAus(definitionen: unknown): WikiNummern | null {
+  const wikiSehen = modulRechtAus(definitionen, WIKI_KUERZEL, 'view category');
+  const wikiBearbeiten = modulRechtAus(definitionen, WIKI_KUERZEL, 'edit category');
+  return wikiSehen === null || wikiBearbeiten === null ? null : { wikiSehen, wikiBearbeiten };
+}
+
 /** Die Kategorien der Website (IDs aus ChurchTools). */
 export interface Kategorien {
   entwuerfe: number;
@@ -67,6 +95,13 @@ export interface Kategorien {
    * dem, was entzogen werden darf. Fehlt das Feld, gibt es keine.
    */
   untergruppen?: readonly UntergruppenKategorie[];
+  /**
+   * Die **Wiki-Kategorie der Bildablage** (W4-1, E-W33) – fehlt, solange sie nicht eingerichtet ist. Sie kommt aus dem Wert
+   * `website-bilder`, nicht aus dem Kürzel einer Kategorie der Erweiterung. Gehört zum Soll **jeder Rolle mit Stufe
+   * Redakteur oder Leitung** (der Website und jeder Untergruppe) und zu dem, was entzogen werden darf. **Wer `Kategorien` neu
+   * zusammenbaut, muss das Feld mitnehmen** (`{ ...kat, … }`), sonst entzieht „Rechte setzen“ die Wiki-Rechte wieder.
+   */
+  bilder?: number;
 }
 
 /** Die Wahl des Admins: Stufe je Rolle (`group_role`-ID). */
@@ -91,9 +126,13 @@ export function vorschlag(rollen: readonly GruppenRolle[]): RollenStufe[] {
 export function sollRechte(
   rollen: readonly RollenStufe[],
   kat: Kategorien,
-  n: DatenRechteNummern,
+  n: WebsiteNummern,
   unter?: UntergruppenKategorie,
 ): Recht[] {
+  if (kat.bilder !== undefined && (n.wikiSehen === undefined || n.wikiBearbeiten === undefined))
+    throw new Error(
+      'Die Wiki-Rechte fehlen in den Nummern – die Bildablage lässt sich nicht berechnen.',
+    );
   const out: Recht[] = [];
   for (const { rolle, stufe } of rollen) {
     if (stufe === 'keine') continue;
@@ -110,6 +149,12 @@ export function sollRechte(
       add(n.datenLoeschen, k);
     };
     add(n.modulSehen, null);
+    // Bildablage (W4-1): jede Rolle mit Zugriff – Redakteur wie Leitung, Website wie Untergruppe – sieht und bearbeitet sie
+    // (nur beides zusammen erlaubt Hochladen und Löschen). Das Wiki-Recht „alle Kategorien sehen“ wird nie gesetzt.
+    if (kat.bilder !== undefined) {
+      add(n.wikiSehen as number, kat.bilder);
+      add(n.wikiBearbeiten as number, kat.bilder);
+    }
     // Entwürfe: lesen und schreiben (Teile neu anlegen, alte löschen – darum auch „löschen“).
     lesen(kat.entwuerfe);
     schreiben(kat.entwuerfe);
@@ -133,15 +178,22 @@ export function sollRechte(
 
 /**
  * **Was der Website gehört (und darum entzogen werden darf):** Daten-Rechte an UNSEREN Kategorien – Entwürfe, Veröffentlicht
- * der Website und die Veröffentlicht-Kategorien **aller** eingerichteten Untergruppen.
+ * der Website und die Veröffentlicht-Kategorien **aller** eingerichteten Untergruppen – dazu die zwei Wiki-Rechte an der
+ * Bildablage (W4-1).
  */
-export function verwaltetVon(kat: Kategorien, n: DatenRechteNummern): (r: Recht) => boolean {
+export function verwaltetVon(kat: Kategorien, n: WebsiteNummern): (r: Recht) => boolean {
   const unsere = new Set([
     kat.entwuerfe,
     kat.veroeffentlicht,
     ...(kat.untergruppen ?? []).map((u) => u.kategorie),
   ]);
-  return (r) => istDatenRechtAn(r, n, unsere);
+  return (r) =>
+    istDatenRechtAn(r, n, unsere) ||
+    // Die Bildablage: genau die zwei Wiki-Rechte an GENAU dieser Wiki-Kategorie – nie Wiki-Rechte an anderen (die gehören
+    // nicht uns).
+    (kat.bilder !== undefined &&
+      r.dataId === kat.bilder &&
+      (r.authId === n.wikiSehen || r.authId === n.wikiBearbeiten));
 }
 
 /**
@@ -157,7 +209,7 @@ export function stufeAus(
   rolle: number,
   ist: readonly Recht[],
   kat: Kategorien,
-  n: DatenRechteNummern,
+  n: WebsiteNummern,
   /** Die Rolle gehört zu dieser Untergruppe (W3b-4a) – dann zählt das Schreiben in IHRE Kategorie als Leitung. */
   unter?: UntergruppenKategorie,
 ): Stufe | 'abweicht' {
@@ -187,7 +239,7 @@ export function stufenAus(
   rollen: readonly number[],
   ist: readonly Recht[],
   kat: Kategorien,
-  n: DatenRechteNummern,
+  n: WebsiteNummern,
   unter?: UntergruppenKategorie,
 ): RolleIst[] {
   return rollen.map((rolle) => ({ rolle, stufe: stufeAus(rolle, ist, kat, n, unter) }));
@@ -204,8 +256,11 @@ export function stufenZumNachziehen(
   rollen: readonly number[],
   ist: readonly Recht[],
   kat: Kategorien,
-  n: DatenRechteNummern,
+  n: WebsiteNummern,
 ): RollenStufe[] {
+  // Bewusst ohne `untergruppen` UND ohne `bilder`: Fehlt einer Rolle das Recht an der neuen Untergruppe oder an der Bildablage,
+  // soll sie gerade nachgezogen werden – nicht als „weicht ab“ übersprungen. Das Ausrichten danach rechnet gegen die ganze
+  // `kat` (mit beidem).
   const kern: Kategorien = { entwuerfe: kat.entwuerfe, veroeffentlicht: kat.veroeffentlicht };
   return stufenAus(rollen, ist, kern, n).flatMap((r) =>
     r.stufe === 'abweicht' ? [] : [{ rolle: r.rolle, stufe: r.stufe }],
@@ -270,17 +325,34 @@ export function untergruppenHinweise(
   });
 }
 
-/** Der Hinweis beim Start für die ganze Website: der der Gruppe „Website“ und die der Untergruppen. */
+/**
+ * Der Hinweis beim Start für die ganze Website: der der Gruppe „Website“, die der Untergruppen und – seit W4-1 – dass die
+ * Bildablage noch nicht eingerichtet ist (`bildablage`; ohne sonstigen Hinweis allein als `art: 'bildablage'`). Weichen die
+ * Wiki-Rechte nur ab, ist das ein ganz gewöhnliches „Rechte weichen ab“ (`stufeAus`).
+ */
 export type WebsiteHinweis =
-  | (NonNullable<ReturnType<typeof rechteHinweis>> & { untergruppen?: UntergruppenHinweis[] })
-  | { art: 'untergruppen'; untergruppen: UntergruppenHinweis[] };
+  | (NonNullable<ReturnType<typeof rechteHinweis>> & {
+      untergruppen?: UntergruppenHinweis[];
+      bildablage?: true;
+    })
+  | { art: 'untergruppen'; untergruppen: UntergruppenHinweis[]; bildablage?: true }
+  | { art: 'bildablage' };
 
-/** Fügt beides zusammen – `null`, wenn nichts auffällt. Die Untergruppen stehen nur dabei, wenn es zu ihnen etwas gibt. */
+/**
+ * Fügt alles zusammen – `null`, wenn nichts auffällt. Die Untergruppen stehen nur dabei, wenn es zu ihnen etwas gibt;
+ * `bildablageFehlt`: der Wert `website-bilder` ist nicht da (noch nie eingerichtet).
+ */
 export function websiteHinweis(
   website: ReturnType<typeof rechteHinweis>,
   untergruppen: readonly UntergruppenHinweis[],
+  bildablageFehlt = false,
 ): WebsiteHinweis | null {
-  if (untergruppen.length === 0) return website;
-  if (!website) return { art: 'untergruppen', untergruppen: [...untergruppen] };
-  return { ...website, untergruppen: [...untergruppen] };
+  const rest: WebsiteHinweis | null =
+    untergruppen.length === 0
+      ? website
+      : website
+        ? { ...website, untergruppen: [...untergruppen] }
+        : { art: 'untergruppen', untergruppen: [...untergruppen] };
+  if (!bildablageFehlt) return rest;
+  return rest ? { ...rest, bildablage: true } : { art: 'bildablage' };
 }

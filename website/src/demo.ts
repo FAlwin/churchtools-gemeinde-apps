@@ -27,6 +27,8 @@
  *  - `?demo=wackelt` – wie `seiten`, aber das erste Speichern einer Seite scheitert vorübergehend (503): „Nicht gespeichert“,
  *    die Änderung bleibt stehen, „Erneut versuchen“ klappt.
  *  - `?demo=aussehen-gesperrt` – wie `seiten`, aber das Aussehen (die Einstellungen) bearbeitet gerade jemand anderes.
+ *  - `?demo=logo` (W4-3a) – wie `seiten`, aber die Einstellungen tragen ein Logo (Bild „logo-gemeinde.png“ in der Ablage, mit
+ *    Transparenz-Karomuster in der Karte „Logo“ im Reiter „Aussehen“); `seiten` zeigt die Karte ohne Logo.
  *  - `?demo=fehler` – ChurchTools antwortet nicht.
  *
  * **Bereiche (W3b-4b):** Drei Fälle mit Seiten der Untergruppe „Website – Jugend“ („Jugendabend“ – eingereicht von Lena Kraft, nie
@@ -62,6 +64,7 @@ import {
   seiteAlsText,
   menueAlsText,
   type Abschnitt,
+  type BildRef,
   type Einstellungen,
   type Menue,
   type Seite,
@@ -76,6 +79,7 @@ import {
 import { neueStartseite, vorlaeufigeEinstellungen } from '@shared/website/seitenListe';
 import { findeVorlage, neuerBaustein } from '@shared/website/vorlagen';
 import { sollRechte as sollRechteWebsite, type WebsiteNummern } from '@shared/website/rechte';
+import { bildIdAusAdresse } from '@shared/website/bilder';
 import { BILDER_ART } from '@shared/website/mailWerte';
 import { bildAdresseErsetzen } from './vorschauHtml';
 import { rechteAus, type Recht } from '@shared/ct/rollenRechte';
@@ -113,6 +117,7 @@ export function demoStarten(fall: string): void {
     'eigene',
     'wackelt',
     'aussehen-gesperrt',
+    'logo',
     'jugend-redakteur',
     'jugend-leitung',
     'bereiche',
@@ -130,6 +135,7 @@ export function demoStarten(fall: string): void {
     'eigene',
     'wackelt',
     'aussehen-gesperrt',
+    'logo',
   ].includes(fall);
   const kategorien: { id: number; shorty: string; name: string }[] = [];
   const [e, v] = kategorienFuer(GRUPPE, 'Website');
@@ -167,6 +173,8 @@ export function demoStarten(fall: string): void {
   // ChurchTools gemessen (11.12.2026); `imageUrl` trägt die Kennung `<dateiId>/<hash>`, die Anzeige holt `bildAdresseErsetzen`.
   const wikiDateien: Record<string, unknown>[] = [];
   const bildSvg = new Map<string, string>();
+  /** Das Logo des Falls `logo` – sonst keins. */
+  let logo: BildRef | undefined;
   let naechsteDatei = 2501;
   /** Ein Bild in der Ablage anlegen – `name` und Farbe bestimmen das Aussehen. */
   const bildAblegen = (
@@ -201,6 +209,12 @@ export function demoStarten(fall: string): void {
     bildAblegen('jugend-freizeit.jpg', 1_310_552, 2400, 1600, '#0f766e');
     bildAblegen('kirche-aussen.jpg', 604_201, 1600, 1067, '#92400e');
     bildAblegen('gemeindecafe.jpg', 710_005, 1600, 1600, '#7c3aed');
+    // Das Logo des Falls `logo` (W4-3a): breit und flach, wie ein Wortlogo.
+    if (fall === 'logo') {
+      const datei = bildAblegen('logo-gemeinde.png', 31_204, 600, 240, '#00434c');
+      const hash = datei.id.toString(16).padStart(8, '0').repeat(4);
+      logo = { id: `${datei.id}/${hash}`, breite: 600, hoehe: 240 };
+    }
     // Eine Datei, die kein Bild ist (z. B. eine Schrift) – das Fenster zeigt sie nicht.
     wikiDateien.push({
       id: 2599,
@@ -256,6 +270,7 @@ export function demoStarten(fall: string): void {
       'eigene',
       'wackelt',
       'aussehen-gesperrt',
+      'logo',
       'jugend-redakteur',
       'jugend-leitung',
       'bereiche',
@@ -320,11 +335,37 @@ export function demoStarten(fall: string): void {
       pfad: 'unsere-gruppen',
       abschnitte: [...gruppenAbschnitte, dunkelZwei, leereSpalte, html],
     };
+    // „Bild löschen“ (W4-2b): „gottesdienst.jpg“ steckt im Impressum – gesperrt, mit „Wird benutzt auf …“; die anderen Bilder der Ablage
+    // sind frei und lassen sich löschen.
+    const benutztesBild = wikiDateien.find((e) => e.name === 'gottesdienst.jpg');
+    const benutztId = bildIdAusAdresse(benutztesBild?.imageUrl);
     const impressum: Seite = {
       id: 'demo-impressum',
       titel: 'Impressum',
       pfad: 'impressum',
-      abschnitte: [],
+      abschnitte:
+        benutztId === null
+          ? []
+          : [
+              {
+                id: id(),
+                gestaltung: gruppenAbschnitte[0].gestaltung,
+                aufteilung: '1',
+                spalten: [
+                  {
+                    id: id(),
+                    bausteine: [
+                      {
+                        typ: 'bild',
+                        id: id(),
+                        bild: { id: benutztId, breite: 2400, hoehe: 1600 },
+                        alt: 'Gottesdienst in der Gemeinde',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
     };
     for (const s of [start, gruppen, impressum]) lege('seite', s.id, seiteAlsText(s));
     const menue: Menue = {
@@ -335,6 +376,7 @@ export function demoStarten(fall: string): void {
     const aussehen: Einstellungen = {
       ...vorlaeufigeEinstellungen('Demo-Gemeinde'),
       noindex: false,
+      logo,
       // Für das Fenster „Einstellungen“ (W3a-3b): ein Fußzeilen-Link auf die Impressum-Seite.
       fusszeile: [{ titel: 'Impressum', ziel: { art: 'seite', seiteId: impressum.id } }],
       farben: {
@@ -877,6 +919,14 @@ export function demoStarten(fall: string): void {
     // Die Dateien der Bildablage (W4-2a): lesen – hochladen geht über `XMLHttpRequest` (unten).
     if (pfad === `/files/wiki_${BILDER_WIKI}/${BILDER_SEITE}` && method === 'GET')
       return antwort(wikiDateien);
+    // Ein Bild löschen (W4-2b): wie ChurchTools – 204, die Datei ist aus der Liste.
+    const dateiLoeschen = /^\/files\/(\d+)$/.exec(pfad);
+    if (dateiLoeschen && method === 'DELETE') {
+      const i = wikiDateien.findIndex((e) => e.id === Number(dateiLoeschen[1]));
+      if (i < 0) return antwort(null, 404);
+      wikiDateien.splice(i, 1);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
     // Nichts geht ins Netz: Was hier nicht bekannt ist, bekommt 404 – und wird genannt, damit es auffällt.
     console.warn('Demo: unbekannte Anfrage', method, pfad);
     return antwort(null, 404);

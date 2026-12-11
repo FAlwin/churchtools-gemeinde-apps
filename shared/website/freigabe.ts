@@ -42,6 +42,7 @@
  *   die Leitung der Website.
  */
 import { werteLesen, type ModulPort, type Wert } from '../ct/modulDaten';
+import { fehltVorDemOnline } from './bildPflicht';
 import type { UntergruppenKategorie } from './einrichten';
 import { pruefsumme } from '../ct/teile';
 import {
@@ -606,6 +607,13 @@ export async function gibFrei(o: FreigabeOrt, einheit: Einheit, id: string): Pro
   let ziel = o.veroeffentlicht;
   if (einheit === 'seite') {
     const gelesen = seiteAusText(e.text);
+    // Bildbeschreibung ist Pflicht (W4-2b, E-W35): EINE Stelle für alle Wege – Editor, Reiter „Freigaben“, „Alles freigeben“.
+    const fehlt = gelesen.ok ? fehltVorDemOnline(gelesen.wert, 'veroeffentlichen') : null;
+    if (fehlt)
+      throw o.p.fehler(
+        422,
+        `„${gelesen.ok ? gelesen.wert.titel : id}“ wurde nicht veröffentlicht. ${fehlt}`,
+      );
     const k = gelesen.ok ? kategorieDesBereichs(o, bereichVon(gelesen.wert)) : null;
     if (k === null)
       throw o.p.fehler(

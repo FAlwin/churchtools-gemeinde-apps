@@ -13,6 +13,7 @@
 import { ctId } from '../ct/ctId';
 import { werteLesen, type ModulPort } from '../ct/modulDaten';
 import { NAMENS_TRENNER } from './einrichten';
+import { UNKLAR_TEXT, benutztText, type Benutzung } from './bildBenutzung';
 import { BILDER_ART, bilderAusWerten, bilderSetzen, type WebsiteBilder } from './mailWerte';
 import type { SpeicherOrt } from './speicher';
 import type { BildRef } from './modell';
@@ -102,6 +103,8 @@ export interface AblagePort {
   lesen(pfad: string): Promise<unknown>;
   /** Die Datei hochladen (Feld `files[]`); die Antwort von ChurchTools, ausgepackt oder nicht. */
   hochladen(pfad: string, datei: File, fortschritt?: (anteil: number) => void): Promise<unknown>;
+  /** `DELETE /api<pfad>` (W4-2b: `/files/<dateiId>`, gemessen 204). Wirft bei jedem Fehler. */
+  loeschen(pfad: string): Promise<unknown>;
   fehler(status: number, meldung: string): Error;
 }
 
@@ -164,6 +167,50 @@ export async function ablageBildHochladen(
   throw p.fehler(
     502,
     `ChurchTools meldet „${datei.name}“ als hochgeladen, in der Bildablage ist es aber nicht zu finden. Bitte noch einmal versuchen.`,
+  );
+}
+
+/**
+ * **Ein Bild aus der Ablage löschen – nur, wenn es nirgends mehr steckt, und erst glauben, wenn es aus der Liste verschwunden
+ * ist** (W4-2b, E-W34; Lehre vom 11.08.2026: ein 204 ist kein Beleg).
+ * 1. **Frisch prüfen** (`pruefen`, in der Erweiterung `bildBenutzungLesen`): benutzt oder unklar → es wird **nichts gelöscht**.
+ * 2. `DELETE /files/<dateiId>`. Ein Fehler wird gemerkt, **nicht sofort geworfen** – vielleicht ist es trotzdem angekommen.
+ * 3. Die Liste neu lesen. Steht das Bild nicht mehr darin → Erfolg (auch nach einem Fehler). Steht es noch darin → der gemerkte
+ *    Fehler, sonst eine Meldung. Lässt sich die Liste nicht lesen → eine Meldung „unklar“, **kein** Erfolg.
+ *
+ * Liefert die frische Liste.
+ */
+export async function ablageBildLoeschen(
+  p: AblagePort,
+  a: { kategorie: number; seite: string },
+  bild: AblageBild,
+  pruefen: () => Promise<Benutzung>,
+): Promise<AblageBild[]> {
+  const lage = await pruefen();
+  if (lage.art === 'benutzt')
+    throw p.fehler(409, `„${bild.name}“ wurde nicht gelöscht. ${benutztText(lage.wo)}`);
+  if (lage.art === 'unklar')
+    throw p.fehler(409, `„${bild.name}“ wurde nicht gelöscht. ${UNKLAR_TEXT}`);
+  let fehler: Error | null = null;
+  try {
+    await p.loeschen(`/files/${bild.dateiId}`);
+  } catch (e) {
+    fehler = e instanceof Error ? e : new Error(String(e));
+  }
+  let liste: AblageBild[];
+  try {
+    liste = await ablageBilderLesen(p, a);
+  } catch {
+    throw p.fehler(
+      502,
+      `Ob „${bild.name}“ gelöscht ist, lässt sich gerade nicht prüfen. Bitte öffne das Fenster gleich noch einmal.`,
+    );
+  }
+  if (!liste.some((b) => b.dateiId === bild.dateiId)) return liste;
+  if (fehler !== null) throw fehler;
+  throw p.fehler(
+    502,
+    `ChurchTools meldet „${bild.name}“ als gelöscht, es steht aber noch in der Bildablage. Bitte noch einmal versuchen.`,
   );
 }
 

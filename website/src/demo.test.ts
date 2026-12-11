@@ -14,6 +14,8 @@ import {
   speichereEinstellungen,
   speichereSeite,
 } from './daten';
+import { bildLoeschen, bilderLageLesen } from './bildablage';
+import { ladeBenutzung } from './daten';
 import { demoStarten } from './demo';
 import { ladeStart } from './start';
 import {
@@ -160,6 +162,16 @@ describe('Demo: Aussehen', () => {
     expect(await beginneEinstellungen(o, ICH)).toMatchObject({ art: 'gesperrt' });
     const start = stand.seiten.find((s) => s.startseite)!;
     expect((await beginneBearbeiten(o, start.id, ICH)).art).toBe('ok');
+  });
+
+  it('`logo` trägt ein Logo, das in der Bildablage liegt; `seiten` hat keins (W4-3a)', async () => {
+    const { ort: o } = await ort('logo');
+    const logo = (await ladeWebsite(o)).einstellungen?.logo;
+    expect(logo).toBeDefined();
+    const bilder = (await bilderLageLesen(o)).bilder;
+    expect(bilder.find((b) => b.bild.id === logo!.id)?.name).toBe('logo-gemeinde.png');
+    _vergissModul();
+    expect((await ladeWebsite((await ort('seiten')).ort)).einstellungen?.logo).toBeUndefined();
   });
 
   it('in den anderen Fällen ist das Aussehen frei', async () => {
@@ -363,5 +375,43 @@ describe('Demo: Bereiche (W3b-4b)', () => {
     const nachher = await ladeFreigaben(kat);
     expect(nachher.online.liegtIn.get('demo-freizeit')).toEqual([21]);
     expect(nachher.online.falsch.size).toBe(0);
+  });
+});
+
+describe('Demo: Bilder löschen (W4-2b)', () => {
+  it('ein Bild im Impressum ist benutzt (gesperrt), die anderen sind frei – gelöscht ist es erst, wenn die Liste es nicht mehr nennt', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { start, ort: o } = await ort('leitung');
+    const kat = {
+      modul: start.modul,
+      entwuerfe: o.kategorie,
+      veroeffentlicht: start.einrichtung!.veroeffentlicht!,
+      untergruppen: [],
+    };
+    const lage = await bilderLageLesen(o);
+    const benutzt = lage.bilder.find((b) => b.name === 'gottesdienst.jpg')!;
+    const frei = lage.bilder.find((b) => b.name === 'gemeindecafe.jpg')!;
+    expect(await ladeBenutzung(kat, benutzt.bild.id)).toEqual({
+      art: 'benutzt',
+      wo: ['Impressum'],
+    });
+    expect(await ladeBenutzung(kat, frei.bild.id)).toEqual({ art: 'frei' });
+    // Der Name für „ausserdem“ kommt bis in die Regel (W4-3a): Aus dem Aussehen heißt das gewählte Bild „Logo“.
+    expect(await ladeBenutzung(kat, frei.bild.id, [frei.bild.id])).toEqual({
+      art: 'benutzt',
+      wo: ['Dieser Baustein'],
+    });
+    expect(await ladeBenutzung(kat, frei.bild.id, [frei.bild.id], 'Logo')).toEqual({
+      art: 'benutzt',
+      wo: ['Logo'],
+    });
+    const neu = await bildLoeschen(lage.ablage!, frei, () => ladeBenutzung(kat, frei.bild.id));
+    expect(neu.map((b) => b.name)).not.toContain('gemeindecafe.jpg');
+    expect((await bilderLageLesen(o)).bilder.map((b) => b.name)).not.toContain('gemeindecafe.jpg');
+    await expect(
+      bildLoeschen(lage.ablage!, benutzt, () => ladeBenutzung(kat, benutzt.bild.id)),
+    ).rejects.toThrow(/Wird benutzt auf: „Impressum“/);
+    expect(echtesFetch).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

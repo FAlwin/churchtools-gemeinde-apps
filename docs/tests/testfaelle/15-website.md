@@ -729,3 +729,62 @@ wie bisher. Damit ein Jugend-Redakteur die Leitung der Website findet, hält die
 - **Historie:** neu mit W3b-4c (10.12.2026)
 
 </details>
+
+### TF-WEBSITE-21 · Bilder: Bildbeschreibung ist Pflicht, „Löschen“ im Fenster „Bild wählen“
+
+**Das brauchst du:** Die Demo (`?demo=leitung`, `?demo=redakteur`) oder die Test-Instanz mit eingerichteter Bildablage und mindestens drei Bildern in der Ablage,
+davon eins in einer Seite benutzt. Ein Redakteur-Konto, ein Konto der Leitung der Website und – wenn vorhanden – die Leitung einer Untergruppe. Zwei Browserfenster.
+
+**Das muss passieren:**
+
+1. **Redakteur, Beschreibung fehlt:** Eine Seite mit einem Bild öffnen, dessen Bildbeschreibung leer ist (oder noch „Bildbeschreibung“ heißt) – oder ein Bild-Baustein,
+   der noch „Bild wählen“ zeigt. „Zur Prüfung einreichen“ ist grau; darunter steht „Vor dem Einreichen fehlt noch: Bildbeschreibung bei „Bild“ in Abschnitt 2 …“ (bei der Galerie
+   mit „(Bild 2)“, bei einem nicht gewählten Bild „ein Bild … (noch nicht gewählt)“) und „Ist ein Bild nur Deko, hake „Keine Beschreibung“ an.“ **Speichern geht trotzdem.**
+2. **Beschreibung eintragen oder „Keine Beschreibung“ anhaken:** Der Hinweis verschwindet, „Zur Prüfung einreichen“ geht. Ein Hintergrundbild verlangt nie eine Beschreibung.
+3. **Leitung, Editor:** Dieselbe Seite als Leitung: „Veröffentlichen“ im „⋯“-Menü ist gesperrt, der Hinweis heißt „Vor dem Veröffentlichen fehlt noch: …“.
+4. **Leitung, Reiter „Freigaben“:** Eine eingereichte Seite, der nachträglich die Beschreibung fehlt: Freigeben/Veröffentlichen ist grau, der Hinweis steht über der Vorschau.
+   „Alles freigeben“ nimmt die Seite nicht mit; das Fenster nennt sie („Nicht dabei, weil noch eine Bildbeschreibung fehlt: …“). Eine Seite, die schon online steht, bleibt online.
+5. **Löschen sehen:** Im Fenster „Bild wählen“ (Bild oder Galerie) sieht **nur die Leitung der Website** unten links „Löschen“ (rot/grau). Redakteur und Leitung einer Untergruppe sehen es nicht.
+6. **Benutzt:** Das Bild, das in einer Seite steckt (Entwurf **oder** online, auch in einer Untergruppen-Seite, in einer Galerie, als Hintergrund oder als Logo), wählen: „Löschen“ ist grau, die
+   Zeile nennt „Wird benutzt auf: „…“ – löschen lässt es sich erst, wenn es nirgends mehr steckt.“ Dasselbe für das Bild, das gerade im Baustein steht.
+7. **Unbenutzt löschen:** Ein Bild, das nirgends steckt: „Noch nirgends benutzt.“, „Löschen“ ist rot. Klick → „Bild löschen? Es verschwindet aus der Bildablage …“ → Löschen → die Kachel ist weg
+   (die Liste wurde neu gelesen). Zwischen Öffnen und Löschen das Bild in einem zweiten Fenster in eine Seite setzen und speichern: Löschen im ersten Fenster meldet „… wurde nicht gelöscht. Wird benutzt auf …“.
+8. **Lesefehler:** Beim Wählen eines Bildes die Verbindung kappen (Netzwerk aus): „Ob das Bild noch benutzt wird, lässt sich gerade nicht prüfen.“, „Löschen“ bleibt grau.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/website/bildPflicht.ts`, `shared/website/bildBenutzung.ts`, `shared/website/bilder.ts`, `shared/website/freigabe.ts`, `shared/website/status.ts`, `website/src/BildWaehlen.tsx`, `website/src/BilderProvider.tsx`, `website/src/FreigabeLeiste.tsx`, `website/src/Freigaben.tsx`, `website/src/Seiten.tsx`
+- **Automatisiert:** teilweise – `shared/website/bildPflicht.test.ts` (Fund-Regeln, Sperren in `gibFrei` und `statusSetzen`, Speichern geht), `shared/website/bildBenutzung.test.ts` (jede Quelle, Lesefehler und unlesbare Seiten = unklar), `shared/website/bilder.test.ts` (`ablageBildLoeschen`: frisch prüfen, Nachlesen), `website/src/Bildpflicht.test.tsx`, `website/src/BildLoeschen.test.tsx`, `website/src/Seiten.bildLoeschen.test.tsx`, `website/src/demo.test.ts`; ob ChurchTools `DELETE /files/<id>` wirklich mit 204 antwortet und die Datei danach aus der Liste verschwindet (gemessen am 11.12.2026), und wie der Fuß des Fensters am Handy aussieht, nur von Hand
+- **Historie:** neu mit W4-2b (11.12.2026)
+
+</details>
+
+### TF-WEBSITE-22 · Logo im Reiter „Aussehen“: wählen, ändern, entfernen
+
+**Das brauchst du:** Die Demo (`?demo=seiten` ohne Logo, `?demo=logo` mit Logo) oder die Test-Instanz mit eingerichteter Bildablage und mindestens zwei Bildern (am besten ein PNG mit durchsichtigem
+Hintergrund). Ein Konto der Leitung der Website (oder Admin). Ein Browserfenster in Desktop- und eins in Handy-Breite.
+
+**Das muss passieren:**
+
+1. **Ohne Logo:** Reiter **Aussehen**, Karte „Logo“: Untertitel „Steht oben links auf jeder Seite. Ohne Logo steht dort der Name der Gemeinde.“, eine Fläche „Noch kein Logo“, daneben „Oben steht jetzt:“ mit dem Namen der Gemeinde,
+   darunter „Logo wählen“ und der Tipp „Am besten ein PNG mit durchsichtigem Hintergrund. SVG geht nicht – speichere das Logo vorher als PNG.“ Der alte Hinweis „Das Logo ändern geht mit dem Hochladen der Bilder …“ ist weg.
+2. **Wählen:** „Logo wählen“ öffnet „Bild wählen“ (ein Bild wählbar, kein Feld für eine Bildbeschreibung). Ein Bild wählen, „Übernehmen“: Die Vorschau rechts zeigt das Logo **sofort** oben links statt des Namens, nach etwa
+   einer Sekunde steht „Gespeichert“, die Karte zeigt die Vorschau auf einem Karomuster (ein transparentes PNG lässt das Muster durchscheinen), den Dateinamen und die Maße. Seite neu laden: Das Logo ist noch da.
+3. **Hochladen:** Im Fenster „Hochladen“ ein neues Bild wählen: es ist sofort gewählt; „Übernehmen“ setzt es als Logo.
+4. **Ändern:** „Ändern“ öffnet dasselbe Fenster mit dem Logo vorgewählt; ein anderes Bild wählen, „Übernehmen“: Vorschau, Karte und Speicherung wechseln.
+5. **Benutzt:** Im Fenster („Ändern“, als Leitung) steht bei dem Logo „Wird benutzt auf: „Logo“ – löschen lässt es sich erst, wenn es nirgends mehr steckt.“ – **nicht** „Dieser Baustein“ –, und „Logo“ steht dort nur einmal.
+   Ein anderes, unbenutztes Bild wählen: „Noch nirgends benutzt.“, „Löschen“ ist frei.
+6. **Entfernen:** „Entfernen“ (roter Text): Die Karte zeigt wieder „Noch kein Logo“, die Vorschau wieder den Namen der Gemeinde; gespeichert wird von selbst. **Die Datei bleibt in der Bildablage** („Logo wählen“ zeigt sie weiter).
+7. **Bild fehlt:** Ein Logo, dessen Datei inzwischen aus der Ablage gelöscht ist: Die Karte sagt „Bild nicht mehr in der Ablage“, „Ändern“ und „Entfernen“ gehen weiter.
+8. **Sperre:** Bearbeitet jemand anderes gerade das Aussehen, sind „Logo wählen“, „Ändern“ und „Entfernen“ abgeschaltet.
+9. **Handy-Breite:** Die Karte steht einspaltig, Vorschau und Name nebeneinander, die Knöpfe darunter; nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `website/src/LogoKarte.tsx`, `website/src/Aussehen.tsx`, `website/src/App.tsx`, `website/src/bildAuskunft.ts`, `website/src/BildFeld.tsx`, `website/src/BildWaehlen.tsx`, `website/src/BilderProvider.tsx`, `website/src/bilderKontext.ts`, `website/src/daten.ts`, `shared/website/bildBenutzung.ts`
+- **Automatisiert:** teilweise – `website/src/Aussehen.logo.test.tsx` (Karte mit und ohne Logo, Wählen/Ändern/Entfernen am Speicher-Port, Vorschau, „Logo“ statt „Dieser Baustein“, Löschen aus dem Aussehen), `shared/website/bildBenutzung.test.ts`, `website/src/BildLoeschen.test.tsx` (Vorgabe „Dieser Baustein“), `website/src/App.test.tsx` (Anbieter um das Aussehen), `website/src/demo.test.ts` (`?demo=logo`); das Karomuster, der Umbruch am Handy und ob ein echtes transparentes PNG in ChurchTools durchsichtig bleibt, nur von Hand
+- **Historie:** neu mit W4-3a (11.12.2026)
+
+</details>

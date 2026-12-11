@@ -19,6 +19,7 @@ import type { Einstellungen, Seite } from '@shared/website/modell';
 import { SCHRIFTEN, type SchriftKategorie, findeSchrift } from '@shared/website/schriften';
 import { seitenAuswahlText } from '@shared/website/seitenListe';
 import { Hinweis, Leise } from './Hinweis';
+import { LogoKarte } from './LogoKarte';
 import { SperrBaender, SpeicherZustand } from './SperrBaender';
 import { Vorschau, type Ansicht } from './Vorschau';
 import { useEinstellungen, type EinstellungenBereit } from './einstellungenKontext';
@@ -45,7 +46,8 @@ const VORHANDEN = '__vorhanden';
  * **Der Arbeitsstand gehört nicht diesem Reiter**, sondern dem `EinstellungenProvider` darüber (`EinstellungenQuelle`): Das
  * Fenster „Einstellungen“ schreibt dieselbe Einheit, beide teilen sich Arbeitsstand, Sperre und Schlange. Speichern und Sperre
  * sind dieselben wie bei den Seiten (`useSperrarbeit`): eine Person zur Zeit, „Hier weiterbearbeiten“/„Bearbeitung übernehmen“,
- * „Erneut versuchen“. Eine Änderung zeichnet die Vorschau sofort (das eigene CSS etwas verzögert) und wird nach kurzer Wartezeit
+ * „Erneut versuchen“. **Das Logo** wählt die Karte `LogoKarte` im Fenster „Bild wählen“ (W4-3a); der Reiter steht dafür in einem
+ * `BilderProvider` (`App.tsx`). Eine Änderung zeichnet die Vorschau sofort (das eigene CSS etwas verzögert) und wird nach kurzer Wartezeit
  * gespeichert – **nur, wenn sie das Schema besteht**; sonst steht der Grund da, und es wird nichts geschrieben. Ein schwacher
  * Kontrast ist ein Hinweis, kein Hindernis (E-W18).
  */
@@ -156,16 +158,10 @@ function AussehenArbeit({ q }: { q: EinstellungenBereit }) {
             />
           </section>
 
-          <section className={styles.karte} aria-label="Logo">
-            <h3>Logo</h3>
-            <div className={styles.logo}>
-              <span>{arbeit.logo ? 'Ein Logo ist hinterlegt.' : 'Noch kein Logo.'}</span>
-            </div>
-            <p className={styles.unter}>
-              Das Logo ändern geht mit dem Hochladen der Bilder – das kommt in einem der nächsten
-              Schritte.
-            </p>
-          </section>
+          <LogoKarte
+            einstellungen={arbeit}
+            onAendern={(logo) => void aendern((e) => ({ ...e, logo }))}
+          />
 
           <section className={styles.karte} aria-label="Eigenes CSS">
             <h3>Eigenes CSS</h3>

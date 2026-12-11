@@ -43,6 +43,7 @@ import {
   type Ziel,
 } from '@shared/website/freigabe';
 import type { UntergruppenKategorie } from '@shared/website/einrichten';
+import { bildBenutzungLesen, type Benutzung } from '@shared/website/bildBenutzung';
 import {
   statusEntfernen,
   statusSetzen,
@@ -206,6 +207,17 @@ export const entferneStatus = (o: FreigabeKategorien, seiteId: string) =>
 
 export const gebeFrei = (o: FreigabeKategorien, ziel: Ziel): Promise<Freigegeben> =>
   gibFrei(freigabeOrt(o), ziel.einheit, ziel.id);
+
+/**
+ * **Wo wird ein Bild benutzt?** (W4-2b, E-W34) – frisch gelesen aus den Entwürfen, JEDER Veröffentlicht-Kategorie und den
+ * Einstellungen; jeder Fehler heißt „unklar“ (`bildBenutzungLesen`).
+ */
+export const ladeBenutzung = (
+  o: FreigabeKategorien,
+  bildId: string,
+  ausserdem: readonly string[] = [],
+  ausserdemName?: string,
+): Promise<Benutzung> => bildBenutzungLesen(freigabeOrt(o), bildId, ausserdem, ausserdemName);
 
 /** Bereich geändert (W3b-4b-2): die veröffentlichte Fassung sofort in die Kategorie des neuen Bereichs (`bereichWechseln`). */
 export const wechsleBereich = (

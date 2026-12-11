@@ -128,12 +128,88 @@
   font-size: 14.5px;
 }
 
-.logo {
+// Die Karte „Logo“ (W4-3a): Fläche oder Vorschau links, Name daneben, Knöpfe darunter; schmal wird alles einspaltig.
+.logozeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.logoleer,
+.karo {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 14px;
-  color: var(--text);
+  justify-content: center;
+  width: 128px;
+  height: 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+}
+
+.logoleer {
+  border-style: dashed;
+  background: var(--section);
+  font-size: 13px;
+  color: var(--text3);
+}
+
+// Karomuster: so sieht man, wo das Logo durchsichtig ist.
+.karo {
+  padding: 6px;
+  background-color: #fff;
+  background-image:
+    linear-gradient(
+      45deg,
+      var(--surface3) 25%,
+      transparent 25%,
+      transparent 75%,
+      var(--surface3) 75%
+    ),
+    linear-gradient(
+      45deg,
+      var(--surface3) 25%,
+      transparent 25%,
+      transparent 75%,
+      var(--surface3) 75%
+    );
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    6px 6px;
+}
+
+.logobild {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.logoname {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--text2);
+  overflow-wrap: anywhere;
+
+  b,
+  small {
+    display: block;
+  }
+
+  b {
+    font-size: 14px;
+    color: var(--text);
+  }
+}
+
+.logoknoepfe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
 }
 
 .code {

@@ -603,7 +603,15 @@ Alle Fenster sind die gewohnten Fenster der Erweiterungen (`Sheet`, mittig):
   „Fertig“ prüft und speichert. Leistenaktionen (verschieben, kopieren, einfügen, löschen) und direkt getippter Text speichern gleich.
 - **Weniger Spalten:** Die Inhalte der wegfallenden Spalten wandern hinten in die letzte – nie geht ein Baustein verloren
   (`aufteilungAendern`, getestet für jede Aufteilung in jede andere).
-- **Bilder** wählt man seit W4-2a im Fenster „Bild wählen“ (Bildablage, „Hochladen“, bei der Galerie mehrere auf einmal); „Keine Beschreibung“ schreibt einen leeren Alternativtext. Beim Baustein „Termine“ kommt die
+- **Bilder** wählt man seit W4-2a im Fenster „Bild wählen“ (Bildablage, „Hochladen“, bei der Galerie mehrere auf einmal); „Keine Beschreibung“ schreibt einen leeren Alternativtext.
+  **Seit W4-2b ist die Bildbeschreibung Pflicht** (E-W35): Solange bei einem Bild (Bild, Bild + Text, jedes Galerie-Bild) die Beschreibung leer ist oder noch der Vorlagen-Text „Bildbeschreibung“ dasteht – und der Haken
+  „Keine Beschreibung“ fehlt – oder ein Bild noch das Platzhalter-Bild zeigt, sind **„Zur Prüfung einreichen“ und jedes Veröffentlichen/Freigeben gesperrt**; ein Hinweis nennt die Stellen (Abschnitt, Baustein, bei der Galerie „Bild n“).
+  Hintergrundbilder zählen nie. **Speichern geht immer**, schon Online-Gestelltes wird nicht angerührt. Die Regel steht in `shared/website/bildPflicht.ts`; gesperrt wird an den zwei Stellen, über die jede Seite nach „Eingereicht“ bzw.
+  „Veröffentlicht“ kommt (`statusSetzen`, `gibFrei` – Editor, Reiter „Freigaben“ und „Alles freigeben“ laufen darüber); die Oberfläche zeigt denselben Hinweis. „Alles freigeben“ lässt solche Seiten draußen und nennt sie.
+  **Bilder löschen** (E-W34) kann nur die Leitung der Website, im Fenster „Bild wählen“ (unten links, bei genau einem gewählten Bild): Ein Bild lässt sich erst löschen, wenn es **nirgends** benutzt wird – gezählt werden alle Seiten
+  der Entwürfe **und jeder Veröffentlicht-Kategorie** (auch Untergruppen), Bild, Bild + Text, Galerie, Abschnitt- und Spalten-Hintergrund und das Logo (`shared/website/bildBenutzung.ts`). Lässt sich etwas davon nicht lesen (Lesefehler, kein
+  Leserecht, eine unlesbare oder ungültige Seite), heißt das „unklar“ und das Löschen bleibt gesperrt. Beim Löschen wird die Benutzung **noch einmal frisch gelesen**, dann `DELETE /files/<dateiId>`, danach die Liste neu gelesen – erst wenn das Bild
+  dort fehlt, gilt es als gelöscht (`ablageBildLoeschen`). Beim Baustein „Termine“ kommt die
   Kalenderliste aus ChurchTools (`GET /calendars`, dieselbe wie bei den Ablaufvorlagen); geht das nicht, bleibt die Eingabe der
   Nummern. Ob ChurchTools dort nur öffentliche Kalender liefert, ist **nicht gemessen** – der Hinweis im Fenster sagt, dass auf
   der Website nur Termine aus öffentlichen Kalendern erscheinen.
@@ -694,9 +702,15 @@ spielen sie im Dokument der Testumgebung nach (`ebene.testutil.ts`).
 Der Reiter **Aussehen** (`website/src/Aussehen.tsx`) stellt die Einstellungen ein, die für die ganze Website gelten: **Farben**
 (Hauptfarbe, Hauptfarbe dunkel, Akzent, Hintergrund, Sanft, Text – Farbwähler und Hex-Feld, in dem die geltende Farbe als Platzhalter steht, solange nichts gesetzt ist; nur gültige Werte werden übernommen;
 ist „Hauptfarbe dunkel“ leer, wird sie aus der Hauptfarbe abgeleitet), **Schriften** (Text, Überschriften, Handschrift-Zeile aus
-der festen Liste `shared/website/schriften.ts`), das **Logo** (nur Anzeige – ändern geht mit den Bildern, W4) und **Eigenes CSS**
+der festen Liste `shared/website/schriften.ts`), das **Logo** (seit W4-3a wählbar, siehe unten) und **Eigenes CSS**
 (bis 20.000 Zeichen). Rechts die Vorschau der Startseite, eine andere Seite ist wählbar. Die Regeln dazu stehen rein und getestet
 in `shared/website/aussehen.ts`.
+
+- **Logo (W4-3a):** Die Karte „Logo“ (`website/src/LogoKarte.tsx`) zeigt ohne Logo „Noch kein Logo“ und den Namen der Gemeinde („Oben steht jetzt:“) – so
+  rendert es `render.ts` –, mit Logo die Vorschau auf einem Karomuster (Transparenz sichtbar), Dateiname und Maße aus der Bildablage (fehlt das Bild dort: „Bild nicht mehr in der Ablage“; `useBildAuskunft` in `bildAuskunft.ts`, dieselbe
+  Stelle wie beim Bildfeld). „Logo wählen“/„Ändern“ öffnen das vorhandene Fenster „Bild wählen“ (Einzelwahl, ohne Bildbeschreibung – der Alt-Text ist der Name der Gemeinde); der Reiter steht dafür in einem `BilderProvider` (`App.tsx`,
+  mit „Löschen“ für die Leitung – der Reiter ist ohnehin nur ihr). „Entfernen“ setzt `logo` auf nichts, **die Datei bleibt in der Ablage**. Die Zeile „Wird benutzt auf …“ nennt das gewählte Logo „Logo“ (`benutztAls` →
+  `ausserdemName` in `bildBenutzung`, Vorgabe „Dieser Baustein“). SVG geht nicht (ChurchTools macht daraus kein Bild): Der Tipp sagt, das Logo vorher als PNG zu speichern.
 
 - **Kontrast (E-W18):** `kontrast(a, b)` in `shared/website/theme.ts` (WCAG). Text auf Hintergrund und Text auf „Sanft“ unter
   **4,5 : 1** → ein ruhiger Hinweis, je Problem genau einer, gesammelt unter „Text“. **Es wird nichts gesperrt.**

@@ -1,0 +1,5 @@
+### Geändert (Anmeldungen)
+
+- **Formular, Auswahlfragen luftiger:** Die Antworten bei Auswahl, Mehrfachauswahl, Ja/Nein, Extras und Datenschutz-Haken sind jetzt normal statt fett und etwas größer als die Frage; zwischen den Antworten und zwischen den Fragen ist mehr Platz. Das gilt für alle bestehenden Formulare, sobald das Formular das nächste Mal hochgeladen wird.
+- **Formular, Kopfhöhe „Klein / Mittel / Groß“ wirkt jetzt sichtbar:** Die Einstellung ändert Abstand, Titelgröße und Logogröße des Kopfs, nicht mehr nur eine Mindesthöhe (die mit Logo und langem Titel nie griff). „Mittel“ sieht aus wie bisher. Bei „Karte“ und bei „Zweigeteilt“ auf großen Bildschirmen bleibt der Kopf, wie er ist. Gilt für alle bestehenden Formulare beim nächsten Upload des Formulars.
+- **Formular, Schrift auf der Hauptfarbe stellt sich selbst ein:** Auf Knöpfen und Flächen in der Hauptfarbe bleibt die Schrift weiß, solange sie gut lesbar ist (Kontrast mindestens 3:1); bei sehr hellen Hauptfarben (z. B. Gelb) nimmt sie die Schriftfarbe der Gestaltung. Alle acht Grundfarben bleiben unverändert weiß. Gilt für alle bestehenden Formulare beim nächsten Upload.

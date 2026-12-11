@@ -4,4 +4,4 @@
   ProPresenter ab. Sie legt die Playlist an (Name: Datum, bei zwei Abläufen am selben Tag mit Uhrzeit), lässt Vorbereitetes
   stehen und pausiert, solange die Live-Ansicht läuft oder die Playlist live ist. Merkliste, Lebenszeichen und Quittung des
   Auftrags „In ProPresenter aktualisieren“ stehen in der Ablage „ProPresenter“; quittiert wird erst nach dem Nachlesen der
-  Playlist. Noch nicht in der Test-Instanz gelaufen (A17-2d).
+  Playlist. In der Test-Instanz erprobt (A17-2d).

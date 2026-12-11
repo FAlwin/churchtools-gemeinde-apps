@@ -6,7 +6,8 @@ import { useKopieren } from '@ui/bedienung/useKopieren';
 import { Segment } from '@ui/bedienung/Segment';
 import { ctBasis } from '@ui/ct/basis';
 import { heuteImKalender } from '@shared/ct/zeit';
-import { mailGueltig, mitWer, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import { mailGueltig, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import { kastenVon, mitKasten } from '@shared/anmeldung/teilnehmende';
 import {
   NACHNAME,
   ZWECK_MAX,
@@ -544,7 +545,7 @@ export function AnmeldungFenster({
 /**
  * **Wer meldet sich an?** – und ob das Geburtsdatum abgefragt wird (A4: Preise nach Alter und der
  * Geschwister-Rabatt brauchen es; im Entwurf steht der Schalter hier). Geschaltet wird über
- * `mitWer`, die eine Stelle, die auch die Leiste im Formular-Baukasten nutzt.
+ * `mitKasten`, die eine Stelle, die auch die Leiste im Formular-Baukasten nutzt.
  */
 export function WerFenster({
   id,
@@ -573,7 +574,9 @@ export function WerFenster({
       knoepfe={
         <FensterKnopf
           disabled={arbeitet}
-          onClick={() => speichern(() => aendereEinstellungen(id, (e) => mitWer(e, wahl, geburt)))}
+          onClick={() =>
+            speichern(() => aendereEinstellungen(id, (e) => mitKasten(e, kastenVon(wahl), geburt)))
+          }
         >
           {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
         </FensterKnopf>

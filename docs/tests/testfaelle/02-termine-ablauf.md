@@ -1751,3 +1751,73 @@ nennt seine Dauer – auch die tatsächliche.
 - **Historie:** 07.12.2026, Alwin nach dem Gottesdienst 06.12. („der obere Teil nimmt zu viel Platz ein“, „mir fehlt die Dauer der einzelnen Punkte“); Entwurf `dienstplaner-planung/entwurf/live-kompakt.html`; Bauplan Dienstplaner, Live-Ansicht 2 (L4-6)
 
 </details>
+
+### TF-ABLAUF-59 · Dienstplaner: Abschnitt „ProPresenter“ in den Einstellungen, Schalter „schaltet mit“
+
+**Das brauchst du:** Die Test-Instanz mit eingerichteter Ablage „ProPresenter“ und einer laufenden Brücke (Anleitung
+`docs/betrieb/DIENSTPLANER.md`, Schritt 14) – oder die Demo (`?demo`, mit `&pp=pausiert`, `verbunden`, `weg`, `keine`). Ein
+Konto, das plant, und eines, das nicht plant. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Ist eine Brücke eingerichtet, sieht jeder je ProPresenter-Rechner, ob sie sich meldet und was sie mit der
+Playlist macht. Den Schalter „ProPresenter schaltet die Live-Ansicht mit“ sehen alle, ändern dürfen ihn nur Planer.
+
+1. **Nicht eingerichtet** (Demo `&pp=keine`, oder eine Instanz ohne Ablage): Auf der Seite „Einstellungen“ gibt es **keinen**
+   Abschnitt „ProPresenter“.
+2. **Verbunden:** Abschnitt „ProPresenter“ mit grünem Etikett **„Verbunden“**; je Rechner eine Karte „Name · ProPresenter 22“,
+   darunter „meldet sich · vor 20 s · Brücke 0.1.0“ und die Zeile zur Playlist („abgeglichen … · gleicht bis zum Beginn von selbst ab“).
+3. **Pausiert** (Live läuft): Etikett am Rechner **„pausiert“** (blau), die Zeile sagt „Abgleich pausiert – die Live-Ansicht läuft.
+   N Änderungen warten (Knopf in der Live-Ansicht).“
+4. **Meldet sich nicht** (Brücke beenden oder Demo `&pp=weg`; nach 5 Min): Abschnitt-Etikett rot **„Meldet sich nicht“**, am Rechner
+   „letzte Meldung … (vor 12 Min)“ und „ProPresenter-Rechner an? Brücke läuft?“.
+5. **Schalter als Planer:** „ProPresenter schaltet die Live-Ansicht mit“ steht unter den Rechnern, **an**. Ausschalten → unten
+   „1 Änderung nicht gespeichert“, **Speichern** → die Leiste verschwindet. Neu laden: Schalter bleibt aus.
+6. **Die Brücke übernimmt es:** Spätestens 10 Minuten danach (oder nach einem Neustart der Brücke) steht im Protokoll der Brücke
+   „Planer-Schalter „Mitschalten“ ist jetzt aus (Dienstplaner)“. Ein Klick in ProPresenter schaltet die Live-Ansicht dann **nicht**
+   mehr weiter. Wieder einschalten → nach spätestens 10 Minuten schaltet sie wieder mit.
+7. **Ohne Planer-Recht:** Der Schalter ist zu sehen, aber gesperrt; darunter „Ändern dürfen nur Planer.“
+8. **Handy** (390 px): Karten und Schalter brechen um, nichts ragt rechts heraus.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/ProPresenterAbschnitt.tsx`, `dienstplaner/src/usePpSchalter.ts`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/propresenterTexte.ts`, `shared/propresenter/anzeige.ts`, `shared/propresenter/einstellung.ts`, `bruecke/src/planerSchalter.ts`
+- **Automatisiert:** ja – `shared/propresenter/anzeige.test.ts` (Zustände je Rechner), `shared/propresenter/einstellung.test.ts` (Standard „an“, Lesefehler, unberührte Betriebsart, Konflikt), `dienstplaner/src/ProPresenterAbschnitt.test.tsx` (nicht eingerichtet = kein Abschnitt, Lesefehler steht da), `dienstplaner/src/EinstellungenSeite.propresenter.test.tsx` (Schalter in der Leiste, nur Planer, Konflikt, Verwerfen), `bruecke/src/planerSchalter.test.ts` (Lesefehler behält den Wert), `bruecke/src/mitschalten.test.ts` (je Meldung neu gefragt); von Hand bleibt das Zusammenspiel mit der echten Brücke
+- **Historie:** 11.12.2026, Bauplan Dienstplaner A17-3, Entwurf `dienstplaner-planung/entwurf/a17-propresenter.html` (Teil 2); Entscheidungen Alwin: nicht eingerichtet = kein Abschnitt, Schalter ohne Wert „an“
+
+</details>
+
+### TF-ABLAUF-60 · Dienstplaner: Band „In ProPresenter aktualisieren“ in Live- und Termin-Ansicht
+
+**Das brauchst du:** Die Test-Instanz mit laufender Brücke und ProPresenter, einen **heutigen** Termin mit Ablauf (Test: 397), an dem
+du im Dienst „Ton“ (Live-Agenda steuern) eingeteilt bist – oder die Demo (`?demo&pp=pausiert`, `fehl`, `weg`, `fremd`; Termin
+„Gottesdienst (Live-Probe)“). Ein Konto ohne Steuer-Recht, das nicht plant. **Nichts davon auf der Live-Instanz; in ProPresenter nur
+Playlists „\_Test …“.**
+
+**Das muss passieren:** Läuft „Live“, pausiert die Brücke den Abgleich. Wer steuern darf oder plant, sieht dann, was noch nicht in
+ProPresenter ist, und kann es mit einem Knopf trotzdem hinüberschicken – nach einer Rückfrage.
+
+1. „Live“ öffnen und starten. Den Ablauf in ChurchTools ändern (z. B. eine Dauer). Nach spätestens einer Minute steht unter der
+   Kopfzeile ein blaues Band **„Ablauf geändert – 1 Änderung noch nicht in ProPresenter“**, darunter „Rechner · Abgleich pausiert,
+   weil die Live-Ansicht läuft“, rechts **„In ProPresenter aktualisieren …“** (umrandet; „Weiter“ bleibt der einzige blaue Knopf).
+2. Knopf → Fenster **„In ProPresenter aktualisieren?“** mit „Die Playlist „…“ auf <Rechner> wird an den Ablauf angeglichen:“,
+   den Änderungen als Liste (Wortlaut wie von der Brücke) und dem Hinweis „Das Bild flackert kurz …“. **Abbrechen** → nichts passiert.
+3. **Aktualisieren** → das Band sagt **„Wird an ProPresenter geschickt …“** mit „Auftrag zurücknehmen“. Innerhalb von etwa 10 s wird es
+   grün: **„In ProPresenter aktualisiert um HH:MM“**. In ProPresenter steht die Playlist wie der Ablauf; lief gerade eine Folie,
+   ist sie danach wieder live und die Pfeiltasten gehen weiter.
+4. **Fehlgeschlagen** (ProPresenter beenden, dann Schritt 3; oder Demo `&pp=fehl`): rotes Band „Nicht ausgeführt – <Rechner> um …“
+   mit dem Grund der Brücke; der Knopf ist wieder da.
+5. **Meldet sich nicht** (Brücke beenden, dann Schritt 3; oder Demo `&pp=weg`): nach 5 Min rot „Nicht ausgeführt – <Rechner> meldet
+   sich seit N Min nicht“ und „Auftrag zurücknehmen“ → das Band verschwindet; ein Neustart der Brücke führt den Auftrag dann nicht aus.
+6. **Termin-Ansicht** (Live geschlossen, Brücke noch pausiert – sie pausiert, solange CT Live führt): dasselbe Band steht über der Karte
+   „Ablauf“. In „Planen“ (Matrix) steht es **nicht**.
+7. **Ohne Recht** (kein Steuer-Recht, nicht Planer): weder in Live noch in der Termin-Ansicht ein Band.
+8. **Handy** (390 px): Text und Knopf brechen um; die Rückfrage liegt über der Live-Ansicht.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/ProPresenterBand.tsx`, `dienstplaner/src/ppBand.ts`, `dienstplaner/src/ladePropresenter.ts`, `dienstplaner/src/usePpAblage.ts`, `dienstplaner/src/TerminAblauf.tsx`, `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/TerminAnsicht.tsx`, `shared/propresenter/anzeige.ts`
+- **Automatisiert:** ja – `shared/propresenter/anzeige.test.ts` (`bandStand`: Vorrang der Stände, Quittung 10 Min, Auftrag 6 Std), `dienstplaner/src/ladePropresenter.test.ts` (Auftrag geben/zurücknehmen mit Nachlesen, Kategorie nie anlegen), `dienstplaner/src/usePpAblage.test.ts` (Takt, nur sichtbar, Fehler behält den Stand), `dienstplaner/src/ProPresenterBand.test.tsx` (alle Stände, Rückfrage, kein Wiederholen, 5-s-Takt unterwegs, nichts lesen ohne Recht, nie in der Matrix); Gegenproben (ohne Recht, schneller Takt, Matrix) einzeln rot; von Hand bleibt das Zusammenspiel mit Brücke und ProPresenter
+- **Historie:** 11.12.2026, Bauplan Dienstplaner A17-3, Entwurf `dienstplaner-planung/entwurf/a17-propresenter.html` (Teil 4)
+
+</details>

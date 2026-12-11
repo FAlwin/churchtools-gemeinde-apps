@@ -4,6 +4,7 @@ import { PLATZHALTER_BILD } from './vorlagen';
 import {
   BILDER_SEITE_TITEL,
   ablageBildHochladen,
+  ablageBildLoeschen,
   ablageBilderAus,
   ablageBilderLesen,
   ablagePfad,
@@ -15,6 +16,7 @@ import {
   type AblagePort,
   type BilderPort,
 } from './bilder';
+import type { Benutzung } from './bildBenutzung';
 import { BILDER_ART, bilderAusWerten, bilderSetzen, istBilderWert } from './mailWerte';
 import { websiteAusWerten } from './speicher';
 import { fakeSpeicher, fehlerMit } from './speicher.testutil';
@@ -334,9 +336,10 @@ const ABLAGE = { kategorie: 951, seite: 'seite-1' };
 function ablagePort(o: {
   liste: unknown[];
   hochladen?: (datei: File) => unknown;
+  loeschen?: (pfad: string) => unknown;
   lesenSchlaegtFehl?: (nr: number) => boolean;
 }) {
-  const aufrufe = { lesen: 0, hochladen: 0 };
+  const aufrufe = { lesen: 0, hochladen: 0, loeschen: [] as string[] };
   const port: AblagePort = {
     lesen: () => {
       aufrufe.lesen++;
@@ -346,6 +349,10 @@ function ablagePort(o: {
     hochladen: async (_pfad, datei) => {
       aufrufe.hochladen++;
       return o.hochladen ? await o.hochladen(datei) : { data: [] };
+    },
+    loeschen: async (pfad) => {
+      aufrufe.loeschen.push(pfad);
+      return o.loeschen ? await o.loeschen(pfad) : null;
     },
     fehler: (status, meldung) => Object.assign(new Error(meldung), { status }),
   };
@@ -436,5 +443,100 @@ describe('ablageBildHochladen – ein 200 ist kein Beleg, die Liste entscheidet'
   it('ablageBilderLesen wirft einen Lesefehler, statt eine leere Liste zu melden', async () => {
     const { port } = ablagePort({ liste: [], lesenSchlaegtFehl: () => true });
     await expect(ablageBilderLesen(port, ABLAGE)).rejects.toMatchObject({ status: 504 });
+  });
+});
+
+describe('ablageBildLoeschen – erst frisch prüfen, dann löschen, dann belegen, dass es weg ist (E-W34)', () => {
+  const ZWEI = [roh(1, 'a.jpg', '2026-12-01T10:00:00Z'), roh(2, 'b.jpg', '2026-12-02T10:00:00Z')];
+  const bildB = () => ablageBilderAus(ZWEI).find((b) => b.dateiId === 2)!;
+  const frei = (): Promise<Benutzung> => Promise.resolve({ art: 'frei' });
+
+  it('frei: DELETE /files/<dateiId>, danach liest es die Liste neu – Erfolg erst, wenn das Bild fehlt', async () => {
+    const liste = structuredClone(ZWEI);
+    const { port, aufrufe } = ablagePort({
+      liste,
+      loeschen: () => liste.splice(1, 1),
+    });
+    const neu = await ablageBildLoeschen(port, ABLAGE, bildB(), frei);
+    expect(aufrufe.loeschen).toEqual(['/files/2']);
+    expect(neu.map((b) => b.name)).toEqual(['a.jpg']);
+  });
+
+  it('benutzt → nichts gelöscht, die Meldung nennt die Seiten', async () => {
+    const { port, aufrufe } = ablagePort({ liste: structuredClone(ZWEI) });
+    await expect(
+      ablageBildLoeschen(port, ABLAGE, bildB(), () =>
+        Promise.resolve({ art: 'benutzt', wo: ['Start', 'Über uns'] }),
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('Wird benutzt auf: „Start“, „Über uns“'),
+    });
+    expect(aufrufe.loeschen).toEqual([]);
+  });
+
+  it('unklar (Lesefehler beim Prüfen) → nichts gelöscht', async () => {
+    const { port, aufrufe } = ablagePort({ liste: structuredClone(ZWEI) });
+    await expect(
+      ablageBildLoeschen(port, ABLAGE, bildB(), () =>
+        Promise.resolve({ art: 'unklar', grund: 'x' }),
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('lässt sich gerade nicht prüfen'),
+    });
+    expect(aufrufe.loeschen).toEqual([]);
+  });
+
+  it('204, aber das Bild steht noch in der Liste → Meldung statt Erfolg', async () => {
+    const { port } = ablagePort({ liste: structuredClone(ZWEI), loeschen: () => null });
+    await expect(ablageBildLoeschen(port, ABLAGE, bildB(), frei)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('noch in der Bildablage'),
+    });
+  });
+
+  it('Fehler beim Löschen (504) und das Bild ist doch weg → Erfolg; ist es noch da → der Fehler selbst', async () => {
+    const liste = structuredClone(ZWEI);
+    const { port } = ablagePort({
+      liste,
+      loeschen: () => {
+        liste.splice(1, 1);
+        throw fehlerMit(504);
+      },
+    });
+    expect((await ablageBildLoeschen(port, ABLAGE, bildB(), frei)).map((b) => b.name)).toEqual([
+      'a.jpg',
+    ]);
+    const { port: port2 } = ablagePort({
+      liste: structuredClone(ZWEI),
+      loeschen: () => {
+        throw fehlerMit(403);
+      },
+    });
+    await expect(ablageBildLoeschen(port2, ABLAGE, bildB(), frei)).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
+  it('die Liste danach lässt sich nicht lesen → „lässt sich nicht prüfen“, kein Erfolg', async () => {
+    const { port } = ablagePort({ liste: structuredClone(ZWEI), lesenSchlaegtFehl: () => true });
+    await expect(ablageBildLoeschen(port, ABLAGE, bildB(), frei)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('gelöscht ist, lässt sich gerade nicht prüfen'),
+    });
+  });
+
+  it('die Benutzung wird bei JEDEM Löschen neu gefragt – zwischenzeitlich benutzt → nicht gelöscht', async () => {
+    const liste = structuredClone(ZWEI);
+    const { port, aufrufe } = ablagePort({ liste, loeschen: () => liste.splice(1, 1) });
+    let benutzt = false;
+    const pruefen = (): Promise<Benutzung> =>
+      Promise.resolve(benutzt ? { art: 'benutzt', wo: ['Neu'] } : { art: 'frei' });
+    benutzt = true; // jemand hat das Bild inzwischen in eine Seite gesetzt
+    await expect(ablageBildLoeschen(port, ABLAGE, bildB(), pruefen)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(aufrufe.loeschen).toEqual([]);
   });
 });

@@ -40,6 +40,7 @@ import {
 } from '@shared/anmeldung/bedingungen';
 import { mitSchritten, schrittImBaukasten } from '@shared/anmeldung/formularSchritte';
 import { freiName } from '@shared/anmeldung/freieAntwort';
+import { kastenVon, mitKasten } from '@shared/anmeldung/teilnehmende';
 import { feldEinordnen, feldEntfernen, feldSpeichern, regelSpeichern } from './formularFelder';
 import { BedingungChips } from './Bedingungen';
 import { RegelFenster, RegelListe } from './RegelListe';
@@ -268,7 +269,7 @@ export function Baukasten({
     feldSichern();
     setLokalWer(neu);
     void tun('„Wer meldet sich an?“ gespeichert.', () =>
-      aendereEinstellungen(id, (frisch) => ({ ...frisch, wer: neu })),
+      aendereEinstellungen(id, (frisch) => mitKasten(frisch, kastenVon(neu))),
     );
   }
 

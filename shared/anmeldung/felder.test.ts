@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SYSTEMFELDER } from './formular';
-import { ctFeldName, felderNeuZuordnen, systemfeldAnlage } from './felder';
+import {
+  ctFeldName,
+  ctPflicht,
+  feldDefinition,
+  felderNeuZuordnen,
+  systemfeldAnlage,
+} from './felder';
+import { EMPFOHLEN, bausteinFeld } from './baukasten';
+import { standardFormular } from './formular';
 import { CT_FELDNAME_MAX, ctZusatzSpalten, type Feld } from './formular';
 
 describe('Gruppenfelder (A3, #486)', () => {
@@ -125,5 +133,40 @@ describe('Name der weiteren Spalten (ctZusatzSpalten)', () => {
   it('kurze Frage: Name wie bisher', () => {
     const [z] = ctZusatzSpalten({ ...auswahl, frage: 'Bist du getauft?' });
     expect(z.name).toBe('Bist du getauft? (Sonstiges)');
+  });
+});
+
+describe('Pflicht in ChurchTools (#597, E87)', () => {
+  const foto = EMPFOHLEN.find((b) => b.id === 'foto')!.feld;
+  const pflichtFrage = (extra: Partial<Feld> = {}): Feld => ({
+    ...bausteinFeld('text', 'f1'),
+    zustand: 'pflicht',
+    ...extra,
+  });
+  const definition = (f: Feld, bereich: 'anmeldung' | 'person') =>
+    feldDefinition(f, bereich, 'Frage')!.requiredInRegistrationForm;
+
+  it('eine Pflicht-Personenfrage ist Pflicht, wenn sie bei jeder Person gestellt wird', () => {
+    expect(definition(pflichtFrage(), 'person')).toBe(true);
+    expect(definition({ ...foto, zustand: 'pflicht' }, 'person')).toBe(true);
+  });
+
+  it('mit „nur für die erste Person“ nicht – sonst lehnte ChurchTools jede Anmeldung mit mehreren Personen ab', () => {
+    expect(definition(pflichtFrage({ nurErste: true }), 'person')).toBe(false);
+  });
+
+  it('freiwillige Fragen und Fragen der Anmeldung sind nie Pflicht', () => {
+    expect(definition(pflichtFrage({ zustand: 'freiwillig' }), 'person')).toBe(false);
+    expect(definition(pflichtFrage(), 'anmeldung')).toBe(false);
+    expect(definition(pflichtFrage({ nurErste: true }), 'anmeldung')).toBe(false);
+  });
+
+  it('ctPflicht und feldDefinition sagen für jede Personenfrage der Vorlagen dasselbe', () => {
+    const f = standardFormular({ geburtsdatum: true, telefon: 'pflicht', foto: 'pflicht' });
+    for (const bereich of ['anmeldung', 'person'] as const)
+      for (const x of f[bereich]) {
+        const d = feldDefinition(x, bereich, 'x');
+        if (d) expect([x.id, d.requiredInRegistrationForm]).toEqual([x.id, ctPflicht(x, bereich)]);
+      }
   });
 });

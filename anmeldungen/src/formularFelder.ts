@@ -26,6 +26,7 @@ import {
 } from '@shared/anmeldung/formular';
 import {
   ctFeldName,
+  ctPflicht,
   feldDefinition,
   optionenPlanen,
   type CtFeldDefinition,
@@ -537,20 +538,26 @@ export async function regelSpeichern(
 }
 
 /**
- * **Ältere Veranstaltungen und Kopien nachziehen** (#597): Felder der Anmeldung, deren Spalte (oder weitere Spalte) in
- * ChurchTools noch „Pflicht“ ist, neu speichern; Adresse (F4) und Anrede (E77) ins Anmeldeformular – über `feldSpeichern`, also mit der Regel aus `feldDefinition` und
+ * **Ältere Veranstaltungen und Kopien nachziehen** (#597): Felder der Anmeldung und Personenfragen „nur für die erste
+ * Person“, deren Spalte (oder weitere Spalte) in ChurchTools noch „Pflicht“ ist, neu speichern; Adresse (F4) und Anrede (E77) ins Anmeldeformular – über `feldSpeichern`, also mit der Regel aus `feldDefinition` und
  * nachgelesen. Was schon stimmt, bleibt unberührt. Aufgerufen beim Freigeben (`anmeldenVorbereiten`).
  */
 export async function pflichtNachziehen(id: number): Promise<void> {
   const e = await einstellungenVon(id);
   const felder = await ctFelderLesen(id);
-  for (const f of e.formular.anmeldung) {
-    const spalten = [f.id, ...ctZusatzSpalten(f).map((z) => z.schluessel)];
-    const pflicht = (s: string) => {
-      const ctId = e.ctFelder[s];
-      return ctId !== undefined && felder.get(ctId)?.requiredInRegistrationForm === true;
-    };
-    if (spalten.some(pflicht)) await feldSpeichern(id, 'anmeldung', f);
+  // Felder der Anmeldung (nie Pflicht in ChurchTools) und – seit A2-1, E87 – Personenfragen „nur für die erste Person“
+  // (`nurErste`; ChurchTools lehnte sonst jede Anmeldung mit mehreren Personen ab, #597). Eine Personenfrage, die bei
+  // jeder Person gestellt wird, bleibt Pflicht (`ctPflicht`, dieselbe Regel wie beim Speichern).
+  for (const bereich of ['anmeldung', 'person'] as const) {
+    for (const f of e.formular[bereich]) {
+      if (bereich === 'person' && !f.nurErste) continue;
+      const spalten = [f.id, ...ctZusatzSpalten(f).map((z) => z.schluessel)];
+      const pflicht = (s: string) => {
+        const ctId = e.ctFelder[s];
+        return ctId !== undefined && felder.get(ctId)?.requiredInRegistrationForm === true;
+      };
+      if (!ctPflicht(f, bereich) && spalten.some(pflicht)) await feldSpeichern(id, bereich, f);
+    }
   }
   // F4/E77: Steht die Adresse (oder die Anrede) im Formular, müssen ihre Personenfelder im Anmeldeformular von
   // ChurchTools sein – auch bei einer Kopie (ob ChurchTools die Personenfelder mitkopiert, ist nicht gemessen). Ohne den

@@ -31,7 +31,6 @@ import {
   antwortBedingungSchema,
   bedingungFehler,
   bedingungSchema,
-  bedingungenAufraeumen,
   feldSichtbar,
   festeAntworten,
   kurzname,
@@ -126,6 +125,19 @@ export interface Feld {
   frei?: FreieAntwort;
   /** **Liste mit Zeilen** (F6): Spalten und Höchstzahl Zeilen (`zeilenListe.ts`) – nur bei `typ: 'liste'`. */
   liste?: ListeEinstellung;
+  /**
+   * **Nur für die erste Person** (A2-1, E87) – bei einer Personenfrage: Bei „Weitere Personen“ (`wer: 'familie'`)
+   * wird sie nur Person 1 gestellt, nicht den weiteren. Fehlt die Angabe, ist die Frage „auch für weitere Personen“
+   * angehakt (so lesen sich ältere Einstellungen unverändert). Gespeichert wird nur `true`, nie `false`.
+   * Die Regel steht in `teilnehmende.ts` (`gefragt`).
+   */
+  nurErste?: true;
+  /**
+   * **Steht unter dem Kasten** (A2-1, E87) – bei einer Frage der Anmeldung: Sie steht im öffentlichen Formular
+   * unter dem Kasten „Weitere Personen“/„Kinder“ statt darüber. Trägt kein Feld die Angabe, stehen Preis und
+   * Datenschutz unten (Lese-Übergang, `teilnehmende.ts`: `mitKastenMarken`). Gespeichert wird nur `true`.
+   */
+  unterKasten?: true;
 }
 
 /** Die freie Antwort einer Auswahlfrage (F3, Klick-Runde 9). */
@@ -227,20 +239,6 @@ export function setzeGeburtsdatum(f: Formular, an: boolean): Formular {
       x.id === 'birth' ? { ...x, zustand: an ? ('pflicht' as const) : ('aus' as const) } : x,
     );
   return { anmeldung: neu(f.anmeldung), person: neu(f.person) };
-}
-
-/**
- * **„Wer meldet sich an?“ ändern** – und ob das Geburtsdatum abgefragt wird. Die EINE Stelle für das Fenster
- * im Reiter Veranstaltung und die Leiste im Baukasten. Schaut eine Bedingung auf das Geburtsdatum und wird es
- * ausgeschaltet, fällt sie mit weg (`bedingungenAufraeumen`, F1c).
- */
-export function mitWer(
-  e: OeffentlicheEinstellungen,
-  wer: OeffentlicheEinstellungen['wer'],
-  geburtsdatum: boolean,
-): OeffentlicheEinstellungen {
-  const formular = bedingungenAufraeumen(setzeGeburtsdatum(e.formular, geburtsdatum)).formular;
-  return { ...e, wer, formular };
 }
 
 /** Eine erziehungsberechtigte Person (Baustein „Erziehungsberechtigte“). */
@@ -947,6 +945,11 @@ const feldSchema = z.object({
     .optional(),
   // Seit F6a. Dasselbe.
   liste: listeSchema.optional(),
+  // Seit A2-1 (E87). Bewusst OHNE `.default`: Ältere Einstellungen lesen sich unverändert und der gepackte Code wächst
+  // nur um die gesetzten Angaben (Platz in der Beschreibung). Ein älteres Formular-Paket lässt sie beim Lesen weg (zod
+  // strippt Unbekanntes) und zeigt das alte Layout – Paket und Erweiterung deshalb zusammen hochladen.
+  nurErste: z.literal(true).optional(),
+  unterKasten: z.literal(true).optional(),
 });
 // Farben nur in Hex-Schreibweise – sie landen in einem style-Attribut.
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);

@@ -247,9 +247,10 @@ describe('Baukasten (A5): Bausteine ins Formular', () => {
     mitY('dragOver', huelle('note'), y('note', 'unten') + 15);
     mitY('drop', huelle('note'), y('note', 'unten') + 15);
     await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
-    // „ganz unten“ = vor Preis/Datenschutz, also unter die Bemerkungen.
+    // „ganz unten“ ist seit A2-2 ein echtes `null` (nicht mehr „vor den Preis“): Wohin es dann kommt, entscheidet
+    // `einordnen` – solange das Formular Preis und Datenschutz noch fest ans Ende zeichnet, unter die Bemerkungen.
     expect(ff.feldSpeichern.mock.calls[0].slice(1, 2)).toEqual(['anmeldung']);
-    expect(ff.feldSpeichern.mock.calls[0][4]).toBe('price');
+    expect(ff.feldSpeichern.mock.calls[0][4]).toBeNull();
   });
 
   it('ein vorhandenes Feld ist ganz greifbar; beim Ziehen steht an seiner Stelle nur die Lücke – erst nach dem Start', async () => {
@@ -318,6 +319,137 @@ describe('Baukasten (A5): Bausteine ins Formular', () => {
     expect(screen.getByRole('button', { name: 'Gruppe nach unten' })).toHaveProperty(
       'disabled',
       false,
+    );
+  });
+});
+
+describe('Baukasten (A2-2): wohin darf ein Baustein – „Nicht hier: …“', () => {
+  const einfach = () => neueEinstellungen('einfach');
+  const meldung = () => screen.queryByRole('alert')?.textContent ?? '';
+
+  it('Unterschrift nicht zu den Personen: keine Lücke, der Grund steht da, Loslassen ändert nichts', () => {
+    const { huelle, container } = zeigen(einfach());
+    const y = lage(container);
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Unterschrift' }), {
+      dataTransfer: dt(),
+    });
+    mitY('dragOver', huelle('allergy'), y('allergy', 'oben'));
+    expect(screen.queryByText('Hier loslassen')).toBeNull();
+    expect(meldung()).toMatch(/^Nicht hier: „Unterschrift“ gehört zu den Fragen der Anmeldung/);
+    mitY('drop', huelle('allergy'), y('allergy', 'oben'));
+    expect(ff.feldSpeichern).not.toHaveBeenCalled();
+    expect(ff.feldEinordnen).not.toHaveBeenCalled();
+  });
+
+  it('bei den Fragen der Anmeldung dagegen: Lücke da, kein Grund; Loslassen legt sie dort ab', async () => {
+    const { huelle, container } = zeigen(einfach());
+    const y = lage(container);
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Unterschrift' }), {
+      dataTransfer: dt(),
+    });
+    mitY('dragOver', huelle('allergy'), y('allergy', 'oben'));
+    expect(screen.queryByText('Hier loslassen')).toBeNull();
+    mitY('dragOver', huelle('tel'), y('tel', 'oben'));
+    expect(screen.getByText('Hier loslassen').nextElementSibling?.getAttribute('data-feld')).toBe(
+      'tel',
+    );
+    expect(meldung()).not.toMatch(/Nicht hier/);
+    mitY('drop', huelle('tel'), y('tel', 'oben'));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    expect(ff.feldSpeichern.mock.calls[0].slice(1, 2)).toEqual(['anmeldung']);
+    expect(ff.feldSpeichern.mock.calls[0][4]).toBe('tel');
+  });
+
+  it('Telefon lässt sich frei zwischen den Fragen der Anmeldung ziehen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { huelle, container } = zeigen(einfach());
+    const y = lage(container);
+    fireEvent.dragStart(huelle('tel'), { dataTransfer: dt() });
+    await act(async () => {
+      vi.advanceTimersByTime(10);
+    });
+    mitY('dragOver', huelle('name'), y('name', 'oben'));
+    mitY('drop', huelle('name'), y('name', 'oben'));
+    await waitFor(() =>
+      expect(ff.feldEinordnen).toHaveBeenCalledWith(91, 'tel', 'anmeldung', 'name'),
+    );
+  });
+
+  it('Telefon lässt sich nicht zu den Personen ziehen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { huelle, container } = zeigen(einfach());
+    const y = lage(container);
+    fireEvent.dragStart(huelle('tel'), { dataTransfer: dt() });
+    await act(async () => {
+      vi.advanceTimersByTime(10);
+    });
+    mitY('dragOver', huelle('allergy'), y('allergy', 'oben'));
+    expect(meldung()).toMatch(/^Nicht hier: „Telefon“ gehört zu den Fragen der Anmeldung/);
+    mitY('drop', huelle('allergy'), y('allergy', 'oben'));
+    expect(ff.feldEinordnen).not.toHaveBeenCalled();
+  });
+
+  it('eine Frage mit Antworten behält ihren Bereich – innerhalb des Bereichs darf sie wandern', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const e = einstellungen();
+    e.ctFelder = { ...e.ctFelder, f1: 501 };
+    ff.antwortenZaehlen.mockResolvedValue(new Map([[501, { gesamt: 3, jeOption: new Map() }]]));
+    const { huelle, container } = zeigen(e);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    const y = lage(container);
+    fireEvent.dragStart(huelle('f1'), { dataTransfer: dt() });
+    await act(async () => {
+      vi.advanceTimersByTime(10);
+    });
+    mitY('dragOver', huelle('tel'), y('tel', 'oben'));
+    expect(screen.queryByText('Hier loslassen')).toBeNull();
+    expect(meldung()).toMatch(/^Nicht hier: „Gruppe“ hat schon Antworten/);
+    // Bei den Personen bleibt sie frei beweglich – die Lücke ist wieder da, der Grund weg.
+    mitY('dragOver', huelle('allergy'), y('allergy', 'oben'));
+    expect(screen.getByText('Hier loslassen').nextElementSibling?.getAttribute('data-feld')).toBe(
+      'allergy',
+    );
+    expect(meldung()).not.toMatch(/Nicht hier/);
+    expect(ff.feldEinordnen).not.toHaveBeenCalled();
+    mitY('drop', huelle('allergy'), y('allergy', 'oben'));
+    await waitFor(() =>
+      expect(ff.feldEinordnen).toHaveBeenCalledWith(91, 'f1', 'person', 'allergy'),
+    );
+  });
+
+  it('Preis und Datenschutz bleiben am Ende: nicht greifbar, und unter dem letzten Feld ist „ganz unten“ davor', async () => {
+    const { huelle, container } = zeigen(einfach());
+    expect(huelle('priv').getAttribute('draggable')).toBe('false');
+    expect(huelle('priv').hasAttribute('data-ende')).toBe(true);
+    const y = lage(container);
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Zahl' }), { dataTransfer: dt() });
+    mitY('drop', huelle('note'), y('note', 'unten') + 15);
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    const [, bereich, , , vorId] = ff.feldSpeichern.mock.calls[0];
+    expect([bereich, vorId]).toEqual(['anmeldung', null]);
+  });
+
+  it('antippen: Unterschrift kommt zu den Fragen der Anmeldung – auch wenn eine Personenfrage gewählt ist', async () => {
+    const { huelle } = zeigen(einfach());
+    fireEvent.click(huelle('allergy'));
+    fireEvent.click(screen.getByRole('button', { name: 'Unterschrift' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    const [, bereich, feld, , vorId] = ff.feldSpeichern.mock.calls[0];
+    // Standardstelle: vor die Bemerkungen.
+    expect([bereich, feld.id, vorId]).toEqual(['anmeldung', 'sign', 'note']);
+  });
+
+  it('Pfeil nach unten bei der vorletzten Frage: sie rutscht unter die Bemerkungen, nicht hinter den Preis', async () => {
+    const { huelle } = zeigen(einfach());
+    fireEvent.click(huelle('tel'));
+    // „tel“ steht vor „note“: einen Platz nach unten = vor den Preis.
+    fireEvent.click(
+      within(huelle('tel') as HTMLElement).getByRole('button', { name: /nach unten/i }),
+    );
+    await waitFor(() =>
+      expect(ff.feldEinordnen).toHaveBeenCalledWith(91, 'tel', 'anmeldung', 'price'),
     );
   });
 });

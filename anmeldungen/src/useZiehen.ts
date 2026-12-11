@@ -1,25 +1,50 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Formular } from '@shared/anmeldung/formular';
-import { amEnde, bereichVon, type Bereich } from '@shared/anmeldung/baukasten';
+import type { Feld, Formular } from '@shared/anmeldung/formular';
+import { bereichVon, type Bereich, type Ziel } from '@shared/anmeldung/baukasten';
 import type { NeuerBaustein } from './BaukastenLeiste';
 
 export type Gezogen = { art: 'neu'; b: NeuerBaustein } | { art: 'feld'; id: string };
-/**
- * Wo abgelegt wird: vor `vorId` im Bereich (`null` = ganz unten im Bereich, auch unter den Bemerkungen). Immer
- * so ausgedrückt – „nach Feld A“ und „vor Feld B“ sind dieselbe Stelle, sonst spränge die Lücke.
- */
-export interface Ziel {
-  bereich: Bereich;
-  vorId: string | null;
-}
+export type { Ziel };
 
 /** Wo ein Feld beim Start des Ziehens stand – relativ zur Bühne (scrollt mit). */
-interface Platz {
+export interface Platz {
   id: string;
   bereich: Bereich;
   oben: number;
   unten: number;
+}
+
+/**
+ * **Wo wäre die Lücke bei Höhe `y`, und darf dort etwas hin?** (A2-2) Die Stelle rechnet aus den Plätzen vom Start:
+ * vor dem ersten Feld, dessen Mitte darunter liegt; zwischen zwei Bereichen entscheidet, welchem der Mauszeiger näher
+ * ist; unter dem letzten Feld ist es „wirklich ganz unten“ (`vorId: null`). Ob dort etwas hin darf, sagt `pruefen`
+ * (`darf` im Baukasten, dieselbe Regel wie beim Ablegen in `einordnen`): Gibt es einen Grund, öffnet sich keine
+ * Lücke, und der Grund wird gezeigt („Nicht hier: …“). Reine Funktion – ohne Platz weder Stelle noch Grund.
+ */
+export function zielAus(
+  plaetze: readonly Platz[],
+  y: number,
+  pruefen: (z: Ziel) => string | null,
+): { ziel: Ziel | null; grund: string | null } {
+  const roh = stelleBei(plaetze, y);
+  if (!roh) return { ziel: null, grund: null };
+  const grund = pruefen(roh);
+  return grund ? { ziel: null, grund } : { ziel: roh, grund: null };
+}
+
+function stelleBei(liste: readonly Platz[], y: number): Ziel | null {
+  for (let i = 0; i < liste.length; i++) {
+    const p = liste[i];
+    if (y >= (p.oben + p.unten) / 2) continue;
+    // Zwischen zwei Bereichen entscheidet, welchem der Mauszeiger näher ist.
+    const davor = liste[i - 1];
+    if (davor && davor.bereich !== p.bereich && y < (davor.unten + p.oben) / 2)
+      return { bereich: davor.bereich, vorId: null };
+    return { bereich: p.bereich, vorId: p.id };
+  }
+  const letzte = liste.at(-1);
+  return letzte ? { bereich: letzte.bereich, vorId: null } : null;
 }
 
 /** Abstand zum Rand, ab dem beim Ziehen mitgescrollt wird, und das Tempo ganz am Rand (Pixel je Bild). */
@@ -47,15 +72,20 @@ export function useZiehen({
   formularRef,
   einfuegen,
   verschieben,
+  pruefen,
 }: {
   /** Der Stand von jetzt – das Ziehen endet später als das Zeichnen, in dem es begann. */
   formularRef: { readonly current: Formular };
   einfuegen: (b: NeuerBaustein, wohin: { bereich: Bereich; vorId: string | null }) => void;
   verschieben: (feldId: string, bereich: Bereich, vorId: string | null) => void;
+  /** Darf der Baustein dorthin? `null` = ja, sonst der Grund (`darf` aus `baukasten.ts`, mit den beantworteten Fragen). */
+  pruefen: (was: Feld, ziel: Ziel) => string | null;
 }) {
   /** Das Feld, das gerade gezogen wird – es wird blass, damit man sieht, was man bewegt. */
   const [ziehtFeld, setZiehtFeld] = useState<string | null>(null);
   const [ziel, setZiel] = useState<Ziel | null>(null);
+  /** Warum an der Stelle unter dem Mauszeiger keine Lücke ist („Nicht hier: …“); sonst `null`. */
+  const [grund, setGrund] = useState<string | null>(null);
   const gezogen = useRef<Gezogen | null>(null);
 
   // ── Ziehen und Ablegen: Wo der Mauszeiger ist, öffnet sich eine Lücke (wie bei Campflow) ──
@@ -92,20 +122,18 @@ export function useZiehen({
       });
   }
 
-  /** Die Stelle für eine Höhe `y` (relativ zur Bühne): vor dem ersten Feld, dessen Mitte darunter liegt. */
-  function zielAus(y: number): Ziel | null {
-    const liste = plaetze.current;
-    for (let i = 0; i < liste.length; i++) {
-      const p = liste[i];
-      if (y >= (p.oben + p.unten) / 2) continue;
-      // Zwischen zwei Bereichen entscheidet, welchem der Mauszeiger näher ist.
-      const davor = liste[i - 1];
-      if (davor && davor.bereich !== p.bereich && y < (davor.unten + p.oben) / 2)
-        return { bereich: davor.bereich, vorId: null };
-      return { bereich: p.bereich, vorId: p.id };
-    }
-    const letzte = liste.at(-1);
-    return letzte ? { bereich: letzte.bereich, vorId: null } : null;
+  /** Die Stelle für eine Höhe `y` (relativ zur Bühne) – und ob der gezogene Baustein dorthin darf. */
+  function zielBei(y: number) {
+    const g = gezogen.current;
+    const was =
+      g?.art === 'neu'
+        ? g.b.feld
+        : g
+          ? [...formularRef.current.anmeldung, ...formularRef.current.person].find(
+              (f) => f.id === g.id,
+            )
+          : undefined;
+    return zielAus(plaetze.current, y, (z) => (was ? pruefen(was, z) : null));
   }
 
   function ablegen(z: Ziel | null) {
@@ -113,13 +141,12 @@ export function useZiehen({
     gezogen.current = null;
     setZiehtFeld(null);
     setZiel(null);
+    setGrund(null);
     if (!g || !z) return;
-    // „Ganz unten“ heißt beim Ziehen wirklich ganz unten – auch unter den Bemerkungen, aber vor Preis und
-    // Datenschutz (`einordnen` setzt nichts dahinter). Ohne Angabe käme es VOR die Bemerkungen (Antippen).
-    const vorId = z.vorId ?? formularRef.current[z.bereich].find(amEnde)?.id ?? null;
-    const wohin = { bereich: z.bereich, vorId };
-    if (g.art === 'neu') einfuegen(g.b, wohin);
-    else verschieben(g.id, z.bereich, vorId);
+    // „Ganz unten“ heißt beim Ziehen wirklich ganz unten (`vorId: null`) – auch unter den Bemerkungen. Ohne Angabe
+    // (Antippen) kommt es an die Standardstelle davor (`standardStelle`).
+    if (g.art === 'neu') einfuegen(g.b, z);
+    else verschieben(g.id, z.bereich, z.vorId);
   }
 
   // ── Gleiten statt Springen (Alwin: „manchmal ruckelt es noch kräftig“) ──
@@ -188,11 +215,17 @@ export function useZiehen({
       s.el.scrollBy?.(0, tempo);
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(scrollSchritt);
     }
-    const z = zielAus(ev.clientY - ev.currentTarget.getBoundingClientRect().top);
-    if (z) zielSetzen(z);
+    const t = zielBei(ev.clientY - ev.currentTarget.getBoundingClientRect().top);
+    if (t.ziel) zielSetzen(t.ziel);
+    else {
+      // Nicht hier: keine Lücke, nur der Grund (ohne Platz bleibt alles, wie es ist).
+      setZiel(null);
+      setGrund(t.grund);
+    }
   }
 
   function zielSetzen(z: Ziel) {
+    setGrund(null);
     setZiel((alt) => (alt && alt.bereich === z.bereich && alt.vorId === z.vorId ? alt : z));
   }
 
@@ -216,14 +249,15 @@ export function useZiehen({
     gezogen.current = null;
     setZiehtFeld(null);
     setZiel(null);
+    setGrund(null);
   };
 
   /** Loslassen auf der Bühne: wo die Lücke zu sehen ist; ohne Lücke (kein `dragover` vorher) aus dem Ereignis. */
   const loslassen = (ev: React.DragEvent<HTMLDivElement>) => {
     if (!gezogen.current) return;
     ev.preventDefault();
-    ablegen(ziel ?? zielAus(ev.clientY - ev.currentTarget.getBoundingClientRect().top));
+    ablegen(ziel ?? zielBei(ev.clientY - ev.currentTarget.getBoundingClientRect().top).ziel);
   };
 
-  return { ziehtFeld, ziel, buehneRef, ueberBuehne, loslassen, ziehenBeginnen, ziehenEnde };
+  return { ziehtFeld, ziel, grund, buehneRef, ueberBuehne, loslassen, ziehenBeginnen, ziehenEnde };
 }

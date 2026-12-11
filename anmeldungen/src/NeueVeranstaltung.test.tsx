@@ -24,6 +24,8 @@ vi.mock('./einrichten', async (original) => ({
 vi.mock('./formularFelder', () => ({ felderAnlegen: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./vorlagenAblage', () => ({
   eigeneVorlagen: vi.fn(),
+  entfernenRechte: vi.fn(),
+  entferneVorlage: vi.fn(),
   vorlagenEinrichtenWennAdmin: vi.fn().mockResolvedValue(undefined),
 }));
 const e = vi.mocked(E);
@@ -37,6 +39,7 @@ function vorlage(
   name: string,
   gruppe: string,
   wer: 'einfach' | 'freizeit' | 'leer',
+  von?: number,
 ) {
   const v = vorlageAusWert({
     id: wertId,
@@ -46,6 +49,7 @@ function vorlage(
       gruppe,
       heute: '2026-12-01',
       einstellungen: neueEinstellungen(wer),
+      von,
     }),
   });
   return v as GespeicherteVorlage;
@@ -65,6 +69,9 @@ const aufsteigend = (zahlen: number[]) =>
 beforeEach(() => {
   // Einmal-Antworten (`mockResolvedValueOnce`) überleben `restoreMocks` nicht zuverlässig – sonst hängen Tests an der Reihenfolge.
   va.eigeneVorlagen.mockReset();
+  va.entfernenRechte.mockReset();
+  va.entferneVorlage.mockReset();
+  va.entfernenRechte.mockResolvedValue({ ich: 1, admin: false });
   e.veranstaltungenVon.mockResolvedValue([]);
 });
 
@@ -237,6 +244,162 @@ describe('Lesefehler der Vorlagen ist nicht „keine Vorlagen“', () => {
     expect(auswahl().textContent).toContain('Wird geladen …');
     expect(screen.queryByRole('button', { name: /Einfaches Event/ })).toBeNull();
     fertig([]);
+    await screen.findByRole('button', { name: /Einfaches Event/ });
+  });
+});
+
+describe('Vorlage entfernen (A5b)', () => {
+  // Ich bin Person 1: „Eigene“ habe ich gespeichert, „Fremde“ Person 2, „Alte“ ist von vor A5b (ohne Ersteller).
+  const eigene = () => vorlage(11, 'Eigene', 'Team', 'freizeit', 1);
+  const fremde = () => vorlage(12, 'Fremde', 'Team', 'einfach', 2);
+  const alte = () => vorlage(13, 'Alte', 'Team', 'einfach');
+  const menue = (name: string) =>
+    screen.queryByRole('button', { name: `Mehr zur Vorlage „${name}“` });
+  const oeffneMenue = async (name: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: `Mehr zur Vorlage „${name}“` }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Entfernen' }));
+  };
+  const entfernenKnopf = () => screen.getByRole('button', { name: /^(Entfernen|Wird entfernt)/ });
+  const nachfrage = () => screen.findByText(/wird für alle Teams entfernt/);
+
+  it('⋯ nur an der eigenen Vorlage; an einer fremden und einer ohne Ersteller nicht', async () => {
+    va.eigeneVorlagen.mockResolvedValue([eigene(), fremde(), alte()]);
+    oeffnen();
+    await screen.findByRole('button', { name: /^Eigene/ });
+    expect(menue('Eigene')).toBeTruthy();
+    expect(menue('Fremde')).toBeNull();
+    expect(menue('Alte')).toBeNull();
+  });
+
+  it('mit dem Löschrecht an der Kategorie (Admin) an jeder – auch an der ohne Ersteller', async () => {
+    va.entfernenRechte.mockResolvedValue({ ich: 1, admin: true });
+    va.eigeneVorlagen.mockResolvedValue([eigene(), fremde(), alte()]);
+    oeffnen();
+    await screen.findByRole('button', { name: /^Eigene/ });
+    await waitFor(() => expect(menue('Fremde')).toBeTruthy());
+    expect(menue('Eigene')).toBeTruthy();
+    expect(menue('Alte')).toBeTruthy();
+  });
+
+  it('ich unbekannt (whoami scheitert) und kein Recht: kein ⋯, nicht einmal bei der, die „von null“ hat', async () => {
+    va.entfernenRechte.mockResolvedValue({ ich: null, admin: false });
+    va.eigeneVorlagen.mockResolvedValue([eigene(), alte()]);
+    oeffnen();
+    await screen.findByRole('button', { name: /^Eigene/ });
+    expect(menue('Eigene')).toBeNull();
+    expect(menue('Alte')).toBeNull();
+  });
+
+  it('Rechte nicht zu klären (Fehler): kein ⋯, die Vorlagen bleiben benutzbar', async () => {
+    va.entfernenRechte.mockRejectedValue(new TypeError('Failed to fetch'));
+    va.eigeneVorlagen.mockResolvedValue([eigene()]);
+    oeffnen();
+    fireEvent.click(await screen.findByRole('button', { name: /^Eigene/ }));
+    expect(menue('Eigene')).toBeNull();
+  });
+
+  it('Klick auf ⋯ wählt die Vorlage nicht aus – und legt auch nichts an', async () => {
+    va.eigeneVorlagen.mockResolvedValue([eigene(), fremde()]);
+    oeffnen();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mehr zur Vorlage „Eigene“' }));
+    expect(screen.getByRole('button', { name: /Leer beginnen/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /^Eigene/ }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    expect(e.legeVeranstaltungAn).not.toHaveBeenCalled();
+  });
+
+  it('Nachfrage nennt Name und Folgen; Abbrechen entfernt nichts', async () => {
+    va.eigeneVorlagen.mockResolvedValue([eigene()]);
+    oeffnen();
+    await oeffneMenue('Eigene');
+    const text = (await nachfrage()).textContent ?? '';
+    expect(text).toContain('„Eigene“ wird für alle Teams entfernt.');
+    expect(text).toContain('bleiben unverändert');
+    expect(screen.getByText('Vorlage entfernen?')).toBeTruthy();
+    // Das Fenster darunter hat auch ein „Abbrechen“ – die Nachfrage liegt als letzte darüber.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Abbrechen' }).at(-1)!);
+    expect(screen.queryByText(/wird für alle Teams entfernt/)).toBeNull();
+    expect(va.entferneVorlage).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /^Eigene/ })).toBeTruthy();
+  });
+
+  it('Entfernen: löscht diese Vorlage, liest NEU (nicht nur herausfiltern) und zeigt, was dort steht', async () => {
+    va.eigeneVorlagen.mockResolvedValueOnce([eigene(), fremde()]);
+    // Die Neu-Lesung ist die Wahrheit: Sie liefert auch eine, die gar nicht dastand.
+    va.eigeneVorlagen.mockResolvedValueOnce([fremde(), vorlage(14, 'Neu dazu', 'Team', 'leer')]);
+    va.entferneVorlage.mockResolvedValue(undefined);
+    va.entfernenRechte.mockResolvedValue({ ich: 1, admin: true });
+    oeffnen();
+    await oeffneMenue('Eigene');
+    await nachfrage();
+    fireEvent.click(entfernenKnopf());
+    await screen.findByRole('button', { name: /^Neu dazu/ });
+    expect(va.entferneVorlage).toHaveBeenCalledWith(11);
+    expect(va.eigeneVorlagen).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: /^Eigene/ })).toBeNull();
+    expect(screen.queryByText(/wird für alle Teams entfernt/)).toBeNull();
+  });
+
+  it('die letzte entfernt: wieder die Vorschläge zum Start mit dem Satz', async () => {
+    va.eigeneVorlagen.mockResolvedValueOnce([eigene()]);
+    va.eigeneVorlagen.mockResolvedValueOnce([]);
+    va.entferneVorlage.mockResolvedValue(undefined);
+    oeffnen();
+    await oeffneMenue('Eigene');
+    await nachfrage();
+    fireEvent.click(entfernenKnopf());
+    await screen.findByRole('button', { name: /Einfaches Event/ });
+    expect(auswahl().textContent).toContain('Vorschläge zum Start');
+    expect(auswahl().textContent).toContain('Speichere eine Veranstaltung als Vorlage');
+    expect(auswahl().textContent).not.toContain('Eure Vorlagen');
+  });
+
+  it('war die entfernte gewählt, fällt die Auswahl auf „Leer“ – angelegt wird leer', async () => {
+    va.eigeneVorlagen.mockResolvedValueOnce([eigene(), fremde()]);
+    va.eigeneVorlagen.mockResolvedValueOnce([fremde()]);
+    va.entferneVorlage.mockResolvedValue(undefined);
+    e.legeVeranstaltungAn.mockResolvedValue(97);
+    const fertig = vi.fn();
+    render(<NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Eigene/ }));
+    expect(screen.getByRole('button', { name: /^Eigene/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await oeffneMenue('Eigene');
+    await nachfrage();
+    fireEvent.click(entfernenKnopf());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Eigene/ })).toBeNull());
+    expect(screen.getByRole('button', { name: /Leer beginnen/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Neu' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(fertig).toHaveBeenCalledWith(97));
+    expect(e.legeVeranstaltungAn).toHaveBeenCalledWith(
+      expect.objectContaining({ vorlage: 'leer' }),
+    );
+  });
+
+  it('Fehler beim Löschen: Meldung in der Nachfrage, Vorlage bleibt, nicht neu gelesen', async () => {
+    va.eigeneVorlagen.mockResolvedValue([eigene()]);
+    va.entferneVorlage.mockRejectedValue(new TypeError('Failed to fetch'));
+    oeffnen();
+    await oeffneMenue('Eigene');
+    await nachfrage();
+    fireEvent.click(entfernenKnopf());
+    const meldung = await screen.findByRole('alert');
+    expect(meldung.textContent?.length).toBeGreaterThan(0);
+    // Die Nachfrage bleibt offen (noch einmal versuchen oder abbrechen), die Liste ist unverändert.
+    expect(screen.getByText(/wird für alle Teams entfernt/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Eigene/ })).toBeTruthy();
+    expect(va.eigeneVorlagen).toHaveBeenCalledTimes(1);
+    // Noch einmal versuchen geht.
+    va.entferneVorlage.mockResolvedValue(undefined);
+    va.eigeneVorlagen.mockResolvedValue([]);
+    fireEvent.click(entfernenKnopf());
     await screen.findByRole('button', { name: /Einfaches Event/ });
   });
 });

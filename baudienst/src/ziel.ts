@@ -11,7 +11,7 @@
  *
  * **Schutz gegen Fremdes (`fremdeNamen`):** Liegt im Ziel etwas anderes, wird **nichts** geschrieben. Das ist die Lehre aus W5-0:
  * Der erste Versuch zeigte auf den Webspace, auf dem die Live-WordPress-Seite liegt – ein Dienst, der „aufräumt“, hätte sie
- * gelöscht. Die Regel ist eine reine Funktion über eine Liste von Namen, damit der Webspace (W5-3) dieselbe benutzt.
+ * gelöscht. Die Regel ist eine reine Funktion über eine Liste von Namen, damit sie sich testen lässt (der Webspace hat in W5-3 eine eigene Fassung für seine Namen: `fremdeEintraege` in `webspace.ts`).
  *
  * **Der Tausch:** Alles wird erst in `.neu-<zeit>` geschrieben. Erst wenn es ganz da ist, wird `aktuell` in `.alt-<zeit>` umbenannt,
  * `.neu-<zeit>` zu `aktuell` – scheitert das zweite Umbenennen, kommt `.alt-<zeit>` zurück. Danach wird `.alt-<zeit>` gelöscht.

@@ -3,13 +3,24 @@ import { ApiError } from '@ui/ct/fehler';
 import { KeinSpeicherRecht } from '@ui/ct/verbindung';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import {
+  vorlageEntfernen,
   vorlageSpeichern,
   vorlagenLesen,
+  VORLAGEN_KATEGORIE,
   VORLAGEN_NICHT_EINGERICHTET,
 } from '@shared/anmeldung/vorlagenAblage';
+import { kategorieSuchen } from '@shared/ct/modulDaten';
+import { ctDaten } from '@ui/ct/verbindung';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import * as N from './nachweise';
-import { alsVorlageSpeichern, eigeneVorlagen, vorlagenEinrichtenWennAdmin } from './vorlagenAblage';
+import * as G from './gemerkt';
+import {
+  alsVorlageSpeichern,
+  eigeneVorlagen,
+  entferneVorlage,
+  entfernenRechte,
+  vorlagenEinrichtenWennAdmin,
+} from './vorlagenAblage';
 
 vi.mock('@ui/ct/modulPort', async (original) => ({
   ...(await original<typeof import('@ui/ct/modulPort')>()),
@@ -19,8 +30,18 @@ vi.mock('@shared/anmeldung/vorlagenAblage', async (original) => ({
   ...(await original<typeof import('@shared/anmeldung/vorlagenAblage')>()),
   vorlagenLesen: vi.fn(),
   vorlageSpeichern: vi.fn(),
+  vorlageEntfernen: vi.fn(),
   vorlagenAblageSichern: vi.fn(),
 }));
+vi.mock('@shared/ct/modulDaten', async (original) => ({
+  ...(await original<typeof import('@shared/ct/modulDaten')>()),
+  kategorieSuchen: vi.fn(),
+}));
+vi.mock('@ui/ct/verbindung', async (original) => ({
+  ...(await original<typeof import('@ui/ct/verbindung')>()),
+  ctDaten: vi.fn(),
+}));
+vi.mock('./gemerkt', () => ({ gemerkt: vi.fn(), gemerktVergessen: vi.fn() }));
 vi.mock('./nachweise', async (original) => ({
   ...(await original<typeof import('./nachweise')>()),
   darfBerechtigungenVerwalten: vi.fn(),
@@ -29,12 +50,20 @@ const id = vi.mocked(modulId);
 const lesen = vi.mocked(vorlagenLesen);
 const speichern = vi.mocked(vorlageSpeichern);
 const admin = vi.mocked(N.darfBerechtigungenVerwalten);
+const entfernen = vi.mocked(vorlageEntfernen);
+const kategorie = vi.mocked(kategorieSuchen);
+const whoami = vi.mocked(ctDaten);
+const rechte = vi.mocked(G.gemerkt);
 
 beforeEach(() => {
   id.mockReset();
   lesen.mockReset();
   speichern.mockReset();
   admin.mockReset();
+  entfernen.mockReset();
+  kategorie.mockReset();
+  whoami.mockReset();
+  rechte.mockReset();
 });
 
 /**
@@ -142,5 +171,76 @@ describe('alsVorlageSpeichern', () => {
       status: 403,
       message: VORLAGEN_NICHT_EINGERICHTET,
     });
+  });
+});
+
+describe('entfernenRechte (A5b)', () => {
+  const KAT = 54;
+  beforeEach(() => {
+    id.mockResolvedValue(7);
+    kategorie.mockResolvedValue(KAT);
+    whoami.mockResolvedValue({ id: 5 });
+  });
+
+  it('ich aus /whoami; admin nur mit „Daten löschen“ an der Kategorie der Vorlagen', async () => {
+    rechte.mockResolvedValue({ anmeldungen: { 'delete custom data': [KAT] } });
+    expect(await entfernenRechte()).toEqual({ ich: 5, admin: true });
+    expect(kategorie).toHaveBeenCalledWith(modulPort, 7, VORLAGEN_KATEGORIE.kuerzel);
+    expect(rechte).toHaveBeenCalledWith('/permissions/global');
+    // Das Löschrecht an einer ANDEREN Kategorie zählt nicht.
+    rechte.mockResolvedValue({ anmeldungen: { 'delete custom data': [KAT + 1] } });
+    expect(await entfernenRechte()).toEqual({ ich: 5, admin: false });
+    rechte.mockResolvedValue({ anmeldungen: {} });
+    expect(await entfernenRechte()).toEqual({ ich: 5, admin: false });
+  });
+
+  it('whoami scheitert: ich ist null (zählt nicht als Ersteller), das Recht wird trotzdem geklärt', async () => {
+    whoami.mockRejectedValue(new ApiError(503, 'weg'));
+    rechte.mockResolvedValue({ anmeldungen: { 'delete custom data': [KAT] } });
+    expect(await entfernenRechte()).toEqual({ ich: null, admin: true });
+    whoami.mockResolvedValue({});
+    expect(await entfernenRechte()).toMatchObject({ ich: null });
+  });
+
+  it('keine Kategorie, Rechte oder Modul nicht lesbar: admin false, wirft nie', async () => {
+    kategorie.mockResolvedValue(null);
+    expect(await entfernenRechte()).toEqual({ ich: 5, admin: false });
+    kategorie.mockResolvedValue(KAT);
+    rechte.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await entfernenRechte()).toEqual({ ich: 5, admin: false });
+    id.mockRejectedValue(new ApiError(503, 'weg'));
+    expect(await entfernenRechte()).toEqual({ ich: 5, admin: false });
+  });
+});
+
+describe('entferneVorlage (A5b)', () => {
+  it('ruft den Kern über den Anschluss der Erweiterung; Fehler kommen durch', async () => {
+    id.mockResolvedValue(7);
+    entfernen.mockResolvedValue(undefined);
+    await entferneVorlage(33);
+    expect(entfernen).toHaveBeenCalledWith(modulPort, 7, 33);
+    entfernen.mockRejectedValue(new ApiError(500, 'kaputt'));
+    await expect(entferneVorlage(33)).rejects.toMatchObject({ status: 500 });
+  });
+});
+
+describe('alsVorlageSpeichern schreibt die speichernde Person (A5b)', () => {
+  const v = { name: 'Freizeit', gruppe: 'Team', einstellungen: neueEinstellungen('freizeit') };
+  beforeEach(() => {
+    admin.mockResolvedValue(false);
+    id.mockResolvedValue(7);
+    speichern.mockResolvedValue('neu');
+  });
+
+  it('von = Nummer aus /whoami', async () => {
+    whoami.mockResolvedValue({ id: 5 });
+    await alsVorlageSpeichern(v);
+    expect(speichern.mock.calls[0][2]).toMatchObject({ von: 5 });
+  });
+
+  it('whoami scheitert: gespeichert wird trotzdem, ohne Ersteller (von null)', async () => {
+    whoami.mockRejectedValue(new ApiError(503, 'weg'));
+    await alsVorlageSpeichern(v);
+    expect(speichern.mock.calls[0][2]).toMatchObject({ von: null });
   });
 });

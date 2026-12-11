@@ -102,6 +102,26 @@
   }
 }
 
+// Eine eigene Vorlage mit ⋯ rechts (A5b): Das ⋯ liegt ÜBER dem rechten Rand des Knopfs (nicht darin – kein Knopf im
+// Knopf), damit alle Vorlagen gleich breit bleiben, ob mit ⋯ oder ohne.
+.optionZeile {
+  position: relative;
+
+  > .option {
+    width: 100%;
+    padding-right: 44px;
+  }
+}
+
+.optionMehr {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+}
+
 .option {
   @include m.auswahlKnopf;
   display: flex;

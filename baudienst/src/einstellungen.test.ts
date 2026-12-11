@@ -18,6 +18,7 @@ describe('einstellungenAus', () => {
       gruppe: 344,
       zielOrdner: '/tmp/website-bau',
       noindex: true,
+      sftp: null,
     });
   });
 
@@ -65,6 +66,83 @@ describe('einstellungenAus', () => {
       }
       expect(meldung).not.toBe('');
       expect(meldung).not.toContain(SCHLUESSEL);
+    }
+  });
+});
+
+describe('SFTP-Einstellungen (W5-3)', () => {
+  const PASSWORT = 'sehr-geheimes-passwort-0815';
+  const SFTP = {
+    SFTP_HOST: 'www622.your-server.de',
+    SFTP_USER: 'whebde_3',
+    SFTP_PASSWORT: PASSWORT,
+    SFTP_KNOWN_HOSTS: '/Users/test/.ssh/known_hosts',
+    WEBSITE_ADRESSE: 'https://neu.ecg-donrath.de/',
+  };
+
+  it('ohne SFTP_HOST: nur lokal bauen – die übrigen SFTP-Werte werden nicht gelesen (auch nicht, wenn sie halb da sind)', () => {
+    expect(einstellungenAus(GUT).sftp).toBeNull();
+    expect(einstellungenAus({ ...GUT, SFTP_HOST: '  ', SFTP_USER: 'x' }).sftp).toBeNull();
+  });
+
+  it('mit SFTP_HOST: alle Werte, Port Vorgabe 22, Schrägstrich der Adresse fällt weg', () => {
+    expect(einstellungenAus({ ...GUT, ...SFTP }).sftp).toEqual({
+      host: 'www622.your-server.de',
+      port: 22,
+      user: 'whebde_3',
+      passwort: PASSWORT,
+      knownHosts: '/Users/test/.ssh/known_hosts',
+      websiteAdresse: 'https://neu.ecg-donrath.de',
+    });
+    expect(einstellungenAus({ ...GUT, ...SFTP, SFTP_PORT: '2222' }).sftp?.port).toBe(2222);
+  });
+
+  it.each(['SFTP_USER', 'SFTP_PASSWORT', 'SFTP_KNOWN_HOSTS', 'WEBSITE_ADRESSE'] as const)(
+    'ist SFTP_HOST gesetzt, aber %s fehlt: Fehler mit dem Namen, ohne Werte',
+    (name) => {
+      let meldung = '';
+      try {
+        einstellungenAus({ ...GUT, ...SFTP, [name]: undefined });
+      } catch (e) {
+        meldung = (e as Error).message;
+      }
+      expect(meldung).toMatch(new RegExp(`${name} – `));
+      expect(meldung).not.toContain(PASSWORT);
+    },
+  );
+
+  it.each([
+    ['SFTP_HOST', '-oProxyCommand=x'],
+    ['SFTP_HOST', 'host mit leerzeichen'],
+    ['SFTP_USER', '-evil'],
+    ['SFTP_USER', 'a b'],
+    ['SFTP_PORT', '0'],
+    ['SFTP_PORT', '70000'],
+    ['SFTP_PORT', 'abc'],
+    ['SFTP_KNOWN_HOSTS', 'relativ/known_hosts'],
+    ['SFTP_KNOWN_HOSTS', '/pfad/mit"anfuehrung'],
+    ['WEBSITE_ADRESSE', 'http://neu.ecg-donrath.de'],
+    ['WEBSITE_ADRESSE', 'https://neu.ecg-donrath.de/pfad'],
+    ['WEBSITE_ADRESSE', 'kein-link'],
+  ])('ungültig: %s=%s', (name, wert) => {
+    expect(() => einstellungenAus({ ...GUT, ...SFTP, [name]: wert })).toThrow(new RegExp(name));
+  });
+
+  it('das Passwort steht in keiner Fehlermeldung – auch nicht, wenn es in der falschen Zeile steht', () => {
+    for (const kaputt of [
+      { SFTP_PORT: PASSWORT },
+      { SFTP_KNOWN_HOSTS: PASSWORT },
+      { WEBSITE_ADRESSE: PASSWORT },
+      { ZIEL_ORDNER: PASSWORT },
+    ]) {
+      let meldung = '';
+      try {
+        einstellungenAus({ ...GUT, ...SFTP, ...kaputt });
+      } catch (e) {
+        meldung = (e as Error).message;
+      }
+      expect(meldung).not.toBe('');
+      expect(meldung).not.toContain(PASSWORT);
     }
   });
 });

@@ -229,6 +229,34 @@ describe('renderBaustein', () => {
     expect(doc.match(/loading="lazy"/g)).toHaveLength(1);
   });
 
+  it('„Keine Beschreibung“ (W4-2a): alt="" bei Bild, Bild + Text und jedem Galerie-Bild – auch wenn im Feld noch Text steht', () => {
+    const k = kontext();
+    const bild = renderBaustein(baustein('bild', { alt: 'Haus', ohneBeschreibung: true }), k);
+    expect(bild).toContain('alt=""');
+    expect(bild).not.toContain('alt="Haus"');
+    const bt = renderBaustein(baustein('bildText', { alt: 'Haus', ohneBeschreibung: true }), k);
+    expect(bt).toContain('alt=""');
+    expect(bt).not.toContain('alt="Haus"');
+    const g = renderBaustein(
+      baustein('galerie', {
+        bilder: [
+          { bild: { id: 'a' }, alt: 'Eins', ohneBeschreibung: true },
+          { bild: { id: 'b' }, alt: 'Zwei' },
+        ],
+      }),
+      k,
+    );
+    expect(g).not.toContain('alt="Eins"');
+    expect(g).toContain('alt="Zwei"'); // nur das markierte Bild wird leer
+    expect(g.match(/alt=""/g)).toHaveLength(1);
+  });
+
+  it('ohne Kennzeichen bleibt alles wie vorher: der Text kommt, und ein leeres Feld bleibt leer (das Attribut fehlt nie)', () => {
+    const k = kontext();
+    expect(renderBaustein(baustein('bild', { alt: 'Haus' }), k)).toContain('alt="Haus"');
+    expect(renderBaustein(baustein('bild', { alt: '' }), k)).toContain('alt=""');
+  });
+
   it('kleine Bilder bekommen keine Breiten, die sie nicht hergeben', () => {
     const k = kontext();
     const html = renderBaustein(baustein('bild', { bild: { id: 'k', breite: 600 } }), k);

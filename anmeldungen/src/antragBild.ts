@@ -6,6 +6,13 @@
  */
 import { ApiError } from '@ui/ct/fehler';
 import { bildAdresseOk } from '@shared/anmeldung/nachweisAntrag';
+import {
+  BildNichtLesbar,
+  FlaecheFehlt,
+  bildAufFlaeche,
+  bildGroesse,
+  bildLesen,
+} from '@ui/dateien/bildVerkleinern';
 
 /** Längste Seite nach dem Verkleinern – auf A4 reichen 800 px für Logo und Unterschrift gut. */
 export const ANTRAG_BILD_KANTE = 800;
@@ -20,8 +27,7 @@ export function antragBildGroesse(
   hoehe: number,
   kante: number = ANTRAG_BILD_KANTE,
 ): { breite: number; hoehe: number } {
-  const f = Math.min(1, kante / Math.max(breite, hoehe));
-  return { breite: Math.max(1, Math.round(breite * f)), hoehe: Math.max(1, Math.round(hoehe * f)) };
+  return bildGroesse(breite, hoehe, kante);
 }
 
 /** Das Ausgabeformat: JPG bleibt JPG, alles andere wird PNG. */
@@ -44,27 +50,22 @@ export async function antragBildLaden(datei: File): Promise<string> {
   antragBildPruefen(datei);
   let quelle: ImageBitmap;
   try {
-    quelle = await createImageBitmap(datei);
-  } catch {
-    throw new ApiError(422, 'Dieses Bild lässt sich nicht lesen. Bitte ein PNG oder JPG wählen.');
+    quelle = await bildLesen(datei);
+  } catch (e) {
+    if (e instanceof BildNichtLesbar)
+      throw new ApiError(422, 'Dieses Bild lässt sich nicht lesen. Bitte ein PNG oder JPG wählen.');
+    throw e;
   }
   const { breite, hoehe } = antragBildGroesse(quelle.width, quelle.height);
-  const flaeche = document.createElement('canvas');
-  flaeche.width = breite;
-  flaeche.height = hoehe;
-  const stift = flaeche.getContext('2d');
-  if (!stift) {
-    quelle.close();
-    throw new ApiError(500, 'Der Browser kann das Bild nicht verkleinern.');
-  }
   const typ = antragBildTyp(datei.type);
-  // JPG kennt keine Transparenz: weißer Grund statt schwarz.
-  if (typ === 'image/jpeg') {
-    stift.fillStyle = '#fff';
-    stift.fillRect(0, 0, breite, hoehe);
+  // JPG kennt keine Transparenz: weißer Grund statt schwarz (macht `bildAufFlaeche`).
+  let flaeche: HTMLCanvasElement;
+  try {
+    flaeche = bildAufFlaeche(quelle, breite, hoehe, typ === 'image/jpeg');
+  } catch (e) {
+    if (e instanceof FlaecheFehlt) throw new ApiError(500, e.message);
+    throw e;
   }
-  stift.drawImage(quelle, 0, 0, breite, hoehe);
-  quelle.close();
   const adresse = flaeche.toDataURL(typ, 0.85);
   if (!bildAdresseOk(adresse))
     throw new ApiError(

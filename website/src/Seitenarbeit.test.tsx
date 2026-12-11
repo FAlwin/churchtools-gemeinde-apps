@@ -7,6 +7,7 @@ import type { Menue, Seite } from '@shared/website/modell';
 import type { WebsiteStand } from '@shared/website/speicher';
 import { VORLAGEN } from '@shared/website/vorlagen';
 import { abschnitt, baustein, menue, seite, spalte } from '@shared/website/website.testdaten';
+import * as A from './bildablage';
 import * as D from './daten';
 import { LEBENSZEICHEN_MS } from './regeln';
 import { Seitenarbeit } from './Seitenarbeit';
@@ -19,6 +20,12 @@ vi.mock('./daten', () => ({
   uebernimmBearbeitung: vi.fn(),
 }));
 const d = vi.mocked(D);
+// Die Bildablage liest ChurchTools – hier nicht gefragt (W4-2a): die Bildfelder zeigen dann nur „Bild wählen“.
+vi.mock('./bildablage', () => ({
+  bilderLageLesen: vi.fn(() => Promise.resolve({ ablage: null, bilder: [] })),
+  bilderNeuLesen: vi.fn(),
+  bildHochladen: vi.fn(),
+}));
 
 const ORT = { modul: 7, kategorie: 20 };
 const ICH = { person: 1, name: 'Helene Wiebe', fenster: 'f1' };
@@ -348,17 +355,40 @@ describe('Abschnitt gestalten', () => {
     expect(within(f).getByText(/schon ein anderer Abschnitt/)).toBeTruthy();
   });
 
-  it('Foto-Hintergrund: der Platzhalter ist klar beschriftet, „Abdunkeln“ wirkt', async () => {
+  it('Foto-Hintergrund: ohne Bild steht „Bild wählen“, „Abdunkeln“ wirkt', async () => {
     render(<Seitenarbeit {...props()} />);
     const f = await oeffnen();
     fireEvent.click(within(f).getByRole('button', { name: 'Foto' }));
-    expect(within(f).getByText(/Platzhalter-Bild/)).toBeTruthy();
+    expect(within(f).getByRole('button', { name: 'Bild wählen' })).toBeTruthy();
     fireEvent.change(within(f).getByLabelText(/Abdunkeln/), { target: { value: '70' } });
     fireEvent.click(within(f).getByRole('button', { name: 'Fertig' }));
     await waitFor(() => expect(d.speichereSeite).toHaveBeenCalledTimes(1));
     expect(speicherte()[0].abschnitte[1].gestaltung.hintergrund).toMatchObject({
       art: 'bild',
       abdunkeln: 70,
+    });
+  });
+
+  it('Foto-Hintergrund mit Bild aus der Ablage (W4-2a): „Bild wählen“ → Bild → Übernehmen setzt es im Hintergrund, Name und Maße stehen im Bildfeld', async () => {
+    const hash = '00000007'.repeat(4);
+    const bild = { id: `7/${hash}`, breite: 2400, hoehe: 1600 };
+    vi.mocked(A.bilderLageLesen).mockResolvedValue({
+      ablage: { art: 'website-bilder', fassung: 1, kategorie: 951, seite: 's' },
+      bilder: [{ bild, dateiId: 7, name: 'sommer.jpg', groesse: 10, erstellt: null }],
+    });
+    render(<Seitenarbeit {...props()} />);
+    const f = await oeffnen();
+    fireEvent.click(within(f).getByRole('button', { name: 'Foto' }));
+    fireEvent.click(within(f).getByRole('button', { name: 'Bild wählen' }));
+    const wahl = await screen.findByRole('dialog', { name: 'Bild wählen' });
+    fireEvent.click(await within(wahl).findByRole('button', { name: 'sommer.jpg' }));
+    fireEvent.click(within(wahl).getByRole('button', { name: 'Übernehmen' }));
+    expect(await within(f).findByText('sommer.jpg')).toBeTruthy();
+    fireEvent.click(within(f).getByRole('button', { name: 'Fertig' }));
+    await waitFor(() => expect(d.speichereSeite).toHaveBeenCalledTimes(1));
+    expect(speicherte()[0].abschnitte[1].gestaltung.hintergrund).toMatchObject({
+      art: 'bild',
+      bild,
     });
   });
 });

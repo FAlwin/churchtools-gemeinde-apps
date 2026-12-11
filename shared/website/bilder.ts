@@ -32,6 +32,141 @@ export function ctBildAdresse(basis: string, bild: BildRef, breite: number): str
   return `${basis.replace(/\/+$/, '')}/images/${bild.id}?w=${Math.round(breite)}&h=auto&fit=max&fm=webp&q=80`;
 }
 
+// ── Die Dateien der Bildablage (W4-2a) ─────────────────────────────────────────────────────────────────────────────────
+
+/** Ein Bild der Ablage, wie das Fenster „Bild wählen“ es zeigt. `bild` ist das, was im Baustein gespeichert wird. */
+export interface AblageBild {
+  bild: BildRef;
+  /** Die Dateinummer in ChurchTools – daran erkennt man den Eintrag nach dem Hochladen wieder. */
+  dateiId: number;
+  name: string;
+  /** Bytes; `null`, wenn ChurchTools sie nicht nennt. */
+  groesse: number | null;
+  /** Wann hochgeladen (ISO) – `null`, wenn ChurchTools es nicht nennt. */
+  erstellt: string | null;
+}
+
+/** `<dateiId>/<hash>` aus der `imageUrl` einer Datei (`<basis>/images/<dateiId>/<hash>`, ggf. mit `?…`) – sonst `null`. */
+export function bildIdAusAdresse(adresse: unknown): string | null {
+  if (typeof adresse !== 'string') return null;
+  const m = /\/images\/(\d+\/[0-9a-f]{16,128})(?:[?#].*)?$/.exec(adresse);
+  return m ? m[1] : null;
+}
+
+const masse = (n: unknown): number | undefined =>
+  typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20000 ? n : undefined;
+
+/**
+ * **Die Bilder aus der Dateiliste einer Wiki-Seite** (`GET /files/wiki_<kategorie>/<seite>`, gemessen 11.12.2026): nur Einträge
+ * mit gültiger Bild-Kennung in der `imageUrl` – alles andere (Schriftdateien, PDFs …) ist kein Bild und bleibt weg –, **neueste
+ * zuerst** (`createdDate`, bei Gleichstand oder ohne Angabe die Dateinummer absteigend). Maße aus `imageMetadata`, wenn sie passen.
+ */
+export function ablageBilderAus(roh: unknown): AblageBild[] {
+  if (!Array.isArray(roh)) return [];
+  const bilder: AblageBild[] = [];
+  for (const e of roh as Record<string, unknown>[]) {
+    if (e === null || typeof e !== 'object') continue;
+    const id = bildIdAusAdresse(e.imageUrl);
+    const dateiId = ctId(e.id);
+    if (id === null || dateiId === null) continue;
+    const meta = (e.imageMetadata ?? {}) as Record<string, unknown>;
+    const angelegt = (e.meta as Record<string, unknown> | undefined)?.createdDate;
+    bilder.push({
+      bild: ohneLeere({ id, breite: masse(meta.width), hoehe: masse(meta.height) }),
+      dateiId,
+      name: typeof e.name === 'string' && e.name !== '' ? e.name : `Bild ${dateiId}`,
+      groesse: typeof e.size === 'number' && e.size >= 0 ? e.size : null,
+      erstellt:
+        typeof angelegt === 'string' && !Number.isNaN(Date.parse(angelegt)) ? angelegt : null,
+    });
+  }
+  const zeit = (b: AblageBild): number => (b.erstellt === null ? 0 : Date.parse(b.erstellt));
+  return bilder.sort((a, b) => zeit(b) - zeit(a) || b.dateiId - a.dateiId);
+}
+
+/** Ein `BildRef` ohne die Felder, die `undefined` sind (das Modell kennt sie nur, wenn sie da sind). */
+function ohneLeere(b: BildRef): BildRef {
+  const r: BildRef = { id: b.id };
+  if (b.breite !== undefined) r.breite = b.breite;
+  if (b.hoehe !== undefined) r.hoehe = b.hoehe;
+  return r;
+}
+
+/** Der Pfad der Dateien der Bildablage: `/files/wiki_<kategorie>/<seite>`. */
+export const ablagePfad = (a: { kategorie: number; seite: string }): string =>
+  `/files/wiki_${a.kategorie}/${encodeURIComponent(a.seite)}`;
+
+/** Der Anschluss an die Dateien der Ablage – in der Erweiterung `ctDaten` und `ctHochladen`, in Tests ein Nachbau. */
+export interface AblagePort {
+  /** `GET /api<pfad>`, `data` ausgepackt. */
+  lesen(pfad: string): Promise<unknown>;
+  /** Die Datei hochladen (Feld `files[]`); die Antwort von ChurchTools, ausgepackt oder nicht. */
+  hochladen(pfad: string, datei: File, fortschritt?: (anteil: number) => void): Promise<unknown>;
+  fehler(status: number, meldung: string): Error;
+}
+
+/** Die Bilder der Ablage, frisch gelesen. Ein Lesefehler wird geworfen – nie „leer“. */
+export async function ablageBilderLesen(
+  p: AblagePort,
+  a: { kategorie: number; seite: string },
+): Promise<AblageBild[]> {
+  return ablageBilderAus(await p.lesen(ablagePfad(a)));
+}
+
+/** Die Dateinummer aus der Antwort auf das Hochladen (`{ data: [ {id …} ] }` oder schon ausgepackt). */
+function dateiIdAusAntwort(antwort: unknown): number | null {
+  const rumpf = (antwort ?? {}) as { data?: unknown };
+  const liste = Array.isArray(antwort) ? antwort : rumpf.data;
+  const erste = Array.isArray(liste) ? (liste[0] as { id?: unknown } | undefined) : undefined;
+  return ctId(erste?.id);
+}
+
+/**
+ * **Ein Bild hochladen – und erst glauben, wenn es in der Liste steht** (Lehre vom 11.08.2026: ein 200 ist kein Beleg).
+ * 1. Vorher die Liste lesen (scheitert das, wird **nichts** hochgeladen) und die Bild-Kennungen merken.
+ * 2. Hochladen. Ein Fehler (Zeitgrenze, 5xx, Netz) wird gemerkt, **nicht sofort geworfen**: Vielleicht ist die Datei trotzdem
+ *    angekommen.
+ * 3. Die Liste neu lesen. Neu ist die Datei, deren Nummer die Antwort nannte, sonst das neueste Bild, das vorher nicht da war.
+ *    Gefunden → Erfolg, auch nach einem Fehler beim Hochladen. Nicht gefunden → der gemerkte Fehler, sonst eine Meldung.
+ *
+ * Liefert das Bild und die frische Liste (damit das Fenster nicht noch einmal lesen muss).
+ */
+export async function ablageBildHochladen(
+  p: AblagePort,
+  a: { kategorie: number; seite: string },
+  datei: File,
+  fortschritt?: (anteil: number) => void,
+): Promise<{ neu: AblageBild; liste: AblageBild[] }> {
+  const vorher = new Set((await ablageBilderLesen(p, a)).map((b) => b.bild.id));
+  let antwort: unknown = null;
+  let fehler: Error | null = null;
+  try {
+    antwort = await p.hochladen(ablagePfad(a), datei, fortschritt);
+  } catch (e) {
+    fehler = e instanceof Error ? e : new Error(String(e));
+  }
+  let liste: AblageBild[];
+  try {
+    liste = await ablageBilderLesen(p, a);
+  } catch {
+    if (fehler !== null) throw fehler;
+    throw p.fehler(
+      502,
+      `„${datei.name}“ ist vermutlich hochgeladen, die Liste der Bilder lässt sich aber gerade nicht lesen. Bitte öffne das Fenster gleich noch einmal.`,
+    );
+  }
+  const genannt = dateiIdAusAntwort(antwort);
+  const neu =
+    (genannt !== null ? liste.find((b) => b.dateiId === genannt) : undefined) ??
+    liste.find((b) => !vorher.has(b.bild.id));
+  if (neu) return { neu, liste };
+  if (fehler !== null) throw fehler;
+  throw p.fehler(
+    502,
+    `ChurchTools meldet „${datei.name}“ als hochgeladen, in der Bildablage ist es aber nicht zu finden. Bitte noch einmal versuchen.`,
+  );
+}
+
 // ── Die Bildablage sicherstellen ───────────────────────────────────────────────────────────────────────────────────────
 
 /** Der Anschluss ans Wiki: der Speicher-Anschluss plus ein `POST`, der die Antwort (`data`) zurückgibt. */

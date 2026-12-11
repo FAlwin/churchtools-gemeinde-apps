@@ -18,7 +18,7 @@
  * Leer-Hinweise.
  */
 import css from '@shared/website/website.css?raw';
-import type { Einstellungen, Menue, Seite } from '@shared/website/modell';
+import type { BildRef, Einstellungen, Menue, Seite } from '@shared/website/modell';
 import { renderSeite, type RenderKontext } from '@shared/website/render';
 import { ctBildAdresse } from '@shared/website/bilder';
 import { ctBasis } from '@ui/ct/basis';
@@ -37,6 +37,19 @@ const PLATZHALTER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#cbd5e1"/>' +
   '<circle cx="1180" cy="240" r="90" fill="#e2e8f0"/><path d="M0 780l420-320 280 210 360-400 540 500v130H0z" fill="#94a3b8"/></svg>';
 export const PLATZHALTER_ADRESSE = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PLATZHALTER_SVG)}`;
+
+/** Nur für die Demo (`?demo`, `demo.ts`): ersetzt die Adresse eines Bildes – dort gibt es keine ChurchTools-Instanz, die Bilder liefert. */
+let bildAdresseErsatz: ((bild: BildRef, breite: number) => string | null) | null = null;
+export const bildAdresseErsetzen = (f: typeof bildAdresseErsatz): void => {
+  bildAdresseErsatz = f;
+};
+
+/**
+ * **Die Adresse eines Bildes im Editor und in der Vorschau** – die EINE Stelle: `ctBildAdresse` (ChurchTools-Kennung), sonst das
+ * Platzhalter-Bild. Die Kacheln im Fenster „Bild wählen“, das Bildfeld im Baustein und die Vorschau nehmen alle diese Funktion.
+ */
+export const bildAdresseFuer = (basis: string, bild: BildRef, breite: number): string =>
+  bildAdresseErsatz?.(bild, breite) ?? ctBildAdresse(basis, bild, breite) ?? PLATZHALTER_ADRESSE;
 
 /** Der Zustand der Website, soweit die Vorschau ihn braucht. */
 export interface VorschauStand {
@@ -60,7 +73,7 @@ export function vorschauKontext(
     seiten: stand.seiten,
     // Links in der Vorschau führen nirgendwohin: Im Sandkasten gäbe es für `/pfad/` keine Seite.
     adresseVon: (s) => `#/${s.pfad}`,
-    bildAdresse: (bild, breite) => ctBildAdresse(basis, bild, breite) ?? PLATZHALTER_ADRESSE,
+    bildAdresse: (bild, breite) => bildAdresseFuer(basis, bild, breite),
     stylesheet: '',
     stylesheetText: STYLESHEET_TEXT,
     // Das Seiten-Skript (Handy-Menü, Einwilligung) liefert der Bau-Dienst – in der Vorschau läuft keins (`skriptAdresse` fehlt).

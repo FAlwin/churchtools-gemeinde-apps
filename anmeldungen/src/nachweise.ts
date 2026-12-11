@@ -87,16 +87,21 @@ export function uebersetzt(e: unknown): unknown {
   return new ApiError(e.art === 'anders' ? 422 : 502, e.message);
 }
 
+/**
+ * **Darf die Person „Berechtigungen verwalten“?** (`churchcore: administer persons`) – die EINE Stelle für Nachweise
+ * und die Vorlagen der Veranstaltungen (A5): Nur damit lassen sich Kategorie und Rechte im Speicher einrichten.
+ */
+export async function darfBerechtigungenVerwalten(): Promise<boolean> {
+  const global = await gemerkt<Record<string, Record<string, unknown>>>('/permissions/global');
+  return rechteAus(global, STANDARD_ADMIN_RECHT, (status, meldung) => new ApiError(status, meldung))
+    .isAdmin;
+}
+
 /** Wie steht es um die Grundlage? Liest nur. */
 export async function nachweisGrundlageLesen(): Promise<NachweisGrundlage> {
   try {
     const p = port();
-    const global = await gemerkt<Record<string, Record<string, unknown>>>('/permissions/global');
-    const darfEinrichten = rechteAus(
-      global,
-      STANDARD_ADMIN_RECHT,
-      (status, meldung) => new ApiError(status, meldung),
-    ).isAdmin;
+    const darfEinrichten = await darfBerechtigungenVerwalten();
     const { id: typId } = await gruppenartSuchen(p, istNachweisArt);
     if (typId === null || !darfEinrichten) return { typId, rechtFehlt: null, darfEinrichten };
     let rechtFehlt: boolean | null = null;

@@ -1,0 +1,334 @@
+/**
+ * **Eigene Vorlagen für neue Veranstaltungen** (A5, Entscheidung Alwin: ein FESTER ABZUG im Speicher der Erweiterung,
+ * für alle Gruppen sichtbar). Eine Veranstaltung wird mit „Als Vorlage speichern“ (⋯-Menü) zur Vorlage; „Neue
+ * Veranstaltung“ bietet sie unter „Eure Vorlagen“ an. Danach sind Vorlage und Veranstaltung unabhängig – ändert sich
+ * die eine, bleibt die andere, wie sie ist.
+ *
+ * - **Abzug = Startwerte** (`alsVorlage`): EINE Funktion entscheidet je Feld von `OeffentlicheEinstellungen`, was bleibt
+ *   und was zurückgesetzt wird (Termin, Feldnummern aus ChurchTools, Kontakt, Zähler der Belegung …). Ein Test verlangt,
+ *   dass über jedes neue Feld hier ausdrücklich entschieden wird.
+ * - **Ablage** (gemessen M8, `nachweisStandAblage.ts`): Kategorie `VORLAGEN_KATEGORIE`, je Vorlage EIN Wert mit JSON
+ *   `{art, fassung, name, beschreibung, gruppe, gespeichert, einstellungen}` (`einstellungen` = der gepackte Code wie in
+ *   der Gruppen-Beschreibung). Passt es nicht in einen Wert (`MAX_ZEICHEN`), wirft `VorlageZuGross` – nie still gekürzt.
+ * - **Lesen:** Kaputtes oder Fremdes in der Kategorie wird übersprungen. „Nicht lesbar“ (kein Recht, Kategorie unsichtbar)
+ *   ist ein eigener Ausgang – und heißt nur „keine eigenen Vorlagen“. Netz, Drosselung und 5xx WERFEN (vorübergehend ist
+ *   nicht „keine Vorlagen“).
+ * - **Speichern:** nur eine vorhandene Kategorie (die richtet ein Admin ein, `vorlagenAblageSichern`); gleicher Name
+ *   ersetzt; danach nachgelesen – ein 201 ist kein Beleg.
+ * - **Einrichten (Admin, „Berechtigungen verwalten“):** Kategorie anlegen, den Trägern von „Anmeldungen sehen“ die vier
+ *   Rechte ergänzen (Kategorie sehen, Daten sehen, anlegen, ändern). Nur ergänzen, nie entziehen, nachgelesen.
+ *   Löschen kennt A5 nicht.
+ */
+import {
+  rechteErgaenzenAn,
+  rechtTraegerLesen,
+  type CtPort,
+  type SollRecht,
+} from '../ct/gruppenart';
+import {
+  MAX_ZEICHEN,
+  inhaltAus,
+  kategorieSicherstellen,
+  kategorieSuchen,
+  modulSuchen,
+  wertAendern,
+  wertAnlegen,
+  werteLesen,
+  type KategorieAngabe,
+  type ModulPort,
+  type Wert,
+} from '../ct/modulDaten';
+import { datenRechteLesen, zielName } from './nachweisStandAblage';
+import { STANDARD_BEZAHLUNG } from './bezahlung';
+import {
+  einstellungenEntpacken,
+  einstellungenPacken,
+  type OeffentlicheEinstellungen,
+} from './formular';
+import type { PreisRegeln } from './preis';
+import { kastenVon } from './teilnehmende';
+
+/** Die Kategorie im Speicher der Erweiterung. */
+export const VORLAGEN_KATEGORIE: KategorieAngabe = {
+  kuerzel: 'anmeldungen-vorlagen',
+  name: 'Vorlagen für Veranstaltungen',
+  beschreibung: 'Von der Erweiterung „Anmeldungen“ angelegt – bitte nicht löschen.',
+};
+
+const ART = 'anmeldungen-vorlage';
+const FASSUNG = 1;
+const ISO_TAG = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Die Meldung, wenn Speichern nicht geht, weil die Ablage fehlt oder das Recht daran. */
+export const VORLAGEN_NICHT_EINGERICHTET =
+  'Vorlagen speichern ist in ChurchTools noch nicht eingerichtet. Ein Admin öffnet dazu einmal „Neue Veranstaltung“.';
+
+// ── Der Abzug ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Was `alsVorlage` mit einem Feld der Einstellungen macht – nur zum Nachlesen und für den Vollständigkeitstest. */
+type Abzug =
+  /** Bleibt, wie es ist. */
+  | 'bleibt'
+  /** Wird auf den Startwert zurückgesetzt (leer, `null`, `{}`). */
+  | 'zurueck'
+  /** Fällt weg (gehört zur Veranstaltung, nicht zur Vorlage). */
+  | 'weg'
+  /** Bleibt, aber ohne den gezählten Stand (Belegung). */
+  | 'ohneZaehler';
+
+/**
+ * **Über jedes Feld der Einstellungen ist hier entschieden.** `Record<keyof …>`: Kommt ein Feld dazu, übersetzt `tsc`
+ * nicht mehr, bis es hier steht; der Test `vorlagenAblage.test.ts` prüft dasselbe gegen das Schema (vitest typprüft nicht).
+ */
+export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
+  termin: 'zurueck',
+  preis: 'ohneZaehler',
+  formular: 'bleibt',
+  gestaltung: 'bleibt',
+  // Nummern der Gruppenfelder DIESER Veranstaltung in ChurchTools – die neue legt ihre eigenen an.
+  ctFelder: 'zurueck',
+  wer: 'bleibt',
+  plaetze: 'bleibt',
+  loeschfristMonate: 'bleibt',
+  erinnerungTage: 'bleibt',
+  // Nur Kennungen von Fragen und ein Text – keine Personen (`TeamMailEinstellung`).
+  teamMail: 'bleibt',
+  ersterSchritt: 'bleibt',
+  terminVerschoben: 'weg',
+  // Konto, Frist, Zahlarten bleiben; der Verwendungszweck trägt den Namen der Veranstaltung und wird zurückgesetzt.
+  bezahlung: 'zurueck',
+  // Die E-Mail-Adresse einer Person.
+  kontakt: 'zurueck',
+  preiseGeaendert: 'zurueck',
+  druck: 'bleibt',
+  tabelle: 'bleibt',
+  ansichten: 'bleibt',
+  nachweise: 'bleibt',
+  // Nur zur Laufzeit, nie gespeichert.
+  nachweisLage: 'weg',
+  kopieVon: 'weg',
+};
+
+/** Der Preis mit dem Stand der Belegung auf 0 (`belegt` je Auswahl-Option zählt die Anmeldungen dieser Veranstaltung). */
+function ohneBelegung(preis: PreisRegeln): PreisRegeln {
+  return {
+    ...preis,
+    grundpreis: {
+      ...preis.grundpreis,
+      optionen: preis.grundpreis.optionen.map((o) => ({ ...o, belegt: 0 })),
+    },
+  };
+}
+
+/**
+ * **Der Abzug einer Veranstaltung: ihre Startwerte als Vorlage** – die EINE Entscheidung, was mitkommt (`ABZUG`). Der
+ * Verwendungszweck der Bezahlung wird beim Anlegen aus dem neuen Namen gesetzt.
+ */
+export function alsVorlage(e: OeffentlicheEinstellungen): OeffentlicheEinstellungen {
+  const { terminVerschoben: _verschoben, nachweisLage: _lage, kopieVon: _kopie, ...rest } = e;
+  return {
+    ...rest,
+    termin: null,
+    preis: ohneBelegung(e.preis),
+    ctFelder: {},
+    bezahlung: { ...e.bezahlung, zweck: STANDARD_BEZAHLUNG.zweck },
+    kontakt: '',
+    preiseGeaendert: null,
+  };
+}
+
+/**
+ * **Die kurze Beschreibung** unter dem Namen: „Von <Gruppe> gespeichert · mehrere Personen, Preise nach Alter“. Die
+ * Teilnehmenden kommen aus dem Baustein (`kastenVon`), „Preise nach Alter“ nur mit Altersstaffel.
+ */
+export function vorlagenBeschreibung(e: OeffentlicheEinstellungen, gruppe: string): string {
+  const kasten = kastenVon(e.wer);
+  const teilnehmende =
+    kasten === 'weitere' ? 'mehrere Personen' : kasten === 'kinder' ? 'Kinder' : 'eine Person';
+  const teile = [teilnehmende, ...(e.preis.alter.length > 0 ? ['Preise nach Alter'] : [])];
+  const von = gruppe.trim() ? `Von ${gruppe.trim()} gespeichert` : 'Gespeichert';
+  return `${von} · ${teile.join(', ')}`;
+}
+
+// ── Format ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Eine gespeicherte Vorlage, gelesen. */
+export interface GespeicherteVorlage {
+  /** Nummer des Werts im Speicher. */
+  wertId: number;
+  name: string;
+  beschreibung: string;
+  /** Der Name der Gruppe, von der sie stammt (nur zur Anzeige). */
+  gruppe: string;
+  /** `YYYY-MM-DD`. */
+  gespeichert: string;
+  /** Die Startwerte (schon durch `alsVorlage`). */
+  einstellungen: OeffentlicheEinstellungen;
+}
+
+/** Was zum Speichern gehört. */
+export interface NeueVorlage {
+  name: string;
+  /** Der Name der Gruppe, zu der die Veranstaltung gehört. */
+  gruppe: string;
+  /** Heute (`YYYY-MM-DD`). */
+  heute: string;
+  /** Die Einstellungen der Veranstaltung – `alsVorlage` wird hier angewandt. */
+  einstellungen: OeffentlicheEinstellungen;
+}
+
+interface Ablage {
+  art: typeof ART;
+  fassung: typeof FASSUNG;
+  name: string;
+  beschreibung: string;
+  gruppe: string;
+  gespeichert: string;
+  einstellungen: string;
+}
+
+/** Die Vorlage passt nicht in einen Wert (`MAX_ZEICHEN`). */
+export class VorlageZuGross extends Error {
+  constructor(readonly zeichen: number) {
+    super(
+      `Diese Veranstaltung ist als Vorlage zu groß (${zeichen} Zeichen, ChurchTools nimmt höchstens ${MAX_ZEICHEN}). Nimm ein paar Fragen oder Texte heraus.`,
+    );
+    this.name = 'VorlageZuGross';
+  }
+}
+
+/** **Der Wert für eine Vorlage** (JSON-Text). Wirft `VorlageZuGross`. */
+export function vorlageWert(v: NeueVorlage): string {
+  const abzug = alsVorlage(v.einstellungen);
+  const text = JSON.stringify({
+    art: ART,
+    fassung: FASSUNG,
+    name: v.name,
+    beschreibung: vorlagenBeschreibung(abzug, v.gruppe),
+    gruppe: v.gruppe,
+    gespeichert: v.heute,
+    einstellungen: einstellungenPacken(abzug),
+  } satisfies Ablage);
+  if (text.length > MAX_ZEICHEN) throw new VorlageZuGross(text.length);
+  return text;
+}
+
+/** Ein Wert als Vorlage – `null`, wenn er nicht von uns ist oder etwas darin nicht passt (dann zählt er nicht). */
+export function vorlageAusWert(w: Wert): GespeicherteVorlage | null {
+  const a = inhaltAus<Partial<Record<keyof Ablage, unknown>>>(w, ART, FASSUNG);
+  if (!a) return null;
+  const { name, beschreibung, gruppe, gespeichert, einstellungen } = a;
+  if (
+    typeof name !== 'string' ||
+    !name.trim() ||
+    typeof beschreibung !== 'string' ||
+    typeof gruppe !== 'string' ||
+    typeof gespeichert !== 'string' ||
+    !ISO_TAG.test(gespeichert) ||
+    typeof einstellungen !== 'string'
+  )
+    return null;
+  const e = einstellungenEntpacken(einstellungen);
+  if (!e) return null;
+  return { wertId: w.id, name, beschreibung, gruppe, gespeichert, einstellungen: e };
+}
+
+/** Alle lesbaren Vorlagen: neueste zuerst, bei gleichem Tag nach Name. */
+export function vorlagenAus(werte: readonly Wert[]): GespeicherteVorlage[] {
+  return werte
+    .map(vorlageAusWert)
+    .filter((v): v is GespeicherteVorlage => v !== null)
+    .sort(
+      (a, b) => b.gespeichert.localeCompare(a.gespeichert) || a.name.localeCompare(b.name, 'de'),
+    );
+}
+
+/** Die Vorlage mit diesem Namen – bei mehreren (zwei gleichzeitige erste Schreibvorgänge) die älteste. */
+function mitName(werte: readonly Wert[], name: string): Wert | null {
+  return (
+    [...werte]
+      .sort((a, b) => a.id - b.id)
+      .find((w) => vorlageAusWert(w)?.name.trim() === name.trim()) ?? null
+  );
+}
+
+// ── Lesen ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * - `gelesen`: die Vorlagen (leer, wenn es noch keine gibt oder die Kategorie fehlt),
+ * - `nichtLesbar`: kein Recht oder die Kategorie ist nicht zu sehen (ohne „Kategorie sehen“ ist eine fehlende von einer
+ *   unsichtbaren nicht zu unterscheiden, M8). Für die Anzeige dasselbe wie „keine eigenen“.
+ *
+ * Alles andere (Netz, Drosselung, 5xx) wirft.
+ */
+export type VorlagenGelesen =
+  | { art: 'gelesen'; vorlagen: GespeicherteVorlage[] }
+  | { art: 'nichtLesbar' };
+
+export async function vorlagenLesen(p: ModulPort, modul: number): Promise<VorlagenGelesen> {
+  try {
+    const kategorie = await kategorieSuchen(p, modul, VORLAGEN_KATEGORIE.kuerzel);
+    if (kategorie === null) return { art: 'gelesen', vorlagen: [] };
+    return { art: 'gelesen', vorlagen: vorlagenAus(await werteLesen(p, modul, kategorie)) };
+  } catch (e) {
+    if (p.istKeinRecht(e)) return { art: 'nichtLesbar' };
+    throw e;
+  }
+}
+
+// ── Speichern ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * **Eine Vorlage speichern** – unter dem Namen der Veranstaltung; gibt es schon eine mit genau diesem Namen, wird sie
+ * ersetzt. Danach nachgelesen. Liefert, was geschah (`neu` oder `ersetzt`).
+ *
+ * Die Kategorie legt hier niemand an (das darf nur ein Admin, `vorlagenAblageSichern`): Fehlt sie oder ist sie nicht zu
+ * sehen, wirft sie 403 mit `verweigert` – ein POST darauf lieferte dieselbe Absage mit der falschen Begründung.
+ * Wirft `VorlageZuGross`.
+ */
+export async function vorlageSpeichern(
+  p: ModulPort,
+  modul: number,
+  v: NeueVorlage,
+  verweigert: string,
+): Promise<'neu' | 'ersetzt'> {
+  const text = vorlageWert(v);
+  const kategorie = await kategorieSuchen(p, modul, VORLAGEN_KATEGORIE.kuerzel);
+  if (kategorie === null) throw p.fehler(403, verweigert);
+  const da = mitName(await werteLesen(p, modul, kategorie), v.name);
+  if (da) await wertAendern(p, modul, kategorie, da.id, text, verweigert);
+  else await wertAnlegen(p, modul, kategorie, text, verweigert);
+  const nachher = mitName(await werteLesen(p, modul, kategorie), v.name);
+  if (nachher?.value !== text)
+    throw p.fehler(
+      502,
+      'ChurchTools hat die Vorlage nicht übernommen. Bitte noch einmal versuchen.',
+    );
+  return da ? 'ersetzt' : 'neu';
+}
+
+// ── Einrichten (Admin) ───────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * **Kategorie anlegen und Rechte ergänzen** – nur mit „Berechtigungen verwalten“ (Admin). Wiederholbar: legt nur an, was
+ * fehlt, entzieht nie etwas, liest jedes Ziel nach. Die Träger von „Anmeldungen sehen“ bekommen Kategorie sehen, Daten
+ * sehen, anlegen und ändern – so sehen und speichern alle Veranstalter Vorlagen. Löschen bekommt niemand.
+ */
+export async function vorlagenAblageSichern(
+  ct: CtPort,
+  modul: ModulPort,
+  verweigert: string,
+): Promise<{ kategorie: number }> {
+  const modulId = await modulSuchen(modul, 'Die Erweiterung „Anmeldungen“');
+  const kategorie = await kategorieSicherstellen(modul, modulId, VORLAGEN_KATEGORIE, verweigert);
+  const n = await datenRechteLesen(ct);
+  const soll: SollRecht[] = [
+    { authId: n.kategorieSehen, name: 'Kategorie „Vorlagen“ sehen', dataId: kategorie },
+    { authId: n.datenSehen, name: 'Daten „Vorlagen“ sehen', dataId: kategorie },
+    { authId: n.datenAnlegen, name: 'Daten „Vorlagen“ anlegen', dataId: kategorie },
+    { authId: n.datenAendern, name: 'Daten „Vorlagen“ ändern', dataId: kategorie },
+  ];
+  for (const z of await rechtTraegerLesen(ct, n.modulSehen))
+    await rechteErgaenzenAn(ct, z, soll, zielName(z));
+  return { kategorie };
+}

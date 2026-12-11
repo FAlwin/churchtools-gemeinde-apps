@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FARBEN,
   VORLAGEN_GESTALTUNG,
+  kontrastVerhaeltnis,
+  schriftAufHauptfarbe,
   geaendertSeitVorlage,
   mitVorgaben,
   vorlageVon,
@@ -108,5 +111,24 @@ describe('Platz (A5)', () => {
     const e = neueEinstellungen('kinder');
     const anders = { ...e, gestaltung: { ...e.gestaltung, muster: 'wellen' as const } };
     expect(einstellungenEntpacken(einstellungenPacken(anders))!.gestaltung.muster).toBe('wellen');
+  });
+});
+
+describe('Schrift auf der Hauptfarbe (E92)', () => {
+  it('Kontrastverhältnis nach WCAG: weiß/schwarz = 21, gleiche Farbe = 1, Kurzschreibweise gleich', () => {
+    expect(kontrastVerhaeltnis('#ffffff', '#000000')).toBeCloseTo(21, 5);
+    expect(kontrastVerhaeltnis('#ffffff', '#ffffff')).toBeCloseTo(1, 5);
+    expect(kontrastVerhaeltnis('#000', '#fff')).toBeCloseTo(21, 5);
+    expect(kontrastVerhaeltnis('#000000', '#ffffff')).toBeCloseTo(21, 5);
+  });
+
+  it('alle Grundfarben der Auswahl behalten weiße Schrift (auch Gold ≈ 3,2:1)', () => {
+    for (const [hex] of FARBEN) expect(schriftAufHauptfarbe(hex, '#17242a')).toBe('#ffffff');
+    expect(kontrastVerhaeltnis('#ffffff', '#b08a2e')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('sehr helle Hauptfarbe: Schriftfarbe der Gestaltung statt weiß', () => {
+    expect(schriftAufHauptfarbe('#ffe600', '#17242a')).toBe('#17242a');
+    expect(schriftAufHauptfarbe('#ffffff', '#111111')).toBe('#111111');
   });
 });

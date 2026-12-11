@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Segment } from '@ui/bedienung/Segment';
 import { Schalter } from '@ui/bedienung/Schalter';
 import { ReiterLeiste, type Reiter } from '@ui/bedienung/ReiterLeiste';
@@ -6,8 +6,11 @@ import { SCHRIFT } from '@ui/anmeldeformular/daten';
 import type { Gestaltung, GestaltungWerte, Schrift } from '@shared/anmeldung/formular';
 import {
   FARBEN,
+  MAX_EIGENE_FARBEN,
+  NEUTRALFARBEN,
   VORLAGEN_GESTALTUNG,
   geaendertSeitVorlage,
+  kontrastVerhaeltnis,
   titelbildGross,
   vorlageVon,
   vorlageWechseln,
@@ -57,6 +60,18 @@ const NAMEN: Record<keyof GestaltungWerte, string> = {
   knoepfe: 'Knopf',
   knopfVoll: 'Knopfbreite',
 };
+
+/** Was der Reiter „Farben“ einfärbt: erst die Rolle antippen, dann die Farbe (B2, E92). */
+type FarbRolle = 'farbe' | 'seitenfarbe' | 'kartenfarbe' | 'schriftfarbe' | 'musterfarbe';
+const ROLLEN: [FarbRolle, string][] = [
+  ['farbe', 'Haupt'],
+  ['seitenfarbe', 'Seite'],
+  ['kartenfarbe', 'Formular'],
+  ['schriftfarbe', 'Schrift'],
+  ['musterfarbe', 'Muster'],
+];
+/** Schrift auf dem Formular: darunter wird gewarnt (WCAG AA für normalen Text). */
+const MIN_KONTRAST_SCHRIFT = 4.5;
 
 const SCHRIFTEN: [Schrift, string][] = [
   ['standard', 'Standard'],
@@ -166,17 +181,50 @@ export function DesignTafel({
   // „Eigenes“ angetippt, aber noch keins gewählt: Auswahl zeigen, das Formular bleibt, wie es ist.
   const [eigenOffen, setEigenOffen] = useState(false);
   const eigenesZeigen = g.logo === 'eigen' || eigenOffen;
-  const farbe = (feld: 'farbe' | 'seitenfarbe' | 'kartenfarbe' | 'schriftfarbe', name: string) => (
-    <label className={k.farbPaar}>
-      <input
-        type="color"
-        value={g[feld]}
-        aria-label={`Farbe: ${name}`}
-        onChange={(e) => setze(feld, e.target.value)}
-      />
-      <span>{name}</span>
-    </label>
+  // Reiter „Farben“: gewählte Rolle, eigene Farben dieser Sitzung (B3 speichert Favoriten), letzte Farbe des offenen Wählers.
+  const [rolle, setRolle] = useState<FarbRolle>('farbe');
+  const [eigene, setEigene] = useState<string[]>([]);
+  const zuletzt = useRef<string | null>(null);
+  const rollen = ROLLEN.filter(([id]) => id !== 'musterfarbe' || g.hintergrund === 'muster');
+  const aktRolle = rollen.some(([id]) => id === rolle) ? rolle : 'farbe';
+  const aktFarbe = g[aktRolle];
+  const eigeneWaehlen = (hex: string) => {
+    setze(aktRolle, hex);
+    const h = hex.toLowerCase();
+    if ([...FARBEN, ...NEUTRALFARBEN].some(([x]) => x === h)) return;
+    // Zieht man im Wähler, kommt jede Zwischenfarbe an – die ersetzt die vorige, statt die Liste zu füllen.
+    const vorige = zuletzt.current; // jetzt lesen: der Updater läuft erst beim nächsten Rendern
+    setEigene((alt) =>
+      [h, ...alt.filter((x) => x !== h && x !== vorige)].slice(0, MAX_EIGENE_FARBEN),
+    );
+    zuletzt.current = h;
+  };
+  // EIN Knopf für beides (Rolle mit Wort, Farbpunkt ohne): gleiche Form, gleicher Pressed-Zustand.
+  const farbKnopf = (
+    id: string,
+    hex: string,
+    pressed: boolean,
+    onKlick: () => void,
+    name: string,
+    wort?: string,
+  ) => (
+    <button
+      key={id}
+      type="button"
+      className={wort ? k.rolle : k.farbe}
+      aria-label={wort ? undefined : name}
+      aria-pressed={pressed}
+      style={wort ? undefined : { background: hex }}
+      onClick={onKlick}
+    >
+      {wort && <span className={k.rollenPunkt} style={{ background: hex }} />}
+      {wort}
+    </button>
   );
+  const punkt = (hex: string, name: string) =>
+    farbKnopf(hex, hex, aktFarbe.toLowerCase() === hex, () => setze(aktRolle, hex), name);
+
+  const schriftSchwer = kontrastVerhaeltnis(g.schriftfarbe, g.kartenfarbe) < MIN_KONTRAST_SCHRIFT;
 
   const [reiter, setReiter] = useState<DesignReiter>('start');
 
@@ -357,26 +405,44 @@ export function DesignTafel({
       )}
       {reiter === 'farben' && (
         <>
-          <Gruppe titel="Farben">
-            <div className={k.farben} role="group" aria-label="Hauptfarbe">
-              {FARBEN.map(([hex, name]) => (
-                <button
-                  key={hex}
-                  type="button"
-                  className={k.farbe}
-                  aria-label={name}
-                  aria-pressed={g.farbe.toLowerCase() === hex}
-                  style={{ background: hex }}
-                  onClick={() => setze('farbe', hex)}
+          <Gruppe titel="Was einfärben?">
+            <div className={k.rollen} role="group" aria-label="Was einfärben?">
+              {rollen.map(([id, name]) =>
+                farbKnopf(id, g[id], aktRolle === id, () => setRolle(id), name, name),
+              )}
+            </div>
+          </Gruppe>
+
+          <Gruppe titel="Grundfarben">
+            <div className={k.farben} role="group" aria-label="Grundfarben">
+              {FARBEN.map(([hex, name]) => punkt(hex, name))}
+              <span className={k.trenn} aria-hidden="true" />
+              {NEUTRALFARBEN.map(([hex, name]) => punkt(hex, name))}
+            </div>
+          </Gruppe>
+
+          <Gruppe titel="Deine Farben">
+            <div className={k.farben} role="group" aria-label="Deine Farben">
+              {eigene.map((hex) => punkt(hex, `Eigene Farbe ${hex}`))}
+              <label className={`${k.farbe} ${k.farbePlus}`} title="Eigene Farbe wählen">
+                +
+                <input
+                  type="color"
+                  className={k.farbeWaehler}
+                  value={aktFarbe}
+                  aria-label="Eigene Farbe wählen"
+                  onChange={(e) => eigeneWaehlen(e.target.value)}
+                  onBlur={() => {
+                    zuletzt.current = null;
+                  }}
                 />
-              ))}
+              </label>
             </div>
-            <div className={k.farbPaare}>
-              {farbe('farbe', 'Haupt')}
-              {farbe('seitenfarbe', 'Seite')}
-              {farbe('kartenfarbe', 'Formular')}
-              {farbe('schriftfarbe', 'Schrift')}
-            </div>
+            {schriftSchwer && (
+              <p className={k.klein}>
+                Schrift auf Formular ist schwer lesbar – dunkler oder heller wählen.
+              </p>
+            )}
           </Gruppe>
 
           <Gruppe titel="Hintergrund der Seite">
@@ -391,31 +457,20 @@ export function DesignTafel({
               ]}
             />
             {g.hintergrund === 'muster' && (
-              <>
-                <div className={k.musterWahl}>
-                  {MUSTER.map(([id, name]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={k.vorlage}
-                      aria-pressed={g.muster === id}
-                      onClick={() => setze('muster', id)}
-                    >
-                      <span className={`${k.mini} ${k[`muster-${id}`]}`} />
-                      <b>{name}</b>
-                    </button>
-                  ))}
-                </div>
-                <label className={k.farbZeile}>
-                  Musterfarbe
-                  <input
-                    type="color"
-                    value={g.musterfarbe}
-                    aria-label="Musterfarbe"
-                    onChange={(e) => setze('musterfarbe', e.target.value)}
-                  />
-                </label>
-              </>
+              <div className={k.musterWahl}>
+                {MUSTER.map(([id, name]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={k.vorlage}
+                    aria-pressed={g.muster === id}
+                    onClick={() => setze('muster', id)}
+                  >
+                    <span className={`${k.mini} ${k[`muster-${id}`]}`} />
+                    <b>{name}</b>
+                  </button>
+                ))}
+              </div>
             )}
             {g.hintergrund === 'bild' && (
               <p className={k.klein}>

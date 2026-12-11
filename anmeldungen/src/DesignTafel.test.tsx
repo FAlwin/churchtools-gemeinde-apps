@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { vorlageVon } from '@shared/anmeldung/gestaltung';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  FARBEN,
+  NEUTRALFARBEN,
+  kontrastVerhaeltnis,
+  vorlageVon,
+} from '@shared/anmeldung/gestaltung';
 import type { Gestaltung } from '@shared/anmeldung/formular';
 import { DesignTafel } from './DesignTafel';
 
@@ -9,11 +14,15 @@ import { DesignTafel } from './DesignTafel';
 const gestaltung = (aufbau: Gestaltung['aufbau']): Gestaltung =>
   ({ ...vorlageVon('klassisch').werte, vorlage: 'klassisch', aufbau }) as Gestaltung;
 
-const zeigen = (aufbau: Gestaltung['aufbau'] = 'kopfband') =>
+const zeigen = (
+  aufbau: Gestaltung['aufbau'] = 'kopfband',
+  aenderung: Partial<Gestaltung> = {},
+  onGestaltung: (g: Gestaltung) => void = vi.fn(),
+) =>
   render(
     <DesignTafel
-      gestaltung={gestaltung(aufbau)}
-      onGestaltung={vi.fn()}
+      gestaltung={{ ...gestaltung(aufbau), ...aenderung }}
+      onGestaltung={onGestaltung}
       ctLogo={null}
       veranstaltungId={1}
     />,
@@ -28,19 +37,19 @@ describe('DesignTafel (B1): Reiter', () => {
     expect(namen).toEqual(['Start', 'Aufbau', 'Kopf', 'Farben', 'Schrift', 'Felder']);
     expect(screen.getByRole('button', { name: 'Start' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText(/seitdem geändert/)).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Hauptfarbe' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Grundfarben' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Volle Breite' })).toBeNull();
   });
 
   it('Wechsel zeigt nur den Inhalt des gewählten Reiters', () => {
     zeigen();
     reiter('Farben');
-    expect(screen.getByRole('group', { name: 'Hauptfarbe' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Grundfarben' })).toBeTruthy();
     expect(screen.queryByText(/seitdem geändert/)).toBeNull();
     reiter('Felder');
     expect(screen.getByRole('button', { name: 'Volle Breite' })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Ecken' })).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Hauptfarbe' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Grundfarben' })).toBeNull();
     reiter('Schrift');
     expect(screen.getByRole('button', { name: 'Größere Schrift' })).toBeTruthy();
     reiter('Aufbau');
@@ -84,5 +93,166 @@ describe('DesignTafel (B1/E90): Kopfhöhe nur, wo sie wirkt', () => {
     expect(screen.getByText('Am Computer füllt der Kopf die linke Spalte.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Kopfhöhe' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Ausrichtung im Kopf' })).toBeTruthy();
+  });
+});
+
+describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
+  const rolle = (name: string) =>
+    within(screen.getByRole('group', { name: 'Was einfärben?' })).getByRole('button', { name });
+  const gedrueckt = (el: HTMLElement) => el.getAttribute('aria-pressed') === 'true';
+  const rollenNamen = () =>
+    [...screen.getByRole('group', { name: 'Was einfärben?' }).querySelectorAll('button')].map(
+      (b) => b.textContent,
+    );
+
+  it('Start: Haupt ist gewählt; Muster gibt es nur beim Hintergrund „Muster“', () => {
+    zeigen('kopfband', { hintergrund: 'farbe' });
+    reiter('Farben');
+    expect(rollenNamen()).toEqual(['Haupt', 'Seite', 'Formular', 'Schrift']);
+    expect(gedrueckt(rolle('Haupt'))).toBe(true);
+    expect(gedrueckt(rolle('Seite'))).toBe(false);
+  });
+
+  it('mit Muster steht die Rolle „Muster“ dabei, die alte Musterfarbe-Zeile ist weg', () => {
+    zeigen('kopfband', { hintergrund: 'muster' });
+    reiter('Farben');
+    expect(rollenNamen()).toEqual(['Haupt', 'Seite', 'Formular', 'Schrift', 'Muster']);
+    expect(screen.queryByLabelText('Musterfarbe')).toBeNull();
+  });
+
+  it.each([
+    ['Haupt', 'farbe'],
+    ['Seite', 'seitenfarbe'],
+    ['Formular', 'kartenfarbe'],
+    ['Schrift', 'schriftfarbe'],
+    ['Muster', 'musterfarbe'],
+  ] as const)('Rolle „%s“: eine Grundfarbe setzt genau das Feld %s', (name, feld) => {
+    const gesetzt = vi.fn();
+    zeigen('kopfband', { hintergrund: 'muster' }, gesetzt);
+    reiter('Farben');
+    fireEvent.click(rolle(name));
+    expect(gedrueckt(rolle(name))).toBe(true);
+    const [hex, farbName] = FARBEN[3];
+    fireEvent.click(screen.getByRole('button', { name: farbName }));
+    expect(gesetzt).toHaveBeenCalledTimes(1);
+    const neu = gesetzt.mock.calls[0][0] as Gestaltung;
+    const alt = { ...gestaltung('kopfband'), hintergrund: 'muster' } as Gestaltung;
+    expect(neu[feld]).toBe(hex);
+    const geaendert = (Object.keys(neu) as (keyof Gestaltung)[]).filter((x) => neu[x] !== alt[x]);
+    expect(geaendert).toEqual([feld]);
+  });
+
+  it('Neutralfarben sind Grundfarben: Weiß, Hellgrau, Dunkel setzen die gewählte Rolle', () => {
+    const gesetzt = vi.fn();
+    zeigen('kopfband', {}, gesetzt);
+    reiter('Farben');
+    fireEvent.click(rolle('Seite'));
+    for (const [hex, name] of NEUTRALFARBEN) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect((gesetzt.mock.lastCall![0] as Gestaltung).seitenfarbe).toBe(hex);
+    }
+  });
+
+  it('die Farbe der gewählten Rolle ist angehakt (Kleinschreibung egal), die der anderen nicht', () => {
+    const [hex, name] = FARBEN[2];
+    zeigen('kopfband', { farbe: hex.toUpperCase(), seitenfarbe: FARBEN[0][0] });
+    reiter('Farben');
+    expect(gedrueckt(screen.getByRole('button', { name }))).toBe(true);
+    expect(gedrueckt(screen.getByRole('button', { name: FARBEN[0][1] }))).toBe(false);
+    fireEvent.click(rolle('Seite'));
+    expect(gedrueckt(screen.getByRole('button', { name }))).toBe(false);
+    expect(gedrueckt(screen.getByRole('button', { name: FARBEN[0][1] }))).toBe(true);
+  });
+
+  it('Muster aus: die Wahl „Muster“ fällt auf Haupt zurück', () => {
+    const { rerender } = zeigen('kopfband', { hintergrund: 'muster' });
+    reiter('Farben');
+    fireEvent.click(rolle('Muster'));
+    expect(gedrueckt(rolle('Muster'))).toBe(true);
+    rerender(
+      <DesignTafel
+        gestaltung={{ ...gestaltung('kopfband'), hintergrund: 'farbe' }}
+        onGestaltung={vi.fn()}
+        ctLogo={null}
+        veranstaltungId={1}
+      />,
+    );
+    expect(rollenNamen()).not.toContain('Muster');
+    expect(gedrueckt(rolle('Haupt'))).toBe(true);
+  });
+
+  describe('„+“ und „Deine Farben“', () => {
+    const waehler = () => screen.getByLabelText('Eigene Farbe wählen');
+    const eigene = () =>
+      [...screen.getByRole('group', { name: 'Deine Farben' }).querySelectorAll('button')].map((b) =>
+        b.getAttribute('aria-label'),
+      );
+
+    it('setzt die Farbe der gewählten Rolle und nimmt sie vorn in „Deine Farben“ auf', () => {
+      const gesetzt = vi.fn();
+      zeigen('kopfband', {}, gesetzt);
+      reiter('Farben');
+      fireEvent.click(rolle('Formular'));
+      fireEvent.change(waehler(), { target: { value: '#123456' } });
+      expect((gesetzt.mock.lastCall![0] as Gestaltung).kartenfarbe).toBe('#123456');
+      expect(eigene()).toEqual(['Eigene Farbe #123456']);
+      fireEvent.blur(waehler());
+      fireEvent.change(waehler(), { target: { value: '#654321' } });
+      expect(eigene()).toEqual(['Eigene Farbe #654321', 'Eigene Farbe #123456']);
+    });
+
+    it('keine Doppelten, keine Grundfarben, Zwischenfarben beim Ziehen ersetzen sich', () => {
+      zeigen();
+      reiter('Farben');
+      fireEvent.change(waehler(), { target: { value: '#111111' } });
+      fireEvent.change(waehler(), { target: { value: '#222222' } });
+      expect(eigene()).toEqual(['Eigene Farbe #222222']);
+      fireEvent.blur(waehler());
+      fireEvent.change(waehler(), { target: { value: '#222222' } });
+      expect(eigene()).toEqual(['Eigene Farbe #222222']);
+      fireEvent.change(waehler(), { target: { value: NEUTRALFARBEN[0][0] } });
+      fireEvent.change(waehler(), { target: { value: FARBEN[0][0] } });
+      expect(eigene()).toEqual(['Eigene Farbe #222222']);
+    });
+
+    it('höchstens 16', () => {
+      zeigen();
+      reiter('Farben');
+      for (let i = 0; i < 20; i++) {
+        fireEvent.change(waehler(), { target: { value: `#0000${(i + 16).toString(16)}` } });
+        fireEvent.blur(waehler());
+      }
+      expect(eigene()).toHaveLength(16);
+    });
+
+    it('eine eigene Farbe lässt sich antippen und setzt die Rolle', () => {
+      const gesetzt = vi.fn();
+      zeigen('kopfband', {}, gesetzt);
+      reiter('Farben');
+      fireEvent.change(waehler(), { target: { value: '#123456' } });
+      fireEvent.click(rolle('Seite'));
+      fireEvent.click(screen.getByRole('button', { name: 'Eigene Farbe #123456' }));
+      expect((gesetzt.mock.lastCall![0] as Gestaltung).seitenfarbe).toBe('#123456');
+    });
+  });
+
+  describe('Kontrast-Hinweis', () => {
+    const text = 'Schrift auf Formular ist schwer lesbar – dunkler oder heller wählen.';
+
+    it('erscheint bei zu wenig Kontrast von Schrift auf Formular', () => {
+      const [schrift, karte] = ['#cccccc', '#ffffff'];
+      expect(kontrastVerhaeltnis(schrift, karte)).toBeLessThan(4.5);
+      zeigen('kopfband', { schriftfarbe: schrift, kartenfarbe: karte });
+      reiter('Farben');
+      expect(screen.getByText(text)).toBeTruthy();
+    });
+
+    it('fehlt bei gutem Kontrast', () => {
+      const [schrift, karte] = [NEUTRALFARBEN[2][0], NEUTRALFARBEN[0][0]];
+      expect(kontrastVerhaeltnis(schrift, karte)).toBeGreaterThanOrEqual(4.5);
+      zeigen('kopfband', { schriftfarbe: schrift, kartenfarbe: karte });
+      reiter('Farben');
+      expect(screen.queryByText(text)).toBeNull();
+    });
   });
 });

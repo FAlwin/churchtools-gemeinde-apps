@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   FARBEN,
   NEUTRALFARBEN,
@@ -9,6 +9,7 @@ import {
 } from '@shared/anmeldung/gestaltung';
 import type { Gestaltung } from '@shared/anmeldung/formular';
 import { DesignTafel } from './DesignTafel';
+import type { Favoriten } from './farbFavoriten';
 
 /** Eine Gestaltung aus der Vorlage „klassisch“, der Aufbau lässt sich je Test setzen. */
 const gestaltung = (aufbau: Gestaltung['aufbau']): Gestaltung =>
@@ -18,6 +19,8 @@ const zeigen = (
   aufbau: Gestaltung['aufbau'] = 'kopfband',
   aenderung: Partial<Gestaltung> = {},
   onGestaltung: (g: Gestaltung) => void = vi.fn(),
+  favoriten: Favoriten = { art: 'bereit', farben: [] },
+  onMerken: (hex: string, merken: boolean) => Promise<void> = vi.fn().mockResolvedValue(undefined),
 ) =>
   render(
     <DesignTafel
@@ -25,6 +28,8 @@ const zeigen = (
       onGestaltung={onGestaltung}
       ctLogo={null}
       veranstaltungId={1}
+      favoriten={favoriten}
+      onMerken={onMerken}
     />,
   );
 const reiter = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -175,6 +180,8 @@ describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
         onGestaltung={vi.fn()}
         ctLogo={null}
         veranstaltungId={1}
+        favoriten={{ art: 'bereit', farben: [] }}
+        onMerken={vi.fn()}
       />,
     );
     expect(rollenNamen()).not.toContain('Muster');
@@ -184,9 +191,11 @@ describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
   describe('„+“ und „Deine Farben“', () => {
     const waehler = () => screen.getByLabelText('Eigene Farbe wählen');
     const eigene = () =>
-      [...screen.getByRole('group', { name: 'Deine Farben' }).querySelectorAll('button')].map((b) =>
-        b.getAttribute('aria-label'),
-      );
+      [
+        ...screen
+          .getByRole('group', { name: 'Deine Farben' })
+          .querySelectorAll('button[aria-label]'),
+      ].map((b) => b.getAttribute('aria-label'));
 
     it('setzt die Farbe der gewählten Rolle und nimmt sie vorn in „Deine Farben“ auf', () => {
       const gesetzt = vi.fn();
@@ -233,6 +242,119 @@ describe('DesignTafel (B2/E92): Farben – Rolle antippen, dann Farbe', () => {
       fireEvent.click(rolle('Seite'));
       fireEvent.click(screen.getByRole('button', { name: 'Eigene Farbe #123456' }));
       expect((gesetzt.mock.lastCall![0] as Gestaltung).seitenfarbe).toBe('#123456');
+    });
+  });
+
+  describe('Lieblingsfarben des Teams (B3/E92 d): Stern', () => {
+    const stern = () => screen.getByRole('button', { name: /^(☆ merken|★ gemerkt)$/ });
+    const deine = () =>
+      [...screen.getByRole('group', { name: 'Deine Farben' }).querySelectorAll('button')]
+        .map((b) => b.getAttribute('aria-label'))
+        .filter((n): n is string => n !== null);
+    const kartenfarbe = gestaltung('kopfband').kartenfarbe.toLowerCase();
+
+    it('„☆ merken“ merkt die Farbe der gewählten Rolle fürs Team', () => {
+      const merken = vi.fn().mockResolvedValue(undefined);
+      zeigen('kopfband', {}, vi.fn(), { art: 'bereit', farben: [] }, merken);
+      reiter('Farben');
+      fireEvent.click(rolle('Formular'));
+      fireEvent.click(stern());
+      expect(merken).toHaveBeenCalledExactlyOnceWith(kartenfarbe, true);
+    });
+
+    it('„★ gemerkt“ zeigt eine schon gemerkte Farbe; ein Tipp entmerkt sie', () => {
+      const merken = vi.fn().mockResolvedValue(undefined);
+      zeigen(
+        'kopfband',
+        { farbe: '#E4003A' },
+        vi.fn(),
+        { art: 'bereit', farben: ['#e4003a'] },
+        merken,
+      );
+      reiter('Farben');
+      expect(stern().textContent).toBe('★ gemerkt');
+      fireEvent.click(stern());
+      expect(merken).toHaveBeenCalledExactlyOnceWith('#e4003a', false);
+    });
+
+    it('der Stern folgt der gewählten Rolle', () => {
+      zeigen('kopfband', { farbe: '#e4003a', kartenfarbe: '#ffffff' }, vi.fn(), {
+        art: 'bereit',
+        farben: ['#e4003a'],
+      });
+      reiter('Farben');
+      expect(stern().textContent).toBe('★ gemerkt');
+      fireEvent.click(rolle('Formular'));
+      expect(stern().textContent).toBe('☆ merken');
+    });
+
+    it('gemerkte Farben stehen vorn in „Deine Farben“ (mit ★), danach die dieser Sitzung – ohne Doppelte', () => {
+      zeigen('kopfband', {}, vi.fn(), { art: 'bereit', farben: ['#e4003a', '#1d3557'] });
+      reiter('Farben');
+      const waehler = screen.getByLabelText('Eigene Farbe wählen');
+      fireEvent.change(waehler, { target: { value: '#123456' } });
+      fireEvent.blur(waehler);
+      fireEvent.change(waehler, { target: { value: '#1d3557' } });
+      expect(deine()).toEqual([
+        'Lieblingsfarbe #e4003a',
+        'Lieblingsfarbe #1d3557',
+        'Eigene Farbe #123456',
+      ]);
+      const knopf = screen.getByRole('button', { name: 'Lieblingsfarbe #e4003a' });
+      expect(knopf.textContent).toBe('★');
+      expect(screen.getByRole('button', { name: 'Eigene Farbe #123456' }).textContent).toBe('');
+    });
+
+    it('eine Lieblingsfarbe lässt sich antippen und setzt die Rolle', () => {
+      const gesetzt = vi.fn();
+      zeigen('kopfband', {}, gesetzt, { art: 'bereit', farben: ['#e4003a'] });
+      reiter('Farben');
+      fireEvent.click(rolle('Seite'));
+      fireEvent.click(screen.getByRole('button', { name: 'Lieblingsfarbe #e4003a' }));
+      expect((gesetzt.mock.lastCall![0] as Gestaltung).seitenfarbe).toBe('#e4003a');
+    });
+
+    it('Lesefehler: Hinweis „konnten nicht geladen werden“, der Stern ist aus und merkt nichts', () => {
+      const merken = vi.fn().mockResolvedValue(undefined);
+      zeigen('kopfband', {}, vi.fn(), { art: 'fehler' }, merken);
+      reiter('Farben');
+      expect(screen.getByText('Gemerkte Farben konnten nicht geladen werden.')).toBeTruthy();
+      expect(stern().hasAttribute('disabled')).toBe(true);
+      fireEvent.click(stern());
+      expect(merken).not.toHaveBeenCalled();
+    });
+
+    it('solange geladen wird: Stern aus, kein Hinweis', () => {
+      zeigen('kopfband', {}, vi.fn(), { art: 'laedt' });
+      reiter('Farben');
+      expect(stern().hasAttribute('disabled')).toBe(true);
+      expect(screen.queryByText(/konnten nicht geladen/)).toBeNull();
+    });
+
+    it('Merken scheitert: die Meldung steht ruhig unter den Farben, der Stern bleibt bedienbar', async () => {
+      const merken = vi
+        .fn()
+        .mockRejectedValue(new Error('Höchstens 16 Lieblingsfarben – erst eine entfernen.'));
+      zeigen('kopfband', {}, vi.fn(), { art: 'bereit', farben: [] }, merken);
+      reiter('Farben');
+      fireEvent.click(stern());
+      expect(
+        await screen.findByText('Höchstens 16 Lieblingsfarben – erst eine entfernen.'),
+      ).toBeTruthy();
+      await waitFor(() => expect(stern().hasAttribute('disabled')).toBe(false));
+    });
+
+    it('während es gespeichert wird, ist der Stern aus (kein zweiter Tipp auf einem alten Stand)', async () => {
+      let fertig: () => void = () => {};
+      const merken = vi.fn(() => new Promise<void>((r) => (fertig = r)));
+      zeigen('kopfband', {}, vi.fn(), { art: 'bereit', farben: [] }, merken);
+      reiter('Farben');
+      fireEvent.click(stern());
+      expect(stern().hasAttribute('disabled')).toBe(true);
+      fireEvent.click(stern());
+      expect(merken).toHaveBeenCalledTimes(1);
+      fertig();
+      await waitFor(() => expect(stern().hasAttribute('disabled')).toBe(false));
     });
   });
 

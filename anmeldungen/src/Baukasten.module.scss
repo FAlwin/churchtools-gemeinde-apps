@@ -849,10 +849,22 @@
   border: 2px solid var(--surface2);
   box-shadow: 0 0 0 1px var(--border);
   cursor: pointer;
+  position: relative;
 
   &[aria-pressed='true'] {
     box-shadow: 0 0 0 3px var(--blue);
   }
+}
+// ★ am Farbpunkt: eine Lieblingsfarbe des Teams (B3).
+.stern {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--amber);
+  text-shadow: 0 0 2px var(--surface);
+  pointer-events: none;
 }
 // „+“ in „Deine Farben“: ein Label um den versteckten Farbwähler (tippbar, per Tastatur erreichbar).
 .farbePlus {

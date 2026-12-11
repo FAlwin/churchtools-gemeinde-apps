@@ -72,6 +72,7 @@ import { BausteineTafel } from './BaukastenLeiste';
 import { empfohlenBaustein, type NeuerBaustein } from './bausteinGruppen';
 import { geburtsdatumHinweis, type GeburtsHinweis } from './geburtsdatumHinweis';
 import { DesignTafel } from './DesignTafel';
+import { useFarbFavoriten } from './farbFavoriten';
 import { HERVOR_MS, darfEntfernen, ersetzeFeld, istFest, mitAntworten } from './baukastenEntwurf';
 import { BausteinSymbol } from './bausteinIcons';
 import { useSchlange } from './useSchlange';
@@ -246,6 +247,11 @@ export function Baukasten({
   const logoStand = useLaden(() => gemeindeLogo(), []).stand;
   const ctLogo: string | null | undefined =
     logoStand.art === 'fertig' ? logoStand.daten : logoStand.art === 'fehler' ? null : undefined;
+
+  // Lieblingsfarben des Teams (B3): einmal geholt, sobald das Design offen ist.
+  const { favoriten, merken: farbeMerken } = useFarbFavoriten(
+    reiter === 'design' || blatt === 'design',
+  );
 
   /**
    * Welche Fragen schon Antworten haben (A2-2) – beim Öffnen und nach jedem Speichern (`e` ist dann neu) einmal geholt.
@@ -1104,6 +1110,8 @@ export function Baukasten({
       onGestaltung={gestalten}
       ctLogo={ctLogo}
       veranstaltungId={id}
+      favoriten={favoriten}
+      onMerken={farbeMerken}
     />
   );
 

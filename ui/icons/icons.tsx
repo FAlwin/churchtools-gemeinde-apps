@@ -62,6 +62,7 @@ export type IconName =
   | 'vollbild'
   | 'vollbild-aus'
   | 'download'
+  | 'hochladen'
   | 'drucker'
   | 'brief'
   | 'nadel'
@@ -780,6 +781,14 @@ export function Icon({ name, size = 22, stroke = 2, style, className }: IconProp
       return (
         <svg {...p}>
           <path d="M12 3v12M8 11l4 4 4-4" />
+          <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+        </svg>
+      );
+    // Pfeil nach oben in die Ablage (Bild hochladen, Website W4-2a) – Gegenstück zu `download`.
+    case 'hochladen':
+      return (
+        <svg {...p}>
+          <path d="M12 15V3M8 7l4-4 4 4" />
           <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
         </svg>
       );

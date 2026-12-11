@@ -3,10 +3,16 @@ import { bildRefSchema, type BildRef } from './modell';
 import { PLATZHALTER_BILD } from './vorlagen';
 import {
   BILDER_SEITE_TITEL,
+  ablageBildHochladen,
+  ablageBilderAus,
+  ablageBilderLesen,
+  ablagePfad,
+  bildIdAusAdresse,
   bilderKategorieName,
   bildablageSicherstellen,
   ctBildAdresse,
   istCtBild,
+  type AblagePort,
   type BilderPort,
 } from './bilder';
 import { BILDER_ART, bilderAusWerten, bilderSetzen, istBilderWert } from './mailWerte';
@@ -231,5 +237,204 @@ describe('bildablageSicherstellen', () => {
       status: 504,
     });
     expect(wiki.posts).toEqual([]);
+  });
+});
+
+// ── Die Dateien der Bildablage (W4-2a) ─────────────────────────────────────────────────────────────────────────────────
+
+const hashZu = (id: number): string => id.toString(16).padStart(8, '0').repeat(4);
+/** Ein Eintrag der Dateiliste, wie ChurchTools ihn liefert (gemessen 11.12.2026, gekürzt). */
+const roh = (id: number, name: string, angelegt: string | null, w = 3000, h = 2000) => ({
+  id,
+  name,
+  imageUrl: `${BASIS}/images/${id}/${hashZu(id)}`,
+  fileUrl: `${BASIS}/files/${id}`,
+  imageMetadata: { aspectRatio: w / h, width: w, height: h },
+  type: 'file',
+  size: 1_136_348,
+  meta: angelegt ? { createdDate: angelegt, modifiedDate: angelegt } : {},
+});
+const SCHRIFT = {
+  id: 2599,
+  name: 'Quicksand.woff2',
+  fileUrl: `${BASIS}/files/2599`,
+  type: 'file',
+  size: 40_000,
+};
+
+describe('ablageBilderAus – die Dateiliste als Bilder', () => {
+  it('Nicht-Bilder (ohne imageUrl) bleiben weg', () => {
+    const l = ablageBilderAus([roh(1, 'a.jpg', '2026-12-01T10:00:00Z'), SCHRIFT]);
+    expect(l.map((b) => b.name)).toEqual(['a.jpg']);
+  });
+
+  it('neueste zuerst; ohne Datum und bei Gleichstand zählt die Dateinummer absteigend', () => {
+    const l = ablageBilderAus([
+      roh(5, 'alt.jpg', '2026-12-01T10:00:00Z'),
+      roh(9, 'neu.jpg', '2026-12-11T09:11:33Z'),
+      roh(7, 'gleich-a.jpg', '2026-12-05T10:00:00Z'),
+      roh(8, 'gleich-b.jpg', '2026-12-05T10:00:00Z'),
+      roh(3, 'ohne-datum.jpg', null),
+      roh(4, 'ohne-datum-neuer.jpg', null),
+    ]);
+    expect(l.map((b) => b.name)).toEqual([
+      'neu.jpg',
+      'gleich-b.jpg',
+      'gleich-a.jpg',
+      'alt.jpg',
+      'ohne-datum-neuer.jpg',
+      'ohne-datum.jpg',
+    ]);
+  });
+
+  it('baut das BildRef aus Kennung und Maßen – und das besteht das Schema und hat eine Adresse', () => {
+    const [b] = ablageBilderAus([roh(2539, 'w42-form.jpg', '2026-12-11T09:11:33Z', 3000, 3000)]);
+    expect(b.bild).toEqual({ id: `2539/${hashZu(2539)}`, breite: 3000, hoehe: 3000 });
+    expect(bildRefSchema.safeParse(b.bild).success).toBe(true);
+    expect(ctBildAdresse(BASIS, b.bild, 480)).toContain(`/images/2539/${hashZu(2539)}?w=480`);
+    expect(b).toMatchObject({ dateiId: 2539, name: 'w42-form.jpg', groesse: 1_136_348 });
+  });
+
+  it('fehlen oder passen die Maße nicht, stehen sie nicht im BildRef (kein undefined im Baustein)', () => {
+    const e = { ...roh(11, 'x.jpg', null), imageMetadata: { width: 0, height: 'viel' } };
+    const [b] = ablageBilderAus([e]);
+    expect('breite' in b.bild).toBe(false);
+    expect('hoehe' in b.bild).toBe(false);
+  });
+
+  it('kaputte Einträge und Nicht-Listen werfen nicht', () => {
+    expect(ablageBilderAus(null)).toEqual([]);
+    expect(ablageBilderAus({ data: [] })).toEqual([]);
+    expect(
+      ablageBilderAus([
+        null,
+        3,
+        'x',
+        { imageUrl: 7 },
+        { id: 'zz', imageUrl: `${BASIS}/images/1/${hashZu(1)}` },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('bildIdAusAdresse: nur …/images/<dateiId>/<hash>, auch mit Abfrage', () => {
+    expect(bildIdAusAdresse(`${BASIS}/images/4711/${HASH}`)).toBe(`4711/${HASH}`);
+    expect(bildIdAusAdresse(`${BASIS}/images/4711/${HASH}?w=10`)).toBe(`4711/${HASH}`);
+    expect(bildIdAusAdresse(`${BASIS}/files/4711`)).toBeNull();
+    expect(bildIdAusAdresse(undefined)).toBeNull();
+  });
+
+  it('der Pfad: /files/wiki_<kategorie>/<seite> mit maskierter Seite', () => {
+    expect(ablagePfad({ kategorie: 951, seite: 'a b/c' })).toBe('/files/wiki_951/a%20b%2Fc');
+  });
+});
+
+const ABLAGE = { kategorie: 951, seite: 'seite-1' };
+
+/** Ein Nachbau der Ablage: `liste` ist, was ChurchTools gerade führt; `hochladen` verhält sich, wie der Test es will. */
+function ablagePort(o: {
+  liste: unknown[];
+  hochladen?: (datei: File) => unknown;
+  lesenSchlaegtFehl?: (nr: number) => boolean;
+}) {
+  const aufrufe = { lesen: 0, hochladen: 0 };
+  const port: AblagePort = {
+    lesen: () => {
+      aufrufe.lesen++;
+      if (o.lesenSchlaegtFehl?.(aufrufe.lesen)) return Promise.reject(fehlerMit(504));
+      return Promise.resolve(structuredClone(o.liste));
+    },
+    hochladen: async (_pfad, datei) => {
+      aufrufe.hochladen++;
+      return o.hochladen ? await o.hochladen(datei) : { data: [] };
+    },
+    fehler: (status, meldung) => Object.assign(new Error(meldung), { status }),
+  };
+  return { port, aufrufe };
+}
+const DATEI = new File(['x'], 'neu.jpg', { type: 'image/jpeg' });
+
+describe('ablageBildHochladen – ein 200 ist kein Beleg, die Liste entscheidet', () => {
+  it('200, aber nicht in der Liste → Meldung (und das ist kein stiller Erfolg)', async () => {
+    const { port } = ablagePort({
+      liste: [roh(1, 'a.jpg', '2026-12-01T10:00:00Z')],
+      hochladen: () => ({ data: [roh(2, 'neu.jpg', '2026-12-11T10:00:00Z')] }),
+    });
+    await expect(ablageBildHochladen(port, ABLAGE, DATEI)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('nicht zu finden'),
+    });
+  });
+
+  it('wiedergefunden: das Bild, dessen Nummer die Antwort nannte – samt frischer Liste', async () => {
+    const liste: unknown[] = [roh(1, 'a.jpg', '2026-12-01T10:00:00Z')];
+    const { port } = ablagePort({
+      liste,
+      hochladen: () => {
+        liste.push(
+          roh(2, 'neu.jpg', '2026-12-11T10:00:00Z'),
+          roh(3, 'fremd.jpg', '2026-12-11T10:00:01Z'),
+        );
+        return { data: [roh(2, 'neu.jpg', '2026-12-11T10:00:00Z')] };
+      },
+    });
+    const r = await ablageBildHochladen(port, ABLAGE, DATEI);
+    expect(r.neu.name).toBe('neu.jpg'); // nicht das fremde, neuere
+    expect(r.liste.map((b) => b.name)).toEqual(['fremd.jpg', 'neu.jpg', 'a.jpg']);
+  });
+
+  it('nennt die Antwort keine Nummer, gilt das neueste Bild, das vorher nicht da war', async () => {
+    const liste: unknown[] = [roh(1, 'a.jpg', '2026-12-01T10:00:00Z')];
+    const { port } = ablagePort({
+      liste,
+      hochladen: () => {
+        liste.push(roh(2, 'neu.jpg', '2026-12-11T10:00:00Z'));
+        return null;
+      },
+    });
+    expect((await ablageBildHochladen(port, ABLAGE, DATEI)).neu.name).toBe('neu.jpg');
+  });
+
+  it('Fehler beim Hochladen (504) → die Liste wird TROTZDEM neu gelesen; ist die Datei da, ist es ein Erfolg', async () => {
+    const liste: unknown[] = [];
+    const { port, aufrufe } = ablagePort({
+      liste,
+      hochladen: () => {
+        liste.push(roh(2, 'neu.jpg', '2026-12-11T10:00:00Z'));
+        throw fehlerMit(504);
+      },
+    });
+    const r = await ablageBildHochladen(port, ABLAGE, DATEI);
+    expect(r.neu.name).toBe('neu.jpg');
+    expect(aufrufe.lesen).toBe(2); // vorher und nachher
+  });
+
+  it('Fehler beim Hochladen und nichts in der Liste → der Fehler selbst (z. B. kein Recht)', async () => {
+    const { port, aufrufe } = ablagePort({
+      liste: [],
+      hochladen: () => {
+        throw fehlerMit(403);
+      },
+    });
+    await expect(ablageBildHochladen(port, ABLAGE, DATEI)).rejects.toMatchObject({ status: 403 });
+    expect(aufrufe.lesen).toBe(2);
+  });
+
+  it('Lesefehler VOR dem Hochladen → es wird nichts hochgeladen', async () => {
+    const { port, aufrufe } = ablagePort({ liste: [], lesenSchlaegtFehl: (n) => n === 1 });
+    await expect(ablageBildHochladen(port, ABLAGE, DATEI)).rejects.toMatchObject({ status: 504 });
+    expect(aufrufe.hochladen).toBe(0);
+  });
+
+  it('Hochladen ging durch, aber die Liste danach lässt sich nicht lesen → Meldung „vermutlich hochgeladen“, kein Verlust-Alarm', async () => {
+    const { port } = ablagePort({ liste: [], lesenSchlaegtFehl: (n) => n === 2 });
+    await expect(ablageBildHochladen(port, ABLAGE, DATEI)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('vermutlich hochgeladen'),
+    });
+  });
+
+  it('ablageBilderLesen wirft einen Lesefehler, statt eine leere Liste zu melden', async () => {
+    const { port } = ablagePort({ liste: [], lesenSchlaegtFehl: () => true });
+    await expect(ablageBilderLesen(port, ABLAGE)).rejects.toMatchObject({ status: 504 });
   });
 });

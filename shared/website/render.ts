@@ -166,6 +166,14 @@ function verweis(link: Link, klasse: string, inhalt: string, k: RenderKontext, e
   return `<a class="${klasse}" href="${htmlAttr(adresse)}"${relFuer(link)}${extra}>${inhalt}</a>`;
 }
 
+/**
+ * Der Alternativtext eines Bildes im Baustein: **leer, wenn „Keine Beschreibung“ gesetzt ist** (W4-2a, E-W35) – auch wenn im Feld
+ * noch ein Text steht (er bleibt für den Fall erhalten, dass der Haken wieder verschwindet). Die EINE Stelle für Bild, Bild + Text
+ * und Galerie.
+ */
+export const bildAlt = (b: { alt: string; ohneBeschreibung?: true }): string =>
+  b.ohneBeschreibung === true ? '' : b.alt;
+
 /** `<img>` mit `srcset` aus den Breiten, die das Bild hergibt; `eager` nur für das erste Bild der Seite. */
 function bildTag(
   bild: BildRef,
@@ -439,7 +447,7 @@ export function renderBaustein(baustein: Baustein, k: RenderKontext, ersteBild =
       return huelle(
         `<figure class="w-bild${fuellen ? ' w-bild--fuellen' : ''}">${bildTag(
           baustein.bild,
-          baustein.alt,
+          bildAlt(baustein),
           k,
           ersteBild,
           '',
@@ -454,7 +462,7 @@ export function renderBaustein(baustein: Baustein, k: RenderKontext, ersteBild =
     case 'bildText':
       return huelle(
         `<div class="w-bildtext w-bildtext-${aus(baustein.bildSeite, ['links', 'rechts'] as const, 'links')}">` +
-          `<figure class="w-bildtext-bild">${bildTag(baustein.bild, baustein.alt, k, ersteBild)}</figure>` +
+          `<figure class="w-bildtext-bild">${bildTag(baustein.bild, bildAlt(baustein), k, ersteBild)}</figure>` +
           `<div class="w-text">${markdownZuHtml(baustein.markdown)}</div></div>`,
       );
     case 'galerie':
@@ -462,7 +470,7 @@ export function renderBaustein(baustein: Baustein, k: RenderKontext, ersteBild =
         `<ul class="w-galerie">${baustein.bilder
           .map(
             (g, i) =>
-              `<li><figure>${bildTag(g.bild, g.alt, k, ersteBild && i === 0)}` +
+              `<li><figure>${bildTag(g.bild, bildAlt(g), k, ersteBild && i === 0)}` +
               (g.unterschrift ? `<figcaption>${htmlText(g.unterschrift)}</figcaption>` : '') +
               '</figure></li>',
           )

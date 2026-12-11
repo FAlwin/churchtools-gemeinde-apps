@@ -77,6 +77,7 @@ import { neueStartseite, vorlaeufigeEinstellungen } from '@shared/website/seiten
 import { findeVorlage, neuerBaustein } from '@shared/website/vorlagen';
 import { sollRechte as sollRechteWebsite, type WebsiteNummern } from '@shared/website/rechte';
 import { BILDER_ART } from '@shared/website/mailWerte';
+import { bildAdresseErsetzen } from './vorschauHtml';
 import { rechteAus, type Recht } from '@shared/ct/rollenRechte';
 import type { WebsiteSperre } from '@shared/website/sperre';
 import type { WebsiteStatus } from '@shared/website/status';
@@ -162,6 +163,55 @@ export function demoStarten(fall: string): void {
       }),
     });
   }
+  // Die Bilder der Bildablage (W4-2a): vier Beispielbilder als `data:`-SVG (keine Adresse geht ins Netz). Eintrag wie von
+  // ChurchTools gemessen (11.12.2026); `imageUrl` trägt die Kennung `<dateiId>/<hash>`, die Anzeige holt `bildAdresseErsetzen`.
+  const wikiDateien: Record<string, unknown>[] = [];
+  const bildSvg = new Map<string, string>();
+  let naechsteDatei = 2501;
+  /** Ein Bild in der Ablage anlegen – `name` und Farbe bestimmen das Aussehen. */
+  const bildAblegen = (
+    name: string,
+    groesse: number,
+    breite: number,
+    hoehe: number,
+    farbe: string,
+  ) => {
+    const id = naechsteDatei++;
+    const hash = id.toString(16).padStart(8, '0').repeat(4);
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${breite} ${hoehe}"><rect width="${breite}" height="${hoehe}" fill="${farbe}"/>` +
+      `<text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="${Math.round(breite / 12)}" fill="#fff">${name}</text></svg>`;
+    bildSvg.set(`${id}/${hash}`, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+    const jetzt = new Date(Date.UTC(2026, 11, 1) + (id - 2500) * 3_600_000).toISOString();
+    const eintrag = {
+      id,
+      name,
+      imageUrl: `https://demo.invalid/images/${id}/${hash}`,
+      fileUrl: `https://demo.invalid/files/${id}`,
+      imageMetadata: { aspectRatio: breite / hoehe, width: breite, height: hoehe },
+      type: 'file',
+      size: groesse,
+      meta: { createdDate: jetzt, modifiedDate: jetzt },
+    };
+    wikiDateien.push(eintrag);
+    return eintrag;
+  };
+  if (eingerichtet) {
+    bildAblegen('gottesdienst.jpg', 842_113, 2400, 1600, '#1d4ed8');
+    bildAblegen('jugend-freizeit.jpg', 1_310_552, 2400, 1600, '#0f766e');
+    bildAblegen('kirche-aussen.jpg', 604_201, 1600, 1067, '#92400e');
+    bildAblegen('gemeindecafe.jpg', 710_005, 1600, 1600, '#7c3aed');
+    // Eine Datei, die kein Bild ist (z. B. eine Schrift) – das Fenster zeigt sie nicht.
+    wikiDateien.push({
+      id: 2599,
+      name: 'Quicksand.woff2',
+      fileUrl: 'https://demo.invalid/files/2599',
+      type: 'file',
+      size: 41_000,
+    });
+  }
+  bildAdresseErsetzen((bild) => bildSvg.get(bild.id) ?? null);
+
   /** Eine Einheit so ablegen, wie `einheitSpeichern` es tut: Teile und Kopf. */
   const lege = (einheit: Einheit, id: string, text: string, kategorie = ENTWUERFE) => {
     const { stand, werte: teile } = teileBauen(
@@ -581,6 +631,57 @@ export function demoStarten(fall: string): void {
   /** `?demo=wackelt`: Das erste Schreiben eines Seiteninhalts scheitert vorübergehend (wie ein 503 von ChurchTools). */
   let ausfaelle = fall === 'wackelt' ? 1 : 0;
 
+  // Hochladen (`ctHochladen`) läuft über `XMLHttpRequest`, nicht über `fetch`: die Demo legt die Datei als Bild in die Ablage
+  // (mit etwas Fortschritt, damit die Kachel „Lädt hoch …“ zu sehen ist).
+  class DemoUpload {
+    status = 0;
+    responseText = '';
+    withCredentials = false;
+    upload: {
+      onprogress:
+        | ((e: { loaded: number; total: number; lengthComputable: boolean }) => void)
+        | null;
+      onload: (() => void) | null;
+    } = { onprogress: null, onload: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    private pfad = '';
+    open(_methode: string, adresse: string): void {
+      this.pfad = new URL(adresse, window.location.href).pathname;
+    }
+    setRequestHeader(): void {}
+    abort(): void {}
+    getAllResponseHeaders(): string {
+      return 'content-type: application/json';
+    }
+    send(form: FormData): void {
+      const datei = form.get('files[]');
+      const schritt = (n: number) => {
+        if (n <= 4) {
+          this.upload.onprogress?.({ loaded: n, total: 4, lengthComputable: true });
+          setTimeout(() => schritt(n + 1), 250);
+          return;
+        }
+        this.upload.onload?.();
+        if (
+          !this.pfad.endsWith(`/files/wiki_${BILDER_WIKI}/${BILDER_SEITE}`) ||
+          !(datei instanceof File)
+        ) {
+          this.status = 404;
+          this.responseText = '{}';
+        } else {
+          this.status = 200;
+          this.responseText = JSON.stringify({
+            data: [bildAblegen(datei.name, datei.size, 1600, 1067, '#be185d')],
+          });
+        }
+        this.onload?.();
+      };
+      schritt(1);
+    }
+  }
+  window.XMLHttpRequest = DemoUpload as unknown as typeof XMLHttpRequest;
+
   window.fetch = (input, init) => {
     const url = new URL(
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
@@ -773,6 +874,9 @@ export function demoStarten(fall: string): void {
       }
       return antwort(liste);
     }
+    // Die Dateien der Bildablage (W4-2a): lesen – hochladen geht über `XMLHttpRequest` (unten).
+    if (pfad === `/files/wiki_${BILDER_WIKI}/${BILDER_SEITE}` && method === 'GET')
+      return antwort(wikiDateien);
     // Nichts geht ins Netz: Was hier nicht bekannt ist, bekommt 404 – und wird genannt, damit es auffällt.
     console.warn('Demo: unbekannte Anfrage', method, pfad);
     return antwort(null, 404);

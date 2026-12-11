@@ -421,6 +421,7 @@ export function AnmeldeFormular({
     );
   };
   const personenFehlt = <p className={s.warnline}>Bitte mindestens eine Person eintragen.</p>;
+  /** Eine Person mit eigenem Kopf: jedes Kind, bei „Weitere Personen“ Person 2 … N (Person 1 steht oben, ohne Kopf). */
   const personKarte = (p: Antworten['personen'][number], i: number) => (
     <div key={i} className={s.person}>
       <div className={s['person-top']}>
@@ -448,23 +449,20 @@ export function AnmeldeFormular({
           {plan?.[i] === 'warteliste' && <small className={s.platzWarte}>Warteliste</small>}
           {plan?.[i] === 'kein' && <small className={s.platzNein}>kein Platz</small>}
         </strong>
-        {!baukasten &&
-          schritt.personenAnlegen &&
-          antworten.personen.length > 1 &&
-          !(fuellt && i === 0) && (
-            <button
-              type="button"
-              className={s.xbtn}
-              onClick={() =>
-                setAntworten((a) => ({
-                  ...a,
-                  personen: a.personen.filter((_, j) => j !== i),
-                }))
-              }
-            >
-              Entfernen
-            </button>
-          )}
+        {!baukasten && schritt.personenAnlegen && antworten.personen.length > 1 && (
+          <button
+            type="button"
+            className={s.xbtn}
+            onClick={() =>
+              setAntworten((a) => ({
+                ...a,
+                personen: a.personen.filter((_, j) => j !== i),
+              }))
+            }
+          >
+            Entfernen
+          </button>
+        )}
       </div>
       {platzHinweise(i)}
       {felderVon(i).map((f) => personFeld(p, i, f))}

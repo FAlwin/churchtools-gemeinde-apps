@@ -4,10 +4,11 @@
  * gezeichnet wird in `Einstieg.tsx`.
  */
 import { nurText, type Feld, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import { kannEtwasKosten } from '@shared/anmeldung/preis';
+import { kannEtwasKosten, wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { datumText } from '@shared/ct/datum';
 import { tagAusIso } from '@shared/ct/zeit';
 import type { AnmeldeEinstellungen } from './einrichten';
+import { geburtsdatumHinweis } from './geburtsdatumHinweis';
 
 export type SchrittId = 'termin' | 'anmeldung' | 'formular' | 'bezahlung' | 'freigeben';
 
@@ -26,8 +27,9 @@ const fragen = (felder: Feld[]) =>
 /**
  * **Die Schritte bis zur Freigabe.** Fertig heißt: Ohne das nimmt die Anmeldung nichts an oder schickt Falsches –
  * kein Termin (kein Datum im Formular, kein Löschdatum), kein Anmeldebeginn (ChurchTools nimmt sonst keine Anmeldung
- * an, A0), keine Bankverbindung, obwohl etwas kostet. Das Formular hat immer seine festen Felder und gilt darum als
- * fertig; „Bezahlung“ kommt nur vor, wenn etwas kosten kann. Freigeben ist nie „fertig“ – es ist der letzte Schritt.
+ * an, A0), keine Bankverbindung, obwohl etwas kostet. Das Formular hat immer seine festen Felder und ist fertig, außer
+ * das Geburtsdatum fehlt, wo es gebraucht wird – dieselbe Regel wie der Hinweis im Baukasten (`geburtsdatumHinweis`).
+ * „Bezahlung“ kommt nur vor, wenn etwas kosten kann. Freigeben ist nie „fertig“ – es ist der letzte Schritt.
  */
 export function schritteBisZurFreigabe(
   e: OeffentlicheEinstellungen,
@@ -36,6 +38,8 @@ export function schritteBisZurFreigabe(
 ): Schritt[] {
   const proAnmeldung = fragen(e.formular.anmeldung);
   const proPerson = fragen(e.formular.person);
+  const geburt = geburtsdatumHinweis(e.formular, wozuGeburtsdatum(e.preis), e.wer);
+  const geburtFehlt = !!(geburt.preis ?? geburt.kinder);
   const schritte: Schritt[] = [
     {
       id: 'termin',
@@ -53,10 +57,11 @@ export function schritteBisZurFreigabe(
       id: 'formular',
       titel: 'Formular',
       text:
-        e.wer === 'einzeln'
+        (e.wer === 'einzeln'
           ? `${proAnmeldung + proPerson} Fragen`
-          : `${proAnmeldung} Fragen · ${proPerson} je Person`,
-      fertig: true,
+          : `${proAnmeldung} Fragen · ${proPerson} je Person`) +
+        (geburtFehlt ? ' · Geburtsdatum fehlt' : ''),
+      fertig: !geburtFehlt,
     },
   ];
   if (kannEtwasKosten(e.preis))
@@ -85,7 +90,10 @@ export const NAECHSTER: Record<SchrittId, { satz: string; knopf: string }> = {
     satz: 'Leg fest, ab wann man sich anmelden kann – ohne Beginn nimmt ChurchTools nichts an.',
     knopf: 'Anmeldung einstellen',
   },
-  formular: { satz: 'Sieh dir das Formular an.', knopf: 'Formular öffnen' },
+  formular: {
+    satz: 'Im Formular fehlt das Geburtsdatum – nimm den Baustein dazu.',
+    knopf: 'Formular öffnen',
+  },
   bezahlung: {
     satz: 'Trag die Bankverbindung ein – sie steht in der Bestätigung.',
     knopf: 'Bezahlung eintragen',

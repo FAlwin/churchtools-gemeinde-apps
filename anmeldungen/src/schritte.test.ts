@@ -29,6 +29,17 @@ const kostetMitBank = () => {
   return x;
 };
 
+/** „Nur Kinder“ ohne Geburtsdatum: der Baukasten warnt – dann ist auch der Schritt „Formular“ offen. */
+const kinderOhneGeburt = () => {
+  const x = mitTermin();
+  x.wer = 'kinder';
+  x.formular = {
+    anmeldung: x.formular.anmeldung.filter((f) => f.id !== 'birth'),
+    person: x.formular.person.filter((f) => f.id !== 'birth'),
+  };
+  return x;
+};
+
 /** Jeder Stand vor der Freigabe, mit dem Schritt, der laut Regel dran ist. */
 const STAENDE = [
   { name: 'ohne Termin', e: ohneTermin(), ab: null, dran: 'termin' },
@@ -36,7 +47,26 @@ const STAENDE = [
   { name: 'Termin und Beginn, kostenlos', e: mitTermin(), ab: AB, dran: 'freigeben' },
   { name: 'kostet, Bankverbindung fehlt', e: kostetOhneBank(), ab: AB, dran: 'bezahlung' },
   { name: 'kostet, Bankverbindung da', e: kostetMitBank(), ab: AB, dran: 'freigeben' },
+  { name: 'nur Kinder, Geburtsdatum fehlt', e: kinderOhneGeburt(), ab: AB, dran: 'formular' },
 ] as const;
+
+describe('Schritt „Formular“ und das Geburtsdatum (dieselbe Regel wie im Baukasten)', () => {
+  it('„Nur Kinder“ ohne Geburtsdatum: offen, mit „Geburtsdatum fehlt“', () => {
+    const f = schritteBisZurFreigabe(kinderOhneGeburt(), { ab: AB }, ZONE).find(
+      (x) => x.id === 'formular',
+    )!;
+    expect(f.fertig).toBe(false);
+    expect(f.text).toMatch(/Geburtsdatum fehlt$/);
+  });
+
+  it('Familien ohne Geburtsdatum und ohne Preise nach Alter: fertig', () => {
+    const x = kinderOhneGeburt();
+    x.wer = 'familie';
+    const f = schritteBisZurFreigabe(x, { ab: AB }, ZONE).find((y) => y.id === 'formular')!;
+    expect(f.fertig).toBe(true);
+    expect(f.text).not.toMatch(/Geburtsdatum/);
+  });
+});
 
 describe('Wandernder blauer Knopf (E24)', () => {
   for (const s of STAENDE) {
@@ -63,8 +93,10 @@ describe('Wandernder blauer Knopf (E24)', () => {
     });
   }
 
-  it('der blaue Knopf wandert: bei den fünf Ständen kommen alle möglichen Schritte vor außer dem Formular', () => {
+  it('der blaue Knopf wandert: bei den Ständen kommen alle möglichen Schritte vor', () => {
     const dran = STAENDE.map((s) => s.dran);
-    expect(new Set(dran)).toEqual(new Set(['termin', 'anmeldung', 'bezahlung', 'freigeben']));
+    expect(new Set(dran)).toEqual(
+      new Set(['termin', 'anmeldung', 'formular', 'bezahlung', 'freigeben']),
+    );
   });
 });

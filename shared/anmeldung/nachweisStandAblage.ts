@@ -384,6 +384,27 @@ export const zielName = (z: RechtZiel): string => {
 };
 
 /**
+ * **Den Trägern von „Anmeldungen sehen“ Rechte ergänzen** – die EINE Schleife für alle Ablagen im Datenspeicher der
+ * Erweiterung (Vorlagen, Nachweis-Stand, Einstellungen der Gemeinde): Träger lesen (`assignment-summary`), dann jedem
+ * `soll` ergänzen – nur ergänzen, nie entziehen, jedes Ziel nachgelesen (`rechteErgaenzenAn`). Lässt sich die Liste der
+ * Träger nicht lesen, wird nichts geschrieben.
+ *
+ * `vorab`: ein zusätzliches Ziel mit eigenem Soll, das VOR den Trägern geschrieben wird (die Leiter-Rolle der Nachweise).
+ * Liefert alle Ziele in der Reihenfolge, in der sie bedient wurden.
+ */
+export async function traegerRechteErgaenzen(
+  ct: CtPort,
+  n: DatenRechteNummern,
+  soll: SollRecht[],
+  vorab?: { ziel: RechtZiel; soll: SollRecht[] },
+): Promise<RechtZiel[]> {
+  const traeger = await rechtTraegerLesen(ct, n.modulSehen);
+  if (vorab) await rechteErgaenzenAn(ct, vorab.ziel, vorab.soll, zielName(vorab.ziel));
+  for (const z of traeger) await rechteErgaenzenAn(ct, z, soll, zielName(z));
+  return vorab ? [vorab.ziel, ...traeger] : traeger;
+}
+
+/**
  * **Kategorie anlegen und Rechte ergänzen** (E22) – nur mit „Berechtigungen verwalten“ (Admin). Wiederholbar: legt nur an,
  * was fehlt, entzieht nie etwas, liest jedes Ziel nach. Läuft beim Speichern einer Nachweis-Art und beim Öffnen der Seite
  * durch einen Admin – so bekommen neue Träger von „Anmeldungen sehen“ das Leserecht von selbst.
@@ -415,10 +436,7 @@ export async function standAblageSichern(
     { authId: n.datenAendern, name: 'Daten „Nachweis-Stand“ ändern', dataId: kategorie },
   ];
   const leiter: RechtZiel = { art: 'group_type_role', id: leiterRolle };
-  const traeger = await rechtTraegerLesen(ct, n.modulSehen);
   // Steht die Leiter-Rolle selbst unter den Trägern, schreibt ihr zweiter Durchgang nichts mehr (Lesen ⊂ Schreiben).
-  const ziele = [leiter, ...traeger];
-  for (const z of ziele)
-    await rechteErgaenzenAn(ct, z, z === leiter ? schreiben : lesen, zielName(z));
+  const ziele = await traegerRechteErgaenzen(ct, n, lesen, { ziel: leiter, soll: schreiben });
   return { kategorie, ziele };
 }

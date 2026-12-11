@@ -25,12 +25,7 @@
  *   an der Kategorie hat, kann per Schnittstelle jede Vorlage löschen (gemessen 11.12.2026: eine Person ohne Löschrecht
  *   löschte die Vorlage eines Admins, 204). Überschreiben konnte sie sie ohnehin schon; für Vorlagen hingenommen.
  */
-import {
-  rechteErgaenzenAn,
-  rechtTraegerLesen,
-  type CtPort,
-  type SollRecht,
-} from '../ct/gruppenart';
+import type { CtPort, SollRecht } from '../ct/gruppenart';
 import {
   MAX_ZEICHEN,
   inhaltAus,
@@ -45,7 +40,7 @@ import {
   type ModulPort,
   type Wert,
 } from '../ct/modulDaten';
-import { datenRechteLesen, zielName } from './nachweisStandAblage';
+import { datenRechteLesen, traegerRechteErgaenzen } from './nachweisStandAblage';
 import { NACHWEIS_MODULRECHT } from './nachweise';
 import { STANDARD_BEZAHLUNG } from './bezahlung';
 import {
@@ -403,7 +398,6 @@ export async function vorlagenAblageSichern(
     { authId: n.datenAnlegen, name: 'Daten „Vorlagen“ anlegen', dataId: kategorie },
     { authId: n.datenAendern, name: 'Daten „Vorlagen“ ändern', dataId: kategorie },
   ];
-  for (const z of await rechtTraegerLesen(ct, n.modulSehen))
-    await rechteErgaenzenAn(ct, z, soll, zielName(z));
+  await traegerRechteErgaenzen(ct, n, soll);
   return { kategorie };
 }

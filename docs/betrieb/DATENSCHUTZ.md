@@ -122,7 +122,9 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
   Absagen auf der Warteliste über `mailto:` bzw. die Zwischenablage.
 - Titelbild und Logo als Gruppenbild (`/files/groupimage/{id}`).
 - Erweiterungs-Speicher `anmeldungen-einstellungen`: Vorgaben für neue Personen (IDs), Formular-Adresse, Zahlarten
-  (`anmeldungen/src/gemeinde.ts:42-52`). Keine Personendaten.
+  (`anmeldungen/src/gemeinde.ts:42-52`). Keine Personendaten. Lesen dürfen es alle mit „„Anmeldungen“ sehen“
+  (Kategorie sehen + Daten sehen, von einem Admin automatisch ergänzt, `shared/anmeldung/einstellungenLeserecht.ts`);
+  Ändern nur Gruppen-Admins.
 
 **Löschen**
 

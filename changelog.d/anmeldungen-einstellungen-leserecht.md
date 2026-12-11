@@ -1,0 +1,3 @@
+### Behoben (Anmeldungen)
+
+- **Nicht-Admins sehen nicht mehr „Erst einrichten“:** Wer „Anmeldungen“ sehen darf, aber keine Admin-Rechte hat (z. B. Leitungen der Nachweis-Gruppen), bekam auf der Startseite den Hinweis „Erst einrichten“, obwohl die Gemeinde längst eingerichtet war – ChurchTools zeigte ihnen die gespeicherten Einstellungen nicht. Jetzt ergänzt die Erweiterung allen mit „Anmeldungen sehen“ automatisch das **Leserecht** auf die Einstellungen (nur Lesen, nie Ändern; es wird nichts entzogen). Das passiert still, sobald ein Admin die Einstellungen speichert oder die Erweiterung öffnet. Wer später „Anmeldungen sehen“ bekommt, hat das Leserecht nach dem nächsten Öffnen durch einen Admin.

@@ -345,7 +345,8 @@ einzelne Personen **absagen** (mit Rückfrage), sieht die **Bankdaten** (wenn et
 
 Jeder Link zu einer Anmeldung lautet dann `https://anmeldung.eure-gemeinde.de/#eure-instanz.church.tools/<Nummer>`
 – hinter `#` stehen Instanz und Gruppe. Damit Veranstalter die Adresse bekommen, brauchen sie das Recht, die
-Kategorie „Einstellungen der Anmeldungen“ zu **sehen**.
+Kategorie „Einstellungen der Anmeldungen“ zu **sehen** – das ergänzt die Erweiterung selbst (siehe „In ChurchTools
+einrichten“).
 
 ## In ChurchTools einrichten
 
@@ -408,8 +409,11 @@ Erweiterung ChurchTools wie ein Gast, ob Anmeldungen angenommen werden, und sagt
 für neue Personen – einmal für alle Veranstaltungen. Ohne gespeicherte Einstellung gilt der Vorschlag
 „Interessent“ und – wenn es nur einen gibt – der einzige Standort und Bereich. Gespeichert im Datenbereich der
 Erweiterung (Kategorie „Einstellungen der Anmeldungen“, beim ersten Speichern angelegt). Damit Veranstalter die
-gespeicherte Wahl beim Freigeben bekommen, brauchen sie in ChurchTools das Recht, diese Kategorie zu **sehen**;
-ohne das gilt für sie der Vorschlag.
+gespeicherte Wahl beim Freigeben bekommen – und damit sie die Startseite nicht für „noch nicht eingerichtet“ halten –,
+brauchen sie in ChurchTools das Recht, diese Kategorie zu **sehen** (Kategorie sehen + Daten sehen, nur Lesen). Das
+bekommen **alle mit „„Anmeldungen“ sehen“ automatisch**: Speichert ein Admin die Einstellungen oder öffnet er die
+Erweiterung (einmal je Seitenaufruf, still im Hintergrund), ergänzt sie diese zwei Rechte – nur ergänzen, nie
+entziehen. Wer später „Anmeldungen sehen“ bekommt, hat das Leserecht nach dem nächsten Öffnen durch einen Admin.
 
 **Wer bei einer Anmeldung Mitglied wird** (Alwin, 14.10.2026, „Variante A“): genau die Personen unter „Wer
 nimmt teil?“. Name der Kontaktperson („Angemeldet von“), Telefon, Bemerkungen, Betrag, Aufschlüsselung, Auswahl

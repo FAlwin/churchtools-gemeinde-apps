@@ -4,7 +4,7 @@
  * `ctHochladen` (mit Fortschritt) zum Hochladen und der Wert `website-bilder` in „Entwürfe“ für den Ort der Ablage.
  */
 import { ctAnfrage, ctDaten, ctHochladen } from '@ui/ct/verbindung';
-import { ApiError } from '@ui/ct/fehler';
+import { ApiError, Unklar } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 import { werteLesen } from '@shared/ct/modulDaten';
 import {
@@ -33,7 +33,10 @@ const port: AblagePort = {
     return ctHochladen(pfad, form, { verweigert: HOCHLADEN_VERWEIGERT, fortschritt });
   },
   loeschen: (pfad) => ctAnfrage(pfad, { method: 'DELETE', verweigert: LOESCHEN_VERWEIGERT }),
-  fehler: (status, meldung) => new ApiError(status, meldung),
+  // Ein 502 aus der Regel („nicht in der Liste“, „lässt sich nicht prüfen“) sagt selbst, was Sache ist – ohne `Unklar` machte
+  // `fehlerMeldung` daraus „ChurchTools antwortet gerade nicht“ und die Meldung ginge verloren.
+  fehler: (status, meldung) =>
+    status === 502 ? new Unklar(meldung) : new ApiError(status, meldung),
 };
 
 /** Alles, was das Fenster und die Bildfelder von der Ablage wissen: wo sie liegt (`null`: nicht eingerichtet) und was darin liegt. */

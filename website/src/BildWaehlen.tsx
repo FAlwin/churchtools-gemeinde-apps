@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { BildKachel } from '@ui/bedienung/BildKachel';
+import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Icon } from '@ui/icons/icons';
 import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
 import { tagPunkt } from '@shared/ct/datum';
 import type { AblageBild } from '@shared/website/bilder';
+import { UNKLAR_TEXT, benutztText, type Benutzung } from '@shared/website/bildBenutzung';
 import { BildAnsicht } from './BildAnsicht';
 import { useBilder } from './bilderKontext';
 import styles from './Bilder.module.scss';
@@ -23,7 +25,7 @@ const maße = (b: AblageBild): string =>
   b.bild.breite && b.bild.hoehe ? `${b.bild.breite} × ${b.bild.hoehe}` : '';
 
 /** „<Name> · 1600 × 1067 · hochgeladen am 11.12.2026“ – was das gewählte Bild über sich sagt. */
-function Auskunft({ b }: { b: AblageBild }) {
+function Auskunft({ b, children }: { b: AblageBild; children?: ReactNode }) {
   const teile = [
     maße(b),
     b.erstellt ? `hochgeladen am ${tagPunkt(tagAusIso(b.erstellt, gemeindeZeitzone()))}` : '',
@@ -32,6 +34,7 @@ function Auskunft({ b }: { b: AblageBild }) {
     <p className={styles.leiste}>
       <b>{b.name}</b>
       {teile.map((t) => ` · ${t}`).join('')}
+      {children}
     </p>
   );
 }
@@ -43,7 +46,10 @@ function Auskunft({ b }: { b: AblageBild }) {
  * hochgeladenes Bild ist sofort gewählt. Das Fenster liegt als zweites über dem Baustein-Fenster (`Sheet`); Escape und X
  * schließen nur dieses.
  *
- * Unten links bleibt im Fußbereich Platz (`links` am `Sheet`) – dort kommt in W4-2b „Löschen“ hin.
+ * **Löschen (W4-2b, E-W34):** unten links, nur für die Leitung der Website (`loeschen` im Kontext) und nur bei genau EINEM gewählten
+ * Bild. Gesperrt, solange das Bild irgendwo benutzt wird (oder sich das nicht prüfen lässt); die Infozeile sagt, wo. Der Klick
+ * fragt nach; gelöscht wird erst, nachdem die Benutzung **noch einmal frisch** gelesen ist, und gilt erst, wenn das Bild aus
+ * der neu gelesenen Liste verschwunden ist.
  */
 export function BildWaehlen({
   mehrfach = false,
@@ -60,7 +66,7 @@ export function BildWaehlen({
   onUebernehmen: (bilder: AblageBild[]) => void;
   onAbbrechen: () => void;
 }) {
-  const { stand, anfordern, neu, hochladen } = useBilder();
+  const { stand, anfordern, neu, hochladen, loeschen } = useBilder();
   // Beim Öffnen frisch lesen (andere laden auch hoch) – leise, die Kacheln bleiben stehen; war noch nichts da, wird jetzt gelesen.
   const schonDa = useRef(stand.art === 'fertig');
   useEffect(() => {
@@ -76,6 +82,56 @@ export function BildWaehlen({
   const eingerichtet = stand.art === 'fertig' && stand.daten.ablage !== null;
   const gewaehlteBilder = wahl.flatMap((id) => bilder.find((b) => b.bild.id === id) ?? []);
   const letztes = gewaehlteBilder.at(-1);
+
+  // ── Löschen (nur Leitung der Website) ──
+  /** Das Bild im Baustein zählt als benutzt – man löscht nicht das, was man gerade bearbeitet. */
+  const ausserdem = useRef<string[]>(gewaehlt ? [gewaehlt] : []).current;
+  const loeschbar = loeschen !== null && gewaehlteBilder.length === 1 ? gewaehlteBilder[0] : null;
+  const loeschbarId = loeschbar?.bild.id ?? null;
+  const benutzungPruefen = loeschen?.benutzung;
+  const [benutzung, setBenutzung] = useState<{ id: string; lage: Benutzung } | null>(null);
+  const [neuPruefen, setNeuPruefen] = useState(0);
+  useEffect(() => {
+    if (!benutzungPruefen || loeschbarId === null) return;
+    const bild = bilder.find((b) => b.bild.id === loeschbarId);
+    if (!bild) return;
+    let aktuell = true;
+    benutzungPruefen(bild, ausserdem).then(
+      (lage) => aktuell && setBenutzung({ id: loeschbarId, lage }),
+      () =>
+        aktuell && setBenutzung({ id: loeschbarId, lage: { art: 'unklar', grund: UNKLAR_TEXT } }),
+    );
+    return () => {
+      aktuell = false;
+    };
+    // `bilder` bleibt draußen: Eine neu gelesene Liste ändert nichts daran, wo das Bild steckt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [benutzungPruefen, loeschbarId, neuPruefen, ausserdem]);
+  /** Die Lage zum gerade gewählten Bild – `null`, solange sie noch gelesen wird (dann bleibt „Löschen“ gesperrt). */
+  const lage = loeschbarId !== null && benutzung?.id === loeschbarId ? benutzung.lage : null;
+  const [frage, setFrage] = useState(false);
+  const [loeschtGerade, setLoeschtGerade] = useState(false);
+  const [loeschFehler, setLoeschFehler] = useState<string | null>(null);
+  const loeschenAusfuehren = useCallback(
+    async (bild: AblageBild) => {
+      if (!loeschen) return;
+      setLoeschtGerade(true);
+      setLoeschFehler(null);
+      try {
+        await loeschen.ausfuehren(bild, ausserdem);
+        setWahl((w) => w.filter((id) => id !== bild.bild.id));
+        setBenutzung(null);
+        setFrage(false);
+      } catch (e) {
+        setLoeschFehler(fehlerMeldung(e).text);
+        setNeuPruefen((n) => n + 1); // vielleicht ist es inzwischen benutzt – die Infozeile neu lesen
+        neu();
+      } finally {
+        setLoeschtGerade(false);
+      }
+    },
+    [loeschen, ausserdem, neu],
+  );
 
   const klick = (b: AblageBild) => {
     setMeldungen([]);
@@ -110,126 +166,170 @@ export function BildWaehlen({
   };
 
   return (
-    <Sheet
-      title="Bild wählen"
-      onClose={onAbbrechen}
-      onAbbrechen={onAbbrechen}
-      beschaeftigt={laeuft !== null}
-      knoepfe={
-        <FensterKnopf
-          disabled={gewaehlteBilder.length === 0 || laeuft !== null}
-          onClick={() => uebernehmen(gewaehlteBilder)}
-        >
-          {mehrfach && gewaehlteBilder.length > 0
-            ? `${gewaehlteBilder.length} übernehmen`
-            : 'Übernehmen'}
-        </FensterKnopf>
-      }
-      mittel
-      handyVoll
-    >
-      {meldungen.map((m) => (
-        <p key={m} role="alert" className={styles.meldung}>
-          {m}
-        </p>
-      ))}
-
-      {stand.art === 'fehler' && (
-        <div role="alert" className={styles.meldung}>
-          {stand.fehler.text}
-          {stand.fehler.nochmal && (
-            <FensterKnopf art="zweit" className={styles.nochmal} onClick={neu}>
-              Erneut versuchen
-            </FensterKnopf>
-          )}
-        </div>
-      )}
-
-      {stand.art === 'fertig' && !eingerichtet && (
-        <p className={styles.leer}>
-          Die Bildablage ist noch nicht eingerichtet – die Leitung legt sie unter Einstellungen →
-          „Wer darf was“ mit „Rechte setzen“ an.
-        </p>
-      )}
-
-      {(stand.art === 'laedt' || stand.art === 'aus') && (
-        <p className={styles.leer}>Die Bilder werden geladen …</p>
-      )}
-
-      {eingerichtet && (
-        <>
-          <div className={styles.oben}>
+    <>
+      <Sheet
+        title="Bild wählen"
+        onClose={onAbbrechen}
+        onAbbrechen={onAbbrechen}
+        beschaeftigt={laeuft !== null || loeschtGerade}
+        links={
+          loeschen && (
             <FensterKnopf
-              art="zweit"
-              className={styles.hochladen}
-              disabled={laeuft !== null}
-              onClick={() => eingabe.current?.click()}
-            >
-              <Icon name="hochladen" size={18} />
-              Hochladen
-            </FensterKnopf>
-            <p className={styles.rechte}>
-              Nur Bilder hochladen, die wir nutzen dürfen; erkennbare Personen müssen einverstanden
-              sein.
-            </p>
-            <input
-              ref={eingabe}
-              type="file"
-              hidden
-              multiple
-              accept={ANNEHMEN}
-              data-testid="bild-datei"
-              onChange={(e) => {
-                const dateien = [...(e.target.files ?? [])];
-                e.target.value = ''; // dieselbe Datei darf noch einmal gewählt werden
-                if (dateien.length > 0) void dateienHochladen(dateien);
+              art="loeschen"
+              disabled={lage?.art !== 'frei' || laeuft !== null || loeschtGerade}
+              onClick={() => {
+                setLoeschFehler(null);
+                setFrage(true);
               }}
-            />
-          </div>
+            >
+              Löschen
+            </FensterKnopf>
+          )
+        }
+        knoepfe={
+          <FensterKnopf
+            disabled={gewaehlteBilder.length === 0 || laeuft !== null}
+            onClick={() => uebernehmen(gewaehlteBilder)}
+          >
+            {mehrfach && gewaehlteBilder.length > 0
+              ? `${gewaehlteBilder.length} übernehmen`
+              : 'Übernehmen'}
+          </FensterKnopf>
+        }
+        mittel
+        handyVoll
+      >
+        {meldungen.map((m) => (
+          <p key={m} role="alert" className={styles.meldung}>
+            {m}
+          </p>
+        ))}
 
-          {bilder.length === 0 && laeuft === null ? (
-            <p className={styles.leer}>
-              Noch keine Bilder in der Ablage.
-              <br />
-              Lade das erste hoch.
-            </p>
-          ) : (
-            <ul className={styles.raster}>
-              {laeuft && (
-                <li>
-                  <BildKachel name="Lädt hoch …" disabled>
-                    <span className={styles.laedt}>
-                      <span>
-                        Lädt hoch …{laeuft.von > 1 ? ` (${laeuft.nr} von ${laeuft.von})` : ''}
+        {stand.art === 'fehler' && (
+          <div role="alert" className={styles.meldung}>
+            {stand.fehler.text}
+            {stand.fehler.nochmal && (
+              <FensterKnopf art="zweit" className={styles.nochmal} onClick={neu}>
+                Erneut versuchen
+              </FensterKnopf>
+            )}
+          </div>
+        )}
+
+        {stand.art === 'fertig' && !eingerichtet && (
+          <p className={styles.leer}>
+            Die Bildablage ist noch nicht eingerichtet – die Leitung legt sie unter Einstellungen →
+            „Wer darf was“ mit „Rechte setzen“ an.
+          </p>
+        )}
+
+        {(stand.art === 'laedt' || stand.art === 'aus') && (
+          <p className={styles.leer}>Die Bilder werden geladen …</p>
+        )}
+
+        {eingerichtet && (
+          <>
+            <div className={styles.oben}>
+              <FensterKnopf
+                art="zweit"
+                className={styles.hochladen}
+                disabled={laeuft !== null}
+                onClick={() => eingabe.current?.click()}
+              >
+                <Icon name="hochladen" size={18} />
+                Hochladen
+              </FensterKnopf>
+              <p className={styles.rechte}>
+                Nur Bilder hochladen, die wir nutzen dürfen; erkennbare Personen müssen
+                einverstanden sein.
+              </p>
+              <input
+                ref={eingabe}
+                type="file"
+                hidden
+                multiple
+                accept={ANNEHMEN}
+                data-testid="bild-datei"
+                onChange={(e) => {
+                  const dateien = [...(e.target.files ?? [])];
+                  e.target.value = ''; // dieselbe Datei darf noch einmal gewählt werden
+                  if (dateien.length > 0) void dateienHochladen(dateien);
+                }}
+              />
+            </div>
+
+            {bilder.length === 0 && laeuft === null ? (
+              <p className={styles.leer}>
+                Noch keine Bilder in der Ablage.
+                <br />
+                Lade das erste hoch.
+              </p>
+            ) : (
+              <ul className={styles.raster}>
+                {laeuft && (
+                  <li>
+                    <BildKachel name="Lädt hoch …" disabled>
+                      <span className={styles.laedt}>
+                        <span>
+                          Lädt hoch …{laeuft.von > 1 ? ` (${laeuft.nr} von ${laeuft.von})` : ''}
+                        </span>
+                        <span className={styles.balken}>
+                          <i style={{ width: `${Math.round(laeuft.anteil * 100)}%` }} />
+                        </span>
                       </span>
-                      <span className={styles.balken}>
-                        <i style={{ width: `${Math.round(laeuft.anteil * 100)}%` }} />
-                      </span>
-                    </span>
-                  </BildKachel>
-                </li>
-              )}
-              {bilder.map((b) => {
-                const nr = wahl.indexOf(b.bild.id) + 1;
-                return (
-                  <li key={b.bild.id}>
-                    <BildKachel
-                      name={b.name}
-                      an={nr > 0}
-                      marke={mehrfach ? nr : <Icon name="check" size={14} />}
-                      onClick={() => klick(b)}
-                      onDoubleClick={() => !mehrfach && uebernehmen([b])}
-                    >
-                      <BildAnsicht bild={b.bild} breite={320} />
                     </BildKachel>
                   </li>
-                );
-              })}
-            </ul>
+                )}
+                {bilder.map((b) => {
+                  const nr = wahl.indexOf(b.bild.id) + 1;
+                  return (
+                    <li key={b.bild.id}>
+                      <BildKachel
+                        name={b.name}
+                        an={nr > 0}
+                        marke={mehrfach ? nr : <Icon name="check" size={14} />}
+                        onClick={() => klick(b)}
+                        onDoubleClick={() => !mehrfach && uebernehmen([b])}
+                      >
+                        <BildAnsicht bild={b.bild} breite={320} />
+                      </BildKachel>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {letztes && (
+              <Auskunft b={letztes}>
+                {loeschbar && lage?.art === 'benutzt' && (
+                  <span className={styles.benutzt}>{benutztText(lage.wo)}</span>
+                )}
+                {loeschbar && lage?.art === 'unklar' && (
+                  <span className={styles.benutzt}>{UNKLAR_TEXT}</span>
+                )}
+                {loeschbar && lage?.art === 'frei' && (
+                  <span className={styles.benutzt}>Noch nirgends benutzt.</span>
+                )}
+              </Auskunft>
+            )}
+          </>
+        )}
+      </Sheet>
+      {frage && loeschbar && (
+        <ConfirmDialog
+          title="Bild löschen?"
+          message={`„${loeschbar.name}“ verschwindet aus der Bildablage. Das lässt sich nicht rückgängig machen.`}
+          confirmLabel={loeschtGerade ? 'Wird gelöscht …' : 'Löschen'}
+          beschaeftigt={loeschtGerade}
+          onCancel={() => setFrage(false)}
+          onConfirm={() => void loeschenAusfuehren(loeschbar)}
+        >
+          {loeschFehler && (
+            <p role="alert" className={styles.meldung}>
+              {loeschFehler}
+            </p>
           )}
-          {letztes && <Auskunft b={letztes} />}
-        </>
+        </ConfirmDialog>
       )}
-    </Sheet>
+    </>
   );
 }

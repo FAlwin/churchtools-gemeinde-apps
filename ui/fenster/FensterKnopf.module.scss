@@ -60,6 +60,12 @@
   background: none;
   color: var(--red);
 
+  // Gesperrt (z. B. „Bild löschen“, solange das Bild benutzt wird): grau statt blass-rot – damit sieht man, dass es nicht geht.
+  &:disabled {
+    color: var(--text3);
+    opacity: 1;
+  }
+
   @media (hover: hover) {
     &:hover:not(:disabled) {
       text-decoration: underline;

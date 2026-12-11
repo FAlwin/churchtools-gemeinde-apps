@@ -76,6 +76,7 @@ import {
 import { neueStartseite, vorlaeufigeEinstellungen } from '@shared/website/seitenListe';
 import { findeVorlage, neuerBaustein } from '@shared/website/vorlagen';
 import { sollRechte as sollRechteWebsite, type WebsiteNummern } from '@shared/website/rechte';
+import { bildIdAusAdresse } from '@shared/website/bilder';
 import { BILDER_ART } from '@shared/website/mailWerte';
 import { bildAdresseErsetzen } from './vorschauHtml';
 import { rechteAus, type Recht } from '@shared/ct/rollenRechte';
@@ -320,11 +321,37 @@ export function demoStarten(fall: string): void {
       pfad: 'unsere-gruppen',
       abschnitte: [...gruppenAbschnitte, dunkelZwei, leereSpalte, html],
     };
+    // „Bild löschen“ (W4-2b): „gottesdienst.jpg“ steckt im Impressum – gesperrt, mit „Wird benutzt auf …“; die anderen Bilder der Ablage
+    // sind frei und lassen sich löschen.
+    const benutztesBild = wikiDateien.find((e) => e.name === 'gottesdienst.jpg');
+    const benutztId = bildIdAusAdresse(benutztesBild?.imageUrl);
     const impressum: Seite = {
       id: 'demo-impressum',
       titel: 'Impressum',
       pfad: 'impressum',
-      abschnitte: [],
+      abschnitte:
+        benutztId === null
+          ? []
+          : [
+              {
+                id: id(),
+                gestaltung: gruppenAbschnitte[0].gestaltung,
+                aufteilung: '1',
+                spalten: [
+                  {
+                    id: id(),
+                    bausteine: [
+                      {
+                        typ: 'bild',
+                        id: id(),
+                        bild: { id: benutztId, breite: 2400, hoehe: 1600 },
+                        alt: 'Gottesdienst in der Gemeinde',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
     };
     for (const s of [start, gruppen, impressum]) lege('seite', s.id, seiteAlsText(s));
     const menue: Menue = {
@@ -877,6 +904,14 @@ export function demoStarten(fall: string): void {
     // Die Dateien der Bildablage (W4-2a): lesen – hochladen geht über `XMLHttpRequest` (unten).
     if (pfad === `/files/wiki_${BILDER_WIKI}/${BILDER_SEITE}` && method === 'GET')
       return antwort(wikiDateien);
+    // Ein Bild löschen (W4-2b): wie ChurchTools – 204, die Datei ist aus der Liste.
+    const dateiLoeschen = /^\/files\/(\d+)$/.exec(pfad);
+    if (dateiLoeschen && method === 'DELETE') {
+      const i = wikiDateien.findIndex((e) => e.id === Number(dateiLoeschen[1]));
+      if (i < 0) return antwort(null, 404);
+      wikiDateien.splice(i, 1);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
     // Nichts geht ins Netz: Was hier nicht bekannt ist, bekommt 404 – und wird genannt, damit es auffällt.
     console.warn('Demo: unbekannte Anfrage', method, pfad);
     return antwort(null, 404);

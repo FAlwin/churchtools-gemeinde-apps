@@ -8,7 +8,8 @@ import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Icon } from '@ui/icons/icons';
 import type { Schreiber } from '@shared/ct/sperre';
-import { onlineSicht, seitenLage } from '@shared/website/freigabe';
+import { fehltVorDemOnline } from '@shared/website/bildPflicht';
+import { kannEinreichen, onlineSicht, seitenLage } from '@shared/website/freigabe';
 import type { UntergruppenKategorie } from '@shared/website/einrichten';
 import type { Menue, Seite } from '@shared/website/modell';
 import type { SeitenStatus } from '@shared/website/status';
@@ -221,6 +222,18 @@ export function Seiten({
     aktuell && stand ? (stand.status[aktuell.id] ?? null) : null;
   const aktuellLage =
     aktuell && freigabe ? seitenLage(aktuell, onlineStaende, sicht?.falsch) : null;
+  /**
+   * **Was vor dem Einreichen bzw. Veröffentlichen noch fehlt** (Bildbeschreibung, E-W35) – nur, wo die Handlung überhaupt gilt
+   * (nicht, wenn die Seite schon so online steht). Die Sperre selbst sitzt in `statusSetzen` und `gibFrei`.
+   */
+  const fehltVorOnline =
+    aktuell && freigabe
+      ? fehltVorDemOnline(aktuell, darfFrei ? 'veroeffentlichen' : 'einreichen')
+      : null;
+  const handlungGilt = darfFrei
+    ? aktuellLage !== 'gleich'
+    : kannEinreichen(aktuellLage, aktuellStatus);
+  const fehlt = handlungGilt ? fehltVorOnline : null;
 
   /** Den Status einer Seite im gelesenen Stand ersetzen (`null`: entfernt) – ohne neu zu lesen (er wurde nachgelesen). */
   const statusUebernehmen = (id: string, neu: SeitenStatus | null) =>
@@ -507,14 +520,19 @@ export function Seiten({
                       darfFreigeben={darfFrei}
                       beschaeftigt={laeuft}
                       gesperrt={ungespeichert}
+                      fehlt={fehlt !== null}
                       onEinreichen={() => void einreichen(aktuell)}
                       onVeroeffentlichen={() => void veroeffentlichen(aktuell)}
                     />
                   )
                 }
                 freigabeBand={
-                  freigabe && <FreigabeBand status={aktuellStatus} darfFreigeben={darfFrei} />
+                  freigabe && (
+                    <FreigabeBand status={aktuellStatus} darfFreigeben={darfFrei} fehlt={fehlt} />
+                  )
                 }
+                // „Löschen“ im Fenster „Bild wählen“ (W4-2b, E-W34): nur die Leitung der Website – dieselbe Regel wie für Aussehen und Menü.
+                bildLoeschen={freigabe && websiteLeitung ? (kategorien ?? undefined) : undefined}
               />
             ) : (
               <section className={styles.arbeit} aria-label="Vorschau">

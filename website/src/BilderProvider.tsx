@@ -1,12 +1,24 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@ui/ct/fehler';
 import { useLaden } from '@ui/ct/useLaden';
-import { bildHochladen, bilderLageLesen } from './bildablage';
+import { bildHochladen, bildLoeschen, bilderLageLesen } from './bildablage';
 import { BilderKontext, type BilderWert } from './bilderKontext';
-import type { EntwurfsOrt } from './daten';
+import { ladeBenutzung, type EntwurfsOrt, type FreigabeKategorien } from './daten';
 
 /** Liest die Bildablage der Seite (einmal, auf Anforderung) und reicht sie an alle Bildfelder weiter – siehe `bilderKontext.ts`. */
-export function BilderProvider({ ort, children }: { ort: EntwurfsOrt; children: ReactNode }) {
+export function BilderProvider({
+  ort,
+  loeschen: loeschenOrt,
+  children,
+}: {
+  ort: EntwurfsOrt;
+  /**
+   * Die Kategorien, in denen das Bild benutzt sein kann (Entwürfe, alle Veröffentlicht-Kategorien) – **nur für die Leitung der
+   * Website** (W4-2b, E-W34). Fehlt es, gibt es im Fenster kein „Löschen“.
+   */
+  loeschen?: FreigabeKategorien;
+  children: ReactNode;
+}) {
   const { modul, kategorie } = ort;
   const [an, setAn] = useState(false);
   const anfordern = useCallback(() => setAn(true), []);
@@ -28,9 +40,27 @@ export function BilderProvider({ ort, children }: { ort: EntwurfsOrt; children: 
     },
     [setze],
   );
+  const loeschen = useMemo<BilderWert['loeschen']>(
+    () =>
+      loeschenOrt
+        ? {
+            benutzung: (bild, ausserdem) => ladeBenutzung(loeschenOrt, bild.bild.id, ausserdem),
+            ausfuehren: async (bild, ausserdem) => {
+              const s = standRef.current;
+              if (s.art !== 'fertig' || !s.daten.ablage)
+                throw new ApiError(409, 'Die Bildablage ist nicht eingerichtet.');
+              const liste = await bildLoeschen(s.daten.ablage, bild, () =>
+                ladeBenutzung(loeschenOrt, bild.bild.id, ausserdem),
+              );
+              setze({ ablage: s.daten.ablage, bilder: liste });
+            },
+          }
+        : null,
+    [loeschenOrt, setze],
+  );
   const wert = useMemo(
-    () => ({ stand, anfordern, neu, hochladen }),
-    [stand, anfordern, neu, hochladen],
+    () => ({ stand, anfordern, neu, hochladen, loeschen }),
+    [stand, anfordern, neu, hochladen, loeschen],
   );
   return <BilderKontext.Provider value={wert}>{children}</BilderKontext.Provider>;
 }

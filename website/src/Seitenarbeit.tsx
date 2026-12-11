@@ -40,6 +40,7 @@ import {
   uebernimmBearbeitung,
   type Beginn as SeitenBeginn,
   type EntwurfsOrt,
+  type FreigabeKategorien,
 } from './daten';
 import { neueId } from './ids';
 import type { EditorAktion } from './nachricht';
@@ -111,6 +112,7 @@ export function Seitenarbeit({
   loeschen,
   freigabeLeiste,
   freigabeBand,
+  bildLoeschen,
 }: {
   /** Die gespeicherte Seite beim Öffnen. */
   seite: Seite;
@@ -141,6 +143,8 @@ export function Seitenarbeit({
   freigabeLeiste?: ReactNode;
   /** Das Band darunter (Anmerkung der Leitung, angefragtes Löschen). */
   freigabeBand?: ReactNode;
+  /** „Löschen“ im Fenster „Bild wählen“ (W4-2b, E-W34): nur für die Leitung der Website – die Kategorien, in denen ein Bild stecken kann. */
+  bildLoeschen?: FreigabeKategorien;
 }) {
   const [arbeit, setArbeit] = useState<Seite>(seite);
   const [arbeitMenue, setArbeitMenue] = useState<Menue | null>(stand.menue);
@@ -648,7 +652,9 @@ export function Seitenarbeit({
         bearbeiten={fremd ? undefined : bearbeiten}
         version={zeichneNeu}
       />
-      <BilderProvider ort={ort}>{fenster}</BilderProvider>
+      <BilderProvider ort={ort} loeschen={bildLoeschen}>
+        {fenster}
+      </BilderProvider>
     </section>
   );
 }

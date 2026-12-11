@@ -23,6 +23,7 @@ export function FreigabeLeiste({
   darfFreigeben,
   beschaeftigt,
   gesperrt,
+  fehlt = false,
   onEinreichen,
   onVeroeffentlichen,
 }: {
@@ -33,12 +34,14 @@ export function FreigabeLeiste({
   beschaeftigt: boolean;
   /** Etwas an der Seite ist noch nicht gespeichert – dann geht weder Einreichen noch Veröffentlichen. */
   gesperrt: boolean;
+  /** Es fehlt noch eine Bildbeschreibung (E-W35): Einreichen und Veröffentlichen sind gesperrt, der Hinweis steht im Band darunter. */
+  fehlt?: boolean;
   onEinreichen: () => void;
   onVeroeffentlichen: () => void;
 }) {
   const handy = useMedienAbfrage(HANDY_BREITE);
   const e = seitenEtikett(status, lage);
-  const aus = beschaeftigt || gesperrt;
+  const aus = beschaeftigt || gesperrt || fehlt;
   return (
     <>
       {e && (
@@ -75,17 +78,28 @@ export function FreigabeLeiste({
 export function FreigabeBand({
   status,
   darfFreigeben,
+  fehlt = null,
 }: {
   status: SeitenStatus | null;
   darfFreigeben: boolean;
+  /** Was vor dem Einreichen bzw. Veröffentlichen noch fehlt (`fehltVorDemOnline`, E-W35) – `null`: nichts. */
+  fehlt?: string | null;
 }) {
+  const hinweis = fehlt && (
+    <div className={styles.band} role="status">
+      <p>{fehlt}</p>
+    </div>
+  );
   if (status?.zustand === 'zurueck')
     return (
-      <div className={styles.band} role="status">
-        <p>
-          <strong>Zurück {werUndWann(status)}:</strong> {status.anmerkung}
-        </p>
-      </div>
+      <>
+        <div className={styles.band} role="status">
+          <p>
+            <strong>Zurück {werUndWann(status)}:</strong> {status.anmerkung}
+          </p>
+        </div>
+        {hinweis}
+      </>
     );
   if (status?.zustand === 'loeschenAngefragt')
     return (
@@ -97,5 +111,5 @@ export function FreigabeBand({
         </p>
       </div>
     );
-  return null;
+  return hinweis || null;
 }

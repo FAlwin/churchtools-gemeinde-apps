@@ -150,9 +150,11 @@ export const SCHRIFTEN: readonly Schrift[] = [
 ];
 
 /**
- * Die Dateien der **Auswahl-Schriften** in diesen Einstellungen, ohne Doppelte, in der Reihenfolge Text, Überschrift,
- * Handschrift. Das sind genau die Dateien, nach denen `themeCss` über `schriftAdresse` fragt (der Test vergleicht beides);
- * eigene Schriften gehören nicht dazu – sie liegen nicht in der Auswahl.
+ * Die Dateien aller gewählten Schriften in diesen Einstellungen, ohne Doppelte, in der Reihenfolge Text, Überschrift,
+ * Handschrift. Das sind genau die Schlüssel, nach denen `themeCss` über `schriftAdresse` fragt (der Test vergleicht beides):
+ * bei einer **Auswahl-Schrift** der Dateiname aus `SCHRIFTEN` (`inter-var.woff2`), bei einer **eigenen Schrift** ihre
+ * `datei` – die ChurchTools-Dateinummer als Zeichenfolge (`"2563"`, W4-3b). Beide Arten kommen nie durcheinander: Die Dateinamen
+ * der Auswahl enden auf `.woff2`, eine Dateinummer besteht nur aus Ziffern.
  */
 export function schriftDateien(
   schriften:
@@ -162,15 +164,17 @@ export function schriftDateien(
   if (!schriften) return [];
   const dateien: string[] = [];
   for (const w of [schriften.text, schriften.ueberschrift, schriften.akzent]) {
-    if (w?.art !== 'auswahl') continue;
-    const s = findeSchrift(w.name);
-    if (s && !dateien.includes(s.datei)) dateien.push(s.datei);
+    if (!w) continue;
+    const datei = w.art === 'auswahl' ? findeSchrift(w.name)?.datei : w.datei;
+    if (datei !== undefined && !dateien.includes(datei)) dateien.push(datei);
   }
   return dateien;
 }
 
 /** Nur das, was `schriftDateien` von einer Schrift-Wahl braucht (der volle Typ steht in `modell.ts`, das diese Datei nutzt). */
-type SchriftWahlKurz = { art: 'auswahl'; name: string } | { art: 'eigene'; name: string };
+type SchriftWahlKurz =
+  | { art: 'auswahl'; name: string }
+  | { art: 'eigene'; name: string; datei: string };
 
 /** Die Schrift mit diesem Namen aus der Auswahl – `undefined`, wenn es sie nicht gibt. */
 export function findeSchrift(name: string): Schrift | undefined {
@@ -190,3 +194,40 @@ export function istSichererSchriftname(name: unknown): name is string {
 
 /** Gewichts-Angabe für `font-weight`: ein Wert (`400`) oder ein Bereich (`300 700`). */
 export const GEWICHTE_MUSTER = /^[1-9]00(?: [1-9]00)?$/;
+
+// ── Eigene Schriften (W4-3b) ───────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Die `datei` einer eigenen Schrift: die **ChurchTools-Dateinummer als Zeichenfolge** (`"2563"`, ohne führende Null, höchstens
+ * zwölf Ziffern). Genau dieser Text ist durchgehend der Schlüssel – in den Einstellungen, in `schriftDateien`, in `schriftAdresse`
+ * und im Zwischenspeicher der Vorschau; nirgends wird er übersetzt.
+ */
+export const EIGENE_DATEI_MUSTER = /^[1-9]\d{0,11}$/;
+
+/** Die einzige Umwandlung Dateinummer → Schlüssel (`datei` der Einstellungen). */
+export const schriftSchluessel = (dateiId: number): string => String(dateiId);
+
+/**
+ * Die interne CSS-Familie einer eigenen Schrift: aus der **Datei**, nicht aus dem Namen. So überschreibt eine eigene Schrift
+ * „Inter“ nicht die Auswahl-Schrift Inter, und zwei eigene Schriften gleichen Namens mit verschiedenen Dateien bleiben getrennt.
+ * Nur Ziffern nach dem Vorspann – im CSS sicher. `null` bei einer `datei`, die keine Dateinummer ist.
+ */
+export const eigeneFamilie = (datei: string): string | null =>
+  EIGENE_DATEI_MUSTER.test(datei) ? `w-eigen-${datei}` : null;
+
+/**
+ * Der vorgeschlagene Name einer hochgeladenen Schrift, aus dem Dateinamen: `.woff2` weg, `_` und `.` zu Leerzeichen,
+ * Unerlaubtes weg, Leerraum zusammenfassen, höchstens 60 Zeichen. Kann leer sein (dann tippt man selbst einen Namen).
+ */
+export function schriftNameAusDatei(dateiname: string): string {
+  const roh = dateiname
+    .replace(/\.woff2$/i, '')
+    .replace(/[_.]/g, ' ')
+    .replace(/[^\p{L}\p{N} -]/gu, '')
+    .replace(/ {2,}/g, ' ')
+    .trim()
+    .slice(0, 60)
+    .trim();
+  // Das Muster verlangt am Anfang einen Buchstaben oder eine Ziffer (kein Bindestrich).
+  return roh.replace(/^[ -]+/, '');
+}

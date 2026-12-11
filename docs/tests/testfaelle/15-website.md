@@ -275,7 +275,7 @@ Handy steht die Vorschau unter dem Formular.
 3. Bei „Text“ eine sehr helle Farbe (`#dddddd`) wählen: Unter „Text“ erscheinen ruhige Hinweise zum Kontrast – je Problem
    genau einer („Text auf Hintergrund“, „Text auf Sanft“), nicht zusätzlich an den Flächen. **Gespeichert wird trotzdem.** Wieder eine dunkle Farbe: Der Hinweis verschwindet.
 4. Bei „Überschriften“ eine andere Schrift wählen (z. B. „Playfair Display“): Die Vorschau zeigt sie nach einem kurzen Moment, die
-   Schrift „Text“ bleibt. Die Auswahl ist nach Art gruppiert; „Eigene Schrift …“ zeigt nur den Hinweis zum Hochladen der Bilder.
+   Schrift „Text“ bleibt. Die Auswahl ist nach Art gruppiert; „Eigene Schrift …“ öffnet das Fenster „Eigene Schrift“ (TF-WEBSITE-23).
 5. Bei „Eigenes CSS“ etwas eintragen (`.w-fuss { font-size: 0.9rem; }`): Die Vorschau folgt verzögert. Mehr als 20.000 Zeichen:
    „Noch nicht gespeichert“ mit Grund, nichts wird geschrieben.
 6. Seite neu laden: Farben, Schriften und CSS sind gespeichert; im Reiter **Seiten** zeigt die Vorschau dieselben Schriften.
@@ -786,5 +786,35 @@ Hintergrund). Ein Konto der Leitung der Website (oder Admin). Ein Browserfenster
 - **Betrifft:** `website/src/LogoKarte.tsx`, `website/src/Aussehen.tsx`, `website/src/App.tsx`, `website/src/bildAuskunft.ts`, `website/src/BildFeld.tsx`, `website/src/BildWaehlen.tsx`, `website/src/BilderProvider.tsx`, `website/src/bilderKontext.ts`, `website/src/daten.ts`, `shared/website/bildBenutzung.ts`
 - **Automatisiert:** teilweise – `website/src/Aussehen.logo.test.tsx` (Karte mit und ohne Logo, Wählen/Ändern/Entfernen am Speicher-Port, Vorschau, „Logo“ statt „Dieser Baustein“, Löschen aus dem Aussehen), `shared/website/bildBenutzung.test.ts`, `website/src/BildLoeschen.test.tsx` (Vorgabe „Dieser Baustein“), `website/src/App.test.tsx` (Anbieter um das Aussehen), `website/src/demo.test.ts` (`?demo=logo`); das Karomuster, der Umbruch am Handy und ob ein echtes transparentes PNG in ChurchTools durchsichtig bleibt, nur von Hand
 - **Historie:** neu mit W4-3a (11.12.2026)
+
+</details>
+
+### TF-WEBSITE-23 · Eigene Schrift im Reiter „Aussehen“: hochladen, wählen, übernehmen
+
+**Das brauchst du:** Die Demo (`?demo=schrift`) oder die Test-Instanz mit eingerichteter Bildablage. Ein Konto der Leitung der Website (oder Admin). Eine **echte WOFF2-Datei** (unter 1 MB; z. B. eine Schrift mit erlaubter Lizenz, in WOFF2
+umgewandelt), dazu eine Datei, die keine ist (`.ttf` oder ein umbenanntes Bild) und eine WOFF2 über 1 MB. Ein Browserfenster in Desktop- und eins in Handy-Breite.
+
+**Das muss passieren:**
+
+1. **Fenster öffnen:** Reiter **Aussehen**, Karte „Schriften“, bei „Text“ **Eigene Schrift …** wählen. Es öffnet sich das Fenster „Eigene Schrift“: oben „Schrift hochladen“ mit dem Hinweis „Nur WOFF2-Dateien bis 1 MB. Nur Schriften hochladen, die wir auf
+   einer Website nutzen dürfen – die Lizenz prüft die Gemeinde.“, darunter die WOFF2-Dateien der Ablage (jede Zeile mit „ABC abc ÄÖÜ äöü ß 123“ **in ihrer eigenen Schrift** und dem Dateinamen), das Feld „Name der Schrift“ mit der Unterzeile „So heißt sie in der Auswahl. …“.
+   Der alte Hinweis „Eigene Schriften lädst du mit dem Hochladen der Bilder hoch …“ ist weg. Ohne Schrift in der Ablage: „Noch keine Schrift hochgeladen.“ Zeigt eine Zeile „Vorschau nicht verfügbar“, ist sie trotzdem wählbar.
+2. **Hochladen:** „Schrift hochladen“, die echte WOFF2 wählen: Nach dem Hochladen ist sie **sofort gewählt**, steht in der Liste, ihre Zeile zeigt die Probe in der neuen Schrift, der Name ist aus dem Dateinamen vorbelegt (ohne `.woff2`, `_` und `.` zu Leerzeichen).
+3. **Falsche Dateien:** Die `.ttf` / das umbenannte Bild / die WOFF2 über 1 MB: Im Fenster steht eine klare Meldung („… ist keine WOFF2-Datei. Wandle die Schrift vorher in WOFF2 um.“ bzw. „… ist größer als 1 MB.“), **nichts wird hochgeladen** (in der Wiki-Seite der Bildablage kommt keine Datei dazu), die bisherige Wahl bleibt.
+4. **Name prüfen:** Im Feld „Name der Schrift“ etwas wie `x;}` tippen: Der Grund steht darunter, „Übernehmen“ ist gesperrt. Ein gültiger Name (`Gemeinde-Schrift 2`) gibt es wieder frei.
+5. **Übernehmen:** „Übernehmen“ schließt das Fenster; die Auswahl „Text“ zeigt „<Name> (eigene Schrift)“, **die Vorschau rechts nutzt die Schrift** (auch „Überschriften“, wenn vorher keine Schrift gewählt war – die erste Wahl gilt für Text und Überschriften), nach etwa einer Sekunde steht „Gespeichert“.
+   Seite neu laden: Die Schrift ist noch gewählt und wirkt. Reiter **Seiten** und **Freigaben**: Auch dort zeigt die Vorschau die eigene Schrift.
+6. **Gruppe „Eigene“:** Bei „Überschriften“ steht in der Gruppe „Eigene“ dieselbe Schrift als „<Name> (eigene Schrift)“, danach „Eigene Schrift …“. Sie zu wählen setzt sie **sofort**, ohne Fenster. Eine zweite eigene Schrift hochladen und bei „Handschrift-Zeile“ wählen:
+   Beide stehen in jeder der drei Auswahlen. Eine eigene Schrift namens wie eine Schrift der Auswahl (z. B. „Inter“) verdrängt die Inter der Auswahl **nicht** (Text mit Inter, Überschriften mit eigener „Inter“: zwei verschiedene Schriften).
+7. **Abbrechen:** „Eigene Schrift …“, eine Schrift anklicken, „Abbrechen“: nichts hat sich geändert, nichts wird gespeichert.
+8. **Schrift weg:** Die benutzte Schrift in ChurchTools aus der Wiki-Seite der Bildablage löschen, Reiter neu laden: In der Vorschau steht leise „Schrift fehlt: <Name> – sie ist nicht mehr in der Ablage.“ Die Einstellungen bleiben. Die Datei wieder hochladen und wählen: der Hinweis ist weg.
+9. **Handy-Breite:** Das Fenster füllt den Bildschirm, Zeilen und Feld stehen untereinander, nichts läuft über den Rand. **Stärken:** Hat die Schrift nur einen Schnitt, wirkt „fett“ als künstlich dicker Text – ein Feld für Stärken gibt es noch nicht (wird bei der Abnahme gemessen).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `website/src/SchriftWaehlen.tsx`, `website/src/Aussehen.tsx`, `website/src/Vorschau.tsx`, `website/src/useSchriften.ts`, `website/src/schriftLader.ts`, `website/src/schriftPruefen.ts`, `website/src/schriftRegistrieren.ts`, `website/src/bildablage.ts`, `website/src/BilderProvider.tsx`, `website/src/bilderKontext.ts`, `website/src/Seitenarbeit.tsx`, `website/src/App.tsx`, `shared/website/bilder.ts`, `shared/website/schriften.ts`, `shared/website/theme.ts`, `shared/website/modell.ts`
+- **Automatisiert:** teilweise – `website/src/Aussehen.schrift.test.tsx` (Fenster, Hochladen, Name, Übernehmen, Abbrechen, Gruppe „Eigene“, Vorschau), `website/src/schriftPruefen.test.ts` und `website/src/bildablage.schrift.test.ts` (Ablehnung vor dem Hochladen), `website/src/useSchriften.test.tsx` und `website/src/schriftLader.test.ts` (die drei Zustände, großer Puffer), `website/src/Vorschau.schrift.test.tsx`, `shared/website/bilder.test.ts`, `shared/website/theme.test.ts` (interne Familie), `shared/website/schriften.test.ts`, `website/src/demo.test.ts` (`?demo=schrift`); ob eine echte Schrift in ChurchTools geladen und gezeichnet wird, die Probe in der Zeile und der Umbruch am Handy nur von Hand
+- **Historie:** neu mit W4-3b (11.12.2026)
 
 </details>

@@ -29,6 +29,9 @@
  *  - `?demo=aussehen-gesperrt` – wie `seiten`, aber das Aussehen (die Einstellungen) bearbeitet gerade jemand anderes.
  *  - `?demo=logo` (W4-3a) – wie `seiten`, aber die Einstellungen tragen ein Logo (Bild „logo-gemeinde.png“ in der Ablage, mit
  *    Transparenz-Karomuster in der Karte „Logo“ im Reiter „Aussehen“); `seiten` zeigt die Karte ohne Logo.
+ *  - `?demo=schrift` (W4-3b) – wie `seiten`, aber die Einstellungen nutzen eine eigene Schrift („Gemeindeschrift.woff2“ in der Ablage,
+ *    erfunden: die Zeile im Fenster „Eigene Schrift“ zeigt „Vorschau nicht verfügbar“, wählbar bleibt sie). Dazu liegt „Quicksand.woff2“
+ *    in der Ablage; ein Hochladen einer `.woff2` legt sie dort ab. `seiten` zeigt in der Gruppe „Eigene“ nur „Eigene Schrift …“.
  *  - `?demo=fehler` – ChurchTools antwortet nicht.
  *
  * **Bereiche (W3b-4b):** Drei Fälle mit Seiten der Untergruppe „Website – Jugend“ („Jugendabend“ – eingereicht von Lena Kraft, nie
@@ -118,6 +121,7 @@ export function demoStarten(fall: string): void {
     'wackelt',
     'aussehen-gesperrt',
     'logo',
+    'schrift',
     'jugend-redakteur',
     'jugend-leitung',
     'bereiche',
@@ -136,6 +140,7 @@ export function demoStarten(fall: string): void {
     'wackelt',
     'aussehen-gesperrt',
     'logo',
+    'schrift',
   ].includes(fall);
   const kategorien: { id: number; shorty: string; name: string }[] = [];
   const [e, v] = kategorienFuer(GRUPPE, 'Website');
@@ -204,6 +209,21 @@ export function demoStarten(fall: string): void {
     wikiDateien.push(eintrag);
     return eintrag;
   };
+  /** Eine hochgeladene Schrift in der Ablage anlegen: kein Bild, nur `fileUrl` (gemessen 11.12.2026). */
+  const schriftAblegen = (name: string, groesse: number) => {
+    const id = naechsteDatei++;
+    const jetzt = new Date().toISOString();
+    const eintrag = {
+      id,
+      name,
+      fileUrl: `https://demo.invalid/files/${id}`,
+      type: 'file',
+      size: groesse,
+      meta: { createdDate: jetzt, modifiedDate: jetzt },
+    };
+    wikiDateien.push(eintrag);
+    return eintrag;
+  };
   if (eingerichtet) {
     bildAblegen('gottesdienst.jpg', 842_113, 2400, 1600, '#1d4ed8');
     bildAblegen('jugend-freizeit.jpg', 1_310_552, 2400, 1600, '#0f766e');
@@ -215,7 +235,7 @@ export function demoStarten(fall: string): void {
       const hash = datei.id.toString(16).padStart(8, '0').repeat(4);
       logo = { id: `${datei.id}/${hash}`, breite: 600, hoehe: 240 };
     }
-    // Eine Datei, die kein Bild ist (z. B. eine Schrift) – das Fenster zeigt sie nicht.
+    // Eine Datei, die kein Bild ist (eine Schrift) – das Fenster „Bild wählen“ zeigt sie nicht, „Eigene Schrift“ (W4-3b) schon.
     wikiDateien.push({
       id: 2599,
       name: 'Quicksand.woff2',
@@ -223,6 +243,16 @@ export function demoStarten(fall: string): void {
       type: 'file',
       size: 41_000,
     });
+    // Die eigene Schrift des Falls `schrift` (erfunden – die Datei gibt es nicht, die Vorschau zeigt die Ersatzschrift).
+    if (fall === 'schrift')
+      wikiDateien.push({
+        id: 2598,
+        name: 'Gemeindeschrift.woff2',
+        fileUrl: 'https://demo.invalid/files/2598',
+        type: 'file',
+        size: 38_500,
+        meta: { createdDate: new Date(Date.UTC(2026, 11, 5)).toISOString() },
+      });
   }
   bildAdresseErsetzen((bild) => bildSvg.get(bild.id) ?? null);
 
@@ -271,6 +301,7 @@ export function demoStarten(fall: string): void {
       'wackelt',
       'aussehen-gesperrt',
       'logo',
+      'schrift',
       'jugend-redakteur',
       'jugend-leitung',
       'bereiche',
@@ -386,11 +417,18 @@ export function demoStarten(fall: string): void {
         sanft: '#eef3f3',
         text: '#1e2a2b',
       },
-      schriften: {
-        text: { art: 'auswahl', name: 'Quicksand' },
-        ueberschrift: { art: 'auswahl', name: 'Quicksand' },
-        akzent: { art: 'auswahl', name: 'Caveat Brush' },
-      },
+      schriften:
+        fall === 'schrift'
+          ? {
+              text: { art: 'eigene', name: 'Gemeindeschrift', datei: '2598' },
+              ueberschrift: { art: 'auswahl', name: 'Quicksand' },
+              akzent: { art: 'auswahl', name: 'Caveat Brush' },
+            }
+          : {
+              text: { art: 'auswahl', name: 'Quicksand' },
+              ueberschrift: { art: 'auswahl', name: 'Quicksand' },
+              akzent: { art: 'auswahl', name: 'Caveat Brush' },
+            },
     };
     lege('einstellungen', EINSTELLUNGEN_ID, einstellungenAlsText(aussehen));
 
@@ -713,8 +751,13 @@ export function demoStarten(fall: string): void {
           this.responseText = '{}';
         } else {
           this.status = 200;
+          // Eine Schrift (W4-3b) liegt wie in ChurchTools ohne `imageUrl` in der Liste, nur mit `fileUrl`.
           this.responseText = JSON.stringify({
-            data: [bildAblegen(datei.name, datei.size, 1600, 1067, '#be185d')],
+            data: [
+              /\.woff2$/i.test(datei.name)
+                ? schriftAblegen(datei.name, datei.size)
+                : bildAblegen(datei.name, datei.size, 1600, 1067, '#be185d'),
+            ],
           });
         }
         this.onload?.();

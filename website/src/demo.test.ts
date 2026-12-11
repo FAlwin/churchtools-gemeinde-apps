@@ -174,6 +174,23 @@ describe('Demo: Aussehen', () => {
     expect((await ladeWebsite((await ort('seiten')).ort)).einstellungen?.logo).toBeUndefined();
   });
 
+  it('`schrift` nutzt eine eigene Schrift, die in der Bildablage liegt; die anderen Fälle haben nur die Auswahl (W4-3b)', async () => {
+    const { ort: o } = await ort('schrift');
+    const text = (await ladeWebsite(o)).einstellungen?.schriften?.text;
+    expect(text).toMatchObject({ art: 'eigene', name: 'Gemeindeschrift' });
+    const lage = await bilderLageLesen(o);
+    const datei = text?.art === 'eigene' ? text.datei : '';
+    expect(lage.schriften.map((s) => String(s.dateiId))).toContain(datei);
+    expect(lage.schriften.find((s) => String(s.dateiId) === datei)?.name).toBe(
+      'Gemeindeschrift.woff2',
+    );
+    // Bilder und Schriften bleiben getrennt: keine Schrift in der Bilderliste
+    expect(lage.bilder.map((b) => b.name)).not.toContain('Gemeindeschrift.woff2');
+    _vergissModul();
+    const andere = (await ladeWebsite((await ort('seiten')).ort)).einstellungen?.schriften?.text;
+    expect(andere).toMatchObject({ art: 'auswahl' });
+  });
+
   it('in den anderen Fällen ist das Aussehen frei', async () => {
     const { ort: o } = await ort('seiten');
     expect((await beginneEinstellungen(o, ICH)).art).toBe('ok');

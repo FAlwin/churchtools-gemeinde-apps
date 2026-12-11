@@ -270,17 +270,20 @@ export function App() {
           {freigaben.stand.art === 'fertig' && freigaben.stand.neuFehler && (
             <FehlerKasten fehler={freigaben.stand.neuFehler} onNochmal={freigaben.neu} />
           )}
-          {freigabeKategorien && freigabeDaten && gruppe !== null && (
-            <Freigaben
-              kategorien={freigabeKategorien}
-              daten={freigabeDaten}
-              zugang={editor.zugang}
-              ich={ich}
-              gemeinde={editor.gemeinde}
-              gruppe={gruppe}
-              bereiche={bereichsNamen}
-              onGeaendert={() => setFreigabeStand((n) => n + 1)}
-            />
+          {freigabeKategorien && freigabeDaten && gruppe !== null && entwuerfe !== null && (
+            // Die Bildablage für die Vorschau (W4-3b): eine eigene Schrift holt ihre Adresse aus deren Liste. Ohne „Löschen“.
+            <BilderProvider ort={{ modul: editor.modul, kategorie: entwuerfe }}>
+              <Freigaben
+                kategorien={freigabeKategorien}
+                daten={freigabeDaten}
+                zugang={editor.zugang}
+                ich={ich}
+                gemeinde={editor.gemeinde}
+                gruppe={gruppe}
+                bereiche={bereichsNamen}
+                onGeaendert={() => setFreigabeStand((n) => n + 1)}
+              />
+            </BilderProvider>
           )}
         </>
       )}

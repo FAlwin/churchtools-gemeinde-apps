@@ -633,8 +633,8 @@ ChurchTools noch an die Sitzung noch an die Erweiterung (`website/src/Vorschau.t
 - Das **Stylesheet** (`shared/website/website.css`) steht als `<style>` im Dokument (`stylesheetText` im Renderer; der Bau
   gibt weiter ein `<link>` aus). Ein `<link>` auf eine `data:`-Adresse blockiert ChurchTools (siehe unten).
 - Die Vorschau bekommt **kein Seiten-Skript** (`skriptAdresse` fehlt, es steht kein `<script src>` im Dokument).
-- **Schriften** kommen als `data:`-Adresse ins Dokument (s. „Aussehen“); bis eine Datei geladen ist – und für eigene Schriften
-  bis W4 – gilt die Ersatzschrift.
+- **Schriften** kommen als `data:`-Adresse ins Dokument (s. „Aussehen“, auch die eigenen seit W4-3b); bis eine Datei geladen ist gilt die
+  Ersatzschrift.
 - **Bilder** aus der Ablage erscheinen in echt; ohne Auswahl bleibt das neutrale Platzhalter-Bild.
 - Termine, Beiträge, Slider, Livestream und Gruppen sind in der Vorschau leer – der Renderer zeigt seine Leer-Hinweise.
 - Links auf andere Seiten führen in der Vorschau nirgendwohin; mit der Bearbeiten-Ebene tut auch ein Klick auf einen Link und das
@@ -702,7 +702,7 @@ spielen sie im Dokument der Testumgebung nach (`ebene.testutil.ts`).
 Der Reiter **Aussehen** (`website/src/Aussehen.tsx`) stellt die Einstellungen ein, die für die ganze Website gelten: **Farben**
 (Hauptfarbe, Hauptfarbe dunkel, Akzent, Hintergrund, Sanft, Text – Farbwähler und Hex-Feld, in dem die geltende Farbe als Platzhalter steht, solange nichts gesetzt ist; nur gültige Werte werden übernommen;
 ist „Hauptfarbe dunkel“ leer, wird sie aus der Hauptfarbe abgeleitet), **Schriften** (Text, Überschriften, Handschrift-Zeile aus
-der festen Liste `shared/website/schriften.ts`), das **Logo** (seit W4-3a wählbar, siehe unten) und **Eigenes CSS**
+der festen Liste `shared/website/schriften.ts` oder eine **eigene Schrift**, seit W4-3b, siehe unten), das **Logo** (seit W4-3a wählbar, siehe unten) und **Eigenes CSS**
 (bis 20.000 Zeichen). Rechts die Vorschau der Startseite, eine andere Seite ist wählbar. Die Regeln dazu stehen rein und getestet
 in `shared/website/aussehen.ts`.
 
@@ -711,6 +711,19 @@ in `shared/website/aussehen.ts`.
   Stelle wie beim Bildfeld). „Logo wählen“/„Ändern“ öffnen das vorhandene Fenster „Bild wählen“ (Einzelwahl, ohne Bildbeschreibung – der Alt-Text ist der Name der Gemeinde); der Reiter steht dafür in einem `BilderProvider` (`App.tsx`,
   mit „Löschen“ für die Leitung – der Reiter ist ohnehin nur ihr). „Entfernen“ setzt `logo` auf nichts, **die Datei bleibt in der Ablage**. Die Zeile „Wird benutzt auf …“ nennt das gewählte Logo „Logo“ (`benutztAls` →
   `ausserdemName` in `bildBenutzung`, Vorgabe „Dieser Baustein“). SVG geht nicht (ChurchTools macht daraus kein Bild): Der Tipp sagt, das Logo vorher als PNG zu speichern.
+
+- **Eigene Schrift (W4-3b):** „Eigene Schrift …“ in einer der drei Auswahlen öffnet das Fenster `SchriftWaehlen.tsx`: „Schrift hochladen“ (nur **WOFF2, höchstens 1 MB**, erste vier Bytes `wOF2` – `schriftPruefen.ts`;
+  bei einer Ablehnung geht nichts an ChurchTools; `File.type` zählt nicht, er ist bei WOFF2 oft leer), die WOFF2-Dateien der Bildablage mit Auswahlpunkt (jede Zeile zeigt die Probe in ihrer eigenen Schrift, `schriftRegistrieren.ts`) und das Feld „Name der Schrift“
+  (aus dem Dateinamen vorbelegt, geprüft mit `istSichererSchriftname`). Die Schriften liegen in **derselben Wiki-Seite wie die Bilder**: `ablageBilderAus` und `ablageSchriftenAus` lesen aus derselben Dateiliste (`BilderLage.bilder` + `.schriften`), hochgeladen wird
+  mit `ablageHochladen` (vorher lesen → hochladen → nachlesen → die neue Datei finden; ein 200 ist kein Beleg), nach einem Schrift-Upload kommen beide Listen aus demselben Nachlesen. Die **Adresse** einer Schrift ist die `fileUrl` aus der Liste, nie selbst gebaut; sie wird mit der Sitzung geholt (`ctDatei`),
+  nur bei Kennung `wOF2` geglaubt und als `data:font/woff2;base64,…` ins Vorschau-Fenster gegeben (Base64 in Blöcken – ein `btoa(String.fromCharCode(...bytes))` wirft bei echten Schriftgrößen einen `RangeError`).
+  - **Ein Schlüssel:** `datei` einer eigenen Schrift ist die **ChurchTools-Dateinummer als Zeichenfolge** (`"2563"`, Muster `EIGENE_DATEI_MUSTER`); dieselbe Zeichenfolge ist der Schlüssel in `schriftDateien`, `schriftAdresse` (`themeCss`) und im `Schriftspeicher` – nirgends eine Übersetzung.
+    Im CSS steht eine **interne Familie aus der Datei** (`w-eigen-2563`, `eigeneFamilie`), nicht der Name: Eine eigene Schrift „Inter“ überschreibt so nicht die Auswahl-Schrift Inter, zwei eigene gleichen Namens bleiben getrennt.
+  - **Drei Zustände in der Vorschau** (`useSchriften`): (a) Liste nicht da (noch nicht gelesen, Lesefehler, keine Ablage, kein `BilderProvider`) → still die Ersatzschrift; (b) Liste fertig gelesen, Datei nicht darin → leiser Hinweis „Schrift fehlt: <Name> – sie ist nicht mehr in der Ablage.“,
+    bei jedem Zeichnen aus der aktuellen Liste abgeleitet, nie gemerkt; (c) Datei in der Liste, Laden scheitert → vorübergehend wie bei den Auswahl-Schriften („Erneut laden“, der nächste Bedarf versucht neu). Die Vorschau holt die Liste über `useBilder()`, sobald eine eigene Schrift gewählt ist;
+    sie steht dafür in Seitenarbeit, Aussehen und Freigaben unter einem `BilderProvider`.
+  - **Gruppe „Eigene“** im Auswahlfeld: jede eigene Schrift, die diese Einstellungen gerade benutzen (alle Rollen, ohne Doppelte nach Datei), als „<Name> (eigene Schrift)“, Wert `eigene:<Dateinummer>`; wer eine wählt, setzt sie direkt. **Nicht in dieser Scheibe:** Schriftdateien löschen, ein Feld für Stärken (`gewichte` bleibt leer).
+    Demo: `?demo=schrift`.
 
 - **Kontrast (E-W18):** `kontrast(a, b)` in `shared/website/theme.ts` (WCAG). Text auf Hintergrund und Text auf „Sanft“ unter
   **4,5 : 1** → ein ruhiger Hinweis, je Problem genau einer, gesammelt unter „Text“. **Es wird nichts gesperrt.**

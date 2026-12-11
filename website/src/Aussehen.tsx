@@ -15,11 +15,12 @@ import {
   schriftSetzen,
   verhaeltnisText,
 } from '@shared/website/aussehen';
-import type { Einstellungen, Seite } from '@shared/website/modell';
+import type { Einstellungen, Seite, SchriftWahl } from '@shared/website/modell';
 import { SCHRIFTEN, type SchriftKategorie, findeSchrift } from '@shared/website/schriften';
 import { seitenAuswahlText } from '@shared/website/seitenListe';
 import { Hinweis, Leise } from './Hinweis';
 import { LogoKarte } from './LogoKarte';
+import { SchriftWaehlen } from './SchriftWaehlen';
 import { SperrBaender, SpeicherZustand } from './SperrBaender';
 import { Vorschau, type Ansicht } from './Vorschau';
 import { useEinstellungen, type EinstellungenBereit } from './einstellungenKontext';
@@ -36,8 +37,22 @@ const KATEGORIEN: { art: SchriftKategorie; titel: string }[] = [
   { art: 'hand', titel: 'Handschrift' },
 ];
 
+/** „Eigene Schrift …“ – öffnet das Fenster (W4-3b). */
 const EIGENE = '__eigene';
-const VORHANDEN = '__vorhanden';
+/** Eine Auswahl-Schrift, die es nicht mehr gibt (gespeicherte Einstellung von Hand geändert). */
+const UNBEKANNT = '__unbekannt';
+/** Vorspann des Werts einer eigenen Schrift in der Auswahl: `eigene:<Dateinummer>` – der Wert hängt an der Datei, nicht am Namen. */
+const EIGENE_VOR = 'eigene:';
+
+type EigeneWahl = Extract<SchriftWahl, { art: 'eigene' }>;
+
+/** Die eigenen Schriften, die diese Einstellungen gerade benutzen – über alle Rollen, ohne Doppelte (nach Datei). */
+function eigeneBenutzt(e: Einstellungen): EigeneWahl[] {
+  const alle: EigeneWahl[] = [];
+  for (const w of [e.schriften?.text, e.schriften?.ueberschrift, e.schriften?.akzent])
+    if (w?.art === 'eigene' && !alle.some((a) => a.datei === w.datei)) alle.push(w);
+  return alle;
+}
 
 /**
  * **Der Reiter „Aussehen“** (Bauplan Website W3a-3a): Farben, Schriften, Logo und eigenes CSS der Website – links das
@@ -47,7 +62,8 @@ const VORHANDEN = '__vorhanden';
  * Fenster „Einstellungen“ schreibt dieselbe Einheit, beide teilen sich Arbeitsstand, Sperre und Schlange. Speichern und Sperre
  * sind dieselben wie bei den Seiten (`useSperrarbeit`): eine Person zur Zeit, „Hier weiterbearbeiten“/„Bearbeitung übernehmen“,
  * „Erneut versuchen“. **Das Logo** wählt die Karte `LogoKarte` im Fenster „Bild wählen“ (W4-3a); der Reiter steht dafür in einem
- * `BilderProvider` (`App.tsx`). Eine Änderung zeichnet die Vorschau sofort (das eigene CSS etwas verzögert) und wird nach kurzer Wartezeit
+ * `BilderProvider` (`App.tsx`). **Eine eigene Schrift** wählt das Fenster `SchriftWaehlen` (W4-3b, aus „Eigene Schrift …“ in den Schrift-Auswahlen;
+ * dieselbe Ablage, derselbe Anbieter). Eine Änderung zeichnet die Vorschau sofort (das eigene CSS etwas verzögert) und wird nach kurzer Wartezeit
  * gespeichert – **nur, wenn sie das Schema besteht**; sonst steht der Grund da, und es wird nichts geschrieben. Ein schwacher
  * Kontrast ist ein Hinweis, kein Hindernis (E-W18).
  */
@@ -135,8 +151,8 @@ function AussehenArbeit({ q }: { q: EinstellungenBereit }) {
           <section className={styles.karte} aria-label="Schriften">
             <h3>Schriften</h3>
             <p className={styles.unter}>
-              Eine feste Auswahl freier Schriften. Die erste Wahl gilt für Text und Überschriften;
-              danach kannst du sie getrennt wählen.
+              Eine feste Auswahl freier Schriften, oder lade eine eigene hoch. Die erste Wahl gilt
+              für Text und Überschriften; danach kannst du sie getrennt wählen.
             </p>
             <SchriftWahlFeld
               rolle="text"
@@ -323,7 +339,12 @@ function FarbZeile({
   );
 }
 
-/** Auswahl einer Schrift, nach Art gruppiert. „Eigene Schrift“ zeigt bis zum Hochladen der Bilder nur den Hinweis. */
+/**
+ * Auswahl einer Schrift, nach Art gruppiert. Die Gruppe „Eigene“ zeigt jede eigene Schrift, die diese Einstellungen gerade
+ * benutzen (über alle Rollen, ohne Doppelte) als „Name (eigene Schrift)“ – ihr Wert hängt an der **Datei** (`eigene:<Dateinummer>`),
+ * nicht am Namen, und es können mehrere sein – und danach „Eigene Schrift …“: öffnet das Fenster `SchriftWaehlen` (W4-3b), das
+ * hochlädt und auswählt. Eine der Optionen zu wählen setzt sie direkt für die Rolle.
+ */
 function SchriftWahlFeld({
   rolle,
   label,
@@ -333,17 +354,20 @@ function SchriftWahlFeld({
   rolle: SchriftRolle;
   label: string;
   arbeit: Einstellungen;
-  onWahl: (wahl: { art: 'auswahl'; name: string } | null) => void;
+  onWahl: (wahl: SchriftWahl | null) => void;
 }) {
   const id = useId();
-  const [eigeneHinweis, setEigeneHinweis] = useState(false);
+  const [fenster, setFenster] = useState(false);
   const wahl = arbeit.schriften?.[rolle];
+  const eigene = eigeneBenutzt(arbeit);
   const wert =
     wahl === undefined
       ? ''
-      : wahl.art === 'auswahl' && findeSchrift(wahl.name)
-        ? wahl.name
-        : VORHANDEN;
+      : wahl.art === 'eigene'
+        ? EIGENE_VOR + wahl.datei
+        : findeSchrift(wahl.name)
+          ? wahl.name
+          : UNBEKANNT;
   return (
     <div className={styles.feld}>
       <label htmlFor={id}>{label}</label>
@@ -353,9 +377,13 @@ function SchriftWahlFeld({
         value={wert}
         onChange={(e) => {
           const v = e.target.value;
-          if (v === EIGENE) return setEigeneHinweis(true);
-          if (v === VORHANDEN) return;
-          setEigeneHinweis(false);
+          if (v === EIGENE) return setFenster(true);
+          if (v === UNBEKANNT) return;
+          if (v.startsWith(EIGENE_VOR)) {
+            const gewaehlt = eigene.find((x) => EIGENE_VOR + x.datei === v);
+            if (gewaehlt) onWahl(gewaehlt);
+            return;
+          }
           onWahl(v === '' ? null : { art: 'auswahl', name: v });
         }}
       >
@@ -364,9 +392,7 @@ function SchriftWahlFeld({
             {rolle === 'akzent' ? 'Wie die Überschriften' : 'Systemschrift'}
           </option>
         )}
-        {wert === VORHANDEN && wahl && (
-          <option value={VORHANDEN}>{wahl.name} (eigene Schrift)</option>
-        )}
+        {wert === UNBEKANNT && wahl && <option value={UNBEKANNT}>{wahl.name}</option>}
         {KATEGORIEN.map((k) => (
           <optgroup key={k.art} label={k.titel}>
             {SCHRIFTEN.filter((s) => s.kategorie === k.art).map((s) => (
@@ -377,14 +403,24 @@ function SchriftWahlFeld({
           </optgroup>
         ))}
         <optgroup label="Eigene">
+          {eigene.map((x) => (
+            <option key={x.datei} value={EIGENE_VOR + x.datei}>
+              {x.name} (eigene Schrift)
+            </option>
+          ))}
           <option value={EIGENE}>Eigene Schrift …</option>
         </optgroup>
       </select>
-      {eigeneHinweis && (
-        <p className={styles.unter} role="note">
-          Eigene Schriften lädst du mit dem Hochladen der Bilder hoch – das kommt in einem der
-          nächsten Schritte.
-        </p>
+      {fenster && (
+        <SchriftWaehlen
+          gewaehltDatei={wahl?.art === 'eigene' ? wahl.datei : null}
+          gewaehltName={wahl?.art === 'eigene' ? wahl.name : null}
+          onAbbrechen={() => setFenster(false)}
+          onUebernehmen={({ name, datei }) => {
+            setFenster(false);
+            onWahl({ art: 'eigene', name, datei });
+          }}
+        />
       )}
     </div>
   );

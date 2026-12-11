@@ -203,7 +203,7 @@ describe('Speicherformat', () => {
         ueberschrift: {
           art: 'eigene',
           name: 'Meine Schrift',
-          datei: 'asset-1',
+          datei: '2563',
           gewichte: '300 700',
         },
       },
@@ -479,15 +479,29 @@ describe('Einstellungen: Farben, Schriften, eigenes CSS, Einwilligung', () => {
     const wahl = (text: object) => lesen({ schriften: { text, ueberschrift: text } }).ok;
     expect(wahl({ art: 'auswahl', name: 'Quicksand' })).toBe(true);
     expect(wahl({ art: 'auswahl', name: 'Comic Sans' })).toBe(false);
-    expect(wahl({ art: 'eigene', name: 'Meine Schrift-2', datei: 'asset-1' })).toBe(true);
-    expect(wahl({ art: 'eigene', name: 'Meine Schrift-2', datei: 'a', gewichte: '300 700' })).toBe(
+    expect(wahl({ art: 'eigene', name: 'Meine Schrift-2', datei: '2563' })).toBe(true);
+    expect(wahl({ art: 'eigene', name: 'Meine Schrift-2', datei: '7', gewichte: '300 700' })).toBe(
       true,
     );
     for (const name of ['x;}body{', "a'b", 'a\\b', 'a</style>', 'a"b', 'a{b', '', ' ', '-x'])
-      expect(wahl({ art: 'eigene', name, datei: 'asset-1' }), JSON.stringify(name)).toBe(false);
+      expect(wahl({ art: 'eigene', name, datei: '2563' }), JSON.stringify(name)).toBe(false);
     for (const gewichte of ['bold', '400;}', '1000', '300-700', '400 700 900'])
-      expect(wahl({ art: 'eigene', name: 'Ok', datei: 'a', gewichte }), gewichte).toBe(false);
-    expect(wahl({ art: 'eigene', name: 'Ok', datei: '' })).toBe(false);
+      expect(wahl({ art: 'eigene', name: 'Ok', datei: '2563', gewichte }), gewichte).toBe(false);
+    // Die Datei ist die ChurchTools-Dateinummer als Zeichenfolge – alles andere wird abgewiesen (sie steckt im CSS der Seite).
+    for (const datei of [
+      '',
+      'asset-1',
+      'x.woff2',
+      '0',
+      '02563',
+      '-1',
+      '2563 ',
+      '1e3',
+      '1234567890123',
+      '2563;}',
+    ])
+      expect(wahl({ art: 'eigene', name: 'Ok', datei }), JSON.stringify(datei)).toBe(false);
+    expect(wahl({ art: 'eigene', name: 'Ok', datei: '123456789012' })).toBe(true);
   });
 
   it('eigenes CSS und Banner-Text haben Grenzen', () => {

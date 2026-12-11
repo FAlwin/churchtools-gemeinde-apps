@@ -116,7 +116,7 @@ const adresse = (b: AblageBild) => `/images/${b.bild.id}?`;
 beforeEach(() => {
   vi.useFakeTimers();
   gespeichertes = [];
-  a.bilderLageLesen.mockReset().mockResolvedValue({ ablage: ABLAGE, bilder: LISTE });
+  a.bilderLageLesen.mockReset().mockResolvedValue({ ablage: ABLAGE, bilder: LISTE, schriften: [] });
   a.bildLoeschen.mockReset();
   a.bildHochladen.mockReset();
   // Die echte Regel statt eines Literals: Der Stand, gegen den geprüft wird, ist der gespeicherte (hier: ohne Logo).

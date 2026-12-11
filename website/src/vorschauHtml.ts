@@ -9,8 +9,8 @@
  * dort blockiert, ein `<style>` im Dokument nicht. Deshalb
  * - das **Stylesheet** als `<style>` im Dokument (Text aus `website.css`, per `?raw`; `stylesheetText` im Renderer),
  * - **kein Seiten-Skript** (die Vorschau braucht keins; die Bearbeiten-Ebene trägt die Nonce der ChurchTools-Seite),
- * - **Schriften als `data:`-Adresse** (`schriftLader.ts`; ChurchTools erlaubt `font-src data:`) – bis eine Datei da ist (und für
- *   eigene Schriften bis W4) fällt die Seite auf die Ersatzschrift zurück,
+ * - **Schriften als `data:`-Adresse** (`schriftLader.ts`; ChurchTools erlaubt `font-src data:`) – bis eine Datei da ist (auch bei
+ *   eigenen Schriften, W4-3b: ihre Adresse steht in der Liste der Bildablage) fällt die Seite auf die Ersatzschrift zurück,
  * - **Bilder:** eine ChurchTools-Kennung (`<dateiId>/<hash>`) wird zur echten Adresse `<ChurchTools>/images/…` (verkleinert) –
  *   die EINE Funktion `ctBildAdresse` (`@shared/website/bilder`, später auch im Bau-Dienst); ChurchTools erlaubt `img-src *`, das
  *   iframe lädt sie direkt (W4-1). Alles andere (`'platzhalter'`) zeigt das neutrale Platzhalter-Bild (`data:`).

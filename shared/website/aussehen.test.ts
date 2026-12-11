@@ -143,6 +143,28 @@ describe('kontrastHinweise (E-W18)', () => {
   });
 });
 
+describe('schriftSetzen mit einer eigenen Schrift (W4-3b)', () => {
+  const eigene = { art: 'eigene', name: 'Meine Schrift', datei: '2563' } as const;
+
+  it('die erste Wahl gilt für Text UND Überschriften – auch wenn sie eine eigene Schrift ist', () => {
+    const e = schriftSetzen(einstellungen(), 'text', eigene);
+    expect(e.schriften).toEqual({ text: eigene, ueberschrift: eigene });
+    expect(einstellungenSchema.safeParse(e).success).toBe(true);
+  });
+
+  it('danach ersetzt eine Wahl nur ihre Rolle; die Handschrift-Zeile lässt sich setzen und wieder zurücknehmen', () => {
+    const a = schriftSetzen(einstellungen(), 'text', auswahl('Lora'));
+    const b = schriftSetzen(a, 'akzent', eigene);
+    expect(b.schriften).toEqual({
+      text: auswahl('Lora'),
+      ueberschrift: auswahl('Lora'),
+      akzent: eigene,
+    });
+    expect(schriftSetzen(b, 'akzent', null).schriften?.akzent).toBeUndefined();
+    expect(einstellungenSchema.safeParse(b).success).toBe(true);
+  });
+});
+
 describe('schriftDateien – dieselben Dateien, nach denen das Theme fragt', () => {
   const alle = (e: ReturnType<typeof einstellungen>) => {
     const gefragt: string[] = [];
@@ -170,15 +192,29 @@ describe('schriftDateien – dieselben Dateien, nach denen das Theme fragt', () 
     }
   });
 
-  it('dieselbe Schrift mehrfach: eine Datei; eigene Schriften und nichts Gewähltes: keine', () => {
+  it('eigene Schriften gehören dazu: schriftDateien liefert ihre Dateinummer – genau die, nach der themeCss fragt', () => {
+    const e = schriftSetzen(
+      schriftSetzen(
+        schriftSetzen(einstellungen(), 'text', { art: 'eigene', name: 'Meine', datei: '2563' }),
+        'ueberschrift',
+        auswahl('Lora'),
+      ),
+      'akzent',
+      { art: 'eigene', name: 'Zweite', datei: '2564' },
+    );
+    expect(schriftDateien(e.schriften)).toEqual(['2563', 'lora-var.woff2', '2564']);
+    expect([...schriftDateien(e.schriften)].sort()).toEqual([...new Set(alle(e))].sort());
+  });
+
+  it('dieselbe Schrift mehrfach: eine Datei; eine eigene Schrift zählt mit ihrer Dateinummer, nichts Gewähltes: keine', () => {
     const e = schriftSetzen(einstellungen(), 'text', auswahl('Lora'));
     expect(schriftDateien(e.schriften)).toEqual(['lora-var.woff2']);
     expect(schriftDateien(undefined)).toEqual([]);
     expect(
       schriftDateien({
-        text: { art: 'eigene', name: 'Meine' },
+        text: { art: 'eigene', name: 'Meine', datei: '2563' },
         ueberschrift: auswahl('Inter'),
       }),
-    ).toEqual(['inter-var.woff2']);
+    ).toEqual(['2563', 'inter-var.woff2']);
   });
 });

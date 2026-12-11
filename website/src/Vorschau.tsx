@@ -6,7 +6,8 @@ import { istLinkAdresse } from '@shared/website/markdown';
 import { gleicheTippStelle, nachrichtLesen, type EditorAktion, type TippStelle } from './nachricht';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { schriftDateien } from '@shared/website/schriften';
-import { useSchriften } from './useSchriften';
+import { useBilder } from './bilderKontext';
+import { useSchriften, type GebrauchteEigene } from './useSchriften';
 import { vorschauHtml, VORSCHAU_SANDBOX, type VorschauStand } from './vorschauHtml';
 import styles from './Vorschau.module.scss';
 
@@ -91,7 +92,31 @@ export function Vorschau({
     () => schriftDateien(stand.einstellungen?.schriften),
     [stand.einstellungen?.schriften],
   );
-  const schriften = useSchriften(dateien);
+  // Eigene Schriften (W4-3b): Name und Datei aus den Einstellungen, die Adresse steht in der Liste der Bildablage. Sobald eine
+  // gewählt ist, wird die Liste angefordert (sonst bliebe sie auf einer Seite ohne Bildfeld ungelesen).
+  const eigeneGebraucht = useMemo(() => {
+    const w = stand.einstellungen?.schriften;
+    const alle: GebrauchteEigene[] = [];
+    for (const s of [w?.text, w?.ueberschrift, w?.akzent])
+      if (s?.art === 'eigene' && !alle.some((e) => e.datei === s.datei))
+        alle.push({ datei: s.datei, name: s.name });
+    return alle;
+  }, [stand.einstellungen?.schriften]);
+  const bilder = useBilder();
+  const anfordernBilder = bilder.anfordern;
+  const hatEigene = eigeneGebraucht.length > 0;
+  useEffect(() => {
+    if (hatEigene) anfordernBilder();
+  }, [hatEigene, anfordernBilder]);
+  // (a) Liste nicht da (nicht gelesen, Lesefehler, keine Ablage, kein Anbieter): `null` – keine Meldung „fehlt“.
+  const eigeneListe =
+    bilder.stand.art === 'fertig' && bilder.stand.daten.ablage !== null
+      ? bilder.stand.daten.schriften
+      : null;
+  const schriften = useSchriften(dateien, undefined, {
+    gebraucht: eigeneGebraucht,
+    liste: eigeneListe,
+  });
 
   const html = useMemo(
     () =>
@@ -198,6 +223,13 @@ export function Vorschau({
           Eine Schrift ließ sich gerade nicht laden – die Vorschau zeigt vorerst eine Ersatzschrift.
           Deine Einstellungen bleiben unverändert.{' '}
           <TextKnopf onClick={schriften.nochmal}>Erneut laden</TextKnopf>
+        </div>
+      )}
+      {schriften.fehlt.length > 0 && (
+        <div className={styles.hinweis} role="status">
+          {schriften.fehlt.map((n) => (
+            <div key={n}>Schrift fehlt: {n} – sie ist nicht mehr in der Ablage.</div>
+          ))}
         </div>
       )}
       {mitEbene && ansicht === 'handy' && (

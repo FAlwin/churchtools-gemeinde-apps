@@ -301,10 +301,11 @@ describe('Schriften', () => {
     expect(gespeichert().at(-1)?.schriften?.akzent).toBeUndefined();
   });
 
-  it('„Eigene Schrift …“ zeigt nur den Hinweis zum Hochladen – nichts wird geändert oder gespeichert', async () => {
+  it('„Eigene Schrift …“ öffnet das Fenster „Eigene Schrift“ (W4-3b) – ohne Hinweistext, nichts wird geändert oder gespeichert', async () => {
     await zeige();
     await tippe(auswahl('Text'), '__eigene');
-    expect(screen.getByText(/mit dem Hochladen der Bilder hoch/)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Eigene Schrift' })).toBeTruthy();
+    expect(screen.queryByText(/mit dem Hochladen der Bilder hoch/)).toBeNull();
     await warte(SPEICHER_VERZOEGERUNG_MS * 2);
     expect(d.speichereEinstellungen).not.toHaveBeenCalled();
     expect(d.beginneEinstellungen).not.toHaveBeenCalled();

@@ -36,7 +36,7 @@ const LISTE: AblageBild[] = ablageBilderAus([
   roh(2, 'neu.jpg', '2026-12-11T09:11:33Z', 3000, 3000),
   { id: 9, name: 'Quicksand.woff2', fileUrl: 'x' }, // kein Bild
 ]);
-const lage = (bilder: AblageBild[] = LISTE) => ({ ablage: ABLAGE, bilder });
+const lage = (bilder: AblageBild[] = LISTE) => ({ ablage: ABLAGE, bilder, schriften: [] });
 const eigene = (name: string) => LISTE.find((b) => b.name === name)!;
 
 const SEITEN = [seite({ id: 's1', titel: 'Start', pfad: 'start' })];
@@ -134,7 +134,7 @@ describe('Bild wählen', () => {
   });
 
   it('Ablage nicht eingerichtet: ruhiger Hinweis, kein Hochladen', async () => {
-    a.bilderLageLesen.mockResolvedValue({ ablage: null, bilder: [] });
+    a.bilderLageLesen.mockResolvedValue({ ablage: null, bilder: [], schriften: [] });
     zeigen(BEISPIELE.bild('b1'));
     fireEvent.click(knopf('Bild wählen'));
     await within(fenster()).findByText(/Die Bildablage ist noch nicht eingerichtet/);

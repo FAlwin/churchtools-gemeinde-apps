@@ -6,6 +6,8 @@ import {
   ablageBildHochladen,
   ablageBildLoeschen,
   ablageBilderAus,
+  ablageHochladen,
+  ablageSchriftenAus,
   ablageBilderLesen,
   ablagePfad,
   bildIdAusAdresse,
@@ -330,6 +332,64 @@ describe('ablageBilderAus – die Dateiliste als Bilder', () => {
   });
 });
 
+describe('ablageSchriftenAus – dieselbe Dateiliste als Schriften (W4-3b)', () => {
+  it('nur .woff2 mit fileUrl; Bilder und andere Dateien bleiben draußen, die Endung zählt ohne Rücksicht auf Groß-/Kleinschreibung', () => {
+    const l = ablageSchriftenAus([
+      roh(1, 'a.jpg', '2026-12-01T10:00:00Z'),
+      SCHRIFT,
+      { ...SCHRIFT, id: 2600, name: 'GROSS.WOFF2' },
+      { ...SCHRIFT, id: 2601, name: 'alt.ttf' },
+      { ...SCHRIFT, id: 2602, name: 'woff2' },
+      { ...SCHRIFT, id: 2603, name: 'ohne-adresse.woff2', fileUrl: undefined },
+      { ...SCHRIFT, id: 2604, name: 'leer.woff2', fileUrl: '' },
+      { ...SCHRIFT, id: 2605, name: 'zahl.woff2', fileUrl: 7 },
+    ]);
+    expect(l.map((x) => x.name).sort()).toEqual(['GROSS.WOFF2', 'Quicksand.woff2']);
+  });
+
+  it('die Adresse ist die fileUrl aus der Liste – nicht selbst gebaut (auch relativ); Größe und Zeit kommen mit', () => {
+    const [s] = ablageSchriftenAus([
+      {
+        ...SCHRIFT,
+        fileUrl: '/?q=public/filedownload&id=2599&filename=Quicksand.woff2',
+        meta: { createdDate: '2026-12-11T09:11:33Z' },
+      },
+    ]);
+    expect(s).toEqual({
+      dateiId: 2599,
+      name: 'Quicksand.woff2',
+      groesse: 40_000,
+      erstellt: '2026-12-11T09:11:33Z',
+      adresse: '/?q=public/filedownload&id=2599&filename=Quicksand.woff2',
+    });
+  });
+
+  it('neueste zuerst – dieselbe Reihenfolge wie bei den Bildern', () => {
+    const mit = (id: number, angelegt: string | null) => ({
+      ...SCHRIFT,
+      id,
+      name: `s${id}.woff2`,
+      meta: angelegt ? { createdDate: angelegt } : {},
+    });
+    const l = ablageSchriftenAus([
+      mit(5, '2026-12-01T10:00:00Z'),
+      mit(9, '2026-12-11T09:11:33Z'),
+      mit(3, null),
+      mit(4, null),
+    ]);
+    expect(l.map((x) => x.dateiId)).toEqual([9, 5, 4, 3]);
+  });
+
+  it('kaputte Einträge und Nicht-Listen werfen nicht', () => {
+    expect(ablageSchriftenAus(null)).toEqual([]);
+    expect(ablageSchriftenAus([null, 3, 'x', { name: 'a.woff2', fileUrl: 'x' }])).toEqual([]);
+  });
+
+  it('umgekehrt: ablageBilderAus lässt die Schriften weg (die Bilderliste zeigt keine)', () => {
+    expect(ablageBilderAus([SCHRIFT])).toEqual([]);
+  });
+});
+
 const ABLAGE = { kategorie: 951, seite: 'seite-1' };
 
 /** Ein Nachbau der Ablage: `liste` ist, was ChurchTools gerade führt; `hochladen` verhält sich, wie der Test es will. */
@@ -443,6 +503,70 @@ describe('ablageBildHochladen – ein 200 ist kein Beleg, die Liste entscheidet'
   it('ablageBilderLesen wirft einen Lesefehler, statt eine leere Liste zu melden', async () => {
     const { port } = ablagePort({ liste: [], lesenSchlaegtFehl: () => true });
     await expect(ablageBilderLesen(port, ABLAGE)).rejects.toMatchObject({ status: 504 });
+  });
+});
+
+describe('ablageHochladen – dasselbe für Schriften (W4-3b)', () => {
+  const WOFF = new File(['wOF2'], 'Meine_Schrift.woff2');
+  const woff = (id: number, name: string, angelegt: string) => ({
+    ...SCHRIFT,
+    id,
+    name,
+    meta: { createdDate: angelegt },
+  });
+
+  it('findet die neue Schrift (Nummer aus der Antwort) und liefert die rohe Liste für BEIDE Listen', async () => {
+    const liste: unknown[] = [roh(1, 'a.jpg', '2026-12-01T10:00:00Z'), SCHRIFT];
+    const { port } = ablagePort({
+      liste,
+      hochladen: () => {
+        liste.push(woff(2700, 'Meine_Schrift.woff2', '2026-12-11T10:00:00Z'));
+        return { data: [{ id: 2700 }] };
+      },
+    });
+    const r = await ablageHochladen(port, ABLAGE, WOFF, ablageSchriftenAus);
+    expect(r.neu.dateiId).toBe(2700);
+    expect(ablageSchriftenAus(r.roh).map((x) => x.name)).toEqual([
+      'Meine_Schrift.woff2',
+      'Quicksand.woff2',
+    ]);
+    expect(ablageBilderAus(r.roh).map((x) => x.name)).toEqual(['a.jpg']);
+  });
+
+  it('vorher/nachher zählt über die Dateinummer: eine schon vorhandene Schrift gleichen Namens ist nicht „neu“', async () => {
+    const liste: unknown[] = [woff(2599, 'Meine_Schrift.woff2', '2026-12-01T10:00:00Z')];
+    const { port } = ablagePort({
+      liste,
+      hochladen: () => {
+        liste.push(woff(2700, 'Meine_Schrift.woff2', '2026-12-11T10:00:00Z'));
+        return null;
+      },
+    });
+    expect((await ablageHochladen(port, ABLAGE, WOFF, ablageSchriftenAus)).neu.dateiId).toBe(2700);
+  });
+
+  it('Fehler beim Hochladen, die Datei ist aber da → Erfolg; nicht gefunden → Meldung „in der Ablage“', async () => {
+    const liste: unknown[] = [];
+    const a = ablagePort({
+      liste,
+      hochladen: () => {
+        liste.push(woff(2700, 'Meine_Schrift.woff2', '2026-12-11T10:00:00Z'));
+        throw fehlerMit(504);
+      },
+    });
+    expect((await ablageHochladen(a.port, ABLAGE, WOFF, ablageSchriftenAus)).neu.dateiId).toBe(
+      2700,
+    );
+    const b = ablagePort({ liste: [], hochladen: () => ({ data: [{ id: 5 }] }) });
+    await expect(ablageHochladen(b.port, ABLAGE, WOFF, ablageSchriftenAus)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('in der Ablage'),
+    });
+    const c = ablagePort({ liste: [], lesenSchlaegtFehl: (n) => n === 1 });
+    await expect(ablageHochladen(c.port, ABLAGE, WOFF, ablageSchriftenAus)).rejects.toMatchObject({
+      status: 504,
+    });
+    expect(c.aufrufe.hochladen).toBe(0);
   });
 });
 

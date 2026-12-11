@@ -5,27 +5,93 @@ import {
   type EtikettTonNachweis,
   type NachweisStand,
 } from '@shared/anmeldung/nachweisStand';
+import type { IconName } from '@ui/icons/icons';
 import { anzahlText, datumText } from './anzeige';
 import type { NachweisEinstiegDaten } from './nachweisArten';
 import { personenMitStand } from './nachweisPersonen';
 
 /**
- * **„Braucht deine Aufmerksamkeit“ nach Art gebündelt** (Paket A3b, Fund 25; Entwurf `a3-aufmerksamkeit-v1`, Fassung A).
+ * **„Braucht deine Aufmerksamkeit“ nach Art gebündelt** (Paket A3b, Fund 25; Entwurf `a3-aufmerksamkeit-v1`, Fassung A; seit A3c „Art mit Symbol“, Entwurf `a3-aufmerksamkeit-v2`, Fassung 1).
  * Die EINE Stelle, die entscheidet, was auf Start steht, was in den Reiter „Nachweise“ und was in den Reiter
  * „Veranstaltungen“ gehört – rein, ohne Oberfläche. Die Art-Kennung ist die der Hinweise (`Hinweis.art`).
  */
 
 export type StartArt = Exclude<Hinweis['art'], 'einrichten'>;
 
-/** Dringlichkeit: erst was fehlt oder abgelaufen ist (Einstellungen, Freigabe, Löschdatum), dann Warteliste, dann Geld. */
-export const START_ARTEN: readonly StartArt[] = [
-  'kaputt',
-  'freigabe',
-  'endgueltig',
-  'nachruecken',
-  'zahlungen',
-  'nachweise',
-];
+/** Die Tönung einer Art (Symbol im Kreis, Linie links im aufgeklappten Kasten) – je Ton ein Token-Paar in `Startseite.module.scss`. */
+export type ArtTon = 'blau' | 'orange' | 'gruen' | 'grau' | 'rot';
+
+export interface ArtInfo {
+  /** Reihenfolge der Dringlichkeit: kleiner = weiter oben. Jede Zahl nur einmal (Test). */
+  rang: number;
+  symbol: IconName;
+  ton: ArtTon;
+  /** Die Überschrift der Art; die Zahl steht daneben als Kapsel. */
+  titel: string;
+  /** Die Zeile darunter. */
+  hinweis: (g: ArtGruppe) => string;
+}
+
+/**
+ * **EINE Tabelle je Art** (Paket A3c): Reihenfolge, Symbol, Ton, Überschrift. Als `Record<StartArt, …>` bricht der Compiler
+ * ab, sobald `Hinweis['art']` eine Art bekommt, die hier fehlt – vorher hätte `buendeln` sie wortlos weggelassen.
+ * Dringlichkeit: erst was fehlt oder abgelaufen ist (Einstellungen, Freigabe, Löschdatum), dann Warteliste, dann Geld.
+ */
+export const ARTEN: Record<StartArt, ArtInfo> = {
+  kaputt: {
+    rang: 0,
+    symbol: 'warnung',
+    ton: 'rot',
+    titel: 'Einstellungen nicht lesbar',
+    hinweis: () => 'Die Beschreibung der Gruppe in ChurchTools prüfen',
+  },
+  freigabe: {
+    rang: 1,
+    symbol: 'schild-haken',
+    ton: 'blau',
+    titel: 'Freigabe',
+    hinweis: () => 'Warten auf deine Freigabe',
+  },
+  endgueltig: {
+    rang: 2,
+    symbol: 'trash',
+    ton: 'grau',
+    titel: 'Anmeldungen gelöscht',
+    hinweis: () => 'Die Antworten stehen noch im Verlauf der Gruppe',
+  },
+  nachruecken: {
+    rang: 3,
+    symbol: 'people',
+    ton: 'orange',
+    titel: 'Warteliste',
+    hinweis: (g) => {
+      const personen = g.hinweise.reduce(
+        (s, h) => s + (h.art === 'nachruecken' ? h.wartend : 0),
+        0,
+      );
+      return `${anzahlText(personen, 'Person wartet', 'Personen warten')} – wer rückt nach?`;
+    },
+  },
+  zahlungen: {
+    rang: 4,
+    symbol: 'euro',
+    ton: 'gruen',
+    titel: 'Zahlungen offen',
+    hinweis: () => 'Zahlung ist noch nicht eingegangen',
+  },
+  nachweise: {
+    rang: 5,
+    symbol: 'abzeichen',
+    ton: 'rot',
+    titel: 'Nachweise fehlen',
+    hinweis: () => 'Personen ohne gültigen Nachweis',
+  },
+};
+
+/** Die Arten in der Reihenfolge der Tabelle (`rang`). */
+export const START_ARTEN: readonly StartArt[] = (Object.keys(ARTEN) as StartArt[]).sort(
+  (a, b) => ARTEN[a].rang - ARTEN[b].rang,
+);
 
 type NachweisHinweis = Extract<Hinweis, { art: 'nachweise' }>;
 type EinrichtenHinweis = Extract<Hinweis, { art: 'einrichten' }>;
@@ -61,41 +127,19 @@ export function buendeln(hinweise: readonly Hinweis[], nachweiseImReiter: boolea
   return { start, nachweiseInVeranstaltungen, einrichten };
 }
 
-/** Der Name eines Eintrags (Veranstaltung bzw. Gruppe bei „kaputt“). */
-export function hinweisName(h: Hinweis): string {
-  return h.art === 'kaputt' ? h.name : h.v.name;
-}
-
-const VERANSTALTUNGEN = (n: number) => anzahlText(n, 'Veranstaltung', 'Veranstaltungen');
-
-/** Die Zeile einer Art: „Freigabe · 3 Veranstaltungen“, „Warteliste · 6 Veranstaltungen, 11 Personen“. */
+/** Die Überschrift einer Art, z. B. „Freigabe“ – die Zahl der Veranstaltungen zeigt die Kapsel daneben. */
 export function artTitel(g: ArtGruppe): string {
-  const n = g.hinweise.length;
-  switch (g.art) {
-    case 'kaputt':
-      return `Einstellungen nicht lesbar · ${VERANSTALTUNGEN(n)}`;
-    case 'freigabe':
-      return `Freigabe · ${VERANSTALTUNGEN(n)}`;
-    case 'endgueltig':
-      return `Anmeldungen gelöscht · ${VERANSTALTUNGEN(n)}`;
-    case 'nachruecken': {
-      const personen = g.hinweise.reduce(
-        (s, h) => s + (h.art === 'nachruecken' ? h.wartend : 0),
-        0,
-      );
-      return `Warteliste · ${VERANSTALTUNGEN(n)}, ${anzahlText(personen, 'Person', 'Personen')}`;
-    }
-    case 'zahlungen':
-      return `Zahlungen offen · ${VERANSTALTUNGEN(n)}`;
-    case 'nachweise':
-      return `Nachweise fehlen · ${VERANSTALTUNGEN(n)}`;
-  }
+  return ARTEN[g.art].titel;
 }
 
-/** Die Namen unter der Zeile, solange zugeklappt: höchstens drei, danach „ …“. */
-export function artNamen(g: ArtGruppe, hoechstens = 3): string {
-  const namen = g.hinweise.slice(0, hoechstens).map(hinweisName);
-  return namen.join(', ') + (g.hinweise.length > hoechstens ? ' …' : '');
+/** Die Zeile unter der Überschrift: „Warten auf deine Freigabe“, „11 Personen warten – wer rückt nach?“. */
+export function artHinweis(g: ArtGruppe): string {
+  return ARTEN[g.art].hinweis(g);
+}
+
+/** Für Screenreader an der Kapsel: „3 Veranstaltungen“. */
+export function artZahlText(g: ArtGruppe): string {
+  return anzahlText(g.hinweise.length, 'Veranstaltung', 'Veranstaltungen');
 }
 
 /**

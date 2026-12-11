@@ -21,10 +21,13 @@ import { STATUS } from './einrichten';
 import { fehlerMeldung } from './zustand';
 import type { NachweisEinstiegDaten } from './nachweisArten';
 import {
+  ARTEN,
   artEtikett,
-  artNamen,
+  artHinweis,
   artTitel,
+  artZahlText,
   buendeln,
+  type ArtTon,
   nachweiseBrauchen,
   nachweiseZeilenText,
   nachweisArtenMitStand,
@@ -135,9 +138,28 @@ function EinrichtenSammelZeile({
   );
 }
 
+const TON_KLASSE: Record<ArtTon, { kreis: string; linie: string }> = {
+  blau: { kreis: styles.tonBlau, linie: styles.linieBlau },
+  orange: { kreis: styles.tonOrange, linie: styles.linieOrange },
+  gruen: { kreis: styles.tonGruen, linie: styles.linieGruen },
+  rot: { kreis: styles.tonRot, linie: styles.linieRot },
+  grau: { kreis: styles.tonGrau, linie: styles.linieGrau },
+};
+
+/** Das Symbol einer Art im getönten Kreis – Symbol und Ton kommen aus der Tabelle `ARTEN`. */
+function ArtSymbol({ art }: { art: keyof typeof ARTEN }) {
+  const { symbol, ton } = ARTEN[art];
+  return (
+    <span className={`${styles.sym} ${TON_KLASSE[ton].kreis}`} aria-hidden="true">
+      <Icon name={symbol} size={20} />
+    </span>
+  );
+}
+
 /**
- * Eine Art von „Braucht deine Aufmerksamkeit“ (A3b): EINE ruhige Zeile mit Zahl, darunter die Namen gekürzt und höchstens
- * ein Etikett. Zugeklappt; antippen zeigt die Einträge, jeder führt wie bisher an seine Stelle.
+ * Eine Art von „Braucht deine Aufmerksamkeit“ (A3c, Entwurf `a3-aufmerksamkeit-v2`, Fassung 1): eine Überschrift mit
+ * Symbol im getönten Kreis, Hinweiszeile und der Zahl als Kapsel – keine Veranstaltung. Zugeklappt; antippen zeigt die
+ * Einträge (Pfeil nach unten/oben), jeder führt wie bisher an seine Stelle. Höchstens ein Etikett: die Zahl.
  */
 function ArtZeile({
   g,
@@ -158,16 +180,16 @@ function ArtZeile({
       ariaExpanded={offen}
       pfeil={offen ? 'auf' : 'zu'}
     >
-      <Kachel tag={null} grau />
+      <ArtSymbol art={g.art} />
       <div className={styles.mitte}>
         <b>{artTitel(g)}</b>
-        {!offen && <small className={styles.namen}>{artNamen(g)}</small>}
-        {etikett && (
-          <span className={styles.chips}>
-            <Etikett ton={etikett.ton}>{etikett.text}</Etikett>
-          </span>
-        )}
+        <small>
+          {artHinweis(g)}
+          {etikett && ` · ${etikett.text}`}
+        </small>
       </div>
+      {/* Die Zahl: das Etikett der Bedienregeln (neutral) – keine eigene Pille; der Termin „nächste:“ steht deshalb in der Hinweiszeile. */}
+      <Etikett title={artZahlText(g)}>{g.hinweise.length}</Etikett>
     </KlickZeile>
   );
 }
@@ -219,10 +241,12 @@ function HinweisZeile({
         <Kachel tag={v.tag} grau />
         <div className={styles.mitte}>
           <b>{v.name}</b>
-          <span className={styles.chips}>
-            <Etikett ton="rot">Anmeldungen gelöscht</Etikett>
-            {!h.darf && !archiv && <NachCt />}
-          </span>
+          {/* Kein Etikett „Anmeldungen gelöscht“: das sagt schon die Überschrift der Art (A3c). */}
+          {!h.darf && !archiv && (
+            <span className={styles.chips}>
+              <NachCt />
+            </span>
+          )}
           <small>
             Seit dem {datumText(h.seit)} – die Antworten stehen aber noch im Verlauf der Gruppe.{' '}
             {h.darf ? 'Jetzt endgültig löschen?' : 'Endgültig löschen kann ein Admin – im Archiv.'}
@@ -506,21 +530,30 @@ export function Startseite({
       </div>
       <div className={styles.liste}>
         {artGruppen.map((g) => (
-          <div key={g.art}>
+          <div key={g.art} className={styles.art}>
             <ArtZeile
               g={g}
               heute={heute}
               offen={artOffen.has(g.art)}
               onUmschalten={() => artUmschalten(g.art)}
             />
-            {artOffen.has(g.art) && <div className={styles.unter}>{g.hinweise.map(zeile)}</div>}
+            {artOffen.has(g.art) && (
+              <div
+                className={`${styles.kasten} ${TON_KLASSE[ARTEN[g.art].ton].linie}`}
+                role="group"
+                aria-label={artTitel(g)}
+              >
+                {g.hinweise.map(zeile)}
+              </div>
+            )}
           </div>
         ))}
         {zahlNachweise > 0 && (
-          <KlickZeile className={styles.zeile} onClick={() => onReiter('nachweise')}>
-            <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-              <Icon name="kreis-haken" size={18} />
-            </span>
+          <KlickZeile
+            className={`${styles.zeile} ${styles.art}`}
+            onClick={() => onReiter('nachweise')}
+          >
+            <ArtSymbol art="nachweise" />
             <div className={styles.mitte}>
               <b>{nachweiseZeilenText(zahlNachweise)}</b>
               <small>Wer es ist, steht im Reiter „Nachweise“.</small>

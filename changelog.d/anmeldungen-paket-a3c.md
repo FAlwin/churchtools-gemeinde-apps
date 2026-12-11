@@ -1,0 +1,4 @@
+### Geändert (Anmeldungen)
+
+- **Start: „Braucht deine Aufmerksamkeit“ zeigt die Art mit Symbol (Paket A3c, Fund 25):** Jede Art ist jetzt eine Überschrift mit Symbol im getönten Kreis (Freigabe: Schild mit Haken, blau · Einstellungen: Warnung, rot · Warteliste: Personen, orange · Zahlungen: Euro, grün · gelöscht: Papierkorb, grau · Nachweise: Abzeichen, rot), einer Hinweiszeile und der Zahl rechts. Aufgeklappt stehen die Veranstaltungen eingerückt in einem grauen Kasten mit einer Linie in der Farbe der Art – man hält die Art nicht mehr für eine Veranstaltung. Zugeklappt bleibt der Standard; der nächste Termin der Freigabe steht in der Hinweiszeile.
+- **Neue Arten gehen nicht mehr still verloren:** Reihenfolge, Symbol, Farbe und Titel jeder Art stehen in einer Tabelle; kommt eine Art dazu, ohne dort einzutragen, bricht der Build ab.

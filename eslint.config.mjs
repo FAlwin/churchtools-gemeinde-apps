@@ -148,7 +148,13 @@ export default tseslint.config(
 
   // ── Server, geteiltes Paket, ProPresenter-Brücke, E2E: Node ──────────────────────────────────────
   {
-    files: ['server/src/**/*.ts', 'shared/**/*.ts', 'bruecke/src/**/*.ts', 'e2e/**/*.{ts,mjs}'],
+    files: [
+      'server/src/**/*.ts',
+      'shared/**/*.ts',
+      'bruecke/src/**/*.ts',
+      'baudienst/src/**/*.ts',
+      'e2e/**/*.{ts,mjs}',
+    ],
     languageOptions: { globals: globals.node },
   },
 

@@ -5,7 +5,7 @@ import { seiteSchema, type Baustein, type Seite } from '../modell';
 import { seiteSpeichern } from '../speicher';
 import { schriftDateien } from '../schriften';
 import { baustein, menue, seite, seiteMit, YT_ID } from '../website.testdaten';
-import { bauStand, type BauStandOk } from './bauStand';
+import { bauStand, type BauStandOk, type BauWarnung } from './bauStand';
 import { hinweisSeite, websiteBauen, type BauKontext } from './websiteBauen';
 import { fakeFreigabeSpeicher, kategorienAus, websiteGrund } from './bau.testutil';
 
@@ -50,6 +50,8 @@ const datei = (r: ReturnType<typeof websiteBauen>, pfad: string) =>
   r.dateien.find((d) => d.pfad === pfad)?.inhalt;
 const urls = (html: string, attr: string) =>
   [...html.matchAll(new RegExp(`${attr}="([^"]*)"`, 'g'))].flatMap((m) => m[1].split(', '));
+
+const texte = (w: readonly BauWarnung[]): string[] => w.map((x) => x.text);
 
 afterEach(() => vi.useRealTimers());
 
@@ -117,6 +119,27 @@ describe('websiteBauen – Dateien und Adressen', () => {
     expect(datei(an, 'robots.txt')).toBe('User-agent: *\nAllow: /\n');
   });
 
+  it('noindex im Kontext erzwingt den Schutz – in robots.txt UND im Meta-Tag, auch wenn die Einstellungen es erlauben', async () => {
+    const erlaubt = { einstellungen: { noindex: false } };
+    const aus = await bauen([startseite()], kontext({ noindex: true }), erlaubt);
+    const an = await bauen([startseite()], kontext(), erlaubt);
+    expect(datei(aus, 'robots.txt')).toBe('User-agent: *\nDisallow: /\n');
+    expect(datei(aus, 'index.html')).toContain('<meta name="robots" content="noindex">');
+    expect(datei(an, 'index.html')).not.toContain('noindex');
+    expect(aus.fingerabdruck).not.toBe(an.fingerabdruck);
+  });
+
+  it('Warnungen tragen eine Art: bei fehlender Startseite „startseite“, bei Bild ohne CT-Kennung „bild“', async () => {
+    const r = await bauen([
+      weitere('a', [
+        baustein('bild', { id: 'bi', bild: { id: 'platzhalter', breite: 10, hoehe: 10 } }),
+      ]),
+    ]);
+    const arten = r.warnungen.map((w) => w.art);
+    expect(arten).toContain('startseite');
+    expect(arten).toContain('bild');
+  });
+
   it('die Daten der dynamischen Bausteine kommen im Ergebnis an', async () => {
     const r = await bauen(
       [startseite({ abschnitte: seiteMit([baustein('termine')]).abschnitte })],
@@ -162,7 +185,7 @@ describe('websiteBauen – die Seite „nicht gefunden“', () => {
 
   it('keine Startseite: Warnung, „/“ ist die 404 mit Hinweis – es stürzt nichts ab', async () => {
     const r = await bauen([weitere('a')]);
-    expect(r.warnungen).toContain(
+    expect(texte(r.warnungen)).toContain(
       'Es ist keine Startseite festgelegt – die Adresse „/“ zeigt „Seite nicht gefunden“ mit einem Hinweis.',
     );
     expect(datei(r, 'index.html')).toContain('noch keine Startseite festgelegt');
@@ -184,7 +207,7 @@ describe('websiteBauen – die Seite „nicht gefunden“', () => {
     ]);
     expect(datei(r, 'index.html')).toContain('Start B');
     expect(datei(r, 'zweite/index.html')).toContain('Startseite');
-    expect(r.warnungen.join('\n')).toMatch(/mehr als eine Startseite/);
+    expect(texte(r.warnungen).join('\n')).toMatch(/mehr als eine Startseite/);
   });
 
   it('zwei Seiten mit demselben Pfad: die erste gilt, die andere wird nicht ausgeliefert', async () => {
@@ -194,7 +217,7 @@ describe('websiteBauen – die Seite „nicht gefunden“', () => {
       weitere('b', undefined, { titel: 'Beta', pfad: 'a' }),
     ]);
     expect(r.dateien.filter((d) => d.pfad === 'a/index.html')).toHaveLength(1);
-    expect(r.warnungen.join('\n')).toMatch(
+    expect(texte(r.warnungen).join('\n')).toMatch(
       /Der Pfad „a“ wird von „Alpha“ und „Beta“ benutzt – „Beta“ wird nicht ausgeliefert/,
     );
   });
@@ -238,10 +261,10 @@ describe('websiteBauen – Bilder', () => {
     ]);
     expect(r.bilder).toEqual([]);
     expect(datei(r, 'a/index.html')).toContain('src=""');
-    expect(r.warnungen).toContain(
+    expect(texte(r.warnungen)).toContain(
       'Auf der Seite „Seite a“ steht ein Bild („platzhalter“), das kein Bild aus ChurchTools ist – es fehlt auf der Website.',
     );
-    expect(r.warnungen.filter((w) => w.includes('platzhalter'))).toHaveLength(1); // nicht je Breite
+    expect(texte(r.warnungen).filter((w) => w.includes('platzhalter'))).toHaveLength(1); // nicht je Breite
   });
 });
 
@@ -289,10 +312,12 @@ describe('websiteBauen – Warnungen aus dem Stand und der Gesamtprüfung', () =
         fusszeile: [{ titel: 'Impressum', ziel: { art: 'seite', seiteId: 'gibt-es-nicht' } }],
       },
     });
-    expect(r.warnungen).toContain(
+    expect(texte(r.warnungen)).toContain(
       'Das Menü ist nicht veröffentlicht – die Website wird ohne Menü gebaut.',
     );
-    expect(r.warnungen).toContain('Fußzeile „Impressum“ zeigt auf eine Seite, die es nicht gibt.');
+    expect(texte(r.warnungen)).toContain(
+      'Fußzeile „Impressum“ zeigt auf eine Seite, die es nicht gibt.',
+    );
   });
 });
 

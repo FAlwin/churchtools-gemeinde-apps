@@ -1,0 +1,21 @@
+{
+  "name": "@worship/baudienst",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bau-Dienst der Website (W5-2) – liest die Veröffentlicht-Kategorien aus ChurchTools, baut die Website und schreibt sie in einen Ordner.",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/start.ts",
+    "lokal": "tsx --env-file=.env.lokal src/start.ts",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@worship/shared": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

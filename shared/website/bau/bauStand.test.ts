@@ -10,7 +10,15 @@ import {
 } from '../speicher';
 import { baustein, einstellungen, menue, seite, seiteMit } from '../website.testdaten';
 import { fehlerMit } from '../freigabe.testutil';
-import { bauStand, KEINE_EINSTELLUNGEN, type BauStand, type BauStandOk } from './bauStand';
+import {
+  bauStand,
+  blockierendeWarnungen,
+  istBlockierend,
+  KEINE_EINSTELLUNGEN,
+  type BauStand,
+  type BauStandOk,
+  type BauWarnung,
+} from './bauStand';
 import {
   ENTWUERFE,
   JUGEND,
@@ -41,6 +49,8 @@ const punkt = (titel: string, seiteId: string, unter?: Menue['eintraege'][number
   ...(unter ? { unter } : {}),
 });
 
+const texte = (w: readonly BauWarnung[]): string[] => w.map((x) => x.text);
+
 function ok(e: BauStand): BauStandOk {
   if (!e.ok) throw new Error(`Fehler-Ergebnis: ${e.meldung}`);
   return e;
@@ -58,7 +68,7 @@ describe('bauStand – der Normalfall', () => {
     expect(r.seiten.map((x) => x.id)).toEqual(['start', 'uns']);
     expect(r.menue.eintraege.map((e) => e.titel)).toEqual(['Start', 'Über uns']);
     expect(r.einstellungen).toEqual(einstellungen());
-    expect(r.warnungen).toEqual([]);
+    expect(texte(r.warnungen)).toEqual([]);
   });
 
   it('eine Seite der Untergruppe wird ausgeliefert', async () => {
@@ -95,7 +105,7 @@ describe('bauStand – Einstellungen und Menü', () => {
     await einheitSpeichern(s.onlineOrt, 'einstellungen', 'einstellungen', 'website:v1:{kaputt', T1);
     const r = bauStand(kategorienAus(s));
     expect(r).toMatchObject({ ok: false, meldung: KEINE_EINSTELLUNGEN });
-    expect(r.warnungen.join('\n')).toMatch(/beschädigt/);
+    expect(texte(r.warnungen).join('\n')).toMatch(/beschädigt/);
   });
 
   it('nur das Menü fehlt: gültig, ohne Menü – mit Warnung', async () => {
@@ -104,7 +114,7 @@ describe('bauStand – Einstellungen und Menü', () => {
     await seiteSpeichern(s.onlineOrt, startseite(), T1);
     const r = ok(bauStand(kategorienAus(s)));
     expect(r.menue).toEqual({ eintraege: [] });
-    expect(r.warnungen).toEqual([
+    expect(texte(r.warnungen)).toEqual([
       'Das Menü ist nicht veröffentlicht – die Website wird ohne Menü gebaut.',
     ]);
   });
@@ -118,7 +128,7 @@ describe('bauStand – Einstellungen und Menü', () => {
     const r = ok(bauStand(kategorienAus(s)));
     expect(r.einstellungen.name).toBe('Website');
     expect(r.menue.eintraege).toEqual([]);
-    expect(r.warnungen).toEqual([
+    expect(texte(r.warnungen)).toEqual([
       `Untergruppe ${JUGEND}: Menü oder Einstellungen liegen in der Kategorie einer Untergruppe und werden ignoriert.`,
     ]);
   });
@@ -144,7 +154,7 @@ describe('bauStand – Einstellungen und Menü', () => {
     const r = ok(bauStand(kategorienAus(s)));
     expect(r.menue.eintraege.map((e) => e.titel)).toEqual(['Start', 'Mehr']);
     expect(r.menue.eintraege[1].unter?.map((u) => u.titel)).toEqual(['Extern']);
-    expect(r.warnungen).toEqual([
+    expect(texte(r.warnungen)).toEqual([
       'Der Menüpunkt „Entwurf“ zeigt auf eine Seite, die nicht veröffentlicht ist – er fällt weg.',
       'Der Menüpunkt „Mehr › Unterseite fehlt“ zeigt auf eine Seite, die nicht veröffentlicht ist – er fällt weg.',
       'Der Menüpunkt „Elternpunkt weg“ zeigt auf eine Seite, die nicht veröffentlicht ist – er fällt weg (samt 1 Unterpunkt).',
@@ -167,7 +177,7 @@ describe('bauStand – Einstellungen und Menü', () => {
     await seiteSpeichern(s.onlineOrt, andere('b'), T1);
     const kat = kategorienAus(s);
     const hinweis = menueOhneOnlineSeiten(m, [], kat[0].stand.staende);
-    const gefallen = ok(bauStand(kat)).warnungen.map((w) => /„(.+?)“/.exec(w)![1]);
+    const gefallen = texte(ok(bauStand(kat)).warnungen).map((w) => /„(.+?)“/.exec(w)![1]);
     expect(hinweis).toEqual(['A', 'C']);
     expect(gefallen).toEqual(hinweis);
   });
@@ -203,7 +213,7 @@ describe('bauStand – eine Seite, mehrere Kopien', () => {
     const s = await zweiKopien(T1, T2);
     const r = ok(bauStand(kategorienAus(s)));
     expect(r.seiten.filter((x) => x.id === 'x')).toHaveLength(1);
-    expect(r.warnungen).toEqual([
+    expect(texte(r.warnungen)).toEqual([
       `Die Seite „Seite x“ steht in mehreren Bereichen (Website, Untergruppe ${JUGEND}). ` +
         `Es gilt die jüngste Kopie (Untergruppe ${JUGEND}); Website wird nicht ausgeliefert.`,
     ]);
@@ -221,8 +231,8 @@ describe('bauStand – eine Seite, mehrere Kopien', () => {
     await einheitSpeichern(s.jugendOrt, 'seite', 'x', 'website:v1:{kaputt', T3);
     const r = ok(bauStand(kategorienAus(s)));
     expect(r.seiten.map((x) => x.id)).toEqual(['start']);
-    expect(r.warnungen.join('\n')).toMatch(/nicht lesbar und wird nicht ausgeliefert/);
-    expect(r.warnungen.join('\n')).toMatch(/mehreren Bereichen/);
+    expect(texte(r.warnungen).join('\n')).toMatch(/nicht lesbar und wird nicht ausgeliefert/);
+    expect(texte(r.warnungen).join('\n')).toMatch(/mehreren Bereichen/);
   });
 
   it('das Ergebnis hängt nicht von der Reihenfolge der Eingabe ab', async () => {
@@ -247,7 +257,7 @@ describe('bauStand – Unlesbares', () => {
     s.werte[ONLINE].splice(teil, 1);
     const r = ok(bauStand(kategorienAus(s)));
     expect(r.seiten.map((x) => x.id)).toEqual(['start']);
-    const text = r.warnungen.join('\n');
+    const text = texte(r.warnungen).join('\n');
     expect(text).toMatch(/gehört nicht zur Website-Erweiterung oder ist beschädigt/);
     expect(text).toMatch(/gerade nicht vollständig lesbar/);
   });
@@ -301,5 +311,39 @@ describe('bauStand – dasselbe wie die Freigabe unter „online“ versteht', (
     s.steuerung.ausfall = () => undefined;
     await gibFrei(ort, 'seite', 'x');
     expect(gleich()).toBe('Stand 3');
+  });
+});
+
+describe('bauStand – Unterpunkte im Menü', () => {
+  it('Freigabe-Hinweis und Bau nennen auch Unterpunkte gleich; ein Hauptpunkt ohne Seite fällt samt Unterpunkten nur einmal an', async () => {
+    const s = fakeFreigabeSpeicher();
+    const m = menue([
+      punkt('A', 'a', [punkt('A1', 'a1')]),
+      punkt('B', 'b', [punkt('B1', 'b1'), punkt('B2', 'b')]),
+    ]);
+    await websiteGrund(s, { menue: m });
+    await seiteSpeichern(s.onlineOrt, andere('b'), T1);
+    const kat = kategorienAus(s);
+    const hinweis = menueOhneOnlineSeiten(m, [], kat[0].stand.staende);
+    const gefallen = texte(ok(bauStand(kat)).warnungen)
+      .filter((t) => t.startsWith('Der Menüpunkt'))
+      .map((t) => /„(.+?)“/.exec(t)![1].split(' › ').pop());
+    expect(hinweis).toEqual(['A', 'B1']);
+    expect(gefallen).toEqual(hinweis);
+  });
+});
+
+describe('bauStand – Art der Warnung und „blockiert?“', () => {
+  it('nur „unlesbar“ blockiert; Hinweise (mehrfach, Menü) blockieren nie', async () => {
+    const s = fakeFreigabeSpeicher();
+    await websiteGrund(s, { menue: menue([punkt('Weg', 'weg')]) });
+    await seiteSpeichern(s.onlineOrt, startseite(), T1);
+    await seiteSpeichern(s.onlineOrt, andere('doppelt'), T1);
+    await seiteSpeichern(s.jugendOrt, andere('doppelt', { bereich: JUGEND }), T2);
+    const r = ok(bauStand(kategorienAus(s)));
+    expect(r.warnungen.map((w) => w.art).sort()).toEqual(['mehrfach', 'menue']);
+    expect(blockierendeWarnungen(r.warnungen)).toEqual([]);
+    expect(istBlockierend({ art: 'unlesbar', text: 'x' })).toBe(true);
+    expect(istBlockierend({ art: 'mehrfach', text: 'x' })).toBe(false);
   });
 });

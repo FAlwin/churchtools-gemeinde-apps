@@ -17,7 +17,7 @@ import { ARRANGEMENTS, BIBLIOTHEKEN, lied, punkt } from '@shared/propresenter/te
 import type { PpEintrag } from '@shared/propresenter/typen';
 import { describe, expect, it, vi } from 'vitest';
 import { ablageZugang } from './ablage';
-import { CtFehler } from './ct';
+import { CtFehler } from '@shared/ct/ctVerbindung';
 import { PpFehler, type PpVerbindung } from './pp';
 import {
   bruecke,

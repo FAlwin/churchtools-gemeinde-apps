@@ -1,8 +1,10 @@
 /**
- * **Anschluss der Brücke an ChurchTools** (A17-2b). Die Brücke läuft ohne Browser auf dem ProPresenter-Rechner und
- * meldet sich mit dem persönlichen Anmelde-Schlüssel eines eigenen Kontos an. Sie bietet dieselben Anschlüsse wie der
- * Browser (`ModulPort`/`VersionPort` für den Speicher, `AltAnfragePort` für die alte Schnittstelle), damit die Regeln
- * in `shared/` unverändert laufen.
+ * **Anschluss an ChurchTools ohne Browser** (A17-2b; seit W5-2 in `shared/`, damit die ProPresenter-Brücke und der
+ * Bau-Dienst der Website EINEN Client teilen). Er läuft als Node-Programm und meldet sich mit dem persönlichen
+ * Anmelde-Schlüssel eines eigenen Kontos an. Er bietet dieselben Anschlüsse wie der Browser (`ModulPort`/`VersionPort`
+ * für den Speicher, `AltAnfragePort` für die alte Schnittstelle), damit die Regeln in `shared/` unverändert laufen.
+ * Dazu zwei lesende Hilfen für den Bau-Dienst: `roh` (eine Antwort ohne `data`-Hülle, z. B. `/api/config`) und `datei`
+ * (eine Datei der eigenen Instanz mit der Sitzung laden).
  *
  * Regeln, alle aus dem Browser bzw. dem Server übernommen – nicht nachgebaut:
  * - **Anmelden** über `GET /api/whoami?login_token=…` – der gemessene Weg (A17-0 §13 b/k): Die alte Schnittstelle nimmt
@@ -25,12 +27,12 @@ import {
   ajaxNutzlast,
   type AjaxMeldungen,
   type AltAnfragePort,
-} from '@shared/ct/altSchnittstelle';
-import { parseRetryAfter, STANDARD_SPERRE_MS } from '@shared/ct/bremse';
-import { sitzungsCookieAus } from '@shared/ct/sitzungCookie';
-import { istCtVerbot } from '@shared/ct/verbot';
-import type { VersionPort } from '@shared/ct/versionierterWert';
-import { whoamiId } from '@shared/ct/whoami';
+} from './altSchnittstelle';
+import { parseRetryAfter, STANDARD_SPERRE_MS } from './bremse';
+import { sitzungsCookieAus } from './sitzungCookie';
+import { istCtVerbot } from './verbot';
+import type { VersionPort } from './versionierterWert';
+import { whoamiId } from './whoami';
 
 /** Nach so langer Zeit meldet sich die Brücke neu an – eine Stunde vor dem Ende der 24-Stunden-Sitzung. */
 export const ERNEUERN_MS = 23 * 60 * 60 * 1000;
@@ -329,6 +331,36 @@ export function ctVerbindung(u: CtUmgebung) {
     }, m.verweigert);
   }
 
+  /** `GET /api<pfad>` ohne Auspacken von `data` (z. B. `/config`). */
+  function roh(pfad: string, verweigert = 'Keine Berechtigung in ChurchTools.'): Promise<unknown> {
+    return mitSitzung<unknown>(async (c) => {
+      const res = await rufen(`${u.basis}/api${pfad}`, {
+        headers: { Cookie: c, Accept: 'application/json' },
+      });
+      return bewerten(res, (b) => b);
+    }, verweigert);
+  }
+
+  /**
+   * Eine Datei **der eigenen Instanz** laden (`fileUrl` aus `/api/files/<nr>/meta`) – nur mit dem Sitzungs-Cookie (ein
+   * Anmelde-Schlüssel im Kopf allein endet in einer Weiterleitung, gemessen 07.10.2026, wie `ctDatei` im Browser). Die
+   * Adresse kommt aus ChurchTools-DATEN: Gehört sie nicht zur eigenen Instanz, geht die Sitzung nirgendwohin (Fehler 502).
+   * Gibt die rohe Antwort zurück; der Aufrufer prüft Inhaltstyp und Inhalt (eine Anmeldeseite kommt als 200 `text/html`).
+   */
+  async function datei(adresse: string): Promise<Response> {
+    if (!adresse.startsWith(`${u.basis}/`)) {
+      throw new CtFehler(
+        502,
+        'Datei-Download abgelehnt: Adresse gehört nicht zur ChurchTools-Instanz.',
+      );
+    }
+    const c = await sitzung();
+    const res = await rufen(adresse, { headers: { Cookie: c } });
+    if (res.status >= 500 || res.status === 403)
+      throw new CtFehler(502, `ChurchTools liefert die Datei nicht (HTTP ${res.status}).`);
+    return res;
+  }
+
   return {
     /** Jetzt nach der Uhr von ChurchTools (Millisekunden). */
     ctJetzt: () => jetzt() + versatz,
@@ -336,6 +368,8 @@ export function ctVerbindung(u: CtUmgebung) {
     person: () => person,
     anmelden: () => sitzung().then(() => person),
     daten,
+    roh,
+    datei,
     schreibe,
     alt,
     /** Der Anschluss an den Speicher der Erweiterung – wie `versionPortFuer` im Browser. */

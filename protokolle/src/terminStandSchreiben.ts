@@ -21,7 +21,7 @@ import { mitarbeitRoh, wertNachgelesen, type MitarbeitOrt } from './mitarbeitWer
 
 const TEXTE = {
   verweigert: 'Du darfst in dieser Gruppe nichts speichern.',
-  nichtUebernommen: 'ChurchTools hat den Vermerk nicht übernommen.',
+  was: 'den Vermerk',
 };
 
 /** Der Termin steht in ChurchTools – dieser Vermerk gilt immer (auch über ein „Nicht eintragen“ hinweg). */

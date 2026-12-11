@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ApiError } from '@ui/ct/fehler';
 import { useLaden } from '@ui/ct/useLaden';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
@@ -402,7 +403,10 @@ export function TerminAblauf({
   /** Anlegen über den Schreibkern (prüft vorher und liest nachher nach), danach gleich bearbeiten. */
   async function anlegenMit(quelle: AblaufQuelle): Promise<void> {
     if (ziel.kalenderId === null) {
-      throw new Error('Der Kalender dieses Termins ist unbekannt. Bitte die Seite neu laden.');
+      throw new ApiError(
+        409,
+        'Der Kalender dieses Termins ist unbekannt. Bitte die Seite neu laden.',
+      );
     }
     await ablaufAnlegen(browserSchreiber, terminId, ziel.kalenderId, quelle);
     setAnlegen(null);

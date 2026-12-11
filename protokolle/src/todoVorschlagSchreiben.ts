@@ -30,7 +30,7 @@ import { wertNachgelesen, type MitarbeitOrt } from './mitarbeitWerte';
 
 const TEXTE = {
   verweigert: 'Du darfst in dieser Gruppe keine To-Dos vorschlagen.',
-  nichtUebernommen: 'ChurchTools hat den Vorschlag nicht übernommen.',
+  was: 'den Vorschlag',
 };
 const WEG = 'Diesen Vorschlag gibt es nicht mehr – bitte neu laden.';
 const fehlt = (): never => {

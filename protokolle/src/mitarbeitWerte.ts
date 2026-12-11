@@ -7,6 +7,7 @@
 import { werteLesen, wertAendern, wertAnlegen } from '@shared/ct/modulDaten';
 import { istAufgabe, istToDoVorschlag, type Aufgabe } from '@shared/protokolle/aufgaben';
 import { wertInhalt } from '@shared/protokolle/speicher';
+import { NichtUebernommen } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 
 /** Wo die Mitarbeit-Werte einer Gruppe liegen. */
@@ -66,7 +67,7 @@ export async function wertNachgelesen<T extends { id: string }>(
   id: string,
   aendern: (x: T) => T,
   anlegen: () => T,
-  texte: { verweigert: string; nichtUebernommen: string },
+  texte: { verweigert: string; was: string },
 ): Promise<T> {
   const da = derArt(await mitarbeitRoh(ort), ist).find((w) => w.x.id === id);
   const neu = aendern(da?.x ?? anlegen());
@@ -82,6 +83,6 @@ export async function wertNachgelesen<T extends { id: string }>(
   else
     await wertAnlegen(modulPort, ort.modul, ort.kategorie, JSON.stringify(neu), texte.verweigert);
   const nachgelesen = derArt(await mitarbeitRoh(ort), ist).find((w) => w.x.id === id)?.x;
-  if (!gleich(nachgelesen, neu)) throw new Error(texte.nichtUebernommen);
+  if (!gleich(nachgelesen, neu)) throw new NichtUebernommen(texte.was);
   return neu;
 }

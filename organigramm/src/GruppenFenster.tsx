@@ -3,6 +3,7 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { RueckgaengigImFenster } from '@ui/fenster/Rueckgaengig';
 import type { Aenderung } from '@ui/fenster/aenderung';
+import { ApiError } from '@ui/ct/fehler';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import type { Gefunden } from '@ui/ct/personen';
 import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
@@ -214,7 +215,7 @@ export function GruppenFenster({
     await ausfuehren(
       async () => {
         const statusId = await ladeAktivStatus(g.statusId);
-        if (statusId === null) throw new Error('ChurchTools nennt keinen Status „aktiv“.');
+        if (statusId === null) throw new ApiError(409, 'ChurchTools nennt keinen Status „aktiv“.');
         neueId = await untergruppeAnlegen(z, { name, typId, statusId, elternId: g.id });
       },
       `„${name}“ ist angelegt.`,

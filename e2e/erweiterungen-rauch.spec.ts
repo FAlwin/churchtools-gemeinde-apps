@@ -62,6 +62,13 @@ const WEGE: Record<
     gehe: (p) => p.getByRole('button', { name: 'Einrichten', exact: true }).click(),
     da: 'Diese Website hat noch keine Startseite',
   },
+  // Die Demo bringt offene Veranstaltungen mit (nur lesen, nichts zu klicken): „Für wen?“ steht fest, die Zeile
+  // „Frauentreff“ kommt erst nach dem Laden der Liste.
+  anmelden: {
+    start: 'Für wen?',
+    gehe: async () => {},
+    da: 'Frauentreff',
+  },
 };
 
 for (const { app } of ERWEITERUNGEN) {

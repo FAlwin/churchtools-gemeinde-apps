@@ -81,6 +81,10 @@ jobs:
       - name: Gebetsabend-Erweiterung packen
         run: npm run paket -w gebetsabend
 
+      # „Anmelden“ (Paket L der Anmeldungen, L1) ist ebenfalls nur Erweiterung – gleiche Prüfung beim Packen.
+      - name: Anmelden-Erweiterung packen
+        run: npm run paket -w anmelden
+
       # Die Website (Bauplan Website W3a-1) ist ebenfalls nur Erweiterung – gleiche Prüfung beim Packen.
       - name: Website-Erweiterung packen
         run: npm run paket -w website

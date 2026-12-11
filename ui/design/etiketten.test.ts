@@ -23,6 +23,7 @@ const APPS = [
   'organigramm',
   'website',
   'gebetsabend',
+  'anmelden',
   'formular',
   'client',
 ] as const;
@@ -36,6 +37,7 @@ const OBERGRENZE: Record<App, number> = {
   organigramm: 1,
   website: 0,
   gebetsabend: 0,
+  anmelden: 0,
   formular: 0,
   // Musik-App (B8c): Werkzeugleiste Zeichnen (5), Spendenknopf (1), Seitenwähler und Vorschau-Schalter im Liedblatt (3) – alles
   // Knöpfe und Schalter, keine Anzeige. „Kein Ablauf“ und „Standard“ sind `<Etikett>`, „nur ansehen“ (Vorlagen) auch.

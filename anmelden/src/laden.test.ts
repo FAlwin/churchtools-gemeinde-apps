@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@ui/ct/fehler';
+import { _bremseLoesen, ChurchToolsBremst } from '@ui/ct/verbindung';
+import { beschreibungMit, signUpPerson } from '@shared/anmeldung/offene.testdaten';
+import { ladeOffene, ladeStart } from './laden';
+
+/**
+ * Lesen für die Seite „Anmelden“ gegen eine nachgestellte ChurchTools-Instanz. Die Antworten haben die Form, die an der
+ * Test-Instanz gemessen wurde (Messung L1, 11.12.2026); die Beschreibungen schreibt der Erzeuger der Einstellungen.
+ */
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+type Antworten = Record<string, () => Response>;
+
+/** Antwortet nach Pfad ohne `limit`/`page` und merkt sich, was gefragt wurde. */
+function ct(antworten: Antworten): string[] {
+  const gefragt: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = new URL(String(input));
+    url.searchParams.delete('limit');
+    url.searchParams.delete('page');
+    const pfad = url.pathname.replace(/^\/api/, '') + url.search;
+    gefragt.push(pfad);
+    const a = antworten[pfad];
+    return Promise.resolve(a ? a() : json(404, { message: `nicht nachgestellt: ${pfad}` }));
+  });
+  return gefragt;
+}
+
+const OFFEN = '/groups?is_open_for_members=true';
+const liste = (ids: number[]) => json(200, { data: ids.map((id) => ({ id })), meta: {} });
+const gruppe = (name: string, note: string | null, personen: unknown[] = []) =>
+  json(200, {
+    data: { name, information: { note }, canSignUp: true, signUpPersons: personen },
+  });
+const PERSONEN = [
+  signUpPerson(201, 'Anna Muster', 'NOT_CLICKED'),
+  signUpPerson(202, 'Ben Muster', 'IN_GROUP'),
+];
+
+function standard(): Antworten {
+  return {
+    [OFFEN]: () => liste([601, 650, 602]),
+    '/publicgroups/601': () =>
+      gruppe('Frauentreff', beschreibungMit({ beginn: '2026-12-20T19:00', ort: 'Saal' }), PERSONEN),
+    // Offen für Mitglieder, aber keine Anmeldung der Erweiterung.
+    '/publicgroups/650': () => gruppe('Hauskreis Nord', 'Wir treffen uns montags.', PERSONEN),
+    '/publicgroups/602': () =>
+      gruppe('Kindertag', beschreibungMit({ beginn: '2026-12-05T10:00' }), PERSONEN),
+  };
+}
+
+beforeEach(() => _bremseLoesen());
+afterEach(() => {
+  vi.restoreAllMocks();
+  _bremseLoesen();
+});
+
+describe('ladeOffene – die offenen Veranstaltungen der Erweiterung', () => {
+  it('nur Gruppen, die die Erweiterung verwaltet, nach Beginn sortiert, mit dem Stand der Personen', async () => {
+    const gefragt = ct(standard());
+    const v = await ladeOffene();
+    expect(v.map((x) => x.name)).toEqual(['Kindertag', 'Frauentreff']);
+    expect(v[0].personen.map((p) => [p.vorname, p.stand])).toEqual([
+      ['Anna', 'NOT_CLICKED'],
+      ['Ben', 'IN_GROUP'],
+    ]);
+    // Jede Gruppe der Liste wird nachgesehen – gefiltert wird an der Beschreibung, nicht an der Liste.
+    expect(gefragt).toEqual(
+      expect.arrayContaining(['/publicgroups/601', '/publicgroups/650', '/publicgroups/602']),
+    );
+  });
+
+  it('alle Seiten der Liste: eine Gruppe auf Seite 2 fehlt nicht', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = new URL(String(input));
+      const pfad = url.pathname.replace(/^\/api/, '');
+      if (pfad === '/groups') {
+        const nr = url.searchParams.get('page');
+        return Promise.resolve(
+          json(200, {
+            data: [{ id: nr === '1' ? 601 : 602 }],
+            meta: { pagination: { lastPage: 2 } },
+          }),
+        );
+      }
+      const g = /^\/publicgroups\/(\d+)$/.exec(pfad);
+      return Promise.resolve(
+        gruppe(
+          `G${g?.[1]}`,
+          beschreibungMit({ beginn: `2026-12-0${g?.[1] === '601' ? 1 : 2}T10:00` }),
+        ),
+      );
+    });
+    expect((await ladeOffene()).map((x) => x.id)).toEqual([601, 602]);
+  });
+
+  it('nichts offen → leere Liste (das ist der leere Zustand, kein Fehler)', async () => {
+    ct({ [OFFEN]: () => liste([]) });
+    expect(await ladeOffene()).toEqual([]);
+  });
+
+  it('403 und 404 bei einer Gruppe: sie fehlt, die übrigen stehen da', async () => {
+    ct({
+      ...standard(),
+      '/publicgroups/601': () => json(403, { message: 'Forbidden' }),
+      '/publicgroups/650': () => json(404, { message: 'Not found' }),
+    });
+    expect((await ladeOffene()).map((x) => x.name)).toEqual(['Kindertag']);
+  });
+
+  it('ein 5xx bei EINER Gruppe wirft – nie „Gerade ist nichts offen“ (vorübergehend ist nicht leer)', async () => {
+    ct({ ...standard(), '/publicgroups/601': () => json(503, { message: 'down' }) });
+    await expect(ladeOffene()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('ChurchTools bremst (429) → wirft die Bremse, nicht „leer“', async () => {
+    ct({ ...standard(), '/publicgroups/602': () => json(429, {}) });
+    await expect(ladeOffene()).rejects.toBeInstanceOf(ChurchToolsBremst);
+  });
+
+  it('ein Fehler beim Lesen der Liste selbst wirft ebenfalls', async () => {
+    ct({ [OFFEN]: () => json(502, { message: 'bad gateway' }) });
+    await expect(ladeOffene()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('Netz weg → wirft (kein Ergebnis aus „keine Antwort“)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(ladeOffene()).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('ladeStart', () => {
+  it('Vorname und Liste', async () => {
+    ct({
+      ...standard(),
+      '/whoami': () => json(200, { data: { id: 201, firstName: ' Anna ', lastName: 'Muster' } }),
+    });
+    const s = await ladeStart();
+    expect(s.vorname).toBe('Anna');
+    expect(s.veranstaltungen).toHaveLength(2);
+  });
+
+  it('abgemeldet (whoami: id −1) → 401, damit die Seite „nicht angemeldet“ sagt', async () => {
+    ct({ ...standard(), '/whoami': () => json(200, { data: { id: -1 } }) });
+    await expect(ladeStart()).rejects.toMatchObject({ status: 401 });
+  });
+});

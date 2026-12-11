@@ -42,8 +42,9 @@ export const GELOESCHT_ZUSATZ = ' (im Ablauf gelöscht)';
 
 /**
  * **Markiert einen vorbereiteten Eintrag als „im Ablauf gelöscht“** – einmal, nicht bei jedem Aktualisieren erneut.
- * ⚠️ Die Form ist **nicht gemessen** (Bauplan A17: „beim Bau messen“). ProPresenter setzt die Namen von Präsentationen
- * womöglich selbst (§8: „Lied - [ Normal ]“ → „Lied“) – dann überlebt der Zusatz das `PUT` nicht. Prüfen in A17-2.
+ * ⚠️ **Gemessen 11.12.2026 (A17-2d): Bei Präsentationen überlebt der Zusatz das `PUT` nicht** – ProPresenter setzt den
+ * Namen der Präsentation selbst. Der Eintrag bleibt richtig stehen (und die Brücke schreibt danach nicht jede Minute neu),
+ * aber die Markierung ist unsichtbar. Ein anderes Zeichen steht im Bauplan als offen.
  */
 export function alsGeloeschtMarkiert(e: PpEintrag): PpEintrag {
   const k = zurueck(e);

@@ -13,7 +13,7 @@ import { geraeteZeitzone, uhrText, zeitzoneAusKonfig } from '@shared/ct/zeit';
 import { PP_VERWEIGERT } from '@shared/propresenter/ablage';
 import { ablageZugang } from './ablage';
 import { aufwachen } from './aufwachen';
-import { ctVerbindung } from './ct';
+import { ctVerbindung } from '@shared/ct/ctVerbindung';
 import { einstellungenLaden, STANDARD_ORDNER, tokenLesen } from './einstellungen';
 import { mitschalten } from './mitschalten';
 import { PLANER_SCHALTER_MS, planerSchalter } from './planerSchalter';

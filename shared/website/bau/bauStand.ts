@@ -18,6 +18,9 @@
  * | Menüpunkt zeigt auf eine nicht ausgelieferte Seite      | fällt weg (samt Unterpunkten), Warnung mit Titel                         |
  * | Unlesbares (`probleme` im `WebsiteStand`)               | nicht ausgeliefert, als Warnung gemeldet                                 |
  *
+ * **Blockierende Warnungen:** Jede Warnung hat eine Art (`BauWarnung`); `unlesbar` (Unlesbares, unlesbare jüngste Kopie) **blockiert** den
+ * Bau-Dienst (`istBlockierend`): Er schreibt dann nichts – sonst verschwände eine Seite, nur weil ChurchTools gerade gestottert hat.
+ *
  * **Warum „jüngste Kopie“ dasselbe meint wie die Freigabe:** Freigeben und Bereichswechsel schreiben zuerst in die Kategorie des
  * Bereichs (mit der Zeit des Schreibens im Kopf, `einheitSpeichern`) und löschen erst danach aus den anderen. Bleibt dabei eine
  * Kopie liegen (`bleibtIn`), ist die in der Ziel-Kategorie die jüngere. `onlineSicht` nimmt mit dem Entwurf die Kopie im Bereich
@@ -32,6 +35,30 @@ import { zeigtAufSeiteOffline, type OnlineKategorie } from '../freigabe';
 import type { Einstellungen, Menue, MenueEintrag, Seite } from '../modell';
 import type { EinheitStand } from '../speicher';
 
+/**
+ * Was beim Bauen auffiel – mit **Art**, damit der Bau-Dienst entscheiden kann, ob er trotzdem schreibt. Nur `unlesbar` blockiert
+ * (`istBlockierend`): Ist etwas in ChurchTools gerade nicht lesbar, fehlte es sonst auf der Website, nur weil ChurchTools
+ * gestottert hat („vorübergehend ist nicht ungültig“). Alles andere ist ein Hinweis, der Bau läuft.
+ */
+export type BauWarnungArt =
+  | 'unlesbar' // eine Seite, das Menü oder ein Wert ist nicht lesbar (`probleme`, unlesbare jüngste Kopie)
+  | 'mehrfach' // dieselbe Seite in mehreren Bereichen
+  | 'ignoriert' // etwas liegt am falschen Ort und wird übergangen (Menü in einer Untergruppe, zweite Kategorie der Website)
+  | 'menue' // Menü fehlt, Menüpunkt zeigt ins Leere
+  | 'startseite' // keine oder mehrere Startseiten
+  | 'pfad' // zwei Seiten mit demselben Pfad
+  | 'bild' // Bild ohne ChurchTools-Kennung
+  | 'schrift' // Schrift mit unbrauchbarer Kennung
+  | 'pruefung'; // Hinweis der Gesamtprüfung (`pruefeWebsite`)
+export interface BauWarnung {
+  art: BauWarnungArt;
+  text: string;
+}
+/** Hält diese Warnung den Bau-Dienst vom Schreiben ab? Die EINE Stelle für diese Regel. */
+export const istBlockierend = (w: BauWarnung): boolean => w.art === 'unlesbar';
+export const blockierendeWarnungen = (ws: readonly BauWarnung[]): BauWarnung[] =>
+  ws.filter(istBlockierend);
+
 /** Der Bau kann losgehen: die Seiten, das Menü und die Einstellungen, die online gelten – plus alles, was auffiel. */
 export interface BauStandOk {
   ok: true;
@@ -40,13 +67,13 @@ export interface BauStandOk {
   /** Leer, wenn keins veröffentlicht ist (dann ohne Menü). */
   menue: Menue;
   einstellungen: Einstellungen;
-  warnungen: string[];
+  warnungen: BauWarnung[];
 }
 /** Es wird nichts gebaut – `meldung` sagt warum. */
 export interface BauStandFehler {
   ok: false;
   meldung: string;
-  warnungen: string[];
+  warnungen: BauWarnung[];
 }
 export type BauStand = BauStandOk | BauStandFehler;
 
@@ -74,15 +101,17 @@ interface Kopie {
 }
 
 /** Menü ohne Punkte, die auf nicht ausgelieferte Seiten zeigen (Warnung je Punkt). Unterpunkte werden mitgeprüft. */
-function menueFiltern(menue: Menue, imNetz: ReadonlySet<string>, warnungen: string[]): Menue {
+function menueFiltern(menue: Menue, imNetz: ReadonlySet<string>, warnungen: BauWarnung[]): Menue {
   const eintraege: MenueEintrag[] = [];
   for (const e of menue.eintraege) {
     if (zeigtAufSeiteOffline(e.ziel, imNetz)) {
       const n = e.unter?.length ?? 0;
-      warnungen.push(
-        `Der Menüpunkt „${e.titel}“ zeigt auf eine Seite, die nicht veröffentlicht ist – er fällt weg` +
+      warnungen.push({
+        art: 'menue',
+        text:
+          `Der Menüpunkt „${e.titel}“ zeigt auf eine Seite, die nicht veröffentlicht ist – er fällt weg` +
           (n > 0 ? ` (samt ${n} Unterpunkt${n === 1 ? '' : 'en'}).` : '.'),
-      );
+      });
       continue;
     }
     if (!e.unter) {
@@ -91,9 +120,10 @@ function menueFiltern(menue: Menue, imNetz: ReadonlySet<string>, warnungen: stri
     }
     const unter = e.unter.filter((u) => {
       if (!zeigtAufSeiteOffline(u.ziel, imNetz)) return true;
-      warnungen.push(
-        `Der Menüpunkt „${e.titel} › ${u.titel}“ zeigt auf eine Seite, die nicht veröffentlicht ist – er fällt weg.`,
-      );
+      warnungen.push({
+        art: 'menue',
+        text: `Der Menüpunkt „${e.titel} › ${u.titel}“ zeigt auf eine Seite, die nicht veröffentlicht ist – er fällt weg.`,
+      });
       return false;
     });
     eintraege.push({ ...e, unter });
@@ -106,7 +136,7 @@ function menueFiltern(menue: Menue, imNetz: ReadonlySet<string>, warnungen: stri
  * Website). Siehe die Tabelle oben. Wirft nie; ein Fehler ist ein Ergebnis (`ok: false`).
  */
 export function bauStand(online: readonly OnlineKategorie[]): BauStand {
-  const warnungen: string[] = [];
+  const warnungen: BauWarnung[] = [];
   const kategorien = [...online].sort(
     (a, b) => (a.bereich ?? -1) - (b.bereich ?? -1) || a.kategorie - b.kategorie,
   );
@@ -114,18 +144,21 @@ export function bauStand(online: readonly OnlineKategorie[]): BauStand {
   // Die Kategorie der Website: die erste; weitere (ein Fehler der Einrichtung) werden gemeldet und ignoriert.
   const webseiten = kategorien.filter((k) => k.bereich === null);
   for (const extra of webseiten.slice(1))
-    warnungen.push(
-      `Es gibt mehr als eine Veröffentlicht-Kategorie der Website (Kategorie ${extra.kategorie}); sie wird ignoriert.`,
-    );
+    warnungen.push({
+      art: 'ignoriert',
+      text: `Es gibt mehr als eine Veröffentlicht-Kategorie der Website (Kategorie ${extra.kategorie}); sie wird ignoriert.`,
+    });
   const website = webseiten[0];
   const nutzbar = kategorien.filter((k) => k.bereich !== null || k === website);
 
   for (const k of nutzbar) {
-    for (const p of k.stand.probleme) warnungen.push(`${bereichName(k.bereich)}: ${p.text}`);
+    for (const p of k.stand.probleme)
+      warnungen.push({ art: 'unlesbar', text: `${bereichName(k.bereich)}: ${p.text}` });
     if (k.bereich !== null && (k.stand.menue || k.stand.einstellungen))
-      warnungen.push(
-        `${bereichName(k.bereich)}: Menü oder Einstellungen liegen in der Kategorie einer Untergruppe und werden ignoriert.`,
-      );
+      warnungen.push({
+        art: 'ignoriert',
+        text: `${bereichName(k.bereich)}: Menü oder Einstellungen liegen in der Kategorie einer Untergruppe und werden ignoriert.`,
+      });
   }
 
   if (!website?.stand.einstellungen) return { ok: false, meldung: KEINE_EINSTELLUNGEN, warnungen };
@@ -151,25 +184,32 @@ export function bauStand(online: readonly OnlineKategorie[]): BauStand {
     const titel = gilt.seite?.titel ?? nachZeit.find((c) => c.seite)?.seite?.titel ?? `„${id}“`;
     const name = gilt.seite ? `„${gilt.seite.titel}“` : titel;
     if (nachZeit.length > 1)
-      warnungen.push(
-        `Die Seite ${name} steht in mehreren Bereichen (${alle.map((c) => bereichName(c.bereich)).join(', ')}). ` +
+      warnungen.push({
+        art: 'mehrfach',
+        text:
+          `Die Seite ${name} steht in mehreren Bereichen (${alle.map((c) => bereichName(c.bereich)).join(', ')}). ` +
           `Es gilt die jüngste Kopie (${bereichName(gilt.bereich)}); ${nachZeit
             .slice(1)
             .map((c) => bereichName(c.bereich))
             .join(', ')} wird nicht ausgeliefert.`,
-      );
+      });
     if (gilt.seite) seiten.push(gilt.seite);
     else
-      warnungen.push(
-        `Die Seite ${name} (${bereichName(gilt.bereich)}) ist nicht lesbar und wird nicht ausgeliefert.`,
-      );
+      warnungen.push({
+        art: 'unlesbar',
+        text: `Die Seite ${name} (${bereichName(gilt.bereich)}) ist nicht lesbar und wird nicht ausgeliefert.`,
+      });
   }
   seiten.sort((a, b) => vergleiche(a.pfad, b.pfad) || vergleiche(a.id, b.id));
 
   let menue: Menue = { eintraege: [] };
   if (website.stand.menue)
     menue = menueFiltern(website.stand.menue, new Set(seiten.map((s) => s.id)), warnungen);
-  else warnungen.push('Das Menü ist nicht veröffentlicht – die Website wird ohne Menü gebaut.');
+  else
+    warnungen.push({
+      art: 'menue',
+      text: 'Das Menü ist nicht veröffentlicht – die Website wird ohne Menü gebaut.',
+    });
 
   return { ok: true, seiten, menue, einstellungen: website.stand.einstellungen, warnungen };
 }

@@ -799,7 +799,8 @@ Uhr und kein Zufall im Code stehen.
 **1. Der Online-Stand ohne Entwurf** (`bau/bauStand.ts`, `bauStand(kategorien)`). Das Lese-Konto darf keine Entwürfe lesen, darum gibt
 es hier nicht `onlineSicht` (das fragt den Entwurf nach dem Bereich). Eingabe: die gelesenen Veröffentlicht-Kategorien in der Form
 `OnlineKategorie` (`bereich`, `kategorie`, `stand`). Ausgabe: `{ ok: true, seiten, menue, einstellungen, warnungen }` oder
-`{ ok: false, meldung, warnungen }`.
+`{ ok: false, meldung, warnungen }`. Jede Warnung hat eine **Art** (`BauWarnung { art, text }`); nur `unlesbar` (Unlesbares, unlesbare jüngste
+Kopie) **blockiert** den Bau-Dienst (`istBlockierend`, siehe „Bau-Dienst (W5-2, lokal)“), alles andere ist ein Hinweis.
 
 | Fall                                                                           | Der Bau                                                                                                         |
 | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -811,7 +812,7 @@ es hier nicht `onlineSicht` (das fragt den Entwurf nach dem Bereich). Eingabe: d
 | Einstellungen fehlen, sind unlesbar, oder die Kategorie der Website fehlt ganz | **Fehler** „Die Einstellungen der Website sind nicht veröffentlicht – es wird nichts gebaut.“ – kein halber Bau |
 | Menü fehlt                                                                     | gültig, ohne Menü gebaut (Warnung)                                                                              |
 | Menüpunkt (auch Unterpunkt) zeigt auf eine nicht ausgelieferte Seite           | fällt weg, Warnung mit dem Titel des Menüpunkts; fällt ein Hauptpunkt weg, gehen seine Unterpunkte mit          |
-| Unlesbares (`probleme`)                                                        | nicht ausgeliefert, als Warnung gemeldet                                                                        |
+| Unlesbares (`probleme`)                                                        | nicht ausgeliefert, Warnung der Art `unlesbar` – **blockiert** den Bau-Dienst                                   |
 
 _Warum „jüngste Kopie“ dasselbe meint wie die Freigabe:_ Freigeben und Bereichswechsel schreiben erst in die Kategorie des Bereichs
 (mit der Zeit des Schreibens im Kopf) und löschen erst danach in den anderen; bleibt eine Kopie liegen, ist die im Ziel die jüngere.
@@ -819,12 +820,13 @@ _Warum „jüngste Kopie“ dasselbe meint wie die Freigabe:_ Freigeben und Bere
 nimmt `onlineSicht` den ersten Fundort, der Bau die jüngste Kopie. Ein Test (`bauStand.test.ts`) fährt Freigeben, Bereichswechsel und
 das halb gescheiterte Verschieben in beide Richtungen und vergleicht Bau und `onlineSicht`.
 _Die Bedingung „Seite online?“ für Menüpunkte_ steht einmal (`zeigtAufSeiteOffline` in `freigabe.ts`) und wird vom Hinweis der
-Freigabe (`menueOhneOnlineSeiten`) und vom Bau benutzt. Der Bau prüft auch die Unterpunkte, der Hinweis der Freigabe bisher nur die
-Hauptpunkte (offen, siehe unten).
+Freigabe (`menueOhneOnlineSeiten`) und vom Bau benutzt – beide prüfen Hauptpunkte **und** Unterpunkte (seit W5-2; fällt ein Hauptpunkt
+weg, nennt der Hinweis nur ihn, wie der Bau).
 Das Ergebnis hängt nicht von der Reihenfolge der Eingabe ab (Kategorien und Seiten werden sortiert).
 
 **2. Die Dateiliste** (`bau/websiteBauen.ts`, `websiteBauen(stand, k)`). `k` bringt `cssText` (Inhalt von `website.css`), `skriptText`
-(Inhalt von `website.js`), `zeitzone` und – durchgereicht an den Renderer – `beitraege`, `termine`, `sliderFolien`, `livestream`,
+(Inhalt von `website.js`), `zeitzone`, optional `noindex` (erzwingt `Disallow` in `robots.txt` **und** das Meta-Tag – für die Test-Adresse des
+Bau-Dienstes; wirkt vor dem Rendern, nie als nachträgliches Umschreiben) und – durchgereicht an den Renderer – `beitraege`, `termine`, `sliderFolien`, `livestream`,
 `gruppen`. Dateipfade sind relativ zur Wurzel des Webspace (ohne `/` am Anfang), die **Adressen** im HTML absolut ab `/`.
 
 | Datei                                | Inhalt                                                                                                                |
@@ -846,8 +848,8 @@ Pfad:** die erste gilt, die andere wird nicht ausgeliefert (sonst schrieben beid
 (`pruefeWebsite`) kommen als Warnungen mit.
 **Deterministisch:** gleiche Eingabe, byte-gleiche Ausgabe. Der Renderer liest keine Uhr – auch nicht für „Termine ab heute“, er zeigt,
 was im Kontext steht. Darum gibt es kein `jetzt`: **Vergangene Termine sortiert der Aufrufer (W5-2) vor dem Bau aus.**
-Ein beschädigter oder fehlender Inhalt lässt die Seite aus dem Bau fallen (Warnung) – **ob W5-2 bei solchen Warnungen trotzdem hochlädt,
-ist dort zu entscheiden** (eine vorübergehend unlesbare Seite würde sonst vom Webspace verschwinden).
+Ein beschädigter oder fehlender Inhalt lässt die Seite aus dem Bau fallen (Warnung `unlesbar`) – der Bau-Dienst schreibt dann **nichts**
+(W5-2: sonst verschwände eine vorübergehend unlesbare Seite von der Website).
 
 **3. Das Seiten-Skript** (`shared/website/website.js`): reines JavaScript, ES2017, ohne Abhängigkeiten und Build – wird unverändert
 ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener Block mit `ecmaVersion: 2017`).
@@ -867,10 +869,63 @@ ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener
 - `website.css` hat dafür eine Regel `.w-video iframe` (füllt den Kasten).
 - Tests: `shared/website/seitenSkript.test.ts` (jsdom, die Seite kommt von `renderSeite`).
 
+## Bau-Dienst (W5-2, lokal)
+
+Das Programm in `baudienst/` (Node, wie die Brücke): ein Lauf liest die Veröffentlicht-Kategorien aus ChurchTools, baut mit dem
+Bau-Kern die Website und schreibt sie in einen **Ordner auf dem Rechner**. Hochladen (SFTP), Docker, NAS und Takt folgen in W5-3/W5-4.
+
+**Starten (lokal):** `baudienst/.env.lokal.example` nach `baudienst/.env.lokal` kopieren und ausfüllen (die Datei ist von Git ignoriert,
+der Schlüssel steht nur dort), dann `npm run lokal --workspace=baudienst`. Fehlt die Datei, bricht Node mit „not found“ ab. Ohne Datei
+geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung. Der Exit-Code ist 1 bei „abgebrochen“.
+
+| Einstellung      | Bedeutung                                                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CT_BASIS`       | https-Adresse der Instanz                                                                                                                                                                                                                    |
+| `CT_SCHLUESSEL`  | Anmelde-Schlüssel des **Lese-Kontos** (nur lesen; steht nie in Meldungen, Adressen oder Tests)                                                                                                                                               |
+| `WEBSITE_GRUPPE` | Nummer der Gruppe „Website“: `veroeffentlicht-g<Nummer>` ist die Website (`bereich: null`), jede andere lesbare `veroeffentlicht-g<n>` ein Bereich; andere Kürzel (`entwuerfe-…`) werden ignoriert, bei gleichem Kürzel gilt die kleinste ID |
+| `ZIEL_ORDNER`    | absoluter Pfad; darin entsteht `aktuell/`                                                                                                                                                                                                    |
+| `NOINDEX`        | `ja` = Suchmaschinen aussperren (Test-Adresse), leer = die Einstellung der Website gilt                                                                                                                                                      |
+
+**Ablauf eines Laufs** (`baudienst/src/lauf.ts`):
+
+1. Ziel prüfen (siehe Schutz gegen Fremdes) und Reste eines abgebrochenen Laufs wegräumen.
+2. Anmelden (Sitzung wie die Brücke, `shared/ct/ctVerbindung.ts` – ein Client für beide), Modul `website` und Kategorien finden, jede
+   Veröffentlicht-Kategorie lesen. Der Speicher-Anschluss ist **nur lesend**; Entwürfe werden nie angefragt.
+3. `bauStand`; bei `ok: false` oder einer blockierenden Warnung: abbrechen, **nichts schreiben**.
+4. Zeitzone aus `GET /api/config` (sonst `Europe/Berlin`); `websiteBauen` mit leeren Terminen, Beiträgen, Slider und Livestream (kommt in
+   W5-5; dort sind vergangene Termine **vor** dem Bau auszusortieren – der Renderer kennt keine Uhr).
+5. Gleicher Fingerabdruck wie beim letzten Bau (`.baudienst.json`) **und** `aktuell` ist da → „unverändert“, nichts geschrieben, nichts
+   geholt.
+6. Sonst alles in `.neu-<zeit>` schreiben (Dateien, Bilder, Schriften, Lizenzen), dann tauschen: `aktuell` → `.alt-<zeit>`, `.neu-<zeit>`
+   → `aktuell`, `.alt-<zeit>` löschen (scheitert das zweite Umbenennen, kommt der alte Stand zurück), zuletzt `.baudienst.json`.
+
+Ergebnis: `{ ergebnis: 'gebaut' | 'unveraendert' | 'abgebrochen', meldung, hinweise, seiten, bilder, dauerMs }`.
+
+**Abbruchregeln** – bei jeder gilt: `aktuell` bleibt byte-gleich, kein `.neu-*` bleibt liegen.
+
+| Grund                                                                                                                                                                   | Wann                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Einstellungen fehlen oder sind ungültig                                                                                                                                 | vor dem Start, die Meldung nennt nie einen Wert  |
+| Fremdes im Ziel (alles außer `aktuell`, `.baudienst.json`, `.neu-*`, `.alt-*`)                                                                                          | ganz am Anfang und noch einmal vor dem Tausch    |
+| ChurchTools antwortet nicht oder mit Fehler (503, Netz, kein Recht …)                                                                                                   | beim Lesen, bei Zeitzone, Bildern, Schriften     |
+| `bauStand` ok: false (Einstellungen der Website nicht veröffentlicht, Kategorie fehlt)                                                                                  | nach dem Lesen                                   |
+| Blockierende Warnung: eine Seite oder ein Wert ist nicht lesbar, die jüngste Kopie ist nicht lesbar                                                                     | nach dem Lesen – auch bei gleichem Fingerabdruck |
+| Bild: nicht 200, Inhaltstyp nicht `image/…` oder Datei beginnt nicht mit `RIFF`                                                                                         | beim Holen                                       |
+| Schrift: nicht 200, Typ weder `font/woff2` noch `application/octet-stream`, Datei beginnt nicht mit `wOF2`, keine `fileUrl`, `fileUrl` gehört nicht zur eigenen Instanz | beim Holen                                       |
+
+Nur **Hinweise** (dieselbe Seite in mehreren Bereichen, Menüpunkt weg, keine Startseite, doppelter Pfad …) bauen und melden.
+Bilder kommen **anonym** (`ctBildAdresse`), höchstens vier gleichzeitig; eigene Schriften nur mit der Sitzung über
+`GET /api/files/<nr>/meta` → `fileUrl` (Anmeldeseiten kommen als `200 text/html` – deshalb prüft der Dienst den Inhalt, nicht den
+Statuscode). Mitgelieferte Schriften und Lizenzen werden aus `shared/website/schriften/` kopiert.
+
+**Schutz gegen Fremdes** (`fremdeNamen` in `baudienst/src/ziel.ts`, eine reine Funktion über eine Liste von Namen – W5-3 benutzt
+dieselbe für den Webspace): Im ersten Versuch von W5-0 führte der Zielpfad in die Live-WordPress-Seite. Ein Ordner mit Fremdem wird nie
+beschrieben. Ein leerer oder fehlender Ordner ist in Ordnung. (Auch eine `.DS_Store` des Finders zählt als fremd – bewusst streng.)
+
 ## Was noch fehlt
 
-W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, ist da; der Dienst selbst – Lesen, Bilder holen,
-SFTP – folgt in W5-2 bis W5-4) · Release
+W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, und W5-2, der Dienst lokal, sind da; Hochladen per SFTP,
+Container und Takt folgen in W5-3/W5-4, Termine und Beiträge in W5-5) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

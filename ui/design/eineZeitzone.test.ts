@@ -14,6 +14,8 @@ import { dateien, ORDNER, WURZEL } from './quelltexte.testutil';
 const AUSNAHMEN: Record<string, string> = {
   'shared/ct/zeit.ts': 'die eine Stelle',
   'server/src/config.ts': 'Vorgabe für ZEITZONE – der Server reicht sie ausdrücklich weiter',
+  'baudienst/src/lauf.ts':
+    'Vorgabe, wenn ChurchTools keine Zeitzone nennt – der Bau-Dienst hat kein Gerät und läuft im Container in UTC',
 };
 
 /** Was in einer Datei gegen die eine Uhr verstößt – als „Zeile  Grund“. */

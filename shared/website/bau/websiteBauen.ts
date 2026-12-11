@@ -54,7 +54,7 @@ import {
   type Termin,
 } from '../render';
 import { EIGENE_DATEI_MUSTER, lizenzDatei } from '../schriften';
-import type { BauStandOk } from './bauStand';
+import type { BauStandOk, BauWarnung } from './bauStand';
 
 /** Was der Bau außer dem Online-Stand braucht. Texte kommen von außen (hier wird nichts gelesen). */
 export interface BauKontext {
@@ -64,6 +64,12 @@ export interface BauKontext {
   skriptText: string;
   /** IANA-Zeitzone der Gemeinde für Datum und Uhrzeit. */
   zeitzone: string;
+  /**
+   * Erzwingt „nicht in Suchmaschinen“ (`<meta robots>` und `Disallow: /` in `robots.txt`), auch wenn die Einstellungen es erlauben –
+   * für die Test-Adresse des Bau-Dienstes (`NOINDEX`). Nie nachträglich in `robots.txt` umschreiben: der Schalter wirkt hier, vor
+   * dem Rendern, damit Seiten und `robots.txt` übereinstimmen und der Fingerabdruck beides trägt.
+   */
+  noindex?: boolean;
   /** Daten der dynamischen Bausteine – neutrale Formen aus `render.ts`, durchgereicht. Vergangene Termine sortiert der Aufrufer aus. */
   beitraege?: Beitrag[];
   termine?: Termin[];
@@ -97,15 +103,18 @@ export interface BauErgebnis {
   bilder: BauBild[];
   /** Ohne Doppelte, nach `pfad` sortiert. */
   schriften: BauSchrift[];
-  /** Ohne Doppelte. */
-  warnungen: string[];
+  /** Ohne Doppelte (nach Text). `istBlockierend` (`bauStand.ts`) sagt, welche den Bau-Dienst vom Schreiben abhalten. */
+  warnungen: BauWarnung[];
   /** Hash über alles Erzeugte samt Bild- und Schriftliste: Ändert er sich, hat sich etwas geändert. */
   fingerabdruck: string;
 }
 
 /** Aufsteigend, ohne `localeCompare` (nie von der Sprache des Rechners abhängig). */
 const vergleiche = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const ohneDoppelte = (liste: readonly string[]): string[] => [...new Set(liste)];
+const ohneDoppelte = (liste: readonly BauWarnung[]): BauWarnung[] => {
+  const gesehen = new Set<string>();
+  return liste.filter((w) => !gesehen.has(w.text) && gesehen.add(w.text));
+};
 
 /** Eine Seite mit Überschrift, Text und – wenn es eine Startseite gibt – einem Knopf dorthin. Besteht das Schema (geprüft). */
 export function hinweisSeite(titel: string, text: string, startseite: Seite | undefined): Seite {
@@ -156,7 +165,7 @@ export function hinweisSeite(titel: string, text: string, startseite: Seite | un
 /** Die Seiten so ordnen, dass jede Datei genau einmal geschrieben wird (siehe Kopf). Meldet, was dabei wegfällt. */
 function seitenOrdnen(
   seiten: readonly Seite[],
-  warnungen: string[],
+  warnungen: BauWarnung[],
 ): { start: Seite | undefined; weitere: Seite[] } {
   let start: Seite | undefined;
   const weitere: Seite[] = [];
@@ -168,17 +177,19 @@ function seitenOrdnen(
         start = s;
         continue;
       }
-      warnungen.push(
-        `Es gibt mehr als eine Startseite: „${s.titel}“ ist keine und liegt unter „/${s.pfad}/“ (Startseite ist „${start.titel}“).`,
-      );
+      warnungen.push({
+        art: 'startseite',
+        text: `Es gibt mehr als eine Startseite: „${s.titel}“ ist keine und liegt unter „/${s.pfad}/“ (Startseite ist „${start.titel}“).`,
+      });
       const { startseite: _weg, ...rest } = s;
       seite = rest;
     }
     const schonDa = pfade.get(seite.pfad);
     if (schonDa) {
-      warnungen.push(
-        `Der Pfad „${seite.pfad}“ wird von „${schonDa.titel}“ und „${seite.titel}“ benutzt – „${seite.titel}“ wird nicht ausgeliefert.`,
-      );
+      warnungen.push({
+        art: 'pfad',
+        text: `Der Pfad „${seite.pfad}“ wird von „${schonDa.titel}“ und „${seite.titel}“ benutzt – „${seite.titel}“ wird nicht ausgeliefert.`,
+      });
       continue;
     }
     pfade.set(seite.pfad, seite);
@@ -199,18 +210,21 @@ function bildDateiname(bild: BildRef, breite: number): string {
  * Warnung.
  */
 export function websiteBauen(stand: BauStandOk, k: BauKontext): BauErgebnis {
-  const warnungen: string[] = [...stand.warnungen];
-  const { einstellungen, menue } = stand;
+  const warnungen: BauWarnung[] = [...stand.warnungen];
+  const { menue } = stand;
+  // `noindex` aus dem Kontext erzwingt den Schutz vor Suchmaschinen (Test-Adresse), sonst gelten die Einstellungen.
+  const einstellungen = k.noindex ? { ...stand.einstellungen, noindex: true } : stand.einstellungen;
   const { start, weitere } = seitenOrdnen(stand.seiten, warnungen);
   const alleSeiten = start ? [start, ...weitere] : weitere;
 
   // Die Gesamtprüfung der Website – ihre Hinweise sind Warnungen. Zur Startseite sagt der Bau es selbst (siehe unten).
   for (const h of pruefeWebsite(alleSeiten, menue, einstellungen))
-    if (h.art !== 'startseite') warnungen.push(h.meldung);
+    if (h.art !== 'startseite') warnungen.push({ art: 'pruefung', text: h.meldung });
   if (!start)
-    warnungen.push(
-      'Es ist keine Startseite festgelegt – die Adresse „/“ zeigt „Seite nicht gefunden“ mit einem Hinweis.',
-    );
+    warnungen.push({
+      art: 'startseite',
+      text: 'Es ist keine Startseite festgelegt – die Adresse „/“ zeigt „Seite nicht gefunden“ mit einem Hinweis.',
+    });
 
   const cssName = `assets/website-${pruefsumme(k.cssText)}.css`;
   const jsName = `assets/website-${pruefsumme(k.skriptText)}.js`;
@@ -315,7 +329,11 @@ export function websiteBauen(stand: BauStandOk, k: BauKontext): BauErgebnis {
     dateien,
     bilder: bilderListe,
     schriften: schriftenListe,
-    warnungen: [...ohneDoppelte(warnungen), ...[...bildWarnungen, ...schriftWarnungen].sort()],
+    warnungen: [
+      ...ohneDoppelte(warnungen),
+      ...[...bildWarnungen].sort().map((text): BauWarnung => ({ art: 'bild', text })),
+      ...[...schriftWarnungen].sort().map((text): BauWarnung => ({ art: 'schrift', text })),
+    ],
     fingerabdruck,
   };
 }

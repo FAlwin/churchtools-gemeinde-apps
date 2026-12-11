@@ -186,6 +186,8 @@ function bildTag(
   let breiten: number[] = BILD_BREITEN.filter((b) => !bild.breite || b <= bild.breite);
   if (breiten.length === 0) breiten = [bild.breite ?? BILD_BREITEN[0]];
   const standard = [...breiten].reverse().find((b) => b <= 800) ?? breiten[0];
+  // Keine Adresse (der Bau kennt das Bild nicht, z. B. „platzhalter“, W5-2): gar kein <img> statt eines kaputten Bildes.
+  if (k.bildAdresse(bild, standard) === '') return '';
   const srcset = breiten.map((b) => `${htmlAttr(k.bildAdresse(bild, b))} ${b}w`).join(', ');
   const masse = bild.breite && bild.hoehe ? ` width="${bild.breite}" height="${bild.hoehe}"` : '';
   const laden = eager ? '' : ' loading="lazy" decoding="async"';

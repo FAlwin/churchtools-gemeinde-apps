@@ -17,7 +17,7 @@ import {
 } from '@shared/dienstplan/liveVerlaufSpeicher';
 import type { Merkliste } from '@shared/propresenter/ablage';
 import { describe, expect, it } from 'vitest';
-import { CtFehler } from './ct';
+import { CtFehler } from '@shared/ct/ctVerbindung';
 import { mitschalten } from './mitschalten';
 import type { MitschaltBasis } from './runde';
 

@@ -53,6 +53,7 @@ import {
   seiteAusText,
   type Link,
   type Menue,
+  type MenueEintrag,
   type Seite,
 } from './modell';
 import {
@@ -282,11 +283,16 @@ export function menueOhneOnlineSeiten(
 ): string[] {
   if (!menue) return [];
   const imNetz = new Set(online.filter((o) => o.einheit === 'seite').map((o) => o.id));
-  return menue.eintraege.flatMap((e) =>
+  // Hauptpunkte UND Unterpunkte – der Bau (`bauStand`) lässt beide weg, die Warnung muss beide nennen (W5-2).
+  const titel = (e: MenueEintrag): string[] =>
     zeigtAufSeiteOffline(e.ziel, imNetz)
       ? [seiten.find((s) => s.id === (e.ziel as { seiteId: string }).seiteId)?.titel ?? e.titel]
-      : [],
-  );
+      : [];
+  // Zeigt der Hauptpunkt ins Leere, fällt er samt Unterpunkten weg (wie im Bau) – dann nur er; sonst die Unterpunkte einzeln.
+  return menue.eintraege.flatMap((e) => {
+    const selbst = titel(e);
+    return selbst.length ? selbst : (e.unter ?? []).flatMap(titel);
+  });
 }
 
 function artDerSeite(status: SeitenStatus | null, lage: OnlineLage): EintragArt | null {

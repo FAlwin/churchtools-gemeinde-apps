@@ -419,6 +419,29 @@ describe('Baukasten (A2-2): wohin darf ein Baustein – „Nicht hier: …“', 
     );
   });
 
+  it('Antworten, die erst NACH dem Ziehen-Start geladen sind: beim Loslassen gilt die Regel trotzdem', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const e = einstellungen();
+    e.ctFelder = { ...e.ctFelder, f1: 501 };
+    let fertig!: (z: Map<number, { gesamt: number; jeOption: Map<string, number> }>) => void;
+    ff.antwortenZaehlen.mockReturnValue(new Promise((r) => (fertig = r)));
+    const { huelle, container } = zeigen(e);
+    const y = lage(container);
+    fireEvent.dragStart(huelle('f1'), { dataTransfer: dt() });
+    await act(async () => {
+      vi.advanceTimersByTime(10);
+    });
+    mitY('dragOver', huelle('tel'), y('tel', 'oben'));
+    expect(screen.getByText('Hier loslassen')).toBeTruthy();
+    await act(async () => {
+      fertig(new Map([[501, { gesamt: 3, jeOption: new Map() }]]));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    mitY('drop', huelle('tel'), y('tel', 'oben'));
+    expect(meldung()).toMatch(/^Nicht hier: „Gruppe“ hat schon Antworten/);
+    expect(ff.feldEinordnen).not.toHaveBeenCalled();
+  });
+
   it('Preis und Datenschutz bleiben am Ende: nicht greifbar, und unter dem letzten Feld ist „ganz unten“ davor', async () => {
     const { huelle, container } = zeigen(einfach());
     expect(huelle('priv').getAttribute('draggable')).toBe('false');

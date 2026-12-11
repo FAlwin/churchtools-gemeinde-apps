@@ -358,11 +358,8 @@ export function Baukasten({
       : aktiv && da === bereich
         ? naechsteId(fo, aktiv)
         : standardStelle(fo, bereich, feld.id);
-    const verbot = darfDorthin(lageJetzt(), feld, { bereich, vorId });
-    if (verbot) {
-      setSperre(`Nicht hier: ${verbot}`);
-      return;
-    }
+    // Verboten ist hier nichts: Beim Ziehen sperrt `darf` schon die Lücke, beim Antippen kommt der Baustein in seinen
+    // Bereich (`BEREICH_FEST`) – und `einordnen` lässt ein verbotenes Ziel ohnehin unverändert.
     const neu = einordnen(ersetzeFeld(fo, feld), feld.id, bereich, vorId, feld);
     // Die Grenze je Teil (`FELDER_MAX`) – ausgeblendete Felder zählen mit, sie stehen weiter in den Einstellungen.
     if (neu[bereich].length > FELDER_MAX) {

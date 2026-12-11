@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Icon } from '@ui/icons/icons';
-import { istCtBild, type AblageBild } from '@shared/website/bilder';
+import type { AblageBild } from '@shared/website/bilder';
 import type { BildRef } from '@shared/website/modell';
 import { BildAnsicht } from './BildAnsicht';
 import { BildWaehlen } from './BildWaehlen';
-import { useBilder } from './bilderKontext';
+import { BILD_WEG, useBildAuskunft } from './bildAuskunft';
 import { Gruppe } from './Felder';
 import styles from './Bilder.module.scss';
 
@@ -27,19 +27,8 @@ export function BildFeld({
   onAendern: (bild: BildRef) => void;
   label?: string;
 }) {
-  const { stand, anfordern } = useBilder();
-  useEffect(() => {
-    anfordern();
-  }, [anfordern]);
+  const { echt, eintrag, weg, masse } = useBildAuskunft(bild);
   const [offen, setOffen] = useState(false);
-  const echt = istCtBild(bild);
-  const eintrag =
-    echt && stand.art === 'fertig'
-      ? stand.daten.bilder.find((b) => b.bild.id === bild.id)
-      : undefined;
-  const geladen = stand.art === 'fertig' && stand.daten.ablage !== null;
-  const weg = echt && geladen && !eintrag;
-  const masse = bild.breite && bild.hoehe ? `${bild.breite} × ${bild.hoehe}` : null;
   return (
     <Gruppe label={label}>
       <div className={styles.bildfeld}>
@@ -48,7 +37,7 @@ export function BildFeld({
             <BildAnsicht bild={bild} breite={192} className={styles.vorschau} />
             <div className={styles.name}>
               {weg ? (
-                <b>Bild nicht mehr in der Ablage</b>
+                <b>{BILD_WEG}</b>
               ) : (
                 <>
                   <b>{eintrag?.name ?? 'Bild'}</b>

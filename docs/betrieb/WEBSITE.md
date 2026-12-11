@@ -702,9 +702,15 @@ spielen sie im Dokument der Testumgebung nach (`ebene.testutil.ts`).
 Der Reiter **Aussehen** (`website/src/Aussehen.tsx`) stellt die Einstellungen ein, die für die ganze Website gelten: **Farben**
 (Hauptfarbe, Hauptfarbe dunkel, Akzent, Hintergrund, Sanft, Text – Farbwähler und Hex-Feld, in dem die geltende Farbe als Platzhalter steht, solange nichts gesetzt ist; nur gültige Werte werden übernommen;
 ist „Hauptfarbe dunkel“ leer, wird sie aus der Hauptfarbe abgeleitet), **Schriften** (Text, Überschriften, Handschrift-Zeile aus
-der festen Liste `shared/website/schriften.ts`), das **Logo** (nur Anzeige – ändern geht mit den Bildern, W4) und **Eigenes CSS**
+der festen Liste `shared/website/schriften.ts`), das **Logo** (seit W4-3a wählbar, siehe unten) und **Eigenes CSS**
 (bis 20.000 Zeichen). Rechts die Vorschau der Startseite, eine andere Seite ist wählbar. Die Regeln dazu stehen rein und getestet
 in `shared/website/aussehen.ts`.
+
+- **Logo (W4-3a):** Die Karte „Logo“ (`website/src/LogoKarte.tsx`) zeigt ohne Logo „Noch kein Logo“ und den Namen der Gemeinde („Oben steht jetzt:“) – so
+  rendert es `render.ts` –, mit Logo die Vorschau auf einem Karomuster (Transparenz sichtbar), Dateiname und Maße aus der Bildablage (fehlt das Bild dort: „Bild nicht mehr in der Ablage“; `useBildAuskunft` in `bildAuskunft.ts`, dieselbe
+  Stelle wie beim Bildfeld). „Logo wählen“/„Ändern“ öffnen das vorhandene Fenster „Bild wählen“ (Einzelwahl, ohne Bildbeschreibung – der Alt-Text ist der Name der Gemeinde); der Reiter steht dafür in einem `BilderProvider` (`App.tsx`,
+  mit „Löschen“ für die Leitung – der Reiter ist ohnehin nur ihr). „Entfernen“ setzt `logo` auf nichts, **die Datei bleibt in der Ablage**. Die Zeile „Wird benutzt auf …“ nennt das gewählte Logo „Logo“ (`benutztAls` →
+  `ausserdemName` in `bildBenutzung`, Vorgabe „Dieser Baustein“). SVG geht nicht (ChurchTools macht daraus kein Bild): Der Tipp sagt, das Logo vorher als PNG zu speichern.
 
 - **Kontrast (E-W18):** `kontrast(a, b)` in `shared/website/theme.ts` (WCAG). Text auf Hintergrund und Text auf „Sanft“ unter
   **4,5 : 1** → ein ruhiger Hinweis, je Problem genau einer, gesammelt unter „Text“. **Es wird nichts gesperrt.**

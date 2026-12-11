@@ -27,6 +27,8 @@
  *  - `?demo=wackelt` – wie `seiten`, aber das erste Speichern einer Seite scheitert vorübergehend (503): „Nicht gespeichert“,
  *    die Änderung bleibt stehen, „Erneut versuchen“ klappt.
  *  - `?demo=aussehen-gesperrt` – wie `seiten`, aber das Aussehen (die Einstellungen) bearbeitet gerade jemand anderes.
+ *  - `?demo=logo` (W4-3a) – wie `seiten`, aber die Einstellungen tragen ein Logo (Bild „logo-gemeinde.png“ in der Ablage, mit
+ *    Transparenz-Karomuster in der Karte „Logo“ im Reiter „Aussehen“); `seiten` zeigt die Karte ohne Logo.
  *  - `?demo=fehler` – ChurchTools antwortet nicht.
  *
  * **Bereiche (W3b-4b):** Drei Fälle mit Seiten der Untergruppe „Website – Jugend“ („Jugendabend“ – eingereicht von Lena Kraft, nie
@@ -62,6 +64,7 @@ import {
   seiteAlsText,
   menueAlsText,
   type Abschnitt,
+  type BildRef,
   type Einstellungen,
   type Menue,
   type Seite,
@@ -114,6 +117,7 @@ export function demoStarten(fall: string): void {
     'eigene',
     'wackelt',
     'aussehen-gesperrt',
+    'logo',
     'jugend-redakteur',
     'jugend-leitung',
     'bereiche',
@@ -131,6 +135,7 @@ export function demoStarten(fall: string): void {
     'eigene',
     'wackelt',
     'aussehen-gesperrt',
+    'logo',
   ].includes(fall);
   const kategorien: { id: number; shorty: string; name: string }[] = [];
   const [e, v] = kategorienFuer(GRUPPE, 'Website');
@@ -168,6 +173,8 @@ export function demoStarten(fall: string): void {
   // ChurchTools gemessen (11.12.2026); `imageUrl` trägt die Kennung `<dateiId>/<hash>`, die Anzeige holt `bildAdresseErsetzen`.
   const wikiDateien: Record<string, unknown>[] = [];
   const bildSvg = new Map<string, string>();
+  /** Das Logo des Falls `logo` – sonst keins. */
+  let logo: BildRef | undefined;
   let naechsteDatei = 2501;
   /** Ein Bild in der Ablage anlegen – `name` und Farbe bestimmen das Aussehen. */
   const bildAblegen = (
@@ -202,6 +209,12 @@ export function demoStarten(fall: string): void {
     bildAblegen('jugend-freizeit.jpg', 1_310_552, 2400, 1600, '#0f766e');
     bildAblegen('kirche-aussen.jpg', 604_201, 1600, 1067, '#92400e');
     bildAblegen('gemeindecafe.jpg', 710_005, 1600, 1600, '#7c3aed');
+    // Das Logo des Falls `logo` (W4-3a): breit und flach, wie ein Wortlogo.
+    if (fall === 'logo') {
+      const datei = bildAblegen('logo-gemeinde.png', 31_204, 600, 240, '#00434c');
+      const hash = datei.id.toString(16).padStart(8, '0').repeat(4);
+      logo = { id: `${datei.id}/${hash}`, breite: 600, hoehe: 240 };
+    }
     // Eine Datei, die kein Bild ist (z. B. eine Schrift) – das Fenster zeigt sie nicht.
     wikiDateien.push({
       id: 2599,
@@ -257,6 +270,7 @@ export function demoStarten(fall: string): void {
       'eigene',
       'wackelt',
       'aussehen-gesperrt',
+      'logo',
       'jugend-redakteur',
       'jugend-leitung',
       'bereiche',
@@ -362,6 +376,7 @@ export function demoStarten(fall: string): void {
     const aussehen: Einstellungen = {
       ...vorlaeufigeEinstellungen('Demo-Gemeinde'),
       noindex: false,
+      logo,
       // Für das Fenster „Einstellungen“ (W3a-3b): ein Fußzeilen-Link auf die Impressum-Seite.
       fusszeile: [{ titel: 'Impressum', ziel: { art: 'seite', seiteId: impressum.id } }],
       farben: {

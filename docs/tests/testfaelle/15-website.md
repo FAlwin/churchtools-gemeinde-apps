@@ -759,3 +759,32 @@ davon eins in einer Seite benutzt. Ein Redakteur-Konto, ein Konto der Leitung de
 - **Historie:** neu mit W4-2b (11.12.2026)
 
 </details>
+
+### TF-WEBSITE-22 · Logo im Reiter „Aussehen“: wählen, ändern, entfernen
+
+**Das brauchst du:** Die Demo (`?demo=seiten` ohne Logo, `?demo=logo` mit Logo) oder die Test-Instanz mit eingerichteter Bildablage und mindestens zwei Bildern (am besten ein PNG mit durchsichtigem
+Hintergrund). Ein Konto der Leitung der Website (oder Admin). Ein Browserfenster in Desktop- und eins in Handy-Breite.
+
+**Das muss passieren:**
+
+1. **Ohne Logo:** Reiter **Aussehen**, Karte „Logo“: Untertitel „Steht oben links auf jeder Seite. Ohne Logo steht dort der Name der Gemeinde.“, eine Fläche „Noch kein Logo“, daneben „Oben steht jetzt:“ mit dem Namen der Gemeinde,
+   darunter „Logo wählen“ und der Tipp „Am besten ein PNG mit durchsichtigem Hintergrund. SVG geht nicht – speichere das Logo vorher als PNG.“ Der alte Hinweis „Das Logo ändern geht mit dem Hochladen der Bilder …“ ist weg.
+2. **Wählen:** „Logo wählen“ öffnet „Bild wählen“ (ein Bild wählbar, kein Feld für eine Bildbeschreibung). Ein Bild wählen, „Übernehmen“: Die Vorschau rechts zeigt das Logo **sofort** oben links statt des Namens, nach etwa
+   einer Sekunde steht „Gespeichert“, die Karte zeigt die Vorschau auf einem Karomuster (ein transparentes PNG lässt das Muster durchscheinen), den Dateinamen und die Maße. Seite neu laden: Das Logo ist noch da.
+3. **Hochladen:** Im Fenster „Hochladen“ ein neues Bild wählen: es ist sofort gewählt; „Übernehmen“ setzt es als Logo.
+4. **Ändern:** „Ändern“ öffnet dasselbe Fenster mit dem Logo vorgewählt; ein anderes Bild wählen, „Übernehmen“: Vorschau, Karte und Speicherung wechseln.
+5. **Benutzt:** Im Fenster („Ändern“, als Leitung) steht bei dem Logo „Wird benutzt auf: „Logo“ – löschen lässt es sich erst, wenn es nirgends mehr steckt.“ – **nicht** „Dieser Baustein“ –, und „Logo“ steht dort nur einmal.
+   Ein anderes, unbenutztes Bild wählen: „Noch nirgends benutzt.“, „Löschen“ ist frei.
+6. **Entfernen:** „Entfernen“ (roter Text): Die Karte zeigt wieder „Noch kein Logo“, die Vorschau wieder den Namen der Gemeinde; gespeichert wird von selbst. **Die Datei bleibt in der Bildablage** („Logo wählen“ zeigt sie weiter).
+7. **Bild fehlt:** Ein Logo, dessen Datei inzwischen aus der Ablage gelöscht ist: Die Karte sagt „Bild nicht mehr in der Ablage“, „Ändern“ und „Entfernen“ gehen weiter.
+8. **Sperre:** Bearbeitet jemand anderes gerade das Aussehen, sind „Logo wählen“, „Ändern“ und „Entfernen“ abgeschaltet.
+9. **Handy-Breite:** Die Karte steht einspaltig, Vorschau und Name nebeneinander, die Knöpfe darunter; nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `website/src/LogoKarte.tsx`, `website/src/Aussehen.tsx`, `website/src/App.tsx`, `website/src/bildAuskunft.ts`, `website/src/BildFeld.tsx`, `website/src/BildWaehlen.tsx`, `website/src/BilderProvider.tsx`, `website/src/bilderKontext.ts`, `website/src/daten.ts`, `shared/website/bildBenutzung.ts`
+- **Automatisiert:** teilweise – `website/src/Aussehen.logo.test.tsx` (Karte mit und ohne Logo, Wählen/Ändern/Entfernen am Speicher-Port, Vorschau, „Logo“ statt „Dieser Baustein“, Löschen aus dem Aussehen), `shared/website/bildBenutzung.test.ts`, `website/src/BildLoeschen.test.tsx` (Vorgabe „Dieser Baustein“), `website/src/App.test.tsx` (Anbieter um das Aussehen), `website/src/demo.test.ts` (`?demo=logo`); das Karomuster, der Umbruch am Handy und ob ein echtes transparentes PNG in ChurchTools durchsichtig bleibt, nur von Hand
+- **Historie:** neu mit W4-3a (11.12.2026)
+
+</details>

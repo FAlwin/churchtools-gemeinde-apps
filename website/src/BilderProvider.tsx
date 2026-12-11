@@ -44,13 +44,14 @@ export function BilderProvider({
     () =>
       loeschenOrt
         ? {
-            benutzung: (bild, ausserdem) => ladeBenutzung(loeschenOrt, bild.bild.id, ausserdem),
-            ausfuehren: async (bild, ausserdem) => {
+            benutzung: (bild, ausserdem, name) =>
+              ladeBenutzung(loeschenOrt, bild.bild.id, ausserdem, name),
+            ausfuehren: async (bild, ausserdem, name) => {
               const s = standRef.current;
               if (s.art !== 'fertig' || !s.daten.ablage)
                 throw new ApiError(409, 'Die Bildablage ist nicht eingerichtet.');
               const liste = await bildLoeschen(s.daten.ablage, bild, () =>
-                ladeBenutzung(loeschenOrt, bild.bild.id, ausserdem),
+                ladeBenutzung(loeschenOrt, bild.bild.id, ausserdem, name),
               );
               setze({ ablage: s.daten.ablage, bilder: liste });
             },

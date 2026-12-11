@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { einrichtungAus } from '@shared/website/einrichten';
 import { kategorienFuer } from '@shared/website/einrichten';
 import { statusSetzen } from '@shared/website/status';
@@ -48,6 +48,26 @@ const pruefung = vi.mocked(pruefeRechte);
 vi.mock('./Einrichtung', () => ({ Einrichtung: () => <p>EINRICHTUNG</p> }));
 // … ebenso das Aussehen (`Aussehen.test.tsx`).
 vi.mock('./Aussehen', () => ({ Aussehen: () => <p>AUSSEHEN-INHALT</p> }));
+// Die Bildablage fürs Logo (W4-3a): hier nur, WOMIT der Rahmen den Anbieter um das Aussehen stellt (`BilderProvider.tsx` ist anderswo geprüft).
+vi.mock('./BilderProvider', () => ({
+  BilderProvider: ({
+    ort,
+    loeschen,
+    children,
+  }: {
+    ort: unknown;
+    loeschen?: unknown;
+    children: React.ReactNode;
+  }) => (
+    <div
+      data-testid="bilder"
+      data-ort={JSON.stringify(ort)}
+      data-loeschen={JSON.stringify(loeschen)}
+    >
+      {children}
+    </div>
+  ),
+}));
 // Fenster und gemeinsamer Zustand der Einstellungen: eigene Tests (`EinstellungenFenster.test.tsx`).
 vi.mock('./EinstellungenFenster', () => ({
   EinstellungenFenster: ({
@@ -173,6 +193,24 @@ describe('Rahmen und Zugang', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Freigaben' }));
     expect(await screen.findByText(/FREIGABEN-INHALT leitung/)).toBeTruthy();
     expect(screen.queryByText('AUSSEHEN-INHALT')).toBeNull();
+  });
+
+  it('das Aussehen steht in einem Bildablage-Anbieter: Ort der Entwürfe, „Löschen“ mit allen Kategorien (Leitung)', async () => {
+    render(<App />);
+    await screen.findByText('SEITEN-INHALT');
+    expect(screen.queryByTestId('bilder')).toBeNull(); // nur beim Aussehen
+    fireEvent.click(screen.getByRole('button', { name: 'Aussehen' }));
+    const anbieter = screen.getByTestId('bilder');
+    expect(JSON.parse(anbieter.getAttribute('data-ort')!)).toEqual({
+      modul: 7,
+      kategorie: einrichtung!.entwuerfe,
+    });
+    expect(JSON.parse(anbieter.getAttribute('data-loeschen')!)).toMatchObject({
+      modul: 7,
+      entwuerfe: einrichtung!.entwuerfe,
+      veroeffentlicht: einrichtung!.veroeffentlicht,
+    });
+    expect(within(anbieter).getByText('AUSSEHEN-INHALT')).toBeTruthy();
   });
 
   it('Mitglied ohne Leitung: freundlicher Hinweis, KEIN Editor, keine Reiter', async () => {

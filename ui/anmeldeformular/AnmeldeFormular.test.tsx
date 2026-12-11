@@ -355,6 +355,29 @@ describe('Anmeldeformular (A5)', () => {
     expect(wert('#ffe600')).toMatch(/--p-on-accent:\s*#123456/);
   });
 
+  it('E92: Kopftext (--p-ink) folgt derselben Regel – auf einem Titelbild bleibt er weiß', () => {
+    const e = freizeit();
+    const stil = (farbe: string, bildUrl?: string) =>
+      render(
+        <AnmeldeFormular
+          ansicht={{
+            basis: BASIS,
+            name: 'X',
+            gemeinde: null,
+            einstellungen: {
+              ...e,
+              gestaltung: { ...e.gestaltung, farbe, schriftfarbe: '#123456' },
+            },
+            bildUrl,
+          }}
+          heute={HEUTE}
+        />,
+      ).container.firstElementChild!.getAttribute('style');
+    expect(stil('#00616e')).toMatch(/--p-ink:\s*#ffffff/);
+    expect(stil('#ffe600')).toMatch(/--p-ink:\s*#123456/);
+    expect(stil('#ffe600', 'https://ct.test/b')).toMatch(/--p-ink:\s*#ffffff/);
+  });
+
   // CSS lässt sich in jsdom nicht messen – deshalb prüfen diese zwei Tests den Quelltext der Gestaltung (gemessen
   // wurde zusätzlich im Browser).
   const gestaltungsQuelltext = () =>

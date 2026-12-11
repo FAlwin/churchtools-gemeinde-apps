@@ -94,6 +94,9 @@ export function FormularRahmen({
   const stil = {
     '--p-accent': g.farbe,
     '--p-on-accent': schriftAufHauptfarbe(g.farbe, g.schriftfarbe),
+    // Kopf und linke Spalte („Zweigeteilt“) stehen auf der Hauptfarbe – dieselbe Regel (E92 a); auf einem Titelbild
+    // (abgedunkelt) bleibt die Schrift weiß.
+    '--p-ink': mitBild ? '#ffffff' : schriftAufHauptfarbe(g.farbe, g.schriftfarbe),
     '--p-page': g.seitenfarbe,
     // Text direkt auf der Seite (Hinweise, Begrüßung) muss auf der Seitenfarbe lesbar sein.
     '--p-auf-seite': bildAlsSeite ? '#ffffff' : textAufFarbe(g.seitenfarbe),

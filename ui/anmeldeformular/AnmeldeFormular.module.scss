@@ -674,7 +674,7 @@
     padding-top: 56px;
   }
   .a-geteilt .info {
-    color: #fff;
+    color: var(--p-ink);
   }
   .a-geteilt .main {
     padding-top: 40px;
@@ -948,7 +948,7 @@
 .vollbildFertig {
   background: var(--p-accent, #2563eb);
   border-color: var(--p-accent, #2563eb);
-  color: #fff;
+  color: var(--p-on-accent, #fff);
 }
 @media (orientation: landscape) {
   .quer {

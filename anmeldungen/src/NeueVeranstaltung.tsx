@@ -1,18 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLaden } from '@ui/ct/useLaden';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import type { MeineGruppe } from '@shared/ct/gruppen';
-import { VORLAGEN, type Vorlage } from '@shared/anmeldung/vorlagen';
+import { LEER, VORLAGEN, type MitgelieferteVorlage } from '@shared/anmeldung/vorlagen';
+import type { GespeicherteVorlage } from '@shared/anmeldung/vorlagenAblage';
 import { kopiereVeranstaltung, legeVeranstaltungAn, veranstaltungenVon } from './einrichten';
 import { felderAnlegen } from './formularFelder';
+import { eigeneVorlagen, vorlagenEinrichtenWennAdmin } from './vorlagenAblage';
 import { fehlerMeldung } from './zustand';
 import f from './Formular.module.scss';
 
 /**
- * **„Neue Veranstaltung“** (A3, #486) wie im Entwurf: Name, zu welchem Team sie gehört, und womit sie
- * beginnt – einer Vorlage oder wie eine frühere. Angelegt wird ein Entwurf; danach öffnet sich die
- * Veranstaltung zum Einrichten.
+ * Womit begonnen wird – als Schlüssel, damit er sich in einem Zustand halten lässt: `leer`, `vorschlag:<id>`
+ * (mitgeliefert), `eigen:<Wert-Nr.>` (eine gespeicherte Vorlage) oder `kopie` (wie eine frühere Veranstaltung).
+ */
+type Anfang = string;
+const vorschlag = (id: MitgelieferteVorlage): Anfang => `vorschlag:${id}`;
+const eigen = (v: GespeicherteVorlage): Anfang => `eigen:${v.wertId}`;
+
+/**
+ * **„Neue Veranstaltung“** (A3, #486; A5 nach Entwurf v4 ④): Name, zu welchem Team sie gehört, und womit sie beginnt –
+ * zuerst „Leer beginnen“ (vorgewählt), dann **eure Vorlagen** (die ihr mit „Als Vorlage speichern“ gespeichert habt)
+ * oder, solange es keine gibt, **Vorschläge zum Start**, und zuletzt „Wie eine frühere“. Angelegt wird ein Entwurf;
+ * danach öffnet sich die Veranstaltung zum Einrichten.
+ *
+ * Eure Vorlagen werden beim Öffnen gelesen. Ein **Lesefehler** (Netz, Drosselung, 5xx) ist nicht „keine Vorlagen“:
+ * Das Fenster zeigt dann die Vorschläge UND sagt, dass die Vorlagen sich nicht laden ließen („Nochmal“). Wer die
+ * Vorlagen nicht sehen darf (oder es noch keine Ablage gibt), hat einfach keine – ohne Meldung.
  */
 export function NeueVeranstaltung({
   teams,
@@ -28,11 +44,33 @@ export function NeueVeranstaltung({
 }) {
   const [name, setName] = useState('');
   const [teamId, setTeamId] = useState(teams[0]?.id ?? 0);
-  const [start, setStart] = useState<Vorlage | 'kopie'>('einfach');
+  const [start, setStart] = useState<Anfang>('leer');
+
+  // Ein Admin richtet beim Öffnen die Ablage der Vorlagen ein (Kategorie + Rechte) – im Hintergrund, das Fenster
+  // funktioniert auch ohne (Fehler stehen nur in der Konsole). Gelesen wird unabhängig davon: Beim allerersten Mal gibt es
+  // ohnehin noch keine Vorlage zu sehen.
+  useEffect(() => {
+    void vorlagenEinrichtenWennAdmin();
+  }, []);
+  const vorlagenStand = useLaden(() => eigeneVorlagen(), []);
+  const eigene = vorlagenStand.stand.art === 'fertig' ? vorlagenStand.stand.daten : [];
+  const vorlagenLaedt = vorlagenStand.stand.art === 'laedt';
+  const vorlagenFehler = vorlagenStand.stand.art === 'fehler';
+  // Gewählt gilt nur, was in der Liste steht – kommen eure Vorlagen später dazu, ersetzen sie die Vorschläge, und eine
+  // gewählte Vorlage, die es nicht mehr gibt, fällt auf „Leer“ zurück.
+  const sichtbar = new Set<Anfang>([
+    'leer',
+    'kopie',
+    ...(eigene.length > 0 ? eigene.map(eigen) : VORLAGEN.map((v) => vorschlag(v.id))),
+  ]);
+  const gewaehlt = sichtbar.has(start) ? start : 'leer';
+  const eigeneVorlage = eigene.find((v) => eigen(v) === gewaehlt) ?? null;
+  const vorschlagId = VORLAGEN.find((v) => vorschlag(v.id) === gewaehlt)?.id ?? null;
+
   // Frühere Veranstaltungen des Teams erst holen, wenn „wie eine frühere“ gewählt ist.
   const fruehereStand = useLaden(
-    () => (start === 'kopie' ? veranstaltungenVon(teamId) : null),
-    [start, teamId],
+    () => (gewaehlt === 'kopie' ? veranstaltungenVon(teamId) : null),
+    [gewaehlt, teamId],
   ).stand;
   const fruehere = fruehereStand.art === 'fertig' ? fruehereStand.daten : null;
   // Gewählt gilt nur für die Liste, aus der gewählt wurde – ein anderes Team fängt wieder bei seiner ersten an.
@@ -45,24 +83,43 @@ export function NeueVeranstaltung({
   const fehler =
     eigenerFehler ?? (fruehereStand.art === 'fehler' ? fruehereStand.fehler.text : null);
 
-  const bereit = name.trim() !== '' && teamId !== 0 && (start !== 'kopie' || quelleId !== null);
+  const bereit = name.trim() !== '' && teamId !== 0 && (gewaehlt !== 'kopie' || quelleId !== null);
 
   async function anlegen() {
     setArbeitet(true);
     setFehler(null);
     try {
       const id =
-        start === 'kopie'
+        gewaehlt === 'kopie'
           ? await kopiereVeranstaltung(quelleId!, name.trim())
-          : await legeVeranstaltungAn({ name: name.trim(), teamId, artId, vorlage: start });
+          : await legeVeranstaltungAn({
+              name: name.trim(),
+              teamId,
+              artId,
+              // Eure Vorlage: ihre Startwerte; sonst eine der mitgelieferten oder „leer“.
+              vorlage: eigeneVorlage?.einstellungen ?? vorschlagId ?? 'leer',
+            });
       // Die Spalten für Telefon, Bemerkungen, Allergien … (A5). Die Kopie bringt sie schon mit.
-      if (start !== 'kopie') await felderAnlegen(id);
+      if (gewaehlt !== 'kopie') await felderAnlegen(id);
       onFertig(id);
     } catch (e) {
       setFehler(fehlerMeldung(e).text);
       setArbeitet(false);
     }
   }
+
+  const zeile = (key: Anfang, titel: string, beschreibung: string) => (
+    <button
+      key={key}
+      type="button"
+      className={f.option}
+      aria-pressed={gewaehlt === key}
+      onClick={() => setStart(key)}
+    >
+      {titel}
+      <small>{beschreibung}</small>
+    </button>
+  );
 
   return (
     <Sheet
@@ -102,33 +159,46 @@ export function NeueVeranstaltung({
           ))}
         </select>
       </label>
-      <div className={f.feld} role="group" aria-label="Wie anfangen?">
-        <span>Wie anfangen?</span>
+      <div className={f.feld} role="group" aria-label="Womit beginnen?">
+        <span>Womit beginnen?</span>
         <div className={f.optionen}>
-          {VORLAGEN.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              className={f.option}
-              aria-pressed={start === v.id}
-              onClick={() => setStart(v.id)}
-            >
-              {v.name}
-              <small>{v.beschreibung}</small>
-            </button>
-          ))}
-          <button
-            type="button"
-            className={f.option}
-            aria-pressed={start === 'kopie'}
-            onClick={() => setStart('kopie')}
-          >
-            Wie eine frühere Veranstaltung
-            <small>Felder, Preise und Gestaltung werden übernommen, Anmeldungen nicht</small>
-          </button>
+          {zeile('leer', LEER.name, LEER.beschreibung)}
+          {vorlagenLaedt ? (
+            <>
+              <div className={f.gruppenTitel}>Eure Vorlagen</div>
+              <small className={f.gruppenSatz}>Wird geladen …</small>
+            </>
+          ) : eigene.length > 0 ? (
+            <>
+              <div className={f.gruppenTitel}>Eure Vorlagen</div>
+              {eigene.map((v) => zeile(eigen(v), v.name, v.beschreibung))}
+            </>
+          ) : (
+            <>
+              <div className={f.gruppenTitel}>Vorschläge zum Start</div>
+              {vorlagenFehler && (
+                <p className={f.fehler} role="alert">
+                  Eure Vorlagen ließen sich gerade nicht laden.{' '}
+                  <TextKnopf onClick={vorlagenStand.neu}>Nochmal</TextKnopf>
+                </p>
+              )}
+              {VORLAGEN.map((v) => zeile(vorschlag(v.id), v.name, v.beschreibung))}
+              {!vorlagenFehler && (
+                <small className={f.gruppenSatz}>
+                  Speichere eine Veranstaltung als Vorlage, dann steht sie hier.
+                </small>
+              )}
+            </>
+          )}
+          <div className={f.gruppenTitel}>Oder</div>
+          {zeile(
+            'kopie',
+            'Wie eine frühere',
+            'Felder, Preise und Gestaltung werden übernommen, Anmeldungen nicht',
+          )}
         </div>
       </div>
-      {start === 'kopie' && (
+      {gewaehlt === 'kopie' && (
         <label className={f.feld}>
           <span>Welche?</span>
           {fruehere === null ? (

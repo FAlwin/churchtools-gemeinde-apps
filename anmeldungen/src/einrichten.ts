@@ -467,7 +467,8 @@ export async function legeVeranstaltungAn(a: {
   name: string;
   teamId: number;
   artId: number;
-  vorlage: Vorlage;
+  /** Eine der mitgelieferten Vorlagen (oder „leer“) – oder fertige Startwerte, z. B. aus einer eigenen Vorlage (A5). */
+  vorlage: Vorlage | OeffentlicheEinstellungen;
 }): Promise<number> {
   const neu = await ctAnfrage<{ data?: { id?: number } }>('/groups', {
     method: 'POST',
@@ -475,7 +476,7 @@ export async function legeVeranstaltungAn(a: {
   });
   const id = neu?.data?.id;
   if (typeof id !== 'number') throw new NichtUebernommen('die neue Veranstaltung');
-  const vorlage = neueEinstellungen(a.vorlage);
+  const vorlage = typeof a.vorlage === 'string' ? neueEinstellungen(a.vorlage) : a.vorlage;
   // Verwendungszweck gleich mit dem Namen der Veranstaltung („Gemeindeessen [Nachname]“, A4).
   const zweck = `${a.name.slice(0, ZWECK_MAX - NACHNAME.length - 1)} ${NACHNAME}`;
   const e = { ...vorlage, bezahlung: { ...vorlage.bezahlung, zweck } };

@@ -369,7 +369,8 @@ export async function datenRechteLesen(ct: CtPort): Promise<DatenRechteNummern> 
   return n;
 }
 
-const zielName = (z: RechtZiel): string => {
+/** Wie ein Rechte-Ziel in Meldungen heißt – auch für die Ablage der Vorlagen (`vorlagenAblage.ts`). */
+export const zielName = (z: RechtZiel): string => {
   switch (z.art) {
     case 'status':
       return `des Status ${z.id}`;

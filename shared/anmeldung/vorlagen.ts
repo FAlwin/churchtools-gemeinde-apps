@@ -13,10 +13,23 @@ import {
   type OeffentlicheEinstellungen,
 } from './formular';
 import { EMPFOHLEN, einordnen, standardStelle } from './baukasten';
+import { mitKasten, type Kasten } from './teilnehmende';
 
-export type Vorlage = 'einfach' | 'kinder' | 'freizeit';
+/** Womit eine neue Veranstaltung beginnt: leer oder mit einer der mitgelieferten Vorlagen (`VORLAGEN`). */
+export type Vorlage = 'leer' | 'einfach' | 'kinder' | 'freizeit';
 
-export const VORLAGEN: { id: Vorlage; name: string; beschreibung: string }[] = [
+/** Die mitgelieferten Vorschläge (ohne „Leer“) – sie stehen unter „Vorschläge zum Start“, solange es keine eigenen gibt. */
+export type MitgelieferteVorlage = Exclude<Vorlage, 'leer'>;
+
+/** „Leer beginnen“ (A5, Entwurf v4 ④): vorn im Fenster „Neue Veranstaltung“, vorgewählt. */
+export const LEER: { id: 'leer'; name: string; beschreibung: string } = {
+  id: 'leer',
+  name: 'Leer beginnen',
+  beschreibung:
+    'Nur das Nötigste: Vorname, Nachname, E-Mail, Datenschutz, Absenden – den Rest ziehst du selbst hinein',
+};
+
+export const VORLAGEN: { id: MitgelieferteVorlage; name: string; beschreibung: string }[] = [
   {
     id: 'einfach',
     name: 'Einfaches Event',
@@ -36,6 +49,7 @@ export const VORLAGEN: { id: Vorlage; name: string; beschreibung: string }[] = [
 ];
 
 const GESTALTUNG: Record<Vorlage, Gestaltung['vorlage']> = {
+  leer: 'klassisch',
   einfach: 'klassisch',
   kinder: 'bunt',
   freizeit: 'foto',
@@ -54,6 +68,27 @@ function kinderFormular(): Formular {
   return f;
 }
 
+/**
+ * **Leer beginnen:** das Grundformular, aber ohne Telefon, Bemerkungen und Allergien – sie sind „aus“ (nicht gelöscht):
+ * Die Leiste des Baukastens bietet sie dann zum Hinzufügen an, und das Geburtsdatum lässt sich wie bei jeder Vorlage
+ * einschalten. Der Preisbereich bleibt stehen: Er ist kein Baustein der Leiste und erscheint im Formular erst, wenn es
+ * Auswahl oder Extras gibt (`AnmeldeFormular`).
+ */
+function leeresFormular(): Formular {
+  const f = standardFormular();
+  const aus = (x: Formular['anmeldung'][number]) =>
+    ['tel', 'note', 'allergy'].includes(x.id) ? { ...x, zustand: 'aus' as const } : x;
+  return { anmeldung: f.anmeldung.map(aus), person: f.person.map(aus) };
+}
+
+/** Der Baustein „Teilnehmende“ der Vorlage – `null`: eine Person meldet sich an (`mitKasten`, nie `wer` direkt). */
+const KASTEN: Record<Vorlage, Kasten> = {
+  leer: null,
+  einfach: 'weitere',
+  kinder: 'kinder',
+  freizeit: 'weitere',
+};
+
 /** Die Gestaltung einer neuen Veranstaltung: die Werte des passenden Startpunkts (`mitVorgaben`). */
 function startGestaltung(vorlage: Vorlage): Gestaltung {
   const v = vorlageVon(GESTALTUNG[vorlage]);
@@ -68,7 +103,8 @@ function startGestaltung(vorlage: Vorlage): Gestaltung {
 
 /** Die Startwerte einer neuen Veranstaltung: noch ohne Termin, kostenlos, ohne Konto, Löschfrist 3 Monate. */
 export function neueEinstellungen(vorlage: Vorlage): OeffentlicheEinstellungen {
-  return {
+  // `wer` kommt allein aus dem Baustein (A2: `mitKasten`) – hier nur ein Platzhalter, den `mitKasten` überschreibt.
+  const start: OeffentlicheEinstellungen = {
     termin: null,
     preis: {
       grundpreis: { art: 'fest', betragCent: 0, gilt: 'person', auswahlName: '', optionen: [] },
@@ -77,18 +113,21 @@ export function neueEinstellungen(vorlage: Vorlage): OeffentlicheEinstellungen {
       extras: [],
     },
     formular:
-      vorlage === 'kinder'
-        ? kinderFormular()
-        : vorlage === 'freizeit'
-          ? standardFormular({ geburtsdatum: true })
-          : standardFormular(),
+      vorlage === 'leer'
+        ? leeresFormular()
+        : vorlage === 'kinder'
+          ? kinderFormular()
+          : vorlage === 'freizeit'
+            ? standardFormular({ geburtsdatum: true })
+            : standardFormular(),
     gestaltung: startGestaltung(vorlage),
     ctFelder: {},
-    wer: vorlage === 'kinder' ? 'kinder' : 'familie',
+    wer: 'einzeln',
     plaetze: { zeigen: 'knapp', knappUnter: 5 },
     loeschfristMonate: 3,
     bezahlung: { ...STANDARD_BEZAHLUNG },
     kontakt: '',
     preiseGeaendert: null,
   };
+  return mitKasten(start, KASTEN[vorlage]);
 }

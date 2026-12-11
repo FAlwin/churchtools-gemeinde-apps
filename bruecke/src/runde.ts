@@ -107,6 +107,9 @@ interface Gewaehlt {
 const meldung = (f: unknown): string => (f instanceof Error ? f.message : String(f));
 const istNichtGefunden = (f: unknown): boolean =>
   typeof f === 'object' && f !== null && (f as { status?: unknown }).status === 404;
+/** 403 kommt aus `ct.daten` nur, wenn ChurchTools selbst „verboten“ sagt – ein 403 von dazwischen wird dort 502. */
+const istKeinRecht = (f: unknown): boolean =>
+  typeof f === 'object' && f !== null && (f as { status?: unknown }).status === 403;
 
 export function bruecke(u: RundeUmgebung) {
   let gewaehlt: Gewaehlt | null = null;
@@ -140,6 +143,28 @@ export function bruecke(u: RundeUmgebung) {
 
   const hatAblauf = (a: CtAgenda | null) => !!a?.items?.length;
 
+  /** Termine, deren Ablauf das Konto nicht sehen darf – je einmal gemeldet. */
+  const ohneRecht = new Set<number>();
+
+  /**
+   * Der Ablauf eines anderen Termins beim Wählen und Benennen. Darf das Konto ihn nicht sehen (anderer Kalender ohne
+   * „Abläufe sehen“), zählt er wie „kein Ablauf“ – sonst legte EIN fremder Termin die ganze Brücke still (2d, 11.12.2026).
+   */
+  async function ablaufFalls(e: CtEvent): Promise<CtAgenda | null> {
+    try {
+      return await ablauf(e.id);
+    } catch (f) {
+      if (!istKeinRecht(f)) throw f;
+      if (!ohneRecht.has(e.id)) {
+        ohneRecht.add(e.id);
+        u.log(
+          `Termin ${e.name} (ID ${e.id}) übergangen: Seinen Ablauf darf dieses Konto nicht sehen (Recht „Abläufe sehen“ für seinen Kalender).`,
+        );
+      }
+      return null;
+    }
+  }
+
   /** Der Termin der Brücke – Termine alle 10 Minuten neu, und sobald der gewählte samt Nachlauf vorbei ist. */
   async function termin(jetzt: number): Promise<Gewaehlt | null> {
     if (
@@ -155,7 +180,7 @@ export function bruecke(u: RundeUmgebung) {
     const mit = new Set<number>();
     const live = new Set<number>();
     for (const k of kandidaten) {
-      const a = await ablauf(k.id);
+      const a = await ablaufFalls(k);
       if (!hatAblauf(a) || !a) continue;
       mit.add(k.id);
       if (a.id === undefined) continue;
@@ -176,7 +201,7 @@ export function bruecke(u: RundeUmgebung) {
     const mitAblauf: CtEvent[] = [g.e];
     for (const t of g.alle) {
       if (t.id === g.e.id || tagAusIso(t.startDate, zone) !== tag) continue;
-      if (hatAblauf(await ablauf(t.id))) mitAblauf.push(t);
+      if (hatAblauf(await ablaufFalls(t))) mitAblauf.push(t);
     }
     return playlistName(g.e, mitAblauf, zone);
   }

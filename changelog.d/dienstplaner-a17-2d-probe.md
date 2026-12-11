@@ -1,0 +1,6 @@
+### Intern (Dienstplaner)
+
+- ProPresenter-Brücke (A17-2d, Probe in der Test-Instanz): Ein Termin, dessen Ablauf das Konto der Brücke nicht sehen darf
+  (anderer Kalender ohne „Abläufe sehen“), legt die Brücke nicht mehr still – sie übergeht ihn beim Wählen und Benennen und
+  meldet ihn einmal. Andere Fehler beim Lesen eines Ablaufs brechen die Runde weiter ab. Die Anleitung nennt jetzt die Rechte
+  des Kontos der Brücke (Schritt 14).

@@ -31,7 +31,13 @@ import {
   type CtFeldDefinition,
   type CtOption,
 } from '@shared/anmeldung/felder';
-import { bereichVon, einordnen, type Bereich } from '@shared/anmeldung/baukasten';
+import {
+  bereichVon,
+  darf,
+  einordnen,
+  standardStelle,
+  type Bereich,
+} from '@shared/anmeldung/baukasten';
 import {
   bedingungenNachziehen,
   festeAntworten,
@@ -117,9 +123,11 @@ export async function antwortenZaehlen(id: number): Promise<Map<number, Beantwor
 
 /**
  * Das Feld ins Formular übernehmen: ein vorhandenes an Ort und Stelle ersetzen, ein neues einordnen (`einordnen`,
- * dieselbe Regel wie beim Ziehen im Baukasten). Mit `vorId` (auch `null` = ans Ende) wird zusätzlich dorthin
- * verschoben – auch in den anderen Bereich. Danach ziehen die Bedingungen nach (F1c): umbenannte Antworten mit,
- * entfernte fallen weg (`bedingungenNachziehen` – dieselbe Stelle wie der Zwischenstand im Baukasten).
+ * dieselbe Regel wie beim Ziehen im Baukasten – dasselbe `darf`, ein Verbot wird zum Fehler mit dem Grund statt zu
+ * einem stillen „nichts passiert“). Mit `vorId` (`null` = wirklich ganz unten) wird zusätzlich dorthin verschoben –
+ * auch in den anderen Bereich; ohne Angabe kommt ein neues Feld an die Standardstelle (`standardStelle`). Danach
+ * ziehen die Bedingungen nach (F1c): umbenannte Antworten mit, entfernte fallen weg (`bedingungenNachziehen` –
+ * dieselbe Stelle wie der Zwischenstand im Baukasten).
  */
 function ersetzen(
   formular: Formular,
@@ -129,15 +137,20 @@ function ersetzen(
   umbenannt: Record<string, string>,
 ): Formular {
   const da = bereichVon(formular, feld.id);
+  const stelle = vorId === undefined && !da ? standardStelle(formular, bereich, feld.id) : vorId;
+  if (stelle !== undefined) {
+    const grund = darf({ formular }, feld, { bereich, vorId: stelle });
+    if (grund) throw new ApiError(422, `Nicht hier: ${grund}`);
+  }
   const ersetzt = !da
-    ? einordnen(formular, feld.id, bereich, vorId ?? null, feld)
-    : vorId === undefined
+    ? einordnen(formular, feld.id, bereich, stelle ?? null, feld)
+    : stelle === undefined
       ? { ...formular, [da]: formular[da].map((f) => (f.id === feld.id ? feld : f)) }
       : einordnen(
           { ...formular, [da]: formular[da].map((f) => (f.id === feld.id ? feld : f)) },
           feld.id,
           bereich,
-          vorId,
+          stelle,
         );
   return bedingungenNachziehen(ersetzt, { feldId: feld.id, antworten: umbenannt }).formular;
 }
@@ -145,8 +158,8 @@ function ersetzen(
 /**
  * **Ein Feld speichern** – neu oder geändert. `antworten`: die Antworten im Baukasten, je mit der ChurchTools-ID,
  * aus der sie hervorgegangen sind (bei neuen ohne). Ohne Angabe werden `feld.antworten` über den Namen den
- * vorhandenen IDs zugeordnet (Ausblenden, Anlegen). `vorId`: wohin es kommt (vor dieses Feld, `null` = ans Ende
- * des Bereichs) – ohne Angabe bleibt ein vorhandenes Feld, wo es ist, und ein neues kommt ans Ende.
+ * vorhandenen IDs zugeordnet (Ausblenden, Anlegen). `vorId`: wohin es kommt (vor dieses Feld, `null` = ganz
+ * unten) – ohne Angabe bleibt ein vorhandenes Feld, wo es ist, und ein neues kommt an die Standardstelle.
  * Gibt die gespeicherten Einstellungen zurück.
  */
 export async function feldSpeichern(
@@ -498,7 +511,7 @@ export async function feldTypAendern(id: number, feld: Feld): Promise<Oeffentlic
 }
 
 /**
- * **Ein Feld verschieben** – vor `vorId` in `bereich` (`null` = ans Ende), auch in den anderen Bereich. Nur die
+ * **Ein Feld verschieben** – vor `vorId` in `bereich` (`null` = ganz unten), auch in den anderen Bereich. Nur die
  * Einstellungen: ChurchTools kennt keine Formular-Reihenfolge, und die Spalte gehört zur Gruppe, nicht zum Bereich.
  * Stünde danach eine Quelle hinter ihrer Bedingung, wird nicht verschoben (`verschiebenSperre`, F1c) – der Baukasten
  * prüft das schon vorher, hier zählt der frisch gelesene Stand.
@@ -510,6 +523,12 @@ export async function feldEinordnen(
   vorId: string | null,
 ): Promise<void> {
   await aendereEinstellungen(id, (frisch) => {
+    const feld = [...frisch.formular.anmeldung, ...frisch.formular.person].find(
+      (f) => f.id === feldId,
+    );
+    // Dieselbe Regel wie beim Ziehen (`darf`) – ohne die beantworteten Fragen, die kennt nur der Baukasten.
+    const grund = feld ? darf({ formular: frisch.formular }, feld, { bereich, vorId }) : null;
+    if (grund) throw new ApiError(409, `Nicht hier: ${grund}`);
     const formular = einordnen(frisch.formular, feldId, bereich, vorId);
     const sperre = verschiebenSperre(frisch.formular, formular);
     if (sperre) throw new ApiError(409, sperre);

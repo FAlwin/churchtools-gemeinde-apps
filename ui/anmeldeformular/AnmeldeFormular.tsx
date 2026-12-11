@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
-import { amEnde } from '@shared/anmeldung/baukasten';
+import { amEnde } from '@shared/anmeldung/bedingungen';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
 import { loeschDatum } from '@shared/anmeldung/termin';

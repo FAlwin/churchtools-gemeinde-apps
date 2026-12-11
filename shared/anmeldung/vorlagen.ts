@@ -12,7 +12,7 @@ import {
   type Gestaltung,
   type OeffentlicheEinstellungen,
 } from './formular';
-import { EMPFOHLEN, einordnen } from './baukasten';
+import { EMPFOHLEN, einordnen, standardStelle } from './baukasten';
 
 export type Vorlage = 'einfach' | 'kinder' | 'freizeit';
 
@@ -49,7 +49,7 @@ function kinderFormular(): Formular {
   let f = standardFormular({ geburtsdatum: true, telefon: 'pflicht', foto: 'pflicht' });
   for (const id of ['eltern', 'sign']) {
     const b = EMPFOHLEN.find((x) => x.id === id)!;
-    f = einordnen(f, b.feld.id, b.bereich, null, b.feld);
+    f = einordnen(f, b.feld.id, b.bereich, standardStelle(f, b.bereich, b.feld.id), b.feld);
   }
   return f;
 }

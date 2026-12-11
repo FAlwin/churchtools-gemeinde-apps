@@ -1379,10 +1379,47 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(ctFeld(id, 'f1').name).toBe('T-Shirt-Größe');
   });
 
+  it('A2-2: ein Feld ganz unten (`null`) kommt hinter die Bemerkungen – die Standardstelle (ohne Angabe) davor', async () => {
+    const id = await neu();
+    await feldSpeichern(id, 'anmeldung', feld({ id: 'f2' }));
+    await feldSpeichern(id, 'anmeldung', feld({ id: 'f1' }), undefined, null);
+    expect(ids(id).anmeldung).toEqual(['name', 'mail', 'tel', 'f2', 'note', 'f1', 'price', 'priv']);
+  });
+
+  it('A2-2: dieselbe Regel beim Speichern (`darf`): neues Feld an eine verbotene Stelle → 422 mit Grund, keine Spalte, nichts geändert', async () => {
+    const id = await neu();
+    const sign = EMPFOHLEN.find((x) => x.id === 'sign')!.feld;
+    const vorher = gruppen.get(id)!.note;
+    const spalten = gruppen.get(id)!.felder.length;
+    await expect(feldSpeichern(id, 'person', sign, undefined, 'allergy')).rejects.toMatchObject({
+      status: 422,
+      message:
+        'Nicht hier: „Unterschrift“ gehört zu den Fragen der Anmeldung (einmal je Anmeldung), nicht zu den Personen.',
+    });
+    // Hinter den Datenschutz auch nicht.
+    await expect(feldSpeichern(id, 'anmeldung', feld(), undefined, 'priv')).rejects.toMatchObject({
+      status: 422,
+      message: expect.stringContaining('Preis und Datenschutz bleiben am Ende'),
+    });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+    expect(gruppen.get(id)!.felder).toHaveLength(spalten);
+  });
+
+  it('A2-2: Verschieben an eine verbotene Stelle → 409 mit Grund, nichts geändert', async () => {
+    const id = await neu();
+    const vorher = gruppen.get(id)!.note;
+    await expect(feldEinordnen(id, 'tel', 'person', null)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/^Nicht hier: „Telefon“ gehört zu den Fragen der Anmeldung/),
+    });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+  });
+
   it('empfohlenes Feld (Notfallkontakt) einfügen und wieder herausnehmen: Spalte bleibt, nur ausgeschaltet', async () => {
     const id = await neu();
     const notfall = EMPFOHLEN.find((x) => x.id === 'notfall')!.feld;
-    await feldSpeichern(id, 'anmeldung', notfall, undefined, null);
+    // Ohne Stellenangabe: an die Standardstelle – vor die Bemerkungen (`null` hieße seit A2-2 wirklich ganz unten).
+    await feldSpeichern(id, 'anmeldung', notfall);
     expect(ids(id).anmeldung).toEqual(['name', 'mail', 'tel', 'notfall', 'note', 'price', 'priv']);
     expect(ctFeld(id, 'notfall')).toMatchObject({
       name: 'Notfallkontakt während der Veranstaltung',

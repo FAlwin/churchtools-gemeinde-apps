@@ -17,14 +17,18 @@ import {
   type OeffentlicheEinstellungen,
 } from '@shared/anmeldung/formular';
 import {
+  BEREICH_FEST,
   EMPFOHLEN,
-  amEnde,
   bereichVon,
+  beantworteteIds,
+  darf as darfDorthin,
   einordnen,
   naechsteId,
   neueFeldKennung,
+  standardStelle,
   verschiebbar,
   type Bereich,
+  type Lage,
 } from '@shared/anmeldung/baukasten';
 import {
   bedingungenNachziehen,
@@ -41,7 +45,13 @@ import {
 import { mitSchritten, schrittImBaukasten } from '@shared/anmeldung/formularSchritte';
 import { freiName } from '@shared/anmeldung/freieAntwort';
 import { kastenVon, mitKasten } from '@shared/anmeldung/teilnehmende';
-import { feldEinordnen, feldEntfernen, feldSpeichern, regelSpeichern } from './formularFelder';
+import {
+  antwortenZaehlen,
+  feldEinordnen,
+  feldEntfernen,
+  feldSpeichern,
+  regelSpeichern,
+} from './formularFelder';
 import { BedingungChips } from './Bedingungen';
 import { RegelFenster, RegelListe } from './RegelListe';
 import { blickMerken, blickVon, type Blick } from './baukastenBlick';
@@ -226,6 +236,22 @@ export function Baukasten({
   const ctLogo: string | null | undefined =
     logoStand.art === 'fertig' ? logoStand.daten : logoStand.art === 'fehler' ? null : undefined;
 
+  /**
+   * Welche Fragen schon Antworten haben (A2-2) – beim Öffnen und nach jedem Speichern (`e` ist dann neu) einmal geholt.
+   * Sie behalten beim Ziehen ihren Bereich (`darf`). Lädt es nicht, gilt nichts als beantwortet: Ein vorübergehender
+   * Fehler soll den Baukasten nicht sperren – das Speichern prüft die Aufbau-Regeln ohnehin selbst.
+   */
+  const beantwortetStand = useLaden(
+    () =>
+      antwortenZaehlen(id).then((zahlen) =>
+        beantworteteIds(e.formular, e.ctFelder, (ctId) => zahlen.get(ctId)?.gesamt ?? 0),
+      ),
+    [id, e],
+  ).stand;
+  const beantwortet = beantwortetStand.art === 'fertig' ? beantwortetStand.daten : undefined;
+  /** Die Lage für `darf`: der Stand von jetzt (nicht der vom letzten Zeichnen) und die beantworteten Fragen. */
+  const lageJetzt = (): Lage => ({ wer, formular: formularRef.current, beantwortet });
+
   // Neuer gespeicherter Stand: den Zwischenstand verwerfen – aber nur, wenn nichts mehr läuft oder wartet.
   useEffect(() => {
     if (laeuft() || designWartet.current) return;
@@ -322,10 +348,18 @@ export function Baukasten({
     feldSichern();
     const fo = formularRef.current;
     const da = aktiv ? bereichVon(fo, aktiv) : null;
-    const bereich = wohin?.bereich ?? da ?? b.bereich;
-    const vorId = wohin ? wohin.vorId : aktiv && da ? naechsteId(fo, aktiv) : null;
     // Die Kennung erst jetzt vergeben: Zwei Bausteine kurz nacheinander dürfen sich nicht in die Quere kommen.
     const feld = b.feld.art === 'eigen' ? { ...b.feld, id: neueFeldKennung(fo) } : b.feld;
+    // Ohne Ziel (Antippen): in den Bereich, in den das Feld gehört (`BEREICH_FEST`), sonst dorthin, wo das gewählte
+    // Feld steht – gleich darunter, steht dort nichts Passendes, an die Standardstelle.
+    const bereich = wohin?.bereich ?? BEREICH_FEST[feld.id] ?? da ?? b.bereich;
+    const vorId = wohin
+      ? wohin.vorId
+      : aktiv && da === bereich
+        ? naechsteId(fo, aktiv)
+        : standardStelle(fo, bereich, feld.id);
+    // Verboten ist hier nichts: Beim Ziehen sperrt `darf` schon die Lücke, beim Antippen kommt der Baustein in seinen
+    // Bereich (`BEREICH_FEST`) – und `einordnen` lässt ein verbotenes Ziel ohnehin unverändert.
     const neu = einordnen(ersetzeFeld(fo, feld), feld.id, bereich, vorId, feld);
     // Die Grenze je Teil (`FELDER_MAX`) – ausgeblendete Felder zählen mit, sie stehen weiter in den Einstellungen.
     if (neu[bereich].length > FELDER_MAX) {
@@ -351,6 +385,12 @@ export function Baukasten({
     if (vorId === feldId) return;
     feldSichern();
     const fo = formularRef.current;
+    const feld = [...fo.anmeldung, ...fo.person].find((x) => x.id === feldId);
+    const verbot = feld ? darfDorthin(lageJetzt(), feld, { bereich, vorId }) : null;
+    if (verbot) {
+      setSperre(`Nicht hier: ${verbot}`);
+      return;
+    }
     const neu = einordnen(fo, feldId, bereich, vorId);
     if (JSON.stringify(neu) === JSON.stringify(fo)) return;
     // Stünde eine Quelle danach hinter ihrer Bedingung, bleibt alles, wie es ist (Alwin, 12.11.2026).
@@ -440,22 +480,27 @@ export function Baukasten({
   /** Die sichtbaren Felder eines Bereichs – so, wie das Formular sie zeigt. */
   const sichtbareListe = (bereich: Bereich) => formular[bereich].filter(sichtbar);
   /** Die Felder, zwischen die abgelegt werden kann (ohne Preis und Datenschutz am Ende). */
-  const ablageListe = (bereich: Bereich) => sichtbareListe(bereich).filter((x) => !amEnde(x));
+  const ablageListe = (bereich: Bereich) => sichtbareListe(bereich).filter(verschiebbar);
 
   function hochRunter(f: Feld, bereich: Bereich, um: -1 | 1) {
     const liste = sichtbareListe(bereich).filter(verschiebbar);
     const i = liste.findIndex((x) => x.id === f.id);
     if (um === -1 && i > 0) verschieben(f.id, bereich, liste[i - 1].id);
-    if (um === 1 && i >= 0 && i < liste.length - 1)
-      verschieben(f.id, bereich, liste[i + 2]?.id ?? null);
+    if (um === 1 && i >= 0 && i < liste.length - 1) {
+      // „Vor das übernächste Feld“ – in der ganzen Liste, nicht nur bei den beweglichen: Nach dem letzten beweglichen
+      // steht Preis oder Datenschutz (`null` hieße seit A2-2 wirklich ganz unten, dahinter).
+      const alle = sichtbareListe(bereich);
+      verschieben(f.id, bereich, alle[alle.findIndex((x) => x.id === f.id) + 2]?.id ?? null);
+    }
   }
 
   // ── Ziehen und Ablegen (`useZiehen`) ──
-  const { ziehtFeld, ziel, buehneRef, ueberBuehne, loslassen, ziehenBeginnen, ziehenEnde } =
+  const { ziehtFeld, ziel, grund, buehneRef, ueberBuehne, loslassen, ziehenBeginnen, ziehenEnde } =
     useZiehen({
       formularRef,
       einfuegen,
       verschieben,
+      pruefen: (was, z) => darfDorthin(lageJetzt(), was, z),
     });
 
   /** Die Lücke selbst – nur zu sehen; abgelegt wird über die Bühne (`ueberBuehne`, `onDrop`). */
@@ -565,7 +610,7 @@ export function Baukasten({
         className={`${k.huelle} ${schritt ? k.schrittHuelle : ''} ${istAktiv ? k.aktiv : ''} ${fest ? k.fest : ''} ${ziehbar ? k.ziehbar : ''} ${ziehtFeld === f.id ? k.wirdGezogen : ''} ${f.bed ? k.bedingt : ''} ${hervor?.feldId === f.id ? k.hervor : ''}`}
         data-feld={f.id}
         data-bereich={bereich}
-        data-ende={amEnde(f) ? '' : undefined}
+        data-ende={beweglich ? undefined : ''}
         draggable={ziehbar}
         onClick={(ev) => {
           ev.stopPropagation();
@@ -816,9 +861,9 @@ export function Baukasten({
           Nochmal
         </button>
       </span>
-    ) : hinweis || sperre ? (
+    ) : hinweis || sperre || grund ? (
       <span className={k.statusFehler} role="alert">
-        {hinweis ?? sperre}
+        {hinweis ?? sperre ?? `Nicht hier: ${grund}`}
       </span>
     ) : (
       <span className={k.status} aria-live="polite">

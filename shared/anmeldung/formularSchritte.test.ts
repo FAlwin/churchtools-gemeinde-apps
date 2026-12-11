@@ -15,7 +15,6 @@ import {
   type Formular,
 } from './formular';
 import {
-  amEnde,
   bedingungFehler,
   bedingungenNachziehen,
   feldName,
@@ -26,7 +25,7 @@ import {
   weggefallenText,
   type Bedingung,
 } from './bedingungen';
-import { amEnde as amEndeBaukasten, bausteinFeld, einordnen } from './baukasten';
+import { bausteinFeld, einordnen } from './baukasten';
 import {
   gezeigteSeiten,
   mitSchritten,
@@ -138,10 +137,6 @@ describe('seiten – welche Felder auf welcher Seite stehen', () => {
     expect(schrittVon(f, feld(f, 'priv'))).toBeNull();
     expect(schrittVon(f, feld(f, 'price'))).toBeNull();
     expect(schrittVon(f, feld(f, 's3'))).toBeNull();
-  });
-
-  it('amEnde ist dieselbe Regel im Regel-Baustein und im Baukasten', () => {
-    expect(amEndeBaukasten).toBe(amEnde);
   });
 });
 

@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BEREICH_FEST,
   EMPFOHLEN,
+  beantworteteIds,
   bausteinFeld,
   bereichVon,
+  darf,
   einordnen,
+  hakenSperre,
+  kastenSperre,
   naechsteId,
   neueFeldKennung,
+  standardStelle,
   verschiebbar,
 } from './baukasten';
-import { standardFormular, type Formular } from './formular';
+import { standardFormular, type Feld, type Formular } from './formular';
+import { neueEinstellungen } from './vorlagen';
 import { KURZ_MAX, ueberschrift } from './bedingungen';
 
 const ids = (f: Formular) => ({
@@ -26,8 +33,8 @@ describe('Baukasten: einordnen (A5)', () => {
   it('vor ein Feld, ans Ende und in den anderen Bereich', () => {
     let f = einordnen(grund(), 'f2', 'person', 'f1');
     expect(ids(f).person).toEqual(['pname', 'birth', 'allergy', 'foto', 'f2', 'f1']);
-    f = einordnen(f, 'f2', 'anmeldung', null);
-    // Ende der Anmeldung = vor Bemerkungen, Preis und Datenschutz.
+    f = einordnen(f, 'f2', 'anmeldung', standardStelle(f, 'anmeldung', 'f2'));
+    // Standardstelle der Anmeldung = vor Bemerkungen, Preis und Datenschutz.
     expect(ids(f).anmeldung).toEqual(['name', 'mail', 'tel', 'f2', 'note', 'price', 'priv']);
     expect(ids(f).person).not.toContain('f2');
   });
@@ -42,43 +49,36 @@ describe('Baukasten: einordnen (A5)', () => {
       'priv',
     ]);
     expect(ids(einordnen(grund(), 'f1', 'person', 'pname')).person[0]).toBe('f1');
-    // Name, E-Mail und der Name jeder Person bleiben in ihrem Bereich.
-    expect(ids(einordnen(grund(), 'mail', 'person', null)).anmeldung).toContain('mail');
-    expect(ids(einordnen(grund(), 'pname', 'anmeldung', null)).person).toContain('pname');
+    // Name, E-Mail und der Name jeder Person bleiben in ihrem Bereich – in den anderen lassen sie sich nicht legen.
+    const f = grund();
+    expect(einordnen(f, 'mail', 'person', null)).toBe(f);
+    expect(einordnen(f, 'pname', 'anmeldung', null)).toBe(f);
   });
 
-  it('Preis und Datenschutz bleiben am Ende – auch wenn dahinter abgelegt wird', () => {
-    expect(ids(einordnen(grund(), 'f1', 'anmeldung', 'priv')).anmeldung).toEqual([
-      'name',
-      'mail',
-      'tel',
-      'note',
-      'f1',
-      'price',
-      'priv',
-    ]);
+  it('Preis und Datenschutz bleiben am Ende – davor abgelegt; dahinter geht es nicht', () => {
+    const f = grund();
+    // „Wirklich ganz unten“ (null) heißt, solange beide am Ende stehen: unter die Bemerkungen, vor den Preis.
+    const ende = ['name', 'mail', 'tel', 'note', 'f1', 'price', 'priv'];
+    expect(ids(einordnen(f, 'f1', 'anmeldung', null)).anmeldung).toEqual(ende);
+    expect(ids(einordnen(f, 'f1', 'anmeldung', 'price')).anmeldung).toEqual(ende);
+    // Zwischen oder hinter Preis und Datenschutz: nicht erlaubt, das Formular bleibt unverändert.
+    expect(einordnen(f, 'f1', 'anmeldung', 'priv')).toBe(f);
   });
 
-  it('„ans Ende“ = vor die Bemerkungen; die Bemerkungen selbst wirklich ans Ende', () => {
-    expect(ids(einordnen(grund(), 'f1', 'anmeldung', null)).anmeldung).toEqual([
-      'name',
-      'mail',
-      'tel',
-      'f1',
-      'note',
-      'price',
-      'priv',
-    ]);
-    const f = einordnen(grund(), 'note', 'anmeldung', 'name');
-    expect(ids(f).anmeldung[0]).toBe('note');
-    expect(ids(einordnen(f, 'note', 'anmeldung', null)).anmeldung).toEqual([
-      'name',
-      'mail',
-      'tel',
-      'note',
-      'price',
-      'priv',
-    ]);
+  it('Standardstelle: vor die Bemerkungen, die Bemerkungen selbst wirklich ans Ende', () => {
+    const f = grund();
+    expect(standardStelle(f, 'anmeldung', 'f1')).toBe('note');
+    const davor = einordnen(f, 'f1', 'anmeldung', standardStelle(f, 'anmeldung', 'f1'));
+    expect(ids(davor).anmeldung).toEqual(['name', 'mail', 'tel', 'f1', 'note', 'price', 'priv']);
+    const vorn = einordnen(f, 'note', 'anmeldung', 'name');
+    expect(ids(vorn).anmeldung[0]).toBe('note');
+    expect(standardStelle(vorn, 'anmeldung', 'note')).toBe('price');
+    const hinten = einordnen(vorn, 'note', 'anmeldung', standardStelle(vorn, 'anmeldung', 'note'));
+    expect(ids(hinten).anmeldung).toEqual(['name', 'mail', 'tel', 'note', 'price', 'priv']);
+    // Die Bemerkungen selbst zählen nicht mit: Stehen sie schon unten, kommen sie wieder ans Ende (nicht „vor sich selbst“).
+    expect(standardStelle(f, 'anmeldung', 'note')).toBe('price');
+    // Bei den Personen: ans Ende.
+    expect(standardStelle(f, 'person', 'f1')).toBeNull();
   });
 
   it('Preis und Datenschutz bewegen sich nicht', () => {
@@ -101,15 +101,16 @@ describe('Baukasten: einordnen (A5)', () => {
     expect(einordnen(f, 'gibtsnicht', 'person', null)).toBe(f);
   });
 
-  it('Geburtsdatum gehört zur Person, Bemerkungen zur Anmeldung – egal wohin gezogen', () => {
+  it('Geburtsdatum gehört zur Person, Bemerkungen zur Anmeldung – in den anderen Bereich lassen sie sich nicht legen', () => {
     const f = standardFormular();
     f.person = f.person.filter((x) => x.id !== 'birth');
     f.anmeldung = f.anmeldung.filter((x) => x.id !== 'note');
     const birth = EMPFOHLEN.find((x) => x.id === 'birth')!.feld;
     const note = EMPFOHLEN.find((x) => x.id === 'note')!.feld;
-    const mitBirth = einordnen(f, 'birth', 'anmeldung', 'tel', birth);
-    expect(bereichVon(mitBirth, 'birth')).toBe('person');
-    const mitNote = einordnen(f, 'note', 'person', 'pname', note);
+    expect(einordnen(f, 'birth', 'anmeldung', 'tel', birth)).toBe(f);
+    expect(einordnen(f, 'note', 'person', 'pname', note)).toBe(f);
+    expect(bereichVon(einordnen(f, 'birth', 'person', 'pname', birth), 'birth')).toBe('person');
+    const mitNote = einordnen(f, 'note', 'anmeldung', standardStelle(f, 'anmeldung', 'note'), note);
     expect(ids(mitNote).anmeldung).toEqual(['name', 'mail', 'tel', 'note', 'price', 'priv']);
   });
 
@@ -166,5 +167,187 @@ describe('Neue Bausteine (A5)', () => {
     expect(bausteinFeld('trenner', 'f1').frage).toBe('');
     expect(bausteinFeld('info', 'f1').hilfe).not.toBe('');
     expect(bausteinFeld('text', 'f1')).toMatchObject({ art: 'eigen', zustand: 'freiwillig' });
+  });
+});
+
+describe('A2-2: darf – Gründe für „Nicht hier: …“', () => {
+  const fo = () => {
+    const f = standardFormular();
+    f.person.push(bausteinFeld('text', 'f1'));
+    f.anmeldung.splice(3, 0, bausteinFeld('text', 'f2'));
+    return f;
+  };
+  const feld = (f: Formular, id: string) => [...f.anmeldung, ...f.person].find((x) => x.id === id)!;
+
+  it('BEREICH_FEST: Telefon, Datenschutz und Preis gehören zur Anmeldung (neu in A2-2)', () => {
+    expect(BEREICH_FEST.tel).toBe('anmeldung');
+    expect(BEREICH_FEST.priv).toBe('anmeldung');
+    expect(BEREICH_FEST.price).toBe('anmeldung');
+  });
+
+  it('feste Bereiche: jedes Feld aus BEREICH_FEST darf in seinen Bereich, nicht in den anderen', () => {
+    const f = fo();
+    for (const [id, bereich] of Object.entries(BEREICH_FEST)) {
+      const was = [...f.anmeldung, ...f.person].find((x) => x.id === id);
+      if (!was || id === 'price' || id === 'priv') continue;
+      const anderer = bereich === 'anmeldung' ? 'person' : 'anmeldung';
+      expect([id, darf({ formular: f }, was, { bereich, vorId: null })]).toEqual([id, null]);
+      expect(darf({ formular: f }, was, { bereich: anderer, vorId: null }), id).toMatch(
+        /gehört zu den Fragen/,
+      );
+    }
+  });
+
+  it('der Grund nennt die Frage und sagt, wohin sie gehört', () => {
+    const f = fo();
+    expect(darf({ formular: f }, feld(f, 'tel'), { bereich: 'person', vorId: null })).toBe(
+      '„Telefon“ gehört zu den Fragen der Anmeldung (einmal je Anmeldung), nicht zu den Personen.',
+    );
+    expect(darf({ formular: f }, feld(f, 'birth'), { bereich: 'anmeldung', vorId: null })).toMatch(
+      /^.Geburtsdatum. gehört zu den Fragen je Person/,
+    );
+  });
+
+  it('Preis und Datenschutz: nicht greifbar, und nichts dahinter – davor und ganz unten geht', () => {
+    const f = fo();
+    for (const id of ['price', 'priv'])
+      expect(darf({ formular: f }, feld(f, id), { bereich: 'anmeldung', vorId: 'name' })).toMatch(
+        /Preis und Datenschutz stehen immer am Ende/,
+      );
+    const ziel = (vorId: string | null) =>
+      darf({ formular: f }, feld(f, 'f2'), { bereich: 'anmeldung', vorId });
+    expect(ziel('price')).toBeNull();
+    expect(ziel(null)).toBeNull();
+    expect(ziel('priv')).toMatch(/bleiben am Ende/);
+  });
+
+  it('eine Frage mit Antworten behält ihren Bereich – ohne die Angabe gilt das nicht', () => {
+    const f = fo();
+    const beantwortet = new Set(['f1', 'f2']);
+    expect(
+      darf({ formular: f, beantwortet }, feld(f, 'f1'), { bereich: 'anmeldung', vorId: 'tel' }),
+    ).toBe('„Neue Frage“ hat schon Antworten – sie bleibt, wo sie ist.');
+    expect(darf({ formular: f }, feld(f, 'f1'), { bereich: 'anmeldung', vorId: 'tel' })).toBeNull();
+    // Im eigenen Bereich ist sie frei.
+    expect(
+      darf({ formular: f, beantwortet }, feld(f, 'f1'), { bereich: 'person', vorId: 'birth' }),
+    ).toBeNull();
+    expect(
+      darf({ formular: f, beantwortet }, feld(f, 'f2'), { bereich: 'anmeldung', vorId: 'name' }),
+    ).toBeNull();
+  });
+
+  it('ein Feld, das noch nicht im Formular steht, ist nie „beantwortet“', () => {
+    const f = fo();
+    const neu = bausteinFeld('text', 'f9');
+    expect(
+      darf({ formular: f, beantwortet: new Set(['f9']) }, neu, { bereich: 'person', vorId: null }),
+    ).toBeNull();
+  });
+
+  it('der Kasten (A2-4): nur bei der Anmeldung, an oder vor dem Preis', () => {
+    const f = fo();
+    expect(darf({ formular: f }, 'kasten', { bereich: 'person', vorId: null })).toMatch(
+      /gehört zu den Fragen der Anmeldung/,
+    );
+    expect(darf({ formular: f }, 'kasten', { bereich: 'anmeldung', vorId: 'name' })).toBeNull();
+    expect(darf({ formular: f }, 'kasten', { bereich: 'anmeldung', vorId: 'price' })).toBeNull();
+    expect(darf({ formular: f }, 'kasten', { bereich: 'anmeldung', vorId: 'priv' })).toMatch(
+      /Der Preis rechnet aus den Personen/,
+    );
+    expect(darf({ formular: f }, 'kasten', { bereich: 'anmeldung', vorId: null })).toMatch(
+      /Der Preis rechnet/,
+    );
+  });
+
+  it('nur die ABSCHLIESSENDE Gruppe aus Preis und Datenschutz zählt – steht in einem älteren Formular etwas dahinter, ist es frei', () => {
+    const f = standardFormular();
+    f.anmeldung.push(bausteinFeld('text', 'spaeter'), bausteinFeld('text', 'ganzUnten'));
+    const was = bausteinFeld('text', 'f5');
+    expect(darf({ formular: f }, was, { bereich: 'anmeldung', vorId: 'ganzUnten' })).toBeNull();
+    expect(darf({ formular: f }, was, { bereich: 'anmeldung', vorId: null })).toBeNull();
+    expect(einordnen(f, 'f5', 'anmeldung', 'ganzUnten', was)).not.toBe(f);
+  });
+
+  it('kastenSperre: nur mit Anmeldungen gesperrt', () => {
+    expect(kastenSperre(false)).toBeNull();
+    expect(kastenSperre(true)).toMatch(/Es gibt schon Anmeldungen/);
+  });
+});
+
+describe('A2-2: hakenSperre – „auch für weitere Personen“', () => {
+  /** Zwei Personenfragen, die zweite hängt von der ersten ab (Bedingung „ist ausgefüllt“). */
+  const mitBedingung = () => {
+    const f = neueEinstellungen('einfach').formular;
+    const quelle = { ...bausteinFeld('text', 'q1'), frage: 'Quelle' };
+    const abhaengig: Feld = {
+      ...bausteinFeld('text', 'q2'),
+      frage: 'Abhängig',
+      bed: { modus: 'alle', regeln: [{ feld: 'q1', op: 'ausgefuellt' }] },
+    };
+    return { ...f, person: [...f.person, quelle, abhaengig] };
+  };
+  const feld = (f: Formular, id: string) => f.person.find((x) => x.id === id)!;
+
+  it('frei: eine Frage ohne Bedingungen und ohne Antworten', () => {
+    const f = neueEinstellungen('einfach').formular;
+    for (const x of f.person) expect(hakenSperre({ formular: f }, x)).toBeNull();
+  });
+
+  it('gesperrt mit Antworten – in beide Richtungen', () => {
+    const f = neueEinstellungen('einfach').formular;
+    const beantwortet = new Set(['allergy']);
+    const allergy = feld(f, 'allergy');
+    expect(hakenSperre({ formular: f, beantwortet }, allergy)).toMatch(/hat schon Antworten/);
+    expect(hakenSperre({ formular: f, beantwortet }, { ...allergy, nurErste: true })).toMatch(
+      /hat schon Antworten/,
+    );
+  });
+
+  it('die Quelle einer angehakten Frage kann nicht auf „nur erste Person“ gestellt werden', () => {
+    const f = mitBedingung();
+    expect(hakenSperre({ formular: f }, feld(f, 'q1'))).toBe(
+      '„Abhängig“ hängt von „Quelle“ ab – beide müssen für weitere Personen gefragt werden oder beide nur bei der ersten Person.',
+    );
+    // Die abhängige Frage selbst auf „nur erste“ zu stellen ist in Ordnung (die Quelle bleibt angehakt).
+    expect(hakenSperre({ formular: f }, feld(f, 'q2'))).toBeNull();
+  });
+
+  it('die abhängige Frage kann nicht angehakt werden, solange ihre Quelle nur für die erste gilt', () => {
+    const f = mitBedingung();
+    const nurQuelle: Formular = {
+      ...f,
+      person: f.person.map((x) =>
+        x.id === 'q1' || x.id === 'q2' ? { ...x, nurErste: true as const } : x,
+      ),
+    };
+    // q2 ist „nur erste“, q1 auch: q2 anhaken wäre kaputt.
+    expect(hakenSperre({ formular: nurQuelle }, feld(nurQuelle, 'q2'))).toMatch(/hängt von/);
+    // Erst die Quelle anhaken geht.
+    expect(hakenSperre({ formular: nurQuelle }, feld(nurQuelle, 'q1'))).toBeNull();
+  });
+
+  it('gesperrt wird nur, was NEU kaputt macht – eine schon vorhandene Lage sperrt nicht jeden Haken', () => {
+    const f = mitBedingung();
+    const kaputt: Formular = {
+      ...f,
+      person: f.person.map((x) => (x.id === 'q1' ? { ...x, nurErste: true as const } : x)),
+    };
+    // q1 ist „nur erste“, q2 (angehakt) hängt davon ab: schon kaputt. Ein fremder Haken bleibt frei …
+    expect(hakenSperre({ formular: kaputt }, feld(kaputt, 'allergy'))).toBeNull();
+    // … und q2 auf „nur erste“ zu stellen behebt es.
+    expect(hakenSperre({ formular: kaputt }, feld(kaputt, 'q2'))).toBeNull();
+  });
+});
+
+describe('A2-2: beantworteteIds', () => {
+  it('Felder mit Antworten, auch über eine weitere Spalte (Unterschrift, Adresse)', () => {
+    const f = neueEinstellungen('kinder').formular;
+    const sign = f.anmeldung.find((x) => x.id === 'sign')!;
+    expect(sign).toBeDefined();
+    const ctFelder = { allergy: 10, tel: 11, 'sign.daten': 12 };
+    const zaehler: Record<number, number> = { 10: 2, 11: 0, 12: 5 };
+    const da = beantworteteIds(f, ctFelder, (c) => zaehler[c] ?? 0);
+    expect([...da].sort()).toEqual(['allergy', 'sign']);
   });
 });

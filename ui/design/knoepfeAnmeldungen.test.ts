@@ -24,6 +24,7 @@ const ERLAUBT: Record<string, string> = {
   'n.antragSchalter': 'Zeile mit Schalter (an/aus): „Mit Antrag“ bei den Nachweisen (N1c)',
   'd.schalterZeile': 'Zeile mit Schalter (an/aus): „Unten zählen“ in der Druckliste (Paket D)',
   'k.farbe': 'Farbfeld im Design',
+  'k.rolle': 'Rolle im Design („Was einfärben?“) – wählt aus, wie ein Farbfeld mit Wort',
   'k.schrift': 'Schrift im Design',
   'k.logoKachel': 'Logo zum Auswählen',
   'k.pflicht': 'Pflicht/freiwillig umschalten',

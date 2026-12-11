@@ -161,6 +161,16 @@ export const NEUTRALFARBEN: [string, string][] = [
 /** Wie viele eigene Farben der Designer in „Deine Farben“ zeigt (nur diese Sitzung, nichts wird gespeichert). */
 export const MAX_EIGENE_FARBEN = 16;
 
+/** „Abschnitte bunt“ (B4d): die Farben, wenn nichts eingestellt ist – die EINE Stelle (das Formular hat sie nicht mehr fest). */
+export const STANDARD_ABSCHNITT_FARBEN: readonly string[] = ['#ffcf3f', '#58c4a4', '#8fc4ff'];
+/** Wie viele Farben die Reihe höchstens hat. */
+export const MAX_ABSCHNITT_FARBEN = 6;
+
+/** Die Reihe, die gilt: die eingestellte oder die Standardreihe. */
+export function abschnittFarbenVon(g: Pick<Gestaltung, 'abschnittFarben'>): string[] {
+  return g.abschnittFarben?.length ? g.abschnittFarben : [...STANDARD_ABSCHNITT_FARBEN];
+}
+
 export function vorlageVon(id: VorlageId): VorlageGestaltung {
   return VORLAGEN_GESTALTUNG.find((v) => v.id === id) ?? VORLAGEN_GESTALTUNG[0];
 }

@@ -15,6 +15,7 @@ export function TextKnopf({
   titel,
   ariaLabel,
   ariaExpanded,
+  ariaPressed,
   kompakt = false,
 }: {
   onClick: () => void;
@@ -27,6 +28,8 @@ export function TextKnopf({
   ariaLabel?: string;
   /** Der Knopf klappt etwas auf und zu („3 Gruppen als gewollt markiert“): ob es gerade offen ist. */
   ariaExpanded?: boolean;
+  /** Der Knopf schaltet etwas ein und aus („Farbe merken“): ob es gerade an ist. Der Name bleibt dabei gleich. */
+  ariaPressed?: boolean;
   /**
    * Ohne Mindesthöhe und Rand – für ein Wort mitten in einem Kopf, der nicht wachsen darf (Predigtserie im Spaltenkopf der
    * Matrix, nur am Rechner/iPad). Am Handy bleibt die 40-px-Fläche die Regel.
@@ -43,6 +46,7 @@ export function TextKnopf({
       title={titel}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
+      aria-pressed={ariaPressed}
     >
       {children}
     </button>

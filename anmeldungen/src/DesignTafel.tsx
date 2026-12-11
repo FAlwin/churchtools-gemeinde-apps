@@ -7,9 +7,12 @@ import { SCHRIFT } from '@ui/anmeldeformular/daten';
 import type { Gestaltung, GestaltungWerte, Schrift } from '@shared/anmeldung/formular';
 import {
   FARBEN,
+  MAX_ABSCHNITT_FARBEN,
   MAX_EIGENE_FARBEN,
   NEUTRALFARBEN,
+  STANDARD_ABSCHNITT_FARBEN,
   VORLAGEN_GESTALTUNG,
+  abschnittFarbenVon,
   geaendertSeitVorlage,
   kontrastVerhaeltnis,
   titelbildGross,
@@ -194,12 +197,40 @@ export function DesignTafel({
   // des Teams (B3) kommen von außen und stehen in „Deine Farben“ vorn.
   const [merkenLaeuft, setMerkenLaeuft] = useState(false);
   const [merkenHinweis, setMerkenHinweis] = useState<string | null>(null);
-  const [rolle, setRolle] = useState<FarbRolle>('farbe');
+  const [rolle, setRolle] = useState<string>('farbe');
   const [eigene, setEigene] = useState<string[]>([]);
   const zuletzt = useRef<string | null>(null);
-  const rollen = ROLLEN.filter(([id]) => id !== 'musterfarbe' || g.hintergrund === 'muster');
+  // „Abschnitte bunt“ (B4d): hinter den festen Rollen je Farbe der Reihe eine Rolle „Abschnitt n“.
+  const abschnitte = g.bunt ? abschnittFarbenVon(g) : [];
+  const rollen: [string, string][] = [
+    ...ROLLEN.filter(([id]) => id !== 'musterfarbe' || g.hintergrund === 'muster'),
+    ...abschnitte.map((_, i): [string, string] => [`abschnitt-${i}`, `Abschnitt ${i + 1}`]),
+  ];
   const aktRolle = rollen.some(([id]) => id === rolle) ? rolle : 'farbe';
-  const aktFarbe = g[aktRolle];
+  const aktAbschnitt = aktRolle.startsWith('abschnitt-') ? Number(aktRolle.slice(10)) : -1;
+  const farbeVon = (id: string) =>
+    id.startsWith('abschnitt-') ? abschnitte[Number(id.slice(10))] : g[id as FarbRolle];
+  const aktFarbe = farbeVon(aktRolle);
+  /** Die gewählte Rolle einfärben; bei einem Abschnitt wird die ganze Reihe geschrieben (erste Änderung = Standardreihe + Änderung). */
+  const faerbe = (hex: string) =>
+    aktAbschnitt >= 0
+      ? onGestaltung({
+          ...g,
+          abschnittFarben: abschnitte.map((x, i) => (i === aktAbschnitt ? hex : x)),
+        })
+      : setze(aktRolle as FarbRolle, hex);
+  const farbePlus = () =>
+    onGestaltung({
+      ...g,
+      abschnittFarben: [
+        ...abschnitte,
+        STANDARD_ABSCHNITT_FARBEN[abschnitte.length % STANDARD_ABSCHNITT_FARBEN.length],
+      ],
+    });
+  const farbeMinus = () => {
+    if (aktAbschnitt === abschnitte.length - 1) setRolle('farbe');
+    onGestaltung({ ...g, abschnittFarben: abschnitte.slice(0, -1) });
+  };
   const lieblinge = favoriten.art === 'bereit' ? favoriten.farben : [];
   const sitzungsFarben = eigene.filter((h) => !lieblinge.includes(h));
   const aktSauber = farbeSauber(aktFarbe);
@@ -220,7 +251,7 @@ export function DesignTafel({
       .finally(() => setMerkenLaeuft(false));
   };
   const eigeneWaehlen = (hex: string) => {
-    setze(aktRolle, hex);
+    faerbe(hex);
     const h = hex.toLowerCase();
     if ([...FARBEN, ...NEUTRALFARBEN].some(([x]) => x === h)) return;
     // Zieht man im Wähler, kommt jede Zwischenfarbe an – die ersetzt die vorige, statt die Liste zu füllen.
@@ -259,7 +290,7 @@ export function DesignTafel({
     </button>
   );
   const punkt = (hex: string, name: string) =>
-    farbKnopf(hex, hex, aktFarbe.toLowerCase() === hex, () => setze(aktRolle, hex), name);
+    farbKnopf(hex, hex, aktFarbe.toLowerCase() === hex, () => faerbe(hex), name);
 
   const schriftSchwer = kontrastVerhaeltnis(g.schriftfarbe, g.kartenfarbe) < MIN_KONTRAST_SCHRIFT;
 
@@ -445,7 +476,21 @@ export function DesignTafel({
           <Gruppe titel="Was einfärben?">
             <div className={k.rollen} role="group" aria-label="Was einfärben?">
               {rollen.map(([id, name]) =>
-                farbKnopf(id, g[id], aktRolle === id, () => setRolle(id), name, name),
+                farbKnopf(id, farbeVon(id), aktRolle === id, () => setRolle(id), name, name),
+              )}
+              {g.bunt && (
+                <>
+                  <TextKnopf
+                    kompakt
+                    disabled={abschnitte.length >= MAX_ABSCHNITT_FARBEN}
+                    onClick={farbePlus}
+                  >
+                    + Farbe
+                  </TextKnopf>
+                  <TextKnopf kompakt disabled={abschnitte.length <= 1} onClick={farbeMinus}>
+                    – Farbe
+                  </TextKnopf>
+                </>
               )}
             </div>
           </Gruppe>
@@ -465,7 +510,7 @@ export function DesignTafel({
                   hex,
                   hex,
                   aktFarbe.toLowerCase() === hex,
-                  () => setze(aktRolle, hex),
+                  () => faerbe(hex),
                   `Lieblingsfarbe ${hex}`,
                   undefined,
                   true,
@@ -489,6 +534,8 @@ export function DesignTafel({
                 kompakt
                 disabled={!merkenMoeglich}
                 titel="Die Farbe der gewählten Rolle fürs ganze Team merken"
+                ariaLabel="Farbe der gewählten Rolle fürs ganze Team merken"
+                ariaPressed={gemerkt}
                 onClick={merkenUmschalten}
               >
                 {gemerkt ? '★ gemerkt' : '☆ merken'}

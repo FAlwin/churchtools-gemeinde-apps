@@ -10,7 +10,7 @@ import { alterAm, type OeffentlicheEinstellungen } from '@shared/anmeldung/formu
 import { AnmeldeFormular } from './AnmeldeFormular';
 import { FeldEingabe } from './FeldEingabe';
 import { SCHRIFT, musterAntworten, textAufFarbe } from './daten';
-import { titelbildGross } from '@shared/anmeldung/gestaltung';
+import { STANDARD_ABSCHNITT_FARBEN, titelbildGross } from '@shared/anmeldung/gestaltung';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { datumText } from '@shared/ct/datum';
 import type { Abgeschickt } from '@shared/anmeldung/senden';
@@ -320,6 +320,37 @@ describe('Anmeldeformular (A5)', () => {
     ])
       expect(k).toMatch(new RegExp(klasse));
     expect(k).not.toMatch(/bt-voll|t-bunt/);
+  });
+
+  describe('Abschnitte bunt: Farbreihe (B4d)', () => {
+    const wurzel = (aenderung: Partial<OeffentlicheEinstellungen['gestaltung']>) => {
+      const e = freizeit();
+      e.gestaltung = { ...e.gestaltung, ...aenderung };
+      return zeigen(e).container.firstElementChild as HTMLElement;
+    };
+
+    it('bei „bunt“ mit vier Farben trägt die Wurzel vier Variablen und die Klasse bunt-4', () => {
+      const reihe = ['#111111', '#222222', '#333333', '#444444'];
+      const w = wurzel({ bunt: true, abschnittFarben: reihe });
+      expect(w.className).toMatch(/bunt-4/);
+      expect(w.className).not.toMatch(/undefined/);
+      reihe.forEach((hex, i) => expect(w.style.getPropertyValue(`--p-bunt-${i + 1}`)).toBe(hex));
+      expect(w.style.getPropertyValue('--p-bunt-5')).toBe('');
+    });
+
+    it('ohne Angabe gilt die Standardreihe', () => {
+      const w = wurzel({ bunt: true, abschnittFarben: undefined });
+      expect(w.className).toMatch(/bunt-3/);
+      STANDARD_ABSCHNITT_FARBEN.forEach((hex, i) =>
+        expect(w.style.getPropertyValue(`--p-bunt-${i + 1}`)).toBe(hex),
+      );
+    });
+
+    it('ohne „bunt“ weder Variablen noch Klasse', () => {
+      const w = wurzel({ bunt: false, abschnittFarben: ['#111111'] });
+      expect(w.className).not.toMatch(/bunt|undefined/);
+      expect(w.style.getPropertyValue('--p-bunt-1')).toBe('');
+    });
   });
 
   it('Muster nur bei „Muster“; Titelbild als Seite nur bei „Titelbild“ oder „Bild über alles“', () => {

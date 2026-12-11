@@ -24,7 +24,7 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import type { PreisRegeln } from './preis';
 import type { NachweisLage } from './nachweisAmpel';
 import { STANDARD_BEZAHLUNG, ZWECK_MAX, type Bezahlung } from './bezahlung';
-import { mitVorgaben, vorlageVon } from './gestaltung';
+import { MAX_ABSCHNITT_FARBEN, mitVorgaben, vorlageVon } from './gestaltung';
 import {
   ANTWORT_MAX,
   KURZ_MAX,
@@ -688,6 +688,11 @@ export interface Gestaltung {
   rahmen: boolean;
   /** Jeder Abschnitt in einer eigenen hellen Farbe (wie die alte Vorlage „Bunt“). */
   bunt: boolean;
+  /**
+   * Die Farben von „Abschnitte bunt“ (B4d, E92 c), der Reihe nach, 1 bis 6; die Reihe wiederholt sich. Fehlt die
+   * Angabe, gilt `STANDARD_ABSCHNITT_FARBEN` (`gestaltung.ts`). Keine Vorlage setzt sie – deshalb nicht in `GestaltungWerte`.
+   */
+  abschnittFarben?: string[];
   feldstil: 'kasten' | 'linie' | 'gefuellt';
   knoepfe: 'eckig' | 'leicht' | 'rund';
   knopfVoll: boolean;
@@ -699,7 +704,7 @@ export interface Gestaltung {
 /** Alles, was eine Vorlage als Startwert setzt (nicht: Logo, Begrüßung, Breite – die bleiben beim Wechsel). */
 export type GestaltungWerte = Omit<
   Gestaltung,
-  'vorlage' | 'logo' | 'logoUrl' | 'logoOrt' | 'text' | 'breite'
+  'vorlage' | 'logo' | 'logoUrl' | 'logoOrt' | 'text' | 'breite' | 'abschnittFarben'
 >;
 
 /**
@@ -1067,6 +1072,8 @@ const einstellungenSchema = z.object({
       schatten: z.boolean().optional(),
       rahmen: z.boolean().optional(),
       bunt: z.boolean().optional(),
+      // Eine kaputte Reihe (7 Farben, kein Hex) fällt weg, statt die ganzen Einstellungen zu kippen – es ist nur Zierde.
+      abschnittFarben: z.array(hex).min(1).max(MAX_ABSCHNITT_FARBEN).optional().catch(undefined),
       knopfVoll: z.boolean().optional(),
       breite: z.enum(['schmal', 'normal', 'breit']).optional(),
     })

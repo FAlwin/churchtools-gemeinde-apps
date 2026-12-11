@@ -730,14 +730,14 @@
 .rahmen .sec {
   border-color: var(--p-line);
 }
-.bunt .sec:nth-child(3n + 1) {
-  background: color-mix(in srgb, #ffcf3f 30%, var(--p-card));
-}
-.bunt .sec:nth-child(3n + 2) {
-  background: color-mix(in srgb, #58c4a4 24%, var(--p-card));
-}
-.bunt .sec:nth-child(3n) {
-  background: color-mix(in srgb, #8fc4ff 26%, var(--p-card));
+// „Abschnitte bunt“ (B4d): `FormularRahmen` setzt `--p-bunt-1 … --p-bunt-n` und die Klasse `bunt-n`; die Reihe wiederholt sich.
+// Die Farben selbst stehen nur in `gestaltung.ts` (Standardreihe) bzw. in der Gestaltung der Veranstaltung.
+@for $n from 1 through 6 {
+  @for $i from 1 through $n {
+    .bunt-#{$n} .sec:nth-child(#{$n}n + #{$i}) {
+      background: color-mix(in srgb, var(--p-bunt-#{$i}) 28%, var(--p-card));
+    }
+  }
 }
 .gross {
   --p-fs: 19px;

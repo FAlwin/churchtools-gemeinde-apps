@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deflateSync, strToU8 } from 'fflate';
+import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
+import { z } from 'zod';
 import {
   BESCHREIBUNG_MAX,
   EINSTELLUNGEN_KENNUNG,
@@ -7,6 +8,7 @@ import {
   SICHERUNG_MAX,
   VERWEIS,
   einstellungenPacken,
+  einstellungenEntpacken,
   istAltesFormat,
   platzBelegt,
   sicherungLesen,
@@ -32,7 +34,8 @@ import {
 } from './formular';
 import { STANDARD_BEZAHLUNG } from './bezahlung';
 import { GRUPPENFELD_MAX } from './feldwert';
-import { mitVorgaben } from './gestaltung';
+import { STANDARD_ABSCHNITT_FARBEN, abschnittFarbenVon, mitVorgaben } from './gestaltung';
+import { ausBase64url, base64url } from '../ct/packen';
 import { neueEinstellungen } from './vorlagen';
 import { kurzname, moeglicheQuellen } from './bedingungen';
 
@@ -666,5 +669,103 @@ describe('Liste mit Zeilen (F6a)', () => {
     expect(feldFehler({ ...f, frei: { name: 'Sonstiges', textfeld: 'auf' } })).toMatch(
       /nur bei Auswahlfragen/,
     );
+  });
+});
+
+// ── B4d: Farbreihe für „Abschnitte bunt“ (E92 c) ──
+describe('Gestaltung: abschnittFarben (B4d)', () => {
+  const mitReihe = (reihe: unknown) => {
+    const e = neueEinstellungen('freizeit');
+    return { ...e, gestaltung: { ...e.gestaltung, bunt: true, abschnittFarben: reihe } };
+  };
+  /** Den gepackten Code als JSON öffnen, ändern und wieder packen – so entsteht, was ein anderes Paket schreiben könnte. */
+  const umschreiben = (code: string, aendere: (g: Record<string, unknown>) => void) => {
+    const roh = JSON.parse(strFromU8(inflateSync(ausBase64url(code)))) as {
+      gestaltung: Record<string, unknown>;
+    };
+    aendere(roh.gestaltung);
+    return base64url(deflateSync(strToU8(JSON.stringify(roh)), { level: 9 }));
+  };
+
+  it('ohne Angabe gilt die Standardreihe, und nichts wird gespeichert', () => {
+    const e = neueEinstellungen('freizeit');
+    const code = einstellungenPacken(e);
+    const roh = JSON.parse(strFromU8(inflateSync(ausBase64url(code))));
+    expect('abschnittFarben' in roh.gestaltung).toBe(false);
+    const zurueck = einstellungenEntpacken(code)!;
+    expect(zurueck.gestaltung.abschnittFarben).toBeUndefined();
+    expect(abschnittFarbenVon(zurueck.gestaltung)).toEqual([...STANDARD_ABSCHNITT_FARBEN]);
+  });
+
+  it('alte gepackte Einstellungen ohne die Angabe lesen sich gleich', () => {
+    const e = neueEinstellungen('freizeit');
+    const alt = umschreiben(einstellungenPacken(e), (g) => delete g.abschnittFarben);
+    expect(einstellungenEntpacken(alt)).toEqual(einstellungenEntpacken(einstellungenPacken(e)));
+  });
+
+  it('eine gesetzte Reihe wird gespeichert und gelesen', () => {
+    const e = mitReihe(['#112233', '#445566', '#778899', '#aabbcc']);
+    const zurueck = einstellungenEntpacken(einstellungenPacken(e as OeffentlicheEinstellungen))!;
+    expect(zurueck.gestaltung.abschnittFarben).toEqual([
+      '#112233',
+      '#445566',
+      '#778899',
+      '#aabbcc',
+    ]);
+  });
+
+  it('Platz: sechs Farben kosten gepackt höchstens 80 Zeichen mehr (gemessen: +71 bei sechs verschiedenen, +47 bei der wiederholten Standardreihe)', () => {
+    const packen = (reihe: unknown) =>
+      einstellungenPacken(mitReihe(reihe) as OeffentlicheEinstellungen).length;
+    const ohne = packen(undefined);
+    const sechs = packen(['#112233', '#445566', '#778899', '#aabbcc', '#ddeeff', '#ff0000']);
+    expect(sechs - ohne).toBeLessThanOrEqual(80);
+  });
+
+  it('beim Speichern fällt eine ungültige Reihe weg (kein Wurf, kein Verlust der übrigen Angaben)', () => {
+    const roh = (reihe: unknown) =>
+      einstellungenEntpacken(einstellungenPacken(mitReihe(reihe) as OeffentlicheEinstellungen))!;
+    for (const reihe of [Array(7).fill('#112233'), ['rot'], []])
+      expect(roh(reihe).gestaltung.abschnittFarben).toBeUndefined();
+  });
+
+  it.each([
+    ['sieben Farben', Array(7).fill('#112233')],
+    ['kein Hex', ['rot', '#112233']],
+    ['leer', []],
+    ['kein Feld', 'blau'],
+  ])('kaputte Reihe (%s) fällt beim Lesen weg – die Einstellungen bleiben', (_n, reihe) => {
+    const e = neueEinstellungen('freizeit');
+    const code = umschreiben(einstellungenPacken(e), (g) => (g.abschnittFarben = reihe));
+    const zurueck = einstellungenEntpacken(code);
+    expect(zurueck).not.toBeNull();
+    expect(zurueck!.gestaltung.abschnittFarben).toBeUndefined();
+    expect(zurueck!.gestaltung.farbe).toBe(e.gestaltung.farbe);
+  });
+
+  it('ein älteres Paket kennt die Angabe nicht: zod lässt sie weg, es gilt die Standardreihe', () => {
+    // Nachgestellt: dasselbe Schema wie vor B4d (ohne das Feld) – zod entfernt unbekannte Angaben (Zeile „Unbekannte
+    // Angaben … lässt zod weg“ in `formular.ts`).
+    const altesSchema = z
+      .object({
+        vorlage: z.literal('klassisch'),
+        farbe: z.string(),
+        feldstil: z.string(),
+        knoepfe: z.string(),
+        text: z.string(),
+      })
+      .transform((g) => mitVorgaben(g as never));
+    const neu = {
+      vorlage: 'klassisch',
+      farbe: '#00616e',
+      feldstil: 'kasten',
+      knoepfe: 'leicht',
+      text: '',
+      bunt: true,
+      abschnittFarben: ['#112233'],
+    };
+    const gelesen = altesSchema.parse(neu);
+    expect(gelesen.abschnittFarben).toBeUndefined();
+    expect(abschnittFarbenVon(gelesen)).toEqual([...STANDARD_ABSCHNITT_FARBEN]);
   });
 });

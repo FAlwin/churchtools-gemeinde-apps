@@ -7,7 +7,7 @@ import { pruefeRechte } from './rechte';
 /**
  * **Prüfung beim Start – nur für Admins, die Rechte setzen dürfen** (Bauplan Website W3b-1, Muster der Protokolle): Haben die
  * Rollen der Gruppe nicht die Rechte, die ihre Stufe verspricht (oder gar keine), oder gibt es eine Untergruppe, die noch nicht
- * eingerichtet ist bzw. deren Rechte abweichen (W3b-4a), erscheint ein ruhiger Hinweis mit dem Weg zu „Wer darf was“. Ist alles in Ordnung, oder lässt sich das nicht lesen, erscheint nichts (ein Hinweis soll nie wegen eines
+ * eingerichtet ist bzw. deren Rechte abweichen (W3b-4a) oder fehlt die Bildablage (W4-1), erscheint ein ruhiger Hinweis mit dem Weg zu „Wer darf was“. Ist alles in Ordnung, oder lässt sich das nicht lesen, erscheint nichts (ein Hinweis soll nie wegen eines
  * Aussetzers kommen). Wird das Fenster „Einstellungen“ geschlossen, setzt die App den `key` neu – dann wird frisch gelesen.
  */
 export function RechteHinweis({
@@ -43,7 +43,13 @@ export function RechteHinweis({
           ChurchTools nicht mit der Stufe überein: {hinweis.rollen.join(', ')}.
         </p>
       )}
-      {(hinweis.untergruppen ?? []).map((u) => (
+      {(hinweis.art === 'bildablage' || ('bildablage' in hinweis && hinweis.bildablage)) && (
+        <p>
+          Die Bildablage ist noch nicht eingerichtet – „Rechte setzen“ unter „Wer darf was“ legt sie
+          an.
+        </p>
+      )}
+      {('untergruppen' in hinweis ? (hinweis.untergruppen ?? []) : []).map((u) => (
         <p key={u.name}>
           {u.art === 'nicht-eingerichtet' ? (
             <>Die Untergruppe „{u.name}“ ist noch nicht eingerichtet.</>

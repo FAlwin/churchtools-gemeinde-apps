@@ -343,6 +343,21 @@ describe('Rollen in der Oberfläche (W3b-1, E-W22, E-W12)', () => {
     expect(screen.getByText('EINSTELLUNGEN-FENSTER')).toBeTruthy();
   });
 
+  it('Start-Prüfung (W4-1): fehlt nur die Bildablage, steht ein ruhiger Hinweis – allein oder neben „Rechte weichen ab“', async () => {
+    ladeStart.mockResolvedValue(
+      start({ zugang: WEBSITE_LEITUNG, admin: true, darfRechteSetzen: true }),
+    );
+    pruefung.mockResolvedValue({ art: 'bildablage' });
+    const { unmount } = render(<App />);
+    expect(await screen.findByText(/Die Bildablage ist noch nicht eingerichtet/)).toBeTruthy();
+    expect(screen.queryByText(/stimmen die Rechte in ChurchTools nicht/)).toBeNull();
+    unmount();
+    pruefung.mockResolvedValue({ art: 'abweicht', rollen: ['Mitarbeiter'], bildablage: true });
+    render(<App />);
+    expect(await screen.findByText(/Die Bildablage ist noch nicht eingerichtet/)).toBeTruthy();
+    expect(screen.getByText(/stimmen die Rechte in ChurchTools nicht/)).toBeTruthy();
+  });
+
   it('nach dem Schließen des Fensters „Einstellungen“ wird die Prüfung neu gelesen (Rechte können gesetzt sein)', async () => {
     ladeStart.mockResolvedValue(
       start({ zugang: WEBSITE_LEITUNG, admin: true, darfRechteSetzen: true }),

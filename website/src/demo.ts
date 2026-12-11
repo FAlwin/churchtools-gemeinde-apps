@@ -75,8 +75,9 @@ import {
 } from '@shared/website/speicher';
 import { neueStartseite, vorlaeufigeEinstellungen } from '@shared/website/seitenListe';
 import { findeVorlage, neuerBaustein } from '@shared/website/vorlagen';
-import { sollRechte as sollRechteWebsite } from '@shared/website/rechte';
-import { rechteAus, type DatenRechteNummern, type Recht } from '@shared/ct/rollenRechte';
+import { sollRechte as sollRechteWebsite, type WebsiteNummern } from '@shared/website/rechte';
+import { BILDER_ART } from '@shared/website/mailWerte';
+import { rechteAus, type Recht } from '@shared/ct/rollenRechte';
 import type { WebsiteSperre } from '@shared/website/sperre';
 import type { WebsiteStatus } from '@shared/website/status';
 
@@ -89,6 +90,9 @@ const JUGEND = 21;
 const TECHNIK = 22;
 const BAND = 23;
 const VEROEFFENTLICHT_JUGEND = 203;
+/** Die Bildablage (W4-1): eine Wiki-Kategorie mit einer Seite – in allen eingerichteten Fällen da. */
+const BILDER_WIKI = 951;
+const BILDER_SEITE = 'demo-seite-bilder';
 
 export function demoStarten(fall: string): void {
   // ChurchTools gibt der Erweiterung einen Behälter mit fester Höhe (gemessen 07.10.2026); auf der nackten
@@ -142,6 +146,22 @@ export function demoStarten(fall: string): void {
     [VEROEFFENTLICHT_JUGEND, []],
   ]);
   let naechsteId = 1000;
+  const wikiKategorien: { id: number; name: string }[] = [];
+  const wikiSeiten = new Map<number, { identifier: string; title: string }[]>();
+  if (eingerichtet) {
+    wikiKategorien.push({ id: BILDER_WIKI, name: 'Website: Bilder · Website' });
+    wikiSeiten.set(BILDER_WIKI, [{ identifier: BILDER_SEITE, title: 'Bilder' }]);
+    werte.get(ENTWUERFE)!.push({
+      id: naechsteId++,
+      dataCategoryId: ENTWUERFE,
+      value: JSON.stringify({
+        art: BILDER_ART,
+        fassung: 1,
+        kategorie: BILDER_WIKI,
+        seite: BILDER_SEITE,
+      }),
+    });
+  }
   /** Eine Einheit so ablegen, wie `einheitSpeichern` es tut: Teile und Kopf. */
   const lege = (einheit: Einheit, id: string, text: string, kategorie = ENTWUERFE) => {
     const { stand, werte: teile } = teileBauen(
@@ -455,7 +475,10 @@ export function demoStarten(fall: string): void {
   // ── Rechte an den Rollen der Gruppe (W3b-1): so, wie `GET /permissions/definitions` und `/permissions/group_role/{rolle}` sie
   // liefern. Nummern wie auf der Test-Instanz (Messung W3b-0). Die Anfangsrechte kommen aus der Regel (`sollRechte`), nicht
   // aus abgeschriebenen Zahlen.
-  const NUMMERN: DatenRechteNummern = {
+  const NUMMERN: WebsiteNummern = {
+    // Wiki-Rechte „Einzelne Wiki-Kategorien sehen / bearbeiten“ (Messung W4: 502/503).
+    wikiSehen: 502,
+    wikiBearbeiten: 503,
     modulSehen: 2080,
     kategorieSehen: 2081,
     datenSehen: 2085,
@@ -475,6 +498,14 @@ export function demoStarten(fall: string): void {
           { authId: NUMMERN.datenAnlegen, key: 'create custom data' },
           { authId: NUMMERN.datenAendern, key: 'edit custom data' },
           { authId: NUMMERN.datenLoeschen, key: 'delete custom data' },
+        ],
+      },
+      {
+        key: 'churchwiki',
+        permissions: [
+          { authId: 501, key: 'view' },
+          { authId: NUMMERN.wikiSehen, key: 'view category' },
+          { authId: NUMMERN.wikiBearbeiten, key: 'edit category' },
         ],
       },
     ],
@@ -511,6 +542,7 @@ export function demoStarten(fall: string): void {
     entwuerfe: ENTWUERFE,
     veroeffentlicht: VEROEFFENTLICHT,
     untergruppen: [{ gruppe: JUGEND, kategorie: VEROEFFENTLICHT_JUGEND }],
+    bilder: BILDER_WIKI,
   };
   const rollenRechte: Recht[] =
     fall === 'rechte-leer' || !eingerichtet
@@ -664,6 +696,30 @@ export function demoStarten(fall: string): void {
         { id: TECHNIK, name: 'Website – Technik' },
       ]);
     if (pfad === '/custommodules') return antwort([{ id: MODUL, shorty: 'website' }]);
+    // Die Bildablage (W4-1): Wiki-Kategorien und ihre Seiten – anlegen und nachlesen wie in ChurchTools.
+    if (pfad === '/wiki/categories') {
+      if (method === 'POST') {
+        const id = BILDER_WIKI + 1 + wikiKategorien.length;
+        wikiKategorien.push({
+          id,
+          name: (JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as { name: string })
+            .name,
+        });
+        return antwort({ id }, 201);
+      }
+      return antwort(wikiKategorien);
+    }
+    const wikiSeitenPfad = /^\/wiki\/categories\/(\d+)\/pages$/.exec(pfad);
+    if (wikiSeitenPfad) {
+      const k = Number(wikiSeitenPfad[1]);
+      const liste = wikiSeiten.get(k) ?? [];
+      if (method === 'POST') {
+        const identifier = `demo-seite-${k}-${liste.length}`;
+        wikiSeiten.set(k, [...liste, { identifier, title: 'Bilder' }]);
+        return antwort({ identifier }, 201);
+      }
+      return antwort(liste);
+    }
     if (pfad === '/calendars')
       return antwort([
         { id: 1, name: 'Gemeindeveranstaltungen' },

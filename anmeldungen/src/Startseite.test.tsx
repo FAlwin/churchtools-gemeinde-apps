@@ -632,8 +632,8 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
   it('wer darf (Probelauf): „Endgültig löschen“ mit Namen eintippen, danach gemeldet – ohne Rückgängig', async () => {
     ei.loeschenEndgueltig.mockResolvedValue();
     const geaendert = mitSommerfest(9, [55]);
-    // Die Art als Überschrift, die Zeile darunter trägt das Etikett.
-    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(2);
+    // Nur die Art als Überschrift – die Zeile darunter wiederholt es nicht als Etikett.
+    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(1);
     expect(
       bereich().getByText(/Seit dem Di, 01\.09\.2026 – die Antworten stehen aber noch im Verlauf/),
     ).toBeTruthy();
@@ -675,7 +675,7 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
 
   it('D6: Mitglied ohne Leitung sieht den Hinweis, aber weder Löschen noch Archiv', () => {
     mitSommerfest(7, []);
-    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(2);
+    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(1);
     expect(bereich().queryByRole('button', { name: 'Ins Archiv' })).toBeNull();
     expect(bereich().queryByRole('button', { name: /^Sommerfest/ })).toBeNull();
     // Er führt nur nach ChurchTools.

@@ -241,10 +241,12 @@ function HinweisZeile({
         <Kachel tag={v.tag} grau />
         <div className={styles.mitte}>
           <b>{v.name}</b>
-          <span className={styles.chips}>
-            <Etikett ton="rot">Anmeldungen gelöscht</Etikett>
-            {!h.darf && !archiv && <NachCt />}
-          </span>
+          {/* Kein Etikett „Anmeldungen gelöscht“: das sagt schon die Überschrift der Art (A3c). */}
+          {!h.darf && !archiv && (
+            <span className={styles.chips}>
+              <NachCt />
+            </span>
+          )}
           <small>
             Seit dem {datumText(h.seit)} – die Antworten stehen aber noch im Verlauf der Gruppe.{' '}
             {h.darf ? 'Jetzt endgültig löschen?' : 'Endgültig löschen kann ein Admin – im Archiv.'}

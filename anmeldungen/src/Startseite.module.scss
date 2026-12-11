@@ -285,3 +285,22 @@
     margin-top: 6px;
   }
 }
+
+// A3b: aufgeklappte Einträge einer Art – eingerückt, leicht abgesetzt.
+.unter {
+  background: var(--surface3);
+}
+
+// Gekürzte Namen unter einer Art – eine Zeile, der Rest wird abgeschnitten.
+.namen {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// „Mails und Löschen einrichten“ über der Liste: leiser als eine Karte (A3b).
+.dezent {
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--hair);
+}

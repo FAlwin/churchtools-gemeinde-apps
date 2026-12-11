@@ -16,13 +16,16 @@ const WEGE: Record<
 > = {
   anmeldungen: {
     start: 'Neue Veranstaltung',
-    // Seit B7 ist jede Veranstaltung eine ganze Zeile als Knopf; die Zeile oben unter „Braucht deine Aufmerksamkeit“
-    // ist ein Link nach ChurchTools (Nachrücken) – deshalb der Knopf, nicht der erste Text.
-    gehe: (p) =>
-      p
+    // Seit A3b bündelt Start „Braucht deine Aufmerksamkeit“ nach Art – die zugeklappte Zeile nennt die Namen
+    // ebenfalls (Knopf zum Aufklappen). Die Liste steht im Reiter „Veranstaltungen“; dort ist jede Veranstaltung
+    // eine ganze Zeile als Knopf (B7).
+    gehe: async (p) => {
+      await p.getByRole('button', { name: 'Veranstaltungen', exact: true }).click();
+      await p
         .getByRole('button', { name: /Lobpreisabend/ })
         .first()
-        .click(),
+        .click();
+    },
     ziel: /#\/v\/40$/,
     da: 'Anmeldeschluss',
   },

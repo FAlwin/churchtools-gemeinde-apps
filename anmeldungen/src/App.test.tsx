@@ -190,6 +190,25 @@ describe('App der Anmeldungen (#474, #480)', () => {
     expect(screen.queryByRole('button', { name: /Führungszeugnis/ })).toBeNull();
   });
 
+  it('Nachweise (A3b): der Reiter trägt die Zahl der Themen, die auf dich warten – ohne Themen keine Zahl', async () => {
+    laden.mockResolvedValue({ vorname: 'Alwin', gemeinde: null, gruppen: [] });
+    nachweisEinstiegMock.mockResolvedValue({ darfEinrichten: false, arten: [] });
+    ladenUebersicht.mockResolvedValue({
+      ...LEER,
+      hinweise: [{ art: 'nachweise', v: { id: 5, name: 'Camp' } as never, n: 2 }],
+    });
+    const mit = render(<App />);
+    const nav = () => screen.getByRole('navigation', { name: 'Bereiche' });
+    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
+    expect(within(nav()).getByRole('button', { name: 'Nachweise, 1 brauchen dich' })).toBeTruthy();
+    mit.unmount();
+
+    ladenUebersicht.mockResolvedValue(LEER);
+    render(<App />);
+    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
+    expect(within(nav()).getByRole('button', { name: 'Nachweise' })).toBeTruthy();
+  });
+
   it('keine Gruppen → erklärt, warum', async () => {
     laden.mockResolvedValue({ vorname: 'Alwin', gemeinde: null, gruppen: [] });
     ladenUebersicht.mockResolvedValue(LEER);

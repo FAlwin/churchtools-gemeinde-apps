@@ -16,8 +16,13 @@ const ALLE_REITER: Reiter<ReiterId>[] = [
   { id: 'nachweise', label: 'Nachweise', icon: 'kreis-haken' },
 ];
 
-export function sichtbareReiter(mitNachweisen: boolean): Reiter<ReiterId>[] {
-  return ALLE_REITER.filter((r) => r.id !== 'nachweise' || mitNachweisen);
+/** `nachweiseZahl`: Wie viele Nachweis-Themen auf dich warten (Paket A3b) – als kleine Zahl am Reiter „Nachweise“. */
+export function sichtbareReiter(mitNachweisen: boolean, nachweiseZahl = 0): Reiter<ReiterId>[] {
+  return ALLE_REITER.filter((r) => r.id !== 'nachweise' || mitNachweisen).map((r) =>
+    r.id === 'nachweise' && nachweiseZahl > 0
+      ? { ...r, zaehler: nachweiseZahl, zaehlerName: `Nachweise, ${nachweiseZahl} brauchen dich` }
+      : r,
+  );
 }
 
 /** Der Reiter aus der Adresse (`#/veranstaltungen`) – Regel in `@ui/bedienung/reiterAdresse`. Unbekannt → Start. */

@@ -40,7 +40,7 @@ export function ppDemo(art: string | null): {
     kennung: '7c0de000-a17a-4000-8000-0000000000a1',
     name: 'Mac-mini-von-ECG',
     zeit: art === 'weg' ? jetzt - 12 * 60_000 : jetzt,
-    version: { bruecke: '0.1.0', pp: '22' },
+    version: { bruecke: '0.1.0', pp: 'ProPresenter 22' },
     termin: {
       id: art === 'fremd' ? TERMIN + 1 : TERMIN,
       playlist: playlistName(

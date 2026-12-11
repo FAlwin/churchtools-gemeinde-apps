@@ -42,9 +42,12 @@ export function abschnittEtikett(zustaende: readonly RechnerZustand[]): {
   return { ton: 'gruen', text: 'Verbunden' };
 }
 
-/** „Mac-mini-von-ECG · ProPresenter 22“ */
+/**
+ * „Mac-mini-von-ECG · ProPresenter 22“ – `version.pp` ist der ganze Text aus ProPresenter (`host_description` von `/version`,
+ * gemessen „ProPresenter 22“), also nichts davorsetzen (in der Test-Instanz stand am 11.12.2026 „ProPresenter ProPresenter 22“).
+ */
 export const rechnerTitel = (r: Rechner): string =>
-  r.version.pp ? `${r.name} · ProPresenter ${r.version.pp}` : r.name;
+  r.version.pp ? `${r.name} · ${r.version.pp}` : r.name;
 
 /** Die Zeile darunter: wann die Brücke sich zuletzt gemeldet hat und ihre Version. */
 export function rechnerUnterzeile(

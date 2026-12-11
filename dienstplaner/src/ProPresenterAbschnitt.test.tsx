@@ -18,7 +18,7 @@ const rechner = (teil: Partial<Rechner> = {}): Wert => ({
     kennung: `3f2a9c1e-7b4d-4e2a-9f10-0a1b2c3d4e5${id}`,
     name: 'Mac-mini-von-ECG',
     zeit: JETZT - 20_000,
-    version: { bruecke: '0.1.0', pp: '22' },
+    version: { bruecke: '0.1.0', pp: 'ProPresenter 22' },
     termin: { id: 397, playlist: '13.12.2026' },
     abgleich: { zeit: Date.parse('2026-12-13T08:12:00Z'), ok: true },
     pause: [],

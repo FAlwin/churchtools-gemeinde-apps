@@ -36,7 +36,7 @@ const eineBruecke: PpAblage = {
         kennung: '3f2a9c1e-7b4d-4e2a-9f10-0a1b2c3d4e51',
         name: 'Mac-mini-von-ECG',
         zeit: JETZT - 20_000,
-        version: { bruecke: '0.1.0', pp: '22' },
+        version: { bruecke: '0.1.0', pp: 'ProPresenter 22' },
         termin: null,
         abgleich: null,
         pause: [],

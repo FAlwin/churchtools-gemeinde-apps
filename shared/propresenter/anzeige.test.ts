@@ -24,7 +24,7 @@ const rechner = (teil: Partial<Rechner> = {}): Wert =>
       kennung: K1,
       name: 'Mac-mini-von-ECG',
       zeit: JETZT - 20_000,
-      version: { bruecke: '0.1.0', pp: '22' },
+      version: { bruecke: '0.1.0', pp: 'ProPresenter 22' },
       termin: { id: T, playlist: '13.12.2026' },
       abgleich: { zeit: JETZT - 60_000, ok: true },
       pause: [],

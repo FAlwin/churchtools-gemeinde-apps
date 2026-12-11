@@ -151,6 +151,16 @@ export const FARBEN: [string, string][] = [
   ['#374151', 'Anthrazit'],
 ];
 
+/** Neutrale Farben neben den Grundfarben (Designer, Reiter „Farben“): Weiß, Hellgrau, Dunkel – für Seite, Formular, Schrift. */
+export const NEUTRALFARBEN: [string, string][] = [
+  ['#ffffff', 'Weiß'],
+  ['#f3f6f6', 'Hellgrau'],
+  ['#17242a', 'Dunkel'],
+];
+
+/** Wie viele eigene Farben der Designer in „Deine Farben“ zeigt (nur diese Sitzung, nichts wird gespeichert). */
+export const MAX_EIGENE_FARBEN = 16;
+
 export function vorlageVon(id: VorlageId): VorlageGestaltung {
   return VORLAGEN_GESTALTUNG.find((v) => v.id === id) ?? VORLAGEN_GESTALTUNG[0];
 }

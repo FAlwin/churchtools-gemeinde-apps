@@ -41,6 +41,20 @@
   gap: 6px;
 }
 
+// Zwischenüberschrift und Satz in der Liste „Womit beginnen?“ (A5, Entwurf v4 ④): „Eure Vorlagen“, „Vorschläge zum Start“, „Oder“.
+.gruppenTitel {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.gruppenSatz {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text2);
+}
+
 // **Aktionen** (Alwin, 16.10.2026: „die Einstellungsbuttons sehen ausgegraut und nicht klickbar aus“) – anders als
 // `.option` (eine Wahl, grau = nicht gewählt) führt eine Aktion etwas aus: weiße Zeile, dunkle Schrift, Pfeil rechts.
 .aktion {
@@ -86,6 +100,26 @@
   > .option {
     width: 100%;
   }
+}
+
+// Eine eigene Vorlage mit ⋯ rechts (A5b): Das ⋯ liegt ÜBER dem rechten Rand des Knopfs (nicht darin – kein Knopf im
+// Knopf), damit alle Vorlagen gleich breit bleiben, ob mit ⋯ oder ohne.
+.optionZeile {
+  position: relative;
+
+  > .option {
+    width: 100%;
+    padding-right: 44px;
+  }
+}
+
+.optionMehr {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
 }
 
 .option {

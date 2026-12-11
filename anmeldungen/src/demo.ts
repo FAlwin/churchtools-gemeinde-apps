@@ -3,12 +3,14 @@
  * nach – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
  * zu sehen und zu bedienen ist. Seit A3 merkt sich die Demo auch, was geschrieben wird (Anlegen,
  * Einrichten, Termine), bis die Seite neu geladen wird. `?demo=leer` zeigt „keine Gruppen",
- * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Wird nie mitgebaut (siehe `main.tsx`).
+ * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vorlagen` eine Gemeinde mit drei gespeicherten Vorlagen für „Neue Veranstaltung“ (zwei von der Demo-Person – „Entfernen“ im ⋯ daneben, eine von jemand anderem ohne ⋯; ohne den Zusatz stehen dort die „Vorschläge zum Start“; „Als Vorlage speichern“ im ⋯-Menü einer Veranstaltung legt eine an, bis zum Neuladen; nur mit „Berechtigungen verwalten“, wie in ChurchTools; mit `?demo=vorlagen` ist im Design, Reiter „Farben“, auch schon eine Lieblingsfarbe des Teams gemerkt (B3, #e4003a) – der Stern merkt und entmerkt bis zum Neuladen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Wird nie mitgebaut (siehe `main.tsx`).
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
 import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { VORLAGEN_KATEGORIE, vorlageWert } from '@shared/anmeldung/vorlagenAblage';
+import { farbenWert } from '@shared/anmeldung/farbFavoriten';
 import {
   NACHWEIS_ABLAUF_NAME,
   NACHWEIS_STAND_KATEGORIE,
@@ -756,6 +758,30 @@ export function demoStarten(fall: string): void {
   // Entwicklerseite übernimmt das `body`, sonst hätte die App die Höhe 0.
   document.body.style.cssText = 'margin: 0; height: 100vh;';
   if (fall === 'einrichten') DATEN.werte = [];
+  // A5: `?demo=vorlagen` – das Team hat schon drei Vorlagen gespeichert („Eure Vorlagen“). Ohne den Zusatz gibt es keine
+  // („Vorschläge zum Start“); „Als Vorlage speichern“ (⋯ an einer Veranstaltung) legt eine an, bis zum Neuladen.
+  if (fall === 'vorlagen') {
+    DATEN.kategorien.push({ id: 54, shorty: VORLAGEN_KATEGORIE.kuerzel });
+    const heute = tag(0).slice(0, 10);
+    // A5b: Die Demo-Person (`/whoami`: Nummer 1) hat die ersten beiden gespeichert und darf sie entfernen (⋯ „Entfernen“);
+    // die dritte stammt von Person 2 – ohne „Daten löschen“ (die Demo gibt es nicht) hat sie kein ⋯.
+    for (const [name, gruppe, art, von] of [
+      ['Lobpreisfreizeit', 'Lobpreisteam', 'freizeit', 1],
+      ['Gemeindeessen', 'Technikteam', 'einfach', 1],
+      ['Kinderfest', 'Kinderteam', 'einfach', 2],
+    ] as const)
+      DATEN.werte.push({
+        id: 300 + DATEN.werte.length,
+        dataCategoryId: 54,
+        value: vorlageWert({ name, gruppe, heute, einstellungen: neueEinstellungen(art), von }),
+      });
+    // B3: Lieblingsfarben des Teams – derselbe Speicher wie die Vorlagen (ein Wert mit anderer `art`).
+    DATEN.werte.push({
+      id: 300 + DATEN.werte.length,
+      dataCategoryId: 54,
+      value: farbenWert(['#e4003a']),
+    });
+  }
   const gruppen = demoGruppen();
   gruppen.get(46)!.felder = DEMO_FELDER.map((f) => ({ ...f }));
   const antwort = (daten: unknown, status = 200) =>

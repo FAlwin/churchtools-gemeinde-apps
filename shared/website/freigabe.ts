@@ -51,7 +51,9 @@ import {
   menueAusText,
   seiteAlsText,
   seiteAusText,
+  type Link,
   type Menue,
+  type MenueEintrag,
   type Seite,
 } from './modell';
 import {
@@ -264,6 +266,13 @@ export const MENUE_TITEL = 'Menü';
 export const EINSTELLUNGEN_TITEL = 'Einstellungen und Aussehen';
 
 /**
+ * **Zeigt dieser Menü-Link auf eine Seite, die nicht online ist?** Nur Seiten-Links können ins Leere zeigen (Anker, Adressen
+ * nicht). Die EINE Bedingung für den Hinweis der Freigabe (`menueOhneOnlineSeiten`) und den Menü-Filter des Baus (`bauStand`).
+ */
+export const zeigtAufSeiteOffline = (ziel: Link, imNetz: ReadonlySet<string>): boolean =>
+  ziel.art === 'seite' && !imNetz.has(ziel.seiteId);
+
+/**
  * **Das Menü verweist auf Seiten, die noch nicht online sind** – ihre Titel. Wer das Menü veröffentlicht, ohne dass die Seite
  * online ist, zeigt Besuchern einen Menüpunkt ins Leere. Kein Hindernis (die Leitung entscheidet), aber ein Hinweis.
  */
@@ -274,11 +283,16 @@ export function menueOhneOnlineSeiten(
 ): string[] {
   if (!menue) return [];
   const imNetz = new Set(online.filter((o) => o.einheit === 'seite').map((o) => o.id));
-  return menue.eintraege.flatMap((e) =>
-    e.ziel.art === 'seite' && !imNetz.has(e.ziel.seiteId)
+  // Hauptpunkte UND Unterpunkte – der Bau (`bauStand`) lässt beide weg, die Warnung muss beide nennen (W5-2).
+  const titel = (e: MenueEintrag): string[] =>
+    zeigtAufSeiteOffline(e.ziel, imNetz)
       ? [seiten.find((s) => s.id === (e.ziel as { seiteId: string }).seiteId)?.titel ?? e.titel]
-      : [],
-  );
+      : [];
+  // Zeigt der Hauptpunkt ins Leere, fällt er samt Unterpunkten weg (wie im Bau) – dann nur er; sonst die Unterpunkte einzeln.
+  return menue.eintraege.flatMap((e) => {
+    const selbst = titel(e);
+    return selbst.length ? selbst : (e.unter ?? []).flatMap(titel);
+  });
 }
 
 function artDerSeite(status: SeitenStatus | null, lage: OnlineLage): EintragArt | null {

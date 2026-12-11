@@ -13,6 +13,7 @@ const UMGESTELLT = [
   'ui',
   'organigramm/src',
   'gebetsabend/src',
+  'anmelden/src',
   'website/src',
   'protokolle/src',
   'anmeldungen/src',

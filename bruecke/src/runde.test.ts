@@ -17,7 +17,7 @@ import { ARRANGEMENTS, BIBLIOTHEKEN, lied, punkt } from '@shared/propresenter/te
 import type { PpEintrag } from '@shared/propresenter/typen';
 import { describe, expect, it, vi } from 'vitest';
 import { ablageZugang } from './ablage';
-import { CtFehler } from './ct';
+import { CtFehler } from '@shared/ct/ctVerbindung';
 import { PpFehler, type PpVerbindung } from './pp';
 import {
   bruecke,
@@ -242,7 +242,7 @@ const ABLAUF = (): CtAgendaItem[] => [
   punkt({ id: 4, title: 'Predigt', duration: 1800 }),
 ];
 
-function aufbau() {
+function aufbau(o: { name?: string } = {}) {
   const ct = new Ct();
   const speicher = new Speicher();
   const pp = new Pp();
@@ -255,7 +255,8 @@ function aufbau() {
       ablage: ablageZugang(speicher.port, 'Der Dienstplaner'),
       pp: pp.anfrage,
       kennung: KENNUNG,
-      name: 'aus der Datei',
+      name: o.name ?? null,
+      rechner: 'Rechner',
       version: '0.1.0',
       zeitzone: () => ZONE,
       log: (t) => log.push(t),
@@ -303,6 +304,15 @@ describe('erste Runde', () => {
       offen: [],
       quittung: null,
     });
+  });
+
+  it('Rechnername: ohne Eintrag in der Datei der aus ProPresenter – ein Eintrag in der Datei hat Vorrang (Alwin 11.12.2026)', async () => {
+    const ohne = aufbau();
+    await ohne.b.runde();
+    expect(ohne.speicher.rechner()[0]?.name).toBe('Mac-mini');
+    const mit = aufbau({ name: 'Bühne links' });
+    await mit.b.runde();
+    expect(mit.speicher.rechner()[0]?.name).toBe('Bühne links');
   });
 
   it('schreibt das Lebenszeichen in der Uhr von ChurchTools', async () => {

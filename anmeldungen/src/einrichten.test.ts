@@ -66,6 +66,8 @@ import { terminAusCt } from '@shared/anmeldung/termin';
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
 import { reihe } from '@shared/anmeldung/teilnehmende';
 import { LOGO_KENNUNG } from '@shared/anmeldung/uebersicht';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { alsVorlage } from '@shared/anmeldung/vorlagenAblage';
 
 /**
  * Anlegen und Einrichten (A3, #486) gegen eine nachgestellte ChurchTools-Instanz, die sich merkt, was
@@ -508,6 +510,50 @@ describe('legeVeranstaltungAn', () => {
     await expect(
       legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' }),
     ).rejects.toBeInstanceOf(NichtUebernommen);
+  });
+
+  it('„Leer beginnen“ (A5): eine Person, nur das Nötigste – die Spalten dazu legt das Fenster danach nicht an', async () => {
+    const id = await legeVeranstaltungAn({ name: 'Leer', teamId: 7, artId: 5, vorlage: 'leer' });
+    const e = einstellungenLesen(gruppen.get(id)!.note)!;
+    expect(e.wer).toBe('einzeln');
+    await felderAnlegen(id);
+    // Nur Systemfelder: Telefon, Bemerkungen, Allergien sind „aus“ und bekommen keine Spalte.
+    const namen = gruppen.get(id)!.felder.map((f) => f.name);
+    expect(namen).not.toContain('Telefon');
+    expect(namen).not.toContain('Bemerkungen');
+    // Gegenprobe: Die Vorlage „Einfaches Event“ bekommt sie.
+    const einfach = await legeVeranstaltungAn({
+      name: 'E',
+      teamId: 7,
+      artId: 5,
+      vorlage: 'einfach',
+    });
+    await felderAnlegen(einfach);
+    expect(gruppen.get(einfach)!.felder.map((f) => f.name)).toContain('Telefon');
+  });
+
+  it('aus einer eigenen Vorlage (A5): ihre Startwerte, aber die Feldnummern der neuen Veranstaltung – nie die alten', async () => {
+    const vorlage = alsVorlage({
+      ...neueEinstellungen('freizeit'),
+      ctFelder: { tel: 603, note: 606, kontakt: 580 },
+      kontakt: 'jemand@example.org',
+      loeschfristMonate: 9,
+    });
+    const id = await legeVeranstaltungAn({
+      name: 'Sommerfreizeit',
+      teamId: 7,
+      artId: 5,
+      vorlage,
+    });
+    const e = einstellungenLesen(gruppen.get(id)!.note)!;
+    expect(e.loeschfristMonate).toBe(9);
+    expect(e.kontakt).toBe('');
+    expect(Object.keys(e.ctFelder).sort()).toEqual(SYSTEMFELDER.map((f) => f.id).sort());
+    // Keine der alten Nummern (603, 606, 580) steht in der neuen Veranstaltung.
+    const alt = new Set([603, 606, 580]);
+    expect(Object.values(e.ctFelder).filter((n) => alt.has(n))).toEqual([]);
+    // Der Verwendungszweck trägt den neuen Namen.
+    expect(e.bezahlung.zweck).toContain('Sommerfreizeit');
   });
 });
 

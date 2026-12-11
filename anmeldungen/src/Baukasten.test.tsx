@@ -48,6 +48,18 @@ vi.mock('./einrichten', async (original) => ({
   logoEntfernen: vi.fn(),
   istGruppenAdmin: vi.fn(),
 }));
+// B3: Lieblingsfarben des Teams – hier nur durchgereicht (Ablage und Tafel haben eigene Tests).
+const FAVORITEN = vi.hoisted(() => ({
+  favoriten: { art: 'bereit', farben: ['#e4003a'] } satisfies import('./farbFavoriten').Favoriten,
+  merken: vi.fn(),
+  aktiv: [] as boolean[],
+}));
+vi.mock('./farbFavoriten', () => ({
+  useFarbFavoriten: (aktiv: boolean) => {
+    FAVORITEN.aktiv.push(aktiv);
+    return { favoriten: FAVORITEN.favoriten, merken: FAVORITEN.merken };
+  },
+}));
 const ff = vi.mocked(FF);
 const ei = vi.mocked(EI);
 
@@ -674,6 +686,7 @@ describe('Baukasten (A5): direkt im Feld bearbeiten', () => {
     // Das Design speichern fasst das Feld nicht an – der Hinweis gilt weiter dem gewählten Feld.
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Farben' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beere' }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(PAUSE_DESIGN_MS);
@@ -704,6 +717,7 @@ describe('Baukasten (A5): direkt im Feld bearbeiten', () => {
     expect(screen.getByText(text)).toBeTruthy();
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Farben' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beere' }));
     expect(ei.aendereEinstellungen).not.toHaveBeenCalled();
     await act(async () => {
@@ -1134,6 +1148,7 @@ describe('Baukasten (A5): Design', () => {
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
     fireEvent.click(screen.getByRole('button', { name: /^Klassisch.*Kopfband/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Farben' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beere' }));
     await act(async () => {
       vi.advanceTimersByTime(PAUSE_DESIGN_MS - 1);
@@ -1168,6 +1183,7 @@ describe('Baukasten (A5): Design', () => {
     const { unmount } = zeigen();
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Farben' }));
     fireEvent.click(screen.getByRole('button', { name: 'Beere' }));
     expect(ei.aendereEinstellungen).not.toHaveBeenCalled();
     unmount();
@@ -1542,13 +1558,17 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
     // Kinder-Event startet bei „Bunt“ mit Konfetti – umstellbar auf Sterne (Alwin: „andere Hintergründe“).
+    fireEvent.click(screen.getByRole('button', { name: 'Farben' }));
     fireEvent.click(screen.getByRole('button', { name: /^Sterne/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopf' }));
     fireEvent.click(screen.getByRole('button', { name: 'Links neben dem Titel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schrift' }));
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Schrift: Text' })).getByRole('button', {
         name: 'Lesbar',
       }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByText(/seitdem geändert: Muster, Text/)).toBeTruthy();
     await act(async () => {
       vi.advanceTimersByTime(PAUSE_DESIGN_MS);
@@ -1580,6 +1600,7 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     zeigen();
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopf' }));
     fireEvent.click(screen.getByRole('button', { name: /Eigenes/ }));
     // Nur „Eigenes“ ist markiert, solange man eins aussucht – nicht zusätzlich das Gemeindelogo.
     expect(screen.getByRole('button', { name: /Gemeindelogo/ }).getAttribute('aria-pressed')).toBe(
@@ -1618,6 +1639,7 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     zeigen(e);
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopf' }));
     fireEvent.change(await screen.findByLabelText('Logo entfernen'), { target: { value: '300' } });
     expect(ei.logoEntfernen).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(/hat danach keins mehr/);
@@ -1631,11 +1653,23 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     expect(g).toMatchObject({ logo: 'keins', logoUrl: null });
   });
 
+  it('Lieblingsfarben (B3): geladen wird erst mit dem Design; der Reiter „Farben“ zeigt sie vorn', () => {
+    FAVORITEN.aktiv.length = 0;
+    zeigen();
+    expect(FAVORITEN.aktiv.at(-1)).toBe(false);
+    const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
+    fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    expect(FAVORITEN.aktiv.at(-1)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Farben' }));
+    expect(screen.getByRole('button', { name: 'Lieblingsfarbe #e4003a' })).toBeTruthy();
+  });
+
   it('Gemeindelogo lässt sich nicht holen: wie „keins hinterlegt“ – nicht wählbar statt ewig „lädt“', async () => {
     ei.gemeindeLogo.mockRejectedValue(new TypeError('Failed to fetch'));
     zeigen();
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopf' }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Gemeindelogo/ })).toHaveProperty('disabled', true),
     );
@@ -1646,6 +1680,7 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     zeigen();
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopf' }));
     fireEvent.click(screen.getByRole('button', { name: /Eigenes/ }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/antwortet gerade nicht/);
     expect(screen.queryByText('Logos werden geladen …')).toBeNull();
@@ -1663,6 +1698,7 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
     zeigen(e);
     const leiste = screen.getByRole('complementary', { name: 'Bausteine und Design' });
     fireEvent.click(within(leiste).getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopf' }));
     fireEvent.change(await screen.findByLabelText('Logo entfernen'), { target: { value: '300' } });
     fireEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(ei.logoEntfernen).toHaveBeenCalledWith(300));

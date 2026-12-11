@@ -14,6 +14,7 @@ import * as MG from './mitglieder';
 import * as ZA from './zahlung';
 import * as AB from './ablaeufe';
 import * as NA from './nachweisArten';
+import * as VA from './vorlagenAblage';
 import { OHNE_EIGENEN_TEXT } from '@shared/anmeldung/ablaeufe';
 import * as TP from '@ui/teilen/sharePdf';
 import * as TF from '@ui/teilen/shareFile';
@@ -24,6 +25,8 @@ import {
   stand as standListe,
 } from '@shared/anmeldung/liste.testdaten';
 import { VeranstaltungSeite, type Reiter } from './VeranstaltungSeite';
+import type { Aenderung } from './Rueckgaengig';
+import { VORLAGEN_NICHT_EINGERICHTET } from '@shared/anmeldung/vorlagenAblage';
 import { NeueVeranstaltung } from './NeueVeranstaltung';
 import { fensterKnoepfe, knopfFolge } from '@ui/fenster/fenster.testutil';
 
@@ -77,6 +80,15 @@ vi.mock('./nachweisArten', async (original) => ({
   nachweisArtenKurz: vi.fn(),
 }));
 const na = vi.mocked(NA);
+// A5: eigene Vorlagen (Fenster „Neue Veranstaltung“) und „Als Vorlage speichern“ (⋯-Menü) – die Ablage selbst: `vorlagenAblage.test.ts`.
+vi.mock('./vorlagenAblage', () => ({
+  eigeneVorlagen: vi.fn().mockResolvedValue([]),
+  entfernenRechte: vi.fn().mockResolvedValue({ ich: null, admin: false }),
+  entferneVorlage: vi.fn(),
+  vorlagenEinrichtenWennAdmin: vi.fn().mockResolvedValue(undefined),
+  alsVorlageSpeichern: vi.fn(),
+}));
+const va = vi.mocked(VA);
 const gm = vi.mocked(G);
 // „Neue Veranstaltung“ legt danach die Spalten an (A5) – hier nicht Gegenstand.
 // Freigeben zieht ältere Veranstaltungen nach (#597).
@@ -173,6 +185,7 @@ function zeigen(
   formularAdresse: string | null = 'https://anmeldung.beispiel.de/',
   reiter: Reiter | undefined = 'vorbereiten',
   onReiter: (r: Reiter) => void = () => {},
+  onGeaendert?: (a: Aenderung, zurUebersicht: boolean) => void,
 ) {
   render(
     <VeranstaltungSeite
@@ -181,6 +194,7 @@ function zeigen(
       onReiter={onReiter}
       zeitzone={ZONE}
       formularAdresse={formularAdresse}
+      onGeaendert={onGeaendert}
       onZurueck={() => {}}
     />,
   );
@@ -1221,7 +1235,8 @@ describe('Neue Veranstaltung (A3, #486)', () => {
     const fertig = vi.fn();
     render(<NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Kindertag ' } });
-    fireEvent.click(screen.getByRole('button', { name: /Kinder-Event/ }));
+    // Ohne eigene Vorlagen stehen die Vorschläge da – nach dem Laden.
+    fireEvent.click(await screen.findByRole('button', { name: /Kinder-Event/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
     await waitFor(() => expect(fertig).toHaveBeenCalledWith(91));
     expect(m.legeVeranstaltungAn).toHaveBeenCalledWith({
@@ -2191,7 +2206,11 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
           name: blau,
         }),
       ).toBeTruthy();
-      expect(menue()).toEqual(freigebenImMenue ? ['Freigeben', 'Verwalten'] : ['Verwalten']);
+      expect(menue()).toEqual(
+        freigebenImMenue
+          ? ['Freigeben', 'Als Vorlage speichern', 'Verwalten']
+          : ['Als Vorlage speichern', 'Verwalten'],
+      );
     });
 
   it('unter „Vorbereiten“ gibt es kein Band: „Freigeben“ im Schritt 5 ist der eine blaue Knopf, das Menü hat es auch', async () => {
@@ -2199,11 +2218,11 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
     expect(screen.queryByRole('region', { name: 'Nächster Schritt' })).toBeNull();
     // Alles erledigt → die Seite beginnt beim letzten Schritt.
     expect(blaue()).toEqual(['Freigeben']);
-    expect(menue()).toEqual(['Freigeben', 'Verwalten']);
+    expect(menue()).toEqual(['Freigeben', 'Als Vorlage speichern', 'Verwalten']);
     cleanup();
     await oeffne(true, 2, {}, null, 'vorbereiten');
     expect(blaue()).toEqual([]);
-    expect(menue()).toEqual(['Freigeben', 'Verwalten']);
+    expect(menue()).toEqual(['Freigeben', 'Als Vorlage speichern', 'Verwalten']);
   });
 
   it('der blaue Knopf wandert: nach „Termin wählen“ ist der Anmeldebeginn dran', async () => {
@@ -2239,7 +2258,7 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
     await oeffne(true, 1, { termin: TERMIN }, AB);
     expect(blaue()).toEqual([]);
     expect(screen.queryByRole('region', { name: 'Nächster Schritt' })).toBeNull();
-    expect(menue()).toEqual(['Verwalten']);
+    expect(menue()).toEqual(['Als Vorlage speichern', 'Verwalten']);
   });
 
   it('ohne Recht: kein blauer Knopf, kein Menü; „In ChurchTools“ bleibt, still', async () => {
@@ -2266,5 +2285,71 @@ describe('Wandernder blauer Knopf (E24, B7)', () => {
     expect(bearbeiten.length).toBeGreaterThan(3);
     for (const b of bearbeiten) expect(b.className).toMatch(/knopf/);
     for (const b of bearbeiten) expect(b.className).not.toMatch(/zweit|haupt/);
+  });
+});
+
+describe('„Als Vorlage speichern“ im ⋯-Menü (A5)', () => {
+  const speichern = async (onGeaendert = vi.fn<(a: Aenderung, weg: boolean) => void>()) => {
+    stelle(true, 2);
+    zeigen(undefined, 'vorbereiten', () => {}, onGeaendert);
+    await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Als Vorlage speichern' }));
+    return onGeaendert;
+  };
+
+  it('speichert sofort unter dem Namen der Veranstaltung (mit Gruppe und Einstellungen) und meldet den Erfolg', async () => {
+    va.alsVorlageSpeichern.mockResolvedValue('neu');
+    const geaendert = await speichern();
+    await waitFor(() => expect(geaendert).toHaveBeenCalled());
+    expect(va.alsVorlageSpeichern).toHaveBeenCalledWith({
+      name: 'Gemeindeessen',
+      gruppe: 'Lobpreisteam',
+      einstellungen: neueEinstellungen('einfach'),
+    });
+    expect(geaendert).toHaveBeenCalledWith(
+      {
+        text: 'Gespeichert – die Vorlage steht jetzt unter „Eure Vorlagen“.',
+        rueckgaengig: null,
+      },
+      false,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Kein eigenes Fenster.
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('gleicher Name: die Meldung sagt, dass die Vorlage ersetzt wurde', async () => {
+    va.alsVorlageSpeichern.mockResolvedValue('ersetzt');
+    const geaendert = await speichern();
+    await waitFor(() => expect(geaendert).toHaveBeenCalled());
+    const text = geaendert.mock.calls[0][0].text;
+    expect(text).toMatch(/ersetzt/);
+    expect(text).toContain('Gemeindeessen');
+  });
+
+  it('kein Recht / Ablage nicht eingerichtet (403): die klare Meldung steht da, nichts wird als gespeichert gemeldet', async () => {
+    va.alsVorlageSpeichern.mockRejectedValue(new ApiError(403, VORLAGEN_NICHT_EINGERICHTET));
+    const geaendert = await speichern();
+    expect((await screen.findByRole('alert')).textContent).toBe(VORLAGEN_NICHT_EINGERICHTET);
+    expect(geaendert).not.toHaveBeenCalled();
+  });
+
+  it('Netz oder 5xx: „antwortet gerade nicht“ – vorübergehend, kein Erfolg gemeldet', async () => {
+    va.alsVorlageSpeichern.mockRejectedValue(new TypeError('Failed to fetch'));
+    const geaendert = await speichern();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/antwortet gerade nicht/);
+    expect(geaendert).not.toHaveBeenCalled();
+  });
+
+  it('ein neuer Versuch räumt die alte Fehlermeldung weg', async () => {
+    va.alsVorlageSpeichern.mockRejectedValueOnce(new ApiError(403, VORLAGEN_NICHT_EINGERICHTET));
+    va.alsVorlageSpeichern.mockResolvedValueOnce('neu');
+    const geaendert = await speichern();
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Als Vorlage speichern' }));
+    await waitFor(() => expect(geaendert).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

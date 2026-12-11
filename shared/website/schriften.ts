@@ -176,6 +176,14 @@ type SchriftWahlKurz =
   | { art: 'auswahl'; name: string }
   | { art: 'eigene'; name: string; datei: string };
 
+/**
+ * Der Dateiname des Lizenztexts einer Auswahl-Schrift (liegt neben der Schrift in `shared/website/schriften/`):
+ * `caveat-var.woff2` → `caveat.LICENSE.txt`, `caveat-brush.woff2` → `caveat-brush.LICENSE.txt`. Die Lizenz muss mit der
+ * Schrift weitergegeben werden – der Bau (`bau/websiteBauen.ts`) und der Wächter `schriftdateien.test.ts` nutzen diese eine Regel.
+ */
+export const lizenzDatei = (datei: string): string =>
+  `${datei.replace(/(-var)?\.woff2$/, '')}.LICENSE.txt`;
+
 /** Die Schrift mit diesem Namen aus der Auswahl – `undefined`, wenn es sie nicht gibt. */
 export function findeSchrift(name: string): Schrift | undefined {
   return SCHRIFTEN.find((s) => s.name === name);

@@ -849,10 +849,80 @@
   border: 2px solid var(--surface2);
   box-shadow: 0 0 0 1px var(--border);
   cursor: pointer;
+  position: relative;
 
   &[aria-pressed='true'] {
     box-shadow: 0 0 0 3px var(--blue);
   }
+}
+// ★ am Farbpunkt: eine Lieblingsfarbe des Teams (B3).
+.stern {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--amber);
+  text-shadow: 0 0 2px var(--surface);
+  pointer-events: none;
+}
+// „+“ in „Deine Farben“: ein Label um den versteckten Farbwähler (tippbar, per Tastatur erreichbar).
+.farbePlus {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface2);
+  color: var(--text2);
+  font-weight: 900;
+  font-size: 16px;
+  line-height: 1;
+  border-style: dashed;
+}
+.farbeWaehler {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.trenn {
+  width: 1px;
+  height: 22px;
+  background: var(--border);
+}
+// Rollen: „Was einfärben?“ – ein Knopf je Farbe der Gestaltung, der gewählte ist blau umrandet.
+.rollen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rolle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--r-ctrl);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text2);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border: 2px solid var(--blue);
+    color: var(--blue);
+    padding: 0 9px 0 5px;
+  }
+}
+.rollenPunkt {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border);
 }
 .reihe {
   display: flex;
@@ -1021,49 +1091,6 @@
     linear-gradient(rgba(245, 158, 11, 0.35) 1px, transparent 1px),
     linear-gradient(90deg, rgba(245, 158, 11, 0.35) 1px, transparent 1px);
   background-size: 10px 10px;
-}
-.farbZeile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--text2);
-
-  input {
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-}
-.farbPaare {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 8px;
-}
-.farbPaar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-tile);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-
-  input {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
 }
 .schriftZeile {
   display: flex;

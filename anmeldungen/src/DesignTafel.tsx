@@ -1,17 +1,24 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Segment } from '@ui/bedienung/Segment';
 import { Schalter } from '@ui/bedienung/Schalter';
+import { ReiterLeiste, type Reiter } from '@ui/bedienung/ReiterLeiste';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { SCHRIFT } from '@ui/anmeldeformular/daten';
 import type { Gestaltung, GestaltungWerte, Schrift } from '@shared/anmeldung/formular';
 import {
   FARBEN,
+  MAX_EIGENE_FARBEN,
+  NEUTRALFARBEN,
   VORLAGEN_GESTALTUNG,
   geaendertSeitVorlage,
+  kontrastVerhaeltnis,
   titelbildGross,
   vorlageVon,
   vorlageWechseln,
 } from '@shared/anmeldung/gestaltung';
+import { farbeSauber } from '@shared/anmeldung/farbFavoriten';
 import { LogoAuswahl } from './LogoAuswahl';
+import type { Favoriten } from './farbFavoriten';
 import k from './Baukasten.module.scss';
 
 /**
@@ -19,6 +26,20 @@ import k from './Baukasten.module.scss';
  * Eine Vorlage ist nur der Startpunkt; darunter ist jede Einstellung einzeln änderbar. Oben steht, was seit
  * dem Startpunkt geändert wurde.
  */
+
+/**
+ * **Sechs Reiter statt elf Gruppen untereinander** (B1, E89/E90, Entwurf „C · Reiter“): Start · Aufbau · Kopf · Farben ·
+ * Schrift · Felder. Der gewählte Reiter lebt nur in der Tafel (kein Speichern); beim Öffnen steht „Start“.
+ */
+type DesignReiter = 'start' | 'aufbau' | 'kopf' | 'farben' | 'schrift' | 'felder';
+const REITER: Reiter<DesignReiter>[] = [
+  { id: 'start', label: 'Start', icon: 'dokument' },
+  { id: 'aufbau', label: 'Aufbau', icon: 'dokument' },
+  { id: 'kopf', label: 'Kopf', icon: 'dokument' },
+  { id: 'farben', label: 'Farben', icon: 'dokument' },
+  { id: 'schrift', label: 'Schrift', icon: 'dokument' },
+  { id: 'felder', label: 'Felder', icon: 'dokument' },
+];
 
 const NAMEN: Record<keyof GestaltungWerte, string> = {
   aufbau: 'Aufbau',
@@ -42,6 +63,18 @@ const NAMEN: Record<keyof GestaltungWerte, string> = {
   knoepfe: 'Knopf',
   knopfVoll: 'Knopfbreite',
 };
+
+/** Was der Reiter „Farben“ einfärbt: erst die Rolle antippen, dann die Farbe (B2, E92). */
+type FarbRolle = 'farbe' | 'seitenfarbe' | 'kartenfarbe' | 'schriftfarbe' | 'musterfarbe';
+const ROLLEN: [FarbRolle, string][] = [
+  ['farbe', 'Haupt'],
+  ['seitenfarbe', 'Seite'],
+  ['kartenfarbe', 'Formular'],
+  ['schriftfarbe', 'Schrift'],
+  ['musterfarbe', 'Muster'],
+];
+/** Schrift auf dem Formular: darunter wird gewarnt (WCAG AA für normalen Text). */
+const MIN_KONTRAST_SCHRIFT = 4.5;
 
 const SCHRIFTEN: [Schrift, string][] = [
   ['standard', 'Standard'],
@@ -138,12 +171,18 @@ export function DesignTafel({
   onGestaltung,
   ctLogo,
   veranstaltungId,
+  favoriten,
+  onMerken,
 }: {
   gestaltung: Gestaltung;
   onGestaltung: (g: Gestaltung) => void;
   veranstaltungId: number;
   /** Das Gemeindelogo aus ChurchTools (`undefined` = wird noch geladen, `null` = keins hinterlegt). */
   ctLogo: string | null | undefined;
+  /** Die Lieblingsfarben des Teams (B3): lädt noch, nicht lesbar (dann ist das Merken aus) oder bereit. */
+  favoriten: Favoriten;
+  /** Eine Farbe fürs Team merken (`true`) oder nicht mehr merken; wirft mit einer Meldung zum Anzeigen. */
+  onMerken: (hex: string, merken: boolean) => Promise<void>;
 }) {
   const setze = <K extends keyof Gestaltung>(feld: K, wert: Gestaltung[K]) =>
     onGestaltung({ ...g, [feld]: wert });
@@ -151,322 +190,459 @@ export function DesignTafel({
   // „Eigenes“ angetippt, aber noch keins gewählt: Auswahl zeigen, das Formular bleibt, wie es ist.
   const [eigenOffen, setEigenOffen] = useState(false);
   const eigenesZeigen = g.logo === 'eigen' || eigenOffen;
-  const farbe = (feld: 'farbe' | 'seitenfarbe' | 'kartenfarbe' | 'schriftfarbe', name: string) => (
-    <label className={k.farbPaar}>
-      <input
-        type="color"
-        value={g[feld]}
-        aria-label={`Farbe: ${name}`}
-        onChange={(e) => setze(feld, e.target.value)}
-      />
-      <span>{name}</span>
-    </label>
+  // Reiter „Farben“: gewählte Rolle, eigene Farben dieser Sitzung, letzte Farbe des offenen Wählers; die Lieblingsfarben
+  // des Teams (B3) kommen von außen und stehen in „Deine Farben“ vorn.
+  const [merkenLaeuft, setMerkenLaeuft] = useState(false);
+  const [merkenHinweis, setMerkenHinweis] = useState<string | null>(null);
+  const [rolle, setRolle] = useState<FarbRolle>('farbe');
+  const [eigene, setEigene] = useState<string[]>([]);
+  const zuletzt = useRef<string | null>(null);
+  const rollen = ROLLEN.filter(([id]) => id !== 'musterfarbe' || g.hintergrund === 'muster');
+  const aktRolle = rollen.some(([id]) => id === rolle) ? rolle : 'farbe';
+  const aktFarbe = g[aktRolle];
+  const lieblinge = favoriten.art === 'bereit' ? favoriten.farben : [];
+  const sitzungsFarben = eigene.filter((h) => !lieblinge.includes(h));
+  const aktSauber = farbeSauber(aktFarbe);
+  const gemerkt = aktSauber !== null && lieblinge.includes(aktSauber);
+  const merkenMoeglich = favoriten.art === 'bereit' && aktSauber !== null && !merkenLaeuft;
+  const merkenUmschalten = () => {
+    if (aktSauber === null) return;
+    setMerkenLaeuft(true);
+    setMerkenHinweis(null);
+    onMerken(aktSauber, !gemerkt)
+      .catch((e: unknown) =>
+        setMerkenHinweis(
+          e instanceof Error && e.message
+            ? e.message
+            : 'Merken hat nicht geklappt – bitte später noch einmal.',
+        ),
+      )
+      .finally(() => setMerkenLaeuft(false));
+  };
+  const eigeneWaehlen = (hex: string) => {
+    setze(aktRolle, hex);
+    const h = hex.toLowerCase();
+    if ([...FARBEN, ...NEUTRALFARBEN].some(([x]) => x === h)) return;
+    // Zieht man im Wähler, kommt jede Zwischenfarbe an – die ersetzt die vorige, statt die Liste zu füllen.
+    const vorige = zuletzt.current; // jetzt lesen: der Updater läuft erst beim nächsten Rendern
+    setEigene((alt) =>
+      [h, ...alt.filter((x) => x !== h && x !== vorige)].slice(0, MAX_EIGENE_FARBEN),
+    );
+    zuletzt.current = h;
+  };
+  // EIN Knopf für beides (Rolle mit Wort, Farbpunkt ohne): gleiche Form, gleicher Pressed-Zustand.
+  const farbKnopf = (
+    id: string,
+    hex: string,
+    pressed: boolean,
+    onKlick: () => void,
+    name: string,
+    wort?: string,
+    stern?: boolean,
+  ) => (
+    <button
+      key={id}
+      type="button"
+      className={wort ? k.rolle : k.farbe}
+      aria-label={wort ? undefined : name}
+      aria-pressed={pressed}
+      style={wort ? undefined : { background: hex }}
+      onClick={onKlick}
+    >
+      {wort && <span className={k.rollenPunkt} style={{ background: hex }} />}
+      {wort}
+      {stern && (
+        <span className={k.stern} aria-hidden="true">
+          ★
+        </span>
+      )}
+    </button>
   );
+  const punkt = (hex: string, name: string) =>
+    farbKnopf(hex, hex, aktFarbe.toLowerCase() === hex, () => setze(aktRolle, hex), name);
+
+  const schriftSchwer = kontrastVerhaeltnis(g.schriftfarbe, g.kartenfarbe) < MIN_KONTRAST_SCHRIFT;
+
+  const [reiter, setReiter] = useState<DesignReiter>('start');
 
   return (
     <div className={k.tafel}>
-      <Gruppe titel="Startpunkt">
-        <div className={k.vorlagen}>
-          {VORLAGEN_GESTALTUNG.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              className={k.vorlage}
-              aria-pressed={x.id === g.vorlage}
-              onClick={() => onGestaltung(vorlageWechseln(g, x.id))}
-            >
-              <Mini w={x.werte} />
-              <b>{x.name}</b>
-              <small>{x.hinweis}</small>
-            </button>
-          ))}
-        </div>
-        <p className={k.startpunkt}>
-          Start: {vorlageVon(g.vorlage).name} · seitdem geändert:{' '}
-          {geaendert.length ? geaendert.map((x) => NAMEN[x]).join(', ') : 'nichts'}
-        </p>
-      </Gruppe>
-
-      <Gruppe titel="Aufbau">
-        <div className={k.vorlagen}>
-          {AUFBAU.map(([id, name, hinweis]) => (
-            <button
-              key={id}
-              type="button"
-              className={k.vorlage}
-              aria-pressed={g.aufbau === id}
-              onClick={() => setze('aufbau', id)}
-            >
-              <Mini w={{ ...g, aufbau: id }} />
-              <b>{name}</b>
-              <small>{hinweis}</small>
-            </button>
-          ))}
-        </div>
-      </Gruppe>
-
-      <Gruppe titel="Kopf">
-        <Segment
-          ariaLabel="Kopfhöhe"
-          value={g.kopfHoehe}
-          onChange={(v) => setze('kopfHoehe', v)}
-          options={[
-            { value: 'klein', label: 'Klein' },
-            { value: 'mittel', label: 'Mittel' },
-            { value: 'gross', label: 'Groß' },
-          ]}
-        />
-        <Segment
-          ariaLabel="Ausrichtung im Kopf"
-          value={g.kopfAusrichtung}
-          onChange={(v) => setze('kopfAusrichtung', v)}
-          options={[
-            { value: 'links', label: 'Links' },
-            { value: 'mitte', label: 'Mitte' },
-          ]}
-        />
-      </Gruppe>
-
-      <Gruppe titel="Logo">
-        <div className={k.logoWahl}>
-          <button
-            type="button"
-            className={k.vorlage}
-            aria-pressed={g.logo === 'ct' && !eigenOffen}
-            disabled={ctLogo === null}
-            onClick={() => {
-              setEigenOffen(false);
-              onGestaltung({ ...g, logo: 'ct', logoUrl: ctLogo ?? g.logoUrl });
-            }}
-          >
-            {ctLogo ? (
-              <img src={titelbildGross(ctLogo, 120)} alt="" />
-            ) : (
-              <span className={k.leerLogo}>?</span>
-            )}
-            <b>Gemeindelogo</b>
-            <small>{ctLogo === null ? 'in ChurchTools keins' : 'aus ChurchTools'}</small>
-          </button>
-          <button
-            type="button"
-            className={k.vorlage}
-            aria-pressed={eigenesZeigen}
-            onClick={() => setEigenOffen(true)}
-          >
-            {g.logo === 'eigen' && g.logoUrl ? (
-              <img src={titelbildGross(g.logoUrl, 120)} alt="" />
-            ) : (
-              <span className={k.leerLogo}>+</span>
-            )}
-            <b>Eigenes</b>
-            <small>hochladen</small>
-          </button>
-          <button
-            type="button"
-            className={k.vorlage}
-            aria-pressed={g.logo === 'keins'}
-            onClick={() => {
-              setEigenOffen(false);
-              setze('logo', 'keins');
-            }}
-          >
-            <span className={k.leerLogo}>–</span>
-            <b>Kein Logo</b>
-            <small>&nbsp;</small>
-          </button>
-        </div>
-        {eigenesZeigen && (
-          <LogoAuswahl
-            veranstaltungId={veranstaltungId}
-            gewaehlt={g.logo === 'eigen' ? g.logoUrl : null}
-            onWaehlen={(url) => onGestaltung({ ...g, logo: 'eigen', logoUrl: url })}
-            onEntfernt={(url) => {
-              if (g.logoUrl === url) onGestaltung({ ...g, logo: 'keins', logoUrl: null });
-            }}
-          />
-        )}
-        {g.logo !== 'keins' && (
-          <Segment
-            ariaLabel="Platz des Logos"
-            value={g.logoOrt}
-            onChange={(v) => setze('logoOrt', v)}
-            options={[
-              { value: 'oben', label: 'Oben in der Mitte' },
-              { value: 'links', label: 'Links neben dem Titel' },
-            ]}
-          />
-        )}
-      </Gruppe>
-
-      <Gruppe titel="Hintergrund der Seite">
-        <Segment
-          ariaLabel="Hintergrund der Seite"
-          value={g.hintergrund}
-          onChange={(v) => setze('hintergrund', v)}
-          options={[
-            { value: 'farbe', label: 'Farbe' },
-            { value: 'muster', label: 'Muster' },
-            { value: 'bild', label: 'Titelbild' },
-          ]}
-        />
-        {g.hintergrund === 'muster' && (
-          <>
-            <div className={k.musterWahl}>
-              {MUSTER.map(([id, name]) => (
+      <ReiterLeiste
+        oben
+        flach
+        name="Bereiche des Designs"
+        aktiv={reiter}
+        onWechsel={setReiter}
+        reiter={REITER}
+      />
+      {reiter === 'start' && (
+        <>
+          <Gruppe titel="Startpunkt">
+            <div className={k.vorlagen}>
+              {VORLAGEN_GESTALTUNG.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  className={k.vorlage}
+                  aria-pressed={x.id === g.vorlage}
+                  onClick={() => onGestaltung(vorlageWechseln(g, x.id))}
+                >
+                  <Mini w={x.werte} />
+                  <b>{x.name}</b>
+                  <small>{x.hinweis}</small>
+                </button>
+              ))}
+            </div>
+            <p className={k.startpunkt}>
+              Start: {vorlageVon(g.vorlage).name} · seitdem geändert:{' '}
+              {geaendert.length ? geaendert.map((x) => NAMEN[x]).join(', ') : 'nichts'}
+            </p>
+          </Gruppe>
+        </>
+      )}
+      {reiter === 'aufbau' && (
+        <>
+          <Gruppe titel="Aufbau">
+            <div className={k.vorlagen}>
+              {AUFBAU.map(([id, name, hinweis]) => (
                 <button
                   key={id}
                   type="button"
                   className={k.vorlage}
-                  aria-pressed={g.muster === id}
-                  onClick={() => setze('muster', id)}
+                  aria-pressed={g.aufbau === id}
+                  onClick={() => setze('aufbau', id)}
                 >
-                  <span className={`${k.mini} ${k[`muster-${id}`]}`} />
+                  <Mini w={{ ...g, aufbau: id }} />
                   <b>{name}</b>
+                  <small>{hinweis}</small>
                 </button>
               ))}
             </div>
-            <label className={k.farbZeile}>
-              Musterfarbe
-              <input
-                type="color"
-                value={g.musterfarbe}
-                aria-label="Musterfarbe"
-                onChange={(e) => setze('musterfarbe', e.target.value)}
-              />
-            </label>
-          </>
-        )}
-        {g.hintergrund === 'bild' && (
-          <p className={k.klein}>
-            Das Titelbild liegt hinter dem ganzen Formular (oben im Bild änderbar).
-          </p>
-        )}
-      </Gruppe>
+          </Gruppe>
 
-      <Gruppe titel="Farben">
-        <div className={k.farben} role="group" aria-label="Hauptfarbe">
-          {FARBEN.map(([hex, name]) => (
-            <button
-              key={hex}
-              type="button"
-              className={k.farbe}
-              aria-label={name}
-              aria-pressed={g.farbe.toLowerCase() === hex}
-              style={{ background: hex }}
-              onClick={() => setze('farbe', hex)}
+          <Gruppe titel="Breite des Formulars">
+            <Segment
+              ariaLabel="Breite des Formulars"
+              value={g.breite}
+              onChange={(v) => setze('breite', v)}
+              options={[
+                { value: 'schmal', label: 'Schmal' },
+                { value: 'normal', label: 'Normal' },
+                { value: 'breit', label: 'Breit' },
+              ]}
             />
-          ))}
-        </div>
-        <div className={k.farbPaare}>
-          {farbe('farbe', 'Haupt')}
-          {farbe('seitenfarbe', 'Seite')}
-          {farbe('kartenfarbe', 'Formular')}
-          {farbe('schriftfarbe', 'Schrift')}
-        </div>
-      </Gruppe>
+          </Gruppe>
+        </>
+      )}
+      {reiter === 'kopf' && (
+        <>
+          <Gruppe titel="Kopf">
+            {g.aufbau === 'karte' ? (
+              <p className={k.klein}>Bei „Karte“ steht der Titel in der Karte – keine Kopfhöhe.</p>
+            ) : (
+              <>
+                {g.aufbau === 'geteilt' && <span className={k.klein}>Höhe des Kopfs am Handy</span>}
+                <Segment
+                  ariaLabel={g.aufbau === 'geteilt' ? 'Höhe des Kopfs am Handy' : 'Kopfhöhe'}
+                  value={g.kopfHoehe}
+                  onChange={(v) => setze('kopfHoehe', v)}
+                  options={[
+                    { value: 'klein', label: 'Klein' },
+                    { value: 'mittel', label: 'Mittel' },
+                    { value: 'gross', label: 'Groß' },
+                  ]}
+                />
+                {g.aufbau === 'geteilt' && (
+                  <p className={k.klein}>Am Computer füllt der Kopf die linke Spalte.</p>
+                )}
+              </>
+            )}
+            <Segment
+              ariaLabel="Ausrichtung im Kopf"
+              value={g.kopfAusrichtung}
+              onChange={(v) => setze('kopfAusrichtung', v)}
+              options={[
+                { value: 'links', label: 'Links' },
+                { value: 'mitte', label: 'Mitte' },
+              ]}
+            />
+          </Gruppe>
 
-      <Gruppe titel="Schrift">
-        {(
-          [
-            ['kopfSchrift', 'Überschriften'],
-            ['textSchrift', 'Text'],
-          ] as const
-        ).map(([feld, name]) => (
-          <div key={feld} className={k.schriftZeile}>
-            <span>{name}</span>
-            <div className={k.schriften} role="group" aria-label={`Schrift: ${name}`}>
-              {SCHRIFTEN.map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={k.schrift}
-                  aria-pressed={g[feld] === id}
-                  style={{ fontFamily: SCHRIFT[id] }}
-                  onClick={() => setze(feld, id)}
-                >
-                  {label}
-                </button>
-              ))}
+          <Gruppe titel="Logo">
+            <div className={k.logoWahl}>
+              <button
+                type="button"
+                className={k.vorlage}
+                aria-pressed={g.logo === 'ct' && !eigenOffen}
+                disabled={ctLogo === null}
+                onClick={() => {
+                  setEigenOffen(false);
+                  onGestaltung({ ...g, logo: 'ct', logoUrl: ctLogo ?? g.logoUrl });
+                }}
+              >
+                {ctLogo ? (
+                  <img src={titelbildGross(ctLogo, 120)} alt="" />
+                ) : (
+                  <span className={k.leerLogo}>?</span>
+                )}
+                <b>Gemeindelogo</b>
+                <small>{ctLogo === null ? 'in ChurchTools keins' : 'aus ChurchTools'}</small>
+              </button>
+              <button
+                type="button"
+                className={k.vorlage}
+                aria-pressed={eigenesZeigen}
+                onClick={() => setEigenOffen(true)}
+              >
+                {g.logo === 'eigen' && g.logoUrl ? (
+                  <img src={titelbildGross(g.logoUrl, 120)} alt="" />
+                ) : (
+                  <span className={k.leerLogo}>+</span>
+                )}
+                <b>Eigenes</b>
+                <small>hochladen</small>
+              </button>
+              <button
+                type="button"
+                className={k.vorlage}
+                aria-pressed={g.logo === 'keins'}
+                onClick={() => {
+                  setEigenOffen(false);
+                  setze('logo', 'keins');
+                }}
+              >
+                <span className={k.leerLogo}>–</span>
+                <b>Kein Logo</b>
+                <small>&nbsp;</small>
+              </button>
             </div>
-          </div>
-        ))}
-        <SchalterZeile
-          name="Größere Schrift"
-          an={g.gross}
-          onKlick={() => setze('gross', !g.gross)}
-        />
-        <p className={k.klein}>
-          Nur Schriften, die jedes Gerät schon hat – nichts wird von Google geladen.
-        </p>
-      </Gruppe>
+            {eigenesZeigen && (
+              <LogoAuswahl
+                veranstaltungId={veranstaltungId}
+                gewaehlt={g.logo === 'eigen' ? g.logoUrl : null}
+                onWaehlen={(url) => onGestaltung({ ...g, logo: 'eigen', logoUrl: url })}
+                onEntfernt={(url) => {
+                  if (g.logoUrl === url) onGestaltung({ ...g, logo: 'keins', logoUrl: null });
+                }}
+              />
+            )}
+            {g.logo !== 'keins' && (
+              <Segment
+                ariaLabel="Platz des Logos"
+                value={g.logoOrt}
+                onChange={(v) => setze('logoOrt', v)}
+                options={[
+                  { value: 'oben', label: 'Oben in der Mitte' },
+                  { value: 'links', label: 'Links neben dem Titel' },
+                ]}
+              />
+            )}
+          </Gruppe>
+        </>
+      )}
+      {reiter === 'farben' && (
+        <>
+          <Gruppe titel="Was einfärben?">
+            <div className={k.rollen} role="group" aria-label="Was einfärben?">
+              {rollen.map(([id, name]) =>
+                farbKnopf(id, g[id], aktRolle === id, () => setRolle(id), name, name),
+              )}
+            </div>
+          </Gruppe>
 
-      <Gruppe titel="Abschnitte">
-        <Segment
-          ariaLabel="Ecken"
-          value={g.ecken}
-          onChange={(v) => setze('ecken', v)}
-          options={[
-            { value: 'eckig', label: 'Eckig' },
-            { value: 'rund', label: 'Rund' },
-            { value: 'sehrrund', label: 'Sehr rund' },
-          ]}
-        />
-        <SchalterZeile
-          name="Schatten"
-          an={g.schatten}
-          onKlick={() => setze('schatten', !g.schatten)}
-        />
-        <SchalterZeile name="Rahmen" an={g.rahmen} onKlick={() => setze('rahmen', !g.rahmen)} />
-        <SchalterZeile
-          name="Abschnitte bunt (je eine Farbe)"
-          an={g.bunt}
-          onKlick={() => setze('bunt', !g.bunt)}
-        />
-      </Gruppe>
+          <Gruppe titel="Grundfarben">
+            <div className={k.farben} role="group" aria-label="Grundfarben">
+              {FARBEN.map(([hex, name]) => punkt(hex, name))}
+              <span className={k.trenn} aria-hidden="true" />
+              {NEUTRALFARBEN.map(([hex, name]) => punkt(hex, name))}
+            </div>
+          </Gruppe>
 
-      <Gruppe titel="Eingabefelder">
-        <Segment
-          ariaLabel="Eingabefelder"
-          value={g.feldstil}
-          onChange={(v) => setze('feldstil', v)}
-          options={[
-            { value: 'kasten', label: 'Kasten' },
-            { value: 'linie', label: 'Linie' },
-            { value: 'gefuellt', label: 'Gefüllt' },
-          ]}
-        />
-      </Gruppe>
+          <Gruppe titel="Deine Farben">
+            <div className={k.farben} role="group" aria-label="Deine Farben">
+              {lieblinge.map((hex) =>
+                farbKnopf(
+                  hex,
+                  hex,
+                  aktFarbe.toLowerCase() === hex,
+                  () => setze(aktRolle, hex),
+                  `Lieblingsfarbe ${hex}`,
+                  undefined,
+                  true,
+                ),
+              )}
+              {sitzungsFarben.map((hex) => punkt(hex, `Eigene Farbe ${hex}`))}
+              <label className={`${k.farbe} ${k.farbePlus}`} title="Eigene Farbe wählen">
+                +
+                <input
+                  type="color"
+                  className={k.farbeWaehler}
+                  value={aktFarbe}
+                  aria-label="Eigene Farbe wählen"
+                  onChange={(e) => eigeneWaehlen(e.target.value)}
+                  onBlur={() => {
+                    zuletzt.current = null;
+                  }}
+                />
+              </label>
+              <TextKnopf
+                kompakt
+                disabled={!merkenMoeglich}
+                titel="Die Farbe der gewählten Rolle fürs ganze Team merken"
+                onClick={merkenUmschalten}
+              >
+                {gemerkt ? '★ gemerkt' : '☆ merken'}
+              </TextKnopf>
+            </div>
+            {favoriten.art === 'fehler' && (
+              <p className={k.klein} role="status">
+                Gemerkte Farben konnten nicht geladen werden.
+              </p>
+            )}
+            {merkenHinweis && (
+              <p className={k.klein} role="status">
+                {merkenHinweis}
+              </p>
+            )}
+            {schriftSchwer && (
+              <p className={k.klein}>
+                Schrift auf Formular ist schwer lesbar – dunkler oder heller wählen.
+              </p>
+            )}
+          </Gruppe>
 
-      <Gruppe titel="Knopf „Anmelden“">
-        <Segment
-          ariaLabel="Knopf"
-          value={g.knoepfe}
-          onChange={(v) => setze('knoepfe', v)}
-          options={[
-            { value: 'eckig', label: 'Eckig' },
-            { value: 'leicht', label: 'Leicht rund' },
-            { value: 'rund', label: 'Rund' },
-          ]}
-        />
-        <SchalterZeile
-          name="Volle Breite"
-          an={g.knopfVoll}
-          onKlick={() => setze('knopfVoll', !g.knopfVoll)}
-        />
-      </Gruppe>
+          <Gruppe titel="Hintergrund der Seite">
+            <Segment
+              ariaLabel="Hintergrund der Seite"
+              value={g.hintergrund}
+              onChange={(v) => setze('hintergrund', v)}
+              options={[
+                { value: 'farbe', label: 'Farbe' },
+                { value: 'muster', label: 'Muster' },
+                { value: 'bild', label: 'Titelbild' },
+              ]}
+            />
+            {g.hintergrund === 'muster' && (
+              <div className={k.musterWahl}>
+                {MUSTER.map(([id, name]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={k.vorlage}
+                    aria-pressed={g.muster === id}
+                    onClick={() => setze('muster', id)}
+                  >
+                    <span className={`${k.mini} ${k[`muster-${id}`]}`} />
+                    <b>{name}</b>
+                  </button>
+                ))}
+              </div>
+            )}
+            {g.hintergrund === 'bild' && (
+              <p className={k.klein}>
+                Das Titelbild liegt hinter dem ganzen Formular (oben im Bild änderbar).
+              </p>
+            )}
+          </Gruppe>
 
-      <Gruppe titel="Breite des Formulars">
-        <Segment
-          ariaLabel="Breite des Formulars"
-          value={g.breite}
-          onChange={(v) => setze('breite', v)}
-          options={[
-            { value: 'schmal', label: 'Schmal' },
-            { value: 'normal', label: 'Normal' },
-            { value: 'breit', label: 'Breit' },
-          ]}
-        />
-      </Gruppe>
+          <SchalterZeile
+            name="Abschnitte bunt (je eine Farbe)"
+            an={g.bunt}
+            onKlick={() => setze('bunt', !g.bunt)}
+          />
+        </>
+      )}
+      {reiter === 'schrift' && (
+        <>
+          <Gruppe titel="Schrift">
+            {(
+              [
+                ['kopfSchrift', 'Überschriften'],
+                ['textSchrift', 'Text'],
+              ] as const
+            ).map(([feld, name]) => (
+              <div key={feld} className={k.schriftZeile}>
+                <span>{name}</span>
+                <div className={k.schriften} role="group" aria-label={`Schrift: ${name}`}>
+                  {SCHRIFTEN.map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={k.schrift}
+                      aria-pressed={g[feld] === id}
+                      style={{ fontFamily: SCHRIFT[id] }}
+                      onClick={() => setze(feld, id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <SchalterZeile
+              name="Größere Schrift"
+              an={g.gross}
+              onKlick={() => setze('gross', !g.gross)}
+            />
+            <p className={k.klein}>
+              Nur Schriften, die jedes Gerät schon hat – nichts wird von Google geladen.
+            </p>
+          </Gruppe>
+        </>
+      )}
+      {reiter === 'felder' && (
+        <>
+          <Gruppe titel="Abschnitte">
+            <Segment
+              ariaLabel="Ecken"
+              value={g.ecken}
+              onChange={(v) => setze('ecken', v)}
+              options={[
+                { value: 'eckig', label: 'Eckig' },
+                { value: 'rund', label: 'Rund' },
+                { value: 'sehrrund', label: 'Sehr rund' },
+              ]}
+            />
+            <SchalterZeile
+              name="Schatten"
+              an={g.schatten}
+              onKlick={() => setze('schatten', !g.schatten)}
+            />
+            <SchalterZeile name="Rahmen" an={g.rahmen} onKlick={() => setze('rahmen', !g.rahmen)} />
+          </Gruppe>
+
+          <Gruppe titel="Eingabefelder">
+            <Segment
+              ariaLabel="Eingabefelder"
+              value={g.feldstil}
+              onChange={(v) => setze('feldstil', v)}
+              options={[
+                { value: 'kasten', label: 'Kasten' },
+                { value: 'linie', label: 'Linie' },
+                { value: 'gefuellt', label: 'Gefüllt' },
+              ]}
+            />
+          </Gruppe>
+
+          <Gruppe titel="Knopf „Anmelden“">
+            <Segment
+              ariaLabel="Knopf"
+              value={g.knoepfe}
+              onChange={(v) => setze('knoepfe', v)}
+              options={[
+                { value: 'eckig', label: 'Eckig' },
+                { value: 'leicht', label: 'Leicht rund' },
+                { value: 'rund', label: 'Rund' },
+              ]}
+            />
+            <SchalterZeile
+              name="Volle Breite"
+              an={g.knopfVoll}
+              onKlick={() => setze('knopfVoll', !g.knopfVoll)}
+            />
+          </Gruppe>
+        </>
+      )}
     </div>
   );
 }

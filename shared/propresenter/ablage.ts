@@ -69,6 +69,7 @@ export interface Rechner {
   name: string;
   /** Lebenszeichen: wann die Brücke zuletzt geschrieben hat (ms). */
   zeit: number;
+  /** `pp`: der Text aus ProPresenter (`host_description` von `/version`, z. B. „ProPresenter 22“) – `null`, wenn nicht lesbar. */
   version: { bruecke: string; pp: string | null };
   /** Der Termin der Brücke und der Name ihrer Playlist – `null`: kein Termin mit Ablauf. */
   termin: { id: number; playlist: string | null } | null;

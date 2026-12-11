@@ -485,6 +485,7 @@ export function App() {
               {start && einstellungenSeite && (
                 <EinstellungenSeite
                   darfAendern={darfPlanen}
+                  zeitzone={zeitzone}
                   ich={{ personId: start.ichId, name: start.vorname }}
                   abfragen={{
                     anschluss: abfrageAnschluss,

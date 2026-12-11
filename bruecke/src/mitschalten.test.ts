@@ -17,7 +17,7 @@ import {
 } from '@shared/dienstplan/liveVerlaufSpeicher';
 import type { Merkliste } from '@shared/propresenter/ablage';
 import { describe, expect, it } from 'vitest';
-import { CtFehler } from './ct';
+import { CtFehler } from '@shared/ct/ctVerbindung';
 import { mitschalten } from './mitschalten';
 import type { MitschaltBasis } from './runde';
 
@@ -175,17 +175,19 @@ class Speicher {
 
 // ── Aufbau ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function aufbau(o: { eingeschaltet?: boolean } = {}) {
+function aufbau(o: { eingeschaltet?: boolean | (() => boolean) } = {}) {
   const ct = new Ct();
   const sp = new Speicher();
   const basis: MitschaltBasis = { termin, merk, sperreBis: 0 };
   const log: string[] = [];
+  const schalter = o.eingeschaltet;
+  const eingeschaltet = typeof schalter === 'function' ? schalter : () => schalter ?? true;
   const m = mitschalten({
     ct,
     alt: ct.alt,
     speicher: sp.port,
     wer: 'Die Erweiterung „dienstplaner“',
-    eingeschaltet: o.eingeschaltet ?? true,
+    eingeschaltet,
     lage: () => basis,
     zeitzone: () => ZONE,
     log: (t) => log.push(t),
@@ -244,6 +246,18 @@ describe('Mitschalten – ProPresenter schaltet die Live-Ansicht mit', () => {
     expect(ct.ablaufGelesen).toBe(0);
     expect(ct.geschrieben).toEqual([]);
     expect(sp.werte).toEqual([]);
+  });
+
+  it('der Schalter wird je Meldung neu gefragt – Planer schaltet aus und wieder an (A17-3)', async () => {
+    let an = true;
+    const { ct, live } = aufbau({ eingeschaltet: () => an });
+    await live(null);
+    an = false;
+    await live('U-11');
+    expect(ct.geschrieben).toEqual([]);
+    an = true;
+    await live('U-13');
+    expect(ct.geschrieben).toEqual([{ stelle: stelleVon(13), zusatz: 0 }]);
   });
 
   it('Sperre nach dem eigenen Schreiben: kein Mitschalten – aber die Meldung zählt als vorige', async () => {

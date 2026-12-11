@@ -17,6 +17,7 @@ import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shar
 import { verlaufText } from '@shared/dienstplan/liveVerlaufSpeicher';
 import type { CtAgendaItem } from '@shared/ct/typen';
 import { DEMO_KALENDER, eintraegeDemo } from './demoEintraege';
+import { PP_DEMO_KATEGORIE, ppDemo } from './demoPropresenter';
 
 const PLANER = {
   view: true,
@@ -1044,6 +1045,9 @@ function speicherDemo(fall: string) {
     // „Ende voraussichtlich“, „Warum“ und der Fehlklick-Hinweis (Weiter, gleich wieder Zurück) zu sehen sind.
     { id: 44, shorty: 'dienstplaner-live-verlauf', name: 'Live-Verlauf' },
   ];
+  // „ProPresenter“ (A17-3): eine nachgespielte Brücke an der Live-Probe (107), Zustand über `?pp=` (`demoPropresenter.ts`).
+  const pp = ppDemo(new URLSearchParams(window.location.search).get('pp'));
+  if (pp.kategorie) kategorien.push(pp.kategorie);
   const meineAntworten = {
     art: 'dienstplaner-verfuegbarkeit',
     fassung: 1,
@@ -1297,6 +1301,7 @@ function speicherDemo(fall: string) {
       ],
     ],
   ]);
+  if (pp.kategorie) werte.set(pp.kategorie.id, pp.werte);
   let naechste = 500;
   const ids = () => kategorien.map((k) => k.id);
   const rechte = () =>
@@ -1341,6 +1346,7 @@ function speicherDemo(fall: string) {
     if (!m) return undefined;
     const liste = werte.get(Number(m[1]));
     if (!liste) return { status: 404 };
+    if (Number(m[1]) === PP_DEMO_KATEGORIE) pp.tick(liste);
     if (methode === 'GET') return { status: 200, data: liste };
     if (methode === 'POST') {
       const w = {

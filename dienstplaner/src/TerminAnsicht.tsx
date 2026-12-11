@@ -332,6 +332,7 @@ export function TerminAnsicht({
       }
       // Nach „Live“ ist der Verlauf neu: frisch lesen, damit der Rückblick des Termins gleich da ist.
       liveStart={liveStart}
+      planer={planer}
       onLiveGeschlossen={() => {
         // Wer über `#/termin/ID/live` kam: Die Adresse zeigt jetzt wieder nur den Termin (Neuladen öffnet Live nicht noch einmal).
         if (liveAusAdresse(window.location.hash))
@@ -390,6 +391,9 @@ export function TerminAnsicht({
             {terminKnopf}
             {blaettern}
           </div>
+
+          {/* „In ProPresenter aktualisieren“ (A17-3) – nur, wenn die Brücke zu diesem Termin etwas meldet. */}
+          <div className={styles.ppBand}>{teile.ppBand}</div>
 
           <section className={styles.karte} aria-label="Ablauf">
             <div className={styles.kartenKopf}>

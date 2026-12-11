@@ -84,8 +84,10 @@ export interface RundeUmgebung {
   ablage: AblageZugang;
   pp: PpVerbindung['anfrage'];
   kennung: string;
-  /** Name aus der Einstellungsdatei – gilt, wenn ProPresenter keinen nennt. */
-  name: string;
+  /** Name aus der Einstellungsdatei – hat Vorrang vor dem Namen aus ProPresenter (Alwin 11.12.2026); `null`: keiner eingetragen. */
+  name: string | null;
+  /** Name des Rechners im Betriebssystem – gilt, wenn weder die Datei noch ProPresenter einen nennt. */
+  rechner: string;
   version: string;
   zeitzone: () => string;
   log: (text: string) => void;
@@ -254,7 +256,7 @@ export function bruecke(u: RundeUmgebung) {
   ): Promise<void> {
     const r: Rechner = {
       kennung: u.kennung,
-      name: ppName ?? u.name,
+      name: u.name ?? ppName ?? u.rechner,
       zeit: jetzt,
       version: { bruecke: u.version, pp: ppVersion },
       termin: gewaehlt ? { id: gewaehlt.e.id, playlist } : null,

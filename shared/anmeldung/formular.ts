@@ -1136,6 +1136,13 @@ const einstellungenSchema = z.object({
   kopieVon: z.number().int().positive().optional(),
 });
 
+/**
+ * Die Schlüssel, die das Schema der Einstellungen kennt (gespeichert werden) – für den Test, der verlangt, dass über
+ * jedes Feld, das später dazukommt, ausdrücklich entschieden wird (`alsVorlage`, A5). `nachweisLage` steht nicht
+ * darin: Es entsteht nur zur Laufzeit.
+ */
+export const EINSTELLUNGEN_SCHLUESSEL: readonly string[] = Object.keys(einstellungenSchema.shape);
+
 // ── Speicherformat v2 (A5): unsichtbar, gepackt, mit Sicherung ──────────────────────────────────
 
 /**

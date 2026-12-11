@@ -552,6 +552,21 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
   Löschdatum dann schon vorbei und sind noch Anmeldungen da, fragt das Freigeben vorher – ChurchTools entfernte sie
   sonst im selben Moment.
 
+## Die Seite „Anmelden“ für alle mit Login (Paket L, im Aufbau)
+
+Neben der Verwaltung gibt es eine **eigene, kleine Erweiterung „Anmelden“** (Kürzel **`anmelden`**, eigener Menüpunkt, eigenes
+Recht „sehen“). Sie ist für **alle Gemeindeglieder mit Login** gedacht – die Verwaltung „Anmeldungen“ bleibt beim Team. Der Link zum
+öffentlichen Formular bleibt unverändert; „Anmelden“ ist der zweite, freiwillige Weg.
+
+**Stand L1 (nur lesen):** Oben „Für wen?“ – die Personen, die man anmelden darf (das sagt ChurchTools: man selbst, Ehepartner,
+Kinder unter 16, Personen mit derselben Mail-Adresse). Darunter alle **offenen Veranstaltungen** der Erweiterung „Anmeldungen“ mit
+Datum und Ort und – je Person – dem Etikett „angemeldet“ oder „angefragt“. Ist nichts offen, steht dort: „Gerade ist nichts offen –
+über einen Anmelde-Link geht es wie bisher.“ Anmelden, „passt zu mir“ und Sortieren kommen mit L2 und L3.
+
+**Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
+oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status
+Mitglied, Freund und Interessent (L6).
+
 ## Für Entwickler
 
 - Code: `anmeldungen/` (Erweiterung), `formular/` (öffentliche Seite), Regeln in `shared/anmeldung/`,

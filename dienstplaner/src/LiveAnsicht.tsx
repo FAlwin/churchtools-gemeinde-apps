@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BodyPortal } from '@ui/fenster/BodyPortal';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
@@ -184,6 +184,7 @@ export function LiveAnsicht({
   zeitzone,
   onSchliessen,
   steuern = false,
+  ppBand,
   onAblauf,
   lesen = ladeLive,
   schreiben = schreibeLive,
@@ -209,6 +210,8 @@ export function LiveAnsicht({
   onSchliessen: () => void;
   /** Darf ich die Live-Agenda dieses Termins steuern (`darfLiveSteuern`)? */
   steuern?: boolean;
+  /** Das Band „In ProPresenter aktualisieren“ (A17-3, `ProPresenterBand`) – steht unter der Kopfzeile. */
+  ppBand?: ReactNode;
   /** Ein frisch gelesener, geänderter Ablauf (vor dem Schalten) – damit Liste und Termin-Ansicht ihn zeigen. */
   onAblauf?: (neu: CtAgenda) => void;
   /** Nur für Tests: woher der Stand kommt, wohin geschrieben wird, woher der Ablauf kommt. */
@@ -642,6 +645,11 @@ export function LiveAnsicht({
             )}
           </p>
         )}
+
+        {/* Fenster des Bandes (Rückfrage) gehören an `body` wie die Fläche selbst. */}
+        <FensterImBody.Provider value>
+          <div className={styles.ppBand}>{ppBand}</div>
+        </FensterImBody.Provider>
 
         <div className={styles.rumpfRahmen}>
           {/* Am Handy, sobald „Jetzt“ aus dem Bild gescrollt ist: die schmale Zeile – ein Tipp holt „Jetzt“ zurück. */}

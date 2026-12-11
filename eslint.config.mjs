@@ -68,6 +68,7 @@ export default tseslint.config(
             'formular/*.ts',
             'protokolle/*.ts',
             'gebetsabend/*.ts',
+            'anmelden/*.ts',
             'website/*.ts',
             'e2e/*.mjs',
             'scripts/*.mjs',
@@ -106,6 +107,7 @@ export default tseslint.config(
       'formular/src/**/*.{ts,tsx}',
       'protokolle/src/**/*.{ts,tsx}',
       'gebetsabend/src/**/*.{ts,tsx}',
+      'anmelden/src/**/*.{ts,tsx}',
       'website/src/**/*.{ts,tsx}',
       'ui/**/*.{ts,tsx}',
     ],
@@ -148,7 +150,13 @@ export default tseslint.config(
 
   // ── Server, geteiltes Paket, ProPresenter-Brücke, E2E: Node ──────────────────────────────────────
   {
-    files: ['server/src/**/*.ts', 'shared/**/*.ts', 'bruecke/src/**/*.ts', 'e2e/**/*.{ts,mjs}'],
+    files: [
+      'server/src/**/*.ts',
+      'shared/**/*.ts',
+      'bruecke/src/**/*.ts',
+      'baudienst/src/**/*.ts',
+      'e2e/**/*.{ts,mjs}',
+    ],
     languageOptions: { globals: globals.node },
   },
 
@@ -207,6 +215,7 @@ export default tseslint.config(
       'formular/*.ts',
       'protokolle/*.ts',
       'gebetsabend/*.ts',
+      'anmelden/*.ts',
       'website/*.ts',
       'e2e/*.mjs',
       'scripts/**/*.mjs',
@@ -224,6 +233,25 @@ export default tseslint.config(
     // Alle diese Dateien laufen unter Node – ohne die Globals meldet ESLint `process`/`console`
     // als undefiniert. `scripts/testplan.mjs` wurde bisher gar nicht geprüft und hatte genau das.
     languageOptions: { globals: globals.node },
+  },
+
+  /**
+   * Das Seiten-Skript der Website (`shared/website/website.js`, W5-1): reines JavaScript, das **unverändert** auf die Website
+   * geht – im Browser, ohne Build. Es liegt in keinem tsconfig (`shared/` nimmt nur `**\/*.ts`), die typbewusste Prüfung hätte
+   * darum keine Typinformation. Syntax, ungenutzte Variablen und undefinierte Namen werden weiter geprüft; `ecmaVersion: 2017`
+   * hält fest, dass das Skript auch in älteren Browsern läuft (kein `?.`, kein `??`).
+   */
+  {
+    files: ['shared/website/website.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { ecmaVersion: 2017, sourceType: 'script', globals: globals.browser },
+    rules: {
+      // ES2017 kennt kein `catch {` ohne Variable – die Fehlervariable bleibt ungenutzt (der Fehler ist hier ohne Belang).
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' },
+      ],
+    },
   },
 
   // Formatierung macht Prettier, nicht ESLint – MUSS zuletzt stehen, damit es alle Formatregeln

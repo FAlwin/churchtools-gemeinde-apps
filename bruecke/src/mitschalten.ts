@@ -54,8 +54,11 @@ export interface MitschaltUmgebung {
   speicher: VersionPort;
   /** Wer die Erweiterung sucht – für die Meldung, wenn es sie nicht gibt. */
   wer: string;
-  /** Schalter „ProPresenter schaltet die Live-Ansicht mit“ (vorerst aus `einstellungen.json`). */
-  eingeschaltet: boolean;
+  /**
+   * Schalter „ProPresenter schaltet die Live-Ansicht mit“ – je Meldung neu gefragt: `mitschalten` aus `einstellungen.json`
+   * UND der Planer-Schalter im Dienstplaner (`planerSchalter.ts`).
+   */
+  eingeschaltet: () => boolean;
   /** Termin, Merkliste und Sperre aus der Runde. */
   lage: () => MitschaltBasis;
   zeitzone: () => string;
@@ -217,7 +220,7 @@ export function mitschalten(u: MitschaltUmgebung) {
       const name = typeof roh === 'string' && roh ? roh : '–';
       const b = u.lage();
       const f: Festgehalten = {
-        eingeschaltet: u.eingeschaltet,
+        eingeschaltet: u.eingeschaltet(),
         meldung: neu,
         vorher,
         sperreBis: b.sperreBis,

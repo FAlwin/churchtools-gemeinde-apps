@@ -1,0 +1,3 @@
+### Neu (Anmeldungen)
+
+- **Design, Reiter „Farben“: Lieblingsfarben fürs ganze Team:** Neben dem „+“ merkt „☆ merken“ die Farbe der gewählten Rolle dauerhaft – für alle, die Veranstaltungen gestalten. Gemerkte Farben stehen in „Deine Farben“ ganz vorn (mit einem kleinen ★), danach die Farben dieser Sitzung; „★ gemerkt“ nimmt sie wieder heraus. Höchstens 16, ist die Liste voll, steht ein Hinweis statt stillem Verwerfen. Gespeichert wird im selben Speicher wie die Vorlagen (kein neues Recht nötig; ein Admin richtet ihn einmal über „Neue Veranstaltung“ ein). Klappt das Laden oder Merken nicht, steht ein ruhiger Hinweis, und der gespeicherte Stand bleibt unverändert.

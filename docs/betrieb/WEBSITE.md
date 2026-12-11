@@ -789,9 +789,249 @@ benutzt. Es ist **Gemeinde-Design, nicht ChurchTools-Design** – die Quelltext-
 dafür nicht. `shared/website/stylesheet.test.ts` prüft, dass jede Klasse, die der Renderer ausgibt, im Blatt eine Regel hat (oder
 mit Begründung bewusst keine).
 
+## Bau-Kern (W5-1)
+
+Der reine Kern des Bau-Dienstes, nur in `shared/website/bau/` – **kein Netz, kein ChurchTools, kein SFTP, keine Dateien** (Text kommt
+von außen). Der Dienst selbst (Lesen mit dem Lese-Konto, Bilder holen, SFTP-Upload) folgt in W5-2 bis W5-4. Browserfrei: Der Wächter
+`bau/bauWaechter.test.ts` prüft die Importe (nur `shared/`, nie `ui/` oder `website/src/`), und dass kein DOM, kein Vite, keine
+Uhr und kein Zufall im Code stehen.
+
+**1. Der Online-Stand ohne Entwurf** (`bau/bauStand.ts`, `bauStand(kategorien)`). Das Lese-Konto darf keine Entwürfe lesen, darum gibt
+es hier nicht `onlineSicht` (das fragt den Entwurf nach dem Bereich). Eingabe: die gelesenen Veröffentlicht-Kategorien in der Form
+`OnlineKategorie` (`bereich`, `kategorie`, `stand`). Ausgabe: `{ ok: true, seiten, menue, einstellungen, warnungen }` oder
+`{ ok: false, meldung, warnungen }`. Jede Warnung hat eine **Art** (`BauWarnung { art, text }`); nur `unlesbar` (Unlesbares, unlesbare jüngste
+Kopie) **blockiert** den Bau-Dienst (`istBlockierend`, siehe „Bau-Dienst (W5-2, lokal)“), alles andere ist ein Hinweis.
+
+| Fall                                                                           | Der Bau                                                                                                         |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Seite in genau einer Kategorie                                                 | wird ausgeliefert                                                                                               |
+| dieselbe Seite in mehreren Kategorien                                          | **nur die jüngste Kopie** (`zeit` im Kopf); die anderen: Warnung mit Titel und Bereichen                        |
+| gleiche `zeit`                                                                 | die Kategorie der Website vor den Untergruppen (aufsteigend nach Gruppen-ID)                                    |
+| die jüngste Kopie ist nicht lesbar                                             | Seite **nicht** ausgeliefert, Warnung – **kein Rückfall** auf eine ältere Kopie                                 |
+| Menü oder Einstellungen in der Kategorie einer Untergruppe                     | ignoriert, Warnung (sie gelten nur aus der Kategorie der Website)                                               |
+| Einstellungen fehlen, sind unlesbar, oder die Kategorie der Website fehlt ganz | **Fehler** „Die Einstellungen der Website sind nicht veröffentlicht – es wird nichts gebaut.“ – kein halber Bau |
+| Menü fehlt                                                                     | gültig, ohne Menü gebaut (Warnung)                                                                              |
+| Menüpunkt (auch Unterpunkt) zeigt auf eine nicht ausgelieferte Seite           | fällt weg, Warnung mit dem Titel des Menüpunkts; fällt ein Hauptpunkt weg, gehen seine Unterpunkte mit          |
+| Unlesbares (`probleme`)                                                        | nicht ausgeliefert, Warnung der Art `unlesbar` – **blockiert** den Bau-Dienst                                   |
+
+_Warum „jüngste Kopie“ dasselbe meint wie die Freigabe:_ Freigeben und Bereichswechsel schreiben erst in die Kategorie des Bereichs
+(mit der Zeit des Schreibens im Kopf) und löschen erst danach in den anderen; bleibt eine Kopie liegen, ist die im Ziel die jüngere.
+`onlineSicht` nimmt mit dem Entwurf die Kopie im Bereich der Seite – das ist dieselbe. Nur bei einer Seite, deren Entwurf gelöscht ist,
+nimmt `onlineSicht` den ersten Fundort, der Bau die jüngste Kopie. Ein Test (`bauStand.test.ts`) fährt Freigeben, Bereichswechsel und
+das halb gescheiterte Verschieben in beide Richtungen und vergleicht Bau und `onlineSicht`.
+_Die Bedingung „Seite online?“ für Menüpunkte_ steht einmal (`zeigtAufSeiteOffline` in `freigabe.ts`) und wird vom Hinweis der
+Freigabe (`menueOhneOnlineSeiten`) und vom Bau benutzt – beide prüfen Hauptpunkte **und** Unterpunkte (seit W5-2; fällt ein Hauptpunkt
+weg, nennt der Hinweis nur ihn, wie der Bau).
+Das Ergebnis hängt nicht von der Reihenfolge der Eingabe ab (Kategorien und Seiten werden sortiert).
+
+**2. Die Dateiliste** (`bau/websiteBauen.ts`, `websiteBauen(stand, k)`). `k` bringt `cssText` (Inhalt von `website.css`), `skriptText`
+(Inhalt von `website.js`), `zeitzone`, optional `noindex` (erzwingt `Disallow` in `robots.txt` **und** das Meta-Tag – für die Test-Adresse des
+Bau-Dienstes; wirkt vor dem Rendern, nie als nachträgliches Umschreiben) und – durchgereicht an den Renderer – `beitraege`, `termine`, `sliderFolien`, `livestream`,
+`gruppen`. Dateipfade sind relativ zur Wurzel des Webspace (ohne `/` am Anfang), die **Adressen** im HTML absolut ab `/`.
+
+| Datei                                | Inhalt                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `index.html`                         | die Startseite; `<pfad>/index.html` jede weitere Seite (Adresse `standardAdresse` aus `render.ts`)                    |
+| `404.html`                           | „Seite nicht gefunden“ mit denselben Einstellungen und demselben Menü, Link zur Startseite                            |
+| `assets/website-<hash8>.css` · `.js` | Stylesheet und Seiten-Skript; der Hash (FNV, `pruefsumme`) steht im Namen, damit der Zwischenspeicher nie Altes zeigt |
+| `robots.txt`                         | `Disallow: /` bei `noindex`, sonst `Allow: /`                                                                         |
+
+Außerdem im Ergebnis: `bilder` (`{ bild, breite, pfad }`, ohne Doppelte, sortiert – **genau die Breiten, nach denen der Renderer
+fragt**; Adresse `/bilder/<dateiId>-<erste 12 Zeichen des Hashs>-<breite>.webp`, nur für ChurchTools-Kennungen, alles andere ist eine
+Warnung und eine leere Adresse), `schriften` (`auswahl`: `/schriften/<datei>.woff2` samt Lizenz `<name>.LICENSE.txt` aus
+`shared/website/schriften/`, Regel `lizenzDatei`; `eigene`: `/schriften/eigen-<Dateinummer>.woff2`), `warnungen` und `fingerabdruck`
+(ein Hash über alles Erzeugte samt Bild- und Schriftliste – daran erkennt W5-2, ob sich etwas geändert hat). Die Dateien der Bilder und
+Schriften liest erst W5-2.
+**Keine Startseite:** Warnung; `index.html` ist dann die „Seite nicht gefunden“ mit dem Hinweis. **Mehrere Startseiten** (die Freigabe
+verhindert es zwischen Bereichen nicht): die erste nach Pfad und ID, die anderen liegen unter ihrem Pfad. **Zwei Seiten mit demselben
+Pfad:** die erste gilt, die andere wird nicht ausgeliefert (sonst schrieben beide dieselbe Datei). Die Hinweise der Gesamtprüfung
+(`pruefeWebsite`) kommen als Warnungen mit.
+**Deterministisch:** gleiche Eingabe, byte-gleiche Ausgabe. Der Renderer liest keine Uhr – auch nicht für „Termine ab heute“, er zeigt,
+was im Kontext steht. Darum gibt es kein `jetzt`: **Vergangene Termine sortiert der Aufrufer (W5-2) vor dem Bau aus.**
+Ein beschädigter oder fehlender Inhalt lässt die Seite aus dem Bau fallen (Warnung `unlesbar`) – der Bau-Dienst schreibt dann **nichts**
+(W5-2: sonst verschwände eine vorübergehend unlesbare Seite von der Website).
+
+**3. Das Seiten-Skript** (`shared/website/website.js`): reines JavaScript, ES2017, ohne Abhängigkeiten und Build – wird unverändert
+ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener Block mit `ecmaVersion: 2017`).
+
+- _Handy-Menü:_ `.w-menue-knopf` schaltet `aria-expanded` und die Klasse `w-offen` an `#w-nav`; Escape schließt. Das Skript setzt die
+  Klasse `js` am `<html>` (ohne sie bleibt das Menü sichtbar).
+- _YouTube-Einwilligung (E-W13):_ **Ohne Zustimmung lädt nichts von YouTube** – kein iframe, kein Bild, kein Skript, kein `fetch`; die
+  Sperre `.w-video[data-youtube]` mit dem Link „Auf YouTube ansehen“ (ein `<a>` lädt nichts) bleibt. Das Banner erscheint nur, wenn die
+  Seite ein `[data-youtube]` hat und noch nichts entschieden ist. „YouTube erlauben“ speichert `ja` (`localStorage`, Schlüssel
+  `w-einwilligung-youtube`) und ersetzt jede Sperre durch ein `<iframe>` auf `https://www.youtube-nocookie.com/embed/<id>` – nur bei
+  gültiger Kennung (dieselbe Regel wie `YOUTUBE_ID_MUSTER`, ein Test hält beide gleich). **Der Abspiel-Knopf der Sperre
+  (`data-video-start`) wirkt wie „ja“ und startet zusätzlich das Video.** Gespeichertes `ja`: auf jeder Seite sofort die Player, kein
+  Banner. „Nur notwendige“ speichert `nein`: nichts wird geladen. „Einwilligung ändern“ (`data-einwilligung-aendern`) zeigt das Banner
+  wieder; wählt man danach `nein`, während Player stehen, kommt die **ursprüngliche Sperre zurück** (der Player wird entfernt) – robuster
+  als Neuladen, die Seite bleibt, wie sie ist. Fehlt `localStorage` oder wirft es (auch schon beim Zugriff): kein Absturz, die
+  Entscheidung gilt dann nur, solange die Seite offen ist.
+- `website.css` hat dafür eine Regel `.w-video iframe` (füllt den Kasten).
+- Tests: `shared/website/seitenSkript.test.ts` (jsdom, die Seite kommt von `renderSeite`).
+
+## Bau-Dienst (W5-2, lokal)
+
+Das Programm in `baudienst/` (Node, wie die Brücke): ein Lauf liest die Veröffentlicht-Kategorien aus ChurchTools, baut mit dem
+Bau-Kern die Website und schreibt sie in einen **Ordner auf dem Rechner**. Das Hochladen auf den Webspace (SFTP) steht im Abschnitt „Hochladen (W5-3)“ weiter unten; Docker, NAS und Takt folgen in W5-4.
+
+**Starten (lokal):** `baudienst/.env.lokal.example` nach `baudienst/.env.lokal` kopieren und ausfüllen (die Datei ist von Git ignoriert,
+der Schlüssel steht nur dort), dann `npm run lokal --workspace=baudienst`. Fehlt die Datei, bricht Node mit „not found“ ab. Ohne Datei
+geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung. Der Exit-Code ist 1 bei „abgebrochen“.
+
+| Einstellung      | Bedeutung                                                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CT_BASIS`       | https-Adresse der Instanz                                                                                                                                                                                                                    |
+| `CT_SCHLUESSEL`  | Anmelde-Schlüssel des **Lese-Kontos** (nur lesen; steht nie in Meldungen, Adressen oder Tests)                                                                                                                                               |
+| `WEBSITE_GRUPPE` | Nummer der Gruppe „Website“: `veroeffentlicht-g<Nummer>` ist die Website (`bereich: null`), jede andere lesbare `veroeffentlicht-g<n>` ein Bereich; andere Kürzel (`entwuerfe-…`) werden ignoriert, bei gleichem Kürzel gilt die kleinste ID |
+| `ZIEL_ORDNER`    | absoluter Pfad; darin entsteht `aktuell/`                                                                                                                                                                                                    |
+| `NOINDEX`        | `ja` = Suchmaschinen aussperren (Test-Adresse), leer = die Einstellung der Website gilt                                                                                                                                                      |
+
+**Ablauf eines Laufs** (`baudienst/src/lauf.ts`):
+
+1. Ziel prüfen (siehe Schutz gegen Fremdes) und Reste eines abgebrochenen Laufs wegräumen.
+2. Anmelden (Sitzung wie die Brücke, `shared/ct/ctVerbindung.ts` – ein Client für beide), Modul `website` und Kategorien finden, jede
+   Veröffentlicht-Kategorie lesen. Der Speicher-Anschluss ist **nur lesend**; Entwürfe werden nie angefragt.
+3. `bauStand`; bei `ok: false` oder einer blockierenden Warnung: abbrechen, **nichts schreiben**.
+4. Zeitzone aus `GET /api/config` (sonst `Europe/Berlin`); `websiteBauen` mit leeren Terminen, Beiträgen, Slider und Livestream (kommt in
+   W5-5; dort sind vergangene Termine **vor** dem Bau auszusortieren – der Renderer kennt keine Uhr).
+5. Gleicher Fingerabdruck wie beim letzten Bau (`.baudienst.json`) **und** `aktuell` ist da → „unverändert“, nichts geschrieben, nichts
+   geholt.
+6. Sonst alles in `.neu-<zeit>` schreiben (Dateien, Bilder, Schriften, Lizenzen), dann tauschen: `aktuell` → `.alt-<zeit>`, `.neu-<zeit>`
+   → `aktuell`, `.alt-<zeit>` löschen (scheitert das zweite Umbenennen, kommt der alte Stand zurück), zuletzt `.baudienst.json`.
+
+Ergebnis: `{ ergebnis: 'gebaut' | 'unveraendert' | 'abgebrochen', meldung, hinweise, seiten, bilder, dauerMs }`.
+
+**Abbruchregeln** – bei jeder gilt: `aktuell` bleibt byte-gleich, kein `.neu-*` bleibt liegen.
+
+| Grund                                                                                                                                                                   | Wann                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Einstellungen fehlen oder sind ungültig                                                                                                                                 | vor dem Start, die Meldung nennt nie einen Wert  |
+| Fremdes im Ziel (alles außer `aktuell`, `.baudienst.json`, `.neu-*`, `.alt-*`)                                                                                          | ganz am Anfang und noch einmal vor dem Tausch    |
+| ChurchTools antwortet nicht oder mit Fehler (503, Netz, kein Recht …)                                                                                                   | beim Lesen, bei Zeitzone, Bildern, Schriften     |
+| `bauStand` ok: false (Einstellungen der Website nicht veröffentlicht, Kategorie fehlt)                                                                                  | nach dem Lesen                                   |
+| Blockierende Warnung: eine Seite oder ein Wert ist nicht lesbar, die jüngste Kopie ist nicht lesbar                                                                     | nach dem Lesen – auch bei gleichem Fingerabdruck |
+| Bild: nicht 200, Inhaltstyp nicht `image/…` oder Datei beginnt nicht mit `RIFF`                                                                                         | beim Holen                                       |
+| Schrift: nicht 200, Typ weder `font/woff2` noch `application/octet-stream`, Datei beginnt nicht mit `wOF2`, keine `fileUrl`, `fileUrl` gehört nicht zur eigenen Instanz | beim Holen                                       |
+
+Nur **Hinweise** (dieselbe Seite in mehreren Bereichen, Menüpunkt weg, keine Startseite, doppelter Pfad …) bauen und melden.
+Bilder kommen **anonym** (`ctBildAdresse`), höchstens vier gleichzeitig; eigene Schriften nur mit der Sitzung über
+`GET /api/files/<nr>/meta` → `fileUrl` (Anmeldeseiten kommen als `200 text/html` – deshalb prüft der Dienst den Inhalt, nicht den
+Statuscode). Mitgelieferte Schriften und Lizenzen werden aus `shared/website/schriften/` kopiert.
+
+**Schutz gegen Fremdes** (`fremdeNamen` in `baudienst/src/ziel.ts`, eine reine Funktion über eine Liste von Namen – der Webspace hat in
+W5-3 eine eigene Fassung dafür, siehe „Hochladen (W5-3)“): Im ersten Versuch von W5-0 führte der Zielpfad in die Live-WordPress-Seite. Ein Ordner mit Fremdem wird nie
+beschrieben. Ein leerer oder fehlender Ordner ist in Ordnung. (Auch eine `.DS_Store` des Finders zählt als fremd – bewusst streng.)
+
+## Hochladen (W5-3)
+
+Nach dem lokalen Bau lädt der Dienst `ZIEL_ORDNER/aktuell/` per **OpenSSH `sftp`** (Programm des Systems, keine npm-Abhängigkeit,
+Entscheidung E-W41) auf den Webspace `neu.ecg-donrath.de` und schaltet erst um, wenn alles da und geprüft ist. Fehlt `SFTP_HOST`, bleibt
+es beim lokalen Bau (wie in W5-2). Docker, NAS und Takt folgen in W5-4.
+
+| Einstellung        | Bedeutung                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `SFTP_HOST`        | Rechnername des Webspace (`www622.your-server.de`). **Steht er da, sind alle folgenden Werte Pflicht** (halb eingestellt ist ein Fehler). |
+| `SFTP_PORT`        | Vorgabe 22                                                                                                                                |
+| `SFTP_USER`        | Zugang, der **in den eigenen Ordner von `neu.ecg-donrath.de`** führt (nicht in die Live-WordPress-Seite – siehe Schutz gegen Fremdes)     |
+| `SFTP_PASSWORT`    | nie in Argumenten, Meldungen oder Dateien im Repo; nur in `.env.lokal` bzw. der Umgebung des Containers                                   |
+| `SFTP_KNOWN_HOSTS` | absoluter Pfad der `known_hosts`-Datei mit dem Hostschlüssel                                                                              |
+| `WEBSITE_ADRESSE`  | `https://neu.ecg-donrath.de` (ohne Pfad) – darüber prüft der Dienst, was ausgeliefert wird                                                |
+
+**Aufbau des Webspace:**
+
+```
+<Ordner von neu.ecg-donrath.de>/
+  .htaccess          zeigt auf EINE Version; Kommentarzeile „# baudienst v<N> <fingerabdruck>“ = was online ist
+  .htaccess.neu      nur während des Umschaltens
+  v1/ v2/ v3/        je ein kompletter Stand der Website
+    .dateien         Liste aller Dateien der Version (Größe + Pfad), per .htaccess gesperrt (403)
+```
+
+Der Webspace kennt weder rekursives Löschen noch Symlinks (gemessen in W5-0). Darum bekommt jeder Stand einen **neuen Ordner**; erst wenn
+er geprüft ist, schaltet EINE Datei um (`rename` über `.htaccess` ersetzt sie in einem Schritt). Die `.dateien` macht das Löschen
+einer alten Version gezielt möglich – gelöscht wird nie „alles unter `v<N>/`“, sondern genau, was dort verzeichnet ist.
+
+**Ablauf** (`baudienst/src/hochladen.ts`; Aufbau und Text der `.htaccess`: `webspace.ts`):
+
+1. Lokales prüfen (`index.html` da, nur sichere Namen) – bevor die Leitung berührt wird.
+2. Wurzel des Webspace lesen (`ls -la`); **Fremdes → Abbruch** (siehe unten). Lässt sich die Ausgabe nicht lesen (unbekanntes Format, kein
+   Eintrag `.`), bricht der Dienst ebenfalls ab – eine unlesbare Liste gilt nie als „leerer Ordner“, sonst bliebe Fremdes unsichtbar.
+3. Was ist online? `.htaccess` holen, Kommentarzeile lesen. **Gleicher Fingerabdruck und die Version existiert → „online unverändert“,
+   nichts wird geschrieben.** Das gilt auch, wenn der lokale Bau „unverändert“ meldet: So holt ein abgebrochener Upload beim nächsten
+   Lauf nach. Eine `.htaccess` ohne unsere Zeile gehört jemand anderem → Abbruch.
+4. Neue Version = größte vorhandene `v<Zahl>` + 1 (aus der Ordnerliste, nicht aus der `.htaccess`). `mkdir`, dann `.dateien` zuerst, dann
+   alle Ordner und Dateien (`put`, ein Batch, bis 5 Minuten).
+5. **Prüfen vor dem Umschalten:** Startseite, ein Stylesheet, ein Skript, eine Schrift und ein Bild (je falls vorhanden) werden per HTTP
+   direkt aus `WEBSITE_ADRESSE/v<neu>/…` geholt: Status 200 **und byte-gleich** mit der lokalen Datei. Sonst wird `v<neu>` gelöscht, die
+   alte Version bleibt online. (Das geht auch auf leerem Webspace ohne `.htaccess`, weil der Ordner dann einfach ausgeliefert wird.)
+6. **Umschalten:** `.htaccess.neu` hochladen, `rename .htaccess.neu .htaccess`. Meldet `sftp` dabei einen Fehler (auch eine
+   Zeitüberschreitung), wird **nachgesehen**, welche Version jetzt in der `.htaccess` steht – ist es die neue, gilt das Umschalten als
+   geglückt (Hinweis); ist es die alte, wird `v<neu>` gelöscht; ist es nicht lesbar, bleibt `v<neu>` liegen und der Lauf meldet „unklar“.
+7. **Nachprüfen:** `WEBSITE_ADRESSE/` liefert die neue Startseite (byte-gleich), `/gibt-es-nicht-<Zufall>` liefert 404. Sonst kommt die alte
+   `.htaccess` zurück (gab es keine, wird sie gelöscht) und `v<neu>` wird gelöscht.
+8. **Aufräumen:** Es bleiben die neue Version, die bisher online war und die **direkt vorherige** (zum Zurückschalten); ältere
+   `v<Zahl>` werden nach ihrer `.dateien` gelöscht (Dateien `rm`, Ordner von innen nach außen `rmdir`). Fehlt die `.dateien` oder bleibt
+   etwas übrig, **bleibt die Version liegen** und der Lauf meldet einen Hinweis. Ein Fehler beim Aufräumen macht den Lauf nicht kaputt.
+
+Ergebnis: `{ ergebnis: 'hochgeladen' | 'online-unveraendert' | 'abgebrochen', version, meldung, hinweise, dauerMs }`. Exit-Code 1 bei
+„abgebrochen“ (Bau oder Hochladen).
+
+**Abbruchregeln** – bei jeder bleibt die bisherige Version online:
+
+| Grund                                                                                                                                           | Wann                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Der lokale Bau ist abgebrochen                                                                                                                  | davor – es wird nichts hochgeladen                     |
+| Pfad mit Zeichen außerhalb von `A-Z a-z 0-9 . _ / -`, mit `..`, reservierte Datei (`.dateien`) im Bau, keine `index.html`                       | vor dem ersten SFTP-Aufruf                             |
+| **Fremdes auf dem Webspace** (alles außer `.htaccess`, `.htaccess.neu` und Ordnern `v<Zahl>`; eine einzige Datei genügt, z. B. `wp-config.php`) | beim Lesen der Wurzel – **kein schreibender Befehl**   |
+| `.htaccess` ohne unsere Kommentarzeile                                                                                                          | beim Lesen des Online-Stands                           |
+| `sftp` endet mit Exit ≠ 0, Zeitüberschreitung (60 s, beim Hochladen 5 min), Hostschlüssel unbekannt/geändert, falsches Passwort                 | jederzeit; `v<neu>` wird (wenn es unsere ist) gelöscht |
+| Prüfabruf: nicht erreichbar, Status ≠ 200 oder Inhalt weicht ab                                                                                 | vor dem Umschalten                                     |
+| Nachprüfung: Startseite falsch oder unbekannte Adresse nicht 404                                                                                | nach dem Umschalten – alte `.htaccess` zurück          |
+
+**Schutz gegen Fremdes auf dem Webspace** (`fremdeEintraege` in `webspace.ts`, eine eigene Fassung der Regel aus `ziel.ts` für die Namen
+dort): Die erste Messung in W5-0 landete mit einem falschen Zugang in der Live-WordPress-Seite. Der Dienst schreibt nur auf einen Webspace,
+auf dem ausschließlich Eigenes liegt – ein leerer ist in Ordnung. `mkdir` der neuen Version läuft allein: Scheitert es (der Ordner ist
+doch schon da), wird er **nicht** gelöscht, denn dann ist er nicht unserer.
+
+**Die `.htaccess`** (`htaccess(version, fingerabdruck)` in `webspace.ts`; Beispiel für `v3` siehe Test `webspace.test.ts`): Alles, was
+nicht mit `/v<Zahl>/` beginnt, wird intern nach `v<N>/` umgeschrieben; `ErrorDocument 404` zeigt auf `/v<N>/404.html`. **Ordner ohne
+Schrägstrich am Ende** (`/jugendabend`) würde Apache sonst nach `/v3/jugendabend/` umleiten – die Versionsnummer stünde in der Adresse.
+Eine Regel davor leitet auf `/jugendabend/` um (301), wenn `<Wurzel>/v3/jugendabend` ein Ordner ist (die Wurzel wird aus `%{REQUEST_FILENAME}` und `%{REQUEST_URI}` abgeleitet, nicht aus `DOCUMENT_ROOT` – auf geteiltem Hosting ist das nicht immer der ausgelieferte Ordner); danach greift die
+allgemeine Umschreibung. Keine Schleife: Die Umleitung gilt nur für Pfade, die nicht auf `/` enden, die Umschreibung nur für Pfade ohne
+`/v<Zahl>/` am Anfang. Zwischenspeicher (in `<IfModule mod_headers.c>`): HTML `no-cache`, `assets/` ein Jahr `immutable` (der Hash steht
+im Namen), Schriften und Bilder eine Woche. **Kein `Options -Indexes`:** Auf geteiltem Hosting hängt es von `AllowOverride Options` ab –
+ist es dort nicht erlaubt, antwortet die ganze Website mit 500. Ob es auf Hetzner geht, zeigt erst der echte Lauf; bis dahin kein Risiko.
+(Die Regeln wurden mit einem lokalen Apache 2.4 gegen ein Muster-Verzeichnis geprüft – mit `AllowOverride FileInfo` und mit einem
+`DocumentRoot`, der nicht der ausgelieferte Ordner ist: 301 mit Schrägstrich ohne Versionsnummer, `/` aus der Version, 404 mit der
+eigenen Seite, `.dateien` 403, Cache-Header. Ob Hetzner sich genauso verhält, zeigt erst der echte Lauf: `curl -sI https://neu.ecg-donrath.de/<ordner>`
+muss `301` auf `/<ordner>/` ohne `/v…` liefern.)
+
+**Zurückschalten** (Notfall): `npm run zurueck --workspace=baudienst` (Werte aus `baudienst/.env.lokal`) stellt die `.htaccess` auf die
+nächstkleinere vorhandene `v<N>` zurück (gleicher Weg: `.htaccess.neu` + `rename`; nichts wird gelöscht). Vorher prüft er, dass diese
+Version ganz da ist (Startseite, Stylesheet, Skript, Schrift, Bild per HTTP: Status 200 und die Größe aus ihrer `.dateien`), nachher
+Startseite und 404.
+Der Fingerabdruck der alten Version steht in deren `.dateien`. **Der nächste Lauf vergleicht ihn mit dem lokalen Stand:** Ist der ein
+anderer (der lokale Bau ist ja der, von dem man zurückgeschaltet hat), wird er als neue Version wieder hochgeladen. Das Zurückschalten hält
+also nur, bis der Dienst wieder läuft – bei einem Takt (W5-4) den Dienst vorher anhalten.
+
+**Hostschlüssel eintragen (einmalig, sicher):** `StrictHostKeyChecking=yes` – der Dienst verbindet sich nur mit einem Rechner, dessen Schlüssel
+in `SFTP_KNOWN_HOSTS` steht. Ein Schlüssel, den man einfach „nimmt“, schützt nicht; deshalb:
+
+1. Schlüssel holen, **noch nicht** in `known_hosts` schreiben: `ssh-keyscan -t ed25519,rsa www622.your-server.de > /tmp/hetzner-hostkeys`
+2. Fingerabdrücke anzeigen: `ssh-keygen -lf /tmp/hetzner-hostkeys -E sha256`
+3. **Vergleichen** mit dem Fingerabdruck, den Hetzner für diesen Webhosting-Server angibt (Hetzner-Konsole bzw. Hetzner-Dokumentation).
+   Stimmt er nicht überein: nicht eintragen, Alwin fragen.
+4. Erst dann: `cat /tmp/hetzner-hostkeys >> ~/.ssh/known_hosts` (oder in eine eigene Datei, deren Pfad `SFTP_KNOWN_HOSTS` nennt). Ändert
+   Hetzner den Schlüssel, bricht der Dienst ab („Host key verification failed“) – dann wieder von Schritt 1.
+
+Das Passwort geht über `SSH_ASKPASS` (`baudienst/askpass.sh`, enthält kein Passwort, antwortet nur auf eine Passwort-Frage) und die
+Umgebungsvariable `SFTP_PASSWORT` des `sftp`-Prozesses; `sftp` bekommt sonst nur `PATH` und `HOME`. Wichtig: `-b` setzt von sich aus
+`BatchMode=yes` und schaltet die Passwort-Abfrage ab – deshalb steht `-oBatchMode=no` **vor** `-b` (`ssh` nimmt die erste Angabe).
+
 ## Was noch fehlt
 
-W4 Bilder · W5 Bau-Dienst und Veröffentlichen · Release
+W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, und W5-3, das Hochladen per SFTP,
+sind da; Container und Takt folgen in W5-4, Termine und Beiträge in W5-5) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

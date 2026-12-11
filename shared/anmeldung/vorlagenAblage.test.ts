@@ -9,6 +9,9 @@ import {
   VORLAGEN_NICHT_EINGERICHTET,
   VorlageZuGross,
   alsVorlage,
+  darfVorlageEntfernen,
+  loeschKategorienAus,
+  vorlageEntfernen,
   vorlageAusWert,
   vorlageSpeichern,
   vorlageWert,
@@ -416,5 +419,125 @@ describe('vorlagenAblageSichern (Admin)', () => {
     ct.summaryKaputt = true;
     await expect(sichern()).rejects.toMatchObject({ art: 'unlesbar' });
     expect(ct.schreibende('PUT').filter((a) => a.pfad.startsWith('/permissions'))).toEqual([]);
+  });
+});
+
+describe('von: wer die Vorlage gespeichert hat (A5b)', () => {
+  const KAT = 100;
+  const neu = (von?: number | null) => ({
+    name: 'Freizeit',
+    gruppe: 'Lobpreisteam',
+    heute: HEUTE,
+    einstellungen: veranstaltung(),
+    ...(von === undefined ? {} : { von }),
+  });
+  const lesen = (value: string) => vorlageAusWert({ id: 1, dataCategoryId: KAT, value })!;
+
+  it('wird mit der Vorlage geschrieben und wieder gelesen', () => {
+    expect(lesen(vorlageWert(neu(42))).von).toBe(42);
+  });
+
+  it('ohne Angabe oder unbekannt: kein Feld im Wert, gelesen als null', () => {
+    for (const von of [undefined, null]) {
+      const wert = vorlageWert(neu(von));
+      expect(JSON.parse(wert)).not.toHaveProperty('von');
+      expect(lesen(wert).von).toBeNull();
+    }
+  });
+
+  it('ein Wert von vor A5b (ohne Feld) bleibt lesbar – wird nicht verworfen', () => {
+    const roh = JSON.parse(vorlageWert(neu(42))) as Record<string, unknown>;
+    delete roh.von;
+    const v = lesen(JSON.stringify(roh));
+    expect(v).toMatchObject({ name: 'Freizeit', von: null });
+  });
+
+  it('Unsinn im Feld macht die Vorlage nicht unlesbar, nur ohne Ersteller', () => {
+    const roh = JSON.parse(vorlageWert(neu(42))) as Record<string, unknown>;
+    for (const von of ['42', -1, 1.5, null, {}]) {
+      expect(lesen(JSON.stringify({ ...roh, von })).von).toBeNull();
+    }
+  });
+
+  it('Ersetzen einer gleichnamigen Vorlage setzt von auf die ersetzende Person', async () => {
+    ct.kategorien = [{ id: KAT, shorty: VORLAGEN_KATEGORIE.kuerzel, name: 'x' }];
+    await vorlageSpeichern(ct.modulPort, MODUL, neu(1), V);
+    expect(await vorlageSpeichern(ct.modulPort, MODUL, neu(2), V)).toBe('ersetzt');
+    const r = await vorlagenLesen(ct.modulPort, MODUL);
+    expect(r.art === 'gelesen' && r.vorlagen.map((v) => v.von)).toEqual([2]);
+  });
+});
+
+describe('darfVorlageEntfernen / loeschKategorienAus (A5b)', () => {
+  it('Ersteller darf; Fremde nicht; Löschrecht an der Kategorie darf immer', () => {
+    expect(darfVorlageEntfernen({ von: 5 }, 5, false)).toBe(true);
+    expect(darfVorlageEntfernen({ von: 5 }, 6, false)).toBe(false);
+    expect(darfVorlageEntfernen({ von: 5 }, 6, true)).toBe(true);
+  });
+
+  it('ich unbekannt oder Vorlage ohne Ersteller: zählt nie als Ersteller (null ≠ null)', () => {
+    expect(darfVorlageEntfernen({ von: 5 }, null, false)).toBe(false);
+    expect(darfVorlageEntfernen({ von: null }, null, false)).toBe(false);
+    expect(darfVorlageEntfernen({ von: null }, 5, false)).toBe(false);
+    expect(darfVorlageEntfernen({ von: null }, null, true)).toBe(true);
+  });
+
+  it('die Kategorien aus /permissions/global → anmeldungen[„delete custom data“]; fehlt es: keine', () => {
+    expect(loeschKategorienAus({ anmeldungen: { 'delete custom data': [54, 55] } })).toEqual([
+      54, 55,
+    ]);
+    expect(loeschKategorienAus({ anmeldungen: { 'delete custom data': [54, 'x'] } })).toEqual([54]);
+    expect(loeschKategorienAus({ anmeldungen: { 'view custom data': [54] } })).toEqual([]);
+    expect(loeschKategorienAus({ churchcore: {} })).toEqual([]);
+    expect(loeschKategorienAus(null)).toEqual([]);
+  });
+});
+
+describe('vorlageEntfernen (A5b)', () => {
+  const KAT = 100;
+  const eintrag = (id: number, name: string) => ({
+    id,
+    dataCategoryId: KAT,
+    value: vorlageWert({ name, gruppe: 'G', heute: HEUTE, einstellungen: veranstaltung() }),
+  });
+  beforeEach(() => {
+    ct.kategorien = [{ id: KAT, shorty: VORLAGEN_KATEGORIE.kuerzel, name: 'x' }];
+    ct.werte = [eintrag(1, 'Eins'), eintrag(2, 'Zwei')];
+  });
+  const namen = async () => {
+    const r = await vorlagenLesen(ct.modulPort, MODUL);
+    return r.art === 'gelesen' ? r.vorlagen.map((v) => v.name) : null;
+  };
+
+  it('204: nur dieser Wert ist weg, nachgelesen steht die andere noch da', async () => {
+    await vorlageEntfernen(ct.modulPort, MODUL, 1);
+    expect(ct.schreibende('DELETE')).toHaveLength(1);
+    expect(await namen()).toEqual(['Zwei']);
+  });
+
+  it('404 (schon weg) ist Erfolg', async () => {
+    await vorlageEntfernen(ct.modulPort, MODUL, 1);
+    await expect(vorlageEntfernen(ct.modulPort, MODUL, 1)).resolves.toBeUndefined();
+    expect(await namen()).toEqual(['Zwei']);
+  });
+
+  it('keine Kategorie mehr: nichts zu entfernen, kein Fehler, kein Schreibaufruf', async () => {
+    ct.kategorien = [];
+    await expect(vorlageEntfernen(ct.modulPort, MODUL, 1)).resolves.toBeUndefined();
+    expect(ct.schreibende('DELETE')).toHaveLength(0);
+  });
+
+  it('500, 403 und Netzfehler werfen – die Vorlage bleibt', async () => {
+    for (const status of [500, 403, undefined]) {
+      const p = {
+        ...ct.modulPort,
+        schreibe: () =>
+          Promise.reject(
+            Object.assign(new Error('kaputt'), status === undefined ? {} : { status }),
+          ),
+      };
+      await expect(vorlageEntfernen(p, MODUL, 1)).rejects.toThrow('kaputt');
+    }
+    expect(await namen()).toEqual(['Eins', 'Zwei']);
   });
 });

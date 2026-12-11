@@ -83,6 +83,8 @@ const na = vi.mocked(NA);
 // A5: eigene Vorlagen (Fenster „Neue Veranstaltung“) und „Als Vorlage speichern“ (⋯-Menü) – die Ablage selbst: `vorlagenAblage.test.ts`.
 vi.mock('./vorlagenAblage', () => ({
   eigeneVorlagen: vi.fn().mockResolvedValue([]),
+  entfernenRechte: vi.fn().mockResolvedValue({ ich: null, admin: false }),
+  entferneVorlage: vi.fn(),
   vorlagenEinrichtenWennAdmin: vi.fn().mockResolvedValue(undefined),
   alsVorlageSpeichern: vi.fn(),
 }));

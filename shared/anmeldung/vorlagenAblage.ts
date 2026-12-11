@@ -17,7 +17,10 @@
  *   ersetzt; danach nachgelesen – ein 201 ist kein Beleg.
  * - **Einrichten (Admin, „Berechtigungen verwalten“):** Kategorie anlegen, den Trägern von „Anmeldungen sehen“ die vier
  *   Rechte ergänzen (Kategorie sehen, Daten sehen, anlegen, ändern). Nur ergänzen, nie entziehen, nachgelesen.
- *   Löschen kennt A5 nicht.
+ *   Löschen bekommt niemand eingeräumt.
+ * - **Entfernen (A5b):** `vorlageEntfernen` löscht den Wert („schon weg“ = 404 ist kein Fehler, alles andere wirft); wer
+ *   es darf, entscheidet `darfVorlageEntfernen`: die Person, die sie gespeichert hat (`von`), und wer in ChurchTools
+ *   „Daten löschen“ an der Kategorie hat (Admins). Der Aufrufer liest danach NEU – ein Erfolgssignal ist kein Beleg.
  */
 import {
   rechteErgaenzenAn,
@@ -33,12 +36,14 @@ import {
   modulSuchen,
   wertAendern,
   wertAnlegen,
+  wertLoeschen,
   werteLesen,
   type KategorieAngabe,
   type ModulPort,
   type Wert,
 } from '../ct/modulDaten';
 import { datenRechteLesen, zielName } from './nachweisStandAblage';
+import { NACHWEIS_MODULRECHT } from './nachweise';
 import { STANDARD_BEZAHLUNG } from './bezahlung';
 import {
   einstellungenEntpacken,
@@ -162,6 +167,8 @@ export interface GespeicherteVorlage {
   gruppe: string;
   /** `YYYY-MM-DD`. */
   gespeichert: string;
+  /** Personen-Nr. dessen, der sie gespeichert hat – `null` bei Werten von vor A5b (bleiben lesbar). */
+  von: number | null;
   /** Die Startwerte (schon durch `alsVorlage`). */
   einstellungen: OeffentlicheEinstellungen;
 }
@@ -175,6 +182,8 @@ export interface NeueVorlage {
   heute: string;
   /** Die Einstellungen der Veranstaltung – `alsVorlage` wird hier angewandt. */
   einstellungen: OeffentlicheEinstellungen;
+  /** Die speichernde Person (Personen-Nr.); unbekannt (`null`/fehlt) → nicht gespeichert, dann darf nur ein Admin entfernen. */
+  von?: number | null;
 }
 
 interface Ablage {
@@ -184,6 +193,8 @@ interface Ablage {
   beschreibung: string;
   gruppe: string;
   gespeichert: string;
+  /** Fehlt bei Werten von vor A5b und wenn die Person unbekannt war. */
+  von?: number;
   einstellungen: string;
 }
 
@@ -207,6 +218,7 @@ export function vorlageWert(v: NeueVorlage): string {
     beschreibung: vorlagenBeschreibung(abzug, v.gruppe),
     gruppe: v.gruppe,
     gespeichert: v.heute,
+    ...(typeof v.von === 'number' ? { von: v.von } : {}),
     einstellungen: einstellungenPacken(abzug),
   } satisfies Ablage);
   if (text.length > MAX_ZEICHEN) throw new VorlageZuGross(text.length);
@@ -217,7 +229,7 @@ export function vorlageWert(v: NeueVorlage): string {
 export function vorlageAusWert(w: Wert): GespeicherteVorlage | null {
   const a = inhaltAus<Partial<Record<keyof Ablage, unknown>>>(w, ART, FASSUNG);
   if (!a) return null;
-  const { name, beschreibung, gruppe, gespeichert, einstellungen } = a;
+  const { name, beschreibung, gruppe, gespeichert, einstellungen, von } = a;
   if (
     typeof name !== 'string' ||
     !name.trim() ||
@@ -230,7 +242,16 @@ export function vorlageAusWert(w: Wert): GespeicherteVorlage | null {
     return null;
   const e = einstellungenEntpacken(einstellungen);
   if (!e) return null;
-  return { wertId: w.id, name, beschreibung, gruppe, gespeichert, einstellungen: e };
+  // `von` ist Beiwerk: fehlt es oder ist es kaputt, bleibt die Vorlage lesbar (nur ohne Ersteller).
+  return {
+    wertId: w.id,
+    name,
+    beschreibung,
+    gruppe,
+    gespeichert,
+    von: typeof von === 'number' && Number.isInteger(von) && von > 0 ? von : null,
+    einstellungen: e,
+  };
 }
 
 /** Alle lesbaren Vorlagen: neueste zuerst, bei gleichem Tag nach Name. */
@@ -305,6 +326,48 @@ export async function vorlageSpeichern(
       'ChurchTools hat die Vorlage nicht übernommen. Bitte noch einmal versuchen.',
     );
   return da ? 'ersetzt' : 'neu';
+}
+
+// ── Entfernen ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Die Meldung, wenn ChurchTools das Entfernen ablehnt (403). */
+export const VORLAGE_ENTFERNEN_VERWEIGERT =
+  'Du darfst diese Vorlage nicht entfernen. Das dürfen nur die Person, die sie gespeichert hat, und Admins.';
+
+/**
+ * **Darf diese Person die Vorlage entfernen?** – wer sie gespeichert hat (`von === ich`; ist `ich` unbekannt, zählt das
+ * nicht) ODER wer in ChurchTools „Daten löschen“ an der Kategorie der Vorlagen hat (`darfLoeschen`, aus
+ * `loeschKategorienAus`; so sieht es bei Admins aus). Ersteller dürfen in ChurchTools eigene Werte auch ohne dieses Recht
+ * löschen (gemessen 11.12.2026).
+ */
+export function darfVorlageEntfernen(
+  v: Pick<GespeicherteVorlage, 'von'>,
+  ich: number | null,
+  darfLoeschen: boolean,
+): boolean {
+  return darfLoeschen || (ich !== null && v.von !== null && v.von === ich);
+}
+
+/** Die Kategorien, an denen die Person Daten löschen darf – aus dem Rohwert von `/permissions/global`. */
+export function loeschKategorienAus(globaleRechte: unknown): number[] {
+  const modul = (globaleRechte as Record<string, unknown> | null)?.[NACHWEIS_MODULRECHT.modul];
+  const roh = (modul as Record<string, unknown> | null | undefined)?.['delete custom data'];
+  return Array.isArray(roh) ? roh.filter((x): x is number => typeof x === 'number') : [];
+}
+
+/**
+ * **Eine Vorlage entfernen.** „Schon weg“ (404) ist Erfolg, ebenso eine Kategorie, die es nicht mehr gibt. Alles andere
+ * (Netz, 5xx, 403) wirft – die Vorlage steht dann noch. Der Aufrufer liest danach neu (`vorlagenLesen`).
+ */
+export async function vorlageEntfernen(
+  p: ModulPort,
+  modul: number,
+  wertId: number,
+  verweigert: string = VORLAGE_ENTFERNEN_VERWEIGERT,
+): Promise<void> {
+  const kategorie = await kategorieSuchen(p, modul, VORLAGEN_KATEGORIE.kuerzel);
+  if (kategorie === null) return;
+  await wertLoeschen(p, modul, kategorie, wertId, verweigert);
 }
 
 // ── Einrichten (Admin) ───────────────────────────────────────────────────────────────────────────────────────────

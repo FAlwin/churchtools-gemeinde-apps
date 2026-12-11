@@ -1,0 +1,3 @@
+### Neu (Anmeldungen)
+
+- **Eigene Vorlagen wieder entfernen:** In „Neue Veranstaltung“ hat jede Vorlage unter „Eure Vorlagen“ rechts ein kleines ⋯ mit „Entfernen“. Nach einer Nachfrage („Vorlage entfernen?“) ist sie für alle Teams weg; Veranstaltungen, die schon daraus entstanden sind, bleiben unverändert. Entfernen dürfen die Person, die die Vorlage gespeichert hat, und Admins. Gab es nur diese eine Vorlage, stehen danach wieder die „Vorschläge zum Start“. Klappt das Entfernen nicht (zum Beispiel keine Verbindung), steht der Grund in der Nachfrage und die Vorlage bleibt. Vorlagen, die vor dieser Änderung gespeichert wurden, können nur Admins entfernen.

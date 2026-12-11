@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
+import { useLaden } from '@ui/ct/useLaden';
 import { BildKachel } from '@ui/bedienung/BildKachel';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { Sheet } from '@ui/fenster/Sheet';
@@ -89,26 +90,30 @@ export function BildWaehlen({
   const loeschbar = loeschen !== null && gewaehlteBilder.length === 1 ? gewaehlteBilder[0] : null;
   const loeschbarId = loeschbar?.bild.id ?? null;
   const benutzungPruefen = loeschen?.benutzung;
-  const [benutzung, setBenutzung] = useState<{ id: string; lage: Benutzung } | null>(null);
-  const [neuPruefen, setNeuPruefen] = useState(0);
-  useEffect(() => {
-    if (!benutzungPruefen || loeschbarId === null) return;
-    const bild = bilder.find((b) => b.bild.id === loeschbarId);
-    if (!bild) return;
-    let aktuell = true;
-    benutzungPruefen(bild, ausserdem).then(
-      (lage) => aktuell && setBenutzung({ id: loeschbarId, lage }),
-      () =>
-        aktuell && setBenutzung({ id: loeschbarId, lage: { art: 'unklar', grund: UNKLAR_TEXT } }),
-    );
-    return () => {
-      aktuell = false;
-    };
+  // Frisch gelesen je gewähltem Bild (über `useLaden`: späte Antworten zu einem anderen Bild zählen nicht). Die Kennung
+  // reist mit, damit auch zwischen Auswahl und Laden nie die Lage eines anderen Bildes gilt.
+  const { stand: benutzungStand, neu: benutzungNeu } = useLaden<{ id: string; lage: Benutzung }>(
+    () => {
+      if (!benutzungPruefen || loeschbarId === null) return null;
+      const bild = bilder.find((b) => b.bild.id === loeschbarId);
+      if (!bild) return null;
+      return benutzungPruefen(bild, ausserdem).then((lage) => ({ id: loeschbarId, lage }));
+    },
     // `bilder` bleibt draußen: Eine neu gelesene Liste ändert nichts daran, wo das Bild steckt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [benutzungPruefen, loeschbarId, neuPruefen, ausserdem]);
+    [benutzungPruefen, loeschbarId, ausserdem],
+  );
   /** Die Lage zum gerade gewählten Bild – `null`, solange sie noch gelesen wird (dann bleibt „Löschen“ gesperrt). */
-  const lage = loeschbarId !== null && benutzung?.id === loeschbarId ? benutzung.lage : null;
+  const lage: Benutzung | null =
+    loeschbarId === null
+      ? null
+      : benutzungStand.art === 'fertig'
+        ? benutzungStand.daten.id === loeschbarId
+          ? benutzungStand.daten.lage
+          : null
+        : benutzungStand.art === 'fehler'
+          ? { art: 'unklar', grund: UNKLAR_TEXT }
+          : null;
   const [frage, setFrage] = useState(false);
   const [loeschtGerade, setLoeschtGerade] = useState(false);
   const [loeschFehler, setLoeschFehler] = useState<string | null>(null);
@@ -120,17 +125,16 @@ export function BildWaehlen({
       try {
         await loeschen.ausfuehren(bild, ausserdem);
         setWahl((w) => w.filter((id) => id !== bild.bild.id));
-        setBenutzung(null);
         setFrage(false);
       } catch (e) {
         setLoeschFehler(fehlerMeldung(e).text);
-        setNeuPruefen((n) => n + 1); // vielleicht ist es inzwischen benutzt – die Infozeile neu lesen
+        benutzungNeu(); // vielleicht ist es inzwischen benutzt – die Infozeile neu lesen
         neu();
       } finally {
         setLoeschtGerade(false);
       }
     },
-    [loeschen, ausserdem, neu],
+    [loeschen, ausserdem, neu, benutzungNeu],
   );
 
   const klick = (b: AblageBild) => {

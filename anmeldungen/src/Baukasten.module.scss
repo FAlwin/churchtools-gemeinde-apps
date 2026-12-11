@@ -707,6 +707,22 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+// Gesperrt (A2-4): „Weitere Personen“/„Kinder anmelden“ lassen sich mit Anmeldungen nicht mehr hinzufügen oder tauschen.
+.zeileGesperrt {
+  cursor: not-allowed;
+  color: var(--text2);
+
+  small {
+    display: block;
+    font-size: 12px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: none;
+    }
+  }
+}
 // Unter „Schon im Formular“ gibt es nichts zu ziehen – ein Tipp springt zur Frage.
 .zeileSprung {
   cursor: pointer;
@@ -1150,17 +1166,7 @@
   color: var(--red);
 }
 
-// ── „Wer meldet sich an?“ in der Leiste und das ⓘ „Woher kommt das?“ (Entwurf v5, 14.10.2026) ──
-.werWahl {
-  display: grid;
-  gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-
-  .gruppe {
-    margin: 2px 0 0;
-  }
-}
+// ── Das ⓘ „Woher kommt das?“ (Entwurf v5, 14.10.2026) ──
 .info {
   display: inline-grid;
   place-items: center;
@@ -1802,4 +1808,80 @@
   .listeSpalte {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+}
+
+// ── Der Kasten „Weitere Personen“/„Kinder“ als eigenes Element (A2-4, Entwurf A v4) ──
+// Ein Rahmen im ChurchTools-Blau, damit man sieht: Das ist EIN Baustein, der sich als Ganzes ziehen lässt. ✕ und
+// Bearbeitung wie an einer Frage; die Haken stehen in der Bearbeitung des Kastens.
+.kastenHuelle {
+  position: relative;
+  margin: 6px -10px;
+  padding: 8px 10px;
+  border: 2px solid color-mix(in srgb, var(--blue) 40%, transparent);
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--blue) 5%, transparent);
+  cursor: pointer;
+  transition: background-color 0.12s;
+
+  @media (hover: hover) {
+    &:hover {
+      background: color-mix(in srgb, var(--blue) 9%, transparent);
+    }
+    &:hover > .entfernen {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  &:focus-within > .entfernen {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.kastenHuelle.aktiv {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.kastenHuelle.ziehbar {
+  cursor: grab;
+}
+.kastenBearbeiten {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--blue) 25%, transparent);
+  cursor: default;
+}
+.kastenText {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text2);
+}
+.kastenHaken {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+}
+.kastenGrund {
+  display: block;
+  margin: 2px 0 0 24px;
+  font-size: 12px;
+  color: var(--text2);
+}
+.kastenFuss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }

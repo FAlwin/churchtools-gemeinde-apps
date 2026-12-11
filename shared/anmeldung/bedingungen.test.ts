@@ -255,7 +255,7 @@ describe('pruefeAntworten – Pflicht nur, solange sichtbar', () => {
   const basis = { taufe: 'Ja', zeitraum: ['TeensWoche'], begleit: 'Nein' };
 
   it('ausgeblendete Pflichtfragen halten nicht auf', () => {
-    expect(pruefeAntworten(f, antworten(basis))).toEqual([]);
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, antworten(basis))).toEqual([]);
   });
 
   it('auch je Person – jede Person für sich', () => {
@@ -269,14 +269,17 @@ describe('pruefeAntworten – Pflicht nur, solange sichtbar', () => {
       ],
     };
     const p = (essen: string) => ({ pname: { vor: 'A', nach: 'B' }, essen });
-    expect(pruefeAntworten(g, antworten({}, [p('Nein'), p('Ja')]))).toEqual([
-      'personen.1.allergie',
-    ]);
+    expect(
+      pruefeAntworten({ wer: 'familie', formular: g }, antworten({}, [p('Nein'), p('Ja')])),
+    ).toEqual(['personen.1.allergie']);
   });
 
   it('sichtbare Pflichtfragen schon', () => {
     expect(
-      pruefeAntworten(f, antworten({ ...basis, zeitraum: ['KidsWoche'], begleit: 'Ja' })),
+      pruefeAntworten(
+        { wer: 'familie', formular: f },
+        antworten({ ...basis, zeitraum: ['KidsWoche'], begleit: 'Ja' }),
+      ),
     ).toEqual(['anmeldung.kids1', 'anmeldung.begleitNamen']);
   });
 });

@@ -29,7 +29,7 @@ function Probe({ start, pruefen = false }: { start?: Antwort; pruefen?: boolean 
   const [wert, setWert] = useState<Antwort>(start);
   const fehler = pruefen
     ? pruefeAntworten(
-        { anmeldung: [FELD], person: [] },
+        { wer: 'einzeln', formular: { anmeldung: [FELD], person: [] } },
         { anmeldung: { inv: wert }, personen: [{}] },
       ).filter((x) => x !== 'personen')
     : [];

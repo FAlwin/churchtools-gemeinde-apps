@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
-import { amEnde } from '@shared/anmeldung/bedingungen';
+import { ersteFuelltAus, gefragt, mehrerePersonen, reihe } from '@shared/anmeldung/teilnehmende';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -49,6 +49,11 @@ export interface BaukastenHaken {
   hinweisText?: (wo: string) => ReactNode;
   /** F2c: der feste Balken „Schritt 1“ ganz oben – nur, wenn das Formular Schritte hat. */
   schrittEins?: ReactNode;
+  /**
+   * A2-4: Die Hülle um den Kasten „Weitere Personen“ (`weitere`: darin eine Vorschau von Person 2 ohne eigene Hüllen)
+   * bzw. „Kinder“ (`kinder`: darin die echten Felder mit ihren Hüllen) – ein eigenes, ziehbares Element.
+   */
+  kasten?: (art: 'weitere' | 'kinder', inhalt: ReactNode) => ReactNode;
 }
 
 /**
@@ -107,7 +112,8 @@ export function AnmeldeFormular({
     zeigen,
     bedingt,
   } = useBedingungen(e.formular, () => start ?? leereAntworten(), !baukasten);
-  // E79: Einzelpersonen geben den Namen nur einmal an – Person 1 heißt wie der Kontakt (`einzelnName.ts`). Alles
+  // E79/A2-3b: Wer ausfüllt und teilnimmt (`einzeln`, `familie`), gibt den Namen nur einmal an – Person 1 heißt wie der
+  // Kontakt (`einzelnName.ts`). Alles
   // Weitere (Prüfung, Zusammenfassung, Absenden) rechnet mit diesen Antworten.
   const antworten = useMemo(() => kontaktnameEinsetzen(e, eingaben), [e, eingaben]);
   // F2b: das Formular in Schritten (Entwurf f2-schritte-v1) – im Baukasten nicht, dort steht alles auf einer Bühne.
@@ -132,12 +138,18 @@ export function AnmeldeFormular({
   const echt = !!onAbsenden && !vorschau && !probe && !baukasten;
 
   const sichtbar = (f: Feld) => f.zustand !== 'aus';
-  // In der gespeicherten Reihenfolge – im Baukasten lässt sich jedes Feld verschieben, auch Name, E-Mail und
-  // Bemerkungen. Nur der Datenschutz steht immer am Ende, direkt vor dem Absenden.
-  const kopf = e.formular.anmeldung.filter((f) => sichtbar(f) && zeigen(f) && !amEnde(f));
-  const ende = e.formular.anmeldung.filter((f) => sichtbar(f) && zeigen(f) && f.typ === 'privacy');
-  const preisFeld = e.formular.anmeldung.find((f) => f.typ === 'price' && sichtbar(f));
-  const personFelder = e.formular.person.filter((f) => sichtbar(f) && !personNameVersteckt(e, f));
+  // A2-3a: Die Reihenfolge kommt aus `reihe` – dieselbe Quelle wie die Seiten (`formularSchritte.ts`). Anmeldungsfragen
+  // über dem Kasten, die Personen, Anmeldungsfragen darunter; Preis und Datenschutz an ihrer Stelle. Fest am Ende steht
+  // nur „Verbindlich anmelden“. Ältere Einstellungen: wie bisher (Kontakt, Personen, Preis, Datenschutz).
+  const folge = reihe(e.formular);
+  // Der Preisbereich zeigt sich nur mit Auswahl oder Extras – sonst steht der Betrag allein in der Summe unten.
+  const preisBereich = e.preis.grundpreis.art === 'auswahl' || e.preis.extras.length > 0;
+  // Im Baukasten steht der Preis immer da (mit Platzhalter): Er ist ein Baustein, den man an seine Stelle ziehen kann.
+  const gezeigt = (f: Feld) =>
+    sichtbar(f) &&
+    (f.typ === 'price' ? preisBereich || !!baukasten : zeigen(f)) &&
+    schritt.zeigtKontakt(f);
+  const personFelder = e.formular.person.filter(sichtbar);
   // Derselbe Tag, an dem ChurchTools löscht – die eine Regel aus `termin.ts`.
   const loeschtag = loeschDatum(e);
   // Dieselbe Buchung wie beim Abschicken (`buchungAus`) – angezeigter und gespeicherter Betrag sind eine Regel.
@@ -232,7 +244,13 @@ export function AnmeldeFormular({
     schritt.zurueck();
     nachOben();
   }
-  const kopfHier = kopf.filter(schritt.zeigtKontakt);
+  const kopfHier = folge.oben.filter(gezeigt);
+  // Unter dem Kasten: Der letzte Teil (nach dem letzten Preis) steht mit Summe und „Anmelden“ in einem Abschnitt –
+  // so sah es immer aus (Preis, darunter Datenschutz und Summe).
+  const untenHier = folge.unten.filter(gezeigt);
+  const preisZuletzt = untenHier.map((f) => f.typ).lastIndexOf('price');
+  const untenVorher = untenHier.slice(0, preisZuletzt + 1);
+  const untenSchluss = untenHier.slice(preisZuletzt + 1);
   // F2b: Auf späteren Seiten steht der Name nicht mehr dabei – dort heißt die Person wie eingetragen (Entwurf).
   const namen = personenNamen(e, antworten);
   const mitNamen = schritt.mit && !schritt.personenAnlegen;
@@ -241,6 +259,257 @@ export function AnmeldeFormular({
       Zurück
     </button>
   );
+
+  /** Eine Anmeldungsfrage – über oder unter dem Kasten, auch der Datenschutz (er nennt den Löschtag). */
+  const anmeldungFeld = (f: Feld) =>
+    f.typ === 'price'
+      ? huelle(f, 'anmeldung', preisAbschnitt(f))
+      : huelle(
+          f,
+          'anmeldung',
+          <FeldEingabe
+            key={f.id}
+            feld={f}
+            pfad={`anmeldung.${f.id}`}
+            wert={antworten.anmeldung[f.id]}
+            onWert={(w) => setAnmeldung(f.id, w)}
+            {...freiEingabe(antworten.anmeldung, f.id, setAnmeldung)}
+            fehler={fehler}
+            zusatz={baukasten?.hinweis?.(f.id)}
+            loeschtag={loeschtag}
+            {...bedingt(f, `anmeldung.${f.id}`)}
+          />,
+        );
+
+  /** Der Preisbereich (Auswahl und Extras) an der Stelle des Preis-Felds. */
+  const preisAbschnitt = (preisFeld: Feld) => (
+    <section key={preisFeld.id} className={s.sec}>
+      <h2>{mitHinweis(preisFeld.frage, baukasten?.hinweis?.('preis'))}</h2>
+      {baukasten?.hinweisText?.('preis')}
+      {baukasten && !preisBereich && (
+        <p className={s.hintline}>
+          Der Preis erscheint hier, sobald es eine Auswahl oder Extras gibt – sonst steht der Betrag
+          nur in der Summe.
+        </p>
+      )}
+      {e.preis.grundpreis.art === 'auswahl' && (
+        <div className={s.pf}>
+          <label htmlFor="af-option">
+            {e.preis.grundpreis.auswahlName}
+            <span className={s.req} aria-hidden="true">
+              *
+            </span>
+          </label>
+          <select
+            id="af-option"
+            value={option}
+            onChange={(ev) => setOption(Number(ev.target.value))}
+          >
+            {e.preis.grundpreis.optionen.map((o, i) => (
+              <option key={o.name} value={i} disabled={optionRest(o) === 0}>
+                {o.name} · {euroText(o.preisCent)} pro Person
+                {optionRest(o) === 0 ? ' – ausgebucht' : ''}
+              </option>
+            ))}
+          </select>
+          {gewaehlt && mehrAlsVorgesehen(gewaehlt, personenMitPlatz) && (
+            <p className={s.platzHinweis}>
+              „{gewaehlt.name}“ ist für {gewaehlt.personenJe}{' '}
+              {gewaehlt.personenJe === 1 ? 'Person' : 'Personen'} gedacht – ihr meldet{' '}
+              {personenMitPlatz} an. Passt das? Anmelden geht trotzdem.
+            </p>
+          )}
+        </div>
+      )}
+      {e.preis.extras.length > 0 && (
+        <div className={s.pf}>
+          <span className={s.lab}>Extras</span>
+          <div className={s.choices}>
+            {e.preis.extras.map((x, i) => (
+              <label key={x.bezeichnung} className={s.choice}>
+                <input
+                  type="checkbox"
+                  checked={extras[i] ?? false}
+                  onChange={(ev) =>
+                    setExtras(extras.map((c, j) => (i === j ? ev.target.checked : c)))
+                  }
+                />
+                <span>
+                  {x.bezeichnung} (+{euroText(x.preisCent)}
+                  {x.gilt === 'person' ? ' pro Person' : ''})
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+
+  /** Anmeldungsfragen in Abschnitten: der Preis als eigener, die übrigen am Stück zusammen. */
+  const abschnitte = (liste: Feld[]) => {
+    const aus: ReactNode[] = [];
+    let stueck: Feld[] = [];
+    const schliessen = () => {
+      if (stueck.length)
+        aus.push(
+          <section key={`s-${stueck[0].id}`} className={s.sec}>
+            {stueck.map(anmeldungFeld)}
+          </section>,
+        );
+      stueck = [];
+    };
+    for (const f of liste) {
+      if (f.typ !== 'price') stueck.push(f);
+      else {
+        schliessen();
+        aus.push(anmeldungFeld(f));
+      }
+    }
+    schliessen();
+    return aus;
+  };
+
+  // ── Die Personen (A2-3b, E86) ──
+  // Füllt Person 1 selbst aus (`einzeln`, `familie`), stehen ihre Fragen oben bei „Deine Angaben“ – ohne „Person 1“.
+  // Bei „Weitere Personen“ folgen Person 2 … N im Kasten, je nur mit den Fragen, die auch für sie gelten (`gefragt`).
+  // Bei „Kinder anmelden“ bleibt alles, wie es war.
+  const fuellt = ersteFuelltAus(e.wer);
+  // Im Baukasten gilt dieselbe Regel wie im Formular: Person 1 heißt wie der Kontakt (Name oben nicht gezeichnet), das
+  // Namensfeld gehört zu Person 2 … N – im Baukasten steht es in der Vorschau des Kastens „Weitere Personen“.
+  const nameVersteckt = (f: Feld, i: number) => personNameVersteckt(e, f, i);
+  /** Die Fragen, die Person `i` auf dieser Seite sieht – dieselbe Regel wie beim Prüfen (`gefragt`, `pruefeAntworten`). */
+  const felderVon = (i: number) =>
+    personFelder.filter(
+      (f) => gefragt(e, f, i) && !nameVersteckt(f, i) && zeigen(f, i) && schritt.zeigtPerson(f),
+    );
+  const ichFelder = fuellt && schritt.mitPersonen ? felderVon(0) : [];
+  const personFeld = (p: Antworten['personen'][number], i: number, f: Feld, vorschau = false) =>
+    (vorschau ? (_f: Feld, _b: 'anmeldung' | 'person', inhalt: ReactNode) => inhalt : huelle)(
+      f,
+      'person',
+      <FeldEingabe
+        key={f.id}
+        feld={f}
+        pfad={`personen.${i}.${f.id}`}
+        wert={p[f.id]}
+        onWert={(w) => setPerson(i, f.id, w)}
+        {...freiEingabe(p, f.id, (k, w) => setPerson(i, k, w))}
+        fehler={fehler}
+        zusatz={baukasten?.hinweis?.(f.id)}
+        {...bedingt(f, `personen.${i}.${f.id}`, i)}
+      />,
+    );
+  const platzBanner = (
+    <div className={s.platzBanner} role="status">
+      <b>Alle Plätze sind belegt.</b> Anmeldungen kommen auf die Warteliste und rücken nach, wenn
+      Plätze frei werden.
+    </div>
+  );
+  // Person 1 heißt bei „Deine Angaben“ „du“ – die Hinweise sprechen sie so an.
+  const platzHinweise = (i: number) => {
+    const wen = fuellt && i === 0 ? 'dich' : `${wer} ${i + 1}`;
+    return (
+      <>
+        {/* Ohne eigenen Kopf steht das Schildchen von Person 1 hier. */}
+        {fuellt && i === 0 && nichtAlle && plan?.[0] === 'platz' && (
+          <p>
+            <small className={s.platzJa}>Du bekommst einen Platz</small>
+          </p>
+        )}
+        {plan?.[i] === 'warteliste' && !alleWarten && (
+          <p className={s.platzHinweis}>
+            Für {wen} ist kein Platz mehr frei – {fuellt && i === 0 ? 'du kommst' : 'es kommt'} auf
+            die <b>Warteliste</b> und {fuellt && i === 0 ? 'rückst' : 'rückt'} nach, wenn ein Platz
+            frei wird.{fuellt && i === 0 ? '' : ' Wenn du das nicht möchtest: „Entfernen“.'}
+          </p>
+        )}
+        {plan?.[i] === 'kein' && (
+          <p className={`${s.platzHinweis} ${s.platzHinweisRot}`}>
+            Für {wen} ist kein Platz mehr frei, und es gibt keine Warteliste
+            {fuellt && i === 0 ? '.' : ' – bitte „Entfernen“.'}
+          </p>
+        )}
+      </>
+    );
+  };
+  const personenFehlt = <p className={s.warnline}>Bitte mindestens eine Person eintragen.</p>;
+  /** Eine Person mit eigenem Kopf: jedes Kind, bei „Weitere Personen“ Person 2 … N (Person 1 steht oben, ohne Kopf). */
+  const personKarte = (p: Antworten['personen'][number], i: number, vorschau = false) => (
+    <div key={i} className={s.person}>
+      <div className={s['person-top']}>
+        <strong>
+          {mitNamen && namen[i] !== `${wer} ${i + 1}` ? (
+            <>
+              {namen[i]}{' '}
+              <small className={s.personNr}>
+                {wer} {i + 1}
+              </small>
+            </>
+          ) : (
+            <>
+              {wer} {i + 1}
+            </>
+          )}
+          {baukasten && mehrerePersonen(e.wer) && (
+            <small className={s.wiederholt}>
+              wiederholt sich für {kinder ? 'jedes Kind' : 'jede Person'}
+            </small>
+          )}
+          {nichtAlle && plan?.[i] === 'platz' && (
+            <small className={s.platzJa}>bekommt einen Platz</small>
+          )}
+          {plan?.[i] === 'warteliste' && <small className={s.platzWarte}>Warteliste</small>}
+          {plan?.[i] === 'kein' && <small className={s.platzNein}>kein Platz</small>}
+        </strong>
+        {!baukasten && schritt.personenAnlegen && antworten.personen.length > 1 && (
+          <button
+            type="button"
+            className={s.xbtn}
+            onClick={() =>
+              setAntworten((a) => ({
+                ...a,
+                personen: a.personen.filter((_, j) => j !== i),
+              }))
+            }
+          >
+            Entfernen
+          </button>
+        )}
+      </div>
+      {platzHinweise(i)}
+      {/* Ein Schritt (Seitenumbruch) gehört nicht in die Vorschau – er steht schon oben bei den echten Feldern. */}
+      {felderVon(i)
+        .filter((f) => !(vorschau && f.typ === 'schritt'))
+        .map((f) => personFeld(p, i, f, vorschau))}
+    </div>
+  );
+  const dazuKnopf = mehrerePersonen(e.wer) && (
+    <>
+      {naechster === 'kein' && (
+        <p className={`${s.platzHinweis} ${s.platzHinweisRot}`} role="status">
+          <b>Kein Platz mehr frei</b> – {kinder ? 'ein weiteres Kind' : 'eine weitere Person'} kann
+          nicht angemeldet werden (es gibt keine Warteliste).
+        </p>
+      )}
+      <button
+        type="button"
+        className={s.addbtn}
+        disabled={naechster === 'kein' || fragtNach}
+        onClick={() => void hinzufuegen()}
+      >
+        + {kinder ? 'Weiteres Kind' : 'Weitere Person'}
+      </button>
+    </>
+  );
+
+  /** Im Baukasten steckt der Kasten in einer eigenen Hülle (ziehbar, mit Bearbeitung); sonst steht er einfach da. */
+  const inKasten = (art: 'weitere' | 'kinder', inhalt: ReactNode) =>
+    baukasten?.kasten ? (
+      <Fragment key={`kasten-${art}`}>{baukasten.kasten(art, inhalt)}</Fragment>
+    ) : (
+      inhalt
+    );
 
   return (
     <FormularRahmen
@@ -309,156 +578,66 @@ export function AnmeldeFormular({
             />
           )}
           {baukasten?.schrittEins}
-          {kopfHier.length > 0 && (
+          {(kopfHier.length > 0 || ichFelder.length > 0) && (
             <section className={s.sec}>
               <h2>
                 {mitHinweis(
-                  // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
-                  schritt.mit && !schritt.erste
-                    ? 'Für die ganze Anmeldung'
-                    : kinder
-                      ? 'Kontakt der Eltern'
-                      : 'Deine Kontaktdaten',
+                  // A2-3b: Wer selbst teilnimmt, gibt oben seine Angaben – Kontakt und eigene Fragen in einem Block.
+                  fuellt
+                    ? 'Deine Angaben'
+                    : // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
+                      schritt.mit && !schritt.erste
+                      ? 'Für die ganze Anmeldung'
+                      : 'Kontakt der Eltern',
                   baukasten?.hinweis?.('kontakt'),
                 )}
               </h2>
               {baukasten?.hinweisText?.('kontakt')}
-              {kopfHier.map((f) =>
-                huelle(
-                  f,
-                  'anmeldung',
-                  <FeldEingabe
-                    key={f.id}
-                    feld={f}
-                    pfad={`anmeldung.${f.id}`}
-                    wert={antworten.anmeldung[f.id]}
-                    onWert={(w) => setAnmeldung(f.id, w)}
-                    {...freiEingabe(antworten.anmeldung, f.id, setAnmeldung)}
-                    fehler={fehler}
-                    zusatz={baukasten?.hinweis?.(f.id)}
-                    {...bedingt(f, `anmeldung.${f.id}`)}
-                  />,
-                ),
+              {kopfHier.map(anmeldungFeld)}
+              {fuellt && schritt.mitPersonen && (
+                <>
+                  {alleWarten && platzBanner}
+                  {platzHinweise(0)}
+                  {ichFelder.map((f) => personFeld(antworten.personen[0] ?? {}, 0, f))}
+                  {fehler.includes('personen') && personenFehlt}
+                </>
               )}
             </section>
           )}
-          {schritt.mitPersonen && (
-            <section className={s.sec}>
-              <h2>
-                {mitHinweis(
-                  kinder ? 'Welche Kinder meldest du an?' : 'Wer nimmt teil?',
-                  baukasten?.hinweis?.('teil'),
-                )}
-              </h2>
-              {baukasten?.hinweisText?.('teil')}
-              {alleWarten && (
-                <div className={s.platzBanner} role="status">
-                  <b>Alle Plätze sind belegt.</b> Anmeldungen kommen auf die Warteliste und rücken
-                  nach, wenn Plätze frei werden.
-                </div>
-              )}
-              {personen.map((p, i) => (
-                <div key={i} className={s.person}>
-                  <div className={s['person-top']}>
-                    <strong>
-                      {mitNamen && namen[i] !== `${wer} ${i + 1}` ? (
-                        <>
-                          {namen[i]}{' '}
-                          <small className={s.personNr}>
-                            {wer} {i + 1}
-                          </small>
-                        </>
-                      ) : (
-                        <>
-                          {wer} {i + 1}
-                        </>
-                      )}
-                      {baukasten && e.wer !== 'einzeln' && (
-                        <small className={s.wiederholt}>
-                          wiederholt sich für {kinder ? 'jedes Kind' : 'jede Person'}
-                        </small>
-                      )}
-                      {nichtAlle && plan?.[i] === 'platz' && (
-                        <small className={s.platzJa}>bekommt einen Platz</small>
-                      )}
-                      {plan?.[i] === 'warteliste' && (
-                        <small className={s.platzWarte}>Warteliste</small>
-                      )}
-                      {plan?.[i] === 'kein' && <small className={s.platzNein}>kein Platz</small>}
-                    </strong>
-                    {!baukasten && schritt.personenAnlegen && antworten.personen.length > 1 && (
-                      <button
-                        type="button"
-                        className={s.xbtn}
-                        onClick={() =>
-                          setAntworten((a) => ({
-                            ...a,
-                            personen: a.personen.filter((_, j) => j !== i),
-                          }))
-                        }
-                      >
-                        Entfernen
-                      </button>
-                    )}
-                  </div>
-                  {plan?.[i] === 'warteliste' && !alleWarten && (
-                    <p className={s.platzHinweis}>
-                      Für {wer} {i + 1} ist kein Platz mehr frei – es kommt auf die{' '}
-                      <b>Warteliste</b> und rückt nach, wenn ein Platz frei wird. Wenn du das nicht
-                      möchtest: „Entfernen“.
-                    </p>
-                  )}
-                  {plan?.[i] === 'kein' && (
-                    <p className={`${s.platzHinweis} ${s.platzHinweisRot}`}>
-                      Für {wer} {i + 1} ist kein Platz mehr frei, und es gibt keine Warteliste –
-                      bitte „Entfernen“.
-                    </p>
-                  )}
-                  {personFelder
-                    .filter((f) => zeigen(f, i) && schritt.zeigtPerson(f))
-                    .map((f) =>
-                      huelle(
-                        f,
-                        'person',
-                        <FeldEingabe
-                          key={f.id}
-                          feld={f}
-                          pfad={`personen.${i}.${f.id}`}
-                          wert={p[f.id]}
-                          onWert={(w) => setPerson(i, f.id, w)}
-                          {...freiEingabe(p, f.id, (k, w) => setPerson(i, k, w))}
-                          fehler={fehler}
-                          zusatz={baukasten?.hinweis?.(f.id)}
-                          {...bedingt(f, `personen.${i}.${f.id}`, i)}
-                        />,
-                      ),
-                    )}
-                </div>
-              ))}
-              {e.wer !== 'einzeln' && schritt.personenAnlegen && naechster === 'kein' && (
-                <p className={`${s.platzHinweis} ${s.platzHinweisRot}`} role="status">
-                  <b>Kein Platz mehr frei</b> –{' '}
-                  {kinder ? 'ein weiteres Kind' : 'eine weitere Person'} kann nicht angemeldet
-                  werden (es gibt keine Warteliste).
-                </p>
-              )}
-              {e.wer !== 'einzeln' && schritt.personenAnlegen && (
-                <button
-                  type="button"
-                  className={s.addbtn}
-                  disabled={naechster === 'kein' || fragtNach}
-                  onClick={() => void hinzufuegen()}
-                >
-                  + {kinder ? 'Weiteres Kind' : 'Weitere Person'}
-                </button>
-              )}
-              {fehler.includes('personen') && (
-                <p className={s.warnline}>Bitte mindestens eine Person eintragen.</p>
-              )}
-            </section>
-          )}
+          {schritt.mitPersonen &&
+            !fuellt &&
+            inKasten(
+              'kinder',
+              <section className={s.sec}>
+                <h2>{mitHinweis('Welche Kinder meldest du an?', baukasten?.hinweis?.('teil'))}</h2>
+                {baukasten?.hinweisText?.('teil')}
+                {alleWarten && platzBanner}
+                {personen.map((p, i) => personKarte(p, i))}
+                {schritt.personenAnlegen && dazuKnopf}
+                {fehler.includes('personen') && personenFehlt}
+              </section>,
+            )}
+          {schritt.mitPersonen &&
+            mehrerePersonen(e.wer) &&
+            fuellt &&
+            (baukasten || schritt.personenAnlegen || personen.length > 1) &&
+            inKasten(
+              'weitere',
+              <section className={s.sec}>
+                <h2>{mitHinweis('Weitere Personen', baukasten?.hinweis?.('teil'))}</h2>
+                {baukasten?.hinweisText?.('teil')}
+                {baukasten
+                  ? // Im Baukasten nur eine Vorschau von Person 2 – ohne Hüllen (die echten Felder stehen oben bei
+                    // „Deine Angaben“, jede Kennung nur einmal).
+                    personKarte(antworten.personen[1] ?? antworten.personen[0] ?? {}, 1, true)
+                  : personen.slice(1).map((p, j) => personKarte(p, j + 1))}
+                {(baukasten || schritt.personenAnlegen) && dazuKnopf}
+              </section>,
+            )}
+          {abschnitte(untenVorher)}
+          {!schritt.letzte && abschnitte(untenSchluss)}
           {!schritt.letzte && (
-            // F2b: Seiten vor der letzten enden mit „Weiter“ – Preis, Datenschutz und Anmelden kommen am Schluss.
+            // F2b: Seiten vor der letzten enden mit „Weiter“ – „Verbindlich anmelden“ steht nur auf der letzten.
             <section className={s.sec}>
               {fehler.length > 0 && (
                 <p className={s.warnline} role="alert">
@@ -473,85 +652,9 @@ export function AnmeldeFormular({
               </div>
             </section>
           )}
-          {schritt.letzte &&
-            preisFeld &&
-            (e.preis.grundpreis.art === 'auswahl' || e.preis.extras.length > 0) && (
-              <section className={s.sec}>
-                <h2>{mitHinweis(preisFeld.frage, baukasten?.hinweis?.('preis'))}</h2>
-                {baukasten?.hinweisText?.('preis')}
-                {e.preis.grundpreis.art === 'auswahl' && (
-                  <div className={s.pf}>
-                    <label htmlFor="af-option">
-                      {e.preis.grundpreis.auswahlName}
-                      <span className={s.req} aria-hidden="true">
-                        *
-                      </span>
-                    </label>
-                    <select
-                      id="af-option"
-                      value={option}
-                      onChange={(ev) => setOption(Number(ev.target.value))}
-                    >
-                      {e.preis.grundpreis.optionen.map((o, i) => (
-                        <option key={o.name} value={i} disabled={optionRest(o) === 0}>
-                          {o.name} · {euroText(o.preisCent)} pro Person
-                          {optionRest(o) === 0 ? ' – ausgebucht' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    {gewaehlt && mehrAlsVorgesehen(gewaehlt, personenMitPlatz) && (
-                      <p className={s.platzHinweis}>
-                        „{gewaehlt.name}“ ist für {gewaehlt.personenJe}{' '}
-                        {gewaehlt.personenJe === 1 ? 'Person' : 'Personen'} gedacht – ihr meldet{' '}
-                        {personenMitPlatz} an. Passt das? Anmelden geht trotzdem.
-                      </p>
-                    )}
-                  </div>
-                )}
-                {e.preis.extras.length > 0 && (
-                  <div className={s.pf}>
-                    <span className={s.lab}>Extras</span>
-                    <div className={s.choices}>
-                      {e.preis.extras.map((x, i) => (
-                        <label key={x.bezeichnung} className={s.choice}>
-                          <input
-                            type="checkbox"
-                            checked={extras[i] ?? false}
-                            onChange={(ev) =>
-                              setExtras(extras.map((c, j) => (i === j ? ev.target.checked : c)))
-                            }
-                          />
-                          <span>
-                            {x.bezeichnung} (+{euroText(x.preisCent)}
-                            {x.gilt === 'person' ? ' pro Person' : ''})
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
           {schritt.letzte && (
             <section className={s.sec}>
-              {ende.map((f) =>
-                huelle(
-                  f,
-                  'anmeldung',
-                  <FeldEingabe
-                    key={f.id}
-                    feld={f}
-                    pfad={`anmeldung.${f.id}`}
-                    wert={antworten.anmeldung[f.id]}
-                    onWert={(w) => setAnmeldung(f.id, w)}
-                    {...freiEingabe(antworten.anmeldung, f.id, setAnmeldung)}
-                    fehler={fehler}
-                    zusatz={baukasten?.hinweis?.(f.id)}
-                    loeschtag={loeschtag}
-                    {...bedingt(f, `anmeldung.${f.id}`)}
-                  />,
-                ),
-              )}
+              {untenSchluss.map(anmeldungFeld)}
               {kostet && (
                 <div className={s.sumbox} aria-label="Preis">
                   {zeilen.map((p, i) => (

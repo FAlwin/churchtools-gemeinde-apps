@@ -5,6 +5,7 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
 import { Icon } from '@ui/icons/icons';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 import {
   berechnePreis,
   euroText,
@@ -100,7 +101,7 @@ export function PreiseKarte({
   geburtsdatum: boolean;
   darf: boolean;
   onOeffnen: (w: PreisFenster) => void;
-  /** Zum Fenster „Wer meldet sich an?“, wo das Geburtsdatum eingeschaltet wird. */
+  /** In den Baukasten, wo das Geburtsdatum als Baustein dazukommt (der Hinweis dort hat den Knopf). */
   onGeburtsdatum: () => void;
 }) {
   const auf = (w: PreisFenster) => (darf ? () => onOeffnen(w) : undefined);
@@ -119,7 +120,7 @@ export function PreiseKarte({
           <p>{ohneGeburtsdatumText(wozu)}</p>
           {darf && (
             <FensterKnopf art="zweit" onClick={onGeburtsdatum}>
-              Geburtsdatum abfragen
+              Im Formular ergänzen
             </FensterKnopf>
           )}
         </div>
@@ -573,7 +574,7 @@ function AlterFenster(props: FensterProps) {
       </p>
       {!props.geburtsdatum && (
         <p className={f.fehler}>
-          Das Geburtsdatum wird noch nicht abgefragt – einschalten unter „Wer meldet sich an?“.
+          Das Geburtsdatum wird noch nicht abgefragt – als Baustein im Formular ergänzen.
         </p>
       )}
       <ul className={f.optionen}>
@@ -965,7 +966,7 @@ export function ProbeRechnen({
     extras: angekreuzt,
   });
   const fruehbucher = preis.anpassungen.some((a) => a.bedingung === 'fruehbucher');
-  const mehrere = wer !== 'einzeln';
+  const mehrere = mehrerePersonen(wer);
 
   return (
     <section className={s.karte} aria-label="Probe rechnen">

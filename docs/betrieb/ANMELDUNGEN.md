@@ -447,7 +447,7 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
 - **Preise** stellt die Leitung auf der Seite der Veranstaltung ein. Gerechnet wird immer in derselben
   Reihenfolge: Grundpreis → Alter → Rabatte und Zuschläge → Extras. Mit **„Probe rechnen“** prüft man an
   einer Beispielfamilie, ob herauskommt, was man erwartet; das Formular rechnet genauso.
-- **Preise nach Alter** brauchen das Geburtsdatum (unter „Wer meldet sich an?“). Gezählt wird das Alter am
+- **Preise nach Alter** brauchen das Geburtsdatum (ein Baustein im Formular; bei „Weitere Personen“ mit dem Haken „Für jede weitere Person fragen“). Gezählt wird das Alter am
   ersten Tag der Veranstaltung.
 - **Preise ändern** geht auch, wenn es schon Anmeldungen gibt. Wer angemeldet ist, behält seinen Betrag.
 - **Bankverbindung:** je Veranstaltung („wie eine frühere“ übernimmt sie). Sie steht im öffentlichen
@@ -477,11 +477,18 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
     „Computer/Handy“ und „Vorschau“ (zum Ausprobieren, ohne Bearbeiten).
   - **Woher kommt was?** Ein kleines ⓘ steht dort, wo etwas Pflicht ist oder aus einer Einstellung kommt
     (Name, E-Mail, Name jeder Person, Geburtsdatum, Datenschutz, „Wer nimmt teil?“, „Auswahl und Extras“);
-    antippen zeigt den Grund. **„Wer meldet sich an?“** lässt sich oben in der Leiste „Bausteine“ umstellen –
-    dieselbe Einstellung wie an der Karte im Bereich „Vorbereiten“. Das **Geburtsdatum** ist ein Baustein wie
-    jeder andere: Brauchen es Preise nach Alter, der Geschwister-Rabatt oder „Nur Kinder“ und fehlt es (oder ist
-    es nicht Pflicht), steht beim Preis bzw. bei den Kindern ein Hinweis mit dem Knopf „Geburtsdatum hinzufügen“
-    bzw. „als Pflicht“ – von selbst ändert sich nichts.
+    antippen zeigt den Grund. **„Weitere Personen“** und **„Kinder anmelden“** sind Bausteine in der Leiste
+    („Personen“): Höchstens einer steht im Formular, ein zweiter tauscht den ersten, ohne beides meldet sich eine
+    Person an (die frühere Auswahl „Wer meldet sich an?“ gibt es nicht mehr; die Karte „Formular“ nennt den
+    Baustein). Der Baustein ist ein eigener Kasten: ziehbar zwischen die Anmeldungsfragen – nicht hinter den
+    Preis, der aus den Personen darüber rechnet –, mit ✕ zum Herausnehmen. Wählt man den Kasten an, steht darin je
+    Personenfrage der Haken **„Für jede weitere Person fragen“** (aus = nur die erste Person wird gefragt). Gibt
+    es schon Anmeldungen, lassen sich der Baustein und die Haken nicht mehr ändern; der Grund steht daneben.
+    Der **Preis** lässt sich ebenfalls ziehen (nie vor den Kasten). Das **Geburtsdatum** ist ein Baustein wie
+    jeder andere: Brauchen es Preise nach Alter, der Geschwister-Rabatt oder „Kinder anmelden“ und fehlt es (oder
+    ist es nicht Pflicht, bei „Weitere Personen“ auch: nur für die erste Person), steht beim Preis bzw. bei den
+    Kindern ein Hinweis mit dem Knopf „Geburtsdatum hinzufügen“, „als Pflicht“ bzw. „Für weitere Personen
+    fragen“ – von selbst ändert sich nichts.
   - **Erziehungsberechtigte und Unterschrift** (empfohlene Bausteine, in der Vorlage „Kinder-Event“ schon drin,
     je einmal je Anmeldung): Bei „Erziehungsberechtigte“ tragen Gäste Name und Telefon ein (eine zweite Person
     freiwillig) und setzen das Häkchen „erziehungsberechtigt und einverstanden“. Die **Unterschrift** zeichnen sie

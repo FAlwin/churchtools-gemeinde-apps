@@ -92,19 +92,16 @@ describe('Pflicht (F4)', () => {
     const e = mitAdresse('anmeldung', 'pflicht');
     const a = antworten();
     a.anmeldung.adresse = { strasse: 'Hauptstr. 4', plz: ' ', ort: '' };
-    expect(pruefeAntworten(e.formular, a)).toEqual([
-      'anmeldung.adresse.plz',
-      'anmeldung.adresse.ort',
-    ]);
+    expect(pruefeAntworten(e, a)).toEqual(['anmeldung.adresse.plz', 'anmeldung.adresse.ort']);
     a.anmeldung.adresse = HAUPT;
-    expect(pruefeAntworten(e.formular, a)).toEqual([]);
+    expect(pruefeAntworten(e, a)).toEqual([]);
   });
 
   it('je Person: der Pfad nennt die Person', () => {
     const e = mitAdresse('person', 'pflicht');
     const a = antworten();
     a.personen[0].adresse = HAUPT;
-    expect(pruefeAntworten(e.formular, a)).toEqual([
+    expect(pruefeAntworten(e, a)).toEqual([
       'personen.1.adresse.strasse',
       'personen.1.adresse.plz',
       'personen.1.adresse.ort',
@@ -112,7 +109,7 @@ describe('Pflicht (F4)', () => {
   });
 
   it('freiwillig: leer ist in Ordnung', () => {
-    expect(pruefeAntworten(mitAdresse('anmeldung').formular, antworten())).toEqual([]);
+    expect(pruefeAntworten(mitAdresse('anmeldung'), antworten())).toEqual([]);
   });
 });
 

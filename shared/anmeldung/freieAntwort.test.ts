@@ -215,23 +215,23 @@ describe('Pflicht und Leeren (F3a)', () => {
     const x = einst();
     const a = mitFrei();
     delete a.personen[0]['foto.frei'];
-    expect(pruefeAntworten(x.formular, a)).toEqual(['personen.0.foto.frei']);
+    expect(pruefeAntworten(x, a)).toEqual(['personen.0.foto.frei']);
     a.personen[0]['foto.frei'] = '   ';
-    expect(pruefeAntworten(x.formular, a)).toEqual(['personen.0.foto.frei']);
+    expect(pruefeAntworten(x, a)).toEqual(['personen.0.foto.frei']);
     a.personen[0]['foto.frei'] = 'frage die Eltern';
-    expect(pruefeAntworten(x.formular, a)).toEqual([]);
+    expect(pruefeAntworten(x, a)).toEqual([]);
   });
 
   it('kein Fehler: freiwillige Frage, ohne Textfeld, oder die freie Antwort nicht gewählt', () => {
     // Lena hat „Sonstiges“ bei den freiwilligen Bereichen ohne Text gewählt.
-    expect(pruefeAntworten(einst().formular, mitFrei())).toEqual([]);
+    expect(pruefeAntworten(einst(), mitFrei())).toEqual([]);
     const ohne = mitFrei();
     delete ohne.personen[0]['foto.frei'];
-    expect(pruefeAntworten(einst('ohne').formular, ohne)).toEqual([]);
+    expect(pruefeAntworten(einst('ohne'), ohne)).toEqual([]);
     const ja = mitFrei();
     ja.personen[0].foto = 'Ja';
     delete ja.personen[0]['foto.frei'];
-    expect(pruefeAntworten(einst().formular, ja)).toEqual([]);
+    expect(pruefeAntworten(einst(), ja)).toEqual([]);
   });
 
   it('Leeren: der Text geht nur mit, solange die freie Antwort gewählt ist (und die Frage zu sehen)', () => {
@@ -325,7 +325,7 @@ describe('Anzeige und Rückweg (F3a)', () => {
     expect(a.personen[1 - i].bereich).toEqual([FREI_STANDARD]);
     expect(a.personen[1 - i]['bereich.frei']).toBeUndefined();
     // Der Text ist zurück – die Pflicht der freien Antwort ist erfüllt (Name und E-Mail stehen an der Person).
-    expect(pruefeAntworten(x.formular, a).filter((w) => w.endsWith('.frei'))).toEqual([]);
+    expect(pruefeAntworten(x, a).filter((w) => w.endsWith('.frei'))).toEqual([]);
   });
 
   it('Mehrfachauswahl mit unbekannter Antwort: der Text aus ChurchTools bleibt, wie er ist', () => {

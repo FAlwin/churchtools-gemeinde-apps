@@ -258,7 +258,7 @@ describe('Anmeldeformular (A5)', () => {
     }
   });
 
-  it('Familie: Name je Person bleibt – Kontakt plus Person 1 und Person 2 fragen ihn, ohne Namen geht es nicht', () => {
+  it('Familie (A2-3b): Person 1 heißt wie der Kontakt – Kontakt und Person 2 fragen den Namen, ohne geht es nicht', () => {
     const e = { ...freizeit(), wer: 'familie' as const };
     const muster = musterAntworten(e, HEUTE);
     const start = { ...muster, personen: muster.personen.map(({ pname: _weg, ...p }) => p) };
@@ -270,7 +270,9 @@ describe('Anmeldeformular (A5)', () => {
         start={start}
       />,
     );
-    expect(screen.getAllByLabelText(/Vorname/)).toHaveLength(3);
+    expect(screen.getAllByLabelText(/Vorname/)).toHaveLength(2);
+    expect(document.getElementById('af-personen.0.pname-vor')).toBeNull();
+    expect(document.getElementById('af-personen.1.pname-vor')).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/Ich bin einverstanden/));
     fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
     expect(screen.queryByText('Danke für die Anmeldung!')).toBeNull();
@@ -399,8 +401,10 @@ describe('Haken für den Baukasten (A5)', () => {
         }}
       />,
     );
-    // Musterdaten haben zwei Personen – der Baukasten zeigt eine.
-    expect(gesehen.filter((x) => x === 'person:pname')).toHaveLength(1);
+    // Musterdaten haben zwei Personen – der Baukasten zeigt eine. Bei „Weitere Personen“ (freizeit) heißt Person 1 wie
+    // der Kontakt (kein Namensfeld, A2-4); das Namensfeld steht nur in der Vorschau von Person 2, ohne Hülle.
+    expect(gesehen.filter((x) => x === 'person:pname')).toHaveLength(0);
+    expect(gesehen.filter((x) => x === 'person:allergy')).toHaveLength(1);
     expect(gesehen).toContain('anmeldung:mail');
     expect(gesehen).toContain('anmeldung:priv');
     expect(gesehen).not.toContain('person:foto'); // aus
@@ -920,10 +924,11 @@ describe('Formular in Schritten (F2b)', () => {
   it('Seite 1: Fortschritt, nur die Kontakt-Fragen, „Weiter“ statt Preis, Datenschutz und Anmelden', () => {
     zeigen(inSchritten());
     expect(stand()).toBe('Schritt 1 von 3 · Deine Angaben');
-    expect(screen.getByText('Deine Kontaktdaten')).toBeTruthy();
+    // A2-3b: Person 1 füllt aus – oben „Deine Angaben“ (Kontakt und ihre eigenen Fragen).
+    expect(screen.getByRole('heading', { name: 'Deine Angaben' })).toBeTruthy();
     // Die Kontakt-Frage von Seite 2 steht nicht schon hier.
     expect(screen.queryByText('Möchtet ihr mitarbeiten?')).toBeNull();
-    expect(screen.queryByText('Wer nimmt teil?')).toBeNull();
+    expect(screen.queryByText('Weitere Personen')).toBeNull();
     expect(screen.queryByLabelText(/Ich bin einverstanden/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Verbindlich anmelden' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zurück' })).toBeNull();
@@ -934,9 +939,11 @@ describe('Formular in Schritten (F2b)', () => {
     const { container } = zeigen(inSchritten());
     weiter();
     expect(stand()).toBe('Schritt 2 von 3 · Wer kommt mit');
-    expect(screen.getByText('Für die ganze Anmeldung')).toBeTruthy();
+    // Oben die Fragen der Anmeldung und von Person 1, darunter der Kasten mit Person 2.
+    expect(screen.getByRole('heading', { name: 'Deine Angaben' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Weitere Personen' })).toBeTruthy();
     // Nur die Fragen dieser Seite: Name des Kontakts, T-Shirt und Anreise stehen woanders.
-    expect(screen.queryByText('Deine Kontaktdaten')).toBeNull();
+    expect(document.getElementById('af-anmeldung.name-vor')).toBeNull();
     expect(screen.queryAllByLabelText(/T-Shirt/)).toHaveLength(0);
     expect(screen.queryAllByLabelText(/Anreise/)).toHaveLength(0);
     // „Mitarbeit?“ und Fotos je Person fehlen → markiert, man bleibt hier.
@@ -1016,7 +1023,8 @@ describe('Formular in Schritten (F2b)', () => {
     const { container } = zeigen(inSchritten());
     weiter();
     expect(screen.getByRole('button', { name: '+ Weitere Person' })).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Entfernen' })).toHaveLength(2);
+    // Person 1 füllt aus – entfernen lässt sich nur Person 2 (A2-3b).
+    expect(screen.getAllByRole('button', { name: 'Entfernen' })).toHaveLength(1);
     ja(container, 'anmeldung.mit', 'Nein');
     ja(container, 'personen.0.foto');
     ja(container, 'personen.1.foto');
@@ -1024,8 +1032,8 @@ describe('Formular in Schritten (F2b)', () => {
     expect(screen.queryByRole('button', { name: '+ Weitere Person' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Entfernen' })).toBeNull();
     expect(screen.getAllByLabelText(/Anreise/)).toHaveLength(2);
-    // Hier steht der Name nicht mehr dabei – die Personen heißen wie eingetragen.
-    expect(screen.getAllByText(/Maria Beispiel/).length).toBeGreaterThan(0);
+    // Hier steht der Name nicht mehr dabei – Person 2 heißt wie eingetragen, Person 1 steht bei „Deine Angaben“.
+    expect(screen.getByRole('heading', { name: 'Deine Angaben' })).toBeTruthy();
     expect(screen.getByText('Jonas Beispiel')).toBeTruthy();
   });
 
@@ -1059,7 +1067,7 @@ describe('Formular in Schritten (F2b)', () => {
     expect(screen.queryByText(/^Schritt \d+ von/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zurück' })).toBeNull();
-    expect(screen.getByText('Wer nimmt teil?')).toBeTruthy();
+    expect(screen.getByText('Weitere Personen')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Verbindlich anmelden' })).toBeTruthy();
   });
 
@@ -1074,7 +1082,8 @@ describe('Formular in Schritten (F2b)', () => {
     );
     expect(screen.queryByText(/^Schritt \d+ von/)).toBeNull();
     expect(screen.getByText('Schritt · Mitarbeit')).toBeTruthy();
-    expect(screen.getByLabelText(/Anreise/)).toBeTruthy();
+    // Person 1 mit echten Feldern; dazu die Vorschau von Person 2 im Kasten (A2-4) – ihr Schritt-Balken fehlt.
+    expect(screen.getAllByLabelText(/Anreise/).length).toBeGreaterThan(0);
   });
 });
 
@@ -1432,5 +1441,96 @@ describe('Absenden mit Liste und langen Texten (F6b)', () => {
       target: { value: 'a'.repeat(3600) },
     });
     expect(screen.getByText('3.600 von 4.000 Zeichen')).toBeTruthy();
+  });
+});
+
+// ── A2-3b: Person 1 füllt aus (E86) ──
+describe('Person 1 füllt aus (A2-3b)', () => {
+  afterEach(() => vi.useRealTimers());
+  /** „Weitere Personen“, „Fotos“ als Pflicht und nur für die erste Person. */
+  function familie(): OeffentlicheEinstellungen {
+    const e = { ...freizeit(), wer: 'familie' as const };
+    e.formular.person = e.formular.person.map((f) =>
+      f.id === 'foto' ? { ...f, zustand: 'pflicht' as const, nurErste: true as const } : f,
+    );
+    return e;
+  }
+  const kasten = () =>
+    screen.getByRole('heading', { name: 'Weitere Personen' }).closest('section')!;
+  const fotoFrage = (c: ParentNode, i: number) =>
+    c.querySelector(`input[name="af-personen.${i}.foto"]`);
+
+  it('Familie: oben „Deine Angaben“ ohne „Person 1“; der Kasten ist anfangs leer bis auf den Knopf', () => {
+    zeigen(familie(), false);
+    expect(screen.getByRole('heading', { name: 'Deine Angaben' })).toBeTruthy();
+    expect(screen.queryByText('Wer nimmt teil?')).toBeNull();
+    expect(screen.queryByText(/^Person 1/)).toBeNull();
+    // Der Name von Person 1 ist der Kontaktname – ihr Namensfeld fehlt, ihre eigenen Fragen stehen oben.
+    expect(document.getElementById('af-personen.0.pname-vor')).toBeNull();
+    expect(fotoFrage(document, 0)).toBeTruthy();
+    expect(within(kasten()).queryAllByRole('textbox')).toHaveLength(0);
+    expect(within(kasten()).getByRole('button', { name: '+ Weitere Person' })).toBeTruthy();
+  });
+
+  it('Familie: Person 2 im Kasten ohne die Frage „nur für die erste Person“ – sie hält das Anmelden nicht auf', async () => {
+    const e = familie();
+    const muster = musterAntworten(e, HEUTE);
+    // Wie ein Gast: Person 1 ohne eigenen Namen, Person 2 hat die Foto-Frage nie gesehen.
+    const start = {
+      ...muster,
+      personen: muster.personen.map(({ pname, foto: _weg, ...p }, i) =>
+        i === 0 ? { ...p, foto: 'Ja' } : { ...p, pname },
+      ),
+    };
+    const onAbsenden = vi.fn().mockResolvedValue({
+      personen: [
+        { index: 0, name: 'Maria Beispiel', ergebnis: 'angemeldet' },
+        { index: 1, name: 'Jonas Beispiel', ergebnis: 'angemeldet' },
+      ],
+      mail: '',
+    } satisfies Abgeschickt);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-16T10:00:00Z'));
+    render(
+      <AnmeldeFormular
+        ansicht={{ basis: BASIS, name: 'F', gemeinde: 'ECG', einstellungen: e, freiePlaetze: 3 }}
+        heute={HEUTE}
+        start={start}
+        onAbsenden={onAbsenden}
+      />,
+    );
+    expect(within(kasten()).getByText('Person 2')).toBeTruthy();
+    expect(fotoFrage(kasten(), 1)).toBeNull();
+    expect(document.getElementById('af-personen.1.pname-vor')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/Ich bin einverstanden/));
+    vi.setSystemTime(new Date('2026-10-16T10:00:10Z'));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' })),
+    );
+    expect(onAbsenden).toHaveBeenCalledTimes(1);
+    // Person 1 heißt wie der Kontakt – dieselben Antworten gehen an `anmeldungAufbauen`.
+    const geschickt = onAbsenden.mock.calls[0][0].antworten;
+    expect(geschickt.personen[0].pname).toEqual(geschickt.anmeldung.name);
+    expect(geschickt.personen[1].pname).toEqual({ vor: 'Jonas', nach: 'Beispiel' });
+  });
+
+  it('Einzelperson: ein Block „Deine Angaben“ – kein „Wer nimmt teil?“, kein „Person 1“, kein Kasten', () => {
+    zeigen({ ...freizeit(), wer: 'einzeln' });
+    expect(screen.getByRole('heading', { name: 'Deine Angaben' })).toBeTruthy();
+    expect(screen.queryByText('Wer nimmt teil?')).toBeNull();
+    expect(screen.queryByText(/^Person 1/)).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Weitere Personen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Weitere Person/ })).toBeNull();
+  });
+
+  it('Kinder: wie bisher – Eltern als Kontakt, „Kind 1“, „Kind 2“, ein stehengebliebener Haken wirkt nicht', () => {
+    const e = { ...familie(), wer: 'kinder' as const };
+    const { container } = zeigen(e);
+    expect(screen.getByText('Kontakt der Eltern')).toBeTruthy();
+    expect(screen.getByText('Welche Kinder meldest du an?')).toBeTruthy();
+    expect(screen.getByText('Kind 1')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Deine Angaben' })).toBeNull();
+    expect(fotoFrage(container, 0)).toBeTruthy();
+    expect(fotoFrage(container, 1)).toBeTruthy();
   });
 });

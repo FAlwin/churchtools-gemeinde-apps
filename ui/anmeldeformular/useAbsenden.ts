@@ -134,7 +134,7 @@ export function useAbsenden({
 
   async function absenden() {
     if (baukasten || sendet) return;
-    const offen = pruefeAntworten(e.formular, antworten);
+    const offen = pruefeAntworten(e, antworten);
     setFehler(offen);
     if (offen.length > 0) return;
     // A6-5b: ausgebuchte Option – nichts schicken (der Hinweis steht schon über dem Knopf).

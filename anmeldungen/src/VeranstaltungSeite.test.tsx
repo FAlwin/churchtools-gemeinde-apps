@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
-import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import { type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { ApiError } from '@ui/ct/fehler';
 import { ZEITRAUM_ZU } from '@shared/anmeldung/vorbereiten';
 import { VERLAUF_BLEIBT } from './anzeige';
@@ -172,11 +172,13 @@ function stelle(
 function zeigen(
   formularAdresse: string | null = 'https://anmeldung.beispiel.de/',
   reiter: Reiter | undefined = 'vorbereiten',
+  onReiter: (r: Reiter) => void = () => {},
 ) {
   render(
     <VeranstaltungSeite
       id={91}
       reiter={reiter}
+      onReiter={onReiter}
       zeitzone={ZONE}
       formularAdresse={formularAdresse}
       onZurueck={() => {}}
@@ -209,7 +211,6 @@ const SCHRITT_DER_KARTE: Record<string, string> = {
   Termin: 'Was & wann',
   Anmeldung: 'Was & wann',
   Formular: 'Formular',
-  'Wer meldet sich an?': 'Formular',
   Preise: 'Preis & Bezahlen',
   Bezahlung: 'Preis & Bezahlen',
   Mails: 'Mails & Datenschutz',
@@ -1141,27 +1142,24 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
     );
   });
 
-  it('Wer meldet sich an?: Geburtsdatum einschalten schreibt es ins Formular (setzeGeburtsdatum)', async () => {
+  it('Karte Formular: sagt, ob das Geburtsdatum abgefragt wird – die Karte „Wer meldet sich an?“ gibt es nicht mehr (A2-4)', async () => {
     stelle(true);
     zeigen();
-    const karte = await karteIn('Wer meldet sich an?');
+    const karte = await karteIn('Formular');
     expect(within(karte).getByText('wird nicht abgefragt')).toBeTruthy();
-    fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Pflicht' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(m.aendereEinstellungen).toHaveBeenCalled());
-    const aendern = m.aendereEinstellungen.mock.calls[0][1];
-    expect(geburtsdatumAn(aendern(neueEinstellungen('einfach')).formular)).toBe(true);
+    expect(within(karte).getByText('Teilnehmende')).toBeTruthy();
+    expect(screen.queryByText('Wer meldet sich an?')).toBeNull();
   });
 
-  it('Preise nach Alter ohne Geburtsdatum: „Geburtsdatum abfragen“ öffnet „Wer meldet sich an?“ mit Warnung', async () => {
+  it('Preise nach Alter ohne Geburtsdatum: „Im Formular ergänzen“ springt in den Baukasten (dort steht der Hinweis mit dem Knopf)', async () => {
     stelle(true, 2, {
       preis: { ...zwoelfEuro, alter: [{ von: 0, bis: 2, art: 'frei', wert: 0 }] },
     });
-    zeigen();
+    const onReiter = vi.fn();
+    zeigen(undefined, undefined, onReiter);
     await karteIn('Preise');
-    fireEvent.click(await screen.findByRole('button', { name: 'Geburtsdatum abfragen' }));
-    expect(screen.getByText(/Ohne Geburtsdatum kann das Formular sie nicht rechnen/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Im Formular ergänzen' }));
+    expect(onReiter).toHaveBeenCalledWith('formular');
   });
 
   it('Anmeldungen werden gezählt und im Preis-Fenster genannt', async () => {
@@ -1544,8 +1542,8 @@ describe('Fenster der Veranstaltung im ChurchTools-Aufbau', () => {
     fireEvent.click(within(k).getByRole('button', { name: 'Bearbeiten' }));
   };
 
-  it('Anmeldung, Wer meldet sich an?, Bezahlung, Datenschutz: unten „Abbrechen · Speichern“', async () => {
-    for (const karte of ['Anmeldung', 'Wer meldet sich an?', 'Bezahlung', 'Datenschutz']) {
+  it('Anmeldung, Bezahlung, Datenschutz: unten „Abbrechen · Speichern“', async () => {
+    for (const karte of ['Anmeldung', 'Bezahlung', 'Datenschutz']) {
       stelle(true);
       await oeffne(karte);
       expect(fensterKnoepfe()[0]).toBe('Fenster schließen');

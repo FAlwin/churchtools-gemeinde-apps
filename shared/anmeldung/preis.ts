@@ -323,7 +323,7 @@ export function pruefeRegeln(regeln: PreisRegeln): string[] {
 
 /**
  * **Wozu die Preise das Geburtsdatum brauchen** – Preise nach Alter oder ein Geschwister-Rabatt; `null`, wenn
- * gar nicht. Die EINE Stelle für Preise-Karte, „Wer meldet sich an?“, Baukasten und Feld-Bearbeiten (stand
+ * gar nicht. Die EINE Stelle für Preise-Karte, Karte „Formular“, Baukasten und Feld-Bearbeiten (stand
  * vorher dreimal da, einmal ohne den Geschwister-Rabatt).
  */
 export function wozuGeburtsdatum(regeln: PreisRegeln): 'alter' | 'geschwister' | null {

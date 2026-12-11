@@ -11,10 +11,11 @@ import {
   kastenSperre,
   naechsteId,
   neueFeldKennung,
+  kastenSetzen,
   standardStelle,
-  verschiebbar,
 } from './baukasten';
 import { standardFormular, type Feld, type Formular } from './formular';
+import { kastenStelle, reihe } from './teilnehmende';
 import { neueEinstellungen } from './vorlagen';
 import { KURZ_MAX, ueberschrift } from './bedingungen';
 
@@ -55,14 +56,42 @@ describe('Baukasten: einordnen (A5)', () => {
     expect(einordnen(f, 'pname', 'anmeldung', null)).toBe(f);
   });
 
-  it('Preis und Datenschutz bleiben am Ende – davor abgelegt; dahinter geht es nicht', () => {
+  it('A2-3a: die Stelle entscheidet über oder unter dem Kasten – vor kastenStelle darüber, ganz unten darunter', () => {
     const f = grund();
-    // „Wirklich ganz unten“ (null) heißt, solange beide am Ende stehen: unter die Bemerkungen, vor den Preis.
-    const ende = ['name', 'mail', 'tel', 'note', 'f1', 'price', 'priv'];
-    expect(ids(einordnen(f, 'f1', 'anmeldung', null)).anmeldung).toEqual(ende);
-    expect(ids(einordnen(f, 'f1', 'anmeldung', 'price')).anmeldung).toEqual(ende);
-    // Zwischen oder hinter Preis und Datenschutz: nicht erlaubt, das Formular bleibt unverändert.
-    expect(einordnen(f, 'f1', 'anmeldung', 'priv')).toBe(f);
+    const lage = (fo: Formular) => {
+      const r = reihe(fo);
+      return { oben: r.oben.map((x) => x.id), unten: r.unten.map((x) => x.id) };
+    };
+    // Vor den Preis (die Stelle des Kastens): ans Ende der oberen Fragen.
+    expect(lage(einordnen(f, 'f1', 'anmeldung', 'price'))).toEqual({
+      oben: ['name', 'mail', 'tel', 'note', 'f1'],
+      unten: ['price', 'priv'],
+    });
+    // Ganz unten: unter den Datenschutz – unter dem Kasten.
+    expect(lage(einordnen(f, 'f1', 'anmeldung', null))).toEqual({
+      oben: ['name', 'mail', 'tel', 'note'],
+      unten: ['price', 'priv', 'f1'],
+    });
+    // Zwischen Preis und Datenschutz: unter dem Kasten.
+    expect(lage(einordnen(f, 'f1', 'anmeldung', 'priv'))).toEqual({
+      oben: ['name', 'mail', 'tel', 'note'],
+      unten: ['price', 'f1', 'priv'],
+    });
+    // Zurück nach oben: die Marke geht wieder weg.
+    const unten = einordnen(f, 'f1', 'anmeldung', null);
+    const wieder = einordnen(unten, 'f1', 'anmeldung', 'name');
+    expect(wieder.anmeldung.find((x) => x.id === 'f1')?.unterKasten).toBeUndefined();
+    // Zu den Personen: keine Marke.
+    expect(einordnen(unten, 'f1', 'person', null).person.at(-1)?.unterKasten).toBeUndefined();
+  });
+
+  it('A2-3a: der Datenschutz ist frei – nach oben gezogen, bleibt der Preis unter dem Kasten (Lese-Übergang zuerst)', () => {
+    const f = grund();
+    const neu = einordnen(f, 'priv', 'anmeldung', 'name');
+    expect(reihe(neu).oben.map((x) => x.id)).toEqual(['priv', 'name', 'mail', 'tel', 'note']);
+    expect(reihe(neu).unten.map((x) => x.id)).toEqual(['price']);
+    // Ohne gesetzte Marke hielte der Lese-Übergang den Datenschutz weiter unten fest.
+    expect(neu.anmeldung.find((x) => x.id === 'price')?.unterKasten).toBe(true);
   });
 
   it('Standardstelle: vor die Bemerkungen, die Bemerkungen selbst wirklich ans Ende', () => {
@@ -114,14 +143,8 @@ describe('Baukasten: einordnen (A5)', () => {
     expect(ids(mitNote).anmeldung).toEqual(['name', 'mail', 'tel', 'note', 'price', 'priv']);
   });
 
-  it('verschiebbar, naechsteId, neue Kennung', () => {
+  it('naechsteId, neue Kennung', () => {
     const f = grund();
-    expect(f.anmeldung.filter(verschiebbar).map((x) => x.id)).toEqual([
-      'name',
-      'mail',
-      'tel',
-      'note',
-    ]);
     expect(naechsteId(f, 'f1')).toBe('f2');
     expect(naechsteId(f, 'f2')).toBeNull();
     expect(neueFeldKennung(f)).toBe('f3');
@@ -189,7 +212,7 @@ describe('A2-2: darf – Gründe für „Nicht hier: …“', () => {
     const f = fo();
     for (const [id, bereich] of Object.entries(BEREICH_FEST)) {
       const was = [...f.anmeldung, ...f.person].find((x) => x.id === id);
-      if (!was || id === 'price' || id === 'priv') continue;
+      if (!was) continue;
       const anderer = bereich === 'anmeldung' ? 'person' : 'anmeldung';
       expect([id, darf({ formular: f }, was, { bereich, vorId: null })]).toEqual([id, null]);
       expect(darf({ formular: f }, was, { bereich: anderer, vorId: null }), id).toMatch(
@@ -208,17 +231,37 @@ describe('A2-2: darf – Gründe für „Nicht hier: …“', () => {
     );
   });
 
-  it('Preis und Datenschutz: nicht greifbar, und nichts dahinter – davor und ganz unten geht', () => {
+  it('A2-3a (E84): Preis nur an oder nach der Stelle des Kastens; Datenschutz und alles andere frei', () => {
     const f = fo();
-    for (const id of ['price', 'priv'])
-      expect(darf({ formular: f }, feld(f, id), { bereich: 'anmeldung', vorId: 'name' })).toMatch(
-        /Preis und Datenschutz stehen immer am Ende/,
-      );
+    const preis = (vorId: string | null) =>
+      darf({ formular: f }, feld(f, 'price'), { bereich: 'anmeldung', vorId });
+    expect(preis('name')).toBe(
+      'Der Preis rechnet aus den Personen darüber – er steht unter dem Kasten.',
+    );
+    expect(preis('note')).toMatch(/unter dem Kasten/);
+    // An der Stelle des Kastens (ohne den Preis selbst ist das der Datenschutz) und ganz unten: ja.
+    expect(preis('priv')).toBeNull();
+    expect(preis(null)).toBeNull();
+    for (const vorId of ['name', 'price', 'priv', null])
+      expect(darf({ formular: f }, feld(f, 'priv'), { bereich: 'anmeldung', vorId })).toBeNull();
     const ziel = (vorId: string | null) =>
       darf({ formular: f }, feld(f, 'f2'), { bereich: 'anmeldung', vorId });
     expect(ziel('price')).toBeNull();
     expect(ziel(null)).toBeNull();
-    expect(ziel('priv')).toMatch(/bleiben am Ende/);
+    expect(ziel('priv')).toBeNull();
+    // Was `darf` erlaubt, legt `einordnen` auch ab – und der Preis landet unter dem Kasten.
+    const runter = einordnen(f, 'price', 'anmeldung', null);
+    expect(reihe(runter).unten.map((x) => x.id)).toEqual(['priv', 'price']);
+    expect(einordnen(f, 'price', 'anmeldung', 'name')).toBe(f);
+  });
+
+  it('A2-3a: Preis – ein Formular ohne ihn sieht nicht wie ein älteres aus (keine neuen Marken beim Prüfen)', () => {
+    // Datenschutz oben, Preis allein unter dem Kasten: Ohne den Preis trägt kein Feld eine Marke mehr.
+    const f = einordnen(fo(), 'priv', 'anmeldung', 'name');
+    const preis = (vorId: string | null) =>
+      darf({ formular: f }, feld(f, 'price'), { bereich: 'anmeldung', vorId });
+    expect(preis('priv')).toMatch(/unter dem Kasten/);
+    expect(preis(null)).toBeNull();
   });
 
   it('eine Frage mit Antworten behält ihren Bereich – ohne die Angabe gilt das nicht', () => {
@@ -271,7 +314,9 @@ describe('A2-2: darf – Gründe für „Nicht hier: …“', () => {
 
   it('kastenSperre: nur mit Anmeldungen gesperrt', () => {
     expect(kastenSperre(false)).toBeNull();
-    expect(kastenSperre(true)).toMatch(/Es gibt schon Anmeldungen/);
+    expect(kastenSperre(true)).toMatch(
+      /Es gibt schon Anmeldungen.*hinzufügen, entfernen oder tauschen/,
+    );
   });
 });
 
@@ -349,5 +394,129 @@ describe('A2-2: beantworteteIds', () => {
     const zaehler: Record<number, number> = { 10: 2, 11: 0, 12: 5 };
     const da = beantworteteIds(f, ctFelder, (c) => zaehler[c] ?? 0);
     expect([...da].sort()).toEqual(['allergy', 'sign']);
+  });
+});
+
+describe('Baukasten: den Kasten setzen (A2-4)', () => {
+  const formular = (): Formular => {
+    const fo = neueEinstellungen('freizeit').formular;
+    return {
+      ...fo,
+      anmeldung: [
+        ...fo.anmeldung.slice(0, -2),
+        { ...bausteinFeld('text', 'fa'), art: 'eigen' as const },
+        ...fo.anmeldung.slice(-2),
+      ],
+    };
+  };
+  /** Alle Stellen, an die der Kasten soll – jede Kennung der Anmeldung und ganz unten. */
+  const stellen = (fo: Formular): (string | null)[] => [...fo.anmeldung.map((f) => f.id), null];
+
+  it('die Stelle landet in kastenStelle – und Preis wie Datenschutz stehen dort, wo darf es sagt', () => {
+    const fo = formular();
+    for (const vorId of stellen(fo)) {
+      const erlaubt = darf({ formular: fo }, 'kasten', { bereich: 'anmeldung', vorId }) === null;
+      const neu = kastenSetzen(fo, vorId);
+      if (!erlaubt) {
+        expect(neu).toBe(fo);
+        continue;
+      }
+      // Dieselbe Frage gestellt an `darf` und an das, was `reihe` danach zeigt: Der Preis steht unter dem Kasten.
+      expect(reihe(neu).unten.some((f) => f.typ === 'price')).toBe(true);
+      if (vorId !== null) expect(kastenStelle(neu)).toBe(vorId);
+      // Nichts geht verloren, nichts kommt dazu.
+      expect(neu.anmeldung.map((f) => f.id).sort()).toEqual(fo.anmeldung.map((f) => f.id).sort());
+      expect(neu.person).toEqual(fo.person);
+    }
+  });
+
+  it('hinter dem Preis nicht – „der Kasten muss davor stehen“', () => {
+    const fo = formular();
+    expect(darf({ formular: fo }, 'kasten', { bereich: 'anmeldung', vorId: null })).toMatch(
+      /davor/,
+    );
+    expect(kastenSetzen(fo, null)).toBe(fo);
+    // Direkt vor dem Preis darf er.
+    expect(kastenStelle(kastenSetzen(fo, 'price'))).toBe('price');
+  });
+
+  it('die Marken folgen der angezeigten Folge, nicht der Rohfolge der Liste', () => {
+    const fo = formular();
+    // Rohfolge: `note` steht vor `fa`, ist aber „unter dem Kasten“ – das Formular zeigt `fa` also vor `note`.
+    const unter = new Set(['note', 'price', 'priv']);
+    const verdreht: Formular = {
+      ...fo,
+      anmeldung: fo.anmeldung.map((f) =>
+        unter.has(f.id) ? { ...f, unterKasten: true as const } : f,
+      ),
+    };
+    expect(verdreht.anmeldung.map((f) => f.id).indexOf('note')).toBeLessThan(
+      verdreht.anmeldung.map((f) => f.id).indexOf('fa'),
+    );
+    const angezeigt = [...reihe(verdreht).oben, ...reihe(verdreht).unten].map((f) => f.id);
+    const neu = kastenSetzen(verdreht, 'price');
+    expect(kastenStelle(neu)).toBe('price');
+    // Die Felder stehen danach in der angezeigten Folge – alles vor dem Preis liegt über dem Kasten.
+    expect(neu.anmeldung.map((f) => f.id)).toEqual(angezeigt);
+    expect(reihe(neu).oben.map((f) => f.id)).toContain('fa');
+    expect(reihe(neu).oben.map((f) => f.id)).toContain('note');
+  });
+
+  it('darf(…, „kasten“) rechnet mit der angezeigten Folge, nicht mit der Rohfolge: der Preis steht roh vor `fa`, angezeigt dahinter', () => {
+    const fo = formular();
+    const preis = fo.anmeldung.find((f) => f.typ === 'price')!;
+    const ohnePreis = fo.anmeldung.filter((f) => f !== preis);
+    const i = ohnePreis.findIndex((f) => f.id === 'fa');
+    const roh: Formular = {
+      ...fo,
+      anmeldung: [
+        ...ohnePreis.slice(0, i),
+        { ...preis, unterKasten: true as const },
+        ...ohnePreis.slice(i),
+      ],
+    };
+    const priv = roh.anmeldung.map((f) =>
+      f.typ === 'privacy' ? { ...f, unterKasten: true as const } : f,
+    );
+    const verdreht: Formular = { ...roh, anmeldung: priv };
+    const ids = verdreht.anmeldung.map((f) => f.id);
+    expect(ids.indexOf(preis.id)).toBeLessThan(ids.indexOf('fa'));
+    const angezeigt = [...reihe(verdreht).oben, ...reihe(verdreht).unten].map((f) => f.id);
+    expect(angezeigt.indexOf('fa')).toBeLessThan(angezeigt.indexOf(preis.id));
+    // Vor `fa` (= `fa` rutscht unter den Kasten) steht der Kasten noch vor dem Preis – erlaubt, wie angezeigt.
+    expect(
+      darf({ formular: verdreht }, 'kasten', { bereich: 'anmeldung', vorId: 'fa' }),
+    ).toBeNull();
+    // Dasselbe schreibt `kastenSetzen`, ohne zu verweigern.
+    expect(kastenStelle(kastenSetzen(verdreht, 'fa'))).toBe('fa');
+  });
+
+  it('die Stelle von Preis und Datenschutz unter dem Kasten wird nicht gespeichert (kastenMarkenKnapp)', () => {
+    const fo = formular();
+    const standard = fo.anmeldung.find((f) => f.typ === 'price')!.id;
+    const vorher = kastenSetzen(fo, 'tel');
+    expect(vorher.anmeldung.some((f) => f.unterKasten)).toBe(true);
+    // Zurück an die ältere Stelle: keine Marke bleibt, der Code ist wie bei älteren Einstellungen.
+    const zurueck = kastenSetzen(vorher, standard);
+    expect(kastenStelle(zurueck)).toBe(standard);
+    expect(zurueck.anmeldung.some((f) => f.unterKasten)).toBe(false);
+  });
+
+  it('einordnen: nurErste bleibt bei Personenfragen, geht bei der Anmeldung', () => {
+    const fo = formular();
+    const mit: Formular = {
+      ...fo,
+      person: fo.person.map((f) => (f.id === 'birth' ? { ...f, nurErste: true as const } : f)),
+    };
+    const inPerson = einordnen(mit, 'birth', 'person', 'pname');
+    expect(inPerson.person.find((f) => f.id === 'birth')?.nurErste).toBe(true);
+    // In die Anmeldung darf das Geburtsdatum nicht (BEREICH_FEST); eine eigene Personenfrage schon.
+    const eigene: Formular = {
+      ...mit,
+      person: [...mit.person, { ...bausteinFeld('text', 'fp'), nurErste: true as const }],
+    };
+    const hinaus = einordnen(eigene, 'fp', 'anmeldung', 'note');
+    expect(bereichVon(hinaus, 'fp')).toBe('anmeldung');
+    expect(hinaus.anmeldung.find((f) => f.id === 'fp')).not.toHaveProperty('nurErste');
   });
 });

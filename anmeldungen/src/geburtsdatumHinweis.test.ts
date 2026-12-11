@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { standardFormular } from '@shared/anmeldung/formular';
 import { wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
-import { GEBURTSDATUM_KINDER_TEXT, geburtsdatumNoetigText } from './anzeige';
+import {
+  GEBURTSDATUM_KINDER_TEXT,
+  geburtsdatumNoetigText,
+  geburtsdatumWeitereText,
+} from './anzeige';
 import { geburtsdatumHinweis } from './geburtsdatumHinweis';
 
 const mitAlter = () => {
@@ -61,5 +65,45 @@ describe('Hinweis „Geburtsdatum fehlt“ (A1, Fund 11)', () => {
     const beide = geburtsdatumHinweis(f, 'alter', 'kinder');
     expect(beide.preis).not.toBeNull();
     expect(beide.kinder).toBeNull();
+  });
+});
+
+describe('Hinweis bei „Weitere Personen“ (A2-4): das Geburtsdatum muss für jede Person gefragt werden', () => {
+  const mitHaken = (nurErste: boolean) => {
+    const f = standardFormular({ geburtsdatum: true });
+    f.person = f.person.map((x) =>
+      x.id === 'birth' ? (nurErste ? { ...x, nurErste: true as const } : x) : x,
+    );
+    return f;
+  };
+
+  it('Pflicht, aber nur für Person 1 → Hinweis mit eigenem Text und dem Knopf „haken“', () => {
+    const h = geburtsdatumHinweis(mitHaken(true), 'alter', 'familie');
+    expect(h.preis).toEqual({ text: geburtsdatumWeitereText('alter'), knopf: 'haken' });
+  });
+
+  it('Pflicht für jede Person → kein Hinweis', () => {
+    expect(geburtsdatumHinweis(mitHaken(false), 'alter', 'familie')).toEqual({
+      preis: null,
+      kinder: null,
+    });
+  });
+
+  it('bei „Kinder anmelden“ und „Eine Person“ zählt der Haken nicht (es gibt ihn dort nicht)', () => {
+    expect(geburtsdatumHinweis(mitHaken(true), 'alter', 'kinder')).toEqual({
+      preis: null,
+      kinder: null,
+    });
+    expect(geburtsdatumHinweis(mitHaken(true), 'alter', 'einzeln')).toEqual({
+      preis: null,
+      kinder: null,
+    });
+  });
+
+  it('ohne Preise nach Alter kein Hinweis, auch wenn der Haken fehlt', () => {
+    expect(geburtsdatumHinweis(mitHaken(true), null, 'familie')).toEqual({
+      preis: null,
+      kinder: null,
+    });
   });
 });

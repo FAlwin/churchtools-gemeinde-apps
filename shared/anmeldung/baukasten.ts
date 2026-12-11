@@ -11,8 +11,15 @@ import {
   type Formular,
   type OeffentlicheEinstellungen,
 } from './formular';
-import { amEnde, feldName } from './bedingungen';
-import { kastenStelle } from './teilnehmende';
+import { feldName } from './bedingungen';
+import {
+  kastenMarkenKnapp,
+  kastenStelle,
+  mitKasten,
+  mitKastenMarken,
+  reihe,
+  type Kasten,
+} from './teilnehmende';
 import { standardListe } from './zeilenListe';
 
 export type Bereich = keyof Formular;
@@ -158,15 +165,6 @@ export const BEREICH_FEST: Record<string, Bereich> = {
   anrede: 'person',
 };
 
-/**
- * Lässt sich das Feld im Baukasten verschieben? Alles außer Preisbereich und Datenschutz. (`amEnde` steht seit F2a im
- * Regel-Baustein – die Sichtbarkeit je Schritt braucht es dort. Das öffentliche Formular zeichnet beide noch fest ans
- * Ende; erst A2-3a löst das ab.)
- */
-export function verschiebbar(f: Feld): boolean {
-  return !amEnde(f);
-}
-
 /** In welchem Bereich steht das Feld? `null`, wenn es (noch) nicht im Formular ist. */
 export function bereichVon(formular: Formular, feldId: string): Bereich | null {
   if (formular.anmeldung.some((f) => f.id === feldId)) return 'anmeldung';
@@ -178,9 +176,8 @@ export function bereichVon(formular: Formular, feldId: string): Bereich | null {
 
 /**
  * **Die Lage, in der ein Baustein abgelegt werden soll.** `beantwortet`: die Fragen, zu denen es schon Antworten
- * gibt (Kennungen) – nur der Baukasten kennt sie (aus ChurchTools), das Speichern prüft ohne sie. `wer` ist noch ohne
- * Wirkung: Die Regeln für „Weitere Personen“ und „Kinder anmelden“ brauchen es erst, wenn der Kasten ein eigener
- * Baustein wird (A2-4).
+ * gibt (Kennungen) – nur der Baukasten kennt sie (aus ChurchTools), das Speichern prüft ohne sie. `wer` ist ohne
+ * Wirkung: Die Regeln für den Kasten hängen nicht daran, wer sich anmeldet.
  */
 export interface Lage {
   wer?: OeffentlicheEinstellungen['wer'];
@@ -190,8 +187,9 @@ export interface Lage {
 
 /**
  * Eine Stelle im Formular: vor `vorId` im Bereich. `null` heißt **wirklich ganz unten** (nicht „vor die Bemerkungen“ –
- * dafür gibt es `standardStelle`). Solange das öffentliche Formular Preis und Datenschutz fest ans Ende zeichnet
- * (bis A2-3a), landet „ganz unten“ in der Anmeldung vor ihnen.
+ * dafür gibt es `standardStelle`). Bei den Anmeldungsfragen entscheidet die Stelle auch, ob das Feld über oder unter dem
+ * Kasten steht (`unterKasten`, siehe `einordnen`): vor einem Feld unter dem Kasten = darunter, ganz unten = darunter,
+ * sobald etwas darunter steht – und **vor `kastenStelle` = über dem Kasten**, ans Ende der oberen Fragen.
  */
 export interface Ziel {
   bereich: Bereich;
@@ -205,13 +203,34 @@ function stelleIn(liste: Feld[], vorId: string | null): number {
 }
 
 /**
- * Wo beginnt die Gruppe Preis/Datenschutz am Ende der Liste? (Nur die ABSCHLIESSENDE zählt: Steht in einem älteren
- * Formular etwas dahinter, ist da nichts zu verteidigen.) Gleich lang wie die Liste = es gibt keine.
+ * **Steht ein Feld, das vor `vorId` in die Anmeldungsfragen kommt, unter dem Kasten?** `fo`: das Formular ohne das
+ * Feld, mit Marken (`mitKastenMarken`). Vor `kastenStelle` heißt „über dem Kasten“ (das Ende der oberen Fragen, wie bei
+ * `standardStelle`), ganz unten heißt darunter, sobald dort etwas steht, sonst wie das Feld, vor dem es steht. Der Preis
+ * steht immer darunter – er rechnet aus den Personen (`darf` lässt ihn nur dorthin).
  */
-function endeBeginnt(liste: Feld[]): number {
-  let i = liste.length;
-  while (i > 0 && amEnde(liste[i - 1])) i--;
-  return i;
+function unterDemKasten(fo: Formular, was: Feld, vorId: string | null): boolean {
+  if (was.typ === 'price') return true;
+  const kasten = ersteUnten(fo);
+  if (vorId === null) return kasten !== null;
+  if (vorId === kasten) return false;
+  return !!fo.anmeldung.find((f) => f.id === vorId)?.unterKasten;
+}
+
+/**
+ * Wie `kastenStelle`, aber ohne den Lese-Übergang – für ein Formular, das ihn schon hinter sich hat (`ohneFeld`). Sonst
+ * sähe ein Formular, aus dem gerade der Preis genommen ist, wie ein älteres aus und bekäme die Marken neu.
+ */
+function ersteUnten(fo: Formular): string | null {
+  return fo.anmeldung.find((f) => f.unterKasten)?.id ?? null;
+}
+
+/** Das Formular ohne das Feld – mit den Marken des Kastens (der Lese-Übergang zuerst, sonst gingen sie verloren). */
+function ohneFeld(formular: Formular, feldId: string): Formular {
+  const fo = mitKastenMarken(formular);
+  return {
+    anmeldung: fo.anmeldung.filter((f) => f.id !== feldId),
+    person: fo.person.filter((f) => f.id !== feldId),
+  };
 }
 
 const BEREICH_TEXT: Record<Bereich, string> = {
@@ -219,13 +238,21 @@ const BEREICH_TEXT: Record<Bereich, string> = {
   person: 'zu den Fragen je Person, nicht zu denen der Anmeldung',
 };
 
+/** Die Anmeldungsfragen in der Folge, in der das Formular sie zeigt: erst über, dann unter dem Kasten. */
+function anmeldungInReihe(formular: Formular): Feld[] {
+  const { oben, unten } = reihe(formular);
+  return [...oben, ...unten];
+}
+
 /**
  * **Darf `was` dorthin?** `null` = ja; sonst der Grund – der Baukasten zeigt ihn als „Nicht hier: …“. Die EINE Regel
  * für die Lücke beim Ziehen (`zielAus`) und das Ablegen (`einordnen`), dazu die Aufrufer beim Speichern
- * (`formularFelder.ts`) und die Vorlagen: Vorher stand sie dreimal an verschiedenen Stellen (`amEnde` im Ziehen,
- * `BEREICH_FEST` in `einordnen`, nichts bei „Lücke“) – genau daraus entstand Fund 16.
+ * (`formularFelder.ts`) und die Vorlagen: Vorher stand sie dreimal an verschiedenen Stellen (eine feste „am Ende“-Regel im
+ * Ziehen, `BEREICH_FEST` in `einordnen`, nichts bei „Lücke“) – genau daraus entstand Fund 16.
  *
- * - **Preis und Datenschutz** stehen am Ende und bewegen sich nicht; nichts landet dahinter (bis A2-3a).
+ * - **Preis** nur bei den Anmeldungsfragen an oder nach `kastenStelle` – er rechnet aus den Personen darüber.
+ *   Datenschutz, Name und E-Mail frei bei den Anmeldungsfragen (A2-3a, E84); fest am Ende ist nur „Verbindlich
+ *   anmelden“ (kein Feld).
  * - **Feste Bereiche** (`BEREICH_FEST`): Name, E-Mail, Telefon, Bemerkungen, Unterschrift … nie in den Kasten, der
  *   Name jeder Person und das Geburtsdatum nie zu den Fragen der Anmeldung.
  * - **Beantwortete Fragen** (`lage.beantwortet`) behalten ihren Bereich.
@@ -236,30 +263,39 @@ export function darf(lage: Lage, was: Feld | 'kasten', ziel: Ziel): string | nul
   if (was === 'kasten') {
     if (ziel.bereich !== 'anmeldung')
       return 'Der Kasten gehört zu den Fragen der Anmeldung, nicht zu den Personen.';
-    const preis = formular.anmeldung.findIndex((f) => f.typ === 'price');
-    return preis >= 0 && stelleIn(formular.anmeldung, ziel.vorId) > preis
+    // In der Reihenfolge, in der das Formular die Fragen zeigt (`reihe`: erst über, dann unter dem Kasten) – nicht in
+    // der Rohfolge der Liste: Die Stelle des Kastens ist „vor diesem Feld“ in der angezeigten Folge.
+    const anm = anmeldungInReihe(formular);
+    const preis = anm.findIndex((f) => f.typ === 'price');
+    return preis >= 0 && stelleIn(anm, ziel.vorId) > preis
       ? 'Der Preis rechnet aus den Personen darüber – der Kasten muss davor stehen.'
       : null;
   }
   const name = feldName(was);
-  if (amEnde(was)) return 'Preis und Datenschutz stehen immer am Ende des Formulars.';
   const fest = BEREICH_FEST[was.id];
   if (fest && fest !== ziel.bereich) return `${name} gehört ${BEREICH_TEXT[fest]}.`;
   const da = bereichVon(formular, was.id);
   if (da && da !== ziel.bereich && lage.beantwortet?.has(was.id))
     return `${name} hat schon Antworten – sie bleibt, wo sie ist.`;
-  if (ziel.bereich === 'anmeldung' && ziel.vorId !== null && ziel.vorId !== was.id) {
-    const liste = formular.anmeldung.filter((f) => f.id !== was.id);
-    if (stelleIn(liste, ziel.vorId) > endeBeginnt(liste))
-      return 'Preis und Datenschutz bleiben am Ende des Formulars.';
+  if (was.typ === 'price' && ziel.vorId !== was.id) {
+    const ohne = ohneFeld(formular, was.id);
+    const vor = ohne.anmeldung.find((f) => f.id === ziel.vorId);
+    const kasten = ersteUnten(ohne);
+    // An oder nach der Stelle des Kastens: ganz unten, vor ihr oder vor einem Feld darunter.
+    if (ziel.vorId !== null && ziel.vorId !== kasten && !vor?.unterKasten)
+      return 'Der Preis rechnet aus den Personen darüber – er steht unter dem Kasten.';
   }
   return null;
 }
 
-/** **Darf der Baustein „Weitere Personen“/„Kinder anmelden“ entfernt oder getauscht werden?** Nicht mit Anmeldungen. */
+/**
+ * **Darf der Baustein „Weitere Personen“/„Kinder anmelden“ hinzugefügt, entfernt oder getauscht werden?** Nicht mit
+ * Anmeldungen: Sie wurden mit diesem Aufbau gemacht (Entwurf A v4: auch das Hinzufügen ist dann gesperrt). Nur das
+ * Verschieben des Kastens im Formular bleibt möglich.
+ */
 export function kastenSperre(anmeldungenDa: boolean): string | null {
   return anmeldungenDa
-    ? 'Es gibt schon Anmeldungen – „Weitere Personen“ bzw. „Kinder anmelden“ lässt sich nicht mehr entfernen oder tauschen.'
+    ? 'Es gibt schon Anmeldungen – „Weitere Personen“ bzw. „Kinder anmelden“ lässt sich nicht mehr hinzufügen, entfernen oder tauschen.'
     : null;
 }
 
@@ -353,14 +389,57 @@ export function einordnen(
   const feld = da ? formular[da].find((f) => f.id === feldId)! : neu;
   if (!feld) return formular;
   if (vorId === feldId || darf({ formular }, feld, { bereich: wohin, vorId })) return formular;
-  const ohne: Formular = {
-    anmeldung: formular.anmeldung.filter((f) => f.id !== feldId),
-    person: formular.person.filter((f) => f.id !== feldId),
-  };
+  const ohne = ohneFeld(formular, feldId);
   const liste = ohne[wohin];
-  // Preis und Datenschutz bleiben am Ende (bis A2-3a): „ganz unten“ heißt davor.
-  const stelle = Math.min(stelleIn(liste, vorId), endeBeginnt(liste));
-  return { ...ohne, [wohin]: [...liste.slice(0, stelle), feld, ...liste.slice(stelle)] };
+  // A2-3a: Die Marke des Kastens folgt der Stelle (`unterDemKasten`) – bei den Personen gibt es keine.
+  // „Nur für die erste Person“ gibt es nur bei Personenfragen – wer in die Anmeldung wechselt, nimmt es nicht mit.
+  const { unterKasten: _alt, nurErste: _erste, ...rest } = feld;
+  const gesetzt: Feld = {
+    ...rest,
+    ...(wohin === 'person' && feld.nurErste ? { nurErste: true as const } : {}),
+    ...(wohin === 'anmeldung' && unterDemKasten(ohne, feld, vorId)
+      ? { unterKasten: true as const }
+      : {}),
+  };
+  const stelle = stelleIn(liste, vorId);
+  // Was der Lese-Übergang ohnehin ergäbe, wird nicht gespeichert (`kastenMarkenKnapp`).
+  return kastenMarkenKnapp({
+    ...ohne,
+    [wohin]: [...liste.slice(0, stelle), gesetzt, ...liste.slice(stelle)],
+  });
+}
+
+/**
+ * **Den Kasten „Weitere Personen“/„Kinder“ setzen**: vor das Anmeldungsfeld `vorId` (`null` = hinter alle). Alles, was
+ * ab dort steht, ist „unter dem Kasten“ (`unterKasten`), alles davor darüber – die Marken werden aus der Folge, in der
+ * das Formular die Fragen zeigt, neu gesetzt (`mitKastenMarken` zuerst, danach `kastenMarkenKnapp`, wie bei
+ * `einordnen`); die Felder stehen danach in dieser Folge. Geht es dorthin nicht (`darf` mit `'kasten'`), bleibt das
+ * Formular unverändert – wer speichert, prüft vorher selbst und meldet den Grund.
+ */
+export function kastenSetzen(formular: Formular, vorId: string | null): Formular {
+  if (darf({ formular }, 'kasten', { bereich: 'anmeldung', vorId })) return formular;
+  const fo = mitKastenMarken(formular);
+  const liste = anmeldungInReihe(fo);
+  const stelle = stelleIn(liste, vorId);
+  const anmeldung = liste.map(({ unterKasten: _u, ...f }, i) =>
+    i >= stelle ? { ...f, unterKasten: true as const } : f,
+  );
+  return kastenMarkenKnapp({ ...fo, anmeldung });
+}
+
+/**
+ * **Den Baustein ändern und – wenn angegeben – den Kasten setzen**: die EINE Rechnung für das Schreiben
+ * (`kastenSpeichern`) und den Zwischenstand im Baukasten. `wer` wird nur über `mitKasten` gesetzt (nie direkt), die
+ * Stelle über `kastenSetzen`. Ohne `vorId` bleibt der Kasten, wo er steht – auch beim Entfernen und wieder Einsetzen
+ * (`unterKasten` bleibt an den Feldern).
+ */
+export function kastenAnwenden(
+  e: OeffentlicheEinstellungen,
+  kasten: Kasten,
+  vorId?: string | null,
+): OeffentlicheEinstellungen {
+  const formular = vorId === undefined ? e.formular : kastenSetzen(e.formular, vorId);
+  return mitKasten({ ...e, formular }, kasten);
 }
 
 /**

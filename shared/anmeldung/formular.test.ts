@@ -102,14 +102,17 @@ describe('pruefeAntworten', () => {
   };
 
   it('vollständige Anmeldung hat keine Lücken', () => {
-    expect(pruefeAntworten(f, gut)).toEqual([]);
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, gut)).toEqual([]);
   });
 
   it('meldet fehlende Pflichtangaben mit Pfad', () => {
-    const fehlt = pruefeAntworten(f, {
-      anmeldung: { name: { vor: '', nach: 'Beispiel' }, mail: '', priv: false },
-      personen: [{ pname: { vor: 'Ben', nach: '' } }],
-    });
+    const fehlt = pruefeAntworten(
+      { wer: 'familie', formular: f },
+      {
+        anmeldung: { name: { vor: '', nach: 'Beispiel' }, mail: '', priv: false },
+        personen: [{ pname: { vor: 'Ben', nach: '' } }],
+      },
+    );
     expect(fehlt).toEqual([
       'anmeldung.name.vor',
       'anmeldung.mail',
@@ -120,13 +123,18 @@ describe('pruefeAntworten', () => {
   });
 
   it('eine ungültige E-Mail ist ein Fehler, auch wenn etwas drinsteht', () => {
-    expect(pruefeAntworten(f, { ...gut, anmeldung: { ...gut.anmeldung, mail: 'anna@' } })).toEqual([
-      'anmeldung.mail',
-    ]);
+    expect(
+      pruefeAntworten(
+        { wer: 'familie', formular: f },
+        { ...gut, anmeldung: { ...gut.anmeldung, mail: 'anna@' } },
+      ),
+    ).toEqual(['anmeldung.mail']);
   });
 
   it('ohne Personen geht es nicht', () => {
-    expect(pruefeAntworten(f, { ...gut, personen: [] })).toEqual(['personen']);
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, { ...gut, personen: [] })).toEqual([
+      'personen',
+    ]);
   });
 
   it('A6-2b: Erziehungsberechtigte (erste Person ganz, Häkchen) und Unterschrift als Pflicht; freiwillig ohne Prüfung', () => {
@@ -135,7 +143,7 @@ describe('pruefeAntworten', () => {
       anmeldung: { ...gut.anmeldung, tel: '0151 1' },
       personen: [{ pname: { vor: 'Kim', nach: 'B' }, birth: '2017-01-01', foto: 'Ja' }],
     };
-    expect(pruefeAntworten(k, basis)).toEqual([
+    expect(pruefeAntworten({ wer: 'familie', formular: k }, basis)).toEqual([
       'anmeldung.eltern.0.vor',
       'anmeldung.eltern.0.nach',
       'anmeldung.eltern.0.tel',
@@ -150,17 +158,17 @@ describe('pruefeAntworten', () => {
         sign: { striche: 'u1;AAAA' },
       },
     };
-    expect(pruefeAntworten(k, voll)).toEqual([]);
+    expect(pruefeAntworten({ wer: 'familie', formular: k }, voll)).toEqual([]);
     // Die zweite Person ist freiwillig – halb ausgefüllt ist kein Fehler.
     voll.anmeldung.eltern.personen.push({ vor: 'Tom', nach: '', tel: '' });
-    expect(pruefeAntworten(k, voll)).toEqual([]);
+    expect(pruefeAntworten({ wer: 'familie', formular: k }, voll)).toEqual([]);
     const frei = {
       anmeldung: k.anmeldung.map((x) =>
         ['eltern', 'sign'].includes(x.id) ? { ...x, zustand: 'freiwillig' as const } : x,
       ),
       person: k.person,
     };
-    expect(pruefeAntworten(frei, basis)).toEqual([]);
+    expect(pruefeAntworten({ wer: 'familie', formular: frei }, basis)).toEqual([]);
   });
 
   it('Pflicht-Kästchen muss angekreuzt, Mehrfach-Pflicht mindestens eine Antwort haben', () => {
@@ -172,20 +180,26 @@ describe('pruefeAntworten', () => {
       eigen('multi', 'Was machst du mit?', { id: 'q2', zustand: 'pflicht', antworten: ['A', 'B'] }),
     );
     expect(
-      pruefeAntworten(g, {
-        anmeldung: { ...gut.anmeldung, q1: false, q2: [] },
-        personen: [{ pname: { vor: 'A', nach: 'B' } }],
-      }),
+      pruefeAntworten(
+        { wer: 'familie', formular: g },
+        {
+          anmeldung: { ...gut.anmeldung, q1: false, q2: [] },
+          personen: [{ pname: { vor: 'A', nach: 'B' } }],
+        },
+      ),
     ).toEqual(['anmeldung.q1', 'anmeldung.q2']);
   });
 
   it('ausgeschaltete und freiwillige Felder werden nicht verlangt', () => {
     const g = standardFormular();
     expect(
-      pruefeAntworten(g, {
-        anmeldung: gut.anmeldung,
-        personen: [{ pname: { vor: 'A', nach: 'B' } }],
-      }),
+      pruefeAntworten(
+        { wer: 'familie', formular: g },
+        {
+          anmeldung: gut.anmeldung,
+          personen: [{ pname: { vor: 'A', nach: 'B' } }],
+        },
+      ),
     ).toEqual([]);
   });
 });
@@ -259,7 +273,9 @@ describe('pruefeFormular', () => {
     expect(nurText('text')).toBe(false);
     const f = standardFormular();
     f.person.push(eigen('ueberschrift', 'Zum Kind', { id: 'q4', zustand: 'pflicht' }));
-    expect(pruefeAntworten(f, { anmeldung: {}, personen: [{}] })).not.toContain('personen.0.q4');
+    expect(
+      pruefeAntworten({ wer: 'familie', formular: f }, { anmeldung: {}, personen: [{}] }),
+    ).not.toContain('personen.0.q4');
   });
   it('ohne E-Mail ist das Formular ungültig', () => {
     const f = standardFormular();
@@ -533,11 +549,12 @@ describe('lange Texte (F6b)', () => {
   it('4.000 Zeichen gehen, 4.001 halten auf – auch freiwillig, Leerraum an den Enden zählt nicht', () => {
     const f = mit(bem, kurz);
     const voll = 'ä'.repeat(GRUPPENFELD_MAX);
-    expect(pruefeAntworten(f, antw({ bem: `  ${voll}\n`, gem: voll }))).toEqual([]);
-    expect(pruefeAntworten(f, antw({ bem: `${voll}x`, gem: `${voll}x` }))).toEqual([
-      'anmeldung.bem.lang',
-      'anmeldung.gem.lang',
-    ]);
+    expect(
+      pruefeAntworten({ wer: 'familie', formular: f }, antw({ bem: `  ${voll}\n`, gem: voll })),
+    ).toEqual([]);
+    expect(
+      pruefeAntworten({ wer: 'familie', formular: f }, antw({ bem: `${voll}x`, gem: `${voll}x` })),
+    ).toEqual(['anmeldung.bem.lang', 'anmeldung.gem.lang']);
     expect(zuLang(`${voll}x`)).toBe(true);
     expect(zuLang(` ${voll} `)).toBe(false);
   });
@@ -550,7 +567,10 @@ describe('lange Texte (F6b)', () => {
     });
     const f = mit(wahl);
     expect(
-      pruefeAntworten(f, antw({ gw: 'Andere', 'gw.frei': 'x'.repeat(GRUPPENFELD_MAX + 1) })),
+      pruefeAntworten(
+        { wer: 'familie', formular: f },
+        antw({ gw: 'Andere', 'gw.frei': 'x'.repeat(GRUPPENFELD_MAX + 1) }),
+      ),
     ).toEqual(['anmeldung.gw.freilang']);
   });
 });
@@ -581,18 +601,16 @@ describe('Liste mit Zeilen (F6a)', () => {
 
   it('pruefeAntworten: angefangene Zeile hält auch bei „freiwillig“ auf – Pfad je Zelle', () => {
     const e = mitListe(liste());
-    expect(pruefeAntworten(e.formular, antwortenMit({ zeilen: [{ a: 'Zelt' }] }))).toEqual([
+    expect(pruefeAntworten(e, antwortenMit({ zeilen: [{ a: 'Zelt' }] }))).toEqual([
       'anmeldung.inv.0.b',
     ]);
-    expect(pruefeAntworten(e.formular, antwortenMit({ zeilen: [{}] }))).toEqual([]);
+    expect(pruefeAntworten(e, antwortenMit({ zeilen: [{}] }))).toEqual([]);
   });
 
   it('pruefeAntworten: Pflicht ohne vollständige Zeile → das Feld selbst', () => {
     const e = mitListe(liste({ zustand: 'pflicht' }));
-    expect(pruefeAntworten(e.formular, antwortenMit(undefined))).toEqual(['anmeldung.inv']);
-    expect(
-      pruefeAntworten(e.formular, antwortenMit({ zeilen: [{ a: 'Zelt', b: '150' }] })),
-    ).toEqual([]);
+    expect(pruefeAntworten(e, antwortenMit(undefined))).toEqual(['anmeldung.inv']);
+    expect(pruefeAntworten(e, antwortenMit({ zeilen: [{ a: 'Zelt', b: '150' }] }))).toEqual([]);
   });
 
   it('feldFehler und pruefeFormular kennen die Regeln der Spalten', () => {

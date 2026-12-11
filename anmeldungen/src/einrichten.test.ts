@@ -57,12 +57,14 @@ import {
   pflichtNachziehen,
   feldEinordnen,
   feldTypAendern,
+  kastenSpeichern,
   regelSpeichern,
 } from './formularFelder';
 import { gemerktVergessen } from './gemerkt';
 import type { Feld } from '@shared/anmeldung/formular';
 import { terminAusCt } from '@shared/anmeldung/termin';
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
+import { reihe } from '@shared/anmeldung/teilnehmende';
 import { LOGO_KENNUNG } from '@shared/anmeldung/uebersicht';
 
 /**
@@ -1379,11 +1381,61 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(ctFeld(id, 'f1').name).toBe('T-Shirt-Größe');
   });
 
-  it('A2-2: ein Feld ganz unten (`null`) kommt hinter die Bemerkungen – die Standardstelle (ohne Angabe) davor', async () => {
+  it('A2-2/A2-3a: ein Feld ganz unten (`null`) kommt unter den Kasten – die Standardstelle (ohne Angabe) vor die Bemerkungen', async () => {
     const id = await neu();
     await feldSpeichern(id, 'anmeldung', feld({ id: 'f2' }));
     await feldSpeichern(id, 'anmeldung', feld({ id: 'f1' }), undefined, null);
-    expect(ids(id).anmeldung).toEqual(['name', 'mail', 'tel', 'f2', 'note', 'f1', 'price', 'priv']);
+    expect(ids(id).anmeldung).toEqual(['name', 'mail', 'tel', 'f2', 'note', 'price', 'priv', 'f1']);
+  });
+
+  it('A2-4: kastenSpeichern – Stelle ändern, Baustein tauschen und entfernen: wer nur über mitKasten, Marken aus der angezeigten Folge', async () => {
+    const id = await neu();
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.wer).toBe('familie');
+    // Der Kasten vor das Telefon: Telefon, Bemerkung (und was darunter kommt) stehen darunter.
+    await kastenSpeichern(id, 'weitere', 'tel');
+    let e = einstellungenLesen(gruppen.get(id)!.note)!;
+    expect(e.wer).toBe('familie');
+    expect(reihe(e.formular).unten.map((f) => f.id)).toEqual(['tel', 'note', 'price', 'priv']);
+    expect(reihe(e.formular).oben.map((f) => f.id)).toEqual(['name', 'mail']);
+    // Tauschen gegen „Kinder“ und wieder heraus: nur `wer` ändert sich.
+    await kastenSpeichern(id, 'kinder');
+    e = einstellungenLesen(gruppen.get(id)!.note)!;
+    expect(e.wer).toBe('kinder');
+    await kastenSpeichern(id, null);
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.wer).toBe('einzeln');
+  });
+
+  it('A2-4: mit Anmeldungen sind Hinzufügen, Entfernen und Tauschen gesperrt (409) – das Verschieben nicht; nichts geändert', async () => {
+    const id = await neu();
+    mitglieder.set(id, [{ personId: 4, groupTypeRoleId: 32, groupMemberStatus: 'active' }]);
+    const vorher = gruppen.get(id)!.note;
+    await expect(kastenSpeichern(id, 'kinder')).rejects.toMatchObject({ status: 409 });
+    await expect(kastenSpeichern(id, null)).rejects.toMatchObject({ status: 409 });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+    await kastenSpeichern(id, 'weitere', 'tel');
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.wer).toBe('familie');
+  });
+
+  it('A2-4: ein Feld, das mit veraltetem Stand gespeichert wird, behält seine Stelle zum Kasten (die Marke kommt aus dem Formular)', async () => {
+    const id = await neu();
+    await feldSpeichern(id, 'anmeldung', feld({ id: 'f2' }));
+    await kastenSpeichern(id, 'weitere', 'f2');
+    const marke = () =>
+      einstellungenLesen(gruppen.get(id)!.note)!.formular.anmeldung.find((x) => x.id === 'f2')!;
+    expect(marke().unterKasten).toBe(true);
+    // Der Entwurf stammt von früher (ohne Marke): Das Speichern setzt das Feld nicht wieder über den Kasten.
+    await feldSpeichern(id, 'anmeldung', feld({ id: 'f2', frage: 'Neu' }));
+    expect(marke()).toMatchObject({ frage: 'Neu', unterKasten: true });
+  });
+
+  it('A2-4: der Kasten nicht hinter den Preis (409 mit Grund) – geschrieben wird nichts', async () => {
+    const id = await neu();
+    const vorher = gruppen.get(id)!.note;
+    await expect(kastenSpeichern(id, 'weitere', 'priv')).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/Preis/),
+    });
+    expect(gruppen.get(id)!.note).toBe(vorher);
   });
 
   it('A2-2: dieselbe Regel beim Speichern (`darf`): neues Feld an eine verbotene Stelle → 422 mit Grund, keine Spalte, nichts geändert', async () => {
@@ -1396,11 +1448,7 @@ describe('Formularfelder in ChurchTools (A5)', () => {
       message:
         'Nicht hier: „Unterschrift“ gehört zu den Fragen der Anmeldung (einmal je Anmeldung), nicht zu den Personen.',
     });
-    // Hinter den Datenschutz auch nicht.
-    await expect(feldSpeichern(id, 'anmeldung', feld(), undefined, 'priv')).rejects.toMatchObject({
-      status: 422,
-      message: expect.stringContaining('Preis und Datenschutz bleiben am Ende'),
-    });
+    // Seit A2-3a (E84) frei: zwischen Preis und Datenschutz – also unter dem Kasten.
     expect(gruppen.get(id)!.note).toBe(vorher);
     expect(gruppen.get(id)!.felder).toHaveLength(spalten);
   });

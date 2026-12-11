@@ -34,8 +34,8 @@ describe('Name nur einmal bei Einzelpersonen (E79)', () => {
   it('einzeln: das leere Namensfeld blockiert die Pflichtprüfung nicht mehr', () => {
     const e = mit('einzeln');
     const roh = antworten(e);
-    expect(pruefeAntworten(e.formular, roh)).toContain(`personen.0.${personId(e)}.vor`);
-    const offen = pruefeAntworten(e.formular, kontaktnameEinsetzen(e, roh));
+    expect(pruefeAntworten(e, roh)).toContain(`personen.0.${personId(e)}.vor`);
+    const offen = pruefeAntworten(e, kontaktnameEinsetzen(e, roh));
     expect(offen.filter((p) => p.includes(personId(e)))).toEqual([]);
     expect(personenNamen(e, kontaktnameEinsetzen(e, roh))).toEqual(['Maria Beispiel']);
   });
@@ -43,25 +43,39 @@ describe('Name nur einmal bei Einzelpersonen (E79)', () => {
   it('einzeln: fehlt der Kontaktname, bleibt es Pflicht (kein Name = nicht anmelden)', () => {
     const e = mit('einzeln');
     const leer: Antworten = { anmeldung: {}, personen: [{}] };
-    expect(pruefeAntworten(e.formular, kontaktnameEinsetzen(e, leer))).toContain(
+    expect(pruefeAntworten(e, kontaktnameEinsetzen(e, leer))).toContain(
       `anmeldung.${kontaktId(e)}.vor`,
     );
   });
 
-  it('einzeln: nur das Namensfeld der Person wird nicht gezeichnet', () => {
-    const e = mit('einzeln');
-    expect(e.formular.person.filter((f) => personNameVersteckt(e, f)).map((f) => f.id)).toEqual([
-      personId(e),
-    ]);
-    expect(e.formular.anmeldung.some((f) => personNameVersteckt(e, f))).toBe(false);
+  it('einzeln und Familie: nur das Namensfeld von Person 1 wird nicht gezeichnet', () => {
+    for (const wer of ['einzeln', 'familie'] as const) {
+      const e = mit(wer);
+      const versteckt = (i: number) =>
+        e.formular.person.filter((f) => personNameVersteckt(e, f, i)).map((f) => f.id);
+      expect(versteckt(0), wer).toEqual([personId(e)]);
+      // Die weiteren Personen nennen ihren Namen selbst (A2-3b).
+      expect(versteckt(1), wer).toEqual([]);
+      expect(e.formular.anmeldung.some((f) => personNameVersteckt(e, f, 0))).toBe(false);
+    }
   });
 
-  it('Familie und Kinder: nichts ändert sich, nichts wird versteckt', () => {
-    for (const wer of ['familie', 'kinder'] as const) {
-      const e = mit(wer);
-      const roh = antworten(e);
-      expect(kontaktnameEinsetzen(e, roh)).toBe(roh);
-      expect(e.formular.person.some((f) => personNameVersteckt(e, f))).toBe(false);
-    }
+  it('Familie (A2-3b, E86): Person 1 ist, wer ausfüllt – sie heißt wie der Kontakt, Person 2 bleibt, wie sie ist', () => {
+    const e = mit('familie');
+    const roh: Antworten = {
+      ...antworten(e),
+      personen: [{ birth: '1990-01-01' }, { [personId(e)]: { vor: 'Lea', nach: 'Beispiel' } }],
+    };
+    const neu = kontaktnameEinsetzen(e, roh);
+    expect(neu.personen[0][personId(e)]).toEqual({ vor: 'Maria', nach: 'Beispiel' });
+    expect(neu.personen[1]).toBe(roh.personen[1]);
+    expect(pruefeAntworten(e, neu).filter((p) => p.includes(personId(e)))).toEqual([]);
+  });
+
+  it('Kinder: nichts ändert sich, nichts wird versteckt', () => {
+    const e = mit('kinder');
+    const roh = antworten(e);
+    expect(kontaktnameEinsetzen(e, roh)).toBe(roh);
+    expect(e.formular.person.some((f) => personNameVersteckt(e, f, 0))).toBe(false);
   });
 });

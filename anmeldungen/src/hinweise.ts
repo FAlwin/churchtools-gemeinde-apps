@@ -1,10 +1,13 @@
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import { WER_TEXT } from './anzeige';
+import { kastenVon } from '@shared/anmeldung/teilnehmende';
+import { KASTEN_TEXT } from './anzeige';
 
 /**
  * **„Woher kommt das?“** – die Texte hinter dem kleinen ⓘ im Formular-Baukasten (Alwin, 14.10.2026: „nicht ganz
  * klar, was woher kommt und was warum Pflicht ist“; Entwurf v5). Schlüssel sind Feld-IDs oder die Bereiche
- * „teil“ und „preis“. `null`, wo es nichts zu erklären gibt – dort steht auch kein ⓘ.
+ * „teil“, „kontakt“ und „preis“. `null`, wo es nichts zu erklären gibt – dort steht auch kein ⓘ. Seit A2-3a stehen
+ * Preis und Datenschutz an der Stelle, an die man sie gezogen hat (nicht mehr fest am Ende) – die Texte sagen es nicht
+ * mehr.
  */
 export function hinweisZu(wo: string, wer: OeffentlicheEinstellungen['wer']): string | null {
   switch (wo) {
@@ -17,16 +20,19 @@ export function hinweisZu(wo: string, wer: OeffentlicheEinstellungen['wer']): st
     case 'birth':
       return 'Der Baustein „Geburtsdatum“ aus der Leiste rechts. Preise nach Alter und der Geschwister-Rabatt brauchen es – dann ist er Pflicht.';
     case 'priv':
-      return 'Pflicht: Ohne Einwilligung dürfen die Angaben nicht gespeichert werden (Datenschutz). Steht immer direkt vor dem Absenden.';
+      return 'Pflicht: Ohne Einwilligung dürfen die Angaben nicht gespeichert werden (Datenschutz). Du kannst die Einwilligung an jede Stelle im Formular ziehen.';
     case 'kontakt':
-      return 'Alles in diesem Kasten gibt es einmal je Anmeldung: wer anmeldet und wie das Team diese Person erreicht. Ein neuer Baustein gehört hierher, wenn die Frage nur einmal gestellt werden soll.';
+      return 'Hier stehen die Fragen, die es einmal je Anmeldung gibt: wer anmeldet und wie das Team diese Person erreicht – bei „Weitere Personen“ auch die eigenen Angaben der ersten Person. Eine neue eigene Frage gehört hierher, wenn sie nur einmal gestellt werden soll.';
     case 'preis':
-      return 'Kommt aus den Preisen der Veranstaltung (Bereich „Vorbereiten“ → Preise) und erscheint nur, wenn es eine Auswahl oder Extras gibt. Steht immer direkt vor dem Absenden.';
+      return 'Kommt aus den Preisen der Veranstaltung (Bereich „Vorbereiten“ → Preise) und erscheint nur, wenn es eine Auswahl oder Extras gibt. Er rechnet aus den Personen darüber und steht darum unter dem Kasten „Weitere Personen“ bzw. „Kinder“.';
     case 'teil': {
-      const woher = `Dieser Bereich kommt aus „Wer meldet sich an?“ (hier: ${WER_TEXT[wer][0]}) – rechts in der Leiste oder im Bereich „Vorbereiten“.`;
-      if (wer === 'einzeln')
-        return `${woher} Jede Person meldet sich selbst an, deshalb gibt es kein „+ Weitere Person“.`;
-      return `${woher} Der graue Teil wiederholt sich für ${wer === 'kinder' ? 'jedes Kind' : 'jede Person'} – Fragen darin werden je ${wer === 'kinder' ? 'Kind' : 'Person'} gestellt. „+ ${wer === 'kinder' ? 'Weiteres Kind' : 'Weitere Person'}“ gehört dazu.`;
+      const kasten = kastenVon(wer);
+      if (kasten === null)
+        return 'Es meldet sich genau eine Person an. Für mehrere Personen ziehst du „Weitere Personen“ oder „Kinder anmelden“ aus der Leiste ins Formular.';
+      const woher = `Dieser Kasten ist der Baustein „${KASTEN_TEXT[kasten][0]}“ aus der Leiste rechts – mit ✕ nimmst du ihn wieder heraus.`;
+      return kasten === 'kinder'
+        ? `${woher} Elternteil und Kontakt stehen oben; für jedes Kind kommen die Fragen im Kasten. „+ Weiteres Kind“ gehört dazu.`
+        : `${woher} Die erste Person ist, wer das Formular ausfüllt – ihre Angaben stehen oben. Für jede weitere kommen die angehakten Fragen noch einmal. „+ Weitere Person“ gehört dazu.`;
     }
     default:
       return null;

@@ -33,6 +33,7 @@ import {
   schrittName,
   seiteFehlt,
   seiteSichtbar,
+  seiteVon,
   seiten,
 } from './formularSchritte';
 import { neueEinstellungen } from './vorlagen';
@@ -97,7 +98,7 @@ const antworten = (
 ): Antworten => ({ anmeldung: { ...kontakt, ...anmeldung }, personen });
 
 describe('seiten – welche Felder auf welcher Seite stehen', () => {
-  it('ohne Schritte genau eine Seite – alles außer Preis und Datenschutz', () => {
+  it('ohne Schritte genau eine Seite – Preis und Datenschutz unter dem Kasten (`unten`, A2-3a)', () => {
     const f = standardFormular();
     expect(mitSchritten(f)).toBe(false);
     const s = seiten(f);
@@ -105,16 +106,20 @@ describe('seiten – welche Felder auf welcher Seite stehen', () => {
     expect(s[0].schritt).toBeNull();
     expect(ids(s[0].anmeldung)).toEqual(['name', 'mail', 'tel', 'note']);
     expect(ids(s[0].person)).toEqual(ids(f.person));
+    expect(ids(s[0].unten)).toEqual(['price', 'priv']);
   });
 
   it('Schritte im Kontakt- und im Personen-Teil teilen die Felder auf; die Bausteine selbst stehen auf keiner Seite', () => {
     const f = freizeit();
     expect(mitSchritten(f)).toBe(true);
-    expect(seiten(f).map((s) => [s.schritt?.id ?? null, ids(s.anmeldung), ids(s.person)])).toEqual([
-      [null, ['name', 'mail', 'tel', 'note'], []],
-      ['s2', ['mit'], ['pname', 'birth']],
-      ['s3', [], ['bereich']],
-      ['s4', [], ['allergy']],
+    expect(
+      seiten(f).map((s) => [s.schritt?.id ?? null, ids(s.anmeldung), ids(s.person), ids(s.unten)]),
+    ).toEqual([
+      [null, ['name', 'mail', 'tel', 'note'], [], []],
+      ['s2', ['mit'], ['pname', 'birth'], []],
+      ['s3', [], ['bereich'], []],
+      // A2-3a: Preis und Datenschutz an ihrer Stelle – unter dem Kasten, also auf der Seite nach den Personen.
+      ['s4', [], ['allergy'], ['price', 'priv']],
     ]);
   });
 
@@ -147,12 +152,12 @@ describe('Schritt mit Bedingung – übersprungen', () => {
     expect(seiteSichtbar(f, seiten(f)[2], a)).toBe(false);
     expect(gezeigteSeiten(f, a).map((s) => s.schritt?.id ?? null)).toEqual([null, 's2', 's4']);
     expect(feldSichtbar(f, feld(f, 'bereich'), a, 0)).toBe(false);
-    expect(pruefeAntworten(f, a)).not.toContain('personen.0.bereich');
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, a)).not.toContain('personen.0.bereich');
     // Mit „Ja“ ist sie da – und Pflicht.
     const ja = antworten({ mit: 'Ja' });
     expect(gezeigteSeiten(f, ja)).toHaveLength(4);
     expect(feldSichtbar(f, feld(f, 'bereich'), ja, 0)).toBe(true);
-    expect(pruefeAntworten(f, ja)).toContain('personen.0.bereich');
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, ja)).toContain('personen.0.bereich');
   });
 
   it('beim Absenden wird geleert, was in einem übersprungenen Schritt steht', () => {
@@ -172,7 +177,7 @@ describe('Schritt mit Bedingung – übersprungen', () => {
     const a = antworten();
     expect(feldSichtbar(f, feld(f, 'mit'), a)).toBe(false);
     expect(feldSichtbar(f, feld(f, 'priv'), a)).toBe(true);
-    expect(pruefeAntworten(f, a)).toContain('anmeldung.priv');
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, a)).toContain('anmeldung.priv');
   });
 
   it('ein Schritt bei den Fragen je Person: gezeigt, wenn er für eine Person gilt; die Felder je Person', () => {
@@ -219,38 +224,129 @@ describe('gezeigteSeiten – dieselben Seiten wie übergeben', () => {
 });
 
 describe('seiteFehlt – Pflicht je Seite', () => {
-  it('nur die Felder dieser Seite; Datenschutz erst auf der letzten', () => {
+  it('nur die Felder dieser Seite; der Datenschutz auf seiner (hier der letzten)', () => {
     const f = freizeit();
     const leer: Antworten = { anmeldung: {}, personen: [{}] };
     const s = seiten(f);
-    expect(seiteFehlt(f, leer, s[0], false)).toEqual([
+    expect(seiteFehlt({ wer: 'familie', formular: f }, leer, s[0], s)).toEqual([
       'anmeldung.name.vor',
       'anmeldung.name.nach',
       'anmeldung.mail',
     ]);
-    expect(seiteFehlt(f, leer, s[1], false)).toEqual([
+    expect(seiteFehlt({ wer: 'familie', formular: f }, leer, s[1], s)).toEqual([
       'anmeldung.mit',
       'personen.0.pname.vor',
       'personen.0.pname.nach',
       'personen.0.birth',
     ]);
-    expect(seiteFehlt(f, leer, s[3], false)).toEqual([]);
-    expect(seiteFehlt(f, leer, s[3], true)).toEqual(['anmeldung.priv']);
+    expect(seiteFehlt({ wer: 'familie', formular: f }, leer, s[3], s)).toEqual(['anmeldung.priv']);
+  });
+
+  it('„nur für die erste Person“ (A2-3b): fehlt bei Person 1, nicht bei Person 2 – bei „Kinder“ bei beiden', () => {
+    const roh = freizeit();
+    const f: Formular = {
+      ...roh,
+      person: roh.person.map((x) => (x.id === 'birth' ? { ...x, nurErste: true as const } : x)),
+    };
+    const leer: Antworten = { anmeldung: {}, personen: [{}, {}] };
+    const s = seiten(f);
+    const geburt = (wer: 'familie' | 'kinder') =>
+      seiteFehlt({ wer, formular: f }, leer, s[1], s).filter((p) => p.endsWith('.birth'));
+    expect(geburt('familie')).toEqual(['personen.0.birth']);
+    expect(geburt('kinder')).toEqual(['personen.0.birth', 'personen.1.birth']);
   });
 
   it('keine Person angelegt: fehlt auf der Seite mit Fragen je Person', () => {
     const f = freizeit();
     const a: Antworten = { anmeldung: { ...kontakt, mit: 'Nein' }, personen: [] };
-    expect(seiteFehlt(f, a, seiten(f)[0], false)).toEqual([]);
-    expect(seiteFehlt(f, a, seiten(f)[1], false)).toEqual(['personen']);
+    const s = seiten(f);
+    expect(seiteFehlt({ wer: 'familie', formular: f }, a, s[0], s)).toEqual([]);
+    expect(seiteFehlt({ wer: 'familie', formular: f }, a, s[1], s)).toEqual(['personen']);
   });
 
   it('alle Seiten zusammen fehlen genau das, was beim Absenden fehlt', () => {
     const f = freizeit();
-    const a: Antworten = { anmeldung: { mit: 'Ja' }, personen: [{}, {}] };
-    const gezeigt = gezeigteSeiten(f, a);
-    const jeSeite = gezeigt.flatMap((s, i) => seiteFehlt(f, a, s, i === gezeigt.length - 1));
-    expect([...jeSeite].sort()).toEqual([...pruefeAntworten(f, a)].sort());
+    for (const a of [
+      { anmeldung: { mit: 'Ja' }, personen: [{}, {}] },
+      { anmeldung: { mit: 'Nein' }, personen: [{}] },
+    ] satisfies Antworten[]) {
+      const alle = seiten(f);
+      const jeSeite = gezeigteSeiten(f, a, alle).flatMap((s) =>
+        seiteFehlt({ wer: 'familie', formular: f }, a, s, alle),
+      );
+      expect([...jeSeite].sort()).toEqual(
+        [...pruefeAntworten({ wer: 'familie', formular: f }, a)].sort(),
+      );
+    }
+  });
+});
+
+describe('Preis und Datenschutz auf einer übersprungenen Seite (A2-3a)', () => {
+  /** Der Datenschutz steht hinter einem Schritt mit Bedingung – oben vor den Personen oder unten ganz am Schluss. */
+  function mitDatenschutzIn(wo: 'oben' | 'unten'): Formular {
+    const f = freizeit();
+    const priv = { ...feld(f, 'priv'), unterKasten: wo === 'unten' ? (true as const) : undefined };
+    if (!priv.unterKasten) delete priv.unterKasten;
+    const price = { ...feld(f, 'price'), unterKasten: true as const };
+    const sb = frage('sb', 'schritt', {
+      frage: 'Nur mit Telefon',
+      bed: wenn('tel', 'ausgefuellt'),
+    });
+    const ohne = f.anmeldung.filter((x) => x.typ !== 'privacy' && x.typ !== 'price');
+    const i = ohne.findIndex((x) => x.id === 's2');
+    return {
+      ...f,
+      anmeldung:
+        wo === 'oben'
+          ? [...ohne.slice(0, i), sb, priv, ...ohne.slice(i), price]
+          : [...ohne, price, { ...sb, unterKasten: true as const }, priv],
+    };
+  }
+
+  it('oben: rückt auf die nächste gezeigte Seite – und wird dort verlangt', () => {
+    const f = mitDatenschutzIn('oben');
+    const a = antworten({ mit: 'Ja' });
+    const alle = seiten(f);
+    const gezeigt = gezeigteSeiten(f, a, alle);
+    expect(gezeigt.map((s) => s.schritt?.id ?? null)).toEqual([null, 's2', 's3', 's4']);
+    expect(seiteVon(alle, gezeigt, feld(f, 'priv'))?.schritt?.id).toBe('s2');
+    expect(seiteFehlt({ wer: 'familie', formular: f }, a, gezeigt[1], alle)).toContain(
+      'anmeldung.priv',
+    );
+    // Ist die Seite zu sehen, bleibt er auf ihr.
+    const mitTel = antworten({ mit: 'Ja', tel: '0151' });
+    const g2 = gezeigteSeiten(f, mitTel, alle);
+    expect(seiteVon(alle, g2, feld(f, 'priv'))?.schritt?.id).toBe('sb');
+    // Eine gewöhnliche Frage rückt nicht nach: Sie bleibt auf ihrer (übersprungenen) Seite.
+    expect(seiteVon(alle, gezeigt, feld(f, 'mit'))?.schritt?.id).toBe('s2');
+  });
+
+  it('unten am Schluss: rückt auf die letzte gezeigte Seite', () => {
+    const f = mitDatenschutzIn('unten');
+    const a = antworten({ mit: 'Nein' });
+    const alle = seiten(f);
+    const gezeigt = gezeigteSeiten(f, a, alle);
+    // Seine Seite ist die von „sb“ (unter dem Kasten, nach dem Preis) – sie wird übersprungen.
+    expect(alle.find((x) => x.unten.includes(feld(f, 'priv')))?.schritt?.id).toBe('sb');
+    expect(gezeigt.at(-1)?.schritt?.id).toBe('s4');
+    expect(seiteVon(alle, gezeigt, feld(f, 'priv'))).toBe(gezeigt.at(-1));
+    expect(seiteFehlt({ wer: 'familie', formular: f }, a, gezeigt.at(-1)!, alle)).toContain(
+      'anmeldung.priv',
+    );
+  });
+
+  it('kein Schritt blendet ihn aus: beim Absenden wird er verlangt und nicht geleert', () => {
+    for (const wo of ['oben', 'unten'] as const) {
+      const f = mitDatenschutzIn(wo);
+      const a = antworten({ mit: 'Nein' });
+      expect(schrittVon(f, feld(f, 'priv')), wo).toBeNull();
+      expect(feldSichtbar(f, feld(f, 'priv'), a), wo).toBe(true);
+      expect(pruefeAntworten({ wer: 'familie', formular: f }, a), wo).toContain('anmeldung.priv');
+      expect(
+        leeren(f, { ...a, anmeldung: { ...a.anmeldung, priv: true } }).anmeldung.priv,
+        wo,
+      ).toBe(true);
+    }
   });
 });
 
@@ -332,10 +428,19 @@ describe('Schritte im Baukasten (F2c)', () => {
     expect(schrittImBaukasten(f, feld(f, 's2'))?.leer).toBe(false);
     const nurPersonen = { ...f, anmeldung: f.anmeldung.filter((x) => x.id !== 'mit') };
     expect(schrittImBaukasten(nurPersonen, feld(nurPersonen, 's2'))?.leer).toBe(false);
-    // Ein Schritt ganz am Ende hat keine Seite mit Fragen.
-    const amSchluss = { ...f, person: [...f.person, frage('s5', 'schritt', { frage: 'Anreise' })] };
+    // Zwei Schritte direkt hintereinander: Der erste hat keine Seite mit Fragen.
+    const amSchluss = {
+      ...f,
+      person: [
+        ...f.person,
+        frage('s5', 'schritt', { frage: 'Anreise' }),
+        frage('s6', 'schritt', { frage: 'Ende' }),
+      ],
+    };
     expect(schrittImBaukasten(amSchluss, feld(amSchluss, 's5'))?.leer).toBe(true);
     expect(schrittImBaukasten(amSchluss, feld(amSchluss, 's4'))?.leer).toBe(false);
+    // A2-3a: Auf der letzten stehen Preis und Datenschutz – sie zählen mit (sie werden dort gezeigt).
+    expect(schrittImBaukasten(amSchluss, feld(amSchluss, 's6'))?.leer).toBe(false);
   });
 
   it('eine kaputte Bedingung am Schritt: die Meldung nennt ihn Schritt „…“', () => {

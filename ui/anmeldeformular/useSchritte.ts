@@ -10,6 +10,7 @@ import {
   mitSchritten,
   schrittName,
   seiteFehlt,
+  seiteVon,
   seiten,
   type Seite,
 } from '@shared/anmeldung/formularSchritte';
@@ -73,8 +74,11 @@ export function useSchritte({
     letzte,
     /** Wie der offene Schritt heißt. */
     name: seite ? schrittName(e, seite) : '',
-    /** Steht dieses Kontakt-Feld auf der offenen Seite? Ohne Schritte: alle. */
-    zeigtKontakt: (f: Feld) => !seite || seite.anmeldung.includes(f),
+    /**
+     * Steht diese Anmeldungsfrage (über oder unter dem Kasten) auf der offenen Seite? Ohne Schritte: alle. Preis und
+     * Datenschutz einer übersprungenen Seite rücken nach (`seiteVon`, A2-3a).
+     */
+    zeigtKontakt: (f: Feld) => !seite || seiteVon(alle, sichtbar, f) === seite,
     /** Steht diese Frage je Person auf der offenen Seite? Ohne Schritte: alle. */
     zeigtPerson: (f: Feld) => !seite || seite.person.includes(f),
     /** Hat die offene Seite Fragen je Person? */
@@ -87,7 +91,7 @@ export function useSchritte({
      */
     weiter(): string[] {
       if (!seite || letzte) return [];
-      const alleFehlt = seiteFehlt(e.formular, antworten, seite, false);
+      const alleFehlt = seiteFehlt(e, antworten, seite, alle);
       const fehlt = nurPerson ? nurPersonenPfade(alleFehlt) : alleFehlt;
       if (!fehlt.length) setOffen(kennung(gezeigt[nr + 1]));
       return fehlt;

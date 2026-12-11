@@ -128,7 +128,7 @@ describe('Karte „Preise“ (A4)', () => {
       />,
     );
     expect(screen.getByRole('alert').textContent).toContain('Preise nach Alter');
-    fireEvent.click(screen.getByRole('button', { name: 'Geburtsdatum abfragen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Im Formular ergänzen' }));
     expect(geburt).toHaveBeenCalled();
     unmount();
     render(

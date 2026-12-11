@@ -47,6 +47,8 @@ import {
   kannFrei,
 } from './freieAntwort';
 import { adresseAus, type AdresseAntwort } from './adresse';
+// Aus `reihe.ts` (ohne Laufzeit-Importe), nicht aus `teilnehmende.ts` – sonst ein Ring über `bedingungen.ts`.
+import { gefragt } from './reihe';
 import { GRUPPENFELD_MAX } from './feldwert';
 import {
   listePruefen,
@@ -317,9 +319,15 @@ export function zuLang(text: string): boolean {
 
 /**
  * **Welche Pflichtangaben fehlen** – Schlüssel wie `anmeldung.mail`, `personen.1.birth`,
- * `anmeldung.name.vor`. Leer = alles da. Dieselbe Prüfung im Formular und in der Nachprüfung.
+ * `anmeldung.name.vor`. Leer = alles da. Dieselbe Prüfung im Formular und in der Nachprüfung. Mit `wer`: Eine
+ * Personenfrage „nur für die erste Person“ wird nur bei ihr geprüft (`gefragt`, A2-3b) – bei den weiteren steht sie
+ * gar nicht da.
  */
-export function pruefeAntworten(f: Formular, a: Antworten): string[] {
+export function pruefeAntworten(
+  e: Pick<OeffentlicheEinstellungen, 'wer' | 'formular'>,
+  a: Antworten,
+): string[] {
+  const f = e.formular;
   const fehlt: string[] = [];
   const pruefe = (x: Feld, alle: Record<string, Antwort>, pfad: string) => {
     const wert = alle[x.id];
@@ -383,7 +391,8 @@ export function pruefeAntworten(f: Formular, a: Antworten): string[] {
     if (feldSichtbar(f, x, a)) pruefe(x, a.anmeldung, `anmeldung.${x.id}`);
   if (a.personen.length === 0) fehlt.push('personen');
   a.personen.forEach((p, i) => {
-    for (const x of f.person) if (feldSichtbar(f, x, a, i)) pruefe(x, p, `personen.${i}.${x.id}`);
+    for (const x of f.person)
+      if (gefragt(e, x, i) && feldSichtbar(f, x, a, i)) pruefe(x, p, `personen.${i}.${x.id}`);
   });
   return fehlt;
 }

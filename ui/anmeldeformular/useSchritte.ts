@@ -91,7 +91,7 @@ export function useSchritte({
      */
     weiter(): string[] {
       if (!seite || letzte) return [];
-      const alleFehlt = seiteFehlt(e.formular, antworten, seite, alle);
+      const alleFehlt = seiteFehlt(e, antworten, seite, alle);
       const fehlt = nurPerson ? nurPersonenPfade(alleFehlt) : alleFehlt;
       if (!fehlt.length) setOffen(kennung(gezeigt[nr + 1]));
       return fehlt;

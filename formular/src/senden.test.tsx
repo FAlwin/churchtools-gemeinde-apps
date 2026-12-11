@@ -93,6 +93,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+/** Seit A2-3b (E86) ist Person 1, wer ausfüllt: Ihr Name kommt aus „Deine Angaben“ (`kontaktnameEinsetzen`). */
 async function ausfuellenUndAbschicken() {
   render(<App />);
   await screen.findByRole('heading', { name: 'Gemeindeessen' });
@@ -101,8 +102,6 @@ async function ausfuellenUndAbschicken() {
   fireEvent.change(feld('af-anmeldung.name-nach'), { target: { value: 'Beispiel' } });
   fireEvent.change(feld('af-anmeldung.mail'), { target: { value: 'maria@beispiel.test' } });
   fireEvent.change(feld('af-anmeldung.tel'), { target: { value: '0151 111' } });
-  fireEvent.change(feld('af-personen.0.pname-vor'), { target: { value: 'Jonas' } });
-  fireEvent.change(feld('af-personen.0.pname-nach'), { target: { value: 'Beispiel' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /einverstanden/ }));
   // Ein Mensch braucht länger als die Mindest-Ausfüllzeit (A6-3).
   vi.setSystemTime(new Date('2026-10-16T10:00:30Z'));
@@ -154,7 +153,7 @@ describe('Echt anmelden (A6-2)', () => {
     expect(body.forms).toHaveLength(1);
     const w = (id: string) => body.forms[0].form.find((x) => x.id === id)?.value;
     expect([w('2'), w('3'), w('14'), w('580'), w('603')]).toEqual([
-      'Jonas',
+      'Maria',
       'Beispiel',
       'maria@beispiel.test',
       'Maria Beispiel',
@@ -177,7 +176,7 @@ describe('Echt anmelden (A6-2)', () => {
     expect(team.name).toBe('Maria Beispiel');
     expect(team.email).toBe('maria@beispiel.test');
     expect(team.message).toMatch(
-      /^\*\*Anmelde-Nr\.:\*\* [A-Z0-9]{6}\n\n- \*\*Telefon:\*\* 0151 111\n\n\*\*Jonas Beispiel\*\* \(Platz\)$/,
+      /^\*\*Anmelde-Nr\.:\*\* [A-Z0-9]{6}\n\n- \*\*Telefon:\*\* 0151 111\n\n\*\*Maria Beispiel\*\* \(Platz\)$/,
     );
   });
 
@@ -221,7 +220,7 @@ describe('Echt anmelden (A6-2)', () => {
       message: string;
     };
     expect(team.message).toContain(
-      '**Jonas Beispiel** (muss die Anmeldung noch per Mail bestätigen)',
+      '**Maria Beispiel** (muss die Anmeldung noch per Mail bestätigen)',
     );
     expect(team.message).toContain('Die Person muss ihre Anmeldung noch per Mail bestätigen');
   });
@@ -233,8 +232,8 @@ describe('Echt anmelden (A6-2)', () => {
     ];
     await ausfuellenUndAbschicken();
     expect((await screen.findByRole('alert')).textContent).toMatch(/antwortet gerade nicht/);
-    expect((document.getElementById('af-personen.0.pname-vor') as HTMLInputElement).value).toBe(
-      'Jonas',
+    expect((document.getElementById('af-anmeldung.name-vor') as HTMLInputElement).value).toBe(
+      'Maria',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
     expect(await screen.findByText('Danke für die Anmeldung!')).toBeTruthy();
@@ -300,8 +299,6 @@ describe('Mehrere Personen (#602) – jede einzeln, Plätze beim Hinzufügen', (
     fireEvent.change(feld('af-anmeldung.name-nach'), { target: { value: 'Beispiel' } });
     fireEvent.change(feld('af-anmeldung.mail'), { target: { value: 'maria@beispiel.test' } });
     fireEvent.change(feld('af-anmeldung.tel'), { target: { value: '0151 111' } });
-    fireEvent.change(feld('af-personen.0.pname-vor'), { target: { value: 'Jonas' } });
-    fireEvent.change(feld('af-personen.0.pname-nach'), { target: { value: 'Beispiel' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Weitere Person' }));
     await waitFor(() => expect(document.getElementById('af-personen.1.pname-vor')).toBeTruthy());
     fireEvent.change(feld('af-personen.1.pname-vor'), { target: { value: 'Lea' } });
@@ -329,7 +326,7 @@ describe('Mehrere Personen (#602) – jede einzeln, Plätze beim Hinzufügen', (
     await zweiPersonen();
     abschicken();
     expect(await screen.findByText('Danke für die Anmeldung!')).toBeTruthy();
-    expect(vornamen()).toEqual([['Jonas'], ['Lea']]);
+    expect(vornamen()).toEqual([['Maria'], ['Lea']]);
     const b = geschickt().map(
       (a) => a.body as { token: string; forms: { form: { id: string }[] }[] },
     );
@@ -357,19 +354,20 @@ describe('Mehrere Personen (#602) – jede einzeln, Plätze beim Hinzufügen', (
     antworten['GET /api/publicgroups/66'] = [
       gruppe(3, 10, true), // Laden: 7 frei
       gruppe(9, 10, true), // „+ Weitere Person“: inzwischen nur noch 1 frei
-      gruppe(9, 10, true), // vor Jonas
+      gruppe(9, 10, true), // vor Maria
       gruppe(10, 10, true), // vor Lea: voll → Warteliste
     ];
     await zweiPersonen();
     // Schildchen an Person 2 und der Satz darunter.
     expect(screen.getAllByText('Warteliste').map((x) => x.tagName)).toEqual(['SMALL', 'B']);
     expect(screen.getByText(/Für Person 2 ist kein Platz mehr frei/)).toBeTruthy();
-    expect(screen.getByText('bekommt einen Platz')).toBeTruthy();
+    // Person 1 füllt aus (A2-3b): ihr Schildchen steht bei „Deine Angaben“.
+    expect(screen.getByText('Du bekommst einen Platz')).toBeTruthy();
     abschicken();
     const liste = await screen.findByRole('list');
     expect(within(liste).getByText('✓ angemeldet')).toBeTruthy();
     expect(within(liste).getByText('Warteliste')).toBeTruthy();
-    expect(vornamen()).toEqual([['Jonas'], ['Lea']]);
+    expect(vornamen()).toEqual([['Maria'], ['Lea']]);
   });
 
   it('ohne Warteliste und kein Platz mehr → „+ Weitere Person“ fügt nicht hinzu und ist gesperrt, mit Grund', async () => {
@@ -401,7 +399,7 @@ describe('Mehrere Personen (#602) – jede einzeln, Plätze beim Hinzufügen', (
     expect(screen.getByText('nicht angemeldet')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Lea Beispiel noch einmal anmelden' }));
     await waitFor(() => expect(geschickt()).toHaveLength(3));
-    expect(vornamen()).toEqual([['Jonas'], ['Lea'], ['Lea']]);
+    expect(vornamen()).toEqual([['Maria'], ['Lea'], ['Lea']]);
     expect(await screen.findByText('Danke für die Anmeldung!')).toBeTruthy();
     expect(within(screen.getByRole('list')).getAllByText('✓ angemeldet')).toHaveLength(2);
   });
@@ -416,7 +414,7 @@ describe('Mehrere Personen (#602) – jede einzeln, Plätze beim Hinzufügen', (
     await zweiPersonen();
     abschicken();
     expect(await screen.findByText('kein Platz mehr')).toBeTruthy();
-    expect(vornamen()).toEqual([['Jonas']]);
+    expect(vornamen()).toEqual([['Maria']]);
     expect(screen.queryByRole('button', { name: /noch einmal anmelden/ })).toBeNull();
   });
 
@@ -479,8 +477,6 @@ describe('A6-5a (#612): Anmelde-Nr. und Betrag nur für Personen mit Platz', () 
     fireEvent.change(feld('af-anmeldung.name-nach'), { target: { value: 'Beispiel' } });
     fireEvent.change(feld('af-anmeldung.mail'), { target: { value: 'maria@beispiel.test' } });
     fireEvent.change(feld('af-anmeldung.tel'), { target: { value: '0151 111' } });
-    fireEvent.change(feld('af-personen.0.pname-vor'), { target: { value: 'Jonas' } });
-    fireEvent.change(feld('af-personen.0.pname-nach'), { target: { value: 'Beispiel' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Weitere Person' }));
     await waitFor(() => expect(document.getElementById('af-personen.1.pname-vor')).toBeTruthy());
     fireEvent.change(feld('af-personen.1.pname-vor'), { target: { value: 'Lea' } });

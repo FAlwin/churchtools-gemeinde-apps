@@ -120,15 +120,22 @@ export function seiteVon(alle: Seite[], gezeigt: Seite[], x: Feld): Seite | unde
 /**
  * **Was auf dieser Seite fehlt** – die Pflichtprüfung des ganzen Formulars (`pruefeAntworten`, dieselbe wie beim
  * Absenden), beschränkt auf die Felder der Seite (`seiteVon`: mit Preis und Datenschutz, die hierher gerückt sind).
- * `alle`: die Seiten, aus denen `s` stammt.
+ * `alle`: die Seiten, aus denen `s` stammt. Mit `wer`, damit eine Frage „nur für die erste Person“ die weiteren nicht
+ * aufhält (`gefragt` in `pruefeAntworten`, A2-3b).
  */
-export function seiteFehlt(f: Formular, a: Antworten, s: Seite, alle: Seite[]): string[] {
+export function seiteFehlt(
+  e: Pick<OeffentlicheEinstellungen, 'wer' | 'formular'>,
+  a: Antworten,
+  s: Seite,
+  alle: Seite[],
+): string[] {
+  const f = e.formular;
   const gezeigt = gezeigteSeiten(f, a, alle);
   const kontakt = new Set(
     f.anmeldung.filter((x) => seiteVon(alle, gezeigt, x) === s).map((x) => x.id),
   );
   const person = new Set(s.person.map((x) => x.id));
-  return pruefeAntworten(f, a).filter((pfad) => {
+  return pruefeAntworten(e, a).filter((pfad) => {
     const teile = pfad.split('.');
     if (teile[0] === 'anmeldung') return kontakt.has(teile[1]);
     if (pfad === 'personen') return person.size > 0;

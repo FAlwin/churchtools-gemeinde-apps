@@ -29,6 +29,7 @@ import type { ListenAnmeldung } from '@shared/anmeldung/liste';
 import { euroText, kannEtwasKosten } from '@shared/anmeldung/preis';
 import { optionRest } from '@shared/anmeldung/kontingent';
 import {
+  fuerWeitere,
   handFelder,
   handFormular,
   handPlatz,
@@ -181,7 +182,11 @@ export function VonHandFenster({
 
   // E77: Anrede schon im Profil → gesperrt und nie Pflicht (sonst Sackgasse bei „divers“).
   const anredeFest = wahl?.art === 'da' && !anredeOffen(wahl.p);
-  const hf = useMemo(() => handFormular(e.formular, anredeFest), [e.formular, anredeFest]);
+  // A2-3b: „Person dazu“ ist eine weitere Person – ohne die Fragen „nur für die erste Person“ (`fuerWeitere`).
+  const hf = useMemo(
+    () => handFormular((dazu ? fuerWeitere(e) : e).formular, anredeFest),
+    [e, dazu, anredeFest],
+  );
   // F1b: dieselben Bedingungen wie im Formular (`useBedingungen`) – ausblenden, Antworten sperren, Wahl lösen.
   const { antworten, setAntworten, zeigen, bedingt } = useBedingungen(hf, () => ({
     anmeldung: {},
@@ -311,7 +316,7 @@ export function VonHandFenster({
     // Person dazu: nur ihre Fragen – geprüft mit dem ganzen Formular, sonst fehlten Schritte und Bedingungen aus dem
     // Kontakt-Teil (F2d: eine Frage in einem übersprungenen Schritt wäre sonst Pflicht). Sie bekommt eine eigene
     // Zahlung (wie beim Nachrücken).
-    const alle = pruefeAntworten(hf, antworten);
+    const alle = pruefeAntworten(he, antworten);
     const offen = dazu ? nurPersonenPfade(alle) : alle;
     setFehlerFelder(offen);
     if (offen.length) return setFehler('Bitte die markierten Felder ausfüllen.');

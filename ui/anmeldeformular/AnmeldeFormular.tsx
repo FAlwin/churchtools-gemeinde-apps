@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
-import { reihe } from '@shared/anmeldung/teilnehmende';
+import { ersteFuelltAus, gefragt, mehrerePersonen, reihe } from '@shared/anmeldung/teilnehmende';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -107,7 +107,8 @@ export function AnmeldeFormular({
     zeigen,
     bedingt,
   } = useBedingungen(e.formular, () => start ?? leereAntworten(), !baukasten);
-  // E79: Einzelpersonen geben den Namen nur einmal an – Person 1 heißt wie der Kontakt (`einzelnName.ts`). Alles
+  // E79/A2-3b: Wer ausfüllt und teilnimmt (`einzeln`, `familie`), gibt den Namen nur einmal an – Person 1 heißt wie der
+  // Kontakt (`einzelnName.ts`). Alles
   // Weitere (Prüfung, Zusammenfassung, Absenden) rechnet mit diesen Antworten.
   const antworten = useMemo(() => kontaktnameEinsetzen(e, eingaben), [e, eingaben]);
   // F2b: das Formular in Schritten (Entwurf f2-schritte-v1) – im Baukasten nicht, dort steht alles auf einer Bühne.
@@ -140,7 +141,7 @@ export function AnmeldeFormular({
   const preisBereich = e.preis.grundpreis.art === 'auswahl' || e.preis.extras.length > 0;
   const gezeigt = (f: Feld) =>
     sichtbar(f) && (f.typ === 'price' ? preisBereich : zeigen(f)) && schritt.zeigtKontakt(f);
-  const personFelder = e.formular.person.filter((f) => sichtbar(f) && !personNameVersteckt(e, f));
+  const personFelder = e.formular.person.filter(sichtbar);
   // Derselbe Tag, an dem ChurchTools löscht – die eine Regel aus `termin.ts`.
   const loeschtag = loeschDatum(e);
   // Dieselbe Buchung wie beim Abschicken (`buchungAus`) – angezeigter und gespeicherter Betrag sind eine Regel.
@@ -355,6 +356,139 @@ export function AnmeldeFormular({
     return aus;
   };
 
+  // ── Die Personen (A2-3b, E86) ──
+  // Füllt Person 1 selbst aus (`einzeln`, `familie`), stehen ihre Fragen oben bei „Deine Angaben“ – ohne „Person 1“.
+  // Bei „Weitere Personen“ folgen Person 2 … N im Kasten, je nur mit den Fragen, die auch für sie gelten (`gefragt`).
+  // Bei „Kinder anmelden“ bleibt alles, wie es war.
+  const fuellt = ersteFuelltAus(e.wer);
+  // Im Baukasten bleibt das Namensfeld bei „Weitere Personen“ stehen: Es gilt für Person 2 … N, und dort steht im
+  // Baukasten niemand (Person 1 zeigt alle Fragen einmal). Den Baukasten zeichnet A2-4 neu.
+  const nameVersteckt = (f: Feld, i: number) =>
+    personNameVersteckt(e, f, i) && !(baukasten && mehrerePersonen(e.wer));
+  /** Die Fragen, die Person `i` auf dieser Seite sieht – dieselbe Regel wie beim Prüfen (`gefragt`, `pruefeAntworten`). */
+  const felderVon = (i: number) =>
+    personFelder.filter(
+      (f) => gefragt(e, f, i) && !nameVersteckt(f, i) && zeigen(f, i) && schritt.zeigtPerson(f),
+    );
+  const ichFelder = fuellt && schritt.mitPersonen ? felderVon(0) : [];
+  const personFeld = (p: Antworten['personen'][number], i: number, f: Feld) =>
+    huelle(
+      f,
+      'person',
+      <FeldEingabe
+        key={f.id}
+        feld={f}
+        pfad={`personen.${i}.${f.id}`}
+        wert={p[f.id]}
+        onWert={(w) => setPerson(i, f.id, w)}
+        {...freiEingabe(p, f.id, (k, w) => setPerson(i, k, w))}
+        fehler={fehler}
+        zusatz={baukasten?.hinweis?.(f.id)}
+        {...bedingt(f, `personen.${i}.${f.id}`, i)}
+      />,
+    );
+  const platzBanner = (
+    <div className={s.platzBanner} role="status">
+      <b>Alle Plätze sind belegt.</b> Anmeldungen kommen auf die Warteliste und rücken nach, wenn
+      Plätze frei werden.
+    </div>
+  );
+  // Person 1 heißt bei „Deine Angaben“ „du“ – die Hinweise sprechen sie so an.
+  const platzHinweise = (i: number) => {
+    const wen = fuellt && i === 0 ? 'dich' : `${wer} ${i + 1}`;
+    return (
+      <>
+        {/* Ohne eigenen Kopf steht das Schildchen von Person 1 hier. */}
+        {fuellt && i === 0 && nichtAlle && plan?.[0] === 'platz' && (
+          <p>
+            <small className={s.platzJa}>Du bekommst einen Platz</small>
+          </p>
+        )}
+        {plan?.[i] === 'warteliste' && !alleWarten && (
+          <p className={s.platzHinweis}>
+            Für {wen} ist kein Platz mehr frei – {fuellt && i === 0 ? 'du kommst' : 'es kommt'} auf
+            die <b>Warteliste</b> und {fuellt && i === 0 ? 'rückst' : 'rückt'} nach, wenn ein Platz
+            frei wird.{fuellt && i === 0 ? '' : ' Wenn du das nicht möchtest: „Entfernen“.'}
+          </p>
+        )}
+        {plan?.[i] === 'kein' && (
+          <p className={`${s.platzHinweis} ${s.platzHinweisRot}`}>
+            Für {wen} ist kein Platz mehr frei, und es gibt keine Warteliste
+            {fuellt && i === 0 ? '.' : ' – bitte „Entfernen“.'}
+          </p>
+        )}
+      </>
+    );
+  };
+  const personenFehlt = <p className={s.warnline}>Bitte mindestens eine Person eintragen.</p>;
+  const personKarte = (p: Antworten['personen'][number], i: number) => (
+    <div key={i} className={s.person}>
+      <div className={s['person-top']}>
+        <strong>
+          {mitNamen && namen[i] !== `${wer} ${i + 1}` ? (
+            <>
+              {namen[i]}{' '}
+              <small className={s.personNr}>
+                {wer} {i + 1}
+              </small>
+            </>
+          ) : (
+            <>
+              {wer} {i + 1}
+            </>
+          )}
+          {baukasten && mehrerePersonen(e.wer) && (
+            <small className={s.wiederholt}>
+              wiederholt sich für {kinder ? 'jedes Kind' : 'jede Person'}
+            </small>
+          )}
+          {nichtAlle && plan?.[i] === 'platz' && (
+            <small className={s.platzJa}>bekommt einen Platz</small>
+          )}
+          {plan?.[i] === 'warteliste' && <small className={s.platzWarte}>Warteliste</small>}
+          {plan?.[i] === 'kein' && <small className={s.platzNein}>kein Platz</small>}
+        </strong>
+        {!baukasten &&
+          schritt.personenAnlegen &&
+          antworten.personen.length > 1 &&
+          !(fuellt && i === 0) && (
+            <button
+              type="button"
+              className={s.xbtn}
+              onClick={() =>
+                setAntworten((a) => ({
+                  ...a,
+                  personen: a.personen.filter((_, j) => j !== i),
+                }))
+              }
+            >
+              Entfernen
+            </button>
+          )}
+      </div>
+      {platzHinweise(i)}
+      {felderVon(i).map((f) => personFeld(p, i, f))}
+    </div>
+  );
+  const dazuKnopf = mehrerePersonen(e.wer) && (
+    <>
+      {naechster === 'kein' && (
+        <p className={`${s.platzHinweis} ${s.platzHinweisRot}`} role="status">
+          <b>Kein Platz mehr frei</b> – {kinder ? 'ein weiteres Kind' : 'eine weitere Person'} kann
+          nicht angemeldet werden (es gibt keine Warteliste).
+        </p>
+      )}
+      <button
+        type="button"
+        className={s.addbtn}
+        disabled={naechster === 'kein' || fragtNach}
+        onClick={() => void hinzufuegen()}
+      >
+        + {kinder ? 'Weiteres Kind' : 'Weitere Person'}
+      </button>
+    </>
+  );
+
   return (
     <FormularRahmen
       ansicht={ansicht}
@@ -422,138 +556,53 @@ export function AnmeldeFormular({
             />
           )}
           {baukasten?.schrittEins}
-          {kopfHier.length > 0 && (
+          {(kopfHier.length > 0 || ichFelder.length > 0) && (
             <section className={s.sec}>
               <h2>
                 {mitHinweis(
-                  // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
-                  schritt.mit && !schritt.erste
-                    ? 'Für die ganze Anmeldung'
-                    : kinder
-                      ? 'Kontakt der Eltern'
-                      : 'Deine Kontaktdaten',
+                  // A2-3b: Wer selbst teilnimmt, gibt oben seine Angaben – Kontakt und eigene Fragen in einem Block.
+                  fuellt
+                    ? 'Deine Angaben'
+                    : // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
+                      schritt.mit && !schritt.erste
+                      ? 'Für die ganze Anmeldung'
+                      : 'Kontakt der Eltern',
                   baukasten?.hinweis?.('kontakt'),
                 )}
               </h2>
               {baukasten?.hinweisText?.('kontakt')}
               {kopfHier.map(anmeldungFeld)}
+              {fuellt && schritt.mitPersonen && (
+                <>
+                  {alleWarten && platzBanner}
+                  {platzHinweise(0)}
+                  {ichFelder.map((f) => personFeld(antworten.personen[0] ?? {}, 0, f))}
+                  {fehler.includes('personen') && personenFehlt}
+                </>
+              )}
             </section>
           )}
-          {schritt.mitPersonen && (
+          {schritt.mitPersonen && !fuellt && (
             <section className={s.sec}>
-              <h2>
-                {mitHinweis(
-                  kinder ? 'Welche Kinder meldest du an?' : 'Wer nimmt teil?',
-                  baukasten?.hinweis?.('teil'),
-                )}
-              </h2>
+              <h2>{mitHinweis('Welche Kinder meldest du an?', baukasten?.hinweis?.('teil'))}</h2>
               {baukasten?.hinweisText?.('teil')}
-              {alleWarten && (
-                <div className={s.platzBanner} role="status">
-                  <b>Alle Plätze sind belegt.</b> Anmeldungen kommen auf die Warteliste und rücken
-                  nach, wenn Plätze frei werden.
-                </div>
-              )}
-              {personen.map((p, i) => (
-                <div key={i} className={s.person}>
-                  <div className={s['person-top']}>
-                    <strong>
-                      {mitNamen && namen[i] !== `${wer} ${i + 1}` ? (
-                        <>
-                          {namen[i]}{' '}
-                          <small className={s.personNr}>
-                            {wer} {i + 1}
-                          </small>
-                        </>
-                      ) : (
-                        <>
-                          {wer} {i + 1}
-                        </>
-                      )}
-                      {baukasten && e.wer !== 'einzeln' && (
-                        <small className={s.wiederholt}>
-                          wiederholt sich für {kinder ? 'jedes Kind' : 'jede Person'}
-                        </small>
-                      )}
-                      {nichtAlle && plan?.[i] === 'platz' && (
-                        <small className={s.platzJa}>bekommt einen Platz</small>
-                      )}
-                      {plan?.[i] === 'warteliste' && (
-                        <small className={s.platzWarte}>Warteliste</small>
-                      )}
-                      {plan?.[i] === 'kein' && <small className={s.platzNein}>kein Platz</small>}
-                    </strong>
-                    {!baukasten && schritt.personenAnlegen && antworten.personen.length > 1 && (
-                      <button
-                        type="button"
-                        className={s.xbtn}
-                        onClick={() =>
-                          setAntworten((a) => ({
-                            ...a,
-                            personen: a.personen.filter((_, j) => j !== i),
-                          }))
-                        }
-                      >
-                        Entfernen
-                      </button>
-                    )}
-                  </div>
-                  {plan?.[i] === 'warteliste' && !alleWarten && (
-                    <p className={s.platzHinweis}>
-                      Für {wer} {i + 1} ist kein Platz mehr frei – es kommt auf die{' '}
-                      <b>Warteliste</b> und rückt nach, wenn ein Platz frei wird. Wenn du das nicht
-                      möchtest: „Entfernen“.
-                    </p>
-                  )}
-                  {plan?.[i] === 'kein' && (
-                    <p className={`${s.platzHinweis} ${s.platzHinweisRot}`}>
-                      Für {wer} {i + 1} ist kein Platz mehr frei, und es gibt keine Warteliste –
-                      bitte „Entfernen“.
-                    </p>
-                  )}
-                  {personFelder
-                    .filter((f) => zeigen(f, i) && schritt.zeigtPerson(f))
-                    .map((f) =>
-                      huelle(
-                        f,
-                        'person',
-                        <FeldEingabe
-                          key={f.id}
-                          feld={f}
-                          pfad={`personen.${i}.${f.id}`}
-                          wert={p[f.id]}
-                          onWert={(w) => setPerson(i, f.id, w)}
-                          {...freiEingabe(p, f.id, (k, w) => setPerson(i, k, w))}
-                          fehler={fehler}
-                          zusatz={baukasten?.hinweis?.(f.id)}
-                          {...bedingt(f, `personen.${i}.${f.id}`, i)}
-                        />,
-                      ),
-                    )}
-                </div>
-              ))}
-              {e.wer !== 'einzeln' && schritt.personenAnlegen && naechster === 'kein' && (
-                <p className={`${s.platzHinweis} ${s.platzHinweisRot}`} role="status">
-                  <b>Kein Platz mehr frei</b> –{' '}
-                  {kinder ? 'ein weiteres Kind' : 'eine weitere Person'} kann nicht angemeldet
-                  werden (es gibt keine Warteliste).
-                </p>
-              )}
-              {e.wer !== 'einzeln' && schritt.personenAnlegen && (
-                <button
-                  type="button"
-                  className={s.addbtn}
-                  disabled={naechster === 'kein' || fragtNach}
-                  onClick={() => void hinzufuegen()}
-                >
-                  + {kinder ? 'Weiteres Kind' : 'Weitere Person'}
-                </button>
-              )}
-              {fehler.includes('personen') && (
-                <p className={s.warnline}>Bitte mindestens eine Person eintragen.</p>
-              )}
+              {alleWarten && platzBanner}
+              {personen.map((p, i) => personKarte(p, i))}
+              {schritt.personenAnlegen && dazuKnopf}
+              {fehler.includes('personen') && personenFehlt}
             </section>
           )}
+          {schritt.mitPersonen &&
+            mehrerePersonen(e.wer) &&
+            fuellt &&
+            (schritt.personenAnlegen || personen.length > 1) && (
+              <section className={s.sec}>
+                <h2>{mitHinweis('Weitere Personen', baukasten?.hinweis?.('teil'))}</h2>
+                {baukasten?.hinweisText?.('teil')}
+                {personen.slice(1).map((p, j) => personKarte(p, j + 1))}
+                {schritt.personenAnlegen && dazuKnopf}
+              </section>
+            )}
           {abschnitte(untenVorher)}
           {!schritt.letzte && abschnitte(untenSchluss)}
           {!schritt.letzte && (

@@ -20,7 +20,14 @@ import { CT_MIT_NR } from './liste.testdaten';
 import { antworten } from './senden.testdaten';
 import { anmeldungAufbauen, unterschriftAufPapier } from './senden';
 import { bescheidMail, dazuPlan, zurueckPlan } from './bewegung';
-import { handFelder, handFormular, handPlatz, handStart, mitUnterschrift } from './vonHand';
+import {
+  fuerWeitere,
+  handFelder,
+  handFormular,
+  handPlatz,
+  handStart,
+  mitUnterschrift,
+} from './vonHand';
 
 /**
  * Anmeldung von Hand (A7-4a). Geschrieben wird mit derselben Regel wie im Formular; die Liste und die Nachprüfung lesen
@@ -187,7 +194,7 @@ describe('Fragen', () => {
       birth: '2017-05-01',
     });
     // Kinder-Event: Angemeldet von füllen die Eltern aus – bis dahin fehlt es.
-    expect(pruefeAntworten(f, start)).toContain('anmeldung.name.vor');
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, start)).toContain('anmeldung.name.vor');
     const fertig = {
       ...start,
       anmeldung: {
@@ -198,7 +205,7 @@ describe('Fragen', () => {
       },
       personen: [{ ...start.personen[0], foto: 'Ja' }],
     };
-    expect(pruefeAntworten(f, fertig)).toEqual([]);
+    expect(pruefeAntworten({ wer: 'familie', formular: f }, fertig)).toEqual([]);
   });
 });
 
@@ -345,6 +352,50 @@ describe('Person dazu (A7-4b)', () => {
     expect(dazuPlan(x, a, { vor: 'Paul', geburtstag: null }, false, HEUTE).zahlung).toBeNull();
     x.preis.grundpreis.betragCent = 0;
     expect(dazuPlan(x, a, { vor: 'Paul', geburtstag: null }, true, HEUTE).zahlung).toBeNull();
+  });
+});
+
+describe('Person dazu ist eine weitere Person (A2-3b)', () => {
+  /** „Weitere Personen“ mit „Fotos“ als Pflicht und nur für die erste Person. */
+  const familie = () => {
+    const x = { ...e(), wer: 'familie' as const };
+    x.formular.person = x.formular.person.map((f) =>
+      f.id === 'foto' ? { ...f, zustand: 'pflicht' as const, nurErste: true as const } : f,
+    );
+    return x;
+  };
+  const paul = () => {
+    const antw = antworten();
+    antw.personen = [{ pname: { vor: 'Paul', nach: 'Beispiel' }, birth: '2018-04-03', foto: 'Ja' }];
+    return antw;
+  };
+
+  it('ohne die Fragen „nur für die erste Person“: nicht gefragt, nicht geprüft, nicht geschickt', () => {
+    const x = familie();
+    const hf = { ...x, formular: handFormular(fuerWeitere(x).formular) };
+    expect(hf.formular.person.some((f) => f.id === 'foto')).toBe(false);
+    const a = paul();
+    delete a.personen[0].foto;
+    expect(pruefeAntworten(hf, a)).not.toContain('personen.0.foto');
+    const felder = handFelder(x, paul(), { option: 0, extras: [] }, HEUTE, FELDER, {
+      nr: 'AAAAAA',
+      mitPlatz: true,
+      papier: null,
+      nurPerson: true,
+    });
+    expect(felder[x.ctFelder.foto]).toBeUndefined();
+    // Gegenprobe: Eine neue Anmeldung von Hand ist Person 1 – dort wird gefragt und geschickt.
+    const neu = handFelder(x, paul(), { option: 0, extras: [] }, HEUTE, FELDER, {
+      nr: 'AAAAAA',
+      mitPlatz: true,
+      papier: null,
+    });
+    expect(neu[x.ctFelder.foto]).toBeDefined();
+  });
+
+  it('Kinder: der Haken wirkt nicht – Person dazu wird gefragt wie bisher', () => {
+    const x = { ...familie(), wer: 'kinder' as const };
+    expect(fuerWeitere(x).formular.person.some((f) => f.id === 'foto')).toBe(true);
   });
 });
 

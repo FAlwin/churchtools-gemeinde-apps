@@ -1,4 +1,4 @@
-import type { Feld, Formular } from './formular';
+import type { Feld, Formular, OeffentlicheEinstellungen } from './formular';
 
 /**
  * **Die Reihenfolge des Formulars und die Stelle des Kastens** (A2-1, A2-3a). Teil von `teilnehmende.ts` (dort auch
@@ -77,4 +77,14 @@ export function reihe(fo: Formular): { oben: Feld[]; person: Feld[]; unten: Feld
     person: fo.person,
     unten: fo.anmeldung.filter((f) => unten.has(f.id)),
   };
+}
+
+/**
+ * **Wird diese Personenfrage bei Person `i` (0 = erste) gestellt?** Immer bei Person 1; bei den weiteren nur, wenn sie
+ * „auch für weitere Personen“ angehakt ist – und der Haken zählt nur bei „Weitere Personen“ (`familie`). Weil `wer`
+ * mitgeprüft wird, braucht es beim Tausch der Bausteine keine Aufräumarbeit: Ein stehengebliebenes `nurErste` ist
+ * bei `kinder` und `einzeln` ohne Wirkung.
+ */
+export function gefragt(e: Pick<OeffentlicheEinstellungen, 'wer'>, f: Feld, i: number): boolean {
+  return i === 0 || e.wer !== 'familie' || !f.nurErste;
 }

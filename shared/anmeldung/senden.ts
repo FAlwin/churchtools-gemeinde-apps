@@ -9,7 +9,7 @@
  *   mit ihrer Nummer (`type: custom`), Datenschutz `type: privacy`.
  * - ChurchTools kennt kein „einmal je Anmeldung“: Jede Person ist ein eigenes Mitglied mit eigenen Feldern.
  *
- * **Variante A (Alwin, 14.10.2026):** Mitglied werden genau die Personen unter „Wer nimmt teil?“. Was es einmal je
+ * **Variante A (Alwin, 14.10.2026):** Mitglied werden genau die Teilnehmenden (Person 1 … N). Was es einmal je
  * Anmeldung gibt – Kontaktname („Angemeldet von“), Telefon, Bemerkungen, eigene Fragen des Kontakt-Bereichs,
  * Betrag, Aufschlüsselung, Auswahl, Extras – steht bei der **ersten** Person. Alle bekommen die Kontakt-Adresse.
  * Bei „Nur Kinder“ belegen die Eltern so keinen Platz.
@@ -28,6 +28,7 @@ import {
 } from './formular';
 import { tagPunkt } from '../ct/datum';
 import { leeren } from './bedingungen';
+import { gefragt } from './reihe';
 import { freiMitText, freiSchluessel, freiText } from './freieAntwort';
 import { adresseAntwort, adresseWerte } from './adresse';
 import { ANREDE_CT, anredeAntwort, anredeWert } from './anrede';
@@ -255,6 +256,27 @@ export function ctWert(f: Feld, w: Antwort, ct: CtFormFeld): string | string[] |
   return typeof w === 'string' && w.trim() ? w.trim() : null;
 }
 
+/**
+ * **Nur die Antworten, nach denen gefragt wurde** (A2-3b): Bei den weiteren Personen fallen die Fragen „nur für die
+ * erste Person“ weg, samt dem Text ihrer freien Antwort. Dieselbe Regel wie beim Zeichnen und Prüfen (`gefragt`).
+ */
+function nurGefragte(
+  e: Pick<OeffentlicheEinstellungen, 'wer' | 'formular'>,
+  a: Antworten,
+): Antworten {
+  return {
+    ...a,
+    personen: a.personen.map((p, i) => {
+      const weg = new Set(
+        e.formular.person
+          .filter((f) => !gefragt(e, f, i))
+          .flatMap((f) => [f.id, freiSchluessel(f.id)]),
+      );
+      return weg.size ? Object.fromEntries(Object.entries(p).filter(([k]) => !weg.has(k))) : p;
+    }),
+  };
+}
+
 /** Zeichen der Anmelde-Nr. – ohne 0/O, 1/I/L, damit man sie am Telefon nennen kann. */
 const NR_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
@@ -296,7 +318,7 @@ export function wartelistenZeile(name: string): string {
 }
 
 /**
- * **Die Anmeldung für `signup`** – eine `form` je Person unter „Wer nimmt teil?“ (Variante A, siehe oben).
+ * **Die Anmeldung für `signup`** – eine `form` je teilnehmende Person (Variante A, siehe oben).
  * Wirft `PasstNicht`, wenn ein Feld oder eine Antwort in ChurchTools fehlt.
  *
  * A6-5a (#612): `nr` steht bei **jeder** Person (fehlt das Feld bei älteren Veranstaltungen, geht es ohne);
@@ -323,7 +345,8 @@ export function anmeldungAufbauen(
 ): Anmeldung {
   // F1b: Was die Person zuletzt nicht mehr gesehen hat (ausgeblendete Frage, gesperrte Antwort), kommt nicht nach
   // ChurchTools. Hier, weil das Formular UND die Anmeldung von Hand (`handFelder`) durch diese Stelle gehen.
-  const a = leeren(e.formular, roh);
+  // A2-3b: Ebenso eine Frage „nur für die erste Person“ bei den weiteren (`gefragt`) – auch eine stehengebliebene Antwort.
+  const a = nurGefragte(e, leeren(e.formular, roh));
   const alle = [...ct.form, ...(ct.addChildForm ?? [])];
   const person = (name: string) => alle.find((x) => x.type === 'person' && x.name === name);
   const gruppenfeld = (ctId: number | undefined) =>

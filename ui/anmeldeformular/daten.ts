@@ -1,5 +1,6 @@
 import type { Antworten, OeffentlicheEinstellungen, Schrift } from '@shared/anmeldung/formular';
 import { vorJahren } from '@shared/ct/datum';
+import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 
 /** Hilfen zum Anmeldeformular (A5) – getrennt von den Komponenten (React Fast Refresh). */
 
@@ -26,18 +27,17 @@ export function musterAntworten(e: OeffentlicheEinstellungen, heute: string): An
   const stichtag = (e.termin?.beginn ?? heute).slice(0, 10);
   const geboren = (jahre: number) => vorJahren(stichtag, jahre);
   const kinder = e.wer === 'kinder';
-  const personen =
-    e.wer === 'einzeln'
-      ? [{ vor: 'Maria', nach: 'Beispiel', alter: 34 }]
-      : kinder
-        ? [
-            { vor: 'Jonas', nach: 'Beispiel', alter: 9 },
-            { vor: 'Lea', nach: 'Beispiel', alter: 6 },
-          ]
-        : [
-            { vor: 'Maria', nach: 'Beispiel', alter: 38 },
-            { vor: 'Jonas', nach: 'Beispiel', alter: 9 },
-          ];
+  const personen = !mehrerePersonen(e.wer)
+    ? [{ vor: 'Maria', nach: 'Beispiel', alter: 34 }]
+    : kinder
+      ? [
+          { vor: 'Jonas', nach: 'Beispiel', alter: 9 },
+          { vor: 'Lea', nach: 'Beispiel', alter: 6 },
+        ]
+      : [
+          { vor: 'Maria', nach: 'Beispiel', alter: 38 },
+          { vor: 'Jonas', nach: 'Beispiel', alter: 9 },
+        ];
   return {
     anmeldung: {
       name: { vor: 'Maria', nach: 'Beispiel' },

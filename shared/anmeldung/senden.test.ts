@@ -12,6 +12,8 @@ import {
   type CtFormular,
 } from './senden';
 import { GRUPPENFELD_MAX } from './feldwert';
+import { pruefeAntworten, type Antworten, type OeffentlicheEinstellungen } from './formular';
+import { kontaktnameEinsetzen } from './einzelnName';
 import { listeAus, listeAusDaten, listeDaten, listeLesbar } from './zeilenListe';
 
 const HEUTE = '2026-10-14';
@@ -495,5 +497,60 @@ describe('F6b: Liste mit Zeilen absenden', () => {
     const a = antworten();
     a.anmeldung.inv = { zeilen: ZEILEN };
     expect(() => anmeldungAufbauen(e, a, { option: 0, extras: [] }, HEUTE, ct)).toThrow(PasstNicht);
+  });
+});
+
+describe('Nur für die erste Person (A2-3b, E86)', () => {
+  /** „Fotos“ als Pflicht und nur für die erste Person – sonst die Testdaten, wie sie sind. */
+  const mitNurErste = (wer: OeffentlicheEinstellungen['wer'], haken = true) => {
+    const e = einstellungen();
+    e.wer = wer;
+    e.formular.person = e.formular.person.map((f) =>
+      f.id === 'foto'
+        ? { ...f, zustand: 'pflicht' as const, ...(haken ? { nurErste: true as const } : {}) }
+        : f,
+    );
+    return e;
+  };
+  const aufbauen = (e: OeffentlicheEinstellungen, a: Antworten) =>
+    anmeldungAufbauen(e, a, { option: 0, extras: [] }, HEUTE, CT).forms;
+
+  it('Familie: die Pflichtfrage hält Person 2 nicht auf – bei Person 1 schon', () => {
+    const e = mitNurErste('familie');
+    const a = antworten();
+    delete a.personen[1].foto;
+    expect(pruefeAntworten(e, a)).not.toContain('personen.1.foto');
+    delete a.personen[0].foto;
+    expect(pruefeAntworten(e, a)).toContain('personen.0.foto');
+  });
+
+  it('Familie: für Person 2 geht nichts dafür mit – auch keine stehengebliebene Antwort', () => {
+    const e = mitNurErste('familie');
+    const a = antworten(); // Lena hat noch „Nein“ bei den Fotos
+    const [erste, zweite] = aufbauen(e, a);
+    expect(wert(erste.form, 612)).toBe('111');
+    expect(wert(zweite.form, 612)).toBeUndefined();
+    // Gegenprobe: ohne den Haken geht Lenas Antwort mit.
+    expect(wert(aufbauen(mitNurErste('familie', false), a)[1].form, 612)).toBe('114');
+  });
+
+  it('Gegenprobe: bei „Kinder“ und „einzeln“ wirkt ein stehengebliebener Haken nicht – Daten wie ohne ihn', () => {
+    for (const wer of ['kinder', 'einzeln'] as const) {
+      const a = antworten();
+      expect(aufbauen(mitNurErste(wer), a), wer).toEqual(aufbauen(mitNurErste(wer, false), a));
+      delete a.personen[1].foto;
+      expect(pruefeAntworten(mitNurErste(wer), a), wer).toContain('personen.1.foto');
+    }
+  });
+
+  it('Familie: Person 1 ist, wer ausfüllt – derselbe Name bei „Angemeldet von“ und beim ersten Mitglied', () => {
+    const e = { ...einstellungen(), wer: 'familie' as const };
+    const roh = antworten();
+    // Wie ein Gast: Bei Person 1 steht kein Namensfeld (`personNameVersteckt`), also kein Name.
+    delete roh.personen[0].pname;
+    const [erste, zweite] = aufbauen(e, kontaktnameEinsetzen(e, roh));
+    expect(wert(erste.form, 580)).toBe('Maria Beispiel');
+    expect(`${String(wert(erste.form, 2))} ${String(wert(erste.form, 3))}`).toBe('Maria Beispiel');
+    expect(wert(zweite.form, 2)).toBe('Lena');
   });
 });

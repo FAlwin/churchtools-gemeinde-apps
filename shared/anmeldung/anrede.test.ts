@@ -100,10 +100,10 @@ describe('Pflicht (E77)', () => {
   it('Pflicht: jede Person braucht eine Anrede; freiwillig: leer ist in Ordnung', () => {
     const a = antworten();
     a.personen[0].anrede = 'Herr';
-    expect(pruefeAntworten(mitAnrede('pflicht').formular, a)).toEqual(['personen.1.anrede']);
+    expect(pruefeAntworten(mitAnrede('pflicht'), a)).toEqual(['personen.1.anrede']);
     a.personen[1].anrede = 'Frau';
-    expect(pruefeAntworten(mitAnrede('pflicht').formular, a)).toEqual([]);
-    expect(pruefeAntworten(mitAnrede().formular, antworten())).toEqual([]);
+    expect(pruefeAntworten(mitAnrede('pflicht'), a)).toEqual([]);
+    expect(pruefeAntworten(mitAnrede(), antworten())).toEqual([]);
   });
 });
 

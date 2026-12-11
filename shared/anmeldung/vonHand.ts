@@ -12,6 +12,7 @@
  *   **keine** Mail – Bescheid gibt es als fertige Mail (`bescheidMail`, Art `angemeldet`).
  */
 import type { Antworten, Feld, Formular, OeffentlicheEinstellungen } from './formular';
+import { gefragt } from './reihe';
 import { einmalFelder, type CtGruppenfeld, type ListenAnmeldung } from './liste';
 import { antwortenAus } from './antwortenAusListe';
 import { platzPlan, platzStandAus } from './oeffentlich';
@@ -50,6 +51,20 @@ export function handFormular(f: Formular, anredeFest = false): Formular {
   return {
     anmeldung: f.anmeldung.filter(vonHandGeht).map(frei),
     person: f.person.filter(vonHandGeht).map(frei),
+  };
+}
+
+/**
+ * **„Person dazu“ ist eine weitere Person** (A2-3b): Fragen „nur für die erste Person“ stellt das Fenster nicht, prüft
+ * sie nicht und schickt sie nicht – `gefragt` wie bei Person 2 im Formular. (Im Fenster steht sie an Stelle 0 der
+ * Antworten, darum hier und nicht über den Index.)
+ */
+export function fuerWeitere<T extends Pick<OeffentlicheEinstellungen, 'wer' | 'formular'>>(
+  e: T,
+): T {
+  return {
+    ...e,
+    formular: { ...e.formular, person: e.formular.person.filter((f) => gefragt(e, f, 1)) },
   };
 }
 
@@ -224,12 +239,19 @@ export function handFelder(
     anmeldung: ohneStriche(a.anmeldung, e.formular.anmeldung),
     personen: a.personen.map((p) => ohneStriche(p, e.formular.person)),
   };
-  const { forms } = anmeldungAufbauen(e, nurVonHand, wahl, heute, formularAus(felder), {
-    nr: w.nr,
-    mitPlatz: [w.mitPlatz],
-    ...(w.papier ? { papier: w.papier } : {}),
-    ...(w.nurPerson ? { nurPerson: true } : {}),
-  });
+  const { forms } = anmeldungAufbauen(
+    w.nurPerson ? fuerWeitere(e) : e,
+    nurVonHand,
+    wahl,
+    heute,
+    formularAus(felder),
+    {
+      nr: w.nr,
+      mitPlatz: [w.mitPlatz],
+      ...(w.papier ? { papier: w.papier } : {}),
+      ...(w.nurPerson ? { nurPerson: true } : {}),
+    },
+  );
   const einmal = new Set(w.nurPerson ? einmalFelder(e) : []);
   return Object.fromEntries(
     forms[0].form

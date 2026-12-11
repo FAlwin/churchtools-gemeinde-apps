@@ -75,6 +75,8 @@ describe('Baukasten: einordnen (A5)', () => {
     expect(standardStelle(vorn, 'anmeldung', 'note')).toBe('price');
     const hinten = einordnen(vorn, 'note', 'anmeldung', standardStelle(vorn, 'anmeldung', 'note'));
     expect(ids(hinten).anmeldung).toEqual(['name', 'mail', 'tel', 'note', 'price', 'priv']);
+    // Die Bemerkungen selbst zählen nicht mit: Stehen sie schon unten, kommen sie wieder ans Ende (nicht „vor sich selbst“).
+    expect(standardStelle(f, 'anmeldung', 'note')).toBe('price');
     // Bei den Personen: ans Ende.
     expect(standardStelle(f, 'person', 'f1')).toBeNull();
   });

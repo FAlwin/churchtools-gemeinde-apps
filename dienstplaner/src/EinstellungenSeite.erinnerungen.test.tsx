@@ -33,6 +33,11 @@ import {
   mailsAusLaufend,
 } from './abfragenTexte';
 
+// ProPresenter (A17-3): hier nicht eingerichtet – der Abschnitt fehlt, nichts geht ans Netz.
+vi.mock('./ladePropresenter', () => ({
+  ladePpAblage: () => Promise.resolve({ kategorie: null, werte: [], jetzt: 0 }),
+}));
+
 /**
  * **Abschnitt „Verfügbarkeit & Erinnerungen“ in den Einstellungen** (R-4). Die Regeln dahinter prüfen `abfragePlan.test.ts` und
  * `abfrageMail.test.ts`; hier geht es um die Seite: wer den Abschnitt sieht, was „Speichern“ schreibt (genau ein Aufruf je

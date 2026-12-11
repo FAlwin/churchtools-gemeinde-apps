@@ -12,6 +12,11 @@ import {
   einstellungenFehlerText,
 } from './einstellungenTexte';
 
+// ProPresenter (A17-3): hier nicht eingerichtet – der Abschnitt fehlt, nichts geht ans Netz.
+vi.mock('./ladePropresenter', () => ({
+  ladePpAblage: () => Promise.resolve({ kategorie: null, werte: [], jetzt: 0 }),
+}));
+
 /**
  * **Einstellungen** (L4-2, V-6): „Live-Ansicht – für alle“ mit den drei Betriebsarten, als Seite mit einer Leiste unten. Lesen
  * und Speichern sind ersetzt (die Regeln dahinter prüft `shared/dienstplan/liveEinstellungen.test.ts`); hier geht es um das,

@@ -12,6 +12,9 @@ import {
   einstellungenFehlerText,
 } from './einstellungenTexte';
 import { ErinnerungsplanAbschnitt } from './ErinnerungsplanAbschnitt';
+import { ProPresenterAbschnitt } from './ProPresenterAbschnitt';
+import type { ladePpAblage } from './ladePropresenter';
+import { gemeindeZeitzone } from '@shared/ct/zeit';
 import { useErinnerungsplan, type ErinnerungenAnschluss } from './useErinnerungsplan';
 import styles from './EinstellungenSeite.module.scss';
 
@@ -29,9 +32,12 @@ interface Props {
    * „Zurück“ im Browser nach. Beim Verlassen der Seite kommt `false`.
    */
   onGeaendert?: (geaendert: boolean) => void;
+  /** Zeitzone der Gemeinde – für die Zeiten im Abschnitt „ProPresenter“. */
+  zeitzone?: string;
   /** Nur für Tests. */
   lesen?: typeof ladeEinstellungen;
   speichern?: typeof speichereEinstellungen;
+  ppLesen?: typeof ladePpAblage;
 }
 
 /**
@@ -39,8 +45,9 @@ interface Props {
  * letzte Reiter öffnet sie). Von oben: **„Meine Anzeige“** (L4-5, A15: jeder stellt für sich ein, was er sehen will – gilt je
  * Person auf allen Geräten, `MeineAnzeigeAnschluss`; die Schalter wirken sofort, zählen nie als Änderung; scheitert
  * ChurchTools, bleibt die Wahl auf diesem Gerät stehen und wird nachgeholt), dann **„Live-Ansicht – für alle“** (die drei
- * Betriebsarten; alle sehen die Wahl, **ändern dürfen nur Planer**), dann der Abschnitt „Verfügbarkeit & Erinnerungen“ (nur
- * Planer, `ErinnerungsplanAbschnitt`).
+ * Betriebsarten; alle sehen die Wahl, **ändern dürfen nur Planer**), dann **„ProPresenter“** (A17-3, `ProPresenterAbschnitt`:
+ * je ProPresenter-Rechner, ob seine Brücke sich meldet – nur, wenn eine eingerichtet ist), dann der Abschnitt „Verfügbarkeit &
+ * Erinnerungen“ (nur Planer, `ErinnerungsplanAbschnitt`).
  *
  * **Eine Leiste unten statt Fenster-Knöpfen**, nur für Planer und nur, solange es Ungespeichertes gibt: „N Änderung(en) nicht
  * gespeichert · Verwerfen · Speichern“. N zählt `anzahlAenderungen` (Live-Ansicht, Art der Abfrage, Erinnerungsplan – je eine).
@@ -59,8 +66,10 @@ export function EinstellungenSeite({
   ich,
   abfragen,
   onGeaendert,
+  zeitzone = gemeindeZeitzone(),
   lesen = ladeEinstellungen,
   speichern = speichereEinstellungen,
+  ppLesen,
 }: Props) {
   const [stand, setStand] = useState<EinstellungenStand | null>(null);
   const [wahl, setWahl] = useState<Betriebsart>(STANDARD_BETRIEBSART);
@@ -259,6 +268,7 @@ export function EinstellungenSeite({
           </>
         )}
       </section>
+      <ProPresenterAbschnitt zeitzone={zeitzone} lesen={ppLesen} />
       {zeigeErinnerungen && <ErinnerungsplanAbschnitt z={erinnerungen} gesperrt={arbeitet} />}
       {zeigeLeiste ? (
         // Die Leiste klebt unten und bleibt beim Scrollen sichtbar – gestaltet nach `.sendeLeiste` in `Planen.module.scss`,

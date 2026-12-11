@@ -15,6 +15,11 @@ vi.mock('./einrichtenAbfragen', async (original) => ({
 }));
 import * as schreiben from './einrichtenAbfragen';
 
+// ProPresenter (A17-3): hier nicht eingerichtet – der Abschnitt fehlt, nichts geht ans Netz.
+vi.mock('./ladePropresenter', () => ({
+  ladePpAblage: () => Promise.resolve({ kategorie: null, werte: [], jetzt: 0 }),
+}));
+
 /**
  * **Kasten „In ChurchTools“ und Fenster „Einrichten“** (R-5a). Das Schreiben prüft `einrichtenAbfragen.test.ts`; hier geht es
  * um die Oberfläche: wer was sieht, was das Fenster VOR dem Klick sagt, und dass ein Lesefehler nie zu „Einrichten …“ führt.

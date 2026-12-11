@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { ApiError } from '@ui/ct/fehler';
+import type { Wert } from '@shared/ct/modulDaten';
+import { rechnerText, VERBUNDEN_MS, type Rechner } from '@shared/propresenter/ablage';
+import type { PpAblage } from './ladePropresenter';
+import { ProPresenterAbschnitt } from './ProPresenterAbschnitt';
+
+vi.mock('./ladeEntwuerfe', () => ({ port: {}, modulId: () => Promise.resolve(16) }));
+
+const JETZT = Date.parse('2026-12-13T09:30:00Z');
+let id = 0;
+const rechner = (teil: Partial<Rechner> = {}): Wert => ({
+  id: ++id,
+  dataCategoryId: 148,
+  value: rechnerText({
+    kennung: `3f2a9c1e-7b4d-4e2a-9f10-0a1b2c3d4e5${id}`,
+    name: 'Mac-mini-von-ECG',
+    zeit: JETZT - 20_000,
+    version: { bruecke: '0.1.0', pp: '22' },
+    termin: { id: 397, playlist: '13.12.2026' },
+    abgleich: { zeit: Date.parse('2026-12-13T08:12:00Z'), ok: true },
+    pause: [],
+    offen: [],
+    quittung: null,
+    ...teil,
+  }),
+});
+const ablage = (werte: Wert[], kategorie: number | null = 148): PpAblage => ({
+  kategorie,
+  werte,
+  jetzt: JETZT,
+});
+const zeige = (lesen: () => Promise<PpAblage>) =>
+  render(<ProPresenterAbschnitt zeitzone="Europe/Berlin" lesen={lesen} kinder={<p>Schalter</p>} />);
+
+afterEach(cleanup);
+
+describe('ProPresenterAbschnitt', () => {
+  it('nicht eingerichtet (keine Ablage): kein Abschnitt', async () => {
+    const lesen = vi.fn(() => Promise.resolve(ablage([], null)));
+    const { container } = zeige(lesen);
+    await waitFor(() => expect(lesen).toHaveBeenCalled());
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('Ablage da, aber noch keine Brücke gemeldet: kein Abschnitt', async () => {
+    const lesen = vi.fn(() => Promise.resolve(ablage([])));
+    const { container } = zeige(lesen);
+    await waitFor(() => expect(lesen).toHaveBeenCalled());
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('ein Lesefehler steht da – er ist kein „nicht eingerichtet“', async () => {
+    zeige(() => Promise.reject(new ApiError(503, 'weg')));
+    expect((await screen.findByRole('alert')).textContent).toContain('antwortet gerade nicht');
+    expect(screen.getByRole('heading', { name: 'ProPresenter' })).toBeTruthy();
+  });
+
+  it('verbunden: Name, Version, Abgleich – und der Teil darunter', async () => {
+    zeige(() => Promise.resolve(ablage([rechner()])));
+    const karte = await screen.findByRole('list', { name: /Mac-mini-von-ECG/ });
+    expect(screen.getByRole('heading').textContent).toContain('ProPresenter Verbunden');
+    expect(karte.textContent).toContain('Mac-mini-von-ECG · ProPresenter 22');
+    expect(karte.textContent).toContain('meldet sich · vor 20 s · Brücke 0.1.0');
+    expect(within(karte).getByText('verbunden')).toBeTruthy();
+    expect(karte.textContent).toContain('Playlist „13.12.2026“');
+    expect(karte.textContent).toContain('abgeglichen heute 09:12');
+    expect(screen.getByText('Schalter')).toBeTruthy();
+  });
+
+  it('pausiert: Grund und Zahl der wartenden Änderungen', async () => {
+    zeige(() =>
+      Promise.resolve(
+        ablage([rechner({ pause: ['live-ansicht'], offen: ['neu: A', 'entfernt: B'] })]),
+      ),
+    );
+    const karte = await screen.findByRole('list', { name: /Mac-mini/ });
+    expect(within(karte).getByText('pausiert')).toBeTruthy();
+    expect(karte.textContent).toContain(
+      'Abgleich pausiert – die Live-Ansicht läuft. 2 Änderungen warten (Knopf in der Live-Ansicht).',
+    );
+  });
+
+  it('meldet sich nicht: rotes Etikett, letzte Meldung, was zu prüfen ist', async () => {
+    zeige(() => Promise.resolve(ablage([rechner({ zeit: JETZT - VERBUNDEN_MS - 7 * 60_000 })])));
+    const karte = await screen.findByRole('list', { name: /Mac-mini/ });
+    expect(screen.getByRole('heading').textContent).toContain('Meldet sich nicht');
+    expect(karte.textContent).toContain('letzte Meldung heute 10:18 (vor 12 Min)');
+    expect(karte.textContent).toContain('ProPresenter-Rechner an? Brücke läuft?');
+  });
+
+  it('Abgleich fehlgeschlagen: mit dem Text der Brücke', async () => {
+    zeige(() =>
+      Promise.resolve(
+        ablage([
+          rechner({ abgleich: { zeit: JETZT, ok: false, text: 'ProPresenter antwortet nicht' } }),
+        ]),
+      ),
+    );
+    expect((await screen.findByRole('list', { name: /Mac-mini/ })).textContent).toContain(
+      'Abgleich heute 10:30 fehlgeschlagen: ProPresenter antwortet nicht',
+    );
+  });
+});

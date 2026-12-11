@@ -10,6 +10,11 @@ import {
   type MeineAnzeige,
 } from './meineAnzeige';
 
+// ProPresenter (A17-3): hier nicht eingerichtet – der Abschnitt fehlt, nichts geht ans Netz.
+vi.mock('./ladePropresenter', () => ({
+  ladePpAblage: () => Promise.resolve({ kategorie: null, werte: [], jetzt: 0 }),
+}));
+
 /**
  * **Einstellungen → „Meine Anzeige“ (L4-5):** sechs Haken im Wortlaut des Entwurfs; **jeder** darf sie ändern (auch wer nicht
  * planen darf), die zwei Spalten gehören zum Rückblick, scheitert ChurchTools, steht ein leiser Hinweis. Die Personen-Datei

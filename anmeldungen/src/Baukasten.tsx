@@ -1275,6 +1275,9 @@ export function Baukasten({
           title={blatt === 'bausteine' ? 'Baustein hinzufügen' : 'Design'}
           onClose={() => setBlatt(null)}
           knoepfe={null}
+          // B1: Die Reiter des Designers sind verschieden hoch – im mittig stehenden Fenster sprang die Reiterleiste beim
+          // Wechsel um bis zu 90 px (gemessen 11.12.2026). Bildschirmfüllend steht sie immer oben.
+          handyVoll={blatt === 'design'}
         >
           {blatt === 'bausteine' ? tafelBausteine : tafelDesign}
         </Sheet>

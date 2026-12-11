@@ -5,10 +5,12 @@ import {
   ctAltAnfrage,
   ctAnfrage,
   ctHochladen,
+  ctJetzt,
   fehlerAus,
   KeinSpeicherRecht,
   verbindungEinrichten,
   _bremseLoesen,
+  _uhrVersatzLoeschen,
   _vergissCsrf,
 } from './verbindung';
 import { FakeXhr } from './xhr.testutil';
@@ -294,5 +296,42 @@ describe('ctHochladen – mit Fortschritt (Dienstplaner T2b)', () => {
       ChurchToolsBremst,
     );
     expect(FakeXhr.alle).toHaveLength(1);
+  });
+});
+
+describe('ctJetzt (A17-3)', () => {
+  beforeEach(() => _bremseLoesen());
+  afterEach(() => {
+    _uhrVersatzLoeschen();
+    vi.useRealTimers();
+  });
+
+  it('folgt dem Date-Kopf der letzten Antwort – eine nachgehende Geräte-Uhr wird ausgeglichen', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-12-11T10:00:00Z'));
+    expect(ctJetzt()).toBe(Date.parse('2026-12-11T10:00:00Z'));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('{"data":1}', {
+            status: 200,
+            headers: { Date: 'Fri, 11 Dec 2026 10:04:00 GMT' },
+          }),
+      ),
+    );
+    await ctAnfrage('/x');
+    expect(ctJetzt()).toBe(Date.parse('2026-12-11T10:04:00Z'));
+    vi.setSystemTime(Date.parse('2026-12-11T10:00:30Z'));
+    expect(ctJetzt()).toBe(Date.parse('2026-12-11T10:04:30Z'));
+  });
+
+  it('ohne Date-Kopf bleibt der bisherige Versatz', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"data":1}', { status: 200 })),
+    );
+    await ctAnfrage('/x');
+    expect(Math.abs(ctJetzt() - Date.now())).toBeLessThan(50);
   });
 });

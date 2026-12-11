@@ -43,11 +43,16 @@ export function einstellungenFehlerText(grund: SpeicherGrund, lesen: boolean): s
 
 /**
  * **Wie viele ungespeicherte Änderungen die Leiste der Einstellungen-Seite nennt** – die einzige Stelle, die zählt: die
- * Live-Ansicht (Betriebsart), die Art der Verfügbarkeits-Abfrage und der Erinnerungsplan je eine. „Meine Anzeige“ wirkt
- * sofort und kommt hier nicht vor. Höchstens 3.
+ * Live-Ansicht (Betriebsart), die Art der Verfügbarkeits-Abfrage, der Erinnerungsplan und der ProPresenter-Schalter (A17-3)
+ * je eine. „Meine Anzeige“ wirkt sofort und kommt hier nicht vor. Höchstens 4.
  */
-export function anzahlAenderungen(g: { live: boolean; art: boolean; plan: boolean }): number {
-  return [g.live, g.art, g.plan].filter(Boolean).length;
+export function anzahlAenderungen(g: {
+  live: boolean;
+  art: boolean;
+  plan: boolean;
+  pp?: boolean;
+}): number {
+  return [g.live, g.art, g.plan, g.pp === true].filter(Boolean).length;
 }
 
 /** „1 Änderung nicht gespeichert“ / „2 Änderungen nicht gespeichert“. */

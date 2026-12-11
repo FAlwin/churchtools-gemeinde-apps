@@ -112,6 +112,11 @@
   @include m.card-list;
 }
 
+// Band „In ProPresenter aktualisieren“ (A17-3) über dem Ablauf – ohne Band nimmt es keinen Platz (auch keine Lücke).
+.ppBand:empty {
+  display: none;
+}
+
 .kartenKopf {
   display: flex;
   align-items: center;

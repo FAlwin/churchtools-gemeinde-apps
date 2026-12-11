@@ -377,7 +377,7 @@ export function Baukasten({
     else neu.nurErste = true;
     setLokalF(ersetzeFeld(fo, neu));
     void tun(
-      `„${feldName(f)}“ wird ${neu.nurErste ? 'nur der ersten Person' : 'für jede weitere Person'} gefragt.`,
+      `${feldName(f)} wird ${neu.nurErste ? 'nur der ersten Person' : 'für jede weitere Person'} gefragt.`,
       () => feldSpeichern(id, 'person', neu),
     );
   }

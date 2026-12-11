@@ -1284,7 +1284,7 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
 
   it('Kasten wählen → Bearbeitung mit dem Haken je Personenfrage; abhaken speichert nurErste: true, anhaken wieder ohne den Schlüssel', async () => {
     const e = weitere();
-    const { container } = zeigen(e);
+    const { container, gespeichert } = zeigen(e);
     kastenOeffnen(container);
     const box = screen.getByRole<HTMLInputElement>('checkbox', {
       name: 'Allergien oder Unverträglichkeiten',
@@ -1305,6 +1305,13 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     );
     expect(container.querySelector('[data-kasten="weitere"] > div')!.textContent).not.toMatch(
       /Allergien oder/,
+    );
+    // Die Meldung nennt die Frage in EINEM Paar Anführungszeichen (feldName setzt sie schon).
+    await waitFor(() =>
+      expect(gespeichert).toHaveBeenCalledWith(
+        '„Allergien oder Unverträglichkeiten“ wird nur der ersten Person gefragt.',
+        true,
+      ),
     );
     fireEvent.click(
       screen.getByRole<HTMLInputElement>('checkbox', {

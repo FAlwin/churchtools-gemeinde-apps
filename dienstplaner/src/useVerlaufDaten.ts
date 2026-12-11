@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
+import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { useLaden } from '@ui/ct/useLaden';
+import type { VerlaufGrund } from '@shared/dienstplan/liveVerlaufSpeicher';
 import {
   schnittAus,
   schnittSchluessel,
@@ -8,6 +10,28 @@ import {
 } from '@shared/ct/liveRueckblick';
 import { restText } from '@shared/ct/liveAgenda';
 import { ladeAlleVerlaeufe } from './ladeVerlauf';
+
+/**
+ * **Der Grund eines gescheiterten Lesens als Fehler, den `fehlerMeldung` richtig einordnet** – nicht als Klartext-`Error`
+ * mit dem Kürzel als Text (#1320): Der landete im Zweig „kein `ApiError`“ und hieß „ChurchTools antwortet gerade nicht“,
+ * auch bei „kein Recht“. Jeder Grund einzeln: abgemeldet = 401, kein Recht = 403, vorübergehend = 503, nicht
+ * nachgelesen = `NichtUebernommen`, der Rest (zu groß, Kategorie fehlt) = 409 mit eigener Meldung.
+ */
+export function verlaufFehler(grund: VerlaufGrund): ApiError {
+  switch (grund) {
+    case 'abgemeldet':
+      return new ApiError(401, 'Session abgelaufen');
+    case 'kein-recht':
+      return new ApiError(403, 'Den Live-Verlauf darfst du in ChurchTools nicht sehen.');
+    case 'voruebergehend':
+      return new ApiError(503, 'ChurchTools antwortet gerade nicht.');
+    case 'nicht-angekommen':
+      return new NichtUebernommen('den Live-Verlauf');
+    case 'zu-gross':
+    case 'keine-kategorie':
+      return new ApiError(409, 'Der Live-Verlauf ist nicht lesbar.');
+  }
+}
 
 /** Die Verläufe aller Termine, wie der Speicher sie hält. */
 export type VerlaufTermine = ReadonlyMap<number, VerlaufTermin>;
@@ -32,7 +56,7 @@ export function useVerlaufDaten(
     () =>
       an
         ? laden().then((r) => {
-            if (!r.ok) throw new Error(r.grund);
+            if (!r.ok) throw verlaufFehler(r.grund);
             return r.termine;
           })
         : null,

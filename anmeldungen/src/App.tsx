@@ -9,6 +9,7 @@ import { gemerktVergessen } from './gemerkt';
 import { datumText } from './anzeige';
 import { Startseite } from './Startseite';
 import { adresseFuer, reiterAusAdresse, sichtbareReiter, type ReiterId } from './reiter';
+import { nachweiseAbzeichen } from './aufmerksamkeitArten';
 import { VeranstaltungSeite, type Reiter } from './VeranstaltungSeite';
 import { NeueVeranstaltung } from './NeueVeranstaltung';
 import { ArchivSeite } from './ArchivSeite';
@@ -146,7 +147,10 @@ export function App() {
   };
 
   const fertig = zustand.art === 'fertig' ? zustand : null;
-  const reiterListe = sichtbareReiter(!!fertig?.nachweise);
+  const reiterListe = sichtbareReiter(
+    !!fertig?.nachweise,
+    nachweiseAbzeichen(fertig?.nachweise ?? undefined, fertig?.uebersicht.hinweise ?? [], heute),
+  );
   // „Zurück“ führt in den Reiter, von dem man kam – gemerkt, solange die Startseite offen ist (Muster des Dienstplaners).
   // Ohne Vorgeschichte (Lesezeichen auf eine Veranstaltung) ist es der Reiter, zu dem die Seite gehört.
   const herkunft = useRef<ReiterId>('veranstaltungen');

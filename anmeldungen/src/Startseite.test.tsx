@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import {
   aufmerksamkeit,
@@ -161,14 +161,24 @@ function zeigen(u = uebersicht(), reiter: ReiterId = 'start') {
 
 const abschnitt = (name: string) => screen.getByRole('region', { name });
 
+/** Seit A3b stehen die Hinweise zugeklappt nach Art: Ein Klick auf jede Art zeigt ihre Einträge (für Tests der Einträge). */
+function aufklappen() {
+  for (const b of within(abschnitt('Braucht deine Aufmerksamkeit')).queryAllByRole('button', {
+    expanded: false,
+  }))
+    fireEvent.click(b);
+}
+
 describe('Startseite (A2, #480)', () => {
   it('„Braucht deine Aufmerksamkeit“: nachrücken, Zahlungen (nur Leitung), Freigabe', () => {
     zeigen();
+    aufklappen();
     const texte = within(abschnitt('Braucht deine Aufmerksamkeit'))
-      .getAllByText(/frei$|offen$|wartet auf Freigabe$/)
+      .getAllByText(/frei$|\d Zahlungen? offen$|wartet auf Freigabe$/)
       .map((e) => e.textContent);
     // Grundkurs (Technik, nicht Leitung) hat auch offene Zahlungen – erscheint aber nicht.
-    expect(texte).toEqual(['1 Platz frei', '3 Zahlungen offen', 'wartet auf Freigabe']);
+    // Reihenfolge nach Dringlichkeit (A3b): Freigabe, Warteliste, Zahlungen.
+    expect(texte).toEqual(['wartet auf Freigabe', '1 Platz frei', '3 Zahlungen offen']);
     // Der Name steht über dem Etikett in derselben Zeile (E24).
     const zeilen = within(abschnitt('Braucht deine Aufmerksamkeit'));
     const namen = [...zeilen.getAllByRole('button'), ...zeilen.getAllByRole('link')].map(
@@ -199,6 +209,7 @@ describe('Startseite (A2, #480)', () => {
         ]),
       ),
     });
+    aufklappen();
     const bereich = within(abschnitt('Braucht deine Aufmerksamkeit'));
     expect(bereich.getByText('1 Person ohne gültigen Nachweis')).toBeTruthy();
     expect(bereich.getByText('3 Personen ohne gültigen Nachweis')).toBeTruthy();
@@ -226,6 +237,7 @@ describe('Startseite (A2, #480)', () => {
       offen: new Map([[9, 0]]),
       verborgen: new Map([[9, 0]]),
     });
+    aufklappen();
     const bereich = within(abschnitt('Braucht deine Aufmerksamkeit'));
     expect(bereich.getAllByText(/frei$/).map((e) => e.textContent)).toEqual([
       '1 Platz frei',
@@ -304,6 +316,7 @@ describe('Startseite (A2, #480)', () => {
     );
     expect(oeffnen).toHaveBeenLastCalledWith(52);
     wechseln('start');
+    aufklappen();
     fireEvent.click(
       within(abschnitt('Braucht deine Aufmerksamkeit')).getByRole('button', {
         name: /^Workshop wartet auf Freigabe/,
@@ -316,6 +329,7 @@ describe('Startseite (A2, #480)', () => {
     zeigen(undefined, 'veranstaltungen');
     const liste = [...within(abschnitt('Veranstaltungen')).getAllByRole('button')];
     wechseln('start');
+    aufklappen();
     const zeilen = [
       ...liste,
       ...within(abschnitt('Braucht deine Aufmerksamkeit')).getAllByRole('button'),
@@ -327,12 +341,117 @@ describe('Startseite (A2, #480)', () => {
 
   it('Hinweise, die nach ChurchTools führen, sind Links mit „in ChurchTools“; die Veranstaltungszeile nicht (der Weg steht im Kopf der Veranstaltung)', () => {
     zeigen();
+    aufklappen();
     const link = within(abschnitt('Braucht deine Aufmerksamkeit')).getByRole('link', {
       name: /^Lobpreisabend.*in ChurchTools/,
     });
     expect(link.getAttribute('href')).toMatch(/\/groups\/40$/);
     wechseln('veranstaltungen');
     expect(within(abschnitt('Veranstaltungen')).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('„Braucht deine Aufmerksamkeit“ nach Art gebündelt (A3b, Fund 25)', () => {
+  const karte = () => within(abschnitt('Braucht deine Aufmerksamkeit'));
+
+  it('je Art EINE Zeile mit Zahl, in der Reihenfolge der Dringlichkeit; standardmäßig alles zugeklappt', () => {
+    zeigen();
+    const zeilen = karte().getAllByRole('button');
+    expect(zeilen.map((z) => z.querySelector('b')?.textContent)).toEqual([
+      'Freigabe',
+      'Warteliste',
+      'Zahlungen offen',
+    ]);
+    // Die Zahl steht als Kapsel daneben, die Hinweiszeile darunter.
+    expect(zeilen.map((z) => z.querySelector('[title$="Veranstaltung"]')?.textContent)).toEqual([
+      '1',
+      '1',
+      '1',
+    ]);
+    expect(karte().getByText('2 Personen warten – wer rückt nach?')).toBeTruthy();
+    for (const z of zeilen) expect(z.getAttribute('aria-expanded')).toBe('false');
+    // Zugeklappt: nur die Namen, kein Eintrag mit Etikett und kein Link nach ChurchTools.
+    expect(karte().queryByText('wartet auf Freigabe')).toBeNull();
+    expect(karte().queryAllByRole('link')).toEqual([]);
+    expect(karte().queryByRole('group')).toBeNull();
+  });
+
+  it('Gegenprobe „Art mit Symbol“: je Art ein Symbol (nicht die graue Datums-Kachel), aufgeklappt Kasten mit Linie der Art', () => {
+    zeigen();
+    const frei = karte().getByRole('button', { name: /^Freigabe/ });
+    // Symbol im getönten Kreis, kein Kalender-Symbol und keine Datums-Kachel in der Art-Zeile.
+    expect(frei.querySelector('svg')).toBeTruthy();
+    fireEvent.click(frei);
+    // Der Kasten gehört zur Art (Rolle „group“ mit dem Namen der Art) und enthält die Veranstaltung samt Datums-Kachel.
+    const kasten = karte().getByRole('group', { name: 'Freigabe' });
+    expect(kasten.className).toMatch(/kasten/);
+    expect(kasten.className).toMatch(/linieBlau/);
+    expect(within(kasten).getByText('wartet auf Freigabe')).toBeTruthy();
+    expect(within(kasten).getByText('Workshop')).toBeTruthy();
+    // Die anderen Arten bleiben zu: ihr Kasten gibt es nicht.
+    expect(karte().queryByRole('group', { name: 'Warteliste' })).toBeNull();
+  });
+
+  it('antippen klappt die Einträge auf, ein zweiter Tipp wieder zu; jede Art für sich', () => {
+    const oeffnen = zeigen();
+    const frei = karte().getByRole('button', { name: /^Freigabe/ });
+    fireEvent.click(frei);
+    expect(frei.getAttribute('aria-expanded')).toBe('true');
+    expect(karte().getByText('wartet auf Freigabe')).toBeTruthy();
+    expect(karte().queryByText('3 Zahlungen offen')).toBeNull();
+    // Der Eintrag führt wie bisher an seine Stelle.
+    fireEvent.click(karte().getByRole('button', { name: /^Workshop wartet auf Freigabe/ }));
+    expect(oeffnen).toHaveBeenLastCalledWith(43);
+    fireEvent.click(frei);
+    expect(frei.getAttribute('aria-expanded')).toBe('false');
+    expect(karte().queryByText('wartet auf Freigabe')).toBeNull();
+  });
+
+  it('Freigabe nennt in der Hinweiszeile den nächsten Termin (das Etikett der Zeile ist die Zahl)', () => {
+    zeigen();
+    expect(karte().getByRole('button', { name: /^Freigabe/ }).textContent).toContain('nächste: ');
+    expect(karte().getByRole('button', { name: /^Zahlungen/ }).textContent).not.toContain(
+      'nächste',
+    );
+  });
+
+  it('Nachweis-Hinweis der Veranstaltung: mit Reiter „Nachweise“ dort unter „In Veranstaltungen“, nicht auf Start', () => {
+    const u = uebersicht();
+    const frei = u.einteilung.anstehend.find((x) => x.id === 40)!;
+    const mitHinweis = {
+      ...u,
+      hinweise: aufmerksamkeit(
+        [frei],
+        [],
+        new Set([9]),
+        HEUTE,
+        new Set(),
+        new Map(),
+        new Map([[40, 3]]),
+      ),
+    };
+    const nachweise = { darfEinrichten: false, arten: [] };
+    const oeffnen = vi.fn();
+    const seite = (r: ReiterId) => (
+      <Startseite
+        start={START}
+        uebersicht={mitHinweis}
+        heute={HEUTE}
+        zeitzone="Europe/Berlin"
+        reiter={r}
+        onReiter={vi.fn()}
+        onOeffnen={oeffnen}
+        nachweise={nachweise}
+        onNachweise={vi.fn()}
+      />
+    );
+    const { rerender } = render(seite('start'));
+    expect(karte().queryByText('3 Personen ohne gültigen Nachweis')).toBeNull();
+    expect(karte().getByRole('button', { name: /^Nachweise: 1 braucht dich/ })).toBeTruthy();
+    rerender(seite('nachweise'));
+    const dort = within(abschnitt('In Veranstaltungen'));
+    fireEvent.click(dort.getByText('3 Personen ohne gültigen Nachweis'));
+    expect(oeffnen).toHaveBeenCalledWith(40);
   });
 });
 
@@ -457,6 +576,7 @@ describe('Freigabe-Hinweis für Admins (A5, aus der A3-Abnahme)', () => {
 
   it('ohne Admin-Recht: „Freigeben kann die Leitung der Gruppe.“', () => {
     zeigen(technikEntwurf());
+    aufklappen();
     expect(screen.getByText('Technik · Freigeben kann die Leitung der Gruppe.')).toBeTruthy();
   });
 
@@ -473,6 +593,7 @@ describe('Freigabe-Hinweis für Admins (A5, aus der A3-Abnahme)', () => {
         admin
       />,
     );
+    aufklappen();
     expect(screen.getByText('Technik · Freigeben kannst du als Admin.')).toBeTruthy();
   });
 });
@@ -503,6 +624,7 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
         onGeaendert={geaendert}
       />,
     );
+    aufklappen();
     return geaendert;
   }
   const bereich = () => within(abschnitt('Braucht deine Aufmerksamkeit'));
@@ -510,7 +632,8 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
   it('wer darf (Probelauf): „Endgültig löschen“ mit Namen eintippen, danach gemeldet – ohne Rückgängig', async () => {
     ei.loeschenEndgueltig.mockResolvedValue();
     const geaendert = mitSommerfest(9, [55]);
-    expect(bereich().getByText('Anmeldungen gelöscht')).toBeTruthy();
+    // Nur die Art als Überschrift – die Zeile darunter wiederholt es nicht als Etikett.
+    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(1);
     expect(
       bereich().getByText(/Seit dem Di, 01\.09\.2026 – die Antworten stehen aber noch im Verlauf/),
     ).toBeTruthy();
@@ -552,7 +675,7 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
 
   it('D6: Mitglied ohne Leitung sieht den Hinweis, aber weder Löschen noch Archiv', () => {
     mitSommerfest(7, []);
-    expect(bereich().getByText('Anmeldungen gelöscht')).toBeTruthy();
+    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(1);
     expect(bereich().queryByRole('button', { name: 'Ins Archiv' })).toBeNull();
     expect(bereich().queryByRole('button', { name: /^Sommerfest/ })).toBeNull();
     // Er führt nur nach ChurchTools.
@@ -589,15 +712,17 @@ describe('Ohne Abläufe: „Mails und Löschen einrichten“ (A9-5, F1–F3)', (
         }}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
-        reiter="start"
+        reiter="veranstaltungen"
         onReiter={vi.fn()}
         onOeffnen={oeffnen}
         onGeaendert={geaendert}
       />,
     );
+    // A3b: Der Hinweis steht zugeklappt über der Liste im Reiter „Veranstaltungen“.
+    fireEvent.click(bereich().getByRole('button', { name: /^1 Veranstaltung: Mails/ }));
     return { geaendert, oeffnen };
   }
-  const bereich = () => within(abschnitt('Braucht deine Aufmerksamkeit'));
+  const bereich = () => within(abschnitt('Mails und Löschen einrichten'));
 
   it('wer darf: „Einrichten“ öffnet gleich die Rückfrage; danach gemeldet, ohne Rückgängig', async () => {
     ab.ablaeufeNachholen.mockResolvedValue();
@@ -666,7 +791,7 @@ describe('Ohne Abläufe: „Mails und Löschen einrichten“ (A9-5, F1–F3)', (
   });
 });
 
-describe('Viele ohne Abläufe: ab 3 eine Sammelzeile (A9-5, Fund der echten Prüfung)', () => {
+describe('„Mails und Löschen einrichten“: dezenter Hinweis im Reiter Veranstaltungen (A3b, vorher Sammelzeile ab 3)', () => {
   const alte = (n: number) =>
     Array.from({ length: n }, (_, i) =>
       v(
@@ -674,59 +799,15 @@ describe('Viele ohne Abläufe: ab 3 eine Sammelzeile (A9-5, Fund der echten Prü
         { aktiv: 1, wartend: 0, unbezahlt: null },
       ),
     );
-  function zeigeAlte(n: number) {
+  function zeigeAlte(n: number, reiter: ReiterId = 'veranstaltungen', mitEntwurf = false) {
     const liste = alte(n);
-    render(
-      <Startseite
-        start={START}
-        uebersicht={{
-          einteilung: einteilen(liste),
-          hinweise: aufmerksamkeit(
-            liste,
-            [],
-            new Set(),
-            HEUTE,
-            new Set(),
-            new Map(liste.map((x) => [x.id, true])),
-          ),
-          offen: new Map(),
-          verborgen: new Map(),
-        }}
-        heute={HEUTE}
-        zeitzone="Europe/Berlin"
-        reiter="start"
-        onReiter={vi.fn()}
-        onOeffnen={() => {}}
-      />,
-    );
-  }
-  const bereich = () => within(abschnitt('Braucht deine Aufmerksamkeit'));
-
-  it('drei: eine Zeile für alle, die einzelnen erst nach dem Aufklappen; ein zweiter Klick klappt wieder zu', () => {
-    zeigeAlte(3);
-    expect(bereich().getByText('3 Veranstaltungen: Mails und Löschen einrichten')).toBeTruthy();
-    expect(bereich().queryByText('Alt 1: Mails und Löschen einrichten')).toBeNull();
-    const knopf = bereich().getByRole('button', { name: /^3 Veranstaltungen: Mails/ });
-    expect(knopf.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(knopf);
-    expect(knopf.getAttribute('aria-expanded')).toBe('true');
-    for (const n of [1, 2, 3])
-      expect(bereich().getByText(`Alt ${n}: Mails und Löschen einrichten`)).toBeTruthy();
-    fireEvent.click(knopf);
-    expect(bereich().queryByText('Alt 2: Mails und Löschen einrichten')).toBeNull();
-  });
-
-  it('aufgeklappt stehen alle gleich unter der Sammelzeile – nicht verstreut zwischen anderen Hinweisen', () => {
-    const [a1, a2] = alte(2);
-    const spaeter = v(
-      { id: 70, name: 'Alt 3', gruppeId: 9, statusId: 1, beginn: '2026-11-25T10:00' },
-      { aktiv: 1, wartend: 0, unbezahlt: null },
-    );
-    const entwurf = v(
-      { id: 71, name: 'Dazwischen', gruppeId: 9, statusId: 2, beginn: '2026-11-21T10:00' },
-      null,
-    );
-    const liste = [a1, a2, spaeter, entwurf];
+    if (mitEntwurf)
+      liste.push(
+        v(
+          { id: 71, name: 'Dazwischen', gruppeId: 9, statusId: 2, beginn: '2026-11-21T10:00' },
+          null,
+        ),
+      );
     render(
       <Startseite
         start={START}
@@ -738,35 +819,57 @@ describe('Viele ohne Abläufe: ab 3 eine Sammelzeile (A9-5, Fund der echten Prü
             new Set([9]),
             HEUTE,
             new Set(),
-            new Map([a1, a2, spaeter].map((x) => [x.id, true])),
+            new Map(alte(n).map((x) => [x.id, true])),
           ),
           offen: new Map(),
           verborgen: new Map(),
         }}
         heute={HEUTE}
         zeitzone="Europe/Berlin"
-        reiter="start"
+        reiter={reiter}
         onReiter={vi.fn()}
         onOeffnen={() => {}}
       />,
     );
-    fireEvent.click(bereich().getByRole('button', { name: /^3 Veranstaltungen: Mails/ }));
-    const titel = abschnitt('Braucht deine Aufmerksamkeit').querySelectorAll('b');
-    // Die Kacheln tragen den Tag ebenfalls fett – gezählt werden nur die Überschriften.
-    expect([...titel].map((b) => b.textContent).filter((t) => !/^\d+$/.test(t ?? ''))).toEqual([
-      '3 Veranstaltungen: Mails und Löschen einrichten',
-      'Alt 1: Mails und Löschen einrichten',
-      'Alt 2: Mails und Löschen einrichten',
-      'Alt 3: Mails und Löschen einrichten',
-      'Dazwischen',
-    ]);
+  }
+  const hinweis = () => within(abschnitt('Mails und Löschen einrichten'));
+
+  it.each([1, 2, 3, 8])(
+    '%i: immer eine zugeklappte Zeile über der Liste; die einzelnen erst nach dem Aufklappen, ein zweiter Klick klappt zu',
+    (n) => {
+      zeigeAlte(n);
+      const knopf = hinweis().getByRole('button', {
+        name: new RegExp(`^${n} Veranstaltung(en)?: Mails`),
+      });
+      expect(knopf.getAttribute('aria-expanded')).toBe('false');
+      expect(hinweis().queryByText('Alt 1: Mails und Löschen einrichten')).toBeNull();
+      fireEvent.click(knopf);
+      expect(knopf.getAttribute('aria-expanded')).toBe('true');
+      for (let i = 1; i <= n; i++)
+        expect(hinweis().getByText(`Alt ${i}: Mails und Löschen einrichten`)).toBeTruthy();
+      fireEvent.click(knopf);
+      expect(hinweis().queryByText('Alt 1: Mails und Löschen einrichten')).toBeNull();
+    },
+  );
+
+  it('steht nicht mehr auf Start – dort weder die Zeile noch ein Eintrag, und ohne andere Hinweise keine Karte', () => {
+    zeigeAlte(3, 'start');
+    expect(screen.queryByText(/Mails und Löschen einrichten/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Braucht deine Aufmerksamkeit' })).toBeNull();
   });
 
-  it('zwei: einzeln, ohne Sammelzeile', () => {
-    zeigeAlte(2);
-    expect(bereich().queryByText(/Veranstaltungen: Mails und Löschen einrichten/)).toBeNull();
-    expect(bereich().getByText('Alt 1: Mails und Löschen einrichten')).toBeTruthy();
-    expect(bereich().getByText('Alt 2: Mails und Löschen einrichten')).toBeTruthy();
+  it('der Hinweis steht über der Liste und zählt nicht in die Zahl auf Start (nur der Entwurf)', () => {
+    zeigeAlte(3, 'start', true);
+    const karte = abschnitt('Braucht deine Aufmerksamkeit');
+    expect(within(karte).getByRole('button', { name: /^Freigabe/ })).toBeTruthy();
+    // Die Zahl steht oben in der Kopfzeile und als Kapsel an der Art – beide „1“.
+    expect(within(karte).getAllByText('1')).toHaveLength(2);
+    expect(screen.queryByText(/Mails und Löschen einrichten/)).toBeNull();
+  });
+
+  it('ohne Abläufe gibt es keinen Hinweis im Reiter', () => {
+    zeigeAlte(0, 'veranstaltungen', true);
+    expect(screen.queryByRole('region', { name: 'Mails und Löschen einrichten' })).toBeNull();
   });
 });
 
@@ -827,6 +930,7 @@ describe('Nachweise auf der Startseite (N2a)', () => {
     verborgen: new Map(),
   };
 
+  let reiterWahl = vi.fn();
   function mit(
     nachweise: NachweisEinstiegDaten | undefined,
     u = uebersicht(),
@@ -834,6 +938,7 @@ describe('Nachweise auf der Startseite (N2a)', () => {
     reiter: ReiterId = 'start',
   ) {
     const onNachweise = vi.fn();
+    reiterWahl = vi.fn();
     render(
       <Startseite
         start={START}
@@ -841,7 +946,7 @@ describe('Nachweise auf der Startseite (N2a)', () => {
         heute={HEUTE}
         zeitzone="Europe/Berlin"
         reiter={reiter}
-        onReiter={vi.fn()}
+        onReiter={reiterWahl}
         onOeffnen={vi.fn()}
         nachweise={nachweise}
         onNachweise={mitKlick ? onNachweise : undefined}
@@ -850,23 +955,45 @@ describe('Nachweise auf der Startseite (N2a)', () => {
     return onNachweise;
   }
 
-  it('„Braucht deine Aufmerksamkeit“: eine Zeile je Art mit Fällen, mit allen vier Etiketten und dem Satz', () => {
+  it('Start: nur EINE Zeile „Nachweise: N brauchen dich“ – keine Art, keine Etiketten; sie führt in den Reiter „Nachweise“', () => {
     mit({ darfEinrichten: true, arten: [FZ, JULEICA] });
     const aufm = within(abschnitt('Braucht deine Aufmerksamkeit'));
-    expect(aufm.getByText('1 fehlt seit über 4 Wochen')).toBeTruthy();
-    expect(aufm.getByText('1 läuft bald ab')).toBeTruthy();
-    expect(aufm.getByText('1 abgelaufen')).toBeTruthy();
-    expect(aufm.getByText('1 Rücksprache')).toBeTruthy();
-    expect(aufm.getByText('4 Personen brauchen dich als Vertrauensperson.')).toBeTruthy();
-    // JuLeiCa: alle gültig – keine Zeile hier.
-    expect(aufm.queryByText('JuLeiCa')).toBeNull();
+    const zeile = aufm.getByRole('button', { name: /^Nachweise: 4 brauchen dich/ });
+    expect(
+      aufm.queryByText(/fehlt seit über 4 Wochen|läuft bald ab|abgelaufen|Rücksprache/),
+    ).toBeNull();
+    expect(aufm.queryByText('Führungszeugnis')).toBeNull();
+    fireEvent.click(zeile);
+    expect(reiterWahl).toHaveBeenCalledWith('nachweise');
   });
 
-  it('die Zahl im Kopf zählt die Nachweis-Zeilen mit den anderen Hinweisen', () => {
+  it('Reiter „Nachweise“: je Art und Zustand EINE Zeile mit EINEM Etikett; Klick öffnet „Braucht Aufmerksamkeit“', () => {
+    const auf = mit(
+      { darfEinrichten: true, arten: [FZ, JULEICA] },
+      uebersicht(),
+      true,
+      'nachweise',
+    );
+    const braucht = within(abschnitt('Braucht dich'));
+    expect(braucht.getByText('4 Personen')).toBeTruthy();
+    const zeilen = braucht.getAllByRole('button');
+    expect(zeilen.map((z) => z.textContent)).toEqual([
+      'Führungszeugnis1 Personfehlt seit über 4 Wochen',
+      'Führungszeugnis1 Personläuft bald ab',
+      'Führungszeugnis1 Personabgelaufen',
+      'Führungszeugnis1 PersonRücksprache nötig',
+    ]);
+    // JuLeiCa: alle gültig – keine Zeile.
+    expect(braucht.queryByText('JuLeiCa')).toBeNull();
+    fireEvent.click(zeilen[2]);
+    expect(auf).toHaveBeenCalledWith('aufmerksam');
+  });
+
+  it('die Zahl im Kopf zählt nur, was auf Start steht – Nachweise haben ihre eigene Zeile', () => {
     const u = uebersicht();
     mit({ darfEinrichten: true, arten: [FZ] }, u);
     const kopf = abschnitt('Braucht deine Aufmerksamkeit').querySelector('h2')!.parentElement!;
-    expect(kopf.textContent).toBe(`Braucht deine Aufmerksamkeit${u.hinweise.length + 1}`);
+    expect(kopf.textContent).toBe(`Braucht deine Aufmerksamkeit${u.hinweise.length}`);
   });
 
   it('die Karte erscheint auch, wenn es NUR Nachweis-Fälle gibt', () => {
@@ -877,16 +1004,6 @@ describe('Nachweise auf der Startseite (N2a)', () => {
   it('ohne Fälle (und ohne andere Hinweise) gibt es die Karte nicht', () => {
     mit({ darfEinrichten: false, arten: [JULEICA] }, LEER_UEBERSICHT);
     expect(screen.queryByRole('region', { name: 'Braucht deine Aufmerksamkeit' })).toBeNull();
-  });
-
-  it('ein Klick auf die Zeile öffnet die Seite mit „Braucht Aufmerksamkeit“', () => {
-    const auf = mit({ darfEinrichten: true, arten: [FZ] });
-    fireEvent.click(
-      within(abschnitt('Braucht deine Aufmerksamkeit')).getByRole('button', {
-        name: /Führungszeugnis/,
-      }),
-    );
-    expect(auf).toHaveBeenCalledWith('aufmerksam');
   });
 
   it('Karte „Nachweise“: je Art eine Zeile mit der Zählung; Klick öffnet die Seite (alle)', () => {
@@ -937,15 +1054,26 @@ describe('Nachweise auf der Startseite (N2a)', () => {
       P(13, { ...eingesehen(900), eingetragenAm: plusTage(HEUTE, -30) }),
     ]);
 
-    it('Vertrauensperson/Admin (Personen lesbar): eine Zeile je Art mit Zahl, sie zählt im Kopf mit; Klick → „Braucht Aufmerksamkeit“', () => {
-      const auf = mit({ darfEinrichten: false, arten: [MIT_VORSCHLAG] }, LEER_UEBERSICHT);
+    it('Vertrauensperson/Admin (Personen lesbar): eine Zeile je Art im Reiter „Nachweise“, sie zählt in der Zeile auf Start mit; Klick → „Braucht Aufmerksamkeit“', () => {
+      mit({ darfEinrichten: false, arten: [MIT_VORSCHLAG] }, LEER_UEBERSICHT);
+      // Start: keine Zahl im Kopf, nur die eine Zeile.
       const aufm = abschnitt('Braucht deine Aufmerksamkeit');
-      const zeile = within(aufm).getByRole('button', {
+      expect(aufm.querySelector('h2')!.parentElement!.textContent).toBe(
+        'Braucht deine Aufmerksamkeit',
+      );
+      expect(
+        within(aufm).getByRole('button', { name: /^Nachweise: 2 brauchen dich/ }),
+      ).toBeTruthy();
+      cleanup();
+      const auf = mit(
+        { darfEinrichten: false, arten: [MIT_VORSCHLAG] },
+        LEER_UEBERSICHT,
+        true,
+        'nachweise',
+      );
+      const zeile = within(abschnitt('Angaben löschen?')).getByRole('button', {
         name: /Erste Hilfe: 2 Personen seit 12 Monaten ohne Einsatz – Angaben löschen\?/,
       });
-      expect(aufm.querySelector('h2')!.parentElement!.textContent).toBe(
-        'Braucht deine Aufmerksamkeit1',
-      );
       fireEvent.click(zeile);
       expect(auf).toHaveBeenCalledWith('aufmerksam');
     });

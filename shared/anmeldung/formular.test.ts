@@ -25,7 +25,6 @@ import {
   pruefeAntworten,
   zuLang,
   pruefeFormular,
-  mitWer,
   setzeGeburtsdatum,
   standardFormular,
   type Feld,
@@ -76,14 +75,6 @@ describe('standardFormular und Geburtsdatum', () => {
     const an = setzeGeburtsdatum(standardFormular(), true);
     expect(an.person.find((x) => x.id === 'birth')?.zustand).toBe('pflicht');
     expect(geburtsdatumAn(setzeGeburtsdatum(an, false))).toBe(false);
-  });
-
-  it('mitWer: setzt „Wer meldet sich an?“ und das Geburtsdatum, sonst nichts', () => {
-    const e = neueEinstellungen('einfach');
-    const neu = mitWer(e, 'kinder', true);
-    expect(neu.wer).toBe('kinder');
-    expect(geburtsdatumAn(neu.formular)).toBe(true);
-    expect({ ...neu, wer: e.wer, formular: e.formular }).toEqual(e);
   });
 });
 

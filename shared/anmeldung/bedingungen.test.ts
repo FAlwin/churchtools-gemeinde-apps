@@ -46,7 +46,8 @@ import {
   type Bedingung,
 } from './bedingungen';
 import { neueEinstellungen } from './vorlagen';
-import { geburtsdatumAn, mitWer } from './formular';
+import { geburtsdatumAn } from './formular';
+import { kastenVon, mitKasten } from './teilnehmende';
 import { einordnen } from './baukasten';
 
 /** F1a – Bedingungen im Formular (Entwurf f1-bedingungen-nachweise-v1, Klick-Runden 07.–11.11.2026). */
@@ -817,12 +818,12 @@ describe('bedingungenAufraeumen – „Bedingung fällt mit weg“', () => {
     expect(feld(formular, 'kidsLeiter').bed!.regeln[0].wert).toBe('Gruppenleitung');
   });
 
-  it('mitWer: Geburtsdatum ausgeschaltet → Bedingungen darauf fallen weg', () => {
+  it('mitKasten: Geburtsdatum ausgeschaltet → Bedingungen darauf fallen weg', () => {
     const e = neueEinstellungen('freizeit');
     const ziel = frage('kurs', 'text', { bed: wenn('birth', 'ausgefuellt') });
     e.formular.person.push(ziel);
     expect(geburtsdatumAn(e.formular)).toBe(true);
-    const neu = mitWer(e, e.wer, false);
+    const neu = mitKasten(e, kastenVon(e.wer), false);
     expect(feld(neu.formular, 'kurs').bed).toBeUndefined();
     expect(bedingungFehler(neu.formular)).toEqual([]);
   });

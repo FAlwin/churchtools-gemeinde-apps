@@ -16,6 +16,7 @@ import {
   AUFTEILUNGEN,
   BAUSTEIN_TYPEN,
   bausteinSchema,
+  type Baustein,
   datenschutzFehlt,
   einstellungenAlsText,
   einstellungenAusText,
@@ -643,5 +644,19 @@ describe('datenschutzFehlt – die eine Regel für die Gesamtprüfung und das Fe
       );
       expect(meldet).toBe(datenschutzFehlt(seiten, e));
     }
+  });
+});
+
+describe('„Keine Beschreibung“ (W4-2a)', () => {
+  it('ein Kennzeichen nur als true – an Bild, Bild + Text und Galerie-Bild; ohne bleibt alles gültig (rückwärtskompatibel)', () => {
+    for (const typ of ['bild', 'bildText'] as const) {
+      const b = BEISPIELE[typ]('x');
+      expect(bausteinSchema.safeParse(b).success, typ).toBe(true);
+      expect(bausteinSchema.safeParse({ ...b, ohneBeschreibung: true }).success, typ).toBe(true);
+      expect(bausteinSchema.safeParse({ ...b, ohneBeschreibung: false }).success, typ).toBe(false);
+    }
+    const g = BEISPIELE.galerie('g') as Extract<Baustein, { typ: 'galerie' }>;
+    const mit = { ...g, bilder: g.bilder.map((x) => ({ ...x, ohneBeschreibung: true })) };
+    expect(bausteinSchema.safeParse(mit).success).toBe(true);
   });
 });

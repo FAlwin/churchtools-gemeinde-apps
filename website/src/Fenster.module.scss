@@ -197,31 +197,6 @@
   }
 }
 
-.fotoPlatz {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border: 1px dashed var(--border);
-  border-radius: var(--r-ctrl);
-  background: var(--surface2);
-
-  img {
-    flex: none;
-    width: 84px;
-    height: 48px;
-    object-fit: cover;
-    border-radius: var(--r-ctrl);
-  }
-
-  p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--text2);
-  }
-}
-
 .zahlenfeld {
   width: 120px;
 }

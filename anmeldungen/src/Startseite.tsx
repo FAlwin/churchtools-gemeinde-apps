@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
 import { FilterKnopf } from '@ui/bedienung/FilterKnopf';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
@@ -8,12 +8,7 @@ import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { Icon } from '@ui/icons/icons';
 import { ctBasis } from '@ui/ct/basis';
 import type { Hinweis, Veranstaltung } from '@shared/anmeldung/uebersicht';
-import {
-  aufmerksamkeitEtiketten,
-  aufmerksamkeitZaehlen,
-  brauchenDichText,
-  zaehlText,
-} from '@shared/anmeldung/nachweisStand';
+import { aufmerksamkeitZaehlen, zaehlText } from '@shared/anmeldung/nachweisStand';
 import { loeschStartText } from '@shared/anmeldung/nachweisLoeschen';
 import type { Start } from './start';
 import type { ReiterId } from './reiter';
@@ -25,7 +20,20 @@ import { insArchiv } from './archiv';
 import { STATUS } from './einrichten';
 import { fehlerMeldung } from './zustand';
 import type { NachweisEinstiegDaten } from './nachweisArten';
-import { personenMitStand } from './nachweisPersonen';
+import {
+  ARTEN,
+  artEtikett,
+  artHinweis,
+  artTitel,
+  artZahlText,
+  buendeln,
+  type ArtTon,
+  nachweiseBrauchen,
+  nachweiseZeilenText,
+  nachweisArtenMitStand,
+  nachweisZustaende,
+  type ArtGruppe,
+} from './aufmerksamkeitArten';
 import type { NachweisFilter } from './NachweisSeite';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { STAND_TEXT, anzahlText, datumText, kachel, monatTitel, schlussText } from './anzeige';
@@ -34,9 +42,10 @@ import f from './Formular.module.scss';
 
 /**
  * **Die Startseite der Anmeldungen** (A2, #480; seit Paket A3 mit Reitern, Fund 8). **Start** zeigt nur, was jetzt dran ist:
- * „Braucht deine Aufmerksamkeit“ und „Als Nächstes“. **Veranstaltungen** hat die Liste (Anstehend · Entwürfe · Vorbei, Filter
- * „Gruppen“) und „Deine Gruppen“, **Nachweise** die Karte der Nachweis-Arten. Welcher Reiter offen ist, hält die App in der
- * Adresse.
+ * „Braucht deine Aufmerksamkeit“ (seit A3b nach Art gebündelt, zugeklappt: `aufmerksamkeitArten.ts`) und „Als Nächstes“.
+ * **Veranstaltungen** hat die Liste (Anstehend · Entwürfe · Vorbei, Filter „Gruppen“), „Deine Gruppen“ und den Hinweis
+ * „Mails und Löschen einrichten“, **Nachweise** alles, was mit Nachweisen auf dich wartet, und die Karte der Nachweis-Arten.
+ * Welcher Reiter offen ist, hält die App in der Adresse.
  */
 
 type Ansicht = 'anstehend' | 'entwuerfe' | 'vorbei';
@@ -102,12 +111,6 @@ function NachCt() {
   );
 }
 
-/**
- * Ab so vielen Veranstaltungen ohne Abläufe steht auf der Startseite eine Zeile für alle (Alwin, 05.11.2026 – in der
- * Test-Instanz waren es acht, „Braucht deine Aufmerksamkeit“ lief damit voll). Aufgeklappt stehen sie einzeln da.
- */
-const EINRICHTEN_ZUSAMMEN = 3;
-
 function EinrichtenSammelZeile({
   anzahl,
   offen,
@@ -126,9 +129,67 @@ function EinrichtenSammelZeile({
     >
       <Kachel tag={null} grau />
       <div className={styles.mitte}>
-        <b>{anzahl} Veranstaltungen: Mails und Löschen einrichten</b>
+        <b>
+          {anzahlText(anzahl, 'Veranstaltung', 'Veranstaltungen')}: Mails und Löschen einrichten
+        </b>
         <small>Bisher löscht ChurchTools ihre Anmeldungen nie.</small>
       </div>
+    </KlickZeile>
+  );
+}
+
+const TON_KLASSE: Record<ArtTon, { kreis: string; linie: string }> = {
+  blau: { kreis: styles.tonBlau, linie: styles.linieBlau },
+  orange: { kreis: styles.tonOrange, linie: styles.linieOrange },
+  gruen: { kreis: styles.tonGruen, linie: styles.linieGruen },
+  rot: { kreis: styles.tonRot, linie: styles.linieRot },
+  grau: { kreis: styles.tonGrau, linie: styles.linieGrau },
+};
+
+/** Das Symbol einer Art im getönten Kreis – Symbol und Ton kommen aus der Tabelle `ARTEN`. */
+function ArtSymbol({ art }: { art: keyof typeof ARTEN }) {
+  const { symbol, ton } = ARTEN[art];
+  return (
+    <span className={`${styles.sym} ${TON_KLASSE[ton].kreis}`} aria-hidden="true">
+      <Icon name={symbol} size={20} />
+    </span>
+  );
+}
+
+/**
+ * Eine Art von „Braucht deine Aufmerksamkeit“ (A3c, Entwurf `a3-aufmerksamkeit-v2`, Fassung 1): eine Überschrift mit
+ * Symbol im getönten Kreis, Hinweiszeile und der Zahl als Kapsel – keine Veranstaltung. Zugeklappt; antippen zeigt die
+ * Einträge (Pfeil nach unten/oben), jeder führt wie bisher an seine Stelle. Höchstens ein Etikett: die Zahl.
+ */
+function ArtZeile({
+  g,
+  heute,
+  offen,
+  onUmschalten,
+}: {
+  g: ArtGruppe;
+  heute: string;
+  offen: boolean;
+  onUmschalten: () => void;
+}) {
+  const etikett = artEtikett(g, heute);
+  return (
+    <KlickZeile
+      className={styles.zeile}
+      onClick={onUmschalten}
+      ariaExpanded={offen}
+      pfeil={offen ? 'auf' : 'zu'}
+    >
+      <ArtSymbol art={g.art} />
+      <div className={styles.mitte}>
+        <b>{artTitel(g)}</b>
+        <small>
+          {artHinweis(g)}
+          {etikett && ` · ${etikett.text}`}
+        </small>
+      </div>
+      {/* Die Zahl: das Etikett der Bedienregeln (neutral) – keine eigene Pille; der Termin „nächste:“ steht deshalb in der Hinweiszeile. */}
+      <Etikett title={artZahlText(g)}>{g.hinweise.length}</Etikett>
     </KlickZeile>
   );
 }
@@ -180,10 +241,12 @@ function HinweisZeile({
         <Kachel tag={v.tag} grau />
         <div className={styles.mitte}>
           <b>{v.name}</b>
-          <span className={styles.chips}>
-            <Etikett ton="rot">Anmeldungen gelöscht</Etikett>
-            {!h.darf && !archiv && <NachCt />}
-          </span>
+          {/* Kein Etikett „Anmeldungen gelöscht“: das sagt schon die Überschrift der Art (A3c). */}
+          {!h.darf && !archiv && (
+            <span className={styles.chips}>
+              <NachCt />
+            </span>
+          )}
           <small>
             Seit dem {datumText(h.seit)} – die Antworten stehen aber noch im Verlauf der Gruppe.{' '}
             {h.darf ? 'Jetzt endgültig löschen?' : 'Endgültig löschen kann ein Admin – im Archiv.'}
@@ -421,26 +484,30 @@ export function Startseite({
 
   // Nachweise (N2a): je Art, die ich sehen darf, mit dem Stand für heute.
   // N5b: dazu je Art die Vorschläge „Angaben löschen“ – nur, wer die Personen sieht (Vertrauensperson, Admin).
-  const nachweisArten = (nachweise?.arten ?? []).flatMap((a) => {
-    const personen = personenMitStand(a, heute);
-    return personen
-      ? [
-          {
-            art: a,
-            staende: personen.map((p) => p.stand),
-            vorschlaege: personen.filter((p) => p.vorschlag !== null).length,
-          },
-        ]
-      : [];
-  });
+  const nachweisArten = nachweisArtenMitStand(nachweise, heute);
   const nachweisFaelle = nachweisArten
     .map((k) => ({ ...k, auf: aufmerksamkeitZaehlen(k.staende) }))
     .filter((k) => k.auf.summe > 0);
   const loeschFaelle = onNachweise ? nachweisArten.filter((k) => k.vorschlaege > 0) : [];
-  const zahlAufmerksam = hinweise.length + nachweisFaelle.length + loeschFaelle.length;
 
-  const zahlEinrichten = hinweise.filter((h) => h.art === 'einrichten').length;
-  const sammeln = zahlEinrichten >= EINRICHTEN_ZUSAMMEN;
+  // A3b: Was wohin gehört, entscheidet `buendeln` – Nachweis-Themen in den Reiter „Nachweise“, „einrichten“ in
+  // „Veranstaltungen“, der Rest bleibt auf Start (je Art eine Zeile).
+  const {
+    start: artGruppen,
+    nachweiseInVeranstaltungen,
+    einrichten: einrichtenHinweise,
+  } = buendeln(hinweise, !!onNachweise);
+  const zahlStart = artGruppen.reduce((s, g) => s + g.hinweise.length, 0);
+  const zahlNachweise = onNachweise
+    ? nachweiseBrauchen(nachweisArten, nachweiseInVeranstaltungen)
+    : 0;
+  const [artOffen, setArtOffen] = useState<Set<string>>(() => new Set());
+  const artUmschalten = (art: string) =>
+    setArtOffen((alt) => {
+      const neu = new Set(alt);
+      if (!neu.delete(art)) neu.add(art);
+      return neu;
+    });
   const zeile = (h: Hinweis) => (
     <HinweisZeile
       key={`${h.art}-${h.art === 'kaputt' ? h.id : h.v.id}`}
@@ -455,68 +522,44 @@ export function Startseite({
     />
   );
 
-  const aufmerksamKarte = zahlAufmerksam > 0 && (
+  const aufmerksamKarte = (zahlStart > 0 || zahlNachweise > 0) && (
     <section className={styles.karte} aria-labelledby="aufmerksamkeit">
       <div className={styles.kopf}>
         <h2 id="aufmerksamkeit">Braucht deine Aufmerksamkeit</h2>
-        <span className={styles.leise}>{zahlAufmerksam}</span>
+        {zahlStart > 0 && <span className={styles.leise}>{zahlStart}</span>}
       </div>
       <div className={styles.liste}>
-        {hinweise.map((h, i) => {
-          // Viele ohne Abläufe: an der Stelle der ersten eine Sammelzeile; aufgeklappt stehen alle gleich darunter –
-          // nicht verstreut zwischen den anderen Hinweisen (echte Prüfung 05.11.2026).
-          if (h.art !== 'einrichten' || !sammeln) return zeile(h);
-          if (hinweise.findIndex((x) => x.art === 'einrichten') !== i) return null;
-          return (
-            <Fragment key="einrichten-alle">
-              <EinrichtenSammelZeile
-                anzahl={zahlEinrichten}
-                offen={einrichtenOffen}
-                onUmschalten={() => setEinrichtenOffen((x) => !x)}
-              />
-              {einrichtenOffen && hinweise.filter((x) => x.art === 'einrichten').map(zeile)}
-            </Fragment>
-          );
-        })}
-        {onNachweise &&
-          nachweisFaelle.map((k) => (
-            <KlickZeile
-              key={`nachweis-${k.art.id}`}
-              className={styles.zeile}
-              onClick={() => onNachweise('aufmerksam')}
-            >
-              <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-                <Icon name="kreis-haken" size={18} />
-              </span>
-              <div className={styles.mitte}>
-                <b>{k.art.name}</b>
-                <span className={styles.chips}>
-                  {aufmerksamkeitEtiketten(k.auf).map((e) => (
-                    <Etikett key={e.text} ton={e.ton}>
-                      {e.text}
-                    </Etikett>
-                  ))}
-                </span>
-                <small>{brauchenDichText(k.auf.summe)}</small>
+        {artGruppen.map((g) => (
+          <div key={g.art} className={styles.art}>
+            <ArtZeile
+              g={g}
+              heute={heute}
+              offen={artOffen.has(g.art)}
+              onUmschalten={() => artUmschalten(g.art)}
+            />
+            {artOffen.has(g.art) && (
+              <div
+                className={`${styles.kasten} ${TON_KLASSE[ARTEN[g.art].ton].linie}`}
+                role="group"
+                aria-label={artTitel(g)}
+              >
+                {g.hinweise.map(zeile)}
               </div>
-            </KlickZeile>
-          ))}
-        {onNachweise &&
-          loeschFaelle.map((k) => (
-            <KlickZeile
-              key={`loeschen-${k.art.id}`}
-              className={styles.zeile}
-              onClick={() => onNachweise('aufmerksam')}
-            >
-              <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
-                <Icon name="kreis-haken" size={18} />
-              </span>
-              <div className={styles.mitte}>
-                <b>{loeschStartText(k.art.name, k.vorschlaege)}</b>
-              </div>
-              <Etikett ton="blau">{k.vorschlaege}</Etikett>
-            </KlickZeile>
-          ))}
+            )}
+          </div>
+        ))}
+        {zahlNachweise > 0 && (
+          <KlickZeile
+            className={`${styles.zeile} ${styles.art}`}
+            onClick={() => onReiter('nachweise')}
+          >
+            <ArtSymbol art="nachweise" />
+            <div className={styles.mitte}>
+              <b>{nachweiseZeilenText(zahlNachweise)}</b>
+              <small>Wer es ist, steht im Reiter „Nachweise“.</small>
+            </div>
+          </KlickZeile>
+        )}
       </div>
       {hinweisFehler && (
         <p className={f.fehler} role="alert">
@@ -645,6 +688,20 @@ export function Startseite({
       </div>
     </section>
   );
+  // A3b: „Mails und Löschen einrichten“ steht nicht mehr auf Start, sondern dezent über der Liste – aufklappbar.
+  const einrichtenHinweis = einrichtenHinweise.length > 0 && (
+    <section
+      className={`${styles.karte} ${styles.dezent}`}
+      aria-label="Mails und Löschen einrichten"
+    >
+      <EinrichtenSammelZeile
+        anzahl={einrichtenHinweise.length}
+        offen={einrichtenOffen}
+        onUmschalten={() => setEinrichtenOffen((x) => !x)}
+      />
+      {einrichtenOffen && <div className={styles.unter}>{einrichtenHinweise.map(zeile)}</div>}
+    </section>
+  );
   const archivFuss = (
     <p className={styles.fussnote}>
       Welche Veranstaltungen du siehst, entscheidet ChurchTools: die deiner Gruppen. Bearbeiten und
@@ -701,6 +758,72 @@ export function Startseite({
       </p>
     </section>
   );
+  // A3b: Alles, was mit Nachweisen auf dich wartet – je Art und Zustand EINE Zeile mit einem Etikett.
+  const brauchtDichKarte = onNachweise && nachweisFaelle.length > 0 && (
+    <section className={styles.karte} aria-labelledby="nachweise-braucht">
+      <div className={styles.kopf}>
+        <h2 id="nachweise-braucht">Braucht dich</h2>
+        <span className={styles.leise}>
+          {anzahlText(
+            nachweisFaelle.reduce((s, k) => s + k.auf.summe, 0),
+            'Person',
+            'Personen',
+          )}
+        </span>
+      </div>
+      <ul className={styles.liste}>
+        {nachweisFaelle.flatMap((k) =>
+          nachweisZustaende(k.auf).map((z) => (
+            <li key={`${k.art.id}-${z.zustand}`}>
+              <KlickZeile className={styles.zeile} onClick={() => onNachweise('aufmerksam')}>
+                <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                  <Icon name="kreis-haken" size={18} />
+                </span>
+                <div className={styles.mitte}>
+                  <b>{k.art.name}</b>
+                  <small>{anzahlText(z.n, 'Person', 'Personen')}</small>
+                </div>
+                <Etikett ton={z.ton}>{z.etikett}</Etikett>
+              </KlickZeile>
+            </li>
+          )),
+        )}
+      </ul>
+    </section>
+  );
+  const loeschenKarte = onNachweise && loeschFaelle.length > 0 && (
+    <section className={styles.karte} aria-labelledby="nachweise-loeschen">
+      <div className={styles.kopf}>
+        <h2 id="nachweise-loeschen">Angaben löschen?</h2>
+      </div>
+      <ul className={styles.liste}>
+        {loeschFaelle.map((k) => (
+          <li key={k.art.id}>
+            <KlickZeile className={styles.zeile} onClick={() => onNachweise('aufmerksam')}>
+              <span className={`${styles.kachel} ${styles.kachelGrau}`} aria-hidden="true">
+                <Icon name="kreis-haken" size={18} />
+              </span>
+              <div className={styles.mitte}>
+                <b>{loeschStartText(k.art.name, k.vorschlaege)}</b>
+              </div>
+              <Etikett ton="blau">{k.vorschlaege}</Etikett>
+            </KlickZeile>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+  const nachweiseVeranstaltungenKarte = onNachweise && nachweiseInVeranstaltungen.length > 0 && (
+    <section className={styles.karte} aria-labelledby="nachweise-veranstaltungen">
+      <div className={styles.kopf}>
+        <h2 id="nachweise-veranstaltungen">In Veranstaltungen</h2>
+        <span className={styles.leise}>
+          {anzahlText(nachweiseInVeranstaltungen.length, 'Veranstaltung', 'Veranstaltungen')}
+        </span>
+      </div>
+      <div className={styles.liste}>{nachweiseInVeranstaltungen.map(zeile)}</div>
+    </section>
+  );
   const nachweiseKarte = onNachweise && (
     <section className={styles.karte} aria-labelledby="nachweise-karte">
       <div className={styles.kopf}>
@@ -749,6 +872,7 @@ export function Startseite({
       {reiter === 'veranstaltungen' && (
         <div className={styles.raster}>
           <div className={styles.spalte}>
+            {einrichtenHinweis}
             {veranstaltungenKarte}
             {archivFuss}
           </div>
@@ -756,7 +880,12 @@ export function Startseite({
         </div>
       )}
       {reiter === 'nachweise' && onNachweise && (
-        <div className={styles.einspaltig}>{nachweiseKarte}</div>
+        <div className={styles.einspaltig}>
+          {brauchtDichKarte}
+          {loeschenKarte}
+          {nachweiseVeranstaltungenKarte}
+          {nachweiseKarte}
+        </div>
       )}
       {einrichten && (
         <EinrichtenFenster

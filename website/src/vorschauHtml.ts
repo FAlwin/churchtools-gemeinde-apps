@@ -11,13 +11,17 @@
  * - **kein Seiten-Skript** (die Vorschau braucht keins; die Bearbeiten-Ebene trägt die Nonce der ChurchTools-Seite),
  * - **Schriften als `data:`-Adresse** (`schriftLader.ts`; ChurchTools erlaubt `font-src data:`) – bis eine Datei da ist (und für
  *   eigene Schriften bis W4) fällt die Seite auf die Ersatzschrift zurück,
- * - **Bilder als neutrales Platzhalter-Bild** (`data:`), echte Bilder kommen mit W4.
+ * - **Bilder:** eine ChurchTools-Kennung (`<dateiId>/<hash>`) wird zur echten Adresse `<ChurchTools>/images/…` (verkleinert) –
+ *   die EINE Funktion `ctBildAdresse` (`@shared/website/bilder`, später auch im Bau-Dienst); ChurchTools erlaubt `img-src *`, das
+ *   iframe lädt sie direkt (W4-1). Alles andere (`'platzhalter'`) zeigt das neutrale Platzhalter-Bild (`data:`).
  * Dynamische Daten (Termine, Beiträge, Slider, Livestream, Gruppen) bleiben leer – der Renderer zeigt dann seine
  * Leer-Hinweise.
  */
 import css from '@shared/website/website.css?raw';
-import type { Einstellungen, Menue, Seite } from '@shared/website/modell';
+import type { BildRef, Einstellungen, Menue, Seite } from '@shared/website/modell';
 import { renderSeite, type RenderKontext } from '@shared/website/render';
+import { ctBildAdresse } from '@shared/website/bilder';
+import { ctBasis } from '@ui/ct/basis';
 import { vorlaeufigeEinstellungen } from '@shared/website/seitenListe';
 import { mitEbene, type EbeneOptionen } from './ebene';
 import { KEINE_SCHRIFT } from './schriftLader';
@@ -28,11 +32,24 @@ export const VORSCHAU_SANDBOX = 'allow-scripts';
 /** Das Stylesheet als Text – das iframe hat keinen Ursprung, von dem es eine Datei laden könnte, und ChurchTools sperrt `data:`-Stylesheets. */
 export const STYLESHEET_TEXT = css;
 
-/** Neutrales Platzhalter-Bild (grau, mit Berg und Sonne) – bis Bilder in W4 hochgeladen werden können. */
+/** Neutrales Platzhalter-Bild (grau, mit Berg und Sonne) – für alles, was keine ChurchTools-Kennung ist. */
 const PLATZHALTER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#cbd5e1"/>' +
   '<circle cx="1180" cy="240" r="90" fill="#e2e8f0"/><path d="M0 780l420-320 280 210 360-400 540 500v130H0z" fill="#94a3b8"/></svg>';
 export const PLATZHALTER_ADRESSE = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PLATZHALTER_SVG)}`;
+
+/** Nur für die Demo (`?demo`, `demo.ts`): ersetzt die Adresse eines Bildes – dort gibt es keine ChurchTools-Instanz, die Bilder liefert. */
+let bildAdresseErsatz: ((bild: BildRef, breite: number) => string | null) | null = null;
+export const bildAdresseErsetzen = (f: typeof bildAdresseErsatz): void => {
+  bildAdresseErsatz = f;
+};
+
+/**
+ * **Die Adresse eines Bildes im Editor und in der Vorschau** – die EINE Stelle: `ctBildAdresse` (ChurchTools-Kennung), sonst das
+ * Platzhalter-Bild. Die Kacheln im Fenster „Bild wählen“, das Bildfeld im Baustein und die Vorschau nehmen alle diese Funktion.
+ */
+export const bildAdresseFuer = (basis: string, bild: BildRef, breite: number): string =>
+  bildAdresseErsatz?.(bild, breite) ?? ctBildAdresse(basis, bild, breite) ?? PLATZHALTER_ADRESSE;
 
 /** Der Zustand der Website, soweit die Vorschau ihn braucht. */
 export interface VorschauStand {
@@ -47,6 +64,8 @@ export function vorschauKontext(
   gemeinde: string | null,
   zeitzone: string,
   schriftAdresse: (datei: string) => string = () => KEINE_SCHRIFT,
+  /** Die Adresse der ChurchTools-Instanz (absolut) – Basis der Bild-Adressen. */
+  basis: string = ctBasis(),
 ): RenderKontext {
   return {
     einstellungen: stand.einstellungen ?? vorlaeufigeEinstellungen(gemeinde),
@@ -54,7 +73,7 @@ export function vorschauKontext(
     seiten: stand.seiten,
     // Links in der Vorschau führen nirgendwohin: Im Sandkasten gäbe es für `/pfad/` keine Seite.
     adresseVon: (s) => `#/${s.pfad}`,
-    bildAdresse: () => PLATZHALTER_ADRESSE,
+    bildAdresse: (bild, breite) => bildAdresseFuer(basis, bild, breite),
     stylesheet: '',
     stylesheetText: STYLESHEET_TEXT,
     // Das Seiten-Skript (Handy-Menü, Einwilligung) liefert der Bau-Dienst – in der Vorschau läuft keins (`skriptAdresse` fehlt).
@@ -75,9 +94,13 @@ export function vorschauHtml(
   zeitzone: string,
   bearbeiten?: { scroll: number; nonce?: string | null } & EbeneOptionen,
   schriftAdresse?: (datei: string) => string,
+  basis?: string,
 ): string {
   try {
-    const html = renderSeite(seite, vorschauKontext(stand, gemeinde, zeitzone, schriftAdresse));
+    const html = renderSeite(
+      seite,
+      vorschauKontext(stand, gemeinde, zeitzone, schriftAdresse, basis),
+    );
     return bearbeiten ? mitEbene(html, bearbeiten.scroll, bearbeiten.nonce, bearbeiten) : html;
   } catch {
     // Mitten im Bearbeiten kann etwas Unfertiges stehen, das der Renderer nicht mag – die Erweiterung soll deshalb nicht

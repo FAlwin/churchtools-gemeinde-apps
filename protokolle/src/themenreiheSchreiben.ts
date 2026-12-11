@@ -17,7 +17,7 @@ import { derArt, mitarbeitRoh, wertNachgelesen, type MitarbeitOrt } from './mita
 
 const TEXTE = {
   verweigert: 'Du darfst in dieser Gruppe nichts speichern.',
-  nichtUebernommen: 'ChurchTools hat die Reihe nicht übernommen.',
+  was: 'die Reihe',
 };
 
 /** Jemand hat die Reihe inzwischen anders gespeichert – nichts wurde überschrieben. */

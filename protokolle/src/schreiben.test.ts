@@ -22,6 +22,8 @@ import {
 import { festesProtokollWert } from '@shared/protokolle/festePunkte';
 import { verlaufAus } from '@shared/protokolle/freigabe';
 import { dokumentDerSitzung, istKopf } from '@shared/protokolle/speicher';
+import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
+import { NichtUebernommen } from '@ui/ct/fehler';
 import { MODUL, nachbauEnde, nachbauStarten, werteVon, type Nachbau } from './nachbau.testhilfe';
 
 /** Schreiben am Protokoll (S4-1) gegen die nachgestellte ChurchTools-Instanz (`nachbau.testhilfe.ts`). */
@@ -137,7 +139,12 @@ describe('speichern', () => {
   it('ChurchTools sagt 201, legt den Teil aber nicht an: Fehler, Kopf und altes Dokument bleiben', async () => {
     const alt = ablegen();
     ct.schluckeWert = () => true;
-    await expect(speichern(ORT, ICH, alt, NEU, JETZT)).rejects.toThrow(/nicht vollständig/);
+    const e = await speichern(ORT, ICH, alt, NEU, JETZT).catch((x: unknown) => x);
+    // Nicht als Klartext-Fehler (#1320): `fehlerMeldung` machte daraus „antwortet gerade nicht“, ChurchTools hat aber geantwortet.
+    expect(e).toBeInstanceOf(NichtUebernommen);
+    expect(fehlerMeldung(e).text).toBe(
+      'ChurchTools hat alle Teile des Protokolls nicht übernommen. Bitte noch einmal versuchen.',
+    );
     expect(kopfImSpeicher().stand).toBe(alt);
     expect((await protokollLesen(ORT)).dokument).toEqual(BLOCKNOTE_DOKUMENT);
   });
@@ -145,8 +152,22 @@ describe('speichern', () => {
   it('ChurchTools sagt 200 zum Kopf, ändert ihn aber nicht: Fehler, altes Dokument bleibt lesbar', async () => {
     const alt = ablegen();
     ct.schlucken.add('PUT WERT');
-    await expect(speichern(ORT, ICH, alt, NEU, JETZT)).rejects.toThrow(/Schreibsperre/);
+    const e = await speichern(ORT, ICH, alt, NEU, JETZT).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(NichtUebernommen);
+    expect(fehlerMeldung(e).text).toBe(
+      'ChurchTools hat die Schreibsperre nicht übernommen. Bitte noch einmal versuchen.',
+    );
     expect((await protokollLesen(ORT)).dokument).toEqual(BLOCKNOTE_DOKUMENT);
+  });
+
+  it('die Sperre ist schon meine, ChurchTools sagt 200 zum Kopf und ändert den Stand nicht: sagt, WAS nicht übernommen ist', async () => {
+    const alt = ablegen({ sperre: sperreVon(ICH, JETZT) });
+    ct.schlucken.add('PUT WERT');
+    const e = await speichern(ORT, ICH, alt, NEU, JETZT).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(NichtUebernommen);
+    expect(fehlerMeldung(e).text).toBe(
+      'ChurchTools hat den neuen Stand des Protokolls nicht übernommen. Bitte noch einmal versuchen.',
+    );
   });
 
   it('vorübergehender Fehler beim Anlegen: geworfen, nichts verloren', async () => {
@@ -302,6 +323,15 @@ describe('treffenVerknuepfen (S5-3)', () => {
     ablegen({ treffen: null });
     ct.schlucken.add('PUT WERT');
     await expect(treffenVerknuepfen(ORT, 77)).rejects.toThrow(/Gruppentreffen am Protokoll/);
+  });
+
+  it('Treffen verknüpfen, aber das Protokoll ist nicht lesbar: eigene Meldung statt „antwortet gerade nicht“ (#1320)', async () => {
+    ablegen();
+    const e = await treffenVerknuepfen({ ...ORT, sitzung: 'fehlt' }, 77).catch((x: unknown) => x);
+    expect(fehlerMeldung(e)).toEqual({
+      text: 'Das Protokoll ist gerade nicht lesbar.',
+      nochmal: true,
+    });
   });
 });
 

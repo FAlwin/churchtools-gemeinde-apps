@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { terminZeile } from '@shared/anmeldung/termin';
 import { SCHRIFT, textAufFarbe } from './daten';
-import { titelbildGross } from '@shared/anmeldung/gestaltung';
+import { schriftAufHauptfarbe, titelbildGross } from '@shared/anmeldung/gestaltung';
 import s from './AnmeldeFormular.module.scss';
 import { adresseInInstanz } from '@shared/ct/sichereAdresse';
 
@@ -93,7 +93,7 @@ export function FormularRahmen({
   ].join(' ');
   const stil = {
     '--p-accent': g.farbe,
-    '--p-on-accent': textAufFarbe(g.farbe),
+    '--p-on-accent': schriftAufHauptfarbe(g.farbe, g.schriftfarbe),
     '--p-page': g.seitenfarbe,
     // Text direkt auf der Seite (Hinweise, Begrüßung) muss auf der Seitenfarbe lesbar sein.
     '--p-auf-seite': bildAlsSeite ? '#ffffff' : textAufFarbe(g.seitenfarbe),

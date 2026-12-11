@@ -344,6 +344,17 @@ describe('Anmeldeformular (A5)', () => {
     expect(mitBild({ ...e.gestaltung, aufbau: 'seite' })).toMatch(/bild-seite/);
   });
 
+  it('E92: --p-on-accent kommt aus der Hauptfarbe – weiß, bei sehr heller Farbe die Schriftfarbe der Gestaltung', () => {
+    const e = freizeit();
+    const wert = (farbe: string) =>
+      zeigen({
+        ...e,
+        gestaltung: { ...e.gestaltung, farbe, schriftfarbe: '#123456' },
+      }).container.firstElementChild!.getAttribute('style');
+    expect(wert('#00616e')).toMatch(/--p-on-accent:\s*#ffffff/);
+    expect(wert('#ffe600')).toMatch(/--p-on-accent:\s*#123456/);
+  });
+
   // CSS lässt sich in jsdom nicht messen – deshalb prüfen diese zwei Tests den Quelltext der Gestaltung (gemessen
   // wurde zusätzlich im Browser).
   const gestaltungsQuelltext = () =>

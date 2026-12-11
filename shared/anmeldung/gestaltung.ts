@@ -205,3 +205,38 @@ export function geaendertSeitVorlage(g: Gestaltung): (keyof GestaltungWerte)[] {
 export function titelbildGross(url: string, breite = 1600): string {
   return `${url}${url.includes('?') ? '&' : '?'}w=${breite}&h=0`;
 }
+
+/** Relative Leuchtdichte nach WCAG 2.x (0 = schwarz, 1 = weiß) einer Farbe `#rrggbb` (auch `#rgb`). */
+function leuchtdichte(hex: string): number {
+  const h = hex.replace('#', '');
+  const voll = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
+  const kanal = (i: number) => {
+    const v = parseInt(voll.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * kanal(0) + 0.7152 * kanal(2) + 0.0722 * kanal(4);
+}
+
+/**
+ * **Kontrastverhältnis zweier Farben** nach WCAG (1 = gleich … 21 = schwarz auf weiß): (hellere + 0,05) /
+ * (dunklere + 0,05). Die EINE Rechnung dafür – das Formular wählt damit die Schrift auf der Hauptfarbe, der Designer
+ * darf sie für einen Hinweis nutzen (nicht ein zweites Mal nachbauen).
+ */
+export function kontrastVerhaeltnis(farbeA: string, farbeB: string): number {
+  const a = leuchtdichte(farbeA);
+  const b = leuchtdichte(farbeB);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** Mindestkontrast für Schrift auf der Hauptfarbe (Knöpfe, Kopf): WCAG-Wert für große/fette Schrift. */
+export const MIN_KONTRAST_AUF_HAUPTFARBE = 3;
+
+/**
+ * **Schrift auf der Hauptfarbe** (E92 a): weiß, solange der Kontrast weiß↔Hauptfarbe mindestens 3:1 ist – sonst die
+ * Schriftfarbe der Gestaltung (die ist auf hellem Grund ohnehin dunkel gewählt).
+ */
+export function schriftAufHauptfarbe(hauptfarbe: string, schriftfarbe: string): string {
+  return kontrastVerhaeltnis('#ffffff', hauptfarbe) >= MIN_KONTRAST_AUF_HAUPTFARBE
+    ? '#ffffff'
+    : schriftfarbe;
+}

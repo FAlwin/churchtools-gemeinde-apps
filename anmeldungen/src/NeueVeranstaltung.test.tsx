@@ -63,6 +63,8 @@ const aufsteigend = (zahlen: number[]) =>
   zahlen.every((z, i) => z >= 0 && (i === 0 || z > zahlen[i - 1]));
 
 beforeEach(() => {
+  // Einmal-Antworten (`mockResolvedValueOnce`) überleben `restoreMocks` nicht zuverlässig – sonst hängen Tests an der Reihenfolge.
+  va.eigeneVorlagen.mockReset();
   e.veranstaltungenVon.mockResolvedValue([]);
 });
 

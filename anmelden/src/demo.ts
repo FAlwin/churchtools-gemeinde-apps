@@ -9,9 +9,18 @@
  *  - `?demo=fehler` – ChurchTools antwortet nicht (502): Meldung mit „Erneut versuchen“ (ein neuer Versuch scheitert
  *    in der Demo wieder).
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
+ *
+ * **L2 – Anmelden im Fenster:** Die Veranstaltungen haben Fragen und Preise, damit das Fenster durchzuspielbar ist:
+ * Kindertag mit „Weitere Personen“ und 6 € je Person, die Gemeindefreizeit ist voll (Warteliste, 90 €), die übrigen
+ * kosten nichts. **Abgeschickt wird in der Demo nichts**: Der Sender ist ausgetauscht (`senderSetzen`) und meldet nach
+ * einem Moment „angemeldet“ bzw. „Warteliste“ zurück – die Antworten `token`/`form`/`signup` gibt es nicht.
  */
-import { einstellungenAlsText } from '@shared/anmeldung/formular';
+import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import { platzPlan, platzStandAus } from '@shared/anmeldung/oeffentlich';
+import { personenNamen, type Abgeschickt } from '@shared/anmeldung/senden';
+import { mitKasten } from '@shared/anmeldung/teilnehmende';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { senderSetzen, type Auftrag } from './senden';
 
 /** Ein Tag relativ zu heute, damit die Demo nie veraltet. */
 function tag(abHeute: number, uhr: string): string {
@@ -19,10 +28,28 @@ function tag(abHeute: number, uhr: string): string {
   return `${d.toISOString().slice(0, 10)}T${uhr}`;
 }
 
-const beschreibung = (beginn: string, ende: string | null, ort: string) =>
-  einstellungenAlsText({
-    ...neueEinstellungen('einfach'),
-    termin: { beginn, ende, ort, terminId: null },
+const beschreibung = (
+  beginn: string,
+  ende: string | null,
+  ort: string,
+  aendern: (e: OeffentlicheEinstellungen) => OeffentlicheEinstellungen = (e) => e,
+) =>
+  einstellungenAlsText(
+    aendern({
+      ...neueEinstellungen('einfach'),
+      termin: { beginn, ende, ort, terminId: null },
+    }),
+  );
+
+/** Mit „Weitere Personen“ und einem festen Preis je Person (Cent). */
+const mitPreis =
+  (cent: number) =>
+  (e: OeffentlicheEinstellungen): OeffentlicheEinstellungen => ({
+    ...mitKasten(e, 'weitere'),
+    preis: {
+      ...e.preis,
+      grundpreis: { art: 'fest', betragCent: cent, gilt: 'person', auswahlName: '', optionen: [] },
+    },
   });
 
 type Stand = 'IN_GROUP' | 'REQUESTED' | 'NOT_CLICKED';
@@ -49,6 +76,8 @@ interface DemoGruppe {
   name: string;
   note: string | null;
   staende: [Stand, Stand, Stand];
+  /** Plätze: Grenze und Belegung – fehlt: unbegrenzt. */
+  plaetze?: { max: number; belegt: number };
 }
 
 const GRUPPEN: DemoGruppe[] = [
@@ -61,14 +90,25 @@ const GRUPPEN: DemoGruppe[] = [
   {
     id: 602,
     name: 'Kindertag',
-    note: beschreibung(tag(16, '10:00'), tag(16, '16:00'), 'Spielplatz am Bach, Donrath'),
+    note: beschreibung(
+      tag(16, '10:00'),
+      tag(16, '16:00'),
+      'Spielplatz am Bach, Donrath',
+      mitPreis(600),
+    ),
     staende: ['NOT_CLICKED', 'IN_GROUP', 'NOT_CLICKED'],
   },
   {
     id: 603,
     name: 'Gemeindefreizeit',
-    note: beschreibung(tag(60, '17:00'), tag(62, '14:00'), 'Freizeitheim Eifelblick'),
+    note: beschreibung(
+      tag(60, '17:00'),
+      tag(62, '14:00'),
+      'Freizeitheim Eifelblick',
+      mitPreis(9000),
+    ),
     staende: ['NOT_CLICKED', 'NOT_CLICKED', 'REQUESTED'],
+    plaetze: { max: 40, belegt: 40 },
   },
   {
     id: 604,
@@ -85,7 +125,35 @@ const GRUPPEN: DemoGruppe[] = [
   },
 ];
 
+/** Der Sender der Demo: kein Netz – nach einem Moment hat jede gewählte Person einen Platz oder steht auf der Warteliste. */
+function demoSenden(a: Auftrag): Promise<Abgeschickt> {
+  const g = GRUPPEN.find((x) => x.id === a.gruppeId);
+  const stand = platzStandAus({
+    maxMemberCount: g?.plaetze?.max,
+    currentMemberCount: g?.plaetze?.belegt,
+    allowWaitinglist: true,
+  });
+  const plan = platzPlan(stand, a.antworten.personen.length);
+  const namen = personenNamen(a.e, a.antworten);
+  const reihe = a.nur ?? a.antworten.personen.map((_, i) => i);
+  return new Promise((fertig) =>
+    setTimeout(
+      () =>
+        fertig({
+          mail: 'anna.muster@beispiel.example',
+          personen: reihe.map((i) => ({
+            index: i,
+            name: namen[i],
+            ergebnis: plan[i] === 'platz' ? 'angemeldet' : 'warteliste',
+          })),
+        }),
+      600,
+    ),
+  );
+}
+
 export function demoStarten(fall: string): void {
+  senderSetzen(demoSenden);
   // ChurchTools gibt der Erweiterung einen Behälter mit fester Höhe (gemessen 07.10.2026); auf der nackten
   // Entwicklerseite übernimmt das `body`, sonst hätte die App die Höhe 0.
   document.body.style.cssText = 'margin: 0; height: 100vh;';
@@ -104,7 +172,16 @@ export function demoStarten(fall: string): void {
     );
     const pfad = url.pathname.replace(/^.*\/api/, '');
     if (pfad === '/csrftoken') return antwort('demo-csrf');
-    if (pfad === '/whoami') return antwort({ id: 201, firstName: 'Anna', lastName: 'Muster' });
+    if (pfad === '/whoami')
+      return antwort({
+        id: 201,
+        firstName: 'Anna',
+        lastName: 'Muster',
+        email: 'anna.muster@beispiel.example',
+      });
+    // `/info` liefert den Namen ohne `data`-Hülle.
+    if (pfad === '/info')
+      return Promise.resolve(Response.json({ siteName: 'Beispielgemeinde e. V.' }));
     if (pfad === '/groups') {
       if (fall === 'fehler') return antwort(null, 502);
       if (fall === 'leer') return antwort([]);
@@ -119,6 +196,9 @@ export function demoStarten(fall: string): void {
         name: g.name,
         information: { note: g.note },
         canSignUp: true,
+        maxMemberCount: g.plaetze?.max ?? null,
+        currentMemberCount: g.plaetze?.belegt ?? null,
+        allowWaitinglist: true,
         signUpPersons: signUpPersons(g.staende),
       });
     }

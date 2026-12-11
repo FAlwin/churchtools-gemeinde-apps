@@ -1,4 +1,9 @@
-import type { Antworten, OeffentlicheEinstellungen, Schrift } from '@shared/anmeldung/formular';
+import type {
+  Antworten,
+  Feld,
+  OeffentlicheEinstellungen,
+  Schrift,
+} from '@shared/anmeldung/formular';
 import { vorJahren } from '@shared/ct/datum';
 import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 
@@ -12,6 +17,57 @@ export function textAufFarbe(hex: string): string {
   };
   const l = 0.2126 * kanal(1) + 0.7152 * kanal(3) + 0.0722 * kanal(5);
   return l > 0.36 ? '#1a1410' : '#ffffff';
+}
+
+/**
+ * **Das Formular im Login** (Paket L, L2): Die Personen stehen fest – ChurchTools nennt sie (`signUpPersons`), die
+ * angemeldete Person wählt nur, wer mitkommt. Darum keine Namensfelder, kein „Person hinzufügen“, und Name und Adresse
+ * des Kontakts kommen aus dem Profil (`/whoami`) und stehen als Anzeige über dem Formular.
+ */
+export interface LoginModus {
+  /** Die gewählten Personen in der Reihenfolge der Antworten – Namen wie in ChurchTools. */
+  personen: { vor: string; nach: string }[];
+  /** Wer angemeldet ist (Profil). Eine leere Angabe heißt: Das Feld bleibt im Formular stehen und wird ausgefüllt. */
+  kontakt: { vor: string; nach: string; mail: string };
+  /** Der Anmelde-Link der Veranstaltung (öffentliches Formular) für den Hinweis „Jemand fehlt?“; `null`: unbekannt. */
+  weitereLink: string | null;
+}
+
+/**
+ * **Die Antworten zu Beginn im Login** – Namen und Kontakt aus ChurchTools, damit `personenNamen`, `kontaktVon`, die
+ * Prüfung, das Ergebnis und die Team-Mail ohne eine eigene Regel mit denselben Antworten rechnen (wie `handStart` bei
+ * „Anmeldung von Hand“).
+ */
+export function loginAntworten(e: OeffentlicheEinstellungen, login: LoginModus): Antworten {
+  const kontaktName = e.formular.anmeldung.find((f) => f.typ === 'name');
+  const kontaktMail = e.formular.anmeldung.find((f) => f.typ === 'email');
+  const personName = e.formular.person.find((f) => f.typ === 'name');
+  const k = login.kontakt;
+  return {
+    anmeldung: {
+      ...(kontaktName && (k.vor || k.nach)
+        ? { [kontaktName.id]: { vor: k.vor, nach: k.nach } }
+        : {}),
+      ...(kontaktMail && k.mail ? { [kontaktMail.id]: k.mail } : {}),
+    },
+    personen: login.personen.map((p) =>
+      personName ? { [personName.id]: { vor: p.vor, nach: p.nach } } : {},
+    ),
+  };
+}
+
+/** Steht dieses Feld im Login nicht im Formular? Namen und die Kontakt-Angaben, die das Profil schon liefert. */
+export function loginVersteckt(
+  login: LoginModus | undefined,
+  f: Feld,
+  bereich: 'anmeldung' | 'person',
+): boolean {
+  if (!login) return false;
+  if (bereich === 'person') return f.typ === 'name';
+  return (
+    (f.typ === 'name' && !!(login.kontakt.vor || login.kontakt.nach)) ||
+    (f.typ === 'email' && !!login.kontakt.mail)
+  );
 }
 
 /** Leere Antworten: eine Person (bei Familien zwei Zeilen sind Sache der Gäste). */

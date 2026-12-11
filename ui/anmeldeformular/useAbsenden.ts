@@ -89,6 +89,7 @@ export function useAbsenden({
   echt,
   baukasten,
   onAbsenden,
+  spamschutz = true,
 }: {
   e: OeffentlicheEinstellungen;
   antworten: Antworten;
@@ -98,6 +99,8 @@ export function useAbsenden({
   echt: boolean;
   baukasten: boolean;
   onAbsenden?: Abschicken;
+  /** Aus im Login (L2): Wer angemeldet ist, ist kein Bot – die Mindest-Ausfüllzeit würde nur das schnelle Abschicken blocken. */
+  spamschutz?: boolean;
 }) {
   const [fehler, setFehler] = useState<string[]>([]);
   const [fertig, setFertig] = useState<Abgeschickt | null>(null);
@@ -150,10 +153,12 @@ export function useAbsenden({
       });
       return;
     }
-    const spam = spamGrund({
-      honigtopf: honigtopf.current?.value ?? '',
-      seitDemLadenMs: Date.now() - geladen,
-    });
+    const spam = spamschutz
+      ? spamGrund({
+          honigtopf: honigtopf.current?.value ?? '',
+          seitDemLadenMs: Date.now() - geladen,
+        })
+      : null;
     if (spam) {
       setSendeFehler(SPAM_TEXT[spam]);
       return;

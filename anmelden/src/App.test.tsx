@@ -26,8 +26,10 @@ const v = (
   offeneVeranstaltungAus(id, publicGroup(name, beschreibungMit(termin), PERSONEN(stand)))!;
 
 const start = (veranstaltungen: OffeneVeranstaltung[]): Start => ({
-  vorname: 'Anna',
+  ich: { id: 201, vor: 'Anna', nach: 'Muster', mail: 'anna@beispiel.test' },
   veranstaltungen,
+  formularAdresse: null,
+  gemeinde: null,
 });
 
 // Mit Klammern: Eine Rückgabe aus `beforeEach` gilt als Aufräum-Funktion – `mockReset()` gibt den Mock selbst zurück.
@@ -51,7 +53,7 @@ describe('Anmelden: die Seite', () => {
     );
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Hallo Anna' })).toBeTruthy();
-    expect(screen.getByText('Anmelden')).toBeTruthy();
+    expect(screen.getAllByText('Anmelden').length).toBeGreaterThan(0);
 
     // „Für wen?“: die Personen aus signUpPersons – Anzeige, keine Knöpfe.
     const fuer = screen.getByRole('region', { name: 'Für wen?' });
@@ -74,7 +76,15 @@ describe('Anmelden: die Seite', () => {
     expect(zeilen[1].textContent).toContain('Lia: angefragt');
     expect(zeilen[2].textContent).toContain('Frauentreff');
     expect(zeilen[2].textContent).not.toMatch(/angemeldet|angefragt/);
-    // Noch kein Anmelden in L1.
+    // L2: „Anmelden“ in jeder Zeile, solange jemand noch nicht dabei ist.
+    expect(within(zeilen[0]).getByRole('button', { name: 'Kindertag anmelden' })).toBeTruthy();
+    expect(within(zeilen[2]).getByRole('button', { name: 'Frauentreff anmelden' })).toBeTruthy();
+  });
+
+  it('alle schon dabei (angemeldet oder angefragt): kein „Anmelden“ in der Zeile', async () => {
+    laden.mockResolvedValue(start([v(1, 'Kindertag', ['IN_GROUP', 'REQUESTED', 'IN_GROUP'])]));
+    render(<App />);
+    await screen.findByText('Kindertag');
     expect(screen.queryByRole('button', { name: /anmelden/i })).toBeNull();
   });
 

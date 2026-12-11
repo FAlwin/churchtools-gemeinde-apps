@@ -2,19 +2,24 @@ import { ApiError } from '@ui/ct/fehler';
 import { ctDaten } from '@ui/ct/verbindung';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import {
-  inhaltAus,
-  istDauerhaftLeer,
   kategorieSicherstellen,
-  kategorieSuchen,
   wertAendern,
   wertAnlegen,
   werteLesen,
-  type Wert,
 } from '@shared/ct/modulDaten';
-import { formularAdresseAus, herkunftVon } from '@shared/anmeldung/oeffentlich';
-import { STANDARD_ZAHLARTEN, zahlartenSauber } from '@shared/anmeldung/zahlung';
 import {
-  vorgabenVollstaendig,
+  ART,
+  FASSUNG,
+  KATEGORIE_KUERZEL,
+  KATEGORIE_NAME,
+  gemeindeEinstellungenLesen,
+  unserWert,
+  type Ablage,
+  type GemeindeEinstellungen,
+} from '@ui/anmeldeformular/gemeindeAblage';
+import { formularAdresseAus, herkunftVon } from '@shared/anmeldung/oeffentlich';
+import { zahlartenSauber } from '@shared/anmeldung/zahlung';
+import {
   vorgabenVorschlag,
   type NeuePersonVorgaben,
   type Stammdaten,
@@ -39,70 +44,13 @@ import { stammdaten } from './einrichten';
  * Gemeinde ersetzen.
  */
 
-export const KATEGORIE_KUERZEL = 'anmeldungen-einstellungen';
-export const KATEGORIE_NAME = 'Einstellungen der Anmeldungen';
-const ART = 'anmeldungen-einstellungen';
-const FASSUNG = 1;
+export { KATEGORIE_KUERZEL, KATEGORIE_NAME, type GemeindeEinstellungen };
+
 const VERWEIGERT = 'ChurchTools erlaubt dir nicht, die Einstellungen der Anmeldungen zu speichern.';
-
-interface Ablage {
-  art: typeof ART;
-  fassung: typeof FASSUNG;
-  neuePersonen?: NeuePersonVorgaben | null;
-  formularAdresse?: string | null;
-  zahlarten?: unknown[];
-}
-
-/** Was eine Gemeinde eingestellt hat – jeder Teil einzeln geprüft, Ungültiges zählt als „nicht eingestellt“. */
-export interface GemeindeEinstellungen {
-  neuePersonen: NeuePersonVorgaben | null;
-  formularAdresse: string | null;
-  /** Nie leer – ohne gespeicherte Liste die Standardliste. */
-  zahlarten: string[];
-}
-
-const standardZahlarten = () => [...STANDARD_ZAHLARTEN];
-
-/** Gespeicherte Zahlarten – fehlen sie oder ist die Liste leer, gilt die Standardliste. */
-function zahlartenAus(roh: unknown): string[] {
-  const z = Array.isArray(roh) ? zahlartenSauber(roh) : [];
-  return z.length ? z : standardZahlarten();
-}
-
-function ablageAus(w: Wert): GemeindeEinstellungen | null {
-  const a = inhaltAus<Ablage>(w, ART, FASSUNG);
-  if (!a) return null;
-  return {
-    neuePersonen: vorgabenVollstaendig(a.neuePersonen) ? a.neuePersonen : null,
-    formularAdresse:
-      typeof a.formularAdresse === 'string' ? formularAdresseAus(a.formularAdresse) : null,
-    zahlarten: zahlartenAus(a.zahlarten),
-  };
-}
-
-/** Unser Wert – bei mehreren (zwei gleichzeitige erste Speichervorgänge) der älteste. */
-function unserWert(werte: Wert[]): Wert | null {
-  return [...werte].sort((a, b) => a.id - b.id).find((w) => ablageAus(w) !== null) ?? null;
-}
-
-const NICHTS = (): GemeindeEinstellungen => ({
-  neuePersonen: null,
-  formularAdresse: null,
-  zahlarten: standardZahlarten(),
-});
 
 /** Was gespeichert ist – „nichts“, wenn es keine Einstellungen gibt oder man sie nicht sehen darf. */
 export async function gemeindeEinstellungen(): Promise<GemeindeEinstellungen> {
-  try {
-    const modul = await modulId('Die Erweiterung „Anmeldungen“');
-    const kategorie = await kategorieSuchen(modulPort, modul, KATEGORIE_KUERZEL);
-    if (kategorie === null) return NICHTS();
-    const w = unserWert(await werteLesen(modulPort, modul, kategorie));
-    return w ? ablageAus(w)! : NICHTS();
-  } catch (e) {
-    if (istDauerhaftLeer(modulPort, e)) return NICHTS();
-    throw e;
-  }
+  return gemeindeEinstellungenLesen(modulPort, () => modulId('Die Erweiterung „Anmeldungen“'));
 }
 
 /** Die gespeicherten Vorgaben für neue Personen – `null`, wenn es keine gibt oder man sie nicht sehen darf. */

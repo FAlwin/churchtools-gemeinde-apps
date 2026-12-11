@@ -3,9 +3,12 @@ import { einstellungenLesen } from './formular';
 import {
   chipsAus,
   etikettenAus,
+  kannAnmelden,
   nachBeginn,
   offeneVeranstaltungAus,
+  ohneVergangene,
   personenAus,
+  standWort,
   type AnmeldePerson,
 } from './offene';
 import { beschreibungMit, publicGroup, signUpPerson } from './offene.testdaten';
@@ -20,10 +23,26 @@ describe('personenAus – signUpPersons lesen', () => {
         signUpPerson(203, 'Lia Maria Muster', 'REQUESTED'),
       ]),
     ).toEqual([
-      { id: 201, name: 'Anna Muster', vorname: 'Anna', stand: 'NOT_CLICKED' },
-      { id: 202, name: 'Ben Muster', vorname: 'Ben', stand: 'IN_GROUP' },
-      { id: 203, name: 'Lia Maria Muster', vorname: 'Lia', stand: 'REQUESTED' },
+      { id: 201, name: 'Anna Muster', vorname: 'Anna', nachname: 'Muster', stand: 'NOT_CLICKED' },
+      { id: 202, name: 'Ben Muster', vorname: 'Ben', nachname: 'Muster', stand: 'IN_GROUP' },
+      // Ohne `lastName` gilt der Rest des Titels – Vor- und Nachname zusammen ergeben wieder den Namen.
+      {
+        id: 203,
+        name: 'Lia Maria Muster',
+        vorname: 'Lia',
+        nachname: 'Maria Muster',
+        stand: 'REQUESTED',
+      },
     ]);
+  });
+
+  it('der Nachname aus domainAttributes.lastName hat Vorrang', () => {
+    const p = signUpPerson(5, 'Dr. Ada von Muster', 'IN_GROUP');
+    (p.person as Record<string, unknown>).domainAttributes = {
+      firstName: 'Ada',
+      lastName: 'von Muster',
+    };
+    expect(personenAus([p])[0]).toMatchObject({ vorname: 'Ada', nachname: 'von Muster' });
   });
 
   it('der Vorname aus domainAttributes.firstName hat Vorrang', () => {
@@ -141,6 +160,7 @@ describe('etikettenAus – Stand der Personen → Etikett', () => {
     id: vorname.length,
     name: `${vorname} Muster`,
     vorname,
+    nachname: 'Muster',
     stand,
   });
 
@@ -176,5 +196,69 @@ describe('etikettenAus – Stand der Personen → Etikett', () => {
       ]),
     )!;
     expect(etikettenAus(v.personen).map((e) => e.text)).toEqual(['Ben: angemeldet']);
+  });
+});
+
+describe('ohneVergangene – E111: Vergangenes ausblenden', () => {
+  const v = (name: string, termin: Parameters<typeof beschreibungMit>[0]) =>
+    offeneVeranstaltungAus(1, publicGroup(name, beschreibungMit(termin)))!;
+  const namen = (l: ReturnType<typeof ohneVergangene>) => l.map((x) => x.name);
+  const liste = [
+    v('Gestern vorbei', { beginn: '2026-12-10T10:00' }),
+    v('Heute', { beginn: '2026-12-11T10:00' }),
+    v('Mehrtägig, noch im Gang', { beginn: '2026-12-09T10:00', ende: '2026-12-12T14:00' }),
+    v('Mehrtägig, gestern zu Ende', { beginn: '2026-12-08T10:00', ende: '2026-12-10T14:00' }),
+    v('Später', { beginn: '2027-01-05T10:00' }),
+    v('Ohne Termin', null),
+  ];
+
+  it('Ende (ohne Ende: Beginn) vor heute fällt weg; am Tag selbst und später bleibt es; ohne Termin bleibt es', () => {
+    expect(namen(ohneVergangene(liste, '2026-12-11'))).toEqual([
+      'Heute',
+      'Mehrtägig, noch im Gang',
+      'Später',
+      'Ohne Termin',
+    ]);
+  });
+
+  it('`heute` ist ein Parameter: einen Tag später fällt „Heute“ weg', () => {
+    expect(namen(ohneVergangene(liste, '2026-12-12'))).toEqual([
+      'Mehrtägig, noch im Gang',
+      'Später',
+      'Ohne Termin',
+    ]);
+  });
+
+  it('der letzte Tag kommt aus letzterTagVon (Termin-Regel), nicht aus einer eigenen Rechnung', () => {
+    expect(liste[2].letzterTag).toBe('2026-12-12');
+    expect(liste[0].letzterTag).toBe('2026-12-10');
+    expect(liste[5].letzterTag).toBeNull();
+  });
+});
+
+describe('kannAnmelden und standWort', () => {
+  const p = (stand: AnmeldePerson['stand']): AnmeldePerson => ({
+    id: 1,
+    name: 'A M',
+    vorname: 'A',
+    nachname: 'M',
+    stand,
+  });
+
+  it('Anmelden gibt es, solange jemand noch nicht dabei ist', () => {
+    expect(kannAnmelden({ personen: [p('NOT_CLICKED')] })).toBe(true);
+    expect(kannAnmelden({ personen: [p('IN_GROUP'), p('NOT_CLICKED')] })).toBe(true);
+  });
+
+  it('alle schon dabei (angemeldet oder angefragt) oder keine Personen: kein „Anmelden“', () => {
+    expect(kannAnmelden({ personen: [p('IN_GROUP'), p('REQUESTED')] })).toBe(false);
+    expect(kannAnmelden({ personen: [] })).toBe(false);
+  });
+
+  it('das Wort zum Stand ist dasselbe wie in den Etiketten der Zeile', () => {
+    expect(standWort('IN_GROUP')).toEqual({ text: 'angemeldet', ton: 'gruen' });
+    expect(standWort('REQUESTED')).toEqual({ text: 'angefragt', ton: 'blau' });
+    expect(standWort('NOT_CLICKED')).toBeNull();
+    expect(etikettenAus([p('IN_GROUP')])[0]).toEqual(standWort('IN_GROUP'));
   });
 });

@@ -10,7 +10,7 @@
  * **Ob eine Gruppe zu unserer Erweiterung gehört, entscheidet `veranstaltungAus`** (`oeffentlich.ts`) – dieselbe Regel
  * wie im öffentlichen Formular: Die Beschreibung trägt unsere Einstellungen. Hier wird sie nicht nachgebaut.
  */
-import { terminZeile } from './termin';
+import { letzterTagVon, terminZeile } from './termin';
 import {
   veranstaltungAus,
   type OeffentlicheGruppeRoh,
@@ -31,6 +31,8 @@ export interface AnmeldePerson {
   /** „Ada Muster“ (ChurchTools: `person.title`). */
   name: string;
   vorname: string;
+  /** Der Rest des Namens nach dem Vornamen (ChurchTools `lastName`, sonst aus dem Titel) – das Formular braucht beide. */
+  nachname: string;
   /** Der Stand bei DIESER Veranstaltung; unbekannte Werte gelten als `NOT_CLICKED` (nichts anzeigen). */
   stand: PersonStand;
 }
@@ -47,7 +49,7 @@ export function personenAus(roh: unknown): AnmeldePerson[] {
       person?: {
         title?: unknown;
         domainIdentifier?: unknown;
-        domainAttributes?: { firstName?: unknown } | null;
+        domainAttributes?: { firstName?: unknown; lastName?: unknown } | null;
       } | null;
       status?: unknown;
     } | null;
@@ -59,11 +61,18 @@ export function personenAus(roh: unknown): AnmeldePerson[] {
       typeof p?.domainAttributes?.firstName === 'string' && p.domainAttributes.firstName.trim()
         ? p.domainAttributes.firstName.trim()
         : name.split(/\s+/)[0];
+    const lastName = p?.domainAttributes?.lastName;
+    const nachname =
+      typeof lastName === 'string' && lastName.trim()
+        ? lastName.trim()
+        : name.startsWith(vorname)
+          ? name.slice(vorname.length).trim()
+          : name.split(/\s+/).slice(1).join(' ');
     const stand =
       eintrag?.status === 'IN_GROUP' || eintrag?.status === 'REQUESTED'
         ? eintrag.status
         : 'NOT_CLICKED';
-    aus.push({ id, name, vorname, stand });
+    aus.push({ id, name, vorname, nachname, stand });
   }
   return aus;
 }
@@ -77,6 +86,8 @@ export interface OffeneVeranstaltung {
   wann: string;
   /** Beginn als `JJJJ-MM-TT` – danach wird sortiert; `null` ohne Termin. */
   tag: string | null;
+  /** Der letzte Tag als `JJJJ-MM-TT` (Ende, ohne Ende der Beginn) – danach ist die Veranstaltung vorbei; `null` ohne Termin. */
+  letzterTag: string | null;
   /** Die Personen, die der Nutzer anmelden darf, mit ihrem Stand bei dieser Veranstaltung. */
   personen: AnmeldePerson[];
   veranstaltung: OeffentlicheVeranstaltung;
@@ -98,9 +109,23 @@ export function offeneVeranstaltungAus(
     name: v.name || 'Veranstaltung',
     wann: terminZeile(v.einstellungen),
     tag: termin ? termin.beginn.slice(0, 10) : null,
+    letzterTag: termin ? letzterTagVon(termin) : null,
     personen: personenAus(gruppe?.signUpPersons),
     veranstaltung: v,
   };
+}
+
+/**
+ * **Vergangenes ausblenden** (E111, Abnahme L1): ChurchTools führt Gruppen als „offen“, auch wenn der Termin vorbei ist.
+ * Eine Veranstaltung bleibt, solange ihr letzter Tag (`letzterTag`: Ende, ohne Ende der Beginn) nicht vor `heute` liegt –
+ * am Tag selbst steht sie noch da. Ohne Termin bleibt sie immer. `heute` als `JJJJ-MM-TT` in der Uhr der Gemeinde
+ * (`heuteImKalender`), damit der Tag stimmt und der Test ihn vorgeben kann.
+ */
+export function ohneVergangene(
+  liste: readonly OffeneVeranstaltung[],
+  heute: string,
+): OffeneVeranstaltung[] {
+  return liste.filter((v) => v.letzterTag === null || v.letzterTag >= heute);
 }
 
 /** Nach Beginn, Veranstaltungen ohne Termin ans Ende; bei gleichem Tag nach Name. */
@@ -129,21 +154,33 @@ export interface StandEtikett {
 }
 
 /**
- * **Die Etiketten einer Zeile** aus dem Stand der Personen: `IN_GROUP` → „angemeldet“, `REQUESTED` → „angefragt“
- * (mehr kennt ChurchTools hier nicht – kein eigenes „Warteliste“, E110). `NOT_CLICKED` bekommt keins. Gibt es mehrere
- * Personen, steht der Vorname davor („Ben: angemeldet“), damit klar ist, wer gemeint ist.
+ * **Das Wort zum Stand einer Person**: `IN_GROUP` → „angemeldet“, `REQUESTED` → „angefragt“ (mehr kennt ChurchTools hier
+ * nicht – kein eigenes „Warteliste“, E110), `NOT_CLICKED` nichts. Die EINE Stelle für die Liste und das Fenster.
+ */
+export function standWort(stand: PersonStand): StandEtikett | null {
+  if (stand === 'IN_GROUP') return { text: 'angemeldet', ton: 'gruen' };
+  if (stand === 'REQUESTED') return { text: 'angefragt', ton: 'blau' };
+  return null;
+}
+
+/**
+ * **Die Etiketten einer Zeile** aus dem Stand der Personen. Gibt es mehrere Personen, steht der Vorname davor
+ * („Ben: angemeldet“), damit klar ist, wer gemeint ist.
  */
 export function etikettenAus(personen: readonly AnmeldePerson[]): StandEtikett[] {
   const mehrere = personen.length > 1;
   const aus: StandEtikett[] = [];
   for (const p of personen) {
-    const wort =
-      p.stand === 'IN_GROUP' ? 'angemeldet' : p.stand === 'REQUESTED' ? 'angefragt' : null;
-    if (!wort) continue;
-    aus.push({
-      text: mehrere ? `${p.vorname}: ${wort}` : wort,
-      ton: p.stand === 'IN_GROUP' ? 'gruen' : 'blau',
-    });
+    const w = standWort(p.stand);
+    if (w) aus.push({ ...w, text: mehrere ? `${p.vorname}: ${w.text}` : w.text });
   }
   return aus;
+}
+
+/**
+ * **Hat „Anmelden“ hier etwas zu tun?** Ja, solange jemand noch nicht dabei ist (`NOT_CLICKED`). Sind alle schon
+ * angemeldet oder angefragt – oder nennt ChurchTools gar keine Personen –, zeigt die Zeile nur ihre Etiketten.
+ */
+export function kannAnmelden(v: Pick<OffeneVeranstaltung, 'personen'>): boolean {
+  return v.personen.some((p) => p.stand === 'NOT_CLICKED');
 }

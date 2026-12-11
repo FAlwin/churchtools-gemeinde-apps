@@ -57,12 +57,14 @@ import {
   pflichtNachziehen,
   feldEinordnen,
   feldTypAendern,
+  kastenSpeichern,
   regelSpeichern,
 } from './formularFelder';
 import { gemerktVergessen } from './gemerkt';
 import type { Feld } from '@shared/anmeldung/formular';
 import { terminAusCt } from '@shared/anmeldung/termin';
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
+import { reihe } from '@shared/anmeldung/teilnehmende';
 import { LOGO_KENNUNG } from '@shared/anmeldung/uebersicht';
 
 /**
@@ -1384,6 +1386,44 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     await feldSpeichern(id, 'anmeldung', feld({ id: 'f2' }));
     await feldSpeichern(id, 'anmeldung', feld({ id: 'f1' }), undefined, null);
     expect(ids(id).anmeldung).toEqual(['name', 'mail', 'tel', 'f2', 'note', 'price', 'priv', 'f1']);
+  });
+
+  it('A2-4: kastenSpeichern – Stelle ändern, Baustein tauschen und entfernen: wer nur über mitKasten, Marken aus der angezeigten Folge', async () => {
+    const id = await neu();
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.wer).toBe('familie');
+    // Der Kasten vor das Telefon: Telefon, Bemerkung (und was darunter kommt) stehen darunter.
+    await kastenSpeichern(id, 'weitere', 'tel');
+    let e = einstellungenLesen(gruppen.get(id)!.note)!;
+    expect(e.wer).toBe('familie');
+    expect(reihe(e.formular).unten.map((f) => f.id)).toEqual(['tel', 'note', 'price', 'priv']);
+    expect(reihe(e.formular).oben.map((f) => f.id)).toEqual(['name', 'mail']);
+    // Tauschen gegen „Kinder“ und wieder heraus: nur `wer` ändert sich.
+    await kastenSpeichern(id, 'kinder');
+    e = einstellungenLesen(gruppen.get(id)!.note)!;
+    expect(e.wer).toBe('kinder');
+    await kastenSpeichern(id, null);
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.wer).toBe('einzeln');
+  });
+
+  it('A2-4: mit Anmeldungen sind Hinzufügen, Entfernen und Tauschen gesperrt (409) – das Verschieben nicht; nichts geändert', async () => {
+    const id = await neu();
+    mitglieder.set(id, [{ personId: 4, groupTypeRoleId: 32, groupMemberStatus: 'active' }]);
+    const vorher = gruppen.get(id)!.note;
+    await expect(kastenSpeichern(id, 'kinder')).rejects.toMatchObject({ status: 409 });
+    await expect(kastenSpeichern(id, null)).rejects.toMatchObject({ status: 409 });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+    await kastenSpeichern(id, 'weitere', 'tel');
+    expect(einstellungenLesen(gruppen.get(id)!.note)!.wer).toBe('familie');
+  });
+
+  it('A2-4: der Kasten nicht hinter den Preis (409 mit Grund) – geschrieben wird nichts', async () => {
+    const id = await neu();
+    const vorher = gruppen.get(id)!.note;
+    await expect(kastenSpeichern(id, 'weitere', 'priv')).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/Preis/),
+    });
+    expect(gruppen.get(id)!.note).toBe(vorher);
   });
 
   it('A2-2: dieselbe Regel beim Speichern (`darf`): neues Feld an eine verbotene Stelle → 422 mit Grund, keine Spalte, nichts geändert', async () => {

@@ -174,7 +174,7 @@ describe('Startseite (A2, #480)', () => {
     zeigen();
     aufklappen();
     const texte = within(abschnitt('Braucht deine Aufmerksamkeit'))
-      .getAllByText(/frei$|offen$|wartet auf Freigabe$/)
+      .getAllByText(/frei$|\d Zahlungen? offen$|wartet auf Freigabe$/)
       .map((e) => e.textContent);
     // Grundkurs (Technik, nicht Leitung) hat auch offene Zahlungen – erscheint aber nicht.
     // Reihenfolge nach Dringlichkeit (A3b): Freigabe, Warteliste, Zahlungen.
@@ -358,15 +358,38 @@ describe('„Braucht deine Aufmerksamkeit“ nach Art gebündelt (A3b, Fund 25)'
     zeigen();
     const zeilen = karte().getAllByRole('button');
     expect(zeilen.map((z) => z.querySelector('b')?.textContent)).toEqual([
-      'Freigabe · 1 Veranstaltung',
-      'Warteliste · 1 Veranstaltung, 2 Personen',
-      'Zahlungen offen · 1 Veranstaltung',
+      'Freigabe',
+      'Warteliste',
+      'Zahlungen offen',
     ]);
+    // Die Zahl steht als Kapsel daneben, die Hinweiszeile darunter.
+    expect(zeilen.map((z) => z.querySelector('[title$="Veranstaltung"]')?.textContent)).toEqual([
+      '1',
+      '1',
+      '1',
+    ]);
+    expect(karte().getByText('2 Personen warten – wer rückt nach?')).toBeTruthy();
     for (const z of zeilen) expect(z.getAttribute('aria-expanded')).toBe('false');
     // Zugeklappt: nur die Namen, kein Eintrag mit Etikett und kein Link nach ChurchTools.
     expect(karte().queryByText('wartet auf Freigabe')).toBeNull();
     expect(karte().queryAllByRole('link')).toEqual([]);
-    expect(karte().getByText('Workshop')).toBeTruthy();
+    expect(karte().queryByRole('group')).toBeNull();
+  });
+
+  it('Gegenprobe „Art mit Symbol“: je Art ein Symbol (nicht die graue Datums-Kachel), aufgeklappt Kasten mit Linie der Art', () => {
+    zeigen();
+    const frei = karte().getByRole('button', { name: /^Freigabe/ });
+    // Symbol im getönten Kreis, kein Kalender-Symbol und keine Datums-Kachel in der Art-Zeile.
+    expect(frei.querySelector('svg')).toBeTruthy();
+    fireEvent.click(frei);
+    // Der Kasten gehört zur Art (Rolle „group“ mit dem Namen der Art) und enthält die Veranstaltung samt Datums-Kachel.
+    const kasten = karte().getByRole('group', { name: 'Freigabe' });
+    expect(kasten.className).toMatch(/kasten/);
+    expect(kasten.className).toMatch(/linieBlau/);
+    expect(within(kasten).getByText('wartet auf Freigabe')).toBeTruthy();
+    expect(within(kasten).getByText('Workshop')).toBeTruthy();
+    // Die anderen Arten bleiben zu: ihr Kasten gibt es nicht.
+    expect(karte().queryByRole('group', { name: 'Warteliste' })).toBeNull();
   });
 
   it('antippen klappt die Einträge auf, ein zweiter Tipp wieder zu; jede Art für sich', () => {
@@ -384,7 +407,7 @@ describe('„Braucht deine Aufmerksamkeit“ nach Art gebündelt (A3b, Fund 25)'
     expect(karte().queryByText('wartet auf Freigabe')).toBeNull();
   });
 
-  it('Freigabe trägt als einziges Etikett den nächsten Termin', () => {
+  it('Freigabe nennt in der Hinweiszeile den nächsten Termin (das Etikett der Zeile ist die Zahl)', () => {
     zeigen();
     expect(karte().getByRole('button', { name: /^Freigabe/ }).textContent).toContain('nächste: ');
     expect(karte().getByRole('button', { name: /^Zahlungen/ }).textContent).not.toContain(
@@ -609,7 +632,8 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
   it('wer darf (Probelauf): „Endgültig löschen“ mit Namen eintippen, danach gemeldet – ohne Rückgängig', async () => {
     ei.loeschenEndgueltig.mockResolvedValue();
     const geaendert = mitSommerfest(9, [55]);
-    expect(bereich().getByText('Anmeldungen gelöscht')).toBeTruthy();
+    // Die Art als Überschrift, die Zeile darunter trägt das Etikett.
+    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(2);
     expect(
       bereich().getByText(/Seit dem Di, 01\.09\.2026 – die Antworten stehen aber noch im Verlauf/),
     ).toBeTruthy();
@@ -651,7 +675,7 @@ describe('Abgelaufen: endgültig löschen (A9-4, D3/D4/D6–D8)', () => {
 
   it('D6: Mitglied ohne Leitung sieht den Hinweis, aber weder Löschen noch Archiv', () => {
     mitSommerfest(7, []);
-    expect(bereich().getByText('Anmeldungen gelöscht')).toBeTruthy();
+    expect(bereich().getAllByText('Anmeldungen gelöscht')).toHaveLength(2);
     expect(bereich().queryByRole('button', { name: 'Ins Archiv' })).toBeNull();
     expect(bereich().queryByRole('button', { name: /^Sommerfest/ })).toBeNull();
     // Er führt nur nach ChurchTools.
@@ -837,8 +861,9 @@ describe('„Mails und Löschen einrichten“: dezenter Hinweis im Reiter Verans
   it('der Hinweis steht über der Liste und zählt nicht in die Zahl auf Start (nur der Entwurf)', () => {
     zeigeAlte(3, 'start', true);
     const karte = abschnitt('Braucht deine Aufmerksamkeit');
-    expect(within(karte).getByText('Freigabe · 1 Veranstaltung')).toBeTruthy();
-    expect(within(karte).getByText('1')).toBeTruthy();
+    expect(within(karte).getByRole('button', { name: /^Freigabe/ })).toBeTruthy();
+    // Die Zahl steht oben in der Kopfzeile und als Kapsel an der Art – beide „1“.
+    expect(within(karte).getAllByText('1')).toHaveLength(2);
     expect(screen.queryByText(/Mails und Löschen einrichten/)).toBeNull();
   });
 

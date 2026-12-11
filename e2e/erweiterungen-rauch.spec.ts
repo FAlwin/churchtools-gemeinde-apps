@@ -16,9 +16,9 @@ const WEGE: Record<
 > = {
   anmeldungen: {
     start: 'Neue Veranstaltung',
-    // Seit A3b bündelt Start „Braucht deine Aufmerksamkeit“ nach Art – die zugeklappte Zeile nennt die Namen
-    // ebenfalls (Knopf zum Aufklappen). Die Liste steht im Reiter „Veranstaltungen“; dort ist jede Veranstaltung
-    // eine ganze Zeile als Knopf (B7).
+    // Seit A3b bündelt Start „Braucht deine Aufmerksamkeit“ nach Art (A3c: Symbol, Zahl, Knopf zum Aufklappen) – die
+    // Zeilen nennen keine Veranstaltungsnamen mehr. Die Liste steht im Reiter „Veranstaltungen“; dort ist jede
+    // Veranstaltung eine ganze Zeile als Knopf (B7).
     gehe: async (p) => {
       await p.getByRole('button', { name: 'Veranstaltungen', exact: true }).click();
       await p

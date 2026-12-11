@@ -1241,6 +1241,179 @@ describe('Baukasten (A5): Ansichten', () => {
   });
 });
 
+describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
+  /** Freizeit: „Weitere Personen“ mit Anrede/Allergie je Person; Bemerkung etc. oben. */
+  const weitere = () => {
+    const e = neueEinstellungen('freizeit');
+    e.wer = 'familie';
+    return e;
+  };
+  const kastenOeffnen = (container: HTMLElement) => {
+    fireEvent.click(container.querySelector('[data-kasten="weitere"]')!);
+  };
+  const kastenIds = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-feld][data-bereich="anmeldung"], [data-kasten]')].map(
+      (x) => x.getAttribute('data-feld') ?? `kasten:${x.getAttribute('data-kasten')}`,
+    );
+
+  it('der Kasten steht in der Reihenfolge von reihe(): zwischen den oberen und den unteren Anmeldungsfragen; seine Vorschau trägt kein data-feld', () => {
+    const e = weitere();
+    const { container } = zeigen(e);
+    const ids = kastenIds(container);
+    const i = ids.indexOf('kasten:weitere');
+    expect(i).toBeGreaterThan(0);
+    // Die Vorschau von Person 2 im Kasten: kein Feld darin.
+    expect(container.querySelector('[data-kasten="weitere"] [data-feld]')).toBeNull();
+    // Der Preis steht darunter und hat eine Hülle.
+    const preis = container.querySelector('[data-feld="price"]');
+    expect(preis).toBeTruthy();
+    expect(ids.indexOf('price')).toBeGreaterThan(i);
+  });
+
+  it('der Preis ist greifbar (Hülle, ziehbar) und läuft mit ↑↓ – nie vor den Kasten', async () => {
+    const e = weitere();
+    const { container, huelle } = zeigen(e);
+    expect(huelle('price').getAttribute('draggable')).toBe('true');
+    fireEvent.click(huelle('price'));
+    // Direkt unter dem Kasten: höher geht es nicht.
+    const hoch = screen.getByRole('button', { name: /nach oben$/ });
+    const ids = kastenIds(container);
+    const davor = ids[ids.indexOf('price') - 1];
+    if (davor === 'kasten:weitere') expect((hoch as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('Kasten wählen → Bearbeitung mit dem Haken je Personenfrage; abhaken speichert nurErste: true, anhaken wieder ohne den Schlüssel', async () => {
+    const e = weitere();
+    const { container } = zeigen(e);
+    kastenOeffnen(container);
+    const box = screen.getByRole('checkbox', {
+      name: 'Allergien oder Unverträglichkeiten',
+    }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(1));
+    const [id1, bereich1, f1] = ff.feldSpeichern.mock.calls[0];
+    expect([id1, bereich1]).toEqual([91, 'person']);
+    expect(f1).toMatchObject({ id: 'allergy', nurErste: true });
+    // Der Haken ist aus; die Vorschau (Person 2) zeigt die Frage nicht mehr.
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('checkbox', {
+            name: 'Allergien oder Unverträglichkeiten',
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(false),
+    );
+    expect(container.querySelector('[data-kasten="weitere"] > div')!.textContent).not.toMatch(
+      /Allergien oder/,
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Allergien oder Unverträglichkeiten' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalledTimes(2));
+    const f2 = ff.feldSpeichern.mock.calls[1][2];
+    expect('nurErste' in f2).toBe(false);
+  });
+
+  it('hakenSperre: ein Feld mit Antworten lässt den Haken nicht umschalten – der Grund steht da', async () => {
+    const e = weitere();
+    e.ctFelder = { ...e.ctFelder, allergy: 777 };
+    ff.antwortenZaehlen.mockResolvedValue(new Map([[777, { gesamt: 4, jeOption: new Map() }]]));
+    const { container } = zeigen(e);
+    kastenOeffnen(container);
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('checkbox', {
+            name: 'Allergien oder Unverträglichkeiten',
+          }) as HTMLInputElement
+        ).disabled,
+      ).toBe(true),
+    );
+    expect(screen.getByText(/hat schon Antworten – der Haken bleibt/)).toBeTruthy();
+    expect(ff.feldSpeichern).not.toHaveBeenCalled();
+  });
+
+  it('Ziehen: der Kasten lässt sich zwischen die Anmeldungsfragen ablegen – nicht hinter den Preis', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { container, huelle } = zeigen(weitere());
+    const y = lage(container);
+    const kasten = container.querySelector<HTMLElement>('[data-kasten="weitere"]')!;
+    expect(kasten.getAttribute('draggable')).toBe('true');
+    fireEvent.dragStart(kasten, { dataTransfer: dt() });
+    await act(async () => {
+      vi.advanceTimersByTime(10);
+    });
+    // Hinter den Preis (untere Hälfte des Datenschutzes darunter): gesperrt, mit Satz – Loslassen ändert nichts.
+    mitY('dragOver', huelle('priv'), y('priv', 'unten'));
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /Der Preis rechnet aus den Personen darüber/,
+    );
+    mitY('drop', huelle('priv'), y('priv', 'unten'));
+    expect(ff.kastenSpeichern).not.toHaveBeenCalled();
+    // Vor das Telefon: geht – der Kasten wird ohne Baustein-Wechsel verschoben.
+    fireEvent.dragStart(kasten, { dataTransfer: dt() });
+    await act(async () => {
+      vi.advanceTimersByTime(10);
+    });
+    mitY('dragOver', huelle('tel'), y('tel', 'oben'));
+    mitY('drop', huelle('tel'), y('tel', 'oben'));
+    await waitFor(() => expect(ff.kastenSpeichern).toHaveBeenCalledWith(91, 'weitere', 'tel'));
+  });
+
+  it('der Kasten lässt sich mit ↑ vor das letzte Feld darüber rücken (Handy statt Ziehen)', async () => {
+    const e = weitere();
+    const { container } = zeigen(e);
+    const ids = kastenIds(container);
+    const davor = ids[ids.indexOf('kasten:weitere') - 1];
+    kastenOeffnen(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere Personen nach oben' }));
+    await waitFor(() => expect(ff.kastenSpeichern).toHaveBeenCalledWith(91, 'weitere', davor));
+    // Sofort im Bild: Der Kasten steht über dem Feld.
+    const neu = kastenIds(container);
+    expect(neu.indexOf('kasten:weitere')).toBeLessThan(neu.indexOf(davor));
+  });
+
+  it('der Kasten lässt sich nicht hinter den Preis rücken – ↓ hört beim Preis auf', async () => {
+    const e = weitere();
+    const { container } = zeigen(e);
+    kastenOeffnen(container);
+    // Unter dem Kasten steht der Preis: ↓ setzt den Kasten hinter das nächste Feld, nie hinter den Preis.
+    const runter = screen.getByRole('button', { name: 'Weitere Personen nach unten' });
+    fireEvent.click(runter);
+    for (let i = 0; i < 6; i++) {
+      const b = screen.queryByRole('button', { name: 'Weitere Personen nach unten' });
+      if (!b || (b as HTMLButtonElement).getAttribute('aria-disabled') === 'true') break;
+      fireEvent.click(b);
+    }
+    const ids = kastenIds(container);
+    expect(ids.indexOf('kasten:weitere')).toBeLessThan(ids.indexOf('price'));
+  });
+
+  it('kopieren: die Kopie erbt „nur für die erste Person“, aber nicht die Stelle unter dem Kasten', async () => {
+    const e = weitere();
+    const f = e.formular.anmeldung.find((x) => x.art === 'eigen') ?? null;
+    // Ein eigenes Anmeldungsfeld unter dem Kasten mit nurErste-Marke.
+    e.formular.anmeldung.splice(e.formular.anmeldung.length - 1, 0, {
+      id: 'u1',
+      art: 'eigen',
+      typ: 'text',
+      frage: 'Unten',
+      hilfe: '',
+      zustand: 'freiwillig',
+      antworten: [],
+      unterKasten: true,
+    });
+    void f;
+    const { huelle } = zeigen(e);
+    fireEvent.click(huelle('u1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Unten kopieren' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    const kopie = ff.feldSpeichern.mock.calls[0][2];
+    expect(kopie.frage).toBe('Unten (Kopie)');
+    expect('unterKasten' in kopie).toBe(false);
+  });
+});
+
 describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
   it('Bausteine in Gruppen: Personen · Häufig · Eigene Frage · Gestaltung; „Schon im Formular“ ist beim Öffnen zugeklappt', () => {
     zeigen();

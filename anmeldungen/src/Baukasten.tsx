@@ -698,7 +698,8 @@ export function Baukasten({
     const werkzeug = (
       <FeldWerkzeug
         f={f}
-        hochGesperrt={i <= 0}
+        // Der Preis steht nie vor dem Kasten: direkt darunter geht es nicht weiter nach oben.
+        hochGesperrt={i <= 0 || (f.typ === 'price' && reihe(formular).unten[0]?.id === f.id)}
         runterGesperrt={i < 0 || i >= liste.length - 1}
         onHoch={() => hochRunter(f, bereich, -1)}
         onRunter={() => hochRunter(f, bereich, 1)}
@@ -826,7 +827,7 @@ export function Baukasten({
                       disabled={!darf || !!sperre}
                       onChange={() => hakenUmschalten(f.id)}
                     />
-                    <span>{feldName(f)}</span>
+                    <span>{feldName(f).replace(/[„“]/g, '')}</span>
                   </label>
                   {sperre && <small className={k.kastenGrund}>{sperre}</small>}
                 </li>

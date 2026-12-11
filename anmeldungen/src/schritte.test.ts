@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { wozuGeburtsdatum } from '@shared/anmeldung/preis';
+import { geburtsdatumHinweis } from './geburtsdatumHinweis';
 import {
   blauerSchritt,
   freigebenPlatz,
@@ -57,6 +59,33 @@ describe('Schritt „Formular“ und das Geburtsdatum (dieselbe Regel wie im Bau
     )!;
     expect(f.fertig).toBe(false);
     expect(f.text).toMatch(/Geburtsdatum fehlt$/);
+  });
+
+  it('„Weitere Personen“, Preise nach Alter, Geburtsdatum nur für Person 1: Schritt offen (A2-4, #1312) – ohne zweite Rechnung', () => {
+    const x = mitTermin();
+    x.wer = 'familie';
+    x.preis = { ...x.preis, alter: [{ von: 0, bis: 2, art: 'frei', wert: 0 }] };
+    const birth = x.formular.person.find((f) => f.id === 'birth')!;
+    birth.zustand = 'pflicht';
+    const f = () => schritteBisZurFreigabe(x, { ab: AB }, ZONE).find((y) => y.id === 'formular')!;
+    expect(f().fertig).toBe(true);
+    birth.nurErste = true;
+    expect(f().fertig).toBe(false);
+    expect(f().text).toMatch(/Geburtsdatum fehlt$/);
+    // Dieselbe Regel wie der Hinweis im Baukasten.
+    expect(geburtsdatumHinweis(x.formular, wozuGeburtsdatum(x.preis), x.wer).preis).not.toBeNull();
+  });
+
+  it('Der Text zählt bei „Eine Person“ alle Fragen zusammen, sonst je Person (mehrerePersonen)', () => {
+    const x = mitTermin();
+    x.wer = 'einzeln';
+    const t = () =>
+      schritteBisZurFreigabe(x, { ab: AB }, ZONE).find((y) => y.id === 'formular')!.text;
+    expect(t()).not.toMatch(/je Person/);
+    x.wer = 'familie';
+    expect(t()).toMatch(/je Person/);
+    x.wer = 'kinder';
+    expect(t()).toMatch(/je Person/);
   });
 
   it('Familien ohne Geburtsdatum und ohne Preise nach Alter: fertig', () => {

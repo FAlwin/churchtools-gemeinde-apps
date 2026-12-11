@@ -789,9 +789,88 @@ benutzt. Es ist **Gemeinde-Design, nicht ChurchTools-Design** – die Quelltext-
 dafür nicht. `shared/website/stylesheet.test.ts` prüft, dass jede Klasse, die der Renderer ausgibt, im Blatt eine Regel hat (oder
 mit Begründung bewusst keine).
 
+## Bau-Kern (W5-1)
+
+Der reine Kern des Bau-Dienstes, nur in `shared/website/bau/` – **kein Netz, kein ChurchTools, kein SFTP, keine Dateien** (Text kommt
+von außen). Der Dienst selbst (Lesen mit dem Lese-Konto, Bilder holen, SFTP-Upload) folgt in W5-2 bis W5-4. Browserfrei: Der Wächter
+`bau/bauWaechter.test.ts` prüft die Importe (nur `shared/`, nie `ui/` oder `website/src/`), und dass kein DOM, kein Vite, keine
+Uhr und kein Zufall im Code stehen.
+
+**1. Der Online-Stand ohne Entwurf** (`bau/bauStand.ts`, `bauStand(kategorien)`). Das Lese-Konto darf keine Entwürfe lesen, darum gibt
+es hier nicht `onlineSicht` (das fragt den Entwurf nach dem Bereich). Eingabe: die gelesenen Veröffentlicht-Kategorien in der Form
+`OnlineKategorie` (`bereich`, `kategorie`, `stand`). Ausgabe: `{ ok: true, seiten, menue, einstellungen, warnungen }` oder
+`{ ok: false, meldung, warnungen }`.
+
+| Fall                                                                           | Der Bau                                                                                                         |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Seite in genau einer Kategorie                                                 | wird ausgeliefert                                                                                               |
+| dieselbe Seite in mehreren Kategorien                                          | **nur die jüngste Kopie** (`zeit` im Kopf); die anderen: Warnung mit Titel und Bereichen                        |
+| gleiche `zeit`                                                                 | die Kategorie der Website vor den Untergruppen (aufsteigend nach Gruppen-ID)                                    |
+| die jüngste Kopie ist nicht lesbar                                             | Seite **nicht** ausgeliefert, Warnung – **kein Rückfall** auf eine ältere Kopie                                 |
+| Menü oder Einstellungen in der Kategorie einer Untergruppe                     | ignoriert, Warnung (sie gelten nur aus der Kategorie der Website)                                               |
+| Einstellungen fehlen, sind unlesbar, oder die Kategorie der Website fehlt ganz | **Fehler** „Die Einstellungen der Website sind nicht veröffentlicht – es wird nichts gebaut.“ – kein halber Bau |
+| Menü fehlt                                                                     | gültig, ohne Menü gebaut (Warnung)                                                                              |
+| Menüpunkt (auch Unterpunkt) zeigt auf eine nicht ausgelieferte Seite           | fällt weg, Warnung mit dem Titel des Menüpunkts; fällt ein Hauptpunkt weg, gehen seine Unterpunkte mit          |
+| Unlesbares (`probleme`)                                                        | nicht ausgeliefert, als Warnung gemeldet                                                                        |
+
+_Warum „jüngste Kopie“ dasselbe meint wie die Freigabe:_ Freigeben und Bereichswechsel schreiben erst in die Kategorie des Bereichs
+(mit der Zeit des Schreibens im Kopf) und löschen erst danach in den anderen; bleibt eine Kopie liegen, ist die im Ziel die jüngere.
+`onlineSicht` nimmt mit dem Entwurf die Kopie im Bereich der Seite – das ist dieselbe. Nur bei einer Seite, deren Entwurf gelöscht ist,
+nimmt `onlineSicht` den ersten Fundort, der Bau die jüngste Kopie. Ein Test (`bauStand.test.ts`) fährt Freigeben, Bereichswechsel und
+das halb gescheiterte Verschieben in beide Richtungen und vergleicht Bau und `onlineSicht`.
+_Die Bedingung „Seite online?“ für Menüpunkte_ steht einmal (`zeigtAufSeiteOffline` in `freigabe.ts`) und wird vom Hinweis der
+Freigabe (`menueOhneOnlineSeiten`) und vom Bau benutzt. Der Bau prüft auch die Unterpunkte, der Hinweis der Freigabe bisher nur die
+Hauptpunkte (offen, siehe unten).
+Das Ergebnis hängt nicht von der Reihenfolge der Eingabe ab (Kategorien und Seiten werden sortiert).
+
+**2. Die Dateiliste** (`bau/websiteBauen.ts`, `websiteBauen(stand, k)`). `k` bringt `cssText` (Inhalt von `website.css`), `skriptText`
+(Inhalt von `website.js`), `zeitzone` und – durchgereicht an den Renderer – `beitraege`, `termine`, `sliderFolien`, `livestream`,
+`gruppen`. Dateipfade sind relativ zur Wurzel des Webspace (ohne `/` am Anfang), die **Adressen** im HTML absolut ab `/`.
+
+| Datei                                | Inhalt                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `index.html`                         | die Startseite; `<pfad>/index.html` jede weitere Seite (Adresse `standardAdresse` aus `render.ts`)                    |
+| `404.html`                           | „Seite nicht gefunden“ mit denselben Einstellungen und demselben Menü, Link zur Startseite                            |
+| `assets/website-<hash8>.css` · `.js` | Stylesheet und Seiten-Skript; der Hash (FNV, `pruefsumme`) steht im Namen, damit der Zwischenspeicher nie Altes zeigt |
+| `robots.txt`                         | `Disallow: /` bei `noindex`, sonst `Allow: /`                                                                         |
+
+Außerdem im Ergebnis: `bilder` (`{ bild, breite, pfad }`, ohne Doppelte, sortiert – **genau die Breiten, nach denen der Renderer
+fragt**; Adresse `/bilder/<dateiId>-<erste 12 Zeichen des Hashs>-<breite>.webp`, nur für ChurchTools-Kennungen, alles andere ist eine
+Warnung und eine leere Adresse), `schriften` (`auswahl`: `/schriften/<datei>.woff2` samt Lizenz `<name>.LICENSE.txt` aus
+`shared/website/schriften/`, Regel `lizenzDatei`; `eigene`: `/schriften/eigen-<Dateinummer>.woff2`), `warnungen` und `fingerabdruck`
+(ein Hash über alles Erzeugte samt Bild- und Schriftliste – daran erkennt W5-2, ob sich etwas geändert hat). Die Dateien der Bilder und
+Schriften liest erst W5-2.
+**Keine Startseite:** Warnung; `index.html` ist dann die „Seite nicht gefunden“ mit dem Hinweis. **Mehrere Startseiten** (die Freigabe
+verhindert es zwischen Bereichen nicht): die erste nach Pfad und ID, die anderen liegen unter ihrem Pfad. **Zwei Seiten mit demselben
+Pfad:** die erste gilt, die andere wird nicht ausgeliefert (sonst schrieben beide dieselbe Datei). Die Hinweise der Gesamtprüfung
+(`pruefeWebsite`) kommen als Warnungen mit.
+**Deterministisch:** gleiche Eingabe, byte-gleiche Ausgabe. Der Renderer liest keine Uhr – auch nicht für „Termine ab heute“, er zeigt,
+was im Kontext steht. Darum gibt es kein `jetzt`: **Vergangene Termine sortiert der Aufrufer (W5-2) vor dem Bau aus.**
+Ein beschädigter oder fehlender Inhalt lässt die Seite aus dem Bau fallen (Warnung) – **ob W5-2 bei solchen Warnungen trotzdem hochlädt,
+ist dort zu entscheiden** (eine vorübergehend unlesbare Seite würde sonst vom Webspace verschwinden).
+
+**3. Das Seiten-Skript** (`shared/website/website.js`): reines JavaScript, ES2017, ohne Abhängigkeiten und Build – wird unverändert
+ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener Block mit `ecmaVersion: 2017`).
+
+- _Handy-Menü:_ `.w-menue-knopf` schaltet `aria-expanded` und die Klasse `w-offen` an `#w-nav`; Escape schließt. Das Skript setzt die
+  Klasse `js` am `<html>` (ohne sie bleibt das Menü sichtbar).
+- _YouTube-Einwilligung (E-W13):_ **Ohne Zustimmung lädt nichts von YouTube** – kein iframe, kein Bild, kein Skript, kein `fetch`; die
+  Sperre `.w-video[data-youtube]` mit dem Link „Auf YouTube ansehen“ (ein `<a>` lädt nichts) bleibt. Das Banner erscheint nur, wenn die
+  Seite ein `[data-youtube]` hat und noch nichts entschieden ist. „YouTube erlauben“ speichert `ja` (`localStorage`, Schlüssel
+  `w-einwilligung-youtube`) und ersetzt jede Sperre durch ein `<iframe>` auf `https://www.youtube-nocookie.com/embed/<id>` – nur bei
+  gültiger Kennung (dieselbe Regel wie `YOUTUBE_ID_MUSTER`, ein Test hält beide gleich). **Der Abspiel-Knopf der Sperre
+  (`data-video-start`) wirkt wie „ja“ und startet zusätzlich das Video.** Gespeichertes `ja`: auf jeder Seite sofort die Player, kein
+  Banner. „Nur notwendige“ speichert `nein`: nichts wird geladen. „Einwilligung ändern“ (`data-einwilligung-aendern`) zeigt das Banner
+  wieder; wählt man danach `nein`, während Player stehen, kommt die **ursprüngliche Sperre zurück** (der Player wird entfernt) – robuster
+  als Neuladen, die Seite bleibt, wie sie ist. Fehlt `localStorage` oder wirft es (auch schon beim Zugriff): kein Absturz, die
+  Entscheidung gilt dann nur, solange die Seite offen ist.
+- `website.css` hat dafür eine Regel `.w-video iframe` (füllt den Kasten).
+- Tests: `shared/website/seitenSkript.test.ts` (jsdom, die Seite kommt von `renderSeite`).
+
 ## Was noch fehlt
 
-W4 Bilder · W5 Bau-Dienst und Veröffentlichen · Release
+W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, ist da; der Dienst selbst – Lesen, Bilder holen,
+SFTP – folgt in W5-2 bis W5-4) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

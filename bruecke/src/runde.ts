@@ -320,6 +320,7 @@ export function bruecke(u: RundeUmgebung) {
         pause = [];
         offen = [];
         playlist = null;
+        abgleich = { zeit: jetzt, ok: true }; // kein Termin ist kein Fehler – das Lebenszeichen schreibt `finally`
         return;
       }
       const a = await ablauf(g.e.id);
@@ -425,11 +426,13 @@ export function bruecke(u: RundeUmgebung) {
           text: meldung(f),
         };
       }
-    }
-    if (ort && werte) {
-      await lebenszeichen(ort, werte, jetzt).catch((f: unknown) =>
-        u.log(`Lebenszeichen: ${meldung(f)}`),
-      );
+    } finally {
+      // Auch ohne Termin (`return` oben): Sonst meldete sich die Brücke wochenlang nicht (2d, 11.12.2026).
+      if (ort && werte) {
+        await lebenszeichen(ort, werte, jetzt).catch((f: unknown) =>
+          u.log(`Lebenszeichen: ${meldung(f)}`),
+        );
+      }
     }
   }
 

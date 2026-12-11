@@ -539,6 +539,31 @@ describe('Merkliste in der Ablage', () => {
 });
 
 describe('Lebenszeichen', () => {
+  it('meldet sich auch ohne Termin – und wieder nach 2 Minuten', async () => {
+    const { b, ct, pp, speicher } = aufbau();
+    ct.events = [];
+    await b.runde();
+    expect(speicher.rechner()).toHaveLength(1);
+    expect(speicher.rechner()[0]).toMatchObject({ termin: null, abgleich: { ok: true } });
+    const erstes = speicher.rechner()[0].zeit;
+    ct.jetzt += LEBENSZEICHEN_MS;
+    await b.runde();
+    expect(speicher.rechner()[0].zeit).toBeGreaterThan(erstes);
+    expect(pp.zaehle('POST')).toBe(0);
+  });
+
+  it('nimmt einen alten Fehler zurück, wenn danach schlicht kein Termin da ist', async () => {
+    const { b, ct, speicher } = aufbau();
+    ct.ablaufFehler = 502;
+    await b.runde();
+    expect(speicher.rechner()[0].abgleich).toMatchObject({ ok: false });
+    ct.ablaufFehler = null;
+    ct.events = [];
+    ct.jetzt += TERMINE_MS;
+    await b.runde();
+    expect(speicher.rechner()[0].abgleich).toMatchObject({ ok: true });
+  });
+
   it('schreibt ohne Änderung erst nach 2 Minuten wieder', async () => {
     const { b, ct, speicher } = aufbau();
     await b.runde();

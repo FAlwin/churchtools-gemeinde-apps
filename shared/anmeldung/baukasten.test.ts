@@ -15,6 +15,7 @@ import {
   verschiebbar,
 } from './baukasten';
 import { standardFormular, type Feld, type Formular } from './formular';
+import { reihe } from './teilnehmende';
 import { neueEinstellungen } from './vorlagen';
 import { KURZ_MAX, ueberschrift } from './bedingungen';
 
@@ -55,14 +56,42 @@ describe('Baukasten: einordnen (A5)', () => {
     expect(einordnen(f, 'pname', 'anmeldung', null)).toBe(f);
   });
 
-  it('Preis und Datenschutz bleiben am Ende – davor abgelegt; dahinter geht es nicht', () => {
+  it('A2-3a: die Stelle entscheidet über oder unter dem Kasten – vor kastenStelle darüber, ganz unten darunter', () => {
     const f = grund();
-    // „Wirklich ganz unten“ (null) heißt, solange beide am Ende stehen: unter die Bemerkungen, vor den Preis.
-    const ende = ['name', 'mail', 'tel', 'note', 'f1', 'price', 'priv'];
-    expect(ids(einordnen(f, 'f1', 'anmeldung', null)).anmeldung).toEqual(ende);
-    expect(ids(einordnen(f, 'f1', 'anmeldung', 'price')).anmeldung).toEqual(ende);
-    // Zwischen oder hinter Preis und Datenschutz: nicht erlaubt, das Formular bleibt unverändert.
-    expect(einordnen(f, 'f1', 'anmeldung', 'priv')).toBe(f);
+    const lage = (fo: Formular) => {
+      const r = reihe(fo);
+      return { oben: r.oben.map((x) => x.id), unten: r.unten.map((x) => x.id) };
+    };
+    // Vor den Preis (die Stelle des Kastens): ans Ende der oberen Fragen.
+    expect(lage(einordnen(f, 'f1', 'anmeldung', 'price'))).toEqual({
+      oben: ['name', 'mail', 'tel', 'note', 'f1'],
+      unten: ['price', 'priv'],
+    });
+    // Ganz unten: unter den Datenschutz – unter dem Kasten.
+    expect(lage(einordnen(f, 'f1', 'anmeldung', null))).toEqual({
+      oben: ['name', 'mail', 'tel', 'note'],
+      unten: ['price', 'priv', 'f1'],
+    });
+    // Zwischen Preis und Datenschutz: unter dem Kasten.
+    expect(lage(einordnen(f, 'f1', 'anmeldung', 'priv'))).toEqual({
+      oben: ['name', 'mail', 'tel', 'note'],
+      unten: ['price', 'f1', 'priv'],
+    });
+    // Zurück nach oben: die Marke geht wieder weg.
+    const unten = einordnen(f, 'f1', 'anmeldung', null);
+    const wieder = einordnen(unten, 'f1', 'anmeldung', 'name');
+    expect(wieder.anmeldung.find((x) => x.id === 'f1')?.unterKasten).toBeUndefined();
+    // Zu den Personen: keine Marke.
+    expect(einordnen(unten, 'f1', 'person', null).person.at(-1)?.unterKasten).toBeUndefined();
+  });
+
+  it('A2-3a: der Datenschutz ist frei – nach oben gezogen, bleibt der Preis unter dem Kasten (Lese-Übergang zuerst)', () => {
+    const f = grund();
+    const neu = einordnen(f, 'priv', 'anmeldung', 'name');
+    expect(reihe(neu).oben.map((x) => x.id)).toEqual(['priv', 'name', 'mail', 'tel', 'note']);
+    expect(reihe(neu).unten.map((x) => x.id)).toEqual(['price']);
+    // Ohne gesetzte Marke hielte der Lese-Übergang den Datenschutz weiter unten fest.
+    expect(neu.anmeldung.find((x) => x.id === 'price')?.unterKasten).toBe(true);
   });
 
   it('Standardstelle: vor die Bemerkungen, die Bemerkungen selbst wirklich ans Ende', () => {
@@ -116,11 +145,13 @@ describe('Baukasten: einordnen (A5)', () => {
 
   it('verschiebbar, naechsteId, neue Kennung', () => {
     const f = grund();
+    // A2-3a: Der Datenschutz ist frei; nur der Preis hat (noch) keine Hülle zum Ziehen (A2-4).
     expect(f.anmeldung.filter(verschiebbar).map((x) => x.id)).toEqual([
       'name',
       'mail',
       'tel',
       'note',
+      'priv',
     ]);
     expect(naechsteId(f, 'f1')).toBe('f2');
     expect(naechsteId(f, 'f2')).toBeNull();
@@ -189,7 +220,7 @@ describe('A2-2: darf – Gründe für „Nicht hier: …“', () => {
     const f = fo();
     for (const [id, bereich] of Object.entries(BEREICH_FEST)) {
       const was = [...f.anmeldung, ...f.person].find((x) => x.id === id);
-      if (!was || id === 'price' || id === 'priv') continue;
+      if (!was) continue;
       const anderer = bereich === 'anmeldung' ? 'person' : 'anmeldung';
       expect([id, darf({ formular: f }, was, { bereich, vorId: null })]).toEqual([id, null]);
       expect(darf({ formular: f }, was, { bereich: anderer, vorId: null }), id).toMatch(
@@ -208,17 +239,37 @@ describe('A2-2: darf – Gründe für „Nicht hier: …“', () => {
     );
   });
 
-  it('Preis und Datenschutz: nicht greifbar, und nichts dahinter – davor und ganz unten geht', () => {
+  it('A2-3a (E84): Preis nur an oder nach der Stelle des Kastens; Datenschutz und alles andere frei', () => {
     const f = fo();
-    for (const id of ['price', 'priv'])
-      expect(darf({ formular: f }, feld(f, id), { bereich: 'anmeldung', vorId: 'name' })).toMatch(
-        /Preis und Datenschutz stehen immer am Ende/,
-      );
+    const preis = (vorId: string | null) =>
+      darf({ formular: f }, feld(f, 'price'), { bereich: 'anmeldung', vorId });
+    expect(preis('name')).toBe(
+      'Der Preis rechnet aus den Personen darüber – er steht unter dem Kasten.',
+    );
+    expect(preis('note')).toMatch(/unter dem Kasten/);
+    // An der Stelle des Kastens (ohne den Preis selbst ist das der Datenschutz) und ganz unten: ja.
+    expect(preis('priv')).toBeNull();
+    expect(preis(null)).toBeNull();
+    for (const vorId of ['name', 'price', 'priv', null])
+      expect(darf({ formular: f }, feld(f, 'priv'), { bereich: 'anmeldung', vorId })).toBeNull();
     const ziel = (vorId: string | null) =>
       darf({ formular: f }, feld(f, 'f2'), { bereich: 'anmeldung', vorId });
     expect(ziel('price')).toBeNull();
     expect(ziel(null)).toBeNull();
-    expect(ziel('priv')).toMatch(/bleiben am Ende/);
+    expect(ziel('priv')).toBeNull();
+    // Was `darf` erlaubt, legt `einordnen` auch ab – und der Preis landet unter dem Kasten.
+    const runter = einordnen(f, 'price', 'anmeldung', null);
+    expect(reihe(runter).unten.map((x) => x.id)).toEqual(['priv', 'price']);
+    expect(einordnen(f, 'price', 'anmeldung', 'name')).toBe(f);
+  });
+
+  it('A2-3a: Preis – ein Formular ohne ihn sieht nicht wie ein älteres aus (keine neuen Marken beim Prüfen)', () => {
+    // Datenschutz oben, Preis allein unter dem Kasten: Ohne den Preis trägt kein Feld eine Marke mehr.
+    const f = einordnen(fo(), 'priv', 'anmeldung', 'name');
+    const preis = (vorId: string | null) =>
+      darf({ formular: f }, feld(f, 'price'), { bereich: 'anmeldung', vorId });
+    expect(preis('priv')).toMatch(/unter dem Kasten/);
+    expect(preis(null)).toBeNull();
   });
 
   it('eine Frage mit Antworten behält ihren Bereich – ohne die Angabe gilt das nicht', () => {

@@ -29,6 +29,7 @@ import {
   verschiebbar,
   type Bereich,
   type Lage,
+  type Ziel,
 } from '@shared/anmeldung/baukasten';
 import {
   bedingungenNachziehen,
@@ -44,7 +45,7 @@ import {
 } from '@shared/anmeldung/bedingungen';
 import { mitSchritten, schrittImBaukasten } from '@shared/anmeldung/formularSchritte';
 import { freiName } from '@shared/anmeldung/freieAntwort';
-import { kastenVon, mitKasten } from '@shared/anmeldung/teilnehmende';
+import { kastenVon, mitKasten, reihe } from '@shared/anmeldung/teilnehmende';
 import {
   antwortenZaehlen,
   feldEinordnen,
@@ -477,18 +478,36 @@ export function Baukasten({
     );
   }
 
-  /** Die sichtbaren Felder eines Bereichs – so, wie das Formular sie zeigt. */
-  const sichtbareListe = (bereich: Bereich) => formular[bereich].filter(sichtbar);
-  /** Die Felder, zwischen die abgelegt werden kann (ohne Preis und Datenschutz am Ende). */
+  /**
+   * Die sichtbaren Felder eines Bereichs – in der Reihenfolge, in der das Formular sie zeigt (`reihe`: bei der
+   * Anmeldung erst die über, dann die unter dem Kasten).
+   */
+  const sichtbareListe = (bereich: Bereich) => {
+    const r = reihe(formular);
+    return (bereich === 'anmeldung' ? [...r.oben, ...r.unten] : r.person).filter(sichtbar);
+  };
+  /** Die Felder, zwischen die abgelegt werden kann (ohne den Preis – er hat keine Hülle). */
   const ablageListe = (bereich: Bereich) => sichtbareListe(bereich).filter(verschiebbar);
+  /**
+   * Nach welchem Feld die Lücke steht, wenn ihr Ziel selbst keine Hülle hat: ganz unten, oder vor dem Preis (die Stelle
+   * des Kastens, A2-3a) – dann unter dem letzten greifbaren Feld davor. `null`: Die Lücke steht vor ihrem Ziel.
+   */
+  const lueckeNach = (z: Ziel): string | null => {
+    const greifbar = ablageListe(z.bereich);
+    if (z.vorId === null) return greifbar.at(-1)?.id ?? null;
+    if (greifbar.some((x) => x.id === z.vorId)) return null;
+    const alle = sichtbareListe(z.bereich);
+    const i = alle.findIndex((x) => x.id === z.vorId);
+    return i < 0 ? null : (alle.slice(0, i).filter(verschiebbar).at(-1)?.id ?? null);
+  };
 
   function hochRunter(f: Feld, bereich: Bereich, um: -1 | 1) {
     const liste = sichtbareListe(bereich).filter(verschiebbar);
     const i = liste.findIndex((x) => x.id === f.id);
     if (um === -1 && i > 0) verschieben(f.id, bereich, liste[i - 1].id);
     if (um === 1 && i >= 0 && i < liste.length - 1) {
-      // „Vor das übernächste Feld“ – in der ganzen Liste, nicht nur bei den beweglichen: Nach dem letzten beweglichen
-      // steht Preis oder Datenschutz (`null` hieße seit A2-2 wirklich ganz unten, dahinter).
+      // „Vor das übernächste Feld“ – in der ganzen Liste, nicht nur bei den beweglichen: Dazwischen kann der Preis
+      // stehen (`null` hieße wirklich ganz unten).
       const alle = sichtbareListe(bereich);
       verschieben(f.id, bereich, alle[alle.findIndex((x) => x.id === f.id) + 2]?.id ?? null);
     }
@@ -563,15 +582,14 @@ export function Baukasten({
   // ── Die Hülle um jedes Feld ──
   function huelle(f: Feld, bereich: Bereich, inhalt: ReactNode): ReactNode {
     const beweglich = verschiebbar(f);
-    // Name, E-Mail, Datenschutz: verschiebbar (außer Datenschutz), aber nicht zu bearbeiten oder zu entfernen.
+    // Name, E-Mail, Datenschutz: verschiebbar (seit A2-3a auch der Datenschutz), aber nicht zu bearbeiten oder zu entfernen.
     const fest = istFest(f);
     const istAktiv = aktiv === f.id && (fest || entwurf?.feld.id === f.id);
     const liste = sichtbareListe(bereich).filter(verschiebbar);
     const i = liste.findIndex((x) => x.id === f.id);
     const hierLuecke = !!ziel && ziel.bereich === bereich;
     const lueckeDavor = hierLuecke && ziel.vorId === f.id;
-    const lueckeDanach =
-      hierLuecke && ziel.vorId === null && ablageListe(bereich).at(-1)?.id === f.id;
+    const lueckeDanach = hierLuecke && lueckeNach(ziel) === f.id;
     const entfernt = info && info.feldId === f.id ? info : null;
     // F2c: Ein Schritt steht im Baukasten als Balken mit Nummer da (im Formular blättert er die Seite um).
     const schritt = f.typ === 'schritt' ? schrittImBaukasten(anzeigeFormular, f) : null;

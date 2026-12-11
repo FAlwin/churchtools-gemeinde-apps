@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Feld, Formular } from '@shared/anmeldung/formular';
 import { bereichVon, type Bereich, type Ziel } from '@shared/anmeldung/baukasten';
+import { kastenStelle } from '@shared/anmeldung/teilnehmende';
 import type { NeuerBaustein } from './BaukastenLeiste';
 
 export type Gezogen = { art: 'neu'; b: NeuerBaustein } | { art: 'feld'; id: string };
@@ -18,7 +19,9 @@ export interface Platz {
 /**
  * **Wo wäre die Lücke bei Höhe `y`, und darf dort etwas hin?** (A2-2) Die Stelle rechnet aus den Plätzen vom Start:
  * vor dem ersten Feld, dessen Mitte darunter liegt; zwischen zwei Bereichen entscheidet, welchem der Mauszeiger näher
- * ist; unter dem letzten Feld ist es „wirklich ganz unten“ (`vorId: null`). Ob dort etwas hin darf, sagt `pruefen`
+ * ist; unter dem letzten Feld ist es „wirklich ganz unten“ (`vorId: null`). Zwischen den oberen Fragen der Anmeldung und
+ * den Personen ist es das Ende der oberen Fragen – `vorId: kasten` (die Stelle des Kastens, `kastenStelle`; A2-3a: Seit
+ * Fragen auch unter dem Kasten stehen, hieße `null` dort „ganz unten, unter dem Kasten“). Ob dort etwas hin darf, sagt `pruefen`
  * (`darf` im Baukasten, dieselbe Regel wie beim Ablegen in `einordnen`): Gibt es einen Grund, öffnet sich keine
  * Lücke, und der Grund wird gezeigt („Nicht hier: …“). Reine Funktion – ohne Platz weder Stelle noch Grund.
  */
@@ -26,21 +29,23 @@ export function zielAus(
   plaetze: readonly Platz[],
   y: number,
   pruefen: (z: Ziel) => string | null,
+  kasten: string | null = null,
 ): { ziel: Ziel | null; grund: string | null } {
-  const roh = stelleBei(plaetze, y);
+  const roh = stelleBei(plaetze, y, kasten);
   if (!roh) return { ziel: null, grund: null };
   const grund = pruefen(roh);
   return grund ? { ziel: null, grund } : { ziel: roh, grund: null };
 }
 
-function stelleBei(liste: readonly Platz[], y: number): Ziel | null {
+function stelleBei(liste: readonly Platz[], y: number, kasten: string | null): Ziel | null {
   for (let i = 0; i < liste.length; i++) {
     const p = liste[i];
     if (y >= (p.oben + p.unten) / 2) continue;
-    // Zwischen zwei Bereichen entscheidet, welchem der Mauszeiger näher ist.
+    // Zwischen zwei Bereichen entscheidet, welchem der Mauszeiger näher ist. Über den Personen endet die Anmeldung am
+    // Kasten, nicht ganz unten.
     const davor = liste[i - 1];
     if (davor && davor.bereich !== p.bereich && y < (davor.unten + p.oben) / 2)
-      return { bereich: davor.bereich, vorId: null };
+      return { bereich: davor.bereich, vorId: davor.bereich === 'anmeldung' ? kasten : null };
     return { bereich: p.bereich, vorId: p.id };
   }
   const letzte = liste.at(-1);
@@ -133,7 +138,12 @@ export function useZiehen({
               (f) => f.id === g.id,
             )
           : undefined;
-    return zielAus(plaetze.current, y, (z) => (was ? pruefen(was, z) : null));
+    return zielAus(
+      plaetze.current,
+      y,
+      (z) => (was ? pruefen(was, z) : null),
+      kastenStelle(formularRef.current),
+    );
   }
 
   function ablegen(z: Ziel | null) {

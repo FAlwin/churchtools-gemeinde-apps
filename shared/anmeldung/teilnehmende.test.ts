@@ -12,7 +12,7 @@ import {
   type Formular,
   type OeffentlicheEinstellungen,
 } from './formular';
-import { EMPFOHLEN, bausteinFeld, einordnen } from './baukasten';
+import { EMPFOHLEN, bausteinFeld } from './baukasten';
 import { neueEinstellungen } from './vorlagen';
 import {
   ersteFuelltAus,
@@ -35,24 +35,26 @@ import {
 
 const WER = ['einzeln', 'familie', 'kinder'] as const;
 
-/** Eine große Freizeit: alle empfohlenen Bausteine und eine eigene Frage – also viele Felder in beiden Listen. */
+/**
+ * Eine große Freizeit: alle empfohlenen Bausteine und eine eigene Frage – also viele Felder in beiden Listen. So, wie
+ * sie vor A2-1 gespeichert war (aus dem Code unten gelesen): Seit A2-3a trägt, was `einordnen` baut, die Marken des
+ * Kastens – das Gebaute wäre keine ältere Einstellung mehr.
+ */
 function voll(): OeffentlicheEinstellungen {
-  const e = neueEinstellungen('freizeit');
-  let f = e.formular;
-  for (const b of EMPFOHLEN) f = einordnen(f, b.feld.id, b.bereich, null, b.feld);
-  f = einordnen(f, 'f1', 'person', null, bausteinFeld('radio', 'f1'));
-  return { ...e, formular: f };
+  return einstellungenEntpacken(VOR_A2.voll)!;
 }
 
-/** Alle Einstellungen, die es heute (vor A2-1) gibt – so, wie sie ältere Veranstaltungen tragen. */
+/** Alle Einstellungen, die es vor A2-1 gab – so, wie ältere Veranstaltungen sie tragen (aus den Codes unten). */
 function alteEinstellungen(): Record<string, OeffentlicheEinstellungen> {
-  return {
-    einfach: neueEinstellungen('einfach'),
-    kinder: neueEinstellungen('kinder'),
-    freizeit: neueEinstellungen('freizeit'),
-    einzeln: { ...neueEinstellungen('einfach'), wer: 'einzeln' },
-    voll: voll(),
-  };
+  return Object.fromEntries(
+    Object.entries(VOR_A2).map(([name, code]) => [name, einstellungenEntpacken(code)!]),
+  );
+}
+
+/** Ohne die Marken des Kastens – für den Vergleich der Vorlagen mit dem Stand vor A2-1. */
+function ohneMarken(e: OeffentlicheEinstellungen): OeffentlicheEinstellungen {
+  const weg = (l: Feld[]) => l.map(({ unterKasten: _u, ...f }) => f);
+  return { ...e, formular: { anmeldung: weg(e.formular.anmeldung), person: e.formular.person } };
 }
 
 /**
@@ -73,8 +75,17 @@ const VOR_A2: Record<string, string> = {
 };
 
 describe('A2-1: ältere Einstellungen packen sich zeichengleich', () => {
-  for (const [name, e] of Object.entries(alteEinstellungen()))
-    it(`${name}: gepackter Code wie vor A2-1`, () => {
+  const heutige: Record<string, OeffentlicheEinstellungen> = {
+    einfach: neueEinstellungen('einfach'),
+    kinder: neueEinstellungen('kinder'),
+    freizeit: neueEinstellungen('freizeit'),
+    einzeln: { ...neueEinstellungen('einfach'), wer: 'einzeln' },
+  };
+  for (const [name, e] of Object.entries(heutige))
+    it(`${name}: die Vorlage packt sich wie vor A2-1`, () => {
+      expect(einstellungenPacken(ohneMarken(e))).toBe(VOR_A2[name]);
+      // Auch „Kinder“ (über `einordnen` gebaut) trägt keine: Preis und Datenschutz unter dem Kasten ist die Lage
+      // älterer Einstellungen, die Marken dafür werden nicht gespeichert (`kastenMarkenKnapp`).
       expect(einstellungenPacken(e)).toBe(VOR_A2[name]);
     });
 

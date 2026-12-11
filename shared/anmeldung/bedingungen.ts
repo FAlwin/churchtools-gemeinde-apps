@@ -18,6 +18,7 @@
 import { z } from 'zod';
 import type { Antwort, Antworten, Feld, Formular } from './formular';
 import { freiGewaehlt, freiName, freiSchluessel } from './freieAntwort';
+import { nieUebersprungen, reihe } from './reihe';
 
 /**
  * Höchstlänge einer Antwort – dieselbe für die Antworten selbst, ausgeblendete, die freie Antwort und Bedingungen
@@ -174,28 +175,19 @@ export function feldName(x: Feld): string {
 }
 
 /**
- * Preisbereich und Datenschutz stehen immer am Ende, direkt vor „Verbindlich anmelden“: Der Preis wird aus den
- * Angaben darüber gerechnet, und die Einwilligung gehört unmittelbar vor das Absenden. Seit F2a hier (und von
- * `baukasten.ts` weitergereicht): Sie gehören zu keinem Schritt, sondern stehen immer am Ende des letzten.
- */
-export function amEnde(f: Feld): boolean {
-  return f.typ === 'price' || f.typ === 'privacy';
-}
-
-/**
- * **Zu welchem Schritt ein Feld gehört** (F2a): der letzte Baustein „Neuer Schritt“ davor – bei Fragen je Person
- * zuerst im Personen-Teil, sonst der letzte im Kontakt-Teil. `null` = Schritt 1 (oder ein Formular ohne Schritte).
- * Preis und Datenschutz gehören zu keinem Schritt (`amEnde`), ein Schritt nicht zu einem anderen; ausgeschaltete
- * Schritte zählen nicht.
+ * **Zu welchem Schritt ein Feld gehört** (F2a): der letzte eingeschaltete Baustein „Neuer Schritt“ davor – in der
+ * Reihenfolge, in der das Formular sie zeigt (`reihe`: Anmeldungsfragen oben, Personen, Anmeldungsfragen unten).
+ * `null` = Schritt 1 (oder ein Formular ohne Schritte). Ein Schritt gehört zu keinem anderen; Preis und Datenschutz
+ * gehören zu keinem (`nieUebersprungen`) – so blendet sie kein übersprungener Schritt aus.
  */
 export function schrittVon(f: Formular, x: Feld): Feld | null {
-  if (x.typ === 'schritt' || amEnde(x)) return null;
+  if (x.typ === 'schritt' || nieUebersprungen(x)) return null;
   const istSchritt = (y: Feld) => y.typ === 'schritt' && y.zustand !== 'aus';
-  const ort = ortVon(f, x.id);
-  if (!ort) return null;
-  const davor = f[ort.teil].slice(0, ort.i).filter(istSchritt).at(-1);
-  if (davor) return davor;
-  return ort.teil === 'person' ? (f.anmeldung.filter(istSchritt).at(-1) ?? null) : null;
+  const r = reihe(f);
+  const folge = [...r.oben, ...r.person, ...r.unten];
+  const i = folge.findIndex((y) => y.id === x.id);
+  if (i < 0) return null;
+  return folge.slice(0, i).filter(istSchritt).at(-1) ?? null;
 }
 
 /** Wo ein Feld steht: Teil und Stelle. */

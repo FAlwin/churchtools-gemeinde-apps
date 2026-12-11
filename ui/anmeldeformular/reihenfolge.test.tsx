@@ -193,3 +193,58 @@ describe('Reihenfolge im öffentlichen Formular (A2-3a): ältere Einstellungen w
     jePerson(dom, erwartet(e, start.personen.length), start.personen.length);
   });
 });
+
+describe('Reihenfolge frei (A2-3a, E84)', () => {
+  const frei = (l: Feld[]) =>
+    l.map((f) =>
+      f.zustand === 'pflicht' && f.typ !== 'privacy' ? { ...f, zustand: 'freiwillig' as const } : f,
+    );
+
+  it('Datenschutz über den Personen: so gezeichnet, wie `reihe` es sagt – Preis weiter unter dem Kasten', () => {
+    const roh = mitPreis(neueEinstellungen('einfach'));
+    const e = { ...roh, formular: einordnen(roh.formular, 'priv', 'anmeldung', 'name') };
+    const start = musterAntworten(e, HEUTE);
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau start={start} />);
+    const dom = imDom();
+    pruefeReihenfolge(dom, erwartet(e, start.personen.length));
+    expect(dom[0]).toBe('anmeldung.priv');
+    expect(dom.at(-1)).toBe('preis');
+  });
+
+  it('Datenschutz auf einer übersprungenen Seite: steht auf der letzten gezeigten – ohne Haken kein Anmelden', () => {
+    const roh = mitPreis(neueEinstellungen('einfach'));
+    const fo = roh.formular;
+    const priv = fo.anmeldung.find((f) => f.typ === 'privacy')!;
+    const sb: Feld = {
+      ...bausteinFeld('schritt', 'sb'),
+      frage: 'Nur mit Telefon',
+      bed: { modus: 'eine', regeln: [{ feld: 'tel', op: 'ausgefuellt' }] },
+    };
+    const s2: Feld = { ...bausteinFeld('schritt', 's2'), frage: 'Personen' };
+    const e: OeffentlicheEinstellungen = {
+      ...roh,
+      formular: {
+        anmeldung: frei([
+          ...fo.anmeldung.filter((f) => f !== priv),
+          { ...sb, unterKasten: true },
+          { ...priv, unterKasten: true },
+        ]),
+        person: frei([s2, ...fo.person]),
+      },
+    };
+    const start = { ...musterAntworten(e, HEUTE), anmeldung: {} };
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau start={start} />);
+    const gesehen: string[] = [];
+    for (let seite = 0; seite < 5; seite++) {
+      gesehen.push(...imDom());
+      const weiter = screen.queryByRole('button', { name: 'Weiter' });
+      if (!weiter) break;
+      fireEvent.click(weiter);
+    }
+    expect(gesehen).toContain('anmeldung.priv');
+    // Auf der letzten Seite, mit „Verbindlich anmelden“ – ohne Haken bleibt es bei der Meldung.
+    expect(imDom()).toContain('anmeldung.priv');
+    fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/markierten Angaben/);
+  });
+});

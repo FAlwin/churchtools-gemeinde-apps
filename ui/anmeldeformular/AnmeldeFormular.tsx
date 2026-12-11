@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
-import { amEnde } from '@shared/anmeldung/bedingungen';
+import { reihe } from '@shared/anmeldung/teilnehmende';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -132,11 +132,14 @@ export function AnmeldeFormular({
   const echt = !!onAbsenden && !vorschau && !probe && !baukasten;
 
   const sichtbar = (f: Feld) => f.zustand !== 'aus';
-  // In der gespeicherten Reihenfolge – im Baukasten lässt sich jedes Feld verschieben, auch Name, E-Mail und
-  // Bemerkungen. Nur der Datenschutz steht immer am Ende, direkt vor dem Absenden.
-  const kopf = e.formular.anmeldung.filter((f) => sichtbar(f) && zeigen(f) && !amEnde(f));
-  const ende = e.formular.anmeldung.filter((f) => sichtbar(f) && zeigen(f) && f.typ === 'privacy');
-  const preisFeld = e.formular.anmeldung.find((f) => f.typ === 'price' && sichtbar(f));
+  // A2-3a: Die Reihenfolge kommt aus `reihe` – dieselbe Quelle wie die Seiten (`formularSchritte.ts`). Anmeldungsfragen
+  // über dem Kasten, die Personen, Anmeldungsfragen darunter; Preis und Datenschutz an ihrer Stelle. Fest am Ende steht
+  // nur „Verbindlich anmelden“. Ältere Einstellungen: wie bisher (Kontakt, Personen, Preis, Datenschutz).
+  const folge = reihe(e.formular);
+  // Der Preisbereich zeigt sich nur mit Auswahl oder Extras – sonst steht der Betrag allein in der Summe unten.
+  const preisBereich = e.preis.grundpreis.art === 'auswahl' || e.preis.extras.length > 0;
+  const gezeigt = (f: Feld) =>
+    sichtbar(f) && (f.typ === 'price' ? preisBereich : zeigen(f)) && schritt.zeigtKontakt(f);
   const personFelder = e.formular.person.filter((f) => sichtbar(f) && !personNameVersteckt(e, f));
   // Derselbe Tag, an dem ChurchTools löscht – die eine Regel aus `termin.ts`.
   const loeschtag = loeschDatum(e);
@@ -232,7 +235,13 @@ export function AnmeldeFormular({
     schritt.zurueck();
     nachOben();
   }
-  const kopfHier = kopf.filter(schritt.zeigtKontakt);
+  const kopfHier = folge.oben.filter(gezeigt);
+  // Unter dem Kasten: Der letzte Teil (nach dem letzten Preis) steht mit Summe und „Anmelden“ in einem Abschnitt –
+  // so sah es immer aus (Preis, darunter Datenschutz und Summe).
+  const untenHier = folge.unten.filter(gezeigt);
+  const preisZuletzt = untenHier.map((f) => f.typ).lastIndexOf('price');
+  const untenVorher = untenHier.slice(0, preisZuletzt + 1);
+  const untenSchluss = untenHier.slice(preisZuletzt + 1);
   // F2b: Auf späteren Seiten steht der Name nicht mehr dabei – dort heißt die Person wie eingetragen (Entwurf).
   const namen = personenNamen(e, antworten);
   const mitNamen = schritt.mit && !schritt.personenAnlegen;
@@ -241,6 +250,110 @@ export function AnmeldeFormular({
       Zurück
     </button>
   );
+
+  /** Eine Anmeldungsfrage – über oder unter dem Kasten, auch der Datenschutz (er nennt den Löschtag). */
+  const anmeldungFeld = (f: Feld) =>
+    f.typ === 'price'
+      ? preisAbschnitt(f)
+      : huelle(
+          f,
+          'anmeldung',
+          <FeldEingabe
+            key={f.id}
+            feld={f}
+            pfad={`anmeldung.${f.id}`}
+            wert={antworten.anmeldung[f.id]}
+            onWert={(w) => setAnmeldung(f.id, w)}
+            {...freiEingabe(antworten.anmeldung, f.id, setAnmeldung)}
+            fehler={fehler}
+            zusatz={baukasten?.hinweis?.(f.id)}
+            loeschtag={loeschtag}
+            {...bedingt(f, `anmeldung.${f.id}`)}
+          />,
+        );
+
+  /** Der Preisbereich (Auswahl und Extras) an der Stelle des Preis-Felds. */
+  const preisAbschnitt = (preisFeld: Feld) => (
+    <section key={preisFeld.id} className={s.sec}>
+      <h2>{mitHinweis(preisFeld.frage, baukasten?.hinweis?.('preis'))}</h2>
+      {baukasten?.hinweisText?.('preis')}
+      {e.preis.grundpreis.art === 'auswahl' && (
+        <div className={s.pf}>
+          <label htmlFor="af-option">
+            {e.preis.grundpreis.auswahlName}
+            <span className={s.req} aria-hidden="true">
+              *
+            </span>
+          </label>
+          <select
+            id="af-option"
+            value={option}
+            onChange={(ev) => setOption(Number(ev.target.value))}
+          >
+            {e.preis.grundpreis.optionen.map((o, i) => (
+              <option key={o.name} value={i} disabled={optionRest(o) === 0}>
+                {o.name} · {euroText(o.preisCent)} pro Person
+                {optionRest(o) === 0 ? ' – ausgebucht' : ''}
+              </option>
+            ))}
+          </select>
+          {gewaehlt && mehrAlsVorgesehen(gewaehlt, personenMitPlatz) && (
+            <p className={s.platzHinweis}>
+              „{gewaehlt.name}“ ist für {gewaehlt.personenJe}{' '}
+              {gewaehlt.personenJe === 1 ? 'Person' : 'Personen'} gedacht – ihr meldet{' '}
+              {personenMitPlatz} an. Passt das? Anmelden geht trotzdem.
+            </p>
+          )}
+        </div>
+      )}
+      {e.preis.extras.length > 0 && (
+        <div className={s.pf}>
+          <span className={s.lab}>Extras</span>
+          <div className={s.choices}>
+            {e.preis.extras.map((x, i) => (
+              <label key={x.bezeichnung} className={s.choice}>
+                <input
+                  type="checkbox"
+                  checked={extras[i] ?? false}
+                  onChange={(ev) =>
+                    setExtras(extras.map((c, j) => (i === j ? ev.target.checked : c)))
+                  }
+                />
+                <span>
+                  {x.bezeichnung} (+{euroText(x.preisCent)}
+                  {x.gilt === 'person' ? ' pro Person' : ''})
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+
+  /** Anmeldungsfragen in Abschnitten: der Preis als eigener, die übrigen am Stück zusammen. */
+  const abschnitte = (liste: Feld[]) => {
+    const aus: ReactNode[] = [];
+    let stueck: Feld[] = [];
+    const schliessen = () => {
+      if (stueck.length)
+        aus.push(
+          <section key={`s-${stueck[0].id}`} className={s.sec}>
+            {stueck.map(anmeldungFeld)}
+          </section>,
+        );
+      stueck = [];
+    };
+    for (const f of liste) {
+      if (f.typ !== 'price') stueck.push(f);
+      else {
+        schliessen();
+        aus.push(preisAbschnitt(f));
+      }
+    }
+    schliessen();
+    return aus;
+  };
 
   return (
     <FormularRahmen
@@ -323,23 +436,7 @@ export function AnmeldeFormular({
                 )}
               </h2>
               {baukasten?.hinweisText?.('kontakt')}
-              {kopfHier.map((f) =>
-                huelle(
-                  f,
-                  'anmeldung',
-                  <FeldEingabe
-                    key={f.id}
-                    feld={f}
-                    pfad={`anmeldung.${f.id}`}
-                    wert={antworten.anmeldung[f.id]}
-                    onWert={(w) => setAnmeldung(f.id, w)}
-                    {...freiEingabe(antworten.anmeldung, f.id, setAnmeldung)}
-                    fehler={fehler}
-                    zusatz={baukasten?.hinweis?.(f.id)}
-                    {...bedingt(f, `anmeldung.${f.id}`)}
-                  />,
-                ),
-              )}
+              {kopfHier.map(anmeldungFeld)}
             </section>
           )}
           {schritt.mitPersonen && (
@@ -457,8 +554,10 @@ export function AnmeldeFormular({
               )}
             </section>
           )}
+          {abschnitte(untenVorher)}
+          {!schritt.letzte && abschnitte(untenSchluss)}
           {!schritt.letzte && (
-            // F2b: Seiten vor der letzten enden mit „Weiter“ – Preis, Datenschutz und Anmelden kommen am Schluss.
+            // F2b: Seiten vor der letzten enden mit „Weiter“ – „Verbindlich anmelden“ steht nur auf der letzten.
             <section className={s.sec}>
               {fehler.length > 0 && (
                 <p className={s.warnline} role="alert">
@@ -473,85 +572,9 @@ export function AnmeldeFormular({
               </div>
             </section>
           )}
-          {schritt.letzte &&
-            preisFeld &&
-            (e.preis.grundpreis.art === 'auswahl' || e.preis.extras.length > 0) && (
-              <section className={s.sec}>
-                <h2>{mitHinweis(preisFeld.frage, baukasten?.hinweis?.('preis'))}</h2>
-                {baukasten?.hinweisText?.('preis')}
-                {e.preis.grundpreis.art === 'auswahl' && (
-                  <div className={s.pf}>
-                    <label htmlFor="af-option">
-                      {e.preis.grundpreis.auswahlName}
-                      <span className={s.req} aria-hidden="true">
-                        *
-                      </span>
-                    </label>
-                    <select
-                      id="af-option"
-                      value={option}
-                      onChange={(ev) => setOption(Number(ev.target.value))}
-                    >
-                      {e.preis.grundpreis.optionen.map((o, i) => (
-                        <option key={o.name} value={i} disabled={optionRest(o) === 0}>
-                          {o.name} · {euroText(o.preisCent)} pro Person
-                          {optionRest(o) === 0 ? ' – ausgebucht' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    {gewaehlt && mehrAlsVorgesehen(gewaehlt, personenMitPlatz) && (
-                      <p className={s.platzHinweis}>
-                        „{gewaehlt.name}“ ist für {gewaehlt.personenJe}{' '}
-                        {gewaehlt.personenJe === 1 ? 'Person' : 'Personen'} gedacht – ihr meldet{' '}
-                        {personenMitPlatz} an. Passt das? Anmelden geht trotzdem.
-                      </p>
-                    )}
-                  </div>
-                )}
-                {e.preis.extras.length > 0 && (
-                  <div className={s.pf}>
-                    <span className={s.lab}>Extras</span>
-                    <div className={s.choices}>
-                      {e.preis.extras.map((x, i) => (
-                        <label key={x.bezeichnung} className={s.choice}>
-                          <input
-                            type="checkbox"
-                            checked={extras[i] ?? false}
-                            onChange={(ev) =>
-                              setExtras(extras.map((c, j) => (i === j ? ev.target.checked : c)))
-                            }
-                          />
-                          <span>
-                            {x.bezeichnung} (+{euroText(x.preisCent)}
-                            {x.gilt === 'person' ? ' pro Person' : ''})
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
           {schritt.letzte && (
             <section className={s.sec}>
-              {ende.map((f) =>
-                huelle(
-                  f,
-                  'anmeldung',
-                  <FeldEingabe
-                    key={f.id}
-                    feld={f}
-                    pfad={`anmeldung.${f.id}`}
-                    wert={antworten.anmeldung[f.id]}
-                    onWert={(w) => setAnmeldung(f.id, w)}
-                    {...freiEingabe(antworten.anmeldung, f.id, setAnmeldung)}
-                    fehler={fehler}
-                    zusatz={baukasten?.hinweis?.(f.id)}
-                    loeschtag={loeschtag}
-                    {...bedingt(f, `anmeldung.${f.id}`)}
-                  />,
-                ),
-              )}
+              {untenSchluss.map(anmeldungFeld)}
               {kostet && (
                 <div className={s.sumbox} aria-label="Preis">
                   {zeilen.map((p, i) => (

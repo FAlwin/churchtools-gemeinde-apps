@@ -239,7 +239,7 @@ describe('Baukasten (A5): Bausteine ins Formular', () => {
     );
   });
 
-  it('zwischen zwei Bereichen entscheidet die Nähe; ganz unten im Kontakt = unter den Bemerkungen', async () => {
+  it('zwischen zwei Bereichen entscheidet die Nähe; unten im Kontakt = vor die Stelle des Kastens (A2-3a)', async () => {
     const { huelle, container } = zeigen();
     const y = lage(container);
     fireEvent.dragStart(screen.getByRole('button', { name: 'Zahl' }), { dataTransfer: dt() });
@@ -247,10 +247,10 @@ describe('Baukasten (A5): Bausteine ins Formular', () => {
     mitY('dragOver', huelle('note'), y('note', 'unten') + 15);
     mitY('drop', huelle('note'), y('note', 'unten') + 15);
     await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
-    // „ganz unten“ ist seit A2-2 ein echtes `null` (nicht mehr „vor den Preis“): Wohin es dann kommt, entscheidet
-    // `einordnen` – solange das Formular Preis und Datenschutz noch fest ans Ende zeichnet, unter die Bemerkungen.
+    // Über den Personen endet die Anmeldung am Kasten: vor dessen Stelle (der Preis) – `null` hieße seit A2-3a „ganz
+    // unten, unter dem Kasten“.
     expect(ff.feldSpeichern.mock.calls[0].slice(1, 2)).toEqual(['anmeldung']);
-    expect(ff.feldSpeichern.mock.calls[0][4]).toBeNull();
+    expect(ff.feldSpeichern.mock.calls[0][4]).toBe('price');
   });
 
   it('ein vorhandenes Feld ist ganz greifbar; beim Ziehen steht an seiner Stelle nur die Lücke – erst nach dem Start', async () => {
@@ -442,16 +442,31 @@ describe('Baukasten (A2-2): wohin darf ein Baustein – „Nicht hier: …“', 
     expect(ff.feldEinordnen).not.toHaveBeenCalled();
   });
 
-  it('Preis und Datenschutz bleiben am Ende: nicht greifbar, und unter dem letzten Feld ist „ganz unten“ davor', async () => {
+  it('A2-3a: der Datenschutz ist greifbar; unter ihm (ganz unten) heißt wirklich ganz unten, unter dem Kasten', async () => {
     const { huelle, container } = zeigen(einfach());
-    expect(huelle('priv').getAttribute('draggable')).toBe('false');
-    expect(huelle('priv').hasAttribute('data-ende')).toBe(true);
+    expect(huelle('priv').getAttribute('draggable')).toBe('true');
+    expect(huelle('priv').hasAttribute('data-ende')).toBe(false);
     const y = lage(container);
     fireEvent.dragStart(screen.getByRole('button', { name: 'Zahl' }), { dataTransfer: dt() });
-    mitY('drop', huelle('note'), y('note', 'unten') + 15);
+    mitY('dragOver', huelle('priv'), y('priv', 'unten') + 15);
+    // Die Lücke steht unter dem Datenschutz.
+    expect(
+      screen.getByText('Hier loslassen').previousElementSibling?.getAttribute('data-feld'),
+    ).toBe('priv');
+    mitY('drop', huelle('priv'), y('priv', 'unten') + 15);
     await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
     const [, bereich, , , vorId] = ff.feldSpeichern.mock.calls[0];
     expect([bereich, vorId]).toEqual(['anmeldung', null]);
+  });
+
+  it('A2-3a: über den Personen steht die Lücke unter der letzten oberen Frage (vor dem Preis, der keine Hülle hat)', () => {
+    const { huelle, container } = zeigen(einfach());
+    const y = lage(container);
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Zahl' }), { dataTransfer: dt() });
+    mitY('dragOver', huelle('note'), y('note', 'unten') + 15);
+    expect(
+      screen.getByText('Hier loslassen').previousElementSibling?.getAttribute('data-feld'),
+    ).toBe('note');
   });
 
   it('antippen: Unterschrift kommt zu den Fragen der Anmeldung – auch wenn eine Personenfrage gewählt ist', async () => {
@@ -773,7 +788,7 @@ describe('Baukasten (A5): direkt im Feld bearbeiten', () => {
     expect(knopf.closest('[class*="werkzeugUnten"]')).toBeTruthy();
   });
 
-  it('Name und E-Mail: verschieben ja, entfernen und bearbeiten nein; Datenschutz bleibt ganz, wo er ist', () => {
+  it('Name und E-Mail: verschieben ja, entfernen und bearbeiten nein; Datenschutz verschieben ja (A2-3a), sonst nichts', () => {
     const { huelle } = zeigen();
     expect(screen.queryByRole('button', { name: 'E-Mail nach oben' })).toBeNull();
     // Gewählt: nur verschieben – nicht bearbeiten, nicht entfernen.
@@ -786,7 +801,7 @@ describe('Baukasten (A5): direkt im Feld bearbeiten', () => {
     expect(
       [...huelle('priv').querySelectorAll('button')].map((b) => b.getAttribute('aria-label')),
     ).toEqual(['Woher kommt das?']);
-    expect(huelle('priv').getAttribute('draggable')).toBe('false');
+    expect(huelle('priv').getAttribute('draggable')).toBe('true');
   });
 });
 
@@ -2029,7 +2044,8 @@ describe('Baukasten (F2c): Schritte', () => {
   const KIDS: Bedingung = { modus: 'eine', regeln: [{ feld: 'f1', op: 'ist', wert: 'Kids' }] };
   /**
    * „Gruppe“ (f1), dann Schritt „Kids“ (s2, nur wenn Gruppe „Kids“) mit „Welche Kids-Gruppe?“ (f2, dieselbe
-   * Bedingung), am Ende Schritt „Abschluss“ (s3) ohne Fragen.
+   * Bedingung), dann Schritt „Abschluss“ (s3) ohne Fragen und Schritt „Ende“ (s4): Auf seiner Seite stehen seit A2-3a
+   * Preis und Datenschutz (unter dem Kasten) – er ist nicht leer.
    */
   function mitSchritten(ersterSchritt?: string): OeffentlicheEinstellungen {
     const e = einstellungen();
@@ -2047,6 +2063,7 @@ describe('Baukasten (F2c): Schritte', () => {
       feld('s2', 'schritt', 'Kids', KIDS),
       feld('f2', 'text', 'Welche Kids-Gruppe?', KIDS),
       feld('s3', 'schritt', 'Abschluss'),
+      feld('s4', 'schritt', 'Ende'),
     );
     if (ersterSchritt) e.ersterSchritt = ersterSchritt;
     return e;
@@ -2071,6 +2088,9 @@ describe('Baukasten (F2c): Schritte', () => {
     const s3 = huelle('s3') as HTMLElement;
     expect(within(s3).getByText('Schritt 3')).toBeTruthy();
     expect(within(s3).getByText('Noch keine Fragen in diesem Schritt')).toBeTruthy();
+    expect(
+      within(huelle('s4') as HTMLElement).queryByText('Noch keine Fragen in diesem Schritt'),
+    ).toBeNull();
   });
 
   it('Schritt 1 umbenennen speichert `ersterSchritt`; leer gilt nicht, der Standardname wird nicht gespeichert', async () => {

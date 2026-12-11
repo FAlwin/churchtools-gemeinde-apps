@@ -11,8 +11,8 @@ import {
   type Formular,
   type OeffentlicheEinstellungen,
 } from './formular';
-import { amEnde, feldName } from './bedingungen';
-import { kastenStelle } from './teilnehmende';
+import { feldName } from './bedingungen';
+import { kastenMarkenKnapp, kastenStelle, mitKastenMarken } from './teilnehmende';
 import { standardListe } from './zeilenListe';
 
 export type Bereich = keyof Formular;
@@ -159,12 +159,12 @@ export const BEREICH_FEST: Record<string, Bereich> = {
 };
 
 /**
- * Lässt sich das Feld im Baukasten verschieben? Alles außer Preisbereich und Datenschutz. (`amEnde` steht seit F2a im
- * Regel-Baustein – die Sichtbarkeit je Schritt braucht es dort. Das öffentliche Formular zeichnet beide noch fest ans
- * Ende; erst A2-3a löst das ab.)
+ * Lässt sich das Feld im Baukasten ziehen? Alles außer dem Preisbereich: Er hat im Formular keine Hülle (er ist kein
+ * Eingabefeld, sondern Auswahl und Extras). Wohin er darf, sagt trotzdem schon `darf` – ziehbar wird er mit dem Kasten
+ * als eigenem Element (A2-4). Der Datenschutz ist seit A2-3a frei (E84).
  */
 export function verschiebbar(f: Feld): boolean {
-  return !amEnde(f);
+  return f.typ !== 'price';
 }
 
 /** In welchem Bereich steht das Feld? `null`, wenn es (noch) nicht im Formular ist. */
@@ -190,8 +190,9 @@ export interface Lage {
 
 /**
  * Eine Stelle im Formular: vor `vorId` im Bereich. `null` heißt **wirklich ganz unten** (nicht „vor die Bemerkungen“ –
- * dafür gibt es `standardStelle`). Solange das öffentliche Formular Preis und Datenschutz fest ans Ende zeichnet
- * (bis A2-3a), landet „ganz unten“ in der Anmeldung vor ihnen.
+ * dafür gibt es `standardStelle`). Bei den Anmeldungsfragen entscheidet die Stelle auch, ob das Feld über oder unter dem
+ * Kasten steht (`unterKasten`, siehe `einordnen`): vor einem Feld unter dem Kasten = darunter, ganz unten = darunter,
+ * sobald etwas darunter steht – und **vor `kastenStelle` = über dem Kasten**, ans Ende der oberen Fragen.
  */
 export interface Ziel {
   bereich: Bereich;
@@ -205,13 +206,34 @@ function stelleIn(liste: Feld[], vorId: string | null): number {
 }
 
 /**
- * Wo beginnt die Gruppe Preis/Datenschutz am Ende der Liste? (Nur die ABSCHLIESSENDE zählt: Steht in einem älteren
- * Formular etwas dahinter, ist da nichts zu verteidigen.) Gleich lang wie die Liste = es gibt keine.
+ * **Steht ein Feld, das vor `vorId` in die Anmeldungsfragen kommt, unter dem Kasten?** `fo`: das Formular ohne das
+ * Feld, mit Marken (`mitKastenMarken`). Vor `kastenStelle` heißt „über dem Kasten“ (das Ende der oberen Fragen, wie bei
+ * `standardStelle`), ganz unten heißt darunter, sobald dort etwas steht, sonst wie das Feld, vor dem es steht. Der Preis
+ * steht immer darunter – er rechnet aus den Personen (`darf` lässt ihn nur dorthin).
  */
-function endeBeginnt(liste: Feld[]): number {
-  let i = liste.length;
-  while (i > 0 && amEnde(liste[i - 1])) i--;
-  return i;
+function unterDemKasten(fo: Formular, was: Feld, vorId: string | null): boolean {
+  if (was.typ === 'price') return true;
+  const kasten = ersteUnten(fo);
+  if (vorId === null) return kasten !== null;
+  if (vorId === kasten) return false;
+  return !!fo.anmeldung.find((f) => f.id === vorId)?.unterKasten;
+}
+
+/**
+ * Wie `kastenStelle`, aber ohne den Lese-Übergang – für ein Formular, das ihn schon hinter sich hat (`ohneFeld`). Sonst
+ * sähe ein Formular, aus dem gerade der Preis genommen ist, wie ein älteres aus und bekäme die Marken neu.
+ */
+function ersteUnten(fo: Formular): string | null {
+  return fo.anmeldung.find((f) => f.unterKasten)?.id ?? null;
+}
+
+/** Das Formular ohne das Feld – mit den Marken des Kastens (der Lese-Übergang zuerst, sonst gingen sie verloren). */
+function ohneFeld(formular: Formular, feldId: string): Formular {
+  const fo = mitKastenMarken(formular);
+  return {
+    anmeldung: fo.anmeldung.filter((f) => f.id !== feldId),
+    person: fo.person.filter((f) => f.id !== feldId),
+  };
 }
 
 const BEREICH_TEXT: Record<Bereich, string> = {
@@ -225,7 +247,9 @@ const BEREICH_TEXT: Record<Bereich, string> = {
  * (`formularFelder.ts`) und die Vorlagen: Vorher stand sie dreimal an verschiedenen Stellen (`amEnde` im Ziehen,
  * `BEREICH_FEST` in `einordnen`, nichts bei „Lücke“) – genau daraus entstand Fund 16.
  *
- * - **Preis und Datenschutz** stehen am Ende und bewegen sich nicht; nichts landet dahinter (bis A2-3a).
+ * - **Preis** nur bei den Anmeldungsfragen an oder nach `kastenStelle` – er rechnet aus den Personen darüber.
+ *   Datenschutz, Name und E-Mail frei bei den Anmeldungsfragen (A2-3a, E84); fest am Ende ist nur „Verbindlich
+ *   anmelden“ (kein Feld).
  * - **Feste Bereiche** (`BEREICH_FEST`): Name, E-Mail, Telefon, Bemerkungen, Unterschrift … nie in den Kasten, der
  *   Name jeder Person und das Geburtsdatum nie zu den Fragen der Anmeldung.
  * - **Beantwortete Fragen** (`lage.beantwortet`) behalten ihren Bereich.
@@ -242,16 +266,18 @@ export function darf(lage: Lage, was: Feld | 'kasten', ziel: Ziel): string | nul
       : null;
   }
   const name = feldName(was);
-  if (amEnde(was)) return 'Preis und Datenschutz stehen immer am Ende des Formulars.';
   const fest = BEREICH_FEST[was.id];
   if (fest && fest !== ziel.bereich) return `${name} gehört ${BEREICH_TEXT[fest]}.`;
   const da = bereichVon(formular, was.id);
   if (da && da !== ziel.bereich && lage.beantwortet?.has(was.id))
     return `${name} hat schon Antworten – sie bleibt, wo sie ist.`;
-  if (ziel.bereich === 'anmeldung' && ziel.vorId !== null && ziel.vorId !== was.id) {
-    const liste = formular.anmeldung.filter((f) => f.id !== was.id);
-    if (stelleIn(liste, ziel.vorId) > endeBeginnt(liste))
-      return 'Preis und Datenschutz bleiben am Ende des Formulars.';
+  if (was.typ === 'price' && ziel.vorId !== was.id) {
+    const ohne = ohneFeld(formular, was.id);
+    const vor = ohne.anmeldung.find((f) => f.id === ziel.vorId);
+    const kasten = ersteUnten(ohne);
+    // An oder nach der Stelle des Kastens: ganz unten, vor ihr oder vor einem Feld darunter.
+    if (ziel.vorId !== null && ziel.vorId !== kasten && !vor?.unterKasten)
+      return 'Der Preis rechnet aus den Personen darüber – er steht unter dem Kasten.';
   }
   return null;
 }
@@ -353,14 +379,20 @@ export function einordnen(
   const feld = da ? formular[da].find((f) => f.id === feldId)! : neu;
   if (!feld) return formular;
   if (vorId === feldId || darf({ formular }, feld, { bereich: wohin, vorId })) return formular;
-  const ohne: Formular = {
-    anmeldung: formular.anmeldung.filter((f) => f.id !== feldId),
-    person: formular.person.filter((f) => f.id !== feldId),
-  };
+  const ohne = ohneFeld(formular, feldId);
   const liste = ohne[wohin];
-  // Preis und Datenschutz bleiben am Ende (bis A2-3a): „ganz unten“ heißt davor.
-  const stelle = Math.min(stelleIn(liste, vorId), endeBeginnt(liste));
-  return { ...ohne, [wohin]: [...liste.slice(0, stelle), feld, ...liste.slice(stelle)] };
+  // A2-3a: Die Marke des Kastens folgt der Stelle (`unterDemKasten`) – bei den Personen gibt es keine.
+  const { unterKasten: _alt, ...rest } = feld;
+  const gesetzt: Feld =
+    wohin === 'anmeldung' && unterDemKasten(ohne, feld, vorId)
+      ? { ...rest, unterKasten: true }
+      : rest;
+  const stelle = stelleIn(liste, vorId);
+  // Was der Lese-Übergang ohnehin ergäbe, wird nicht gespeichert (`kastenMarkenKnapp`).
+  return kastenMarkenKnapp({
+    ...ohne,
+    [wohin]: [...liste.slice(0, stelle), gesetzt, ...liste.slice(stelle)],
+  });
 }
 
 /**

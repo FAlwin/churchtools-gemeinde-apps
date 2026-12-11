@@ -1,10 +1,10 @@
-import {
-  setzeGeburtsdatum,
-  type Feld,
-  type Formular,
-  type OeffentlicheEinstellungen,
-} from './formular';
-import { amEnde, bedingungenAufraeumen } from './bedingungen';
+import { setzeGeburtsdatum, type Feld, type OeffentlicheEinstellungen } from './formular';
+import { bedingungenAufraeumen } from './bedingungen';
+
+// Lese-Übergang und Reihenfolge stehen in `reihe.ts` (ohne Laufzeit-Abhängigkeiten – `bedingungen.ts` braucht sie für
+// die Schritte, und `formular.ts` hängt an `bedingungen.ts`). Hier mit angeboten, damit die Stelle für alles rund um
+// den Kasten EINE bleibt.
+export { kastenMarkenKnapp, kastenStelle, mitKastenMarken, reihe } from './reihe';
 
 /**
  * **Teilnehmende: Baustein, Haken und Stelle des Kastens** (A2-1, E85–E87). Die EINE Stelle für alles, was aus
@@ -50,47 +50,6 @@ export function ersteFuelltAus(wer: Wer): boolean {
  */
 export function gefragt(e: Pick<OeffentlicheEinstellungen, 'wer'>, f: Feld, i: number): boolean {
   return i === 0 || e.wer !== 'familie' || !f.nurErste;
-}
-
-/**
- * **Lese-Übergang für die Stelle des Kastens.** Trägt kein Feld der Anmeldung `unterKasten`, stehen Preis und
- * Datenschutz unter dem Kasten – so war es immer („Kasten unter den Kontaktfragen“). Das Ergebnis trägt diese Angaben
- * dann ausdrücklich. Sonst (irgendein Feld trägt sie schon) unverändert, dieselbe Angabe zurück. Wer eine Markierung
- * setzt (`einordnen`, A2-2), ruft das zuerst auf – sonst schaltete die erste gesetzte Markierung den Übergang für
- * Preis und Datenschutz ab.
- */
-export function mitKastenMarken(fo: Formular): Formular {
-  if (fo.anmeldung.some((f) => f.unterKasten) || !fo.anmeldung.some(amEnde)) return fo;
-  return {
-    ...fo,
-    anmeldung: fo.anmeldung.map((f) => (amEnde(f) ? { ...f, unterKasten: true as const } : f)),
-  };
-}
-
-/**
- * **Wo steht der Kasten?** Die Kennung des ersten Felds der Anmeldung unter dem Kasten – „vor diesem Feld“, wie ein
- * Ziel beim Ziehen (`vorId`). `null` = nichts steht darunter, der Kasten schließt die Anmeldungsfragen ab.
- */
-export function kastenStelle(fo: Formular): string | null {
-  return mitKastenMarken(fo).anmeldung.find((f) => f.unterKasten)?.id ?? null;
-}
-
-/**
- * **Die Reihenfolge im öffentlichen Formular:** Anmeldungsfragen über dem Kasten, Personenfragen, Anmeldungsfragen
- * unter dem Kasten. Bei Einstellungen ohne Markierung: wie heute (Kontaktfragen, Personen, Preis, Datenschutz). Die
- * Felder sind die aus dem Formular selbst, nicht Kopien.
- */
-export function reihe(fo: Formular): { oben: Feld[]; person: Feld[]; unten: Feld[] } {
-  const unten = new Set(
-    mitKastenMarken(fo)
-      .anmeldung.filter((f) => f.unterKasten)
-      .map((f) => f.id),
-  );
-  return {
-    oben: fo.anmeldung.filter((f) => !unten.has(f.id)),
-    person: fo.person,
-    unten: fo.anmeldung.filter((f) => unten.has(f.id)),
-  };
 }
 
 /**

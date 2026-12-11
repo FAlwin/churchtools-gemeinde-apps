@@ -7,7 +7,9 @@
  *   Fragen je Person. Eine Seite zeigt ihren Teil der Kontakt-Fragen und ihren Teil der Fragen je Person (für alle
  *   Personen untereinander).
  * - Vor dem ersten Baustein steht Schritt 1; sein Name steht in den Einstellungen (`ersterSchritt`).
- * - Preis und Datenschutz gehören zu keinem Schritt: Sie stehen am Ende des letzten (`amEnde`).
+ * - Die Seiten folgen der Reihenfolge des Formulars (`reihe`): Anmeldungsfragen oben, Personen, Anmeldungsfragen unten
+ *   (`unten`, unter dem Kasten). Preis und Datenschutz stehen an ihrer Stelle (A2-3a, E84) – liegt ihre Seite hinter
+ *   einer Bedingung, die nicht erfüllt ist, rücken sie auf die nächste gezeigte Seite, sonst auf die letzte (`seiteVon`).
  * - Hat ein Schritt eine Bedingung, wird er übersprungen, solange sie nicht erfüllt ist. Dass dann auch seine Felder
  *   nicht zu sehen sind, regelt `feldSichtbar` (`schrittVon` in `bedingungen.ts`) – so gilt es auch beim Leeren vor
  *   dem Absenden und in der Pflichtprüfung.
@@ -20,13 +22,18 @@ import {
   type Formular,
   type OeffentlicheEinstellungen,
 } from './formular';
-import { amEnde, feldSichtbar } from './bedingungen';
+import { feldSichtbar } from './bedingungen';
+import { nieUebersprungen, reihe } from './reihe';
 
-/** Eine Seite des Formulars. `schritt` = der Baustein, mit dem sie beginnt; `null` = Schritt 1. */
+/**
+ * Eine Seite des Formulars. `schritt` = der Baustein, mit dem sie beginnt; `null` = Schritt 1. `anmeldung`: die
+ * Anmeldungsfragen über dem Kasten, `unten`: die darunter (A2-3a).
+ */
 export interface Seite {
   schritt: Feld | null;
   anmeldung: Feld[];
   person: Feld[];
+  unten: Feld[];
 }
 
 const istSchritt = (x: Feld) => x.typ === 'schritt' && x.zustand !== 'aus';
@@ -37,19 +44,22 @@ export function mitSchritten(f: Formular): boolean {
 }
 
 /**
- * **Die Seiten** in ihrer Reihenfolge – ohne Schritte genau eine. Die Bausteine „Neuer Schritt“ selbst, Preis und
- * Datenschutz stehen auf keiner Seite (Preis und Datenschutz kommen ans Ende der letzten gezeigten).
+ * **Die Seiten** in ihrer Reihenfolge – ohne Schritte genau eine. Gezählt wird in der Reihenfolge von `reihe`, der
+ * einen Quelle für das Zeichnen und die Seiten. Die Bausteine „Neuer Schritt“ selbst stehen auf keiner Seite.
  */
 export function seiten(f: Formular): Seite[] {
-  const aus: Seite[] = [{ schritt: null, anmeldung: [], person: [] }];
-  for (const x of f.anmeldung) {
-    if (istSchritt(x)) aus.push({ schritt: x, anmeldung: [], person: [] });
-    else if (x.typ !== 'schritt' && !amEnde(x)) aus.at(-1)!.anmeldung.push(x);
-  }
-  for (const x of f.person) {
-    if (istSchritt(x)) aus.push({ schritt: x, anmeldung: [], person: [] });
-    else if (x.typ !== 'schritt' && !amEnde(x)) aus.at(-1)!.person.push(x);
-  }
+  const aus: Seite[] = [{ schritt: null, anmeldung: [], person: [], unten: [] }];
+  const r = reihe(f);
+  const teile = [
+    ['anmeldung', r.oben],
+    ['person', r.person],
+    ['unten', r.unten],
+  ] as const;
+  for (const [teil, liste] of teile)
+    for (const x of liste) {
+      if (istSchritt(x)) aus.push({ schritt: x, anmeldung: [], person: [], unten: [] });
+      else if (x.typ !== 'schritt') aus.at(-1)![teil].push(x);
+    }
   return aus;
 }
 
@@ -83,7 +93,8 @@ export function schrittImBaukasten(f: Formular, x: Feld): { nr: number; leer: bo
   const alle = seiten(f);
   const i = alle.findIndex((s) => s.schritt?.id === x.id);
   if (i < 0) return null;
-  return { nr: i + 1, leer: alle[i].anmeldung.length + alle[i].person.length === 0 };
+  const s = alle[i];
+  return { nr: i + 1, leer: s.anmeldung.length + s.person.length + s.unten.length === 0 };
 }
 
 /** Wie der Schritt heißt – Schritt 1 aus den Einstellungen, die übrigen am Baustein. */
@@ -92,18 +103,36 @@ export function schrittName(e: Pick<OeffentlicheEinstellungen, 'ersterSchritt'>,
 }
 
 /**
- * **Was auf dieser Seite fehlt** – die Pflichtprüfung des ganzen Formulars (`pruefeAntworten`, dieselbe wie beim
- * Absenden), beschränkt auf die Felder der Seite. `letzte`: Auf der letzten Seite zählen auch Preis und Datenschutz.
+ * **Auf welcher Seite steht das Feld?** Auf seiner – außer Preis und Datenschutz, wenn ihre Seite übersprungen wird:
+ * Dann rücken sie auf die nächste gezeigte Seite, gibt es keine, auf die letzte gezeigte (A2-3a). Sonst ginge eine
+ * Anmeldung ohne Einwilligung zum Datenschutz durch. Die EINE Stelle dieser Regel – für das Zeichnen (`useSchritte`)
+ * und die Prüfung je Seite (`seiteFehlt`). `gezeigt` aus denselben Seiten wie `alle`.
  */
-export function seiteFehlt(f: Formular, a: Antworten, s: Seite, letzte: boolean): string[] {
-  const kontakt = new Set(s.anmeldung.map((x) => x.id));
-  if (letzte) for (const x of f.anmeldung) if (amEnde(x)) kontakt.add(x.id);
+export function seiteVon(alle: Seite[], gezeigt: Seite[], x: Feld): Seite | undefined {
+  const i = alle.findIndex(
+    (s) => s.anmeldung.includes(x) || s.person.includes(x) || s.unten.includes(x),
+  );
+  if (i < 0) return undefined;
+  if (!nieUebersprungen(x) || gezeigt.includes(alle[i])) return alle[i];
+  return alle.slice(i + 1).find((s) => gezeigt.includes(s)) ?? gezeigt.at(-1);
+}
+
+/**
+ * **Was auf dieser Seite fehlt** – die Pflichtprüfung des ganzen Formulars (`pruefeAntworten`, dieselbe wie beim
+ * Absenden), beschränkt auf die Felder der Seite (`seiteVon`: mit Preis und Datenschutz, die hierher gerückt sind).
+ * `alle`: die Seiten, aus denen `s` stammt.
+ */
+export function seiteFehlt(f: Formular, a: Antworten, s: Seite, alle: Seite[]): string[] {
+  const gezeigt = gezeigteSeiten(f, a, alle);
+  const kontakt = new Set(
+    f.anmeldung.filter((x) => seiteVon(alle, gezeigt, x) === s).map((x) => x.id),
+  );
   const person = new Set(s.person.map((x) => x.id));
   return pruefeAntworten(f, a).filter((pfad) => {
     const teile = pfad.split('.');
     if (teile[0] === 'anmeldung') return kontakt.has(teile[1]);
     if (pfad === 'personen') return person.size > 0;
     if (teile[0] === 'personen') return person.has(teile[2]);
-    return letzte;
+    return false;
   });
 }

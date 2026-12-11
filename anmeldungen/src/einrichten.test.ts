@@ -1379,11 +1379,11 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(ctFeld(id, 'f1').name).toBe('T-Shirt-Größe');
   });
 
-  it('A2-2: ein Feld ganz unten (`null`) kommt hinter die Bemerkungen – die Standardstelle (ohne Angabe) davor', async () => {
+  it('A2-2/A2-3a: ein Feld ganz unten (`null`) kommt unter den Kasten – die Standardstelle (ohne Angabe) vor die Bemerkungen', async () => {
     const id = await neu();
     await feldSpeichern(id, 'anmeldung', feld({ id: 'f2' }));
     await feldSpeichern(id, 'anmeldung', feld({ id: 'f1' }), undefined, null);
-    expect(ids(id).anmeldung).toEqual(['name', 'mail', 'tel', 'f2', 'note', 'f1', 'price', 'priv']);
+    expect(ids(id).anmeldung).toEqual(['name', 'mail', 'tel', 'f2', 'note', 'price', 'priv', 'f1']);
   });
 
   it('A2-2: dieselbe Regel beim Speichern (`darf`): neues Feld an eine verbotene Stelle → 422 mit Grund, keine Spalte, nichts geändert', async () => {
@@ -1396,11 +1396,7 @@ describe('Formularfelder in ChurchTools (A5)', () => {
       message:
         'Nicht hier: „Unterschrift“ gehört zu den Fragen der Anmeldung (einmal je Anmeldung), nicht zu den Personen.',
     });
-    // Hinter den Datenschutz auch nicht.
-    await expect(feldSpeichern(id, 'anmeldung', feld(), undefined, 'priv')).rejects.toMatchObject({
-      status: 422,
-      message: expect.stringContaining('Preis und Datenschutz bleiben am Ende'),
-    });
+    // Seit A2-3a (E84) frei: zwischen Preis und Datenschutz – also unter dem Kasten.
     expect(gruppen.get(id)!.note).toBe(vorher);
     expect(gruppen.get(id)!.felder).toHaveLength(spalten);
   });

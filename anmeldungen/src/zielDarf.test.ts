@@ -5,12 +5,12 @@ import {
   bereichVon,
   darf,
   einordnen,
-  type Bereich,
   type Lage,
   type Ziel,
 } from '@shared/anmeldung/baukasten';
 import type { Feld, Formular } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { kastenStelle, reihe } from '@shared/anmeldung/teilnehmende';
 import { zielAus, type Platz } from './useZiehen';
 
 /**
@@ -33,18 +33,29 @@ function formular(): Formular {
   };
 }
 
-/** Plätze wie im Baukasten: erst die Fragen der Anmeldung, dann die der Personen, je 100 hoch; Preis/Datenschutz zählen nicht. */
+/**
+ * Plätze wie im Baukasten, in der Reihenfolge des Formulars (`reihe`): die Fragen der Anmeldung über dem Kasten, die
+ * der Personen, die unter dem Kasten – je 100 hoch. Der Preis hat keinen Platz (keine Hülle, A2-4).
+ */
 function plaetze(fo: Formular): Platz[] {
-  const ids = (b: Bereich) =>
-    fo[b].filter((f) => f.zustand !== 'aus' && f.typ !== 'price' && f.typ !== 'privacy');
+  const r = reihe(fo);
+  const da = (f: Feld) => f.zustand !== 'aus' && f.typ !== 'price';
   return [
-    ...ids('anmeldung').map((f) => ['anmeldung', f] as const),
-    ...ids('person').map((f) => ['person', f] as const),
+    ...r.oben.filter(da).map((f) => ['anmeldung', f] as const),
+    ...r.person.filter(da).map((f) => ['person', f] as const),
+    ...r.unten.filter(da).map((f) => ['anmeldung', f] as const),
   ].map(([bereich, f], i) => ({ id: f.id, bereich, oben: i * 100, unten: i * 100 + 80 }));
 }
 
-/** Die Höhe, bei der `zielAus` genau dieses Ziel meint: knapp über der Mitte von `vorId`, bzw. ganz unten im Bereich. */
-function hoeheFuer(pl: Platz[], z: Ziel): number {
+/**
+ * Die Höhe, bei der `zielAus` genau dieses Ziel meint: knapp über der Mitte von `vorId`, bzw. ganz unten im Bereich.
+ * Die Stelle des Kastens: knapp unter der letzten oberen Frage (näher an ihr als an den Personen).
+ */
+function hoeheFuer(pl: Platz[], z: Ziel, kasten: string | null = null): number {
+  if (z.vorId !== null && z.vorId === kasten) {
+    const erstePerson = pl.findIndex((p) => p.bereich === 'person');
+    return pl[erstePerson - 1].unten + 5;
+  }
   if (z.vorId !== null) return pl.find((p) => p.id === z.vorId)!.oben + 10;
   const letzte = pl.filter((p) => p.bereich === z.bereich).at(-1)!;
   // Knapp unter dem letzten Platz des Bereichs: bei „anmeldung“ näher an ihm als am ersten Personenfeld.
@@ -159,9 +170,16 @@ const FAELLE: Fall[] = [
     ablegen: true,
   },
   {
-    name: 'ganz unten bei der Anmeldung: unter die Bemerkungen, vor Preis und Datenschutz',
+    name: 'ganz unten bei der Anmeldung: unter den Kasten, unter Preis und Datenschutz (A2-3a)',
     was: 'fa',
     ziel: { bereich: 'anmeldung', vorId: null },
+    ziehen: true,
+    ablegen: true,
+  },
+  {
+    name: 'über den Personen: ans Ende der oberen Fragen, vor die Stelle des Kastens (A2-3a)',
+    was: 'fa',
+    ziel: { bereich: 'anmeldung', vorId: 'price' },
     ziehen: true,
     ablegen: true,
   },
@@ -173,25 +191,39 @@ const FAELLE: Fall[] = [
     ablegen: true,
   },
   {
-    name: 'Datenschutz bleibt am Ende (greifbar nicht)',
+    name: 'Datenschutz frei zwischen den Fragen der Anmeldung (A2-3a, E84)',
     was: 'priv',
     ziel: { bereich: 'anmeldung', vorId: 'tel' },
+    ziehen: true,
+    ablegen: true,
+  },
+  {
+    name: 'Datenschutz nicht in den Kasten',
+    was: 'priv',
+    ziel: { bereich: 'person', vorId: 'allergy' },
     ziehen: false,
     ablegen: false,
   },
   {
-    name: 'Preis bleibt am Ende (greifbar nicht)',
+    name: 'Preis nicht über den Kasten',
     was: 'price',
     ziel: { bereich: 'anmeldung', vorId: 'name' },
     ziehen: false,
     ablegen: false,
   },
   {
-    name: 'nichts hinter Preis und Datenschutz',
+    name: 'Preis ganz unten (unter dem Kasten)',
+    was: 'price',
+    ziel: { bereich: 'anmeldung', vorId: null },
+    ziehen: true,
+    ablegen: true,
+  },
+  {
+    name: 'zwischen Preis und Datenschutz: unter dem Kasten (A2-3a)',
     was: 'fa',
     ziel: { bereich: 'anmeldung', vorId: 'priv' },
-    ziehen: false,
-    ablegen: false,
+    ziehen: true,
+    ablegen: true,
   },
 ];
 
@@ -206,10 +238,15 @@ describe('A2-2: zielAus und einordnen sagen bei denselben Fällen dasselbe', () 
         beantwortet: fall.beantwortet ? new Set([fall.was]) : undefined,
       };
       const pl = plaetze(fo);
-      // Ziehen: die Lücke – wo `vorId` ein Preis/Datenschutz ist, gibt es keinen Platz, dann direkt `darf` (derselbe Weg).
-      const lueckenZiel = pl.some((p) => p.id === fall.ziel.vorId) || fall.ziel.vorId === null;
+      const kasten = kastenStelle(fo);
+      // Ziehen: die Lücke – wo `vorId` der Preis ist, gibt es keinen Platz (außer als Stelle des Kastens), dann direkt
+      // `darf` (derselbe Weg).
+      const lueckenZiel =
+        pl.some((p) => p.id === fall.ziel.vorId) ||
+        fall.ziel.vorId === null ||
+        fall.ziel.vorId === kasten;
       const ziehen = lueckenZiel
-        ? zielAus(pl, hoeheFuer(pl, fall.ziel), (z) => darf(lage, was, z))
+        ? zielAus(pl, hoeheFuer(pl, fall.ziel, kasten), (z) => darf(lage, was, z), kasten)
         : {
             ziel: darf(lage, was, fall.ziel) ? null : fall.ziel,
             grund: darf(lage, was, fall.ziel),
@@ -228,12 +265,25 @@ describe('A2-2: zielAus und einordnen sagen bei denselben Fällen dasselbe', () 
         expect(ziehen.grund).toBe(darf(lage, was, fall.ziel));
       }
       if (fall.ablegen) {
-        // Dort, wo die Lücke war: das Feld steht im gewünschten Bereich, vor `vorId` (bei `null`: unten, vor Preis/Datenschutz).
+        // Dort, wo die Lücke war: das Feld steht im gewünschten Bereich, vor `vorId` (bei `null`: wirklich ganz unten).
         expect(bereichVon(gelegt, fall.was)).toBe(fall.ziel.bereich);
         const liste = gelegt[fall.ziel.bereich].map((f) => f.id);
         const i = liste.indexOf(fall.was);
         if (fall.ziel.vorId !== null) expect(liste[i + 1]).toBe(fall.ziel.vorId);
-        else expect(liste.slice(i + 1).every((id) => id === 'price' || id === 'priv')).toBe(true);
+        else expect(i).toBe(liste.length - 1);
+        // Über oder unter dem Kasten – so, wie die Lücke im Baukasten stand: vor einem Feld unter dem Kasten oder ganz
+        // unten darunter, vor der Stelle des Kastens darüber; der Preis immer darunter.
+        if (fall.ziel.bereich === 'anmeldung') {
+          const vorUnten = reihe(fo).unten.some((f) => f.id === fall.ziel.vorId);
+          const unten =
+            fall.was === 'price' ||
+            fall.ziel.vorId === null ||
+            (fall.ziel.vorId !== kasten && vorUnten);
+          expect(
+            reihe(gelegt).unten.some((f) => f.id === fall.was),
+            'unter dem Kasten',
+          ).toBe(unten);
+        }
       }
       // Die einzige gewollte Abweichung: beantwortet zählt nur beim Ziehen.
       if (fall.ziehen !== fall.ablegen) expect(fall.beantwortet).toBe(true);
@@ -274,6 +324,9 @@ describe('A2-2: zielAus (reine Funktion)', () => {
 
   it('zwischen zwei Bereichen entscheidet die Nähe; unter dem letzten Feld ist es ganz unten (null)', () => {
     expect(zielAus(pl, 185, frei).ziel).toEqual({ bereich: 'anmeldung', vorId: null });
+    // A2-3a: Mit Kasten ist es über den Personen das Ende der oberen Fragen – die Stelle des Kastens.
+    expect(zielAus(pl, 185, frei, 'k').ziel).toEqual({ bereich: 'anmeldung', vorId: 'k' });
+    expect(zielAus(pl, 900, frei, 'k').ziel).toEqual({ bereich: 'person', vorId: null });
     expect(zielAus(pl, 196, frei).ziel).toEqual({ bereich: 'person', vorId: 'c' });
     expect(zielAus(pl, 900, frei).ziel).toEqual({ bereich: 'person', vorId: null });
   });

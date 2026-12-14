@@ -886,6 +886,7 @@ geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung – **das ist
 | `WEBSITE_GRUPPE` | Nummer der Gruppe „Website“: `veroeffentlicht-g<Nummer>` ist die Website (`bereich: null`), jede andere lesbare `veroeffentlicht-g<n>` ein Bereich; andere Kürzel (`entwuerfe-…`) werden ignoriert, bei gleichem Kürzel gilt die kleinste ID |
 | `ZIEL_ORDNER`    | absoluter Pfad; darin entsteht `aktuell/`                                                                                                                                                                                                    |
 | `NOINDEX`        | `ja` = Suchmaschinen aussperren (Test-Adresse), leer = die Einstellung der Website gilt                                                                                                                                                      |
+| `BAUDIENST_NAME` | W5-4d-1, optional: Kennung in der Lauf-Sperre (auf dem NAS `nas`, siehe „Lauf-Sperre (W5-4d-1)“); leer = Rechnername                                                                                                                         |
 
 **Ablauf eines Laufs** (`baudienst/src/lauf.ts`):
 
@@ -1228,7 +1229,9 @@ die Version (`APP_VERSION`, in der CI der Tag).
 - **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin) und die Datei `known_hosts`. Als Bind-Ordner auf dem NAS muss er für
   die Benutzer-ID 1000 beschreibbar sein.
 - **Vorgaben im Image:** `ZIEL_ORDNER=/daten/bau`, `SFTP_KNOWN_HOSTS=/daten/known_hosts`, `HOME=/home/node`, `NODE_ENV=production`. Die `.env` auf dem NAS braucht
-  daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` (und ggf. `SFTP_PORT`, `NOINDEX`).
+  daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` und – seit W5-4d-1 für das NAS
+  Pflicht – `BAUDIENST_NAME=nas` (und ggf. `SFTP_PORT`, `NOINDEX`). Ohne den Namen wäre die Kennung die Container-ID; die wechselt bei jedem Neuanlegen
+  des Containers (Update), und „Freigaben“ zeigte danach eine Stunde lang fälschlich „Ein zweiter Bau-Dienst …“ (siehe „Lauf-Sperre (W5-4d-1)“).
   Die `known_hosts`-Datei (Hostschlüssel des Webspace, `StrictHostKeyChecking=yes`) legt Alwin einmal ins Volume.
 - **Keine Geheimnisse im Image:** `.dockerignore` schließt `.env`-Dateien auch in Unterordnern aus (`**/.env*`); das Passwort geht nur über die Umgebung.
 - **Prüfung:** CI-Job `baudienst-image` baut das Image und prüft Benutzer `node`, `sftp`, ausführbares `askpass.sh`, keine Entwickler-Werkzeuge, keine `.env`
@@ -1315,9 +1318,17 @@ Stunden). So fällt ein **vergessener Takt auf dem Mac** neben dem NAS auf. Läs
 diesem Lauf nicht geschrieben (ein Lesefehler löschte sonst den Eintrag des anderen). Abhilfe: den zweiten Dienst beenden; der Hinweis verschwindet eine
 Stunde nach dessen letztem Lauf.
 
-**Einstellung** `BAUDIENST_NAME` (optional): nur `A-Z a-z 0-9 . _ -`, 1–63 Zeichen; `mac-befehl` ist reserviert. Auf dem NAS **`nas`** setzen – erst dann
-darf ein neu gestarteter Container die Sperre seines beendeten Vorgängers sofort übernehmen. Fehlt sie, gilt der Rechnername (im Container eine zufällige
-ID, die sich bei jedem Neustart ändert: Dann wartet ein Neustart nach einem harten Abbruch bis zu 30 Minuten).
+**Einstellung** `BAUDIENST_NAME` (optional, für das NAS Pflicht): nur `A-Z a-z 0-9 . _ -`, 1–63 Zeichen; `mac-befehl` ist reserviert. Auf dem NAS
+**`nas`** setzen – erst dann darf ein neu gestarteter Container die Sperre seines beendeten Vorgängers sofort übernehmen. Fehlt sie, gilt der Rechnername:
+im Container die Container-ID, die sich bei jedem **Neuanlegen** (Update) ändert (ein `docker restart` behält sie). Dann wartet ein neuer Container nach
+einem harten Abbruch bis zu 30 Minuten, und weil er den Eintrag des alten in `.baudienst-schreiber` sieht, zeigte „Freigaben“ eine Stunde lang fälschlich
+„Ein zweiter Bau-Dienst …“.
+
+**Ältere Fassungen des Dienstes** (das Image `baudienst-v0.1.0`, alte Arbeitskopien mit `npm run zurueck`) kennen `.baudienst-sperre` und
+`.baudienst-schreiber` nicht und halten sie für **fremd**. Da `.baudienst-schreiber` liegen bleibt, bricht jede ältere Fassung nach dem ersten Lauf dieser
+Fassung dauerhaft mit „Webspace enthält fremde Dateien – nichts geschrieben“ ab (sicher, es wird nichts geschrieben). **Das NAS braucht deshalb ein Image ab
+W5-4d-1** (ein neuer Tag nach dem Merge, nicht `v0.1.0`). Zurück auf eine ältere Fassung geht nur, wenn vorher `.baudienst-schreiber` und ein (leerer)
+`.baudienst-sperre` von Hand gelöscht werden – und kein neuer Dienst mehr läuft.
 
 ## Was noch fehlt
 

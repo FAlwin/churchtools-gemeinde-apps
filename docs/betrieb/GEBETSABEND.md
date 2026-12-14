@@ -134,6 +134,9 @@ sehen.
 **Zur Sicherheit:** Wer zuhören darf, könnte die Zugangsdaten technisch auslesen und weitergeben. Jeder Start setzt
 deshalb neue Daten – ein weitergegebener Link gilt höchstens einen Abend. Bild und Ton laufen direkt zwischen den
 Geräten; den Verbindungsaufbau (und, wo nötig, die Umleitung) übernehmen Server von VDO.Ninja.
+Passwort und Name der Zuhörenden stehen in der Adresse **hinter dem `#`** (`shared/gebetsabend/links.ts`): Diesen Teil
+schickt der Browser nicht an den Server von vdo.ninja, sie landen also nicht in dessen Zugriffsprotokollen. Siehe
+[DATENSCHUTZ.md](DATENSCHUTZ.md#gebetsabend).
 
 ## Für Entwickler
 

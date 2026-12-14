@@ -260,7 +260,7 @@ export function kontoSek(p: LivePunkt, seit: number, jetzt: number): number | nu
 }
 
 /** Der Beginn des Termins (ms): der erste Punkt nach dem Vorlauf, der eine Plan-Zeit hat. `null`, wenn es keinen gibt. */
-function beginnGrenze(liste: readonly LivePunkt[]): number | null {
+export function beginnGrenze(liste: readonly LivePunkt[]): number | null {
   return liste.find((p) => !p.vorBeginn && p.planBeginn !== null)?.planBeginn ?? null;
 }
 

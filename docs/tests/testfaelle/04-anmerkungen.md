@@ -348,3 +348,27 @@ verschwindet und nichts steht doppelt da.
 - **Historie:** #615 (Alwin, 17.10.2026: „Ans Lückenende … dann brauchen wir eine Art Lasso“)
 
 </details>
+
+### TF-ANNO-15 · Handy quer: alle Werkzeuge der Leiste sind erreichbar
+
+**Das muss passieren:** Ist die Malfläche zu niedrig für die senkrechte Leiste (Handy quer, kleines iPad quer),
+legt sich die Leiste in mehrere Spalten. Kein Knopf ragt über Kopf- oder Fußleiste hinaus, alle lassen sich
+antippen. Farben, Strichstärke und Text-Einstellungen klappen links neben der ganzen Leiste auf. Hochkant und auf
+dem großen iPad bleibt die gewohnte eine Spalte.
+
+1. Am Handy ein Lied öffnen, das Handy **quer** halten, **Anmerken** einschalten.
+2. Prüfen: Farbe, Stift, Marker, Radierer, Lasso, Text, Rückgängig, Wiederholen, Löschen und der Pfeil zum
+   Einklappen sind alle sichtbar.
+3. Auf den **farbigen Kreis** tippen, eine Farbe wählen. Den Stift zweimal antippen und eine Strichstärke wählen.
+4. Das **Text-Werkzeug** zweimal antippen: Die Text-Einstellungen stehen als Reihe links neben der Leiste.
+5. Das Handy **hochkant** drehen: Die Leiste ist wieder eine Spalte und lässt sich am Griff verschieben.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/components/DrawToolbar.tsx`, `client/src/components/DrawToolbar.module.scss`, `client/src/utils/leistenSpalten.ts`
+- **Automatisiert:** teilweise – `leistenSpalten.test.ts` (Spaltenzahl je Höhe), `DrawToolbar.test.tsx` (Spalten
+  aus der gemessenen Höhe). Das Aussehen und das Antippen am Gerät bleiben von Hand.
+- **Historie:** #633 (gemessen 19.10.2026: Leiste 507 px hoch bei 375 px Bildschirmhöhe)
+
+</details>

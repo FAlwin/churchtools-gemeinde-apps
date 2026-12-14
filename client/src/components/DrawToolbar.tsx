@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { leistenSpalten, type LeistenSpalten } from '../utils/leistenSpalten';
 import {
   getDrawbarCollapsed,
   setDrawbarCollapsed,
@@ -134,7 +135,30 @@ export function DrawToolbar({
       return v;
     });
   }
-  const shiftStyle = { transform: `translateY(calc(-50% + ${offsetY}px))` };
+  const shiftStyle = { '--verschiebung': `${offsetY}px` } as CSSProperties;
+
+  // #633: Passt die Leiste nicht in die Höhe der Malfläche (Handy quer), legt sie sich in mehrere
+  // Spalten. Gemessen wird die Fläche, in der sie sitzt – nicht der Bildschirm (in ChurchTools nimmt
+  // dessen Kopfzeile zusätzlich Höhe weg).
+  const [spalten, setSpalten] = useState<LeistenSpalten>(1);
+  const [platz, setPlatz] = useState(0);
+  useLayoutEffect(() => {
+    const flaeche = toolbarRef.current?.offsetParent;
+    if (!(flaeche instanceof HTMLElement)) return;
+    const messen = () => {
+      setSpalten(leistenSpalten(flaeche.clientHeight));
+      setPlatz(flaeche.clientHeight);
+    };
+    messen();
+    if (typeof ResizeObserver === 'undefined') return;
+    const beobachter = new ResizeObserver(messen);
+    beobachter.observe(flaeche);
+    return () => beobachter.disconnect();
+  }, [collapsed]);
+  const leistenStyle =
+    spalten === 1
+      ? shiftStyle
+      : ({ '--spalten': spalten, '--platz': `${platz - 16}px` } as CSSProperties);
   // Aktuell „ausgeklapptes" Werkzeug (erneuter Tipp auf das aktive Werkzeug): bei Stift/Marker/
   // Radierer die Strichstärke, beim Text der Einstellungs-Balken.
   const [expandedTool, setExpandedTool] = useState<DrawTool | null>(null);
@@ -222,7 +246,12 @@ export function DrawToolbar({
   }
 
   return (
-    <div className={styles.toolbar} ref={toolbarRef} style={shiftStyle}>
+    <div
+      className={styles.toolbar}
+      ref={toolbarRef}
+      style={leistenStyle}
+      data-spalten={spalten === 1 ? undefined : spalten}
+    >
       {/* Griff: senkrecht ziehen verschiebt die Leiste. */}
       <div
         className={styles.grip}

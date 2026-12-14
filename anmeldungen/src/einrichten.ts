@@ -49,6 +49,7 @@ import {
 } from '@shared/anmeldung/uebersicht';
 import { felderNeuZuordnen, systemfeldAnlage } from '@shared/anmeldung/felder';
 import { neueEinstellungen, type Vorlage } from '@shared/anmeldung/vorlagen';
+import type { VorlagenPlaetze } from '@shared/anmeldung/vorlagenAblage';
 import {
   mitGewaehltemTermin,
   terminImKalender,
@@ -708,6 +709,18 @@ export async function speichereAnmeldung(id: number, a: AnmeldeEinstellungen): P
   ) {
     throw new NichtUebernommen('Zeitraum, Plätze oder Warteliste');
   }
+}
+
+/**
+ * **Plätze und Warteliste aus einer eigenen Vorlage übernehmen** (A5c) – an der neuen Gruppe, über `speichereAnmeldung`
+ * (flach geschickt, nachgelesen, wirft `NichtUebernommen`). Der Zeitraum (ab/bis) bleibt, wie er ist: frisch gelesen und
+ * unverändert zurückgeschickt – er gehört zum Datum, nicht zur Vorlage. Steht schon dasselbe da (neue Veranstaltung:
+ * unbegrenzt, keine Warteliste), wird nichts geschrieben.
+ */
+export async function plaetzeUebernehmen(id: number, p: VorlagenPlaetze): Promise<void> {
+  const jetzt = await anmeldungVon(id);
+  if (jetzt.maxPlaetze === p.max && jetzt.warteliste === p.warteliste) return;
+  await speichereAnmeldung(id, { ...jetzt, maxPlaetze: p.max, warteliste: p.warteliste });
 }
 
 /** Liest Zeitraum, Plätze, Warteliste. */

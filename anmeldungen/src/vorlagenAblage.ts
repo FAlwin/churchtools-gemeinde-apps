@@ -20,6 +20,7 @@ import {
   vorlagenAblageSichern,
   vorlagenLesen,
   type GespeicherteVorlage,
+  type VorlagenPlaetze,
 } from '@shared/anmeldung/vorlagenAblage';
 import { kategorieSuchen } from '@shared/ct/modulDaten';
 import { darfBerechtigungenVerwalten, uebersetzt } from './nachweise';
@@ -105,13 +106,15 @@ export async function vorlagenEinrichtenWennAdmin(): Promise<void> {
 
 /**
  * **„Als Vorlage speichern“** (⋯-Menü der Veranstaltung): unter dem Namen der Veranstaltung, mit den Startwerten
- * daraus (`alsVorlage`). Ein Admin richtet vorher die Ablage ein (so klappt es beim ersten Mal ohne Umweg), alle anderen
+ * daraus (`alsVorlage`) und den Plätzen samt Warteliste. Ein Admin richtet vorher die Ablage ein (so klappt es beim ersten Mal ohne Umweg), alle anderen
  * brauchen sie schon eingerichtet. Liefert `neu` oder `ersetzt`.
  */
 export async function alsVorlageSpeichern(v: {
   name: string;
   gruppe: string;
   einstellungen: OeffentlicheEinstellungen;
+  /** Plätze und Warteliste der Veranstaltung (stehen an der ChurchTools-Gruppe, nicht in den Einstellungen; A5c). */
+  plaetze: VorlagenPlaetze;
 }): Promise<'neu' | 'ersetzt'> {
   try {
     if (await darfBerechtigungenVerwalten()) await vorlagenEinrichten();

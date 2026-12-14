@@ -17,11 +17,18 @@
  *   weiter (nach „Fortsetzen“ lädt er in demselben Durchgang hoch; nach „Zurückschalten“ meldet das Hochladen `angehalten`) und ist
  *   **nie ruhig**. Vorübergehend gescheitert → nichts quittiert, **nichts gebaut oder hochgeladen**, Exit 1 (der Takt wartet wie nach
  *   jedem Fehler); der Status sagt `abgebrochen` mit dem Grund.
+ * - **Lauf-Sperre (W5-4d-1):** Mit SFTP und `sperre` wird die Sperre auf dem Webspace (`sperre.ts`) **vor dem Wunsch** genommen und am
+ *   Ende **immer** freigegeben (`finally` – auch nach Abbruch und Ausnahme). Belegt → Ergebnis `belegt`: Exit 0, kein Status, nichts
+ *   gebaut, eine Zeile „Lauf – BELEGT: …“ (der Takt wartet den normalen Abstand). Scheitert das Nehmen (Fremdes, Netz) → Abbruch wie
+ *   jeder SFTP-Fehler (Exit 1, Status `abgebrochen` mit dem Grund). Die Sperre ist **außen**, nicht in `zurueckschalten`/`weiterMachen`:
+ *   Der Wunsch-Weg ruft beide innerhalb dieses gesperrten Laufs auf. Hochladen und Zurückschalten bekommen `vorUmschalten` (Erneuern).
+ *   Ein zweiter Schreiber (`zweiterSchreiber`) geht als Hinweis und mit **jeder** Statusmeldung dieses Laufs hinaus.
  * - **Ruhig (W5-4b-1):** `ablaufErgebnis` sagt zusätzlich, ob der Lauf „ruhig“ war (nichts geändert, keine Status-Hinweiszeile; die Bau-Hinweise gehen als `hinweise` mit, der Takt vergleicht sie) – der Takt
  *   (`takt.ts`) schreibt solche Läufe nicht in die Konsole. `ablauf` bleibt der Einzellauf mit dem Exit-Code.
  */
 import type { HochladenErgebnis } from './hochladen';
 import type { LaufErgebnis } from './lauf';
+import type { GehalteneSperre, NehmenErgebnis } from './sperre';
 import type { StatusMeldung } from './status';
 import type { WunschAusgang } from './wunsch';
 
@@ -45,6 +52,11 @@ export interface AblaufAusgang {
   /** Die Zeitzone der Gemeinde laut Lauf (`LaufErgebnis.zeitzone`). */
   zeitzone?: string;
   /**
+   * Belegt (W5-4d-1): Ein anderer Bau-Dienst hält die Lauf-Sperre – seine Kennung. Dann ist nichts geschehen (`code` 0, `lokal`
+   * `abgebrochen` = kein lokaler Bau, der erzwungene Neubau des Tages gilt nicht als erledigt).
+   */
+  belegt?: string;
+  /**
    * Das Ergebnis des **lokalen Baus**. Der Takt trägt den erzwungenen Neubau des Tages ein, sobald der lokale Bau nicht abbrach – ein
    * Fehler beim Hochladen ändert daran nichts (erzwungen wird nur der lokale Bau; ihn bei jedem Wiederholversuch zu wiederholen hieße,
    * bei einem Dauerfehler alle 30 Minuten alle Bilder neu zu holen).
@@ -55,11 +67,15 @@ export interface AblaufAusgang {
 export interface AblaufUmgebung {
   /** `erzwingen`: täglicher Neubau ohne Stand-Vergleich (nur der Takt setzt es). */
   lauf: (erzwingen: boolean) => Promise<LaufErgebnis>;
-  /** `null` = kein SFTP eingestellt, nur lokal bauen. */
-  hochladen: ((fingerabdruck: string) => Promise<HochladenErgebnis>) | null;
+  /** `null` = kein SFTP eingestellt, nur lokal bauen. `vorUmschalten`: das Erneuern der Lauf-Sperre (W5-4d-1), falls gehalten. */
+  hochladen:
+    | ((fingerabdruck: string, vorUmschalten?: () => Promise<void>) => Promise<HochladenErgebnis>)
+    | null;
   ausgabe: (text: string, fehler?: boolean) => void;
   /** Den Wunsch der Leitung lesen und ausführen (W5-4b-2, `wunsch.ts`); wirft nie. Fehlt oder ohne `hochladen`: kein Wunsch. */
-  wunsch?: () => Promise<WunschAusgang>;
+  wunsch?: (vorUmschalten?: () => Promise<void>) => Promise<WunschAusgang>;
+  /** Die Lauf-Sperre nehmen (W5-4d-1, `sperreNehmen`); wirft bei Fremdem/vorübergehenden Fehlern. Fehlt oder ohne `hochladen`: keine Sperre. */
+  sperre?: () => Promise<NehmenErgebnis>;
   /** Die Rückmeldung (W5-4a); `laufStart` = Beginn des Laufs in ms. Fehlt: keine Rückmeldung. */
   status?: (meldung: StatusMeldung, laufStart: number) => Promise<boolean | void>;
   jetzt?: () => number;
@@ -70,29 +86,86 @@ export async function ablauf(u: AblaufUmgebung): Promise<number> {
   return (await ablaufErgebnis(u, false)).code;
 }
 
+/** Was die Sperre dem Rest des Laufs mitgibt. */
+interface SperrLage {
+  sperre: GehalteneSperre | null;
+}
+
 export async function ablaufErgebnis(
   u: AblaufUmgebung,
   erzwingen: boolean,
 ): Promise<AblaufAusgang> {
   const start = (u.jetzt ?? Date.now)();
   /** Hat die Rückmeldung eine Hinweiszeile geschrieben? Dann ist der Lauf nicht „ruhig“. */
-  let statusHinweis = false;
-  /** Die Quittung für den Wunsch dieses Laufs (W5-4b-2) – geht mit jeder Statusmeldung hinaus. */
+  const zustand = { statusHinweis: false };
+  /** Der zweite Schreiber dieses Laufs (W5-4d-1) – geht wie die Quittung mit jeder Statusmeldung hinaus. */
+  let zweiter: Pick<StatusMeldung, 'zweiterSchreiber'> = {};
   let quittung: Pick<StatusMeldung, 'wunschZeit' | 'wunschMeldung'> = {};
-  let wunschGetan = false;
   const melden = async (m: StatusMeldung): Promise<void> => {
     if (!u.status) return;
     try {
-      if ((await u.status({ ...m, ...quittung }, start)) === false) statusHinweis = true;
+      if ((await u.status({ ...m, ...quittung, ...zweiter }, start)) === false)
+        zustand.statusHinweis = true;
     } catch {
-      statusHinweis = true;
+      zustand.statusHinweis = true;
       u.ausgabe('  Hinweis: Der Status des Bau-Dienstes konnte nicht gemeldet werden.');
     }
   };
+
+  // Die Lauf-Sperre (W5-4d-1): vor allem anderen, was den Webspace anfasst – auch vor dem Wunsch.
+  const lage: SperrLage = { sperre: null };
+  const sperrHinweise: string[] = [];
+  if (u.hochladen && u.sperre) {
+    let s: NehmenErgebnis;
+    try {
+      s = await u.sperre();
+    } catch (e) {
+      const meldung = e instanceof Error ? e.message : 'Die Lauf-Sperre ließ sich nicht nehmen.';
+      u.ausgabe(`Sperre – ABGEBROCHEN: ${meldung}`, true);
+      await melden({ ergebnis: 'abgebrochen', meldung });
+      return { code: 1, ruhig: null, lokal: 'abgebrochen' };
+    }
+    if (s.art === 'belegt') {
+      u.ausgabe(
+        `Lauf – BELEGT: Ein Bau-Dienst (${s.kennung}) arbeitet gerade – nächster Versuch im normalen Takt.`,
+      );
+      return { code: 0, ruhig: null, lokal: 'abgebrochen', belegt: s.kennung };
+    }
+    lage.sperre = s.sperre;
+    if (s.zweiterSchreiber) zweiter = { zweiterSchreiber: s.zweiterSchreiber };
+    sperrHinweise.push(...s.hinweise);
+    for (const h of s.hinweise) u.ausgabe(`  Hinweis: ${h}`);
+  }
+
+  let a: AblaufAusgang;
+  let freiHinweise: string[] = [];
+  try {
+    a = await gesperrt(u, erzwingen, lage, melden, zustand, (q) => (quittung = q));
+  } finally {
+    if (lage.sperre) {
+      freiHinweise = await lage.sperre.freigeben();
+      for (const h of freiHinweise) u.ausgabe(`  Hinweis: ${h}`);
+    }
+  }
+  const hinweise = [...sperrHinweise, ...(a.hinweise ?? []), ...freiHinweise];
+  return { ...a, ...(hinweise.length ? { hinweise } : {}) };
+}
+
+/** Der Lauf unter der Sperre (oder ohne, wenn keine eingestellt ist). */
+async function gesperrt(
+  u: AblaufUmgebung,
+  erzwingen: boolean,
+  lage: SperrLage,
+  melden: (m: StatusMeldung) => Promise<void>,
+  zustand: { statusHinweis: boolean },
+  quittieren: (q: Pick<StatusMeldung, 'wunschZeit' | 'wunschMeldung'>) => void,
+): Promise<AblaufAusgang> {
+  const vorUmschalten = lage.sperre?.erneuern;
+  let wunschGetan = false;
   if (u.hochladen && u.wunsch) {
     let w: WunschAusgang;
     try {
-      w = await u.wunsch();
+      w = await u.wunsch(vorUmschalten);
     } catch (e) {
       w = {
         art: 'spaeter',
@@ -106,7 +179,7 @@ export async function ablaufErgebnis(
     }
     if (w.art === 'erledigt') {
       u.ausgabe(`Wunsch – ${w.text}`);
-      quittung = w.quittung;
+      quittieren(w.quittung);
       wunschGetan = true;
     }
   }
@@ -133,7 +206,7 @@ export async function ablaufErgebnis(
     });
     return { code: 1, ruhig: null, lokal: r.ergebnis, ...zeit };
   }
-  const h = await u.hochladen(r.fingerabdruck);
+  const h = await u.hochladen(r.fingerabdruck, vorUmschalten);
   u.ausgabe(`Hochladen – ${h.ergebnis.toUpperCase()}: ${h.meldung}`, h.ergebnis === 'abgebrochen');
   for (const x of h.hinweise) u.ausgabe(`  Hinweis: ${x}`);
   u.ausgabe(`${(h.dauerMs / 1000).toFixed(1)} s`);
@@ -146,7 +219,7 @@ export async function ablaufErgebnis(
   });
   const hinweise = [...r.hinweise, ...h.hinweise];
   const ruhig =
-    !statusHinweis && !wunschGetan && r.ergebnis === 'unveraendert'
+    !zustand.statusHinweis && !wunschGetan && r.ergebnis === 'unveraendert'
       ? h.ergebnis === 'online-unveraendert'
         ? 'unveraendert'
         : h.ergebnis === 'angehalten'

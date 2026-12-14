@@ -19,7 +19,8 @@
  *
  * **Sparsam schreiben** (`statusEntscheiden`): `hochgeladen` immer; `online-unveraendert`, ein gleichbleibender `abgebrochen` und ein
  * gleichbleibendes `angehalten` (gleiche Zeit aus der Marke) nur,
- * wenn sich etwas ändert oder der gespeicherte Wert älter als sechs Stunden ist – ein 3-Minuten-Takt soll ChurchTools nicht
+ * wenn sich etwas ändert (auch: ein zweiter Schreiber erscheint, verschwindet oder hat eine andere Kennung, W5-4d-1) oder der gespeicherte
+ * Wert älter als sechs Stunden ist – ein 3-Minuten-Takt soll ChurchTools nicht
  * dauernd beschreiben (und nicht in die Drosselung laufen).
  *
  * **Die Meldung enthält nie ein Geheimnis** (`meldungSaubern`): Schlüssel, Passwort, Kennungen des Webspace, Anmeldedaten in Adressen
@@ -61,6 +62,8 @@ export interface StatusMeldung {
   wunschZeit?: string;
   /** Nur zusammen mit `wunschZeit`: der Wunsch war endgültig nicht ausführbar – warum. */
   wunschMeldung?: string;
+  /** W5-4d-1: ein anderer Bau-Dienst hat binnen einer Stunde auf diesen Webspace geschrieben (`zweiterSchreiber` in `sperre.ts`). */
+  zweiterSchreiber?: { kennung: string; zeit: string };
 }
 
 const esc = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -161,6 +164,8 @@ export function statusEntscheiden(
       : {}),
     ...(wunschZeit ? { wunschZeit } : {}),
     ...(wunschZeit && wunschMeldung ? { wunschMeldung } : {}),
+    // Nur, was DIESER Lauf gesehen hat – nie aus dem alten Status übernommen (sonst verschwände der Hinweis nie).
+    ...(m.zweiterSchreiber ? { zweiterSchreiber: m.zweiterSchreiber } : {}),
   };
   if (m.ergebnis === 'hochgeladen') return neu;
   // Unverändert / gleicher Fehler: nur schreiben, wenn sich etwas ändert oder der Wert alt wird.
@@ -173,6 +178,9 @@ export function statusEntscheiden(
     alt.wunschZeit === neu.wunschZeit &&
     alt.wunschMeldung === neu.wunschMeldung &&
     alt.version === neu.version &&
+    // Erscheinen, Verschwinden und eine andere Kennung zählen – die Zeit nicht: Der andere Dienst schreibt sie alle 3 Minuten neu, sonst
+    // schriebe jeder Lauf nach ChurchTools.
+    alt.zweiterSchreiber?.kennung === neu.zweiterSchreiber?.kennung &&
     laufStart - Date.parse(alt.zeit) < SPAR_MS
   )
     return null;

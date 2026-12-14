@@ -14,6 +14,8 @@
  * 4. `v<neu>/` hochladen – die Dateiliste `.dateien` zuerst (so lässt sich auch ein abgebrochener Upload später gezielt löschen).
  * 5. **Prüfen vor dem Umschalten** (ein Erfolgssignal ist kein Beleg): Wichtige Dateien per HTTP direkt aus `/v<neu>/…` holen, Status
  *    200 UND byte-gleich. Sonst `v<neu>` löschen – die alte Version bleibt online.
+ * 5b. **Lauf-Sperre erneuern** (W5-4d-1, `vorUmschalten`): Gehört die Sperre nicht mehr diesem Lauf (oder lässt es sich nicht prüfen), wird
+ *    nicht umgeschaltet – Abbruch, `v<neu>` wird wie bei jedem Abbruch vor dem Umschalten gelöscht.
  * 6. Umschalten: `.htaccess.neu` hochladen, `rename` über `.htaccess` (atomar). Scheitert der Befehl, wird NACHGESEHEN, welche
  *    Version jetzt eingetragen ist – ein Zeitüberschreitung kann auch heißen „hat geklappt“.
  * 7. Nachprüfen: `/` liefert die neue Startseite, eine unbekannte Adresse 404. Sonst die alte `.htaccess` zurück.
@@ -76,6 +78,8 @@ export interface HochladenUmgebung {
   zufall?: () => string;
   jetzt?: () => number;
   log?: (text: string) => void;
+  /** Direkt vor dem Umschalten (W5-4d-1): die Lauf-Sperre prüfen und erneuern (`GehalteneSperre.erneuern`). Wirft = nicht umschalten. */
+  vorUmschalten?: () => Promise<void>;
 }
 
 interface LokaleDatei {
@@ -322,6 +326,17 @@ export async function hochladen(u: HochladenUmgebung): Promise<HochladenErgebnis
           );
       }
       log(`${v}: Prüfabrufe bestanden`);
+    }
+
+    // 5b. Die Lauf-Sperre muss noch diesem Lauf gehören – sonst nicht umschalten (`v<neu>` wird im Abbruch gelöscht).
+    if (u.vorUmschalten) {
+      try {
+        await u.vorUmschalten();
+      } catch (e) {
+        throw new Abbruch(
+          `${e instanceof Error ? e.message : 'Sperre nicht prüfbar'} – nicht umgeschaltet, die bisherige Version bleibt.`,
+        );
+      }
     }
 
     // 6. Umschalten. Ab hier ist unklar, was online ist, bis nachgesehen wurde.

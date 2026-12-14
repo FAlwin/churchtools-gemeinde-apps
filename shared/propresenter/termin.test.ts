@@ -4,6 +4,7 @@ import {
   playlistName,
   TERMIN_NACHLAUF_MS,
   terminKandidaten,
+  terminSuchen,
   terminWahl,
   terminZeitraum,
 } from './termin';
@@ -80,5 +81,65 @@ describe('playlistName – Datum, bei zwei Terminen am Tag mit Uhrzeit', () => {
     const nachMitternacht = { id: 4, startDate: '2026-12-12T23:30:00Z' };
     expect(playlistName(nachMitternacht, [nachMitternacht, morgen], ZZ)).toBe('13.12.2026 00:30');
     expect(playlistName(morgen, [morgen, nachMitternacht], ZZ)).toBe('13.12.2026 10:00');
+  });
+});
+
+describe('terminSuchen', () => {
+  const punkt = (id: number) => ({ id, title: `P${id}`, duration: 60 });
+  const ablaufMit = (id: number, n: number) => ({
+    id,
+    items: Array.from({ length: n }, (_, i) => punkt(i + 1)),
+  });
+  const keineLive = () => Promise.resolve(null);
+
+  it('nimmt den ersten mit Punkten – ohne Ablauf, leer oder ohne Recht (null) zählen nicht', async () => {
+    const abl = new Map([
+      [A.id, null],
+      [B.id, ablaufMit(9, 0)],
+      [C.id, ablaufMit(7, 2)],
+    ]);
+    const r = await terminSuchen(
+      [A, B, C],
+      (k) => Promise.resolve(abl.get(k.id) ?? null),
+      keineLive,
+    );
+    expect(r?.termin.id).toBe(C.id);
+    expect(r?.ablauf.id).toBe(7);
+  });
+
+  it('ein Termin mit laufender Live-Ansicht geht vor – Stelle 1…n, nicht 0 und nicht das Ende', async () => {
+    const stelle = new Map([
+      [C.id, 3], // Ende bei zwei Punkten
+      [D.id, 2],
+    ]);
+    const r = await terminSuchen(
+      [C, D],
+      (k) => Promise.resolve(ablaufMit(k.id, 2)),
+      (k) => Promise.resolve(stelle.get(k.id) ?? null),
+    );
+    expect(r?.termin.id).toBe(D.id);
+  });
+
+  it('fragt die Live-Stelle nur bei Abläufen mit Punkten und ID', async () => {
+    const gefragt: number[] = [];
+    await terminSuchen(
+      [A, B, C],
+      (k) =>
+        Promise.resolve(
+          k.id === A.id ? null : k.id === B.id ? { items: [punkt(1)] } : ablaufMit(5, 1),
+        ),
+      (k) => (gefragt.push(k.id), Promise.resolve(null)),
+    );
+    expect(gefragt).toEqual([C.id]);
+  });
+
+  it('ohne einen Ablauf: null', async () => {
+    expect(await terminSuchen([A], () => Promise.resolve(null), keineLive)).toBeNull();
+  });
+
+  it('ein Lesefehler ist kein „kein Termin“ – er geht durch', async () => {
+    await expect(
+      terminSuchen([A], () => Promise.reject(new Error('Netz')), keineLive),
+    ).rejects.toThrow('Netz');
   });
 });

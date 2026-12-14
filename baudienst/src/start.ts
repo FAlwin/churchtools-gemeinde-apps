@@ -4,6 +4,7 @@
  *
  * - **Einzellauf:** `npm run lokal --workspace=baudienst` (Werte aus `baudienst/.env.lokal`, Vorlage `.env.lokal.example`): ein Lauf,
  *   eine kurze Zusammenfassung in der Konsole, Exit-Code ≠ 0 bei „abgebrochen“.
+ * - **Wunsch der Leitung (W5-4b-2):** `wunsch.ts` – vor jedem Lauf gelesen und ausgeführt (Zurückschalten/Fortsetzen wie die Befehle).
  * - **Takt (dauerhaft):** `npm start --workspace=baudienst` (mit gesetzter Umgebung; bzw. `start.ts --takt` oder `BAU_TAKT=ja`),
  *   lokal `npm run lokal --workspace=baudienst -- --takt`. Läuft, bis SIGTERM/SIGINT kommt: im Leerlauf sofort Exit 0, während
  *   eines Laufs erst nach dessen Ende (`takt.ts`).
@@ -15,9 +16,12 @@ import { einstellungenAus } from './einstellungen';
 import { hochladen } from './hochladen';
 import { MODUL_KUERZEL, lauf, standardQuellen } from './lauf';
 import { opensshPort } from './sftp';
-import { statusMelden } from './status';
+import { statusMelden, wunschLesen, type StatusUmgebung } from './status';
 import { takt, taktGewuenscht, type Ausgabe } from './takt';
+import { weiterMachen } from './weiter';
+import { wunschAusfuehren } from './wunsch';
 import { AKTUELL } from './ziel';
+import { zurueckschalten } from './zurueck';
 
 const geheim: string[] = [];
 /** Host und Benutzer des Webspace: nicht in den Status (sie sind keine Geheimnisse der Konsole, aber auch nichts für ChurchTools). */
@@ -38,6 +42,14 @@ async function main(): Promise<number> {
   const ct = ctVerbindung({ basis: e.basis, token: e.schluessel, log: ausgabe });
   const quellen = await standardQuellen();
   const sftp = e.sftp;
+  /** Der Anschluss für Status und Wunsch (Bau-Konto); `aus` nimmt die Hinweiszeilen. */
+  const statusUmgebung = (aus: Ausgabe): StatusUmgebung => ({
+    port: ct.modulPort(MODUL_KUERZEL),
+    gruppe: e.gruppe,
+    geheim,
+    kennungen,
+    log: aus,
+  });
   /** Die Verkabelung eines Laufs; `aus` nimmt alle Zeilen (im Takt der Puffer dieses Laufs). */
   const umgebung = (aus: Ausgabe): AblaufUmgebung => ({
     lauf: (erzwingen) =>
@@ -52,19 +64,26 @@ async function main(): Promise<number> {
             log: aus,
           })
       : null,
+    // Der Wunsch der Leitung (Knopf in „Freigaben“, W5-4b-2): derselbe Weg wie `npm run zurueck` / `npm run weiter`.
+    ...(sftp
+      ? {
+          wunsch: () =>
+            wunschAusfuehren({
+              sftp: opensshPort(sftp),
+              lesen: () => wunschLesen(statusUmgebung(aus)),
+              zurueck: () =>
+                zurueckschalten({
+                  sftp: opensshPort(sftp),
+                  websiteAdresse: sftp.websiteAdresse,
+                  grund: 'zurückgeschaltet per Knopf',
+                  log: aus,
+                }),
+              weiter: () => weiterMachen({ sftp: opensshPort(sftp), log: aus }),
+            }),
+        }
+      : {}),
     ausgabe: aus,
-    status: (meldung, laufStart) =>
-      statusMelden(
-        {
-          port: ct.modulPort(MODUL_KUERZEL),
-          gruppe: e.gruppe,
-          geheim,
-          kennungen,
-          log: aus,
-        },
-        meldung,
-        laufStart,
-      ),
+    status: (meldung, laufStart) => statusMelden(statusUmgebung(aus), meldung, laufStart),
   });
 
   if (!taktGewuenscht(process.argv.slice(2), process.env))

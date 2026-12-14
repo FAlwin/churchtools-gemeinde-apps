@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ModulPort, Wert } from '@shared/ct/modulDaten';
 import { wertePfad } from '@shared/ct/modulDaten';
 import { bauStatusAusWerten, type BauStatus } from '@shared/website/bauStatus';
+import { BAUWUNSCH_ART, bauWunschAusWerten, wunschNeu } from '@shared/website/bauWunsch';
 import { kuerzelBaudienst } from '@shared/website/einrichten';
 import {
   SPAR_MS,
@@ -9,6 +10,7 @@ import {
   statusEntscheiden,
   statusMelden,
   statusPort,
+  wunschLesen,
   type StatusMeldung,
 } from './status';
 
@@ -135,18 +137,53 @@ describe('meldungSaubern', () => {
 });
 
 describe('statusPort – die EINE Ausnahme vom „nur lesend“', () => {
-  const anfrage = { json: {}, verweigert: 'v' };
+  const statusWert = JSON.stringify({ art: 'website-baustatus', fassung: 1 });
+  /** Der Wunsch der Leitung liegt in derselben Kategorie (W5-4b-2) – der Dienst schreibt ihn nie. */
+  const wunschWert = JSON.stringify({
+    art: 'website-bauwunsch',
+    fassung: 1,
+    aktion: 'zurueckschalten',
+    zeit: '2026-12-14T10:00:00.000Z',
+  });
+  const anfrage = { json: { value: statusWert }, verweigert: 'v' };
   const bau = () => {
     const c = fakeCt();
+    c.werte.set(BAU, [
+      { id: 12, dataCategoryId: BAU, value: statusWert },
+      { id: 13, dataCategoryId: BAU, value: wunschWert },
+    ]);
     return { c, p: statusPort(c.port, MODUL, BAU) };
   };
 
-  it('erlaubt: Wert in der Status-Kategorie anlegen (POST) und ändern (PUT)', async () => {
+  it('erlaubt: Status in der Status-Kategorie anlegen (POST) und einen vorhandenen Status ändern (PUT)', async () => {
     const { c, p } = bau();
     await p.schreibe(wertePfad(MODUL, BAU), { method: 'POST', ...anfrage });
     await p.schreibe(`${wertePfad(MODUL, BAU)}/12`, { method: 'PUT', ...anfrage });
     expect(c.schreibzugriffe()).toHaveLength(2);
   });
+
+  const wunschVerboten: [string, 'POST' | 'PUT', string, string][] = [
+    ['den Wunsch als neuen Wert anlegen', 'POST', '', wunschWert],
+    ['den Wunsch über seine ID überschreiben (mit Wunsch-Inhalt)', 'PUT', '/13', wunschWert],
+    ['den Wunsch über seine ID mit Status-Inhalt überschreiben', 'PUT', '/13', statusWert],
+    ['einen Status-Wert mit Wunsch-Inhalt füllen', 'PUT', '/12', wunschWert],
+    ['einen Wert, den es nicht gibt (PUT)', 'PUT', '/99', statusWert],
+    ['einen Inhalt ohne JSON', 'POST', '', 'kein JSON'],
+  ];
+  it.each(wunschVerboten)(
+    'verboten (wirft, sendet nichts): %s',
+    async (_n, methode, anhang, wert) => {
+      const { c, p } = bau();
+      await expect(
+        p.schreibe(`${wertePfad(MODUL, BAU)}${anhang}`, {
+          method: methode,
+          json: { value: wert },
+          verweigert: 'v',
+        }),
+      ).rejects.toThrow(/nur seinen Status/);
+      expect(c.log).toEqual([]);
+    },
+  );
 
   const verboten: [string, 'POST' | 'PUT' | 'DELETE', () => string][] = [
     ['eine andere Kategorie (POST)', 'POST', () => wertePfad(MODUL, FREMD)],
@@ -398,5 +435,136 @@ describe('statusMelden', () => {
     c.steuerung.schreibFehler = fehler(503, 'weg');
     await statusMelden(u, { ergebnis: 'abgebrochen', meldung: 'x' }, T0 + 1000);
     expect(JSON.stringify(c.werte.get(BAU))).toBe(vorher);
+  });
+});
+
+describe('Quittung für den Wunsch der Leitung (W5-4b-2)', () => {
+  const W1 = '2026-12-14T10:00:00.000Z';
+  const W2 = '2026-12-14T10:30:00.000Z';
+  const alt = (extra: Partial<BauStatus> = {}): BauStatus => ({
+    art: 'website-baustatus',
+    fassung: 1,
+    zeit: new Date(T0).toISOString(),
+    ergebnis: 'online-unveraendert',
+    version: 4,
+    onlineSeit: '2026-12-14T08:00:00.000Z',
+    ...extra,
+  });
+  const unv: StatusMeldung = { ergebnis: 'online-unveraendert', version: 4 };
+
+  it('eine neue Quittung geht in den Status – auch wenn sonst NICHTS anders ist: die Sparregel verschluckt sie nie', () => {
+    const n = statusEntscheiden(alt(), { ...unv, wunschZeit: W1 }, T0 + 1000, T0 + 1000);
+    expect(n).toMatchObject({ wunschZeit: W1 });
+    // Dieselbe Quittung ein zweites Mal: nichts zu schreiben.
+    expect(
+      statusEntscheiden(alt({ wunschZeit: W1 }), { ...unv, wunschZeit: W1 }, T0 + 1000, T0 + 1000),
+    ).toBeNull();
+    // Eine NEUERE Quittung (zweiter Wunsch) ist wieder eine Änderung.
+    expect(
+      statusEntscheiden(alt({ wunschZeit: W1 }), { ...unv, wunschZeit: W2 }, T0 + 1000, T0 + 1000),
+    ).toMatchObject({ wunschZeit: W2 });
+  });
+
+  it('eine neue Meldung zur selben Quittungszeit ändert den Status, und eine neue Quittung ersetzt die alte Meldung', () => {
+    const a = alt({ wunschZeit: W1, wunschMeldung: 'alt' });
+    expect(
+      statusEntscheiden(a, { ...unv, wunschZeit: W1, wunschMeldung: 'neu' }, T0 + 1000, T0 + 1000),
+    ).toMatchObject({ wunschMeldung: 'neu' });
+    const ersetzt = statusEntscheiden(a, { ...unv, wunschZeit: W2 }, T0 + 1000, T0 + 1000);
+    expect(ersetzt).toMatchObject({ wunschZeit: W2 });
+    expect(ersetzt).not.toHaveProperty('wunschMeldung');
+  });
+
+  it('die Quittung BLEIBT von Status zu Status erhalten (auch bei Fehlern und `angehalten`) – sonst führte der nächste Lauf denselben Wunsch noch einmal aus', () => {
+    const a = alt({ wunschZeit: W1, wunschMeldung: 'keine ältere Version' });
+    for (const m of [
+      unv,
+      hochgeladen,
+      { ergebnis: 'abgebrochen', meldung: 'kaputt' } as StatusMeldung,
+      { ergebnis: 'angehalten', angehaltenSeit: '2026-12-14T14:10:00.000Z' } as StatusMeldung,
+    ])
+      expect(statusEntscheiden(a, m, T0 + SPAR_MS, T0 + SPAR_MS)).toMatchObject({
+        wunschZeit: W1,
+        wunschMeldung: 'keine ältere Version',
+      });
+    // Und die Sparregel schreibt wegen der übernommenen Quittung nichts zusätzlich.
+    expect(statusEntscheiden(a, unv, T0 + 1000, T0 + 1000)).toBeNull();
+  });
+
+  describe('mit ChurchTools', () => {
+    const wunschText = JSON.stringify({
+      art: BAUWUNSCH_ART,
+      fassung: 1,
+      aktion: 'zurueckschalten',
+      zeit: W1,
+    });
+    const mitWunsch = () => {
+      const c = fakeCt();
+      c.werte.set(BAU, [{ id: 40, dataCategoryId: BAU, value: wunschText }]);
+      return c;
+    };
+
+    it('`wunschLesen`: Wunsch und bisherige Quittung aus EINEM Lesen; nach dem Quittieren ist der Wunsch nicht mehr neu', async () => {
+      const c = mitWunsch();
+      const { u } = umgebung(c);
+      const vorher = await wunschLesen(u);
+      expect(vorher.wunsch?.aktion).toBe('zurueckschalten');
+      expect(vorher.quittiert).toBeUndefined();
+      expect(wunschNeu(vorher.wunsch, vorher.quittiert)).toBe(true);
+      await statusMelden(u, { ...unv, wunschZeit: W1 }, T0);
+      const nachher = await wunschLesen(u);
+      expect(nachher.quittiert).toBe(W1);
+      expect(wunschNeu(nachher.wunsch, nachher.quittiert)).toBe(false);
+    });
+
+    it('der Dienst schreibt den Wunsch NIE: nach Quittungen und Statuswechseln steht er unverändert da, geschrieben wird nur der Status', async () => {
+      const c = mitWunsch();
+      const { u } = umgebung(c);
+      await statusMelden(u, { ...unv, wunschZeit: W1 }, T0);
+      await statusMelden(u, hochgeladen, T0 + 60_000);
+      await statusMelden(u, { ergebnis: 'abgebrochen', meldung: 'kaputt' }, T0 + 120_000);
+      expect(c.werte.get(BAU)?.find((w) => w.id === 40)?.value).toBe(wunschText);
+      expect(bauWunschAusWerten(c.werte.get(BAU) ?? [])?.zeit).toBe(W1);
+      expect(c.log.some((z) => z.endsWith('/40'))).toBe(false);
+      expect(c.gespeichert()).toMatchObject({ ergebnis: 'abgebrochen', wunschZeit: W1 });
+    });
+
+    it('die Meldung zur Quittung wird gesäubert wie jede Meldung – kein Passwort, kein Host', async () => {
+      const c = mitWunsch();
+      const { u } = umgebung(c);
+      await statusMelden(
+        u,
+        { ...unv, wunschZeit: W1, wunschMeldung: 'Fehler bei webuser@sftp.example.de: Passwort!9' },
+        T0,
+      );
+      const m = c.gespeichert()?.wunschMeldung ?? '';
+      expect(m).not.toMatch(/webuser|sftp\.example|Passwort!9/);
+      expect(m).toContain('***');
+    });
+
+    it('keine Kategorie / kein Leserecht an den Werten: kein Wunsch, kein Fehler (dauerhaft, blockiert keine Läufe)', async () => {
+      const ohne = fakeCt([{ id: 1, shorty: 'entwuerfe-g344' }]);
+      expect(await wunschLesen(umgebung(ohne).u)).toEqual({ wunsch: null, quittiert: undefined });
+      const c = mitWunsch();
+      const port = {
+        ...c.port,
+        daten: ((pfad: string) =>
+          /customdatavalues/.test(pfad)
+            ? Promise.reject(fehler(403, 'kein Recht'))
+            : c.port.daten(pfad)) as typeof c.port.daten,
+      };
+      expect(await wunschLesen({ ...umgebung(c).u, port })).toEqual({
+        wunsch: null,
+        quittiert: undefined,
+      });
+    });
+
+    it('vorübergehende Lesefehler (503, Netz) werden GEWORFEN – nie „kein Wunsch“', async () => {
+      for (const status of [503, 429, 500]) {
+        const c = mitWunsch();
+        c.steuerung.leseFehler = fehler(status, 'weg');
+        await expect(wunschLesen(umgebung(c).u)).rejects.toMatchObject({ status });
+      }
+    });
   });
 });

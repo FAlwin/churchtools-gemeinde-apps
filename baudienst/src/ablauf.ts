@@ -12,12 +12,18 @@
  *   Ohne SFTP gibt es keinen Status: „online“ ließe sich nicht behaupten.
  * - **Angehalten (W5-4b-1):** Meldet das Hochladen `angehalten` (Marke auf dem Webspace), ist das kein Fehler (Exit 0); der Status
  *   `angehalten` geht mit der Zeit aus der Marke hinaus.
+ * - **Wunsch der Leitung (W5-4b-2):** Mit SFTP und `wunsch` wird **vor dem Bauen** der Wunsch gelesen und ausgeführt (`wunsch.ts`) –
+ *   auch wenn der Bau danach abbricht. Erledigt → die Quittung geht mit JEDER Statusmeldung dieses Laufs hinaus, der Lauf geht normal
+ *   weiter (nach „Fortsetzen“ lädt er in demselben Durchgang hoch; nach „Zurückschalten“ meldet das Hochladen `angehalten`) und ist
+ *   **nie ruhig**. Vorübergehend gescheitert → nichts quittiert, **nichts gebaut oder hochgeladen**, Exit 1 (der Takt wartet wie nach
+ *   jedem Fehler); der Status sagt `abgebrochen` mit dem Grund.
  * - **Ruhig (W5-4b-1):** `ablaufErgebnis` sagt zusätzlich, ob der Lauf „ruhig“ war (nichts geändert, keine Status-Hinweiszeile; die Bau-Hinweise gehen als `hinweise` mit, der Takt vergleicht sie) – der Takt
  *   (`takt.ts`) schreibt solche Läufe nicht in die Konsole. `ablauf` bleibt der Einzellauf mit dem Exit-Code.
  */
 import type { HochladenErgebnis } from './hochladen';
 import type { LaufErgebnis } from './lauf';
 import type { StatusMeldung } from './status';
+import type { WunschAusgang } from './wunsch';
 
 /** Was ein Lauf für den Takt hinterlässt. */
 export interface AblaufAusgang {
@@ -52,6 +58,8 @@ export interface AblaufUmgebung {
   /** `null` = kein SFTP eingestellt, nur lokal bauen. */
   hochladen: ((fingerabdruck: string) => Promise<HochladenErgebnis>) | null;
   ausgabe: (text: string, fehler?: boolean) => void;
+  /** Den Wunsch der Leitung lesen und ausführen (W5-4b-2, `wunsch.ts`); wirft nie. Fehlt oder ohne `hochladen`: kein Wunsch. */
+  wunsch?: () => Promise<WunschAusgang>;
   /** Die Rückmeldung (W5-4a); `laufStart` = Beginn des Laufs in ms. Fehlt: keine Rückmeldung. */
   status?: (meldung: StatusMeldung, laufStart: number) => Promise<boolean | void>;
   jetzt?: () => number;
@@ -69,15 +77,39 @@ export async function ablaufErgebnis(
   const start = (u.jetzt ?? Date.now)();
   /** Hat die Rückmeldung eine Hinweiszeile geschrieben? Dann ist der Lauf nicht „ruhig“. */
   let statusHinweis = false;
+  /** Die Quittung für den Wunsch dieses Laufs (W5-4b-2) – geht mit jeder Statusmeldung hinaus. */
+  let quittung: Pick<StatusMeldung, 'wunschZeit' | 'wunschMeldung'> = {};
+  let wunschGetan = false;
   const melden = async (m: StatusMeldung): Promise<void> => {
     if (!u.status) return;
     try {
-      if ((await u.status(m, start)) === false) statusHinweis = true;
+      if ((await u.status({ ...m, ...quittung }, start)) === false) statusHinweis = true;
     } catch {
       statusHinweis = true;
       u.ausgabe('  Hinweis: Der Status des Bau-Dienstes konnte nicht gemeldet werden.');
     }
   };
+  if (u.hochladen && u.wunsch) {
+    let w: WunschAusgang;
+    try {
+      w = await u.wunsch();
+    } catch (e) {
+      w = {
+        art: 'spaeter',
+        meldung: `Der Wunsch der Leitung konnte nicht bearbeitet werden (${e instanceof Error ? e.message : 'unbekannt'}).`,
+      };
+    }
+    if (w.art === 'spaeter') {
+      u.ausgabe(`Wunsch – VERSCHOBEN: ${w.meldung}`, true);
+      await melden({ ergebnis: 'abgebrochen', meldung: w.meldung });
+      return { code: 1, ruhig: null, lokal: 'abgebrochen' };
+    }
+    if (w.art === 'erledigt') {
+      u.ausgabe(`Wunsch – ${w.text}`);
+      quittung = w.quittung;
+      wunschGetan = true;
+    }
+  }
   const r = await u.lauf(erzwingen);
   const zeit = r.zeitzone ? { zeitzone: r.zeitzone } : {};
   u.ausgabe(`Bau – ${r.ergebnis.toUpperCase()}: ${r.meldung}`, r.ergebnis === 'abgebrochen');
@@ -114,7 +146,7 @@ export async function ablaufErgebnis(
   });
   const hinweise = [...r.hinweise, ...h.hinweise];
   const ruhig =
-    !statusHinweis && r.ergebnis === 'unveraendert'
+    !statusHinweis && !wunschGetan && r.ergebnis === 'unveraendert'
       ? h.ergebnis === 'online-unveraendert'
         ? 'unveraendert'
         : h.ergebnis === 'angehalten'

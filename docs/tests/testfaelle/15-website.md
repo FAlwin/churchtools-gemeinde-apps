@@ -871,3 +871,30 @@ mit **Kategorie sehen, Daten sehen, anlegen und ändern** an `baudienst-g<ID>` (
 - **Historie:** neu mit W5-4b-1 (14.12.2026)
 
 </details>
+
+### TF-WEBSITE-26 · Notbremse-Knopf: „Zurückschalten und anhalten“ und „Fortsetzen“ für die Leitung
+
+**Das brauchst du:** Die Test-Instanz mit eingerichteter Website, der Bau-Dienst im Takt mit SFTP-Zugang zu `neu.ecg-donrath.de` (Test-Webspace, **nie** der Live-WordPress-Ordner) und mindestens zwei Versionen auf dem Webspace; vorher hat ein Admin einmal **„Rechte setzen“** für die Website gedrückt (sonst zeigt „Wer darf was“ bei der Leitung „weicht ab“); ein Konto der **Leitung der Website**, eines eines **Redakteurs** und eines der **Leitung einer Untergruppe**.
+
+**Das muss passieren:**
+
+1. **Wer ihn sieht:** Im Reiter „Freigaben“ zeigt nur das Konto der Website-Leitung neben der Zeile „Online seit …“ den leisen Knopf **„Zurückschalten und anhalten …“**. Redakteur und Leitung der Untergruppe sehen die Zeile, aber **keinen** Knopf. Ohne Status des Bau-Dienstes (Dienst noch nie gelaufen) gibt es auch für die Leitung keinen Knopf.
+2. **Rückfrage:** Klick → Fenster mit „Die Website wird auf die vorige Fassung zurückgeschaltet. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt …“. **Abbrechen** schreibt nichts.
+3. **Zurückschalten:** Bestätigen. Der Knopf ist weg, die Zeile heißt **„Wird angehalten …“** (ruhig). Binnen etwa 3 Minuten (Reiter neu laden) steht in Warnfarbe „Online-Stellen ist angehalten (seit …) – neue Freigaben gehen erst danach online.“, `https://neu.ecg-donrath.de/` zeigt die vorige Fassung, auf dem Webspace liegt `.angehalten`. Der Knopf heißt jetzt **„Fortsetzen …“**.
+4. **Nur einmal:** Den Wunsch zweimal kurz nacheinander schicken (zweiter Browser): Es wird nur **eine** Version zurückgeschaltet, nicht zwei.
+5. **Freigabe bleibt offline:** Etwas freigeben, mehrere Takte abwarten – die Website bleibt auf der vorigen Fassung.
+6. **Fortsetzen:** „Fortsetzen …“ bestätigen. Zeile „Wird fortgesetzt …“, binnen etwa 3 Minuten geht die wartende Freigabe online, die Zeile zeigt wieder „Online seit …“, der Knopf wieder „Zurückschalten und anhalten …“.
+7. **Dienst gestoppt:** Den Dienst anhalten, den Knopf drücken: Nach 15 Minuten steht in Warnfarbe „Der Bau-Dienst hat den Wunsch noch nicht ausgeführt (seit …)“. Dienst wieder starten: Der Wunsch wird ausgeführt.
+8. **Vorübergehender Fehler:** SFTP-Passwort absichtlich falsch, Knopf drücken: Die Zeile bleibt „Wird angehalten …“, der Dienst meldet den Abbruch und versucht es später; mit richtigem Passwort wird der Wunsch ausgeführt – nicht doppelt.
+9. **Nicht möglich:** Nur eine Version auf dem Webspace, Knopf „Zurückschalten“: Der Dienst quittiert mit Meldung, die Zeile zeigt „Zurückschalten und anhalten ist nicht gelungen: …“ und es wird nicht alle 3 Minuten neu versucht.
+10. **Kein Recht:** Dem Konto der Leitung in ChurchTools das Anlegen/Ändern an der Status-Kategorie entziehen, Seite neu laden: der Knopf ist weg.
+11. **Handy-Breite:** Zeile und Knopf brechen um, nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/website/bauWunsch.ts`, `shared/website/bauStatus.ts`, `shared/website/rechte.ts`, `shared/website/zugang.ts`, `shared/ct/modulRechte.ts`, `baudienst/src/wunsch.ts`, `baudienst/src/status.ts`, `baudienst/src/ablauf.ts`, `baudienst/src/start.ts`, `baudienst/src/zurueck.ts`, `baudienst/src/weiter.ts`, `website/src/Freigaben.tsx`, `website/src/daten.ts`, `website/src/start.ts`, `website/src/App.tsx`
+- **Automatisiert:** teilweise – `shared/website/bauWunsch.test.ts` (Wert, Schreiben, Zeile und Knopf samt 15 Minuten), `shared/website/rechte.test.ts` und `website/src/rechte.test.ts` (Leitung schreibt, Redakteur und Untergruppen nicht, Abweichung), `shared/website/zugang.test.ts` und `website/src/start.test.ts` (Knopf-Recht), `baudienst/src/wunsch.test.ts` (nur einmal, nicht doppelt zurückschalten, vorübergehend/endgültig), `baudienst/src/ablauf.test.ts`, `baudienst/src/status.test.ts` (Quittung, Sparregel, enger Schreibanschluss, Dienst schreibt den Wunsch nie), `baudienst/src/zurueck.test.ts` und `weiter.test.ts` (endgültig/vorübergehend), `website/src/Freigaben.notbremse.test.tsx`, `website/src/daten.bauwunsch.test.ts`; ob ChurchTools die Rechte und Werte so annimmt und der echte Takt mit echtem Webspace, nur von Hand
+- **Historie:** neu mit W5-4b-2 (14.12.2026)
+
+</details>

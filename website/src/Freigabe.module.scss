@@ -7,6 +7,14 @@
   gap: 16px;
 }
 
+// Zeile des Bau-Dienstes und – nur für die Leitung – der leise Knopf dazu (W5-4b-2).
+.bauKopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
 // Die Zeile des Bau-Dienstes (W5-4a): ruhig in der zweiten Textfarbe; Gescheitert / nicht gemeldet in der Warnfarbe (kein Rot, kein Band).
 .bauZeile {
   margin: 0;

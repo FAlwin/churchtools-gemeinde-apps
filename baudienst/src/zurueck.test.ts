@@ -205,3 +205,72 @@ describe('zurückschalten', () => {
     expect(r.meldung).toMatch(/Marke \.angehalten bleibt/);
   });
 });
+
+describe('zurückschalten – endgültig oder vorübergehend (W5-4b-2, für den Knopf)', () => {
+  it('ein Erfolg trägt kein Kennzeichen', async () => {
+    expect((await los(webspace())).endgueltig).toBeUndefined();
+  });
+
+  const endgueltig: [string, () => FakeWebspace][] = [
+    ['keine ältere Version', () => webspace(1)],
+    [
+      'keine .htaccess',
+      () => {
+        const ws = webspace();
+        ws.dateien.delete('.htaccess');
+        return ws;
+      },
+    ],
+    ['eine fremde .htaccess', () => webspace().datei('.htaccess', '# WordPress\n')],
+    ['fremde Dateien auf dem Webspace', () => webspace().datei('wp-config.php', 'x')],
+    [
+      'die vorherige Version hat keine lesbare .dateien',
+      () => {
+        const ws = webspace();
+        ws.dateien.set('v1/.dateien', Buffer.from('kaputt'));
+        return ws;
+      },
+    ],
+  ];
+  it.each(endgueltig)('endgültig (ein neuer Versuch ändert nichts): %s', async (_n, bau) => {
+    const ws = bau();
+    const r = await los(ws);
+    expect(r).toMatchObject({ ergebnis: 'abgebrochen', endgueltig: true });
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('vorübergehend: die vorherige Version ist nur halb da / nicht erreichbar (HTTP) – noch nichts geschrieben', async () => {
+    const ws = webspace();
+    ws.datei('v1/index.html', 'Sta');
+    const r = await los(ws);
+    expect(r).toMatchObject({ ergebnis: 'abgebrochen', endgueltig: false });
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('vorübergehend: SFTP wirft beim Lesen (Netz) – noch nichts geschrieben', async () => {
+    const ws = webspace();
+    ws.holenFehler = () => true;
+    const r = await los(ws);
+    expect(r).toMatchObject({ ergebnis: 'abgebrochen', endgueltig: false });
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('NACH der Marke ist es endgültig – ein zweiter Versuch sähe „schon angehalten“ und schaltete nie zurück: das Umschalten scheitert (Netz)', async () => {
+    const ws = webspace();
+    ws.fehler = (b) => b.startsWith('put .htaccess.neu');
+    const r = await los(ws);
+    expect(r).toMatchObject({ ergebnis: 'abgebrochen', endgueltig: true });
+    expect(ws.dateien.has(ANGEHALTEN)).toBe(true);
+    expect(r.meldung).toMatch(/Marke \.angehalten bleibt/);
+  });
+
+  it('NACH der Marke: scheitert die Nachprüfung (die .htaccess kommt zurück), ist es endgültig', async () => {
+    const ws = webspace();
+    const normal = fakeWeb(ws, ADRESSE);
+    const holen = ((a: string, i?: RequestInit) =>
+      a === `${ADRESSE}/`
+        ? Promise.resolve(new Response('x', { status: 500 }))
+        : normal(a, i)) as typeof fetch;
+    expect(await los(ws, holen)).toMatchObject({ ergebnis: 'abgebrochen', endgueltig: true });
+  });
+});

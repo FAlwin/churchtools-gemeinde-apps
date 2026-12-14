@@ -282,6 +282,7 @@ export function App() {
                 gemeinde={editor.gemeinde}
                 gruppe={gruppe}
                 bereiche={bereichsNamen}
+                darfNotbremse={editor.notbremse === true}
                 onGeaendert={() => setFreigabeStand((n) => n + 1)}
               />
             </BilderProvider>

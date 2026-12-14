@@ -71,3 +71,38 @@ describe('weiter – die Angehalten-Marke löschen', () => {
     expect(ws.schreibend).toEqual([]);
   });
 });
+
+describe('weiter – endgültig oder vorübergehend (W5-4b-2, für den Knopf)', () => {
+  it('Fremdes auf dem Webspace: endgültig', async () => {
+    const ws = webspace().datei(ANGEHALTEN, MARKE).datei('wp-config.php', 'x');
+    expect(await weiterMachen({ sftp: ws })).toMatchObject({
+      ergebnis: 'abgebrochen',
+      endgueltig: true,
+    });
+  });
+
+  it('SFTP scheitert beim Löschen: vorübergehend (die Marke bleibt, ein neuer Versuch lohnt)', async () => {
+    const ws = webspace().datei(ANGEHALTEN, MARKE);
+    ws.fehler = (b) => b.startsWith('rm ');
+    expect(await weiterMachen({ sftp: ws })).toMatchObject({
+      ergebnis: 'abgebrochen',
+      endgueltig: false,
+    });
+  });
+
+  it('SFTP scheitert schon beim Lesen: vorübergehend', async () => {
+    const ws = webspace().datei(ANGEHALTEN, MARKE);
+    ws.liste = () => Promise.reject(new Error('Netz'));
+    expect(await weiterMachen({ sftp: ws })).toMatchObject({
+      ergebnis: 'abgebrochen',
+      endgueltig: false,
+    });
+  });
+
+  it('ein Erfolg und „nicht angehalten“ tragen kein Kennzeichen', async () => {
+    expect(
+      (await weiterMachen({ sftp: webspace().datei(ANGEHALTEN, MARKE) })).endgueltig,
+    ).toBeUndefined();
+    expect((await weiterMachen({ sftp: webspace() })).endgueltig).toBeUndefined();
+  });
+});

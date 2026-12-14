@@ -5,7 +5,14 @@
  *
  * **Das ist das EINZIGE, was der Dienst in ChurchTools schreibt.** Der Lauf selbst (`lauf.ts`, `nurLesend`) bleibt strikt lesend;
  * hier gibt es einen eigenen, engen Anschluss (`statusPort`): nur Werte genau dieser einen Kategorie, nur Anlegen (`POST`) und
- * Ändern (`PUT`), nie Löschen, nie eine Kategorie anlegen, nie ein anderes Modul. Alles andere wirft, ohne etwas zu senden.
+ * Ändern (`PUT`), nie Löschen, nie eine Kategorie anlegen, nie ein anderes Modul – und seit W5-4b-2 **nur Werte der Art
+ * `website-baustatus`**: Der Wunsch der Leitung (`website-bauwunsch`) liegt in derselben Kategorie, und der Dienst schreibt ihn
+ * nie (weder als neuen Wert noch über die ID des Wunsches). Alles andere wirft, ohne etwas zu senden.
+ *
+ * **Den Wunsch lesen** (`wunschLesen`, W5-4b-2): Lesen läuft über den normalen Anschluss; das Bau-Konto hat in der Kategorie nur
+ * „Sehen“. Die Quittung (`wunschZeit`/`wunschMeldung`) geht mit dem Status hinaus – `statusEntscheiden` übernimmt sie von Status zu
+ * Status (sonst verlöre der nächste Lauf sie und führte denselben Wunsch noch einmal aus) und die Sparregel verschluckt eine neue
+ * nie.
  *
  * **Ein Fehler beim Melden macht den Lauf nicht kaputt** („vorübergehend ist nicht ungültig“): fehlende Kategorie, fehlendes Recht
  * (403), 5xx, Netz – es bleibt bei einer Hinweiszeile in der Konsole; nichts wird gelöscht, der Exit-Code hängt nie davon ab.
@@ -27,12 +34,14 @@ import {
   type ModulPort,
 } from '@shared/ct/modulDaten';
 import {
+  BAUSTATUS_ART,
   MELDUNG_MAX,
   bauStatusAusWerten,
   bauStatusSchreiben,
   type BauErgebnis,
   type BauStatus,
 } from '@shared/website/bauStatus';
+import { bauWunschAusWerten, type BauWunsch } from '@shared/website/bauWunsch';
 import { kuerzelBaudienst } from '@shared/website/einrichten';
 
 /** So lange darf ein unveränderter Status stehen, bevor seine `zeit` aufgefrischt wird. */
@@ -48,6 +57,10 @@ export interface StatusMeldung {
   fingerabdruck?: string;
   /** Die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`). */
   freigabeZeit?: string;
+  /** Die Quittung für den Wunsch der Leitung (W5-4b-2): dessen `zeit`, unverändert. Fehlt: nichts zu quittieren, die alte bleibt. */
+  wunschZeit?: string;
+  /** Nur zusammen mit `wunschZeit`: der Wunsch war endgültig nicht ausführbar – warum. */
+  wunschMeldung?: string;
 }
 
 const esc = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -77,24 +90,38 @@ export function meldungSaubern(
   return t.length > MELDUNG_MAX ? `${t.slice(0, MELDUNG_MAX - 1)}…` : t;
 }
 
+/** Ist das ein Status-Wert (`art` im JSON des Werts)? */
+const istStatusText = (value: unknown): boolean => {
+  if (typeof value !== 'string') return false;
+  try {
+    return (JSON.parse(value) as { art?: unknown } | null)?.art === BAUSTATUS_ART;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * **Der enge Schreib-Anschluss:** wie `p`, aber `schreibe` lässt nur durch, was den Status betrifft – `POST` auf die Werte der
  * Kategorie `kategorie` im Modul `modul` und `PUT` auf einen Wert darin. Der Pfad wird **genau** verglichen (Kategorie 12 ist nicht
- * 123, kein Umweg über `..`).
+ * 123, kein Umweg über `..`). **Und nur Status** (W5-4b-2): Der geschriebene Inhalt muss ein Status sein, und ein `PUT` trifft nur
+ * einen Wert, der **jetzt** ein Status ist (frisch gelesen) – nie den Wunsch der Leitung, der in derselben Kategorie liegt.
  */
 export function statusPort(p: ModulPort, modul: number, kategorie: number): ModulPort {
   const werte = wertePfad(modul, kategorie);
+  const verboten = (): Promise<never> =>
+    Promise.reject(new Error('Der Bau-Dienst darf nur seinen Status schreiben, sonst nichts.'));
   return {
     ...p,
-    schreibe: (pfad, auftrag) => {
-      const erlaubt =
-        (auftrag.method === 'POST' && pfad === werte) ||
-        (auftrag.method === 'PUT' && new RegExp(`^${esc(werte)}/\\d+$`).test(pfad));
-      return erlaubt
-        ? p.schreibe(pfad, auftrag)
-        : Promise.reject(
-            new Error('Der Bau-Dienst darf nur seinen Status schreiben, sonst nichts.'),
-          );
+    schreibe: async (pfad, auftrag) => {
+      if (!istStatusText((auftrag.json as { value?: unknown } | undefined)?.value))
+        return verboten();
+      if (auftrag.method === 'POST' && pfad === werte) return p.schreibe(pfad, auftrag);
+      if (auftrag.method === 'PUT' && new RegExp(`^${esc(werte)}/(\\d+)$`).test(pfad)) {
+        const id = Number(pfad.slice(werte.length + 1));
+        const ziel = (await werteLesen(p, modul, kategorie)).find((w) => w.id === id);
+        if (ziel && istStatusText(ziel.value)) return p.schreibe(pfad, auftrag);
+      }
+      return verboten();
     },
   };
 }
@@ -112,6 +139,9 @@ export function statusEntscheiden(
   const iso = (ms: number): string => new Date(ms).toISOString();
   const freigabeZeit =
     m.freigabeZeit ?? (m.ergebnis === 'abgebrochen' ? alt?.freigabeZeit : undefined);
+  // Die Quittung (W5-4b-2): eine neue ersetzt die alte samt Meldung; sonst bleibt die alte bestehen – sie darf nie verschwinden.
+  const wunschZeit = m.wunschZeit ?? alt?.wunschZeit;
+  const wunschMeldung = m.wunschZeit ? m.wunschMeldung : alt?.wunschMeldung;
   const neu: BauStatus = {
     art: 'website-baustatus',
     fassung: 1,
@@ -129,6 +159,8 @@ export function statusEntscheiden(
     ...(m.ergebnis === 'angehalten' && m.angehaltenSeit
       ? { angehaltenSeit: m.angehaltenSeit }
       : {}),
+    ...(wunschZeit ? { wunschZeit } : {}),
+    ...(wunschZeit && wunschMeldung ? { wunschMeldung } : {}),
   };
   if (m.ergebnis === 'hochgeladen') return neu;
   // Unverändert / gleicher Fehler: nur schreiben, wenn sich etwas ändert oder der Wert alt wird.
@@ -138,6 +170,8 @@ export function statusEntscheiden(
     alt.meldung === neu.meldung &&
     alt.freigabeZeit === neu.freigabeZeit &&
     alt.angehaltenSeit === neu.angehaltenSeit &&
+    alt.wunschZeit === neu.wunschZeit &&
+    alt.wunschMeldung === neu.wunschMeldung &&
     alt.version === neu.version &&
     laufStart - Date.parse(alt.zeit) < SPAR_MS
   )
@@ -164,6 +198,41 @@ const hinweis = (u: StatusUmgebung, e: unknown): string =>
     e instanceof Error ? ` (${meldungSaubern(e.message, u.geheim, u.kennungen)})` : ''
   }`;
 
+/** Modul und Status-Kategorie – `null`, wenn es die Kategorie nicht gibt oder man sie nicht sieht. Ein Lesefehler wird geworfen. */
+async function statusKategorie(
+  u: StatusUmgebung,
+): Promise<{ modul: number; kategorie: number } | null> {
+  const modul = await modulSuchen(u.port, 'Die Erweiterung „Website“');
+  const liste = await kategorienLesen(u.port, modul);
+  const kategorie = kategorieAusListe(liste, kuerzelBaudienst(u.gruppe));
+  return kategorie === null ? null : { modul, kategorie };
+}
+
+/** Was der Dienst vom Wunsch der Leitung wissen muss: der Wunsch und die `zeit`, die er zuletzt quittiert hat. */
+export interface WunschStand {
+  wunsch: BauWunsch | null;
+  quittiert: string | undefined;
+}
+
+/**
+ * **Den Wunsch lesen** (W5-4b-2): der Wunsch und `wunschZeit` des Status, aus EINEM Lesen der Werte. Gibt es die Kategorie nicht
+ * (oder sieht das Bau-Konto sie nicht), gibt es auch keinen Wunsch, der sich lesen ließe: `{ wunsch: null }` – das ist dauerhaft
+ * und kein Grund, Läufe zu blockieren. **Jeder andere Fehler wird geworfen** (Netz, 5xx, Drosselung): Ein vorübergehender Fehler ist
+ * nicht „kein Wunsch“ – sonst ginge ein wartender Notstopp in dem Moment unter, in dem ChurchTools wackelt.
+ */
+export async function wunschLesen(u: StatusUmgebung): Promise<WunschStand> {
+  const k = await statusKategorie(u);
+  if (!k) return { wunsch: null, quittiert: undefined };
+  let werte;
+  try {
+    werte = await werteLesen(u.port, k.modul, k.kategorie);
+  } catch (e) {
+    if (u.port.istKeinRecht(e)) return { wunsch: null, quittiert: undefined };
+    throw e;
+  }
+  return { wunsch: bauWunschAusWerten(werte), quittiert: bauStatusAusWerten(werte)?.wunschZeit };
+}
+
 /**
  * Den Status melden. **Wirft nie.** Rückgabe: `true` = alles in Ordnung (geschrieben oder bewusst nichts zu schreiben), `false` = es
  * wurde eine Hinweiszeile geschrieben – der Takt zählt so einen Lauf nicht mehr als „ruhig“ (ein dauernd fehlendes Schreibrecht
@@ -176,19 +245,23 @@ export async function statusMelden(
 ): Promise<boolean> {
   const jetzt = u.jetzt ?? Date.now;
   try {
-    const modul = await modulSuchen(u.port, 'Die Erweiterung „Website“');
-    const liste = await kategorienLesen(u.port, modul);
-    const kategorie = kategorieAusListe(liste, kuerzelBaudienst(u.gruppe));
-    if (kategorie === null) {
+    const k = await statusKategorie(u);
+    if (!k) {
       u.log(
         `Hinweis: Status des Bau-Dienstes nicht gemeldet – die Kategorie ${kuerzelBaudienst(u.gruppe)} fehlt oder ist nicht lesbar („Rechte setzen“ in der Erweiterung legt sie an).`,
       );
       return false;
     }
+    const { modul, kategorie } = k;
     const alt = bauStatusAusWerten(await werteLesen(u.port, modul, kategorie));
+    const sauber = (t: string): string => meldungSaubern(t, u.geheim, u.kennungen);
     const neu = statusEntscheiden(
       alt,
-      { ...m, ...(m.meldung ? { meldung: meldungSaubern(m.meldung, u.geheim, u.kennungen) } : {}) },
+      {
+        ...m,
+        ...(m.meldung ? { meldung: sauber(m.meldung) } : {}),
+        ...(m.wunschMeldung ? { wunschMeldung: sauber(m.wunschMeldung) } : {}),
+      },
       laufStart,
       jetzt(),
     );

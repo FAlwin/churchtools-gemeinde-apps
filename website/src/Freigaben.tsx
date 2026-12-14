@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { Segment } from '@ui/bedienung/Segment';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import type { Schreiber } from '@shared/ct/sperre';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
-import { juengsteFreigabe, statusZeile } from '@shared/website/bauStatus';
+import { juengsteFreigabe } from '@shared/website/bauStatus';
+import { bauLage, type WunschAktion } from '@shared/website/bauWunsch';
 import { fehltVorDemOnline } from '@shared/website/bildPflicht';
 import { freigabeListe, type Eintrag, type EintragArt, type Ziel } from '@shared/website/freigabe';
 import type { Seite } from '@shared/website/modell';
@@ -34,6 +36,7 @@ import {
   entferneStatus,
   gebeAllesFrei,
   gebeFrei,
+  sendeBauwunsch,
   setzeStatus,
   speichereMenue,
   type FreigabeDaten,
@@ -62,7 +65,8 @@ type Dialog =
   | { art: 'zurueck'; eintrag: Eintrag }
   | { art: 'loeschen'; eintrag: Eintrag }
   | { art: 'offline'; eintrag: Eintrag }
-  | { art: 'alle' };
+  | { art: 'alle' }
+  | { art: 'bauwunsch'; aktion: WunschAktion };
 
 /**
  * **Der Reiter „Freigaben“** (Bauplan Website W3b-2): links alles, was vom Online-Stand abweicht (oder bei einem Redakteur: seine
@@ -92,6 +96,7 @@ export function Freigaben({
   gemeinde,
   gruppe,
   bereiche = { website: 'Website', untergruppen: [] },
+  darfNotbremse = false,
   onGeaendert,
 }: {
   kategorien: FreigabeKategorien;
@@ -106,6 +111,11 @@ export function Freigaben({
   gruppe: number;
   /** Die Namen der Bereiche – für Meldungen und die Zeile unter dem Titel (W3b-4b). */
   bereiche?: BereichsNamen;
+  /**
+   * Darf den Bau-Dienst anhalten und fortsetzen (W5-4b-2) – die Leitung der Website (`darfNotbremse` in `zugang.ts`: Recht auf
+   * `baudienst-g<ID>`). Ohne Status des Bau-Dienstes gibt es den Knopf trotzdem nicht.
+   */
+  darfNotbremse?: boolean;
   /** Nach jeder gelungenen Handlung: Der Rahmen liest beide Kategorien neu. */
   onGeaendert: () => void;
 }) {
@@ -125,16 +135,21 @@ export function Freigaben({
   const aktuell = liste.find((e) => e.schluessel === gewaehlt) ?? liste[0] ?? null;
 
   /**
-   * **Die Zeile des Bau-Dienstes** (W5-4a, E-W39): ist die Website online? Eine ruhige Zeile oben – oder nichts, wenn es keinen
-   * Status zu lesen gab (Website ohne Bau-Dienst, kein Recht, Lesefehler). Gerechnet mit der Uhr beim Zeichnen: Sie wird mit der
-   * Liste neu gelesen (beim Öffnen des Reiters und nach jeder Handlung), nicht in einem eigenen Takt.
+   * **Die Zeile des Bau-Dienstes** (W5-4a, E-W39) **und der Knopf dazu** (W5-4b-2): ist die Website online – oder „Wird angehalten …“,
+   * solange der Wunsch der Leitung noch nicht quittiert ist? Eine Rechnung für beides (`bauLage`): eine ruhige Zeile oben – oder
+   * nichts, wenn es keinen Status zu lesen gab (Website ohne Bau-Dienst, kein Recht, Lesefehler); dann auch keinen Knopf. Gerechnet
+   * mit der Uhr beim Zeichnen: Sie wird mit der Liste neu gelesen (beim Öffnen des Reiters und nach jeder Handlung), nicht in einem
+   * eigenen Takt.
    */
-  const bauZeile = statusZeile(
+  const bau = bauLage(
     daten.baustatus ?? null,
+    daten.bauwunsch ?? null,
     new Date(),
     juengsteFreigabe(daten.online.stand.staende),
     gemeindeZeitzone(),
   );
+  const bauZeile = bau.zeile;
+  const notbremse = darfNotbremse ? bau.aktion : null;
 
   /**
    * **Fehlt vor dem Veröffentlichen noch etwas?** (Bildbeschreibung, E-W35) – der Hinweis, gerechnet am Entwurf wie in `gibFrei`
@@ -169,6 +184,17 @@ export function Freigaben({
     setFehler(null);
     setDialog(d);
   };
+
+  /** Den Wunsch abschicken – der Bau-Dienst führt ihn beim nächsten Lauf aus; hier geht es nur um das Schreiben (nachgelesen). */
+  const wunschSenden = (aktion: WunschAktion) =>
+    handle(
+      async () => {
+        await sendeBauwunsch(kategorien, aktion);
+      },
+      aktion === 'fortsetzen'
+        ? 'Der Wunsch „Fortsetzen“ wurde nicht abgeschickt – der Bau-Dienst bleibt angehalten.'
+        : 'Der Wunsch „Zurückschalten und anhalten“ wurde nicht abgeschickt – online bleibt, was online ist.',
+    );
 
   const ziel = (e: Eintrag): Ziel => ({ einheit: e.einheit, id: e.id });
 
@@ -323,13 +349,26 @@ export function Freigaben({
         </div>
       )}
 
-      {bauZeile && (
-        <p
-          className={`${styles.bauZeile} ${bauZeile.ton === 'warnung' ? styles.bauZeileWarnung : ''}`}
-          role="status"
-        >
-          {bauZeile.text}
-        </p>
+      {(bauZeile || notbremse) && (
+        <div className={styles.bauKopf}>
+          {bauZeile && (
+            <p
+              className={`${styles.bauZeile} ${bauZeile.ton === 'warnung' ? styles.bauZeileWarnung : ''}`}
+              role="status"
+            >
+              {bauZeile.text}
+            </p>
+          )}
+          {/* Leise (R2 „Still“): ein Nebenweg für den Ernstfall, kein zweiter gefüllter Knopf neben „Freigeben“. */}
+          {notbremse && (
+            <TextKnopf
+              disabled={laeuft}
+              onClick={() => oeffne({ art: 'bauwunsch', aktion: notbremse })}
+            >
+              {notbremse === 'fortsetzen' ? 'Fortsetzen …' : 'Zurückschalten und anhalten …'}
+            </TextKnopf>
+          )}
+        </div>
       )}
 
       {liste.length === 0 ? (
@@ -484,6 +523,37 @@ export function Freigaben({
           beschaeftigt={laeuft}
           onCancel={() => setDialog(null)}
           onConfirm={() => void entfernen(dialog.eintrag)}
+        >
+          {fehler && (
+            <p className={fenster.fehler} role="alert">
+              {fehler}
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
+      {dialog?.art === 'bauwunsch' && (
+        <ConfirmDialog
+          title={
+            dialog.aktion === 'fortsetzen'
+              ? 'Online-Stellen fortsetzen?'
+              : 'Zurückschalten und anhalten?'
+          }
+          message={
+            dialog.aktion === 'fortsetzen'
+              ? 'Der Bau-Dienst stellt neue Freigaben wieder online – der Stand von jetzt, nicht die vorige Fassung. Es dauert bis zu drei Minuten.'
+              : 'Die Website wird auf die vorige Fassung zurückgeschaltet. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.'
+          }
+          confirmLabel={
+            laeuft
+              ? 'Wird abgeschickt …'
+              : dialog.aktion === 'fortsetzen'
+                ? 'Fortsetzen'
+                : 'Zurückschalten und anhalten'
+          }
+          harmlos
+          beschaeftigt={laeuft}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => void wunschSenden(dialog.aktion)}
         >
           {fehler && (
             <p className={fenster.fehler} role="alert">

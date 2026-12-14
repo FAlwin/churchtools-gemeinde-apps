@@ -11,6 +11,7 @@ import {
   leitetWebsite,
   meineGruppenIds,
   ohneBereich,
+  darfNotbremse,
   schreibtIn,
   siehtBereich,
   sichtbareSeiten,
@@ -114,6 +115,42 @@ describe('schreibtIn (aus den EIGENEN Rechten)', () => {
     expect(schreibtIn({})).toEqual([]);
     expect(schreibtIn(null)).toEqual([]);
     expect(schreibtIn({ protokolle: { 'create custom data': [104] } })).toEqual([]);
+  });
+});
+
+describe('darfNotbremse (W5-4b-2) – Anlegen und Ändern in der Status-Kategorie, ohne Löschen', () => {
+  const BAU = 150;
+  it('anlegen + ändern genügt (die Leitung bekommt kein Löschen); mehr Kategorien stören nicht', () => {
+    expect(
+      darfNotbremse(
+        global({ 'create custom data': [104, BAU], 'edit custom data': [104, BAU] }),
+        BAU,
+      ),
+    ).toBe(true);
+  });
+
+  it('nur eines von beiden, nur Sehen, oder die Rechte an einer ANDEREN Kategorie: nein', () => {
+    expect(darfNotbremse(global({ 'create custom data': [BAU] }), BAU)).toBe(false);
+    expect(darfNotbremse(global({ 'edit custom data': [BAU] }), BAU)).toBe(false);
+    expect(darfNotbremse(global({ 'view custom data': [BAU] }), BAU)).toBe(false);
+    expect(
+      darfNotbremse(global({ 'create custom data': [104], 'edit custom data': [104] }), BAU),
+    ).toBe(false);
+  });
+
+  it('keine Kategorie (nicht eingerichtet, nicht sichtbar), kein Block, fremdes Modul: nein – und kein Admin-Vorrang', () => {
+    const voll = global({ 'create custom data': [BAU], 'edit custom data': [BAU] });
+    expect(darfNotbremse(voll, null)).toBe(false);
+    expect(darfNotbremse(voll, undefined)).toBe(false);
+    expect(darfNotbremse({}, BAU)).toBe(false);
+    expect(darfNotbremse(null, BAU)).toBe(false);
+    expect(darfNotbremse({ churchdb: { 'administer groups': true } }, BAU)).toBe(false);
+    expect(
+      darfNotbremse(
+        { protokolle: { 'create custom data': [BAU], 'edit custom data': [BAU] } },
+        BAU,
+      ),
+    ).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import type { Wert } from '@shared/ct/modulDaten';
@@ -35,7 +35,16 @@ const ablage = (werte: Wert[], kategorie: number | null = 148): PpAblage => ({
 const zeige = (lesen: () => Promise<PpAblage>) =>
   render(<ProPresenterAbschnitt zeitzone="Europe/Berlin" lesen={lesen} kinder={<p>Schalter</p>} />);
 
-afterEach(cleanup);
+// Die Komponente rechnet mit `max(ablage.jetzt, ctJetzt())` – ohne feste Uhr läuft der Test ab, sobald die echte Zeit
+// hinter JETZT liegt (seit 13.12.2026 rot: „Meldet sich nicht“ statt „Verbunden“).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(JETZT);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('ProPresenterAbschnitt', () => {
   it('nicht eingerichtet (keine Ablage): kein Abschnitt', async () => {

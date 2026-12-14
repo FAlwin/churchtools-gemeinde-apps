@@ -639,9 +639,14 @@ Zugang zu ChurchTools anmelden. Dazu bekomme ich eine Einladung per E-Mail.“ O
   das, bleibt die Anmeldung gültig – die Ergebnis-Seite sagt es.
 - **Die Bestätigungsmail kommt immer (E116):** Die eigentliche Anmeldung legt die Person in ChurchTools an, die zweite Anmeldung trifft
   deshalb auf eine bekannte Person. ChurchTools schickt zuerst eine Mail zum Bestätigen, die Einladung folgt nach dem Klick. Die
-  Ergebnis-Seite sagt: „Für den Zugang zu ChurchTools kommt eine eigene E-Mail zum Bestätigen – danach folgt die Einladung.“ So kann
-  niemand für eine fremde Adresse eine Einladung auslösen, und der Klick belegt die Einwilligung. Die Mitgliedschaft in „Zugang zu
-  ChurchTools“ ist der Nachweis (mit Datum); wer austritt, widerruft.
+  Ergebnis-Seite sagt: „Für den Zugang zu ChurchTools kommt eine eigene E-Mail zum Bestätigen – danach folgt die Einladung.“ Über
+  das Formular belegt der Klick die Einwilligung. Die Mitgliedschaft in „Zugang zu ChurchTools“ ist der Nachweis (mit Datum); wer
+  austritt, widerruft.
+- **Restrisiko (E114, Sicherheitsprüfung L6):** Die Einladungsgruppe ist öffentlich anmeldbar. Wer die Schnittstelle von ChurchTools
+  direkt aufruft statt das Formular, meldet eine **neue** Adresse ohne Bestätigungsmail an – ChurchTools lädt sie sofort ein. So kann
+  jemand einer fremden Adresse eine unerwünschte Einladungsmail schicken lassen oder sich selbst mit einer eigenen Adresse einen Login
+  holen, mit dem **Status für neue Personen** (Einstellungen der Gemeinde, meist „Interessent“). Deshalb darf dieser Status in
+  ChurchTools nicht mehr sehen als nötig (siehe „Einrichten zum Live-Gang“, Schritt 2).
 - Im Login (Fenster von „Anmelden“) und im Baukasten des Designs gibt es den Haken nicht.
 
 **Stand L5 (Früher Angemeldete einladen, E103/E117–E119):** Wer sich ohne Haken angemeldet hat, kann vom Team einzeln eingeladen
@@ -672,6 +677,8 @@ werden – nie als Sammel-Einladung.
    beide aus demselben Release (siehe „Installieren“).
 2. Recht **„Anmelden“ sehen** (authId **2100**) in der Rechteverwaltung an die Status **Mitglied, Freund und Interessent** geben
    (E101; wer über das Formular kam, ist Interessent). Ohne das zeigt ChurchTools „Berechtigung „Anmelden“ sehen notwendig“.
+   **Dabei nachsehen, was der Status für neue Personen sonst noch darf:** Über die Einladungsgruppe kann sich jeder mit einer eigenen
+   Adresse einen Login mit diesem Status holen (Restrisiko bei L4) – er sollte nichts sehen, was nicht ohnehin öffentlich ist.
 3. In den **Stammdaten der Gruppen** die Altersgruppe **„0-12“** anlegen (Grenzen 0 und 12), falls es sie nicht gibt – sonst lässt
    sich „für Kinder unter 13“ in „Für wen?“ nicht wählen (E104).
 4. In „Anmeldungen“ → Einstellungen → **„Einladung zu ChurchTools“ → Einrichten** (setzt auch das Recht 10103 der Leitung, siehe L5).

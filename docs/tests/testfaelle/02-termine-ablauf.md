@@ -1821,3 +1821,42 @@ ProPresenter ist, und kann es mit einem Knopf trotzdem hinüberschicken – nach
 - **Historie:** 11.12.2026 in der Test-Instanz bestanden (Testbau `test-11.12pp`, Termin 397 auf 16 Uhr verlegt): Live gestartet, Dauer „Lied“ 4 → 5 Min, Band „1 Änderung“ über dem Ablauf, Rückfrage, unterwegs, nach ~10 s „aktualisiert um 15:39“ (Protokoll der Brücke: Auftrag erledigt); Handy Termin- und Live-Ansicht. Nicht in der Test-Instanz: fehlgeschlagen, meldet sich nicht, kein Rechner auf dem Termin (nur Demo). 11.12.2026, Bauplan Dienstplaner A17-3, Entwurf `dienstplaner-planung/entwurf/a17-propresenter.html` (Teil 4)
 
 </details>
+
+### TF-ABLAUF-61 · Dienstplaner: Bühne in ProPresenter (`#/buehne`)
+
+**Das brauchst du:** Die Test-Instanz mit dem Konto **„Bühne“** (nur Leserechte, `docs/betrieb/DIENSTPLANER.md`, Schritt 16) und
+dessen Anmelde-Schlüssel, ProPresenter mit einem Bühnen-Layout, einen **heutigen** Termin mit Ablauf – sonst zeigt die Bühne nur
+„Als Nächstes“. Zum Weiterschalten ein Konto mit „Live-Agenda steuern“ (Test: Dienst „Ton“). Ohne ProPresenter: die Demo
+(`?demo#/buehne`, alle Zustände nebeneinander mit `?demo#/buehne?zustaende`). **Nichts davon auf der Live-Instanz; den Schlüssel
+nirgends abtippen lassen oder weitergeben – er steht nur im ProPresenter-Layout.**
+
+**Das muss passieren:** Die Bühne zeigt in ProPresenter, was gerade dran ist und wie lange noch – durchsichtig über dem Layout, ohne
+etwas von ChurchTools, so groß wie die Form es erlaubt. Sie meldet sich selbst neu an und sagt, wenn die Verbindung fehlt.
+
+1. In ProPresenter im Bühnen-Layout eine Form **1920×1080** anlegen, **Füllen › Web**, Adresse
+   `https://test-ecg-donrath.church.tools/ccm/dienstplaner/?login_token=<S>#/buehne?login_token=<S>` (`<S>` = Schlüssel des
+   Kontos „Bühne“). Zu sehen: **keine** ChurchTools-Leiste, die Streifen des Layouts scheinen durch, Schrift weiß.
+2. **Vor Beginn:** „Gottesdienst beginnt in 12:30“ (zählt herunter), darunter „Beginn 10:00 · zuerst: …“.
+3. „Live“ im Dienstplaner (anderes Konto) starten: Spätestens nach 3 s zeigt die Bühne **Jetzt** mit Titel, Zuständigen, Restzeit
+   (weiß), **Danach** mit Zuständigen, unten Zeitkonto, „Ende voraussichtlich“ und die Uhr. Weiterschalten → die Bühne folgt.
+4. **Letzte Minute:** Restzeit gelb. **Überzogen:** rot mit Minus, Zeitkonto rot „Rückstand“.
+5. Am Ende „Ende“ mit dem Zeitkonto groß (grün gespart / rot Rückstand) und „vorbei um …“.
+6. **Klein:** eine zweite Form **582×378** mit derselben Adresse: nur Titel und Restzeit, groß; **Band 400×140**: nur die Restzeit.
+   Mit `&ansicht=voll|klein|zeit` hinter dem zweiten Schlüssel lässt sich die Fassung festlegen.
+7. **Verbindung weg:** WLAN am ProPresenter-Rechner kurz aus → nach wenigen Sekunden unten ein rotes Band „Keine Verbindung · Stand
+   HH:MM“, die Anzeige bleibt stehen und läuft weiter herunter. WLAN an → das Band verschwindet.
+8. **Ohne Schlüssel hinter dem `#`** (Adresse nur mit `?login_token=`): Läuft die Sitzung ab (oder wird in ChurchTools abgemeldet),
+   steht „Anmeldung abgelaufen – Adresse neu einrichten“. Mit Schlüssel hinter dem `#` meldet sie sich selbst wieder an.
+   **Steht das rote Band dauerhaft, obwohl das Netz da ist:** zuerst die Rechte des Kontos „Bühne“ aus Schritt 16 prüfen – ein fehlendes
+   Recht (z. B. für die Live-Agenda) sieht auf der Bühne genauso aus wie ein Netzausfall.
+9. **Kein Recht kaputt:** Das Konto „Bühne“ schreibt nichts – im Live-Verlauf und in den Einstellungen ändert sich durch die Bühne
+   nichts.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/BuehnenSeite.tsx`, `dienstplaner/src/useBuehnenQuelle.ts`, `dienstplaner/src/buehnenAnmeldung.ts`, `dienstplaner/src/App.tsx`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/main.scss`, `ui/buehne/BuehnenFlaeche.tsx`, `ui/buehne/buehnenStand.ts`, `ui/buehne/schriftPassen.ts`, `shared/propresenter/buehne.ts`, `shared/ct/liveSicht.ts`, `shared/propresenter/termin.ts`
+- **Automatisiert:** ja – `shared/ct/liveSicht.test.ts` (dieselbe Rechnung wie die Live-Ansicht), `shared/propresenter/buehne.test.ts` (Fassung, Texte, Farben), `ui/buehne/buehnenStand.test.ts` (die acht Zustände), `ui/buehne/BuehnenFlaeche.test.tsx` (je Fassung, Schild, keine Bedienelemente), `ui/buehne/schriftPassen.test.ts`, `dienstplaner/src/BuehnenSeite.test.tsx` (Rahmen aus/ein, Neuanmeldung, 200 ohne Sitzung, Schild, 403 übergehen, Schlüssel nicht im Dokument, Live-Stand gibt nie auf), `dienstplaner/src/buehnenAnmeldung.test.ts` (1/min, Neuladen vor 24 h mit Fake-Timern), `scripts/buehneCss.test.mjs` (Regeln nur mit `data-buehne`); von Hand bleiben ProPresenter selbst und der **echte 25-Stunden-Lauf** (Neuladen und Neuanmeldung über Nacht – offen)
+- **Historie:** 14.12.2026 in der Test-Instanz bestanden (Testbau `test-14.12buehne`, Konto „ProPresenter Bühne“ = Person 457 nur mit den Rechten aus Schritt 16, Termin 397, ProPresenter 22 am MacBook, Layouts „\_Test Claude“ 1920×1080 und „\_Test Claude 1“ mit 582×378 und 400×140): alle drei Fassungen, gleiche Zahlen wie die Live-Ansicht, Weiterschalten, Farben, Verbindung weg; die Live-Agenda ist mit den Leserechten lesbar. Offen bleibt der Lauf über 24 h. A17-4, Bauplan Dienstplaner, Entwurf `dienstplaner-planung/entwurf/a17-propresenter.html` (Teil 1), Messung §5–§7
+
+</details>

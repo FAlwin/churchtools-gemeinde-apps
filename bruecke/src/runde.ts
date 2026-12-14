@@ -1,7 +1,7 @@
 /**
  * **Eine Runde der Brücke: ChurchTools → ProPresenter** (A17-2c-1). Jede Minute und auf einen Auftrag hin:
  *
- * 1. Den Termin bestimmen (`terminKandidaten`/`terminWahl`, Termine alle 10 Minuten neu), Ablauf und Live-Stand lesen.
+ * 1. Den Termin bestimmen (`terminKandidaten`/`terminSuchen`, Termine alle 10 Minuten neu), Ablauf und Live-Stand lesen.
  * 2. Die Ablage lesen – **ein** Aufruf für Lebenszeichen, Merkliste und Auftrag.
  * 3. Unsere Playlist lesen (UUID aus der Merkliste) oder anlegen (`playlistName`, einmal festgelegt, nie umbenannt).
  * 4. Soll-Liste bilden, zusammenführen, und nur schreiben, wenn `abgleichPause` nichts dagegen hat (oder der Knopf gedrückt
@@ -23,7 +23,7 @@ import { liveLesen as ctLiveLesen } from '@shared/ct/liveAgenda';
 import type { Wert } from '@shared/ct/modulDaten';
 import type { CtAgenda, CtEvent } from '@shared/ct/typen';
 import { heuteImKalender, tagAusIso } from '@shared/ct/zeit';
-import { abgleichPause, liveAnsichtLaeuft, type PauseGrund } from '@shared/propresenter/abgleich';
+import { abgleichPause, type PauseGrund } from '@shared/propresenter/abgleich';
 import {
   auftragOffen,
   auftragVon,
@@ -42,7 +42,8 @@ import {
   playlistName,
   TERMIN_NACHLAUF_MS,
   terminKandidaten,
-  terminWahl,
+  terminSuchen,
+  hatAblauf,
   terminZeitraum,
 } from '@shared/propresenter/termin';
 import type { PpArrangement } from '@shared/propresenter/typen';
@@ -143,8 +144,6 @@ export function bruecke(u: RundeUmgebung) {
     }
   }
 
-  const hatAblauf = (a: CtAgenda | null) => !!a?.items?.length;
-
   /** Termine, deren Ablauf das Konto nicht sehen darf – je einmal gemeldet. */
   const ohneRecht = new Set<number>();
 
@@ -179,17 +178,13 @@ export function bruecke(u: RundeUmgebung) {
     const { von, bis } = terminZeitraum(heuteImKalender(new Date(jetzt), u.zeitzone()));
     const alle = (await u.ct.daten<CtEvent[]>(`/events?from=${von}&to=${bis}`)) ?? [];
     const kandidaten = terminKandidaten(alle, jetzt);
-    const mit = new Set<number>();
-    const live = new Set<number>();
-    for (const k of kandidaten) {
-      const a = await ablaufFalls(k);
-      if (!hatAblauf(a) || !a) continue;
-      mit.add(k.id);
-      if (a.id === undefined) continue;
-      const s = await ctLiveLesen(u.alt, k.id, a.id);
-      if (s.ok && liveAnsichtLaeuft(s.stand.stelle, a.items, k.id)) live.add(k.id);
-    }
-    const e = terminWahl(kandidaten, (id) => mit.has(id), live);
+    const e =
+      (
+        await terminSuchen(kandidaten, ablaufFalls, async (k, agendaId) => {
+          const s = await ctLiveLesen(u.alt, k.id, agendaId);
+          return s.ok ? s.stand.stelle : null;
+        })
+      )?.termin ?? null;
     if (e && e.id !== gewaehlt?.e.id) u.log(`Termin: ${e.name} (ID ${e.id})`);
     if (!e && gewaehlt) u.log('Kein Termin mit Ablauf in den nächsten zwei Wochen');
     gewaehlt = e ? { e, alle, geholt: jetzt } : null;

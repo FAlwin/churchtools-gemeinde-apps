@@ -17,7 +17,7 @@ import {
 } from '@shared/ct/liveRueckblick';
 import { VERLAUF_VERWEIGERT } from '@shared/dienstplan/liveVerlaufSpeicher';
 import type { CtAgendaItem } from '@shared/ct/typen';
-import { ortszeitAus } from '@shared/ct/zeit';
+import { uhrText } from '@shared/ct/zeit';
 import type { MeineAnzeige } from './meineAnzeige';
 import { schreibeAusnahmen } from './ladeVerlauf';
 import styles from './Rueckblick.module.scss';
@@ -25,8 +25,7 @@ import styles from './Rueckblick.module.scss';
 const NICHT_GESPEICHERT = 'Die Markierung ließ sich nicht speichern. Bitte noch einmal versuchen.';
 
 /** „10:02“ – Uhrzeit eines Zeitpunkts in der Zeitzone der Gemeinde. */
-const uhrzeit = (ms: number, zeitzone: string) =>
-  ortszeitAus(new Date(ms).toISOString(), zeitzone).slice(11, 16);
+const uhrzeit = (ms: number, zeitzone: string) => uhrText(new Date(ms), zeitzone);
 
 /** ± mit Farbe: Plus (gespart/früher) grün, Minus (überzogen/später) rot, genau im Plan neutral. */
 function PlusMinus({ sek }: { sek: number | null }) {

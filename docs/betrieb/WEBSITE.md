@@ -1213,10 +1213,31 @@ dort „Sehen“).
 - Der Knopf zeigt keinen Namen, wer ihn gedrückt hat; ChurchTools führt es am Wert.
 - Die Demo (`?demo=…`) zeigt keinen Status des Bau-Dienstes und darum auch den Knopf nicht; getestet ist er in den Komponententests.
 
+## Image des Bau-Dienstes (W5-4c)
+
+Der Bau-Dienst läuft später als Container auf dem NAS (W5-4d). Das Image baut `baudienst/Dockerfile` (Kontext = Repo-Wurzel,
+`docker build -f baudienst/Dockerfile .`): `node:22-alpine` + `openssh-client` (für `sftp`), nur die Laufzeit-Abhängigkeiten von `baudienst` und `shared`
+(`tsx` gehört dazu und steht deshalb in `dependencies`), Quelltext statt Build. Es läuft als Benutzer `node` und startet **direkt**
+`node --import tsx src/start.ts --takt` (= `npm start`, aber ohne `npm` dazwischen, damit `docker stop` den Node-Prozess erreicht). Die Startzeile nennt
+die Version (`APP_VERSION`, in der CI der Tag).
+
+- **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin) und die Datei `known_hosts`. Als Bind-Ordner auf dem NAS muss er für
+  die Benutzer-ID 1000 beschreibbar sein.
+- **Vorgaben im Image:** `ZIEL_ORDNER=/daten/bau`, `SFTP_KNOWN_HOSTS=/daten/known_hosts`, `HOME=/home/node`, `NODE_ENV=production`. Die `.env` auf dem NAS braucht
+  daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` (und ggf. `SFTP_PORT`, `NOINDEX`).
+  Die `known_hosts`-Datei (Hostschlüssel des Webspace, `StrictHostKeyChecking=yes`) legt Alwin einmal ins Volume.
+- **Keine Geheimnisse im Image:** `.dockerignore` schließt `.env`-Dateien auch in Unterordnern aus (`**/.env*`); das Passwort geht nur über die Umgebung.
+- **Prüfung:** CI-Job `baudienst-image` baut das Image und prüft Benutzer `node`, `sftp`, ausführbares `askpass.sh`, keine Entwickler-Werkzeuge, keine `.env`
+  im Image – und dass ein Start ohne Einstellungen mit der Meldung „Einstellungen unvollständig oder ungültig“ endet (Exit ≠ 0, kein Stacktrace).
+- **Release:** nach grüner CI auf main `git tag baudienst-vX.Y.Z && git push origin baudienst-vX.Y.Z` (den Tag setzt Alwin). `baudienst-release.yml` baut amd64 und
+  arm64 (native Runner) und schreibt `ghcr.io/falwin/churchtools-website-baudienst:<Version>` sowie `:latest` (nicht bei Vorab-Tags wie `-rc1`). Es gibt
+  **keinen** GitHub-Release – der Update-Hinweis der Musik-App liest das neueste Release.
+- **Für die Compose-Datei (W5-4d):** `stop_grace_period: 2m`, weil ein Lauf bis zu 10 Minuten dauern kann und der Dienst ihn zu Ende bringt (siehe „Takt und Notbremse“).
+
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
-W5-4b-1, der Takt mit der Angehalten-Marke, und W5-4b-2, der Knopf für die Leitung, sind da; Image und NAS folgen in W5-4, Termine und Beiträge in W5-5) · Release
+W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, und W5-4c, das Image (siehe oben), sind da; NAS folgt in W5-4d, Termine und Beiträge in W5-5) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

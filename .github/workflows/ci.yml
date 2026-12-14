@@ -151,3 +151,41 @@ jobs:
       - name: Protokoll bei Fehler
         if: failure()
         run: docker logs probe || true
+
+  # Das Image des Bau-Dienstes (W5-4c) bauen und prüfen: gleiche Lehre wie oben – fehlt im Laufzeit-Image etwas (`sftp`, tsx,
+  # eine Abhängigkeit), merkt das sonst erst der Container auf dem NAS. Gepusht wird hier nichts (das macht `baudienst-release.yml`).
+  baudienst-image:
+    runs-on: ubuntu-latest
+    # Üblich 1–2 Minuten. Grenze gegen hängende Läufe – ohne sie hing am 11.11.2026 ein Job 6 h (siehe e2e in ci.yml).
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Image bauen
+        run: docker build -f baudienst/Dockerfile -t baudienst-probe .
+
+      - name: Prüfen
+        run: |
+          # Läuft als „node“, nicht als root.
+          test "$(docker run --rm --entrypoint id baudienst-probe -un)" = "node"
+          # sftp ist da, askpass.sh ist ausführbar.
+          docker run --rm --entrypoint sh baudienst-probe -c 'command -v sftp && test -x /app/baudienst/askpass.sh'
+          # Keine Entwickler-Werkzeuge im Laufzeit-Image, aber tsx (der Dienst läuft damit).
+          docker run --rm --entrypoint sh baudienst-probe -c '
+            for p in vite vitest eslint typescript; do test ! -e /app/node_modules/$p || { echo "$p im Image"; exit 1; }; done
+            test -e /app/node_modules/tsx'
+          # `.env`-Dateien dürfen nicht im Image liegen.
+          docker run --rm --entrypoint sh baudienst-probe -c 'test -z "$(find /app -name ".env*" -not -name "*.example" -not -path "*/node_modules/*")"'
+
+      - name: Start ohne Einstellungen scheitert mit klarer Meldung
+        run: |
+          # Beweist, dass Node + tsx + Quelltext zusammen starten: Der Dienst liest die Einstellungen als Erstes und bricht
+          # mit der Meldung aus einstellungen.ts ab (Exit 1, kein Stacktrace).
+          set +e
+          docker run --rm baudienst-probe >out.txt 2>&1
+          code=$?
+          set -e
+          cat out.txt
+          test "$code" -ne 0
+          grep -q 'Einstellungen unvollständig oder ungültig' out.txt
+          ! grep -q ' at ' out.txt

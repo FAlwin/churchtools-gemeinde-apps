@@ -1,0 +1,125 @@
+name: Release Bau-Dienst
+
+# Das Image des Bau-Dienstes der Website (W5-4c) hat seinen eigenen Release-Weg – getrennt von der Musik-App:
+# Tag `baudienst-vX.Y.Z` → Multi-Arch-Image (amd64 + arm64, je auf einem NATIVEN Runner, kein QEMU) nach GHCR.
+# Der Tag-Filter `v*` der Musik-App (`release.yml`) greift hier nicht: Ein Filter gilt für den GANZEN Tag-Namen,
+# `baudienst-v…` beginnt nicht mit `v`. Umgekehrt greift `baudienst-v*` nicht bei `v2.45.0`.
+# Es gibt KEINEN GitHub-Release (der Update-Hinweis der Musik-App liest das neueste Release – ein weiterer wäre falsch);
+# das Ergebnis ist das Image `…/churchtools-website-baudienst:<Version>` und `:latest` (nur bei stabilen Tags, nicht bei `-rc1`).
+#
+# Ablauf: erst in main mergen (CI grün, Job „baudienst-image“) → `git tag baudienst-vX.Y.Z && git push origin baudienst-vX.Y.Z`.
+on:
+  push:
+    tags:
+      - 'baudienst-v*'
+
+env:
+  IMAGE: ghcr.io/falwin/churchtools-website-baudienst
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # Üblich 1–3 Minuten (ohne Docker-Cache länger). Grenze gegen hängende Läufe – ohne sie hing am 11.11.2026 ein Job 6 h (siehe e2e in ci.yml).
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Plattform-Kennung
+        run: echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
+        env:
+          platform: ${{ matrix.platform }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push (nach Digest)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: baudienst/Dockerfile
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=baudienst-${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=max,scope=baudienst-${{ env.PLATFORM_PAIR }}
+
+      - name: Digest exportieren
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+
+      - name: Digest als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    runs-on: ubuntu-latest
+    # Üblich unter 1 Minute. Grenze gegen hängende Läufe – ohne sie hing am 11.11.2026 ein Job 6 h (siehe e2e in ci.yml).
+    timeout-minutes: 10
+    needs: [build]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Digests einsammeln
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Die Version steht im Tag (`baudienst-v1.2.3` → `1.2.3`); `latest` nur ohne Vorab-Suffix (`-rc1`), wie bei den
+      # anderen Releases. Kein Semver-Teilversions-Tag (`1.2`, `1`): ein Dienst mit Zustand wird nicht „mitgezogen“.
+      - name: Image-Tags ermitteln
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#baudienst-v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tags="-t ${IMAGE}:${version}"
+          case "$version" in *-*) ;; *) tags="$tags -t ${IMAGE}:latest" ;; esac
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - name: Manifest erstellen & pushen
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          docker buildx imagetools create \
+            ${{ steps.meta.outputs.tags }} \
+            $(printf '${{ env.IMAGE }}@sha256:%s ' *)
+
+      - name: Ergebnis prüfen
+        run: docker buildx imagetools inspect ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}

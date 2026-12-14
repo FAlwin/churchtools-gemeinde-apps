@@ -39,6 +39,8 @@ export interface Profil {
   mail: string;
   /** Geburtstag (`JJJJ-MM-TT`) aus `/whoami` – die eigene Person darf ihn lesen (gemessen); leer, wenn nicht genannt. */
   geburt: string;
+  /** Geschlecht aus `/whoami` (`sexId`: 1 männlich, 2 weiblich) für „Für wen?“ (L3); fehlt oder 0 = unbekannt. */
+  sexId?: number | null;
 }
 
 export interface Start {
@@ -110,6 +112,7 @@ export function profilAus(
     lastName?: unknown;
     email?: unknown;
     birthday?: unknown;
+    sexId?: unknown;
   } | null,
 ): Profil {
   const text = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
@@ -119,7 +122,29 @@ export function profilAus(
     nach: text(ich?.lastName),
     mail: text(ich?.email),
     geburt: tagAus(ich?.birthday) ?? '',
+    ...(Number(ich?.sexId) === 1 || Number(ich?.sexId) === 2 ? { sexId: Number(ich?.sexId) } : {}),
   };
+}
+
+/**
+ * **Die eigene Person kennt das Profil** (L3): `signUpPersons` nennt Geburtstag und Geschlecht nur, wo das Formular der
+ * Gruppe sie abfragt – `/whoami` kennt sie immer. Was in `formData` schon steht, bleibt; sonst kommt es aus dem Profil.
+ * Die Kinder behalten, was die Gruppe nennt – meist nichts (gemessen 11.12.), dann passt die Regel (E105).
+ */
+export function mitProfil(liste: OffeneVeranstaltung[], ich: Profil): OffeneVeranstaltung[] {
+  return liste.map((v) => ({
+    ...v,
+    personen: v.personen.map((p) => {
+      if (p.id !== ich.id) return p;
+      const geburtstag = p.geburtstag ?? (ich.geburt || undefined);
+      const sexId = p.sexId ?? (ich.sexId === 1 || ich.sexId === 2 ? ich.sexId : undefined);
+      return {
+        ...p,
+        ...(geburtstag ? { geburtstag } : {}),
+        ...(sexId ? { sexId } : {}),
+      };
+    }),
+  }));
 }
 
 export async function ladeStart(): Promise<Start> {
@@ -129,5 +154,11 @@ export async function ladeStart(): Promise<Start> {
     ladeFormularAdresse(),
     ctAnfrage<unknown>('/info').then(gemeindeNameAus, () => null),
   ]);
-  return { ich: profilAus(ich), veranstaltungen, formularAdresse, gemeinde };
+  const profil = profilAus(ich);
+  return {
+    ich: profil,
+    veranstaltungen: mitProfil(veranstaltungen, profil),
+    formularAdresse,
+    gemeinde,
+  };
 }

@@ -9,7 +9,8 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import { initialenAus } from '@shared/organigramm/mitglieder';
 import { anmeldeLink } from '@shared/anmeldung/termin';
-import { standWort, type OffeneVeranstaltung } from '@shared/anmeldung/offene';
+import { standWort, type AnmeldePerson, type OffeneVeranstaltung } from '@shared/anmeldung/offene';
+import { passtPerson } from '@shared/anmeldung/fuerWen';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { adresseFuer, type Profil } from './laden';
 import { aktuellerSender } from './senden';
@@ -40,6 +41,9 @@ export function AnmeldeFenster({
   onClose: (neuLaden: boolean) => void;
 }) {
   const e = v.veranstaltung.einstellungen;
+  // L3 (E105): Wer laut Zielgruppe/Altersgruppe nicht passt, ist grau und nicht vorgewählt – anhaken geht trotzdem.
+  const passt = (p: AnmeldePerson) =>
+    passtPerson(v.fuerWen, v.tag, { sexId: p.sexId, geburt: p.geburtstag });
   // Wer sich anmelden darf: alle, die noch nicht dabei sind. `ich` zuerst – in der Anmeldung ist Person 1, wer anmeldet.
   const frei = useMemo(
     () => [...v.personen].sort((a, b) => Number(b.id === ich.id) - Number(a.id === ich.id)),
@@ -47,7 +51,7 @@ export function AnmeldeFenster({
   );
   const [gewaehlt, setGewaehlt] = useState<ReadonlySet<number>>(() => {
     // Wer selbst teilnimmt, ist vorgewählt – bei „Kinder anmelden“ meldet der Elternteil nur an.
-    const selbst = frei.find((p) => p.id === ich.id && p.stand === 'NOT_CLICKED');
+    const selbst = frei.find((p) => p.id === ich.id && p.stand === 'NOT_CLICKED' && passt(p));
     return new Set(selbst && e.wer !== 'kinder' ? [selbst.id] : []);
   });
   const [schritt, setSchritt] = useState<'wahl' | 'formular'>('wahl');
@@ -155,9 +159,12 @@ export function AnmeldeFenster({
       <ul className={styles.personen} aria-labelledby="wer-kommt">
         {frei.map((p) => {
           const dabei = standWort(p.stand);
+          const passtNicht = !dabei && !passt(p);
           return (
             <li key={p.id}>
-              <label className={`${styles.person}${dabei ? ` ${styles.grau}` : ''}`}>
+              <label
+                className={`${styles.person}${dabei ? ` ${styles.grau}` : ''}${passtNicht ? ` ${styles.passtNicht}` : ''}`}
+              >
                 <input
                   type="checkbox"
                   checked={gewaehlt.has(p.id)}
@@ -170,7 +177,12 @@ export function AnmeldeFenster({
                   initialen={initialenAus(p.name)}
                   groesse={28}
                 />
-                <span className={styles.name}>{p.name}</span>
+                <span className={styles.name}>
+                  {p.name}
+                  {passtNicht && (
+                    <small className={styles.passtNichtText}>passt laut Ausschreibung nicht</small>
+                  )}
+                </span>
                 {dabei && <Etikett ton={dabei.ton}>{dabei.text}</Etikett>}
               </label>
             </li>

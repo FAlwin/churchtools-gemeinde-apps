@@ -488,3 +488,32 @@ Admin die Erweiterung einmal geöffnet hat. Es bekommt nur Lesen, nie Ändern.
 - **Historie:** 11.12.2026 (Alwin; gemessen in der Test-Instanz: Rolle „Leiter“ ohne Recht auf die Einstellungs-Kategorie sah „Erst einrichten“)
 
 </details>
+
+### TF-ANM-17 · Karte „Für wen?“ in „Vorbereiten“
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz; ein Konto, das die Veranstaltung bearbeiten darf (Leitung **mit**
+Recht, die Gruppe zu bearbeiten) und eines, das es nicht darf; in ChurchTools unter Stammdaten der Gruppen ein paar Zielgruppen
+(Männer, Frauen, Kinder …) und Altersgruppen (z. B. 0-12, 13-17). **Nur Test-Instanz.**
+
+**Das muss passieren:** In „Vorbereiten“, Schritt 1 „Was & wann“, steht die Karte „Für wen?“ – „Für alle“, solange nichts gewählt
+ist. „Bearbeiten“ öffnet ein Fenster mit Zielgruppe (Liste mit „Keine – für alle“) und Altersgruppen (Haken). Nach „Speichern“
+zeigt die Karte die Namen, und in ChurchTools steht an der Gruppe dieselbe Zielgruppe und Altersgruppe (auch in der CT-App).
+„Rückgängig“ stellt den alten Stand zurück.
+
+1. Veranstaltung öffnen, Vorbereiten, Schritt 1: Karte „Für wen?“ = „Für alle“.
+2. **Bearbeiten**: Zielgruppe **Frauen**, Altersgruppe **13-17** wählen, **Speichern**. Karte zeigt „Frauen“ und „13-17“.
+3. In ChurchTools die Gruppe ansehen: Zielgruppe und Altersgruppe sind gesetzt (nicht nur die Karte).
+4. **Rückgängig**: Karte wieder „Für alle“, in ChurchTools leer.
+5. Fehlende Altersgruppe: Im Fenster steht der Hinweis „Fehlt eine Altersgruppe (z. B. 0–12)? Ein Admin legt sie in ChurchTools unter
+   Stammdaten der Gruppen an.“ – Admin legt „0-12“ an, Seite neu laden, die Gruppe ist wählbar.
+6. Mit dem Konto **ohne** Gruppenrecht speichern: eine verständliche Meldung im Fenster (nicht „nicht übernommen“), nichts geändert.
+7. Kann die Person die Stammdaten nicht lesen: Die Karte zeigt „nicht lesbar“ und hat keinen „Bearbeiten“-Knopf.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/FuerWenFenster.tsx`, `anmeldungen/src/VorbereitenKarten.tsx`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/fuerWen.ts`
+- **Automatisiert:** teilweise – `einrichten.test.ts` (`speichereFuerWen` flach, nachlesen, 403, Rückgängig; `ladeFuerWenStammdaten`), `FuerWenFenster.test.tsx`, `Vorbereiten.test.tsx` (Karte); **Der Pfad der Stammdaten (`/group/masterdata`) ist unbestätigt** und nur in der Test-Instanz zu prüfen
+- **Historie:** neu mit L3 (14.12.2026)
+
+</details>

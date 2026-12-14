@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ui/ct/fehler';
 import { _bremseLoesen, ChurchToolsBremst } from '@ui/ct/verbindung';
-import { beschreibungMit, signUpPerson } from '@shared/anmeldung/offene.testdaten';
-import { adresseFuer, ladeOffene, ladeStart, profilAus } from './laden';
+import { offeneVeranstaltungAus } from '@shared/anmeldung/offene';
+import { beschreibungMit, publicGroup, signUpPerson } from '@shared/anmeldung/offene.testdaten';
+import { adresseFuer, ladeOffene, ladeStart, mitProfil, profilAus } from './laden';
 
 /**
  * Lesen für die Seite „Anmelden“ gegen eine nachgestellte ChurchTools-Instanz. Die Antworten haben die Form, die an der
@@ -285,5 +286,39 @@ describe('profilAus – Geburtstag (L2b)', () => {
     expect(profilAus({ id: 201, birthday: '1985-03-14' }).geburt).toBe('1985-03-14');
     expect(profilAus({ id: 201, birthday: '14.03.1985' }).geburt).toBe('');
     expect(profilAus({ id: 201 }).geburt).toBe('');
+  });
+});
+
+describe('Profil für „Für wen?“ (L3)', () => {
+  it('sexId aus /whoami: nur 1 und 2 zählen, alles andere bleibt unbekannt (fehlt)', () => {
+    expect(profilAus({ id: 201, sexId: 2 }).sexId).toBe(2);
+    expect(profilAus({ id: 201, sexId: 1 }).sexId).toBe(1);
+    for (const x of [0, 3, null, 'x', undefined])
+      expect('sexId' in profilAus({ id: 201, sexId: x })).toBe(false);
+  });
+
+  const veranst = (formData?: unknown) =>
+    offeneVeranstaltungAus(
+      1,
+      publicGroup('Test', beschreibungMit({ beginn: '2027-03-14T10:00' }), [
+        signUpPerson(201, 'Anna Muster', 'NOT_CLICKED', formData),
+        signUpPerson(202, 'Ben Muster', 'NOT_CLICKED'),
+      ]),
+    )!;
+  const ich = { id: 201, vor: 'Anna', nach: 'Muster', mail: '', geburt: '1985-03-14', sexId: 2 };
+
+  it('mitProfil: die eigene Person bekommt Geburtstag und Geschlecht aus dem Profil, die Kinder bleiben unbekannt', () => {
+    const [v] = mitProfil([veranst()], ich);
+    expect(v.personen[0]).toMatchObject({ id: 201, geburtstag: '1985-03-14', sexId: 2 });
+    expect('geburtstag' in v.personen[1]).toBe(false);
+    expect('sexId' in v.personen[1]).toBe(false);
+  });
+
+  it('was die Gruppe in formData nennt, hat Vorrang; ohne Profildaten bleibt es leer', () => {
+    const [v] = mitProfil([veranst({ birthday: '1990-01-01', sexId: 1 })], ich);
+    expect(v.personen[0]).toMatchObject({ geburtstag: '1990-01-01', sexId: 1 });
+    const [w] = mitProfil([veranst()], { ...ich, geburt: '', sexId: undefined });
+    expect('geburtstag' in w.personen[0]).toBe(false);
+    expect('sexId' in w.personen[0]).toBe(false);
   });
 });

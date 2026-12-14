@@ -112,6 +112,85 @@ describe('Anmelden: die Seite', () => {
   });
 });
 
+describe('Anmelden: sortiert nach „Für wen?“ (L3, E105)', () => {
+  const mit = (
+    id: number,
+    name: string,
+    fuer: { targetGroup?: unknown; ageGroups?: unknown },
+    personen = PERSONEN(['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED']),
+  ) =>
+    offeneVeranstaltungAus(
+      id,
+      publicGroup(name, beschreibungMit({ beginn: '2026-12-05T10:00' }), personen, fuer),
+    )!;
+  const maenner = { targetGroup: { id: 2, name: 'Männer' } };
+  const frauen = { targetGroup: { id: 3, name: 'Frauen' } };
+  // Alle drei Personen sind Frauen/Mädchen – das Männerfrühstück passt zu niemandem.
+  const frauenPersonen = [
+    signUpPerson(201, 'Anna Muster', 'NOT_CLICKED', { sexId: 2 }),
+    signUpPerson(202, 'Ben Muster', 'NOT_CLICKED', { sexId: 2 }),
+    signUpPerson(203, 'Lia Muster', 'NOT_CLICKED', { sexId: 2 }),
+  ];
+
+  it('Passendes oben mit „passt für …“; der Rest zugeklappt unter „Weitere offene Veranstaltungen (N)“', async () => {
+    laden.mockResolvedValue(
+      start([
+        mit(1, 'Männerfrühstück', maenner, frauenPersonen),
+        mit(2, 'Frauentreff', frauen, frauenPersonen),
+        mit(3, 'Lobpreisabend', {}, frauenPersonen),
+      ]),
+    );
+    render(<App />);
+    const offen = await screen.findByRole('region', { name: 'Offene Veranstaltungen' });
+    const zeilen = within(offen).getAllByRole('listitem');
+    expect(zeilen.map((z) => z.textContent)).toEqual([
+      expect.stringContaining('Frauentreff'),
+      expect.stringContaining('Lobpreisabend'),
+    ]);
+    expect(zeilen[0].textContent).toContain('passt für Anna, Ben und Lia');
+    expect(zeilen[0].textContent).toContain('Für Frauen');
+    // Für alle: nichts zu sagen.
+    expect(zeilen[1].textContent).not.toContain('passt für');
+
+    const knopf = screen.getByRole('button', { name: /Weitere offene Veranstaltungen \(1\)/ });
+    expect(knopf.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Männerfrühstück')).toBeNull();
+    fireEvent.click(knopf);
+    expect(knopf.getAttribute('aria-expanded')).toBe('true');
+    const weitere = (await screen.findByText('Männerfrühstück')).closest('li')!;
+    // Auch das Unpassende lässt sich anmelden (sortieren, nicht sperren).
+    expect(within(weitere).getByRole('button', { name: 'Männerfrühstück anmelden' })).toBeTruthy();
+    fireEvent.click(knopf);
+    expect(screen.queryByText('Männerfrühstück')).toBeNull();
+  });
+
+  it('gibt es nichts Unpassendes, gibt es keinen Klappbereich', async () => {
+    laden.mockResolvedValue(start([mit(1, 'Lobpreisabend', {}), mit(2, 'Frauentreff', frauen)]));
+    render(<App />);
+    await screen.findByText('Lobpreisabend');
+    expect(screen.queryByRole('button', { name: /Weitere offene Veranstaltungen/ })).toBeNull();
+  });
+
+  it('wo alle schon angemeldet sind, bleibt die Veranstaltung oben wie bisher – auch bei Einschränkung', async () => {
+    laden.mockResolvedValue(
+      start([mit(1, 'Männerfrühstück', maenner, PERSONEN(['IN_GROUP', 'IN_GROUP', 'IN_GROUP']))]),
+    );
+    render(<App />);
+    const offen = await screen.findByRole('region', { name: 'Offene Veranstaltungen' });
+    expect(within(offen).getByText('Männerfrühstück')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Weitere offene Veranstaltungen/ })).toBeNull();
+  });
+
+  it('passt gar nichts: ein Satz oben, die Veranstaltungen unter „Weitere“', async () => {
+    laden.mockResolvedValue(start([mit(1, 'Männerfrühstück', maenner, frauenPersonen)]));
+    render(<App />);
+    expect(await screen.findByText(/Gerade passt nichts zu euch/)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Weitere offene Veranstaltungen \(1\)/ }),
+    ).toBeTruthy();
+  });
+});
+
 describe('Anmelden: Laden und Fehler', () => {
   it('beim Laden steht „Wird geladen …“', () => {
     laden.mockReturnValue(new Promise(() => {}));

@@ -1,4 +1,5 @@
 import { zweiteWannText } from '@shared/anmeldung/ablaeufe';
+import type { FuerWenStammdaten, FuerWenWahl } from '@shared/anmeldung/fuerWen';
 import type { AblaufStand } from './ablaeufe';
 import { Karte, Zeile } from './VeranstaltungKarte';
 import { datumText, schlussVorLoeschenText } from './anzeige';
@@ -179,6 +180,67 @@ export function MailsKarte({
       {stand.absender && <Zeile titel="Absender">{stand.absender}</Zeile>}
       <Zeile titel="Eigener Text">
         {eigen.length === 0 ? 'keiner' : eigen.map((x) => EIGEN_NAME[x]).join(', ')}
+      </Zeile>
+    </Karte>
+  );
+}
+
+/** Was die Karte „Für wen?“ von den Stammdaten weiß: da, lädt noch, ließ sich nicht lesen oder darf man nicht lesen. */
+export type FuerWenStamm = FuerWenStammdaten | 'laedt' | 'fehler' | 'nicht-lesbar';
+
+/**
+ * **Karte „Für wen?“** (L3, E104): Zielgruppe und Altersgruppen der ChurchTools-Gruppe – danach sortiert die Seite
+ * „Anmelden“ (sortieren, nicht sperren). Nichts gewählt = „Für alle“; das braucht keine Stammdaten. Die Namen kommen aus
+ * den Stammdaten; lassen sie sich nicht lesen (401/403), steht „nicht lesbar“ da und es gibt kein „Bearbeiten“ –
+ * ohne die Liste ließe sich nichts auswählen.
+ */
+export function FuerWenKarte({
+  wahl,
+  stamm,
+  onBearbeiten,
+}: {
+  wahl: FuerWenWahl;
+  stamm: FuerWenStamm;
+  onBearbeiten?: () => void;
+}) {
+  const leer = wahl.zielgruppeId === null && wahl.altersgruppeIds.length === 0;
+  const daten = typeof stamm === 'object' ? stamm : null;
+  const kannBearbeiten = !!daten && !!onBearbeiten;
+  if (leer)
+    return (
+      <Karte titel="Für wen?" onBearbeiten={kannBearbeiten ? onBearbeiten : undefined}>
+        <Zeile titel="Für wen">Für alle</Zeile>
+      </Karte>
+    );
+  if (!daten)
+    return (
+      <Karte titel="Für wen?">
+        <Zeile titel="Für wen">
+          {stamm === 'laedt' ? (
+            'Wird geladen …'
+          ) : stamm === 'fehler' ? (
+            'Ließ sich gerade nicht lesen.'
+          ) : (
+            <>
+              <span className={v.fehlt}>nicht lesbar</span>
+              <small className={v.klein}>
+                ChurchTools zeigt mit deinen Rechten die Namen der Zielgruppen nicht.
+              </small>
+            </>
+          )}
+        </Zeile>
+      </Karte>
+    );
+  const zielgruppe = daten.zielgruppen.find((z) => z.id === wahl.zielgruppeId)?.name;
+  const alter = wahl.altersgruppeIds
+    .map((id) => daten.altersgruppen.find((a) => a.id === id)?.name)
+    .filter(Boolean)
+    .join(', ');
+  return (
+    <Karte titel="Für wen?" onBearbeiten={kannBearbeiten ? onBearbeiten : undefined}>
+      <Zeile titel="Zielgruppe">{wahl.zielgruppeId === null ? 'keine' : (zielgruppe ?? '–')}</Zeile>
+      <Zeile titel="Altersgruppen">
+        {wahl.altersgruppeIds.length === 0 ? 'alle' : alter || '–'}
       </Zeile>
     </Karte>
   );

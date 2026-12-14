@@ -5,6 +5,7 @@ import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { OHNE_EIGENEN_TEXT } from '@shared/anmeldung/ablaeufe';
 import type { AblaufStand } from './ablaeufe';
+import { NICHTS_GEWAEHLT, type FuerWenStammdaten } from '@shared/anmeldung/fuerWen';
 import { Vorbereiten, type VorbereitenProps } from './Vorbereiten';
 
 // Das Netz und die Prüfung des Links gehören den Karten selbst (ihre Tests stehen in `VeranstaltungSeite.test.tsx`).
@@ -15,6 +16,16 @@ vi.mock('./AnmeldeLink', () => ({
   AnmeldeLinkKarte: () => <section aria-label="Anmeldelink">Link-Karte</section>,
 }));
 
+const STAMM: FuerWenStammdaten = {
+  zielgruppen: [
+    { id: 2, name: 'Männer' },
+    { id: 3, name: 'Frauen' },
+  ],
+  altersgruppen: [
+    { id: 1, name: '0-12', start: 0, end: 12 },
+    { id: 4, name: '13-17', start: 13, end: 17 },
+  ],
+};
 const TERMIN = { beginn: '2026-11-15T10:00', ende: null, ort: 'Gemeindehaus', terminId: 1 };
 const AB = '2026-10-01T22:00:00Z';
 const einfach = neueEinstellungen('einfach');
@@ -58,6 +69,8 @@ function zeigen(p: Partial<VorbereitenProps> = {}) {
       ablauf={null}
       darfMails={true}
       kalender={null}
+      fuerWen={NICHTS_GEWAEHLT}
+      fuerWenStamm={STAMM}
       hinweise={null}
       stand={{}}
       onOeffnen={onOeffnen}
@@ -252,5 +265,51 @@ describe('Vorbereiten geführt (A4): freigegeben', () => {
     expect(screen.getByRole('button', { name: /4 · Mails & Datenschutz/ }).textContent).toMatch(
       /offen/,
     );
+  });
+});
+
+describe('Karte „Für wen?“ (L3)', () => {
+  it('Schritt 1: ohne Auswahl „Für alle“; Bearbeiten öffnet das Fenster', () => {
+    const { onOeffnen } = zeigen();
+    wechsle('Was & wann');
+    expect(karte('Für wen?').textContent).toMatch(/Für alle/);
+    bearbeiten('Für wen?');
+    expect(onOeffnen).toHaveBeenLastCalledWith('fuerwen');
+  });
+
+  it('mit Auswahl: Zielgruppe und Altersgruppen beim Namen', () => {
+    zeigen({ fuerWen: { zielgruppeId: 3, altersgruppeIds: [1, 4] } });
+    wechsle('Was & wann');
+    const t = karte('Für wen?').textContent ?? '';
+    expect(t).toContain('Frauen');
+    expect(t).toContain('0-12, 13-17');
+    expect(t).not.toMatch(/Für alle/);
+  });
+
+  it('Stammdaten nicht lesbar: „nicht lesbar“, kein Bearbeiten; leere Auswahl bleibt „Für alle“', () => {
+    zeigen({ fuerWen: { zielgruppeId: 3, altersgruppeIds: [] }, fuerWenStamm: 'nicht-lesbar' });
+    wechsle('Was & wann');
+    expect(karte('Für wen?').textContent).toMatch(/nicht lesbar/);
+    expect(within(karte('Für wen?')).queryByRole('button')).toBeNull();
+    cleanup();
+    zeigen({ fuerWenStamm: 'nicht-lesbar' });
+    wechsle('Was & wann');
+    expect(karte('Für wen?').textContent).toMatch(/Für alle/);
+  });
+
+  it('lädt noch / ließ sich nicht lesen: eine Zeile, kein Bearbeiten (ohne Liste nichts zu wählen)', () => {
+    zeigen({ fuerWen: { zielgruppeId: 3, altersgruppeIds: [] }, fuerWenStamm: 'laedt' });
+    wechsle('Was & wann');
+    expect(karte('Für wen?').textContent).toMatch(/Wird geladen/);
+    cleanup();
+    zeigen({ fuerWenStamm: 'fehler' });
+    wechsle('Was & wann');
+    expect(within(karte('Für wen?')).queryByRole('button')).toBeNull();
+  });
+
+  it('ohne Recht zum Bearbeiten: kein Knopf', () => {
+    zeigen({ darf: false });
+    wechsle('Was & wann');
+    expect(within(karte('Für wen?')).queryByRole('button')).toBeNull();
   });
 });

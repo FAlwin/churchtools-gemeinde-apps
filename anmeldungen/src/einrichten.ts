@@ -36,6 +36,7 @@ import {
   sicherungTeile,
   type OeffentlicheEinstellungen,
   type TerminAngabe,
+  LEITUNG_MAX,
 } from '@shared/anmeldung/formular';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
 import { optionenBelegt } from '@shared/anmeldung/kontingent';
@@ -211,11 +212,16 @@ function alsText(e: OeffentlicheEinstellungen, sichtbar?: string): string {
  * Kopieren, Vorlagen, Wiederherstellen, Reparieren). Ein Mitglied ohne Rechte und das anonyme Formular können die
  * Einstellungen der Gemeinde nicht lesen, die Beschreibung der Veranstaltung schon.
  * - die **Adresse des öffentlichen Formulars** (Paket L, L2b, E113) – „Anmelden“ liest sie dort;
- * - die **Einladungsgruppe** „Zugang zu ChurchTools“ (L4, E115) – das Formular zeigt damit den freiwilligen Haken.
+ * - die **Einladungsgruppe** „Zugang zu ChurchTools“ (L4, E115) – das Formular zeigt damit den freiwilligen Haken;
+ * - die **Leitung dieser Veranstaltung** (R2-1, nur Nummern, `leitungVon`) – „Deine Anmeldung“ und „Anmelden“ zeigen sie
+ *   nicht als Teilnehmer; anonym liefert ChurchTools keine Rolle.
  * Gilt die Gemeinde-Einstellung, steht sie drin. Kennt man sie gerade nicht (ChurchTools antwortet nicht, kein Recht,
  * noch nicht eingerichtet), bleibt die bisherige Angabe stehen – ein Aussetzer löscht sie nicht. Ohne beides: kein Feld.
+ * Bei der Leitung heißt „ohne“ erst, wenn ChurchTools die Mitglieder geliefert hat und keiner Leitung ist – ein Fehler beim
+ * Lesen ist KEIN „keine Leitung“.
  */
 async function mitGemeindeAngaben(
+  id: number,
   e: OeffentlicheEinstellungen,
 ): Promise<OeffentlicheEinstellungen> {
   let gemeinde: { formularAdresse: string | null; einladungGruppe?: number | null } | null = null;
@@ -226,13 +232,21 @@ async function mitGemeindeAngaben(
   } catch {
     // vorübergehend nicht lesbar: die bisherigen Angaben behalten
   }
-  const { formularAdresse: _alt, einladungGruppe: _altGruppe, ...ohne } = e;
+  let leitung: number[] | null = null;
+  try {
+    leitung = await leitungVon(id);
+  } catch {
+    // vorübergehend nicht lesbar (oder kein Recht an den Mitgliedern): die bisherige Angabe behalten
+  }
+  const { formularAdresse: _alt, einladungGruppe: _altGruppe, leitung: _altLeitung, ...ohne } = e;
   const adresse = gemeinde?.formularAdresse ?? _alt;
   const einladung = gemeinde?.einladungGruppe ?? _altGruppe;
+  const neueLeitung = leitung ?? _altLeitung;
   return {
     ...ohne,
     ...(adresse ? { formularAdresse: adresse } : {}),
     ...(einladung ? { einladungGruppe: einladung } : {}),
+    ...(neueLeitung?.length ? { leitung: neueLeitung } : {}),
   };
 }
 
@@ -243,7 +257,7 @@ async function mitGemeindeAngaben(
  */
 async function einstellungenSchreiben(id: number, e: OeffentlicheEinstellungen): Promise<void> {
   const vorher = (await gruppe(id)).information?.note;
-  const text = alsText(await mitGemeindeAngaben(e), sichtbarerText(vorher));
+  const text = alsText(await mitGemeindeAngaben(id, e), sichtbarerText(vorher));
   await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ note: text }) });
   if ((await gruppe(id)).information?.note !== text)
     throw new NichtUebernommen('die Einstellungen');
@@ -622,6 +636,8 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
   await einstellungenSchreiben(id, {
     // Ohne Datum (die Kopie fände sonst „gestern“ statt) – und ohne „verschoben“ der Vorlage (K1).
     ...mitGewaehltemTermin(quelle, null),
+    // R2-1: Die Leitung der Vorlage ist nicht die der Kopie – sonst bliebe sie bei einem Lese-Aussetzer stehen.
+    leitung: undefined,
     // A9-2a: Der eigene Mailtext steht in den Routinen der Vorlage – die kopiert ChurchTools nicht mit.
     kopieVon: quelleId,
     ctFelder: felderNeuZuordnen(quelle.ctFelder, alt, neu),
@@ -867,6 +883,23 @@ export async function leitungsRollen(): Promise<Set<number>> {
   return new Set(rollen.filter(istLeitung).map((r) => r.id));
 }
 
+/**
+ * **Wer Leitung einer Veranstaltung ist** (R2-1) – die Personennummern der Mitglieder in einer Leitungsrolle
+ * (`leitungsRollen`, dieselbe Regel wie die Liste der Anmeldungen und die Zählung, die Leitung nehmen sie heraus). Sortiert,
+ * jede Nummer einmal, höchstens `LEITUNG_MAX`. Wirft bei jedem Fehler (auch 403) – der Aufrufer behält dann seine bisherige
+ * Angabe (`mitGemeindeAngaben`).
+ */
+export async function leitungVon(id: number): Promise<number[]> {
+  const [mitglieder, rollen] = await Promise.all([
+    ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`, 200),
+    leitungsRollen(),
+  ]);
+  const ids = new Set<number>();
+  for (const m of mitglieder)
+    if (typeof m.personId === 'number' && rollen.has(m.groupTypeRoleId ?? -1)) ids.add(m.personId);
+  return [...ids].sort((a, b) => a - b).slice(0, LEITUNG_MAX);
+}
+
 export async function leiterRolle(gruppenart: number): Promise<number> {
   const rollen = await gemerkt<RolleRoh[]>('/group/roles');
   const r = rollen.find((x) => x.groupTypeId === gruppenart && istLeitung(x));
@@ -977,6 +1010,11 @@ export async function anmeldenVorbereiten(
     n?.departmentId !== v.departmentId
   )
     throw new NichtUebernommen('die Vorgaben für neue Personen');
+
+  // R2-1: Die Leitung steht jetzt fest. Ihre Nummern gehören in die öffentlichen Einstellungen (`mitGemeindeAngaben`) –
+  // hier ausdrücklich nachziehen, statt zu hoffen, dass ein späterer Schritt des Freigebens (Mails, Pflichtfelder – je nach
+  // Recht übersprungen) die Einstellungen ohnehin schreibt.
+  await einstellungenSchreiben(id, await einstellungenVon(id));
 }
 
 /**

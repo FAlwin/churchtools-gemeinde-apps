@@ -2685,6 +2685,100 @@ describe('Einladungsgruppe in den Einstellungen der Veranstaltung (L4, E115)', (
   });
 });
 
+describe('Leitung in den Einstellungen der Veranstaltung (R2-1)', () => {
+  const leitungIn = (id: number) => einstellungenLesen(gruppen.get(id)!.note)!.leitung;
+  const neu = () => legeVeranstaltungAn({ name: 'Essen', teamId: 7, artId: 5, vorlage: 'einfach' });
+  const LEITER = 35;
+  const TEILNEHMER = 32;
+  const dabei = (personId: number, groupTypeRoleId: number) => ({
+    personId,
+    groupTypeRoleId,
+    groupMemberStatus: 'active',
+  });
+
+  it('jede Änderung schreibt die Nummern der Leitung – Teilnehmende nicht, sortiert, jede einmal', async () => {
+    const id = await neu();
+    mitglieder.set(id, [
+      dabei(5, LEITER),
+      dabei(6, TEILNEHMER),
+      dabei(3, LEITER),
+      dabei(5, LEITER),
+    ]);
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 7 }));
+    expect(leitungIn(id)).toEqual([3, 5]);
+  });
+
+  it('steht auch in der Sicherung (sonst käme sie beim Reparieren nicht zurück)', async () => {
+    const id = await neu();
+    mitglieder.set(id, [dabei(5, LEITER)]);
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 7 }));
+    const notizen = gruppen.get(id)!.felder.map((f) => f.note);
+    expect(sicherungLesen(notizen)?.leitung).toEqual([5]);
+  });
+
+  it('keine Leitung (mehr): das Feld fällt weg – nicht leer geschrieben', async () => {
+    const id = await neu();
+    mitglieder.set(id, [dabei(5, LEITER)]);
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 7 }));
+    expect(leitungIn(id)).toEqual([5]);
+    mitglieder.set(id, [dabei(6, TEILNEHMER)]);
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 8 }));
+    expect('leitung' in einstellungenLesen(gruppen.get(id)!.note)!).toBe(false);
+  });
+
+  it.each([
+    ['ChurchTools antwortet nicht (502)', 502 as const],
+    ['kein Recht an den Mitgliedern (403)', 403 as const],
+  ])(
+    '%s: die bisherige Angabe bleibt stehen – ein Aussetzer löscht sie nicht',
+    async (_n, status) => {
+      const id = await neu();
+      mitglieder.set(id, [dabei(5, LEITER)]);
+      await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 7 }));
+      mitglieder.set(id, status);
+      await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 8 }));
+      expect(leitungIn(id)).toEqual([5]);
+      expect(einstellungenLesen(gruppen.get(id)!.note)!.loeschfristMonate).toBe(8);
+    },
+  );
+
+  it('Kopieren: die Leitung der Quelle kommt nicht mit – auch nicht, wenn die Mitglieder der Kopie nicht lesbar sind', async () => {
+    const quelle = await neu();
+    mitglieder.set(quelle, [dabei(5, LEITER)]);
+    await aendereEinstellungen(quelle, (e) => ({ ...e, loeschfristMonate: 7 }));
+    expect(leitungIn(quelle)).toEqual([5]);
+    // Die Kopie bekommt die nächste Nummer – ihre Mitglieder sind (wie bei einem Aussetzer) nicht lesbar.
+    mitglieder.set(naechste, 502);
+    const kopie = await kopiereVeranstaltung(quelle, 'Essen 2027');
+    expect('leitung' in einstellungenLesen(gruppen.get(kopie)!.note)!).toBe(false);
+    expect(leitungIn(quelle)).toEqual([5]);
+  });
+
+  it('Kopieren: die Kopie bekommt IHRE Leitung', async () => {
+    const quelle = await neu();
+    mitglieder.set(quelle, [dabei(5, LEITER)]);
+    await aendereEinstellungen(quelle, (e) => ({ ...e, loeschfristMonate: 7 }));
+    mitglieder.set(naechste, [dabei(8, LEITER)]);
+    const kopie = await kopiereVeranstaltung(quelle, 'Essen 2027');
+    expect(leitungIn(kopie)).toEqual([8]);
+  });
+
+  it('eine Vorlage nimmt sie nicht mit', async () => {
+    const id = await neu();
+    mitglieder.set(id, [dabei(5, LEITER)]);
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 7 }));
+    expect(leitungIn(id)).toEqual([5]);
+    expect('leitung' in alsVorlage(einstellungenLesen(gruppen.get(id)!.note)!)).toBe(false);
+  });
+
+  it('Freigeben (anmeldenVorbereiten): nach der Wahl der Leitung stehen ihre Nummern in den Einstellungen', async () => {
+    const id = await neu();
+    expect(leitungIn(id)).toBeUndefined();
+    await anmeldenVorbereiten(id, [1, 4], { statusId: 2, campusId: 0, departmentId: 1 });
+    expect(leitungIn(id)).toEqual([1, 4]);
+  });
+});
+
 describe('„Für wen?“ (L3)', () => {
   const neu = () => legeVeranstaltungAn({ name: 'Essen', teamId: 7, artId: 5, vorlage: 'einfach' });
 

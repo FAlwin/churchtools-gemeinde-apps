@@ -62,6 +62,10 @@ let ausfall: string | null;
 let ausfallNach: number;
 /** ChurchTools sagt 200 und übernimmt diese flachen Felder nicht. */
 let schlucken: Set<string>;
+/** ChurchTools sagt 200 beim Eintragen der Leitung und trägt nicht ein. */
+let schluckeMitglied: boolean;
+/** Was ChurchTools Gästen zusätzlich meldet (z. B. „Anmeldung geschlossen“), obwohl alles geschrieben ist. */
+let gastMeldet: string[];
 
 vi.mock('./einrichten', () => ({
   anmeldungsArt: async () => 5,
@@ -75,7 +79,7 @@ vi.mock('./einrichten', () => ({
     const fehlt: string[] = [];
     if (g.status !== 1 || g.settings.visibility !== 'public') fehlt.push('Nicht öffentlich.');
     if (!g.mitglieder.some((m) => m.groupTypeRoleId === 20)) fehlt.push('Keine Leitung.');
-    return fehlt;
+    return [...fehlt, ...gastMeldet];
   },
 }));
 
@@ -145,6 +149,7 @@ function ct() {
         return json(200, { data: g.mitglieder, meta: { pagination: { lastPage: 1 } } });
       const mm = /^\/members\/(\d+)$/.exec(rest);
       if (mm && (m === 'PUT' || m === 'PATCH')) {
+        if (schluckeMitglied) return json(200, {});
         const person = Number(mm[1]);
         g.mitglieder = g.mitglieder.filter((x) => x.personId !== person);
         g.mitglieder.push({
@@ -202,6 +207,8 @@ beforeEach(() => {
   ausfall = null;
   ausfallNach = 0;
   schlucken = new Set();
+  schluckeMitglied = false;
+  gastMeldet = [];
   ablage.einladungGruppe = null;
   ablage.vorgaben = true;
   ablage.gemerkt = [];
@@ -360,6 +367,22 @@ describe('Einladung einrichten (L4)', () => {
     routinen.set(50, { id: 50, name: 'Willkommen', isEnabled: true, steps: [], gruppe: 1 });
     await expect(einladungEinrichten(JETZT)).rejects.toMatchObject({ status: 409 });
     expect(routinen.get(50)).toMatchObject({ name: 'Willkommen', steps: [] });
+    expect(ablage.gemerkt).toEqual([]);
+  });
+
+  it('ChurchTools sagt 200 zur Leitung, trägt aber nicht ein → Fehler, nicht öffentlich, nichts festgehalten', async () => {
+    schluckeMitglied = true;
+    await expect(einladungEinrichten(JETZT)).rejects.toBeInstanceOf(NichtUebernommen);
+    expect(gruppen.get(100)!.status).toBe(2);
+    expect(ablage.gemerkt).toEqual([]);
+  });
+
+  it('alles geschrieben, aber Gäste könnten sich nicht anmelden → 409 mit dem Grund, nichts festgehalten', async () => {
+    gastMeldet = ['Die Anmeldung ist geschlossen.'];
+    await expect(einladungEinrichten(JETZT)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('Die Anmeldung ist geschlossen.') as unknown,
+    });
     expect(ablage.gemerkt).toEqual([]);
   });
 

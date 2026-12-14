@@ -403,6 +403,48 @@ describe('takt – ruhige Konsole', () => {
   });
 });
 
+describe('takt – belegt (W5-4d-1)', () => {
+  const belegt = (kennung = 'mac'): AblaufAusgang => ({
+    code: 0,
+    ruhig: null,
+    lokal: 'abgebrochen',
+    belegt: kennung,
+  });
+
+  it('belegt ist kein Fehler: der nächste Versuch kommt genau nach TAKT_MS', async () => {
+    const t = start({ antworten: [belegt(), belegt()] });
+    await t.vor(TAKT_MS + 1);
+    expect(t.aufrufe.map((a) => a.min)).toEqual([0, TAKT_MS / MIN]);
+    expect(t.texte()).not.toContain('Nächster Versuch in 3 Minuten.');
+    await t.beenden();
+  });
+
+  it('nach Fehlern: belegt lässt die Fehlerfolge weder steigen noch zurücksetzen (Abstand bleibt TAKT_MS, danach geht die Bremse weiter)', async () => {
+    // Fehler bei 0 (→ 3), Fehler bei 3 (→ 6), belegt bei 9 (→ 3), Fehler bei 12: dritter Fehler in Folge → 12 Minuten.
+    const t = start({ antworten: [fehler, fehler, belegt(), fehler, getan] });
+    await t.vor(25 * MIN);
+    expect(t.aufrufe.map((a) => a.min)).toEqual([0, 3, 9, 12, 24]);
+    await t.beenden();
+  });
+
+  it('nur die erste Zeile einer Folge steht da; eine andere Kennung wieder; Hinweise der normalen Läufe bleiben unberührt', async () => {
+    const mitMenue: AblaufAusgang = { ...ruhig, hinweise: ['Menü nicht veröffentlicht'] };
+    const t = start({
+      antworten: [mitMenue, belegt(), belegt(), belegt('pi'), mitMenue],
+    });
+    await t.vor(13 * MIN); // Läufe bei 0, 3, 6, 9, 12
+    expect(t.texte().filter((x) => x.startsWith('Lauf '))).toEqual(['Lauf 1', 'Lauf 2', 'Lauf 4']);
+    await t.beenden();
+  });
+
+  it('ein belegter Lauf um 03:00 trägt den erzwungenen Neubau des Tages NICHT ein', async () => {
+    const t = start({ antworten: [belegt(), getan] }); // 09:00 Berlin, fällig
+    await t.vor(4 * MIN);
+    expect(t.aufrufe.map((a) => a.erzwingen)).toEqual([true, true]);
+    await t.beenden();
+  });
+});
+
 describe('takt – sauber beenden', () => {
   it('im Leerlauf sofort: kein weiterer Lauf, kehrt zurück', async () => {
     const t = start();

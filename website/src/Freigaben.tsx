@@ -8,7 +8,7 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import type { Schreiber } from '@shared/ct/sperre';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
-import { juengsteFreigabe } from '@shared/website/bauStatus';
+import { juengsteFreigabe, schreiberHinweis } from '@shared/website/bauStatus';
 import { bauLage, type WunschAktion } from '@shared/website/bauWunsch';
 import { fehltVorDemOnline } from '@shared/website/bildPflicht';
 import { freigabeListe, type Eintrag, type EintragArt, type Ziel } from '@shared/website/freigabe';
@@ -150,6 +150,8 @@ export function Freigaben({
   );
   const bauZeile = bau.zeile;
   const notbremse = darfNotbremse ? bau.aktion : null;
+  /** W5-4d-1: Schreibt ein zweiter Bau-Dienst auf denselben Webspace (z. B. ein vergessener Takt auf dem Mac)? Warnfarbe, unter der Zeile. */
+  const zweiter = schreiberHinweis(daten.baustatus ?? null, new Date());
 
   /**
    * **Fehlt vor dem Veröffentlichen noch etwas?** (Bildbeschreibung, E-W35) – der Hinweis, gerechnet am Entwurf wie in `gibFrei`
@@ -369,6 +371,11 @@ export function Freigaben({
             </TextKnopf>
           )}
         </div>
+      )}
+      {zweiter && (
+        <p className={`${styles.bauZeile} ${styles.bauZeileWarnung}`} role="status">
+          {zweiter.text}
+        </p>
       )}
 
       {liste.length === 0 ? (

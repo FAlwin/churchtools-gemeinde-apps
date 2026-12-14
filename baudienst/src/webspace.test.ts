@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ANGEHALTEN,
   PRUEF_KOPF,
+  SCHREIBER,
+  SPERRE,
   dateienLesen,
   dateienListe,
   fremdeEintraege,
@@ -130,7 +132,7 @@ describe('Versionen und Fremdes', () => {
       expect(versionAus(x)).toBeNull();
   });
 
-  it('fremdeEintraege: nur .htaccess, .htaccess.neu, .angehalten, v<Zahl> (Ordner) und . / .. sind erlaubt', () => {
+  it('fremdeEintraege: nur .htaccess, .htaccess.neu, .angehalten, .baudienst-schreiber (Dateien), .baudienst-sperre, v<Zahl> (Ordner) und . / .. sind erlaubt', () => {
     expect(
       fremdeEintraege([
         e('.', true),
@@ -138,6 +140,8 @@ describe('Versionen und Fremdes', () => {
         e('.htaccess'),
         e('.htaccess.neu'),
         e(ANGEHALTEN),
+        e(SPERRE, true),
+        e(SCHREIBER),
         e('v1', true),
         e('v22', true),
       ]),
@@ -151,6 +155,10 @@ describe('Versionen und Fremdes', () => {
     expect(fremdeEintraege([e('.htaccess', true)])).toEqual(['.htaccess']); // Ordner statt Datei
     expect(fremdeEintraege([e(ANGEHALTEN, true)])).toEqual([ANGEHALTEN]); // Ordner statt Datei
     expect(fremdeEintraege([e('.angehalten2')])).toEqual(['.angehalten2']);
+    // Lauf-Sperre (W5-4d-1): die Sperre nur als Ordner, die Schreiber-Liste nur als Datei.
+    expect(fremdeEintraege([e(SPERRE)])).toEqual([SPERRE]);
+    expect(fremdeEintraege([e(SCHREIBER, true)])).toEqual([SCHREIBER]);
+    expect(fremdeEintraege([e('.baudienst-sperre2', true)])).toEqual(['.baudienst-sperre2']);
     expect(fremdeEintraege([e('index.html'), e('.DS_Store'), e('v01', true)])).toEqual([
       '.DS_Store',
       'index.html',

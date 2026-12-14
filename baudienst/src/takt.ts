@@ -25,6 +25,10 @@
  *   eine Zeile „läuft – online unverändert seit …“. Alles andere (gebaut, hochgeladen, abgebrochen, neue Hinweise) wird wie im
  *   Einzellauf geschrieben – die Zeilen eines Laufs werden dafür erst gesammelt und dann entweder ausgegeben oder verworfen.
  *   `angehalten` ist ebenso ruhig, nur **der erste** Lauf nach dem Anhalten steht in der Konsole.
+ * - **Belegt** (W5-4d-1, ein anderer Bau-Dienst hält die Lauf-Sperre): kein Fehler – der nächste Versuch kommt nach `TAKT_MS`, die
+ *   Fehlerfolge bleibt, wie sie war (sie steigt nicht und wird auch nicht zurückgesetzt: belegt sagt nichts über die eigenen Fehler).
+ *   Nur die erste Zeile einer Folge steht in der Konsole (wechselt die Kennung, wieder eine), danach höchstens stündlich „läuft – …“.
+ *   Hinweise und Ruhe-Zustand der normalen Läufe bleiben unberührt; der erzwungene Neubau des Tages gilt nicht als erledigt.
  * - **Beenden** (`signal`, vom Betriebssystem: SIGTERM/SIGINT): im Leerlauf sofort, während eines Laufs erst nach dessen Ende – nie
  *   ein neuer Lauf danach.
  */
@@ -144,6 +148,8 @@ export async function takt(u: TaktUmgebung, signal: AbortSignal): Promise<void> 
   let letzteZeile = jetzt();
   /** Die Hinweise des zuletzt ausgegebenen Laufs – gleiche Hinweise machen einen ruhigen Lauf nicht wieder laut. */
   let letzteHinweise = '';
+  /** Wer zuletzt „belegt“ meldete (W5-4d-1) – `null`, sobald ein normaler Lauf kam. */
+  let belegtVon: string | null = null;
 
   ausgabe(
     `Bau-Dienst läuft im Takt: alle ${TAKT_MS / 60_000} Minuten ein Lauf, täglich ab ${String(ERZWINGEN_AB_STUNDE).padStart(2, '0')}:00 ein erzwungener Neubau.`,
@@ -162,6 +168,9 @@ export async function takt(u: TaktUmgebung, signal: AbortSignal): Promise<void> 
 
     const start = jetzt();
     let ok = false;
+    let belegt = false;
+    const vorherBelegt: string | null = belegtVon;
+    belegtVon = null;
     try {
       const { faellig, tag } = erzwingenFaellig(start, zone, erzwungenAm);
       const zeilen: Zeile[] = [];
@@ -199,6 +208,17 @@ export async function takt(u: TaktUmgebung, signal: AbortSignal): Promise<void> 
       } else if (!erg.ok) {
         ausgeben();
         ausgabe(`Fehler: ${erg.fehler instanceof Error ? erg.fehler.message : 'unbekannt'}`, true);
+      } else if (erg.a.belegt !== undefined) {
+        // Belegt: nichts geschehen, kein Fehler. Hinweise, Ruhe-Zustand und der erzwungene Tag bleiben unberührt.
+        belegt = true;
+        if (vorherBelegt !== erg.a.belegt) {
+          ausgeben();
+          letzteZeile = jetzt();
+        } else if (jetzt() - letzteZeile >= STUNDE_MS) {
+          letzteZeile = jetzt();
+          ausgabe(`läuft – die Lauf-Sperre hält weiter ein anderer Bau-Dienst (${erg.a.belegt})`);
+        }
+        belegtVon = erg.a.belegt;
       } else {
         const a = erg.a;
         if (a.zeitzone) zone = a.zeitzone;
@@ -229,12 +249,16 @@ export async function takt(u: TaktUmgebung, signal: AbortSignal): Promise<void> 
         // Der Tag zählt als erledigt, sobald der LOKALE Bau durch war – ein Fehler beim Hochladen wiederholt nicht den Neubau.
         if (faellig && a.lokal !== 'abgebrochen') erzwungenAm = tag;
       }
-      if (!ok) ruhigArt = null;
+      if (!ok && !belegt) ruhigArt = null;
     } catch (e) {
       // Nie die Schleife verlieren: auch ein Fehler im Takt selbst ist nur ein fehlgeschlagener Lauf.
       ausgabe(`Fehler: ${e instanceof Error ? e.message : 'unbekannt'}`, true);
     }
 
+    if (belegt) {
+      naechster = jetzt() + TAKT_MS;
+      continue;
+    }
     fehlerFolge = ok ? 0 : fehlerFolge + 1;
     naechster = jetzt() + abstandNach(fehlerFolge);
     if (!ok && !signal.aborted)

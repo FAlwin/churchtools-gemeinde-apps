@@ -19,7 +19,24 @@ describe('einstellungenAus', () => {
       zielOrdner: '/tmp/website-bau',
       noindex: true,
       sftp: null,
+      name: null,
     });
+  });
+
+  it('BAUDIENST_NAME (W5-4d-1): optional, nur sichere Zeichen, 1–63, „mac-befehl“ reserviert – die Meldung nennt den Wert nie', () => {
+    expect(einstellungenAus({ ...GUT, BAUDIENST_NAME: ' nas ' }).name).toBe('nas');
+    expect(einstellungenAus({ ...GUT, BAUDIENST_NAME: '' }).name).toBeNull();
+    expect(einstellungenAus({ ...GUT, BAUDIENST_NAME: 'a'.repeat(63) }).name).toBe('a'.repeat(63));
+    for (const falsch of ['mein nas', 'nas/1', 'nas#1', 'a'.repeat(64), 'mac-befehl']) {
+      let text = '';
+      try {
+        einstellungenAus({ ...GUT, BAUDIENST_NAME: falsch });
+      } catch (e) {
+        text = (e as Error).message;
+      }
+      expect(text).toMatch(/BAUDIENST_NAME/);
+      expect(text).not.toContain(falsch);
+    }
   });
 
   it('NOINDEX leer oder fehlend = aus; „ja“ in jeder Schreibweise = an; anderes ist ein Fehler', () => {

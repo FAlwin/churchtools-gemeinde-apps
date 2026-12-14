@@ -4,6 +4,7 @@
  */
 import { einstellungenAus } from './einstellungen';
 import { opensshPort } from './sftp';
+import { befehlMitSperre } from './sperre';
 import { zurueckschalten } from './zurueck';
 
 const geheim: string[] = [];
@@ -16,13 +17,22 @@ async function main(): Promise<number> {
   const e = einstellungenAus(process.env);
   if (!e.sftp) throw new Error('SFTP ist nicht eingestellt (SFTP_HOST fehlt).');
   geheim.push(e.schluessel, e.sftp.passwort);
-  const r = await zurueckschalten({
-    sftp: opensshPort(e.sftp),
-    websiteAdresse: e.sftp.websiteAdresse,
-    log: ausgabe,
-  });
-  ausgabe(`${r.ergebnis.toUpperCase()}: ${r.meldung}`, r.ergebnis === 'abgebrochen');
-  return r.ergebnis === 'abgebrochen' ? 1 : 0;
+  const sftp = e.sftp;
+  // Unter der Lauf-Sperre (W5-4d-1, Kennung `mac-befehl`): nie gleichzeitig mit einem laufenden Bau-Dienst.
+  return befehlMitSperre(
+    { sftp: opensshPort(sftp), prozessStart: Date.now() },
+    async (sperre) => {
+      const r = await zurueckschalten({
+        sftp: opensshPort(sftp),
+        websiteAdresse: sftp.websiteAdresse,
+        log: ausgabe,
+        vorUmschalten: sperre.erneuern,
+      });
+      ausgabe(`${r.ergebnis.toUpperCase()}: ${r.meldung}`, r.ergebnis === 'abgebrochen');
+      return r.ergebnis === 'abgebrochen' ? 1 : 0;
+    },
+    ausgabe,
+  );
 }
 
 main().then(

@@ -160,7 +160,7 @@ describe('Leitung der Untergruppe', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Veröffentlichen' }));
     expect(
       await screen.findByText(
-        /„Freizeit“ ist online\. „Freizeit“ steht zusätzlich noch online im Bereich „Website“/,
+        /„Freizeit“ ist freigegeben\. „Freizeit“ steht zusätzlich noch online im Bereich „Website“/,
       ),
     ).toBeTruthy();
   });

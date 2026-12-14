@@ -21,6 +21,8 @@ import { elternAus, kinderVon, type RohHierarchie } from '../organigramm/gruppen
 
 export const KUERZEL_ENTWUERFE = 'entwuerfe';
 export const KUERZEL_VEROEFFENTLICHT = 'veroeffentlicht';
+/** Die Status-Kategorie des Bau-Dienstes (W5-4a) – nur für die Website-Gruppe, nicht je Untergruppe. */
+export const KUERZEL_BAUDIENST = 'baudienst';
 
 /** Trenner im Namen einer Kategorie: „Website: Entwürfe · Website“. */
 export const NAMENS_TRENNER = ' · ';
@@ -31,6 +33,10 @@ export function kuerzelEntwuerfe(gruppe: number): string {
 
 export function kuerzelVeroeffentlicht(gruppe: number): string {
   return `${KUERZEL_VEROEFFENTLICHT}-g${gruppe}`;
+}
+
+export function kuerzelBaudienst(gruppe: number): string {
+  return `${KUERZEL_BAUDIENST}-g${gruppe}`;
 }
 
 /** Welche Gruppe und welche Art steckt in einem Kürzel? `null` für fremde Kategorien. */
@@ -45,7 +51,10 @@ export function kuerzelLesen(
 const veroeffentlichtName = (gruppenName: string): string =>
   `Website: Veröffentlicht${NAMENS_TRENNER}${gruppenName}`;
 
-/** Die beiden Kategorien, wie sie beim Einrichten angelegt werden. */
+/**
+ * Die Kategorien, wie sie beim Einrichten angelegt werden: Entwürfe, Veröffentlicht – und seit W5-4a die Status-Kategorie des
+ * Bau-Dienstes (`baudienst-g<ID>`, dritte). Die Reihenfolge bleibt; wer nur die ersten beiden braucht, nimmt sie per Destructuring.
+ */
 export function kategorienFuer(gruppe: number, gruppenName: string): KategorieAngabe[] {
   return [
     {
@@ -60,7 +69,22 @@ export function kategorienFuer(gruppe: number, gruppenName: string): KategorieAn
       beschreibung:
         'Freigegebene Fassung der Website. Schreiben: nur die Leitung. Lesen: der Bau-Dienst.',
     },
+    baudienstKategorie(gruppe, gruppenName),
   ];
+}
+
+/**
+ * **Die Status-Kategorie des Bau-Dienstes** (W5-4a, E-W39): Er schreibt dort nach jedem Lauf EINEN Wert (`website-baustatus`,
+ * `bauStatus.ts`); der Reiter „Freigaben“ zeigt daraus eine Zeile. Lesen: alle Rollen der Website und ihrer Untergruppen. Schreiben:
+ * nur das Bau-Konto (seine Rechte setzt der Admin von Hand – es ist keine Rolle).
+ */
+export function baudienstKategorie(gruppe: number, gruppenName: string): KategorieAngabe {
+  return {
+    kuerzel: kuerzelBaudienst(gruppe),
+    name: `Website: Bau-Dienst${NAMENS_TRENNER}${gruppenName}`,
+    beschreibung:
+      'Status des Bau-Dienstes (ist die Website online?). Lesen: alle, die an der Website mitarbeiten. Schreiben: nur das Bau-Konto.',
+  };
 }
 
 /**
@@ -136,6 +160,12 @@ export interface Einrichtung {
   /** ID der Kategorie „Entwürfe“, `null` = nicht da oder nicht sichtbar. */
   entwuerfe: number | null;
   veroeffentlicht: number | null;
+  /**
+   * Die Status-Kategorie des Bau-Dienstes (W5-4a) – `null`: nicht da oder nicht sichtbar. **Gehört nicht zu `einrichtungsStand`:**
+   * Eine Website ohne sie bleibt „fertig“ (sonst sperrte das nach dem Ausrollen alle Redakteure aus); der Admin bekommt den
+   * Hinweis „Bau-Dienst-Status“ und „Rechte setzen“ legt sie an – derselbe Weg wie bei der Bildablage (W4-1).
+   */
+  baudienst?: number | null;
 }
 
 function gruppenNameAus(kategorieName: string | undefined): string | null {
@@ -166,6 +196,7 @@ export function einrichtungAus(
     name: gruppenNameAus(sortiert.find((k) => kuerzelLesen(k.shorty)?.gruppe === gruppe)?.name),
     entwuerfe: kategorieAusListe(liste, kuerzelEntwuerfe(gruppe)),
     veroeffentlicht: kategorieAusListe(liste, kuerzelVeroeffentlicht(gruppe)),
+    baudienst: kategorieAusListe(liste, kuerzelBaudienst(gruppe)),
   };
 }
 

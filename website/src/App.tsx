@@ -109,6 +109,7 @@ export function App() {
         ? {
             modul: editor.modul,
             ...kategorien,
+            baudienst: editor.einrichtung?.baudienst ?? null,
             untergruppen: (untergruppen ?? []).map((u) => ({
               gruppe: u.gruppe,
               kategorie: u.kategorie,

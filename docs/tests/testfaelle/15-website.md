@@ -393,7 +393,7 @@ Zurückgegebenes.
 3. **Redakteur:** Der Zähler am Reiter **Freigaben** steht auf **1**; an der Seite steht **Zurück** und über der Vorschau die Anmerkung
    „Bitte Überschrift ändern“. Ändern, **Zur Prüfung einreichen** (erneut möglich): **Eingereicht**, die Anmerkung ist weg, der Zähler **0**. Im
    Reiter Freigaben stehen nur **seine** Seiten, ohne einen einzigen Knopf; weder Menü noch Einstellungen sind dort zu sehen.
-4. **Freigeben:** Als Leiter die Seite **Freigeben**: „… ist online.“ In ChurchTools (Administration → Erweiterung „Website“ → Daten, Kategorie
+4. **Freigeben:** Als Leiter die Seite **Freigeben**: „… ist freigegeben.“ In ChurchTools (Administration → Erweiterung „Website“ → Daten, Kategorie
    „Veröffentlicht“) liegt jetzt ein Kopf dieser Seite; **der Stand im Kopf ist derselbe wie in „Entwürfe“**. An der Seite steht **Online**, bei
    Leitung wie Redakteur; der Redakteur hat keinen „Einreichen“-Knopf mehr. Die Seite im Entwurf ändern: **Geändert**, „Zur Prüfung
    einreichen“ ist wieder da. **Dasselbe Speichern ohne Änderung** (Seite öffnen, nichts tun) macht sie nicht „Geändert“.
@@ -670,7 +670,7 @@ Entwurf gehen nicht online; was dabei nicht gelingt, steht in der Meldung.
    TF-WEBSITE-20.) Noch **nicht** freigeben.
 5. **Als Spike, Leiter in 347** (Rolle per Werkzeug, Erweiterung neu laden): Reiter **Freigaben** mit Zähler 1; die Liste zeigt nur Seiten von
    Jugend, **kein** Menü, **keine** Einstellungen. Spikes Seite **Freigeben** → online in 117. **„Freizeit 2027“ Veröffentlichen**: „„Freizeit 2027“
-   ist online.“ – **ohne** Zusatz „steht zusätzlich noch online“: Sie steht nur in 117, jetzt mit der Änderung aus Schritt 2 (kein Doppel mehr wie
+   ist freigegeben.“ – **ohne** Zusatz „steht zusätzlich noch online“: Sie steht nur in 117, jetzt mit der Änderung aus Schritt 2 (kein Doppel mehr wie
    bei der Abnahme am 25.11.2026).
 6. **Zurück auf „Website“ (Alwin):** „Jugendabend“ → **Seite einstellen → Bereich** „Website“, **Fertig**: „„Jugendabend“ steht online jetzt im
    Bereich „Website“.“ – in 107, nicht mehr in 117; Etikett **Online**. Danach wieder auf „Website – Jugend“ stellen.
@@ -816,5 +816,32 @@ umgewandelt), dazu eine Datei, die keine ist (`.ttf` oder ein umbenanntes Bild) 
 - **Betrifft:** `website/src/SchriftWaehlen.tsx`, `website/src/Aussehen.tsx`, `website/src/Vorschau.tsx`, `website/src/useSchriften.ts`, `website/src/schriftLader.ts`, `website/src/schriftPruefen.ts`, `website/src/schriftRegistrieren.ts`, `website/src/bildablage.ts`, `website/src/BilderProvider.tsx`, `website/src/bilderKontext.ts`, `website/src/Seitenarbeit.tsx`, `website/src/App.tsx`, `shared/website/bilder.ts`, `shared/website/schriften.ts`, `shared/website/theme.ts`, `shared/website/modell.ts`
 - **Automatisiert:** teilweise – `website/src/Aussehen.schrift.test.tsx` (Fenster, Hochladen, Name, Übernehmen, Abbrechen, Gruppe „Eigene“, Vorschau), `website/src/schriftPruefen.test.ts` und `website/src/bildablage.schrift.test.ts` (Ablehnung vor dem Hochladen), `website/src/useSchriften.test.tsx` und `website/src/schriftLader.test.ts` (die drei Zustände, großer Puffer), `website/src/Vorschau.schrift.test.tsx`, `shared/website/bilder.test.ts`, `shared/website/theme.test.ts` (interne Familie), `shared/website/schriften.test.ts`, `website/src/demo.test.ts` (`?demo=schrift`); ob eine echte Schrift in ChurchTools geladen und gezeichnet wird, die Probe in der Zeile und der Umbruch am Handy nur von Hand
 - **Historie:** neu mit W4-3b (11.12.2026)
+
+</details>
+
+### TF-WEBSITE-24 · Rückmeldung des Bau-Dienstes: die Zeile im Reiter „Freigaben“
+
+**Das brauchst du:** Die Test-Instanz mit eingerichteter Website, ein Admin-Konto (für „Rechte setzen“), ein Konto der Leitung und ein Redakteur-Konto. Der Bau-Dienst (lokal mit `npm run lokal --workspace=baudienst`, SFTP eingestellt) und das Bau-Konto
+mit **Kategorie sehen, Daten sehen, anlegen und ändern** an `baudienst-g<ID>` (von Hand gesetzt). Eine Website ohne Bau-Dienst zum Gegenprobieren (z. B. die Demo).
+
+**Das muss passieren:**
+
+1. **Nachrüsten:** Als Admin die Erweiterung öffnen: Der Hinweis „Rechte der Website“ nennt „Die Status-Kategorie des Bau-Dienstes fehlt noch“. **Wer darf was → Rechte setzen** legt die Kategorie „Website: Bau-Dienst · <Gruppe>“ an (in ChurchTools sichtbar), der Hinweis ist danach weg.
+   Redakteur und Leitung sind in der Zeit nie ausgesperrt: Sie sehen den Editor wie vorher.
+2. **Ohne Bau-Dienst keine Zeile:** Reiter „Freigaben“ (Leitung und Redakteur): Oben steht **keine** Zeile, nichts Rotes, die Liste funktioniert wie vorher.
+3. **Online seit:** Etwas freigeben, den Bau-Dienst laufen lassen. Neu laden oder Reiter wechseln: Oben steht ruhig „Online seit TT.MM., HH:MM“ (Uhrzeit des Umschaltens in der Uhr der Gemeinde) – bei Leitung **und** Redakteur, auch bei leerer Liste.
+4. **Wird gerade online gestellt:** Noch einmal freigeben, den Bau-Dienst noch **nicht** starten, Liste neu laden: „Wird gerade online gestellt …“. Nach dem Lauf: wieder „Online seit …“ mit der neuen Zeit.
+5. **Unverändert:** Den Dienst mehrfach laufen lassen, ohne etwas zu ändern: „Online seit …“ bleibt, **die Zeit springt nicht**, und in ChurchTools ändert sich der Wert in der Status-Kategorie nicht bei jedem Lauf (nur nach dem ersten „unverändert“ und frühestens nach sechs Stunden wieder).
+6. **Gescheitert:** Den Dienst absichtlich scheitern lassen (z. B. falsches SFTP-Passwort). Liste neu laden: in Warnfarbe „Online stellen gescheitert: …“ – **ohne** Passwort, Schlüssel, Host oder Benutzer in der Meldung. Mit richtigem Passwort läuft der Dienst wieder: die Zeile wird zu „Online seit …“ (die Zeit des letzten **erfolgreichen** Umschaltens).
+7. **Dienst gestört:** Das Bau-Konto das Schreibrecht an der Status-Kategorie entziehen und den Dienst laufen lassen: Der Lauf selbst gelingt (Website wird gebaut und hochgeladen), in der Konsole steht nur eine Hinweiszeile „Status des Bau-Dienstes nicht gemeldet“. Der Dienst legt nirgends sonst etwas an oder löscht etwas.
+8. **Nicht gemeldet:** Den Dienst 24 Stunden nicht laufen lassen (oder den Wert in der Kategorie von Hand auf eine alte `zeit` setzen): Warnfarbe „Der Bau-Dienst hat sich seit … nicht gemeldet“. Eine Freigabe, die seit mehr als 15 Minuten wartet, ohne dass der Dienst läuft, zeigt dasselbe.
+9. **Handy-Breite:** Die Zeile steht oben im Reiter, bricht um, nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/website/bauStatus.ts`, `shared/website/einrichten.ts`, `shared/website/rechte.ts`, `baudienst/src/status.ts`, `baudienst/src/ablauf.ts`, `baudienst/src/lauf.ts`, `baudienst/src/start.ts`, `website/src/Freigaben.tsx`, `website/src/daten.ts`, `website/src/rechte.ts`, `website/src/RechteHinweis.tsx`, `website/src/App.tsx`
+- **Automatisiert:** teilweise – `shared/website/bauStatus.test.ts` (Wert, Schreiben mit Nachlesen, `juengsteFreigabe`, jeder Fall der Zeile samt Grenzen 15 Minuten und 24 Stunden, Zeitzone), `baudienst/src/status.test.ts` (Säubern, enger Schreibanschluss, Sparregel, Fehler beim Melden), `baudienst/src/ablauf.test.ts`, `baudienst/src/lauf.test.ts`, `website/src/Freigaben.baudienst.test.tsx`, `website/src/daten.baustatus.test.ts`, `website/src/rechte.test.ts` und `shared/website/rechte.test.ts` (Nachrüsten, Soll); ob ChurchTools die Rechte und den Wert wirklich so annimmt und der Takt mit dem echten Dienst, nur von Hand
+- **Historie:** neu mit W5-4a (14.12.2026)
 
 </details>

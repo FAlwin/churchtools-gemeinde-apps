@@ -1028,6 +1028,64 @@ Das Passwort geht über `SSH_ASKPASS` (`baudienst/askpass.sh`, enthält kein Pas
 Umgebungsvariable `SFTP_PASSWORT` des `sftp`-Prozesses; `sftp` bekommt sonst nur `PATH` und `HOME`. Wichtig: `-b` setzt von sich aus
 `BatchMode=yes` und schaltet die Passwort-Abfrage ab – deshalb steht `-oBatchMode=no` **vor** `-b` (`ssh` nimmt die erste Angabe).
 
+## Rückmeldung des Bau-Dienstes (W5-4a)
+
+Der Bau-Dienst meldet nach seinen Läufen zurück, ob die Website online ist. Der Reiter **„Freigaben“** zeigt darüber **eine Zeile** –
+kein Alarm, keine Mail (E-W39).
+
+**Die Status-Kategorie** `baudienst-g<ID>` (Name „Website: Bau-Dienst · <Gruppe>“): nur für die Website-Gruppe, nicht je Untergruppe.
+„Einrichten“ legt sie mit an. **Eine schon eingerichtete Website** bekommt sie nachgerüstet wie die Bildablage (W4-1): Der Admin sieht beim
+Start den Hinweis „Die Status-Kategorie des Bau-Dienstes fehlt noch“, und „Rechte setzen“ (Website wie Untergruppe) legt sie an. Sie
+gehört **nicht** zu `einrichtungsStand` – eine Website ohne sie bleibt „fertig“, Redakteure werden nicht ausgesperrt, und eine Website ohne Bau-Dienst
+(z. B. einer anderen Gemeinde) zeigt einfach keine Zeile.
+
+**Der Wert** `website-baustatus` (`shared/website/bauStatus.ts`, schlichtes JSON, EIN Wert je Kategorie; bei Doppelanlage die kleinste Wert-ID):
+
+| Feld            | Bedeutung                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `zeit`          | Beginn des Laufs, der den Status schreibt (Uhr des Dienstes)                                                                                                       |
+| `ergebnis`      | `hochgeladen` · `online-unveraendert` · `abgebrochen` · `angehalten` (`angehalten` kommt erst mit W5-4b)                                                           |
+| `version`       | Nummer der Version auf dem Webspace (`v<n>`)                                                                                                                       |
+| `meldung`       | nur bei `abgebrochen`: höchstens 300 Zeichen, gesäubert (nie Schlüssel, Passwort, Cookies, Host oder Benutzer des Webspace)                                        |
+| `fingerabdruck` | Fingerabdruck des Stands                                                                                                                                           |
+| `onlineSeit`    | Zeit des letzten **erfolgreichen** Umschaltens – bleibt bei „unverändert“ und bei Fehlern erhalten. Fehlt, wenn der Dienst noch nie umgeschaltet hat               |
+| `freigabeZeit`  | die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`: größte Kopf-`zeit` der Veröffentlicht-Kategorien) – der Vergleich „wartet noch eine Freigabe?“ |
+
+`freigabeZeit` gibt es, weil die Zeit einer Freigabe aus der Uhr eines Browsers kommt und `zeit` aus der des Dienstes: gegeneinander gerechnet
+gäbe jede Abweichung der Uhren einen falschen Alarm. Dieselbe Funktion `juengsteFreigabe` rechnet im Dienst und im Reiter.
+
+**Rechte.** Jede Rolle, die den Reiter „Freigaben“ sieht (Redakteur und Leitung der Website **und** jeder Untergruppe), bekommt an der
+Status-Kategorie **Kategorie sehen + Daten sehen** (in der Test-Instanz 2085 für „Daten sehen“), nie Schreibrechte – „Rechte setzen“ setzt und prüft sie
+(`Kategorien.baudienst` in `shared/website/rechte.ts`; „Rechte weichen ab“ zeigt eine fehlende oder überzählige). **Das Bau-Konto ist keine Rolle:** Seine
+Rechte setzt der Admin von Hand – an dieser einen Kategorie **Kategorie sehen, Daten sehen, anlegen und ändern** (Test-Instanz: 2085 + 2086 + 2087, dazu
+„Kategorie sehen“; die Nummern stehen je Instanz unter `GET /permissions/definitions`). Es darf in **keiner Rolle der Website-Gruppe** stecken: „Rechte setzen“
+entzöge sonst die Schreibrechte, die es braucht. Löschen braucht es nie.
+
+**Wann der Dienst schreibt** (`baudienst/src/status.ts`, verdrahtet in `ablauf.ts`/`start.ts`): nach jedem Lauf mit eingestelltem SFTP – ohne SFTP
+gibt es keinen Status, „online“ ließe sich nicht behaupten.
+
+- `hochgeladen`: immer.
+- `online-unveraendert` und ein gleichbleibender Fehler: nur, wenn sich das Ergebnis oder die `freigabeZeit` ändert oder der gespeicherte Wert älter ist als
+  **sechs Stunden** (dann nur `zeit` neu). Ein 3-Minuten-Takt beschreibt ChurchTools so nicht dauernd.
+- `abgebrochen` (auch lokal: Seite unlesbar) mit der gesäuberten Meldung; `onlineSeit` bleibt.
+- **Der Dienst schreibt in ChurchTools sonst nichts.** Der Lauf selbst bleibt `nurLesend`; der Status geht über einen eigenen, engen Anschluss
+  (`statusPort`): nur `POST`/`PUT` auf die Werte genau dieser Kategorie – nie Löschen, nie eine Kategorie anlegen, nie eine andere Kategorie.
+- **Ein Fehler beim Melden macht den Lauf nicht kaputt** (fehlende Kategorie, 403, 5xx, Netz): eine Hinweiszeile in der Konsole, nichts wird gelöscht,
+  der Exit-Code bleibt.
+
+**Die Zeile** (`statusZeile` in `shared/website/bauStatus.ts`, `website/src/Freigaben.tsx` – gelesen beim Öffnen des Reiters und bei jedem Neuladen der Liste;
+ein Lesefehler heißt „kein Status“). Reihenfolge der Fälle:
+
+| Zeile                                                         | Wann                                                                                                                                            | Farbe   |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| _keine Zeile_                                                 | kein Status lesbar (Kategorie fehlt, kein Recht, nie gelaufen, Lesefehler) – kein Fehler, nichts Rotes                                          | –       |
+| **Der Bau-Dienst hat sich seit 14.12., 10:02 nicht gemeldet** | `zeit` älter als 24 Stunden; auch eine Freigabe, die seit mehr als 15 Minuten wartet, ohne dass ein neuerer Erfolgsstatus kam                   | Warnung |
+| **Wird gerade online gestellt …**                             | die jüngste Freigabe ist neuer als die `freigabeZeit` des Status und höchstens 15 Minuten alt                                                   | ruhig   |
+| **Online stellen gescheitert: <Meldung>**                     | letzter Wert `abgebrochen` – bleibt, bis ein erfolgreicher Lauf ihn ersetzt                                                                     | Warnung |
+| **Online seit 14.12., 10:02**                                 | `hochgeladen` oder `online-unveraendert`; Datum und Uhrzeit aus `onlineSeit` in der Zeitzone der Gemeinde (fehlt es: „Die Website ist online.“) | ruhig   |
+
+`angehalten` (W5-4b) zeigt vorerst keine Zeile. Die Zeile erscheint auch bei leerer Liste („Alles ist so online …“) und für Redakteure.
+
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, und W5-3, das Hochladen per SFTP,

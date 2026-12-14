@@ -189,7 +189,7 @@ describe('Freigeben und Zurückgeben', () => {
     await waitFor(() =>
       expect(d.gebeFrei).toHaveBeenCalledWith(KAT, { einheit: 'seite', id: 'a' }),
     );
-    expect(await screen.findByText('„A“ ist online.')).toBeTruthy();
+    expect(await screen.findByText('„A“ ist freigegeben.')).toBeTruthy();
     expect(onGeaendert).toHaveBeenCalledTimes(1);
   });
 
@@ -203,10 +203,10 @@ describe('Freigeben und Zurückgeben', () => {
         /„A“ wurde nicht veröffentlicht – online steht weiter die bisherige Fassung\./,
       ),
     ).toBeTruthy();
-    expect(screen.queryByText('„A“ ist online.')).toBeNull();
+    expect(screen.queryByText('„A“ ist freigegeben.')).toBeNull();
     expect(onGeaendert).not.toHaveBeenCalled();
     fireEvent.click(knopf('Freigeben'));
-    expect(await screen.findByText('„A“ ist online.')).toBeTruthy();
+    expect(await screen.findByText('„A“ ist freigegeben.')).toBeTruthy();
   });
 
   it('kein Recht beim Schreiben: die klare Meldung von ChurchTools bleibt lesbar', async () => {
@@ -493,7 +493,7 @@ describe('Mails im Freigabe-Weg (W3b-3): Zurückgeben und Freigeben', () => {
     fireEvent.click(knopf('Freigeben'));
     expect(
       await screen.findByText(
-        /„A“ ist online\. Wer eingereicht hatte, ist per Mail benachrichtigt\./,
+        /„A“ ist freigegeben\. Wer eingereicht hatte, ist per Mail benachrichtigt\./,
       ),
     ).toBeTruthy();
     expect(m.mailFreigaben).toHaveBeenCalledWith(

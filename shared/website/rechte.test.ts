@@ -589,3 +589,71 @@ describe('Bildablage (W4-1): Wiki-Rechte 502/503 an der Wiki-Kategorie', () => {
     });
   });
 });
+
+describe('Status des Bau-Dienstes (W5-4a): `baudienst-g<ID>` – alle lesen, niemand schreibt', () => {
+  const B = 150;
+  const mitB: Kategorien = { ...KAT, baudienst: B };
+  const JUGEND = { gruppe: 347, kategorie: 117 };
+  const stufen = ['redakteur', 'leitung'] as const;
+
+  it.each(stufen)(
+    'Rolle der Website (%s): Kategorie sehen + Daten sehen an der Status-Kategorie – kein Anlegen, Ändern, Löschen',
+    (stufe) => {
+      const am = sollRechte([{ rolle: 1, stufe }], mitB, N).filter((x) => x.dataId === B);
+      expect(am.map((x) => x.authId).sort()).toEqual([N.kategorieSehen, N.datenSehen].sort());
+    },
+  );
+
+  it.each(stufen)(
+    'Rolle einer UNTERGRUPPE (%s) liest sie auch – das Recht steht vor dem Abzweig für Untergruppen',
+    (stufe) => {
+      const am = sollRechte([{ rolle: 1, stufe }], mitB, N, JUGEND).filter((x) => x.dataId === B);
+      expect(am.map((x) => x.authId).sort()).toEqual([N.kategorieSehen, N.datenSehen].sort());
+    },
+  );
+
+  it('„Kein Zugriff“ bekommt nichts; ohne `baudienst` im Soll gibt es keine Rechte daran (alte Website)', () => {
+    expect(sollRechte([{ rolle: 1, stufe: 'keine' }], mitB, N)).toEqual([]);
+    expect(sollRechte([{ rolle: 1, stufe: 'leitung' }], KAT, N).some((x) => x.dataId === B)).toBe(
+      false,
+    );
+  });
+
+  it('gehört zu dem, was entzogen werden darf (`verwaltetVon`) – aber nur die vier Daten-Rechte dieser Kategorie', () => {
+    const v = verwaltetVon(mitB, N);
+    expect(v(r(1, N.datenSehen, B))).toBe(true);
+    expect(v(r(1, N.datenAnlegen, B))).toBe(true);
+    expect(v(r(1, N.datenSehen, 999))).toBe(false);
+    expect(verwaltetVon(KAT, N)(r(1, N.datenSehen, B))).toBe(false);
+  });
+
+  it('Stufe: fehlt einer Rolle das Lesen der Status-Kategorie, „weicht ab“ – bis „Rechte setzen“ es nachzieht', () => {
+    const soll = sollRechte([{ rolle: 1, stufe: 'redakteur' }], mitB, N);
+    expect(stufeAus(1, soll, mitB, N)).toBe('redakteur');
+    expect(
+      stufeAus(
+        1,
+        soll.filter((x) => x.dataId !== B),
+        mitB,
+        N,
+      ),
+    ).toBe('abweicht');
+    // Eine Rolle, der jemand von Hand Schreibrechte gab, weicht ebenfalls ab.
+    expect(stufeAus(1, [...soll, r(1, N.datenAendern, B)], mitB, N)).toBe('abweicht');
+  });
+
+  it('Nachziehen einer Untergruppe: die Stufen der Website-Rollen entstehen ohne die Status-Kategorie (sonst würden sie übersprungen)', () => {
+    const ist = sollRechte([{ rolle: 1, stufe: 'leitung' }], KAT, N);
+    expect(stufenZumNachziehen([1], ist, mitB, N)).toEqual([{ rolle: 1, stufe: 'leitung' }]);
+  });
+
+  it('Hinweis beim Start: fehlt die Status-Kategorie, steht es im Hinweis – allein, mit der Bildablage und mit anderem', () => {
+    expect(websiteHinweis(null, [], false, true)).toEqual({ art: 'baudienst' });
+    expect(websiteHinweis(null, [], true, true)).toEqual({ art: 'bildablage', baudienst: true });
+    expect(websiteHinweis({ art: 'nichts' }, [], false, true)).toEqual({
+      art: 'nichts',
+      baudienst: true,
+    });
+    expect(websiteHinweis(null, [], false, false)).toBeNull();
+  });
+});

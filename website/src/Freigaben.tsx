@@ -6,6 +6,8 @@ import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import type { Schreiber } from '@shared/ct/sperre';
+import { gemeindeZeitzone } from '@shared/ct/zeit';
+import { juengsteFreigabe, statusZeile } from '@shared/website/bauStatus';
 import { fehltVorDemOnline } from '@shared/website/bildPflicht';
 import { freigabeListe, type Eintrag, type EintragArt, type Ziel } from '@shared/website/freigabe';
 import type { Seite } from '@shared/website/modell';
@@ -123,6 +125,18 @@ export function Freigaben({
   const aktuell = liste.find((e) => e.schluessel === gewaehlt) ?? liste[0] ?? null;
 
   /**
+   * **Die Zeile des Bau-Dienstes** (W5-4a, E-W39): ist die Website online? Eine ruhige Zeile oben – oder nichts, wenn es keinen
+   * Status zu lesen gab (Website ohne Bau-Dienst, kein Recht, Lesefehler). Gerechnet mit der Uhr beim Zeichnen: Sie wird mit der
+   * Liste neu gelesen (beim Öffnen des Reiters und nach jeder Handlung), nicht in einem eigenen Takt.
+   */
+  const bauZeile = statusZeile(
+    daten.baustatus ?? null,
+    new Date(),
+    juengsteFreigabe(daten.online.stand.staende),
+    gemeindeZeitzone(),
+  );
+
+  /**
    * **Fehlt vor dem Veröffentlichen noch etwas?** (Bildbeschreibung, E-W35) – der Hinweis, gerechnet am Entwurf wie in `gibFrei`
    * (das die Sperre selbst noch einmal an frisch gelesenen Daten prüft). Nur, wo „Freigeben/Veröffentlichen“ überhaupt gilt.
    */
@@ -173,10 +187,10 @@ export function Freigaben({
         e.einheit === 'seite' && e.status?.zustand === 'eingereicht' ? e.status : null;
       const r = await gebeFrei(kategorien, ziel(e));
       const basis = r.statusEntfernt
-        ? `„${e.titel}“ ist online.`
+        ? `„${e.titel}“ ist freigegeben.`
         : r.grund === 'geaendert'
-          ? `„${e.titel}“ ist online. Danach wurde die Seite noch einmal geändert – die neue Fassung ist noch nicht freigegeben und bleibt eingereicht.`
-          : `„${e.titel}“ ist online. Der Status ließ sich gerade nicht zurücksetzen – versuch es gleich noch einmal mit „Freigeben“.`;
+          ? `„${e.titel}“ ist freigegeben. Danach wurde die Seite noch einmal geändert – die neue Fassung ist noch nicht freigegeben und bleibt eingereicht.`
+          : `„${e.titel}“ ist freigegeben. Der Status ließ sich gerade nicht zurücksetzen – versuch es gleich noch einmal mit „Freigeben“.`;
       // Verschoben, aber im alten Bereich nicht entfernt (W3b-4b): online ist sie – das ist kein Fehler, aber gesagt wird es.
       const bleibt = bleibtHinweis(e.titel, r.bleibtIn, bereiche);
       const text = bleibt ? `${basis} ${bleibt}` : basis;
@@ -291,7 +305,7 @@ export function Freigaben({
         return h ? [h] : [];
       });
       const text = [
-        `Alles ist online: ${r.geschafft.length} ${r.geschafft.length === 1 ? 'Eintrag' : 'Einträge'}.`,
+        `Alles ist freigegeben: ${r.geschafft.length} ${r.geschafft.length === 1 ? 'Eintrag' : 'Einträge'}.`,
         ...bleibtTexte,
         ...(mailHinweisText ? [mailHinweisText] : []),
       ].join(' ');
@@ -307,6 +321,15 @@ export function Freigaben({
         <div role="status">
           <Leise>{meldung}</Leise>
         </div>
+      )}
+
+      {bauZeile && (
+        <p
+          className={`${styles.bauZeile} ${bauZeile.ton === 'warnung' ? styles.bauZeileWarnung : ''}`}
+          role="status"
+        >
+          {bauZeile.text}
+        </p>
       )}
 
       {liste.length === 0 ? (

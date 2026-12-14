@@ -98,6 +98,8 @@ const JUGEND = 21;
 const TECHNIK = 22;
 const BAND = 23;
 const VEROEFFENTLICHT_JUGEND = 203;
+/** Die Status-Kategorie des Bau-Dienstes (W5-4a): in allen eingerichteten Fällen da. */
+const BAUDIENST = 204;
 /** Die Bildablage (W4-1): eine Wiki-Kategorie mit einer Seite – in allen eingerichteten Fällen da. */
 const BILDER_WIKI = 951;
 const BILDER_SEITE = 'demo-seite-bilder';
@@ -143,19 +145,21 @@ export function demoStarten(fall: string): void {
     'schrift',
   ].includes(fall);
   const kategorien: { id: number; shorty: string; name: string }[] = [];
-  const [e, v] = kategorienFuer(GRUPPE, 'Website');
+  const [e, v, b] = kategorienFuer(GRUPPE, 'Website');
   const jugend = untergruppenKategorie(JUGEND, 'Website – Jugend');
   if (eingerichtet)
     kategorien.push(
       { id: ENTWUERFE, shorty: e.kuerzel, name: e.name },
       { id: VEROEFFENTLICHT, shorty: v.kuerzel, name: v.name },
       { id: VEROEFFENTLICHT_JUGEND, shorty: jugend.kuerzel, name: jugend.name },
+      { id: BAUDIENST, shorty: b.kuerzel, name: b.name },
     );
 
   const werte = new Map<number, { id: number; dataCategoryId: number; value: string }[]>([
     [ENTWUERFE, []],
     [VEROEFFENTLICHT, []],
     [VEROEFFENTLICHT_JUGEND, []],
+    [BAUDIENST, []],
   ]);
   let naechsteId = 1000;
   const wikiKategorien: { id: number; name: string }[] = [];
@@ -673,6 +677,7 @@ export function demoStarten(fall: string): void {
     veroeffentlicht: VEROEFFENTLICHT,
     untergruppen: [{ gruppe: JUGEND, kategorie: VEROEFFENTLICHT_JUGEND }],
     bilder: BILDER_WIKI,
+    baudienst: BAUDIENST,
   };
   const rollenRechte: Recht[] =
     fall === 'rechte-leer' || !eingerichtet

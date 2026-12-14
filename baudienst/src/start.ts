@@ -89,6 +89,7 @@ async function main(): Promise<number> {
   if (!taktGewuenscht(process.argv.slice(2), process.env))
     return (await ablaufErgebnis(umgebung(ausgabe), false)).code;
 
+  ausgabe(`Bau-Dienst ${process.env.APP_VERSION ?? 'dev'} läuft im Takt.`);
   const beenden = new AbortController();
   for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.on(signal, () => {

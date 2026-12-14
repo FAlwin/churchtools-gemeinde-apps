@@ -81,6 +81,23 @@ describe('Anmelden: die Seite', () => {
     expect(within(zeilen[2]).getByRole('button', { name: 'Frauentreff anmelden' })).toBeTruthy();
   });
 
+  it('R2-1: In der Zeile einer Veranstaltung, die man leitet, steht „Leitung“ statt „angemeldet“', async () => {
+    const geleitet = offeneVeranstaltungAus(
+      1,
+      publicGroup(
+        'Lobpreisabend',
+        beschreibungMit({ beginn: '2026-12-05T10:00', ort: 'Saal' }, { leitung: [201] }),
+        PERSONEN(['IN_GROUP', 'NOT_CLICKED', 'NOT_CLICKED']),
+      ),
+    )!;
+    laden.mockResolvedValue(start([geleitet]));
+    render(<App />);
+    await screen.findByText('Lobpreisabend');
+    const offen = screen.getByRole('region', { name: 'Offene Veranstaltungen' });
+    expect(offen.textContent).toContain('Anna: Leitung');
+    expect(offen.textContent).not.toMatch(/angemeldet/);
+  });
+
   it('alle schon dabei (angemeldet oder angefragt): kein „Anmelden“ in der Zeile', async () => {
     laden.mockResolvedValue(start([v(1, 'Kindertag', ['IN_GROUP', 'REQUESTED', 'IN_GROUP'])]));
     render(<App />);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AbmeldeDaten } from '@shared/anmeldung/oeffentlich';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
-import { mailGueltig } from '@shared/anmeldung/formular';
+import { istLeitung, mailGueltig } from '@shared/anmeldung/formular';
 import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
 import { FormularRahmen, type Ansicht } from './FormularRahmen';
 import s from './AnmeldeFormular.module.scss';
@@ -12,7 +12,8 @@ import s from './AnmeldeFormular.module.scss';
  *
  * Gemessen: Zum Schlüssel aus der Mail gibt ChurchTools heraus, wer angemeldet hat und wen man abmelden darf –
  * keine Antworten, keinen Betrag. Absagen geht, Ändern nicht. Die Seite zeigt deshalb:
- * - **Angemeldet:** jede Person mit „Absagen“ – mit Rückfrage direkt darunter; danach grau „abgesagt“.
+ * - **Angemeldet:** jede Person mit „Absagen“ – mit Rückfrage direkt darunter; danach grau „abgesagt“. Die **Leitung** der
+ *   Veranstaltung (`istLeitung`, R2-1) bekommt keinen Knopf, sondern „Leitung – hier nicht absagen“.
  * - **Bezahlung:** nur wenn die Veranstaltung etwas kostet und ein Konto hat – Bankdaten und Verwendungszweck.
  * - **Etwas ändern?** an wen man schreibt (Kontakt der Veranstaltung) und „Noch jemanden anmelden“ – das ist eine
  *   **neue, eigene** Anmeldung; ohne Login lässt ChurchTools an der bestehenden nichts ändern (Fund 20 im Nutzertest).
@@ -56,6 +57,7 @@ export function DeineAnmeldung({
   }
 
   const vorname = (name: string) => name.split(' ')[0];
+  const leitung = (personId: number) => istLeitung(e, personId);
 
   return (
     <FormularRahmen
@@ -80,9 +82,11 @@ export function DeineAnmeldung({
               <div className={s['person-top']}>
                 <span>
                   <b>{p.name}</b>
-                  <span className={s.angemeldet}> ✓ angemeldet</span>
+                  {!leitung(p.id) && <span className={s.angemeldet}> ✓ angemeldet</span>}
                 </span>
-                {rueckfrage !== p.id && (
+                {/* R2-1: ChurchTools zählt die Leitung als „in der Gruppe“ – ein Absagen nähme sie aus dem Team. */}
+                {leitung(p.id) && <span className={s.help}>Leitung – hier nicht absagen</span>}
+                {!leitung(p.id) && rueckfrage !== p.id && (
                   <button
                     type="button"
                     className={s.absagenKnopf}
@@ -95,7 +99,7 @@ export function DeineAnmeldung({
                   </button>
                 )}
               </div>
-              {rueckfrage === p.id && (
+              {rueckfrage === p.id && !leitung(p.id) && (
                 <div className={s.rueckfrage} role="group" aria-label={`${p.name} absagen?`}>
                   <p>
                     <b>{vorname(p.name)} wirklich absagen?</b> Wieder anmelden geht nur mit einer

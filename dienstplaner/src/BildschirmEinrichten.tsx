@@ -175,6 +175,9 @@ export function BildschirmEinrichten({
           )}
         </>
       )}
+      <Suspense fallback={null}>
+        <BuehnenVorschau einstellung={einstellung} gruppen={gruppen} />
+      </Suspense>
       <label className={styles.beschriftung} htmlFor="bildschirm-schluessel">
         Login-Token des Kontos „Bühne“ (optional)
       </label>
@@ -188,9 +191,6 @@ export function BildschirmEinrichten({
         placeholder="Einfügen – wird nicht gespeichert"
         onChange={(e) => setSchluessel(e.target.value)}
       />
-      <Suspense fallback={null}>
-        <BuehnenVorschau einstellung={einstellung} gruppen={gruppen} />
-      </Suspense>
       <label className={styles.beschriftung} htmlFor="bildschirm-adresse">
         Adresse
       </label>

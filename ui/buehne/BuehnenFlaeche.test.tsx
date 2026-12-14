@@ -69,6 +69,6 @@ describe('BuehnenFlaeche', () => {
 
   it('setzt eine Grundschrift „so groß wie passt“', () => {
     render(<BuehnenFlaeche stand={stand('laeuft')} groesse={VOLL} />);
-    expect(flaeche().style.fontSize).toMatch(/px$/);
+    expect((flaeche().firstElementChild as HTMLElement).style.fontSize).toMatch(/px$/);
   });
 });

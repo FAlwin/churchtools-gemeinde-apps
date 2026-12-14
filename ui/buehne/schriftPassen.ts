@@ -31,13 +31,14 @@ export function groessteSchrift(
 }
 
 /**
- * Die Messung im Browser: Die Fläche läuft weder nach unten noch zur Seite über, und kein Element darin ist breiter als sein Platz
- * (Zeilen ohne Umbruch: Zuständige, „Danach“, Fuß). Wie im Entwurf; Inline-Elemente zählen nicht (sie haben keine eigene Breite).
+ * Die Messung im Browser: Die Fläche läuft weder nach unten noch zur Seite über, und **kein Element darin** ist breiter als sein
+ * Platz – auch nicht ein einzelnes langes Wort im Titel („Countdown“ am Handy), das sonst still in den Rand liefe (die Fläche
+ * merkt das erst jenseits ihres Polsters). Inline-Elemente haben keine eigene Breite (0/0) und zählen damit von selbst nicht.
  */
 export function passtImBrowser(flaeche: HTMLElement): boolean {
   if (flaeche.scrollHeight > flaeche.clientHeight + 1) return false;
   if (flaeche.scrollWidth > flaeche.clientWidth + 1) return false;
-  for (const k of Array.from(flaeche.querySelectorAll<HTMLElement>('[data-passt]'))) {
+  for (const k of Array.from(flaeche.querySelectorAll<HTMLElement>('*'))) {
     if (k.scrollWidth > k.clientWidth + 1) return false;
   }
   return true;

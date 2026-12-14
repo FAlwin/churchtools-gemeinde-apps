@@ -31,12 +31,14 @@ export function BuehnenFlaeche({
   /** Nur für Tests (jsdom misst nichts): die Größe statt der gemessenen. */
   groesse?: { breite: number; hoehe: number };
 }) {
+  const rahmen = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const [gemessen, setGemessen] = useState({ breite: 0, hoehe: 0 });
   const mass = groesse ?? gemessen;
 
+  // Die Größe der Form (Rahmen), nicht die der Fläche – das Schild soll die Fassung nicht wechseln.
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el = rahmen.current;
     if (!el || groesse) return;
     const messen = () => setGemessen({ breite: el.clientWidth, hoehe: el.clientHeight });
     messen();
@@ -62,64 +64,74 @@ export function BuehnenFlaeche({
   const a = stand.anzeige;
   return (
     <div
-      ref={ref}
-      className={klassen(styles.flaeche, styles[fassung], a.art === 'mitte' && styles.mitte)}
+      ref={rahmen}
+      className={styles.rahmen}
       data-fassung={fassung}
       data-art={a.art}
       aria-label="Bühne"
     >
-      {a.art === 'jetzt' ? (
-        fassung === 'zeit' ? (
-          <div className={klassen(styles.zahl, styles.rest, FARBE[a.restFarbe])}>{a.rest}</div>
-        ) : fassung === 'klein' ? (
-          <>
-            <div className={styles.titel}>{a.titel}</div>
+      <div
+        ref={ref}
+        className={klassen(
+          styles.flaeche,
+          styles[fassung],
+          a.art === 'mitte' && styles.mitte,
+          stand.schild && styles.mitSchild,
+        )}
+      >
+        {a.art === 'jetzt' ? (
+          fassung === 'zeit' ? (
             <div className={klassen(styles.zahl, styles.rest, FARBE[a.restFarbe])}>{a.rest}</div>
-          </>
+          ) : fassung === 'klein' ? (
+            <>
+              <div className={styles.titel}>{a.titel}</div>
+              <div className={klassen(styles.zahl, styles.rest, FARBE[a.restFarbe])}>{a.rest}</div>
+            </>
+          ) : (
+            <>
+              <div className={styles.oben}>
+                <div className={styles.links}>
+                  <div className={styles.etikett}>{a.etikett}</div>
+                  <div className={styles.titel}>{a.titel}</div>
+                  {a.wer && <div className={styles.wer}>{a.wer}</div>}
+                </div>
+                <div className={klassen(styles.zahl, styles.rest, FARBE[a.restFarbe])}>
+                  {a.rest}
+                </div>
+              </div>
+              {a.danach && (
+                <div className={styles.danach}>
+                  <span className={styles.etikett}>Danach</span>
+                  <span>{a.danach}</span>
+                </div>
+              )}
+              <div className={styles.fuss}>
+                {a.konto && (
+                  <span>
+                    Zeitkonto <b className={FARBE[a.konto.farbe]}>{a.konto.text}</b> {a.konto.wort}
+                  </span>
+                )}
+                {a.ende && <span>Ende voraussichtlich {a.ende}</span>}
+                <span className={styles.uhr}>{a.uhr}</span>
+              </div>
+            </>
+          )
+        ) : fassung === 'zeit' ? (
+          <div className={klassen(styles.zahl, styles.gross, FARBE[a.grossFarbe])}>
+            {a.gross ?? a.oben}
+          </div>
         ) : (
           <>
-            <div className={styles.oben}>
-              <div className={styles.links}>
-                <div className={styles.etikett}>{a.etikett}</div>
-                <div className={styles.titel}>{a.titel}</div>
-                {a.wer && (
-                  <div className={styles.wer} data-passt>
-                    {a.wer}
-                  </div>
-                )}
-              </div>
-              <div className={klassen(styles.zahl, styles.rest, FARBE[a.restFarbe])}>{a.rest}</div>
-            </div>
-            {a.danach && (
-              <div className={styles.danach} data-passt>
-                <span className={styles.etikett}>Danach</span>
-                <span>{a.danach}</span>
+            <div className={styles.etikett}>{a.oben}</div>
+            {a.gross && (
+              <div className={klassen(styles.zahl, styles.gross, FARBE[a.grossFarbe])}>
+                {a.gross}
               </div>
             )}
-            <div className={styles.fuss} data-passt>
-              {a.konto && (
-                <span>
-                  Zeitkonto <b className={FARBE[a.konto.farbe]}>{a.konto.text}</b> {a.konto.wort}
-                </span>
-              )}
-              {a.ende && <span>Ende voraussichtlich {a.ende}</span>}
-              <span className={styles.uhr}>{a.uhr}</span>
-            </div>
+            {a.unten && <div className={styles.unten}>{a.unten}</div>}
           </>
-        )
-      ) : fassung === 'zeit' ? (
-        <div className={klassen(styles.zahl, styles.gross, FARBE[a.grossFarbe])}>
-          {a.gross ?? a.oben}
-        </div>
-      ) : (
-        <>
-          <div className={styles.etikett}>{a.oben}</div>
-          {a.gross && (
-            <div className={klassen(styles.zahl, styles.gross, FARBE[a.grossFarbe])}>{a.gross}</div>
-          )}
-          {a.unten && <div className={styles.unten}>{a.unten}</div>}
-        </>
-      )}
+        )}
+      </div>
       {stand.schild && <div className={styles.schild}>{stand.schild}</div>}
     </div>
   );

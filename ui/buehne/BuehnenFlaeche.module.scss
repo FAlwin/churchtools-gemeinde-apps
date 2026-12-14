@@ -147,15 +147,33 @@
 }
 
 // Ohne Verbindung: unten rechts klein und rot – der letzte Stand bleibt stehen.
+// Der Rahmen um Fläche und Schild: Seine Größe ist die der Form (daraus die Fassung), und er ist der Bezug für das Schild
+// (`cqh`) – das Schild wächst nicht mit der Grundschrift, sonst wäre es in „voll“ winzig und in „zeit“ über der Restzeit.
+.rahmen {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  --schild: clamp(16px, 14cqh, 56px);
+}
+
+// Mit Schild endet die Fläche über ihm – „so groß wie passt“ misst dann nur den Platz darüber.
+.mitSchild {
+  bottom: var(--schild);
+}
+
 .schild {
   position: absolute;
-  right: 2%;
-  bottom: 3%;
-  padding: 0.2em 0.5em;
-  border-radius: 0.3em;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--schild);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: rgba(231, 0, 11, 0.85);
   color: #fff;
-  font-size: 0.3em;
-  text-shadow: none;
+  font-family: var(--ui);
+  font-size: calc(var(--schild) * 0.5);
   white-space: nowrap;
+  overflow: hidden;
 }

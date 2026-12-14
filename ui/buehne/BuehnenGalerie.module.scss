@@ -3,7 +3,10 @@
   padding: 16px;
   background: #1f2329;
   color: #fff;
-  min-height: 100vh;
+  // `#root` scrollt in den Erweiterungen nicht selbst – die Galerie ist ihr eigener Rollbereich.
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .zeile {

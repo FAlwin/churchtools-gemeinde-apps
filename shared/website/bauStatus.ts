@@ -15,6 +15,8 @@
  *   Dienstes – gegeneinander gerechnet gäbe jede Abweichung der Uhren einen falschen „wird gerade online gestellt“-Alarm.
  *
  * - `wunschZeit` / `wunschMeldung` (W5-4b-2): die Quittung für den Wunsch der Leitung (`bauWunsch.ts`);
+ * - `zweiterSchreiber` (W5-4d-1): ein anderer Bau-Dienst hat binnen einer Stunde auf denselben Webspace geschrieben (Kennung, Zeit) –
+ *   der Reiter zeigt es in Warnfarbe (`schreiberHinweis`). Optional, `fassung` bleibt 1;
  *
  * Mehrere Werte (Doppelanlage): es gilt der mit der kleinsten ID, wie überall.
  */
@@ -64,6 +66,13 @@ export const bauStatusSchema = z.object({
   wunschZeit: zeitText.optional(),
   /** Nur wenn der Wunsch **endgültig** nicht ausführbar war (z. B. keine ältere Version): warum. Gehört zu `wunschZeit`. */
   wunschMeldung: z.string().max(MELDUNG_MAX).optional(),
+  /**
+   * W5-4d-1: Ein **anderer** Bau-Dienst (nicht die eigene Kennung, nie die Befehle vom Mac) hat binnen einer Stunde auf denselben
+   * Webspace geschrieben – etwa ein vergessener Takt auf dem Mac neben dem NAS. Nur, was der schreibende Lauf gesehen hat.
+   */
+  zweiterSchreiber: z
+    .object({ kennung: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/), zeit: zeitText })
+    .optional(),
 });
 export type BauStatus = z.infer<typeof bauStatusSchema>;
 export type BauErgebnis = BauStatus['ergebnis'];
@@ -134,6 +143,22 @@ export function datumUhr(iso: string, zeitzone: string): string {
   const lokal = ortszeitAus(iso, zeitzone);
   return `${tagMonat(lokal)}, ${lokal.slice(11, 16)}`;
 }
+
+/**
+ * **Ein zweiter Bau-Dienst** (W5-4d-1): „Ein zweiter Bau-Dienst (<Kennung>) schreibt auf diesen Webspace.“ in Warnfarbe – unter der
+ * Zeile von `statusZeile`. Nichts, wenn der Status kein `zweiterSchreiber` trägt oder älter als 24 Stunden ist (dann sagt er nichts
+ * mehr über jetzt). Die Zeit im Feld wird **nicht** gegen eine Stunde gerechnet: Der Dienst schreibt sie bewusst nicht bei jedem Lauf neu
+ * (Sparregel) – ob es den zweiten Schreiber noch gibt, hat er schon entschieden.
+ */
+export function schreiberHinweis(status: BauStatus | null, jetzt: Date): StatusZeile | null {
+  if (!status?.zweiterSchreiber) return null;
+  if (jetzt.getTime() - Date.parse(status.zeit) > VERALTET_MS) return null;
+  return { text: zweiterSchreiberText(status.zweiterSchreiber.kennung), ton: 'warnung' };
+}
+
+/** Der Wortlaut – EINE Stelle für den Reiter und die Konsole des Dienstes (`sperre.ts`). */
+export const zweiterSchreiberText = (kennung: string): string =>
+  `Ein zweiter Bau-Dienst (${kennung}) schreibt auf diesen Webspace.`;
 
 /**
  * **Was der Reiter „Freigaben“ über den Bau-Dienst sagt** – eine Zeile oder nichts. Reihenfolge der Fälle:

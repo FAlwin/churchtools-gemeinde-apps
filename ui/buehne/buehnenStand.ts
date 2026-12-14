@@ -7,10 +7,17 @@
 import { ablaufZeileAus, zustaendigeText, itemLabel } from '@shared/ct/ablaufZeile';
 import { liveListe, type Betriebsart, type LivePunkt, type LiveStand } from '@shared/ct/liveAgenda';
 import { liveSicht } from '@shared/ct/liveSicht';
-import type { Wechsel } from '@shared/ct/liveVerlauf';
+import { dauerJePunkt, type Wechsel } from '@shared/ct/liveVerlauf';
+import { liveZeilen, type LiveZeile } from '@shared/ct/liveZeilen';
 import type { CtAgendaItem } from '@shared/ct/typen';
 import { gemeindeZeitzone, tagAusIso, uhrText } from '@shared/ct/zeit';
-import { buehnenAnzeige, schildText, type BuehnenAnzeige } from '@shared/propresenter/buehne';
+import {
+  buehnenAnzeige,
+  schildText,
+  type AblaufWahl,
+  type BuehnenAnzeige,
+} from '@shared/propresenter/buehne';
+import type { InfoGruppe } from '@shared/types/index';
 
 /** Die Rohdaten der Bühne – dieselben für jede Quelle. */
 export interface BuehnenRoh {
@@ -27,6 +34,11 @@ export interface BuehnenRoh {
   zeitzone: string;
   /** Wann zuletzt alles gelesen war (Uhr des Geräts); `null` = noch nie. */
   gelesenUm: number | null;
+  /**
+   * Die Dienstgruppen der Gemeinde – für die Infos in der Fassung „ablauf“ (Name je ID). Ohne: keine Infos. Welche Infos ein
+   * Punkt überhaupt mitbringt, entscheidet ChurchTools nach dem Recht „Dienstgruppen sehen“ des Kontos.
+   */
+  dienstgruppen?: readonly InfoGruppe[];
 }
 
 /**
@@ -41,14 +53,47 @@ export interface BuehnenQuelle {
   verbindung: BuehnenVerbindung;
 }
 
+/** Die Liste der Fassung „ablauf“: die Zeilen wie in der Live-Ansicht, schon nach der Wahl der Adresse gefiltert. */
+export interface BuehnenListe {
+  zeilen: LiveZeile[];
+  /** Der Punkt, zu dem „Weiter“ führt – trägt „als Nächstes“; `null` am Ende oder wenn es der laufende selbst ist. */
+  naechsteId: number | null;
+}
+
 export interface BuehnenStand {
   anzeige: BuehnenAnzeige;
   /** Das rote Schild ohne Verbindung; `null` mit Verbindung. */
   schild: string | null;
+  /** Nur mit Wahl „ablauf“ und einem Termin (und gültiger Anmeldung): die Liste unter „Jetzt“. */
+  liste?: BuehnenListe;
 }
 
-/** Aus der Quelle und der Uhr des Geräts, was die Bühne zeigt. */
-export function buehnenStand(quelle: BuehnenQuelle, jetzt: number): BuehnenStand {
+/**
+ * Nach „Erledigte ausgeblendet“ aufräumen: erledigte Punkte fallen weg, ebenso die Linie „Beginn“, vor der gar nichts mehr
+ * steht, und Überschriften, unter denen kein Punkt mehr kommt (bis zur nächsten Überschrift).
+ */
+function ohneErledigte(zeilen: readonly LiveZeile[]): LiveZeile[] {
+  const rest = zeilen.filter((z) => z.art !== 'punkt' || !z.erledigt);
+  return rest.filter((z, i) => {
+    if (z.art === 'beginn') return rest.slice(0, i).some((x) => x.art === 'punkt');
+    if (z.art !== 'band') return true;
+    for (const x of rest.slice(i + 1)) {
+      if (x.art === 'band') return false;
+      if (x.art === 'punkt') return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * Aus der Quelle und der Uhr des Geräts, was die Bühne zeigt. Mit `ablauf` (die Wahl aus der Adresse, nur bei der Fassung
+ * „ablauf“) kommt dazu die Liste – gerechnet mit **derselben** Regel wie die Live-Ansicht (`liveZeilen`), hier nur gefiltert.
+ */
+export function buehnenStand(
+  quelle: BuehnenQuelle,
+  jetzt: number,
+  ablauf?: AblaufWahl,
+): BuehnenStand {
   const { roh, verbindung } = quelle;
   const schild =
     verbindung === 'weg'
@@ -73,6 +118,15 @@ export function buehnenStand(quelle: BuehnenQuelle, jetzt: number): BuehnenStand
   const liste = liveListe(roh.items, termin.id);
   const zeilen = new Map(roh.items.map((i) => [i.id, ablaufZeileAus(i, termin.id, zeitzone)]));
   const tag = tagAusIso(termin.startDate, zeitzone);
+  // Wie die Live-Ansicht: Titel mit Lied („Lied – Treu“) und Zuständige aus der Zeile des Ablaufs.
+  const titelVon = (p: LivePunkt) => {
+    const z = zeilen.get(p.id);
+    return z ? itemLabel(z) : p.title;
+  };
+  const werVon = (p: LivePunkt) => {
+    const z = zeilen.get(p.id);
+    return z ? zustaendigeText(z) : '';
+  };
   const sicht = liveSicht({
     liste,
     stand: roh.stand,
@@ -82,21 +136,40 @@ export function buehnenStand(quelle: BuehnenQuelle, jetzt: number): BuehnenStand
     versatz: roh.versatz,
     tag,
     zeitzone,
-    // Wie die Live-Ansicht: Titel mit Lied („Lied – Treu“) aus der Zeile des Ablaufs.
-    titel: (p: LivePunkt) => {
-      const z = zeilen.get(p.id);
-      return z ? itemLabel(z) : p.title;
-    },
+    titel: titelVon,
   });
+  const beginn = uhrText(termin.startDate, zeitzone);
+  let listeStand: BuehnenListe | undefined;
+  if (ablauf && verbindung !== 'abgelaufen') {
+    const alle = roh.dienstgruppen ?? [];
+    const wahl = ablauf.infos;
+    const gruppen =
+      wahl === 'alle' ? alle : wahl === 'keine' ? [] : alle.filter((g) => wahl.includes(g.id));
+    const zeilenListe = liveZeilen({
+      items: roh.items,
+      liste,
+      lage: sicht.lage,
+      jetztPunkt: sicht.jetztPunkt,
+      zeile: (id) => zeilen.get(id),
+      titel: titelVon,
+      wer: werVon,
+      infoGruppen: gruppen,
+      dauern: dauerJePunkt(liste, sicht.laeufe, sicht.jetzt, sicht.wirksam),
+      beginn,
+    });
+    // „Als Nächstes“ = der Punkt, zu dem „Weiter“ führt (`liveSicht` – null am Ende; vor dem Start der erste Punkt).
+    listeStand = {
+      zeilen: ablauf.erledigt === 'weg' ? ohneErledigte(zeilenListe) : zeilenListe,
+      naechsteId: sicht.weiterPunkt?.id ?? null,
+    };
+  }
   return {
+    ...(listeStand ? { liste: listeStand } : {}),
     anzeige: buehnenAnzeige({
       sicht,
-      termin: { name: termin.name, tag, beginn: uhrText(termin.startDate, zeitzone) },
+      termin: { name: termin.name, tag, beginn },
       zeitzone,
-      wer: (p) => {
-        const z = zeilen.get(p.id);
-        return z ? zustaendigeText(z) : '';
-      },
+      wer: werVon,
       abgelaufen: verbindung === 'abgelaufen',
     }),
     schild,

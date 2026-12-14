@@ -2,7 +2,7 @@
  * Attrappen für die Tests des Hochladens: ein Webspace im Speicher (`FakeWebspace`, spricht wie `SftpPort`) und eine Website dazu
  * (`fakeWeb`, spricht wie `fetch`). Die Website folgt der `.htaccess` im Webspace – so prüft ein Test, was ein Besucher sähe.
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AusfuehrenOptionen, SftpPort } from './sftp';
 import { PRUEF_KOPF, htaccessLesen, type Eintrag } from './webspace';
@@ -10,7 +10,7 @@ import { PRUEF_KOPF, htaccessLesen, type Eintrag } from './webspace';
 export class FakeWebspace implements SftpPort {
   /** Pfad → Inhalt (`null` = Ordner). Die Wurzel gibt es immer. */
   readonly dateien = new Map<string, Buffer | null>();
-  /** Jeder schreibende Befehl (put, mkdir, rm, rmdir, rename), in der Reihenfolge. */
+  /** Jeder schreibende Befehl (put, mkdir, rm, rmdir, rename), in der Reihenfolge – `get` nicht. */
   readonly schreibend: string[] = [];
   /** Alle Aufrufe (zum Zählen). */
   aufrufe = 0;
@@ -84,7 +84,8 @@ export class FakeWebspace implements SftpPort {
         if (tolerant) continue;
         throw new Error(`SFTP fehlgeschlagen – ${roh}`);
       }
-      this.schreibend.push(roh);
+      // Lesen (`get`, `ls`) zählt nicht als schreibend; jeder VERSUCH zu schreiben schon (auch einer, der dann scheitert).
+      if (verb !== 'get' && verb !== 'ls') this.schreibend.push(roh);
       try {
         await this.einzeln(verb, a, o);
       } catch (e) {
@@ -110,6 +111,11 @@ export class FakeWebspace implements SftpPort {
     } else if (verb === 'rmdir') {
       if (this.dateien.get(a[0]) !== null || this.unter(a[0]).length > 0) throw new Error('rmdir');
       this.dateien.delete(a[0]);
+    } else if (verb === 'get') {
+      // Wie `sftp`: die Datei vom Webspace in den lokalen Ordner (nur Dateien; fehlt sie, scheitert der Befehl).
+      const d = this.dateien.get(a[0]);
+      if (!d || this.holenFehler(a[0])) throw new Error('get');
+      await writeFile(join(o.lokalerOrdner ?? '.', a[1]), d);
     } else if (verb === 'rename') {
       const d = this.dateien.get(a[0]);
       if (!d) throw new Error('rename');

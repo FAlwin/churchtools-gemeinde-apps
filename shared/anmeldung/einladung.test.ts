@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   EINLADUNG_BESCHREIBUNG,
   EINLADUNG_HAKEN,
+  EINLADUNG_TEXT,
+  einladungErlaubt,
   einladungAblaufErkannt,
   einladungAblaufStimmt,
   einladungAenderung,
@@ -15,7 +17,9 @@ import { PasstNicht, type CtFormular } from './senden';
 import { istVeranstaltung } from './uebersicht';
 import { veranstaltungAus } from './oeffentlich';
 import { neueEinstellungen } from './vorlagen';
-import { einstellungenAlsText } from './formular';
+import { einstellungenAlsText, type Antworten } from './formular';
+import { KIND_UNTER } from './zugang';
+import { vorJahren } from '../ct/datum';
 
 /** Die Regeln der Einladung zu ChurchTools (Paket L, L4) – ohne Netz. */
 const V = { statusId: 2, campusId: 0, departmentId: 1 };
@@ -29,7 +33,7 @@ const fertig = (): EinladungGruppeRoh => ({
   settings: {
     visibility: 'public',
     autoAccept: true,
-    emailVerificationMode: 'existing',
+    emailVerificationMode: 'all',
     sendDefaultSignUpMail: false,
     informLeader: false,
     signUpOpeningDate: JETZT,
@@ -50,7 +54,7 @@ describe('Einstellungen der Einladungsgruppe (einladungAenderung)', () => {
     expect(zu).toEqual({
       note: EINLADUNG_BESCHREIBUNG,
       autoAccept: true,
-      emailVerificationMode: 'existing',
+      emailVerificationMode: 'all',
       sendDefaultSignUpMail: false,
       signUpOpeningDate: JETZT,
       // Ohne Platzgrenze, ohne Ende, ohne „Leitung informieren“ (nicht gemessen, ob ChurchTools es liefert – fehlt es,
@@ -66,13 +70,16 @@ describe('Einstellungen der Einladungsgruppe (einladungAenderung)', () => {
     });
   });
 
-  it('E114: Bestätigung für alle (`all`) wird auf `existing` gestellt – sofort einladen', () => {
+  it('E121: Bestätigung nur für Bekannte (`existing`, Altbestand) wird auf `all` gestellt – „Einrichten“ holt es nach', () => {
     const g = fertig();
-    g.settings!.emailVerificationMode = 'all';
+    g.settings!.emailVerificationMode = 'existing';
     expect(einladungAenderung(g, V, JETZT, true)).toEqual({
-      rumpf: { emailVerificationMode: 'existing' },
-      was: ['die Bestätigung nur für schon bekannte Personen'],
+      rumpf: { emailVerificationMode: 'all' },
+      was: ['die Bestätigung per E-Mail für alle'],
     });
+    // Ein fehlender Wert gilt nicht als `all`.
+    delete g.settings!.emailVerificationMode;
+    expect(einladungAenderung(g, V, JETZT, true).rumpf).toEqual({ emailVerificationMode: 'all' });
   });
 
   it('jede Abweichung einzeln: nicht sofort aufnehmen, Standard-Mail, Ende, Platzgrenze, andere Vorgaben, nicht öffentlich', () => {
@@ -195,9 +202,56 @@ describe('E120: die Einladungsgruppe ist keine Veranstaltung', () => {
     ).toBe(9);
   });
 
-  it('der Text des Hakens ist wörtlich E102', () => {
+  it('der Text des Hakens: E102 plus „ab 16 Jahren“ (L6, F1)', () => {
     expect(EINLADUNG_HAKEN).toBe(
-      'Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden. Dazu bekomme ich eine Einladung per E-Mail.',
+      'Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden (ab 16 Jahren). Dazu bekomme ich eine Einladung per E-Mail.',
     );
+  });
+
+  it('der Satz zum Link (E121) sagt, was die Person tun muss', () => {
+    expect(EINLADUNG_TEXT.link).toBe(
+      'Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort die Anmeldung abschließen – danach folgt die Einladung.',
+    );
+  });
+});
+
+describe('einladungErlaubt (L6, F1) – die eine Regel für Oberfläche und Sendeweg', () => {
+  const HEUTE = '2026-12-14';
+  /** Ein Formular, das das Geburtsdatum fragt (Vorlage „freizeit“), mit Person 1 und dem gegebenen Geburtstag. */
+  const mitGeburt = (birth: unknown, wer: 'einzeln' | 'familie' | 'kinder' = 'familie') => ({
+    e: { ...neueEinstellungen('freizeit'), wer },
+    a: { anmeldung: {}, personen: [{ birth }] } as Antworten,
+  });
+
+  it('unter 16 heute: kein Haken; am 16. Geburtstag: erlaubt (Grenze aus KIND_UNTER, nicht aus einem Literal)', () => {
+    const knapp = mitGeburt(vorJahren(HEUTE, KIND_UNTER - 1));
+    expect(einladungErlaubt(knapp.e, knapp.a, HEUTE)).toBe(false);
+    const gerade = mitGeburt(vorJahren(HEUTE, KIND_UNTER));
+    expect(einladungErlaubt(gerade.e, gerade.a, HEUTE)).toBe(true);
+    const tagVorher = mitGeburt(vorJahren('2026-12-15', KIND_UNTER));
+    expect(einladungErlaubt(tagVorher.e, tagVorher.a, HEUTE)).toBe(false);
+  });
+
+  it('ohne Eingabe, mit unlesbarem Datum oder ohne Geburtsdatum-Frage bleibt der Haken', () => {
+    for (const birth of [undefined, '', 'gestern', 5]) {
+      const x = mitGeburt(birth);
+      expect(einladungErlaubt(x.e, x.a, HEUTE)).toBe(true);
+    }
+    const ohneFrage = {
+      e: neueEinstellungen('einfach'),
+      a: { anmeldung: {}, personen: [{ birth: vorJahren(HEUTE, 5) }] } as Antworten,
+    };
+    expect(einladungErlaubt(ohneFrage.e, ohneFrage.a, HEUTE)).toBe(true);
+  });
+
+  it('bei „Kinder anmelden“ ist der Kontakt ein Elternteil: keine Prüfung', () => {
+    const x = mitGeburt(vorJahren(HEUTE, 5), 'kinder');
+    expect(einladungErlaubt(x.e, x.a, HEUTE)).toBe(true);
+  });
+
+  it('nur Person 1 zählt (sie ist der Kontakt) – ein Kind als Person 2 ändert nichts', () => {
+    const x = mitGeburt(vorJahren(HEUTE, 40));
+    x.a.personen.push({ birth: vorJahren(HEUTE, 5) });
+    expect(einladungErlaubt(x.e, x.a, HEUTE)).toBe(true);
   });
 });

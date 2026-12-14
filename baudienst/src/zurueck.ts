@@ -43,6 +43,8 @@ export interface ZurueckUmgebung {
   /** Der Grund, der in der Marke steht (kurz, nichts Geheimes). */
   grund?: string;
   log?: (text: string) => void;
+  /** Vor dem ersten Schreiben (W5-4d-1): die Lauf-Sperre prüfen und erneuern. Wirft = nichts ändern (vorübergehend). */
+  vorUmschalten?: () => Promise<void>;
 }
 
 export interface ZurueckErgebnis {
@@ -147,6 +149,8 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
         );
     }
 
+    // Die Lauf-Sperre muss noch uns gehören (W5-4d-1) – geprüft vor dem ersten Schreiben (Marke), nicht erst vor dem Umschalten.
+    if (u.vorUmschalten) await u.vorUmschalten();
     // Die Marke zuerst (Begründung oben). Liegt sie schon da, bleibt ihre Zeit erhalten.
     if (!wurzel.some((e) => e.name === ANGEHALTEN)) {
       tmp ??= await mkdtemp(join(tmpdir(), 'baudienst-'));

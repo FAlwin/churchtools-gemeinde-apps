@@ -11,6 +11,7 @@ import { useBetriebsart } from './useBetriebsart';
 import {
   useBuehnenAnmeldung,
   useBuehnenBasis,
+  useBuehnenDienstgruppen,
   useBuehnenLive,
   type BuehnenAnmeldung,
   type BuehnenBasis,
@@ -48,11 +49,12 @@ export function BuehnenSeite({ adresse }: { adresse: BuehnenAdresse }) {
         weg={weg}
         anmeldung={anmeldung}
         betriebsart={betriebsart}
-        ansicht={adresse.ansicht}
+        adresse={adresse}
       />
     ) : (
       <BuehnenFlaeche
         ansicht={adresse.ansicht}
+        aufbau={adresse.aufbau}
         stand={buehnenStand(
           {
             roh: geladen
@@ -75,7 +77,10 @@ export function BuehnenSeite({ adresse }: { adresse: BuehnenAdresse }) {
     );
 
   return createPortal(
-    <div className={styles.buehne} {...{ [BEREICH_ATTRIBUT]: '', [FLAECHE_ATTRIBUT]: '' }}>
+    <div
+      className={`${styles.buehne}${adresse.schwarz ? ` ${styles.schwarz}` : ''}`}
+      {...{ [BEREICH_ATTRIBUT]: '', [FLAECHE_ATTRIBUT]: '' }}
+    >
       <div className={styles.innen}>{inhalt}</div>
     </div>,
     document.body,
@@ -87,14 +92,23 @@ function MitTermin({
   weg,
   anmeldung,
   betriebsart,
-  ansicht,
+  adresse,
 }: {
   basis: BuehnenBasis;
   weg: boolean;
   anmeldung: BuehnenAnmeldung;
   betriebsart: ReturnType<typeof useBetriebsart>;
-  ansicht: string | null;
+  adresse: BuehnenAdresse;
 }) {
-  const { quelle, jetzt } = useBuehnenLive({ basis, weg, anmeldung, betriebsart });
-  return <BuehnenFlaeche ansicht={ansicht} stand={buehnenStand(quelle, jetzt)} />;
+  // Aufbau, Erledigte und Infos gibt es nur in der Fassung „ablauf“ – die steht fest in der Adresse.
+  const ablauf = adresse.ansicht === 'ablauf';
+  const dienstgruppen = useBuehnenDienstgruppen(ablauf);
+  const { quelle, jetzt } = useBuehnenLive({ basis, weg, anmeldung, betriebsart, dienstgruppen });
+  return (
+    <BuehnenFlaeche
+      ansicht={adresse.ansicht}
+      aufbau={adresse.aufbau}
+      stand={buehnenStand(quelle, jetzt, ablauf ? adresse : undefined)}
+    />
+  );
 }

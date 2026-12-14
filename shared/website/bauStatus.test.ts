@@ -9,7 +9,9 @@ import {
   bauStatusSchema,
   bauStatusSchreiben,
   juengsteFreigabe,
+  schreiberHinweis,
   statusZeile,
+  zweiterSchreiberText,
   type BauStatus,
 } from './bauStatus';
 import { fakeSpeicher, fehlerMit } from './speicher.testutil';
@@ -244,5 +246,32 @@ describe('statusZeile', () => {
     const ok = status({ ergebnis: 'angehalten', angehaltenSeit: '2026-12-14T14:10:00.000Z' });
     expect(bauStatusSchema.parse(ok).angehaltenSeit).toBe('2026-12-14T14:10:00.000Z');
     expect(bauStatusSchema.safeParse({ ...ok, angehaltenSeit: 'gestern' }).success).toBe(false);
+  });
+});
+
+describe('schreiberHinweis (W5-4d-1)', () => {
+  const MAC = { kennung: 'mac', zeit: vor(5 * MIN) };
+  it('mit zweitem Schreiber: Warnfarbe, der gemeinsame Wortlaut', () => {
+    expect(schreiberHinweis(status({ zweiterSchreiber: MAC }), JETZT)).toEqual({
+      text: 'Ein zweiter Bau-Dienst (mac) schreibt auf diesen Webspace.',
+      ton: 'warnung',
+    });
+    expect(zweiterSchreiberText('mac')).toBe(
+      schreiberHinweis(status({ zweiterSchreiber: MAC }), JETZT)?.text,
+    );
+  });
+
+  it('nichts: ohne Status, ohne Feld, bei einem Status älter als 24 Stunden – eine alte Zeit im Feld selbst zählt nicht', () => {
+    expect(schreiberHinweis(null, JETZT)).toBeNull();
+    expect(schreiberHinweis(status(), JETZT)).toBeNull();
+    expect(
+      schreiberHinweis(status({ zeit: vor(VERALTET_MS + 1), zweiterSchreiber: MAC }), JETZT),
+    ).toBeNull();
+    expect(
+      schreiberHinweis(
+        status({ zweiterSchreiber: { kennung: 'mac', zeit: vor(5 * 3_600_000) } }),
+        JETZT,
+      ),
+    ).not.toBeNull();
   });
 });

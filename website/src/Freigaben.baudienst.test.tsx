@@ -137,3 +137,29 @@ describe('Reiter „Freigaben“: die Zeile des Bau-Dienstes (W5-4a)', () => {
     expect(zeile()).toBeNull();
   });
 });
+
+describe('Reiter „Freigaben“: zweiter Bau-Dienst (W5-4d-1)', () => {
+  it('unter der Zeile in Warnfarbe: „Ein zweiter Bau-Dienst (mac) schreibt auf diesen Webspace.“', async () => {
+    await zeigen(
+      await daten(status({ zweiterSchreiber: { kennung: 'mac', zeit: '2026-12-14T09:55:00Z' } })),
+    );
+    const zeilen = screen.getAllByRole('status');
+    expect(zeilen.map((z) => z.textContent)).toEqual([
+      'Online seit 14.12., 10:52',
+      'Ein zweiter Bau-Dienst (mac) schreibt auf diesen Webspace.',
+    ]);
+    expect(zeilen[1].className).toMatch(/bauZeileWarnung/);
+  });
+
+  it('nicht bei einem Status älter als 24 Stunden und nicht ohne das Feld', async () => {
+    await zeigen(
+      await daten(
+        status({
+          zeit: '2026-12-13T08:00:00Z',
+          zweiterSchreiber: { kennung: 'mac', zeit: '2026-12-13T07:55:00Z' },
+        }),
+      ),
+    );
+    expect(screen.queryByText(/zweiter Bau-Dienst/)).toBeNull();
+  });
+});

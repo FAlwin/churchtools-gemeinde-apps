@@ -12,10 +12,12 @@ import {
   einstellungenFehlerText,
 } from './einstellungenTexte';
 import { ErinnerungsplanAbschnitt } from './ErinnerungsplanAbschnitt';
+import { BildschirmeAbschnitt } from './BildschirmeAbschnitt';
 import { ProPresenterAbschnitt, PpSchalterTeil } from './ProPresenterAbschnitt';
 import { usePpSchalter, type PpSchalterAnschluss } from './usePpSchalter';
 import type { ladePpAblage } from './ladePropresenter';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
+import type { InfoGruppe } from '@shared/types/index';
 import { useErinnerungsplan, type ErinnerungenAnschluss } from './useErinnerungsplan';
 import styles from './EinstellungenSeite.module.scss';
 
@@ -33,6 +35,8 @@ interface Props {
    * „Zurück“ im Browser nach. Beim Verlassen der Seite kommt `false`.
    */
   onGeaendert?: (geaendert: boolean) => void;
+  /** Alle Dienstgruppen der Gemeinde – für die Infos im Fenster des Abschnitts „Bildschirme“ (nur Planer). */
+  dienstgruppen?: readonly InfoGruppe[];
   /** Zeitzone der Gemeinde – für die Zeiten im Abschnitt „ProPresenter“. */
   zeitzone?: string;
   /** Nur für Tests. */
@@ -68,6 +72,7 @@ export function EinstellungenSeite({
   darfAendern,
   ich,
   abfragen,
+  dienstgruppen = [],
   onGeaendert,
   zeitzone = gemeindeZeitzone(),
   lesen = ladeEinstellungen,
@@ -285,6 +290,7 @@ export function EinstellungenSeite({
         lesen={ppLesen}
         kinder={<PpSchalterTeil z={pp} darfAendern={darfAendern} arbeitet={arbeitet} />}
       />
+      {darfAendern && <BildschirmeAbschnitt gruppen={dienstgruppen} />}
       {zeigeErinnerungen && <ErinnerungsplanAbschnitt z={erinnerungen} gesperrt={arbeitet} />}
       {zeigeLeiste ? (
         // Die Leiste klebt unten und bleibt beim Scrollen sichtbar – gestaltet nach `.sendeLeiste` in `Planen.module.scss`,

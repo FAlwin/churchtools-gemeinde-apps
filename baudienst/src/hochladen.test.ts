@@ -676,3 +676,55 @@ describe('hochladen – Prüf-Kopf für /v<N>/ (W5-4b-1)', () => {
     for (const k of direkt) expect(k.kopf).toBe('1');
   });
 });
+
+describe('hochladen – Lauf-Sperre erneuern (W5-4d-1)', () => {
+  const mitHaken = (ws: FakeWebspace, aktuell: string, fp: string, haken: () => Promise<void>) =>
+    hochladen({
+      sftp: ws,
+      aktuellOrdner: aktuell,
+      fingerabdruck: fp,
+      websiteAdresse: ADRESSE,
+      holen: fakeWeb(ws, ADRESSE),
+      zufall: () => 'zufall',
+      vorUmschalten: haken,
+    });
+
+  it('der Haken läuft direkt vor dem Umschalten (nach Hochladen und Prüfen)', async () => {
+    const ws = new FakeWebspace();
+    let schreibendBeimHaken: string[] = [];
+    const r = await mitHaken(ws, await bau(FP1), FP1, () => {
+      schreibendBeimHaken = [...ws.schreibend];
+      return Promise.resolve();
+    });
+    expect(r.ergebnis).toBe('hochgeladen');
+    expect(schreibendBeimHaken.some((b) => b.startsWith('put index.html'))).toBe(true);
+    expect(schreibendBeimHaken.some((b) => b.includes('.htaccess'))).toBe(false);
+  });
+
+  it('Sperre verloren → NICHT umgeschaltet, die bisherige Version bleibt, die neue wird gelöscht', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    const vorher = ws.text('.htaccess');
+    const r = await mitHaken(ws, await bau(FP2), FP2, () =>
+      Promise.reject(new Error('Sperre verloren (sie gehört jetzt mac)')),
+    );
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toBe(
+      'Sperre verloren (sie gehört jetzt mac) – nicht umgeschaltet, die bisherige Version bleibt.',
+    );
+    expect(ws.text('.htaccess')).toBe(vorher);
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+  });
+
+  it('auch beim bloßen Erneuern der .htaccess-Regeln wird ohne Sperre nicht umgeschaltet', async () => {
+    const ws = new FakeWebspace();
+    const aktuell = await bau(FP1);
+    await los({ ws, aktuell, fp: FP1 });
+    const alt = `# baudienst v1 ${FP1}\nRewriteEngine On\n`;
+    ws.datei('.htaccess', alt);
+    const r = await mitHaken(ws, aktuell, FP1, () => Promise.reject(new Error('Sperre verloren')));
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.text('.htaccess')).toBe(alt);
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+  });
+});

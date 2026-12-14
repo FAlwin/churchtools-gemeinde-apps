@@ -7,11 +7,16 @@
  * nie den Wert (auch nicht den einer anderen Einstellung – wer den Schlüssel versehentlich in die falsche Zeile schreibt, soll ihn
  * nicht im Protokoll wiederfinden). Das gilt erst recht für `SFTP_PASSWORT`.
  *
+ * **`BAUDIENST_NAME`** (W5-4d-1, optional): die Kennung des Dienstes in der Lauf-Sperre (`sperre.ts`), auf dem NAS `nas`. Nur
+ * `A-Z a-z 0-9 . _ -`, 1–63 Zeichen; `mac-befehl` ist für die Befehle vom Mac reserviert. Fehlt er, gilt der Rechnername – dann aber nie
+ * die Regel „eigener toter Vorgänger“ (darum wird gemerkt, ob er ausdrücklich gesetzt ist: `name !== null`).
+ *
  * **Hochladen ist optional:** Fehlt `SFTP_HOST`, wird nur lokal gebaut (wie in W5-2) und die übrigen `SFTP_…`-Werte werden nicht
  * gelesen. Steht `SFTP_HOST`, müssen alle anderen da und gültig sein – sonst Fehler (halb eingestellt ist gefährlicher als gar nicht).
  */
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
+import { KENNUNG, MAC_BEFEHL } from './sperre';
 
 export interface Einstellungen {
   /** Adresse der Instanz, https, ohne Schrägstrich am Ende. */
@@ -26,6 +31,8 @@ export interface Einstellungen {
   noindex: boolean;
   /** Der Webspace; `null` = nur lokal bauen. */
   sftp: SftpZiel | null;
+  /** `BAUDIENST_NAME` – `null` = nicht gesetzt (dann gilt der Rechnername, siehe Kopf). */
+  name: string | null;
 }
 
 /** Zugang zum Webspace und die Adresse, unter der er ausgeliefert wird. */
@@ -67,6 +74,15 @@ const schema = z.object({
     .optional()
     .transform((s) => (s ?? '').trim().toLowerCase())
     .pipe(z.enum(['ja', ''], { error: 'darf nur „ja“ oder leer sein' })),
+  BAUDIENST_NAME: z
+    .string()
+    .optional()
+    .transform((s) => (s ?? '').trim())
+    .refine(
+      (n) => n === '' || KENNUNG.test(n),
+      'darf nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich enthalten (höchstens 63 Zeichen)',
+    )
+    .refine((n) => n !== MAC_BEFEHL, 'ist für die Befehle vom Mac reserviert'),
 });
 
 const sftpSchema = z.object({
@@ -143,5 +159,6 @@ export function einstellungenAus(env: Readonly<Record<string, string | undefined
     zielOrdner: r.data.ZIEL_ORDNER,
     noindex: r.data.NOINDEX === 'ja',
     sftp,
+    name: r.data.BAUDIENST_NAME === '' ? null : r.data.BAUDIENST_NAME,
   };
 }

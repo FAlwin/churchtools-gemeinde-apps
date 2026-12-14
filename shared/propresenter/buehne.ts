@@ -13,9 +13,30 @@ import { kontoText, kontoWort, restText, type LivePunkt } from '../ct/liveAgenda
 import type { LiveSicht } from '../ct/liveSicht';
 import { uhrText } from '../ct/zeit';
 
-/** Die drei Fassungen: voll (Moderator, Operator), klein (Musiker), zeit (flacher Streifen). */
-export const FASSUNGEN = ['voll', 'klein', 'zeit'] as const;
+/**
+ * Die vier Fassungen: voll (Moderator, Operator), klein (Musiker), zeit (flacher Streifen) und **ablauf** (A17-4b: der ganze
+ * Ablauf auf einem Monitor am Bühnenrand). `ablauf` gibt es **nur fest aus der Adresse** – ein 24-Zoll-Monitor ist so groß wie
+ * `voll`, nach der Größe lässt es sich nicht erkennen.
+ */
+export const FASSUNGEN = ['voll', 'klein', 'zeit', 'ablauf'] as const;
 export type Fassung = (typeof FASSUNGEN)[number];
+
+/** Fassung `ablauf`, Aufbau: `jetzt` = „Jetzt“ groß oben, die Liste darunter; `liste` = nur die Liste (Restzeit in der Zeile). */
+export type BuehnenAufbau = 'jetzt' | 'liste';
+/** Erledigte Punkte: `grau` = abgeblendet mit Haken, `weg` = ausgeblendet. */
+export type BuehnenErledigt = 'grau' | 'weg';
+/** Infos unter den Punkten: `alle` Dienstgruppen, `keine` oder nur die mit diesen IDs. */
+export type BuehnenInfos = 'alle' | 'keine' | readonly number[];
+
+/** Was ein Bildschirm in der Fassung `ablauf` zeigt – steht in seiner eigenen Adresse, nichts wird gespeichert. */
+export interface AblaufWahl {
+  aufbau: BuehnenAufbau;
+  erledigt: BuehnenErledigt;
+  infos: BuehnenInfos;
+}
+
+/** Was gilt, wenn die Adresse nichts sagt (und bei jedem unbekannten Wert). */
+export const ABLAUF_VORGABE: AblaufWahl = { aufbau: 'jetzt', erledigt: 'grau', infos: 'alle' };
 
 /** Flacher als das (Breite : Höhe) – oder niedriger als `ZEIT_HOEHE` – zeigt nur die Zeit (400×140 → „zeit“). */
 export const ZEIT_SEITEN = 2.5;
@@ -26,7 +47,7 @@ export const KLEIN_HOEHE = 560;
 
 /**
  * **Welche Fassung** – nach der Fläche, die die Seite sieht (in ProPresenter = die Form im Bühnen-Layout, gemessen §7), oder fest
- * aus der Adresse (`ansicht=voll|klein|zeit`), die immer gewinnt. Ein unbekannter Wert zählt wie keiner.
+ * aus der Adresse (`ansicht=voll|klein|zeit|ablauf`), die immer gewinnt. `ablauf` kommt nie aus der Größe. Ein unbekannter Wert zählt wie keiner.
  */
 export function fassungAus(breite: number, hoehe: number, fest?: string | null): Fassung {
   if (fest && (FASSUNGEN as readonly string[]).includes(fest)) return fest as Fassung;

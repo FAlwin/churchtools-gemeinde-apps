@@ -5,6 +5,7 @@
  */
 import { liveStandAus, type LiveStand } from '@shared/ct/liveAgenda';
 import type { CtAgendaItem } from '@shared/ct/typen';
+import type { InfoGruppe } from '@shared/types/index';
 import type { BuehnenQuelle, BuehnenRoh } from './buehnenStand';
 
 export const BUEHNEN_ZUSTAENDE = [
@@ -34,13 +35,25 @@ const TERMIN_ID = 107;
 const S = 1000;
 const MIN = 60 * S;
 
-/** Die Punkte: [Titel, Minuten, Zuständige]. Plan ab `beginn`, ohne Vorlauf. */
-const PUNKTE: [string, number, string][] = [
-  ['Begrüßung', 5, 'Anna Krüger'],
-  ['Lobpreis', 5, 'Lobpreis-Team'],
-  ['Predigt', 30, 'Thomas Becker'],
+/** Die Dienstgruppen der Demo (für die Infos der Fassung „ablauf“). */
+export const DEMO_DIENSTGRUPPEN: readonly InfoGruppe[] = [
+  { id: 5, name: 'Technik' },
+  { id: 6, name: 'Musik' },
+  { id: 7, name: 'Moderation' },
+];
+
+/** Die Punkte: [Titel, Minuten, Zuständige, Infos je Dienstgruppe]. Plan ab `beginn`, ohne Vorlauf. */
+const PUNKTE: [string, number, string, [number, string][]?][] = [
+  ['Begrüßung', 5, 'Anna Krüger', [[7, 'Für die Freizeit beten']]],
+  ['Lobpreis', 5, 'Lobpreis-Team', [[6, 'Schluss a cappella']]],
+  ['Predigt', 30, 'Thomas Becker', [[5, 'Folien aus der Predigt-Playlist']]],
   ['Lied „Herr, wir bitten“', 5, 'Lobpreis-Team'],
   ['Segen', 2, 'Thomas Becker'],
+];
+/** Überschriften der Demo: vor dem Punkt mit dieser Nummer (0-basiert). */
+const UEBERSCHRIFTEN: [number, string][] = [
+  [0, 'Anfang'],
+  [2, 'Wort'],
 ];
 /** Stelle der Predigt (1-basiert, wie ChurchTools zählt) und das Ende. */
 const PREDIGT = 3;
@@ -50,7 +63,7 @@ const GESAMT_MIN = PUNKTE.reduce((s, [, m]) => s + m, 0);
 
 function punkte(beginn: number): CtAgendaItem[] {
   let t = beginn;
-  return PUNKTE.map(([title, min, wer], i) => {
+  return PUNKTE.flatMap(([title, min, wer, infos], i) => {
     const item: CtAgendaItem = {
       id: 500 + i,
       title,
@@ -58,9 +71,16 @@ function punkte(beginn: number): CtAgendaItem[] {
       duration: min * 60,
       responsible: { text: wer, persons: [{ person: { title: wer } }] },
       startTimes: { [String(TERMIN_ID)]: new Date(t).toISOString() },
+      ...(infos
+        ? { serviceGroupNotes: infos.map(([serviceGroupId, note]) => ({ serviceGroupId, note })) }
+        : {}),
     };
     t += min * MIN;
-    return item;
+    // Überschriften zählt ChurchTools nicht als Stelle – sie ändern keine Rechnung.
+    const band = UEBERSCHRIFTEN.filter(([vor]) => vor === i).map(
+      ([, text], k): CtAgendaItem => ({ id: 900 + i * 10 + k, title: text, type: 'header' }),
+    );
+    return [...band, item];
   });
 }
 
@@ -87,6 +107,7 @@ function roh(jetzt: number, zeitzone: string, beginn: number, live: LiveStand | 
     versatz: 0,
     zeitzone,
     gelesenUm: jetzt - 30 * S,
+    dienstgruppen: DEMO_DIENSTGRUPPEN,
   };
 }
 
@@ -129,5 +150,25 @@ export function buehnenDemo(
     },
     'verbindung-weg': { roh: laeuft, verbindung: 'weg' },
     abgelaufen: { roh: laeuft, verbindung: 'abgelaufen' },
+  };
+}
+
+/**
+ * Die Demo mit den **echten Dienstgruppen** der Gemeinde (Vorschau im Fenster „Bildschirme“): Die Infos der Demo hängen der
+ * Reihe nach an den ersten drei Gruppen; gibt es weniger, entfallen die übrigen. So zeigt die Vorschau, was die Auswahl an
+ * Dienstgruppen in der Adresse bewirkt.
+ */
+export function demoMitGruppen(roh: BuehnenRoh, gruppen: readonly InfoGruppe[]): BuehnenRoh {
+  const zuordnung = new Map(DEMO_DIENSTGRUPPEN.map((d, i) => [d.id, gruppen[i]?.id ?? null]));
+  return {
+    ...roh,
+    dienstgruppen: gruppen,
+    items: roh.items.map((i) => ({
+      ...i,
+      serviceGroupNotes: i.serviceGroupNotes?.flatMap((n) => {
+        const id = zuordnung.get(n.serviceGroupId) ?? null;
+        return id === null ? [] : [{ ...n, serviceGroupId: id }];
+      }),
+    })),
   };
 }

@@ -215,11 +215,12 @@ export function kontaktVon(
 export type PersonErgebnis = 'angemeldet' | 'warteliste' | 'bestaetigen' | 'ausgebucht' | 'offen';
 
 /**
- * **Was aus der Einladung zu ChurchTools wurde** (L4, nur mit Haken im öffentlichen Formular): eingeladen (neue Person,
- * ChurchTools schickt die Einladung), bestätigen (schon bekannt – erst die Bestätigungsmail, dann die Einladung, gemessen
- * L2-0 (a2)) oder gescheitert. Gescheitert ändert nichts an der Anmeldung selbst.
+ * **Was aus der Einladung zu ChurchTools wurde** (L4, nur mit Haken im öffentlichen Formular): `link` (Gruppe mit
+ * Bestätigung für alle, E121: ChurchTools schickt eine Mail mit Link, erst dort Namen eintragen – danach folgt die
+ * Einladung), eingeladen / bestätigen (Altbestand mit `existing`: neue Person sofort eingeladen, schon bekannte erst per
+ * Bestätigungsmail, gemessen L2-0 (a2)) oder gescheitert. Gescheitert ändert nichts an der Anmeldung selbst.
  */
-export type EinladungErgebnis = 'eingeladen' | 'bestaetigen' | 'gescheitert';
+export type EinladungErgebnis = 'link' | 'eingeladen' | 'bestaetigen' | 'gescheitert';
 
 export interface Abgeschickt {
   personen: { index: number; name: string; ergebnis: PersonErgebnis }[];
@@ -518,6 +519,8 @@ export function anmeldungAufbauen(
     const n = nameVon(namePerson ? p[namePerson.id] : undefined);
     const lp = login?.personen[i];
     if (login && !lp) throw new PasstNicht(`für Person ${i + 1} fehlt die Nummer in ChurchTools`);
+    // L6 (F5): Der Rückfall auf die Adresse des Kontakts gilt nur, wo die Liste da ist und bei dieser Person keine Adresse
+    // steht. Fehlt die ganze Liste, wird gar nicht erst gebaut (`abschickenMit`: `LISTE_FEHLT`).
     const form: FormWert[] = login
       ? [{ id: pflichtPerson('email'), type: 'person', value: lp!.mail ?? mail }]
       : [

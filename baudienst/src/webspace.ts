@@ -7,6 +7,8 @@
  *   .htaccess                 zeigt auf EINE Version (Kommentarzeile „# baudienst v<N> <fingerabdruck>“)
  *   .htaccess.neu             nur während des Umschaltens
  *   .angehalten               die Angehalten-Marke (W5-4b-1): da = der Dienst lädt nichts hoch und schaltet nichts um
+ *   .baudienst-sperre/        die Lauf-Sperre (W5-4d-1, `sperre.ts`): da = ein Bau-Dienst oder Befehl schreibt gerade; darin `wer`
+ *   .baudienst-schreiber      bleibende Liste, welcher Dienst zuletzt geschrieben hat (W5-4d-1) – macht einen zweiten Dienst sichtbar
  *   v1/ v2/ v3/               je ein kompletter Stand der Website; darin `.dateien` = Liste aller Dateien (zum gezielten Löschen)
  * ```
  *
@@ -15,7 +17,7 @@
  * `rename` – das ersetzt atomar) um. Die vorige Version bleibt zum Zurückschalten liegen.
  *
  * **Schutz gegen Fremdes (`fremdeEintraege`):** Die erste Messung in W5-0 landete mit einem falschen Zugang in der Live-WordPress-
- * Seite. Der Dienst schreibt auf dem Webspace nur, wenn dort ausschließlich Eigenes liegt (siehe `ERLAUBT`).
+ * Seite. Der Dienst schreibt auf dem Webspace nur, wenn dort ausschließlich Eigenes liegt (siehe `fremdeEintraege`).
  */
 
 /** So sehen sichere Pfade aus, die in einen SFTP-Befehl dürfen (keine Leerzeichen, Anführungszeichen, `;`, Sternchen …). */
@@ -40,6 +42,12 @@ export const HTACCESS = '.htaccess';
 export const HTACCESS_NEU = '.htaccess.neu';
 /** Die Angehalten-Marke (W5-4b-1): Datei im Wurzelordner, eine Zeile `<ISO-Zeit> <Grund>`. Mit ihr lädt der Dienst nichts hoch und schaltet nichts um. */
 export const ANGEHALTEN = '.angehalten';
+/** Die Lauf-Sperre (W5-4d-1): ein **Ordner** im Wurzelordner – `mkdir` gelingt nur einem. Darin die Datei `wer` (`sperre.ts`). */
+export const SPERRE = '.baudienst-sperre';
+/** Wer die Sperre hält (eine Zeile, `werText` in `sperre.ts`). */
+export const SPERRE_WER = `${SPERRE}/wer`;
+/** Die bleibende Liste der Dienste, die geschrieben haben (W5-4d-1): je Zeile `<Kennung> <ISO-Zeit>`. Eine **Datei**. */
+export const SCHREIBER = '.baudienst-schreiber';
 /** Der Kopf, mit dem der Bau-Dienst `/v<N>/…` direkt abruft (sonst 404, siehe `htaccess`). Kein Geheimnis – er verhindert nur doppelte Adressen für Besucher und Suchmaschinen. */
 export const PRUEF_KOPF = 'X-Baudienst-Pruefung';
 /** Die Liste aller Dateien einer Version – liegt im Versionsordner, ist per `.htaccess` gesperrt. */
@@ -65,14 +73,21 @@ export interface Eintrag {
 
 /**
  * Die Einträge im Wurzelordner des Webspace, die **nicht** vom Dienst stammen (sortiert; `.` und `..` zählen nicht). Erlaubt sind
- * nur `.htaccess`, `.htaccess.neu`, `.angehalten` (je eine Datei) und `v<Zahl>` (je ein Ordner). Eine Datei namens `v3` oder ein Ordner
- * `.htaccess` ist fremd. Leer = in Ordnung.
+ * nur `.htaccess`, `.htaccess.neu`, `.angehalten`, `.baudienst-schreiber` (je eine Datei), `.baudienst-sperre` und `v<Zahl>` (je ein
+ * Ordner). Eine Datei namens `v3` oder `.baudienst-sperre`, ein Ordner `.htaccess` ist fremd. Leer = in Ordnung.
  */
 export function fremdeEintraege(eintraege: readonly Eintrag[]): string[] {
   return eintraege
     .filter((e) => e.name !== '.' && e.name !== '..')
     .filter((e) => {
-      if (e.name === HTACCESS || e.name === HTACCESS_NEU || e.name === ANGEHALTEN) return e.ordner;
+      if (
+        e.name === HTACCESS ||
+        e.name === HTACCESS_NEU ||
+        e.name === ANGEHALTEN ||
+        e.name === SCHREIBER
+      )
+        return e.ordner;
+      if (e.name === SPERRE) return !e.ordner;
       return !(versionAus(e.name) !== null && e.ordner);
     })
     .map((e) => e.name)

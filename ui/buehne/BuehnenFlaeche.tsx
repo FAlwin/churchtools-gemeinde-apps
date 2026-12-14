@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { fassungAus, type BuehnenFarbe } from '@shared/propresenter/buehne';
+import { fassungAus, type BuehnenAufbau, type BuehnenFarbe } from '@shared/propresenter/buehne';
+import { BuehnenAblauf } from './BuehnenAblauf';
 import type { BuehnenStand } from './buehnenStand';
 import { groessteSchrift, passtImBrowser } from './schriftPassen';
 import styles from './BuehnenFlaeche.module.scss';
@@ -23,11 +24,14 @@ const klassen = (...k: (string | false | undefined)[]) => k.filter(Boolean).join
 export function BuehnenFlaeche({
   stand,
   ansicht,
+  aufbau = 'jetzt',
   groesse,
 }: {
   stand: BuehnenStand;
-  /** `voll` | `klein` | `zeit` aus der Adresse – gewinnt über die Größe. */
+  /** `voll` | `klein` | `zeit` | `ablauf` aus der Adresse – gewinnt über die Größe. */
   ansicht?: string | null;
+  /** Nur Fassung `ablauf`: „Jetzt“ groß oben (`jetzt`) oder nur die Liste (`liste`). */
+  aufbau?: BuehnenAufbau;
   /** Nur für Tests (jsdom misst nichts): die Größe statt der gemessenen. */
   groesse?: { breite: number; hoehe: number };
 }) {
@@ -49,17 +53,23 @@ export function BuehnenFlaeche({
   }, [groesse]);
 
   const fassung = fassungAus(mass.breite, mass.hoehe, ansicht);
-  const gestalt = `${fassung}|${JSON.stringify(stand).replace(/\d/g, '0')}`;
+  // „ablauf“ mit Liste misst nicht: Dort rechnen die Größen in `cqw`/`cqh` des Rahmens, keine Grundschrift.
+  const ablaufListe = fassung === 'ablauf' && stand.liste !== undefined;
+  const gestalt = `${fassung}|${JSON.stringify({ anzeige: stand.anzeige, schild: stand.schild }).replace(/\d/g, '0')}`;
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || mass.breite === 0 || mass.hoehe === 0) return;
+    if (ablaufListe) {
+      el.style.fontSize = '';
+      return;
+    }
     const px = groessteSchrift((p) => {
       el.style.fontSize = `${p}px`;
       return passtImBrowser(el);
     });
     el.style.fontSize = `${px}px`;
-  }, [gestalt, mass.breite, mass.hoehe]);
+  }, [gestalt, mass.breite, mass.hoehe, ablaufListe]);
 
   const a = stand.anzeige;
   return (
@@ -75,11 +85,14 @@ export function BuehnenFlaeche({
         className={klassen(
           styles.flaeche,
           styles[fassung],
-          a.art === 'mitte' && styles.mitte,
+          a.art === 'mitte' && !ablaufListe && styles.mitte,
+          ablaufListe && styles.ablaufListe,
           stand.schild !== null && styles.mitSchild,
         )}
       >
-        {a.art === 'jetzt' ? (
+        {ablaufListe && stand.liste ? (
+          <BuehnenAblauf stand={stand} liste={stand.liste} aufbau={aufbau} />
+        ) : a.art === 'jetzt' ? (
           fassung === 'zeit' ? (
             <div className={klassen(styles.zahl, styles.rest, FARBE[a.restFarbe])}>{a.rest}</div>
           ) : fassung === 'klein' ? (

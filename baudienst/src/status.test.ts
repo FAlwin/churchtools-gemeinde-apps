@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModulPort, Wert } from '@shared/ct/modulDaten';
 import { wertePfad } from '@shared/ct/modulDaten';
-import { bauStatusAusWerten, type BauStatus } from '@shared/website/bauStatus';
+import { bauStatusAusWerten, bauStatusSchema, type BauStatus } from '@shared/website/bauStatus';
 import { BAUWUNSCH_ART, bauWunschAusWerten, wunschNeu } from '@shared/website/bauWunsch';
 import { kuerzelBaudienst } from '@shared/website/einrichten';
 import {
@@ -205,6 +205,69 @@ describe('statusPort – die EINE Ausnahme vom „nur lesend“', () => {
       /nur seinen Status/,
     );
     expect(c.log).toEqual([]);
+  });
+});
+
+describe('statusEntscheiden – zweiter Schreiber (W5-4d-1)', () => {
+  const MAC = { kennung: 'mac', zeit: '2026-12-14T09:58:00.000Z' };
+  const alt = (extra: Partial<BauStatus> = {}): BauStatus => ({
+    art: 'website-baustatus',
+    fassung: 1,
+    zeit: new Date(T0).toISOString(),
+    ergebnis: 'online-unveraendert',
+    version: 4,
+    ...extra,
+  });
+
+  it('erscheint → schreibt (trotz Sparregel) und trägt das Feld', () => {
+    const n = statusEntscheiden(
+      alt(),
+      { ...unveraendert, zweiterSchreiber: MAC },
+      T0 + 1000,
+      T0 + 1000,
+    );
+    expect(n?.zweiterSchreiber).toEqual(MAC);
+  });
+
+  it('verschwindet → schreibt ohne das Feld (es wird nie aus dem alten Status übernommen)', () => {
+    const n = statusEntscheiden(alt({ zweiterSchreiber: MAC }), unveraendert, T0 + 1000, T0 + 1000);
+    expect(n).not.toBeNull();
+    expect(n?.zweiterSchreiber).toBeUndefined();
+  });
+
+  it('andere Kennung → schreibt; nur eine neue Zeit derselben Kennung → schreibt NICHT (sonst jeder Lauf)', () => {
+    const a = alt({ zweiterSchreiber: MAC });
+    expect(
+      statusEntscheiden(
+        a,
+        { ...unveraendert, zweiterSchreiber: { ...MAC, kennung: 'pi' } },
+        T0 + 1000,
+        T0 + 1000,
+      ),
+    ).not.toBeNull();
+    expect(
+      statusEntscheiden(
+        a,
+        { ...unveraendert, zweiterSchreiber: { ...MAC, zeit: '2026-12-14T10:01:00.000Z' } },
+        T0 + 1000,
+        T0 + 1000,
+      ),
+    ).toBeNull();
+  });
+
+  it('das Feld besteht das Schema des Werts (Kennung mit Grenzen)', () => {
+    const n = statusEntscheiden(null, { ...hochgeladen, zweiterSchreiber: MAC }, T0, T0);
+    expect(bauStatusSchema.safeParse(n).success).toBe(true);
+    expect(
+      bauStatusSchema.safeParse({ ...n, zweiterSchreiber: { kennung: 'a b', zeit: MAC.zeit } })
+        .success,
+    ).toBe(false);
+    expect(
+      bauStatusSchema.safeParse({
+        ...n,
+        zweiterSchreiber: { kennung: 'a'.repeat(64), zeit: MAC.zeit },
+      }).success,
+    ).toBe(false);
   });
 });
 

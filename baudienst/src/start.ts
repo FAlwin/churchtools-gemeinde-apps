@@ -5,10 +5,13 @@
  * - **Einzellauf:** `npm run lokal --workspace=baudienst` (Werte aus `baudienst/.env.lokal`, Vorlage `.env.lokal.example`): ein Lauf,
  *   eine kurze Zusammenfassung in der Konsole, Exit-Code ≠ 0 bei „abgebrochen“.
  * - **Wunsch der Leitung (W5-4b-2):** `wunsch.ts` – vor jedem Lauf gelesen und ausgeführt (Zurückschalten/Fortsetzen wie die Befehle).
+ * - **Lauf-Sperre (W5-4d-1):** `sperre.ts` – Kennung `BAUDIENST_NAME` oder der Rechnername, Art `takt` bzw. `einzel`, Startzeit und
+ *   Gedächtnis einmal je Prozess.
  * - **Takt (dauerhaft):** `npm start --workspace=baudienst` (mit gesetzter Umgebung; bzw. `start.ts --takt` oder `BAU_TAKT=ja`),
  *   lokal `npm run lokal --workspace=baudienst -- --takt`. Läuft, bis SIGTERM/SIGINT kommt: im Leerlauf sofort Exit 0, während
  *   eines Laufs erst nach dessen Ende (`takt.ts`).
  */
+import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { ctVerbindung } from '@shared/ct/ctVerbindung';
 import { ablaufErgebnis, type AblaufUmgebung } from './ablauf';
@@ -16,6 +19,7 @@ import { einstellungenAus } from './einstellungen';
 import { hochladen } from './hochladen';
 import { MODUL_KUERZEL, lauf, standardQuellen } from './lauf';
 import { opensshPort } from './sftp';
+import { kennungAus, sperreNehmen, type SperrGedaechtnis } from './sperre';
 import { statusMelden, wunschLesen, type StatusUmgebung } from './status';
 import { takt, taktGewuenscht, type Ausgabe } from './takt';
 import { weiterMachen } from './weiter';
@@ -32,8 +36,19 @@ const ausgabe = (text: string, fehler = false): void => {
   (fehler ? console.error : console.log)(t);
 };
 
+/** Startzeit des Prozesses – für die Regel „eigener toter Vorgänger“ der Lauf-Sperre. */
+const PROZESS_START = Date.now();
+
 async function main(): Promise<number> {
   const e = einstellungenAus(process.env);
+  const imTakt = taktGewuenscht(process.argv.slice(2), process.env);
+  const ich = {
+    ...kennungAus(e.name, hostname()),
+    art: imTakt ? ('takt' as const) : ('einzel' as const),
+    prozessStart: PROZESS_START,
+  };
+  /** Einmal je Prozess: seit wann eine Sperre ohne lesbares `wer` gesehen wird. */
+  const gedaechtnis: SperrGedaechtnis = {};
   geheim.push(e.schluessel);
   if (e.sftp) {
     geheim.push(e.sftp.passwort);
@@ -55,19 +70,21 @@ async function main(): Promise<number> {
     lauf: (erzwingen) =>
       lauf({ einstellungen: e, ct, ...quellen, ...(erzwingen ? { erzwingen } : {}), log: aus }),
     hochladen: sftp
-      ? (fingerabdruck) =>
+      ? (fingerabdruck, vorUmschalten) =>
           hochladen({
             sftp: opensshPort(sftp),
             aktuellOrdner: join(e.zielOrdner, AKTUELL),
             fingerabdruck,
             websiteAdresse: sftp.websiteAdresse,
             log: aus,
+            ...(vorUmschalten ? { vorUmschalten } : {}),
           })
       : null,
     // Der Wunsch der Leitung (Knopf in „Freigaben“, W5-4b-2): derselbe Weg wie `npm run zurueck` / `npm run weiter`.
     ...(sftp
       ? {
-          wunsch: () =>
+          sperre: () => sperreNehmen({ sftp: opensshPort(sftp), ich, gedaechtnis }),
+          wunsch: (vorUmschalten) =>
             wunschAusfuehren({
               sftp: opensshPort(sftp),
               lesen: () => wunschLesen(statusUmgebung(aus)),
@@ -77,6 +94,7 @@ async function main(): Promise<number> {
                   websiteAdresse: sftp.websiteAdresse,
                   grund: 'zurückgeschaltet per Knopf',
                   log: aus,
+                  ...(vorUmschalten ? { vorUmschalten } : {}),
                 }),
               weiter: () => weiterMachen({ sftp: opensshPort(sftp), log: aus }),
             }),
@@ -86,8 +104,7 @@ async function main(): Promise<number> {
     status: (meldung, laufStart) => statusMelden(statusUmgebung(aus), meldung, laufStart),
   });
 
-  if (!taktGewuenscht(process.argv.slice(2), process.env))
-    return (await ablaufErgebnis(umgebung(ausgabe), false)).code;
+  if (!imTakt) return (await ablaufErgebnis(umgebung(ausgabe), false)).code;
 
   ausgabe(`Bau-Dienst ${process.env.APP_VERSION ?? 'dev'} läuft im Takt.`);
   const beenden = new AbortController();

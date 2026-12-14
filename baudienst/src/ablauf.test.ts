@@ -4,6 +4,8 @@ import type { StatusMeldung } from './status';
 import type { HochladenErgebnis } from './hochladen';
 import type { LaufErgebnis } from './lauf';
 import type { WunschAusgang } from './wunsch';
+import type { GehalteneSperre, NehmenErgebnis } from './sperre';
+import { zweiterSchreiberText } from '@shared/website/bauStatus';
 
 const lauf = (
   ergebnis: LaufErgebnis['ergebnis'],
@@ -421,5 +423,179 @@ describe('ablauf – Wunsch der Leitung (W5-4b-2)', () => {
     expect(a.code).toBe(1);
     expect(x.reihenfolge).toEqual(['wunsch']);
     expect(x.gemeldet[0]).not.toHaveProperty('wunschZeit');
+  });
+});
+
+describe('ablauf – Lauf-Sperre (W5-4d-1)', () => {
+  const ZWEITER = { kennung: 'mac', zeit: '2026-12-14T09:58:00.000Z' };
+  const WUNSCH_ERLEDIGT: WunschAusgang = {
+    art: 'erledigt',
+    quittung: { wunschZeit: '2026-12-14T10:00:00.000Z' },
+    text: 'ok',
+  };
+
+  function mitSperre(
+    l: LaufErgebnis | (() => Promise<LaufErgebnis>),
+    h: HochladenErgebnis | null,
+    o: {
+      nehmen?: () => Promise<NehmenErgebnis>;
+      wunsch?: WunschAusgang;
+      freiHinweise?: string[];
+    } = {},
+  ) {
+    const reihenfolge: string[] = [];
+    const gemeldet: StatusMeldung[] = [];
+    const vorUmschaltenBeim: { hochladen?: unknown; wunsch?: unknown } = {};
+    const erneuern = () => Promise.resolve();
+    const sperre: GehalteneSperre = {
+      erneuern,
+      freigeben: () => {
+        reihenfolge.push('freigeben');
+        return Promise.resolve(o.freiHinweise ?? []);
+      },
+    };
+    const x = umgebung(typeof l === 'function' ? lauf('gebaut') : l, h);
+    return {
+      ...x,
+      reihenfolge,
+      gemeldet,
+      vorUmschaltenBeim,
+      erneuern,
+      u: {
+        ...x.u,
+        lauf: () => {
+          reihenfolge.push('lauf');
+          return typeof l === 'function' ? l() : Promise.resolve(l);
+        },
+        hochladen:
+          h === null
+            ? null
+            : (fp: string, vorUmschalten?: () => Promise<void>) => {
+                reihenfolge.push('hochladen');
+                vorUmschaltenBeim.hochladen = vorUmschalten;
+                x.aufrufe.push(fp);
+                return Promise.resolve(h);
+              },
+        wunsch: (vorUmschalten?: () => Promise<void>) => {
+          reihenfolge.push('wunsch');
+          vorUmschaltenBeim.wunsch = vorUmschalten;
+          return Promise.resolve<WunschAusgang>(o.wunsch ?? { art: 'keiner' });
+        },
+        sperre: () => {
+          reihenfolge.push('sperre');
+          return o.nehmen
+            ? o.nehmen()
+            : Promise.resolve<NehmenErgebnis>({ art: 'gehalten', sperre, hinweise: [] });
+        },
+        status: (m: StatusMeldung) => {
+          gemeldet.push(m);
+          return Promise.resolve();
+        },
+      },
+    };
+  }
+
+  it('Reihenfolge: Sperre → Wunsch → Bau → Hochladen → Freigabe; Erneuern geht an Hochladen und Wunsch', async () => {
+    const x = mitSperre(lauf('gebaut'), hoch('hochgeladen'));
+    expect((await ablaufErgebnis(x.u, false)).code).toBe(0);
+    expect(x.reihenfolge).toEqual(['sperre', 'wunsch', 'lauf', 'hochladen', 'freigeben']);
+    expect(x.vorUmschaltenBeim.hochladen).toBe(x.erneuern);
+    expect(x.vorUmschaltenBeim.wunsch).toBe(x.erneuern);
+  });
+
+  it('ohne SFTP keine Sperre', async () => {
+    const x = mitSperre(lauf('gebaut'), null);
+    await ablaufErgebnis(x.u, false);
+    expect(x.reihenfolge).toEqual(['lauf']);
+  });
+
+  it('belegt: Exit 0, kein Status, nichts gebaut, eine Zeile „BELEGT“ – der erzwungene Neubau gilt nicht als erledigt', async () => {
+    const x = mitSperre(lauf('gebaut'), hoch('hochgeladen'), {
+      nehmen: () => Promise.resolve({ art: 'belegt', kennung: 'nas' }),
+    });
+    const a = await ablaufErgebnis(x.u, true);
+    expect(a).toEqual({ code: 0, ruhig: null, lokal: 'abgebrochen', belegt: 'nas' });
+    expect(x.reihenfolge).toEqual(['sperre']);
+    expect(x.gemeldet).toEqual([]);
+    expect(x.zeilen).toEqual([
+      {
+        text: 'Lauf – BELEGT: Ein Bau-Dienst (nas) arbeitet gerade – nächster Versuch im normalen Takt.',
+        fehler: false,
+      },
+    ]);
+  });
+
+  it('Fehler beim Nehmen (Fremdes, Netz) → Abbruch: Exit 1, Status abgebrochen mit dem Grund, nichts gebaut', async () => {
+    const x = mitSperre(lauf('gebaut'), hoch('hochgeladen'), {
+      nehmen: () => Promise.reject(new Error('Die Lauf-Sperre ließ sich nicht nehmen (Netz)')),
+    });
+    const a = await ablaufErgebnis(x.u, false);
+    expect(a.code).toBe(1);
+    expect(x.reihenfolge).toEqual(['sperre']);
+    expect(x.gemeldet).toEqual([
+      { ergebnis: 'abgebrochen', meldung: 'Die Lauf-Sperre ließ sich nicht nehmen (Netz)' },
+    ]);
+  });
+
+  it.each<[string, Parameters<typeof mitSperre>]>([
+    ['Hochladen abgebrochen', [lauf('gebaut'), hoch('abgebrochen')]],
+    ['lokaler Bau abgebrochen', [lauf('abgebrochen'), hoch('hochgeladen')]],
+    [
+      'Wunsch später',
+      [lauf('gebaut'), hoch('hochgeladen'), { wunsch: { art: 'spaeter', meldung: 'Netz' } }],
+    ],
+    ['ohne Fingerabdruck', [lauf('gebaut', { fingerabdruck: undefined }), hoch('hochgeladen')]],
+  ])('freigegeben wird immer – auch bei: %s', async (_n, args) => {
+    const x = mitSperre(...args);
+    await ablaufErgebnis(x.u, false);
+    expect(x.reihenfolge.at(-1)).toBe('freigeben');
+    expect(x.reihenfolge.filter((r) => r === 'freigeben')).toHaveLength(1);
+  });
+
+  it('auch eine Ausnahme im Lauf gibt die Sperre frei (und wird weitergereicht)', async () => {
+    const x = mitSperre(() => Promise.reject(new Error('boom')), hoch('hochgeladen'));
+    await expect(ablaufErgebnis(x.u, false)).rejects.toThrow('boom');
+    expect(x.reihenfolge.at(-1)).toBe('freigeben');
+  });
+
+  it('Hinweise der Sperre (Nehmen und Freigeben) stehen in der Konsole und in `hinweise`', async () => {
+    const sperre: GehalteneSperre = {
+      erneuern: () => Promise.resolve(),
+      freigeben: () => Promise.resolve(['Freigabe-Hinweis']),
+    };
+    const x = mitSperre(lauf('unveraendert'), hoch('online-unveraendert'), {
+      nehmen: () =>
+        Promise.resolve({ art: 'gehalten', sperre, hinweise: ['Verwaiste Sperre übernommen.'] }),
+    });
+    const a = await ablaufErgebnis(x.u, false);
+    expect(a.hinweise).toEqual(['Verwaiste Sperre übernommen.', 'Hinweis A', 'Freigabe-Hinweis']);
+    const texte = x.zeilen.map((z) => z.text);
+    expect(texte).toContain('  Hinweis: Verwaiste Sperre übernommen.');
+    expect(texte).toContain('  Hinweis: Freigabe-Hinweis');
+  });
+
+  it('ein zweiter Schreiber geht mit JEDER Statusmeldung des Laufs hinaus (Hochladen, abgebrochener Bau, Wunsch später)', async () => {
+    const sperre: GehalteneSperre = {
+      erneuern: () => Promise.resolve(),
+      freigeben: () => Promise.resolve([]),
+    };
+    const nehmen = () =>
+      Promise.resolve<NehmenErgebnis>({
+        art: 'gehalten',
+        sperre,
+        hinweise: [zweiterSchreiberText('mac')],
+        zweiterSchreiber: ZWEITER,
+      });
+    for (const args of [
+      [lauf('gebaut'), hoch('hochgeladen'), { nehmen, wunsch: WUNSCH_ERLEDIGT }],
+      [lauf('abgebrochen'), hoch('hochgeladen'), { nehmen }],
+      [lauf('gebaut'), hoch('hochgeladen'), { nehmen, wunsch: { art: 'spaeter', meldung: 'x' } }],
+    ] as Parameters<typeof mitSperre>[]) {
+      const x = mitSperre(...args);
+      const a = await ablaufErgebnis(x.u, false);
+      expect(x.gemeldet.length).toBeGreaterThan(0);
+      for (const m of x.gemeldet) expect(m.zweiterSchreiber).toEqual(ZWEITER);
+      expect(a.hinweise?.[0]).toBe(zweiterSchreiberText('mac'));
+    }
   });
 });

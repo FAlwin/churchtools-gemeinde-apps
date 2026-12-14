@@ -274,3 +274,34 @@ describe('zurückschalten – endgültig oder vorübergehend (W5-4b-2, für den 
     expect(await los(ws, holen)).toMatchObject({ ergebnis: 'abgebrochen', endgueltig: true });
   });
 });
+
+describe('zurückschalten – Lauf-Sperre (W5-4d-1)', () => {
+  const mitHaken = (ws: FakeWebspace, haken: () => Promise<void>) =>
+    zurueckschalten({
+      sftp: ws,
+      websiteAdresse: ADRESSE,
+      holen: fakeWeb(ws, ADRESSE),
+      zufall: () => 'zufall',
+      jetzt: () => JETZT,
+      vorUmschalten: haken,
+    });
+
+  it('der Haken läuft vor dem ersten Schreiben; Sperre verloren → nichts geändert, vorübergehend (nicht endgültig)', async () => {
+    const ws = webspace();
+    const r = await mitHaken(ws, () => Promise.reject(new Error('Sperre verloren')));
+    expect(r).toMatchObject({ ergebnis: 'abgebrochen', endgueltig: false });
+    expect(r.meldung).toBe('Sperre verloren – nichts geändert.');
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('gehört die Sperre uns, läuft alles wie bisher', async () => {
+    const ws = webspace();
+    let schreibendBeimHaken = -1;
+    const r = await mitHaken(ws, () => {
+      schreibendBeimHaken = ws.schreibend.length;
+      return Promise.resolve();
+    });
+    expect(r.ergebnis).toBe('zurueckgeschaltet');
+    expect(schreibendBeimHaken).toBe(0);
+  });
+});

@@ -1,0 +1,102 @@
+@use '@ui/design/mixins' as m;
+
+// Fenster „Adresse zusammenstellen“ (A17-4b), Entwurf A (Alwin, 14.12.2026): links die Einstellungen als Liste „Name – Auswahl“,
+// rechts die Vorschau; unter einer Linie Login-Token und Adresse. Am Handy untereinander, die Vorschau oben.
+
+.oben {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.liste {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: center;
+}
+
+.name {
+  color: var(--text2);
+  font-size: 13px;
+}
+
+// Was nur beim Ablauf gilt, steht gesperrt da statt aufzutauchen.
+.gesperrt {
+  color: var(--text3);
+}
+
+// Name neben einem hohen Feld: an dessen erster Zeile ausrichten.
+.oberkante {
+  align-self: start;
+  padding-top: 9px;
+}
+
+.auswahl,
+.eingabe {
+  @include m.eingabefeld;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--knopf-hoehe);
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.auswahl {
+  @include m.auswahlpfeil;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    color: var(--text3);
+  }
+}
+
+.trenner {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+.adresse {
+  @include m.eingabefeld;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font-family: var(--mono, monospace);
+  font-size: 13px;
+  resize: none;
+}
+
+.hinweis {
+  margin: 6px 0 0;
+  color: var(--text2);
+  font-size: 13px;
+}
+
+@media (max-width: 759px) {
+  .oben {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .vorschau {
+    order: -1;
+  }
+
+  .liste {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .name {
+    margin-top: 6px;
+  }
+
+  .oberkante {
+    padding-top: 0;
+  }
+}

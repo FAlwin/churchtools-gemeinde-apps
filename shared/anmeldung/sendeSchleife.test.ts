@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CT, antworten, einstellungen } from './senden.testdaten';
 import { anmeldungAufbauen } from './senden';
+import { EINLADUNG_BESCHREIBUNG, type EinladungKontakt } from './einladung';
 import {
+  LISTE_FEHLT,
   SendeProblem,
+  UNKLAR,
   VORUEBERGEHEND,
   abschickenMit,
   bekannteMails,
+  einladungAnmelden,
   problemAusStatus,
+  signUpListe,
   type Netz,
   type Zugang,
 } from './sendeSchleife';
@@ -25,6 +30,8 @@ interface Aufruf {
 function ct(
   o: {
     gruppe?: Record<string, unknown>;
+    /** L6 (F4): Der n-te Lesevorgang `GET /publicgroups/7` liefert `gruppeFolge[n]` (der letzte bleibt) – das Nachsehen. */
+    gruppeFolge?: (Record<string, unknown> | Error)[];
     formular?: Record<string, unknown>;
     signup?: (n: number) => unknown;
   } = {},
@@ -32,15 +39,21 @@ function ct(
   const aufrufe: Aufruf[] = [];
   let tokenNr = 0;
   let signups = 0;
+  let gruppeGelesen = 0;
   const netz: Netz = (pfad, init) => {
     aufrufe.push({
       pfad,
       methode: init?.method ?? 'GET',
       body: init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : undefined,
     });
-    if (pfad === '/publicgroups/7') return Promise.resolve({ data: { ...o.gruppe } });
+    if (pfad === '/publicgroups/7') {
+      const folge = o.gruppeFolge;
+      const g = folge ? folge[Math.min(gruppeGelesen++, folge.length - 1)] : o.gruppe;
+      return g instanceof Error ? Promise.reject(g) : Promise.resolve({ data: { ...g } });
+    }
     if (pfad.endsWith('/token')) return Promise.resolve({ data: { token: `T${++tokenNr}` } });
-    if (pfad.includes('/form?')) return Promise.resolve({ data: { ...CT, ...o.formular } });
+    if (pfad.includes('/form?'))
+      return Promise.resolve({ data: { ...CT, signUpPersons: [], ...o.formular } });
     if (pfad.endsWith('/signup')) {
       const r = (o.signup ?? (() => ({ verificationNotice: false })))(++signups);
       return r instanceof Error ? Promise.reject(r) : Promise.resolve(r);
@@ -289,5 +302,247 @@ describe('bekannteMails', () => {
     };
     expect(bekannteMails(f, [1, 2, 3, 4])).toEqual(['a@b.de', null, null, null]);
     expect(bekannteMails(null, [1])).toEqual([null]);
+  });
+});
+
+/** Eine Zeile aus `signUpPersons`, wie `personenAus` sie liest. */
+const zeile = (id: number, status: string) => ({
+  person: {
+    title: `Person ${id}`,
+    domainIdentifier: String(id),
+    domainAttributes: { firstName: 'P' },
+  },
+  status,
+});
+
+describe('F5 (L6): im Login nie still die eigene Adresse für andere einsetzen', () => {
+  it('keine Personenliste in der Antwort → nichts geschickt, eine verständliche Meldung', async () => {
+    const { netz, aufrufe } = ct();
+    const ohne: Netz = async (pfad, init, texte) => {
+      const r = (await netz(pfad, init, texte)) as { data?: Record<string, unknown> } | null;
+      if (pfad.includes('/form?') && r?.data) delete r.data.signUpPersons;
+      return r;
+    };
+    await expect(schicken(ohne, login([100, 101]))).rejects.toThrow(LISTE_FEHLT);
+    expect(signups(aufrufe)).toHaveLength(0);
+    expect(aufrufe.some((a) => a.pfad.endsWith('/mailToLeaders'))).toBe(false);
+  });
+
+  it('ohne Login gibt es die Liste nie – das Formular schickt wie immer', async () => {
+    const ohneListe: Netz = async (pfad, init) => {
+      const r = (await ct().netz(pfad, init)) as { data?: Record<string, unknown> } | null;
+      if (pfad.includes('/form?') && r?.data) delete r.data.signUpPersons;
+      return r;
+    };
+    const r = await schicken(ohneListe, ANONYM);
+    expect(r.personen.map((p) => p.ergebnis)).toEqual(['angemeldet', 'angemeldet']);
+  });
+
+  it('die Liste ist da, aber eine Person hat keine Adresse: Rückfall auf die Adresse des Kontakts (wie bisher)', async () => {
+    const { netz, aufrufe } = ct({ formular: { signUpPersons: [zeile(100, 'IN_GROUP')] } });
+    await schicken(netz, login([100, 101]));
+    const forms = signups(aufrufe).map(
+      (x) => (x.body!.forms as { form: { id: unknown; value: unknown }[] }[])[0],
+    );
+    expect(formWert(forms[1], 14)).toBe('maria@beispiel.test');
+  });
+
+  it('signUpListe: eine Liste (in data oder daneben) – sonst null', () => {
+    expect(signUpListe({ data: { signUpPersons: [] } })).toEqual([]);
+    expect(signUpListe({ signUpPersons: [1] })).toEqual([1]);
+    expect(signUpListe({ data: {} })).toBeNull();
+    expect(signUpListe({ data: { signUpPersons: 'x' } })).toBeNull();
+    expect(signUpListe(null)).toBeNull();
+  });
+});
+
+describe('F4 (L6): Zeitüberschreitung nach dem Abschicken heißt „unklar“, nicht „nichts passiert“', () => {
+  const unklar = () => new SendeProblem(VORUEBERGEHEND, true);
+  const stand = (a: string, b: string) => [zeile(100, a), zeile(101, b)];
+
+  it('problemAusStatus: >500 außer 500 ist unklar; 429 und 500 nicht', async () => {
+    const t = { gesperrt: 'g', abgelehnt: () => 'a' };
+    for (const status of [502, 503, 504])
+      expect((await problemAusStatus(status, t, async () => null)).unklar).toBe(true);
+    for (const status of [429, 500, 400, 401, 403, 404])
+      expect((await problemAusStatus(status, t, async () => null)).unklar).toBe(false);
+    expect(new SendeProblem('x').unklar).toBe(false);
+  });
+
+  it('ohne Login: der eigene Satz mit „erst ins Postfach schauen“, nichts als angemeldet gemeldet', async () => {
+    const { netz, aufrufe } = ct({ signup: () => unklar() });
+    const f = await schicken(netz, ANONYM).catch((x: unknown) => x);
+    expect(f).toBeInstanceOf(SendeProblem);
+    expect((f as SendeProblem).message).toBe(UNKLAR);
+    expect(UNKLAR).toContain('E-Mail-Postfach');
+    expect(UNKLAR).not.toContain('Deine Angaben sind noch da');
+    expect(signups(aufrufe)).toHaveLength(1);
+    expect(aufrufe.some((a) => a.pfad.endsWith('/mailToLeaders'))).toBe(false);
+  });
+
+  it('Login: Nachsehen zeigt IN_GROUP (vorher nicht) → angemeldet, die nächste Person geht weiter', async () => {
+    const { netz, aufrufe } = ct({
+      gruppeFolge: [
+        { signUpPersons: stand('NOT_CLICKED', 'NOT_CLICKED') },
+        { signUpPersons: stand('IN_GROUP', 'NOT_CLICKED') }, // das Nachsehen (die erste Zeile ist der Stand beim Laden)
+      ],
+      signup: (n) => (n === 1 ? unklar() : { verificationNotice: false }),
+    });
+    const r = await schicken(netz, login([100, 101]));
+    expect(r.personen.map((p) => p.ergebnis)).toEqual(['angemeldet', 'angemeldet']);
+    expect(signups(aufrufe)).toHaveLength(2);
+  });
+
+  it('Login: REQUESTED nach dem Nachsehen → Warteliste („angefragt“)', async () => {
+    const { netz } = ct({
+      gruppeFolge: [
+        { signUpPersons: stand('NOT_CLICKED', 'NOT_CLICKED') },
+        { signUpPersons: stand('REQUESTED', 'NOT_CLICKED') },
+      ],
+      signup: (n) => (n === 1 ? unklar() : { verificationNotice: false }),
+    });
+    const r = await schicken(netz, login([100, 101]));
+    expect(r.personen.map((p) => p.ergebnis)).toEqual(['warteliste', 'angemeldet']);
+  });
+
+  it('Login: das Nachsehen findet nichts (oder die Person stand schon vorher drin) → UNKLAR, kein Beleg', async () => {
+    const leer = ct({
+      gruppeFolge: [{ signUpPersons: stand('NOT_CLICKED', 'NOT_CLICKED') }],
+      signup: () => unklar(),
+    });
+    await expect(schicken(leer.netz, login([100, 101]))).rejects.toThrow(UNKLAR);
+    const schonDrin = ct({
+      gruppeFolge: [{ signUpPersons: stand('IN_GROUP', 'NOT_CLICKED') }],
+      signup: () => unklar(),
+    });
+    await expect(schicken(schonDrin.netz, login([100, 101]))).rejects.toThrow(UNKLAR);
+  });
+
+  it('Login: scheitert das Nachsehen selbst, bleibt es bei UNKLAR – nie bei „nichts passiert“', async () => {
+    const { netz } = ct({
+      gruppeFolge: [
+        { signUpPersons: stand('NOT_CLICKED', 'NOT_CLICKED') },
+        new SendeProblem(VORUEBERGEHEND, true),
+      ],
+      signup: () => unklar(),
+    });
+    await expect(schicken(netz, login([100, 101]))).rejects.toThrow(UNKLAR);
+  });
+
+  it('scheitert die zweite Person unklar: die erste steht da, die zweite „offen“ mit dem Satz', async () => {
+    const { netz } = ct({ signup: (n) => (n === 2 ? unklar() : { verificationNotice: false }) });
+    const r = await schicken(netz, ANONYM);
+    expect(r.personen.map((p) => p.ergebnis)).toEqual(['angemeldet', 'offen']);
+    expect(r.meldung).toBe(UNKLAR);
+  });
+
+  it('ein Fehler OHNE Merkmal (429, vor dem Abschicken) bleibt „noch einmal versuchen“', async () => {
+    const { netz } = ct({ signup: () => new SendeProblem(VORUEBERGEHEND) });
+    await expect(schicken(netz, login([100, 101]))).rejects.toThrow(VORUEBERGEHEND);
+  });
+
+  it('auch ein unklarer Fehler VOR dem signup (Schlüssel) bleibt der alte Satz', async () => {
+    const { netz } = ct();
+    const beiToken: Netz = (pfad, init, texte) =>
+      pfad.endsWith('/token') ? Promise.reject(unklar()) : netz(pfad, init, texte);
+    const f = await schicken(beiToken, ANONYM).catch((x: unknown) => x);
+    expect((f as SendeProblem).message).toBe(VORUEBERGEHEND);
+  });
+});
+
+describe('Einladung in die Einladungsgruppe (L6, F2/F6b, E121)', () => {
+  const KONTAKT: EinladungKontakt = { vor: 'Maria', nach: 'Beispiel', mail: 'maria@beispiel.test' };
+  const EG = 9;
+  const gruppeMit = (modus: string | undefined, note: string | null = EINLADUNG_BESCHREIBUNG) => ({
+    id: EG,
+    information: { note },
+    settings: modus ? { emailVerificationMode: modus } : {},
+  });
+  const FORM_EG = {
+    form: [
+      { id: 2, type: 'person', name: 'firstName' },
+      { id: 3, type: 'person', name: 'lastName' },
+      { id: 14, type: 'person', name: 'email' },
+      { id: -2, type: 'privacy', name: 'privacy' },
+    ],
+  };
+  function netzMit(gruppe: unknown, signup: unknown = { verificationNotice: false }) {
+    const aufrufe: Aufruf[] = [];
+    const netz: Netz = (pfad, init) => {
+      aufrufe.push({
+        pfad,
+        methode: init?.method ?? 'GET',
+        body: init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : undefined,
+      });
+      if (pfad === `/publicgroups/${EG}`) return Promise.resolve({ data: gruppe });
+      if (pfad.endsWith('/token')) return Promise.resolve({ data: { token: 'E1' } });
+      if (pfad.includes('/form?')) return Promise.resolve({ data: FORM_EG });
+      if (pfad.endsWith('/signup')) return Promise.resolve(signup);
+      return Promise.resolve(null);
+    };
+    return { netz, aufrufe };
+  }
+  const muster = (a: Aufruf[]) => a.map((x) => `${x.methode} ${x.pfad}`);
+
+  it('`all`: nur der Schlüssel mit der Adresse – Ergebnis `link`, kein Formular, kein signup', async () => {
+    const { netz, aufrufe } = netzMit(gruppeMit('all'));
+    expect(await einladungAnmelden(netz, EG, KONTAKT)).toBe('link');
+    expect(muster(aufrufe)).toEqual([`GET /publicgroups/${EG}`, `POST /publicgroups/${EG}/token`]);
+    expect(aufrufe[1].body).toEqual({ email: KONTAKT.mail });
+  });
+
+  it('F6b: keine Einladungsgruppe (Kennung fehlt) → gescheitert, NICHTS geschickt (auch kein Schlüssel)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const note of [
+      null,
+      'Eine ganz andere öffentliche Gruppe',
+      `x ${EINLADUNG_BESCHREIBUNG}`,
+    ]) {
+      const { netz, aufrufe } = netzMit(gruppeMit('all', note));
+      expect(await einladungAnmelden(netz, EG, KONTAKT)).toBe('gescheitert');
+      expect(muster(aufrufe)).toEqual([`GET /publicgroups/${EG}`]);
+    }
+  });
+
+  it('`all` ohne Adresse des Kontakts → gescheitert, kein Schlüssel', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { netz, aufrufe } = netzMit(gruppeMit('all'));
+    expect(await einladungAnmelden(netz, EG, { ...KONTAKT, mail: '' })).toBe('gescheitert');
+    expect(muster(aufrufe)).toEqual([`GET /publicgroups/${EG}`]);
+  });
+
+  it('`existing` (Altbestand): der bisherige Weg – Schlüssel, Formular, signup; bekannt → bestaetigen', async () => {
+    const { netz, aufrufe } = netzMit(gruppeMit('existing'));
+    expect(await einladungAnmelden(netz, EG, KONTAKT)).toBe('eingeladen');
+    expect(muster(aufrufe)).toEqual([
+      `GET /publicgroups/${EG}`,
+      `POST /publicgroups/${EG}/token`,
+      `GET /publicgroups/${EG}/form?token=E1`,
+      `POST /publicgroups/${EG}/signup`,
+    ]);
+    expect(aufrufe[1].body).toEqual({});
+    const bekannt = netzMit(gruppeMit('existing'), { verificationNotice: true });
+    expect(await einladungAnmelden(bekannt.netz, EG, KONTAKT)).toBe('bestaetigen');
+  });
+
+  it('ein unbekannter Modus (oder keiner) → gescheitert, nichts geschickt; wirft nie', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const modus of ['irgendwas', undefined]) {
+      const { netz, aufrufe } = netzMit(gruppeMit(modus));
+      expect(await einladungAnmelden(netz, EG, KONTAKT)).toBe('gescheitert');
+      expect(aufrufe).toHaveLength(1);
+    }
+    const kaputt: Netz = () => Promise.reject(new Error('Netz'));
+    expect(await einladungAnmelden(kaputt, EG, KONTAKT)).toBe('gescheitert');
+  });
+
+  it('scheitert der Schlüssel bei `all` (503), ist es gescheitert – die Anmeldung bleibt unberührt', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { netz } = netzMit(gruppeMit('all'));
+    const fehler: Netz = (pfad, init, texte) =>
+      pfad.endsWith('/token')
+        ? Promise.reject(new SendeProblem(VORUEBERGEHEND, true))
+        : netz(pfad, init, texte);
+    expect(await einladungAnmelden(fehler, EG, KONTAKT)).toBe('gescheitert');
   });
 });

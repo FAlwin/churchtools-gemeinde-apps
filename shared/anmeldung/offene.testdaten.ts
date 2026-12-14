@@ -33,6 +33,8 @@ export function publicGroup(
   name: string,
   note: string | null,
   signUpPersons: unknown[] = [],
+  /** Zielgruppe und Altersgruppen, wie CT sie in `information` nennt (L3). */
+  fuerWen: { targetGroup?: unknown; ageGroups?: unknown } = {},
 ): AnmeldeGruppeRoh {
-  return { name, information: { note }, canSignUp: true, signUpPersons };
+  return { name, information: { note, ...fuerWen }, canSignUp: true, signUpPersons };
 }

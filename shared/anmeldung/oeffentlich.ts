@@ -175,7 +175,14 @@ export function apiBasis(ort: AnmeldeOrt): string {
 export interface OeffentlicheGruppeRoh {
   id?: number;
   name?: string;
-  information?: { note?: string | null; imageUrl?: string | null; groupStatusId?: number };
+  information?: {
+    note?: string | null;
+    imageUrl?: string | null;
+    groupStatusId?: number;
+    /** Zielgruppe und Altersgruppen (L3) – für Angemeldete ohne Rechte lesbar (Messung L2-0 c); `fuerWenAus` liest sie. */
+    targetGroup?: unknown;
+    ageGroups?: unknown;
+  };
   maxMemberCount?: number | null;
   currentMemberCount?: number | null;
   allowWaitinglist?: boolean;

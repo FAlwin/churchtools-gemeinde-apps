@@ -272,3 +272,58 @@ describe('Fenster „Anmelden“: Fragen und Abschicken', () => {
     expect(screen.queryByRole('link', { name: 'Anmelde-Link' })).toBeNull();
   });
 });
+
+describe('Fenster „Anmelden“: wer laut Ausschreibung nicht passt (L3, E105)', () => {
+  const mitRegel = (fuer: { targetGroup?: unknown; ageGroups?: unknown }) =>
+    offeneVeranstaltungAus(
+      7,
+      publicGroup(
+        'Frauentreff',
+        beschreibungMit({ beginn: '2027-01-20T10:00', ort: 'Saal' }),
+        [
+          signUpPerson(201, 'Anna Muster', 'NOT_CLICKED', { sexId: 1 }),
+          signUpPerson(202, 'Ben Muster', 'NOT_CLICKED', { sexId: 2 }),
+        ],
+        fuer,
+      ),
+    )!;
+
+  it('eine unpassende Person trägt den Hinweis, ist nicht vorgewählt – und lässt sich trotzdem anhaken', () => {
+    zeigen(mitRegel({ targetGroup: { id: 3, name: 'women', nameTranslated: 'Frauen' } }));
+    // Anna (ich) ist laut Daten ein Mann: nicht vorgewählt, mit Hinweis.
+    expect(haken('Anna Muster').checked).toBe(false);
+    expect(screen.getAllByText('passt laut Ausschreibung nicht')).toHaveLength(1);
+    expect(
+      screen.getByText('passt laut Ausschreibung nicht').closest('label')?.textContent,
+    ).toContain('Anna Muster');
+    expect(haken('Anna Muster').disabled).toBe(false);
+    fireEvent.click(haken('Anna Muster'));
+    expect(haken('Anna Muster').checked).toBe(true);
+    expect(weiter().disabled).toBe(false);
+  });
+
+  it('wer passt, hat keinen Hinweis; für alle: niemand grau, ich vorgewählt wie bisher', () => {
+    zeigen(mitRegel({}));
+    expect(screen.queryByText('passt laut Ausschreibung nicht')).toBeNull();
+    expect(haken('Anna Muster').checked).toBe(true);
+  });
+
+  it('Altersgruppe: wer in keiner Gruppe liegt, ist grau; wer drin liegt oder dessen Alter fehlt, nicht', () => {
+    const v = offeneVeranstaltungAus(
+      7,
+      publicGroup(
+        'Kindertag',
+        beschreibungMit({ beginn: '2027-01-20T10:00' }),
+        [
+          signUpPerson(201, 'Anna Muster', 'NOT_CLICKED', { birthday: '1985-03-14' }),
+          signUpPerson(202, 'Ben Muster', 'NOT_CLICKED', { birthday: '2018-05-05' }),
+          signUpPerson(203, 'Lia Muster', 'NOT_CLICKED'),
+        ],
+        { ageGroups: [{ id: 1, name: '0-12', start: 0, end: 12 }] },
+      ),
+    )!;
+    zeigen(v);
+    expect(screen.getAllByText('passt laut Ausschreibung nicht')).toHaveLength(1);
+    expect(haken('Anna Muster').checked).toBe(false);
+  });
+});

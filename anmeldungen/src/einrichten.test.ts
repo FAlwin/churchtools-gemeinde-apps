@@ -21,6 +21,9 @@ import {
   bildHochladen,
   einstellungenVon,
   kopfVon,
+  ladeFuerWenStammdaten,
+  anmeldungVon,
+  speichereFuerWen,
   anmeldenVorbereiten,
   anmeldeBedingungen,
   leitungsKandidaten,
@@ -103,6 +106,8 @@ interface G {
   personenfelder?: string[];
   bild?: string;
   eltern: number[];
+  /** Für wen (L3): flach gespeichert, in `information` zurückgegeben – wie gemessen. */
+  fuerWen?: { targetGroupId?: number | null; ageGroupIds?: number[] };
 }
 /**
  * F4: Die Liste der Datenbankfelder (`/fields`) – `403` wie für Leitungen ohne Admin-Recht. Die Nummern im Test sind
@@ -119,6 +124,8 @@ let naechste: number;
 let schlucken: Set<string>;
 /** Darf die angemeldete Person Gruppen löschen? Gemessen 04.11.2026: Admin ja (Probelauf 409), Leitung nein (403). */
 let loeschRecht: boolean;
+/** Antwort auf `/group/targetgroups` und `/group/agegroups` (L3). */
+let stammdatenStatus = 200;
 /** Neue Spalten: liefert `true` → ChurchTools legt sie mit anderem Namen an (nicht übernommen, A6-2b). */
 let schluckeNach: (() => boolean) | null = null;
 let termine: Map<number, Record<string, unknown>>;
@@ -367,7 +374,13 @@ function ct() {
           else if (k === 'emailVerificationMode' && schlucken.has('MODUS')) continue;
           // Gemessen 14.10.2026: verschachtelt still ignoriert, flach gespeichert (unter `newMember`).
           else if (k === 'newMember') continue;
-          else if (/^newPerson(Status|Campus|Department)Id$/.test(k)) {
+          // L3 (Messung L2-0 e/f): flach geschrieben; ohne Recht 403 „Forbidden to edit the field“.
+          else if (k === 'targetGroupId' || k === 'ageGroupIds') {
+            if (schlucken.has('FUERWEN403'))
+              return json(403, { message: `Forbidden to edit the field '${k}'` });
+            if (schlucken.has('FUERWEN')) continue;
+            g.fuerWen = { ...g.fuerWen, [k]: v as never };
+          } else if (/^newPerson(Status|Campus|Department)Id$/.test(k)) {
             if (schlucken.has('VORGABEN')) continue;
             const feld = {
               newPersonStatusId: 'statusId',
@@ -387,9 +400,27 @@ function ct() {
             groupStatusId: g.status,
             groupTypeId: g.typ,
             imageUrl: g.bild ?? '',
+            targetGroupId: g.fuerWen?.targetGroupId ?? null,
+            ageGroupIds: g.fuerWen?.ageGroupIds ?? [],
           },
           settings: g.settings,
         },
+      });
+    }
+    // L3: Stammdaten für „Für wen?“ (gemessen 14.12.2026: zwei Listen, `/group/masterdata` gibt es nicht).
+    if (m === 'GET' && (pfad === '/group/targetgroups' || pfad === '/group/agegroups')) {
+      if (stammdatenStatus !== 200) return json(stammdatenStatus, { message: 'nein' });
+      return json(200, {
+        data:
+          pfad === '/group/targetgroups'
+            ? [
+                { id: 2, name: 'men', nameTranslated: 'Männer', sortKey: 2 },
+                { id: 3, name: 'women', nameTranslated: 'Frauen', sortKey: 3 },
+              ]
+            : [
+                { id: 1, name: '0-12', nameTranslated: '0-12', sortKey: 1, start: 0, end: 12 },
+                { name: 'ohne Nummer' },
+              ],
       });
     }
     if (m === 'GET' && pfad === '/calendars/appointments') {
@@ -453,6 +484,7 @@ beforeEach(() => {
   gemeinde.adresse = null;
   gemeinde.wirft = false;
   loeschRecht = true;
+  stammdatenStatus = 200;
   schluckeNach = null;
   termine = new Map();
   terminFehler = false;
@@ -2610,5 +2642,76 @@ describe('Adresse des Formulars in den Einstellungen der Veranstaltung (L2b, E11
     gemeinde.adresse = ADRESSE;
     const id = await neu();
     expect('formularAdresse' in alsVorlage(einstellungenLesen(gruppen.get(id)!.note)!)).toBe(false);
+  });
+});
+
+describe('„Für wen?“ (L3)', () => {
+  const neu = () => legeVeranstaltungAn({ name: 'Essen', teamId: 7, artId: 5, vorlage: 'einfach' });
+
+  it('speichern: flach im PATCH, nachgelesen – kopfVon zeigt es danach', async () => {
+    const id = await neu();
+    expect((await kopfVon(id)).fuerWen).toEqual({ zielgruppeId: null, altersgruppeIds: [] });
+    await speichereFuerWen(id, { zielgruppeId: 3, altersgruppeIds: [1, 4] });
+    expect(gruppen.get(id)!.fuerWen).toEqual({ targetGroupId: 3, ageGroupIds: [1, 4] });
+    expect((await kopfVon(id)).fuerWen).toEqual({ zielgruppeId: 3, altersgruppeIds: [1, 4] });
+    // Zurück auf „für alle“.
+    await speichereFuerWen(id, { zielgruppeId: null, altersgruppeIds: [] });
+    expect((await kopfVon(id)).fuerWen).toEqual({ zielgruppeId: null, altersgruppeIds: [] });
+  });
+
+  it('übernimmt ChurchTools es nicht (200, aber nichts gespeichert), steht „nicht übernommen“ da', async () => {
+    const id = await neu();
+    schlucken.add('FUERWEN');
+    await expect(
+      speichereFuerWen(id, { zielgruppeId: 3, altersgruppeIds: [] }),
+    ).rejects.toBeInstanceOf(NichtUebernommen);
+  });
+
+  it('403 (Leitung ohne Gruppenrecht): eine verständliche Meldung, nichts geändert', async () => {
+    const id = await neu();
+    schlucken.add('FUERWEN403');
+    const e = await speichereFuerWen(id, { zielgruppeId: 3, altersgruppeIds: [] }).catch(
+      (x: unknown) => x,
+    );
+    expect(e).toMatchObject({ status: 403 });
+    expect((e as Error).message).toContain('in ChurchTools bearbeiten darf');
+    expect(gruppen.get(id)!.fuerWen).toBeUndefined();
+  });
+
+  it('Rückgängig: wiederherstellen schreibt „Für wen?“ nur zurück, wenn es sich unterscheidet', async () => {
+    const id = await neu();
+    const vorher = {
+      name: 'Essen',
+      statusId: gruppen.get(id)!.status,
+      einstellungen: await einstellungenVon(id),
+      anmeldung: await anmeldungVon(id),
+      fuerWen: { zielgruppeId: null, altersgruppeIds: [] as number[] },
+    };
+    await speichereFuerWen(id, { zielgruppeId: 3, altersgruppeIds: [1] });
+    await wiederherstellen(id, vorher);
+    expect((await kopfVon(id)).fuerWen).toEqual({ zielgruppeId: null, altersgruppeIds: [] });
+    // Unverändert: kein weiterer PATCH (eine Leitung ohne Recht bekäme sonst grundlos ein 403).
+    const davor = aufrufe.filter((a) => a === `PATCH /groups/${id}`).length;
+    await wiederherstellen(id, vorher);
+    expect(aufrufe.filter((a) => a === `PATCH /groups/${id}`).length).toBe(davor);
+  });
+
+  it('Stammdaten: Zielgruppen und Altersgruppen (Zeilen ohne Nummer fallen weg)', async () => {
+    expect(await ladeFuerWenStammdaten()).toEqual({
+      zielgruppen: [
+        { id: 2, name: 'men', nameTranslated: 'Männer' },
+        { id: 3, name: 'women', nameTranslated: 'Frauen' },
+      ],
+      altersgruppen: [{ id: 1, name: '0-12', start: 0, end: 12 }],
+    });
+  });
+
+  it('Stammdaten: 403 = nicht lesbar (null); ein anderer Fehler wirft – nie „es gibt keine“', async () => {
+    stammdatenStatus = 403;
+    expect(await ladeFuerWenStammdaten()).toBeNull();
+    for (const st of [404, 502]) {
+      stammdatenStatus = st;
+      await expect(ladeFuerWenStammdaten()).rejects.toMatchObject({ status: st });
+    }
   });
 });

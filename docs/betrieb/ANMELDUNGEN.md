@@ -572,7 +572,7 @@ Recht „sehen“). Sie ist für **alle Gemeindeglieder mit Login** gedacht – 
 **Stand L1 (nur lesen):** Oben „Für wen?“ – die Personen, die man anmelden darf (das sagt ChurchTools: man selbst, Ehepartner,
 Kinder unter 16, Personen mit derselben Mail-Adresse). Darunter alle **offenen Veranstaltungen** der Erweiterung „Anmeldungen“ mit
 Datum und Ort und – je Person – dem Etikett „angemeldet“ oder „angefragt“. Ist nichts offen, steht dort: „Gerade ist nichts offen –
-über einen Anmelde-Link geht es wie bisher.“ „Passt zu mir“ und Sortieren kommen mit L3.
+über einen Anmelde-Link geht es wie bisher.“ „Passt zu mir“ und Sortieren kamen mit L3 (siehe unten).
 
 **Stand L2 (Anmelden im Fenster):** Jede Zeile hat **Anmelden** (nicht, wenn alle Personen schon `angemeldet` oder `angefragt` sind).
 Vergangene Veranstaltungen (Ende bzw. Beginn vor heute, E111) werden nicht gezeigt; ohne Termin bleibt sie stehen. Das Fenster hat
@@ -599,6 +599,16 @@ die Einstellungen der Veranstaltung** (Beschreibung, ohnehin öffentlich); „An
 Link „Deine Anmeldung“ in der Mail. **Alte Veranstaltungen einmal speichern** (irgendeine Änderung genügt), dann haben sie die
 Adresse; bis dahin gibt es dort keinen Link und die Abmelde-Seite von ChurchTools. Das **Geburtsdatum** (wenn das Formular danach
 fragt) ist im Fenster vorbelegt: die eigene Person aus dem Profil, die anderen aus ChurchTools, wo es es nennt – änderbar.
+
+**Stand L3 („Für wen?“ und Sortieren, E104/E105):** In „Anmeldungen“ gibt es in „Vorbereiten“, Schritt 1, die Karte **„Für wen?“**:
+Zielgruppe und Altersgruppen der Veranstaltung, aus den ChurchTools-Stammdaten der Gruppen gewählt (ohne Auswahl: für alle). Sie
+stehen an der Gruppe selbst, also auch in der CT-App. **Eine Altersgruppe wie „0-12“ gibt es erst, wenn ein Admin sie einmal in
+ChurchTools unter den Stammdaten der Gruppen anlegt** – die Karte weist darauf hin. Speichern darf, wer die Gruppe in ChurchTools
+bearbeiten darf; eine Leitung ohne dieses Recht bekommt eine Meldung. „Anmelden“ sortiert danach: Zielgruppe „Männer“/„Frauen“ prüft
+das Geschlecht, Altersgruppen das Alter am ersten Tag der Veranstaltung (eine Gruppe genügt); jede andere Zielgruppe gilt für alle.
+**Unbekannt passt** – bei Kindern nennt ChurchTools Geschlecht und Geburtstag oft nicht. Passendes steht oben mit „passt für …“, der
+Rest zugeklappt unter „Weitere offene Veranstaltungen“; im Fenster ist, wer nicht passt, grau und nicht vorgewählt, aber anhakbar.
+_Die Stammdaten liest die Erweiterung aus `/group/targetgroups` und `/group/agegroups` (gemessen 14.12.2026, auch für einfache Mitglieder lesbar); „Männer“/„Frauen“ erkennt die Regel am festen internen Namen `men`/`women`._
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status

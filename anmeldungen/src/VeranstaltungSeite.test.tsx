@@ -35,6 +35,7 @@ vi.mock('./einrichten', async (original) => {
   return {
     ...echt,
     kopfVon: vi.fn(),
+    ladeFuerWenStammdaten: vi.fn().mockResolvedValue(null),
     belegungNachziehen: vi.fn().mockResolvedValue(false),
     einstellungenVon: vi.fn(),
     anmeldungVon: vi.fn(),
@@ -163,7 +164,12 @@ function stelle(
   statusId = 2,
   einstellungen: Partial<OeffentlicheEinstellungen> = {},
 ) {
-  m.kopfVon.mockResolvedValue({ name: 'Gemeindeessen', statusId, bildUrl: null });
+  m.kopfVon.mockResolvedValue({
+    name: 'Gemeindeessen',
+    statusId,
+    bildUrl: null,
+    fuerWen: { zielgruppeId: null, altersgruppeIds: [] },
+  });
   m.einstellungenVon.mockResolvedValue({ ...neueEinstellungen('einfach'), ...einstellungen });
   m.anmeldungVon.mockResolvedValue({ maxPlaetze: null, warteliste: false, ab: null, bis: null });
   m.darfVeranstaltungEinrichten.mockResolvedValue(darf);
@@ -1218,6 +1224,7 @@ describe('Rückgängig nach dem Speichern (A4-Nachtrag)', () => {
       statusId: 2,
       einstellungen: neueEinstellungen('einfach'),
       anmeldung: { maxPlaetze: null, warteliste: false, ab: null, bis: null },
+      fuerWen: { zielgruppeId: null, altersgruppeIds: [] },
     });
   });
 

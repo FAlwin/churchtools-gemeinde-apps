@@ -945,6 +945,8 @@ es beim lokalen Bau (wie in W5-2). Der Takt steht unter „Takt und Notbremse (W
   .htaccess          zeigt auf EINE Version; Kommentarzeile „# baudienst v<N> <fingerabdruck>“ = was online ist
   .htaccess.neu      nur während des Umschaltens
   .angehalten        die Angehalten-Marke (W5-4b-1): da = der Dienst lädt nichts hoch und schaltet nichts um
+  .baudienst-sperre/ die Lauf-Sperre (W5-4d-1): da = ein Bau-Dienst oder Befehl schreibt gerade; darin `wer`
+  .baudienst-schreiber  bleibende Liste, welcher Bau-Dienst zuletzt geschrieben hat (W5-4d-1)
   v1/ v2/ v3/        je ein kompletter Stand der Website
     .dateien         Liste aller Dateien der Version (Größe + Pfad), per .htaccess gesperrt (403)
 ```
@@ -984,15 +986,15 @@ Exit-Code 1 bei „abgebrochen“ (Bau oder Hochladen), `angehalten` ist Exit 0.
 
 **Abbruchregeln** – bei jeder bleibt die bisherige Version online:
 
-| Grund                                                                                                                                                          | Wann                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Der lokale Bau ist abgebrochen                                                                                                                                 | davor – es wird nichts hochgeladen                     |
-| Pfad mit Zeichen außerhalb von `A-Z a-z 0-9 . _ / -`, mit `..`, reservierte Datei (`.dateien`) im Bau, keine `index.html`                                      | vor dem ersten SFTP-Aufruf                             |
-| **Fremdes auf dem Webspace** (alles außer `.htaccess`, `.htaccess.neu`, `.angehalten` und Ordnern `v<Zahl>`; eine einzige Datei genügt, z. B. `wp-config.php`) | beim Lesen der Wurzel – **kein schreibender Befehl**   |
-| `.htaccess` ohne unsere Kommentarzeile                                                                                                                         | beim Lesen des Online-Stands                           |
-| `sftp` endet mit Exit ≠ 0, Zeitüberschreitung (60 s, beim Hochladen 5 min), Hostschlüssel unbekannt/geändert, falsches Passwort                                | jederzeit; `v<neu>` wird (wenn es unsere ist) gelöscht |
-| Prüfabruf: nicht erreichbar, Status ≠ 200 oder Inhalt weicht ab                                                                                                | vor dem Umschalten                                     |
-| Nachprüfung: Startseite falsch oder unbekannte Adresse nicht 404                                                                                               | nach dem Umschalten – alte `.htaccess` zurück          |
+| Grund                                                                                                                                                                                                                       | Wann                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Der lokale Bau ist abgebrochen                                                                                                                                                                                              | davor – es wird nichts hochgeladen                     |
+| Pfad mit Zeichen außerhalb von `A-Z a-z 0-9 . _ / -`, mit `..`, reservierte Datei (`.dateien`) im Bau, keine `index.html`                                                                                                   | vor dem ersten SFTP-Aufruf                             |
+| **Fremdes auf dem Webspace** (alles außer den Dateien `.htaccess`, `.htaccess.neu`, `.angehalten`, `.baudienst-schreiber` und den Ordnern `.baudienst-sperre`, `v<Zahl>`; eine einzige Datei genügt, z. B. `wp-config.php`) | beim Lesen der Wurzel – **kein schreibender Befehl**   |
+| `.htaccess` ohne unsere Kommentarzeile                                                                                                                                                                                      | beim Lesen des Online-Stands                           |
+| `sftp` endet mit Exit ≠ 0, Zeitüberschreitung (60 s, beim Hochladen 5 min), Hostschlüssel unbekannt/geändert, falsches Passwort                                                                                             | jederzeit; `v<neu>` wird (wenn es unsere ist) gelöscht |
+| Prüfabruf: nicht erreichbar, Status ≠ 200 oder Inhalt weicht ab                                                                                                                                                             | vor dem Umschalten                                     |
+| Nachprüfung: Startseite falsch oder unbekannte Adresse nicht 404                                                                                                                                                            | nach dem Umschalten – alte `.htaccess` zurück          |
 
 **Schutz gegen Fremdes auf dem Webspace** (`fremdeEintraege` in `webspace.ts`, eine eigene Fassung der Regel aus `ziel.ts` für die Namen
 dort): Die erste Messung in W5-0 landete mit einem falschen Zugang in der Live-WordPress-Seite. Der Dienst schreibt nur auf einen Webspace,
@@ -1053,18 +1055,19 @@ gehört **nicht** zu `einrichtungsStand` – eine Website ohne sie bleibt „fer
 
 **Der Wert** `website-baustatus` (`shared/website/bauStatus.ts`, schlichtes JSON, EIN Wert je Kategorie; bei Doppelanlage die kleinste Wert-ID):
 
-| Feld             | Bedeutung                                                                                                                                                                                |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `zeit`           | Beginn des Laufs, der den Status schreibt (Uhr des Dienstes)                                                                                                                             |
-| `ergebnis`       | `hochgeladen` · `online-unveraendert` · `abgebrochen` · `angehalten` (Marke `.angehalten` auf dem Webspace, W5-4b-1)                                                                     |
-| `angehaltenSeit` | nur bei `angehalten`: die Zeit aus der Marke (ISO)                                                                                                                                       |
-| `version`        | Nummer der Version auf dem Webspace (`v<n>`)                                                                                                                                             |
-| `meldung`        | nur bei `abgebrochen`: höchstens 300 Zeichen, gesäubert (nie Schlüssel, Passwort, Cookies, Host oder Benutzer des Webspace)                                                              |
-| `fingerabdruck`  | Fingerabdruck des Stands                                                                                                                                                                 |
-| `onlineSeit`     | Zeit des letzten **erfolgreichen** Umschaltens – bleibt bei „unverändert“ und bei Fehlern erhalten. Fehlt, wenn der Dienst noch nie umgeschaltet hat                                     |
-| `freigabeZeit`   | die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`: größte Kopf-`zeit` der Veröffentlicht-Kategorien) – der Vergleich „wartet noch eine Freigabe?“                       |
-| `wunschZeit`     | W5-4b-2: die `zeit` des Wunsches der Leitung (`website-bauwunsch`), den der Dienst zuletzt **quittiert** hat – ausgeführt oder endgültig abgelehnt. Bleibt von Status zu Status erhalten |
-| `wunschMeldung`  | nur zusammen mit `wunschZeit`, nur wenn der Wunsch **endgültig** nicht ausführbar war (z. B. „keine ältere Version“): warum – gesäubert wie `meldung`                                    |
+| Feld               | Bedeutung                                                                                                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zeit`             | Beginn des Laufs, der den Status schreibt (Uhr des Dienstes)                                                                                                                             |
+| `ergebnis`         | `hochgeladen` · `online-unveraendert` · `abgebrochen` · `angehalten` (Marke `.angehalten` auf dem Webspace, W5-4b-1)                                                                     |
+| `angehaltenSeit`   | nur bei `angehalten`: die Zeit aus der Marke (ISO)                                                                                                                                       |
+| `version`          | Nummer der Version auf dem Webspace (`v<n>`)                                                                                                                                             |
+| `meldung`          | nur bei `abgebrochen`: höchstens 300 Zeichen, gesäubert (nie Schlüssel, Passwort, Cookies, Host oder Benutzer des Webspace)                                                              |
+| `fingerabdruck`    | Fingerabdruck des Stands                                                                                                                                                                 |
+| `onlineSeit`       | Zeit des letzten **erfolgreichen** Umschaltens – bleibt bei „unverändert“ und bei Fehlern erhalten. Fehlt, wenn der Dienst noch nie umgeschaltet hat                                     |
+| `freigabeZeit`     | die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`: größte Kopf-`zeit` der Veröffentlicht-Kategorien) – der Vergleich „wartet noch eine Freigabe?“                       |
+| `wunschZeit`       | W5-4b-2: die `zeit` des Wunsches der Leitung (`website-bauwunsch`), den der Dienst zuletzt **quittiert** hat – ausgeführt oder endgültig abgelehnt. Bleibt von Status zu Status erhalten |
+| `wunschMeldung`    | nur zusammen mit `wunschZeit`, nur wenn der Wunsch **endgültig** nicht ausführbar war (z. B. „keine ältere Version“): warum – gesäubert wie `meldung`                                    |
+| `zweiterSchreiber` | W5-4d-1: `{ kennung, zeit }` – ein **anderer** Bau-Dienst hat binnen einer Stunde auf denselben Webspace geschrieben (siehe „Lauf-Sperre“); nur, was der schreibende Lauf gesehen hat    |
 
 `freigabeZeit` gibt es, weil die Zeit einer Freigabe aus der Uhr eines Browsers kommt und `zeit` aus der des Dienstes: gegeneinander gerechnet
 gäbe jede Abweichung der Uhren einen falschen Alarm. Dieselbe Funktion `juengsteFreigabe` rechnet im Dienst und im Reiter.
@@ -1082,7 +1085,7 @@ entzöge sonst die Schreibrechte, die es braucht. Löschen braucht es nie.
 gibt es keinen Status, „online“ ließe sich nicht behaupten.
 
 - `hochgeladen`: immer.
-- `online-unveraendert`, `angehalten` (gleiche `angehaltenSeit`) und ein gleichbleibender Fehler: nur, wenn sich das Ergebnis, die `freigabeZeit` oder die `angehaltenSeit` ändert oder der gespeicherte Wert älter ist als
+- `online-unveraendert`, `angehalten` (gleiche `angehaltenSeit`) und ein gleichbleibender Fehler: nur, wenn sich das Ergebnis, die `freigabeZeit`, die `angehaltenSeit` oder der zweite Schreiber (erscheint, verschwindet, andere Kennung – nicht seine Zeit) ändert oder der gespeicherte Wert älter ist als
   **sechs Stunden** (dann nur `zeit` neu). Ein 3-Minuten-Takt beschreibt ChurchTools so nicht dauernd.
 - `abgebrochen` (auch lokal: Seite unlesbar) mit der gesäuberten Meldung; `onlineSeit` bleibt.
 - **Der Dienst schreibt in ChurchTools sonst nichts.** Der Lauf selbst bleibt `nurLesend`; der Status geht über einen eigenen, engen Anschluss
@@ -1138,7 +1141,8 @@ Geheimes). Sie liegt **auf dem Webspace**, weil Mac-Befehl, NAS-Dienst und der K
 weiter lokal, **lädt aber nichts hoch, schaltet nichts um und erneuert auch die `.htaccess` nicht**; das Ergebnis heißt `angehalten` (Exit 0, ein
 neues Ergebnis des Hochladens – es entscheidet dort, wo der Webspace schon gelesen wird, und `ablauf` reicht es mit der Zeit aus der Marke an den
 Status weiter). Allein die **Datei** hält an: Eine leere, halb geschriebene oder unlesbare Marke gilt trotzdem (im Zweifel nichts hochladen). Der
-Fremd-Schutz kennt `.angehalten` als eigene Datei (ein **Ordner** dieses Namens ist fremd).
+Fremd-Schutz kennt `.angehalten` als eigene Datei (ein **Ordner** dieses Namens ist fremd; dasselbe gilt für `.baudienst-schreiber`, umgekehrt ist
+`.baudienst-sperre` nur als Ordner eigen – siehe „Lauf-Sperre (W5-4d-1)“).
 
 - **Anlegen:** `npm run zurueck --workspace=baudienst` legt sie an – vor dem Umschalten (Begründung bei „Zurückschalten“).
 - **Löschen:** `npm run weiter --workspace=baudienst` (Werte aus `baudienst/.env.lokal`, nur die SFTP-Werte): löscht genau diese Datei, nur wenn sonst
@@ -1234,10 +1238,91 @@ die Version (`APP_VERSION`, in der CI der Tag).
   **keinen** GitHub-Release – der Update-Hinweis der Musik-App liest das neueste Release.
 - **Für die Compose-Datei (W5-4d):** `stop_grace_period: 2m`, weil ein Lauf bis zu 10 Minuten dauern kann und der Dienst ihn zu Ende bringt (siehe „Takt und Notbremse“).
 
+## Lauf-Sperre (W5-4d-1)
+
+**Warum:** Bald läuft der Bau-Dienst dauerhaft auf dem NAS. Ohne Sperre könnte ein `npm run zurueck` vom Mac einen laufenden NAS-Lauf überholen
+(die Marke `.angehalten` wird nur zu Beginn des Hochladens gelesen, umgeschaltet wird später), und zwei Takte würden sich Versionsnummern streitig
+machen. Deshalb gilt: **nur ein Schreiber gleichzeitig** – über eine Sperre auf dem Webspace selbst, die NAS-Dienst, Einzellauf und Mac-Befehle
+gleichermaßen sehen (`baudienst/src/sperre.ts`).
+
+**Die Sperre** ist der **Ordner** `.baudienst-sperre/` im Wurzelordner: `mkdir` gelingt nur einem (gemessen am echten Webspace, 14.12.: ein zweites
+`mkdir` endet mit dem allgemeinen `Failure`, das **nicht** „schon da“ sagt – darum wird danach nachgesehen statt geraten). Darin die Datei `wer`,
+eine Zeile: Kennung, Zeit (Nehmen bzw. letzte Erneuerung), Startzeit des Prozesses, Art (`takt` · `einzel` · `befehl`) und ein Zufallswert, der
+den Halter eindeutig macht.
+
+| Wer                                         | Kennung                                          | Art      |
+| ------------------------------------------- | ------------------------------------------------ | -------- |
+| Dienst im Takt (`npm start`, Container)     | `BAUDIENST_NAME` (NAS: `nas`), sonst Rechnername | `takt`   |
+| Einzellauf (`npm run lokal`)                | ebenso                                           | `einzel` |
+| `npm run zurueck` / `npm run weiter` am Mac | immer `mac-befehl`                               | `befehl` |
+
+**Regeln:**
+
+1. **Erst lesen, dann schreiben:** Wurzel lesen und auf Fremdes prüfen (wie überall), erst dann `mkdir` – kein einziger schreibender Befehl auf einem
+   Webspace mit fremden Dateien (W5-0).
+2. **Nehmen** = `mkdir .baudienst-sperre` + `put wer` in **einem** Batch (`sftp` bricht beim ersten Fehler ab).
+3. **Scheitert das:** nachsehen. Ordner nicht da → vorübergehender Fehler (Abbruch wie jeder SFTP-Fehler, **nicht** „belegt“). Ordner da → `wer` lesen:
+   - unser Zufallswert (eine Zeitüberschreitung kann trotzdem gewirkt haben) → gehalten;
+   - Zeit älter als **30 Minuten** → **verwaist**: übernehmen (eigenes `wer` darüber, zurücklesen, Zufallswert vergleichen) und melden;
+   - **eigener toter Vorgänger** → sofort übernehmen – **nur**, wenn `BAUDIENST_NAME` ausdrücklich gesetzt ist, der Nehmende ein Takt ist und der Halter
+     ein Takt derselben Kennung mit **älterer** Prozess-Startzeit (Neustart des Containers). Nie beim Rechnernamen als Vorgabe (zwei Fenster am Mac
+     hätten dieselbe Kennung – der jüngere hielte den älteren für tot, und beide liefen), nie für Befehle oder Einzelläufe;
+   - `wer` fehlt oder ist unlesbar → **belegt („unbekannt“)**: ein Takt merkt sich, seit wann er das sieht, und übernimmt nach 30 Minuten; ein
+     Einzellauf oder Befehl meldet belegt;
+   - sonst → **belegt**.
+4. **Erneuern direkt vor dem Umschalten** (Hochladen, auch das bloße Erneuern der `.htaccess`; beim Zurückschalten vor dem ersten Schreiben): `wer` lesen,
+   Besitz prüfen, Zeit erneuern. Gehört die Sperre nicht mehr diesem Lauf (oder lässt es sich nicht prüfen) → **nicht umgeschaltet**, die neue Version
+   wird wie bei jedem Abbruch vor dem Umschalten gelöscht: „Sperre verloren (sie gehört jetzt …) – nicht umgeschaltet, die bisherige Version bleibt.“
+5. **Freigeben am Ende, auch nach Fehlern und Ausnahmen** – nur, wenn sie uns noch gehört (wurde der Besitz in den letzten 25 Minuten geprüft, entfällt
+   das Lesen). Eine fremde Sperre wird nie gelöscht. Ein Fehler beim Freigeben ist ein Hinweis, kein Abbruch (nach 30 Minuten wäre sie verwaist).
+6. **Außen, nicht innen:** Die Sperre nimmt der Lauf (`ablauf.ts`) bzw. der Befehl (`zurueckStart.ts`/`weiterStart.ts`), nicht `zurueckschalten`/
+   `weiterMachen` – der Wunsch der Leitung ruft beide innerhalb des gesperrten Laufs auf und wäre sonst durch sich selbst belegt. Im Lauf kommt sie
+   **vor** dem Wunsch.
+
+**Verbindungen:** Jede `sftp`-Verbindung kostet etwa eine Sekunde und eine Anmeldung. Im Normalfall braucht die Sperre **3** je Lauf (Liste, Nehmen,
+Freigeben); nur ein Lauf, der wirklich umschaltet, braucht 2 mehr (Erneuern).
+
+**Meldungen:**
+
+| Wo                       | Meldung                                                                                                             | Folge                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Dienst (Takt/Einzellauf) | `Lauf – BELEGT: Ein Bau-Dienst (<Kennung>) arbeitet gerade – nächster Versuch im normalen Takt.`                    | Exit 0, **kein Status** an ChurchTools, nichts gebaut |
+| Mac-Befehl               | `BELEGT: Ein Bau-Dienst (<Kennung>) arbeitet gerade – in ein paar Minuten noch einmal, oder den Container stoppen.` | Exit 1, nichts geändert                               |
+| Hinweis im Lauf          | `Verwaiste Sperre von <Kennung> (seit …) übernommen.` / `Sperre des beendeten Vorgängers (…) übernommen.`           | der Lauf geht normal weiter                           |
+| Abbruch                  | `Sperre – ABGEBROCHEN: …` (Fremdes, Netz, „Die Lauf-Sperre ließ sich nicht nehmen …“)                               | Exit 1, Status `abgebrochen` mit dem Grund            |
+
+**Im Takt** ist „belegt“ kein Fehler: Der nächste Versuch kommt nach den normalen 3 Minuten, die Fehlerfolge (3 → 6 → 12 → 30) bleibt, wie sie war (sie
+steigt nicht und wird auch nicht zurückgesetzt). In der Konsole steht nur die erste Zeile einer Folge (bei einer anderen Kennung wieder eine), danach
+höchstens stündlich „läuft – die Lauf-Sperre hält weiter ein anderer Bau-Dienst (…)“. Ein belegter Lauf um 03:00 holt den erzwungenen Neubau beim nächsten
+Takt nach.
+
+**Was Alwin tun kann:**
+
+- **„arbeitet gerade“ beim Mac-Befehl:** ein paar Minuten warten (ein Lauf dauert meist Sekunden, höchstens 10 Minuten) – oder den Container auf dem
+  NAS stoppen (`docker stop`, er beendet den laufenden Lauf sauber und gibt die Sperre frei), den Befehl ausführen, den Container wieder starten.
+- **„arbeitet gerade (unbekannt)“ über längere Zeit:** Auf dem Webspace liegt ein Ordner `.baudienst-sperre` ohne lesbares `wer` (z. B. ein Lauf, der
+  genau zwischen `mkdir` und `put` abbrach). Der Dienst im Takt übernimmt ihn nach 30 Minuten selbst; für einen Mac-Befehl sofort: per SFTP-Programm
+  den leeren Ordner `.baudienst-sperre` löschen – **nur**, wenn sicher kein Dienst läuft.
+- **„Verwaiste Sperre … übernommen“:** Ein Lauf ist hart abgebrochen (Strom, `kill`); nichts zu tun. Kommt es oft, die Ursache suchen (Log des Containers).
+
+**Zweiter Bau-Dienst sichtbar:** Die **bleibende** Datei `.baudienst-schreiber` (wird nicht mit der Sperre gelöscht) führt je Zeile `<Kennung> <ISO-Zeit>`,
+eine Zeile je Kennung; Einträge älter als 24 Stunden fallen weg. Jeder Dienst-Lauf (`takt`/`einzel`), der die Sperre hält, trägt beim Freigeben seine Zeile
+ein; **die Mac-Befehle (`mac-befehl`) schreiben die Datei gar nicht** (sonst verwischten sie den Nachweis eines echten zweiten Dienstes). Steht dort eine
+**andere** Kennung (nicht die eigene, nicht `mac-befehl`) mit einer Zeit binnen einer Stunde, meldet der Lauf **„Ein zweiter Bau-Dienst (<Kennung>) schreibt
+auf diesen Webspace.“** – als Hinweis in der Konsole und im Status (`zweiterSchreiber: { kennung, zeit }`, siehe „Rückmeldung“); der Reiter „Freigaben“ zeigt
+denselben Satz in Warnfarbe unter der Zeile des Bau-Dienstes (`schreiberHinweis` in `shared/website/bauStatus.ts`, nicht bei einem Status älter als 24
+Stunden). So fällt ein **vergessener Takt auf dem Mac** neben dem NAS auf. Lässt sich die vorhandene Datei in einem Lauf nicht sicher lesen, wird sie in
+diesem Lauf nicht geschrieben (ein Lesefehler löschte sonst den Eintrag des anderen). Abhilfe: den zweiten Dienst beenden; der Hinweis verschwindet eine
+Stunde nach dessen letztem Lauf.
+
+**Einstellung** `BAUDIENST_NAME` (optional): nur `A-Z a-z 0-9 . _ -`, 1–63 Zeichen; `mac-befehl` ist reserviert. Auf dem NAS **`nas`** setzen – erst dann
+darf ein neu gestarteter Container die Sperre seines beendeten Vorgängers sofort übernehmen. Fehlt sie, gilt der Rechnername (im Container eine zufällige
+ID, die sich bei jedem Neustart ändert: Dann wartet ein Neustart nach einem harten Abbruch bis zu 30 Minuten).
+
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
-W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, und W5-4c, das Image (siehe oben), sind da; NAS folgt in W5-4d, Termine und Beiträge in W5-5) · Release
+W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, und W5-4d-1, die Lauf-Sperre (siehe oben), sind da; NAS folgt in W5-4d, Termine und Beiträge in W5-5) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

@@ -152,3 +152,23 @@ export function buehnenDemo(
     abgelaufen: { roh: laeuft, verbindung: 'abgelaufen' },
   };
 }
+
+/**
+ * Die Demo mit den **echten Dienstgruppen** der Gemeinde (Vorschau im Fenster „Bildschirme“): Die Infos der Demo hängen der
+ * Reihe nach an den ersten drei Gruppen; gibt es weniger, entfallen die übrigen. So zeigt die Vorschau, was die Auswahl an
+ * Dienstgruppen in der Adresse bewirkt.
+ */
+export function demoMitGruppen(roh: BuehnenRoh, gruppen: readonly InfoGruppe[]): BuehnenRoh {
+  const zuordnung = new Map(DEMO_DIENSTGRUPPEN.map((d, i) => [d.id, gruppen[i]?.id ?? null]));
+  return {
+    ...roh,
+    dienstgruppen: gruppen,
+    items: roh.items.map((i) => ({
+      ...i,
+      serviceGroupNotes: i.serviceGroupNotes?.flatMap((n) => {
+        const id = zuordnung.get(n.serviceGroupId) ?? null;
+        return id === null ? [] : [{ ...n, serviceGroupId: id }];
+      }),
+    })),
+  };
+}

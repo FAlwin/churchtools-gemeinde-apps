@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ctBasis } from '@ui/ct/basis';
+import { ABLAUF_VORGABE } from '@shared/propresenter/buehne';
+import { BildschirmeAbschnitt } from './BildschirmeAbschnitt';
+import { BildschirmEinrichten } from './BildschirmEinrichten';
+import { buehneAusAdresse, buehnenAdresse, SCHLUESSEL_PLATZHALTER } from './reiter';
+import { MODUL_KUERZEL } from './start';
+
+const GRUPPEN = [
+  { id: 5, name: 'Technik' },
+  { id: 6, name: 'Musik' },
+  { id: 7, name: 'Moderation' },
+];
+const einstellung = (t: Parameters<typeof buehnenAdresse>[1]) =>
+  buehnenAdresse(ctBasis(), t, MODUL_KUERZEL);
+const adressfeld = () => screen.getByLabelText<HTMLTextAreaElement>('Adresse');
+const wahl = (name: string, option: string) => {
+  const knopf = Array.from(
+    screen.getByRole('group', { name }).querySelectorAll<HTMLElement>('button'),
+  ).find((b) => b.textContent === option);
+  if (!knopf) throw new Error(`Kein Knopf „${option}“ in „${name}“`);
+  fireEvent.click(knopf);
+};
+
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(navigator, 'clipboard');
+});
+
+function oeffnen() {
+  return render(<BildschirmEinrichten gruppen={GRUPPEN} onClose={() => undefined} />);
+}
+
+describe('Abschnitt „Bildschirme“', () => {
+  it('der Satz, der Knopf; das Fenster erst nach dem Tipp (Sheet)', async () => {
+    render(<BildschirmeAbschnitt gruppen={GRUPPEN} />);
+    expect(screen.getByRole('heading', { name: 'Bildschirme' })).toBeTruthy();
+    expect(document.body.textContent).toContain(
+      'Eine Adresse für ProPresenter, einen Infoscreen oder einen Monitor am Bühnenrand',
+    );
+    expect(screen.queryByLabelText('Adresse')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Adresse zusammenstellen/ }));
+    await screen.findByLabelText('Adresse');
+  });
+});
+
+describe('Fenster „Adresse zusammenstellen“', () => {
+  it('zuerst die kurze Adresse: automatisch, ohne weitere Angaben – gebaut von buehnenAdresse', () => {
+    oeffnen();
+    expect(adressfeld().value).toBe(einstellung({ ansicht: null, ...ABLAUF_VORGABE }));
+    expect(adressfeld().value).toContain('#/buehne?login_token=HIER');
+    expect(adressfeld().value).not.toContain('ansicht=');
+  });
+
+  it.each([
+    ['Groß', 'voll'],
+    ['Klein', 'klein'],
+    ['Nur Zeit', 'zeit'],
+    ['Ablauf', 'ablauf'],
+  ] as const)('Ansicht „%s“ → ansicht=%s, und die Bühne liest es zurück', (text, fassung) => {
+    oeffnen();
+    wahl('Ansicht', text);
+    expect(adressfeld().value).toBe(einstellung({ ansicht: fassung, ...ABLAUF_VORGABE }));
+    const hash = adressfeld().value.slice(adressfeld().value.indexOf('#'));
+    expect(buehneAusAdresse(hash)?.ansicht).toBe(fassung);
+  });
+
+  it('Aufbau, Erledigte und Infos gibt es nur bei „Ablauf“', () => {
+    oeffnen();
+    expect(screen.queryByRole('group', { name: 'Aufbau' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Erledigte' })).toBeNull();
+    expect(screen.queryByText('Infos zeigen von')).toBeNull();
+    wahl('Ansicht', 'Ablauf');
+    expect(screen.getByRole('group', { name: 'Aufbau' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Erledigte' })).toBeTruthy();
+    expect(screen.getByText('Infos zeigen von')).toBeTruthy();
+  });
+
+  it('Aufbau und Erledigte ändern die Adresse – und kehren in die Vorgabe zurück', () => {
+    oeffnen();
+    wahl('Ansicht', 'Ablauf');
+    wahl('Aufbau', 'Nur Liste');
+    wahl('Erledigte', 'Ausgeblendet');
+    expect(adressfeld().value).toBe(
+      einstellung({ ansicht: 'ablauf', aufbau: 'liste', erledigt: 'weg', infos: 'alle' }),
+    );
+    const hash = adressfeld().value.slice(adressfeld().value.indexOf('#'));
+    expect(buehneAusAdresse(hash)).toMatchObject({ aufbau: 'liste', erledigt: 'weg' });
+    wahl('Aufbau', 'Jetzt oben');
+    wahl('Erledigte', 'Abgeblendet');
+    expect(adressfeld().value).toBe(einstellung({ ansicht: 'ablauf', ...ABLAUF_VORGABE }));
+  });
+
+  it('Infos: ohne Haken „keine“, eine Auswahl als Nummern, alle wieder gewählt = nichts in der Adresse', () => {
+    oeffnen();
+    wahl('Ansicht', 'Ablauf');
+    // Anfangs sind alle gewählt: das Feld nennt sie, die Adresse nichts.
+    expect(adressfeld().value).not.toContain('infos=');
+    fireEvent.click(screen.getByRole('button', { name: /Dienstgruppen wählen/ }));
+    const haken = (name: string) => screen.getByRole('checkbox', { name });
+    fireEvent.click(haken('Technik'));
+    expect(adressfeld().value).toBe(
+      einstellung({ ansicht: 'ablauf', ...ABLAUF_VORGABE, infos: [6, 7] }),
+    );
+    expect(adressfeld().value).toContain('infos=6,7');
+    fireEvent.click(haken('Musik'));
+    fireEvent.click(haken('Moderation'));
+    expect(adressfeld().value).toContain('infos=keine');
+    fireEvent.click(haken('Technik'));
+    fireEvent.click(haken('Musik'));
+    fireEvent.click(haken('Moderation'));
+    expect(adressfeld().value).not.toContain('infos=');
+  });
+
+  it('der Schlüssel in der Adresse ist immer der Platzhalter – nie ein echter', () => {
+    oeffnen();
+    for (const t of ['Groß', 'Ablauf']) wahl('Ansicht', t);
+    const a = adressfeld().value;
+    expect(a.split(SCHLUESSEL_PLATZHALTER)).toHaveLength(3); // genau zweimal
+    expect(a.match(/login_token=([^&#]*)/g)).toEqual(['login_token=HIER', 'login_token=HIER']);
+  });
+
+  it('zeigt die Vorschau, den Hinweis auf den Ersatz von „HIER“ und die Anleitung', async () => {
+    oeffnen();
+    await screen.findByLabelText('Vorschau');
+    expect(document.body.textContent).toContain(
+      'HIER zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16',
+    );
+  });
+
+  it('Kopieren: die Adresse geht in die Zwischenablage, der Knopf sagt „Kopiert“', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    oeffnen();
+    wahl('Ansicht', 'Ablauf');
+    const erwartet = adressfeld().value;
+    fireEvent.click(screen.getByRole('button', { name: 'Adresse kopieren' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(erwartet));
+    await screen.findByRole('button', { name: 'Kopiert' });
+  });
+
+  it('das Feld ist nur lesbar; ohne Zwischenablage sagt der Hinweis, wie es von Hand geht', async () => {
+    oeffnen();
+    expect(adressfeld().readOnly).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Adresse kopieren' }));
+    await screen.findByText(/bitte von Hand kopieren/);
+  });
+
+  it('ohne Dienstgruppen entfällt die Auswahl der Infos', () => {
+    render(<BildschirmEinrichten gruppen={[]} onClose={() => undefined} />);
+    wahl('Ansicht', 'Ablauf');
+    expect(screen.queryByText('Infos zeigen von')).toBeNull();
+    expect(adressfeld().value).not.toContain('infos=');
+  });
+});

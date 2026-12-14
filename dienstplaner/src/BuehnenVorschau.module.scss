@@ -1,0 +1,21 @@
+// Vorschau der Bühne im Fenster „Bildschirme“ (A17-4b). Die Fläche liegt absolut in ihrem Rahmen; dunkler Grund wie ein
+// Bühnen-Layout in ProPresenter (bewusst feste Farben, wie die Fläche selbst – sie ist weiß mit Schatten).
+.rahmen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 4px 0 16px;
+  overflow: hidden;
+  border-radius: var(--r-ctrl);
+  background: linear-gradient(135deg, #3a3f47, #15181c);
+}
+
+.klein {
+  aspect-ratio: 582 / 378;
+  max-width: 420px;
+}
+
+.zeit {
+  aspect-ratio: 400 / 140;
+  max-width: 320px;
+}

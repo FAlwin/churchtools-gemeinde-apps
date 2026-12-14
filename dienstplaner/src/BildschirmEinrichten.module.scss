@@ -1,0 +1,32 @@
+@use '@ui/design/mixins' as m;
+
+// Fenster „Adresse zusammenstellen“ (A17-4b).
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.beschriftung {
+  display: block;
+  color: var(--text2);
+  font-size: 13px;
+}
+
+.adresse {
+  @include m.eingabefeld;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  font-family: var(--mono, monospace);
+  font-size: 13px;
+  resize: none;
+}
+
+.hinweis {
+  margin: 8px 0 0;
+  color: var(--text2);
+  font-size: 13px;
+}

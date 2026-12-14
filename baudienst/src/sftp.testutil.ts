@@ -5,7 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AusfuehrenOptionen, SftpPort } from './sftp';
-import { htaccessLesen, type Eintrag } from './webspace';
+import { PRUEF_KOPF, htaccessLesen, type Eintrag } from './webspace';
 
 export class FakeWebspace implements SftpPort {
   /** Pfad → Inhalt (`null` = Ordner). Die Wurzel gibt es immer. */
@@ -126,11 +126,14 @@ export interface WebOptionen {
   protokoll?: string[];
 }
 
-/** Eine Website, die der `.htaccess` im Webspace folgt (nur die Regeln, auf die es hier ankommt). */
+/**
+ * Eine Website, die der `.htaccess` im Webspace folgt (nur die Regeln, auf die es hier ankommt). Wie die echte `.htaccess` (W5-4b-1):
+ * `/v<N>/…` gibt es nur für Abrufe mit dem Prüf-Kopf des Dienstes, sonst 404.
+ */
 export function fakeWeb(ws: FakeWebspace, basis: string, opt: WebOptionen = {}): typeof fetch {
   const antwort = (daten: Buffer | undefined, status: number): Response =>
     new Response(daten ? new Uint8Array(daten) : 'nein', { status });
-  return ((adresse: string) => {
+  return ((adresse: string, init?: RequestInit) => {
     const url = adresse;
     const pfad = url.startsWith(basis) ? url.slice(basis.length) : url;
     opt.protokoll?.push(pfad);
@@ -138,6 +141,8 @@ export function fakeWeb(ws: FakeWebspace, basis: string, opt: WebOptionen = {}):
     if (ueber) return Promise.resolve(ueber);
     const direkt = /^\/(v[0-9]+)\/(.*)$/.exec(pfad);
     if (direkt) {
+      const kopf = (init?.headers ?? {}) as Record<string, string>;
+      if (!kopf[PRUEF_KOPF]) return Promise.resolve(antwort(undefined, 404));
       const ziel =
         direkt[2] === '' || direkt[2].endsWith('/') ? `${direkt[2]}index.html` : direkt[2];
       const d = ws.dateien.get(`${direkt[1]}/${ziel}`) ?? undefined;

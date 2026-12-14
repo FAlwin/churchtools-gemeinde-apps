@@ -872,11 +872,12 @@ ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener
 ## Bau-Dienst (W5-2, lokal)
 
 Das Programm in `baudienst/` (Node, wie die Brücke): ein Lauf liest die Veröffentlicht-Kategorien aus ChurchTools, baut mit dem
-Bau-Kern die Website und schreibt sie in einen **Ordner auf dem Rechner**. Das Hochladen auf den Webspace (SFTP) steht im Abschnitt „Hochladen (W5-3)“ weiter unten; Docker, NAS und Takt folgen in W5-4.
+Bau-Kern die Website und schreibt sie in einen **Ordner auf dem Rechner**. Das Hochladen auf den Webspace (SFTP) steht im Abschnitt „Hochladen (W5-3)“ weiter unten, der Takt unter „Takt und Notbremse (W5-4b-1)“; Docker und NAS folgen in W5-4c/d.
 
 **Starten (lokal):** `baudienst/.env.lokal.example` nach `baudienst/.env.lokal` kopieren und ausfüllen (die Datei ist von Git ignoriert,
 der Schlüssel steht nur dort), dann `npm run lokal --workspace=baudienst`. Fehlt die Datei, bricht Node mit „not found“ ab. Ohne Datei
-geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung. Der Exit-Code ist 1 bei „abgebrochen“.
+geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung – **das ist der Dauerbetrieb im Takt** (siehe „Takt und Notbremse
+(W5-4b-1)“); `npm run lokal` bleibt ein **Einzellauf** (Exit-Code 1 bei „abgebrochen“), lokal im Takt: `npm run lokal --workspace=baudienst -- --takt`.
 
 | Einstellung      | Bedeutung                                                                                                                                                                                                                                    |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -895,7 +896,7 @@ geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung. Der Exit-Cod
 4. Zeitzone aus `GET /api/config` (sonst `Europe/Berlin`); `websiteBauen` mit leeren Terminen, Beiträgen, Slider und Livestream (kommt in
    W5-5; dort sind vergangene Termine **vor** dem Bau auszusortieren – der Renderer kennt keine Uhr).
 5. Gleicher Fingerabdruck wie beim letzten Bau (`.baudienst.json`) **und** `aktuell` ist da → „unverändert“, nichts geschrieben, nichts
-   geholt.
+   geholt. (Beim **erzwungenen** Neubau des Takts – täglich 03:00 – entfällt dieser Vergleich: alles wird neu gebaut, Bilder und Schriften neu geholt.)
 6. Sonst alles in `.neu-<zeit>` schreiben (Dateien, Bilder, Schriften, Lizenzen), dann tauschen: `aktuell` → `.alt-<zeit>`, `.neu-<zeit>`
    → `aktuell`, `.alt-<zeit>` löschen (scheitert das zweite Umbenennen, kommt der alte Stand zurück), zuletzt `.baudienst.json`.
 
@@ -926,7 +927,7 @@ beschrieben. Ein leerer oder fehlender Ordner ist in Ordnung. (Auch eine `.DS_St
 
 Nach dem lokalen Bau lädt der Dienst `ZIEL_ORDNER/aktuell/` per **OpenSSH `sftp`** (Programm des Systems, keine npm-Abhängigkeit,
 Entscheidung E-W41) auf den Webspace `neu.ecg-donrath.de` und schaltet erst um, wenn alles da und geprüft ist. Fehlt `SFTP_HOST`, bleibt
-es beim lokalen Bau (wie in W5-2). Docker, NAS und Takt folgen in W5-4.
+es beim lokalen Bau (wie in W5-2). Der Takt steht unter „Takt und Notbremse (W5-4b-1)“, Docker und NAS folgen in W5-4c/d.
 
 | Einstellung        | Bedeutung                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -943,6 +944,7 @@ es beim lokalen Bau (wie in W5-2). Docker, NAS und Takt folgen in W5-4.
 <Ordner von neu.ecg-donrath.de>/
   .htaccess          zeigt auf EINE Version; Kommentarzeile „# baudienst v<N> <fingerabdruck>“ = was online ist
   .htaccess.neu      nur während des Umschaltens
+  .angehalten        die Angehalten-Marke (W5-4b-1): da = der Dienst lädt nichts hoch und schaltet nichts um
   v1/ v2/ v3/        je ein kompletter Stand der Website
     .dateien         Liste aller Dateien der Version (Größe + Pfad), per .htaccess gesperrt (403)
 ```
@@ -958,7 +960,11 @@ einer alten Version gezielt möglich – gelöscht wird nie „alles unter `v<N>
    Eintrag `.`), bricht der Dienst ebenfalls ab – eine unlesbare Liste gilt nie als „leerer Ordner“, sonst bliebe Fremdes unsichtbar.
 3. Was ist online? `.htaccess` holen, Kommentarzeile lesen. **Gleicher Fingerabdruck und die Version existiert → „online unverändert“,
    nichts wird geschrieben.** Das gilt auch, wenn der lokale Bau „unverändert“ meldet: So holt ein abgebrochener Upload beim nächsten
-   Lauf nach. Eine `.htaccess` ohne unsere Zeile gehört jemand anderem → Abbruch.
+   Lauf nach. Stimmt dabei der **Text** der `.htaccess` nicht mit dem erwarteten (`htaccess(version, fingerabdruck)`) überein – z. B. weil
+   eine neuere Fassung des Dienstes neue Regeln mitbringt –, wird **nur die `.htaccess`** neu umgeschaltet (gleicher sicherer Weg, Nachprüfung,
+   bei Fehlschlag die alte zurück; keine neue Version): Meldung „Regeln der .htaccess erneuert (v<N>).“, Ergebnis `hochgeladen`. Eine
+   `.htaccess` ohne unsere Zeile gehört jemand anderem → Abbruch. **Liegt die Marke `.angehalten`**, endet der Lauf schon vorher mit
+   `angehalten` (siehe „Takt und Notbremse“).
 4. Neue Version = größte vorhandene `v<Zahl>` + 1 (aus der Ordnerliste, nicht aus der `.htaccess`). `mkdir`, dann `.dateien` zuerst, dann
    alle Ordner und Dateien (`put`, ein Batch, bis 5 Minuten).
 5. **Prüfen vor dem Umschalten:** Startseite, ein Stylesheet, ein Skript, eine Schrift und ein Bild (je falls vorhanden) werden per HTTP
@@ -973,20 +979,20 @@ einer alten Version gezielt möglich – gelöscht wird nie „alles unter `v<N>
    `v<Zahl>` werden nach ihrer `.dateien` gelöscht (Dateien `rm`, Ordner von innen nach außen `rmdir`). Fehlt die `.dateien` oder bleibt
    etwas übrig, **bleibt die Version liegen** und der Lauf meldet einen Hinweis. Ein Fehler beim Aufräumen macht den Lauf nicht kaputt.
 
-Ergebnis: `{ ergebnis: 'hochgeladen' | 'online-unveraendert' | 'abgebrochen', version, meldung, hinweise, dauerMs }`. Exit-Code 1 bei
-„abgebrochen“ (Bau oder Hochladen).
+Ergebnis: `{ ergebnis: 'hochgeladen' | 'online-unveraendert' | 'abgebrochen' | 'angehalten', version, meldung, hinweise, dauerMs, angehaltenSeit? }`.
+Exit-Code 1 bei „abgebrochen“ (Bau oder Hochladen), `angehalten` ist Exit 0.
 
 **Abbruchregeln** – bei jeder bleibt die bisherige Version online:
 
-| Grund                                                                                                                                           | Wann                                                   |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Der lokale Bau ist abgebrochen                                                                                                                  | davor – es wird nichts hochgeladen                     |
-| Pfad mit Zeichen außerhalb von `A-Z a-z 0-9 . _ / -`, mit `..`, reservierte Datei (`.dateien`) im Bau, keine `index.html`                       | vor dem ersten SFTP-Aufruf                             |
-| **Fremdes auf dem Webspace** (alles außer `.htaccess`, `.htaccess.neu` und Ordnern `v<Zahl>`; eine einzige Datei genügt, z. B. `wp-config.php`) | beim Lesen der Wurzel – **kein schreibender Befehl**   |
-| `.htaccess` ohne unsere Kommentarzeile                                                                                                          | beim Lesen des Online-Stands                           |
-| `sftp` endet mit Exit ≠ 0, Zeitüberschreitung (60 s, beim Hochladen 5 min), Hostschlüssel unbekannt/geändert, falsches Passwort                 | jederzeit; `v<neu>` wird (wenn es unsere ist) gelöscht |
-| Prüfabruf: nicht erreichbar, Status ≠ 200 oder Inhalt weicht ab                                                                                 | vor dem Umschalten                                     |
-| Nachprüfung: Startseite falsch oder unbekannte Adresse nicht 404                                                                                | nach dem Umschalten – alte `.htaccess` zurück          |
+| Grund                                                                                                                                                          | Wann                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Der lokale Bau ist abgebrochen                                                                                                                                 | davor – es wird nichts hochgeladen                     |
+| Pfad mit Zeichen außerhalb von `A-Z a-z 0-9 . _ / -`, mit `..`, reservierte Datei (`.dateien`) im Bau, keine `index.html`                                      | vor dem ersten SFTP-Aufruf                             |
+| **Fremdes auf dem Webspace** (alles außer `.htaccess`, `.htaccess.neu`, `.angehalten` und Ordnern `v<Zahl>`; eine einzige Datei genügt, z. B. `wp-config.php`) | beim Lesen der Wurzel – **kein schreibender Befehl**   |
+| `.htaccess` ohne unsere Kommentarzeile                                                                                                                         | beim Lesen des Online-Stands                           |
+| `sftp` endet mit Exit ≠ 0, Zeitüberschreitung (60 s, beim Hochladen 5 min), Hostschlüssel unbekannt/geändert, falsches Passwort                                | jederzeit; `v<neu>` wird (wenn es unsere ist) gelöscht |
+| Prüfabruf: nicht erreichbar, Status ≠ 200 oder Inhalt weicht ab                                                                                                | vor dem Umschalten                                     |
+| Nachprüfung: Startseite falsch oder unbekannte Adresse nicht 404                                                                                               | nach dem Umschalten – alte `.htaccess` zurück          |
 
 **Schutz gegen Fremdes auf dem Webspace** (`fremdeEintraege` in `webspace.ts`, eine eigene Fassung der Regel aus `ziel.ts` für die Namen
 dort): Die erste Messung in W5-0 landete mit einem falschen Zugang in der Live-WordPress-Seite. Der Dienst schreibt nur auf einen Webspace,
@@ -998,7 +1004,11 @@ nicht mit `/v<Zahl>/` beginnt, wird intern nach `v<N>/` umgeschrieben; `ErrorDoc
 Schrägstrich am Ende** (`/jugendabend`) würde Apache sonst nach `/v3/jugendabend/` umleiten – die Versionsnummer stünde in der Adresse.
 Eine Regel davor leitet auf `/jugendabend/` um (301), wenn `<Wurzel>/v3/jugendabend` ein Ordner ist (die Wurzel wird aus `%{REQUEST_FILENAME}` und `%{REQUEST_URI}` abgeleitet, nicht aus `DOCUMENT_ROOT` – auf geteiltem Hosting ist das nicht immer der ausgelieferte Ordner); danach greift die
 allgemeine Umschreibung. Keine Schleife: Die Umleitung gilt nur für Pfade, die nicht auf `/` enden, die Umschreibung nur für Pfade ohne
-`/v<Zahl>/` am Anfang. Zwischenspeicher (in `<IfModule mod_headers.c>`): HTML `no-cache`, `assets/` ein Jahr `immutable` (der Hash steht
+`/v<Zahl>/` am Anfang. **Keine doppelten Adressen (W5-4b-1):** Eine direkte Anfrage auf `/v<N>/…` (oder `/v<N>`) beantwortet die `.htaccess` mit
+**404 und der eigenen 404-Seite** – sonst wäre jede Seite unter zwei Adressen erreichbar (Suchmaschinen). Ausgenommen sind (1) der interne
+Umschreibe-Schritt und die Fehlerseite (`ErrorDocument`), erkennbar an `REDIRECT_STATUS`, und (2) der Dienst selbst mit dem Kopf `X-Baudienst-Pruefung`:
+Er prüft eine neue Version **vor** dem Umschalten direkt unter `/v<neu>/…`, und das ginge sonst nicht mehr. Der Kopf ist kein Geheimnis (er verhindert nur
+doppelte Adressen, schützt nichts); `.dateien` bleibt auch mit Kopf 403. Zwischenspeicher (in `<IfModule mod_headers.c>`): HTML `no-cache`, `assets/` ein Jahr `immutable` (der Hash steht
 im Namen), Schriften und Bilder eine Woche. **Kein `Options -Indexes`:** Auf geteiltem Hosting hängt es von `AllowOverride Options` ab –
 ist es dort nicht erlaubt, antwortet die ganze Website mit 500. Ob es auf Hetzner geht, zeigt erst der echte Lauf; bis dahin kein Risiko.
 (Die Regeln wurden mit einem lokalen Apache 2.4 gegen ein Muster-Verzeichnis geprüft – mit `AllowOverride FileInfo` und mit einem
@@ -1010,9 +1020,11 @@ muss `301` auf `/<ordner>/` ohne `/v…` liefern.)
 nächstkleinere vorhandene `v<N>` zurück (gleicher Weg: `.htaccess.neu` + `rename`; nichts wird gelöscht). Vorher prüft er, dass diese
 Version ganz da ist (Startseite, Stylesheet, Skript, Schrift, Bild per HTTP: Status 200 und die Größe aus ihrer `.dateien`), nachher
 Startseite und 404.
-Der Fingerabdruck der alten Version steht in deren `.dateien`. **Der nächste Lauf vergleicht ihn mit dem lokalen Stand:** Ist der ein
-anderer (der lokale Bau ist ja der, von dem man zurückgeschaltet hat), wird er als neue Version wieder hochgeladen. Das Zurückschalten hält
-also nur, bis der Dienst wieder läuft – bei einem Takt (W5-4) den Dienst vorher anhalten.
+Der Fingerabdruck der alten Version steht in deren `.dateien`. Ohne weitere Vorkehrung würde der nächste Lauf ihn mit dem lokalen Stand
+vergleichen und diesen sofort wieder hochladen. Deshalb **legt `zurueck` die Marke `.angehalten` an** (siehe „Takt und Notbremse
+(W5-4b-1)“) – und zwar **vor** dem Umschalten: Scheitert danach etwas, bleibt höchstens „angehalten, aber nicht zurückgeschaltet“ (sicher; die
+Meldung sagt es); andersherum bliebe bei einem Abbruch dazwischen „zurückgeschaltet, aber nicht angehalten“, und der nächste Takt überschriebe die
+Notbremse. Scheitert schon die Marke, ist noch nichts geschaltet. **`npm run weiter --workspace=baudienst`** löscht die Marke wieder.
 
 **Hostschlüssel eintragen (einmalig, sicher):** `StrictHostKeyChecking=yes` – der Dienst verbindet sich nur mit einem Rechner, dessen Schlüssel
 in `SFTP_KNOWN_HOSTS` steht. Ein Schlüssel, den man einfach „nimmt“, schützt nicht; deshalb:
@@ -1041,15 +1053,16 @@ gehört **nicht** zu `einrichtungsStand` – eine Website ohne sie bleibt „fer
 
 **Der Wert** `website-baustatus` (`shared/website/bauStatus.ts`, schlichtes JSON, EIN Wert je Kategorie; bei Doppelanlage die kleinste Wert-ID):
 
-| Feld            | Bedeutung                                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `zeit`          | Beginn des Laufs, der den Status schreibt (Uhr des Dienstes)                                                                                                       |
-| `ergebnis`      | `hochgeladen` · `online-unveraendert` · `abgebrochen` · `angehalten` (`angehalten` kommt erst mit W5-4b)                                                           |
-| `version`       | Nummer der Version auf dem Webspace (`v<n>`)                                                                                                                       |
-| `meldung`       | nur bei `abgebrochen`: höchstens 300 Zeichen, gesäubert (nie Schlüssel, Passwort, Cookies, Host oder Benutzer des Webspace)                                        |
-| `fingerabdruck` | Fingerabdruck des Stands                                                                                                                                           |
-| `onlineSeit`    | Zeit des letzten **erfolgreichen** Umschaltens – bleibt bei „unverändert“ und bei Fehlern erhalten. Fehlt, wenn der Dienst noch nie umgeschaltet hat               |
-| `freigabeZeit`  | die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`: größte Kopf-`zeit` der Veröffentlicht-Kategorien) – der Vergleich „wartet noch eine Freigabe?“ |
+| Feld             | Bedeutung                                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `zeit`           | Beginn des Laufs, der den Status schreibt (Uhr des Dienstes)                                                                                                       |
+| `ergebnis`       | `hochgeladen` · `online-unveraendert` · `abgebrochen` · `angehalten` (Marke `.angehalten` auf dem Webspace, W5-4b-1)                                               |
+| `angehaltenSeit` | nur bei `angehalten`: die Zeit aus der Marke (ISO)                                                                                                                 |
+| `version`        | Nummer der Version auf dem Webspace (`v<n>`)                                                                                                                       |
+| `meldung`        | nur bei `abgebrochen`: höchstens 300 Zeichen, gesäubert (nie Schlüssel, Passwort, Cookies, Host oder Benutzer des Webspace)                                        |
+| `fingerabdruck`  | Fingerabdruck des Stands                                                                                                                                           |
+| `onlineSeit`     | Zeit des letzten **erfolgreichen** Umschaltens – bleibt bei „unverändert“ und bei Fehlern erhalten. Fehlt, wenn der Dienst noch nie umgeschaltet hat               |
+| `freigabeZeit`   | die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`: größte Kopf-`zeit` der Veröffentlicht-Kategorien) – der Vergleich „wartet noch eine Freigabe?“ |
 
 `freigabeZeit` gibt es, weil die Zeit einer Freigabe aus der Uhr eines Browsers kommt und `zeit` aus der des Dienstes: gegeneinander gerechnet
 gäbe jede Abweichung der Uhren einen falschen Alarm. Dieselbe Funktion `juengsteFreigabe` rechnet im Dienst und im Reiter.
@@ -1065,7 +1078,7 @@ entzöge sonst die Schreibrechte, die es braucht. Löschen braucht es nie.
 gibt es keinen Status, „online“ ließe sich nicht behaupten.
 
 - `hochgeladen`: immer.
-- `online-unveraendert` und ein gleichbleibender Fehler: nur, wenn sich das Ergebnis oder die `freigabeZeit` ändert oder der gespeicherte Wert älter ist als
+- `online-unveraendert`, `angehalten` (gleiche `angehaltenSeit`) und ein gleichbleibender Fehler: nur, wenn sich das Ergebnis, die `freigabeZeit` oder die `angehaltenSeit` ändert oder der gespeicherte Wert älter ist als
   **sechs Stunden** (dann nur `zeit` neu). Ein 3-Minuten-Takt beschreibt ChurchTools so nicht dauernd.
 - `abgebrochen` (auch lokal: Seite unlesbar) mit der gesäuberten Meldung; `onlineSeit` bleibt.
 - **Der Dienst schreibt in ChurchTools sonst nichts.** Der Lauf selbst bleibt `nurLesend`; der Status geht über einen eigenen, engen Anschluss
@@ -1076,20 +1089,67 @@ gibt es keinen Status, „online“ ließe sich nicht behaupten.
 **Die Zeile** (`statusZeile` in `shared/website/bauStatus.ts`, `website/src/Freigaben.tsx` – gelesen beim Öffnen des Reiters und bei jedem Neuladen der Liste;
 ein Lesefehler heißt „kein Status“). Reihenfolge der Fälle:
 
-| Zeile                                                         | Wann                                                                                                                                            | Farbe   |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| _keine Zeile_                                                 | kein Status lesbar (Kategorie fehlt, kein Recht, nie gelaufen, Lesefehler) – kein Fehler, nichts Rotes                                          | –       |
-| **Der Bau-Dienst hat sich seit 14.12., 10:02 nicht gemeldet** | `zeit` älter als 24 Stunden; auch eine Freigabe, die seit mehr als 15 Minuten wartet, ohne dass ein neuerer Erfolgsstatus kam                   | Warnung |
-| **Wird gerade online gestellt …**                             | die jüngste Freigabe ist neuer als die `freigabeZeit` des Status und höchstens 15 Minuten alt                                                   | ruhig   |
-| **Online stellen gescheitert: <Meldung>**                     | letzter Wert `abgebrochen` – bleibt, bis ein erfolgreicher Lauf ihn ersetzt                                                                     | Warnung |
-| **Online seit 14.12., 10:02**                                 | `hochgeladen` oder `online-unveraendert`; Datum und Uhrzeit aus `onlineSeit` in der Zeitzone der Gemeinde (fehlt es: „Die Website ist online.“) | ruhig   |
+| Zeile                                                                                             | Wann                                                                                                                                                                                                                           | Farbe   |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| _keine Zeile_                                                                                     | kein Status lesbar (Kategorie fehlt, kein Recht, nie gelaufen, Lesefehler) – kein Fehler, nichts Rotes                                                                                                                         | –       |
+| **Der Bau-Dienst hat sich seit 14.12., 10:02 nicht gemeldet**                                     | `zeit` älter als 24 Stunden; auch eine Freigabe, die seit mehr als 15 Minuten wartet, ohne dass ein neuerer Erfolgsstatus kam                                                                                                  | Warnung |
+| **Online-Stellen ist angehalten (seit 14.12., 15:10) – neue Freigaben gehen erst danach online.** | letzter Wert `angehalten`; die Zeit aus `angehaltenSeit` in der Uhr der Gemeinde (fehlt sie, ohne Klammer). Steht vor „Wird gerade online gestellt“ und „gescheitert“; nach 24 Stunden Funkstille gilt weiter „nicht gemeldet“ | Warnung |
+| **Wird gerade online gestellt …**                                                                 | die jüngste Freigabe ist neuer als die `freigabeZeit` des Status und höchstens 15 Minuten alt                                                                                                                                  | ruhig   |
+| **Online stellen gescheitert: <Meldung>**                                                         | letzter Wert `abgebrochen` – bleibt, bis ein erfolgreicher Lauf ihn ersetzt                                                                                                                                                    | Warnung |
+| **Online seit 14.12., 10:02**                                                                     | `hochgeladen` oder `online-unveraendert`; Datum und Uhrzeit aus `onlineSeit` in der Zeitzone der Gemeinde (fehlt es: „Die Website ist online.“)                                                                                | ruhig   |
 
-`angehalten` (W5-4b) zeigt vorerst keine Zeile. Die Zeile erscheint auch bei leerer Liste („Alles ist so online …“) und für Redakteure.
+Die Zeile erscheint auch bei leerer Liste („Alles ist so online …“) und für Redakteure.
+
+## Takt und Notbremse (W5-4b-1)
+
+`npm start --workspace=baudienst` (bzw. `start.ts --takt` oder `BAU_TAKT=ja`) läuft **dauerhaft** (`baudienst/src/takt.ts`, reine Logik mit
+eingespritzter Uhr; `start.ts` verkabelt nur). `npm run lokal` bleibt ein Einzellauf.
+
+- **Alle 3 Minuten ein Lauf, strikt nacheinander:** Der nächste beginnt frühestens 3 Minuten nach dem **Ende** des vorigen – nie zwei gleichzeitig.
+- **Täglich ab 03:00 in der Uhr der Gemeinde** ein **erzwungener** Neubau (der lokale Stand-Vergleich entfällt; Bilder und Schriften werden neu
+  geholt). Die Zeitzone liefert der Lauf selbst aus `GET /api/config` (Rückfall `Europe/Berlin`). Verpasst der Dienst 03:00 (Neustart, lange
+  Pause), kommt der Lauf beim nächsten Takt nach – **höchstens einmal je Kalendertag**: Der Tag ist erledigt, sobald der **lokale Bau** des
+  erzwungenen Laufs durch war; bricht schon der lokale Bau ab, wird er beim nächsten Versuch wiederholt. Ein Fehler beim **Hochladen** wiederholt den
+  Neubau nicht (das Erzwingen betrifft nur den lokalen Bau – bei einem Dauerfehler würden sonst alle 30 Minuten alle Bilder neu geholt).
+  **Bekannte Grenze:** Der Tag steht nur im Speicher; nach einem Neustart gilt er als nicht erledigt, der erste Lauf nach 03:00 erzwingt dann einmal.
+  Hochgeladen wird auch nach dem erzwungenen Bau nur, wenn sich der Fingerabdruck gegenüber dem Webspace ändert – er frischt online also nichts auf.
+- **Fehler und Abbruch** (Exit-Code ≠ 0, Ausnahme, Überschreitung) → nächster Versuch nach **3 → 6 → 12 → 30 Minuten** (danach bleibt es bei 30), ein
+  erfolgreicher Lauf setzt zurück. Die 429-Sperre von `ctVerbindung` gilt zusätzlich. Eine Ausnahme beendet die Schleife nie.
+- **Obergrenze je Lauf: 10 Minuten.** Danach gilt der Lauf als Abbruch (Meldung in der Konsole, Wartezeit wie bei jedem Fehler). Der Lauf lässt
+  sich von außen nicht abbrechen, seine Teile haben aber alle eigene Zeitgrenzen (`sftp` 60 s bzw. 5 min und das Kind wird dann beendet, HTTP-Abrufe
+  15–30 s; bei Zeitüberschreitung `SIGTERM`, nach 3 s `SIGKILL`, `baudienst/src/sftp.ts`). **Der Takt wartet vor dem nächsten Lauf, bis der überschrittene wirklich zu Ende ist** – nie zwei gleichzeitig.
+- **Ruhige Konsole:** Ein Lauf „lokal und online unverändert, keine neuen Hinweise“ schreibt nichts (auch nicht die Zeilen aus `lauf`/`hochladen`);
+  stattdessen höchstens stündlich eine Zeile „läuft – online unverändert seit 14.12., 09:00“. Gebaut, hochgeladen, abgebrochen und **neue oder geänderte**
+  Hinweise stehen wie im Einzellauf da; dieselben Hinweise wie im zuletzt ausgegebenen Lauf (z. B. „Menü nicht veröffentlicht“) stehen nur einmal da –
+  sonst stünden sie alle 3 Minuten in der Konsole (Abnahme 14.12.). Bei `angehalten` steht nur der erste Lauf da, danach stündlich „läuft – Online-Stellen ist angehalten seit …“.
+- **Sauber beenden** (SIGTERM/SIGINT, `docker stop`): im Leerlauf sofort Exit 0; während eines Laufs läuft er zu Ende, dann Exit 0 – nie ein neuer Lauf
+  danach (ein schon als überschritten gewerteter, hängender Lauf hält das Beenden nicht auf). Ein Lauf kann bis zu 10 Minuten dauern, deshalb braucht die Compose-Datei später **`stop_grace_period: 2m`** (der Upload ist ohnehin
+  halb-sicher: neuer Ordner, Umschalten zuletzt; ein hart beendeter Lauf lässt höchstens einen Rest-Ordner `v<N>`; der nächste Lauf legt eine
+  höhere Nummer an, das Aufräumen entfernt den Rest später oder meldet ihn als Hinweis). **Das gehört in W5-4d, nicht jetzt.**
+
+**Die Angehalten-Marke** (E-W42): die Datei `.angehalten` im Wurzelordner des Webspace, eine Zeile `<ISO-Zeit> <Grund>` (gesäubert, kurz, nichts
+Geheimes). Sie liegt **auf dem Webspace**, weil Mac-Befehl, NAS-Dienst und später der Knopf (W5-4b-2) denselben Ort sehen. Mit Marke baut der Dienst
+weiter lokal, **lädt aber nichts hoch, schaltet nichts um und erneuert auch die `.htaccess` nicht**; das Ergebnis heißt `angehalten` (Exit 0, ein
+neues Ergebnis des Hochladens – es entscheidet dort, wo der Webspace schon gelesen wird, und `ablauf` reicht es mit der Zeit aus der Marke an den
+Status weiter). Allein die **Datei** hält an: Eine leere, halb geschriebene oder unlesbare Marke gilt trotzdem (im Zweifel nichts hochladen). Der
+Fremd-Schutz kennt `.angehalten` als eigene Datei (ein **Ordner** dieses Namens ist fremd).
+
+- **Anlegen:** `npm run zurueck --workspace=baudienst` legt sie an – vor dem Umschalten (Begründung bei „Zurückschalten“).
+- **Löschen:** `npm run weiter --workspace=baudienst` (Werte aus `baudienst/.env.lokal`, nur die SFTP-Werte): löscht genau diese Datei, nur wenn sonst
+  nichts Fremdes auf dem Webspace liegt, und sieht danach nach, dass sie weg ist. Ohne Marke: „nicht angehalten“, nichts geändert. Der Dienst lädt beim
+  nächsten Lauf wieder hoch.
+- **Zeile in „Freigaben“** (Warnfarbe, kein Alarm): „Online-Stellen ist angehalten (seit 14.12., 15:10) – neue Freigaben gehen erst danach online.“
+
+**Keine doppelten Adressen und die `.htaccess` neu vergleichen:** siehe „Hochladen (W5-3)“ – direkte `/v<N>/…`-Anfragen sind 404 (der Dienst prüft mit dem
+Kopf `X-Baudienst-Pruefung`), und eine `.htaccess`, deren Text vom erwarteten abweicht, wird allein neu umgeschaltet. **Am echten Webspace prüfen**
+(`https://neu.ecg-donrath.de`, `<N>` = die online stehende Version): `/` 200 · `/jugendabend/` 200 · `/jugendabend` 301 auf `/jugendabend/` (ohne `/v…`) ·
+`/v<N>/` und `/v<N>/index.html` 404 mit der eigenen 404-Seite · `/gibtsnicht` 404 (eigene Seite) · `/v<N>/.dateien` 403 oder 404 · mit dem Kopf
+(`curl -H 'X-Baudienst-Pruefung: 1' …/v<N>/index.html`) 200. Lokal gegen einen Apache 2.4 mit `AllowOverride All` ist das genau so gemessen.
 
 ## Was noch fehlt
 
-W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, und W5-3, das Hochladen per SFTP,
-sind da; Container und Takt folgen in W5-4, Termine und Beiträge in W5-5) · Release
+W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
+W5-4b-1, der Takt mit der Angehalten-Marke, sind da; Knopf für Admins (W5-4b-2), Image und NAS folgen in W5-4, Termine und Beiträge in W5-5) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

@@ -845,3 +845,29 @@ mit **Kategorie sehen, Daten sehen, anlegen und ändern** an `baudienst-g<ID>` (
 - **Historie:** neu mit W5-4a (14.12.2026)
 
 </details>
+
+### TF-WEBSITE-25 · Bau-Dienst im Takt: zurückschalten, anhalten, weiter – und keine doppelten Adressen
+
+**Das brauchst du:** Die Test-Instanz mit eingerichteter Website, den Bau-Dienst mit SFTP-Zugang zu `neu.ecg-donrath.de` (Test-Webspace, **nie** der Live-WordPress-Ordner) im Takt (`npm start --workspace=baudienst` mit gesetzter Umgebung, lokal `npm run lokal --workspace=baudienst -- --takt`), mindestens zwei Versionen auf dem Webspace (`v<N-1>` und `v<N>`), ein Konto der Leitung. Ein Terminal für `curl`.
+
+**Das muss passieren:**
+
+1. **Ruhe:** Den Dienst eine Viertelstunde im Takt laufen lassen, ohne etwas zu ändern: In der Konsole steht nur die Startzeile, danach höchstens stündlich „läuft – online unverändert seit …“. Nach einer Freigabe steht der Lauf mit „Hochgeladen: v<N+1> …“ da (binnen etwa 3 Minuten), danach wieder Ruhe.
+2. **Zurückschalten:** `npm run zurueck --workspace=baudienst` meldet „Zurückgeschaltet von v<N> auf v<N-1>“ und nennt `npm run weiter`. Auf dem Webspace liegt jetzt `.angehalten` (eine Zeile: Zeit und Grund). `https://neu.ecg-donrath.de/` zeigt den alten Stand.
+3. **Zeile:** Im Reiter „Freigaben“ (nach dem nächsten Lauf, ≤ 3 Minuten; neu laden) steht in Warnfarbe „Online-Stellen ist angehalten (seit TT.MM., HH:MM) – neue Freigaben gehen erst danach online.“ – mit der Zeit der Marke in der Uhr der Gemeinde. Kein Alarm, keine Mail.
+4. **Freigabe bleibt offline:** Etwas freigeben, mehrere Takte abwarten: Die Website bleibt auf dem alten Stand, es entsteht keine neue Version auf dem Webspace, die Konsole bleibt ruhig (nur der erste Lauf nach dem Anhalten steht da, stündlich die Zeile „… angehalten seit …“). Das Zurückschalten wird **nicht** vom nächsten Takt überschrieben.
+5. **Weiter:** `npm run weiter --workspace=baudienst` meldet „FORTGESETZT“, `.angehalten` ist weg. Beim nächsten Lauf (≤ 3 Minuten) geht die wartende Freigabe online („Hochgeladen …“), die Zeile zeigt wieder „Online seit …“. Noch einmal `weiter` ohne Marke: „nicht angehalten“, nichts geändert.
+6. **Keine doppelten Adressen** (`curl -s -o /dev/null -w '%{http_code}\n' …`, `<N>` = die online stehende Version): `/` 200 · `/jugendabend/` 200 · `/jugendabend` 301 auf `/jugendabend/` (ohne `/v…`) · `/v<N>/` und `/v<N>/index.html` 404 mit der eigenen 404-Seite · `/gibtsnicht` 404 (eigene Seite) · `/v<N>/.dateien` 403 oder 404. Der Dienst selbst lädt weiter (die Prüfung vor dem Umschalten nutzt den Kopf `X-Baudienst-Pruefung`).
+7. **Neue Regeln der `.htaccess`:** Ist der Webspace vor dieser Fassung befüllt worden (alte Regeln, gleicher Stand), meldet der erste Lauf „Regeln der .htaccess erneuert (v<N>)“ – ohne neue Version – und danach wieder Ruhe (nicht bei jedem Takt).
+8. **Fehler und Bremse:** Das SFTP-Passwort absichtlich falsch eintragen: Der Dienst meldet den Abbruch und versucht es nach 3, 6, 12, dann alle 30 Minuten; mit richtigem Passwort läuft er wieder im 3-Minuten-Takt. Der Dienst beendet sich dabei nie von selbst.
+9. **Beenden:** Strg+C im Leerlauf beendet sofort mit Exit-Code 0; mitten in einem Lauf läuft der Lauf zu Ende, danach Exit-Code 0 und kein neuer Lauf.
+10. **Nachts:** Am Tag danach steht um 03:00 (Uhr der Gemeinde) ein „Gebaut: …“-Lauf in der Konsole (erzwungener Neubau, Bilder und Schriften neu geholt), danach wieder „unverändert“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `baudienst/src/takt.ts`, `baudienst/src/start.ts`, `baudienst/src/ablauf.ts`, `baudienst/src/lauf.ts`, `baudienst/src/hochladen.ts`, `baudienst/src/webspace.ts`, `baudienst/src/zurueck.ts`, `baudienst/src/weiter.ts`, `baudienst/src/weiterStart.ts`, `baudienst/src/status.ts`, `shared/website/bauStatus.ts`
+- **Automatisiert:** teilweise – `baudienst/src/takt.test.ts` (3 Minuten, nie zwei Läufe gleichzeitig, Bremse 3 → 6 → 12 → 30, Obergrenze 10 Minuten, täglich 03:00 und Nachholen, ruhige Konsole, Beenden; alles mit Fake-Timern), `baudienst/src/hochladen.test.ts` (Marke, `.htaccess` neu vergleichen, Prüf-Kopf), `baudienst/src/zurueck.test.ts` (Marke zuerst), `baudienst/src/weiter.test.ts`, `baudienst/src/webspace.test.ts` (Regeltext, Marke, Fremd-Schutz), `baudienst/src/ablauf.test.ts`, `baudienst/src/lauf.test.ts` (erzwingen, Zeitzone), `baudienst/src/status.test.ts`, `shared/website/bauStatus.test.ts` (Zeile); ob der echte Webspace die Regeln so ausführt (404 auf `/v<N>/`, Kopf, 301), der echte Takt über Stunden und das nächtliche 03:00 nur von Hand (die Regeln sind mit einem lokalen Apache 2.4 gemessen)
+- **Historie:** neu mit W5-4b-1 (14.12.2026)
+
+</details>

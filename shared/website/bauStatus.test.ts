@@ -31,7 +31,7 @@ const status = (extra: Partial<BauStatus> = {}): BauStatus =>
   });
 
 describe('Wert: Schema, Lesen, Schreiben', () => {
-  it('nimmt die vier Ergebnisse an – `angehalten` ist für W5-4b schon offen', () => {
+  it('nimmt die vier Ergebnisse an – `angehalten` gehört seit W5-4b-1 dazu', () => {
     for (const ergebnis of ['hochgeladen', 'online-unveraendert', 'abgebrochen', 'angehalten'])
       expect(bauStatusSchema.safeParse({ ...status(), ergebnis }).success).toBe(true);
     expect(bauStatusSchema.safeParse({ ...status(), ergebnis: 'irgendwas' }).success).toBe(false);
@@ -215,7 +215,34 @@ describe('statusZeile', () => {
     ).toMatch(/nicht gemeldet$/);
   });
 
-  it('`angehalten` (kommt mit W5-4b): vorerst keine Zeile, keine Warnung', () => {
-    expect(statusZeile(status({ ergebnis: 'angehalten' }), JETZT, null, BERLIN)).toBeNull();
+  it('`angehalten` (W5-4b-1): Warnfarbe, Zeit aus der Marke in der Uhr der Gemeinde (14:10 UTC = 15:10 Berlin)', () => {
+    const s = status({ ergebnis: 'angehalten', angehaltenSeit: '2026-12-14T14:10:00.000Z' });
+    expect(statusZeile(s, JETZT, null, BERLIN)).toEqual({
+      text: 'Online-Stellen ist angehalten (seit 14.12., 15:10) – neue Freigaben gehen erst danach online.',
+      ton: 'warnung',
+    });
+  });
+
+  it('`angehalten` ohne Zeit: ohne Klammer, nichts erfunden', () => {
+    expect(statusZeile(status({ ergebnis: 'angehalten' }), JETZT, null, BERLIN)).toEqual({
+      text: 'Online-Stellen ist angehalten – neue Freigaben gehen erst danach online.',
+      ton: 'warnung',
+    });
+  });
+
+  it('`angehalten` gilt auch mit wartender Freigabe (kein „wird gerade online gestellt“, keine „nicht gemeldet“-Warnung) – aber nach 24 Stunden Funkstille gilt „nicht gemeldet“', () => {
+    const s = status({ ergebnis: 'angehalten', angehaltenSeit: '2026-12-14T08:00:00.000Z' });
+    expect(statusZeile(s, JETZT, vor(MIN), BERLIN)?.text).toMatch(/^Online-Stellen ist angehalten/);
+    expect(statusZeile(s, JETZT, vor(30 * MIN), BERLIN)?.text).toMatch(
+      /^Online-Stellen ist angehalten/,
+    );
+    const alt = status({ ergebnis: 'angehalten', zeit: vor(25 * 3_600_000) });
+    expect(statusZeile(alt, JETZT, null, BERLIN)?.text).toMatch(/nicht gemeldet/);
+  });
+
+  it('`angehaltenSeit` ist Teil des Werts: wird geschrieben und gelesen, eine unlesbare Zeit macht den Wert ungültig', () => {
+    const ok = status({ ergebnis: 'angehalten', angehaltenSeit: '2026-12-14T14:10:00.000Z' });
+    expect(bauStatusSchema.parse(ok).angehaltenSeit).toBe('2026-12-14T14:10:00.000Z');
+    expect(bauStatusSchema.safeParse({ ...ok, angehaltenSeit: 'gestern' }).success).toBe(false);
   });
 });

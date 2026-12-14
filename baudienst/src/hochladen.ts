@@ -4,8 +4,12 @@
  *
  * **Reihenfolge – und warum:**
  * 1. Wurzel des Webspace lesen. **Fremdes** (`fremdeEintraege`) → Abbruch, ohne einen schreibenden Befehl.
+ * 1b. **Angehalten** (W5-4b-1): Liegt die Marke `.angehalten` im Wurzelordner, endet der Lauf hier mit `angehalten` – nichts wird
+ *    hochgeladen, nichts umgeschaltet, auch keine `.htaccess` erneuert. Der Dienst baut lokal weiter (das ist `lauf.ts`).
  * 2. Was ist online? `.htaccess` holen, Kommentarzeile lesen. Gleicher Fingerabdruck und die Version existiert → „online
- *    unverändert“. Eine `.htaccess` ohne unsere Zeile gehört jemand anderem → Abbruch.
+ *    unverändert“ – **und** der Text der `.htaccess` ist genau der erwartete (`htaccess(version, fingerabdruck)`); weicht er ab
+ *    (neue Regeln in einer neuen Fassung des Dienstes), wird nur die `.htaccess` neu umgeschaltet (Schritte 6–7, keine neue Version).
+ *    Eine `.htaccess` ohne unsere Zeile gehört jemand anderem → Abbruch.
  * 3. Neue Version = größte vorhandene + 1.
  * 4. `v<neu>/` hochladen – die Dateiliste `.dateien` zuerst (so lässt sich auch ein abgebrochener Upload später gezielt löschen).
  * 5. **Prüfen vor dem Umschalten** (ein Erfolgssignal ist kein Beleg): Wichtige Dateien per HTTP direkt aus `/v<neu>/…` holen, Status
@@ -28,11 +32,14 @@ import {
   FREMD_MELDUNG,
   HTACCESS,
   HTACCESS_NEU,
+  ANGEHALTEN,
+  PRUEF_KOPF,
   dateienLesen,
   dateienListe,
   fremdeEintraege,
   htaccess,
   htaccessLesen,
+  markeLesen,
   naechsteVersion,
   ordnerVon,
   sicherPfad,
@@ -44,7 +51,7 @@ import {
 /** Zeitgrenze je Prüfabruf. */
 export const PRUEF_ZEIT_MS = 30_000;
 
-export type HochladenArt = 'hochgeladen' | 'online-unveraendert' | 'abgebrochen';
+export type HochladenArt = 'hochgeladen' | 'online-unveraendert' | 'abgebrochen' | 'angehalten';
 export interface HochladenErgebnis {
   ergebnis: HochladenArt;
   /** Die neue (bzw. bei „unverändert“ die aktuelle) Versionsnummer; `null`, wenn es keine gibt. */
@@ -52,6 +59,8 @@ export interface HochladenErgebnis {
   meldung: string;
   hinweise: string[];
   dauerMs: number;
+  /** Nur bei `angehalten`: die Zeit aus der Marke (ISO), falls lesbar. */
+  angehaltenSeit?: string;
 }
 
 export interface HochladenUmgebung {
@@ -145,7 +154,8 @@ export async function hochladen(u: HochladenUmgebung): Promise<HochladenErgebnis
     try {
       return await holenHttp(adresse, {
         redirect: 'manual',
-        headers: { 'cache-control': 'no-cache' },
+        // Der Kopf öffnet `/v<N>/…` für den Dienst (sonst 404 für Besucher, siehe `htaccess`).
+        headers: { 'cache-control': 'no-cache', [PRUEF_KOPF]: '1' },
         signal: AbortSignal.timeout(PRUEF_ZEIT_MS),
       });
     } catch {
@@ -232,6 +242,20 @@ export async function hochladen(u: HochladenUmgebung): Promise<HochladenErgebnis
       );
     log('Webspace gelesen, nichts Fremdes darauf');
 
+    // 1b. Angehalten? Allein die Datei zählt; ein Lesefehler beim Inhalt hebt das Anhalten nie auf.
+    if (wurzel.some((e) => e.name === ANGEHALTEN)) {
+      let seit: string | undefined;
+      try {
+        seit = markeLesen((await u.sftp.holen(ANGEHALTEN)).toString('utf8'))?.seit;
+      } catch {
+        seit = undefined;
+      }
+      return {
+        ...fertig('angehalten', null, 'Online-Stellen ist angehalten – nichts hochgeladen.'),
+        ...(seit ? { angehaltenSeit: seit } : {}),
+      };
+    }
+
     // 2. Was ist online?
     let alteHtaccess: Buffer | null = null;
     let online: ReturnType<typeof htaccessLesen> = null;
@@ -244,48 +268,61 @@ export async function hochladen(u: HochladenUmgebung): Promise<HochladenErgebnis
         );
     }
     const vorhanden = versionen(wurzel);
-    if (online && online.fingerabdruck === u.fingerabdruck && vorhanden.includes(online.version))
+    // Die Version ist online und aktuell. Stimmt auch der TEXT der `.htaccess`? Sonst (neue Regeln) nur sie erneuern.
+    const erneuern =
+      online !== null &&
+      online.fingerabdruck === u.fingerabdruck &&
+      vorhanden.includes(online.version) &&
+      alteHtaccess?.toString('utf8') !== htaccess(online.version, online.fingerabdruck);
+    if (
+      online &&
+      online.fingerabdruck === u.fingerabdruck &&
+      vorhanden.includes(online.version) &&
+      !erneuern
+    )
       return fertig(
         'online-unveraendert',
         online.version,
         `Online unverändert (${versionName(online.version)}) – nichts hochgeladen.`,
       );
 
-    // 3. Neue Version.
-    const neu = naechsteVersion(vorhanden);
+    // 3. Neue Version – oder bei „erneuern“ die schon online stehende.
+    const neu = erneuern && online ? online.version : naechsteVersion(vorhanden);
     const v = versionName(neu);
     const pfade = dateien.map((d) => d.pfad);
 
-    // 4. Hochladen. `.dateien` zuerst.
-    // `mkdir` allein, und `angelegt` erst danach: Scheitert es (weil der Ordner doch schon da ist), ist er nicht unserer – dann darf
-    // das Aufräumen ihn auch nicht löschen (am echten Server gesehen: eine falsch gelesene Liste hätte sonst die ONLINE-Version gelöscht).
-    await u.sftp.ausfuehren([`mkdir ${v}`]);
-    angelegt = { version: neu, pfade };
-    const liste = dateienListe(u.fingerabdruck, dateien);
-    const textOrdner = await textHochladen(DATEIEN, liste);
-    await u.sftp.ausfuehren([`put ${DATEIEN} ${v}/${DATEIEN}`], { lokalerOrdner: textOrdner });
-    await u.sftp.ausfuehren(
-      [
-        ...ordnerVon(pfade).map((o) => `mkdir ${v}/${o}`),
-        ...pfade.map((p) => `put ${p} ${v}/${p}`),
-      ],
-      { lokalerOrdner: u.aktuellOrdner, zeitMs: ZEIT_HOCHLADEN_MS },
-    );
-    log(`${v}: ${dateien.length} Dateien hochgeladen`);
-
-    // 5. Prüfen, bevor umgeschaltet wird.
-    for (const p of pruefDateien(dateien)) {
-      const abweichung = await vergleichen(
-        `${u.websiteAdresse}/${v}/${p}`,
-        await readFile(join(u.aktuellOrdner, p)),
-        p,
+    if (!erneuern) {
+      // 4. Hochladen. `.dateien` zuerst.
+      // `mkdir` allein, und `angelegt` erst danach: Scheitert es (weil der Ordner doch schon da ist), ist er nicht unserer – dann darf
+      // das Aufräumen ihn auch nicht löschen (am echten Server gesehen: eine falsch gelesene Liste hätte sonst die ONLINE-Version gelöscht).
+      await u.sftp.ausfuehren([`mkdir ${v}`]);
+      angelegt = { version: neu, pfade };
+      const liste = dateienListe(u.fingerabdruck, dateien);
+      const textOrdner = await textHochladen(DATEIEN, liste);
+      await u.sftp.ausfuehren([`put ${DATEIEN} ${v}/${DATEIEN}`], { lokalerOrdner: textOrdner });
+      await u.sftp.ausfuehren(
+        [
+          ...ordnerVon(pfade).map((o) => `mkdir ${v}/${o}`),
+          ...pfade.map((p) => `put ${p} ${v}/${p}`),
+        ],
+        { lokalerOrdner: u.aktuellOrdner, zeitMs: ZEIT_HOCHLADEN_MS },
       );
-      if (abweichung)
-        throw new Abbruch(
-          `Prüfung von ${v} fehlgeschlagen (${abweichung}) – nicht umgeschaltet, die bisherige Version bleibt.`,
+      log(`${v}: ${dateien.length} Dateien hochgeladen`);
+
+      // 5. Prüfen, bevor umgeschaltet wird.
+      for (const p of pruefDateien(dateien)) {
+        const abweichung = await vergleichen(
+          `${u.websiteAdresse}/${v}/${p}`,
+          await readFile(join(u.aktuellOrdner, p)),
+          p,
         );
+        if (abweichung)
+          throw new Abbruch(
+            `Prüfung von ${v} fehlgeschlagen (${abweichung}) – nicht umgeschaltet, die bisherige Version bleibt.`,
+          );
+      }
+      log(`${v}: Prüfabrufe bestanden`);
     }
-    log(`${v}: Prüfabrufe bestanden`);
 
     // 6. Umschalten. Ab hier ist unklar, was online ist, bis nachgesehen wurde.
     loeschenErlaubt = false;
@@ -305,8 +342,12 @@ export async function hochladen(u: HochladenUmgebung): Promise<HochladenErgebnis
       // Der Befehl kann trotz Fehler gewirkt haben (Zeitüberschreitung) – nachsehen, nicht raten.
       let eingetragen: number | null | 'unbekannt' = 'unbekannt';
       try {
+        const text = (await u.sftp.holen(HTACCESS)).toString('utf8');
+        // Beim Erneuern steht die Version schon vorher drin – dort entscheidet der Text, nicht die Nummer.
         eingetragen =
-          htaccessLesen((await u.sftp.holen(HTACCESS)).toString('utf8'))?.version ?? null;
+          erneuern && text !== htaccess(neu, u.fingerabdruck)
+            ? null
+            : (htaccessLesen(text)?.version ?? null);
       } catch {
         eingetragen = 'unbekannt';
       }
@@ -352,6 +393,8 @@ export async function hochladen(u: HochladenUmgebung): Promise<HochladenErgebnis
     loeschenErlaubt = false;
     angelegt = null; // Ab jetzt ist `v<neu>` die Website – nie mehr aufräumen.
     log('Nachprüfung bestanden');
+
+    if (erneuern) return fertig('hochgeladen', neu, `Regeln der .htaccess erneuert (${v}).`);
 
     // 8. Aufräumen (Fehler hier sind nur Hinweise).
     try {

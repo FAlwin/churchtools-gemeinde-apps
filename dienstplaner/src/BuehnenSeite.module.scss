@@ -1,0 +1,15 @@
+// Die Bühne (A17-4): die ganze Fläche der Web-Füllung, durchsichtig. Die anderen Kinder von `body` blendet `main.scss` aus.
+.buehne {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  // In ProPresenter 0; öffnet jemand die Bühne am iPhone, bleibt die Restzeit über dem Home-Strich.
+  padding-bottom: var(--unten-strich);
+  box-sizing: border-box;
+}
+
+// Die Fläche liegt absolut in ihrem Behälter – erst dieser innere Behälter macht das Polster unten wirksam.
+.innen {
+  position: relative;
+  height: 100%;
+}

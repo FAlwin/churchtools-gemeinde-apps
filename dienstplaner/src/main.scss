@@ -14,3 +14,18 @@ body {
 // In ChurchTools füllt die App ihren Bereich unter der Leiste (grundregeln: `.ct-extension #root`).
 // Gescrollt wird NICHT in `#root` (er bleibt `overflow: hidden`, der feste Rahmen für die Fenster),
 // sondern im Rollbereich des Seitenrahmens (`ui/erweiterung/ErweiterungsSeite.module.scss`, `.rolle`).
+
+// **Die Bühne in ProPresenter** (A17-4, `#/buehne`): nichts von ChurchTools, nur die Bühnenfläche, durchsichtig über dem
+// Bühnen-Layout – wie der gemessene Prototyp (Messung §7, Fassung 2). Das Attribut `data-buehne` setzt `BuehnenSeite` nur,
+// solange die Bühne steht. Jeder Selektor beginnt mit `html.ct-extension[…]`: Mit Klasse bleibt er im Bau der Erweiterung
+// unverändert (`imBereich`) und gilt nicht als globale Regel (`scripts/globaleCss.mjs`) – Wächter `buehneCss.test.ts`.
+// `!important`, weil ChurchTools `html`/`body` selbst gestaltet.
+html.ct-extension[data-buehne],
+html.ct-extension[data-buehne] body {
+  background: transparent !important;
+  overflow: hidden !important;
+}
+
+html.ct-extension[data-buehne] body > :not([data-buehne-flaeche]) {
+  display: none !important;
+}

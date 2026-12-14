@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { LiedZugriffKontext } from '@ui/lied/liedZugriff';
 import { dienstplanerLiedZugriff, liedAbfragen } from './liedZugriff';
@@ -44,8 +44,10 @@ import {
   adresseFuerLive,
   istEinstellungenAdresse,
   vorlagenAusAdresse,
+  buehneAusAdresse,
   type ReiterId,
 } from './reiter';
+import { BuehnenSeite } from './BuehnenSeite';
 import { VorlagenBereich } from '@ui/ablauf/VorlagenBereich';
 import { infoGruppen, siehtAlleDienstgruppen } from '@shared/ct/dienstRechte';
 import { TerminAnsicht } from './TerminAnsicht';
@@ -67,12 +69,40 @@ import { MeineAnzeigeAnschluss } from './MeineAnzeigeAnschluss';
 /** Solange keine Termine da sind – ein fester Wert, damit `useVertretung` nicht bei jedem Zeichnen neu rechnet. */
 const KEINE_ZEILEN: TerminZeile[] = [];
 
+/** Nur beim Entwickeln (`?demo#/buehne?zustaende`): alle Zustände der Bühne – fällt aus der gebauten Erweiterung heraus. */
+const BuehnenGalerie = lazy(() =>
+  import('@ui/buehne/BuehnenGalerie').then((m) => ({ default: m.BuehnenGalerie })),
+);
+
+/**
+ * **Die Weiche** (A17-4): `#/buehne` ist die Bühne für ProPresenter – ohne Reiter, ohne Laden des Starts (das Konto „Bühne“ hat
+ * nur Leserechte, und die Bühne braucht nichts davon). Alles andere ist der Dienstplaner.
+ */
+export function App() {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const folgen = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', folgen);
+    return () => window.removeEventListener('hashchange', folgen);
+  }, []);
+  const buehne = buehneAusAdresse(hash);
+  if (buehne?.zustaende && import.meta.env.DEV) {
+    return (
+      <Suspense fallback={null}>
+        <BuehnenGalerie />
+      </Suspense>
+    );
+  }
+  if (buehne) return <BuehnenSeite adresse={buehne} />;
+  return <Dienstplaner />;
+}
+
 /**
  * Der Dienstplaner in ChurchTools (Bauplan E2/E3): Start · Termine · Planen · Verfügbarkeit Am Computer
  * stehen die Reiter oben neben dem Namen, am Handy unten wie in der Musik-App (Entwurf v17).
  * Scheitert das Laden vorübergehend, gibt es „Erneut versuchen“ statt einer halben Seite.
  */
-export function App() {
+function Dienstplaner() {
   const [zustand, setZustand] = useState<SeitenZustand>({ art: 'laedt' });
   const [start, setStart] = useState<Start | null>(null);
   // „Einstellungen“ (V-6): der letzte Reiter öffnet die Seite `#/einstellungen`. Hat sie Ungespeichertes (die Seite meldet

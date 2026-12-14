@@ -21,6 +21,8 @@ import {
   ctZusatzSpalten,
   zusatzSchluessel,
   einstellungenAlsText,
+  LEITUNG_MAX,
+  istLeitung,
   einstellungenLesen,
   feldFehler,
   geburtsdatumAn,
@@ -546,6 +548,45 @@ function unpackbar(n: number, start: number): string {
 }
 
 // ── F5a: Antworten bis 255 Zeichen (gemessen F0, 08.11.2026) ──
+describe('Leitung in den Einstellungen (R2-1)', () => {
+  const lesen = (leitung: unknown) =>
+    einstellungenEntpacken(
+      einstellungenPacken({ ...neueEinstellungen('einfach'), leitung } as never),
+    );
+
+  it('gültige Nummern überstehen Packen und Lesen', () => {
+    expect(lesen([3, 5])?.leitung).toEqual([3, 5]);
+    expect(
+      einstellungenLesen(einstellungenAlsText({ ...neueEinstellungen('einfach'), leitung: [9] }))
+        ?.leitung,
+    ).toEqual([9]);
+  });
+
+  it('eine kaputte Angabe fällt weg – die Einstellungen bleiben gültig', () => {
+    for (const kaputt of [
+      [0],
+      [-1],
+      [1.5],
+      ['7'],
+      'x',
+      5,
+      [1, 'a'],
+      Array.from({ length: LEITUNG_MAX + 1 }, (_, i) => i + 1),
+    ]) {
+      const e = lesen(kaputt);
+      expect(e, JSON.stringify(kaputt)).not.toBeNull();
+      expect(e?.leitung, JSON.stringify(kaputt)).toBeUndefined();
+    }
+  });
+
+  it('istLeitung: nur wer in der Liste steht; ohne Angabe niemand', () => {
+    expect(istLeitung({ leitung: [3, 5] }, 5)).toBe(true);
+    expect(istLeitung({ leitung: [3, 5] }, 4)).toBe(false);
+    expect(istLeitung({}, 5)).toBe(false);
+    expect(istLeitung({ leitung: [] }, 5)).toBe(false);
+  });
+});
+
 describe('lange Antworten (F5a)', () => {
   const mitAntwort = (laenge: number): OeffentlicheEinstellungen => {
     const e = neueEinstellungen('freizeit');

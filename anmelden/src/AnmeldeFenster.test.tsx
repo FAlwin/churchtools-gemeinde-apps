@@ -89,6 +89,28 @@ describe('Fenster „Anmelden“: wer kommt mit', () => {
     // (Ein Klick auf ein gesperrtes Feld kommt im Browser nicht an; hier gilt das Attribut `disabled`.)
   });
 
+  it('R2-1: wer die Veranstaltung leitet (ChurchTools: „in der Gruppe“), steht als „Leitung“ da – nicht als „angemeldet“, nicht anhakbar', () => {
+    const v = offeneVeranstaltungAus(
+      7,
+      publicGroup(
+        'Kindertag',
+        beschreibungMit({ beginn: '2027-01-20T10:00', ort: 'Saal' }, { leitung: [201] }),
+        [
+          signUpPerson(201, 'Anna Muster', 'IN_GROUP'),
+          signUpPerson(202, 'Ben Muster', 'IN_GROUP'),
+          signUpPerson(203, 'Lia Muster', 'NOT_CLICKED'),
+        ],
+      ),
+    )!;
+    zeigen(v);
+    const anna = haken('Anna Muster');
+    expect(anna.disabled).toBe(true);
+    expect(anna.checked).toBe(false);
+    expect(within(anna.closest('li')!).getByText('Leitung')).toBeTruthy();
+    expect(within(anna.closest('li')!).queryByText('angemeldet')).toBeNull();
+    expect(within(haken('Ben Muster').closest('li')!).getByText('angemeldet')).toBeTruthy();
+  });
+
   it('„Weiter“ geht nur mit mindestens einer Person', () => {
     zeigen(veranstaltung(['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED']));
     expect(weiter().disabled).toBe(false);

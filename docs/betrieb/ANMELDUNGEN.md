@@ -343,6 +343,15 @@ einzelne Personen **absagen** (mit Rückfrage), sieht die **Bankdaten** (wenn et
 Änderungen schreibt – den **Kontakt für Rückfragen** stellt ihr je Veranstaltung im Fenster „Anmeldung“ ein. Angaben
 ändern geht dort nicht: Ohne Login gibt ChurchTools sie nicht heraus.
 
+**Die Leitung sagt dort nicht ab (R2-1):** ChurchTools zählt Leiter einer Veranstaltung als „in der Gruppe“ – ein Absagen
+nähme sie aus dem Team. Darum schreibt die Erweiterung „Anmeldungen“ die **Personennummern der Leitung** (Mitglieder in einer
+Leiter-Rolle; nur Nummern, keine Namen) beim Speichern in die Einstellungen der Veranstaltung – öffentlich lesbar wie die übrigen
+Angaben dort. Wer darin steht, bekommt auf „Deine Anmeldung“ statt „Absagen“ den Hinweis „Leitung – hier nicht absagen“ und in
+„Anmelden“ das Wort „Leitung“ statt „angemeldet“. Die Nummern gelten **nach einmal Speichern** der Veranstaltung (Freigeben
+schreibt sie auch); **neue Leiter erst nach dem nächsten Speichern**, ältere Veranstaltungen ohne Angabe verhalten sich wie
+bisher. Antwortet ChurchTools beim Lesen der Mitglieder nicht, bleibt die bisherige Angabe stehen. Vorlagen und Kopien tragen
+die Leitung nicht mit.
+
 Jeder Link zu einer Anmeldung lautet dann `https://anmeldung.eure-gemeinde.de/#eure-instanz.church.tools/<Nummer>`
 – hinter `#` stehen Instanz und Gruppe. Damit Veranstalter die Adresse bekommen, brauchen sie das Recht, die
 Kategorie „Einstellungen der Anmeldungen“ zu **sehen** – das ergänzt die Erweiterung selbst (siehe „In ChurchTools
@@ -694,7 +703,7 @@ werden – nie als Sammel-Einladung.
 3. In den **Stammdaten der Gruppen** die Altersgruppe **„0-12“** anlegen (Grenzen 0 und 12), falls es sie nicht gibt – sonst lässt
    sich „für Kinder unter 13“ in „Für wen?“ nicht wählen (E104).
 4. In „Anmeldungen“ → Einstellungen → **„Einladung zu ChurchTools“ → Einrichten** (setzt auch das Recht 10103 der Leitung, siehe L5).
-5. Offene Veranstaltungen **einmal speichern**, damit sie Formular-Adresse und Einladungsgruppe kennen (E113/E115).
+5. Offene Veranstaltungen **einmal speichern**, damit sie Formular-Adresse, Einladungsgruppe und die **Leitung** (R2-1, damit „Deine Anmeldung“ sie nicht absagen lässt) kennen (E113/E115).
 6. Prüfen, dass Leitungen, die einladen sollen, in der Veranstaltung Leitung **und** im Team sind (Schritt 3).
 
 Das öffentliche Formular mit dem Haken ist schon hochgeladen (14.12.2026, gilt für Test und Live): In Live zeigt es ihn erst nach

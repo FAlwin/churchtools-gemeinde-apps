@@ -875,6 +875,29 @@ export interface OeffentlicheEinstellungen {
    * Einladungsgruppe, kein Haken. Ältere Formular-Pakete lassen das Feld weg (zod).
    */
   einladungGruppe?: number;
+  /**
+   * **Die Leitung dieser Veranstaltung** (Nutzertest 14.12.2026, R2-1; nur Personennummern): ChurchTools zählt die Leiter
+   * einer Gruppe als „in der Gruppe“ – sie stehen in „Deine Anmeldung“ mit „Absagen“ (gemessen: das Absagen nimmt den Leiter
+   * aus der Gruppe) und in „Anmelden“ als „angemeldet“. Anonym liefert ChurchTools keine Rolle, also schreibt die Erweiterung
+   * „Anmeldungen“ die Nummern bei jedem Speichern hierher (`einstellungenSchreiben`, wie die Formular-Adresse). Gehört zur
+   * EINZELNEN Veranstaltung: nie in Vorlagen, nie in eine Kopie. Fehlt = nicht bekannt (alte Veranstaltung) – dann gilt wie
+   * bisher jeder als Teilnehmer. Die Regel „steht die Person in der Leitung?“ ist `istLeitung`.
+   */
+  leitung?: number[];
+}
+
+/** Wie viele Leitungs-Nummern die Einstellungen höchstens tragen (hält die Beschreibung kurz). */
+export const LEITUNG_MAX = 100;
+
+/**
+ * **Steht diese Person in der Leitung der Veranstaltung?** – die EINE Regel für „Deine Anmeldung“ (kein „Absagen“), die
+ * Absage selbst (zweite Sicherung) und „Anmelden“ („Leitung“ statt „angemeldet“). Ohne Angabe: nein.
+ */
+export function istLeitung(
+  e: Pick<OeffentlicheEinstellungen, 'leitung'>,
+  personId: number,
+): boolean {
+  return e.leitung?.includes(personId) === true;
 }
 
 const geltung = z.enum(['person', 'anmeldung']);
@@ -1167,6 +1190,8 @@ const einstellungenSchema = z.object({
     .catch(undefined),
   // E115: wie die Adresse – nur eine gültige Gruppennummer, sonst „keine Einladungsgruppe“; die Einstellungen bleiben gültig.
   einladungGruppe: z.number().int().positive().optional().catch(undefined),
+  // R2-1: nur Personennummern; eine kaputte Angabe zählt als „nicht angegeben“, die Einstellungen bleiben gültig.
+  leitung: z.array(z.number().int().positive()).max(LEITUNG_MAX).optional().catch(undefined),
 });
 
 /**

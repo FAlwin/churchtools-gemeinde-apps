@@ -3,7 +3,7 @@
  * ChurchTools-Antworten nach, in der Form, die an der Test-Instanz gemessen wurde (Messung L1, 11.12.2026), damit die
  * Seite ohne Instanz zu sehen ist. Wird nie mitgebaut (`main.tsx`). Alle Namen sind erfunden. Fälle:
  *  - `?demo` – Anna Muster (angemeldet), darf Ben und Lia mit anmelden; fünf Veranstaltungen: Frauentreff (nur Frauen),
- *    Kindertag (Altersgruppe 0–12, Ben „angemeldet“), Gemeindefreizeit (Lia „angefragt“), Lobpreisabend, Männerfrühstück (passt zu niemandem: liegt zugeklappt unter „Weitere offene Veranstaltungen“) – dazu eine offene Gruppe, die NICHT
+ *    Kindertag (Altersgruppe 0–12, Ben „angemeldet“), Gemeindefreizeit (Lia „angefragt“), Lobpreisabend (Anna ist Leitung: „Leitung“ statt „angemeldet“), Männerfrühstück (passt zu niemandem: liegt zugeklappt unter „Weitere offene Veranstaltungen“) – dazu eine offene Gruppe, die NICHT
  *    zu den Anmeldungen gehört (Hauskreis: steht in `/groups`, aber ohne unsere Einstellungen – sie darf nicht erscheinen).
  *  - `?demo=leer` – nichts offen: „Gerade ist nichts offen …“.
  *  - `?demo=fehler` – ChurchTools antwortet nicht (502): Meldung mit „Erneut versuchen“ (ein neuer Versuch scheitert
@@ -125,8 +125,9 @@ const GRUPPEN: DemoGruppe[] = [
   {
     id: 604,
     name: 'Lobpreisabend',
-    note: beschreibung(tag(23, '19:30'), null, 'Kirche'),
-    staende: ['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED'],
+    // R2-1: Anna leitet den Abend – ChurchTools zählt sie als „in der Gruppe“, die Liste sagt „Leitung“ statt „angemeldet“.
+    note: beschreibung(tag(23, '19:30'), null, 'Kirche', (e) => ({ ...e, leitung: [201] })),
+    staende: ['IN_GROUP', 'NOT_CLICKED', 'NOT_CLICKED'],
   },
   // L3: passt zu niemandem (Männer ab 18: Anna und Lia sind Frauen, Ben ist ein Kind) – steht zugeklappt unter „Weitere“.
   {

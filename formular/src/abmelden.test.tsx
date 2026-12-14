@@ -5,6 +5,7 @@ import { einstellungenAlsText } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { App } from './App';
 import { vergissInstanzen } from './laden';
+import { absagen } from './senden';
 
 /**
  * „Deine Anmeldung“ (A6-4) gegen ein nachgestelltes ChurchTools – `signoutdata` und `signout` so, wie am 16.10.2026
@@ -203,6 +204,46 @@ describe('Deine Anmeldung (A6-4)', () => {
     antworten['GET /api/publicgroups/66/signoutdata'] = [daten([])];
     render(<App />);
     expect(await screen.findByText(/niemand mehr angemeldet/)).toBeTruthy();
+  });
+});
+
+describe('Die Leitung sagt hier nicht ab (R2-1)', () => {
+  /** ChurchTools zählt Leiter als „in der Gruppe“ – die Veranstaltung nennt sie in ihren Einstellungen. */
+  const mitLeitung = (leitung: number[]) => {
+    const g = { ...GRUPPE, information: { ...GRUPPE.information } };
+    g.information.note = einstellungenAlsText({ ...einstellungen(), leitung });
+    return { status: 200, body: { data: g } };
+  };
+
+  it('ein Leiter bekommt keinen Knopf „Absagen“, sondern den Hinweis – die anderen schon', async () => {
+    antworten['GET /api/publicgroups/66'] = [mitLeitung([84])];
+    render(<App />);
+    const kalle = (await screen.findByText('Kalle Muster')).closest('div')!.parentElement!;
+    expect(within(kalle).queryByRole('button', { name: 'Absagen' })).toBeNull();
+    expect(within(kalle).getByText('Leitung – hier nicht absagen')).toBeTruthy();
+    const kira = screen.getByText('Kira Muster').closest('div')!.parentElement!;
+    expect(within(kira).getByRole('button', { name: 'Absagen' })).toBeTruthy();
+    expect(within(kira).queryByText(/Leitung/)).toBeNull();
+    expect(signouts()).toHaveLength(0);
+  });
+
+  it('ohne Angabe in der Veranstaltung (alte Veranstaltung) gilt alles wie bisher: jeder mit „Absagen“', async () => {
+    render(<App />);
+    await screen.findByText('Kalle Muster');
+    expect(screen.getAllByRole('button', { name: 'Absagen' })).toHaveLength(2);
+    expect(screen.queryByText(/Leitung – hier nicht absagen/)).toBeNull();
+  });
+
+  it('zweite Sicherung: `absagen` schickt für eine Person aus der Leitung nichts an ChurchTools', async () => {
+    const ort = { instanz: 'test.church.tools', gruppeId: 66, token: 'ltmB5wFTNw2N8Izw1bJ3' };
+    await expect(absagen(ort, 84, { leitung: [84, 90] })).rejects.toThrow(
+      /Leitung sagt hier nicht ab/,
+    );
+    expect(signouts()).toHaveLength(0);
+    // Gegenprobe: eine andere Person geht durch (204 + nachgelesen; Kalle steht danach nicht mehr da).
+    antworten['GET /api/publicgroups/66/signoutdata'] = [NUR_KIRA];
+    await absagen(ort, 84, { leitung: [90] });
+    expect(signouts().map((a) => a.body)).toEqual([{ token: ort.token, personIds: [84] }]);
   });
 });
 

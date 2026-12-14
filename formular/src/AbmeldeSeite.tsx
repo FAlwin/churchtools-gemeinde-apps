@@ -78,7 +78,7 @@ export function AbmeldeSeite({ ort }: { ort: AbmeldeOrt }) {
         `https://${ort.instanz}/`,
         ort.gruppeId,
       )}
-      onAbsagen={(personId) => absagen(ort, personId)}
+      onAbsagen={(personId) => absagen(ort, personId, v?.einstellungen)}
     />
   );
 }

@@ -7,7 +7,11 @@ import {
   type AnmeldeOrt,
   type PlatzStand,
 } from '@shared/anmeldung/oeffentlich';
-import { type Antworten, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import {
+  istLeitung,
+  type Antworten,
+  type OeffentlicheEinstellungen,
+} from '@shared/anmeldung/formular';
 import { kontaktVon, type Abgeschickt, type PreisWahl } from '@shared/anmeldung/senden';
 import { einladungErlaubt } from '@shared/anmeldung/einladung';
 import {
@@ -146,7 +150,16 @@ const ABSAGEN: AnfrageTexte = {
  * (gemessen 16.10.2026: 204, Mitgliedschaft weg, Person bleibt). **Danach nachlesen:** Steht die Person noch da, hat
  * ChurchTools nicht abgesagt – ein „204“ allein ist kein Beleg. Gibt den neuen Stand zurück.
  */
-export async function absagen(ort: AbmeldeOrt, personId: number): Promise<AbmeldeDaten> {
+export async function absagen(
+  ort: AbmeldeOrt,
+  personId: number,
+  /** Die Veranstaltung, soweit lesbar – die Leitung (`istLeitung`) sagt hier nie ab (R2-1), auch wenn die Anzeige umgangen wird. */
+  e?: Pick<OeffentlicheEinstellungen, 'leitung'>,
+): Promise<AbmeldeDaten> {
+  if (e && istLeitung(e, personId))
+    throw new SendeProblem(
+      'Die Leitung sagt hier nicht ab – das nähme sie aus dem Team. Bitte in ChurchTools ändern oder die Gemeinde ansprechen.',
+    );
   const basis = `${apiBasis(ort)}/publicgroups/${ort.gruppeId}`;
   await anfrage(
     `${basis}/signout`,

@@ -31,7 +31,7 @@ function ct(
   o: {
     gruppe?: Record<string, unknown>;
     /** L6 (F4): Der n-te Lesevorgang `GET /publicgroups/7` liefert `gruppeFolge[n]` (der letzte bleibt) – das Nachsehen. */
-    gruppeFolge?: Record<string, unknown>[];
+    gruppeFolge?: (Record<string, unknown> | Error)[];
     formular?: Record<string, unknown>;
     signup?: (n: number) => unknown;
   } = {},

@@ -4,7 +4,7 @@
   „Bestätigung per E-Mail für alle“ – vorher konnte jemand per direktem Aufruf der Schnittstelle eine fremde Adresse ohne
   Bestätigung eintragen, und ChurchTools lud sie sofort ein. „Einrichten“ holt den Wert bei vorhandenen Gruppen nach. Mit
   Haken schickt das Formular nur noch den Schlüssel für die Adresse des Kontakts: ChurchTools sendet eine Mail mit einem Link,
-  dort trägt die Person ihren Namen ein – danach folgt die Einladung. Die Ergebnis-Seite sagt es in einem Satz. Das
+  dort schließt die Person die Anmeldung ab – danach folgt die Einladung. Die Ergebnis-Seite sagt es in einem Satz. Das
   Formular schickt außerdem nur an eine Gruppe, die sich als Einladungsgruppe der Erweiterung zu erkennen gibt.
 - **Haken „Zugang zu ChurchTools“ erst ab 16 Jahren:** Fragt das Formular das Geburtsdatum und ist die erste Person
   (der Kontakt) unter 16, gibt es den Haken nicht; ein schon gesetzter zählt dann nicht. Der Text nennt „ab 16 Jahren“.

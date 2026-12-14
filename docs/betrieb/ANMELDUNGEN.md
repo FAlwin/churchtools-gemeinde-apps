@@ -642,16 +642,17 @@ Elternteil – dort gibt es keine Altersprüfung.
 - **Mit Haken: ein Link statt einer zweiten Anmeldung (E121):** Das Formular liest die Einladungsgruppe (nur mit der Kennung der
   Erweiterung in der Beschreibung geht etwas raus – sonst nichts) und bittet ChurchTools um einen Schlüssel für die Adresse des
   Kontakts. ChurchTools schickt die Mail „Anmeldung zur Gruppe „Zugang zu ChurchTools“ abschließen“ mit einem Link auf **seine eigene
-  Seite**; dort trägt die Person Vor- und Nachnamen ein (Pflicht, die Adresse steht fest) und schickt ab. Erst dann ist sie Mitglied,
-  danach folgt die Einladung. Die Ergebnis-Seite sagt: „Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort Vor- und
-  Nachnamen eintragen und abschicken – danach folgt die Einladung.“ Scheitert das, bleibt die Anmeldung gültig – die Ergebnis-Seite
+  Seite**; dort schickt die Person ab – kennt ChurchTools die Adresse schon (der Normalfall, die Anmeldung legt die Person an), ist sie
+  dort vorgewählt; nur bei einer neuen Adresse trägt sie Vor- und Nachnamen ein (die Adresse steht fest). Erst dann ist sie Mitglied,
+  danach folgt die Einladung. Die Ergebnis-Seite sagt: „Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort die
+  Anmeldung abschließen – danach folgt die Einladung.“ Scheitert das, bleibt die Anmeldung gültig – die Ergebnis-Seite
   sagt es. Der Abschluss auf der Seite von ChurchTools belegt die Einwilligung; die Mitgliedschaft in „Zugang zu ChurchTools“ ist der
   Nachweis (mit Datum), wer austritt, widerruft. _(Eine Gruppe, die noch auf „nur schon bekannte Personen bestätigen“ steht, geht bis
   zum nächsten „Einrichten“ den alten Weg: zweite Anmeldung mit eigener Mail zum Bestätigen für bekannte Personen.)_
 - **Die Lücke von E114 ist zu (E121, Sicherheitsprüfung L6):** Mit „Bestätigung für alle“ kann niemand mehr per direktem Aufruf der
   Schnittstelle eine neue Adresse ohne Bestätigung in die Gruppe melden. Wer eine **fremde** Adresse eingibt, löst nur die Mail
-  „Anmeldung abschließen“ aus – keine Einladung. Wer sich mit einer **eigenen** Adresse einen Login holen will, muss die Mail bestätigen
-  und seinen Namen eintragen. Der Hinweis zum **Status für neue Personen** in „Einrichten zum Live-Gang“ (Schritt 2) bleibt: Dieser
+  „Anmeldung abschließen“ aus – keine Einladung. Wer sich mit einer **eigenen** Adresse einen Login holen will, muss den Link in der Mail
+  öffnen und dort abschließen. Der Hinweis zum **Status für neue Personen** in „Einrichten zum Live-Gang“ (Schritt 2) bleibt: Dieser
   Status soll in ChurchTools nicht mehr sehen als nötig.
 - Im Login (Fenster von „Anmelden“) und im Baukasten des Designs gibt es den Haken nicht.
 

@@ -6,7 +6,8 @@
  *   gewählt), keine Standard-Mail, keine Mail an die Leitung, dazu ein Ablauf mit dem einen Schritt `invite-member`.
  *   Warum `all`: Mit `existing` konnte jeder per direktem API-Aufruf eine NEUE Adresse ohne Bestätigung in die öffentliche
  *   Gruppe melden – und diese Adresse wurde sofort eingeladen. Mit `all` schickt ChurchTools nur die Mail „Anmeldung
- *   abschließen“; erst wer dort auf der CT-eigenen Seite Namen einträgt und abschickt, ist Mitglied (gemessen 14.12.2026);
+ *   abschließen“; erst wer dort auf der CT-eigenen Seite abschickt, ist Mitglied – eine bekannte Person ist dort schon
+ *   vorgewählt, nur eine neue Adresse trägt Vor- und Nachnamen ein (beides gemessen 14.12.2026);
  * - der **freiwillige Haken** im öffentlichen Formular (E102, ab 16 Jahren – `einladungErlaubt`) und die **Anmeldung**
  *   des Kontakts in diese Gruppe (`einladungAnmelden`: bei `all` nur der Schlüssel samt Link-Mail).
  *
@@ -85,7 +86,7 @@ export const EINLADEN_RECHT_TEXT = 'das Recht der Leitung, Personen zu ChurchToo
 /** Was die Ergebnis-Seite zur Einladung sagt – je Fall ein Satz (`FormularErgebnis`). */
 export const EINLADUNG_TEXT: Record<EinladungErgebnis, string> = {
   eingeladen: 'Die Einladung zu ChurchTools kommt in einer eigenen E-Mail.',
-  link: 'Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort Vor- und Nachnamen eintragen und abschicken – danach folgt die Einladung.',
+  link: 'Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort die Anmeldung abschließen – danach folgt die Einladung.',
   bestaetigen:
     'Für den Zugang zu ChurchTools kommt eine eigene E-Mail zum Bestätigen – danach folgt die Einladung.',
   gescheitert:

@@ -610,9 +610,10 @@ gibt es den Haken nicht. Die Anmeldung zur Veranstaltung gilt in jedem Fall.
    „Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden (ab 16 Jahren). Dazu bekomme ich eine Einladung per E-Mail.“ –
    **nicht** angehakt.
 5. **Mit Haken** als Testperson 1 anmelden: Die Ergebnis-Seite meldet die Anmeldung und dazu „Für den Zugang zu ChurchTools kommt eine
-   E-Mail mit einem Link. Dort Vor- und Nachnamen eintragen und abschicken – danach folgt die Einladung.“ Es kommt die Mail „Anmeldung zur
-   Gruppe „Zugang zu ChurchTools“ abschließen“; der Link führt auf die Seite von ChurchTools (Vorname, Nachname, E-Mail fest,
-   Datenschutz). Erst nach dem Abschicken dort ist die Person aktives Mitglied der Einladungsgruppe und hat in ChurchTools die
+   E-Mail mit einem Link. Dort die Anmeldung abschließen – danach folgt die Einladung.“ Es kommt die Mail „Anmeldung zur Gruppe
+   „Zugang zu ChurchTools“ abschließen“; der Link führt auf die Seite von ChurchTools. Die Person ist dort **schon vorgewählt** (die
+   Anmeldung hat sie angelegt, gemessen 14.12.2026), die Adresse steht fest – nur abschicken. (Nur eine ganz neue Adresse fragt dort
+   Vor- und Nachnamen.) Überschrift der CT-Seite ansehen (CT-Standard „Zu … anmelden“). Erst nach dem Abschicken dort ist die Person aktives Mitglied der Einladungsgruppe und hat in ChurchTools die
    Einladung (`invitationStatus` `pending`, Mail kommt). **Vorher** steht sie nicht in der Gruppe.
    5a. **Unter 16:** In einer Veranstaltung, die das Geburtsdatum fragt, als Person 1 ein Datum unter 16 Jahren eintragen: Der Haken
    verschwindet (ein schon gesetzter zählt nicht und ist nach einem späteren Datum ab 16 wieder **nicht** angehakt). Ohne Geburtsdatum-Frage

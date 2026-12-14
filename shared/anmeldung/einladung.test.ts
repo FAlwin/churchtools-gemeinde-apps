@@ -210,7 +210,7 @@ describe('E120: die Einladungsgruppe ist keine Veranstaltung', () => {
 
   it('der Satz zum Link (E121) sagt, was die Person tun muss', () => {
     expect(EINLADUNG_TEXT.link).toBe(
-      'Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort Vor- und Nachnamen eintragen und abschicken – danach folgt die Einladung.',
+      'Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort die Anmeldung abschließen – danach folgt die Einladung.',
     );
   });
 });

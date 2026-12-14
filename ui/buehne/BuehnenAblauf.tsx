@@ -1,0 +1,172 @@
+import { useLayoutEffect, useRef } from 'react';
+import { dauerTextAus } from '@shared/ct/liveZeilen';
+import type { BuehnenAufbau, BuehnenFarbe } from '@shared/propresenter/buehne';
+import type { BuehnenListe, BuehnenStand } from './buehnenStand';
+import farben from './BuehnenFlaeche.module.scss';
+import styles from './BuehnenAblauf.module.scss';
+
+const FARBE: Record<BuehnenFarbe, string | undefined> = {
+  weiss: undefined,
+  gelb: farben.gelb,
+  rot: farben.rot,
+  gruen: farben.gruen,
+};
+const klassen = (...k: (string | false | undefined)[]) => k.filter(Boolean).join(' ');
+
+/** Wie viele erledigte Punkte über dem laufenden stehen bleiben („abgeblendet“): höchstens so viele. */
+export const ERLEDIGTE_SICHTBAR = 2;
+
+/**
+ * **Die Fassung „ablauf“** (A17-4b): der ganze Ablauf für einen Monitor am Bühnenrand – oben „Jetzt“ groß mit Zuständigen und
+ * Restzeit (Aufbau `jetzt`) oder nur die Liste (`liste`, die Restzeit steht dann in der Zeile des laufenden Punkts), darunter die
+ * Zeilen wie in der Live-Ansicht (`liveZeilen`, hier schon gefiltert), unten Zeitkonto · Ende voraussichtlich · Uhr. Alle Größen in
+ * `cqw`/`cqh` des Rahmens (`BuehnenFlaeche`): lesbar auf 1920×1080 aus 2–3 m, keine Messung nötig. Unten blendet die Liste weich aus
+ * statt mitten in einer Zeile abzuschneiden; sie scrollt von Hand (`scrollTop`, nie `scrollIntoView` – das scrollt alle Behälter
+ * darüber mit), sodass bei „abgeblendet“ höchstens die zwei letzten erledigten Punkte über dem laufenden stehen.
+ */
+export function BuehnenAblauf({
+  stand,
+  liste,
+  aufbau,
+}: {
+  stand: BuehnenStand;
+  liste: BuehnenListe;
+  aufbau: BuehnenAufbau;
+}) {
+  const a = stand.anzeige;
+  const box = useRef<HTMLOListElement>(null);
+
+  // Nach jedem Zeichnen nachrücken – der Zustand ändert sich mit jeder Sekunde, das Messen kostet fast nichts.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const zeilen = Array.from(el.querySelectorAll<HTMLElement>('li[data-punkt]'));
+    const laufend = zeilen.findIndex((z) => z.dataset.aktuell === 'true');
+    const davor = zeilen
+      .slice(0, laufend >= 0 ? laufend : zeilen.length)
+      .filter((z) => z.dataset.erledigt === 'true');
+    const ziel = davor.at(-ERLEDIGTE_SICHTBAR) ?? null;
+    const oben = el.getBoundingClientRect().top;
+    if (ziel) {
+      el.scrollTop += ziel.getBoundingClientRect().top - oben;
+      return;
+    }
+    el.scrollTop = 0;
+    // Nichts Erledigtes davor: nur nachrücken, wenn der laufende Punkt sonst unten herausfiele.
+    const aktuell = laufend >= 0 ? zeilen[laufend] : null;
+    if (aktuell && aktuell.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom)
+      el.scrollTop += aktuell.getBoundingClientRect().top - oben;
+  });
+
+  return (
+    <>
+      {a.art === 'jetzt' ? (
+        aufbau === 'jetzt' && (
+          <div className={styles.jetzt}>
+            <div className={styles.jetztText}>
+              <div className={styles.klein}>{a.etikett}</div>
+              <div className={styles.jetztTitel}>{a.titel}</div>
+              {(a.wer || a.danach) && (
+                <div className={styles.jetztWer}>
+                  {[a.wer, a.danach ? `danach ${a.danach}` : ''].filter(Boolean).join(' · ')}
+                </div>
+              )}
+            </div>
+            <div className={klassen(styles.zahl, styles.jetztRest, FARBE[a.restFarbe])}>
+              {a.rest}
+            </div>
+          </div>
+        )
+      ) : (
+        // „Vor Beginn“, „Als Nächstes“, „Ende“ …: die gewohnte Anzeige oben, klein – die Liste bleibt darunter.
+        <div className={styles.jetzt}>
+          <div className={styles.jetztText}>
+            <div className={styles.klein}>{a.oben}</div>
+            {a.unten && <div className={styles.jetztWer}>{a.unten}</div>}
+          </div>
+          {a.gross && (
+            <div className={klassen(styles.zahl, styles.jetztRest, FARBE[a.grossFarbe])}>
+              {a.gross}
+            </div>
+          )}
+        </div>
+      )}
+      <ol className={styles.liste} ref={box} aria-label="Ablauf">
+        {liste.zeilen.map((z) => {
+          if (z.art === 'beginn')
+            return (
+              <li key={z.id} className={styles.trenner}>
+                Beginn {z.beginn}
+              </li>
+            );
+          if (z.art === 'band')
+            return (
+              <li key={z.id} className={styles.ueber}>
+                {z.titel}
+              </li>
+            );
+          const naechst = z.id === liste.naechsteId;
+          const laeuftAnzeige = z.aktuell && a.art === 'jetzt';
+          const dauer = dauerTextAus(z.dauer, z.weggelassen);
+          return (
+            <li
+              key={`p${z.id}`}
+              data-punkt=""
+              data-aktuell={z.aktuell}
+              data-erledigt={z.erledigt}
+              className={klassen(
+                styles.p,
+                z.erledigt && !z.weggelassen && styles.fertig,
+                z.weggelassen && styles.weggelassen,
+                z.aktuell && styles.laeuft,
+              )}
+            >
+              <span className={klassen(styles.uhr, styles.zahl)}>{z.zeit}</span>
+              <span className={styles.was}>
+                {z.titel}
+                {z.wer && <span className={styles.wer}> · {z.wer}</span>}
+                {naechst && <span className={styles.naechstText}> als Nächstes</span>}
+              </span>
+              {laeuftAnzeige && aufbau === 'liste' ? (
+                // Aufbau „nur Liste“: die Restzeit steht hier, nicht in einem Kopf.
+                <span className={klassen(styles.dauer, styles.zahl, FARBE[a.restFarbe])}>
+                  {a.restFarbe === 'rot' ? a.rest : `noch ${a.rest}`}
+                </span>
+              ) : (
+                <span className={klassen(styles.dauer, dauer.plan && styles.planDauer)}>
+                  {dauer.text}
+                </span>
+              )}
+              {z.infos.length > 0 && (
+                <div className={styles.info}>
+                  {z.infos.map((i) => (
+                    <span key={i.id}>
+                      <b>{i.gruppe}</b>
+                      {i.text}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {a.art === 'jetzt' && aufbau === 'jetzt' && (
+        <div className={styles.fuss}>
+          {a.konto && (
+            <span>
+              Zeitkonto <b className={klassen(styles.zahl, FARBE[a.konto.farbe])}>{a.konto.text}</b>{' '}
+              {a.konto.wort}
+            </span>
+          )}
+          {a.ende && (
+            <span>
+              Ende voraussichtlich <b className={styles.zahl}>{a.ende}</b>
+            </span>
+          )}
+          <span className={klassen(styles.uhrzeit, styles.zahl)}>{a.uhr}</span>
+        </div>
+      )}
+    </>
+  );
+}

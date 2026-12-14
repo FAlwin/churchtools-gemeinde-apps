@@ -11,8 +11,10 @@
  * (vorübergehend ist nicht ungültig).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { dienstgruppenAus } from '@shared/ct/dienstgruppen';
 import { liveListe } from '@shared/ct/liveAgenda';
 import type { CtAgenda, CtEvent } from '@shared/ct/typen';
+import type { InfoGruppe } from '@shared/types/index';
 import { gemeindeZeitzone, heuteImKalender, merkeGemeindeZeitzone } from '@shared/ct/zeit';
 import {
   hatAblauf,
@@ -34,6 +36,8 @@ import { useVerlauf } from './useVerlauf';
 
 export const TERMINE_MS = 10 * 60_000;
 export const ABLAUF_MS = 60_000;
+/** Die Dienstgruppen (Namen für die Infos der Fassung „ablauf“) ändern sich selten. */
+export const DIENSTGRUPPEN_MS = 10 * 60_000;
 /** Nach einer gelungenen Neuanmeldung gleich noch einmal lesen, nicht erst in einer Minute. */
 const NACH_ANMELDUNG_MS = 1_000;
 
@@ -185,17 +189,51 @@ export function useBuehnenLesen(anmeldung: Pick<BuehnenAnmeldung, 'nachAbmeldung
   );
 }
 
+/**
+ * **Die Dienstgruppen der Gemeinde** für die Infos der Fassung „ablauf“ (`GET /servicegroups`, Regel `dienstgruppenAus`), alle 10
+ * Minuten und nur, wenn `aktiv`. Jeder Fehler – Netz, 5xx, kein Recht (403), unklare Antwort – lässt die bisherige Liste stehen
+ * (anfangs leer): Die Bühne läuft dann ohne Infos weiter, statt stehen zu bleiben (vorübergehend ist nicht ungültig). Welche Infos
+ * ein Punkt mitbringt, filtert ChurchTools selbst nach dem Recht „Dienstgruppen sehen“ – hier wird nichts zusätzlich gefiltert.
+ */
+export function useBuehnenDienstgruppen(aktiv: boolean): readonly InfoGruppe[] {
+  const [gruppen, setGruppen] = useState<InfoGruppe[]>([]);
+  useEffect(() => {
+    if (!aktiv) return;
+    let aus = false;
+    let timer: number | undefined;
+    async function runde(): Promise<void> {
+      try {
+        const roh = await ctDaten<unknown>('/servicegroups');
+        if (!aus && Array.isArray(roh))
+          setGruppen(dienstgruppenAus(roh).map(({ id, name }) => ({ id, name })));
+      } catch {
+        // Bisherige Liste bleibt – die Bühne darf daran nicht scheitern.
+      }
+      if (!aus) timer = window.setTimeout(() => void runde(), DIENSTGRUPPEN_MS);
+    }
+    void runde();
+    return () => {
+      aus = true;
+      window.clearTimeout(timer);
+    };
+  }, [aktiv]);
+  return gruppen;
+}
+
 /** Live-Stand, Verlauf und Betriebsart eines gewählten Termins – zusammen die Rohdaten der Bühne. */
 export function useBuehnenLive({
   basis,
   weg,
   anmeldung,
   betriebsart,
+  dienstgruppen,
 }: {
   basis: BuehnenBasis;
   weg: boolean;
   anmeldung: BuehnenAnmeldung;
   betriebsart: ReturnType<typeof useBetriebsart>;
+  /** Für die Infos der Fassung „ablauf“ (`useBuehnenDienstgruppen`). */
+  dienstgruppen?: readonly InfoGruppe[];
 }): { quelle: BuehnenQuelle; jetzt: number } {
   const { termin, ablauf } = basis;
   const lesen = useBuehnenLesen(anmeldung);
@@ -223,6 +261,7 @@ export function useBuehnenLive({
         versatz: live.versatz,
         zeitzone: gemeindeZeitzone(),
         gelesenUm: live.gelesenUm,
+        dienstgruppen,
       },
       verbindung,
     },

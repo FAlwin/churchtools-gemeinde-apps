@@ -1,0 +1,214 @@
+// Die Fassung „ablauf“ der Bühne (A17-4b, Entwurf `a17-4b-buehne-ablauf.html`). Wie `BuehnenFlaeche.module.scss` bewusst feste Farben
+// (die Fläche liegt in ProPresenter über einem Bühnen-Layout oder auf einem eigenen Bildschirm), und alle Größen in `cqw`/`cqh` des
+// Rahmens (`.rahmen` in `BuehnenFlaeche`, `container-type: size`): 1 cqw = 1 % der Breite – auf 1920 px ist 1,9 cqw gut 36 px.
+
+.klein {
+  font-size: 1.15cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  font-weight: 700;
+}
+
+.zahl {
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+}
+
+// Kopf „Jetzt“
+.jetzt {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2cqw;
+  padding-bottom: 1.2cqh;
+  border-bottom: 0.12cqw solid rgba(255, 255, 255, 0.35);
+}
+
+.jetztText {
+  min-width: 0;
+}
+
+.jetztTitel {
+  font-size: 4.2cqw;
+  font-weight: 900;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jetztWer {
+  font-size: 1.8cqw;
+  opacity: 0.85;
+  margin-top: 0.3cqh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jetztRest {
+  font-size: 7cqw;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+// Liste: nimmt den Rest der Höhe, unten weich ausgeblendet. Gescrollt wird von Hand (`BuehnenAblauf`) – ohne Glättung, ChurchTools
+// setzt `scroll-behavior: smooth` auf `html`.
+.liste {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  scroll-behavior: auto;
+  -webkit-mask-image: linear-gradient(#000 85%, transparent);
+  mask-image: linear-gradient(#000 85%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2cqh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.p {
+  flex: none;
+  display: grid;
+  grid-template-columns: 9cqw 1fr auto;
+  column-gap: 1.6cqw;
+  align-items: baseline;
+  padding: 0.55cqh 0.8cqw;
+  border-radius: 0.4cqw;
+}
+
+.uhr {
+  font-size: 1.9cqw;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.was {
+  font-size: 2.3cqw;
+  font-weight: 700;
+  line-height: 1.15;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wer {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.dauer {
+  font-size: 1.7cqw;
+  opacity: 0.75;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.planDauer {
+  opacity: 0.6;
+}
+
+.info {
+  grid-column: 2 / 4;
+  font-size: 1.45cqw;
+  opacity: 0.85;
+  margin-top: 0.15cqh;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2cqh 1.6cqw;
+
+  b {
+    font-weight: 700;
+    opacity: 0.7;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.85em;
+    margin-right: 0.4em;
+  }
+}
+
+.fertig {
+  opacity: 0.38;
+
+  .uhr::after {
+    content: ' \2713';
+  }
+}
+
+.weggelassen {
+  opacity: 0.38;
+
+  .was {
+    text-decoration: line-through;
+  }
+}
+
+.laeuft {
+  background: rgba(21, 93, 252, 0.38);
+  outline: 0.15cqw solid rgba(120, 160, 255, 0.8);
+
+  .was {
+    font-size: 2.6cqw;
+  }
+
+  .dauer {
+    opacity: 1;
+    font-size: 2.4cqw;
+  }
+}
+
+.naechstText {
+  font-size: 0.5em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  font-weight: 700;
+}
+
+.trenner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  font-size: 1.3cqw;
+  opacity: 0.6;
+  margin: 0.4cqh 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+
+  &::after {
+    content: '';
+    flex: 1;
+    border-top: 0.1cqw solid rgba(255, 255, 255, 0.5);
+  }
+}
+
+.ueber {
+  flex: none;
+  font-size: 1.4cqw;
+  opacity: 0.6;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  margin: 0.6cqh 0 0 0.8cqw;
+}
+
+// Fuß
+.fuss {
+  display: flex;
+  gap: 3cqw;
+  font-size: 1.9cqw;
+  border-top: 0.12cqw solid rgba(255, 255, 255, 0.35);
+  padding-top: 1cqh;
+  white-space: nowrap;
+}
+
+.uhrzeit {
+  margin-left: auto;
+}

@@ -168,6 +168,76 @@ describe('BuehnenSeite', () => {
   });
 });
 
+describe('BuehnenSeite – Fassung „ablauf“: Dienstgruppen (A17-4b)', () => {
+  const ABLAUF: BuehnenAdresse = { ...ADRESSE, ansicht: 'ablauf' };
+  const mitInfo = (): CtAgenda => {
+    const a = ablauf();
+    a.items[1] = {
+      ...a.items[1],
+      serviceGroupNotes: [{ serviceGroupId: 5, note: 'Folien bereit' }],
+    };
+    return a;
+  };
+  const gruppenAbfragen = () => ct.ctDaten.mock.calls.filter(([p]) => p === '/servicegroups');
+
+  it('lädt die Dienstgruppen und zeigt die Infos mit dem Namen', async () => {
+    ct.ladeAblauf.mockImplementation(() => Promise.resolve(mitInfo()));
+    ct.ctDaten.mockImplementation((p) =>
+      Promise.resolve(
+        p === '/whoami'
+          ? { id: 9 }
+          : p === '/servicegroups'
+            ? [{ id: 5, name: 'Technik' }]
+            : p.startsWith('/events')
+              ? [termin()]
+              : null,
+      ),
+    );
+    render(<BuehnenSeite adresse={ABLAUF} />);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Bühne').textContent).toContain('Folien bereit'),
+    );
+    expect(screen.getByLabelText('Bühne').textContent).toContain('Technik');
+    expect(gruppenAbfragen()).toHaveLength(1);
+  });
+
+  it('Infos „keine“ in der Adresse: Dienstgruppen werden trotzdem gelesen, aber nichts gezeigt', async () => {
+    ct.ladeAblauf.mockImplementation(() => Promise.resolve(mitInfo()));
+    ct.ctDaten.mockImplementation((p) =>
+      Promise.resolve(
+        p === '/whoami'
+          ? { id: 9 }
+          : p === '/servicegroups'
+            ? [{ id: 5, name: 'Technik' }]
+            : [termin()],
+      ),
+    );
+    render(<BuehnenSeite adresse={{ ...ABLAUF, infos: 'keine' }} />);
+    await waitFor(() => expect(screen.getByLabelText('Bühne').textContent).toContain('Predigt'));
+    expect(screen.getByLabelText('Bühne').textContent).not.toContain('Folien bereit');
+  });
+
+  it('403 auf die Dienstgruppen: die Bühne läuft weiter, nur ohne Infos', async () => {
+    ct.ladeAblauf.mockImplementation(() => Promise.resolve(mitInfo()));
+    ct.ctDaten.mockImplementation((p) =>
+      p === '/servicegroups'
+        ? Promise.reject(new ApiError(403, 'verboten'))
+        : Promise.resolve(p === '/whoami' ? { id: 9 } : [termin()]),
+    );
+    render(<BuehnenSeite adresse={ABLAUF} />);
+    await waitFor(() => expect(screen.getByLabelText('Bühne').textContent).toContain('Predigt'));
+    expect(screen.getByLabelText('Bühne').textContent).not.toContain('Folien bereit');
+    expect(screen.getByLabelText('Bühne').textContent).not.toContain('Keine Verbindung');
+    expect(screen.getByLabelText('Bühne').textContent).not.toContain('Anmeldung abgelaufen');
+  });
+
+  it('in den anderen Fassungen werden gar keine Dienstgruppen gelesen', async () => {
+    render(<BuehnenSeite adresse={ADRESSE} />);
+    await waitFor(() => expect(screen.getByLabelText('Bühne').textContent).toContain('Begrüßung'));
+    expect(gruppenAbfragen()).toHaveLength(0);
+  });
+});
+
 describe('useBuehnenLesen – der Live-Stand hört nach „abgemeldet“ nicht auf', () => {
   const anmeldung = () => ({ nachAbmeldung: vi.fn(() => Promise.resolve(true)), erfolg: vi.fn() });
 

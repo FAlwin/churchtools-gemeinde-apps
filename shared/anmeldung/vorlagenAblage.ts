@@ -8,8 +8,13 @@
  *   und was zurückgesetzt wird (Termin, Feldnummern aus ChurchTools, Kontakt, Zähler der Belegung …). Ein Test verlangt,
  *   dass über jedes neue Feld hier ausdrücklich entschieden wird.
  * - **Ablage** (gemessen M8, `nachweisStandAblage.ts`): Kategorie `VORLAGEN_KATEGORIE`, je Vorlage EIN Wert mit JSON
- *   `{art, fassung, name, beschreibung, gruppe, gespeichert, einstellungen}` (`einstellungen` = der gepackte Code wie in
- *   der Gruppen-Beschreibung). Passt es nicht in einen Wert (`MAX_ZEICHEN`), wirft `VorlageZuGross` – nie still gekürzt.
+ *   `{art, fassung, name, beschreibung, gruppe, gespeichert, von?, plaetze?, einstellungen}` (`einstellungen` = der
+ *   gepackte Code wie in der Gruppen-Beschreibung). Passt es nicht in einen Wert (`MAX_ZEICHEN`), wirft `VorlageZuGross` – nie still gekürzt.
+ * - **Plätze (A5c):** Die Zahl der Plätze und die Warteliste stehen nicht in den Einstellungen, sondern an der
+ *   ChurchTools-Gruppe – darum ein eigenes, freiwilliges Feld `plaetze` (`VorlagenPlaetze`) NEBEN den Einstellungen. Nicht
+ *   dabei: der Anmeldezeitraum (hängt am Datum). Werte ohne das Feld und ungültige Angaben gelten als „keine Angabe“ (die
+ *   neue Veranstaltung beginnt dann wie bisher unbegrenzt, ohne Warteliste). Gesetzt wird beim Anlegen (`plaetzeUebernehmen`
+ *   in der Erweiterung).
  * - **Lesen:** Kaputtes oder Fremdes in der Kategorie wird übersprungen. „Nicht lesbar“ (kein Recht, Kategorie unsichtbar)
  *   ist ein eigener Ausgang – und heißt nur „keine eigenen Vorlagen“. Netz, Drosselung und 5xx WERFEN (vorübergehend ist
  *   nicht „keine Vorlagen“).
@@ -163,6 +168,15 @@ export function vorlagenBeschreibung(e: OeffentlicheEinstellungen, gruppe: strin
 
 // ── Format ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * **Plätze und Warteliste einer Veranstaltung** (A5c) – so, wie sie an der ChurchTools-Gruppe stehen: `max` = Zahl der
+ * Plätze, `null` = unbegrenzt.
+ */
+export interface VorlagenPlaetze {
+  max: number | null;
+  warteliste: boolean;
+}
+
 /** Eine gespeicherte Vorlage, gelesen. */
 export interface GespeicherteVorlage {
   /** Nummer des Werts im Speicher. */
@@ -175,6 +189,8 @@ export interface GespeicherteVorlage {
   gespeichert: string;
   /** Personen-Nr. dessen, der sie gespeichert hat – `null` bei Werten von vor A5b (bleiben lesbar). */
   von: number | null;
+  /** Plätze und Warteliste der Veranstaltung, aus der sie gespeichert wurde – `null` bei Werten von vor A5c (keine Angabe). */
+  plaetze: VorlagenPlaetze | null;
   /** Die Startwerte (schon durch `alsVorlage`). */
   einstellungen: OeffentlicheEinstellungen;
 }
@@ -190,6 +206,8 @@ export interface NeueVorlage {
   einstellungen: OeffentlicheEinstellungen;
   /** Die speichernde Person (Personen-Nr.); unbekannt (`null`/fehlt) → nicht gespeichert, dann darf nur ein Admin entfernen. */
   von?: number | null;
+  /** Plätze und Warteliste der Veranstaltung (A5c); fehlt/`null` → keine Angabe in der Vorlage. */
+  plaetze?: VorlagenPlaetze | null;
 }
 
 interface Ablage {
@@ -201,6 +219,8 @@ interface Ablage {
   gespeichert: string;
   /** Fehlt bei Werten von vor A5b und wenn die Person unbekannt war. */
   von?: number;
+  /** Fehlt bei Werten von vor A5c und wenn die Quelle nichts angab. */
+  plaetze?: VorlagenPlaetze;
   einstellungen: string;
 }
 
@@ -214,9 +234,23 @@ export class VorlageZuGross extends Error {
   }
 }
 
+/**
+ * **Plätze und Warteliste, wenn sie gültig sind** – sonst `null` („keine Angabe“): Plätze `null` (unbegrenzt) oder eine
+ * ganze Zahl ≥ 1, Warteliste ein echtes Ja/Nein. Die EINE Regel für Speichern und Lesen.
+ */
+export function plaetzeAus(x: unknown): VorlagenPlaetze | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const { max, warteliste } = x as Record<string, unknown>;
+  if (typeof warteliste !== 'boolean') return null;
+  if (max === null) return { max: null, warteliste };
+  if (typeof max === 'number' && Number.isInteger(max) && max >= 1) return { max, warteliste };
+  return null;
+}
+
 /** **Der Wert für eine Vorlage** (JSON-Text). Wirft `VorlageZuGross`. */
 export function vorlageWert(v: NeueVorlage): string {
   const abzug = alsVorlage(v.einstellungen);
+  const plaetze = plaetzeAus(v.plaetze);
   const text = JSON.stringify({
     art: ART,
     fassung: FASSUNG,
@@ -225,6 +259,7 @@ export function vorlageWert(v: NeueVorlage): string {
     gruppe: v.gruppe,
     gespeichert: v.heute,
     ...(typeof v.von === 'number' ? { von: v.von } : {}),
+    ...(plaetze ? { plaetze } : {}),
     einstellungen: einstellungenPacken(abzug),
   } satisfies Ablage);
   if (text.length > MAX_ZEICHEN) throw new VorlageZuGross(text.length);
@@ -235,7 +270,7 @@ export function vorlageWert(v: NeueVorlage): string {
 export function vorlageAusWert(w: Wert): GespeicherteVorlage | null {
   const a = inhaltAus<Partial<Record<keyof Ablage, unknown>>>(w, ART, FASSUNG);
   if (!a) return null;
-  const { name, beschreibung, gruppe, gespeichert, einstellungen, von } = a;
+  const { name, beschreibung, gruppe, gespeichert, einstellungen, von, plaetze } = a;
   if (
     typeof name !== 'string' ||
     !name.trim() ||
@@ -256,6 +291,8 @@ export function vorlageAusWert(w: Wert): GespeicherteVorlage | null {
     gruppe,
     gespeichert,
     von: typeof von === 'number' && Number.isInteger(von) && von > 0 ? von : null,
+    // Wie `von`: Beiwerk – fehlt es oder ist es kaputt, bleibt die Vorlage lesbar (dann ohne Plätze).
+    plaetze: plaetzeAus(plaetze),
     einstellungen: e,
   };
 }

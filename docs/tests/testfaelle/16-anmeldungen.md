@@ -488,3 +488,58 @@ Admin die Erweiterung einmal geöffnet hat. Es bekommt nur Lesen, nie Ändern.
 - **Historie:** 11.12.2026 (Alwin; gemessen in der Test-Instanz: Rolle „Leiter“ ohne Recht auf die Einstellungs-Kategorie sah „Erst einrichten“)
 
 </details>
+
+### TF-ANM-17 · Eigene Vorlage merkt sich Plätze und Warteliste
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz und eine Wegwerf-Veranstaltung (Entwurf genügt), die du
+in der Leitung bearbeiten darfst.
+
+**Das muss passieren:** Eine Veranstaltung, die aus „Eure Vorlagen“ entsteht, beginnt mit denselben Plätzen und derselben
+Warteliste wie die Veranstaltung, aus der die Vorlage gespeichert wurde – aber ohne deren Anmeldezeitraum.
+
+1. In der Wegwerf-Veranstaltung unter **Anmeldung** die Plätze auf **12** setzen, die Warteliste **einschalten** und einen
+   Anmeldezeitraum eintragen. Dann im ⋯-Menü **Als Vorlage speichern**.
+2. **Neue Veranstaltung**, Name eintragen, unter „Eure Vorlagen“ die gerade gespeicherte Vorlage wählen, **Anlegen**.
+3. In der neuen Veranstaltung stehen **12 Plätze** mit **Warteliste**; der Anmeldezeitraum ist **leer** (nicht der der alten).
+4. Gegenprobe: Plätze der Wegwerf-Veranstaltung auf **unbegrenzt** stellen, Warteliste aus, erneut **Als Vorlage speichern**
+   (gleicher Name ersetzt) – eine neue Veranstaltung daraus ist wieder unbegrenzt, ohne Warteliste.
+5. Gegenprobe: „Leer beginnen“ und ein Vorschlag aus „Vorschläge zum Start“ legen weiter unbegrenzt an.
+6. Aufräumen: die Test-Veranstaltungen und die Vorlage entfernen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/vorlagenAblage.ts`, `anmeldungen/src/vorlagenAblage.ts`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/NeueVeranstaltung.tsx`, `anmeldungen/src/VeranstaltungSeite.tsx`
+- **Automatisiert:** ja – `vorlagenAblage.test.ts` (shared: Wert hin und zurück, alte Werte ohne Feld, ungültige Angaben), `vorlagenAblage.test.ts` (Erweiterung: Plätze der Quelle werden mitgegeben), `einrichten.test.ts` (setzt Plätze/Warteliste, Zeitraum unberührt, Fehlerfall), `NeueVeranstaltung.test.tsx` (nur aus eigener Vorlage, Fehler nach dem Anlegen), `VeranstaltungSeite.test.tsx`
+- **Historie:** A5c (Alwin, 14.12.2026); „Wie eine frühere“ unverändert (ChurchTools-Kopie)
+
+</details>
+
+### TF-ANM-18 · Karte „Für wen?“ in „Vorbereiten“
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz; ein Konto, das die Veranstaltung bearbeiten darf (Leitung **mit**
+Recht, die Gruppe zu bearbeiten) und eines, das es nicht darf; in ChurchTools unter Stammdaten der Gruppen ein paar Zielgruppen
+(Männer, Frauen, Kinder …) und Altersgruppen (z. B. 0-12, 13-17). **Nur Test-Instanz.**
+
+**Das muss passieren:** In „Vorbereiten“, Schritt 1 „Was & wann“, steht die Karte „Für wen?“ – „Für alle“, solange nichts gewählt
+ist. „Bearbeiten“ öffnet ein Fenster mit Zielgruppe (Liste mit „Keine – für alle“) und Altersgruppen (Haken). Nach „Speichern“
+zeigt die Karte die Namen, und in ChurchTools steht an der Gruppe dieselbe Zielgruppe und Altersgruppe (auch in der CT-App).
+„Rückgängig“ stellt den alten Stand zurück.
+
+1. Veranstaltung öffnen, Vorbereiten, Schritt 1: Karte „Für wen?“ = „Für alle“.
+2. **Bearbeiten**: Zielgruppe **Frauen**, Altersgruppe **13-17** wählen, **Speichern**. Karte zeigt „Frauen“ und „13-17“.
+3. In ChurchTools die Gruppe ansehen: Zielgruppe und Altersgruppe sind gesetzt (nicht nur die Karte).
+4. **Rückgängig**: Karte wieder „Für alle“, in ChurchTools leer.
+5. Fehlende Altersgruppe: Im Fenster steht der Hinweis „Fehlt eine Altersgruppe (z. B. 0–12)? Ein Admin legt sie in ChurchTools unter
+   Stammdaten der Gruppen an.“ – Admin legt „0-12“ an, Seite neu laden, die Gruppe ist wählbar.
+6. Mit dem Konto **ohne** Gruppenrecht speichern: eine verständliche Meldung im Fenster (nicht „nicht übernommen“), nichts geändert.
+7. Kann die Person die Stammdaten nicht lesen: Die Karte zeigt „nicht lesbar“ und hat keinen „Bearbeiten“-Knopf.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/FuerWenFenster.tsx`, `anmeldungen/src/VorbereitenKarten.tsx`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/fuerWen.ts`
+- **Automatisiert:** teilweise – `einrichten.test.ts` (`speichereFuerWen` flach, nachlesen, 403, Rückgängig; `ladeFuerWenStammdaten`), `FuerWenFenster.test.tsx`, `Vorbereiten.test.tsx` (Karte); die Stammdaten (`/group/targetgroups`, `/group/agegroups`) sind gemessen, ob die Karte sie in der Test-Instanz richtig zeigt, nur dort zu sehen
+- **Historie:** neu mit L3 (14.12.2026)
+
+</details>

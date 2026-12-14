@@ -2,8 +2,8 @@
  * **Nur zum Entwickeln** (`npm run dev -w anmelden`, dann `http://localhost:5195/ccm/anmelden/?demo`): spielt die
  * ChurchTools-Antworten nach, in der Form, die an der Test-Instanz gemessen wurde (Messung L1, 11.12.2026), damit die
  * Seite ohne Instanz zu sehen ist. Wird nie mitgebaut (`main.tsx`). Alle Namen sind erfunden. Fälle:
- *  - `?demo` – Anna Muster (angemeldet), darf Ben und Lia mit anmelden; vier Veranstaltungen: Frauentreff,
- *    Kindertag (Ben „angemeldet“), Gemeindefreizeit (Lia „angefragt“), Lobpreisabend – dazu eine offene Gruppe, die NICHT
+ *  - `?demo` – Anna Muster (angemeldet), darf Ben und Lia mit anmelden; fünf Veranstaltungen: Frauentreff (nur Frauen),
+ *    Kindertag (Altersgruppe 0–12, Ben „angemeldet“), Gemeindefreizeit (Lia „angefragt“), Lobpreisabend, Männerfrühstück (passt zu niemandem: liegt zugeklappt unter „Weitere offene Veranstaltungen“) – dazu eine offene Gruppe, die NICHT
  *    zu den Anmeldungen gehört (Hauskreis: steht in `/groups`, aber ohne unsere Einstellungen – sie darf nicht erscheinen).
  *  - `?demo=leer` – nichts offen: „Gerade ist nichts offen …“.
  *  - `?demo=fehler` – ChurchTools antwortet nicht (502): Meldung mit „Erneut versuchen“ (ein neuer Versuch scheitert
@@ -71,8 +71,10 @@ const signUpPersons = (staende: [Stand, Stand, Stand]) =>
       domainAttributes: { firstName: p.vorname },
     },
     status: staende[i],
-    // ChurchTools nennt den Geburtstag, wo es ihn kennt (L2b) – bei Ben, bei Lia nicht.
-    ...(p.id === 202 ? { formData: { birthday: '2015-06-02' } } : {}),
+    // ChurchTools nennt Geburtstag und Geschlecht, wo es sie kennt (L2b, L3) – bei Ben beides, bei Lia nur das
+    // Geschlecht; Anna steht im Profil (`/whoami`).
+    ...(p.id === 202 ? { formData: { birthday: '2015-06-02', sexId: 1 } } : {}),
+    ...(p.id === 203 ? { formData: { sexId: 2 } } : {}),
   }));
 
 interface DemoGruppe {
@@ -82,6 +84,8 @@ interface DemoGruppe {
   staende: [Stand, Stand, Stand];
   /** Plätze: Grenze und Belegung – fehlt: unbegrenzt. */
   plaetze?: { max: number; belegt: number };
+  /** Zielgruppe und Altersgruppen, wie `/publicgroups` sie in `information` nennt (L3). */
+  fuerWen?: { targetGroup?: unknown; ageGroups?: unknown };
 }
 
 const GRUPPEN: DemoGruppe[] = [
@@ -90,6 +94,8 @@ const GRUPPEN: DemoGruppe[] = [
     name: 'Frauentreff',
     note: beschreibung(tag(9, '19:00'), null, 'Gemeindehaus'),
     staende: ['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED'],
+    // L3: Zielgruppe „Frauen“ – passt für Anna und Lia, Ben (Junge) nicht.
+    fuerWen: { targetGroup: { id: 3, name: 'women', nameTranslated: 'Frauen' } },
   },
   {
     id: 602,
@@ -101,6 +107,8 @@ const GRUPPEN: DemoGruppe[] = [
       mitPreis(600),
     ),
     staende: ['NOT_CLICKED', 'IN_GROUP', 'NOT_CLICKED'],
+    // L3: Altersgruppe 0–12 – Anna (im Fenster grau, nicht vorgewählt) passt nicht, Lia (Alter unbekannt) schon.
+    fuerWen: { ageGroups: [{ id: 1, name: '0-12', start: 0, end: 12 }] },
   },
   {
     id: 603,
@@ -119,6 +127,17 @@ const GRUPPEN: DemoGruppe[] = [
     name: 'Lobpreisabend',
     note: beschreibung(tag(23, '19:30'), null, 'Kirche'),
     staende: ['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED'],
+  },
+  // L3: passt zu niemandem (Männer ab 18: Anna und Lia sind Frauen, Ben ist ein Kind) – steht zugeklappt unter „Weitere“.
+  {
+    id: 605,
+    name: 'Männerfrühstück',
+    note: beschreibung(tag(30, '08:30'), null, 'Gemeindehaus'),
+    staende: ['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED'],
+    fuerWen: {
+      targetGroup: { id: 2, name: 'men', nameTranslated: 'Männer' },
+      ageGroups: [{ id: 4, name: '18+', start: 18, end: null }],
+    },
   },
   // Offen für Mitglieder, aber keine Anmeldung der Erweiterung: kein Etikett, kein Eintrag in der Liste.
   {
@@ -183,6 +202,7 @@ export function demoStarten(fall: string): void {
         lastName: 'Muster',
         email: 'anna.muster@beispiel.example',
         birthday: '1985-03-14',
+        sexId: 2,
       });
     // `/info` liefert den Namen ohne `data`-Hülle.
     if (pfad === '/info')
@@ -199,7 +219,7 @@ export function demoStarten(fall: string): void {
       return antwort({
         id: g.id,
         name: g.name,
-        information: { note: g.note },
+        information: { note: g.note, ...g.fuerWen },
         canSignUp: true,
         maxMemberCount: g.plaetze?.max ?? null,
         currentMemberCount: g.plaetze?.belegt ?? null,

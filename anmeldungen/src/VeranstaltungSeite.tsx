@@ -20,6 +20,7 @@ import {
   einstellungenVon,
   belegungNachziehen,
   kopfVon,
+  ladeFuerWenStammdaten,
   type AnmeldeEinstellungen,
 } from './einrichten';
 import {
@@ -29,6 +30,9 @@ import {
   TerminFenster,
 } from './Bearbeiten';
 import { PreisFensterZeigen } from './Preise';
+import { FuerWenFenster } from './FuerWenFenster';
+import type { FuerWenStamm } from './VorbereitenKarten';
+import { NICHTS_GEWAEHLT, type FuerWenWahl } from '@shared/anmeldung/fuerWen';
 import { VerwaltenFenster } from './Verwalten';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { FreigebenFenster } from './FreigebenFenster';
@@ -82,6 +86,8 @@ interface Daten {
   bildUrl: string | null;
   einstellungen: OeffentlicheEinstellungen;
   anmeldung: AnmeldeEinstellungen;
+  /** Zielgruppe und Altersgruppen der Gruppe (L3). */
+  fuerWen: FuerWenWahl;
   darf: boolean;
   /** Angemeldet und Warteliste (A4: Hinweis beim Ändern der Preise); `null` = nicht bekannt. */
   anmeldungen: number | null;
@@ -235,6 +241,23 @@ export function VeranstaltungSeite({
   });
   // K1: Wie der Termin im Kalender steht – nur für den Hinweis „nicht mehr da“ an der Karte (V3, V7).
   const [kalender, setKalender] = useState<KalenderVergleich | null>(null);
+  // L3: Namen der Zielgruppen und Altersgruppen für die Karte „Für wen?“ – einmal nebenher, die Seite wartet nicht darauf.
+  const [fuerWenStamm, setFuerWenStamm] = useState<FuerWenStamm>('laedt');
+  useEffect(() => {
+    let weg = false;
+    Promise.resolve()
+      .then(() => ladeFuerWenStammdaten())
+      .then(
+        (st) => !weg && setFuerWenStamm(st ?? 'nicht-lesbar'),
+        (x: unknown) => {
+          console.warn('Zielgruppen und Altersgruppen nicht gelesen', x);
+          if (!weg) setFuerWenStamm('fehler');
+        },
+      );
+    return () => {
+      weg = true;
+    };
+  }, []);
 
   const mitgliederLaden = useCallback(
     (einstellungen: OeffentlicheEinstellungen, maxPlaetze: number | null) => {
@@ -270,7 +293,16 @@ export function VeranstaltungSeite({
       istGruppenAdmin(),
     ]).then(
       ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin]) => {
-        setDaten({ ...kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin });
+        setDaten({
+          ...kopf,
+          fuerWen: kopf.fuerWen ?? NICHTS_GEWAEHLT,
+          einstellungen,
+          anmeldung,
+          darf,
+          anmeldungen,
+          team,
+          admin,
+        });
         // A6-5b: Belegung der Auswahl für das Formular nachziehen – nebenher, ohne die Seite aufzuhalten. Scheitert
         // es (z. B. vorübergehend), bleibt der alte Stand; beim nächsten Öffnen wird wieder gezählt.
         if (darf)
@@ -345,6 +377,7 @@ export function VeranstaltungSeite({
         statusId: daten.statusId,
         einstellungen: daten.einstellungen,
         anmeldung: daten.anmeldung,
+        fuerWen: daten.fuerWen,
       };
       onGeaendert({ text: was, rueckgaengig: () => wiederherstellen(id, vorher) }, false);
     }
@@ -485,6 +518,7 @@ export function VeranstaltungSeite({
         name: daten.name,
         gruppe: daten.team?.name ?? '',
         einstellungen: daten.einstellungen,
+        plaetze: { max: daten.anmeldung.maxPlaetze, warteliste: daten.anmeldung.warteliste },
       });
       onGeaendert(
         {
@@ -600,6 +634,8 @@ export function VeranstaltungSeite({
           ablauf={ablauf}
           darfMails={darfMails}
           kalender={kalender}
+          fuerWen={daten.fuerWen}
+          fuerWenStamm={fuerWenStamm}
           hinweise={
             pruef?.art === 'fertig'
               ? pruef.n.hinweise
@@ -668,6 +704,15 @@ export function VeranstaltungSeite({
           loeschDatum={ablauf !== null && ablauf !== 'fehler' ? ablauf.loeschDatum : null}
           onClose={() => setFenster(null)}
           onGespeichert={gespeichert('Anmeldung gespeichert.')}
+        />
+      )}
+      {fenster === 'fuerwen' && typeof fuerWenStamm === 'object' && (
+        <FuerWenFenster
+          id={id}
+          wahl={daten.fuerWen}
+          stamm={fuerWenStamm}
+          onClose={() => setFenster(null)}
+          onGespeichert={gespeichert('„Für wen?“ gespeichert.')}
         />
       )}
       {fenster === 'bezahlung' && (

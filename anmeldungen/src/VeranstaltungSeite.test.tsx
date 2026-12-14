@@ -35,6 +35,7 @@ vi.mock('./einrichten', async (original) => {
   return {
     ...echt,
     kopfVon: vi.fn(),
+    ladeFuerWenStammdaten: vi.fn().mockResolvedValue(null),
     belegungNachziehen: vi.fn().mockResolvedValue(false),
     einstellungenVon: vi.fn(),
     anmeldungVon: vi.fn(),
@@ -163,7 +164,12 @@ function stelle(
   statusId = 2,
   einstellungen: Partial<OeffentlicheEinstellungen> = {},
 ) {
-  m.kopfVon.mockResolvedValue({ name: 'Gemeindeessen', statusId, bildUrl: null });
+  m.kopfVon.mockResolvedValue({
+    name: 'Gemeindeessen',
+    statusId,
+    bildUrl: null,
+    fuerWen: { zielgruppeId: null, altersgruppeIds: [] },
+  });
   m.einstellungenVon.mockResolvedValue({ ...neueEinstellungen('einfach'), ...einstellungen });
   m.anmeldungVon.mockResolvedValue({ maxPlaetze: null, warteliste: false, ab: null, bis: null });
   m.darfVeranstaltungEinrichten.mockResolvedValue(darf);
@@ -1218,6 +1224,7 @@ describe('Rückgängig nach dem Speichern (A4-Nachtrag)', () => {
       statusId: 2,
       einstellungen: neueEinstellungen('einfach'),
       anmeldung: { maxPlaetze: null, warteliste: false, ab: null, bis: null },
+      fuerWen: { zielgruppeId: null, altersgruppeIds: [] },
     });
   });
 
@@ -2325,6 +2332,7 @@ describe('„Als Vorlage speichern“ im ⋯-Menü (A5)', () => {
       name: 'Gemeindeessen',
       gruppe: 'Lobpreisteam',
       einstellungen: neueEinstellungen('einfach'),
+      plaetze: { max: null, warteliste: false },
     });
     expect(geaendert).toHaveBeenCalledWith(
       {
@@ -2336,6 +2344,23 @@ describe('„Als Vorlage speichern“ im ⋯-Menü (A5)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     // Kein eigenes Fenster.
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Plätze und Warteliste kommen aus der Veranstaltung (A5c), nicht der Zeitraum', async () => {
+    va.alsVorlageSpeichern.mockResolvedValue('neu');
+    stelle(true, 2);
+    m.anmeldungVon.mockResolvedValue({
+      maxPlaetze: 12,
+      warteliste: true,
+      ab: '2026-10-20T00:00:00Z',
+      bis: null,
+    });
+    zeigen(undefined, 'vorbereiten', () => {}, vi.fn());
+    await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Als Vorlage speichern' }));
+    await waitFor(() => expect(va.alsVorlageSpeichern).toHaveBeenCalled());
+    expect(va.alsVorlageSpeichern.mock.calls[0][0].plaetze).toEqual({ max: 12, warteliste: true });
   });
 
   it('gleicher Name: die Meldung sagt, dass die Vorlage ersetzt wurde', async () => {

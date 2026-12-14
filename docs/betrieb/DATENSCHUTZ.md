@@ -296,10 +296,21 @@ Namen enthalten.
   Verbindung je Zuhörer. Name „Technik“.
 - **Zuhörende**: senden weder Bild noch Ton (kein Mikrofon-Recht im iframe). Ihr **Vor- und Nachname aus ChurchTools
   steht im Link** (`label=…`). Die Technik sieht so, wer zuhört, gespeichert wird das nicht.
-- An VDO.Ninja gehen damit IP-Adressen, Stream-Kennung und Passwort, die Namen der Zuhörenden und der Video- und
-  Audiostrom.
-- Welche Server VDO.Ninja für den Verbindungsaufbau nutzt (Signalisierung, STUN/TURN), steht nicht in unserem Code.
-  Das muss vor einer Store-Angabe bei VDO.Ninja nachgelesen werden.
+- **Passwort und Namen stehen hinter dem `#`** (seit 14.12.2026, `links.ts`): Diesen Teil der Adresse schickt der
+  Browser nicht an den Server. Vorher standen sie im Query-Teil, und den protokolliert Cloudflare vor vdo.ninja laut
+  dessen [Datenschutzerklärung](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)
+  („Full request URL (including query parameters)“, Aufbewahrung nach Cloudflares Regeln). VDO.Ninja liest beide Teile
+  gleich ([Fragment-Parameter](https://docs.vdo.ninja/help/privacy-and-security-details/fragment-url-parameters)).
+- An VDO.Ninja gehen damit weiterhin IP-Adressen, die Stream-Kennung (im Query-Teil, ohne Passwort wertlos) und der
+  Video- und Audiostrom.
+- Gemessen 14.12.2026 auf vdo.ninja (`lib.js?ver=14291`): Mit `#` fordert der Browser nur `?view=…&novideo&cleanish`
+  an; VDO.Ninja übernimmt Name und Passwort trotzdem, genau wie aus dem Query-Teil (`session.label`,
+  `session.password`).
+- Server laut VDO.Ninja (Stand Erklärung vom 26.12.2025): Verbindungsaufbau, Umleitung (TURN) und Webseite
+  hauptsächlich in den **USA**; der Verbindungsaufbau sieht verschlüsselte Raumnamen und gesalzene Stream-Kennungen,
+  Bild und Ton laufen direkt oder verschlüsselt über TURN. Betriebsprotokolle (IP, Browser) 7–30 Tage; eine
+  Verbindungsmessung ohne Namen, Kennungen und IPs rund 30 Tage. Ein AVV oder Standardvertragsklauseln werden nicht
+  angeboten.
 
 **Im Browser:** nichts gespeichert.
 

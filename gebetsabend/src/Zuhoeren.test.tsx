@@ -80,7 +80,9 @@ describe('Zuhoeren', () => {
     fireEvent.click(screen.getByRole('button', { name: /Gebetsabend zuhören/ }));
     const src = new URL(document.querySelector('iframe')!.src);
     expect(src.searchParams.get('view')).toBe(z.streamId);
-    expect(src.searchParams.get('label')).toBe('Helene Wiebe');
+    // Name im Fragment (`#…`), nicht im Query-Teil – er geht nicht an den Server von vdo.ninja (14.12.2026).
+    expect(new URLSearchParams(src.hash.slice(1)).get('label')).toBe('Helene Wiebe');
+    expect(src.searchParams.has('label')).toBe(false);
     expect(src.searchParams.has('cleanish')).toBe(true);
     expect(screen.getByText(PLAYER_TEXT.verbindet)).toBeTruthy();
   });

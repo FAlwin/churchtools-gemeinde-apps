@@ -3,7 +3,7 @@
  * nach – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
  * zu sehen und zu bedienen ist. Seit A3 merkt sich die Demo auch, was geschrieben wird (Anlegen,
  * Einrichten, Termine), bis die Seite neu geladen wird. `?demo=leer` zeigt „keine Gruppen",
- * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vorlagen` eine Gemeinde mit drei gespeicherten Vorlagen für „Neue Veranstaltung“ (zwei von der Demo-Person – „Entfernen“ im ⋯ daneben, eine von jemand anderem ohne ⋯; ohne den Zusatz stehen dort die „Vorschläge zum Start“; „Als Vorlage speichern“ im ⋯-Menü einer Veranstaltung legt eine an, bis zum Neuladen; nur mit „Berechtigungen verwalten“, wie in ChurchTools; mit `?demo=vorlagen` ist im Design, Reiter „Farben“, auch schon eine Lieblingsfarbe des Teams gemerkt (B3, #e4003a) – der Stern merkt und entmerkt bis zum Neuladen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Wird nie mitgebaut (siehe `main.tsx`).
+ * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vorlagen` eine Gemeinde mit drei gespeicherten Vorlagen für „Neue Veranstaltung“ (zwei von der Demo-Person – „Entfernen“ im ⋯ daneben, eine von jemand anderem ohne ⋯; ohne den Zusatz stehen dort die „Vorschläge zum Start“; „Als Vorlage speichern“ im ⋯-Menü einer Veranstaltung legt eine an, bis zum Neuladen; nur mit „Berechtigungen verwalten“, wie in ChurchTools; mit `?demo=vorlagen` ist im Design, Reiter „Farben“, auch schon eine Lieblingsfarbe des Teams gemerkt (B3, #e4003a) – der Stern merkt und entmerkt bis zum Neuladen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit L3 zeigt „Vorbereiten“, Schritt 1, die Karte „Für wen?“ (Lobpreisabend: Frauen, 13–17; Bearbeiten ändert bis zum Neuladen); mit `?demo=vertrauen` ist die Liste der Zielgruppen nicht lesbar („nicht lesbar“, kein Bearbeiten). Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Wird nie mitgebaut (siehe `main.tsx`).
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
@@ -80,6 +80,8 @@ interface G {
   bild?: string;
   /** Gruppenart; ohne Angabe „Anmeldung“ (5). Die Nachweis-Arten (N1b) sind Art 11. */
   typ?: number;
+  /** Für wen (L3): Zielgruppe und Altersgruppen – flach, wie ChurchTools sie liest und schreibt. */
+  fuerWen?: { targetGroupId?: number | null; ageGroupIds?: number[] };
 }
 
 let naechste = 500;
@@ -585,12 +587,16 @@ function demoGruppen(): Map<number, G> {
     ],
     [
       40,
-      g('Lobpreisabend', 9, beschreibung(tag(20), null, 'Gemeindesaal', fest(0)), {
-        maxMembers: 6,
-        allowWaitinglist: true,
-        signUpOpeningDate: utc(tag(-11)),
-        signUpClosingDate: utc(tag(18)),
-      }),
+      {
+        ...g('Lobpreisabend', 9, beschreibung(tag(20), null, 'Gemeindesaal', fest(0)), {
+          maxMembers: 6,
+          allowWaitinglist: true,
+          signUpOpeningDate: utc(tag(-11)),
+          signUpClosingDate: utc(tag(18)),
+        }),
+        // L3: Karte „Für wen?“ mit Inhalt – Frauen, 13–17 Jahre.
+        fuerWen: { targetGroupId: 3, ageGroupIds: [5] },
+      },
     ],
     [
       43,
@@ -765,15 +771,23 @@ export function demoStarten(fall: string): void {
     const heute = tag(0).slice(0, 10);
     // A5b: Die Demo-Person (`/whoami`: Nummer 1) hat die ersten beiden gespeichert und darf sie entfernen (⋯ „Entfernen“);
     // die dritte stammt von Person 2 – ohne „Daten löschen“ (die Demo gibt es nicht) hat sie kein ⋯.
-    for (const [name, gruppe, art, von] of [
-      ['Lobpreisfreizeit', 'Lobpreisteam', 'freizeit', 1],
-      ['Gemeindeessen', 'Technikteam', 'einfach', 1],
-      ['Kinderfest', 'Kinderteam', 'einfach', 2],
+    // A5c: Die erste bringt 40 Plätze mit Warteliste mit, die zweite 25 ohne, die dritte (wie Vorlagen von vor A5c) nichts.
+    for (const [name, gruppe, art, von, plaetze] of [
+      ['Lobpreisfreizeit', 'Lobpreisteam', 'freizeit', 1, { max: 40, warteliste: true }],
+      ['Gemeindeessen', 'Technikteam', 'einfach', 1, { max: 25, warteliste: false }],
+      ['Kinderfest', 'Kinderteam', 'einfach', 2, undefined],
     ] as const)
       DATEN.werte.push({
         id: 300 + DATEN.werte.length,
         dataCategoryId: 54,
-        value: vorlageWert({ name, gruppe, heute, einstellungen: neueEinstellungen(art), von }),
+        value: vorlageWert({
+          name,
+          gruppe,
+          heute,
+          einstellungen: neueEinstellungen(art),
+          von,
+          plaetze,
+        }),
       });
     // B3: Lieblingsfarben des Teams – derselbe Speicher wie die Vorlagen (ein Wert mit anderer `art`).
     DATEN.werte.push({
@@ -800,6 +814,8 @@ export function demoStarten(fall: string): void {
       groupStatusId: x.status,
       groupTypeId: x.typ ?? 5,
       imageUrl: x.bild ?? null,
+      targetGroupId: x.fuerWen?.targetGroupId ?? null,
+      ageGroupIds: x.fuerWen?.ageGroupIds ?? [],
     },
     settings: x.settings,
   });
@@ -1025,6 +1041,25 @@ export function demoStarten(fall: string): void {
           { id: TEILNEHMER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: false, isDefault: true },
           { id: LEITER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: true },
         ],
+      });
+    }
+    // L3: Stammdaten für „Für wen?“ (gemessen 14.12.2026: zwei Listen). `?demo=vertrauen`: nicht lesbar.
+    if (pfad === '/group/targetgroups' || pfad === '/group/agegroups') {
+      if (fall === 'vertrauen') return antwort({ message: 'Forbidden' }, 403);
+      return antwort({
+        data:
+          pfad === '/group/targetgroups'
+            ? [
+                { id: 1, name: 'everyone', nameTranslated: 'Jeder' },
+                { id: 2, name: 'men', nameTranslated: 'Männer' },
+                { id: 3, name: 'women', nameTranslated: 'Frauen' },
+                { id: 4, name: 'kids', nameTranslated: 'Kinder' },
+              ]
+            : [
+                { id: 1, name: '0-12', start: 0, end: 12 },
+                { id: 5, name: '13-17', start: 13, end: 17 },
+                { id: 6, name: '18+', start: 18, end: null },
+              ],
       });
     }
     if (pfad === '/group/grouptypes') {
@@ -1630,7 +1665,12 @@ export function demoStarten(fall: string): void {
           if (k === 'note') x.note = String(v);
           else if (k === 'name') x.name = String(v);
           else if (k === 'groupStatusId') x.status = Number(v);
-          else x.settings[k] = v;
+          // L3: Zielgruppe und Altersgruppen – flach geschrieben (gemessen), ohne Recht 403.
+          else if (k === 'targetGroupId' || k === 'ageGroupIds') {
+            if (fall === 'vertrauen')
+              return antwort({ message: `Forbidden to edit the field '${k}'` }, 403);
+            x.fuerWen = { ...x.fuerWen, [k]: v as never };
+          } else x.settings[k] = v;
         }
       }
       return antwort({ data: gruppeRoh(id, x) });

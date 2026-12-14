@@ -109,6 +109,7 @@ export function App() {
         ? {
             modul: editor.modul,
             ...kategorien,
+            baudienst: editor.einrichtung?.baudienst ?? null,
             untergruppen: (untergruppen ?? []).map((u) => ({
               gruppe: u.gruppe,
               kategorie: u.kategorie,
@@ -281,6 +282,7 @@ export function App() {
                 gemeinde={editor.gemeinde}
                 gruppe={gruppe}
                 bereiche={bereichsNamen}
+                darfNotbremse={editor.notbremse === true}
                 onGeaendert={() => setFreigabeStand((n) => n + 1)}
               />
             </BilderProvider>

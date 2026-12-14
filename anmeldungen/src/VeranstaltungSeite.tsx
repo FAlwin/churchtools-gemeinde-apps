@@ -15,11 +15,13 @@ import {
   teamVon,
   wiederherstellen,
   darfAblaeufeEinrichten,
+  darfEinladen,
   darfVeranstaltungEinrichten,
   terminNachziehen,
   einstellungenVon,
   belegungNachziehen,
   kopfVon,
+  ladeFuerWenStammdaten,
   type AnmeldeEinstellungen,
 } from './einrichten';
 import {
@@ -29,6 +31,9 @@ import {
   TerminFenster,
 } from './Bearbeiten';
 import { PreisFensterZeigen } from './Preise';
+import { FuerWenFenster } from './FuerWenFenster';
+import type { FuerWenStamm } from './VorbereitenKarten';
+import { NICHTS_GEWAEHLT, type FuerWenWahl } from '@shared/anmeldung/fuerWen';
 import { VerwaltenFenster } from './Verwalten';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { FreigebenFenster } from './FreigebenFenster';
@@ -82,7 +87,11 @@ interface Daten {
   bildUrl: string | null;
   einstellungen: OeffentlicheEinstellungen;
   anmeldung: AnmeldeEinstellungen;
+  /** Zielgruppe und Altersgruppen der Gruppe (L3). */
+  fuerWen: FuerWenWahl;
   darf: boolean;
+  /** Darf hier zu ChurchTools einladen (L5, E117) – `false` auch, wenn sich das Recht nicht lesen ließ (nie raten). */
+  einladen: boolean;
   /** Angemeldet und Warteliste (A4: Hinweis beim Ändern der Preise); `null` = nicht bekannt. */
   anmeldungen: number | null;
   /** Das Team, zu dem die Veranstaltung gehört (Verwalten). */
@@ -235,12 +244,30 @@ export function VeranstaltungSeite({
   });
   // K1: Wie der Termin im Kalender steht – nur für den Hinweis „nicht mehr da“ an der Karte (V3, V7).
   const [kalender, setKalender] = useState<KalenderVergleich | null>(null);
+  // L3: Namen der Zielgruppen und Altersgruppen für die Karte „Für wen?“ – einmal nebenher, die Seite wartet nicht darauf.
+  const [fuerWenStamm, setFuerWenStamm] = useState<FuerWenStamm>('laedt');
+  useEffect(() => {
+    let weg = false;
+    Promise.resolve()
+      .then(() => ladeFuerWenStammdaten())
+      .then(
+        (st) => !weg && setFuerWenStamm(st ?? 'nicht-lesbar'),
+        (x: unknown) => {
+          console.warn('Zielgruppen und Altersgruppen nicht gelesen', x);
+          if (!weg) setFuerWenStamm('fehler');
+        },
+      );
+    return () => {
+      weg = true;
+    };
+  }, []);
 
   const mitgliederLaden = useCallback(
     (einstellungen: OeffentlicheEinstellungen, maxPlaetze: number | null) => {
       const lauf = ++ladeLauf.current;
       setMitglieder({ art: 'laedt' });
-      ladeMitglieder(id).then(
+      // L5: Die Einladungsgruppe der Veranstaltung (E115) – wer dort Mitglied ist, „möchte Zugang“.
+      ladeMitglieder(id, einstellungen.einladungGruppe).then(
         (stand) => {
           if (lauf !== ladeLauf.current) return;
           setMitglieder(stand ? { art: 'fertig', stand } : { art: 'verboten' });
@@ -268,9 +295,24 @@ export function VeranstaltungSeite({
       anmeldungenZahl(id),
       teamVon(id),
       istGruppenAdmin(),
+      // Eine Zugabe: Lässt sich das Recht nicht lesen, fehlt nur der Menüpunkt – die Seite lädt trotzdem.
+      darfEinladen(id).catch((x: unknown) => {
+        console.warn('Recht „zu ChurchTools einladen“ nicht gelesen', x);
+        return false;
+      }),
     ]).then(
-      ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin]) => {
-        setDaten({ ...kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin });
+      ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin, einladen]) => {
+        setDaten({
+          ...kopf,
+          fuerWen: kopf.fuerWen ?? NICHTS_GEWAEHLT,
+          einstellungen,
+          anmeldung,
+          darf,
+          einladen,
+          anmeldungen,
+          team,
+          admin,
+        });
         // A6-5b: Belegung der Auswahl für das Formular nachziehen – nebenher, ohne die Seite aufzuhalten. Scheitert
         // es (z. B. vorübergehend), bleibt der alte Stand; beim nächsten Öffnen wird wieder gezählt.
         if (darf)
@@ -345,6 +387,7 @@ export function VeranstaltungSeite({
         statusId: daten.statusId,
         einstellungen: daten.einstellungen,
         anmeldung: daten.anmeldung,
+        fuerWen: daten.fuerWen,
       };
       onGeaendert({ text: was, rueckgaengig: () => wiederherstellen(id, vorher) }, false);
     }
@@ -485,6 +528,7 @@ export function VeranstaltungSeite({
         name: daten.name,
         gruppe: daten.team?.name ?? '',
         einstellungen: daten.einstellungen,
+        plaetze: { max: daten.anmeldung.maxPlaetze, warteliste: daten.anmeldung.warteliste },
       });
       onGeaendert(
         {
@@ -600,6 +644,8 @@ export function VeranstaltungSeite({
           ablauf={ablauf}
           darfMails={darfMails}
           kalender={kalender}
+          fuerWen={daten.fuerWen}
+          fuerWenStamm={fuerWenStamm}
           hinweise={
             pruef?.art === 'fertig'
               ? pruef.n.hinweise
@@ -634,6 +680,7 @@ export function VeranstaltungSeite({
             stichtag={stichtagVon(e)}
             heute={heute}
             darf={darf}
+            darfEinladen={daten.einladen}
             zahlarten={zahlartenHier}
             gemeinde={gemeinde}
             onNeuLaden={neuLaden}
@@ -668,6 +715,15 @@ export function VeranstaltungSeite({
           loeschDatum={ablauf !== null && ablauf !== 'fehler' ? ablauf.loeschDatum : null}
           onClose={() => setFenster(null)}
           onGespeichert={gespeichert('Anmeldung gespeichert.')}
+        />
+      )}
+      {fenster === 'fuerwen' && typeof fuerWenStamm === 'object' && (
+        <FuerWenFenster
+          id={id}
+          wahl={daten.fuerWen}
+          stamm={fuerWenStamm}
+          onClose={() => setFenster(null)}
+          onGespeichert={gespeichert('„Für wen?“ gespeichert.')}
         />
       )}
       {fenster === 'bezahlung' && (

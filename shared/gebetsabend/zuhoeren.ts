@@ -10,6 +10,9 @@
 import type { PlayerZustand } from './zustand';
 import type { Zugang } from './zugang';
 
+/** Überschrift der Zuhören-Karte, solange es keinen Termin (oder keinen Titel) gibt. */
+export const KARTE_OHNE_TITEL = 'Nächste Übertragung';
+
 /** So oft fragt die Seite nach, ob die Technik gestartet, neu gestartet oder beendet hat. */
 export const NACHFRAGEN_MS = 20_000;
 

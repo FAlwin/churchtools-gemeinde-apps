@@ -55,7 +55,7 @@ export const TECHNIK_TEXT = {
     'Die Übertragung wurde auf einem anderen Gerät beendet oder neu gestartet – hier wird nicht mehr gesendet.',
   beendenFrage:
     'Alle, die gerade zuhören, werden getrennt. Beim nächsten Start gibt es ein neues Passwort.',
-  /** Statt „Gebetsabend zuhören“ auf dem Gerät, das sendet. */
+  /** Statt „Jetzt zuhören“ auf dem Gerät, das sendet. */
   nichtHierZuhoeren:
     'Du sendest von diesem Gerät. Zum Mithören bitte ein anderes Gerät nehmen – hier liefe der Ton wieder ins Mikrofon.',
 } as const;

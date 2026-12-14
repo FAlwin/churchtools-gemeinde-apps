@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ASKPASS,
+  standardStarter,
   batchText,
   lsAuswerten,
   lsPruefen,
@@ -264,6 +265,30 @@ describe('opensshPort (mit Attrappe für den Prozessstart – kein echter Aufruf
     expect(r.toString()).toBe('Hallo');
     expect(aufrufe[0].opt.stdin).toBe('get v1/.dateien inhalt\n');
     expect(aufrufe[0].opt.cwd).toContain('baudienst-');
+  });
+});
+
+describe('standardStarter – Zeitgrenze (W5-4b-1: nichts darf hängen bleiben)', () => {
+  it('ein Programm, das nicht endet, wird nach der Zeitgrenze beendet und das Ergebnis kommt trotzdem – mit zeitUeberschreitung', async () => {
+    const t0 = Date.now();
+    const r = await standardStarter('sleep', ['30'], {
+      env: { PATH: process.env.PATH ?? '' },
+      stdin: '',
+      zeitMs: 150,
+    });
+    expect(r.zeitUeberschreitung).toBe(true);
+    expect(r.code).not.toBe(0); // beendet durch SIGTERM (code null), nicht „fertig“
+    expect(Date.now() - t0).toBeLessThan(10_000);
+  });
+
+  it('ein Programm, das rechtzeitig endet, ist keine Überschreitung', async () => {
+    const r = await standardStarter('echo', ['hallo'], {
+      env: { PATH: process.env.PATH ?? '' },
+      stdin: '',
+      zeitMs: 10_000,
+    });
+    expect(r).toMatchObject({ code: 0, zeitUeberschreitung: false });
+    expect(r.stdout).toBe('hallo\n');
   });
 });
 

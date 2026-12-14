@@ -2,9 +2,15 @@
  * **Zurückschalten** (W5-3): stellt die `.htaccess` auf die vorherige vorhandene Version (`v<N>` unter der, die gerade online ist).
  * Gleicher Weg wie beim Umschalten: `.htaccess.neu` hochladen, `rename` darüber. Nichts wird gelöscht.
  *
- * Danach steht in der `.htaccess` der Fingerabdruck der alten Version (er steht in deren `.dateien`). Der nächste Lauf vergleicht ihn
- * mit dem lokalen Stand – ist der ein anderer, wird er als neue Version hochgeladen. **Das Zurückschalten hält also nur, bis sich
- * der Bau ändert** (oder bis der Dienst ausgesetzt wird); es ist für den Notfall gedacht, nicht als Dauerzustand.
+ * **Angehalten (W5-4b-1):** Danach steht in der `.htaccess` der Fingerabdruck der alten Version – ohne weitere Vorkehrung würde der
+ * nächste Takt den lokalen Stand sofort wieder hochladen und das Zurückschalten überschreiben. Darum legt dieser Befehl die Marke
+ * `.angehalten` an; mit ihr lädt der Dienst nichts hoch (`hochladen.ts`), bis `npm run weiter` sie löscht.
+ *
+ * **Reihenfolge: erst die Marke, dann das Umschalten** – nicht umgekehrt. Scheitert etwas nach der Marke, bleibt höchstens
+ * „angehalten, aber noch nicht zurückgeschaltet“: unschön, aber sicher (der Dienst fasst nichts an, `weiter` hebt es auf). Andersherum
+ * (erst umschalten, dann die Marke) bliebe bei einem Abbruch dazwischen „zurückgeschaltet, aber nicht angehalten“: der nächste Takt
+ * überschriebe die Notbremse binnen Minuten – genau der Zustand, den die Marke verhindern soll. Scheitert schon die Marke selbst,
+ * ist noch nichts geschaltet.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -17,10 +23,13 @@ import {
   FREMD_MELDUNG,
   HTACCESS,
   HTACCESS_NEU,
+  ANGEHALTEN,
+  PRUEF_KOPF,
   dateienLesen,
   fremdeEintraege,
   htaccess,
   htaccessLesen,
+  markeText,
   versionName,
   versionen,
 } from './webspace';
@@ -30,6 +39,9 @@ export interface ZurueckUmgebung {
   websiteAdresse: string;
   holen?: typeof fetch;
   zufall?: () => string;
+  jetzt?: () => number;
+  /** Der Grund, der in der Marke steht (kurz, nichts Geheimes). */
+  grund?: string;
   log?: (text: string) => void;
 }
 
@@ -37,21 +49,32 @@ export interface ZurueckErgebnis {
   ergebnis: 'zurueckgeschaltet' | 'abgebrochen';
   version: number | null;
   meldung: string;
+  /**
+   * Nur bei `abgebrochen` (W5-4b-2, für den Knopf): `true` = **endgültig** – ein neuer Versuch ändert nichts (fremde Dateien, keine
+   * `.htaccess`, keine ältere Version …) oder ist nicht mehr möglich (die Marke liegt schon, ein zweites Zurückschalten ginge noch
+   * eine Version weiter zurück). `false`/fehlt = **vorübergehend** (Netz, SFTP, HTTP-Prüfung vor dem ersten Schreiben): wiederholen.
+   */
+  endgueltig?: boolean;
 }
 
 export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebnis> {
   const holenHttp = u.holen ?? fetch;
   const log = u.log ?? (() => undefined);
-  const abbruch = (meldung: string): ZurueckErgebnis => ({
+  let markeGelegt = false;
+  const abbruch = (meldung: string, endgueltig = false): ZurueckErgebnis => ({
     ergebnis: 'abgebrochen',
     version: null,
-    meldung,
+    // Nach der Marke gibt es keinen zweiten Versuch (er sähe „schon angehalten“): Der Zustand ist sicher, der Rest Handarbeit.
+    endgueltig: endgueltig || markeGelegt,
+    meldung: markeGelegt
+      ? `${meldung} Die Marke ${ANGEHALTEN} bleibt: Der Dienst lädt nichts hoch, bis „npm run weiter“ sie löscht.`
+      : meldung,
   });
   const status = async (pfad: string): Promise<number | null> => {
     try {
       const res = await holenHttp(`${u.websiteAdresse}${pfad}`, {
         redirect: 'manual',
-        headers: { 'cache-control': 'no-cache' },
+        headers: { 'cache-control': 'no-cache', [PRUEF_KOPF]: '1' },
         signal: AbortSignal.timeout(30_000),
       });
       return res.status;
@@ -64,7 +87,7 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
     try {
       const res = await holenHttp(`${u.websiteAdresse}${pfad}`, {
         redirect: 'manual',
-        headers: { 'cache-control': 'no-cache' },
+        headers: { 'cache-control': 'no-cache', [PRUEF_KOPF]: '1' },
         signal: AbortSignal.timeout(30_000),
       });
       return res.status === 200 ? (await res.arrayBuffer()).byteLength : null;
@@ -88,29 +111,33 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
     if (fremd.length > 0)
       return abbruch(
         `${FREMD_MELDUNG}: ${fremd.slice(0, 5).join(', ')}${fremd.length > 5 ? ' …' : ''}.`,
+        true,
       );
     if (!wurzel.some((e) => e.name === HTACCESS && !e.ordner))
       return abbruch(
         'Auf dem Webspace ist keine .htaccess – es ist nichts online, das zurückgeschaltet werden könnte.',
+        true,
       );
     const alt = await u.sftp.holen(HTACCESS);
     const online = htaccessLesen(alt.toString('utf8'));
     if (!online)
       return abbruch(
         'Die .htaccess auf dem Webspace stammt nicht vom Bau-Dienst – nichts geändert.',
+        true,
       );
 
     const davor = versionen(wurzel).filter((n) => n < online.version);
     if (davor.length === 0)
       return abbruch(
         `Unter ${versionName(online.version)} gibt es keine ältere Version – nichts geändert.`,
+        true,
       );
     const ziel = Math.max(...davor);
     const liste = dateienLesen(
       (await u.sftp.holen(`${versionName(ziel)}/${DATEIEN}`)).toString('utf8'),
     );
     if (!liste)
-      return abbruch(`${versionName(ziel)} hat keine lesbare ${DATEIEN} – nichts geändert.`);
+      return abbruch(`${versionName(ziel)} hat keine lesbare ${DATEIEN} – nichts geändert.`, true);
     // Die Version muss ganz da sein (kein halber Upload): Prüfdateien per HTTP, Status 200 und die Größe aus der Liste.
     for (const d of liste.dateien.filter((x) => pruefDateien(liste.dateien).includes(x.pfad))) {
       const laenge = await laengeVon(`/${versionName(ziel)}/${d.pfad}`);
@@ -120,6 +147,17 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
         );
     }
 
+    // Die Marke zuerst (Begründung oben). Liegt sie schon da, bleibt ihre Zeit erhalten.
+    if (!wurzel.some((e) => e.name === ANGEHALTEN)) {
+      tmp ??= await mkdtemp(join(tmpdir(), 'baudienst-'));
+      await writeFile(
+        join(tmp, ANGEHALTEN),
+        markeText((u.jetzt ?? Date.now)(), u.grund ?? 'zurückgeschaltet per Befehl'),
+      );
+      await u.sftp.ausfuehren([`put ${ANGEHALTEN} ${ANGEHALTEN}`], { lokalerOrdner: tmp });
+      markeGelegt = true;
+      log(`${ANGEHALTEN} angelegt`);
+    }
     await schalten(htaccess(ziel, liste.fingerabdruck));
     log(`.htaccess zeigt auf ${versionName(ziel)}`);
 
@@ -139,10 +177,12 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
     return {
       ergebnis: 'zurueckgeschaltet',
       version: ziel,
-      meldung: `Zurückgeschaltet von ${versionName(online.version)} auf ${versionName(ziel)}. Der nächste Lauf lädt den lokalen Stand wieder hoch, wenn er sich davon unterscheidet.`,
+      meldung: `Zurückgeschaltet von ${versionName(online.version)} auf ${versionName(ziel)}. Der Dienst ist angehalten (${ANGEHALTEN}) und lädt nichts hoch – „npm run weiter --workspace=baudienst“ stellt ihn wieder an.`,
     };
   } catch (e) {
-    return abbruch(`${e instanceof Error ? e.message : 'Unerwarteter Fehler'} – nichts geändert.`);
+    return abbruch(
+      `${e instanceof Error ? e.message : 'Unerwarteter Fehler'}${markeGelegt ? '.' : ' – nichts geändert.'}`,
+    );
   } finally {
     if (tmp) await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
   }

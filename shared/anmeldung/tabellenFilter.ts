@@ -20,7 +20,8 @@ import {
   type ListenAnmeldung,
   type ListenPerson,
 } from './liste';
-import { spaltenKatalog, summenFrage, zahlAus } from './tabelle';
+import { spaltenKatalog, summenFrage, zahlAus, ZUGANG_SPALTE } from './tabelle';
+import { ZUGANG_TEXT, ZUGANG_ZUSTAENDE, zugangRelevant } from './zugangStatus';
 import { listeGelesenText } from './zeilenListe';
 import { zahlText } from './feldwert';
 import { AMPEL_TEXT, ampelDerPerson, nachweisArtVon, type AmpelWert } from './nachweisAmpel';
@@ -41,6 +42,8 @@ export function filterArt(e: OeffentlicheEinstellungen, spalte: string): FilterA
   if (art !== null)
     return (e.nachweise ?? []).some((b) => b.artGruppeId === art) ? 'antworten' : null;
   switch (spalte) {
+    case ZUGANG_SPALTE:
+      return zugangRelevant(e) ? 'antworten' : null;
     case 'bezahlt':
     case 'status':
       return 'antworten';
@@ -91,6 +94,7 @@ export function filterAntworten(e: OeffentlicheEinstellungen, spalte: string): s
   if (art !== null) return nachweisAntworten(e, art);
   if (spalte === 'bezahlt') return ['bezahlt', 'offen'];
   if (spalte === 'status') return ['Platz', 'Warteliste'];
+  if (spalte === ZUGANG_SPALTE) return ZUGANG_ZUSTAENDE.map((z) => ZUGANG_TEXT[z]);
   const f = frageZu(e, spalte);
   if (!f) return [];
   if (f.typ === 'janein') return ['Ja', 'Nein'];
@@ -100,7 +104,13 @@ export function filterAntworten(e: OeffentlicheEinstellungen, spalte: string): s
 
 /** Steht die Spalte an der Person (Status, Alter, Fragen je Person)? Dann prüft der Filter je Person (E4). */
 export function personenSpalte(e: OeffentlicheEinstellungen, spalte: string): boolean {
-  if (spalte === 'status' || spalte === 'alter' || nachweisArtVon(spalte) !== null) return true;
+  if (
+    spalte === 'status' ||
+    spalte === 'alter' ||
+    spalte === ZUGANG_SPALTE ||
+    nachweisArtVon(spalte) !== null
+  )
+    return true;
   const f = frageZu(e, spalte) ?? summenFrage(e, spalte);
   return !!f && e.formular.person.includes(f);
 }
@@ -167,6 +177,7 @@ function antwortenVon(
   if (spalte === 'bezahlt')
     return x.bezahlt && (x.betragCent ?? 0) > 0 ? ['bezahlt'] : x.zahlungOffen ? ['offen'] : [];
   if (spalte === 'status') return p ? [p.status === 'wartet' ? 'Warteliste' : 'Platz'] : [];
+  if (spalte === ZUGANG_SPALTE) return p?.zugang ? [ZUGANG_TEXT[p.zugang]] : [];
   if (nachweisArtVon(spalte) !== null) {
     const a = p ? ampelDerPerson(e.nachweisLage, spalte, p.personId) : null;
     return a ? [AMPEL_TEXT[a.wert]] : [];

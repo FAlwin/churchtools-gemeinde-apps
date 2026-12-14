@@ -26,6 +26,7 @@ const stufe = (name: string) => screen.getByLabelText<HTMLSelectElement>(feld(na
 beforeEach(() => {
   r.ladeWerDarfWas.mockResolvedValue({
     bildablage: true,
+    baudienst: true,
     rollen: ROLLEN,
     ist: [
       { rolle: 1, stufe: 'leitung' },
@@ -50,6 +51,7 @@ describe('Wer darf was', () => {
   it('ein Mischzustand wird als „Weicht ab“ gezeigt – gewählt ist dann der Vorschlag der Rolle', async () => {
     r.ladeWerDarfWas.mockResolvedValue({
       bildablage: true,
+      baudienst: true,
       rollen: ROLLEN,
       ist: [
         { rolle: 1, stufe: 'leitung' },
@@ -146,6 +148,7 @@ describe('Wer darf was – Untergruppen (W3b-4a)', () => {
   beforeEach(() => {
     r.ladeWerDarfWas.mockResolvedValue({
       bildablage: true,
+      baudienst: true,
       rollen: ROLLEN,
       ist: [
         { rolle: 1, stufe: 'leitung' },
@@ -248,6 +251,7 @@ describe('Wer darf was – Abnahme W3b-4a (W3b-4b)', () => {
   it('die Auswahlfelder tragen den Gruppennamen – gleich benannte Rollen in Website und Untergruppe sind unterscheidbar', async () => {
     r.ladeWerDarfWas.mockResolvedValue({
       bildablage: true,
+      baudienst: true,
       rollen: ROLLEN,
       ist: [],
       untergruppen: [

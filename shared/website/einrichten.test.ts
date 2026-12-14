@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   einrichtungAus,
   einrichtungsStand,
+  baudienstKategorie,
   kategorienFuer,
+  kuerzelBaudienst,
   kuerzelEntwuerfe,
   kuerzelLesen,
   kuerzelVeroeffentlicht,
@@ -50,6 +52,7 @@ describe('einrichtungAus', () => {
       name: 'Website Team',
       entwuerfe: 10,
       veroeffentlicht: 11,
+      baudienst: 12,
     });
   });
 
@@ -75,6 +78,28 @@ describe('einrichtungAus', () => {
       { id: 5, shorty: kuerzelEntwuerfe(7), name: 'Website: Entwürfe · A' },
     ];
     expect(einrichtungAus(liste)?.entwuerfe).toBe(5);
+  });
+});
+
+describe('Status-Kategorie des Bau-Dienstes (W5-4a)', () => {
+  it('„Einrichten“ legt sie als dritte Kategorie an – Kürzel `baudienst-g<ID>`, Name nach dem Muster der anderen', () => {
+    const [, , b] = kategorienFuer(7, 'Website – Team');
+    expect(b).toEqual(baudienstKategorie(7, 'Website – Team'));
+    expect(b.kuerzel).toBe(kuerzelBaudienst(7));
+    expect(b.kuerzel).toBe('baudienst-g7');
+    expect(b.name).toBe('Website: Bau-Dienst · Website – Team');
+  });
+
+  it('sie ist keine Website und keine Untergruppe: `kuerzelLesen` kennt sie nicht', () => {
+    expect(kuerzelLesen('baudienst-g7')).toBeNull();
+  });
+
+  it('eine eingerichtete Website OHNE sie bleibt „fertig“ (sonst sperrte das alle Redakteure aus), `baudienst` ist null', () => {
+    const alt = kategorien(7).slice(0, 2);
+    const e = einrichtungAus(alt)!;
+    expect(e.baudienst).toBeNull();
+    expect(einrichtungsStand(e, false)).toBe('fertig');
+    expect(einrichtungsStand(e, true)).toBe('fertig');
   });
 });
 
@@ -147,6 +172,7 @@ describe('einrichtungAus erkennt die Website NUR über entwuerfe-g (W3b-4a)', ()
       name: 'Website',
       entwuerfe: 104,
       veroeffentlicht: 105,
+      baudienst: 106,
     });
     expect(einrichtungAus([...liste].reverse())?.gruppe).toBe(344);
   });
@@ -163,6 +189,7 @@ describe('einrichtungAus erkennt die Website NUR über entwuerfe-g (W3b-4a)', ()
       name: 'Website',
       entwuerfe: 104,
       veroeffentlicht: null,
+      baudienst: null,
     });
   });
 });

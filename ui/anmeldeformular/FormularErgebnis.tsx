@@ -1,4 +1,5 @@
 import { type Abgeschickt, type PersonErgebnis } from '@shared/anmeldung/senden';
+import { EINLADUNG_TEXT } from '@shared/anmeldung/einladung';
 import s from './AnmeldeFormular.module.scss';
 
 const ERGEBNIS_TEXT: Record<PersonErgebnis, string> = {
@@ -81,6 +82,8 @@ export function Ergebnis({
           {p.length > 1 ? ' – für jede Person eine eigene' : ''}.
         </p>
       )}
+      {/* L4: nur mit Haken „Zugang zu ChurchTools“ – ein Satz; die Anmeldung gilt in jedem Fall. */}
+      {fertig.einladung && <p>{EINLADUNG_TEXT[fertig.einladung]}</p>}
       {offen.length > 0 && (
         <>
           <p>{fertig.meldung}</p>

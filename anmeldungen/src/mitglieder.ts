@@ -17,6 +17,7 @@ import {
   type VerlaufRoh,
 } from '@shared/anmeldung/liste';
 import { adresseVonPerson } from '@shared/anmeldung/adresse';
+import { einladungStatusAus, moechteZugangIds } from '@shared/anmeldung/zugangStatus';
 import { leitungsRollen } from './einrichten';
 
 /** Mehr gibt ChurchTools beim Verlauf nicht her – und es gibt keine Seiten (gemessen 19.10.2026). */
@@ -51,6 +52,7 @@ async function personenLaden(ids: number[]): Promise<Map<number, PersonDaten>> {
       geburtstag: p.birthday || null,
       adresse: adresseVonPerson(p),
       ...(p.sexId != null ? { sexId: p.sexId } : {}),
+      einladung: einladungStatusAus(p.invitationStatus),
     });
   return m;
 }
@@ -65,8 +67,16 @@ export async function gruppenfelderLaden(id: number): Promise<Map<number, CtGrup
 /**
  * **Der Stand einer Veranstaltung** – `null`, wenn man die Mitglieder nicht sehen darf (403, dauerhaft). Verlauf,
  * Gruppenfelder und Personen sind Zugaben: Fehlt dafür das Recht, gibt es keine Absagen bzw. keine E-Mail.
+ *
+ * `einladungGruppe` (L5): die Einladungsgruppe „Zugang zu ChurchTools“ – wer dort aktiv Mitglied ist, „möchte Zugang“.
+ * Auch sie ist eine Zugabe: 403 → unbekannt (`null`, kein „möchte Zugang“, kein „kein Zugang“ – nichts geraten). Ein
+ * vorübergehender Fehler wirft wie bei Verlauf, Feldern und Personen: Die Liste lädt dann neu, statt mit stillschweigend
+ * fehlenden Etiketten dazustehen.
  */
-export async function ladeMitglieder(id: number): Promise<GeladenerStand | null> {
+export async function ladeMitglieder(
+  id: number,
+  einladungGruppe?: number,
+): Promise<GeladenerStand | null> {
   let roh: MitgliedRoh[];
   let leitung: Set<number>;
   try {
@@ -78,9 +88,17 @@ export async function ladeMitglieder(id: number): Promise<GeladenerStand | null>
     if (verboten(x)) return null;
     throw x;
   }
-  const [verlauf, felder] = await Promise.all([
+  const [verlauf, felder, moechte] = await Promise.all([
     ohne403(ctDaten<VerlaufRoh[]>(`/groups/${id}/members/history?limit=${VERLAUF_MAX}`), []),
     ohne403(gruppenfelderLaden(id), new Map<number, CtGruppenfeld>()),
+    einladungGruppe === undefined
+      ? Promise.resolve(new Set<number>())
+      : ohne403(
+          ctAlleSeiten<MitgliedRoh>(`/groups/${einladungGruppe}/members`, 200).then((l) =>
+            moechteZugangIds(l, leitung),
+          ),
+          null,
+        ),
   ]);
   const ids = [
     ...roh.filter((m) => !leitung.has(m.groupTypeRoleId ?? -1)).map((m) => m.personId!),
@@ -88,7 +106,7 @@ export async function ladeMitglieder(id: number): Promise<GeladenerStand | null>
   ].filter((x) => typeof x === 'number');
   const personen = await ohne403(personenLaden(ids), new Map<number, PersonDaten>());
   return {
-    ...mitgliederstandAus(roh, verlauf, felder, leitung, personen),
+    ...mitgliederstandAus(roh, verlauf, felder, leitung, personen, moechte),
     verlaufGekuerzt: verlauf.length >= VERLAUF_MAX,
   };
 }

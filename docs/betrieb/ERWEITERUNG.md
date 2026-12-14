@@ -83,6 +83,11 @@ gelten für beide Spalten gleich.
 > nicht mehr vergeben als oben: ChurchTools schützt die Daten einer Kategorie nicht je Eintrag. Wer
 > „Einstellungen der Musik App" bearbeiten darf, kann die Einstellungen der ganzen Gemeinde überschreiben;
 > wer Kategorien löschen darf, kann die App lahmlegen. Die beiden Kategorien gehören der App – nicht löschen.
+>
+> **„Bearbeiten“ schließt Löschen ein** (gemessen 11.12. und 14.12.2026, Test-Instanz): Wer „Daten in Kategorie
+> bearbeiten“ hat, kann einen Wert auch ohne „Daten in Kategorie löschen“ löschen; wer nur sieht, kann weder ändern noch
+> löschen (403). Ein fehlendes Löschrecht schützt also nichts – wem man Bearbeiten gibt, gibt man Löschen mit. Ein
+> Admin mit „bearbeiten“ an „Einstellungen der Musik App“ kann den Wert also auch löschen.
 
 ### Weitere Rechte – Vorschlag
 

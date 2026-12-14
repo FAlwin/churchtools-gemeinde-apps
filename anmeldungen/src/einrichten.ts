@@ -17,6 +17,13 @@ import { angemeldeteId } from '@ui/ct/ich';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import { gemeindeEinstellungenLesen } from '@ui/anmeldeformular/gemeindeAblage';
 import { mapLimit } from '@shared/ct/mapLimit';
+import {
+  gleicheWahl,
+  stammdatenAus,
+  wahlAus,
+  type FuerWenStammdaten,
+  type FuerWenWahl,
+} from '@shared/anmeldung/fuerWen';
 import { gemerkt } from './gemerkt';
 import {
   SYSTEMFELDER,
@@ -49,6 +56,7 @@ import {
 } from '@shared/anmeldung/uebersicht';
 import { felderNeuZuordnen, systemfeldAnlage } from '@shared/anmeldung/felder';
 import { neueEinstellungen, type Vorlage } from '@shared/anmeldung/vorlagen';
+import type { VorlagenPlaetze } from '@shared/anmeldung/vorlagenAblage';
 import {
   mitGewaehltemTermin,
   terminImKalender,
@@ -60,6 +68,7 @@ import {
 import {
   darfAblaeufe,
   darfAnlegen,
+  darfEinladen as darfEinladenAus,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
 } from '@shared/anmeldung/rechte';
@@ -85,6 +94,9 @@ interface GruppeRoh {
     groupStatusId?: number;
     groupTypeId?: number;
     imageUrl?: string | null;
+    /** Für wen? (L3) – flach in `information`, wie ChurchTools sie liefert und beim PATCH annimmt (Messung L2-0 e). */
+    targetGroupId?: number | null;
+    ageGroupIds?: number[];
   };
   settings?: {
     maxMembers?: number | null;
@@ -121,6 +133,7 @@ export async function anmeldungsArt(): Promise<number | null> {
 function globaleRechte(): Promise<{
   churchdb?: Record<string, unknown>;
   churchcal?: Record<string, unknown>;
+  churchcore?: Record<string, unknown>;
 }> {
   return gemerkt('/permissions/global');
 }
@@ -160,6 +173,15 @@ export async function darfAblaeufeEinrichten(id: number): Promise<boolean> {
   return darfAblaeufe(rechte, global.churchdb);
 }
 
+/**
+ * Darf man in dieser Veranstaltung Personen zu ChurchTools einladen? (L5, E117) Das gruppeninterne Recht der Leitung oder
+ * global „Personen einladen“. Wirft bei einem Lesefehler – wer das aufruft, zeigt dann den Menüpunkt nicht (nie raten).
+ */
+export async function darfEinladen(id: number): Promise<boolean> {
+  const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
+  return darfEinladenAus(rechte, global.churchcore);
+}
+
 /** Darf man diese Veranstaltung einrichten und freigeben? */
 export async function darfVeranstaltungEinrichten(id: number): Promise<boolean> {
   const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
@@ -184,27 +206,34 @@ function alsText(e: OeffentlicheEinstellungen, sichtbar?: string): string {
 }
 
 /**
- * **Die Adresse des öffentlichen Formulars in die Einstellungen der Veranstaltung** (Paket L, L2b, E113) – die EINE
- * Stelle: Jeder Weg, der Einstellungen in die Beschreibung schreibt, geht durch `einstellungenSchreiben` (Speichern,
- * Anlegen, Freigeben, Kopieren, Vorlagen, Wiederherstellen, Reparieren). Ein Mitglied ohne Rechte kann die Einstellungen
- * der Gemeinde nicht lesen, die Beschreibung der Veranstaltung schon; „Anmelden“ liest die Adresse dort.
+ * **Was die Gemeinde dem Formular mitgibt, in die Einstellungen der Veranstaltung** – die EINE Stelle: Jeder Weg, der
+ * Einstellungen in die Beschreibung schreibt, geht durch `einstellungenSchreiben` (Speichern, Anlegen, Freigeben,
+ * Kopieren, Vorlagen, Wiederherstellen, Reparieren). Ein Mitglied ohne Rechte und das anonyme Formular können die
+ * Einstellungen der Gemeinde nicht lesen, die Beschreibung der Veranstaltung schon.
+ * - die **Adresse des öffentlichen Formulars** (Paket L, L2b, E113) – „Anmelden“ liest sie dort;
+ * - die **Einladungsgruppe** „Zugang zu ChurchTools“ (L4, E115) – das Formular zeigt damit den freiwilligen Haken.
  * Gilt die Gemeinde-Einstellung, steht sie drin. Kennt man sie gerade nicht (ChurchTools antwortet nicht, kein Recht,
  * noch nicht eingerichtet), bleibt die bisherige Angabe stehen – ein Aussetzer löscht sie nicht. Ohne beides: kein Feld.
  */
-async function mitFormularAdresse(
+async function mitGemeindeAngaben(
   e: OeffentlicheEinstellungen,
 ): Promise<OeffentlicheEinstellungen> {
-  let adresse: string | null = null;
+  let gemeinde: { formularAdresse: string | null; einladungGruppe?: number | null } | null = null;
   try {
-    adresse = (
-      await gemeindeEinstellungenLesen(modulPort, () => modulId('Die Erweiterung „Anmeldungen“'))
-    ).formularAdresse;
+    gemeinde = await gemeindeEinstellungenLesen(modulPort, () =>
+      modulId('Die Erweiterung „Anmeldungen“'),
+    );
   } catch {
-    // vorübergehend nicht lesbar: die bisherige Adresse behalten
+    // vorübergehend nicht lesbar: die bisherigen Angaben behalten
   }
-  const { formularAdresse: _alt, ...ohne } = e;
-  const neu = adresse ?? _alt;
-  return neu ? { ...ohne, formularAdresse: neu } : ohne;
+  const { formularAdresse: _alt, einladungGruppe: _altGruppe, ...ohne } = e;
+  const adresse = gemeinde?.formularAdresse ?? _alt;
+  const einladung = gemeinde?.einladungGruppe ?? _altGruppe;
+  return {
+    ...ohne,
+    ...(adresse ? { formularAdresse: adresse } : {}),
+    ...(einladung ? { einladungGruppe: einladung } : {}),
+  };
 }
 
 /**
@@ -214,7 +243,7 @@ async function mitFormularAdresse(
  */
 async function einstellungenSchreiben(id: number, e: OeffentlicheEinstellungen): Promise<void> {
   const vorher = (await gruppe(id)).information?.note;
-  const text = alsText(await mitFormularAdresse(e), sichtbarerText(vorher));
+  const text = alsText(await mitGemeindeAngaben(e), sichtbarerText(vorher));
   await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ note: text }) });
   if ((await gruppe(id)).information?.note !== text)
     throw new NichtUebernommen('die Einstellungen');
@@ -285,13 +314,60 @@ export async function reparieren(id: number): Promise<OeffentlicheEinstellungen 
 /** Name, Status (1 aktiv, 2 Entwurf) und Titelbild einer Veranstaltung. */
 export async function kopfVon(
   id: number,
-): Promise<{ name: string; statusId: number; bildUrl: string | null }> {
+): Promise<{ name: string; statusId: number; bildUrl: string | null; fuerWen: FuerWenWahl }> {
   const g = await gruppe(id);
   return {
     name: g.name,
     statusId: Number(g.information?.groupStatusId),
     bildUrl: g.information?.imageUrl || null,
+    fuerWen: wahlAus(g.information),
   };
+}
+
+/**
+ * **Zielgruppe und Altersgruppen zur Auswahl** (L3, Karte „Für wen?“) – die Stammdaten der Gruppen in ChurchTools.
+ *
+ * **Gemessen 14.12.2026** (Test-Instanz): `GET /group/targetgroups` und `GET /group/agegroups` – lesbar für Admin, Leitung
+ * ohne Admin und einfache Mitglieder (`/group/masterdata` gibt es nicht, 404). Eine fehlende Liste ist leer. **403 → `null`**
+ * („nicht lesbar“: die Karte zeigt es an, die Seite lädt trotzdem; ein 401 einer angemeldeten Person macht `ctAnfrage`
+ * schon zu einem 403, `KeinSpeicherRecht`). Alles andere wirft – ein echtes 401 (abgemeldet), Netz, 5xx, Bremse, 404 –,
+ * damit es nicht als „es gibt keine“ durchgeht.
+ */
+export async function ladeFuerWenStammdaten(): Promise<FuerWenStammdaten | null> {
+  try {
+    const [z, a] = await Promise.all([
+      ctDaten<unknown>('/group/targetgroups'),
+      ctDaten<unknown>('/group/agegroups'),
+    ]);
+    return stammdatenAus(z, a);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return null;
+    throw e;
+  }
+}
+
+/**
+ * **„Für wen?“ speichern** (L3): Zielgruppe und Altersgruppen **flach** im `PATCH /groups/{id}` (gemessen; unter
+ * `information` verschachtelt wäre es ein stiller No-op, 200 ohne Wirkung) – danach nachgelesen und verglichen, sonst
+ * `NichtUebernommen`. 403: Das darf nur, wer die Gruppe bearbeiten darf – eine Leitung ohne dieses Recht bekommt es von
+ * ChurchTools verweigert (Messung L2-0 f); die Meldung sagt das in Klartext.
+ */
+export async function speichereFuerWen(id: number, w: FuerWenWahl): Promise<void> {
+  try {
+    await ctAnfrage(`/groups/${id}`, {
+      method: 'PATCH',
+      body: json({ targetGroupId: w.zielgruppeId, ageGroupIds: w.altersgruppeIds }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403)
+      throw new ApiError(
+        403,
+        'Zielgruppe und Altersgruppen darf nur ändern, wer die Gruppe in ChurchTools bearbeiten darf. Bitte jemanden aus dem Team mit diesem Recht fragen.',
+      );
+    throw e;
+  }
+  if (!gleicheWahl(wahlAus((await gruppe(id)).information), w))
+    throw new NichtUebernommen('„Für wen?“');
 }
 
 /** Größtes Titelbild, das die Erweiterung hochlädt – größere Fotos vorher verkleinern. */
@@ -474,7 +550,7 @@ export async function systemfelderNachziehen(id: number): Promise<OeffentlicheEi
  * must be present. Not both.“ (echte Prüfung A9-1, 24.10.2026, Kopie von Gruppe 60). Darum beim Anlegen, Kopieren und
  * Freigeben – die eine Stelle dafür, jedes Mal nachgelesen.
  */
-async function ohneBestaetigungsmail(id: number): Promise<void> {
+export async function ohneBestaetigungsmail(id: number): Promise<void> {
   await ctAnfrage(`/groups/${id}`, {
     method: 'PATCH',
     body: json({ emailVerificationMode: 'existing' }),
@@ -710,6 +786,18 @@ export async function speichereAnmeldung(id: number, a: AnmeldeEinstellungen): P
   }
 }
 
+/**
+ * **Plätze und Warteliste aus einer eigenen Vorlage übernehmen** (A5c) – an der neuen Gruppe, über `speichereAnmeldung`
+ * (flach geschickt, nachgelesen, wirft `NichtUebernommen`). Der Zeitraum (ab/bis) bleibt, wie er ist: frisch gelesen und
+ * unverändert zurückgeschickt – er gehört zum Datum, nicht zur Vorlage. Steht schon dasselbe da (neue Veranstaltung:
+ * unbegrenzt, keine Warteliste), wird nichts geschrieben.
+ */
+export async function plaetzeUebernehmen(id: number, p: VorlagenPlaetze): Promise<void> {
+  const jetzt = await anmeldungVon(id);
+  if (jetzt.maxPlaetze === p.max && jetzt.warteliste === p.warteliste) return;
+  await speichereAnmeldung(id, { ...jetzt, maxPlaetze: p.max, warteliste: p.warteliste });
+}
+
 /** Liest Zeitraum, Plätze, Warteliste. */
 export async function anmeldungVon(id: number): Promise<AnmeldeEinstellungen> {
   const s = (await gruppe(id)).settings ?? {};
@@ -779,7 +867,7 @@ export async function leitungsRollen(): Promise<Set<number>> {
   return new Set(rollen.filter(istLeitung).map((r) => r.id));
 }
 
-async function leiterRolle(gruppenart: number): Promise<number> {
+export async function leiterRolle(gruppenart: number): Promise<number> {
   const rollen = await gemerkt<RolleRoh[]>('/group/roles');
   const r = rollen.find((x) => x.groupTypeId === gruppenart && istLeitung(x));
   if (!r) throw new ApiError(422, 'Die Gruppenart dieser Veranstaltung hat keine Leiter-Rolle.');
@@ -1078,6 +1166,8 @@ export interface Stand {
   statusId: number;
   einstellungen: OeffentlicheEinstellungen;
   anmeldung: AnmeldeEinstellungen;
+  /** Für wen (L3) – ohne Angabe bleibt es beim Zurückschreiben, wie es ist. */
+  fuerWen?: FuerWenWahl;
 }
 
 /**
@@ -1094,6 +1184,8 @@ export async function wiederherstellen(id: number, alt: Stand): Promise<void> {
   const a = await anmeldungVon(id);
   if (JSON.stringify(a) !== JSON.stringify(alt.anmeldung))
     await speichereAnmeldung(id, alt.anmeldung);
+  if (alt.fuerWen && !gleicheWahl(wahlAus(jetzt.information), alt.fuerWen))
+    await speichereFuerWen(id, alt.fuerWen);
   if (jetzt.information?.groupStatusId !== alt.statusId) await setzeStatus(id, alt.statusId);
 }
 

@@ -26,6 +26,8 @@ export type Abschicken = (a: {
   nur?: number[];
   /** Anmelde-Nr. (A6-5a) – einmal je Formular, bei „noch einmal“ dieselbe. */
   nr: string;
+  /** L4: Haken „Zugang zu ChurchTools“ gesetzt – nur beim ersten Absenden, nie bei „noch einmal“. */
+  einladen?: boolean;
 }) => Promise<Abgeschickt>;
 
 /**
@@ -90,6 +92,7 @@ export function useAbsenden({
   baukasten,
   onAbsenden,
   spamschutz = true,
+  einladen = false,
 }: {
   e: OeffentlicheEinstellungen;
   antworten: Antworten;
@@ -101,6 +104,8 @@ export function useAbsenden({
   onAbsenden?: Abschicken;
   /** Aus im Login (L2): Wer angemeldet ist, ist kein Bot – die Mindest-Ausfüllzeit würde nur das schnelle Abschicken blocken. */
   spamschutz?: boolean;
+  /** L4: Der Haken „Zugang zu ChurchTools“ ist gesetzt (nur öffentliches Formular mit Einladungsgruppe). */
+  einladen?: boolean;
 }) {
   const [fehler, setFehler] = useState<string[]>([]);
   const [fertig, setFertig] = useState<Abgeschickt | null>(null);
@@ -150,6 +155,7 @@ export function useAbsenden({
           ergebnis: 'angemeldet',
         })),
         mail: kontaktVon(e, antworten).mail,
+        ...(einladen ? { einladung: 'eingeladen' as const } : {}),
       });
       return;
     }
@@ -166,7 +172,14 @@ export function useAbsenden({
     setSendet(true);
     setSendeFehler(null);
     try {
-      setFertig(await onAbsenden({ antworten, wahl: { option, extras }, nr }));
+      setFertig(
+        await onAbsenden({
+          antworten,
+          wahl: { option, extras },
+          nr,
+          ...(einladen ? { einladen } : {}),
+        }),
+      );
     } catch (fehler) {
       // Vorübergehend ist nicht endgültig: Die Eingaben bleiben stehen, ein zweiter Klick versucht es noch einmal.
       setSendeFehler(fehler instanceof Error ? fehler.message : 'Das hat nicht geklappt.');

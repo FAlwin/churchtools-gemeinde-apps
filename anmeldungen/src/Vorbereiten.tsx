@@ -22,7 +22,8 @@ import { AnmeldeLinkKarte } from './AnmeldeLink';
 import { NachweiseKarte } from './NachweiseKarte';
 import { PreiseKarte, ProbeRechnen, type PreisFenster } from './Preise';
 import { Karte, Zeile } from './VeranstaltungKarte';
-import { DatenschutzKarte, MailsKarte } from './VorbereitenKarten';
+import { DatenschutzKarte, FuerWenKarte, MailsKarte, type FuerWenStamm } from './VorbereitenKarten';
+import type { FuerWenWahl } from '@shared/anmeldung/fuerWen';
 import { WER_TEXT, datumText } from './anzeige';
 import {
   ersterOffener,
@@ -55,6 +56,7 @@ export type VorbereitenFenster =
   | 'freigeben'
   | 'mails'
   | 'einrichten'
+  | 'fuerwen'
   | { preis: PreisFenster };
 
 export interface VorbereitenProps {
@@ -74,6 +76,9 @@ export interface VorbereitenProps {
   /** Darf einrichten, was an den Mails fehlt (Recht für Routinen). */
   darfMails: boolean;
   kalender: KalenderVergleich | null;
+  /** Für wen (L3): Zielgruppe und Altersgruppen der Gruppe, dazu die Stammdaten für die Namen. */
+  fuerWen: FuerWenWahl;
+  fuerWenStamm: FuerWenStamm;
   /** Hinweise der Nachprüfung (`null` = lädt oder ließ sich nicht prüfen, 0 auch ohne Recht zum Ansehen). */
   hinweise: number | null;
   /** Ändert sich nach jedem Neuladen der Seite – der Anmeldelink prüft dann neu. */
@@ -187,6 +192,11 @@ export function Vorbereiten(p: VorbereitenProps) {
               </Zeile>
               <Zeile titel="Kontakt">{e.kontakt || '–'}</Zeile>
             </Karte>
+            <FuerWenKarte
+              wahl={p.fuerWen}
+              stamm={p.fuerWenStamm}
+              onBearbeiten={bearbeiten('fuerwen')}
+            />
           </>
         );
       case 'formular':

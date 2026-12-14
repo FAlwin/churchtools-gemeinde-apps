@@ -323,8 +323,8 @@ export function Seiten({
       else
         setMeldung(
           r.grund === 'geaendert'
-            ? 'Die Seite ist online. Danach wurde sie noch einmal geändert – diese Änderung ist noch nicht freigegeben, die Seite bleibt unter „Freigaben“.'
-            : 'Die Seite ist online. Ihr Status ließ sich aber gerade nicht zurücksetzen – unter „Freigaben“ kannst du das noch einmal versuchen.',
+            ? 'Die Seite ist freigegeben. Danach wurde sie noch einmal geändert – diese Änderung ist noch nicht freigegeben, die Seite bleibt unter „Freigaben“.'
+            : 'Die Seite ist freigegeben. Ihr Status ließ sich aber gerade nicht zurücksetzen – unter „Freigaben“ kannst du das noch einmal versuchen.',
         );
       // Verschoben, aber im alten Bereich nicht entfernt (W3b-4b): nicht verschweigen.
       const bleibt = namen ? bleibtHinweis(s.titel, r.bleibtIn, namen) : null;

@@ -84,3 +84,32 @@ Bestätigungsmail enthält den Link **„Deine Anmeldung“**. Eine Veranstaltun
 - **Historie:** neu mit L2b (11.12.2026)
 
 </details>
+
+### TF-ANMELDEN-04 · Sortieren nach „Für wen?“ und grau im Fenster (L3)
+
+**Das brauchst du:** In der Test-Instanz eine Testperson mit Familie (z. B. Frau mit Sohn), Zugriff auf „Anmelden“; vier
+Veranstaltungen, jede vorher in „Anmeldungen“ gespeichert: eine mit Zielgruppe **Frauen**, eine mit einer **Altersgruppe 0-12** (die
+ein Admin einmal in ChurchTools unter den Stammdaten der Gruppen anlegt), eine mit Zielgruppe **Männer** und eine **ohne Angabe**
+(TF-ANM-18 stellt sie ein). **Nur Test-Instanz.**
+
+**Das muss passieren:** Oben stehen die Veranstaltungen, die zu mindestens einer Person der Familie passen – die Frauen-Veranstaltung
+mit „passt für …“ (nur die Frau), die mit Altersgruppe 0-12 mit dem Kind (wenn ChurchTools dessen Geburtstag nennt; sonst für alle
+Kinder), die ohne Angabe ohne Etikett. „Männer“ steht zugeklappt unter **Weitere offene Veranstaltungen (1)** und lässt sich dort
+anmelden. Im Fenster ist eine Person, die nicht passt, grau mit „passt laut Ausschreibung nicht“ und nicht vorgewählt, aber
+anhakbar.
+
+1. Als Testperson **Anmelden** öffnen: Reihenfolge und Etiketten prüfen.
+2. **Weitere offene Veranstaltungen** auf- und zuklappen (auch mit der Tastatur: Tab, Enter).
+3. Bei der Altersgruppen-Veranstaltung **Anmelden**: die Erwachsene ist grau und nicht vorgewählt; anhaken geht; **Weiter** geht.
+4. Nur Veranstaltungen ohne Einschränkung vorhanden: kein Klappbereich.
+5. Das Geburtsdatum des Kindes in ChurchTools ändern (vor/nach dem Beginn der Veranstaltung): Das Alter zählt vom **ersten Tag** der
+   Veranstaltung, am Geburtstag selbst schon das neue Alter.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/fuerWen.ts`, `shared/anmeldung/offene.ts`, `anmelden/src/VeranstaltungenListe.tsx`, `anmelden/src/AnmeldeFenster.tsx`, `anmelden/src/laden.ts`
+- **Automatisiert:** teilweise – `fuerWen.test.ts` (Männer/Frauen, Altersgrenzen am ersten Tag, offene Grenzen, mehrere Gruppen, unbekannt = passt, Sortieren), `App.test.tsx` (Klappbereich), `AnmeldeFenster.test.tsx` (grau, nicht vorgewählt), `laden.test.ts` (Profil); welche Daten ChurchTools zu Kindern liefert, nur in der Test-Instanz
+- **Historie:** neu mit L3 (14.12.2026)
+
+</details>

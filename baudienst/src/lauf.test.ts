@@ -19,6 +19,7 @@ import { einheitSpeichern, seiteSpeichern } from '@shared/website/speicher';
 import type { Seite } from '@shared/website/modell';
 import { baustein, seite, seiteMit } from '@shared/website/website.testdaten';
 import {
+  STANDARD_ZEITZONE,
   lauf,
   nurLesend,
   standardQuellen,
@@ -94,7 +95,7 @@ interface Welt {
   /** Hakt sich vor die Antworten von ChurchTools (API und Dateien). */
   ctUeberschreibe: { f: ((url: string) => Response | null) | null };
   bildUeberschreibe: { f: ((url: string) => Response | Promise<Response | null> | null) | null };
-  laufen: (o?: { noindex?: boolean }) => Promise<LaufErgebnis>;
+  laufen: (o?: { noindex?: boolean; erzwingen?: boolean }) => Promise<LaufErgebnis>;
 }
 
 let aufraeumen: string[] = [];
@@ -158,6 +159,7 @@ async function welt(): Promise<Welt> {
         skriptText: SKRIPT,
         holen,
         jetzt: t.jetzt,
+        ...(o.erzwingen ? { erzwingen: true } : {}),
       }),
   };
 }
@@ -228,6 +230,25 @@ describe('lauf – der Normalfall', () => {
     expect(w.t.aufrufe.some((a) => a.url.includes('/customdatacategories/1/'))).toBe(false);
   });
 
+  it('meldet die jüngste Freigabe (Kopf-Zeit der Veröffentlicht-Kategorien) – auch bei „unverändert“ und bei einem Abbruch NACH dem Lesen; vor dem Lesen gibt es keine', async () => {
+    const w = await welt();
+    await grundstand(w);
+    await aendern(w); // schreibt eine Seite mit Zeit T3
+    const r = await w.laufen();
+    expect(r.freigabeZeit).toBe(T3.toISOString());
+    expect((await w.laufen()).freigabeZeit).toBe(T3.toISOString()); // unverändert
+    void w.s.lege(ONLINE, 'Unfug'); // blockiert, aber gelesen
+    const b = await w.laufen();
+    expect(b.ergebnis).toBe('abgebrochen');
+    expect(b.freigabeZeit).toBe(T3.toISOString());
+    const v = await welt();
+    v.ctUeberschreibe.f = (url) =>
+      url.endsWith('/api/custommodules') ? v.t.json(503, { message: 'weg' }) : null;
+    const vor = await v.laufen();
+    expect(vor.ergebnis).toBe('abgebrochen');
+    expect(vor.freigabeZeit).toBeUndefined();
+  });
+
   it('der Schlüssel steht in keiner Adresse außer der Anmeldung, nie in einer Bild-Anfrage', async () => {
     const w = await welt();
     await grundstand(w);
@@ -276,6 +297,35 @@ describe('lauf – unverändert und Ersetzen', () => {
     expect(w.bildAufrufe).toHaveLength(bilder);
     expect(w.t.aufrufe.filter((a) => a.url.includes('/files/'))).toHaveLength(schrift);
     expect(await abzug(w.ziel)).toEqual(vorher);
+  });
+
+  it('erzwungener Neubau (W5-4b-1): gleicher Fingerabdruck, trotzdem neu gebaut – Bilder und Schriften werden neu geholt; danach wieder unverändert', async () => {
+    const w = await welt();
+    await grundstand(w);
+    const erster = await w.laufen();
+    const vorher = await abzug(w.ziel);
+    const bilder = w.bildAufrufe.length;
+    const r = await w.laufen({ erzwingen: true });
+    expect(r.ergebnis).toBe('gebaut');
+    expect(r.fingerabdruck).toBe(erster.fingerabdruck);
+    expect(w.bildAufrufe.length).toBe(bilder * 2);
+    expect(await abzug(w.ziel)).toEqual(vorher); // gleicher Inhalt, nur frisch geholt
+    expect((await namen(w.ziel)).sort()).toEqual(['.baudienst.json', 'aktuell']);
+    expect((await w.laufen()).ergebnis).toBe('unveraendert');
+  });
+
+  it('das Ergebnis nennt die Zeitzone der Gemeinde (der Takt rechnet damit „täglich 03:00“); ohne Angabe der Rückfall; bei Abbruch vorher keine', async () => {
+    const w = await welt();
+    await grundstand(w);
+    w.ctUeberschreibe.f = (url) =>
+      url.endsWith('/api/config') ? w.t.json(200, { timezone: 'America/New_York' }) : null;
+    expect((await w.laufen()).zeitzone).toBe('America/New_York');
+    w.ctUeberschreibe.f = (url) => (url.endsWith('/api/config') ? w.t.json(200, {}) : null);
+    expect((await w.laufen()).zeitzone).toBe(STANDARD_ZEITZONE);
+    w.ctUeberschreibe.f = (url) => (url.endsWith('/api/custommodules') ? w.t.json(500, {}) : null);
+    const abbruch = await w.laufen();
+    expect(abbruch.ergebnis).toBe('abgebrochen');
+    expect(abbruch.zeitzone).toBeUndefined();
   });
 
   it('fehlt aktuell, wird trotz gleichem Fingerabdruck neu gebaut (sonst bliebe die Website leer)', async () => {

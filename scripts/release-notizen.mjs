@@ -29,7 +29,7 @@ export const APPS = {
   anmeldungen: /Anmeldung/,
   organigramm: /Organigramm/,
   protokolle: /Protokolle/,
-  gebetsabend: /Gebetsabend/,
+  gebetsabend: /Gemeinde-Stream|Gebetsabend/,
   website: /Website/,
 };
 const ALLE = /alle Apps|alle Erweiterungen|gemeinsam/;
@@ -59,7 +59,7 @@ export function ueberschriftFehler(kopf) {
   if (!(art in GEZEIGT))
     return `„${kopf}“: Art „${art}“ unbekannt – erlaubt sind ${[...Object.keys(GEZEIGT), ...NUR_INTERN].join(', ')}`;
   if (!Object.values(APPS).some((r) => r.test(zusatz)) && !ALLE.test(zusatz))
-    return `„${kopf}“: In der Klammer fehlt die App (Musik-App, Dienstplaner, Anmeldungen, Organigramm, Protokolle, Gebetsabend, Website – oder „alle Apps“), sonst landet der Eintrag in keiner Release-Beschreibung`;
+    return `„${kopf}“: In der Klammer fehlt die App (Musik-App, Dienstplaner, Anmeldungen, Organigramm, Protokolle, Gemeinde-Stream (früher Gebetsabend), Website – oder „alle Apps“), sonst landet der Eintrag in keiner Release-Beschreibung`;
   return null;
 }
 

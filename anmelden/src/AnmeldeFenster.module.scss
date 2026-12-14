@@ -55,6 +55,17 @@
   cursor: default;
 }
 
+// Passt laut Zielgruppe/Altersgruppe nicht (L3): grau, aber anhakbar – die Regel sortiert, sie sperrt nicht.
+.passtNicht {
+  color: var(--text3);
+}
+
+.passtNichtText {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .name {
   flex: 1;
   min-width: 0;

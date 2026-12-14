@@ -102,6 +102,7 @@ describe('ladeStart', () => {
       name: 'Website',
       entwuerfe: 20,
       veroeffentlicht: 21,
+      baudienst: 22,
     });
     expect(s.stand).toBe('fertig');
   });
@@ -127,6 +128,45 @@ describe('Zugang: aus den EIGENEN Rechten (W3b-1), nicht daraus, ob man die Grup
   it('Rechte an Entwürfe UND Veröffentlicht → „leitung“ – auch ohne Mitglied der Gruppe zu sein', async () => {
     alsPerson([], schreibt(ENTWUERFE, VEROEFFENTLICHT));
     expect(await ladeStart()).toMatchObject({ admin: false, zugang: WEBSITE_LEITUNG });
+  });
+
+  it('W5-4b-2: `notbremse` – nur mit Anlegen + Ändern an der Status-Kategorie (ohne Löschen); sonst nicht', async () => {
+    const BAU = 22; // `kategorienFuer`: die dritte Kategorie
+    const block = (extra: Record<string, number[]>) => ({
+      website: {
+        'create custom data': [ENTWUERFE, VEROEFFENTLICHT],
+        'edit custom data': [ENTWUERFE, VEROEFFENTLICHT],
+        'delete custom data': [ENTWUERFE, VEROEFFENTLICHT],
+        ...extra,
+      },
+    });
+    alsPerson(
+      [],
+      block({
+        'create custom data': [ENTWUERFE, VEROEFFENTLICHT, BAU],
+        'edit custom data': [ENTWUERFE, VEROEFFENTLICHT, BAU],
+      }),
+    );
+    expect(await ladeStart()).toMatchObject({ notbremse: true });
+    // Redakteur und Leitung vor dem Knopf: schreiben dort nicht.
+    alsPerson([], block({}));
+    expect(await ladeStart()).toMatchObject({ notbremse: false });
+    alsPerson([], schreibt(ENTWUERFE));
+    expect(await ladeStart()).toMatchObject({ notbremse: false });
+    // Nur eines von beiden reicht nicht.
+    alsPerson([], block({ 'create custom data': [ENTWUERFE, VEROEFFENTLICHT, BAU] }));
+    expect(await ladeStart()).toMatchObject({ notbremse: false });
+    // Admin allein ohne das Recht an der Kategorie: nein.
+    alsPerson([], ADMIN);
+    expect(await ladeStart()).toMatchObject({ notbremse: false });
+  });
+
+  it('W5-4b-2: ohne Status-Kategorie (nicht eingerichtet) gibt es keinen Knopf', async () => {
+    kategorien.mockResolvedValue(beide.slice(0, 2));
+    alsPerson([], {
+      website: { 'create custom data': [22], 'edit custom data': [22] },
+    });
+    expect(await ladeStart()).toMatchObject({ notbremse: false });
   });
 
   it('Rechte nur an Entwürfe → „redakteur“', async () => {

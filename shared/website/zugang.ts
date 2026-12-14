@@ -30,7 +30,7 @@
  */
 import { verwaltetGruppen } from '../anmeldung/rechte';
 import { meineGruppen, type RohMitgliedschaft } from '../ct/gruppen';
-import { modulRechteAus } from '../ct/modulRechte';
+import { anlegenUndAendernIn, modulRechteAus } from '../ct/modulRechte';
 import type { UntergruppenKategorie } from './einrichten';
 import type { Seite } from './modell';
 import { MODUL_KUERZEL } from './rechte';
@@ -66,6 +66,18 @@ export function istAdmin(global: unknown): boolean {
 export function schreibtIn(global: unknown): number[] {
   const block = (global as Record<string, unknown> | null | undefined)?.[MODUL_KUERZEL];
   return modulRechteAus(block).aendern;
+}
+
+/**
+ * **Darf die Person den Bau-Dienst anhalten und fortsetzen?** (W5-4b-2) – genau dann, wenn sie in der Status-Kategorie
+ * `baudienst-g<ID>` Werte **anlegen und ändern** darf (ihr Wunsch liegt dort). Das Recht bekommt die Leitung der Website über
+ * „Rechte setzen“ (`sollRechte`); es gibt **kein** Löschen. Kein Admin-Vorrang: Wer das Recht in ChurchTools nicht hat, dessen Klick
+ * scheiterte nur – die Oberfläche zeigt den Knopf nicht, wenn sie es vorher weiß. `null`/fehlende Kategorie: nein.
+ */
+export function darfNotbremse(global: unknown, baudienst: number | null | undefined): boolean {
+  if (baudienst === null || baudienst === undefined) return false;
+  const block = (global as Record<string, unknown> | null | undefined)?.[MODUL_KUERZEL];
+  return anlegenUndAendernIn(block).includes(baudienst);
 }
 
 /** Leitet die Person diese Gruppe? (Nur noch für den Hinweis „Rechte fehlen“ – den Zugang bestimmen die Rechte.) */

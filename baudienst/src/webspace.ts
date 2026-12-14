@@ -6,6 +6,7 @@
  * <Webspace-Ordner>/          wird auf https://neu.ecg-donrath.de/ ausgeliefert
  *   .htaccess                 zeigt auf EINE Version (Kommentarzeile „# baudienst v<N> <fingerabdruck>“)
  *   .htaccess.neu             nur während des Umschaltens
+ *   .angehalten               die Angehalten-Marke (W5-4b-1): da = der Dienst lädt nichts hoch und schaltet nichts um
  *   v1/ v2/ v3/               je ein kompletter Stand der Website; darin `.dateien` = Liste aller Dateien (zum gezielten Löschen)
  * ```
  *
@@ -37,6 +38,10 @@ export function sicherPfad(pfad: string): string {
 
 export const HTACCESS = '.htaccess';
 export const HTACCESS_NEU = '.htaccess.neu';
+/** Die Angehalten-Marke (W5-4b-1): Datei im Wurzelordner, eine Zeile `<ISO-Zeit> <Grund>`. Mit ihr lädt der Dienst nichts hoch und schaltet nichts um. */
+export const ANGEHALTEN = '.angehalten';
+/** Der Kopf, mit dem der Bau-Dienst `/v<N>/…` direkt abruft (sonst 404, siehe `htaccess`). Kein Geheimnis – er verhindert nur doppelte Adressen für Besucher und Suchmaschinen. */
+export const PRUEF_KOPF = 'X-Baudienst-Pruefung';
 /** Die Liste aller Dateien einer Version – liegt im Versionsordner, ist per `.htaccess` gesperrt. */
 export const DATEIEN = '.dateien';
 
@@ -60,14 +65,14 @@ export interface Eintrag {
 
 /**
  * Die Einträge im Wurzelordner des Webspace, die **nicht** vom Dienst stammen (sortiert; `.` und `..` zählen nicht). Erlaubt sind
- * nur `.htaccess`, `.htaccess.neu` (je eine Datei) und `v<Zahl>` (je ein Ordner). Eine Datei namens `v3` oder ein Ordner `.htaccess`
- * ist fremd. Leer = in Ordnung.
+ * nur `.htaccess`, `.htaccess.neu`, `.angehalten` (je eine Datei) und `v<Zahl>` (je ein Ordner). Eine Datei namens `v3` oder ein Ordner
+ * `.htaccess` ist fremd. Leer = in Ordnung.
  */
 export function fremdeEintraege(eintraege: readonly Eintrag[]): string[] {
   return eintraege
     .filter((e) => e.name !== '.' && e.name !== '..')
     .filter((e) => {
-      if (e.name === HTACCESS || e.name === HTACCESS_NEU) return e.ordner;
+      if (e.name === HTACCESS || e.name === HTACCESS_NEU || e.name === ANGEHALTEN) return e.ordner;
       return !(versionAus(e.name) !== null && e.ordner);
     })
     .map((e) => e.name)
@@ -75,6 +80,24 @@ export function fremdeEintraege(eintraege: readonly Eintrag[]): string[] {
 }
 
 export const FREMD_MELDUNG = 'Webspace enthält fremde Dateien – nichts geschrieben';
+
+/**
+ * Der Inhalt der Angehalten-Marke: EINE Zeile `<ISO-Zeit> <Grund>`. Der Grund wird gesäubert (Zeilenumbrüche, Länge) und kommt aus
+ * dem Programm, nie aus Fremdem – trotzdem steht hier nichts Geheimes drin und es kommt nichts Geheimes hinein.
+ */
+export function markeText(zeit: number, grund: string): string {
+  const g = grund.replace(/\s+/g, ' ').trim().slice(0, 120);
+  return `${new Date(zeit).toISOString()} ${g}`.trim() + '\n';
+}
+
+/**
+ * Die Zeit aus der Marke (ISO-Text) – `null`, wenn der Inhalt nicht lesbar ist. **Ob** angehalten ist, entscheidet allein, dass die
+ * Datei da ist (eine leere, halb geschriebene oder fremd bearbeitete Marke hält trotzdem an – im Zweifel nichts hochladen).
+ */
+export function markeLesen(text: string): { seit: string; grund: string } | null {
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)(?: (.*))?$/m.exec(text);
+  return m && !Number.isNaN(Date.parse(m[1])) ? { seit: m[1], grund: m[2] ?? '' } : null;
+}
 
 /** Alle vorhandenen Versionsnummern, aufsteigend. */
 export function versionen(eintraege: readonly Eintrag[]): number[] {
@@ -120,6 +143,14 @@ export function htaccess(version: number, fingerabdruck: string): string {
     '',
     '# Die Dateiliste einer Version ist nur für den Bau-Dienst.',
     'RewriteRule (^|/)\\.dateien$ - [F]',
+    '',
+    '# Keine doppelten Adressen: /v<N>/… gibt es für Besucher nicht (404 mit der eigenen Seite). Nur der Bau-Dienst darf mit seinem',
+    `# Kopf ${PRUEF_KOPF} dorthin (er prüft eine neue Version, BEVOR sie online ist). Der interne Schritt unten und die`,
+    '# Fehlerseite (ErrorDocument) tragen REDIRECT_STATUS und sind ausgenommen.',
+    'RewriteCond %{REQUEST_URI} ^/v[0-9]+(/|$)',
+    'RewriteCond %{ENV:REDIRECT_STATUS} ^$',
+    `RewriteCond %{HTTP:${PRUEF_KOPF}} ^$`,
+    'RewriteRule ^ - [R=404,L]',
     '',
     '# Ordner ohne Schrägstrich am Ende: umleiten, bevor Apache es mit der Versionsnummer tut.',
     'RewriteCond %{REQUEST_URI} !^/v[0-9]+/',

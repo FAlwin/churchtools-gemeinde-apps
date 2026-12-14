@@ -42,9 +42,9 @@ beforeEach(() => {
 });
 
 describe('ladeStart', () => {
-  it('sucht das eigene Modul unter dem Namen des Gebetsabends und liest dessen Kategorien', async () => {
+  it('sucht das eigene Modul unter dem Namen des Gemeinde-Streams und liest dessen Kategorien', async () => {
     const s = await ladeStart();
-    expect(modul).toHaveBeenCalledWith('Die Erweiterung „Gebetsabend“');
+    expect(modul).toHaveBeenCalledWith('Die Erweiterung „Gemeinde-Stream“');
     expect(kategorien).toHaveBeenCalledWith(expect.anything(), 26);
     expect(daten).toHaveBeenCalledWith('/permissions/global');
     expect(s.einrichtung).toEqual({ zugang: 74, einstellungen: 75 });

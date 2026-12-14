@@ -10,6 +10,7 @@ import {
 import * as E from './einrichten';
 import * as VA from './vorlagenAblage';
 import { NeueVeranstaltung } from './NeueVeranstaltung';
+import { felderAnlegen } from './formularFelder';
 
 /**
  * Das Fenster „Neue Veranstaltung“ (A5, Entwurf v4 ④): Leer beginnen → eure Vorlagen ODER Vorschläge zum Start → Oder
@@ -20,6 +21,7 @@ vi.mock('./einrichten', async (original) => ({
   legeVeranstaltungAn: vi.fn(),
   kopiereVeranstaltung: vi.fn(),
   veranstaltungenVon: vi.fn(),
+  plaetzeUebernehmen: vi.fn(),
 }));
 vi.mock('./formularFelder', () => ({ felderAnlegen: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./vorlagenAblage', () => ({
@@ -40,6 +42,7 @@ function vorlage(
   gruppe: string,
   wer: 'einfach' | 'freizeit' | 'leer',
   von?: number,
+  plaetze?: { max: number | null; warteliste: boolean },
 ) {
   const v = vorlageAusWert({
     id: wertId,
@@ -50,6 +53,7 @@ function vorlage(
       heute: '2026-12-01',
       einstellungen: neueEinstellungen(wer),
       von,
+      plaetze,
     }),
   });
   return v as GespeicherteVorlage;
@@ -73,6 +77,8 @@ beforeEach(() => {
   va.entferneVorlage.mockReset();
   va.entfernenRechte.mockResolvedValue({ ich: 1, admin: false });
   e.veranstaltungenVon.mockResolvedValue([]);
+  e.plaetzeUebernehmen.mockReset();
+  e.plaetzeUebernehmen.mockResolvedValue(undefined);
 });
 
 describe('Womit beginnen? – ohne eigene Vorlagen', () => {
@@ -194,6 +200,84 @@ describe('Womit beginnen? – mit eigenen Vorlagen', () => {
       artId: 5,
       vorlage: EIGENE[0].einstellungen,
     });
+  });
+
+  it('Plätze und Warteliste der Vorlage (A5c): gesetzt NACH den Spalten, an der neuen Veranstaltung', async () => {
+    va.eigeneVorlagen.mockResolvedValue([
+      vorlage(11, 'Lobpreisfreizeit', 'Team', 'freizeit', 2, { max: 12, warteliste: true }),
+    ]);
+    e.legeVeranstaltungAn.mockResolvedValue(93);
+    const fertig = vi.fn();
+    render(<NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Freizeit Sommer' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Lobpreisfreizeit/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(fertig).toHaveBeenCalledWith(93));
+    expect(e.plaetzeUebernehmen).toHaveBeenCalledTimes(1);
+    expect(e.plaetzeUebernehmen).toHaveBeenCalledWith(93, { max: 12, warteliste: true });
+    expect(vi.mocked(felderAnlegen).mock.invocationCallOrder[0]).toBeLessThan(
+      e.plaetzeUebernehmen.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('eine alte Vorlage ohne Plätze: nichts wird gesetzt', async () => {
+    e.legeVeranstaltungAn.mockResolvedValue(93);
+    const fertig = vi.fn();
+    render(<NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Lobpreisfreizeit/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(fertig).toHaveBeenCalledWith(93));
+    expect(e.plaetzeUebernehmen).not.toHaveBeenCalled();
+  });
+
+  it('Setzen der Plätze scheitert: Fehler im Fenster, nicht fertig, nichts gelöscht', async () => {
+    va.eigeneVorlagen.mockResolvedValue([
+      vorlage(11, 'Lobpreisfreizeit', 'Team', 'freizeit', 2, { max: 12, warteliste: true }),
+    ]);
+    e.legeVeranstaltungAn.mockResolvedValue(93);
+    e.plaetzeUebernehmen.mockRejectedValue(
+      new E.NichtUebernommen('Zeitraum, Plätze oder Warteliste'),
+    );
+    const fertig = vi.fn();
+    render(<NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Lobpreisfreizeit/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Plätze/);
+    expect(fertig).not.toHaveBeenCalled();
+  });
+
+  it('Vorschlag und „leer“ setzen keine Plätze', async () => {
+    va.eigeneVorlagen.mockResolvedValue([]);
+    e.legeVeranstaltungAn.mockResolvedValue(93);
+    for (const knopf of [/Einfaches Event/, /Leer beginnen/]) {
+      const fertig = vi.fn();
+      const r = render(
+        <NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />,
+      );
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
+      fireEvent.click(await screen.findByRole('button', { name: knopf }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+      await waitFor(() => expect(fertig).toHaveBeenCalledWith(93));
+      r.unmount();
+    }
+    expect(e.plaetzeUebernehmen).not.toHaveBeenCalled();
+  });
+
+  it('„wie eine frühere“ setzt keine Plätze', async () => {
+    va.eigeneVorlagen.mockResolvedValue([]);
+    e.veranstaltungenVon.mockResolvedValue([{ id: 40, name: 'Kindertag 2026' }]);
+    e.kopiereVeranstaltung.mockResolvedValue(95);
+    const fertig = vi.fn();
+    render(<NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
+    await screen.findByRole('button', { name: /Einfaches Event/ });
+    fireEvent.click(screen.getByRole('button', { name: /Wie eine frühere/ }));
+    await screen.findByLabelText('Welche?');
+    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(fertig).toHaveBeenCalledWith(95));
+    expect(e.plaetzeUebernehmen).not.toHaveBeenCalled();
   });
 
   it('„Wie eine frühere“ bleibt daneben möglich', async () => {

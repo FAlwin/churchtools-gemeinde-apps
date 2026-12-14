@@ -1,0 +1,3 @@
+### Neu (Anmeldungen)
+
+- **Eigene Vorlagen merken sich Plätze und Warteliste:** „Als Vorlage speichern“ nimmt jetzt die Zahl der Plätze (oder „unbegrenzt“) und die Warteliste der Veranstaltung mit. Eine neue Veranstaltung aus „Eure Vorlagen“ beginnt damit gleich mit diesen Plätzen und dieser Warteliste. Der Anmeldezeitraum gehört zum Datum und wird nicht übernommen. Vorlagen, die vor dieser Änderung gespeichert wurden, bleiben, wie sie sind (unbegrenzt, ohne Warteliste) – wer sie neu speichert (gleicher Name ersetzt die alte), bekommt die Plätze dazu. Klappt das Setzen der Plätze nicht (zum Beispiel keine Verbindung), steht die Veranstaltung schon da und eine Fehlermeldung sagt es; die Plätze lassen sich dann unter „Anmeldung“ einstellen.

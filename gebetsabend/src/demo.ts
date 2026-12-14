@@ -91,7 +91,10 @@ export function demoStarten(fall: string): void {
         {
           id: 2,
           dataCategoryId: EINSTELLUNGEN,
-          value: dokument(EINSTELLUNGEN_DOKUMENT, { kalender: KALENDER, suchwort: 'Gebet' }),
+          value: dokument(EINSTELLUNGEN_DOKUMENT, {
+            kalender: KALENDER,
+            suchwort: 'Gemeindeabend',
+          }),
         },
       ],
     ],
@@ -159,7 +162,7 @@ export function demoStarten(fall: string): void {
       return antwort([
         { base: { id: 501, title: 'Gemeindeversammlung' }, calculated: { startDate: beginn } },
         {
-          base: { id: 502, title: 'Gebetsabend' },
+          base: { id: 502, title: 'Gemeindeabend' },
           calculated: { startDate: beginn, endDate: beginn.replace('18:30', '20:00') },
         },
       ]);

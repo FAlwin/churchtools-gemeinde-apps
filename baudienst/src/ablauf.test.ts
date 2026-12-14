@@ -197,20 +197,26 @@ describe('ablauf – Takt-Ausgang (W5-4b-1)', () => {
     });
   });
 
-  it('jede Abweichung macht den Lauf laut: gebaut, hochgeladen, ein Hinweis, Abbruch, ohne SFTP', async () => {
+  it('jede Abweichung macht den Lauf laut: gebaut, hochgeladen, Abbruch, ohne SFTP', async () => {
     const laut = async (l: LaufErgebnis, h: HochladenErgebnis | null) =>
       (await ausgang(l, h)).ruhig;
     expect(await laut(lauf('gebaut'), ohneHinweis('online-unveraendert'))).toBeNull();
     expect(await laut(lauf('unveraendert'), ohneHinweis('hochgeladen'))).toBeNull();
-    expect(
-      await laut(lauf('unveraendert', { hinweise: ['x'] }), ohneHinweis('online-unveraendert')),
-    ).toBeNull();
-    expect(
-      await laut(lauf('unveraendert'), { ...ohneHinweis('online-unveraendert'), hinweise: ['y'] }),
-    ).toBeNull();
     expect(await laut(lauf('unveraendert'), ohneHinweis('abgebrochen'))).toBeNull();
     expect(await laut(lauf('abgebrochen'), null)).toBeNull();
     expect(await laut(lauf('unveraendert'), null)).toBeNull();
+  });
+
+  it('Hinweise machen den Lauf nicht von selbst laut – sie gehen als `hinweise` an den Takt (Bau zuerst, dann Hochladen)', async () => {
+    expect(
+      await ausgang(lauf('unveraendert', { hinweise: ['x'] }), {
+        ...ohneHinweis('online-unveraendert'),
+        hinweise: ['y'],
+      }),
+    ).toMatchObject({ ruhig: 'unveraendert', hinweise: ['x', 'y'] });
+    expect(
+      await ausgang(lauf('unveraendert'), ohneHinweis('online-unveraendert')),
+    ).not.toHaveProperty('hinweise');
   });
 
   it('angehalten: Exit 0, ruhig „angehalten“, der Status geht mit der Zeit aus der Marke hinaus', async () => {

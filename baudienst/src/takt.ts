@@ -20,8 +20,9 @@
  *   dann beendet, HTTP-Abrufe 15–30 s). **Damit nie zwei Läufe gleichzeitig laufen, wartet der Takt vor dem nächsten Lauf, bis der
  *   überschrittene wirklich zu Ende ist** (ein Beenden-Signal bricht dieses Warten ab).
  * - **Eine Ausnahme beendet die Schleife nie.** Alles in einer Runde steht unter `try`; sie zählt als Fehler.
- * - **Ruhige Konsole:** Ein Lauf „lokal und online unverändert, keine Hinweise“ schreibt nichts, stattdessen höchstens stündlich
- *   eine Zeile „läuft – online unverändert seit …“. Alles andere (gebaut, hochgeladen, abgebrochen, Hinweise) wird wie im
+ * - **Ruhige Konsole:** Ein Lauf „lokal und online unverändert, keine neuen Hinweise“ schreibt nichts (dieselben Hinweise wie im
+ *   zuletzt ausgegebenen Lauf zählen nicht – sie stünden sonst alle 3 Minuten da), stattdessen höchstens stündlich
+ *   eine Zeile „läuft – online unverändert seit …“. Alles andere (gebaut, hochgeladen, abgebrochen, neue Hinweise) wird wie im
  *   Einzellauf geschrieben – die Zeilen eines Laufs werden dafür erst gesammelt und dann entweder ausgegeben oder verworfen.
  *   `angehalten` ist ebenso ruhig, nur **der erste** Lauf nach dem Anhalten steht in der Konsole.
  * - **Beenden** (`signal`, vom Betriebssystem: SIGTERM/SIGINT): im Leerlauf sofort, während eines Laufs erst nach dessen Ende – nie
@@ -141,6 +142,8 @@ export async function takt(u: TaktUmgebung, signal: AbortSignal): Promise<void> 
   let ruhigArt: 'unveraendert' | 'angehalten' | null = null;
   let ruhigSeit = jetzt();
   let letzteZeile = jetzt();
+  /** Die Hinweise des zuletzt ausgegebenen Laufs – gleiche Hinweise machen einen ruhigen Lauf nicht wieder laut. */
+  let letzteHinweise = '';
 
   ausgabe(
     `Bau-Dienst läuft im Takt: alle ${TAKT_MS / 60_000} Minuten ein Lauf, täglich ab ${String(ERZWINGEN_AB_STUNDE).padStart(2, '0')}:00 ein erzwungener Neubau.`,
@@ -200,7 +203,10 @@ export async function takt(u: TaktUmgebung, signal: AbortSignal): Promise<void> 
         const a = erg.a;
         if (a.zeitzone) zone = a.zeitzone;
         ok = a.code === 0;
-        if (ok && a.ruhig) {
+        const hinweise = (a.hinweise ?? []).join('\n');
+        const gleicheHinweise = hinweise === letzteHinweise;
+        letzteHinweise = hinweise;
+        if (ok && a.ruhig && gleicheHinweise) {
           // Ruhig: nichts schreiben – außer beim Anhalten (der erste Lauf danach steht da) und stündlich eine Zeile.
           if (a.ruhig !== ruhigArt) {
             ruhigSeit = start;

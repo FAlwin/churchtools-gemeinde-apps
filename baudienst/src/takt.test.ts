@@ -333,6 +333,22 @@ describe('takt – ruhige Konsole', () => {
     await t.beenden();
   });
 
+  it('dauerhafte Hinweise stehen nur beim ersten Mal da; geänderte Hinweise machen den Lauf wieder laut (Abnahme 14.12.)', async () => {
+    const mitMenue: AblaufAusgang = { ...ruhig, hinweise: ['Menü nicht veröffentlicht'] };
+    const mitBild: AblaufAusgang = {
+      ...ruhig,
+      hinweise: ['Menü nicht veröffentlicht', 'Bild fehlt'],
+    };
+    const t = start({
+      antworten: [mitMenue, mitMenue, mitMenue, mitMenue, mitBild, mitBild, mitBild],
+    });
+    await t.vor(20 * MIN); // Läufe bei 0, 3, 6, 9, 12, 15, 18
+    expect(t.aufrufe.length).toBe(7);
+    // Lauf 1 (erste Hinweise) und Lauf 5 (neuer Hinweis) stehen da – die Läufe mit denselben Hinweisen nicht.
+    expect(t.texte().filter((x) => x.startsWith('Lauf '))).toEqual(['Lauf 1', 'Lauf 5']);
+    await t.beenden();
+  });
+
   it('stündlich EINE Zeile „läuft – online unverändert seit …“ (seit dem ersten ruhigen Lauf)', async () => {
     const t = start();
     await t.vor(2 * STUNDE_MS + 5 * MIN);

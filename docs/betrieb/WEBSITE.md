@@ -1118,9 +1118,10 @@ eingespritzter Uhr; `start.ts` verkabelt nur). `npm run lokal` bleibt ein Einzel
 - **Obergrenze je Lauf: 10 Minuten.** Danach gilt der Lauf als Abbruch (Meldung in der Konsole, Wartezeit wie bei jedem Fehler). Der Lauf lässt
   sich von außen nicht abbrechen, seine Teile haben aber alle eigene Zeitgrenzen (`sftp` 60 s bzw. 5 min und das Kind wird dann beendet, HTTP-Abrufe
   15–30 s; bei Zeitüberschreitung `SIGTERM`, nach 3 s `SIGKILL`, `baudienst/src/sftp.ts`). **Der Takt wartet vor dem nächsten Lauf, bis der überschrittene wirklich zu Ende ist** – nie zwei gleichzeitig.
-- **Ruhige Konsole:** Ein Lauf „lokal und online unverändert, keine Hinweise“ schreibt nichts (auch nicht die Zeilen aus `lauf`/`hochladen`);
-  stattdessen höchstens stündlich eine Zeile „läuft – online unverändert seit 14.12., 09:00“. Gebaut, hochgeladen, abgebrochen und Hinweise stehen wie im
-  Einzellauf da. Bei `angehalten` steht nur der erste Lauf da, danach stündlich „läuft – Online-Stellen ist angehalten seit …“.
+- **Ruhige Konsole:** Ein Lauf „lokal und online unverändert, keine neuen Hinweise“ schreibt nichts (auch nicht die Zeilen aus `lauf`/`hochladen`);
+  stattdessen höchstens stündlich eine Zeile „läuft – online unverändert seit 14.12., 09:00“. Gebaut, hochgeladen, abgebrochen und **neue oder geänderte**
+  Hinweise stehen wie im Einzellauf da; dieselben Hinweise wie im zuletzt ausgegebenen Lauf (z. B. „Menü nicht veröffentlicht“) stehen nur einmal da –
+  sonst stünden sie alle 3 Minuten in der Konsole (Abnahme 14.12.). Bei `angehalten` steht nur der erste Lauf da, danach stündlich „läuft – Online-Stellen ist angehalten seit …“.
 - **Sauber beenden** (SIGTERM/SIGINT, `docker stop`): im Leerlauf sofort Exit 0; während eines Laufs läuft er zu Ende, dann Exit 0 – nie ein neuer Lauf
   danach (ein schon als überschritten gewerteter, hängender Lauf hält das Beenden nicht auf). Ein Lauf kann bis zu 10 Minuten dauern, deshalb braucht die Compose-Datei später **`stop_grace_period: 2m`** (der Upload ist ohnehin
   halb-sicher: neuer Ordner, Umschalten zuletzt; ein hart beendeter Lauf lässt höchstens einen Rest-Ordner `v<N>`; der nächste Lauf legt eine

@@ -12,7 +12,7 @@
  *   Ohne SFTP gibt es keinen Status: „online“ ließe sich nicht behaupten.
  * - **Angehalten (W5-4b-1):** Meldet das Hochladen `angehalten` (Marke auf dem Webspace), ist das kein Fehler (Exit 0); der Status
  *   `angehalten` geht mit der Zeit aus der Marke hinaus.
- * - **Ruhig (W5-4b-1):** `ablaufErgebnis` sagt zusätzlich, ob der Lauf „ruhig“ war (nichts geändert, keine Hinweise) – der Takt
+ * - **Ruhig (W5-4b-1):** `ablaufErgebnis` sagt zusätzlich, ob der Lauf „ruhig“ war (nichts geändert, keine Status-Hinweiszeile; die Bau-Hinweise gehen als `hinweise` mit, der Takt vergleicht sie) – der Takt
  *   (`takt.ts`) schreibt solche Läufe nicht in die Konsole. `ablauf` bleibt der Einzellauf mit dem Exit-Code.
  */
 import type { HochladenErgebnis } from './hochladen';
@@ -24,12 +24,18 @@ export interface AblaufAusgang {
   /** Exit-Code: 1, wenn irgendein Schritt abgebrochen hat, sonst 0. */
   code: number;
   /**
-   * `unveraendert`: lokal und online unverändert, ohne Hinweise. `angehalten`: lokal unverändert, Hochladen angehalten, ohne
-   * Hinweise. Sonst `null` – der Lauf hat etwas getan oder etwas zu sagen.
+   * `unveraendert`: lokal und online unverändert. `angehalten`: lokal unverändert, Hochladen angehalten. Hinweise stehen in
+   * `hinweise` (der Takt entscheidet über sie). Sonst `null` – der Lauf hat etwas getan oder etwas zu sagen.
    */
   ruhig: 'unveraendert' | 'angehalten' | null;
   /** Seit wann angehalten (aus der Marke), falls gemeldet. */
   angehaltenSeit?: string;
+  /**
+   * Die Hinweise des Laufs (Bau + Hochladen). Sie machen einen Lauf **nicht** von selbst laut – der Takt vergleicht sie mit denen des
+   * zuletzt ausgegebenen Laufs: Nur neue oder geänderte Hinweise kommen in die Konsole. Sonst stünden dauerhafte Hinweise („Menü nicht
+   * veröffentlicht“) alle 3 Minuten da – eine Warnung, die immer leuchtet, liest niemand (Abnahme 14.12.).
+   */
+  hinweise?: string[];
   /** Die Zeitzone der Gemeinde laut Lauf (`LaufErgebnis.zeitzone`). */
   zeitzone?: string;
   /**
@@ -106,9 +112,9 @@ export async function ablaufErgebnis(
     ...(h.angehaltenSeit ? { angehaltenSeit: h.angehaltenSeit } : {}),
     ...frei,
   });
-  const keineHinweise = r.hinweise.length === 0 && h.hinweise.length === 0 && !statusHinweis;
+  const hinweise = [...r.hinweise, ...h.hinweise];
   const ruhig =
-    keineHinweise && r.ergebnis === 'unveraendert'
+    !statusHinweis && r.ergebnis === 'unveraendert'
       ? h.ergebnis === 'online-unveraendert'
         ? 'unveraendert'
         : h.ergebnis === 'angehalten'
@@ -120,6 +126,7 @@ export async function ablaufErgebnis(
     ruhig,
     lokal: r.ergebnis,
     ...(h.angehaltenSeit ? { angehaltenSeit: h.angehaltenSeit } : {}),
+    ...(hinweise.length ? { hinweise } : {}),
     ...zeit,
   };
 }

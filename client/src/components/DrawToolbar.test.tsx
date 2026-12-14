@@ -109,3 +109,34 @@ describe('DrawToolbar – pro Gerät gemerkt (#231)', () => {
     expect(screen.getByLabelText('Werkzeugleiste ausklappen')).toBeTruthy();
   });
 });
+
+describe('DrawToolbar – mehrere Spalten, wenn die Höhe nicht reicht (#633)', () => {
+  /** jsdom rechnet kein Layout: Die Malfläche (offsetParent) mit fester Höhe vorgeben. */
+  function mitFlaeche(hoehe: number) {
+    const flaeche = document.createElement('div');
+    Object.defineProperty(flaeche, 'clientHeight', { value: hoehe });
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(flaeche);
+  }
+  function leiste() {
+    return screen.getByLabelText('Stift').closest('[data-spalten], div[class*="toolbar"]');
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('Handy quer (231 px Malfläche): drei Spalten, ohne Verschieben', () => {
+    mitFlaeche(231);
+    setup();
+    const el = leiste() as HTMLElement;
+    expect(el.dataset.spalten).toBe('3');
+    expect(el.style.getPropertyValue('--spalten')).toBe('3');
+    // Der am Griff gemerkte Versatz gilt mehrspaltig nicht – die Leiste füllt die Höhe ohnehin.
+    expect(el.style.getPropertyValue('--verschiebung')).toBe('');
+  });
+
+  it('genug Höhe: eine Spalte wie bisher, verschiebbar', () => {
+    mitFlaeche(800);
+    setup();
+    const el = leiste() as HTMLElement;
+    expect(el.dataset.spalten).toBeUndefined();
+    expect(el.style.getPropertyValue('--verschiebung')).toBe('0px');
+  });
+});

@@ -1847,6 +1847,8 @@ etwas von ChurchTools, so groß wie die Form es erlaubt. Sie meldet sich selbst 
    HH:MM“, die Anzeige bleibt stehen und läuft weiter herunter. WLAN an → das Band verschwindet.
 8. **Ohne Schlüssel hinter dem `#`** (Adresse nur mit `?login_token=`): Läuft die Sitzung ab (oder wird in ChurchTools abgemeldet),
    steht „Anmeldung abgelaufen – Adresse neu einrichten“. Mit Schlüssel hinter dem `#` meldet sie sich selbst wieder an.
+   **Steht das rote Band dauerhaft, obwohl das Netz da ist:** zuerst die Rechte des Kontos „Bühne“ aus Schritt 16 prüfen – ein fehlendes
+   Recht (z. B. für die Live-Agenda) sieht auf der Bühne genauso aus wie ein Netzausfall.
 9. **Kein Recht kaputt:** Das Konto „Bühne“ schreibt nichts – im Live-Verlauf und in den Einstellungen ändert sich durch die Bühne
    nichts.
 

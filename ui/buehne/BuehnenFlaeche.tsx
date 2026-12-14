@@ -76,7 +76,7 @@ export function BuehnenFlaeche({
           styles.flaeche,
           styles[fassung],
           a.art === 'mitte' && styles.mitte,
-          stand.schild && styles.mitSchild,
+          stand.schild !== null && styles.mitSchild,
         )}
       >
         {a.art === 'jetzt' ? (

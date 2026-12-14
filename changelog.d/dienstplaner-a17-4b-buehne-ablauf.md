@@ -7,6 +7,8 @@
 - In den **Einstellungen** gibt es für Planer den Abschnitt **„Bildschirme“**: „Adresse zusammenstellen …“ öffnet ein Fenster mit
   Ansicht, Aufbau, Erledigten und Dienstgruppen, einer Vorschau und der fertigen Adresse zum Kopieren. Der Schlüssel des Kontos „Bühne“
   steht dort nie – nur der Platzhalter `HIER`, den man im Bildschirm ersetzt. Gespeichert wird nichts.
+- Für Bildschirme mit Browser (Infoscreen, Raspberry Pi im Kiosk-Modus) gibt es einen schwarzen Hintergrund (`&hintergrund=schwarz`,
+  im Fenster „Für: Bildschirm mit Browser“) – für jede Ansicht. Ohne bleibt die Bühne durchsichtig für ProPresenter.
 
 ### Intern (Dienstplaner)
 

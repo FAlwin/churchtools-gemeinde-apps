@@ -7,7 +7,7 @@ import {
   type BuehnenEinstellung,
 } from './reiter';
 
-const VORGABE = { aufbau: 'jetzt', erledigt: 'grau', infos: 'alle' } as const;
+const VORGABE = { aufbau: 'jetzt', erledigt: 'grau', infos: 'alle', schwarz: false } as const;
 const BASIS = 'https://ecg.church.tools';
 
 describe('buehneAusAdresse', () => {
@@ -63,16 +63,19 @@ describe('buehnenAdresse – bauen und wieder lesen', () => {
     for (const ansicht of ANSICHTEN)
       for (const aufbau of AUFBAUTEN)
         for (const erledigt of ERLEDIGT)
-          for (const infos of INFOS) {
-            const e: BuehnenEinstellung = { ansicht, aufbau, erledigt, infos };
-            const adresse = buehnenAdresse(BASIS, e, 'dienstplaner');
-            const gelesen = buehneAusAdresse(adresse.slice(adresse.indexOf('#')));
-            expect(gelesen?.ansicht, adresse).toBe(ansicht);
-            // Aufbau, Erledigte und Infos gibt es nur bei „ablauf“ – sonst bleibt die Vorgabe.
-            expect(gelesen, adresse).toMatchObject(
-              ansicht === 'ablauf' ? { aufbau, erledigt, infos } : VORGABE,
-            );
-          }
+          for (const infos of INFOS)
+            for (const schwarz of [false, true]) {
+              const e: BuehnenEinstellung = { ansicht, aufbau, erledigt, infos, schwarz };
+              const adresse = buehnenAdresse(BASIS, e, 'dienstplaner');
+              const gelesen = buehneAusAdresse(adresse.slice(adresse.indexOf('#')));
+              expect(gelesen?.ansicht, adresse).toBe(ansicht);
+              expect(gelesen?.schwarz, adresse).toBe(schwarz);
+              // Aufbau, Erledigte und Infos gibt es nur bei „ablauf“ – sonst bleibt die Vorgabe.
+              const { schwarz: _s, ...ohneHintergrund } = VORGABE;
+              expect(gelesen, adresse).toMatchObject(
+                ansicht === 'ablauf' ? { aufbau, erledigt, infos } : ohneHintergrund,
+              );
+            }
   });
 
   it('der Schlüssel ist immer der Platzhalter – zweimal, nie ein echter', () => {
@@ -98,7 +101,7 @@ describe('buehnenAdresse – bauen und wieder lesen', () => {
     expect(
       buehnenAdresse(
         `${BASIS}/`,
-        { ansicht: 'ablauf', aufbau: 'liste', erledigt: 'weg', infos: [6, 5] },
+        { ansicht: 'ablauf', aufbau: 'liste', erledigt: 'weg', infos: [6, 5], schwarz: false },
         'dienstplaner',
       ),
     ).toBe(
@@ -106,11 +109,22 @@ describe('buehnenAdresse – bauen und wieder lesen', () => {
     );
   });
 
+  it('Hintergrund: ohne Angabe durchsichtig (ProPresenter), „schwarz“ für Bildschirme mit Browser', () => {
+    expect(buehneAusAdresse('#/buehne?login_token=x')?.schwarz).toBe(false);
+    expect(buehneAusAdresse('#/buehne?hintergrund=schwarz')?.schwarz).toBe(true);
+    expect(buehneAusAdresse('#/buehne?hintergrund=weiss')?.schwarz).toBe(false);
+    expect(
+      buehnenAdresse(BASIS, { ansicht: 'zeit', ...VORGABE, schwarz: true }, 'dienstplaner'),
+    ).toBe(
+      'https://ecg.church.tools/ccm/dienstplaner/?login_token=HIER#/buehne?login_token=HIER&ansicht=zeit&hintergrund=schwarz',
+    );
+  });
+
   it('Einstellungen des Ablaufs stehen bei anderen Fassungen nicht in der Adresse', () => {
     expect(
       buehnenAdresse(
         BASIS,
-        { ansicht: 'voll', aufbau: 'liste', erledigt: 'weg', infos: 'keine' },
+        { ansicht: 'voll', aufbau: 'liste', erledigt: 'weg', infos: 'keine', schwarz: false },
         'dienstplaner',
       ),
     ).not.toMatch(/aufbau|erledigt|infos/);

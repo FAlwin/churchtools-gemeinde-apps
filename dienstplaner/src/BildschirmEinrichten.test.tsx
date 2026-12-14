@@ -13,8 +13,10 @@ const GRUPPEN = [
   { id: 6, name: 'Musik' },
   { id: 7, name: 'Moderation' },
 ];
-const einstellung = (t: Parameters<typeof buehnenAdresse>[1]) =>
-  buehnenAdresse(ctBasis(), t, MODUL_KUERZEL);
+/** Die erwartete Adresse – ohne Angabe für ProPresenter (durchsichtig), wie das Fenster beginnt. */
+const einstellung = (
+  t: Omit<Parameters<typeof buehnenAdresse>[1], 'schwarz'> & { schwarz?: boolean },
+) => buehnenAdresse(ctBasis(), { schwarz: false, ...t }, MODUL_KUERZEL);
 const adressfeld = () => screen.getByLabelText<HTMLTextAreaElement>('Adresse');
 const wahl = (name: string, option: string) => {
   const knopf = Array.from(
@@ -65,6 +67,20 @@ describe('Fenster „Adresse zusammenstellen“', () => {
     expect(adressfeld().value).toBe(einstellung({ ansicht: fassung, ...ABLAUF_VORGABE }));
     const hash = adressfeld().value.slice(adressfeld().value.indexOf('#'));
     expect(buehneAusAdresse(hash)?.ansicht).toBe(fassung);
+  });
+
+  it('„Für: Bildschirm mit Browser“ → hintergrund=schwarz, für jede Ansicht; ProPresenter = durchsichtig', () => {
+    oeffnen();
+    expect(adressfeld().value).not.toContain('hintergrund');
+    wahl('Für', 'Bildschirm mit Browser');
+    expect(adressfeld().value).toBe(
+      einstellung({ ansicht: null, ...ABLAUF_VORGABE, schwarz: true }),
+    );
+    wahl('Ansicht', 'Ablauf');
+    const hash = adressfeld().value.slice(adressfeld().value.indexOf('#'));
+    expect(buehneAusAdresse(hash)).toMatchObject({ ansicht: 'ablauf', schwarz: true });
+    wahl('Für', 'ProPresenter');
+    expect(adressfeld().value).not.toContain('hintergrund');
   });
 
   it('Aufbau, Erledigte und Infos gibt es nur bei „Ablauf“', () => {

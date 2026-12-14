@@ -144,6 +144,11 @@ export interface BuehnenAdresse extends AblaufWahl {
   schluessel: string | null;
   ansicht: string | null;
   zustaende: boolean;
+  /**
+   * `hintergrund=schwarz`: für einen Bildschirm mit Browser (Infoscreen, Monitor am Bühnenrand). Ohne Angabe bleibt die Bühne
+   * durchsichtig – das braucht ProPresenter (Web-Füllung über dem Bühnen-Layout); im Browser läge die weiße Schrift sonst auf Weiß.
+   */
+  schwarz: boolean;
 }
 
 function infosAusAdresse(wert: string | null): BuehnenInfos {
@@ -166,6 +171,7 @@ export function buehneAusAdresse(hash: string): BuehnenAdresse | null {
     schluessel: q.get('login_token') || null,
     ansicht: q.get('ansicht'),
     zustaende: q.has('zustaende'),
+    schwarz: q.get('hintergrund') === 'schwarz',
     aufbau: aufbau === 'liste' ? 'liste' : ABLAUF_VORGABE.aufbau,
     erledigt: erledigt === 'weg' ? 'weg' : ABLAUF_VORGABE.erledigt,
     infos: infosAusAdresse(q.get('infos')),
@@ -175,6 +181,8 @@ export function buehneAusAdresse(hash: string): BuehnenAdresse | null {
 /** Was der Abschnitt „Bildschirme“ einstellt: die Fassung (`null` = automatisch nach Größe) und bei `ablauf` die Wahl. */
 export interface BuehnenEinstellung extends AblaufWahl {
   ansicht: Fassung | null;
+  /** Schwarzer Hintergrund für Bildschirme mit Browser; ohne = durchsichtig (ProPresenter). Gilt für jede Fassung. */
+  schwarz: boolean;
 }
 
 /** Der Platzhalter für den Schlüssel in einer zusammengestellten Adresse – den setzt man selbst ein, hier steht nie ein echter. */
@@ -189,6 +197,7 @@ export const SCHLUESSEL_PLATZHALTER = 'HIER';
 export function buehnenAdresse(basis: string, e: BuehnenEinstellung, kuerzel: string): string {
   const teile = [`login_token=${SCHLUESSEL_PLATZHALTER}`];
   if (e.ansicht) teile.push(`ansicht=${e.ansicht}`);
+  if (e.schwarz) teile.push('hintergrund=schwarz');
   if (e.ansicht === 'ablauf') {
     if (e.aufbau !== ABLAUF_VORGABE.aufbau) teile.push(`aufbau=${e.aufbau}`);
     if (e.erledigt !== ABLAUF_VORGABE.erledigt) teile.push(`erledigt=${e.erledigt}`);

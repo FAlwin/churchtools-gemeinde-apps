@@ -1881,7 +1881,8 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
 3. Die Adresse darunter ändert sich mit: ohne Besonderheiten `…#/buehne?login_token=HIER&ansicht=ablauf`, mit „Nur Liste“
    `&aufbau=liste`, mit „Ausgeblendet“ `&erledigt=weg`, mit abgewählten Gruppen `&infos=…` bzw. `&infos=keine`. Der Schlüssel steht
    **nur als `HIER`** (zweimal) darin. „Adresse kopieren“ → der Knopf sagt „Kopiert“, die Adresse liegt in der Zwischenablage.
-4. In der kopierten Adresse beide `HIER` durch den Schlüssel des Kontos „Bühne“ ersetzen und im Browser öffnen: keine
+4. **Für: „Bildschirm mit Browser“** wählen → die Adresse bekommt `&hintergrund=schwarz`; bei „ProPresenter“ fehlt es wieder. In der
+   kopierten Adresse beide `HIER` durch den Schlüssel des Kontos „Bühne“ ersetzen und im Browser öffnen: **schwarzer Grund**, keine
    ChurchTools-Leiste; oben **„Jetzt“** groß mit Titel, Zuständigen und Restzeit, darunter die Liste (Zeit, Titel · Zuständige, Dauer),
    unten Zeitkonto · Ende voraussichtlich · Uhr. **Vor Beginn** steht oben die gewohnte Anzeige („Gottesdienst beginnt in …“) und die
    Liste darunter.

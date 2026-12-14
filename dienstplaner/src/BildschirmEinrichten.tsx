@@ -42,6 +42,7 @@ export function BildschirmEinrichten({
   gruppen: readonly InfoGruppe[];
   onClose: () => void;
 }) {
+  const [fuer, setFuer] = useState<'pp' | 'browser'>('pp');
   const [ansicht, setAnsicht] = useState<AnsichtWahl>('auto');
   const [aufbau, setAufbau] = useState<BuehnenAufbau>(ABLAUF_VORGABE.aufbau);
   const [erledigt, setErledigt] = useState<BuehnenErledigt>(ABLAUF_VORGABE.erledigt);
@@ -52,6 +53,7 @@ export function BildschirmEinrichten({
   // Alle gewählt = „alle“ (auch eine später dazukommende Gruppe), keine = „keine“, sonst die Nummern.
   const einstellung: BuehnenEinstellung = {
     ansicht: ansicht === 'auto' ? null : ansicht,
+    schwarz: fuer === 'browser',
     aufbau,
     erledigt,
     infos:
@@ -88,6 +90,19 @@ export function BildschirmEinrichten({
         </FensterKnopf>
       }
     >
+      <div className={styles.feld}>
+        <span className={styles.beschriftung}>Für</span>
+        <Segment
+          verbunden
+          ariaLabel="Für"
+          value={fuer}
+          options={[
+            { value: 'pp', label: 'ProPresenter' },
+            { value: 'browser', label: 'Bildschirm mit Browser' },
+          ]}
+          onChange={setFuer}
+        />
+      </div>
       <div className={styles.feld}>
         <span className={styles.beschriftung}>Ansicht</span>
         <Segment

@@ -44,6 +44,7 @@ const ADRESSE: BuehnenAdresse = {
   schluessel: SCHLUESSEL,
   ansicht: 'voll',
   zustaende: false,
+  schwarz: false,
   ...ABLAUF_VORGABE,
 };
 const termin = (): CtEvent => ({
@@ -92,6 +93,15 @@ describe('BuehnenSeite', () => {
     unmount();
     expect(document.documentElement.hasAttribute(BUEHNE_ATTRIBUT)).toBe(false);
     expect(flaeche()).toBeNull();
+  });
+
+  it('durchsichtig für ProPresenter; mit hintergrund=schwarz (Bildschirm mit Browser) schwarz', async () => {
+    const { unmount } = render(<BuehnenSeite adresse={ADRESSE} />);
+    expect(flaeche()?.className).not.toMatch(/schwarz/);
+    unmount();
+    render(<BuehnenSeite adresse={{ ...ADRESSE, schwarz: true }} />);
+    expect(flaeche()?.className).toMatch(/schwarz/);
+    await waitFor(() => expect(screen.getByLabelText('Bühne').textContent).toContain('Begrüßung'));
   });
 
   it('niemand angemeldet → meldet mit dem Schlüssel neu an; lehnt ChurchTools ihn ab: „Anmeldung abgelaufen“', async () => {

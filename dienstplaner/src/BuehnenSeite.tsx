@@ -77,7 +77,10 @@ export function BuehnenSeite({ adresse }: { adresse: BuehnenAdresse }) {
     );
 
   return createPortal(
-    <div className={styles.buehne} {...{ [BEREICH_ATTRIBUT]: '', [FLAECHE_ATTRIBUT]: '' }}>
+    <div
+      className={`${styles.buehne}${adresse.schwarz ? ` ${styles.schwarz}` : ''}`}
+      {...{ [BEREICH_ATTRIBUT]: '', [FLAECHE_ATTRIBUT]: '' }}
+    >
       <div className={styles.innen}>{inhalt}</div>
     </div>,
     document.body,

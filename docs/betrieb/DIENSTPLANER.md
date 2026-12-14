@@ -838,7 +838,9 @@ quer). Jeder Bildschirm zeigt, was **in seiner Adresse** steht – gespeichert w
    Bühne selbst neu anmelden kann – die Sitzung lebt nur 24 Stunden, die Web-Füllung hält sie nicht einmal zuverlässig.
 
 4. **ProPresenter:** im **Bühnen-Layout** eine Form anlegen, **Füllen › Web**, die Adresse eintragen.
-   **Infoscreen/Monitor:** die Adresse im Browser öffnen (Vollbild bzw. Kiosk-Modus, Bildschirmschoner und Ruhezustand aus).
+   **Infoscreen/Monitor:** die Adresse mit **`&hintergrund=schwarz`** im Browser öffnen (Vollbild bzw. Kiosk-Modus, Bildschirmschoner
+   und Ruhezustand aus). Ohne diese Angabe ist die Bühne durchsichtig – das braucht ProPresenter; im Browser stünde die weiße Schrift
+   sonst auf Weiß. Im Fenster „Adresse zusammenstellen“ heißt das „Für: Bildschirm mit Browser“.
 
 **Ansichten (`&ansicht=…`):**
 

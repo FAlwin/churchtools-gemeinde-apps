@@ -32,6 +32,7 @@ import {
   type Wert,
 } from '../ct/modulDaten';
 import { gleicherStand, type Belegung, type PlatzOrt } from './einteilen';
+import { kategorieName } from './kategorieNamen';
 import type { ModulRechte } from '../ct/modulRechte';
 import { personenlisteAus, type Personenliste } from './personenliste';
 
@@ -114,7 +115,7 @@ const VERWEIGERT =
 export function schublade(gruppe: { id: number; name: string }): KategorieAngabe {
   return {
     kuerzel: `dienstplaner-entwuerfe-${gruppe.id}`,
-    name: `Entwürfe ${gruppe.name}`.slice(0, 50),
+    name: kategorieName('Entwürfe', gruppe.name),
     beschreibung:
       `Noch nicht gesendete Einteilungen der Dienstgruppe „${gruppe.name}“ – vom Dienstplaner ` +
       'angelegt, bitte nicht löschen.',

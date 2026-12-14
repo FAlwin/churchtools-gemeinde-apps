@@ -27,6 +27,7 @@ import {
 import { darfTerminAendern } from '@shared/ct/terminInfos';
 import { rechteAus, STANDARD_ADMIN_RECHT } from '@shared/ct/rechte';
 import { darfVerwalten } from '@shared/ct/rollenRechte';
+import { kategorienBearbeitenIn } from '@shared/ct/modulRechte';
 import { schreibbareKalender } from '@shared/ct/kalenderRechte';
 import { darfStammdaten } from '@shared/dienstplan/verantwortliche';
 import { liedRechteAus, type LiedRechte } from '@ui/lied/liedZugriff';
@@ -68,6 +69,11 @@ export interface Start {
    * eines Termins ändern (T3c, gemessen 02.12.2026). Fehlt es (Tests), gilt „nein“.
    */
   stammdaten?: boolean;
+  /**
+   * Die Kategorien des eigenen Moduls, die man umbenennen darf (`edit custom category`, `kategorienBearbeitenIn`) – nur damit zieht
+   * der Start die Namen „Dienstplaner: …“ nach (Z-K, `kategorienNachziehen.ts`). Fehlt es (Tests), gilt „keine“.
+   */
+  kategorienUmbenennen?: readonly number[];
 }
 
 export interface StartLieder {
@@ -103,6 +109,7 @@ export async function ladeStart(): Promise<Start> {
     verwalten: darfVerwalten(rechteRoh),
     kalenderBearbeiten: [...schreibbareKalender(rechteRoh)],
     stammdaten: darfStammdaten(rechteRoh),
+    kategorienUmbenennen: kategorienBearbeitenIn(rechteRoh?.[MODUL_KUERZEL]),
   };
 }
 

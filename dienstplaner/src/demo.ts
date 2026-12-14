@@ -1311,6 +1311,8 @@ function speicherDemo(fall: string) {
           view: true,
           'create custom category': true,
           'view custom category': ids(),
+          // Z-K: Namen nachziehen – die Demo startet mit den alten Namen („Einstellungen“ …) und zeigt nach dem Öffnen die neuen.
+          'edit custom category': ids(),
           'view custom data': ids(),
           'create custom data': ids(),
           'edit custom data': ids(),
@@ -1338,6 +1340,14 @@ function speicherDemo(fall: string) {
       kategorien.push(k);
       werte.set(k.id, []);
       return { status: 201, data: k };
+    }
+    // Umbenennen (Z-K): `PUT` mit dem vollen Rumpf – ändert nur den Namen, wie in ChurchTools gemessen (14.12.2026).
+    const kat = /^\/api\/custommodules\/16\/customdatacategories\/(\d+)$/.exec(pfad);
+    if (kat && methode === 'PUT') {
+      const k = kategorien.find((x) => x.id === Number(kat[1]));
+      if (!k) return { status: 404 };
+      k.name = (rumpf as { name: string }).name;
+      return { status: 200, data: k };
     }
     const m =
       /^\/api\/custommodules\/16\/customdatacategories\/(\d+)\/customdatavalues(?:\/(\d+))?$/.exec(

@@ -37,3 +37,13 @@ export function anlegenUndAendernIn(roh: unknown): number[] {
   const aendern = ids(r['edit custom data']);
   return anlegen.filter((id) => aendern.includes(id));
 }
+
+/**
+ * Die Kategorien, die man **umbenennen** darf: `edit custom category` ist – wie die Datenrechte – eine Liste von
+ * Kategorie-IDs (gemessen 14.12.2026, `messung-z0.md` Z0c). Fehlt der Rohwert oder ist er keine Liste (ein Admin-Häkchen
+ * `true` für „alle“ gibt es hier nicht – ChurchTools liefert die IDs), darf man nichts. Für `kategorieNamenNachziehen`.
+ */
+export function kategorienBearbeitenIn(roh: unknown): number[] {
+  const r = (roh && typeof roh === 'object' ? roh : {}) as Record<string, unknown>;
+  return ids(r['edit custom category']);
+}

@@ -52,6 +52,7 @@ import { VorlagenBereich } from '@ui/ablauf/VorlagenBereich';
 import { infoGruppen, siehtAlleDienstgruppen } from '@shared/ct/dienstRechte';
 import { TerminAnsicht } from './TerminAnsicht';
 import { useAntworten } from './useAntworten';
+import { kategorienNachziehen } from './kategorienNachziehen';
 import { useTausch } from './useTausch';
 import { useVertretung } from './useVertretung';
 import { mitAntworten } from '@shared/dienstplan/antworten';
@@ -133,6 +134,8 @@ function Dienstplaner() {
       (s) => {
         setStart(s);
         setZustand({ art: 'fertig', vorname: s.vorname, gemeinde: s.gemeinde });
+        // Z-K: Namen der Kategorien in ChurchTools nachziehen – leise, einmal je Seite, nie ein Fehler (wirft nicht).
+        void kategorienNachziehen(s);
       },
       (e: unknown) => setZustand({ art: 'fehler', fehler: fehlerMeldung(e) }),
     );

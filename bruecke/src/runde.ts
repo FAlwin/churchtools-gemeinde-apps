@@ -297,7 +297,7 @@ export function bruecke(u: RundeUmgebung) {
       ort = await u.ablage.finden();
       if (!ort) {
         u.log(
-          'Die Ablage „ProPresenter“ fehlt in ChurchTools (oder ist nicht sichtbar) – die Brücke wartet.',
+          'Die Ablage „Dienstplaner: ProPresenter“ fehlt in ChurchTools (oder ist nicht sichtbar) – die Brücke wartet.',
         );
         return;
       }

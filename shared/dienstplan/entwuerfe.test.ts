@@ -53,7 +53,7 @@ describe('Schublade je Dienstgruppe', () => {
   it('Kürzel an der ID (nicht am änderbaren Namen), Name höchstens 50 Zeichen', () => {
     expect(schublade({ id: 3, name: 'Technik' })).toMatchObject({
       kuerzel: 'dienstplaner-entwuerfe-3',
-      name: 'Entwürfe Technik',
+      name: 'Dienstplaner: Entwürfe Technik',
     });
     expect(schublade({ id: 9, name: 'x'.repeat(80) }).name).toHaveLength(50);
   });

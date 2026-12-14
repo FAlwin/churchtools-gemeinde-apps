@@ -8,6 +8,7 @@ import { App } from './App';
 import { ladeStart, type Start } from './start';
 import { ladeTermin, ladeTermine, ladeZeitraum } from './ladeTermine';
 import { startFuer } from './start.testutil';
+import { kategorienNachziehen } from './kategorienNachziehen';
 import { LEERER_PLAN, zeile, mein } from '@shared/dienstplan/zeile.testutil';
 import { planAus } from '@shared/dienstplan/plan';
 import type { RohTermin } from '@shared/dienstplan/termine';
@@ -52,6 +53,8 @@ vi.mock('./ladeEinstellungen', () => ({
 vi.mock('@ui/ct/ablagePort', async () => ({
   ablagePort: (await import('./ablageOffline.testutil')).ablagePortOffline,
 }));
+// Z-K: Das Nachziehen der Kategorienamen prüft `kategorienNachziehen.test.ts` – hier nur, dass der Start es anstößt.
+vi.mock('./kategorienNachziehen', () => ({ kategorienNachziehen: vi.fn() }));
 const laden = vi.mocked(ladeStart);
 const termineLaden = vi.mocked(ladeTermine);
 
@@ -85,6 +88,23 @@ describe('App des Dienstplaners (E2/E3-3)', () => {
     expect(screen.getByText('Dienstplaner')).toBeTruthy();
     expect(screen.queryByText(/Evangeliumschristen- Gemeinde e\.V\./)).toBeNull();
     expect(planenKnoepfe()).toEqual(['Technik', 'Musik']);
+  });
+
+  it('Z-K: Der geladene Start stößt das Nachziehen der Kategorienamen an – mit genau diesem Start, einmal je Laden', async () => {
+    const geladen = startFuer({ kategorienUmbenennen: [33, 114] });
+    laden.mockResolvedValue(geladen);
+    render(<App />);
+    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
+    expect(vi.mocked(kategorienNachziehen)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(kategorienNachziehen)).toHaveBeenCalledWith(geladen);
+  });
+
+  it('Z-K: Scheitert der Start, wird nichts nachgezogen', async () => {
+    vi.mocked(kategorienNachziehen).mockClear();
+    laden.mockRejectedValue(new ApiError(502, 'x'));
+    render(<App />);
+    await screen.findByRole('button', { name: 'Erneut versuchen' });
+    expect(vi.mocked(kategorienNachziehen)).not.toHaveBeenCalled();
   });
 
   it('„Hallo …“ nur auf Start – auf „Dienste“ nicht, und Planen/Dienste stehen weiter in den Reitern (R8)', async () => {

@@ -30,7 +30,7 @@ export const abfragenArt = (dienstgruppeId: number): Dokumentart => ({
 });
 
 export const ABFRAGEN_VERWEIGERT =
-  'Die Abfragen dürfen nur Planer ändern – und wer in ChurchTools die Kategorie „Einstellungen“ des Dienstplaners bearbeiten darf.';
+  'Die Abfragen dürfen nur Planer ändern – und wer in ChurchTools die Kategorie „Dienstplaner: Einstellungen“ bearbeiten darf.';
 
 /** Der Inhalt, wenn nichts Lesbares dasteht: kein eigener Plan (= Standard), keine Abfrage, nicht eingerichtet, Zusagen. */
 export const standardInhalt = (): AbfragenInhalt => ({

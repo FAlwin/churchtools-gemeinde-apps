@@ -785,7 +785,11 @@ describe('Ablage „Antworten <Gruppe>“ (V-4)', () => {
     a.ablage = x.ablage;
     const l = await lageLesen(MUSIK, GRUPPEN_IDS, a);
     if (l.art !== 'bereit') throw new Error('bereit erwartet');
-    expect(l.ablage).toEqual({ name: 'Antworten Musik', stand: 'einrichtbar', anlegen: true });
+    expect(l.ablage).toEqual({
+      name: 'Dienstplaner: Antworten Musik',
+      stand: 'einrichtbar',
+      anlegen: true,
+    });
     expect(l.plan.nichtsZuTun).toBe(true);
     expect(l.fertig).toBe(false);
     expect(x.anlegen).not.toHaveBeenCalled(); // Lesen schreibt nie
@@ -831,7 +835,9 @@ describe('Ablage „Antworten <Gruppe>“ (V-4)', () => {
     a.ablage = x.ablage;
     const r = await einrichten(MUSIK, GRUPPEN_IDS, a);
     expect(r).toMatchObject({ art: 'gelaufen', ok: true, fehler: null });
-    expect((r as { angelegt: string[] }).angelegt).toEqual(['Ablage „Antworten Musik“ angelegt']);
+    expect((r as { angelegt: string[] }).angelegt).toEqual([
+      'Ablage „Dienstplaner: Antworten Musik“ angelegt',
+    ]);
     expect(x.anlegen).toHaveBeenCalledTimes(1);
     expect(x.anlegen).toHaveBeenCalledWith(MUSIK);
     // Gelesen: einmal in der Lage (davor) und einmal nach dem Anlegen (Nachlesen).
@@ -846,7 +852,7 @@ describe('Ablage „Antworten <Gruppe>“ (V-4)', () => {
     const r = await einrichten(MUSIK, GRUPPEN_IDS, a);
     expect(r).toMatchObject({ ok: true });
     const text = (r as { angelegt: string[] }).angelegt;
-    expect(text[text.length - 1]).toBe('Ablage „Antworten Musik“ angelegt');
+    expect(text[text.length - 1]).toBe('Ablage „Dienstplaner: Antworten Musik“ angelegt');
     expect(text.join(' | ')).toContain('Routine');
     expect(w.gespeichert).toHaveLength(1);
   });
@@ -889,7 +895,9 @@ describe('Ablage „Antworten <Gruppe>“ (V-4)', () => {
     a.ablage = x.ablage;
     const r = await einrichten(MUSIK, GRUPPEN_IDS, a);
     expect(r).toMatchObject({ art: 'gelaufen', ok: false });
-    expect((r as { fehler: { text: string } }).fehler.text).toContain('Ablage „Antworten Musik“');
+    expect((r as { fehler: { text: string } }).fehler.text).toContain(
+      'Ablage „Dienstplaner: Antworten Musik“',
+    );
     expect((r as { angelegt: string[] }).angelegt).toEqual([]);
   });
 });

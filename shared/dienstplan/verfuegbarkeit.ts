@@ -27,6 +27,7 @@ import {
   type Wert,
 } from '../ct/modulDaten';
 import { grundAus, type EntwurfPort } from './entwuerfe';
+import { kategorieName } from './kategorieNamen';
 
 const ART = 'dienstplaner-verfuegbarkeit';
 const FASSUNG = 1;
@@ -156,7 +157,7 @@ const VERWEIGERT =
 export function antwortenSchublade(gruppe: { id: number; name: string }): KategorieAngabe {
   return {
     kuerzel: `dienstplaner-antworten-${gruppe.id}`,
-    name: `Antworten ${gruppe.name}`.slice(0, 50),
+    name: kategorieName('Antworten', gruppe.name),
     beschreibung:
       `Ja/Vielleicht-Antworten der Dienstgruppe „${gruppe.name}“ aus „Verfügbarkeit“ – vom ` +
       'Dienstplaner angelegt, bitte nicht löschen.',

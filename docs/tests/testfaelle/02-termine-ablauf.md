@@ -1890,8 +1890,10 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
    ChurchTools-Leiste; oben **„Jetzt“** groß mit Titel, Zuständigen und Restzeit, darunter die Liste (Zeit, Titel · Zuständige, Dauer),
    unten Zeitkonto · Ende voraussichtlich · Uhr. **Vor Beginn** steht oben die gewohnte Anzeige („Gottesdienst beginnt in …“) und die
    Liste darunter.
-5. „Live“ starten (anderes Konto) und weiterschalten: Der laufende Punkt ist blau, erledigte sind abgeblendet mit Häkchen (es bleiben
-   höchstens die zwei letzten über dem laufenden sichtbar), der nächste trägt „als Nächstes“. Die Zahlen stimmen mit der Live-Ansicht
+5. „Live“ starten (anderes Konto) und weiterschalten: Der laufende Punkt steht **immer in der Mitte**, groß und blau hinterlegt; die
+   Punkte davor und danach werden mit jedem Schritt kleiner und blasser (**Papierrolle**), beim Weiterschalten rollt die Liste weich
+   nach. Uhrzeiten bleiben links, Dauern rechts bündig. Erledigte sind abgeblendet mit Häkchen, der nächste trägt „als Nächstes“ und ist
+   nur eine Stufe kleiner, auch wenn eine Überschrift dazwischen steht. Die Zahlen stimmen mit der Live-Ansicht
    überein (Restzeit, Dauer je Punkt, Zeitkonto).
 6. Die Infos stehen klein unter ihrem Punkt („TECHNIK …“); bei erledigten und weggelassenen Punkten stehen keine.
 7. Adresse mit `&aufbau=liste`: kein „Jetzt“-Kopf, unten weiter Zeitkonto · Ende · Uhr; die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts.
@@ -1904,8 +1906,8 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `dienstplaner/src/BildschirmeAbschnitt.tsx`, `dienstplaner/src/BildschirmEinrichten.tsx`, `dienstplaner/src/BuehnenVorschau.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/useBuehnenQuelle.ts`, `dienstplaner/src/BuehnenSeite.tsx`, `ui/buehne/BuehnenAblauf.tsx`, `ui/buehne/BuehnenFlaeche.tsx`, `ui/buehne/buehnenStand.ts`, `ui/buehne/buehnenDemo.ts`, `shared/ct/liveZeilen.ts`, `shared/propresenter/buehne.ts`
-- **Automatisiert:** ja – `shared/ct/liveZeilen.test.ts` (die Zeilen der Live-Liste), `dienstplaner/src/buehnenAdresse.test.ts` (Adresse lesen und bauen, Rundlauf über alle Wahlen, Token oder `HIER` zweimal), `shared/propresenter/buehne.test.ts` („ablauf“ nie nach der Größe), `ui/buehne/buehnenStand.test.ts` (Liste, Infos alle/keine/Nummern, Erledigte weg, Linie „Beginn“), `ui/buehne/BuehnenFlaeche.test.tsx` (beide Aufbauten, keine Bedienelemente), `dienstplaner/src/BuehnenSeite.test.tsx` (Dienstgruppen laden, 403, nur bei „ablauf“), `dienstplaner/src/BildschirmEinrichten.test.tsx` (Schalter ↔ Adresse, Kopieren, Token verdeckt angezeigt und voll kopiert, nichts gespeichert), `dienstplaner/src/EinstellungenSeite.test.tsx` (nur Planer); von Hand bleiben die Vorschau auf einem echten Monitor, das Aussehen aus 2–3 m und die Infos mit echten Dienstgruppen
+- **Betrifft:** `dienstplaner/src/BildschirmeAbschnitt.tsx`, `dienstplaner/src/BildschirmEinrichten.tsx`, `dienstplaner/src/BuehnenVorschau.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/useBuehnenQuelle.ts`, `dienstplaner/src/BuehnenSeite.tsx`, `ui/buehne/BuehnenAblauf.tsx`, `ui/buehne/rolle.ts`, `ui/buehne/BuehnenFlaeche.tsx`, `ui/buehne/buehnenStand.ts`, `ui/buehne/buehnenDemo.ts`, `shared/ct/liveZeilen.ts`, `shared/propresenter/buehne.ts`
+- **Automatisiert:** ja – `shared/ct/liveZeilen.test.ts` (die Zeilen der Live-Liste), `dienstplaner/src/buehnenAdresse.test.ts` (Adresse lesen und bauen, Rundlauf über alle Wahlen, Token oder `HIER` zweimal), `shared/propresenter/buehne.test.ts` („ablauf“ nie nach der Größe), `ui/buehne/buehnenStand.test.ts` (Liste, Infos alle/keine/Nummern, Erledigte weg, Linie „Beginn“), `ui/buehne/rolle.test.ts` (Papierrolle: Mitte, Stufen, Zusammenrücken, nur Punkte zählen), `ui/buehne/BuehnenFlaeche.test.tsx` (Rolle an der echten Liste, Überschrift zwischen laufendem und nächstem Punkt, beide Aufbauten, keine Bedienelemente), `dienstplaner/src/BuehnenSeite.test.tsx` (Dienstgruppen laden, 403, nur bei „ablauf“), `dienstplaner/src/BildschirmEinrichten.test.tsx` (Schalter ↔ Adresse, Kopieren, Token verdeckt angezeigt und voll kopiert, nichts gespeichert), `dienstplaner/src/EinstellungenSeite.test.tsx` (nur Planer); von Hand bleiben die Vorschau auf einem echten Monitor, das Aussehen aus 2–3 m und die Infos mit echten Dienstgruppen
 - **Historie:** A17-4b, Entwurf `a17-4b-buehne-ablauf.html`, Entscheidungen Alwin 14.12.2026; noch nicht in der Test-Instanz durchgeklickt
 
 </details>

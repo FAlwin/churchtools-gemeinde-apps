@@ -23,7 +23,7 @@ export type Fassung = (typeof FASSUNGEN)[number];
 
 /** Fassung `ablauf`, Aufbau: `jetzt` = „Jetzt“ groß oben, die Liste darunter; `liste` = nur die Liste (Restzeit in der Zeile). */
 export type BuehnenAufbau = 'jetzt' | 'liste';
-/** Erledigte Punkte: `grau` = abgeblendet mit Haken (höchstens zwei über dem laufenden), `weg` = ausgeblendet. */
+/** Erledigte Punkte: `grau` = abgeblendet mit Haken, `weg` = ausgeblendet. */
 export type BuehnenErledigt = 'grau' | 'weg';
 /** Infos unter den Punkten: `alle` Dienstgruppen, `keine` oder nur die mit diesen IDs. */
 export type BuehnenInfos = 'alle' | 'keine' | readonly number[];

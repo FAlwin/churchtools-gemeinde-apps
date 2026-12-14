@@ -853,7 +853,9 @@ quer). Jeder Bildschirm zeigt, was **in seiner Adresse** steht – gespeichert w
   - `aufbau=liste`: ohne „Jetzt“-Kopf, mehr Platz für die Liste; die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts
     (Vorgabe `jetzt`: „Jetzt“ groß oben mit Zuständigen und Restzeit). Unten stehen in beiden Zeitkonto · Ende · Uhr.
   - `erledigt=weg`: erledigte Punkte (samt Linie „Beginn“ davor und Überschriften ohne Punkt darunter) verschwinden (Vorgabe `grau`:
-    abgeblendet mit Häkchen, höchstens die zwei letzten über dem laufenden Punkt).
+    abgeblendet mit Häkchen).
+  - Die Liste ist eine **Papierrolle**: Der laufende Punkt (vor Beginn der nächste) steht immer in der Mitte, groß und kräftig
+    hinterlegt; je weiter ein Punkt davon weg ist, desto kleiner und blasser – davor wie danach. Beim Weiterschalten rollt sie weich.
   - `infos=keine` oder `infos=5,6`: die Infos der Dienstgruppen unter den Punkten (Vorgabe: alle). Zahlen = Dienstgruppen-IDs.
     Welche Infos ein Punkt überhaupt hat, entscheidet ChurchTools nach dem Recht „Dienstgruppen sehen“ des Kontos „Bühne“ (Schritt
     16); die Namen holt die Bühne mit `GET /servicegroups` (alle 10 Minuten). Ohne dieses Recht läuft die Bühne ohne Infos weiter.

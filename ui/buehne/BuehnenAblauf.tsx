@@ -3,6 +3,7 @@ import { dauerTextAus } from '@shared/ct/liveZeilen';
 import type { BuehnenAufbau, BuehnenFarbe } from '@shared/propresenter/buehne';
 import type { BuehnenListe, BuehnenStand } from './buehnenStand';
 import farben from './BuehnenFlaeche.module.scss';
+import { ankerZeile, rollenAbstaende, rollenLage, rollenStufe } from './rolle';
 import styles from './BuehnenAblauf.module.scss';
 
 const FARBE: Record<BuehnenFarbe, string | undefined> = {
@@ -13,16 +14,14 @@ const FARBE: Record<BuehnenFarbe, string | undefined> = {
 };
 const klassen = (...k: (string | false | undefined)[]) => k.filter(Boolean).join(' ');
 
-/** Wie viele erledigte Punkte über dem laufenden stehen bleiben („abgeblendet“): höchstens so viele. */
-export const ERLEDIGTE_SICHTBAR = 2;
-
 /**
  * **Die Fassung „ablauf“** (A17-4b): der ganze Ablauf für einen Monitor am Bühnenrand – oben „Jetzt“ groß mit Zuständigen und
  * Restzeit (Aufbau `jetzt`) oder nur die Liste (`liste`, die Restzeit steht dann in der Zeile des laufenden Punkts), darunter die
  * Zeilen wie in der Live-Ansicht (`liveZeilen`, hier schon gefiltert), unten Zeitkonto · Ende voraussichtlich · Uhr. Alle Größen in
- * `cqw`/`cqh` des Rahmens (`BuehnenFlaeche`): lesbar auf 1920×1080 aus 2–3 m, keine Messung nötig. Unten blendet die Liste weich aus
- * statt mitten in einer Zeile abzuschneiden; sie scrollt von Hand (`scrollTop`, nie `scrollIntoView` – das scrollt alle Behälter
- * darüber mit), sodass bei „abgeblendet“ höchstens die zwei letzten erledigten Punkte über dem laufenden stehen.
+ * `cqw`/`cqh` des Rahmens (`BuehnenFlaeche`): lesbar auf 1920×1080 aus 2–3 m. Die Liste ist eine **Papierrolle** (Alwin,
+ * 14.12.2026): Der laufende Punkt steht immer in der Mitte und groß, die Zeilen davor und danach werden mit dem Abstand kleiner und
+ * blasser (`rollenLage` in `rolle.ts`). Gezeichnet wird nur mit `transform` und `--rolle` (Deckkraft) – das Layout bleibt, wie es
+ * ist, gescrollt wird nicht (nie `scrollIntoView`, das scrollte alle Behälter darüber mit).
  */
 export function BuehnenAblauf({
   stand,
@@ -36,26 +35,34 @@ export function BuehnenAblauf({
   const a = stand.anzeige;
   const box = useRef<HTMLOListElement>(null);
 
-  // Nach jedem Zeichnen nachrücken – der Zustand ändert sich mit jeder Sekunde, das Messen kostet fast nichts.
+  // Nach jedem Zeichnen die Rolle neu legen – der Zustand ändert sich jede Sekunde, das Messen kostet fast nichts. Gemessen wird
+  // das Layout (offsetTop/offsetHeight kennen kein Transform), darum ergibt dieselbe Liste immer dieselbe Rolle.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const zeilen = Array.from(el.querySelectorAll<HTMLElement>('li[data-punkt]'));
-    const laufend = zeilen.findIndex((z) => z.dataset.aktuell === 'true');
-    const davor = zeilen
-      .slice(0, laufend >= 0 ? laufend : zeilen.length)
-      .filter((z) => z.dataset.erledigt === 'true');
-    const ziel = davor.at(-ERLEDIGTE_SICHTBAR) ?? null;
-    const oben = el.getBoundingClientRect().top;
-    if (ziel) {
-      el.scrollTop += ziel.getBoundingClientRect().top - oben;
-      return;
-    }
-    el.scrollTop = 0;
-    // Nichts Erledigtes davor: nur nachrücken, wenn der laufende Punkt sonst unten herausfiele.
-    const aktuell = laufend >= 0 ? zeilen[laufend] : null;
-    if (aktuell && aktuell.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom)
-      el.scrollTop += aktuell.getBoundingClientRect().top - oben;
+    const zeilen = Array.from(el.children) as HTMLElement[];
+    const anker = ankerZeile(zeilen);
+    const abstaende = rollenAbstaende(
+      zeilen.map((z) => z.dataset.punkt !== undefined),
+      anker,
+    );
+    // Erst die Breite: verkleinert wird von links, also bekommt jede Zeile so viel mehr Breite, dass sie danach wieder genau die
+    // Liste füllt – Uhrzeiten bleiben links, Dauern rechts bündig. Die Größe hängt nur am Abstand zum Anker, nicht an einer Messung.
+    zeilen.forEach((z, i) => {
+      z.style.width = `${100 / rollenStufe(abstaende[i]).groesse}%`;
+    });
+    const lage = rollenLage(
+      zeilen.map((z) => ({ oben: z.offsetTop, hoehe: z.offsetHeight })),
+      anker,
+      el.clientHeight,
+      parseFloat(getComputedStyle(el).rowGap) || 0,
+      abstaende,
+    );
+    zeilen.forEach((z, i) => {
+      const l = lage[i];
+      z.style.transform = `translateY(${l.versatz}px) scale(${l.groesse})`;
+      z.style.setProperty('--rolle', String(l.deckkraft));
+    });
   });
 
   return (
@@ -114,6 +121,7 @@ export function BuehnenAblauf({
               data-punkt=""
               data-aktuell={z.aktuell}
               data-erledigt={z.erledigt}
+              data-naechst={naechst}
               className={klassen(
                 styles.p,
                 z.erledigt && !z.weggelassen && styles.fertig,

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { BuehnenFlaeche } from './BuehnenFlaeche';
+import { ankerZeile } from './rolle';
 import { buehnenDemo } from './buehnenDemo';
 import { ABLAUF_VORGABE, type AblaufWahl } from '@shared/propresenter/buehne';
 import { buehnenStand } from './buehnenStand';
@@ -172,10 +173,75 @@ describe('BuehnenFlaeche – Fassung „ablauf“ (A17-4b)', () => {
     expect((flaeche().firstElementChild as HTMLElement).style.fontSize).toBe('');
   });
 
-  it('scrollt von Hand (scrollTop), nie mit scrollIntoView', () => {
+  it('Papierrolle: steht eine Überschrift zwischen dem laufenden und dem nächsten Punkt, bleibt der nächste eine Stufe klein', () => {
+    // In der echten Liste vor den Punkt hinter dem laufenden eine Überschrift setzen.
+    const st = buehnenStand(demo.laeuft, JETZT, ABLAUF_VORGABE);
+    const zeilenListe = [...(st.liste?.zeilen ?? [])];
+    const a = zeilenListe.findIndex((z) => z.art === 'punkt' && z.aktuell);
+    expect(zeilenListe[a + 1]?.art).toBe('punkt');
+    zeilenListe.splice(a + 1, 0, { art: 'band', id: 'band-test', titel: 'Abschluss' });
+    render(
+      <BuehnenFlaeche
+        stand={{ ...st, liste: { ...st.liste!, zeilen: zeilenListe } }}
+        ansicht="ablauf"
+        aufbau="jetzt"
+        groesse={VOLL}
+      />,
+    );
+    const z = Array.from(flaeche().querySelector('ol')?.children ?? []) as HTMLElement[];
+    expect(z[a + 1].textContent).toBe('Abschluss');
+    expect(z[a + 1].style.transform).toMatch(/scale\(0\.9\)$/);
+    expect(z[a + 2].style.transform).toMatch(/scale\(0\.9\)$/);
+  });
+
+  it('Papierrolle: der laufende Punkt groß und voll, die Nachbarn kleiner und blasser; gescrollt wird nie', () => {
     const spion = vi.fn();
     Element.prototype.scrollIntoView = spion;
     zeigen('laeuft');
+    // Alle Zeilen der Rolle zählen – auch Überschriften und die Linie „Beginn“.
+    const z = Array.from(flaeche().querySelector('ol')?.children ?? []) as HTMLElement[];
+    const i = z.findIndex((x) => x.dataset.aktuell === 'true');
+    expect(i).toBeGreaterThan(0);
+    expect(z[i].style.transform).toMatch(/scale\(1\)$/);
+    expect(z[i].style.getPropertyValue('--rolle')).toBe('1');
+    // Der nächste Punkt eine Stufe kleiner – auch wenn eine Überschrift dazwischen steht; die Zeile füllt verkleinert die Breite.
+    const naechster = z.find((x) => x.dataset.naechst === 'true');
+    expect(naechster?.style.transform).toMatch(/scale\(0\.9\)$/);
+    expect(parseFloat(naechster?.style.getPropertyValue('--rolle') ?? '')).toBeCloseTo(0.82, 6);
+    expect(parseFloat(naechster?.style.width ?? '')).toBeCloseTo(100 / 0.9, 6);
+    expect(z[i - 1].style.transform).toMatch(/scale\(0\.9\)$/);
     expect(spion).not.toHaveBeenCalled();
+    expect(flaeche().querySelector('ol')?.scrollTop).toBe(0);
+  });
+});
+
+describe('ankerZeile – was in die Mitte der Rolle kommt', () => {
+  const li = (d: Record<string, string>) => {
+    const e = document.createElement('li');
+    Object.assign(e.dataset, d);
+    return e;
+  };
+  const band = () => li({});
+  const punkt = (d: Record<string, string> = {}) => li({ punkt: '', ...d });
+
+  it('der laufende Punkt vor allem anderen', () => {
+    expect(
+      ankerZeile([
+        band(),
+        punkt({ erledigt: 'true' }),
+        punkt({ aktuell: 'true' }),
+        punkt({ naechst: 'true' }),
+      ]),
+    ).toBe(2);
+  });
+  it('sonst der nächste (vor Beginn)', () => {
+    expect(ankerZeile([band(), punkt(), punkt({ naechst: 'true' })])).toBe(2);
+  });
+  it('sonst der erste offene Punkt – Bänder zählen nicht', () => {
+    expect(ankerZeile([band(), punkt({ erledigt: 'true' }), band(), punkt()])).toBe(3);
+  });
+  it('alles erledigt (Ende): die letzte Zeile; leer: -1', () => {
+    expect(ankerZeile([punkt({ erledigt: 'true' }), punkt({ erledigt: 'true' })])).toBe(1);
+    expect(ankerZeile([])).toBe(-1);
   });
 });

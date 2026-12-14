@@ -91,7 +91,10 @@ export function demoStarten(fall: string): void {
         {
           id: 2,
           dataCategoryId: EINSTELLUNGEN,
-          value: dokument(EINSTELLUNGEN_DOKUMENT, { kalender: KALENDER, suchwort: 'Gemeindeabend' }),
+          value: dokument(EINSTELLUNGEN_DOKUMENT, {
+            kalender: KALENDER,
+            suchwort: 'Gemeindeabend',
+          }),
         },
       ],
     ],

@@ -96,6 +96,6 @@ export const EINLADEN_KEIN_RECHT =
 export const EINLADEN_UNKLAR =
   'ChurchTools antwortet gerade nicht – ob die Einladung verschickt wurde, ist unklar. Das Etikett zeigt nach dem Neuladen den Stand.';
 
-/** Der Hinweis, wenn niemand eingeladen werden kann: Kind, und der Kontakt ist keine Person dieser Veranstaltung. */
+/** Der Hinweis, wenn niemand eingeladen werden kann: Kind, und kein erwachsener Kontakt ist Mitglied dieser Veranstaltung (gemessen L5-1: ein Nicht-Mitglied → 403). */
 export const EINLADEN_KONTAKT_FEHLT =
-  'Der Kontakt dieser Anmeldung ist keine Person dieser Veranstaltung – eine Leitung kann ihn deshalb nicht einladen, und ein Kind bekommt keine eigene Einladung. Er bekommt sie über den Haken „Zugang zu ChurchTools“ beim nächsten Anmelden (oder ein Admin lädt ihn in ChurchTools ein).';
+  'In dieser Veranstaltung ist kein erwachsener Kontakt angemeldet, den die Leitung stattdessen einladen könnte. Eine Einladung kommt über den Haken „Zugang zu ChurchTools“ beim nächsten Anmelden – oder ein Admin lädt in ChurchTools ein.';

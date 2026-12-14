@@ -59,7 +59,8 @@ export function EinladenFrage({
     return (
       <section className={a.teil}>
         <p className={a.hinweisBlau}>
-          {vor} bekommt keine eigene Einladung zu ChurchTools. {EINLADEN_KONTAKT_FEHLT}
+          {vor} ist ein Kind und bekommt keine eigene Einladung zu ChurchTools.{' '}
+          {EINLADEN_KONTAKT_FEHLT}
         </p>
       </section>
     );
@@ -69,8 +70,8 @@ export function EinladenFrage({
     <section className={a.teil}>
       {ziel.art === 'kontakt' && (
         <p className={a.hinweisBlau}>
-          {vor} ist ein Kind – ChurchTools lädt Kinder nicht selbst ein. Eingeladen wird stattdessen
-          der Kontakt dieser Anmeldung: <b>{name}</b>.
+          {vor} ist ein Kind und bekommt keine eigene Einladung. Eingeladen wird stattdessen der
+          Kontakt dieser Anmeldung: <b>{name}</b>.
         </p>
       )}
       {ziel.nochmal && (

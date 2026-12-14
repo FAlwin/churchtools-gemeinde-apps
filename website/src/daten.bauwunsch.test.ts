@@ -1,8 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ui/ct/fehler';
 import * as W from '@shared/website/bauWunsch';
-import { ladeBauwunsch, sendeBauwunsch } from './daten';
+import { websiteAusWerten } from '@shared/website/speicher';
+import { ladeBauwunsch, ladeFreigaben, sendeBauwunsch } from './daten';
 
+vi.mock('@shared/website/speicher', async (original) => ({
+  ...(await original<typeof import('@shared/website/speicher')>()),
+  websiteLesen: vi.fn(() => Promise.resolve(websiteAusWerten([]))),
+}));
+vi.mock('@shared/website/bauStatus', async (original) => ({
+  ...(await original<typeof import('@shared/website/bauStatus')>()),
+  bauStatusLesen: vi.fn(() => Promise.resolve(null)),
+}));
 vi.mock('@shared/website/bauWunsch', async (original) => ({
   ...(await original<typeof import('@shared/website/bauWunsch')>()),
   bauWunschLesen: vi.fn(),
@@ -63,5 +72,20 @@ describe('sendeBauwunsch', () => {
     await expect(sendeBauwunsch({ ...KAT, baudienst: 9 }, 'fortsetzen')).rejects.toMatchObject({
       status: 403,
     });
+  });
+});
+
+describe('ladeFreigaben liest den Wunsch mit (W5-4b-2)', () => {
+  it('der Wunsch kommt in `bauwunsch` an – sonst bliebe „Wird angehalten …“ für immer aus', async () => {
+    lesen.mockResolvedValueOnce(WUNSCH);
+    const d = await ladeFreigaben({ ...KAT, baudienst: 9 });
+    expect(d.bauwunsch).toEqual(WUNSCH);
+    expect(lesen).toHaveBeenCalledWith(expect.anything(), 7, 9);
+  });
+
+  it('ein Lesefehler beim Wunsch lässt die Freigaben nicht scheitern', async () => {
+    lesen.mockRejectedValueOnce(new ApiError(503, 'weg'));
+    const d = await ladeFreigaben({ ...KAT, baudienst: 9 });
+    expect(d.bauwunsch).toBeNull();
   });
 });

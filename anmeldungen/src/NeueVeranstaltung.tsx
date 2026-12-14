@@ -10,7 +10,12 @@ import { Icon } from '@ui/icons/icons';
 import type { MeineGruppe } from '@shared/ct/gruppen';
 import { LEER, VORLAGEN, type MitgelieferteVorlage } from '@shared/anmeldung/vorlagen';
 import { darfVorlageEntfernen, type GespeicherteVorlage } from '@shared/anmeldung/vorlagenAblage';
-import { kopiereVeranstaltung, legeVeranstaltungAn, veranstaltungenVon } from './einrichten';
+import {
+  kopiereVeranstaltung,
+  legeVeranstaltungAn,
+  plaetzeUebernehmen,
+  veranstaltungenVon,
+} from './einrichten';
 import { felderAnlegen } from './formularFelder';
 import {
   eigeneVorlagen,
@@ -134,6 +139,9 @@ export function NeueVeranstaltung({
             });
       // Die Spalten für Telefon, Bemerkungen, Allergien … (A5). Die Kopie bringt sie schon mit.
       if (gewaehlt !== 'kopie') await felderAnlegen(id);
+      // A5c: Plätze und Warteliste der Vorlage – nur aus einer eigenen, und nur, wenn sie etwas angibt. Scheitert es,
+      // steht die Veranstaltung schon da (wie bei den Spalten): der Fehler kommt hoch, gelöscht wird nichts.
+      if (eigeneVorlage?.plaetze) await plaetzeUebernehmen(id, eigeneVorlage.plaetze);
       onFertig(id);
     } catch (e) {
       setFehler(fehlerMeldung(e).text);

@@ -518,6 +518,7 @@ export function VeranstaltungSeite({
         name: daten.name,
         gruppe: daten.team?.name ?? '',
         einstellungen: daten.einstellungen,
+        plaetze: { max: daten.anmeldung.maxPlaetze, warteliste: daten.anmeldung.warteliste },
       });
       onGeaendert(
         {

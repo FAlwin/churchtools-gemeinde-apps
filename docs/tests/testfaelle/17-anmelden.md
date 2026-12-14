@@ -90,7 +90,7 @@ Bestätigungsmail enthält den Link **„Deine Anmeldung“**. Eine Veranstaltun
 **Das brauchst du:** In der Test-Instanz eine Testperson mit Familie (z. B. Frau mit Sohn), Zugriff auf „Anmelden“; vier
 Veranstaltungen, jede vorher in „Anmeldungen“ gespeichert: eine mit Zielgruppe **Frauen**, eine mit einer **Altersgruppe 0-12** (die
 ein Admin einmal in ChurchTools unter den Stammdaten der Gruppen anlegt), eine mit Zielgruppe **Männer** und eine **ohne Angabe**
-(TF-ANM-17 stellt sie ein). **Nur Test-Instanz.**
+(TF-ANM-18 stellt sie ein). **Nur Test-Instanz.**
 
 **Das muss passieren:** Oben stehen die Veranstaltungen, die zu mindestens einer Person der Familie passen – die Frauen-Veranstaltung
 mit „passt für …“ (nur die Frau), die mit Altersgruppe 0-12 mit dem Kind (wenn ChurchTools dessen Geburtstag nennt; sonst für alle

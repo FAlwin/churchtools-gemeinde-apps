@@ -41,6 +41,7 @@ import {
   termineIn,
   legeVeranstaltungAn,
   speichereAnmeldung,
+  plaetzeUebernehmen,
   speichereBezahlung,
   STATUS,
   archivListe,
@@ -722,6 +723,53 @@ describe('Einrichten', () => {
     const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
     await freigeben(id);
     expect(gruppen.get(id)!.status).toBe(1);
+  });
+});
+
+describe('plaetzeUebernehmen (A5c)', () => {
+  const neueGruppe = () =>
+    legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
+
+  it('setzt Plätze und Warteliste an der neuen Gruppe – nachgelesen', async () => {
+    const id = await neueGruppe();
+    await plaetzeUebernehmen(id, { max: 12, warteliste: true });
+    expect(gruppen.get(id)!.settings).toMatchObject({ maxMembers: 12, allowWaitinglist: true });
+  });
+
+  it('lässt den Anmeldezeitraum der neuen Gruppe unberührt', async () => {
+    const id = await neueGruppe();
+    gruppen.get(id)!.settings.signUpOpeningDate = '2027-03-01T08:00:00Z';
+    gruppen.get(id)!.settings.signUpClosingDate = '2027-04-01T08:00:00Z';
+    await plaetzeUebernehmen(id, { max: 30, warteliste: false });
+    expect(gruppen.get(id)!.settings).toMatchObject({
+      maxMembers: 30,
+      allowWaitinglist: false,
+      signUpOpeningDate: '2027-03-01T08:00:00Z',
+      signUpClosingDate: '2027-04-01T08:00:00Z',
+    });
+  });
+
+  it('„unbegrenzt“ aus der Vorlage überschreibt Plätze, die schon dastehen', async () => {
+    const id = await neueGruppe();
+    gruppen.get(id)!.settings.maxMembers = 5;
+    await plaetzeUebernehmen(id, { max: null, warteliste: true });
+    expect(gruppen.get(id)!.settings).toMatchObject({ maxMembers: null, allowWaitinglist: true });
+  });
+
+  it('steht schon dasselbe da (neu: unbegrenzt, keine Warteliste): nichts wird geschrieben', async () => {
+    const id = await neueGruppe();
+    aufrufe.length = 0;
+    await plaetzeUebernehmen(id, { max: null, warteliste: false });
+    expect(aufrufe.filter((a) => a.startsWith('PATCH'))).toEqual([]);
+  });
+
+  it('ChurchTools sagt „200“, speichert aber nicht → NichtUebernommen (die Gruppe bleibt bestehen)', async () => {
+    const id = await neueGruppe();
+    schlucken.add('PATCH');
+    await expect(plaetzeUebernehmen(id, { max: 12, warteliste: true })).rejects.toBeInstanceOf(
+      NichtUebernommen,
+    );
+    expect(gruppen.has(id)).toBe(true);
   });
 });
 

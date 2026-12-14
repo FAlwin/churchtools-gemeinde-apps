@@ -47,3 +47,12 @@ export function darfAblaeufe(rechte: Rechte, global: Rechte): boolean {
   if (verwaltetGruppen(global)) return true;
   return rechte?.['+admin routines'] === true;
 }
+
+/**
+ * **Darf man Personen zu ChurchTools einladen?** (L5, E117) – in der Veranstaltung das gruppeninterne Recht `+invite person`
+ * („Gruppenmitglieder zu ChurchTools einladen“, authId 10103; gemessen Test + Live 14.12.2026), oder global
+ * `churchcore: invite persons`. Die Super-Admins bekommen beides als `true` gemeldet. Nur ein ausdrückliches `true` zählt.
+ */
+export function darfEinladen(rechte: Rechte, churchcore: Rechte): boolean {
+  return rechte?.['+invite person'] === true || churchcore?.['invite persons'] === true;
+}

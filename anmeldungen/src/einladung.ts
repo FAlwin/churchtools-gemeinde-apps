@@ -11,13 +11,27 @@
  * **Jeder Schritt liest nach** (ein 200 beweist nichts; Gruppen-Einstellungen nur FLACH, verschachtelt ist ein stiller
  * No-op). **Jeder Schritt ist wiederholbar:** Ist die Gruppe angelegt, aber nicht festgehalten, findet „Einrichten“ sie
  * über den Namen wieder und legt keine zweite an. Vorübergehende Fehler werfen – nie wird etwas Halbes festgehalten.
+ *
+ * **L5 (E117):** Dazu bekommt die Leiter-Rolle der Gruppenart „Anmeldung“ das Recht „Gruppenmitglieder zu ChurchTools
+ * einladen“ – damit lädt die Leitung einer Veranstaltung früher Angemeldete einzeln ein. „Einrichten“ ergänzt es und liest
+ * nach; `einladungLesen` meldet es als fehlend – aber nur, wenn die Rechte lesbar sind (403 ist „unbekannt“, nicht „fehlt“).
  */
 import { ctAlleSeiten, ctAnfrage, ctDaten } from '@ui/ct/verbindung';
+import { ctPortMit } from '@ui/ct/ctPort';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { mitgliedAendern, mitgliedAnlegen } from '@ui/ct/mitglieder';
 import { ctId } from '@shared/ct/ctId';
 import {
+  fehlendeRechte,
+  listeHolen,
+  rechteErgaenzen,
+  type CtPort,
+  type RechtRoh,
+} from '@shared/ct/gruppenart';
+import {
+  EINLADEN_RECHT_TEXT,
   EINLADUNG_ABLAUF_NAME,
+  EINLADUNG_LEITER_RECHTE,
   EINLADUNG_NAME,
   einladungAblaufErkannt,
   einladungAblaufStimmt,
@@ -36,8 +50,12 @@ import {
   type MitgliedRoh,
 } from './einrichten';
 import { einladungGruppeMerken, gemeindeEinstellungen } from './gemeinde';
+import { uebersetzt } from './nachweise';
 
 const json = (body: unknown) => JSON.stringify(body);
+
+const port = (): CtPort =>
+  ctPortMit('Dir fehlt in ChurchTools das Recht dafür (Berechtigungen verwalten).');
 
 interface ZuordnungRoh {
   id: number;
@@ -88,12 +106,35 @@ async function ablaufStimmt(id: number): Promise<boolean> {
 }
 
 /**
+ * **Fehlt der Leitung das Recht zum Einladen?** (L5) `null` = nicht lesbar – ohne „Berechtigungen verwalten“ antwortet
+ * ChurchTools mit 403, und **nicht lesbar ist nicht „fehlt“** (sonst sähe jede Leitung eine Mängelliste, die sie nicht
+ * beheben kann). Nur 403 zählt so; alles andere (502/503/Netz/Zeit, auch „Antwort in unbekannter Gestalt“) wirft.
+ */
+async function leiterRechtFehlt(art: number): Promise<boolean | null> {
+  try {
+    const rolle = await leiterRolle(art);
+    const zeilen = await listeHolen<RechtRoh>(
+      port(),
+      `/permissions/group_type_role/${rolle}`,
+      'Die Rechte der Rolle „Leiter“',
+    );
+    return fehlendeRechte(zeilen, EINLADUNG_LEITER_RECHTE).length > 0;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return null;
+    throw uebersetzt(e);
+  }
+}
+
+/**
  * **Was an einer Gruppe fehlt** – Einstellungen (dieselbe Regel wie beim Schreiben), Ablauf und, wenn sonst alles steht,
  * was ChurchTools Gästen meldet (`anmeldeBedingungen`: Leitung, Vorgaben, Zeitraum …). Leer = eingerichtet.
  */
 async function befund(g: EinladungGruppeRoh, v: NeuePersonVorgaben): Promise<string[]> {
   const was = einladungAenderung(g, v, '', true).was;
   if (!(await ablaufStimmt(g.id))) was.push('den Ablauf mit der Einladung');
+  const art = Number(g.information?.groupTypeId);
+  if (Number.isInteger(art) && (await leiterRechtFehlt(art)) === true)
+    was.push(EINLADEN_RECHT_TEXT);
   if (was.length === 0) was.push(...(await anmeldeBedingungen(g.id)));
   return was;
 }
@@ -263,6 +304,12 @@ export async function einladungEinrichten(
       409,
       `ChurchTools nimmt in „${EINLADUNG_NAME}“ noch keine Anmeldung an: ${fehlt.join(' ')}`,
     );
+  // L5 (E117): die Leitung darf früher Angemeldete einzeln einladen. Liest nach und wirft, wenn ChurchTools es nicht übernimmt.
+  try {
+    await rechteErgaenzen(port(), await leiterRolle(art), EINLADUNG_LEITER_RECHTE);
+  } catch (e) {
+    throw uebersetzt(e);
+  }
   if (gemeinde.einladungGruppe !== id) await einladungGruppeMerken(id);
   return { id, name: (g.name ?? EINLADUNG_NAME).trim() };
 }

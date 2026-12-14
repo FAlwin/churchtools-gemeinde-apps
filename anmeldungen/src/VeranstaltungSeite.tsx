@@ -15,6 +15,7 @@ import {
   teamVon,
   wiederherstellen,
   darfAblaeufeEinrichten,
+  darfEinladen,
   darfVeranstaltungEinrichten,
   terminNachziehen,
   einstellungenVon,
@@ -89,6 +90,8 @@ interface Daten {
   /** Zielgruppe und Altersgruppen der Gruppe (L3). */
   fuerWen: FuerWenWahl;
   darf: boolean;
+  /** Darf hier zu ChurchTools einladen (L5, E117) – `false` auch, wenn sich das Recht nicht lesen ließ (nie raten). */
+  einladen: boolean;
   /** Angemeldet und Warteliste (A4: Hinweis beim Ändern der Preise); `null` = nicht bekannt. */
   anmeldungen: number | null;
   /** Das Team, zu dem die Veranstaltung gehört (Verwalten). */
@@ -263,7 +266,8 @@ export function VeranstaltungSeite({
     (einstellungen: OeffentlicheEinstellungen, maxPlaetze: number | null) => {
       const lauf = ++ladeLauf.current;
       setMitglieder({ art: 'laedt' });
-      ladeMitglieder(id).then(
+      // L5: Die Einladungsgruppe der Veranstaltung (E115) – wer dort Mitglied ist, „möchte Zugang“.
+      ladeMitglieder(id, einstellungen.einladungGruppe).then(
         (stand) => {
           if (lauf !== ladeLauf.current) return;
           setMitglieder(stand ? { art: 'fertig', stand } : { art: 'verboten' });
@@ -291,14 +295,20 @@ export function VeranstaltungSeite({
       anmeldungenZahl(id),
       teamVon(id),
       istGruppenAdmin(),
+      // Eine Zugabe: Lässt sich das Recht nicht lesen, fehlt nur der Menüpunkt – die Seite lädt trotzdem.
+      darfEinladen(id).catch((x: unknown) => {
+        console.warn('Recht „zu ChurchTools einladen“ nicht gelesen', x);
+        return false;
+      }),
     ]).then(
-      ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin]) => {
+      ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin, einladen]) => {
         setDaten({
           ...kopf,
           fuerWen: kopf.fuerWen ?? NICHTS_GEWAEHLT,
           einstellungen,
           anmeldung,
           darf,
+          einladen,
           anmeldungen,
           team,
           admin,
@@ -670,6 +680,7 @@ export function VeranstaltungSeite({
             stichtag={stichtagVon(e)}
             heute={heute}
             darf={darf}
+            darfEinladen={daten.einladen}
             zahlarten={zahlartenHier}
             gemeinde={gemeinde}
             onNeuLaden={neuLaden}

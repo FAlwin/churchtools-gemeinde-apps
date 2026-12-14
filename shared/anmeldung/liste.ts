@@ -28,6 +28,7 @@ import { freiAnzeige, freiSchluessel } from './freieAntwort';
 import { centAusEuroText, kannEtwasKosten } from './preis';
 import { eigeneZahlungArt, istEigeneZahlung } from './zahlung';
 import { listeGelesen, listeGelesenText, type ListeGelesen } from './zeilenListe';
+import { zugangZustand, type EinladungStatus, type ZugangZustand } from './zugangStatus';
 
 /** Im Verlauf stehen die Felder mit ihrem Namen – so heißt die Anmelde-Nr. dort. */
 const NR_NAME = SYSTEMFELDER.find((f) => f.id === 'nr')!.name;
@@ -87,6 +88,8 @@ export interface PersonDaten {
   adresse: AdresseAntwort | null;
   /** `sexId` aus dem Profil (E77) – fehlt, wenn nicht zu sehen. Lesbar über `anredeVonPerson`. */
   sexId?: number | null;
+  /** `invitationStatus` aus dem Profil (L5) – `null`/fehlt, wenn nicht zu sehen oder ein unbekannter Wert. */
+  einladung?: EinladungStatus | null;
 }
 
 /** Werte der Gruppenfelder je Feldnummer – lesbar (Auswahl als Text), leere weggelassen. */
@@ -111,6 +114,8 @@ export interface ListenMitglied {
   adresse: AdresseAntwort | null;
   /** Anrede aus dem Profil (E77) – wie die Adresse. */
   sexId?: number | null;
+  /** Zugang zu ChurchTools (L5, `zugangZustand`) – fehlt, wenn er sich nicht sagen lässt. */
+  zugang?: ZugangZustand;
   werte: Werte;
 }
 
@@ -134,6 +139,12 @@ export interface Mitgliederstand {
   mitglieder: ListenMitglied[];
   absagen: Absage[];
 }
+
+/** Der Zugang einer Person als Feld (fehlt, wenn er sich nicht sagen lässt) – die EINE Stelle, an der er entsteht. */
+const zugangVon = (p: PersonDaten | undefined, imGruppe: boolean | null) => {
+  const z = zugangZustand(p?.einladung ?? null, imGruppe);
+  return z ? { zugang: z } : {};
+};
 
 const tag = (iso: string | null | undefined) =>
   typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : null;
@@ -179,6 +190,8 @@ export function mitgliederstandAus(
   felder: ReadonlyMap<number, CtGruppenfeld>,
   leitung: ReadonlySet<number>,
   personen: ReadonlyMap<number, PersonDaten>,
+  /** Wer aktiv in der Einladungsgruppe ist (L5) – `null`: nicht lesbar. Ohne Angabe wie `null`. */
+  moechteZugang: ReadonlySet<number> | null = null,
 ): Mitgliederstand {
   const nachName = new Map([...felder.values()].map((f) => [f.name, f]));
   // Verlauf der Reihe nach (ChurchTools liefert die neuesten zuerst); in derselben Sekunde nach der Nummer.
@@ -251,6 +264,7 @@ export function mitgliederstandAus(
       geburtstag: p?.geburtstag ?? null,
       adresse: p?.adresse ?? null,
       ...(p?.sexId != null ? { sexId: p.sexId } : {}),
+      ...zugangVon(p, moechteZugang?.has(m.personId) ?? null),
       werte,
     });
   }
@@ -301,6 +315,8 @@ export interface ListenPerson {
   adresse: AdresseAntwort | null;
   /** Anrede aus dem Profil (E77). */
   sexId?: number | null;
+  /** Zugang zu ChurchTools (L5) – wie `ListenMitglied.zugang`. */
+  zugang?: ZugangZustand;
   werte: Werte;
 }
 
@@ -421,6 +437,7 @@ export function anmeldungenAus(
       ...(m.ohneEmail ? { ohneEmail: true as const } : {}),
       adresse: m.adresse,
       ...(m.sexId != null ? { sexId: m.sexId } : {}),
+      ...(m.zugang ? { zugang: m.zugang } : {}),
       werte: m.werte,
     }));
     const kontakt = e.ctFelder.kontakt === undefined ? undefined : w[e.ctFelder.kontakt];

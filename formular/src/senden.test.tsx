@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { einstellungenAlsText } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { UNKLAR } from '@shared/anmeldung/sendeSchleife';
 import { App } from './App';
 import { vergissInstanzen } from './laden';
 import { anfrage } from './senden';
@@ -225,9 +226,24 @@ describe('Echt anmelden (A6-2)', () => {
     expect(team.message).toContain('Die Person muss ihre Anmeldung noch per Mail bestätigen');
   });
 
-  it('vorübergehend (503 beim Anmelden) → Meldung, Eingaben bleiben, zweiter Klick schickt erneut', async () => {
+  it('unklar (503 beim Anmelden, L6 F4) → „vielleicht angekommen“, Eingaben bleiben, ein zweiter Klick schickt trotzdem erneut', async () => {
     antworten['POST /api/publicgroups/66/signup'] = [
       { status: 503 },
+      { status: 200, body: { verificationNotice: false } },
+    ];
+    await ausfuellenUndAbschicken();
+    expect((await screen.findByRole('alert')).textContent).toBe(UNKLAR);
+    expect((document.getElementById('af-anmeldung.name-vor') as HTMLInputElement).value).toBe(
+      'Maria',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
+    expect(await screen.findByText('Danke für die Anmeldung!')).toBeTruthy();
+    expect(geschickt()).toHaveLength(2);
+  });
+
+  it('vorübergehend (429 beim Anmelden: nichts angenommen) → Meldung, Eingaben bleiben, zweiter Klick schickt erneut', async () => {
+    antworten['POST /api/publicgroups/66/signup'] = [
+      { status: 429 },
       { status: 200, body: { verificationNotice: false } },
     ];
     await ausfuellenUndAbschicken();

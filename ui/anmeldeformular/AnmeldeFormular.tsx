@@ -1,4 +1,12 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
 import { ersteFuelltAus, gefragt, mehrerePersonen, reihe } from '@shared/anmeldung/teilnehmende';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
@@ -13,7 +21,7 @@ import { HONIGTOPF_NAME } from '@shared/anmeldung/spamschutz';
 import s from './AnmeldeFormular.module.scss';
 import { FeldEingabe } from './FeldEingabe';
 import { FormularRahmen, Symbol, type Ansicht } from './FormularRahmen';
-import { EINLADUNG_HAKEN } from '@shared/anmeldung/einladung';
+import { EINLADUNG_HAKEN, einladungErlaubt } from '@shared/anmeldung/einladung';
 import { Ergebnis } from './FormularErgebnis';
 import { useAbsenden, usePlaetze, type Abschicken } from './useAbsenden';
 import { useBedingungen } from './useBedingungen';
@@ -156,8 +164,14 @@ export function AnmeldeFormular({
   // L4 (E102): der freiwillige Haken „Zugang zu ChurchTools“ – nur im öffentlichen Formular (nicht im Login, nicht im
   // Baukasten) und nur, wenn die Veranstaltung eine Einladungsgruppe kennt (E115). Nie vorausgewählt; kein Teil der
   // Antworten (keine Pflicht, keine Prüfung, nicht in ChurchTools-Feldern der Veranstaltung).
-  const einladungMoeglich = !login && !baukasten && e.einladungGruppe !== undefined;
+  // L6 (F1): nicht für unter 16-Jährige (`einladungErlaubt` – dieselbe Regel hält auch den Sendeweg zurück).
+  const erlaubt = einladungErlaubt(e, antworten, heute);
+  const einladungMoeglich = !login && !baukasten && e.einladungGruppe !== undefined && erlaubt;
   const [einladen, setEinladen] = useState(false);
+  // Ein gesetzter Haken zählt dann nicht mehr und bleibt auch nicht „hängen“, wenn das Geburtsdatum später kommt.
+  useEffect(() => {
+    if (!erlaubt) setEinladen(false);
+  }, [erlaubt]);
 
   const sichtbar = (f: Feld) => f.zustand !== 'aus';
   // A2-3a: Die Reihenfolge kommt aus `reihe` – dieselbe Quelle wie die Seiten (`formularSchritte.ts`). Anmeldungsfragen

@@ -5,7 +5,11 @@ import { euroText } from '@shared/anmeldung/preis';
 import f from './Formular.module.scss';
 import a from './AnmeldungenReiter.module.scss';
 import { mailHinweis } from './anzeige';
-import { EINLADEN_KONTAKT_FEHLT, type EinladenZiel } from '@shared/anmeldung/zugang';
+import {
+  EINLADEN_KONTAKT_FEHLT,
+  einladenAlterUnbekannt,
+  type EinladenZiel,
+} from '@shared/anmeldung/zugang';
 import { ganzerName } from './anmeldungText';
 
 /**
@@ -74,6 +78,7 @@ export function EinladenFrage({
           Kontakt dieser Anmeldung: <b>{name}</b>.
         </p>
       )}
+      {ziel.alterUnbekannt && <p className={a.hinweisBlau}>{einladenAlterUnbekannt(p.vor)}</p>}
       {ziel.nochmal && (
         <p className={a.leise}>
           {name} hat schon eine Einladung bekommen, sie ist noch nicht angenommen. Sie geht jetzt

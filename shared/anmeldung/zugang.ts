@@ -48,12 +48,18 @@ export function istKind(
   return !istKontakt && p.alter === null && jetzt === null;
 }
 
+/** Kennt die Liste das Alter der Person – als Zahl oder über den Geburtstag? (Dieselbe Rechnung wie `istKind`.) */
+function alterBekannt(p: ListenPerson, heute: string): boolean {
+  const geburt = p.geburtstag?.slice(0, 10) ?? null;
+  return p.alter !== null || (geburt !== null && alterAm(geburt, heute) !== null);
+}
+
 /** Was „zu ChurchTools einladen“ an einer Person bewirkt. */
 export type EinladenZiel =
   /** Die Person selbst wird eingeladen. */
-  | { art: 'selbst'; ziel: ListenPerson; nochmal: boolean }
+  | { art: 'selbst'; ziel: ListenPerson; nochmal: boolean; alterUnbekannt?: true }
   /** Ein Kind – eingeladen wird der Kontakt der Anmeldung. */
-  | { art: 'kontakt'; ziel: ListenPerson; nochmal: boolean }
+  | { art: 'kontakt'; ziel: ListenPerson; nochmal: boolean; alterUnbekannt?: true }
   /** Hat schon einen Zugang – nichts anzubieten. */
   | { art: 'hatZugang' }
   /** Ein Kind, und der Kontakt ist keine Person dieser Veranstaltung – nur der Hinweis. */
@@ -67,6 +73,9 @@ export type EinladenZiel =
  * - sonst (Kinder anmelden, Kontakt abgesagt oder selbst ein Kind) → nur der Hinweis.
  *
  * Hat das Ziel schon einen Zugang, gibt es nichts anzubieten; ist es schon eingeladen, ist es „noch einmal“.
+ *
+ * **Alter unbekannt** (L6, F3): Wer ohne bekanntes Alter als Erwachsene gilt (der Kontakt bei „Weitere Personen“, jede Person
+ * bei „Einzeln“), wird weiter eingeladen – aber `alterUnbekannt: true` lässt die Rückfrage warnen: Die Leitung entscheidet.
  */
 export function einladenZiel(
   e: OeffentlicheEinstellungen,
@@ -79,7 +88,12 @@ export function einladenZiel(
   const endgueltig = (art: 'selbst' | 'kontakt', ziel: ListenPerson): EinladenZiel =>
     ziel.zugang === 'hat'
       ? { art: 'hatZugang' }
-      : { art, ziel, nochmal: ziel.zugang === 'eingeladen' };
+      : {
+          art,
+          ziel,
+          nochmal: ziel.zugang === 'eingeladen',
+          ...(alterBekannt(ziel, heute) ? {} : { alterUnbekannt: true as const }),
+        };
   if (!istKind(e, x, p, heute)) return endgueltig('selbst', p);
   const kontakt = e.wer === 'familie' ? kontaktPerson(e, x) : null;
   if (!kontakt || istKind(e, x, kontakt, heute)) return { art: 'kontaktFehlt' };
@@ -91,6 +105,10 @@ export function einladenZiel(
 /** 403 beim Einladen: Der Leitung fehlt das Recht – ein Admin zieht es nach. */
 export const EINLADEN_KEIN_RECHT =
   'In dieser Veranstaltung fehlt dir das Recht, Personen zu ChurchTools einzuladen. Ein Admin richtet es unter Einstellungen der Gemeinde → Einladung zu ChurchTools → Einrichten ein.';
+
+/** Hinweis in der Rückfrage, wenn vom Ziel weder Alter noch Geburtstag bekannt ist (L6, F3) – `vor`: Vorname. */
+export const einladenAlterUnbekannt = (vor: string): string =>
+  `Das Alter von ${vor} ist nicht bekannt. Lade nur ein, wer mindestens ${KIND_UNTER} Jahre alt ist.`;
 
 /** Netz-, Server- oder Zeitfehler beim Einladen: Die Mail kann schon unterwegs sein – nie „eingeladen“ behaupten. */
 export const EINLADEN_UNKLAR =

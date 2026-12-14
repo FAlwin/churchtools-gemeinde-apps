@@ -8,13 +8,14 @@
  * versuchen“, die Eingaben bleiben, und es steht nie still „angemeldet“.
  */
 import { ApiError } from '@ui/ct/fehler';
-import { ctAnfrage } from '@ui/ct/verbindung';
+import { ChurchToolsBremst, ctAnfrage } from '@ui/ct/verbindung';
 import type { Antworten, OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import type { Abgeschickt, PreisWahl } from '@shared/anmeldung/senden';
 import {
   ANMELDEN,
   KEIN_NETZ,
   SendeProblem,
+  VORUEBERGEHEND,
   abschickenMit,
   problemAusStatus,
   type Netz,
@@ -26,10 +27,13 @@ export const netz: Netz = async (pfad, init = {}, texte = ANMELDEN) => {
     return await ctAnfrage(pfad, { method: init.method, body: init.body });
   } catch (e) {
     if (e instanceof SendeProblem) throw e;
+    // Die Bremse (429 gemerkt, 503 ohne Anfrage) hat nichts geschickt: wie 429, nicht „unklar“ (L6, F4).
+    if (e instanceof ChurchToolsBremst) throw new SendeProblem(VORUEBERGEHEND);
     // Alles von ChurchTools (auch Bremse = 503, Zeitgrenze = 504, fehlendes Recht = 403) hat einen Status.
     if (e instanceof ApiError)
       throw await problemAusStatus(e.status, texte, () => Promise.resolve(e.message));
-    throw new SendeProblem(KEIN_NETZ);
+    // F4 (L6): Netz weg – ChurchTools kann die Anfrage schon haben (`unklar`, sagt es beim `signup`).
+    throw new SendeProblem(KEIN_NETZ, true);
   }
 };
 

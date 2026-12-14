@@ -2,16 +2,22 @@
  * **Einladung zu ChurchTools** (Paket L, L4, Entscheidungen E102, E107, E109, E114, E115) – die Regeln ohne Netz:
  *
  * - die **Einladungsgruppe „Zugang zu ChurchTools“**: eine je Gemeinde, Gruppenart „Anmeldung“, öffentlich, sofort
- *   aufnehmen, Bestätigung nur für schon bekannte Personen (`existing`, E114 – NICHT `all`), keine Standard-Mail, keine
- *   Mail an die Leitung, dazu ein Ablauf mit dem einen Schritt `invite-member` (gemessen L2-0 (a1): eine neue Person wird
- *   sofort eingeladen; eine bekannte bestätigt erst per Mail, dann folgt die Einladung);
- * - der **freiwillige Haken** im öffentlichen Formular (E102) und die **zweite Anmeldung** des Kontakts in diese Gruppe.
+ *   aufnehmen, **Bestätigung per E-Mail für alle** (`all`, E121 – seit der Sicherheitsprüfung L6; E114 hatte `existing`
+ *   gewählt), keine Standard-Mail, keine Mail an die Leitung, dazu ein Ablauf mit dem einen Schritt `invite-member`.
+ *   Warum `all`: Mit `existing` konnte jeder per direktem API-Aufruf eine NEUE Adresse ohne Bestätigung in die öffentliche
+ *   Gruppe melden – und diese Adresse wurde sofort eingeladen. Mit `all` schickt ChurchTools nur die Mail „Anmeldung
+ *   abschließen“; erst wer dort auf der CT-eigenen Seite Namen einträgt und abschickt, ist Mitglied (gemessen 14.12.2026);
+ * - der **freiwillige Haken** im öffentlichen Formular (E102, ab 16 Jahren – `einladungErlaubt`) und die **Anmeldung**
+ *   des Kontakts in diese Gruppe (`einladungAnmelden`: bei `all` nur der Schlüssel samt Link-Mail).
  *
  * Die Mitgliedschaft ist der Nachweis der Einwilligung (mit Datum), austreten = widerrufen (E107). Die Gruppe trägt keine
  * Einstellungen einer Veranstaltung und keine Anmelde-Nr. – sie ist keine Veranstaltung (`istEinladungGruppe`) und löst
  * darum nie „Ohne Anmeldeformular“ aus (E120).
  */
 import type { SollRecht } from '../ct/gruppenart';
+import { alterAm } from '../ct/datum';
+import type { Antworten, OeffentlicheEinstellungen } from './formular';
+import { KIND_UNTER } from './zugang';
 import { einladenSchritt, type NachweisSchritt, type NachweisSchrittRoh } from './nachweise';
 import { PasstNicht, type CtFormular, type EinladungErgebnis, type FormWert } from './senden';
 import type { NeuePersonVorgaben } from './vorbereiten';
@@ -22,9 +28,28 @@ export const EINLADUNG_NAME = 'Zugang zu ChurchTools';
 /** So heißt ihr Ablauf – daran erkennt die Erweiterung ihren eigenen und lässt fremde stehen. */
 export const EINLADUNG_ABLAUF_NAME = 'Anmeldungen: Einladung zu ChurchTools';
 
-/** Der Text des Hakens im öffentlichen Formular – wörtlich aus E102 (Alwin, 11.12.2026). */
+/** Der Text des Hakens im öffentlichen Formular – E102 (Alwin, 11.12.2026), ergänzt um „ab 16 Jahren“ (L6, F1). */
 export const EINLADUNG_HAKEN =
-  'Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden. Dazu bekomme ich eine Einladung per E-Mail.';
+  'Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden (ab 16 Jahren). Dazu bekomme ich eine Einladung per E-Mail.';
+
+/**
+ * **Darf der Haken gelten?** (L6, F1) – die EINE Regel für die Oberfläche (zeigen, gesetzten Haken nicht mitzählen) und den
+ * Sendeweg (nichts schicken). Bei „Kinder anmelden“ ist der Kontakt ein Elternteil: keine Prüfung. Sonst ist Person 1
+ * zugleich der Kontakt – fragt das Formular das Geburtsdatum und ist sie heute unter 16, gibt es keine Einladung (ChurchTools
+ * trägt bei Kindern die Adresse der Eltern, `KIND_UNTER`). Ohne Geburtsdatum-Frage oder ohne Eingabe bleibt der Haken.
+ */
+export function einladungErlaubt(
+  e: OeffentlicheEinstellungen,
+  antworten: Antworten,
+  heute: string,
+): boolean {
+  if (e.wer === 'kinder') return true;
+  if (!e.formular.person.some((f) => f.id === 'birth' && f.zustand !== 'aus')) return true;
+  const geburt = antworten.personen[0]?.birth;
+  if (typeof geburt !== 'string') return true;
+  const alter = alterAm(geburt.trim(), heute);
+  return alter === null || alter >= KIND_UNTER;
+}
 
 /** Der Anfang der Beschreibung – daran erkennt die Erweiterung die Gruppe (wie die Logo-Gruppe an `LOGO_KENNUNG`). */
 export const EINLADUNG_KENNUNG = 'Einladung zu ChurchTools (Erweiterung „Anmeldungen“).';
@@ -60,6 +85,7 @@ export const EINLADEN_RECHT_TEXT = 'das Recht der Leitung, Personen zu ChurchToo
 /** Was die Ergebnis-Seite zur Einladung sagt – je Fall ein Satz (`FormularErgebnis`). */
 export const EINLADUNG_TEXT: Record<EinladungErgebnis, string> = {
   eingeladen: 'Die Einladung zu ChurchTools kommt in einer eigenen E-Mail.',
+  link: 'Für den Zugang zu ChurchTools kommt eine E-Mail mit einem Link. Dort Vor- und Nachnamen eintragen und abschicken – danach folgt die Einladung.',
   bestaetigen:
     'Für den Zugang zu ChurchTools kommt eine eigene E-Mail zum Bestätigen – danach folgt die Einladung.',
   gescheitert:
@@ -125,11 +151,13 @@ export function einladungAenderung(
     'die Beschreibung',
   );
   soll(s.autoAccept === true, { autoAccept: true }, '„sofort aufnehmen“');
-  // E114: CT-Standard für die Einladung – bekannte Personen bestätigen per Mail, neue werden sofort eingeladen.
+  // E121: Bestätigung für ALLE – sonst könnte jeder eine neue Adresse ohne Mail in die öffentliche Gruppe melden und sie
+  // würde sofort eingeladen (Sicherheitsprüfung L6). „Einrichten“ holt den Wert bei vorhandenen Gruppen nach, weil dieser
+  // Unterschied als „unvollständig“ gemeldet wird.
   soll(
-    s.emailVerificationMode === 'existing',
-    { emailVerificationMode: 'existing' },
-    'die Bestätigung nur für schon bekannte Personen',
+    s.emailVerificationMode === 'all',
+    { emailVerificationMode: 'all' },
+    'die Bestätigung per E-Mail für alle',
   );
   // Die Einladung ist die eine Mail – keine „Anmeldung zu Zugang zu ChurchTools“ dazu, keine Mail je Person an die Leitung.
   soll(

@@ -34,14 +34,23 @@ import {
   type PreisWahl,
 } from './senden';
 import { teamMailText, teamMailVon, teamPersonen } from './teamMail';
-import { einladungAnmeldung, type EinladungKontakt } from './einladung';
+import { einladungAnmeldung, istEinladungGruppe, type EinladungKontakt } from './einladung';
+import { personenAus, type AnmeldeGruppeRoh, type PersonStand } from './offene';
 import type { EinladungErgebnis } from './senden';
 
 /** Was beim Abschicken schiefgehen kann – je Fall ein Satz für die Person, die sich anmeldet. */
 export class SendeProblem extends Error {
-  constructor(message: string) {
+  /**
+   * **Unklar, ob ChurchTools die Anfrage schon hat** (L6, F4): Zeitgrenze, Netz weg oder Status über 500 (nicht 429, nicht
+   * 500). Heißt für den `signup`: Die Anmeldung kann angekommen sein – `abschickenMit` sieht nach (Login) bzw. sagt es der
+   * Person ehrlich (`UNKLAR`). Gesetzt wird es dort, wo der Fehler entsteht (`anfrage`, `netz`, `problemAusStatus`); vor dem
+   * `signup` (Schlüssel, Formular, Platz) ändert es nichts.
+   */
+  readonly unklar: boolean;
+  constructor(message: string, unklar = false) {
     super(message);
     this.name = 'SendeProblem';
+    this.unklar = unklar;
   }
 }
 
@@ -52,6 +61,12 @@ export const SERVERFEHLER =
   'ChurchTools hat einen Fehler gemeldet. Deine Angaben sind noch da – bitte noch einmal versuchen. Klappt es wieder nicht, gib bitte der Gemeinde Bescheid.';
 export const KEIN_NETZ =
   'Keine Verbindung. Deine Angaben sind noch da – bitte die Internetverbindung prüfen und noch einmal versuchen.';
+/** Beim `signup` nicht rechtzeitig geantwortet: Die Anmeldung kann angekommen sein – nicht gleich noch einmal schicken. */
+export const UNKLAR =
+  'ChurchTools hat nicht rechtzeitig geantwortet – vielleicht ist die Anmeldung trotzdem angekommen. Bitte schau erst in dein E-Mail-Postfach, bevor du es noch einmal versuchst.';
+/** Im Login fehlt in der Antwort von ChurchTools die Personenliste – ohne sie bekäme jede Person die Adresse der angemeldeten. */
+export const LISTE_FEHLT =
+  'ChurchTools hat die Personen nicht mitgeliefert – bitte die Seite neu laden. Abgeschickt wurde nichts.';
 export const AUSGEBUCHT =
   'Inzwischen ist kein Platz mehr frei, und es gibt keine Warteliste. Abgeschickt wurde nichts.';
 
@@ -83,7 +98,8 @@ export async function problemAusStatus(
   meldung: () => Promise<string | null>,
 ): Promise<SendeProblem> {
   if (status === 500) return new SendeProblem(SERVERFEHLER);
-  if (status === 429 || status > 500) return new SendeProblem(VORUEBERGEHEND);
+  if (status === 429) return new SendeProblem(VORUEBERGEHEND);
+  if (status > 500) return new SendeProblem(VORUEBERGEHEND, true);
   if (status === 401 || status === 403) return new SendeProblem(texte.gesperrt);
   if (status === 404 && texte.nichtGefunden) return new SendeProblem(texte.nichtGefunden);
   return new SendeProblem(texte.abgelehnt(await meldung()));
@@ -152,18 +168,29 @@ function ausgebuchtSeitDemLaden(
 }
 
 /**
+ * **Die Personenliste der Antwort auf `GET …/form?token=`** (L6, F5) – `null`, wenn keine Liste dasteht. Gemessen L1
+ * (`messung-l1-2026-12-11.md`, 6a): Im Login liefert diese Antwort `requesterId` und `signUpPersons` mit `formData`.
+ * Ob ChurchTools sie unter `data` oder daneben nennt, steht dort nicht – beides wird gelesen (die Tests nehmen `data`, wie
+ * den Rest der Antwort). Ohne Liste weiß man nicht, welche Adresse zu wem gehört: Im Login wird dann NICHTS geschickt
+ * (`abschickenMit`), statt jeder Person die Adresse der angemeldeten einzusetzen.
+ */
+export function signUpListe(f: unknown): unknown[] | null {
+  const antwort = f as { data?: { signUpPersons?: unknown }; signUpPersons?: unknown } | null;
+  const liste = antwort?.data?.signUpPersons ?? antwort?.signUpPersons;
+  return Array.isArray(liste) ? (liste as unknown[]) : null;
+}
+
+/**
  * **Die E-Mail-Adressen, die ChurchTools von den Personen schon hat** – aus `signUpPersons[].formData` der Antwort auf
  * `GET …/form` (nur im Login, gemessen L1: dort steht sie je Person, wenn die Adresse im Formular der Gruppe vorkommt).
  * Je Nummer `null`, wenn keine zu lesen ist; dann gilt die Adresse des Kontakts (`LoginPersonen.mail`). Liest nur,
  * was eindeutig eine Adresse ist – eine andere Form von `formData` ergibt `null`, nie etwas Erratenes.
  */
 export function bekannteMails(f: unknown, personIds: readonly number[]): (string | null)[] {
-  // Die ganze Antwort von `…/form`: Wo `signUpPersons` steht (in `data` oder daneben), ist nur an der Test-Instanz zu klären.
-  const antwort = f as { data?: { signUpPersons?: unknown }; signUpPersons?: unknown } | null;
-  const liste = antwort?.data?.signUpPersons ?? antwort?.signUpPersons;
+  const liste = signUpListe(f);
   const je = new Map<number, string>();
-  if (Array.isArray(liste))
-    for (const z of liste as unknown[]) {
+  if (liste)
+    for (const z of liste) {
       const eintrag = z as {
         person?: { domainIdentifier?: unknown } | null;
         formData?: unknown;
@@ -225,7 +252,15 @@ export async function abschickenMit(
     data?: CtFormular;
   } | null;
   if (!f?.data?.form) throw new SendeProblem(VORUEBERGEHEND);
+  // F5: Im Login steht je Person die Adresse in der Liste. Fehlt die ganze Liste, würde `anmeldungAufbauen` jeder Person
+  // die Adresse der angemeldeten einsetzen (und eine fremde Adresse still überschreiben) – dann lieber nichts schicken.
+  // Ist die Liste da und eine Person hat keine Adresse, bleibt es beim Rückfall auf die Adresse des Kontakts.
+  if (zugang.art === 'login' && signUpListe(f) === null) throw new SendeProblem(LISTE_FEHLT);
   const mails = bekannteMails(f, zugang.art === 'login' ? zugang.personIds : []);
+  // F4: Wer vor dem Abschicken schon in der Liste stand, beweist durch seinen Stand nichts über diesen Aufruf.
+  const vorher = new Map(
+    personenAus((frisch as AnmeldeGruppeRoh).signUpPersons).map((p) => [p.id, p.stand]),
+  );
   let anmeldung;
   try {
     anmeldung = anmeldungAufbauen(e, antworten, wahl, heute, f.data, {
@@ -260,28 +295,48 @@ export async function abschickenMit(
       stand = null;
       if (platz === 'kein') throw new SendeProblem(AUSGEBUCHT);
       if (n > 0) token = await neuerToken(netz, zugang, gruppe);
-      const antwort = (await netz(`${basis}/signup`, {
-        method: 'POST',
-        // A6-4: „Austreten“ in der Mail von ChurchTools führt auf „Deine Anmeldung“ (gemessen 16.10.2026).
-        body: JSON.stringify({
-          token,
-          // A9-1: der Link zu „Deine Anmeldung“ mit dem Schlüssel dieser Person – für die Bestätigungsmail.
-          forms: [
-            formularBasis
-              ? mitLink(
-                  anmeldung,
-                  anmeldung.forms[i],
-                  abmeldeLink(formularBasis, ort.instanz, gruppe, token),
-                )
-              : anmeldung.forms[i],
-          ],
-          hasAcceptedPrivacyForSelf: anmeldung.hasAcceptedPrivacyForSelf,
-          hasAcceptedPrivacyForOther: anmeldung.hasAcceptedPrivacyForOther,
-          signOutUrlTemplate: formularBasis
-            ? abmeldeVorlage(formularBasis, ort.instanz)
-            : undefined,
-        }),
-      })) as { verificationNotice?: boolean; verificationEmail?: string | null } | null;
+      let nachgesehen: PersonStand | null = null;
+      let antwort: { verificationNotice?: boolean; verificationEmail?: string | null } | null;
+      try {
+        antwort = (await netz(`${basis}/signup`, {
+          method: 'POST',
+          // A6-4: „Austreten“ in der Mail von ChurchTools führt auf „Deine Anmeldung“ (gemessen 16.10.2026).
+          body: JSON.stringify({
+            token,
+            // A9-1: der Link zu „Deine Anmeldung“ mit dem Schlüssel dieser Person – für die Bestätigungsmail.
+            forms: [
+              formularBasis
+                ? mitLink(
+                    anmeldung,
+                    anmeldung.forms[i],
+                    abmeldeLink(formularBasis, ort.instanz, gruppe, token),
+                  )
+                : anmeldung.forms[i],
+            ],
+            hasAcceptedPrivacyForSelf: anmeldung.hasAcceptedPrivacyForSelf,
+            hasAcceptedPrivacyForOther: anmeldung.hasAcceptedPrivacyForOther,
+            signOutUrlTemplate: formularBasis
+              ? abmeldeVorlage(formularBasis, ort.instanz)
+              : undefined,
+          }),
+        })) as { verificationNotice?: boolean; verificationEmail?: string | null } | null;
+      } catch (x) {
+        // F4: Nur dieser Aufruf. Zeitgrenze, Netz weg oder Status über 500 heißt hier „unklar“ – ChurchTools kann die
+        // Anmeldung schon haben. Im Login nachsehen (dieselbe Quelle wie die Seite: `signUpPersons`); ohne Beleg gilt
+        // `UNKLAR`. 429 und alles, was vor dem `signup` schiefging, bleibt wie es war.
+        if (!(x instanceof SendeProblem) || !x.unklar) throw x;
+        nachgesehen =
+          zugang.art === 'login'
+            ? await standNachgesehen(
+                netz,
+                gruppe,
+                zugang.personIds[i],
+                vorher.get(zugang.personIds[i]),
+              )
+            : null;
+        if (!nachgesehen) throw new SendeProblem(UNKLAR, true);
+        antwort = null;
+      }
       if (antwort?.verificationNotice && antwort.verificationEmail)
         ergebnis.mail = antwort.verificationEmail;
       ergebnis.personen.push({
@@ -289,9 +344,13 @@ export async function abschickenMit(
         name: namen[i],
         ergebnis: antwort?.verificationNotice
           ? 'bestaetigen'
-          : platz === 'platz'
-            ? 'angemeldet'
-            : 'warteliste',
+          : nachgesehen
+            ? nachgesehen === 'IN_GROUP'
+              ? 'angemeldet'
+              : 'warteliste'
+            : platz === 'platz'
+              ? 'angemeldet'
+              : 'warteliste',
       });
     } catch (fehler) {
       // Noch niemand angemeldet → wie bisher: Meldung am Formular, die Eingaben bleiben.
@@ -314,6 +373,28 @@ export async function abschickenMit(
   }
   await teamMail(netz, zugang, gruppe, e, antworten, ergebnis, nr);
   return ergebnis;
+}
+
+/**
+ * **Hat ChurchTools die Anmeldung doch angenommen?** (L6, F4, nur im Login) – nach einem unklaren Fehler beim `signup`
+ * frisch lesen, was `GET /publicgroups/{id}` zur Person sagt (`signUpPersons`, wie die Seite „Anmelden“ es liest):
+ * `IN_GROUP` = angemeldet, `REQUESTED` = angefragt (Warteliste). Nur ein Wechsel gegenüber dem Stand VOR dem Abschicken
+ * (`vorher`) zählt als Beleg. `null`, wenn nichts zu belegen ist – auch wenn das Nachsehen selbst scheitert: Dann bleibt es
+ * bei „unklar“, nie bei „nichts passiert“.
+ */
+async function standNachgesehen(
+  netz: Netz,
+  gruppeId: number,
+  personId: number,
+  vorher: PersonStand | undefined,
+): Promise<'IN_GROUP' | 'REQUESTED' | null> {
+  try {
+    const g = (await frischeGruppe(netz, gruppeId)) as AnmeldeGruppeRoh;
+    const jetzt = personenAus(g.signUpPersons).find((p) => p.id === personId)?.stand;
+    return (jetzt === 'IN_GROUP' || jetzt === 'REQUESTED') && jetzt !== vorher ? jetzt : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -371,6 +452,27 @@ export async function einladungAnmelden(
 ): Promise<EinladungErgebnis> {
   try {
     const basis = `/publicgroups/${gruppeId}`;
+    // Erst die Gruppe lesen (anonym lesbar, gemessen 14.12.2026): F6b – `einladungGruppe` steht in der öffentlichen
+    // Beschreibung der Veranstaltung, wer sie bearbeitet, könnte sonst eine beliebige öffentliche Gruppe eintragen. Nur die
+    // Einladungsgruppe (Kennung in der Beschreibung) bekommt etwas; sonst geht kein Schlüssel raus.
+    const g = await frischeGruppe(netz, gruppeId);
+    if (!istEinladungGruppe(g.information?.note))
+      throw new SendeProblem('Das ist keine Einladungsgruppe – nichts geschickt');
+    const modus = g.settings?.emailVerificationMode;
+    if (modus === 'all') {
+      // F2 (E121): Mit Bestätigung für alle ist der Schlüssel mit der Adresse das Anmelden selbst – ChurchTools schickt
+      // die Mail „Anmeldung abschließen“ mit einem Link auf die EIGENE Seite; dort trägt die Person ihren Namen ein
+      // (gemessen 14.12.2026: 200, kein Schlüssel in der Antwort). Kein Formular, kein `signup` von hier.
+      if (!kontakt.mail.includes('@')) throw new PasstNicht('E-Mail-Adresse des Kontakts fehlt');
+      await netz(`${basis}/token`, {
+        method: 'POST',
+        body: JSON.stringify({ email: kontakt.mail }),
+      });
+      return 'link';
+    }
+    // Altbestand (bis jemand „Einrichten“ drückt): der bisherige Weg. Alles andere ist unbekannt – nichts schicken.
+    if (modus !== 'existing')
+      throw new SendeProblem('Die Einladungsgruppe ist anders eingestellt – nichts geschickt');
     const token = await neuerToken(netz, { art: 'anonym' }, gruppeId);
     const f = (await netz(`${basis}/form?token=${encodeURIComponent(token)}`)) as {
       data?: CtFormular;

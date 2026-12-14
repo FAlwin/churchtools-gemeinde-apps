@@ -308,12 +308,13 @@ describe('Einladung einrichten (L4)', () => {
     expect(g.settings).toMatchObject({
       visibility: 'public',
       autoAccept: true,
-      emailVerificationMode: 'existing',
+      emailVerificationMode: 'all',
       sendDefaultSignUpMail: false,
       signUpOpeningDate: JETZT.toISOString(),
     });
     expect(g.settings.informLeader).not.toBe(true);
-    expect(g.settings.emailVerificationMode).not.toBe('all');
+    // E121: Bestätigung für ALLE – nicht mehr `existing` (sonst käme jede neue Adresse ohne Mail hinein).
+    expect(g.settings.emailVerificationMode).not.toBe('existing');
     expect(g.newMember).toEqual(VORGABEN);
     expect(g.mitglieder).toEqual([
       { personId: ICH, groupTypeRoleId: LEITUNG, groupMemberStatus: 'active' },
@@ -396,12 +397,12 @@ describe('Einladung einrichten (L4)', () => {
 
   it('in ChurchTools nachträglich verstellt → „unvollständig“ mit dem, was fehlt; Einrichten zieht es nach', async () => {
     await einladungEinrichten(JETZT);
-    gruppen.get(100)!.settings.emailVerificationMode = 'all';
+    gruppen.get(100)!.settings.emailVerificationMode = 'existing';
     routinen.get(101)!.isEnabled = false;
     const lage = await einladungLesen();
     expect(lage).toMatchObject({ art: 'unvollstaendig', id: 100 });
     expect(lage.art === 'unvollstaendig' && lage.was).toEqual([
-      'die Bestätigung nur für schon bekannte Personen',
+      'die Bestätigung per E-Mail für alle',
       'den Ablauf mit der Einladung',
     ]);
     await einladungEinrichten(JETZT);

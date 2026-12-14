@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { anmeldungenAus, mitgliederstandAus, type PersonDaten } from './liste';
-import { einladenZiel, istKind, kontaktPerson, KIND_UNTER } from './zugang';
+import { einladenAlterUnbekannt, einladenZiel, istKind, kontaktPerson, KIND_UNTER } from './zugang';
 import {
   personenSortiert,
   personZeilen,
@@ -203,6 +203,47 @@ describe('Wen die Einladung trifft (E118)', () => {
     );
     expect(einladenZiel(f.x, f.a, 10, HEUTE)).toEqual({ art: 'hatZugang' });
     expect(einladenZiel(f.x, f.a, 11, HEUTE)).toEqual({ art: 'hatZugang' });
+  });
+
+  it('Alter unbekannt (L6, F3): wer ohne Alter als Erwachsene gilt, wird eingeladen – mit `alterUnbekannt` für die Warnung', () => {
+    // „Einzeln“: Person ohne Geburtstag → selbst, aber mit Warnung; mit Geburtstag ohne.
+    const einzeln = anmeldung(
+      'einzeln',
+      person('Maria', { einladung: 'not_invited' }),
+      person('Tom', { geburtstag: '1990-01-01', einladung: 'not_invited' }),
+    );
+    expect(einladenZiel(einzeln.x, einzeln.a, 10, HEUTE)).toMatchObject({
+      art: 'selbst',
+      alterUnbekannt: true,
+    });
+    expect(einladenZiel(einzeln.x, einzeln.a, 11, HEUTE)).not.toHaveProperty('alterUnbekannt');
+    // „Weitere Personen“: ein Kind → der Kontakt; kennt man dessen Alter nicht, warnt es, sonst nicht.
+    const ohne = anmeldung(
+      'familie',
+      person('Maria', { einladung: 'not_invited' }),
+      person('Jonas', { geburtstag: KIND, einladung: 'not_invited' }),
+    );
+    expect(einladenZiel(ohne.x, ohne.a, 11, HEUTE)).toMatchObject({
+      art: 'kontakt',
+      alterUnbekannt: true,
+    });
+    const mit = anmeldung(
+      'familie',
+      person('Maria', { geburtstag: ALT, einladung: 'not_invited' }),
+      person('Jonas', { geburtstag: KIND, einladung: 'not_invited' }),
+    );
+    expect(einladenZiel(mit.x, mit.a, 11, HEUTE)).not.toHaveProperty('alterUnbekannt');
+    // Ein unlesbarer Geburtstag ist auch „unbekannt“; Zugang vorhanden → weiter nichts anzubieten.
+    const kaputt = anmeldung(
+      'einzeln',
+      person('Maria', { geburtstag: 'bald', einladung: 'not_invited' }),
+      person('Tom', { geburtstag: '1990-01-01', einladung: 'accepted' }),
+    );
+    expect(einladenZiel(kaputt.x, kaputt.a, 10, HEUTE)).toMatchObject({ alterUnbekannt: true });
+    expect(einladenZiel(kaputt.x, kaputt.a, 11, HEUTE)).toEqual({ art: 'hatZugang' });
+    expect(einladenAlterUnbekannt('Maria')).toBe(
+      'Das Alter von Maria ist nicht bekannt. Lade nur ein, wer mindestens 16 Jahre alt ist.',
+    );
   });
 
   it('weitere Person ohne bekanntes Alter gilt als Kind; die erste ohne Alter nicht', () => {

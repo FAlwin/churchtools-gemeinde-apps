@@ -17,18 +17,19 @@
  */
 import { z } from 'zod';
 import { inhaltAus, MAX_ZEICHEN, type KategorieAngabe, type Wert } from '../ct/modulDaten';
+import { kategorieName } from '../dienstplan/kategorieNamen';
 import { PAUSE_GRUENDE, type PauseGrund } from './abgleich';
 import { istSchluessel, type MerkEintrag } from './typen';
 
 export const PP_KATEGORIE: KategorieAngabe = {
   kuerzel: 'dienstplaner-propresenter',
-  name: 'ProPresenter',
+  name: kategorieName('ProPresenter'),
   beschreibung:
     'Angelegt vom Dienstplaner – lesen: alle, die den Dienstplaner nutzen; ändern: das Konto der ProPresenter-Brücke, Planer und wer die Live-Agenda steuert. Lebenszeichen und Merkliste je ProPresenter-Rechner, Aufträge „Playlist aktualisieren“ je Termin.',
 };
 
 export const PP_VERWEIGERT =
-  'Die Ablage „ProPresenter“ des Dienstplaners dürfen nur das Konto der Brücke, Planer und wer die Live-Agenda steuert ändern.';
+  'Die Ablage „Dienstplaner: ProPresenter“ dürfen nur das Konto der Brücke, Planer und wer die Live-Agenda steuert ändern.';
 
 export const RECHNER_ART = { art: 'dienstplaner-pp-rechner', fassung: 1 } as const;
 export const MERK_ART = { art: 'dienstplaner-pp-merk', fassung: 1 } as const;

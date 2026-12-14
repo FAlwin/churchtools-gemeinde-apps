@@ -89,6 +89,8 @@ describe('ladeStart (Dienstplaner)', () => {
       kalenderBearbeiten: [],
       // Ohne `churchservice` „edit masterdata“ in der Antwort: keine Verantwortlichen ändern (T3c).
       stammdaten: false,
+      // Ohne `edit custom category` für das Modul: keine Kategorie zum Umbenennen (Z-K).
+      kategorienUmbenennen: [],
       ichId: 1,
       vorname: 'Alwin',
       nachname: 'Friesen',

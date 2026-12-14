@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import { BETRIEBSARTEN, STANDARD_BETRIEBSART, type Betriebsart } from '../ct/liveAgenda';
 import { kategorieSicherstellen, kategorieSuchen, type KategorieAngabe } from '../ct/modulDaten';
+import { kategorieName } from './kategorieNamen';
 import {
   dokumentLesen,
   dokumentSpeichern,
@@ -31,13 +32,13 @@ export const EINSTELLUNGEN_ART: Dokumentart = { art: 'dienstplaner-einstellungen
 
 export const EINSTELLUNGEN_KATEGORIE: KategorieAngabe = {
   kuerzel: 'dienstplaner-einstellungen',
-  name: 'Einstellungen',
+  name: kategorieName('Einstellungen'),
   beschreibung:
     'Angelegt vom Dienstplaner – lesen: alle, die den Dienstplaner nutzen; ändern: Planer. Enthält die Einstellungen für alle (z. B. die Betriebsart der Live-Ansicht).',
 };
 
 export const VERWEIGERT =
-  'Die Einstellungen für alle dürfen nur Planer ändern – und wer in ChurchTools die Kategorie „Einstellungen“ des Dienstplaners bearbeiten darf.';
+  'Die Einstellungen für alle dürfen nur Planer ändern – und wer in ChurchTools die Kategorie „Dienstplaner: Einstellungen“ bearbeiten darf.';
 
 /** Was gespeichert wird. */
 export interface DienstplanerEinstellungen {

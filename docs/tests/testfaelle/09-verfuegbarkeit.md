@@ -912,3 +912,26 @@ eine mit **Nur abwesend** (TF-VERF-22). In der „Nur abwesend“-Gruppe hat ein
 - **Historie:** Dienstplaner R-6 (30.11.2026, Alwin: „Manche Gruppen möchten das ja gar nicht“), Entwurf `erinnerungen-schalter.html`; Alwin schaltet die Erinnerungen der Gruppe Technik nach dem Update selbst ein
 
 </details>
+
+### TF-VERF-28 · Kategorien des Dienstplaners heißen „Dienstplaner: …“ – Nachziehen beim Öffnen
+
+**Das brauchst du:** Den Dienstplaner in der **Test-Instanz** (Modul „Dienstplaner“, noch mit den alten Namen „Einstellungen“, „Live-Verlauf“, „ProPresenter“, „Entwürfe Technik“ …) und zwei Konten: eines **mit** dem ChurchTools-Recht „Kategorie bearbeiten“ (`edit custom category`) für diese Kategorien (Admin oder Spike Musiker), eines **ohne**. Zum Nachsehen: ChurchTools in einem zweiten Tab (`/api/custommodules/<Modul-ID>/customdatacategories`, nur lesen) und die Rechteverwaltung.
+
+**Das muss passieren:** Wer das Recht hat, zieht die Namen aller vorhandenen Kategorien des Dienstplaners beim **Öffnen** einmal nach. **Nur der Name** ändert sich – ID, Kürzel (`dienstplaner-…`), Beschreibung, Werte und Rechte bleiben. Wer es nicht hat, merkt nichts, und nichts geht kaputt.
+
+1. **Vorher** nachsehen: `/api/custommodules/<Modul-ID>/customdatacategories` – Namen, IDs und Kürzel notieren (Test-Instanz: Modul 16, Kategorien 33, 39, 93, 96, 111, 114, 148).
+2. Als Konto **ohne** das Recht den Dienstplaner öffnen und alles durchklicken (Start, Planen, Verfügbarkeit, Einstellungen). Alles geht wie gewohnt, **kein Hinweis** zu Kategorien. Die Namen in ChurchTools sind **unverändert**.
+3. Als Konto **mit** dem Recht den Dienstplaner öffnen, ein paar Sekunden warten, die Seite im Tab mit der Kategorien-Liste neu laden: **alle sieben** heißen „Dienstplaner: Einstellungen“, „Dienstplaner: Live-Verlauf“, „Dienstplaner: ProPresenter“, „Dienstplaner: Entwürfe Technik“, „…Entwürfe Musik“, „…Antworten Technik“, „…Antworten Musik“. **IDs, Kürzel und Beschreibungen sind gleich** wie in Schritt 1.
+4. **Nichts ging verloren:** In Planen einen Entwurf ansehen (Werte der „Entwürfe“), in Verfügbarkeit die eigene Antwort sehen, in Einstellungen die Betriebsart der Live-Ansicht – alles wie vorher. In der Rechteverwaltung (Gruppentyp „Dienstbereich“ → Rechte auf Kategorien) stehen die neuen Namen, die gesetzten Haken sind **dieselben** geblieben.
+5. **Noch einmal öffnen:** Es werden keine weiteren Änderungen geschrieben (in ChurchTools ändert sich nichts mehr; im Netzwerk-Reiter des Browsers kein `PUT` auf eine Kategorie).
+6. **Fehlermeldungen nennen den neuen Namen:** Ein Konto ohne Schreibrecht auf „Einstellungen“ versucht dort zu speichern – die Meldung sagt „… die Kategorie „Dienstplaner: Einstellungen“ bearbeiten darf.“
+7. **Langer Gruppenname (optional, nur Test-Instanz):** Eine Dienstgruppe mit einem Namen von über 30 Zeichen anlegen, „Einrichten“ im Dienstplaner – die Kategorie heißt „Dienstplaner: Entwürfe <Anfang des Namens>…“ (genau höchstens 50 Zeichen), und „Planen“ findet sie trotzdem (Kürzel unverändert).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/kategorieNamen.ts`, `shared/ct/modulDaten.ts`, `shared/ct/modulRechte.ts`, `dienstplaner/src/kategorienNachziehen.ts`, `dienstplaner/src/start.ts`, `dienstplaner/src/App.tsx`, `shared/dienstplan/entwuerfe.ts`, `shared/dienstplan/verfuegbarkeit.ts`, `shared/dienstplan/liveEinstellungen.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`, `shared/propresenter/ablage.ts`
+- **Automatisiert:** weitgehend – `shared/dienstplan/kategorieNamen.test.ts` (Namen, 50 Zeichen, lange Gruppe, Kürzel unverändert), `shared/ct/modulDaten.test.ts` (Name weicht ab + Recht → PUT mit vollem Rumpf und Nachlesen; ohne Recht, Name gleich, Lesefehler, PUT-Fehler, Nachlesen), `shared/ct/modulRechte.test.ts`, `dienstplaner/src/kategorienNachziehen.test.ts` (einmal je Seite, ohne Recht keine Anfrage), `dienstplaner/src/App.test.tsx`. Von Hand: das Zusammenspiel mit der echten Rechteverwaltung und die Namen in ChurchTools.
+- **Historie:** Dienstplaner Z-K (14.12.2026), Messung `dienstplaner-planung/docs/messung-z0.md` Z0c
+
+</details>

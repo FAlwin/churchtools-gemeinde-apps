@@ -29,7 +29,7 @@ export function einstellungenFehlerText(grund: SpeicherGrund, lesen: boolean): s
     case 'abgemeldet':
       return 'Nicht mehr bei ChurchTools angemeldet – Seite neu laden.';
     case 'kein-recht':
-      return 'ChurchTools erlaubt dir das nicht. Dafür braucht es in ChurchTools die Rechte für die Kategorie „Einstellungen“ des Dienstplaners.';
+      return 'ChurchTools erlaubt dir das nicht. Dafür braucht es in ChurchTools die Rechte für die Kategorie „Dienstplaner: Einstellungen“.';
     case 'voruebergehend':
       return lesen
         ? 'ChurchTools antwortet gerade nicht – die Einstellung konnte nicht gelesen werden. Bis dahin gilt die Standard-Einstellung.'

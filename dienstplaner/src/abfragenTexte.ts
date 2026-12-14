@@ -1,6 +1,7 @@
 import type { SpeicherGrund } from '@shared/ct/versionierterWert';
 import { PLANER_GRUPPENRECHTE } from '@shared/dienstplan/abfrageAutomatik';
 import type { VerfuegbarkeitArt } from '@shared/dienstplan/abfragen';
+import { kategorieName } from '@shared/dienstplan/kategorieNamen';
 
 /** Hinweis, wenn der gespeicherte Wert nicht lesbar ist – er stammt dann womöglich aus einer neueren Fassung: nie überschreiben. */
 export const ABFRAGE_UNLESBAR =
@@ -14,7 +15,7 @@ export function abfragenFehlerText(grund: SpeicherGrund, lesen: boolean): string
     case 'abgemeldet':
       return 'Nicht mehr bei ChurchTools angemeldet – Seite neu laden.';
     case 'kein-recht':
-      return 'ChurchTools erlaubt dir das nicht. Dafür braucht es in ChurchTools die Rechte für die Kategorie „Einstellungen“ des Dienstplaners.';
+      return 'ChurchTools erlaubt dir das nicht. Dafür braucht es in ChurchTools die Rechte für die Kategorie „Dienstplaner: Einstellungen“.';
     case 'voruebergehend':
       return lesen
         ? 'ChurchTools antwortet gerade nicht – die Abfrage konnte nicht gelesen werden.'
@@ -115,7 +116,7 @@ export const EINRICHTEN_ABLAGE_RECHTE =
 
 /** Der Start einer Abfrage „Nur abwesend“ ohne bereite Ablage (V-4). */
 export const abfrageOhneAblage = (gruppe: string): string =>
-  `Für ${gruppe} fehlt die Ablage „Antworten ${gruppe}“ – erst „Einrichten …“ in den Einstellungen.`;
+  `Für ${gruppe} fehlt die Ablage „${kategorieName('Antworten', gruppe)}“ – erst „Einrichten …“ in den Einstellungen.`;
 
 /** Der Schlusssatz: alles ist ansehbar, und was passiert, wenn man es entfernt. */
 export const EINRICHTEN_ANSEHEN =

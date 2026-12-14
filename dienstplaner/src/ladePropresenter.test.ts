@@ -78,7 +78,7 @@ describe('ladePpAblage', () => {
 
 describe('ppAuftragGeben', () => {
   it('legt die Kategorie nie an', async () => {
-    await expect(ppAuftragGeben(397, ICH)).rejects.toThrow('Ablage „ProPresenter“');
+    await expect(ppAuftragGeben(397, ICH)).rejects.toThrow('Ablage „Dienstplaner: ProPresenter“');
     expect(ct.s.kategorien.map((k) => k.shorty)).not.toContain(PP_KATEGORIE.kuerzel);
     expect(ct.s.schreibAufrufe).toEqual([]);
   });

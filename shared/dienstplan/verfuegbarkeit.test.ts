@@ -138,7 +138,10 @@ const wertMit = (
 describe('Schublade je Dienstgruppe', () => {
   it('Kürzel an der ID, Name höchstens 50 Zeichen, Beschreibung nennt die Gruppe', () => {
     const k = antwortenSchublade({ id: 3, name: 'Technik' });
-    expect(k).toMatchObject({ kuerzel: 'dienstplaner-antworten-3', name: 'Antworten Technik' });
+    expect(k).toMatchObject({
+      kuerzel: 'dienstplaner-antworten-3',
+      name: 'Dienstplaner: Antworten Technik',
+    });
     expect(k.beschreibung).toContain('„Technik“');
     expect(antwortenSchublade({ id: 9, name: 'x'.repeat(80) }).name).toHaveLength(50);
   });

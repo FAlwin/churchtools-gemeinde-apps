@@ -175,7 +175,10 @@ describe('richteSchubladeEin', () => {
       'GET /api/custommodules/16/customdatacategories': () => json(200, { data: liste }),
       'POST /api/custommodules/16/customdatacategories': (init) => {
         const b = JSON.parse(String(init?.body)) as { shorty: string; name: string };
-        expect(b).toMatchObject({ shorty: 'dienstplaner-entwuerfe-3', name: 'Entwürfe Technik' });
+        expect(b).toMatchObject({
+          shorty: 'dienstplaner-entwuerfe-3',
+          name: 'Dienstplaner: Entwürfe Technik',
+        });
         liste = [{ id: 40, shorty: b.shorty }];
         return json(201, { data: { id: 40 } });
       },

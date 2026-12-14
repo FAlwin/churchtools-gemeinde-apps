@@ -42,18 +42,19 @@ import {
   type Wert,
 } from '../ct/modulDaten';
 import type { VersionPort } from '../ct/versionierterWert';
+import { kategorieName } from './kategorieNamen';
 
 export const VERLAUF_ART = { art: 'dienstplaner-live-verlauf', fassung: 1 } as const;
 
 export const VERLAUF_KATEGORIE: KategorieAngabe = {
   kuerzel: 'dienstplaner-live-verlauf',
-  name: 'Live-Verlauf',
+  name: kategorieName('Live-Verlauf'),
   beschreibung:
     'Angelegt vom Dienstplaner – lesen: alle, die den Ablauf sehen; ändern: wer die Live-Agenda steuert, und die Planer. Ein Wert je Termin mit den Wechseln der Live-Ansicht (für Plus/Minus, Prognose und Rückblick).',
 };
 
 export const VERLAUF_VERWEIGERT =
-  'Den Live-Verlauf dürfen nur Personen ändern, die in ChurchTools die Ablage „Live-Verlauf“ des Dienstplaners bearbeiten dürfen.';
+  'Den Live-Verlauf dürfen nur Personen ändern, die in ChurchTools die Ablage „Dienstplaner: Live-Verlauf“ bearbeiten dürfen.';
 
 /** Wie oft nach dem Nachlesen noch einmal zusammengeführt wird, wenn jemand dazwischen geschrieben hat. */
 export const VERLAUF_VERSUCHE = 3;

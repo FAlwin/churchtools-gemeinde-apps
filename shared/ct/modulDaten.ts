@@ -71,16 +71,17 @@ export async function kategorieSuchen(
   return kategorieAusListe(await kategorienLesen(p, modul), kuerzel);
 }
 
+/** Eine Kategorie, wie ChurchTools sie in der Liste liefert (`description` braucht nur das Umbenennen). */
+export interface KategorieEintrag {
+  id: number;
+  shorty: string;
+  name?: string;
+  description?: string | null;
+}
+
 /** Alle Kategorien des Moduls, die man sehen darf (ohne Recht: leer, kein Fehler – gemessen). */
-export async function kategorienLesen(
-  p: ModulPort,
-  modul: number,
-): Promise<{ id: number; shorty: string; name?: string }[]> {
-  return (
-    (await p.daten<{ id: number; shorty: string; name?: string }[]>(
-      `/custommodules/${modul}/customdatacategories`,
-    )) ?? []
-  );
+export async function kategorienLesen(p: ModulPort, modul: number): Promise<KategorieEintrag[]> {
+  return (await p.daten<KategorieEintrag[]>(`/custommodules/${modul}/customdatacategories`)) ?? [];
 }
 
 /** Die Regel aus `kategorieSuchen` für eine schon geladene Liste: bei gleichem Kürzel die kleinste ID. */
@@ -113,6 +114,73 @@ export async function kategorieSicherstellen(
   if (neu === null)
     throw p.fehler(502, `ChurchTools hat die Kategorie „${k.name}" nicht angelegt.`);
   return neu;
+}
+
+/**
+ * **Den Namen vorhandener Kategorien nachziehen** (Bauplan Z-K): Heißt eine Kategorie in ChurchTools noch anders, als die App
+ * sie heute nennt, bekommt sie den neuen Namen. Gemessen am 14.12.2026 (`messung-z0.md`, Z0c): `PUT` auf die Kategorie mit
+ * dem vollen Rumpf ändert nur den Namen – ID, Kürzel, Beschreibung, Werte und Rechte bleiben.
+ *
+ * **Leise und vorsichtig, nie ein Fehler für den Aufrufer:**
+ *  - Gesucht wird über das **Kürzel** (bei doppeltem Kürzel gilt die kleinste ID, wie überall). Das Kürzel ändert sich nie.
+ *  - Geschrieben wird nur, wenn der Name **abweicht** und die ID in `darfUmbenennen` steht (`edit custom category`, aus
+ *    `kategorienBearbeitenIn`). Ohne Recht kein Aufruf, kein Hinweis – dann bleibt der alte Name, bis es jemand mit Recht tut.
+ *  - Ein Lesefehler führt **nie** zu einem Schreibvorgang. Ein Schreibfehler wird **nicht wiederholt** und beendet den Lauf
+ *    (kein Hämmern auf ein System, das gerade nicht will); die Kategorien danach bleiben für den nächsten Start.
+ *  - Nach dem Schreiben wird neu gelesen und der Name verglichen (ein 200 ist kein Beleg, Lehre vom 11.08.2026). Stimmt er
+ *    nicht, steht eine Warnung im Log – ohne Namen und ohne Personen.
+ *
+ * Liefert die Zahl der Kategorien, die nachweislich den neuen Namen haben; wirft nie.
+ */
+export async function kategorieNamenNachziehen(
+  p: ModulPort,
+  modul: number,
+  soll: readonly KategorieAngabe[],
+  darfUmbenennen: readonly number[],
+): Promise<number> {
+  if (!darfUmbenennen.length || !soll.length) return 0;
+  try {
+    const liste = await kategorienLesen(p, modul);
+    const zuTun: { id: number; shorty: string; name: string; beschreibung: string | null }[] = [];
+    for (const k of soll) {
+      const id = kategorieAusListe(liste, k.kuerzel);
+      if (id === null || !darfUmbenennen.includes(id)) continue;
+      const da = liste.find((x) => x.id === id);
+      if (!da || da.name === k.name) continue;
+      zuTun.push({ id, shorty: da.shorty, name: k.name, beschreibung: da.description ?? null });
+    }
+    if (!zuTun.length) return 0;
+    const gemacht: typeof zuTun = [];
+    for (const z of zuTun) {
+      try {
+        await p.schreibe(`/custommodules/${modul}/customdatacategories/${z.id}`, {
+          method: 'PUT',
+          json: {
+            id: z.id,
+            customModuleId: modul,
+            shorty: z.shorty,
+            name: z.name,
+            description: z.beschreibung,
+          },
+          verweigert: 'Der Name der Kategorie darf nicht geändert werden.',
+        });
+        gemacht.push(z);
+      } catch {
+        console.warn('Kategorienamen: Umbenennen nicht möglich – bleibt beim alten Namen.');
+        break;
+      }
+    }
+    if (!gemacht.length) return 0;
+    const jetzt = await kategorienLesen(p, modul);
+    const stimmt = gemacht.filter((z) => jetzt.find((x) => x.id === z.id)?.name === z.name).length;
+    if (stimmt < gemacht.length) {
+      console.warn('Kategorienamen: ChurchTools hat nicht alle Namen übernommen.');
+    }
+    return stimmt;
+  } catch {
+    console.warn('Kategorienamen: nicht nachgezogen (ChurchTools nicht lesbar).');
+    return 0;
+  }
 }
 
 export function wertePfad(modul: number, kategorie: number): string {

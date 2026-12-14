@@ -75,7 +75,7 @@ async function brauche(): Promise<{ modul: number; kategorie: number }> {
     // 409 mit Text statt Klartext-`Error` (#1320): sonst hieße es beim Nutzer „ChurchTools antwortet gerade nicht“.
     throw new ApiError(
       409,
-      'In ChurchTools gibt es die Ablage „ProPresenter“ des Dienstplaners nicht (oder du siehst sie nicht).',
+      'In ChurchTools gibt es die Ablage „Dienstplaner: ProPresenter“ nicht (oder du siehst sie nicht).',
     );
   return o;
 }

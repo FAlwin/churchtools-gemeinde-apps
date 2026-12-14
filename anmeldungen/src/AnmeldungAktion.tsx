@@ -5,6 +5,8 @@ import { euroText } from '@shared/anmeldung/preis';
 import f from './Formular.module.scss';
 import a from './AnmeldungenReiter.module.scss';
 import { mailHinweis } from './anzeige';
+import { EINLADEN_KONTAKT_FEHLT, type EinladenZiel } from '@shared/anmeldung/zugang';
+import { ganzerName } from './anmeldungText';
 
 /**
  * **Rückfragen und Mail im Fenster einer Anmeldung** (A7-3, Entwurf `a7-3-nachruecken-v1`) – sie ersetzen den Inhalt
@@ -35,6 +37,63 @@ export function FrageKnoepfe({
         {arbeitet ? 'Einen Moment …' : ja}
       </FensterKnopf>
     </>
+  );
+}
+
+/**
+ * **Die Rückfrage „Zu ChurchTools einladen“** (L5, E117/E118): wer die Mail bekommt (Name und Adresse), dass sie sich nicht
+ * zurückholen lässt – und bei einem Kind, dass der Kontakt eingeladen wird. Ohne Ziel (Kind, Kontakt keine Person dieser
+ * Veranstaltung) nur der Hinweis.
+ */
+export function EinladenFrage({
+  ziel,
+  vor,
+  fehler,
+}: {
+  ziel: Exclude<EinladenZiel, { art: 'hatZugang' }>;
+  /** Vorname der Person, an der geklickt wurde. */
+  vor: string;
+  fehler: string | null;
+}) {
+  if (ziel.art === 'kontaktFehlt')
+    return (
+      <section className={a.teil}>
+        <p className={a.hinweisBlau}>
+          {vor} ist ein Kind und bekommt keine eigene Einladung zu ChurchTools.{' '}
+          {EINLADEN_KONTAKT_FEHLT}
+        </p>
+      </section>
+    );
+  const p = ziel.ziel;
+  const name = ganzerName(p);
+  return (
+    <section className={a.teil}>
+      {ziel.art === 'kontakt' && (
+        <p className={a.hinweisBlau}>
+          {vor} ist ein Kind und bekommt keine eigene Einladung. Eingeladen wird stattdessen der
+          Kontakt dieser Anmeldung: <b>{name}</b>.
+        </p>
+      )}
+      {ziel.nochmal && (
+        <p className={a.leise}>
+          {name} hat schon eine Einladung bekommen, sie ist noch nicht angenommen. Sie geht jetzt
+          noch einmal raus.
+        </p>
+      )}
+      <p>
+        ChurchTools schickt die Einladung per E-Mail an <b>{name}</b>
+        {p.email ? <> ({p.email})</> : <> an die dort gespeicherte Adresse</>}.
+      </p>
+      <p className={a.leise}>
+        Die Mail kommt von ChurchTools und lässt sich <b>nicht zurückholen</b> – ein „Rückgängig“
+        gibt es dafür nicht.
+      </p>
+      {fehler && (
+        <p className={f.fehler} role="alert">
+          {fehler}
+        </p>
+      )}
+    </section>
   );
 }
 

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _bremseLoesen, _vergissCsrf } from '@ui/ct/verbindung';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import {
+  EINLADEN_RECHT_AUTH_ID,
+  EINLADEN_RECHT_TEXT,
   EINLADUNG_ABLAUF_NAME,
   EINLADUNG_NAME,
   istEinladungGruppe,
@@ -66,6 +68,12 @@ let schlucken: Set<string>;
 let schluckeMitglied: boolean;
 /** Was ChurchTools Gästen zusätzlich meldet (z. B. „Anmeldung geschlossen“), obwohl alles geschrieben ist. */
 let gastMeldet: string[];
+/** Die Rechte der Leiter-Rolle der Gruppenart „Anmeldung“ (L5) – `authId`s. */
+let leiterRechte: number[];
+/** ChurchTools sagt 200 zum Recht und übernimmt es nicht. */
+let schluckeRecht: boolean;
+/** `GET /permissions/group_type_role/…` antwortet mit diesem Status (403 = „Berechtigungen verwalten“ fehlt). */
+let rechteStatus: number;
 
 vi.mock('./einrichten', () => ({
   anmeldungsArt: async () => 5,
@@ -113,6 +121,19 @@ function ct() {
         data: liste.map((g) => ({ id: g.id, name: g.name })),
         meta: { pagination: { lastPage: 1 } },
       });
+    }
+    const rr = /^\/permissions\/group_type_role\/(\d+)$/.exec(pfad);
+    if (rr) {
+      if (m === 'GET') {
+        if (rechteStatus !== 200) return json(rechteStatus, {});
+        return json(200, {
+          data: leiterRechte.map((authId) => ({ authId, dataId: null, isInherited: false })),
+        });
+      }
+      if (m === 'PUT') {
+        if (!schluckeRecht) leiterRechte.push(Number(body.authId));
+        return json(200, {});
+      }
     }
     if (m === 'POST' && pfad === '/groups') {
       const id = naechste++;
@@ -209,6 +230,9 @@ beforeEach(() => {
   schlucken = new Set();
   schluckeMitglied = false;
   gastMeldet = [];
+  leiterRechte = [];
+  schluckeRecht = false;
+  rechteStatus = 200;
   ablage.einladungGruppe = null;
   ablage.vorgaben = true;
   ablage.gemerkt = [];
@@ -224,6 +248,54 @@ afterEach(() => {
 
 const JETZT = new Date('2026-12-14T10:00:00Z');
 const schreibend = () => aufrufe.filter((a) => !a.startsWith('GET'));
+
+describe('Recht der Leitung, einzuladen (L5)', () => {
+  it('Einrichten ergänzt `+invite person` an der Leiter-Rolle – vor dem Festhalten', async () => {
+    expect(leiterRechte).toEqual([]);
+    await einladungEinrichten(JETZT);
+    expect(leiterRechte).toEqual([EINLADEN_RECHT_AUTH_ID]);
+    expect(EINLADEN_RECHT_AUTH_ID).toBe(10103);
+    const w = aufrufe.filter((a) => a.startsWith('PUT /permissions'));
+    expect(w).toEqual(['PUT /permissions/group_type_role/20']);
+  });
+
+  it('Lesen: fehlt das Recht an der Rolle → „unvollständig“ mit verständlichem Wort; Einrichten zieht es nach', async () => {
+    await einladungEinrichten(JETZT);
+    leiterRechte = [];
+    const lage = await einladungLesen();
+    expect(lage).toMatchObject({ art: 'unvollstaendig', id: 100 });
+    expect(lage.art === 'unvollstaendig' && lage.was).toEqual([EINLADEN_RECHT_TEXT]);
+    await einladungEinrichten(JETZT);
+    expect(leiterRechte).toEqual([EINLADEN_RECHT_AUTH_ID]);
+    expect(await einladungLesen()).toMatchObject({ art: 'eingerichtet' });
+  });
+
+  it('Rechte nicht lesbar (403) → NICHT „fehlt“: die Gruppe gilt als eingerichtet', async () => {
+    await einladungEinrichten(JETZT);
+    leiterRechte = [];
+    rechteStatus = 403;
+    expect(await einladungLesen()).toMatchObject({ art: 'eingerichtet' });
+  });
+
+  it('Rechte vorübergehend nicht lesbar (503) → Lesen wirft, es wird nichts als „fehlt“ gemeldet', async () => {
+    await einladungEinrichten(JETZT);
+    rechteStatus = 503;
+    await expect(einladungLesen()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('ChurchTools sagt 200 zum Recht und übernimmt es nicht → NichtUebernommen mit dem Namen, nichts festgehalten', async () => {
+    schluckeRecht = true;
+    await expect(einladungEinrichten(JETZT)).rejects.toBeInstanceOf(NichtUebernommen);
+    await expect(einladungEinrichten(JETZT)).rejects.toThrow(/zu ChurchTools einladen/);
+    expect(ablage.gemerkt).toEqual([]);
+  });
+
+  it('Einrichten ohne „Berechtigungen verwalten“ (403 beim Recht) → wirft den 403 (die Oberfläche macht Klartext daraus), nichts festgehalten', async () => {
+    rechteStatus = 403;
+    await expect(einladungEinrichten(JETZT)).rejects.toMatchObject({ status: 403 });
+    expect(ablage.gemerkt).toEqual([]);
+  });
+});
 
 describe('Einladung einrichten (L4)', () => {
   it('legt EINE Gruppe an – Entwurf, Einstellungen flach, Leitung, Ablauf mit Einladung, erst zuletzt öffentlich', async () => {

@@ -543,3 +543,41 @@ zeigt die Karte die Namen, und in ChurchTools steht an der Gruppe dieselbe Zielg
 - **Historie:** neu mit L3 (14.12.2026)
 
 </details>
+
+### TF-ANM-19 · Früher Angemeldete zu ChurchTools einladen (Bestand einladen)
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz; ein Admin-Konto, ein Konto der **Leitung einer Veranstaltung ohne Admin-Rechte**
+(in der Gruppe Leiter-Rolle der Gruppenart „Anmeldung“), eine Veranstaltung mit ein paar Anmeldungen (darunter eine Familie mit Kind) und eine
+**Testperson mit einer E-Mail-Adresse, die du lesen kannst** – nie eine echte Person einladen. Die Einladung zu ChurchTools muss
+eingerichtet sein. **Nur Test-Instanz.**
+
+**Das muss passieren:** „Einrichten“ gibt der Leitung das Recht, Personen einzuladen. Die Leitung sieht an jeder Person das Etikett
+„Zugang zu ChurchTools“ und im ⋯ der Person „Zu ChurchTools einladen“; nach der Rückfrage kommt die Mail, das Etikett heißt danach
+„eingeladen“, und `invitationStatus` steht in ChurchTools auf `pending`. Wer schon einen Zugang hat, bekommt keinen Eintrag; ein Kind wird
+nie selbst eingeladen.
+
+1. Als **Admin** in den Einstellungen der Gemeinde, „Einladung zu ChurchTools“: Steht dort „Fehlt noch: das Recht der Leitung, Personen zu
+   ChurchTools einzuladen“, auf **Einrichten** klicken – danach steht dort „eingerichtet“. In ChurchTools hat die Leiter-Rolle der
+   Gruppenart „Anmeldung“ nun „Gruppenmitglieder zu ChurchTools einladen“.
+2. Als **Leitung ohne Admin**: in der Veranstaltung Bereich „Anmeldungen“, eine Anmeldung öffnen. An jeder Person steht ein Etikett (hat
+   Zugang / eingeladen / möchte Zugang / kein Zugang); in der Tabelle gibt es die Spalte „Zugang zu ChurchTools“ (über „Spalten wählen“;
+   Filter und Sortieren gehen).
+3. Die Testperson: im ⋯ **Zu ChurchTools einladen** – die Rückfrage nennt Name und Adresse und sagt, dass sich die Mail nicht zurückholen lässt –
+   **Einladung schicken**. Oben im Fenster steht „Einladung an … geschickt“, das Etikett heißt **eingeladen**, die Mail kommt an. In ChurchTools
+   (Person, „Einladung“) steht `pending`.
+4. Dieselbe Person noch einmal: im ⋯ steht **Noch einmal zu ChurchTools einladen**, die Rückfrage sagt, dass schon eine Einladung unterwegs ist.
+5. Nimmt die Testperson die Einladung an (Mail), steht an ihr **hat Zugang** und im ⋯ **kein** Eintrag mehr.
+6. **Kind:** Bei einer Anmeldung mit Kind (unter 16, oder weitere Person ohne Geburtstag) steht im ⋯ des Kindes „‹Name der ersten Person› (Kontakt)
+   einladen“ – eingeladen wird die erste Person, nie das Kind. Ist der Kontakt abgesagt (oder bei „Kinder anmelden“), gibt es im ⋯ nur den Hinweis,
+   keinen Knopf „Einladung schicken“.
+7. **Ohne Recht:** Das Recht „Gruppenmitglieder zu ChurchTools einladen“ der Leiter-Rolle in ChurchTools entfernen, die Seite neu laden: Das ⋯
+   mit „Zu ChurchTools einladen“ ist weg, die Etiketten bleiben. Danach in den Einstellungen der Gemeinde **Einrichten** – das Recht ist wieder da.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/einladung.ts`, `anmeldungen/src/zugangEinladen.ts`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/AnmeldungAktion.tsx`, `anmeldungen/src/mitglieder.ts`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/zugang.ts`, `shared/anmeldung/zugangStatus.ts`, `shared/anmeldung/einladung.ts`, `shared/anmeldung/tabelle.ts`, `shared/anmeldung/tabellenFilter.ts`
+- **Automatisiert:** teilweise – `zugang.test.ts` (Zustand, Kind-Regel E118, Kontakt, Spalte/Filter), `zugangEinladen.test.ts` (Ablauf, 403, unklar, nicht übernommen), `einladung.test.ts` (Recht ergänzen, fehlt, 403/503 beim Lesen), `AnmeldungAnsehen.einladen.test.tsx`, `rechte.test.ts`; die echte Mail und `invitationStatus` nur in der Test-Instanz zu sehen
+- **Historie:** neu mit L5 (14.12.2026); Recht `+invite person` (authId 10103) gemessen Test + Live am 14.12.2026
+
+</details>

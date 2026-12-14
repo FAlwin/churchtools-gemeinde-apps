@@ -22,6 +22,10 @@ export interface PersonRoh {
   city?: string | null;
   /** Anrede (E77): 0 unbekannt · 1 männlich · 2 weiblich · 3 divers – nur, wenn man sie sehen darf (`anrede.ts`). */
   sexId?: number | null;
+  /** Einladung zu ChurchTools (L5, gemessen 14.12.2026): `not_invited` | `pending` | `accepted` – andere Werte nicht raten. */
+  invitationStatus?: string | null;
+  /** Archiviert – eine archivierte Person lässt sich nicht einladen (Feldname noch nicht gemessen: tolerant gelesen). */
+  isArchived?: boolean;
 }
 
 /** **Personen je Nummer** – in Paketen, eine Anfrage je 50 Personen. */

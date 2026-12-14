@@ -11,6 +11,7 @@
  * Einstellungen einer Veranstaltung und keine Anmelde-Nr. – sie ist keine Veranstaltung (`istEinladungGruppe`) und löst
  * darum nie „Ohne Anmeldeformular“ aus (E120).
  */
+import type { SollRecht } from '../ct/gruppenart';
 import { einladenSchritt, type NachweisSchritt, type NachweisSchrittRoh } from './nachweise';
 import { PasstNicht, type CtFormular, type EinladungErgebnis, type FormWert } from './senden';
 import type { NeuePersonVorgaben } from './vorbereiten';
@@ -35,6 +36,26 @@ export const EINLADUNG_BESCHREIBUNG = `${EINLADUNG_KENNUNG} Wer hier Mitglied is
 export function istEinladungGruppe(beschreibung: string | null | undefined): boolean {
   return !!beschreibung && beschreibung.startsWith(EINLADUNG_KENNUNG);
 }
+
+/**
+ * **Das Recht der Leitung, Personen zu ChurchTools einzuladen** (L5, E117): `+invite person` (churchdb), gruppenintern –
+ * „Gruppenmitglieder zu ChurchTools einladen“. An die Leiter-Rolle der Gruppenart „Anmeldung“ gehängt, wirkt es nur in der
+ * eigenen Gruppe. Nummer gemessen Test + Live am 14.12.2026 (L5-0), auf allen Instanzen gleich wie die übrigen gruppeninternen
+ * Rechte. Ohne Stufe gesetzt, wie `10107` „Gruppenmitglieder hinzufügen“.
+ */
+export const EINLADEN_RECHT_AUTH_ID = 10103;
+
+/** Die Soll-Rechte der Leiter-Rolle für L5 – ein Recht (`rechteErgaenzen` legt es an und liest nach). */
+export const EINLADUNG_LEITER_RECHTE: readonly SollRecht[] = [
+  {
+    authId: EINLADEN_RECHT_AUTH_ID,
+    name: 'Gruppenmitglieder zu ChurchTools einladen',
+    dataId: null,
+  },
+];
+
+/** Wie das Recht in der Meldung „was an der Einladung noch fehlt“ heißt. */
+export const EINLADEN_RECHT_TEXT = 'das Recht der Leitung, Personen zu ChurchTools einzuladen';
 
 /** Was die Ergebnis-Seite zur Einladung sagt – je Fall ein Satz (`FormularErgebnis`). */
 export const EINLADUNG_TEXT: Record<EinladungErgebnis, string> = {

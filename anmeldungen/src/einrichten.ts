@@ -68,6 +68,7 @@ import {
 import {
   darfAblaeufe,
   darfAnlegen,
+  darfEinladen as darfEinladenAus,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
 } from '@shared/anmeldung/rechte';
@@ -132,6 +133,7 @@ export async function anmeldungsArt(): Promise<number | null> {
 function globaleRechte(): Promise<{
   churchdb?: Record<string, unknown>;
   churchcal?: Record<string, unknown>;
+  churchcore?: Record<string, unknown>;
 }> {
   return gemerkt('/permissions/global');
 }
@@ -169,6 +171,15 @@ export async function anlegenMoeglich(
 export async function darfAblaeufeEinrichten(id: number): Promise<boolean> {
   const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
   return darfAblaeufe(rechte, global.churchdb);
+}
+
+/**
+ * Darf man in dieser Veranstaltung Personen zu ChurchTools einladen? (L5, E117) Das gruppeninterne Recht der Leitung oder
+ * global „Personen einladen“. Wirft bei einem Lesefehler – wer das aufruft, zeigt dann den Menüpunkt nicht (nie raten).
+ */
+export async function darfEinladen(id: number): Promise<boolean> {
+  const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
+  return darfEinladenAus(rechte, global.churchcore);
 }
 
 /** Darf man diese Veranstaltung einrichten und freigeben? */

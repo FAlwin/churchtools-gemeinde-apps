@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
+import { MehrMenue } from '@ui/bedienung/MehrMenue';
+import type { Option } from '@ui/bedienung/OptionWaehlen';
+import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import {
   absagePlan,
@@ -35,17 +38,26 @@ import {
   type ListenPerson,
 } from '@shared/anmeldung/liste';
 import { tagPunkt as lang } from '@shared/ct/datum';
+import { einladenZiel } from '@shared/anmeldung/zugang';
+import {
+  ZUGANG_ERKLAERUNG,
+  ZUGANG_TEXT,
+  ZUGANG_TON,
+  zugangRelevant,
+} from '@shared/anmeldung/zugangStatus';
 import { mailAnbieten } from './anzeige';
 import { AnmeldungZahlung } from './AnmeldungZahlung';
 import {
   AbsagenFrage,
   FrageKnoepfe,
   MailAnsicht,
+  EinladenFrage,
   MailKnoepfe,
   NachrueckenFrage,
   type Kopiert,
 } from './AnmeldungAktion';
 import { absagenLassen, nachrueckenLassen } from './bewegung';
+import { zugangEinladen, type Eingeladen } from './zugangEinladen';
 import { useSpeichern } from './useSpeichern';
 import { RueckgaengigImFenster, type Aenderung } from './Rueckgaengig';
 import s from './Startseite.module.scss';
@@ -132,10 +144,24 @@ function PersonPille({ p }: { p: ListenPerson }) {
   );
 }
 
+/**
+ * **Zugang zu ChurchTools** (L5) als Etikett an der Person: „hat Zugang“ grün, „eingeladen“ und „möchte Zugang“ blau, „kein
+ * Zugang“ grau – und das graue nur, wo es für die Gemeinde etwas zu sagen gibt (Einladungsgruppe oder man darf einladen).
+ */
+function ZugangEtikett({ p, sichtbarKein }: { p: ListenPerson; sichtbarKein: boolean }) {
+  if (!p.zugang || (p.zugang === 'kein' && !sichtbarKein)) return null;
+  return (
+    <Etikett ton={ZUGANG_TON[p.zugang]} title={ZUGANG_ERKLAERUNG[p.zugang]}>
+      {ZUGANG_TEXT[p.zugang]}
+    </Etikett>
+  );
+}
+
 /** Was das Fenster gerade zeigt: die Anmeldung, eine Rückfrage oder die fertige Mail (A7-3). */
 export type FensterModus =
   | { art: 'nach'; personId: number }
   | { art: 'ab'; personId: number }
+  | { art: 'einladen'; personId: number }
   | { art: 'mail'; mail: Mail }
   | null;
 
@@ -178,6 +204,7 @@ export function AnmeldungAnsehen({
   onPersonDazu,
   onZurueckholen,
   mitBestaetigung = false,
+  darfEinladen = false,
 }: {
   x: ListenAnmeldung;
   e: OeffentlicheEinstellungen;
@@ -200,8 +227,11 @@ export function AnmeldungAnsehen({
   onZurueckholen?: (b: Absage) => void;
   /** Schickt ChurchTools beim Eintragen die Bestätigung (A9-1)? Dann sagt „Rückgängig“ nach dem Absagen das vorher. */
   mitBestaetigung?: boolean;
+  /** Darf die Person hier zu ChurchTools einladen (L5, E117)? Dann gibt es „Zu ChurchTools einladen“ im ⋯ der Person. */
+  darfEinladen?: boolean;
 }) {
   const [modus, setModus] = useState<FensterModus>(start);
+  const handy = useMedienAbfrage(HANDY_BREITE);
   /** F4b: Fragt das Formular nach der Adresse? Dieselbe Regel wie Tabelle und Druckliste (`fragen`). */
   const adresse = fragen(e).find((f) => f.typ === 'adresse');
   /** E77: dasselbe für die Anrede – aus dem Profil, nur „Frau“/„Herr“. */
@@ -229,13 +259,22 @@ export function AnmeldungAnsehen({
   const abPlan =
     modus?.art === 'ab' && person(modus.personId) ? absagePlan(e, x, modus.personId, heute) : null;
 
+  // L5: wen die Einladung trifft (E118) – nie ein Kind selbst. `hatZugang` gibt es als Rückfrage nicht.
+  const einladenPerson = modus?.art === 'einladen' ? person(modus.personId) : undefined;
+  const einladen = einladenPerson ? einladenZiel(e, x, einladenPerson.personId, heute) : null;
+  const einladenFrage = einladen && einladen.art !== 'hatZugang' ? einladen : null;
+
   const titel = nachPlan
     ? `${nachPlan.name} nachrücken lassen?`
-    : abPlan
-      ? `${abPlan.name} absagen?`
-      : modus?.art === 'mail'
-        ? 'Mail schreiben'
-        : x.wer;
+    : einladenFrage
+      ? einladenFrage.art === 'kontaktFehlt'
+        ? 'Zu ChurchTools einladen'
+        : `${ganzerName(einladenFrage.ziel)} einladen?`
+      : abPlan
+        ? `${abPlan.name} absagen?`
+        : modus?.art === 'mail'
+          ? 'Mail schreiben'
+          : x.wer;
 
   const nachJa = (plan: NachrueckPlan) => {
     const p = person(plan.personId)!;
@@ -286,6 +325,44 @@ export function AnmeldungAnsehen({
       },
     );
   };
+  const einladenJa = (ziel: { personId: number; vor: string; nach: string }) => {
+    let ergebnis: Eingeladen | null = null;
+    void speichern(
+      async () => {
+        ergebnis = await zugangEinladen(ziel.personId, ganzerName(ziel));
+      },
+      () => {
+        setModus(null);
+        onGemeldet({
+          aenderung: {
+            text: `Einladung an ${ganzerName(ziel)} ${ergebnis?.nochmal ? 'noch einmal ' : ''}geschickt.`,
+            rueckgaengig: null,
+          },
+          mail: null,
+        });
+      },
+    );
+  };
+  /** Der Eintrag im ⋯ der Person – nur mit dem Recht, und nur, wo es etwas anzubieten gibt (kein Zugang → nichts). */
+  const einladenOptionen = (p: ListenPerson): Option[] => {
+    if (!darfEinladen) return [];
+    const z = einladenZiel(e, x, p.personId, heute);
+    if (z.art === 'hatZugang') return [];
+    const nochmal = (z.art === 'selbst' || z.art === 'kontakt') && z.nochmal;
+    const label =
+      z.art === 'kontakt'
+        ? `${ganzerName(z.ziel)} (Kontakt) ${nochmal ? 'noch einmal ' : ''}einladen`
+        : nochmal
+          ? 'Noch einmal zu ChurchTools einladen'
+          : 'Zu ChurchTools einladen';
+    return [
+      {
+        label,
+        symbol: <Icon name="brief" size={16} />,
+        onClick: () => setModus({ art: 'einladen', personId: p.personId }),
+      },
+    ];
+  };
   const zurAnmeldung = () => {
     setKopiert(null);
     setModus(null);
@@ -309,6 +386,8 @@ export function AnmeldungAnsehen({
       max={lage.max}
       fehler={fehler}
     />
+  ) : einladenFrage ? (
+    <EinladenFrage ziel={einladenFrage} vor={einladenPerson?.vor ?? ''} fehler={fehler} />
   ) : modus?.art === 'mail' ? (
     <MailAnsicht mail={modus.mail} kopiert={kopiert} />
   ) : null;
@@ -327,6 +406,16 @@ export function AnmeldungAnsehen({
       onJa={() => abJa(abPlan)}
       onAbbrechen={zurAnmeldung}
     />
+  ) : einladenFrage ? (
+    // Nur der Hinweis: unten kein Knopf – zurück geht es mit „‹“ oben (Wächter `ui/fenster/fensterAufbau.test.ts`).
+    einladenFrage.art === 'kontaktFehlt' ? null : (
+      <FrageKnoepfe
+        arbeitet={arbeitet}
+        ja="Einladung schicken"
+        onJa={() => einladenJa(einladenFrage.ziel)}
+        onAbbrechen={zurAnmeldung}
+      />
+    )
   ) : modus?.art === 'mail' ? (
     <MailKnoepfe mail={modus.mail} onKopiert={setKopiert} />
   ) : null;
@@ -401,6 +490,7 @@ export function AnmeldungAnsehen({
                     {p.alter !== null && `, ${p.alter}`}
                   </b>
                   <PersonPille p={p} />
+                  <ZugangEtikett p={p} sichtbarKein={zugangRelevant(e) || darfEinladen} />
                 </div>
                 <Antworten
                   zeilen={[
@@ -439,6 +529,11 @@ export function AnmeldungAnsehen({
                       Absagen
                     </button>
                   )}
+                  <MehrMenue
+                    optionen={einladenOptionen(p)}
+                    handy={handy}
+                    titel={`Mehr – ${ganzerName(p)}`}
+                  />
                 </div>
               </div>
             ))}

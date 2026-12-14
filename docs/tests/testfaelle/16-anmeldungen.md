@@ -639,3 +639,37 @@ gibt es den Haken nicht. Die Anmeldung zur Veranstaltung gilt in jedem Fall.
 - **Historie:** neu mit L6 (14.12.2026) für L4 (#1354, abgenommen 14.12.2026: Gruppe 454, Lena 460 mit Haken, Moritz 463 ohne); Schritt 5 neu mit L6 (E121: Link statt Bestätigungsmail, Bestätigung für alle), 5a–5c neu (unter 16, Zielgruppe, Nachholen); L6 abgenommen 14.12.2026 (#1365): 5c an Gruppe 454 (Einrichten → `all`), 5 mit Lena 466 (Link, vorgewählt, danach aktiv + `pending`), 5a an Veranstaltung 259, 6 mit Moritz 469 – 5b nur automatisiert
 
 </details>
+
+### TF-ANM-21 · Leitung: kein „Absagen“ in „Deine Anmeldung“, „Leitung“ statt „angemeldet“ in „Anmelden“
+
+**Das brauchst du:** Das aktuelle Paket (Anmeldungen **und** Anmelden) in der Test-Instanz; eine freigegebene Veranstaltung mit Anmeldeformular
+und mindestens einer **Leitung** (Rolle Leiter), die selbst ein Login hat; dazu eine Testperson mit **Familie**, bei der die Leitung eine
+Person als Teilnehmende anmeldet (Mail an eine Adresse, die du lesen kannst – die Test-Instanz verschickt echte Mails). **Nur Test-Instanz.**
+
+**Das muss passieren:** ChurchTools zählt Leiter einer Veranstaltung als „in der Gruppe“. Die Erweiterung „Anmeldungen“ schreibt deren
+Personennummern (nur die Nummern) beim Speichern in die Einstellungen der Veranstaltung. „Deine Anmeldung“ zeigt die Leitung **ohne**
+Knopf „Absagen“ („Leitung – hier nicht absagen“), alle anderen wie bisher mit Knopf. „Anmelden“ nennt sie „Leitung“ statt „angemeldet“.
+Neue Leiter stehen erst nach dem nächsten Speichern der Veranstaltung darin.
+
+1. Die Veranstaltung in der Erweiterung **einmal speichern** (irgendeine kleine Änderung). Ist die Leitung schon gewählt (Freigeben),
+   steht sie darin.
+2. Als Leitung mit Login: **Anmelden** öffnen. Die Zeile der Veranstaltung zeigt „<Vorname>: Leitung“ (bei einer Person nur „Leitung“) – **nicht**
+   „angemeldet“; im Fenster „Anmelden“ ist die Leitung grau mit „Leitung“, nicht anhakbar. Die anderen Personen der Familie sind
+   anhakbar wie bisher.
+3. Als Leitung eine weitere Person (z. B. Kind) über den öffentlichen Link anmelden; **die Mail** zur Anmeldung nennt „Austreten“ bzw. den
+   Link „Deine Anmeldung“. Link öffnen: Das Kind hat „Absagen“, die **Leitung** (falls im Schlüssel genannt) hat **keinen** Knopf, nur
+   „Leitung – hier nicht absagen“.
+4. Die Mitglieder der Veranstaltung ansehen (ChurchTools): Die Leitung ist weiter Leiter, niemand wurde ausgetragen.
+5. In ChurchTools eine **weitere Person zur Leitung** machen, die Veranstaltung noch **nicht** speichern: Sie steht in „Deine Anmeldung“
+   noch mit „Absagen“ (gilt bis zum nächsten Speichern). Veranstaltung speichern, Seite neu laden: Jetzt ohne Knopf.
+6. Eine **Kopie** der Veranstaltung anlegen („Wie eine frühere Veranstaltung“): Die Kopie trägt die Leitung der **Kopie**, nicht die der
+   Vorlage (die Beschreibung der Kopie vergleichen, z. B. über die Vorschau von „Anmelden“).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/formular.ts`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/vorlagenAblage.ts`, `shared/anmeldung/offene.ts`, `ui/anmeldeformular/DeineAnmeldung.tsx`, `formular/src/AbmeldeSeite.tsx`, `formular/src/senden.ts`, `anmelden/src/AnmeldeFenster.tsx`
+- **Automatisiert:** ja für die Regeln – `formular.test.ts` (Schema, `istLeitung`), `einrichten.test.ts` (Schreiben, Aussetzer 502/403, keine Leitung, Kopie, Vorlage, Freigeben), `vorlagenAblage.test.ts`, `offene.test.ts`, `abmelden.test.tsx`, `AbmeldeSeite.leitung.test.tsx`, `anmelden/src/App.test.tsx`, `AnmeldeFenster.test.tsx`, `sendeSchleife.test.ts` (Leiter zählt nicht als neu angemeldet); ob ChurchTools die Leiter in `signoutdata`/`signUpPersons` wirklich als „in der Gruppe“ nennt, nur in der Test-Instanz (gemessen 14.12.2026: Absagen nimmt den Leiter aus der Gruppe)
+- **Historie:** neu mit Nutzertest-Fund R2-1 (14.12.2026)
+
+</details>

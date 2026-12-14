@@ -116,6 +116,8 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
   Unterschrift-Daten, Betrag, bezahlt). Die Einstellungen stehen gepackt in der **Gruppenbeschreibung**
   (`anmeldungen/src/einrichten.ts:181-230`). Diese ist öffentlich lesbar und enthält **Bankverbindung und
   Kontakt-Text der Veranstalter**, keine Teilnehmerdaten.
+  Dazu stehen dort seit R2-1 die **Personennummern der Leitung** der Veranstaltung (nur Nummern, keine Namen; sie
+  verhindern, dass „Deine Anmeldung“ die Leitung zum Absagen anbietet – ChurchTools nennt anonym keine Rolle).
 - Termine im Kalender (absichtlich nicht mit der Gruppe verknüpft). Routinen für Bestätigungs-, Wartelisten- und
   Erinnerungs-Mails sowie für das Löschen (`anmeldungen/src/ablaeufe.ts`).
 - Rundmail über die alte ChurchTools-Schnittstelle `sendEMailToPersonIds` (seit W3b-3 im gemeinsamen Sende-Baustein `ui/ct/mailSenden.ts`; `anmeldungen/src/rundmail.ts` ruft ihn auf – dort stehen nur noch Platzhalter und Vorschau).

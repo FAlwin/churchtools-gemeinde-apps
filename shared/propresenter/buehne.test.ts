@@ -184,3 +184,19 @@ describe('schildText', () => {
     expect(schildText(null, ZONE)).toBe('Keine Verbindung');
   });
 });
+
+describe('Fassung „ablauf“ (A17-4b)', () => {
+  it('gibt es nur fest aus der Adresse – nie nach der Größe, auch nicht bei 24 Zoll', () => {
+    for (const [b, h] of [
+      [1920, 1080],
+      [2560, 1440],
+      [1000, 560],
+      [582, 378],
+      [400, 140],
+    ])
+      expect(fassungAus(b, h), `${b}×${h}`).not.toBe('ablauf');
+    expect(fassungAus(1920, 1080, 'ablauf')).toBe('ablauf');
+    // Die Adresse gewinnt auch auf einer winzigen Fläche.
+    expect(fassungAus(400, 140, 'ablauf')).toBe('ablauf');
+  });
+});

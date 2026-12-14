@@ -4,7 +4,9 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import type { CtAgenda, CtEvent } from '@shared/ct/typen';
 import { BUEHNE_ATTRIBUT, BuehnenSeite, FLAECHE_ATTRIBUT } from './BuehnenSeite';
+import { ABLAUF_VORGABE } from '@shared/propresenter/buehne';
 import { _anmeldeSperreLoesen } from './buehnenAnmeldung';
+import type { BuehnenAdresse } from './reiter';
 import { useBuehnenLesen } from './useBuehnenQuelle';
 import { renderHook } from '@testing-library/react';
 
@@ -38,7 +40,12 @@ vi.mock('./ladeEinstellungen', () => ({
 
 const SCHLUESSEL = 'GEHEIM-schluessel-123';
 // jsdom misst keine Größe – die Fassung fest.
-const ADRESSE = { schluessel: SCHLUESSEL, ansicht: 'voll', zustaende: false };
+const ADRESSE: BuehnenAdresse = {
+  schluessel: SCHLUESSEL,
+  ansicht: 'voll',
+  zustaende: false,
+  ...ABLAUF_VORGABE,
+};
 const termin = (): CtEvent => ({
   id: 397,
   name: 'Gottesdienst',

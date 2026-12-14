@@ -1,4 +1,11 @@
 import type { Reiter } from '@ui/bedienung/ReiterLeiste';
+import { erweiterungsLink } from '@ui/erweiterung/kuerzel';
+import {
+  ABLAUF_VORGABE,
+  type AblaufWahl,
+  type BuehnenInfos,
+  type Fassung,
+} from '@shared/propresenter/buehne';
 import {
   adresseFuer as adresseVon,
   reiterAusAdresse as ausAdresse,
@@ -122,25 +129,79 @@ export function istEinstellungenAdresse(hash: string): boolean {
 }
 
 /**
- * **Die Bühne** (A17-4): eine Seite nur für ProPresenter (Füllen › Web), ohne Reiter und ohne ChurchTools-Rahmen. Die Adresse
- * trägt den Anmelde-Schlüssel des Kontos „Bühne“ zweimal – vor dem `#` meldet ChurchTools beim Laden an (und entfernt ihn mit
- * einer Weiterleitung), hinter dem `#` bleibt er für das Neuanmelden erhalten (gemessen in PP, Messung §7):
- * `…/ccm/dienstplaner/?login_token=<S>#/buehne?login_token=<S>&ansicht=klein`. `ansicht` (`voll`/`klein`/`zeit`) ist
- * freiwillig – ohne richtet sich die Fassung nach der Größe der Form. `zustaende` zeigt beim Entwickeln alle Zustände.
+ * **Die Bühne** (A17-4): eine Seite für ProPresenter (Füllen › Web) und jeden Bildschirm mit Browser (Infoscreen, Monitor am
+ * Bühnenrand), ohne Reiter und ohne ChurchTools-Rahmen. Die Adresse trägt den Anmelde-Schlüssel des Kontos „Bühne“ zweimal – vor
+ * dem `#` meldet ChurchTools beim Laden an (und entfernt ihn mit einer Weiterleitung), hinter dem `#` bleibt er für das
+ * Neuanmelden erhalten (gemessen in PP, Messung §7): `…/ccm/dienstplaner/?login_token=<S>#/buehne?login_token=<S>&ansicht=klein`.
+ * `ansicht` (`voll`/`klein`/`zeit`/`ablauf`) ist freiwillig – ohne richtet sich die Fassung nach der Größe der Form. Bei `ablauf`
+ * stellt der Bildschirm in seiner Adresse ein, was er zeigt (A17-4b): `aufbau=jetzt|liste`, `erledigt=grau|weg`,
+ * `infos=alle|keine|<Dienstgruppen-IDs>` – unbekannte Werte gelten wie keine Angabe. `zustaende` zeigt beim Entwickeln alle Zustände.
+ *
+ * **Lesen und Bauen stehen hier nebeneinander** (`buehneAusAdresse` / `buehnenAdresse`), damit die Adresse, die der Abschnitt
+ * „Bildschirme“ zusammenstellt, genau die ist, die die Bühne versteht.
  */
-export interface BuehnenAdresse {
+export interface BuehnenAdresse extends AblaufWahl {
   schluessel: string | null;
   ansicht: string | null;
   zustaende: boolean;
+}
+
+function infosAusAdresse(wert: string | null): BuehnenInfos {
+  if (wert === 'keine') return 'keine';
+  if (wert === null || wert === 'alle') return 'alle';
+  const ids = wert.split(',').map((t) => (/^\d+$/.test(t.trim()) ? Number(t) : NaN));
+  // Ein Tippfehler in der Liste soll nicht still Infos wegnehmen: dann gilt die Vorgabe.
+  return ids.length > 0 && ids.every((n) => Number.isInteger(n) && n > 0)
+    ? [...new Set(ids)].sort((a, b) => a - b)
+    : ABLAUF_VORGABE.infos;
 }
 
 export function buehneAusAdresse(hash: string): BuehnenAdresse | null {
   const m = /^#\/buehne(?:\?(.*))?$/.exec(hash);
   if (!m) return null;
   const q = new URLSearchParams(m[1] ?? '');
+  const aufbau = q.get('aufbau');
+  const erledigt = q.get('erledigt');
   return {
     schluessel: q.get('login_token') || null,
     ansicht: q.get('ansicht'),
     zustaende: q.has('zustaende'),
+    aufbau: aufbau === 'liste' ? 'liste' : ABLAUF_VORGABE.aufbau,
+    erledigt: erledigt === 'weg' ? 'weg' : ABLAUF_VORGABE.erledigt,
+    infos: infosAusAdresse(q.get('infos')),
   };
+}
+
+/** Was der Abschnitt „Bildschirme“ einstellt: die Fassung (`null` = automatisch nach Größe) und bei `ablauf` die Wahl. */
+export interface BuehnenEinstellung extends AblaufWahl {
+  ansicht: Fassung | null;
+}
+
+/** Der Platzhalter für den Schlüssel in einer zusammengestellten Adresse – den setzt man selbst ein, hier steht nie ein echter. */
+export const SCHLUESSEL_PLATZHALTER = 'HIER';
+
+/**
+ * **Die volle Adresse eines Bildschirms**: `<instanz>/ccm/<kürzel>/?login_token=HIER#/buehne?login_token=HIER&…`. Der Schlüssel
+ * ist immer der Platzhalter `HIER` (zweimal) – der echte Schlüssel gehört nur in den Bildschirm, nie in die Einstellungen. Was der
+ * Vorgabe entspricht, bleibt weg (kurze Adresse); `ansicht` weglassen = automatisch nach Größe; Aufbau, Erledigte und Infos gibt es
+ * nur bei `ablauf`.
+ */
+export function buehnenAdresse(basis: string, e: BuehnenEinstellung, kuerzel: string): string {
+  const teile = [`login_token=${SCHLUESSEL_PLATZHALTER}`];
+  if (e.ansicht) teile.push(`ansicht=${e.ansicht}`);
+  if (e.ansicht === 'ablauf') {
+    if (e.aufbau !== ABLAUF_VORGABE.aufbau) teile.push(`aufbau=${e.aufbau}`);
+    if (e.erledigt !== ABLAUF_VORGABE.erledigt) teile.push(`erledigt=${e.erledigt}`);
+    if (e.infos === 'keine') teile.push('infos=keine');
+    else if (e.infos !== 'alle') {
+      const ids = [...new Set(e.infos)].sort((a, b) => a - b);
+      // Eine leere Liste heißt „keine“; nur nicht „alle“ daraus machen.
+      teile.push(`infos=${ids.length ? ids.join(',') : 'keine'}`);
+    }
+  }
+  return erweiterungsLink(
+    basis,
+    kuerzel,
+    `?login_token=${SCHLUESSEL_PLATZHALTER}#/buehne?${teile.join('&')}`,
+  );
 }

@@ -407,11 +407,8 @@ export function AnmeldungAnsehen({
       onAbbrechen={zurAnmeldung}
     />
   ) : einladenFrage ? (
-    einladenFrage.art === 'kontaktFehlt' ? (
-      <FensterKnopf art="zweit" onClick={zurAnmeldung}>
-        Zurück
-      </FensterKnopf>
-    ) : (
+    // Nur der Hinweis: unten kein Knopf – zurück geht es mit „‹“ oben (Wächter `ui/fenster/fensterAufbau.test.ts`).
+    einladenFrage.art === 'kontaktFehlt' ? null : (
       <FrageKnoepfe
         arbeitet={arbeitet}
         ja="Einladung schicken"

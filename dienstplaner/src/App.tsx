@@ -70,9 +70,9 @@ import { MeineAnzeigeAnschluss } from './MeineAnzeigeAnschluss';
 const KEINE_ZEILEN: TerminZeile[] = [];
 
 /** Nur beim Entwickeln (`?demo#/buehne?zustaende`): alle Zustände der Bühne – fällt aus der gebauten Erweiterung heraus. */
-const BuehnenGalerie = lazy(() =>
-  import('@ui/buehne/BuehnenGalerie').then((m) => ({ default: m.BuehnenGalerie })),
-);
+const BuehnenGalerie = import.meta.env.DEV
+  ? lazy(() => import('@ui/buehne/BuehnenGalerie').then((m) => ({ default: m.BuehnenGalerie })))
+  : null;
 
 /**
  * **Die Weiche** (A17-4): `#/buehne` ist die Bühne für ProPresenter – ohne Reiter, ohne Laden des Starts (das Konto „Bühne“ hat
@@ -86,7 +86,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', folgen);
   }, []);
   const buehne = buehneAusAdresse(hash);
-  if (buehne?.zustaende && import.meta.env.DEV) {
+  if (buehne?.zustaende && BuehnenGalerie) {
     return (
       <Suspense fallback={null}>
         <BuehnenGalerie />

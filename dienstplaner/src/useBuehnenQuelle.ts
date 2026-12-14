@@ -22,6 +22,7 @@ import {
   terminZeitraum,
 } from '@shared/propresenter/termin';
 import { ApiError } from '@ui/ct/fehler';
+import { angemeldeteId } from '@ui/ct/ich';
 import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 import type { BuehnenQuelle, BuehnenVerbindung } from '@ui/buehne/buehnenStand';
 import { neuAnmelden } from './buehnenAnmeldung';
@@ -115,6 +116,10 @@ export function useBuehnenBasis(
         await ctAnfrage<unknown>('/config').then(merkeGemeindeZeitzone, () => undefined);
         zoneGeholt = true;
       }
+      // Erst: Wer ist angemeldet? Ohne Sitzung antwortet ChurchTools oft nicht mit 401, sondern mit 200 und weniger Daten
+      // (#381) – die Bühne zeigte dann „Kein Termin mit Ablauf“, ohne sich je neu anzumelden. `angemeldeteId` wirft 401
+      // (niemand) oder 503 (unklar).
+      angemeldeteId(await ctDaten<unknown>('/whoami'));
       const b = aktuell.current;
       if (
         b &&
@@ -159,8 +164,8 @@ export function useBuehnenBasis(
 }
 
 /**
- * Den Live-Stand lesen wie die Live-Ansicht – aber nach „abgemeldet“ und „kein Recht“ **nicht aufhören** (`useLive` hört dann auf):
- * Die Bühne läuft tagelang, die Sitzung nicht. „Abgemeldet“ meldet neu an; beides zählt bis dahin als vorübergehend.
+ * Den Live-Stand lesen wie die Live-Ansicht – aber **nie aufhören** (`useLive` hört nach „abgemeldet“, „kein Recht“ und
+ * „unlesbar“ auf): Die Bühne läuft tagelang, die Sitzung nicht. „Abgemeldet“ meldet neu an; jeder Fehler zählt als vorübergehend.
  */
 export function useBuehnenLesen(anmeldung: Pick<BuehnenAnmeldung, 'nachAbmeldung' | 'erfolg'>) {
   const { nachAbmeldung, erfolg } = anmeldung;
@@ -172,9 +177,9 @@ export function useBuehnenLesen(anmeldung: Pick<BuehnenAnmeldung, 'nachAbmeldung
         return r;
       }
       if (r.grund === 'abgemeldet') await nachAbmeldung();
-      if (r.grund === 'abgemeldet' || r.grund === 'kein-recht')
-        return { ok: false, grund: 'voruebergehend' };
-      return r;
+      // Jeder Fehler ist hier vorübergehend – auch „kein Recht“ (wird nachgetragen) und „unlesbar“ (eine tote Sitzung kann die
+      // alte Schnittstelle anders antworten lassen): `useLive` gäbe sonst für immer auf, und die Bühne fröre ein.
+      return { ok: false, grund: 'voruebergehend' };
     },
     [nachAbmeldung, erfolg],
   );

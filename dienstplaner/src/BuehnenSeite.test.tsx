@@ -67,7 +67,7 @@ beforeEach(() => {
   _anmeldeSperreLoesen();
   ct.ctAnfrage.mockResolvedValue({});
   ct.ctDaten.mockImplementation((p) =>
-    Promise.resolve(p.startsWith('/events') ? [termin()] : null),
+    Promise.resolve(p === '/whoami' ? { id: 9 } : p.startsWith('/events') ? [termin()] : null),
   );
   ct.ladeAblauf.mockImplementation(() => Promise.resolve(ablauf()));
   ct.ladeLive.mockImplementation(() => Promise.resolve(liveOk()));
@@ -126,8 +126,19 @@ describe('BuehnenSeite', () => {
     expect(screen.getByLabelText('Bühne').textContent).not.toContain('Anmeldung abgelaufen');
   });
 
+  it('ohne Sitzung antwortet ChurchTools mit 200 und weniger Daten – whoami entscheidet, die Bühne meldet neu an', async () => {
+    ct.ctDaten.mockImplementation((p) => Promise.resolve(p === '/whoami' ? { id: -1 } : []));
+    const f = vi.fn(() => Promise.resolve(new Response(null, { status: 401 })));
+    vi.stubGlobal('fetch', f);
+    render(<BuehnenSeite adresse={ADRESSE} />);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Bühne').textContent).toContain('Anmeldung abgelaufen'),
+    );
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it('ohne Termin mit Ablauf: das sagt sie', async () => {
-    ct.ctDaten.mockResolvedValue([]);
+    ct.ctDaten.mockImplementation((p) => Promise.resolve(p === '/whoami' ? { id: 9 } : []));
     render(<BuehnenSeite adresse={ADRESSE} />);
     await waitFor(() =>
       expect(screen.getByLabelText('Bühne').textContent).toContain('Kein Termin mit Ablauf'),
@@ -136,7 +147,9 @@ describe('BuehnenSeite', () => {
 
   it('übergeht einen Termin, dessen Ablauf das Konto nicht sehen darf (403)', async () => {
     const zweiter = { ...termin(), id: 398, name: 'Abend' };
-    ct.ctDaten.mockResolvedValue([termin(), zweiter]);
+    ct.ctDaten.mockImplementation((p) =>
+      Promise.resolve(p === '/whoami' ? { id: 9 } : [termin(), zweiter]),
+    );
     ct.ladeAblauf.mockImplementation((id) =>
       id === 397 ? Promise.reject(new ApiError(403, 'verboten')) : Promise.resolve(ablauf()),
     );
@@ -159,13 +172,16 @@ describe('useBuehnenLesen – der Live-Stand hört nach „abgemeldet“ nicht a
     expect(a.nachAbmeldung).toHaveBeenCalledTimes(1);
   });
 
-  it('kein Recht → vorübergehend, ohne Neuanmeldung (das Recht kann nachgetragen werden)', async () => {
-    ct.ladeLive.mockResolvedValue({ ok: false, grund: 'kein-recht' });
-    const a = anmeldung();
-    const { result } = renderHook(() => useBuehnenLesen(a));
-    expect(await result.current(397, 77)).toEqual({ ok: false, grund: 'voruebergehend' });
-    expect(a.nachAbmeldung).not.toHaveBeenCalled();
-  });
+  it.each(['kein-recht', 'unlesbar'] as const)(
+    '%s → vorübergehend, ohne Neuanmeldung (`useLive` gäbe sonst für immer auf)',
+    async (grund) => {
+      ct.ladeLive.mockResolvedValue({ ok: false, grund });
+      const a = anmeldung();
+      const { result } = renderHook(() => useBuehnenLesen(a));
+      expect(await result.current(397, 77)).toEqual({ ok: false, grund: 'voruebergehend' });
+      expect(a.nachAbmeldung).not.toHaveBeenCalled();
+    },
+  );
 
   it('Erfolg meldet die Anmeldung als gut', async () => {
     const a = anmeldung();

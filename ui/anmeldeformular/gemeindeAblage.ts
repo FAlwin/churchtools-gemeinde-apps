@@ -27,6 +27,8 @@ export interface Ablage {
   neuePersonen?: NeuePersonVorgaben | null;
   formularAdresse?: string | null;
   zahlarten?: unknown[];
+  /** Paket L, L4 (E115): Nummer der Einladungsgruppe „Zugang zu ChurchTools“ – fehlt, solange nicht eingerichtet. */
+  einladungGruppe?: number | null;
 }
 
 /** Was eine Gemeinde eingestellt hat – jeder Teil einzeln geprüft, Ungültiges zählt als „nicht eingestellt“. */
@@ -35,6 +37,8 @@ export interface GemeindeEinstellungen {
   formularAdresse: string | null;
   /** Nie leer – ohne gespeicherte Liste die Standardliste. */
   zahlarten: string[];
+  /** Die Einladungsgruppe „Zugang zu ChurchTools“ (L4) – `null`/fehlt: nicht eingerichtet. */
+  einladungGruppe?: number | null;
 }
 
 const standardZahlarten = () => [...STANDARD_ZAHLARTEN];
@@ -53,6 +57,12 @@ export function ablageAus(w: Wert): GemeindeEinstellungen | null {
     formularAdresse:
       typeof a.formularAdresse === 'string' ? formularAdresseAus(a.formularAdresse) : null,
     zahlarten: zahlartenAus(a.zahlarten),
+    einladungGruppe:
+      typeof a.einladungGruppe === 'number' &&
+      Number.isInteger(a.einladungGruppe) &&
+      a.einladungGruppe > 0
+        ? a.einladungGruppe
+        : null,
   };
 }
 
@@ -65,6 +75,7 @@ export const NICHTS = (): GemeindeEinstellungen => ({
   neuePersonen: null,
   formularAdresse: null,
   zahlarten: standardZahlarten(),
+  einladungGruppe: null,
 });
 
 /**

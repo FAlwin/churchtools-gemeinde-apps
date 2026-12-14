@@ -79,12 +79,17 @@ import { NICHTS } from '@ui/anmeldeformular/gemeindeAblage';
  * ChurchTools antwortet nicht. Die echte Lese-Funktion hat ihre eigenen Tests (`gemeindeAblage`); hier zählt nur, was
  * `einstellungenSchreiben` daraus macht.
  */
-const gemeinde = vi.hoisted(() => ({ adresse: null as string | null, wirft: false }));
+const gemeinde = vi.hoisted(() => ({
+  adresse: null as string | null,
+  /** L4 (E115): die Einladungsgruppe der Gemeinde. */
+  einladung: null as number | null,
+  wirft: false,
+}));
 vi.mock('@ui/anmeldeformular/gemeindeAblage', async (original) => ({
   ...(await original<typeof import('@ui/anmeldeformular/gemeindeAblage')>()),
   gemeindeEinstellungenLesen: async () => {
     if (gemeinde.wirft) throw new Error('ChurchTools antwortet nicht');
-    return { ...NICHTS(), formularAdresse: gemeinde.adresse };
+    return { ...NICHTS(), formularAdresse: gemeinde.adresse, einladungGruppe: gemeinde.einladung };
   },
 }));
 
@@ -482,6 +487,7 @@ beforeEach(() => {
   naechste = 100;
   schlucken = new Set();
   gemeinde.adresse = null;
+  gemeinde.einladung = null;
   gemeinde.wirft = false;
   loeschRecht = true;
   stammdatenStatus = 200;
@@ -2642,6 +2648,40 @@ describe('Adresse des Formulars in den Einstellungen der Veranstaltung (L2b, E11
     gemeinde.adresse = ADRESSE;
     const id = await neu();
     expect('formularAdresse' in alsVorlage(einstellungenLesen(gruppen.get(id)!.note)!)).toBe(false);
+  });
+});
+
+describe('Einladungsgruppe in den Einstellungen der Veranstaltung (L4, E115)', () => {
+  const gruppeIn = (id: number) => einstellungenLesen(gruppen.get(id)!.note)!.einladungGruppe;
+  const neu = () =>
+    legeVeranstaltungAn({ name: 'Essen', teamId: 7, artId: 5, vorlage: 'freizeit' });
+
+  it('ohne Einladung in der Gemeinde: kein Feld – das Formular zeigt keinen Haken', async () => {
+    const id = await neu();
+    expect('einladungGruppe' in einstellungenLesen(gruppen.get(id)!.note)!).toBe(false);
+  });
+
+  it('Anlegen und jede Änderung schreiben die Nummer – wie die Formular-Adresse', async () => {
+    gemeinde.einladung = 77;
+    const id = await neu();
+    expect(gruppeIn(id)).toBe(77);
+    gemeinde.einladung = 78;
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 7 }));
+    expect(gruppeIn(id)).toBe(78);
+  });
+
+  it('antwortet ChurchTools nicht, bleibt die bisherige Nummer', async () => {
+    gemeinde.einladung = 77;
+    const id = await neu();
+    gemeinde.wirft = true;
+    await aendereEinstellungen(id, (e) => ({ ...e, loeschfristMonate: 8 }));
+    expect(gruppeIn(id)).toBe(77);
+  });
+
+  it('eine Vorlage nimmt sie nicht mit', async () => {
+    gemeinde.einladung = 77;
+    const id = await neu();
+    expect('einladungGruppe' in alsVorlage(einstellungenLesen(gruppen.get(id)!.note)!)).toBe(false);
   });
 });
 

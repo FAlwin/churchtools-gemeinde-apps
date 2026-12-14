@@ -2,6 +2,7 @@ import { ApiError } from '@ui/ct/fehler';
 import { ctDaten } from '@ui/ct/verbindung';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import {
+  inhaltAus,
   kategorieSicherstellen,
   wertAendern,
   wertAnlegen,
@@ -83,26 +84,12 @@ export async function gemeindeVorgaben(s?: Stammdaten): Promise<Partial<NeuePers
 }
 
 /**
- * **Speichern** (nur Gruppen-Admins; das Recht prüft ChurchTools) – und nachlesen: Ein „201“ beweist nicht, dass
- * der Wert dasteht (Lehre vom 11.08.2026).
+ * **Den Wert der Gemeinde schreiben** – lesen, zusammenführen, schreiben, nachlesen. Die EINE Stelle für beide
+ * Schreibwege (Fenster „Einstellungen der Gemeinde“ und „Einladung zu ChurchTools einrichten“, L4): Jeder ändert nur
+ * seine Teile, alles andere im Wert bleibt stehen – sonst löschte ein späteres „Speichern“ die Einladungsgruppe still.
+ * Ein „201“ beweist nicht, dass der Wert dasteht (Lehre vom 11.08.2026). Gibt den geschriebenen Wert zurück.
  */
-export async function speichereGemeindeEinstellungen(g: {
-  neuePersonen: NeuePersonVorgaben;
-  formularAdresse: string;
-  zahlarten: string[];
-}): Promise<void> {
-  const adresse = formularAdresseAus(g.formularAdresse);
-  if (!adresse)
-    throw new ApiError(422, 'Bitte eine gültige https-Adresse für das Formular eintragen.');
-  const zahlarten = zahlartenSauber(g.zahlarten);
-  if (zahlarten.length === 0) throw new ApiError(422, 'Bitte mindestens eine Zahlart eintragen.');
-  const text = JSON.stringify({
-    art: ART,
-    fassung: FASSUNG,
-    neuePersonen: g.neuePersonen,
-    formularAdresse: adresse,
-    zahlarten,
-  } satisfies Ablage);
+async function ablageSchreiben(teil: Partial<Omit<Ablage, 'art' | 'fassung'>>): Promise<Ablage> {
   const modul = await modulId('Die Erweiterung „Anmeldungen“');
   const kategorie = await kategorieSicherstellen(
     modulPort,
@@ -115,6 +102,9 @@ export async function speichereGemeindeEinstellungen(g: {
     VERWEIGERT,
   );
   const vorhanden = unserWert(await werteLesen(modulPort, modul, kategorie));
+  const alt = vorhanden ? inhaltAus<Ablage>(vorhanden, ART, FASSUNG) : null;
+  const neu: Ablage = { ...alt, ...teil, art: ART, fassung: FASSUNG };
+  const text = JSON.stringify(neu);
   if (vorhanden) await wertAendern(modulPort, modul, kategorie, vorhanden.id, text, VERWEIGERT);
   else await wertAnlegen(modulPort, modul, kategorie, text, VERWEIGERT);
   const nachher = unserWert(await werteLesen(modulPort, modul, kategorie));
@@ -123,9 +113,35 @@ export async function speichereGemeindeEinstellungen(g: {
       502,
       'ChurchTools hat die Einstellungen nicht übernommen. Bitte erneut versuchen.',
     );
+  return neu;
+}
+
+/**
+ * **Speichern** (nur Gruppen-Admins; das Recht prüft ChurchTools) – und nachlesen (`ablageSchreiben`). Die
+ * Einladungsgruppe (L4) bleibt dabei stehen.
+ */
+export async function speichereGemeindeEinstellungen(g: {
+  neuePersonen: NeuePersonVorgaben;
+  formularAdresse: string;
+  zahlarten: string[];
+}): Promise<void> {
+  const adresse = formularAdresseAus(g.formularAdresse);
+  if (!adresse)
+    throw new ApiError(422, 'Bitte eine gültige https-Adresse für das Formular eintragen.');
+  const zahlarten = zahlartenSauber(g.zahlarten);
+  if (zahlarten.length === 0) throw new ApiError(422, 'Bitte mindestens eine Zahlart eintragen.');
+  await ablageSchreiben({ neuePersonen: g.neuePersonen, formularAdresse: adresse, zahlarten });
   // Alle mit „Anmeldungen sehen“ sollen die Einstellungen lesen können – sonst halten sie die Gemeinde für „nicht
   // eingerichtet“. Gespeichert ist schon; scheitert das hier, merkt es nur die Konsole (wirft nie).
   await einstellungenLeserechtWennAdmin();
+}
+
+/**
+ * **Die Einladungsgruppe festhalten** (L4) – nur ihre Nummer, alles andere im Wert bleibt. Erst aufgerufen, wenn die
+ * Gruppe nachgelesen fertig eingerichtet ist (`einladung.ts`).
+ */
+export async function einladungGruppeMerken(id: number): Promise<void> {
+  await ablageSchreiben({ einladungGruppe: id });
 }
 
 /** Was die Prüfung der Formular-Seite ergeben hat. `erlaubt: null` = in ChurchTools nicht lesbar. */

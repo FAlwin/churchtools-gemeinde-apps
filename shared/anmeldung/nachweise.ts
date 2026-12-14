@@ -351,6 +351,24 @@ export function nachweisMail(e: Pick<NachweisEinstellungen, 'betreff' | 'text'>)
   };
 }
 
+/** Die Nummern eines vorhandenen Schritts (beim Ändern müssen `id` und `specId` mit), sonst nichts. */
+const schrittNummern = (a: NachweisSchrittRoh | undefined) => ({
+  ...(a?.id !== undefined ? { id: a.id } : {}),
+  ...(a?.specId !== undefined ? { specId: a.specId } : {}),
+});
+
+/**
+ * **Der Schritt „Einladung zu ChurchTools“** (`invite-member`, gemessen N0/M4 und L2-0 (a1): lädt eine neue Person sofort
+ * ein, ohne `actionData`). Die EINE Stelle für den Schritt – der Ablauf der Nachweise und der Ablauf der Einladungsgruppe
+ * „Zugang zu ChurchTools“ (Paket L, L4, `einladung.ts`) bauen ihn hier.
+ */
+export const einladenSchritt = (alt?: NachweisSchrittRoh): NachweisSchritt => ({
+  ...schrittNummern(alt),
+  actionKey: 'invite-member',
+  isEnabled: true,
+  actionData: null,
+});
+
 const ABLAUF_FORM = ['send-member-email', 'invite-member', 'create-follow-up', 'special:repeat'];
 const WIEDERHOLEN_FORM = ['create-follow-up', 'special:wait'];
 const schluessel = (l: readonly { actionKey: string }[]) => l.map((s) => s.actionKey);
@@ -389,10 +407,7 @@ export function nachweisSchritte(
   const alt = nachweisAblaufErkannt(vorher) ? vorher : [];
   const altKinder = alt[3]?.children ?? [];
   const mail = nachweisMail(art);
-  const nummern = (a: NachweisSchrittRoh | undefined) => ({
-    ...(a?.id !== undefined ? { id: a.id } : {}),
-    ...(a?.specId !== undefined ? { specId: a.specId } : {}),
-  });
+  const nummern = schrittNummern;
   const folge = (
     a: NachweisSchrittRoh | undefined,
     titel: string,
@@ -432,7 +447,7 @@ export function nachweisSchritte(
         templateId: null,
       },
     },
-    { ...nummern(alt[1]), actionKey: 'invite-member', isEnabled: true, actionData: null },
+    einladenSchritt(alt[1]),
     folge(alt[2], NACHWEIS_AUFGABE_ERSTE, { numDays: EINSICHT_TAGE }),
     {
       ...nummern(alt[3]),

@@ -8,13 +8,15 @@ import {
   type PlatzStand,
 } from '@shared/anmeldung/oeffentlich';
 import { type Antworten, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import { type Abgeschickt, type PreisWahl } from '@shared/anmeldung/senden';
+import { kontaktVon, type Abgeschickt, type PreisWahl } from '@shared/anmeldung/senden';
 import {
   ANMELDEN,
   KEIN_NETZ,
   SendeProblem,
   VORUEBERGEHEND,
   abschickenMit,
+  einladungAnmelden,
+  jemandDrin,
   platzStandVon,
   problemAusStatus,
   type AnfrageTexte,
@@ -90,10 +92,17 @@ export async function abschicken(
     nur?: number[];
     /** Anmelde-Nr. (A6-5a) – dieselbe bei jeder Person und bei „noch einmal“. */
     nr?: string;
+    /**
+     * L4: Nummer der Einladungsgruppe, wenn der Haken „Zugang zu ChurchTools“ gesetzt ist – dann folgt NACH der Anmeldung
+     * die zweite in diese Gruppe (`einladungAnmelden`). Nicht bei „noch einmal“ (`nur`): eingeladen wird einmal.
+     */
+    einladung?: number;
   } = {},
 ): Promise<Abgeschickt> {
-  return abschickenMit(
-    netzVon(ort),
+  const { einladung, ...rest } = weiteres;
+  const netz = netzVon(ort);
+  const ergebnis = await abschickenMit(
+    netz,
     { art: 'anonym' },
     ort,
     e,
@@ -101,8 +110,11 @@ export async function abschicken(
     wahl,
     heute,
     formularBasis,
-    weiteres,
+    rest,
   );
+  if (einladung !== undefined && !rest.nur && jemandDrin(ergebnis))
+    ergebnis.einladung = await einladungAnmelden(netz, einladung, kontaktVon(e, antworten));
+  return ergebnis;
 }
 
 /**

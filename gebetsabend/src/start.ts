@@ -34,7 +34,7 @@ export interface Start {
 export async function ladeStart(): Promise<Start> {
   const [ich, modul, rechte] = await Promise.all([
     ladeIch(),
-    modulId('Die Erweiterung „Gebetsabend“'),
+    modulId('Die Erweiterung „Gemeinde-Stream“'),
     ctDaten('/permissions/global'),
   ]);
   const einrichtung = einrichtungAus(await kategorienLesen(modulPort, modul));

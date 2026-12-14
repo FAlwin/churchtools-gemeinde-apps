@@ -22,6 +22,11 @@ function melden(daten: unknown, opt: { herkunft?: string; vonSender?: boolean } 
 }
 
 describe('Sender', () => {
+  it('verrät die Gemeinde-Adresse nicht an vdo.ninja (Referrer-Policy, 14.12.2026)', () => {
+    render(<Sender zugang={zugang} onMeldung={() => undefined} />);
+    expect(document.querySelector('iframe')?.getAttribute('referrerpolicy')).toBe('no-referrer');
+  });
+
   it('lädt den Sender-Link mit Kamera/Mikrofon-Erlaubnis', () => {
     render(<Sender zugang={zugang} onMeldung={() => undefined} />);
     const iframe = document.querySelector('iframe')!;

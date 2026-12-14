@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { einstellungenAus, STANDARD_EINSTELLUNGEN } from './einstellungen';
+import { einstellungenAus, STANDARD_EINSTELLUNGEN, SUCHWORT_ALTBESTAND } from './einstellungen';
 
 // Hin und zurück durch den Speicher prüft `ablage.test.ts`; hier nur, was aus einem Inhalt wird.
 
@@ -9,10 +9,17 @@ describe('Einstellungen', () => {
     expect(einstellungenAus(JSON.parse(JSON.stringify(e)))).toEqual(e);
   });
 
-  it('nichts gespeichert oder fremder Wert → Vorgabe (kein Kalender, Suchwort „Gebet“)', () => {
+  it('nichts gespeichert oder fremder Wert → Vorgabe (kein Kalender, kein Suchwort = jeder Termin)', () => {
     expect(einstellungenAus(null)).toEqual(STANDARD_EINSTELLUNGEN);
     expect(einstellungenAus('kein Objekt')).toEqual(STANDARD_EINSTELLUNGEN);
-    expect(STANDARD_EINSTELLUNGEN).toEqual({ kalender: null, suchwort: 'Gebet' });
+    expect(STANDARD_EINSTELLUNGEN).toEqual({ kalender: null, suchwort: '' });
+  });
+
+  it('Altbestand: gespeichert, aber ohne Suchwort → es gilt weiter „Gebet“; ein gespeichertes leeres Suchwort bleibt leer', () => {
+    expect(SUCHWORT_ALTBESTAND).toBe('Gebet');
+    expect(einstellungenAus({ kalender: 3 })).toEqual({ kalender: 3, suchwort: 'Gebet' });
+    expect(einstellungenAus({})).toEqual({ kalender: null, suchwort: 'Gebet' });
+    expect(einstellungenAus({ kalender: 3, suchwort: '' })).toEqual({ kalender: 3, suchwort: '' });
   });
 
   it('kaputter Kalender gilt als „keiner“, Suchwort wird getrimmt (leer bleibt leer = alle Termine)', () => {

@@ -15,6 +15,7 @@ import {
 import {
   nachNachfrage,
   HINWEIS_TIPPEN,
+  KARTE_OHNE_TITEL,
   NACHFRAGEN_MS,
   PLAYER_GUT,
   PLAYER_TEXT,
@@ -41,7 +42,7 @@ interface Props {
   sendetHier?: boolean;
   /** Zählt hoch, wenn die Technik auf diesem Gerät gespeichert hat – dann sofort nachfragen statt nach bis zu 20 s. */
   aktualisiert?: number;
-  /** Der nächste Gebetsabend als Kopf der Karte (Entwurf v4) – ohne ihn steht schlicht „Gebetsabend“ oben. */
+  /** Der nächste Termin als Kopf der Karte (Entwurf v4) – ohne ihn steht „Nächste Übertragung“ oben. */
   termin?: GebetsTermin | null;
 }
 
@@ -49,7 +50,7 @@ type Laden = { art: 'laedt' } | { art: 'fehler'; fehler: Fehlermeldung } | { art
 
 /**
  * **Zuhören** (Bauplan Gebetsabend G2, Entwurf v2/v4): eine Karte mit dem nächsten Termin oben wie „Als Nächstes“ im
- * Dienstplaner und dem Knopf „Gebetsabend zuhören“, danach der Player ohne VDO.Ninja-Bedienung
+ * Dienstplaner und dem Knopf „Jetzt zuhören“, danach der Player ohne VDO.Ninja-Bedienung
  * (bis auf den Wiedergabe-Knopf, falls der Browser das Abspielen sperrt – `links.ts`).
  *
  * - Vor dem Zuhören zählt der Merker „läuft seit“; ohne ihn steht „Noch keine Übertragung“ da, und die Seite fragt
@@ -148,7 +149,7 @@ export function Zuhoeren({
   const vor = vorStart(zugang);
   const laeuftText =
     vor.art === 'laeuft' ? `Läuft seit ${uhrText(vor.seit)} Uhr` : 'Noch keine Übertragung';
-  /** Die Karte – oben der Termin oder schlicht „Gebetsabend“. */
+  /** Die Karte – oben der Termin oder „Nächste Übertragung“. */
   const karte = (inhalt: ReactNode) => (
     <section className={styles.karte} aria-labelledby="gebetsabend">
       {termin ? (
@@ -159,7 +160,7 @@ export function Zuhoeren({
       ) : (
         <>
           <div className={styles.kopf}>
-            <h2 id="gebetsabend">Gebetsabend</h2>
+            <h2 id="gebetsabend">{KARTE_OHNE_TITEL}</h2>
           </div>
           <div className={styles.inhalt}>{inhalt}</div>
         </>
@@ -184,8 +185,11 @@ export function Zuhoeren({
           key={`${gehoert.streamId}-${gehoert.mitBild ? 'bild' : 'ton'}`}
           ref={fenster}
           className={gehoert.mitBild ? styles.player : `${styles.player} ${styles.nurTon}`}
-          title="Übertragung des Gebetsabends"
+          title="Übertragung"
           src={zuhoererLink(gehoert, name)}
+          // Keine Herkunft mitschicken: ChurchTools setzt keine Referrer-Policy, der Browser verriete vdo.ninja sonst
+          // die Adresse der Gemeinde (14.12.2026).
+          referrerPolicy="no-referrer"
           allow={ERLAUBNIS_ZUHOERER}
           allowFullScreen
           onLoad={() => fenster.current?.contentWindow?.postMessage(PEGEL_AN, VDO_HERKUNFT)}
@@ -208,14 +212,14 @@ export function Zuhoeren({
       {vor.art === 'aus' && (
         <p className={styles.text}>
           {beendet
-            ? 'Die Übertragung ist beendet. Danke fürs Mitbeten!'
-            : 'Die Übertragung beginnt kurz vor dem Gebetsabend. Lass diese Seite einfach offen – sie merkt von selbst, wenn es losgeht.'}
+            ? 'Die Übertragung ist beendet. Danke fürs Zuhören!'
+            : 'Die Übertragung beginnt kurz vor dem Termin. Lass diese Seite einfach offen – sie merkt von selbst, wenn es losgeht.'}
         </p>
       )}
       <div className={styles.knoepfe}>
         <FensterKnopf disabled={vor.art !== 'laeuft'} onClick={zuhoeren}>
           <Icon name="play" size={16} />
-          Gebetsabend zuhören
+          Jetzt zuhören
         </FensterKnopf>
       </div>
     </>,

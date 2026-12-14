@@ -4,22 +4,22 @@
  * Zwei Kategorien, damit die Rechte getrennt vergeben werden können (gemessen S0: ChurchTools vergibt sie je
  * Kategorie, ohne Kategorie-Recht liefert auch der Direktzugriff per ID 403):
  *  - „Zugang“: StreamID, Passwort, „läuft seit“ – sehen alle, die zuhören dürfen; schreiben nur die Technik.
- *  - „Einstellungen“: Kalender des Gebetsabends – sehen alle, schreiben nur die Technik.
+ *  - „Einstellungen“: Kalender der Übertragungen – sehen alle, schreiben nur die Technik.
  */
 import { kategorieAusListe, type KategorieAngabe } from '../ct/modulDaten';
 
 export const KATEGORIE_ZUGANG: KategorieAngabe = {
   kuerzel: 'zugang',
-  name: 'Gebetsabend: Zugang',
+  name: 'Gemeinde-Stream: Zugang',
   beschreibung:
     'Zugangsdaten der laufenden Übertragung. Sehen: alle, die zuhören dürfen. Bearbeiten: nur die Technik.',
 };
 
 export const KATEGORIE_EINSTELLUNGEN: KategorieAngabe = {
   kuerzel: 'einstellungen',
-  name: 'Gebetsabend: Einstellungen',
+  name: 'Gemeinde-Stream: Einstellungen',
   beschreibung:
-    'Kalender des Gebetsabends. Sehen: alle, die zuhören dürfen. Bearbeiten: nur die Technik.',
+    'Kalender der Übertragungen. Sehen: alle, die zuhören dürfen. Bearbeiten: nur die Technik.',
 };
 
 export const KATEGORIEN = [KATEGORIE_ZUGANG, KATEGORIE_EINSTELLUNGEN] as const;

@@ -49,15 +49,23 @@ export interface ZurueckErgebnis {
   ergebnis: 'zurueckgeschaltet' | 'abgebrochen';
   version: number | null;
   meldung: string;
+  /**
+   * Nur bei `abgebrochen` (W5-4b-2, für den Knopf): `true` = **endgültig** – ein neuer Versuch ändert nichts (fremde Dateien, keine
+   * `.htaccess`, keine ältere Version …) oder ist nicht mehr möglich (die Marke liegt schon, ein zweites Zurückschalten ginge noch
+   * eine Version weiter zurück). `false`/fehlt = **vorübergehend** (Netz, SFTP, HTTP-Prüfung vor dem ersten Schreiben): wiederholen.
+   */
+  endgueltig?: boolean;
 }
 
 export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebnis> {
   const holenHttp = u.holen ?? fetch;
   const log = u.log ?? (() => undefined);
   let markeGelegt = false;
-  const abbruch = (meldung: string): ZurueckErgebnis => ({
+  const abbruch = (meldung: string, endgueltig = false): ZurueckErgebnis => ({
     ergebnis: 'abgebrochen',
     version: null,
+    // Nach der Marke gibt es keinen zweiten Versuch (er sähe „schon angehalten“): Der Zustand ist sicher, der Rest Handarbeit.
+    endgueltig: endgueltig || markeGelegt,
     meldung: markeGelegt
       ? `${meldung} Die Marke ${ANGEHALTEN} bleibt: Der Dienst lädt nichts hoch, bis „npm run weiter“ sie löscht.`
       : meldung,
@@ -103,29 +111,33 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
     if (fremd.length > 0)
       return abbruch(
         `${FREMD_MELDUNG}: ${fremd.slice(0, 5).join(', ')}${fremd.length > 5 ? ' …' : ''}.`,
+        true,
       );
     if (!wurzel.some((e) => e.name === HTACCESS && !e.ordner))
       return abbruch(
         'Auf dem Webspace ist keine .htaccess – es ist nichts online, das zurückgeschaltet werden könnte.',
+        true,
       );
     const alt = await u.sftp.holen(HTACCESS);
     const online = htaccessLesen(alt.toString('utf8'));
     if (!online)
       return abbruch(
         'Die .htaccess auf dem Webspace stammt nicht vom Bau-Dienst – nichts geändert.',
+        true,
       );
 
     const davor = versionen(wurzel).filter((n) => n < online.version);
     if (davor.length === 0)
       return abbruch(
         `Unter ${versionName(online.version)} gibt es keine ältere Version – nichts geändert.`,
+        true,
       );
     const ziel = Math.max(...davor);
     const liste = dateienLesen(
       (await u.sftp.holen(`${versionName(ziel)}/${DATEIEN}`)).toString('utf8'),
     );
     if (!liste)
-      return abbruch(`${versionName(ziel)} hat keine lesbare ${DATEIEN} – nichts geändert.`);
+      return abbruch(`${versionName(ziel)} hat keine lesbare ${DATEIEN} – nichts geändert.`, true);
     // Die Version muss ganz da sein (kein halber Upload): Prüfdateien per HTTP, Status 200 und die Größe aus der Liste.
     for (const d of liste.dateien.filter((x) => pruefDateien(liste.dateien).includes(x.pfad))) {
       const laenge = await laengeVon(`/${versionName(ziel)}/${d.pfad}`);

@@ -26,3 +26,14 @@ export function modulRechteAus(roh: unknown): ModulRechte {
     aendern: schreiben[0].filter((id) => schreiben[1].includes(id) && schreiben[2].includes(id)),
   };
 }
+
+/**
+ * Die Kategorien, in denen man Werte **anlegen und ändern** darf – ohne „löschen“ (anders als `aendern` oben). Für Kategorien, in
+ * die jemand nur etwas hineinschreiben, aber nichts entfernen soll (der Wunsch an den Bau-Dienst der Website, W5-4b-2).
+ */
+export function anlegenUndAendernIn(roh: unknown): number[] {
+  const r = (roh && typeof roh === 'object' ? roh : {}) as Record<string, unknown>;
+  const anlegen = ids(r['create custom data']);
+  const aendern = ids(r['edit custom data']);
+  return anlegen.filter((id) => aendern.includes(id));
+}

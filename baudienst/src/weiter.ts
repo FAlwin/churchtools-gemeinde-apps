@@ -16,16 +16,23 @@ export interface WeiterUmgebung {
 export interface WeiterErgebnis {
   ergebnis: 'fortgesetzt' | 'nicht-angehalten' | 'abgebrochen';
   meldung: string;
+  /** Nur bei `abgebrochen` (W5-4b-2): `true` = endgültig (fremde Dateien auf dem Webspace); sonst vorübergehend – wiederholen. */
+  endgueltig?: boolean;
 }
 
 export async function weiterMachen(u: WeiterUmgebung): Promise<WeiterErgebnis> {
-  const abbruch = (meldung: string): WeiterErgebnis => ({ ergebnis: 'abgebrochen', meldung });
+  const abbruch = (meldung: string, endgueltig = false): WeiterErgebnis => ({
+    ergebnis: 'abgebrochen',
+    meldung,
+    endgueltig,
+  });
   try {
     const wurzel = await u.sftp.liste('.');
     const fremd = fremdeEintraege(wurzel);
     if (fremd.length > 0)
       return abbruch(
         `${FREMD_MELDUNG}: ${fremd.slice(0, 5).join(', ')}${fremd.length > 5 ? ' …' : ''}.`,
+        true,
       );
     if (!wurzel.some((e) => e.name === ANGEHALTEN))
       return {

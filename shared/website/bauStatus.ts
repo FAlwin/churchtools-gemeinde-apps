@@ -14,6 +14,8 @@
  *   Freigabe?“ rechnet damit statt mit `zeit`:** Die Zeit einer Freigabe kommt aus der Uhr eines Browsers, `zeit` aus der des
  *   Dienstes – gegeneinander gerechnet gäbe jede Abweichung der Uhren einen falschen „wird gerade online gestellt“-Alarm.
  *
+ * - `wunschZeit` / `wunschMeldung` (W5-4b-2): die Quittung für den Wunsch der Leitung (`bauWunsch.ts`);
+ *
  * Mehrere Werte (Doppelanlage): es gilt der mit der kleinsten ID, wie überall.
  */
 import { z } from 'zod';
@@ -22,6 +24,7 @@ import {
   wertAendern,
   wertAnlegen,
   werteLesen,
+  wertDerArt,
   type ModulPort,
   type Wert,
 } from '../ct/modulDaten';
@@ -36,7 +39,7 @@ export const WARTEN_MS = 15 * 60_000;
 /** Ein Status, der so alt ist, gilt als „Dienst meldet sich nicht“. */
 export const VERALTET_MS = 24 * 3_600_000;
 
-const zeitText = z
+export const zeitText = z
   .string()
   .max(40)
   .refine((s) => !Number.isNaN(Date.parse(s)), 'keine Zeit');
@@ -53,28 +56,25 @@ export const bauStatusSchema = z.object({
   freigabeZeit: zeitText.optional(),
   /** Nur bei `angehalten`: seit wann (Zeit aus der Marke `.angehalten` auf dem Webspace). */
   angehaltenSeit: zeitText.optional(),
+  /**
+   * W5-4b-2: die `zeit` des **Wunsches** (`website-bauwunsch`, `bauWunsch.ts`), den der Dienst zuletzt quittiert hat – ausgeführt
+   * oder endgültig abgelehnt. Ein Wunsch mit späterer `zeit` ist noch offen. Bleibt von Status zu Status erhalten (der Dienst
+   * übernimmt ihn aus dem alten Wert); verschwände er, würde derselbe Wunsch noch einmal ausgeführt.
+   */
+  wunschZeit: zeitText.optional(),
+  /** Nur wenn der Wunsch **endgültig** nicht ausführbar war (z. B. keine ältere Version): warum. Gehört zu `wunschZeit`. */
+  wunschMeldung: z.string().max(MELDUNG_MAX).optional(),
 });
 export type BauStatus = z.infer<typeof bauStatusSchema>;
 export type BauErgebnis = BauStatus['ergebnis'];
 
 /** Der gültige Status – kleinste Wert-ID unter allen Werten dieser Art; ein beschädigter Wert zählt als „kein Status“. */
 export function bauStatusAusWerten(werte: readonly Wert[]): BauStatus | null {
-  const erster = ersterDerArt(werte);
+  const erster = wertDerArt(werte, BAUSTATUS_ART);
   if (!erster) return null;
   const roh = inhaltAus<unknown>(erster, BAUSTATUS_ART, 1);
   const r = bauStatusSchema.safeParse(roh);
   return r.success ? r.data : null;
-}
-
-function ersterDerArt(werte: readonly Wert[]): Wert | null {
-  for (const w of [...werte].sort((a, b) => a.id - b.id)) {
-    try {
-      if ((JSON.parse(w.value) as { art?: unknown } | null)?.art === BAUSTATUS_ART) return w;
-    } catch {
-      // kein JSON – nicht unser Wert
-    }
-  }
-  return null;
 }
 
 /** Den Status lesen – `null`, wenn keiner da ist. Ein Lesefehler wird geworfen. */
@@ -100,11 +100,13 @@ export async function bauStatusSchreiben(
 ): Promise<void> {
   const text = JSON.stringify(bauStatusSchema.parse(status));
   const vorher = await werteLesen(p, modul, kategorie);
-  const da = ersterDerArt(vorher);
+  const da = wertDerArt(vorher, BAUSTATUS_ART);
   if (da) await wertAendern(p, modul, kategorie, da.id, text, VERWEIGERT);
   else await wertAnlegen(p, modul, kategorie, text, VERWEIGERT);
   const jetzt = await bauStatusLesen(p, modul, kategorie);
-  if (JSON.stringify(jetzt) !== JSON.stringify(status))
+  // Verglichen wird mit dem GEPARSTEN Text (Schlüsselfolge des Schemas), nicht mit dem Objekt des Aufrufers: Dessen Schlüsselfolge
+  // ist beliebig, und jede Abweichung ließe das Nachlesen mit 502 scheitern.
+  if (JSON.stringify(jetzt) !== text)
     throw p.fehler(502, 'ChurchTools hat den Status des Bau-Dienstes nicht übernommen.');
 }
 
@@ -128,7 +130,7 @@ export interface StatusZeile {
 }
 
 /** „14.12., 10:02“ – in der Uhr der Gemeinde. */
-function datumUhr(iso: string, zeitzone: string): string {
+export function datumUhr(iso: string, zeitzone: string): string {
   const lokal = ortszeitAus(iso, zeitzone);
   return `${tagMonat(lokal)}, ${lokal.slice(11, 16)}`;
 }

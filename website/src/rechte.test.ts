@@ -838,16 +838,28 @@ describe('Status des Bau-Dienstes (W5-4a): nachrüsten über „Rechte setzen“
     expect(kategorieAufrufe).toEqual([POST_BAUDIENST]);
     const neu = kategorien.find((k) => k.shorty === 'baudienst-g344')!;
     expect(neu.name).toBe('Website: Bau-Dienst · Website');
-    for (const rolle of [3290, 3287])
-      expect(
-        baudienstRechte(rolle)
-          .map((x) => x.authId)
-          .sort(),
-      ).toEqual([N.kategorieSehen, N.datenSehen].sort());
+    // Der Redakteur liest nur; die Leitung schreibt zusätzlich ihren Wunsch an den Bau-Dienst (anlegen + ändern, W5-4b-2).
+    expect(
+      baudienstRechte(3287)
+        .map((x) => x.authId)
+        .sort(),
+    ).toEqual([N.kategorieSehen, N.datenSehen].sort());
+    expect(
+      baudienstRechte(3290)
+        .map((x) => x.authId)
+        .sort(),
+    ).toEqual([N.kategorieSehen, N.datenSehen, N.datenAnlegen, N.datenAendern].sort());
     expect(baudienstRechte(3296)).toEqual([]);
-    // Niemand aus der Gemeinde bekommt Schreibrechte an der Status-Kategorie.
-    expect(rechte.some((x) => x.dataId === neu.id && x.authId === N.datenAnlegen)).toBe(false);
-    expect(rechte.some((x) => x.dataId === neu.id && x.authId === N.datenAendern)).toBe(false);
+    // Niemand bekommt Löschen an der Status-Kategorie, und kein Redakteur Anlegen/Ändern.
+    expect(rechte.some((x) => x.dataId === neu.id && x.authId === N.datenLoeschen)).toBe(false);
+    expect(
+      rechte.some(
+        (x) =>
+          x.rolle === 3287 &&
+          x.dataId === neu.id &&
+          (x.authId === N.datenAnlegen || x.authId === N.datenAendern),
+      ),
+    ).toBe(false);
   });
 
   it('die Kategorie entsteht VOR den Rechten (sonst gäbe es nichts, woran man sie vergibt)', async () => {
@@ -913,6 +925,32 @@ describe('Status des Bau-Dienstes (W5-4a): nachrüsten über „Rechte setzen“
     );
     expect(await pruefeRechte(GRUPPE, KAT)).toEqual({ art: 'abweicht', rollen: ['Mitarbeiter'] });
     expect((await ladeWerDarfWas(GRUPPE, KAT)).baudienst).toBe(true);
+  });
+
+  it('W5-4b-2: die Abweichungs-Erkennung kennt das neue Soll – eine Leitung von VOR dem Knopf (nur Lesen) weicht ab, mit dem Soll gibt es keinen Hinweis', async () => {
+    kategorien = [{ ...BAUDIENST_KAT }];
+    rechte = soll([3290, 'leitung'], [3287, 'redakteur']);
+    expect(await pruefeRechte(GRUPPE, KAT)).toBeNull();
+    rechte = rechte.filter(
+      (x) =>
+        !(
+          x.rolle === 3290 &&
+          x.dataId === BAUDIENST &&
+          (x.authId === N.datenAnlegen || x.authId === N.datenAendern)
+        ),
+    );
+    expect(await pruefeRechte(GRUPPE, KAT)).toEqual({ art: 'abweicht', rollen: ['Leiter'] });
+    // „Rechte setzen“ zieht sie nach – danach stimmt es wieder.
+    await rechteSetzen(GRUPPE, KAT, [
+      { rolle: 3290, stufe: 'leitung' },
+      { rolle: 3287, stufe: 'redakteur' },
+    ]);
+    expect(await pruefeRechte(GRUPPE, KAT)).toBeNull();
+    expect(
+      baudienstRechte(3290)
+        .map((x) => x.authId)
+        .sort(),
+    ).toEqual([N.kategorieSehen, N.datenSehen, N.datenAnlegen, N.datenAendern].sort());
   });
 
   it('ein Fehler beim Anlegen der Kategorie (403 / 503) wirft und setzt keine Rechte', async () => {

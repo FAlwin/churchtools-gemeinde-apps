@@ -30,6 +30,9 @@
  * | Untergruppe       | Redakteur | schreiben| lesen (Messung W3b-4-0: neu)| nur die eigene lesen                        |
  * | Untergruppe       | Leitung   | schreiben| lesen                       | nur die eigene schreiben                    |
  *
+ * **Bau-Dienst (`baudienst-g<ID>`, W5-4a/W5-4b-2):** alle Rollen mit Zugriff – Website wie Untergruppe, Redakteur wie Leitung – lesen;
+ * **anlegen + ändern (nie löschen) nur die Leitung der Website** (Notbremse-Knopf, Entscheidung 14.12.). Untergruppen-Rollen nie.
+ *
  * Eine Rolle einer Untergruppe schreibt **nie** in „Veröffentlicht“ der Website oder einer anderen Untergruppe. Das Soll aller
  * Rollen der Website kommt aus EINER Funktion (`sollRechte`, mit `unter` für eine Untergruppe) – nicht aus zwei Nachbauten.
  */
@@ -105,7 +108,8 @@ export interface Kategorien {
   /**
    * Die **Status-Kategorie des Bau-Dienstes** `baudienst-g<ID>` (W5-4a, E-W39) – fehlt, solange sie nicht eingerichtet ist. Gehört
    * zum Soll **jeder Rolle mit Stufe Redakteur oder Leitung** (der Website UND jeder Untergruppe: alle sehen den Reiter „Freigaben“)
-   * – nur LESEN (Kategorie + Daten sehen), nie schreiben – und zu dem, was entzogen werden darf. Das Bau-Konto ist keine Rolle; seine
+   * – LESEN (Kategorie + Daten sehen); **dazu anlegen + ändern (nie löschen) nur für die Rollen der Website mit Stufe Leitung** – ihr
+   * Wunsch an den Bau-Dienst (W5-4b-2, `bauWunsch.ts`) – und zu dem, was entzogen werden darf. Das Bau-Konto ist keine Rolle; seine
    * Schreibrechte setzt der Admin von Hand. **Wer `Kategorien` neu zusammenbaut, muss das Feld mitnehmen** (wie `bilder`).
    */
   baudienst?: number;
@@ -167,6 +171,12 @@ export function sollRechte(
     schreiben(kat.entwuerfe);
     // Status des Bau-Dienstes (W5-4a): jede Rolle mit Zugriff liest ihn – auch die einer Untergruppe, darum VOR dem `continue` unten.
     if (kat.baudienst !== undefined) lesen(kat.baudienst);
+    // Der Notbremse-Knopf (W5-4b-2): NUR die Leitung der Website schreibt dort ihren Wunsch – anlegen und ändern, NIE löschen (darum
+    // nicht `schreiben()`). Nicht die Untergruppen (der Knopf wirkt auf die ganze Website), nicht die Redakteure.
+    if (kat.baudienst !== undefined && !unter && stufe === 'leitung') {
+      add(n.datenAnlegen, kat.baudienst);
+      add(n.datenAendern, kat.baudienst);
+    }
     // Veröffentlicht der Website: alle lesen (auch Untergruppen – Messung W3b-4-0), nur die Leitung der Website schreibt.
     lesen(kat.veroeffentlicht);
     if (unter) {

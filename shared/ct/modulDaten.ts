@@ -167,6 +167,21 @@ export async function wertLoeschen(
   }
 }
 
+/**
+ * **Der Wert einer Art** (`art` im JSON) – bei mehreren der mit der kleinsten ID, wie überall. Werte anderer Arten und Werte ohne
+ * JSON zählen nicht: In einer Kategorie können mehrere Arten nebeneinander liegen (Status und Wunsch des Bau-Dienstes).
+ */
+export function wertDerArt(werte: readonly Wert[], art: string): Wert | null {
+  for (const w of [...werte].sort((a, b) => a.id - b.id)) {
+    try {
+      if ((JSON.parse(w.value) as { art?: unknown } | null)?.art === art) return w;
+    } catch {
+      // kein JSON – nicht unser Wert
+    }
+  }
+  return null;
+}
+
 /** Den Inhalt eines Werts lesen, wenn er von uns ist (`art` + `fassung` passen) – sonst `null`. */
 export function inhaltAus<T>(wert: Wert, art: string, fassung: number): T | null {
   try {

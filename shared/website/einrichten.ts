@@ -76,14 +76,14 @@ export function kategorienFuer(gruppe: number, gruppenName: string): KategorieAn
 /**
  * **Die Status-Kategorie des Bau-Dienstes** (W5-4a, E-W39): Er schreibt dort nach jedem Lauf EINEN Wert (`website-baustatus`,
  * `bauStatus.ts`); der Reiter „Freigaben“ zeigt daraus eine Zeile. Lesen: alle Rollen der Website und ihrer Untergruppen. Schreiben:
- * nur das Bau-Konto (seine Rechte setzt der Admin von Hand – es ist keine Rolle).
+ * das Bau-Konto (seine Rechte setzt der Admin von Hand – es ist keine Rolle) und – seit W5-4b-2 – die Leitung der Website (anlegen + ändern, nie löschen): ihr Wunsch an den Bau-Dienst (`bauWunsch.ts`).
  */
 export function baudienstKategorie(gruppe: number, gruppenName: string): KategorieAngabe {
   return {
     kuerzel: kuerzelBaudienst(gruppe),
     name: `Website: Bau-Dienst${NAMENS_TRENNER}${gruppenName}`,
     beschreibung:
-      'Status des Bau-Dienstes (ist die Website online?). Lesen: alle, die an der Website mitarbeiten. Schreiben: nur das Bau-Konto.',
+      'Status des Bau-Dienstes (ist die Website online?). Lesen: alle, die an der Website mitarbeiten. Schreiben: das Bau-Konto (Status) und die Leitung der Website (Wunsch an den Bau-Dienst).',
   };
 }
 

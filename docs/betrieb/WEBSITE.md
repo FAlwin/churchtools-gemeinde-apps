@@ -1053,23 +1053,27 @@ gehört **nicht** zu `einrichtungsStand` – eine Website ohne sie bleibt „fer
 
 **Der Wert** `website-baustatus` (`shared/website/bauStatus.ts`, schlichtes JSON, EIN Wert je Kategorie; bei Doppelanlage die kleinste Wert-ID):
 
-| Feld             | Bedeutung                                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `zeit`           | Beginn des Laufs, der den Status schreibt (Uhr des Dienstes)                                                                                                       |
-| `ergebnis`       | `hochgeladen` · `online-unveraendert` · `abgebrochen` · `angehalten` (Marke `.angehalten` auf dem Webspace, W5-4b-1)                                               |
-| `angehaltenSeit` | nur bei `angehalten`: die Zeit aus der Marke (ISO)                                                                                                                 |
-| `version`        | Nummer der Version auf dem Webspace (`v<n>`)                                                                                                                       |
-| `meldung`        | nur bei `abgebrochen`: höchstens 300 Zeichen, gesäubert (nie Schlüssel, Passwort, Cookies, Host oder Benutzer des Webspace)                                        |
-| `fingerabdruck`  | Fingerabdruck des Stands                                                                                                                                           |
-| `onlineSeit`     | Zeit des letzten **erfolgreichen** Umschaltens – bleibt bei „unverändert“ und bei Fehlern erhalten. Fehlt, wenn der Dienst noch nie umgeschaltet hat               |
-| `freigabeZeit`   | die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`: größte Kopf-`zeit` der Veröffentlicht-Kategorien) – der Vergleich „wartet noch eine Freigabe?“ |
+| Feld             | Bedeutung                                                                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zeit`           | Beginn des Laufs, der den Status schreibt (Uhr des Dienstes)                                                                                                                             |
+| `ergebnis`       | `hochgeladen` · `online-unveraendert` · `abgebrochen` · `angehalten` (Marke `.angehalten` auf dem Webspace, W5-4b-1)                                                                     |
+| `angehaltenSeit` | nur bei `angehalten`: die Zeit aus der Marke (ISO)                                                                                                                                       |
+| `version`        | Nummer der Version auf dem Webspace (`v<n>`)                                                                                                                                             |
+| `meldung`        | nur bei `abgebrochen`: höchstens 300 Zeichen, gesäubert (nie Schlüssel, Passwort, Cookies, Host oder Benutzer des Webspace)                                                              |
+| `fingerabdruck`  | Fingerabdruck des Stands                                                                                                                                                                 |
+| `onlineSeit`     | Zeit des letzten **erfolgreichen** Umschaltens – bleibt bei „unverändert“ und bei Fehlern erhalten. Fehlt, wenn der Dienst noch nie umgeschaltet hat                                     |
+| `freigabeZeit`   | die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`: größte Kopf-`zeit` der Veröffentlicht-Kategorien) – der Vergleich „wartet noch eine Freigabe?“                       |
+| `wunschZeit`     | W5-4b-2: die `zeit` des Wunsches der Leitung (`website-bauwunsch`), den der Dienst zuletzt **quittiert** hat – ausgeführt oder endgültig abgelehnt. Bleibt von Status zu Status erhalten |
+| `wunschMeldung`  | nur zusammen mit `wunschZeit`, nur wenn der Wunsch **endgültig** nicht ausführbar war (z. B. „keine ältere Version“): warum – gesäubert wie `meldung`                                    |
 
 `freigabeZeit` gibt es, weil die Zeit einer Freigabe aus der Uhr eines Browsers kommt und `zeit` aus der des Dienstes: gegeneinander gerechnet
 gäbe jede Abweichung der Uhren einen falschen Alarm. Dieselbe Funktion `juengsteFreigabe` rechnet im Dienst und im Reiter.
 
 **Rechte.** Jede Rolle, die den Reiter „Freigaben“ sieht (Redakteur und Leitung der Website **und** jeder Untergruppe), bekommt an der
-Status-Kategorie **Kategorie sehen + Daten sehen** (in der Test-Instanz 2085 für „Daten sehen“), nie Schreibrechte – „Rechte setzen“ setzt und prüft sie
-(`Kategorien.baudienst` in `shared/website/rechte.ts`; „Rechte weichen ab“ zeigt eine fehlende oder überzählige). **Das Bau-Konto ist keine Rolle:** Seine
+Status-Kategorie **Kategorie sehen + Daten sehen** (in der Test-Instanz 2085 für „Daten sehen“). **Schreiben** (anlegen + ändern, **nie löschen**) bekommen seit
+W5-4b-2 **nur die Rollen der Website mit Stufe Leitung** – für den Wunsch des Knopfes (siehe „Knopf …“ unten); Redakteure und alle Rollen der Untergruppen
+nie. „Rechte setzen“ setzt und prüft sie
+(`Kategorien.baudienst` in `shared/website/rechte.ts`; „Rechte weichen ab“ zeigt eine fehlende oder überzählige – **auch eine Leitung von vor W5-4b-2**, die nur liest: Der Admin drückt einmal „Rechte setzen“). **Das Bau-Konto ist keine Rolle:** Seine
 Rechte setzt der Admin von Hand – an dieser einen Kategorie **Kategorie sehen, Daten sehen, anlegen und ändern** (Test-Instanz: 2085 + 2086 + 2087, dazu
 „Kategorie sehen“; die Nummern stehen je Instanz unter `GET /permissions/definitions`). Es darf in **keiner Rolle der Website-Gruppe** stecken: „Rechte setzen“
 entzöge sonst die Schreibrechte, die es braucht. Löschen braucht es nie.
@@ -1082,7 +1086,9 @@ gibt es keinen Status, „online“ ließe sich nicht behaupten.
   **sechs Stunden** (dann nur `zeit` neu). Ein 3-Minuten-Takt beschreibt ChurchTools so nicht dauernd.
 - `abgebrochen` (auch lokal: Seite unlesbar) mit der gesäuberten Meldung; `onlineSeit` bleibt.
 - **Der Dienst schreibt in ChurchTools sonst nichts.** Der Lauf selbst bleibt `nurLesend`; der Status geht über einen eigenen, engen Anschluss
-  (`statusPort`): nur `POST`/`PUT` auf die Werte genau dieser Kategorie – nie Löschen, nie eine Kategorie anlegen, nie eine andere Kategorie.
+  (`statusPort`): nur `POST`/`PUT` auf die Werte genau dieser Kategorie – nie Löschen, nie eine Kategorie anlegen, nie eine andere Kategorie. **Und nur
+  Werte der Art `website-baustatus`** (W5-4b-2): der Inhalt muss ein Status sein, und ein `PUT` trifft nur einen Wert, der jetzt (frisch gelesen) ein Status ist –
+  nie den Wunsch der Leitung, der in derselben Kategorie liegt.
 - **Ein Fehler beim Melden macht den Lauf nicht kaputt** (fehlende Kategorie, 403, 5xx, Netz): eine Hinweiszeile in der Konsole, nichts wird gelöscht,
   der Exit-Code bleibt.
 
@@ -1128,7 +1134,7 @@ eingespritzter Uhr; `start.ts` verkabelt nur). `npm run lokal` bleibt ein Einzel
   höhere Nummer an, das Aufräumen entfernt den Rest später oder meldet ihn als Hinweis). **Das gehört in W5-4d, nicht jetzt.**
 
 **Die Angehalten-Marke** (E-W42): die Datei `.angehalten` im Wurzelordner des Webspace, eine Zeile `<ISO-Zeit> <Grund>` (gesäubert, kurz, nichts
-Geheimes). Sie liegt **auf dem Webspace**, weil Mac-Befehl, NAS-Dienst und später der Knopf (W5-4b-2) denselben Ort sehen. Mit Marke baut der Dienst
+Geheimes). Sie liegt **auf dem Webspace**, weil Mac-Befehl, NAS-Dienst und der Knopf (W5-4b-2, über den Dienst) denselben Ort sehen. Mit Marke baut der Dienst
 weiter lokal, **lädt aber nichts hoch, schaltet nichts um und erneuert auch die `.htaccess` nicht**; das Ergebnis heißt `angehalten` (Exit 0, ein
 neues Ergebnis des Hochladens – es entscheidet dort, wo der Webspace schon gelesen wird, und `ablauf` reicht es mit der Zeit aus der Marke an den
 Status weiter). Allein die **Datei** hält an: Eine leere, halb geschriebene oder unlesbare Marke gilt trotzdem (im Zweifel nichts hochladen). Der
@@ -1146,10 +1152,71 @@ Kopf `X-Baudienst-Pruefung`), und eine `.htaccess`, deren Text vom erwarteten ab
 `/v<N>/` und `/v<N>/index.html` 404 mit der eigenen 404-Seite · `/gibtsnicht` 404 (eigene Seite) · `/v<N>/.dateien` 403 oder 404 · mit dem Kopf
 (`curl -H 'X-Baudienst-Pruefung: 1' …/v<N>/index.html`) 200. Lokal gegen einen Apache 2.4 mit `AllowOverride All` ist das genau so gemessen.
 
+## Knopf „Zurückschalten und anhalten“ (W5-4b-2)
+
+Die **Leitung der Website** (Entscheidung 14.12.: die Leitung der Hauptgruppe, nicht die Untergruppen – der Knopf wirkt auf die ganze Website) kann im Reiter
+„Freigaben“ den Bau-Dienst anhalten, wenn die Website nach einer Freigabe kaputt aussieht, und später wieder fortsetzen. **Der Knopf führt nichts selbst aus:**
+Er schreibt einen Wunsch; der Dienst führt ihn beim nächsten Lauf aus (höchstens drei Minuten).
+
+**Wer den Knopf sieht** (`darfNotbremse` in `shared/website/zugang.ts`, `Start.notbremse`): wer in der Status-Kategorie `baudienst-g<ID>` **Daten anlegen und
+ändern** darf – das hat nach „Rechte setzen“ genau die Leitung der Website. **Kein Admin-Vorrang:** Wer das Recht in ChurchTools nicht hat, dem scheiterte der
+Klick nur; die Oberfläche zeigt den Knopf dann nicht. Ohne Status des Bau-Dienstes (kein Bau-Dienst, nie gelaufen, Lesefehler) gibt es auch keinen Knopf.
+
+**Der Knopf** ist ein leiser Textknopf neben der Zeile (R2 „Still“, kein zweiter gefüllter Knopf neben „Freigeben“ – ein Nebenweg für den Ernstfall, kein
+Alltag; ein ⋯-Menü mit einem einzigen Eintrag wäre schwerer zu finden):
+
+- läuft normal → **„Zurückschalten und anhalten …“**; Rückfrage im Fenster: „Die Website wird auf die vorige Fassung zurückgeschaltet. Danach geht nichts Neues
+  online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.“ (Knöpfe „Zurückschalten und anhalten“ / „Abbrechen“);
+- angehalten → **„Fortsetzen …“** mit kurzer Rückfrage;
+- bis zur Quittung statt des Knopfes die Zeile **„Wird angehalten …“** bzw. **„Wird fortgesetzt …“** (ruhig); nach **15 Minuten** ohne Quittung **„Der Bau-Dienst hat den
+  Wunsch noch nicht ausgeführt (seit 14.12., 10:02)“** in Warnfarbe;
+- war der Wunsch **endgültig** nicht ausführbar: „Zurückschalten und anhalten ist nicht gelungen: <Meldung>“ (Warnfarbe, höchstens 24 Stunden, der Knopf bleibt);
+- ein Fehler beim Schreiben steht im Fenster („Der Wunsch … wurde nicht abgeschickt“); **403** sagt „Dir fehlt das Recht …“, ein Aussetzer („ChurchTools antwortet nicht“)
+  lädt zum Wiederholen ein.
+
+Zeile **und** Knopf kommen aus **einer** Rechnung (`bauLage` in `shared/website/bauWunsch.ts`, neben `statusZeile`).
+
+**Der Wunsch-Wert** `website-bauwunsch` (`shared/website/bauWunsch.ts`) in `baudienst-g<ID>`: `{ art, fassung: 1, aktion: 'zurueckschalten' | 'fortsetzen', zeit }` – kein Name, keine
+Person (ChurchTools führt, wer geändert hat). **Höchstens einer:** Der Knopf ersetzt den vorhandenen (`PUT`, kleinste ID; auch einen beschädigten), sonst `POST`, und liest nach.
+Ein beschädigter Wert gilt beim Lesen als „kein Wunsch“. Die `zeit` ist die Uhr des Browsers – und **nie früher als die des vorigen Wunsches + 1 ms**, damit die nachgehende
+Uhr einer zweiten Person ihren Klick nicht zu „schon quittiert“ macht.
+
+**Die Quittung:** Der Dienst schreibt `wunschZeit` (= `zeit` des Wunsches, unverändert) in seinen Status. Ein Wunsch ist **offen**, solange seine `zeit` jünger ist
+(`wunschNeu`); gerechnet wird nur Browser-Uhr gegen Browser-Uhr. Der Dienst übernimmt die Quittung **von Status zu Status** und die Sparregel verschluckt eine neue nie
+– sonst führte der nächste Lauf denselben Wunsch noch einmal aus.
+
+**Was der Dienst tut** (`baudienst/src/wunsch.ts`, verdrahtet in `ablauf.ts`/`start.ts`): bei **jedem Lauf mit SFTP vor dem Bauen und Hochladen** – auch ein Lauf, dessen
+Bau abbricht, übergeht den Notstopp so nicht:
+
+- **Zurückschalten und anhalten** = genau der Weg von `npm run zurueck` (`zurueckschalten`: erst die Marke, dann umschalten) – **nur, wenn die Marke noch nicht da ist.**
+  Entschieden wird an der Marke auf dem Webspace, nicht am Status; ist schon angehalten, wird nur quittiert (ein Doppelklick schaltet nie eine Version weiter zurück).
+- **Fortsetzen** = genau der Weg von `npm run weiter` (`weiterMachen`); „war nicht angehalten“ ist auch erledigt. Danach lädt derselbe Lauf normal hoch.
+- **Vorübergehend** gescheitert (Netz, SFTP, Zeitüberschreitung, ChurchTools nicht lesbar): **nicht quittiert**; der Lauf bricht ab (nichts gebaut, nichts hochgeladen – der
+  Wunsch ist offen, Neues soll nicht online gehen), Exit 1, Status `abgebrochen` mit dem Grund; der Takt versucht es nach der üblichen Wartezeit (3 → 6 → 12 → 30 Minuten) wieder.
+- **Endgültig** gescheitert (keine ältere Version, keine/fremde `.htaccess`, fremde Dateien, `.dateien` unlesbar; und **alles nach der Marke** – ein zweiter Versuch sähe
+  „schon angehalten“): **quittiert mit Meldung** (`wunschMeldung`), damit nicht alle drei Minuten dasselbe versucht wird. Die Unterscheidung steht im Ergebnis von
+  `zurueckschalten`/`weiterMachen` (`endgueltig`), nicht in Meldungstexten.
+- Ein Lauf, der einen Wunsch ausgeführt hat, ist nie „ruhig“ (er steht in der Konsole).
+
+**Die Schreib-Ausnahme bleibt eng:** Der Dienst schreibt in ChurchTools weiterhin nur seinen Status (`statusPort`, siehe oben); den Wunsch **liest** er nur (das Bau-Konto hat
+dort „Sehen“).
+
+**Grenzen:**
+
+- **Neu angelegte** Status-Kategorien tragen den neuen Beschreibungstext (Schreiben: Bau-Konto und Leitung der Website); eine **schon vorhandene** behält ihren alten („nur das
+  Bau-Konto“) – das ist nur ein Text in ChurchTools, die Rechte machen „Rechte setzen“.
+- **„Daten bearbeiten“ schließt Löschen ein** (gemessen 11.12./14.12.2026, PR #1356): Die Leitung könnte in ChurchTools selbst den Status oder den Wunsch
+  löschen oder ändern, auch ohne das Recht „löschen“. Folgen sind klein – ein gelöschter Status heißt „kein Status“ (Zeile und Knopf verschwinden bis zum nächsten Lauf),
+  ein gelöschter Wunsch ist „kein Wunsch“; der Dienst liest beides tolerant.
+- Der Wunsch wirkt erst beim nächsten Lauf (≤ 3 Minuten; bei Fehlern länger). Ist `ergebnis` nach einem **abgebrochenen** Lauf nicht `angehalten`, obwohl die Marke liegt, bietet der
+  Knopf „Zurückschalten“ an – der Dienst erkennt die Marke und quittiert nur (nichts wird weiter zurückgeschaltet).
+- Der Knopf zeigt keinen Namen, wer ihn gedrückt hat; ChurchTools führt es am Wert.
+- Die Demo (`?demo=…`) zeigt keinen Status des Bau-Dienstes und darum auch den Knopf nicht; getestet ist er in den Komponententests.
+
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
-W5-4b-1, der Takt mit der Angehalten-Marke, sind da; Knopf für Admins (W5-4b-2), Image und NAS folgen in W5-4, Termine und Beiträge in W5-5) · Release
+W5-4b-1, der Takt mit der Angehalten-Marke, und W5-4b-2, der Knopf für die Leitung, sind da; Image und NAS folgen in W5-4, Termine und Beiträge in W5-5) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

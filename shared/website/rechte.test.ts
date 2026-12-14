@@ -590,19 +590,33 @@ describe('Bildablage (W4-1): Wiki-Rechte 502/503 an der Wiki-Kategorie', () => {
   });
 });
 
-describe('Status des Bau-Dienstes (W5-4a): `baudienst-g<ID>` – alle lesen, niemand schreibt', () => {
+describe('Status des Bau-Dienstes (W5-4a, W5-4b-2): `baudienst-g<ID>` – alle lesen, nur die Leitung der Website schreibt (nie löschen)', () => {
   const B = 150;
   const mitB: Kategorien = { ...KAT, baudienst: B };
   const JUGEND = { gruppe: 347, kategorie: 117 };
   const stufen = ['redakteur', 'leitung'] as const;
 
-  it.each(stufen)(
-    'Rolle der Website (%s): Kategorie sehen + Daten sehen an der Status-Kategorie – kein Anlegen, Ändern, Löschen',
-    (stufe) => {
-      const am = sollRechte([{ rolle: 1, stufe }], mitB, N).filter((x) => x.dataId === B);
+  it('Rolle der Website (redakteur): Kategorie sehen + Daten sehen an der Status-Kategorie – kein Anlegen, Ändern, Löschen', () => {
+    const am = sollRechte([{ rolle: 1, stufe: 'redakteur' }], mitB, N).filter(
+      (x) => x.dataId === B,
+    );
+    expect(am.map((x) => x.authId).sort()).toEqual([N.kategorieSehen, N.datenSehen].sort());
+  });
+
+  it('Rolle der Website (leitung): dazu Daten anlegen + ändern (der Wunsch an den Bau-Dienst, W5-4b-2) – NIE löschen', () => {
+    const am = sollRechte([{ rolle: 1, stufe: 'leitung' }], mitB, N).filter((x) => x.dataId === B);
+    expect(am.map((x) => x.authId).sort()).toEqual(
+      [N.kategorieSehen, N.datenSehen, N.datenAnlegen, N.datenAendern].sort(),
+    );
+    expect(am.some((x) => x.authId === N.datenLoeschen)).toBe(false);
+  });
+
+  it('Rollen einer UNTERGRUPPE schreiben dort nie – auch nicht als Leitung (der Knopf wirkt auf die ganze Website)', () => {
+    for (const stufe of stufen) {
+      const am = sollRechte([{ rolle: 1, stufe }], mitB, N, JUGEND).filter((x) => x.dataId === B);
       expect(am.map((x) => x.authId).sort()).toEqual([N.kategorieSehen, N.datenSehen].sort());
-    },
-  );
+    }
+  });
 
   it.each(stufen)(
     'Rolle einer UNTERGRUPPE (%s) liest sie auch – das Recht steht vor dem Abzweig für Untergruppen',
@@ -638,8 +652,32 @@ describe('Status des Bau-Dienstes (W5-4a): `baudienst-g<ID>` – alle lesen, nie
         N,
       ),
     ).toBe('abweicht');
-    // Eine Rolle, der jemand von Hand Schreibrechte gab, weicht ebenfalls ab.
+    // Ein Redakteur, dem jemand von Hand Schreibrechte gab, weicht ebenfalls ab.
     expect(stufeAus(1, [...soll, r(1, N.datenAendern, B)], mitB, N)).toBe('abweicht');
+  });
+
+  it('Stufe (W5-4b-2): die Leitung kennt das neue Soll – ihr fehlendes Schreiben an der Status-Kategorie ist „weicht ab“, Löschen ebenso', () => {
+    const soll = sollRechte([{ rolle: 1, stufe: 'leitung' }], mitB, N);
+    expect(stufeAus(1, soll, mitB, N)).toBe('leitung');
+    // Eine Leitung von VOR W5-4b-2 (nur Lesen an der Status-Kategorie): weicht ab, bis „Rechte setzen“ nachzieht.
+    const alt = soll.filter(
+      (x) => !(x.dataId === B && (x.authId === N.datenAnlegen || x.authId === N.datenAendern)),
+    );
+    expect(stufeAus(1, alt, mitB, N)).toBe('abweicht');
+    // Ein überzähliges „Löschen“ an der Status-Kategorie auch.
+    expect(stufeAus(1, [...soll, r(1, N.datenLoeschen, B)], mitB, N)).toBe('abweicht');
+  });
+
+  it('Stufe (W5-4b-2): die Leitung einer UNTERGRUPPE mit Schreibrecht an der Status-Kategorie weicht ab', () => {
+    const soll = sollRechte([{ rolle: 1, stufe: 'leitung' }], mitB, N, JUGEND);
+    expect(stufeAus(1, soll, mitB, N, JUGEND)).toBe('leitung');
+    expect(stufeAus(1, [...soll, r(1, N.datenAnlegen, B)], mitB, N, JUGEND)).toBe('abweicht');
+  });
+
+  it('Entziehen: „Rechte setzen“ nimmt einem Redakteur das Schreiben an der Status-Kategorie wieder – `verwaltetVon` zählt sie als unsere', () => {
+    const v = verwaltetVon(mitB, N);
+    expect(v(r(1, N.datenAnlegen, B))).toBe(true);
+    expect(v(r(1, N.datenAendern, B))).toBe(true);
   });
 
   it('Nachziehen einer Untergruppe: die Stufen der Website-Rollen entstehen ohne die Status-Kategorie (sonst würden sie übersprungen)', () => {

@@ -3,6 +3,7 @@ import { ablauf, ablaufErgebnis } from './ablauf';
 import type { StatusMeldung } from './status';
 import type { HochladenErgebnis } from './hochladen';
 import type { LaufErgebnis } from './lauf';
+import type { WunschAusgang } from './wunsch';
 
 const lauf = (
   ergebnis: LaufErgebnis['ergebnis'],
@@ -292,5 +293,133 @@ describe('ablauf – Takt-Ausgang (W5-4b-1)', () => {
         .zeitzone,
     ).toBe('Europe/Berlin');
     expect((await ausgang(lauf('abgebrochen'), null)).zeitzone).toBeUndefined();
+  });
+});
+
+describe('ablauf – Wunsch der Leitung (W5-4b-2)', () => {
+  const QUITTUNG = { wunschZeit: '2026-12-14T10:00:00.000Z' };
+  const erledigt: WunschAusgang = { art: 'erledigt', quittung: QUITTUNG, text: 'ok' };
+
+  function mitWunsch(
+    l: LaufErgebnis,
+    h: HochladenErgebnis | null,
+    w: () => Promise<WunschAusgang>,
+  ) {
+    const reihenfolge: string[] = [];
+    const gemeldet: StatusMeldung[] = [];
+    const x = umgebung(l, h);
+    return {
+      ...x,
+      reihenfolge,
+      gemeldet,
+      u: {
+        ...x.u,
+        lauf: () => {
+          reihenfolge.push('lauf');
+          return Promise.resolve(l);
+        },
+        hochladen:
+          h === null
+            ? null
+            : (fp: string) => {
+                reihenfolge.push('hochladen');
+                x.aufrufe.push(fp);
+                return Promise.resolve(h);
+              },
+        wunsch: () => {
+          reihenfolge.push('wunsch');
+          return w();
+        },
+        status: (m: StatusMeldung) => {
+          gemeldet.push(m);
+          return Promise.resolve();
+        },
+      },
+    };
+  }
+
+  it('der Wunsch kommt VOR dem Bauen und dem Hochladen', async () => {
+    const x = mitWunsch(lauf('gebaut'), hoch('hochgeladen'), () =>
+      Promise.resolve({ art: 'keiner' }),
+    );
+    await ablaufErgebnis(x.u, false);
+    expect(x.reihenfolge).toEqual(['wunsch', 'lauf', 'hochladen']);
+  });
+
+  it('ohne SFTP (nur lokal bauen) wird kein Wunsch gelesen', async () => {
+    const x = mitWunsch(lauf('gebaut'), null, () => Promise.reject(new Error('nie')));
+    expect((await ablaufErgebnis(x.u, false)).code).toBe(0);
+    expect(x.reihenfolge).toEqual(['lauf']);
+  });
+
+  it('kein Wunsch: der Status trägt keine Quittung, ein ruhiger Lauf bleibt ruhig', async () => {
+    const x = mitWunsch(lauf('unveraendert'), hoch('online-unveraendert'), () =>
+      Promise.resolve({ art: 'keiner' }),
+    );
+    const a = await ablaufErgebnis(x.u, false);
+    expect(a.ruhig).toBe('unveraendert');
+    expect(x.gemeldet[0]).not.toHaveProperty('wunschZeit');
+  });
+
+  it('erledigt: die Quittung geht mit dem Status hinaus – und der Lauf ist NIE ruhig (auch wenn sonst nichts geschah)', async () => {
+    const x = mitWunsch(lauf('unveraendert'), hoch('angehalten'), () => Promise.resolve(erledigt));
+    const a = await ablaufErgebnis(x.u, false);
+    expect(x.gemeldet).toEqual([expect.objectContaining({ ergebnis: 'angehalten', ...QUITTUNG })]);
+    expect(a.ruhig).toBeNull();
+    expect(a.code).toBe(0);
+    expect(x.zeilen.map((z) => z.text)).toContain('Wunsch – ok');
+  });
+
+  it('erledigt + endgültige Meldung: wunschMeldung geht mit hinaus', async () => {
+    const x = mitWunsch(lauf('gebaut'), hoch('hochgeladen'), () =>
+      Promise.resolve({
+        art: 'erledigt',
+        quittung: { ...QUITTUNG, wunschMeldung: 'keine ältere Version' },
+        text: 'nicht möglich',
+      }),
+    );
+    await ablaufErgebnis(x.u, false);
+    expect(x.gemeldet[0]).toMatchObject({ ...QUITTUNG, wunschMeldung: 'keine ältere Version' });
+  });
+
+  it('die Quittung steht auf JEDER Statusmeldung des Laufs: Hochladen, abgebrochener Bau, fehlender Fingerabdruck', async () => {
+    const a = mitWunsch(lauf('abgebrochen'), hoch('hochgeladen'), () => Promise.resolve(erledigt));
+    expect((await ablaufErgebnis(a.u, false)).code).toBe(1);
+    expect(a.gemeldet).toEqual([expect.objectContaining({ ergebnis: 'abgebrochen', ...QUITTUNG })]);
+    expect(a.aufrufe).toEqual([]);
+    const b = mitWunsch(lauf('gebaut', { fingerabdruck: undefined }), hoch('hochgeladen'), () =>
+      Promise.resolve(erledigt),
+    );
+    await ablaufErgebnis(b.u, false);
+    expect(b.gemeldet).toEqual([expect.objectContaining({ ergebnis: 'abgebrochen', ...QUITTUNG })]);
+  });
+
+  it('nach „Fortsetzen“ wird in DEMSELBEN Lauf normal hochgeladen', async () => {
+    const x = mitWunsch(lauf('gebaut'), hoch('hochgeladen'), () => Promise.resolve(erledigt));
+    await ablaufErgebnis(x.u, false);
+    expect(x.aufrufe).toEqual(['cafe0123']);
+    expect(x.gemeldet[0]).toMatchObject({ ergebnis: 'hochgeladen', ...QUITTUNG });
+  });
+
+  it('vorübergehend gescheitert: NICHT quittiert, nichts gebaut, nichts hochgeladen, Exit 1 – der Status sagt abgebrochen mit dem Grund', async () => {
+    const x = mitWunsch(lauf('gebaut'), hoch('hochgeladen'), () =>
+      Promise.resolve({ art: 'spaeter', meldung: 'SFTP war nicht erreichbar' }),
+    );
+    const a = await ablaufErgebnis(x.u, false);
+    expect(a).toMatchObject({ code: 1, ruhig: null, lokal: 'abgebrochen' });
+    expect(x.reihenfolge).toEqual(['wunsch']);
+    expect(x.gemeldet).toEqual([{ ergebnis: 'abgebrochen', meldung: 'SFTP war nicht erreichbar' }]);
+    expect(x.gemeldet[0]).not.toHaveProperty('wunschZeit');
+    expect(x.zeilen.some((z) => z.fehler && /VERSCHOBEN/.test(z.text))).toBe(true);
+  });
+
+  it('wirft die Ausführung (sollte nie vorkommen), gilt es genauso als „später“ – der Takt läuft weiter', async () => {
+    const x = mitWunsch(lauf('gebaut'), hoch('hochgeladen'), () =>
+      Promise.reject(new Error('boom')),
+    );
+    const a = await ablaufErgebnis(x.u, false);
+    expect(a.code).toBe(1);
+    expect(x.reihenfolge).toEqual(['wunsch']);
+    expect(x.gemeldet[0]).not.toHaveProperty('wunschZeit');
   });
 });

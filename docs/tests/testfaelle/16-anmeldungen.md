@@ -670,6 +670,6 @@ Neue Leiter stehen erst nach dem nächsten Speichern der Veranstaltung darin.
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/formular.ts`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/vorlagenAblage.ts`, `shared/anmeldung/offene.ts`, `ui/anmeldeformular/DeineAnmeldung.tsx`, `formular/src/AbmeldeSeite.tsx`, `formular/src/senden.ts`, `anmelden/src/AnmeldeFenster.tsx`
 - **Automatisiert:** ja für die Regeln – `formular.test.ts` (Schema, `istLeitung`), `einrichten.test.ts` (Schreiben, Aussetzer 502/403, keine Leitung, Kopie, Vorlage, Freigeben), `vorlagenAblage.test.ts`, `offene.test.ts`, `abmelden.test.tsx`, `AbmeldeSeite.leitung.test.tsx`, `anmelden/src/App.test.tsx`, `AnmeldeFenster.test.tsx`, `sendeSchleife.test.ts` (Leiter zählt nicht als neu angemeldet); ob ChurchTools die Leiter in `signoutdata`/`signUpPersons` wirklich als „in der Gruppe“ nennt, nur in der Test-Instanz (gemessen 14.12.2026: Absagen nimmt den Leiter aus der Gruppe)
-- **Historie:** neu mit Nutzertest-Fund R2-1 (14.12.2026)
+- **Historie:** neu mit Nutzertest-Fund R2-1 (14.12.2026); abgenommen 14.12.2026 (test-14.12r2, Formular `index-CqDFWnYN.js`): 412 einmal gespeichert → „Deine Anmeldung“ zeigt Alwin (Leiter) mit „Leitung – hier nicht absagen“, Lena weiter mit „Absagen“; „Anmelden“ zeigt „Alwin: Leitung“; Alwin danach weiter Leiter – Schritte 5 und 6 nur automatisiert
 
 </details>

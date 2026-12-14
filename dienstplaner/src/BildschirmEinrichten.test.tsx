@@ -18,12 +18,11 @@ const einstellung = (
   t: Omit<Parameters<typeof buehnenAdresse>[1], 'schwarz'> & { schwarz?: boolean },
 ) => buehnenAdresse(ctBasis(), { schwarz: false, ...t }, MODUL_KUERZEL);
 const adressfeld = () => screen.getByLabelText<HTMLTextAreaElement>('Adresse');
+const auswahl = (name: string) => screen.getByLabelText<HTMLSelectElement>(name);
 const wahl = (name: string, option: string) => {
-  const knopf = Array.from(
-    screen.getByRole('group', { name }).querySelectorAll<HTMLElement>('button'),
-  ).find((b) => b.textContent === option);
-  if (!knopf) throw new Error(`Kein Knopf „${option}“ in „${name}“`);
-  fireEvent.click(knopf);
+  const o = Array.from(auswahl(name).options).find((x) => x.textContent === option);
+  if (!o) throw new Error(`Keine Auswahl „${option}“ in „${name}“`);
+  fireEvent.change(auswahl(name), { target: { value: o.value } });
 };
 
 afterEach(() => {
@@ -83,15 +82,18 @@ describe('Fenster „Adresse zusammenstellen“', () => {
     expect(adressfeld().value).not.toContain('hintergrund');
   });
 
-  it('Aufbau, Erledigte und Infos gibt es nur bei „Ablauf“', () => {
+  it('Aufbau, Erledigte und Infos stehen immer da, wählbar nur bei „Ablauf“', () => {
     oeffnen();
-    expect(screen.queryByRole('group', { name: 'Aufbau' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Erledigte' })).toBeNull();
-    expect(screen.queryByText('Infos zeigen von')).toBeNull();
+    const infos = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: /Dienstgruppen wählen/ });
+    // Sie stehen immer da (Entwurf A), sind aber nur bei „Ablauf“ wählbar.
+    expect(auswahl('Aufbau').disabled).toBe(true);
+    expect(auswahl('Erledigte').disabled).toBe(true);
+    expect(infos().disabled).toBe(true);
     wahl('Ansicht', 'Ablauf');
-    expect(screen.getByRole('group', { name: 'Aufbau' })).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Erledigte' })).toBeTruthy();
-    expect(screen.getByText('Infos zeigen von')).toBeTruthy();
+    expect(auswahl('Aufbau').disabled).toBe(false);
+    expect(auswahl('Erledigte').disabled).toBe(false);
+    expect(infos().disabled).toBe(false);
   });
 
   it('Aufbau und Erledigte ändern die Adresse – und kehren in die Vorgabe zurück', () => {
@@ -144,7 +146,7 @@ describe('Fenster „Adresse zusammenstellen“', () => {
     const vorher = { ...localStorage };
     const { unmount } = oeffnen();
     wahl('Ansicht', 'Ablauf');
-    const tokenFeld = screen.getByLabelText<HTMLInputElement>(/Login-Token des Kontos/);
+    const tokenFeld = screen.getByLabelText<HTMLInputElement>(/^Login-Token$/);
     expect(tokenFeld.type).toBe('password');
     fireEvent.change(tokenFeld, { target: { value: '  ab+c/d=  ' } });
     // Anzeige: verdeckt, kein Teil des Tokens sichtbar.
@@ -165,13 +167,13 @@ describe('Fenster „Adresse zusammenstellen“', () => {
     expect({ ...localStorage }).toEqual(vorher);
     unmount();
     oeffnen();
-    expect(screen.getByLabelText<HTMLInputElement>(/Login-Token des Kontos/).value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Login-Token$/).value).toBe('');
     expect(adressfeld().value).toContain('login_token=HIER');
   });
 
   it('mit Token und ohne Zwischenablage steht die volle Adresse im Feld – zum Kopieren von Hand', async () => {
     oeffnen();
-    fireEvent.change(screen.getByLabelText(/Login-Token des Kontos/), { target: { value: 'xyz' } });
+    fireEvent.change(screen.getByLabelText(/^Login-Token$/), { target: { value: 'xyz' } });
     expect(adressfeld().value).not.toContain('xyz');
     fireEvent.click(screen.getByRole('button', { name: 'Adresse kopieren' }));
     await screen.findByText(/bitte von Hand kopieren/);
@@ -207,7 +209,7 @@ describe('Fenster „Adresse zusammenstellen“', () => {
   it('ohne Dienstgruppen entfällt die Auswahl der Infos', () => {
     render(<BildschirmEinrichten gruppen={[]} onClose={() => undefined} />);
     wahl('Ansicht', 'Ablauf');
-    expect(screen.queryByText('Infos zeigen von')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Dienstgruppen wählen/ })).toBeNull();
     expect(adressfeld().value).not.toContain('infos=');
   });
 });

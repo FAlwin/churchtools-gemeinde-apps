@@ -1875,9 +1875,11 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
 1. Als **Planer** **Einstellungen** öffnen: Der Abschnitt **„Bildschirme“** steht nach „ProPresenter“, mit dem Satz „Eine Adresse für
    ProPresenter, einen Infoscreen oder einen Monitor am Bühnenrand …“ und dem Knopf „Adresse zusammenstellen …“. Als Konto **ohne**
    Planer-Recht fehlt der Abschnitt.
-2. Knopf tippen: ein Fenster. Ansicht **Ablauf** wählen: Es erscheinen **Aufbau**, **Erledigte** und **Infos zeigen von**. Bei
-   „Automatisch“, „Groß“, „Klein“, „Nur Zeit“ fehlen sie. Die **Vorschau** zeigt die Bühne mit einem Beispiel-Gottesdienst und ändert
-   sich bei jedem Schalter (Aufbau, Erledigte, Dienstgruppen abwählen → deren Infos verschwinden).
+2. Knopf tippen: ein Fenster. Links eine Liste **Für · Ansicht · Aufbau · Erledigte · Infos**, je mit einem Auswahlfeld, rechts die
+   **Vorschau**; darunter, durch eine Linie getrennt, **Login-Token** und **Adresse**. Aufbau, Erledigte und Infos sind gesperrt
+   (grau), bis die Ansicht **Ablauf** gewählt ist. Die Vorschau zeigt die Bühne mit einem Beispiel-Gottesdienst und ändert sich bei
+   jeder Wahl (Aufbau, Erledigte, Dienstgruppen abwählen → deren Infos verschwinden). **Handy:** alles untereinander, die Vorschau
+   oben, nichts ragt rechts heraus.
 3. Die Adresse darunter ändert sich mit: ohne Besonderheiten `…#/buehne?login_token=HIER&ansicht=ablauf`, mit „Nur Liste“
    `&aufbau=liste`, mit „Ausgeblendet“ `&erledigt=weg`, mit abgewählten Gruppen `&infos=…` bzw. `&infos=keine`. Ohne Token steht
    der Schlüssel **nur als `HIER`** (zweimal) darin. Den Login-Token des Kontos „Bühne“ ins Feld einfügen: Im Adressfeld steht er

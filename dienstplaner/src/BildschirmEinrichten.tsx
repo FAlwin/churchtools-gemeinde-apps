@@ -1,7 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Segment } from '@ui/bedienung/Segment';
-import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
-import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { MehrfachWahl } from '@ui/bedienung/MehrfachWahl';
 import { useKopieren } from '@ui/bedienung/useKopieren';
 import { ctBasis } from '@ui/ct/basis';
@@ -27,6 +24,19 @@ type AnsichtWahl = Fassung | 'auto';
 /** So steht ein eingefügter Schlüssel im Adressfeld. */
 const VERDECKT = '••••••';
 
+const FUER: { value: 'pp' | 'browser'; label: string }[] = [
+  { value: 'pp', label: 'ProPresenter' },
+  { value: 'browser', label: 'Bildschirm mit Browser' },
+];
+const AUFBAU: { value: BuehnenAufbau; label: string }[] = [
+  { value: 'jetzt', label: 'Jetzt oben' },
+  { value: 'liste', label: 'Nur Liste' },
+];
+const ERLEDIGT: { value: BuehnenErledigt; label: string }[] = [
+  { value: 'grau', label: 'Abgeblendet' },
+  { value: 'weg', label: 'Ausgeblendet' },
+];
+
 const ANSICHTEN: { value: AnsichtWahl; label: string }[] = [
   { value: 'auto', label: 'Automatisch' },
   { value: 'voll', label: 'Groß' },
@@ -48,8 +58,6 @@ export function BildschirmEinrichten({
   gruppen: readonly InfoGruppe[];
   onClose: () => void;
 }) {
-  // Fünf Ansichten passen am Handy nicht in einen Umschalter – dort ein Knopf mit Fenster (R4).
-  const handy = useMedienAbfrage(HANDY_BREITE);
   const [fuer, setFuer] = useState<'pp' | 'browser'>('pp');
   const [ansicht, setAnsicht] = useState<AnsichtWahl>('auto');
   const [aufbau, setAufbau] = useState<BuehnenAufbau>(ABLAUF_VORGABE.aufbau);
@@ -110,106 +118,122 @@ export function BildschirmEinrichten({
         </FensterKnopf>
       }
     >
-      <div className={styles.feld}>
-        <span className={styles.beschriftung}>Für</span>
-        <Segment
-          verbunden
-          ariaLabel="Für"
-          value={fuer}
-          options={[
-            { value: 'pp', label: 'ProPresenter' },
-            { value: 'browser', label: 'Bildschirm mit Browser' },
-          ]}
-          onChange={setFuer}
-        />
-      </div>
-      <div className={styles.feld}>
-        <span className={styles.beschriftung}>Ansicht</span>
-        <AnsichtWahl
-          handy={handy}
-          ariaLabel="Ansicht"
-          value={ansicht}
-          options={ANSICHTEN}
-          onChange={setAnsicht}
-        />
-      </div>
-      {istAblauf && (
-        <>
-          <div className={styles.feld}>
-            <span className={styles.beschriftung}>Aufbau</span>
-            <Segment
-              verbunden
-              ariaLabel="Aufbau"
-              value={aufbau}
-              options={[
-                { value: 'jetzt', label: 'Jetzt oben' },
-                { value: 'liste', label: 'Nur Liste' },
-              ]}
-              onChange={setAufbau}
-            />
-          </div>
-          <div className={styles.feld}>
-            <span className={styles.beschriftung}>Erledigte</span>
-            <Segment
-              verbunden
-              ariaLabel="Erledigte"
-              value={erledigt}
-              options={[
-                { value: 'grau', label: 'Abgeblendet' },
-                { value: 'weg', label: 'Ausgeblendet' },
-              ]}
-              onChange={setErledigt}
-            />
-          </div>
+      {/* Entwurf A (Alwin, 14.12.2026): links je Einstellung eine Zeile „Name – Auswahl“, rechts die Vorschau; was nur beim
+          Ablauf gilt, steht gesperrt da, statt aufzutauchen. Am Handy untereinander, die Vorschau oben. */}
+      <div className={styles.oben}>
+        <div className={styles.liste}>
+          <Auswahl name="Für" value={fuer} options={FUER} onChange={setFuer} />
+          <Auswahl name="Ansicht" value={ansicht} options={ANSICHTEN} onChange={setAnsicht} />
+          <Auswahl
+            name="Aufbau"
+            value={aufbau}
+            options={AUFBAU}
+            onChange={setAufbau}
+            gesperrt={!istAblauf}
+          />
+          <Auswahl
+            name="Erledigte"
+            value={erledigt}
+            options={ERLEDIGT}
+            onChange={setErledigt}
+            gesperrt={!istAblauf}
+          />
           {gruppen.length > 0 && (
-            <div className={styles.feld}>
-              <span className={styles.beschriftung}>Infos zeigen von</span>
+            <>
+              <span className={`${styles.name}${istAblauf ? '' : ` ${styles.gesperrt}`}`}>
+                Infos
+              </span>
               <MehrfachWahl
                 titel="Dienstgruppen wählen"
                 platzhalter="Keine Infos"
                 gruppen={gruppenFuerWahl}
                 gewaehlt={gewaehlt}
                 onUmschalten={umschalten}
+                deaktiviert={!istAblauf}
               />
-            </div>
+            </>
           )}
-        </>
-      )}
-      <Suspense fallback={null}>
-        <BuehnenVorschau einstellung={einstellung} gruppen={gruppen} />
-      </Suspense>
-      <label className={styles.beschriftung} htmlFor="bildschirm-schluessel">
-        Login-Token des Kontos „Bühne“ (optional)
-      </label>
-      <input
-        id="bildschirm-schluessel"
-        className={styles.schluessel}
-        type="password"
-        autoComplete="off"
-        spellCheck={false}
-        value={schluessel}
-        placeholder="Einfügen – wird nicht gespeichert"
-        onChange={(e) => setSchluessel(e.target.value)}
-      />
-      <label className={styles.beschriftung} htmlFor="bildschirm-adresse">
-        Adresse
-      </label>
-      <textarea
-        id="bildschirm-adresse"
-        ref={feld}
-        className={styles.adresse}
-        readOnly
-        rows={3}
-        value={anzeige}
-        onFocus={(e) => e.target.select()}
-      />
-      <p className={styles.hinweis} role="status">
-        {stand === 'vonHand'
-          ? 'Kopieren hat nicht geklappt – die Adresse ist markiert, bitte von Hand kopieren.'
-          : mitSchluessel
-            ? 'Der Login-Token steckt in der kopierten Adresse (hier verdeckt). Gespeichert wird er nicht – beim Schließen ist er weg.'
-            : `Ohne Login-Token: ${SCHLUESSEL_PLATZHALTER} zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16.`}
-      </p>
+        </div>
+        <div className={styles.vorschau}>
+          <Suspense fallback={null}>
+            <BuehnenVorschau einstellung={einstellung} gruppen={gruppen} />
+          </Suspense>
+        </div>
+      </div>
+      <hr className={styles.trenner} />
+      <div className={styles.liste}>
+        <label className={styles.name} htmlFor="bildschirm-schluessel">
+          Login-Token
+        </label>
+        <input
+          id="bildschirm-schluessel"
+          className={styles.eingabe}
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={schluessel}
+          placeholder="Einfügen – wird nicht gespeichert"
+          onChange={(e) => setSchluessel(e.target.value)}
+        />
+        <label className={`${styles.name} ${styles.oberkante}`} htmlFor="bildschirm-adresse">
+          Adresse
+        </label>
+        <div>
+          <textarea
+            id="bildschirm-adresse"
+            ref={feld}
+            className={styles.adresse}
+            readOnly
+            rows={3}
+            value={anzeige}
+            onFocus={(e) => e.target.select()}
+          />
+          <p className={styles.hinweis} role="status">
+            {stand === 'vonHand'
+              ? 'Kopieren hat nicht geklappt – die Adresse ist markiert, bitte von Hand kopieren.'
+              : mitSchluessel
+                ? 'Der Login-Token steckt in der kopierten Adresse (hier verdeckt). Gespeichert wird er nicht – beim Schließen ist er weg.'
+                : `Ohne Login-Token: ${SCHLUESSEL_PLATZHALTER} zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16.`}
+          </p>
+        </div>
+      </div>
     </Sheet>
+  );
+}
+
+/** Eine Zeile der Liste: Name links, Auswahlfeld rechts (das Feld trägt den Namen als Beschriftung). */
+function Auswahl<T extends string>({
+  name,
+  value,
+  options,
+  onChange,
+  gesperrt = false,
+}: {
+  name: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (v: T) => void;
+  gesperrt?: boolean;
+}) {
+  const id = `bildschirm-${name.toLowerCase()}`;
+  return (
+    <>
+      <label className={`${styles.name}${gesperrt ? ` ${styles.gesperrt}` : ''}`} htmlFor={id}>
+        {name}
+      </label>
+      <select
+        id={id}
+        className={styles.auswahl}
+        value={value}
+        disabled={gesperrt}
+        onChange={(e) => onChange(options.find((o) => o.value === e.target.value)?.value ?? value)}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </>
   );
 }

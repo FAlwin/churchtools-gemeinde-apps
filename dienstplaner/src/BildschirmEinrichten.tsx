@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Segment } from '@ui/bedienung/Segment';
 import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
@@ -24,6 +24,9 @@ const BuehnenVorschau = lazy(() =>
 
 type AnsichtWahl = Fassung | 'auto';
 
+/** So steht ein eingefügter Schlüssel im Adressfeld. */
+const VERDECKT = '••••••';
+
 const ANSICHTEN: { value: AnsichtWahl; label: string }[] = [
   { value: 'auto', label: 'Automatisch' },
   { value: 'voll', label: 'Groß' },
@@ -35,7 +38,8 @@ const ANSICHTEN: { value: AnsichtWahl; label: string }[] = [
 /**
  * **Fenster „Adresse zusammenstellen“** (A17-4b): Ansicht, bei „Ablauf“ dazu Aufbau, Erledigte und Infos je Dienstgruppe, eine
  * Vorschau mit Beispieldaten und die fertige Adresse zum Kopieren. Die Adresse baut `buehnenAdresse` (`reiter.ts`) – dieselbe
- * Stelle, die auch die Bühne beim Lesen benutzt; der Schlüssel darin ist immer der Platzhalter `HIER`.
+ * Stelle, die auch die Bühne beim Lesen benutzt. Der Login-Token kann eingefügt werden (Alwin, 14.12.2026) – er lebt nur im
+ * offenen Fenster, steht verdeckt im Adressfeld und voll in der kopierten Adresse; ohne ihn steht der Platzhalter `HIER` darin.
  */
 export function BildschirmEinrichten({
   gruppen,
@@ -67,9 +71,21 @@ export function BildschirmEinrichten({
           ? 'keine'
           : [...gewaehlt].sort((a, b) => a - b),
   };
-  const adresse = buehnenAdresse(ctBasis(), einstellung, MODUL_KUERZEL);
+  // Der Schlüssel lebt nur, solange das Fenster offen ist – kein Speicher, keine Vorschau. Kopiert wird die volle Adresse,
+  // angezeigt wird er verdeckt; nur wenn man von Hand kopieren muss, steht er im Feld.
+  const [schluessel, setSchluessel] = useState('');
+  const adresse = buehnenAdresse(ctBasis(), einstellung, MODUL_KUERZEL, schluessel);
+  const mitSchluessel = schluessel.trim() !== '';
   const feld = useRef<HTMLTextAreaElement>(null);
   const { stand, kopieren } = useKopieren(adresse, feld);
+  const anzeige =
+    mitSchluessel && stand !== 'vonHand'
+      ? adresse.split(encodeURIComponent(schluessel.trim())).join(VERDECKT)
+      : adresse;
+  // Wechselt das Feld zur vollen Adresse, geht die Markierung von `useKopieren` verloren – danach neu markieren.
+  useEffect(() => {
+    if (stand === 'vonHand') feld.current?.select();
+  }, [stand]);
   const gruppenFuerWahl = useMemo(
     () => [{ titel: '', optionen: gruppen.map((g) => ({ wert: g.id, text: g.name })) }],
     [gruppen],
@@ -159,6 +175,19 @@ export function BildschirmEinrichten({
           )}
         </>
       )}
+      <label className={styles.beschriftung} htmlFor="bildschirm-schluessel">
+        Login-Token des Kontos „Bühne“ (optional)
+      </label>
+      <input
+        id="bildschirm-schluessel"
+        className={styles.schluessel}
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        value={schluessel}
+        placeholder="Einfügen – wird nicht gespeichert"
+        onChange={(e) => setSchluessel(e.target.value)}
+      />
       <Suspense fallback={null}>
         <BuehnenVorschau einstellung={einstellung} gruppen={gruppen} />
       </Suspense>
@@ -171,13 +200,15 @@ export function BildschirmEinrichten({
         className={styles.adresse}
         readOnly
         rows={3}
-        value={adresse}
+        value={anzeige}
         onFocus={(e) => e.target.select()}
       />
       <p className={styles.hinweis} role="status">
         {stand === 'vonHand'
           ? 'Kopieren hat nicht geklappt – die Adresse ist markiert, bitte von Hand kopieren.'
-          : `${SCHLUESSEL_PLATZHALTER} zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16.`}
+          : mitSchluessel
+            ? 'Der Login-Token steckt in der kopierten Adresse (hier verdeckt). Gespeichert wird er nicht – beim Schließen ist er weg.'
+            : `Ohne Login-Token: ${SCHLUESSEL_PLATZHALTER} zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16.`}
       </p>
     </Sheet>
   );

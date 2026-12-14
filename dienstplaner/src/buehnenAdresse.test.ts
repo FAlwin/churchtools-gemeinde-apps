@@ -78,7 +78,7 @@ describe('buehnenAdresse – bauen und wieder lesen', () => {
             }
   });
 
-  it('der Schlüssel ist immer der Platzhalter – zweimal, nie ein echter', () => {
+  it('ohne eingefügten Schlüssel steht der Platzhalter – zweimal', () => {
     const a = buehnenAdresse(BASIS, { ansicht: 'ablauf', ...VORGABE }, 'dienstplaner');
     expect(a.split(`login_token=${SCHLUESSEL_PLATZHALTER}`)).toHaveLength(3);
     expect(a.match(/login_token=([^&#]*)/g)).toEqual([
@@ -86,6 +86,17 @@ describe('buehnenAdresse – bauen und wieder lesen', () => {
       `login_token=${SCHLUESSEL_PLATZHALTER}`,
     ]);
     expect(SCHLUESSEL_PLATZHALTER).toBe('HIER');
+  });
+
+  it('ein eingefügter Schlüssel steht zweimal darin, kodiert; leer oder nur Leerzeichen = Platzhalter', () => {
+    const a = buehnenAdresse(BASIS, { ansicht: null, ...VORGABE }, 'dienstplaner', ' a&b#c ');
+    expect(a).toBe(
+      'https://ecg.church.tools/ccm/dienstplaner/?login_token=a%26b%23c#/buehne?login_token=a%26b%23c',
+    );
+    expect(buehneAusAdresse(a.slice(a.indexOf('#')))?.schluessel).toBe('a&b#c');
+    expect(buehnenAdresse(BASIS, { ansicht: null, ...VORGABE }, 'dienstplaner', '   ')).toContain(
+      'login_token=HIER#',
+    );
   });
 
   it('kurze Adresse: Vorgaben fehlen, automatisch hat kein „ansicht“', () => {

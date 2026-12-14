@@ -5,8 +5,9 @@
   Punkte bleiben abgeblendet oder verschwinden, die Infos der Dienstgruppen stehen klein unter ihrem Punkt (alle, keine oder eine
   Auswahl). Die Ansicht gilt nur, wenn die Adresse sie festlegt – nie nach der Größe.
 - In den **Einstellungen** gibt es für Planer den Abschnitt **„Bildschirme“**: „Adresse zusammenstellen …“ öffnet ein Fenster mit
-  Ansicht, Aufbau, Erledigten und Dienstgruppen, einer Vorschau und der fertigen Adresse zum Kopieren. Der Schlüssel des Kontos „Bühne“
-  steht dort nie – nur der Platzhalter `HIER`, den man im Bildschirm ersetzt. Gespeichert wird nichts.
+  Ansicht, Aufbau, Erledigten und Dienstgruppen, einer Vorschau und der fertigen Adresse zum Kopieren. Den Login-Token des Kontos
+  „Bühne“ fügt man dort ein: Er steht verdeckt im Fenster und voll in der kopierten Adresse; gespeichert wird nichts. Ohne Token
+  steht der Platzhalter `HIER` darin.
 - Für Bildschirme mit Browser (Infoscreen, Raspberry Pi im Kiosk-Modus) gibt es einen schwarzen Hintergrund (`&hintergrund=schwarz`,
   im Fenster „Für: Bildschirm mit Browser“) – für jede Ansicht. Ohne bleibt die Bühne durchsichtig für ProPresenter.
 

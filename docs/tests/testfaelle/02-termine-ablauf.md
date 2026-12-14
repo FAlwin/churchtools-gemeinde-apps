@@ -1879,10 +1879,12 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
    „Automatisch“, „Groß“, „Klein“, „Nur Zeit“ fehlen sie. Die **Vorschau** zeigt die Bühne mit einem Beispiel-Gottesdienst und ändert
    sich bei jedem Schalter (Aufbau, Erledigte, Dienstgruppen abwählen → deren Infos verschwinden).
 3. Die Adresse darunter ändert sich mit: ohne Besonderheiten `…#/buehne?login_token=HIER&ansicht=ablauf`, mit „Nur Liste“
-   `&aufbau=liste`, mit „Ausgeblendet“ `&erledigt=weg`, mit abgewählten Gruppen `&infos=…` bzw. `&infos=keine`. Der Schlüssel steht
-   **nur als `HIER`** (zweimal) darin. „Adresse kopieren“ → der Knopf sagt „Kopiert“, die Adresse liegt in der Zwischenablage.
-4. **Für: „Bildschirm mit Browser“** wählen → die Adresse bekommt `&hintergrund=schwarz`; bei „ProPresenter“ fehlt es wieder. In der
-   kopierten Adresse beide `HIER` durch den Schlüssel des Kontos „Bühne“ ersetzen und im Browser öffnen: **schwarzer Grund**, keine
+   `&aufbau=liste`, mit „Ausgeblendet“ `&erledigt=weg`, mit abgewählten Gruppen `&infos=…` bzw. `&infos=keine`. Ohne Token steht
+   der Schlüssel **nur als `HIER`** (zweimal) darin. Den Login-Token des Kontos „Bühne“ ins Feld einfügen: Im Adressfeld steht er
+   **verdeckt** (`••••••`, zweimal). „Adresse kopieren“ → der Knopf sagt „Kopiert“, in der Zwischenablage steht die Adresse **mit**
+   Token. Fenster schließen und wieder öffnen: Das Feld ist leer.
+4. **Für: „Bildschirm mit Browser“** wählen → die Adresse bekommt `&hintergrund=schwarz`; bei „ProPresenter“ fehlt es wieder. Die
+   kopierte Adresse im Browser öffnen: **schwarzer Grund**, keine
    ChurchTools-Leiste; oben **„Jetzt“** groß mit Titel, Zuständigen und Restzeit, darunter die Liste (Zeit, Titel · Zuständige, Dauer),
    unten Zeitkonto · Ende voraussichtlich · Uhr. **Vor Beginn** steht oben die gewohnte Anzeige („Gottesdienst beginnt in …“) und die
    Liste darunter.
@@ -1901,7 +1903,7 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
 
 - **Priorität:** normal
 - **Betrifft:** `dienstplaner/src/BildschirmeAbschnitt.tsx`, `dienstplaner/src/BildschirmEinrichten.tsx`, `dienstplaner/src/BuehnenVorschau.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/useBuehnenQuelle.ts`, `dienstplaner/src/BuehnenSeite.tsx`, `ui/buehne/BuehnenAblauf.tsx`, `ui/buehne/BuehnenFlaeche.tsx`, `ui/buehne/buehnenStand.ts`, `ui/buehne/buehnenDemo.ts`, `shared/ct/liveZeilen.ts`, `shared/propresenter/buehne.ts`
-- **Automatisiert:** ja – `shared/ct/liveZeilen.test.ts` (die Zeilen der Live-Liste), `dienstplaner/src/buehnenAdresse.test.ts` (Adresse lesen und bauen, Rundlauf über alle Wahlen, `HIER` zweimal), `shared/propresenter/buehne.test.ts` („ablauf“ nie nach der Größe), `ui/buehne/buehnenStand.test.ts` (Liste, Infos alle/keine/Nummern, Erledigte weg, Linie „Beginn“), `ui/buehne/BuehnenFlaeche.test.tsx` (beide Aufbauten, keine Bedienelemente), `dienstplaner/src/BuehnenSeite.test.tsx` (Dienstgruppen laden, 403, nur bei „ablauf“), `dienstplaner/src/BildschirmEinrichten.test.tsx` (Schalter ↔ Adresse, Kopieren, nur Platzhalter), `dienstplaner/src/EinstellungenSeite.test.tsx` (nur Planer); von Hand bleiben die Vorschau auf einem echten Monitor, das Aussehen aus 2–3 m und die Infos mit echten Dienstgruppen
+- **Automatisiert:** ja – `shared/ct/liveZeilen.test.ts` (die Zeilen der Live-Liste), `dienstplaner/src/buehnenAdresse.test.ts` (Adresse lesen und bauen, Rundlauf über alle Wahlen, Token oder `HIER` zweimal), `shared/propresenter/buehne.test.ts` („ablauf“ nie nach der Größe), `ui/buehne/buehnenStand.test.ts` (Liste, Infos alle/keine/Nummern, Erledigte weg, Linie „Beginn“), `ui/buehne/BuehnenFlaeche.test.tsx` (beide Aufbauten, keine Bedienelemente), `dienstplaner/src/BuehnenSeite.test.tsx` (Dienstgruppen laden, 403, nur bei „ablauf“), `dienstplaner/src/BildschirmEinrichten.test.tsx` (Schalter ↔ Adresse, Kopieren, Token verdeckt angezeigt und voll kopiert, nichts gespeichert), `dienstplaner/src/EinstellungenSeite.test.tsx` (nur Planer); von Hand bleiben die Vorschau auf einem echten Monitor, das Aussehen aus 2–3 m und die Infos mit echten Dienstgruppen
 - **Historie:** A17-4b, Entwurf `a17-4b-buehne-ablauf.html`, Entscheidungen Alwin 14.12.2026; noch nicht in der Test-Instanz durchgeklickt
 
 </details>

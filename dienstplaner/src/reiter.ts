@@ -185,17 +185,23 @@ export interface BuehnenEinstellung extends AblaufWahl {
   schwarz: boolean;
 }
 
-/** Der Platzhalter für den Schlüssel in einer zusammengestellten Adresse – den setzt man selbst ein, hier steht nie ein echter. */
+/** Der Platzhalter für den Schlüssel in einer zusammengestellten Adresse, solange keiner eingefügt ist. */
 export const SCHLUESSEL_PLATZHALTER = 'HIER';
 
 /**
  * **Die volle Adresse eines Bildschirms**: `<instanz>/ccm/<kürzel>/?login_token=HIER#/buehne?login_token=HIER&…`. Der Schlüssel
- * ist immer der Platzhalter `HIER` (zweimal) – der echte Schlüssel gehört nur in den Bildschirm, nie in die Einstellungen. Was der
- * Vorgabe entspricht, bleibt weg (kurze Adresse); `ansicht` weglassen = automatisch nach Größe; Aufbau, Erledigte und Infos gibt es
- * nur bei `ablauf`.
+ * steht zweimal darin – der eingefügte (`schluessel`, nur im offenen Fenster, nie gespeichert) oder sonst der Platzhalter `HIER`.
+ * Was der Vorgabe entspricht, bleibt weg (kurze Adresse); `ansicht` weglassen = automatisch nach Größe; Aufbau, Erledigte und
+ * Infos gibt es nur bei `ablauf`.
  */
-export function buehnenAdresse(basis: string, e: BuehnenEinstellung, kuerzel: string): string {
-  const teile = [`login_token=${SCHLUESSEL_PLATZHALTER}`];
+export function buehnenAdresse(
+  basis: string,
+  e: BuehnenEinstellung,
+  kuerzel: string,
+  schluessel = '',
+): string {
+  const s = schluessel.trim() ? encodeURIComponent(schluessel.trim()) : SCHLUESSEL_PLATZHALTER;
+  const teile = [`login_token=${s}`];
   if (e.ansicht) teile.push(`ansicht=${e.ansicht}`);
   if (e.schwarz) teile.push('hintergrund=schwarz');
   if (e.ansicht === 'ablauf') {
@@ -208,9 +214,5 @@ export function buehnenAdresse(basis: string, e: BuehnenEinstellung, kuerzel: st
       teile.push(`infos=${ids.length ? ids.join(',') : 'keine'}`);
     }
   }
-  return erweiterungsLink(
-    basis,
-    kuerzel,
-    `?login_token=${SCHLUESSEL_PLATZHALTER}#/buehne?${teile.join('&')}`,
-  );
+  return erweiterungsLink(basis, kuerzel, `?login_token=${s}#/buehne?${teile.join('&')}`);
 }

@@ -828,9 +828,10 @@ quer). Jeder Bildschirm zeigt, was **in seiner Adresse** steht – gespeichert w
 2. **Anmelde-Schlüssel** des Kontos erzeugen (Person öffnen → Sicherheit → Login-Token). Er ist ein Passwort: nicht in Mails, Chats
    oder Tickets kopieren.
 3. **Adresse zusammenstellen:** im Dienstplaner **Einstellungen › Bildschirme › „Adresse zusammenstellen …“** (nur Planer). Ansicht,
-   bei „Ablauf“ auch Aufbau, Erledigte und Infos wählen, die Vorschau ansehen, **„Adresse kopieren“**. In der Adresse steht der
-   Platzhalter `HIER` **zweimal** – ihn durch den Login-Token des Kontos „Bühne“ ersetzen (der Schlüssel gehört nur in den
-   Bildschirm, nie in die Einstellungen). Die Adresse sieht so aus (`<S>` = Schlüssel):
+   bei „Ablauf“ auch Aufbau, Erledigte und Infos wählen, die Vorschau ansehen, den **Login-Token** des Kontos „Bühne“ ins Feld
+   einfügen und **„Adresse kopieren“**. Der Token steht dann zweimal in der kopierten Adresse; im Fenster ist er verdeckt,
+   gespeichert wird er nirgends (beim Schließen ist er weg). Ohne Token steht dort zweimal der Platzhalter `HIER` – ihn dann von
+   Hand ersetzen. Die Adresse sieht so aus (`<S>` = Schlüssel):
 
    `https://<instanz>/ccm/dienstplaner/?login_token=<S>#/buehne?login_token=<S>`
 

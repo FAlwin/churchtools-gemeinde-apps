@@ -130,7 +130,7 @@ describe('Fenster „Adresse zusammenstellen“', () => {
     expect(adressfeld().value).not.toContain('infos=');
   });
 
-  it('der Schlüssel in der Adresse ist immer der Platzhalter – nie ein echter', () => {
+  it('ohne eingefügten Schlüssel steht der Platzhalter in der Adresse', () => {
     oeffnen();
     for (const t of ['Groß', 'Ablauf']) wahl('Ansicht', t);
     const a = adressfeld().value;
@@ -138,11 +138,51 @@ describe('Fenster „Adresse zusammenstellen“', () => {
     expect(a.match(/login_token=([^&#]*)/g)).toEqual(['login_token=HIER', 'login_token=HIER']);
   });
 
+  it('eingefügter Login-Token: kopiert wird die volle Adresse, angezeigt verdeckt, gespeichert nichts', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const vorher = { ...localStorage };
+    const { unmount } = oeffnen();
+    wahl('Ansicht', 'Ablauf');
+    const tokenFeld = screen.getByLabelText<HTMLInputElement>(/Login-Token des Kontos/);
+    expect(tokenFeld.type).toBe('password');
+    fireEvent.change(tokenFeld, { target: { value: '  ab+c/d=  ' } });
+    // Anzeige: verdeckt, kein Teil des Tokens sichtbar.
+    expect(adressfeld().value).not.toContain(encodeURIComponent('ab+c/d='));
+    expect(adressfeld().value).not.toMatch(/login_token=ab/);
+    expect(adressfeld().value.split('••••••')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Adresse kopieren' }));
+    const voll = buehnenAdresse(
+      ctBasis(),
+      { ansicht: 'ablauf', ...ABLAUF_VORGABE, schwarz: false },
+      MODUL_KUERZEL,
+      'ab+c/d=',
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(voll));
+    // Die Bühne liest den Token so zurück, wie er eingefügt wurde (ohne Leerzeichen).
+    expect(buehneAusAdresse(voll.slice(voll.indexOf('#')))?.schluessel).toBe('ab+c/d=');
+    expect(document.body.textContent).toContain('Gespeichert wird er nicht');
+    expect({ ...localStorage }).toEqual(vorher);
+    unmount();
+    oeffnen();
+    expect(screen.getByLabelText<HTMLInputElement>(/Login-Token des Kontos/).value).toBe('');
+    expect(adressfeld().value).toContain('login_token=HIER');
+  });
+
+  it('mit Token und ohne Zwischenablage steht die volle Adresse im Feld – zum Kopieren von Hand', async () => {
+    oeffnen();
+    fireEvent.change(screen.getByLabelText(/Login-Token des Kontos/), { target: { value: 'xyz' } });
+    expect(adressfeld().value).not.toContain('xyz');
+    fireEvent.click(screen.getByRole('button', { name: 'Adresse kopieren' }));
+    await screen.findByText(/bitte von Hand kopieren/);
+    expect(adressfeld().value.match(/login_token=xyz/g)).toHaveLength(2);
+  });
+
   it('zeigt die Vorschau, den Hinweis auf den Ersatz von „HIER“ und die Anleitung', async () => {
     oeffnen();
     await screen.findByLabelText('Vorschau');
     expect(document.body.textContent).toContain(
-      'HIER zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16',
+      'Ohne Login-Token: HIER zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16',
     );
   });
 

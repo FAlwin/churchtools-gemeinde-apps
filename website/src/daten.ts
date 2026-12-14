@@ -43,6 +43,7 @@ import {
   type Ziel,
 } from '@shared/website/freigabe';
 import type { UntergruppenKategorie } from '@shared/website/einrichten';
+import { bauStatusLesen, type BauStatus } from '@shared/website/bauStatus';
 import { bildBenutzungLesen, type Benutzung } from '@shared/website/bildBenutzung';
 import {
   statusEntfernen,
@@ -150,6 +151,8 @@ export interface FreigabeKategorien {
   veroeffentlicht: number;
   /** „Veröffentlicht“ der eingerichteten Untergruppen, die die Person sieht (W3b-4b) – fehlt: keine. */
   untergruppen?: readonly UntergruppenKategorie[];
+  /** Die Status-Kategorie des Bau-Dienstes (W5-4a) – fehlt oder `null`: nicht eingerichtet oder nicht sichtbar, dann gibt es keine Zeile. */
+  baudienst?: number | null;
 }
 
 const freigabeOrt = (o: FreigabeKategorien) => ({ p: modulPort, ...o });
@@ -184,15 +187,32 @@ export interface FreigabeDaten {
   entwurf: WebsiteStand;
   /** Der Online-Stand je Bereich (`onlineSicht`). */
   online: OnlineSicht;
+  /** Der Status des Bau-Dienstes (W5-4a) – `null`: keiner lesbar (nie ein Fehler, dann gibt es keine Zeile). */
+  baustatus?: BauStatus | null;
 }
 
 /** Entwurf und Online-Stand zusammen – für den Reiter „Freigaben“ und den Zähler. Scheitert eines, scheitert das Ganze. */
 export async function ladeFreigaben(o: FreigabeKategorien): Promise<FreigabeDaten> {
-  const [entwurf, online] = await Promise.all([
+  const [entwurf, online, baustatus] = await Promise.all([
     websiteLesen(modulPort, o.modul, o.entwuerfe),
     ladeOnline(o),
+    ladeBaustatus(o),
   ]);
-  return { entwurf, online: onlineSicht(entwurf, online) };
+  return { entwurf, online: onlineSicht(entwurf, online), baustatus };
+}
+
+/**
+ * **Der Status des Bau-Dienstes** (W5-4a): gelesen mit jeder Liste. **Jeder Fehler heißt „kein Status“** (`null`) – die Zeile fehlt
+ * dann einfach; ein Aussetzer, ein fehlendes Recht oder eine Website ohne Bau-Dienst darf die Freigaben nie scheitern lassen und
+ * nichts Rotes zeigen.
+ */
+export async function ladeBaustatus(o: FreigabeKategorien): Promise<BauStatus | null> {
+  if (o.baudienst === undefined || o.baudienst === null) return null;
+  try {
+    return await bauStatusLesen(modulPort, o.modul, o.baudienst);
+  } catch {
+    return null;
+  }
 }
 
 export const setzeStatus = (

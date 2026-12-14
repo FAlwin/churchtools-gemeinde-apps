@@ -102,6 +102,7 @@ describe('ladeStart', () => {
       name: 'Website',
       entwuerfe: 20,
       veroeffentlicht: 21,
+      baudienst: 22,
     });
     expect(s.stand).toBe('fertig');
   });

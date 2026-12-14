@@ -11,11 +11,14 @@ import { ctVerbindung } from '@shared/ct/ctVerbindung';
 import { ablauf } from './ablauf';
 import { einstellungenAus } from './einstellungen';
 import { hochladen } from './hochladen';
-import { lauf, standardQuellen } from './lauf';
+import { MODUL_KUERZEL, lauf, standardQuellen } from './lauf';
 import { opensshPort } from './sftp';
+import { statusMelden } from './status';
 import { AKTUELL } from './ziel';
 
 const geheim: string[] = [];
+/** Host und Benutzer des Webspace: nicht in den Status (sie sind keine Geheimnisse der Konsole, aber auch nichts für ChurchTools). */
+const kennungen: string[] = [];
 /** Eine Zeile in die Konsole – Schlüssel und Passwort nie im Klartext (auch nicht, wenn einer in einer Meldung auftauchte). */
 const ausgabe = (text: string, fehler = false): void => {
   const t = geheim.reduce((z, g) => z.split(g).join('***'), text);
@@ -25,7 +28,10 @@ const ausgabe = (text: string, fehler = false): void => {
 async function main(): Promise<number> {
   const e = einstellungenAus(process.env);
   geheim.push(e.schluessel);
-  if (e.sftp) geheim.push(e.sftp.passwort);
+  if (e.sftp) {
+    geheim.push(e.sftp.passwort);
+    kennungen.push(e.sftp.host, e.sftp.user);
+  }
   const ct = ctVerbindung({ basis: e.basis, token: e.schluessel, log: ausgabe });
   const quellen = await standardQuellen();
   const sftp = e.sftp;
@@ -42,6 +48,18 @@ async function main(): Promise<number> {
           })
       : null,
     ausgabe,
+    status: (meldung, laufStart) =>
+      statusMelden(
+        {
+          port: ct.modulPort(MODUL_KUERZEL),
+          gruppe: e.gruppe,
+          geheim,
+          kennungen,
+          log: ausgabe,
+        },
+        meldung,
+        laufStart,
+      ),
   });
 }
 

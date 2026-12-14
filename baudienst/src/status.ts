@@ -1,0 +1,189 @@
+/**
+ * **Der Bau-Dienst meldet zurück, ob die Website online ist** (Bauplan Website W5-4a, E-W39): nach einem Lauf EIN Wert
+ * `website-baustatus` in der Kategorie `baudienst-g<WEBSITE_GRUPPE>` (Form und Zeile: `shared/website/bauStatus.ts`). Der Reiter
+ * „Freigaben“ zeigt daraus eine Zeile – kein Alarm, keine Mail.
+ *
+ * **Das ist das EINZIGE, was der Dienst in ChurchTools schreibt.** Der Lauf selbst (`lauf.ts`, `nurLesend`) bleibt strikt lesend;
+ * hier gibt es einen eigenen, engen Anschluss (`statusPort`): nur Werte genau dieser einen Kategorie, nur Anlegen (`POST`) und
+ * Ändern (`PUT`), nie Löschen, nie eine Kategorie anlegen, nie ein anderes Modul. Alles andere wirft, ohne etwas zu senden.
+ *
+ * **Ein Fehler beim Melden macht den Lauf nicht kaputt** („vorübergehend ist nicht ungültig“): fehlende Kategorie, fehlendes Recht
+ * (403), 5xx, Netz – es bleibt bei einer Hinweiszeile in der Konsole; nichts wird gelöscht, der Exit-Code hängt nie davon ab.
+ *
+ * **Sparsam schreiben** (`statusEntscheiden`): `hochgeladen` immer; `online-unveraendert` und ein gleichbleibender `abgebrochen` nur,
+ * wenn sich etwas ändert oder der gespeicherte Wert älter als sechs Stunden ist – ein 3-Minuten-Takt soll ChurchTools nicht
+ * dauernd beschreiben (und nicht in die Drosselung laufen).
+ *
+ * **Die Meldung enthält nie ein Geheimnis** (`meldungSaubern`): Schlüssel, Passwort, Kennungen des Webspace, Anmeldedaten in Adressen
+ * und Cookies werden ersetzt, **bevor** auf 300 Zeichen gekürzt wird (sonst bliebe ein halbes Geheimnis an der Schnittkante stehen).
+ */
+import {
+  kategorieAusListe,
+  kategorienLesen,
+  modulSuchen,
+  werteLesen,
+  wertePfad,
+  type ModulPort,
+} from '@shared/ct/modulDaten';
+import {
+  MELDUNG_MAX,
+  bauStatusAusWerten,
+  bauStatusSchreiben,
+  type BauErgebnis,
+  type BauStatus,
+} from '@shared/website/bauStatus';
+import { kuerzelBaudienst } from '@shared/website/einrichten';
+
+/** So lange darf ein unveränderter Status stehen, bevor seine `zeit` aufgefrischt wird. */
+export const SPAR_MS = 6 * 3_600_000;
+
+/** Was ein Lauf zu melden hat – `angehalten` kommt erst mit W5-4b. */
+export interface StatusMeldung {
+  ergebnis: Exclude<BauErgebnis, 'angehalten'>;
+  version?: number;
+  meldung?: string;
+  fingerabdruck?: string;
+  /** Die jüngste Freigabe, die der Lauf gesehen hat (`juengsteFreigabe`). */
+  freigabeZeit?: string;
+}
+
+const esc = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Eine Meldung für den Status säubern: Geheimnisse und Kennungen (Host, Benutzer) ersetzen, Anmeldedaten in Adressen und
+ * `user@host` entfernen, Zeilenumbrüche glätten – **dann** auf 300 Zeichen kürzen.
+ * `geheim`: Werte, die nirgends stehen dürfen (Schlüssel, Passwort) – überall ersetzt. `kennungen`: Host und Benutzer – nur als
+ * eigenes Wort ersetzt (ein Benutzer „bau“ soll nicht jedes „Bau“ in „Baudienst“ treffen).
+ */
+export function meldungSaubern(
+  text: string,
+  geheim: readonly string[],
+  kennungen: readonly string[] = [],
+): string {
+  let t = text;
+  for (const g of [...geheim].filter((x) => x.length > 0).sort((a, b) => b.length - a.length))
+    t = t.split(g).join('***');
+  for (const k of kennungen.filter((x) => x.length >= 3))
+    t = t.replace(new RegExp(`(?<![A-Za-z0-9])${esc(k)}(?![A-Za-z0-9])`, 'g'), '***');
+  t = t
+    .replace(/[^\s@/]+:[^\s@/]*@\S+/g, '***') // https://user:passwort@host
+    .replace(/\S+@\S+/g, '***') // user@host
+    .replace(/(cookie|authorization|passwor[dt]|token|schl[uü]ssel)\s*[:=]\s*\S+/gi, '$1: ***')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return t.length > MELDUNG_MAX ? `${t.slice(0, MELDUNG_MAX - 1)}…` : t;
+}
+
+/**
+ * **Der enge Schreib-Anschluss:** wie `p`, aber `schreibe` lässt nur durch, was den Status betrifft – `POST` auf die Werte der
+ * Kategorie `kategorie` im Modul `modul` und `PUT` auf einen Wert darin. Der Pfad wird **genau** verglichen (Kategorie 12 ist nicht
+ * 123, kein Umweg über `..`).
+ */
+export function statusPort(p: ModulPort, modul: number, kategorie: number): ModulPort {
+  const werte = wertePfad(modul, kategorie);
+  return {
+    ...p,
+    schreibe: (pfad, auftrag) => {
+      const erlaubt =
+        (auftrag.method === 'POST' && pfad === werte) ||
+        (auftrag.method === 'PUT' && new RegExp(`^${esc(werte)}/\\d+$`).test(pfad));
+      return erlaubt
+        ? p.schreibe(pfad, auftrag)
+        : Promise.reject(
+            new Error('Der Bau-Dienst darf nur seinen Status schreiben, sonst nichts.'),
+          );
+    },
+  };
+}
+
+/**
+ * **Soll geschrieben werden – und was?** `null`: nichts. `laufStart`: Beginn des Laufs (wird `zeit`), `jetzt`: Ende (wird bei einem
+ * erfolgreichen Umschalten `onlineSeit`). `onlineSeit` bleibt sonst erhalten, `freigabeZeit` bei einem Fehler vor dem Lesen auch.
+ */
+export function statusEntscheiden(
+  alt: BauStatus | null,
+  m: StatusMeldung,
+  laufStart: number,
+  jetzt: number,
+): BauStatus | null {
+  const iso = (ms: number): string => new Date(ms).toISOString();
+  const freigabeZeit =
+    m.freigabeZeit ?? (m.ergebnis === 'abgebrochen' ? alt?.freigabeZeit : undefined);
+  const neu: BauStatus = {
+    art: 'website-baustatus',
+    fassung: 1,
+    zeit: iso(laufStart),
+    ergebnis: m.ergebnis,
+    ...(m.version === undefined ? {} : { version: m.version }),
+    ...(m.meldung ? { meldung: m.meldung } : {}),
+    ...(m.fingerabdruck ? { fingerabdruck: m.fingerabdruck } : {}),
+    ...(m.ergebnis === 'hochgeladen'
+      ? { onlineSeit: iso(jetzt) }
+      : alt?.onlineSeit
+        ? { onlineSeit: alt.onlineSeit }
+        : {}),
+    ...(freigabeZeit ? { freigabeZeit } : {}),
+  };
+  if (m.ergebnis === 'hochgeladen') return neu;
+  // Unverändert / gleicher Fehler: nur schreiben, wenn sich etwas ändert oder der Wert alt wird.
+  if (
+    alt &&
+    alt.ergebnis === neu.ergebnis &&
+    alt.meldung === neu.meldung &&
+    alt.freigabeZeit === neu.freigabeZeit &&
+    alt.version === neu.version &&
+    laufStart - Date.parse(alt.zeit) < SPAR_MS
+  )
+    return null;
+  return neu;
+}
+
+export interface StatusUmgebung {
+  /** Der Speicher-Anschluss des Dienstes (Bau-Konto) – wird hier auf den Status verengt. */
+  port: ModulPort;
+  /** Die Website-Gruppe: `baudienst-g<gruppe>`. */
+  gruppe: number;
+  /** Schlüssel und Passwort – stehen in keiner Meldung. */
+  geheim: readonly string[];
+  /** Host und Benutzer des Webspace – stehen in keiner Meldung. */
+  kennungen: readonly string[];
+  jetzt?: () => number;
+  log: (text: string) => void;
+}
+
+/** Eine Hinweiszeile statt eines Fehlers – ohne Geheimnisse. */
+const hinweis = (u: StatusUmgebung, e: unknown): string =>
+  `Hinweis: Status des Bau-Dienstes nicht gemeldet – der Lauf selbst ist davon nicht betroffen${
+    e instanceof Error ? ` (${meldungSaubern(e.message, u.geheim, u.kennungen)})` : ''
+  }`;
+
+/** Den Status melden. **Wirft nie.** */
+export async function statusMelden(
+  u: StatusUmgebung,
+  m: StatusMeldung,
+  laufStart: number,
+): Promise<void> {
+  const jetzt = u.jetzt ?? Date.now;
+  try {
+    const modul = await modulSuchen(u.port, 'Die Erweiterung „Website“');
+    const liste = await kategorienLesen(u.port, modul);
+    const kategorie = kategorieAusListe(liste, kuerzelBaudienst(u.gruppe));
+    if (kategorie === null) {
+      u.log(
+        `Hinweis: Status des Bau-Dienstes nicht gemeldet – die Kategorie ${kuerzelBaudienst(u.gruppe)} fehlt oder ist nicht lesbar („Rechte setzen“ in der Erweiterung legt sie an).`,
+      );
+      return;
+    }
+    const alt = bauStatusAusWerten(await werteLesen(u.port, modul, kategorie));
+    const neu = statusEntscheiden(
+      alt,
+      { ...m, ...(m.meldung ? { meldung: meldungSaubern(m.meldung, u.geheim, u.kennungen) } : {}) },
+      laufStart,
+      jetzt(),
+    );
+    if (!neu) return;
+    await bauStatusSchreiben(statusPort(u.port, modul, kategorie), modul, kategorie, neu);
+  } catch (e) {
+    u.log(hinweis(u, e));
+  }
+}

@@ -7,6 +7,18 @@
   gap: 16px;
 }
 
+// Die Zeile des Bau-Dienstes (W5-4a): ruhig in der zweiten Textfarbe; Gescheitert / nicht gemeldet in der Warnfarbe (kein Rot, kein Band).
+.bauZeile {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text2);
+}
+
+.bauZeileWarnung {
+  color: var(--amber);
+  font-weight: 600;
+}
+
 // Kopfzeile des Reiters: links, was ansteht; rechts „Alles freigeben“.
 .kopf {
   display: flex;

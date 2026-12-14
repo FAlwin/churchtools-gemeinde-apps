@@ -1,5 +1,5 @@
 /**
- * **Die Website einrichten** (Bauplan Website W3a-1): legt die beiden Kategorien für die gewählte Gruppe an – jede erst,
+ * **Die Website einrichten** (Bauplan Website W3a-1): legt die Kategorien (Entwürfe, Veröffentlicht, seit W5-4a auch der Status des Bau-Dienstes) für die gewählte Gruppe an – jede erst,
  * nachdem nachgesehen ist, dass es sie noch nicht gibt, und danach nachgelesen (`kategorieSicherstellen`: ein 201 ist kein
  * Beleg). Nacheinander, damit ein Fehler nicht eine halb angelegte zweite Kategorie hinterlässt; ein zweiter Versuch
  * ergänzt, was fehlt. **Die Rechte an den Kategorien** vergibt seit W3b-1 `./rechte` (Stufen je Rolle, beim Einrichten
@@ -23,6 +23,7 @@ export async function einrichten(
   for (const k of kategorienFuer(gruppe.id, gruppe.name)) {
     ids.push(await kategorieSicherstellen(modulPort, modul, k, EINRICHTEN_VERWEIGERT));
   }
+  // Die dritte ist die Status-Kategorie des Bau-Dienstes (W5-4a); ihre Nummer braucht hier niemand – gelesen wird sie aus der Liste.
   const [entwuerfe, veroeffentlicht] = ids;
   return { entwuerfe, veroeffentlicht };
 }

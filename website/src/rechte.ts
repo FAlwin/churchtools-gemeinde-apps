@@ -47,13 +47,20 @@ import {
 import { bildablageSicherstellen, type BilderPort } from '@shared/website/bilder';
 import { bilderAusWerten } from '@shared/website/mailWerte';
 import {
+  baudienstKategorie,
+  kuerzelBaudienst,
   untergruppenAus,
   untergruppenKategorie,
   untergruppenKategorienAus,
 } from '@shared/website/einrichten';
 import { leitungSetzen } from '@shared/website/mailWerte';
 import { gruppenAus } from '@shared/ct/gruppen';
-import { kategorienLesen, kategorieSicherstellen, werteLesen } from '@shared/ct/modulDaten';
+import {
+  kategorieAusListe,
+  kategorienLesen,
+  kategorieSicherstellen,
+  werteLesen,
+} from '@shared/ct/modulDaten';
 import type { RohHierarchie } from '@shared/organigramm/gruppen';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
@@ -121,6 +128,34 @@ async function bildablageDa(gruppe: number, kat: Kategorien): Promise<Kategorien
   return { ...kat, bilder: b.kategorie };
 }
 
+/**
+ * **Die Status-Kategorie des Bau-Dienstes** (W5-4a) laut Liste – `undefined`, wenn es sie nicht gibt oder man sie nicht sieht.
+ * **Legt nichts an** (das tut `baudienstDa`). Ein Lesefehler wird geworfen.
+ */
+async function baudienstLesen(gruppe: number): Promise<number | undefined> {
+  const modul = await modulId(MODUL_WER);
+  return (
+    kategorieAusListe(await kategorienLesen(modulPort, modul), kuerzelBaudienst(gruppe)) ??
+    undefined
+  );
+}
+
+/**
+ * **Die Status-Kategorie sicherstellen** (W5-4a) und in `kat` eintragen – vor jedem Ausrichten, das ihr Soll (lesen für alle
+ * Rollen) rechnet. Vorhanden → wiederverwendet, sonst angelegt und nachgelesen (`kategorieSicherstellen`). **Das ist der Weg, auf
+ * dem eine schon eingerichtete Website sie bekommt** („Rechte setzen“), wie die Bildablage (W4-1).
+ */
+async function baudienstDa(gruppe: number, kat: Kategorien): Promise<Kategorien> {
+  const modul = await modulId(MODUL_WER);
+  const id = await kategorieSicherstellen(
+    modulPort,
+    modul,
+    baudienstKategorie(gruppe, await gruppenName(gruppe)),
+    KATEGORIE_VERWEIGERT,
+  );
+  return { ...kat, baudienst: id };
+}
+
 /** Die aktiven Rollen der Gruppe – für die Wahl der Stufen beim Einrichten (noch ohne Kategorien, also ohne Rechte zu lesen). */
 export async function ladeRollen(gruppe: number): Promise<GruppenRolle[]> {
   return gruppenRollenAus(await rollenLesen(modulPort, gruppe));
@@ -134,6 +169,8 @@ export interface WerDarfWas {
   untergruppen: UntergruppeStand[];
   /** Ist die Bildablage eingerichtet (Wert `website-bilder` da)? Gelesen, nie angelegt (W4-1). */
   bildablage: boolean;
+  /** Ist die Status-Kategorie des Bau-Dienstes da (W5-4a)? Gelesen, nie angelegt. */
+  baudienst: boolean;
 }
 
 /** Eine Untergruppe, wie sie frisch aus ChurchTools kommt – noch ohne Rollen. */
@@ -189,13 +226,21 @@ export async function gruppenName(gruppe: number): Promise<string> {
  * gespeichert – die Rechte sind die einzige Quelle. Ein Lesefehler wird geworfen (nie „keine Rechte“).
  */
 export async function ladeWerDarfWas(gruppe: number, kat: Kategorien): Promise<WerDarfWas> {
-  const [nummern, roh, unter, bilder] = await Promise.all([
+  const [nummern, roh, unter, bilder, baudienst] = await Promise.all([
     nummernLesen(),
     rollenLesen(modulPort, gruppe),
     untergruppenLesen(gruppe),
     bilderLesen(kat.entwuerfe),
+    baudienstLesen(gruppe),
   ]);
-  const voll = mitUntergruppen(bilder === undefined ? kat : { ...kat, bilder }, unter);
+  const voll = mitUntergruppen(
+    {
+      ...kat,
+      ...(bilder === undefined ? {} : { bilder }),
+      ...(baudienst === undefined ? {} : { baudienst }),
+    },
+    unter,
+  );
   const rollen = gruppenRollenAus(roh);
   const rechte = await rechteDerRollen(
     modulPort,
@@ -229,6 +274,7 @@ export async function ladeWerDarfWas(gruppe: number, kat: Kategorien): Promise<W
     ),
     untergruppen,
     bildablage: bilder !== undefined,
+    baudienst: baudienst !== undefined,
   };
 }
 
@@ -276,7 +322,9 @@ export async function rechteSetzen(
   const rollen = await eigeneWahl(gruppe, wahl);
   // Erst die Bildablage (Kategorie, Seite, Wert – alles nachgelesen), dann die Rechte daran.
   const mitBildern = await bildablageDa(gruppe, kat);
-  const voll = mitUntergruppen(mitBildern, await untergruppenLesen(gruppe));
+  // Ebenso die Status-Kategorie des Bau-Dienstes (W5-4a) – ihr Lesen gehört zum Soll jeder Rolle.
+  const mitBaudienst = await baudienstDa(gruppe, mitBildern);
+  const voll = mitUntergruppen(mitBaudienst, await untergruppenLesen(gruppe));
   await ausrichten(rollen, voll, nummern, 'die Rechte der Rollen');
   await leitungFesthalten(kat.entwuerfe, leitungsRollen(rollen), null);
 }
@@ -318,8 +366,9 @@ export async function untergruppeRechteSetzen(
   const eigene: UntergruppenKategorie = { gruppe: unter.id, kategorie };
   // Auch die Rollen der Untergruppe bekommen die Wiki-Rechte an der Bildablage – sie muss also da sein.
   const mitBildern = await bildablageDa(website, kat);
+  const mitBaudienst = await baudienstDa(website, mitBildern);
   const voll = mitUntergruppen(
-    mitBildern,
+    mitBaudienst,
     vorher.map((u) => (u.gruppe === unter.id ? { gruppe: u.gruppe, kategorie } : u)),
   );
   const rollen = await eigeneWahl(unter.id, wahl);
@@ -379,6 +428,7 @@ export async function pruefeRechte(
       rechteHinweis(w.rollen, w.ist),
       untergruppenHinweise(w.untergruppen),
       !w.bildablage,
+      !w.baudienst,
     );
   } catch {
     return null;

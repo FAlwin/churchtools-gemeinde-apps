@@ -36,6 +36,7 @@ import { websiteBauen, type BauErgebnis } from '@shared/website/bau/websiteBauen
 import { ctBildAdresse } from '@shared/website/bilder';
 import { kuerzelLesen, kuerzelVeroeffentlicht } from '@shared/website/einrichten';
 import type { OnlineKategorie } from '@shared/website/freigabe';
+import { juengsteFreigabe } from '@shared/website/bauStatus';
 import { websiteLesen } from '@shared/website/speicher';
 import type { Einstellungen } from './einstellungen';
 import {
@@ -69,6 +70,8 @@ export interface LaufErgebnis {
   dauerMs: number;
   /** Fingerabdruck des Stands in `aktuell/` – nur bei `gebaut` und `unveraendert` (W5-3 braucht ihn zum Hochladen). */
   fingerabdruck?: string;
+  /** Die jüngste Freigabe, die der Lauf gelesen hat (`juengsteFreigabe`) – für den Status (W5-4a); fehlt, wenn der Lauf vorher abbrach. */
+  freigabeZeit?: string;
 }
 
 /** Der Stand des letzten Baus in `.baudienst.json`. */
@@ -243,6 +246,7 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
   const log = u.log ?? (() => undefined);
   const start = jetzt();
   const ziel = u.einstellungen.zielOrdner;
+  let freigabeZeit: string | undefined;
   const fertig = (
     ergebnis: Ergebnis,
     meldung: string,
@@ -255,6 +259,7 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
     bilder: extra.bilder ?? 0,
     dauerMs: jetzt() - start,
     ...(extra.fingerabdruck ? { fingerabdruck: extra.fingerabdruck } : {}),
+    ...(freigabeZeit ? { freigabeZeit } : {}),
   });
 
   let neu: string | null = null;
@@ -270,6 +275,7 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
     const online: OnlineKategorie[] = [];
     for (const k of veroeffentlichtKategorien(liste, u.einstellungen.gruppe))
       online.push({ ...k, stand: await websiteLesen(port, modul, k.kategorie) });
+    freigabeZeit = juengsteFreigabe(online.flatMap((o) => o.stand.staende)) ?? undefined;
 
     // 3. Online-Stand; Fehler und blockierende Warnungen brechen ab.
     const stand = bauStand(online);

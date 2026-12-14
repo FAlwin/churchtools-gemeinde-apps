@@ -228,6 +228,25 @@ describe('lauf – der Normalfall', () => {
     expect(w.t.aufrufe.some((a) => a.url.includes('/customdatacategories/1/'))).toBe(false);
   });
 
+  it('meldet die jüngste Freigabe (Kopf-Zeit der Veröffentlicht-Kategorien) – auch bei „unverändert“ und bei einem Abbruch NACH dem Lesen; vor dem Lesen gibt es keine', async () => {
+    const w = await welt();
+    await grundstand(w);
+    await aendern(w); // schreibt eine Seite mit Zeit T3
+    const r = await w.laufen();
+    expect(r.freigabeZeit).toBe(T3.toISOString());
+    expect((await w.laufen()).freigabeZeit).toBe(T3.toISOString()); // unverändert
+    void w.s.lege(ONLINE, 'Unfug'); // blockiert, aber gelesen
+    const b = await w.laufen();
+    expect(b.ergebnis).toBe('abgebrochen');
+    expect(b.freigabeZeit).toBe(T3.toISOString());
+    const v = await welt();
+    v.ctUeberschreibe.f = (url) =>
+      url.endsWith('/api/custommodules') ? v.t.json(503, { message: 'weg' }) : null;
+    const vor = await v.laufen();
+    expect(vor.ergebnis).toBe('abgebrochen');
+    expect(vor.freigabeZeit).toBeUndefined();
+  });
+
   it('der Schlüssel steht in keiner Adresse außer der Anmeldung, nie in einer Bild-Anfrage', async () => {
     const w = await welt();
     await grundstand(w);

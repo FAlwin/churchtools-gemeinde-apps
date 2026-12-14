@@ -102,6 +102,13 @@ export interface Kategorien {
    * zusammenbaut, muss das Feld mitnehmen** (`{ ...kat, … }`), sonst entzieht „Rechte setzen“ die Wiki-Rechte wieder.
    */
   bilder?: number;
+  /**
+   * Die **Status-Kategorie des Bau-Dienstes** `baudienst-g<ID>` (W5-4a, E-W39) – fehlt, solange sie nicht eingerichtet ist. Gehört
+   * zum Soll **jeder Rolle mit Stufe Redakteur oder Leitung** (der Website UND jeder Untergruppe: alle sehen den Reiter „Freigaben“)
+   * – nur LESEN (Kategorie + Daten sehen), nie schreiben – und zu dem, was entzogen werden darf. Das Bau-Konto ist keine Rolle; seine
+   * Schreibrechte setzt der Admin von Hand. **Wer `Kategorien` neu zusammenbaut, muss das Feld mitnehmen** (wie `bilder`).
+   */
+  baudienst?: number;
 }
 
 /** Die Wahl des Admins: Stufe je Rolle (`group_role`-ID). */
@@ -158,6 +165,8 @@ export function sollRechte(
     // Entwürfe: lesen und schreiben (Teile neu anlegen, alte löschen – darum auch „löschen“).
     lesen(kat.entwuerfe);
     schreiben(kat.entwuerfe);
+    // Status des Bau-Dienstes (W5-4a): jede Rolle mit Zugriff liest ihn – auch die einer Untergruppe, darum VOR dem `continue` unten.
+    if (kat.baudienst !== undefined) lesen(kat.baudienst);
     // Veröffentlicht der Website: alle lesen (auch Untergruppen – Messung W3b-4-0), nur die Leitung der Website schreibt.
     lesen(kat.veroeffentlicht);
     if (unter) {
@@ -186,6 +195,7 @@ export function verwaltetVon(kat: Kategorien, n: WebsiteNummern): (r: Recht) => 
     kat.entwuerfe,
     kat.veroeffentlicht,
     ...(kat.untergruppen ?? []).map((u) => u.kategorie),
+    ...(kat.baudienst === undefined ? [] : [kat.baudienst]),
   ]);
   return (r) =>
     istDatenRechtAn(r, n, unsere) ||
@@ -334,18 +344,27 @@ export type WebsiteHinweis =
   | (NonNullable<ReturnType<typeof rechteHinweis>> & {
       untergruppen?: UntergruppenHinweis[];
       bildablage?: true;
+      baudienst?: true;
     })
-  | { art: 'untergruppen'; untergruppen: UntergruppenHinweis[]; bildablage?: true }
-  | { art: 'bildablage' };
+  | {
+      art: 'untergruppen';
+      untergruppen: UntergruppenHinweis[];
+      bildablage?: true;
+      baudienst?: true;
+    }
+  | { art: 'bildablage'; baudienst?: true }
+  | { art: 'baudienst' };
 
 /**
  * Fügt alles zusammen – `null`, wenn nichts auffällt. Die Untergruppen stehen nur dabei, wenn es zu ihnen etwas gibt;
- * `bildablageFehlt`: der Wert `website-bilder` ist nicht da (noch nie eingerichtet).
+ * `bildablageFehlt`: der Wert `website-bilder` ist nicht da (noch nie eingerichtet); `baudienstFehlt` (W5-4a): die Status-Kategorie
+ * `baudienst-g<ID>` ist nicht da.
  */
 export function websiteHinweis(
   website: ReturnType<typeof rechteHinweis>,
   untergruppen: readonly UntergruppenHinweis[],
   bildablageFehlt = false,
+  baudienstFehlt = false,
 ): WebsiteHinweis | null {
   const rest: WebsiteHinweis | null =
     untergruppen.length === 0
@@ -353,6 +372,13 @@ export function websiteHinweis(
       : website
         ? { ...website, untergruppen: [...untergruppen] }
         : { art: 'untergruppen', untergruppen: [...untergruppen] };
-  if (!bildablageFehlt) return rest;
-  return rest ? { ...rest, bildablage: true } : { art: 'bildablage' };
+  if (!bildablageFehlt && !baudienstFehlt) return rest;
+  const fehlt = {
+    ...(bildablageFehlt ? { bildablage: true as const } : {}),
+    ...(baudienstFehlt ? { baudienst: true as const } : {}),
+  };
+  if (rest) return { ...rest, ...fehlt };
+  return bildablageFehlt
+    ? { art: 'bildablage', ...(baudienstFehlt ? { baudienst: true } : {}) }
+    : { art: 'baudienst' };
 }

@@ -6,6 +6,8 @@ import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import type { Schreiber } from '@shared/ct/sperre';
+import { gemeindeZeitzone } from '@shared/ct/zeit';
+import { juengsteFreigabe, statusZeile } from '@shared/website/bauStatus';
 import { fehltVorDemOnline } from '@shared/website/bildPflicht';
 import { freigabeListe, type Eintrag, type EintragArt, type Ziel } from '@shared/website/freigabe';
 import type { Seite } from '@shared/website/modell';
@@ -121,6 +123,18 @@ export function Freigaben({
   const [meldung, setMeldung] = useState<string | null>(null);
 
   const aktuell = liste.find((e) => e.schluessel === gewaehlt) ?? liste[0] ?? null;
+
+  /**
+   * **Die Zeile des Bau-Dienstes** (W5-4a, E-W39): ist die Website online? Eine ruhige Zeile oben – oder nichts, wenn es keinen
+   * Status zu lesen gab (Website ohne Bau-Dienst, kein Recht, Lesefehler). Gerechnet mit der Uhr beim Zeichnen: Sie wird mit der
+   * Liste neu gelesen (beim Öffnen des Reiters und nach jeder Handlung), nicht in einem eigenen Takt.
+   */
+  const bauZeile = statusZeile(
+    daten.baustatus ?? null,
+    new Date(),
+    juengsteFreigabe(daten.online.stand.staende),
+    gemeindeZeitzone(),
+  );
 
   /**
    * **Fehlt vor dem Veröffentlichen noch etwas?** (Bildbeschreibung, E-W35) – der Hinweis, gerechnet am Entwurf wie in `gibFrei`
@@ -307,6 +321,15 @@ export function Freigaben({
         <div role="status">
           <Leise>{meldung}</Leise>
         </div>
+      )}
+
+      {bauZeile && (
+        <p
+          className={`${styles.bauZeile} ${bauZeile.ton === 'warnung' ? styles.bauZeileWarnung : ''}`}
+          role="status"
+        >
+          {bauZeile.text}
+        </p>
       )}
 
       {liste.length === 0 ? (

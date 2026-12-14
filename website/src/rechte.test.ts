@@ -50,7 +50,14 @@ const N = { ...datenRechteNummernAus(DEFINITIONEN, 'website')!, ...wikiNummernAu
 const KAT: Kategorien = { entwuerfe: 104, veroeffentlicht: 107 };
 /** Die Bildablage, wie der Nachbau sie anlegt: die erste Wiki-Kategorie bekommt 301 – darauf rechnet das Soll in den Tests. */
 const BILDER = 301;
-const KAT_B: Kategorien = { ...KAT, bilder: BILDER };
+/** Die Status-Kategorie des Bau-Dienstes (W5-4a): in den Tests schon da (der Nachbau legt sie sonst mit 200 + Anzahl an). */
+const BAUDIENST = 250;
+const BAUDIENST_KAT = {
+  id: BAUDIENST,
+  shorty: 'baudienst-g344',
+  name: 'Website: Bau-Dienst · Website',
+};
+const KAT_B: Kategorien = { ...KAT, bilder: BILDER, baudienst: BAUDIENST };
 const GRUPPE = 344;
 const ROLLEN = [
   { id: 3290, name: 'Leiter', isLeader: true, isActive: true },
@@ -115,7 +122,7 @@ beforeEach(() => {
   rechte = [];
   aufrufe = [];
   hierarchie = [];
-  kategorien = [];
+  kategorien = [{ ...BAUDIENST_KAT }];
   kategorieAufrufe = [];
   scheitereAnRolle = null;
   wikiKategorien = [];
@@ -509,7 +516,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   it('noch nicht eingerichtet: legt die Kategorie an, setzt die Rechte der Untergruppe und zieht DANACH die Website-Rollen mit ihren heutigen Stufen nach', async () => {
     await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG);
     expect(kategorieAufrufe).toEqual(['POST veroeffentlicht-g347']);
-    const neu = kategorien[0].id;
+    const neu = kategorien.find((k) => k.shorty === 'veroeffentlicht-g347')!.id;
     expect(sortiert(rechte)).toEqual(
       sortiert([...sollOber(neu, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG(neu)]),
     );
@@ -521,14 +528,14 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('die Kategorie aus der Messung (117) wird wiederverwendet – nichts wird angelegt', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG);
     expect(kategorieAufrufe).toEqual([]);
     expect(rechte.filter((x) => x.dataId === 117).length).toBeGreaterThan(0);
   });
 
   it('alte Stufen der Website bleiben: eine Leiter-Rolle, die heute Redakteur ist, wird beim Nachziehen nicht zur Leitung', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     rechte = sollOber(null, [3290, 'redakteur'], [3287, 'redakteur']);
     await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG);
     const leiter = rechte.filter((x) => x.rolle === 3290 && x.dataId === 117).map((x) => x.authId);
@@ -541,7 +548,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('Stufen der Website setzen entzieht keine Untergruppen-Rechte – im Gegenteil, sie gehören zum Soll', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     rechte = [...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG()];
     await rechteSetzen(GRUPPE, KAT, [
       { rolle: 3290, stufe: 'leitung' },
@@ -554,7 +561,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('Herabstufen einer Website-Rolle entzieht auch ihre Rechte an der Untergruppen-Kategorie (sie gehört uns)', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     rechte = [...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG()];
     await rechteSetzen(GRUPPE, KAT, [{ rolle: 3287, stufe: 'keine' }]);
     expect(rechte.some((x) => x.rolle === 3287 && x.dataId === 117)).toBe(false);
@@ -565,7 +572,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('erneut setzen ändert nichts (Soll gegen Ist)', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG);
     aufrufe = [];
     await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG);
@@ -573,7 +580,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('die Leitung der Untergruppe wird je Gruppe festgehalten – der Wert der Website bleibt unberührt', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     await rechteSetzen(GRUPPE, KAT, [{ rolle: 3290, stufe: 'leitung' }]);
     await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG);
     expect(leitungAusWerten(werte)).toEqual([3290]);
@@ -581,7 +588,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('Website-Rollen nachziehen scheitert: eigene Meldung – die Untergruppe IST eingerichtet; der nächste Versuch holt den Rest nach', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     scheitereAnRolle = 3290;
     const e = await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(WebsiteNichtNachgezogen);
@@ -598,7 +605,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
   });
 
   it('Rechte der Untergruppe scheitern: NICHT als „eingerichtet“ gemeldet, die Website-Rollen werden nicht angefasst', async () => {
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     scheitereAnRolle = 3323;
     await expect(untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG)).rejects.toMatchObject({
       status: 503,
@@ -629,7 +636,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
         ist: [],
       },
     ]);
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     rechte = [...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG()];
     w = await ladeWerDarfWas(GRUPPE, KAT);
     expect(w.ist.map((x) => x.stufe)).toEqual(['leitung', 'redakteur', 'keine']);
@@ -645,7 +652,7 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
       art: 'untergruppen',
       untergruppen: [{ name: 'Website – Jugend', art: 'nicht-eingerichtet' }],
     });
-    kategorien = [JUGEND_DA];
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
     rechte = [...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG()];
     expect(await pruefeRechte(GRUPPE, KAT)).toBeNull();
     rechte = [...sollOber(null, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG()];
@@ -792,5 +799,127 @@ describe('Bildablage (W4-1, E-W33): sicherstellen, Rechte daran, Startprüfung',
   it('Lesefehler: kein Hinweis (wie bisher)', async () => {
     leseFehler = true;
     expect(await pruefeRechte(GRUPPE, KAT)).toBeNull();
+  });
+});
+
+describe('Status des Bau-Dienstes (W5-4a): nachrüsten über „Rechte setzen“, Hinweis beim Start', () => {
+  const WAHL = [
+    { rolle: 3290, stufe: 'leitung' as const },
+    { rolle: 3287, stufe: 'redakteur' as const },
+    { rolle: 3296, stufe: 'keine' as const },
+  ];
+  const neueId = () => kategorien.find((k) => k.shorty === 'baudienst-g344')!.id;
+  const baudienstRechte = (rolle: number) =>
+    rechte.filter((x) => x.rolle === rolle && x.dataId === neueId());
+  const POST_BAUDIENST = 'POST baudienst-g344';
+
+  /** Eine schon eingerichtete Website von VOR W5-4a: Entwürfe und Veröffentlicht da, die Status-Kategorie nicht. */
+  beforeEach(() => {
+    kategorien = [];
+    // Die Bildablage ist (wie bei jeder Website von vor W5-4a) schon da – hier geht es nur um die Status-Kategorie.
+    wikiKategorien = [{ id: BILDER, name: 'Website: Bilder · Website' }];
+    wikiSeiten.set(BILDER, [{ identifier: 'seite-1', title: 'Bilder' }]);
+    werte = [
+      {
+        id: 700,
+        dataCategoryId: KAT.entwuerfe,
+        value: JSON.stringify({
+          art: 'website-bilder',
+          fassung: 1,
+          kategorie: BILDER,
+          seite: 'seite-1',
+        }),
+      },
+    ];
+  });
+
+  it('„Rechte setzen“ legt die fehlende Kategorie an – und DANN lesen alle Rollen mit Zugriff sie (nur lesen), „Kein Zugriff“ nichts', async () => {
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    expect(kategorieAufrufe).toEqual([POST_BAUDIENST]);
+    const neu = kategorien.find((k) => k.shorty === 'baudienst-g344')!;
+    expect(neu.name).toBe('Website: Bau-Dienst · Website');
+    for (const rolle of [3290, 3287])
+      expect(
+        baudienstRechte(rolle)
+          .map((x) => x.authId)
+          .sort(),
+      ).toEqual([N.kategorieSehen, N.datenSehen].sort());
+    expect(baudienstRechte(3296)).toEqual([]);
+    // Niemand aus der Gemeinde bekommt Schreibrechte an der Status-Kategorie.
+    expect(rechte.some((x) => x.dataId === neu.id && x.authId === N.datenAnlegen)).toBe(false);
+    expect(rechte.some((x) => x.dataId === neu.id && x.authId === N.datenAendern)).toBe(false);
+  });
+
+  it('die Kategorie entsteht VOR den Rechten (sonst gäbe es nichts, woran man sie vergibt)', async () => {
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    const ersteRechtZeile = aufrufe.findIndex((a) => /^(PUT|DELETE) /.test(a));
+    expect(ersteRechtZeile).toBeGreaterThan(-1);
+    expect(kategorieAufrufe).toEqual([POST_BAUDIENST]);
+    expect(rechte.some((x) => x.dataId === kategorien[0].id)).toBe(true);
+  });
+
+  it('erneut setzen legt nichts doppelt an und ändert keine Rechte', async () => {
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    kategorieAufrufe.length = 0;
+    aufrufe = [];
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    expect(kategorieAufrufe).toEqual([]);
+    expect(aufrufe.filter((a) => /^(PUT|DELETE) /.test(a))).toEqual([]);
+  });
+
+  it('eine schon vorhandene Kategorie (kleinste ID bei Doppelanlage) wird wiederverwendet, nichts angelegt', async () => {
+    kategorien = [
+      { id: 270, shorty: 'baudienst-g344', name: 'doppelt' },
+      { ...BAUDIENST_KAT, id: 260 },
+    ];
+    await rechteSetzen(GRUPPE, KAT, WAHL);
+    expect(kategorieAufrufe).toEqual([]);
+    expect(rechte.some((x) => x.dataId === 260)).toBe(true);
+    expect(rechte.some((x) => x.dataId === 270)).toBe(false);
+  });
+
+  it('Untergruppe einrichten: auch ihre Rollen lesen die Status-Kategorie (die Rollen aller Bereiche sehen den Reiter)', async () => {
+    hierarchie = [
+      { groupId: GRUPPE, children: [JUGEND] },
+      { groupId: JUGEND, parents: [GRUPPE] },
+    ];
+    await untergruppeRechteSetzen(GRUPPE, KAT, { id: JUGEND, name: 'Website – Jugend' }, [
+      { rolle: 3323, stufe: 'leitung' },
+      { rolle: 3320, stufe: 'redakteur' },
+    ]);
+    expect(kategorieAufrufe).toContain(POST_BAUDIENST);
+    for (const rolle of [3323, 3320])
+      expect(
+        baudienstRechte(rolle)
+          .map((x) => x.authId)
+          .sort(),
+      ).toEqual([N.kategorieSehen, N.datenSehen].sort());
+  });
+
+  it('Lesen legt nichts an: ladeWerDarfWas meldet `baudienst: false`, pruefeRechte den Hinweis – kein Schreibaufruf', async () => {
+    rechte = soll([3290, 'leitung'], [3287, 'redakteur']).filter((x) => x.dataId !== BAUDIENST);
+    kategorien = [];
+    const w = await ladeWerDarfWas(GRUPPE, KAT);
+    expect(w.baudienst).toBe(false);
+    expect(await pruefeRechte(GRUPPE, KAT)).toEqual({ art: 'baudienst' });
+    expect(kategorieAufrufe).toEqual([]);
+    expect(schreibAufrufe).toBe(0);
+  });
+
+  it('Kategorie da, aber einer Rolle fehlt das Lesen: der gewöhnliche Hinweis „Rechte weichen ab“, kein Hinweis auf eine fehlende Kategorie', async () => {
+    kategorien = [{ ...BAUDIENST_KAT }];
+    rechte = soll([3290, 'leitung'], [3287, 'redakteur']).filter(
+      (x) => !(x.rolle === 3287 && x.dataId === BAUDIENST),
+    );
+    expect(await pruefeRechte(GRUPPE, KAT)).toEqual({ art: 'abweicht', rollen: ['Mitarbeiter'] });
+    expect((await ladeWerDarfWas(GRUPPE, KAT)).baudienst).toBe(true);
+  });
+
+  it('ein Fehler beim Anlegen der Kategorie (403 / 503) wirft und setzt keine Rechte', async () => {
+    vi.mocked(ctAnfrage).mockImplementationOnce(() =>
+      Promise.reject(new ApiError(403, 'Nur Admin.')),
+    );
+    await expect(rechteSetzen(GRUPPE, KAT, WAHL)).rejects.toMatchObject({ status: 403 });
+    expect(schreibAufrufe).toBe(0);
   });
 });

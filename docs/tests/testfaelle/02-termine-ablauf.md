@@ -1890,7 +1890,7 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
    höchstens die zwei letzten über dem laufenden sichtbar), der nächste trägt „als Nächstes“. Die Zahlen stimmen mit der Live-Ansicht
    überein (Restzeit, Dauer je Punkt, Zeitkonto).
 6. Die Infos stehen klein unter ihrem Punkt („TECHNIK …“); bei erledigten und weggelassenen Punkten stehen keine.
-7. Adresse mit `&aufbau=liste`: kein „Jetzt“-Kopf und kein Fuß, die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts.
+7. Adresse mit `&aufbau=liste`: kein „Jetzt“-Kopf, unten weiter Zeitkonto · Ende · Uhr; die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts.
    Mit `&erledigt=weg`: erledigte Punkte verschwinden (auch eine Überschrift ohne Punkt darunter und die Linie „Beginn“, wenn davor
    nichts mehr steht). Mit `&infos=keine` stehen keine Infos, mit `&infos=<Nummer>` nur die dieser Dienstgruppe.
 8. Fenster größer/kleiner ziehen (z. B. 1000×560): Die Ansicht **bleibt** „Ablauf“ – sie wechselt nie nach der Größe.

@@ -849,8 +849,8 @@ quer). Jeder Bildschirm zeigt, was **in seiner Adresse** steht – gespeichert w
 - `voll`, `klein`, `zeit`: festlegen, unabhängig von der Größe.
 - **`ablauf`**: der ganze Ablauf wie in der Live-Ansicht, für einen Monitor am Bühnenrand. **Nur fest wählbar, nie nach der Größe.**
   Dazu drei Angaben hinter `ansicht=ablauf`:
-  - `aufbau=liste`: nur die Liste (Vorgabe `jetzt`: „Jetzt“ groß oben mit Zuständigen und Restzeit, unten Zeitkonto · Ende · Uhr;
-    bei `liste` steht die Restzeit als „noch m:ss“ in der Zeile des laufenden Punkts).
+  - `aufbau=liste`: ohne „Jetzt“-Kopf, mehr Platz für die Liste; die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts
+    (Vorgabe `jetzt`: „Jetzt“ groß oben mit Zuständigen und Restzeit). Unten stehen in beiden Zeitkonto · Ende · Uhr.
   - `erledigt=weg`: erledigte Punkte (samt Linie „Beginn“ davor und Überschriften ohne Punkt darunter) verschwinden (Vorgabe `grau`:
     abgeblendet mit Häkchen, höchstens die zwei letzten über dem laufenden Punkt).
   - `infos=keine` oder `infos=5,6`: die Infos der Dienstgruppen unter den Punkten (Vorgabe: alle). Zahlen = Dienstgruppen-IDs.

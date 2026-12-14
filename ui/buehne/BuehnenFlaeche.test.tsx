@@ -113,11 +113,12 @@ describe('BuehnenFlaeche – Fassung „ablauf“ (A17-4b)', () => {
     expect(z[3].textContent).toContain('als Nächstes');
   });
 
-  it('Aufbau „liste“: kein Kopf „Jetzt“, kein Fuß; die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts', () => {
+  it('Aufbau „liste“: kein Kopf „Jetzt“, aber unten Zeitkonto · Ende; die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts', () => {
     zeigen('laeuft', { aufbau: 'liste' });
     const f = flaeche();
-    expect(f.textContent).not.toContain('Zeitkonto');
-    expect(f.textContent).not.toContain('Ende voraussichtlich');
+    expect(f.textContent).not.toContain('Jetzt');
+    expect(f.textContent).toContain('Zeitkonto');
+    expect(f.textContent).toContain('Ende voraussichtlich');
     expect(zeilen()[2].textContent).toContain('noch 24:01');
   });
 

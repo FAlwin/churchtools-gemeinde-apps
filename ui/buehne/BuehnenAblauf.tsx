@@ -151,7 +151,8 @@ export function BuehnenAblauf({
           );
         })}
       </ol>
-      {a.art === 'jetzt' && aufbau === 'jetzt' && (
+      {/* Zeitkonto · Ende · Uhr in beiden Aufbauten (Entwurf A und B, Alwin 14.12.2026) – solange ein Punkt dran ist. */}
+      {a.art === 'jetzt' && (
         <div className={styles.fuss}>
           {a.konto && (
             <span>

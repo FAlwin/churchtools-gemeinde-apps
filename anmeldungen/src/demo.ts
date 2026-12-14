@@ -765,15 +765,23 @@ export function demoStarten(fall: string): void {
     const heute = tag(0).slice(0, 10);
     // A5b: Die Demo-Person (`/whoami`: Nummer 1) hat die ersten beiden gespeichert und darf sie entfernen (⋯ „Entfernen“);
     // die dritte stammt von Person 2 – ohne „Daten löschen“ (die Demo gibt es nicht) hat sie kein ⋯.
-    for (const [name, gruppe, art, von] of [
-      ['Lobpreisfreizeit', 'Lobpreisteam', 'freizeit', 1],
-      ['Gemeindeessen', 'Technikteam', 'einfach', 1],
-      ['Kinderfest', 'Kinderteam', 'einfach', 2],
+    // A5c: Die erste bringt 40 Plätze mit Warteliste mit, die zweite 25 ohne, die dritte (wie Vorlagen von vor A5c) nichts.
+    for (const [name, gruppe, art, von, plaetze] of [
+      ['Lobpreisfreizeit', 'Lobpreisteam', 'freizeit', 1, { max: 40, warteliste: true }],
+      ['Gemeindeessen', 'Technikteam', 'einfach', 1, { max: 25, warteliste: false }],
+      ['Kinderfest', 'Kinderteam', 'einfach', 2, undefined],
     ] as const)
       DATEN.werte.push({
         id: 300 + DATEN.werte.length,
         dataCategoryId: 54,
-        value: vorlageWert({ name, gruppe, heute, einstellungen: neueEinstellungen(art), von }),
+        value: vorlageWert({
+          name,
+          gruppe,
+          heute,
+          einstellungen: neueEinstellungen(art),
+          von,
+          plaetze,
+        }),
       });
     // B3: Lieblingsfarben des Teams – derselbe Speicher wie die Vorlagen (ein Wert mit anderer `art`).
     DATEN.werte.push({

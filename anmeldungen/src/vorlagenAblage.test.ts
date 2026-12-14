@@ -121,7 +121,12 @@ describe('Einrichten im Hintergrund', () => {
 });
 
 describe('alsVorlageSpeichern', () => {
-  const v = { name: 'Freizeit', gruppe: 'Team', einstellungen: neueEinstellungen('freizeit') };
+  const v = {
+    name: 'Freizeit',
+    gruppe: 'Team',
+    einstellungen: neueEinstellungen('freizeit'),
+    plaetze: { max: 30, warteliste: true },
+  };
 
   it('ein Admin richtet vorher die Ablage ein, dann wird gespeichert (Absage-Text für fehlende Ablage)', async () => {
     const sichern = vi.mocked(
@@ -225,7 +230,12 @@ describe('entferneVorlage (A5b)', () => {
 });
 
 describe('alsVorlageSpeichern schreibt die speichernde Person (A5b)', () => {
-  const v = { name: 'Freizeit', gruppe: 'Team', einstellungen: neueEinstellungen('freizeit') };
+  const v = {
+    name: 'Freizeit',
+    gruppe: 'Team',
+    einstellungen: neueEinstellungen('freizeit'),
+    plaetze: { max: 30, warteliste: true },
+  };
   beforeEach(() => {
     admin.mockResolvedValue(false);
     id.mockResolvedValue(7);
@@ -242,5 +252,32 @@ describe('alsVorlageSpeichern schreibt die speichernde Person (A5b)', () => {
     whoami.mockRejectedValue(new ApiError(503, 'weg'));
     await alsVorlageSpeichern(v);
     expect(speichern.mock.calls[0][2]).toMatchObject({ von: null });
+  });
+});
+
+describe('alsVorlageSpeichern gibt die Plätze der Quelle weiter (A5c)', () => {
+  beforeEach(() => {
+    admin.mockResolvedValue(false);
+    id.mockResolvedValue(7);
+    speichern.mockResolvedValue('neu');
+    whoami.mockResolvedValue({ id: 5 });
+  });
+
+  it('Zahl und Warteliste landen in der Vorlage; unbegrenzt bleibt unbegrenzt', async () => {
+    const e = neueEinstellungen('freizeit');
+    await alsVorlageSpeichern({
+      name: 'A',
+      gruppe: 'T',
+      einstellungen: e,
+      plaetze: { max: 12, warteliste: true },
+    });
+    expect(speichern.mock.calls[0][2]).toMatchObject({ plaetze: { max: 12, warteliste: true } });
+    await alsVorlageSpeichern({
+      name: 'B',
+      gruppe: 'T',
+      einstellungen: e,
+      plaetze: { max: null, warteliste: false },
+    });
+    expect(speichern.mock.calls[1][2]).toMatchObject({ plaetze: { max: null, warteliste: false } });
   });
 });

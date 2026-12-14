@@ -462,7 +462,7 @@ describe('Mails im Freigabe-Weg (W3b-3): Einreichen, Löschen anfragen, Veröffe
     await veroeffentlichen();
     const text = (await screen.findByText(/Ob die Mail rausging, ist unklar/)).textContent ?? '';
     expect(text).toContain(
-      'Die Seite ist online. Ihr Status ließ sich aber gerade nicht zurücksetzen',
+      'Die Seite ist freigegeben. Ihr Status ließ sich aber gerade nicht zurücksetzen',
     );
   });
 });

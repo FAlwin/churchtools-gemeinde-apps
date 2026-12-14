@@ -125,8 +125,9 @@ const MAIL_TEXTE: Record<
   freigeben: {
     gesendet: 'Wer eingereicht hatte, ist per Mail benachrichtigt.',
     wem: 'die Einreichenden',
-    unklar: 'Ob die Mail rausging, ist unklar. Bitte nicht noch einmal freigeben – es ist online.',
-    trotzdem: 'Es ist trotzdem online.',
+    unklar:
+      'Ob die Mail rausging, ist unklar. Bitte nicht noch einmal freigeben – es ist schon freigegeben.',
+    trotzdem: 'Es ist trotzdem freigegeben.',
   },
 };
 

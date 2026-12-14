@@ -41,10 +41,10 @@ export function Einrichtung({ start, onEingerichtet }: Props) {
 
   return (
     <section className={styles.karte} aria-labelledby="einrichtung-titel">
-      <h2 id="einrichtung-titel">Gebetsabend</h2>
+      <h2 id="einrichtung-titel">Gemeinde-Stream</h2>
       {stand === 'einrichten' && (
         <>
-          <p>Der Gebetsabend ist noch nicht eingerichtet.</p>
+          <p>Der Gemeinde-Stream ist noch nicht eingerichtet.</p>
           <p className={styles.leise}>
             Beim Einrichten legt die Erweiterung zwei Bereiche für ihre Daten an: „Zugang“ und
             „Einstellungen“. Danach vergibst du die Rechte für die Mitglieder und die Technik.
@@ -60,8 +60,8 @@ export function Einrichtung({ start, onEingerichtet }: Props) {
       )}
       {stand === 'fehlt' && (
         <p>
-          Der Gebetsabend ist noch nicht eingerichtet, oder dir fehlt das Recht dazu. Bitte wende
-          dich an die Verwaltung deiner Gemeinde.
+          Der Gemeinde-Stream ist noch nicht eingerichtet, oder dir fehlt das Recht dazu. Bitte
+          wende dich an die Verwaltung deiner Gemeinde.
         </p>
       )}
     </section>

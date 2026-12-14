@@ -56,7 +56,7 @@ async function oeffnen(kalender: number | null = 2) {
   });
 }
 
-const auswahl = () => screen.getByLabelText<HTMLSelectElement>('Kalender des Gebetsabends');
+const auswahl = () => screen.getByLabelText<HTMLSelectElement>('Kalender der Übertragungen');
 const wort = () => screen.getByLabelText<HTMLInputElement>('Termin erkennen am Wort im Titel');
 
 beforeEach(() => {
@@ -142,7 +142,7 @@ describe('EinstellungenFenster', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.queryByLabelText('Kalender des Gebetsabends')).toBeNull();
+    expect(screen.queryByLabelText('Kalender der Übertragungen')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('ChurchTools antwortet gerade nicht');
     expect(screen.getByRole('button', { name: 'Speichern' })).toHaveProperty('disabled', true);
   });
@@ -165,7 +165,7 @@ describe('EinstellungenFenster', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.queryByLabelText('Kalender des Gebetsabends')).toBeNull();
+    expect(screen.queryByLabelText('Kalender der Übertragungen')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('ChurchTools antwortet gerade nicht');
     expect(screen.getByRole('button', { name: 'Speichern' })).toHaveProperty('disabled', true);
   });

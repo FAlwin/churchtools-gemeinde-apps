@@ -488,3 +488,138 @@ Admin die Erweiterung einmal geöffnet hat. Es bekommt nur Lesen, nie Ändern.
 - **Historie:** 11.12.2026 (Alwin; gemessen in der Test-Instanz: Rolle „Leiter“ ohne Recht auf die Einstellungs-Kategorie sah „Erst einrichten“)
 
 </details>
+
+### TF-ANM-17 · Eigene Vorlage merkt sich Plätze und Warteliste
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz und eine Wegwerf-Veranstaltung (Entwurf genügt), die du
+in der Leitung bearbeiten darfst.
+
+**Das muss passieren:** Eine Veranstaltung, die aus „Eure Vorlagen“ entsteht, beginnt mit denselben Plätzen und derselben
+Warteliste wie die Veranstaltung, aus der die Vorlage gespeichert wurde – aber ohne deren Anmeldezeitraum.
+
+1. In der Wegwerf-Veranstaltung unter **Anmeldung** die Plätze auf **12** setzen, die Warteliste **einschalten** und einen
+   Anmeldezeitraum eintragen. Dann im ⋯-Menü **Als Vorlage speichern**.
+2. **Neue Veranstaltung**, Name eintragen, unter „Eure Vorlagen“ die gerade gespeicherte Vorlage wählen, **Anlegen**.
+3. In der neuen Veranstaltung stehen **12 Plätze** mit **Warteliste**; der Anmeldezeitraum ist **leer** (nicht der der alten).
+4. Gegenprobe: Plätze der Wegwerf-Veranstaltung auf **unbegrenzt** stellen, Warteliste aus, erneut **Als Vorlage speichern**
+   (gleicher Name ersetzt) – eine neue Veranstaltung daraus ist wieder unbegrenzt, ohne Warteliste.
+5. Gegenprobe: „Leer beginnen“ und ein Vorschlag aus „Vorschläge zum Start“ legen weiter unbegrenzt an.
+6. Aufräumen: die Test-Veranstaltungen und die Vorlage entfernen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/vorlagenAblage.ts`, `anmeldungen/src/vorlagenAblage.ts`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/NeueVeranstaltung.tsx`, `anmeldungen/src/VeranstaltungSeite.tsx`
+- **Automatisiert:** ja – `vorlagenAblage.test.ts` (shared: Wert hin und zurück, alte Werte ohne Feld, ungültige Angaben), `vorlagenAblage.test.ts` (Erweiterung: Plätze der Quelle werden mitgegeben), `einrichten.test.ts` (setzt Plätze/Warteliste, Zeitraum unberührt, Fehlerfall), `NeueVeranstaltung.test.tsx` (nur aus eigener Vorlage, Fehler nach dem Anlegen), `VeranstaltungSeite.test.tsx`
+- **Historie:** A5c (Alwin, 14.12.2026); „Wie eine frühere“ unverändert (ChurchTools-Kopie)
+
+</details>
+
+### TF-ANM-18 · Karte „Für wen?“ in „Vorbereiten“
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz; ein Konto, das die Veranstaltung bearbeiten darf (Leitung **mit**
+Recht, die Gruppe zu bearbeiten) und eines, das es nicht darf; in ChurchTools unter Stammdaten der Gruppen ein paar Zielgruppen
+(Männer, Frauen, Kinder …) und Altersgruppen (z. B. 0-12, 13-17). **Nur Test-Instanz.**
+
+**Das muss passieren:** In „Vorbereiten“, Schritt 1 „Was & wann“, steht die Karte „Für wen?“ – „Für alle“, solange nichts gewählt
+ist. „Bearbeiten“ öffnet ein Fenster mit Zielgruppe (Liste mit „Keine – für alle“) und Altersgruppen (Haken). Nach „Speichern“
+zeigt die Karte die Namen, und in ChurchTools steht an der Gruppe dieselbe Zielgruppe und Altersgruppe (auch in der CT-App).
+„Rückgängig“ stellt den alten Stand zurück.
+
+1. Veranstaltung öffnen, Vorbereiten, Schritt 1: Karte „Für wen?“ = „Für alle“.
+2. **Bearbeiten**: Zielgruppe **Frauen**, Altersgruppe **13-17** wählen, **Speichern**. Karte zeigt „Frauen“ und „13-17“.
+3. In ChurchTools die Gruppe ansehen: Zielgruppe und Altersgruppe sind gesetzt (nicht nur die Karte).
+4. **Rückgängig**: Karte wieder „Für alle“, in ChurchTools leer.
+5. Fehlende Altersgruppe: Im Fenster steht der Hinweis „Fehlt eine Altersgruppe (z. B. 0–12)? Ein Admin legt sie in ChurchTools unter
+   Stammdaten der Gruppen an.“ – Admin legt „0-12“ an, Seite neu laden, die Gruppe ist wählbar.
+6. Mit dem Konto **ohne** Gruppenrecht speichern: eine verständliche Meldung im Fenster (nicht „nicht übernommen“), nichts geändert.
+7. Kann die Person die Stammdaten nicht lesen: Die Karte zeigt „nicht lesbar“ und hat keinen „Bearbeiten“-Knopf.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/FuerWenFenster.tsx`, `anmeldungen/src/VorbereitenKarten.tsx`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/fuerWen.ts`
+- **Automatisiert:** teilweise – `einrichten.test.ts` (`speichereFuerWen` flach, nachlesen, 403, Rückgängig; `ladeFuerWenStammdaten`), `FuerWenFenster.test.tsx`, `Vorbereiten.test.tsx` (Karte); die Stammdaten (`/group/targetgroups`, `/group/agegroups`) sind gemessen, ob die Karte sie in der Test-Instanz richtig zeigt, nur dort zu sehen
+- **Historie:** neu mit L3 (14.12.2026)
+
+</details>
+
+### TF-ANM-19 · Früher Angemeldete zu ChurchTools einladen (Bestand einladen)
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz; ein Admin-Konto, ein Konto der **Leitung einer Veranstaltung ohne Admin-Rechte**
+(in der Gruppe Leiter-Rolle der Gruppenart „Anmeldung“), eine Veranstaltung mit ein paar Anmeldungen (darunter eine Familie mit Kind) und eine
+**Testperson mit einer E-Mail-Adresse, die du lesen kannst** – nie eine echte Person einladen. Die Einladung zu ChurchTools muss
+eingerichtet sein. **Nur Test-Instanz.**
+
+**Das muss passieren:** „Einrichten“ gibt der Leitung das Recht, Personen einzuladen. Die Leitung sieht an jeder Person das Etikett
+„Zugang zu ChurchTools“ und im ⋯ der Person „Zu ChurchTools einladen“; nach der Rückfrage kommt die Mail, das Etikett heißt danach
+„eingeladen“, und `invitationStatus` steht in ChurchTools auf `pending`. Wer schon einen Zugang hat, bekommt keinen Eintrag; ein Kind wird
+nie selbst eingeladen.
+
+1. Als **Admin** in den Einstellungen der Gemeinde, „Einladung zu ChurchTools“: Steht dort „Fehlt noch: das Recht der Leitung, Personen zu
+   ChurchTools einzuladen“, auf **Einrichten** klicken – danach steht dort „eingerichtet“. In ChurchTools hat die Leiter-Rolle der
+   Gruppenart „Anmeldung“ nun „Gruppenmitglieder zu ChurchTools einladen“.
+2. Als **Leitung ohne Admin**: in der Veranstaltung Bereich „Anmeldungen“, eine Anmeldung öffnen. An jeder Person steht ein Etikett (hat
+   Zugang / eingeladen / möchte Zugang / kein Zugang); in der Tabelle gibt es die Spalte „Zugang zu ChurchTools“ (über „Spalten wählen“;
+   Filter und Sortieren gehen).
+3. Die Testperson: im ⋯ **Zu ChurchTools einladen** – die Rückfrage nennt Name und Adresse und sagt, dass sich die Mail nicht zurückholen lässt –
+   **Einladung schicken**. Oben im Fenster steht „Einladung an … geschickt“, das Etikett heißt **eingeladen**, die Mail kommt an. In ChurchTools
+   (Person, „Einladung“) steht `pending`.
+4. Dieselbe Person noch einmal: im ⋯ steht **Noch einmal zu ChurchTools einladen**, die Rückfrage sagt, dass schon eine Einladung unterwegs ist.
+5. Nimmt die Testperson die Einladung an (Mail), steht an ihr **hat Zugang** und im ⋯ **kein** Eintrag mehr.
+6. **Kind:** Bei einer Anmeldung mit Kind (unter 16, oder weitere Person ohne Geburtstag) steht im ⋯ des Kindes „‹Name der ersten Person› (Kontakt)
+   einladen“ – eingeladen wird die erste Person, nie das Kind. Ist der Kontakt abgesagt (oder bei „Kinder anmelden“), gibt es im ⋯ nur den Hinweis,
+   keinen Knopf „Einladung schicken“.
+7. **Ohne Recht:** Das Recht „Gruppenmitglieder zu ChurchTools einladen“ der Leiter-Rolle in ChurchTools entfernen, die Seite neu laden: Das ⋯
+   mit „Zu ChurchTools einladen“ ist weg, die Etiketten bleiben. Danach in den Einstellungen der Gemeinde **Einrichten** – das Recht ist wieder da.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/einladung.ts`, `anmeldungen/src/zugangEinladen.ts`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/AnmeldungAktion.tsx`, `anmeldungen/src/mitglieder.ts`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/zugang.ts`, `shared/anmeldung/zugangStatus.ts`, `shared/anmeldung/einladung.ts`, `shared/anmeldung/tabelle.ts`, `shared/anmeldung/tabellenFilter.ts`
+- **Automatisiert:** teilweise – `zugang.test.ts` (Zustand, Kind-Regel E118, Kontakt, Spalte/Filter), `zugangEinladen.test.ts` (Ablauf, 403, unklar, nicht übernommen), `einladung.test.ts` (Recht ergänzen, fehlt, 403/503 beim Lesen), `AnmeldungAnsehen.einladen.test.tsx`, `rechte.test.ts`; die echte Mail und `invitationStatus` nur in der Test-Instanz zu sehen
+- **Historie:** neu mit L5 (14.12.2026); Recht `+invite person` (authId 10103) gemessen Test + Live am 14.12.2026
+
+</details>
+
+### TF-ANM-20 · Einladung zu ChurchTools einrichten und Haken im öffentlichen Formular
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz; ein **Admin-Konto** (Gruppen-Admin, für die Einstellungen der Gemeinde);
+eine freigegebene Veranstaltung mit Anmeldeformular; zwei **neue Testpersonen mit Adressen, die du lesen kannst** (z. B. eigene
++Adressen) – nie die Adresse einer echten Person eintippen, die Test-Instanz verschickt echte Mails. Das öffentliche Formular ist
+dasselbe für Test und Live: Es zeigt den Haken nur, wenn die Veranstaltung eine Einladungsgruppe kennt. **Nur Test-Instanz.**
+
+**Das muss passieren:** „Einrichten“ legt die Gruppe „Zugang zu ChurchTools“ an (oder holt Fehlendes nach). Nach einmal Speichern
+zeigt das Formular der Veranstaltung am Ende, vor „Verbindlich anmelden“, den **freiwilligen, nicht vorausgewählten** Haken. Mit
+Haken folgt nach der Anmeldung eine zweite Anmeldung in die Einladungsgruppe; ohne Haken passiert nichts weiter. Die Anmeldung zur
+Veranstaltung gilt in jedem Fall.
+
+1. Als **Admin**: Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu ChurchTools“**. Steht dort „Noch nicht
+   eingerichtet“, erst die Einstellungen oben speichern, dann **Einrichten**. Danach: „✓ Eingerichtet: Gruppe „Zugang zu ChurchTools“
+   (Nr. …)“.
+2. In ChurchTools die Gruppe ansehen: öffentlich, nimmt Anmeldungen an (sofort aufnehmen), keine Obergruppe, Ablauf mit dem Schritt
+   „Einladung zu ChurchTools“ ist an; die Leiter-Rolle der Gruppenart „Anmeldung“ hat „Gruppenmitglieder zu ChurchTools einladen“.
+   In der Startseite der Erweiterung erscheint die Gruppe **nicht** als Veranstaltung und nicht unter „Ohne Anmeldeformular“.
+3. Das öffentliche Formular der Veranstaltung öffnen, **bevor** sie gespeichert wurde: kein Haken (ältere Veranstaltungen kennen die
+   Gruppe noch nicht).
+4. Die Veranstaltung in der Erweiterung **einmal speichern** (irgendeine kleine Änderung), Formular neu laden: Am Ende steht der Haken
+   „Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden. Dazu bekomme ich eine Einladung per E-Mail.“ –
+   **nicht** angehakt.
+5. **Mit Haken** als Testperson 1 anmelden: Die Ergebnis-Seite meldet die Anmeldung und dazu „Für den Zugang zu ChurchTools kommt eine
+   eigene E-Mail zum Bestätigen – danach folgt die Einladung.“ Es kommt die Bestätigungsmail von ChurchTools; nach dem Klick darin
+   ist die Person aktives Mitglied der Einladungsgruppe und hat in ChurchTools die Einladung (`invitationStatus` `pending`, Mail kommt).
+6. **Ohne Haken** als Testperson 2 anmelden: angemeldet, **kein** Satz zum Zugang, keine Bestätigungsmail für den Zugang, nicht in
+   der Einladungsgruppe.
+7. Im Fenster der Erweiterung „Anmelden“ (Login) und im Baukasten des Designs gibt es den Haken nicht. Die Vorschau der
+   Veranstaltung zeigt ihn, wenn sie die Gruppe kennt – abgeschickt wird dort nichts.
+8. Aufräumen: Testpersonen aus der Veranstaltung austragen (die Mitgliedschaft in der Einladungsgruppe ist der Nachweis der
+   Einwilligung und darf bleiben).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/einladung.ts`, `anmeldungen/src/EinladungBereich.tsx`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/gemeinde.ts`, `shared/anmeldung/einladung.ts`, `formular/src/senden.ts`, `ui/anmeldeformular/AnmeldeFormular.tsx`, `ui/anmeldeformular/FormularErgebnis.tsx`, `ui/anmeldeformular/useAbsenden.ts`, `ui/anmeldeformular/gemeindeAblage.ts`
+- **Automatisiert:** teilweise – `einladung.test.ts` (Einrichten, Nachlesen, Recht ergänzen), `EinladungBereich.test.tsx`, `gemeinde.test.ts`, `einrichten.test.ts` (Nummer in den Einstellungen der Veranstaltung, E115), `formular/src/einladung.test.tsx` (Haken an/aus, zweite Anmeldung, Fehler ändert die Anmeldung nicht), `shared/anmeldung/einladung.test.ts`; die echten Mails und die Bestätigung durch ChurchTools (E116) nur in der Test-Instanz zu sehen
+- **Historie:** neu mit L6 (14.12.2026) für L4 (#1354, abgenommen 14.12.2026: Gruppe 454, Lena 460 mit Haken, Moritz 463 ohne)
+
+</details>

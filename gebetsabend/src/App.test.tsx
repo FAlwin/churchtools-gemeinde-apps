@@ -29,13 +29,13 @@ const start = (teil: Partial<Start> = {}): Start => ({
 beforeEach(() => laden.mockReset());
 afterEach(cleanup);
 
-describe('Gebetsabend: Kopf und „Einstellungen“ als letzter Reiter (E24, B8b)', () => {
+describe('Gemeinde-Stream: Kopf und „Einstellungen“ als letzter Reiter (E24, B8b)', () => {
   it('mit dem Recht: Reiter „Start“ · „Einstellungen“ (letzter); kein Knopf im Kopf; der Reiter öffnet das Fenster', async () => {
     laden.mockResolvedValue(start({ einstellungenAendern: true }));
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Hallo Alwin' })).toBeTruthy();
     // Nur der App-Name, ohne Gemeinde.
-    expect(screen.getByText('Gebetsabend')).toBeTruthy();
+    expect(screen.getByText('Gemeinde-Stream')).toBeTruthy();
     expect(screen.queryByText(/ECG Donrath/)).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Bereiche' });
     const namen = within(nav)

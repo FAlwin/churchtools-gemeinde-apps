@@ -1,6 +1,6 @@
 /**
  * **Ein Lauf des Bau-Dienstes** (Bauplan Website W5-2, lokal): liest die Veröffentlicht-Kategorien aus ChurchTools, baut die
- * Website (`websiteBauen`, W5-1) und schreibt sie in `ZIEL_ORDNER/aktuell`. Hochladen (W5-3, `hochladen.ts`, verkabelt in `ablauf.ts`) ist ein eigener Schritt danach; Takt und Container kommen in W5-4.
+ * Website (`websiteBauen`, W5-1) und schreibt sie in `ZIEL_ORDNER/aktuell`. Hochladen (W5-3, `hochladen.ts`, verkabelt in `ablauf.ts`) ist ein eigener Schritt danach; Takt und Container: `takt.ts` (W5-4b-1), Image W5-4c/d.
  *
  * **Reihenfolge – und warum:**
  * 1. Zielordner prüfen (`fremdesPruefen`) und Reste eines abgebrochenen Laufs wegräumen – vor allem anderen, auch vor dem Vergleich
@@ -10,7 +10,7 @@
  *    brechen ebenfalls ab, **ohne zu schreiben**: Sonst verschwände die Seite von der Website, nur weil ChurchTools gestottert hat
  *    („vorübergehend ist nicht ungültig“). Alles andere sind Hinweise, es wird gebaut.
  * 4. Zeitzone der Gemeinde, `websiteBauen`.
- * 5. **Unverändert?** Gleicher Fingerabdruck wie beim letzten Bau **und** `aktuell` ist da → nichts tun, nichts holen. (Fehlt
+ * 5. **Unverändert?** Gleicher Fingerabdruck wie beim letzten Bau **und** `aktuell` ist da → nichts tun, nichts holen (außer beim erzwungenen Neubau `erzwingen`: dort entfällt der Vergleich). (Fehlt
  *    `aktuell`, wird neu gebaut – sonst bliebe die Website nach einem gelöschten Ordner für immer leer.)
  * 6. Alles in `.neu-<zeit>` schreiben (Dateien, Bilder, Schriften, Lizenzen); erst wenn es ganz da ist, tauschen. Scheitert etwas,
  *    wird `.neu-<zeit>` gelöscht und `aktuell` bleibt unberührt.
@@ -36,6 +36,7 @@ import { websiteBauen, type BauErgebnis } from '@shared/website/bau/websiteBauen
 import { ctBildAdresse } from '@shared/website/bilder';
 import { kuerzelLesen, kuerzelVeroeffentlicht } from '@shared/website/einrichten';
 import type { OnlineKategorie } from '@shared/website/freigabe';
+import { juengsteFreigabe } from '@shared/website/bauStatus';
 import { websiteLesen } from '@shared/website/speicher';
 import type { Einstellungen } from './einstellungen';
 import {
@@ -69,6 +70,10 @@ export interface LaufErgebnis {
   dauerMs: number;
   /** Fingerabdruck des Stands in `aktuell/` – nur bei `gebaut` und `unveraendert` (W5-3 braucht ihn zum Hochladen). */
   fingerabdruck?: string;
+  /** Die jüngste Freigabe, die der Lauf gelesen hat (`juengsteFreigabe`) – für den Status (W5-4a); fehlt, wenn der Lauf vorher abbrach. */
+  freigabeZeit?: string;
+  /** Die Zeitzone der Gemeinde, wie der Lauf sie gelesen hat (oder der Rückfall) – der Takt rechnet damit „täglich 03:00“. Fehlt, wenn der Lauf vorher abbrach. */
+  zeitzone?: string;
 }
 
 /** Der Stand des letzten Baus in `.baudienst.json`. */
@@ -88,6 +93,8 @@ export interface LaufUmgebung {
   schriftenOrdner?: string;
   /** Für die anonymen Bilder (Standard: `fetch`). */
   holen?: typeof fetch;
+  /** Erzwungener Neubau (W5-4b-1, täglich 03:00): der Vergleich mit dem lokalen Stand (Schritt 5) wird übersprungen. */
+  erzwingen?: boolean;
   jetzt?: () => number;
   log?: (text: string) => void;
 }
@@ -243,6 +250,8 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
   const log = u.log ?? (() => undefined);
   const start = jetzt();
   const ziel = u.einstellungen.zielOrdner;
+  let freigabeZeit: string | undefined;
+  let zeitzoneGelesen: string | undefined;
   const fertig = (
     ergebnis: Ergebnis,
     meldung: string,
@@ -255,6 +264,8 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
     bilder: extra.bilder ?? 0,
     dauerMs: jetzt() - start,
     ...(extra.fingerabdruck ? { fingerabdruck: extra.fingerabdruck } : {}),
+    ...(freigabeZeit ? { freigabeZeit } : {}),
+    ...(zeitzoneGelesen ? { zeitzone: zeitzoneGelesen } : {}),
   });
 
   let neu: string | null = null;
@@ -270,6 +281,7 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
     const online: OnlineKategorie[] = [];
     for (const k of veroeffentlichtKategorien(liste, u.einstellungen.gruppe))
       online.push({ ...k, stand: await websiteLesen(port, modul, k.kategorie) });
+    freigabeZeit = juengsteFreigabe(online.flatMap((o) => o.stand.staende)) ?? undefined;
 
     // 3. Online-Stand; Fehler und blockierende Warnungen brechen ab.
     const stand = bauStand(online);
@@ -285,6 +297,7 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
     // 4. Zeitzone, bauen. Vergangene Termine wären hier VOR dem Bau auszusortieren (der Renderer kennt keine Uhr) –
     //    sobald Termine hereinkommen (W5-5), geschieht das an dieser Stelle, vor `websiteBauen`.
     const zeitzone = zeitzoneAusKonfig(await u.ct.roh('/config')) ?? STANDARD_ZEITZONE;
+    zeitzoneGelesen = zeitzone;
     const bau = websiteBauen(stand, {
       cssText: u.cssText,
       skriptText: u.skriptText,
@@ -303,9 +316,13 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
       fingerabdruck: bau.fingerabdruck,
     };
 
-    // 5. Unverändert?
+    // 5. Unverändert? (Nicht beim erzwungenen Neubau – dort wird alles neu geholt, auch Bilder und Schriften.)
     const letzter = await standLesen(ziel);
-    if (letzter?.fingerabdruck === bau.fingerabdruck && (await istOrdner(join(ziel, AKTUELL))))
+    if (
+      !u.erzwingen &&
+      letzter?.fingerabdruck === bau.fingerabdruck &&
+      (await istOrdner(join(ziel, AKTUELL)))
+    )
       return fertig('unveraendert', 'Unverändert – nichts geschrieben.', zahlen);
 
     // 6. Neu schreiben, dann tauschen.

@@ -1,12 +1,14 @@
-# Gebetsabend – ChurchTools-Erweiterung
+# Gemeinde-Stream (früher Gebetsabend) – ChurchTools-Erweiterung
 
+> **Umbenannt am 14.12.2026:** Die Erweiterung heißt jetzt **„Gemeinde-Stream“** und ist für beliebige interne Übertragungen gedacht (Gottesdienst, Gebetsabend, Mitgliederversammlung …). Das Kürzel **`gebetsabend`** bleibt (Adresse `/ccm/gebetsabend/`, Dateiname dieser Anleitung, Release-Tags `gebetsabend-v…`).
+>
 > **Stand: v0.2.0 (20.11.2026, „Ruhige Bedienung“: Reiterleiste „Start · Einstellungen“ – die Einstellungen sind der letzte Reiter, nur mit Recht; Seitenkopf wie in den anderen Erweiterungen, Fenster liegen immer ganz oben. v0.1.1, 19.11.2026: volle Fensterbreite, Esc schließt Fenster, Fenster am iPhone ruckeln nicht mehr; erste Version v0.1.0 vom 06.11.2026, Bauplan G1–G4).** Die Erweiterung lässt sich installieren und
-> **einrichten** (legt ihre zwei Kategorien an). Danach zeigt sie den **nächsten Termin** und **„Gebetsabend
+> **einrichten** (legt ihre zwei Kategorien an). Danach zeigt sie den **nächsten Termin** und **„Jetzt
 > zuhören“**; die Technik **startet und beendet** die Übertragung direkt in der Seite, sieht **wer zuhört** und stellt
 > den Kalender ein. Die Zuhörer richtet man am besten persönlich ein: anmelden mit „Angemeldet bleiben“, Passwort im
 > Handy speichern, die Seite als Symbol auf den Home-Bildschirm legen.
 
-Der Gebetsabend wird für Gemeindeglieder übertragen, die nicht kommen können – mit Bild und Ton, nur für Personen mit
+Der Gemeinde-Stream überträgt Veranstaltungen für Gemeindeglieder, die nicht kommen können – mit Bild und Ton, nur für Personen mit
 ChurchTools-Zugang und Recht an der Erweiterung. Übertragen wird mit **VDO.Ninja** (Peer-to-Peer im Browser) im
 eingebetteten Fenster; einen Link zum Weitergeben gibt es nicht. Es gibt **keinen eigenen Server**.
 
@@ -17,11 +19,11 @@ eingebetteten Fenster; einen Link zum Weitergeben gibt es nicht. Es gibt **keine
 > [Erweiterungen freischalten](ERWEITERUNG.md#erweiterungen-freischalten).
 
 1. Bei den [Releases](https://github.com/FAlwin/churchtools-gemeinde-apps/releases) die neueste Datei
-   **`gebetsabend-v….zip`** herunterladen (nicht entpacken). Die Releases heißen „Gebetsabend v…“ – nicht verwechseln
+   **`gebetsabend-v….zip`** herunterladen (nicht entpacken). Die Releases heißen „Gemeinde-Stream v…“ – nicht verwechseln
    mit den Releases der anderen Apps.
 2. In ChurchTools: **Administration → Erweiterungen → Erweiterung hinzufügen**.
 3. Ausfüllen:
-   - **Name:** z. B. „Gebetsabend“ – so heißt der Menüpunkt.
+   - **Name:** frei wählbar, z. B. „Gemeinde-Stream“ oder „Gebetsabend“ – so heißt der Menüpunkt.
    - **Kürzel:** genau **`gebetsabend`**. Die Erweiterung ist für diese Adresse gebaut (`/ccm/gebetsabend/`); mit
      einem anderen Kürzel lädt sie nicht.
    - **Im Menü anzeigen:** an.
@@ -37,19 +39,21 @@ mit Fingerabdruck – unten auf der Seite steht die Version, daran erkennt man, 
 Einmal, von jemandem mit dem Recht **„Kategorien erstellen“** bei der Erweiterung (z. B. ein Admin): die Erweiterung
 öffnen → **Einrichten**. Dabei entstehen zwei Kategorien im Speicher der Erweiterung:
 
-- **„Gebetsabend: Zugang“** (Kürzel `zugang`) – Zugangsdaten der laufenden Übertragung (wechseln bei jedem Start).
-- **„Gebetsabend: Einstellungen“** (Kürzel `einstellungen`) – der Kalender des Gebetsabends.
+- **„Gemeinde-Stream: Zugang“** (Kürzel `zugang`) – Zugangsdaten der laufenden Übertragung (wechseln bei jedem Start).
+- **„Gemeinde-Stream: Einstellungen“** (Kürzel `einstellungen`) – der Kalender der Übertragungen.
+
+Bei Installationen vor dem 14.12.2026 heißen die Kategorien noch „Gebetsabend: …“ – das ist nur der Anzeigename, die Kürzel sind gleich geblieben; es funktioniert alles weiter.
 
 Erst danach lassen sich die Rechte auf diese Kategorien vergeben (vorher stehen sie nicht zur Auswahl).
 
 ## Zuhören
 
-Die Seite zeigt eine Karte wie „Als Nächstes“ im Dienstplaner: oben den **nächsten Gebetsabend** aus dem gewählten
-Kalender (Titel enthält „Gebet“; die Technik stellt beides im Reiter **„Einstellungen“** ein), darunter den
-Knopf **„Gebetsabend zuhören“**. Ohne passenden Termin steht schlicht „Gebetsabend“ oben. Wer nicht zur Technik
+Die Seite zeigt eine Karte wie „Als Nächstes“ im Dienstplaner: oben den **nächsten Termin** (mit seinem Titel) aus dem gewählten
+Kalender (die Technik stellt Kalender und Suchwort im Reiter **„Einstellungen“** ein; ohne Suchwort zählt jeder Termin des Kalenders – bei neuen Installationen ist das die Vorgabe, bestehende behalten ihr Suchwort, meist „Gebet“), darunter den
+Knopf **„Jetzt zuhören“**. Ohne passenden Termin steht „Nächste Übertragung“ oben. Wer nicht zur Technik
 gehört, sieht nur diese eine Karte (über die volle Breite wie alle Erweiterungen):
 
-- **Noch keine Übertragung:** Der Knopf ist aus, darüber steht, dass es kurz vor dem Gebetsabend losgeht. Die Seite
+- **Noch keine Übertragung:** Der Knopf ist aus, darüber steht, dass es kurz vor dem Termin losgeht. Die Seite
   fragt alle 20 Sekunden nach und schaltet den Knopf von selbst frei – Neuladen ist nicht nötig.
 - **Läuft:** Ein Tippen öffnet Bild und Ton (ohne Bedienelemente von VDO.Ninja). Am iPhone sperrt
   Safari das Abspielen im eingebetteten Fenster manchmal, bis man selbst ins Bild tippt – dann zeigt das Bild einen
@@ -72,7 +76,7 @@ gehört, sieht nur diese eine Karte (über die volle Breite wie alle Erweiterung
 ## Übertragen (Technik)
 
 Wer zur Technik gehört (die Kategorie „Zugang“ bearbeiten darf), sieht die Seite in **zwei Spalten** wie die Startseite
-des Dienstplaners: links die Karte **„Übertragung“** mit dem Kamerabild, rechts „Wer hört zu?“ und den Gebetsabend; am
+des Dienstplaners: links die Karte **„Übertragung“** mit dem Kamerabild, rechts „Wer hört zu?“ und die Zuhören-Karte; am
 Handy steht alles untereinander.
 
 - **Starten:** „Bild + Ton“ oder „Nur Ton“ wählen und **„Übertragung starten“** tippen – auf dem Gerät im Raum. Das
@@ -109,31 +113,38 @@ Organigramm). Ein Eintrag aus G2 (ohne Version, nur in der Test-Instanz) gilt al
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit deren Sitzung.
 Vergeben werden die Rechte unter **Administration → Berechtigungen**: für die Zuhörer über den **Status** (z. B.
 „Mitglied“), für die Technik über die **Technik-Gruppe**. **Diese Tabelle ist die eine Stelle für alle Rechte des
-Gebetsabends**; braucht eine neue Funktion ein Recht, kommt es hier dazu.
+Gemeinde-Streams**; braucht eine neue Funktion ein Recht, kommt es hier dazu.
 
 | Recht                                                                      | Zuhörer (z. B. Status „Mitglied“) |         Technik-Gruppe          |
 | -------------------------------------------------------------------------- | :-------------------------------: | :-----------------------------: |
-| „Gebetsabend“ sehen (`view`)                                               |                 ✓                 |                ✓                |
+| Die Erweiterung sehen (`view`)                                             |                 ✓                 |                ✓                |
 | Kategorien sehen (`view custom category`): Zugang, Einstellungen           |                 ✓                 |                ✓                |
 | Daten in Kategorie sehen (`view custom data`): Zugang, Einstellungen       |                 ✓                 |                ✓                |
 | Daten in Kategorie erstellen (`create custom data`): Zugang, Einstellungen |                 –                 |                ✓                |
 | Daten in Kategorie bearbeiten (`edit custom data`): Zugang, Einstellungen  |                 –                 |                ✓                |
 | Daten in Kategorie löschen (`delete custom data`): Zugang, Einstellungen   |                 –                 |                ✓                |
 | Kategorien erstellen (`create custom category`)                            |                 –                 | einmalig zum Einrichten (Admin) |
-| Kalender des Gebetsabends sehen                                            |                 ✓                 |                ✓                |
+| Kalender der Übertragungen sehen                                           |                 ✓                 |                ✓                |
 
 > **Den Unterpunkt „-- Alle --“ nirgends anhaken** – er gilt sonst auch für jede künftige Kategorie. Wer „Zugang“
-> bearbeiten darf, kann die Übertragung beenden oder umleiten – deshalb nur die Technik.
+> bearbeiten darf, kann die Übertragung beenden oder umleiten – deshalb nur die Technik. „Bearbeiten“ schließt Löschen
+> ein: ChurchTools lässt einen Wert auch ohne Löschrecht löschen, wenn man ihn bearbeiten darf. Zuhörer haben nur
+> „sehen“ – damit lässt sich nichts ändern oder löschen (403, gemessen 14.12.2026).
 
-**Gemessen (05.11.2026, Test-Instanz):** Ohne „Gebetsabend sehen“ sperrt ChurchTools die Seite selbst („Keine
+**Gemessen (05.11.2026, Test-Instanz):** Ohne „Erweiterung sehen“ sperrt ChurchTools die Seite selbst („Keine
 ausreichende Berechtigung“); die Erweiterung fehlt dann auch in der Modul-Liste. Ohne Kategorie-Recht liefert
 ChurchTools eine leere Liste und beim Direktzugriff auf die Werte per ID **403**. Einfache Mitglieder sehen die
-öffentlichen Kalender, nicht interne wie „Gemeindeleitung“ – der Gebetsabend gehört in einen Kalender, den Mitglieder
+öffentlichen Kalender, nicht interne wie „Gemeindeleitung“ – die Übertragungen gehören in einen Kalender, den Mitglieder
 sehen.
 
 **Zur Sicherheit:** Wer zuhören darf, könnte die Zugangsdaten technisch auslesen und weitergeben. Jeder Start setzt
-deshalb neue Daten – ein weitergegebener Link gilt höchstens einen Abend. Bild und Ton laufen direkt zwischen den
+deshalb neue Daten – ein weitergegebener Link gilt höchstens bis zum nächsten Start. Bild und Ton laufen direkt zwischen den
 Geräten; den Verbindungsaufbau (und, wo nötig, die Umleitung) übernehmen Server von VDO.Ninja.
+Passwort und Name der Zuhörenden stehen in der Adresse **hinter dem `#`** (`shared/gebetsabend/links.ts`): Diesen Teil
+schickt der Browser nicht an den Server von vdo.ninja, sie landen also nicht in dessen Zugriffsprotokollen. Beide VDO.Ninja-Fenster (Sender und Zuhörer) schicken
+keine Herkunft mit (`referrerPolicy="no-referrer"`, 14.12.2026): ChurchTools setzt selbst keine Referrer-Policy, der Browser
+verriete vdo.ninja sonst die Adresse eurer Gemeinde. Siehe
+[DATENSCHUTZ.md](DATENSCHUTZ.md#gemeinde-stream).
 
 ## Für Entwickler
 

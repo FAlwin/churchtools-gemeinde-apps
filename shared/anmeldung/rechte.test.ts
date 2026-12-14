@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { darfAblaeufe, darfAnlegen, darfEinrichten, darfVerschiebenUndLoeschen } from './rechte';
+import {
+  darfAblaeufe,
+  darfAnlegen,
+  darfEinladen,
+  darfEinrichten,
+  darfVerschiebenUndLoeschen,
+} from './rechte';
 
 /** Antworten wie gemessen (12.10.2026, Spike in „Technik“ und Admin). */
 describe('Rechte (A3, #486)', () => {
@@ -36,5 +42,18 @@ describe('darfAblaeufe (A9-1)', () => {
     // Gemessen 24.10.2026: Leitung der Anmeldegruppe ohne das Recht → 403 beim Anlegen.
     expect(darfAblaeufe({ '+admin routines': false, '+edit group infos': true }, {})).toBe(false);
     expect(darfAblaeufe(null, null)).toBe(false);
+  });
+});
+
+describe('darfEinladen (L5, E117)', () => {
+  it('das gruppeninterne Recht `+invite person` genügt, oder global `invite persons`', () => {
+    expect(darfEinladen({ '+invite person': true }, {})).toBe(true);
+    expect(darfEinladen({}, { 'invite persons': true })).toBe(true);
+  });
+  it('nur ein ausdrückliches true zählt – nichts raten', () => {
+    expect(darfEinladen({ '+invite person': false }, { 'invite persons': false })).toBe(false);
+    expect(darfEinladen({ '+invite person': 'true' }, { 'invite persons': 1 })).toBe(false);
+    expect(darfEinladen({ '+edit group infos': true }, {})).toBe(false);
+    expect(darfEinladen(null, undefined)).toBe(false);
   });
 });

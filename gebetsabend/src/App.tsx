@@ -64,7 +64,7 @@ export function App() {
     fertig && start.einstellungenAendern && start.einrichtung.einstellungen !== null;
   return (
     <ErweiterungsSeite
-      app="Gebetsabend"
+      app="Gemeinde-Stream"
       handy={handy}
       zustand={zustand}
       onNochmal={laden}

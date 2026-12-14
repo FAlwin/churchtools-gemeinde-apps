@@ -19,6 +19,7 @@ import {
   type SeitenPruefung,
 } from './gemeinde';
 import { fehlerMeldung } from './zustand';
+import { EinladungBereich } from './EinladungBereich';
 import f from './Formular.module.scss';
 
 /**
@@ -27,7 +28,8 @@ import f from './Formular.module.scss';
  *   Extension“) – geprüft, ob sie antwortet und in ChurchTools als erlaubte Herkunft steht;
  * - welchen Status, Standort und Bereich neue Personen bekommen („einmal je Gemeinde“; ohne nimmt ChurchTools keine
  *   Anmeldung an – gemessen);
- * - die **Zahlarten** (A7-2) – jede Veranstaltung kann einzelne abwählen.
+ * - die **Zahlarten** (A7-2) – jede Veranstaltung kann einzelne abwählen;
+ * - die **Einladung zu ChurchTools** (Paket L, L4) – eigener Bereich mit „Einrichten“ (`EinladungBereich`).
  */
 export function GemeindeFenster({
   onClose,
@@ -244,6 +246,7 @@ export function GemeindeFenster({
           </small>
         </div>
       )}
+      {daten && <EinladungBereich bereit={!vorschlag && !!g?.adresse} />}
       {fehler && (
         <p className={f.fehler} role="alert">
           {fehler}

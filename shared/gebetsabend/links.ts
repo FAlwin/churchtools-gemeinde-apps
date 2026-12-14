@@ -14,6 +14,14 @@
  *    Vollbild**, auch in der ChurchTools-PWA (Messung 05.11.2026, test-05.11e). **Bild-in-Bild** bietet Apple nur in
  *    Safari an, in der PWA nicht – unabhängig vom Player (gegengeprüft mit eigenem `<video>` über das VDO.Ninja-SDK).
  *  - `&label=` des Zuhörers kommt beim Sender als `push-connection-info.label` an („Wer hört zu?“, G4).
+ *
+ * **Passwort und Name stehen im Fragment (`#…`), nicht im Query-Teil** (Datenschutz, 14.12.2026): Den Teil nach dem `#`
+ * schickt der Browser nicht an den Server. Vor vdo.ninja sitzt Cloudflare und protokolliert laut VDO.Ninjas
+ * Datenschutzerklärung die „Full request URL (including query parameters)“ – also sonst Passwort und Vor- und Nachname
+ * jedes Zuhörers. VDO.Ninja liest Fragment und Query gleich (`mergeFragmentParams` in `lib.js`, Fragment gewinnt;
+ * Doku „Fragment URL Parameters“). Stream-Kennung und Technik-Schalter bleiben im Query-Teil wie im Beispiel der Doku.
+ * Gemessen 14.12.2026 auf vdo.ninja (`lib.js?ver=14291`): angefordert wird nur `?view=…&novideo&cleanish`, `session.label`
+ * und `session.password` sind dieselben wie mit Query-Teil.
  */
 import type { Zugang } from './zugang';
 
@@ -45,10 +53,15 @@ export const SENDER_NAME = 'Technik';
 
 const teil = (s: string) => encodeURIComponent(s);
 
+/** Passwort und Name als Fragment – sie gehen nicht an den Webserver von vdo.ninja (siehe Kopf). */
+const geheim = (passwort: string, label: string) =>
+  `#password=${teil(passwort)}&label=${teil(label)}`;
+
 export function senderLink(z: Pick<Zugang, 'streamId' | 'passwort' | 'mitBild'>): string {
   return (
-    `${VDO_BASIS}?push=${teil(z.streamId)}&password=${teil(z.passwort)}` +
-    `&audiodevice=1&videodevice=${z.mitBild ? `1&quality=${QUALITAET}` : 0}&autostart&label=${teil(SENDER_NAME)}`
+    `${VDO_BASIS}?push=${teil(z.streamId)}` +
+    `&audiodevice=1&videodevice=${z.mitBild ? `1&quality=${QUALITAET}` : 0}&autostart` +
+    geheim(z.passwort, SENDER_NAME)
   );
 }
 
@@ -59,7 +72,7 @@ export function zuhoererLink(
 ): string {
   const bild = z.mitBild ? `&bitrate=${BITRATE}&videocontrols` : '&novideo';
   return (
-    `${VDO_BASIS}?view=${teil(z.streamId)}&password=${teil(z.passwort)}` +
-    `${bild}&cleanish&label=${teil(name.trim() || 'Gast')}`
+    `${VDO_BASIS}?view=${teil(z.streamId)}${bild}&cleanish` +
+    geheim(z.passwort, name.trim() || 'Gast')
   );
 }

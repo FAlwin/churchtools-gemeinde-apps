@@ -48,6 +48,12 @@ import {
   type Absage,
   type ListenAnmeldung,
 } from '@shared/anmeldung/liste';
+import {
+  ZUGANG_ERKLAERUNG,
+  ZUGANG_TEXT,
+  ZUGANG_TON,
+  type ZugangZustand,
+} from '@shared/anmeldung/zugangStatus';
 import type { GeladenerStand } from './mitglieder';
 import {
   gezeigteSpalten,
@@ -67,6 +73,8 @@ import {
   wahlGeaendert,
   zellText,
   zellTitel,
+  zugangZustaende,
+  ZUGANG_SPALTE,
   type Sortierung,
   type TabellenModus,
   type TabellenSpalte,
@@ -139,6 +147,20 @@ function AmpelZelle({ fall, leise }: { fall: AmpelFall | null; leise: string }) 
   );
 }
 
+/** **Eine Zelle der Spalte „Zugang zu ChurchTools“** (L5): je Zustand ein Etikett, ohne Zustand „–“. */
+function ZugangZelle({ zustaende, leise }: { zustaende: ZugangZustand[]; leise: string }) {
+  if (zustaende.length === 0) return <small className={leise}>–</small>;
+  return (
+    <>
+      {zustaende.map((z) => (
+        <Etikett key={z} ton={ZUGANG_TON[z]} title={ZUGANG_ERKLAERUNG[z]}>
+          {ZUGANG_TEXT[z]}
+        </Etikett>
+      ))}
+    </>
+  );
+}
+
 function ZahlungPille({ x, kostet }: { x: ListenAnmeldung; kostet: boolean }) {
   if (!kostet || x.betragCent === null || x.betragCent <= 0) return null;
   if (x.bezahlt)
@@ -168,6 +190,7 @@ export function AnmeldungenReiter({
   stichtag,
   heute,
   darf,
+  darfEinladen = false,
   zahlarten,
   gemeinde = null,
   onNeuLaden,
@@ -193,6 +216,8 @@ export function AnmeldungenReiter({
   heute: string;
   /** Darf ändern (bezahlt, Betrag) – ChurchTools prüft es beim Schreiben ohnehin. */
   darf: boolean;
+  /** Darf hier zu ChurchTools einladen (L5) – gibt „Zu ChurchTools einladen“ im ⋯ der Person im Fenster. */
+  darfEinladen?: boolean;
   /** Die Zahlarten dieser Veranstaltung (A7-2). */
   zahlarten: string[];
   /** Name der Gemeinde aus ChurchTools – oben auf der Druckliste (A8). */
@@ -717,6 +742,9 @@ export function AnmeldungenReiter({
         );
       case 'bezahlt':
         return <ZahlungPille x={x} kostet={z.kostet} />;
+      case ZUGANG_SPALTE:
+        // Je Anmeldung: der Zustand jeder Person mit Zustand, jeder einmal (dieselbe Regel wie `zellText`).
+        return <ZugangZelle zustaende={zugangZustaende(x)} leise={a.leise} />;
     }
     if (nachweisArtVon(k) !== null)
       return (
@@ -752,6 +780,8 @@ export function AnmeldungenReiter({
       case 'betrag':
       case 'bezahlt':
         return zelle(k, y.x);
+      case ZUGANG_SPALTE:
+        return <ZugangZelle zustaende={y.p.zugang ? [y.p.zugang] : []} leise={a.leise} />;
     }
     if (nachweisArtVon(k) !== null)
       return <AmpelZelle fall={ampelDerPerson(e.nachweisLage, k, y.p.personId)} leise={a.leise} />;
@@ -1251,6 +1281,7 @@ export function AnmeldungenReiter({
             onGespeichert();
           }}
           mitBestaetigung={mitBestaetigung}
+          darfEinladen={darfEinladen}
           onZurueckholen={
             darf && ausgewaehlt
               ? (b) => {

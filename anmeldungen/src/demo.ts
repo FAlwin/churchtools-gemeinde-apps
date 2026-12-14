@@ -3,7 +3,7 @@
  * nach – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
  * zu sehen und zu bedienen ist. Seit A3 merkt sich die Demo auch, was geschrieben wird (Anlegen,
  * Einrichten, Termine), bis die Seite neu geladen wird. `?demo=leer` zeigt „keine Gruppen",
- * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vorlagen` eine Gemeinde mit drei gespeicherten Vorlagen für „Neue Veranstaltung“ (zwei von der Demo-Person – „Entfernen“ im ⋯ daneben, eine von jemand anderem ohne ⋯; ohne den Zusatz stehen dort die „Vorschläge zum Start“; „Als Vorlage speichern“ im ⋯-Menü einer Veranstaltung legt eine an, bis zum Neuladen; nur mit „Berechtigungen verwalten“, wie in ChurchTools; mit `?demo=vorlagen` ist im Design, Reiter „Farben“, auch schon eine Lieblingsfarbe des Teams gemerkt (B3, #e4003a) – der Stern merkt und entmerkt bis zum Neuladen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Wird nie mitgebaut (siehe `main.tsx`).
+ * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vorlagen` eine Gemeinde mit drei gespeicherten Vorlagen für „Neue Veranstaltung“ (zwei von der Demo-Person – „Entfernen“ im ⋯ daneben, eine von jemand anderem ohne ⋯; ohne den Zusatz stehen dort die „Vorschläge zum Start“; „Als Vorlage speichern“ im ⋯-Menü einer Veranstaltung legt eine an, bis zum Neuladen; nur mit „Berechtigungen verwalten“, wie in ChurchTools; mit `?demo=vorlagen` ist im Design, Reiter „Farben“, auch schon eine Lieblingsfarbe des Teams gemerkt (B3, #e4003a) – der Stern merkt und entmerkt bis zum Neuladen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit L3 zeigt „Vorbereiten“, Schritt 1, die Karte „Für wen?“ (Lobpreisabend: Frauen, 13–17; Bearbeiten ändert bis zum Neuladen); mit `?demo=vertrauen` ist die Liste der Zielgruppen nicht lesbar („nicht lesbar“, kein Bearbeiten). Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Seit L5 zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) die Spalte und das Etikett „Zugang zu ChurchTools“ in allen vier Zuständen (Maria Beispiel hat Zugang, Tom Muster ist eingeladen, Jonas Brenner möchte Zugang – er steht in der Einladungsgruppe 899 –, Ruth Dietrich hat keinen); im Fenster einer Anmeldung gibt es im ⋯ der Person „Zu ChurchTools einladen“ (Tom: „Noch einmal …“; bei Mila und Ben Engel: „Daniel Engel (Kontakt) einladen“; bei Emma und Finn Hartmann – der Kontakt ist selbst ein Kind – nur der Hinweis). Die Leitung hat dafür `+invite person`, mit `?demo=vertrauen` fehlt es (kein Menüpunkt). Einladen wirkt bis zum Neuladen. Wird nie mitgebaut (siehe `main.tsx`).
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
@@ -80,6 +80,8 @@ interface G {
   bild?: string;
   /** Gruppenart; ohne Angabe „Anmeldung“ (5). Die Nachweis-Arten (N1b) sind Art 11. */
   typ?: number;
+  /** Für wen (L3): Zielgruppe und Altersgruppen – flach, wie ChurchTools sie liest und schreibt. */
+  fuerWen?: { targetGroupId?: number | null; ageGroupIds?: number[] };
 }
 
 let naechste = 500;
@@ -437,6 +439,9 @@ const FREIZEIT_PERSONEN = [
   [928, 'Lea', 'Fuchs', '1999-07-21'],
   // N3d: Technik, ohne Eintrag in der Nachweis-Ablage – „noch nicht angefordert“.
   [929, 'Felix', 'Gruber', '1996-03-12'],
+  // L5: Emma (14) meldet ihren kleinen Bruder an – der Kontakt ist selbst ein Kind, also kein Einladen, nur der Hinweis.
+  [930, 'Emma', 'Hartmann', '2012-03-02'],
+  [931, 'Finn', 'Hartmann', '2016-09-14'],
 ].map(([id, firstName, lastName, birthday]) => ({
   id: id as number,
   firstName: firstName as string,
@@ -447,6 +452,15 @@ const FREIZEIT_PERSONEN = [
   zip: '',
   city: '',
 }));
+
+/**
+ * **Einladung zu ChurchTools** (L5) je Person – `invitationStatus`, wie `GET /persons?ids[]=…` ihn liefert. Wer hier nicht
+ * steht, ist `not_invited`. „Einladen“ setzt `pending`, bis zum Neuladen.
+ */
+const EINLADUNG_STATUS = new Map<number, string>([
+  [901, 'accepted'],
+  [903, 'pending'],
+]);
 
 const familie = (seit: string) => ({
   data: [
@@ -504,6 +518,8 @@ const familie = (seit: string) => ({
     ],
     [926, { 73: '0', 74: 'DEMO06', 79: '791' }],
     [927, { 73: '0', 74: 'DEMO06' }],
+    [930, { 73: '0', 74: 'DEMO09', 75: 'Emma Hartmann', 76: '2-Bett-Zimmer', 78: '781' }],
+    [931, { 73: '0', 74: 'DEMO09' }],
     [928, { 73: '0', 74: 'DEMO07', 75: 'Lea Fuchs', 76: '4-Bett-Zimmer', 78: '782' }],
     [
       929,
@@ -585,12 +601,16 @@ function demoGruppen(): Map<number, G> {
     ],
     [
       40,
-      g('Lobpreisabend', 9, beschreibung(tag(20), null, 'Gemeindesaal', fest(0)), {
-        maxMembers: 6,
-        allowWaitinglist: true,
-        signUpOpeningDate: utc(tag(-11)),
-        signUpClosingDate: utc(tag(18)),
-      }),
+      {
+        ...g('Lobpreisabend', 9, beschreibung(tag(20), null, 'Gemeindesaal', fest(0)), {
+          maxMembers: 6,
+          allowWaitinglist: true,
+          signUpOpeningDate: utc(tag(-11)),
+          signUpClosingDate: utc(tag(18)),
+        }),
+        // L3: Karte „Für wen?“ mit Inhalt – Frauen, 13–17 Jahre.
+        fuerWen: { targetGroupId: 3, ageGroupIds: [5] },
+      },
     ],
     [
       43,
@@ -605,6 +625,8 @@ function demoGruppen(): Map<number, G> {
             { artGruppeId: 99, fuer: 'alle' },
           ],
           formular: mitListe(neueEinstellungen('einfach').formular),
+          // L4: kennt eine Einladungsgruppe – die Vorschau zeigt den Haken „Zugang zu ChurchTools“ (der Lobpreisabend nicht).
+          einladungGruppe: 899,
         }),
         { maxMembers: 20 },
         2,
@@ -686,6 +708,8 @@ function demoGruppen(): Map<number, G> {
             nachweise: [
               { artGruppeId: 61, fuer: 'nurWenn', feld: 'frage:bereich', antworten: ['Technik'] },
             ],
+            // L5: kennt die Einladungsgruppe – Spalte und Etikett „Zugang zu ChurchTools“.
+            einladungGruppe: 899,
           },
         ),
         {
@@ -734,6 +758,16 @@ const MITGLIEDER: Record<number, unknown> = {
   40: mitglieder([null, null, null, null, null], 2),
   46: freizeitMitglieder,
   52: mitglieder(['0', '0']),
+  // L5: Die Einladungsgruppe „Zugang zu ChurchTools“ – Alwin leitet sie, Jonas Brenner möchte Zugang, Felix Gruber wartet
+  // (zählt nicht).
+  899: {
+    data: [
+      { personId: 1, groupTypeRoleId: 16, groupMemberStatus: 'active' },
+      { personId: 923, groupTypeRoleId: 15, groupMemberStatus: 'active' },
+      { personId: 929, groupTypeRoleId: 15, groupMemberStatus: 'waiting' },
+    ],
+    meta: { pagination: { lastPage: 1 } },
+  },
 };
 
 const TERMINE: Record<string, unknown>[] = [
@@ -765,15 +799,23 @@ export function demoStarten(fall: string): void {
     const heute = tag(0).slice(0, 10);
     // A5b: Die Demo-Person (`/whoami`: Nummer 1) hat die ersten beiden gespeichert und darf sie entfernen (⋯ „Entfernen“);
     // die dritte stammt von Person 2 – ohne „Daten löschen“ (die Demo gibt es nicht) hat sie kein ⋯.
-    for (const [name, gruppe, art, von] of [
-      ['Lobpreisfreizeit', 'Lobpreisteam', 'freizeit', 1],
-      ['Gemeindeessen', 'Technikteam', 'einfach', 1],
-      ['Kinderfest', 'Kinderteam', 'einfach', 2],
+    // A5c: Die erste bringt 40 Plätze mit Warteliste mit, die zweite 25 ohne, die dritte (wie Vorlagen von vor A5c) nichts.
+    for (const [name, gruppe, art, von, plaetze] of [
+      ['Lobpreisfreizeit', 'Lobpreisteam', 'freizeit', 1, { max: 40, warteliste: true }],
+      ['Gemeindeessen', 'Technikteam', 'einfach', 1, { max: 25, warteliste: false }],
+      ['Kinderfest', 'Kinderteam', 'einfach', 2, undefined],
     ] as const)
       DATEN.werte.push({
         id: 300 + DATEN.werte.length,
         dataCategoryId: 54,
-        value: vorlageWert({ name, gruppe, heute, einstellungen: neueEinstellungen(art), von }),
+        value: vorlageWert({
+          name,
+          gruppe,
+          heute,
+          einstellungen: neueEinstellungen(art),
+          von,
+          plaetze,
+        }),
       });
     // B3: Lieblingsfarben des Teams – derselbe Speicher wie die Vorlagen (ein Wert mit anderer `art`).
     DATEN.werte.push({
@@ -800,6 +842,8 @@ export function demoStarten(fall: string): void {
       groupStatusId: x.status,
       groupTypeId: x.typ ?? 5,
       imageUrl: x.bild ?? null,
+      targetGroupId: x.fuerWen?.targetGroupId ?? null,
+      ageGroupIds: x.fuerWen?.ageGroupIds ?? [],
     },
     settings: x.settings,
   });
@@ -1025,6 +1069,25 @@ export function demoStarten(fall: string): void {
           { id: TEILNEHMER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: false, isDefault: true },
           { id: LEITER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: true },
         ],
+      });
+    }
+    // L3: Stammdaten für „Für wen?“ (gemessen 14.12.2026: zwei Listen). `?demo=vertrauen`: nicht lesbar.
+    if (pfad === '/group/targetgroups' || pfad === '/group/agegroups') {
+      if (fall === 'vertrauen') return antwort({ message: 'Forbidden' }, 403);
+      return antwort({
+        data:
+          pfad === '/group/targetgroups'
+            ? [
+                { id: 1, name: 'everyone', nameTranslated: 'Jeder' },
+                { id: 2, name: 'men', nameTranslated: 'Männer' },
+                { id: 3, name: 'women', nameTranslated: 'Frauen' },
+                { id: 4, name: 'kids', nameTranslated: 'Kinder' },
+              ]
+            : [
+                { id: 1, name: '0-12', start: 0, end: 12 },
+                { id: 5, name: '13-17', start: 13, end: 17 },
+                { id: 6, name: '18+', start: 18, end: null },
+              ],
       });
     }
     if (pfad === '/group/grouptypes') {
@@ -1404,6 +1467,8 @@ export function demoStarten(fall: string): void {
             '+create group': id === 9 ? [5] : 0,
             '+edit group infos': leitung,
             '+edit group basic settings': leitung,
+            // L5 (E117): Die Leitung darf einladen – `?demo=vertrauen` ohne das Recht (kein Menüpunkt).
+            '+invite person': leitung && fall !== 'vertrauen',
           },
         },
       });
@@ -1502,12 +1567,24 @@ export function demoStarten(fall: string): void {
       Object.assign(p, body);
       return antwort({ data: p });
     }
+    // L5: Einladen – wie ChurchTools: schickt die Mail und setzt den Status auf `pending` (bis zum Neuladen).
+    r = /^\/persons\/(\d+)\/invite$/.exec(pfad);
+    if (r && m === 'POST') {
+      const p = [...DEMO_PERSONEN, ...NACHWEIS_PERSONEN, ...FREIZEIT_PERSONEN].find(
+        (x) => x.id === Number(r![1]),
+      );
+      if (!p) return antwort({}, 404);
+      if (fall === 'vertrauen')
+        return antwort({ message: 'Forbidden', messageKey: 'error.forbidden' }, 403);
+      EINLADUNG_STATUS.set(p.id, 'pending');
+      return antwort({ data: {} });
+    }
     if (pfad === '/persons' && m === 'GET' && url.searchParams.has('ids[]')) {
       const ids = url.searchParams.getAll('ids[]').map(Number);
       return antwort({
-        data: [...DEMO_PERSONEN, ...NACHWEIS_PERSONEN, ...FREIZEIT_PERSONEN].filter((p) =>
-          ids.includes(p.id),
-        ),
+        data: [...DEMO_PERSONEN, ...NACHWEIS_PERSONEN, ...FREIZEIT_PERSONEN]
+          .filter((p) => ids.includes(p.id))
+          .map((p) => ({ ...p, invitationStatus: EINLADUNG_STATUS.get(p.id) ?? 'not_invited' })),
       });
     }
     if (pfad === '/groups' && m === 'GET') {
@@ -1609,6 +1686,41 @@ export function demoStarten(fall: string): void {
     }
     // Verlauf (Anmeldetag, Absagen, A7): in der Demo leer – ohne ihn brach der Bereich „Anmeldungen“ mit 404 ab.
     if (/^\/groups\/\d+\/members\/history$/.test(pfad)) return antwort({ data: [] });
+    // L4: Mitglied eintragen (die Leitung der Einladungsgruppe) – bis zum Neuladen.
+    r = /^\/groups\/(\d+)\/members\/(\d+)$/.exec(pfad);
+    if (r && (m === 'PUT' || m === 'PATCH') && gruppen.has(Number(r[1]))) {
+      const liste = ((MITGLIEDER[Number(r[1])] as { data?: unknown[] } | undefined)?.data ??
+        []) as { personId: number }[];
+      const rest = liste.filter((x) => x.personId !== Number(r![2]));
+      MITGLIEDER[Number(r[1])] = {
+        data: [
+          ...rest,
+          {
+            personId: Number(r[2]),
+            groupTypeRoleId: Number(body.groupTypeRoleId),
+            groupMemberStatus: String(body.groupMemberStatus),
+          },
+        ],
+        meta: { pagination: { lastPage: 1 } },
+      };
+      return antwort({ data: {} });
+    }
+    // L4: So sehen Gäste die Gruppe (`anmeldeBedingungen`) – aktiv, öffentlich, mit Leitung.
+    r = /^\/publicgroups\/(\d+)$/.exec(pfad);
+    if (r && gruppen.has(Number(r[1]))) {
+      const x = gruppen.get(Number(r[1]))!;
+      const liste = ((MITGLIEDER[Number(r[1])] as { data?: unknown[] } | undefined)?.data ??
+        []) as { groupTypeRoleId?: number }[];
+      return antwort({
+        data: {
+          signUpConditions: {
+            groupIsActive: x.status === 1,
+            groupIsPublic: x.settings.visibility === 'public',
+            groupHasLeader: liste.length > 0,
+          },
+        },
+      });
+    }
     r = /^\/groups\/(\d+)\/members$/.exec(pfad);
     if (r) {
       return antwort(
@@ -1630,7 +1742,18 @@ export function demoStarten(fall: string): void {
           if (k === 'note') x.note = String(v);
           else if (k === 'name') x.name = String(v);
           else if (k === 'groupStatusId') x.status = Number(v);
-          else x.settings[k] = v;
+          // Wie ChurchTools: flach geschrieben, gelesen unter `settings.newMember` (L4).
+          else if (k.startsWith('newPerson')) {
+            const nm = (x.settings.newMember ?? {}) as Record<string, unknown>;
+            nm[k.replace('newPerson', '').replace(/^./, (c) => c.toLowerCase())] = v;
+            x.settings.newMember = nm;
+          }
+          // L3: Zielgruppe und Altersgruppen – flach geschrieben (gemessen), ohne Recht 403.
+          else if (k === 'targetGroupId' || k === 'ageGroupIds') {
+            if (fall === 'vertrauen')
+              return antwort({ message: `Forbidden to edit the field '${k}'` }, 403);
+            x.fuerWen = { ...x.fuerWen, [k]: v as never };
+          } else x.settings[k] = v;
         }
       }
       return antwort({ data: gruppeRoh(id, x) });

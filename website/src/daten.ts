@@ -43,6 +43,13 @@ import {
   type Ziel,
 } from '@shared/website/freigabe';
 import type { UntergruppenKategorie } from '@shared/website/einrichten';
+import { bauStatusLesen, type BauStatus } from '@shared/website/bauStatus';
+import {
+  bauWunschLesen,
+  bauWunschSchreiben,
+  type BauWunsch,
+  type WunschAktion,
+} from '@shared/website/bauWunsch';
 import { bildBenutzungLesen, type Benutzung } from '@shared/website/bildBenutzung';
 import {
   statusEntfernen,
@@ -150,6 +157,8 @@ export interface FreigabeKategorien {
   veroeffentlicht: number;
   /** „Veröffentlicht“ der eingerichteten Untergruppen, die die Person sieht (W3b-4b) – fehlt: keine. */
   untergruppen?: readonly UntergruppenKategorie[];
+  /** Die Status-Kategorie des Bau-Dienstes (W5-4a) – fehlt oder `null`: nicht eingerichtet oder nicht sichtbar, dann gibt es keine Zeile. */
+  baudienst?: number | null;
 }
 
 const freigabeOrt = (o: FreigabeKategorien) => ({ p: modulPort, ...o });
@@ -184,15 +193,60 @@ export interface FreigabeDaten {
   entwurf: WebsiteStand;
   /** Der Online-Stand je Bereich (`onlineSicht`). */
   online: OnlineSicht;
+  /** Der Status des Bau-Dienstes (W5-4a) – `null`: keiner lesbar (nie ein Fehler, dann gibt es keine Zeile). */
+  baustatus?: BauStatus | null;
+  /** Der Wunsch der Leitung an den Bau-Dienst (W5-4b-2) – `null`: keiner lesbar (nie ein Fehler). */
+  bauwunsch?: BauWunsch | null;
 }
 
 /** Entwurf und Online-Stand zusammen – für den Reiter „Freigaben“ und den Zähler. Scheitert eines, scheitert das Ganze. */
 export async function ladeFreigaben(o: FreigabeKategorien): Promise<FreigabeDaten> {
-  const [entwurf, online] = await Promise.all([
+  const [entwurf, online, baustatus, bauwunsch] = await Promise.all([
     websiteLesen(modulPort, o.modul, o.entwuerfe),
     ladeOnline(o),
+    ladeBaustatus(o),
+    ladeBauwunsch(o),
   ]);
-  return { entwurf, online: onlineSicht(entwurf, online) };
+  return { entwurf, online: onlineSicht(entwurf, online), baustatus, bauwunsch };
+}
+
+/**
+ * **Der Status des Bau-Dienstes** (W5-4a): gelesen mit jeder Liste. **Jeder Fehler heißt „kein Status“** (`null`) – die Zeile fehlt
+ * dann einfach; ein Aussetzer, ein fehlendes Recht oder eine Website ohne Bau-Dienst darf die Freigaben nie scheitern lassen und
+ * nichts Rotes zeigen.
+ */
+export async function ladeBaustatus(o: FreigabeKategorien): Promise<BauStatus | null> {
+  if (o.baudienst === undefined || o.baudienst === null) return null;
+  try {
+    return await bauStatusLesen(modulPort, o.modul, o.baudienst);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * **Der Wunsch an den Bau-Dienst** (W5-4b-2): gelesen mit jeder Liste, **jeder Fehler heißt „kein Wunsch“** (`null`) – wie beim
+ * Status. Ein falsches „kein Wunsch“ kostet höchstens eine fehlende Zeile „Wird angehalten …“; ein Fehler darf die Freigaben nie
+ * scheitern lassen.
+ */
+export async function ladeBauwunsch(o: FreigabeKategorien): Promise<BauWunsch | null> {
+  if (o.baudienst === undefined || o.baudienst === null) return null;
+  try {
+    return await bauWunschLesen(modulPort, o.modul, o.baudienst);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * **„Zurückschalten und anhalten“ / „Fortsetzen“ abschicken** (W5-4b-2): schreibt den Wunsch in die Status-Kategorie (ersetzt den
+ * vorhandenen, liest nach). Wirft bei jedem Fehler – der Aufrufer sagt, dass nichts abgeschickt wurde. Ausgeführt wird er vom
+ * Bau-Dienst beim nächsten Lauf (≤ 3 Minuten).
+ */
+export function sendeBauwunsch(o: FreigabeKategorien, aktion: WunschAktion): Promise<BauWunsch> {
+  if (o.baudienst === undefined || o.baudienst === null)
+    return Promise.reject(new ApiError(404, 'Die Status-Kategorie des Bau-Dienstes fehlt.'));
+  return bauWunschSchreiben(modulPort, o.modul, o.baudienst, aktion, new Date());
 }
 
 export const setzeStatus = (

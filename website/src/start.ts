@@ -30,6 +30,7 @@ import type { RohHierarchie } from '@shared/organigramm/gruppen';
 import {
   istAdmin,
   leitetGruppe,
+  darfNotbremse,
   leitetWebsite,
   meineGruppenIds,
   schreibtIn,
@@ -74,6 +75,11 @@ export interface Start {
    * Ein Admin setzt sie unter Einstellungen → „Wer darf was“.
    */
   leitungOhneRechte: boolean;
+  /**
+   * Darf den Bau-Dienst anhalten und fortsetzen (W5-4b-2): hat in `baudienst-g<ID>` das Recht, Werte anzulegen und zu ändern
+   * (`darfNotbremse`) – die Leitung der Website. Fehlt (alte Aufrufer): nein.
+   */
+  notbremse?: boolean;
 }
 
 /**
@@ -136,5 +142,6 @@ export async function ladeStart(): Promise<Start> {
     untergruppen: await namenLaden(bereiche, leitetWebsite(zugang)),
     darfRechteSetzen: darfVerwalten(rechte),
     leitungOhneRechte: zugang === null && leitetSieDieGruppe,
+    notbremse: darfNotbremse(rechte, einrichtung?.baudienst),
   };
 }

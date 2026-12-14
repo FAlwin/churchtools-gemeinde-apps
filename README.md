@@ -5,7 +5,7 @@
 <h1 align="center">Gemeinde-Apps für ChurchTools</h1>
 
 <p align="center">
-  Chord Charts, Dienstpläne, Organigramm, Protokolle und Gebetsabend – direkt mit eurem ChurchTools verbunden.<br>
+  Chord Charts, Dienstpläne, Organigramm, Protokolle und Gemeinde-Stream – direkt mit eurem ChurchTools verbunden.<br>
   Kostenlos, quelloffen, ohne eigene Datenbank.
 </p>
 
@@ -19,7 +19,7 @@
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=dienstplan"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Dienstplaner%2A" alt="Dienstplaner herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=organigramm"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Organigramm%2A" alt="Organigramm herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Protokolle%2A" alt="Protokolle herunterladen"></a>
-  <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Gebetsabend%2A" alt="Gebetsabend herunterladen"></a>
+  <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Gebetsabend%2A" alt="Gemeinde-Stream herunterladen"></a>
 </p>
 
 <p align="center">
@@ -39,13 +39,13 @@ _Administration → Erweiterungen_ hochladet (einmalig vom ChurchTools-Support
 [freischalten lassen](docs/betrieb/ERWEITERUNG.md#erweiterungen-freischalten)). Die Musik-App läuft außerdem auf einem eigenen Server
 (dann auch offline und als App auf dem Home-Bildschirm). Weiter unten stellt sich jede App mit einem kurzen Video vor.
 
-| App                               | Wofür                                                                                 | Download                                                                                        | Anleitung                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [**Musik-App**](#musik-app)       | Chord Charts der Setlist, automatisch transponiert; Ablauf, Lieder, Abwesenheiten     | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases/latest)        | [Erweiterung](docs/betrieb/ERWEITERUNG.md) · [Server](INSTALL.md) |
-| [**Dienstplaner**](#dienstplaner) | Dienste aller Gruppen planen, zusagen, tauschen; freie Plätze auf einen Blick         | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=dienstplan)  | [Anleitung](docs/betrieb/DIENSTPLANER.md)                         |
-| [**Organigramm**](#organigramm)   | Bereiche, Gruppen und Leitung als Baum, Karten oder Mindmap – auch als PDF            | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=organigramm) | [Anleitung](docs/betrieb/ORGANIGRAMM.md)                          |
-| [**Protokolle**](#protokolle)     | Sitzungsprotokolle mit Beschlüssen und To-Dos; die Leitung schreibt, die Gruppe liest | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle)  | [Anleitung](docs/betrieb/PROTOKOLLE.md)                           |
-| [**Gebetsabend**](#gebetsabend)   | Gebetsabend als Audio-/Video-Übertragung nur für Mitglieder                           | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend) | [Anleitung](docs/betrieb/GEBETSABEND.md)                          |
+| App                                     | Wofür                                                                                 | Download                                                                                        | Anleitung                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [**Musik-App**](#musik-app)             | Chord Charts der Setlist, automatisch transponiert; Ablauf, Lieder, Abwesenheiten     | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases/latest)        | [Erweiterung](docs/betrieb/ERWEITERUNG.md) · [Server](INSTALL.md) |
+| [**Dienstplaner**](#dienstplaner)       | Dienste aller Gruppen planen, zusagen, tauschen; freie Plätze auf einen Blick         | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=dienstplan)  | [Anleitung](docs/betrieb/DIENSTPLANER.md)                         |
+| [**Organigramm**](#organigramm)         | Bereiche, Gruppen und Leitung als Baum, Karten oder Mindmap – auch als PDF            | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=organigramm) | [Anleitung](docs/betrieb/ORGANIGRAMM.md)                          |
+| [**Protokolle**](#protokolle)           | Sitzungsprotokolle mit Beschlüssen und To-Dos; die Leitung schreibt, die Gruppe liest | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle)  | [Anleitung](docs/betrieb/PROTOKOLLE.md)                           |
+| [**Gemeinde-Stream**](#gemeinde-stream) | Interne Veranstaltungen als Audio-/Video-Übertragung nur für Mitglieder               | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend) | [Anleitung](docs/betrieb/GEBETSABEND.md)                          |
 
 **In Arbeit:** [Anmeldungen](docs/betrieb/ANMELDUNGEN.md) (Ersatz für Jotform & Co.).
 
@@ -181,13 +181,13 @@ Sitzungsprotokolle für Gruppen wie den Leitungskreis – geschrieben wie in Wor
 
 **[Download](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle)** · [Anleitung](docs/betrieb/PROTOKOLLE.md)
 
-## Gebetsabend
+## Gemeinde-Stream
 
 <p align="center">
-  <img src="docs/bilder/gebetsabend-demo.gif" width="640" alt="Gebetsabend: Ansicht zum Zuhören und Übertragung starten">
+  <img src="docs/bilder/gebetsabend-demo.gif" width="640" alt="Gemeinde-Stream: Ansicht zum Zuhören und Übertragung starten">
 </p>
 
-Der Gebetsabend für alle, die nicht kommen können – mit Bild und Ton, nur für Gemeindeglieder mit ChurchTools-Zugang.
+Gottesdienst, Gebetsabend oder Versammlung für alle, die nicht kommen können – mit Bild und Ton, nur für Gemeindeglieder mit ChurchTools-Zugang.
 
 - **Zuhören mit einem Tipp** – die Seite merkt selbst, wann die Übertragung läuft
 - **Die Technik startet und beendet** die Übertragung direkt in der Seite, mit Bild oder nur Ton, und sieht, wer zuhört

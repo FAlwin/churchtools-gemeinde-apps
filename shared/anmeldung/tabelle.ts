@@ -42,6 +42,10 @@ import {
   nachweisArtVon,
   nachweisSpaltenKey,
 } from './nachweisAmpel';
+import { ZUGANG_TEXT, ZUGANG_ZUSTAENDE, zugangRelevant, type ZugangZustand } from './zugangStatus';
+
+/** Der Schlüssel der Spalte „Zugang zu ChurchTools“ (L5). */
+export const ZUGANG_SPALTE = 'zugang';
 
 export interface TabellenSpalte {
   schluessel: string;
@@ -157,6 +161,16 @@ export function zahlAus(text: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Die Zustände „Zugang zu ChurchTools“ der Personen einer Anmeldung – jeder einmal, in der Reihenfolge der Wahl. */
+export function zugangZustaende(x: ListenAnmeldung): ZugangZustand[] {
+  const da = new Set(x.personen.flatMap((p) => (p.zugang ? [p.zugang] : [])));
+  return ZUGANG_ZUSTAENDE.filter((z) => da.has(z));
+}
+
+/** Wonach der Zugang sortiert: der dringendste Zustand zuerst (möchte → eingeladen → hat → kein). */
+const zugangRang = (z: ZugangZustand | undefined): number | null =>
+  z ? ZUGANG_ZUSTAENDE.indexOf(z) : null;
+
 /** Was in der Zelle steht – nur Text; Personen, Bezahlt und Name zeichnet die Erweiterung selbst. */
 export function zellText(
   e: OeffentlicheEinstellungen,
@@ -176,6 +190,11 @@ export function zellText(
       return x.angemeldetAm ? tagPunkt(x.angemeldetAm) : '';
     case 'betrag':
       return x.betragCent === null ? '' : euroText(x.betragCent);
+    case ZUGANG_SPALTE:
+      // Je Anmeldung: die Zustände ihrer Personen, jeder einmal – „möchte Zugang · kein Zugang“.
+      return zugangZustaende(x)
+        .map((z) => ZUGANG_TEXT[z])
+        .join(' · ');
   }
   if (nachweisArtVon(schluessel) !== null) {
     const f = ampelDerAnmeldung(
@@ -210,6 +229,8 @@ function sortWert(
       return x.betragCent;
     case 'bezahlt':
       return x.betragCent === null || x.betragCent <= 0 ? null : x.bezahlt ? 1 : 0;
+    case ZUGANG_SPALTE:
+      return zugangRang(zugangZustaende(x)[0]);
   }
   if (nachweisArtVon(schluessel) !== null) {
     const a = ampelDerAnmeldung(
@@ -411,6 +432,8 @@ export function personZellText(
       return p.status === 'wartet' ? 'Warteliste' : 'Platz';
     case 'betrag':
       return x.betragCent === null ? '' : euroText(x.betragCent);
+    case ZUGANG_SPALTE:
+      return p.zugang ? ZUGANG_TEXT[p.zugang] : '';
   }
   if (nachweisArtVon(schluessel) !== null) {
     const f = ampelDerPerson(e.nachweisLage, schluessel, p.personId);
@@ -440,6 +463,8 @@ function personSortWert(
     case 'betrag':
     case 'bezahlt':
       return sortWert(e, schluessel, z.x);
+    case ZUGANG_SPALTE:
+      return zugangRang(z.p.zugang);
   }
   if (nachweisArtVon(schluessel) !== null) {
     const a = ampelDerPerson(e.nachweisLage, schluessel, z.p.personId);
@@ -558,6 +583,10 @@ function nachweisSpalten(e: OeffentlicheEinstellungen): TabellenSpalte[] {
   );
 }
 
+/** Die Spalte „Zugang zu ChurchTools“ (L5) – nur, wo die Gemeinde eine Einladungsgruppe hat (sonst gäbe es nichts zu zeigen). */
+const zugangSpalten = (e: OeffentlicheEinstellungen): TabellenSpalte[] =>
+  zugangRelevant(e) ? [spalte(ZUGANG_SPALTE, 'Zugang zu ChurchTools')] : [];
+
 /**
  * **Welche Spalten es gibt.** Je Anmeldung: Name, Nr., Personen, jede Frage der Anmeldung, Betrag und Bezahlt (nur
  * wenn etwas kosten kann), Angemeldet am. Je Person: Vor- und Nachname, Status, aus dem Katalog der Druckliste
@@ -585,6 +614,7 @@ export function spaltenKatalog(
       ...geld,
       spalte('am', 'Angemeldet am'),
       ...nachweisSpalten(e),
+      ...zugangSpalten(e),
     ];
   const druck = teilnehmerSpalten(e);
   const ausDruck = (k: string) =>
@@ -601,6 +631,7 @@ export function spaltenKatalog(
     ...anmeldungsFragen(e).flatMap(frageSpalten),
     ...geld,
     ...nachweisSpalten(e),
+    ...zugangSpalten(e),
   ];
 }
 

@@ -13,6 +13,7 @@ import {
   loeschKategorienAus,
   vorlageEntfernen,
   vorlageAusWert,
+  type VorlagenPlaetze,
   vorlageSpeichern,
   vorlageWert,
   vorlagenAblageSichern,
@@ -539,5 +540,92 @@ describe('vorlageEntfernen (A5b)', () => {
       await expect(vorlageEntfernen(p, MODUL, 1)).rejects.toThrow('kaputt');
     }
     expect(await namen()).toEqual(['Eins', 'Zwei']);
+  });
+});
+
+describe('plaetze: Plätze und Warteliste der Quelle (A5c)', () => {
+  const KAT = 100;
+  const neu = (plaetze?: VorlagenPlaetze | null) => ({
+    name: 'Freizeit',
+    gruppe: 'Lobpreisteam',
+    heute: HEUTE,
+    einstellungen: veranstaltung(),
+    ...(plaetze === undefined ? {} : { plaetze }),
+  });
+  const lesen = (value: string) => vorlageAusWert({ id: 1, dataCategoryId: KAT, value })!;
+  // `neu` nimmt absichtlich auch Unsinn entgegen (Prüfung der Lese-/Schreibregel) – daher der Umweg über `never`.
+  const wert = (p?: unknown) => vorlageWert(neu(p as VorlagenPlaetze | null | undefined));
+
+  it('Zahl und Warteliste werden mit der Vorlage geschrieben und wieder gelesen', () => {
+    expect(lesen(wert({ max: 30, warteliste: true })).plaetze).toEqual({
+      max: 30,
+      warteliste: true,
+    });
+  });
+
+  it('„unbegrenzt“ (null) ist eine Angabe – nicht „keine Angabe“', () => {
+    const v = lesen(wert({ max: null, warteliste: false }));
+    expect(v.plaetze).toEqual({ max: null, warteliste: false });
+    expect(JSON.parse(wert({ max: null, warteliste: false }))).toHaveProperty('plaetze');
+  });
+
+  it('ohne Angabe: kein Feld im Wert, gelesen als null', () => {
+    for (const p of [undefined, null]) {
+      const w = wert(p);
+      expect(JSON.parse(w)).not.toHaveProperty('plaetze');
+      expect(lesen(w).plaetze).toBeNull();
+    }
+  });
+
+  it('ein Wert von vor A5c (ohne Feld) bleibt lesbar – keine Angabe', () => {
+    const roh = JSON.parse(wert({ max: 30, warteliste: true })) as Record<string, unknown>;
+    delete roh.plaetze;
+    expect(lesen(JSON.stringify(roh))).toMatchObject({ name: 'Freizeit', plaetze: null });
+  });
+
+  it('ungültig (negativ, 0, keine ganze Zahl, Text, Warteliste kein Ja/Nein, kein Objekt) → keine Angabe, Vorlage bleibt lesbar', () => {
+    const roh = JSON.parse(wert({ max: 30, warteliste: true })) as Record<string, unknown>;
+    for (const p of [
+      { max: -5, warteliste: true },
+      { max: 0, warteliste: true },
+      { max: 2.5, warteliste: true },
+      { max: '30', warteliste: true },
+      { max: 30, warteliste: 'ja' },
+      { max: 30 },
+      { warteliste: true },
+      '30',
+      7,
+      [],
+    ])
+      expect(lesen(JSON.stringify({ ...roh, plaetze: p })), JSON.stringify(p)).toMatchObject({
+        name: 'Freizeit',
+        plaetze: null,
+      });
+  });
+
+  it('beim Speichern wird Ungültiges nicht geschrieben', () => {
+    expect(JSON.parse(wert({ max: -1, warteliste: true }))).not.toHaveProperty('plaetze');
+  });
+
+  it('der Anmeldezeitraum kommt nie mit', () => {
+    const w = wert({
+      max: 30,
+      warteliste: true,
+      ab: '2026-10-20T00:00:00Z',
+      bis: '2026-11-01T00:00:00Z',
+    });
+    expect(JSON.parse(w).plaetze).toEqual({ max: 30, warteliste: true });
+  });
+
+  it('Ersetzen einer gleichnamigen Vorlage setzt die neuen Plätze', async () => {
+    ct.kategorien = [{ id: KAT, shorty: VORLAGEN_KATEGORIE.kuerzel, name: 'x' }];
+    await vorlageSpeichern(ct.modulPort, MODUL, neu({ max: 30, warteliste: true }), V);
+    expect(
+      await vorlageSpeichern(ct.modulPort, MODUL, neu({ max: null, warteliste: false }), V),
+    ).toBe('ersetzt');
+    const r = await vorlagenLesen(ct.modulPort, MODUL);
+    expect(r.art === 'gelesen' && r.vorlagen.map((v) => v.plaetze)).toEqual([
+      { max: null, warteliste: false },
+    ]);
   });
 });

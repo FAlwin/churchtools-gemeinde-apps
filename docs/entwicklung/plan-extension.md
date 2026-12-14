@@ -103,6 +103,7 @@ Test-Instanz, am Modul der Test-Erweiterung (`musik-app-test`, id 10), als Admin
 | Wert anlegen                  | `POST …/customdatacategories/<katId>/customdatavalues` `{dataCategoryId, value}` → **201** `{data: {id}}`                   |
 | Wert ändern                   | `PUT …/customdatavalues/<id>` `{id, dataCategoryId, value}` → **200**                                                       |
 | Wert löschen (08.10.2026)     | `DELETE …/customdatavalues/<id>` → **204**, ein zweites Mal **404**                                                         |
+| Löschen ohne Löschrecht       | mit „Daten bearbeiten“, ohne „Daten löschen“ → **204** (11.12.2026); nur „sehen“ → Ändern und Löschen **403** (14.12.2026)  |
 | Lesen                         | `GET …/customdatavalues` → alle Werte der Kategorie (`id`, `dataCategoryId`, `value`)                                       |
 
 Angelegt und stehen gelassen: Kategorie „Einstellungen der Musik App" (`musikapp-einstellungen`, id 12) mit

@@ -48,7 +48,9 @@ describe('Bereich „Einladung zu ChurchTools“', () => {
   it('Einstellungen noch nicht gespeichert: Knopf gesperrt, mit Hinweis', async () => {
     lesen.mockResolvedValue({ art: 'fehlt' });
     render(<EinladungBereich bereit={false} />);
-    expect((await screen.findByRole('button', { name: 'Einrichten' })).disabled).toBe(true);
+    expect(
+      (await screen.findByRole<HTMLButtonElement>('button', { name: 'Einrichten' })).disabled,
+    ).toBe(true);
     expect(
       screen.getByText('Erst die Einstellungen oben speichern, dann einrichten.'),
     ).toBeTruthy();

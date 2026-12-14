@@ -169,6 +169,7 @@ describe('liveSicht – Fehlklick: gerechnet mit dem wirksamen Stand', () => {
   it('„Weiter“ geht vom rohen Stand aus (dorthin schreibt ein Klick) und nennt den Titel', () => {
     const s = liveSicht(eingabe({ stand, verlauf, jetzt: zeit }));
     expect(s.weiter).toBe(3);
+    expect(s.weiterPunkt).toBe(liste[2]);
     expect(s.weiterTitel).toBe('B');
     expect(s.zurueck).toBe(1);
     expect(s.zurueckTitel).toBe('Ankommen');
@@ -195,6 +196,10 @@ describe('liveSicht – „Weiter“ und „Danach“ bei „bis Beginn“', () 
       liveSicht(eingabe({ stand: standVon(ENDE - 1, T0 + 15 * MIN), jetzt: T0 + 16 * MIN }))
         .weiterTitel,
     ).toBe('Ende');
+    expect(
+      liveSicht(eingabe({ stand: standVon(ENDE - 1, T0 + 15 * MIN), jetzt: T0 + 16 * MIN }))
+        .weiterPunkt,
+    ).toBeNull();
   });
 });
 

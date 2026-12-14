@@ -83,6 +83,8 @@ export interface LiveSicht {
   prognose: ReturnType<typeof prognose>;
   /** Wohin „Weiter“ führt (Stelle) – vom **rohen** Stand aus. */
   weiter: number;
+  /** Der Punkt, zu dem „Weiter“ führt – `null`, wenn es ans Ende geht oder schon dort ist. */
+  weiterPunkt: LivePunkt | null;
   /** Wohin „Zurück“ führt (Stelle) – vom **rohen** Stand aus. */
   zurueck: number;
   /** Der Titel unter „Jetzt“ („Ablauf vorbei“, „Laut Plan vorbei“, „Noch nicht begonnen“ ohne Punkt). */
@@ -132,6 +134,8 @@ export function liveSicht(e: LiveEingabe): LiveSicht {
   const weiter = weiterZiel(liste, stand, lage).stelle;
   const zurueck = zurueckZiel(liste, stand, lage).stelle;
 
+  const weiterPunkt =
+    lage.art === 'ende' || weiter >= endeStelle(liste) ? null : (liste[weiter - 1] ?? null);
   const laeuftInCt = (stand?.stelle ?? 0) >= 1;
   const vorTermintag = jetzt < termintag;
   const beginn = beginnGrenze(liste);
@@ -151,6 +155,7 @@ export function liveSicht(e: LiveEingabe): LiveSicht {
     konto,
     prognose: lage.art === 'ende' ? null : prognose(liste, konto),
     weiter,
+    weiterPunkt,
     zurueck,
     jetztTitel:
       lage.art === 'ende'
@@ -160,8 +165,7 @@ export function liveSicht(e: LiveEingabe): LiveSicht {
           : lage.art === 'nach-plan' && lage.vorbei
             ? 'Laut Plan vorbei'
             : 'Noch nicht begonnen',
-    weiterTitel:
-      lage.art === 'ende' ? '' : weiter >= endeStelle(liste) ? 'Ende' : titel(liste[weiter - 1]),
+    weiterTitel: lage.art === 'ende' ? '' : weiterPunkt ? titel(weiterPunkt) : 'Ende',
     zurueckTitel: zurueck <= 0 ? 'Noch nicht gestartet' : titel(liste[zurueck - 1]),
     laeuftInCt,
     vorTermintag,

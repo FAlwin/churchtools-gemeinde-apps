@@ -253,6 +253,32 @@ describe('abschicken: eingeladen wird einmal (L4)', () => {
     expect(body.forms[0].form.slice(0, 3).map((f) => f.value)).toEqual([k.vor, k.nach, k.mail]);
   });
 
+  it('Kinder anmelden: eingeladen wird der Elternteil (Kontakt), nicht das Kind', async () => {
+    // `wer: 'kinder'` auf dem einfachen Formular – die Kinder-Vorlage fragt Felder, die dieses ChurchTools nicht hat.
+    const e = { ...einstellungen(), wer: 'kinder' as const };
+    const kinder = {
+      anmeldung: {
+        name: { vor: 'Eva', nach: 'Elternteil' },
+        mail: 'eva@beispiel.test',
+        priv: true,
+      },
+      personen: [{ pname: { vor: 'Kim', nach: 'Kind' } }],
+    };
+    const r = await abschicken(ORT, e, kinder, WAHL, '2026-12-14', 'https://a.test/', {
+      nr: 'N2',
+      einladung: EINLADUNG,
+    });
+    expect(r.einladung).toBe('eingeladen');
+    const werte = (
+      anEinladung().at(-1)!.body as { forms: { form: { value: string }[] }[] }
+    ).forms[0].form.map((f) => f.value);
+    expect(werte.slice(0, 3)).toEqual(['Eva', 'Elternteil', 'eva@beispiel.test']);
+    expect(werte).not.toContain('Kim');
+    // Die Hauptanmeldung meldet das Kind an.
+    const haupt = JSON.stringify(anmeldungen66()[0].body);
+    expect(haupt).toContain('Kim');
+  });
+
   it('ohne Einladungsgruppe: kein Feld `einladung` im Ergebnis', async () => {
     const r = await abschicken(
       ORT,

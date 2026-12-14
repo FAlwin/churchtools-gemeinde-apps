@@ -14,3 +14,8 @@
   `POST`/`PUT` auf ihre Werte), und ein Fehler beim Melden lässt den Lauf unberührt.
 - `Kategorien.baudienst` im Soll der Rechte (Kategorie + Daten sehen für jede Rolle mit Zugriff, auch die der Untergruppen) und in `verwaltetVon`;
   `websiteHinweis` kennt die fehlende Kategorie. Das Bau-Konto (keine Rolle) bekommt seine Schreibrechte von Hand – Nummern in `docs/betrieb/WEBSITE.md`.
+
+### Geändert (Website)
+
+- **Bestätigung nach dem Freigeben:** heißt jetzt „„Startseite“ ist freigegeben.“ (auch „Alles ist freigegeben: …“ und auf der Seite selbst) statt
+  „… ist online.“ – online stellt sie erst der Bau-Dienst; das zeigt die Zeile darüber („Wird gerade online gestellt …“ / „Online seit …“).

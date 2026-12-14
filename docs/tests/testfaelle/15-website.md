@@ -393,7 +393,7 @@ Zurückgegebenes.
 3. **Redakteur:** Der Zähler am Reiter **Freigaben** steht auf **1**; an der Seite steht **Zurück** und über der Vorschau die Anmerkung
    „Bitte Überschrift ändern“. Ändern, **Zur Prüfung einreichen** (erneut möglich): **Eingereicht**, die Anmerkung ist weg, der Zähler **0**. Im
    Reiter Freigaben stehen nur **seine** Seiten, ohne einen einzigen Knopf; weder Menü noch Einstellungen sind dort zu sehen.
-4. **Freigeben:** Als Leiter die Seite **Freigeben**: „… ist online.“ In ChurchTools (Administration → Erweiterung „Website“ → Daten, Kategorie
+4. **Freigeben:** Als Leiter die Seite **Freigeben**: „… ist freigegeben.“ In ChurchTools (Administration → Erweiterung „Website“ → Daten, Kategorie
    „Veröffentlicht“) liegt jetzt ein Kopf dieser Seite; **der Stand im Kopf ist derselbe wie in „Entwürfe“**. An der Seite steht **Online**, bei
    Leitung wie Redakteur; der Redakteur hat keinen „Einreichen“-Knopf mehr. Die Seite im Entwurf ändern: **Geändert**, „Zur Prüfung
    einreichen“ ist wieder da. **Dasselbe Speichern ohne Änderung** (Seite öffnen, nichts tun) macht sie nicht „Geändert“.
@@ -670,7 +670,7 @@ Entwurf gehen nicht online; was dabei nicht gelingt, steht in der Meldung.
    TF-WEBSITE-20.) Noch **nicht** freigeben.
 5. **Als Spike, Leiter in 347** (Rolle per Werkzeug, Erweiterung neu laden): Reiter **Freigaben** mit Zähler 1; die Liste zeigt nur Seiten von
    Jugend, **kein** Menü, **keine** Einstellungen. Spikes Seite **Freigeben** → online in 117. **„Freizeit 2027“ Veröffentlichen**: „„Freizeit 2027“
-   ist online.“ – **ohne** Zusatz „steht zusätzlich noch online“: Sie steht nur in 117, jetzt mit der Änderung aus Schritt 2 (kein Doppel mehr wie
+   ist freigegeben.“ – **ohne** Zusatz „steht zusätzlich noch online“: Sie steht nur in 117, jetzt mit der Änderung aus Schritt 2 (kein Doppel mehr wie
    bei der Abnahme am 25.11.2026).
 6. **Zurück auf „Website“ (Alwin):** „Jugendabend“ → **Seite einstellen → Bereich** „Website“, **Fertig**: „„Jugendabend“ steht online jetzt im
    Bereich „Website“.“ – in 107, nicht mehr in 117; Etikett **Online**. Danach wieder auf „Website – Jugend“ stellen.

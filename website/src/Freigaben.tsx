@@ -187,10 +187,10 @@ export function Freigaben({
         e.einheit === 'seite' && e.status?.zustand === 'eingereicht' ? e.status : null;
       const r = await gebeFrei(kategorien, ziel(e));
       const basis = r.statusEntfernt
-        ? `„${e.titel}“ ist online.`
+        ? `„${e.titel}“ ist freigegeben.`
         : r.grund === 'geaendert'
-          ? `„${e.titel}“ ist online. Danach wurde die Seite noch einmal geändert – die neue Fassung ist noch nicht freigegeben und bleibt eingereicht.`
-          : `„${e.titel}“ ist online. Der Status ließ sich gerade nicht zurücksetzen – versuch es gleich noch einmal mit „Freigeben“.`;
+          ? `„${e.titel}“ ist freigegeben. Danach wurde die Seite noch einmal geändert – die neue Fassung ist noch nicht freigegeben und bleibt eingereicht.`
+          : `„${e.titel}“ ist freigegeben. Der Status ließ sich gerade nicht zurücksetzen – versuch es gleich noch einmal mit „Freigeben“.`;
       // Verschoben, aber im alten Bereich nicht entfernt (W3b-4b): online ist sie – das ist kein Fehler, aber gesagt wird es.
       const bleibt = bleibtHinweis(e.titel, r.bleibtIn, bereiche);
       const text = bleibt ? `${basis} ${bleibt}` : basis;
@@ -305,7 +305,7 @@ export function Freigaben({
         return h ? [h] : [];
       });
       const text = [
-        `Alles ist online: ${r.geschafft.length} ${r.geschafft.length === 1 ? 'Eintrag' : 'Einträge'}.`,
+        `Alles ist freigegeben: ${r.geschafft.length} ${r.geschafft.length === 1 ? 'Eintrag' : 'Einträge'}.`,
         ...bleibtTexte,
         ...(mailHinweisText ? [mailHinweisText] : []),
       ].join(' ');

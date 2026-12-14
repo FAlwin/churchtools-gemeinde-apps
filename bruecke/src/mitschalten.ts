@@ -84,11 +84,12 @@ const GRUND_TEXT: Record<MitschaltGrund, string> = {
 
 const VERLAUF_TEXT: Record<VerlaufGrund, string> = {
   abgemeldet: 'nicht angemeldet',
-  'kein-recht': 'kein Recht an der Ablage „Live-Verlauf“',
+  'kein-recht': 'kein Recht an der Ablage „Dienstplaner: Live-Verlauf“',
   voruebergehend: 'ChurchTools antwortet gerade nicht',
   'nicht-angekommen': 'nachgelesen fehlt der Wechsel',
   'zu-gross': 'der Verlauf ist zu groß für einen Wert',
-  'keine-kategorie': 'die Ablage „Live-Verlauf“ fehlt oder ist für das Konto nicht sichtbar',
+  'keine-kategorie':
+    'die Ablage „Dienstplaner: Live-Verlauf“ fehlt oder ist für das Konto nicht sichtbar',
 };
 
 /** Was beim Eintreffen einer Meldung festgehalten wird – alles außer Ablauf, Live-Stand und Termintag. */

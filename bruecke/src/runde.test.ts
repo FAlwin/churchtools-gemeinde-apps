@@ -339,7 +339,7 @@ describe('erste Runde', () => {
     expect(pp.zaehle('POST')).toBe(0);
     expect(pp.zaehle('PUT')).toBe(0);
     expect(speicher.werte).toEqual([]);
-    expect(log.join('\n')).toMatch(/Ablage „ProPresenter“ fehlt/);
+    expect(log.join('\n')).toMatch(/Ablage „Dienstplaner: ProPresenter“ fehlt/);
   });
 });
 

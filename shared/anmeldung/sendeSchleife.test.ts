@@ -418,6 +418,19 @@ describe('F4 (L6): Zeitüberschreitung nach dem Abschicken heißt „unklar“, 
     await expect(schicken(schonDrin.netz, login([100, 101]))).rejects.toThrow(UNKLAR);
   });
 
+  it('R2-1: Ein Leiter steht schon vorher als IN_GROUP da – nach einem unklaren Fehler zählt er NICHT als neu angemeldet', async () => {
+    const { netz } = ct({
+      gruppeFolge: [{ signUpPersons: stand('IN_GROUP', 'NOT_CLICKED') }],
+      signup: () => unklar(),
+    });
+    const mitLeitung = { ...einstellungen(), leitung: [100] };
+    await expect(
+      abschickenMit(netz, login([100, 101]), ORT, mitLeitung, antworten(), WAHL, HEUTE, null, {
+        nr: 'N1',
+      }),
+    ).rejects.toThrow(UNKLAR);
+  });
+
   it('Login: scheitert das Nachsehen selbst, bleibt es bei UNKLAR – nie bei „nichts passiert“', async () => {
     const { netz } = ct({
       gruppeFolge: [

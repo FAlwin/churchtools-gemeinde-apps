@@ -60,6 +60,7 @@ function veranstaltung() {
   e.kontakt = 'jemand@example.org';
   e.preiseGeaendert = '2026-10-17';
   e.kopieVon = 42;
+  e.leitung = [5, 7];
   e.nachweisLage = { arten: new Map() };
   e.preis = {
     ...e.preis,

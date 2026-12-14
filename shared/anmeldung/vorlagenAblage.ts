@@ -119,6 +119,8 @@ export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
   formularAdresse: 'weg',
   // Ebenso die Einladungsgruppe der Gemeinde (E115) – jede Veranstaltung bekommt sie beim Speichern neu.
   einladungGruppe: 'weg',
+  // Die Leitung gehört zur einzelnen Veranstaltung (R2-1) – jede schreibt sie beim Speichern aus ihren eigenen Mitgliedern.
+  leitung: 'weg',
 };
 
 /** Der Preis mit dem Stand der Belegung auf 0 (`belegt` je Auswahl-Option zählt die Anmeldungen dieser Veranstaltung). */
@@ -143,6 +145,7 @@ export function alsVorlage(e: OeffentlicheEinstellungen): OeffentlicheEinstellun
     kopieVon: _kopie,
     formularAdresse: _adresse,
     einladungGruppe: _einladung,
+    leitung: _leitung,
     ...rest
   } = e;
   return {

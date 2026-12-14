@@ -10,6 +10,7 @@
  * **Ob eine Gruppe zu unserer Erweiterung gehört, entscheidet `veranstaltungAus`** (`oeffentlich.ts`) – dieselbe Regel
  * wie im öffentlichen Formular: Die Beschreibung trägt unsere Einstellungen. Hier wird sie nicht nachgebaut.
  */
+import { istLeitung } from './formular';
 import { letzterTagVon, terminZeile } from './termin';
 import { fuerWenAus, veranstaltungPasst, type FuerWenRegel } from './fuerWen';
 import {
@@ -18,8 +19,12 @@ import {
   type OeffentlicheVeranstaltung,
 } from './oeffentlich';
 
-/** Was ChurchTools in `signUpPersons` je Person nennt (gemessen: `IN_GROUP`, `REQUESTED`, `NOT_CLICKED`). */
-export type PersonStand = 'IN_GROUP' | 'REQUESTED' | 'NOT_CLICKED';
+/**
+ * Was ChurchTools in `signUpPersons` je Person nennt (gemessen: `IN_GROUP`, `REQUESTED`, `NOT_CLICKED`) – dazu `LEITUNG`:
+ * von uns gesetzt (nie von ChurchTools), wenn die Person in der Leitung der Veranstaltung steht (R2-1, `istLeitung`).
+ * ChurchTools zählt sie als `IN_GROUP`; angemeldet hat sie sich aber nicht. Nur `offeneVeranstaltungAus` setzt es.
+ */
+export type PersonStand = 'IN_GROUP' | 'REQUESTED' | 'NOT_CLICKED' | 'LEITUNG';
 
 /** `/publicgroups/{id}` im Login – `OeffentlicheGruppeRoh` plus die Personen, die angemeldet werden dürfen. */
 export interface AnmeldeGruppeRoh extends OeffentlicheGruppeRoh {
@@ -134,7 +139,9 @@ export function offeneVeranstaltungAus(
     wann: terminZeile(v.einstellungen),
     tag: termin ? termin.beginn.slice(0, 10) : null,
     letzterTag: termin ? letzterTagVon(termin) : null,
-    personen: personenAus(gruppe?.signUpPersons),
+    personen: personenAus(gruppe?.signUpPersons).map((p) =>
+      p.stand === 'IN_GROUP' && istLeitung(v.einstellungen, p.id) ? { ...p, stand: 'LEITUNG' } : p,
+    ),
     fuerWen: fuerWenAus(gruppe?.information),
     veranstaltung: v,
   };
@@ -180,11 +187,12 @@ export interface StandEtikett {
 
 /**
  * **Das Wort zum Stand einer Person**: `IN_GROUP` → „angemeldet“, `REQUESTED` → „angefragt“ (mehr kennt ChurchTools hier
- * nicht – kein eigenes „Warteliste“, E110), `NOT_CLICKED` nichts. Die EINE Stelle für die Liste und das Fenster.
+ * nicht – kein eigenes „Warteliste“, E110), `LEITUNG` → „Leitung“ (R2-1), `NOT_CLICKED` nichts. Die EINE Stelle für die Liste und das Fenster.
  */
 export function standWort(stand: PersonStand): StandEtikett | null {
   if (stand === 'IN_GROUP') return { text: 'angemeldet', ton: 'gruen' };
   if (stand === 'REQUESTED') return { text: 'angefragt', ton: 'blau' };
+  if (stand === 'LEITUNG') return { text: 'Leitung', ton: 'blau' };
   return null;
 }
 

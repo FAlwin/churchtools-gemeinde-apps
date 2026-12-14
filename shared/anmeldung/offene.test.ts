@@ -260,6 +260,54 @@ describe('ohneVergangene – E111: Vergangenes ausblenden', () => {
   });
 });
 
+describe('Leitung (R2-1): ChurchTools zählt Leiter als „in der Gruppe“', () => {
+  const personen = [
+    signUpPerson(201, 'Anna Muster', 'IN_GROUP'),
+    signUpPerson(202, 'Ben Muster', 'IN_GROUP'),
+    signUpPerson(203, 'Lia Muster', 'NOT_CLICKED'),
+  ];
+  const veranstaltung = (leitung?: number[]) =>
+    offeneVeranstaltungAus(
+      604,
+      publicGroup('Lobpreisabend', beschreibungMit(null, leitung ? { leitung } : {}), personen),
+    )!;
+
+  it('wer in der Leitung steht, bekommt „Leitung“ statt „angemeldet“ – die anderen behalten ihr Wort', () => {
+    const v = veranstaltung([201]);
+    expect(v.personen.map((p) => p.stand)).toEqual(['LEITUNG', 'IN_GROUP', 'NOT_CLICKED']);
+    expect(etikettenAus(v.personen)).toEqual([
+      { text: 'Anna: Leitung', ton: 'blau' },
+      { text: 'Ben: angemeldet', ton: 'gruen' },
+    ]);
+  });
+
+  it('der Stand kommt gegen die Erzeuger aus den Einstellungen (Schreiben → Lesen), nicht aus einem Literal', () => {
+    expect(einstellungenLesen(beschreibungMit(null, { leitung: [201] }))?.leitung).toEqual([201]);
+  });
+
+  it('ohne Angabe in der Veranstaltung (alte Veranstaltung): alles wie bisher', () => {
+    expect(veranstaltung().personen.map((p) => p.stand)).toEqual([
+      'IN_GROUP',
+      'IN_GROUP',
+      'NOT_CLICKED',
+    ]);
+  });
+
+  it('wer nicht „in der Gruppe“ ist, bleibt, wie ChurchTools es nennt – „Leitung“ ersetzt nur „angemeldet“', () => {
+    const v = offeneVeranstaltungAus(
+      1,
+      publicGroup('X', beschreibungMit(null, { leitung: [203] }), personen),
+    )!;
+    expect(v.personen.find((p) => p.id === 203)?.stand).toBe('NOT_CLICKED');
+  });
+
+  it('das Wort ist EINES für Liste und Fenster (standWort); „Anmelden“ bleibt nur bei NOT_CLICKED', () => {
+    expect(standWort('LEITUNG')).toEqual({ text: 'Leitung', ton: 'blau' });
+    expect(kannAnmelden({ personen: veranstaltung([201]).personen })).toBe(true);
+    expect(kannAnmelden({ personen: veranstaltung([201]).personen.slice(0, 2) })).toBe(false);
+  });
+});
+
 describe('kannAnmelden und standWort', () => {
   const p = (stand: AnmeldePerson['stand']): AnmeldePerson => ({
     id: 1,

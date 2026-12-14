@@ -6,7 +6,8 @@
  */
 import { plusTage, tagPunkt } from '../ct/datum';
 import { tagAusIso, uhrText } from '../ct/zeit';
-import type { CtEvent } from '../ct/typen';
+import type { CtAgenda, CtEvent } from '../ct/typen';
+import { liveAnsichtLaeuft } from './abgleich';
 
 /** So lange gilt ein Termin nach seinem Ende noch (ms) – für das Nachgespräch, Abbau, späte Klicks. */
 export const TERMIN_NACHLAUF_MS = 60 * 60_000;
@@ -53,6 +54,37 @@ export function terminWahl<T extends TerminZeiten>(
 ): T | null {
   const mitAblauf = kandidaten.filter((t) => hatAblauf(t.id));
   return mitAblauf.find((t) => liveLaeuft.has(t.id)) ?? mitAblauf[0] ?? null;
+}
+
+/** Hat der Ablauf Punkte? Ein leerer (oder keiner) zählt für die Wahl nicht. */
+export const hatAblauf = (a: Pick<CtAgenda, 'items'> | null | undefined): boolean =>
+  !!a?.items?.length;
+
+/**
+ * **Den Termin suchen** – der Ablauf der Wahl für die Brücke UND die Bühne (A17-4): je Kandidat den Ablauf lesen (`ablauf`,
+ * `null` = keiner oder darf ihn nicht sehen), bei denen mit Punkten die Live-Stelle (`liveStelle`, `null` = nicht lesbar) und
+ * daraus `terminWahl`. Wirft, was `ablauf` wirft – ein Lesefehler ist kein „kein Termin“.
+ */
+export async function terminSuchen<
+  T extends TerminZeiten,
+  A extends Pick<CtAgenda, 'id' | 'items'>,
+>(
+  kandidaten: readonly T[],
+  ablauf: (t: T) => Promise<A | null>,
+  liveStelle: (t: T, agendaId: number) => Promise<number | null>,
+): Promise<{ termin: T; ablauf: A } | null> {
+  const ablaeufe = new Map<number, A>();
+  const live = new Set<number>();
+  for (const k of kandidaten) {
+    const a = await ablauf(k);
+    if (!a || !hatAblauf(a)) continue;
+    ablaeufe.set(k.id, a);
+    if (a.id === undefined) continue;
+    if (liveAnsichtLaeuft(await liveStelle(k, a.id), a.items, k.id)) live.add(k.id);
+  }
+  const termin = terminWahl(kandidaten, (id) => ablaeufe.has(id), live);
+  const gefunden = termin ? ablaeufe.get(termin.id) : undefined;
+  return termin && gefunden ? { termin, ablauf: gefunden } : null;
 }
 
 /**

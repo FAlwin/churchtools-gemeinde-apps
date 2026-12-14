@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "preview", "--workspace=client"],
       "port": 4173
+    },
+    {
+      "name": "dienstplaner",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "dienstplaner"],
+      "port": 5178
     }
   ]
 }

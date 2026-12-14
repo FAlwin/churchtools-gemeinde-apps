@@ -120,3 +120,27 @@ export const ADRESSE_EINSTELLUNGEN = '#/einstellungen';
 export function istEinstellungenAdresse(hash: string): boolean {
   return hash === ADRESSE_EINSTELLUNGEN;
 }
+
+/**
+ * **Die Bühne** (A17-4): eine Seite nur für ProPresenter (Füllen › Web), ohne Reiter und ohne ChurchTools-Rahmen. Die Adresse
+ * trägt den Anmelde-Schlüssel des Kontos „Bühne“ zweimal – vor dem `#` meldet ChurchTools beim Laden an (und entfernt ihn mit
+ * einer Weiterleitung), hinter dem `#` bleibt er für das Neuanmelden erhalten (gemessen in PP, Messung §7):
+ * `…/ccm/dienstplaner/?login_token=<S>#/buehne?login_token=<S>&ansicht=klein`. `ansicht` (`voll`/`klein`/`zeit`) ist
+ * freiwillig – ohne richtet sich die Fassung nach der Größe der Form. `zustaende` zeigt beim Entwickeln alle Zustände.
+ */
+export interface BuehnenAdresse {
+  schluessel: string | null;
+  ansicht: string | null;
+  zustaende: boolean;
+}
+
+export function buehneAusAdresse(hash: string): BuehnenAdresse | null {
+  const m = /^#\/buehne(?:\?(.*))?$/.exec(hash);
+  if (!m) return null;
+  const q = new URLSearchParams(m[1] ?? '');
+  return {
+    schluessel: q.get('login_token') || null,
+    ansicht: q.get('ansicht'),
+    zustaende: q.has('zustaende'),
+  };
+}

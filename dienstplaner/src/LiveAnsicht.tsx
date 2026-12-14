@@ -15,7 +15,6 @@ import { useWakeLock } from '@ui/bedienung/useWakeLock';
 import { itemLabel, zustaendigeText, type AblaufZeile } from '@shared/ct/ablaufZeile';
 import { tagKurz } from '@shared/ct/datum';
 import {
-  endeStelle,
   kontoText,
   kontoWort,
   liveLage,
@@ -33,18 +32,10 @@ import {
   type LiveZiel,
 } from '@shared/ct/liveAgenda';
 import type { PunktDauer } from '@shared/ct/liveVerlauf';
-import {
-  abweichungen,
-  dauerJePunkt,
-  laeufeAus,
-  prognose,
-  resetWechsel,
-  termintagBeginn,
-  warumPunkte,
-  wirksamerStand,
-} from '@shared/ct/liveVerlauf';
+import { abweichungen, dauerJePunkt, resetWechsel, warumPunkte } from '@shared/ct/liveVerlauf';
+import { liveSicht } from '@shared/ct/liveSicht';
 import { wechselLageAus, wechselSchreiben } from '@shared/ct/liveKlick';
-import { ortszeitAus, tagAusIso } from '@shared/ct/zeit';
+import { tagAusIso, uhrText } from '@shared/ct/zeit';
 import type { CtAgenda, CtAgendaItem } from '@shared/ct/typen';
 import type { InfoGruppe } from '@shared/types/index';
 import { ladeAblauf } from './ladeBeiwerk';
@@ -58,8 +49,7 @@ import { useVerlauf } from './useVerlauf';
 import styles from './LiveAnsicht.module.scss';
 
 /** Uhrzeit eines Zeitpunkts (ms) in der Zeitzone der Gemeinde: „10:08“. */
-const uhrzeit = (ms: number, zeitzone: string) =>
-  ortszeitAus(new Date(ms).toISOString(), zeitzone).slice(11, 16);
+const uhrzeit = (ms: number, zeitzone: string) => uhrText(new Date(ms), zeitzone);
 
 /** Was über der Ansicht steht, wenn ChurchTools nicht wie erwartet antwortet. */
 function fehlerText(grund: LiveGrund, standVon: string | null): string {
@@ -255,27 +245,29 @@ export function LiveAnsicht({
     lesen: verlaufLesen,
     schreiben: verlaufSchreiben,
   });
-  // Der Termintag beginnt um 0:00 Uhr (Ortszeit der Gemeinde): davor gestartet zählt nicht (Start-Sperre, Hinweis, `laeufeAus`).
-  const termintag = useMemo(() => termintagBeginn(tag, zeitzone), [tag, zeitzone]);
-  const { laeufe } = useMemo(
-    () => laeufeAus(verlauf.verlauf, { ab: termintag, liste }),
-    [verlauf.verlauf, termintag, liste],
-  );
-  // Der Stand mit wirksamem Beginn und Zusatzzeit (Fehlklick, A19) – mit ihm rechnet alles; geschrieben wird der rohe Stand.
-  const wirksam = useMemo(() => wirksamerStand(live.stand, laeufe), [live.stand, laeufe]);
   const zeileVon = useMemo(() => new Map(zeilen.map((z) => [z.id, z])), [zeilen]);
   const indexVon = useMemo(() => new Map(liste.map((p, i) => [p.id, i])), [liste]);
-  // Gerechnet wird in der Uhr von ChurchTools, damit Restzeit und Abweichung auf allen Geräten gleich sind.
-  const jetzt = live.jetzt - live.versatz;
-  const lage = liveLage(liste, wirksam, jetzt, betriebsart);
+  /** Titel mit Lied („Lied – Treu“) – aus der Zeile, die auch der Ablauf zeigt. */
+  const titelVon = (p: LivePunkt) => {
+    const z = zeileVon.get(p.id);
+    return z ? itemLabel(z) : p.title;
+  };
+  // Die ganze Rechnung (Termintag, Läufe, wirksamer Stand, Lage, Restzeit, Zeitkonto, Ende, Weiter/Zurück) steht in
+  // `shared/ct/liveSicht.ts` – dieselbe für die Bühne (A17-4). Hier wird nur gezeigt; geschrieben wird der rohe Stand.
+  const sicht = liveSicht({
+    liste,
+    stand: live.stand,
+    verlauf: verlauf.verlauf,
+    betriebsart,
+    jetzt: live.jetzt,
+    versatz: live.versatz,
+    tag,
+    zeitzone,
+    titel: titelVon,
+  });
+  const { termintag, laeufe, wirksam, jetzt, lage, laeuftInCt, startGesperrt, altStart } = sicht;
   const handy = useMedienAbfrage(HANDY_BREITE);
   const [zuruecksetzenFrage, setZuruecksetzenFrage] = useState(false);
-  const laeuftInCt = (live.stand?.stelle ?? 0) >= 1;
-  // „Starten“ erst am Termintag (nur hier – CT-App und CT-Web starten jederzeit): vorher ein leiser Satz statt der Knöpfe.
-  const startGesperrt = !laeuftInCt && jetzt < termintag;
-  // Live läuft in CT schon seit vor dem Termintag (Test, Versehen): Hinweis oben, mit „zurücksetzen?“ für alle, die steuern dürfen.
-  const altStart =
-    laeuftInCt && live.stand?.seit != null && live.stand.seit < termintag ? live.stand.seit : null;
   const altStartText =
     altStart === null
       ? null
@@ -431,7 +423,7 @@ export function LiveAnsicht({
     return () => window.removeEventListener('keydown', taste);
   }, [vollbildUmschalten, onSchliessen]);
 
-  const jetztPunkt = lage.art === 'ende' ? null : lage.jetzt;
+  const jetztPunkt = sicht.jetztPunkt;
   const index = jetztPunkt ? liste.indexOf(jetztPunkt) : -1;
 
   /**
@@ -481,7 +473,7 @@ export function LiveAnsicht({
     const z = zeileVon.get(p.id);
     if (!z) return { titel: p.title, wer: '', zeile: null };
     return {
-      titel: itemLabel(z),
+      titel: titelVon(p),
       wer: zustaendigeText(z),
       zeile: z,
     };
@@ -498,19 +490,8 @@ export function LiveAnsicht({
     });
 
   const jetztTeile = jetztPunkt ? teile(jetztPunkt) : null;
-  const dann = lage.art === 'ende' ? null : lage.dann;
-  const mit = lage.art === 'ende' ? [] : lage.mit;
-
-  // Restzeit: im Lauf aus dem Stand, nach Plan aus der Uhr.
-  const rest =
-    lage.art === 'laeuft'
-      ? { sek: lage.restSek, dauer: lage.dauerSek }
-      : lage.art === 'nach-plan' && lage.jetzt && lage.restSek !== null
-        ? { sek: lage.restSek, dauer: lage.jetzt.dauerSek }
-        : null;
-  const ueber = rest !== null && rest.sek < 0;
+  const { dann, mit, rest, ueber, konto } = sicht;
   const anteil = rest && rest.dauer > 0 ? Math.min(1, Math.max(0, rest.sek / rest.dauer)) : 0;
-  const konto = lage.konto;
   // ± je Punkt, „Warum“ und „Ende voraussichtlich“ – gerechnet in `shared/ct/liveVerlauf.ts` (T8), hier nur gezeigt.
   const abw = abweichungen(liste, laeufe, jetzt, wirksam?.stelle ?? null);
   const warum = warumPunkte(liste, abw);
@@ -521,7 +502,7 @@ export function LiveAnsicht({
     zeilen.some((z) => z.infos?.some((i) => i.gruppeId === g.id && i.text)),
   );
   const tabelle = !handy;
-  const prog = lage.art === 'ende' ? null : prognose(liste, konto);
+  const prog = sicht.prognose;
 
   const label =
     lage.art === 'ende'
@@ -544,22 +525,10 @@ export function LiveAnsicht({
         : `Bis Beginn folgt „Jetzt“ der Uhr. Ab ${beginn} geht es weiter, wenn jemand „Weiter“ drückt.`;
     return 'Noch nicht gestartet – „Jetzt“ folgt der Uhr.';
   };
-  const grossTitel =
-    lage.art === 'ende'
-      ? 'Ablauf vorbei'
-      : (jetztTeile?.titel ??
-        (lage.art === 'nach-plan' && lage.vorbei ? 'Laut Plan vorbei' : 'Noch nicht begonnen'));
+  const grossTitel = sicht.jetztTitel;
 
   // Die Leiste unten nennt den vorigen und den nächsten Punkt – genau die, zu denen `zurueckZiel`/`weiterZiel` führen.
-  const naechste = weiterZiel(liste, live.stand, lage).stelle;
-  const vorige = zurueckZiel(liste, live.stand, lage).stelle;
-  const weiterTitel =
-    lage.art === 'ende'
-      ? ''
-      : naechste >= endeStelle(liste)
-        ? 'Ende'
-        : teile(liste[naechste - 1]).titel;
-  const zurueckTitel = vorige <= 0 ? 'Noch nicht gestartet' : teile(liste[vorige - 1]).titel;
+  const { weiterTitel, zurueckTitel } = sicht;
   // Nach der Uhr gibt es nur „Starten“ – außer die Betriebsart „bis Beginn“ zeigt schon einen Punkt: dann ‹ Zurück / Weiter ›.
   const nurStarten = lage.art === 'nach-plan' && !(lage.weiterAbJetzt && lage.jetzt !== null);
 

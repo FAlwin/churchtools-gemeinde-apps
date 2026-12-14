@@ -28,7 +28,9 @@ export function Sender({ zugang, onMeldung }: { zugang: Zugang; onMeldung: (m: M
     <iframe
       ref={fenster}
       className={zugang.mitBild ? karte.player : `${karte.player} ${styles.senderTon}`}
-      title="Sender des Gebetsabends"
+      title="Sender der Übertragung"
+      // Keine Herkunft mitschicken (ChurchTools setzt keine Referrer-Policy; 14.12.2026).
+      referrerPolicy="no-referrer"
       src={senderLink(zugang)}
       allow={ERLAUBNIS_SENDER}
     />

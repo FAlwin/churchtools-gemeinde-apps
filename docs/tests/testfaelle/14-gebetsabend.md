@@ -1,6 +1,6 @@
-# Gebetsabend
+# Gemeinde-Stream
 
-Die Erweiterung „Gebetsabend“ (Kürzel `gebetsabend`, Anleitung `docs/betrieb/GEBETSABEND.md`). Getestet wird in der
+Die Erweiterung „Gemeinde-Stream“ (früher Gebetsabend; Kürzel `gebetsabend`, Anleitung `docs/betrieb/GEBETSABEND.md`). Getestet wird in der
 **Test-Instanz**, nie in der Live-Instanz der Gemeinde. Das Paket baut `npm run build -w gebetsabend` und
 `npm run paket -w gebetsabend`; hochladen unter **Administration → Erweiterungen → Stift beim Modul → ZIP-Datei**.
 
@@ -10,14 +10,14 @@ Die Erweiterung „Gebetsabend“ (Kürzel `gebetsabend`, Anleitung `docs/betrie
 Recht „Kategorien erstellen“ (z. B. über „Person simulieren“).
 
 **Das muss passieren:** Der Admin sieht „noch nicht eingerichtet“ und einen Knopf **Einrichten**. Danach steht die Karte
-„Noch keine Übertragung“ mit dem (ausgegrauten) Knopf „Gebetsabend zuhören“, und unter Administration → Berechtigungen stehen bei der Erweiterung die Kategorien
-„Gebetsabend: Zugang“ und „Gebetsabend: Einstellungen“ – jede genau einmal. Eine Person ohne das Recht sieht keinen
+„Noch keine Übertragung“ mit dem (ausgegrauten) Knopf „Jetzt zuhören“, und unter Administration → Berechtigungen stehen bei der Erweiterung die Kategorien
+„Gemeinde-Stream: Zugang“ und „Gemeinde-Stream: Einstellungen“ – jede genau einmal. Eine Person ohne das Recht sieht keinen
 Knopf, sondern den Hinweis, sich an die Verwaltung zu wenden.
 
-1. Als Admin im Menü auf **Gebetsabend**: „noch nicht eingerichtet“ und **Einrichten**.
+1. Als Admin im Menü auf **Gemeinde-Stream**: „noch nicht eingerichtet“ und **Einrichten**.
 2. **Einrichten** tippen: Der Knopf zeigt „Wird eingerichtet …“, danach „Noch keine Übertragung“.
 3. Die Seite neu laden: weiterhin „Noch keine Übertragung“, kein Knopf „Einrichten“.
-4. Unter **Administration → Berechtigungen** bei „Gebetsabend“: beide Kategorien, keine doppelt.
+4. Unter **Administration → Berechtigungen** bei „Gemeinde-Stream“: beide Kategorien, keine doppelt.
 5. Eine Person ohne Recht simulieren und die Seite öffnen: kein Knopf, nur der Hinweis. Simulation beenden.
 6. Unten auf der Seite steht die Version des hochgeladenen Pakets.
 
@@ -33,15 +33,15 @@ Knopf, sondern den Hinweis, sich an die Verwaltung zu wenden.
 ### TF-GEBET-02 · Zuhören am iPhone: ein Tippen, gesperrt weiter, Neustart und Ende kommen von selbst
 
 **Das brauchst du:** Ein iPhone (Safari) mit Recht an der Erweiterung und einen Laptop, auf dem jemand aus der Technik
-die Gebetsabend-Seite offen hat (TF-GEBET-03).
+die Gemeinde-Stream-Seite offen hat (TF-GEBET-03).
 
 **Das muss passieren:** Ohne Übertragung ist der Knopf aus und geht von selbst an, sobald gestartet ist. Ein Tippen
 bringt Bild und Ton; gesperrt läuft der Ton weiter. Wird neu gestartet, verbindet sich der Player selbst neu; wird
 beendet, schließt er sich mit „Die Übertragung ist beendet“.
 
-1. Am iPhone im Menü auf **Gebetsabend**: Karte „Noch keine Übertragung“, Knopf grau.
+1. Am iPhone im Menü auf **Gemeinde-Stream**: Karte „Noch keine Übertragung“, Knopf grau.
 2. Am Laptop **Übertragung starten**: Nach höchstens 20 Sekunden steht „Läuft seit … Uhr“, der Knopf ist blau.
-3. **Gebetsabend zuhören** tippen: Bild und Ton kommen; unter dem Bild „Der Ton kommt an.“. Bleibt das Bild schwarz,
+3. **Jetzt zuhören** tippen: Bild und Ton kommen; unter dem Bild „Der Ton kommt an.“. Bleibt das Bild schwarz,
    zeigt es einen Wiedergabe-Knopf; ein Tippen ins Bild startet es (Hinweis darunter).
 4. iPhone sperren, 30 Sekunden warten, entsperren: Ton lief weiter, Bild läuft.
 5. Am Laptop **Sender neu starten**: Der Player zeigt kurz „Kurz unterbrochen …“ und spielt danach von selbst weiter.
@@ -61,8 +61,8 @@ beendet, schließt er sich mit „Die Übertragung ist beendet“.
 
 ### TF-GEBET-03 · Technik: starten, Sender in der Seite, neu geladen, beenden, Einstellungen
 
-**Das brauchst du:** Einen Laptop (Chrome) mit einem Konto der Technik (darf „Gebetsabend: Zugang“ und
-„Gebetsabend: Einstellungen“ bearbeiten), ein zweites Gerät zum Zuhören und eine Person ohne diese Rechte (z. B. über
+**Das brauchst du:** Einen Laptop (Chrome) mit einem Konto der Technik (darf „Gemeinde-Stream: Zugang“ und
+„Gemeinde-Stream: Einstellungen“ bearbeiten), ein zweites Gerät zum Zuhören und eine Person ohne diese Rechte (z. B. über
 „Person simulieren“).
 
 **Das muss passieren:** Die Technik sieht die Karte „Übertragung“. „Übertragung starten“ setzt neue Zugangsdaten und
@@ -71,24 +71,24 @@ dem Neuladen startet der Sender nicht von selbst, „Sender hier starten“ nimm
 trennt alle. Unter „Einstellungen“ lassen sich Kalender und Suchwort ändern; der Termin folgt sofort. Wer nicht zur
 Technik gehört, sieht nichts davon.
 
-1. Als Technik auf **Gebetsabend**: am Computer zwei Spalten – links die Karte „Übertragung“ (rechts im Kopf „nur
-   Technik“), „Nicht gestartet“, „Bild + Ton“ gewählt; rechts der Gebetsabend. Oben die Reiter **Start ·
+1. Als Technik auf **Gemeinde-Stream**: am Computer zwei Spalten – links die Karte „Übertragung“ (rechts im Kopf „nur
+   Technik“), „Nicht gestartet“, „Bild + Ton“ gewählt; rechts die Zuhören-Karte. Oben die Reiter **Start ·
    Einstellungen** (der Reiter mit demselben Zahnrad wie „System-Einstellungen“ in ChurchTools; am Handy unten in der Leiste).
 2. **Übertragung starten**: Der Browser fragt nach Kamera und Mikrofon (beim ersten Mal) – erlauben. Das Kamerabild
    steht in der Karte, darüber „Läuft seit … Uhr · Sender auf diesem Gerät“. Rechts erscheint die Karte „Wer hört zu?“,
-   darunter beim Gebetsabend statt „Gebetsabend zuhören“ der Hinweis, ein anderes Gerät zu nehmen.
+   darunter bei der Zuhören-Karte statt „Jetzt zuhören“ der Hinweis, ein anderes Gerät zu nehmen.
 3. Am zweiten Gerät zuhören: Bild und Ton kommen (TF-GEBET-02, Schritt 3).
 4. Am Laptop die Seite neu laden: „Läuft – der Sender ist auf diesem Gerät nicht aktiv“, kein Kamerabild. Das zweite
    Gerät zeigt „Kurz unterbrochen …“. **Sender hier starten**: Kamerabild wieder da, das zweite Gerät spielt weiter.
 5. **Sender neu starten**: Das Kamerabild lädt neu, das zweite Gerät verbindet sich von selbst wieder.
 6. **Übertragung beenden** → Rückfrage → **Beenden**: „Nicht gestartet“; am zweiten Gerät nach höchstens 20 Sekunden
    „Die Übertragung ist beendet“.
-7. Noch einmal starten: Am zweiten Gerät öffnet „Gebetsabend zuhören“ die neue Übertragung (neue Zugangsdaten).
+7. Noch einmal starten: Am zweiten Gerät öffnet „Jetzt zuhören“ die neue Übertragung (neue Zugangsdaten).
 8. **Einstellungen**: Kalender und Wort ändern, **Speichern** – der Termin auf der Seite wechselt sofort. Fenster neu öffnen:
    der gespeicherte Stand steht da.
 9. „Nur Ton“ wählen und starten: VDO.Ninja zeigt im Sender eine Geräteauswahl – Mikrofon bestätigen; am zweiten Gerät
    kommt nur Ton. Danach beenden.
-10. Die Person ohne Rechte simulieren: nur die Karte „Gebetsabend“ (volle Breite), keine „Übertragung“, kein
+10. Die Person ohne Rechte simulieren: nur die Karte „Nächste Übertragung“ (volle Breite), keine „Übertragung“, kein
     Reiter „Einstellungen“ (und keine Reiterleiste). Simulation beenden.
 
 <details><summary>Technisches</summary>

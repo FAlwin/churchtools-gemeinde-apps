@@ -371,11 +371,11 @@ runden Ecken angeschnitten.
 ### TF-EXT-13 · Ein Seitenkopf in jeder Erweiterung: Einstellungen als letzter Reiter, ein Status-Etikett
 
 **Das brauchst du:** In der Test-Instanz die Erweiterungen Dienstplaner, Organigramm, Protokolle, Website, Anmeldungen und
-Gebetsabend mit dem aktuellen Paket; eine Person mit Admin-Recht (sieht alle Einstellungen) und eine ohne.
+Gemeinde-Stream mit dem aktuellen Paket; eine Person mit Admin-Recht (sieht alle Einstellungen) und eine ohne.
 
 **Das muss passieren:** Jede Erweiterung beginnt gleich: oben klein der **App-Name** (ohne Gemeindenamen – der steht schon in
 der ChurchTools-Leiste), darunter die unterstrichenen Reiter. **„Hallo …“** steht nur auf der Startseite. Alle Apps nutzen
-die volle Fensterbreite. **Einstellungen** ist in jeder App, die welche hat (Organigramm, Anmeldungen, Gebetsabend), der
+die volle Fensterbreite. **Einstellungen** ist in jeder App, die welche hat (Organigramm, Anmeldungen, Gemeinde-Stream), der
 **letzte Reiter** ganz rechts – am Handy ganz rechts unten in der Leiste mit Zahnrad – und nur für die, die sie heute
 auch öffnen dürfen. Status-Wörter („Leitung“, „eingerichtet“, „Warteliste 2“, „offen“ …) sehen überall gleich aus: eine Form,
 vier Farben (grau, blau, grün, rot).
@@ -383,14 +383,14 @@ vier Farben (grau, blau, grün, rot).
 1. In jeder der sechs Apps die Startseite öffnen: App-Name klein oben, Reiter darunter, „Hallo …“ darunter. Den Reiter
    wechseln (z. B. Dienstplaner **Dienste**, Organigramm **Personen**, Protokolle **To-Dos**): „Hallo …“ ist weg, der Reiter
    bleibt unterstrichen.
-2. Als Admin im **Organigramm**, in den **Anmeldungen** und im **Gebetsabend** (Technik): Der letzte Reiter heißt
+2. Als Admin im **Organigramm**, in den **Anmeldungen** und im **Gemeinde-Stream** (Technik): Der letzte Reiter heißt
    **Einstellungen**. Anklicken öffnet dasselbe Fenster wie früher der Knopf neben „Hallo …“ (der ist weg); schließen – die
    Seite dahinter ist unverändert. In den Anmeldungen steht **Neue Veranstaltung** weiterhin rechts neben „Hallo …“.
-3. Als Person ohne das Recht: kein Reiter **Einstellungen** (Anmeldungen und Gebetsabend dann ganz ohne Reiterleiste).
+3. Als Person ohne das Recht: kein Reiter **Einstellungen** (Anmeldungen und Gemeinde-Stream dann ganz ohne Reiterleiste).
 4. Der **Dienstplaner** hat keine Einstellungen: Dort ist nichts verschwunden. Die **Website** hat ebenfalls den letzten
    Reiter **Einstellungen** (Fenster). In den **Protokollen** heißt der letzte Reiter (nur Admins) seit „Ruhige Bedienung“ R13 **Einstellungen** – vorher
    „Verwaltung“; er zeigt eine Seite statt eines Fensters.
-5. Am Handy (schmal): die Reiter stehen unten; **Einstellungen** ist der letzte, in den Anmeldungen und im Gebetsabend gibt
+5. Am Handy (schmal): die Reiter stehen unten; **Einstellungen** ist der letzte, in den Anmeldungen und im Gemeinde-Stream gibt
    es nur **Start** und **Einstellungen**.
 6. Status-Etiketten ansehen: Anmeldungen (Startseite „Leitung“/„Mitglied“, „Warteliste 2“, Zahlung „offen“), Protokolle
    („eingerichtet“, „Entwurf“, „freigegeben“), Organigramm (Kinder & Jugend: „wechselt“, „wird 18“; Neue Gliederung: „neu“,

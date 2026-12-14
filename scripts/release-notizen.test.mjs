@@ -3,6 +3,7 @@ import { zusammenfuehren } from './changelog-sammeln.mjs';
 import {
   abschnitte,
   beschreibung,
+  gehoertZu,
   notizen,
   ueberschriftFehler,
   vorigerTag,
@@ -101,6 +102,11 @@ describe('Release-Beschreibung je App (30.10.2026)', () => {
   it('prüft, dass eine gezeigte Überschrift die App nennt', () => {
     expect(ueberschriftFehler('### Neu (Dienstplaner, E6b-1 – Alwin, 30.10.2026)')).toBeNull();
     expect(ueberschriftFehler('### Behoben (alle Erweiterungen)')).toBeNull();
+    // Gemeinde-Stream (früher Gebetsabend): beide Schreibweisen gelten, alte Einträge bleiben gültig.
+    expect(ueberschriftFehler('### Geändert (Gemeinde-Stream)')).toBeNull();
+    expect(ueberschriftFehler('### Geändert (Gebetsabend)')).toBeNull();
+    for (const kopf of ['### Geändert (Gemeinde-Stream)', '### Geändert (Gebetsabend)'])
+      expect(gehoertZu({ kopf, rumpf: '- x' }, 'gebetsabend')).toBe(true);
     expect(ueberschriftFehler('### Intern (E6b-1)')).toBeNull();
     expect(ueberschriftFehler('### Intern')).toBeNull();
     expect(ueberschriftFehler('### Behoben')).toContain('fehlt die App');

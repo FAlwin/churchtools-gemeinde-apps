@@ -2,7 +2,7 @@
   "name": "churchtools-gemeinde-apps",
   "version": "0.1.0",
   "private": true,
-  "description": "ChurchTools-Apps für Gemeinden: Musik-App (Worship-Charts-PWA), Anmeldungen (Erweiterung + öffentliches Formular), Dienstplaner (Erweiterung), Organigramm (Erweiterung), Protokolle (Erweiterung), Gebetsabend (Erweiterung), Anmelden (Erweiterung), Website (Erweiterung)",
+  "description": "ChurchTools-Apps für Gemeinden: Musik-App (Worship-Charts-PWA), Anmeldungen (Erweiterung + öffentliches Formular), Dienstplaner (Erweiterung), Organigramm (Erweiterung), Protokolle (Erweiterung), Gemeinde-Stream (Erweiterung), Anmelden (Erweiterung), Website (Erweiterung)",
   "license": "MIT",
   "workspaces": [
     "client",

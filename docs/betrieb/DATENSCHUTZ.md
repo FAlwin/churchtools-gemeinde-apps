@@ -17,7 +17,7 @@
 | Dienstplaner          | nein                             | keine                                            | keine                                                  |
 | Protokolle            | nein                             | keine (KI nur von Hand über die Zwischenablage)  | keine                                                  |
 | Organigramm           | nein                             | keine                                            | keine                                                  |
-| Gebetsabend           | nein                             | **VDO.Ninja** (iframe: Video/Audio, Zuhörername) | VDO.Ninja                                              |
+| Gemeinde-Stream       | nein                             | **VDO.Ninja** (iframe: Video/Audio, Zuhörername) | VDO.Ninja                                              |
 | Anmelden (im Aufbau)  | nein                             | keine                                            | keine                                                  |
 | Website (im Aufbau)   | nein                             | keine (Vorschau lädt nichts nach)                | keine                                                  |
 
@@ -279,19 +279,23 @@ Namen enthalten.
 
 **Export:** Organigramm als PDF im Browser, auf Wunsch mit Personennamen.
 
-## Gebetsabend
+## Gemeinde-Stream
+
+(früher „Gebetsabend“; Kürzel und Adresse `gebetsabend` bleiben.)
 
 **Daten in ChurchTools**
 
 - Lesen: eigene Person (Name für die Zuhörerliste), Rechte, Kalender und nächster Termin.
 - Erweiterungs-Speicher:
-  - „Gebetsabend: Zugang“: Stream-Kennung und Passwort, bei jedem Start neu und zufällig, dazu Personen-ID und Name
+  - „Gemeinde-Stream: Zugang“ (bei älteren Installationen noch „Gebetsabend: Zugang“): Stream-Kennung und Passwort, bei jedem Start neu und zufällig, dazu Personen-ID und Name
     der Technik (`shared/gebetsabend/zugang.ts:55-74`). **Lesen können alle Zuhörenden**, so ist es gewollt.
-  - „Gebetsabend: Einstellungen“: Kalender und Suchwort.
+  - „Gemeinde-Stream: Einstellungen“ (älter: „Gebetsabend: Einstellungen“): Kalender und Suchwort.
 
 **Fremddienst VDO.Ninja** (`shared/gebetsabend/links.ts`)
 
 - Eingebettet als iframe von `https://vdo.ninja/`.
+- **Keine Herkunft an vdo.ninja** (seit 14.12.2026): Beide iframes tragen `referrerPolicy="no-referrer"`. ChurchTools setzt
+  keine Referrer-Policy; der Browser schickte sonst die Adresse der Gemeinde im `Referer` mit.
 - **Sender** (Gerät im Raum): Kamera- und Mikrofonbild über VDO.Ninja, nach eigener Beschreibung als direkte
   Verbindung je Zuhörer. Name „Technik“.
 - **Zuhörende**: senden weder Bild noch Ton (kein Mikrofon-Recht im iframe). Ihr **Vor- und Nachname aus ChurchTools

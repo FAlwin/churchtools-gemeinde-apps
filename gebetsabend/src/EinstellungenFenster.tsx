@@ -139,7 +139,7 @@ export function EinstellungenFenster({ start, kategorie, onGespeichert, onSchlie
       )}
       {laden.art === 'da' && (
         <div className={styles.felder}>
-          <label htmlFor={kalenderId}>Kalender des Gebetsabends</label>
+          <label htmlFor={kalenderId}>Kalender der Übertragungen</label>
           <select
             id={kalenderId}
             className={styles.feld}
@@ -168,8 +168,8 @@ export function EinstellungenFenster({ start, kategorie, onGespeichert, onSchlie
           />
           <p className={styles.leise}>
             Angezeigt wird der nächste Termin aus diesem Kalender, dessen Titel das Wort enthält.
-            Leer = jeder Termin. Damit alle den Termin sehen, müssen Mitglieder den Kalender in
-            ChurchTools sehen dürfen.
+            Leer = jeder Termin im Kalender. Damit alle den Termin sehen, müssen Mitglieder den
+            Kalender in ChurchTools sehen dürfen.
           </p>
         </div>
       )}

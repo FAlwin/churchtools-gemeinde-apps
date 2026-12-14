@@ -1002,6 +1002,12 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
+- **`dienstplan-v2.6.0` (14.12.2026) = ProPresenter und Bühne (A17-3, #1355 A17-4, #1362 A17-4b).** Abschnitt „ProPresenter“
+  in den Einstellungen (Stand der Brücke, Schalter „schaltet die Live-Ansicht mit“, Band „In ProPresenter aktualisieren“);
+  Bühne `…/#/buehne` (Titel, Restzeit, Zeitkonto; Schrift nach der Form) und Ansicht „Ablauf“ als Papierrolle (`ui/buehne/rolle.ts`,
+  Entwurf C „Lesefenster“); Abschnitt „Bildschirme“ mit „Adresse zusammenstellen …“ (Login-Token des Kontos „Bühne“ nur in der
+  kopierten Adresse, nie gespeichert; `hintergrund=schwarz` für Browser-Bildschirme). Die Brücke selbst läuft vorerst nur gegen die
+  Test-Instanz. Von Alwin am 14.12.2026 freigegeben (ZIP `dienstplaner-test-14.12lesefenster`).
 - **`dienstplan-v2.5.0` (07.12.2026) = Live-Ansicht kompakt am Handy, Tabelle am iPad, Dauer je Punkt (#1278).** Am Handy
   scrollt alles zusammen, eine feste Zeile (Titel, Restzeit, Zeitkonto) erscheint, sobald die Überschrift unter „Jetzt“ aus dem
   Bild ist; am iPad eine Tabelle mit je Dienstgruppe einer Info-Spalte (quer Kreis daneben, hochkant darüber). Dauer je Punkt aus

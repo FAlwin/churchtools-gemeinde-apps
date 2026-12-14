@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ablauf } from './ablauf';
+import { ablauf, ablaufErgebnis } from './ablauf';
 import type { StatusMeldung } from './status';
 import type { HochladenErgebnis } from './hochladen';
 import type { LaufErgebnis } from './lauf';
@@ -177,5 +177,114 @@ describe('ablauf – Status (W5-4a)', () => {
   it('ohne `status` in der Umgebung läuft alles wie bisher', async () => {
     const x = umgebung(lauf('gebaut'), hoch('hochgeladen'));
     expect(await ablauf(x.u)).toBe(0);
+  });
+});
+
+describe('ablauf – Takt-Ausgang (W5-4b-1)', () => {
+  const ohneHinweis = (ergebnis: HochladenErgebnis['ergebnis'], extra = {}): HochladenErgebnis => ({
+    ...hoch(ergebnis),
+    hinweise: [],
+    ...extra,
+  });
+  const ausgang = (l: LaufErgebnis, h: HochladenErgebnis | null) =>
+    ablaufErgebnis(umgebung(l, h).u, false);
+
+  it('lokal und online unverändert ohne Hinweise: ruhig „unveraendert“', async () => {
+    expect(await ausgang(lauf('unveraendert'), ohneHinweis('online-unveraendert'))).toEqual({
+      code: 0,
+      ruhig: 'unveraendert',
+      lokal: 'unveraendert',
+    });
+  });
+
+  it('jede Abweichung macht den Lauf laut: gebaut, hochgeladen, ein Hinweis, Abbruch, ohne SFTP', async () => {
+    const laut = async (l: LaufErgebnis, h: HochladenErgebnis | null) =>
+      (await ausgang(l, h)).ruhig;
+    expect(await laut(lauf('gebaut'), ohneHinweis('online-unveraendert'))).toBeNull();
+    expect(await laut(lauf('unveraendert'), ohneHinweis('hochgeladen'))).toBeNull();
+    expect(
+      await laut(lauf('unveraendert', { hinweise: ['x'] }), ohneHinweis('online-unveraendert')),
+    ).toBeNull();
+    expect(
+      await laut(lauf('unveraendert'), { ...ohneHinweis('online-unveraendert'), hinweise: ['y'] }),
+    ).toBeNull();
+    expect(await laut(lauf('unveraendert'), ohneHinweis('abgebrochen'))).toBeNull();
+    expect(await laut(lauf('abgebrochen'), null)).toBeNull();
+    expect(await laut(lauf('unveraendert'), null)).toBeNull();
+  });
+
+  it('angehalten: Exit 0, ruhig „angehalten“, der Status geht mit der Zeit aus der Marke hinaus', async () => {
+    const x = umgebung(
+      lauf('unveraendert'),
+      ohneHinweis('angehalten', { version: null, angehaltenSeit: '2026-12-14T14:10:00.000Z' }),
+    );
+    const gemeldet: StatusMeldung[] = [];
+    const a = await ablaufErgebnis(
+      { ...x.u, status: (m) => (gemeldet.push(m), Promise.resolve()) },
+      false,
+    );
+    expect(a).toEqual({
+      code: 0,
+      ruhig: 'angehalten',
+      lokal: 'unveraendert',
+      angehaltenSeit: '2026-12-14T14:10:00.000Z',
+    });
+    expect(gemeldet).toEqual([
+      {
+        ergebnis: 'angehalten',
+        angehaltenSeit: '2026-12-14T14:10:00.000Z',
+        fingerabdruck: 'cafe0123',
+      },
+    ]);
+    expect(x.zeilen.some((z) => z.fehler)).toBe(false);
+  });
+
+  it('angehalten, lokal aber neu gebaut: nicht ruhig (der Bau steht in der Konsole), Exit 0', async () => {
+    const a = await ausgang(lauf('gebaut'), ohneHinweis('angehalten'));
+    expect(a).toMatchObject({ code: 0, ruhig: null });
+  });
+
+  it('eine Hinweiszeile der Rückmeldung (Status nicht gemeldet – Rückgabe false oder Ausnahme) macht den Lauf laut, ein erfolgreiches Melden nicht', async () => {
+    const mitStatus = async (status: () => Promise<boolean | void>) =>
+      ablaufErgebnis(
+        { ...umgebung(lauf('unveraendert'), ohneHinweis('online-unveraendert')).u, status },
+        false,
+      );
+    expect((await mitStatus(() => Promise.resolve(true))).ruhig).toBe('unveraendert');
+    expect((await mitStatus(() => Promise.resolve())).ruhig).toBe('unveraendert');
+    expect((await mitStatus(() => Promise.resolve(false))).ruhig).toBeNull();
+    expect((await mitStatus(() => Promise.reject(new Error('x')))).ruhig).toBeNull();
+  });
+
+  it('`lokal` nennt das Ergebnis des lokalen Baus – in jedem Ausgang (der Takt trägt den erzwungenen Tag danach ein)', async () => {
+    expect((await ausgang(lauf('gebaut'), ohneHinweis('abgebrochen'))).lokal).toBe('gebaut');
+    expect((await ausgang(lauf('abgebrochen'), null)).lokal).toBe('abgebrochen');
+    expect((await ausgang(lauf('gebaut'), null)).lokal).toBe('gebaut');
+    expect(
+      (await ausgang(lauf('gebaut', { fingerabdruck: undefined }), ohneHinweis('hochgeladen')))
+        .lokal,
+    ).toBe('gebaut');
+    expect((await ausgang(lauf('unveraendert'), ohneHinweis('online-unveraendert'))).lokal).toBe(
+      'unveraendert',
+    );
+  });
+
+  it('der Wunsch „erzwingen“ geht an den Lauf; ablauf (Einzellauf) erzwingt nie', async () => {
+    const gesehen: boolean[] = [];
+    const u = {
+      ...umgebung(lauf('gebaut'), null).u,
+      lauf: (erzwingen: boolean) => (gesehen.push(erzwingen), Promise.resolve(lauf('gebaut'))),
+    };
+    await ablaufErgebnis(u, true);
+    await ablauf(u);
+    expect(gesehen).toEqual([true, false]);
+  });
+
+  it('die Zeitzone aus dem Lauf wird weitergereicht – auch beim Abbruch des Hochladens, nicht bei Abbruch des Baus ohne Angabe', async () => {
+    expect(
+      (await ausgang(lauf('gebaut', { zeitzone: 'Europe/Berlin' }), ohneHinweis('abgebrochen')))
+        .zeitzone,
+    ).toBe('Europe/Berlin');
+    expect((await ausgang(lauf('abgebrochen'), null)).zeitzone).toBeUndefined();
   });
 });

@@ -250,6 +250,32 @@ describe('statusEntscheiden – sparsam schreiben', () => {
     });
   });
 
+  it('angehalten: trägt die Zeit aus der Marke, behält `onlineSeit`, schreibt nicht dauernd (6 Stunden), aber sofort bei Änderung', () => {
+    const m: StatusMeldung = { ergebnis: 'angehalten', angehaltenSeit: '2026-12-14T14:10:00.000Z' };
+    const erster = statusEntscheiden(alt(), m, T0 + 1000, T0 + 1000);
+    expect(erster).toMatchObject({
+      ergebnis: 'angehalten',
+      angehaltenSeit: '2026-12-14T14:10:00.000Z',
+      onlineSeit: '2026-12-14T08:00:00.000Z',
+    });
+    const a = erster as BauStatus;
+    expect(statusEntscheiden(a, m, T0 + 2000, T0 + 2000)).toBeNull();
+    expect(statusEntscheiden(a, m, T0 + 1000 + SPAR_MS, T0 + 1000 + SPAR_MS)).not.toBeNull();
+    // neue Marke (z. B. weiter, dann wieder angehalten) → sofort
+    expect(
+      statusEntscheiden(
+        a,
+        { ...m, angehaltenSeit: '2026-12-14T16:00:00.000Z' },
+        T0 + 2000,
+        T0 + 2000,
+      ),
+    ).toMatchObject({ angehaltenSeit: '2026-12-14T16:00:00.000Z' });
+    // danach „weiter“: Ergebnis wechselt → sofort, und `angehaltenSeit` bleibt NICHT stehen
+    const danach = statusEntscheiden(a, unveraendert, T0 + 3000, T0 + 3000);
+    expect(danach).not.toBeNull();
+    expect(danach).not.toHaveProperty('angehaltenSeit');
+  });
+
   it('ein Fehler vor dem Lesen (keine `freigabeZeit`) behält die bisherige', () => {
     const a = alt({ freigabeZeit: '2026-12-14T09:00:00.000Z' });
     expect(
@@ -271,6 +297,15 @@ describe('statusMelden', () => {
       zeit: new Date(T0).toISOString(),
       onlineSeit: new Date(T0 + 5_000).toISOString(),
     });
+    expect(hinweise).toEqual([]);
+  });
+
+  it('meldet `true`, wenn alles geklappt hat – auch wenn bewusst nichts geschrieben wird (Sparregel); `false` nur bei einer Hinweiszeile', async () => {
+    const c = fakeCt();
+    const { u, hinweise } = umgebung(c);
+    await expect(statusMelden(u, hochgeladen, T0)).resolves.toBe(true);
+    await expect(statusMelden(u, unveraendert, T0 + 180_000)).resolves.toBe(true);
+    await expect(statusMelden(u, unveraendert, T0 + 360_000)).resolves.toBe(true); // Sparregel: nichts geschrieben
     expect(hinweise).toEqual([]);
   });
 
@@ -321,7 +356,7 @@ describe('statusMelden', () => {
         code,
         `HTTP ${code} bei Passwort!9 für webuser@sftp.example.de`,
       );
-      await expect(statusMelden(u, hochgeladen, T0)).resolves.toBeUndefined();
+      await expect(statusMelden(u, hochgeladen, T0)).resolves.toBe(false);
       expect(c.schreibzugriffe().every((l) => !l.startsWith('DELETE'))).toBe(true);
       expect(hinweise).toHaveLength(1);
       expect(hinweise[0]).toMatch(/Status des Bau-Dienstes nicht gemeldet/);
@@ -333,13 +368,13 @@ describe('statusMelden', () => {
     const c = fakeCt();
     const { u, hinweise } = umgebung(c);
     c.steuerung.leseFehler = fehler(503, 'weg');
-    await expect(statusMelden(u, hochgeladen, T0)).resolves.toBeUndefined();
+    await expect(statusMelden(u, hochgeladen, T0)).resolves.toBe(false);
     expect(c.schreibzugriffe()).toEqual([]);
     expect(hinweise).toHaveLength(1);
 
     const ohne = fakeCt([{ id: 1, shorty: 'entwuerfe-g344' }]);
     const x = umgebung(ohne);
-    await expect(statusMelden(x.u, hochgeladen, T0)).resolves.toBeUndefined();
+    await expect(statusMelden(x.u, hochgeladen, T0)).resolves.toBe(false);
     expect(ohne.schreibzugriffe()).toEqual([]);
     expect(x.hinweise[0]).toMatch(/baudienst-g344 fehlt/);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hochladen } from './hochladen';
 import { FakeWebspace, fakeWeb } from './sftp.testutil';
-import { dateienListe, htaccess } from './webspace';
+import { ANGEHALTEN, dateienListe, htaccess, markeLesen } from './webspace';
 import { zurueckschalten } from './zurueck';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -28,8 +28,15 @@ function webspace(online = 2): FakeWebspace {
   ws.datei('.htaccess', htaccess(online, online === 2 ? 'bbbbbbbb' : 'aaaaaaaa'));
   return ws;
 }
+const JETZT = Date.UTC(2026, 11, 14, 14, 10, 0);
 const los = (ws: FakeWebspace, holen = fakeWeb(ws, ADRESSE)) =>
-  zurueckschalten({ sftp: ws, websiteAdresse: ADRESSE, holen, zufall: () => 'zufall' });
+  zurueckschalten({
+    sftp: ws,
+    websiteAdresse: ADRESSE,
+    holen,
+    zufall: () => 'zufall',
+    jetzt: () => JETZT,
+  });
 
 describe('zurückschalten', () => {
   it('die .htaccess zeigt danach auf die vorherige Version (mit deren Fingerabdruck), nichts wird gelöscht, die Website liefert den alten Stand', async () => {
@@ -37,7 +44,7 @@ describe('zurückschalten', () => {
     const r = await los(ws);
     expect(r).toMatchObject({ ergebnis: 'zurueckgeschaltet', version: 1 });
     expect(ws.text('.htaccess')).toBe(htaccess(1, 'aaaaaaaa'));
-    expect(ws.namen()).toEqual(['.htaccess', 'v1', 'v2']);
+    expect(ws.namen()).toEqual(['.angehalten', '.htaccess', 'v1', 'v2']);
     expect(ws.schreibend.some((b) => /^-?rm/.test(b))).toBe(false);
     const res = await fakeWeb(ws, ADRESSE)(`${ADRESSE}/`);
     expect(await res.text()).toBe('Start aaaaaaaa');
@@ -50,9 +57,70 @@ describe('zurückschalten', () => {
     expect((await los(ws)).version).toBe(1);
   });
 
-  it('der nächste Lauf vergleicht mit der alten Fassung: der lokale (neuere) Stand gilt als geändert und wird neu hochgeladen', async () => {
+  it('legt die Marke .angehalten an (eine Zeile mit Zeit und Grund) und sagt es in der Meldung', async () => {
+    const ws = webspace();
+    const r = await los(ws);
+    expect(markeLesen(ws.text(ANGEHALTEN) ?? '')).toEqual({
+      seit: '2026-12-14T14:10:00.000Z',
+      grund: 'zurückgeschaltet per Befehl',
+    });
+    expect(ws.text(ANGEHALTEN)?.trim().split('\n')).toHaveLength(1);
+    expect(r.meldung).toMatch(/angehalten.*npm run weiter/);
+  });
+
+  it('Reihenfolge: erst die Marke, dann das Umschalten – nie „zurückgeschaltet, aber nicht angehalten“', async () => {
     const ws = webspace();
     await los(ws);
+    const marke = ws.schreibend.findIndex((b) => b.startsWith(`put ${ANGEHALTEN}`));
+    const schalten = ws.schreibend.findIndex((b) => b.startsWith('rename .htaccess.neu'));
+    expect(marke).toBeGreaterThanOrEqual(0);
+    expect(marke).toBeLessThan(schalten);
+  });
+
+  it('scheitert das Anlegen der Marke, ist noch nichts umgeschaltet', async () => {
+    const ws = webspace();
+    const vorher = ws.text('.htaccess');
+    ws.fehler = (b) => b.startsWith(`put ${ANGEHALTEN}`);
+    const r = await los(ws);
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.text('.htaccess')).toBe(vorher);
+    expect(ws.dateien.has(ANGEHALTEN)).toBe(false);
+    expect(ws.schreibend.some((b) => b.startsWith('rename'))).toBe(false);
+  });
+
+  it('scheitert das Umschalten NACH der Marke, bleibt die Marke und die Meldung sagt es', async () => {
+    const ws = webspace();
+    ws.fehler = (b) => b.startsWith('put .htaccess.neu');
+    const r = await los(ws);
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.dateien.has(ANGEHALTEN)).toBe(true);
+    expect(r.meldung).toMatch(/Marke \.angehalten bleibt.*npm run weiter/);
+    expect(ws.text('.htaccess')).toBe(htaccess(2, 'bbbbbbbb'));
+  });
+
+  it('liegt die Marke schon da, bleibt sie unberührt (ihre Zeit bleibt)', async () => {
+    const ws = webspace().datei(ANGEHALTEN, '2026-12-01T08:00:00.000Z früher\n');
+    await los(ws);
+    expect(ws.text(ANGEHALTEN)).toBe('2026-12-01T08:00:00.000Z früher\n');
+    expect(ws.schreibend.some((b) => b.startsWith(`put ${ANGEHALTEN}`))).toBe(false);
+  });
+
+  it('Abbruch vor dem Umschalten (keine ältere Version): keine Marke', async () => {
+    const ws = webspace(1);
+    await los(ws);
+    expect(ws.dateien.has(ANGEHALTEN)).toBe(false);
+  });
+
+  it('ruft /v<N>/ nur mit dem Prüf-Kopf ab (sonst 404 für Besucher: die Prüfung der alten Version wäre wertlos)', async () => {
+    const ws = webspace();
+    const r = await los(ws); // fakeWeb antwortet auf /v1/… ohne Kopf mit 404
+    expect(r.ergebnis).toBe('zurueckgeschaltet');
+  });
+
+  it('der nächste Lauf vergleicht mit der alten Fassung: der lokale (neuere) Stand gilt als geändert und wird neu hochgeladen – sobald „weiter“ die Marke gelöscht hat', async () => {
+    const ws = webspace();
+    await los(ws);
+    ws.dateien.delete(ANGEHALTEN); // npm run weiter
     const aktuell = await mkdtemp(join(tmpdir(), 'zurueck-test-'));
     try {
       await mkdir(aktuell, { recursive: true });
@@ -126,13 +194,14 @@ describe('zurückschalten', () => {
     const ws = webspace();
     const vorher = ws.text('.htaccess');
     const normal = fakeWeb(ws, ADRESSE);
-    const holen = ((a: string) =>
+    const holen = ((a: string, i?: RequestInit) =>
       a === `${ADRESSE}/`
         ? Promise.resolve(new Response('x', { status: 500 }))
-        : normal(a)) as typeof fetch;
+        : normal(a, i)) as typeof fetch;
     const r = await los(ws, holen);
     expect(r.ergebnis).toBe('abgebrochen');
     expect(r.meldung).toMatch(/zurückgeschrieben/);
     expect(ws.text('.htaccess')).toBe(vorher);
+    expect(r.meldung).toMatch(/Marke \.angehalten bleibt/);
   });
 });

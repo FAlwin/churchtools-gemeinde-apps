@@ -2,9 +2,15 @@
  * **Zurückschalten** (W5-3): stellt die `.htaccess` auf die vorherige vorhandene Version (`v<N>` unter der, die gerade online ist).
  * Gleicher Weg wie beim Umschalten: `.htaccess.neu` hochladen, `rename` darüber. Nichts wird gelöscht.
  *
- * Danach steht in der `.htaccess` der Fingerabdruck der alten Version (er steht in deren `.dateien`). Der nächste Lauf vergleicht ihn
- * mit dem lokalen Stand – ist der ein anderer, wird er als neue Version hochgeladen. **Das Zurückschalten hält also nur, bis sich
- * der Bau ändert** (oder bis der Dienst ausgesetzt wird); es ist für den Notfall gedacht, nicht als Dauerzustand.
+ * **Angehalten (W5-4b-1):** Danach steht in der `.htaccess` der Fingerabdruck der alten Version – ohne weitere Vorkehrung würde der
+ * nächste Takt den lokalen Stand sofort wieder hochladen und das Zurückschalten überschreiben. Darum legt dieser Befehl die Marke
+ * `.angehalten` an; mit ihr lädt der Dienst nichts hoch (`hochladen.ts`), bis `npm run weiter` sie löscht.
+ *
+ * **Reihenfolge: erst die Marke, dann das Umschalten** – nicht umgekehrt. Scheitert etwas nach der Marke, bleibt höchstens
+ * „angehalten, aber noch nicht zurückgeschaltet“: unschön, aber sicher (der Dienst fasst nichts an, `weiter` hebt es auf). Andersherum
+ * (erst umschalten, dann die Marke) bliebe bei einem Abbruch dazwischen „zurückgeschaltet, aber nicht angehalten“: der nächste Takt
+ * überschriebe die Notbremse binnen Minuten – genau der Zustand, den die Marke verhindern soll. Scheitert schon die Marke selbst,
+ * ist noch nichts geschaltet.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -17,10 +23,13 @@ import {
   FREMD_MELDUNG,
   HTACCESS,
   HTACCESS_NEU,
+  ANGEHALTEN,
+  PRUEF_KOPF,
   dateienLesen,
   fremdeEintraege,
   htaccess,
   htaccessLesen,
+  markeText,
   versionName,
   versionen,
 } from './webspace';
@@ -30,6 +39,9 @@ export interface ZurueckUmgebung {
   websiteAdresse: string;
   holen?: typeof fetch;
   zufall?: () => string;
+  jetzt?: () => number;
+  /** Der Grund, der in der Marke steht (kurz, nichts Geheimes). */
+  grund?: string;
   log?: (text: string) => void;
 }
 
@@ -42,16 +54,19 @@ export interface ZurueckErgebnis {
 export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebnis> {
   const holenHttp = u.holen ?? fetch;
   const log = u.log ?? (() => undefined);
+  let markeGelegt = false;
   const abbruch = (meldung: string): ZurueckErgebnis => ({
     ergebnis: 'abgebrochen',
     version: null,
-    meldung,
+    meldung: markeGelegt
+      ? `${meldung} Die Marke ${ANGEHALTEN} bleibt: Der Dienst lädt nichts hoch, bis „npm run weiter“ sie löscht.`
+      : meldung,
   });
   const status = async (pfad: string): Promise<number | null> => {
     try {
       const res = await holenHttp(`${u.websiteAdresse}${pfad}`, {
         redirect: 'manual',
-        headers: { 'cache-control': 'no-cache' },
+        headers: { 'cache-control': 'no-cache', [PRUEF_KOPF]: '1' },
         signal: AbortSignal.timeout(30_000),
       });
       return res.status;
@@ -64,7 +79,7 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
     try {
       const res = await holenHttp(`${u.websiteAdresse}${pfad}`, {
         redirect: 'manual',
-        headers: { 'cache-control': 'no-cache' },
+        headers: { 'cache-control': 'no-cache', [PRUEF_KOPF]: '1' },
         signal: AbortSignal.timeout(30_000),
       });
       return res.status === 200 ? (await res.arrayBuffer()).byteLength : null;
@@ -120,6 +135,17 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
         );
     }
 
+    // Die Marke zuerst (Begründung oben). Liegt sie schon da, bleibt ihre Zeit erhalten.
+    if (!wurzel.some((e) => e.name === ANGEHALTEN)) {
+      tmp ??= await mkdtemp(join(tmpdir(), 'baudienst-'));
+      await writeFile(
+        join(tmp, ANGEHALTEN),
+        markeText((u.jetzt ?? Date.now)(), u.grund ?? 'zurückgeschaltet per Befehl'),
+      );
+      await u.sftp.ausfuehren([`put ${ANGEHALTEN} ${ANGEHALTEN}`], { lokalerOrdner: tmp });
+      markeGelegt = true;
+      log(`${ANGEHALTEN} angelegt`);
+    }
     await schalten(htaccess(ziel, liste.fingerabdruck));
     log(`.htaccess zeigt auf ${versionName(ziel)}`);
 
@@ -139,10 +165,12 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
     return {
       ergebnis: 'zurueckgeschaltet',
       version: ziel,
-      meldung: `Zurückgeschaltet von ${versionName(online.version)} auf ${versionName(ziel)}. Der nächste Lauf lädt den lokalen Stand wieder hoch, wenn er sich davon unterscheidet.`,
+      meldung: `Zurückgeschaltet von ${versionName(online.version)} auf ${versionName(ziel)}. Der Dienst ist angehalten (${ANGEHALTEN}) und lädt nichts hoch – „npm run weiter --workspace=baudienst“ stellt ihn wieder an.`,
     };
   } catch (e) {
-    return abbruch(`${e instanceof Error ? e.message : 'Unerwarteter Fehler'} – nichts geändert.`);
+    return abbruch(
+      `${e instanceof Error ? e.message : 'Unerwarteter Fehler'}${markeGelegt ? '.' : ' – nichts geändert.'}`,
+    );
   } finally {
     if (tmp) await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
   }

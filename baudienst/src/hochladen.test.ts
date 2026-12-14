@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { hochladen, pruefDateien, type HochladenErgebnis } from './hochladen';
 import { opensshPort, type Starter } from './sftp';
 import { FakeWebspace, fakeWeb, type WebOptionen } from './sftp.testutil';
-import { dateienLesen, htaccess, htaccessLesen } from './webspace';
+import { ANGEHALTEN, PRUEF_KOPF, dateienLesen, htaccess, htaccessLesen } from './webspace';
 
 const ADRESSE = 'https://neu.example.test';
 const FP1 = 'aaaaaaaa';
@@ -489,5 +489,190 @@ describe('hochladen – Nachprüfen nach dem Umschalten', () => {
     });
     expect(r.meldung).toMatch(/ACHTUNG/);
     expect(ws.unter('v2').length).toBeGreaterThan(5);
+  });
+});
+
+describe('hochladen – angehalten (W5-4b-1)', () => {
+  const MARKE = '2026-12-14T14:10:00.000Z zurückgeschaltet per Befehl\n';
+
+  it('mit Marke: nichts hochgeladen, nichts umgeschaltet, kein schreibender Befehl – Ergebnis „angehalten“ mit der Zeit der Marke', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    ws.datei(ANGEHALTEN, MARKE);
+    const vorher = ws.schreibend.length;
+    const r = await los({ ws, aktuell: await bau(FP2), fp: FP2 }); // neuer Stand wartet
+    expect(r).toMatchObject({
+      ergebnis: 'angehalten',
+      angehaltenSeit: '2026-12-14T14:10:00.000Z',
+      version: null,
+      hinweise: [],
+    });
+    expect(ws.schreibend.length).toBe(vorher);
+    expect(ws.namen()).toEqual(['.angehalten', '.htaccess', 'v1']);
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+  });
+
+  it('auch auf leerem Webspace und auch mit veralteter .htaccess (keine Erneuerung der Regeln, solange angehalten)', async () => {
+    const leer = new FakeWebspace().datei(ANGEHALTEN, MARKE);
+    expect((await los({ ws: leer, aktuell: await bau(FP1), fp: FP1 })).ergebnis).toBe('angehalten');
+    expect(leer.schreibend).toEqual([]);
+    const alt = new FakeWebspace()
+      .datei(ANGEHALTEN, MARKE)
+      .datei('.htaccess', '# baudienst v1 aaaaaaaa\nRewriteEngine On\n')
+      .datei('v1/index.html', 'x');
+    expect((await los({ ws: alt, aktuell: await bau(FP1), fp: FP1 })).ergebnis).toBe('angehalten');
+    expect(alt.schreibend).toEqual([]);
+  });
+
+  it('eine unlesbare, leere oder nicht holbare Marke hält trotzdem an (die Datei zählt, nicht ihr Inhalt)', async () => {
+    for (const inhalt of ['', 'kaputt\n']) {
+      const ws = new FakeWebspace().datei(ANGEHALTEN, inhalt || ' ');
+      const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+      expect(r.ergebnis).toBe('angehalten');
+      expect(r.angehaltenSeit).toBeUndefined();
+      expect(ws.schreibend).toEqual([]);
+    }
+    const ws = new FakeWebspace().datei(ANGEHALTEN, MARKE);
+    ws.holenFehler = (d) => d === ANGEHALTEN;
+    const r = await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    expect(r.ergebnis).toBe('angehalten');
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('Fremdes bricht auch mit Marke ab (Fremd-Schutz zuerst); ein Ordner namens .angehalten ist fremd', async () => {
+    const a = new FakeWebspace().datei(ANGEHALTEN, MARKE).datei('wp-config.php', 'x');
+    expect((await los({ ws: a, aktuell: await bau(FP1), fp: FP1 })).meldung).toMatch(
+      /fremde Dateien.*wp-config\.php/,
+    );
+    const b = new FakeWebspace().ordner(ANGEHALTEN);
+    const r = await los({ ws: b, aktuell: await bau(FP1), fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/\.angehalten/);
+    expect(a.schreibend.concat(b.schreibend)).toEqual([]);
+  });
+
+  it('ohne Marke (nach „weiter“) lädt der nächste Lauf wieder hoch', async () => {
+    const ws = new FakeWebspace();
+    await los({ ws, aktuell: await bau(FP1), fp: FP1 });
+    ws.datei(ANGEHALTEN, MARKE);
+    await los({ ws, aktuell: await bau(FP2), fp: FP2 });
+    ws.dateien.delete(ANGEHALTEN);
+    expect(await los({ ws, aktuell: await bau(FP2), fp: FP2 })).toMatchObject({
+      ergebnis: 'hochgeladen',
+      version: 2,
+    });
+  });
+});
+
+describe('hochladen – .htaccess richtig vergleichen (W5-4b-1)', () => {
+  /** Ein Webspace mit v1 online, aber einer .htaccess in alter Fassung (gleicher Fingerabdruck, andere Regeln). */
+  async function altesRegelwerk(): Promise<{ ws: FakeWebspace; aktuell: string }> {
+    const ws = new FakeWebspace();
+    const aktuell = await bau(FP1);
+    await los({ ws, aktuell, fp: FP1 });
+    ws.datei(
+      '.htaccess',
+      `# baudienst v1 ${FP1}\nRewriteEngine On\nRewriteRule ^(.*)$ v1/$1 [L]\n`,
+    );
+    ws.schreibend.length = 0;
+    return { ws, aktuell };
+  }
+
+  it('gleicher Fingerabdruck, aber anderer Text → nur die .htaccess wird neu geschrieben, keine neue Version', async () => {
+    const { ws, aktuell } = await altesRegelwerk();
+    const r = await los({ ws, aktuell, fp: FP1 });
+    expect(r).toMatchObject({ ergebnis: 'hochgeladen', version: 1 });
+    expect(r.meldung).toBe('Regeln der .htaccess erneuert (v1).');
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+    expect(ws.namen()).toEqual(['.htaccess', 'v1']);
+    expect(ws.schreibend).toEqual([
+      'put .htaccess.neu .htaccess.neu',
+      'rename .htaccess.neu .htaccess',
+    ]);
+    // Danach ist alles wieder ruhig.
+    expect((await los({ ws, aktuell, fp: FP1 })).ergebnis).toBe('online-unveraendert');
+  });
+
+  it('gleicher Text → „online unverändert“, kein schreibender Befehl (kein Dauerschreiben alle 3 Minuten)', async () => {
+    const ws = new FakeWebspace();
+    const aktuell = await bau(FP1);
+    await los({ ws, aktuell, fp: FP1 });
+    ws.schreibend.length = 0;
+    expect((await los({ ws, aktuell, fp: FP1 })).ergebnis).toBe('online-unveraendert');
+    expect(ws.schreibend).toEqual([]);
+  });
+
+  it('schon ein Zeilenumbruch am Ende weicht ab (Text, nicht nur die Kommentarzeile, wird verglichen)', async () => {
+    const { ws, aktuell } = await altesRegelwerk();
+    ws.datei('.htaccess', htaccess(1, FP1) + '\n');
+    expect((await los({ ws, aktuell, fp: FP1 })).meldung).toMatch(/erneuert/);
+  });
+
+  it('Nachprüfung scheitert → die alte .htaccess kommt zurück, die Version bleibt, nichts wird gelöscht', async () => {
+    const { ws, aktuell } = await altesRegelwerk();
+    const vorher = ws.text('.htaccess');
+    const r = await los({
+      ws,
+      aktuell,
+      fp: FP1,
+      web: {
+        ueberschreiben: (p) =>
+          ws.text('.htaccess') === htaccess(1, FP1) && p === '/'
+            ? new Response('500', { status: 500 })
+            : undefined,
+      },
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(r.meldung).toMatch(/alte \.htaccess wurde zurückgeschrieben/);
+    expect(ws.text('.htaccess')).toBe(vorher);
+    expect(ws.unter('v1').length).toBeGreaterThan(5);
+    expect(ws.schreibend.some((b) => /^-?rm/.test(b) && !b.includes('.htaccess.neu'))).toBe(false);
+  });
+
+  it('Umschaltbefehl scheitert, ohne gewirkt zu haben → abgebrochen, .htaccess.neu aufgeräumt, Version bleibt (keine falsche Erfolgsmeldung)', async () => {
+    const { ws, aktuell } = await altesRegelwerk();
+    const vorher = ws.text('.htaccess');
+    ws.fehler = (b) => b.startsWith('put .htaccess.neu');
+    const r = await los({ ws, aktuell, fp: FP1 });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.text('.htaccess')).toBe(vorher);
+    expect(ws.unter('v1').length).toBeGreaterThan(5);
+  });
+
+  it('Umschaltbefehl meldet Zeitüberschreitung, hat aber gewirkt → gilt als erneuert (nachgesehen, nicht geraten)', async () => {
+    const { ws, aktuell } = await altesRegelwerk();
+    ws.trotzdemAusfuehren = true;
+    ws.fehler = (b) => b.startsWith('rename .htaccess.neu');
+    const r = await los({ ws, aktuell, fp: FP1 });
+    expect(r.ergebnis).toBe('hochgeladen');
+    expect(r.hinweise.join(' ')).toMatch(/hat aber gewirkt/);
+    expect(ws.text('.htaccess')).toBe(htaccess(1, FP1));
+  });
+});
+
+describe('hochladen – Prüf-Kopf für /v<N>/ (W5-4b-1)', () => {
+  it('jeder Abruf von /v<N>/… vor dem Umschalten trägt den Kopf (sonst wäre er für Besucher 404 und die Prüfung scheiterte)', async () => {
+    const ws = new FakeWebspace();
+    const koepfe: { pfad: string; kopf: string | undefined }[] = [];
+    const normal = fakeWeb(ws, ADRESSE);
+    const holen = ((a: string, i?: RequestInit) => {
+      koepfe.push({
+        pfad: a.slice(ADRESSE.length),
+        kopf: (i?.headers as Record<string, string> | undefined)?.[PRUEF_KOPF],
+      });
+      return normal(a, i);
+    }) as typeof fetch;
+    const r = await hochladen({
+      sftp: ws,
+      aktuellOrdner: await bau(FP1),
+      fingerabdruck: FP1,
+      websiteAdresse: ADRESSE,
+      holen,
+      zufall: () => 'zufall',
+    });
+    expect(r.ergebnis).toBe('hochgeladen');
+    const direkt = koepfe.filter((k) => /^\/v[0-9]+\//.test(k.pfad));
+    expect(direkt.length).toBeGreaterThanOrEqual(5);
+    for (const k of direkt) expect(k.kopf).toBe('1');
   });
 });

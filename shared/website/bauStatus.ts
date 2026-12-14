@@ -7,7 +7,7 @@
  *
  * **Der Wert** (schlichte JSON-Form wie `website-bilder`, nicht das Stück-Format der Seiten):
  * - `zeit` – Beginn des Laufs, der den Status geschrieben hat (Uhr des Dienstes);
- * - `ergebnis` – `hochgeladen` | `online-unveraendert` | `abgebrochen` | `angehalten` (`angehalten` kommt erst mit W5-4b);
+ * - `ergebnis` – `hochgeladen` | `online-unveraendert` | `abgebrochen` | `angehalten` (W5-4b-1: die Marke `.angehalten` liegt auf dem Webspace, `angehaltenSeit` nennt ihre Zeit);
  * - `onlineSeit` – Zeit des letzten **erfolgreichen** Umschaltens. Bleibt bei „unverändert“ und bei Fehlern erhalten, damit die
  *   Zeile auch nach einem Fehler weiß, was online ist;
  * - `freigabeZeit` – die jüngste Freigabe (`juengsteFreigabe`), die der Lauf gesehen hat. **Der Vergleich „wartet noch eine
@@ -51,6 +51,8 @@ export const bauStatusSchema = z.object({
   fingerabdruck: z.string().max(100).optional(),
   onlineSeit: zeitText.optional(),
   freigabeZeit: zeitText.optional(),
+  /** Nur bei `angehalten`: seit wann (Zeit aus der Marke `.angehalten` auf dem Webspace). */
+  angehaltenSeit: zeitText.optional(),
 });
 export type BauStatus = z.infer<typeof bauStatusSchema>;
 export type BauErgebnis = BauStatus['ergebnis'];
@@ -142,7 +144,9 @@ function datumUhr(iso: string, zeitzone: string): string {
  *    Status geschrieben); bei `abgebrochen` bleibt es beim Fehler (der Dienst läuft und meldet ja).
  * 4. `abgebrochen` → „Online stellen gescheitert: …“ (Warnfarbe), bis ein erfolgreicher Lauf ihn ersetzt.
  * 5. `hochgeladen` / `online-unveraendert` → „Online seit 14.12., 10:02“ (aus `onlineSeit`; fehlt es, „Die Website ist online.“).
- * 6. `angehalten` (kommt mit W5-4b) → noch keine Zeile.
+ * 6. `angehalten` → „Online-Stellen ist angehalten (seit 14.12., 15:10) – neue Freigaben gehen erst danach online.“ (Warnfarbe; ohne
+ *    `angehaltenSeit` ohne Klammer). Steht **vor** dem Fall „wird gerade online gestellt“ und „abgebrochen“: Solange angehalten ist, wird
+ *    nichts online gestellt – eine wartende Freigabe ist dann keine Störung des Dienstes, und eine alte Fehlermeldung nicht mehr aktuell.
  *
  * `letzteFreigabe`: `juengsteFreigabe` der Köpfe, die die Oberfläche kennt. `jetzt`: die Uhr des Geräts – gerechnet wird nur
  * gegen Zeiten aus derselben Quelle (Freigabe ↔ Freigabe) und gegen die 24 Stunden.
@@ -160,6 +164,14 @@ export function statusZeile(
   };
   if (jetzt.getTime() - Date.parse(status.zeit) > VERALTET_MS) return nichtGemeldet;
 
+  if (status.ergebnis === 'angehalten')
+    return {
+      text: status.angehaltenSeit
+        ? `Online-Stellen ist angehalten (seit ${datumUhr(status.angehaltenSeit, zeitzone)}) – neue Freigaben gehen erst danach online.`
+        : 'Online-Stellen ist angehalten – neue Freigaben gehen erst danach online.',
+      ton: 'warnung',
+    };
+
   const gesehen = Date.parse(status.freigabeZeit ?? status.zeit);
   const frei = letzteFreigabe === null ? Number.NaN : Date.parse(letzteFreigabe);
   if (!Number.isNaN(frei) && frei > gesehen) {
@@ -175,7 +187,6 @@ export function statusZeile(
         : 'Online stellen gescheitert',
       ton: 'warnung',
     };
-  if (status.ergebnis === 'angehalten') return null;
   return {
     text: status.onlineSeit
       ? `Online seit ${datumUhr(status.onlineSeit, zeitzone)}`

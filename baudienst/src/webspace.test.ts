@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANGEHALTEN,
+  PRUEF_KOPF,
   dateienLesen,
   dateienListe,
   fremdeEintraege,
   htaccess,
   htaccessLesen,
+  markeLesen,
+  markeText,
   naechsteVersion,
   ordnerVon,
   sicherPfad,
@@ -28,6 +32,14 @@ ErrorDocument 404 /v3/404.html
 
 # Die Dateiliste einer Version ist nur für den Bau-Dienst.
 RewriteRule (^|/)\\.dateien$ - [F]
+
+# Keine doppelten Adressen: /v<N>/… gibt es für Besucher nicht (404 mit der eigenen Seite). Nur der Bau-Dienst darf mit seinem
+# Kopf X-Baudienst-Pruefung dorthin (er prüft eine neue Version, BEVOR sie online ist). Der interne Schritt unten und die
+# Fehlerseite (ErrorDocument) tragen REDIRECT_STATUS und sind ausgenommen.
+RewriteCond %{REQUEST_URI} ^/v[0-9]+(/|$)
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteCond %{HTTP:X-Baudienst-Pruefung} ^$
+RewriteRule ^ - [R=404,L]
 
 # Ordner ohne Schrägstrich am Ende: umleiten, bevor Apache es mit der Versionsnummer tut.
 RewriteCond %{REQUEST_URI} !^/v[0-9]+/
@@ -90,6 +102,19 @@ RewriteRule ^(.*)$ v3/$1 [L]
     expect(text.indexOf('(^|/)\\.dateien$')).toBeLessThan(text.indexOf('[R=301,L]'));
   });
 
+  it('keine doppelten Adressen: /v<N>/ ist für Besucher 404 – nur mit dem Prüf-Kopf, nicht beim internen Schritt, VOR der Umleitung und Umschreibung', () => {
+    const regel = 'RewriteRule ^ - [R=404,L]';
+    expect(text).toContain(regel);
+    expect(text).toContain('RewriteCond %{REQUEST_URI} ^/v[0-9]+(/|$)');
+    // Ausnahmen: die Fehlerseite und der interne Umschreibe-Schritt (REDIRECT_STATUS gesetzt) und der Dienst mit seinem Kopf.
+    expect(text).toContain('RewriteCond %{ENV:REDIRECT_STATUS} ^$');
+    expect(text).toContain(`RewriteCond %{HTTP:${PRUEF_KOPF}} ^$`);
+    expect(text.indexOf(regel)).toBeGreaterThan(text.indexOf('(^|/)\\.dateien$')); // .dateien bleibt 403
+    expect(text.indexOf(regel)).toBeLessThan(text.indexOf('[R=301,L]'));
+    expect(text.indexOf(regel)).toBeLessThan(text.indexOf('RewriteRule ^(.*)$ v3/$1 [L]'));
+    expect(htaccess(12, 'cafe0123')).not.toMatch(/\^\/v12/); // die Regel gilt für jede Nummer, steht nicht an einer fest
+  });
+
   it('wirft bei ungültiger Version oder ungültigem Fingerabdruck', () => {
     expect(() => htaccess(0, 'cafe0123')).toThrow();
     expect(() => htaccess(1.5, 'cafe0123')).toThrow();
@@ -105,13 +130,14 @@ describe('Versionen und Fremdes', () => {
       expect(versionAus(x)).toBeNull();
   });
 
-  it('fremdeEintraege: nur .htaccess, .htaccess.neu, v<Zahl> (Ordner) und . / .. sind erlaubt', () => {
+  it('fremdeEintraege: nur .htaccess, .htaccess.neu, .angehalten, v<Zahl> (Ordner) und . / .. sind erlaubt', () => {
     expect(
       fremdeEintraege([
         e('.', true),
         e('..', true),
         e('.htaccess'),
         e('.htaccess.neu'),
+        e(ANGEHALTEN),
         e('v1', true),
         e('v22', true),
       ]),
@@ -123,6 +149,8 @@ describe('Versionen und Fremdes', () => {
     ]);
     expect(fremdeEintraege([e('v1')])).toEqual(['v1']); // Datei statt Ordner
     expect(fremdeEintraege([e('.htaccess', true)])).toEqual(['.htaccess']); // Ordner statt Datei
+    expect(fremdeEintraege([e(ANGEHALTEN, true)])).toEqual([ANGEHALTEN]); // Ordner statt Datei
+    expect(fremdeEintraege([e('.angehalten2')])).toEqual(['.angehalten2']);
     expect(fremdeEintraege([e('index.html'), e('.DS_Store'), e('v01', true)])).toEqual([
       '.DS_Store',
       'index.html',
@@ -204,5 +232,24 @@ describe('ordnerVon und loeschBefehle', () => {
       '-rmdir v2/a',
       '-rmdir v2',
     ]);
+  });
+});
+
+describe('Angehalten-Marke', () => {
+  it('eine Zeile: ISO-Zeit und Grund, gesäubert und gekürzt; lesbar', () => {
+    const t = markeText(Date.UTC(2026, 11, 14, 14, 10, 0), 'zurückgeschaltet\nper   Befehl');
+    expect(t).toBe('2026-12-14T14:10:00.000Z zurückgeschaltet per Befehl\n');
+    expect(markeLesen(t)).toEqual({
+      seit: '2026-12-14T14:10:00.000Z',
+      grund: 'zurückgeschaltet per Befehl',
+    });
+    expect(markeText(0, 'x'.repeat(500)).trim().length).toBeLessThan(160);
+    expect(markeText(0, '').trim()).toBe('1970-01-01T00:00:00.000Z');
+    expect(markeLesen(markeText(0, ''))).toEqual({ seit: '1970-01-01T00:00:00.000Z', grund: '' });
+  });
+
+  it('unlesbarer Inhalt → null (die Marke zählt trotzdem, das entscheidet die Datei)', () => {
+    for (const x of ['', 'kaputt', '2026-13-99T99:99:99Z x', 'Mo, 14.12.'])
+      expect(markeLesen(x)).toBeNull();
   });
 });

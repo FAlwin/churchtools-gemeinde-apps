@@ -10,7 +10,8 @@
  * **Ein Fehler beim Melden macht den Lauf nicht kaputt** („vorübergehend ist nicht ungültig“): fehlende Kategorie, fehlendes Recht
  * (403), 5xx, Netz – es bleibt bei einer Hinweiszeile in der Konsole; nichts wird gelöscht, der Exit-Code hängt nie davon ab.
  *
- * **Sparsam schreiben** (`statusEntscheiden`): `hochgeladen` immer; `online-unveraendert` und ein gleichbleibender `abgebrochen` nur,
+ * **Sparsam schreiben** (`statusEntscheiden`): `hochgeladen` immer; `online-unveraendert`, ein gleichbleibender `abgebrochen` und ein
+ * gleichbleibendes `angehalten` (gleiche Zeit aus der Marke) nur,
  * wenn sich etwas ändert oder der gespeicherte Wert älter als sechs Stunden ist – ein 3-Minuten-Takt soll ChurchTools nicht
  * dauernd beschreiben (und nicht in die Drosselung laufen).
  *
@@ -37,9 +38,11 @@ import { kuerzelBaudienst } from '@shared/website/einrichten';
 /** So lange darf ein unveränderter Status stehen, bevor seine `zeit` aufgefrischt wird. */
 export const SPAR_MS = 6 * 3_600_000;
 
-/** Was ein Lauf zu melden hat – `angehalten` kommt erst mit W5-4b. */
+/** Was ein Lauf zu melden hat. */
 export interface StatusMeldung {
-  ergebnis: Exclude<BauErgebnis, 'angehalten'>;
+  ergebnis: BauErgebnis;
+  /** Nur bei `angehalten`: seit wann (Zeit aus der Marke `.angehalten`). */
+  angehaltenSeit?: string;
   version?: number;
   meldung?: string;
   fingerabdruck?: string;
@@ -123,6 +126,9 @@ export function statusEntscheiden(
         ? { onlineSeit: alt.onlineSeit }
         : {}),
     ...(freigabeZeit ? { freigabeZeit } : {}),
+    ...(m.ergebnis === 'angehalten' && m.angehaltenSeit
+      ? { angehaltenSeit: m.angehaltenSeit }
+      : {}),
   };
   if (m.ergebnis === 'hochgeladen') return neu;
   // Unverändert / gleicher Fehler: nur schreiben, wenn sich etwas ändert oder der Wert alt wird.
@@ -131,6 +137,7 @@ export function statusEntscheiden(
     alt.ergebnis === neu.ergebnis &&
     alt.meldung === neu.meldung &&
     alt.freigabeZeit === neu.freigabeZeit &&
+    alt.angehaltenSeit === neu.angehaltenSeit &&
     alt.version === neu.version &&
     laufStart - Date.parse(alt.zeit) < SPAR_MS
   )
@@ -157,12 +164,16 @@ const hinweis = (u: StatusUmgebung, e: unknown): string =>
     e instanceof Error ? ` (${meldungSaubern(e.message, u.geheim, u.kennungen)})` : ''
   }`;
 
-/** Den Status melden. **Wirft nie.** */
+/**
+ * Den Status melden. **Wirft nie.** Rückgabe: `true` = alles in Ordnung (geschrieben oder bewusst nichts zu schreiben), `false` = es
+ * wurde eine Hinweiszeile geschrieben – der Takt zählt so einen Lauf nicht mehr als „ruhig“ (ein dauernd fehlendes Schreibrecht
+ * soll nicht in der ruhigen Konsole verschwinden).
+ */
 export async function statusMelden(
   u: StatusUmgebung,
   m: StatusMeldung,
   laufStart: number,
-): Promise<void> {
+): Promise<boolean> {
   const jetzt = u.jetzt ?? Date.now;
   try {
     const modul = await modulSuchen(u.port, 'Die Erweiterung „Website“');
@@ -172,7 +183,7 @@ export async function statusMelden(
       u.log(
         `Hinweis: Status des Bau-Dienstes nicht gemeldet – die Kategorie ${kuerzelBaudienst(u.gruppe)} fehlt oder ist nicht lesbar („Rechte setzen“ in der Erweiterung legt sie an).`,
       );
-      return;
+      return false;
     }
     const alt = bauStatusAusWerten(await werteLesen(u.port, modul, kategorie));
     const neu = statusEntscheiden(
@@ -181,9 +192,11 @@ export async function statusMelden(
       laufStart,
       jetzt(),
     );
-    if (!neu) return;
+    if (!neu) return true;
     await bauStatusSchreiben(statusPort(u.port, modul, kategorie), modul, kategorie, neu);
+    return true;
   } catch (e) {
     u.log(hinweis(u, e));
+    return false;
   }
 }

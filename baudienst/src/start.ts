@@ -1,19 +1,22 @@
 /**
- * **Start des Bau-Dienstes** (W5-2/W5-3, lokal): ein Lauf – bauen, dann (wenn SFTP eingestellt ist) hochladen –, eine kurze
- * Zusammenfassung in der Konsole, Exit-Code ≠ 0 bei „abgebrochen“. Keine Logik hier – alles Testbare steht in `ablauf.ts`,
- * `lauf.ts`, `hochladen.ts` und `einstellungen.ts`.
+ * **Start des Bau-Dienstes** (W5-2/W5-3/W5-4b-1): bauen, dann (wenn SFTP eingestellt ist) hochladen. Keine Logik hier – alles
+ * Testbare steht in `ablauf.ts`, `lauf.ts`, `hochladen.ts`, `takt.ts` und `einstellungen.ts`.
  *
- * Start: `npm run lokal --workspace=baudienst` (Werte aus `baudienst/.env.lokal`, Vorlage `.env.lokal.example`) oder mit
- * gesetzter Umgebung `npm start --workspace=baudienst`.
+ * - **Einzellauf:** `npm run lokal --workspace=baudienst` (Werte aus `baudienst/.env.lokal`, Vorlage `.env.lokal.example`): ein Lauf,
+ *   eine kurze Zusammenfassung in der Konsole, Exit-Code ≠ 0 bei „abgebrochen“.
+ * - **Takt (dauerhaft):** `npm start --workspace=baudienst` (mit gesetzter Umgebung; bzw. `start.ts --takt` oder `BAU_TAKT=ja`),
+ *   lokal `npm run lokal --workspace=baudienst -- --takt`. Läuft, bis SIGTERM/SIGINT kommt: im Leerlauf sofort Exit 0, während
+ *   eines Laufs erst nach dessen Ende (`takt.ts`).
  */
 import { join } from 'node:path';
 import { ctVerbindung } from '@shared/ct/ctVerbindung';
-import { ablauf } from './ablauf';
+import { ablaufErgebnis, type AblaufUmgebung } from './ablauf';
 import { einstellungenAus } from './einstellungen';
 import { hochladen } from './hochladen';
 import { MODUL_KUERZEL, lauf, standardQuellen } from './lauf';
 import { opensshPort } from './sftp';
 import { statusMelden } from './status';
+import { takt, taktGewuenscht, type Ausgabe } from './takt';
 import { AKTUELL } from './ziel';
 
 const geheim: string[] = [];
@@ -35,8 +38,10 @@ async function main(): Promise<number> {
   const ct = ctVerbindung({ basis: e.basis, token: e.schluessel, log: ausgabe });
   const quellen = await standardQuellen();
   const sftp = e.sftp;
-  return ablauf({
-    lauf: () => lauf({ einstellungen: e, ct, ...quellen, log: ausgabe }),
+  /** Die Verkabelung eines Laufs; `aus` nimmt alle Zeilen (im Takt der Puffer dieses Laufs). */
+  const umgebung = (aus: Ausgabe): AblaufUmgebung => ({
+    lauf: (erzwingen) =>
+      lauf({ einstellungen: e, ct, ...quellen, ...(erzwingen ? { erzwingen } : {}), log: aus }),
     hochladen: sftp
       ? (fingerabdruck) =>
           hochladen({
@@ -44,10 +49,10 @@ async function main(): Promise<number> {
             aktuellOrdner: join(e.zielOrdner, AKTUELL),
             fingerabdruck,
             websiteAdresse: sftp.websiteAdresse,
-            log: ausgabe,
+            log: aus,
           })
       : null,
-    ausgabe,
+    ausgabe: aus,
     status: (meldung, laufStart) =>
       statusMelden(
         {
@@ -55,12 +60,29 @@ async function main(): Promise<number> {
           gruppe: e.gruppe,
           geheim,
           kennungen,
-          log: ausgabe,
+          log: aus,
         },
         meldung,
         laufStart,
       ),
   });
+
+  if (!taktGewuenscht(process.argv.slice(2), process.env))
+    return (await ablaufErgebnis(umgebung(ausgabe), false)).code;
+
+  const beenden = new AbortController();
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.on(signal, () => {
+      ausgabe(
+        `${signal} empfangen – der Dienst beendet sich, sobald ein laufender Lauf fertig ist.`,
+      );
+      beenden.abort();
+    });
+  await takt(
+    { einLauf: (erzwingen, aus) => ablaufErgebnis(umgebung(aus), erzwingen), ausgabe },
+    beenden.signal,
+  );
+  return 0;
 }
 
 main().then(

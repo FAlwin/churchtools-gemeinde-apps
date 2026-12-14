@@ -157,14 +157,10 @@ export function buehnenStand(
       dauern: dauerJePunkt(liste, sicht.laeufe, sicht.jetzt, sicht.wirksam),
       beginn,
     });
-    // „Als Nächstes“ nur hinter dem laufenden Punkt: Vor dem Start führt „Weiter“ zum ersten Punkt – der kommt nicht nach „Jetzt“.
-    const naechste = sicht.weiterPunkt;
-    const nachJetzt =
-      naechste !== null &&
-      (sicht.jetztPunkt === null || liste.indexOf(naechste) > liste.indexOf(sicht.jetztPunkt));
+    // „Als Nächstes“ = der Punkt, zu dem „Weiter“ führt (`liveSicht` – null am Ende; vor dem Start der erste Punkt).
     listeStand = {
       zeilen: ablauf.erledigt === 'weg' ? ohneErledigte(zeilenListe) : zeilenListe,
-      naechsteId: nachJetzt ? naechste.id : null,
+      naechsteId: sicht.weiterPunkt?.id ?? null,
     };
   }
   return {

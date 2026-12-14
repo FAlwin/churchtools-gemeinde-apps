@@ -139,14 +139,15 @@ describe('buehnenStand – die Liste der Fassung „ablauf“ (A17-4b)', () => {
     expect(liste('laeuft')!.naechsteId).toBe(503);
   });
 
-  it('„Als Nächstes“ nie vor dem laufenden Punkt und nie am Ende', () => {
-    // Vor Beginn zeigt „Jetzt“ nach der Uhr (Betriebsart bis Beginn: erster Punkt) – Weiter führt zum zweiten oder ersten, nie davor.
+  it('„Als Nächstes“: am Ende keiner, vor dem Start der erste Punkt', () => {
+    expect(liste('ende')!.naechsteId).toBeNull();
     const vor = liste('vor-beginn')!;
     const ids = vor.zeilen.flatMap((z) => (z.art === 'punkt' ? [z.id] : []));
     const aktuell = vor.zeilen.find((z) => z.art === 'punkt' && z.aktuell);
-    if (aktuell?.art === 'punkt' && vor.naechsteId !== null)
-      expect(ids.indexOf(vor.naechsteId)).toBeGreaterThan(ids.indexOf(aktuell.id));
-    expect(liste('ende')!.naechsteId).toBeNull();
+    // Vor dem Start ist nichts „jetzt“, „Weiter“ führt auf den ersten Punkt – der ist dann der nächste.
+    expect(aktuell).toBeUndefined();
+    expect(vor.naechsteId).toBe(ids[0]);
+    expect(ids).toHaveLength(5);
   });
 
   it('Infos: alle gelieferten Dienstgruppen; erledigte Punkte tragen keine', () => {

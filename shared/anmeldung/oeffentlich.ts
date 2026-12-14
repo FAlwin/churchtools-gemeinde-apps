@@ -183,6 +183,8 @@ export interface OeffentlicheGruppeRoh {
     targetGroup?: unknown;
     ageGroups?: unknown;
   };
+  /** Anonym lesbar (gemessen 14.12.2026): u. a. `emailVerificationMode` (`existing` / `all`) – die Einladung (L6, E121) liest es. */
+  settings?: { emailVerificationMode?: string };
   maxMemberCount?: number | null;
   currentMemberCount?: number | null;
   allowWaitinglist?: boolean;

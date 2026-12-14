@@ -570,6 +570,9 @@ nie selbst eingeladen.
 6. **Kind:** Bei einer Anmeldung mit Kind (unter 16, oder weitere Person ohne Geburtstag) steht im ⋯ des Kindes „‹Name der ersten Person› (Kontakt)
    einladen“ – eingeladen wird die erste Person, nie das Kind. Ist der Kontakt abgesagt (oder bei „Kinder anmelden“), gibt es im ⋯ nur den Hinweis,
    keinen Knopf „Einladung schicken“.
+   6a. **Alter unbekannt (L6):** Bei einer Person, von der weder Alter noch Geburtstag bekannt sind (z. B. „Einzelpersonen“ ohne Geburtsdatum-Frage,
+   oder der Kontakt bei „Weitere Personen“ ohne Geburtstag), zeigt die Rückfrage zusätzlich „Das Alter von ‹Vorname› ist nicht bekannt. Lade nur
+   ein, wer mindestens 16 Jahre alt ist.“ – der Knopf „Einladung schicken“ bleibt, die Leitung entscheidet. Bei bekanntem Alter fehlt der Hinweis.
 7. **Ohne Recht:** Das Recht „Gruppenmitglieder zu ChurchTools einladen“ der Leiter-Rolle in ChurchTools entfernen, die Seite neu laden: Das ⋯
    mit „Zu ChurchTools einladen“ ist weg, die Etiketten bleiben. Danach in den Einstellungen der Gemeinde **Einrichten** – das Recht ist wieder da.
 
@@ -577,8 +580,8 @@ nie selbst eingeladen.
 
 - **Priorität:** normal
 - **Betrifft:** `anmeldungen/src/einladung.ts`, `anmeldungen/src/zugangEinladen.ts`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/AnmeldungAktion.tsx`, `anmeldungen/src/mitglieder.ts`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/zugang.ts`, `shared/anmeldung/zugangStatus.ts`, `shared/anmeldung/einladung.ts`, `shared/anmeldung/tabelle.ts`, `shared/anmeldung/tabellenFilter.ts`
-- **Automatisiert:** teilweise – `zugang.test.ts` (Zustand, Kind-Regel E118, Kontakt, Spalte/Filter), `zugangEinladen.test.ts` (Ablauf, 403, unklar, nicht übernommen), `einladung.test.ts` (Recht ergänzen, fehlt, 403/503 beim Lesen), `AnmeldungAnsehen.einladen.test.tsx`, `rechte.test.ts`; die echte Mail und `invitationStatus` nur in der Test-Instanz zu sehen
-- **Historie:** neu mit L5 (14.12.2026); Recht `+invite person` (authId 10103) gemessen Test + Live am 14.12.2026
+- **Automatisiert:** teilweise – `zugang.test.ts` (Zustand, Kind-Regel E118, Kontakt, Spalte/Filter), `zugangEinladen.test.ts` (Ablauf, 403, unklar, nicht übernommen), `einladung.test.ts` (Recht ergänzen, fehlt, 403/503 beim Lesen), `AnmeldungAnsehen.einladen.test.tsx` (auch der Hinweis bei unbekanntem Alter), `rechte.test.ts`; die echte Mail und `invitationStatus` nur in der Test-Instanz zu sehen
+- **Historie:** neu mit L5 (14.12.2026); Recht `+invite person` (authId 10103) gemessen Test + Live am 14.12.2026; Hinweis bei unbekanntem Alter neu mit L6 (F3)
 
 </details>
 
@@ -591,24 +594,37 @@ dasselbe für Test und Live: Es zeigt den Haken nur, wenn die Veranstaltung eine
 
 **Das muss passieren:** „Einrichten“ legt die Gruppe „Zugang zu ChurchTools“ an (oder holt Fehlendes nach). Nach einmal Speichern
 zeigt das Formular der Veranstaltung am Ende, vor „Verbindlich anmelden“, den **freiwilligen, nicht vorausgewählten** Haken. Mit
-Haken folgt nach der Anmeldung eine zweite Anmeldung in die Einladungsgruppe; ohne Haken passiert nichts weiter. Die Anmeldung zur
-Veranstaltung gilt in jedem Fall.
+Haken folgt nach der Anmeldung eine Mail von ChurchTools mit einem **Link zum Abschließen** (Bestätigung per E-Mail für alle, E121); erst wer dort
+den Namen einträgt und abschickt, ist Mitglied der Einladungsgruppe und wird eingeladen. Ohne Haken passiert nichts weiter, und unter 16 Jahren
+gibt es den Haken nicht. Die Anmeldung zur Veranstaltung gilt in jedem Fall.
 
 1. Als **Admin**: Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu ChurchTools“**. Steht dort „Noch nicht
    eingerichtet“, erst die Einstellungen oben speichern, dann **Einrichten**. Danach: „✓ Eingerichtet: Gruppe „Zugang zu ChurchTools“
    (Nr. …)“.
-2. In ChurchTools die Gruppe ansehen: öffentlich, nimmt Anmeldungen an (sofort aufnehmen), keine Obergruppe, Ablauf mit dem Schritt
+2. In ChurchTools die Gruppe ansehen: öffentlich, nimmt Anmeldungen an (sofort aufnehmen), **Bestätigung per E-Mail für alle**, keine Obergruppe, Ablauf mit dem Schritt
    „Einladung zu ChurchTools“ ist an; die Leiter-Rolle der Gruppenart „Anmeldung“ hat „Gruppenmitglieder zu ChurchTools einladen“.
    In der Startseite der Erweiterung erscheint die Gruppe **nicht** als Veranstaltung und nicht unter „Ohne Anmeldeformular“.
 3. Das öffentliche Formular der Veranstaltung öffnen, **bevor** sie gespeichert wurde: kein Haken (ältere Veranstaltungen kennen die
    Gruppe noch nicht).
 4. Die Veranstaltung in der Erweiterung **einmal speichern** (irgendeine kleine Änderung), Formular neu laden: Am Ende steht der Haken
-   „Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden. Dazu bekomme ich eine Einladung per E-Mail.“ –
+   „Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden (ab 16 Jahren). Dazu bekomme ich eine Einladung per E-Mail.“ –
    **nicht** angehakt.
 5. **Mit Haken** als Testperson 1 anmelden: Die Ergebnis-Seite meldet die Anmeldung und dazu „Für den Zugang zu ChurchTools kommt eine
-   eigene E-Mail zum Bestätigen – danach folgt die Einladung.“ Es kommt die Bestätigungsmail von ChurchTools; nach dem Klick darin
-   ist die Person aktives Mitglied der Einladungsgruppe und hat in ChurchTools die Einladung (`invitationStatus` `pending`, Mail kommt).
-6. **Ohne Haken** als Testperson 2 anmelden: angemeldet, **kein** Satz zum Zugang, keine Bestätigungsmail für den Zugang, nicht in
+   E-Mail mit einem Link. Dort die Anmeldung abschließen – danach folgt die Einladung.“ Es kommt die Mail „Anmeldung zur Gruppe
+   „Zugang zu ChurchTools“ abschließen“; der Link führt auf die Seite von ChurchTools. Die Person ist dort **schon vorgewählt** (die
+   Anmeldung hat sie angelegt, gemessen 14.12.2026), die Adresse steht fest – nur abschicken. (Nur eine ganz neue Adresse fragt dort
+   Vor- und Nachnamen.) Überschrift der CT-Seite ansehen (CT-Standard „Zu … anmelden“). Erst nach dem Abschicken dort ist die Person aktives Mitglied der Einladungsgruppe und hat in ChurchTools die
+   Einladung (`invitationStatus` `pending`, Mail kommt). **Vorher** steht sie nicht in der Gruppe.
+   5a. **Unter 16:** In einer Veranstaltung, die das Geburtsdatum fragt, als Person 1 ein Datum unter 16 Jahren eintragen: Der Haken
+   verschwindet (ein schon gesetzter zählt nicht und ist nach einem späteren Datum ab 16 wieder **nicht** angehakt). Ohne Geburtsdatum-Frage
+   oder ohne Eingabe bleibt der Haken; bei „Kinder anmelden“ gibt es ihn weiter (der Kontakt ist ein Elternteil).
+   5b. **Ziel keine Einladungsgruppe:** In der Beschreibung der Veranstaltung die Nummer `einladungGruppe` auf eine andere öffentliche Gruppe
+   stellen (nur Test-Instanz, danach zurück): Mit Haken meldet die Ergebnis-Seite „Die Einladung zu ChurchTools hat gerade nicht geklappt …“,
+   und an die fremde Gruppe geht **nichts** (kein Eintrag in ihrer Mitgliederliste, keine Mail).
+   5c. **Altbestand nachholen:** Steht eine ältere Einladungsgruppe noch auf „nur schon bekannte Personen bestätigen“ (alter Stand L4),
+   meldet der Bereich „Einladung zu ChurchTools“ **unvollständig** („die Bestätigung per E-Mail für alle“); **Einrichten** stellt sie
+   um, danach steht in ChurchTools „Bestätigung per E-Mail für alle“.
+6. **Ohne Haken** als Testperson 2 anmelden: angemeldet, **kein** Satz zum Zugang, keine Mail für den Zugang, nicht in
    der Einladungsgruppe.
 7. Im Fenster der Erweiterung „Anmelden“ (Login) und im Baukasten des Designs gibt es den Haken nicht. Die Vorschau der
    Veranstaltung zeigt ihn, wenn sie die Gruppe kennt – abgeschickt wird dort nichts.
@@ -619,7 +635,7 @@ Veranstaltung gilt in jedem Fall.
 
 - **Priorität:** hoch
 - **Betrifft:** `anmeldungen/src/einladung.ts`, `anmeldungen/src/EinladungBereich.tsx`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/gemeinde.ts`, `shared/anmeldung/einladung.ts`, `formular/src/senden.ts`, `ui/anmeldeformular/AnmeldeFormular.tsx`, `ui/anmeldeformular/FormularErgebnis.tsx`, `ui/anmeldeformular/useAbsenden.ts`, `ui/anmeldeformular/gemeindeAblage.ts`
-- **Automatisiert:** teilweise – `einladung.test.ts` (Einrichten, Nachlesen, Recht ergänzen), `EinladungBereich.test.tsx`, `gemeinde.test.ts`, `einrichten.test.ts` (Nummer in den Einstellungen der Veranstaltung, E115), `formular/src/einladung.test.tsx` (Haken an/aus, zweite Anmeldung, Fehler ändert die Anmeldung nicht), `shared/anmeldung/einladung.test.ts`; die echten Mails und die Bestätigung durch ChurchTools (E116) nur in der Test-Instanz zu sehen
-- **Historie:** neu mit L6 (14.12.2026) für L4 (#1354, abgenommen 14.12.2026: Gruppe 454, Lena 460 mit Haken, Moritz 463 ohne)
+- **Automatisiert:** teilweise – `einladung.test.ts` (Einrichten, Nachlesen, Recht ergänzen), `EinladungBereich.test.tsx`, `gemeinde.test.ts`, `einrichten.test.ts` (Nummer in den Einstellungen der Veranstaltung, E115), `formular/src/einladung.test.tsx` (Haken an/aus, Link-Ablauf, Altbestand, Zielgruppe, unter 16, Fehler ändert die Anmeldung nicht), `shared/anmeldung/einladung.test.ts` (Soll `all`, `einladungErlaubt`), `shared/anmeldung/sendeSchleife.test.ts` (`einladungAnmelden`); die echten Mails, die Seite von ChurchTools zum Abschließen und das Nachholen des Modus an einer vorhandenen Gruppe nur in der Test-Instanz zu sehen
+- **Historie:** neu mit L6 (14.12.2026) für L4 (#1354, abgenommen 14.12.2026: Gruppe 454, Lena 460 mit Haken, Moritz 463 ohne); Schritt 5 neu mit L6 (E121: Link statt Bestätigungsmail, Bestätigung für alle), 5a–5c neu (unter 16, Zielgruppe, Nachholen)
 
 </details>

@@ -46,7 +46,13 @@ steht in der Liste das Etikett. Eine Veranstaltung, bei der alle dabei sind, hat
 3. In ChurchTools in der Gruppe nachsehen: beide Personen drin (oder auf der Warteliste), Angaben je Person richtig, **Name und
    Geburtstag der Person unverändert**.
 4. Bei einer vollen Gruppe mit Warteliste: Hinweis „Alle Plätze sind belegt“, Ergebnis „Warteliste“.
-5. Netz trennen und abschicken: Meldung „bitte noch einmal versuchen“, die Eingaben stehen noch, nie „angemeldet“.
+5. Netz trennen und abschicken: Meldung „bitte noch einmal versuchen“, die Eingaben stehen noch, nie „angemeldet“. Nur wenn das
+   Netz **nach dem Absenden** wegfällt (oder ChurchTools nicht rechtzeitig antwortet, 502–504), heißt es stattdessen „ChurchTools hat nicht
+   rechtzeitig geantwortet – vielleicht ist die Anmeldung trotzdem angekommen. Bitte schau erst in dein E-Mail-Postfach …“ (L6, F4); steht die
+   Person dann in ChurchTools schon in der Gruppe, zeigt die Ergebnis-Seite sie als angemeldet.
+   5a. **Personenliste (L6, F5):** Liefert ChurchTools in der Antwort auf das Formular keine Personenliste, wird nichts geschickt
+   („ChurchTools hat die Personen nicht mitgeliefert – bitte die Seite neu laden“); keiner Person wird still die Adresse der angemeldeten
+   Person eingesetzt. (Nur in der Test-Instanz nachzustellen, wenn es dort je vorkommt.)
 6. Handy-Format (375 px): das Fenster füllt den Bildschirm, nur ein gefüllter Knopf je Ansicht.
 7. Eine Person ohne Leserecht auf „Anmeldungen“: der Hinweis steht ohne Link (erwartet).
 
@@ -54,8 +60,8 @@ steht in der Liste das Etikett. Eine Veranstaltung, bei der alle dabei sind, hat
 
 - **Priorität:** hoch
 - **Betrifft:** `anmelden/src/AnmeldeFenster.tsx`, `anmelden/src/senden.ts`, `shared/anmeldung/sendeSchleife.ts`, `shared/anmeldung/senden.ts`, `shared/anmeldung/offene.ts`, `ui/anmeldeformular/AnmeldeFormular.tsx`
-- **Automatisiert:** teilweise – `sendeSchleife.test.ts` (Zugang anonym/login, Fehlerzweige), `AnmeldeFormular.login.test.tsx`, `AnmeldeFenster.test.tsx`, `offene.test.ts` (E111); ob ChurchTools Name, Geburtstag und Abmelde-Link im Login richtig behandelt, nur in der Test-Instanz
-- **Historie:** neu mit L2 (11.12.2026)
+- **Automatisiert:** teilweise – `sendeSchleife.test.ts` (Zugang anonym/login, Fehlerzweige, „unklar“ samt Nachsehen, Liste fehlt), `anmelden/src/senden.test.ts` (welcher Fehler „unklar“ heißt), `AnmeldeFormular.login.test.tsx`, `AnmeldeFenster.test.tsx`, `offene.test.ts` (E111); ob ChurchTools Name, Geburtstag und Abmelde-Link im Login richtig behandelt, nur in der Test-Instanz
+- **Historie:** neu mit L2 (11.12.2026); Schritte 5/5a erweitert mit L6 (F4, F5)
 
 </details>
 

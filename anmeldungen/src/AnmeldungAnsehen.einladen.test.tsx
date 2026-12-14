@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Unklar } from '@ui/ct/fehler';
 import { anmeldungenAus, mitgliederstandAus, type PersonDaten } from '@shared/anmeldung/liste';
-import { EINLADEN_KONTAKT_FEHLT, EINLADEN_UNKLAR } from '@shared/anmeldung/zugang';
+import {
+  EINLADEN_KONTAKT_FEHLT,
+  EINLADEN_UNKLAR,
+  einladenAlterUnbekannt,
+} from '@shared/anmeldung/zugang';
 import type { EinladungStatus } from '@shared/anmeldung/zugangStatus';
 import { FELDER, HEUTE, STICHTAG, e, mitglieder } from '@shared/anmeldung/liste.testdaten';
 import { AnmeldungAnsehen } from './AnmeldungAnsehen';
@@ -121,6 +125,31 @@ describe('Zugang im Fenster einer Anmeldung (L5)', () => {
     expect(vi.mocked(onGemeldet).mock.calls[0][0]).toMatchObject({
       aenderung: { text: 'Einladung an Jonas Beispiel geschickt.', rueckgaengig: null },
     });
+  });
+
+  it('Alter unbekannt (L6, F3): die Rückfrage warnt – nur dann, mit dem Vornamen der Person', () => {
+    fenster(
+      'einzeln',
+      [person('Jonas', null, 'not_invited'), person('Lena', ERW, 'not_invited')],
+      new Set(),
+    );
+    const menues = screen.getAllByRole('button', { name: /Mehr/ });
+    fireEvent.click(menues[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: /Zu ChurchTools einladen/ }));
+    expect(screen.getByText(einladenAlterUnbekannt('Jonas'))).toBeTruthy();
+    // Der Knopf zum Schicken bleibt – die Leitung entscheidet.
+    expect(screen.getByRole('button', { name: 'Einladung schicken' })).toBeTruthy();
+  });
+
+  it('Alter bekannt: kein Hinweis zum Alter', () => {
+    fenster(
+      'einzeln',
+      [person('Jonas', ERW, 'not_invited'), person('Lena', ERW, 'accepted')],
+      new Set(),
+    );
+    menueOeffnen(/Mehr/);
+    fireEvent.click(screen.getByRole('menuitem', { name: /Zu ChurchTools einladen/ }));
+    expect(screen.queryByText(/Alter von .* nicht bekannt/)).toBeNull();
   });
 
   it('schon eingeladen: „Noch einmal …“, die Rückfrage sagt es, die Meldung auch', async () => {

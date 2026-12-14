@@ -9,6 +9,7 @@ import {
 } from '@shared/anmeldung/oeffentlich';
 import { type Antworten, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { kontaktVon, type Abgeschickt, type PreisWahl } from '@shared/anmeldung/senden';
+import { einladungErlaubt } from '@shared/anmeldung/einladung';
 import {
   ANMELDEN,
   KEIN_NETZ,
@@ -56,7 +57,8 @@ export async function anfrage(
       headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
     });
   } catch {
-    throw new SendeProblem(abbruch.signal.aborted ? VORUEBERGEHEND : KEIN_NETZ);
+    // F4 (L6): Zeitgrenze oder Netz weg – ChurchTools kann die Anfrage schon haben (`unklar`, sagt es beim `signup`).
+    throw new SendeProblem(abbruch.signal.aborted ? VORUEBERGEHEND : KEIN_NETZ, true);
   } finally {
     clearTimeout(uhr);
   }
@@ -112,7 +114,13 @@ export async function abschicken(
     formularBasis,
     rest,
   );
-  if (einladung !== undefined && !rest.nur && jemandDrin(ergebnis))
+  // L6 (F1): Auch ein veralteter Zustand schickt keine Einladung für unter 16-Jährige – dieselbe Regel wie die Oberfläche.
+  if (
+    einladung !== undefined &&
+    !rest.nur &&
+    jemandDrin(ergebnis) &&
+    einladungErlaubt(e, antworten, heute)
+  )
     ergebnis.einladung = await einladungAnmelden(netz, einladung, kontaktVon(e, antworten));
   return ergebnis;
 }

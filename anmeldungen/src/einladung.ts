@@ -1,5 +1,5 @@
 /**
- * **„Einladung zu ChurchTools“ einrichten und lesen** (Paket L, L4, E107/E114/E115) – die Einladungsgruppe
+ * **„Einladung zu ChurchTools“ einrichten und lesen** (Paket L, L4, E107/E115/E121) – die Einladungsgruppe
  * „Zugang zu ChurchTools“ in ChurchTools. Die Regeln stehen ohne Netz in `@shared/anmeldung/einladung`; hier wird gelesen
  * und geschrieben.
  *

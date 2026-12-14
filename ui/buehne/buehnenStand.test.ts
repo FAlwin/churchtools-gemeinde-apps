@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buehnenDemo, BUEHNEN_ZUSTAENDE } from './buehnenDemo';
+import { ABLAUF_VORGABE, type AblaufWahl } from '@shared/propresenter/buehne';
+import type { CtAgendaItem } from '@shared/ct/typen';
 import { buehnenStand } from './buehnenStand';
 
 // So, 13.12.2026, 11:30 in Berlin.
@@ -96,5 +98,142 @@ describe('buehnenStand – die acht Zustände der Demo', () => {
     expect(buehnenStand({ roh, verbindung: 'ok' }, JETZT + 30_000).anzeige).toMatchObject({
       rest: '24:01',
     });
+  });
+});
+
+describe('buehnenStand – die Liste der Fassung „ablauf“ (A17-4b)', () => {
+  const wahl = (w: Partial<AblaufWahl> = {}): AblaufWahl => ({ ...ABLAUF_VORGABE, ...w });
+  const liste = (z: (typeof BUEHNEN_ZUSTAENDE)[number], w?: Partial<AblaufWahl>) =>
+    buehnenStand(demo[z], JETZT, wahl(w)).liste;
+  const art = (z: NonNullable<ReturnType<typeof liste>>['zeilen']) =>
+    z.map((x) => (x.art === 'punkt' ? x.titel : x.art === 'band' ? `[${x.titel}]` : '—Beginn'));
+
+  it('ohne Wahl keine Liste – die anderen Fassungen bleiben, wie sie waren', () => {
+    expect(stand('laeuft').liste).toBeUndefined();
+    expect('liste' in stand('laeuft')).toBe(false);
+  });
+
+  it('die Zeilen kommen aus liveZeilen: Bänder, Punkte, erledigt/aktuell, Dauer', () => {
+    const l = liste('laeuft')!;
+    expect(art(l.zeilen)).toEqual([
+      '[Anfang]',
+      'Begrüßung',
+      'Lobpreis',
+      '[Wort]',
+      'Predigt',
+      'Lied „Herr, wir bitten“',
+      'Segen',
+    ]);
+    const punkte = l.zeilen.flatMap((z) => (z.art === 'punkt' ? [z] : []));
+    expect(punkte.map((p) => [p.erledigt, p.aktuell])).toEqual([
+      [true, false],
+      [true, false],
+      [false, true],
+      [false, false],
+      [false, false],
+    ]);
+    expect(punkte[2].dauer).toMatchObject({ art: 'laeuft', planSek: 1800, gelaufenSek: 359 });
+  });
+
+  it('„Als Nächstes“ ist der Punkt, zu dem Weiter führt', () => {
+    expect(liste('laeuft')!.naechsteId).toBe(503);
+  });
+
+  it('„Als Nächstes“: am Ende keiner, vor dem Start der erste Punkt', () => {
+    expect(liste('ende')!.naechsteId).toBeNull();
+    const vor = liste('vor-beginn')!;
+    const ids = vor.zeilen.flatMap((z) => (z.art === 'punkt' ? [z.id] : []));
+    const aktuell = vor.zeilen.find((z) => z.art === 'punkt' && z.aktuell);
+    // Vor dem Start ist nichts „jetzt“, „Weiter“ führt auf den ersten Punkt – der ist dann der nächste.
+    expect(aktuell).toBeUndefined();
+    expect(vor.naechsteId).toBe(ids[0]);
+    expect(ids).toHaveLength(5);
+  });
+
+  it('Infos: alle gelieferten Dienstgruppen; erledigte Punkte tragen keine', () => {
+    const p = (z: (typeof BUEHNEN_ZUSTAENDE)[number], w?: Partial<AblaufWahl>) =>
+      liste(z, w)!.zeilen.flatMap((x) => (x.art === 'punkt' ? [x] : []));
+    expect(p('laeuft').find((x) => x.id === 502)?.infos).toEqual([
+      { id: 5, gruppe: 'Technik', text: 'Folien aus der Predigt-Playlist' },
+    ]);
+    // Begrüßung ist erledigt (A16) – keine Info, auch wenn eine da wäre.
+    expect(p('laeuft').find((x) => x.id === 500)?.infos).toEqual([]);
+    // Vor Beginn ist sie noch offen: dann trägt sie ihre.
+    expect(p('vor-beginn').find((x) => x.id === 500)?.infos).toEqual([
+      { id: 7, gruppe: 'Moderation', text: 'Für die Freizeit beten' },
+    ]);
+  });
+
+  it('Infos „keine“ und eine Auswahl der IDs', () => {
+    const infos = (w: Partial<AblaufWahl>) =>
+      liste('vor-beginn', w)!.zeilen.flatMap((x) =>
+        x.art === 'punkt' ? x.infos.map((i) => i.id) : [],
+      );
+    expect(infos({ infos: 'alle' })).toEqual([7, 6, 5]);
+    expect(infos({ infos: 'keine' })).toEqual([]);
+    expect(infos({ infos: [6] })).toEqual([6]);
+    expect(infos({ infos: [5, 7] })).toEqual([7, 5]);
+    expect(infos({ infos: [99] })).toEqual([]);
+  });
+
+  it('ohne gelieferte Dienstgruppen keine Infos – die Bühne läuft trotzdem', () => {
+    const roh = { ...demo['vor-beginn'].roh!, dienstgruppen: undefined };
+    const l = buehnenStand({ roh, verbindung: 'ok' }, JETZT, wahl()).liste!;
+    expect(l.zeilen.every((x) => x.art !== 'punkt' || x.infos.length === 0)).toBe(true);
+  });
+
+  it('Erledigte „weg“: erledigte Punkte und Bänder ohne Punkt darunter fallen weg', () => {
+    expect(art(liste('laeuft', { erledigt: 'weg' })!.zeilen)).toEqual([
+      '[Wort]',
+      'Predigt',
+      'Lied „Herr, wir bitten“',
+      'Segen',
+    ]);
+    // „grau“ lässt alle stehen.
+    expect(art(liste('laeuft', { erledigt: 'grau' })!.zeilen)).toHaveLength(7);
+  });
+
+  it('Erledigte „weg“: am Ende bleibt eine leere Liste, kein Band', () => {
+    expect(liste('ende', { erledigt: 'weg' })!.zeilen).toEqual([]);
+  });
+
+  describe('mit Vorlauf: die Linie „Beginn“', () => {
+    const vorlauf: CtAgendaItem = {
+      id: 400,
+      title: 'Soundcheck',
+      type: 'text',
+      duration: 600,
+      isBeforeEvent: true,
+      startTimes: demo.laeuft.roh!.items[1].startTimes,
+    };
+    const mit = (stelle: number, w: Partial<AblaufWahl>) => {
+      const basis = demo.laeuft.roh!;
+      const roh = {
+        ...basis,
+        items: [vorlauf, ...basis.items],
+        stand: { ...basis.stand!, stelle },
+      };
+      return buehnenStand({ roh, verbindung: 'ok' }, JETZT, wahl(w)).liste!.zeilen;
+    };
+    it('„grau“ zeigt sie, „weg“ nimmt sie mit dem erledigten Vorlauf weg', () => {
+      expect(art(mit(4, { erledigt: 'grau' }))).toContain('—Beginn');
+      expect(art(mit(4, { erledigt: 'weg' }))).not.toContain('—Beginn');
+    });
+    it('„weg“ behält sie, solange der Vorlauf noch nicht erledigt ist', () => {
+      expect(art(mit(1, { erledigt: 'weg' }))).toContain('—Beginn');
+    });
+  });
+
+  it('ohne Termin und mit abgelaufener Anmeldung keine Liste', () => {
+    const roh = { ...demo.laeuft.roh!, termin: null };
+    expect(buehnenStand({ roh, verbindung: 'ok' }, JETZT, wahl()).liste).toBeUndefined();
+    expect(buehnenStand({ roh: null, verbindung: 'ok' }, JETZT, wahl()).liste).toBeUndefined();
+    expect(liste('abgelaufen')).toBeUndefined();
+  });
+
+  it('Verbindung weg: Liste bleibt stehen, dazu das Schild', () => {
+    const s = buehnenStand(demo['verbindung-weg'], JETZT, wahl());
+    expect(s.liste?.zeilen.length).toBe(7);
+    expect(s.schild).toBe('Keine Verbindung · Stand 11:29');
   });
 });

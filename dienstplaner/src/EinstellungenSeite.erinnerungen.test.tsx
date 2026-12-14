@@ -168,6 +168,7 @@ describe('Wer den Abschnitt sieht', () => {
     expect(titel).toEqual([
       'Meine Anzeige',
       'Live-Ansicht – für alle',
+      'Bildschirme', // A17-4b: für Planer immer da, vor den Erinnerungen
       'Verfügbarkeit & Erinnerungen',
     ]);
     expect(a).toBeTruthy();

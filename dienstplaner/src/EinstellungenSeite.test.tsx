@@ -365,3 +365,19 @@ describe('EinstellungenSeite', () => {
     }
   });
 });
+
+describe('EinstellungenSeite – Abschnitt „Bildschirme“ (A17-4b)', () => {
+  it('Planer sehen ihn – auch ohne ProPresenter-Brücke und ohne planbare Dienstgruppe', async () => {
+    zeige({ darfAendern: true });
+    await geladen();
+    expect(screen.getByRole('heading', { name: 'Bildschirme' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Adresse zusammenstellen/ })).toBeTruthy();
+  });
+
+  it('andere sehen ihn nicht', async () => {
+    zeige({ darfAendern: false });
+    await geladen();
+    expect(screen.queryByRole('heading', { name: 'Bildschirme' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Adresse zusammenstellen/ })).toBeNull();
+  });
+});

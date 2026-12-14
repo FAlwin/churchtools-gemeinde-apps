@@ -27,6 +27,13 @@
   text-align: center;
 }
 
+// Fassung „ablauf“ mit Liste (`BuehnenAblauf`): Rand und Abstand in `cqw`/`cqh` des Rahmens, die Teile füllen die Höhe.
+.ablaufListe {
+  padding: 2.2cqw 3cqw 1.6cqw;
+  gap: 1.2cqh;
+  line-height: 1.3;
+}
+
 .klein {
   padding: 3% 4%;
   justify-content: center;

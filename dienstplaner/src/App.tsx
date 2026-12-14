@@ -517,6 +517,7 @@ function Dienstplaner() {
                   darfAendern={darfPlanen}
                   zeitzone={zeitzone}
                   ich={{ personId: start.ichId, name: start.vorname }}
+                  dienstgruppen={start.dienstgruppen.map(({ id, name }) => ({ id, name }))}
                   abfragen={{
                     anschluss: abfrageAnschluss,
                     gruppen: planbareDienstgruppen(start),

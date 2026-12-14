@@ -9,6 +9,12 @@
 }
 
 // Die Fläche liegt absolut in ihrem Behälter – erst dieser innere Behälter macht das Polster unten wirksam.
+// `hintergrund=schwarz` (A17-4b): ein Bildschirm mit Browser (Infoscreen) – dort läge die weiße Schrift sonst auf dem weißen Grund der
+// Seite. In ProPresenter bleibt es durchsichtig.
+.schwarz {
+  background: #000;
+}
+
 .innen {
   position: relative;
   height: 100%;

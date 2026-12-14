@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BodyPortal } from '@ui/fenster/BodyPortal';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
@@ -19,7 +19,6 @@ import {
   kontoWort,
   liveLage,
   liveListe,
-  planDauerText,
   restText,
   ringLaenge,
   stelleNachziehen,
@@ -34,6 +33,7 @@ import {
 import type { PunktDauer } from '@shared/ct/liveVerlauf';
 import { abweichungen, dauerJePunkt, resetWechsel, warumPunkte } from '@shared/ct/liveVerlauf';
 import { liveSicht } from '@shared/ct/liveSicht';
+import { dauerTextAus, infosAus, liveZeilen } from '@shared/ct/liveZeilen';
 import { wechselLageAus, wechselSchreiben } from '@shared/ct/liveKlick';
 import { tagAusIso, uhrText } from '@shared/ct/zeit';
 import type { CtAgenda, CtAgendaItem } from '@shared/ct/typen';
@@ -82,25 +82,6 @@ function steuerFehlerText(grund: LiveGrund): string {
     case 'unlesbar':
       return 'ChurchTools antwortet anders als erwartet – Schalten geht gerade nicht.';
   }
-}
-
-/**
- * **Dauer eines Punkts** in der Live-Liste (Alwin 07.12.2026): geplant „5 Min“ (grau, über die Klasse), beim Laufen „3:10 / 5 Min“,
- * erledigt die gelaufene Zeit „6:12“. Weggelassen steht „weggelassen“; Lieder ohne Dauer bleiben leer.
- */
-function dauerText(d: PunktDauer | undefined, weggelassen: boolean) {
-  if (!d) return weggelassen ? 'weggelassen' : '';
-  if (d.art === 'plan')
-    return d.planSek > 0 ? (
-      <span className={styles.planDauer}>{planDauerText(d.planSek)}</span>
-    ) : (
-      ''
-    );
-  if (d.art === 'laeuft')
-    return d.planSek > 0
-      ? `${restText(d.gelaufenSek)} / ${planDauerText(d.planSek)}`
-      : restText(d.gelaufenSek);
-  return restText(d.gelaufenSek);
 }
 
 /** **±** neben der Dauer: grün gespart, rot überzogen; nicht gemessen „–“ (wie im Rückblick). */
@@ -246,7 +227,6 @@ export function LiveAnsicht({
     schreiben: verlaufSchreiben,
   });
   const zeileVon = useMemo(() => new Map(zeilen.map((z) => [z.id, z])), [zeilen]);
-  const indexVon = useMemo(() => new Map(liste.map((p, i) => [p.id, i])), [liste]);
   /** Titel mit Lied („Lied – Treu“) – aus der Zeile, die auch der Ablauf zeigt. */
   const titelVon = (p: LivePunkt) => {
     const z = zeileVon.get(p.id);
@@ -480,14 +460,12 @@ export function LiveAnsicht({
   };
 
   /**
-   * Die Infos der Zeile in den Dienstgruppen, die gezeigt werden (`infoGruppen`) – mit Text, in Reihenfolge der Gruppen.
-   * „Meine Anzeige“ (L4-5): Wer die Infos ausgeschaltet hat, sieht keine.
+   * Die Infos der Zeile in den Dienstgruppen, die gezeigt werden (`infoGruppen`) – mit Text, in Reihenfolge der Gruppen
+   * (`infosAus`, dieselbe Regel wie in der Liste und auf der Bühne). „Meine Anzeige“ (L4-5): Wer die Infos ausgeschaltet hat,
+   * sieht keine.
    */
-  const infosVon = (z: AblaufZeile | null) =>
-    (anzeige.infosMeinerGruppen ? infoGruppen : []).flatMap((g) => {
-      const text = z?.infos?.find((i) => i.gruppeId === g.id)?.text;
-      return text ? [{ id: g.id, gruppe: g.name, text }] : [];
-    });
+  const gezeigteGruppen = anzeige.infosMeinerGruppen ? infoGruppen : [];
+  const infosVon = (z: AblaufZeile | null) => infosAus(z, gezeigteGruppen);
 
   const jetztTeile = jetztPunkt ? teile(jetztPunkt) : null;
   const { dann, mit, rest, ueber, konto } = sicht;
@@ -497,8 +475,24 @@ export function LiveAnsicht({
   const warum = warumPunkte(liste, abw);
   // Dauer je Punkt (Alwin 07.12.2026): geplant grau, beim Laufen gelaufen / Plan, erledigt gelaufen und ± – dieselbe Rechnung.
   const dauern = dauerJePunkt(liste, laeufe, jetzt, wirksam);
+  // Die Zeilen der Liste (Bänder, Beginn-Linie, erledigt/aktuell, Infos, Dauer) – dieselbe Regel wie auf der Bühne „Ablauf“.
+  const listenZeilen = liveZeilen({
+    items,
+    liste,
+    lage,
+    jetztPunkt,
+    zeile: (id) => zeileVon.get(id),
+    titel: titelVon,
+    wer: (p) => {
+      const z = zeileVon.get(p.id);
+      return z ? zustaendigeText(z) : '';
+    },
+    infoGruppen: gezeigteGruppen,
+    dauern,
+    beginn,
+  });
   /** Die Info-Spalten der Tabelle (iPad, Rechner): die gezeigten Gruppen, die im Ablauf überhaupt eine Info haben. */
-  const infoSpalten = (anzeige.infosMeinerGruppen ? infoGruppen : []).filter((g) =>
+  const infoSpalten = gezeigteGruppen.filter((g) =>
     zeilen.some((z) => z.infos?.some((i) => i.gruppeId === g.id && i.text)),
   );
   const tabelle = !handy;
@@ -723,78 +717,68 @@ export function LiveAnsicht({
                       <span className={styles.rechtsbuendig}>±</span>
                     </li>
                   )}
-                  {items.map((item, n) => {
-                    // Die Grenze „Beginn“: vor der ersten Zeile nach dem Vorlauf (`isBeforeEvent` wechselt von ja auf nein).
-                    const grenze =
-                      n > 0 &&
-                      items[n - 1].isBeforeEvent === true &&
-                      item.isBeforeEvent !== true ? (
-                        <li key={`beginn-${item.id}`} className={styles.beginn} role="presentation">
-                          <span>Beginn</span>
-                          <span>{beginn}</span>
-                        </li>
-                      ) : null;
-                    // Überschriften nur anzeigen – dieselbe Prüfung wie in `liveListe`, damit beides zusammenpasst.
-                    if (item.type === 'header')
+                  {listenZeilen.map((z) => {
+                    if (z.art === 'beginn')
                       return (
-                        <Fragment key={item.id}>
-                          {grenze}
-                          <li className={styles.band} role="presentation">
-                            <span role="heading" aria-level={3}>
-                              {item.title}
-                            </span>
-                          </li>
-                        </Fragment>
+                        <li key={z.id} className={styles.beginn} role="presentation">
+                          <span>Beginn</span>
+                          <span>{z.beginn}</span>
+                        </li>
                       );
-                    const i = indexVon.get(item.id) ?? -1;
-                    const p = liste[i];
-                    if (!p) return null;
-                    const t = teile(p);
-                    const erledigt =
-                      lage.art === 'ende' || (lage.art === 'laeuft' && i < lage.stelle - 1);
+                    if (z.art === 'band')
+                      return (
+                        <li key={z.id} className={styles.band} role="presentation">
+                          <span role="heading" aria-level={3}>
+                            {z.titel}
+                          </span>
+                        </li>
+                      );
                     const klasse = [
                       styles.punkt,
-                      p.weggelassen ? styles.weggelassen : erledigt ? styles.erledigt : '',
-                      i === index ? styles.aktuell : '',
+                      z.weggelassen ? styles.weggelassen : z.erledigt ? styles.erledigt : '',
+                      z.aktuell ? styles.aktuell : '',
                     ]
                       .filter(Boolean)
                       .join(' ');
                     // Infos der eigenen Dienstgruppen – auch beim laufenden Punkt, nicht bei erledigten (A16): am Handy klein
                     // darunter, in der Tabelle in ihrer Spalte (bei erledigten bleibt die Zelle leer).
-                    const infos = erledigt || p.weggelassen ? [] : infosVon(t.zeile);
-                    const d = dauern.get(p.id);
+                    const dauer = dauerTextAus(z.dauer, z.weggelassen);
                     return (
-                      <Fragment key={p.id}>
-                        {grenze}
-                        <li
-                          ref={i === index ? aktuell : undefined}
-                          className={klasse}
-                          aria-current={i === index ? 'step' : undefined}
-                        >
-                          <span className={styles.zeit}>{t.zeile?.time ?? ''}</span>
-                          <span className={styles.titel}>
-                            {erledigt && !p.weggelassen && (
-                              <Icon name="check" size={14} className={styles.haken} />
-                            )}
-                            {t.titel}
-                          </span>
-                          <span className={styles.werKlein}>{t.wer}</span>
-                          {tabelle &&
-                            infoSpalten.map((g) => (
-                              <span key={g.id} className={styles.infoZelle}>
-                                {infos.find((x) => x.id === g.id)?.text ?? ''}
-                              </span>
-                            ))}
-                          <span className={styles.dauer}>{dauerText(d, p.weggelassen)}</span>
-                          <PlusMinus dauer={d} />
-                          {!tabelle &&
-                            infos.map((x) => (
-                              <span key={x.gruppe} className={styles.infoKlein}>
-                                <i>{x.gruppe}:</i> {x.text}
-                              </span>
-                            ))}
-                        </li>
-                      </Fragment>
+                      <li
+                        key={z.id}
+                        ref={z.aktuell ? aktuell : undefined}
+                        className={klasse}
+                        aria-current={z.aktuell ? 'step' : undefined}
+                      >
+                        <span className={styles.zeit}>{z.zeit}</span>
+                        <span className={styles.titel}>
+                          {z.erledigt && !z.weggelassen && (
+                            <Icon name="check" size={14} className={styles.haken} />
+                          )}
+                          {z.titel}
+                        </span>
+                        <span className={styles.werKlein}>{z.wer}</span>
+                        {tabelle &&
+                          infoSpalten.map((g) => (
+                            <span key={g.id} className={styles.infoZelle}>
+                              {z.infos.find((x) => x.id === g.id)?.text ?? ''}
+                            </span>
+                          ))}
+                        <span className={styles.dauer}>
+                          {dauer.plan ? (
+                            <span className={styles.planDauer}>{dauer.text}</span>
+                          ) : (
+                            dauer.text
+                          )}
+                        </span>
+                        <PlusMinus dauer={z.dauer} />
+                        {!tabelle &&
+                          z.infos.map((x) => (
+                            <span key={x.gruppe} className={styles.infoKlein}>
+                              <i>{x.gruppe}:</i> {x.text}
+                            </span>
+                          ))}
+                      </li>
                     );
                   })}
                 </ol>

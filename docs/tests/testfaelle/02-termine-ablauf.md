@@ -1860,3 +1860,55 @@ etwas von ChurchTools, so groß wie die Form es erlaubt. Sie meldet sich selbst 
 - **Historie:** 14.12.2026 in der Test-Instanz bestanden (Testbau `test-14.12buehne`, Konto „ProPresenter Bühne“ = Person 457 nur mit den Rechten aus Schritt 16, Termin 397, ProPresenter 22 am MacBook, Layouts „\_Test Claude“ 1920×1080 und „\_Test Claude 1“ mit 582×378 und 400×140): alle drei Fassungen, gleiche Zahlen wie die Live-Ansicht, Weiterschalten, Farben, Verbindung weg; die Live-Agenda ist mit den Leserechten lesbar. Offen bleibt der Lauf über 24 h. A17-4, Bauplan Dienstplaner, Entwurf `dienstplaner-planung/entwurf/a17-propresenter.html` (Teil 1), Messung §5–§7
 
 </details>
+
+### TF-ABLAUF-62 · Dienstplaner: Bühne „Ablauf“ und Abschnitt „Bildschirme“
+
+**Das brauchst du:** Die Test-Instanz mit dem Konto **„Bühne“** (nur Leserechte, `docs/betrieb/DIENSTPLANER.md`, Schritt 16, dazu
+**„Dienstgruppen sehen“** für die Dienstgruppen mit Infos) und dessen Anmelde-Schlüssel, einen **heutigen** Termin mit Ablauf, in dem
+bei zwei Punkten **Infos** von Dienstgruppen stehen, ein Planer-Konto und ein Konto ohne Planer-Recht. Einen Bildschirm im Browser
+(Rechner oder Monitor am Bühnenrand, 16:9, im Vollbild). Zum Weiterschalten ein Konto mit „Live-Agenda steuern“ (Test: Dienst „Ton“).
+**Nichts davon auf der Live-Instanz; den Schlüssel nirgends abtippen lassen – in den Einstellungen steht er nie.**
+
+**Das muss passieren:** Planer stellen im Dienstplaner die Adresse eines Bildschirms zusammen; der Bildschirm zeigt den ganzen Ablauf
+wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner Größe.
+
+1. Als **Planer** **Einstellungen** öffnen: Der Abschnitt **„Bildschirme“** steht nach „ProPresenter“, mit dem Satz „Eine Adresse für
+   ProPresenter, einen Infoscreen oder einen Monitor am Bühnenrand …“ und dem Knopf „Adresse zusammenstellen …“. Als Konto **ohne**
+   Planer-Recht fehlt der Abschnitt.
+2. Knopf tippen: ein Fenster. Links eine Liste **Für · Ansicht · Aufbau · Erledigte · Infos**, je mit einem Auswahlfeld, rechts die
+   **Vorschau**; darunter, durch eine Linie getrennt, **Login-Token** und **Adresse**. Aufbau, Erledigte und Infos sind gesperrt
+   (grau), bis die Ansicht **Ablauf** gewählt ist. Die Vorschau zeigt die Bühne mit einem Beispiel-Gottesdienst und ändert sich bei
+   jeder Wahl (Aufbau, Erledigte, Dienstgruppen abwählen → deren Infos verschwinden). **Handy:** alles untereinander, die Vorschau
+   oben, nichts ragt rechts heraus.
+3. Die Adresse darunter ändert sich mit: ohne Besonderheiten `…#/buehne?login_token=HIER&ansicht=ablauf`, mit „Nur Liste“
+   `&aufbau=liste`, mit „Ausgeblendet“ `&erledigt=weg`, mit abgewählten Gruppen `&infos=…` bzw. `&infos=keine`. Ohne Token steht
+   der Schlüssel **nur als `HIER`** (zweimal) darin. Den Login-Token des Kontos „Bühne“ ins Feld einfügen: Im Adressfeld steht er
+   **verdeckt** (`••••••`, zweimal). „Adresse kopieren“ → der Knopf sagt „Kopiert“, in der Zwischenablage steht die Adresse **mit**
+   Token. Fenster schließen und wieder öffnen: Das Feld ist leer.
+4. **Für: „Bildschirm mit Browser“** wählen → die Adresse bekommt `&hintergrund=schwarz`; bei „ProPresenter“ fehlt es wieder. Die
+   kopierte Adresse im Browser öffnen: **schwarzer Grund**, keine
+   ChurchTools-Leiste; oben **„Jetzt“** groß mit Titel, Zuständigen und Restzeit, darunter die Liste (Zeit, Titel · Zuständige, Dauer),
+   unten Zeitkonto · Ende voraussichtlich · Uhr. **Vor Beginn** steht oben die gewohnte Anzeige („Gottesdienst beginnt in …“) und die
+   Liste darunter.
+5. „Live“ starten (anderes Konto) und weiterschalten: In der Mitte steht fest ein **blaues Lesefenster**, darin der laufende Punkt
+   groß; die Punkte davor und danach werden mit jedem Schritt kleiner, schmaler (zum Rand hin wie ein Trapez) und blasser, beim
+   Weiterschalten rollt die Liste weich durch das Fenster. „Beginn“ und Überschriften bleiben gut lesbar (nicht gequetscht).
+   Erledigte sind abgeblendet mit Häkchen, der nächste trägt „als Nächstes“ und ist nur eine Stufe kleiner, auch wenn eine
+   Überschrift dazwischen steht. Beim Öffnen der Seite rollt nichts herein. Die Zahlen stimmen mit der Live-Ansicht
+   überein (Restzeit, Dauer je Punkt, Zeitkonto).
+6. Die Infos stehen klein unter ihrem Punkt („TECHNIK …“); bei erledigten und weggelassenen Punkten stehen keine.
+7. Adresse mit `&aufbau=liste`: kein „Jetzt“-Kopf, unten weiter Zeitkonto · Ende · Uhr; die Restzeit steht als „noch m:ss“ in der Zeile des laufenden Punkts.
+   Mit `&erledigt=weg`: erledigte Punkte verschwinden (auch eine Überschrift ohne Punkt darunter und die Linie „Beginn“, wenn davor
+   nichts mehr steht). Mit `&infos=keine` stehen keine Infos, mit `&infos=<Nummer>` nur die dieser Dienstgruppe.
+8. Fenster größer/kleiner ziehen (z. B. 1000×560): Die Ansicht **bleibt** „Ablauf“ – sie wechselt nie nach der Größe.
+9. Recht „Dienstgruppen sehen“ dem Konto „Bühne“ wegnehmen: Die Bühne läuft weiter, nur **ohne Infos** – kein rotes Band, kein
+   „Anmeldung abgelaufen“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/BildschirmeAbschnitt.tsx`, `dienstplaner/src/BildschirmEinrichten.tsx`, `dienstplaner/src/BuehnenVorschau.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/useBuehnenQuelle.ts`, `dienstplaner/src/BuehnenSeite.tsx`, `ui/buehne/BuehnenAblauf.tsx`, `ui/buehne/rolle.ts`, `ui/buehne/BuehnenFlaeche.tsx`, `ui/buehne/buehnenStand.ts`, `ui/buehne/buehnenDemo.ts`, `shared/ct/liveZeilen.ts`, `shared/propresenter/buehne.ts`
+- **Automatisiert:** ja – `shared/ct/liveZeilen.test.ts` (die Zeilen der Live-Liste), `dienstplaner/src/buehnenAdresse.test.ts` (Adresse lesen und bauen, Rundlauf über alle Wahlen, Token oder `HIER` zweimal), `shared/propresenter/buehne.test.ts` („ablauf“ nie nach der Größe), `ui/buehne/buehnenStand.test.ts` (Liste, Infos alle/keine/Nummern, Erledigte weg, Linie „Beginn“), `ui/buehne/rolle.test.ts` (Papierrolle: Mitte, Stufen, Zusammenrücken, nur Punkte zählen, „Beginn“/Überschriften nicht gequetscht), `ui/buehne/BuehnenFlaeche.test.tsx` (Rolle an der echten Liste, Lesefenster, Überschrift zwischen laufendem und nächstem Punkt, beide Aufbauten, keine Bedienelemente), `dienstplaner/src/BuehnenSeite.test.tsx` (Dienstgruppen laden, 403, nur bei „ablauf“), `dienstplaner/src/BildschirmEinrichten.test.tsx` (Schalter ↔ Adresse, Kopieren, Token verdeckt angezeigt und voll kopiert, nichts gespeichert), `dienstplaner/src/EinstellungenSeite.test.tsx` (nur Planer); von Hand bleiben die Vorschau auf einem echten Monitor, das Aussehen aus 2–3 m und die Infos mit echten Dienstgruppen
+- **Historie:** A17-4b, Entwurf `a17-4b-buehne-ablauf.html`, Entscheidungen Alwin 14.12.2026; noch nicht in der Test-Instanz durchgeklickt
+
+</details>

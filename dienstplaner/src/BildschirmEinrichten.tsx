@@ -1,5 +1,7 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { Segment } from '@ui/bedienung/Segment';
+import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
+import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { MehrfachWahl } from '@ui/bedienung/MehrfachWahl';
 import { useKopieren } from '@ui/bedienung/useKopieren';
 import { ctBasis } from '@ui/ct/basis';
@@ -42,6 +44,8 @@ export function BildschirmEinrichten({
   gruppen: readonly InfoGruppe[];
   onClose: () => void;
 }) {
+  // Fünf Ansichten passen am Handy nicht in einen Umschalter – dort ein Knopf mit Fenster (R4).
+  const handy = useMedienAbfrage(HANDY_BREITE);
   const [fuer, setFuer] = useState<'pp' | 'browser'>('pp');
   const [ansicht, setAnsicht] = useState<AnsichtWahl>('auto');
   const [aufbau, setAufbau] = useState<BuehnenAufbau>(ABLAUF_VORGABE.aufbau);
@@ -105,8 +109,8 @@ export function BildschirmEinrichten({
       </div>
       <div className={styles.feld}>
         <span className={styles.beschriftung}>Ansicht</span>
-        <Segment
-          verbunden
+        <AnsichtWahl
+          handy={handy}
           ariaLabel="Ansicht"
           value={ansicht}
           options={ANSICHTEN}

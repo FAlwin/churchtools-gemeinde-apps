@@ -123,7 +123,9 @@ Gebetsabends**; braucht eine neue Funktion ein Recht, kommt es hier dazu.
 | Kalender des Gebetsabends sehen                                            |                 ✓                 |                ✓                |
 
 > **Den Unterpunkt „-- Alle --“ nirgends anhaken** – er gilt sonst auch für jede künftige Kategorie. Wer „Zugang“
-> bearbeiten darf, kann die Übertragung beenden oder umleiten – deshalb nur die Technik.
+> bearbeiten darf, kann die Übertragung beenden oder umleiten – deshalb nur die Technik. „Bearbeiten“ schließt Löschen
+> ein: ChurchTools lässt einen Wert auch ohne Löschrecht löschen, wenn man ihn bearbeiten darf. Zuhörer haben nur
+> „sehen“ – damit lässt sich nichts ändern oder löschen (403, gemessen 14.12.2026).
 
 **Gemessen (05.11.2026, Test-Instanz):** Ohne „Gebetsabend sehen“ sperrt ChurchTools die Seite selbst („Keine
 ausreichende Berechtigung“); die Erweiterung fehlt dann auch in der Modul-Liste. Ohne Kategorie-Recht liefert

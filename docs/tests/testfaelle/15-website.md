@@ -898,3 +898,25 @@ mit **Kategorie sehen, Daten sehen, anlegen und ändern** an `baudienst-g<ID>` (
 - **Historie:** neu mit W5-4b-2 (14.12.2026)
 
 </details>
+
+### TF-WEBSITE-27 · Lauf-Sperre: nie zwei Schreiber gleichzeitig, zweiter Bau-Dienst sichtbar
+
+**Das brauchst du:** Die Test-Instanz mit eingerichteter Website, `baudienst/.env.lokal` mit SFTP-Zugang zu `neu.ecg-donrath.de` (Test-Webspace, **nie** der Live-WordPress-Ordner), zwei Terminal-Fenster im Ordner `baudienst/`. Auf dem NAS läuft dabei kein Bau-Dienst (oder er ist Teil des Tests, Schritt 5). Die `.env.lokal` danach wieder löschen.
+
+**Das muss passieren:**
+
+1. **Zwei Läufe gleichzeitig:** In beiden Fenstern fast gleichzeitig `npm run lokal`. Ein Lauf arbeitet normal („Online unverändert …“ oder „Hochgeladen …“), der andere meldet **„Lauf – BELEGT: Ein Bau-Dienst (<Rechnername>) arbeitet gerade – nächster Versuch im normalen Takt.“** mit Exit-Code 0. Auf dem Webspace entsteht höchstens **eine** neue Version.
+2. **Befehl während eines Laufs:** Einen Lauf starten und, solange er die Sperre hält (Ordner `.baudienst-sperre` liegt auf dem Webspace), im zweiten Fenster `npm run zurueck`. Er meldet **„BELEGT: Ein Bau-Dienst (…) arbeitet gerade – in ein paar Minuten noch einmal, oder den Container stoppen.“** und endet mit Exit-Code 1; nichts wird zurückgeschaltet. Tipp: Ein unveränderter Lauf ist nach wenigen Sekunden fertig – den Lauf nach der Zeile „Webspace gelesen …“ anhalten (`kill -STOP`), danach `kill -CONT`.
+3. **Aufgeräumt:** Nach jedem Lauf und Befehl ist `.baudienst-sperre` wieder weg, auch wenn der Lauf abgebrochen ist (z. B. weil der lokale Bau abbricht).
+4. **Verwaist:** Den Ordner `.baudienst-sperre` mit einer `wer`-Zeile, deren Zeit über 30 Minuten zurückliegt, von Hand anlegen. Der nächste Lauf übernimmt sie, meldet „Verwaiste Sperre von … übernommen.“ und räumt sie am Ende weg.
+5. **Zweiter Bau-Dienst:** Während der Dienst auf dem NAS läuft (`BAUDIENST_NAME=nas`), auf dem Mac kurz einen Takt starten (`npm run lokal -- --takt`). Spätestens nach dem nächsten NAS-Lauf steht im Reiter „Freigaben“ unter der Zeile des Bau-Dienstes in Warnfarbe **„Ein zweiter Bau-Dienst (<Rechnername>) schreibt auf diesen Webspace.“** Mac-Takt beenden: Eine Stunde später ist die Zeile weg. `npm run zurueck`/`weiter` vom Mac lösen den Hinweis nie aus.
+6. **Handy-Breite:** Die Warnzeile bricht um, nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `baudienst/src/sperre.ts`, `baudienst/src/ablauf.ts`, `baudienst/src/takt.ts`, `baudienst/src/hochladen.ts`, `baudienst/src/zurueck.ts`, `baudienst/src/zurueckStart.ts`, `baudienst/src/weiterStart.ts`, `baudienst/src/start.ts`, `baudienst/src/einstellungen.ts`, `baudienst/src/webspace.ts`, `baudienst/src/status.ts`, `shared/website/bauStatus.ts`, `website/src/Freigaben.tsx`
+- **Automatisiert:** teilweise – `baudienst/src/sperre.test.ts` (Nehmen, Fremd-Prüfung vor `mkdir`, belegt, verwaist, `wer` fehlt, toter Vorgänger nur mit `BAUDIENST_NAME`, Besitz beim Erneuern und Freigeben, zweiter Schreiber, Mac-Befehle schreiben die Schreiber-Datei nie), `baudienst/src/ablauf.test.ts` (Sperre vor dem Wunsch, Freigabe auch bei Fehler, belegt ohne Status), `baudienst/src/takt.test.ts` (belegt ohne Fehlerfolge), `baudienst/src/hochladen.test.ts` und `zurueck.test.ts` (nicht umschalten ohne Besitz), `baudienst/src/status.test.ts`, `shared/website/bauStatus.test.ts`, `website/src/Freigaben.baudienst.test.tsx`; Schritte 1–3 am echten Webspace am 14.12.2026 von Hand geprüft, Schritte 4–6 offen (Abnahme W5-4d-5)
+- **Historie:** neu mit W5-4d-1 (14.12.2026, PR #1368)
+
+</details>

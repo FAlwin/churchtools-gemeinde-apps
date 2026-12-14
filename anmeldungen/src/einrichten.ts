@@ -308,16 +308,19 @@ export async function kopfVon(
 /**
  * **Zielgruppe und Altersgruppen zur Auswahl** (L3, Karte „Für wen?“) – die Stammdaten der Gruppen in ChurchTools.
  *
- * **UNBESTÄTIGT:** Der Endpunkt ist nicht gemessen; `GET /group/masterdata` mit `targetGroups` und `ageGroups` ist eine
- * Vermutung. Stimmt er nicht, ist das HIER die einzige Stelle, die zu ändern ist (Pfad und – falls nötig – `stammdatenAus`
- * in `shared/anmeldung/fuerWen.ts`). Eine fehlende Liste ist leer. **403 → `null`** („nicht lesbar“: die Karte zeigt es
- * an, die Seite lädt trotzdem; ein 401 einer angemeldeten Person macht `ctAnfrage` schon zu einem 403,
- * `KeinSpeicherRecht`). Alles andere wirft – ein echtes 401 (abgemeldet), Netz, 5xx, Bremse, auch ein falscher Pfad (404) –,
+ * **Gemessen 14.12.2026** (Test-Instanz): `GET /group/targetgroups` und `GET /group/agegroups` – lesbar für Admin, Leitung
+ * ohne Admin und einfache Mitglieder (`/group/masterdata` gibt es nicht, 404). Eine fehlende Liste ist leer. **403 → `null`**
+ * („nicht lesbar“: die Karte zeigt es an, die Seite lädt trotzdem; ein 401 einer angemeldeten Person macht `ctAnfrage`
+ * schon zu einem 403, `KeinSpeicherRecht`). Alles andere wirft – ein echtes 401 (abgemeldet), Netz, 5xx, Bremse, 404 –,
  * damit es nicht als „es gibt keine“ durchgeht.
  */
 export async function ladeFuerWenStammdaten(): Promise<FuerWenStammdaten | null> {
   try {
-    return stammdatenAus(await ctDaten<unknown>('/group/masterdata'));
+    const [z, a] = await Promise.all([
+      ctDaten<unknown>('/group/targetgroups'),
+      ctDaten<unknown>('/group/agegroups'),
+    ]);
+    return stammdatenAus(z, a);
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) return null;
     throw e;

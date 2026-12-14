@@ -95,7 +95,7 @@ const GRUPPEN: DemoGruppe[] = [
     note: beschreibung(tag(9, '19:00'), null, 'Gemeindehaus'),
     staende: ['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED'],
     // L3: Zielgruppe „Frauen“ – passt für Anna und Lia, Ben (Junge) nicht.
-    fuerWen: { targetGroup: { id: 3, name: 'Frauen' } },
+    fuerWen: { targetGroup: { id: 3, name: 'women', nameTranslated: 'Frauen' } },
   },
   {
     id: 602,
@@ -135,7 +135,7 @@ const GRUPPEN: DemoGruppe[] = [
     note: beschreibung(tag(30, '08:30'), null, 'Gemeindehaus'),
     staende: ['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED'],
     fuerWen: {
-      targetGroup: { id: 2, name: 'Männer' },
+      targetGroup: { id: 2, name: 'men', nameTranslated: 'Männer' },
       ageGroups: [{ id: 4, name: '18+', start: 18, end: null }],
     },
   },

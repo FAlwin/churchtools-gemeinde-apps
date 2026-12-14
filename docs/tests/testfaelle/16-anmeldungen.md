@@ -513,7 +513,7 @@ zeigt die Karte die Namen, und in ChurchTools steht an der Gruppe dieselbe Zielg
 
 - **Priorität:** normal
 - **Betrifft:** `anmeldungen/src/FuerWenFenster.tsx`, `anmeldungen/src/VorbereitenKarten.tsx`, `anmeldungen/src/einrichten.ts`, `shared/anmeldung/fuerWen.ts`
-- **Automatisiert:** teilweise – `einrichten.test.ts` (`speichereFuerWen` flach, nachlesen, 403, Rückgängig; `ladeFuerWenStammdaten`), `FuerWenFenster.test.tsx`, `Vorbereiten.test.tsx` (Karte); **Der Pfad der Stammdaten (`/group/masterdata`) ist unbestätigt** und nur in der Test-Instanz zu prüfen
+- **Automatisiert:** teilweise – `einrichten.test.ts` (`speichereFuerWen` flach, nachlesen, 403, Rückgängig; `ladeFuerWenStammdaten`), `FuerWenFenster.test.tsx`, `Vorbereiten.test.tsx` (Karte); die Stammdaten (`/group/targetgroups`, `/group/agegroups`) sind gemessen, ob die Karte sie in der Test-Instanz richtig zeigt, nur dort zu sehen
 - **Historie:** neu mit L3 (14.12.2026)
 
 </details>

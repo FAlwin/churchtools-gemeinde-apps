@@ -1035,23 +1035,23 @@ export function demoStarten(fall: string): void {
         ],
       });
     }
-    // L3: Stammdaten für „Für wen?“ – der Pfad ist UNBESTÄTIGT (siehe `ladeFuerWenStammdaten`). `?demo=vertrauen`: nicht lesbar.
-    if (pfad === '/group/masterdata') {
+    // L3: Stammdaten für „Für wen?“ (gemessen 14.12.2026: zwei Listen). `?demo=vertrauen`: nicht lesbar.
+    if (pfad === '/group/targetgroups' || pfad === '/group/agegroups') {
       if (fall === 'vertrauen') return antwort({ message: 'Forbidden' }, 403);
       return antwort({
-        data: {
-          targetGroups: [
-            { id: 1, name: 'Jeder' },
-            { id: 2, name: 'Männer' },
-            { id: 3, name: 'Frauen' },
-            { id: 4, name: 'Kinder' },
-          ],
-          ageGroups: [
-            { id: 1, name: '0-12', start: 0, end: 12 },
-            { id: 5, name: '13-17', start: 13, end: 17 },
-            { id: 6, name: '18+', start: 18, end: null },
-          ],
-        },
+        data:
+          pfad === '/group/targetgroups'
+            ? [
+                { id: 1, name: 'everyone', nameTranslated: 'Jeder' },
+                { id: 2, name: 'men', nameTranslated: 'Männer' },
+                { id: 3, name: 'women', nameTranslated: 'Frauen' },
+                { id: 4, name: 'kids', nameTranslated: 'Kinder' },
+              ]
+            : [
+                { id: 1, name: '0-12', start: 0, end: 12 },
+                { id: 5, name: '13-17', start: 13, end: 17 },
+                { id: 6, name: '18+', start: 18, end: null },
+              ],
       });
     }
     if (pfad === '/group/grouptypes') {

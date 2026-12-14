@@ -123,8 +123,8 @@ describe('Anmelden: sortiert nach „Für wen?“ (L3, E105)', () => {
       id,
       publicGroup(name, beschreibungMit({ beginn: '2026-12-05T10:00' }), personen, fuer),
     )!;
-  const maenner = { targetGroup: { id: 2, name: 'Männer' } };
-  const frauen = { targetGroup: { id: 3, name: 'Frauen' } };
+  const maenner = { targetGroup: { id: 2, name: 'men', nameTranslated: 'Männer' } };
+  const frauen = { targetGroup: { id: 3, name: 'women', nameTranslated: 'Frauen' } };
   // Alle drei Personen sind Frauen/Mädchen – das Männerfrühstück passt zu niemandem.
   const frauenPersonen = [
     signUpPerson(201, 'Anna Muster', 'NOT_CLICKED', { sexId: 2 }),

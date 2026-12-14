@@ -608,7 +608,7 @@ bearbeiten darf; eine Leitung ohne dieses Recht bekommt eine Meldung. „Anmelde
 das Geschlecht, Altersgruppen das Alter am ersten Tag der Veranstaltung (eine Gruppe genügt); jede andere Zielgruppe gilt für alle.
 **Unbekannt passt** – bei Kindern nennt ChurchTools Geschlecht und Geburtstag oft nicht. Passendes steht oben mit „passt für …“, der
 Rest zugeklappt unter „Weitere offene Veranstaltungen“; im Fenster ist, wer nicht passt, grau und nicht vorgewählt, aber anhakbar.
-_Der Pfad der Stammdaten (`/group/masterdata`) ist noch nicht an der Test-Instanz bestätigt._
+_Die Stammdaten liest die Erweiterung aus `/group/targetgroups` und `/group/agegroups` (gemessen 14.12.2026, auch für einfache Mitglieder lesbar); „Männer“/„Frauen“ erkennt die Regel am festen internen Namen `men`/`women`._
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status

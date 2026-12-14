@@ -18,8 +18,8 @@ vi.mock('./AnmeldeLink', () => ({
 
 const STAMM: FuerWenStammdaten = {
   zielgruppen: [
-    { id: 2, name: 'Männer' },
-    { id: 3, name: 'Frauen' },
+    { id: 2, name: 'men', nameTranslated: 'Männer' },
+    { id: 3, name: 'women', nameTranslated: 'Frauen' },
   ],
   altersgruppen: [
     { id: 1, name: '0-12', start: 0, end: 12 },

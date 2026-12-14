@@ -123,7 +123,7 @@ let naechste: number;
 let schlucken: Set<string>;
 /** Darf die angemeldete Person Gruppen löschen? Gemessen 04.11.2026: Admin ja (Probelauf 409), Leitung nein (403). */
 let loeschRecht: boolean;
-/** Antwort auf `/group/masterdata` (L3). */
+/** Antwort auf `/group/targetgroups` und `/group/agegroups` (L3). */
 let stammdatenStatus = 200;
 /** Neue Spalten: liefert `true` → ChurchTools legt sie mit anderem Namen an (nicht übernommen, A6-2b). */
 let schluckeNach: (() => boolean) | null = null;
@@ -406,17 +406,20 @@ function ct() {
         },
       });
     }
-    // L3: Stammdaten für „Für wen?“ – der Pfad ist unbestätigt (siehe `ladeFuerWenStammdaten`).
-    if (m === 'GET' && pfad === '/group/masterdata') {
+    // L3: Stammdaten für „Für wen?“ (gemessen 14.12.2026: zwei Listen, `/group/masterdata` gibt es nicht).
+    if (m === 'GET' && (pfad === '/group/targetgroups' || pfad === '/group/agegroups')) {
       if (stammdatenStatus !== 200) return json(stammdatenStatus, { message: 'nein' });
       return json(200, {
-        data: {
-          targetGroups: [
-            { id: 2, name: 'Männer' },
-            { id: 3, name: 'Frauen' },
-          ],
-          ageGroups: [{ id: 1, name: '0-12', start: 0, end: 12 }, { name: 'ohne Nummer' }],
-        },
+        data:
+          pfad === '/group/targetgroups'
+            ? [
+                { id: 2, name: 'men', nameTranslated: 'Männer', sortKey: 2 },
+                { id: 3, name: 'women', nameTranslated: 'Frauen', sortKey: 3 },
+              ]
+            : [
+                { id: 1, name: '0-12', nameTranslated: '0-12', sortKey: 1, start: 0, end: 12 },
+                { name: 'ohne Nummer' },
+              ],
       });
     }
     if (m === 'GET' && pfad === '/calendars/appointments') {
@@ -2648,8 +2651,8 @@ describe('„Für wen?“ (L3)', () => {
   it('Stammdaten: Zielgruppen und Altersgruppen (Zeilen ohne Nummer fallen weg)', async () => {
     expect(await ladeFuerWenStammdaten()).toEqual({
       zielgruppen: [
-        { id: 2, name: 'Männer' },
-        { id: 3, name: 'Frauen' },
+        { id: 2, name: 'men', nameTranslated: 'Männer' },
+        { id: 3, name: 'women', nameTranslated: 'Frauen' },
       ],
       altersgruppen: [{ id: 1, name: '0-12', start: 0, end: 12 }],
     });

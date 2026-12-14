@@ -289,7 +289,7 @@ describe('Fenster „Anmelden“: wer laut Ausschreibung nicht passt (L3, E105)'
     )!;
 
   it('eine unpassende Person trägt den Hinweis, ist nicht vorgewählt – und lässt sich trotzdem anhaken', () => {
-    zeigen(mitRegel({ targetGroup: { id: 3, name: 'Frauen' } }));
+    zeigen(mitRegel({ targetGroup: { id: 3, name: 'women', nameTranslated: 'Frauen' } }));
     // Anna (ich) ist laut Daten ein Mann: nicht vorgewählt, mit Hinweis.
     expect(haken('Anna Muster').checked).toBe(false);
     expect(screen.getAllByText('passt laut Ausschreibung nicht')).toHaveLength(1);

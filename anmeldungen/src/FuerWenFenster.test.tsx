@@ -11,9 +11,9 @@ const m = vi.mocked(E);
 
 const STAMM: FuerWenStammdaten = {
   zielgruppen: [
-    { id: 2, name: 'Männer' },
-    { id: 3, name: 'Frauen' },
-    { id: 4, name: 'Kinder' },
+    { id: 2, name: 'men', nameTranslated: 'Männer' },
+    { id: 3, name: 'women', nameTranslated: 'Frauen' },
+    { id: 4, name: 'kids', nameTranslated: 'Kinder' },
   ],
   altersgruppen: [
     { id: 1, name: '0-12', start: 0, end: 12 },

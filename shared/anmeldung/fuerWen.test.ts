@@ -6,6 +6,7 @@ import {
   fuerWenText,
   geschlechtDerZielgruppe,
   passtPerson,
+  stammdatenAus,
   veranstaltungPasst,
   type FuerWenRegel,
 } from './fuerWen';
@@ -24,8 +25,8 @@ function veranstaltung(
   )!;
 }
 
-const frauen = { id: 3, name: 'Frauen' };
-const maenner = { id: 2, name: 'Männer' };
+const frauen = { id: 3, name: 'women', nameTranslated: 'Frauen' };
+const maenner = { id: 2, name: 'men', nameTranslated: 'Männer' };
 const gruppe = (id: number, name: string, start: number | null, end: number | null) => ({
   id,
   name,
@@ -50,18 +51,20 @@ describe('Zielgruppe Männer/Frauen (E104)', () => {
     expect(passtPerson(r, null, { sexId: 2 })).toBe(false);
   });
 
-  it('entschieden wird am Namen, Groß/Klein egal – die Nummer je Gemeinde ist verschieden', () => {
-    expect(geschlechtDerZielgruppe({ id: 99, name: ' FRAUEN ' })).toBe(2);
-    expect(geschlechtDerZielgruppe({ id: 1, name: 'männer' })).toBe(1);
-    expect(geschlechtDerZielgruppe({ id: 3, name: 'Männer' })).toBe(1);
+  it('entschieden wird am internen Namen (men/women), nicht an der Nummer und nicht am deutschen Namen', () => {
+    expect(geschlechtDerZielgruppe({ id: 99, name: 'women', nameTranslated: 'Damen' })).toBe(2);
+    expect(geschlechtDerZielgruppe({ id: 1, name: 'men', nameTranslated: 'Herren' })).toBe(1);
+    // Ein deutscher Name allein macht keine Geschlechts-Zielgruppe.
+    expect(geschlechtDerZielgruppe({ id: 3, name: 'x', nameTranslated: 'Frauen' })).toBeNull();
+    expect(geschlechtDerZielgruppe({ id: 3, name: 'Frauen', nameTranslated: 'Frauen' })).toBeNull();
   });
 
   it('Jeder, Kinder, Jugendliche, keine Zielgruppe = für alle', () => {
     for (const z of [
       null,
-      { id: 1, name: 'Jeder' },
-      { id: 4, name: 'Kinder' },
-      { id: 5, name: 'Jugendliche' },
+      { id: 1, name: 'everyone', nameTranslated: 'Jeder' },
+      { id: 4, name: 'kids', nameTranslated: 'Kinder' },
+      { id: 5, name: 'juveniles', nameTranslated: 'Jugendliche' },
     ]) {
       expect(geschlechtDerZielgruppe(z)).toBeNull();
       expect(passtPerson(nurRegel(z), null, { sexId: 1 })).toBe(true);
@@ -131,11 +134,11 @@ describe('Altersgruppen – Alter am ersten Tag (E104)', () => {
 describe('Regel aus CT lesen', () => {
   it('Zielgruppe und Altersgruppen aus information (gemessene Form)', () => {
     const roh = {
-      targetGroup: { id: 3, name: 'Frauen' },
+      targetGroup: { id: 3, name: 'women', nameTranslated: 'Frauen' },
       ageGroups: [{ id: 1, name: '11-13', start: 11, end: 13 }],
     };
     expect(fuerWenAus(roh)).toEqual({
-      zielgruppe: { id: 3, name: 'Frauen' },
+      zielgruppe: { id: 3, name: 'women', nameTranslated: 'Frauen' },
       altersgruppen: [{ id: 1, name: '11-13', start: 11, end: 13 }],
     });
   });
@@ -159,7 +162,7 @@ describe('Veranstaltung als Ganzes – aus Erzeugern gebaut', () => {
   const ada = signUpPerson(1, 'Ada Muster', 'NOT_CLICKED', { sexId: 2, birthday: '1985-05-05' });
   const ben = signUpPerson(2, 'Ben Muster', 'NOT_CLICKED', { sexId: 1, birthday: '2018-02-02' });
   const cleo = signUpPerson(3, 'Cleo Muster', 'NOT_CLICKED', { sexId: 2, birthday: '2014-01-01' });
-  const frauenZ = { targetGroup: { id: 3, name: 'Frauen' } };
+  const frauenZ = { targetGroup: { id: 3, name: 'women', nameTranslated: 'Frauen' } };
 
   it('Frauen: passt für Ada (Ben nicht) – das Etikett nennt nur, wer passt', () => {
     const v = veranstaltung('2027-03-14T09:00', frauenZ, [ada, ben]);
@@ -201,7 +204,11 @@ describe('Veranstaltung als Ganzes – aus Erzeugern gebaut', () => {
     // „Kinder“ als Zielgruppe ohne Altersgruppe schließt niemanden aus.
     expect(
       passtStand(
-        veranstaltung('2027-03-14T09:00', { targetGroup: { id: 4, name: 'Kinder' } }, [ada]),
+        veranstaltung(
+          '2027-03-14T09:00',
+          { targetGroup: { id: 4, name: 'kids', nameTranslated: 'Kinder' } },
+          [ada],
+        ),
       ),
     ).toEqual({ passt: true, etikett: null });
   });
@@ -242,6 +249,28 @@ describe('Veranstaltung als Ganzes – aus Erzeugern gebaut', () => {
     ]);
     expect(p.map((x) => x.sexId)).toEqual([2, undefined, 1, undefined]);
     expect('sexId' in p[1]).toBe(false);
+  });
+});
+
+describe('Stammdaten lesen (gemessen 14.12.2026)', () => {
+  it('Zielgruppen mit internem und übersetztem Namen, Altersgruppen mit Grenzen; kaputte Zeilen fallen weg', () => {
+    expect(
+      stammdatenAus(
+        [
+          { id: 3, name: 'women', nameTranslated: 'Frauen', sortKey: 3 },
+          { id: 9, name: 'ohne-uebersetzung' },
+          { name: 'ohne Nummer' },
+        ],
+        [{ id: 1, name: '0-12', nameTranslated: '0-12', sortKey: 1, start: 0, end: 12 }, 'x'],
+      ),
+    ).toEqual({
+      zielgruppen: [
+        { id: 3, name: 'women', nameTranslated: 'Frauen' },
+        { id: 9, name: 'ohne-uebersetzung', nameTranslated: 'ohne-uebersetzung' },
+      ],
+      altersgruppen: [{ id: 1, name: '0-12', start: 0, end: 12 }],
+    });
+    expect(stammdatenAus(null, undefined)).toEqual({ zielgruppen: [], altersgruppen: [] });
   });
 });
 

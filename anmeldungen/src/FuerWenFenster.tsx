@@ -76,14 +76,14 @@ export function FuerWenFenster({
           <option value="">Keine – für alle</option>
           {stamm.zielgruppen.map((z) => (
             <option key={z.id} value={z.id}>
-              {z.name}
+              {z.nameTranslated}
             </option>
           ))}
         </select>
       </label>
       <p className={f.hinweis}>
         {geschlechtDerZielgruppe(gewaehlt) !== null
-          ? `„${gewaehlt?.name}“: „Anmelden“ zeigt die Veranstaltung nur Personen dieses Geschlechts oben.`
+          ? `„${gewaehlt?.nameTranslated}“: „Anmelden“ zeigt die Veranstaltung nur Personen dieses Geschlechts oben.`
           : 'Nur „Männer“ und „Frauen“ ordnen Personen zu; jede andere Zielgruppe sagt nur, wen die Veranstaltung meint.'}
       </p>
       <div className={f.feld} role="group" aria-labelledby="fuerwen-alter">

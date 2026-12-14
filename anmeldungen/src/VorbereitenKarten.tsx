@@ -231,7 +231,7 @@ export function FuerWenKarte({
         </Zeile>
       </Karte>
     );
-  const zielgruppe = daten.zielgruppen.find((z) => z.id === wahl.zielgruppeId)?.name;
+  const zielgruppe = daten.zielgruppen.find((z) => z.id === wahl.zielgruppeId)?.nameTranslated;
   const alter = wahl.altersgruppeIds
     .map((id) => daten.altersgruppen.find((a) => a.id === id)?.name)
     .filter(Boolean)

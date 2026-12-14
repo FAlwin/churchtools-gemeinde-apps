@@ -5,7 +5,7 @@
  * Grundlage sind die **ChurchTools-Zielgruppe und -Altersgruppen** der Gruppe (`/publicgroups/{id}` →
  * `information.targetGroup`, `information.ageGroups`; gemessen 11.12., für Angemeldete ohne Rechte lesbar):
  *
- * - **Zielgruppe „Männer“/„Frauen“** prüft das Geschlecht (`sexId` 1/2). Jede andere Zielgruppe („Jeder“, „Kinder“,
+ * - **Zielgruppe „Männer“/„Frauen“ (intern `men`/`women`)** prüft das Geschlecht (`sexId` 1/2). Jede andere Zielgruppe („Jeder“, „Kinder“,
  *   „Jugendliche“ …) und keine Zielgruppe gelten für alle. CT-Zielgruppen-IDs sind je Gemeinde verschieden – darum
  *   entscheidet der **Name** (`geschlechtDerZielgruppe`).
  * - **Altersgruppen** prüfen das Alter **am ersten Tag der Veranstaltung** (`alterAm`, dieselbe Rechnung wie die Preise
@@ -19,7 +19,10 @@ import { alterAm } from '../ct/datum';
 
 export interface Zielgruppe {
   id: number;
+  /** Der feste interne Name aus ChurchTools (`everyone`, `men`, `women`, `kids` …) – danach entscheidet die Regel. */
   name: string;
+  /** Der Name zum Anzeigen („Frauen“, gemessen 14.12.2026); fehlt er, der interne. */
+  nameTranslated: string;
 }
 
 /** Eine Altersgruppe aus den CT-Stammdaten; `null` = ohne Grenze (offen). */
@@ -54,8 +57,12 @@ const zahlOderNull = (x: unknown): number | null =>
 export function zielgruppeAus(roh: unknown): Zielgruppe | null {
   const z = roh as { id?: unknown; name?: unknown } | null | undefined;
   const id = Number(z?.id);
+  const z2 = roh as { nameTranslated?: unknown } | null | undefined;
   const name = typeof z?.name === 'string' ? z.name.trim() : '';
-  return Number.isInteger(id) && id > 0 && name ? { id, name } : null;
+  const anzeige = typeof z2?.nameTranslated === 'string' ? z2.nameTranslated.trim() : '';
+  return Number.isInteger(id) && id > 0 && name
+    ? { id, name, nameTranslated: anzeige || name }
+    : null;
 }
 
 /** Eine Liste von Altersgruppen aus CT; Zeilen ohne Nummer oder Namen fallen weg, fehlende Grenzen bleiben offen. */
@@ -87,13 +94,14 @@ export function fuerAlle(regel: FuerWenRegel): boolean {
 }
 
 /**
- * **Welches Geschlecht verlangt die Zielgruppe?** `1` = Männer, `2` = Frauen, sonst `null` (für alle). Nach dem Namen
- * (Groß/Klein egal), weil die Nummern der Zielgruppen je Gemeinde verschieden sind.
+ * **Welches Geschlecht verlangt die Zielgruppe?** `1` = `men`, `2` = `women`, sonst `null` (für alle). Nach dem internen
+ * Namen, nicht nach der Nummer (je Gemeinde verschieden) und nicht nach dem deutschen Namen.
  */
 export function geschlechtDerZielgruppe(z: Zielgruppe | null): 1 | 2 | null {
-  const name = z?.name.trim().toLowerCase();
-  if (name === 'männer' || name === 'maenner' || name === 'herren') return 1;
-  if (name === 'frauen' || name === 'damen') return 2;
+  // Gemessen 14.12.2026: ChurchTools gibt den Zielgruppen feste interne Namen (everyone, men, women, singles, students,
+  // juveniles, kids); die deutschen Namen sind nur Übersetzung und können je Gemeinde abweichen.
+  if (z?.name === 'men') return 1;
+  if (z?.name === 'women') return 2;
   return null;
 }
 
@@ -181,7 +189,7 @@ export function altersgruppeText(g: Altersgruppe): string {
  */
 export function fuerWenText(regel: FuerWenRegel): string | null {
   const teile: string[] = [];
-  if (regel.zielgruppe) teile.push(regel.zielgruppe.name);
+  if (regel.zielgruppe) teile.push(regel.zielgruppe.nameTranslated);
   if (regel.altersgruppen.length > 0)
     teile.push(regel.altersgruppen.map(altersgruppeText).join(' oder '));
   return teile.length > 0 ? teile.join(' · ') : null;
@@ -226,16 +234,16 @@ export interface FuerWenStammdaten {
 }
 
 /**
- * **Die Stammdaten lesen** – defensiv: eine fehlende oder kaputte Liste ist leer, kaputte Zeilen fallen weg. (Der
- * Endpunkt ist unbestätigt, siehe `ladeFuerWenStammdaten`; hier steht nur die Form `{ targetGroups, ageGroups }`.)
+ * **Die Stammdaten lesen** – defensiv: Eine fehlende oder kaputte Liste ist leer, kaputte Zeilen fallen weg. Zwei Listen,
+ * gemessen 14.12.2026: `GET /group/targetgroups` (`{id, name, nameTranslated, sortKey}`) und `GET /group/agegroups`
+ * (zusätzlich `start`, `end`).
  */
-export function stammdatenAus(roh: unknown): FuerWenStammdaten {
-  const d = roh as { targetGroups?: unknown; ageGroups?: unknown } | null | undefined;
-  const zielgruppen: Zielgruppe[] = [];
-  if (Array.isArray(d?.targetGroups))
-    for (const z of d.targetGroups as unknown[]) {
-      const g = zielgruppeAus(z);
-      if (g) zielgruppen.push(g);
+export function stammdatenAus(zielgruppen: unknown, altersgruppen: unknown): FuerWenStammdaten {
+  const z: Zielgruppe[] = [];
+  if (Array.isArray(zielgruppen))
+    for (const x of zielgruppen as unknown[]) {
+      const g = zielgruppeAus(x);
+      if (g) z.push(g);
     }
-  return { zielgruppen, altersgruppen: altersgruppenAus(d?.ageGroups) };
+  return { zielgruppen: z, altersgruppen: altersgruppenAus(altersgruppen) };
 }

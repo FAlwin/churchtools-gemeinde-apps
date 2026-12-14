@@ -424,6 +424,13 @@ eine Mail zum Bestätigen – erst danach gilt die Anmeldung.
 Fehlt Schritt 3, zeigt die Startseite bei der Gruppe „Untergruppen für dich nicht freigegeben“ statt die
 Veranstaltungen stillschweigend wegzulassen.
 
+**Wer nur Leitung in der Veranstaltung ist, sieht dadurch noch keine Anmeldungen.** Die Rechte dieses Schritts kommen über die
+Rolle im **Team** (Mitarbeiter, Organisator, Leitung der Obergruppe). Wer nur beim Freigeben als Leitung der Veranstaltung gewählt
+wurde und im Team keine dieser Rollen hat, sieht die Veranstaltung mit **0 Anmeldungen** – die Leiter-Rolle der Gruppenart
+„Anmeldung“ bringt „Gruppenmitglieder sehen“ nicht mit (Abnahme L5, 14.12.2026). Umgekehrt gilt beim Einladen (L5): **„Zu
+ChurchTools einladen“ hat nur, wer in der Veranstaltung selbst Leitung ist** – Mitarbeiter, die nur über das Team Rechte haben,
+sehen den Menüpunkt nicht. Wer einladen soll, gehört also beim Freigeben zur Leitung **und** ins Team.
+
 ### 4. Kalender (je Gruppe)
 
 Der Termin kommt immer aus dem Kalender; fehlt er, legt die Erweiterung ihn an – mit dem Link zur
@@ -563,7 +570,10 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
   Löschdatum dann schon vorbei und sind noch Anmeldungen da, fragt das Freigeben vorher – ChurchTools entfernte sie
   sonst im selben Moment.
 
-## Die Seite „Anmelden“ für alle mit Login (Paket L, im Aufbau)
+## Die Seite „Anmelden“ für alle mit Login (Paket L)
+
+**Stand 14.12.2026:** L1–L5 sind gebaut und in der Test-Instanz abgenommen; live erst mit dem ersten Release, das die ZIP
+`anmelden` enthält. Was die Gemeinde dafür einmal einrichtet, steht unten in **„Einrichten zum Live-Gang“**.
 
 Neben der Verwaltung gibt es eine **eigene, kleine Erweiterung „Anmelden“** (Kürzel **`anmelden`**, eigener Menüpunkt, eigenes
 Recht „sehen“). Sie ist für **alle Gemeindeglieder mit Login** gedacht – die Verwaltung „Anmeldungen“ bleibt beim Team. Der Link zum
@@ -589,9 +599,11 @@ des öffentlichen Formulars (stattdessen `privacyForSelf` nur in der Form der an
 Kontakt-Mail für alle (jede Person nimmt ihre eigene aus `signUpPersons[].formData`, sonst die des Profils). Der Spam-Schutz
 (Mindestzeit, Honigtopf) und das Einsetzen des Kontaktnamens als Person 1 gelten im Login nicht.
 
-**Noch nur an der Test-Instanz zu klären:** ob ChurchTools `signOutUrlTemplate` und das Link-Feld im Login annimmt; ob der Schlüssel
-mit `personId` auch für `mailToLeaders` gilt; ob das Anmelden Profilfelder (Geburtstag, Adresse) überschreibt; die genaue Form von
-`formData`.
+**In der Test-Instanz geklärt (Abnahmen L2/L2b, 11.12.2026):** ChurchTools nimmt `signOutUrlTemplate` und das Link-Feld im Login an
+(je Person ein eigener Link „Deine Anmeldung“ in der Mail); der Schlüssel mit `personId` gilt auch für `mailToLeaders` (die Team-Mail
+kam); Name und Profil der angemeldeten Personen blieben unverändert; `formData` liefert nur Felder aus dem CT-Formular der Gruppe –
+das Geburtsdatum von Kindern gibt ChurchTools der Mutter nicht heraus. **Weiter ungemessen:** ob ein im Fenster eingetragenes
+Geburtsdatum das Profil eines Kindes überschreibt.
 
 **Adresse des Formulars für Mitglieder (L2b, E113):** Ein Mitglied ohne Rechte kann die Einstellungen der Gemeinde (Modul
 „Anmeldungen“) nicht lesen (gemessen: leer bzw. 403). Darum übernimmt die Erweiterung „Anmeldungen“ die Adresse **beim Speichern in
@@ -610,9 +622,68 @@ das Geschlecht, Altersgruppen das Alter am ersten Tag der Veranstaltung (eine Gr
 Rest zugeklappt unter „Weitere offene Veranstaltungen“; im Fenster ist, wer nicht passt, grau und nicht vorgewählt, aber anhakbar.
 _Die Stammdaten liest die Erweiterung aus `/group/targetgroups` und `/group/agegroups` (gemessen 14.12.2026, auch für einfache Mitglieder lesbar); „Männer“/„Frauen“ erkennt die Regel am festen internen Namen `men`/`women`._
 
+**Stand L4 (Einladung zu ChurchTools im öffentlichen Formular, E102/E107/E114–E116):** Wer sich über den Link anmeldet, kann am
+Ende, vor „Verbindlich anmelden“, einen **freiwilligen, nicht vorausgewählten Haken** setzen: „Ich möchte mich künftig auch mit einem
+Zugang zu ChurchTools anmelden. Dazu bekomme ich eine Einladung per E-Mail.“ Ohne Haken ändert sich nichts.
+
+- **Einrichten (einmal je Gemeinde, Gruppen-Admin):** Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu ChurchTools“**
+  → **Einrichten** (vorher die Einstellungen oben speichern). Das legt die Gruppe **„Zugang zu ChurchTools“** an – Art „Anmeldung“,
+  ohne Obergruppe, öffentlich, nimmt sofort auf, Ablauf mit dem Schritt „Einladung zu ChurchTools“, keine Mail an die Leitung – und
+  liest alles nach. Fehlt später etwas („nicht vollständig eingerichtet“, Gruppe gelöscht), holt „Einrichten“ es nach. Die Gruppe
+  erscheint nicht als Veranstaltung.
+- **Die Gruppennummer gilt erst, wenn eine Veranstaltung einmal gespeichert ist (E115):** Das Formular ist anonym und sieht die
+  Einstellungen der Gemeinde nicht; die Erweiterung schreibt die Nummer deshalb beim Speichern in die Einstellungen der
+  Veranstaltung (wie die Formular-Adresse, E113). **Ältere Veranstaltungen zeigen den Haken erst nach dem nächsten Speichern**
+  (irgendeine kleine Änderung genügt). Vorlagen nehmen die Nummer nicht mit.
+- **Mit Haken** meldet das Formular nach der eigentlichen Anmeldung den Kontakt zusätzlich in „Zugang zu ChurchTools“ an. Scheitert
+  das, bleibt die Anmeldung gültig – die Ergebnis-Seite sagt es.
+- **Die Bestätigungsmail kommt immer (E116):** Die eigentliche Anmeldung legt die Person in ChurchTools an, die zweite Anmeldung trifft
+  deshalb auf eine bekannte Person. ChurchTools schickt zuerst eine Mail zum Bestätigen, die Einladung folgt nach dem Klick. Die
+  Ergebnis-Seite sagt: „Für den Zugang zu ChurchTools kommt eine eigene E-Mail zum Bestätigen – danach folgt die Einladung.“ So kann
+  niemand für eine fremde Adresse eine Einladung auslösen, und der Klick belegt die Einwilligung. Die Mitgliedschaft in „Zugang zu
+  ChurchTools“ ist der Nachweis (mit Datum); wer austritt, widerruft.
+- Im Login (Fenster von „Anmelden“) und im Baukasten des Designs gibt es den Haken nicht.
+
+**Stand L5 (Früher Angemeldete einladen, E103/E117–E119):** Wer sich ohne Haken angemeldet hat, kann vom Team einzeln eingeladen
+werden – nie als Sammel-Einladung.
+
+- **Etikett „Zugang zu ChurchTools“** an jeder Person im Fenster einer Anmeldung und als Spalte im Reiter „Anmeldungen“ (über „Spalten
+  wählen“, filter- und sortierbar): **hat Zugang** (grün), **eingeladen**, **möchte Zugang** (blau; Mitglied der Einladungsgruppe) oder
+  **kein Zugang**. Etikett und Spalte gibt es nur bei Veranstaltungen, die die Einladungsgruppe kennen (einmal gespeichert, E119).
+  Kann die Leitung die Einladungsgruppe nicht lesen, fehlt nur der Zusatz „möchte Zugang“.
+- **⋯ der Person → „Zu ChurchTools einladen“** (im Personenblock des Fensters, neben „Absagen“): Die Rückfrage nennt Name und Adresse
+  und sagt, dass sich die Mail **nicht zurückholen** lässt. Danach liest die Erweiterung nach; erst `pending` gilt als „eingeladen“.
+  Steht eine Einladung schon aus, heißt der Eintrag „Noch einmal zu ChurchTools einladen“; wer schon einen Zugang hat, bekommt keinen
+  Eintrag.
+- **Das Recht setzt „Einrichten“ (E117):** Die Leitung darf nur **Personen der eigenen Veranstaltung** einladen – gruppeninternes
+  Recht „Gruppenmitglieder zu ChurchTools einladen“ (`+invite person`, authId **10103**) an der Leiter-Rolle der Gruppenart
+  „Anmeldung“, nicht das globale Recht „Personen einladen“. „Einrichten“ (siehe L4) ergänzt es selbst, entzieht nichts. Den Menüpunkt
+  sieht nur, wer **in der Veranstaltung Leitung** ist (siehe den Hinweis bei Schritt 3).
+- **Kinder werden nie eingeladen (E118):** Als Kind gilt, wer bei „Kinder anmelden“ angemeldet ist, wer am ersten Tag oder heute
+  unter 16 ist, und bei „Weitere Personen“ jede weitere Person ohne bekanntes Alter. Bei „Weitere Personen“ geht die Einladung an die
+  **erste Person der Anmeldung** („… (Kontakt) einladen“), wenn sie selbst kein Kind ist und noch dabei ist. Sonst – bei „Kinder
+  anmelden“ (der Kontakt ist dort kein Mitglied, ChurchTools antwortet 403), wenn der Kontakt abgesagt hat oder selbst ein Kind ist –
+  steht nur ein Hinweis: Die Einladung kommt dann über den Haken im Formular oder durch einen Admin.
+- Vorübergehende Fehler melden „unklar“ und ändern das Etikett nicht.
+
+**Einrichten zum Live-Gang (einmal, Admin der Gemeinde – setzt Alwin in ChurchTools selbst):**
+
+1. Release hochladen: `anmeldungen-<Version>.zip` (Kürzel `anmeldungen`) **und** `anmelden-<Version>.zip` (Kürzel **`anmelden`**),
+   beide aus demselben Release (siehe „Installieren“).
+2. Recht **„Anmelden“ sehen** (authId **2100**) in der Rechteverwaltung an die Status **Mitglied, Freund und Interessent** geben
+   (E101; wer über das Formular kam, ist Interessent). Ohne das zeigt ChurchTools „Berechtigung „Anmelden“ sehen notwendig“.
+3. In den **Stammdaten der Gruppen** die Altersgruppe **„0-12“** anlegen (Grenzen 0 und 12), falls es sie nicht gibt – sonst lässt
+   sich „für Kinder unter 13“ in „Für wen?“ nicht wählen (E104).
+4. In „Anmeldungen“ → Einstellungen → **„Einladung zu ChurchTools“ → Einrichten** (setzt auch das Recht 10103 der Leitung, siehe L5).
+5. Offene Veranstaltungen **einmal speichern**, damit sie Formular-Adresse und Einladungsgruppe kennen (E113/E115).
+6. Prüfen, dass Leitungen, die einladen sollen, in der Veranstaltung Leitung **und** im Team sind (Schritt 3).
+
+Das öffentliche Formular mit dem Haken ist schon hochgeladen (14.12.2026, gilt für Test und Live): In Live zeigt es ihn erst nach
+Schritt 4 und 5.
+
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status
-Mitglied, Freund und Interessent (L6).
+Mitglied, Freund und Interessent (Schritt 2 oben).
 
 ## Für Entwickler
 

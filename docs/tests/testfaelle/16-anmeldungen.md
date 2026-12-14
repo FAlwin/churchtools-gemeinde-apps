@@ -581,3 +581,45 @@ nie selbst eingeladen.
 - **Historie:** neu mit L5 (14.12.2026); Recht `+invite person` (authId 10103) gemessen Test + Live am 14.12.2026
 
 </details>
+
+### TF-ANM-20 · Einladung zu ChurchTools einrichten und Haken im öffentlichen Formular
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz; ein **Admin-Konto** (Gruppen-Admin, für die Einstellungen der Gemeinde);
+eine freigegebene Veranstaltung mit Anmeldeformular; zwei **neue Testpersonen mit Adressen, die du lesen kannst** (z. B. eigene
++Adressen) – nie die Adresse einer echten Person eintippen, die Test-Instanz verschickt echte Mails. Das öffentliche Formular ist
+dasselbe für Test und Live: Es zeigt den Haken nur, wenn die Veranstaltung eine Einladungsgruppe kennt. **Nur Test-Instanz.**
+
+**Das muss passieren:** „Einrichten“ legt die Gruppe „Zugang zu ChurchTools“ an (oder holt Fehlendes nach). Nach einmal Speichern
+zeigt das Formular der Veranstaltung am Ende, vor „Verbindlich anmelden“, den **freiwilligen, nicht vorausgewählten** Haken. Mit
+Haken folgt nach der Anmeldung eine zweite Anmeldung in die Einladungsgruppe; ohne Haken passiert nichts weiter. Die Anmeldung zur
+Veranstaltung gilt in jedem Fall.
+
+1. Als **Admin**: Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu ChurchTools“**. Steht dort „Noch nicht
+   eingerichtet“, erst die Einstellungen oben speichern, dann **Einrichten**. Danach: „✓ Eingerichtet: Gruppe „Zugang zu ChurchTools“
+   (Nr. …)“.
+2. In ChurchTools die Gruppe ansehen: öffentlich, nimmt Anmeldungen an (sofort aufnehmen), keine Obergruppe, Ablauf mit dem Schritt
+   „Einladung zu ChurchTools“ ist an; die Leiter-Rolle der Gruppenart „Anmeldung“ hat „Gruppenmitglieder zu ChurchTools einladen“.
+   In der Startseite der Erweiterung erscheint die Gruppe **nicht** als Veranstaltung und nicht unter „Ohne Anmeldeformular“.
+3. Das öffentliche Formular der Veranstaltung öffnen, **bevor** sie gespeichert wurde: kein Haken (ältere Veranstaltungen kennen die
+   Gruppe noch nicht).
+4. Die Veranstaltung in der Erweiterung **einmal speichern** (irgendeine kleine Änderung), Formular neu laden: Am Ende steht der Haken
+   „Ich möchte mich künftig auch mit einem Zugang zu ChurchTools anmelden. Dazu bekomme ich eine Einladung per E-Mail.“ –
+   **nicht** angehakt.
+5. **Mit Haken** als Testperson 1 anmelden: Die Ergebnis-Seite meldet die Anmeldung und dazu „Für den Zugang zu ChurchTools kommt eine
+   eigene E-Mail zum Bestätigen – danach folgt die Einladung.“ Es kommt die Bestätigungsmail von ChurchTools; nach dem Klick darin
+   ist die Person aktives Mitglied der Einladungsgruppe und hat in ChurchTools die Einladung (`invitationStatus` `pending`, Mail kommt).
+6. **Ohne Haken** als Testperson 2 anmelden: angemeldet, **kein** Satz zum Zugang, keine Bestätigungsmail für den Zugang, nicht in
+   der Einladungsgruppe.
+7. Im Fenster der Erweiterung „Anmelden“ (Login) und im Baukasten des Designs gibt es den Haken nicht. Die Vorschau der
+   Veranstaltung zeigt ihn, wenn sie die Gruppe kennt – abgeschickt wird dort nichts.
+8. Aufräumen: Testpersonen aus der Veranstaltung austragen (die Mitgliedschaft in der Einladungsgruppe ist der Nachweis der
+   Einwilligung und darf bleiben).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/einladung.ts`, `anmeldungen/src/EinladungBereich.tsx`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/gemeinde.ts`, `shared/anmeldung/einladung.ts`, `formular/src/senden.ts`, `ui/anmeldeformular/AnmeldeFormular.tsx`, `ui/anmeldeformular/FormularErgebnis.tsx`, `ui/anmeldeformular/useAbsenden.ts`, `ui/anmeldeformular/gemeindeAblage.ts`
+- **Automatisiert:** teilweise – `einladung.test.ts` (Einrichten, Nachlesen, Recht ergänzen), `EinladungBereich.test.tsx`, `gemeinde.test.ts`, `einrichten.test.ts` (Nummer in den Einstellungen der Veranstaltung, E115), `formular/src/einladung.test.tsx` (Haken an/aus, zweite Anmeldung, Fehler ändert die Anmeldung nicht), `shared/anmeldung/einladung.test.ts`; die echten Mails und die Bestätigung durch ChurchTools (E116) nur in der Test-Instanz zu sehen
+- **Historie:** neu mit L6 (14.12.2026) für L4 (#1354, abgenommen 14.12.2026: Gruppe 454, Lena 460 mit Haken, Moritz 463 ohne)
+
+</details>

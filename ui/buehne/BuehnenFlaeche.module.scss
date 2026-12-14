@@ -1,0 +1,161 @@
+// Die Bühne in ProPresenter (A17-4, Entwurf `a17-propresenter.html` Teil 1). Bewusst feste Farben, nicht die Tokens der App: Die
+// Fläche liegt in ProPresenter über einem Bühnen-Layout (meist dunkel, oft ein Bild) – hell/dunkel von ChurchTools gilt dort
+// nicht. Weiß mit Schatten bleibt auf jedem Grund lesbar; Gelb/Rot/Grün wie im Entwurf.
+// Alle Größen in `em`: Die Grundschrift setzt `BuehnenFlaeche` („so groß wie passt“).
+
+.flaeche {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  padding: 4% 5%;
+  box-sizing: border-box;
+  background: transparent;
+  color: #fff;
+  font-family: var(--ui);
+  line-height: 1.1;
+  text-shadow: 0 0.04em 0.12em rgba(0, 0, 0, 0.6);
+  // Die Zahlen springen nicht in der Breite, wenn sich eine Ziffer ändert.
+  font-variant-numeric: tabular-nums;
+}
+
+.mitte {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.klein {
+  padding: 3% 4%;
+  justify-content: center;
+}
+
+.zeit {
+  justify-content: center;
+  align-items: center;
+}
+
+.etikett {
+  font-size: 0.42em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.titel {
+  font-size: 1em;
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.wer {
+  font-size: 0.42em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+// Eine Zahl (Restzeit, Countdown, Zeitkonto am Ende): dicht und fett.
+.zahl {
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rest {
+  font-size: 1.6em;
+}
+
+.klein .rest {
+  font-size: 1.5em;
+}
+
+.zeit .rest,
+.zeit .gross {
+  font-size: 1em;
+}
+
+.gross {
+  font-size: 1.4em;
+}
+
+.klein .gross {
+  font-size: 1.5em;
+}
+
+.unten {
+  font-size: 0.42em;
+  opacity: 0.85;
+}
+
+.oben {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+
+.links {
+  min-width: 0;
+}
+
+.danach {
+  margin-top: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font-size: 0.55em;
+  white-space: nowrap;
+  opacity: 0.95;
+
+  .etikett {
+    font-size: 0.75em;
+  }
+}
+
+.fuss {
+  display: flex;
+  gap: 1.2em;
+  padding-top: 0.35em;
+  border-top: 0.04em solid rgba(255, 255, 255, 0.35);
+  font-size: 0.4em;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+// Ohne „Danach“ steht der Fuß trotzdem unten.
+.oben + .fuss {
+  margin-top: auto;
+}
+
+.uhr {
+  margin-left: auto;
+}
+
+.gelb {
+  color: #fbbf24;
+}
+
+.rot {
+  color: #ff5a5f;
+}
+
+.gruen {
+  color: #4ade80;
+}
+
+// Ohne Verbindung: unten rechts klein und rot – der letzte Stand bleibt stehen.
+.schild {
+  position: absolute;
+  right: 2%;
+  bottom: 3%;
+  padding: 0.2em 0.5em;
+  border-radius: 0.3em;
+  background: rgba(231, 0, 11, 0.85);
+  color: #fff;
+  font-size: 0.3em;
+  text-shadow: none;
+  white-space: nowrap;
+}

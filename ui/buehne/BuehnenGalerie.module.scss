@@ -1,0 +1,35 @@
+// Nur für die Entwicklung: dunkler Grund wie ein Bühnen-Layout in ProPresenter (bewusst feste Farben, wie die Fläche selbst).
+.galerie {
+  padding: 16px;
+  background: #1f2329;
+  color: #fff;
+  min-height: 100vh;
+}
+
+.zeile {
+  margin-bottom: 24px;
+}
+
+.name {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.flaechen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.rahmen {
+  position: relative;
+  overflow: hidden;
+  outline: 1px dashed rgb(255 255 255 / 0.3);
+}
+
+.form {
+  position: relative;
+  transform-origin: top left;
+  background: linear-gradient(135deg, #3a3f47, #15181c);
+}

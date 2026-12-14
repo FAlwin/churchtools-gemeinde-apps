@@ -10,6 +10,7 @@ import {
   pruefeFormularSeite,
   gespeicherteVorgaben,
   speichereGemeindeEinstellungen,
+  einladungGruppeMerken,
 } from './gemeinde';
 
 /**
@@ -248,5 +249,38 @@ describe('Gemeinde-Einstellung: Vorgaben für neue Personen', () => {
     expect((await pruefeFormularSeite(ADRESSE)).erlaubt).toBeNull();
     holen.mockRejectedValue(new TypeError('Failed to fetch'));
     expect((await pruefeFormularSeite(ADRESSE)).erreichbar).toBe(false);
+  });
+});
+
+describe('Einladungsgruppe festhalten (L4)', () => {
+  const speichern = () =>
+    speichereGemeindeEinstellungen({
+      neuePersonen: VORSCHLAG,
+      formularAdresse: ADRESSE,
+      zahlarten: Z,
+    });
+
+  it('festhalten ändert nur die Nummer; ein späteres Speichern im Fenster lässt sie stehen', async () => {
+    await speichern();
+    await einladungGruppeMerken(77);
+    expect(await gemeindeEinstellungen()).toMatchObject({
+      einladungGruppe: 77,
+      formularAdresse: ADRESSE,
+      neuePersonen: VORSCHLAG,
+    });
+    await speichern();
+    expect((await gemeindeEinstellungen()).einladungGruppe).toBe(77);
+    expect(werte).toHaveLength(1);
+  });
+
+  it('ohne Einladung: `null`', async () => {
+    await speichern();
+    expect((await gemeindeEinstellungen()).einladungGruppe).toBeNull();
+  });
+
+  it('ChurchTools übernimmt nicht → Fehler (kein „festgehalten“)', async () => {
+    await speichern();
+    schluckeWert = true;
+    await expect(einladungGruppeMerken(77)).rejects.toMatchObject({ status: 502 });
   });
 });

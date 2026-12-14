@@ -867,6 +867,14 @@ export interface OeffentlicheEinstellungen {
    * für „Deine Anmeldung“ und „Jemand fehlt?“. Das Formular selbst braucht sie nicht. Fehlt = nicht bekannt.
    */
   formularAdresse?: string;
+  /**
+   * **Die Einladungsgruppe „Zugang zu ChurchTools“** (Paket L, L4, E107/E115): Nummer der Gruppe, in die das öffentliche
+   * Formular den Kontakt zusätzlich anmeldet, wenn der freiwillige Haken (E102) gesetzt ist. Wie die Formular-Adresse
+   * (E113) schreibt die Erweiterung sie bei jedem Speichern aus den Einstellungen der Gemeinde hierher
+   * (`einstellungenSchreiben`) – das Formular ist anonym und kann die Gemeinde-Einstellungen nicht lesen. Fehlt = keine
+   * Einladungsgruppe, kein Haken. Ältere Formular-Pakete lassen das Feld weg (zod).
+   */
+  einladungGruppe?: number;
 }
 
 const geltung = z.enum(['person', 'anmeldung']);
@@ -1157,6 +1165,8 @@ const einstellungenSchema = z.object({
     .refine((a) => formularAdresseAus(a) === a)
     .optional()
     .catch(undefined),
+  // E115: wie die Adresse – nur eine gültige Gruppennummer, sonst „keine Einladungsgruppe“; die Einstellungen bleiben gültig.
+  einladungGruppe: z.number().int().positive().optional().catch(undefined),
 });
 
 /**

@@ -26,6 +26,7 @@ import {
 import { letzterTagVon, loeschDatum } from './termin';
 import { wartenTrotzPlatz } from './nachpruefung';
 import { preisKurz } from './preis';
+import { istEinladungGruppe } from './einladung';
 
 /** Was ChurchTools über die Untergruppe liefert (`GET /groups/{id}/children`, gemessen 12.10.2026). */
 export interface VeranstaltungRoh {
@@ -121,6 +122,8 @@ export function istVeranstaltung(
   artId?: number | null,
 ): boolean {
   if (istLogoGruppe(roh.beschreibung)) return false;
+  // L4 (E120): Die Einladungsgruppe „Zugang zu ChurchTools“ hat dieselbe Art, ist aber keine Veranstaltung.
+  if (istEinladungGruppe(roh.beschreibung)) return false;
   if (traegtEinstellungen(roh.beschreibung)) return true;
   return artId !== undefined && artId !== null && roh.typId === artId;
 }

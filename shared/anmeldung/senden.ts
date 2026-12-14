@@ -214,12 +214,21 @@ export function kontaktVon(
  */
 export type PersonErgebnis = 'angemeldet' | 'warteliste' | 'bestaetigen' | 'ausgebucht' | 'offen';
 
+/**
+ * **Was aus der Einladung zu ChurchTools wurde** (L4, nur mit Haken im öffentlichen Formular): eingeladen (neue Person,
+ * ChurchTools schickt die Einladung), bestätigen (schon bekannt – erst die Bestätigungsmail, dann die Einladung, gemessen
+ * L2-0 (a2)) oder gescheitert. Gescheitert ändert nichts an der Anmeldung selbst.
+ */
+export type EinladungErgebnis = 'eingeladen' | 'bestaetigen' | 'gescheitert';
+
 export interface Abgeschickt {
   personen: { index: number; name: string; ergebnis: PersonErgebnis }[];
   /** Adresse, an die ChurchTools die Bestätigungen schickt. */
   mail: string;
   /** Warum Personen offen geblieben sind. */
   meldung?: string;
+  /** Nur mit Haken „Zugang zu ChurchTools“ (L4) – fehlt sonst. */
+  einladung?: EinladungErgebnis;
 }
 
 /** Die letzte Zeile der Erziehungsberechtigten, wenn eingewilligt – die Abholliste (A8-2) lässt sie weg. */

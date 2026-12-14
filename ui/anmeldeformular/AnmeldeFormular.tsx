@@ -13,6 +13,7 @@ import { HONIGTOPF_NAME } from '@shared/anmeldung/spamschutz';
 import s from './AnmeldeFormular.module.scss';
 import { FeldEingabe } from './FeldEingabe';
 import { FormularRahmen, Symbol, type Ansicht } from './FormularRahmen';
+import { EINLADUNG_HAKEN } from '@shared/anmeldung/einladung';
 import { Ergebnis } from './FormularErgebnis';
 import { useAbsenden, usePlaetze, type Abschicken } from './useAbsenden';
 import { useBedingungen } from './useBedingungen';
@@ -152,6 +153,11 @@ export function AnmeldeFormular({
     setAntworten,
   });
   const echt = !!onAbsenden && !vorschau && !probe && !baukasten;
+  // L4 (E102): der freiwillige Haken „Zugang zu ChurchTools“ – nur im öffentlichen Formular (nicht im Login, nicht im
+  // Baukasten) und nur, wenn die Veranstaltung eine Einladungsgruppe kennt (E115). Nie vorausgewählt; kein Teil der
+  // Antworten (keine Pflicht, keine Prüfung, nicht in ChurchTools-Feldern der Veranstaltung).
+  const einladungMoeglich = !login && !baukasten && e.einladungGruppe !== undefined;
+  const [einladen, setEinladen] = useState(false);
 
   const sichtbar = (f: Feld) => f.zustand !== 'aus';
   // A2-3a: Die Reihenfolge kommt aus `reihe` – dieselbe Quelle wie die Seiten (`formularSchritte.ts`). Anmeldungsfragen
@@ -236,6 +242,7 @@ export function AnmeldeFormular({
     baukasten: !!baukasten,
     onAbsenden,
     spamschutz: !login,
+    einladen: einladungMoeglich && einladen,
   });
 
   const zeilen = betrag.posten.filter((p) => p.betragCent !== null);
@@ -737,6 +744,18 @@ export function AnmeldeFormular({
                     ? 'Alle Möglichkeiten sind ausgebucht – eine Anmeldung ist gerade nicht möglich.'
                     : 'Diese Auswahl ist ausgebucht – bitte eine andere wählen.'}
                 </p>
+              )}
+              {einladungMoeglich && (
+                <div className={s.pf}>
+                  <label className={s.check}>
+                    <input
+                      type="checkbox"
+                      checked={einladen}
+                      onChange={(ev) => setEinladen(ev.target.checked)}
+                    />
+                    <span>{EINLADUNG_HAKEN}</span>
+                  </label>
+                </div>
               )}
               {fehler.length > 0 && (
                 <p className={s.warnline} role="alert">

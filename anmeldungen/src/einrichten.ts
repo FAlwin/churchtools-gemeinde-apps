@@ -184,27 +184,34 @@ function alsText(e: OeffentlicheEinstellungen, sichtbar?: string): string {
 }
 
 /**
- * **Die Adresse des öffentlichen Formulars in die Einstellungen der Veranstaltung** (Paket L, L2b, E113) – die EINE
- * Stelle: Jeder Weg, der Einstellungen in die Beschreibung schreibt, geht durch `einstellungenSchreiben` (Speichern,
- * Anlegen, Freigeben, Kopieren, Vorlagen, Wiederherstellen, Reparieren). Ein Mitglied ohne Rechte kann die Einstellungen
- * der Gemeinde nicht lesen, die Beschreibung der Veranstaltung schon; „Anmelden“ liest die Adresse dort.
+ * **Was die Gemeinde dem Formular mitgibt, in die Einstellungen der Veranstaltung** – die EINE Stelle: Jeder Weg, der
+ * Einstellungen in die Beschreibung schreibt, geht durch `einstellungenSchreiben` (Speichern, Anlegen, Freigeben,
+ * Kopieren, Vorlagen, Wiederherstellen, Reparieren). Ein Mitglied ohne Rechte und das anonyme Formular können die
+ * Einstellungen der Gemeinde nicht lesen, die Beschreibung der Veranstaltung schon.
+ * - die **Adresse des öffentlichen Formulars** (Paket L, L2b, E113) – „Anmelden“ liest sie dort;
+ * - die **Einladungsgruppe** „Zugang zu ChurchTools“ (L4, E115) – das Formular zeigt damit den freiwilligen Haken.
  * Gilt die Gemeinde-Einstellung, steht sie drin. Kennt man sie gerade nicht (ChurchTools antwortet nicht, kein Recht,
  * noch nicht eingerichtet), bleibt die bisherige Angabe stehen – ein Aussetzer löscht sie nicht. Ohne beides: kein Feld.
  */
-async function mitFormularAdresse(
+async function mitGemeindeAngaben(
   e: OeffentlicheEinstellungen,
 ): Promise<OeffentlicheEinstellungen> {
-  let adresse: string | null = null;
+  let gemeinde: { formularAdresse: string | null; einladungGruppe?: number | null } | null = null;
   try {
-    adresse = (
-      await gemeindeEinstellungenLesen(modulPort, () => modulId('Die Erweiterung „Anmeldungen“'))
-    ).formularAdresse;
+    gemeinde = await gemeindeEinstellungenLesen(modulPort, () =>
+      modulId('Die Erweiterung „Anmeldungen“'),
+    );
   } catch {
-    // vorübergehend nicht lesbar: die bisherige Adresse behalten
+    // vorübergehend nicht lesbar: die bisherigen Angaben behalten
   }
-  const { formularAdresse: _alt, ...ohne } = e;
-  const neu = adresse ?? _alt;
-  return neu ? { ...ohne, formularAdresse: neu } : ohne;
+  const { formularAdresse: _alt, einladungGruppe: _altGruppe, ...ohne } = e;
+  const adresse = gemeinde?.formularAdresse ?? _alt;
+  const einladung = gemeinde?.einladungGruppe ?? _altGruppe;
+  return {
+    ...ohne,
+    ...(adresse ? { formularAdresse: adresse } : {}),
+    ...(einladung ? { einladungGruppe: einladung } : {}),
+  };
 }
 
 /**
@@ -214,7 +221,7 @@ async function mitFormularAdresse(
  */
 async function einstellungenSchreiben(id: number, e: OeffentlicheEinstellungen): Promise<void> {
   const vorher = (await gruppe(id)).information?.note;
-  const text = alsText(await mitFormularAdresse(e), sichtbarerText(vorher));
+  const text = alsText(await mitGemeindeAngaben(e), sichtbarerText(vorher));
   await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ note: text }) });
   if ((await gruppe(id)).information?.note !== text)
     throw new NichtUebernommen('die Einstellungen');
@@ -474,7 +481,7 @@ export async function systemfelderNachziehen(id: number): Promise<OeffentlicheEi
  * must be present. Not both.“ (echte Prüfung A9-1, 24.10.2026, Kopie von Gruppe 60). Darum beim Anlegen, Kopieren und
  * Freigeben – die eine Stelle dafür, jedes Mal nachgelesen.
  */
-async function ohneBestaetigungsmail(id: number): Promise<void> {
+export async function ohneBestaetigungsmail(id: number): Promise<void> {
   await ctAnfrage(`/groups/${id}`, {
     method: 'PATCH',
     body: json({ emailVerificationMode: 'existing' }),
@@ -779,7 +786,7 @@ export async function leitungsRollen(): Promise<Set<number>> {
   return new Set(rollen.filter(istLeitung).map((r) => r.id));
 }
 
-async function leiterRolle(gruppenart: number): Promise<number> {
+export async function leiterRolle(gruppenart: number): Promise<number> {
   const rollen = await gemerkt<RolleRoh[]>('/group/roles');
   const r = rollen.find((x) => x.groupTypeId === gruppenart && istLeitung(x));
   if (!r) throw new ApiError(422, 'Die Gruppenart dieser Veranstaltung hat keine Leiter-Rolle.');

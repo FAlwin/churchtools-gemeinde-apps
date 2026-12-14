@@ -34,6 +34,8 @@ import {
   type PreisWahl,
 } from './senden';
 import { teamMailText, teamMailVon, teamPersonen } from './teamMail';
+import { einladungAnmeldung, type EinladungKontakt } from './einladung';
+import type { EinladungErgebnis } from './senden';
 
 /** Was beim Abschicken schiefgehen kann – je Fall ein Satz für die Person, die sich anmeldet. */
 export class SendeProblem extends Error {
@@ -345,5 +347,43 @@ async function teamMail(
     });
   } catch (x) {
     console.warn('Team-Mail nicht verschickt', x);
+  }
+}
+
+/** Hat dieser Aufruf jemanden angemeldet (Platz, Warteliste oder per Mail zu bestätigen)? Nur dann wird eingeladen. */
+export const jemandDrin = (a: Abgeschickt): boolean =>
+  a.personen.some((p) => p.ergebnis !== 'offen' && p.ergebnis !== 'ausgebucht');
+
+/**
+ * **Die zweite Anmeldung: der Kontakt in die Einladungsgruppe** (Paket L, L4, E107) – nur ohne Login, nur mit dem Haken
+ * (E102), erst NACH der eigentlichen Anmeldung. Ein eigener Schlüssel und ein eigener Formular-Aufbau DIESER Gruppe (andere
+ * Feldnummern als die Veranstaltung; keine Anmelde-Nr. – die gehört zur Veranstaltung, E120).
+ *
+ * **Wirft nie.** Die Anmeldung steht schon: Scheitert die Einladung (Netz, Zeitgrenze, 5xx, fremde Instanz, Feld fehlt),
+ * heißt das Ergebnis `gescheitert`, und die Ergebnis-Seite sagt in einem Satz, dass die Anmeldung trotzdem gilt. Ein
+ * Fehler hier darf nie als Fehler der Anmeldung erscheinen – sonst klickte die Person noch einmal und wäre doppelt
+ * angemeldet. Eine schon bekannte Person bestätigt erst per Mail (`verificationNotice`, gemessen L2-0 (a2)).
+ */
+export async function einladungAnmelden(
+  netz: Netz,
+  gruppeId: number,
+  kontakt: EinladungKontakt,
+): Promise<EinladungErgebnis> {
+  try {
+    const basis = `/publicgroups/${gruppeId}`;
+    const token = await neuerToken(netz, { art: 'anonym' }, gruppeId);
+    const f = (await netz(`${basis}/form?token=${encodeURIComponent(token)}`)) as {
+      data?: CtFormular;
+    } | null;
+    if (!f?.data?.form) throw new SendeProblem(VORUEBERGEHEND);
+    const anmeldung = einladungAnmeldung(f.data, kontakt);
+    const antwort = (await netz(`${basis}/signup`, {
+      method: 'POST',
+      body: JSON.stringify({ token, ...anmeldung }),
+    })) as { verificationNotice?: boolean } | null;
+    return antwort?.verificationNotice ? 'bestaetigen' : 'eingeladen';
+  } catch (x) {
+    console.warn('Einladung zu ChurchTools nicht angemeldet', x);
+    return 'gescheitert';
   }
 }

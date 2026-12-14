@@ -605,6 +605,8 @@ function demoGruppen(): Map<number, G> {
             { artGruppeId: 99, fuer: 'alle' },
           ],
           formular: mitListe(neueEinstellungen('einfach').formular),
+          // L4: kennt eine Einladungsgruppe – die Vorschau zeigt den Haken „Zugang zu ChurchTools“ (der Lobpreisabend nicht).
+          einladungGruppe: 899,
         }),
         { maxMembers: 20 },
         2,
@@ -1609,6 +1611,41 @@ export function demoStarten(fall: string): void {
     }
     // Verlauf (Anmeldetag, Absagen, A7): in der Demo leer – ohne ihn brach der Bereich „Anmeldungen“ mit 404 ab.
     if (/^\/groups\/\d+\/members\/history$/.test(pfad)) return antwort({ data: [] });
+    // L4: Mitglied eintragen (die Leitung der Einladungsgruppe) – bis zum Neuladen.
+    r = /^\/groups\/(\d+)\/members\/(\d+)$/.exec(pfad);
+    if (r && (m === 'PUT' || m === 'PATCH') && gruppen.has(Number(r[1]))) {
+      const liste = ((MITGLIEDER[Number(r[1])] as { data?: unknown[] } | undefined)?.data ??
+        []) as { personId: number }[];
+      const rest = liste.filter((x) => x.personId !== Number(r![2]));
+      MITGLIEDER[Number(r[1])] = {
+        data: [
+          ...rest,
+          {
+            personId: Number(r[2]),
+            groupTypeRoleId: Number(body.groupTypeRoleId),
+            groupMemberStatus: String(body.groupMemberStatus),
+          },
+        ],
+        meta: { pagination: { lastPage: 1 } },
+      };
+      return antwort({ data: {} });
+    }
+    // L4: So sehen Gäste die Gruppe (`anmeldeBedingungen`) – aktiv, öffentlich, mit Leitung.
+    r = /^\/publicgroups\/(\d+)$/.exec(pfad);
+    if (r && gruppen.has(Number(r[1]))) {
+      const x = gruppen.get(Number(r[1]))!;
+      const liste = ((MITGLIEDER[Number(r[1])] as { data?: unknown[] } | undefined)?.data ??
+        []) as { groupTypeRoleId?: number }[];
+      return antwort({
+        data: {
+          signUpConditions: {
+            groupIsActive: x.status === 1,
+            groupIsPublic: x.settings.visibility === 'public',
+            groupHasLeader: liste.length > 0,
+          },
+        },
+      });
+    }
     r = /^\/groups\/(\d+)\/members$/.exec(pfad);
     if (r) {
       return antwort(
@@ -1630,7 +1667,12 @@ export function demoStarten(fall: string): void {
           if (k === 'note') x.note = String(v);
           else if (k === 'name') x.name = String(v);
           else if (k === 'groupStatusId') x.status = Number(v);
-          else x.settings[k] = v;
+          // Wie ChurchTools: flach geschrieben, gelesen unter `settings.newMember` (L4).
+          else if (k.startsWith('newPerson')) {
+            const nm = (x.settings.newMember ?? {}) as Record<string, unknown>;
+            nm[k.replace('newPerson', '').replace(/^./, (c) => c.toLowerCase())] = v;
+            x.settings.newMember = nm;
+          } else x.settings[k] = v;
         }
       }
       return antwort({ data: gruppeRoh(id, x) });

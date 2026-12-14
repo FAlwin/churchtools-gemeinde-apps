@@ -118,7 +118,7 @@ export function App() {
         heute={heute}
         probe={probe}
         plaetzeNachfragen={() => platzStand(ort)}
-        onAbsenden={({ antworten, wahl, nur, nr }) =>
+        onAbsenden={({ antworten, wahl, nur, nr, einladen }) =>
           abschicken(
             ort,
             v.einstellungen,
@@ -126,7 +126,8 @@ export function App() {
             wahl,
             heute,
             `${window.location.origin}${window.location.pathname}`,
-            { nur, nr },
+            // L4: mit Haken die Einladungsgruppe der Veranstaltung – die zweite Anmeldung folgt nach der eigentlichen.
+            { nur, nr, einladung: einladen ? v.einstellungen.einladungGruppe : undefined },
           )
         }
       />

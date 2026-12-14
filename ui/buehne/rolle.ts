@@ -5,6 +5,10 @@
  * der Mitte der Liste; jeder Punkt weiter weg (`rollenAbstaende`) wird um `SCHRITT_GROESSE` kleiner und um `SCHRITT_DECKKRAFT` blasser, und die Zeilen
  * rücken dabei dicht zusammen (sonst wüchsen die Lücken mit dem Schrumpfen). Weil nur gelesen wird, was das Layout ohne Transform
  * liefert, schaukelt sich nichts auf – dieselbe Messung ergibt immer dieselbe Rolle.
+ *
+ * Gewählt hat Alwin am 14.12.2026 den Entwurf **„C · Lesefenster“** (`a17-4b-rolle-varianten.html`): verkleinert wird von der Mitte
+ * oben aus, die Zeilen werden also zum Rand hin schmaler (wie Papier über einer Walze), und in der Mitte steht fest ein blaues
+ * Fenster, durch das der laufende Punkt läuft. „Beginn“ und Überschriften schrumpfen kaum (`markenStufe`) – sie waren sonst gequetscht.
  */
 
 /**
@@ -29,6 +33,16 @@ export const SCHRITT_DECKKRAFT = 0.18;
 export const MIN_GROESSE = 0.55;
 export const MIN_DECKKRAFT = 0.15;
 
+/** „Beginn“ und Überschriften: nur so wenig kleiner je Schritt, nie unter diese Größe – sonst sind sie zwischen den Punkten gequetscht. */
+export const MARKE_SCHRITT_GROESSE = 0.04;
+export const MARKE_MIN_GROESSE = 0.85;
+export const MARKE_MIN_DECKKRAFT = 0.5;
+
+export interface RollenStufe {
+  groesse: number;
+  deckkraft: number;
+}
+
 export interface RollenZeile {
   /** Oberkante im Layout (ohne Transform), relativ zur Liste. */
   oben: number;
@@ -43,10 +57,18 @@ export interface RollenLage {
 }
 
 /** Größe und Deckkraft für den Abstand `k` (in Zeilen) zum Anker. */
-export function rollenStufe(k: number): { groesse: number; deckkraft: number } {
+export function rollenStufe(k: number): RollenStufe {
   return {
     groesse: Math.max(MIN_GROESSE, 1 - SCHRITT_GROESSE * k),
     deckkraft: Math.max(MIN_DECKKRAFT, 1 - SCHRITT_DECKKRAFT * k),
+  };
+}
+
+/** Dasselbe für „Beginn“ und Überschriften: bleiben fast so groß, werden nur blasser. */
+export function markenStufe(k: number): RollenStufe {
+  return {
+    groesse: Math.max(MARKE_MIN_GROESSE, 1 - MARKE_SCHRITT_GROESSE * k),
+    deckkraft: Math.max(MARKE_MIN_DECKKRAFT, 1 - SCHRITT_DECKKRAFT * k),
   };
 }
 
@@ -64,6 +86,13 @@ export function rollenAbstaende(istPunkt: readonly boolean[], anker: number): nu
   });
 }
 
+/** Die Stufe jeder Zeile: Punkte nach `rollenStufe`, „Beginn“ und Überschriften nach `markenStufe`, beide über `rollenAbstaende`. */
+export function rollenStufen(istPunkt: readonly boolean[], anker: number): RollenStufe[] {
+  return rollenAbstaende(istPunkt, anker).map((k, i) =>
+    istPunkt[i] ? rollenStufe(k) : markenStufe(k),
+  );
+}
+
 /**
  * Die Lage jeder Zeile. `anker` = Stelle der Zeile, die in die Mitte kommt (laufender Punkt, sonst der nächste); `luecke` = Abstand
  * zwischen zwei Zeilen in px, der mit den Zeilen mitschrumpft. Ohne Zeilen oder ohne gültigen Anker: alles bleibt, wie es liegt.
@@ -73,13 +102,13 @@ export function rollenLage(
   anker: number,
   hoehe: number,
   luecke = 0,
-  abstaende: readonly number[] = zeilen.map((_, i) => Math.abs(i - anker)),
+  stufen: readonly RollenStufe[] = zeilen.map((_, i) => rollenStufe(Math.abs(i - anker))),
 ): RollenLage[] {
   if (anker < 0 || anker >= zeilen.length)
     return zeilen.map(() => ({ versatz: 0, groesse: 1, deckkraft: 1 }));
   const lage: RollenLage[] = zeilen.map((_, i) => ({
     versatz: 0,
-    ...rollenStufe(abstaende[i] ?? Math.abs(i - anker)),
+    ...(stufen[i] ?? rollenStufe(Math.abs(i - anker))),
   }));
   const a = zeilen[anker];
   const ankerOben = hoehe / 2 - a.hoehe / 2;

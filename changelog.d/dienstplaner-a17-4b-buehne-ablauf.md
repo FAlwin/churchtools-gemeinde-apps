@@ -3,8 +3,8 @@
 - Die Bühne hat eine vierte Ansicht, **„Ablauf“** (A17-4b): der ganze Ablauf wie in der Live-Ansicht, für einen Monitor am Bühnenrand
   (24 Zoll quer) oder einen Infoscreen. Entweder mit „Jetzt“ groß oben und Zeitkonto · Ende · Uhr unten, oder nur die Liste. Erledigte
   Punkte bleiben abgeblendet oder verschwinden, die Infos der Dienstgruppen stehen klein unter ihrem Punkt (alle, keine oder eine
-  Auswahl). Die Liste ist eine Papierrolle: Der laufende Punkt steht immer groß in der Mitte, die übrigen werden mit dem Abstand
-  kleiner und blasser und rollen beim Weiterschalten nach. Die Ansicht gilt nur, wenn die Adresse sie festlegt – nie nach der Größe.
+  Auswahl). Die Liste ist eine Papierrolle: Der laufende Punkt steht immer groß in einem festen blauen Fenster in der Mitte, die
+  übrigen werden mit dem Abstand kleiner, schmaler und blasser und rollen beim Weiterschalten hindurch. Die Ansicht gilt nur, wenn die Adresse sie festlegt – nie nach der Größe.
 - In den **Einstellungen** gibt es für Planer den Abschnitt **„Bildschirme“**: „Adresse zusammenstellen …“ öffnet ein Fenster mit
   Ansicht, Aufbau, Erledigten und Dienstgruppen, einer Vorschau und der fertigen Adresse zum Kopieren. Den Login-Token des Kontos
   „Bühne“ fügt man dort ein: Er steht verdeckt im Fenster und voll in der kopierten Adresse; gespeichert wird nichts. Ohne Token

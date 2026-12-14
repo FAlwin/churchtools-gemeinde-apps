@@ -3,7 +3,7 @@ import { dauerTextAus } from '@shared/ct/liveZeilen';
 import type { BuehnenAufbau, BuehnenFarbe } from '@shared/propresenter/buehne';
 import type { BuehnenListe, BuehnenStand } from './buehnenStand';
 import farben from './BuehnenFlaeche.module.scss';
-import { ankerZeile, rollenAbstaende, rollenLage, rollenStufe } from './rolle';
+import { ankerZeile, rollenLage, rollenStufen } from './rolle';
 import styles from './BuehnenAblauf.module.scss';
 
 const FARBE: Record<BuehnenFarbe, string | undefined> = {
@@ -19,8 +19,8 @@ const klassen = (...k: (string | false | undefined)[]) => k.filter(Boolean).join
  * Restzeit (Aufbau `jetzt`) oder nur die Liste (`liste`, die Restzeit steht dann in der Zeile des laufenden Punkts), darunter die
  * Zeilen wie in der Live-Ansicht (`liveZeilen`, hier schon gefiltert), unten Zeitkonto · Ende voraussichtlich · Uhr. Alle Größen in
  * `cqw`/`cqh` des Rahmens (`BuehnenFlaeche`): lesbar auf 1920×1080 aus 2–3 m. Die Liste ist eine **Papierrolle** (Alwin,
- * 14.12.2026): Der laufende Punkt steht immer in der Mitte und groß, die Zeilen davor und danach werden mit dem Abstand kleiner und
- * blasser (`rollenLage` in `rolle.ts`). Gezeichnet wird nur mit `transform` und `--rolle` (Deckkraft) – das Layout bleibt, wie es
+ * 14.12.2026, Entwurf „C · Lesefenster“): Der laufende Punkt steht immer in der Mitte und groß in einem festen blauen Fenster, die
+ * Zeilen davor und danach werden mit dem Abstand kleiner, schmaler und blasser (`rollenLage` in `rolle.ts`). Gezeichnet wird nur mit `transform` und `--rolle` (Deckkraft) – das Layout bleibt, wie es
  * ist, gescrollt wird nicht (nie `scrollIntoView`, das scrollte alle Behälter darüber mit).
  */
 export function BuehnenAblauf({
@@ -42,27 +42,33 @@ export function BuehnenAblauf({
     if (!el) return;
     const zeilen = Array.from(el.children) as HTMLElement[];
     const anker = ankerZeile(zeilen);
-    const abstaende = rollenAbstaende(
+    const stufen = rollenStufen(
       zeilen.map((z) => z.dataset.punkt !== undefined),
       anker,
     );
-    // Erst die Breite: verkleinert wird von links, also bekommt jede Zeile so viel mehr Breite, dass sie danach wieder genau die
-    // Liste füllt – Uhrzeiten bleiben links, Dauern rechts bündig. Die Größe hängt nur am Abstand zum Anker, nicht an einer Messung.
-    zeilen.forEach((z, i) => {
-      z.style.width = `${100 / rollenStufe(abstaende[i]).groesse}%`;
-    });
     const lage = rollenLage(
       zeilen.map((z) => ({ oben: z.offsetTop, hoehe: z.offsetHeight })),
       anker,
       el.clientHeight,
       parseFloat(getComputedStyle(el).rowGap) || 0,
-      abstaende,
+      stufen,
     );
+    // Das feste Lesefenster in der Mitte (`.liste::before`) bekommt die Höhe des Ankers; ohne Anker gibt es keins.
+    if (anker >= 0) {
+      el.dataset.fenster = '';
+      el.style.setProperty('--fenster', `${zeilen[anker].offsetHeight}px`);
+    } else delete el.dataset.fenster;
     zeilen.forEach((z, i) => {
       const l = lage[i];
       z.style.transform = `translateY(${l.versatz}px) scale(${l.groesse})`;
       z.style.setProperty('--rolle', String(l.deckkraft));
     });
+    // Erst nach dem ersten Legen weich rollen: die Lage einmal festschreiben (Lesen erzwingt das), dann erst die Übergänge an – sonst
+    // rollte die Liste beim Öffnen aus ihrer Ausgangslage herein. Kein requestAnimationFrame: im Hintergrund kommt der nie.
+    if (el.dataset.bereit === undefined) {
+      void el.offsetHeight;
+      el.dataset.bereit = '';
+    }
   });
 
   return (

@@ -190,7 +190,8 @@ describe('BuehnenFlaeche – Fassung „ablauf“ (A17-4b)', () => {
     );
     const z = Array.from(flaeche().querySelector('ol')?.children ?? []) as HTMLElement[];
     expect(z[a + 1].textContent).toBe('Abschluss');
-    expect(z[a + 1].style.transform).toMatch(/scale\(0\.9\)$/);
+    // Die Überschrift bleibt fast groß (nicht gequetscht), der Punkt dahinter ist nur eine Stufe kleiner.
+    expect(z[a + 1].style.transform).toMatch(/scale\(0\.96\)$/);
     expect(z[a + 2].style.transform).toMatch(/scale\(0\.9\)$/);
   });
 
@@ -204,12 +205,26 @@ describe('BuehnenFlaeche – Fassung „ablauf“ (A17-4b)', () => {
     expect(i).toBeGreaterThan(0);
     expect(z[i].style.transform).toMatch(/scale\(1\)$/);
     expect(z[i].style.getPropertyValue('--rolle')).toBe('1');
-    // Der nächste Punkt eine Stufe kleiner – auch wenn eine Überschrift dazwischen steht; die Zeile füllt verkleinert die Breite.
+    // Der nächste Punkt eine Stufe kleiner – auch wenn eine Überschrift dazwischen steht.
     const naechster = z.find((x) => x.dataset.naechst === 'true');
     expect(naechster?.style.transform).toMatch(/scale\(0\.9\)$/);
     expect(parseFloat(naechster?.style.getPropertyValue('--rolle') ?? '')).toBeCloseTo(0.82, 6);
-    expect(parseFloat(naechster?.style.width ?? '')).toBeCloseTo(100 / 0.9, 6);
-    expect(z[i - 1].style.transform).toMatch(/scale\(0\.9\)$/);
+    // Das Lesefenster steht, so hoch wie der laufende Punkt.
+    const ol = flaeche().querySelector('ol') as HTMLElement;
+    expect(ol.dataset.fenster).toBe('');
+    expect(ol.style.getPropertyValue('--fenster')).toMatch(/px$/);
+    // Nach dem ersten Legen rollt es weich (`data-bereit` schaltet die Übergänge ein) – ohne requestAnimationFrame.
+    expect(ol.dataset.bereit).toBe('');
+    // Der Punkt davor ebenso; eine Überschrift oder „Beginn“ dazwischen bliebe fast groß (0,96).
+    const davor = z
+      .slice(0, i)
+      .reverse()
+      .find((x) => x.dataset.punkt !== undefined);
+    expect(davor?.style.transform).toMatch(/scale\(0\.9\)$/);
+    for (const m of z.filter((x) => x.dataset.punkt === undefined))
+      expect(
+        parseFloat(/scale\(([\d.]+)\)/.exec(m.style.transform)?.[1] ?? '0'),
+      ).toBeGreaterThanOrEqual(0.85);
     expect(spion).not.toHaveBeenCalled();
     expect(flaeche().querySelector('ol')?.scrollTop).toBe(0);
   });

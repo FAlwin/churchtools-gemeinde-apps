@@ -53,8 +53,10 @@
   white-space: nowrap;
 }
 
-// Liste: nimmt den Rest der Höhe und ist eine Papierrolle (`rolle.ts`): jede Zeile bekommt per Skript `transform` und `--rolle`
-// (Deckkraft); der laufende Punkt steht in der Mitte. Oben und unten weich ausgeblendet, beim Weiterschalten rollt es.
+// Liste: nimmt den Rest der Höhe und ist eine Papierrolle (`rolle.ts`, Entwurf „C · Lesefenster“): jede Zeile bekommt per Skript
+// `transform` und `--rolle` (Deckkraft); verkleinert wird von der Mitte oben aus, die Zeilen werden zum Rand hin schmaler. In der
+// Mitte steht fest das Lesefenster (`::before`, Höhe `--fenster` = Höhe des laufenden Punkts), die Liste läuft hindurch. Oben und
+// unten weich ausgeblendet, beim Weiterschalten rollt es.
 .liste {
   flex: 1;
   min-height: 0;
@@ -65,17 +67,41 @@
 
   display: flex;
   flex-direction: column;
-  gap: 0.2cqh;
+  gap: 0.5cqh;
   margin: 0;
   padding: 0;
   list-style: none;
 
   > li {
-    transform-origin: top left;
-    box-sizing: border-box;
+    transform-origin: top center;
+  }
+
+  // Gerollt wird erst ab dem zweiten Zeichnen (`data-bereit`) – sonst rollte die Liste beim Öffnen aus ihrer Ausgangslage herein.
+  &[data-bereit] > li {
     transition:
       transform 0.6s ease,
       opacity 0.6s ease;
+  }
+
+  &[data-bereit]::before {
+    transition: height 0.6s ease;
+  }
+
+  &[data-fenster]::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: var(--fenster, 0px);
+    transform: translateY(-50%);
+    background: linear-gradient(
+      rgba(21, 93, 252, 0.35),
+      rgba(21, 93, 252, 0.6),
+      rgba(21, 93, 252, 0.35)
+    );
+    border-block: 0.25cqh solid rgba(140, 175, 255, 0.9);
+    pointer-events: none;
   }
 }
 
@@ -157,11 +183,9 @@
   }
 }
 
-// Der laufende Punkt: deutlich größer und kräftig hinterlegt – er ist der Mittelpunkt der Rolle.
+// Der laufende Punkt: deutlich größer – das blaue Lesefenster hinter ihm (`.liste::before`) bleibt stehen, er läuft hindurch.
 .laeuft {
   padding: 1.2cqh 1.2cqw;
-  background: rgba(21, 93, 252, 0.6);
-  outline: 0.2cqw solid rgba(140, 175, 255, 0.95);
 
   .uhr {
     font-size: 2.4cqw;
@@ -196,9 +220,9 @@
   display: flex;
   align-items: center;
   gap: 1cqw;
-  font-size: 1.3cqw;
-  opacity: calc(0.6 * var(--rolle, 1));
-  margin: 0.4cqh 0;
+  font-size: 1.7cqw;
+  opacity: calc(0.7 * var(--rolle, 1));
+  margin: 1cqh 0.8cqw 0.4cqh;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 700;
@@ -212,12 +236,12 @@
 
 .ueber {
   flex: none;
-  font-size: 1.4cqw;
-  opacity: calc(0.6 * var(--rolle, 1));
+  font-size: 1.7cqw;
+  opacity: calc(0.7 * var(--rolle, 1));
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 700;
-  margin: 0.6cqh 0 0 0.8cqw;
+  margin: 0.8cqh 0 0.2cqh 0.8cqw;
 }
 
 // Fuß

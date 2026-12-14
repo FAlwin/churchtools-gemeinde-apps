@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   MIN_DECKKRAFT,
+  MARKE_MIN_GROESSE,
   MIN_GROESSE,
+  markenStufe,
   rollenAbstaende,
   rollenLage,
   rollenStufe,
+  rollenStufen,
   type RollenZeile,
 } from './rolle';
 
@@ -71,8 +74,24 @@ describe('rollenAbstaende – nur Punkte zählen', () => {
   it('ohne Anker: alles Stufe 0', () => {
     expect(rollenAbstaende([true, false], -1)).toEqual([0, 0]);
   });
-  it('rollenLage nimmt die Abstände statt der Zeilennummer', () => {
-    const l = rollenLage(zeilen(3), 0, 600, 4, [0, 1, 1]);
+  it('rollenLage nimmt die Stufen statt der Zeilennummer', () => {
+    const l = rollenLage(zeilen(3), 0, 600, 4, [rollenStufe(0), rollenStufe(1), rollenStufe(1)]);
     expect(l[1].groesse).toBe(l[2].groesse);
+  });
+});
+
+describe('rollenStufen – „Beginn“ und Überschriften nicht gequetscht', () => {
+  it('Punkte nach rollenStufe, Marken nach markenStufe – Marken bleiben fast groß', () => {
+    const p = [true, false, false, true, false, true, true];
+    const s = rollenStufen(p, 3);
+    expect(s[0]).toEqual(rollenStufe(1));
+    expect(s[1]).toEqual(markenStufe(1));
+    expect(s[2]).toEqual(markenStufe(1));
+    expect(s[5]).toEqual(rollenStufe(1));
+    expect(s[6]).toEqual(rollenStufe(2));
+    expect(s[1].groesse).toBeGreaterThan(s[0].groesse);
+  });
+  it('auch weit weg nie unter MARKE_MIN_GROESSE', () => {
+    expect(markenStufe(50).groesse).toBe(MARKE_MIN_GROESSE);
   });
 });

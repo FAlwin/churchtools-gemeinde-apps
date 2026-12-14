@@ -13,7 +13,7 @@
  * Bewusst so gewählt (README-Umbau, 16.11.2026):
  * - **Nur gemeinfreie Lieder:** Die Liedblatt-Demo blättert nie bis zum dritten Demo-Lied – dessen Text ist geschützt;
  *   aus demselben Grund fehlt die Editor-Demo ganz.
- * - **Kein fremder Dienst im Video:** Der Video-Dienst des Gebetsabends wird nicht geladen, an seiner Stelle steht
+ * - **Kein fremder Dienst im Video:** Der Video-Dienst des Gemeinde-Streams wird nicht geladen, an seiner Stelle steht
  *   eine dunkle Fläche.
  * - **Keine Einführungs-Blasen:** Alle Touren gelten als gesehen.
  *

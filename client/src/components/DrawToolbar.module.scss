@@ -2,7 +2,8 @@
   position: absolute;
   right: 12px;
   top: 50%;
-  transform: translateY(-50%);
+  // Senkrecht verschiebbar am Griff (`--verschiebung` setzt die Komponente).
+  transform: translateY(calc(-50% + var(--verschiebung, 0px)));
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -298,6 +299,7 @@
   border: 1px solid var(--border);
   border-right: none;
   border-radius: 999px 0 0 999px; // halbe Kapsel am Rand
+  transform: translateY(calc(-50% + var(--verschiebung, 0px)));
   background: var(--surface2);
   color: var(--blue);
   display: flex;
@@ -307,4 +309,54 @@
   cursor: pointer;
   padding: 0;
   animation: fadeIn 0.15s ease both;
+}
+
+// ── #633: Mehrspaltig, wenn die Höhe nicht reicht (Handy quer) ──
+// Die Komponente misst die Malfläche und setzt `data-spalten` (2–4) samt `--spalten` und `--platz`.
+// Die Leiste wird dann ein Raster: Griff und Trenner entfallen (Verschieben lohnt nicht, die Leiste
+// füllt die Höhe fast), die Werkzeug-Gruppe gibt ihre Knöpfe direkt ins Raster. Die Aufklapper
+// (Farben, Strichstärke, Text) hängen an der ganzen Leiste statt am einzelnen Knopf – sonst lägen sie
+// bei einem Knopf in der rechten Spalte über der linken.
+.toolbar[data-spalten] {
+  display: grid;
+  grid-template-columns: repeat(var(--spalten), 40px);
+  justify-items: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: calc(var(--r-ctrl) + 8px);
+  transform: translateY(-50%);
+
+  .grip,
+  .sep {
+    display: none;
+  }
+  .toolsGroup {
+    display: contents;
+  }
+  .toolSlot,
+  .colorWrap {
+    position: static;
+  }
+  // Der Text-Balken bleibt höchstens so hoch wie die Malfläche und rollt sonst.
+  .textPopover {
+    max-height: var(--platz);
+  }
+}
+// Ab drei Spalten ist die Fläche sehr niedrig (quer): Text-Einstellungen als Reihe, wie die anderen
+// Aufklapper.
+.toolbar[data-spalten='3'],
+.toolbar[data-spalten='4'] {
+  .textPopover {
+    flex-direction: row;
+    white-space: nowrap;
+    max-width: calc(100vw - 200px);
+    overflow-x: auto;
+  }
+  .vsep {
+    align-self: center;
+    width: 1px;
+    height: 24px;
+    margin: 0 3px;
+  }
 }

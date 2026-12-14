@@ -11,6 +11,7 @@
  * wie im öffentlichen Formular: Die Beschreibung trägt unsere Einstellungen. Hier wird sie nicht nachgebaut.
  */
 import { letzterTagVon, terminZeile } from './termin';
+import { fuerWenAus, veranstaltungPasst, type FuerWenRegel } from './fuerWen';
 import {
   veranstaltungAus,
   type OeffentlicheGruppeRoh,
@@ -37,6 +38,8 @@ export interface AnmeldePerson {
   stand: PersonStand;
   /** Geburtstag (`JJJJ-MM-TT`), wenn ChurchTools ihn in `formData` nennt (L2b) – sonst fehlt er. */
   geburtstag?: string;
+  /** Geschlecht (CT `sexId`: 1 männlich, 2 weiblich), wenn ChurchTools es in `formData` nennt (L3) – sonst fehlt es. */
+  sexId?: number;
 }
 
 /** Ein Datum als `JJJJ-MM-TT` – alles andere (leer, andere Form) ergibt `null`. */
@@ -60,7 +63,7 @@ export function personenAus(roh: unknown): AnmeldePerson[] {
         domainAttributes?: { firstName?: unknown; lastName?: unknown } | null;
       } | null;
       status?: unknown;
-      formData?: { birthday?: unknown } | null;
+      formData?: { birthday?: unknown; sexId?: unknown } | null;
     } | null;
     const p = eintrag?.person;
     const id = Number(p?.domainIdentifier);
@@ -82,7 +85,16 @@ export function personenAus(roh: unknown): AnmeldePerson[] {
         ? eintrag.status
         : 'NOT_CLICKED';
     const geburtstag = tagAus(eintrag?.formData?.birthday);
-    aus.push({ id, name, vorname, nachname, stand, ...(geburtstag ? { geburtstag } : {}) });
+    const sex = Number(eintrag?.formData?.sexId);
+    aus.push({
+      id,
+      name,
+      vorname,
+      nachname,
+      stand,
+      ...(geburtstag ? { geburtstag } : {}),
+      ...(sex === 1 || sex === 2 ? { sexId: sex } : {}),
+    });
   }
   return aus;
 }
@@ -100,6 +112,8 @@ export interface OffeneVeranstaltung {
   letzterTag: string | null;
   /** Die Personen, die der Nutzer anmelden darf, mit ihrem Stand bei dieser Veranstaltung. */
   personen: AnmeldePerson[];
+  /** Für wen die Veranstaltung ist (Zielgruppe + Altersgruppen aus ChurchTools, L3); ohne Angabe für alle. */
+  fuerWen: FuerWenRegel;
   veranstaltung: OeffentlicheVeranstaltung;
 }
 
@@ -121,6 +135,7 @@ export function offeneVeranstaltungAus(
     tag: termin ? termin.beginn.slice(0, 10) : null,
     letzterTag: termin ? letzterTagVon(termin) : null,
     personen: personenAus(gruppe?.signUpPersons),
+    fuerWen: fuerWenAus(gruppe?.information),
     veranstaltung: v,
   };
 }
@@ -193,4 +208,27 @@ export function etikettenAus(personen: readonly AnmeldePerson[]): StandEtikett[]
  */
 export function kannAnmelden(v: Pick<OffeneVeranstaltung, 'personen'>): boolean {
   return v.personen.some((p) => p.stand === 'NOT_CLICKED');
+}
+
+/**
+ * **Passt die Veranstaltung zu den Personen, die man anmelden darf?** (L3, E104) – `passt` und das Etikett „passt für …“
+ * kommen aus `veranstaltungPasst`; die Personen tragen Geschlecht und Geburtstag, soweit ChurchTools sie nennt.
+ */
+export function passtStand(v: OffeneVeranstaltung) {
+  return veranstaltungPasst(v.fuerWen, v.tag, v.personen);
+}
+
+/**
+ * **Sortieren, nicht sperren** (E105): Passendes oben (die Reihenfolge der Liste bleibt, also nach Beginn), der Rest
+ * kommt in `weitere` („Weitere offene Veranstaltungen“). Wo schon alle angemeldet sind, gibt es nichts zu beurteilen –
+ * sie bleiben oben wie bisher.
+ */
+export function nachPassen(liste: readonly OffeneVeranstaltung[]): {
+  passend: OffeneVeranstaltung[];
+  weitere: OffeneVeranstaltung[];
+} {
+  const passend: OffeneVeranstaltung[] = [];
+  const weitere: OffeneVeranstaltung[] = [];
+  for (const v of liste) (passtStand(v).passt ? passend : weitere).push(v);
+  return { passend, weitere };
 }

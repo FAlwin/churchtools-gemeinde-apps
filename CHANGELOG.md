@@ -7,6 +7,13 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [Unreleased]
 
+## [2.45.1] – 2026-12-14
+
+### Behoben (Musik-App)
+
+- Anmerken am Handy im Querformat: Die Werkzeugleiste ragte über Kopf- und Fußleiste hinaus, Farbe, Stift und die Aktionen ließen sich nicht mehr antippen. Ist die Fläche zu niedrig, legt sich die Leiste jetzt in mehrere Spalten (Handy quer: drei); Farben, Strichstärke und Text-Einstellungen klappen links neben der Leiste auf. Hochkant und am großen iPad bleibt alles wie gewohnt (#633).
+- Im Fenster „Dateien“ wird „Akkordblatt (PDF) aus SongSelect holen …“ nur noch angeboten, wenn SongSelect für das Lied ein Akkordblatt hat – bei Liedern nur mit Liedtext fehlt der Eintrag, statt in eine Fehlermeldung zu führen (#1285).
+
 ## [2.45.0] – 2026-12-07
 
 ### Neu (Musik-App + Dienstplaner)

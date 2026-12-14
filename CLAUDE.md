@@ -986,6 +986,11 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **v2.45.1 · `protokolle-v1.12.1` (14.12.2026) = zwei kleine Fix-Releases.** Musik-App: „Akkordblatt (PDF) aus SongSelect
+  holen …“ nur, wenn SongSelect eines hat (#1286); Anmerken-Leiste am Handy quer mehrspaltig (#633, PR #1347,
+  `client/src/utils/leistenSpalten.ts` – Spalten aus der gemessenen Höhe der Malfläche). Protokolle: „⋯“-Menü im Reiter
+  „Termine“ nicht mehr abgeschnitten (#1283), Meldung „nicht übernommen“ statt „antwortet nicht“ und Schreibsperre bei
+  `pagehide` frei (#1320/#1324). Keine Einführung geändert, README-Bilder aktuell (Stand 07.12.).
 - **`organigramm-v1.0.0` (07.12.2026) = Suchen und Finden (O10-1 bis O10-4, #1245/#1251/#1256/#1266).** Lupe für Gruppen
   und Personen in allen Ansichten; „2×“ und „Auch unter“ mit „Dorthin“/„zurück“; Hinweis „Gruppen unter mehreren
   Obergruppen“ mit Haken „gewollt“ (Kategorie `gewollt` „Geprüfte Hinweise“: Kategorien sehen + Daten sehen für alle mit

@@ -1,7 +1,10 @@
 /**
  * **Einstellungen der Brücke** (A17-2b) – vorerst aus einer Datei `einstellungen.json` in ihrem Ordner, dazu der
- * Anmelde-Schlüssel in einer eigenen Datei `token` (nur für den eigenen Benutzer lesbar). Die Einrichtungsseite und
- * die Einstellungen im Dienstplaner kommen später (A17-3, A17-6).
+ * Anmelde-Schlüssel in einer eigenen Datei `token` (nur für den eigenen Benutzer lesbar). Beide legt ab A17-5c
+ * die Einrichtungsseite an; bis dahin von Hand.
+ *
+ * Seit A17-5 startet die Brücke auch ohne beide Dateien: Dann zeigt nur die Einrichtungsseite, was fehlt (`Fehlt`). Ihr
+ * Port steht als `port` in derselben Datei (`seitenPortAus` liest ihn auch dann, wenn der Rest der Datei nicht passt).
  *
  * Beim ersten Start legt die Brücke ihre **eigene Kennung** an und schreibt sie in die Datei (Entscheidung Alwin
  * 09.12.2026): Unter ihr stehen Lebenszeichen und Merkliste in ChurchTools; der Name des Rechners ist nur Anzeige.
@@ -11,10 +14,24 @@ import { hostname, homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { istKennung, neueKennung } from '@shared/propresenter/ablage';
+import { STANDARD_PORT } from './seite/server';
 
 /** Bis zur Probe mit Alwin (A17-2d) darf die Brücke nur mit der Test-Instanz sprechen. */
 export const ERLAUBTE_INSTANZ = 'https://test-ecg-donrath.church.tools';
 export const STANDARD_ORDNER = join(homedir(), 'propresenter-bruecke');
+/** Erlaubte Ports der Einrichtungsseite – unter 1024 braucht es Administrator-Rechte. */
+export const PORT_MIN = 1024;
+export const PORT_MAX = 65535;
+
+/** Eine Datei der Einrichtung fehlt – das ist „noch nicht eingerichtet“, kein Fehler. */
+export class Fehlt extends Error {
+  constructor(meldung: string) {
+    super(meldung);
+    this.name = 'Fehlt';
+  }
+}
+
+const portSchema = z.number().int().min(PORT_MIN).max(PORT_MAX);
 
 const schema = z.object({
   churchtools: z.string(),
@@ -29,6 +46,8 @@ const schema = z.object({
    */
   mitschalten: z.boolean().default(true),
   kennung: z.string().optional(),
+  /** Port der Einrichtungsseite (A17-5) – ohne Angabe `STANDARD_PORT`. */
+  port: portSchema.optional(),
 });
 
 export interface Einstellungen {
@@ -41,6 +60,21 @@ export interface Einstellungen {
   rechner: string;
   mitschalten: boolean;
   kennung: string;
+}
+
+/**
+ * Den Port der Einrichtungsseite aus dem Dateiinhalt (`null`: keine Datei). `fest`: jemand hat ihn eingetragen – dann
+ * weicht die Seite bei belegtem Port nicht aus. Ein ungültiger Eintrag gilt als nicht eingetragen (die Einstellungen
+ * selbst melden ihn).
+ */
+export function seitenPortAus(text: string | null): { port: number; fest: boolean } {
+  try {
+    const p = portSchema.safeParse((JSON.parse(text ?? '') as { port?: unknown } | null)?.port);
+    if (p.success) return { port: p.data, fest: true };
+  } catch {
+    // keine oder kaputte Datei – Standard
+  }
+  return { port: STANDARD_PORT, fest: false };
 }
 
 /**
@@ -96,7 +130,7 @@ export function tokenLesen(ordner: string, windows = process.platform === 'win32
   try {
     modus = statSync(datei).mode;
   } catch {
-    throw new Error(
+    throw new Fehlt(
       `Datei „token“ fehlt in ${ordner} (Anmelde-Schlüssel des Brücken-Kontos hineinlegen, chmod 600).`,
     );
   }
@@ -115,7 +149,7 @@ export function einstellungenLaden(ordner: string, log: (t: string) => void): Ei
   try {
     text = readFileSync(datei, 'utf8');
   } catch {
-    throw new Error(`${datei} fehlt.`);
+    throw new Fehlt(`${datei} fehlt.`);
   }
   const { e, neu, roh } = einstellungenAus(text);
   if (neu) {

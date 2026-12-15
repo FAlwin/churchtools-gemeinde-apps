@@ -257,7 +257,12 @@ export function ZauberstabAbschnitt({
                     </li>
                     {z.mitglieder.map((m) => (
                       <li key={m.id} className={feldFehler(m.id) ? styles.mitFehler : undefined}>
-                        <span className={styles.name}>{m.name}</span>
+                        <span className={styles.name}>
+                          {m.name}
+                          {m.keinMitglied && (
+                            <span className={styles.keinMitglied}> · nicht in der Gruppe</span>
+                          )}
+                        </span>
                         {handy ? (
                           <TextKnopf
                             disabled={aus}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
+import { personOhneName } from '@shared/dienstplan/verantwortliche';
 import { useLaden } from '@ui/ct/useLaden';
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import {
@@ -24,6 +25,8 @@ import type { speichereZauberRegeln } from './ladeZauberRegeln';
 export interface ZauberMitglied {
   id: number;
   name: string;
+  /** Hat eine gespeicherte Abweichung, ist aber nicht (mehr) Mitglied der Dienstgruppe – die Zeile sagt es. */
+  keinMitglied?: boolean;
 }
 
 /** Was der Abschnitt „Zauberstab“ von außen braucht. */
@@ -35,6 +38,11 @@ export interface ZauberAnschluss {
   gruppen: readonly Dienstgruppe[];
   /** Die Mitglieder der Dienstgruppe (ChurchTools-Gruppen ihrer Dienste). Ohne: nur der Standard, keine Tabelle. */
   mitglieder?: (dienstgruppeId: number) => Promise<ZauberMitglied[]>;
+  /**
+   * Die Namen zu Personen-Nummern (App: `ladeNamen`) – für gespeicherte Abweichungen von Personen, die nicht (mehr) Mitglied
+   * sind. Ohne, oder wenn es scheitert: „Person {Nummer}“ – die Tabelle bleibt benutzbar.
+   */
+  namen?: (ids: readonly number[]) => Promise<Map<number, string>>;
 }
 
 export const ZAUBER_UNLESBAR =
@@ -74,6 +82,35 @@ export function useZauberRegeln(a: ZauberAnschluss | undefined) {
     () => (mitgliederFn && gruppeId !== null ? mitgliederFn(gruppeId) : null),
     [mitgliederFn, gruppeId],
   );
+
+  // Abweichungen von Personen, die nicht unter den Mitgliedern stehen, bleiben sichtbar und zurücksetzbar („nicht in der
+  // Gruppe“). Maßgeblich ist der gespeicherte Stand: Die Zeile bleibt, bis gespeichert ist. Erst wenn die Mitglieder da sind –
+  // vorher oder ohne sie ließe sich nicht sagen, wer „fehlt“.
+  const bekannt = mitglieder.stand.art === 'fertig' ? mitglieder.stand.daten : null;
+  const fremdeIds =
+    bekannt && lese
+      ? Object.keys(lese.inhalt.ziel.personen)
+          .map(Number)
+          .filter((id) => !bekannt.some((m) => m.id === id))
+          .sort((x, y) => x - y)
+      : [];
+  const namenFn = a?.namen;
+  const fremdeSchluessel = fremdeIds.join(',');
+  const fremdeNamen = useLaden<Map<number, string>>(
+    () => (namenFn && fremdeIds.length > 0 ? namenFn(fremdeIds) : null),
+    // `fremdeIds` ist durch den Schlüssel abgedeckt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [namenFn, fremdeSchluessel],
+  );
+  const namenMap = fremdeNamen.stand.art === 'fertig' ? fremdeNamen.stand.daten : null;
+  const alle: ZauberMitglied[] | null = bekannt && [
+    ...bekannt,
+    ...fremdeIds.map((id) => ({
+      id,
+      name: namenMap?.get(id) ?? personOhneName(id),
+      keinMitglied: true,
+    })),
+  ];
 
   const entwurf: ZauberEntwurf | null = lese
     ? bearb?.fuer === lese
@@ -178,7 +215,7 @@ export function useZauberRegeln(a: ZauberAnschluss | undefined) {
     geaendert,
     verwerfen,
     speichern,
-    mitglieder: mitglieder.stand.art === 'fertig' ? mitglieder.stand.daten : null,
+    mitglieder: alle,
     mitgliederLaedt: mitglieder.stand.art === 'laedt' && mitgliederFn !== undefined,
     mitgliederFehler: mitglieder.stand.art === 'fehler',
     mitgliederNeu: mitglieder.neu,

@@ -76,6 +76,7 @@ function zeige(
     lesen?: (id: number) => Promise<ZauberRegelnStand>;
     speichern?: Speichern;
     mitglieder?: ((id: number) => Promise<ZauberMitglied[]>) | null;
+    namen?: (ids: readonly number[]) => Promise<Map<number, string>>;
   } = {},
 ) {
   const lesen = vi.fn(o.lesen ?? (() => Promise.resolve(stand())));
@@ -111,6 +112,7 @@ function zeige(
               lesen: lesen,
               speichern: speichern,
               mitglieder: o.mitglieder === null ? undefined : (mitglieder as never),
+              namen: o.namen,
             }
       }
       lesen={() =>
@@ -272,6 +274,67 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     await waitFor(() => expect(leiste()).toBeNull());
     expect(speichern.mock.calls[0][1].ziel.personen).toEqual({});
     expect(speichern.mock.calls[0][3]).toBe(3);
+  });
+
+  describe('Abweichung von einer Person, die nicht (mehr) in der Gruppe ist', () => {
+    // Anna (46) steht in den gespeicherten Regeln, aber nicht unter den Mitgliedern.
+    const MIT_ANNA = () =>
+      Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, 3], '46': [2, null] } }), 3));
+
+    it('steht unten in der Tabelle, mit Namen aus ChurchTools und dem Zusatz', async () => {
+      const namen = vi.fn((ids: readonly number[]) =>
+        Promise.resolve(new Map(ids.map((id) => [id, `Anna Test ${id}`]))),
+      );
+      zeige({ lesen: MIT_ANNA, namen });
+      await aufgeklappt();
+      const liste = await screen.findByRole('list', { name: 'Ziele je Person' });
+      expect(await within(liste).findByText('Anna Test 46')).toBeTruthy();
+      expect(within(liste).getAllByText(/nicht in der Gruppe/)).toHaveLength(1);
+      expect(feld('Anna Test 46: mindestens').value).toBe('2');
+      // Nur die Person, die nicht Mitglied ist, wird nachgefragt.
+      expect(namen).toHaveBeenCalledWith([46]);
+      // Mitglieder stehen vorn, die Person unten.
+      const zeilen = within(liste).getAllByRole('listitem');
+      expect(zeilen[zeilen.length - 1].textContent).toMatch(/Anna Test 46/);
+    });
+
+    it('lässt sich zurücksetzen; gespeichert fällt die Abweichung weg', async () => {
+      const { speichern } = zeige({
+        lesen: MIT_ANNA,
+        namen: (ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Anna Test']))),
+      });
+      await aufgeklappt();
+      await screen.findByText('Anna Test');
+      fireEvent.click(screen.getByRole('button', { name: 'Anna Test: wieder Standard' }));
+      expect(feld('Anna Test: mindestens').value).toBe('');
+      fireEvent.click(speichernKnopf());
+      await waitFor(() => expect(speichern).toHaveBeenCalled());
+      expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, 3] });
+    });
+
+    it('kommt kein Name (Fehler beim Laden), heißt sie „Person 46“ – die Tabelle bleibt bedienbar', async () => {
+      zeige({ lesen: MIT_ANNA, namen: () => Promise.reject(new Error('Netz')) });
+      await aufgeklappt();
+      await screen.findByText('Person 46');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(feld('Person 46: mindestens').value).toBe('2');
+      expect(feld('Ben Test: mindestens').value).toBe('2');
+    });
+
+    it('ohne Namen-Lader steht sie trotzdem da', async () => {
+      zeige({ lesen: MIT_ANNA });
+      await aufgeklappt();
+      await screen.findByText('Person 46');
+    });
+
+    it('wer Mitglied ist, bekommt den Zusatz nicht', async () => {
+      zeige({
+        lesen: () => Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, null] } }), 3)),
+      });
+      await aufgeklappt();
+      await screen.findByRole('list', { name: 'Ziele je Person' });
+      expect(screen.queryByText(/nicht in der Gruppe/)).toBeNull();
+    });
   });
 
   it('der Schalter zählt zusammen mit der Live-Ansicht als zwei Änderungen', async () => {

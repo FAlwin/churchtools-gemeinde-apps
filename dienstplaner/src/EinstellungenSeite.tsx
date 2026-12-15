@@ -51,6 +51,8 @@ interface Props {
     lesen: typeof ladeZauberRegeln;
     speichern: typeof speichereZauberRegeln;
     mitglieder?: (dienstgruppeId: number) => Promise<ZauberMitglied[]>;
+    /** Namen zu Nummern für gespeicherte Abweichungen von Personen, die nicht in der Gruppe sind (App: `ladeNamen`). */
+    namen?: (ids: readonly number[]) => Promise<Map<number, string>>;
   };
   /** Nur für Tests. */
   lesen?: typeof ladeEinstellungen;
@@ -136,6 +138,7 @@ export function EinstellungenSeite({
           ich,
           gruppen: abfragen.gruppen,
           mitglieder: zauberAnschluss.mitglieder,
+          namen: zauberAnschluss.namen,
         }
       : undefined,
   );

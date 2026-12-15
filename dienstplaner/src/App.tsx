@@ -22,6 +22,7 @@ import { Planen } from './Planen';
 import { katalogAus } from './planEntwuerfe';
 import { ladeTerminVorlagen } from './ladeBeiwerk';
 import { ladePersonen } from './ladePersonen';
+import { ladeNamen } from './verantwortliche';
 import { ERINNERN } from './ladeErinnern';
 import { ladeAbfragen, speichereAbfragen } from './ladeAbfragen';
 import { ladeAntwortenMitArt } from './useAbfrageRegeln';
@@ -563,6 +564,7 @@ function Dienstplaner() {
                     lesen: ladeZauberRegeln,
                     speichern: speichereZauberRegeln,
                     mitglieder: zauberMitglieder,
+                    namen: ladeNamen,
                   }}
                   onGeaendert={einstellungenMelden}
                 />

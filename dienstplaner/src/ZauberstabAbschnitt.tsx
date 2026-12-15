@@ -137,7 +137,6 @@ export function ZauberstabAbschnitt({
 
       {e && z.schreibbar && (
         <>
-          <p className={styles.feldName}>Ziel je Person und Zeitraum</p>
           <SchalterKnopf an={e.an} disabled={aus} onClick={() => setze({ an: !e.an })}>
             Ziel je Person und Zeitraum
           </SchalterKnopf>

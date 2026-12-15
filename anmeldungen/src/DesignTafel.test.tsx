@@ -9,6 +9,7 @@ import {
   vorlageVon,
 } from '@shared/anmeldung/gestaltung';
 import type { Gestaltung } from '@shared/anmeldung/formular';
+import { ctBasis } from '@ui/ct/basis';
 import { DesignTafel } from './DesignTafel';
 import type { Favoriten } from './farbFavoriten';
 
@@ -516,5 +517,20 @@ describe('DesignTafel (B4d/E92 c): Farbreihe für „Abschnitte bunt“', () => 
     );
     expect(rollenNamen()).toEqual(['Haupt', 'Seite', 'Formular', 'Schrift']);
     expect(rolle('Haupt').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('DesignTafel: eigenes Logo nur aus der Instanz', () => {
+  it('lädt ein fremdes Logo nicht, ein Logo der Instanz schon', () => {
+    const { container, unmount } = zeigen('kopfband', {
+      logo: 'eigen',
+      logoUrl: 'https://zaehler.example/p.gif',
+    });
+    reiter('Kopf');
+    expect(container.querySelector('img[src*="zaehler.example"]')).toBeNull();
+    unmount();
+    const ok = zeigen('kopfband', { logo: 'eigen', logoUrl: `${ctBasis()}/images/5/x` });
+    reiter('Kopf');
+    expect(ok.container.querySelector(`img[src^="${ctBasis()}/images/5/x"]`)).not.toBeNull();
   });
 });

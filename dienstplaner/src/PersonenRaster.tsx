@@ -4,6 +4,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Icon } from '@ui/icons/icons';
 import { modusWort } from '@shared/dienstplan/modusVorgabe';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { useZiehSensoren } from '@ui/bedienung/useZiehSensoren';
 import { innerScrollOnly, resetViewportAfterDrag } from '@ui/bedienung/dndAutoScroll';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -642,13 +643,9 @@ export function PersonenRaster({
       return (
         <span className={styles.blockFehler} role="alert">
           Einsätze {st.block.name} nicht vollständig geladen
-          <button
-            type="button"
-            className={styles.nochmal}
-            onClick={() => ziel.nochmal(g, termine[0].tag)}
-          >
+          <TextKnopf kompakt onClick={() => ziel.nochmal(g, termine[0].tag)}>
             Nochmal
-          </button>
+          </TextKnopf>
         </span>
       );
     const danach = termine.find((t) => t.tag > st.block.bis);

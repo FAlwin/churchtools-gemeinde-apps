@@ -12,6 +12,9 @@ import {
   einstellungenFehlerText,
 } from './einstellungenTexte';
 import { ErinnerungsplanAbschnitt } from './ErinnerungsplanAbschnitt';
+import { ZauberstabAbschnitt } from './ZauberstabAbschnitt';
+import { useZauberRegeln, type ZauberMitglied } from './useZauberRegeln';
+import { ladeZauberRegeln, speichereZauberRegeln } from './ladeZauberRegeln';
 import { BildschirmeAbschnitt } from './BildschirmeAbschnitt';
 import { ProPresenterAbschnitt, PpSchalterTeil } from './ProPresenterAbschnitt';
 import { usePpSchalter, type PpSchalterAnschluss } from './usePpSchalter';
@@ -39,7 +42,14 @@ interface Props {
   dienstgruppen?: readonly InfoGruppe[];
   /** Zeitzone der Gemeinde – für die Zeiten im Abschnitt „ProPresenter“. */
   zeitzone?: string;
+  /**
+   * Der Abschnitt „Zauberstab“ (Z1-1): die Mitglieder einer Dienstgruppe für die Tabelle der Ziele je Person (App: aus
+   * `ladePersonen` über die ChurchTools-Gruppen ihrer Dienste). Ohne sie gibt es nur den Standard.
+   */
+  zauberMitglieder?: (dienstgruppeId: number) => Promise<ZauberMitglied[]>;
   /** Nur für Tests. */
+  zauberLesen?: typeof ladeZauberRegeln;
+  zauberSpeichern?: typeof speichereZauberRegeln;
   lesen?: typeof ladeEinstellungen;
   speichern?: typeof speichereEinstellungen;
   ppLesen?: typeof ladePpAblage;
@@ -79,6 +89,9 @@ export function EinstellungenSeite({
   speichern = speichereEinstellungen,
   ppLesen,
   ppSchalter,
+  zauberMitglieder,
+  zauberLesen = ladeZauberRegeln,
+  zauberSpeichern = speichereZauberRegeln,
 }: Props) {
   const [stand, setStand] = useState<EinstellungenStand | null>(null);
   const [wahl, setWahl] = useState<Betriebsart>(STANDARD_BETRIEBSART);
@@ -112,6 +125,19 @@ export function EinstellungenSeite({
   );
   const zeigeErinnerungen = darfAendern && !!abfragen && abfragen.gruppen.length > 0;
 
+  // Der Abschnitt „Zauberstab“ (Z1-1): dieselben Dienstgruppen wie die Erinnerungen, ein eigener Wert je Dienstgruppe.
+  const zauber = useZauberRegeln(
+    zeigeErinnerungen && abfragen
+      ? {
+          lesen: zauberLesen,
+          speichern: zauberSpeichern,
+          ich,
+          gruppen: abfragen.gruppen,
+          mitglieder: zauberMitglieder,
+        }
+      : undefined,
+  );
+
   const { anzeige, setzen: anzeigeSetzen, abgleichFehler } = useMeineAnzeigeAendern();
   const pp = usePpSchalter(darfAendern, ppSchalter);
 
@@ -124,6 +150,7 @@ export function EinstellungenSeite({
     art: darfAendern && erinnerungen.artGeaendert,
     plan: darfAendern && erinnerungen.planGeaendert,
     pp: pp.geaendert,
+    zauber: darfAendern && zauber.geaendert,
   });
   const zeigeLeiste = darfAendern && anzahl > 0;
 
@@ -187,7 +214,7 @@ export function EinstellungenSeite({
   const speichernKlick = async () => {
     if (stand === null) return;
     const betriebsartNoetig = wahl !== stand.betriebsart;
-    if (!betriebsartNoetig && !erinnerungen.geaendert && !pp.geaendert) return;
+    if (!betriebsartNoetig && !erinnerungen.geaendert && !pp.geaendert && !zauber.geaendert) return;
     setArbeitet(true);
     setProblem(null);
     try {
@@ -209,6 +236,12 @@ export function EinstellungenSeite({
         if (r.art === 'ok') gespeichertes.push(`Erinnerungen für ${name}`);
         else if (r.art === 'fehler') probleme.push(`Erinnerungen für ${name}: ${r.text}`);
       }
+      if (zauber.geaendert) {
+        const name = zauber.gruppe?.name ?? 'Dienstgruppe';
+        const r = await zauber.speichern();
+        if (r.art === 'ok') gespeichertes.push(`Zauberstab für ${name}`);
+        else if (r.art === 'fehler') probleme.push(`Zauberstab für ${name}: ${r.text}`);
+      }
       // Alles geklappt: nichts zu melden, die Leiste verschwindet von selbst (der Stand ist nachgezogen).
       if (probleme.length === 0) return;
       setProblem(
@@ -226,6 +259,7 @@ export function EinstellungenSeite({
   const verwerfen = () => {
     if (stand) setWahl(stand.betriebsart);
     erinnerungen.verwerfen();
+    zauber.verwerfen();
     pp.verwerfen();
     setProblem(null);
   };
@@ -292,6 +326,7 @@ export function EinstellungenSeite({
       />
       {darfAendern && <BildschirmeAbschnitt gruppen={dienstgruppen} />}
       {zeigeErinnerungen && <ErinnerungsplanAbschnitt z={erinnerungen} gesperrt={arbeitet} />}
+      {zeigeErinnerungen && <ZauberstabAbschnitt z={zauber} gesperrt={arbeitet} />}
       {zeigeLeiste ? (
         // Die Leiste klebt unten und bleibt beim Scrollen sichtbar – gestaltet nach `.sendeLeiste` in `Planen.module.scss`,
         // Markup nach `useEinteilen.tsx` („N Entwürfe noch nicht gesendet“). Bewusst lokal gebaut, kein geteilter Baustein.
@@ -302,7 +337,11 @@ export function EinstellungenSeite({
             <FensterKnopf art="loeschen" disabled={arbeitet} onClick={verwerfen}>
               Verwerfen
             </FensterKnopf>
-            <FensterKnopf disabled={arbeitet} onClick={() => void speichernKlick()}>
+            <FensterKnopf
+              // Ungültige Felder im Zauberstab sperren das Speichern (der Abschnitt nennt die Felder).
+              disabled={arbeitet || zauber.fehlerAnzahl > 0}
+              onClick={() => void speichernKlick()}
+            >
               {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
             </FensterKnopf>
           </span>

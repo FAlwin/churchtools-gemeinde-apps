@@ -5,7 +5,11 @@ import type { SpeicherErgebnis, Versioniert } from '@shared/ct/versionierterWert
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import { STANDARD_BETRIEBSART } from '@shared/ct/liveAgenda';
 import { standardInhalt } from '@shared/dienstplan/abfragenSpeicher';
-import { standardRegeln, zauberRegelnAus, type ZauberRegeln } from '@shared/dienstplan/zauberRegeln';
+import {
+  standardRegeln,
+  zauberRegelnAus,
+  type ZauberRegeln,
+} from '@shared/dienstplan/zauberRegeln';
 import type { ZauberRegelnStand } from '@shared/dienstplan/zauberRegelnSpeicher';
 import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { EinstellungenSeite } from './EinstellungenSeite';
@@ -15,7 +19,12 @@ import { ZAUBER_UNLESBAR } from './useZauberRegeln';
 vi.mock('./ladePropresenter', () => ({
   ladePpAblage: () => Promise.resolve({ kategorie: null, werte: [], jetzt: 0 }),
   ladePpEinstellung: () =>
-    Promise.resolve({ inhalt: { mitschalten: true }, gespeichert: null, unlesbar: false, fehler: null }),
+    Promise.resolve({
+      inhalt: { mitschalten: true },
+      gespeichert: null,
+      unlesbar: false,
+      fehler: null,
+    }),
   speicherePpEinstellung: () => Promise.resolve({ ok: true, daten: null }),
 }));
 
@@ -42,7 +51,10 @@ const version = (inhalt: ZauberRegeln, v: number, von = BEA): Versioniert<Zauber
 const regeln = (teil: Partial<ZauberRegeln['ziel']> = {}): ZauberRegeln => ({
   ziel: { ...standardRegeln().ziel, ...teil },
 });
-const stand = (inhalt: ZauberRegeln = standardRegeln(), v: number | null = null): ZauberRegelnStand => ({
+const stand = (
+  inhalt: ZauberRegeln = standardRegeln(),
+  v: number | null = null,
+): ZauberRegelnStand => ({
   inhalt,
   gespeichert: v === null ? null : version(inhalt, v),
   unlesbar: false,
@@ -70,7 +82,9 @@ function zeige(
   const speichern = vi.fn<Speichern>(
     o.speichern ?? ((_g, neu) => Promise.resolve({ ok: true, daten: version(neu, 1, ICH) })),
   );
-  const mitglieder = vi.fn(o.mitglieder === null ? undefined : (o.mitglieder ?? (() => Promise.resolve(LEUTE))));
+  const mitglieder = vi.fn(
+    o.mitglieder === null ? undefined : (o.mitglieder ?? (() => Promise.resolve(LEUTE))),
+  );
   render(
     <EinstellungenSeite
       darfAendern={o.darfAendern ?? true}
@@ -78,7 +92,12 @@ function zeige(
       abfragen={{
         anschluss: {
           lesen: () =>
-            Promise.resolve({ inhalt: standardInhalt(), gespeichert: null, unlesbar: false, fehler: null }),
+            Promise.resolve({
+              inhalt: standardInhalt(),
+              gespeichert: null,
+              unlesbar: false,
+              fehler: null,
+            }),
           speichern: () => Promise.resolve({ ok: true, daten: null }),
           ich: ICH,
         },
@@ -89,13 +108,18 @@ function zeige(
         o.zauber === false
           ? undefined
           : {
-              lesen: lesen as never,
-              speichern: speichern as never,
+              lesen: lesen,
+              speichern: speichern,
               mitglieder: o.mitglieder === null ? undefined : (mitglieder as never),
             }
       }
       lesen={() =>
-        Promise.resolve({ betriebsart: STANDARD_BETRIEBSART, gespeichert: null, unlesbar: false, fehler: null })
+        Promise.resolve({
+          betriebsart: STANDARD_BETRIEBSART,
+          gespeichert: null,
+          unlesbar: false,
+          fehler: null,
+        })
       }
     />,
   );
@@ -107,7 +131,8 @@ const schalter = () => screen.getByRole('button', { name: 'Ziel je Person und Ze
 const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
 const feld = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
-const standardFeld = (wort: 'mindestens' | 'höchstens') => screen.getByLabelText<HTMLInputElement>(wort);
+const standardFeld = (wort: 'mindestens' | 'höchstens') =>
+  screen.getByLabelText<HTMLInputElement>(wort);
 const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
 /** Der Abschnitt ist gelesen und aufgeklappt (Ziel an). */
 const aufgeklappt = async () => {
@@ -152,16 +177,19 @@ describe('Lesen und Einstellen', () => {
     expect(screen.getByRole('radio', { name: /Je Tag einmal/ })).toHaveProperty('checked', true);
     expect(screen.getByText(/Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez\./)).toBeTruthy();
     const tabelle = await screen.findByRole('list', { name: 'Ziele je Person' });
-    expect(within(tabelle).getAllByRole('listitem').map((li) => li.textContent?.slice(0, 8))).toEqual([
-      'Ben Test',
-      'Carla Te',
-    ]);
+    expect(
+      within(tabelle)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent?.slice(0, 8)),
+    ).toEqual(['Ben Test', 'Carla Te']);
   });
 
   it('gespeicherte Regeln stehen in den Feldern – Person ohne eigene Werte zeigt den Standard als graue Vorgabe', async () => {
     zeige({
       lesen: () =>
-        Promise.resolve(stand(regeln({ an: true, monate: 6, min: 1, max: 3, personen: { '8': [2, null] } }), 4)),
+        Promise.resolve(
+          stand(regeln({ an: true, monate: 6, min: 1, max: 3, personen: { '8': [2, null] } }), 4),
+        ),
     });
     await aufgeklappt();
     expect(screen.getByRole('radio', { name: /6 Monate/ })).toHaveProperty('checked', true);
@@ -214,7 +242,14 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     const [gruppe, neu, von, erwartet] = speichern.mock.calls[0];
     expect(gruppe).toBe(4);
     expect(neu).toEqual({
-      ziel: { an: true, monate: 6, zaehlen: 'dienst', min: 1, max: 3, personen: { '8': [2, null] } },
+      ziel: {
+        an: true,
+        monate: 6,
+        zaehlen: 'dienst',
+        min: 1,
+        max: 3,
+        personen: { '8': [2, null] },
+      },
     });
     // Das Gespeicherte ist genau das, was der Leser wieder annimmt.
     expect(zauberRegelnAus(neu)).toEqual(neu);
@@ -245,7 +280,9 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
     fireEvent.click(schalter());
     fireEvent.click(screen.getByRole('radio', { name: /Immer nach der Uhr/ }));
-    expect(within(leiste()!).getByRole('status').textContent).toBe('2 Änderungen nicht gespeichert');
+    expect(within(leiste()!).getByRole('status').textContent).toBe(
+      '2 Änderungen nicht gespeichert',
+    );
   });
 });
 
@@ -255,7 +292,9 @@ describe('Prüfung vor dem Speichern', () => {
     await aufgeklappt();
     tippe(standardFeld('mindestens'), '3');
     tippe(standardFeld('höchstens'), '2');
-    expect((await screen.findAllByText('Der Mindestwert ist größer als der Höchstwert.')).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText('Der Mindestwert ist größer als der Höchstwert.')).length,
+    ).toBeGreaterThan(0);
     expect(speichernKnopf().disabled).toBe(true);
     fireEvent.click(speichernKnopf());
     expect(speichern).not.toHaveBeenCalled();
@@ -271,7 +310,9 @@ describe('Prüfung vor dem Speichern', () => {
     await screen.findByRole('list', { name: 'Ziele je Person' });
     tippe(feld('Ben Test: mindestens'), '3');
     const zeile = feld('Ben Test: mindestens').closest('li')!;
-    expect(within(zeile).getByRole('alert').textContent).toBe('Der Mindestwert ist größer als der Höchstwert.');
+    expect(within(zeile).getByRole('alert').textContent).toBe(
+      'Der Mindestwert ist größer als der Höchstwert.',
+    );
     expect(speichernKnopf().disabled).toBe(true);
     expect(speichern).not.toHaveBeenCalled();
   });
@@ -305,7 +346,8 @@ describe('Fehlerzweige – jeder einzeln', () => {
 
   it('unlesbarer Wert (vielleicht aus einer neueren Fassung): gesperrt, wird nie überschrieben', async () => {
     const { speichern } = zeige({
-      lesen: () => Promise.resolve({ ...stand(), gespeichert: version(standardRegeln(), 7), unlesbar: true }),
+      lesen: () =>
+        Promise.resolve({ ...stand(), gespeichert: version(standardRegeln(), 7), unlesbar: true }),
     });
     await screen.findByText(ZAUBER_UNLESBAR);
     expect(screen.queryByRole('button', { name: 'Ziel je Person und Zeitraum' })).toBeNull();
@@ -333,7 +375,8 @@ describe('Fehlerzweige – jeder einzeln', () => {
 
   it('Konflikt, aber es steht schon genau das da (früherer Versuch kam an): fertig, keine Meldung', async () => {
     zeige({
-      speichern: (_g, neu) => Promise.resolve({ ok: false, grund: 'konflikt', jetzt: version(neu, 2) }),
+      speichern: (_g, neu) =>
+        Promise.resolve({ ok: false, grund: 'konflikt', jetzt: version(neu, 2) }),
     });
     await abschnitt();
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
@@ -353,7 +396,9 @@ describe('Fehlerzweige – jeder einzeln', () => {
     fireEvent.click(schalter());
     await aufgeklappt();
     fireEvent.click(speichernKnopf());
-    await screen.findByText(/Zauberstab für Musik: Das ist zu groß für einen Wert in ChurchTools\./);
+    await screen.findByText(
+      /Zauberstab für Musik: Das ist zu groß für einen Wert in ChurchTools\./,
+    );
     expect(leiste()).toBeTruthy();
     expect(speichern).toHaveBeenCalledTimes(1);
   });
@@ -412,17 +457,25 @@ describe('Am Handy', () => {
     })) as unknown as typeof window.matchMedia;
     const { speichern } = zeige({
       lesen: () =>
-        Promise.resolve(stand(regeln({ an: true, min: 1, max: 3, personen: { '8': [2, null] } }), 1)),
+        Promise.resolve(
+          stand(regeln({ an: true, min: 1, max: 3, personen: { '8': [2, null] } }), 1),
+        ),
     });
     await aufgeklappt();
     const tabelle = await screen.findByRole('list', { name: 'Ziele je Person' });
-    expect(within(tabelle).getByRole('button', { name: 'Ben Test: Ziel ändern' }).textContent).toBe('2–3');
-    expect(within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }).textContent).toBe('Standard');
+    expect(within(tabelle).getByRole('button', { name: 'Ben Test: Ziel ändern' }).textContent).toBe(
+      '2–3',
+    );
+    expect(
+      within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }).textContent,
+    ).toBe('Standard');
     fireEvent.click(within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }));
     const dialog = await screen.findByRole('dialog');
     tippe(within(dialog).getByLabelText('Carla Test: höchstens'), '5');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }));
-    expect(within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }).textContent).toBe('1–5');
+    expect(
+      within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }).textContent,
+    ).toBe('1–5');
     fireEvent.click(speichernKnopf());
     await waitFor(() => expect(leiste()).toBeNull());
     expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, null], '11': [null, 5] });

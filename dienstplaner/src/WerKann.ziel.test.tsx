@@ -39,10 +39,19 @@ describe('„Wer kann?“ mit Ziel je Person (Z1-1)', () => {
     laden.mockResolvedValue([k(1, 'Anna')]);
     const onWahl = vi.fn();
     const ziel = quelleMit({
-      anzeige: { text: '1/2', stand: 'unter', titel: 'Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2' },
+      anzeige: {
+        text: '1/2',
+        stand: 'unter',
+        titel: 'Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2',
+      },
     });
     render(
-      <WerKann platz={PLATZ} onClose={() => {}} ziel={ziel} eintragen={{ art: 'bereit', onWahl }} />,
+      <WerKann
+        platz={PLATZ}
+        onClose={() => {}}
+        ziel={ziel}
+        eintragen={{ art: 'bereit', onWahl }}
+      />,
     );
     const hinweis = await screen.findByText('· 1/2 Okt–Dez');
     expect(hinweis.getAttribute('title')).toBe(
@@ -57,7 +66,16 @@ describe('„Wer kann?“ mit Ziel je Person (Z1-1)', () => {
 
   it('ohne Regel der Dienstgruppe erscheint nichts Neues', async () => {
     laden.mockResolvedValue([k(1, 'Anna')]);
-    render(<WerKann platz={PLATZ} onClose={() => {}} ziel={quelleMit({ regel: { art: 'aus' }, anzeige: { text: '1/2', stand: 'ok', titel: 'x' } })} />);
+    render(
+      <WerKann
+        platz={PLATZ}
+        onClose={() => {}}
+        ziel={quelleMit({
+          regel: { art: 'aus' },
+          anzeige: { text: '1/2', stand: 'ok', titel: 'x' },
+        })}
+      />,
+    );
     await screen.findByText('Anna');
     expect(document.querySelector('[data-ziel]')).toBeNull();
   });

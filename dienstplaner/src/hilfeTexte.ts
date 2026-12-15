@@ -65,6 +65,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
       'Regler in der Gruppenzeile: Plätze, Dienste ein/aus, Vorlage – wirkt sofort (Plätze auch über die Zeile „Plätze“ in „Personen“).',
       'Zauberstab: schlägt Personen für freie Plätze vor, als Entwurf – wer in „Verfügbarkeit“ Ja gesagt hat, kommt zuerst.',
       'Stift am Namen: Vorlieben der Person – wirkt sofort.',
+      'Ziel je Person (wenn eine Planerin es unter Einstellungen › Zauberstab eingeschaltet hat): In „Personen“ steht bei „Einsätze“ z. B. „1/2“ – bisherige Einsätze im Zeitraum (Okt–Dez) von Ziel; gestrichelt = noch unter dem Mindestwert, orange = über dem Höchstwert. Der Zauberstab richtet sich danach.',
     ],
   },
   {

@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { RohKandidat } from '@shared/dienstplan/werKann';
-import type { EntwurfErgebnis } from '@shared/dienstplan/entwuerfe';
 import { zielEinsaetzeAus } from '@shared/dienstplan/zauberRegeln';
 import { ZauberstabFach, type ZauberZeile } from './ZauberstabFach';
 import { ladeWerKann } from './ladeWerKann';
@@ -41,7 +40,6 @@ const ZEILE: ZauberZeile = {
   gesehen: { art: 'frei' },
   stift: false,
 };
-const ok: EntwurfErgebnis = { ok: true, entwurf: null };
 
 function zeige(ziel?: Parameters<typeof ZauberstabFach>[0]['ziel'], zeilen = [ZEILE]) {
   render(
@@ -66,7 +64,9 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     laden.mockResolvedValue([BEN]);
     zeige(quelleMit({ basis: BASIS }));
     await screen.findByText('1 Vorschlag');
-    expect(screen.getByText('Eigene Regeln: Ziel 1–2 Diensttage je Quartal (Okt–Dez)')).toBeTruthy();
+    expect(
+      screen.getByText('Eigene Regeln: Ziel 1–2 Diensttage je Quartal (Okt–Dez)'),
+    ).toBeTruthy();
   });
 
   it('ausgeschlossen: wer den Höchstwert erreicht hat, steht unter „Passt eher nicht“ mit Text, ein anderer wird vorgeschlagen', async () => {
@@ -89,7 +89,9 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     const dienste = regelStand({ zaehlen: 'dienst', max: 3 }).inhalt.ziel;
     zeige(quelleMit({ regel: { art: 'an', regel: dienste }, basis: BASIS }));
     await screen.findByText('1 Vorschlag');
-    expect(screen.getByRole('option', { name: 'Anna – schon 3 Dienste Okt–Dez (höchstens 3)' })).toBeTruthy();
+    expect(
+      screen.getByRole('option', { name: 'Anna – schon 3 Dienste Okt–Dez (höchstens 3)' }),
+    ).toBeTruthy();
   });
 
   it('Vorrücken: wer unter dem Mindestwert liegt, wird vor dem besseren Punktestand vorgeschlagen – „noch 1 bis zum Ziel“', async () => {
@@ -99,7 +101,9 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     zeige(quelleMit({ basis: eins }));
     await screen.findByText('1 Vorschlag');
     expect(gewaehlt()).toMatch(/^Carla/);
-    expect(screen.getByRole('option', { name: /Carla.*noch 1 bis zum Ziel \(0\/1 Okt–Dez\)/ })).toBeTruthy();
+    expect(
+      screen.getByRole('option', { name: /Carla.*noch 1 bis zum Ziel \(0\/1 Okt–Dez\)/ }),
+    ).toBeTruthy();
     cleanup();
     laden.mockResolvedValue([k(8, 'Ben', 0), CARLA]);
     zeige(undefined);
@@ -125,7 +129,9 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     await screen.findByText('1 Vorschlag');
     expect(gewaehlt()).toMatch(/^Anna/);
     expect(
-      screen.getByText('Einsätze Okt–Dez nicht vollständig geladen – das Ziel greift gerade nicht.'),
+      screen.getByText(
+        'Einsätze Okt–Dez nicht vollständig geladen – das Ziel greift gerade nicht.',
+      ),
     ).toBeTruthy();
   });
 
@@ -160,7 +166,9 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     const [a, b] = screen.getAllByRole<HTMLSelectElement>('combobox');
     expect(a.selectedOptions[0].textContent).toMatch(/^Ben/);
     expect(b.selectedOptions[0].textContent).toMatch(/^Carla/);
-    expect(within(b).getByRole('option', { name: /^Ben – schon 2 Diensttage Okt–Dez/ })).toBeTruthy();
+    expect(
+      within(b).getByRole('option', { name: /^Ben – schon 2 Diensttage Okt–Dez/ }),
+    ).toBeTruthy();
     fireEvent.change(a, { target: { value: '11' } });
     expect(within(b).queryByRole('option', { name: /^Ben – schon/ })).toBeNull();
   });

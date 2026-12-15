@@ -72,7 +72,10 @@ describe('useZielLage – eine Quelle für die Anzeigen (Z1-1)', () => {
       .mockResolvedValue({ plan: BLOCK });
     const h = hook({ zeitraum });
     await act(() => h.result.current.bereit([3], [TAG]));
-    expect(h.result.current.anzeige(3, 5, TAG)).toMatchObject({ text: '?', stand: 'unvollstaendig' });
+    expect(h.result.current.anzeige(3, 5, TAG)).toMatchObject({
+      text: '?',
+      stand: 'unvollstaendig',
+    });
     expect(h.result.current.blockStand(3, TAG)?.lage).toBe('fehler');
     expect(h.result.current.lage(3)?.vollstaendig('2026-10-01')).toBe(false);
     await act(async () => {
@@ -111,7 +114,9 @@ describe('useZielLage – eine Quelle für die Anzeigen (Z1-1)', () => {
       ziel: { art: 'person', personId: 11, name: 'Carla Test' },
     });
     h.rerender({ plan: SICHTBAR, daten: daten([e]) });
-    await waitFor(() => expect(h.result.current.anzeige(3, 11, TAG)).toMatchObject({ text: '1/2', stand: 'ok' }));
+    await waitFor(() =>
+      expect(h.result.current.anzeige(3, 11, TAG)).toMatchObject({ text: '1/2', stand: 'ok' }),
+    );
     expect(h.zeitraum).toHaveBeenCalledTimes(1);
   });
 

@@ -1218,6 +1218,23 @@ function speicherDemo(fall: string) {
       verfuegbarkeit: 'abwesend',
     },
   };
+  const zauberTechnik = {
+    art: 'dienstplaner-zauberstab-3',
+    fassung: 1,
+    version: 1,
+    zeit: zeit(-1, '07:30'),
+    von: { personId: 1, name: 'Alwin Friesen' },
+    inhalt: {
+      ziel: {
+        an: true,
+        monate: 3,
+        zaehlen: 'tag',
+        min: 1,
+        max: 2,
+        personen: { '46': [2, null], '49': [0, null] },
+      },
+    },
+  };
   // Technik: Reihenfolge Anna · Alwin · Spike · David · Ben; Tags Einweisung (E) und Springer (S) – Anna ist nur im Ton
   // „Einweisung“; Ben (49) macht Pause ohne Ende und steht unten, blass. Anna pausiert hier bis nach dem 1. Dezember –
   // der Zauberstab schlägt sie für den Ton am 01.12. nicht vor (PL-3), obwohl sie die beste Punktzahl hat.
@@ -1277,6 +1294,9 @@ function speicherDemo(fall: string) {
         // Das Fenster „Abfrage“ zeigt dafür den Stand; Technik fragt „Nur abwesend“ und hat seit V-4 ebenfalls eine laufende Abfrage.
         { id: 430, dataCategoryId: 43, value: JSON.stringify(abfrageMusik) },
         { id: 431, dataCategoryId: 43, value: JSON.stringify(abfrageTechnik) },
+        // „Zauberstab“ (Z1-1): Technik (3) hat ein Ziel je Person – 3 Monate, je Tag, 1 bis 2; Anna will mindestens 2, Ben darf auch 0.
+        // So stehen in „Personen“ unter (Anna, David), im Ziel (Spike, Ben) und über (Alwin) nebeneinander. Musik hat keine Regel.
+        { id: 432, dataCategoryId: 43, value: JSON.stringify(zauberTechnik) },
       ],
     ],
     [

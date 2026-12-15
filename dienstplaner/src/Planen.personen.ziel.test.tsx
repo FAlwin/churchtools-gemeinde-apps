@@ -5,13 +5,7 @@ import type { Plan } from '@shared/dienstplan/plan';
 import type { RohTermin } from '@shared/dienstplan/termine';
 import type { GruppenStand, PersonenDaten } from '@shared/dienstplan/personenDaten';
 import { Planen } from './Planen';
-import {
-  OHNE_REGEL,
-  planVon,
-  regelStand,
-  ROH_QUARTAL,
-  termin,
-} from './zielLage.testutil';
+import { OHNE_REGEL, planVon, regelStand, ROH_QUARTAL, termin } from './zielLage.testutil';
 
 const regeln = vi.hoisted(() => vi.fn());
 vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegeln: regeln, speichereZauberRegeln: vi.fn() }));
@@ -20,18 +14,22 @@ vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegeln: regeln, speichereZauber
  * **Ziel je Person in „Personen“** (Z1-1): In Blöcken einer Dienstgruppe mit Regel zeigt „Einsätze“ „1/2“ statt der Zahl, in
  * Blöcken ohne Regel bleibt alles wie vorher. Echter Plan, echter `useZielLage`; ChurchTools nur als Lader nachgebaut.
  */
-const mitGesang = (t: RohTermin): RohTermin =>
-  ({
-    ...t,
-    eventServices: [
-      ...(t.eventServices ?? []),
-      { serviceId: 9, personId: 5, name: 'Anna Test', isAccepted: true, index: null },
-    ],
-  }) as RohTermin;
+const mitGesang = (t: RohTermin): RohTermin => ({
+  ...t,
+  eventServices: [
+    ...(t.eventServices ?? []),
+    { serviceId: 9, personId: 5, name: 'Anna Test', isAccepted: true, index: null },
+  ],
+});
 const SICHTBAR = planVon([mitGesang(termin(20, '2026-10-18', [[5, 'Anna Test']]))]);
 const BLOCK = planVon(ROH_QUARTAL);
 
-const person = (id: number, name: string) => ({ id, name, bild: null, initialen: name.slice(0, 2) });
+const person = (id: number, name: string) => ({
+  id,
+  name,
+  bild: null,
+  initialen: name.slice(0, 2),
+});
 const da = (m: ReturnType<typeof person>[]): GruppenStand => ({
   art: 'da',
   mitglieder: m,

@@ -36,25 +36,31 @@ export const planVon = (roh: RohTermin[]): Plan =>
   });
 
 /** Ein Gottesdienst mit Plätzen im Dienst Ton (6): `[personId | null, name]`. */
-export const termin = (id: number, tag: string, ton: [number | null, string | null][]): RohTermin =>
-  ({
-    id,
-    name: 'Gottesdienst',
-    startDate: `${tag}T08:00:00Z`,
-    endDate: `${tag}T09:30:00Z`,
-    eventServices: ton.map(([personId, name], i) => ({
-      serviceId: 6,
-      personId,
-      name,
-      isAccepted: personId !== null,
-      index: i + 1,
-    })),
-  }) as RohTermin;
+export const termin = (
+  id: number,
+  tag: string,
+  ton: [number | null, string | null][],
+): RohTermin => ({
+  id,
+  name: 'Gottesdienst',
+  startDate: `${tag}T08:00:00Z`,
+  endDate: `${tag}T09:30:00Z`,
+  eventServices: ton.map(([personId, name], i) => ({
+    serviceId: 6,
+    personId,
+    name,
+    isAccepted: personId !== null,
+    index: i + 1,
+  })),
+});
 
 /** Anna (5) an drei Tagen, Ben (8) an einem, Carla (11) an keinem – im Quartal Okt–Dez 2026. */
 export const ROH_QUARTAL: RohTermin[] = [
   termin(30, '2026-10-18', [[5, 'Anna Test']]),
-  termin(31, '2026-11-01', [[5, 'Anna Test'], [null, null]]),
+  termin(31, '2026-11-01', [
+    [5, 'Anna Test'],
+    [null, null],
+  ]),
   termin(32, '2026-11-08', [[5, 'Anna Test']]),
   termin(33, '2026-11-15', [[8, 'Ben Test']]),
 ];

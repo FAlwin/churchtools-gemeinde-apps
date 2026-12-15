@@ -63,12 +63,15 @@ describe('Demo: Event aus der Reihe anlegen', () => {
     const heute = heuteImKalender();
     const frei = plusTage(heute, 21);
     const belegt = plusTage(heute, 28);
+    // Vorher/nachher statt „leer“: Die Demo hat auch Events an festen Tagen (z. B. 7001 am 13.01.2027), die je nach
+    // „heute“ ins Fenster um den belegten Tag fallen – „leer“ machte den Test vom Datum abhängig (rot ab 15.12.2026).
+    const amTag = () => ctDaten<unknown[]>(eventsPfad(plusTage(belegt, -1), plusTage(belegt, 1)));
+    const vorher = await amTag();
     const r = await anlegen([frei, belegt]);
     expect(r.map((x) => x.art)).toEqual(['angelegt', 'schonDa']);
     expect(r[1]).toMatchObject({ titel: 'Technik im Advent – Aufbau Heiligabend' });
     // Für den belegten Tag entstand kein Event.
-    const am = await ctDaten<unknown[]>(eventsPfad(plusTage(belegt, -1), plusTage(belegt, 1)));
-    expect(am).toEqual([]);
+    expect(await amTag()).toEqual(vorher);
   });
 
   it('noch einmal für denselben Abend: jetzt steht der Termin da – nichts wird doppelt angelegt', async () => {

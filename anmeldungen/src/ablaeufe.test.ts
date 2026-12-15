@@ -27,6 +27,7 @@ vi.mock('@ui/ct/verbindung', () => ({
   ctAnfrage: vi.fn(),
   ctDaten: vi.fn(),
   ctAlleSeiten: vi.fn(),
+  ctBasis: () => 'https://test-ecg-donrath.church.tools',
 }));
 vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
@@ -188,7 +189,11 @@ beforeEach(() => {
       .filter((l) => l.routine === Number(m[1]) && (m[2] || l.status !== 'not-started'))
       .map((l) => ({ status: l.status, routineStepId: l.schritt }));
   });
-  ei.systemfelderNachziehen.mockResolvedValue(neueEinstellungen('kinder'));
+  // E113: Die Formular-Adresse steht in den Einstellungen der Veranstaltung – daraus das Ziel des Links in der Mail.
+  ei.systemfelderNachziehen.mockResolvedValue({
+    ...neueEinstellungen('kinder'),
+    formularAdresse: 'https://anmeldung.beispiel.de/',
+  });
   ei.teilnehmerRolle.mockResolvedValue(32);
   ei.anmeldungenIn.mockResolvedValue(0);
   ru.platzhalterLaden.mockResolvedValue(PLATZHALTER);
@@ -341,6 +346,12 @@ describe('ablaeufeEinrichten', () => {
     expect(aufrufe.at(-1)).toBe('PATCH /groups/165');
     // Das Feld „Link zur Anmeldung“ wird vorher angelegt.
     expect(ei.systemfelderNachziehen).toHaveBeenCalledWith(165);
+    // Sicherheit (15.12.2026): Das Ziel des Links baut die Erweiterung – Formular-Adresse, Instanz, Gruppe –, aus dem Feld
+    // kommt nur der Schlüssel dahinter.
+    for (const r of liste)
+      expect(String(mail(r).body)).toContain(
+        `<a href="https://anmeldung.beispiel.de/#test-ecg-donrath.church.tools/165/abmelden/${PLATZHALTER.get('Link zur Anmeldung')}">`,
+      );
   });
 
   it('noch einmal (Text geändert): keine neue Routine, der Mail-Schritt behält seine Nummer', async () => {

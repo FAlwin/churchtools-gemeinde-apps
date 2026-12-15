@@ -335,8 +335,14 @@ Mit dem Löschdatum schließt die Anmeldung spätestens am Tag davor (23:59 Uhr)
 späteren Anmeldeschluss vor, und im Fenster „Anmeldung“ lässt sich kein späterer speichern. Sonst bekäme, wer sich am
 Löschdatum noch anmeldet, die Bestätigung und wäre im selben Augenblick wieder entfernt (echte Prüfung 28.10.2026).
 
-**„Deine Anmeldung“:** Den Link dazu schreibt das Formular beim Anmelden in das Feld „Link zur Anmeldung“, die
-Bestätigung setzt ihn ein. Ohne eingerichtete Mails steht er als „Austreten“ in der Standard-Mail von ChurchTools.
+**„Deine Anmeldung“:** Beim Anmelden schreibt das Formular nur den **Schlüssel** der Person in das Feld „Link zur
+Anmeldung“. Den Link davor baut die Bestätigung selbst – aus der Formular-Adresse in den Einstellungen der Veranstaltung,
+der Instanz und der Nummer der Veranstaltung (Sicherheit, 15.12.2026: Das Feld kann ein Gast per direktem Aufruf frei
+füllen; stünde dort der ganze Link, könnte er jedes Ziel in eine Mail der Gemeinde setzen). Ändert ihr die Formular-Adresse
+der Gemeinde, kommt sie beim nächsten **Speichern** in die Veranstaltung, beim nächsten **Öffnen** schreibt der Abgleich
+die Mails neu. Ohne Formular-Adresse fehlt der Absatz mit dem Link. Ältere Anmeldungen, in deren Feld noch der ganze Link
+steht, bekommen in späteren Mails (Erinnerung, Nachrücken) keinen funktionierenden Link mehr – betrifft nur die
+Test-Instanz. Ohne eingerichtete Mails steht er als „Austreten“ in der Standard-Mail von ChurchTools.
 Er führt auf eure Formular-Seite
 (`…/#<instanz>/<Nummer>/abmelden/<Schlüssel>`) im Design der Veranstaltung: Dort sieht man, wer angemeldet ist, kann
 einzelne Personen **absagen** (mit Rückfrage), sieht die **Bankdaten** (wenn etwas kostet) und an wen man für

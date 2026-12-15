@@ -4,7 +4,7 @@ import {
   OHNE_EIGENEN_TEXT,
   QR_CODE,
   ROUTINEN,
-  ablaufMails,
+  ablaufMails as ablaufMailsRoh,
   anmeldeschlussAm,
   archivStand,
   anmeldeschlussVorLoeschen,
@@ -47,6 +47,12 @@ const CT = new Map<string, string>([
 const platz = (name: string) => CT.get(name)!;
 const bedingung = (name: string) => platz(name).replace(/^\{+|\}+$/g, '');
 
+/** Wie in der Erweiterung (`mailPlatzhalterLaden`): Instanz und Gruppe für den Link zu „Deine Anmeldung“. */
+const ORT = { instanz: 'test-ecg-donrath.church.tools', gruppeId: 165 };
+const ADRESSE = 'https://anmeldung.beispiel.de/';
+const ablaufMails = (...a: Parameters<typeof ablaufMailsRoh>) =>
+  ablaufMailsRoh(a[0], a[1], a[2], a[3], a[4], a[5], a[6] === undefined ? ORT : a[6]);
+
 function mitKonto() {
   const e = einstellungen();
   e.bezahlung = {
@@ -57,6 +63,7 @@ function mitKonto() {
     fristTage: 14,
     zweck: 'Kinderfreizeit [Nachname]',
   };
+  e.formularAdresse = ADRESSE;
   return e;
 }
 
@@ -107,11 +114,37 @@ describe('ablaufMails – Bestätigung (Platz)', () => {
 
   it('Link zu „Deine Anmeldung“ nur, wenn das Feld gefüllt ist (Anmeldungen durchs Team haben keinen)', () => {
     const { platz: p, warte } = ablaufMails(mitKonto(), 'X', CT);
-    const link = platz('Link zur Anmeldung');
+    // Das Ziel kommt aus unseren Einstellungen, aus dem Feld (vom Gast geschrieben) nur der Schlüssel dahinter.
+    const link = `${ADRESSE}#test-ecg-donrath.church.tools/165/abmelden/${platz('Link zur Anmeldung')}`;
     expect(p.html).toContain(
       `{{#if ${bedingung('Link zur Anmeldung')}}}<p>Deine Anmeldung ansehen oder absagen:<br><a href="${link}">${link}</a></p>{{/if}}`,
     );
     expect(warte.html).toContain('Deine Anmeldung ansehen oder zurückziehen:');
+    expect(warte.html).toContain(`<a href="${link}">`);
+  });
+
+  it('Sicherheit (15.12.2026): kein href beginnt mit dem Feld – jeder Link fängt mit der Formular-Adresse an', () => {
+    const m = ablaufMails(mitKonto(), 'X', CT, undefined, true);
+    for (const html of [m.platz.html, m.warte.html, m.erinnerung.html]) {
+      const ziele = [...html.matchAll(/href="([^"]*)"/g)].map((x) => x[1]);
+      expect(ziele.length).toBeGreaterThan(0);
+      for (const z of ziele) expect(z.startsWith(ADRESSE)).toBe(true);
+    }
+  });
+
+  it('ohne Formular-Adresse oder ohne Instanz: kein Link-Absatz (ein Link nur aus dem Schlüssel führte nirgendwohin)', () => {
+    const ohneAdresse = mitKonto();
+    delete ohneAdresse.formularAdresse;
+    for (const m of [
+      ablaufMails(ohneAdresse, 'X', CT),
+      ablaufMailsRoh(mitKonto(), 'X', CT, undefined, false, undefined, null),
+    ]) {
+      expect(m.unbekannt).toEqual([]);
+      for (const html of [m.platz.html, m.warte.html, m.erinnerung.html]) {
+        expect(html).not.toContain('Deine Anmeldung ansehen');
+        expect(html).not.toContain(platz('Link zur Anmeldung'));
+      }
+    }
   });
 
   it('Warteliste: Platz auf der Warteliste, bezahlt wird erst beim Nachrücken', () => {

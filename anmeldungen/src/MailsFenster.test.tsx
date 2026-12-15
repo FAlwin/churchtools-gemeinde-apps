@@ -87,6 +87,7 @@ beforeEach(() => {
       ['Telefon', '{{{groupMemberField.telefon}}}'],
     ]),
     spalten: new Map([[603, 'Telefon']]),
+    ort: { instanz: 'test-ecg-donrath.church.tools', gruppeId: 165 },
   });
   ru.vorschauLaden.mockResolvedValue({ betreff: 'B', html: '<p>gerendert</p>' });
 });
@@ -186,7 +187,10 @@ describe('MailsFenster', () => {
   });
 
   it('Vorschau: rechnet ChurchTools mit dem Text, der gerade im Fenster steht – für eine echte Anmeldung', async () => {
-    zeigen();
+    zeigen(STAND, {
+      ...neueEinstellungen('kinder'),
+      formularAdresse: 'https://anmeldung.beispiel.de/',
+    });
     fireEvent.change(feld('Eigener Absatz (freiwillig)'), {
       target: { value: 'Neu: Taschenlampe.' },
     });
@@ -195,6 +199,10 @@ describe('MailsFenster', () => {
     const [gruppe, person, betreff, html] = ru.vorschauLaden.mock.calls[0];
     expect([gruppe, person, betreff]).toEqual([165, 41, 'Kinderfreizeit: Anmeldung bestätigt']);
     expect(html).toContain('<p>Neu: Taschenlampe.</p>');
+    // Wie beim Speichern (Sicherheit 15.12.2026): das Ziel des Links aus Formular-Adresse, Instanz und Gruppe.
+    expect(html).toContain(
+      '<a href="https://anmeldung.beispiel.de/#test-ecg-donrath.church.tools/165/abmelden/{{{groupMemberField.f9}}}">',
+    );
     expect(ab.vorschauPerson).toHaveBeenCalledWith(165, 'platz', 7);
     expect(await screen.findByTitle('Vorschau der Mail')).toBeTruthy();
   });

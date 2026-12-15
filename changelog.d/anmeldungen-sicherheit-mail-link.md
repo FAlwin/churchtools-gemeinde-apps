@@ -1,0 +1,3 @@
+### Behoben (Anmeldungen)
+
+- **Link „Deine Anmeldung“ in den Mails zeigt immer auf eure Formular-Seite:** Bisher stand der ganze Link im Feld „Link zur Anmeldung“, das beim Anmelden vom Formular geschrieben wird. Wer die Schnittstelle direkt aufrief, konnte dort ein beliebiges Ziel eintragen, und ChurchTools hätte es in der Bestätigung im Namen der Gemeinde verschickt. Jetzt schreibt das Formular nur noch den Schlüssel; den Link davor baut die Mail aus der Formular-Adresse der Veranstaltung. Formular und Erweiterung gehören dafür zusammen in ein Update. Ältere Anmeldungen (mit dem ganzen Link im Feld) bekommen in späteren Mails keinen funktionierenden Link mehr.

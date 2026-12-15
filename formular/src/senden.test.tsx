@@ -160,8 +160,9 @@ describe('Echt anmelden (A6-2)', () => {
       'Maria Beispiel',
       '0151 111',
     ]);
-    // A9-1: der fertige Link zu „Deine Anmeldung“ mit dem Schlüssel dieser Anmeldung – für die Bestätigungsmail.
-    expect(w('612')).toBe(`${window.location.origin}/#test.church.tools/66/abmelden/T1`);
+    // A9-1: der Schlüssel dieser Anmeldung für den Link zu „Deine Anmeldung“ – nur der Schlüssel, das Ziel des Links baut
+    // die Bestätigungsmail (Sicherheit 15.12.2026).
+    expect(w('612')).toBe('T1');
     // Nach einer echten Anmeldung kein „Zurück“ (sonst zweite Anmeldung).
     expect(screen.queryByRole('button', { name: 'Zurück zum Formular' })).toBeNull();
   });
@@ -347,13 +348,10 @@ describe('Mehrere Personen (#602) – jede einzeln, Plätze beim Hinzufügen', (
       (a) => a.body as { token: string; forms: { form: { id: string }[] }[] },
     );
     expect(b.map((x) => x.token)).toEqual(['T1', 'T2']);
-    // A9-1: Jede Person bekommt den Link mit IHREM Schlüssel – „Deine Anmeldung“ zeigt sonst die falsche Person.
+    // A9-1: Jede Person bekommt IHREN Schlüssel – „Deine Anmeldung“ zeigt sonst die falsche Person.
     const link = (i: number) =>
       (b[i].forms[0].form as { id: string; value?: string }[]).find((x) => x.id === '612')?.value;
-    expect([link(0), link(1)]).toEqual([
-      `${window.location.origin}/#test.church.tools/66/abmelden/T1`,
-      `${window.location.origin}/#test.church.tools/66/abmelden/T2`,
-    ]);
+    expect([link(0), link(1)]).toEqual(['T1', 'T2']);
     const hat = (i: number, id: string) => b[i].forms[0].form.some((x) => x.id === id);
     expect([hat(0, '580'), hat(1, '580'), hat(0, '603'), hat(1, '603')]).toEqual([
       true,

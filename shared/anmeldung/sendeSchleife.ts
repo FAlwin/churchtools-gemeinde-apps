@@ -16,7 +16,6 @@
 import {
   platzPlan,
   platzStandAus,
-  abmeldeLink,
   abmeldeVorlage,
   type OeffentlicheGruppeRoh,
   type PlatzStand,
@@ -303,15 +302,10 @@ export async function abschickenMit(
           // A6-4: „Austreten“ in der Mail von ChurchTools führt auf „Deine Anmeldung“ (gemessen 16.10.2026).
           body: JSON.stringify({
             token,
-            // A9-1: der Link zu „Deine Anmeldung“ mit dem Schlüssel dieser Person – für die Bestätigungsmail.
+            // A9-1: der Schlüssel dieser Person für den Link zu „Deine Anmeldung“ in der Bestätigungsmail. Nur der
+            // Schlüssel – den festen Teil davor setzt die Mail selbst (`abmeldePraefix`, Sicherheit 15.12.2026).
             forms: [
-              formularBasis
-                ? mitLink(
-                    anmeldung,
-                    anmeldung.forms[i],
-                    abmeldeLink(formularBasis, ort.instanz, gruppe, token),
-                  )
-                : anmeldung.forms[i],
+              formularBasis ? mitLink(anmeldung, anmeldung.forms[i], token) : anmeldung.forms[i],
             ],
             hasAcceptedPrivacyForSelf: anmeldung.hasAcceptedPrivacyForSelf,
             hasAcceptedPrivacyForOther: anmeldung.hasAcceptedPrivacyForOther,

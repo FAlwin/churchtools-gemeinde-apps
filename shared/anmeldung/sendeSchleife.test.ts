@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CT, antworten, einstellungen } from './senden.testdaten';
 import { anmeldungAufbauen } from './senden';
 import { EINLADUNG_BESCHREIBUNG, type EinladungKontakt } from './einladung';
+import { ablaufMails } from './ablaeufe';
+import { abmeldeOrtAusLink } from './oeffentlich';
 import {
   LISTE_FEHLT,
   SendeProblem,
@@ -205,6 +207,74 @@ describe('Zugang „login“ (L2, E112)', () => {
     const { netz, aufrufe } = ct();
     await expect(schicken(netz, login([100]))).rejects.toThrow(SendeProblem);
     expect(signups(aufrufe)).toHaveLength(0);
+  });
+});
+
+describe('Link zu „Deine Anmeldung“ – Sicherheit (15.12.2026)', () => {
+  const LINK_FELD = 630;
+  const mitLinkFeld = () => {
+    const e = einstellungen();
+    e.ctFelder = { ...e.ctFelder, link: LINK_FELD };
+    e.formularAdresse = 'https://f.example/';
+    return e;
+  };
+  const formular = {
+    form: [...CT.form, { id: LINK_FELD, type: 'custom', name: 'Link zur Anmeldung' }],
+  };
+
+  it('ins Feld nur der Schlüssel der Person – nie eine Adresse (das Ziel des Links baut die Mail)', async () => {
+    const { netz, aufrufe } = ct({ formular });
+    await abschickenMit(
+      netz,
+      ANONYM,
+      ORT,
+      mitLinkFeld(),
+      antworten(),
+      WAHL,
+      HEUTE,
+      'https://f.example/',
+      {
+        nr: 'N1',
+      },
+    );
+    const s = signups(aufrufe);
+    expect(s).toHaveLength(2);
+    for (const x of s) {
+      const f = (x.body!.forms as { form: { id: unknown; value?: unknown }[] }[])[0];
+      expect(formWert(f, LINK_FELD)).toBe(x.body!.token);
+    }
+  });
+
+  it('Mail + Feld zusammen: der Link öffnet „Deine Anmeldung“ dieser Gruppe mit dem Schlüssel der Person', async () => {
+    const e = mitLinkFeld();
+    const { netz, aufrufe } = ct({ formular });
+    // Schlüssel so lang wie die echten (`abmeldeOrtAusLink` nimmt 8–64 Zeichen) – die Nachbildung zählt sonst „T1“.
+    const echt: Netz = (pfad, init) =>
+      pfad.endsWith('/token')
+        ? Promise.resolve({ data: { token: 'Ab3_schluessel-01' } })
+        : netz(pfad, init);
+    await abschickenMit(echt, ANONYM, ORT, e, antworten(), WAHL, HEUTE, 'https://f.example/', {
+      nr: 'N1',
+    });
+    const x = signups(aufrufe)[0];
+    const feld = formWert(
+      (x.body!.forms as { form: { id: unknown; value?: unknown }[] }[])[0],
+      LINK_FELD,
+    );
+    const ph = '{{{groupMemberField.link}}}';
+    const html = ablaufMails(
+      e,
+      'X',
+      new Map([['Link zur Anmeldung', ph]]),
+      undefined,
+      false,
+      undefined,
+      ORT,
+    ).platz.html;
+    // So füllt ChurchTools die Mail: der Feldwert an die Stelle des Platzhalters.
+    const ziel = /href="([^"]*)"/.exec(html.split(ph).join(String(feld)))![1];
+    expect(ziel.startsWith('https://f.example/#')).toBe(true);
+    expect(abmeldeOrtAusLink(new URL(ziel).hash)).toEqual({ ...ORT, token: x.body!.token });
   });
 });
 

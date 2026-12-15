@@ -89,11 +89,14 @@ export interface Anmeldung {
   linkFeld: string | null;
 }
 
-/** **Den Link zu „Deine Anmeldung“ zu einer Person dazu** (A9-1) – ohne das Feld bleibt die Person, wie sie ist. */
-export function mitLink(a: Anmeldung, form: FormPerson, link: string): FormPerson {
+/**
+ * **Den Schlüssel für den Link zu „Deine Anmeldung“ zu einer Person dazu** (A9-1) – ohne das Feld bleibt die Person, wie
+ * sie ist. Seit 15.12.2026 nur der Schlüssel, nicht der ganze Link: Das Ziel des Links baut die Mail (`abmeldePraefix`).
+ */
+export function mitLink(a: Anmeldung, form: FormPerson, token: string): FormPerson {
   if (!a.linkFeld) return form;
   // `...form`: im Login steht hier auch die `personId` (L2) – sie darf nicht verloren gehen.
-  return { ...form, form: [...form.form, { id: a.linkFeld, type: 'custom', value: link }] };
+  return { ...form, form: [...form.form, { id: a.linkFeld, type: 'custom', value: token }] };
 }
 
 /**

@@ -87,7 +87,7 @@ export interface TeamPerson {
 }
 
 const STAND: Partial<Record<PersonErgebnis, string>> = {
-  angemeldet: 'Platz',
+  angemeldet: 'angemeldet',
   warteliste: 'Warteliste',
   bestaetigen: 'muss die Anmeldung noch per Mail bestätigen',
 };

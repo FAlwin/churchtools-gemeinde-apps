@@ -5,7 +5,14 @@ import { antwortenFuerPlatz, type PersonenAntworten } from './personenAntworten'
 import { leereListe, pauseSetzen } from './personenliste';
 import { antwortBereinigt } from './verfuegbarkeit';
 import { FRUEHER_ABGESAGT, type RohKandidat } from './werKann';
-import { bewerte, vorschlagen, type Eingeplant, type ZauberPlatz } from './zauberstab';
+import {
+  bewerte,
+  vorschlagen,
+  type Eingeplant,
+  type ZauberPlatz,
+  type ZielLage,
+} from './zauberstab';
+import { standardRegeln } from './zauberRegeln';
 
 /**
  * **Der Zauberstab ohne Regeln rechnet wie vor Z1-1** (Alwin 15.12.2026: „ohne Einstellung exakt wie heute“). Die
@@ -174,7 +181,7 @@ const SZENARIEN: Record<string, () => Szenario> = {
 };
 
 /** Der ganze Lauf eines Szenarios als reine Daten: Wahl je Platz und die volle Bewertung je Platz. */
-export function ergebnisVon(name: string, ziel?: Parameters<typeof vorschlagen>[1]['ziel']) {
+export function ergebnisVon(name: string, ziel?: ZielLage) {
   const s = SZENARIEN[name]();
   const opt = ziel ? { ziel } : {};
   const vor = vorschlagen(s.plaetze, { eingeplant: s.eingeplant, fest: s.fest, ...opt });
@@ -187,9 +194,63 @@ export function ergebnisVon(name: string, ziel?: Parameters<typeof vorschlagen>[
 }
 
 describe('Zauberstab ohne Regeln – unverändert (Z1-1)', () => {
+  /** (b) Standard-Regel (`an: false`) mit einer Zählgrundlage. */
+  const standardLage: ZielLage = {
+    regel: standardRegeln().ziel,
+    basis: [],
+    vollstaendig: () => true,
+  };
+  /** (c) Gespeicherte Werte (Gruppe 2/5, Abweichungen, Basis-Einsätze), aber `an: false`. */
+  const gespeichertAus: ZielLage = {
+    regel: {
+      an: false,
+      monate: 1,
+      zaehlen: 'dienst',
+      min: 2,
+      max: 5,
+      personen: { [ANNA]: [3, 3], [BEN]: [null, 0] },
+    },
+    basis: [
+      { personId: ANNA, tag: '2026-11-01', ort: 'x|1|-' },
+      { personId: ANNA, tag: '2026-11-02', ort: 'x|2|-' },
+      { personId: ANNA, tag: '2026-11-03', ort: 'x|3|-' },
+      { personId: BEN, tag: '2026-12-01', ort: 'y|1|-' },
+      { personId: CLARA, tag: '2026-12-02', ort: 'y|2|-' },
+    ],
+    vollstaendig: () => true,
+  };
+  /** (d) Wie (c), aber die Zählung ist unvollständig – auch dann hat nichts Wirkung. */
+  const unvollstaendig: ZielLage = { ...gespeichertAus, vollstaendig: () => false };
+
   for (const name of Object.keys(SZENARIEN)) {
     it(`${name}: ohne ziel-Option`, () => {
       expect(ergebnisVon(name)).toEqual((ERWARTET as Record<string, unknown>)[name]);
     });
+    it(`${name}: Standard-Regel (an: false)`, () => {
+      expect(ergebnisVon(name, standardLage)).toEqual((ERWARTET as Record<string, unknown>)[name]);
+    });
+    it(`${name}: gespeicherte Werte, aber an: false`, () => {
+      expect(ergebnisVon(name, gespeichertAus)).toEqual(
+        (ERWARTET as Record<string, unknown>)[name],
+      );
+    });
+    it(`${name}: an: true, aber Zählung unvollständig – ebenfalls ohne Wirkung (nur die Anzeige-Zahl fehlt)`, () => {
+      const r = ergebnisVon(name, {
+        ...unvollstaendig,
+        regel: { ...unvollstaendig.regel, an: true },
+      });
+      const ohneZiel = JSON.parse(
+        JSON.stringify(r, (k, v) => (k === 'ziel' ? undefined : v)),
+      ) as unknown;
+      expect(ohneZiel).toEqual((ERWARTET as Record<string, unknown>)[name]);
+    });
   }
+
+  it('Gegenprobe-Schutz: an: true mit Zählung ändert das Ergebnis (der Test kann fehlschlagen)', () => {
+    const an: ZielLage = { ...gespeichertAus, regel: { ...gespeichertAus.regel, an: true } };
+    const viele = Object.keys(SZENARIEN).filter(
+      (n) => JSON.stringify(ergebnisVon(n, an)) !== JSON.stringify(ergebnisVon(n)),
+    );
+    expect(viele.length).toBeGreaterThan(0);
+  });
 });

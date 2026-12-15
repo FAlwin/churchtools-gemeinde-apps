@@ -396,7 +396,7 @@ export async function ablaeufeEinrichten(
     const fehler = t && eigenerTextFehler(t);
     if (fehler) throw new ApiError(422, fehler);
   }
-  // Das Feld „Link zur Anmeldung“ muss es geben, bevor eine Mail es als Platzhalter nennt.
+  // Das Feld „Anmelde-Schlüssel“ muss es geben, bevor eine Mail es als Platzhalter nennt.
   const e = await systemfelderNachziehen(id);
   const [g, { platzhalter, spalten, ort }, rolle, zuordnungen] = await Promise.all([
     ctDaten<GruppeRoh>(`/groups/${id}`),
@@ -705,8 +705,10 @@ export async function ablaeufeAbgleichen(
 ): Promise<AblaufStand> {
   const stand = await ablaeufeLesen(id);
   if (!stand.platz || !stand.warte || stand.absenderId === null) return stand;
-  const [e, g, { platzhalter, spalten, ort }, rolle, zuordnungen] = await Promise.all([
-    systemfelderNachziehen(id),
+  // Erst die Systemfelder, dann die Platzhalter: Ein eben angelegtes Feld (z. B. „Anmelde-Schlüssel“, 15.12.2026) fehlte
+  // sonst in den Platzhaltern, und die Mail würde erst beim nächsten Öffnen neu geschrieben.
+  const e = await systemfelderNachziehen(id);
+  const [g, { platzhalter, spalten, ort }, rolle, zuordnungen] = await Promise.all([
     ctDaten<GruppeRoh>(`/groups/${id}`),
     mailPlatzhalterLaden(id),
     teilnehmerRolle(id),

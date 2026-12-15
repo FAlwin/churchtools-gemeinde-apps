@@ -677,26 +677,29 @@ Neue Leiter stehen erst nach dem nächsten Speichern der Veranstaltung darin.
 ### TF-ANM-22 · Link „Deine Anmeldung“ in der Mail: Ziel aus den Einstellungen, nicht aus dem Formular
 
 **Das brauchst du:** Formular **und** Erweiterung „Anmeldungen“ aus demselben Stand in der Test-Instanz; eine freigegebene Veranstaltung
-mit Anmeldeformular und eingerichteten Mails; eine Mail-Adresse, die du lesen kannst (die Test-Instanz verschickt echte Mails). **Nur
-Test-Instanz.**
+mit Anmeldeformular und eingerichteten Mails, in der es schon Anmeldungen von vor dem Update gibt; eine Mail-Adresse, die du lesen kannst
+(die Test-Instanz verschickt echte Mails). **Nur Test-Instanz.**
 
-**Das muss passieren:** Ins Feld „Link zur Anmeldung“ schreibt das Formular nur noch den Schlüssel. Den Link davor baut die Mail aus der
-Formular-Adresse der Veranstaltung – ein Gast kann so kein fremdes Ziel mehr in eine Mail der Gemeinde setzen (Sicherheit 15.12.2026).
+**Das muss passieren:** Ins neue Feld „Anmelde-Schlüssel“ schreibt das Formular nur den Schlüssel. Den Link davor baut die Mail aus der
+Formular-Adresse der Veranstaltung – ein Gast kann so kein fremdes Ziel mehr in eine Mail der Gemeinde setzen (Sicherheit 15.12.2026). Das
+alte Feld „Link zur Anmeldung“ wird nicht mehr geschrieben. Neue Veranstaltungen starten ohne die Standard-Mail von ChurchTools.
 
-1. Die Veranstaltung in der Erweiterung **öffnen** (der Abgleich schreibt die Mails mit dem neuen Link). Fenster „Mails“ → **Vorschau**
-   der Bestätigung: Der Link beginnt mit eurer Formular-Adresse, danach `#<instanz>/<Nummer>/abmelden/`.
+1. Die Veranstaltung in der Erweiterung **öffnen**: Der Abgleich legt die Spalte „Anmelde-Schlüssel“ an und schreibt die Mails neu.
+   Fenster „Mails“ → **Vorschau** der Bestätigung: Der Link beginnt mit eurer Formular-Adresse, danach `#<instanz>/<Nummer>/abmelden/`.
 2. Über den öffentlichen Link **eine Person neu anmelden**. In der Mail steht „Deine Anmeldung ansehen oder absagen:“ mit einem Link,
    der mit eurer Formular-Adresse beginnt; er öffnet „Deine Anmeldung“ mit der richtigen Person.
-3. In der Mitgliederliste von ChurchTools bei dieser Person die Spalte „Link zur Anmeldung“ ansehen: Dort steht nur eine Zeichenfolge
-   (der Schlüssel), **keine** Adresse.
-4. Eine **ältere** Anmeldung (vor dem Update, ganzer Link im Feld): In späteren Mails (Erinnerung, Nachrücken) ist der Link kaputt –
-   bekannt und hingenommen, Live hat noch keine Veranstaltungen.
+3. In der Mitgliederliste von ChurchTools bei dieser Person: In „Anmelde-Schlüssel“ steht nur eine Zeichenfolge (keine Adresse),
+   „Link zur Anmeldung“ ist leer.
+4. Eine **ältere** Anmeldung (vor dem Update) bekommt eine weitere Mail (z. B. Nachrücken aus der Warteliste): Die Mail kommt **ohne**
+   den Absatz „Deine Anmeldung ansehen …“ – kein doppelter, kaputter Link.
+5. Eine **neue** Veranstaltung anlegen: In ChurchTools unter den Einstellungen der Gruppe ist die Standard-Mail bei der Anmeldung aus.
+   Freigeben (mit dem Recht „Routinen verwalten“): Sie bleibt aus, die eigenen Mails sind eingerichtet.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/anmeldung/oeffentlich.ts`, `shared/anmeldung/ablaeufe.ts`, `shared/anmeldung/sendeSchleife.ts`, `shared/anmeldung/senden.ts`, `anmeldungen/src/ablaeufe.ts`, `anmeldungen/src/MailsFenster.tsx`
-- **Automatisiert:** ja – `shared/anmeldung/ablaeufe.test.ts` (Link aus Adresse + Instanz + Gruppe, kein `href` ohne Formular-Adresse, ohne Adresse kein Absatz), `shared/anmeldung/sendeSchleife.test.ts` (ins Feld nur der Schlüssel; Mail + Feld zusammen öffnen „Deine Anmeldung“), `anmeldungen/src/ablaeufe.test.ts` (Speichern und Abgleich), `MailsFenster.test.tsx` (Vorschau), `formular/src/senden.test.tsx`; was ChurchTools beim Einsetzen tatsächlich in den Link schreibt, nur in der Test-Instanz
+- **Betrifft:** `shared/anmeldung/oeffentlich.ts`, `shared/anmeldung/ablaeufe.ts`, `shared/anmeldung/formular.ts`, `shared/anmeldung/sendeSchleife.ts`, `shared/anmeldung/senden.ts`, `anmeldungen/src/ablaeufe.ts`, `anmeldungen/src/MailsFenster.tsx`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/FreigebenFenster.tsx`
+- **Automatisiert:** ja – `shared/anmeldung/ablaeufe.test.ts` (Link aus Adresse + Instanz + Gruppe, kein `href` ohne Formular-Adresse, altes Feld in keiner Mail, ohne Adresse kein Absatz), `shared/anmeldung/sendeSchleife.test.ts` (ins Feld nur der Schlüssel; Mail + Feld zusammen öffnen „Deine Anmeldung“), `anmeldungen/src/ablaeufe.test.ts` (Speichern; Abgleich legt das Feld vor den Platzhaltern an), `MailsFenster.test.tsx` (Vorschau), `formular/src/senden.test.tsx`, `einrichten.test.ts` (Standard-Mail aus beim Anlegen und Kopieren, wieder an), `VeranstaltungSeite.test.tsx` (Freigeben ohne Recht schaltet sie vor dem Freigeben an); was ChurchTools beim Einsetzen tatsächlich in den Link schreibt, nur in der Test-Instanz
 - **Historie:** neu mit dem Sicherheits-Fix 15.12.2026 (gemessen über `POST /emails/preview`: der Feldwert landete 1:1 im `href`)
 
 </details>

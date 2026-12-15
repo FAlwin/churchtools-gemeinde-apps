@@ -105,6 +105,7 @@ interface GruppeRoh {
     signUpOpeningDate?: string | null;
     signUpClosingDate?: string | null;
     emailVerificationMode?: string;
+    sendDefaultSignUpMail?: boolean;
     visibility?: string;
     newMember?: {
       statusId?: number | null;
@@ -563,14 +564,43 @@ export async function systemfelderNachziehen(id: number): Promise<OeffentlicheEi
  * ältere Veranstaltungen stehen auf `all`. Dann scheitert schon `POST /publicgroups/{id}/token` mit „PersonId or eMail
  * must be present. Not both.“ (echte Prüfung A9-1, 24.10.2026, Kopie von Gruppe 60). Darum beim Anlegen, Kopieren und
  * Freigeben – die eine Stelle dafür, jedes Mal nachgelesen.
+ *
+ * `standardMailAus` (Sicherheit 15.12.2026, nur beim Anlegen und Kopieren): im selben Aufruf auch die Standard-Mail von
+ * ChurchTools aus. Sie übernimmt das `signOutUrlTemplate` aus dem Aufruf des Gasts wörtlich als „Austreten“-Link
+ * (gemessen 09.10.2026) – ein frei wählbares Ziel in einer Mail der Gemeinde. Verloren geht dabei nichts: Im Entwurf kann
+ * sich niemand anmelden (Schlüssel → 403, gemessen A0 #7); beim Freigeben richtet die Erweiterung die eigenen Mails ein
+ * oder schaltet – ohne das Recht dazu – die Standard-Mail wieder an (`standardMailAn`).
  */
-export async function ohneBestaetigungsmail(id: number): Promise<void> {
+export async function ohneBestaetigungsmail(
+  id: number,
+  { standardMailAus = false } = {},
+): Promise<void> {
   await ctAnfrage(`/groups/${id}`, {
     method: 'PATCH',
-    body: json({ emailVerificationMode: 'existing' }),
+    body: json({
+      emailVerificationMode: 'existing',
+      ...(standardMailAus ? { sendDefaultSignUpMail: false } : {}),
+    }),
   });
-  if ((await gruppe(id)).settings?.emailVerificationMode !== 'existing')
+  const s = (await gruppe(id)).settings;
+  if (s?.emailVerificationMode !== 'existing')
     throw new NichtUebernommen('die Anmeldung ohne Bestätigungsmail');
+  if (standardMailAus && s?.sendDefaultSignUpMail !== false)
+    throw new NichtUebernommen('das Abschalten der Standard-Mail von ChurchTools');
+}
+
+/**
+ * **Standard-Mail von ChurchTools wieder an** – beim Freigeben ohne das Recht, Abläufe einzurichten: Sonst bekäme nach dem
+ * Anlegen (`ohneBestaetigungsmail` mit `standardMailAus`) niemand eine Bestätigung. Bekannte Grenze: Diese Mail trägt den
+ * „Austreten“-Link aus dem Aufruf des Gasts (docs/betrieb/ANMELDUNGEN.md). Nachgelesen.
+ */
+export async function standardMailAn(id: number): Promise<void> {
+  await ctAnfrage(`/groups/${id}`, {
+    method: 'PATCH',
+    body: json({ sendDefaultSignUpMail: true }),
+  });
+  if ((await gruppe(id)).settings?.sendDefaultSignUpMail !== true)
+    throw new NichtUebernommen('das Einschalten der Standard-Mail von ChurchTools');
 }
 
 /**
@@ -597,7 +627,7 @@ export async function legeVeranstaltungAn(a: {
   const zweck = `${a.name.slice(0, ZWECK_MAX - NACHNAME.length - 1)} ${NACHNAME}`;
   const e = { ...vorlage, bezahlung: { ...vorlage.bezahlung, zweck } };
   await einstellungenSchreiben(id, e);
-  await ohneBestaetigungsmail(id);
+  await ohneBestaetigungsmail(id, { standardMailAus: true });
   await einstellungenSchreiben(id, { ...e, ctFelder: await systemfelderAnlegen(id) });
   return id;
 }
@@ -630,8 +660,9 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
   });
   const id = kopie?.data?.id;
   if (typeof id !== 'number') throw new NichtUebernommen('die Kopie');
-  // Die Kopie übernimmt den Modus der Vorlage – bei alten Vorlagen `all`, dann nimmt das Formular nichts an.
-  await ohneBestaetigungsmail(id);
+  // Die Kopie übernimmt den Modus der Vorlage – bei alten Vorlagen `all`, dann nimmt das Formular nichts an. Ebenso die
+  // Standard-Mail: aus, wie beim Anlegen.
+  await ohneBestaetigungsmail(id, { standardMailAus: true });
   const [alt, neu] = await Promise.all([gruppenfelder(quelleId), gruppenfelder(id)]);
   await einstellungenSchreiben(id, {
     // Ohne Datum (die Kopie fände sonst „gestern“ statt) – und ohne „verschoben“ der Vorlage (K1).

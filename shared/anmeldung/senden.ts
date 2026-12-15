@@ -83,15 +83,17 @@ export interface Anmeldung {
   /** Nur im Login (L2): auch die weiteren Personen (Familie) angemeldet zu haben, zählt als eingewilligt (gemessen L2-0 (h)). */
   hasAcceptedPrivacyForOther?: true;
   /**
-   * A9-1: das Feld „Link zur Anmeldung“ im Anmeldeformular von ChurchTools, `null` bei älteren Veranstaltungen ohne
-   * das Feld. Den Wert setzt erst, wer den Schlüssel der Person kennt (`mitLink`) – er entsteht je Person beim Senden.
+   * Das Feld „Anmelde-Schlüssel“ im Anmeldeformular von ChurchTools (Sicherheit 15.12.2026, vorher „Link zur Anmeldung“),
+   * `null` bei älteren Veranstaltungen ohne das Feld. Den Wert setzt erst, wer den Schlüssel der Person kennt (`mitLink`)
+   * – er entsteht je Person beim Senden.
    */
   linkFeld: string | null;
 }
 
 /**
  * **Den Schlüssel für den Link zu „Deine Anmeldung“ zu einer Person dazu** (A9-1) – ohne das Feld bleibt die Person, wie
- * sie ist. Seit 15.12.2026 nur der Schlüssel, nicht der ganze Link: Das Ziel des Links baut die Mail (`abmeldePraefix`).
+ * sie ist. Seit 15.12.2026 nur der Schlüssel, ins eigene Feld „Anmelde-Schlüssel“: Das Ziel des Links baut die Mail
+ * (`abmeldePraefix`).
  */
 export function mitLink(a: Anmeldung, form: FormPerson, token: string): FormPerson {
   if (!a.linkFeld) return form;
@@ -550,7 +552,7 @@ export function anmeldungAufbauen(
       form.push({ id: String(datenschutz.id), type: 'privacy', value: 'true' });
     return login ? { form, personId: lp!.personId } : { form };
   });
-  const link = gruppenfeld(e.ctFelder.link);
+  const link = gruppenfeld(e.ctFelder.schluessel);
   return {
     forms,
     hasAcceptedPrivacyForSelf: true,

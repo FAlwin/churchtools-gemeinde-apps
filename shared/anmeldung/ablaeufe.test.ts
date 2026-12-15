@@ -115,9 +115,9 @@ describe('ablaufMails – Bestätigung (Platz)', () => {
   it('Link zu „Deine Anmeldung“ nur, wenn das Feld gefüllt ist (Anmeldungen durchs Team haben keinen)', () => {
     const { platz: p, warte } = ablaufMails(mitKonto(), 'X', CT);
     // Das Ziel kommt aus unseren Einstellungen, aus dem Feld (vom Gast geschrieben) nur der Schlüssel dahinter.
-    const link = `${ADRESSE}#test-ecg-donrath.church.tools/165/abmelden/${platz('Link zur Anmeldung')}`;
+    const link = `${ADRESSE}#test-ecg-donrath.church.tools/165/abmelden/${platz('Anmelde-Schlüssel')}`;
     expect(p.html).toContain(
-      `{{#if ${bedingung('Link zur Anmeldung')}}}<p>Deine Anmeldung ansehen oder absagen:<br><a href="${link}">${link}</a></p>{{/if}}`,
+      `{{#if ${bedingung('Anmelde-Schlüssel')}}}<p>Deine Anmeldung ansehen oder absagen:<br><a href="${link}">${link}</a></p>{{/if}}`,
     );
     expect(warte.html).toContain('Deine Anmeldung ansehen oder zurückziehen:');
     expect(warte.html).toContain(`<a href="${link}">`);
@@ -132,6 +132,18 @@ describe('ablaufMails – Bestätigung (Platz)', () => {
     }
   });
 
+  it('alte Anmeldungen (ganzer Link im Feld „Link zur Anmeldung“): das Feld kommt in keiner Mail mehr vor – kein doppelter Link', () => {
+    const m = ablaufMails(mitKonto(), 'X', CT, undefined, true);
+    for (const html of [m.platz.html, m.warte.html, m.erinnerung.html]) {
+      expect(html).not.toContain(platz('Link zur Anmeldung'));
+      expect(html).not.toContain(bedingung('Link zur Anmeldung'));
+    }
+    // … und auch ohne den Platzhalter in ChurchTools fehlt nichts: Das alte Feld wird nicht gebraucht.
+    const ohne = new Map(CT);
+    ohne.delete('Link zur Anmeldung');
+    expect(ablaufMails(mitKonto(), 'X', ohne).unbekannt).toEqual([]);
+  });
+
   it('ohne Formular-Adresse oder ohne Instanz: kein Link-Absatz (ein Link nur aus dem Schlüssel führte nirgendwohin)', () => {
     const ohneAdresse = mitKonto();
     delete ohneAdresse.formularAdresse;
@@ -142,7 +154,7 @@ describe('ablaufMails – Bestätigung (Platz)', () => {
       expect(m.unbekannt).toEqual([]);
       for (const html of [m.platz.html, m.warte.html, m.erinnerung.html]) {
         expect(html).not.toContain('Deine Anmeldung ansehen');
-        expect(html).not.toContain(platz('Link zur Anmeldung'));
+        expect(html).not.toContain(platz('Anmelde-Schlüssel'));
       }
     }
   });
@@ -170,10 +182,10 @@ describe('ablaufMails – Bestätigung (Platz)', () => {
 
   it('fehlt ChurchTools ein Feld, steht es in „unbekannt“ – dann wird nichts geschrieben', () => {
     const ohne = new Map(CT);
-    ohne.delete('Link zur Anmeldung');
+    ohne.delete('Anmelde-Schlüssel');
     ohne.delete('Betrag');
     expect(ablaufMails(mitKonto(), 'X', ohne).unbekannt.sort()).toEqual(
-      ['Betrag', 'Link zur Anmeldung'].sort(),
+      ['Betrag', 'Anmelde-Schlüssel'].sort(),
     );
   });
 
@@ -283,7 +295,7 @@ describe('Check-in-Code (A9-2b)', () => {
     );
     const h = m.platz.html;
     expect(h.indexOf('checkInCodeQr')).toBeGreaterThan(h.indexOf(bedingung('Betrag')));
-    expect(h.indexOf('checkInCodeQr')).toBeLessThan(h.indexOf(bedingung('Link zur Anmeldung')));
+    expect(h.indexOf('checkInCodeQr')).toBeLessThan(h.indexOf(bedingung('Anmelde-Schlüssel')));
     // Auf der Warteliste gibt es noch keinen Platz – also auch keinen Code.
     expect(m.warte.html).not.toContain('checkInCodeQr');
   });
@@ -419,7 +431,7 @@ describe('Erinnerungen (A9-3b)', () => {
     );
     expect(m.html).not.toMatch(/in \d+ Tagen|morgen/);
     expect(m.html).toContain('<p>Bitte Schlafsack mitbringen.</p>');
-    expect(m.html).toContain(platz('Link zur Anmeldung'));
+    expect(m.html).toContain(platz('Anmelde-Schlüssel'));
     expect(m.html).toContain('Bis bald!');
     // Keine Bankdaten (R5): Die Mail weiß nicht, ob schon bezahlt ist.
     expect(m.html).not.toContain('DE89');

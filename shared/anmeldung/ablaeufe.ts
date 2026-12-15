@@ -7,7 +7,7 @@
  * - Eine Routine gilt für Gruppe + Rolle + Status und startet, sobald jemand dort ankommt – über das Formular, durchs
  *   Team, beim Nachrücken. Darum zwei Routinen: **Platz** (aktiv) und **Warteliste** (wartend).
  * - Die Routine-Mail füllt Gruppenfelder als Platzhalter und kennt `{{#if …}}…{{else}}…{{/if}}`. Einen Platzhalter für
- *   den Abmelde-Schlüssel gibt es nicht – den Schlüssel schreibt das Formular ins Feld „Link zur Anmeldung“, den festen
+ *   den Abmelde-Schlüssel gibt es nicht – den Schlüssel schreibt das Formular ins Feld „Anmelde-Schlüssel“, den festen
  *   Teil des Links davor setzt die Mail selbst (`abmeldePraefix`, Sicherheit 15.12.2026: Das Feld schreibt der Gast, das
  *   Ziel des Links darf nicht von ihm kommen).
  * - Jede Person ist eine eigene Anmeldung (A6) und bekommt ihre eigene Mail. Betrag und Aufschlüsselung stehen nur bei
@@ -403,10 +403,12 @@ export function ablaufMails(
     e.formularAdresse && ort ? abmeldePraefix(e.formularAdresse, ort.instanz, ort.gruppeId) : null;
   const link = (was: string) =>
     praefix
-      ? wenn(
-          feld('link'),
+      ? // Nur das Feld „Anmelde-Schlüssel“: Alte Anmeldungen (ganzer Link in „Link zur Anmeldung“) haben es leer – der
+        // Absatz fällt dort weg, statt einen doppelten Link zu zeigen.
+        wenn(
+          feld('schluessel'),
           html(
-            `<p>Deine Anmeldung ansehen oder ${was}:<br><a href="§p§[${feld('link')}]">§p§[${feld('link')}]</a></p>`,
+            `<p>Deine Anmeldung ansehen oder ${was}:<br><a href="§p§[${feld('schluessel')}]">§p§[${feld('schluessel')}]</a></p>`,
             { p: praefix },
           ),
         )

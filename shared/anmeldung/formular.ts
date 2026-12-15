@@ -624,9 +624,13 @@ export const SYSTEMFELDER = [
   // A7-2: Ältere Veranstaltungen bekommen das Feld beim ersten „bezahlt“ (`zahlungSpeichern`). Ans Ende: Die Reihenfolge
   // bestimmt die Plätze der Sicherung (`sicherungSchreiben`).
   { id: 'zahlart', name: 'Zahlart', fieldTypeCode: 'text', beimAnmelden: false },
-  // A9-1: der Link zu „Deine Anmeldung“ – das Formular schreibt ihn beim Anmelden, die Bestätigungsmail setzt ihn ein
-  // (die Routine-Mail kennt keinen Platzhalter für den Abmelde-Schlüssel, gemessen 24.10.2026). Ans Ende: Sicherung.
+  // A9-1: Altbestand – bis 15.12.2026 schrieb das Formular hier den ganzen Link zu „Deine Anmeldung“. Wird nicht mehr
+  // geschrieben und nicht mehr in Mails benutzt (Sicherheit: das Ziel kam vom Gast); bleibt für die Plätze der Sicherung.
   { id: 'link', name: 'Link zur Anmeldung', fieldTypeCode: 'text', beimAnmelden: true },
+  // Sicherheit (15.12.2026, E130): nur der Schlüssel für „Deine Anmeldung“ – das Formular
+  // schreibt ihn beim Anmelden, den festen Teil des Links davor baut die Mail (`abmeldePraefix`). Die Routine-Mail kennt
+  // keinen Platzhalter für den Abmelde-Schlüssel (gemessen 24.10.2026). Ans Ende: Sicherung.
+  { id: 'schluessel', name: 'Anmelde-Schlüssel', fieldTypeCode: 'text', beimAnmelden: true },
 ] as const;
 
 // ── Öffentliche Einstellungen in der Gruppen-Beschreibung ──────────────────────────────────────

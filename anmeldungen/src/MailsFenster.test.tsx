@@ -201,7 +201,7 @@ describe('MailsFenster', () => {
     expect(html).toContain('<p>Neu: Taschenlampe.</p>');
     // Wie beim Speichern (Sicherheit 15.12.2026): das Ziel des Links aus Formular-Adresse, Instanz und Gruppe.
     expect(html).toContain(
-      '<a href="https://anmeldung.beispiel.de/#test-ecg-donrath.church.tools/165/abmelden/{{{groupMemberField.f9}}}">',
+      '<a href="https://anmeldung.beispiel.de/#test-ecg-donrath.church.tools/165/abmelden/{{{groupMemberField.f10}}}">',
     );
     expect(ab.vorschauPerson).toHaveBeenCalledWith(165, 'platz', 7);
     expect(await screen.findByTitle('Vorschau der Mail')).toBeTruthy();

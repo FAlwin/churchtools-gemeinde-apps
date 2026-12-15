@@ -17,6 +17,7 @@ import {
   leitungsKandidaten,
   meineId,
   stammdaten,
+  standardMailAn,
   type LeitungsKandidat,
 } from './einrichten';
 import { pflichtNachziehen } from './formularFelder';
@@ -103,6 +104,9 @@ export function FreigebenFenster({
       const absender = absenderAus(gewaehlt, ich);
       if (mails)
         await ablaeufeEinrichten(id, absender, undefined, undefined, { loeschenBestaetigt });
+      // Ohne das Recht auf Abläufe: die Standard-Mail von ChurchTools an (seit 15.12.2026 beim Anlegen aus) – sonst bekäme
+      // niemand eine Bestätigung. Vor dem Freigeben: Scheitert es, bleibt die Veranstaltung ein Entwurf.
+      else await standardMailAn(id);
       await pflichtNachziehen(id);
       await freigeben(id);
       // Schon Angemeldete (Freigabe zurückgenommen, ältere Veranstaltung) erst jetzt nachholen: Im Entwurf liefen ihre Läufe

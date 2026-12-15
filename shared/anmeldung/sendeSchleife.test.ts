@@ -214,12 +214,12 @@ describe('Link zu „Deine Anmeldung“ – Sicherheit (15.12.2026)', () => {
   const LINK_FELD = 630;
   const mitLinkFeld = () => {
     const e = einstellungen();
-    e.ctFelder = { ...e.ctFelder, link: LINK_FELD };
+    e.ctFelder = { ...e.ctFelder, schluessel: LINK_FELD };
     e.formularAdresse = 'https://f.example/';
     return e;
   };
   const formular = {
-    form: [...CT.form, { id: LINK_FELD, type: 'custom', name: 'Link zur Anmeldung' }],
+    form: [...CT.form, { id: LINK_FELD, type: 'custom', name: 'Anmelde-Schlüssel' }],
   };
 
   it('ins Feld nur der Schlüssel der Person – nie eine Adresse (das Ziel des Links baut die Mail)', async () => {
@@ -261,11 +261,11 @@ describe('Link zu „Deine Anmeldung“ – Sicherheit (15.12.2026)', () => {
       (x.body!.forms as { form: { id: unknown; value?: unknown }[] }[])[0],
       LINK_FELD,
     );
-    const ph = '{{{groupMemberField.link}}}';
+    const ph = '{{{groupMemberField.anmelde-schluessel}}}';
     const html = ablaufMails(
       e,
       'X',
-      new Map([['Link zur Anmeldung', ph]]),
+      new Map([['Anmelde-Schlüssel', ph]]),
       undefined,
       false,
       undefined,

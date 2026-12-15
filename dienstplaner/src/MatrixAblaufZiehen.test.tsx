@@ -11,6 +11,7 @@ import type { RohTermin } from '@shared/dienstplan/termine';
 import { GESPERRT } from './ablaufAktionen';
 import { startFuer } from './start.testutil';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 
 /**
  * **Ziehen zwischen Terminen in der Matrix** (E6-6b, Entwurf `e6-6-entwurf-2.html` Bild 3). Das Ziehen selbst (dnd-kit)
@@ -139,6 +140,7 @@ async function bearbeiten() {
   const c = ct();
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}
@@ -299,6 +301,7 @@ describe('Matrix: Trennung zwischen Ablauf und Diensten (Alwin, 29.10.2026, Entw
     ct();
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -325,6 +328,7 @@ describe('Matrix: Trennung zwischen Ablauf und Diensten (Alwin, 29.10.2026, Entw
   it('ohne Ablauf (Matrix ohne Anschluss) auch keine Überschrift „Dienste“', () => {
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}

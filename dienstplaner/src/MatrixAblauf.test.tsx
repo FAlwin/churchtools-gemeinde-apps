@@ -9,6 +9,7 @@ import type { RohTermin } from '@shared/dienstplan/termine';
 import { startFuer } from './start.testutil';
 import { leseAnsicht } from './planenAnsicht';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { leisesFeldKlasse } from './leisesFeld.testutil';
 
 /**
@@ -180,6 +181,7 @@ function zeige(o: { handy?: boolean; start?: typeof START; onVorlagen?: () => vo
   render(
     <StrictMode>
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={o.handy ?? false}
         onNochmal={() => {}}

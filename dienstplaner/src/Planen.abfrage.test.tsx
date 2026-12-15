@@ -35,6 +35,7 @@ import type { AntwortenLader } from './ladeAntworten';
 import type { PersonenLader } from './ladePersonen';
 import type { TermineDaten } from './ladeTermine';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 import { daten as entwuerfeDaten, nachgebaut } from './entwurfAnschluss.testutil';
@@ -198,6 +199,7 @@ function zeige(o: Aufbau = {}) {
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'matrix' }));
   const r = render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

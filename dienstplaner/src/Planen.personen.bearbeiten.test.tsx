@@ -15,6 +15,7 @@ import type { EntwuerfeDaten } from './ladeEntwuerfe';
 import { daten, nachgebaut, TECHNIK } from './entwurfAnschluss.testutil';
 import { mehrEintrag, mehrEintragOder } from './mehrMenue.testutil';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 
@@ -147,6 +148,7 @@ function aufbauen(
   const fokus = vi.fn();
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

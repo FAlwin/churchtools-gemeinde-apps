@@ -1226,8 +1226,8 @@ Der Bau-Dienst läuft später als Container auf dem NAS (W5-4d). Das Image baut 
 `node --import tsx src/start.ts --takt` (= `npm start`, aber ohne `npm` dazwischen, damit `docker stop` den Node-Prozess erreicht). Die Startzeile nennt
 die Version (`APP_VERSION`, in der CI der Tag).
 
-- **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin) und die Datei `known_hosts`. Als Bind-Ordner auf dem NAS muss er für
-  die Benutzer-ID 1000 beschreibbar sein.
+- **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin). Auf dem NAS ein **benanntes** Volume, Docker übernimmt den Besitzer
+  aus dem Image. Die Vorgabe `known_hosts` im Volume gilt nur ohne Compose-Datei; auf dem NAS kommt die Datei aus dem Projektordner (siehe „Betrieb auf dem NAS“).
 - **Vorgaben im Image:** `ZIEL_ORDNER=/daten/bau`, `SFTP_KNOWN_HOSTS=/daten/known_hosts`, `HOME=/home/node`, `NODE_ENV=production`. Die `.env` auf dem NAS braucht
   daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` (und ggf. `SFTP_PORT`).
   `BAUDIENST_NAME=nas` (seit W5-4d-1 für das NAS Pflicht – ohne ihn wäre die Kennung die Container-ID, die bei jedem Update wechselt, und „Freigaben“
@@ -1336,11 +1336,11 @@ Auf dem NAS läuft der Bau-Dienst als Docker-Projekt aus **`deploy/baudienst-com
 15.12.2026: Intel (`x86_64`), DSM 7.4.1, Docker 24.0.2 mit API 1.43, Compose 2.20.1, Log-Treiber `db`. Projektordner `/volume1/docker/website-baudienst/`
 mit drei Dateien:
 
-| Datei                                                        | Inhalt                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.yaml` (bzw. die Compose-Datei im Container Manager) | Kopie von `deploy/baudienst-compose.yml`                                                                                                                                                                                                                                                                                                       |
-| `.env`                                                       | Zugangsdaten nach `deploy/baudienst.env.beispiel`, **Modus 600**. Werte trägt nur Alwin ein; der Container Manager zeigt sie jedem DSM-Admin.                                                                                                                                                                                                  |
-| `known_hosts`                                                | eine Zeile: der `ssh-ed25519`-Eintrag für `www622.your-server.de` aus `~/.ssh/known_hosts` des Mac. DSM hat kein `ssh-keyscan`; der Fingerabdruck vom NAS (per `ssh -v … \| grep 'server host key'`) war am 15.12. gleich dem des Mac. **Vor dem ersten Start anlegen** – fehlt die Datei, legt Docker an ihrer Stelle einen leeren Ordner an. |
+| Datei                                                        | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml` (bzw. die Compose-Datei im Container Manager) | Kopie von `deploy/baudienst-compose.yml`                                                                                                                                                                                                                                                                                                                                                                            |
+| `.env`                                                       | Zugangsdaten nach `deploy/baudienst.env.beispiel`, **Modus 600**. Werte trägt nur Alwin ein; der Container Manager zeigt sie jedem DSM-Admin. **Passwort und Schlüssel in einfache Anführungszeichen** (`SFTP_PASSWORT='…'`): Ohne sie setzt Compose bei `$` Variablen ein und schneidet ab ` #` ab – ohne Meldung, das Passwort wäre einfach „falsch“. Enthält ein Wert selbst ein `'`, einen anderen Wert wählen. |
+| `known_hosts`                                                | eine Zeile: der `ssh-ed25519`-Eintrag für `www622.your-server.de` aus `~/.ssh/known_hosts` des Mac. DSM hat kein `ssh-keyscan`; der Fingerabdruck vom NAS (per `ssh -v … \| grep 'server host key'`) war am 15.12. gleich dem des Mac. **Vor dem ersten Start anlegen** – fehlt die Datei, legt Docker an ihrer Stelle einen leeren Ordner an.                                                                      |
 
 - **Fester Projektname** `website-baudienst` (Lehre Musik-App 08.07.2026: sonst neues leeres Volume). `/daten` ist ein **benanntes Volume** – Docker übernimmt den
   Besitzer `node` aus dem Image, kein `chown` nötig. Der Inhalt (`bau/`) lässt sich jederzeit neu bauen.
@@ -1360,7 +1360,9 @@ mit drei Dateien:
   vom Mac nur bei gestopptem Container oder mit Sperre (sie meldet „arbeitet gerade“).
 - **Prüfung:** Der CI-Job `baudienst-image` startet die echte Compose-Datei mit dem frisch gebauten Image, ohne `SFTP_HOST` (also nur lokaler Bau, kein
   Schreiber): `config` gültig, Dienst läuft als `node`, die drei festen Werte kommen an, `/daten` gehört `node` und ist beschreibbar, `known_hosts` ist
-  eingehängt, Scope-Label stimmt, `docker compose stop` im Leerlauf endet in unter 30 s mit Exit 0. Der Watchtower wird dort nicht gestartet.
+  eingehängt, Scope-Label stimmt, ein Wert in einfachen Anführungszeichen mit `$`, `#` und Leerzeichen kommt unverändert an, `docker compose stop`
+  im Leerlauf endet in unter 30 s mit Exit 0. Der Watchtower wird dort nicht gestartet. Die CI hat ein neueres Compose als das NAS (2.20.1); dass das
+  Passwort dort richtig ankommt, belegt der erste Upload in W5-4d-4.
 - Die bebilderte Klick-Anleitung für den Container Manager folgt in W5-4d-3, das Einrichten in W5-4d-4.
 
 ## Was noch fehlt

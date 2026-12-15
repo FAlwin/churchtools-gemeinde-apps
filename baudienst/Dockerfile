@@ -25,8 +25,9 @@ RUN chmod 755 /app/baudienst/askpass.sh
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
 
-# Bauordner (`aktuell/` darin) und `known_hosts` liegen im Volume /daten und überstehen Updates. Die `.env` auf dem NAS
-# braucht deshalb nur Zugangsdaten und Adressen (CT_*, WEBSITE_GRUPPE, SFTP_*, WEBSITE_ADRESSE, ggf. NOINDEX).
+# Der Bauordner (`aktuell/` darin) liegt im Volume /daten und übersteht Updates. Die Vorgabe für known_hosts gilt nur ohne
+# Compose-Datei: Auf dem NAS setzt deploy/baudienst-compose.yml SFTP_KNOWN_HOSTS, BAUDIENST_NAME und NOINDEX selbst, die
+# `.env` dort braucht nur Zugangsdaten und Adressen (CT_*, WEBSITE_GRUPPE, SFTP_*, WEBSITE_ADRESSE).
 ENV NODE_ENV=production
 ENV HOME=/home/node
 ENV ZIEL_ORDNER=/daten/bau

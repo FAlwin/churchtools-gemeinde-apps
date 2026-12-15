@@ -15,6 +15,7 @@ import { einsaetzeUm, einsaetzeUmText } from '@shared/dienstplan/fokus';
 import type { Modus } from '@shared/dienstplan/modusVorgabe';
 import type { AntwortenLader } from './ladeAntworten';
 import { useZielLage } from './useZielLage';
+import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { WerKann, type Eintragen, type FreierPlatz } from './WerKann';
 import { EntwurfFach } from './EntwurfFach';
 import { BelegtFach } from './BelegtFach';
@@ -96,6 +97,7 @@ export function useEinteilen({
   modusFuer = () => 'anfrage',
   antwortenLader,
   ladeZeitraum,
+  ladeZauberRegeln,
 }: {
   plan: Plan | null;
   /** Ohne Anschluss bleibt „Wer kann?“ nur zum Ansehen. */
@@ -139,6 +141,8 @@ export function useEinteilen({
    * (Termin-Ansicht: unverändert wie vorher).
    */
   ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
+  /** Die Zauberstab-Regeln je Dienstgruppe fürs Ziel je Person – Vorgabe: der echte Lader (Tests spritzen einen ein). */
+  ladeZauberRegeln?: ZauberRegelnLader;
 }) {
   const [frei, setFrei] = useState<FreierPlatz | null>(null);
   // Das Fenster am belegten Platz (E4-5): zurückziehen oder ersetzen.
@@ -186,7 +190,7 @@ export function useEinteilen({
     speichern: entwurfSpeichern,
     lage,
   } = useEntwuerfe(entwuerfe, plan, heute, nachfragen);
-  const zielQuelle = useZielLage({ plan, daten, ladeZeitraum });
+  const zielQuelle = useZielLage({ plan, daten, ladeZeitraum, ladeRegeln: ladeZauberRegeln });
   const ziel = ladeZeitraum ? zielQuelle : undefined;
 
   const amPlatz: EinteilenAmPlatz = {

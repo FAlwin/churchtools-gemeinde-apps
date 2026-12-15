@@ -109,3 +109,6 @@ export function quelleMit(o: {
     nochmal: vi.fn(),
   };
 }
+
+/** Der Regel-Lader für Tests, die das Ziel nicht prüfen: keine Regel (statt des echten Laders, der in jsdom still scheitert). */
+export const keineRegel = (_dienstgruppeId: number) => Promise.resolve(OHNE_REGEL);

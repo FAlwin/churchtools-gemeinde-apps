@@ -323,6 +323,7 @@ export function Planen({
 
   // Einteilen über Entwürfe (E4/E5) – Fenster, Leiste und was die Plätze bekommen; dieselben in der Termin-Ansicht (F1).
   const {
+    ziel,
     ew,
     daten,
     ewNeu,
@@ -343,6 +344,7 @@ export function Planen({
     handy,
     onGesendet: leiseNeuLaden,
     antwortenLader: ladeAntworten,
+    ladeZeitraum,
     // Womit ein neuer Entwurf beginnt – je Dienst, gemerkt je Gerät (P2m); „Wer kann?“, „Personen“, Zauberstab fragen hier.
     modusFuer: (dienstId) => modusFuerDienst(ansicht.direktDienste, dienstId),
     fokus: {
@@ -797,6 +799,7 @@ export function Planen({
           lader={ladePersonen}
           antwortenLader={ladeAntworten}
           farbe={(id) => farben.get(id) ?? 0}
+          ziel={ziel}
         />
       ) : handy ? (
         <HandyPlan sicht={sicht} amEnde={kannNachladen ? () => nachladen('passend') : undefined} />

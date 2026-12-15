@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { closestCenter, DndContext, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Icon } from '@ui/icons/icons';
@@ -38,6 +38,7 @@ import { VorgabeKnopf, ZauberKnopf } from './PlanAnsicht';
 import { ANZAHL_FARBEN } from './personenFarben';
 import { blockSchluessel, type Sicht } from './planSicht';
 import { useBisUnten } from './useBisUnten';
+import type { ZielQuelle } from './useZielLage';
 import { usePersonenDaten } from './usePersonenDaten';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import planen from './Planen.module.scss';
@@ -262,6 +263,7 @@ export function PersonenRaster({
   lader,
   antwortenLader,
   farbe,
+  ziel,
 }: {
   sicht: Sicht;
   /** Lädt Mitglieder und Abwesenheiten – ohne bleibt es bei den Eingeteilten. */
@@ -270,6 +272,8 @@ export function PersonenRaster({
   antwortenLader?: AntwortenLader;
   /** Die Farbe eines Dienstes (`personenFarben.ts`). */
   farbe: (dienstId: number) => number;
+  /** Das Ziel je Person (Z1-1): In Blöcken einer Dienstgruppe mit Regel zeigt „Einsätze“ „1/2“ statt der Zahl. */
+  ziel?: ZielQuelle;
 }) {
   const { plan, spalten, gruppen, zugeklappt, onUmschalten } = sicht;
   const bisUnten = useBisUnten();
@@ -304,6 +308,15 @@ export function PersonenRaster({
     ),
   ];
   const antw = usePersonenAntworten(antwortenLader, antwortGruppen);
+
+  // Das Ziel je Person (Z1-1): Regeln der Gruppen und der Block des ersten gezeigten Termins – dieselbe Quelle wie „Wer kann?“.
+  const zielBereit = ziel?.bereit;
+  const zielGruppen = antwortGruppen.join(',');
+  const zielTag = spalten.length ? plan.spalten[spalten[0]]?.tag : undefined;
+  useEffect(() => {
+    if (zielBereit && zielTag && zielGruppen !== '')
+      void zielBereit(zielGruppen.split(',').map(Number), [zielTag]);
+  }, [zielBereit, zielGruppen, zielTag]);
 
   // Das Fenster zu einem Klick: Warnung (mit „Trotzdem eintragen“) oder „Dienst voll“.
   const [fenster, setFenster] = useState<
@@ -596,9 +609,60 @@ export function PersonenRaster({
     </button>
   );
 
+  /** „Einsätze“: bei einer Dienstgruppe mit Ziel „1/2“ (`ziel.anzeige`), sonst die Zahl wie bisher. */
+  const einsaetzeZelle = (b: RasterBlock, r: RasterZeile) => {
+    const g = b.dienst.dienstgruppeId;
+    const za =
+      ziel && g !== null && termine.length > 0 ? ziel.anzeige(g, r.personId, termine[0].tag) : null;
+    if (!za) return <td className={styles.einsaetze}>{r.einsaetze}</td>;
+    return (
+      <td className={styles.einsaetze} title={za.titel}>
+        <span
+          className={
+            za.stand === 'unter'
+              ? styles.zielUnter
+              : za.stand === 'ueber'
+                ? styles.zielUeber
+                : undefined
+          }
+          data-ziel={za.stand}
+        >
+          {za.text}
+        </span>
+      </td>
+    );
+  };
+
+  /** Der stille Hinweis „Ziel Okt–Dez“ im Blockkopf – und „Nochmal“, wenn der Block nicht ankam. */
+  const zielHinweis = (b: RasterBlock) => {
+    const g = b.dienst.dienstgruppeId;
+    const st = ziel && g !== null && termine.length > 0 ? ziel.blockStand(g, termine[0].tag) : null;
+    if (!ziel || g === null || !st) return null;
+    if (st.lage === 'fehler')
+      return (
+        <span className={styles.blockFehler} role="alert">
+          Einsätze {st.block.name} nicht vollständig geladen
+          <button
+            type="button"
+            className={styles.nochmal}
+            onClick={() => ziel.nochmal(g, termine[0].tag)}
+          >
+            Nochmal
+          </button>
+        </span>
+      );
+    const danach = termine.find((t) => t.tag > st.block.bis);
+    return (
+      <span className={styles.blockHinweis}>
+        Ziel {st.block.name}
+        {danach && ` · ab ${danach.tag.slice(8, 10)}.${danach.tag.slice(5, 7)}. neu`}
+      </span>
+    );
+  };
+
   const zellen = (b: RasterBlock, r: RasterZeile) => (
     <>
-      <td className={styles.einsaetze}>{r.einsaetze}</td>
+      {einsaetzeZelle(b, r)}
       {r.zellen.map((z, pos) => {
         const a = aktionFuer(b, r, pos);
         const antwort = z.antwort ? zellenText(z.antwort, !!z.abwesend) : null;
@@ -737,6 +801,7 @@ export function PersonenRaster({
             {antwortenLader && !antw.laedt && !antw.fehler && b.antworten === 'nichtSichtbar' && (
               <span className={styles.blockHinweis}>Antworten nicht sichtbar</span>
             )}
+            {zielHinweis(b)}
             {b.mitgliederVerborgen && (
               <span className={styles.blockHinweis}>
                 Mitglieder einer Gruppe nicht sichtbar – es stehen nur die Eingeteilten da

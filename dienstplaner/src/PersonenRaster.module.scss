@@ -91,6 +91,22 @@ $anzahl-farben: 8;
   font-variant-numeric: tabular-nums;
 }
 
+// Ziel je Person (Z1-1): unter dem Mindestwert gestrichelter Rahmen, über dem Höchstwert orange – „im Ziel“ bleibt schlicht.
+.zielUnter,
+.zielUeber {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--r-ctrl);
+}
+.zielUnter {
+  border: 1px dashed var(--text2);
+}
+.zielUeber {
+  border: 1px solid var(--amber);
+  background: var(--amber-soft);
+  color: var(--text);
+}
+
 .termin {
   width: var(--cw);
   min-width: var(--cw);

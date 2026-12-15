@@ -14,6 +14,7 @@ import type { Eingeplant } from '@shared/dienstplan/zauberstab';
 import { einsaetzeUm, einsaetzeUmText } from '@shared/dienstplan/fokus';
 import type { Modus } from '@shared/dienstplan/modusVorgabe';
 import type { AntwortenLader } from './ladeAntworten';
+import { useZielLage } from './useZielLage';
 import { WerKann, type Eintragen, type FreierPlatz } from './WerKann';
 import { EntwurfFach } from './EntwurfFach';
 import { BelegtFach } from './BelegtFach';
@@ -94,6 +95,7 @@ export function useEinteilen({
   fokus,
   modusFuer = () => 'anfrage',
   antwortenLader,
+  ladeZeitraum,
 }: {
   plan: Plan | null;
   /** Ohne Anschluss bleibt „Wer kann?“ nur zum Ansehen. */
@@ -131,6 +133,12 @@ export function useEinteilen({
    * `antwortenLaden`, nur planbare Dienstgruppen). Ohne Angabe sind beide wie vor E5c-4.
    */
   antwortenLader?: AntwortenLader;
+  /**
+   * Das Ziel je Person (Z1-1): Mit dem Lader für einen Zeitraum (App: `zeitraumLaden`) holen „Personen“, „Wer kann?“ und der
+   * Zauberstab die Einsätze des Blocks – eine Quelle (`ziel`, wird mit zurückgegeben). Ohne Lader gilt keine Regel
+   * (Termin-Ansicht: unverändert wie vorher).
+   */
+  ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
 }) {
   const [frei, setFrei] = useState<FreierPlatz | null>(null);
   // Das Fenster am belegten Platz (E4-5): zurückziehen oder ersetzen.
@@ -178,6 +186,8 @@ export function useEinteilen({
     speichern: entwurfSpeichern,
     lage,
   } = useEntwuerfe(entwuerfe, plan, heute, nachfragen);
+  const zielQuelle = useZielLage({ plan, daten, ladeZeitraum });
+  const ziel = ladeZeitraum ? zielQuelle : undefined;
 
   const amPlatz: EinteilenAmPlatz = {
     onFrei: (i, zl, nr) => {
@@ -503,6 +513,7 @@ export function useEinteilen({
       {frei && (
         <WerKann
           platz={frei}
+          ziel={ziel}
           antworten={antworten}
           personenliste={daten?.personenlisten.get(frei.gruppeId) ?? null}
           onClose={() => {
@@ -625,6 +636,7 @@ export function useEinteilen({
       {zauber && (
         <ZauberstabFach
           {...zauber}
+          ziel={ziel}
           antworten={antworten}
           personenliste={daten?.personenlisten.get(zauber.gruppe.id) ?? null}
           vorlieben={entwuerfe?.vorlieben}
@@ -737,6 +749,7 @@ export function useEinteilen({
   };
 
   return {
+    ziel,
     ew,
     daten,
     ewNeu,

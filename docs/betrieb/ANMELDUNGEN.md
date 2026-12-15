@@ -166,7 +166,8 @@ Anmeldungen bearbeitet – alle anderen nutzen die Ansichten und können sie bis
 Kategorie legt ein Admin an, wenn er die Erweiterung öffnet (still im Hintergrund, auch beim ersten eigenen Speichern);
 dabei bekommen alle mit „„Anmeldungen“ sehen“ Kategorie sehen, Daten sehen, anlegen und ändern – nur ergänzen, nie
 entziehen. Bevor ein Admin die Erweiterung einmal geöffnet hat, lässt sich keine Ansicht speichern („noch nicht
-eingerichtet“). Die Rechte gelten in ChurchTools für alle Veranstaltungen zugleich: Über die Schnittstelle könnte jeder
+eingerichtet“). Ebenso: Wer „„Anmeldungen“ sehen“ erst später bekommt, sieht die gespeicherten Ansichten nicht (und kann keine
+speichern), bis ein Admin die Erweiterung wieder öffnet – wie beim Leserecht auf die Einstellungen der Gemeinde. Die Rechte gelten in ChurchTools für alle Veranstaltungen zugleich: Über die Schnittstelle könnte jeder
 mit „„Anmeldungen“ sehen“ auch die Ansichten anderer Veranstaltungen lesen, ändern oder löschen; die Erweiterung bietet
 das nur an, wer die Veranstaltung bearbeiten darf. **Ältere Veranstaltungen**, deren Ansichten noch in der Beschreibung
 stehen: Sie werden weiter angezeigt und beim nächsten Speichern (egal was) in den Datenbereich umgezogen – erst wenn sie

@@ -25,6 +25,7 @@ import {
   istDauerhaftLeer,
   modulSuchen,
   type KategorieAngabe,
+  type ModulPort,
 } from '../ct/modulDaten';
 import {
   dokumentEntfernen,
@@ -220,7 +221,7 @@ export async function ansichtenEntfernen(
  */
 export async function ansichtenAblageSichern(
   ct: CtPort,
-  modul: VersionPort,
+  modul: ModulPort,
   verweigert: string,
 ): Promise<{ kategorie: number }> {
   const modulId = await modulSuchen(modul, 'Die Erweiterung „Anmeldungen“');

@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ANMELDUNGEN_RECHTE, FalschesCt } from '../ct/gruppenart.testutil';
 import { KAT, MODUL, speicher } from '../dienstplan/entwuerfe.testutil';
 import { Fehler } from '../dienstplan/einteilen.testutil';
 import type { VersionPort } from '../ct/versionierterWert';
 import type { EigeneAnsicht } from './formular';
 import {
   ANSICHTEN_KATEGORIE,
+  ansichtenAblageSichern,
   ansichtenArt,
   ansichtenEntfernen,
   ansichtenLesen,
@@ -191,5 +193,57 @@ describe('ansichtenEntfernen', () => {
     expect(await ansichtenLesen(p, MODUL, G + 1)).toMatchObject({ ansichten: [B] });
     await ansichtenEntfernen(p, MODUL, G);
     expect(s.werte).toHaveLength(1);
+  });
+});
+
+/**
+ * **Rechte (E129)** gegen das nachgestellte ChurchTools (`FalschesCt`, wie bei den Vorlagen): die Nummern der Rechte aus den
+ * Definitionen der Attrappe, nicht abgeschrieben.
+ */
+describe('ansichtenAblageSichern (Admin)', () => {
+  const recht = (key: string) => ANMELDUNGEN_RECHTE.find((r) => r.key === key)!.authId;
+  const SEHEN = recht('view');
+  const VIER = [
+    recht('view custom category'),
+    recht('view custom data'),
+    recht('create custom data'),
+    recht('edit custom data'),
+  ].sort();
+  let ct: FalschesCt;
+  beforeEach(() => {
+    ct = new FalschesCt();
+  });
+  const sichern = () => ansichtenAblageSichern(ct.port, ct.modulPort, 'nicht eingerichtet');
+  const nur = (l: { authId: number; dataId: number | null }[], k: number) =>
+    l
+      .filter((r) => r.dataId === k)
+      .map((r) => r.authId)
+      .sort();
+
+  it('legt die Kategorie an; jeder Träger von „Anmeldungen sehen“ bekommt genau sehen, Daten sehen, anlegen, ändern', async () => {
+    for (const z of ['status:2', 'group_role:91', 'person:1'])
+      ct.rechteAn.set(z, [{ authId: SEHEN, dataId: null }]);
+    const { kategorie } = await sichern();
+    const k = ct.kategorien.find((x) => x.shorty === ANSICHTEN_KATEGORIE.kuerzel)!;
+    expect(k.id).toBe(kategorie);
+    expect(k.name).toBe('Ansichten der Anmeldelisten');
+    for (const z of ['status:2', 'group_role:91', 'person:1'])
+      expect(nur(ct.rechteAn.get(z) ?? [], kategorie), z).toEqual(VIER);
+    // Löschen wird nicht vergeben (ChurchTools lässt es mit „ändern“ trotzdem zu, gemessen 14.12.2026).
+    expect(VIER).not.toContain(recht('delete custom data'));
+    expect(ct.schreibende('DELETE')).toEqual([]);
+  });
+
+  it('nur ergänzen: zweiter Lauf schreibt nichts, fremde Rechte bleiben, keine zweite Kategorie', async () => {
+    ct.rechteAn.set('person:1', [
+      { authId: SEHEN, dataId: null },
+      { authId: 99, dataId: 5 },
+    ]);
+    await sichern();
+    ct.aufrufe = [];
+    await sichern();
+    expect(ct.aufrufe).toEqual([]);
+    expect(ct.rechteAn.get('person:1')).toContainEqual({ authId: 99, dataId: 5 });
+    expect(ct.kategorien.filter((k) => k.shorty === ANSICHTEN_KATEGORIE.kuerzel)).toHaveLength(1);
   });
 });

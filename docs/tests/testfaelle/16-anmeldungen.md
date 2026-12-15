@@ -127,9 +127,26 @@ löschen (mit **Rückgängig**).
    **Spalten dieser Ansicht**, Druckliste und Rundmail.
 7. **Wie eine frühere Veranstaltung** von dieser anlegen: Die Kopie hat dieselben Ansichten.
 8. Am Handy (375 px): Reiter wischbar, das Fenster „Als Ansicht speichern“ passt, nichts ragt über den Rand.
-9. **Nicht öffentlich (E129):** Ohne Anmeldung `https://<instanz>/api/publicgroups/<Gruppen-Nr.>` aufrufen – in der
-   Beschreibung steht der Name der Ansicht („Küche“) nicht mehr (der gepackte Code enthält keine `ansichten`). Im
-   Datenbereich der Erweiterung gibt es die Kategorie „Ansichten der Anmeldelisten“ mit einem Wert für diese
+9. **Nicht öffentlich (E129):** In einem privaten Fenster (nicht angemeldet) die Instanz öffnen, in der Konsole
+   (F12) diesen Code mit der Gruppen-Nr. statt `123` ausführen – sie holt die öffentliche Beschreibung und entpackt
+   den Code. Erwartet: **„keine Ansichten in der Beschreibung“**. Gegenprobe mit einer Veranstaltung, deren Ansichten
+   noch nicht umgezogen sind: „ANSICHTEN ÖFFENTLICH“.
+   ```js
+   (async (nr) => {
+     const g = await (await fetch(`/api/publicgroups/${nr}`)).json();
+     const code = /#v2:([A-Za-z0-9_-]+)/.exec(JSON.stringify(g))[1];
+     const bin = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
+       c.charCodeAt(0),
+     );
+     const e = JSON.parse(
+       await new Response(
+         new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw')),
+       ).text(),
+     );
+     console.log('ansichten' in e ? 'ANSICHTEN ÖFFENTLICH' : 'keine Ansichten in der Beschreibung');
+   })(123);
+   ```
+   Im Datenbereich der Erweiterung gibt es die Kategorie „Ansichten der Anmeldelisten“ mit einem Wert für diese
    Veranstaltung.
 10. **Umzug einer älteren Veranstaltung:** Eine Veranstaltung, deren Ansicht noch aus der Zeit davor stammt, zeigt sie
     weiter; nach irgendeiner Änderung (z. B. Kontakt) steht sie im Datenbereich und nicht mehr in der Beschreibung.

@@ -46,7 +46,7 @@ describe('teamMailText (Markdown, M19)', () => {
         '- **Erziehungsberechtigte:** Maria Beispiel, 0151 111, Tom Beispiel, ✓ erziehungsberechtigt und einverstanden',
         '- **Unterschrift:** unterschrieben',
       ].join('\n'),
-      '**Jonas Beispiel** (Platz)',
+      '**Jonas Beispiel** (angemeldet)',
       '- **Allergien oder Unverträglichkeiten:** Nüsse\n- **Dürfen Fotos veröffentlicht werden?:** Ja',
       '**Lena Beispiel** (Warteliste)',
       '- **Dürfen Fotos veröffentlicht werden?:** Nein',
@@ -63,7 +63,7 @@ describe('teamMailText (Markdown, M19)', () => {
       '\\[Gibt es nicht\\]',
       '**Anmelde-Nr.:** 7K2P9X',
       '- **Telefon:** 0151 111',
-      '**Jonas Beispiel** (Platz)',
+      '**Jonas Beispiel** (angemeldet)',
       '- **Dürfen Fotos veröffentlicht werden?:** Ja',
       '**Lena Beispiel** (Warteliste)',
       '- **Dürfen Fotos veröffentlicht werden?:** Nein',
@@ -110,7 +110,7 @@ describe('teamMailText (Markdown, M19)', () => {
     feld(e, 'foto').bed = { modus: 'alle', regeln: [{ feld: 'allergy', op: 'leer' }] };
     const text = teamMailText(e, antworten(), BEIDE);
     expect(text).toContain(
-      '**Jonas Beispiel** (Platz)\n\n- **Allergien oder Unverträglichkeiten:** Nüsse\n\n**Lena',
+      '**Jonas Beispiel** (angemeldet)\n\n- **Allergien oder Unverträglichkeiten:** Nüsse\n\n**Lena',
     );
     expect(text).toContain(
       '**Lena Beispiel** (Warteliste)\n\n- **Dürfen Fotos veröffentlicht werden?:** Nein',
@@ -145,10 +145,10 @@ describe('teamMailText (Markdown, M19)', () => {
       () => '…',
     );
     expect(alsMarkdown(teile)).toBe(
-      'Tel. … <b>\n\n**Anmelde-Nr.:** ABC234\n\n- **Telefon:** …\n\n**Vorname Nachname** (Platz)',
+      'Tel. … <b>\n\n**Anmelde-Nr.:** ABC234\n\n- **Telefon:** …\n\n**Vorname Nachname** (angemeldet)',
     );
     expect(alsHtml(teile)).toBe(
-      '<p>Tel. … &lt;b&gt;</p><p><b>Anmelde-Nr.:</b> ABC234</p><ul><li><b>Telefon:</b> …</li></ul><p><b>Vorname Nachname</b> (Platz)</p>',
+      '<p>Tel. … &lt;b&gt;</p><p><b>Anmelde-Nr.:</b> ABC234</p><ul><li><b>Telefon:</b> …</li></ul><p><b>Vorname Nachname</b> (angemeldet)</p>',
     );
   });
 });

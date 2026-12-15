@@ -1929,12 +1929,13 @@ mindestens drei Mitgliedern (Test: Technik), ein Konto ohne Planer-Recht. **Nich
 6. Seite neu laden: Die Werte stehen wie gespeichert. In ChurchTools (Dienstplaner › Einstellungen) steht ein Wert `dienstplaner-zauberstab-<ID>`; die Dienstgruppe Musik bleibt unberührt.
 7. Zweites Konto speichert vorher eine andere Fassung: Beim Speichern kommt „… hat das inzwischen geändert – nichts überschrieben“ und der neue Stand steht da.
 8. Dienstgruppe wechseln mit ungespeicherter Änderung: Rückfrage „Verwerfen und wechseln“ / „Abbrechen“.
+9. Eine Person mit gespeicherter Abweichung aus der Gruppe nehmen (oder in der Demo: Anna Klassen): Sie steht unten in der Tabelle mit „· nicht in der Gruppe“, ihren Namen holt die App aus ChurchTools; „Standard“ setzt sie zurück, nach dem Speichern ist die Zeile weg. Am Handy stehen im Fenster einer Person „mindestens“ und „höchstens“ bündig untereinander.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
 - **Betrifft:** `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/useZauberRegeln.ts`, `dienstplaner/src/ladeZauberRegeln.ts`, `dienstplaner/src/EinstellungenSeite.tsx`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberRegelnSpeicher.ts`
-- **Automatisiert:** ja – `dienstplaner/src/EinstellungenSeite.zauberstab.test.tsx` (Lesen, Speichern genau einmal im Speicherformat, Prüfung min ≤ max, jeder Fehlerzweig einzeln, Gruppenwechsel, Handy), `shared/dienstplan/zauberRegelnFormular.test.ts`, `shared/dienstplan/zauberRegelnSpeicher.test.ts`; von Hand bleibt das echte Speichern in ChurchTools
+- **Automatisiert:** ja – `dienstplaner/src/EinstellungenSeite.zauberstab.test.tsx` (Lesen, Speichern genau einmal im Speicherformat, Prüfung min ≤ max, jeder Fehlerzweig einzeln, Gruppenwechsel, Handy, Personen „nicht in der Gruppe“), `shared/dienstplan/zauberRegelnFormular.test.ts`, `shared/dienstplan/zauberRegelnSpeicher.test.ts`; von Hand bleibt das echte Speichern in ChurchTools
 - **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; noch nicht in der Test-Instanz durchgeklickt
 
 </details>
@@ -1949,8 +1950,8 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 1. **Planen › Personen**, Dienstgruppe mit Regel: Die Spalte **„Einsätze“** zeigt `1/2` statt der einfachen Zahl. Wer unter dem Mindestwert liegt, hat einen **gestrichelten** Rahmen, wer über dem Höchstwert liegt, ist **orange**, sonst schlicht. Im Blockkopf steht **„Ziel Okt–Dez“** (der Zeitraum des Quartals). Ein Tipp/Zeigen auf die Zahl nennt es im Klartext („Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2“).
 2. Eine Dienstgruppe **ohne** Regel: Die Spalte zeigt wie vorher die einfache Zahl, kein „Ziel …“ im Kopf.
 3. Zeitraum so wählen, dass er ins nächste Quartal reicht: Im Kopf steht „ab TT.MM. neu“ – ab da beginnt für die Zahl ein neuer Block.
-4. **„Wer kann?“** an einem freien Platz der Dienstgruppe: Hinter jeder Person steht „· 1/2 Okt–Dez“ in derselben Farbe; niemand wird dadurch gesperrt.
-5. **Zauberstab** öffnen: Das Band nennt die Regel („Eigene Regeln: …“). Wer den Höchstwert erreicht hat, steht unter **„Passt eher nicht“** mit „schon 2 Diensttage Okt–Dez (höchstens 2)“, bei Höchstwert 0 mit „laut Ziel nie vorschlagen“. Wer **unter dem Mindestwert** liegt, wird vor Personen mit besserem Punktestand **vorgeschlagen** („noch 1 bis zum Ziel (1/2 Okt–Dez)“). Ohne Regel schlägt er wie bisher nach Punkten vor.
+4. **„Wer kann?“** an einem freien Platz der Dienstgruppe: Hinter jeder Person steht „· 1/2 Okt–Dez“ in derselben Farbe; niemand wird dadurch gesperrt. Dasselbe in der **Termin-Ansicht** (Termin öffnen, „frei“ antippen).
+5. **Zauberstab** (Matrix oder Termin-Ansicht) öffnen: Das Band nennt die Regel („Eigene Regeln: …“). Wer den Höchstwert erreicht hat, steht unter **„Passt eher nicht“** mit „schon 2 Diensttage Okt–Dez (höchstens 2)“, bei Höchstwert 0 mit „laut Ziel nie vorschlagen“. Wer **unter dem Mindestwert** liegt, wird vor Personen mit besserem Punktestand **vorgeschlagen** („noch 1 bis zum Ziel (1/2 Okt–Dez)“). Ohne Regel schlägt er wie bisher nach Punkten vor.
 6. Wählt man im Fenster von Hand dieselbe Person für einen zweiten Platz, zählt das mit (die Person rutscht beim Höchstwert in „Passt eher nicht“).
 7. Gelingt das Laden der Einsätze eines Blocks nicht (Netz aus): „Personen“ zeigt `?` und „Einsätze Okt–Dez nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass das Ziel gerade nicht greift. Nichts bricht ab.
 8. Regeln nicht lesbar (Lesefehler beim Speicher): Das Fenster nennt es und rechnet **ohne** eigene Regeln wie in ChurchTools.
@@ -1959,7 +1960,7 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 
 - **Priorität:** normal
 - **Betrifft:** `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/zielTexte.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/useEinteilen.tsx`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberstab.ts`
-- **Automatisiert:** ja – `dienstplaner/src/useZielLage.test.tsx` (eine Quelle, ein Block nur einmal, Fehler = unvollständig, neuer Plan), `dienstplaner/src/Planen.personen.ziel.test.tsx` (Zelle, Klassen, Blockkopf, „Nochmal“, ohne Regel unverändert), `dienstplaner/src/WerKann.ziel.test.tsx`, `dienstplaner/src/ZauberstabFach.ziel.test.tsx` (Ausschluss, Vorrücken, Band, Lesefehler, unvollständig, Platz zählt einmal), `shared/dienstplan/zauberRegeln.test.ts`, `shared/dienstplan/zauberstab.test.ts`; von Hand bleiben das Aussehen (gestrichelt/orange) und echte Einsatzzahlen
+- **Automatisiert:** ja – `dienstplaner/src/useZielLage.test.tsx` (eine Quelle, ein Block nur einmal, Fehler = unvollständig, neuer Plan), `dienstplaner/src/Planen.personen.ziel.test.tsx` (Zelle, Klassen, Blockkopf, „Nochmal“, ohne Regel unverändert), `dienstplaner/src/WerKann.ziel.test.tsx`, `dienstplaner/src/TerminAnsicht.test.tsx` (Abschnitt „Ziel je Person in der Termin-Ansicht“), `dienstplaner/src/ZauberstabFach.ziel.test.tsx` (Ausschluss, Vorrücken, Band, Lesefehler, unvollständig, Platz zählt einmal), `shared/dienstplan/zauberRegeln.test.ts`, `shared/dienstplan/zauberstab.test.ts`; von Hand bleiben das Aussehen (gestrichelt/orange) und echte Einsatzzahlen
 - **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; noch nicht in der Test-Instanz durchgeklickt
 
 </details>

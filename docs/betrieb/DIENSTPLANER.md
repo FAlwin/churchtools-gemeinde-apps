@@ -838,7 +838,8 @@ kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeit
 - **Wo einstellen:** Einstellungen › Abschnitt **„Zauberstab“** (nach „Verfügbarkeit & Erinnerungen“; nur für Planer, nur mit einer planbaren
   Dienstgruppe). Dienstgruppe wählen, **„Ziel je Person und Zeitraum“** einschalten, **Zeitraum** (1, 2, 3 oder 6 Monate – fest
   ab Januar: bei 3 Monaten Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez), **Gezählt wird** („Je Tag einmal“ oder „Je Dienst“), **Standard**
-  mindestens/höchstens und je Person abweichende Werte (leer = Standard, „0“ als Höchstwert = nie vorschlagen). Gespeichert wird mit dem
+  mindestens/höchstens und je Person abweichende Werte (leer = Standard, „0“ als Höchstwert = nie vorschlagen). Eine gespeicherte Abweichung von
+  einer Person, die **nicht (mehr) in der Gruppe** ist, steht unten in der Tabelle mit dem Zusatz „nicht in der Gruppe“ (Name aus ChurchTools, sonst „Person 46“) und lässt sich zurücksetzen. Gespeichert wird mit dem
   Knopf „Speichern“ der Seite (eine Änderung in der Leiste je Abschnitt); der Mindestwert darf nicht über dem Höchstwert liegen.
 - **Wer darf das:** wer die Seite „Einstellungen“ ändern darf (Planer) **und** in ChurchTools die Kategorie „Dienstplaner: Einstellungen“ bearbeiten
   darf. **Kein neues Recht.** Alle anderen sehen den Abschnitt nicht.
@@ -847,7 +848,7 @@ kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeit
   überschrieben.
 - **Was man sieht:** In **„Personen“** zeigt die Spalte „Einsätze“ in Blöcken dieser Dienstgruppe `1/2` (bisher/Mindestwert bis Höchstwert; gestrichelt =
   unter dem Mindestwert, orange = über dem Höchstwert, `?` = Block nicht vollständig geladen, mit „Nochmal“). Im Blockkopf steht „Ziel Okt–Dez“. **„Wer kann?“**
-  hängt „· 1/2 Okt–Dez“ an. Im **Zauberstab-Fenster** erklärt ein Band die Regel; wer den Höchstwert erreicht hat, steht unter „Passt eher nicht“, wer unter dem Mindestwert liegt, rückt vor
+  hängt „· 1/2 Okt–Dez“ an – in der Matrix **und** in der **Termin-Ansicht** (dieselbe Quelle `useZielLage`, dieselben Texte). Im **Zauberstab-Fenster** erklärt ein Band die Regel; wer den Höchstwert erreicht hat, steht unter „Passt eher nicht“, wer unter dem Mindestwert liegt, rückt vor
   („noch N bis zum Ziel“). Alle Stellen nutzen **dieselbe** Rechnung (`shared/dienstplan/zauberRegeln.ts`).
 - **Ohne Regel** (nie eingeschaltet, oder aus): alles unverändert wie in ChurchTools.
 

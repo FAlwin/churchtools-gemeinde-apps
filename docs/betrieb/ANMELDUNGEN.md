@@ -1,9 +1,8 @@
 # Anmeldungen – ChurchTools-Erweiterung
 
-> **Stand: Formular und Gestaltung (A5).** Die Erweiterung zeigt die Veranstaltungen der eigenen Gruppen;
-> Leitung und Organisatoren legen neue an, wählen den Termin, stellen Zeitraum, Plätze, Preise und
-> Bankverbindung ein, bauen das Formular, gestalten es und geben frei. Das öffentliche Formular (A6) und
-> die Anmeldungsliste (A7) folgen. Diese Anleitung wächst mit.
+> **Stand 15.12.2026: fertig für den Live-Gang.** Verwaltung, öffentliches Formular, Anmeldungsliste, Nachweise und die
+> Seite „Anmelden“ für Mitglieder mit Login sind gebaut und in der Test-Instanz abgenommen (Nutzertest in zwei Runden).
+> Was die Gemeinde einmal einrichtet, steht in „Einrichten zum Live-Gang“; was im Alltag hilft, in „Im Betrieb“.
 
 Die Anmeldungen ersetzen Jotform & Co.: Veranstalter legen Anmeldungen zu Veranstaltungen selbst an und
 verwalten sie in ChurchTools. Teilnehmende melden sich über ein öffentliches Formular an und können
@@ -706,12 +705,52 @@ werden – nie als Sammel-Einladung.
 5. Offene Veranstaltungen **einmal speichern**, damit sie Formular-Adresse, Einladungsgruppe und die **Leitung** (R2-1, damit „Deine Anmeldung“ sie nicht absagen lässt) kennen (E113/E115).
 6. Prüfen, dass Leitungen, die einladen sollen, in der Veranstaltung Leitung **und** im Team sind (Schritt 3).
 
-Das öffentliche Formular mit dem Haken ist schon hochgeladen (14.12.2026, gilt für Test und Live): In Live zeigt es ihn erst nach
-Schritt 4 und 5.
+7. **Nur ECG Donrath, AC-Mitarbeiter-Anmeldung:** Beim echten Formular im Baukasten der Frage zum erweiterten Führungszeugnis den
+   **Kurznamen „Führungszeugnis“** geben – sonst steht der ganze Satz in der Team-Mail und als Spaltenkopf (Nutzertest R2-3).
+
+Das öffentliche Formular ist schon hochgeladen (zuletzt 15.12.2026 mit R2-1 und R2-3, gilt für Test und Live): In Live zeigt es
+den Haken erst nach Schritt 4 und 5.
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status
 Mitglied, Freund und Interessent (Schritt 2 oben).
+
+## Im Betrieb
+
+**Aktualisieren:** Erweiterung(en) und Formular immer **aus demselben Release** und zusammen hochladen (siehe „Installieren“ und „Das
+Formular für Gäste“) – ein älteres Formular kennt neue Bausteine nicht. Danach die Seite einmal neu laden; ChurchTools liefert eine
+neue ZIP manchmal erst nach einigen Minuten aus.
+
+**Lange Fragen:** Eine Frage ohne **Kurzname** steht in Team-Mail, Tabelle und Druckliste in voller Länge. Im Baukasten bekommt jede
+lange Frage einen Kurznamen (das Feld schlägt oft selbst einen vor).
+
+**Datenschutz:** Jede Veranstaltung hat ein **Löschdatum** (Schritt 4 „Mails & Datenschutz“). An diesem Tag entfernt ChurchTools die
+Anmeldungen selbst; die Antworten stehen dann noch im Verlauf der Gruppe, bis sie **endgültig gelöscht** wird (siehe „Umbenennen,
+verschieben, löschen“). Was wo gespeichert ist und wer es lesen kann: [DATENSCHUTZ.md](DATENSCHUTZ.md#anmeldungen-erweiterung).
+
+**Wenn das Formular eine Meldung zeigt:**
+
+| Meldung (gekürzt)                                                                                    | Bedeutung                                                                                        | Was tun                                                                   |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| „Diese Anmeldeseite ist noch nicht eingerichtet“                                                     | `instanzen.json` fehlt auf dem Webspace                                                          | Datei anlegen (siehe „Das Formular für Gäste“)                            |
+| „Diese Anmeldung gibt es hier nicht“                                                                 | Der Link zeigt auf eine ChurchTools-Instanz, die nicht in `instanzen.json` steht                 | Link prüfen; ggf. Instanz in die Liste                                    |
+| „Diese Anmeldung gibt es nicht“                                                                      | Veranstaltung gelöscht oder Link unvollständig                                                   | Link aus der Erweiterung neu kopieren                                     |
+| „Diese Anmeldung ist nicht geöffnet“                                                                 | noch nicht freigegeben oder schon beendet (ChurchTools: 403)                                     | Freigabe und Zeitraum in „Vorbereiten“ prüfen                             |
+| „Hier ist kein Anmeldeformular hinterlegt“                                                           | die Gruppe hat keine Einstellungen der Erweiterung                                               | Veranstaltung in der Erweiterung anlegen bzw. einmal speichern            |
+| „… ist gerade nicht richtig eingerichtet …“                                                          | Formular und Gruppenfelder in ChurchTools passen nicht zusammen (z. B. Feld gelöscht)            | Veranstaltung öffnen – die Nachprüfung zeigt, was fehlt; einmal speichern |
+| „ChurchTools antwortet gerade nicht“                                                                 | vorübergehend (Zeitgrenze, zu viele Anfragen, Störung); die Angaben bleiben stehen               | gleich noch einmal                                                        |
+| „Keine Verbindung zur Gemeinde“                                                                      | Netz weg – oder bleibt es dabei: die Formular-Adresse fehlt in ChurchTools als erlaubte Herkunft | Schritt 3 bei „Das Formular für Gäste“ prüfen                             |
+| „ChurchTools hat nicht rechtzeitig geantwortet – vielleicht ist die Anmeldung trotzdem angekommen …“ | unklar, ob die Anmeldung ankam                                                                   | erst ins Postfach (Bestätigung) bzw. in die Liste schauen, dann erneut    |
+| „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze voll, keine Warteliste                                                                    | Plätze erhöhen oder Warteliste einschalten                                |
+| „Dieser Link gilt nicht (mehr)“ (Deine Anmeldung)                                                    | der Link aus der Mail passt zu keiner Anmeldung mehr, z. B. schon abgesagt                       | nichts; bei Bedarf neu anmelden                                           |
+| „Leitung – hier nicht absagen“                                                                       | die Person leitet die Veranstaltung (R2-1)                                                       | Leitung in ChurchTools ändern                                             |
+
+Fällt **alles gleichzeitig** aus (Formular, Erweiterung, „Anmelden“), liegt es meist an ChurchTools selbst (Wartung, zu viele
+Anfragen) – erst dort nachsehen.
+
+**Ansprechpartner:** Teilnehmende wenden sich an die Kontaktadresse, die unten im Formular steht (je Veranstaltung). Leitungen fragen
+den Admin ihrer Gemeinde. Fehler in der Erweiterung oder im Formular gehen an den, der sie betreut – bei der ECG Donrath Alwin
+Friesen.
 
 ## Für Entwickler
 

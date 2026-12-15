@@ -1014,7 +1014,7 @@ Gruppe, die es nur in der Hierarchie gibt.
 **Das muss passieren:** Statt vieler einzelner Bereiche stehen die Gruppen, deren Obergruppe du nicht sehen darfst, zusammen unter
 einem grauen, gestrichelten Kasten mit Schloss „Gruppe, die du nicht sehen kannst“. Der Kasten öffnet nichts.
 
-1. Reiter **Organigramm**, Ansicht **Karten**: Statt 16 einzelner Bereiche stehen **drei Kästen**: über „TEST Lobpreisabend“,
+1. Reiter **Organigramm**, Ansicht **Karten**: Statt vieler einzelner Bereiche (bis 15.12.2026: 16; seitdem weniger, alte Test-Anmeldungen wurden gelöscht) stehen **drei Kästen**: über „TEST Lobpreisabend“,
    „Lobpreisfreizeit“ u. a. (Obergruppe **9**), über „Kindertag“ und „TEST Tontechnik-Grundkurs“ (**7**) und über „TEST O9 Wechsel Kinder →
    Ziel“ (**312**). Der Kasten ist grau, gestrichelt, mit Schloss – ein Klick darauf öffnet **kein** Fenster.
 2. **Liste** und die **Diagramme** (Von oben, Von links, Mindmap): derselbe Kasten, ebenfalls ohne Klick; die Gruppen darunter lassen sich

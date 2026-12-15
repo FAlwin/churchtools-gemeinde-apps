@@ -189,3 +189,35 @@ jobs:
           test "$code" -ne 0
           grep -q 'Einstellungen unvollständig oder ungültig' out.txt
           ! grep -q ' at ' out.txt
+
+      - name: Compose-Datei fürs NAS (W5-4d-2)
+        run: |
+          # Ersetzt die Probe auf dem Mac (dort kein Docker). Prüft die echte Datei deploy/baudienst-compose.yml mit dem eben
+          # gebauten Image (als :latest getaggt, Compose zieht dann nichts) – ohne SFTP_HOST, also nur lokaler Bau, kein Schreiber.
+          # Erfundene Werte: CT ist nicht erreichbar, der Dienst wartet nach dem Fehlschlag im Takt weiter (genau der Leerlauf).
+          cd deploy
+          printf 'CT_BASIS=https://127.0.0.1\nCT_SCHLUESSEL=probe\nWEBSITE_GRUPPE=1\n' > .env
+          echo 'www622.your-server.de ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbeProbeProbeProbeProbeProbeProbeProbe' > known_hosts
+          docker compose -f baudienst-compose.yml config -q
+          docker tag baudienst-probe ghcr.io/falwin/churchtools-website-baudienst:latest
+          docker compose -f baudienst-compose.yml up -d baudienst
+          sleep 5
+          docker compose -f baudienst-compose.yml logs baudienst
+          test "$(docker inspect -f '{{.State.Running}}' website-baudienst)" = "true"
+          # Läuft als node, die festen Werte aus der Compose-Datei kommen an, /daten (benanntes Volume) gehört node und ist beschreibbar.
+          test "$(docker exec website-baudienst id -un)" = "node"
+          test "$(docker exec website-baudienst printenv BAUDIENST_NAME)" = "nas"
+          test "$(docker exec website-baudienst printenv NOINDEX)" = "ja"
+          test "$(docker exec website-baudienst printenv SFTP_KNOWN_HOSTS)" = "/config/known_hosts"
+          test "$(docker exec website-baudienst stat -c %U /daten)" = "node"
+          docker exec website-baudienst sh -c 'touch /daten/probe && rm /daten/probe'
+          docker exec website-baudienst test -f /config/known_hosts
+          test "$(docker inspect -f '{{index .Config.Labels "com.centurylinklabs.watchtower.scope"}}' website-baudienst)" = "website-baudienst"
+          # Stopp im Leerlauf: sofort und sauber (Exit 0), nicht erst nach den 2 Minuten Frist.
+          start=$(date +%s)
+          docker compose -f baudienst-compose.yml stop baudienst
+          dauer=$(( $(date +%s) - start ))
+          echo "Stopp nach ${dauer} s"
+          test "$(docker inspect -f '{{.State.ExitCode}}' website-baudienst)" = "0"
+          test "$dauer" -lt 30
+          docker compose -f baudienst-compose.yml down -v

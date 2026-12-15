@@ -158,10 +158,21 @@ Chips) legt Name, Filter, Sortierung, „je Anmeldung / je Person“ und – wen
 Spalten als eigenen Reiter mit blauem Punkt hinter „Abgesagt“ ab; „＋ Ansicht“ rechts neben den Reitern legt eine leere
 an. Eine Ansicht zeigt alle Anmeldungen mit ihren Filtern; weicht man ab, erscheinen „Verwerfen“ und „Änderungen
 speichern“. „⋯ → Diese Ansicht“: umbenennen, „Spalten dieser Ansicht“, nach links/rechts, löschen („Rückgängig“ direkt
-unter den Reitern). Gespeichert in den Einstellungen der Veranstaltung wie die Spaltenwahl (nur Spaltenschlüssel und
-Antworten, keine Namen), höchstens 12, bei „wie eine frühere Veranstaltung“ mitkopiert; Filter auf gelöschte Fragen
-fallen still weg. Anlegen, ändern und löschen darf, wer die Anmeldungen bearbeitet – alle anderen nutzen die Ansichten
-und können sie bis zum Neuladen umstellen. Regeln in `shared/anmeldung/ansichten.ts`. **Zeilen anheften** (U2-4): Die Nadel am Zeilenanfang heftet eine Anmeldung oder
+unter den Reitern). **Gespeichert im Datenbereich der Erweiterung** (Kategorie „Ansichten der Anmeldelisten“, je
+Veranstaltung ein Wert; seit E129 nicht mehr in der Gruppenbeschreibung – die ist ohne Anmeldung lesbar, und ein Filter
+„enthält …“ kann einen Namen tragen), höchstens 12, bei „wie eine frühere Veranstaltung“ und in eigene Vorlagen
+mitkopiert; Filter auf gelöschte Fragen fallen still weg. Anlegen, ändern und löschen darf in der Erweiterung, wer die
+Anmeldungen bearbeitet – alle anderen nutzen die Ansichten und können sie bis zum Neuladen umstellen. **Rechte:** Die
+Kategorie legt ein Admin an, wenn er die Erweiterung öffnet (still im Hintergrund, auch beim ersten eigenen Speichern);
+dabei bekommen alle mit „„Anmeldungen“ sehen“ Kategorie sehen, Daten sehen, anlegen und ändern – nur ergänzen, nie
+entziehen. Bevor ein Admin die Erweiterung einmal geöffnet hat, lässt sich keine Ansicht speichern („noch nicht
+eingerichtet“). Die Rechte gelten in ChurchTools für alle Veranstaltungen zugleich: Über die Schnittstelle könnte jeder
+mit „„Anmeldungen“ sehen“ auch die Ansichten anderer Veranstaltungen lesen, ändern oder löschen; die Erweiterung bietet
+das nur an, wer die Veranstaltung bearbeiten darf. **Ältere Veranstaltungen**, deren Ansichten noch in der Beschreibung
+stehen: Sie werden weiter angezeigt und beim nächsten Speichern (egal was) in den Datenbereich umgezogen – erst wenn sie
+dort nachweislich stehen, verschwinden sie aus der Beschreibung; klappt das nicht (Netz, nicht eingerichtet), bleiben sie
+stehen, nichts geht verloren. Endgültig löschen entfernt auch die Ansichten. Regeln in `shared/anmeldung/ansichten.ts`,
+Ablage in `shared/anmeldung/ansichtenAblage.ts`. **Zeilen anheften** (U2-4): Die Nadel am Zeilenanfang heftet eine Anmeldung oder
 Person oben an – sie bleibt beim Sortieren oben und steht nur in den Reitern, in die sie ohnehin gehört. Das merkt sich
 nur dieses Gerät (je Veranstaltung, im Speicher des Browsers); im privaten Fenster gilt es bis zum Neuladen. Mit Maus
 erscheint die Nadel beim Darüberfahren, am Handy steht sie immer da und bleibt mit der ersten Spalte links stehen. Ein

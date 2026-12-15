@@ -56,6 +56,11 @@ export const entwurfPortFuer: (kuerzel: () => string | null) => EntwurfPort = ve
  */
 export const modulPort: ModulPort = modulPortFuer(() => kuerzelAusBasis(import.meta.env.BASE_URL));
 
+/** Derselbe Anschluss mit Versionsnummer (`versionPortFuer`) – die eigenen Ansichten der Anmeldungen (E129). */
+export const versionPort: VersionPort = versionPortFuer(() =>
+  kuerzelAusBasis(import.meta.env.BASE_URL),
+);
+
 /**
  * Die ID des eigenen Moduls – je Seite einmal gesucht; ein Fehlschlag wird nicht gemerkt. `wer` nennt die
  * Erweiterung in der Meldung, wenn sie fehlt (bis 22.10.2026 stand hier fest „Anmeldungen“; die Protokolle

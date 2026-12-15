@@ -127,13 +127,19 @@ löschen (mit **Rückgängig**).
    **Spalten dieser Ansicht**, Druckliste und Rundmail.
 7. **Wie eine frühere Veranstaltung** von dieser anlegen: Die Kopie hat dieselben Ansichten.
 8. Am Handy (375 px): Reiter wischbar, das Fenster „Als Ansicht speichern“ passt, nichts ragt über den Rand.
+9. **Nicht öffentlich (E129):** Ohne Anmeldung `https://<instanz>/api/publicgroups/<Gruppen-Nr.>` aufrufen – in der
+   Beschreibung steht der Name der Ansicht („Küche“) nicht mehr (der gepackte Code enthält keine `ansichten`). Im
+   Datenbereich der Erweiterung gibt es die Kategorie „Ansichten der Anmeldelisten“ mit einem Wert für diese
+   Veranstaltung.
+10. **Umzug einer älteren Veranstaltung:** Eine Veranstaltung, deren Ansicht noch aus der Zeit davor stammt, zeigt sie
+    weiter; nach irgendeiner Änderung (z. B. Kontakt) steht sie im Datenbereich und nicht mehr in der Beschreibung.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnsichtFenster.tsx`, `shared/anmeldung/ansichten.ts`, `shared/anmeldung/formular.ts`, `ui/bedienung/ReiterLeiste.tsx`
-- **Automatisiert:** ja – `ansichten.test.ts` (anlegen, Namen, höchstens 12, ändern, Spalten, verschieben, löschen/Rückgängig, Bereinigen, Speichern/Lesen), `einrichten.test.ts` (Kopie) und `AnmeldungenReiter.test.tsx` („Eigene Ansichten (U3)“); von Hand bleiben Neuladen, zweites Konto und Handy
-- **Historie:** U3 (23.11.2026, Entwurf `r2-u3-filter-ansichten-v1`)
+- **Betrifft:** `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnsichtFenster.tsx`, `shared/anmeldung/ansichten.ts`, `shared/anmeldung/formular.ts`, `ui/bedienung/ReiterLeiste.tsx`, `shared/anmeldung/ansichtenAblage.ts`, `anmeldungen/src/ansichtenAblage.ts`, `anmeldungen/src/einrichten.ts`
+- **Automatisiert:** ja – `ansichten.test.ts` (anlegen, Namen, höchstens 12, ändern, Spalten, verschieben, löschen/Rückgängig, Bereinigen, Speichern/Lesen), `einrichten.test.ts` (Kopie; „Ansichten in der Ablage (E129)“: Ablage statt Beschreibung, Umzug erst nach Nachlesen, vorübergehende Fehler, Vorlage, Kopie, Reparieren, Löschen), `ansichtenAblage.test.ts` und `AnmeldungenReiter.test.tsx` („Eigene Ansichten (U3)“); von Hand bleiben Neuladen, zweites Konto, Handy, Rechte in echtem ChurchTools und der öffentliche Abruf
+- **Historie:** U3 (23.11.2026, Entwurf `r2-u3-filter-ansichten-v1`); E129 (15.12.2026, Ablage im Datenbereich)
 
 </details>
 

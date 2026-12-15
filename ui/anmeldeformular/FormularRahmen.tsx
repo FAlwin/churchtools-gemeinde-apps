@@ -5,10 +5,10 @@ import { SCHRIFT, textAufFarbe } from './daten';
 import {
   abschnittFarbenVon,
   schriftAufHauptfarbe,
+  logoAnzeige,
   titelbildGross,
 } from '@shared/anmeldung/gestaltung';
 import s from './AnmeldeFormular.module.scss';
-import { adresseInInstanz } from '@shared/ct/sichereAdresse';
 
 export interface Ansicht {
   /** Die ChurchTools-Instanz (`https://gemeinde.church.tools`) – das Logo kommt nur von dort (#849). */
@@ -74,7 +74,7 @@ export function FormularRahmen({
   const mitBild = !!ansicht.bildUrl;
   // Das Logo nur aus der eigenen Instanz (#849): Die Adresse steht in der Gruppe und ist über die API änderbar – ein
   // fremder Host erführe sonst, wer das Formular ansieht. Das Schema kennt die Instanz nicht, deshalb hier.
-  const logoUrl = g.logo !== 'keins' ? adresseInInstanz(g.logoUrl, ansicht.basis) : null;
+  const logoUrl = logoAnzeige(g, ansicht.basis);
   const logoOben = !!logoUrl && g.logoOrt === 'oben';
   const bildAlsSeite = mitBild && (g.hintergrund === 'bild' || g.aufbau === 'seite');
   const abschnitte = g.bunt ? abschnittFarbenVon(g) : [];

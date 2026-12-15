@@ -5,6 +5,7 @@ import {
   kontrastVerhaeltnis,
   schriftAufHauptfarbe,
   geaendertSeitVorlage,
+  logoAnzeige,
   mitVorgaben,
   vorlageVon,
   vorlageWechseln,
@@ -130,5 +131,19 @@ describe('Schrift auf der Hauptfarbe (E92)', () => {
   it('sehr helle Hauptfarbe: Schriftfarbe der Gestaltung statt weiß', () => {
     expect(schriftAufHauptfarbe('#ffe600', '#17242a')).toBe('#17242a');
     expect(schriftAufHauptfarbe('#ffffff', '#111111')).toBe('#111111');
+  });
+});
+
+describe('logoAnzeige: Logo nur aus der eigenen Instanz', () => {
+  const basis = 'https://gemeinde.church.tools';
+  const w = (logo: 'ct' | 'eigen' | 'keins', logoUrl: string | null) => ({ logo, logoUrl });
+
+  it('zeigt Adressen der Instanz und sonst nichts', () => {
+    expect(logoAnzeige(w('eigen', `${basis}/images/5/x`), basis)).toBe(`${basis}/images/5/x`);
+    expect(logoAnzeige(w('eigen', 'https://zaehler.example/p.gif'), basis)).toBeNull();
+    expect(logoAnzeige(w('ct', 'https://gemeinde.church.tools.fremd.de/x'), basis)).toBeNull();
+    expect(logoAnzeige(w('ct', 'http://gemeinde.church.tools/x'), basis)).toBeNull();
+    expect(logoAnzeige(w('ct', null), basis)).toBeNull();
+    expect(logoAnzeige(w('keins', `${basis}/images/5/x`), basis)).toBeNull();
   });
 });

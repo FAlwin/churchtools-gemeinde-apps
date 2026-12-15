@@ -42,6 +42,24 @@ describe('Anmelden', () => {
     const t = attrappe();
     const ct = ctVerbindung({ basis: BASIS, token: 'falsch', fetch: t.holen, jetzt: t.jetzt });
     expect((await fehlerVon(ct.daten('/events'))).status).toBe(401);
+    expect(ct.schluesselAbgelehnt()).toBe(true);
+  });
+
+  it('„Schlüssel abgelehnt“ merkt sich nur 401/403 der Anmeldung – ein Serverfehler nicht, eine gelungene Anmeldung setzt zurück (A17-5c)', async () => {
+    const t = attrappe();
+    let jetzt = 0;
+    const ct = ctVerbindung({ basis: BASIS, token: TOKEN, fetch: t.holen, jetzt: () => jetzt });
+    t.setzeAnmeldung(() => t.json(502, {}));
+    await fehlerVon(ct.daten('/events'));
+    expect(ct.schluesselAbgelehnt()).toBe(false);
+    jetzt += ANMELDE_ABSTAND_MS;
+    t.setzeAnmeldung(() => t.json(403, {}));
+    await fehlerVon(ct.daten('/events'));
+    expect(ct.schluesselAbgelehnt()).toBe(true);
+    jetzt += ANMELDE_ABSTAND_MS;
+    t.setzeAnmeldung(null);
+    expect(await ct.daten('/events')).toEqual({ ok: true });
+    expect(ct.schluesselAbgelehnt()).toBe(false);
   });
 
   it('ein Serverfehler bei der Anmeldung ist vorübergehend (502), nicht „Schlüssel prüfen“', async () => {

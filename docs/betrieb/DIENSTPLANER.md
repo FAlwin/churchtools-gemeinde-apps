@@ -830,6 +830,32 @@ halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen imm
 Browser-Bereich der App unterdrückt die Rückfrage; dann `?q=simulate&id=<Person>&location=churchdb`
 aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
 
+## ProPresenter-Brücke einrichten (A17-5, noch nicht veröffentlicht, vorerst nur die Test-Instanz)
+
+Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kleine Seite im Browser. Eingerichtet wird nur
+über diese Seite – Dateien von Hand anlegen ist nicht mehr nötig.
+
+1. **Konto „ProPresenter“** in ChurchTools anlegen (eigene Person mit Benutzername und Passwort) und ihm die Rechte aus
+   Schritt 14 geben; die Ablage „Dienstplaner: ProPresenter“ vorab anlegen.
+2. **Brücke starten:** `npm start -w bruecke` (bis A17-6 aus dem Repo; der Ordner ist `~/propresenter-bruecke`, anders mit
+   `-- --ordner <pfad>`). Im Terminal steht die Adresse der Seite, meist **`http://127.0.0.1:47817`** – ist der Port belegt,
+   nimmt die Brücke vorerst einen freien und nennt ihn.
+3. **Auf der Seite** Benutzername und Passwort des Kontos eintragen (bei Zwei-Faktor danach den Code aus der
+   Authenticator-App). Am Mac findet die Seite ProPresenter von selbst (Port aus den ProPresenter-Einstellungen, geprüft mit
+   `/version`); unter Windows oder wenn ProPresenter gerade nicht läuft, den Port aus **ProPresenter › Einstellungen ›
+   Netzwerk** eintragen. **Anmelden und starten.**
+4. Die Brücke holt damit den **Anmelde-Schlüssel** des Kontos, meldet sich zur Probe damit an und legt ihn in `token` ab (nur
+   für den eigenen Benutzer lesbar). **Das Passwort wird nicht gespeichert** und steht nie im Protokoll. Danach zeigt die Seite
+   den Stand: ChurchTools, ProPresenter, Termin und Abgleich, darunter das Protokoll.
+
+**Abmelden …** löscht nur den Schlüssel auf diesem Rechner; in ChurchTools gilt er weiter. Wer ihn dort ungültig machen will:
+beim Konto „ProPresenter“ einen neuen Anmelde-Schlüssel erzeugen – dann meldet die Seite „abgelehnt“ und bietet neu anmelden an.
+**Port dieser Seite ändern …** speichert den neuen Port in `einstellungen.json` und leitet die Seite dorthin um.
+
+**Sicherheit:** Die Seite ist nur auf diesem Rechner erreichbar (`127.0.0.1`), nimmt nur Anfragen an, die von ihr selbst kommen
+(`Host`, `Origin`), und lässt sich in keine fremde Seite einbetten. Andere ChurchTools-Adressen als die Test-Instanz weist sie
+ab, bevor das Passwort irgendwohin geht. Nach fünf abgelehnten Versuchen pausiert sie eine Minute.
+
 ## Bühne und Bildschirme (A17-4, A17-4b, noch nicht veröffentlicht)
 
 Die Bühne zeigt auf einem Bildschirm, was gerade dran ist und wie lange noch – dieselbe Rechnung wie „Live“ im Dienstplaner, ohne

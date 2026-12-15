@@ -29,7 +29,8 @@ export interface BetriebUmgebung {
 }
 
 export interface BetriebStand {
-  ct: { adresse: string; person: number | null };
+  /** `abgelehnt`: ChurchTools hat den Schlüssel abgelehnt – die Seite bietet neu anmelden an (nichts wird gelöscht). */
+  ct: { adresse: string; person: number | null; abgelehnt: boolean };
   pp: { adresse: string; verbunden: boolean };
   runde: RundeStand;
 }
@@ -120,7 +121,11 @@ export function betriebStarten(u: BetriebUmgebung) {
 
   return {
     stand: (): BetriebStand => ({
-      ct: { adresse: e.churchtools, person: ct.person() || null },
+      ct: {
+        adresse: e.churchtools,
+        person: ct.person() || null,
+        abgelehnt: ct.schluesselAbgelehnt(),
+      },
       pp: { adresse: e.propresenter, verbunden: strom.verbunden() },
       runde: b.stand(),
     }),

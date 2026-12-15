@@ -1,7 +1,7 @@
 /**
- * **Einstellungen der Brücke** (A17-2b) – vorerst aus einer Datei `einstellungen.json` in ihrem Ordner, dazu der
- * Anmelde-Schlüssel in einer eigenen Datei `token` (nur für den eigenen Benutzer lesbar). Beide legt ab A17-5c
- * die Einrichtungsseite an; bis dahin von Hand.
+ * **Einstellungen der Brücke** (A17-2b) – eine Datei `einstellungen.json` in ihrem Ordner, dazu der Anmelde-Schlüssel in
+ * einer eigenen Datei `token` (nur für den eigenen Benutzer lesbar). Seit A17-5c schreibt beide die Einrichtungsseite
+ * (`einrichtungSchreiben`, `tokenSchreiben` – atomar über eine Hilfsdatei, danach nachgelesen); von Hand geht weiter.
  *
  * Seit A17-5 startet die Brücke auch ohne beide Dateien: Dann zeigt nur die Einrichtungsseite, was fehlt (`Fehlt`). Ihr
  * Port steht als `port` in derselben Datei (`seitenPortAus` liest ihn auch dann, wenn der Rest der Datei nicht passt).
@@ -9,7 +9,16 @@
  * Beim ersten Start legt die Brücke ihre **eigene Kennung** an und schreibt sie in die Datei (Entscheidung Alwin
  * 09.12.2026): Unter ihr stehen Lebenszeichen und Merkliste in ChurchTools; der Name des Rechners ist nur Anzeige.
  */
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { hostname, homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -63,6 +72,16 @@ export interface Einstellungen {
 }
 
 /**
+ * Die Adresse von ChurchTools prüfen und vereinheitlichen (ohne Schrägstrich am Ende). EINE Regel für die Datei und die
+ * Einrichtungsseite – dort läuft sie, bevor das Passwort irgendwohin geschickt wird.
+ */
+export function instanzPruefen(adresse: string): string {
+  const a = adresse.trim().replace(/\/+$/, '');
+  if (a !== ERLAUBTE_INSTANZ) throw new Error(`Vorerst ist nur ${ERLAUBTE_INSTANZ} erlaubt.`);
+  return a;
+}
+
+/**
  * Den Port der Einrichtungsseite aus dem Dateiinhalt (`null`: keine Datei). `fest`: jemand hat ihn eingetragen – dann
  * weicht die Seite bei belegtem Port nicht aus. Ein ungültiger Eintrag gilt als nicht eingetragen (die Einstellungen
  * selbst melden ihn).
@@ -98,9 +117,7 @@ export function einstellungenAus(
       `einstellungen.json: ${r.error.issues.map((i) => `${i.path.join('.') || '(ganz)'} – ${i.message}`).join('; ')}`,
     );
   }
-  const churchtools = r.data.churchtools.replace(/\/+$/, '');
-  if (churchtools !== ERLAUBTE_INSTANZ)
-    throw new Error(`Vorerst ist nur ${ERLAUBTE_INSTANZ} erlaubt.`);
+  const churchtools = instanzPruefen(r.data.churchtools);
   if (r.data.kennung !== undefined && !istKennung(r.data.kennung)) {
     throw new Error(
       'einstellungen.json: „kennung“ ist ungültig – Zeile löschen, dann legt die Brücke eine neue an.',
@@ -157,4 +174,94 @@ export function einstellungenLaden(ordner: string, log: (t: string) => void): Ei
     log(`Eigene Kennung angelegt: ${e.kennung}`);
   }
   return e;
+}
+
+/**
+ * Eine Datei atomar schreiben: erst eine Hilfsdatei daneben (neu angelegt, `wx`, mit den Rechten `modus`), dann umbenennen.
+ * So steht nie eine halbe Datei da, und der Schlüssel ist keinen Augenblick für andere lesbar.
+ */
+function atomarSchreiben(datei: string, text: string, modus: number): void {
+  const hilfe = `${datei}.neu-${randomBytes(4).toString('hex')}`;
+  try {
+    writeFileSync(hilfe, text, { mode: modus, flag: 'wx' });
+    renameSync(hilfe, datei);
+  } catch (f) {
+    rmSync(hilfe, { force: true });
+    throw f;
+  }
+}
+
+/** Die Werte, die die Einrichtungsseite in `einstellungen.json` setzt – alles andere in der Datei bleibt. */
+export interface Einrichtung {
+  churchtools: string;
+  propresenter: string;
+  port?: number;
+}
+
+/**
+ * Die Einrichtung mit der vorhandenen Datei zusammenführen und prüfen, ohne zu schreiben. Kennung, Name, Modul und
+ * Mitschalten bleiben; fehlt die Kennung, wird sie hier angelegt. Wirft wie `einstellungenAus`.
+ */
+export function einrichtungPlanen(vorher: string | null, w: Einrichtung): string {
+  let alt: Record<string, unknown> = {};
+  try {
+    const roh = JSON.parse(vorher ?? '') as unknown;
+    if (roh && typeof roh === 'object' && !Array.isArray(roh)) alt = roh as Record<string, unknown>;
+  } catch {
+    // keine oder kaputte Datei – neu anlegen
+  }
+  const neu: Record<string, unknown> = {
+    ...alt,
+    churchtools: w.churchtools,
+    propresenter: w.propresenter,
+  };
+  if (w.port !== undefined) neu.port = w.port;
+  return JSON.stringify(einstellungenAus(JSON.stringify(neu)).roh, null, 2) + '\n';
+}
+
+/** Den Ordner der Brücke anlegen, falls er fehlt (nur für den eigenen Benutzer). */
+export function ordnerAnlegen(ordner: string): void {
+  mkdirSync(ordner, { recursive: true, mode: 0o700 });
+}
+
+/** Text von `einstellungen.json` – `null`, wenn es die Datei nicht gibt. */
+export function einstellungenText(ordner: string): string | null {
+  try {
+    return readFileSync(join(ordner, 'einstellungen.json'), 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** `einstellungen.json` atomar schreiben (Text aus `einrichtungPlanen`) – oder mit `null` löschen. */
+export function einstellungenSchreiben(ordner: string, text: string | null): void {
+  const datei = join(ordner, 'einstellungen.json');
+  if (text === null) rmSync(datei, { force: true });
+  else atomarSchreiben(datei, text, 0o600);
+}
+
+/** Den Anmelde-Schlüssel atomar ablegen – nur für den eigenen Benutzer lesbar (0600). */
+export function tokenSchreiben(ordner: string, token: string): void {
+  atomarSchreiben(join(ordner, 'token'), token + '\n', 0o600);
+}
+
+/** Den Anmelde-Schlüssel auf diesem Rechner löschen (Abmelden). Fehlt er schon, ist das kein Fehler. */
+export function tokenLoeschen(ordner: string): void {
+  try {
+    unlinkSync(join(ordner, 'token'));
+  } catch (f) {
+    if ((f as NodeJS.ErrnoException).code !== 'ENOENT') throw f;
+  }
+}
+
+/**
+ * Den Port der Einrichtungsseite in die vorhandene `einstellungen.json` schreiben (Seite → „Port ändern“). Nur für eine
+ * eingerichtete Brücke: Die Datei muss gültig sein, sonst wirft es – vor dem Einrichten gehört der Port ins Formular.
+ */
+export function portSpeichern(ordner: string, port: number): void {
+  const text = einstellungenText(ordner);
+  if (text === null) throw new Fehlt('Erst einrichten – der Port gehört dann ins Formular.');
+  const roh = einstellungenAus(text).roh;
+  const p = portSchema.parse(port);
+  einstellungenSchreiben(ordner, JSON.stringify({ ...roh, port: p }, null, 2) + '\n');
 }

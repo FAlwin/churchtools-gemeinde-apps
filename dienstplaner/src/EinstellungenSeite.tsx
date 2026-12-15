@@ -14,7 +14,7 @@ import {
 import { ErinnerungsplanAbschnitt } from './ErinnerungsplanAbschnitt';
 import { ZauberstabAbschnitt } from './ZauberstabAbschnitt';
 import { useZauberRegeln, type ZauberMitglied } from './useZauberRegeln';
-import { ladeZauberRegeln, speichereZauberRegeln } from './ladeZauberRegeln';
+import type { ladeZauberRegeln, speichereZauberRegeln } from './ladeZauberRegeln';
 import { BildschirmeAbschnitt } from './BildschirmeAbschnitt';
 import { ProPresenterAbschnitt, PpSchalterTeil } from './ProPresenterAbschnitt';
 import { usePpSchalter, type PpSchalterAnschluss } from './usePpSchalter';
@@ -43,13 +43,16 @@ interface Props {
   /** Zeitzone der Gemeinde – für die Zeiten im Abschnitt „ProPresenter“. */
   zeitzone?: string;
   /**
-   * Der Abschnitt „Zauberstab“ (Z1-1): die Mitglieder einer Dienstgruppe für die Tabelle der Ziele je Person (App: aus
-   * `ladePersonen` über die ChurchTools-Gruppen ihrer Dienste). Ohne sie gibt es nur den Standard.
+   * Der Abschnitt „Zauberstab“ (Z1-1) – Lesen und Speichern der Regeln (App: `ladeZauberRegeln`/`speichereZauberRegeln`) und
+   * die Mitglieder einer Dienstgruppe für die Tabelle der Ziele je Person (App: aus `ladePersonen` über die ChurchTools-
+   * Gruppen ihrer Dienste; ohne sie gibt es nur den Standard). Ohne diese Angabe gibt es den Abschnitt nicht.
    */
-  zauberMitglieder?: (dienstgruppeId: number) => Promise<ZauberMitglied[]>;
+  zauber?: {
+    lesen: typeof ladeZauberRegeln;
+    speichern: typeof speichereZauberRegeln;
+    mitglieder?: (dienstgruppeId: number) => Promise<ZauberMitglied[]>;
+  };
   /** Nur für Tests. */
-  zauberLesen?: typeof ladeZauberRegeln;
-  zauberSpeichern?: typeof speichereZauberRegeln;
   lesen?: typeof ladeEinstellungen;
   speichern?: typeof speichereEinstellungen;
   ppLesen?: typeof ladePpAblage;
@@ -89,9 +92,7 @@ export function EinstellungenSeite({
   speichern = speichereEinstellungen,
   ppLesen,
   ppSchalter,
-  zauberMitglieder,
-  zauberLesen = ladeZauberRegeln,
-  zauberSpeichern = speichereZauberRegeln,
+  zauber: zauberAnschluss,
 }: Props) {
   const [stand, setStand] = useState<EinstellungenStand | null>(null);
   const [wahl, setWahl] = useState<Betriebsart>(STANDARD_BETRIEBSART);
@@ -126,14 +127,15 @@ export function EinstellungenSeite({
   const zeigeErinnerungen = darfAendern && !!abfragen && abfragen.gruppen.length > 0;
 
   // Der Abschnitt „Zauberstab“ (Z1-1): dieselben Dienstgruppen wie die Erinnerungen, ein eigener Wert je Dienstgruppe.
+  const zeigeZauber = zeigeErinnerungen && !!zauberAnschluss;
   const zauber = useZauberRegeln(
-    zeigeErinnerungen && abfragen
+    zeigeZauber && abfragen && zauberAnschluss
       ? {
-          lesen: zauberLesen,
-          speichern: zauberSpeichern,
+          lesen: zauberAnschluss.lesen,
+          speichern: zauberAnschluss.speichern,
           ich,
           gruppen: abfragen.gruppen,
-          mitglieder: zauberMitglieder,
+          mitglieder: zauberAnschluss.mitglieder,
         }
       : undefined,
   );
@@ -326,7 +328,7 @@ export function EinstellungenSeite({
       />
       {darfAendern && <BildschirmeAbschnitt gruppen={dienstgruppen} />}
       {zeigeErinnerungen && <ErinnerungsplanAbschnitt z={erinnerungen} gesperrt={arbeitet} />}
-      {zeigeErinnerungen && <ZauberstabAbschnitt z={zauber} gesperrt={arbeitet} />}
+      {zeigeZauber && <ZauberstabAbschnitt z={zauber} gesperrt={arbeitet} />}
       {zeigeLeiste ? (
         // Die Leiste klebt unten und bleibt beim Scrollen sichtbar – gestaltet nach `.sendeLeiste` in `Planen.module.scss`,
         // Markup nach `useEinteilen.tsx` („N Entwürfe noch nicht gesendet“). Bewusst lokal gebaut, kein geteilter Baustein.

@@ -5,6 +5,7 @@ import { dienstplanerLiedZugriff, liedAbfragen } from './liedZugriff';
 import { ErweiterungsSeite, type SeitenZustand } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { ApiError } from '@ui/ct/fehler';
+import { ladeZauberRegeln, speichereZauberRegeln } from './ladeZauberRegeln';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import {
   eigeneDienste,
@@ -557,7 +558,11 @@ function Dienstplaner() {
                       gruppenIds: (id) => gruppenIdsDerDienste(start.dienste.values(), id),
                     },
                   }}
-                  zauberMitglieder={zauberMitglieder}
+                  zauber={{
+                    lesen: ladeZauberRegeln,
+                    speichern: speichereZauberRegeln,
+                    mitglieder: zauberMitglieder,
+                  }}
                   onGeaendert={einstellungenMelden}
                 />
               )}

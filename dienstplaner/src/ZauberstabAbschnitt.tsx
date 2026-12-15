@@ -331,7 +331,7 @@ export function ZauberstabAbschnitt({
           knoepfe={<FensterKnopf onClick={() => setPerson(null)}>Fertig</FensterKnopf>}
         >
           <p className={styles.leise}>Leer lassen heißt: es gilt der Standard.</p>
-          <div className={styles.standard}>
+          <div className={`${styles.standard} ${styles.untereinander}`}>
             <label>
               mindestens
               {personFeld(person.id, person.name, 0)}

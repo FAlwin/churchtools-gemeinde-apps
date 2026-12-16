@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+import type { ComponentProps } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { diensteAus } from '@shared/ct/dienste';
+import { planAus } from '@shared/dienstplan/plan';
+import { abwesenheitenAus, type GruppenStand } from '@shared/dienstplan/personenDaten';
+import type { PersonenAntworten } from '@shared/dienstplan/personenAntworten';
+import type { RohTermin } from '@shared/dienstplan/termine';
+import { ApiError } from '@ui/ct/fehler';
+import type { PersonenLader } from './ladePersonen';
+import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
+
+/**
+ * Die Ansicht „Auswertung“ (Z6-1). Gerechnet wird in `shared/dienstplan/auswertung.ts` (dort geprüft); hier: Gruppenwahl, Laden,
+ * Fehler, Sichtbarkeit, Haken im Filter, Sortieren, Fenster. Musik: Gesang (9) – Technik: Ton (6).
+ */
+const platz = (serviceId: number, personId: number | null, name: string | null) => ({
+  serviceId,
+  personId,
+  name,
+  isAccepted: true,
+});
+const t = (id: number, tag: string, eventServices: object[]) =>
+  ({
+    id,
+    name: 'Gottesdienst',
+    startDate: `${tag}T08:00:00Z`,
+    endDate: `${tag}T09:30:00Z`,
+    eventServices,
+  }) as RohTermin;
+const PLAN = planAus(
+  [
+    t(1, '2026-10-18', [platz(9, 5, 'Anna'), platz(6, 5, 'Anna')]),
+    t(2, '2026-10-25', [platz(9, 5, 'Anna'), platz(6, 8, 'Ben')]),
+    t(3, '2026-11-01', [platz(9, null, null), platz(6, null, null)]),
+  ],
+  {
+    ichId: 1,
+    dienste: diensteAus([
+      { id: 9, name: 'Gesang', serviceGroupId: 4, groupIds: [90], sortKey: 1 },
+      { id: 6, name: 'Ton', serviceGroupId: 3, groupIds: [60], sortKey: 2 },
+    ]),
+    dienstgruppen: [
+      { id: 4, name: 'Musik', fuerAlle: false },
+      { id: 3, name: 'Technik', fuerAlle: false },
+    ],
+    zeitzone: 'Europe/Berlin',
+    planbar: () => true,
+    ganzSichtbar: () => true,
+  },
+);
+const person = (id: number, name: string) => ({
+  id,
+  name,
+  bild: null,
+  initialen: name.slice(0, 2),
+});
+const da = (
+  mitglieder: ReturnType<typeof person>[],
+  abwesenheiten: Extract<GruppenStand, { art: 'da' }>['abwesenheiten'] = [],
+): GruppenStand => ({ art: 'da', mitglieder, abwesenheiten });
+const URLAUB = abwesenheitenAus([
+  {
+    id: 1,
+    person: { domainIdentifier: '11' },
+    absenceReason: { nameTranslated: 'Urlaub' },
+    startDate: '2026-10-24',
+    endDate: '2026-10-26',
+  },
+]);
+const STAND = new Map<number, GruppenStand>([
+  [90, da([person(5, 'Anna'), person(11, 'Carla')], URLAUB)],
+  [60, da([person(5, 'Anna'), person(8, 'Ben')])],
+]);
+const ANTWORTEN: PersonenAntworten = {
+  sichtbar: new Set([4]),
+  nurAbwesend: new Set([3]),
+  jePerson: new Map([[11, { '1': { a: 'ja', tag: '2026-10-18' } }]]),
+};
+
+const SCHLUESSEL = 'dienstplaner.planen.ansicht';
+function zeige(extra: Partial<ComponentProps<typeof Planen>> = {}, ansicht: object = {}) {
+  localStorage.setItem(SCHLUESSEL, JSON.stringify({ unteransicht: 'werWieOft', ...ansicht }));
+  return render(
+    <Planen
+      ladeZauberRegeln={keineRegel}
+      zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
+      handy={false}
+      onNochmal={() => {}}
+      onMehr={() => {}}
+      mehrMoeglich={false}
+      ladeZeitraum={LADE}
+      heute="2026-10-14"
+      ladePersonen={PERSONEN}
+      ladeAntworten={ANTW}
+      {...extra}
+    />,
+  );
+}
+// Stabil wie in der App (`useCallback`) – sonst lüde jedes Zeichnen neu.
+const LADE = () => Promise.resolve({ zeilen: [] as [], plan: PLAN });
+const PERSONEN = vi.fn<PersonenLader>(() => Promise.resolve(STAND));
+const ANTW = () => Promise.resolve(ANTWORTEN);
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  PERSONEN.mockClear();
+});
+
+const tabelle = () => screen.findByRole('table', { name: 'Einsätze und Verfügbarkeit je Person' });
+/** Die Zeilen als Text – erst, wenn Mitglieder und Antworten da sind. */
+const zeilen = async () => {
+  await waitFor(() => expect(screen.queryByText(/werden geladen/)).toBeNull());
+  return within(await tabelle())
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => r.textContent);
+};
+const waehle = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: /^Gruppe wählen/ }));
+  fireEvent.click(screen.getByRole('option', { name }));
+};
+
+describe('Auswertung – Gruppe und Gesamtansicht', () => {
+  it('beginnt mit der ersten Gruppe: auch Mitglieder ohne Einsatz, „+ 1 Technik“, Antworten in Zahlen', async () => {
+    zeige();
+    expect(await zeilen()).toEqual([
+      'Anna+\u00a01 Technik218.10. · 25.10.keine Antwort',
+      'Carla0–1 Ja · 1 Nein · 1 offen',
+    ]);
+    expect(screen.getByRole('heading', { name: /Musik/ })).toBeTruthy();
+    // Außer der Ansichtswahl oben gibt es keinen zweiten Umschalter (Alwin, 16.12.2026).
+    expect(screen.getAllByRole('group', { name: 'Ansicht' })).toHaveLength(1);
+  });
+
+  it('eine Gruppe ohne Zusagen zeigt nur Abwesenheiten; die Wahl lädt nichts neu und wird gemerkt', async () => {
+    zeige();
+    await zeilen();
+    waehle('Technik');
+    expect(await zeilen()).toEqual([
+      'Anna+\u00a02 Musik118.10.nie abwesend',
+      'Ben125.10.nie abwesend',
+    ]);
+    expect(PERSONEN).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(SCHLUESSEL)!).auswertung.gruppe).toBe('3');
+  });
+
+  it('alle zusammen: jede Person einmal, mit den Zahlen je Gruppe', async () => {
+    zeige();
+    await zeilen();
+    waehle('Alle Gruppen zusammen');
+    expect(await zeilen()).toEqual([
+      'Anna3Musik 2Technik 1nie abwesend',
+      'Ben1Technik 1nie abwesend',
+      'Carla0–1× abwesend',
+    ]);
+  });
+
+  it('nur eine Gruppe im Filter: einfache Überschrift; eine ausgeblendete gemerkte Gruppe zählt nicht', async () => {
+    zeige({}, { ausgeblendeteGruppen: ['3'], auswertung: { gruppe: '3' } });
+    await zeilen();
+    expect(screen.getByRole('heading', { name: 'Musik' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Gruppe wählen/ })).toBeNull();
+  });
+});
+
+describe('Auswertung – was nicht da ist, wird gesagt', () => {
+  it('lädt noch: keine Spalte „Verfügbarkeit“, sondern ein Hinweis', async () => {
+    zeige({ ladeAntworten: () => new Promise<never>(() => {}) });
+    await tabelle();
+    expect(screen.getByText('Mitglieder und Antworten werden geladen …')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: /Verfügbarkeit|Abwesenheit/ })).toBeNull();
+  });
+
+  it('Antworten nicht sichtbar: nur Abwesenheiten und ein Satz – nicht „keine Antwort“', async () => {
+    const ohne = () => Promise.resolve({ ...ANTWORTEN, sichtbar: new Set<number>() });
+    zeige({ ladeAntworten: ohne });
+    expect((await zeilen())[0]).toContain('nie abwesend');
+    expect(screen.getByText('Die Antworten dieser Gruppe darfst du nicht sehen.')).toBeTruthy();
+  });
+
+  it('Abwesenheiten nicht sichtbar: in der Technik keine Spalte statt „nie abwesend“', async () => {
+    const lader: PersonenLader = () =>
+      Promise.resolve(new Map([...STAND, [60, da([person(8, 'Ben')], 'nichtSichtbar')]]));
+    zeige({ ladePersonen: lader }, { auswertung: { gruppe: '3' } });
+    await zeilen();
+    expect(screen.queryByRole('columnheader', { name: /Abwesenheit/ })).toBeNull();
+    expect(screen.getByText('Abwesenheiten darfst du hier nicht sehen.')).toBeTruthy();
+  });
+
+  it('Laden gescheitert: Fehler mit „Erneut versuchen“, die Einsätze stehen trotzdem', async () => {
+    const kaputt = vi.fn<PersonenLader>(() => Promise.reject(new ApiError(504, 'Zeit')));
+    zeige({ ladePersonen: kaputt });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(within(await tabelle()).getByRole('button', { name: 'Anna' })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: /Verfügbarkeit|Abwesenheit/ })).toBeNull();
+  });
+
+  it('nur vergangene Termine: die Spalte fehlt; gemischt steht dabei, für wie viele sie gilt', async () => {
+    zeige({ heute: '2026-11-02' });
+    await zeilen();
+    expect(screen.queryByRole('columnheader', { name: /Verfügbarkeit|Abwesenheit/ })).toBeNull();
+    cleanup();
+    zeige({ heute: '2026-10-20' });
+    await zeilen();
+    expect(screen.getByText('Verfügbarkeit: nur die 2 kommenden Termine.')).toBeTruthy();
+  });
+});
+
+describe('Auswertung – Haken, Sortieren, Fenster', () => {
+  it('Filter › Anzeige: Diensttage statt Einsätze, gemerkt – und kein Filter in der Zahl am Knopf', async () => {
+    zeige({}, { auswertung: { gruppe: 'alle' } });
+    expect((await zeilen())[0]).toContain('Anna3');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Je Tag nur einmal zählen' }));
+    expect((await zeilen())[0]).toContain('Anna2');
+    expect(screen.getByRole('columnheader', { name: 'Diensttage' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(SCHLUESSEL)!).auswertung).toEqual({
+      gruppe: 'alle',
+      ohneEntwuerfe: false,
+      pausierte: false,
+      alsTage: true,
+    });
+  });
+
+  it('sortiert nach Einsätzen und Verfügbarkeit, beim zweiten Klick umgekehrt', async () => {
+    zeige();
+    await zeilen();
+    const namen = async () => (await zeilen()).map((z) => z?.slice(0, 4));
+    const kopf = (name: RegExp) => screen.getByRole('columnheader', { name });
+    fireEvent.click(within(kopf(/Verfügbarkeit/)).getByRole('button'));
+    expect(await namen()).toEqual(['Carl', 'Anna']);
+    expect(kopf(/Verfügbarkeit/).getAttribute('aria-sort')).toBe('descending');
+    fireEvent.click(within(kopf(/Einsätze/)).getByRole('button'));
+    expect(await namen()).toEqual(['Anna', 'Carl']);
+    fireEvent.click(within(kopf(/Einsätze/)).getByRole('button'));
+    expect(await namen()).toEqual(['Carl', 'Anna']);
+    expect(kopf(/Einsätze/).getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('Person antippen: Termin für Termin mit Antwort und Grund der Abwesenheit', async () => {
+    zeige();
+    await zeilen();
+    fireEvent.click(screen.getByRole('button', { name: 'Carla' }));
+    const fenster = screen.getByRole('dialog', { name: 'Carla' });
+    expect(
+      within(fenster)
+        .getAllByRole('listitem')
+        .map((l) => l.textContent),
+    ).toEqual([
+      'So, 18.10. GottesdienstJa',
+      'So, 25.10. GottesdienstUrlaub',
+      'So, 01.11. Gottesdienstkeine Antwort',
+    ]);
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Fenster schließen' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('am Handy eine Liste, jede Zeile öffnet dasselbe Fenster', async () => {
+    zeige({ handy: true });
+    const zeile = await screen.findByRole('button', { name: /^Anna.*keine Antwort/ });
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(zeile);
+    expect(screen.getByRole('dialog', { name: 'Anna' }).textContent).toContain('Musik: Gesang');
+  });
+});

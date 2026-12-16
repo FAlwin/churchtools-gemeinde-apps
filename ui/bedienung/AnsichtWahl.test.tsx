@@ -9,7 +9,7 @@ afterEach(cleanup);
 const OPTIONEN = [
   { value: 'matrix', label: 'Matrix' },
   { value: 'raster', label: 'Personen' },
-  { value: 'wer', label: 'Wer wie oft?' },
+  { value: 'wer', label: 'Auswertung' },
 ] as const;
 
 function Halter({ handy, alsKnopf = false }: { handy: boolean; alsKnopf?: boolean }) {
@@ -32,7 +32,7 @@ describe('AnsichtWahl (R4/E9, B3)', () => {
     expect(gruppe.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Matrix',
       'Personen',
-      'Wer wie oft?',
+      'Auswertung',
     ]);
     fireEvent.click(gruppe.getByRole('button', { name: 'Personen' }));
     expect(gruppe.getByRole('button', { name: 'Personen' }).getAttribute('aria-pressed')).toBe(
@@ -50,9 +50,9 @@ describe('AnsichtWahl (R4/E9, B3)', () => {
     expect(within(blatt).getByRole('button', { name: 'Matrix' }).getAttribute('aria-current')).toBe(
       'true',
     );
-    fireEvent.click(within(blatt).getByRole('button', { name: 'Wer wie oft?' }));
+    fireEvent.click(within(blatt).getByRole('button', { name: 'Auswertung' }));
     expect(screen.queryByRole('dialog', { name: 'Ansicht' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Ansicht: Wer wie oft?' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ansicht: Auswertung' })).toBeTruthy();
   });
 
   it('alsKnopf am Rechner: ein Auswahlknopf, kein Umschalter; das Menü zeigt alle Ansichten, die Wahl schließt es', () => {
@@ -65,7 +65,7 @@ describe('AnsichtWahl (R4/E9, B3)', () => {
     expect(menue.getAllByRole('menuitem').map((b) => b.textContent)).toEqual([
       'Matrix',
       'Personen',
-      'Wer wie oft?',
+      'Auswertung',
     ]);
     expect(menue.getByRole('menuitem', { name: 'Matrix' }).getAttribute('aria-current')).toBe(
       'true',

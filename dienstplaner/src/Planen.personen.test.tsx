@@ -136,25 +136,25 @@ afterEach(() => {
 });
 
 describe('Planen – Umschalter mit drei Ansichten', () => {
-  it('Matrix | Personen | Wer wie oft? – Personen ist der neue Knopf', () => {
+  it('Matrix | Personen | Auswertung – Personen ist der neue Knopf', () => {
     zeige(undefined);
     const gruppe = screen.getByRole('group', { name: 'Ansicht' });
     expect(
       within(gruppe)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Matrix', 'Personen', 'Wer wie oft?']);
+    ).toEqual(['Matrix', 'Personen', 'Auswertung']);
     expect(
       within(gruppe).getByRole('button', { name: 'Personen' }).getAttribute('aria-pressed'),
     ).toBe('true');
   });
 
-  it('ein früher gemerktes „personen“ (damals „Wer wie oft?“) zeigt weiter „Wer wie oft?“', async () => {
+  it('ein früher gemerktes „personen“ (damals „Wer wie oft?“) zeigt weiter „Auswertung“', async () => {
     localStorage.setItem(
       'dienstplaner.planen.ansicht',
       JSON.stringify({ unteransicht: 'personen' }),
     );
-    // „Wer wie oft?“ hat einen eigenen Zeitraum und lädt ihn selbst.
+    // Die „Auswertung“ hat einen eigenen Zeitraum und lädt ihn selbst.
     const ladeZeitraum = vi.fn(() => Promise.resolve({ zeilen: [] as [], plan: PLAN }));
     render(
       <Planen
@@ -169,9 +169,11 @@ describe('Planen – Umschalter mit drei Ansichten', () => {
     );
     const gruppe = screen.getByRole('group', { name: 'Ansicht' });
     expect(
-      within(gruppe).getByRole('button', { name: 'Wer wie oft?' }).getAttribute('aria-pressed'),
+      within(gruppe).getByRole('button', { name: 'Auswertung' }).getAttribute('aria-pressed'),
     ).toBe('true');
-    expect(await screen.findByText(/^Einsätze \(Ø/)).toBeTruthy();
+    expect(
+      await screen.findByRole('table', { name: 'Einsätze und Verfügbarkeit je Person' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Personen und ihre Einsätze' })).toBeNull();
   });
 

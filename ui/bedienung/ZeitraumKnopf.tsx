@@ -3,10 +3,12 @@ import { Icon } from '../icons/icons';
 import { monatName, plusTage } from '@shared/ct/datum';
 import {
   LETZTE_MONATE,
+  NAECHSTE_3,
   ohneDazu,
   spanneText,
   zeitraumGrenzen,
   zeitraumGueltig,
+  zeitraumText,
   type Zeitraum,
 } from '@shared/ct/zeitraum';
 import { useAufklapp } from './useAufklapp';
@@ -17,8 +19,8 @@ import styles from './ZeitraumKnopf.module.scss';
  * Planen und Abwesenheiten der Musik-App, eine Komponente): zeigt, was gerade zu
  * sehen ist, und öffnet ein Menü – ab heute (passend zur Fensterbreite), ein Monat zum Anklicken oder ein eigener
  * Zeitraum von–bis. **Seit E9-3 (Alwin, 05.11.2026, Entwurf `e9-zeitraum-scrollen.html` A):** zwölf Monatsfelder mit
- * Jahr ‹ › statt „Dieser/Nächster Monat“ – ein Klick zeigt den Monat; mit `vergangenheit` („Wer wie oft?“) oben die
- * letzten 3, 6 oder 12 Monate statt „Ab heute“. Was die Wahl bedeutet, regelt `shared/ct/zeitraum.ts`.
+ * Jahr ‹ › statt „Dieser/Nächster Monat“ – ein Klick zeigt den Monat; mit `rueckblick` („Auswertung“) oben
+ * die nächsten 3 und die letzten 3, 6 oder 12 Monate statt „Ab heute“. Was die Wahl bedeutet, regelt `shared/ct/zeitraum.ts`.
  */
 export function ZeitraumKnopf({
   zeitraum,
@@ -28,7 +30,7 @@ export function ZeitraumKnopf({
   abHeuteZusatz,
   spaetestens,
   fruehestens,
-  vergangenheit = false,
+  rueckblick = false,
   dazu,
   onWahl,
 }: {
@@ -51,11 +53,11 @@ export function ZeitraumKnopf({
   spaetestens?: string;
   /**
    * Frühester erlaubter Tag (`YYYY-MM-DD`) – die Abwesenheiten zeigen nichts Vergangenes, dort beginnen die Monatsfelder
-   * beim laufenden Monat (E9-3). Ohne Angabe gibt es keine Grenze (Matrix, „Wer wie oft?“).
+   * beim laufenden Monat (E9-3). Ohne Angabe gibt es keine Grenze (Matrix, „Auswertung“).
    */
   fruehestens?: string;
-  /** „Wer wie oft?“ (E9-3): oben die letzten 3, 6 und 12 Monate bis heute statt „Ab heute“. */
-  vergangenheit?: boolean;
+  /** „Auswertung“ (E9-3, Z6): oben die nächsten 3 und die letzten 3, 6 und 12 Monate statt „Ab heute“. */
+  rueckblick?: boolean;
   /**
    * „＋ früherer / ＋ späterer Termin“ im Fenster statt als zwei Knöpfe neben dem Zeitraum (R5/E6, „Ruhige Bedienung“ B3):
    * einen einzelnen Termin davor bzw. danach dazunehmen. Das Fenster bleibt dabei offen, damit man mehrere hintereinander
@@ -117,13 +119,18 @@ export function ZeitraumKnopf({
       </button>
       {offen && (
         <div className={styles.menue} id={id} role="dialog" aria-label="Zeitraum wählen">
-          {vergangenheit
-            ? LETZTE_MONATE.map((n) => (
+          {rueckblick ? (
+            <>
+              {option(NAECHSTE_3, zeitraumText(NAECHSTE_3), 'ab heute')}
+              {LETZTE_MONATE.map((n) => (
                 <Fragment key={n}>
                   {option({ art: 'letzte', monate: n }, `Letzte ${n} Monate`, 'bis heute')}
                 </Fragment>
-              ))
-            : option({ art: 'abHeute' }, 'Ab heute', abHeuteZusatz)}
+              ))}
+            </>
+          ) : (
+            option({ art: 'abHeute' }, 'Ab heute', abHeuteZusatz)
+          )}
           {dazu && (
             <div className={styles.dazu}>
               <button

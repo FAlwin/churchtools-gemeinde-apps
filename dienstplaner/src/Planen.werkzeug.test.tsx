@@ -89,7 +89,7 @@ describe('Planen – Werkzeugzeile am Rechner', () => {
     expect(knoepfe).toEqual([
       'Matrix',
       'Personen',
-      'Wer wie oft?',
+      'Auswertung',
       'Einen Termin zurück',
       expect.stringMatching(/^Zeitraum: /),
       'Einen Termin weiter',
@@ -149,10 +149,10 @@ describe('Planen – Werkzeugzeile am Rechner', () => {
     expect(screen.getByRole('button', { name: 'Filter, 1 ausgeblendet' })).toBeTruthy();
   });
 
-  it('Personen und „Wer wie oft?“: dieselbe Zeile – ohne Anzeige-Abschnitt („Breite Spalten“ gibt es nur in der Matrix)', () => {
+  it('Personen und „Auswertung“: dieselbe Zeile – ohne Anzeige-Abschnitt („Breite Spalten“ gibt es nur in der Matrix)', () => {
     zeige(false);
     const ansicht = within(screen.getByRole('group', { name: 'Ansicht' }));
-    for (const name of ['Personen', 'Wer wie oft?']) {
+    for (const name of ['Personen', 'Auswertung']) {
       fireEvent.click(ansicht.getByRole('button', { name }));
       expect(screen.getByRole('toolbar', { name: 'Werkzeuge' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Mehr' })).toBeTruthy();
@@ -187,7 +187,7 @@ describe('Planen – Werkzeugzeile am Handy (E9, R12)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ansicht: Matrix' }));
     const blatt = within(screen.getByRole('dialog', { name: 'Ansicht' }));
     expect(blatt.getAllByRole('button').map((b) => b.textContent)).toEqual(
-      expect.arrayContaining(['Matrix', 'Personen', 'Wer wie oft?']),
+      expect.arrayContaining(['Matrix', 'Personen', 'Auswertung']),
     );
     fireEvent.click(blatt.getByRole('button', { name: 'Personen' }));
     expect(screen.getByRole('button', { name: 'Ansicht: Personen' })).toBeTruthy();

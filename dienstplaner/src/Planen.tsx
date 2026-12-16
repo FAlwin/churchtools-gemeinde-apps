@@ -29,6 +29,7 @@ import {
   type PlanenAnsicht,
 } from './planenAnsicht';
 import { gruppenAbschnitt } from './gruppenAbschnitt';
+import { auswertungAbschnitt } from './auswertungAbschnitt';
 import { terminAbschnitte } from './terminAbschnitte';
 import { useBreite } from './useBreite';
 import { FilterKnopf } from '@ui/bedienung/FilterKnopf';
@@ -60,7 +61,7 @@ import type { Start } from './start';
 import { schluessel, type Sicht, darfPlanen } from './planSicht';
 import { Terminleiste } from './Terminleiste';
 import { TabellenPlan, HandyPlan } from './PlanAnsicht';
-import { WerWieOft } from './WerWieOft';
+import { Auswertung } from './Auswertung';
 import { PersonenRaster } from './PersonenRaster';
 import type { PersonenLader } from './ladePersonen';
 import type { AntwortenLader } from './ladeAntworten';
@@ -174,7 +175,7 @@ const PlanTeilenFenster = lazy(() =>
  * in jeder Zelle die Plätze. Darüber die Terminleiste mit dem **Zeitraum-Knopf** (Alwin, 14.10.2026): ab heute
  * (passend zur Fensterbreite, ‹ ＋ ＋ › blättern und laden am Ende selbst nach), ein Monat oder ein eigener
  * Zeitraum – dann stehen alle Termine des Bereichs da, und ‹ › springen um den ganzen Bereich. Dazu Filter,
- * Spaltenbreite und „Wer wie oft?“. Eingeteilt wird über Entwürfe (E4): freien Platz antippen → „Wer kann?“,
+ * Spaltenbreite und „Auswertung“. Eingeteilt wird über Entwürfe (E4): freien Platz antippen → „Wer kann?“,
  * belegten Platz → zurückziehen oder ersetzen (E4-5), gesendet über die Leiste unten; der Regler in der Gruppenzeile
  * ändert die Anzahl der Plätze (E4-5-3, sofort). Am Handy: eine Datumsleiste
  * und darunter ein Termin.
@@ -275,7 +276,7 @@ export function Planen({
 
   // Zeitraum, was dafür geladen ist und welcher Ausschnitt zu sehen ist – `usePlanZeitraum`.
   const {
-    werWieOft,
+    auswertung,
     z,
     setzeZeitraum,
     bereich,
@@ -439,7 +440,7 @@ export function Planen({
       zeile2={zeile2}
       heute={heute}
       abHeuteZusatz={handy ? 'die nächsten Termine' : 'passend zur Fensterbreite'}
-      vergangenheit={werWieOft}
+      rueckblick={auswertung}
       // „＋ früherer / späterer Termin“ liegen im Fenster des Zeitraums (E6, B3) – am Handy blättert die Datumsleiste.
       dazu={
         handy
@@ -577,7 +578,7 @@ export function Planen({
             options={[
               { value: 'matrix', label: 'Matrix' },
               { value: 'raster', label: 'Personen' },
-              { value: 'werWieOft', label: 'Wer wie oft?' },
+              { value: 'werWieOft', label: 'Auswertung' },
             ]}
             onChange={(v) => {
               liste.setAn(false);
@@ -625,6 +626,13 @@ export function Planen({
                             breite: aus.includes('breit') ? 'schmal' : 'breit',
                           }),
                       },
+                    ]
+                  : []),
+                ...(auswertung
+                  ? [
+                      auswertungAbschnitt(ansicht.auswertung, (a) =>
+                        setAnsicht({ ...ansicht, auswertung: a }),
+                      ),
                     ]
                   : []),
               ]}
@@ -705,9 +713,11 @@ export function Planen({
         ? `In den nächsten ${quelle.wochen} Wochen stehen keine Termine an.`
         : z.art === 'letzte'
           ? `In den letzten ${z.monate} Monaten gab es keine Termine.`
-          : z.art === 'monat'
-            ? `Im ${zeitraumText(z)} stehen keine Termine an.`
-            : `Vom ${zeitraumText(z).replace(' – ', ' bis ')} stehen keine Termine an.`,
+          : z.art === 'naechste'
+            ? `In den nächsten ${z.monate} Monaten stehen keine Termine an.`
+            : z.art === 'monat'
+              ? `Im ${zeitraumText(z)} stehen keine Termine an.`
+              : `Vom ${zeitraumText(z).replace(' – ', ' bis ')} stehen keine Termine an.`,
     );
   else {
     // Die gezeigten Gruppen mit den gezeigten Diensten – daraus rechnen Matrix, Raster, Kopf und Zettel (`planFilter.ts`).
@@ -797,7 +807,15 @@ export function Planen({
           'Nichts eingeblendet – über „Filter“ eine Veranstaltung, Gruppe oder einen Dienst wieder anhaken.',
         )
       ) : ansicht.unteransicht === 'werWieOft' ? (
-        <WerWieOft sicht={sicht} />
+        <Auswertung
+          sicht={sicht}
+          heute={heute}
+          handy={handy}
+          ansicht={ansicht.auswertung}
+          onAnsicht={(a) => setAnsicht({ ...ansicht, auswertung: a })}
+          lader={ladePersonen}
+          antwortenLader={ladeAntworten}
+        />
       ) : ansicht.unteransicht === 'raster' ? (
         <PersonenRaster
           sicht={sicht}

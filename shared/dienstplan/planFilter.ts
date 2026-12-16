@@ -2,7 +2,7 @@
  * **Welche Gruppen und Dienste der Filter von „Planen“ zeigt** (Wunsch 10, Alwin 16.11.2026: „Plane ich den
  * Technikdienst, kommen Bild, Ton und so weiter alle auf einmal – ich will nur Bild rausfiltern“).
  *
- * Eine Stelle für die Regel „ist ausgeblendet“: Matrix, „Personen“, „Wer wie oft?“, Handy-Zettel, Termin-Kopf,
+ * Eine Stelle für die Regel „ist ausgeblendet“: Matrix, „Personen“, „Auswertung“, Handy-Zettel, Termin-Kopf,
  * Füllbalken, Teilen/PDF, Zauberstab und der blasse Hinweis „+ Bild“ in „Personen“ rechnen alle aus dem, was
  * `gezeigteGruppen` liefert – nichts davon zählt für sich.
  *

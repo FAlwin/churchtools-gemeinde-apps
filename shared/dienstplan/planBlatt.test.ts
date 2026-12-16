@@ -592,7 +592,7 @@ describe('Plan-Blatt: Je Person (E8-4c)', () => {
     expect(JSON.stringify(b)).not.toContain('besetzt');
   });
 
-  it('die Zahl stimmt mit „Wer wie oft?“ überein – dieselbe Zählung', () => {
+  it('die Zahl stimmt mit `werWieOft` überein – dieselbe Zählung', () => {
     const b = planBlatt(QP, wahl());
     const { personen } = werWieOft(planP, {
       spalten: planP.spalten.map((_, i) => i).filter((i) => !planP.spalten[i].abgesagt),

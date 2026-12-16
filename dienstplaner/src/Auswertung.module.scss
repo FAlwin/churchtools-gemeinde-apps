@@ -1,0 +1,261 @@
+// „Auswertung“ (Z6-1, Entwurf `z6-auswertung-v2.html` Variante A). Farben der Antworten wie in „Personen“ – hier voll statt
+// getönt, weil ein 10 px hoher Balken sonst kaum zu sehen ist; „Nein“ zusätzlich schraffiert (nicht nur Farbe).
+@use '@ui/design/mixins' as m;
+
+.titel {
+  margin: 4px 2px 0;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+}
+
+.karte {
+  @include m.card-list;
+}
+
+.kurz {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+  color: var(--text2);
+  font-size: 14px;
+
+  b {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.hinweise {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hair);
+  color: var(--text2);
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.leer {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--text2);
+}
+
+.rollen {
+  overflow-x: auto;
+}
+
+.tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th,
+  td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--hair);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    // Die Köpfe sortieren – ruhig wie jede Überschrift, nicht blau wie die Namen darunter.
+    button {
+      color: inherit;
+    }
+  }
+
+  tbody th {
+    font-weight: 600;
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--surface3);
+      }
+    }
+  }
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+}
+
+.leise {
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.anzahl {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  i {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--blue);
+  }
+}
+
+.null {
+  color: var(--text2);
+  font-weight: 400;
+}
+
+.wann {
+  color: var(--text2);
+  font-size: 13px;
+}
+
+.breit {
+  width: 32%;
+  min-width: 190px;
+}
+
+.etiketten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+// ── Der Balken der Verfügbarkeit ─────────────────────────────────────────────
+.balken {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+
+  i {
+    display: block;
+    flex: 1 1 0;
+    min-width: 3px;
+  }
+}
+
+.hoch {
+  height: 14px;
+}
+
+.ja {
+  background: var(--green);
+}
+
+.vielleicht {
+  background: var(--antwort-vielleicht-voll);
+}
+
+.nein {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--red) 0 3px,
+    color-mix(in srgb, var(--red) 35%, var(--surface2)) 3px 6px
+  );
+}
+
+.offen {
+  background: var(--track-off);
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  color: var(--text2);
+  font-size: 12.5px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  i {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+  }
+}
+
+// ── Handy: eine Liste ────────────────────────────────────────────────────────
+.liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zeile {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.zeileInhalt {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.oben {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+// ── Das Fenster einer Person ─────────────────────────────────────────────────
+.fenster {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.termine {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--hair);
+  }
+
+  small {
+    color: var(--text2);
+  }
+}

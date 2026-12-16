@@ -1932,8 +1932,10 @@ den Schlüssel auf diesem Rechner.
 5. Richtiges Passwort → kurz „Wird eingerichtet …“, dann Etikett „läuft“ und die Zeilen ChurchTools (angemeldet, Person …),
    ProPresenter, Termin bzw. Abgleich. Im Protokoll „Angemeldet als Person …“ und „Eingerichtet – Einstellungen und Schlüssel
    abgelegt“. Im Ordner liegen `einstellungen.json` und `token`.
-6. Im Terminal: `grep -rF '<das Passwort>' <Ordner>` findet nichts; „Protokoll kopieren“ und in einen Editor einfügen – das
-   Passwort und der Benutzername stehen nicht darin.
+6. Im Terminal (zsh) nach dem Passwort suchen, ohne dass es im Befehlsverlauf landet – Passwort tippen (unsichtbar), Enter,
+   Ergebnis **0**:
+   `read -rs "P?Passwort: "; echo; { cat <Ordner>/*; curl -s http://127.0.0.1:47817/zustand; } | grep -cFf <(print -r -- "$P"); unset P`.
+   „Protokoll kopieren“ und in einen Editor einfügen – der Benutzername steht nicht darin.
 7. **Port dieser Seite ändern …** → 47818 → **Ändern**: Der Browser landet auf `http://127.0.0.1:47818`, `einstellungen.json` hat
    `"port": 47818`. Brücke beenden und neu starten → die Seite kommt wieder unter 47818.
 8. **Abmelden …** → **Abmelden**: Etikett „nicht eingerichtet“, das Formular ist wieder da (vorbelegt), `token` ist weg,
@@ -1944,6 +1946,6 @@ den Schlüssel auf diesem Rechner.
 - **Priorität:** hoch
 - **Betrifft:** `bruecke/src/einrichten.ts`, `bruecke/src/start.ts`, `bruecke/src/seite/*`, `bruecke/src/einstellungen.ts`, `bruecke/src/ppSuchen.ts`, `shared/ct/anmeldung.ts`
 - **Automatisiert:** ja – `bruecke/src/einrichten.test.ts` (Reihenfolge, fremde Adresse ohne Aufruf, Zwei-Faktor mit halber Sitzung 5 Min, Bremse, Schlüssel/Person/Ablegen scheitert ohne halbe Einrichtung, Passwort/Benutzername/Schlüssel in keiner Zeile und Datei), `bruecke/src/einstellungen.test.ts`, `bruecke/src/seite/server.test.ts` (Host, Origin, nur 127.0.0.1), `bruecke/src/ppSuchen.test.ts`; von Hand bleiben das echte ChurchTools (`/api/login`, Anmelde-Schlüssel), Zwei-Faktor (kein Testkonto damit) und der Browser
-- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6
+- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac, Konto 421), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben
 
 </details>

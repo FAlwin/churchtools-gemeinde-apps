@@ -53,7 +53,9 @@ describe('„Wer kann?“ mit Ziel je Person (Z1-1)', () => {
         eintragen={{ art: 'bereit', onWahl }}
       />,
     );
-    const hinweis = await screen.findByText('· 1/2 Okt–Dez');
+    const hinweis = await screen.findByText('1/2 Okt–Dez');
+    // Der Trennpunkt steht vor dem (gerahmten) Zähler, nicht darin.
+    expect(hinweis.parentElement?.textContent).toMatch(/\S · 1\/2 Okt–Dez$/);
     expect(hinweis.getAttribute('title')).toBe(
       'Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2',
     );

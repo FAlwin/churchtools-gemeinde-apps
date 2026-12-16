@@ -2339,7 +2339,7 @@ describe('Ziel je Person in der Termin-Ansicht (Z1-1)', () => {
     mitKandidat();
     zeige({ entwuerfe: nachgebaut(), ...ziel() });
     fireEvent.click(await screen.findByRole('button', { name: /^frei – Wer kann\?/ }));
-    expect(await screen.findByText('· 1/2 Okt–Dez')).toBeTruthy();
+    expect(await screen.findByText('1/2 Okt–Dez')).toBeTruthy();
   });
 
   it('der Zauberstab nennt die Regel der Gruppe', async () => {

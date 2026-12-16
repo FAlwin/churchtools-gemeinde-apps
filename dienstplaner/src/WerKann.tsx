@@ -245,20 +245,22 @@ export function WerKann({
           <small className={h.warnung ? styles.warnung : undefined}>
             {h.text}
             {za && zielBlock && (
-              <span
-                className={
-                  za.stand === 'unter'
-                    ? styles.zielUnter
-                    : za.stand === 'ueber'
-                      ? styles.zielUeber
-                      : undefined
-                }
-                title={za.titel}
-                data-ziel={za.stand}
-              >
+              <>
                 {' · '}
-                {za.text} {zielBlock.block.name}
-              </span>
+                <span
+                  className={
+                    za.stand === 'unter'
+                      ? styles.zielUnter
+                      : za.stand === 'ueber'
+                        ? styles.zielUeber
+                        : undefined
+                  }
+                  title={za.titel}
+                  data-ziel={za.stand}
+                >
+                  {za.text} {zielBlock.block.name}
+                </span>
+              </>
             )}
           </small>
           {zweite && <small className={styles.antwort}>{zweite}</small>}

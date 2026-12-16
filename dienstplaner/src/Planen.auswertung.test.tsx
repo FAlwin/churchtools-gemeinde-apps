@@ -245,6 +245,71 @@ describe('Auswertung – was nicht da ist, wird gesagt', () => {
   });
 });
 
+/**
+ * Die drei Sätze zur Verfügbarkeit stehen nur, wenn Termine kommen (Z6-2a, Alwin 16.12.2026): Im Rückblick gibt es keine
+ * Verfügbarkeit, also auch keinen Satz darüber. „Nicht alle Mitglieder sind für dich sichtbar“ betrifft auch die
+ * Einsätze und bleibt immer (eigener Test unten). Heute 14.10. = Termine kommen; 02.11. = alle vorbei.
+ */
+describe('Auswertung – Verfügbarkeits-Sätze nur bei kommenden Terminen', () => {
+  const KOMMEND = '2026-10-14';
+  const RUECKBLICK = '2026-11-02';
+  const NICHT_EINGERICHTET =
+    'Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.';
+  const KEINE_ANTWORTEN = () => Promise.resolve({ ...ANTWORTEN, sichtbar: new Set<number>() });
+  const TECHNIK_OHNE_RECHT: PersonenLader = () =>
+    Promise.resolve(new Map([...STAND, [60, da([person(8, 'Ben')], 'nichtSichtbar')]]));
+  // „Alle zusammen“: Musik sieht Abwesenheiten, Technik nicht – also nur von einem Teil.
+  const NUR_TEIL = TECHNIK_OHNE_RECHT;
+
+  it('„Antworten … nicht eingerichtet“: bei kommenden Terminen da, im Rückblick nicht', async () => {
+    zeige({ ladeAntworten: KEINE_ANTWORTEN, heute: KOMMEND });
+    await zeilen();
+    expect(screen.getByText(NICHT_EINGERICHTET)).toBeTruthy();
+    cleanup();
+    zeige({ ladeAntworten: KEINE_ANTWORTEN, heute: RUECKBLICK });
+    await zeilen();
+    expect(screen.queryByText(NICHT_EINGERICHTET)).toBeNull();
+    // Gegenprobe gegen einen leeren Test: Die Gruppe wurde geladen und die Tabelle steht.
+    expect(PERSONEN).toHaveBeenCalled();
+    expect(within(await tabelle()).getByRole('button', { name: 'Anna' })).toBeTruthy();
+  });
+
+  it('„Abwesenheiten darfst du hier nicht sehen“: bei kommenden Terminen da, im Rückblick nicht', async () => {
+    const hinweis = 'Abwesenheiten darfst du hier nicht sehen.';
+    zeige({ ladePersonen: TECHNIK_OHNE_RECHT, heute: KOMMEND }, { auswertung: { gruppe: '3' } });
+    await zeilen();
+    expect(screen.getByText(hinweis)).toBeTruthy();
+    cleanup();
+    zeige({ ladePersonen: TECHNIK_OHNE_RECHT, heute: RUECKBLICK }, { auswertung: { gruppe: '3' } });
+    await zeilen();
+    expect(screen.queryByText(hinweis)).toBeNull();
+    expect(within(await tabelle()).getByRole('button', { name: 'Ben' })).toBeTruthy();
+  });
+
+  it('„Abwesenheiten siehst du nicht von allen“: bei kommenden Terminen da, im Rückblick nicht', async () => {
+    const hinweis = 'Abwesenheiten siehst du nicht von allen.';
+    zeige({ ladePersonen: NUR_TEIL, heute: KOMMEND }, { auswertung: { gruppe: 'alle' } });
+    await zeilen();
+    expect(screen.getByText(hinweis)).toBeTruthy();
+    cleanup();
+    zeige({ ladePersonen: NUR_TEIL, heute: RUECKBLICK }, { auswertung: { gruppe: 'alle' } });
+    await zeilen();
+    expect(screen.queryByText(hinweis)).toBeNull();
+    expect(within(await tabelle()).getByRole('button', { name: 'Anna' })).toBeTruthy();
+  });
+
+  it('„Nicht alle Mitglieder sind für dich sichtbar“ bleibt auch im Rückblick', async () => {
+    const hinweis = 'Nicht alle Mitglieder sind für dich sichtbar, es können Personen fehlen.';
+    const verborgen: PersonenLader = () =>
+      Promise.resolve(
+        new Map([...STAND, [90, { art: 'da', mitglieder: 'verborgen', abwesenheiten: [] }]]),
+      );
+    zeige({ ladePersonen: verborgen, heute: RUECKBLICK });
+    await zeilen();
+    expect(screen.getByText(hinweis)).toBeTruthy();
+  });
+});
+
 describe('Auswertung – Haken, Sortieren, Fenster', () => {
   it('Filter › Anzeige: Diensttage statt Einsätze, gemerkt – und kein Filter in der Zahl am Knopf', async () => {
     zeige({}, { auswertung: { gruppe: 'alle' } });

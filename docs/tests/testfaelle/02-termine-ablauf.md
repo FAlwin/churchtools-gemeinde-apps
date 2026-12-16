@@ -2063,16 +2063,16 @@ den Schlüssel auf diesem Rechner.
 5. Eine Person antippen: ihre Dienste und Antworten Termin für Termin, Entwürfe mit „· Entwurf“, bei einer Abwesenheit der Grund.
 6. **Filter › Anzeige:** „Entwürfe mitzählen“ aus → es zählt nur, was in ChurchTools steht (die Zahlen einzelner Personen ändern sich). „Pausierte zeigen“ an → die pausierte Person erscheint, der Schnitt bleibt. „Je Tag nur einmal zählen“ an → die Spalte heißt „Diensttage“. Die Zahl am Filter-Knopf ändert sich dabei nicht.
 7. Spaltenköpfe antippen: sortiert, beim zweiten Mal umgekehrt.
-8. Zeitraum **Letzte 3 Monate** → nur Einsätze, keine Verfügbarkeit (auch wenn heute ein Termin ist). Ein alter, nie gesendeter Entwurf zählt nicht. Ein Monat mit vergangenen **und** kommenden Terminen → „Verfügbarkeit: nur die n kommenden Termine.“
-9. Eine Gruppe ohne eingerichtete Antworten (in der Test-Instanz „Programm“) oder ein Konto, das sie nicht sehen darf: „Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.“ statt „keine Antwort“.
+8. Zeitraum **Letzte 3 Monate** → nur Einsätze, keine Verfügbarkeit (auch wenn heute ein Termin ist). Ein alter, nie gesendeter Entwurf zählt nicht. Ein Monat mit vergangenen **und** kommenden Terminen → „Verfügbarkeit: nur die n kommenden Termine.“ Im Rückblick steht auch keiner der Sätze zur Verfügbarkeit aus Schritt 9 (nur „Nicht alle Mitglieder sind für dich sichtbar …“ bliebe, falls es zutrifft).
+9. Eine Gruppe ohne eingerichtete Antworten (in der Test-Instanz „Programm“) oder ein Konto, das sie nicht sehen darf: „Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.“ statt „keine Antwort“. Ebenso „Abwesenheiten darfst du hier nicht sehen.“ (Konto ohne Recht auf Abwesenheiten) und bei „Alle Gruppen zusammen“ „Abwesenheiten siehst du nicht von allen.“ – alle drei nur mit kommenden Terminen, im Rückblick nicht.
 10. Am Handy: eine Liste statt der Tabelle, nichts läuft seitlich aus dem Bild.
 11. **⋯ › Teilen:** Im PDF zählen Entwürfe weiterhin nicht mit.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `shared/dienstplan/auswertung.ts`, `shared/dienstplan/werWieOft.ts`, `shared/dienstplan/personenDaten.ts`, `shared/ct/zeitraum.ts`, `ui/bedienung/ZeitraumKnopf.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/AuswertungFenster.tsx`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/usePlanZeitraum.ts`
-- **Automatisiert:** ja – `shared/dienstplan/auswertung.test.ts` (Zählung, Entwürfe, Verfügbarkeit, Pause, „selten dran“), `dienstplaner/src/Planen.auswertung.test.tsx` (Gruppenwahl, Laden, Fehler, Sichtbarkeit, Haken, Sortieren, Fenster), `dienstplaner/src/geraet.test.ts` (gemerkt), `shared/ct/zeitraum.test.ts`; von Hand bleiben das Aussehen und das Konto ohne Recht auf die Antworten
+- **Betrifft:** `shared/dienstplan/auswertung.ts`, `shared/dienstplan/platzNachEntwurf.ts`, `shared/dienstplan/werWieOft.ts`, `shared/dienstplan/personenDaten.ts`, `shared/ct/zeitraum.ts`, `ui/bedienung/ZeitraumKnopf.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/AuswertungFenster.tsx`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/usePlanZeitraum.ts`
+- **Automatisiert:** ja – `shared/dienstplan/auswertung.test.ts` (Zählung, Entwürfe, Verfügbarkeit, Pause, „selten dran“), `shared/dienstplan/platzNachEntwurf.test.ts` (Entwürfe zählen erst ab heute), `dienstplaner/src/Planen.auswertung.test.tsx` (Gruppenwahl, Laden, Fehler, Sichtbarkeit, die drei Verfügbarkeits-Sätze nur bei kommenden Terminen, Haken, Sortieren, Fenster), `dienstplaner/src/geraet.test.ts` (gemerkt), `shared/ct/zeitraum.test.ts`; von Hand bleiben das Aussehen und das Konto ohne Recht auf die Antworten
 - **Historie:** Z6-1, Wunsch und Entscheidungen Alwin 16.12.2026 (Variante A „eine Seite“, Start „Nächste 3 Monate“), Entwurf `dienstplaner-planung/entwurf/z6-auswertung-v2.html`
 
 </details>

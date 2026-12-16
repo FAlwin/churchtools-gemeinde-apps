@@ -6,6 +6,7 @@ import type {
   Blocklaenge,
   ZielBlock,
   ZielGrenzen,
+  VorrangStufe,
   ZielRegel,
   Zaehlart,
 } from '@shared/dienstplan/zauberRegeln';
@@ -67,6 +68,25 @@ export const BLOCK_WAHL: { wert: Blocklaenge; label: string; bloecke: string }[]
 /** Die Folge-Regel im Band des Zauberstab-Fensters: „höchstens 2 in Folge“. */
 export const folgeSatz = (max: number): string => `höchstens ${max} in Folge`;
 
+/**
+ * „Wichtige Termine zuerst“ im Band des Zauberstab-Fensters: „Weihnachten, Ostern zuerst“ (bis drei Wörter, dann „+2“);
+ * ohne Wörter „wichtige Termine zuerst“ (nur die Wahlen am Termin).
+ */
+export const VORRANG_BAND_WOERTER = 3;
+export function vorrangSatz(woerter: readonly string[]): string {
+  if (woerter.length === 0) return 'wichtige Termine zuerst';
+  const mehr = woerter.length - VORRANG_BAND_WOERTER;
+  return `${woerter.slice(0, VORRANG_BAND_WOERTER).join(', ')}${mehr > 0 ? ` +${mehr}` : ''} zuerst`;
+}
+
+/** Die Worte der Auswahl am Kopf eines Termins. */
+export const VORRANG_STUFEN: readonly { stufe: VorrangStufe; text: string }[] = [
+  { stufe: 'zuerst', text: 'zuerst' },
+  { stufe: 'normal', text: 'normal' },
+  { stufe: 'spaeter', text: 'später' },
+];
+export const VORRANG_NICHT_GEMERKT = 'Nicht gemerkt – gilt nur für dieses Mal.';
+
 /** Das Zeichen im Raster, an der Matrix und am Platz: „»3“, bei womöglich längerer Folge „»3+“. */
 export const folgeZeichen = (position: number, plus: boolean): string =>
   `»${position}${plus ? '+' : ''}`;
@@ -104,6 +124,16 @@ export const folgeGrund = (f: FolgeWerte, max: number): string =>
 
 /** Einstellungen › Zauberstab: der zweite Schalter (Z1-2). */
 export const FOLGE_SCHALTER = 'Nicht zu oft hintereinander';
+
+/** „Wichtige Termine zuerst planen“ (Z1-3) – der dritte Schalter. */
+export const VORRANG_SCHALTER = 'Wichtige Termine zuerst planen';
+export const VORRANG_AUS_SATZ =
+  'Aus: Bestimmte Termine bekommen ihre Leute, bevor das Ziel oder die Folge-Grenze erreicht ist.';
+export const VORRANG_AN_SATZ =
+  'Ändert nur die Reihenfolge, in der der Zauberstab die Termine füllt – sonst früher zuerst.';
+export const VORRANG_WOERTER_TITEL = 'Zuerst, wenn der Name enthält:';
+export const VORRANG_EINZELN_SATZ =
+  'Einzelne Termine stellst du im Zauberstab-Fenster am Kopf des Termins ein.';
 
 /** Aus: ein Satz, was der Schalter tut. */
 export const FOLGE_AUS_SATZ =

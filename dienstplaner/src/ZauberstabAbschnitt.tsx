@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
+import { Icon } from '@ui/icons/icons';
+import { wortHinzufuegen } from '@shared/dienstplan/vorrang';
 import type { ZauberEntwurf } from '@shared/dienstplan/zauberRegelnFormular';
 import {
   BLOCK_WAHL,
@@ -12,6 +15,11 @@ import {
   FOLGE_SCHALTER,
   folgeAnSatz,
   terminWort,
+  VORRANG_AN_SATZ,
+  VORRANG_AUS_SATZ,
+  VORRANG_EINZELN_SATZ,
+  VORRANG_SCHALTER,
+  VORRANG_WOERTER_TITEL,
   zielBereichText,
 } from './zielTexte';
 import type { ZauberRegelnZustand } from './useZauberRegeln';
@@ -44,6 +52,9 @@ export function ZauberstabAbschnitt({
 }) {
   const handy = useMedienAbfrage(HANDY_BREITE);
   const [person, setPerson] = useState<{ id: number; name: string } | null>(null);
+  // „Wichtige Termine zuerst“ (Z1-3): das Feld für ein neues Stichwort und sein Fehlertext – nur die Eingabe, nicht der Entwurf.
+  const [neuesWort, setNeuesWort] = useState('');
+  const [wortFehler, setWortFehler] = useState<string | null>(null);
   const e = z.entwurf;
   const aus = gesperrt || !z.schreibbar;
   const setze = (teil: Partial<ZauberEntwurf>) => e && z.setEntwurf({ ...e, ...teil });
@@ -58,6 +69,25 @@ export function ZauberstabAbschnitt({
     const rest = { ...e.personen };
     delete rest[String(id)];
     setze({ personen: rest });
+  };
+
+  const wortDazu = () => {
+    if (!e) return;
+    if (neuesWort.trim() === '') return;
+    const r = wortHinzufuegen(e.woerter, neuesWort);
+    if ('fehler' in r) {
+      setWortFehler(r.fehler);
+      return;
+    }
+    setWortFehler(null);
+    setNeuesWort('');
+    setze({ woerter: r.woerter });
+  };
+  const wortEnter = (ev: KeyboardEvent<HTMLInputElement>) => {
+    if (ev.key !== 'Enter') return;
+    // Enter schickt hier nichts ab (die Seite hat ihr eigenes „Speichern“) – er fügt das Stichwort hinzu.
+    ev.preventDefault();
+    wortDazu();
   };
 
   const standardMin = e && e.min.trim() !== '' ? e.min.trim() : '0';
@@ -365,6 +395,74 @@ export function ZauberstabAbschnitt({
               </>
             ) : (
               <p className={styles.leise}>{FOLGE_AUS_SATZ}</p>
+            )}
+          </div>
+
+          {/* „Wichtige Termine zuerst planen“ (Z1-3): ein dritter Schalter, unabhängig von Ziel und Folge. */}
+          <div className={styles.folge}>
+            <SchalterKnopf
+              an={e.vorrangAn}
+              disabled={aus}
+              onClick={() => setze({ vorrangAn: !e.vorrangAn })}
+            >
+              {VORRANG_SCHALTER}
+            </SchalterKnopf>
+            {e.vorrangAn ? (
+              <>
+                <p className={styles.leise}>{VORRANG_AN_SATZ}</p>
+                <p id="zauber-woerter" className={styles.feldName}>
+                  {VORRANG_WOERTER_TITEL}
+                </p>
+                {e.woerter.length > 0 && (
+                  <ul className={styles.woerter} aria-labelledby="zauber-woerter">
+                    {e.woerter.map((w) => (
+                      <li key={w}>
+                        <span>{w}</span>
+                        <ZeilenKnopf
+                          label={`${w} entfernen`}
+                          disabled={aus}
+                          onClick={() => {
+                            setWortFehler(null);
+                            setze({ woerter: e.woerter.filter((x) => x !== w) });
+                          }}
+                        >
+                          <Icon name="x" size={14} />
+                        </ZeilenKnopf>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className={styles.wortNeu}>
+                  <input
+                    type="text"
+                    className={styles.wortFeld}
+                    aria-label="Neues Stichwort"
+                    aria-invalid={!!wortFehler || !!z.fehler.woerter}
+                    placeholder="z. B. Weihnachten"
+                    value={neuesWort}
+                    maxLength={60}
+                    disabled={aus}
+                    onChange={(ev) => {
+                      setNeuesWort(ev.target.value);
+                      setWortFehler(null);
+                    }}
+                    onKeyDown={wortEnter}
+                    // Wer tippt und gleich „Speichern“ drückt, verliert das Wort nicht: Verlassen des Felds nimmt es auf.
+                    onBlur={wortDazu}
+                  />
+                  <TextKnopf disabled={aus} onClick={wortDazu}>
+                    Hinzufügen
+                  </TextKnopf>
+                </div>
+                {(wortFehler ?? z.fehler.woerter) && (
+                  <p className={styles.fehler} role="alert">
+                    {wortFehler ?? z.fehler.woerter}
+                  </p>
+                )}
+                <p className={styles.leise}>{VORRANG_EINZELN_SATZ}</p>
+              </>
+            ) : (
+              <p className={styles.leise}>{VORRANG_AUS_SATZ}</p>
             )}
           </div>
         </>

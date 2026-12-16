@@ -15,6 +15,7 @@ import { einsaetzeUm, einsaetzeUmText, platzPerson } from '@shared/dienstplan/fo
 import type { Modus } from '@shared/dienstplan/modusVorgabe';
 import type { AntwortenLader } from './ladeAntworten';
 import { useZielLage } from './useZielLage';
+import { vorrangMarken } from './vorrangMarken';
 import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { WerKann, type Eintragen, type FreierPlatz } from './WerKann';
 import { EntwurfFach } from './EntwurfFach';
@@ -57,6 +58,7 @@ export type EinteilenAmPlatz = Pick<
   | 'onOhnePlatz'
   | 'darfAendern'
   | 'ichId'
+  | 'vorrang'
   | 'onZauberstab'
   | 'folge'
 >;
@@ -197,6 +199,7 @@ export function useEinteilen({
     heute,
     ladeZeitraum,
     ladeRegeln: ladeZauberRegeln,
+    ich: entwuerfe?.ich ?? null,
   });
   const ziel = ladeZeitraum ? zielQuelle : undefined;
 
@@ -225,6 +228,7 @@ export function useEinteilen({
   }, [folgeBereit, folgeGruppen, folgeTage]);
 
   const amPlatz: EinteilenAmPlatz = {
+    vorrang: (i, gruppen) => (ziel ? vorrangMarken(plan, i, gruppen, heute, ziel.vorrang) : []),
     folge: (i, zl, p) => {
       const g = zl.dienst.dienstgruppeId;
       if (!plan || !ziel || g === null) return null;

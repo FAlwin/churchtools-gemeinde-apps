@@ -67,6 +67,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
       'Stift am Namen: Vorlieben der Person – wirkt sofort.',
       'Ziel je Person (wenn eine Planerin es unter Einstellungen › Zauberstab eingeschaltet hat): In „Personen“ steht bei „Einsätze“ z. B. „1/2“ – bisherige Einsätze im Zeitraum (Okt–Dez) von Ziel; gestrichelt = noch unter dem Mindestwert, orange = über dem Höchstwert. Der Zauberstab richtet sich danach.',
       'Nicht zu oft hintereinander (wenn eingeschaltet): In „Personen“ und in der Matrix steht „»3“ am Namen, wenn jemand zum dritten Mal in Folge an einem Termin der Dienstgruppe dran wäre – über der eingestellten Grenze. „Wer kann?“ nennt es („schon 2 in Folge“), der Zauberstab schlägt die Person dann nicht vor.',
+      'Wichtige Termine zuerst planen (wenn eingeschaltet): Der Zauberstab füllt bestimmte Termine vor den anderen – so bekommen sie ihre Leute, bevor das Ziel oder die Folge-Grenze erreicht ist. Welche Termine, legen Stichwörter im Namen fest (Einstellungen › Zauberstab) oder die kleine Auswahl „zuerst · normal · später“ am Kopf des Termins im Zauberstab-Fenster. In Matrix und „Personen“ steht „zuerst“ bzw. „später“ im Kopf des Termins.',
     ],
   },
   {

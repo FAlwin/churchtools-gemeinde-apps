@@ -151,3 +151,40 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+
+// „Wichtige Termine zuerst planen“ (Z1-3): die Stichwörter als kleine Reihe mit ✕, darunter das Feld mit „Hinzufügen“.
+.woerter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-ctrl);
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 14px;
+  }
+}
+
+.wortNeu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.wortFeld {
+  @include m.eingabefeld;
+  flex: 1 1 200px;
+  max-width: 320px;
+  padding: 4px 8px;
+  font-size: 14px;
+}

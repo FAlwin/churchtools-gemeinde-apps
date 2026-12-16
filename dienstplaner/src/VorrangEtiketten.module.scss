@@ -1,0 +1,21 @@
+// „zuerst“/„später“ im Terminkopf (Z1-3): Etiketten nebeneinander, ein langer Text wird gekürzt (Zeiger zeigt ihn ganz).
+.reihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 3px;
+}
+
+.eins {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+
+  > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

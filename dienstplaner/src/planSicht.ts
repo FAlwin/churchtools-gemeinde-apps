@@ -102,6 +102,13 @@ export interface FolgeMarke {
   titel: string;
 }
 
+/** „zuerst“/„später“ im Kopf eines Termins (Z1-3): der Text fürs Etikett und sein Hinweis. */
+export interface VorrangMarke {
+  stufe: 'zuerst' | 'spaeter';
+  text: string;
+  titel: string;
+}
+
 /** Was die Matrix gerade zeigt – aus Plan, Filtern und Fenster. */
 export interface Sicht {
   plan: Plan;
@@ -161,6 +168,11 @@ export interface Sicht {
    * `null` ohne Regel, ohne Person, unter der Grenze und solange die Nachbartage nicht vollständig geladen sind.
    */
   folge?: (spalte: number, zeile: PlanZeile, p: PlanPlatz) => FolgeMarke | null;
+  /**
+   * „Wichtige Termine zuerst“ (Z1-3): „zuerst“/„später“ im Kopf dieses Termins – leer ohne Regel, bei vergangenen Terminen und
+   * für Dienstgruppen, die man nicht planen darf oder die der Filter ausblendet (`vorrangMarken`).
+   */
+  vorrang?: (spalte: number, gruppen: readonly PlanGruppe[]) => VorrangMarke[];
   /** Fokus-Modus (Wunsch 11): wessen Plätze umrandet sind (`personId`); `null`/fehlt: niemand. */
   fokusId?: number | null;
   /** Eine Person in den Fokus nehmen (Symbol am Namen, langes Drücken) – fehlt, wo es keinen Fokus gibt (Termin-Ansicht). */

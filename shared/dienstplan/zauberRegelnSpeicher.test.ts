@@ -26,6 +26,7 @@ const REGELN: ZauberRegeln = {
     personen: { '12345': [0, 1], '12346': [null, 5] },
   },
   folge: { an: true, max: 3 },
+  vorrang: standardRegeln().vorrang,
 };
 
 /** Wie bei `abfragenSpeicher.test.ts`: nachgebauter Speicher samt Kategorien-Liste. */
@@ -252,5 +253,42 @@ describe('Größe: 300 Personen mit beiden Werten passen in einen Wert', () => {
       grund: 'zu-gross',
     });
     expect(s.schreibvorgaenge).toEqual([]);
+  });
+});
+
+describe('Größe mit „Wichtige Termine zuerst“ (Z1-3): 300 Abweichungen + 100 Termine + 20 Wörter', () => {
+  it('im ungünstigsten Fall (40-Zeichen-Wörter, 7-stellige Nummern, „später“; gemessen ca. 9.700 von 10.000) bleibt der Text unter MAX_ZEICHEN', async () => {
+    const personen: Record<string, [number, number]> = {};
+    for (let i = 0; i < 300; i++) personen[String(1000000 + i * 7)] = [i % 10, (i % 10) + 9];
+    const termine: Record<string, [string, 'spaeter']> = {};
+    for (let i = 0; i < 100; i++) termine[String(1000000 + i)] = ['2026-12-24', 'spaeter'];
+    const woerter = Array.from({ length: 20 }, (_, i) => `${i}`.padStart(2, '0').padEnd(40, 'x'));
+    const gross: ZauberRegeln = {
+      ...REGELN,
+      ziel: { ...REGELN.ziel, personen },
+      vorrang: { an: true, woerter, termine },
+    };
+    const { s, p } = aufbau();
+    expect(await speichern(p, null, gross)).toMatchObject({ ok: true });
+    const text = s.werte[0].value;
+    // Gemessen am echten Text (Hülle inklusive).
+    expect(text.length).toBeLessThanOrEqual(MAX_ZEICHEN);
+    expect(text.length).toBeGreaterThan(8000); // kein Scheintest: wirklich viele Zeichen
+    expect((await lesen(p)).inhalt).toEqual(gross);
+  });
+
+  it('mit realistischen Nummern (5 Stellen) bleibt deutlich Luft', async () => {
+    const personen: Record<string, [number, number]> = {};
+    for (let i = 0; i < 300; i++) personen[String(10000 + i * 7)] = [i % 10, (i % 10) + 9];
+    const termine: Record<string, [string, 'zuerst']> = {};
+    for (let i = 0; i < 100; i++) termine[String(1000 + i)] = ['2026-12-24', 'zuerst'];
+    const gross: ZauberRegeln = {
+      ...REGELN,
+      ziel: { ...REGELN.ziel, personen },
+      vorrang: { an: true, woerter: ['Weihnachten', 'Ostern'], termine },
+    };
+    const { s, p } = aufbau();
+    expect(await speichern(p, null, gross)).toMatchObject({ ok: true });
+    expect(s.werte[0].value.length).toBeLessThan(MAX_ZEICHEN - 1000);
   });
 });

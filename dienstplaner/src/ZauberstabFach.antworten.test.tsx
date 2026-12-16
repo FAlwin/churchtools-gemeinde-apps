@@ -48,6 +48,7 @@ const ZEILE: ZauberZeile = {
   nr: 1,
   von: 1,
   kopf: 'So, 25.10. · Gottesdienst · 09:00 Uhr',
+  terminName: 'Gottesdienst',
   monatName: 'Oktober',
   index: null,
   gruppeId: TECHNIK,

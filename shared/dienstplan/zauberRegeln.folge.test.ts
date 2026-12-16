@@ -17,7 +17,11 @@ describe('Folge-Regel im Format', () => {
 
   it('ein Wert aus Z1-1 (nur `ziel`) und ein leerer Wert: der Teil fehlt = Standard, `ziel` bleibt', () => {
     const alt = { ziel: { ...standardRegeln().ziel, an: true, min: 1 } };
-    expect(zauberRegelnAus(alt)).toEqual({ ziel: alt.ziel, folge: { an: false, max: 2 } });
+    expect(zauberRegelnAus(alt)).toEqual({
+      ziel: alt.ziel,
+      folge: { an: false, max: 2 },
+      vorrang: standardRegeln().vorrang,
+    });
     expect(zauberRegelnAus({})).toEqual(standardRegeln());
     // Nur `folge` gespeichert: das Ziel gilt als Standard.
     expect(zauberRegelnAus({ folge: { an: true, max: 3 } })?.ziel).toEqual(standardRegeln().ziel);
@@ -40,6 +44,7 @@ describe('Formular: Folge', () => {
     const r: ZauberRegeln = {
       ziel: { ...standardRegeln().ziel, an: true, min: 1, max: 3 },
       folge: { an: true, max: 4 },
+      vorrang: standardRegeln().vorrang,
     };
     const { regeln, fehler } = regelnAusEntwurf(entwurfVon(r));
     expect(fehler).toEqual({});

@@ -21,6 +21,7 @@ import { vorgabeText, type Modus } from '@shared/dienstplan/modusVorgabe';
 import { darfPlanen, schluessel, type Sicht, nurAnsehen } from './planSicht';
 import { EinteilPlaetze } from './PlanPlaetze';
 import { useBisUnten } from './useBisUnten';
+import { VorrangEtiketten } from './VorrangEtiketten';
 import styles from './Planen.module.scss';
 
 /**
@@ -207,6 +208,8 @@ export function TabellenPlan({ sicht, breite }: { sicht: Sicht; breite: Breite }
                   )}
                   {/* Die Predigtserie (27.11.2026, Entwurf `predigtserie-matrix-3.html` C) – kursiv mit Buch. */}
                   {sicht.ablauf && <MatrixSerie ma={sicht.ablauf} s={s} />}
+                  {/* „zuerst“/„später“ (Z1-3): nur mit eingeschalteter Regel der Dienstgruppe, an Terminen ab heute. */}
+                  <VorrangEtiketten marken={sicht.vorrang?.(i, sicht.gruppen) ?? []} />
                   <div className={styles.fuellung} aria-hidden="true">
                     <i
                       style={{
@@ -390,6 +393,7 @@ export function HandyPlan({ sicht, amEnde }: { sicht: Sicht; amEnde?: () => void
               {tagKurz(s.tag)} · {s.uhrzeit} Uhr ·{' '}
               <span className={st.offen ? styles.offen : styles.besetzt}>{st.text}</span>
             </small>
+            <VorrangEtiketten marken={sicht.vorrang?.(i, sicht.gruppen) ?? []} />
           </div>
           {sicht.onTermin && (
             <button

@@ -1236,6 +1236,9 @@ function speicherDemo(fall: string) {
       // „Nicht zu oft hintereinander“ (Z1-2): Alwin ist an den Diensttagen der Technik vom −21. bis zum +4. Tag lückenlos dran
       // (−21, −14, −7, heute, +4) – in Personen und in der Matrix stehen »3 bis »5; am +7. Tag setzen ihn Spike und Anna aus.
       folge: { an: true, max: 2 },
+      // „Wichtige Termine zuerst“ (Z1-3): die Gebetsabende (102 am +7., 105 am +21. Tag) füllt der Zauberstab zuerst, den
+      // Gottesdienst am +11. Tag (103) ausdrücklich zuletzt – in Matrix und Personen stehen „zuerst“ und „später“ im Kopf.
+      vorrang: { an: true, woerter: ['Gebetsabend'], termine: { '103': [tagVon(11), 'spaeter'] } },
     },
   };
   // Technik: Reihenfolge Anna · Alwin · Spike · David · Ben; Tags Einweisung (E) und Springer (S) – Anna ist nur im Ton

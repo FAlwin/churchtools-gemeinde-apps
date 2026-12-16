@@ -830,7 +830,7 @@ halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen imm
 Browser-Bereich der App unterdrückt die Rückfrage; dann `?q=simulate&id=<Person>&location=churchdb`
 aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
 
-## Zauberstab-Regeln: Ziel je Person und Zeitraum, nicht zu oft hintereinander (Z1-1, Z1-2, noch nicht veröffentlicht)
+## Zauberstab-Regeln: Ziel je Person und Zeitraum, nicht zu oft hintereinander, wichtige Termine zuerst (Z1-1 bis Z1-3, noch nicht veröffentlicht)
 
 Der Zauberstab schlägt Personen für freie Plätze vor. Ohne eigene Regel rechnet er **wie bisher** (und wie ChurchTools). Eine Planerin
 kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeitraum eingeteilt sein?
@@ -871,6 +871,29 @@ Ein zweiter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Za
 - **Wer es sieht:** in Matrix und Termin-Ansicht nur, wer die Dienstgruppe **planen darf** – alle anderen laden dafür auch nichts.
 - **Zusätzliche Anfragen:** Beim Öffnen werden die Regeln aller planbaren Dienstgruppen gemeinsam gelesen (zwei Anfragen, nicht je Gruppe);
   Quartale kommen nur dazu, wenn eine Gruppe die Regel eingeschaltet hat.
+
+### „Wichtige Termine zuerst planen“ (Z1-3)
+
+Ein dritter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Zauberstab, unter „Nicht zu oft hintereinander“, standardmäßig aus):
+Bestimmte Termine bekommen ihre Leute, **bevor** das Ziel oder die Folge-Grenze erreicht ist. Gespeichert im selben Wert
+`dienstplaner-zauberstab-<ID>` (Feld `vorrang`: `an`, `woerter`, `termine`; Fassung bleibt 1).
+
+- **Was er ändert:** nur die **Reihenfolge**, in der der Zauberstab die Termine füllt – zuerst, normal, später (sonst früher zuerst). Jeder
+  Vorschlag zählt für die folgenden mit (Ziel, Folge, Abstände). Die Liste im Fenster bleibt nach Datum geordnet; ohne den Schalter rechnet
+  alles wie bisher (`zauberstab.ohneRegeln.test.ts`).
+- **Welche Termine:** (1) **Stichwörter** in den Einstellungen („Zuerst, wenn der Name enthält:“, 2 bis 40 Zeichen, höchstens 20, Groß/Klein
+  egal, Teile eines Wortes zählen) – gleiche Vergleichsregel wie die Termin-Filter (`suchText`/`enthaelt`). (2) **Einzelne Termine** über die kleine
+  Auswahl „zuerst · normal · später“ am Kopf des Termins im Zauberstab-Fenster; die ausdrückliche Wahl geht vor dem Stichwort, „normal“ übersteuert
+  ein Stichwort. Die Wahl wirkt sofort (neu gerechnet, von Hand gewählte Namen bleiben) **und** wird gemerkt: frisch lesen, nur diesen Termin ändern,
+  mit der frischen Version speichern; bei einem Konflikt genau einmal neu lesen und die eigene Wahl auflegen. Scheitert das Merken, steht
+  „Nicht gemerkt – gilt nur für dieses Mal.“ mit dem Grund da. Einträge für Termine, die mehr als 60 Tage zurückliegen, räumt das nächste Merken auf.
+- **Was man sieht:** im Kopf der Termine (Matrix, „Personen“, Handy-Plan) ein blaues **„zuerst“** bzw. graues **„später“** – nur für Dienstgruppen, die man
+  planen darf, mit eingeschalteter Regel und an Terminen ab heute. Zeigt der Plan genau eine planbare Dienstgruppe, steht nur „zuerst“; sonst mit Gruppe
+  („zuerst: Technik, Musik“); was der Filter ausblendet, zählt nicht. In „Personen“ erklärt die Legende es. Das Zauberstab-Band nennt „… · Weihnachten, Ostern zuerst“ (bis drei Wörter, dann „+2“).
+- **Keine zusätzlichen Anfragen:** Nur der Vorrang an heißt: keine Zählung, keine Quartale – es wird nichts nachgeladen.
+- **Hinweis für Updates:** Das Dokument bleibt Fassung 1. Eine **ältere** ausgelieferte Version liest ein Dokument mit `vorrang` als „nicht lesbar“ (die Regeln sind streng
+  geprüft) und überschreibt es nicht – sie rechnet dann ohne eigene Regeln, bis sie aktualisiert ist.
+- **Größe:** höchstens 300 Abweichungen je Person, 100 Termin-Wahlen und 20 Wörter passen auch im ungünstigsten Fall in einen Wert (Test in `zauberRegelnSpeicher.test.ts`).
 
 ## ProPresenter-Brücke einrichten (A17-5, noch nicht veröffentlicht, vorerst nur die Test-Instanz)
 

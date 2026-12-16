@@ -164,7 +164,7 @@ function Legende({
       {mitFolge && (
         <span className={styles.legendeZeile}>
           <span className={styles.legendeEintrag}>
-            <b className={styles.legendeKuerzel}>»3</b>
+            <span className={styles.folge}>»3</span>
             3. Termin in Folge – über der Grenze der Dienstgruppe
           </span>
         </span>

@@ -73,7 +73,7 @@ export const folgeZeichen = (position: number, plus: boolean): string =>
 
 /** Der Hinweis am Zeichen: „3. Termin in Folge – höchstens 2“. */
 export const folgeTitel = (position: number, max: number, plus = false): string =>
-  `${position}.${plus ? ' (oder mehr)' : ''} Termin in Folge – höchstens ${max}`;
+  `${position}. Termin in Folge${plus ? ' oder mehr' : ''} – höchstens ${max}`;
 
 /** Das Stück Text, wenn die Regel nicht rechnen kann („Nochmal“ daneben). */
 export const FOLGE_NICHT_VOLLSTAENDIG = 'Termine in Folge nicht vollständig geladen';

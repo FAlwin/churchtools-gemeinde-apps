@@ -5,7 +5,8 @@
  * - **Einsätze** zählt `werWieOft` (auf Wunsch mit Entwürfen); abgesagte Termine zählen nicht (wie Fokus und Plan-Blatt).
  * - **Verfügbarkeit** über `antwortFuer`/`antwortStufe` und `abwesenheitAm` – dieselben Regeln wie „Personen“ und „Wer kann?“.
  *   Sie zählt **nur kommende Termine** (`tag >= heute`): Vergangene Antworten verschwinden beim nächsten Speichern
- *   (`eigeneAntwortenSchreiben`), „keine Antwort“ wäre dort also gelogen.
+ *   (`eigeneAntwortenSchreiben`), „keine Antwort“ wäre dort also gelogen. Endet der Zeitraum heute oder früher, ist er ein
+ *   Rückblick: gar keine Verfügbarkeit, auch nicht für heute (gilt ebenso für einen Monat, der heute endet).
  * - Ein Termin zählt für eine Person nur, wenn dort einer **ihrer** gezeigten Dienste vorgesehen ist und sie nicht pausiert.
  *   In mehreren Diensten gilt die beste Antwort („nur für Gesang“ ist für Gitarre + Gesang ein Ja).
  * - **Alle zusammen:** nur Abwesenheiten – nicht jede Gruppe fragt Ja/Vielleicht.

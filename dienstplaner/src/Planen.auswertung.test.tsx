@@ -83,7 +83,10 @@ const ANTWORTEN: PersonenAntworten = {
 const SCHLUESSEL = 'dienstplaner.planen.ansicht';
 function zeige(extra: Partial<ComponentProps<typeof Planen>> = {}, ansicht: object = {}) {
   localStorage.setItem(SCHLUESSEL, JSON.stringify({ unteransicht: 'werWieOft', ...ansicht }));
-  return render(
+  return render(planen(extra));
+}
+function planen(extra: Partial<ComponentProps<typeof Planen>> = {}) {
+  return (
     <Planen
       ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
@@ -96,7 +99,7 @@ function zeige(extra: Partial<ComponentProps<typeof Planen>> = {}, ansicht: obje
       ladePersonen={PERSONEN}
       ladeAntworten={ANTW}
       {...extra}
-    />,
+    />
   );
 }
 // Stabil wie in der App (`useCallback`) – sonst lüde jedes Zeichnen neu.
@@ -197,6 +200,34 @@ describe('Auswertung – was nicht da ist, wird gesagt', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(within(await tabelle()).getByRole('button', { name: 'Anna' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: /Verfügbarkeit|Abwesenheit/ })).toBeNull();
+  });
+
+  it('nur eine Gruppe scheitert: keine Spalte (sonst stünde „nie abwesend“ da), Fehlertext, „Nochmal versuchen“ holt sie', async () => {
+    const lader = vi
+      .fn<PersonenLader>()
+      .mockResolvedValueOnce(
+        new Map([
+          ...STAND,
+          [60, { art: 'fehler', text: 'Gerade nicht erreichbar.', nochmal: true }],
+        ]),
+      )
+      .mockResolvedValue(new Map([...STAND].filter(([id]) => id === 60)));
+    zeige({ ladePersonen: lader }, { auswertung: { gruppe: '3' } });
+    expect(await screen.findByText(/Gerade nicht erreichbar/)).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: /Abwesenheit/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Nochmal versuchen' }));
+    expect(await screen.findByRole('columnheader', { name: /Abwesenheit/ })).toBeTruthy();
+    expect(lader).toHaveBeenLastCalledWith([60], '2026-10-18', '2026-11-01');
+  });
+
+  it('das Neuladen scheitert: die alten Abwesenheiten gelten nicht weiter', async () => {
+    const { rerender } = zeige({}, { auswertung: { gruppe: '3' } });
+    await zeilen();
+    expect(screen.getByRole('columnheader', { name: /Abwesenheit/ })).toBeTruthy();
+    const kaputt: PersonenLader = () => Promise.reject(new ApiError(504, 'Zeit'));
+    rerender(planen({ ladePersonen: kaputt }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: /Abwesenheit/ })).toBeNull();
   });
 
   it('nur vergangene Termine: die Spalte fehlt; gemischt steht dabei, für wie viele sie gilt', async () => {

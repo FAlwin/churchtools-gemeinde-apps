@@ -126,7 +126,10 @@ export function Auswertung({
   const mitVerfuegbar =
     !!lader &&
     a.kommende > 0 &&
+    // Auch nicht, wenn nur EINE Gruppe oder das Neuladen scheiterte: Ihre Leute stünden sonst als „nie abwesend“ da.
     !pd.fehler &&
+    !pd.neuFehler &&
+    !lage.fehler &&
     !personenLaden &&
     !antwortenLaden &&
     (zusagen || lage.abwesenheit !== 'nichtSichtbar');

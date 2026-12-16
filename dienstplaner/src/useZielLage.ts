@@ -15,6 +15,7 @@ import type { Plan } from '@shared/dienstplan/plan';
 import {
   diensttageAus,
   einsatzTageVon,
+  folgeLaenge,
   folgeSicht,
   folgeUm,
   quartalNach,
@@ -68,6 +69,14 @@ export interface FolgeAnzeige {
   titel: string;
 }
 
+export interface FolgeWaere {
+  max: number;
+  davor: number;
+  danach: number;
+  laenge: number;
+  plus: boolean;
+}
+
 /** Wie es um das Laden der Folge an einem Tag steht (für den Hinweis „nicht vollständig geladen“ samt „Nochmal“). */
 export interface FolgeStand {
   vollstaendig: boolean;
@@ -100,6 +109,11 @@ export interface ZielQuelle {
    * wenn die Nachbartage vollständig bekannt sind – sonst `null`.
    */
   folgeAnzeige: (gruppeId: number, personId: number, tag: string) => FolgeAnzeige | null;
+  /**
+   * „Wer kann?“ (Z1-2): Was die Folge wäre, wenn die Person an dem Tag eingeteilt wird – nur, wenn sie dann **über** der
+   * Grenze läge und die Nachbartage vollständig bekannt sind; sonst `null`. `danach > 0`: ein Nachbar danach ist beteiligt.
+   */
+  folgeWaere: (gruppeId: number, personId: number, tag: string) => FolgeWaere | null;
   /** Ob die Folge für den Tag rechnen kann – `null`, wenn die Regel aus ist. */
   folgeStand: (gruppeId: number, tag: string) => FolgeStand | null;
 }
@@ -422,6 +436,22 @@ export function useZielLage({
         if (!f) return null;
         const s = sichtFuer(g, tag, f.max);
         return { vollstaendig: s.vollstaendig, lage: s.lage };
+      },
+      folgeWaere: (g, personId, tag) => {
+        const f = folgeRegel(g);
+        if (!f) return null;
+        const s = sichtFuer(g, tag, f.max);
+        if (!s.vollstaendig) return null;
+        const st = folgeUm(einsatzTage(g, personId), s, tag);
+        const laenge = folgeLaenge(st);
+        if (laenge <= f.max) return null;
+        return {
+          max: f.max,
+          davor: st.davor,
+          danach: st.danach,
+          laenge,
+          plus: st.davorPlus || st.danachPlus,
+        };
       },
       folgeAnzeige: (g, personId, tag) => {
         const f = folgeRegel(g);

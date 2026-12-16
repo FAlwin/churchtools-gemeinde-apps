@@ -99,7 +99,14 @@ export const regelLader = (je: Record<number, ZauberRegelnStand>) =>
   vi.fn((id: number) => Promise.resolve(je[id] ?? OHNE_REGEL));
 
 /** Eine Quelle zum Anfassen für die Fenster („Wer kann?“, Zauberstab) – die Hook-Tests belegen die echte. */
-import type { FolgeAnzeige, FolgeStand, RegelLage, ZielAnzeige, ZielQuelle } from './useZielLage';
+import type {
+  FolgeAnzeige,
+  FolgeStand,
+  FolgeWaere,
+  RegelLage,
+  ZielAnzeige,
+  ZielQuelle,
+} from './useZielLage';
 import { zielBlock, type ZielEinsatz, type ZielRegel } from '@shared/dienstplan/zauberRegeln';
 import type { FolgeLage } from '@shared/dienstplan/zauberstab';
 
@@ -114,6 +121,8 @@ export function quelleMit(o: {
     lage?: FolgeLage;
     anzeige?: FolgeAnzeige | null;
     stand?: FolgeStand | null;
+    /** Wer wäre bei Einteilung über der Grenze (Wer kann?). */
+    waere?: (personId: number) => FolgeWaere | null;
   };
 }): ZielQuelle {
   const regel: RegelLage = o.regel ?? { art: 'an', regel: regelStand().inhalt.ziel };
@@ -132,6 +141,7 @@ export function quelleMit(o: {
     folge: () => o.folge?.lage,
     folgeAnzeige: () => o.folge?.anzeige ?? null,
     folgeStand: () => o.folge?.stand ?? null,
+    folgeWaere: (_g, personId) => o.folge?.waere?.(personId) ?? null,
   };
 }
 

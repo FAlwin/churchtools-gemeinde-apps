@@ -191,4 +191,41 @@ describe('useZielLage – Nicht zu oft hintereinander (Z1-2)', () => {
     );
     expect(h.zeitraum).toHaveBeenCalledTimes(geladenVorher);
   });
+
+  it('Wer kann?: was die Folge wäre – nur über der Grenze und nur bei vollständig bekannten Nachbartagen', async () => {
+    const h = hook();
+    await act(() => h.result.current.bereit([3], ['2026-11-15']));
+    // Am 15.11. wäre Anna die 6. in Folge: davor 08.11., 01.11., 18.10. (Ben am 04.10. unterbricht), danach beide Tage im Januar.
+    expect(h.result.current.folgeWaere(3, 5, '2026-11-15')).toEqual({
+      max: 2,
+      davor: 3,
+      danach: 2,
+      laenge: 6,
+      // Die Folge nach hinten reicht bis zum letzten geladenen Diensttag (Januar) – womöglich länger.
+      plus: true,
+    });
+    // Carla ist nirgends dran: eine Folge von 1 liegt unter der Grenze.
+    expect(h.result.current.folgeWaere(3, 11, '2026-11-15')).toBeNull();
+    // Ben: am 04.10. davor niemand, danach niemand (Anna am 18.10.): 1.
+    expect(h.result.current.folgeWaere(3, 8, '2026-10-04')).toBeNull();
+    // Ohne Regel nichts.
+    const aus = hook({ regeln: regelLader({ 3: OHNE_REGEL }) });
+    await act(() => aus.result.current.bereit([3], [TAG]));
+    expect(aus.result.current.folgeWaere(3, 5, '2026-11-15')).toBeNull();
+  });
+
+  it('Wer kann?: ein Quartal fehlt – keine Zahl statt einer falschen (auch dann, wenn die bekannten Tage schon über der Grenze liegen)', async () => {
+    // Nur das Januar-Quartal kommt nicht an: nach hinten ist nichts bekannt, nach vorn schon 3 Tage – das wäre „schon 3 in Folge“.
+    const h = hook({
+      zeitraum: (von) =>
+        von === Q1 ? Promise.reject(new Error('offline')) : Promise.resolve({ plan: PLAENE[von] }),
+    });
+    await act(() => h.result.current.bereit([3], ['2026-11-15']));
+    expect(h.result.current.folgeStand(3, '2026-11-15')).toEqual({
+      vollstaendig: false,
+      lage: 'fehler',
+    });
+    expect(h.result.current.folgeWaere(3, 5, '2026-11-15')).toBeNull();
+    expect(h.result.current.folgeAnzeige(3, 5, '2026-11-15')).toBeNull();
+  });
 });

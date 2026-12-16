@@ -328,6 +328,23 @@ describe('EINE Gruppenwahl', () => {
     expect(screen.getByRole('button', { name: 'Dienstgruppe wählen: Technik' })).toBeTruthy();
   });
 
+  it('ein angefangenes, ungültiges Stichwort wandert nicht in die neue Gruppe mit (es zählt nicht als Änderung, also ohne Rückfrage)', async () => {
+    const mitVorrang: ZauberRegeln = {
+      ...standardRegeln(),
+      vorrang: { ...standardRegeln().vorrang, an: true, woerter: ['Gebetsabend'] },
+    };
+    const { zauberLesen } = zeige({
+      bereich: 'zauberstab',
+      zauberLesen: () => Promise.resolve(zauberStand(mitVorrang)),
+    });
+    const feld = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Neues Stichwort' });
+    fireEvent.change(await feld(), { target: { value: 'x' } });
+    gruppeWaehlen('Technik');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(zauberLesen).toHaveBeenLastCalledWith(5));
+    expect((await feld()).value).toBe('');
+  });
+
   it('Ungespeichertes in den Erinnerungen: EINE Frage mit dem Gruppennamen; „Verwerfen“ setzt BEIDE Bereiche zurück und liest die neue Gruppe', async () => {
     const { abfrageLesen, zauberLesen, gehe } = zeige({ bereich: 'verfuegbarkeit' });
     fireEvent.click(await screen.findByRole('radio', { name: /Nur abwesend/ }));

@@ -54,7 +54,7 @@ interface Props {
   darfAendern: boolean;
   ich: { personId: number; name: string };
   /**
-   * Der Abschnitt „Verfügbarkeit & Erinnerungen“ (R-4): die Dienstgruppen, die man planen darf, und der Anschluss zu den Abfragen.
+   * Die Bereiche „Verfügbarkeit fragen“ und „Erinnerungen per Mail“ (R-4): die Dienstgruppen, die man planen darf, und der Anschluss zu den Abfragen.
    * Ohne ihn (oder ohne Planer-Recht) gibt es den Abschnitt nicht.
    */
   abfragen?: ErinnerungenAnschluss;
@@ -311,11 +311,16 @@ export function EinstellungenSeite({
     }
   };
 
+  /** Die Entwürfe der gewählten Dienstgruppe (Verfügbarkeit, Erinnerungen, Zauberstab) zurück auf den gelesenen Stand. */
+  const gruppeVerwerfen = () => {
+    erinnerungen.verwerfen();
+    zauber.verwerfen();
+  };
+
   /** Alles zurück auf den gelesenen Stand – die Betriebsart hier, Plan und Art im Erinnerungs-Hook. */
   const verwerfen = () => {
     if (stand) setWahl(stand.betriebsart);
-    erinnerungen.verwerfen();
-    zauber.verwerfen();
+    gruppeVerwerfen();
     pp.verwerfen();
     setProblem(null);
   };
@@ -393,7 +398,12 @@ export function EinstellungenSeite({
       optionen={abfragen.gruppen.map((g) => ({ wert: String(g.id), text: g.name }))}
       wert={String(gruppenWahl.gruppeId ?? '')}
       onWahl={(id) => {
-        if (!arbeitet) gruppenWahl.waehle(Number(id), erinnerungen.geaendert || zauber.geaendert);
+        if (!arbeitet)
+          gruppenWahl.waehle(
+            Number(id),
+            erinnerungen.geaendert || zauber.geaendert,
+            gruppeVerwerfen,
+          );
       }}
     />
   );
@@ -511,12 +521,7 @@ export function EinstellungenSeite({
           title="Änderungen verwerfen?"
           message={`Für ${gruppenWahl.gruppe?.name ?? 'diese Dienstgruppe'} ist noch etwas nicht gespeichert (Verfügbarkeit, Erinnerungen oder Zauberstab). Beim Wechsel zu ${gruppenWahl.wechselFrage.name} gehen die Änderungen verloren.`}
           confirmLabel="Verwerfen und wechseln"
-          onConfirm={() =>
-            gruppenWahl.bestaetigen(() => {
-              erinnerungen.verwerfen();
-              zauber.verwerfen();
-            })
-          }
+          onConfirm={() => gruppenWahl.bestaetigen(gruppeVerwerfen)}
           onCancel={gruppenWahl.abbrechen}
         />
       )}

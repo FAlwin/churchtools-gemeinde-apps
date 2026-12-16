@@ -7,8 +7,9 @@ import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
  * und unten Musik sehen. Jetzt gilt sie für alle drei; die Hooks (`useErinnerungsplan`, `useZauberRegeln`) bekommen die Gruppe
  * von hier.
  *
- * `waehle(id, ungespeichert)`: Hat einer der drei Bereiche Ungespeichertes (`ungespeichert`, das weiß der Aufrufer), kommt
- * erst EINE Rückfrage (`wechselFrage` = die Gruppe, zu der es ginge); sonst wird gleich gewechselt. `bestaetigen(verwerfen)` ruft
+ * `waehle(id, ungespeichert, verwerfen)`: Hat einer der drei Bereiche Ungespeichertes (`ungespeichert`, das weiß der Aufrufer), kommt
+ * erst EINE Rückfrage (`wechselFrage` = die Gruppe, zu der es ginge); sonst wird gleich gewechselt – auch dann nach `verwerfen`:
+ * Ein angefangenes, ungültiges Stichwort zählt nicht als Änderung und stünde sonst bei der neuen Gruppe im Feld. `bestaetigen(verwerfen)` ruft
  * `verwerfen` (der Aufrufer setzt damit die Entwürfe beider Hooks zurück) **vor** dem Wechsel – verlassen wird sich nicht darauf,
  * dass der frisch gelesene Stand der neuen Gruppe den alten Entwurf zufällig ungültig macht.
  */
@@ -25,10 +26,14 @@ export function useGruppenWahl(gruppen: readonly Dienstgruppe[]) {
     gruppeId,
     wechselFrage:
       wechselFrage === null ? null : (gruppen.find((g) => g.id === wechselFrage) ?? null),
-    waehle: (id: number, ungespeichert: boolean) => {
+    waehle: (id: number, ungespeichert: boolean, verwerfen: () => void) => {
       if (id === gruppeId) return;
-      if (ungespeichert) setWechselFrage(id);
-      else setGewaehlt(id);
+      if (ungespeichert) {
+        setWechselFrage(id);
+        return;
+      }
+      verwerfen();
+      setGewaehlt(id);
     },
     bestaetigen: (verwerfen: () => void) => {
       if (wechselFrage === null) return;

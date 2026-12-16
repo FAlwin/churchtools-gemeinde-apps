@@ -23,7 +23,7 @@ import type { AbfrageAnschluss } from './AbfrageFenster';
 import type { EinrichtenAnschluss } from './einrichtenAbfragen';
 import { ABFRAGE_UNLESBAR, abfragenFehlerText } from './abfragenTexte';
 
-/** Was der Abschnitt „Verfügbarkeit & Erinnerungen“ von außen braucht. */
+/** Was die Bereiche „Verfügbarkeit fragen“ und „Erinnerungen per Mail“ von außen brauchen. */
 export interface ErinnerungenAnschluss {
   anschluss: AbfrageAnschluss;
   /** Die Dienstgruppen, die man planen darf (`planbareDienstgruppen`, wie Startseite und „Abfrage starten“). */

@@ -115,7 +115,7 @@ export const EINRICHTEN_ABLAGE_RECHTE =
 
 /** Der Start einer Abfrage „Nur abwesend“ ohne bereite Ablage (V-4). */
 export const abfrageOhneAblage = (gruppe: string): string =>
-  `Für ${gruppe} fehlt die Ablage „${kategorieName('Antworten', gruppe)}“ – erst „Einrichten …“ in den Einstellungen.`;
+  `Für ${gruppe} fehlt die Ablage „${kategorieName('Antworten', gruppe)}“ – erst „Einrichten …“ unter Einstellungen › Erinnerungen per Mail.`;
 
 /** Der Schlusssatz: alles ist ansehbar, und was passiert, wenn man es entfernt. */
 export const EINRICHTEN_ANSEHEN =

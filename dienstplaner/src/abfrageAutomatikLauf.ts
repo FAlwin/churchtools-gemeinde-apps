@@ -45,7 +45,7 @@ const ist403 = (e: unknown) => e instanceof ApiError && e.status === 403;
 const ist404 = (e: unknown) => e instanceof ApiError && e.status === 404;
 
 const NEU_EINRICHTEN =
-  'Bitte in den Einstellungen unter „In ChurchTools“ neu einrichten (Planer prüfen …).';
+  'Bitte unter Einstellungen › Erinnerungen per Mail („In ChurchTools“) neu einrichten (Planer prüfen …).';
 
 interface RoutineZeile {
   id?: unknown;

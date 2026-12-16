@@ -454,8 +454,9 @@ eine Dienstgruppe oder „Alle Gruppen zusammen“ (gemerkt je Gerät; ohne Wahl
   - **Plätze je Monat:** Säule je Monat, besetzt blau, frei oder leer geblieben rot gestrichelt; Antippen (oder Tastatur) zeigt den Monat genau.
     Angebrochene Monate am Rand des Zeitraums stehen als Satz („Dezember ab 16.“). Abgesagte Termine fehlen.
   - **Wie ist es verteilt?** Wie viele Personen wie oft dran sind („0×, 1×, 2× …“, ab 9 Einsätzen in Stufen) und welcher Anteil der Einsätze auf das
-    obere Drittel der Personen fällt. Hier – und nur hier – wirkt „Je Tag nur einmal zählen“. Ruhende Pausierte zählen nicht mit. Sind die Mitglieder
-    nicht geladen oder nicht sichtbar, steht ein Hinweis statt des Diagramms – nie eine falsche „0×“.
+    obere Drittel der Personen fällt. Hier – und nur hier – wirkt „Je Tag nur einmal zählen“. Ruhende Pausierte zählen nicht mit. Laden die Mitglieder noch oder
+    sind sie nicht ladbar, steht ein Hinweis statt des Diagramms – nie eine falsche „0×“; sind nicht alle für dich sichtbar, steht der Hinweis
+    unter dem Diagramm („wer nie dran ist, kann fehlen“).
   - **Die Plätze folgen derselben Regel wie die Matrix** (`plaetzeStand`/`platzGiltFrei`, Entwürfe wie in `entwurfSucheAbHeute`): „frei“ ist, was die
     Matrix als frei zeigt. Ein Entwurf, der einen Platz erst füllt oder leert, steht in Klammern („N als Entwurf“).
 

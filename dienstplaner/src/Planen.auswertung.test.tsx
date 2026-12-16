@@ -246,6 +246,41 @@ describe('Auswertung – was nicht da ist, wird gesagt', () => {
 });
 
 /**
+ * Die Statistik unter der Personenliste (Z6-2b): Die Verteilung („Wie ist es verteilt?“) sagt nie „0×“, solange die Mitglieder
+ * fehlen – weder beim Laden noch nach einem Fehler. Gerechnet wird in `shared/dienstplan/statistik.ts` (dort geprüft).
+ */
+describe('Auswertung – Statistik: Verteilung nur mit allen Mitgliedern', () => {
+  const verteilung = () => screen.getByRole('region', { name: 'Wie ist es verteilt?' });
+
+  it('Mitglieder laden noch: Hinweis statt Säulen', async () => {
+    zeige({ ladePersonen: () => new Promise<never>(() => {}) });
+    await tabelle();
+    expect(within(verteilung()).getByText('Die Mitglieder werden noch geladen …')).toBeTruthy();
+    expect(within(verteilung()).queryByRole('group')).toBeNull();
+  });
+
+  it('Laden gescheitert: Hinweis statt Säulen, kein „0×“', async () => {
+    const kaputt = vi.fn<PersonenLader>(() => Promise.reject(new ApiError(504, 'Zeit')));
+    zeige({ ladePersonen: kaputt });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(
+      within(verteilung()).getByText(
+        'Ohne alle Mitglieder lässt sich nicht sagen, wer nie dran ist.',
+      ),
+    ).toBeTruthy();
+    expect(within(verteilung()).queryByRole('group')).toBeNull();
+  });
+
+  it('Mitglieder da: die Säulen stehen, mit „0×“ für Mitglieder ohne Einsatz', async () => {
+    zeige();
+    await zeilen();
+    const v = verteilung();
+    expect(within(v).getByRole('group', { name: 'Wie oft sind die Personen dran?' })).toBeTruthy();
+    expect(within(v).getByRole('button', { name: /^0×/ })).toBeTruthy();
+  });
+});
+
+/**
  * Die drei Sätze zur Verfügbarkeit stehen nur, wenn Termine kommen (Z6-2a, Alwin 16.12.2026): Im Rückblick gibt es keine
  * Verfügbarkeit, also auch keinen Satz darüber. „Nicht alle Mitglieder sind für dich sichtbar“ betrifft auch die
  * Einsätze und bleibt immer (eigener Test unten). Heute 14.10. = Termine kommen; 02.11. = alle vorbei.

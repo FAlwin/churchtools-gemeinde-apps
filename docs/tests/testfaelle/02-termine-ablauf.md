@@ -2114,19 +2114,19 @@ den Schlüssel auf diesem Rechner.
 1. **Planen › Auswertung**, „Nächste 3 Monate“: Unter der Personenliste steht „Statistik“ mit „Offene Plätze je Dienst“, „Plätze je Monat“ und „Wie ist es verteilt?“ – in dieser Reihenfolge. In der Summenzeile oben führt „Zur Statistik“ dorthin.
 2. Die Zahl der freien Plätze je Dienst stimmt mit den roten, gestrichelten Plätzen in der **Matrix** überein (gleicher Zeitraum, gleiche Gruppe).
 3. **Plätze je Monat:** besetzt ist blau, frei rot gestrichelt. Eine Säule antippen (und mit Tab + Eingabe) → der Satz darunter nennt den Monat genau. Ein angebrochener Monat am Rand steht als „… ab 16.“ bzw. „… bis 16.“ unter „Angebrochene Monate“.
-4. **Entwurf:** In der Matrix einen freien Platz per Entwurf füllen → in der Statistik sinken die offenen Plätze um 1, im Monatssatz steht „(1 als Entwurf)“. Den Entwurf verwerfen → alles wie vorher.
+4. **Entwurf:** In der Matrix einen freien Platz per Entwurf füllen → in der Statistik sinken die offenen Plätze um 1; den Monat antippen → im Satz darunter steht „(1 als Entwurf)“. Den Entwurf verwerfen → alles wie vorher.
 5. **Wie ist es verteilt?** Eine Säule antippen → die Namen dazu. Pausierte ohne Einsatz fehlen. „Je Tag nur einmal zählen“ (Filter › Anzeige) an → die Verteilung ändert sich, die Plätze nicht.
 6. Der **laufende Monat** („Dezember“ o. ä.): Überschrift mit dem Zusatz „Offene Plätze: nur die n kommenden Termine“, die Monatssäule zählt den ganzen Monat.
 7. **Rückblick** („Letzte 12 Monate“): Reihenfolge Monat, Verteilung, „Leer gebliebene Plätze je Dienst“.
 8. **Alle Gruppen zusammen:** die Dienste-Karte heißt „… je Gruppe“, jede Gruppe steht einmal da.
 9. Ein Zeitraum von 13 Monaten **am Handy**: nichts läuft seitlich aus dem Bild, die Monatsnamen brechen nicht mitten im Wort. Hell und dunkel sehen gleich lesbar aus.
-10. Ein Konto, das nicht alle Mitglieder sieht, oder noch ladende Mitglieder: Die Verteilung zeigt einen Hinweis statt Säulen.
+10. Mitglieder laden noch (oder das Laden scheitert): Die Verteilung zeigt einen Hinweis statt Säulen, nie „0×“. Ein Konto, das nicht alle Mitglieder sieht: Die Säulen stehen, darunter der Hinweis „wer nie dran ist, kann fehlen“.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
 - **Betrifft:** `shared/dienstplan/statistik.ts`, `shared/dienstplan/platzNachEntwurf.ts`, `shared/dienstplan/auswertung.ts`, `dienstplaner/src/Statistik.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/Planen.tsx`, `ui/bedienung/SaeulenReihe.tsx`, `ui/design/_mixins.scss`
-- **Automatisiert:** ja – `shared/dienstplan/statistik.test.ts` (Plätze je Monat gegen `terminStand`/`gruppenFrei`, Entwürfe, Ränder, Dienste kommend/Rückblick/Alle zusammen, Verteilung, Stufen, Drittel); von Hand bleiben das Aussehen, Antippen/Tastatur der Säulen und der Handy-Umbruch bei vielen Monaten
+- **Automatisiert:** ja – `dienstplaner/src/Planen.auswertung.test.tsx` (Verteilung nie mit „0×“, solange Mitglieder laden oder scheitern), `shared/dienstplan/statistik.test.ts` (Plätze je Monat gegen `terminStand`/`gruppenFrei`, Entwürfe, Ränder, Dienste kommend/Rückblick/Alle zusammen, Verteilung, Stufen, Drittel); von Hand bleiben das Aussehen, Antippen/Tastatur der Säulen und der Handy-Umbruch bei vielen Monaten
 - **Historie:** Z6-2b, Entscheidungen Alwin 16.12.2026, Entwurf `dienstplaner-planung/entwurf/z6-2-statistik.html`
 
 </details>

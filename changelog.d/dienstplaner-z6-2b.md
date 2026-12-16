@@ -1,6 +1,6 @@
 ### Neu (Dienstplaner)
 
-- **Auswertung: Statistik unter der Personenliste:** Drei Karten zeigen, wie die Plätze stehen – „Offene Plätze je Dienst“ (im Rückblick „Leer gebliebene Plätze“), „Plätze je Monat“ (besetzt blau, frei rot gestrichelt, antippbar) und „Wie ist es verteilt?“ (wie viele Personen wie oft dran sind und wie viel das obere Drittel trägt). Die Plätze zählen nach derselben Regel wie die Matrix, Entwürfe stehen als „davon Entwurf“ dabei. „Zur Statistik“ in der Summenzeile springt dorthin.
+- **Auswertung: Statistik unter der Personenliste:** Drei Karten zeigen, wie die Plätze stehen – „Offene Plätze je Dienst“ (im Rückblick „Leer gebliebene Plätze“), „Plätze je Monat“ (besetzt blau, frei rot gestrichelt, antippbar) und „Wie ist es verteilt?“ (wie viele Personen wie oft dran sind und an wie viele davon die meisten Einsätze gehen). Die Plätze zählen nach derselben Regel wie die Matrix, Entwürfe stehen als „(N als Entwurf)“ dabei. „Zur Statistik“ in der Summenzeile springt dorthin.
 
 ### Intern (Dienstplaner)
 

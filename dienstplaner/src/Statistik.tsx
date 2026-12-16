@@ -214,7 +214,13 @@ function DienstKarte({
         <>
           <p className={styles.kz}>
             <b>{d.frei}</b> von {gesamt} {gesamt === 1 ? 'Platz' : 'Plätzen'}{' '}
-            {s.rueckblick ? 'blieben leer' : 'sind noch frei'}
+            {s.rueckblick
+              ? d.frei === 1
+                ? 'blieb leer'
+                : 'blieben leer'
+              : d.frei === 1
+                ? 'ist noch frei'
+                : 'sind noch frei'}
           </p>
           <ul className={styles.dienste}>
             {d.zeilen.map((z) => (

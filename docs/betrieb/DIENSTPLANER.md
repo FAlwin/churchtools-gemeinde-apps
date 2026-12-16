@@ -435,12 +435,15 @@ eine Dienstgruppe oder „Alle Gruppen zusammen“ (gemerkt je Gerät; ohne Wahl
 - **Wer steht da:** Mitglieder der gezeigten Dienste und alle, die dort eingeteilt sind. Ganz Pausierte ohne Einsatz fehlen (Haken
   „Pausierte zeigen“) und zählen in keinem Schnitt mit.
 - **Einsätze:** Entwürfe zählen mit (abschaltbar), an vergangenen Terminen nicht (`entwurfZaehltNoch`, dieselbe Regel wie beim Ziel
-  je Person). Abgesagte Termine zählen nicht. „Je Tag nur einmal zählen“ macht aus zwei Diensten am
+  je Person; die Suche dafür steht als `entwurfSucheAbHeute` in `shared/dienstplan/platzNachEntwurf.ts`). Abgesagte Termine zählen nicht. „Je Tag nur einmal zählen“ macht aus zwei Diensten am
   selben Tag einen. Das PDF („Plan teilen“) zählt weiter nur, was in ChurchTools steht.
 - **Verfügbarkeit:** nur **kommende** Termine (heute zählt mit), an denen einer der eigenen Dienste vorgesehen ist. Endet der
   gezeigte Zeitraum heute oder früher, ist er ein Rückblick: dann nur Einsätze, auch wenn heute ein Termin ist. Abwesenheit schlägt jede Antwort; in
   mehreren Diensten gilt die beste. Fragt die Gruppe nur Abwesenheiten ab – und immer bei „Alle zusammen“ – stehen nur diese da.
 - **Nicht sichtbar, nicht geladen, gescheitert:** steht als Satz da, die Spalte fehlt. Nie „keine Antwort“ oder „nie abwesend“.
+  Die Sätze zur Verfügbarkeit („Antworten sind für diese Gruppe nicht eingerichtet …“, „Abwesenheiten darfst du hier nicht sehen.“,
+  „Abwesenheiten siehst du nicht von allen.“) stehen **nur, wenn Termine kommen** – im Rückblick gibt es keine Verfügbarkeit, also
+  auch keinen Satz darüber. „Nicht alle Mitglieder sind für dich sichtbar …“ bleibt immer, es betrifft auch die Einsätze.
 - **„selten dran“:** mindestens 3 mögliche Termine (Ja oder Vielleicht), davon weniger als halb so oft eingeteilt wie die Gruppe im
   Schnitt – und erst, wenn bei so vielen Zusagen überhaupt ein Einsatz zu erwarten wäre.
 - **Zeitraum:** eigener, ohne Wahl die nächsten 3 Monate. Das frühere Feld `zeitraumWer` (letzte 3 Monate) wird nicht mehr gelesen.

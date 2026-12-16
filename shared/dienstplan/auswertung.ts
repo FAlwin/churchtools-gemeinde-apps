@@ -35,7 +35,7 @@ import {
   type Personenliste,
 } from './personenliste';
 import type { Plan, PlanGruppe, PlanSpalte, PlanZeile } from './plan';
-import { entwurfZaehltNoch, type EntwurfSuche } from './platzNachEntwurf';
+import { entwurfSucheAbHeute, type EntwurfSuche } from './platzNachEntwurf';
 import { personSchluessel, werWieOft, type Einsatz } from './werWieOft';
 
 /**
@@ -174,9 +174,7 @@ export function auswertung(o: {
   const ueberall = werWieOft(plan, {
     spalten,
     gruppen: plan.gruppen,
-    entwurf:
-      suche &&
-      ((i, z, p) => (entwurfZaehltNoch(plan.spalten[i].tag, o.heute) ? suche(i, z, p) : null)),
+    entwurf: entwurfSucheAbHeute(suche, plan.spalten, o.heute),
   });
   for (const p of ueberall.personen) {
     einsaetzeJe.set(personSchluessel(p), p.einsaetze);

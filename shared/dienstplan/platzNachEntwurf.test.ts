@@ -11,7 +11,14 @@ import {
   type PlanPlatz,
 } from './plan';
 import { gezeigteGruppen } from './planFilter';
-import { platzGiltFrei, plaetzeStand, zaehleFrei, type EntwurfSuche } from './platzNachEntwurf';
+import {
+  entwurfSucheAbHeute,
+  entwurfZaehltNoch,
+  platzGiltFrei,
+  plaetzeStand,
+  zaehleFrei,
+  type EntwurfSuche,
+} from './platzNachEntwurf';
 import type { RohTermin } from './termine';
 
 /**
@@ -251,5 +258,43 @@ describe('plaetzeStand – „2 von 3“ in der Zeile „Plätze“ (P2c)', () =
     const s = suche([alt]);
     expect(plaetzeStand(ton.zellen[0], (p) => s(0, ton, p)).belegt).toBe(1);
     expect(plaetzeStand(null)).toEqual({ anzahl: 0, belegt: 0, frei: 0 });
+  });
+});
+
+describe('entwurfZaehltNoch, entwurfSucheAbHeute – Entwürfe zählen erst ab heute', () => {
+  const eva = entwurfFuer(EVA, frei);
+  // Termin 0 ist der 20.11., Termin 1 der 22.11. – die Tage kommen aus dem Plan, nicht aus Literalen.
+  const tag0 = PLAN.spalten[0].tag;
+  const tag1 = PLAN.spalten[1].tag;
+  /** Treffer an jedem Termin – so zeigt sich, ob die Regel nach dem Tag entscheidet. */
+  const ueberall: EntwurfSuche = () => aufPlatz(eva, frei);
+
+  it('der Tag selbst zählt noch, der Tag davor nicht', () => {
+    expect(entwurfZaehltNoch(tag0, tag0)).toBe(true);
+    expect(entwurfZaehltNoch(tag0, tag1)).toBe(false);
+    expect(entwurfZaehltNoch(tag1, tag0)).toBe(true);
+  });
+
+  it('ohne Suche (Entwürfe aus) bleibt es ohne Suche', () => {
+    expect(entwurfSucheAbHeute(undefined, PLAN.spalten, tag0)).toBeUndefined();
+  });
+
+  it('vergangene Termine liefern keinen Entwurf, heutige und spätere schon', () => {
+    const s = entwurfSucheAbHeute(ueberall, PLAN.spalten, tag1)!;
+    expect(s(0, ton, frei)).toBeNull();
+    expect(s(1, ton, frei)).not.toBeNull();
+    const ab = entwurfSucheAbHeute(ueberall, PLAN.spalten, tag0)!;
+    expect(ab(0, ton, frei)).not.toBeNull();
+  });
+
+  it('gezählt: ein Entwurf an einem vergangenen Termin macht den Platz nicht belegt', () => {
+    const s = suche([eva]);
+    const zelle = ton.zellen[0]!;
+    const frei0 = (heute: string) => {
+      const ab = entwurfSucheAbHeute(s, PLAN.spalten, heute)!;
+      return zaehleFrei(zelle, (p) => ab(0, ton, p));
+    };
+    expect(frei0(tag0)).toBe(0); // heute: der Entwurf zählt, der Platz gilt als besetzt
+    expect(frei0(tag1)).toBe(1); // vorbei: es gilt ChurchTools, der Platz ist frei
   });
 });

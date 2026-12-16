@@ -200,13 +200,18 @@ export function Auswertung({
           `Verfügbarkeit: nur ${a.kommende === 1 ? 'der eine kommende Termin' : `die ${a.kommende} kommenden Termine`}.`,
         ]
       : []),
-    ...(a.art === 'nichtSichtbar' && !!antwortenLader && !antwortenLaden && !antw.fehler
+    // Die drei folgenden Sätze betreffen nur die Verfügbarkeit – im Rückblick (keine kommenden Termine) gibt es sie nicht.
+    ...(a.kommende > 0 &&
+    a.art === 'nichtSichtbar' &&
+    !!antwortenLader &&
+    !antwortenLaden &&
+    !antw.fehler
       ? // ChurchTools zeigt einen fehlenden und einen verbotenen Speicher gleich – die App kann beides nicht unterscheiden.
         ['Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.']
       : []),
-    ...(lage.abwesenheit === 'nichtSichtbar'
+    ...(a.kommende > 0 && lage.abwesenheit === 'nichtSichtbar'
       ? ['Abwesenheiten darfst du hier nicht sehen.']
-      : lage.abwesenheit === 'teilweise'
+      : a.kommende > 0 && lage.abwesenheit === 'teilweise'
         ? ['Abwesenheiten siehst du nicht von allen.']
         : []),
     ...(lage.mitgliederVerborgen

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   act,
   createEvent,
@@ -1593,6 +1593,11 @@ describe('Baukasten (Feinheiten): Leiste, Fragetyp, Design', () => {
 
   it('Eigenes Logo: bisherige zur Auswahl, Neues hochladen wählt es gleich; Formular bleibt, bis eins gewählt ist', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Logos zeigt die Tafel nur aus der eigenen Instanz (`logoAnzeige`, Sicherheit 15.12.2026) – hier ist das ct.test.
+    window.settings = { base_url: 'https://ct.test' };
+    onTestFinished(() => {
+      delete window.settings;
+    });
     const alt = { id: 300, name: 'Jugend', url: 'https://ct.test/images/9/alt' };
     const neu = { id: 301, name: 'Kinder', url: 'https://ct.test/images/10/neu' };
     ei.logoListe.mockResolvedValue([alt]);

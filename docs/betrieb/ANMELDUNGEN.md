@@ -103,6 +103,13 @@ dieselben Schnittstellen, gemessen 11.12.2026). Solche Anmeldungen haben keine A
 „Braucht deine Aufmerksamkeit“ und in der Nachprüfung. Dann: die Person anschreiben und auf den Anmeldelink schicken
 oder sie austragen.
 
+**Fremde Einstellungs-Zeile** (Sicherheitsfund 15.12.2026): Die Seite „Anmelden“ zeigt nur Gruppen der Art „Anmeldung“ –
+eine kopierte Einstellungs-Zeile (z. B. mit eigener IBAN) in der Beschreibung einer anderen Gruppe bleibt dort wirkungslos
+(ob einfache Mitglieder die Gruppenarten lesen dürfen, ist ungemessen; sonst gilt wie bisher jede offene Gruppe mit
+Einstellungs-Zeile). Das **öffentliche Formular** bekommt die Gruppenart nicht (`/publicgroups/{id}` liefert sie nicht) und
+kann das nicht prüfen: Wer Gruppen öffentlich stellen darf, könnte eine fremde Einstellungs-Zeile nutzen – das Recht
+„öffentlich stellen“ deshalb sparsam vergeben.
+
 **Aufbau einer Veranstaltung** (U1, 29.10.2026): zwei Bereiche – **„Vorbereiten“** (Termin, Anmeldung, „Wer meldet sich
 an?“, Formular, Preise, Bezahlung, Mails, Datenschutz, nach der Freigabe oben der Anmeldelink) und **„Anmeldungen“**
 (was danach reinkommt). Ohne Angabe in der Adresse öffnet ein Entwurf „Vorbereiten“, eine freigegebene Veranstaltung

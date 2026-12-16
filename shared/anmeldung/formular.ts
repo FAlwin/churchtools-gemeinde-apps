@@ -1090,7 +1090,8 @@ const einstellungenSchema = z.object({
       kopfHoehe: z.enum(['klein', 'mittel', 'gross']).optional(),
       kopfAusrichtung: z.enum(['links', 'mitte']).optional(),
       logo: z.enum(['ct', 'eigen', 'keins']).optional(),
-      // Nur Adressen des ChurchTools-Bilddiensts – der Wert landet in einem style-/src-Attribut.
+      // Nur die Form wird hier geprüft (https, keine Sonderzeichen); ob die Adresse in der Instanz liegt, entscheidet
+      // `logoAnzeige` (gestaltung.ts) beim Anzeigen – das Schema kennt die Instanz nicht.
       logoUrl: z
         .string()
         .max(300)

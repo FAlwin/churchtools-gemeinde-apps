@@ -56,3 +56,5 @@ formular/public/instanzen.json
 *.local.js
 fotos.local/
 rohdaten.local/
+# Hostschlüssel-Datei des Bau-Dienstes (W5-4d-2) – liegt nur im Projektordner auf dem NAS bzw. in der CI-Probe.
+deploy/known_hosts

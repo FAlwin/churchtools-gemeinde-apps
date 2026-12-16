@@ -35,7 +35,7 @@ import {
   type Personenliste,
 } from './personenliste';
 import type { Plan, PlanGruppe, PlanSpalte, PlanZeile } from './plan';
-import type { EntwurfSuche } from './platzNachEntwurf';
+import { entwurfZaehltNoch, type EntwurfSuche } from './platzNachEntwurf';
 import { personSchluessel, werWieOft, type Einsatz } from './werWieOft';
 
 /**
@@ -170,7 +170,14 @@ export function auswertung(o: {
     for (const [personId, m] of mitgliederDesDienstes(daten, z.dienst))
       merke({ personId, name: m.name, gast: false }, z);
   const einsaetzeJe = new Map<string, Einsatz[]>();
-  const ueberall = werWieOft(plan, { spalten, gruppen: plan.gruppen, entwurf: o.entwurf });
+  const suche = o.entwurf;
+  const ueberall = werWieOft(plan, {
+    spalten,
+    gruppen: plan.gruppen,
+    entwurf:
+      suche &&
+      ((i, z, p) => (entwurfZaehltNoch(plan.spalten[i].tag, o.heute) ? suche(i, z, p) : null)),
+  });
   for (const p of ueberall.personen) {
     einsaetzeJe.set(personSchluessel(p), p.einsaetze);
     for (const e of p.einsaetze)

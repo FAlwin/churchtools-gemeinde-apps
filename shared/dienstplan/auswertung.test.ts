@@ -116,6 +116,26 @@ describe('auswertung – Einsätze', () => {
     expect(a.schnitt).toBeCloseTo(6 / 4);
   });
 
+  it('ein nie gesendeter Entwurf an einem vergangenen Termin ist kein Einsatz – heute und später zählt er', () => {
+    // Carla als Entwurf auf jedem Platz von Dienst 9 (Gesang): Termine 25.10., 08.11., 15.11., 22.11. (06.12. ist abgesagt).
+    const entwurf: EntwurfSuche = (_i, z) =>
+      z.dienst.id === 9
+        ? {
+            entwurf: { ziel: { art: 'person', personId: 11, name: 'Carla' } },
+            veraltet: false,
+          }
+        : null;
+    const tage = (heute: string) =>
+      von(rechne({ entwurf, heute }), 'Carla').einsaetze.map((e) => e.spalte.tag);
+    expect(tage('2026-10-01')).toEqual(['2026-10-25', '2026-11-08', '2026-11-15', '2026-11-22']);
+    expect(tage('2026-11-15')).toEqual(['2026-11-15', '2026-11-22']);
+    // Am vergangenen Termin gilt wieder ChurchTools: Anna singt am 25.10. selbst.
+    const anna = von(rechne({ entwurf, heute: '2026-11-15' }), 'Anna');
+    expect(anna.einsaetze.filter((e) => e.dienstId === 9).map((e) => e.spalte.tag)).toEqual([
+      '2026-10-25',
+    ]);
+  });
+
   it('abgesagte Termine zählen nicht – sonst dieselbe Zählung wie `werWieOft`', () => {
     const spalten = PLAN.spalten.flatMap((s, i) => (s.abgesagt ? [] : [i]));
     expect(PLAN.spalten).toHaveLength(spalten.length + 1);

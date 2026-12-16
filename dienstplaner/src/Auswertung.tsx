@@ -201,7 +201,8 @@ export function Auswertung({
         ]
       : []),
     ...(a.art === 'nichtSichtbar' && !!antwortenLader && !antwortenLaden && !antw.fehler
-      ? ['Die Antworten dieser Gruppe darfst du nicht sehen.']
+      ? // ChurchTools zeigt einen fehlenden und einen verbotenen Speicher gleich – die App kann beides nicht unterscheiden.
+        ['Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.']
       : []),
     ...(lage.abwesenheit === 'nichtSichtbar'
       ? ['Abwesenheiten darfst du hier nicht sehen.']

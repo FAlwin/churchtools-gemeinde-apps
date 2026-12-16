@@ -29,6 +29,7 @@ import { letzterTag, MONATE, MONATE_KURZ } from '../ct/datum';
 import { suchText } from '../organigramm/ansichten';
 import { ortSchluessel, type EntwurfZiel } from './entwuerfe';
 import { platzPerson } from './fokus';
+import { entwurfZaehltNoch } from './platzNachEntwurf';
 import {
   nimmtEintraegeAn,
   type Plan,
@@ -199,8 +200,7 @@ export type ZielEntwurf = { entwurf: { ziel: EntwurfZiel }; veraltet: boolean } 
  * **Alle Einsätze der Dienstgruppe im Plan** – zugesagt, angefragt und gültige Entwürfe (`platzPerson`, dieselbe Frage wie
  * „Noch offen“). Abgesagte Termine zählen nicht (`nimmtEintraegeAn`), Gäste und „Namen verbergen“ haben keine Person.
  *
- * **An vergangenen Terminen (vor `heute`) gilt nur, was in ChurchTools steht:** Ein Entwurf dort wurde nie gesendet und kann
- * es nicht mehr werden („alte Entwürfe“, `entwurfsLage`) – er ist kein Einsatz (Abnahme 16.12.2026: drei zählten mit).
+ * **An vergangenen Terminen (vor `heute`) gilt nur, was in ChurchTools steht** (`entwurfZaehltNoch`).
  */
 export function zielEinsaetzeAus(
   plan: Plan,
@@ -215,7 +215,7 @@ export function zielEinsaetzeAus(
       plan.spalten.forEach((s, i) => {
         if (!nimmtEintraegeAn(s)) return;
         for (const p of zl.zellen[i] ?? []) {
-          const f = platzPerson(p, s.tag < heute ? null : entwurf(s, zl, p));
+          const f = platzPerson(p, entwurfZaehltNoch(s.tag, heute) ? entwurf(s, zl, p) : null);
           if (!f) continue;
           out.push({
             personId: f.personId,

@@ -182,7 +182,7 @@ describe('zauberRegelnSpeichern', () => {
 
   it('Inhalt, den `zauberRegelnAus` nicht lesen würde, wird nie geschrieben', async () => {
     const { s, p } = aufbau();
-    const kaputt: ZauberRegeln = { ziel: { ...REGELN.ziel, min: 5, max: 2 } };
+    const kaputt: ZauberRegeln = { ...REGELN, ziel: { ...REGELN.ziel, min: 5, max: 2 } };
     await expect(speichern(p, null, kaputt)).rejects.toThrow();
     expect(s.schreibvorgaenge).toEqual([]);
   });

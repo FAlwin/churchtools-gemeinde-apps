@@ -97,3 +97,14 @@ export const folgeGrund = (f: FolgeWerte, max: number): string =>
   f.danach === 0
     ? `schon ${f.davor}${f.plus ? '+' : ''} Termine in Folge (höchstens ${max})`
     : `wären ${f.laenge}${f.plus ? '+' : ''} Termine in Folge (höchstens ${max})`;
+
+/** Einstellungen › Zauberstab: der zweite Schalter (Z1-2). */
+export const FOLGE_SCHALTER = 'Nicht zu oft hintereinander';
+
+/** Aus: ein Satz, was der Schalter tut. */
+export const FOLGE_AUS_SATZ =
+  'Aus: Der Zauberstab schlägt auch jemanden vor, der dadurch sehr oft direkt hintereinander dran wäre.';
+
+/** An: wie gezählt wird – die Diensttage der Dienstgruppe, nicht Kalenderwochen. */
+export const folgeAnSatz = (gruppe: string): string =>
+  `Gezählt wird über die Termine, an denen ${gruppe} Dienste hat – auch die vor dem gezeigten Zeitraum. Mehrere Termine am selben Tag zählen als einer.`;

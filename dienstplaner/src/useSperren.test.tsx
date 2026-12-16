@@ -337,6 +337,23 @@ describe('onSperren und gesperrt', () => {
     expect(h.result.current.onSperren([1], g)).toBeUndefined();
   });
 
+  it('der Klick tut, was auf dem Knopf steht – auch wenn die Regeln erst mit ihm laden', async () => {
+    // Ton am 20.11.: Platz 1 besetzt, Platz 2 frei und gesperrt. Ohne Regeln gilt „bleibt“: Platz 1 fehlt noch → „sperren“.
+    let geladen = false;
+    const h = hook({ d: daten([], {}, [], [[3, sperrenMit(ort(20, 6, 2))]]) });
+    h.quelle.sperreBleibt.mockImplementation(() => !geladen);
+    vi.mocked(h.quelle.regelnBereit).mockImplementation(() => {
+      geladen = true;
+      return Promise.resolve();
+    });
+    const knopf = h.result.current.onSperren([1], g)!;
+    expect(knopf.gesperrt).toBe(false);
+    knopf.onKlick();
+    await vi.waitFor(() => expect(h.sperren).toHaveBeenCalledTimes(1));
+    // Mit den Regeln („bleibt“ aus) zählt nur noch Platz 2, und der ist gesperrt – er darf jetzt nicht aufgehen.
+    expect(h.sperren.mock.calls[0][2]).toMatchObject({ sperren: [ort(20, 6, 2)], oeffnen: [] });
+  });
+
   it('kommender Termin: Knopf; „gesperrt“ nur, wenn alle betroffenen Plätze gesperrt sind', () => {
     expect(hook().result.current.onSperren([1], g)).toMatchObject({
       gesperrt: false,

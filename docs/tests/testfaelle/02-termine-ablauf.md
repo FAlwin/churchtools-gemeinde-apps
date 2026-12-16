@@ -2090,7 +2090,7 @@ den Schlüssel auf diesem Rechner.
 5. Am Rechner das Schloss **am Gruppennamen:** sperrt alle gezeigten Termine, ein zweiter Klick öffnet alle.
 6. **Personen:** In der Zeile „Plätze“ steht ein Schloss. Antippen → „Für den Zauberstab“ → Öffnen und Sperren gehen dort auch.
 7. **Termin-Ansicht und Handy:** dasselbe Schloss, derselbe Stand. Seite neu laden → die Sperren sind noch da. Ein zweites Planer-Konto sieht sie auch.
-8. **Einstellungen › Zauberstab:** „Sperre bleibt, auch wenn jemand eingetragen wird“ ausschalten und speichern. Auf den gesperrten Platz jemanden eintragen und senden, danach zurückziehen und senden: Der Platz ist offen. Mit Haken **an**: Der Platz ist wieder gesperrt.
+8. **Einstellungen › Zauberstab:** „Sperre bleibt, auch wenn jemand eingetragen wird“ ausschalten und speichern. Auf den gesperrten Platz jemanden eintragen und senden (im Sende-Fenster **nur den eigenen Eintrag** angehakt lassen, dort sind alle offenen Entwürfe vorgemerkt), danach zurückziehen und senden: Der Platz ist offen. Mit Haken **an**: Der Platz ist wieder gesperrt.
 9. Mit einem Konto, das die Entwürfe nur sehen darf: Die Schlösser an den Plätzen sind zu sehen, es gibt aber keine Knöpfe dafür.
 
 <details><summary>Technisches</summary>

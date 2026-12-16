@@ -201,8 +201,12 @@ export function useSperren(o: {
     });
   };
 
-  /** Klick aufs Schloss der Gruppe: sind alle betroffenen Plätze gesperrt, werden alle geöffnet – sonst alle gesperrt. */
-  const gruppenSchloss = async (idx: number[], g: PlanGruppe): Promise<void> => {
+  /**
+   * Klick aufs Schloss der Gruppe: alle betroffenen Plätze öffnen bzw. sperren. **Die Richtung kommt vom Knopf, den man sah**
+   * (`oeffnen`) – nicht aus dem Stand nach dem Laden der Regeln: Kommen die erst mit dem Klick, können plötzlich andere Plätze
+   * zählen, und der Knopf täte das Gegenteil seiner Beschriftung. Ist dann nichts zu tun, passiert nichts.
+   */
+  const gruppenSchloss = async (idx: number[], g: PlanGruppe, oeffnen: boolean): Promise<void> => {
     const gid = g.gruppe?.id ?? 0;
     const name = gruppenName(g);
     const fertig = await exklusiv(gid, async () => {
@@ -213,10 +217,9 @@ export function useSperren(o: {
       const lage = sperrLage(d, gid);
       const pl = betroffene(idx, g);
       if (pl.length === 0 || lage === 'unklar') return null;
-      const alle = pl.every((x) => istGesperrt(lage, x.ort));
       const tage = new Map(pl.map((x) => [x.ort.eventId, x.tag]));
       const orte = pl.map((x) => x.ort);
-      const a: SperrAenderung = alle
+      const a: SperrAenderung = oeffnen
         ? { sperren: [], oeffnen: orte, tage }
         : { sperren: orte, oeffnen: [], tage };
       return {
@@ -240,10 +243,11 @@ export function useSperren(o: {
     if (pl.length === 0) return undefined;
     const lage = sperrLage(daten, gid);
     if (lage === 'unklar') return undefined;
+    const gesperrt = pl.every((x) => istGesperrt(lage, x.ort));
     return {
-      gesperrt: pl.every((x) => istGesperrt(lage, x.ort)),
+      gesperrt,
       laeuft: laeuft(gid),
-      onKlick: () => void gruppenSchloss(idx, g),
+      onKlick: () => void gruppenSchloss(idx, g, gesperrt),
     };
   };
 

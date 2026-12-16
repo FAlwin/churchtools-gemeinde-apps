@@ -96,13 +96,13 @@ export interface ListeBearbeiten {
   person: (dienst: Dienst, personId: number, name: string) => void;
 }
 
-/** Was die Matrix gerade zeigt – aus Plan, Filtern und Fenster. */
 /** „»3“ am Namen eines Platzes (Z1-2): der Termin in Folge über der Grenze der Dienstgruppe. */
 export interface FolgeMarke {
   text: string;
   titel: string;
 }
 
+/** Was die Matrix gerade zeigt – aus Plan, Filtern und Fenster. */
 export interface Sicht {
   plan: Plan;
   /** Indizes der sichtbaren Spalten in `plan.spalten`. */

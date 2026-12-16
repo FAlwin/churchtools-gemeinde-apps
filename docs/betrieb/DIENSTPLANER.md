@@ -830,7 +830,7 @@ halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen imm
 Browser-Bereich der App unterdrückt die Rückfrage; dann `?q=simulate&id=<Person>&location=churchdb`
 aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
 
-## Zauberstab-Regeln: Ziel je Person und Zeitraum (Z1-1, noch nicht veröffentlicht)
+## Zauberstab-Regeln: Ziel je Person und Zeitraum, nicht zu oft hintereinander (Z1-1, Z1-2, noch nicht veröffentlicht)
 
 Der Zauberstab schlägt Personen für freie Plätze vor. Ohne eigene Regel rechnet er **wie bisher** (und wie ChurchTools). Eine Planerin
 kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeitraum eingeteilt sein?
@@ -853,6 +853,24 @@ kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeit
 - **Was zählt:** zugesagte und angefragte Plätze der Dienstgruppe und **gültige Entwürfe an kommenden Terminen**. Nicht: abgesagte Termine,
   veraltete Entwürfe und Entwürfe an **vergangenen** Terminen („alte Entwürfe“) – die wurden nie gesendet, dort gilt ChurchTools.
 - **Ohne Regel** (nie eingeschaltet, oder aus): alles unverändert wie in ChurchTools.
+
+### „Nicht zu oft hintereinander“ (Z1-2)
+
+Ein zweiter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Zauberstab, unter dem Ziel): **höchstens N Termine in Folge**
+(1 bis 12, Standard 2, standardmäßig aus). Gespeichert im selben Wert `dienstplaner-zauberstab-<ID>` (Feld `folge`, Fassung bleibt 1).
+
+- **Was „in Folge“ heißt:** Diensttage sind die Tage mit einem nicht abgesagten Termin, an dem die Dienstgruppe mindestens einen Platz hat;
+  mehrere Termine am selben Tag zählen als einer. Die Folge einer Person sind aufeinanderfolgende Diensttage, an denen sie eingeteilt ist
+  (Zusagen, Anfragen und gültige Entwürfe zählen wie beim Ziel). Länge = davor + 1 + danach; über N wird sie nicht vorgeschlagen.
+- **Geladen wird nach:** Für die Regel holt der Dienstplaner bis zu zwei Quartale vor und nach dem gezeigten Zeitraum (über denselben
+  Zwischenspeicher wie das Ziel). Reicht das nicht („nicht vollständig geladen“), hat die Regel **keine Wirkung** und es gibt kein „»“ –
+  lieber keine Zahl als eine falsche; „Nochmal“ lädt neu.
+- **Was man sieht:** „»3“ am Namen (Personen, Matrix, Handy-Plan, Termin-Ansicht), nur wenn die Position über N liegt, mit „+“, wenn die Folge am
+  Rand des Geladenen weitergeht. „Wer kann?“: „· schon 2 in Folge“ (nur Tage davor) bzw. „· wären 3 in Folge“ (ein Nachbar danach beteiligt),
+  orange gerahmt, die Person bleibt wählbar. Zauberstab-Fenster: Band „Eigene Regeln: … · höchstens 2 in Folge“ und Grund unter „Passt eher nicht“.
+- **Zusätzliche Anfragen:** Matrix und Termin-Ansicht lesen beim Öffnen die Regeln aller Dienstgruppen des Plans einmal (eine Anfrage je Gruppe).
+- **Ältere Version:** Eine ältere ausgelieferte Dienstplaner-Version liest ein Dokument mit `folge` als „unlesbar“ und sperrt den Abschnitt –
+  sie überschreibt nichts. Erst alle auf die neue Version heben, dann einschalten.
 
 ## Bühne und Bildschirme (A17-4, A17-4b, noch nicht veröffentlicht)
 

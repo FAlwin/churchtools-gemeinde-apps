@@ -1965,3 +1965,26 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 - **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; noch nicht in der Test-Instanz durchgeklickt
 
 </details>
+
+### TF-ABLAUF-65 · Dienstplaner: „Nicht zu oft hintereinander“
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo`, Technik), ein Planer-Konto, eine Dienstgruppe mit mehreren Terminen nacheinander und derselben Person an mindestens drei davon. Eine Dienstgruppe **ohne** die Regel zum Vergleichen. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Wer zu oft hintereinander dran wäre, wird markiert und nicht vorgeschlagen; ohne die Regel ändert sich nichts.
+
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter dem Ziel steht der Schalter **„Nicht zu oft hintereinander“** (aus, mit einem Satz dazu). Einschalten: **„Höchstens [2] Termine in Folge“** und der Satz „Gezählt wird über die Termine, an denen … Dienste hat …“ erscheinen. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
+2. **Planen › Personen:** Wer zum 3. Mal in Folge dran ist, trägt **„»3“** am Namen im Termin (nur über der Grenze); die Legende nennt es. Die Gruppe ohne Regel zeigt nichts.
+3. **Matrix** (und am Handy der Plan, und die Termin-Ansicht): dasselbe „»3“ am Namen des Platzes.
+4. **„Wer kann?“** an einem freien Platz: Wer schon 2 Termine in Folge hat, steht mit **„· schon 2 in Folge“** orange gerahmt da; ist ein Nachbar danach beteiligt, steht „· wären 3 in Folge“. Die Person bleibt wählbar.
+5. **Zauberstab:** Das Band nennt „höchstens 2 in Folge“ (zusammen mit dem Ziel, falls an). Die Person steht unter „Passt eher nicht“ mit „schon 2 Termine in Folge (höchstens 2)“ bzw. „wären 3 Termine in Folge (höchstens 2)“ und wird nicht vorgeschlagen.
+6. Schlägt das Nachladen der Termine davor/danach fehl (Netz aus): „Personen“ zeigt kein „»“, aber den Hinweis „nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass die Regel gerade nicht greift.
+7. Schalter wieder aus und speichern: alles wie vorher, kein „»“, kein Hinweis.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/folge.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberstab.ts`, `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/PlanPlaetze.tsx`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/folge.test.ts`, `zauberRegeln.folge.test.ts`, `zauberstab.folge.test.ts`, `zauberstab.ohneRegeln.test.ts`, `dienstplaner/src/useZielLage.folge.test.tsx`, `Planen.personen.folge.test.tsx`, `Planen.matrix.folge.test.tsx`, `TerminAnsicht.test.tsx`, `WerKann.folge.test.tsx`, `ZauberstabFach.folge.test.tsx`, `EinstellungenSeite.folge.test.tsx`; von Hand bleiben das Aussehen und echte Termine
+- **Historie:** Z1-2, Entscheidungen Alwin Dezember 2026; noch nicht in der Test-Instanz durchgeklickt
+
+</details>

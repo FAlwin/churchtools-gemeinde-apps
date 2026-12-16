@@ -1946,6 +1946,6 @@ den Schlüssel auf diesem Rechner.
 - **Priorität:** hoch
 - **Betrifft:** `bruecke/src/einrichten.ts`, `bruecke/src/start.ts`, `bruecke/src/seite/*`, `bruecke/src/einstellungen.ts`, `bruecke/src/ppSuchen.ts`, `shared/ct/anmeldung.ts`
 - **Automatisiert:** ja – `bruecke/src/einrichten.test.ts` (Reihenfolge, fremde Adresse ohne Aufruf, Zwei-Faktor mit halber Sitzung 5 Min, Bremse, Schlüssel/Person/Ablegen scheitert ohne halbe Einrichtung, Passwort/Benutzername/Schlüssel in keiner Zeile und Datei), `bruecke/src/einstellungen.test.ts`, `bruecke/src/seite/server.test.ts` (Host, Origin, nur 127.0.0.1), `bruecke/src/ppSuchen.test.ts`; von Hand bleiben das echte ChurchTools (`/api/login`, Anmelde-Schlüssel), Zwei-Faktor (kein Testkonto damit) und der Browser
-- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac, Konto 421), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben
+- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben
 
 </details>

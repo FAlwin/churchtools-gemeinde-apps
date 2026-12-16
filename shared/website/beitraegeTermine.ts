@@ -1,6 +1,6 @@
 /**
  * **Beiträge und Termine aus ChurchTools → die neutralen Formen des Renderers** (Bauplan Website W5-5-2). Reine Funktionen über
- * die Antwort: kein Netz, keine Uhr, kein Zufall, nichts aus dem Browser – der Bau-Dienst holt (W5-5-3), die Vorschau in der
+ * die Antwort: kein Netz, keine Uhr, kein Zufall, nichts aus dem Browser – der Bau-Dienst holt (`inhalteHolen.ts`, W5-5-3), die Vorschau in der
  * Erweiterung zeigt Vorschau-Daten (W5-5-4), beide gehen durch **diese eine** Abbildung. Wer die Rohform ein zweites Mal liest,
  * liest sie irgendwann anders.
  *
@@ -134,7 +134,7 @@ export function beitraegeAusCt(roh: unknown): Beitrag[] {
  *
  * Dazu zwei Abrufe hintereinander vergleichen: Hat ein Beitrag in beiden **dieselben Bilder in verschiedener Reihenfolge**, hat
  * ChurchTools keine feste – seine Bilder werden nach Dateinummer aufsteigend geordnet. Sonst bleibt die erste Fassung. Rein,
- * die Eingaben bleiben unverändert. Benutzt wird sie vom Bau-Dienst ab W5-5-3.
+ * die Eingaben bleiben unverändert. Benutzt wird sie von `inhalteHolen.ts` (Bau-Dienst, W5-5-3).
  */
 export function bildreihenfolgeFestigen(erste: Beitrag[], zweite: Beitrag[]): Beitrag[] {
   const nachNummer = new Map(zweite.map((b) => [b.id, b]));

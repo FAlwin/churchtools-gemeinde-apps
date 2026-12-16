@@ -120,6 +120,11 @@ describe('Zurückschalten und anhalten', () => {
     expect(
       within(dialog).getByText(/Die Website wird auf die vorige Fassung zurückgeschaltet/),
     ).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        /Beiträge und Fotos, die seitdem in ChurchTools gelöscht wurden, stehen dann wieder online/,
+      ),
+    ).toBeTruthy();
     expect(within(dialog).getByText(/bis jemand „Fortsetzen“ wählt/)).toBeTruthy();
     expect(within(dialog).getByText(/nach einer Freigabe kaputt aussieht/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));

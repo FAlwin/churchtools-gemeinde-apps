@@ -15,6 +15,7 @@ import {
   tageBis,
   alterAm,
   plusTage,
+  tagPlusMonate,
   vorJahren,
 } from './datum';
 
@@ -95,5 +96,30 @@ describe('vorJahren ist das Gegenstück zu alterAm', () => {
       expect(alterAm(vorJahren(tag, n), tag)).toBe(n);
       expect(alterAm(plusTage(vorJahren(tag, n), 1), tag)).toBe(n - 1);
     }
+  });
+});
+
+describe('tagPlusMonate', () => {
+  it('derselbe Tag n Monate später – gibt es ihn nicht, der letzte Tag jenes Monats', () => {
+    expect(tagPlusMonate('2026-12-16', 6)).toBe('2027-06-16');
+    expect(tagPlusMonate('2026-08-31', 6)).toBe('2027-02-28');
+    expect(tagPlusMonate('2026-08-31', 1)).toBe('2026-09-30');
+  });
+
+  it('Schaltjahr: 29.02. gibt es nur 2028', () => {
+    expect(tagPlusMonate('2027-08-31', 6)).toBe('2028-02-29');
+    expect(tagPlusMonate('2028-02-29', 12)).toBe('2029-02-28');
+  });
+
+  it('über den Jahreswechsel, auch mehrere Jahre', () => {
+    expect(tagPlusMonate('2026-11-05', 2)).toBe('2027-01-05');
+    expect(tagPlusMonate('2026-12-31', 14)).toBe('2028-02-29');
+  });
+
+  it('negativ: früher, mit demselben Rückfall auf den Monatsletzten', () => {
+    expect(tagPlusMonate('2026-11-05', -3)).toBe('2026-08-05');
+    expect(tagPlusMonate('2026-05-31', -3)).toBe('2026-02-28');
+    expect(tagPlusMonate('2026-02-05', -3)).toBe('2025-11-05');
+    expect(tagPlusMonate('2026-03-15', 0)).toBe('2026-03-15');
   });
 });

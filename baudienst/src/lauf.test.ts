@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { ctVerbindung } from '@shared/ct/ctVerbindung';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ZEIT_MS, ctVerbindung } from '@shared/ct/ctVerbindung';
 import { BASIS, TOKEN, attrappe } from '@shared/ct/ctVerbindung.testutil';
 import { bauStand } from '@shared/website/bau/bauStand';
 import {
@@ -14,7 +14,9 @@ import {
   kategorienAus,
   websiteGrund,
 } from '@shared/website/bau/bau.testutil';
+import { terminPfad } from '@shared/ct/kalenderTermine';
 import { websiteBauen } from '@shared/website/bau/websiteBauen';
+import { VERFASSER, ctBeitrag, ctTermin } from '@shared/website/beitraegeTermine.testutil';
 import { einheitSpeichern, seiteSpeichern } from '@shared/website/speicher';
 import type { Seite } from '@shared/website/modell';
 import { baustein, seite, seiteMit } from '@shared/website/website.testdaten';
@@ -94,6 +96,13 @@ interface Welt {
   bildAufrufe: { url: string; init?: RequestInit }[];
   /** Hakt sich vor die Antworten von ChurchTools (API und Dateien). */
   ctUeberschreibe: { f: ((url: string) => Response | null) | null };
+  /** Die Antworten auf die Abrufe OHNE Anmeldung (`/posts`, `/calendars/appointments`) – Rohdaten aus `beitraegeTermine.testutil`. */
+  inhalte: {
+    posts: (nr: number) => unknown;
+    termine: (kalender: number, von: string, bis: string) => unknown;
+  };
+  /** Greift vor ChurchTools in den Netzweg (Fehler, Hängen) – für alle Abrufe der Verbindung; `null` = durchreichen. */
+  netz: { f: ((url: string, init: RequestInit) => Promise<Response> | null) | null };
   bildUeberschreibe: { f: ((url: string) => Response | Promise<Response | null> | null) | null };
   laufen: (o?: { noindex?: boolean; erzwingen?: boolean }) => Promise<LaufErgebnis>;
 }
@@ -110,10 +119,24 @@ async function welt(): Promise<Welt> {
   const ziel = await mkdtemp(join(tmpdir(), 'baudienst-test-'));
   aufraeumen.push(ziel);
   const ctUeberschreibe: Welt['ctUeberschreibe'] = { f: null };
+  const inhalte: Welt['inhalte'] = { posts: () => [], termine: () => [] };
+  const netz: Welt['netz'] = { f: null };
+  let postNr = 0;
   const bildUeberschreibe: Welt['bildUeberschreibe'] = { f: null };
   const bildAufrufe: Welt['bildAufrufe'] = [];
   t.setzeAntwort((a, sitzung) => {
     const pfad = a.url.slice(BASIS.length);
+    // Beiträge und Termine holt der Dienst OHNE Anmeldung – diese Aufrufe beantwortet die Attrappe selbst.
+    if (!sitzung && pfad.startsWith('/api/posts')) {
+      const data = inhalte.posts(++postNr);
+      return t.json(200, { data, meta: { count: Array.isArray(data) ? data.length : 0 } });
+    }
+    const kal =
+      /^\/api\/calendars\/appointments\?calendar_ids\[\]=(\d+)&from=([\d-]+)&to=([\d-]+)$/.exec(
+        pfad,
+      );
+    if (!sitzung && kal)
+      return t.json(200, { data: inhalte.termine(Number(kal[1]), kal[2], kal[3]) });
     if (pfad.startsWith('/api/whoami') || !sitzung) return null;
     const eigen = ctUeberschreibe.f?.(a.url);
     if (eigen) return eigen;
@@ -136,7 +159,9 @@ async function welt(): Promise<Welt> {
     bildAufrufe.push({ url: u, init });
     return (await bildUeberschreibe.f?.(u)) ?? antwort(RIFF, 'image/webp');
   }) as typeof fetch;
-  const ct = ctVerbindung({ basis: BASIS, token: TOKEN, fetch: t.holen, jetzt: t.jetzt });
+  const netzHolen = ((url: string | URL, init: RequestInit = {}) =>
+    netz.f?.(String(url), init) ?? t.holen(url, init)) as typeof fetch;
+  const ct = ctVerbindung({ basis: BASIS, token: TOKEN, fetch: netzHolen, jetzt: t.jetzt });
   const quellen = await standardQuellen();
   return {
     s,
@@ -144,6 +169,8 @@ async function welt(): Promise<Welt> {
     ziel,
     bildAufrufe,
     ctUeberschreibe,
+    inhalte,
+    netz,
     bildUeberschreibe,
     laufen: (o = {}) =>
       lauf({
@@ -361,10 +388,10 @@ describe('lauf – unverändert und Ersetzen', () => {
 async function scheitern(
   vorbereiten: (w: Welt) => Promise<void> | void,
   meldung: RegExp,
-  o: { aendern?: boolean; bilder?: number[] } = {},
+  o: { aendern?: boolean; bilder?: number[]; grund?: (w: Welt) => Promise<void> } = {},
 ): Promise<{ w: Welt; r: LaufErgebnis }> {
   const w = await welt();
-  await grundstand(w, { bilder: o.bilder });
+  await (o.grund ?? ((x: Welt) => grundstand(x, { bilder: o.bilder })))(w);
   expect((await w.laufen()).ergebnis).toBe('gebaut');
   const vorher = await abzug(w.ziel);
   if (o.aendern !== false) await aendern(w);
@@ -574,6 +601,477 @@ describe('lauf – jeder Abbruchgrund lässt aktuell unberührt', () => {
     expect(r.bilder).toBeGreaterThanOrEqual(12);
     expect(spitze).toBeLessThanOrEqual(4);
     expect(spitze).toBeGreaterThan(1);
+  });
+});
+
+// ── Beiträge und Termine (W5-5-3) ─────────────────────────────────────────────────────────────────────────────────
+
+/** Eine Seite mit Beiträgen UND Terminen. */
+const aktuelles = (kalender: number[] = [7]) =>
+  seiteMit([baustein('beitraege', { id: 'a-b' }), baustein('termine', { id: 'a-t', kalender })], {
+    id: 'aktuelles',
+    titel: 'Aktuelles',
+    pfad: 'aktuelles',
+    startseite: undefined,
+  });
+async function inhalteGrund(w: Welt, kalender?: number[]): Promise<void> {
+  await grundstand(w);
+  await seiteSpeichern(w.s.onlineOrt, aktuelles(kalender), T1);
+}
+const abrufe = (w: Welt, muster: RegExp) => w.t.aufrufe.filter((a) => muster.test(a.url));
+const ANONYM = /\/api\/(posts|calendars\/)/;
+const aktuellesHtml = (w: Welt) => readFile(join(w.ziel, 'aktuell/aktuelles/index.html'), 'utf8');
+const bei = (id: number, titel = 'Gartentag im Advent', bilder: number[] = []) =>
+  ctBeitrag({ id, titel, bilder });
+/** Die Dateinummer in der Adresse eines Bildes (`/images/<Nummer>/<Prüfsumme>`). */
+const dateiNr = (u: string) => /\/images\/(\d+)\//.exec(u)?.[1];
+
+describe('lauf – Beiträge und Termine aus ChurchTools (W5-5-3)', () => {
+  it('Beitrag und Termin stehen im HTML; die Bilder kommen als Dateien; kein Verfassername, keine Bilddatei des Verfassers', async () => {
+    const w = await welt();
+    await inhalteGrund(w);
+    w.inhalte.posts = () => [bei(22, 'Gartentag im Advent', [4010])];
+    w.inhalte.termine = () => [ctTermin({ id: 301, titel: 'Gebetsabend' })];
+    const r = await w.laufen();
+    expect(r.ergebnis).toBe('gebaut');
+    const html = await aktuellesHtml(w);
+    expect(html).toContain('Gartentag im Advent');
+    expect(html).toContain('Gebetsabend');
+    // Bilder des Beitrags: als Datei geholt und geschrieben.
+    expect(w.bildAufrufe.some((a) => dateiNr(a.url) === '4010')).toBe(true);
+    const dateien = await abzug(join(w.ziel, 'aktuell'));
+    expect(Object.keys(dateien).some((p) => p.startsWith('bilder/') && !p.endsWith('/'))).toBe(
+      true,
+    );
+    // Der Verfasser: nirgends im Gebauten (Texte und Dateinamen) und nie als Bild angefragt.
+    for (const p of Object.keys(dateien).filter((x) => /\.(html|css|js|txt|xml)$/.test(x)))
+      expect(await readFile(join(w.ziel, 'aktuell', p), 'utf8'), p).not.toContain(VERFASSER.name);
+    expect(Object.keys(dateien).join('\n')).not.toContain(String(VERFASSER.bildDatei));
+    expect(w.bildAufrufe.some((a) => a.url.includes(String(VERFASSER.bildDatei)))).toBe(false);
+  });
+
+  it('die Abrufe tragen weder Cookie noch Schlüssel noch Authorization – auch wenn der Lauf sonst mit Sitzung arbeitet', async () => {
+    const w = await welt();
+    await inhalteGrund(w);
+    w.inhalte.posts = () => [bei(22)];
+    await w.laufen();
+    const anonym = abrufe(w, ANONYM);
+    expect(anonym).toHaveLength(3); // zweimal /posts, einmal der Kalender
+    for (const a of anonym) {
+      expect(JSON.stringify(a.init.headers ?? {})).not.toMatch(/cookie|authorization|csrf/i);
+      expect(a.url).not.toContain(TOKEN);
+    }
+    // Zum Gegenbeweis: die Lese-Aufrufe desselben Laufs tragen das Cookie.
+    expect(
+      JSON.stringify(w.t.aufrufe.find((a) => a.url.endsWith('/api/config'))?.init.headers),
+    ).toMatch(/cookie/i);
+    expect(w.t.anmeldungen()).toBe(1);
+  });
+
+  it('Seiten ohne diese Bausteine: gar keine Anfrage – ein kaputtes /posts stört dann nicht', async () => {
+    const w = await welt();
+    await grundstand(w);
+    w.netz.f = (url) =>
+      ANONYM.test(url) ? Promise.reject(new TypeError('darf nicht gerufen werden')) : null;
+    expect((await w.laufen()).ergebnis).toBe('gebaut');
+    expect(abrufe(w, ANONYM)).toEqual([]);
+  });
+
+  it('nur Termine auf den Seiten: kein /posts, auch wenn /posts kaputt ist; nur Beiträge: kein Kalender-Abruf', async () => {
+    const w = await welt();
+    await grundstand(w);
+    await seiteSpeichern(
+      w.s.onlineOrt,
+      seiteMit([baustein('termine', { id: 'n-t', kalender: [7] })], {
+        id: 'nur-termine',
+        titel: 'Nur Termine',
+        pfad: 'nur-termine',
+        startseite: undefined,
+      }),
+      T1,
+    );
+    w.netz.f = (url) => (url.includes('/api/posts') ? Promise.reject(new TypeError('weg')) : null);
+    expect((await w.laufen()).ergebnis).toBe('gebaut');
+    expect(abrufe(w, /\/api\/posts/)).toEqual([]);
+    expect(abrufe(w, /\/api\/calendars\//)).toHaveLength(1);
+
+    const v = await welt();
+    await grundstand(v);
+    await seiteSpeichern(
+      v.s.onlineOrt,
+      seiteMit([baustein('beitraege', { id: 'n-b' })], {
+        id: 'nur-beitraege',
+        titel: 'Nur Beiträge',
+        pfad: 'nur-beitraege',
+        startseite: undefined,
+      }),
+      T1,
+    );
+    v.netz.f = (url) =>
+      url.includes('/api/calendars') ? Promise.reject(new TypeError('weg')) : null;
+    expect((await v.laufen()).ergebnis).toBe('gebaut');
+    expect(abrufe(v, /\/api\/calendars/)).toEqual([]);
+    expect(abrufe(v, /\/api\/posts/)).toHaveLength(2);
+  });
+
+  it('Pfade: limit=50 zweimal; von heute (Zeitzone der Gemeinde: kurz nach Mitternacht in Berlin ist es in UTC noch der Vortag) bis +6 Monate; nur gewählte Kalender, jeder einmal', async () => {
+    const w = await welt();
+    await grundstand(w);
+    await seiteSpeichern(w.s.onlineOrt, aktuelles([9, 7]), T1);
+    await seiteSpeichern(
+      w.s.onlineOrt,
+      seiteMit([baustein('termine', { id: 'z-t', kalender: [7, 3] })], {
+        id: 'zweite',
+        titel: 'Zweite',
+        pfad: 'zweite',
+        startseite: undefined,
+      }),
+      T1,
+    );
+    // 23:30 UTC am 16.12.2026 = 00:30 Berlin am 17.12.2026.
+    w.t.vor(Date.parse('2026-12-16T23:30:00Z') - w.t.jetzt());
+    expect((await w.laufen()).ergebnis).toBe('gebaut');
+    expect(abrufe(w, /\/api\/posts/).map((a) => a.url)).toEqual([
+      `${BASIS}/api/posts?limit=50`,
+      `${BASIS}/api/posts?limit=50`,
+    ]);
+    expect(abrufe(w, /\/api\/calendars\//).map((a) => a.url)).toEqual(
+      [3, 7, 9].map((k) => `${BASIS}/api${terminPfad(k, '2026-12-17', '2027-06-17')}`),
+    );
+  });
+
+  it('Tageswechsel: um Mitternacht (Gemeindezeit) rückt „heute“ weiter – der nächste Lauf baut neu, vorher nicht', async () => {
+    const w = await welt();
+    await inhalteGrund(w);
+    // ChurchTools liefert ab `from` (hier nachgebaut) – ein Termin am 16.12. fällt am 17.12. heraus.
+    const roh = ctTermin({
+      id: 1,
+      titel: 'Nur am Sechzehnten',
+      beginn: '2026-12-16T18:00:00Z',
+      ende: '2026-12-16T19:00:00Z',
+    });
+    w.inhalte.termine = (_k, von) => ('2026-12-16' >= von ? [roh] : []);
+    w.t.vor(Date.parse('2026-12-16T21:00:00Z') - w.t.jetzt()); // 22:00 Berlin
+    expect((await w.laufen()).ergebnis).toBe('gebaut');
+    expect(await aktuellesHtml(w)).toContain('Nur am Sechzehnten');
+    w.t.vor(Date.parse('2026-12-16T22:59:59Z') - w.t.jetzt()); // 23:59:59 Berlin
+    expect((await w.laufen()).ergebnis).toBe('unveraendert');
+    w.t.vor(1_000); // 00:00:00 Berlin
+    expect((await w.laufen()).ergebnis).toBe('gebaut');
+    expect(await aktuellesHtml(w)).not.toContain('Nur am Sechzehnten');
+  });
+
+  describe('unverändert', () => {
+    async function zweiLaeufe(w: Welt, zwischen: () => void = () => undefined) {
+      expect((await w.laufen()).ergebnis).toBe('gebaut');
+      const vorher = await abzug(w.ziel);
+      const bilder = w.bildAufrufe.length;
+      zwischen();
+      const r = await w.laufen();
+      expect(r.ergebnis).toBe('unveraendert');
+      expect(w.bildAufrufe).toHaveLength(bilder);
+      expect(await abzug(w.ziel)).toEqual(vorher);
+    }
+
+    it('unveränderte Daten: der zweite Lauf ist „unverändert“, keine Bildabrufe', async () => {
+      const w = await welt();
+      await inhalteGrund(w);
+      w.inhalte.posts = () => [bei(22, 'Gartentag', [4010, 4011])];
+      w.inhalte.termine = () => [ctTermin({ id: 301, bild: 4020 })];
+      await zweiLaeufe(w);
+    });
+
+    it('auch wenn die Bildreihenfolge bei JEDEM Abruf rotiert (ChurchTools hat keine feste)', async () => {
+      const w = await welt();
+      await inhalteGrund(w);
+      const nummern = [4010, 4011, 4012];
+      w.inhalte.posts = (nr) => {
+        const k = nr % nummern.length;
+        return [bei(22, 'Gartentag', [...nummern.slice(k), ...nummern.slice(0, k)])];
+      };
+      await zweiLaeufe(w);
+      expect((await w.laufen()).ergebnis).toBe('unveraendert');
+      expect((await w.laufen()).ergebnis).toBe('unveraendert');
+    });
+
+    it('auch wenn sich nur der Verfasser ändert', async () => {
+      const w = await welt();
+      await inhalteGrund(w);
+      let name = VERFASSER.name;
+      w.inhalte.posts = () => [
+        ctBeitrag({
+          id: 22,
+          bilder: [4010],
+          roh: {
+            actor: { title: name, imageUrl: `${BASIS}/images/9991/abc`, domainIdentifier: '1' },
+          },
+        }),
+      ];
+      await zweiLaeufe(w, () => {
+        name = 'Ganz Anderer Name';
+      });
+    });
+
+    it('auch wenn die Reihenfolge der Einträge in der Antwort wechselt', async () => {
+      const w = await welt();
+      await inhalteGrund(w);
+      const beitraege = [
+        ctBeitrag({ id: 22, titel: 'Eins', roh: { publishedDate: '2026-12-10T10:00:00Z' } }),
+        ctBeitrag({ id: 23, titel: 'Zwei', roh: { publishedDate: '2026-12-12T10:00:00Z' } }),
+      ];
+      const termine = [
+        ctTermin({ id: 1, beginn: '2026-12-20T10:00:00Z', ende: '2026-12-20T11:00:00Z' }),
+        ctTermin({ id: 2, beginn: '2026-12-21T10:00:00Z', ende: '2026-12-21T11:00:00Z' }),
+      ];
+      let umgekehrt = false;
+      w.inhalte.posts = () => (umgekehrt ? [...beitraege].reverse() : beitraege);
+      w.inhalte.termine = () => (umgekehrt ? [...termine].reverse() : termine);
+      await zweiLaeufe(w, () => {
+        umgekehrt = true;
+      });
+    });
+  });
+
+  describe('Änderungen → gebaut', () => {
+    async function aenderungBaut(
+      vorher: (w: Welt) => void,
+      nachher: (w: Welt) => void,
+      kommtVor: string,
+    ) {
+      const w = await welt();
+      await inhalteGrund(w);
+      vorher(w);
+      expect((await w.laufen()).ergebnis).toBe('gebaut');
+      nachher(w);
+      expect((await w.laufen()).ergebnis).toBe('gebaut');
+      expect(await aktuellesHtml(w)).toContain(kommtVor);
+    }
+
+    it('Titel eines Beitrags geändert', () =>
+      aenderungBaut(
+        (w) => (w.inhalte.posts = () => [bei(22, 'Alter Titel')]),
+        (w) => (w.inhalte.posts = () => [bei(22, 'Neuer Titel')]),
+        'Neuer Titel',
+      ));
+
+    it('ein Beitrag gelöscht', () =>
+      aenderungBaut(
+        (w) => (w.inhalte.posts = () => [bei(22, 'Bleibt'), bei(23, 'Wird gelöscht')]),
+        (w) => (w.inhalte.posts = () => [bei(22, 'Bleibt')]),
+        'Bleibt',
+      ));
+
+    it('ein Termin kommt dazu', () =>
+      aenderungBaut(
+        (w) => (w.inhalte.termine = () => [ctTermin({ id: 1, titel: 'Erster' })]),
+        (w) =>
+          (w.inhalte.termine = () => [
+            ctTermin({ id: 1, titel: 'Erster' }),
+            ctTermin({
+              id: 2,
+              titel: 'Zweiter',
+              beginn: '2026-12-30T10:00:00Z',
+              ende: '2026-12-30T11:00:00Z',
+            }),
+          ]),
+        'Zweiter',
+      ));
+  });
+
+  describe('Fehler beim Holen – nichts geschrieben, die bisherige Website bleibt', () => {
+    const ziele = [
+      ['/posts, erster Abruf', '/api/posts', 1],
+      ['/posts, zweiter Abruf', '/api/posts', 2],
+      ['/calendars', '/api/calendars/', 1],
+    ] as const;
+    const fehlerarten: [string, (w: Welt) => Promise<Response>, RegExp][] = [
+      ['500', (w) => Promise.resolve(w.t.json(500, { message: 'Interner Fehler' })), /ChurchTools/],
+      ['503', (w) => Promise.resolve(w.t.json(503, { message: 'Wartung' })), /ChurchTools/],
+      ['429', (w) => Promise.resolve(w.t.json(429, {}, [['retry-after', '30']])), /bremst/],
+      [
+        'Netzfehler',
+        () => Promise.reject(new TypeError(`fetch failed ${TOKEN}`)),
+        /nicht erreichbar/,
+      ],
+      [
+        '200 mit HTML',
+        () =>
+          Promise.resolve(
+            new Response('<html>Anmelden</html>', {
+              status: 200,
+              headers: { 'content-type': 'text/html' },
+            }),
+          ),
+        /nicht die erwartete Form/,
+      ],
+      ['200 ohne data', (w) => Promise.resolve(w.t.json(200, {})), /nicht die erwartete Form/],
+      [
+        'ein kaputter Eintrag (InhalteUnlesbar)',
+        (w) => Promise.resolve(w.t.json(200, { data: [{ titel: 'ohne Nummer und Zeit' }] })),
+        /kein brauchbares Feld/,
+      ],
+    ];
+
+    for (const [ortName, muster, nr] of ziele)
+      for (const [artName, antwort, meldung] of fehlerarten)
+        it(`${ortName}: ${artName}`, async () => {
+          const { r } = await scheitern(
+            (w) => {
+              let n = 0;
+              w.netz.f = (url) => (url.includes(muster) && ++n === nr ? antwort(w) : null);
+            },
+            meldung,
+            { grund: (w) => inhalteGrund(w) },
+          );
+          expect(r.meldung).not.toMatch(/Unerwarteter Fehler/);
+        });
+
+    it('InhalteUnlesbar: die Meldung ist ein ganzer Satz, nichts doppelt', async () => {
+      const { r } = await scheitern(
+        (w) => {
+          w.inhalte.posts = () => [{ titel: 'kaputt' }];
+        },
+        /Beitrag Nr\. 1 aus ChurchTools hat kein brauchbares Feld „id“/,
+        { grund: (w) => inhalteGrund(w) },
+      );
+      expect(r.meldung).toBe(
+        'Beitrag Nr. 1 aus ChurchTools hat kein brauchbares Feld „id“ – die Form hat sich geändert, die bisherige Website bleibt.',
+      );
+    });
+
+    it('429: danach ist gesperrt (ohne neue Anfrage), nach Retry-After läuft der nächste Lauf wieder durch', async () => {
+      const { w } = await scheitern(
+        (w) => {
+          let erster = true;
+          w.netz.f = (url) => {
+            if (!url.includes('/api/posts') || !erster) return null;
+            erster = false;
+            return Promise.resolve(w.t.json(429, {}, [['retry-after', '30']]));
+          };
+        },
+        /bremst/,
+        { grund: (x) => inhalteGrund(x) },
+      );
+      const davor = w.t.aufrufe.length;
+      const gesperrt = await w.laufen();
+      expect(gesperrt.ergebnis).toBe('abgebrochen');
+      expect(w.t.aufrufe.length).toBe(davor);
+      w.t.vor(30_000);
+      expect((await w.laufen()).ergebnis).toBe('gebaut');
+    });
+
+    describe('Zeitüberschreitung (Fake-Timer nur für setTimeout)', () => {
+      afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+      });
+
+      for (const [ortName, muster, nr] of ziele)
+        it(`${ortName}: hängt die Antwort, bricht die Verbindung nach ZEIT_MS ab – nichts geschrieben`, async () => {
+          const w = await welt();
+          await inhalteGrund(w);
+          expect((await w.laufen()).ergebnis).toBe('gebaut');
+          const vorher = await abzug(w.ziel);
+          await aendern(w);
+
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          // `AbortSignal.timeout` hängt nicht an vitests Uhr – durch einen Abbruch über das (falsche) setTimeout ersetzen.
+          vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+            const c = new AbortController();
+            setTimeout(() => c.abort(new DOMException('Zeitgrenze', 'TimeoutError')), ms);
+            return c.signal;
+          });
+          // Auf das Ereignis warten, nicht auf eine Zahl von Runden: Auf einem langsamen Rechner dauert der Weg dorthin länger.
+          let melden: (signal: AbortSignal) => void = () => {};
+          const haengt = new Promise<AbortSignal>((ja) => (melden = ja));
+          let n = 0;
+          w.netz.f = (url, init) => {
+            if (!url.includes(muster) || ++n !== nr) return null;
+            const signal = init.signal as AbortSignal;
+            return new Promise<Response>((_ja, nein) => {
+              signal.addEventListener('abort', () => nein(signal.reason as Error));
+              melden(signal);
+            });
+          };
+          let fertig = false;
+          const p = w.laufen().then((r) => {
+            fertig = true;
+            return r;
+          });
+          const signal = await Promise.race([haengt, p.then(() => null)]);
+          if (!signal) throw new Error('Der Lauf endete, ohne dass die Anfrage gestellt wurde.');
+          await vi.advanceTimersByTimeAsync(ZEIT_MS - 1);
+          await new Promise((x) => setImmediate(x));
+          expect(signal.aborted).toBe(false); // vor Ablauf von ZEIT_MS hängt er noch
+          expect(fertig).toBe(false);
+          await vi.advanceTimersByTimeAsync(1);
+          const r = await p;
+          vi.useRealTimers();
+          expect(r.ergebnis).toBe('abgebrochen');
+          expect(r.meldung).toMatch(/antwortet nicht/);
+          expect(await abzug(w.ziel)).toEqual(vorher);
+          expect(
+            (await namen(w.ziel)).filter((x) => x.startsWith('.neu-') || x.startsWith('.alt-')),
+          ).toEqual([]);
+        });
+    });
+  });
+
+  describe('nicht öffentlicher Kalender', () => {
+    const VERBOT = {
+      message: 'Forbidden to view calendars: [1].',
+      messageKey: 'error.forbidden.view',
+    };
+
+    it('403 mit ChurchTools-Rumpf: abgebrochen mit der Kalender-Meldung (Nummer + Seitentitel), nichts geschrieben, kein whoami', async () => {
+      const { w, r } = await scheitern(
+        (w) => {
+          w.netz.f = (url) =>
+            url.includes('/api/calendars/') ? Promise.resolve(w.t.json(403, VERBOT)) : null;
+        },
+        /Der Kalender Nr\. 7 auf der Seite „Aktuelles“ ist nicht öffentlich oder gibt es nicht mehr\./,
+        { grund: (x) => inhalteGrund(x) },
+      );
+      expect(r.meldung).toMatch(/Bitte in ChurchTools öffentlich machen oder im Baustein/);
+      expect(r.meldung).toMatch(/Die bisherige Website bleibt\.$/);
+      expect(r.meldung).not.toMatch(/Unerwarteter Fehler|Nichts geändert/);
+      expect(w.t.anmeldungen()).toBe(1); // keine weitere Anmeldung
+    });
+
+    it('der zweite von zwei Kalendern ist nicht öffentlich: trotzdem Abbruch, es wird nicht ohne ihn gebaut', async () => {
+      await scheitern(
+        (w) => {
+          w.netz.f = (url) =>
+            url.includes('calendar_ids[]=8') ? Promise.resolve(w.t.json(403, VERBOT)) : null;
+        },
+        /Der Kalender Nr\. 8 auf der Seite „Aktuelles“/,
+        { grund: (x) => inhalteGrund(x, [7, 8]) },
+      );
+    });
+
+    it('403 ohne ChurchTools-Rumpf (Proxy): normaler vorübergehender Abbruch, NICHT die Kalender-Meldung', async () => {
+      const { r } = await scheitern(
+        (w) => {
+          w.netz.f = (url) =>
+            url.includes('/api/calendars/')
+              ? Promise.resolve(new Response('<html>403</html>', { status: 403 }))
+              : null;
+        },
+        /^ChurchTools: .* Nichts geändert\.$/,
+        { grund: (x) => inhalteGrund(x) },
+      );
+      expect(r.meldung).not.toMatch(/nicht öffentlich/);
+    });
+  });
+
+  it('200 mit leerer Liste ist gültig: gebaut, „Zurzeit keine Beiträge.“ und „Zurzeit keine Termine.“', async () => {
+    const w = await welt();
+    await inhalteGrund(w);
+    const r = await w.laufen(); // Standard der Attrappe: leere Listen
+    expect(r.ergebnis).toBe('gebaut');
+    const html = await aktuellesHtml(w);
+    expect(html).toContain('Zurzeit keine Beiträge.');
+    expect(html).toContain('Zurzeit keine Termine.');
   });
 });
 

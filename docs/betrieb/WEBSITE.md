@@ -870,10 +870,11 @@ ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener
 - `website.css` hat dafür eine Regel `.w-video iframe` (füllt den Kasten).
 - Tests: `shared/website/seitenSkript.test.ts` (jsdom, die Seite kommt von `renderSeite`).
 
-## Beiträge und Termine (W5-5-2)
+## Beiträge und Termine (W5-5-2, W5-5-3)
 
-Der **reine Kern** für Beiträge und Termine aus ChurchTools – noch nirgends angeschlossen: Der Bau-Dienst holt sie erst in W5-5-3, die
-Vorschau in der Erweiterung zeigt sie erst in W5-5-4 (dort sind Beiträge und Termine weiter leer). Kein Netz, keine Uhr, kein Zufall.
+Der **reine Kern** für Beiträge und Termine aus ChurchTools (W5-5-2: Abbildung, Aussehen) und, seit W5-5-3, das **Holen im Bau-Dienst** (siehe „Holen im
+Bau-Dienst (W5-5-3)“ unten). Die Vorschau in der Erweiterung zeigt sie erst in W5-5-4 (dort sind Beiträge und Termine weiter leer). Der Kern selbst:
+kein Netz, keine Uhr, kein Zufall.
 
 **Das EINE Abbild ChurchTools → neutral** (`shared/website/beitraegeTermine.ts`): `beitraegeAusCt(data von GET /posts)` und
 `termineAusCt(data von GET /calendars/appointments)` liefern die Formen `Beitrag` und `Termin` aus `render.ts`, fertig und **fest
@@ -891,7 +892,7 @@ Termin-Nummer).
 - **Reihenfolge der Bilder** (`bildreihenfolgeFestigen`): ChurchTools nennt den `sortKey` nicht; haben Bilder denselben, kommt jeder Abruf
   in anderer Reihenfolge (gemessen 15.12.2026). Entscheidung 16.12.2026: Die Website zeigt die Reihenfolge von ChurchTools; nur wenn
   ChurchTools keine feste hat, gilt die des Hochladens. Darum zwei Abrufe hintereinander vergleichen: Hat ein Beitrag in beiden dieselben
-  Bilder in verschiedener Reihenfolge, werden sie nach Dateinummer aufsteigend geordnet, sonst bleibt die erste Fassung. Benutzt wird sie ab W5-5-3.
+  Bilder in verschiedener Reihenfolge, werden sie nach Dateinummer aufsteigend geordnet, sonst bleibt die erste Fassung. Benutzt wird sie von `inhalteHolen.ts` (W5-5-3).
 
 **Aussehen** (Entwurf W5-5-1, abgenommen): Beiträge untereinander mit Trennlinien (kein Raster mehr), Kopfzeile „Gruppe · Datum“, ganzer Text,
 darunter bis zu vier Bildkacheln (ab fünf Bildern „+N“ auf der vierten). Text und Beschreibung sind **reiner Text** (`reinText.ts`):
@@ -914,6 +915,53 @@ zeigt eine eigene Meldung, und `freierPfad` weicht aus („Beiträge“ wird `be
 
 Tests: `beitraegeTermine.test.ts`, `reinText.test.ts`, `render.test.ts`, `stylesheet.test.ts`, `angriffe.test.ts`,
 `bau/websiteBauen.beitraege.test.ts`; die Rohdaten dafür kommen aus `beitraegeTermine.testutil.ts`.
+
+### Holen im Bau-Dienst (W5-5-3)
+
+`inhalteHolen` (`shared/website/inhalteHolen.ts`, browserfrei, ohne Uhr und Netz – der Abruf und der Tag kommen herein, damit die Vorschau in W5-5-4
+denselben Ablauf benutzen kann) läuft im Lauf **nach der Zeitzone und vor `websiteBauen`** (`baudienst/src/lauf.ts`).
+
+**Was geholt wird** – nur, was eine Seite zeigt:
+
+- **Beiträge:** nur, wenn irgendeine Seite einen Baustein „Beiträge aus ChurchTools“ hat. `GET /posts?limit=50`, **zweimal nacheinander**
+  (`bildreihenfolgeFestigen` vergleicht die beiden Antworten, siehe oben). Scheitert der zweite Abruf, scheitert alles – kein Rückfall auf den ersten.
+- **Termine:** nur die Kalender, die ein Baustein „Termine aus ChurchTools“ gewählt hat (ohne Doppelte, aufsteigend), je Kalender **ein** Abruf von
+  `GET /calendars/appointments` (Pfad nur aus `terminPfad`) von **heute bis heute + 6 Monate** (`tagPlusMonate`, ein Tag am Monatsende rutscht auf den
+  letzten Tag des Zielmonats). „Heute“ ist der Tag in der Zeitzone der Gemeinde (`heuteImKalender`) – kurz nach Mitternacht in Berlin ist es in UTC noch der
+  Vortag. Alle Antworten gehen **zusammen** durch `termineAusCt` (eine feste Sortierung über alle Kalender). Termine werden **nie nach der Uhrzeit**
+  aussortiert (sonst änderte sich die Website bei jedem Terminende); der Tag genügt.
+- Hat keine Seite einen dieser Bausteine, gibt es **keinen** Abruf: Ein Aussetzer bei `/posts` darf eine Website ohne Beiträge nicht aufhalten.
+
+**Ohne Anmeldung** (`ctVerbindung.oeffentlich`): kein Cookie, kein Schlüssel, keine Sitzung, kein `whoami` – nur `Accept: application/json`. ChurchTools liefert
+dann genau das, was öffentlich ist; interne Termine kommen nie an. Der Abruf läuft über dieselbe Zeitgrenze (15 s) und dieselbe 429-Sperre wie alles andere
+(nach 429 geht auch `daten` erst nach `Retry-After` wieder; umgekehrt gilt es ebenso).
+
+**Fehler – der Lauf bricht in jedem Fall ab, ohne zu schreiben** (die bisherige Website bleibt; Takt: 3 → 6 → 12 → 30 Minuten):
+
+| Fall                                                                    | Meldung (Beginn)                                                                            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| HTTP 500/502/503, Netzfehler, 429 (Bremse), Zeitüberschreitung          | „ChurchTools: …“ (dieselben Texte wie bei jedem anderen Abruf)                              |
+| 403 **ohne** ChurchTools-Rumpf (Proxy, Firewall)                        | „ChurchTools: …HTTP 403.“ – vorübergehend, **nicht** „nicht öffentlich“                     |
+| 200 mit HTML oder ohne `data`, `data` keine Liste                       | „Die Beiträge/Termine aus ChurchTools haben nicht die erwartete Form …“ (`InhalteUnlesbar`) |
+| ein Eintrag ohne Nummer, Zeitpunkt oder Kalender                        | „Beitrag/Termin Nr. n aus ChurchTools hat kein brauchbares Feld …“ (`InhalteUnlesbar`)      |
+| 401, oder 403 **mit** ChurchTools-Rumpf (Kalender nicht öffentlich/weg) | „Der Kalender Nr. 5 auf der Seite „Termine“ ist nicht öffentlich oder gibt es nicht mehr …“ |
+
+Eine **leere Liste** (`[]`) ist gültig: Die Seite zeigt „Zurzeit keine Beiträge.“ bzw. „Zurzeit keine Termine.“
+
+**Ein nicht öffentlicher Kalender hält den Dienst an** (Entscheidung 16.12.2026): Der Dienst baut **nicht** ohne den Kalender weiter. Ein 403 kann auch nach
+einem Aussetzer oder einer geänderten Freigabe kommen; baute der Dienst dann weiter, verschwänden die Termine von der Website, und die Lücke sähe niemand.
+Die Meldung nennt die Seiten („auf der Seite „A““, „auf den Seiten „A“ und „B““, ab drei „„A“, „B“ und 2 weiteren“) und steht in „Freigaben“ (dort nach 300
+Zeichen gekürzt, darum kurz). Abhilfe: den Kalender in ChurchTools öffentlich machen oder im Baustein abwählen. Ein 403 bei `/posts` ist **kein** Kalender-Fehler.
+
+**Kein eigener Fingerabdruck:** Der Fingerabdruck von `websiteBauen` geht über alles Gerenderte samt Bildliste und enthält damit genau die gezeigten Beiträge und
+Termine. Ein Abdruck der Rohdaten löste bei Unsichtbarem einen kompletten Upload aus (anderer Verfasser, zufällig wechselnde Bildreihenfolge, Termine hinter der Anzahl).
+Darum: unveränderte Daten – auch bei rotierender Bildreihenfolge, anderem Verfasser, anderer Reihenfolge in der Antwort – ergeben „unverändert“, ohne Bildabrufe.
+
+**Tageswechsel:** Um Mitternacht (Uhr der Gemeinde) rückt „heute“ weiter; ein Termin von gestern fällt aus der Liste, der nächste Takt (≤ 3 Minuten) baut dann neu.
+Neues erscheint sonst nach spätestens etwa sechs Minuten auf der Website: höchstens drei Minuten bis zum nächsten Takt, dazu Bauen und Hochladen im selben Lauf.
+
+Tests: `shared/website/inhalteHolen.test.ts` (reine Logik, Meldungen), `shared/ct/ctVerbindung.test.ts` (`oeffentlich`), `baudienst/src/lauf.test.ts` (ganzer Lauf mit
+nachgebautem ChurchTools: Pfade, kein Cookie, unverändert, jeder Fehlerzweig, Zeitüberschreitung mit Fake-Timern).
 
 ## Bau-Dienst (W5-2, lokal)
 
@@ -940,8 +988,8 @@ geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung – **das ist
 2. Anmelden (Sitzung wie die Brücke, `shared/ct/ctVerbindung.ts` – ein Client für beide), Modul `website` und Kategorien finden, jede
    Veröffentlicht-Kategorie lesen. Der Speicher-Anschluss ist **nur lesend**; Entwürfe werden nie angefragt.
 3. `bauStand`; bei `ok: false` oder einer blockierenden Warnung: abbrechen, **nichts schreiben**.
-4. Zeitzone aus `GET /api/config` (sonst `Europe/Berlin`); `websiteBauen` mit leeren Terminen, Beiträgen, Slider und Livestream (kommt in
-   W5-5; dort sind vergangene Termine **vor** dem Bau auszusortieren – der Renderer kennt keine Uhr).
+4. Zeitzone aus `GET /api/config` (sonst `Europe/Berlin`); **Beiträge und Termine holen** (ohne Anmeldung, nur was eine Seite zeigt, siehe „Holen im Bau-Dienst
+   (W5-5-3)“; ein Fehler dabei bricht ab, ohne zu schreiben); `websiteBauen` mit diesen Beiträgen und Terminen, leerem Slider und ohne Livestream (kommen später).
 5. Gleicher Fingerabdruck wie beim letzten Bau (`.baudienst.json`) **und** `aktuell` ist da → „unverändert“, nichts geschrieben, nichts
    geholt. (Beim **erzwungenen** Neubau des Takts – täglich 03:00 – entfällt dieser Vergleich: alles wird neu gebaut, Bilder und Schriften neu geholt.)
 6. Sonst alles in `.neu-<zeit>` schreiben (Dateien, Bilder, Schriften, Lizenzen), dann tauschen: `aktuell` → `.alt-<zeit>`, `.neu-<zeit>`
@@ -956,6 +1004,8 @@ Ergebnis: `{ ergebnis: 'gebaut' | 'unveraendert' | 'abgebrochen', meldung, hinwe
 | Einstellungen fehlen oder sind ungültig                                                                                                                                 | vor dem Start, die Meldung nennt nie einen Wert  |
 | Fremdes im Ziel (alles außer `aktuell`, `.baudienst.json`, `.neu-*`, `.alt-*`)                                                                                          | ganz am Anfang und noch einmal vor dem Tausch    |
 | ChurchTools antwortet nicht oder mit Fehler (503, Netz, kein Recht …)                                                                                                   | beim Lesen, bei Zeitzone, Bildern, Schriften     |
+| Beiträge oder Termine nicht holbar oder unlesbar (Fehler, Zeitgrenze, 429, keine Liste, kaputter Eintrag) – nie als „leer“ gewertet                                     | nach der Zeitzone, vor dem Bauen                 |
+| Ein Kalender ist nicht öffentlich oder gelöscht (403 mit ChurchTools-Rumpf) – der Dienst baut nicht ohne ihn weiter                                                     | nach der Zeitzone, vor dem Bauen                 |
 | `bauStand` ok: false (Einstellungen der Website nicht veröffentlicht, Kategorie fehlt)                                                                                  | nach dem Lesen                                   |
 | Blockierende Warnung: eine Seite oder ein Wert ist nicht lesbar, die jüngste Kopie ist nicht lesbar                                                                     | nach dem Lesen – auch bei gleichem Fingerabdruck |
 | Bild: nicht 200, Inhaltstyp nicht `image/…` oder Datei beginnt nicht mit `RIFF`                                                                                         | beim Holen                                       |
@@ -1074,6 +1124,10 @@ vergleichen und diesen sofort wieder hochladen. Deshalb **legt `zurueck` die Mar
 (W5-4b-1)“) – und zwar **vor** dem Umschalten: Scheitert danach etwas, bleibt höchstens „angehalten, aber nicht zurückgeschaltet“ (sicher; die
 Meldung sagt es); andersherum bliebe bei einem Abbruch dazwischen „zurückgeschaltet, aber nicht angehalten“, und der nächste Takt überschriebe die
 Notbremse. Scheitert schon die Marke, ist noch nichts geschaltet. **`npm run weiter --workspace=baudienst`** löscht die Marke wieder.
+
+**Grenze beim Zurückschalten (seit W5-5-3):** Die vorige Fassung enthält die Beiträge und Fotos von damals. **Was seitdem in ChurchTools gelöscht wurde – oft Fotos
+mit Kindern –, steht mit ihr wieder online, bis jemand „Fortsetzen“ wählt** (danach baut der Dienst den aktuellen Stand neu). Das gilt für den Knopf **und** für
+`npm run zurueck`; die Rückfrage im Knopf sagt es.
 
 **Hostschlüssel eintragen (einmalig, sicher):** `StrictHostKeyChecking=yes` – der Dienst verbindet sich nur mit einem Rechner, dessen Schlüssel
 in `SFTP_KNOWN_HOSTS` steht. Ein Schlüssel, den man einfach „nimmt“, schützt nicht; deshalb:
@@ -1216,8 +1270,8 @@ Klick nur; die Oberfläche zeigt den Knopf dann nicht. Ohne Status des Bau-Diens
 **Der Knopf** ist ein leiser Textknopf neben der Zeile (R2 „Still“, kein zweiter gefüllter Knopf neben „Freigeben“ – ein Nebenweg für den Ernstfall, kein
 Alltag; ein ⋯-Menü mit einem einzigen Eintrag wäre schwerer zu finden):
 
-- läuft normal → **„Zurückschalten und anhalten …“**; Rückfrage im Fenster: „Die Website wird auf die vorige Fassung zurückgeschaltet. Danach geht nichts Neues
-  online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.“ (Knöpfe „Zurückschalten und anhalten“ / „Abbrechen“);
+- läuft normal → **„Zurückschalten und anhalten …“**; Rückfrage im Fenster: „Die Website wird auf die vorige Fassung zurückgeschaltet. Beiträge und Fotos, die seitdem in ChurchTools
+  gelöscht wurden, stehen dann wieder online. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.“ (Knöpfe „Zurückschalten und anhalten“ / „Abbrechen“);
 - angehalten → **„Fortsetzen …“** mit kurzer Rückfrage;
 - bis zur Quittung statt des Knopfes die Zeile **„Wird angehalten …“** bzw. **„Wird fortgesetzt …“** (ruhig); nach **15 Minuten** ohne Quittung **„Der Bau-Dienst hat den
   Wunsch noch nicht ausgeführt (seit 14.12., 10:02)“** in Warnfarbe;
@@ -1414,8 +1468,7 @@ mit drei Dateien:
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
-W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, W5-4d-1, die Lauf-Sperre, und W5-4d-2, die Compose-Datei fürs NAS (siehe oben), sind da; Einrichten auf dem NAS folgt in W5-4d-3/-4; Termine und Beiträge: der Kern steht seit W5-5-2, es fehlen noch das Holen im
-Bau-Dienst samt Takt (W5-5-3) und die Vorschau-Daten in der Erweiterung (W5-5-4)) · Release
+W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, W5-4d-1, die Lauf-Sperre, und W5-4d-2, die Compose-Datei fürs NAS (siehe oben), sind da; Einrichten auf dem NAS folgt in W5-4d-3/-4; Termine und Beiträge: der Kern steht seit W5-5-2, das Holen im Bau-Dienst seit W5-5-3; es fehlen noch die Vorschau-Daten in der Erweiterung (W5-5-4)) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

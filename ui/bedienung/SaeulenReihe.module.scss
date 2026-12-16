@@ -1,0 +1,116 @@
+// Eine Reihe antippbarer Säulen (Dienstplaner „Auswertung“, Z6-2b, Entwurf `z6-2-statistik.html`). Nur CSS, keine
+// Diagramm-Bibliothek. Die Füllungen kommen aus `ui/design/_mixins.scss` (gleiche Regel wie die Leisten der Statistik).
+@use '../design/mixins' as m;
+
+.besetzt {
+  @include m.fuellung-besetzt;
+}
+
+.frei {
+  @include m.fuellung-frei;
+}
+
+.null {
+  @include m.fuellung-null;
+}
+
+.saeulen {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 11.5rem;
+  border-bottom: 1px solid var(--hair);
+}
+
+// Viele Säulen (13 Monate am Handy): enger und kleiner – die Namen der Monate brechen sonst mitten im Wort.
+.eng {
+  gap: 2px;
+
+  .zahl {
+    font-size: 11px;
+  }
+
+  .beschriftung {
+    font-size: 10.5px;
+    overflow-wrap: normal;
+    word-break: keep-all;
+
+    small {
+      font-size: 9.5px;
+    }
+  }
+}
+
+.saeule {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+
+  &.an {
+    background: var(--blue-soft);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--blue-soft);
+    }
+  }
+}
+
+.zahl {
+  flex: none;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.leise {
+  color: var(--text2);
+  font-weight: 600;
+}
+
+// Die Fläche für die Teile: Die Höhe der Säule ist der Anteil an der höchsten, deshalb ein klarer Rahmen mit fester Höhe.
+.flaeche {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: min(2.1rem, 72%);
+  min-height: 0;
+
+  i {
+    display: block;
+    flex: none;
+    min-height: 0.3rem;
+    border-radius: 3px 3px 0 0;
+  }
+}
+
+.beschriftung {
+  flex: none;
+  min-height: 2.1em;
+  color: var(--text2);
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-align: center;
+
+  small {
+    display: block;
+    font-size: 10.5px;
+  }
+}

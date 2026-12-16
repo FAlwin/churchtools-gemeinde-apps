@@ -14,6 +14,9 @@ import {
 import {
   abschnittSchema,
   AUFTEILUNGEN,
+  BAU_ORDNER,
+  istReservierterPfad,
+  reserviertMeldung,
   BAUSTEIN_TYPEN,
   bausteinSchema,
   type Baustein,
@@ -672,5 +675,48 @@ describe('„Keine Beschreibung“ (W4-2a)', () => {
     const g = BEISPIELE.galerie('g') as Extract<Baustein, { typ: 'galerie' }>;
     const mit = { ...g, bilder: g.bilder.map((x) => ({ ...x, ohneBeschreibung: true })) };
     expect(bausteinSchema.safeParse(mit).success).toBe(true);
+  });
+});
+
+describe('reservierte Seitenadressen (W5-5-2)', () => {
+  /** Alle Ordner einer Fassung und ein paar Versionsordner des Bau-Dienstes. */
+  const RESERVIERT = [...Object.values(BAU_ORDNER), 'v1', 'v12', 'v999'];
+
+  it.each(RESERVIERT)(
+    '„%s“ ist reserviert: die Gesamtprüfung meldet es mit Ausweg und nennt die Seite',
+    (pfad) => {
+      const start = seite();
+      const betroffen = seite({ id: 'seite-b', titel: 'Meine Seite', pfad, startseite: undefined });
+      const h = pruefeWebsite([start, betroffen], menue(), einstellungen());
+      expect(h).toEqual([
+        {
+          art: 'reserviert',
+          seiteId: 'seite-b',
+          meldung: `Die Adresse „${pfad}“ der Seite „Meine Seite“ braucht die Website selbst. Bitte unter „Seite einstellen“ eine andere wählen.`,
+        },
+      ]);
+      expect(istReservierterPfad(pfad)).toBe(true);
+      expect(reserviertMeldung(pfad)).toBe(
+        `Die Adresse „${pfad}“ braucht die Website selbst. Bitte eine andere wählen.`,
+      );
+    },
+  );
+
+  it('die Startseite ist ausgenommen (ihre Adresse ist „/“, ihr Pfad kommt nie in einer Adresse vor)', () => {
+    expect(pruefeWebsite([seite({ pfad: 'bilder' })], menue(), einstellungen())).toEqual([]);
+  });
+
+  it('ähnliche Namen sind frei: „bilder-2“, „v“, „v12a“, „version“, „vorschau“, „assets2“', () => {
+    for (const pfad of [
+      'bilder-2',
+      'v',
+      'v12a',
+      'v-12',
+      'version',
+      'vorschau',
+      'assets2',
+      'beitrag',
+    ])
+      expect(istReservierterPfad(pfad), pfad).toBe(false);
   });
 });

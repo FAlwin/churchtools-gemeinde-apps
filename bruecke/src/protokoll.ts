@@ -38,7 +38,7 @@ export function protokoll(u: ProtokollUmgebung) {
       u.ausgabe?.(z);
     },
     /** Ein Geheimnis anmelden; die Rückgabe meldet es wieder ab (z. B. das Passwort nach der Anmeldung). */
-    geheim(wert: string): () => void {
+    geheim: (wert: string): (() => void) => {
       const id = naechste++;
       if (wert) geheimnisse.set(id, [...new Set([wert, encodeURIComponent(wert)])]);
       return () => {

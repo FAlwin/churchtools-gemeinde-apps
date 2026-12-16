@@ -2,7 +2,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { describe, it, expect } from 'vitest';
-import { renderSeite } from './render';
+import { renderBildansicht, renderSeite, type Beitrag } from './render';
 import {
   BEISPIELE,
   abschnitt,
@@ -68,16 +68,30 @@ describe('Angriffe über Daten (unabhängige Gegenprüfung zu den Einzeltests)',
             titel: 't',
             text: 'x',
             datum: '2026-07-01T10:00:00Z',
-            bild: { id: 'b' },
+            gruppenName: 'g',
+            bilder: [
+              { bild: { id: 'b' }, beschreibung: 'beschrieben' },
+              { bild: { id: 'c' } },
+              { bild: { id: 'd' } },
+              { bild: { id: 'e' } },
+              { bild: { id: 'f' } },
+            ],
           }) as never,
         ],
+        bildansichtAdresse: (b) => `/beitraege/${b.id}/`,
         termine: [
           {
-            ...(boesartig({ titel: 't', ort: 'o' }) as object),
+            ...(boesartig({
+              titel: 't',
+              ort: 'o',
+              untertitel: 'u',
+              beschreibung: 'Text https://a.de/?x=1&y=2',
+              bild: { id: 'b' },
+            }) as object),
             beginn: '2026-07-01T10:00:00Z',
             ende: '2026-07-01T11:00:00Z',
             ganztaegig: false,
-            kalenderId: 2,
+            kalenderId: 1,
           } as never,
         ],
         sliderFolien: [
@@ -115,6 +129,41 @@ describe('Angriffe über Daten (unabhängige Gegenprüfung zu den Einzeltests)',
     expect(doc.querySelectorAll('[onerror]').length).toBe(0);
     for (const a of doc.querySelectorAll('[href]'))
       expect(a.getAttribute('href')).not.toMatch(/^\s*javascript/i);
+  });
+  it('Beiträge und Termine: Schadcode in jedem neuen Feld – auch in der Bildansicht – bleibt Text', () => {
+    const beitrag = boesartig({
+      id: '1',
+      titel: 't',
+      text: 'x <b>fett</b> javascript:alert(1) https://a.de/"><img src=x onerror=alert(1)>',
+      datum: '2026-07-01T10:00:00Z',
+      gruppenName: 'g',
+      bilder: [
+        { bild: { id: 'b' }, beschreibung: 'beschrieben' },
+        { bild: { id: 'c' } },
+        { bild: { id: 'd' } },
+        { bild: { id: 'e' } },
+        { bild: { id: 'f' } },
+      ],
+    }) as Beitrag;
+    const k = kontext({
+      bildAdresse: () => 'x' + BOESE,
+      bildansichtAdresse: () => '/beitraege/1/' + BOESE,
+      beitraege: [beitrag],
+    });
+    const seitenHtml = renderSeite(seiteMit([BEISPIELE.beitraege('b')]), k);
+    const ansicht = renderBildansicht(beitrag, '/seite/' + BOESE, k);
+    for (const html of [seitenHtml, ansicht]) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      expect(doc.querySelectorAll('script:not([src]),iframe').length).toBe(0);
+      expect(doc.querySelectorAll('[onerror]').length).toBe(0);
+      expect(doc.querySelectorAll('b,img[src="x"]').length).toBe(0);
+      for (const a of doc.querySelectorAll('[href]'))
+        expect(a.getAttribute('href')).not.toMatch(/^\s*javascript/i);
+    }
+    // Die Bildansicht hat gar kein Skript.
+    expect(
+      new DOMParser().parseFromString(ansicht, 'text/html').querySelectorAll('script').length,
+    ).toBe(0);
   });
   it('markdown-Fallen', () => {
     for (const m of [

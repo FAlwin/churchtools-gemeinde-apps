@@ -8,7 +8,13 @@ import {
   menueTitelNachziehen,
   menueVerschieben,
 } from '@shared/website/bearbeiten';
-import { SLUG, type Menue, type Seite } from '@shared/website/modell';
+import {
+  SLUG,
+  istReservierterPfad,
+  reserviertMeldung,
+  type Menue,
+  type Seite,
+} from '@shared/website/modell';
 import { bereichSetzen } from '@shared/website/zugang';
 import { Feld, Haken } from './Felder';
 
@@ -75,9 +81,11 @@ export function SeiteEinstellen({
     ? ''
     : !SLUG.test(pfad)
       ? 'Nur Kleinbuchstaben, Ziffern und Bindestriche (z. B. „unsere-gruppen“).'
-      : andereSeiten.some((s) => s.id !== seite.id && s.pfad === pfad)
-        ? 'Diese Adresse hat schon eine andere Seite.'
-        : '';
+      : istReservierterPfad(pfad)
+        ? reserviertMeldung(pfad)
+        : andereSeiten.some((s) => s.id !== seite.id && s.pfad === pfad)
+          ? 'Diese Adresse hat schon eine andere Seite.'
+          : '';
   const titelLeer = titel.trim() === '';
 
   const fertig = () => {

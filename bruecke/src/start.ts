@@ -1,27 +1,30 @@
 /**
  * **Start der ProPresenter-Brücke** (A17-2b/2c, seit A17-5 mit Einrichtungsseite). Zuerst startet immer die
  * Einrichtungsseite (`seite/server.ts`, nur `127.0.0.1`); der Betrieb (`betrieb.ts`: abgleichen, mitschalten) läuft
- * nur, wenn `einstellungen.json` und `token` da sind. Fehlt eine, heißt das „noch nicht eingerichtet“ – die Seite sagt
- * es, die Brücke beendet sich nicht.
+ * nur, wenn `einstellungen.json` und `token` da sind. Fehlt eine, heißt das „noch nicht eingerichtet“ – die Seite zeigt
+ * dann das Anmeldeformular (A17-5c, `einrichten.ts`), die Brücke beendet sich nicht.
+ *
+ * Die Wege der Seite und ihre Regeln stehen in `seite/wege.ts`; hier wird nur verdrahtet.
  *
  * Start: `npm start -w bruecke -- [--ordner <pfad>]` – im Ordner (Standard `~/propresenter-bruecke`) liegen
  * `einstellungen.json` und `token`.
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { geraeteZeitzone, uhrText } from '@shared/ct/zeit';
 import { betriebStarten, type Betrieb } from './betrieb';
+import { einrichten } from './einrichten';
 import {
   einstellungenLaden,
+  einstellungenText,
   Fehlt,
   seitenPortAus,
   STANDARD_ORDNER,
   tokenLesen,
 } from './einstellungen';
+import { ppSuchen } from './ppSuchen';
 import { protokoll } from './protokoll';
-import { SEITE_CSS, SEITE_HTML, SEITE_JS } from './seite/inhalt';
 import { seitenServer, type Route, type SeitenServer } from './seite/server';
-import { gesamtEtikett, standZeilen } from './seite/stand';
+import { wege } from './seite/wege';
 
 const version = (
   JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
@@ -44,14 +47,7 @@ let betrieb: Betrieb | null = null;
 let seite: SeitenServer | null = null;
 /** Ein Problem, das die Seite oben zeigt (z. B. kaputte einstellungen.json) – `null`: keins. */
 let hinweis: string | null = null;
-
-function dateiText(name: string): string | null {
-  try {
-    return readFileSync(join(ordner, name), 'utf8');
-  } catch {
-    return null;
-  }
-}
+const anmeldung = einrichten({ ordner, log, geheim: p.geheim });
 
 /** Den Betrieb starten, wenn alles da ist; sonst sagen, was fehlt. */
 function einrichtungPruefen(): void {
@@ -69,6 +65,7 @@ function einrichtungPruefen(): void {
     });
   } catch (f) {
     if (f instanceof Fehlt) {
+      hinweis = null;
       log(`Noch nicht eingerichtet: ${f.message}`);
     } else {
       hinweis = (f as Error).message;
@@ -77,33 +74,40 @@ function einrichtungPruefen(): void {
   }
 }
 
-const routen: Route[] = [
-  { methode: 'GET', pfad: '/', tu: () => ({ text: SEITE_HTML, typ: 'html' }) },
-  { methode: 'GET', pfad: '/seite.js', tu: () => ({ text: SEITE_JS, typ: 'js' }) },
-  { methode: 'GET', pfad: '/seite.css', tu: () => ({ text: SEITE_CSS, typ: 'css' }) },
-  {
-    methode: 'GET',
-    pfad: '/zustand',
-    tu: () => {
-      const zeilen = betrieb ? standZeilen(betrieb.stand(), zone) : [];
-      return {
-        json: {
-          phase: betrieb ? 'laeuft' : 'nicht-eingerichtet',
-          etikett: betrieb ? gesamtEtikett(zeilen) : { text: 'nicht eingerichtet', farbe: 'grau' },
-          hinweis,
-          zeilen,
-          protokoll: p.zeilen(),
-          version,
-          adresse: seite?.adresse() ?? '',
-        },
-      };
+const routen: Route[] = wege({
+  ordner,
+  version,
+  log,
+  protokoll: () => p.zeilen(),
+  zone: () => zone,
+  hinweis: () => hinweis,
+  anmeldung,
+  betrieb: {
+    stand: () => betrieb?.stand() ?? null,
+    starten: einrichtungPruefen,
+    async anhalten() {
+      const b = betrieb;
+      betrieb = null;
+      await b?.stoppen();
     },
   },
-];
+  seite: {
+    aktuell: () => seite,
+    oeffnen: (port) => seitenServer({ port, ausweichen: false, routen, log }),
+    tauschen(neu) {
+      const alt = seite;
+      seite = neu;
+      log(`Einrichtungsseite jetzt unter ${neu.adresse()}`);
+      // Die alte Seite beantwortet noch diese Anfrage und leitet dann um – erst danach schließen.
+      setTimeout(() => void alt?.schliessen(), 1500);
+    },
+  },
+  ppSuchen: () => ppSuchen(),
+});
 
 // Kein `await` auf oberster Ebene: In der Einzeldatei (CommonJS, A17-6) gibt es das nicht (Messung A17-0 (c)).
 async function main(): Promise<void> {
-  const { port, fest } = seitenPortAus(dateiText('einstellungen.json'));
+  const { port, fest } = seitenPortAus(einstellungenText(ordner));
   seite = await seitenServer({ port, ausweichen: !fest, routen, log });
   log(`Einrichtungsseite: ${seite.adresse()}`);
   einrichtungPruefen();

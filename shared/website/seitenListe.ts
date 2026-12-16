@@ -2,7 +2,7 @@
  * **Die Seitenliste der Website** (Bauplan Website W3a-1) – was „Neue Seite“, „Startseite anlegen“ und „Seite löschen“
  * rechnen, ohne etwas zu speichern (das tut `speicher.ts`). Rein, damit es ohne ChurchTools geprüft werden kann.
  */
-import { SLUG, type Einstellungen, type Menue, type Seite } from './modell';
+import { SLUG, istReservierterPfad, type Einstellungen, type Menue, type Seite } from './modell';
 import { findeVorlage } from './vorlagen';
 
 /** Die Vorlage der Startseite, wenn die Website noch keine hat. */
@@ -30,14 +30,18 @@ export function pfadAusTitel(titel: string): string {
   return SLUG.test(roh) ? roh : 'seite';
 }
 
-/** Der Pfad, der noch frei ist: bei Streit `-2`, `-3` … (der Platz für die Endung bleibt im Rahmen der 80 Zeichen). */
+/**
+ * Der Pfad, der noch frei ist: bei Streit `-2`, `-3` … (der Platz für die Endung bleibt im Rahmen der 80 Zeichen). **Reservierte
+ * Adressen zählen als belegt** (`istReservierterPfad`: „bilder“, „beitraege“, „v12“ …) – „Beiträge“ wird so `beitraege-2`.
+ */
 export function freierPfad(pfad: string, belegt: readonly string[]): string {
   const weg = new Set(belegt);
-  if (!weg.has(pfad)) return pfad;
+  const frei = (p: string) => !weg.has(p) && !istReservierterPfad(p);
+  if (frei(pfad)) return pfad;
   for (let n = 2; ; n++) {
     const endung = `-${n}`;
     const kandidat = `${pfad.slice(0, 80 - endung.length).replace(/-+$/g, '')}${endung}`;
-    if (!weg.has(kandidat)) return kandidat;
+    if (frei(kandidat)) return kandidat;
   }
 }
 

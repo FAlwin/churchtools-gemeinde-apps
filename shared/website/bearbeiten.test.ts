@@ -252,6 +252,17 @@ describe('seitePruefen: vor jedem Speichern', () => {
     ).toMatch(/Pfad „start“/);
   });
 
+  it('eine reservierte Adresse blockiert, wenn es die EIGENE Seite ist – nicht, wenn eine andere sie hat (W5-5-2)', () => {
+    const eigene = seite({ id: 'diese', pfad: 'bilder', startseite: false });
+    const m = seitePruefen(eigene, [], null, null);
+    expect(m).toEqual([
+      'Die Adresse „bilder“ der Seite „Startseite“ braucht die Website selbst. Bitte unter „Seite einstellen“ eine andere wählen.',
+    ]);
+    // Eine andere Seite hat „assets“ (z. B. vor W5-5-2 angelegt): das ist ihre Sache, nicht die dieser Seite.
+    const andere = seite({ id: 'andere', pfad: 'assets', startseite: false });
+    expect(seitePruefen(seite({ id: 'diese', pfad: 'gut' }), [andere], null, null)).toEqual([]);
+  });
+
   it('ein Link auf eine Seite, die es nicht gibt, blockiert NICHT (das zeigt später die Freigabe)', () => {
     const s = mit(
       abschnitt([

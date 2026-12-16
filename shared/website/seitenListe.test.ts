@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seiteSchema, SLUG } from './modell';
+import { BAU_ORDNER, seiteSchema, SLUG } from './modell';
 import {
   freierPfad,
   hatStartseite,
@@ -58,6 +58,23 @@ describe('freierPfad', () => {
     expect(p.length).toBeLessThanOrEqual(80);
     expect(SLUG.test(p)).toBe(true);
     expect(p).not.toBe(lang);
+  });
+});
+
+describe('freierPfad: reservierte Adressen zählen als belegt (W5-5-2)', () => {
+  it.each([...Object.values(BAU_ORDNER), 'v1', 'v12'])(
+    '„%s“ wird „%s-2“, auch ohne dass eine Seite ihn hat',
+    (pfad) => {
+      expect(freierPfad(pfad, [])).toBe(`${pfad}-2`);
+      expect(SLUG.test(freierPfad(pfad, []))).toBe(true);
+    },
+  );
+  it('ist die Ausweichadresse auch belegt, geht es weiter (-3)', () => {
+    expect(freierPfad('beitraege', ['beitraege-2'])).toBe('beitraege-3');
+  });
+  it('eine neue Seite „Beiträge“ bekommt „beitraege-2“ – nie die Adresse, die die Website selbst braucht', () => {
+    expect(neueLeereSeite('Beiträge', [], idZaehler()).pfad).toBe('beitraege-2');
+    expect(neueLeereSeite('Bilder', [], idZaehler()).pfad).toBe('bilder-2');
   });
 });
 

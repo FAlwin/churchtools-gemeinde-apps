@@ -54,7 +54,7 @@ export function bildIdAusAdresse(adresse: unknown): string | null {
   return m ? m[1] : null;
 }
 
-const masse = (n: unknown): number | undefined =>
+export const masse = (n: unknown): number | undefined =>
   typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20000 ? n : undefined;
 
 /** Was jeder Eintrag der Dateiliste gemeinsam hat – Bilder und Schriften lesen es über `dateiAus`. */
@@ -145,7 +145,7 @@ export function ablageSchriftenAus(roh: unknown): AblageSchrift[] {
 }
 
 /** Ein `BildRef` ohne die Felder, die `undefined` sind (das Modell kennt sie nur, wenn sie da sind). */
-function ohneLeere(b: BildRef): BildRef {
+export function ohneLeere(b: BildRef): BildRef {
   const r: BildRef = { id: b.id };
   if (b.breite !== undefined) r.breite = b.breite;
   if (b.hoehe !== undefined) r.hoehe = b.hoehe;

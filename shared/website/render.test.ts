@@ -1,7 +1,21 @@
+// @vitest-environment jsdom
+/// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
 import { describe, expect, it } from 'vitest';
 import { baustein, einstellungen, kontext, menue, seite, seiteMit } from './website.testdaten';
 import { BAUSTEIN_TYPEN, type Baustein, type Link, type Seite } from './modell';
-import { renderBaustein, renderSeite, standardAdresse, type RenderKontext } from './render';
+import {
+  BEITRAG_BREITEN,
+  BILD_BREITEN,
+  renderBaustein,
+  renderBildansicht,
+  renderSeite,
+  standardAdresse,
+  type Beitrag,
+  type RenderKontext,
+} from './render';
+import { beitraegeAusCt, termineAusCt } from './beitraegeTermine';
+import { ctBeitrag, ctTermin } from './beitraegeTermine.testutil';
 
 const BOESE_TEXT = '<script>alert(1)</script>';
 const BOESE_ATTR = '" onerror="alert(1)" x="';
@@ -12,13 +26,20 @@ function vollerKontext(o: Partial<RenderKontext> = {}): RenderKontext {
   const bild = { id: 'b1', breite: 1600, hoehe: 900 };
   return kontext({
     beitraege: [
-      { id: '1', titel: 'Alt', text: 'Alter Text', datum: '2026-01-05T10:00:00Z', gruppenId: 7 },
+      {
+        id: '1',
+        titel: 'Alt',
+        text: 'Alter Text',
+        datum: '2026-01-05T10:00:00Z',
+        gruppenId: 7,
+        bilder: [],
+      },
       {
         id: '2',
         titel: 'Neu',
         text: 'Neuer **Text**',
         datum: '2026-03-05T10:00:00Z',
-        bild,
+        bilder: [{ bild }],
         gruppenId: 8,
       },
     ],
@@ -114,7 +135,7 @@ describe('renderBaustein', () => {
           kalenderId: 1,
         },
       ],
-      beitraege: [{ id: 'x', titel: 'Spät', text: 't', datum: '2026-07-01T23:30:00Z' }],
+      beitraege: [{ id: 'x', titel: 'Spät', text: 't', datum: '2026-07-01T23:30:00Z', bilder: [] }],
     });
     const termin = renderBaustein(baustein('termine', { kalender: [1] }), k);
     expect(termin).toContain('Do, 02.07.2026, 01:30 – 02:30 Uhr');
@@ -146,7 +167,9 @@ describe('renderBaustein', () => {
         kalenderId: 1,
       },
     ];
-    const beitraege = [{ id: 'x', titel: 'Spät', text: 't', datum: '2026-07-02T02:00:00Z' }];
+    const beitraege = [
+      { id: 'x', titel: 'Spät', text: 't', datum: '2026-07-02T02:00:00Z', bilder: [] },
+    ];
     const k = kontext({ termine, beitraege, zeitzone: 'America/New_York' });
     expect(renderBaustein(baustein('termine', { kalender: [1] }), k)).toContain(
       'Mi, 01.07.2026, 22:00 – 23:00 Uhr',
@@ -176,11 +199,13 @@ describe('renderBaustein', () => {
     expect(html).toContain('Mo, 03.08.2026 – Fr, 07.08.2026');
   });
 
-  it('Beiträge: neueste zuerst, Gruppenfilter, Anzahl, Markdown im Text', () => {
+  it('Beiträge: neueste zuerst, Gruppenfilter, Anzahl, Text als reiner Text (kein Markdown)', () => {
     const k = vollerKontext();
     const alle = renderBaustein(baustein('beitraege', { anzahl: 5 }), k);
     expect(alle.indexOf('Neu')).toBeLessThan(alle.indexOf('Alt'));
-    expect(alle).toContain('<strong>Text</strong>');
+    // Beiträge aus ChurchTools sind reiner Text: Sternchen bleiben Sternchen (der alte Test erwartete hier `<strong>`).
+    expect(alle).toContain('Neuer **Text**');
+    expect(alle).not.toContain('<strong>');
     const gruppe7 = renderBaustein(baustein('beitraege', { gruppen: [7] }), k);
     expect(gruppe7).toContain('Alter Text');
     expect(gruppe7).not.toContain('Neuer');
@@ -380,7 +405,15 @@ describe('Schutz vor Einschleusen (XSS)', () => {
     ];
     const k = vollerKontext({
       bildAdresse: (b, breite) => `/x/${b.id}-${breite}.jpg`,
-      beitraege: [{ id: BOESE_ATTR, titel: BOESE_TEXT, text: BOESE_TEXT, datum: BOESE_ATTR, bild }],
+      beitraege: [
+        {
+          id: BOESE_ATTR,
+          titel: BOESE_TEXT,
+          text: BOESE_TEXT,
+          datum: BOESE_ATTR,
+          bilder: [{ bild, beschreibung: BOESE_ATTR }],
+        },
+      ],
       termine: [
         {
           titel: BOESE_TEXT,
@@ -555,5 +588,262 @@ describe('renderSeite', () => {
     const doc = renderSeite(seite(), kontext());
     expect(doc).toContain('<main id="inhalt" class="w-seite">');
     expect(doc).not.toContain('<nav');
+  });
+});
+
+// ── Beiträge, Termine und Bildansicht (W5-5-2) – die Daten kommen aus den Erzeugern, nicht aus Literalen ──────────────────────
+
+/** Ein Beitrag mit `n` Bildern, so wie `beitraegeAusCt` ihn aus der Rohform liest. */
+function beitragMit(n: number, o: Parameters<typeof ctBeitrag>[0] = {}): Beitrag {
+  const bilder = Array.from({ length: n }, (_, i) => 4010 + i);
+  return beitraegeAusCt([ctBeitrag({ bilder, ...o })])[0];
+}
+const MIT_ANSICHT = { bildansichtAdresse: (b: Beitrag) => `/beitraege/${b.id}/` };
+const beitraegeHtml = (b: Beitrag[], o: Partial<RenderKontext> = {}) =>
+  renderBaustein(baustein('beitraege', { anzahl: 10 }), kontext({ beitraege: b, ...o }));
+const anzahlIn = (html: string, muster: RegExp) => html.match(muster)?.length ?? 0;
+
+describe('Beiträge nach dem Entwurf W5-5-1', () => {
+  it('Kopfzeile „Gruppe · Datum“, Titel, ganzer Text, Anker „w-beitrag-<id>“ – keine Klassen-Zusätze des Entwurfs', () => {
+    const html = beitraegeHtml([beitragMit(0, { id: 22 })]);
+    expect(html).toContain('<div class="w-beitraege">');
+    expect(html).toContain('<article class="w-beitrag" id="w-beitrag-22">');
+    expect(html).toContain(
+      '<p class="w-beitrag-kopf">Gemeindeinfos · <time datetime="2026-12-15T10:16:03Z">15.12.2026</time></p>',
+    );
+    expect(html).toContain('<h3 class="w-beitrag-titel">Gartentag im Advent</h3>');
+    expect(html).toContain('<p>Liebe Gemeinde,</p><p>Danke für alles!</p>');
+    expect(html).not.toMatch(/--liste|--voll|w-beitrag-bild\b/);
+  });
+
+  it('ohne Gruppenname nur das Datum, ohne Titel kein <h3>, ohne Bilder kein Bilderblock', () => {
+    const b = beitragMit(0, { titel: '  ', gruppe: null });
+    const html = beitraegeHtml([b]);
+    expect(html).toContain('<p class="w-beitrag-kopf"><time datetime=');
+    expect(html).not.toContain('<h3');
+    expect(html).not.toContain('w-beitrag-bilder');
+  });
+
+  it('Text ist reiner Text: ein Link wird erkannt, Markdown nicht gedeutet', () => {
+    const b = beitragMit(0, { inhalt: 'Mehr: https://beispiel.de/x.\n**nicht fett**' });
+    const html = beitraegeHtml([b]);
+    expect(html).toContain(
+      '<a href="https://beispiel.de/x" rel="noopener">https://beispiel.de/x</a>.<br>**nicht fett**',
+    );
+    expect(html).not.toContain('<strong>');
+  });
+
+  it('Bilderblock: 1, 2, 3 und 4 Bilder – die Klasse zählt, jede Kachel führt zu „<Ansicht>#bild-<n>“; nichts von „+N“', () => {
+    for (const n of [1, 2, 3, 4]) {
+      const html = beitraegeHtml([beitragMit(n, { id: 22 })], MIT_ANSICHT);
+      expect(html, String(n)).toContain(`<div class="w-beitrag-bilder w-beitrag-bilder--${n}">`);
+      expect(anzahlIn(html, /class="w-beitrag-kachel"/g), String(n)).toBe(n);
+      for (let i = 1; i <= n; i++)
+        expect(html).toContain(`<a class="w-beitrag-kachel" href="/beitraege/22/#bild-${i}">`);
+      expect(html, String(n)).not.toContain('w-beitrag-mehr');
+    }
+  });
+
+  it('ab 5 Bildern vier Kacheln, auf der vierten „+N“ (N = Anzahl − 4); der Alternativtext nennt die weiteren Bilder', () => {
+    const fuenf = beitraegeHtml([beitragMit(5)], MIT_ANSICHT);
+    expect(anzahlIn(fuenf, /class="w-beitrag-kachel"/g)).toBe(4);
+    expect(fuenf).toContain('<span class="w-beitrag-mehr" aria-hidden="true">+1</span>');
+    expect(fuenf).toContain(
+      'alt="Bild 4 von 5 zu „Gartentag im Advent“ – 1 weiteres Bild ansehen"',
+    );
+    expect(fuenf).not.toContain('Bild 5 von 5');
+    const sechs = beitraegeHtml([beitragMit(6)], MIT_ANSICHT);
+    expect(anzahlIn(sechs, /class="w-beitrag-kachel"/g)).toBe(4);
+    expect(sechs).toContain('aria-hidden="true">+2</span>');
+    expect(sechs).toContain(
+      'alt="Bild 4 von 6 zu „Gartentag im Advent“ – 2 weitere Bilder ansehen"',
+    );
+    // Genau eine „+N“-Kachel, und es ist die letzte.
+    expect(anzahlIn(sechs, /w-beitrag-mehr/g)).toBe(1);
+    expect(sechs.indexOf('w-beitrag-mehr')).toBeGreaterThan(sechs.indexOf('Bild 3 von 6'));
+  });
+
+  it('Alternativtext: die Beschreibung aus ChurchTools, sonst „Bild 2 von 6 zu „Titel““ (ohne Titel „Bild 2 von 6“)', () => {
+    const mit = beitragMit(3, { beschreibungen: { 4011: 'Die Gruppe beim Laubharken' } });
+    const html = beitraegeHtml([mit]);
+    expect(html).toContain('alt="Bild 1 von 3 zu „Gartentag im Advent“"');
+    expect(html).toContain('alt="Die Gruppe beim Laubharken"');
+    expect(html).toContain('alt="Bild 3 von 3 zu „Gartentag im Advent“"');
+    const ohneTitel = beitraegeHtml([beitragMit(2, { titel: '' })]);
+    expect(ohneTitel).toContain('alt="Bild 2 von 2"');
+    // Beschreibung UND „+N“: beides steht im Alternativtext der vierten Kachel.
+    const sechs = beitragMit(6, { beschreibungen: { 4013: 'Kaffeetafel' } });
+    expect(beitraegeHtml([sechs])).toContain('alt="Kaffeetafel – 2 weitere Bilder ansehen"');
+  });
+
+  it('ohne Bildansicht-Adresse (Vorschau) oder mit leerer sind die Kacheln keine Links', () => {
+    for (const o of [{}, { bildansichtAdresse: () => '' }]) {
+      const html = beitraegeHtml([beitragMit(2)], o);
+      expect(html).toContain('<span class="w-beitrag-kachel">');
+      expect(html).not.toContain('<a class="w-beitrag-kachel"');
+    }
+  });
+
+  it('Beitragsbilder gibt es nur in 480, 800 und 1200 – nie in 1600, auch wenn das Bild breiter ist; alles andere bleibt bei BILD_BREITEN', () => {
+    expect(BEITRAG_BREITEN).toEqual([480, 800, 1200]);
+    const k = kontext({ beitraege: [beitragMit(2)], ...MIT_ANSICHT });
+    const gefragt: number[] = [];
+    k.bildAdresse = (bild, breite) => {
+      gefragt.push(breite);
+      return `/b/${bild.id}-${breite}`;
+    };
+    // Ein Bild mit Maßen: im Beitrag nehmen wir sie nicht an (die Liste von ChurchTools nennt keine), darum alle Breiten der Liste.
+    renderBaustein(baustein('beitraege', { anzahl: 10 }), k);
+    expect(new Set(gefragt)).toEqual(new Set(BEITRAG_BREITEN));
+    // Ein Bild MIT Maßen (das Terminbild) bekommt keine 1600er, obwohl es 1600 breit ist.
+    const termin = { ...termineAusCt([ctTermin({ bild: 4020 })])[0] };
+    termin.bild = { id: termin.bild!.id, breite: 1600, hoehe: 900 };
+    const breiten: number[] = [];
+    renderBaustein(
+      baustein('termine', { kalender: [7] }),
+      kontext({
+        termine: [{ ...termin, beschreibung: 'Text' }],
+        bildAdresse: (_b, w) => (breiten.push(w), `/b-${w}`),
+      }),
+    );
+    expect(new Set(breiten)).toEqual(new Set(BEITRAG_BREITEN));
+    // Und ein Bild-Baustein bleibt bei BILD_BREITEN.
+    const baustein1600: number[] = [];
+    renderBaustein(
+      baustein('bild', { bild: { id: 'x', breite: 1600, hoehe: 900 } }),
+      kontext({ bildAdresse: (_b, w) => (baustein1600.push(w), `/b-${w}`) }),
+    );
+    expect(new Set(baustein1600)).toEqual(new Set(BILD_BREITEN));
+  });
+});
+
+describe('Termine nach dem Entwurf W5-5-1', () => {
+  const termineHtml = (roh: object[]) =>
+    renderBaustein(
+      baustein('termine', { kalender: [7], anzahl: 10 }),
+      kontext({ termine: termineAusCt(roh) }),
+    );
+
+  it('ohne Beschreibung und ohne Bild kein „Mehr“; mit Untertitel steht er unter dem Titel', () => {
+    const html = termineHtml([ctTermin({ untertitel: 'mit Kinderprogramm' })]);
+    expect(html).not.toContain('<details');
+    expect(html).toContain(
+      '<h3 class="w-termin-titel">Gebetsabend</h3><p class="w-termin-untertitel">mit Kinderprogramm</p><p class="w-termin-wann"><time datetime="2026-12-16T18:30:00Z">',
+    );
+    expect(termineHtml([ctTermin()])).not.toContain('w-termin-untertitel');
+  });
+
+  it('mit Beschreibung: zugeklapptes „Mehr“ (nie „open“) mit dem Text als reinem Text', () => {
+    const html = termineHtml([
+      ctTermin({ beschreibung: 'Ein Nachmittag.\nKuchen: https://beispiel.de/fest' }),
+    ]);
+    expect(html).toContain(
+      '<details class="w-termin-mehr"><summary>Mehr</summary><div class="w-termin-beschreibung">',
+    );
+    expect(html).not.toMatch(/<details[^>]* open/);
+    expect(html).toContain(
+      '<p>Ein Nachmittag.<br>Kuchen: <a href="https://beispiel.de/fest" rel="noopener">',
+    );
+    expect(html).not.toContain('<img'); // ohne Bild kein Bild
+  });
+
+  it('mit Bild: das Bild (alt="") steht vor dem Text; nur ein Bild genügt für „Mehr“', () => {
+    const mitBeidem = termineHtml([ctTermin({ beschreibung: 'Text', bild: 4020 })]);
+    expect(mitBeidem).toMatch(
+      /<div class="w-termin-beschreibung"><img class="w-termin-bild"[^>]* alt=""[^>]*><p>Text<\/p>/,
+    );
+    const nurBild = termineHtml([ctTermin({ bild: 4020 })]);
+    expect(nurBild).toContain('<summary>Mehr</summary>');
+    expect(nurBild).toContain('class="w-termin-bild"');
+  });
+
+  it('der Termin bleibt sonst wie bisher: Datumskachel, <time>, Ort', () => {
+    const html = termineHtml([ctTermin()]);
+    expect(html).toContain(
+      '<div class="w-termin-datum"><span class="w-tag">16</span><span class="w-monat">DEZ</span></div>',
+    );
+    expect(html).toContain('Mi, 16.12.2026, 19:30 – 21:00 Uhr');
+    expect(html).toContain('<p class="w-ort">Gemeindehaus, kleiner Saal</p>');
+  });
+});
+
+describe('renderBildansicht (E-W58)', () => {
+  const ansicht = (b: Beitrag, o: Partial<RenderKontext> = {}) =>
+    renderBildansicht(b, '/#w-beitrag-22', kontext(o));
+  const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+  it('ein vollständiges Dokument ohne Seitenkopf, Fußzeile und Skript; Titel „Bilder: <Titel> – <Gemeinde>“', () => {
+    const html = ansicht(beitragMit(6));
+    expect(html.startsWith('<!doctype html>\n<html lang="de">')).toBe(true);
+    expect(html).toContain('<title>Bilder: Gartentag im Advent – Beispielgemeinde</title>');
+    expect(html).toContain('<body class="w-ba">');
+    expect(html).not.toMatch(/<script|<nav|<footer|w-kopf\b|w-fuss/);
+    expect(anzahlIn(html, /<head>/g)).toBe(1);
+  });
+
+  it('immer noindex – auch wenn die Einstellungen es erlauben – und nur einmal, wenn sie es ohnehin verlangen', () => {
+    const erlaubt = ansicht(beitragMit(2), { einstellungen: einstellungen({ noindex: false }) });
+    expect(anzahlIn(erlaubt, /<meta name="robots" content="noindex">/g)).toBe(1);
+    const verlangt = ansicht(beitragMit(2), { einstellungen: einstellungen({ noindex: true }) });
+    expect(anzahlIn(verlangt, /<meta name="robots"/g)).toBe(1);
+    // Zur Gegenprobe: eine Seite der Website bleibt bei den Einstellungen.
+    expect(renderSeite(seite(), kontext())).not.toContain('noindex');
+  });
+
+  it('Kopf: „Gruppe · Datum“, Titel als h1, „×“ mit Beschriftung und Ziel „zurück“', () => {
+    const d = doc(ansicht(beitragMit(2)));
+    expect(d.querySelector('.w-ba-kopf .w-beitrag-kopf')?.textContent).toBe(
+      'Gemeindeinfos · 15.12.2026',
+    );
+    expect(d.querySelector('h1')?.textContent).toBe('Gartentag im Advent');
+    const zu = d.querySelector('a.w-ba-zu');
+    expect(zu?.getAttribute('aria-label')).toBe('Bilder schließen');
+    expect(zu?.getAttribute('href')).toBe('/#w-beitrag-22');
+  });
+
+  it('ohne Titel heißt die Überschrift „Bilder“, der Titel des Dokuments auch', () => {
+    const html = ansicht(beitragMit(2, { titel: '' }));
+    expect(doc(html).querySelector('h1')?.textContent).toBe('Bilder');
+    expect(html).toContain('<title>Bilder – Beispielgemeinde</title>');
+  });
+
+  it('eine Figur je Bild („bild-1“ …), Pfeile als Sprunglinks, „2 von 6“; kein Pfeil über den Rand', () => {
+    const d = doc(ansicht(beitragMit(6)));
+    const figuren = [...d.querySelectorAll('figure.w-ba-bild')];
+    expect(figuren.map((f) => f.id)).toEqual([
+      'bild-1',
+      'bild-2',
+      'bild-3',
+      'bild-4',
+      'bild-5',
+      'bild-6',
+    ]);
+    expect(figuren[1].querySelector('figcaption')?.textContent).toBe('2 von 6');
+    const pfeile = (f: Element) =>
+      [...f.querySelectorAll('a.w-ba-pfeil')].map((a) => a.getAttribute('href'));
+    expect(pfeile(figuren[0])).toEqual(['#bild-2']);
+    expect(pfeile(figuren[1])).toEqual(['#bild-1', '#bild-3']);
+    expect(pfeile(figuren[5])).toEqual(['#bild-5']);
+    expect(figuren[1].querySelector('.w-ba-pfeil--weiter')?.getAttribute('aria-label')).toBe(
+      'Nächstes Bild',
+    );
+    expect(figuren[1].querySelector('.w-ba-pfeil--zurueck')?.getAttribute('aria-label')).toBe(
+      'Voriges Bild',
+    );
+  });
+
+  it('bei einem Bild weder Pfeile noch Zählung; das erste Bild lädt sofort, die übrigen träge', () => {
+    const eins = doc(ansicht(beitragMit(1)));
+    expect(eins.querySelectorAll('.w-ba-pfeil, figcaption').length).toBe(0);
+    const viele = [...doc(ansicht(beitragMit(3))).querySelectorAll('figure img')];
+    expect(viele.map((i) => i.getAttribute('loading'))).toEqual([null, 'lazy', 'lazy']);
+  });
+
+  it('der Alternativtext ist derselbe wie in der Kachel (Beschreibung, sonst „Bild n von N zu …“)', () => {
+    const b = beitragMit(2, { beschreibungen: { 4011: 'Das Team' } });
+    const bilder = [...doc(ansicht(b)).querySelectorAll('figure img')].map((i) =>
+      i.getAttribute('alt'),
+    );
+    expect(bilder).toEqual(['Bild 1 von 2 zu „Gartentag im Advent“', 'Das Team']);
   });
 });

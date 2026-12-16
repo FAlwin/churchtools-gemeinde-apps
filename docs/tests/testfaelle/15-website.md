@@ -920,3 +920,25 @@ mit **Kategorie sehen, Daten sehen, anlegen und ändern** an `baudienst-g<ID>` (
 - **Historie:** neu mit W5-4d-1 (14.12.2026, PR #1368)
 
 </details>
+
+### TF-WEBSITE-28 · Reservierte Adressen: „bilder“, „beitraege“, „v12“ … sind für die Website selbst
+
+**Das brauchst du:** Die Test-Instanz mit eingerichteter Website und ein Konto der Website-Leitung (oder eines Redakteurs – das Fenster „Seite einstellen“ gibt es für beide). Mindestens eine Seite, die nicht die Startseite ist.
+
+**Das muss passieren:**
+
+1. **Fenster „Seite einstellen“:** Bei einer Seite, die nicht die Startseite ist, „Seite einstellen“ öffnen und im Feld **„Adresse“** nacheinander `bilder`, `assets`, `schriften`, `beitraege` und `v12` eintippen. Jedes Mal steht darunter in Rot **„Die Adresse „<Eingabe>“ braucht die Website selbst. Bitte eine andere wählen.“** und **„Fertig“** ist gesperrt. Bei `v12a`, `bilder-2` oder `vorschau` kommt keine Meldung.
+2. **Andere Meldung bleibt:** Die Adresse einer anderen Seite eintippen: Es erscheint weiter „Diese Adresse hat schon eine andere Seite.“ (nicht die neue Meldung).
+3. **Neue Seite:** Über „Neue Seite“ eine Seite mit dem Titel **„Beiträge“** anlegen. Unter dem Feld steht die Adresse **`/beitraege-2/`**, nicht `/beitraege/`; ebenso wird aus „Bilder“ die Adresse `/bilder-2/`.
+4. **Startseite:** Die Startseite zeigt weiter „Die Startseite hat immer die Adresse „/“.“ – ihr Adressfeld ist gesperrt, es gibt keine Meldung.
+5. **Bestehende Seite:** Hat eine schon veröffentlichte Seite eine dieser Adressen (z. B. von vor dieser Änderung), wird sie weiter ausgeliefert; der Bau-Dienst nennt sie in seinen Warnungen: **„Die Adresse „<…>“ der Seite „<Titel>“ braucht die Website selbst. Bitte unter „Seite einstellen“ eine andere wählen.“** Beim Speichern dieser Seite meldet der Editor denselben Text und speichert nicht, bis die Adresse geändert ist – bei jeder anderen Seite nicht.
+6. **Handy-Breite:** Die Meldung bricht um, nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/website/modell.ts`, `shared/website/seitenListe.ts`, `shared/website/bearbeiten.ts`, `website/src/SeiteEinstellen.tsx`, `website/src/NeueSeite.tsx`, `shared/website/bau/websiteBauen.ts`
+- **Automatisiert:** weitgehend – `shared/website/modell.test.ts` (Gesamtprüfung je reserviertem Namen, Startseite ausgenommen, ähnliche Namen frei), `shared/website/seitenListe.test.ts` (`freierPfad`, neue Seite), `shared/website/bearbeiten.test.ts` (blockiert nur die eigene Seite), `website/src/Seitenarbeit.test.tsx` (Meldung im Fenster samt gesperrtem „Fertig“ je Name), `shared/website/bau/websiteBauen.beitraege.test.ts` (der Bau warnt, jeder oberste Ordner des Baus ist reserviert), `baudienst/src/webspace.test.ts` (Versionsordner des Dienstes); nur von Hand: wie die Meldung am echten Bildschirm aussieht (Schritt 6; ob der Bau-Dienst die Warnung zeigt, Schritt 5)
+- **Historie:** neu mit W5-5-2 (16.12.2026)
+
+</details>

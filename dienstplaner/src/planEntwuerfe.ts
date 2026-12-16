@@ -183,7 +183,7 @@ export function zauberEingeplant(
   for (const [k, e] of daten.entwuerfe) {
     const tag = tagJe.get(e.ort.eventId);
     if (daten.gruppeJe.get(k) !== g.gruppe.id || !tag || e.ziel.art !== 'person') continue;
-    out.push({ personId: e.ziel.personId, tag });
+    out.push({ personId: e.ziel.personId, tag, ort: k, entwurf: true });
   }
   return out;
 }

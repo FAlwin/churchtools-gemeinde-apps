@@ -1,0 +1,146 @@
+// Abschnitt „Zauberstab“ in den Einstellungen (Z1-1, Entwurf z1-zauberstab-regeln.html Bild 2) – nur Tokens aus ui/design.
+@use '@ui/design/mixins' as m;
+
+.abschnitt {
+  margin-top: 20px;
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 16px;
+  }
+}
+
+.wahl {
+  @include m.eingabefeld;
+  padding: 4px 8px;
+  font-size: 14px;
+}
+
+.leise {
+  margin: 6px 0 0;
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.fehler {
+  margin: 8px 0 0;
+  color: var(--red);
+  font-size: 14px;
+}
+
+.feldName {
+  display: block;
+  margin: 14px 0 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.zahl {
+  @include m.eingabefeld;
+  width: 76px;
+  padding: 4px 8px;
+  font-size: 14px;
+  text-align: right;
+}
+
+.standard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-size: 14px;
+  }
+}
+
+// Im kleinen Fenster (Handy) stehen „mindestens“ und „höchstens“ untereinander – die Felder beginnen bündig, egal wie lang
+// die Beschriftung ist: ein Raster aus Beschriftung | Feld, die Labels lösen sich dafür in ihre Teile auf.
+.untereinander {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  gap: 8px 12px;
+
+  label {
+    display: contents;
+  }
+}
+
+// Die Tabelle: Person | mindestens | höchstens | Standard. Am Handy nur Person und die Kurzform „1–3“.
+.personen {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px 76px 90px;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--hair);
+    color: var(--text);
+    font-size: 14px;
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+
+  @media (max-width: 759px) {
+    li {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+}
+
+.kopfZeile {
+  color: var(--text2) !important;
+  font-size: 12.5px !important;
+
+  span {
+    text-align: right;
+  }
+  span:first-child {
+    text-align: left;
+  }
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rechts {
+  text-align: right;
+}
+
+.mitFehler {
+  background: var(--bg);
+}
+
+.zeilenFehler {
+  grid-column: 1 / -1;
+  color: var(--red);
+  font-size: 13px;
+}
+
+.keinMitglied {
+  color: var(--text2);
+  font-size: 12.5px;
+}

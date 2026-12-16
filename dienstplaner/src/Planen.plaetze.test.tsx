@@ -8,6 +8,7 @@ import type { RohTermin } from '@shared/dienstplan/termine';
 import { nachgebaut } from './entwurfAnschluss.testutil';
 import { katalogAus, type DiensteKatalog } from './planEntwuerfe';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 
@@ -80,6 +81,7 @@ function zeige(kalender = '1', katalog: DiensteKatalog | null = katalogAus(START
   const laden = vi.fn(() => Promise.resolve(VORLAGEN));
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: plan(kalender), wochen: 8 }}
       handy={false}
       onNochmal={() => {}}
@@ -209,6 +211,7 @@ describe('Planen – Plätze-Fach und ausgeblendete Dienste (Wunsch 10)', () => 
     );
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: zweiDienste, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}

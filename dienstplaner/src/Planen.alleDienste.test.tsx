@@ -8,6 +8,7 @@ import { nachgebaut } from './entwurfAnschluss.testutil';
 import { ladeTermin, ladeZeitraum } from './ladeTermine';
 import { katalogAus } from './planEntwuerfe';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { startFuer } from './start.testutil';
 
 /**
@@ -72,6 +73,7 @@ const zeige = (plan: Plan, anzahl = vi.fn(), handy = false) => {
   );
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}

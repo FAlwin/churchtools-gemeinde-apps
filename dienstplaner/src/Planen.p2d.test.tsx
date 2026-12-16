@@ -11,6 +11,7 @@ import { abwesenheitenAus } from '@shared/dienstplan/personenDaten';
 import { ALWIN, daten, entwurf, nachgebaut } from './entwurfAnschluss.testutil';
 import type { EntwurfAnschluss } from './ladeEntwuerfe';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 
@@ -190,6 +191,7 @@ function Huelle({
   const [plan, setPlan] = useState(() => planFuer(start, 2, !ohneGast));
   return (
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

@@ -4,6 +4,8 @@ import { LiedZugriffKontext } from '@ui/lied/liedZugriff';
 import { dienstplanerLiedZugriff, liedAbfragen } from './liedZugriff';
 import { ErweiterungsSeite, type SeitenZustand } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
+import { ApiError } from '@ui/ct/fehler';
+import { ladeZauberRegeln, speichereZauberRegeln } from './ladeZauberRegeln';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import {
   eigeneDienste,
@@ -20,6 +22,7 @@ import { Planen } from './Planen';
 import { katalogAus } from './planEntwuerfe';
 import { ladeTerminVorlagen } from './ladeBeiwerk';
 import { ladePersonen } from './ladePersonen';
+import { ladeNamen } from './verantwortliche';
 import { ERINNERN } from './ladeErinnern';
 import { ladeAbfragen, speichereAbfragen } from './ladeAbfragen';
 import { ladeAntwortenMitArt } from './useAbfrageRegeln';
@@ -258,6 +261,31 @@ function Dienstplaner() {
     [start],
   );
 
+  // Die Mitglieder einer Dienstgruppe für die Tabelle „Zauberstab“ in den Einstellungen (Z1-1): alle ChurchTools-Gruppen ihrer
+  // Dienste, jede Person einmal. Eine Gruppe, die nicht ankam, ist ein Fehler (der Abschnitt bietet „Nochmal versuchen“); eine,
+  // deren Mitglieder man nicht sehen darf, bleibt draußen.
+  const zauberMitglieder = useCallback(
+    async (dienstgruppeId: number) => {
+      if (!start) throw new Error('kein Start');
+      const heute = heuteImKalender();
+      const daten = await personenLaden(
+        gruppenIdsDerDienste(start.dienste.values(), dienstgruppeId),
+        heute,
+        heute,
+      );
+      const je = new Map<number, string>();
+      for (const g of daten.values()) {
+        if (g.art === 'fehler') throw new ApiError(502, g.text);
+        if (g.mitglieder === 'verborgen') continue;
+        for (const m of g.mitglieder) je.set(m.id, m.name);
+      }
+      return [...je]
+        .map(([id, name]) => ({ id, name }))
+        .sort((x, y) => x.name.localeCompare(y.name, 'de'));
+    },
+    [start, personenLaden],
+  );
+
   // Die Antworten aus „Verfügbarkeit“ für „Personen“ (E5c-3) – nur die Dienstgruppen, die man planen darf: Fremde Antworten
   // zeigt die App sonst nur Planern. Mitglieder lesen nur die Markierungen „Vertretung gesucht“ ihrer eigenen Dienstgruppen
   // (E5c-6, `useVertretung`). Stabil, solange der Start gleich bleibt.
@@ -410,6 +438,7 @@ function Dienstplaner() {
                   vertretung={vertretung}
                   entwuerfe={entwuerfe}
                   ladeAntworten={antwortenLaden}
+                  ladeZeitraum={zeitraumLaden}
                   heute={heuteImKalender()}
                   handy={handy}
                   liveStart={liveAusAdresse(hash)}
@@ -530,6 +559,12 @@ function Dienstplaner() {
                       anschluss: ctEinrichten,
                       gruppenIds: (id) => gruppenIdsDerDienste(start.dienste.values(), id),
                     },
+                  }}
+                  zauber={{
+                    lesen: ladeZauberRegeln,
+                    speichern: speichereZauberRegeln,
+                    mitglieder: zauberMitglieder,
+                    namen: ladeNamen,
                   }}
                   onGeaendert={einstellungenMelden}
                 />

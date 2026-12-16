@@ -80,6 +80,8 @@ export interface BlockStand {
 }
 
 export interface ZielQuelle {
+  /** Wie `bereit`, aber nur für die Folge (Z1-2) – für viele Tage, deren Ziel nicht gezeigt wird (die Matrix). */
+  folgeBereit: (gruppen: readonly number[], tage: readonly string[]) => Promise<void>;
   /** Lädt, was fehlt (Regeln der Gruppen, Blöcke der Tage), und meldet sich, wenn alles entschieden ist. Wirft nie. */
   bereit: (gruppen: readonly number[], tage: readonly string[]) => Promise<void>;
   regel: (gruppeId: number) => RegelLage;
@@ -108,7 +110,7 @@ const schl = (b: Pick<ZielBlock, 'von' | 'bis'>) => `${b.von}|${b.bis}`;
 const diensttageJe = new WeakMap<Plan, Map<number, string[]>>();
 function diensttageGemerkt(plan: Plan, g: number): string[] {
   let je = diensttageJe.get(plan);
-  if (!je) diensttageJe.set(plan, (je = new Map()));
+  if (!je) diensttageJe.set(plan, (je = new Map<number, string[]>()));
   let t = je.get(g);
   if (!t) je.set(g, (t = diensttageAus(plan, g)));
   return t;
@@ -223,30 +225,45 @@ export function useZielLage({
       return { art: l.art };
     };
 
-  const bereit = async (gruppen: readonly number[], tage: readonly string[]): Promise<void> => {
+  /** Die Quartale der Folge für die Tage: erst das des Tages, dann je Richtung weiter, bis genug Diensttage bekannt sind. */
+  const folgeLaden = async (g: number, f: FolgeRegel, tage: readonly string[]): Promise<void> => {
+    await Promise.all(
+      tage.map(async (t) => {
+        // Höchstens zwei Quartale je Richtung – sechs Runden sind mehr als genug und halten eine Schleife sicher an.
+        for (let runde = 0; runde < 6; runde++) {
+          const s = folgeSicht(t, f.max, quartalVon(g));
+          if (s.laden.length === 0) return;
+          await Promise.all(s.laden.map((b) => blockLaden(b)));
+        }
+      }),
+    );
+  };
+
+  /** Regeln laden; dann `nutze` für die Gruppen mit der jeweiligen Regel. */
+  const fuerGruppen = async (
+    gruppen: readonly number[],
+    nutze: (g: number, r: Extract<RegelLage, { art: 'an' }>) => Promise<void>,
+  ): Promise<void> => {
     await Promise.all(
       gruppen.map(async (g) => {
         await regelLaden(g);
         const r = regelRef.current.get(g);
-        if (r?.art !== 'an') return;
-        const ziel = r.regel.an ? r.regel : null;
-        const f = r.folge ?? null;
-        await Promise.all(
-          tage.map(async (t) => {
-            if (ziel) await blockLaden(zielBlock(t, ziel.monate));
-            if (!f) return;
-            // Erst das Quartal des Tages, dann je Richtung weiter, bis genug Diensttage bekannt sind (höchstens zwei Quartale
-            // weit). Jedes Quartal kommt über denselben Zwischenspeicher wie das Ziel und wird nie doppelt geladen.
-            for (let runde = 0; runde < 6; runde++) {
-              const s = folgeSicht(t, f.max, quartalVon(g));
-              if (s.laden.length === 0) return;
-              await Promise.all(s.laden.map((b) => blockLaden(b)));
-            }
-          }),
-        );
+        if (r?.art === 'an') await nutze(g, r);
       }),
     );
   };
+
+  const bereit = (gruppen: readonly number[], tage: readonly string[]): Promise<void> =>
+    fuerGruppen(gruppen, async (g, r) => {
+      // Das Ziel und die Folge nutzen denselben Zwischenspeicher: ein Quartal wird nie doppelt geholt.
+      if (r.regel.an) await Promise.all(tage.map((t) => blockLaden(zielBlock(t, r.regel.monate))));
+      if (r.folge) await folgeLaden(g, r.folge, tage);
+    });
+
+  const folgeBereit = (gruppen: readonly number[], tage: readonly string[]): Promise<void> =>
+    fuerGruppen(gruppen, async (g, r) => {
+      if (r.folge) await folgeLaden(g, r.folge, tage);
+    });
 
   // Ein neuer sichtbarer Plan: Blöcke neu holen (Planen lädt nach dem Senden leise neu).
   const erster = useRef(true);
@@ -344,6 +361,7 @@ export function useZielLage({
   return useMemo<ZielQuelle>(
     () => ({
       bereit,
+      folgeBereit,
       regel,
       blockStand,
       anzeige: (g, personId, tag) => {
@@ -385,11 +403,13 @@ export function useZielLage({
           }
         }
         if (neu.length === 0) return;
-        for (const b of neu) {
+        const wieder = neu.map((b) => {
           blockRef.current.delete(schl(b));
           blockP.current.delete(schl(b));
-          void blockLaden(b);
-        }
+          return blockLaden(b);
+        });
+        // Kam das gescheiterte Quartal an, fehlen womöglich weitere dahinter (die Runde brach dort ab).
+        if (f) void Promise.all(wieder).then(() => folgeLaden(g, f, [tag]));
         neuZeichnen();
       },
       folge: (g) => {

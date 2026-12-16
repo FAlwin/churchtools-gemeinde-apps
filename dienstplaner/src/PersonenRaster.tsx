@@ -40,6 +40,7 @@ import { ANZAHL_FARBEN } from './personenFarben';
 import { blockSchluessel, type Sicht } from './planSicht';
 import { useBisUnten } from './useBisUnten';
 import type { ZielQuelle } from './useZielLage';
+import { FOLGE_NICHT_VOLLSTAENDIG } from './zielTexte';
 import { usePersonenDaten } from './usePersonenDaten';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import planen from './Planen.module.scss';
@@ -140,16 +141,19 @@ function GastTag({ g, onKlick }: { g: RasterGast; onKlick?: () => void }) {
 function Legende({
   tags,
   mitFarben,
+  mitFolge,
 }: {
   tags: { name: string; kuerzel: string }[];
   mitFarben: boolean;
+  /** Eine gezeigte Dienstgruppe hat „Nicht zu oft hintereinander“ an (Z1-2). */
+  mitFolge: boolean;
 }) {
   return (
     <div
       className={styles.legende}
       role="group"
       aria-label={
-        tags.length === 0
+        tags.length === 0 && !mitFolge
           ? 'Legende zu den Farben'
           : mitFarben
             ? 'Legende zu den Farben und Tags'
@@ -157,6 +161,14 @@ function Legende({
       }
     >
       {mitFarben && <FarbLegende />}
+      {mitFolge && (
+        <span className={styles.legendeZeile}>
+          <span className={styles.legendeEintrag}>
+            <b className={styles.legendeKuerzel}>»3</b>
+            3. Termin in Folge – über der Grenze der Dienstgruppe
+          </span>
+        </span>
+      )}
       {tags.length > 0 && (
         <span className={styles.legendeZeile}>
           <span className={styles.legendeTitel}>Tags:</span>
@@ -312,12 +324,19 @@ export function PersonenRaster({
 
   // Das Ziel je Person (Z1-1): Regeln der Gruppen und der Block des ersten gezeigten Termins – dieselbe Quelle wie „Wer kann?“.
   const zielBereit = ziel?.bereit;
+  const folgeBereit = ziel?.folgeBereit;
   const zielGruppen = antwortGruppen.join(',');
   const zielTag = spalten.length ? plan.spalten[spalten[0]]?.tag : undefined;
+  // „Nicht zu oft hintereinander“ (Z1-2) zeigt sich an JEDEM gezeigten Termin – ihre Quartale kommen für alle Tage.
+  const alleTage = spalten.map((i) => plan.spalten[i]?.tag ?? '').join(',');
   useEffect(() => {
     if (zielBereit && zielTag && zielGruppen !== '')
       void zielBereit(zielGruppen.split(',').map(Number), [zielTag]);
   }, [zielBereit, zielGruppen, zielTag]);
+  useEffect(() => {
+    if (folgeBereit && alleTage !== '' && zielGruppen !== '')
+      void folgeBereit(zielGruppen.split(',').map(Number), alleTage.split(',').filter(Boolean));
+  }, [folgeBereit, zielGruppen, alleTage]);
 
   // Das Fenster zu einem Klick: Warnung (mit „Trotzdem eintragen“) oder „Dienst voll“.
   const [fenster, setFenster] = useState<
@@ -370,6 +389,12 @@ export function PersonenRaster({
     );
   }
   const termine = spalten.map((i) => plan.spalten[i]);
+  // Eine gezeigte Dienstgruppe hat „Nicht zu oft hintereinander“ an: erst dann steht die Zeile in der Legende (Z1-2).
+  const mitFolge =
+    !!ziel &&
+    raster.blocks.some(
+      (b) => b.dienst.dienstgruppeId !== null && ziel.folge(b.dienst.dienstgruppeId) !== undefined,
+    );
   // Die Zeile der Matrix zu jedem Block – der Platz, auf den eingetragen wird, gehört zu ihr.
   const diensteDa = rasterDienste(plan, spalten, gruppen);
   const zeileJe = new Map<number, PlanZeile>(diensteDa.map((x) => [x.zeile.dienst.id, x.zeile]));
@@ -634,6 +659,36 @@ export function PersonenRaster({
     );
   };
 
+  /** „»3“ am Dienst-Tag: der dritte Termin in Folge bei höchstens 2 (Z1-2) – nur an einer Einteilung, nur über der Grenze. */
+  const folgeMarke = (b: RasterBlock, r: RasterZeile, pos: number) => {
+    const g = b.dienst.dienstgruppeId;
+    const zustand = r.zellen[pos].zustand;
+    if (!ziel || g === null || !zustand || zustand === 'zurueck') return null;
+    const f = ziel.folgeAnzeige(g, r.personId, termine[pos].tag);
+    if (!f) return null;
+    return (
+      <span className={styles.folge} role="img" aria-label={f.titel} title={f.titel}>
+        {f.text}
+      </span>
+    );
+  };
+
+  /** „Termine in Folge nicht vollständig geladen“ mit „Nochmal“ – wenn ein Quartal an einem gezeigten Tag nicht ankam. */
+  const folgeHinweis = (b: RasterBlock) => {
+    const g = b.dienst.dienstgruppeId;
+    if (!ziel || g === null) return null;
+    const tag = termine.find((t) => ziel.folgeStand(g, t.tag)?.lage === 'fehler')?.tag;
+    if (!tag) return null;
+    return (
+      <span className={styles.blockFehler} role="alert">
+        {FOLGE_NICHT_VOLLSTAENDIG}
+        <TextKnopf kompakt onClick={() => ziel.nochmal(g, tag)}>
+          Nochmal
+        </TextKnopf>
+      </span>
+    );
+  };
+
   /** Der stille Hinweis „Ziel Okt–Dez“ im Blockkopf – und „Nochmal“, wenn der Block nicht ankam. */
   const zielHinweis = (b: RasterBlock) => {
     const g = b.dienst.dienstgruppeId;
@@ -719,6 +774,7 @@ export function PersonenRaster({
             )}
             {antwort && <span className={styles.vorleser}>{antwort}</span>}
             <Zelle z={z} dienst={b.dienst.name} farbe={farbe(b.dienst.id)} />
+            {folgeMarke(b, r, pos)}
           </td>
         );
       })}
@@ -799,6 +855,7 @@ export function PersonenRaster({
               <span className={styles.blockHinweis}>Antworten nicht sichtbar</span>
             )}
             {zielHinweis(b)}
+            {folgeHinweis(b)}
             {b.mitgliederVerborgen && (
               <span className={styles.blockHinweis}>
                 Mitglieder einer Gruppe nicht sichtbar – es stehen nur die Eingeteilten da
@@ -966,10 +1023,13 @@ export function PersonenRaster({
       {neuFehler && <FehlerKasten fehler={neuFehler} onNochmal={neuLaden} />}
       {antw.fehler && <FehlerKasten fehler={antw.fehler} onNochmal={antw.neuLaden} />}
       {antw.neuFehler && <FehlerKasten fehler={antw.neuFehler} onNochmal={antw.neuLaden} />}
-      {(raster.antwortZahlen.some((z) => z !== null) || raster.tagLegende.length > 0) && (
+      {(raster.antwortZahlen.some((z) => z !== null) ||
+        raster.tagLegende.length > 0 ||
+        mitFolge) && (
         <Legende
           tags={raster.tagLegende}
           mitFarben={raster.antwortZahlen.some((z) => z !== null)}
+          mitFolge={mitFolge}
         />
       )}
       {/* Ziehen (PL-2): nur im Modus „Liste bearbeiten“ tragen die Zeilen einen Griff; ohne ihn bleibt der Rahmen leer. */}

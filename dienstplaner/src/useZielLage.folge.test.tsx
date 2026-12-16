@@ -67,7 +67,7 @@ function hook(
       }),
     {
       initialProps: {
-        plan: SICHTBAR as Plan | null,
+        plan: SICHTBAR,
         daten: null as ReturnType<typeof daten> | null,
       },
     },

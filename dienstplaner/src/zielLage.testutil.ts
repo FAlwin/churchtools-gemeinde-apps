@@ -121,6 +121,7 @@ export function quelleMit(o: {
   const komplett = o.vollstaendig !== false;
   return {
     bereit: vi.fn(() => Promise.resolve()),
+    folgeBereit: vi.fn(() => Promise.resolve()),
     regel: () => regel,
     anzeige: () => o.anzeige ?? null,
     lage: () =>

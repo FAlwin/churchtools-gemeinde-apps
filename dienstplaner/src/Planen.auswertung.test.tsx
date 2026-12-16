@@ -182,7 +182,11 @@ describe('Auswertung – was nicht da ist, wird gesagt', () => {
     const ohne = () => Promise.resolve({ ...ANTWORTEN, sichtbar: new Set<number>() });
     zeige({ ladeAntworten: ohne });
     expect((await zeilen())[0]).toContain('nie abwesend');
-    expect(screen.getByText('Die Antworten dieser Gruppe darfst du nicht sehen.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.',
+      ),
+    ).toBeTruthy();
   });
 
   it('Abwesenheiten nicht sichtbar: in der Technik keine Spalte statt „nie abwesend“', async () => {

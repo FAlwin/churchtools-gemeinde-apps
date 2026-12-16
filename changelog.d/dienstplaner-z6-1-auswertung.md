@@ -5,4 +5,4 @@
 
 ### Geändert (Dienstplaner)
 
-- **Auswertung zählt anders als „Wer wie oft?“:** Sie beginnt mit den nächsten statt den letzten 3 Monaten (der Rückblick bleibt wählbar), ist nach Namen sortiert (Spaltenkopf antippen sortiert um), zählt Entwürfe mit und abgesagte Termine nicht mehr. Im Filter unter „Anzeige“ lassen sich Entwürfe abschalten, Pausierte zeigen und zwei Dienste am selben Tag als einen zählen. Das PDF zählt wie bisher nur, was in ChurchTools steht.
+- **Auswertung zählt anders als „Wer wie oft?“:** Sie beginnt mit den nächsten statt den letzten 3 Monaten (der Rückblick bleibt wählbar), ist nach Namen sortiert (Spaltenkopf antippen sortiert um), zählt Entwürfe für kommende Termine mit und abgesagte Termine nicht mehr. Im Filter unter „Anzeige“ lassen sich Entwürfe abschalten, Pausierte zeigen und zwei Dienste am selben Tag als einen zählen. Das PDF zählt wie bisher nur, was in ChurchTools steht.

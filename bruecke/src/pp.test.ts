@@ -151,6 +151,17 @@ describe('Strom von ProPresenter', () => {
     await strom.stoppen();
   });
 
+  it('stoppen meldet keinen Abriss – ein echter Abriss davor schon', async () => {
+    const { s, log, zustand, strom } = aufbauen();
+    await vi.advanceTimersByTimeAsync(0);
+    s.leitungen[0].schliessen();
+    await vi.advanceTimersByTimeAsync(WARTEN_MS);
+    expect(log.filter((z) => z.includes('Verbindung weg'))).toHaveLength(1);
+    await strom.stoppen();
+    expect(log.filter((z) => z.includes('Verbindung weg'))).toHaveLength(1);
+    expect(zustand.at(-1)).toBe(false);
+  });
+
   it('stoppen beendet die Schleife', async () => {
     const { s, strom } = aufbauen();
     await vi.advanceTimersByTimeAsync(0);

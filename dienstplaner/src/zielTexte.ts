@@ -125,6 +125,16 @@ export const folgeGrund = (f: FolgeWerte, max: number): string =>
 /** Einstellungen › Zauberstab: der zweite Schalter (Z1-2). */
 export const FOLGE_SCHALTER = 'Nicht zu oft hintereinander';
 
+/** „Wichtige Termine zuerst planen“ (Z1-3) – der dritte Schalter. */
+export const VORRANG_SCHALTER = 'Wichtige Termine zuerst planen';
+export const VORRANG_AUS_SATZ =
+  'Aus: Bestimmte Termine bekommen ihre Leute, bevor das Ziel oder die Folge-Grenze erreicht ist.';
+export const VORRANG_AN_SATZ =
+  'Ändert nur die Reihenfolge, in der der Zauberstab die Termine füllt – sonst früher zuerst.';
+export const VORRANG_WOERTER_TITEL = 'Zuerst, wenn der Name enthält:';
+export const VORRANG_EINZELN_SATZ =
+  'Einzelne Termine stellst du im Zauberstab-Fenster am Kopf des Termins ein.';
+
 /** Aus: ein Satz, was der Schalter tut. */
 export const FOLGE_AUS_SATZ =
   'Aus: Der Zauberstab schlägt auch jemanden vor, der dadurch sehr oft direkt hintereinander dran wäre.';

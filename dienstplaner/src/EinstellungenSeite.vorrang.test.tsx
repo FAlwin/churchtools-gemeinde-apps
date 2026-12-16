@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { SpeicherErgebnis, Versioniert } from '@shared/ct/versionierterWert';
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import { STANDARD_BETRIEBSART } from '@shared/ct/liveAgenda';
@@ -131,16 +131,8 @@ function zeige(
 
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
 const schalter = () => screen.getByRole('button', { name: 'Ziel je Person und Zeitraum' });
-const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
-const standardFeld = (wort: 'mindestens' | 'höchstens') =>
-  screen.getByLabelText<HTMLInputElement>(wort);
 const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
-/** Der Abschnitt ist gelesen und aufgeklappt (Ziel an). */
-const aufgeklappt = async () => {
-  await abschnitt();
-  await screen.findByRole('radiogroup', { name: 'Zeitraum' });
-};
 
 afterEach(() => {
   cleanup();
@@ -267,10 +259,10 @@ describe('„Wichtige Termine zuerst planen“ in den Einstellungen', () => {
 });
 
 describe('Einstellungen und Zauberstab-Fenster löschen einander nichts (Z1-3)', () => {
-  const TERMINE = {
+  const TERMINE: ZauberRegeln['vorrang']['termine'] = {
     '7': ['2026-12-24', 'spaeter'],
     '9': ['2026-12-27', 'zuerst'],
-  } as const;
+  };
   const MIT_WAHLEN = (): ZauberRegeln => ({
     ziel: { ...standardRegeln().ziel, an: true, min: 1, max: 3, personen: { '8': [2, null] } },
     folge: { an: true, max: 3 },

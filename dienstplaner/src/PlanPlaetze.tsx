@@ -9,7 +9,7 @@ import {
 import { zielText, type Entwurf } from '@shared/dienstplan/entwuerfe';
 import type { Schild } from '@shared/dienstplan/vertretung';
 import { platzPerson } from '@shared/dienstplan/fokus';
-import { darfPlanen, type EntwurfAmPlatz, type Sicht } from './planSicht';
+import { darfPlanen, type EntwurfAmPlatz, type FolgeMarke, type Sicht } from './planSicht';
 import { useLangDruck } from './useLangDruck';
 import styles from './Planen.module.scss';
 
@@ -27,6 +27,7 @@ export type AmPlatz = Pick<
   | 'ichId'
   | 'fokusId'
   | 'onFokus'
+  | 'folge'
 >;
 
 /**
@@ -63,7 +64,18 @@ export function EinteilPlaetze({
       ichId={am.ichId}
       fokusId={am.fokusId}
       onFokus={am.onFokus}
+      folge={am.folge ? (p) => am.folge?.(i, z, p) ?? null : undefined}
     />
+  );
+}
+
+/** „»3“ hinter dem Namen – orange wie das Ziel über dem Höchstwert (Z1-2). */
+function FolgeZeichen({ m }: { m: FolgeMarke | null | undefined }) {
+  if (!m) return null;
+  return (
+    <span className={styles.folgeZeichen} role="img" aria-label={m.titel} title={m.titel}>
+      {m.text}
+    </span>
   );
 }
 
@@ -80,8 +92,11 @@ export function Plaetze({
   ichId = null,
   fokusId = null,
   onFokus,
+  folge,
 }: {
   plaetze: PlanPlatz[];
+  /** Das Zeichen „»3“ für die Person an einem Platz (Z1-2) – ohne die Funktion steht nichts da. */
+  folge?: (p: PlanPlatz) => FolgeMarke | null;
   /** Entwürfe dieses Dienstes am Termin, deren Platz es nicht mehr gibt (#582) – als Schild darunter. */
   ohnePlatz?: Entwurf[];
   onOhnePlatz?: (e: Entwurf) => void;
@@ -135,6 +150,7 @@ export function Plaetze({
                 eigener={a.entwurf.von.personId === ichId}
                 onOeffnen={oeffnen}
                 fokus={fokusId !== null && platzPerson(p, a)?.personId === fokusId}
+                folge={folge?.(p)}
               />
               {schildZeile}
             </Fragment>
@@ -151,9 +167,15 @@ export function Plaetze({
               frei
             </button>
           ) : p.art !== 'frei' && !p.verborgen && !a && onBelegt ? (
-            <Platz p={p} onAntippen={() => onBelegt(i + 1)} fokusId={fokusId} onFokus={onFokus} />
+            <Platz
+              p={p}
+              onAntippen={() => onBelegt(i + 1)}
+              fokusId={fokusId}
+              onFokus={onFokus}
+              folge={folge?.(p)}
+            />
           ) : (
-            <Platz p={p} fokusId={fokusId} onFokus={onFokus} />
+            <Platz p={p} fokusId={fokusId} onFokus={onFokus} folge={folge?.(p)} />
           );
         if (!a)
           return (
@@ -216,7 +238,9 @@ function EntwurfPlatz({
   eigener,
   onOeffnen,
   fokus,
+  folge,
 }: {
+  folge?: FolgeMarke | null;
   e: Entwurf;
   /** Wer in ChurchTools dort steht (E4-5): wird zurückgezogen bzw. ersetzt. */
   bisher: string | null;
@@ -263,6 +287,7 @@ function EntwurfPlatz({
           {statt && <span className={styles.statt}> statt {statt}</span>}
         </span>
       )}
+      <FolgeZeichen m={folge} />
       {gast && <span className={styles.gast}>Gast</span>}
       {!gast && e.modus === 'direkt' && <span className={styles.direkt}>direkt</span>}
       {!eigener && <span className={styles.von}>{e.von.name}</span>}
@@ -283,7 +308,9 @@ function Platz({
   onAntippen,
   fokusId = null,
   onFokus,
+  folge,
 }: {
+  folge?: FolgeMarke | null;
   p: PlanPlatz;
   onAntippen?: () => void;
   fokusId?: number | null;
@@ -317,6 +344,7 @@ function Platz({
       ) : (
         <span className={styles.name}>{p.name}</span>
       )}
+      <FolgeZeichen m={folge} />
       {p.gast && <span className={styles.gast}>Gast</span>}
     </Tag>
   );

@@ -97,6 +97,12 @@ export interface ListeBearbeiten {
 }
 
 /** Was die Matrix gerade zeigt – aus Plan, Filtern und Fenster. */
+/** „»3“ am Namen eines Platzes (Z1-2): der Termin in Folge über der Grenze der Dienstgruppe. */
+export interface FolgeMarke {
+  text: string;
+  titel: string;
+}
+
 export interface Sicht {
   plan: Plan;
   /** Indizes der sichtbaren Spalten in `plan.spalten`. */
@@ -150,6 +156,11 @@ export interface Sicht {
   onTermin?: (id: number) => void;
   /** Der Ablauf oben in der Matrix (E6-6a); `null` ohne Anschluss. */
   ablauf: MatrixAblauf | null;
+  /**
+   * „Nicht zu oft hintereinander“ (Z1-2): das Zeichen am Namen der Person an diesem Platz (auch bei einem gültigen Entwurf) –
+   * `null` ohne Regel, ohne Person, unter der Grenze und solange die Nachbartage nicht vollständig geladen sind.
+   */
+  folge?: (spalte: number, zeile: PlanZeile, p: PlanPlatz) => FolgeMarke | null;
   /** Fokus-Modus (Wunsch 11): wessen Plätze umrandet sind (`personId`); `null`/fehlt: niemand. */
   fokusId?: number | null;
   /** Eine Person in den Fokus nehmen (Symbol am Namen, langes Drücken) – fehlt, wo es keinen Fokus gibt (Termin-Ansicht). */

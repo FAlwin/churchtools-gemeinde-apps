@@ -10,7 +10,7 @@ const basis = (
   r: Partial<BetriebStand['runde']> = {},
   b: Partial<BetriebStand> = {},
 ): BetriebStand => ({
-  ct: { adresse: 'https://test-ecg-donrath.church.tools', person: 421 },
+  ct: { adresse: 'https://test-ecg-donrath.church.tools', person: 421, abgelehnt: false },
   pp: { adresse: 'http://127.0.0.1:64375', verbunden: true },
   runde: {
     name: 'MacBook-von-Alwin',
@@ -55,7 +55,7 @@ describe('standZeilen – ChurchTools und ProPresenter', () => {
       basis(
         {},
         {
-          ct: { adresse: 'https://x.church.tools', person: null },
+          ct: { adresse: 'https://x.church.tools', person: null, abgelehnt: false },
           pp: { adresse: 'http://127.0.0.1:1', verbunden: false },
         },
       ),
@@ -63,6 +63,21 @@ describe('standZeilen – ChurchTools und ProPresenter', () => {
     );
     expect(farben(z).slice(0, 2)).toEqual(['rot', 'rot']);
     expect(z[1].text).toContain('Netzwerk aktivieren');
+  });
+
+  it('Schlüssel abgelehnt: rot „abgelehnt“ – auch wenn noch eine Person von früher bekannt ist (A17-5c)', () => {
+    const z = standZeilen(
+      basis(
+        {},
+        {
+          ct: { adresse: 'https://x.church.tools', person: 421, abgelehnt: true },
+          pp: { adresse: 'http://127.0.0.1:1', verbunden: true },
+        },
+      ),
+      ZONE,
+    );
+    expect(z[0]).toMatchObject({ etikett: { text: 'abgelehnt', farbe: 'rot' } });
+    expect(z[0].text).toContain('neu anmelden');
   });
 });
 

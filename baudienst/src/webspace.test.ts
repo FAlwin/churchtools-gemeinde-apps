@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { istReservierterPfad } from '@shared/website/modell';
 import {
   ANGEHALTEN,
   PRUEF_KOPF,
@@ -15,6 +16,7 @@ import {
   ordnerVon,
   sicherPfad,
   versionAus,
+  versionName,
   versionen,
   type Eintrag,
 } from './webspace';
@@ -259,5 +261,21 @@ describe('Angehalten-Marke', () => {
   it('unlesbarer Inhalt → null (die Marke zählt trotzdem, das entscheidet die Datei)', () => {
     for (const x of ['', 'kaputt', '2026-13-99T99:99:99Z x', 'Mo, 14.12.'])
       expect(markeLesen(x)).toBeNull();
+  });
+});
+
+describe('Versionsordner und Seitenadressen (W5-5-2)', () => {
+  it('jeder Name, den der Dienst als Versionsordner liest oder anlegt, ist als Adresse einer Seite reserviert – sonst wäre die Seite nicht erreichbar (/v<N>/ liefert er nie aus)', () => {
+    for (const n of [1, 2, 9, 10, 99, 123456789]) {
+      expect(versionAus(versionName(n)), String(n)).toBe(n);
+      expect(istReservierterPfad(versionName(n)), versionName(n)).toBe(true);
+    }
+    // Die Regel der Website ist gröber (jedes v<Zahl>) – das schadet nicht, sie darf nur nicht enger sein.
+    for (const name of ['v0', 'v007']) expect(istReservierterPfad(name)).toBe(true);
+    // Was der Dienst nicht als Version liest, ist auch nicht reserviert.
+    for (const name of ['v', 'v1a', 'version', 'vorschau']) {
+      expect(versionAus(name)).toBeNull();
+      expect(istReservierterPfad(name)).toBe(false);
+    }
   });
 });

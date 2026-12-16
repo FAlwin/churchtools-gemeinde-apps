@@ -79,6 +79,8 @@ export function ctVerbindung(u: CtUmgebung) {
   let gesperrtBis = 0;
   let versatz = 0;
   let person = 0;
+  /** Hat ChurchTools den Schlüssel bei der letzten Anmeldung abgelehnt (401/403)? Erst eine Anmeldung danach setzt es zurück. */
+  let abgelehnt = false;
 
   function pruefeBremse(): void {
     const rest = gesperrtBis - jetzt();
@@ -130,6 +132,7 @@ export function ctVerbindung(u: CtUmgebung) {
       headers: { Accept: 'application/json' },
     });
     if (res.status === 401 || res.status === 403) {
+      abgelehnt = true;
       throw new CtFehler(401, 'ChurchTools lehnt den Anmelde-Schlüssel ab – bitte prüfen.');
     }
     if (!res.ok)
@@ -139,6 +142,7 @@ export function ctVerbindung(u: CtUmgebung) {
     if (!neu || !id) throw new CtFehler(502, 'ChurchTools hat keine Sitzung geliefert.');
     cookie = neu;
     csrf = null;
+    abgelehnt = false;
     angemeldetUm = jetzt();
     if (id !== person) log(`ChurchTools: angemeldet (Person ${id})`);
     person = id;
@@ -366,6 +370,11 @@ export function ctVerbindung(u: CtUmgebung) {
     ctJetzt: () => jetzt() + versatz,
     /** Die angemeldete Person (0 vor der ersten Anmeldung). */
     person: () => person,
+    /**
+     * Hat ChurchTools den Schlüssel zuletzt abgelehnt? Für die Einrichtungsseite der Brücke (A17-5c): Sie bietet dann neu
+     * anmelden an. Ein Netz- oder Serverfehler setzt das nicht – vorübergehend ist nicht abgelehnt.
+     */
+    schluesselAbgelehnt: () => abgelehnt,
     anmelden: () => sitzung().then(() => person),
     daten,
     roh,

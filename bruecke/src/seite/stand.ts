@@ -31,17 +31,23 @@ const hostVon = (adresse: string): string => {
 export function standZeilen(b: BetriebStand, zone: string): StandZeile[] {
   const r = b.runde;
   const zeilen: StandZeile[] = [
-    b.ct.person
+    b.ct.abgelehnt
       ? {
           titel: `ChurchTools · ${hostVon(b.ct.adresse)}`,
-          text: `angemeldet (Person ${b.ct.person})`,
-          etikett: { text: 'ok', farbe: 'gruen' },
+          text: 'lehnt den Anmelde-Schlüssel ab (Konto gesperrt oder neuer Schlüssel erzeugt) – bitte oben neu anmelden',
+          etikett: { text: 'abgelehnt', farbe: 'rot' },
         }
-      : {
-          titel: `ChurchTools · ${hostVon(b.ct.adresse)}`,
-          text: 'nicht angemeldet – siehe Protokoll; die Brücke versucht es jede Minute weiter',
-          etikett: { text: 'weg', farbe: 'rot' },
-        },
+      : b.ct.person
+        ? {
+            titel: `ChurchTools · ${hostVon(b.ct.adresse)}`,
+            text: `angemeldet (Person ${b.ct.person})`,
+            etikett: { text: 'ok', farbe: 'gruen' },
+          }
+        : {
+            titel: `ChurchTools · ${hostVon(b.ct.adresse)}`,
+            text: 'nicht angemeldet – siehe Protokoll; die Brücke versucht es jede Minute weiter',
+            etikett: { text: 'weg', farbe: 'rot' },
+          },
     b.pp.verbunden
       ? {
           titel: `${r.pp ?? 'ProPresenter'} · ${hostVon(b.pp.adresse)}`,

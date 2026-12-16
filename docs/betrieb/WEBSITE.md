@@ -835,6 +835,7 @@ Bau-Dienstes; wirkt vor dem Rendern, nie als nachträgliches Umschreiben) und �
 | `404.html`                           | „Seite nicht gefunden“ mit denselben Einstellungen und demselben Menü, Link zur Startseite                            |
 | `assets/website-<hash8>.css` · `.js` | Stylesheet und Seiten-Skript; der Hash (FNV, `pruefsumme`) steht im Namen, damit der Zwischenspeicher nie Altes zeigt |
 | `robots.txt`                         | `Disallow: /` bei `noindex`, sonst `Allow: /`                                                                         |
+| `beitraege/<id>/index.html`          | die Bildansicht eines Beitrags (W5-5-2, unten); `…/<pfad der Seite>/index.html` für jede weitere Seite, die ihn zeigt |
 
 Außerdem im Ergebnis: `bilder` (`{ bild, breite, pfad }`, ohne Doppelte, sortiert – **genau die Breiten, nach denen der Renderer
 fragt**; Adresse `/bilder/<dateiId>-<erste 12 Zeichen des Hashs>-<breite>.webp`, nur für ChurchTools-Kennungen, alles andere ist eine
@@ -868,6 +869,51 @@ ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener
   Entscheidung gilt dann nur, solange die Seite offen ist.
 - `website.css` hat dafür eine Regel `.w-video iframe` (füllt den Kasten).
 - Tests: `shared/website/seitenSkript.test.ts` (jsdom, die Seite kommt von `renderSeite`).
+
+## Beiträge und Termine (W5-5-2)
+
+Der **reine Kern** für Beiträge und Termine aus ChurchTools – noch nirgends angeschlossen: Der Bau-Dienst holt sie erst in W5-5-3, die
+Vorschau in der Erweiterung zeigt sie erst in W5-5-4 (dort sind Beiträge und Termine weiter leer). Kein Netz, keine Uhr, kein Zufall.
+
+**Das EINE Abbild ChurchTools → neutral** (`shared/website/beitraegeTermine.ts`): `beitraegeAusCt(data von GET /posts)` und
+`termineAusCt(data von GET /calendars/appointments)` liefern die Formen `Beitrag` und `Termin` aus `render.ts`, fertig und **fest
+sortiert** (Beiträge neueste zuerst, bei gleichem Zeitpunkt die höhere Nummer zuerst; Termine nach Beginn, bei Gleichstand nach
+Termin-Nummer).
+
+- **Ohne Anmeldung holen.** ChurchTools entscheidet, was öffentlich ist; diese Regel wird hier nicht nachgebaut (`isInternal` wird nicht
+  gelesen). Ein Termin-Link (`base.link`) wird bewusst nicht übernommen.
+- **Nie still leer:** Keine Liste, oder ein Eintrag ohne Nummer, Zeitpunkt oder Kalender → `InhalteUnlesbar` (deutsche Meldung, nie mit
+  Inhalten). Der Bau-Dienst lässt dann die bisherige Website stehen. Eine leere Liste ist gültig.
+- **Der Verfasser** eines Beitrags (`actor`, auch sein Bild) wird nie gelesen. Bilder kommen nur aus `images`/`imagesMeta`; die Beschreibung
+  eines Bildes ist sein Alternativtext. `datum` = `publishedDate`, sonst `publicationDate`, sonst `meta.createdDate`.
+- **Termine:** Beginn und Ende immer aus `calculated` (Wiederholungen!); ganztägig nur der Tag. Ort = Name, sonst Treffpunkt, sonst
+  „Straße, PLZ Ort“.
+- **Reihenfolge der Bilder** (`bildreihenfolgeFestigen`): ChurchTools nennt den `sortKey` nicht; haben Bilder denselben, kommt jeder Abruf
+  in anderer Reihenfolge (gemessen 15.12.2026). Entscheidung 16.12.2026: Die Website zeigt die Reihenfolge von ChurchTools; nur wenn
+  ChurchTools keine feste hat, gilt die des Hochladens. Darum zwei Abrufe hintereinander vergleichen: Hat ein Beitrag in beiden dieselben
+  Bilder in verschiedener Reihenfolge, werden sie nach Dateinummer aufsteigend geordnet, sonst bleibt die erste Fassung. Benutzt wird sie ab W5-5-3.
+
+**Aussehen** (Entwurf W5-5-1, abgenommen): Beiträge untereinander mit Trennlinien (kein Raster mehr), Kopfzeile „Gruppe · Datum“, ganzer Text,
+darunter bis zu vier Bildkacheln (ab fünf Bildern „+N“ auf der vierten). Text und Beschreibung sind **reiner Text** (`reinText.ts`):
+Absätze an Leerzeilen, Zeilenumbrüche, `http(s)`-Adressen werden Links – **kein Markdown**. Termine zeigen den Untertitel und, wenn es eine
+Beschreibung oder ein Bild gibt, ein zugeklapptes „Mehr“. Beitragsbilder und das Terminbild gibt es nur in 480, 800 und 1200
+(`BEITRAG_BREITEN`, E-W54), alles andere bleibt bei `BILD_BREITEN`.
+
+**Bildansicht** (`renderBildansicht`, E-W58): Die Kacheln führen auf eine eigene Seite, die die Bilder fensterfüllend zeigt – ohne Skript
+(Pfeile sind Sprunglinks; ohne `scroll-behavior: smooth`, sonst öffnet WebKit oft das falsche Bild), **immer `noindex`** (dünne Seite, Fotos oft mit Kindern, unabhängig von der Einstellung der Website), ohne
+Seitenkopf und Fußzeile. „×“ führt zurück auf die Seite, von der man kam (`#w-beitrag-<id>`); darum legt der Bau je Beitrag **und** Seite
+eine an: die erste Seite, die ihn zeigt (Startseite zuerst), bekommt `beitraege/<id>/index.html`, jede weitere
+`beitraege/<id>/<pfad der Seite>/index.html`. Die ID wird Teil des Dateipfads: nur Ziffern, sonst keine Bildansicht und eine Warnung. In der
+Vorschau (kein `bildansichtAdresse`) sind die Kacheln keine Links.
+
+**Reservierte Adressen:** Eine Seite darf nicht `bilder`, `assets`, `schriften`, `beitraege` oder `v<Zahl>` heißen (die Ordner einer
+Fassung, `BAU_ORDNER` in `modell.ts`, und die Versionsordner des Bau-Dienstes, die er nie ausliefert). `pruefeWebsite` meldet es (Art
+`reserviert`, mit Ausweg), `seitePruefen` blockiert das Speichern nur, wenn die **eigene** Seite betroffen ist, das Fenster „Seite einstellen“
+zeigt eine eigene Meldung, und `freierPfad` weicht aus („Beiträge“ wird `beitraege-2`). **Im Bau bleibt es bei der Warnung** – Dateien
+überschreiben sich nicht, und eine schon veröffentlichte Seite soll nicht verschwinden.
+
+Tests: `beitraegeTermine.test.ts`, `reinText.test.ts`, `render.test.ts`, `stylesheet.test.ts`, `angriffe.test.ts`,
+`bau/websiteBauen.beitraege.test.ts`; die Rohdaten dafür kommen aus `beitraegeTermine.testutil.ts`.
 
 ## Bau-Dienst (W5-2, lokal)
 
@@ -1368,7 +1414,8 @@ mit drei Dateien:
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
-W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, W5-4d-1, die Lauf-Sperre, und W5-4d-2, die Compose-Datei fürs NAS (siehe oben), sind da; Einrichten auf dem NAS folgt in W5-4d-3/-4, Termine und Beiträge in W5-5) · Release
+W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, W5-4d-1, die Lauf-Sperre, und W5-4d-2, die Compose-Datei fürs NAS (siehe oben), sind da; Einrichten auf dem NAS folgt in W5-4d-3/-4; Termine und Beiträge: der Kern steht seit W5-5-2, es fehlen noch das Holen im
+Bau-Dienst samt Takt (W5-5-3) und die Vorschau-Daten in der Erweiterung (W5-5-4)) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

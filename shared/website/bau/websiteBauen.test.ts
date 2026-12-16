@@ -68,7 +68,12 @@ describe('websiteBauen – Dateien und Adressen', () => {
       'robots.txt',
       'ueber-uns/index.html',
     ]);
-    expect(pfade.filter((p) => p.startsWith('assets/'))).toEqual([
+    // Die Reihenfolge der beiden Hash-Namen hängt vom Inhalt ab – hier zählt nur, dass es genau eine .css und eine .js gibt.
+    expect(
+      pfade
+        .filter((p) => p.startsWith('assets/'))
+        .sort((a, b) => (a.split('.').pop()! < b.split('.').pop()! ? -1 : 1)),
+    ).toEqual([
       expect.stringMatching(/^assets\/website-[0-9a-f]{8}\.css$/),
       expect.stringMatching(/^assets\/website-[0-9a-f]{8}\.js$/),
     ]);

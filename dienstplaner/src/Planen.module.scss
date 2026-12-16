@@ -998,55 +998,6 @@
   background: color-mix(in srgb, var(--section) 70%, var(--surface2)) !important;
 }
 
-// ── „Wer wie oft?“ ──────────────────────────────────────────────────────────
-.personen {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-
-  th,
-  td {
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--hair);
-    text-align: left;
-    vertical-align: top;
-    color: var(--text);
-  }
-
-  thead th {
-    background: var(--nav-bg);
-    color: var(--text2);
-    font-weight: 600;
-    font-size: 13px;
-  }
-
-  tbody th {
-    font-weight: 600;
-    white-space: nowrap;
-  }
-}
-
-.etiketten {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.anzahl {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-
-  i {
-    display: block;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--blue);
-  }
-}
-
 // „Liste bearbeiten“ (PL-2): die Knöpfe rechts im blauen Band.
 .listeKnoepfe {
   display: flex;

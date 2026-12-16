@@ -36,21 +36,21 @@
 >   planen darf, **teilt hier ein** wie in „Planen“ (freier Platz → „Wer kann?“, Entwurf, Zauberstab je Gruppe) und
 >   sendet mit **Ansehen und senden** nur die Entwürfe dieses Termins.
 > - **Planen** (nur Planer): Termine als Spalten, Dienstgruppen und Dienste als Zeilen, der Ablauf als Gruppe oben.
->   **Die Werkzeugzeile** (seit „Ruhige Bedienung“ B3, 20.11.2026): links die Ansicht (Matrix · Personen · Wer wie oft?), in der
+>   **Die Werkzeugzeile** (seit „Ruhige Bedienung“ B3, 20.11.2026): links die Ansicht (Matrix · Personen · Auswertung), in der
 >   Fenstermitte der Zeitraum mit ‹ ›, rechts **Filter** und **⋯**; die Lupe „Person hervorheben“ steht rechts neben den Reitern.
 >   Im **⋯-Menü** liegen Ablauf bearbeiten, Vorlagen, Erinnern, Teilen und Hilfe; „Breite Spalten“ steht im Filter unter „Anzeige“,
 >   „＋ früherer / späterer Termin“ im Fenster des Zeitraums. Am Handy zweizeilig (Ansichtswahl als blauer Knopf, Lupe, Filter, ⋯
 >   mit Rahmen; darunter der Zeitraum). Freie Plätze sind ein graues, gestricheltes „＋ frei“, rot ist nur die Zahl am Termin.
 >   Freien Platz antippen → „Wer kann?“ (Abschnitte nach den Antworten: Ja, Vielleicht, keine Antwort, kann nicht) → **Entwurf**;
 >   Zauberstab (erst Ja, dann Vielleicht, dann ohne Antwort – je Stufe nach der ChurchTools-Rangfolge),
->   Vorlieben je Person (Stift), Platzzahl (Regler: auch Dienste ein- und ausschalten, Terminvorlage übernehmen), „Infos & Dateien“ je Termin, **„Personen“** (Raster: Zeile je Person und Dienst; Klick in eine leere Zelle = Entwurf als Anfrage, nochmal = direkt, nochmal = weg; Klick auf eine bestehende Einteilung = dasselbe Fenster wie in der Matrix, zurückgezogene stehen rot durchgestrichen; Zauberstab je Dienst im Block-Kopf; Antworten als Fläche: Ja grün, Vielleicht gelb, Nein/abwesend rot schraffiert), Vorgabe **„Anfrage oder direkt“** je Dienst (Symbol am Dienstnamen, je Gerät), „Wer wie oft?“, Filter nach Kalender,
+>   Vorlieben je Person (Stift), Platzzahl (Regler: auch Dienste ein- und ausschalten, Terminvorlage übernehmen), „Infos & Dateien“ je Termin, **„Personen“** (Raster: Zeile je Person und Dienst; Klick in eine leere Zelle = Entwurf als Anfrage, nochmal = direkt, nochmal = weg; Klick auf eine bestehende Einteilung = dasselbe Fenster wie in der Matrix, zurückgezogene stehen rot durchgestrichen; Zauberstab je Dienst im Block-Kopf; Antworten als Fläche: Ja grün, Vielleicht gelb, Nein/abwesend rot schraffiert), Vorgabe **„Anfrage oder direkt“** je Dienst (Symbol am Dienstnamen, je Gerät), „Auswertung“, Filter nach Kalender,
 >   Veranstaltung, Gruppe **und einzelnem Dienst** (unter der Gruppe; gilt für Matrix und „Personen“, in „Personen“ klappt ein
 >   Antippen des Dienstes seinen Block zu), **Fokus** (eine Person im ganzen Plan gelb umranden), **Ansehen und senden** bzw. **Alle verwerfen**, **Erinnern** (Mail an alle, die noch nicht geantwortet haben), **Teilen** = der ganze Plan
 >   oder eine Gruppe als PDF (Reihe „Was“, bei „Eine Gruppe“ dazu die Gruppen; „Wir suchen noch …“ gibt es seit E8-4a nicht mehr) in der Reihe **„Ansicht“**
 >   **„Termine“** (Termine × Dienste: je Gruppe eine Tabelle), **„Personen“** (Personen × Termine: eine Tabelle, eine Zeile je Eingeteiltem, alphabetisch, eine Spalte je nicht abgesagtem Termin,
 >   hinten die Zahl der Dienste; ab neun Terminen in Blöcken zu je acht) oder **„Je Person“** (je Eingeteiltem ein Abschnitt mit seinen Terminen: Datum, Uhrzeit, Termin, Dienst; beim ganzen Plan
 >   mit der Gruppe hinter dem Dienst; dazu die Reihe **„Seiten“**: _Seite je Person_ oder _Untereinander_, dann wandert ein Abschnitt, der nicht mehr auf die Seite passt, ganz auf die nächste).
->   Abgesagte Termine fehlen in beiden Personen-Ansichten; gezählt wird wie bei „Wer wie oft?“. Am Handy ein Termin auf einmal.
+>   Abgesagte Termine fehlen in beiden Personen-Ansichten; gezählt wird wie bei „Auswertung“. Am Handy ein Termin auf einmal.
 > - **Verfügbarkeit** (seit V-3, 26.11.2026): **Eine Werkzeugzeile** (B4/R5) – links der Umschalter **„Abwesenheiten | Zusagen“** (nur, wenn mindestens eine **eigene**
 >   Dienstgruppe nach Zusagen fragt, `fragtZusagen`; sonst gibt es nur Abwesenheiten, ohne Umschalter), in der Mitte der Zeitraum mit ‹ ›, rechts **Filter**, **⋯**
 >   und – nur in „Abwesenheiten“ – der grüne Knopf **+ Zeitraum eintragen** (am Handy das runde Plus). **Beim Öffnen „Abwesenheiten“**; über eine Abfrage
@@ -428,7 +428,23 @@ Planer –, ohne etwas zu senden; in ChurchTools ändert sich nichts. Was ein an
   laufen die anderen weiter, am Ende steht, was geklappt hat und was nicht. Sind die Vorlagen von ChurchTools nicht
   erreichbar, sagt das Fach es ruhig; die Plätze lassen sich trotzdem ändern.
 
-**Ansicht „Personen“** (Wunsch 5, P1 – ansehen, P2a – eintragen per Klick; dritter Knopf in Planen neben „Matrix“ und „Wer wie oft?“, ab
+**Ansicht „Auswertung“** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): Die Überschrift wählt
+eine Dienstgruppe oder „Alle Gruppen zusammen“ (gemerkt je Gerät; ohne Wahl die erste, die man plant). Gerechnet wird in
+`shared/dienstplan/auswertung.ts`.
+
+- **Wer steht da:** Mitglieder der gezeigten Dienste und alle, die dort eingeteilt sind. Ganz Pausierte ohne Einsatz fehlen (Haken
+  „Pausierte zeigen“) und zählen in keinem Schnitt mit.
+- **Einsätze:** Entwürfe zählen mit (abschaltbar), abgesagte Termine nicht. „Je Tag nur einmal zählen“ macht aus zwei Diensten am
+  selben Tag einen. Das PDF („Plan teilen“) zählt weiter nur, was in ChurchTools steht.
+- **Verfügbarkeit:** nur **kommende** Termine (heute zählt mit), an denen einer der eigenen Dienste vorgesehen ist. Endet der
+  gezeigte Zeitraum heute oder früher, ist er ein Rückblick: dann nur Einsätze, auch wenn heute ein Termin ist. Abwesenheit schlägt jede Antwort; in
+  mehreren Diensten gilt die beste. Fragt die Gruppe nur Abwesenheiten ab – und immer bei „Alle zusammen“ – stehen nur diese da.
+- **Nicht sichtbar, nicht geladen, gescheitert:** steht als Satz da, die Spalte fehlt. Nie „keine Antwort“ oder „nie abwesend“.
+- **„selten dran“:** mindestens 3 mögliche Termine (Ja oder Vielleicht), davon weniger als halb so oft eingeteilt wie die Gruppe im
+  Schnitt – und erst, wenn bei so vielen Zusagen überhaupt ein Einsatz zu erwarten wäre.
+- **Zeitraum:** eigener, ohne Wahl die nächsten 3 Monate. Das frühere Feld `zeitraumWer` (letzte 3 Monate) wird nicht mehr gelesen.
+
+**Ansicht „Personen“** (Wunsch 5, P1 – ansehen, P2a – eintragen per Klick; dritter Knopf in Planen neben „Matrix“ und „Auswertung“, ab
 16.11.2026): Dieselben Termine wie die Matrix (gleicher Zeitraum, gleiche Filter, auch der Besuch von der Startseite) als
 Raster – Spalten = Termine, Zeilen = Personen, **ein Block je Dienst** in der Reihenfolge der Matrix. Eine Person steht in
 **jedem** ihrer Dienste (Zeile je Person **und** Dienst), daneben „auch Gesang“ (andere gezeigte Dienste, in denen sie
@@ -513,7 +529,7 @@ schaltet ihn weiter (**Klick-Zyklus**, P2m, s. u.: Anfrage → direkt → weg; �
   `terminStand` und `gruppenFrei` in `plan.ts`); „wer steht am Platz“ beantwortet weiter `platzPerson` (`fokus.ts`), mit
   derselben Gültigkeit. **Bewusst ohne Entwürfe** bleiben **Teilen/PDF** (Plan als PDF, Termin-Blatt) und
   alles, was an ChurchTools geht: dort zählt nur ChurchTools, ein Entwurf ist noch nicht verbindlich (`PlanGruppe.frei` ist
-  der ChurchTools-Stand). Ebenso unverändert: die Termin-Liste und die Startseite („Plätze frei“), „Wer wie oft?“ und die Zeile
+  der ChurchTools-Stand). Ebenso unverändert: die Termin-Liste und die Startseite („Plätze frei“), „Auswertung“ und die Zeile
   „+ Gesang“ in „Personen“.
 - **Bestehende Einteilung anklicken (P2b, 17.11.2026):** In „Personen“ öffnet ein Klick auf eine **zugesagte oder angefragte**
   Einteilung (auch auf einen **Gast** in der Zeile „Gäste“) **dasselbe Fenster wie das Antippen eines belegten Platzes in der
@@ -675,7 +691,7 @@ nennt je Entwurf „Anfrage an …“ bzw. „Direkt zuteilen: …“ und zählt
   Regel wie bei Entwürfen und `versionierterWert`) → erst dann gilt es und wird ins Raster übernommen. **Nie automatisch wiederholt**; vorübergehende Fehler
   (Netz, 429, 5xx, Zeitüberschreitung) → „vorübergehend“, das Fenster bleibt mit der Eingabe offen. Die Änderungen setzen absolute Werte, ein
   Versuch, der doch angekommen ist, wird als „schon gespeichert“ erkannt. Ein Wechsel der Ansicht beendet den Modus. Die Demo kann schreiben.
-- **Der gemerkte Wert `personen`** (bis 16.11.2026 der Name von „Wer wie oft?“) wird beim Lesen zu `werWieOft`; das neue
+- **Der gemerkte Wert `personen`** (bis 16.11.2026 der Name von „Wer wie oft?“, seit Z6 „Auswertung“) wird beim Lesen zu `werWieOft`; das neue
   Raster heißt intern `raster`. Wer „Wer wie oft?“ gemerkt hatte, sieht es weiter.
 
 **Fokus-Modus** (Wunsch 11, 16.11.2026; Entwurf `e11-fokus.html`): **eine** Person „anleuchten“ – alle ihre Einsätze in
@@ -697,7 +713,7 @@ verbergen“ sind nie fokussierbar.
   fehlt, wo man dort nicht eintragen darf). (3) **Lupe „Person hervorheben“** (seit B3 rechts neben den Reitern, am Handy in der Werkzeugzeile; ein Tipp klappt das Feld auf,
   Esc oder ✕ klappt zu): Treffer am Anfang des Namens oder eines Wortes, Vorschläge mit Kreis, Name und Diensten – aus den im
   geladenen Plan Eingeteilten. (4) In **„Personen“** das Antippen des Namens (zweites Antippen: „Fokus aus“).
-- **Dauer:** bleibt beim Wechsel Matrix ↔ Personen ↔ Wer wie oft? und beim Blättern; endet mit „Fokus aus“ oder beim
+- **Dauer:** bleibt beim Wechsel Matrix ↔ Personen ↔ Auswertung und beim Blättern; endet mit „Fokus aus“ oder beim
   Verlassen von Planen; wird **nicht** gemerkt. Eine andere Wahl löst die Person ab (immer nur eine).
 - **Technik:** Zustand nur in `Planen.tsx` (`fokusPerson`), die Ansichten lesen ihn über `Sicht.fokusId`/`onFokus`. Die eine
   Regel „wer steht an diesem Platz“ ist `shared/dienstplan/fokus.ts` (`platzPerson`) – Umrandung, Zählen, Suchvorschläge und
@@ -823,7 +839,7 @@ Recht zeigt ChurchTools selbst „Keine ausreichende Berechtigung“.
 **Was in der Matrix steht** (Prüfung mit drei Rollen, 13.10.2026, #525): ChurchTools liefert die Plätze
 einer Dienstgruppe nur dann **vollständig**, wenn die Dienstgruppe „für alle sichtbar“ ist, man sie sehen
 oder bearbeiten darf oder eine Gruppe des Dienstes leitet. Sonst kommen nur die **eigenen** Einträge. Die
-Matrix und „Wer wie oft?“ zeigen deshalb nur vollständig gelieferte Dienste (`siehtDienstGanz`), denn eine
+Matrix und „Auswertung“ zeigen deshalb nur vollständig gelieferte Dienste (`siehtDienstGanz`), denn eine
 halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen immer unter Start und Dienste.
 
 **Selbst prüfen:** In der Test-Instanz als Admin eine Person öffnen → Symbol „Benutzer simulieren“ (der

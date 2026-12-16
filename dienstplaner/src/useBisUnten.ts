@@ -9,7 +9,7 @@ import styles from './Planen.module.scss';
  * jeder Größenänderung der Seite (die Leiste kommt und geht). Ohne Messung gilt die Regel aus dem Stil.
  */
 export function useBisUnten() {
-  // Als Zustand statt `useRef`: Der Rahmen kann später erscheinen („Wer wie oft?“ ist erst leer) – dann wird gemessen.
+  // Als Zustand statt `useRef`: Der Rahmen kann später erscheinen (erst wird geladen) – dann wird gemessen.
   const [el, ref] = useState<HTMLDivElement | null>(null);
   const [hoehe, setHoehe] = useState<number>();
   useLayoutEffect(() => {

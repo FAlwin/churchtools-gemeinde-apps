@@ -33,7 +33,7 @@ const WEGE: Record<
     start: 'Verfügbarkeit',
     gehe: (p) => p.getByRole('button', { name: 'Planen', exact: true }).click(),
     ziel: /#\/planen$/,
-    da: 'Wer wie oft?',
+    da: 'Auswertung',
   },
   organigramm: {
     // Seit 20.11.2026 steht „Neue Gliederung“ im ⋯ statt als Reiter – „Präsentieren“ steht fest in der Werkzeugzeile.

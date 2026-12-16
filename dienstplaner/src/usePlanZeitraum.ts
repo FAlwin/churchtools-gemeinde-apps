@@ -55,13 +55,15 @@ export function usePlanZeitraum({
 }) {
   const [fenster, setFenster] = useState<Fenster>({ start: 0, anzahl: null });
 
-  // „Wer wie oft?“ hat einen eigenen Zeitraum (E9-3, Alwin 05.11.2026): die Matrix z. B. den Dezember, „Wer wie oft?“
-  // die letzten 3 Monate. Alles Weitere richtet sich nach dem der gezeigten Ansicht.
-  // Das Raster der Personen (Wunsch 5) teilt den Zeitraum der Matrix – nur „Wer wie oft?“ hat einen eigenen.
-  const werWieOft = ansicht.unteransicht === 'werWieOft';
-  const z = werWieOft ? ansicht.zeitraumWer : ansicht.zeitraum;
+  // Die „Auswertung“ hat einen eigenen Zeitraum (E9-3, Alwin 05.11.2026): die Matrix z. B. den Dezember, die Auswertung
+  // die nächsten 3 Monate. Alles Weitere richtet sich nach dem der gezeigten Ansicht.
+  // Das Raster der Personen (Wunsch 5) teilt den Zeitraum der Matrix – nur die „Auswertung“ hat einen eigenen.
+  const auswertung = ansicht.unteransicht === 'werWieOft';
+  const z = auswertung ? ansicht.zeitraumAuswertung : ansicht.zeitraum;
   const setzeZeitraum = (neu: Zeitraum) =>
-    setAnsicht(werWieOft ? { ...ansicht, zeitraumWer: neu } : { ...ansicht, zeitraum: neu });
+    setAnsicht(
+      auswertung ? { ...ansicht, zeitraumAuswertung: neu } : { ...ansicht, zeitraum: neu },
+    );
 
   // Gewählter Zeitraum: eigene Abfrage, gemerkt mit ihrem Bereich – eine späte Antwort für einen alten Bereich zählt
   // nicht mehr (`useLaden`). Geladen wird mit dem Vorlauf für ＋ (`ladeGrenzen`).
@@ -171,10 +173,10 @@ export function usePlanZeitraum({
   const teilenSpalten = handy || bereich ? (d?.gefiltert ?? []) : imFenster;
   const anzahl = teilenSpalten.length;
   const terminText = `${anzahl} ${anzahl === 1 ? 'Termin' : 'Termine'}`;
-  // Mit ＋ (oder bei „Letzte N Monate“) steht oben die echte Spanne, darunter, woraus sie besteht:
+  // Mit ＋ (oder bei „Letzte/Nächste N Monate“) steht oben die echte Spanne, darunter, woraus sie besteht:
   // „Dezember 2026 + 1 Termin · 10 Termine“.
   const extra = rand ? rand.davor + rand.danach : 0;
-  const mitSpanne = z.art === 'letzte' || extra > 0;
+  const mitSpanne = z.art === 'letzte' || z.art === 'naechste' || extra > 0;
   const zeile1 =
     z.art !== 'abHeute'
       ? mitSpanne && rand
@@ -204,7 +206,7 @@ export function usePlanZeitraum({
   };
 
   return {
-    werWieOft,
+    auswertung,
     z,
     setzeZeitraum,
     bereich,

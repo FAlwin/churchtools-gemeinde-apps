@@ -45,6 +45,16 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     ],
   },
   {
+    titel: 'Auswertung',
+    punkte: [
+      'Die Überschrift wählt eine Dienstgruppe oder „Alle Gruppen zusammen“. Je Person stehen Einsätze und Verfügbarkeit nebeneinander; antippen zeigt sie Termin für Termin.',
+      'Verfügbarkeit gibt es nur für kommende Termine. Bei einem vergangenen Zeitraum stehen nur die Einsätze da.',
+      '„+ 2 Technik“ heißt: Die Person ist zusätzlich zweimal in der Technik dran.',
+      '„selten dran“: Die Person hat mindestens dreimal Ja oder Vielleicht gesagt, ist aber weniger als halb so oft eingeteilt wie die anderen im Schnitt.',
+      'Im Filter unter „Anzeige“: Entwürfe mitzählen, Pausierte zeigen, und zwei Dienste am selben Tag nur einmal zählen.',
+    ],
+  },
+  {
     titel: 'Anfrage oder direkt',
     punkte: [
       'Rahmen gestrichelt = Anfrage, durchgezogen = direkt (ohne Rückfrage zugesagt).',

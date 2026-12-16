@@ -12,6 +12,7 @@
  *   Ohne Recht liefert ChurchTools still eine **leere** Liste – deshalb wird das Recht vorher geprüft und „nicht
  *   sichtbar“ gesagt statt leerer Zellen.
  */
+import { decktTermin } from '../absences/index';
 import { ctId } from '../ct/ctId';
 import { gruppenMitRecht } from '../ct/gruppenRechteListe';
 import type { Dienst } from '../ct/dienste';
@@ -97,4 +98,80 @@ export function gruppenMitAbwesenheitsRecht(roh: unknown): Set<number> {
 /** Alle CT-Gruppen der Dienste, jede einmal – in der Reihenfolge, in der sie zuerst vorkommen. */
 export function gruppenDerDienste(dienste: readonly Dienst[]): number[] {
   return [...new Set(dienste.flatMap((d) => d.gruppenIds))];
+}
+
+// ── Regeln, die „Personen“ und „Auswertung“ teilen (Z6, 16.12.2026 aus `personenRaster.ts` herausgezogen) ──
+
+/** Die Mitglieder (aktiv) der CT-Gruppen eines Dienstes, Personen zusammengeführt. */
+export function mitgliederDesDienstes(
+  daten: PersonenDaten,
+  d: Dienst,
+): Map<number, { name: string; initialen: string }> {
+  const je = new Map<number, { name: string; initialen: string }>();
+  for (const gid of d.gruppenIds) {
+    const stand = daten.get(gid);
+    if (stand?.art !== 'da' || stand.mitglieder === 'verborgen') continue;
+    for (const m of stand.mitglieder) if (!je.has(m.id)) je.set(m.id, m);
+  }
+  return je;
+}
+
+export type AbwesenheitenJePerson = ReadonlyMap<number, ReadonlyMap<number, GruppenAbwesenheit>>;
+
+/** Abwesenheiten je Person aus allen geladenen Gruppen, eine ID einmal (eine Person steht in mehreren Gruppen). */
+export function abwesenheitenJePerson(daten: PersonenDaten): AbwesenheitenJePerson {
+  const abwesenheiten = new Map<number, Map<number, GruppenAbwesenheit>>();
+  for (const stand of daten.values()) {
+    if (stand.art !== 'da' || stand.abwesenheiten === 'nichtSichtbar') continue;
+    for (const a of stand.abwesenheiten) {
+      let je = abwesenheiten.get(a.personId);
+      if (!je) abwesenheiten.set(a.personId, (je = new Map<number, GruppenAbwesenheit>()));
+      je.set(a.id, a);
+    }
+  }
+  return abwesenheiten;
+}
+
+/** Ist die Person an diesem Termin abwesend (`decktTermin`)? Der Grund, sonst „Abwesend“, und der ganze Zeitraum. */
+export function abwesenheitAm(
+  je: AbwesenheitenJePerson,
+  personId: number,
+  s: { beginn: string; ende: string; tag: string },
+): { grund: string; von: string; bis: string } | null {
+  const alle = [...(je.get(personId)?.values() ?? [])];
+  const deckt = (a: GruppenAbwesenheit) =>
+    decktTermin(a, { startDate: s.beginn, endDate: s.ende, date: s.tag });
+  // Ein Eintrag mit Uhrzeit zuerst – er gehört genau zu diesem Termin (wie `abwesenheitFuerTermin`).
+  const treffer = alle.find((a) => a.startTime !== null && deckt(a)) ?? alle.find(deckt);
+  return treffer
+    ? { grund: treffer.grund ?? 'Abwesend', von: treffer.startDate, bis: treffer.endDate }
+    : null;
+}
+
+/** Was zu diesen CT-Gruppen geladen ist: Sichtbarkeit und vorübergehende Fehler („Nochmal versuchen“). */
+export interface GruppenLage {
+  /** Mitglieder einer Gruppe nicht sichtbar (403) – die Liste ist dann unvollständig. */
+  mitgliederVerborgen: boolean;
+  abwesenheit: 'ok' | 'nichtSichtbar' | 'teilweise';
+  fehler: { gruppenIds: number[]; text: string; nochmal: boolean } | null;
+}
+
+export function gruppenLage(daten: PersonenDaten, gruppenIds: readonly number[]): GruppenLage {
+  const staende = gruppenIds.map((id) => ({ id, stand: daten.get(id) }));
+  const fehlerGruppen = staende.flatMap((x) => (x.stand?.art === 'fehler' ? [x] : []));
+  const da = staende.flatMap((x) => (x.stand?.art === 'da' ? [x.stand] : []));
+  const ohneRecht = da.filter((s) => s.abwesenheiten === 'nichtSichtbar').length;
+  const erster = fehlerGruppen[0]?.stand;
+  return {
+    mitgliederVerborgen: da.some((s) => s.mitglieder === 'verborgen'),
+    abwesenheit: ohneRecht === 0 ? 'ok' : ohneRecht === da.length ? 'nichtSichtbar' : 'teilweise',
+    fehler:
+      erster?.art === 'fehler'
+        ? {
+            gruppenIds: fehlerGruppen.map((x) => x.id),
+            text: erster.text,
+            nochmal: fehlerGruppen.some((x) => x.stand?.art === 'fehler' && x.stand.nochmal),
+          }
+        : null,
+  };
 }

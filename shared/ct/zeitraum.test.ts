@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AB_HEUTE,
   ladeGrenzen,
-  LETZTE_3,
+  NAECHSTE_3,
+  type Zeitraum,
   mitDazu,
   ohneDazu,
   zeitraumAus,
@@ -13,6 +14,8 @@ import {
   zeitraumText,
   zeitraumVerschieben,
 } from './zeitraum';
+
+const LETZTE_3: Zeitraum = { art: 'letzte', monate: 3 };
 
 describe('zeitraumGrenzen', () => {
   it('Monat: erster bis letzter Tag, Schaltjahr inklusive; ab heute: keine', () => {
@@ -117,7 +120,23 @@ describe('zeitraumGueltig / zeitraumAus', () => {
   });
 });
 
-describe('Letzte N Monate (E9-3, „Wer wie oft?“)', () => {
+describe('Nächste 3 Monate (Z6, „Auswertung“)', () => {
+  it('heute bis in drei Monaten; Aufschrift, Verschieben und Lesen aus dem Gerät', () => {
+    expect(zeitraumGrenzen(NAECHSTE_3, '2026-11-30')).toEqual({
+      von: '2026-11-30',
+      bis: '2027-02-28',
+    });
+    expect(zeitraumText({ art: 'naechste', monate: 3 })).toBe('Nächste 3 Monate');
+    expect(zeitraumVerschieben(NAECHSTE_3, -1, '2026-11-05')).toMatchObject({
+      art: 'eigen',
+      bis: '2026-11-04',
+    });
+    expect(zeitraumAus({ art: 'naechste', monate: 3 }, AB_HEUTE)).toEqual(NAECHSTE_3);
+    expect(zeitraumAus({ art: 'naechste', monate: 6 }, LETZTE_3)).toEqual(LETZTE_3);
+  });
+});
+
+describe('Letzte N Monate (E9-3, Rückblick der „Auswertung“)', () => {
   it('bis heute, ab demselben Tag N Monate früher – gibt es den Tag dort nicht, der letzte des Monats', () => {
     expect(zeitraumGrenzen(LETZTE_3, '2026-11-05')).toEqual({
       von: '2026-08-05',

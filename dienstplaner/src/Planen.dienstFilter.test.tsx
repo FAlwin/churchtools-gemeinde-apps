@@ -11,7 +11,7 @@ import { Planen } from './Planen';
 import { keineRegel } from './zielLage.testutil';
 
 /**
- * Einzelne Dienste ausblenden (Wunsch 10, Alwin 16.11.2026): Filter-Menü, Matrix, „Personen“, „Wer wie oft?“, Handy,
+ * Einzelne Dienste ausblenden (Wunsch 10, Alwin 16.11.2026): Filter-Menü, Matrix, „Personen“, „Auswertung“, Handy,
  * Besuch von der Startseite. Der Plan kommt aus `planAus` mit rohen Terminen; die Rechnung selbst prüfen
  * `shared/dienstplan/planFilter.test.ts` und `personenRaster.test.ts`.
  *
@@ -229,17 +229,20 @@ describe('Ansicht „Personen“', () => {
   });
 });
 
-describe('„Wer wie oft?“', () => {
+describe('„Auswertung“', () => {
   it('zählt wie die Matrix: ohne den ausgeblendeten Dienst', async () => {
     zeige({ unteransicht: 'werWieOft' });
-    expect((await screen.findAllByText('Anna Test'))[0].closest('tr')!.textContent).toMatch(
-      /Ton.*Bild/,
+    fireEvent.click(await screen.findByRole('button', { name: 'Anna Test' }));
+    expect(screen.getByRole('dialog', { name: 'Anna Test' }).textContent).toMatch(
+      /2 Einsätze im Zeitraum.*Technik: Ton.*Technik: Bild/,
     );
     cleanup();
     zeige({ unteransicht: 'werWieOft', ausgeblendeteDienste: [7] });
-    const zeile = (await screen.findAllByText('Anna Test'))[0].closest('tr')!;
-    expect(zeile.textContent).not.toContain('Bild');
-    expect(zeile.textContent).toContain('Ton');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anna Test' }));
+    const fenster = screen.getByRole('dialog', { name: 'Anna Test' });
+    expect(fenster.textContent).toContain('1 Einsatz im Zeitraum (+\u00a01 Technik)');
+    expect(fenster.textContent).toContain('Technik: Ton');
+    expect(fenster.textContent).not.toContain('Bild');
   });
 });
 

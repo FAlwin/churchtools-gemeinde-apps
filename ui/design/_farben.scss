@@ -37,6 +37,7 @@
   // Zebra, Fokus und Hervorhebung der Zeile darunter stehen bleiben. Keine Antwort = keine Fläche (weiß).
   --antwort-ja: rgba(0, 166, 62, 0.16); // green-600
   --antwort-vielleicht: rgba(234, 179, 8, 0.3); // yellow-500
+  --antwort-vielleicht-voll: #eab308; // yellow-500 – ungetönt, für schmale Balken („Auswertung“, Z6)
   --antwort-nein-schraffur: rgba(231, 0, 11, 0.14); // red-600
   --antwort-nein-toenung: rgba(231, 0, 11, 0.04);
   --abw-warn-schraffur: rgba(231, 0, 11, 0.16); // red-600

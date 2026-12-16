@@ -21,6 +21,7 @@ describe('Folge-Regel im Format', () => {
       ziel: alt.ziel,
       folge: { an: false, max: 2 },
       vorrang: standardRegeln().vorrang,
+      sperren: standardRegeln().sperren,
     });
     expect(zauberRegelnAus({})).toEqual(standardRegeln());
     // Nur `folge` gespeichert: das Ziel gilt als Standard.
@@ -45,6 +46,7 @@ describe('Formular: Folge', () => {
       ziel: { ...standardRegeln().ziel, an: true, min: 1, max: 3 },
       folge: { an: true, max: 4 },
       vorrang: standardRegeln().vorrang,
+      sperren: standardRegeln().sperren,
     };
     const { regeln, fehler } = regelnAusEntwurf(entwurfVon(r));
     expect(fehler).toEqual({});

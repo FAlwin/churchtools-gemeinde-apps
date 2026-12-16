@@ -768,6 +768,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
           entfernen: vi.fn(),
           einrichten: vi.fn(),
           personenliste: vi.fn(),
+          sperren: vi.fn(),
           senden: vi.fn(),
           hinweise: vi.fn(),
           anzahl: vi.fn(),

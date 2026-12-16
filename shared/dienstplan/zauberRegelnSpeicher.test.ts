@@ -27,6 +27,7 @@ const REGELN: ZauberRegeln = {
   },
   folge: { an: true, max: 3 },
   vorrang: standardRegeln().vorrang,
+  sperren: standardRegeln().sperren,
 };
 
 /** Wie bei `abfragenSpeicher.test.ts`: nachgebauter Speicher samt Kategorien-Liste. */

@@ -149,6 +149,7 @@ export function quelleMit(o: {
   return {
     bereit: vi.fn(() => Promise.resolve()),
     folgeBereit: vi.fn(() => Promise.resolve()),
+    regelnBereit: vi.fn(() => Promise.resolve()),
     regel: () => regel,
     anzeige: () => o.anzeige ?? null,
     lage: () =>
@@ -161,6 +162,7 @@ export function quelleMit(o: {
     folgeStand: () => o.folge?.stand ?? null,
     folgeWaere: (_g, personId) => o.folge?.waere?.(personId) ?? null,
     vorrang: () => o.vorrang?.regel,
+    sperreBleibt: () => true,
     vorrangWaehlen:
       o.vorrang?.waehlen ??
       vi.fn<ZielQuelle['vorrangWaehlen']>(() =>

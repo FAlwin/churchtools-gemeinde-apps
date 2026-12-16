@@ -114,6 +114,8 @@ export interface BlockStand {
 export interface ZielQuelle {
   /** Wie `bereit`, aber nur für die Folge (Z1-2) – für viele Tage, deren Ziel nicht gezeigt wird (die Matrix). */
   folgeBereit: (gruppen: readonly number[], tage: readonly string[]) => Promise<void>;
+  /** Nur die Regeln der Gruppen laden (kein Block): für „Sperre bleibt“ (Z2) – wirft nie. */
+  regelnBereit: (gruppen: readonly number[]) => Promise<void>;
   /** Lädt, was fehlt (Regeln der Gruppen, Blöcke der Tage), und meldet sich, wenn alles entschieden ist. Wirft nie. */
   bereit: (gruppen: readonly number[], tage: readonly string[]) => Promise<void>;
   regel: (gruppeId: number) => RegelLage;
@@ -151,6 +153,13 @@ export interface ZielQuelle {
     termin: VorrangTermin & { tag: string },
     stufe: VorrangStufe,
   ) => Promise<VorrangErgebnis>;
+  /**
+   * „Gesperrte Plätze“ (Z2): Bleibt die Sperre, auch wenn jemand eingetragen wird (`ZauberRegeln.sperren.bleibt`)? Gilt auch,
+   * wenn alle anderen Regeln aus sind (`regel` sagt dann `aus`) – die Sperre hängt an keinem ihrer Schalter. **Noch nicht
+   * geladen oder nicht lesbar: `true`** (nichts öffnen, was man nicht weiß). Keine zusätzliche Anfrage: Der Wert kommt aus den
+   * ohnehin geladenen Regeln (`bereit`); ein Aufrufer, der ihn braucht, lässt die Gruppe vorher laden.
+   */
+  sperreBleibt: (gruppeId: number) => boolean;
 }
 
 const schl = (b: Pick<ZielBlock, 'von' | 'bis'>) => `${b.von}|${b.bis}`;
@@ -192,6 +201,8 @@ export function useZielLage({
 }): ZielQuelle {
   const [tick, setTick] = useState(0);
   const regelRef = useRef(new Map<number, RegelLage>());
+  /** „Sperre bleibt“ je Gruppe, aus denselben Regeln – nur, was gelesen oder gespeichert wurde (sonst `true`). */
+  const sperreRef = useRef(new Map<number, boolean>());
   const blockRef = useRef(new Map<string, BlockLage>());
   const regelP = useRef(new Map<number, Promise<void>>());
   const blockP = useRef(new Map<string, Promise<void>>());
@@ -236,10 +247,13 @@ export function useZielLage({
           g,
           stand.fehler || stand.unlesbar ? { art: 'fehler' } : regelLageAus(stand.inhalt),
         );
+        if (stand.fehler || stand.unlesbar) sperreRef.current.delete(g);
+        else sperreRef.current.set(g, stand.inhalt.sperren.bleibt);
         neuZeichnen();
       },
       () => {
         regelRef.current.set(g, { art: 'fehler' });
+        sperreRef.current.delete(g);
         neuZeichnen();
       },
     );
@@ -316,6 +330,10 @@ export function useZielLage({
       if (r.regel.an) await Promise.all(tage.map((t) => blockLaden(zielBlock(t, r.regel.monate))));
       if (r.folge) await folgeLaden(g, r.folge, tage);
     });
+
+  const regelnBereit = async (gruppen: readonly number[]): Promise<void> => {
+    await Promise.all(gruppen.map((g) => regelLaden(g)));
+  };
 
   const folgeBereit = (gruppen: readonly number[], tage: readonly string[]): Promise<void> =>
     fuerGruppen(gruppen, async (g, r) => {
@@ -432,6 +450,7 @@ export function useZielLage({
         // Nur was nachgelesen dasteht, gilt: Der Stand dieser Quelle wird sofort der gespeicherte.
         if (r.ok && lebt.current) {
           regelRef.current.set(g, regelLageAus(r.regeln));
+          sperreRef.current.set(g, r.regeln.sperren.bleibt);
           neuZeichnen();
         }
         return r;
@@ -457,6 +476,7 @@ export function useZielLage({
     () => ({
       bereit,
       folgeBereit,
+      regelnBereit,
       regel,
       blockStand,
       anzeige: (g, personId, tag) => {
@@ -514,6 +534,7 @@ export function useZielLage({
       },
       vorrang: vorrangRegel,
       vorrangWaehlen: vorrangMerken,
+      sperreBleibt: (g) => sperreRef.current.get(g) ?? true,
       folgeStand: (g, tag) => {
         const f = folgeRegel(g);
         if (!f) return null;

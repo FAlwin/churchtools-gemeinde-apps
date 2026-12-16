@@ -139,3 +139,33 @@
   font-size: 13px;
   color: var(--red);
 }
+
+// ── Für den Zauberstab: Plätze sperren (Z2) ──────────────────────────────────────────────────────────────────────────
+.sperrBereich {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+
+.sperrZeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface2);
+  font-size: 14px;
+}
+
+.sperrZu {
+  background: var(--surface3);
+}
+
+.sperrText {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

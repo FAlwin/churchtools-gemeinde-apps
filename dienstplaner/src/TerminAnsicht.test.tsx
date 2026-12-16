@@ -27,6 +27,9 @@ import {
   termin as zielTermin,
 } from './zielLage.testutil';
 import { ALWIN, daten, entwurf, gesendet, nachgebaut } from './entwurfAnschluss.testutil';
+import { aendereSperren, bewirkt, type SperrAenderung } from '@shared/dienstplan/sperren';
+import { sperrenRoh } from '@shared/dienstplan/sperren.testutil';
+import { sperrenGrundText } from './ladeEntwuerfe';
 
 // Teilen (E8-1): Das Blatt wird festgehalten statt gezeichnet – geprüft wird, was aus den echten Plan-Daten entsteht.
 const blaetter = vi.hoisted(() => [] as unknown[]);
@@ -2582,5 +2585,63 @@ describe('„Termin bearbeiten“ (T3a)', () => {
       // Die Termin-Ansicht hat leise neu gelesen (Termin-Admins bestimmen, wer den Termin ändern darf).
       await waitFor(() => expect(ansichtLesen()).toBeGreaterThan(vorher));
     });
+  });
+});
+
+describe('Plätze sperren in der Termin-Ansicht (Z2)', () => {
+  // Termin 7 am 18.10.: Ton (Dienst 6) hat Alwin, Licht (Dienst 7) ist frei – beide in Technik (Gruppe 3), die Alwin plant.
+  const speicher = () => {
+    let stand: ReturnType<typeof sperrenRoh> | null = null;
+    const sperren = vi.fn((_d: unknown, _g: number, a: SperrAenderung, heute: string) => {
+      const b = bewirkt(stand, a);
+      stand = sperrenRoh({ termine: aendereSperren(stand, a, heute) });
+      return Promise.resolve({ ok: true as const, sperren: stand, bewirkt: b });
+    });
+    return { sperren, stand: () => stand };
+  };
+  const schloss = () =>
+    screen.getByRole('button', { name: /^Plätze Technik am .* (sperren|öffnen)$/ });
+
+  it('das Schloss der Gruppe steht neben dem Zauberstab, sperrt alle Plätze des Termins und zeigt das Schloss am Platz', async () => {
+    ct();
+    const sp = speicher();
+    zeige({
+      entwuerfe: nachgebaut({
+        sperren: sp.sperren,
+        laden: () => Promise.resolve(daten([], {}, [], sp.stand() ? [[3, sp.stand()!]] : [])),
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Plätze Technik am .* sperren$/ }));
+    await screen.findByText('Technik: 2 Plätze gesperrt, davon 1 besetzt');
+    expect(sp.sperren).toHaveBeenCalledTimes(1);
+    const gesperrt = sp.sperren.mock.calls[0][2].sperren;
+    expect(gesperrt).toHaveLength(2);
+    expect(gesperrt).toEqual(
+      expect.arrayContaining([
+        { eventId: 7, serviceId: 6, index: null },
+        { eventId: 7, serviceId: 7, index: null },
+      ]),
+    );
+    await waitFor(() => expect(schloss().getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByRole('button', { name: /^gesperrt, frei – Wer kann\?/ })).toBeTruthy();
+  });
+
+  it('Lage unklar: Hinweis mit „Erneut versuchen“, kein Schloss', async () => {
+    ct();
+    const laden = vi.fn(() => Promise.resolve(daten([], {}, [], [[3, 'unlesbar']])));
+    zeige({ entwuerfe: nachgebaut({ laden }) });
+    const h = await screen.findByRole('status', { name: 'Sperren nicht lesbar' });
+    expect(h.textContent).toContain(sperrenGrundText('unlesbar'));
+    expect(screen.queryByRole('button', { name: /^Plätze Technik am / })).toBeNull();
+    fireEvent.click(within(h).getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(laden.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('am Handy ebenso', async () => {
+    ct();
+    zeige({ handy: true, entwuerfe: nachgebaut({ sperren: speicher().sperren }) });
+    expect(
+      await screen.findByRole('button', { name: /^Plätze Technik am .* sperren$/ }),
+    ).toBeTruthy();
   });
 });

@@ -95,6 +95,53 @@ describe('platzFuerEintrag – welcher Platz ist für einen neuen Entwurf zu hab
   });
 });
 
+describe('platzFuerEintrag – gesperrte Plätze (Z2)', () => {
+  const anna = besetzt(1, 5, 'Anna');
+  const gesperrt =
+    (...indizes: (number | null)[]) =>
+    (p: PlanPlatz) =>
+      indizes.includes(p.index);
+
+  it('ein freier Platz ohne Sperre kommt zuerst – die Sperre lenkt nur', () => {
+    expect(platzFuerEintrag([frei(1), frei(2), frei(3)], ohne, gesperrt(1, 2))).toEqual({
+      nr: 3,
+      ersetzt: null,
+    });
+    expect(platzFuerEintrag([anna, frei(2), frei(3)], ohne, gesperrt(2))).toEqual({
+      nr: 3,
+      ersetzt: null,
+    });
+  });
+
+  it('sind alle freien gesperrt, gilt der erste freie wie bisher – von Hand eintragen geht weiter', () => {
+    expect(platzFuerEintrag([anna, frei(2), frei(3)], ohne, gesperrt(2, 3))).toEqual({
+      nr: 2,
+      ersetzt: null,
+    });
+  });
+
+  it('ein Platz mit Entwurf ist auch gesperrt nicht frei; das „Zurückziehen“-Ersetzen bleibt wie bisher', () => {
+    const z = zurueck(1);
+    expect(
+      platzFuerEintrag([anna, besetzt(2, 6, 'Ben')], suche([{ entwurf: z }]), gesperrt(1)),
+    ).toEqual({ nr: 1, ersetzt: z });
+    expect(
+      platzFuerEintrag([frei(1), frei(2)], suche([{ entwurf: entwurf(2, 8) }]), gesperrt(1)),
+    ).toEqual({ nr: 1, ersetzt: null });
+  });
+
+  it('ohne `gesperrt` genau wie bisher – auch über zellenAktion, freierPlatzAktion und gastNeuAktion', () => {
+    const plaetze = [frei(1), frei(2)];
+    expect(platzFuerEintrag(plaetze, ohne)).toEqual(platzFuerEintrag(plaetze, ohne, undefined));
+    const o = { plaetze, personId: 12, zustand: null, entwurf: ohne, ichId: 1 } as const;
+    expect(zellenAktion(o)).toEqual({ art: 'eintragen', nr: 1 });
+    expect(zellenAktion({ ...o, gesperrt: gesperrt(1) })).toEqual({ art: 'eintragen', nr: 2 });
+    expect(freierPlatzAktion(plaetze, ohne, gesperrt(1))).toEqual({ art: 'eintragen', nr: 2 });
+    expect(gastNeuAktion(plaetze, ohne, gesperrt(1))).toEqual({ art: 'eintragen', nr: 2 });
+    expect(gastNeuAktion(plaetze, ohne)).toEqual({ art: 'eintragen', nr: 1 });
+  });
+});
+
 describe('zellenAktion', () => {
   const o = { personId: 12, zustand: null, ichId: 1, entwurf: ohne } as const;
 

@@ -329,6 +329,14 @@ $anzahl-farben: 8;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+// Das kleine Schloss in der Zeile „Plätze“ (Z2).
+.tagSchloss {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  margin-left: 4px;
+  color: var(--text2);
+}
 // Angefragt: Kreis mit Fragezeichen (Symbol 14 px).
 .frage {
   display: inline-grid;

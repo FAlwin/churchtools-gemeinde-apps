@@ -14,6 +14,7 @@
  */
 import { tageBis } from '../ct/datum';
 import { enthaelt, suchText } from '../organigramm/ansichten';
+import { VORRANG_AUFBEWAHREN_TAGE } from './aufbewahren';
 import {
   MAX_WOERTER,
   WORT_MAX,
@@ -22,8 +23,7 @@ import {
   type VorrangStufe,
 } from './zauberRegeln';
 
-/** So lange bleibt ein Eintrag für einen vergangenen Termin stehen. */
-export const VORRANG_AUFBEWAHREN_TAGE = 60;
+export { VORRANG_AUFBEWAHREN_TAGE };
 
 /** Was von einem Termin gebraucht wird, um seine Stufe zu bestimmen. */
 export interface VorrangTermin {

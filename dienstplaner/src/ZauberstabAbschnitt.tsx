@@ -14,6 +14,8 @@ import {
   FOLGE_AUS_SATZ,
   FOLGE_SCHALTER,
   folgeAnSatz,
+  SPERRE_SATZ,
+  SPERRE_SCHALTER,
   terminWort,
   VORRANG_AN_SATZ,
   VORRANG_AUS_SATZ,
@@ -464,6 +466,18 @@ export function ZauberstabAbschnitt({
             ) : (
               <p className={styles.leise}>{VORRANG_AUS_SATZ}</p>
             )}
+          </div>
+
+          {/* „Sperre bleibt“ (Z2): ob ein gesperrter Platz nach dem Eintragen gesperrt bleibt – gilt für die Dienstgruppe. */}
+          <div className={styles.folge}>
+            <SchalterKnopf
+              an={e.sperreBleibt}
+              disabled={aus}
+              onClick={() => setze({ sperreBleibt: !e.sperreBleibt })}
+            >
+              {SPERRE_SCHALTER}
+            </SchalterKnopf>
+            <p className={styles.leise}>{SPERRE_SATZ}</p>
           </div>
         </>
       )}

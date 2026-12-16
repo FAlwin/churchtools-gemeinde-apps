@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Plan } from '@shared/dienstplan/plan';
-import { zielBlock } from '@shared/dienstplan/zauberRegeln';
+import { standardRegeln, zielBlock } from '@shared/dienstplan/zauberRegeln';
 import { daten, entwurf } from './entwurfAnschluss.testutil';
 import { zauberEingeplant } from './planEntwuerfe';
 import { useZielLage } from './useZielLage';
@@ -157,5 +157,41 @@ describe('useZielLage – eine Quelle für die Anzeigen (Z1-1)', () => {
     ]);
     expect(lage?.vollstaendig('2026-10-01')).toBe(true);
     expect(lage?.vollstaendig('2027-01-01')).toBe(false);
+  });
+});
+
+describe('useZielLage – „Sperre bleibt“ (Z2)', () => {
+  const bleibt = (b: boolean) => ({
+    ...OHNE_REGEL,
+    inhalt: { ...standardRegeln(), sperren: { bleibt: b } },
+  });
+
+  it('kommt aus den geladenen Regeln – auch wenn alle Regeln aus sind – ohne zusätzliche Anfrage', async () => {
+    const regeln = regelLader({ 3: bleibt(false), 4: bleibt(true) });
+    const h = hook({ regeln });
+    expect(h.result.current.sperreBleibt(3)).toBe(true); // noch nicht geladen
+    await act(() => h.result.current.bereit([3, 4], [TAG]));
+    expect(h.result.current.regel(3).art).toBe('aus');
+    expect(h.result.current.sperreBleibt(3)).toBe(false);
+    expect(h.result.current.sperreBleibt(4)).toBe(true);
+    expect(regeln).toHaveBeenCalledTimes(2);
+    expect(h.zeitraum).not.toHaveBeenCalled();
+  });
+
+  it('Lesefehler oder unlesbar: true – nichts öffnen, was man nicht weiß', async () => {
+    const unlesbar = { ...bleibt(false), unlesbar: true };
+    const h = hook({
+      regeln: regelLader({ 3: { ...LESEFEHLER, inhalt: bleibt(false).inhalt }, 4: unlesbar }),
+    });
+    await act(() => h.result.current.bereit([3, 4], [TAG]));
+    expect(h.result.current.regel(3).art).toBe('fehler');
+    expect(h.result.current.sperreBleibt(3)).toBe(true);
+    expect(h.result.current.sperreBleibt(4)).toBe(true);
+  });
+
+  it('der Lader scheitert ganz: true', async () => {
+    const h = hook({ regeln: vi.fn(() => Promise.reject(new Error('Netz'))) });
+    await act(() => h.result.current.bereit([3], [TAG]));
+    expect(h.result.current.sperreBleibt(3)).toBe(true);
   });
 });

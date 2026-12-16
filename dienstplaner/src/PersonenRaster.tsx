@@ -989,6 +989,8 @@ export function PersonenRaster({
           const text = plaetzeZelleText(p);
           const abgesagt = termine[pos].abgesagt;
           const oeffnen = zl ? sicht.onPlatz?.(spalten[pos], zl) : undefined;
+          // Ein Schloss, wenn an diesem Termin ein freier Platz ohne Entwurf für den Zauberstab gesperrt ist (Z2).
+          const zu = (zl ? sicht.platzSperren?.(spalten[pos], zl)?.gesperrt : 0) ?? 0;
           const tag = (
             <span
               className={`${styles.tag}${p.frei > 0 && !abgesagt ? ' ' + styles.offenTag : ''}`}
@@ -999,6 +1001,16 @@ export function PersonenRaster({
               }
             >
               <span className={styles.tagText}>{text}</span>
+              {zu > 0 && (
+                <span
+                  className={styles.tagSchloss}
+                  role="img"
+                  aria-label={`${zu} gesperrt`}
+                  title="Für den Zauberstab gesperrt"
+                >
+                  <Icon name="lock" size={11} />
+                </span>
+              )}
             </span>
           );
           return (
@@ -1012,7 +1024,7 @@ export function PersonenRaster({
                 <button
                   type="button"
                   className={styles.plaetzeKnopf}
-                  aria-label={`Plätze ${b.dienst.name} am ${tagKurz(termine[pos].tag)}: ${text} – ändern`}
+                  aria-label={`Plätze ${b.dienst.name} am ${tagKurz(termine[pos].tag)}: ${text}${zu > 0 ? `, ${zu} gesperrt` : ''} – ändern`}
                 >
                   {tag}
                 </button>

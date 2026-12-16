@@ -40,6 +40,8 @@ export interface ZauberEntwurf {
    * „Speichern“ in den Einstellungen keine Wahl, die jemand im Fenster getroffen hat, und umgekehrt).
    */
   vorrangTermine: VorrangRegel['termine'];
+  /** „Gesperrte Plätze“ (Z2): Bleibt die Sperre, auch wenn jemand eingetragen wird? (`true` = ja, der Standard) */
+  sperreBleibt: boolean;
 }
 
 /**
@@ -75,6 +77,7 @@ export function entwurfVon(r: ZauberRegeln): ZauberEntwurf {
     vorrangAn: r.vorrang.an,
     woerter: [...r.vorrang.woerter],
     vorrangTermine: r.vorrang.termine,
+    sperreBleibt: r.sperren.bleibt,
   };
 }
 
@@ -129,7 +132,7 @@ export function regelnAusEntwurf(e: ZauberEntwurf): { regeln: ZauberRegeln; fehl
     const g = zielFuer(ziel, Number(id));
     if (g.max !== null && g.min > g.max) fehler[`p${id}`] = FEHLER_MIN_UEBER_MAX;
   }
-  return { regeln: { ziel, folge, vorrang }, fehler };
+  return { regeln: { ziel, folge, vorrang, sperren: { bleibt: e.sperreBleibt } }, fehler };
 }
 
 /** Sind zwei Regeln gleich – unabhängig von der Reihenfolge der Personen? */
@@ -139,6 +142,7 @@ export function regelnGleich(a: ZauberRegeln, b: ZauberRegeln): boolean {
       ...r.ziel,
       personen: Object.entries(r.ziel.personen).sort(([x], [y]) => Number(x) - Number(y)),
       folge: r.folge,
+      sperren: r.sperren,
       vorrang: {
         ...r.vorrang,
         termine: Object.entries(r.vorrang.termine).sort(([x], [y]) => Number(x) - Number(y)),

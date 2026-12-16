@@ -342,6 +342,8 @@ export function Planen({
     eintragenMoeglich,
     trageEin,
     amPersonen,
+    platzSperren,
+    sperrHinweis,
   } = useEinteilen({
     plan,
     entwuerfe,
@@ -704,6 +706,8 @@ export function Planen({
   );
 
   let inhalt: ReactNode;
+  // Z2: Sind die Sperren einer gezeigten Gruppe nicht lesbar, steht das über dem Plan (Matrix, Handy, Personen).
+  let sperrenHinweis: ReactNode = null;
   if (quelle.art === 'laedt') inhalt = <p className={styles.hinweis}>Termine werden geladen …</p>;
   else if (quelle.art === 'fehler')
     inhalt = <FehlerKasten fehler={quelle.fehler} onNochmal={bereich ? zeitraumNeu : onNochmal} />;
@@ -776,6 +780,7 @@ export function Planen({
       onTermin,
       ablauf: matrixAblauf,
       infos: matrixInfos,
+      platzSperren,
       personen: { ...amPersonen, dazunehmen },
       liste: {
         an: listeAn,
@@ -801,6 +806,7 @@ export function Planen({
           }
         : undefined,
     };
+    sperrenHinweis = sperrHinweis(gruppen);
     inhalt =
       d.gefiltert.length === 0 || gruppen.length === 0 ? (
         hinweis(
@@ -927,6 +933,7 @@ export function Planen({
           </button>
         </div>
       )}
+      {sperrenHinweis}
       <div ref={rahmen}>{inhalt}</div>
       {sendeLeiste}
       {fenster}
@@ -1082,6 +1089,7 @@ export function Planen({
               titel={`Plätze – ${name} · ${tagKurz(s.tag)}`}
               unter={`${s.name} · ${s.uhrzeit} Uhr`}
               z={plaetzeZeile(daten, s, i, platzFenster.dienst, zl)}
+              sperren={zl ? platzSperren(i, zl) : undefined}
               mitEntwuerfen={
                 zl
                   ? plaetzeStand(zl.zellen[i] ?? null, (p) => entwurfAmPlatz(daten, s, zl, p))

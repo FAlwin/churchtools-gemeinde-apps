@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _bremseLoesen, _vergissCsrf } from '@ui/ct/verbindung';
 import { listeWert } from '@shared/dienstplan/personenliste.testutil';
 import { reiheSetzen } from '@shared/dienstplan/personenliste';
+import { istGesperrt } from '@shared/dienstplan/sperren';
+import { sperrenWert, sperrenWertAndereFassung } from '@shared/dienstplan/sperren.testutil';
 import { startFuer } from './start.testutil';
 import {
   _vergissModul,
@@ -120,6 +122,33 @@ describe('ladeEntwuerfe', () => {
     // Eine Anfrage je Schublade wie vorher – die Liste kostet keine zusätzliche.
     const werteAnfragen = spy.mock.calls.filter(([u]) => String(u).includes('customdatavalues'));
     expect(werteAnfragen).toHaveLength(2);
+  });
+
+  it('die gesperrten Plätze je Dienstgruppe kommen aus denselben Werten – nicht als Entwurf; unlesbar bleibt unlesbar', async () => {
+    const spy = ct({
+      ...GRUND,
+      'GET /api/custommodules/16/customdatacategories/30/customdatavalues': () =>
+        json(200, {
+          data: [
+            wert(100, 20),
+            sperrenWert({ termine: { '20': ['2026-12-20', { '7': [1] }] } }, 103),
+          ],
+        }),
+      'GET /api/custommodules/16/customdatacategories/31/customdatavalues': () =>
+        json(200, { data: [sperrenWertAndereFassung(104)] }),
+    });
+    const d = await ladeEntwuerfe([TECHNIK, MUSIK]);
+    const technik = d.sperren.get(3);
+    expect(technik).not.toBe('unlesbar');
+    expect(
+      technik &&
+        technik !== 'unlesbar' &&
+        istGesperrt(technik, { eventId: 20, serviceId: 7, index: null }),
+    ).toBe(true);
+    expect(d.sperren.get(4)).toBe('unlesbar');
+    // Kein Entwurf, und keine zusätzliche Anfrage.
+    expect([...d.entwuerfe.keys()]).toEqual(['20|7|-']);
+    expect(spy.mock.calls.filter(([u]) => String(u).includes('customdatavalues'))).toHaveLength(2);
   });
 
   it('Rechte jedes Mal frisch – nach dem Einrichten sind sie neu (im Browser-Check gefunden)', async () => {
@@ -250,6 +279,47 @@ describe('Personenliste speichern (PL-2, Durchstich über den Anschluss)', () =>
     expect(spy.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1);
     spy.mockClear();
     expect(await anschluss.personenliste(d, 1, (alt) => reiheSetzen(alt, [1]), null)).toEqual({
+      ok: false,
+      grund: 'kein-recht',
+    });
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('Gesperrte Plätze speichern (Z2, Durchstich über den Anschluss)', () => {
+  it('schreibt in die Schublade der Gruppe, liest nach – ohne Schublade „kein Recht“ ohne Anfrage', async () => {
+    let werte = [wert(100, 20)];
+    const spy = ct({
+      ...GRUND,
+      'GET /api/csrftoken': () => json(200, { data: 'tok' }),
+      'GET /api/custommodules/16/customdatacategories/30/customdatavalues': () =>
+        json(200, { data: werte }),
+      'POST /api/custommodules/16/customdatacategories/30/customdatavalues': (init) => {
+        werte = [
+          ...werte,
+          {
+            id: 101,
+            dataCategoryId: 30,
+            value: (JSON.parse(String(init?.body)) as { value: string }).value,
+          },
+        ];
+        return json(201, { data: werte[1] });
+      },
+    });
+    const anschluss = entwurfAnschluss(startFuer(), () => [TECHNIK, PROGRAMM]);
+    const d = await ladeEntwuerfe([TECHNIK, PROGRAMM]);
+    const aenderung = {
+      sperren: [{ eventId: 20, serviceId: 7, index: 2 }],
+      oeffnen: [],
+      tage: new Map([[20, '2026-12-20']]),
+    };
+    const r = await anschluss.sperren(d, 3, aenderung, '2026-12-16');
+    expect(r).toMatchObject({ ok: true, sperren: { version: 1 } });
+    // Der Wert liegt neben dem Entwurf, der Entwurf bleibt unberührt.
+    expect(werte.map((w) => w.id)).toEqual([100, 101]);
+    expect(spy.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1);
+    spy.mockClear();
+    expect(await anschluss.sperren(d, 1, aenderung, '2026-12-16')).toEqual({
       ok: false,
       grund: 'kein-recht',
     });

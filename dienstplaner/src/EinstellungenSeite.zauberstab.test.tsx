@@ -49,6 +49,7 @@ const version = (inhalt: ZauberRegeln, v: number, von = BEA): Versioniert<Zauber
   inhalt,
 });
 const regeln = (teil: Partial<ZauberRegeln['ziel']> = {}): ZauberRegeln => ({
+  ...standardRegeln(),
   ziel: { ...standardRegeln().ziel, ...teil },
 });
 const stand = (
@@ -252,6 +253,8 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
         max: 3,
         personen: { '8': [2, null] },
       },
+      // „Nicht zu oft hintereinander“ (Z1-2) bleibt aus und wird mit dem Standard geschrieben.
+      folge: { an: false, max: 2 },
     });
     // Das Gespeicherte ist genau das, was der Leser wieder annimmt.
     expect(zauberRegelnAus(neu)).toEqual(neu);

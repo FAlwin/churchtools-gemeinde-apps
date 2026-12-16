@@ -20,10 +20,17 @@ import {
 } from '@shared/dienstplan/personenAntworten';
 import type { EntwurfErgebnis } from '@shared/dienstplan/entwuerfe';
 import type { Belegung } from '@shared/dienstplan/einteilen';
-import { zielText, type ZielRegel } from '@shared/dienstplan/zauberRegeln';
-import type { ZielLage } from '@shared/dienstplan/zauberstab';
+import { zielText, type FolgeRegel, type ZielRegel } from '@shared/dienstplan/zauberRegeln';
+import type { FolgeLage, ZielLage } from '@shared/dienstplan/zauberstab';
 import type { ZielQuelle } from './useZielLage';
-import { einsatzWort, NICHT_VOLLSTAENDIG, regelSatz } from './zielTexte';
+import {
+  einsatzWort,
+  FOLGE_NICHT_VOLLSTAENDIG,
+  folgeGrund,
+  folgeSatz,
+  NICHT_VOLLSTAENDIG,
+  regelSatz,
+} from './zielTexte';
 import { abfrageSchluessel, ladeZauberstab } from './ladeZauberstab';
 import { grundText, type EntwurfAnschluss } from './ladeEntwuerfe';
 import { vergissWerKann } from './ladeWerKann';
@@ -92,7 +99,16 @@ const antwortKurz = (k: Bewertet): string | null => (k.antwort ? antwortText(k.a
 /** Was das Band über die Regeln der Gruppe sagt (Z1-1) – gerechnet beim Laden, damit es zu den Vorschlägen passt. */
 type ZielInfo =
   | { art: 'fehler' }
-  | { art: 'an'; regel: ZielRegel; namen: string[]; fehlt: string[] }
+  | {
+      art: 'an';
+      /** Das Ziel – `null`, wenn nur „Nicht zu oft hintereinander“ an ist (Z1-2). */
+      regel: ZielRegel | null;
+      folge: FolgeRegel | null;
+      /** Die Folge kann an mindestens einem Termin nicht rechnen (Quartal nicht geladen). */
+      folgeFehlt: boolean;
+      namen: string[];
+      fehlt: string[];
+    }
   | null;
 
 /** „noch 1 bis zum Ziel (1/2 Okt–Dez)“ – nur wer unter dem Mindestwert liegt und die Zählung kennt. */
@@ -112,6 +128,8 @@ function eherNichtText(k: Bewertet, zaehlen: ZielRegel['zaehlen'] = 'tag'): stri
     return k.ziel.max === 0
       ? 'laut Ziel nie vorschlagen'
       : `schon ${k.ziel.zahl ?? 0} ${einsatzWort(k.ziel.zahl ?? 0, zaehlen)} ${k.ziel.block} (höchstens ${k.ziel.max})`;
+  if (k.laufGrund === 'zu-oft-in-folge' && k.folge && k.folge.laenge !== null)
+    return folgeGrund({ ...k.folge, laenge: k.folge.laenge }, k.folge.max);
   if (k.laufGrund === 'hoechstens') return `höchstens ${k.hoechstensImMonat}× im Monat`;
   if (k.laufGrund === 'andere-dienste' && k.antwort)
     return `Antwort gilt nicht für diesen Dienst: ${antwortText(k.antwort)}`;
@@ -181,6 +199,7 @@ export function ZauberstabFach({
   // Die Regel der Gruppe beim Laden festgehalten (`lage` für den Kern, `info` fürs Band).
   const [zielLage, setZielLage] = useState<ZielLage | undefined>(undefined);
   const [zielInfo, setZielInfo] = useState<ZielInfo>(null);
+  const [folgeLage, setFolgeLage] = useState<FolgeLage | undefined>(undefined);
   const [wahl, setWahl] = useState<Map<string, number | null>>(new Map());
   const [hand, setHand] = useState<Set<string>>(new Set());
   const [ergebnisse, setErgebnisse] = useState<Map<string, EntwurfErgebnis>>(new Map());
@@ -236,16 +255,20 @@ export function ZauberstabFach({
       ([m, { a, fehler }]) => {
         if (ab.signal.aborted) return;
         const zl = ziel && gruppe.id > 0 ? ziel.lage(gruppe.id) : undefined;
+        const fl = ziel && gruppe.id > 0 ? ziel.folge(gruppe.id) : undefined;
         const rl = ziel && gruppe.id > 0 ? ziel.regel(gruppe.id) : null;
         const staende = zl && ziel ? zeilen.map((z) => ziel.blockStand(gruppe.id, z.tag)) : [];
         setZielLage(zl);
+        setFolgeLage(fl);
         setZielInfo(
           rl?.art === 'fehler'
             ? { art: 'fehler' }
             : rl?.art === 'an'
               ? {
                   art: 'an',
-                  regel: rl.regel,
+                  regel: rl.regel.an ? rl.regel : null,
+                  folge: rl.folge ?? null,
+                  folgeFehlt: !!fl && zeilen.some((z) => !fl.sicht(z.tag).vollstaendig),
                   namen: [...new Set(staende.flatMap((b) => (b ? [b.block.name] : [])))],
                   fehlt: [
                     ...new Set(
@@ -265,7 +288,7 @@ export function ZauberstabFach({
         setAntw(a);
         setAntwortFehler(fehler);
         const fest = festNachLaden.current;
-        setWahl(vorschlagen(p, { eingeplant, fest, ziel: zl }));
+        setWahl(vorschlagen(p, { eingeplant, fest, ziel: zl, folge: fl }));
         setHand(new Set(fest.keys()));
         setZustand({ art: 'pruefen' });
       },
@@ -287,12 +310,12 @@ export function ZauberstabFach({
       if (q.schluessel !== p.schluessel && person != null)
         andere.push({ personId: person, tag: q.tag, ort: q.schluessel });
     }
-    return bewerte(p, andere, { ziel: zielLage });
+    return bewerte(p, andere, { ziel: zielLage, folge: folgeLage });
   };
 
   const neuVorschlagen = () => {
     const fest = new Map([...hand].map((k) => [k, wahl.get(k) ?? null] as const));
-    setWahl(vorschlagen(plaetze, { eingeplant, fest, ziel: zielLage }));
+    setWahl(vorschlagen(plaetze, { eingeplant, fest, ziel: zielLage, folge: folgeLage }));
   };
 
   const waehle = (k: string, person: number | null) => {
@@ -300,7 +323,7 @@ export function ZauberstabFach({
     setHand((alt) => new Set(alt).add(k));
   };
 
-  const zaehlen = zielInfo?.art === 'an' ? zielInfo.regel.zaehlen : 'tag';
+  const zaehlen = zielInfo?.art === 'an' ? (zielInfo.regel?.zaehlen ?? 'tag') : 'tag';
   const zeilenMitOptionen = plaetze.map((p) => ({ p, opts: optionen(p) }));
   const wahlen: Wahl[] = zeilenMitOptionen.flatMap(({ p, opts }) => {
     const person = wahl.get(p.schluessel);
@@ -388,13 +411,26 @@ export function ZauberstabFach({
         <p className={styles.hinweis} role="status">
           {zielInfo.art === 'fehler'
             ? 'Regeln der Gruppe nicht lesbar – der Zauberstab rechnet gerade ohne eigene Regeln, wie in ChurchTools.'
-            : `Eigene Regeln: ${regelSatz(zielInfo.regel)} (${zielInfo.namen.join(', ')})`}
+            : `Eigene Regeln: ${[
+                zielInfo.regel
+                  ? `${regelSatz(zielInfo.regel)} (${zielInfo.namen.join(', ')})`
+                  : null,
+                zielInfo.folge ? folgeSatz(zielInfo.folge.max) : null,
+              ]
+                .filter((t) => t !== null)
+                .join(' · ')}`}
         </p>
       )}
       {zielInfo?.art === 'an' && zielInfo.fehlt.length > 0 && zustand.art !== 'laedt' && (
         <p className={styles.hinweis} role="status">
           {zielInfo.fehlt.map((n) => NICHT_VOLLSTAENDIG({ name: n })).join('; ')} – das Ziel greift
           gerade nicht.
+        </p>
+      )}
+
+      {zielInfo?.art === 'an' && zielInfo.folgeFehlt && zustand.art !== 'laedt' && (
+        <p className={styles.hinweis} role="status">
+          {FOLGE_NICHT_VOLLSTAENDIG} – „Nicht zu oft hintereinander“ greift gerade nicht.
         </p>
       )}
 

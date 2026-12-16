@@ -22,6 +22,7 @@ import {
   keineRegel,
   planVon,
   regelLader,
+  nurFolge,
   regelStand,
   termin as zielTermin,
 } from './zielLage.testutil';
@@ -2357,6 +2358,66 @@ describe('Ziel je Person in der Termin-Ansicht (Z1-1)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^frei – Wer kann\?/ }));
     await screen.findByText(/Ben Test/);
     expect(screen.queryByText(/Okt–Dez/)).toBeNull();
+  });
+});
+
+describe('„Nicht zu oft hintereinander“ in der Termin-Ansicht (Z1-2)', () => {
+  const TITEL = '3. Termin in Folge – höchstens 2';
+  // Alwin (1) ist am 04. und 11.10. dran – am 18.10. (dieser Termin) wäre das der dritte in Folge. Ben am 02.10. unterbricht.
+  const BLOCK = () =>
+    planVon([
+      zielTermin(29, '2026-10-02', [[46, 'Ben Test']]),
+      zielTermin(30, '2026-10-04', [[1, 'Alwin']]),
+      zielTermin(31, '2026-10-11', [[1, 'Alwin']]),
+      zielTermin(32, '2026-10-18', [[1, 'Alwin']]),
+    ]);
+  const mitFolge = (regel = nurFolge()) => ({
+    ladeZeitraum: () => Promise.resolve({ plan: BLOCK() }),
+    ladeZauberRegeln: regelLader({ 3: regel }),
+  });
+
+  it('»3 steht am Namen des Platzes – mit dem Klartext; ohne Regel erscheint nichts', async () => {
+    ct();
+    zeige({ ...mitFolge() });
+    const marke = await screen.findByRole('img', { name: TITEL });
+    expect(marke.textContent).toBe('»3');
+    expect(marke.closest('[class*="platz"]')?.textContent).toContain('Alwin');
+    cleanup();
+    ct();
+    zeige({ ladeZeitraum: mitFolge().ladeZeitraum, ladeZauberRegeln: regelLader({}) });
+    await screen.findByText('Alwin');
+    await Promise.resolve();
+    expect(screen.queryByRole('img', { name: TITEL })).toBeNull();
+  });
+
+  it('auch ein gültiger Entwurf trägt das Zeichen (die Person kommt aus dem Entwurf, nicht aus ChurchTools)', async () => {
+    ct();
+    const e = entwurf({
+      ort: { eventId: 7, serviceId: 7, index: null },
+      ziel: { art: 'person', personId: 1, name: 'Alwin' },
+    });
+    zeige({
+      entwuerfe: nachgebaut({ laden: () => Promise.resolve(daten([e])) }),
+      ladeZeitraum: mitFolge().ladeZeitraum,
+      // Für jede Dienstgruppe an: der Entwurf steht im Dienst Licht, nicht in Technik.
+      ladeZauberRegeln: () => Promise.resolve(nurFolge()),
+    });
+    await waitFor(() =>
+      expect(screen.getAllByRole('img', { name: TITEL }).length).toBeGreaterThan(0),
+    );
+    const zeichen = screen.getAllByRole('img', { name: TITEL });
+    expect(zeichen.some((z) => z.closest('[class*="entwurf"]') !== null)).toBe(true);
+  });
+
+  it('Quartal kommt nicht an: kein »3 (keine falsche Zahl)', async () => {
+    ct();
+    zeige({
+      ladeZeitraum: () => Promise.reject(new Error('offline')),
+      ladeZauberRegeln: regelLader({ 3: nurFolge() }),
+    });
+    await screen.findByText('Alwin');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole('img', { name: TITEL })).toBeNull();
   });
 });
 

@@ -6,7 +6,14 @@ import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import type { ZauberEntwurf } from '@shared/dienstplan/zauberRegelnFormular';
-import { zielBereichText, BLOCK_WAHL } from './zielTexte';
+import {
+  BLOCK_WAHL,
+  FOLGE_AUS_SATZ,
+  FOLGE_SCHALTER,
+  folgeAnSatz,
+  terminWort,
+  zielBereichText,
+} from './zielTexte';
 import type { ZauberRegelnZustand } from './useZauberRegeln';
 import fenster from './EinstellungenSeite.module.scss';
 import styles from './ZauberstabAbschnitt.module.scss';
@@ -23,6 +30,7 @@ const ZAEHLEN_WAHL: { wert: 'tag' | 'dienst'; label: string; erklaerung: string 
 /**
  * **Abschnitt „Zauberstab“** auf der Seite „Einstellungen“ (Z1-1, Entwurf `z1-zauberstab-regeln.html` Bild 2): je Dienstgruppe
  * ein Ziel je Person und Zeitraum – mindestens und höchstens so oft dran, als Standard der Gruppe und je Person abweichend.
+ * Darunter der zweite Schalter „Nicht zu oft hintereinander“ (Z1-2): höchstens N Termine in Folge, unabhängig vom Ziel.
  * Das Rechnen steht in `shared/dienstplan/zauberRegeln*.ts`, Lesen und Speichern im Hook `useZauberRegeln`; gespeichert wird
  * mit dem einen „Speichern“ der Seite. Am Handy steht je Person eine Zeile „1–3“, ein Tipp öffnet ein kleines Fenster.
  */
@@ -320,6 +328,45 @@ export function ZauberstabAbschnitt({
               )}
             </>
           )}
+
+          {/* „Nicht zu oft hintereinander“ (Z1-2): ein eigener Schalter, unabhängig vom Ziel. */}
+          <div className={styles.folge}>
+            <SchalterKnopf
+              an={e.folgeAn}
+              disabled={aus}
+              onClick={() => setze({ folgeAn: !e.folgeAn })}
+            >
+              {FOLGE_SCHALTER}
+            </SchalterKnopf>
+            {e.folgeAn ? (
+              <>
+                <div className={styles.standard}>
+                  <label>
+                    Höchstens
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      className={styles.zahl}
+                      value={e.folgeMax}
+                      maxLength={3}
+                      aria-invalid={!!z.fehler.folgeMax}
+                      disabled={aus}
+                      onChange={(ev) => setze({ folgeMax: ev.target.value })}
+                    />
+                    {terminWort(Number(e.folgeMax))} in Folge
+                  </label>
+                </div>
+                {z.fehler.folgeMax && (
+                  <p className={styles.fehler} role="alert">
+                    {z.fehler.folgeMax}
+                  </p>
+                )}
+                <p className={styles.leise}>{folgeAnSatz(z.gruppe?.name ?? 'die Dienstgruppe')}</p>
+              </>
+            ) : (
+              <p className={styles.leise}>{FOLGE_AUS_SATZ}</p>
+            )}
+          </div>
         </>
       )}
 

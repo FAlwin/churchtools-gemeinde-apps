@@ -25,6 +25,7 @@ const REGELN: ZauberRegeln = {
     max: 3,
     personen: { '12345': [0, 1], '12346': [null, 5] },
   },
+  folge: { an: true, max: 3 },
 };
 
 /** Wie bei `abfragenSpeicher.test.ts`: nachgebauter Speicher samt Kategorien-Liste. */
@@ -181,7 +182,7 @@ describe('zauberRegelnSpeichern', () => {
 
   it('Inhalt, den `zauberRegelnAus` nicht lesen würde, wird nie geschrieben', async () => {
     const { s, p } = aufbau();
-    const kaputt: ZauberRegeln = { ziel: { ...REGELN.ziel, min: 5, max: 2 } };
+    const kaputt: ZauberRegeln = { ...REGELN, ziel: { ...REGELN.ziel, min: 5, max: 2 } };
     await expect(speichern(p, null, kaputt)).rejects.toThrow();
     expect(s.schreibvorgaenge).toEqual([]);
   });
@@ -230,7 +231,7 @@ describe('Größe: 300 Personen mit beiden Werten passen in einen Wert', () => {
   it('der geschriebene Text (mit Hülle) bleibt unter MAX_ZEICHEN – und wird gelesen', async () => {
     const personen: Record<string, [number, number]> = {};
     for (let i = 0; i < 300; i++) personen[String(10000 + i * 7)] = [i % 10, (i % 10) + 9];
-    const gross: ZauberRegeln = { ziel: { ...REGELN.ziel, personen } };
+    const gross: ZauberRegeln = { ...REGELN, ziel: { ...REGELN.ziel, personen } };
     const { s, p } = aufbau();
     expect(await speichern(p, null, gross)).toMatchObject({ ok: true });
     // Der echte Text, den ChurchTools bekam – Hülle (art, fassung, version, zeit, von) inklusive.
@@ -244,7 +245,9 @@ describe('Größe: 300 Personen mit beiden Werten passen in einen Wert', () => {
     const personen: Record<string, [number, number]> = {};
     for (let i = 0; i < 900; i++) personen[String(10000 + i * 7)] = [i % 10, (i % 10) + 9];
     const { s, p } = aufbau();
-    expect(await speichern(p, null, { ziel: { ...REGELN.ziel, personen } })).toMatchObject({
+    expect(
+      await speichern(p, null, { ...REGELN, ziel: { ...REGELN.ziel, personen } }),
+    ).toMatchObject({
       ok: false,
       grund: 'zu-gross',
     });

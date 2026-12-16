@@ -144,3 +144,10 @@
   color: var(--text2);
   font-size: 12.5px;
 }
+
+// „Nicht zu oft hintereinander“ (Z1-2): eigener Block unter dem Ziel.
+.folge {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}

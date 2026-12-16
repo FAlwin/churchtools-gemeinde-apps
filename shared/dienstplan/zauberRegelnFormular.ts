@@ -5,7 +5,9 @@
  * Höchstwert liegen (`zielFuer`) – für den Standard und für jede Person.
  */
 import {
+  GRENZE_FOLGE,
   GRENZE_ZAHL,
+  standardRegeln,
   zielFuer,
   type Blocklaenge,
   type ZauberRegeln,
@@ -22,12 +24,19 @@ export interface ZauberEntwurf {
   max: string;
   /** `personId` (als Text) → `[mindestens, höchstens]`. */
   personen: Record<string, [string, string]>;
+  /** „Nicht zu oft hintereinander“ (Z1-2): Schalter und „höchstens … Termine in Folge“ als Text. */
+  folgeAn: boolean;
+  folgeMax: string;
 }
 
-/** Schlüssel der Fehler: `min`, `max`, `standard` (Mindestwert über Höchstwert), `p<id>min`, `p<id>max`, `p<id>` (beides). */
+/**
+ * Schlüssel der Fehler: `min`, `max`, `standard` (Mindestwert über Höchstwert), `p<id>min`, `p<id>max`, `p<id>` (beides),
+ * dazu `folgeMax` (Z1-2) – **nie mit `p` + Ziffer beginnen**, sonst hielte die Tabelle ihn für den Fehler einer Person.
+ */
 export type ZauberFehler = Record<string, string>;
 
 export const FEHLER_ZAHL = `Eine ganze Zahl von 0 bis ${GRENZE_ZAHL}.`;
+export const FEHLER_FOLGE = `Eine ganze Zahl von 1 bis ${GRENZE_FOLGE}.`;
 export const FEHLER_MIN_UEBER_MAX = 'Der Mindestwert ist größer als der Höchstwert.';
 
 const text = (n: number | null): string => (n === null ? '' : String(n));
@@ -46,6 +55,8 @@ export function entwurfVon(r: ZauberRegeln): ZauberEntwurf {
         [text(a), text(b)] as [string, string],
       ]),
     ),
+    folgeAn: r.folge.an,
+    folgeMax: String(r.folge.max),
   };
 }
 
@@ -79,6 +90,11 @@ export function regelnAusEntwurf(e: ZauberEntwurf): { regeln: ZauberRegeln; fehl
     const pb = feld(b, `p${id}max`);
     if (pa !== null || pb !== null) personen[id] = [pa, pb];
   }
+  // „Nicht zu oft hintereinander“: Ist die Regel aus, bleibt ein halb getipptes Feld ohne Folgen (es gilt der Standard).
+  const folgeZahl = /^\d{1,2}$/.test(e.folgeMax.trim()) ? Number(e.folgeMax.trim()) : NaN;
+  const folgeGut = Number.isInteger(folgeZahl) && folgeZahl >= 1 && folgeZahl <= GRENZE_FOLGE;
+  if (e.folgeAn && !folgeGut) fehler.folgeMax = FEHLER_FOLGE;
+  const folge = { an: e.folgeAn, max: folgeGut ? folgeZahl : standardRegeln().folge.max };
   const ziel: ZielRegel = { an: e.an, monate: e.monate, zaehlen: e.zaehlen, min, max, personen };
   if (!fehler.min && !fehler.max && max !== null && min > max)
     fehler.standard = FEHLER_MIN_UEBER_MAX;
@@ -87,7 +103,7 @@ export function regelnAusEntwurf(e: ZauberEntwurf): { regeln: ZauberRegeln; fehl
     const g = zielFuer(ziel, Number(id));
     if (g.max !== null && g.min > g.max) fehler[`p${id}`] = FEHLER_MIN_UEBER_MAX;
   }
-  return { regeln: { ziel }, fehler };
+  return { regeln: { ziel, folge }, fehler };
 }
 
 /** Sind zwei Regeln gleich – unabhängig von der Reihenfolge der Personen? */
@@ -96,6 +112,7 @@ export function regelnGleich(a: ZauberRegeln, b: ZauberRegeln): boolean {
     JSON.stringify({
       ...r.ziel,
       personen: Object.entries(r.ziel.personen).sort(([x], [y]) => Number(x) - Number(y)),
+      folge: r.folge,
     });
   return norm(a) === norm(b);
 }

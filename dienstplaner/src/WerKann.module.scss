@@ -326,6 +326,9 @@
 .wer .zielUeber {
   padding: 0 5px;
   border-radius: var(--r-ctrl);
+  // Der Rahmen bleibt in einer Zeile, und der Zähler ist nicht rot, nur weil der Grund davor („am Tag schon …“) es ist.
+  white-space: nowrap;
+  color: var(--text);
 }
 .wer .zielUnter {
   border: 1px dashed var(--text2);

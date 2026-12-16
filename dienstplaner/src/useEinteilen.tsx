@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { Toast } from '@ui/fenster/Toast';
 import { useToast } from '@ui/fenster/useToast';
@@ -11,7 +11,7 @@ import {
   type EntwurfErgebnis,
 } from '@shared/dienstplan/entwuerfe';
 import type { Eingeplant } from '@shared/dienstplan/zauberstab';
-import { einsaetzeUm, einsaetzeUmText } from '@shared/dienstplan/fokus';
+import { einsaetzeUm, einsaetzeUmText, platzPerson } from '@shared/dienstplan/fokus';
 import type { Modus } from '@shared/dienstplan/modusVorgabe';
 import type { AntwortenLader } from './ladeAntworten';
 import { useZielLage } from './useZielLage';
@@ -58,6 +58,7 @@ export type EinteilenAmPlatz = Pick<
   | 'darfAendern'
   | 'ichId'
   | 'onZauberstab'
+  | 'folge'
 >;
 
 /** Aus welchem Fenster „Wer kann?“ aufging – „‹“ öffnet genau dieses wieder (`null`: vom freien Platz aus, kein Pfeil). */
@@ -199,7 +200,40 @@ export function useEinteilen({
   });
   const ziel = ladeZeitraum ? zielQuelle : undefined;
 
+  // „Nicht zu oft hintereinander“ (Z1-2) zeigt sich an jedem gezeigten Platz: die Regeln der Gruppen im Plan und die Quartale
+  // um alle gezeigten Tage kommen über dieselbe Quelle wie das Ziel (ohne Regel in keiner Gruppe: keine weitere Anfrage).
+  // **Nur Dienstgruppen, die man planen darf** (`darfPlanen`): Das Zeichen hilft beim Einteilen – wer nur seinen Termin ansieht,
+  // lädt dafür nichts und liest keine Hinweise über andere.
+  const folgeBereit = ziel?.folgeBereit;
+  const folgeGruppen = plan
+    ? [
+        ...new Set(
+          plan.gruppen.flatMap((g) =>
+            g.zeilen.flatMap((z) =>
+              z.dienst.dienstgruppeId !== null && plan.spalten.some((s) => darfPlanen(z, s))
+                ? [z.dienst.dienstgruppeId]
+                : [],
+            ),
+          ),
+        ),
+      ].join(',')
+    : '';
+  const folgeTage = plan ? [...new Set(plan.spalten.map((s) => s.tag))].join(',') : '';
+  useEffect(() => {
+    if (folgeBereit && folgeGruppen !== '' && folgeTage !== '')
+      void folgeBereit(folgeGruppen.split(',').map(Number), folgeTage.split(','));
+  }, [folgeBereit, folgeGruppen, folgeTage]);
+
   const amPlatz: EinteilenAmPlatz = {
+    folge: (i, zl, p) => {
+      const g = zl.dienst.dienstgruppeId;
+      if (!plan || !ziel || g === null) return null;
+      const s = plan.spalten[i];
+      if (!darfPlanen(zl, s)) return null;
+      const wer = platzPerson(p, entwurfAmPlatz(daten, s, zl, p));
+      const f = wer ? ziel.folgeAnzeige(g, wer.personId, s.tag) : null;
+      return f ? { text: f.text, titel: f.titel } : null;
+    },
     onFrei: (i, zl, nr) => {
       if (plan) setFrei(freierPlatz(plan.spalten[i], zl, zl.zellen[i] ?? [], nr));
     },

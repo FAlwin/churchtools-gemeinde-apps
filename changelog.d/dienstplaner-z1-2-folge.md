@@ -1,0 +1,3 @@
+### Neu (Dienstplaner)
+
+- **Zauberstab: „Nicht zu oft hintereinander“.** Planer können unter Einstellungen › Zauberstab je Dienstgruppe einschalten, dass niemand mehr als eine bestimmte Zahl von Terminen (1 bis 12) in Folge eingeteilt wird. Wer zu oft hintereinander dran wäre, trägt in „Personen“, in der Matrix und in der Termin-Ansicht ein „»3“ am Namen; „Wer kann?“ nennt es („schon 2 in Folge“), und der Zauberstab schlägt die Person nicht vor. Gezählt wird über die Termine, an denen die Dienstgruppe Dienste hat, auch vor und nach dem gezeigten Zeitraum. Standardmäßig aus – dann rechnet und zeigt alles wie bisher.

@@ -32,6 +32,7 @@ import { hatReihenfolge, tagsFuer, type Personenliste } from '@shared/dienstplan
 import { ladeWerKann, vergissWerKann } from './ladeWerKann';
 import { StiftKnopf, VorliebenFach } from './VorliebenFach';
 import type { ZielQuelle } from './useZielLage';
+import { folgeGrund, folgeKurz } from './zielTexte';
 import type { EntwurfAnschluss } from './ladeEntwuerfe';
 import { grundText } from './ladeEntwuerfe';
 import { GastFeld } from './GastFeld';
@@ -231,6 +232,11 @@ export function WerKann({
       zielQuelle && zielBlock && platz.datum
         ? zielQuelle.anzeige(platz.gruppeId, k.personId, platz.datum)
         : null;
+    // „Nicht zu oft hintereinander“ (Z1-2): nur wenn die Person mit dieser Einteilung über die Grenze käme.
+    const fw =
+      zielQuelle && platz.datum && platz.gruppeId > 0
+        ? zielQuelle.folgeWaere(platz.gruppeId, k.personId, platz.datum)
+        : null;
     const inhalt = (
       <>
         <span className={styles.wer}>
@@ -259,6 +265,18 @@ export function WerKann({
                   data-ziel={za.stand}
                 >
                   {za.text} {zielBlock.block.name}
+                </span>
+              </>
+            )}
+            {fw && (
+              <>
+                {' · '}
+                <span
+                  className={styles.zielUeber}
+                  title={folgeGrund(fw, fw.max)}
+                  data-folge="ueber"
+                >
+                  {folgeKurz(fw)}
                 </span>
               </>
             )}

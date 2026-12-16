@@ -63,3 +63,52 @@ export const BLOCK_WAHL: { wert: Blocklaenge; label: string; bloecke: string }[]
   { wert: 3, label: '3 Monate', bloecke: 'Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez.' },
   { wert: 6, label: '6 Monate', bloecke: 'Jan–Jun, Jul–Dez.' },
 ];
+
+/** Die Folge-Regel im Band des Zauberstab-Fensters: „höchstens 2 in Folge“. */
+export const folgeSatz = (max: number): string => `höchstens ${max} in Folge`;
+
+/** Das Zeichen im Raster, an der Matrix und am Platz: „»3“, bei womöglich längerer Folge „»3+“. */
+export const folgeZeichen = (position: number, plus: boolean): string =>
+  `»${position}${plus ? '+' : ''}`;
+
+/** Der Hinweis am Zeichen: „3. Termin in Folge – höchstens 2“. */
+export const folgeTitel = (position: number, max: number, plus = false): string =>
+  `${position}. Termin in Folge${plus ? ' oder mehr' : ''} – höchstens ${max}`;
+
+/** Das Stück Text, wenn die Regel nicht rechnen kann („Nochmal“ daneben). */
+export const FOLGE_NICHT_VOLLSTAENDIG = 'Termine in Folge nicht vollständig geladen';
+
+/** Was in der Folge passiert: Nachbarn nur davor („schon 2“) oder auch danach („wären 3“). */
+export interface FolgeWerte {
+  davor: number;
+  danach: number;
+  laenge: number;
+  plus: boolean;
+}
+
+/** „Wer kann?“: „schon 2 in Folge“ bzw. „wären 3 in Folge“ (mit „+“, wenn die Folge womöglich länger ist). */
+export const folgeKurz = (f: FolgeWerte): string =>
+  f.danach === 0
+    ? `schon ${f.davor}${f.plus ? '+' : ''} in Folge`
+    : `wären ${f.laenge}${f.plus ? '+' : ''} in Folge`;
+
+/** „1 Termin“, aber „1+ Termine“ und „2 Termine“. */
+export const terminWort = (n: number, plus = false): string =>
+  n === 1 && !plus ? 'Termin' : 'Termine';
+
+/** Zauberstab-Fenster, Grund unter „Passt eher nicht“: „schon 2 Termine in Folge (höchstens 2)“. */
+export const folgeGrund = (f: FolgeWerte, max: number): string =>
+  f.danach === 0
+    ? `schon ${f.davor}${f.plus ? '+' : ''} ${terminWort(f.davor, f.plus)} in Folge (höchstens ${max})`
+    : `wären ${f.laenge}${f.plus ? '+' : ''} ${terminWort(f.laenge, f.plus)} in Folge (höchstens ${max})`;
+
+/** Einstellungen › Zauberstab: der zweite Schalter (Z1-2). */
+export const FOLGE_SCHALTER = 'Nicht zu oft hintereinander';
+
+/** Aus: ein Satz, was der Schalter tut. */
+export const FOLGE_AUS_SATZ =
+  'Aus: Der Zauberstab schlägt auch jemanden vor, der dadurch sehr oft direkt hintereinander dran wäre.';
+
+/** An: wie gezählt wird – die Diensttage der Dienstgruppe, nicht Kalenderwochen. */
+export const folgeAnSatz = (gruppe: string): string =>
+  `Gezählt wird über die Termine, an denen ${gruppe} Dienste hat – auch die vor dem gezeigten Zeitraum. Mehrere Termine am selben Tag zählen als einer.`;

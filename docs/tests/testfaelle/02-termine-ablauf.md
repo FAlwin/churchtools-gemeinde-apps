@@ -1965,3 +1965,40 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 - **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; noch nicht in der Test-Instanz durchgeklickt
 
 </details>
+
+### TF-ABLAUF-65 · Dienstplaner: ProPresenter-Brücke über die Einrichtungsseite anmelden und abmelden
+
+**Das brauchst du:** Den Rechner mit ProPresenter (oder einen Mac mit ProPresenter), das Repo, die Test-Instanz mit dem Konto
+„ProPresenter“ (Benutzername und Passwort tippt die Person, der das Konto gehört, selbst) und der Ablage aus Schritt 14. Einen
+leeren Ordner für die Brücke. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Die Brücke startet ohne Einrichtung und zeigt nur die Seite. Nach Benutzername und Passwort läuft sie,
+ohne dass jemand eine Datei anlegt. Das Passwort steht danach in keiner Datei und keiner Zeile des Protokolls. Abmelden löscht nur
+den Schlüssel auf diesem Rechner.
+
+1. Im Terminal `npm start -w bruecke -- --ordner <leerer Ordner>` – es steht „Einrichtungsseite: http://127.0.0.1:47817“.
+2. Die Adresse im Browser öffnen: Etikett **„nicht eingerichtet“**, Formular mit drei Karten. Läuft ProPresenter, steht unter 2
+   grün „gefunden“ mit Rechnername und Port; sonst der gelbe Hinweis und Felder für Rechner und Port.
+3. Als Adresse `https://ecg-donrath.church.tools` eintragen, irgendein Passwort, **Anmelden und starten** → rote Meldung „Vorerst
+   ist nur https://test-ecg-donrath.church.tools erlaubt.“, das Passwortfeld ist leer.
+4. Adresse zurück auf die Test-Instanz, **falsches Passwort** → „Benutzername oder Passwort stimmt nicht … Noch 4 Versuche“.
+5. Richtiges Passwort → kurz „Wird eingerichtet …“, dann Etikett „läuft“ und die Zeilen ChurchTools (angemeldet, Person …),
+   ProPresenter, Termin bzw. Abgleich. Im Protokoll „Angemeldet als Person …“ und „Eingerichtet – Einstellungen und Schlüssel
+   abgelegt“. Im Ordner liegen `einstellungen.json` und `token`.
+6. Im Terminal (zsh) nach dem Passwort suchen, ohne dass es im Befehlsverlauf landet – Passwort tippen (unsichtbar), Enter,
+   Ergebnis **0**:
+   `read -rs "P?Passwort: "; echo; { cat <Ordner>/*; curl -s http://127.0.0.1:47817/zustand; } | grep -cFf <(print -r -- "$P"); unset P`.
+   „Protokoll kopieren“ und in einen Editor einfügen – der Benutzername steht nicht darin.
+7. **Port dieser Seite ändern …** → 47818 → **Ändern**: Der Browser landet auf `http://127.0.0.1:47818`, `einstellungen.json` hat
+   `"port": 47818`. Brücke beenden und neu starten → die Seite kommt wieder unter 47818.
+8. **Abmelden …** → **Abmelden**: Etikett „nicht eingerichtet“, das Formular ist wieder da (vorbelegt), `token` ist weg,
+   `einstellungen.json` (mit Kennung) bleibt. Im Dienstplaner steht nach 5 Minuten „meldet sich nicht“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `bruecke/src/einrichten.ts`, `bruecke/src/start.ts`, `bruecke/src/seite/*`, `bruecke/src/einstellungen.ts`, `bruecke/src/ppSuchen.ts`, `shared/ct/anmeldung.ts`
+- **Automatisiert:** ja – `bruecke/src/einrichten.test.ts` (Reihenfolge, fremde Adresse ohne Aufruf, Zwei-Faktor mit halber Sitzung 5 Min, Bremse, Schlüssel/Person/Ablegen scheitert ohne halbe Einrichtung, Passwort/Benutzername/Schlüssel in keiner Zeile und Datei), `bruecke/src/einstellungen.test.ts`, `bruecke/src/seite/server.test.ts` (Host, Origin, nur 127.0.0.1), `bruecke/src/ppSuchen.test.ts`; von Hand bleiben das echte ChurchTools (`/api/login`, Anmelde-Schlüssel), Zwei-Faktor (kein Testkonto damit) und der Browser
+- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben
+
+</details>

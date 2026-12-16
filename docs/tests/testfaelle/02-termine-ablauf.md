@@ -2046,6 +2046,6 @@ den Schlüssel auf diesem Rechner.
 - **Priorität:** normal
 - **Betrifft:** `shared/dienstplan/vorrang.ts`, `shared/dienstplan/vorrangSpeichern.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberstab.ts`, `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/vorrangMarken.ts`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/PersonenRaster.tsx`
 - **Automatisiert:** ja – `shared/dienstplan/vorrang.test.ts`, `vorrangSpeichern.test.ts`, `zauberstab.vorrang.test.ts`, `zauberstab.ohneRegeln.test.ts`, `zauberRegelnSpeicher.test.ts` (Größe), `dienstplaner/src/useZielLage.vorrang.test.tsx`, `ZauberstabFach.vorrang.test.tsx`, `Planen.vorrang.test.tsx`, `EinstellungenSeite.vorrang.test.tsx`; von Hand bleiben das Aussehen und das echte Speichern in ChurchTools
-- **Historie:** Z1-3, Entscheidungen Alwin Dezember 2026
+- **Historie:** Z1-3, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt 16.12.2026 (`test-16.12z3`, Schritt 6 mit simuliertem Netzfehler)
 
 </details>

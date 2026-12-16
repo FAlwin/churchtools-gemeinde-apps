@@ -102,18 +102,21 @@
 
 .terminKopf {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
+  gap: 10px;
+  align-items: flex-start;
   justify-content: space-between;
   margin: 0 0 6px;
 
+  // Ein langer Terminname bricht um – die Auswahl bleibt rechts daneben, statt in eine eigene Zeile zu rutschen.
   h4 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
   }
 }
 
 .vorrang {
+  flex: none;
   height: 32px;
   padding: 0 8px;
   border: 1px solid var(--border);

@@ -320,3 +320,17 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+// Ziel je Person (Z1-1): „· 1/2 Okt–Dez“ hinter dem Hinweis – wie in „Personen“ (unter = gestrichelt, über = orange).
+.wer .zielUnter,
+.wer .zielUeber {
+  padding: 0 5px;
+  border-radius: var(--r-ctrl);
+}
+.wer .zielUnter {
+  border: 1px dashed var(--text2);
+}
+.wer .zielUeber {
+  border: 1px solid var(--amber);
+  background: var(--amber-soft);
+}

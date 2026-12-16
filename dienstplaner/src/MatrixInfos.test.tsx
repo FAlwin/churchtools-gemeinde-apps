@@ -7,6 +7,7 @@ import type { RohTermin } from '@shared/dienstplan/termine';
 import { startFuer } from './start.testutil';
 import { leseAnsicht } from './planenAnsicht';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 
 /**
  * **„Infos & Dateien“ in der Matrix** (T1b, Entwurf `matrix-infos.html` Variante 2) – mit dem echten Speichern über den
@@ -110,6 +111,7 @@ function ct() {
 function zeige(o: { handy?: boolean } = {}) {
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={o.handy ?? false}
       onNochmal={() => {}}
@@ -212,6 +214,7 @@ describe('„Infos & Dateien“ in der Matrix (T1b)', () => {
       );
     const ansicht = (plan: typeof PLAN) => (
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -254,6 +257,7 @@ describe('„Infos & Dateien“ in der Matrix (T1b)', () => {
     ct();
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -350,6 +354,7 @@ describe('Dateien in der Matrix (T2a)', () => {
     });
   const ansicht = (plan: typeof PLAN) => (
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

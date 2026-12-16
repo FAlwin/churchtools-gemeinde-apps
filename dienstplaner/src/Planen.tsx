@@ -67,6 +67,7 @@ import type { AntwortenLader } from './ladeAntworten';
 import { schilder } from '@shared/dienstplan/vertretung';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { dienstFarben } from './personenFarben';
+import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { fehlerHinweis, useEinteilen, type WerKannZurueck } from './useEinteilen';
 import { VorgabeFach } from './VorgabeFach';
 import { modusFuerDienst, vorgabeFuerAlle, vorgabeSetzen } from '@shared/dienstplan/modusVorgabe';
@@ -129,6 +130,8 @@ interface Props {
    * kommen (jeder lädt und scheitert für sich). Ohne gibt es keine Schilder.
    */
   ladeMarkierungen?: AntwortenLader;
+  /** Die Zauberstab-Regeln je Dienstgruppe fürs Ziel je Person – Vorgabe: der echte Lader (Tests spritzen einen ein). */
+  ladeZauberRegeln?: ZauberRegelnLader;
   /**
    * „Erinnern“ (E5c-5): wie die Mail verschickt wird und wohin ihr Knopf führt. Ohne – oder ohne `ladePersonen` und
    * `ladeAntworten`, aus denen sich „fehlt noch“ rechnet – gibt es den Knopf nicht.
@@ -193,6 +196,7 @@ export function Planen({
   ladePersonen,
   ladeAntworten,
   ladeMarkierungen,
+  ladeZauberRegeln,
   erinnern,
   abfragen,
   fokusGruppe = null,
@@ -323,6 +327,7 @@ export function Planen({
 
   // Einteilen über Entwürfe (E4/E5) – Fenster, Leiste und was die Plätze bekommen; dieselben in der Termin-Ansicht (F1).
   const {
+    ziel,
     ew,
     daten,
     ewNeu,
@@ -343,6 +348,8 @@ export function Planen({
     handy,
     onGesendet: leiseNeuLaden,
     antwortenLader: ladeAntworten,
+    ladeZeitraum,
+    ladeZauberRegeln,
     // Womit ein neuer Entwurf beginnt – je Dienst, gemerkt je Gerät (P2m); „Wer kann?“, „Personen“, Zauberstab fragen hier.
     modusFuer: (dienstId) => modusFuerDienst(ansicht.direktDienste, dienstId),
     fokus: {
@@ -797,6 +804,7 @@ export function Planen({
           lader={ladePersonen}
           antwortenLader={ladeAntworten}
           farbe={(id) => farben.get(id) ?? 0}
+          ziel={ziel}
         />
       ) : handy ? (
         <HandyPlan sicht={sicht} amEnde={kannNachladen ? () => nachladen('passend') : undefined} />

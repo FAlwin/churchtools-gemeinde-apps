@@ -830,6 +830,30 @@ halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen imm
 Browser-Bereich der App unterdrückt die Rückfrage; dann `?q=simulate&id=<Person>&location=churchdb`
 aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
 
+## Zauberstab-Regeln: Ziel je Person und Zeitraum (Z1-1, noch nicht veröffentlicht)
+
+Der Zauberstab schlägt Personen für freie Plätze vor. Ohne eigene Regel rechnet er **wie bisher** (und wie ChurchTools). Eine Planerin
+kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeitraum eingeteilt sein?
+
+- **Wo einstellen:** Einstellungen › Abschnitt **„Zauberstab“** (nach „Verfügbarkeit & Erinnerungen“; nur für Planer, nur mit einer planbaren
+  Dienstgruppe). Dienstgruppe wählen, **„Ziel je Person und Zeitraum“** einschalten, **Zeitraum** (1, 2, 3 oder 6 Monate – fest
+  ab Januar: bei 3 Monaten Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez), **Gezählt wird** („Je Tag einmal“ oder „Je Dienst“), **Standard**
+  mindestens/höchstens und je Person abweichende Werte (leer = Standard, „0“ als Höchstwert = nie vorschlagen). Eine gespeicherte Abweichung von
+  einer Person, die **nicht (mehr) in der Gruppe** ist, steht unten in der Tabelle mit dem Zusatz „nicht in der Gruppe“ (Name aus ChurchTools, sonst „Person 46“) und lässt sich zurücksetzen. Gespeichert wird mit dem
+  Knopf „Speichern“ der Seite (eine Änderung in der Leiste je Abschnitt); der Mindestwert darf nicht über dem Höchstwert liegen.
+- **Wer darf das:** wer die Seite „Einstellungen“ ändern darf (Planer) **und** in ChurchTools die Kategorie „Dienstplaner: Einstellungen“ bearbeiten
+  darf. **Kein neues Recht.** Alle anderen sehen den Abschnitt nicht.
+- **Wo es gespeichert ist:** je Dienstgruppe ein Wert `dienstplaner-zauberstab-<ID>` in der Kategorie „Dienstplaner: Einstellungen“ (wie die Abfragen).
+  Lesefehler sperren den Abschnitt („Nochmal versuchen“), ein unlesbarer Wert wird nie überschrieben, bei einem Konflikt wird nichts
+  überschrieben.
+- **Was man sieht:** In **„Personen“** zeigt die Spalte „Einsätze“ in Blöcken dieser Dienstgruppe `1/2` (bisher/Mindestwert bis Höchstwert; gestrichelt =
+  unter dem Mindestwert, orange = über dem Höchstwert, `?` = Block nicht vollständig geladen, mit „Nochmal“). Im Blockkopf steht „Ziel Okt–Dez“. **„Wer kann?“**
+  hängt „· 1/2 Okt–Dez“ an – in der Matrix **und** in der **Termin-Ansicht** (dieselbe Quelle `useZielLage`, dieselben Texte). Im **Zauberstab-Fenster** erklärt ein Band die Regel; wer den Höchstwert erreicht hat, steht unter „Passt eher nicht“, wer unter dem Mindestwert liegt, rückt vor
+  („noch N bis zum Ziel“). Alle Stellen nutzen **dieselbe** Rechnung (`shared/dienstplan/zauberRegeln.ts`).
+- **Was zählt:** zugesagte und angefragte Plätze der Dienstgruppe und **gültige Entwürfe an kommenden Terminen**. Nicht: abgesagte Termine,
+  veraltete Entwürfe und Entwürfe an **vergangenen** Terminen („alte Entwürfe“) – die wurden nie gesendet, dort gilt ChurchTools.
+- **Ohne Regel** (nie eingeschaltet, oder aus): alles unverändert wie in ChurchTools.
+
 ## ProPresenter-Brücke einrichten (A17-5, noch nicht veröffentlicht, vorerst nur die Test-Instanz)
 
 Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kleine Seite im Browser. Eingerichtet wird nur

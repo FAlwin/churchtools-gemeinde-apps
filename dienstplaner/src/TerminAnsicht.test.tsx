@@ -16,6 +16,15 @@ import type { Tausch } from './useTausch';
 import type { TerminBlatt } from '@shared/ct/terminBlatt';
 import type { EntwurfAnschluss } from './ladeEntwuerfe';
 import type { Entwurf } from '@shared/dienstplan/entwuerfe';
+import type { Plan } from '@shared/dienstplan/plan';
+import type { ZauberRegelnLader } from './ladeZauberRegeln';
+import {
+  keineRegel,
+  planVon,
+  regelLader,
+  regelStand,
+  termin as zielTermin,
+} from './zielLage.testutil';
 import { ALWIN, daten, entwurf, gesendet, nachgebaut } from './entwurfAnschluss.testutil';
 
 // Teilen (E8-1): Das Blatt wird festgehalten statt gezeichnet – geprüft wird, was aus den echten Plan-Daten entsteht.
@@ -110,6 +119,8 @@ function zeige(
     entwuerfe?: EntwurfAnschluss;
     handy?: boolean;
     liveStart?: boolean;
+    ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
+    ladeZauberRegeln?: ZauberRegelnLader;
   } = {},
 ) {
   const onTermin = vi.fn();
@@ -128,6 +139,8 @@ function zeige(
       onGeaendert={onGeaendert}
       tausch={p.tausch}
       entwuerfe={p.entwuerfe}
+      ladeZeitraum={p.ladeZeitraum}
+      ladeZauberRegeln={p.ladeZauberRegeln ?? keineRegel}
       heute="2026-10-01"
       handy={p.handy ?? false}
       liveStart={p.liveStart}
@@ -2298,6 +2311,52 @@ describe('Einteilen in der Termin-Ansicht (F1, 09.11.2026)', () => {
       entwuerfe: nachgebaut({ laden: () => Promise.resolve(daten([hier()])) }),
     });
     await waitFor(() => expect(leiste()).toBe('1 EntwurfVerwerfenAnsehen & senden'));
+  });
+});
+
+describe('Ziel je Person in der Termin-Ansicht (Z1-1)', () => {
+  // Dieselbe Quelle wie in „Planen“ (`useZielLage`): Ben (46) hat im Quartal einen Diensttag, Regel „1 bis 2 je Quartal“.
+  const BLOCK = () => planVon([zielTermin(30, '2026-10-18', [[46, 'Ben Test']])]);
+  const mitKandidat = () => {
+    const spy = ct();
+    const sonst = spy.getMockImplementation()!;
+    spy.mockImplementation((input, init) =>
+      String(input).includes('candidates')
+        ? Promise.resolve(
+            json(200, {
+              data: [{ person: { domainIdentifier: '46', title: 'Ben Test' }, score: 0 }],
+            }),
+          )
+        : sonst(input, init),
+    );
+  };
+  const ziel = () => ({
+    ladeZeitraum: () => Promise.resolve({ plan: BLOCK() }),
+    ladeZauberRegeln: regelLader({ 3: regelStand() }),
+  });
+
+  it('„Wer kann?“ zeigt das Ziel hinter dem Namen', async () => {
+    mitKandidat();
+    zeige({ entwuerfe: nachgebaut(), ...ziel() });
+    fireEvent.click(await screen.findByRole('button', { name: /^frei – Wer kann\?/ }));
+    expect(await screen.findByText('1/2 Okt–Dez')).toBeTruthy();
+  });
+
+  it('der Zauberstab nennt die Regel der Gruppe', async () => {
+    mitKandidat();
+    zeige({ entwuerfe: nachgebaut(), ...ziel() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Automatische Planung Technik' }));
+    expect(
+      await screen.findByText('Eigene Regeln: Ziel 1–2 Diensttage je Quartal (Okt–Dez)'),
+    ).toBeTruthy();
+  });
+
+  it('ohne Zeitraum-Lader bleibt alles wie früher: kein Ziel', async () => {
+    mitKandidat();
+    zeige({ entwuerfe: nachgebaut(), ladeZauberRegeln: regelLader({ 3: regelStand() }) });
+    fireEvent.click(await screen.findByRole('button', { name: /^frei – Wer kann\?/ }));
+    await screen.findByText(/Ben Test/);
+    expect(screen.queryByText(/Okt–Dez/)).toBeNull();
   });
 });
 

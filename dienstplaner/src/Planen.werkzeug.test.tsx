@@ -22,6 +22,7 @@ vi.mock('./PlanTeilenFenster', () => ({
 }));
 
 const { Planen } = await import('./Planen');
+const { keineRegel } = await import('./zielLage.testutil');
 
 const DIENSTE = diensteAus([
   { id: 1, name: 'Predigt', serviceGroupId: 1 },
@@ -62,6 +63,7 @@ function zeige(handy: boolean, onVorlagen: (() => void) | null = () => {}) {
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'matrix' }));
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}

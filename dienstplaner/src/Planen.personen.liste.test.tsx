@@ -8,6 +8,7 @@ import { diensteAus } from '@shared/ct/dienste';
 import { BEGLEITUNG, liste } from '@shared/dienstplan/personenliste.testutil';
 import { daten, nachgebaut } from './entwurfAnschluss.testutil';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 
@@ -73,6 +74,7 @@ function zeige(l?: Parameters<typeof liste>[0]) {
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'raster' }));
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

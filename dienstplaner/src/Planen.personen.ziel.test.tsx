@@ -8,7 +8,7 @@ import { Planen } from './Planen';
 import { OHNE_REGEL, planVon, regelStand, ROH_QUARTAL, termin } from './zielLage.testutil';
 
 const regeln = vi.hoisted(() => vi.fn());
-vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegeln: regeln, speichereZauberRegeln: vi.fn() }));
+vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegelnGemeinsam: regeln }));
 
 /**
  * **Ziel je Person in „Personen“** (Z1-1): In Blöcken einer Dienstgruppe mit Regel zeigt „Einsätze“ „1/2“ statt der Zahl, in

@@ -868,9 +868,9 @@ Ein zweiter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Za
 - **Was man sieht:** „»3“ am Namen (Personen, Matrix, Handy-Plan, Termin-Ansicht), nur wenn die Position über N liegt, mit „+“, wenn die Folge am
   Rand des Geladenen weitergeht. „Wer kann?“: „· schon 2 in Folge“ (nur Tage davor) bzw. „· wären 3 in Folge“ (ein Nachbar danach beteiligt),
   orange gerahmt, die Person bleibt wählbar. Zauberstab-Fenster: Band „Eigene Regeln: … · höchstens 2 in Folge“ und Grund unter „Passt eher nicht“.
-- **Zusätzliche Anfragen:** Matrix und Termin-Ansicht lesen beim Öffnen die Regeln aller Dienstgruppen des Plans einmal (eine Anfrage je Gruppe).
-- **Ältere Version:** Eine ältere ausgelieferte Dienstplaner-Version liest ein Dokument mit `folge` als „unlesbar“ und sperrt den Abschnitt –
-  sie überschreibt nichts. Erst alle auf die neue Version heben, dann einschalten.
+- **Wer es sieht:** in Matrix und Termin-Ansicht nur, wer die Dienstgruppe **planen darf** – alle anderen laden dafür auch nichts.
+- **Zusätzliche Anfragen:** Beim Öffnen werden die Regeln aller planbaren Dienstgruppen gemeinsam gelesen (zwei Anfragen, nicht je Gruppe);
+  Quartale kommen nur dazu, wenn eine Gruppe die Regel eingeschaltet hat.
 
 ## Bühne und Bildschirme (A17-4, A17-4b, noch nicht veröffentlicht)
 

@@ -87,6 +87,25 @@ describe('useZielLage – Nicht zu oft hintereinander (Z1-2)', () => {
     expect(h.result.current.folgeStand(3, TAG)).toEqual({ vollstaendig: true, lage: 'da' });
   });
 
+  it('zwei Tage im selben Quartal zugleich gefragt: auch die Nachbarn des ZWEITEN Tages werden geladen (er wartet mit)', async () => {
+    const tage: [string, (number | null)[]][] = [
+      ['2026-10-04', [8, null]],
+      ['2026-10-11', [8, null]],
+      ['2026-10-18', [8, null]],
+      ['2026-12-20', [5, null]],
+      ['2026-12-27', [5, null]],
+    ];
+    const zeitraum = vi.fn((von: string) =>
+      Promise.resolve({ plan: von === Q4 ? quartal(...tage) : PLAENE[von] }),
+    );
+    const h = hook({ zeitraum });
+    // Der erste Tag braucht nur das Quartal davor, der letzte nur das danach.
+    await act(() => h.result.current.folgeBereit([3], ['2026-10-04', '2026-12-27']));
+    expect(geladen(h)).toEqual([Q3, Q4, Q1].sort());
+    expect(h.result.current.folgeStand(3, '2026-10-04')?.lage).toBe('da');
+    expect(h.result.current.folgeStand(3, '2026-12-27')?.lage).toBe('da');
+  });
+
   it('Anzeige: »3 am dritten Termin in Folge bei höchstens 2 – gerechnet über die echten Zähler, nicht über Literale', async () => {
     const h = hook();
     await act(() => h.result.current.bereit([3], [TAG]));

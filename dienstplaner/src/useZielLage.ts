@@ -38,7 +38,7 @@ import {
 import type { FolgeLage, ZielLage } from '@shared/dienstplan/zauberstab';
 import type { EntwuerfeDaten } from './ladeEntwuerfe';
 import { entwurfAmPlatz } from './planEntwuerfe';
-import { ladeZauberRegeln, type ZauberRegelnLader } from './ladeZauberRegeln';
+import { ladeZauberRegelnGemeinsam, type ZauberRegelnLader } from './ladeZauberRegeln';
 import { folgeTitel, folgeZeichen, NICHT_VOLLSTAENDIG, zielTitel } from './zielTexte';
 
 /**
@@ -135,7 +135,7 @@ export function useZielLage({
   daten,
   heute,
   ladeZeitraum,
-  ladeRegeln = ladeZauberRegeln,
+  ladeRegeln = ladeZauberRegelnGemeinsam,
 }: {
   /** Der sichtbare Plan – ein neuer verwirft die geladenen Blöcke. */
   plan: Plan | null;

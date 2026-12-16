@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Plan } from '@shared/dienstplan/plan';
 import { Planen } from './Planen';
 import { nurFolge, OHNE_REGEL, planVon, termin } from './zielLage.testutil';
 
 const regeln = vi.hoisted(() => vi.fn());
-vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegeln: regeln, speichereZauberRegeln: vi.fn() }));
+vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegelnGemeinsam: regeln }));
 
 /**
  * **„Nicht zu oft hintereinander“ in der Matrix und am Handy (Z1-2):** das Zeichen „»3“ steht am Namen des Platzes – auch bei
@@ -21,11 +21,11 @@ const PLAN: Plan = planVon([
 ]);
 const zeitraum = vi.fn();
 
-function zeige(handy: boolean) {
+function zeige(handy: boolean, plan: Plan = PLAN) {
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'matrix' }));
   return render(
     <Planen
-      zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
+      zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}
       onMehr={() => {}}
@@ -73,5 +73,39 @@ describe.each([
     await screen.findAllByText(/Anna|Ben/);
     expect(screen.queryByRole('img', { name: TITEL })).toBeNull();
     expect(zeitraum).not.toHaveBeenCalled();
+  });
+
+  it('wer die Dienstgruppe nicht planen darf: kein Zeichen, keine Regeln gelesen, kein Quartal geladen', async () => {
+    const nurLesen: Plan = {
+      ...PLAN,
+      gruppen: PLAN.gruppen.map((g) => ({
+        ...g,
+        planbar: false,
+        zeilen: g.zeilen.map((z) => ({ ...z, planbar: false })),
+      })),
+    };
+    zeige(handy, nurLesen);
+    if (handy) await zumLetztenTermin();
+    expect(screen.queryByRole('img', { name: TITEL })).toBeNull();
+    expect(regeln).not.toHaveBeenCalled();
+    expect(zeitraum).not.toHaveBeenCalled();
+  });
+
+  it('nur Termin-Admin eines anderen Termins: an Terminen, die man nicht planen darf, steht kein Zeichen', async () => {
+    const plan: Plan = {
+      ...PLAN,
+      spalten: PLAN.spalten.map((s, i) => ({ ...s, admin: i === 0 })),
+      gruppen: PLAN.gruppen.map((g) => ({
+        ...g,
+        zeilen: g.zeilen.map((z) => ({ ...z, planbar: false })),
+      })),
+    };
+    zeige(handy, plan);
+    if (handy) await zumLetztenTermin();
+    // Geladen wird (ein Termin ist planbar) – danach steht am 25.10. trotzdem nichts.
+    await waitFor(() => expect(zeitraum).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(screen.getAllByText(/Anna/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('img', { name: TITEL })).toBeNull();
   });
 });

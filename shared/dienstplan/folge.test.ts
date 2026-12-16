@@ -152,12 +152,24 @@ describe('folgeSicht', () => {
     const s = folgeSicht(TAG, 2, lader({}));
     expect(s).toMatchObject({ vollstaendig: false, lage: 'laedt', diensttage: [] });
     expect(s.laden.map((b) => b.von)).toEqual(['2026-10-01']);
-    expect(folgeSicht(TAG, 2, lader({ '2026-10-01': { art: 'laedt' } })).laden).toEqual([]);
+    // Unterwegs heißt: der Aufrufer wartet mit (sonst fragte er die Nachbarquartale nie).
+    const unterwegs = folgeSicht(TAG, 2, lader({ '2026-10-01': { art: 'laedt' } }));
+    expect(unterwegs.laden.map((b) => b.von)).toEqual(['2026-10-01']);
     expect(folgeSicht(TAG, 2, lader({ '2026-10-01': { art: 'fehler' } }))).toMatchObject({
       lage: 'fehler',
       laden: [],
       vollstaendig: false,
     });
+  });
+
+  it('ein Nachbarquartal ist unterwegs: auch darauf wird gewartet (zwei Tage teilen sich den Nachbarn)', () => {
+    const s = folgeSicht(
+      TAG,
+      2,
+      lader({ '2026-10-01': da(TAG, '2026-11-15', '2026-11-22'), '2026-07-01': { art: 'laedt' } }),
+    );
+    expect(s.lage).toBe('laedt');
+    expect(s.laden.map((b) => b.von)).toEqual(['2026-07-01']);
   });
 
   it('genug Diensttage im eigenen Quartal: vollständig, ohne Nachbarquartale', () => {

@@ -7,7 +7,7 @@ import { Planen } from './Planen';
 import { nurFolge, OHNE_REGEL, planVon, regelStand, termin } from './zielLage.testutil';
 
 const regeln = vi.hoisted(() => vi.fn());
-vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegeln: regeln, speichereZauberRegeln: vi.fn() }));
+vi.mock('./ladeZauberRegeln', () => ({ ladeZauberRegelnGemeinsam: regeln }));
 
 /**
  * **„Nicht zu oft hintereinander“ in „Personen“ (Z1-2):** Die Zelle der Einteilung trägt „»3“, wenn die Person an dem Tag der

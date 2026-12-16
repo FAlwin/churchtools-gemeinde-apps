@@ -71,7 +71,10 @@ export interface FolgeSicht {
   vollstaendig: boolean;
   /** `da` = vollständig; `fehler`, wenn ein nötiges Quartal nicht ankam („Nochmal“); sonst `laedt`. */
   lage: 'da' | 'laedt' | 'fehler';
-  /** Die Quartale, die noch nie gefragt wurden und gebraucht werden – der Aufrufer lädt sie und fragt neu. */
+  /**
+   * Die Quartale, die gebraucht werden und noch nicht da sind: nie gefragt **oder unterwegs** – der Aufrufer lädt sie bzw.
+   * wartet auf sie und fragt neu. Ohne die laufenden bliebe ein zweiter Tag im selben Quartal für immer bei „lädt“.
+   */
   laden: ZielBlock[];
   /** Die Diensttage im zusammenhängend bekannten Stück, aufsteigend. */
   diensttage: string[];
@@ -96,7 +99,7 @@ export function folgeSicht(
     return {
       vollstaendig: false,
       lage: a.art === 'fehler' ? 'fehler' : 'laedt',
-      laden: a.art === 'neu' ? [q0] : [],
+      laden: a.art === 'fehler' ? [] : [q0],
       diensttage: [],
       davorEnde: false,
       danachEnde: false,
@@ -119,8 +122,8 @@ export function folgeSicht(
         for (const t of q.tage) tage.add(t);
         continue;
       }
-      if (q.art === 'neu') laden.push(b);
-      else if (q.art === 'fehler') fehler = true;
+      if (q.art === 'fehler') fehler = true;
+      else laden.push(b);
       return { ok: false, ende: false };
     }
   };

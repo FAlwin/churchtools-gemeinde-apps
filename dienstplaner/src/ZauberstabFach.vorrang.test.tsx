@@ -152,6 +152,18 @@ describe('Zauberstab-Fenster: Wichtige Termine zuerst (Z1-3)', () => {
     expect(wer(FRUEH.kopf)).toMatch(/^Anna/);
   });
 
+  it('von Hand gewählt gegen die Rechnung: die Handwahl bleibt, der Rest rechnet mit der neuen Stufe', async () => {
+    laden.mockResolvedValue([ANNA, BEN]);
+    zeige({});
+    await screen.findByText('2 Vorschläge');
+    // Rechnung mit Vorrang: Anna am Weihnachtstermin, Ben am frühen. Von Hand: am frühen Termin bleibt Ben ausdrücklich.
+    fireEvent.change(platz(FRUEH.kopf), { target: { value: '8' } });
+    fireEvent.change(reihenfolge(WICHTIG.kopf), { target: { value: 'spaeter' } });
+    // Ohne „fest“ käme neu gerechnet Anna an den frühen Termin und Ben an den späten.
+    await waitFor(() => expect(wer(WICHTIG.kopf)).toMatch(/^Anna/));
+    expect(wer(FRUEH.kopf)).toMatch(/^Ben/);
+  });
+
   it('scheitert das Merken: die Wahl gilt im Fenster weiter, mit Hinweis und Grund', async () => {
     laden.mockResolvedValue([ANNA, BEN]);
     const waehlen = vi.fn<ZielQuelle['vorrangWaehlen']>(() =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RohKandidat } from './werKann';
-import { standardRegeln, type FolgeRegel, type ZielEinsatz, type ZielRegel } from './zauberRegeln';
+import { standardRegeln, type FolgeRegel, type ZielEinsatz } from './zauberRegeln';
 import {
   bewerte,
   vorschlagen,

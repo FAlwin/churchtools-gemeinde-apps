@@ -126,6 +126,17 @@ export function monatPlus(monat: string, n: number): string {
   return `${j}-${String(m + 1).padStart(2, '0')}`;
 }
 
+/**
+ * **Derselbe Tag `n` Monate später** (negativ: früher) – gibt es ihn dort nicht (31.08. + 6 → Februar), der letzte Tag jenes
+ * Monats. Die eine Stelle für diese Rechnung (`zeitraum.ts` „Letzte N Monate“, `loeschDatum` der Anmeldungen, die
+ * Termine der Website).
+ */
+export function tagPlusMonate(tag: string, n: number): string {
+  const ende = letzterTag(monatPlus(tag.slice(0, 7), n));
+  const t = `${ende.slice(0, 8)}${tag.slice(8, 10)}`;
+  return t > ende ? ende : t;
+}
+
 /** Monate von `von` bis `bis` (`YYYY-MM` oder `YYYY-MM-DD`, nur der Monat zählt): `2026-11` → `2027-01` = 2. */
 export function monateBis(von: string, bis: string): number {
   const nr = (x: string) => Number(x.slice(0, 4)) * 12 + Number(x.slice(5, 7));

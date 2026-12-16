@@ -8,7 +8,7 @@
  * Datum und Ort sind eine Kopie, `terminId` merkt sich die Herkunft.
  */
 import type { OeffentlicheEinstellungen, TerminAngabe } from './formular';
-import { datumText, letzterTag, monatPlus } from '../ct/datum';
+import { datumText, tagPlusMonate } from '../ct/datum';
 import { ortszeitAus, utcAus } from '../ct/zeit';
 
 // Die Umrechnung UTC ↔ Ortszeit steht für alle Apps in `shared/ct/zeit.ts` (Dienstplaner E3-2).
@@ -155,9 +155,5 @@ export function loeschDatum(
   e: Pick<OeffentlicheEinstellungen, 'termin' | 'loeschfristMonate'>,
 ): string | null {
   if (!e.termin) return null;
-  const tag = letzterTagVon(e.termin);
-  const ziel = monatPlus(tag.slice(0, 7), e.loeschfristMonate);
-  const gleicherTag = `${ziel}-${tag.slice(8, 10)}`;
-  const letzter = letzterTag(ziel);
-  return gleicherTag < letzter ? gleicherTag : letzter;
+  return tagPlusMonate(letzterTagVon(e.termin), e.loeschfristMonate);
 }

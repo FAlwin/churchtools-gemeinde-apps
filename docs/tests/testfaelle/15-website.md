@@ -879,7 +879,7 @@ mit **Kategorie sehen, Daten sehen, anlegen und ändern** an `baudienst-g<ID>` (
 **Das muss passieren:**
 
 1. **Wer ihn sieht:** Im Reiter „Freigaben“ zeigt nur das Konto der Website-Leitung neben der Zeile „Online seit …“ den leisen Knopf **„Zurückschalten und anhalten …“**. Redakteur und Leitung der Untergruppe sehen die Zeile, aber **keinen** Knopf. Ohne Status des Bau-Dienstes (Dienst noch nie gelaufen) gibt es auch für die Leitung keinen Knopf.
-2. **Rückfrage:** Klick → Fenster mit „Die Website wird auf die vorige Fassung zurückgeschaltet. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt …“. **Abbrechen** schreibt nichts.
+2. **Rückfrage:** Klick → Fenster mit „Die Website wird auf die vorige Fassung zurückgeschaltet. Beiträge und Fotos, die seitdem in ChurchTools gelöscht wurden, stehen dann wieder online. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt …“. **Abbrechen** schreibt nichts.
 3. **Zurückschalten:** Bestätigen. Der Knopf ist weg, die Zeile heißt **„Wird angehalten …“** (ruhig). Binnen etwa 3 Minuten (Reiter neu laden) steht in Warnfarbe „Online-Stellen ist angehalten (seit …) – neue Freigaben gehen erst danach online.“, `https://neu.ecg-donrath.de/` zeigt die vorige Fassung, auf dem Webspace liegt `.angehalten`. Der Knopf heißt jetzt **„Fortsetzen …“**.
 4. **Nur einmal:** Den Wunsch zweimal kurz nacheinander schicken (zweiter Browser): Es wird nur **eine** Version zurückgeschaltet, nicht zwei.
 5. **Freigabe bleibt offline:** Etwas freigeben, mehrere Takte abwarten – die Website bleibt auf der vorigen Fassung.
@@ -940,5 +940,28 @@ mit **Kategorie sehen, Daten sehen, anlegen und ändern** an `baudienst-g<ID>` (
 - **Betrifft:** `shared/website/modell.ts`, `shared/website/seitenListe.ts`, `shared/website/bearbeiten.ts`, `website/src/SeiteEinstellen.tsx`, `website/src/NeueSeite.tsx`, `shared/website/bau/websiteBauen.ts`
 - **Automatisiert:** weitgehend – `shared/website/modell.test.ts` (Gesamtprüfung je reserviertem Namen, Startseite ausgenommen, ähnliche Namen frei), `shared/website/seitenListe.test.ts` (`freierPfad`, neue Seite), `shared/website/bearbeiten.test.ts` (blockiert nur die eigene Seite), `website/src/Seitenarbeit.test.tsx` (Meldung im Fenster samt gesperrtem „Fertig“ je Name), `shared/website/bau/websiteBauen.beitraege.test.ts` (der Bau warnt, jeder oberste Ordner des Baus ist reserviert), `baudienst/src/webspace.test.ts` (Versionsordner des Dienstes); nur von Hand: wie die Meldung am echten Bildschirm aussieht (Schritt 6; ob der Bau-Dienst die Warnung zeigt, Schritt 5)
 - **Historie:** neu mit W5-5-2 (16.12.2026)
+
+</details>
+
+### TF-WEBSITE-29 · Beiträge und Termine aus ChurchTools erscheinen auf der Website
+
+**Das brauchst du:** Die Test-Instanz mit eingerichteter Website, der Bau-Dienst im Takt mit SFTP-Zugang zu `neu.ecg-donrath.de` (Test-Webspace, **nie** der Live-WordPress-Ordner), eine veröffentlichte Seite mit einem Baustein **„Beiträge aus ChurchTools“** und einem Baustein **„Termine aus ChurchTools“** (mit einem Kalender, der in ChurchTools öffentlich ist), in ChurchTools ein öffentlicher Beitrag mit Foto, ein öffentlicher und ein interner Termin in diesem Kalender, ein zweiter Kalender, der **nicht** öffentlich ist.
+
+**Das muss passieren:**
+
+1. **Erscheint:** Spätestens nach etwa sechs Minuten (höchstens drei bis zum nächsten Takt, dazu Bauen und Hochladen) steht der Beitrag mit Titel, Text und Foto auf der Seite, ebenso der öffentliche Termin. Der **interne** Termin erscheint **nie**.
+2. **Kein Verfasser:** Weder der Name der Person, die den Beitrag geschrieben hat, noch ihr Foto steht irgendwo auf der Website (Seitenquelltext durchsuchen).
+3. **Unverändert baut nicht neu:** Ändert sich in ChurchTools nichts, meldet der Dienst „unverändert“ und lädt nichts hoch.
+4. **Änderungen kommen an:** Beitragstitel ändern, Fotos umsortieren, einen Beitrag löschen oder einen Termin anlegen: Nach etwa sechs Minuten ist es auf der Website. Ein Termin von gestern ist nach Mitternacht (Uhr der Gemeinde) weg.
+5. **Leer ist erlaubt:** Gibt es gerade keine Beiträge oder Termine, steht „Zurzeit keine Beiträge.“ bzw. „Zurzeit keine Termine.“ auf der Seite.
+6. **Kalender nicht öffentlich:** Den Kalender in ChurchTools auf „nicht öffentlich“ stellen. Der Dienst bricht ab, die Website bleibt, wie sie ist, und im Reiter „Freigaben“ steht in der Zeile des Bau-Dienstes „Der Kalender Nr. … auf der Seite „…“ ist nicht öffentlich oder gibt es nicht mehr. Bitte in ChurchTools öffentlich machen oder im Baustein „Termine aus ChurchTools“ abwählen.“ Wieder öffentlich machen: Der nächste Takt baut weiter.
+7. **Rückfrage beim Zurückschalten:** Der Text im Fenster von „Zurückschalten und anhalten …“ nennt, dass gelöschte Beiträge und Fotos wieder online stehen (siehe TF-WEBSITE-26).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/website/inhalteHolen.ts`, `shared/ct/ctVerbindung.ts`, `shared/ct/datum.ts`, `shared/ct/zeitraum.ts`, `baudienst/src/lauf.ts`, `website/src/Freigaben.tsx`
+- **Automatisiert:** weitgehend – `shared/website/inhalteHolen.test.ts` (nur was eine Seite zeigt, zwei Abrufe, Kalender ohne Doppelte, Meldung mit Seitentiteln), `shared/ct/ctVerbindung.test.ts` (ohne Anmeldung, gemeinsame Sperre, 401/403/Weiterleitung), `shared/ct/datum.test.ts` (`tagPlusMonate`), `baudienst/src/lauf.test.ts` (ganzer Lauf: kein Cookie, Pfade und Gemeindezeit, unverändert bei rotierender Bildreihenfolge und anderem Verfasser, jeder Fehlerzweig, Zeitüberschreitung, 403 mit und ohne Rumpf, leere Listen), `website/src/Freigaben.notbremse.test.tsx` (Rückfragetext); nur von Hand: ob ChurchTools ohne Anmeldung wirklich nur Öffentliches liefert (gemessen 16.12.2026), das Aussehen und die Zeile in „Freigaben“ am echten Bildschirm
+- **Historie:** neu mit W5-5-3 (16.12.2026)
 
 </details>

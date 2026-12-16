@@ -345,3 +345,146 @@ describe('Lesende Hilfen für den Bau-Dienst', () => {
     expect((await fehlerVon(verbindung(t).datei(`${BASIS}/x`))).status).toBe(502);
   });
 });
+
+describe('oeffentlich – ohne Anmeldung (W5-5-3)', () => {
+  const VERBOT = {
+    message: 'Forbidden to view calendars: [1].',
+    messageKey: 'error.forbidden.view',
+  };
+  const anonym = (t: ReturnType<typeof attrappe>, f: (url: string) => Response | null) =>
+    t.setzeAntwort((a) => (a.url.startsWith(`${BASIS}/api/pub`) ? f(a.url) : null));
+
+  it('packt data aus und schickt nur Accept – kein Cookie, kein Schlüssel, keine Anmeldung', async () => {
+    const t = attrappe();
+    anonym(t, () => t.json(200, { data: [1, 2], meta: { count: 2 } }));
+    expect(await verbindung(t).oeffentlich('/pub?limit=50')).toEqual([1, 2]);
+    expect(t.aufrufe).toHaveLength(1);
+    expect(t.aufrufe[0].url).toBe(`${BASIS}/api/pub?limit=50`);
+    expect(t.aufrufe[0].init.headers).toEqual({ Accept: 'application/json' });
+    expect(t.anmeldungen()).toBe(0);
+  });
+
+  it('auch wenn vorher eine Sitzung bestand: weder Cookie noch Token, keine neue Anmeldung, kein whoami', async () => {
+    const t = attrappe();
+    const ct = verbindung(t);
+    await ct.anmelden();
+    anonym(t, () => t.json(200, { data: [] }));
+    const vorher = t.aufrufe.length;
+    await ct.oeffentlich('/pub');
+    const neu = t.aufrufe.slice(vorher);
+    expect(neu).toHaveLength(1);
+    expect(JSON.stringify(neu[0].init.headers)).not.toMatch(/cookie|csrf|authorization/i);
+    expect(neu[0].url).not.toContain(TOKEN);
+    expect(t.anmeldungen()).toBe(1);
+  });
+
+  it('löst nie eine Anmeldung aus – auch nicht bei 401 und nicht nach einer toten Sitzung', async () => {
+    const t = attrappe();
+    anonym(t, () => t.json(401, { message: 'Session expired' }));
+    const f = await fehlerVon(verbindung(t).oeffentlich('/pub', 'Nicht öffentlich.'));
+    expect(f.status).toBe(403);
+    expect(f.message).toBe('Nicht öffentlich.');
+    expect(t.aufrufe).toHaveLength(1);
+    expect(t.anmeldungen()).toBe(0);
+  });
+
+  it('ein anonymes 403 mit ChurchTools-Rumpf ist „nicht öffentlich“ (403, Text des Aufrufers); kein whoami', async () => {
+    const t = attrappe();
+    anonym(t, () => t.json(403, VERBOT));
+    const f = await fehlerVon(verbindung(t).oeffentlich('/pub', 'Kalender nicht öffentlich.'));
+    expect(f.status).toBe(403);
+    expect(f.message).toBe('Kalender nicht öffentlich.');
+    expect(t.aufrufe).toHaveLength(1);
+  });
+
+  it('ein 403 ohne ChurchTools-Rumpf (Proxy) ist vorübergehend (502) – nicht „nicht öffentlich“', async () => {
+    const t = attrappe();
+    anonym(t, () => new Response('<html>403</html>', { status: 403 }));
+    expect((await fehlerVon(verbindung(t).oeffentlich('/pub'))).status).toBe(502);
+  });
+
+  it.each([500, 502, 503])('HTTP %i ist 502', async (status) => {
+    const t = attrappe();
+    anonym(t, () => t.json(status, { message: 'kaputt' }));
+    expect((await fehlerVon(verbindung(t).oeffentlich('/pub'))).status).toBe(502);
+  });
+
+  it('404 bleibt 404', async () => {
+    const t = attrappe();
+    anonym(t, () => t.json(404, { message: 'weg' }));
+    expect((await fehlerVon(verbindung(t).oeffentlich('/pub'))).status).toBe(404);
+  });
+
+  it('eine Weiterleitung ist ein Fehler (502), nie eine leere Antwort', async () => {
+    const t = attrappe();
+    anonym(t, () => new Response(null, { status: 302, headers: { location: `${BASIS}/login` } }));
+    const f = await fehlerVon(verbindung(t).oeffentlich('/pub'));
+    expect(f.status).toBe(502);
+  });
+
+  it('ein Netzfehler ist 502; der Schlüssel steht in keiner Meldung', async () => {
+    const t = attrappe();
+    const ct = ctVerbindung({
+      basis: BASIS,
+      token: TOKEN,
+      fetch: () => Promise.reject(new TypeError(`fetch failed ${TOKEN}`)),
+      jetzt: t.jetzt,
+    });
+    const f = await fehlerVon(ct.oeffentlich('/pub'));
+    expect(f.status).toBe(502);
+    expect(f.message).not.toContain(TOKEN);
+  });
+
+  it('eine Zeitüberschreitung ist 504', async () => {
+    const ct = ctVerbindung({
+      basis: BASIS,
+      token: TOKEN,
+      fetch: () => Promise.reject(new DOMException('zu spät', 'TimeoutError')),
+    });
+    expect((await fehlerVon(ct.oeffentlich('/pub'))).status).toBe(504);
+  });
+
+  it('429 anonym sperrt auch `daten` bis Retry-After um ist – und umgekehrt', async () => {
+    const t = attrappe();
+    const ct = verbindung(t);
+    await ct.anmelden();
+    let gebremst = true;
+    t.setzeAntwort((a) => {
+      if (!gebremst) return null;
+      if (a.url === `${BASIS}/api/pub`) return t.json(429, {}, [['retry-after', '30']]);
+      if (a.url === `${BASIS}/api/events`) return t.json(429, {}, [['retry-after', '30']]);
+      return null;
+    });
+    expect((await fehlerVon(ct.oeffentlich('/pub'))).status).toBe(503);
+    gebremst = false;
+    const vorher = t.aufrufe.length;
+    t.vor(29_000);
+    expect((await fehlerVon(ct.daten('/events'))).status).toBe(503);
+    expect((await fehlerVon(ct.oeffentlich('/pub'))).status).toBe(503);
+    expect(t.aufrufe.length).toBe(vorher);
+    t.vor(1_000);
+    expect(await ct.daten('/events')).toEqual({ ok: true });
+
+    // umgekehrt: 429 mit Sitzung sperrt auch `oeffentlich`
+    gebremst = true;
+    t.vor(60_000);
+    expect((await fehlerVon(ct.daten('/events'))).status).toBe(503);
+    gebremst = false;
+    const davor = t.aufrufe.length;
+    expect((await fehlerVon(ct.oeffentlich('/pub'))).status).toBe(503);
+    expect(t.aufrufe.length).toBe(davor);
+    t.vor(30_000);
+    anonym(t, () => t.json(200, { data: 'ja' }));
+    expect(await ct.oeffentlich('/pub')).toBe('ja');
+  });
+
+  it('eine anonyme Ablehnung verwirft die Sitzung nicht (CSRF-Token bleibt)', async () => {
+    const t = attrappe();
+    const ct = verbindung(t);
+    await ct.schreibe('/x', { method: 'POST', verweigert: 'v' });
+    anonym(t, () => t.json(401, {}));
+    await fehlerVon(ct.oeffentlich('/pub'));
+    await ct.schreibe('/x', { method: 'POST', verweigert: 'v' });
+    expect(t.aufrufe.filter((a) => a.url === `${BASIS}/api/csrftoken`)).toHaveLength(1);
+  });
+});

@@ -6,7 +6,15 @@
  *
  * Tage als `YYYY-MM-DD`, Monate als `YYYY-MM` (Ortszeit der Gemeinde), gerechnet mit `shared/ct/datum.ts`.
  */
-import { letzterTag, monatPlus, monatTitel, plusTage, tagMonat, tageBis } from './datum';
+import {
+  letzterTag,
+  monatPlus,
+  monatTitel,
+  plusTage,
+  tagMonat,
+  tagPlusMonate,
+  tageBis,
+} from './datum';
 
 /**
  * **＋ links und rechts bei gewähltem Zeitraum** (E9-3, Alwin 05.11.2026): so viele **einzelne Veranstaltungen**
@@ -33,23 +41,13 @@ export const AB_HEUTE: Zeitraum = { art: 'abHeute' };
 export const LETZTE_3: Zeitraum = { art: 'letzte', monate: 3 };
 
 /**
- * Derselbe Tag `n` Monate früher – gibt es ihn dort nicht (31.05. → Februar), der letzte Tag jenes Monats. „Letzte 3
- * Monate“ am 05.11. heißt also 05.08. bis 05.11.
- */
-function tagVorMonaten(heute: string, n: number): string {
-  const ende = letzterTag(monatPlus(heute.slice(0, 7), -n));
-  const tag = `${ende.slice(0, 8)}${heute.slice(8, 10)}`;
-  return tag > ende ? ende : tag;
-}
-
-/**
  * Erster und letzter Tag (beide eingeschlossen) – `null` für „ab heute“ (das lädt die App selbst). `heute` braucht nur
  * „Letzte N Monate“; die Veranstaltungen von ＋ stecken nicht darin (`mitDazu`).
  */
 export function zeitraumGrenzen(z: Zeitraum, heute: string): { von: string; bis: string } | null {
   if (z.art === 'monat') return { von: `${z.monat}-01`, bis: letzterTag(z.monat) };
   if (z.art === 'eigen') return { von: z.von, bis: z.bis };
-  if (z.art === 'letzte') return { von: tagVorMonaten(heute, z.monate), bis: heute };
+  if (z.art === 'letzte') return { von: tagPlusMonate(heute, -z.monate), bis: heute };
   return null;
 }
 

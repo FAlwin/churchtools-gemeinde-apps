@@ -548,7 +548,7 @@ export function Freigaben({
           message={
             dialog.aktion === 'fortsetzen'
               ? 'Der Bau-Dienst stellt neue Freigaben wieder online – der Stand von jetzt, nicht die vorige Fassung. Es dauert bis zu drei Minuten.'
-              : 'Die Website wird auf die vorige Fassung zurückgeschaltet. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.'
+              : 'Die Website wird auf die vorige Fassung zurückgeschaltet. Beiträge und Fotos, die seitdem in ChurchTools gelöscht wurden, stehen dann wieder online. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.'
           }
           confirmLabel={
             laeuft

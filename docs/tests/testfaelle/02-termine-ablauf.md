@@ -1052,13 +1052,16 @@ heißen.
 5. Zeitraum = ein Monat, **＋** rechts → der nächste Termin aus einem **angehakten** Kalender kommt dazu; ein Termin im
    abgehakten Kalender dazwischen wird übersprungen.
 6. Liegen alle geladenen Termine in einem Kalender, fehlt der Abschnitt „Kalender“.
+7. **„Alle“ und „Keine“** unter jedem Abschnitt (Dienste, Planen, dort auch „Gruppen“, und Verfügbarkeit): „Keine“ → die
+   Liste ist leer und sagt „Nichts eingeblendet …“; ein Häkchen setzen → nur das steht da; „Alle“ → alles ist wieder da,
+   in „Planen“ auch einzeln abgehakte Dienste.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `shared/ct/kalenderFilter.ts`, `shared/dienstplan/termine.ts`, `shared/dienstplan/plan.ts`, `dienstplaner/src/terminAbschnitte.ts`, `dienstplaner/src/Termine.tsx`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/usePlanZeitraum.ts`, `dienstplaner/src/auswahl.ts`, `dienstplaner/src/planenAnsicht.ts`, `client/src/utils/kalenderFilter.ts`
-- **Automatisiert:** ja – `shared/ct/kalenderFilter.test.ts` (Name aus dem Termin, ohne Kalender sichtbar, ausgeblendete wählbar, gemerkte IDs), `shared/dienstplan/termine.test.ts` (Kalender am Termin, Veranstaltungen nur aus angehakten Kalendern, mit „Meine“), `dienstplaner/src/Termine.test.tsx` + `dienstplaner/src/Planen.test.tsx` (Abschnitt oben, blendet aus, gemerkt, ＋ überspringt, ohne zweiten Kalender kein Abschnitt), `dienstplaner/src/geraet.test.ts`, `client/src/utils/kalenderFilter.test.ts`; 15 Gegenproben einzeln rot; von Hand bleibt der Blick auf echte Kalender
-- **Historie:** Wunsch 6 (09.11.2026, Entwurf `w6-kalender-filter.html`; Live gemessen: außer dem Kalender keine Kategorie am Termin)
+- **Betrifft:** `shared/ct/kalenderFilter.ts`, `shared/dienstplan/termine.ts`, `shared/dienstplan/plan.ts`, `dienstplaner/src/terminAbschnitte.ts`, `dienstplaner/src/Termine.tsx`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/usePlanZeitraum.ts`, `dienstplaner/src/auswahl.ts`, `dienstplaner/src/planenAnsicht.ts`, `client/src/utils/kalenderFilter.ts`, `ui/bedienung/filterAbschnitt.ts`, `ui/bedienung/FilterKnopf.tsx`, `shared/dienstplan/planFilter.ts`, `dienstplaner/src/gruppenAbschnitt.ts`, `ui/abwesenheiten/AbwesenheitenSeite.tsx`
+- **Automatisiert:** ja – `shared/ct/kalenderFilter.test.ts` (Name aus dem Termin, ohne Kalender sichtbar, ausgeblendete wählbar, gemerkte IDs), `shared/dienstplan/termine.test.ts` (Kalender am Termin, Veranstaltungen nur aus angehakten Kalendern, mit „Meine“), `dienstplaner/src/Termine.test.tsx` + `dienstplaner/src/Planen.test.tsx` (Abschnitt oben, blendet aus, gemerkt, ＋ überspringt, ohne zweiten Kalender kein Abschnitt), `dienstplaner/src/geraet.test.ts`, `client/src/utils/kalenderFilter.test.ts`; „Alle | Keine“: `ui/bedienung/FilterKnopf.test.tsx`, `shared/dienstplan/planFilter.test.ts`, `dienstplaner/src/Termine.test.tsx`, `dienstplaner/src/Planen.dienstFilter.test.tsx`, `dienstplaner/src/Abwesenheiten.werkzeug.test.tsx`; 22 Gegenproben einzeln rot; von Hand bleibt der Blick auf echte Kalender
+- **Historie:** Wunsch 6 (09.11.2026, Entwurf `w6-kalender-filter.html`; Live gemessen: außer dem Kalender keine Kategorie am Termin); „Alle | Keine“ 16.12.2026
 
 </details>
 

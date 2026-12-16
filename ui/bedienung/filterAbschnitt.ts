@@ -72,14 +72,17 @@ export function eineWahl(
 /**
  * **Kurzwege „Alle | Keine“** für einen Abschnitt mit Häkchen (Gruppen-Filter in Protokolle, Alwin 30.11.2026): „Alle“
  * blendet alles ein, „Keine“ alles aus – danach hakt man an, was man sehen will. Über dieselbe Liste `aus` wie die Häkchen.
+ * Was schon ausgeblendet ist und gerade nicht zur Wahl steht (eine Veranstaltung außerhalb des Zeitraums), bleibt bei
+ * „Keine“ ausgeblendet (16.12.2026).
  */
 export function alleKeine(
   optionen: readonly FilterOption[],
+  aus: readonly string[],
   onAus: (aus: string[]) => void,
 ): NonNullable<FilterAbschnitt['kurz']> {
   return [
     { text: 'Alle', onClick: () => onAus([]) },
-    { text: 'Keine', onClick: () => onAus(optionen.map((o) => o.wert)) },
+    { text: 'Keine', onClick: () => onAus([...new Set([...optionen.map((o) => o.wert), ...aus])]) },
   ];
 }
 
@@ -89,7 +92,7 @@ export function gruppenAbschnitt(
   aus: string[],
   onAus: (aus: string[]) => void,
 ): FilterAbschnitt {
-  return { titel: 'Gruppen', optionen, aus, onAus, kurz: alleKeine(optionen, onAus) };
+  return { titel: 'Gruppen', optionen, aus, onAus, kurz: alleKeine(optionen, aus, onAus) };
 }
 
 /**

@@ -8,8 +8,8 @@
  *
  * - Ein Dienst ist **ausgeblendet**, wenn seine Gruppe aus ist oder er selbst.
  * - Eine Gruppe, in der alle Dienste einzeln aus sind, **verhält sich wie „Gruppe aus“** (`gruppenStand` = `keine`).
- * - Das Filter-Menü schaltet über `gruppeUmschalten`/`dienstUmschalten`; beide halten den Satz so, dass er sich nicht
- *   widerspricht.
+ * - Das Filter-Menü schaltet über `gruppeUmschalten`/`dienstUmschalten` und die Kurzwege „Alle | Keine“ über
+ *   `ALLES_GEZEIGT`/`keineGruppe`; alle halten den Satz so, dass er sich nicht widerspricht.
  */
 import { gruppenFrei, gruppenSchluessel, type Plan, type PlanGruppe } from './plan';
 
@@ -52,6 +52,21 @@ export function gezeigteGruppen(plan: Plan, aus: PlanAus): PlanGruppe[] {
   return plan.gruppen
     .filter((g) => gruppenStand(g, aus) !== 'keine')
     .map((g) => ohneAusgeblendete(g, aus));
+}
+
+/** Kurzweg „Alle“: jede Gruppe mit jedem Dienst – auch einzeln abgehakte Dienste sind wieder da. */
+export const ALLES_GEZEIGT: PlanAus = { gruppen: [], dienste: [] };
+
+/**
+ * Kurzweg „Keine“: jede Gruppe des Plans ist aus, ihre Einzelwahl aufgehoben – wie `gruppeUmschalten` sie abschaltet. Was
+ * gerade nicht im Plan steht, bleibt, wie es gemerkt war.
+ */
+export function keineGruppe(plan: Plan, aus: PlanAus): PlanAus {
+  const ids = new Set(plan.gruppen.flatMap(dienstIds));
+  return {
+    gruppen: [...new Set([...plan.gruppen.map(gruppenSchluessel), ...aus.gruppen])],
+    dienste: aus.dienste.filter((id) => !ids.has(id)),
+  };
 }
 
 /**

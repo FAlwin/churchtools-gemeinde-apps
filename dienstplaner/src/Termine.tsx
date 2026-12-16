@@ -118,6 +118,8 @@ export function Termine({
   const aus = { kalender: auswahl.ausgeblendeteKalender, arten: auswahl.ausgeblendet };
   const angebot = terminFilter(alle, aus);
   const monate = nachMonat(filtere(alle, auswahl));
+  // Leer wegen des Filters oder weil es nichts gibt? „Keine“ im Filter darf nicht „du hast keine Dienste“ heißen.
+  const ohneFilter = filtere(alle, { ...auswahl, ausgeblendet: [], ausgeblendeteKalender: [] });
 
   // Das „⋯“-Menü (R6): „Teilen“ nur bei „Meine“ (Entwurf E8: alle kommenden eigenen Dienste als PDF), „Hilfe“ immer.
   const teilenMoeglich = !!ich && auswahl.nurMeine;
@@ -194,7 +196,9 @@ export function Termine({
 
         {zustand.art === 'fertig' && monate.length === 0 && (
           <div className={styles.leer}>
-            {auswahl.nurMeine ? (
+            {ohneFilter.length > 0 ? (
+              'Nichts eingeblendet – über „Filter“ einen Kalender oder eine Veranstaltung wieder anhaken.'
+            ) : auswahl.nurMeine ? (
               <>
                 <b>In den nächsten {zustand.wochen} Wochen hast du keine Dienste.</b>
                 <TextKnopf onClick={() => aendern({ ...auswahl, nurMeine: false })}>
@@ -202,7 +206,7 @@ export function Termine({
                 </TextKnopf>
               </>
             ) : (
-              'Keine Termine für diese Auswahl.'
+              `In den nächsten ${zustand.wochen} Wochen gibt es keine Termine.`
             )}
           </div>
         )}

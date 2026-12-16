@@ -76,6 +76,10 @@
   right: 0;
   min-width: 230px;
   max-width: min(320px, calc(100vw - 32px));
+  // Viele Gruppen mit Diensten (Planen): Das Menü scrollt in sich, statt unten aus dem Bild zu ragen (16.12.2026).
+  max-height: 70vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 12px 10px;
   border: 1px solid var(--border);
   border-radius: var(--r-card);

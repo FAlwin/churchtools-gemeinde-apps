@@ -2061,9 +2061,9 @@ den Schlüssel auf diesem Rechner.
 3. **Überschrift antippen** → die andere Gruppe: Die Spalte heißt „Abwesenheit“. Wer auch woanders dran ist, trägt „+ n Gruppe“.
 4. **Alle Gruppen zusammen:** Jede Person steht genau einmal da, mit der Zahl je Gruppe. Seite neu laden → die Wahl ist noch da.
 5. Eine Person antippen: ihre Dienste und Antworten Termin für Termin, Entwürfe mit „· Entwurf“, bei einer Abwesenheit der Grund.
-6. **Filter › Anzeige:** „Entwürfe mitzählen“ aus → die Zahlen sinken. „Pausierte zeigen“ an → die pausierte Person erscheint, der Schnitt bleibt. „Je Tag nur einmal zählen“ an → die Spalte heißt „Diensttage“. Die Zahl am Filter-Knopf ändert sich dabei nicht.
+6. **Filter › Anzeige:** „Entwürfe mitzählen“ aus → es zählt nur, was in ChurchTools steht (die Zahlen einzelner Personen ändern sich). „Pausierte zeigen“ an → die pausierte Person erscheint, der Schnitt bleibt. „Je Tag nur einmal zählen“ an → die Spalte heißt „Diensttage“. Die Zahl am Filter-Knopf ändert sich dabei nicht.
 7. Spaltenköpfe antippen: sortiert, beim zweiten Mal umgekehrt.
-8. Zeitraum **Letzte 3 Monate** → nur Einsätze, keine Verfügbarkeit. Ein Monat mit vergangenen **und** kommenden Terminen → „Verfügbarkeit: nur die n kommenden Termine.“
+8. Zeitraum **Letzte 3 Monate** → nur Einsätze, keine Verfügbarkeit (auch wenn heute ein Termin ist). Ein Monat mit vergangenen **und** kommenden Terminen → „Verfügbarkeit: nur die n kommenden Termine.“
 9. Mit einem Konto, das die Antworten der Gruppe nicht sehen darf: „Die Antworten dieser Gruppe darfst du nicht sehen.“ statt „keine Antwort“.
 10. Am Handy: eine Liste statt der Tabelle, nichts läuft seitlich aus dem Bild.
 11. **⋯ › Teilen:** Im PDF zählen Entwürfe weiterhin nicht mit.

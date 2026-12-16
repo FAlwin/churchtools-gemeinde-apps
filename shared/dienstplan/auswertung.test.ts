@@ -211,6 +211,14 @@ describe('auswertung – Verfügbarkeit', () => {
     expect(a.beantwortet).toEqual({ voll: 0, von: 0 });
   });
 
+  it('heute zählt als kommend – aber nicht, wenn der Zeitraum heute endet (Rückblick am Sonntag)', () => {
+    const heute = '2026-11-08';
+    expect(rechne({ heute }).kommende).toBe(4);
+    const rueckblick = rechne({ heute, spalten: [0, 1] });
+    expect(rueckblick.kommende).toBe(0);
+    expect(rueckblick.personen.every((p) => p.zahlen === null)).toBe(true);
+  });
+
   it('„nur für Gesang“: Ja für Gitarre + Gesang, Nein für nur Gitarre', () => {
     const nur = { ...ja, dienste: [9] };
     // Ohne Termin 1: Dort singt Anna selbst mit, und Gesang wäre auch ihr Dienst.

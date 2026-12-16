@@ -95,7 +95,7 @@ export interface Auswertung {
   schnitt: number;
   /** Die gezeigten Termine, ohne abgesagte. */
   termine: number;
-  /** Wie viele davon noch kommen – 0: keine Verfügbarkeit. */
+  /** Wie viele davon noch kommen (heute mit; in einem Rückblick keiner) – 0: keine Verfügbarkeit. */
   kommende: number;
   art: VerfuegbarkeitArt;
   /** Wer alle kommenden Termine beantwortet hat – nur bei `zusagen`. */
@@ -140,6 +140,8 @@ export function auswertung(o: {
   const { plan, gruppen, daten, antworten, alsTage = false } = o;
   const spalten = o.spalten.filter((i) => !plan.spalten[i].abgesagt);
   const tage = spalten.map((i) => plan.spalten[i].tag);
+  // Endet der Zeitraum heute, ist es ein Rückblick – auch wenn heute selbst noch ein Termin ist („Letzte 3 Monate“ am Sonntag).
+  const rueckblick = !tage.some((t) => t > o.heute);
   const zeilen = gruppen.flatMap((g) => g.zeilen);
   const gezeigt = new Set(zeilen.map((z) => z.dienst.id));
   const gruppeId = gruppen[0]?.gruppe?.id ?? null;
@@ -197,7 +199,7 @@ export function auswertung(o: {
           personId !== null &&
           !istPausiert(listeVon(z.dienst), personId, spalte.tag),
       );
-      if (personId === null || spalte.tag < o.heute || gefragt.length === 0)
+      if (personId === null || rueckblick || spalte.tag < o.heute || gefragt.length === 0)
         return { spalte, einsaetze: hier, stufe: null, grund: null };
       const abwesend = abwesenheitAm(abwesenheiten, personId, spalte);
       const stufen = gefragt.map((z) =>
@@ -269,7 +271,7 @@ export function auswertung(o: {
     summe,
     schnitt: aktiv.length ? summe / aktiv.length : 0,
     termine: tage.length,
-    kommende: tage.filter((t) => t >= o.heute).length,
+    kommende: rueckblick ? 0 : tage.filter((t) => t >= o.heute).length,
     art,
     beantwortet:
       art === 'zusagen'

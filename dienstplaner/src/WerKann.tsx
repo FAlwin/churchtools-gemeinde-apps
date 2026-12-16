@@ -40,6 +40,8 @@ import { GAST_HINWEIS, gastNameAus } from './gastName';
 import { useInsBild } from './useInsBild';
 import type { AntwortenLader } from './ladeAntworten';
 import { usePersonenAntworten } from './usePersonenAntworten';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import type { WerKannSperre } from './useSperren';
 import styles from './WerKann.module.scss';
 
 /** Welcher freie Platz – alles, was das Fach zum Laden und für die Überschrift braucht. */
@@ -116,6 +118,7 @@ export function WerKann({
   antworten,
   personenliste,
   ziel: zielQuelle,
+  sperre,
 }: {
   platz: FreierPlatz;
   onClose: () => void;
@@ -152,6 +155,12 @@ export function WerKann({
    * Quelle wie „Personen“ und der Zauberstab. Ohne Angabe (oder ohne Regel der Dienstgruppe) erscheint nichts.
    */
   ziel?: ZielQuelle;
+  /**
+   * Die Zeile „Plätze sperren“ (Z2) oben – nur bei einem freien Platz. Der Zustand kommt von außen (aus den geladenen Sperren,
+   * nicht aus dem Platz vom Öffnen): Das Fenster bleibt offen, die Zeile wechselt, sobald das Ergebnis bestätigt ist. Ohne
+   * Angabe keine Zeile.
+   */
+  sperre?: WerKannSperre | null;
 }) {
   const bezug: ListenBezug = { liste: personenliste, tag: platz.datum };
   const { stand, neu } = useLaden(
@@ -199,6 +208,18 @@ export function WerKann({
   const [konflikt, setKonflikt] = useState<{ ziel: Besetzung; jetzt: Entwurf | null } | null>(null);
   const [stiftFuer, setStiftFuer] = useState<{ id: number; name: string } | null>(null);
   const [notiz, setNotiz] = useState<string | null>(null);
+  const [sperrt, setSperrt] = useState(false);
+  const [sperrFehler, setSperrFehler] = useState<string | null>(null);
+  const sperreKlick = async () => {
+    if (!sperre || sperrt || sperre.laeuft) return;
+    setSperrt(true);
+    setSperrFehler(null);
+    try {
+      setSperrFehler(await sperre.onKlick());
+    } finally {
+      setSperrt(false);
+    }
+  };
 
   // Ein Hinweis (Konflikt, Fehler) steht unter der langen Liste – ins Bild rollen (`useInsBild`).
   const hinweisRef = useInsBild<HTMLDivElement>(meldung ?? konflikt);
@@ -341,6 +362,26 @@ export function WerKann({
         {platz.termin} um {platz.uhrzeit} Uhr · Platz {platz.nr} von {platz.von}
         {platz.bisher && <> · statt {platz.bisher.name}</>}
       </p>
+      {sperre && (
+        <div className={`${styles.sperrZeile}${sperre.gesperrt ? ' ' + styles.sperrZu : ''}`}>
+          <span className={styles.sperrText}>
+            <Icon name={sperre.gesperrt ? 'lock' : 'lock-open'} size={15} />
+            {sperre.gesperrt
+              ? 'Gesperrt: Der Zauberstab lässt den Platz frei.'
+              : 'Der Zauberstab darf den Platz füllen.'}
+          </span>
+          {sperre.aendern && (
+            <TextKnopf disabled={sperrt || sperre.laeuft} onClick={() => void sperreKlick()}>
+              {sperre.gesperrt ? 'Öffnen' : 'Sperren'}
+            </TextKnopf>
+          )}
+          {sperrFehler && (
+            <p className={styles.sperrFehler} role="alert">
+              {sperrFehler}
+            </p>
+          )}
+        </div>
+      )}
       {zustand.art === 'laedt' && <p className={styles.hinweis}>„Wer kann?“ wird geladen …</p>}
       {zustand.art === 'fehler' && <FehlerKasten fehler={zustand.fehler} onNochmal={neu} />}
       {zustand.art === 'fertig' && (

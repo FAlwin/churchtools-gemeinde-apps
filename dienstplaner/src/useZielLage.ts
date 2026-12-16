@@ -114,6 +114,8 @@ export interface BlockStand {
 export interface ZielQuelle {
   /** Wie `bereit`, aber nur für die Folge (Z1-2) – für viele Tage, deren Ziel nicht gezeigt wird (die Matrix). */
   folgeBereit: (gruppen: readonly number[], tage: readonly string[]) => Promise<void>;
+  /** Nur die Regeln der Gruppen laden (kein Block): für „Sperre bleibt“ (Z2) – wirft nie. */
+  regelnBereit: (gruppen: readonly number[]) => Promise<void>;
   /** Lädt, was fehlt (Regeln der Gruppen, Blöcke der Tage), und meldet sich, wenn alles entschieden ist. Wirft nie. */
   bereit: (gruppen: readonly number[], tage: readonly string[]) => Promise<void>;
   regel: (gruppeId: number) => RegelLage;
@@ -329,6 +331,10 @@ export function useZielLage({
       if (r.folge) await folgeLaden(g, r.folge, tage);
     });
 
+  const regelnBereit = async (gruppen: readonly number[]): Promise<void> => {
+    await Promise.all(gruppen.map((g) => regelLaden(g)));
+  };
+
   const folgeBereit = (gruppen: readonly number[], tage: readonly string[]): Promise<void> =>
     fuerGruppen(gruppen, async (g, r) => {
       if (r.folge) await folgeLaden(g, r.folge, tage);
@@ -470,6 +476,7 @@ export function useZielLage({
     () => ({
       bereit,
       folgeBereit,
+      regelnBereit,
       regel,
       blockStand,
       anzeige: (g, personId, tag) => {

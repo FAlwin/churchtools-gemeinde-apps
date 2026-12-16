@@ -109,6 +109,29 @@ export interface VorrangMarke {
   titel: string;
 }
 
+/** Das Schloss einer Dienstgruppe (Z2): zu, wenn alle betroffenen Plätze gesperrt sind; der Klick sperrt alle bzw. öffnet alle. */
+export interface SperrKnopf {
+  gesperrt: boolean;
+  /** Es schreibt gerade etwas für diese Dienstgruppe – der Knopf ist aus. */
+  laeuft: boolean;
+  onKlick: () => void;
+}
+
+/**
+ * Die Sperren der freien Plätze (ohne Entwurf) eines Dienstes an einem Termin – für „Personen“ (Z2): die Zeile „Plätze“ zeigt
+ * ein Schloss, wenn `gesperrt > 0`, das Fenster je Platz eine Zeile mit Knopf (`aendern`).
+ */
+export interface PlatzSperren {
+  /** Wie viele dieser Plätze gesperrt sind. */
+  gesperrt: number;
+  plaetze: { nr: number; gesperrt: boolean }[];
+  /** Darf man sperren und öffnen? Sonst nur Anzeige. */
+  aendern: boolean;
+  laeuft: boolean;
+  /** `null` bei Erfolg, sonst der Fehlertext. */
+  umschalten: (nr: number, sperren: boolean) => Promise<string | null>;
+}
+
 /** Was die Matrix gerade zeigt – aus Plan, Filtern und Fenster. */
 export interface Sicht {
   plan: Plan;
@@ -156,6 +179,15 @@ export interface Sicht {
     gruppe: PlanGruppe,
     dienstId?: number,
   ) => (() => void) | undefined;
+  /** Ist dieser freie Platz für den Zauberstab gesperrt (Z2)? Fehlt, wo es das nicht gibt – dann ist nichts gesperrt. */
+  gesperrt?: (spalte: number, zeile: PlanZeile, p: PlanPlatz) => boolean;
+  /**
+   * Das Schloss der Gruppe für diese Termine (Z2; wie `onZauberstab`); `undefined`, wo es keinen betroffenen Platz gibt (nicht
+   * planbar, vergangen, abgesagt, Sperren nicht lesbar, ohne Recht an den Entwürfen).
+   */
+  onSperren?: (spalten: number[], gruppe: PlanGruppe) => SperrKnopf | undefined;
+  /** „Personen“ (Z2): die Sperren der freien Plätze dieses Dienstes an diesem Termin. */
+  platzSperren?: (spalte: number, zeile: PlanZeile) => PlatzSperren | undefined;
   darfAendern: (zeile: PlanZeile) => boolean;
   /** Die eigene Person – eigene Entwürfe stehen ohne „von …“. */
   ichId: number | null;

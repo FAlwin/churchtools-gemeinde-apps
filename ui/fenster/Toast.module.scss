@@ -18,9 +18,21 @@
   pointer-events: none;
 }
 
+// Über einer Leiste mit Knöpfen, die selbst schon unten steht (Dienstplaner: „Prüfen und senden“).
+.hoch {
+  bottom: calc(140px + var(--unten-strich));
+
+  // Am Handy liegt die Leiste über den Reitern, am Seitenende sogar noch ein Stück höher (die Versionszeile darunter).
+  @media (max-width: 759px) {
+    bottom: calc(192px + var(--unten-strich));
+  }
+}
+
 // Mit Knopf (Rückgängig): antippbar, Text links, Knopf rechts.
 .mitAktion {
   display: flex;
+  // Ohne das bliebe ihm ab `left: 50%` nur die halbe Fensterbreite – am Handy vier kurze Zeilen. `max-width` gilt weiter.
+  width: max-content;
   align-items: center;
   gap: 14px;
   text-align: left;

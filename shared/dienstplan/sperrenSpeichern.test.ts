@@ -287,6 +287,39 @@ describe('Sperren speichern', () => {
     }
   });
 
+  it('Nachlesen: liegt danach ein Wert da, den wir nicht lesen → „unlesbar“, nicht „gespeichert“ und nicht „Konflikt“', async () => {
+    const { s, port } = speicher();
+    s.vorher = (a) => {
+      if (a.method !== 'POST') return;
+      s.vorher = null;
+      // Ein anderer Schreiber (neuere Fassung) legt gleichzeitig seinen Wert an.
+      s.werte.push(sperrenWertAndereFassung(500));
+    };
+    expect(await sperrenAendern(port, MODUL, KAT, sperre(ort(20, 7, 1)), HEUTE)).toEqual({
+      ok: false,
+      grund: 'unlesbar',
+    });
+  });
+
+  it('Nachlesen: derselbe Stand (Version und Zeit), aber anderer Inhalt ist ein fremder Schreiber → Konflikt', async () => {
+    const { s, port } = speicher();
+    s.vorher = (a) => {
+      if (a.method !== 'POST') return;
+      s.vorher = null;
+      // Gleiche Version und Zeit wie unser Wert – nur andere Plätze. Die höhere ID gewinnt bei sonst gleichem Stand.
+      s.werte.push(
+        sp(500, {
+          version: 1,
+          zeit: '2026-10-14T20:00:00.000Z',
+          termine: { '21': ['2026-12-27', { '8': [1] }] },
+        }),
+      );
+    };
+    const r = await sperrenAendern(port, MODUL, KAT, sperre(ort(20, 7, 1)), HEUTE);
+    expect(r).toMatchObject({ ok: false, grund: 'konflikt' });
+    expect(r.ok === false && r.jetzt && istGesperrt(r.jetzt, ort(21, 8, 1))).toBe(true);
+  });
+
   it('Nachlesen scheitert nach dem Schreiben → der Grund des Lesefehlers', async () => {
     const { s, port } = speicher();
     s.vorher = () => {

@@ -2076,3 +2076,28 @@ den Schlüssel auf diesem Rechner.
 - **Historie:** Z6-1, Wunsch und Entscheidungen Alwin 16.12.2026 (Variante A „eine Seite“, Start „Nächste 3 Monate“), Entwurf `dienstplaner-planung/entwurf/z6-auswertung-v2.html`
 
 </details>
+
+### TF-ABLAUF-69 · Dienstplaner: Plätze sperren – der Zauberstab lässt sie frei
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/planen`), ein Planer-Konto, eine Dienstgruppe mit mindestens zwei freien Plätzen an kommenden Terminen. Für Schritt 8 eine Person, die eine Anfrage bekommen darf – in der Demo geht nichts hinaus. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Gesperrte Plätze bleiben beim Zauberstab frei, von Hand eintragen geht weiter. Die Sperre gilt erst als gesetzt, wenn sie gespeichert ist.
+
+1. **Planen › Matrix:** Einen freien Platz antippen, in „Wer kann?“ oben auf **„Sperren“**. Das Fenster bleibt offen, die Zeile wechselt auf „Gesperrt: …“. Nach dem Schließen zeigt der Platz ein Schloss und zählt weiter als „frei“.
+2. Den **Zauberstab** der Gruppe antippen: Der Platz fehlt in den Vorschlägen, oben steht „1 gesperrter Platz bleibt frei“. Abbrechen.
+3. **Schloss in der Gruppenzeile** eines Termins antippen: Es schließt sich, unten steht, wie viele Plätze gesperrt sind (besetzte sind genannt). Sind alle freien Plätze gesperrt, verschwindet der Zauberstab.
+4. **„Rückgängig“** im Hinweis: Es ist wieder wie vorher, der einzeln gesperrte Platz aus Schritt 1 bleibt gesperrt. Der Hinweis liegt nicht auf „Ansehen und senden“.
+5. Am Rechner das Schloss **am Gruppennamen:** sperrt alle gezeigten Termine, ein zweiter Klick öffnet alle.
+6. **Personen:** In der Zeile „Plätze“ steht ein Schloss. Antippen → „Für den Zauberstab“ → Öffnen und Sperren gehen dort auch.
+7. **Termin-Ansicht und Handy:** dasselbe Schloss, derselbe Stand. Seite neu laden → die Sperren sind noch da. Ein zweites Planer-Konto sieht sie auch.
+8. **Einstellungen › Zauberstab:** „Sperre bleibt, auch wenn jemand eingetragen wird“ ausschalten und speichern. Auf den gesperrten Platz jemanden eintragen und senden, danach zurückziehen und senden: Der Platz ist offen. Mit Haken **an**: Der Platz ist wieder gesperrt.
+9. Mit einem Konto, das die Entwürfe nur sehen darf: Die Schlösser an den Plätzen sind zu sehen, es gibt aber keine Knöpfe dafür.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/sperren.ts`, `shared/dienstplan/sperrenSpeichern.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/personenEintragen.ts`, `dienstplaner/src/useSperren.tsx`, `dienstplaner/src/planEntwuerfe.ts`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/PlanPlaetze.tsx`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/PlatzFenster.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`, `ui/fenster/Toast.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/sperren.test.ts` und `shared/dienstplan/sperrenSpeichern.test.ts` (Regel, frisch lesen, nachlesen, nicht lesbar), `shared/dienstplan/zauberRegeln.sperren.test.ts`, `dienstplaner/src/planEntwuerfe.sperren.test.ts`, `dienstplaner/src/Planen.sperren.test.tsx` (Schloss, Rückgängig, „Wer kann?“, Personen, Senden), `dienstplaner/src/useSperren.test.tsx`, `dienstplaner/src/EinstellungenSeite.sperren.test.tsx`; von Hand bleiben das Aussehen, das zweite Konto und das echte Speichern in ChurchTools
+- **Historie:** Z2, Entscheidungen Alwin 16.12.2026 (Schloss in der Gruppenzeile, Sperre je Platz, „bleibt nach Absage“ einstellbar), Entwurf `dienstplaner-planung/entwurf/z2-plaetze-sperren.html`
+
+</details>

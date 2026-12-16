@@ -7,7 +7,7 @@ import { HILFE_TERMIN } from './hilfeTexte';
 import { DatumKachel } from '@ui/bedienung/DatumKachel';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import type { Fehlermeldung } from '@ui/ct/fehlerMeldung';
-import { datumText, kachel } from '@shared/ct/datum';
+import { datumText, kachel, tagKurz } from '@shared/ct/datum';
 import { musikAppDirektLink } from '@shared/ct/musikAppLink';
 import type { CtAgenda } from '@shared/ct/typen';
 import { dateienSchluessel, type TerminDatei } from '@shared/ct/terminDateien';
@@ -19,7 +19,7 @@ import { ladeTermin, type TerminDaten } from './ladeTermine';
 import { ladeAblauf } from './ladeBeiwerk';
 import { useMusikApp } from './useMusikApp';
 import { EinteilPlaetze } from './PlanPlaetze';
-import { ZauberKnopf } from './PlanAnsicht';
+import { SchlossKnopf, ZauberKnopf } from './PlanAnsicht';
 import { useEinteilen } from './useEinteilen';
 import type { AntwortenLader } from './ladeAntworten';
 import { darfPlanen } from './planSicht';
@@ -485,6 +485,7 @@ export function TerminAnsicht({
             <div className={styles.kartenKopf}>
               <h3>Dienste</h3>
             </div>
+            {einteilen.sperrHinweis(gruppen)}
             {gruppen.length === 0 ? (
               <p className={styles.hinweis}>
                 An diesem Termin stehen keine Dienste, die du sehen darfst.
@@ -497,6 +498,11 @@ export function TerminAnsicht({
                     <ZauberKnopf
                       onKlick={einteilen.amPlatz.onZauberstab([0], g)}
                       text={`Automatische Planung ${gruppenName(g)}`}
+                    />
+                    <SchlossKnopf
+                      knopf={einteilen.amPlatz.onSperren?.([0], g)}
+                      gruppe={gruppenName(g)}
+                      wann={tagKurz(s.tag)}
                     />
                   </h4>
                   {g.zeilen.map((z) => {

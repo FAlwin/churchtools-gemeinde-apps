@@ -74,6 +74,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     punkte: [
       'Regler in der Gruppenzeile: Plätze, Dienste ein/aus, Vorlage – wirkt sofort (Plätze auch über die Zeile „Plätze“ in „Personen“).',
       'Zauberstab: schlägt Personen für freie Plätze vor, als Entwurf – wer in „Verfügbarkeit“ Ja gesagt hat, kommt zuerst.',
+      'Platz sperren: freien Platz antippen, in „Wer kann?“ auf „Sperren“ – der Zauberstab lässt ihn frei, von Hand eintragen geht weiter. Das Schloss neben dem Zauberstab sperrt oder öffnet die ganze Gruppe.',
       'Stift am Namen: Vorlieben der Person – wirkt sofort.',
       'Ziel je Person (wenn eine Planerin es unter Einstellungen › Zauberstab eingeschaltet hat): In „Personen“ steht bei „Einsätze“ z. B. „1/2“ – bisherige Einsätze im Zeitraum (Okt–Dez) von Ziel; gestrichelt = noch unter dem Mindestwert, orange = über dem Höchstwert. Der Zauberstab richtet sich danach.',
       'Nicht zu oft hintereinander (wenn eingeschaltet): In „Personen“ und in der Matrix steht „»3“ am Namen, wenn jemand zum dritten Mal in Folge an einem Termin der Dienstgruppe dran wäre – über der eingestellten Grenze. „Wer kann?“ nennt es („schon 2 in Folge“), der Zauberstab schlägt die Person dann nicht vor.',
@@ -124,6 +125,7 @@ export const HILFE_TERMIN: readonly HilfeAbschnitt[] = [
       'Freien Platz antippen zeigt „Wer kann?“ – dort trägst du jemanden als Entwurf ein.',
       'Belegten Platz antippen: zurückziehen oder ersetzen.',
       'Der Zauberstab in der Gruppenüberschrift plant nur diesen Termin.',
+      'Das Schloss daneben sperrt die Plätze der Gruppe an diesem Termin für den Zauberstab.',
     ],
   },
   {

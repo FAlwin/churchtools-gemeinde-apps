@@ -267,7 +267,8 @@
 @media (hover: hover) {
   .gruppe {
     .gruppenKnoepfe,
-    .gruppenKopfZeile > .zauber {
+    .gruppenKopfZeile > .zauber,
+    .gruppenKopfZeile > .schlossKnopf {
       opacity: 0;
       transition: opacity 0.12s;
     }
@@ -275,7 +276,8 @@
     &:hover,
     &:focus-within {
       .gruppenKnoepfe,
-      .gruppenKopfZeile > .zauber {
+      .gruppenKopfZeile > .zauber,
+      .gruppenKopfZeile > .schlossKnopf {
         opacity: 1;
       }
     }
@@ -293,6 +295,14 @@
     width: auto;
     min-width: 0;
   }
+}
+
+// Name der Gruppe im Kopf: schmal wird er gekürzt statt unter die Knöpfe (Zauberstab, Schloss) zu laufen (Z2).
+.gruppenName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 // Zauberstab (E5-2): Blau wie der Link in ChurchTools.
@@ -358,6 +368,12 @@
 .vorgabeDirekt {
   background: var(--blue);
   color: var(--symbol-tinte);
+}
+
+// Schloss der Gruppe (Z2): sieht aus wie der Regler (`.regler`), nur aus, solange geschrieben wird.
+.schlossKnopf:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 // Regler (Plätze ändern) – leise, erst beim Zeigen deutlicher.
@@ -474,6 +490,26 @@
   color: var(--text2);
   background: transparent;
   border: 1.5px dashed var(--border);
+}
+
+// **Gesperrter freier Platz** (Z2): derselbe Platz, aber mit Schloss, durchgezogenem Rand und leicht grauem Grund – der Zauberstab
+// lässt ihn frei, von Hand eintragen geht weiter. Nur Tokens (hell und dunkel).
+.gesperrt {
+  gap: 5px;
+  background: var(--surface3);
+  border-style: solid;
+  color: var(--text);
+
+  // Statt „+“ steht das Schloss.
+  &.freiKnopf::before {
+    content: none;
+  }
+}
+
+.schloss {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text2);
 }
 
 .ich {

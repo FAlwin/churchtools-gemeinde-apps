@@ -911,6 +911,31 @@ Bestimmte Termine bekommen ihre Leute, **bevor** das Ziel oder die Folge-Grenze 
   geprüft) und überschreibt es nicht – sie rechnet dann ohne eigene Regeln, bis sie aktualisiert ist.
 - **Größe:** höchstens 300 Abweichungen je Person, 100 Termin-Wahlen und 20 Wörter passen auch im ungünstigsten Fall in einen Wert (Test in `zauberRegelnSpeicher.test.ts`).
 
+## Plätze sperren (Z2, noch nicht veröffentlicht)
+
+Ein gesperrter Platz bleibt beim Zauberstab frei. Von Hand eintragen geht weiter, in ChurchTools ändert sich nichts.
+
+- **Einen Platz sperren:** freien Platz antippen, in „Wer kann?“ oben **„Sperren“** (bzw. „Öffnen“). Gleich in der Matrix, am Handy und in
+  der Termin-Ansicht. Der Platz zeigt ein Schloss und zählt weiter als „frei“. In „Personen“ steht das Schloss in der Zeile „Plätze“,
+  geschaltet wird im Fenster dahinter; ein Klick in eine leere Zelle nimmt zuerst einen Platz ohne Schloss (`platzFuerEintrag`).
+- **Die ganze Dienstgruppe:** Schloss in der Gruppenzeile für diesen Termin, am Gruppennamen (nur Rechner, ab zwei Terminen) für alle gezeigten
+  Termine. Gilt sofort, der Hinweis unten bietet „Rückgängig“. Nur gezeigte Dienste, keine vergangenen oder abgesagten Termine. Das Schloss
+  ist zu, wenn alle betroffenen Plätze gesperrt sind.
+- **Wenn jemand eingetragen wird:** Einstellungen › Zauberstab, je Dienstgruppe **„Sperre bleibt, auch wenn jemand eingetragen wird“**
+  (Standard an). An: Nach einer Absage ist der Platz wieder gesperrt, das Schloss der Gruppe erfasst auch besetzte Plätze (dort sieht man kein Schloss, der Hinweis nennt sie: „7 Plätze gesperrt, davon 6 besetzt“). Aus: Die Sperre
+  endet, sobald der Eintrag gesendet ist, das Schloss der Gruppe erfasst nur freie Plätze ohne Entwurf. Wer direkt in ChurchTools
+  einträgt, löst das nicht aus; solche Sperren fallen beim nächsten Sperren oder Öffnen weg.
+- **Entwürfe** auf einem gesperrten Platz bleiben und werden normal gesendet.
+- **Wer darf das:** wer die Entwürfe der Dienstgruppe ändern darf. Wer sie nur sehen darf, sieht die Schlösser. **Kein neues Recht.**
+- **Wo es gespeichert ist:** ein Wert je Dienstgruppe (`art: dienstplaner-sperren`) in der Kategorie „Dienstplaner: Entwürfe <Gruppe>“, neben
+  Entwürfen und Personenliste. Geschrieben wird nur die eigene Änderung auf den frisch gelesenen Stand, danach wird nachgelesen. Ältere
+  Versionen überspringen den Wert.
+- **Nicht lesbar:** Dann macht der Zauberstab für diese Dienstgruppe keine Vorschläge, über dem Plan steht ein Hinweis, und es wird nichts
+  überschrieben.
+- **Platznummern:** Die Sperre hängt an Termin, Dienst und Platznummer. Anders als Entwürfe zieht sie bei geänderter Platzzahl nicht um:
+  ChurchTools nimmt freie Plätze von hinten weg, ein übrig bleibender freier Platz behält seine Nummer (`shared/dienstplan/sperren.ts`).
+- **Aufräumen:** Sperren vergangener Termine wirken nicht mehr und fallen 60 Tage nach dem Termin beim nächsten Speichern weg.
+
 ## ProPresenter-Brücke einrichten (A17-5, noch nicht veröffentlicht, vorerst nur die Test-Instanz)
 
 Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kleine Seite im Browser. Eingerichtet wird nur

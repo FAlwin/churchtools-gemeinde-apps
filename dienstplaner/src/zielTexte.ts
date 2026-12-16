@@ -142,3 +142,8 @@ export const FOLGE_AUS_SATZ =
 /** An: wie gezählt wird – die Diensttage der Dienstgruppe, nicht Kalenderwochen. */
 export const folgeAnSatz = (gruppe: string): string =>
   `Gezählt wird über die Termine, an denen ${gruppe} Dienste hat – auch die vor dem gezeigten Zeitraum. Mehrere Termine am selben Tag zählen als einer.`;
+
+/** Z2: der Schalter „Sperre bleibt“ unter „Wichtige Termine zuerst planen“ (Einstellungen › Zauberstab). */
+export const SPERRE_SCHALTER = 'Sperre bleibt, auch wenn jemand eingetragen wird';
+export const SPERRE_SATZ =
+  'An: Nach einer Absage ist der Platz wieder gesperrt. Aus: Die Sperre endet, sobald der Eintrag gesendet ist.';

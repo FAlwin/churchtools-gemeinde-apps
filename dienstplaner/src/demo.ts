@@ -15,6 +15,7 @@
 import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { verlaufText } from '@shared/dienstplan/liveVerlaufSpeicher';
+import { SPERREN_ART, SPERREN_FASSUNG, aendereSperren } from '@shared/dienstplan/sperren';
 import type { CtAgendaItem } from '@shared/ct/typen';
 import { DEMO_KALENDER, eintraegeDemo } from './demoEintraege';
 import { PP_DEMO_KATEGORIE, ppDemo } from './demoPropresenter';
@@ -1257,6 +1258,24 @@ function speicherDemo(fall: string) {
     tagsVon: { '6|46': ['e'], '6|19': ['s'], '7|19': ['s'] },
     pause: { '49': {}, '46': { bis: tagVon(12) } },
   };
+  // Gesperrte Plätze (Z2): In Technik ist der freie Platz Ton am 103 für den Zauberstab gesperrt (Licht am 101 bleibt offen, sonst hätte
+  // der Zauberstab dort nichts zu tun) – mit den echten Funktionen gebaut (Art, Fassung, Aufräumen), nicht von Hand geschrieben. Die Demo speichert Werte wie ChurchTools,
+  // also lässt sich dort sperren und öffnen.
+  const sperrenTechnik = {
+    art: SPERREN_ART,
+    fassung: SPERREN_FASSUNG,
+    version: 1,
+    zeit: zeit(0, '07:00'),
+    termine: aendereSperren(
+      null,
+      {
+        sperren: [{ eventId: 103, serviceId: 6, index: null }],
+        oeffnen: [],
+        tage: new Map([[103, tagVon(11)]]),
+      },
+      tagVon(0),
+    ),
+  };
   const alt = (eventId: number, index: number | null, name: string, personId: number) => ({
     ...spike,
     ort: { eventId, serviceId: 9, index },
@@ -1290,7 +1309,13 @@ function speicherDemo(fall: string) {
         { id: 408, dataCategoryId: 40, value: JSON.stringify(personenlisteMusik) },
       ],
     ],
-    [42, [{ id: 420, dataCategoryId: 42, value: JSON.stringify(personenlisteTechnik) }]],
+    [
+      42,
+      [
+        { id: 420, dataCategoryId: 42, value: JSON.stringify(personenlisteTechnik) },
+        { id: 421, dataCategoryId: 42, value: JSON.stringify(sperrenTechnik) },
+      ],
+    ],
     // „Antworten Technik“ (V-4): leer, bis jemand „Fertig“ drückt.
     [45, []],
     [

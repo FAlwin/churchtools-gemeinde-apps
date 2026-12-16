@@ -20,11 +20,20 @@ export interface ToastAktion {
  * sich ein `position: fixed` dann aus statt am Fenster. `BEREICH_ATTRIBUT` sorgt wie bei den Coachmarks
  * dafür, dass in der ChurchTools-Erweiterung unsere Stilregeln auch außerhalb von `#root` gelten.
  */
-export function Toast({ message, aktion }: { message: ReactNode; aktion?: ToastAktion }) {
+export function Toast({
+  message,
+  aktion,
+  hoch = false,
+}: {
+  message: ReactNode;
+  aktion?: ToastAktion;
+  /** Unten steht schon eine Leiste mit Knöpfen („Prüfen und senden“): darüber statt darauf – sonst tippt man daneben. */
+  hoch?: boolean;
+}) {
   if (!message) return null;
   return createPortal(
     <div
-      className={`${styles.toast}${aktion ? ` ${styles.mitAktion}` : ''}`}
+      className={`${styles.toast}${aktion ? ` ${styles.mitAktion}` : ''}${hoch ? ` ${styles.hoch}` : ''}`}
       role="status"
       {...{ [BEREICH_ATTRIBUT]: '' }}
     >

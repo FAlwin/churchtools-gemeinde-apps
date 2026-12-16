@@ -160,6 +160,10 @@ function eherNichtText(k: Bewertet, zaehlen: ZielRegel['zaehlen'] = 'tag'): stri
   return k.hauptGrund ?? 'passt laut ChurchTools nicht';
 }
 
+/** „1 gesperrter Platz bleibt frei“ / „N gesperrte Plätze bleiben frei“. */
+const gesperrtText = (n: number) =>
+  n === 1 ? '1 gesperrter Platz bleibt frei' : `${n} gesperrte Plätze bleiben frei`;
+
 /**
  * **Das Zauberstab-Fenster** (Bauplan E5-2, Entwurf `e5-entwurf.html`, Alwin 16.10.2026): erst „Wer kann?“ für
  * alle freien Plätze laden (mit Fortschritt, abbrechbar), dann die Vorschläge zum Prüfen – je Platz eine Auswahl,
@@ -175,6 +179,7 @@ export function ZauberstabFach({
   zeilen,
   eingeplant,
   mitEntwurf,
+  gesperrt = 0,
   uebernehmen,
   onClose,
   gruppe,
@@ -190,6 +195,8 @@ export function ZauberstabFach({
   eingeplant: Eingeplant[];
   /** Freie Plätze mit Entwurf – bleiben, wie sie sind. */
   mitEntwurf: number;
+  /** Freie Plätze, die für den Zauberstab gesperrt sind (Z2) – bleiben frei. */
+  gesperrt?: number;
   uebernehmen: (
     wahlen: Wahl[],
     melde: (index: number, ergebnis: EntwurfErgebnis) => void,
@@ -469,6 +476,7 @@ export function ZauberstabFach({
               Plätze, an denen schon ein Entwurf liegt, bleiben, wie sie sind.
             </p>
           )}
+          {gesperrt > 0 && <p className={styles.hinweis}>{gesperrtText(gesperrt)}</p>}
         </>
       )}
 
@@ -543,6 +551,7 @@ export function ZauberstabFach({
                   sie sind
                 </span>
               )}
+              {gesperrt > 0 && <span className={styles.leise}> · {gesperrtText(gesperrt)}</span>}
               <small>Nichts wird gesendet: „Übernehmen“ legt Entwürfe an.</small>
             </p>
           )}

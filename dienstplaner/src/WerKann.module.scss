@@ -337,3 +337,35 @@
   border: 1px solid var(--amber);
   background: var(--amber-soft);
 }
+
+// ── Plätze sperren (Z2): die Zeile oben im Fenster ───────────────────────────────────────────────────────────────────
+.sperrZeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.sperrZu {
+  border: 1px solid var(--border);
+}
+
+.sperrText {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sperrFehler {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--red);
+  font-size: 13.5px;
+}

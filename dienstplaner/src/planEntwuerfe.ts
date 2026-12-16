@@ -234,6 +234,8 @@ export function zauberZeilen(
 export interface SperrPlatz {
   ort: PlatzOrt;
   tag: string;
+  /** Steht dort schon jemand? Im Plan sieht man dieser Sperre nichts an – die Meldung sagt es deshalb dazu. */
+  besetzt: boolean;
 }
 
 /**
@@ -257,7 +259,11 @@ export function sperrbarePlaetze(
   for (const { s, zl, p, lage } of zauberPlaetze(plan, daten, heute, idx, g, dienstId)) {
     if (lage === 'unklar') continue;
     if (!bleibt && !freiOhneEntwurf(p, entwurfAmPlatz(daten, s, zl, p))) continue;
-    aus.push({ ort: { eventId: s.id, serviceId: zl.dienst.id, index: p.index }, tag: s.tag });
+    aus.push({
+      ort: { eventId: s.id, serviceId: zl.dienst.id, index: p.index },
+      tag: s.tag,
+      besetzt: p.art !== 'frei',
+    });
   }
   return aus;
 }

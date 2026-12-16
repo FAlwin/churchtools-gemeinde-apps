@@ -1985,6 +1985,6 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 - **Priorität:** normal
 - **Betrifft:** `shared/dienstplan/folge.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberstab.ts`, `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/PlanPlaetze.tsx`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`
 - **Automatisiert:** ja – `shared/dienstplan/folge.test.ts`, `zauberRegeln.folge.test.ts`, `zauberstab.folge.test.ts`, `zauberstab.ohneRegeln.test.ts`, `dienstplaner/src/useZielLage.folge.test.tsx`, `Planen.personen.folge.test.tsx`, `Planen.matrix.folge.test.tsx`, `TerminAnsicht.test.tsx`, `WerKann.folge.test.tsx`, `ZauberstabFach.folge.test.tsx`, `EinstellungenSeite.folge.test.tsx`; von Hand bleiben das Aussehen und echte Termine
-- **Historie:** Z1-2, Entscheidungen Alwin Dezember 2026; noch nicht in der Test-Instanz durchgeklickt
+- **Historie:** Z1-2, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt 16.12.2026
 
 </details>

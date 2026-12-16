@@ -11,6 +11,7 @@ import {
   FOLGE_AUS_SATZ,
   FOLGE_SCHALTER,
   folgeAnSatz,
+  terminWort,
   zielBereichText,
 } from './zielTexte';
 import type { ZauberRegelnZustand } from './useZauberRegeln';
@@ -352,7 +353,7 @@ export function ZauberstabAbschnitt({
                       disabled={aus}
                       onChange={(ev) => setze({ folgeMax: ev.target.value })}
                     />
-                    Termine in Folge
+                    {terminWort(Number(e.folgeMax))} in Folge
                   </label>
                 </div>
                 {z.fehler.folgeMax && (

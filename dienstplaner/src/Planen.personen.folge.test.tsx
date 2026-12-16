@@ -81,7 +81,7 @@ describe('Personen mit „Nicht zu oft hintereinander“', () => {
       4,
     );
     expect(screen.getByRole('group', { name: /Legende/ }).textContent).toContain(
-      '3. Termin in Folge – über der Grenze der Dienstgruppe',
+      'zu oft hintereinander, hier der 3. Termin in Folge',
     );
   });
 

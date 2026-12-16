@@ -165,7 +165,7 @@ function Legende({
         <span className={styles.legendeZeile}>
           <span className={styles.legendeEintrag}>
             <span className={styles.folge}>»3</span>
-            3. Termin in Folge – über der Grenze der Dienstgruppe
+            zu oft hintereinander, hier der 3. Termin in Folge
           </span>
         </span>
       )}

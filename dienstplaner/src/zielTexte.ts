@@ -92,11 +92,15 @@ export const folgeKurz = (f: FolgeWerte): string =>
     ? `schon ${f.davor}${f.plus ? '+' : ''} in Folge`
     : `wären ${f.laenge}${f.plus ? '+' : ''} in Folge`;
 
+/** „1 Termin“, aber „1+ Termine“ und „2 Termine“. */
+export const terminWort = (n: number, plus = false): string =>
+  n === 1 && !plus ? 'Termin' : 'Termine';
+
 /** Zauberstab-Fenster, Grund unter „Passt eher nicht“: „schon 2 Termine in Folge (höchstens 2)“. */
 export const folgeGrund = (f: FolgeWerte, max: number): string =>
   f.danach === 0
-    ? `schon ${f.davor}${f.plus ? '+' : ''} Termine in Folge (höchstens ${max})`
-    : `wären ${f.laenge}${f.plus ? '+' : ''} Termine in Folge (höchstens ${max})`;
+    ? `schon ${f.davor}${f.plus ? '+' : ''} ${terminWort(f.davor, f.plus)} in Folge (höchstens ${max})`
+    : `wären ${f.laenge}${f.plus ? '+' : ''} ${terminWort(f.laenge, f.plus)} in Folge (höchstens ${max})`;
 
 /** Einstellungen › Zauberstab: der zweite Schalter (Z1-2). */
 export const FOLGE_SCHALTER = 'Nicht zu oft hintereinander';

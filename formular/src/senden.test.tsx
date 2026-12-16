@@ -177,7 +177,7 @@ describe('Echt anmelden (A6-2)', () => {
     expect(team.name).toBe('Maria Beispiel');
     expect(team.email).toBe('maria@beispiel.test');
     expect(team.message).toMatch(
-      /^\*\*Anmelde-Nr\.:\*\* [A-Z0-9]{6}\n\n- \*\*Telefon:\*\* 0151 111\n\n\*\*Maria Beispiel\*\* \(Platz\)$/,
+      /^\*\*Anmelde-Nr\.:\*\* [A-Z0-9]{6}\n\n- \*\*Telefon:\*\* 0151 111\n\n\*\*Maria Beispiel\*\* \(angemeldet\)$/,
     );
   });
 

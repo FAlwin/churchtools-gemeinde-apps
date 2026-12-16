@@ -1,0 +1,72 @@
+# Bau-Dienst der Website auf dem NAS (W5-4d, Entscheidungen E-W45 bis E-W48) – fertiges Image aus GHCR, KEIN lokaler Build.
+# Anleitung und Hintergrund: docs/betrieb/WEBSITE.md, Abschnitt „Betrieb auf dem NAS (W5-4d)“.
+#
+# Im Projektordner auf dem NAS (z. B. /volume1/docker/website-baudienst/) liegen neben dieser Datei:
+#   - `.env`         Zugangsdaten und Adressen, Vorlage: deploy/baudienst.env.beispiel. Modus 600, nie ins Repo.
+#   - `known_hosts`  EINE Zeile: der Hostschlüssel des Webspace (ssh-ed25519), vom Mac übernommen (DSM hat kein ssh-keyscan).
+#                    Die Datei muss VOR dem ersten Start da sein – sonst legt Docker an ihrer Stelle einen leeren ORDNER an.
+#
+# Nur EIN Bau-Dienst schreibt auf den Webspace: Läuft dieser Container, hat der Mac keine `.env.lokal` mit SFTP-Werten.
+# Die Lauf-Sperre (W5-4d-1, ab Image 0.2.0) verhindert Zusammenstöße, ersetzt die Regel aber nicht.
+#
+# Projektname FEST (Lehre Musik-App vom 08.07.2026): Das Volume heißt intern `<projektname>_daten`. Vergibt der Container
+# Manager beim Neuanlegen einen anderen Projektnamen, hinge der Dienst an einem neuen, leeren Volume.
+#   ⚠️ Einmal gesetzt NIE ändern. (Hier wäre es harmlos – der Bauordner lässt sich jederzeit neu bauen –, aber eindeutig.)
+name: website-baudienst
+
+services:
+  baudienst:
+    # `:latest` = der neueste Tag `baudienst-vX.Y.Z` (Vorab-Tags wie -rc1 bekommen kein :latest). Zurückgehen: hier eine feste
+    # Version eintragen (z. B. :0.2.0) und das Projekt neu erstellen – Watchtower zieht dann nur noch diese.
+    # Mindestens 0.2.0: Ältere Images kennen die Lauf-Sperre nicht und halten `.baudienst-schreiber` für eine fremde Datei.
+    image: ghcr.io/falwin/churchtools-website-baudienst:latest
+    container_name: website-baudienst
+    restart: unless-stopped
+    # Ein Lauf dauert höchstens 10 Minuten; `docker stop` wartet so lange, dann wird hart beendet. 2 Minuten decken den
+    # normalen Lauf (Sekunden bis wenige Minuten) ab; wird doch einer abgebrochen, übernimmt der neu gestartete Dienst
+    # seine Sperre sofort (gleicher BAUDIENST_NAME, siehe Lauf-Sperre). Hat bei Watchtower Vorrang vor WATCHTOWER_TIMEOUT.
+    stop_grace_period: 2m
+    env_file: .env
+    environment:
+      # Fest hier, nicht in der .env (E-W48):
+      # - Kennung in der Lauf-Sperre. Ohne sie wäre es die Container-ID, die bei jedem Update wechselt.
+      BAUDIENST_NAME: nas
+      # - Test-Adresse neu.ecg-donrath.de: Suchmaschinen aussperren. Beim Umschalten auf ecg-donrath.de entfernen.
+      NOINDEX: ja
+      # - Hostschlüssel aus der Datei im Projektordner (übersteuert die Vorgabe /daten/known_hosts im Image).
+      SFTP_KNOWN_HOSTS: /config/known_hosts
+    volumes:
+      # Bauordner (`bau/aktuell/`). Benanntes Volume: Docker übernimmt beim ersten Anlegen den Besitzer `node` aus dem Image,
+      # also kein chown für die Benutzer-ID 1000 auf dem NAS.
+      - daten:/daten
+      - ./known_hosts:/config/known_hosts:ro
+    labels:
+      # Nur der Watchtower dieses Projekts fasst den Container an (die anderen Watchtower auf dem NAS haben eigene Scopes).
+      - com.centurylinklabs.watchtower.scope=website-baudienst
+
+  watchtower:
+    # Gepflegter Fork des archivierten containrrr/watchtower (E-W46), feste Version: Er aktualisiert sich NICHT selbst –
+    # seine Version hebt Alwin von Hand. Braucht Docker-API ≥ 1.43 (NAS am 15.12.2026: genau 1.43).
+    image: ghcr.io/nicholas-fedor/watchtower:1.25.0
+    container_name: website-baudienst-watchtower
+    restart: unless-stopped
+    environment:
+      # Nur Container mit demselben Scope-Label – also nur den Bau-Dienst (und sich selbst).
+      WATCHTOWER_SCOPE: website-baudienst
+      # Zweite Sicherung neben stop_grace_period.
+      WATCHTOWER_TIMEOUT: 2m
+      # Altes Image nach dem Update löschen.
+      WATCHTOWER_CLEANUP: 'true'
+      # Täglich 04:30 (Sekunde Minute Stunde Tag Monat Wochentag) – nach dem erzwungenen Neubau um 03:00 und nicht zur vollen
+      # Stunde (GHCR antwortet dann laut Doku kurz leer). Der Zeitplan braucht TZ.
+      WATCHTOWER_SCHEDULE: '0 30 4 * * *'
+      TZ: Europe/Berlin
+    volumes:
+      # ⚠️ Bewusst eingegangen (E-W45/E-W46): Der Docker-Socket gibt Vollzugriff auf Docker – auch mit :ro.
+      # Keine Anmeldedaten nötig: Beide Images sind öffentlich.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      - com.centurylinklabs.watchtower.scope=website-baudienst
+
+volumes:
+  daten:

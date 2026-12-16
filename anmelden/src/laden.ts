@@ -2,7 +2,8 @@
  * **Was die Seite „Anmelden“ beim Öffnen liest** (Paket L, L1) – nur lesen, nichts schreiben:
  *
  * 1. `GET /whoami` – wer ist angemeldet (für „Hallo …“; `angemeldeteId` unterscheidet abgemeldet von „antwortet nicht“).
- * 2. `GET /groups?is_open_for_members=true` – alle Seiten; für eine Person ohne Sonderrechte lesbar (Messung L1).
+ * 2. `GET /groups?is_open_for_members=true` – alle Seiten; für eine Person ohne Sonderrechte lesbar (Messung L1); dazu
+ *    `GET /group/grouptypes` für die Gruppenart „Anmeldung“ (nur diese Gruppen zählen, `anmeldeArtId`).
  * 3. je Gruppe `GET /publicgroups/{id}` – dort stehen unsere Einstellungen (daran erkennt `offeneVeranstaltungAus` die
  *    Gruppen der Erweiterung „Anmeldungen“) und im Login `signUpPersons`.
  *
@@ -16,6 +17,7 @@ import { ctAlleSeiten, ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 import { gemeindeNameAus } from '@shared/ct/info';
 import { mapLimit } from '@shared/ct/mapLimit';
 import { heuteImKalender } from '@shared/ct/zeit';
+import { istAnmeldungArt } from '@shared/anmeldung/uebersicht';
 import { modulSuchen } from '@shared/ct/modulDaten';
 import { modulPortFuer } from '@ui/ct/modulPort';
 import { gemeindeEinstellungenLesen } from '@ui/anmeldeformular/gemeindeAblage';
@@ -60,8 +62,14 @@ export interface Start {
  * ChurchTools führt Gruppen auch nach dem Termin als „offen“). `heute` in der Uhr der Gemeinde.
  */
 export async function ladeOffene(heute = heuteImKalender()): Promise<OffeneVeranstaltung[]> {
-  const gruppen = await ctAlleSeiten<{ id?: unknown }>('/groups?is_open_for_members=true');
-  const ids = gruppen.map((g) => Number(g.id)).filter((id) => Number.isInteger(id) && id > 0);
+  const gruppen = await ctAlleSeiten<{ id?: unknown; information?: { groupTypeId?: unknown } }>(
+    '/groups?is_open_for_members=true',
+  );
+  const artId = await anmeldeArtId();
+  const ids = gruppen
+    .filter((g) => artGilt(g.information?.groupTypeId, artId))
+    .map((g) => Number(g.id))
+    .filter((id) => Number.isInteger(id) && id > 0);
   const gefunden: OffeneVeranstaltung[] = [];
   await mapLimit(ids, PARALLEL, async (id) => {
     let roh: AnmeldeGruppeRoh | null;
@@ -75,6 +83,38 @@ export async function ladeOffene(heute = heuteImKalender()): Promise<OffeneVeran
     if (v) gefunden.push(v);
   });
   return nachBeginn(ohneVergangene(gefunden, heute));
+}
+
+/**
+ * **Die Nummer der Gruppenart „Anmeldung“** (dieselbe Namensregel wie in der Erweiterung „Anmeldungen“:
+ * `istAnmeldungArt`). Sonst könnte ein Gruppenleiter eine Einstellungs-Zeile mit eigener IBAN in die Beschreibung SEINER
+ * Gruppe kopieren – sie erschiene hier als Anmeldung. Nur Gruppen dieser Art zählen (Sicherheitsfund 15.12.2026).
+ *
+ * `null` = nicht filtern (Verhalten wie vor dem Fund): die Art fehlt, oder die Liste ist für diese Person nicht lesbar
+ * (403/404). Ob einfache Mitglieder `GET /group/grouptypes` lesen dürfen, ist **ungemessen, Abnahme** – bis dahin
+ * ist das der sichere Rückfall (die Seite soll nicht leer werden). Vorübergehende Fehler (5xx, Bremse, Netz) werfen wie
+ * überall hier: Sonst fiele der Schutz bei einem Aussetzer stillschweigend weg.
+ */
+async function anmeldeArtId(): Promise<number | null> {
+  let arten: { id?: unknown; name?: unknown }[] | null;
+  try {
+    arten = await ctDaten<{ id?: unknown; name?: unknown }[] | null>('/group/grouptypes');
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return null;
+    throw e;
+  }
+  if (!Array.isArray(arten)) return null;
+  const ids = arten
+    .filter((a) => istAnmeldungArt(a.name))
+    .map((a) => Number(a.id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return ids.length ? Math.min(...ids) : null;
+}
+
+/** Gehört die Gruppe zur Art? Ohne bekannte Art (`null`) oder ohne Angabe an der Gruppe wird nicht gefiltert. */
+export function artGilt(gruppenArt: unknown, artId: number | null): boolean {
+  if (artId === null || typeof gruppenArt !== 'number') return true;
+  return gruppenArt === artId;
 }
 
 /**

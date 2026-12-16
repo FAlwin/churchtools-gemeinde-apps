@@ -4,6 +4,7 @@
  * Muster, Farben, Schriften, Abschnitte, Felder, Knöpfe). Die EINE Stelle für die Werte: neue Veranstaltungen
  * (`neueEinstellungen`), das Lesen älterer Einstellungen (`mitVorgaben`), der Baukasten und das Formular.
  */
+import { adresseInInstanz } from '../ct/sichereAdresse';
 import type { Gestaltung, GestaltungWerte, VorlageId } from './formular';
 
 export interface VorlageGestaltung {
@@ -214,6 +215,16 @@ export function vorlageWechseln(g: Gestaltung, neu: VorlageId): Gestaltung {
 export function geaendertSeitVorlage(g: Gestaltung): (keyof GestaltungWerte)[] {
   const start = vorlageVon(g.vorlage).werte;
   return (Object.keys(start) as (keyof GestaltungWerte)[]).filter((k) => start[k] !== g[k]);
+}
+
+/**
+ * **Das Logo, das angezeigt werden darf** (Sicherheitsfund 15.12.2026): Die Logo-Adresse steht in der Gruppe und ist
+ * über die API änderbar. Gezeigt wird sie nur, wenn sie in der ChurchTools-Instanz liegt (`basis`) – sonst könnte, wer die
+ * Veranstaltung bearbeiten darf, ein Zählpixel eines fremden Rechners einsetzen. Das Schema kennt die Instanz nicht und
+ * prüft deshalb nur die Form; **jede Stelle, die ein Logo lädt, geht durch diese Funktion.** `null` = kein Logo.
+ */
+export function logoAnzeige(g: Pick<Gestaltung, 'logo' | 'logoUrl'>, basis: string): string | null {
+  return g.logo === 'keins' ? null : adresseInInstanz(g.logoUrl, basis);
 }
 
 /**

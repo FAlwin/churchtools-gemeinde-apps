@@ -100,6 +100,19 @@ export interface MitschaltBasis {
   sperreBis: number;
 }
 
+/** Was die Einrichtungsseite von der Runde zeigt. */
+export interface RundeStand {
+  /** Anzeigename: Datei, sonst ProPresenter, sonst Rechnername. */
+  name: string;
+  /** ProPresenter-Version aus `/version` – `null`: noch nicht gelesen. */
+  pp: string | null;
+  termin: { id: number; name: string; beginn: string; playlist: string | null } | null;
+  abgleich: Rechner['abgleich'];
+  ablageFehlt: boolean;
+  pause: PauseGrund[];
+  offen: number;
+}
+
 interface Gewaehlt {
   e: CtEvent;
   /** Alle Termine aus dem Zeitraum – für den Playlist-Namen (alle Termine des Tages mit Ablauf). */
@@ -132,6 +145,8 @@ export function bruecke(u: RundeUmgebung) {
   let geschrieben: { zeichen: string; zeit: number } | null = null;
   let letzterHinweis = '';
   let laeuft = false;
+  /** Fand die letzte Runde die Ablage nicht (für die Einrichtungsseite)? */
+  let ablageFehlt = false;
   /** Bis wann Meldungen aus ProPresenter nicht mitschalten (Uhr von ChurchTools, ms). */
   let sperreBis = 0;
 
@@ -295,6 +310,7 @@ export function bruecke(u: RundeUmgebung) {
     let auftrag: { id: string } | null = null;
     try {
       ort = await u.ablage.finden();
+      ablageFehlt = !ort;
       if (!ort) {
         u.log(
           'Die Ablage „Dienstplaner: ProPresenter“ fehlt in ChurchTools (oder ist nicht sichtbar) – die Brücke wartet.',
@@ -453,6 +469,18 @@ export function bruecke(u: RundeUmgebung) {
     vergessen(): void {
       gewaehlt = null;
     },
+    /** Was die Einrichtungsseite zeigt (A17-5) – nur gelesen, ohne Anfrage. */
+    stand: (): RundeStand => ({
+      name: u.name ?? ppName ?? u.rechner,
+      pp: ppVersion,
+      termin: gewaehlt
+        ? { id: gewaehlt.e.id, name: gewaehlt.e.name, beginn: gewaehlt.e.startDate, playlist }
+        : null,
+      abgleich,
+      ablageFehlt,
+      pause: [...pause],
+      offen: offen.length,
+    }),
     /** Die Merkliste in der Hand (Tests). */
     merkliste: () => merk,
     /** Was das Mitschalten braucht: Termin, Merkliste in der Hand, Sperre nach dem eigenen Schreiben (Uhr von ChurchTools). */

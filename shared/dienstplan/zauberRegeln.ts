@@ -10,7 +10,7 @@
  * Entscheidungen (Alwin, 15.12.2026):
  *  - **Blöcke nach dem Kalender ab Januar**, Länge 1, 2, 3 oder 6 Monate (3 → Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez).
  *  - **Gezählt wird „je Tag einmal“** (Standard: zwei Dienste am selben Tag sind ein Einsatz) **oder „je Dienst“.**
- *  - **Entwürfe zählen mit** (gültige – dieselbe Regel wie „Noch offen“: `platzPerson` mit dem Entwurf am Platz).
+ *  - **Entwürfe zählen mit** (gültige an kommenden Terminen – dieselbe Regel wie „Noch offen“: `platzPerson` mit dem Entwurf am Platz).
  *  - Der Höchstwert **schließt aus**, der Mindestwert **rückt vor** (innerhalb der Antwort-Stufe) – beides im Zauberstab.
  *  - „Höchstens N× im Monat“ (ChurchTools) und diese Grenze gelten **beide**; was zuerst greift, schließt aus.
  *
@@ -137,11 +137,15 @@ export type ZielEntwurf = { entwurf: { ziel: EntwurfZiel }; veraltet: boolean } 
 /**
  * **Alle Einsätze der Dienstgruppe im Plan** – zugesagt, angefragt und gültige Entwürfe (`platzPerson`, dieselbe Frage wie
  * „Noch offen“). Abgesagte Termine zählen nicht (`nimmtEintraegeAn`), Gäste und „Namen verbergen“ haben keine Person.
+ *
+ * **An vergangenen Terminen (vor `heute`) gilt nur, was in ChurchTools steht:** Ein Entwurf dort wurde nie gesendet und kann
+ * es nicht mehr werden („alte Entwürfe“, `entwurfsLage`) – er ist kein Einsatz (Abnahme 16.12.2026: drei zählten mit).
  */
 export function zielEinsaetzeAus(
   plan: Plan,
   dienstgruppeId: number,
   entwurf: (s: PlanSpalte, zl: PlanZeile, p: PlanPlatz) => ZielEntwurf,
+  heute: string,
 ): ZielEinsatz[] {
   const out: ZielEinsatz[] = [];
   for (const g of plan.gruppen) {
@@ -150,7 +154,7 @@ export function zielEinsaetzeAus(
       plan.spalten.forEach((s, i) => {
         if (!nimmtEintraegeAn(s)) return;
         for (const p of zl.zellen[i] ?? []) {
-          const f = platzPerson(p, entwurf(s, zl, p));
+          const f = platzPerson(p, s.tag < heute ? null : entwurf(s, zl, p));
           if (!f) continue;
           out.push({
             personId: f.personId,

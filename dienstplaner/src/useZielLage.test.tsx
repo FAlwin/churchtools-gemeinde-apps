@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Plan } from '@shared/dienstplan/plan';
 import { zielBlock } from '@shared/dienstplan/zauberRegeln';
 import { daten, entwurf } from './entwurfAnschluss.testutil';
+import { zauberEingeplant } from './planEntwuerfe';
 import { useZielLage } from './useZielLage';
 import {
   LESEFEHLER,
@@ -24,12 +25,19 @@ function hook(o: {
   zeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
   plan?: Plan | null;
   daten?: ReturnType<typeof daten> | null;
+  heute?: string;
 }) {
   const zeitraum = o.zeitraum ?? vi.fn(() => Promise.resolve({ plan: BLOCK }));
   const regeln = o.regeln ?? regelLader({ 3: regelStand() });
   const r = renderHook(
     (p: { plan: Plan | null; daten: ReturnType<typeof daten> | null }) =>
-      useZielLage({ plan: p.plan, daten: p.daten, ladeZeitraum: zeitraum, ladeRegeln: regeln }),
+      useZielLage({
+        plan: p.plan,
+        daten: p.daten,
+        heute: o.heute ?? '2026-10-01',
+        ladeZeitraum: zeitraum,
+        ladeRegeln: regeln,
+      }),
     { initialProps: { plan: o.plan === undefined ? SICHTBAR : o.plan, daten: o.daten ?? null } },
   );
   return { ...r, zeitraum: vi.mocked(zeitraum), regeln };
@@ -118,6 +126,23 @@ describe('useZielLage – eine Quelle für die Anzeigen (Z1-1)', () => {
       expect(h.result.current.anzeige(3, 11, TAG)).toMatchObject({ text: '1/2', stand: 'ok' }),
     );
     expect(h.zeitraum).toHaveBeenCalledTimes(1);
+  });
+
+  it('ein alter Entwurf (Termin vorbei, nie gesendet) zählt nicht – weder in der Anzeige noch für den Zauberstab', async () => {
+    const e = entwurf({
+      ort: { eventId: 31, serviceId: 6, index: 2 },
+      ziel: { art: 'person', personId: 11, name: 'Carla Test' },
+    });
+    const h = hook({ daten: daten([e]), heute: '2026-12-16' });
+    await act(() => h.result.current.bereit([3], [TAG]));
+    expect(h.result.current.anzeige(3, 11, TAG)?.text).toBe('0/1');
+    expect(h.result.current.lage(3)?.basis.some((x) => x.personId === 11)).toBe(false);
+    // Der Lauf kennt ihn als vorhandenen Entwurf – fürs Ziel zählt er damit nur über die Basis (`Eingeplant.entwurf`).
+    expect(zauberEingeplant(BLOCK, daten([e]), BLOCK.gruppen[0])).toEqual([
+      { personId: 11, tag: '2026-11-01', ort: '31|6|2', entwurf: true },
+    ]);
+    // Was in ChurchTools steht, zählt auch im Rückblick.
+    expect(h.result.current.anzeige(3, 5, TAG)?.text).toBe('3/2');
   });
 
   it('die Lage für den Zauberstab trägt Regel, Einsätze und „vollständig“ aus derselben Zählung', async () => {

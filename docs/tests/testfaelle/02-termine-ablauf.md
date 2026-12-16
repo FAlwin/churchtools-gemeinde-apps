@@ -1955,6 +1955,7 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 6. Wählt man im Fenster von Hand dieselbe Person für einen zweiten Platz, zählt das mit (die Person rutscht beim Höchstwert in „Passt eher nicht“).
 7. Gelingt das Laden der Einsätze eines Blocks nicht (Netz aus): „Personen“ zeigt `?` und „Einsätze Okt–Dez nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass das Ziel gerade nicht greift. Nichts bricht ab.
 8. Regeln nicht lesbar (Lesefehler beim Speicher): Das Fenster nennt es und rechnet **ohne** eigene Regeln wie in ChurchTools.
+9. Mit **„alten Entwürfen“** (Band oben in Planen, Termin vorbei, nie gesendet): Sie zählen **nicht** – die Zahl in „Personen“ und im Zauberstab ist dieselbe wie nach „Alle verwerfen“.
 
 <details><summary>Technisches</summary>
 

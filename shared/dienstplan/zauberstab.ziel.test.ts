@@ -237,6 +237,16 @@ describe('Zauberstab: Ziel je Person (Z1-1)', () => {
     });
   });
 
+  it('ein Entwurf aus der Schublade zählt fürs Ziel nur, wenn er in der Basis steht (gültig) – sonst nicht', () => {
+    const p = platz('a', '2026-12-13', ANNA_BEN_CLARA);
+    const alt = { personId: ANNA, tag: '2026-11-01', ort: '9|6|-', entwurf: true as const };
+    const zahl = (basis: ZielEinsatz[]) =>
+      bewerte(p, [alt], { ziel: lage(regel({ max: 3 }), basis) }).find((b) => b.personId === ANNA)
+        ?.ziel?.zahl;
+    expect(zahl([])).toBe(0);
+    expect(zahl([einsatz(ANNA, '2026-11-01', '9|6|-')])).toBe(1);
+  });
+
   it('ohne Regel (an: false) gibt es kein `ziel` am Ergebnis', () => {
     const p = platz('a', '2026-12-13', ANNA_BEN_CLARA);
     const r = bewerte(p, [], { ziel: lage(regel({ an: false, max: 0 })) });

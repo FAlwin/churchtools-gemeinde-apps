@@ -850,6 +850,8 @@ kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeit
   unter dem Mindestwert, orange = über dem Höchstwert, `?` = Block nicht vollständig geladen, mit „Nochmal“). Im Blockkopf steht „Ziel Okt–Dez“. **„Wer kann?“**
   hängt „· 1/2 Okt–Dez“ an – in der Matrix **und** in der **Termin-Ansicht** (dieselbe Quelle `useZielLage`, dieselben Texte). Im **Zauberstab-Fenster** erklärt ein Band die Regel; wer den Höchstwert erreicht hat, steht unter „Passt eher nicht“, wer unter dem Mindestwert liegt, rückt vor
   („noch N bis zum Ziel“). Alle Stellen nutzen **dieselbe** Rechnung (`shared/dienstplan/zauberRegeln.ts`).
+- **Was zählt:** zugesagte und angefragte Plätze der Dienstgruppe und **gültige Entwürfe an kommenden Terminen**. Nicht: abgesagte Termine,
+  veraltete Entwürfe und Entwürfe an **vergangenen** Terminen („alte Entwürfe“) – die wurden nie gesendet, dort gilt ChurchTools.
 - **Ohne Regel** (nie eingeschaltet, oder aus): alles unverändert wie in ChurchTools.
 
 ## Bühne und Bildschirme (A17-4, A17-4b, noch nicht veröffentlicht)

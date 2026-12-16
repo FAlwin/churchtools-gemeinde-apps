@@ -69,6 +69,7 @@ const schl = (b: Pick<ZielBlock, 'von' | 'bis'>) => `${b.von}|${b.bis}`;
 export function useZielLage({
   plan,
   daten,
+  heute,
   ladeZeitraum,
   ladeRegeln = ladeZauberRegeln,
 }: {
@@ -76,6 +77,8 @@ export function useZielLage({
   plan: Plan | null;
   /** Die Entwürfe (zählen mit). */
   daten: EntwuerfeDaten | null;
+  /** Heute (JJJJ-MM-TT) – Entwürfe an vergangenen Terminen zählen nicht. */
+  heute: string;
   /** Ohne Lader gibt es keine Blöcke: Eine Gruppe mit Regel zählt dann „unvollständig“. */
   ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
   ladeRegeln?: ZauberRegelnLader;
@@ -205,7 +208,12 @@ export function useZielLage({
     for (const b of blockRef.current.values()) {
       if (b.art !== 'da') continue;
       aus.push(
-        ...zielEinsaetzeAus(b.plan, g, (s, zl, p) => entwurfAmPlatz(datenRef.current, s, zl, p)),
+        ...zielEinsaetzeAus(
+          b.plan,
+          g,
+          (s, zl, p) => entwurfAmPlatz(datenRef.current, s, zl, p),
+          heute,
+        ),
       );
     }
     return aus;
@@ -213,17 +221,20 @@ export function useZielLage({
   const cache = useRef<{
     tick: number;
     daten: EntwuerfeDaten | null;
+    heute: string;
     je: Map<number, ZielEinsatz[]>;
   }>({
     tick: -1,
     daten: null,
+    heute,
     je: new Map(),
   });
   const basisGemerkt = (g: number): ZielEinsatz[] => {
     const c = cache.current;
-    if (c.tick !== tick || c.daten !== datenRef.current) {
+    if (c.tick !== tick || c.daten !== datenRef.current || c.heute !== heute) {
       c.tick = tick;
       c.daten = datenRef.current;
+      c.heute = heute;
       c.je = new Map();
     }
     let b = c.je.get(g);
@@ -288,6 +299,6 @@ export function useZielLage({
     }),
     // Alles liest Refs; ein neuer Stand wird über `tick` (und neue Entwürfe über `daten`) sichtbar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tick, daten],
+    [tick, daten, heute],
   );
 }

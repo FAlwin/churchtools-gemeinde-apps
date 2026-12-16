@@ -19,7 +19,7 @@ const k = (id: number, name: string, score = 0): RohKandidat => ({
   score,
 });
 // Anna (5) hat im Quartal drei Diensttage, Ben (8) einen, Carla (11) keinen – gezählt aus dem Plan, nicht von Hand geschrieben.
-const BASIS = zielEinsaetzeAus(planVon(ROH_QUARTAL), 3, () => null);
+const BASIS = zielEinsaetzeAus(planVon(ROH_QUARTAL), 3, () => null, '2026-10-01');
 const ANNA = k(5, 'Anna');
 const BEN = k(8, 'Ben', -5);
 const CARLA = k(11, 'Carla', -10);

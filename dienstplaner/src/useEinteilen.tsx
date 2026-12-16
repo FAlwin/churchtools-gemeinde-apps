@@ -190,7 +190,13 @@ export function useEinteilen({
     speichern: entwurfSpeichern,
     lage,
   } = useEntwuerfe(entwuerfe, plan, heute, nachfragen);
-  const zielQuelle = useZielLage({ plan, daten, ladeZeitraum, ladeRegeln: ladeZauberRegeln });
+  const zielQuelle = useZielLage({
+    plan,
+    daten,
+    heute,
+    ladeZeitraum,
+    ladeRegeln: ladeZauberRegeln,
+  });
   const ziel = ladeZeitraum ? zielQuelle : undefined;
 
   const amPlatz: EinteilenAmPlatz = {

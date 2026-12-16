@@ -128,6 +128,7 @@ describe('zauberRegelnAus', () => {
 });
 
 describe('zielEinsaetzeAus', () => {
+  const HEUTE = '2026-10-04'; // der Termin ist heute – er gilt noch
   const platz = (o: Partial<PlanPlatz>): PlanPlatz =>
     ({
       art: 'zugesagt',
@@ -169,7 +170,7 @@ describe('zielEinsaetzeAus', () => {
   } as unknown as Plan;
 
   it('nur die Dienstgruppe, nur nicht abgesagte Termine, ohne Gäste/Verborgene/Freie', () => {
-    expect(zielEinsaetzeAus(plan, 4, () => null)).toEqual([
+    expect(zielEinsaetzeAus(plan, 4, () => null, HEUTE)).toEqual([
       { personId: 1, tag: '2026-10-04', ort: '10|6|-' },
     ]);
   });
@@ -181,11 +182,22 @@ describe('zielEinsaetzeAus', () => {
         p.art === 'frei'
           ? { entwurf: { ziel: { art: 'person', personId: 5, name: 'Eva' } }, veraltet }
           : null;
-    const gueltig = zielEinsaetzeAus(plan, 4, entwurfFuer(false));
+    const gueltig = zielEinsaetzeAus(plan, 4, entwurfFuer(false), HEUTE);
     expect(gueltig.map((x) => [x.personId, x.ort])).toEqual([
       [1, '10|6|-'],
       [5, '10|6|1'],
     ]);
-    expect(zielEinsaetzeAus(plan, 4, entwurfFuer(true)).map((x) => x.personId)).toEqual([1]);
+    expect(zielEinsaetzeAus(plan, 4, entwurfFuer(true), HEUTE).map((x) => x.personId)).toEqual([1]);
+  });
+
+  it('ein Entwurf an einem vergangenen Termin zählt nicht – dort gilt, wer in ChurchTools steht', () => {
+    const ueberall = (): ZielEntwurf => ({
+      entwurf: { ziel: { art: 'person', personId: 5, name: 'Eva' } },
+      veraltet: false,
+    });
+    const wer = (heute: string) =>
+      zielEinsaetzeAus(plan, 4, ueberall, heute).map((x) => x.personId);
+    expect(wer('2026-10-05')).toEqual([1]);
+    expect(wer('2026-10-04')).toEqual([5, 5, 5, 5]);
   });
 });

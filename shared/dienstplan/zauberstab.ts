@@ -79,6 +79,11 @@ export interface Eingeplant {
    * vorhandener Entwurf steht im Plan **und** hier). Fehlt er, zählt der Eintrag als eigener Platz.
    */
   ort?: string;
+  /**
+   * Ein vorhandener Entwurf: Fürs Ziel zählt er **nur** über `ZielLage.basis` – dort steht er, wenn er gilt (nicht veraltet,
+   * vorbei oder abgesagt). Sonst zählte der Zauberstab Entwürfe mit, die „Personen“ und „Wer kann?“ weglassen.
+   */
+  entwurf?: true;
 }
 
 /** Was der Zauberstab für das Ziel je Person braucht (Z1-1). */
@@ -134,7 +139,9 @@ export function bewerte(
   const block = zielRegel ? zielBlock(platz.tag, zielRegel.regel.monate) : null;
   // Der Lauf als Einsätze – ein Eintrag ohne Platz zählt als eigener (`#<Nummer>`), nie als Doppelter eines anderen.
   const lauf: ZielEinsatz[] = zielRegel
-    ? eingeplant.map((e, i) => ({ personId: e.personId, tag: e.tag, ort: e.ort ?? `#${i}` }))
+    ? eingeplant.flatMap((e, i) =>
+        e.entwurf ? [] : [{ personId: e.personId, tag: e.tag, ort: e.ort ?? `#${i}` }],
+      )
     : [];
   const kandidaten = kandidatenAus([...platz.roh], {
     monat: platz.tag.slice(0, 7),

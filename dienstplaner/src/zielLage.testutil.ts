@@ -66,8 +66,22 @@ export const ROH_QUARTAL: RohTermin[] = [
 ];
 
 /** Die Regel „3 Monate, je Tag, mindestens 1, höchstens 2“ als gespeicherter Stand. */
-export const regelStand = (teil: Partial<ZauberRegeln['ziel']> = {}): ZauberRegelnStand => ({
-  inhalt: { ziel: { ...standardRegeln().ziel, an: true, min: 1, max: 2, ...teil } },
+export const regelStand = (
+  teil: Partial<ZauberRegeln['ziel']> = {},
+  folge?: Partial<ZauberRegeln['folge']>,
+): ZauberRegelnStand => ({
+  inhalt: {
+    ...standardRegeln(),
+    ziel: { ...standardRegeln().ziel, an: true, min: 1, max: 2, ...teil },
+    ...(folge ? { folge: { ...standardRegeln().folge, an: true, ...folge } } : {}),
+  },
+  gespeichert: null,
+  unlesbar: false,
+  fehler: null,
+});
+/** Nur „Nicht zu oft hintereinander“ (Z1-2) an, das Ziel aus. */
+export const nurFolge = (folge: Partial<ZauberRegeln['folge']> = {}): ZauberRegelnStand => ({
+  inhalt: { ...standardRegeln(), folge: { ...standardRegeln().folge, an: true, ...folge } },
   gespeichert: null,
   unlesbar: false,
   fehler: null,
@@ -85,8 +99,9 @@ export const regelLader = (je: Record<number, ZauberRegelnStand>) =>
   vi.fn((id: number) => Promise.resolve(je[id] ?? OHNE_REGEL));
 
 /** Eine Quelle zum Anfassen für die Fenster („Wer kann?“, Zauberstab) – die Hook-Tests belegen die echte. */
-import type { RegelLage, ZielAnzeige, ZielQuelle } from './useZielLage';
+import type { FolgeAnzeige, FolgeStand, RegelLage, ZielAnzeige, ZielQuelle } from './useZielLage';
 import { zielBlock, type ZielEinsatz, type ZielRegel } from '@shared/dienstplan/zauberRegeln';
+import type { FolgeLage } from '@shared/dienstplan/zauberstab';
 
 export function quelleMit(o: {
   regel?: RegelLage;
@@ -94,9 +109,15 @@ export function quelleMit(o: {
   /** `false`: der Block kam nicht an. */
   vollstaendig?: boolean;
   anzeige?: ZielAnzeige | null;
+  /** Die Folge-Regel (Z1-2) samt dem, was sie zeigt. */
+  folge?: {
+    lage?: FolgeLage;
+    anzeige?: FolgeAnzeige | null;
+    stand?: FolgeStand | null;
+  };
 }): ZielQuelle {
   const regel: RegelLage = o.regel ?? { art: 'an', regel: regelStand().inhalt.ziel };
-  const an: ZielRegel | null = regel.art === 'an' ? regel.regel : null;
+  const an: ZielRegel | null = regel.art === 'an' && regel.regel.an ? regel.regel : null;
   const komplett = o.vollstaendig !== false;
   return {
     bereit: vi.fn(() => Promise.resolve()),
@@ -107,6 +128,9 @@ export function quelleMit(o: {
     blockStand: (_g, tag) =>
       an ? { block: zielBlock(tag, an.monate), lage: komplett ? 'da' : 'fehler' } : null,
     nochmal: vi.fn(),
+    folge: () => o.folge?.lage,
+    folgeAnzeige: () => o.folge?.anzeige ?? null,
+    folgeStand: () => o.folge?.stand ?? null,
   };
 }
 

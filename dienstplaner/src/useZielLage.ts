@@ -13,28 +13,42 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Plan } from '@shared/dienstplan/plan';
 import {
+  diensttageAus,
+  einsatzTageVon,
+  folgeSicht,
+  folgeUm,
+  quartalNach,
+  type FolgeQuartal,
+  type FolgeSicht,
+} from '@shared/dienstplan/folge';
+import {
   zielBlock,
   zielEinsaetzeAus,
   zielFuer,
   zielStand,
   zielText,
   zielZahl,
+  type FolgeRegel,
   type ZielBlock,
   type ZielEinsatz,
   type ZielRegel,
   type ZielStand,
 } from '@shared/dienstplan/zauberRegeln';
-import type { ZielLage } from '@shared/dienstplan/zauberstab';
+import type { FolgeLage, ZielLage } from '@shared/dienstplan/zauberstab';
 import type { EntwuerfeDaten } from './ladeEntwuerfe';
 import { entwurfAmPlatz } from './planEntwuerfe';
 import { ladeZauberRegeln, type ZauberRegelnLader } from './ladeZauberRegeln';
-import { NICHT_VOLLSTAENDIG, zielTitel } from './zielTexte';
+import { folgeTitel, folgeZeichen, NICHT_VOLLSTAENDIG, zielTitel } from './zielTexte';
 
+/**
+ * `an` heißt: **mindestens eine** der beiden Regeln der Gruppe ist an. Das Ziel gilt nur mit `regel.an`, die Folge nur, wenn
+ * `folge` da ist (dann ist sie an) – beides unabhängig voneinander (Z1-2).
+ */
 export type RegelLage =
   | { art: 'laedt' }
   | { art: 'aus' }
   | { art: 'fehler' }
-  | { art: 'an'; regel: ZielRegel };
+  | { art: 'an'; regel: ZielRegel; folge?: FolgeRegel };
 
 type BlockLage = { art: 'laedt' } | { art: 'fehler' } | { art: 'da'; plan: Plan };
 
@@ -43,6 +57,21 @@ export interface ZielAnzeige {
   text: string;
   stand: ZielStand | 'unvollstaendig';
   titel: string;
+}
+
+/** „»3“ am Namen: die Person wäre/ist an diesem Tag der `position`-te Termin in Folge – über der Grenze. */
+export interface FolgeAnzeige {
+  position: number;
+  plus: boolean;
+  max: number;
+  text: string;
+  titel: string;
+}
+
+/** Wie es um das Laden der Folge an einem Tag steht (für den Hinweis „nicht vollständig geladen“ samt „Nochmal“). */
+export interface FolgeStand {
+  vollstaendig: boolean;
+  lage: FolgeSicht['lage'];
 }
 
 export interface BlockStand {
@@ -60,11 +89,30 @@ export interface ZielQuelle {
   lage: (gruppeId: number) => ZielLage | undefined;
   /** Der Block des Tages und ob er geladen ist – `null` ohne Regel. */
   blockStand: (gruppeId: number, tag: string) => BlockStand | null;
-  /** „Nochmal“ für einen gescheiterten Block. */
+  /** „Nochmal“ für einen gescheiterten Block – auch für die Quartale der Folge. */
   nochmal: (gruppeId: number, tag: string) => void;
+  /** Für den Zauberstab; `undefined`, wenn die Gruppe „Nicht zu oft hintereinander“ nicht an hat (Z1-2). */
+  folge: (gruppeId: number) => FolgeLage | undefined;
+  /**
+   * „»n“ für eine **eingeteilte** Person an dem Tag (Aufrufer fragt nur, wo sie eingeteilt ist): nur über der Grenze und nur,
+   * wenn die Nachbartage vollständig bekannt sind – sonst `null`.
+   */
+  folgeAnzeige: (gruppeId: number, personId: number, tag: string) => FolgeAnzeige | null;
+  /** Ob die Folge für den Tag rechnen kann – `null`, wenn die Regel aus ist. */
+  folgeStand: (gruppeId: number, tag: string) => FolgeStand | null;
 }
 
 const schl = (b: Pick<ZielBlock, 'von' | 'bis'>) => `${b.von}|${b.bis}`;
+
+/** Die Diensttage einer Gruppe je Plan, einmal gerechnet (die Pläne ändern sich nicht, sie werden ersetzt). */
+const diensttageJe = new WeakMap<Plan, Map<number, string[]>>();
+function diensttageGemerkt(plan: Plan, g: number): string[] {
+  let je = diensttageJe.get(plan);
+  if (!je) diensttageJe.set(plan, (je = new Map()));
+  let t = je.get(g);
+  if (!t) je.set(g, (t = diensttageAus(plan, g)));
+  return t;
+}
 
 export function useZielLage({
   plan,
@@ -88,8 +136,8 @@ export function useZielLage({
   const blockRef = useRef(new Map<string, BlockLage>());
   const regelP = useRef(new Map<number, Promise<void>>());
   const blockP = useRef(new Map<string, Promise<void>>());
-  /** Welche Tage je Gruppe gewünscht wurden – nach einem neuen Plan werden ihre Blöcke wieder geholt. */
-  const wunsch = useRef(new Map<number, Set<string>>());
+  /** Welche Blöcke je einmal gefragt wurden (Ziel UND Folge) – nach einem neuen Plan werden sie alle wieder geholt. */
+  const blockDef = useRef(new Map<string, ZielBlock>());
   const gen = useRef(0);
   const lebt = useRef(true);
   const datenRef = useRef(daten);
@@ -121,8 +169,12 @@ export function useZielLage({
           g,
           stand.fehler || stand.unlesbar
             ? { art: 'fehler' }
-            : stand.inhalt.ziel.an
-              ? { art: 'an', regel: stand.inhalt.ziel }
+            : stand.inhalt.ziel.an || stand.inhalt.folge.an
+              ? {
+                  art: 'an',
+                  regel: stand.inhalt.ziel,
+                  ...(stand.inhalt.folge.an ? { folge: stand.inhalt.folge } : {}),
+                }
               : { art: 'aus' },
         );
         neuZeichnen();
@@ -140,6 +192,7 @@ export function useZielLage({
     const k = schl(block);
     const da = blockP.current.get(k);
     if (da) return da;
+    blockDef.current.set(k, block);
     const meiner = gen.current;
     // Der bisherige Stand bleibt stehen, bis der neue da ist (kein „?“-Blitzen nach dem Senden).
     blockRef.current.set(k, bisher?.art === 'da' ? bisher : { art: 'laedt' });
@@ -160,18 +213,35 @@ export function useZielLage({
     return p;
   };
 
+  /** Wie es um ein Quartal steht – so, wie `folgeSicht` es fragt. */
+  const quartalVon =
+    (g: number) =>
+    (b: ZielBlock): FolgeQuartal => {
+      const l = blockRef.current.get(schl(b));
+      if (!l) return { art: 'neu' };
+      if (l.art === 'da') return { art: 'da', tage: diensttageGemerkt(l.plan, g) };
+      return { art: l.art };
+    };
+
   const bereit = async (gruppen: readonly number[], tage: readonly string[]): Promise<void> => {
     await Promise.all(
       gruppen.map(async (g) => {
         await regelLaden(g);
         const r = regelRef.current.get(g);
         if (r?.art !== 'an') return;
-        const w = wunsch.current.get(g) ?? new Set<string>();
-        wunsch.current.set(g, w);
+        const ziel = r.regel.an ? r.regel : null;
+        const f = r.folge ?? null;
         await Promise.all(
-          tage.map((t) => {
-            w.add(t);
-            return blockLaden(zielBlock(t, r.regel.monate));
+          tage.map(async (t) => {
+            if (ziel) await blockLaden(zielBlock(t, ziel.monate));
+            if (!f) return;
+            // Erst das Quartal des Tages, dann je Richtung weiter, bis genug Diensttage bekannt sind (höchstens zwei Quartale
+            // weit). Jedes Quartal kommt über denselben Zwischenspeicher wie das Ziel und wird nie doppelt geladen.
+            for (let runde = 0; runde < 6; runde++) {
+              const s = folgeSicht(t, f.max, quartalVon(g));
+              if (s.laden.length === 0) return;
+              await Promise.all(s.laden.map((b) => blockLaden(b)));
+            }
           }),
         );
       }),
@@ -189,14 +259,7 @@ export function useZielLage({
     const alt = blockRef.current;
     blockRef.current = new Map();
     blockP.current = new Map();
-    for (const [g, tage] of wunsch.current) {
-      const r = regelRef.current.get(g);
-      if (r?.art !== 'an') continue;
-      for (const t of tage) {
-        const b = zielBlock(t, r.regel.monate);
-        void blockLaden(b, alt.get(schl(b)));
-      }
-    }
+    for (const [k, b] of blockDef.current) void blockLaden(b, alt.get(k));
     neuZeichnen();
     // `blockLaden` liest nur Refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,11 +286,14 @@ export function useZielLage({
     daten: EntwuerfeDaten | null;
     heute: string;
     je: Map<number, ZielEinsatz[]>;
+    /** Die Einsatz-Tage je Gruppe und Person (für die Folge). */
+    tage: Map<string, Set<string>>;
   }>({
     tick: -1,
     daten: null,
     heute,
     je: new Map(),
+    tage: new Map(),
   });
   const basisGemerkt = (g: number): ZielEinsatz[] => {
     const c = cache.current;
@@ -236,6 +302,7 @@ export function useZielLage({
       c.daten = datenRef.current;
       c.heute = heute;
       c.je = new Map();
+      c.tage = new Map();
     }
     let b = c.je.get(g);
     if (!b) {
@@ -245,11 +312,28 @@ export function useZielLage({
     return b;
   };
 
+  const einsatzTage = (g: number, personId: number): Set<string> => {
+    const basis = basisGemerkt(g);
+    const k = `${g}|${personId}`;
+    let t = cache.current.tage.get(k);
+    if (!t) {
+      t = einsatzTageVon(basis, personId);
+      cache.current.tage.set(k, t);
+    }
+    return t;
+  };
+
   const regel = (g: number): RegelLage => regelRef.current.get(g) ?? { art: 'laedt' };
   const regelAn = (g: number): ZielRegel | null => {
     const r = regelRef.current.get(g);
-    return r?.art === 'an' ? r.regel : null;
+    return r?.art === 'an' && r.regel.an ? r.regel : null;
   };
+  const folgeRegel = (g: number): FolgeRegel | null => {
+    const r = regelRef.current.get(g);
+    return r?.art === 'an' && r.folge ? r.folge : null;
+  };
+  const sichtFuer = (g: number, tag: string, max: number): FolgeSicht =>
+    folgeSicht(tag, max, quartalVon(g));
   const blockStand = (g: number, tag: string): BlockStand | null => {
     const r = regelAn(g);
     if (!r) return null;
@@ -289,12 +373,51 @@ export function useZielLage({
       },
       nochmal: (g, tag) => {
         const r = regelAn(g);
-        if (!r) return;
-        const b = zielBlock(tag, r.monate);
-        blockRef.current.delete(schl(b));
-        blockP.current.delete(schl(b));
-        void blockLaden(b);
+        const f = folgeRegel(g);
+        const neu: ZielBlock[] = [];
+        if (r) neu.push(zielBlock(tag, r.monate));
+        if (f) {
+          // Gescheiterte Quartale der Folge um den Tag (das eigene und zwei je Richtung).
+          const q0 = zielBlock(tag, 3);
+          for (let n = -2; n <= 2; n++) {
+            const b = n === 0 ? q0 : quartalNach(q0.von, n);
+            if (blockRef.current.get(schl(b))?.art === 'fehler') neu.push(b);
+          }
+        }
+        if (neu.length === 0) return;
+        for (const b of neu) {
+          blockRef.current.delete(schl(b));
+          blockP.current.delete(schl(b));
+          void blockLaden(b);
+        }
         neuZeichnen();
+      },
+      folge: (g) => {
+        const f = folgeRegel(g);
+        if (!f) return undefined;
+        return { regel: f, basis: basisGemerkt(g), sicht: (tag) => sichtFuer(g, tag, f.max) };
+      },
+      folgeStand: (g, tag) => {
+        const f = folgeRegel(g);
+        if (!f) return null;
+        const s = sichtFuer(g, tag, f.max);
+        return { vollstaendig: s.vollstaendig, lage: s.lage };
+      },
+      folgeAnzeige: (g, personId, tag) => {
+        const f = folgeRegel(g);
+        if (!f) return null;
+        const s = sichtFuer(g, tag, f.max);
+        if (!s.vollstaendig) return null;
+        const st = folgeUm(einsatzTage(g, personId), s, tag);
+        const position = st.davor + 1;
+        if (position <= f.max) return null;
+        return {
+          position,
+          plus: st.davorPlus,
+          max: f.max,
+          text: folgeZeichen(position, st.davorPlus),
+          titel: folgeTitel(position, f.max, st.davorPlus),
+        };
       },
     }),
     // Alles liest Refs; ein neuer Stand wird über `tick` (und neue Entwürfe über `daten`) sichtbar.

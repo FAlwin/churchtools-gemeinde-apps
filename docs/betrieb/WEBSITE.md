@@ -1226,13 +1226,13 @@ Der Bau-Dienst läuft später als Container auf dem NAS (W5-4d). Das Image baut 
 `node --import tsx src/start.ts --takt` (= `npm start`, aber ohne `npm` dazwischen, damit `docker stop` den Node-Prozess erreicht). Die Startzeile nennt
 die Version (`APP_VERSION`, in der CI der Tag).
 
-- **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin) und die Datei `known_hosts`. Als Bind-Ordner auf dem NAS muss er für
-  die Benutzer-ID 1000 beschreibbar sein.
+- **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin). Auf dem NAS ein **benanntes** Volume, Docker übernimmt den Besitzer
+  aus dem Image. Die Vorgabe `known_hosts` im Volume gilt nur ohne Compose-Datei; auf dem NAS kommt die Datei aus dem Projektordner (siehe „Betrieb auf dem NAS“).
 - **Vorgaben im Image:** `ZIEL_ORDNER=/daten/bau`, `SFTP_KNOWN_HOSTS=/daten/known_hosts`, `HOME=/home/node`, `NODE_ENV=production`. Die `.env` auf dem NAS braucht
-  daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` und – seit W5-4d-1 für das NAS
-  Pflicht – `BAUDIENST_NAME=nas` (und ggf. `SFTP_PORT`, `NOINDEX`). Ohne den Namen wäre die Kennung die Container-ID; die wechselt bei jedem Neuanlegen
-  des Containers (Update), und „Freigaben“ zeigte danach eine Stunde lang fälschlich „Ein zweiter Bau-Dienst …“ (siehe „Lauf-Sperre (W5-4d-1)“).
-  Die `known_hosts`-Datei (Hostschlüssel des Webspace, `StrictHostKeyChecking=yes`) legt Alwin einmal ins Volume.
+  daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` (und ggf. `SFTP_PORT`).
+  `BAUDIENST_NAME=nas` (seit W5-4d-1 für das NAS Pflicht – ohne ihn wäre die Kennung die Container-ID, die bei jedem Update wechselt, und „Freigaben“
+  zeigte danach eine Stunde lang fälschlich „Ein zweiter Bau-Dienst …“), `NOINDEX=ja` und `SFTP_KNOWN_HOSTS=/config/known_hosts` stehen **fest in der
+  Compose-Datei**, die `known_hosts`-Datei liegt im Projektordner (siehe „Betrieb auf dem NAS (W5-4d)“).
 - **Keine Geheimnisse im Image:** `.dockerignore` schließt `.env`-Dateien auch in Unterordnern aus (`**/.env*`); das Passwort geht nur über die Umgebung.
 - **Prüfung:** CI-Job `baudienst-image` baut das Image und prüft Benutzer `node`, `sftp`, ausführbares `askpass.sh`, keine Entwickler-Werkzeuge, keine `.env`
   im Image – und dass ein Start ohne Einstellungen mit der Meldung „Einstellungen unvollständig oder ungültig“ endet (Exit ≠ 0, kein Stacktrace).
@@ -1330,10 +1330,45 @@ Fassung dauerhaft mit „Webspace enthält fremde Dateien – nichts geschrieben
 W5-4d-1** (ein neuer Tag nach dem Merge, nicht `v0.1.0`). Zurück auf eine ältere Fassung geht nur, wenn vorher `.baudienst-schreiber` und ein (leerer)
 `.baudienst-sperre` von Hand gelöscht werden – und kein neuer Dienst mehr läuft.
 
+## Betrieb auf dem NAS (W5-4d)
+
+Auf dem NAS läuft der Bau-Dienst als Docker-Projekt aus **`deploy/baudienst-compose.yml`** (Entscheidungen E-W45 bis E-W48 im Bauplan), gemessen am
+15.12.2026: Intel (`x86_64`), DSM 7.4.1, Docker 24.0.2 mit API 1.43, Compose 2.20.1, Log-Treiber `db`. Projektordner `/volume1/docker/website-baudienst/`
+mit drei Dateien:
+
+| Datei                                                        | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml` (bzw. die Compose-Datei im Container Manager) | Kopie von `deploy/baudienst-compose.yml`                                                                                                                                                                                                                                                                                                                                                                            |
+| `.env`                                                       | Zugangsdaten nach `deploy/baudienst.env.beispiel`, **Modus 600**. Werte trägt nur Alwin ein; der Container Manager zeigt sie jedem DSM-Admin. **Passwort und Schlüssel in einfache Anführungszeichen** (`SFTP_PASSWORT='…'`): Ohne sie setzt Compose bei `$` Variablen ein und schneidet ab ` #` ab – ohne Meldung, das Passwort wäre einfach „falsch“. Enthält ein Wert selbst ein `'`, einen anderen Wert wählen. |
+| `known_hosts`                                                | eine Zeile: der `ssh-ed25519`-Eintrag für `www622.your-server.de` aus `~/.ssh/known_hosts` des Mac. DSM hat kein `ssh-keyscan`; der Fingerabdruck vom NAS (per `ssh -v … \| grep 'server host key'`) war am 15.12. gleich dem des Mac. **Vor dem ersten Start anlegen** – fehlt die Datei, legt Docker an ihrer Stelle einen leeren Ordner an.                                                                      |
+
+- **Fester Projektname** `website-baudienst` (Lehre Musik-App 08.07.2026: sonst neues leeres Volume). `/daten` ist ein **benanntes Volume** – Docker übernimmt den
+  Besitzer `node` aus dem Image, kein `chown` nötig. Der Inhalt (`bau/`) lässt sich jederzeit neu bauen.
+- **Fest in der Compose-Datei, nicht in der `.env`:** `BAUDIENST_NAME=nas`, `NOINDEX=ja` (Test-Adresse; beim Umschalten auf `ecg-donrath.de` entfernen),
+  `SFTP_KNOWN_HOSTS=/config/known_hosts`. `stop_grace_period: 2m`: Ein laufender Lauf darf zu Ende gehen; wird er doch hart beendet, übernimmt der neu
+  gestartete Dienst seine Sperre sofort (gleiche Kennung, siehe „Lauf-Sperre“).
+- **Updates:** eigener Watchtower `website-baudienst-watchtower` (Fork `ghcr.io/nicholas-fedor/watchtower:1.25.0`, feste Version) mit Scope `website-baudienst`,
+  täglich **04:30** (`WATCHTOWER_SCHEDULE=0 30 4 * * *`, `TZ=Europe/Berlin`), `WATCHTOWER_TIMEOUT=2m`, `WATCHTOWER_CLEANUP=true`, ohne Anmeldedaten (beide Images
+  öffentlich), ohne Meldungen. Die drei anderen Watchtower auf dem NAS haben eigene Scopes (gemessen 15.12.) und fassen den Bau-Dienst nicht an. Der Docker-Socket
+  gibt dem Watchtower Vollzugriff auf Docker, auch mit `:ro` – bewusst in Kauf genommen. Die Watchtower-Version hebt Alwin von Hand; Mindestvoraussetzung
+  Docker-API 1.43 (das NAS hat genau 1.43 – startet Watchtower nach einem DSM-Update nicht mehr, zuerst `sudo docker version` ansehen).
+- **Neue Version des Bau-Dienstes:** Tag `baudienst-vX.Y.Z` (Alwin) → Image `:latest` → Watchtower zieht es in der nächsten Nacht. Mindestens **0.2.0**
+  (ältere Images kennen die Lauf-Sperre nicht).
+- **Zurückgehen:** in der Compose-Datei `:latest` durch eine Version ersetzen (z. B. `:0.2.0`) und das Projekt neu erstellen (Container Manager: Stopp →
+  Löschen **ohne** Volumes → Erstellen; ein reiner Neustart übernimmt Änderungen nicht). Watchtower zieht dann nur noch diese Version.
+- **Ein Schreiber:** Läuft der Container, hat der Mac keine `.env.lokal` mit SFTP-Werten. Notbremse im Alltag per Knopf (W5-4b-2); `npm run zurueck`/`weiter`
+  vom Mac nur bei gestopptem Container oder mit Sperre (sie meldet „arbeitet gerade“).
+- **Prüfung:** Der CI-Job `baudienst-image` startet die echte Compose-Datei mit dem frisch gebauten Image, ohne `SFTP_HOST` (also nur lokaler Bau, kein
+  Schreiber): `config` gültig, Dienst läuft als `node`, die drei festen Werte kommen an, `/daten` gehört `node` und ist beschreibbar, `known_hosts` ist
+  eingehängt, Scope-Label stimmt, ein Wert in einfachen Anführungszeichen mit `$`, `#` und Leerzeichen kommt unverändert an, `docker compose stop`
+  im Leerlauf endet in unter 30 s mit Exit 0. Der Watchtower wird dort nicht gestartet. Die CI hat ein neueres Compose als das NAS (2.20.1); dass das
+  Passwort dort richtig ankommt, belegt der erste Upload in W5-4d-4.
+- Die bebilderte Klick-Anleitung für den Container Manager folgt in W5-4d-3, das Einrichten in W5-4d-4.
+
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
-W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, und W5-4d-1, die Lauf-Sperre (siehe oben), sind da; NAS folgt in W5-4d, Termine und Beiträge in W5-5) · Release
+W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, W5-4d-1, die Lauf-Sperre, und W5-4d-2, die Compose-Datei fürs NAS (siehe oben), sind da; Einrichten auf dem NAS folgt in W5-4d-3/-4, Termine und Beiträge in W5-5) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

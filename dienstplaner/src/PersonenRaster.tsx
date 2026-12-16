@@ -413,7 +413,7 @@ export function PersonenRaster({
       (b) => b.dienst.dienstgruppeId !== null && ziel.folge(b.dienst.dienstgruppeId) !== undefined,
     );
   // „zuerst“/„später“ im Terminkopf (Z1-3) – die Legende steht nur da, wo auch ein Etikett zu sehen ist.
-  const vorrangJe = spalten.map((i) => sicht.vorrang?.(i) ?? []);
+  const vorrangJe = spalten.map((i) => sicht.vorrang?.(i, gruppen) ?? []);
   const mitVorrang = vorrangJe.some((m) => m.length > 0);
   // Die Zeile der Matrix zu jedem Block – der Platz, auf den eingetragen wird, gehört zu ihr.
   const diensteDa = rasterDienste(plan, spalten, gruppen);

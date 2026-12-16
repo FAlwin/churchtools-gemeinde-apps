@@ -27,9 +27,11 @@ import {
   type VorrangStufe,
   type ZielRegel,
 } from '@shared/dienstplan/zauberRegeln';
+import type { SpeicherGrund } from '@shared/ct/versionierterWert';
 import { vorrangStufe } from '@shared/dienstplan/vorrang';
 import type { FolgeLage, ZielLage } from '@shared/dienstplan/zauberstab';
 import type { ZielQuelle } from './useZielLage';
+import { einstellungenFehlerText } from './einstellungenTexte';
 import {
   einsatzWort,
   FOLGE_NICHT_VOLLSTAENDIG,
@@ -105,11 +107,11 @@ function antwortenDes(
   );
 }
 
-/** Der Grund eines misslungenen Merkens in Worten (`grundText` kennt die Gründe der Entwürfe; dazu „unlesbar“). */
-const fehlerGrund = (grund: string): string =>
+/** Der Grund eines misslungenen Merkens in Worten – die Regeln liegen bei den Einstellungen, also deren Worte; dazu „unlesbar“. */
+const fehlerGrund = (grund: SpeicherGrund | 'unlesbar'): string =>
   grund === 'unlesbar'
     ? 'Die gespeicherten Regeln sind nicht lesbar – bitte in den Einstellungen nachsehen.'
-    : grundText(grund as Parameters<typeof grundText>[0]);
+    : einstellungenFehlerText(grund, false);
 
 /** Die Antwort aus „Verfügbarkeit“ als kurzer Text hinter dem Namen („Ja“, „Vielleicht – nur bis 12 Uhr“). */
 const antwortKurz = (k: Bewertet): string | null => (k.antwort ? antwortText(k.antwort) : null);
@@ -225,9 +227,7 @@ export function ZauberstabFach({
   const [vorrangRegel, setVorrangRegel] = useState<VorrangRegel | undefined>(undefined);
   const lokalRef = useRef(new Map<number, VorrangStufe>());
   const [lokal, setLokal] = useState<Map<number, VorrangStufe>>(new Map());
-  const [vorrangFehler, setVorrangFehler] = useState<{ termin: string; grund: string } | null>(
-    null,
-  );
+  const [vorrangFehler, setVorrangFehler] = useState<{ termin: string; text: string } | null>(null);
   const [wahl, setWahl] = useState<Map<string, number | null>>(new Map());
   const [hand, setHand] = useState<Set<string>>(new Set());
   const [ergebnisse, setErgebnisse] = useState<Map<string, EntwurfErgebnis>>(new Map());
@@ -381,7 +381,7 @@ export function ZauberstabFach({
     void ziel
       .vorrangWaehlen(gruppe.id, { id: z.terminId, name: z.terminName, tag: z.tag }, stufe)
       .then((r) => {
-        if (!r.ok) setVorrangFehler({ termin: z.kopf, grund: r.grund });
+        if (!r.ok) setVorrangFehler({ termin: z.kopf, text: fehlerGrund(r.grund) });
       });
   };
 
@@ -504,7 +504,7 @@ export function ZauberstabFach({
 
       {vorrangFehler && zustand.art !== 'laedt' && (
         <p className={styles.hinweis} role="status">
-          {VORRANG_NICHT_GEMERKT} ({vorrangFehler.termin}: {fehlerGrund(vorrangFehler.grund)})
+          {VORRANG_NICHT_GEMERKT} ({vorrangFehler.termin}: {vorrangFehler.text})
         </p>
       )}
 

@@ -173,7 +173,9 @@ describe('Zauberstab-Fenster: Wichtige Termine zuerst (Z1-3)', () => {
     await screen.findByText('2 Vorschläge');
     fireEvent.change(reihenfolge(WICHTIG.kopf), { target: { value: 'spaeter' } });
     expect(await screen.findByText(/Nicht gemerkt – gilt nur für dieses Mal\./)).toBeTruthy();
-    expect(screen.getByText(/ChurchTools erlaubt dir nicht/)).toBeTruthy();
+    // Der Grund spricht von den Rechten an den Einstellungen, nicht von Entwürfen.
+    expect(screen.getByText(/erlaubt dir das nicht.*„Dienstplaner: Einstellungen“/)).toBeTruthy();
+    expect(screen.queryByText(/Entwürfe dieser Dienstgruppe/)).toBeNull();
     expect(reihenfolge(WICHTIG.kopf).value).toBe('spaeter');
     expect(wer(FRUEH.kopf)).toMatch(/^Anna/);
   });
@@ -196,6 +198,15 @@ describe('Zauberstab-Fenster: Wichtige Termine zuerst (Z1-3)', () => {
     expect(reihenfolge(FRUEH.kopf).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: /als Entwurf übernehmen/ }));
     await waitFor(() => expect(reihenfolge(FRUEH.kopf).disabled).toBe(true));
+  });
+
+  it('„Neu vorschlagen“ lässt den Stichwort-Termin zuerst – früher zuerst gäbe Anna dem frühen Termin', async () => {
+    laden.mockResolvedValue([ANNA, BEN]);
+    zeige({});
+    await screen.findByText('2 Vorschläge');
+    fireEvent.click(screen.getByRole('button', { name: 'Neu vorschlagen' }));
+    expect(wer(WICHTIG.kopf)).toMatch(/^Anna/);
+    expect(wer(FRUEH.kopf)).toMatch(/^Ben/);
   });
 
   it('„Neu vorschlagen“ rechnet mit derselben Reihenfolge (auch mit der Wahl dieses Fensters)', async () => {

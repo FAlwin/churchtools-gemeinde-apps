@@ -236,6 +236,17 @@ describe('„Wichtige Termine zuerst planen“ in den Einstellungen', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('getippt und gleich das Feld verlassen (z. B. um zu speichern): das Wort ist aufgenommen, nicht verloren', async () => {
+    const { speichern } = zeige();
+    await bereit();
+    fireEvent.click(vorrangSchalter());
+    tippe(wortFeld(), 'Taufe');
+    fireEvent.blur(wortFeld());
+    fireEvent.click(speichernKnopf());
+    await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
+    expect(speichern.mock.calls[0][1].vorrang.woerter).toEqual(['Taufe']);
+  });
+
   it('zu viele Stichwörter: Fehlertext', async () => {
     const woerter = Array.from({ length: 20 }, (_, i) => `wort${i}`);
     zeige({ lesen: () => Promise.resolve(stand(mitVorrang({ an: true, woerter }), 1)) });

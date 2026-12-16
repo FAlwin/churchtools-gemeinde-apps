@@ -447,6 +447,8 @@ export function ZauberstabAbschnitt({
                       setWortFehler(null);
                     }}
                     onKeyDown={wortEnter}
+                    // Wer tippt und gleich „Speichern“ drückt, verliert das Wort nicht: Verlassen des Felds nimmt es auf.
+                    onBlur={wortDazu}
                   />
                   <TextKnopf disabled={aus} onClick={wortDazu}>
                     Hinzufügen

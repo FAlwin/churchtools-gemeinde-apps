@@ -889,7 +889,7 @@ Bestimmte Termine bekommen ihre Leute, **bevor** das Ziel oder die Folge-Grenze 
   „Nicht gemerkt – gilt nur für dieses Mal.“ mit dem Grund da. Einträge für Termine, die mehr als 60 Tage zurückliegen, räumt das nächste Merken auf.
 - **Was man sieht:** im Kopf der Termine (Matrix, „Personen“, Handy-Plan) ein blaues **„zuerst“** bzw. graues **„später“** – nur für Dienstgruppen, die man
   planen darf, mit eingeschalteter Regel und an Terminen ab heute. Zeigt der Plan genau eine planbare Dienstgruppe, steht nur „zuerst“; sonst mit Gruppe
-  („zuerst: Technik, Musik“). In „Personen“ erklärt die Legende es. Das Zauberstab-Band nennt „… · Weihnachten, Ostern zuerst“ (bis drei Wörter, dann „+2“).
+  („zuerst: Technik, Musik“); was der Filter ausblendet, zählt nicht. In „Personen“ erklärt die Legende es. Das Zauberstab-Band nennt „… · Weihnachten, Ostern zuerst“ (bis drei Wörter, dann „+2“).
 - **Keine zusätzlichen Anfragen:** Nur der Vorrang an heißt: keine Zählung, keine Quartale – es wird nichts nachgeladen.
 - **Hinweis für Updates:** Das Dokument bleibt Fassung 1. Eine **ältere** ausgelieferte Version liest ein Dokument mit `vorrang` als „nicht lesbar“ (die Regeln sind streng
   geprüft) und überschreibt es nicht – sie rechnet dann ohne eigene Regeln, bis sie aktualisiert ist.

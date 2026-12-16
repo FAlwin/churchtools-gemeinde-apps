@@ -170,9 +170,9 @@ export interface Sicht {
   folge?: (spalte: number, zeile: PlanZeile, p: PlanPlatz) => FolgeMarke | null;
   /**
    * „Wichtige Termine zuerst“ (Z1-3): „zuerst“/„später“ im Kopf dieses Termins – leer ohne Regel, bei vergangenen Terminen und
-   * für Dienstgruppen, die man nicht planen darf (`vorrangMarken`).
+   * für Dienstgruppen, die man nicht planen darf oder die der Filter ausblendet (`vorrangMarken`).
    */
-  vorrang?: (spalte: number) => VorrangMarke[];
+  vorrang?: (spalte: number, gruppen: readonly PlanGruppe[]) => VorrangMarke[];
   /** Fokus-Modus (Wunsch 11): wessen Plätze umrandet sind (`personId`); `null`/fehlt: niemand. */
   fokusId?: number | null;
   /** Eine Person in den Fokus nehmen (Symbol am Namen, langes Drücken) – fehlt, wo es keinen Fokus gibt (Termin-Ansicht). */

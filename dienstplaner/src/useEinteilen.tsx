@@ -228,7 +228,7 @@ export function useEinteilen({
   }, [folgeBereit, folgeGruppen, folgeTage]);
 
   const amPlatz: EinteilenAmPlatz = {
-    vorrang: (i) => (ziel ? vorrangMarken(plan, i, heute, ziel.vorrang) : []),
+    vorrang: (i, gruppen) => (ziel ? vorrangMarken(plan, i, gruppen, heute, ziel.vorrang) : []),
     folge: (i, zl, p) => {
       const g = zl.dienst.dienstgruppeId;
       if (!plan || !ziel || g === null) return null;

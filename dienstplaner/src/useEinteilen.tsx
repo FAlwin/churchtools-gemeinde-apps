@@ -197,6 +197,7 @@ export function useEinteilen({
     heute,
     ladeZeitraum,
     ladeRegeln: ladeZauberRegeln,
+    ich: entwuerfe?.ich ?? null,
   });
   const ziel = ladeZeitraum ? zielQuelle : undefined;
 

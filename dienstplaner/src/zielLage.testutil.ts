@@ -6,7 +6,11 @@ import { vi } from 'vitest';
 import { planAus, type Plan } from '@shared/dienstplan/plan';
 import type { RohTermin } from '@shared/dienstplan/termine';
 import { diensteAus } from '@shared/ct/dienste';
-import { standardRegeln, type ZauberRegeln } from '@shared/dienstplan/zauberRegeln';
+import {
+  standardRegeln,
+  type VorrangRegel as VorrangFormat,
+  type ZauberRegeln,
+} from '@shared/dienstplan/zauberRegeln';
 import type { ZauberRegelnStand } from '@shared/dienstplan/zauberRegelnSpeicher';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
@@ -86,6 +90,13 @@ export const nurFolge = (folge: Partial<ZauberRegeln['folge']> = {}): ZauberRege
   unlesbar: false,
   fehler: null,
 });
+/** Nur „Wichtige Termine zuerst“ (Z1-3) an, Ziel und Folge aus. */
+export const nurVorrang = (vorrang: Partial<VorrangFormat> = {}): ZauberRegelnStand => ({
+  inhalt: { ...standardRegeln(), vorrang: { ...standardRegeln().vorrang, an: true, ...vorrang } },
+  gespeichert: null,
+  unlesbar: false,
+  fehler: null,
+});
 export const OHNE_REGEL: ZauberRegelnStand = {
   inhalt: standardRegeln(),
   gespeichert: null,
@@ -107,7 +118,12 @@ import type {
   ZielAnzeige,
   ZielQuelle,
 } from './useZielLage';
-import { zielBlock, type ZielEinsatz, type ZielRegel } from '@shared/dienstplan/zauberRegeln';
+import {
+  zielBlock,
+  type VorrangRegel,
+  type ZielEinsatz,
+  type ZielRegel,
+} from '@shared/dienstplan/zauberRegeln';
 import type { FolgeLage } from '@shared/dienstplan/zauberstab';
 
 export function quelleMit(o: {
@@ -124,6 +140,8 @@ export function quelleMit(o: {
     /** Wer wäre bei Einteilung über der Grenze (Wer kann?). */
     waere?: (personId: number) => FolgeWaere | null;
   };
+  /** „Wichtige Termine zuerst“ (Z1-3): die Regel und was das Merken einer Wahl antwortet. */
+  vorrang?: { regel?: VorrangRegel; waehlen?: ZielQuelle['vorrangWaehlen'] };
 }): ZielQuelle {
   const regel: RegelLage = o.regel ?? { art: 'an', regel: regelStand().inhalt.ziel };
   const an: ZielRegel | null = regel.art === 'an' && regel.regel.an ? regel.regel : null;
@@ -142,6 +160,12 @@ export function quelleMit(o: {
     folgeAnzeige: () => o.folge?.anzeige ?? null,
     folgeStand: () => o.folge?.stand ?? null,
     folgeWaere: (_g, personId) => o.folge?.waere?.(personId) ?? null,
+    vorrang: () => o.vorrang?.regel,
+    vorrangWaehlen:
+      o.vorrang?.waehlen ??
+      vi.fn<ZielQuelle['vorrangWaehlen']>(() =>
+        Promise.resolve({ ok: true, regeln: standardRegeln() }),
+      ),
   };
 }
 

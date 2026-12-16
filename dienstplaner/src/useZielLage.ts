@@ -30,26 +30,49 @@ import {
   zielText,
   zielZahl,
   type FolgeRegel,
+  type VorrangRegel,
+  type VorrangStufe,
+  type ZauberRegeln,
   type ZielBlock,
   type ZielEinsatz,
   type ZielRegel,
   type ZielStand,
 } from '@shared/dienstplan/zauberRegeln';
 import type { FolgeLage, ZielLage } from '@shared/dienstplan/zauberstab';
+import { vorrangAendern, type VorrangErgebnis } from '@shared/dienstplan/vorrangSpeichern';
+import type { VorrangTermin } from '@shared/dienstplan/vorrang';
 import type { EntwuerfeDaten } from './ladeEntwuerfe';
 import { entwurfAmPlatz } from './planEntwuerfe';
-import { ladeZauberRegelnGemeinsam, type ZauberRegelnLader } from './ladeZauberRegeln';
+import {
+  ladeZauberRegeln,
+  ladeZauberRegelnGemeinsam,
+  speichereZauberRegeln,
+  type ZauberRegelnLader,
+} from './ladeZauberRegeln';
 import { folgeTitel, folgeZeichen, NICHT_VOLLSTAENDIG, zielTitel } from './zielTexte';
 
 /**
- * `an` heißt: **mindestens eine** der beiden Regeln der Gruppe ist an. Das Ziel gilt nur mit `regel.an`, die Folge nur, wenn
- * `folge` da ist (dann ist sie an) – beides unabhängig voneinander (Z1-2).
+ * `an` heißt: **mindestens eine** der drei Regeln der Gruppe ist an. Das Ziel gilt nur mit `regel.an`, die Folge nur, wenn
+ * `folge` da ist (dann ist sie an), der Vorrang nur, wenn `vorrang` da ist (dann ist er an) – alle unabhängig voneinander
+ * (Z1-2, Z1-3). **Nur der Vorrang an** heißt: keine Zählung, keine Quartale, keine Anfrage.
  */
 export type RegelLage =
   | { art: 'laedt' }
   | { art: 'aus' }
   | { art: 'fehler' }
-  | { art: 'an'; regel: ZielRegel; folge?: FolgeRegel };
+  | { art: 'an'; regel: ZielRegel; folge?: FolgeRegel; vorrang?: VorrangRegel };
+
+/** Die Lage einer Gruppe aus ihren (gelesenen oder gerade gespeicherten) Regeln – EINE Stelle für Laden und Merken. */
+export function regelLageAus(r: ZauberRegeln): RegelLage {
+  return r.ziel.an || r.folge.an || r.vorrang.an
+    ? {
+        art: 'an',
+        regel: r.ziel,
+        ...(r.folge.an ? { folge: r.folge } : {}),
+        ...(r.vorrang.an ? { vorrang: r.vorrang } : {}),
+      }
+    : { art: 'aus' };
+}
 
 type BlockLage = { art: 'laedt' } | { art: 'fehler' } | { art: 'da'; plan: Plan };
 
@@ -116,6 +139,18 @@ export interface ZielQuelle {
   folgeWaere: (gruppeId: number, personId: number, tag: string) => FolgeWaere | null;
   /** Ob die Folge für den Tag rechnen kann – `null`, wenn die Regel aus ist. */
   folgeStand: (gruppeId: number, tag: string) => FolgeStand | null;
+  /** „Wichtige Termine zuerst“ (Z1-3): die Regel der Gruppe – `undefined`, wenn sie aus ist (dann gibt es keine Auswahl am Termin). */
+  vorrang: (gruppeId: number) => VorrangRegel | undefined;
+  /**
+   * Eine Wahl am Kopf eines Termins **merken** (frisch lesen, nur diesen Termin ändern, speichern – Konflikt einmal auflösen,
+   * `vorrangAendern`). Nacheinander ausgelöste Wahlen einer Gruppe laufen hintereinander (keine geht verloren). Nach dem
+   * Speichern ist der Stand dieser Quelle sofort der gespeicherte. Wirft nie.
+   */
+  vorrangWaehlen: (
+    gruppeId: number,
+    termin: VorrangTermin & { tag: string },
+    stufe: VorrangStufe,
+  ) => Promise<VorrangErgebnis>;
 }
 
 const schl = (b: Pick<ZielBlock, 'von' | 'bis'>) => `${b.von}|${b.bis}`;
@@ -136,6 +171,9 @@ export function useZielLage({
   heute,
   ladeZeitraum,
   ladeRegeln = ladeZauberRegelnGemeinsam,
+  ladeRegelnFrisch = ladeZauberRegeln,
+  speichereRegeln = speichereZauberRegeln,
+  ich = null,
 }: {
   /** Der sichtbare Plan – ein neuer verwirft die geladenen Blöcke. */
   plan: Plan | null;
@@ -146,6 +184,11 @@ export function useZielLage({
   /** Ohne Lader gibt es keine Blöcke: Eine Gruppe mit Regel zählt dann „unvollständig“. */
   ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
   ladeRegeln?: ZauberRegelnLader;
+  /** Zum Merken einer Wahl: **frisch** lesen, nie den gemeinsamen Leser (Z1-3). */
+  ladeRegelnFrisch?: ZauberRegelnLader;
+  speichereRegeln?: typeof speichereZauberRegeln;
+  /** Wer speichert (aus den Entwürfen) – ohne sie wird nichts gemerkt. */
+  ich?: { personId: number; name: string } | null;
 }): ZielQuelle {
   const [tick, setTick] = useState(0);
   const regelRef = useRef(new Map<number, RegelLage>());
@@ -162,6 +205,14 @@ export function useZielLage({
   ladeRef.current = ladeZeitraum;
   const reglerRef = useRef(ladeRegeln);
   reglerRef.current = ladeRegeln;
+  const frischRef = useRef(ladeRegelnFrisch);
+  frischRef.current = ladeRegelnFrisch;
+  const speicherRef = useRef(speichereRegeln);
+  speicherRef.current = speichereRegeln;
+  const ichRef = useRef(ich);
+  ichRef.current = ich;
+  /** Je Gruppe eine Kette: Wahlen, die kurz nacheinander kommen, laufen hintereinander. */
+  const schlange = useRef(new Map<number, Promise<unknown>>());
 
   useEffect(() => {
     lebt.current = true;
@@ -183,15 +234,7 @@ export function useZielLage({
         // Nicht lesbar (Fehler oder unlesbarer Wert) = keine Regel, und die Anzeigen sagen es.
         regelRef.current.set(
           g,
-          stand.fehler || stand.unlesbar
-            ? { art: 'fehler' }
-            : stand.inhalt.ziel.an || stand.inhalt.folge.an
-              ? {
-                  art: 'an',
-                  regel: stand.inhalt.ziel,
-                  ...(stand.inhalt.folge.an ? { folge: stand.inhalt.folge } : {}),
-                }
-              : { art: 'aus' },
+          stand.fehler || stand.unlesbar ? { art: 'fehler' } : regelLageAus(stand.inhalt),
         );
         neuZeichnen();
       },
@@ -363,6 +406,43 @@ export function useZielLage({
     const r = regelRef.current.get(g);
     return r?.art === 'an' && r.folge ? r.folge : null;
   };
+  const vorrangRegel = (g: number): VorrangRegel | undefined => {
+    const r = regelRef.current.get(g);
+    return r?.art === 'an' ? r.vorrang : undefined;
+  };
+  const vorrangMerken = (
+    g: number,
+    termin: VorrangTermin & { tag: string },
+    stufe: VorrangStufe,
+  ): Promise<VorrangErgebnis> => {
+    const von = ichRef.current;
+    const lauf = async (): Promise<VorrangErgebnis> => {
+      if (!von) return { ok: false, grund: 'abgemeldet' };
+      try {
+        const r = await vorrangAendern(
+          {
+            lesen: () => frischRef.current(g),
+            speichern: (neu, erwartet) => speicherRef.current(g, neu, von, erwartet),
+          },
+          termin,
+          stufe,
+          heute,
+        );
+        // Nur was nachgelesen dasteht, gilt: Der Stand dieser Quelle wird sofort der gespeicherte.
+        if (r.ok && lebt.current) {
+          regelRef.current.set(g, regelLageAus(r.regeln));
+          neuZeichnen();
+        }
+        return r;
+      } catch {
+        return { ok: false, grund: 'voruebergehend' };
+      }
+    };
+    const davor = schlange.current.get(g) ?? Promise.resolve();
+    const dran = davor.then(lauf, lauf);
+    schlange.current.set(g, dran);
+    return dran;
+  };
   const sichtFuer = (g: number, tag: string, max: number): FolgeSicht =>
     folgeSicht(tag, max, quartalVon(g));
   const blockStand = (g: number, tag: string): BlockStand | null => {
@@ -431,6 +511,8 @@ export function useZielLage({
         if (!f) return undefined;
         return { regel: f, basis: basisGemerkt(g), sicht: (tag) => sichtFuer(g, tag, f.max) };
       },
+      vorrang: vorrangRegel,
+      vorrangWaehlen: vorrangMerken,
       folgeStand: (g, tag) => {
         const f = folgeRegel(g);
         if (!f) return null;

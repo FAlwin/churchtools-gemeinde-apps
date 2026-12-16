@@ -40,12 +40,28 @@
  * Stufe und Punktzahl). „Höchstens N× im Monat“ und die Abstands-Abzüge bleiben, wie sie sind – beide Grenzen gelten, die
  * strengere schließt aus. Ist die Zählung des Blocks unvollständig (`vollstaendig`), hat die Regel dort **keine** Wirkung.
  * **Ohne Regel (Option fehlt oder `an: false`) rechnet alles wie vorher** – festgehalten in `zauberstab.ohneRegeln.test.ts`.
+ *
+ * **Nicht zu oft hintereinander (Z1-2, Alwin 16.12.2026, Regeln in `folge.ts`):** Ist die Regel der Dienstgruppe an
+ * (`FolgeLage.regel.an`), zählt der Zauberstab die Folge, die entstünde, wenn die Person an dem Tag des Platzes dran ist:
+ * die Diensttage der Gruppe **davor und danach** (Nachbarn nach beiden Seiten) plus der Tag selbst, aus den Einsätzen im Plan
+ * (Basis, mit gültigen Entwürfen) und im Lauf. Ist sie länger als `max`, wird die Person nicht vorgeschlagen
+ * (`laufGrund: 'zu-oft-in-folge'`, von Hand wählbar). **Alle Grenzen gelten – die strengere schließt aus.** Sind die Nachbartage
+ * nicht vollständig bekannt (`sicht(tag).vollstaendig`), hat die Regel dort keine Wirkung. Das Ergebnisfeld `folge` gibt es nur
+ * bei eingeschalteter Regel, genau wie `ziel`.
  */
 import { monateBis, tageBis } from '../ct/datum';
 import { antwortStufe, STUFEN, type AntwortStufe, type ZellenAntwort } from './personenAntworten';
 import type { Pause, Personenliste } from './personenliste';
 import { kandidatenAus, pauseDerPerson, type Kandidat, type RohKandidat } from './werKann';
-import { zielBlock, zielFuer, zielZahl, type ZielEinsatz, type ZielRegel } from './zauberRegeln';
+import {
+  zielBlock,
+  zielFuer,
+  zielZahl,
+  type FolgeRegel,
+  type ZielEinsatz,
+  type ZielRegel,
+} from './zauberRegeln';
+import { einsatzTageVon, folgeLaenge, folgeUm, type FolgeSicht } from './folge';
 
 /** Ab hier nimmt der Zauberstab niemanden (ChurchTools: `if (-100 < e)`). */
 export const GRENZE = -100;
@@ -80,7 +96,7 @@ export interface Eingeplant {
    */
   ort?: string;
   /**
-   * Ein vorhandener Entwurf: Fürs Ziel zählt er **nur** über `ZielLage.basis` – dort steht er, wenn er gilt (nicht veraltet,
+   * Ein vorhandener Entwurf: Fürs Ziel (`ZielLage.basis`) und die Folge (`FolgeLage.basis`) zählt er **nur** über die Basis – dort steht er, wenn er gilt (nicht veraltet,
    * vorbei oder abgesagt). Sonst zählte der Zauberstab Entwürfe mit, die „Personen“ und „Wer kann?“ weglassen.
    */
   entwurf?: true;
@@ -95,13 +111,30 @@ export interface ZielLage {
   vollstaendig: (blockVon: string) => boolean;
 }
 
+/** Was der Zauberstab für „Nicht zu oft hintereinander“ braucht (Z1-2). */
+export interface FolgeLage {
+  regel: FolgeRegel;
+  /** Alle Einsätze der Dienstgruppe im Plan samt gültigen Entwürfen – dieselbe Zählung wie beim Ziel (`zielEinsaetzeAus`). */
+  basis: readonly ZielEinsatz[];
+  /** Was für den Tag bekannt ist (`folgeSicht`): Diensttage der Gruppe und ob die Nachbartage vollständig geladen sind. */
+  sicht: (
+    tag: string,
+  ) => Pick<FolgeSicht, 'vollstaendig' | 'diensttage' | 'davorEnde' | 'danachEnde'>;
+}
+
 export interface Bewertet extends Kandidat {
   /** ChurchTools' Punktzahl (mit „hat zuvor abgesagt“) und die Abzüge aus dem Lauf. */
   wert: number;
   /** Wie oft die Person im Lauf schon eingeplant ist (alle Termine). */
   imLauf: number;
   /** Warum der Lauf sie ausschließt – `null`, wenn er es nicht tut. */
-  laufGrund: 'am-tag' | 'hoechstens' | 'andere-dienste' | 'ziel-erreicht' | null;
+  laufGrund:
+    | 'am-tag'
+    | 'hoechstens'
+    | 'andere-dienste'
+    | 'ziel-erreicht'
+    | 'zu-oft-in-folge'
+    | null;
   /** Die Antwort aus „Verfügbarkeit“ auf diesen Termin (`null` = keine, oder Antworten nicht sichtbar). */
   antwort: ZellenAntwort | null;
   /** Die Stufe (`antwortStufe`); `null`, wenn die Antworten nicht sichtbar sind – dann ordnet nur die Punktzahl. */
@@ -115,6 +148,12 @@ export interface Bewertet extends Kandidat {
    * unvollständig (keine Wirkung, Anzeige „?“). `block` = Kurzname des Blocks („Okt–Dez“).
    */
   ziel?: { zahl: number | null; min: number; max: number | null; block: string };
+  /**
+   * Die Folge, die entstünde, wenn die Person an dem Tag des Platzes dran ist (Z1-2) – **nur gesetzt, wenn die Regel an ist**.
+   * `laenge: null` = Nachbartage nicht vollständig bekannt (keine Wirkung). `davor`/`danach` = Diensttage in Folge direkt vor/nach
+   * dem Tag; `plus` = die Folge reicht bis an den Rand des Bekannten, sie ist womöglich länger.
+   */
+  folge?: { max: number; laenge: number | null; davor: number; danach: number; plus: boolean };
 }
 
 /** ChurchTools' Abzug für den Abstand zum nächsten Dienst (gemessen E5-0). */
@@ -133,8 +172,10 @@ export function monatsAbzug(abstand: number): number {
 export function bewerte(
   platz: ZauberPlatz,
   eingeplant: readonly Eingeplant[],
-  o: { ziel?: ZielLage } = {},
+  o: { ziel?: ZielLage; folge?: FolgeLage } = {},
 ): Bewertet[] {
+  const folgeLage = o.folge?.regel.an ? o.folge : null;
+  const folgeSicht = folgeLage ? folgeLage.sicht(platz.tag) : null;
   const zielRegel = o.ziel?.regel.an ? o.ziel : null;
   const block = zielRegel ? zielBlock(platz.tag, zielRegel.regel.monate) : null;
   // Der Lauf als Einsätze – ein Eintrag ohne Platz zählt als eigener (`#<Nummer>`), nie als Doppelter eines anderen.
@@ -205,6 +246,31 @@ export function bewerte(
       if (zielErreicht) laufGrund ??= 'ziel-erreicht';
     }
 
+    // Nicht zu oft hintereinander (Z1-2): nur mit Regel, nur bei vollständig bekannten Nachbartagen – sonst ohne Wirkung.
+    let folge: Bewertet['folge'];
+    let folgeZuLang = false;
+    if (folgeLage && folgeSicht) {
+      const max = folgeLage.regel.max;
+      if (folgeSicht.vollstaendig) {
+        const tage = einsatzTageVon(folgeLage.basis, k.personId);
+        // Der Lauf zählt mit; ein vorhandener Entwurf nur über die Basis (`Eingeplant.entwurf`).
+        for (const e of meine) if (!e.entwurf) tage.add(e.tag);
+        const st = folgeUm(tage, folgeSicht, platz.tag);
+        const laenge = folgeLaenge(st);
+        folge = {
+          max,
+          laenge,
+          davor: st.davor,
+          danach: st.danach,
+          plus: st.davorPlus || st.danachPlus,
+        };
+        folgeZuLang = laenge > max;
+        if (folgeZuLang) laufGrund ??= 'zu-oft-in-folge';
+      } else {
+        folge = { max, laenge: null, davor: 0, danach: 0, plus: false };
+      }
+    }
+
     const wert = k.punkte + k.frueherAbgesagt + abzug;
     return {
       ...k,
@@ -214,8 +280,9 @@ export function bewerte(
       antwort,
       stufe,
       pause,
-      passt: wert > GRENZE && !andereDienste && pause === null && !zielErreicht,
+      passt: wert > GRENZE && !andereDienste && pause === null && !zielErreicht && !folgeZuLang,
       ...(ziel ? { ziel } : {}),
+      ...(folge ? { folge } : {}),
     };
   });
   const rang = (b: Bewertet): number => (b.stufe === null ? 0 : STUFEN.indexOf(b.stufe));
@@ -243,6 +310,7 @@ export function vorschlagen(
     eingeplant?: readonly Eingeplant[];
     fest?: ReadonlyMap<string, number | null>;
     ziel?: ZielLage;
+    folge?: FolgeLage;
   } = {},
 ): Map<string, number | null> {
   const fest = o.fest ?? new Map<string, number | null>();
@@ -257,7 +325,7 @@ export function vorschlagen(
       ergebnis.set(p.schluessel, fest.get(p.schluessel) ?? null);
       continue;
     }
-    const beste = bewerte(p, lauf, { ziel: o.ziel }).find((k) => k.passt) ?? null;
+    const beste = bewerte(p, lauf, { ziel: o.ziel, folge: o.folge }).find((k) => k.passt) ?? null;
     ergebnis.set(p.schluessel, beste?.personId ?? null);
     if (beste) lauf.push({ personId: beste.personId, tag: p.tag, ort: p.schluessel });
   }

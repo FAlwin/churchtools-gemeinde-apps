@@ -9,6 +9,7 @@ import {
   bewerte,
   vorschlagen,
   type Eingeplant,
+  type FolgeLage,
   type ZauberPlatz,
   type ZielLage,
 } from './zauberstab';
@@ -181,9 +182,9 @@ const SZENARIEN: Record<string, () => Szenario> = {
 };
 
 /** Der ganze Lauf eines Szenarios als reine Daten: Wahl je Platz und die volle Bewertung je Platz. */
-export function ergebnisVon(name: string, ziel?: ZielLage) {
+export function ergebnisVon(name: string, ziel?: ZielLage, folge?: FolgeLage) {
   const s = SZENARIEN[name]();
-  const opt = ziel ? { ziel } : {};
+  const opt = { ...(ziel ? { ziel } : {}), ...(folge ? { folge } : {}) };
   const vor = vorschlagen(s.plaetze, { eingeplant: s.eingeplant, fest: s.fest, ...opt });
   return {
     vorschlag: [...vor.entries()],
@@ -245,6 +246,49 @@ describe('Zauberstab ohne Regeln – unverändert (Z1-1)', () => {
       expect(ohneZiel).toEqual((ERWARTET as Record<string, unknown>)[name]);
     });
   }
+
+  describe('Nicht zu oft hintereinander (Z1-2): aus oder unvollständig = wie ohne Regel', () => {
+    /** Viele Einsätze für alle vier Personen an allen Tagen der Szenarien – wäre die Regel an, schlösse sie fast alle aus. */
+    const tage = [
+      '2026-10-25',
+      '2026-11-01',
+      '2026-11-08',
+      '2026-11-15',
+      '2026-11-22',
+      '2026-12-06',
+      '2026-12-13',
+    ];
+    const basis = [ANNA, BEN, CLARA, DORA].flatMap((personId) =>
+      tage.map((tag) => ({ personId, tag, ort: `${tag}|6|${personId}` })),
+    );
+    const folge = (o: Partial<FolgeLage['regel']>, vollstaendig = true): FolgeLage => ({
+      regel: { an: false, max: 1, ...o },
+      basis,
+      sicht: () => ({ vollstaendig, diensttage: tage, davorEnde: true, danachEnde: true }),
+    });
+    for (const name of Object.keys(SZENARIEN)) {
+      it(`${name}: Folge aus (mit Einsätzen und max 1)`, () => {
+        expect(ergebnisVon(name, undefined, folge({ an: false }))).toEqual(
+          (ERWARTET as Record<string, unknown>)[name],
+        );
+      });
+      it(`${name}: Folge an, aber nicht vollständig bekannt – ohne Wirkung (nur die Anzeige-Angabe fehlt)`, () => {
+        const r = ergebnisVon(name, undefined, folge({ an: true }, false));
+        const ohneFolge = JSON.parse(
+          JSON.stringify(r, (k, v) => (k === 'folge' ? undefined : v)),
+        ) as unknown;
+        expect(ohneFolge).toEqual((ERWARTET as Record<string, unknown>)[name]);
+      });
+    }
+    it('Gegenprobe-Schutz: Folge an und vollständig ändert das Ergebnis (der Test kann fehlschlagen)', () => {
+      const viele = Object.keys(SZENARIEN).filter(
+        (n) =>
+          JSON.stringify(ergebnisVon(n, undefined, folge({ an: true }))) !==
+          JSON.stringify(ergebnisVon(n)),
+      );
+      expect(viele.length).toBeGreaterThan(0);
+    });
+  });
 
   it('Gegenprobe-Schutz: an: true mit Zählung ändert das Ergebnis (der Test kann fehlschlagen)', () => {
     const an: ZielLage = { ...gespeichertAus, regel: { ...gespeichertAus.regel, an: true } };

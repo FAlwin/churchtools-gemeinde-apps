@@ -1988,3 +1988,27 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 - **Historie:** Z1-2, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt 16.12.2026
 
 </details>
+
+### TF-ABLAUF-66 · Dienstplaner: „Wichtige Termine zuerst planen“
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo`, Technik: Stichwort „Gebetsabend“, ein Gottesdienst ausdrücklich „später“), ein Planer-Konto, eine Dienstgruppe mit mehreren Terminen und freien Plätzen. Eine Dienstgruppe **ohne** die Regel zum Vergleichen. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Der Zauberstab füllt die wichtigen Termine vor den anderen; sonst ändert sich nichts.
+
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter „Nicht zu oft hintereinander“ steht der Schalter **„Wichtige Termine zuerst planen“** (aus, mit einem Satz dazu). Einschalten: Erklärung, **„Zuerst, wenn der Name enthält:“**, ein Feld (Platzhalter „z. B. Weihnachten“) mit **„Hinzufügen“** und der Hinweis aufs Zauberstab-Fenster erscheinen.
+2. Ein Stichwort eintippen und mit **Enter** oder „Hinzufügen“ aufnehmen: Es steht als Wort mit ✕ da. Ein zu kurzes (1 Zeichen), zu langes (über 40), doppeltes (auch in anderer Schreibweise) oder das 21. Stichwort: Fehlertext am Feld, nichts wird aufgenommen. ✕ entfernt ein Wort. Speichern.
+3. **Planen › Matrix** (und „Personen“ und am Handy der Plan): Im Kopf der Termine, deren Name das Stichwort enthält, steht ein blaues **„zuerst“**. Eine Dienstgruppe ohne Regel zeigt nichts; vergangene Termine auch nicht. Zeigt der Plan mehrere planbare Dienstgruppen, steht „zuerst: Technik“ bzw. „zuerst: Technik, Musik“. In „Personen“ erklärt die Legende „zuerst“ und „später“.
+4. **Zauberstab** für die Gruppe öffnen: Das Band nennt „… · <Stichwort> zuerst“. Jeder Termin trägt am Kopf eine kleine Auswahl **zuerst · normal · später** (der Stichwort-Termin steht auf „zuerst“). Die Liste bleibt nach Datum geordnet. Wer sonst schon sein Ziel erreicht hätte, wird dem wichtigen Termin zugewiesen.
+5. Die Auswahl eines Termins ändern (z. B. einen anderen auf **„später“**): Die Vorschläge werden sofort neu gerechnet, von Hand gewählte Namen bleiben. Fenster schließen und wieder öffnen: Die Wahl ist gemerkt, im Kopf der Termine steht „später“ (grau).
+6. Das Merken scheitert (Netz aus beim Wählen): Die Wahl gilt im Fenster weiter, darunter steht **„Nicht gemerkt – gilt nur für dieses Mal.“** mit dem Grund. Nach dem Schließen ist sie weg.
+7. Eine Wahl im Fenster treffen, dann in den Einstellungen etwas anderes ändern (z. B. die Folge) und speichern: Die Wahl am Termin bleibt. Umgekehrt löscht das Fenster weder Ziel, noch Folge, noch die Stichwörter.
+8. Schalter wieder aus und speichern: Kein „zuerst“/„später“ mehr, keine Auswahl im Fenster, der Zauberstab rechnet wie vorher. Wieder einschalten: Die Wahlen stehen noch da.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/vorrang.ts`, `shared/dienstplan/vorrangSpeichern.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberstab.ts`, `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/vorrangMarken.ts`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/PersonenRaster.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/vorrang.test.ts`, `vorrangSpeichern.test.ts`, `zauberstab.vorrang.test.ts`, `zauberstab.ohneRegeln.test.ts`, `zauberRegelnSpeicher.test.ts` (Größe), `dienstplaner/src/useZielLage.vorrang.test.tsx`, `ZauberstabFach.vorrang.test.tsx`, `Planen.vorrang.test.tsx`, `EinstellungenSeite.vorrang.test.tsx`; von Hand bleiben das Aussehen und das echte Speichern in ChurchTools
+- **Historie:** Z1-3, Entscheidungen Alwin Dezember 2026
+
+</details>

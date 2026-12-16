@@ -1,0 +1,3 @@
+### Neu (Dienstplaner)
+
+- **Zauberstab: „Wichtige Termine zuerst planen“.** Planer können unter Einstellungen › Zauberstab je Dienstgruppe einschalten, dass der Zauberstab bestimmte Termine vor den anderen füllt – so bekommen sie ihre Leute, bevor das Ziel oder die Folge-Grenze erreicht ist. Welche Termine das sind, legen Stichwörter im Namen fest („Weihnachten“, „Ostern“ …) oder eine kleine Auswahl „zuerst · normal · später“ am Kopf des Termins im Zauberstab-Fenster; die Wahl wirkt sofort und wird gemerkt. In Matrix, „Personen“ und am Handy steht „zuerst“ bzw. „später“ im Kopf des Termins. Es ändert nur die Reihenfolge, in der gefüllt wird – sonst gilt weiter „früher zuerst“. Standardmäßig aus – dann rechnet und zeigt alles wie bisher.

@@ -161,7 +161,7 @@ describe('Zauberstab: Nicht zu oft hintereinander (Z1-2)', () => {
     const basis = [einsatz(ANNA, T[0]), einsatz(ANNA, T[1])];
     const p = platz('a', T[2], DREI);
     const ziel = (max: number | null): ZielLage => ({
-      regel: { ...standardRegeln().ziel, an: true, max } as ZielRegel,
+      regel: { ...standardRegeln().ziel, an: true, max },
       basis,
       vollstaendig: () => true,
     });

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { RohKandidat } from '@shared/dienstplan/werKann';
 import { standardRegeln, type VorrangRegel } from '@shared/dienstplan/zauberRegeln';
 import { ZauberstabFach, type ZauberZeile } from './ZauberstabFach';
 import { ladeWerKann } from './ladeWerKann';
 import { quelleMit } from './zielLage.testutil';
+import type { ZielQuelle } from './useZielLage';
 
 vi.mock('./ladeWerKann', () => ({ ladeWerKann: vi.fn(), vergissWerKann: vi.fn() }));
 const laden = vi.mocked(ladeWerKann);
@@ -28,7 +29,7 @@ const BEN = k(8, 'Ben', -5);
 const EINMAL = {
   ...standardRegeln().ziel,
   an: true,
-  monate: 3,
+  monate: 3 as const,
   zaehlen: 'tag' as const,
   min: 0,
   max: 1,
@@ -62,7 +63,7 @@ const REGEL: VorrangRegel = { an: true, woerter: ['Weihnacht'], termine: {} };
 
 function zeige(o: {
   vorrang?: VorrangRegel;
-  waehlen?: ReturnType<typeof vi.fn>;
+  waehlen?: Mock<ZielQuelle['vorrangWaehlen']>;
   uebernehmen?: () => Promise<void>;
 }) {
   const waehlen =
@@ -153,8 +154,8 @@ describe('Zauberstab-Fenster: Wichtige Termine zuerst (Z1-3)', () => {
 
   it('scheitert das Merken: die Wahl gilt im Fenster weiter, mit Hinweis und Grund', async () => {
     laden.mockResolvedValue([ANNA, BEN]);
-    const waehlen = vi.fn(() =>
-      Promise.resolve({ ok: false as const, grund: 'kein-recht' as const }),
+    const waehlen = vi.fn<ZielQuelle['vorrangWaehlen']>(() =>
+      Promise.resolve({ ok: false, grund: 'kein-recht' }),
     );
     zeige({ waehlen });
     await screen.findByText('2 Vorschläge');
@@ -167,8 +168,8 @@ describe('Zauberstab-Fenster: Wichtige Termine zuerst (Z1-3)', () => {
 
   it('nicht lesbar gespeicherte Regeln beim Merken: eigener Grund', async () => {
     laden.mockResolvedValue([ANNA, BEN]);
-    const waehlen = vi.fn(() =>
-      Promise.resolve({ ok: false as const, grund: 'unlesbar' as const }),
+    const waehlen = vi.fn<ZielQuelle['vorrangWaehlen']>(() =>
+      Promise.resolve({ ok: false, grund: 'unlesbar' }),
     );
     zeige({ waehlen });
     await screen.findByText('2 Vorschläge');

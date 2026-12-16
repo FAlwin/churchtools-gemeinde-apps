@@ -171,8 +171,8 @@ export function useZielLage({
   heute,
   ladeZeitraum,
   ladeRegeln = ladeZauberRegelnGemeinsam,
-  ladeRegelnFrisch = ladeZauberRegeln,
-  speichereRegeln = speichereZauberRegeln,
+  ladeRegelnFrisch,
+  speichereRegeln,
   ich = null,
 }: {
   /** Der sichtbare Plan – ein neuer verwirft die geladenen Blöcke. */
@@ -184,7 +184,7 @@ export function useZielLage({
   /** Ohne Lader gibt es keine Blöcke: Eine Gruppe mit Regel zählt dann „unvollständig“. */
   ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
   ladeRegeln?: ZauberRegelnLader;
-  /** Zum Merken einer Wahl: **frisch** lesen, nie den gemeinsamen Leser (Z1-3). */
+  /** Zum Merken einer Wahl: **frisch** lesen, nie den gemeinsamen Leser (Z1-3). Ohne Angabe der echte Lader – erst beim Merken gebraucht. */
   ladeRegelnFrisch?: ZauberRegelnLader;
   speichereRegeln?: typeof speichereZauberRegeln;
   /** Wer speichert (aus den Entwürfen) – ohne sie wird nichts gemerkt. */
@@ -421,8 +421,9 @@ export function useZielLage({
       try {
         const r = await vorrangAendern(
           {
-            lesen: () => frischRef.current(g),
-            speichern: (neu, erwartet) => speicherRef.current(g, neu, von, erwartet),
+            lesen: () => (frischRef.current ?? ladeZauberRegeln)(g),
+            speichern: (neu, erwartet) =>
+              (speicherRef.current ?? speichereZauberRegeln)(g, neu, von, erwartet),
           },
           termin,
           stufe,

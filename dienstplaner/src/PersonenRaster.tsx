@@ -43,6 +43,8 @@ import type { ZielQuelle } from './useZielLage';
 import { FOLGE_NICHT_VOLLSTAENDIG } from './zielTexte';
 import { usePersonenDaten } from './usePersonenDaten';
 import { usePersonenAntworten } from './usePersonenAntworten';
+import { Etikett } from '@ui/bedienung/Etikett';
+import { VorrangEtiketten } from './VorrangEtiketten';
 import planen from './Planen.module.scss';
 import styles from './PersonenRaster.module.scss';
 
@@ -142,18 +144,21 @@ function Legende({
   tags,
   mitFarben,
   mitFolge,
+  mitVorrang,
 }: {
   tags: { name: string; kuerzel: string }[];
   mitFarben: boolean;
   /** Eine gezeigte Dienstgruppe hat „Nicht zu oft hintereinander“ an (Z1-2). */
   mitFolge: boolean;
+  /** Im Kopf eines Termins steht „zuerst“ oder „später“ (Z1-3). */
+  mitVorrang: boolean;
 }) {
   return (
     <div
       className={styles.legende}
       role="group"
       aria-label={
-        tags.length === 0 && !mitFolge
+        tags.length === 0 && !mitFolge && !mitVorrang
           ? 'Legende zu den Farben'
           : mitFarben
             ? 'Legende zu den Farben und Tags'
@@ -166,6 +171,18 @@ function Legende({
           <span className={styles.legendeEintrag}>
             <span className={styles.folge}>»3</span>
             zu oft hintereinander, hier der 3. Termin in Folge
+          </span>
+        </span>
+      )}
+      {mitVorrang && (
+        <span className={styles.legendeZeile}>
+          <span className={styles.legendeEintrag}>
+            <Etikett ton="blau">zuerst</Etikett>
+            wird beim automatischen Planen zuerst gefüllt
+          </span>
+          <span className={styles.legendeEintrag}>
+            <Etikett>später</Etikett>
+            zuletzt
           </span>
         </span>
       )}
@@ -395,6 +412,9 @@ export function PersonenRaster({
     raster.blocks.some(
       (b) => b.dienst.dienstgruppeId !== null && ziel.folge(b.dienst.dienstgruppeId) !== undefined,
     );
+  // „zuerst“/„später“ im Terminkopf (Z1-3) – die Legende steht nur da, wo auch ein Etikett zu sehen ist.
+  const vorrangJe = spalten.map((i) => sicht.vorrang?.(i) ?? []);
+  const mitVorrang = vorrangJe.some((m) => m.length > 0);
   // Die Zeile der Matrix zu jedem Block – der Platz, auf den eingetragen wird, gehört zu ihr.
   const diensteDa = rasterDienste(plan, spalten, gruppen);
   const zeileJe = new Map<number, PlanZeile>(diensteDa.map((x) => [x.zeile.dienst.id, x.zeile]));
@@ -1025,11 +1045,13 @@ export function PersonenRaster({
       {antw.neuFehler && <FehlerKasten fehler={antw.neuFehler} onNochmal={antw.neuLaden} />}
       {(raster.antwortZahlen.some((z) => z !== null) ||
         raster.tagLegende.length > 0 ||
-        mitFolge) && (
+        mitFolge ||
+        mitVorrang) && (
         <Legende
           tags={raster.tagLegende}
           mitFarben={raster.antwortZahlen.some((z) => z !== null)}
           mitFolge={mitFolge}
+          mitVorrang={mitVorrang}
         />
       )}
       {/* Ziehen (PL-2): nur im Modus „Liste bearbeiten“ tragen die Zeilen einen Griff; ohne ihn bleibt der Rahmen leer. */}
@@ -1068,6 +1090,7 @@ export function PersonenRaster({
                     <b>{tagKurz(s.tag)}</b>
                     {s.name}
                     <i>{s.abgesagt ? 'abgesagt' : `${s.uhrzeit} Uhr`}</i>
+                    <VorrangEtiketten marken={vorrangJe[pos]} />
                     {raster.antwortZahlen[pos] && (
                       <b className={styles.antwortZahl}>{zahlenText(raster.antwortZahlen[pos])}</b>
                     )}

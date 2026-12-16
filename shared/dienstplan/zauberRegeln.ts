@@ -51,14 +51,27 @@ export interface ZielRegel {
   personen: Record<string, [number | null, number | null]>;
 }
 
+/**
+ * **„Nicht zu oft hintereinander“** (Z1-2): höchstens `max` Termine in Folge. Gezählt wird über die **Diensttage der
+ * Dienstgruppe** (`folge.ts`). Ausgeschaltet (`an: false`, der Standard) hat die Regel keine Wirkung.
+ */
+export interface FolgeRegel {
+  an: boolean;
+  max: number;
+}
+
 export interface ZauberRegeln {
   ziel: ZielRegel;
+  folge: FolgeRegel;
 }
 
 export const GRENZE_ZAHL = 99;
+/** Höchstens so viele Termine in Folge lassen sich einstellen (1 bis hier). */
+export const GRENZE_FOLGE = 12;
 
 export const standardRegeln = (): ZauberRegeln => ({
   ziel: { an: false, monate: 3, zaehlen: 'tag', min: 0, max: null, personen: {} },
+  folge: { an: false, max: 2 },
 });
 
 // ── Lesen ───────────────────────────────────────────────────────────────────
@@ -81,12 +94,20 @@ const zielSchema = z
   .refine((r) => r.max === null || r.min <= r.max)
   .refine((r) => Object.values(r.personen).every(([a, b]) => a === null || b === null || a <= b));
 
-const regelnSchema = z.strictObject({ ziel: zielSchema.default(() => standardRegeln().ziel) });
+const folgeSchema = z.strictObject({
+  an: z.boolean(),
+  max: z.number().int().min(1).max(GRENZE_FOLGE),
+});
+
+const regelnSchema = z.strictObject({
+  ziel: zielSchema.default(() => standardRegeln().ziel),
+  folge: folgeSchema.default(() => standardRegeln().folge),
+});
 
 /**
  * Gespeicherte Regeln – `null`, wenn sie nicht diese Form haben (Zahlen außerhalb 0..99, unbekanntes Feld, Mindestwert über
- * dem Höchstwert …). **Nie halb gelesen** (wie `abfragenAus`). **Fehlt ein ganzer Teil** (heute nur `ziel`), gilt dessen
- * Standard.
+ * dem Höchstwert …). **Nie halb gelesen** (wie `abfragenAus`). **Fehlt ein ganzer Teil** (`ziel`, `folge` – ein Wert aus
+ * Z1-1 kennt nur `ziel`), gilt dessen Standard.
  */
 export function zauberRegelnAus(roh: unknown): ZauberRegeln | null {
   const r = regelnSchema.safeParse(roh);

@@ -97,6 +97,7 @@ describe('zauberRegelnAus', () => {
       max: null,
       personen: { '5': [null, 2] },
     },
+    folge: { an: true, max: 3 },
   };
   it('liest, was es geben darf – der Standard lesbar wie geschrieben', () => {
     expect(zauberRegelnAus(gut)).toEqual(gut);

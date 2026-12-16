@@ -9,6 +9,7 @@ import {
 import { standardRegeln, zauberRegelnAus, type ZauberRegeln } from './zauberRegeln';
 
 const mit = (teil: Partial<ZauberRegeln['ziel']>): ZauberRegeln => ({
+  ...standardRegeln(),
   ziel: { ...standardRegeln().ziel, an: true, ...teil },
 });
 

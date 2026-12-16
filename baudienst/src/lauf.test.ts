@@ -981,13 +981,16 @@ describe('lauf – Beiträge und Termine aus ChurchTools (W5-5-3)', () => {
             setTimeout(() => c.abort(new DOMException('Zeitgrenze', 'TimeoutError')), ms);
             return c.signal;
           });
-          let haengt = 0;
+          // Auf das Ereignis warten, nicht auf eine Zahl von Runden: Auf einem langsamen Rechner dauert der Weg dorthin länger.
+          let melden: (signal: AbortSignal) => void = () => {};
+          const haengt = new Promise<AbortSignal>((ja) => (melden = ja));
           let n = 0;
           w.netz.f = (url, init) => {
             if (!url.includes(muster) || ++n !== nr) return null;
-            haengt++;
+            const signal = init.signal as AbortSignal;
             return new Promise<Response>((_ja, nein) => {
-              init.signal?.addEventListener('abort', () => nein(init.signal?.reason as Error));
+              signal.addEventListener('abort', () => nein(signal.reason as Error));
+              melden(signal);
             });
           };
           let fertig = false;
@@ -995,11 +998,12 @@ describe('lauf – Beiträge und Termine aus ChurchTools (W5-5-3)', () => {
             fertig = true;
             return r;
           });
-          for (let i = 0; i < 500 && haengt === 0; i++) await new Promise((x) => setImmediate(x));
-          expect(haengt).toBe(1);
+          const signal = await Promise.race([haengt, p.then(() => null)]);
+          if (!signal) throw new Error('Der Lauf endete, ohne dass die Anfrage gestellt wurde.');
           await vi.advanceTimersByTimeAsync(ZEIT_MS - 1);
           await new Promise((x) => setImmediate(x));
-          expect(fertig).toBe(false); // vor Ablauf von ZEIT_MS hängt er noch
+          expect(signal.aborted).toBe(false); // vor Ablauf von ZEIT_MS hängt er noch
+          expect(fertig).toBe(false);
           await vi.advanceTimersByTimeAsync(1);
           const r = await p;
           vi.useRealTimers();

@@ -26,6 +26,7 @@
  */
 import { z } from 'zod';
 import { letzterTag, MONATE, MONATE_KURZ } from '../ct/datum';
+import { suchText } from '../organigramm/ansichten';
 import { ortSchluessel, type EntwurfZiel } from './entwuerfe';
 import { platzPerson } from './fokus';
 import {
@@ -60,18 +61,40 @@ export interface FolgeRegel {
   max: number;
 }
 
+/** Wie früh ein Termin im Zauberstab gefüllt wird (Z1-3): zuerst – normal – später. */
+export type VorrangStufe = 'zuerst' | 'normal' | 'spaeter';
+
+/**
+ * **„Wichtige Termine zuerst planen“** (Z1-3): Ändert nur die **Reihenfolge**, in der der Zauberstab die Termine füllt
+ * (`vorrang.ts`). Ausgeschaltet (`an: false`, der Standard) hat die Regel keine Wirkung.
+ *  - `woerter`: ein Termin, dessen Name eines davon enthält, kommt zuerst (Groß/Klein egal).
+ *  - `termine`: ausdrückliche Wahl je Termin – `eventId` (als Text) → `[Tag, Stufe]`. Der Tag dient nur zum Aufräumen
+ *    (Termine werden verschoben, alte Einträge fallen nach 60 Tagen weg).
+ */
+export interface VorrangRegel {
+  an: boolean;
+  woerter: string[];
+  termine: Record<string, [string, VorrangStufe]>;
+}
+
 export interface ZauberRegeln {
   ziel: ZielRegel;
   folge: FolgeRegel;
+  vorrang: VorrangRegel;
 }
 
 export const GRENZE_ZAHL = 99;
 /** Höchstens so viele Termine in Folge lassen sich einstellen (1 bis hier). */
 export const GRENZE_FOLGE = 12;
+/** Ein Stichwort für „zuerst“: so lang (getrimmt) und so viele. */
+export const WORT_MIN = 2;
+export const WORT_MAX = 40;
+export const MAX_WOERTER = 20;
 
 export const standardRegeln = (): ZauberRegeln => ({
   ziel: { an: false, monate: 3, zaehlen: 'tag', min: 0, max: null, personen: {} },
   folge: { an: false, max: 2 },
+  vorrang: { an: false, woerter: [], termine: {} },
 });
 
 // ── Lesen ───────────────────────────────────────────────────────────────────
@@ -99,15 +122,32 @@ const folgeSchema = z.strictObject({
   max: z.number().int().min(1).max(GRENZE_FOLGE),
 });
 
+const vorrangSchema = z
+  .strictObject({
+    an: z.boolean(),
+    woerter: z
+      .array(
+        z.string().refine((w) => w === w.trim() && w.length >= WORT_MIN && w.length <= WORT_MAX),
+      )
+      .max(MAX_WOERTER),
+    termine: z.record(
+      z.string().regex(/^[1-9]\d{0,9}$/),
+      z.tuple([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.enum(['zuerst', 'normal', 'spaeter'])]),
+    ),
+  })
+  // Keine Doppelten (Groß/Klein egal) – das schreiben wir nie.
+  .refine((v) => new Set(v.woerter.map((w) => suchText(w))).size === v.woerter.length);
+
 const regelnSchema = z.strictObject({
   ziel: zielSchema.default(() => standardRegeln().ziel),
   folge: folgeSchema.default(() => standardRegeln().folge),
+  vorrang: vorrangSchema.default(() => standardRegeln().vorrang),
 });
 
 /**
  * Gespeicherte Regeln – `null`, wenn sie nicht diese Form haben (Zahlen außerhalb 0..99, unbekanntes Feld, Mindestwert über
- * dem Höchstwert …). **Nie halb gelesen** (wie `abfragenAus`). **Fehlt ein ganzer Teil** (`ziel`, `folge` – ein Wert aus
- * Z1-1 kennt nur `ziel`), gilt dessen Standard.
+ * dem Höchstwert …). **Nie halb gelesen** (wie `abfragenAus`). **Fehlt ein ganzer Teil** (`ziel`, `folge`, `vorrang` – ein Wert
+ * aus Z1-1 kennt nur `ziel`), gilt dessen Standard.
  */
 export function zauberRegelnAus(roh: unknown): ZauberRegeln | null {
   const r = regelnSchema.safeParse(roh);

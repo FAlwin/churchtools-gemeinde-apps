@@ -48,6 +48,11 @@
  * (`laufGrund: 'zu-oft-in-folge'`, von Hand wählbar). **Alle Grenzen gelten – die strengere schließt aus.** Sind die Nachbartage
  * nicht vollständig bekannt (`sicht(tag).vollstaendig`), hat die Regel dort keine Wirkung. Das Ergebnisfeld `folge` gibt es nur
  * bei eingeschalteter Regel, genau wie `ziel`.
+ *
+ * **Wichtige Termine zuerst (Z1-3, Alwin 16.12.2026, Regeln in `vorrang.ts`):** Ändert nur die **Reihenfolge**, in der
+ * `vorschlagen` die Termine füllt (Option `vorrang`: zuerst – normal – später, sonst früher zuerst). Jeder Vorschlag zählt für
+ * die folgenden mit – wer früher gefüllt wird, nimmt Ziel, Folge und Abstände für die späteren mit (auch nach hinten: Die
+ * Folge-Prüfung schaut in beide Richtungen). Ohne die Option rechnet alles wie vorher (`zauberstab.ohneRegeln.test.ts`).
  */
 import { monateBis, tageBis } from '../ct/datum';
 import { antwortStufe, STUFEN, type AntwortStufe, type ZellenAntwort } from './personenAntworten';
@@ -58,10 +63,12 @@ import {
   zielFuer,
   zielZahl,
   type FolgeRegel,
+  type VorrangStufe,
   type ZielEinsatz,
   type ZielRegel,
 } from './zauberRegeln';
 import { einsatzTageVon, folgeLaenge, folgeUm, type FolgeSicht } from './folge';
+import { VORRANG_RANG } from './vorrang';
 
 /** Ab hier nimmt der Zauberstab niemanden (ChurchTools: `if (-100 < e)`). */
 export const GRENZE = -100;
@@ -311,6 +318,12 @@ export function vorschlagen(
     fest?: ReadonlyMap<string, number | null>;
     ziel?: ZielLage;
     folge?: FolgeLage;
+    /**
+     * „Wichtige Termine zuerst“ (Z1-3): die Stufe des Termins eines Platzes. Ändert **nur die Reihenfolge der Rechnung** –
+     * zuerst, normal, später (stabil: innerhalb einer Stufe bleibt die übergebene Reihenfolge). Das Ergebnis hat weiter
+     * die Plätze in der übergebenen Reihenfolge. Ohne Angabe rechnet alles wie vorher.
+     */
+    vorrang?: (platz: ZauberPlatz) => VorrangStufe;
   } = {},
 ): Map<string, number | null> {
   const fest = o.fest ?? new Map<string, number | null>();
@@ -319,15 +332,26 @@ export function vorschlagen(
     const person = fest.get(p.schluessel);
     if (person != null) lauf.push({ personId: person, tag: p.tag, ort: p.schluessel });
   }
-  const ergebnis = new Map<string, number | null>();
-  for (const p of plaetze) {
+  // Die Reihenfolge der Rechnung (nur hier): nach Stufe, stabil.
+  const stufe = o.vorrang;
+  const reihe = stufe
+    ? plaetze
+        .map((p, i) => ({ p, i, rang: VORRANG_RANG[stufe(p)] }))
+        .sort((a, b) => a.rang - b.rang || a.i - b.i)
+        .map((x) => x.p)
+    : plaetze;
+  const gerechnet = new Map<string, number | null>();
+  for (const p of reihe) {
     if (fest.has(p.schluessel)) {
-      ergebnis.set(p.schluessel, fest.get(p.schluessel) ?? null);
+      gerechnet.set(p.schluessel, fest.get(p.schluessel) ?? null);
       continue;
     }
     const beste = bewerte(p, lauf, { ziel: o.ziel, folge: o.folge }).find((k) => k.passt) ?? null;
-    ergebnis.set(p.schluessel, beste?.personId ?? null);
+    gerechnet.set(p.schluessel, beste?.personId ?? null);
     if (beste) lauf.push({ personId: beste.personId, tag: p.tag, ort: p.schluessel });
   }
+  // Das Ergebnis in der Reihenfolge der übergebenen Plätze (nicht der Rechnung).
+  const ergebnis = new Map<string, number | null>();
+  for (const p of plaetze) ergebnis.set(p.schluessel, gerechnet.get(p.schluessel) ?? null);
   return ergebnis;
 }

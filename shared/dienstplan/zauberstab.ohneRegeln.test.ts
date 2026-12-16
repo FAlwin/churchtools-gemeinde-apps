@@ -13,7 +13,8 @@ import {
   type ZauberPlatz,
   type ZielLage,
 } from './zauberstab';
-import { standardRegeln } from './zauberRegeln';
+import { standardRegeln, type VorrangRegel, type VorrangStufe } from './zauberRegeln';
+import { vorrangStufe } from './vorrang';
 
 /**
  * **Der Zauberstab ohne Regeln rechnet wie vor Z1-1** (Alwin 15.12.2026: „ohne Einstellung exakt wie heute“). Die
@@ -182,10 +183,20 @@ const SZENARIEN: Record<string, () => Szenario> = {
 };
 
 /** Der ganze Lauf eines Szenarios als reine Daten: Wahl je Platz und die volle Bewertung je Platz. */
-export function ergebnisVon(name: string, ziel?: ZielLage, folge?: FolgeLage) {
+export function ergebnisVon(
+  name: string,
+  ziel?: ZielLage,
+  folge?: FolgeLage,
+  vorrang?: (platz: ZauberPlatz) => VorrangStufe,
+) {
   const s = SZENARIEN[name]();
   const opt = { ...(ziel ? { ziel } : {}), ...(folge ? { folge } : {}) };
-  const vor = vorschlagen(s.plaetze, { eingeplant: s.eingeplant, fest: s.fest, ...opt });
+  const vor = vorschlagen(s.plaetze, {
+    eingeplant: s.eingeplant,
+    fest: s.fest,
+    ...opt,
+    ...(vorrang ? { vorrang } : {}),
+  });
   return {
     vorschlag: [...vor.entries()],
     bewertet: Object.fromEntries(
@@ -296,5 +307,50 @@ describe('Zauberstab ohne Regeln – unverändert (Z1-1)', () => {
       (n) => JSON.stringify(ergebnisVon(n, an)) !== JSON.stringify(ergebnisVon(n)),
     );
     expect(viele.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Wichtige Termine zuerst (Z1-3): aus = wie bisher', () => {
+  /** Eine ausgeschaltete Regel mit Wörtern und Wahlen für ALLE Termine der Szenarien – sie darf nichts bewirken. */
+  const aus: VorrangRegel = {
+    an: false,
+    woerter: ['Gottesdienst', 'Weihnachten'],
+    termine: {},
+  };
+  const stufeVon = (regel: VorrangRegel) => (p: ZauberPlatz) =>
+    vorrangStufe(regel, { id: p.terminId, name: 'Gottesdienst Weihnachten' });
+  const mitWahlen = (an: boolean): VorrangRegel => ({
+    an,
+    woerter: aus.woerter,
+    termine: Object.fromEntries(
+      Object.keys(SZENARIEN).flatMap((n) =>
+        SZENARIEN[n]().plaetze.map((p) => [String(p.terminId), [p.tag, 'spaeter']] as const),
+      ),
+    ),
+  });
+
+  for (const name of Object.keys(SZENARIEN)) {
+    it(`${name}: Regel aus (Wörter und Wahlen vorhanden) rechnet wie ohne die Option`, () => {
+      expect(ergebnisVon(name, undefined, undefined, stufeVon(mitWahlen(false)))).toEqual(
+        (ERWARTET as Record<string, unknown>)[name],
+      );
+    });
+    it(`${name}: alle Termine „normal“ ändert nichts (stabile Reihenfolge)`, () => {
+      expect(ergebnisVon(name, undefined, undefined, () => 'normal')).toEqual(
+        (ERWARTET as Record<string, unknown>)[name],
+      );
+    });
+  }
+
+  it('Gegenprobe-Schutz: dieselben Wahlen bei eingeschalteter Regel ändern etwas (der Test kann fehlschlagen)', () => {
+    // Alle „später“ ändert die Reihenfolge nicht (alle gleich) – darum: der erste Termin „zuerst“, alle anderen normal.
+    const ersterZuerst = (p: ZauberPlatz) =>
+      p.tag >= '2026-11-15' ? ('zuerst' as const) : ('normal' as const);
+    const geaendert = Object.keys(SZENARIEN).filter(
+      (n) =>
+        JSON.stringify(ergebnisVon(n, undefined, undefined, ersterZuerst)) !==
+        JSON.stringify(ergebnisVon(n)),
+    );
+    expect(geaendert.length).toBeGreaterThan(0);
   });
 });

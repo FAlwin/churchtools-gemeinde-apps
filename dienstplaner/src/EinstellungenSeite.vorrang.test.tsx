@@ -278,6 +278,7 @@ describe('Einstellungen und Zauberstab-Fenster löschen einander nichts (Z1-3)',
     ziel: { ...standardRegeln().ziel, an: true, min: 1, max: 3, personen: { '8': [2, null] } },
     folge: { an: true, max: 3 },
     vorrang: { an: true, woerter: ['Weihnacht'], termine: { ...TERMINE } },
+    sperren: standardRegeln().sperren,
   });
 
   it('Einstellungen speichern (hier: Folge ändern) lässt die Wahlen der Termine und die Wörter stehen', async () => {

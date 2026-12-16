@@ -77,10 +77,23 @@ export interface VorrangRegel {
   termine: Record<string, [string, VorrangStufe]>;
 }
 
+/**
+ * **„Gesperrte Plätze“** (Z2, `sperren.ts`): Was mit einer Sperre geschieht, wenn jemand an dem Platz eingetragen wird.
+ *  - `bleibt: true` (Standard): Die Sperre bleibt, auch wenn jemand eingetragen wird – nach einer Absage ist der Platz wieder
+ *    gesperrt, der Zauberstab füllt ihn nicht.
+ *  - `bleibt: false`: Die Sperre endet, sobald der Eintrag gesendet ist.
+ * Anders als die übrigen Teile hat sie **keinen Schalter `an`**: Ob Plätze gesperrt sind, steht in den Sperren selbst; die
+ * Regel sagt nur, wie lange.
+ */
+export interface SperrenRegel {
+  bleibt: boolean;
+}
+
 export interface ZauberRegeln {
   ziel: ZielRegel;
   folge: FolgeRegel;
   vorrang: VorrangRegel;
+  sperren: SperrenRegel;
 }
 
 export const GRENZE_ZAHL = 99;
@@ -95,6 +108,7 @@ export const standardRegeln = (): ZauberRegeln => ({
   ziel: { an: false, monate: 3, zaehlen: 'tag', min: 0, max: null, personen: {} },
   folge: { an: false, max: 2 },
   vorrang: { an: false, woerter: [], termine: {} },
+  sperren: { bleibt: true },
 });
 
 // ── Lesen ───────────────────────────────────────────────────────────────────
@@ -138,16 +152,19 @@ const vorrangSchema = z
   // Keine Doppelten (Groß/Klein egal) – das schreiben wir nie.
   .refine((v) => new Set(v.woerter.map((w) => suchText(w))).size === v.woerter.length);
 
+const sperrenSchema = z.strictObject({ bleibt: z.boolean() });
+
 const regelnSchema = z.strictObject({
   ziel: zielSchema.default(() => standardRegeln().ziel),
   folge: folgeSchema.default(() => standardRegeln().folge),
   vorrang: vorrangSchema.default(() => standardRegeln().vorrang),
+  sperren: sperrenSchema.default(() => standardRegeln().sperren),
 });
 
 /**
  * Gespeicherte Regeln – `null`, wenn sie nicht diese Form haben (Zahlen außerhalb 0..99, unbekanntes Feld, Mindestwert über
- * dem Höchstwert …). **Nie halb gelesen** (wie `abfragenAus`). **Fehlt ein ganzer Teil** (`ziel`, `folge`, `vorrang` – ein Wert
- * aus Z1-1 kennt nur `ziel`), gilt dessen Standard.
+ * dem Höchstwert …). **Nie halb gelesen** (wie `abfragenAus`). **Fehlt ein ganzer Teil** (`ziel`, `folge`, `vorrang`, `sperren` – ein
+ * Wert aus Z1-1 kennt nur `ziel`), gilt dessen Standard.
  */
 export function zauberRegelnAus(roh: unknown): ZauberRegeln | null {
   const r = regelnSchema.safeParse(roh);

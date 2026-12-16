@@ -151,6 +151,13 @@ export interface ZielQuelle {
     termin: VorrangTermin & { tag: string },
     stufe: VorrangStufe,
   ) => Promise<VorrangErgebnis>;
+  /**
+   * „Gesperrte Plätze“ (Z2): Bleibt die Sperre, auch wenn jemand eingetragen wird (`ZauberRegeln.sperren.bleibt`)? Gilt auch,
+   * wenn alle anderen Regeln aus sind (`regel` sagt dann `aus`) – die Sperre hängt an keinem ihrer Schalter. **Noch nicht
+   * geladen oder nicht lesbar: `true`** (nichts öffnen, was man nicht weiß). Keine zusätzliche Anfrage: Der Wert kommt aus den
+   * ohnehin geladenen Regeln (`bereit`); ein Aufrufer, der ihn braucht, lässt die Gruppe vorher laden.
+   */
+  sperreBleibt: (gruppeId: number) => boolean;
 }
 
 const schl = (b: Pick<ZielBlock, 'von' | 'bis'>) => `${b.von}|${b.bis}`;
@@ -192,6 +199,8 @@ export function useZielLage({
 }): ZielQuelle {
   const [tick, setTick] = useState(0);
   const regelRef = useRef(new Map<number, RegelLage>());
+  /** „Sperre bleibt“ je Gruppe, aus denselben Regeln – nur, was gelesen oder gespeichert wurde (sonst `true`). */
+  const sperreRef = useRef(new Map<number, boolean>());
   const blockRef = useRef(new Map<string, BlockLage>());
   const regelP = useRef(new Map<number, Promise<void>>());
   const blockP = useRef(new Map<string, Promise<void>>());
@@ -236,10 +245,13 @@ export function useZielLage({
           g,
           stand.fehler || stand.unlesbar ? { art: 'fehler' } : regelLageAus(stand.inhalt),
         );
+        if (stand.fehler || stand.unlesbar) sperreRef.current.delete(g);
+        else sperreRef.current.set(g, stand.inhalt.sperren.bleibt);
         neuZeichnen();
       },
       () => {
         regelRef.current.set(g, { art: 'fehler' });
+        sperreRef.current.delete(g);
         neuZeichnen();
       },
     );
@@ -432,6 +444,7 @@ export function useZielLage({
         // Nur was nachgelesen dasteht, gilt: Der Stand dieser Quelle wird sofort der gespeicherte.
         if (r.ok && lebt.current) {
           regelRef.current.set(g, regelLageAus(r.regeln));
+          sperreRef.current.set(g, r.regeln.sperren.bleibt);
           neuZeichnen();
         }
         return r;
@@ -514,6 +527,7 @@ export function useZielLage({
       },
       vorrang: vorrangRegel,
       vorrangWaehlen: vorrangMerken,
+      sperreBleibt: (g) => sperreRef.current.get(g) ?? true,
       folgeStand: (g, tag) => {
         const f = folgeRegel(g);
         if (!f) return null;

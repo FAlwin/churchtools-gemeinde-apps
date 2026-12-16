@@ -99,6 +99,7 @@ describe('zauberRegelnAus', () => {
     },
     folge: { an: true, max: 3 },
     vorrang: standardRegeln().vorrang,
+    sperren: standardRegeln().sperren,
   };
   it('liest, was es geben darf – der Standard lesbar wie geschrieben', () => {
     expect(zauberRegelnAus(gut)).toEqual(gut);

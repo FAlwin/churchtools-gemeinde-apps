@@ -257,6 +257,7 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
       folge: { an: false, max: 2 },
       // „Wichtige Termine zuerst“ (Z1-3) bleibt aus und wird mit dem Standard geschrieben.
       vorrang: { an: false, woerter: [], termine: {} },
+      sperren: { bleibt: true },
     });
     // Das Gespeicherte ist genau das, was der Leser wieder annimmt.
     expect(zauberRegelnAus(neu)).toEqual(neu);

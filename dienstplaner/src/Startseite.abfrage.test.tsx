@@ -144,6 +144,7 @@ beforeEach(() => {
     entwuerfe: new Map(),
     gruppeJe: new Map(),
     personenlisten: new Map(),
+    sperren: new Map(),
   });
 });
 

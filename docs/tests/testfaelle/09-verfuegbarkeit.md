@@ -182,7 +182,7 @@ Filter noch so.
    getönt und trägt eine **1**.
 4. Zusätzlich **„Sonstige“** abhaken: Nur noch Gottesdienste (auch „Gottesdienst mit Abendmahl“), der Knopf trägt
    **2**. Beide wieder anhaken → alles ist zu sehen, keine Zahl.
-5. Alle abhaken → „Kein Termin in diesem Zeitraum.“ – der Filter ist sichtbar aktiv.
+5. Alle abhaken oder „Keine“ tippen → „Nichts eingeblendet …“ – der Filter ist sichtbar aktiv; „Alle“ zeigt alles wieder.
 6. **Häkchen bleibt:** Einen Gottesdienst als abwesend abhaken (Leiste „Speichern" erscheint), dann „Gottesdienst“
    im Filter abhaken: Die Leiste bleibt. Wieder anhaken: Der Haken „Abwesend“ steht noch.
 7. **Merken:** „Gebetsabend“ abhaken, App schließen und neu öffnen → der Filter steht noch so.

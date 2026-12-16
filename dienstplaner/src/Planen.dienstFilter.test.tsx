@@ -133,6 +133,34 @@ describe('Filter-Menü: Dienste unter der Gruppe', () => {
   });
 });
 
+describe('Filter-Menü: „Alle | Keine“ unter den Gruppen (16.12.2026)', () => {
+  const kurz = (name: string) =>
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Gruppen' })).getByRole('button', { name }),
+    );
+
+  it('„Keine“ hakt alle Gruppen und Dienste ab; danach zeigt ein Haken nur diesen Dienst', () => {
+    zeige({ ausgeblendeteDienste: [7] });
+    filter();
+    kurz('Keine');
+    expect(gemerkt().ausgeblendeteGruppen).toEqual(['3', '4']);
+    expect(gemerkt().ausgeblendeteDienste).toEqual([]);
+    expect(screen.getByText(/^Nichts eingeblendet/)).toBeTruthy();
+    fireEvent.click(haken('Technik: Bild'));
+    expect(hatZeile('Bild')).toBe(true);
+    expect(hatZeile('Ton')).toBe(false);
+  });
+
+  it('„Alle“ zeigt auch einzeln abgehakte Dienste wieder', () => {
+    zeige({ ausgeblendeteGruppen: ['4'], ausgeblendeteDienste: [7] });
+    filter();
+    kurz('Alle');
+    expect(haken('Technik: Bild').checked).toBe(true);
+    expect(haken('Musik').checked).toBe(true);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
+  });
+});
+
 describe('Matrix', () => {
   it('ein ausgeblendeter Dienst hat keine Zeile; die anderen Dienste der Gruppe bleiben', () => {
     zeige({ ausgeblendeteDienste: [7] });

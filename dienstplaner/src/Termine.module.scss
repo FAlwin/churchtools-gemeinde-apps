@@ -118,7 +118,7 @@
   justify-content: center;
 }
 
-// Leere Liste (B4): ein fetter Satz, darunter ein Link zu „Alle“ – oder nur der Satz „Keine Termine für diese Auswahl.“
+// Leere Liste (B4): ein fetter Satz, darunter ein Link zu „Alle“ – oder nur ein Satz (nichts da, nichts eingeblendet)
 .leer {
   display: flex;
   flex-direction: column;

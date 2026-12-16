@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { FilterKnopf } from './FilterKnopf';
-import { eineWahl } from './filterAbschnitt';
+import { alleKeine, eineWahl } from './filterAbschnitt';
 
 /** Wie Termine und Planen: der Aufrufer hält die Liste der ausgeschalteten Werte. */
 function Mit({ start = [] as string[], gruppen = ['Programm', 'Technik'] }) {
@@ -329,5 +329,20 @@ describe('FilterKnopf – eine Wahl und Abkürzungen (Organigramm, B5)', () => {
     expect(screen.getByRole('button', { name: 'Filter, 1 ausgeblendet' })).toBeTruthy();
     fireEvent.click(rollen.getByRole('button', { name: 'Alle' }));
     expect(ausgabe()).toBe('aus|');
+  });
+});
+
+describe('alleKeine – Kurzwege „Alle | Keine“', () => {
+  it('„Keine“ behält, was schon aus ist und gerade nicht zur Wahl steht; „Alle“ leert die Liste', () => {
+    const onAus = vi.fn();
+    const [alle, keine] = alleKeine(
+      ['Gottesdienst', 'Gebetsabend'].map((t) => ({ wert: t, text: t })),
+      ['Gebetsabend', 'Weihnachten'],
+      onAus,
+    );
+    keine.onClick();
+    expect(onAus).toHaveBeenLastCalledWith(['Gottesdienst', 'Gebetsabend', 'Weihnachten']);
+    alle.onClick();
+    expect(onAus).toHaveBeenLastCalledWith([]);
   });
 });

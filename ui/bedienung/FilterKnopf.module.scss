@@ -76,11 +76,21 @@
   right: 0;
   min-width: 230px;
   max-width: min(320px, calc(100vw - 32px));
+  // Viele Gruppen mit Diensten (Planen): Das Menü scrollt in sich, statt unten aus dem Bild zu ragen (16.12.2026).
+  // Am Ende scrollt die Seite weiter (kein `overscroll-behavior`) – so ist auch im flachen Querformat alles erreichbar.
+  max-height: 70vh;
+  overflow-y: auto;
   padding: 8px 12px 10px;
   border: 1px solid var(--border);
   border-radius: var(--r-card);
   background: var(--surface2);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+
+  // Am Handy niedriger: Darüber steht ChurchTools' Kopfzeile, darunter die feste Leiste – bei 70vh lagen „Alle | Keine“ der
+  // Gruppen dahinter (Test-Instanz 16.12.2026, 375 × 667). `dvh` rechnet die Leisten des Browsers ab.
+  @media (max-width: 759px) {
+    max-height: 60dvh;
+  }
 }
 
 .abschnitt {

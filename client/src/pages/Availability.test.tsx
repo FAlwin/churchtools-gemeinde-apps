@@ -574,7 +574,9 @@ describe('Abwesenheiten – Termin-Filter (#400, seit 28.10.2026 mit Häkchen wi
     oeffne();
     fireEvent.click(haken('Gottesdienst'));
     fireEvent.click(haken('Jugend'));
-    expect(screen.getByText('Kein Termin in diesem Zeitraum.')).not.toBeNull();
+    // Es gibt Termine, nur keinen gezeigten – „Kein Termin in diesem Zeitraum“ wäre falsch (16.12.2026).
+    expect(screen.getByText(/^Nichts eingeblendet/)).not.toBeNull();
+    expect(screen.queryByText('Kein Termin in diesem Zeitraum.')).toBeNull();
     expect(filter().getAttribute('aria-label')).toBe('Filter, 2 ausgeblendet');
   });
 

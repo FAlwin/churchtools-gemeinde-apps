@@ -92,7 +92,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     titel: 'Ansicht',
     punkte: [
       'Schraffiert = abwesend, rot umrandet = abwesend und trotzdem eingeteilt.',
-      'Filter: auch einzelne Dienste ausblenden.',
+      'Filter: auch einzelne Dienste ausblenden. „Keine“ hakt alles ab – dann nur anhaken, was du sehen willst.',
       'Fokus („Person hervorheben“): alle Einsätze einer Person gelb umrandet.',
     ],
   },
@@ -110,7 +110,7 @@ export const HILFE_DIENSTE: readonly HilfeAbschnitt[] = [
     titel: 'Werkzeugzeile',
     punkte: [
       'Links „Meine | Alle“, rechts Filter und „Mehr“ (drei Punkte).',
-      'Im Filter lassen sich Kalender und Terminarten ausblenden.',
+      'Im Filter lassen sich Kalender und Terminarten ausblenden, mit „Alle“ und „Keine“ auf einmal.',
       'Bei „Meine“ steht im Menü „Mehr“ der Eintrag „Teilen“: alle kommenden eigenen Dienste als PDF.',
       'Ist die Liste leer, führt „Alle Termine zeigen“ direkt zu „Alle“; „Weitere Wochen laden“ steht unter der Liste.',
     ],

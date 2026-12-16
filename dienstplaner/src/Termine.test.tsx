@@ -136,6 +136,46 @@ describe('Termine (E3-2)', () => {
     expect(titel()).toEqual(['Gottesdienst', 'Gottesdienst', 'Ostergottesdienst']);
   });
 
+  it('„Alle | Keine“ je Abschnitt: „Keine“ hakt ab, dann eins anhaken; „Alle“ holt alles zurück', () => {
+    const GD = { id: 1, name: 'Gottesdienste' };
+    const GV = { id: 2, name: 'Gemeindeveranstaltungen' };
+    zeige(true, undefined, [
+      z(1, 'Gottesdienst', '2026-10-18', { kalender: GD }),
+      z(2, 'Gebetsabend', '2026-10-21', { kalender: GV }),
+      z(3, 'Gottesdienst', '2026-11-01', { kalender: GD }),
+      z(4, 'Gebetsabend', '2026-11-04', { kalender: GV }),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Alle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const im = (abschnitt: string) => within(screen.getByRole('group', { name: abschnitt }));
+    fireEvent.click(im('Veranstaltungen').getByRole('button', { name: 'Keine' }));
+    expect(titel()).toEqual([]);
+    expect(screen.getByText(/^Nichts eingeblendet/)).toBeTruthy();
+    fireEvent.click(im('Veranstaltungen').getByRole('checkbox', { name: 'Gebetsabend' }));
+    expect(titel()).toEqual(['Gebetsabend', 'Gebetsabend']);
+    fireEvent.click(im('Veranstaltungen').getByRole('button', { name: 'Alle' }));
+    expect(titel()).toHaveLength(4);
+    // Ohne Kalender gibt es keine Veranstaltungen zu wählen – „Alle“ bringt den Abschnitt zurück.
+    fireEvent.click(im('Kalender').getByRole('button', { name: 'Keine' }));
+    expect(titel()).toEqual([]);
+    expect(screen.queryByRole('group', { name: 'Veranstaltungen' })).toBeNull();
+    fireEvent.click(im('Kalender').getByRole('button', { name: 'Alle' }));
+    expect(titel()).toHaveLength(4);
+    expect(im('Veranstaltungen').getAllByRole('checkbox')).toHaveLength(2);
+  });
+
+  it('„Meine“ und alles abgehakt: „nichts eingeblendet“, nicht „du hast keine Dienste“', () => {
+    zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Veranstaltungen' })).getByRole('button', {
+        name: 'Keine',
+      }),
+    );
+    expect(screen.getByText(/^Nichts eingeblendet/)).toBeTruthy();
+    expect(screen.queryByText(/hast du keine Dienste/)).toBeNull();
+  });
+
   it('nur ein Kalender (oder keiner bekannt) → kein Abschnitt „Kalender“', () => {
     zeige();
     fireEvent.click(screen.getByRole('button', { name: 'Alle' }));

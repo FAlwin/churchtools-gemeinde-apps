@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { diensteAus } from '../ct/dienste';
 import { planAus, terminStand, type Plan } from './plan';
 import {
+  ALLES_GEZEIGT,
   dienstAus,
   dienstUmschalten,
   gezeigteGruppen,
   gruppenStand,
   gruppeUmschalten,
+  keineGruppe,
   type PlanAus,
 } from './planFilter';
 import type { RohTermin } from './termine';
@@ -162,5 +164,18 @@ describe('Umschalten im Menü', () => {
     expect(neu.gruppen).toEqual([]);
     expect([...neu.dienste].sort()).toEqual([6, 8]);
     expect(namen(gezeigteGruppen(PLAN, neu)[0])).toEqual(['Bild']);
+  });
+
+  it('„Keine“: keine Gruppe mehr da, Einzelwahl aufgehoben; was nicht im Plan steht, bleibt gemerkt', () => {
+    const neu = keineGruppe(PLAN, { gruppen: ['99'], dienste: [7, 500] });
+    expect(gezeigteGruppen(PLAN, neu)).toEqual([]);
+    expect([...neu.gruppen].sort()).toEqual(['3', '4', '99']);
+    expect(neu.dienste).toEqual([500]);
+    // Danach eine Gruppe anhaken: sie steht mit allen Diensten da.
+    expect(namen(gezeigteGruppen(PLAN, gruppeUmschalten(technik, neu))[0])).toEqual(namen(technik));
+  });
+
+  it('„Alle“: jede Gruppe mit jedem Dienst', () => {
+    expect(gezeigteGruppen(PLAN, ALLES_GEZEIGT)).toEqual(PLAN.gruppen);
   });
 });

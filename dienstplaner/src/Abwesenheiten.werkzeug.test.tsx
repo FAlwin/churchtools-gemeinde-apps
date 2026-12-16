@@ -144,6 +144,19 @@ describe('Verfügbarkeit – Werkzeugzeile am Rechner (B4)', () => {
     expect(zeitraumText(z)).toMatch(/04\.11\. – 01\.12\.2026/);
   });
 
+  it('„Alle | Keine“ im Filter: „Keine“ blendet alle Termine aus und sagt es, „Alle“ zeigt sie wieder', async () => {
+    zeige();
+    const z = await zeile();
+    fireEvent.click(within(z).getByRole('button', { name: 'Filter' }));
+    const arten = within(screen.getByRole('group', { name: 'Veranstaltungen' }));
+    fireEvent.click(arten.getByRole('button', { name: 'Keine' }));
+    expect(screen.queryByText('Gebetsabend')).toBeNull();
+    expect(screen.getByText(/^Nichts eingeblendet/)).toBeTruthy();
+    fireEvent.click(arten.getByRole('button', { name: 'Alle' }));
+    expect(screen.getByText('Gebetsabend')).toBeTruthy();
+    expect(screen.queryByText(/^Nichts eingeblendet/)).toBeNull();
+  });
+
   it('der Filter hat das Wort „Filter“ und bietet die Veranstaltungen (Gottesdienst kommt zweimal vor)', async () => {
     zeige();
     const z = await zeile();

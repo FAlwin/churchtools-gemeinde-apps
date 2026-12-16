@@ -34,6 +34,7 @@ const zeile = (terminId: number, uhr: string, o: Partial<ZauberZeile> = {}): Zau
   nr: 1,
   von: 1,
   kopf: `So, 25.10. · Gottesdienst · ${uhr} Uhr`,
+  terminName: 'Gottesdienst',
   monatName: 'Oktober',
   index: null,
   gruppeId: 3,

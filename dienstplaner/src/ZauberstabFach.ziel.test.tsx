@@ -34,6 +34,7 @@ const ZEILE: ZauberZeile = {
   nr: 1,
   von: 1,
   kopf: 'So, 06.12. · Gottesdienst · 10:00 Uhr',
+  terminName: 'Gottesdienst',
   monatName: 'Dezember',
   index: 1,
   gruppeId: 3,
@@ -156,6 +157,7 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
       terminId: 51,
       tag: '2026-12-13',
       kopf: 'So, 13.12. · Gottesdienst · 10:00 Uhr',
+      terminName: 'Gottesdienst',
     };
     const regel = regelStand({ min: 0, max: 2 }).inhalt.ziel;
     zeige(
@@ -179,6 +181,7 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     terminId: 51,
     tag: '2026-12-13',
     kopf: 'So, 13.12. · Gottesdienst · 10:00 Uhr',
+    terminName: 'Gottesdienst',
   };
 
   it('„Neu vorschlagen“ rechnet mit dem Ziel: nach der Handwahl rückt wieder auf, wer unter dem Mindestwert liegt', async () => {

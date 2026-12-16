@@ -6,6 +6,7 @@ import type {
   Blocklaenge,
   ZielBlock,
   ZielGrenzen,
+  VorrangStufe,
   ZielRegel,
   Zaehlart,
 } from '@shared/dienstplan/zauberRegeln';
@@ -66,6 +67,25 @@ export const BLOCK_WAHL: { wert: Blocklaenge; label: string; bloecke: string }[]
 
 /** Die Folge-Regel im Band des Zauberstab-Fensters: „höchstens 2 in Folge“. */
 export const folgeSatz = (max: number): string => `höchstens ${max} in Folge`;
+
+/**
+ * „Wichtige Termine zuerst“ im Band des Zauberstab-Fensters: „Weihnachten, Ostern zuerst“ (bis drei Wörter, dann „+2“);
+ * ohne Wörter „wichtige Termine zuerst“ (nur die Wahlen am Termin).
+ */
+export const VORRANG_BAND_WOERTER = 3;
+export function vorrangSatz(woerter: readonly string[]): string {
+  if (woerter.length === 0) return 'wichtige Termine zuerst';
+  const mehr = woerter.length - VORRANG_BAND_WOERTER;
+  return `${woerter.slice(0, VORRANG_BAND_WOERTER).join(', ')}${mehr > 0 ? ` +${mehr}` : ''} zuerst`;
+}
+
+/** Die Worte der Auswahl am Kopf eines Termins. */
+export const VORRANG_STUFEN: readonly { stufe: VorrangStufe; text: string }[] = [
+  { stufe: 'zuerst', text: 'zuerst' },
+  { stufe: 'normal', text: 'normal' },
+  { stufe: 'spaeter', text: 'später' },
+];
+export const VORRANG_NICHT_GEMERKT = 'Nicht gemerkt – gilt nur für dieses Mal.';
 
 /** Das Zeichen im Raster, an der Matrix und am Platz: „»3“, bei womöglich längerer Folge „»3+“. */
 export const folgeZeichen = (position: number, plus: boolean): string =>

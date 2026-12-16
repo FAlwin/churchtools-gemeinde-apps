@@ -156,6 +156,7 @@ export function zauberZeilen(
           nr: n + 1,
           von: zelle.length,
           kopf: `${tagKurz(s.tag)} · ${s.name} · ${s.uhrzeit} Uhr`,
+          terminName: s.name,
           monatName: monatName(s.tag),
           index: p.index,
           gruppeId: zl.dienst.dienstgruppeId ?? 0,

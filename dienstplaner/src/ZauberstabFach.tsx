@@ -20,7 +20,14 @@ import {
 } from '@shared/dienstplan/personenAntworten';
 import type { EntwurfErgebnis } from '@shared/dienstplan/entwuerfe';
 import type { Belegung } from '@shared/dienstplan/einteilen';
-import { zielText, type FolgeRegel, type ZielRegel } from '@shared/dienstplan/zauberRegeln';
+import {
+  zielText,
+  type FolgeRegel,
+  type VorrangRegel,
+  type VorrangStufe,
+  type ZielRegel,
+} from '@shared/dienstplan/zauberRegeln';
+import { vorrangStufe } from '@shared/dienstplan/vorrang';
 import type { FolgeLage, ZielLage } from '@shared/dienstplan/zauberstab';
 import type { ZielQuelle } from './useZielLage';
 import {
@@ -30,6 +37,9 @@ import {
   folgeSatz,
   NICHT_VOLLSTAENDIG,
   regelSatz,
+  vorrangSatz,
+  VORRANG_NICHT_GEMERKT,
+  VORRANG_STUFEN,
 } from './zielTexte';
 import { abfrageSchluessel, ladeZauberstab } from './ladeZauberstab';
 import { grundText, type EntwurfAnschluss } from './ladeEntwuerfe';
@@ -53,6 +63,8 @@ export interface ZauberZeile {
   von: number;
   /** Überschrift des Termins, z. B. „So, 25.10. · Gottesdienst · 10:00 Uhr“ – Zeilen mit gleichem Kopf stehen zusammen. */
   kopf: string;
+  /** Der Name des Termins allein („Gottesdienst“) – für „Wichtige Termine zuerst“ (Stichwort, Auswahl am Kopf). */
+  terminName: string;
   /** „Oktober“ – für „N× im Oktober“. */
   monatName: string;
   /** Wo der Entwurf hinkommt: `index` des Platzes, die Dienstgruppe (Schublade) und was dort jetzt steht. */
@@ -93,6 +105,12 @@ function antwortenDes(
   );
 }
 
+/** Der Grund eines misslungenen Merkens in Worten (`grundText` kennt die Gründe der Entwürfe; dazu „unlesbar“). */
+const fehlerGrund = (grund: string): string =>
+  grund === 'unlesbar'
+    ? 'Die gespeicherten Regeln sind nicht lesbar – bitte in den Einstellungen nachsehen.'
+    : grundText(grund as Parameters<typeof grundText>[0]);
+
 /** Die Antwort aus „Verfügbarkeit“ als kurzer Text hinter dem Namen („Ja“, „Vielleicht – nur bis 12 Uhr“). */
 const antwortKurz = (k: Bewertet): string | null => (k.antwort ? antwortText(k.antwort) : null);
 
@@ -104,6 +122,8 @@ type ZielInfo =
       /** Das Ziel – `null`, wenn nur „Nicht zu oft hintereinander“ an ist (Z1-2). */
       regel: ZielRegel | null;
       folge: FolgeRegel | null;
+      /** „Wichtige Termine zuerst“ (Z1-3) – `null`, wenn aus. */
+      vorrang: VorrangRegel | null;
       /** Die Folge kann an mindestens einem Termin nicht rechnen (Quartal nicht geladen). */
       folgeFehlt: boolean;
       namen: string[];
@@ -200,6 +220,14 @@ export function ZauberstabFach({
   const [zielLage, setZielLage] = useState<ZielLage | undefined>(undefined);
   const [zielInfo, setZielInfo] = useState<ZielInfo>(null);
   const [folgeLage, setFolgeLage] = useState<FolgeLage | undefined>(undefined);
+  // „Wichtige Termine zuerst“ (Z1-3): die Regel beim Laden und die Wahlen dieses Fensters (gelten sofort, auch wenn das
+  // Merken scheitert). Die Ref ist, was die Rechnung liest – so sieht sie auch eine Wahl, die eben erst kam.
+  const [vorrangRegel, setVorrangRegel] = useState<VorrangRegel | undefined>(undefined);
+  const lokalRef = useRef(new Map<number, VorrangStufe>());
+  const [lokal, setLokal] = useState<Map<number, VorrangStufe>>(new Map());
+  const [vorrangFehler, setVorrangFehler] = useState<{ termin: string; grund: string } | null>(
+    null,
+  );
   const [wahl, setWahl] = useState<Map<string, number | null>>(new Map());
   const [hand, setHand] = useState<Set<string>>(new Set());
   const [ergebnisse, setErgebnisse] = useState<Map<string, EntwurfErgebnis>>(new Map());
@@ -227,6 +255,24 @@ export function ZauberstabFach({
   const [stiftFuer, setStiftFuer] = useState<{ id: number; name: string } | null>(null);
   const [notiz, setNotiz] = useState<string | null>(null);
   const festNachLaden = useRef<Map<string, number | null>>(new Map());
+  /** Die Stufe eines Platzes für die Reihenfolge der Rechnung – `undefined` ohne eingeschalteten Vorrang (dann rechnet alles wie vorher). */
+  const stufenFuer = (regel: VorrangRegel | undefined) =>
+    regel
+      ? (p: ZauberPlatz): VorrangStufe =>
+          lokalRef.current.get(p.terminId) ??
+          vorrangStufe(regel, {
+            id: p.terminId,
+            name: zeilen.find((z) => z.terminId === p.terminId)?.terminName ?? '',
+          })
+      : undefined;
+  /** EINE Stelle für alle Rechnungen des Fensters (erstes Rechnen, „Neu vorschlagen“, Neuladen nach dem Stift, Wahl am Termin). */
+  const rechne = (
+    p: ZauberPlatz[],
+    fest: Map<string, number | null>,
+    zl: ZielLage | undefined,
+    fl: FolgeLage | undefined,
+    vr: VorrangRegel | undefined,
+  ) => vorschlagen(p, { eingeplant, fest, ziel: zl, folge: fl, vorrang: stufenFuer(vr) });
   useEffect(() => {
     const ab = new AbortController();
     abbruch.current = ab;
@@ -258,8 +304,10 @@ export function ZauberstabFach({
         const fl = ziel && gruppe.id > 0 ? ziel.folge(gruppe.id) : undefined;
         const rl = ziel && gruppe.id > 0 ? ziel.regel(gruppe.id) : null;
         const staende = zl && ziel ? zeilen.map((z) => ziel.blockStand(gruppe.id, z.tag)) : [];
+        const vr = ziel && gruppe.id > 0 ? ziel.vorrang(gruppe.id) : undefined;
         setZielLage(zl);
         setFolgeLage(fl);
+        setVorrangRegel(vr);
         setZielInfo(
           rl?.art === 'fehler'
             ? { art: 'fehler' }
@@ -268,6 +316,7 @@ export function ZauberstabFach({
                   art: 'an',
                   regel: rl.regel.an ? rl.regel : null,
                   folge: rl.folge ?? null,
+                  vorrang: rl.vorrang ?? null,
                   folgeFehlt: !!fl && zeilen.some((z) => !fl.sicht(z.tag).vollstaendig),
                   namen: [...new Set(staende.flatMap((b) => (b ? [b.block.name] : [])))],
                   fehlt: [
@@ -288,7 +337,7 @@ export function ZauberstabFach({
         setAntw(a);
         setAntwortFehler(fehler);
         const fest = festNachLaden.current;
-        setWahl(vorschlagen(p, { eingeplant, fest, ziel: zl, folge: fl }));
+        setWahl(rechne(p, fest, zl, fl, vr));
         setHand(new Set(fest.keys()));
         setZustand({ art: 'pruefen' });
       },
@@ -315,7 +364,25 @@ export function ZauberstabFach({
 
   const neuVorschlagen = () => {
     const fest = new Map([...hand].map((k) => [k, wahl.get(k) ?? null] as const));
-    setWahl(vorschlagen(plaetze, { eingeplant, fest, ziel: zielLage, folge: folgeLage }));
+    setWahl(rechne(plaetze, fest, zielLage, folgeLage, vorrangRegel));
+  };
+
+  /**
+   * Eine Wahl am Kopf eines Termins: wirkt **sofort** (neu rechnen, die von Hand gewählten Namen bleiben fest) und wird
+   * gemerkt. Scheitert das Merken, gilt sie im Fenster weiter – mit dem Grund darunter.
+   */
+  const waehleVorrang = (z: ZauberZeile, stufe: VorrangStufe) => {
+    lokalRef.current.set(z.terminId, stufe);
+    setLokal(new Map(lokalRef.current));
+    setVorrangFehler(null);
+    const fest = new Map([...hand].map((k) => [k, wahl.get(k) ?? null] as const));
+    setWahl(rechne(plaetze, fest, zielLage, folgeLage, vorrangRegel));
+    if (!ziel) return;
+    void ziel
+      .vorrangWaehlen(gruppe.id, { id: z.terminId, name: z.terminName, tag: z.tag }, stufe)
+      .then((r) => {
+        if (!r.ok) setVorrangFehler({ termin: z.kopf, grund: r.grund });
+      });
   };
 
   const waehle = (k: string, person: number | null) => {
@@ -355,12 +422,12 @@ export function ZauberstabFach({
   };
 
   // Nach Terminen geordnet (die Zeilen kommen schon sortiert).
-  const gruppen: { kopf: string; zeilen: typeof zeilenMitOptionen }[] = [];
+  const gruppen: { kopf: string; zeile: ZauberZeile; zeilen: typeof zeilenMitOptionen }[] = [];
   for (const z of zeilenMitOptionen) {
-    const kopf = zeilen.find((x) => x.schluessel === z.p.schluessel)!.kopf;
+    const zeile = zeilen.find((x) => x.schluessel === z.p.schluessel)!;
     const letzte = gruppen.at(-1);
-    if (letzte?.kopf === kopf) letzte.zeilen.push(z);
-    else gruppen.push({ kopf, zeilen: [z] });
+    if (letzte?.kopf === zeile.kopf) letzte.zeilen.push(z);
+    else gruppen.push({ kopf: zeile.kopf, zeile, zeilen: [z] });
   }
   const zeileVon = (k: string) => zeilen.find((x) => x.schluessel === k)!;
   const zeigtListe =
@@ -416,6 +483,7 @@ export function ZauberstabFach({
                   ? `${regelSatz(zielInfo.regel)} (${zielInfo.namen.join(', ')})`
                   : null,
                 zielInfo.folge ? folgeSatz(zielInfo.folge.max) : null,
+                zielInfo.vorrang ? vorrangSatz(zielInfo.vorrang.woerter) : null,
               ]
                 .filter((t) => t !== null)
                 .join(' · ')}`}
@@ -431,6 +499,12 @@ export function ZauberstabFach({
       {zielInfo?.art === 'an' && zielInfo.folgeFehlt && zustand.art !== 'laedt' && (
         <p className={styles.hinweis} role="status">
           {FOLGE_NICHT_VOLLSTAENDIG} – „Nicht zu oft hintereinander“ greift gerade nicht.
+        </p>
+      )}
+
+      {vorrangFehler && zustand.art !== 'laedt' && (
+        <p className={styles.hinweis} role="status">
+          {VORRANG_NICHT_GEMERKT} ({vorrangFehler.termin}: {fehlerGrund(vorrangFehler.grund)})
         </p>
       )}
 
@@ -485,7 +559,30 @@ export function ZauberstabFach({
 
           {gruppen.map((g) => (
             <section key={g.kopf} className={styles.termin} aria-label={g.kopf}>
-              <h4>{g.kopf}</h4>
+              <header className={styles.terminKopf}>
+                <h4>{g.kopf}</h4>
+                {vorrangRegel && (
+                  <select
+                    className={styles.vorrang}
+                    aria-label={`Reihenfolge – ${g.kopf}`}
+                    value={
+                      lokal.get(g.zeile.terminId) ??
+                      vorrangStufe(vorrangRegel, {
+                        id: g.zeile.terminId,
+                        name: g.zeile.terminName,
+                      })
+                    }
+                    disabled={zustand.art !== 'pruefen'}
+                    onChange={(e) => waehleVorrang(g.zeile, e.target.value as VorrangStufe)}
+                  >
+                    {VORRANG_STUFEN.map((s) => (
+                      <option key={s.stufe} value={s.stufe}>
+                        {s.text}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </header>
               {g.zeilen.map(({ p, opts }) => {
                 const z = zeileVon(p.schluessel);
                 const person = wahl.get(p.schluessel) ?? null;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { STANDARD_BETRIEBSART } from '@shared/ct/liveAgenda';
 import { EinstellungenSeite } from './EinstellungenSeite';
+import type { EinstellungenBereich } from './reiter';
 import {
   ANZEIGE_FELDER,
   AnzeigeKontext,
@@ -37,7 +38,14 @@ const TEXTE: Record<keyof MeineAnzeige, RegExp> = {
   infosMeinerGruppen: /Infos meiner Dienstgruppen in der Live-Ansicht/,
 };
 
-function zeige(o: { planer?: boolean; anzeige?: Partial<MeineAnzeige>; fehler?: boolean } = {}) {
+function zeige(
+  o: {
+    bereich?: EinstellungenBereich | null;
+    planer?: boolean;
+    anzeige?: Partial<MeineAnzeige>;
+    fehler?: boolean;
+  } = {},
+) {
   const setzen = vi.fn();
   render(
     <AnzeigeKontext.Provider
@@ -48,6 +56,7 @@ function zeige(o: { planer?: boolean; anzeige?: Partial<MeineAnzeige>; fehler?: 
       }}
     >
       <EinstellungenSeite
+        bereich={o.bereich === undefined ? 'anzeige' : o.bereich}
         darfAendern={o.planer ?? false}
         ich={{ personId: 1, name: 'Alwin' }}
         lesen={() =>
@@ -68,12 +77,15 @@ const haken = (f: keyof MeineAnzeige) =>
 
 afterEach(cleanup);
 
+/** Die Unterseite „Meine Anzeige“ ist da (die Überschrift ist die der Unterseite, nicht mehr die der ganzen Seite). */
+const anzeigeDa = () => screen.findByRole('heading', { name: 'Meine Anzeige' });
+
 describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
-  it('zeigt den Abschnitt oben, vor „Live-Ansicht – für alle“, mit dem Wortlaut des Entwurfs; alles an', async () => {
+  it('Unterseite: Überschrift „Meine Anzeige“, „Nur für mich“, der Wortlaut des Entwurfs; alles an', async () => {
     zeige();
-    await screen.findByRole('radiogroup');
-    const titel = screen.getAllByRole('heading').map((h) => h.textContent);
-    expect(titel).toEqual(['Einstellungen', 'Meine Anzeige', 'Live-Ansicht – für alle']);
+    await anzeigeDa();
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Meine Anzeige']);
+    expect(screen.getByText('Nur für mich')).toBeTruthy();
     expect(screen.getByText('Gilt für dich auf allen deinen Geräten.')).toBeTruthy();
     expect(screen.getAllByRole('checkbox')).toHaveLength(6);
     for (const f of ANZEIGE_FELDER) expect(haken(f).checked).toBe(true);
@@ -81,7 +93,7 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
 
   it('jeder der sechs Haken schaltet genau sein Feld – ohne Speichern-Knopf', async () => {
     const { setzen } = zeige();
-    await screen.findByRole('radiogroup');
+    await anzeigeDa();
     for (const f of ANZEIGE_FELDER) {
       fireEvent.click(haken(f));
       expect(setzen).toHaveBeenLastCalledWith({ [f]: false });
@@ -89,10 +101,9 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     expect(setzen).toHaveBeenCalledTimes(6);
   });
 
-  it('jeder darf: wer nicht planen darf, ändert „Meine Anzeige“ – die Betriebsarten oben sind für ihn gesperrt', async () => {
+  it('jeder darf: wer nicht planen darf, ändert „Meine Anzeige“ – ohne Leiste', async () => {
     const { setzen } = zeige({ planer: false });
-    await screen.findByRole('radiogroup');
-    for (const r of screen.getAllByRole<HTMLInputElement>('radio')) expect(r.disabled).toBe(true);
+    await anzeigeDa();
     expect(haken('minutenKnoepfe').disabled).toBe(false);
     fireEvent.click(haken('minutenKnoepfe'));
     expect(setzen).toHaveBeenCalledWith({ minutenKnoepfe: false });
@@ -101,10 +112,15 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     expect(screen.queryByRole('group', { name: 'Noch nicht gespeichert' })).toBeNull();
   });
 
-  it('Planer: die Betriebsarten sind offen, die Leiste mit „Speichern“ gehört nur zu ihnen; „Meine Anzeige“ ändert sich ohne Leiste', async () => {
-    const { setzen } = zeige({ planer: true });
+  it('wer nicht planen darf, sieht die Betriebsarten der Live-Ansicht gesperrt', async () => {
+    zeige({ planer: false, bereich: 'live' });
     await screen.findByRole('radiogroup');
-    for (const r of screen.getAllByRole<HTMLInputElement>('radio')) expect(r.disabled).toBe(false);
+    for (const r of screen.getAllByRole<HTMLInputElement>('radio')) expect(r.disabled).toBe(true);
+  });
+
+  it('Planer: „Meine Anzeige“ ändert sich ohne Leiste; erst die Betriebsart der Live-Ansicht bringt sie', async () => {
+    const { setzen } = zeige({ planer: true });
+    await anzeigeDa();
     const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
     expect(leiste()).toBeNull();
     fireEvent.click(haken('schnittBeimPlanen'));
@@ -113,15 +129,23 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     for (const f of ANZEIGE_FELDER) fireEvent.click(haken(f));
     expect(leiste()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
-    // Erst die Betriebsart bringt die Leiste.
+  });
+
+  it('Planer, Live-Ansicht: die Betriebsarten sind offen, die Leiste mit „Speichern“ gehört nur zu ihnen', async () => {
+    zeige({ planer: true, bereich: 'live' });
+    await screen.findByRole('radiogroup');
+    for (const r of screen.getAllByRole<HTMLInputElement>('radio')) expect(r.disabled).toBe(false);
+    expect(screen.queryByRole('group', { name: 'Noch nicht gespeichert' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
-    expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
+    expect(screen.getByRole('group', { name: 'Noch nicht gespeichert' }).textContent).toContain(
+      '1 Änderung nicht gespeichert',
+    );
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeTruthy();
   });
 
   it('die zwei Spalten gehören zum Rückblick: ist er aus, sind sie gesperrt (ihr Wert bleibt), sonst frei', async () => {
     zeige({ anzeige: { rueckblick: false, spalteSchnitt: false } });
-    await screen.findByRole('radiogroup');
+    await anzeigeDa();
     expect(haken('spalteSchnitt').disabled).toBe(true);
     expect(haken('spalteAbweichung').disabled).toBe(true);
     expect(haken('spalteSchnitt').checked).toBe(false);
@@ -130,14 +154,14 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     expect(haken('infosMeinerGruppen').disabled).toBe(false);
     cleanup();
     zeige({ anzeige: { rueckblick: true } });
-    await screen.findByRole('radiogroup');
+    await anzeigeDa();
     expect(haken('spalteSchnitt').disabled).toBe(false);
     expect(haken('spalteAbweichung').disabled).toBe(false);
   });
 
   it('ChurchTools antwortet nicht: leiser Hinweis, die Haken bleiben bedienbar und zeigen die Auswahl', async () => {
     zeige({ fehler: true, anzeige: { minutenKnoepfe: false } });
-    await screen.findByRole('radiogroup');
+    await anzeigeDa();
     expect(screen.getByRole('status').textContent).toMatch(/Noch nicht in ChurchTools gespeichert/);
     expect(haken('minutenKnoepfe').checked).toBe(false);
     expect(haken('minutenKnoepfe').disabled).toBe(false);
@@ -145,7 +169,7 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
 
   it('kein Hinweis, solange alles gespeichert ist', async () => {
     zeige();
-    await screen.findByRole('radiogroup');
+    await anzeigeDa();
     expect(screen.queryByText(/Noch nicht in ChurchTools gespeichert/)).toBeNull();
   });
 });

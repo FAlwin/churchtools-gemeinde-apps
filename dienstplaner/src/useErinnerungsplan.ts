@@ -52,13 +52,12 @@ export type TeilErgebnis = { art: 'nichts' } | { art: 'ok' } | { art: 'fehler'; 
  * überschrieben und der neue Stand erscheint, nichts wird automatisch wiederholt.
  *
  * Gespeichert werden nur Plan und Art der Verfügbarkeits-Abfrage (V-2) der gewählten Gruppe – ein Dokument, ein Schreiben;
- * `abfragen` und `einrichtung` des Dokuments bleiben, wie gelesen, mit der gelesenen Version. **Gruppenwechsel mit ungespeicherten Änderungen:** erst Rückfrage (`wechselFrage`), dann verwerfen – schlichter
+ * `abfragen` und `einrichtung` des Dokuments bleiben, wie gelesen, mit der gelesenen Version. **Die Gruppe kommt von außen** (`gruppeVon`, EO-1: EINE Gruppenwahl für alle Dienstgruppen-Bereiche, `useGruppenWahl`);
+ * dort liegt auch die Rückfrage bei einem Wechsel mit Ungespeichertem – danach wird mit `verwerfen` zurückgesetzt, schlichter
  * als Entwürfe je Gruppe zu merken, die einzeln scheitern könnten.
  */
-export function useErinnerungsplan(a: ErinnerungenAnschluss | undefined) {
+export function useErinnerungsplan(a: ErinnerungenAnschluss | undefined, gruppeVon: number | null) {
   const gruppen = a?.gruppen ?? [];
-  const [gewaehlt, setGewaehlt] = useState<number | null>(gruppen[0]?.id ?? null);
-  const [wechselFrage, setWechselFrage] = useState<number | null>(null);
   const [einrichtenOffen, setEinrichtenOffen] = useState(false);
   const [bearb, setBearb] = useState<{ fuer: AbfragenStand; wert: PlanEntwurf } | null>(null);
   const [bearbArt, setBearbArt] = useState<{ fuer: AbfragenStand; wert: VerfuegbarkeitArt } | null>(
@@ -66,7 +65,7 @@ export function useErinnerungsplan(a: ErinnerungenAnschluss | undefined) {
   );
 
   const lesen = a?.anschluss.lesen;
-  const gruppe = gruppen.find((g) => g.id === gewaehlt) ?? null;
+  const gruppe = gruppen.find((g) => g.id === gruppeVon) ?? null;
   const gruppeId = gruppe?.id ?? null;
   const { stand, neu, setze } = useLaden<AbfragenStand>(
     () => (lesen && gruppeId !== null ? lesen(gruppeId) : null),
@@ -116,16 +115,6 @@ export function useErinnerungsplan(a: ErinnerungenAnschluss | undefined) {
   const verwerfen = () => {
     setBearb(null);
     setBearbArt(null);
-  };
-
-  const waehle = (id: number) => {
-    if (id === gewaehlt) return;
-    if (geaendert) setWechselFrage(id);
-    else setGewaehlt(id);
-  };
-  const wechselBestaetigen = () => {
-    if (wechselFrage !== null) setGewaehlt(wechselFrage);
-    setWechselFrage(null);
   };
 
   const laufend = schreibbar ? laufendeAbfrage(lese.inhalt, a?.heute ?? '') : null;
@@ -197,11 +186,6 @@ export function useErinnerungsplan(a: ErinnerungenAnschluss | undefined) {
   return {
     gruppen,
     gruppe,
-    gewaehlt,
-    waehle,
-    wechselFrage,
-    wechselBestaetigen,
-    wechselAbbrechen: () => setWechselFrage(null),
     laedt: stand.art === 'laedt',
     lesefehler,
     unlesbarText: unlesbar ? ABFRAGE_UNLESBAR : null,

@@ -2,19 +2,6 @@
 
 // Abschnitt „ProPresenter“ in den Einstellungen (A17-3) – wie die anderen Abschnitte der Seite, die Rechner als Listen-Karte.
 
-.abschnitt {
-  margin-top: 24px;
-}
-
-.titel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-size: 16px;
-}
-
 .leise {
   margin: 4px 0 8px;
   color: var(--text2);

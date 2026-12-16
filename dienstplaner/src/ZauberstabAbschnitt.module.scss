@@ -1,29 +1,6 @@
 // Abschnitt „Zauberstab“ in den Einstellungen (Z1-1, Entwurf z1-zauberstab-regeln.html Bild 2) – nur Tokens aus ui/design.
 @use '@ui/design/mixins' as m;
 
-.abschnitt {
-  margin-top: 20px;
-}
-
-.kopf {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  h3 {
-    margin: 0;
-    font-size: 16px;
-  }
-}
-
-.wahl {
-  @include m.eingabefeld;
-  padding: 4px 8px;
-  font-size: 14px;
-}
-
 .leise {
   margin: 6px 0 0;
   color: var(--text2);

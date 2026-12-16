@@ -13,6 +13,7 @@ import {
 import type { ZauberRegelnStand } from '@shared/dienstplan/zauberRegelnSpeicher';
 import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { EinstellungenSeite } from './EinstellungenSeite';
+import type { EinstellungenBereich } from './reiter';
 import type { ZauberMitglied } from './useZauberRegeln';
 import { ZAUBER_UNLESBAR } from './useZauberRegeln';
 
@@ -69,8 +70,17 @@ type Speichern = (
   erwartet: number | null,
 ) => Promise<SpeicherErgebnis<ZauberRegeln>>;
 
+const betriebsartLesen = () =>
+  Promise.resolve({
+    betriebsart: STANDARD_BETRIEBSART,
+    gespeichert: null,
+    unlesbar: false,
+    fehler: null,
+  });
+
 function zeige(
   o: {
+    bereich?: EinstellungenBereich | null;
     darfAendern?: boolean;
     zauber?: boolean;
     gruppen?: Dienstgruppe[];
@@ -87,8 +97,10 @@ function zeige(
   const mitglieder = vi.fn(
     o.mitglieder === null ? undefined : (o.mitglieder ?? (() => Promise.resolve(LEUTE))),
   );
-  render(
+  // Stabile `lesen` über alle Zeichnungen (wie die Vorgabe in der App) – sonst lädt jeder Wechsel der Unterseite neu.
+  const seite = (bereich: EinstellungenBereich | null) => (
     <EinstellungenSeite
+      bereich={bereich}
       darfAendern={o.darfAendern ?? true}
       ich={{ personId: 1, name: 'Alwin' }}
       abfragen={{
@@ -112,23 +124,24 @@ function zeige(
           : {
               lesen: lesen,
               speichern: speichern,
-              mitglieder: o.mitglieder === null ? undefined : (mitglieder as never),
+              mitglieder: o.mitglieder === null ? undefined : mitglieder,
               namen: o.namen,
             }
       }
-      lesen={() =>
-        Promise.resolve({
-          betriebsart: STANDARD_BETRIEBSART,
-          gespeichert: null,
-          unlesbar: false,
-          fehler: null,
-        })
-      }
-    />,
+      lesen={betriebsartLesen}
+    />
   );
-  return { lesen, speichern, mitglieder };
+  const ansicht = render(seite(o.bereich === undefined ? 'zauberstab' : o.bereich));
+  /** Eine andere Unterseite öffnen – die Seite bleibt dieselbe (wie beim Wechsel der Adresse). */
+  const gehe = (bereich: EinstellungenBereich | null) => ansicht.rerender(seite(bereich));
+  return { lesen, speichern, mitglieder, gehe };
 }
 
+/** In der einen Wahl der Dienstgruppe (Überschrift mit Knopf) eine andere Gruppe wählen. */
+const gruppeWaehlen = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: /Dienstgruppe wählen/ }));
+  fireEvent.click(screen.getByRole('option', { name }));
+};
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
 const schalter = () => screen.getByRole('button', { name: 'Ziel je Person und Zeitraum' });
 const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
@@ -148,19 +161,30 @@ afterEach(() => {
   window.matchMedia = undefined as never;
 });
 
-describe('Wer den Abschnitt sieht', () => {
-  it('Planer sehen ihn nach den Erinnerungen; Überschrift „Zauberstab“', async () => {
-    zeige();
-    await abschnitt();
-    const titel = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(titel.slice(-2)).toEqual(['Verfügbarkeit & Erinnerungen', 'Zauberstab']);
+describe('Wer den Bereich sieht', () => {
+  it('Planer sehen „Zauberstab“ in der Übersicht – unter „Erinnerungen per Mail“, in der Dienstgruppe', async () => {
+    zeige({ bereich: null });
+    await screen.findByRole('button', { name: /Zauberstab/ });
+    const zeilen = screen.getAllByRole('button').map((k) => k.textContent ?? '');
+    const eri = zeilen.findIndex((t) => t.startsWith('Erinnerungen per Mail'));
+    const zau = zeilen.findIndex((t) => t.startsWith('Zauberstab'));
+    expect(eri).toBeGreaterThanOrEqual(0);
+    expect(zau).toBe(eri + 1);
   });
 
-  it('Nicht-Planer, ohne Anschluss und ohne planbare Dienstgruppe: kein Abschnitt, nichts gelesen', async () => {
+  it('Unterseite: Überschrift „Zauberstab“, darunter die Wahl der Dienstgruppe', async () => {
+    zeige();
+    await abschnitt();
+    expect(screen.getByRole('heading', { level: 2, name: 'Zauberstab' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dienstgruppe wählen: Musik' })).toBeTruthy();
+  });
+
+  it('Nicht-Planer, ohne Anschluss und ohne planbare Dienstgruppe: kein Bereich (die Adresse führt in die Übersicht), nichts gelesen', async () => {
     for (const o of [{ darfAendern: false }, { zauber: false }, { gruppen: [] }]) {
       const { lesen } = zeige(o);
-      await screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' });
+      await screen.findByRole('heading', { name: 'Einstellungen' });
       expect(screen.queryByRole('region', { name: 'Zauberstab' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Zauberstab/ })).toBeNull();
       expect(lesen).not.toHaveBeenCalled();
       cleanup();
     }
@@ -344,11 +368,12 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
   });
 
   it('der Schalter zählt zusammen mit der Live-Ansicht als zwei Änderungen', async () => {
-    zeige();
+    const { gehe } = zeige();
     await abschnitt();
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
     fireEvent.click(schalter());
-    fireEvent.click(screen.getByRole('radio', { name: /Immer nach der Uhr/ }));
+    gehe('live');
+    fireEvent.click(await screen.findByRole('radio', { name: /Immer nach der Uhr/ }));
     expect(within(leiste()!).getByRole('status').textContent).toBe(
       '2 Änderungen nicht gespeichert',
     );
@@ -492,13 +517,12 @@ describe('Gruppenwechsel', () => {
     });
     await aufgeklappt();
     tippe(standardFeld('mindestens'), '2');
-    const wahl = screen.getByRole('combobox', { name: 'Dienstgruppe für den Zauberstab' });
-    fireEvent.change(wahl, { target: { value: '5' } });
+    gruppeWaehlen('Technik');
     await screen.findByRole('button', { name: 'Verwerfen und wechseln' });
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     expect(standardFeld('mindestens').value).toBe('2');
     expect(lesen).toHaveBeenCalledTimes(1);
-    fireEvent.change(wahl, { target: { value: '5' } });
+    gruppeWaehlen('Technik');
     fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen und wechseln' }));
     await waitFor(() => expect(standardFeld('mindestens').value).toBe('7'));
     expect(lesen).toHaveBeenLastCalledWith(5);
@@ -507,9 +531,7 @@ describe('Gruppenwechsel', () => {
   it('ohne Änderungen wechselt es ohne Rückfrage', async () => {
     zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
     await aufgeklappt();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dienstgruppe für den Zauberstab' }), {
-      target: { value: '5' },
-    });
+    gruppeWaehlen('Technik');
     expect(screen.queryByRole('button', { name: 'Verwerfen und wechseln' })).toBeNull();
   });
 });

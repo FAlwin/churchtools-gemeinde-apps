@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { AuswahlFenster } from '@ui/bedienung/OptionWaehlen';
 import { LeisesPlus } from '@ui/bedienung/LeisesPlus';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
@@ -30,7 +29,6 @@ import {
   wirksamerPlan,
   type Punktart,
 } from '@shared/dienstplan/abfragePlan';
-import { EinrichtenFenster } from './EinrichtenFenster';
 import fenster from './EinstellungenSeite.module.scss';
 import {
   automatikHinweis,
@@ -44,9 +42,9 @@ import {
   MAILS_FRIST,
   MAILS_SCHALTER,
   mailsAusLaufend,
-  VERFUEGBARKEIT_TITEL,
   VERFUEGBARKEIT_WAHL,
 } from './abfragenTexte';
+import { BEREICH_TITEL_ID } from './einstellungenTexte';
 import type { ErinnerungsplanZustand } from './useErinnerungsplan';
 import styles from './ErinnerungsplanAbschnitt.module.scss';
 
@@ -61,10 +59,84 @@ const HINZUFUEGEN: Record<Punktart, string> = {
 };
 
 /**
- * **Abschnitt „Verfügbarkeit & Erinnerungen“** im Fenster „Einstellungen“ (R-4, Entwurf `runden-entwurf.html` Schritt 1; seit V-2
- * mit der Art der Verfügbarkeits-Abfrage oben): je Dienstgruppe frei einstellbar, wann erinnert wird, dazu Betreff und Text der Mail und eine kleine Vorschau. Das Rechnen
- * steht in `shared/dienstplan/abfragePlan.ts`, Lesen und Speichern im Hook `useErinnerungsplan`; gespeichert wird mit dem
- * einen „Speichern“ des Fensters.
+ * **Lesen, Laden und Fehler der Erinnerungen** – für BEIDE Bereiche, die aus einem Dokument leben („Verfügbarkeit fragen“ und
+ * „Erinnerungen per Mail“, EO-1): Ein Lesefehler oder ein unlesbarer Wert sperrt beide, und beide sagen es gleich und bieten
+ * „Nochmal versuchen“ an. Eine Komponente, damit die zwei Seiten nicht auseinanderlaufen.
+ */
+export function ErinnerungenLesestatus({ z }: { z: ErinnerungsplanZustand }) {
+  return (
+    <>
+      {z.laedt && (
+        <p className={styles.leise} role="status">
+          Wird geladen …
+        </p>
+      )}
+      {z.unlesbarText && (
+        <p className={styles.fehler} role="alert">
+          {z.unlesbarText}
+        </p>
+      )}
+      {z.lesefehler && (
+        <>
+          <p className={styles.fehler} role="alert">
+            {z.lesefehler}
+          </p>
+          <TextKnopf onClick={z.neuLesen}>Nochmal versuchen</TextKnopf>
+        </>
+      )}
+      {(z.unlesbarText || z.lesefehler) && (
+        <p className={styles.leise}>Die Einstellungen lassen sich so nicht ändern.</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * **Bereich „Verfügbarkeit fragen“** (V-2, seit EO-1 eine eigene Unterseite der Einstellungen): die Art der Abfrage – dieselbe
+ * Radio-Optik wie die Live-Ansicht; sie gilt sofort, nicht erst ab der nächsten Abfrage. Gespeichert wird mit dem einen
+ * „Speichern“ der Seite (`useErinnerungsplan`). Die Überschrift der Unterseite benennt die Radiogruppe.
+ */
+export function VerfuegbarkeitAbschnitt({
+  z,
+  gesperrt,
+}: {
+  z: ErinnerungsplanZustand;
+  /** Die Seite speichert gerade. */
+  gesperrt: boolean;
+}) {
+  const aus = gesperrt || !z.schreibbar;
+  return (
+    <>
+      <ErinnerungenLesestatus z={z} />
+      {z.entwurf && z.schreibbar && (
+        <div className={fenster.wahl} role="radiogroup" aria-labelledby={BEREICH_TITEL_ID}>
+          {VERFUEGBARKEIT_WAHL.map((w) => (
+            <label key={w.wert}>
+              <input
+                type="radio"
+                name="verfuegbarkeit-art"
+                checked={z.art === w.wert}
+                disabled={aus}
+                onChange={() => z.setArt(w.wert)}
+              />
+              <span>
+                {w.label}
+                <small>{w.erklaerung}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * **Bereich „Erinnerungen per Mail“** (R-4, Entwurf `runden-entwurf.html` Schritt 1; seit EO-1 eine eigene Unterseite der
+ * Einstellungen): je Dienstgruppe frei einstellbar, wann erinnert wird, dazu Betreff und Text der Mail und eine kleine Vorschau.
+ * Das Rechnen steht in `shared/dienstplan/abfragePlan.ts`, Lesen und Speichern im Hook `useErinnerungsplan`; gespeichert wird
+ * mit dem einen „Speichern“ der Seite. Die Gruppenwahl liegt über allen Dienstgruppen-Bereichen (`useGruppenWahl`), „Einrichten …“
+ * öffnet die Seite selbst (`EinrichtenFenster`, ein Fenster über allem).
  */
 export function ErinnerungsplanAbschnitt({
   z,
@@ -102,72 +174,11 @@ export function ErinnerungsplanAbschnitt({
       : null;
 
   return (
-    <section aria-labelledby="erinnerungen-titel" className={styles.abschnitt}>
-      <div className={styles.kopf}>
-        <h3 id="erinnerungen-titel">Verfügbarkeit &amp; Erinnerungen</h3>
-        {z.gruppen.length > 1 && (
-          <select
-            className={styles.wahl}
-            aria-label="Dienstgruppe"
-            value={z.gewaehlt ?? ''}
-            disabled={gesperrt}
-            onChange={(ev) => z.waehle(Number(ev.target.value))}
-          >
-            {z.gruppen.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {z.gruppen.length === 1 && <p className={styles.leise}>Für {z.gruppen[0].name}.</p>}
-
-      {z.laedt && (
-        <p className={styles.leise} role="status">
-          Erinnerungen werden geladen …
-        </p>
-      )}
-      {z.unlesbarText && (
-        <p className={styles.fehler} role="alert">
-          {z.unlesbarText}
-        </p>
-      )}
-      {z.lesefehler && (
-        <>
-          <p className={styles.fehler} role="alert">
-            {z.lesefehler}
-          </p>
-          <TextKnopf onClick={z.neuLesen}>Nochmal versuchen</TextKnopf>
-        </>
-      )}
-      {(z.unlesbarText || z.lesefehler) && (
-        <p className={styles.leise}>Die Erinnerungen lassen sich so nicht ändern.</p>
-      )}
+    <>
+      <ErinnerungenLesestatus z={z} />
 
       {e && z.schreibbar && (
         <>
-          {/* V-2: dieselbe Radio-Optik wie die Live-Ansicht im selben Fenster; die Art gilt sofort, nicht erst ab der nächsten Abfrage. */}
-          <p id="verfuegbarkeit-titel" className={styles.feldName}>
-            {VERFUEGBARKEIT_TITEL}
-          </p>
-          <div className={fenster.wahl} role="radiogroup" aria-labelledby="verfuegbarkeit-titel">
-            {VERFUEGBARKEIT_WAHL.map((w) => (
-              <label key={w.wert}>
-                <input
-                  type="radio"
-                  name="verfuegbarkeit-art"
-                  checked={z.art === w.wert}
-                  disabled={aus}
-                  onChange={() => z.setArt(w.wert)}
-                />
-                <span>
-                  {w.label}
-                  <small>{w.erklaerung}</small>
-                </span>
-              </label>
-            ))}
-          </div>
           <p className={styles.feldName}>Erinnerungen</p>
           <SchalterKnopf
             an={mailsAn}
@@ -383,25 +394,7 @@ export function ErinnerungsplanAbschnitt({
           }))}
         />
       )}
-      {z.einrichtenOffen && z.gruppe && z.einrichten && (
-        <EinrichtenFenster
-          gruppe={z.gruppe}
-          gruppenIds={z.einrichten.gruppenIds(z.gruppe.id)}
-          anschluss={z.einrichten.anschluss}
-          onGelaufen={z.neuLesen}
-          onClose={z.einrichtenSchliessen}
-        />
-      )}
-      {z.wechselFrage !== null && (
-        <ConfirmDialog
-          title="Änderungen verwerfen?"
-          message={`Die Erinnerungen für ${z.gruppe?.name ?? 'diese Dienstgruppe'} sind noch nicht gespeichert. Beim Wechsel gehen die Änderungen verloren.`}
-          confirmLabel="Verwerfen und wechseln"
-          onConfirm={z.wechselBestaetigen}
-          onCancel={z.wechselAbbrechen}
-        />
-      )}
-    </section>
+    </>
   );
 }
 

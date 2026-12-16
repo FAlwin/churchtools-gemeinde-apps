@@ -1,5 +1,7 @@
+import type { IconName } from '@ui/icons/icons';
 import type { Betriebsart } from '@shared/ct/liveAgenda';
 import type { SpeicherGrund } from '@shared/ct/versionierterWert';
+import type { EinstellungenBereich } from './reiter';
 
 /** Die drei Betriebsarten der Live-Ansicht (A3/A4) – Wortlaut aus dem abgenommenen Entwurf `live-2.html`, Abschnitt 8. */
 export const BETRIEBSART_WAHL: { wert: Betriebsart; label: string; erklaerung: string }[] = [
@@ -60,3 +62,39 @@ export function anzahlAenderungen(g: {
 export function aenderungenText(n: number): string {
   return `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} nicht gespeichert`;
 }
+
+/** Die Überschrift der Unterseite – auf ihr hängt der Name der Radiogruppen (`aria-labelledby`). */
+export const BEREICH_TITEL_ID = 'einstellungen-bereich-titel';
+
+/**
+ * **Für wen ein Bereich gilt** (EO-1): `ich` = nur für mich (Meine Anzeige), `gruppe` = je Dienstgruppe (die Wahl der Gruppe
+ * steht darüber), `alle` = für alle, ändern dürfen Planer. Daraus ergeben sich die drei Blöcke der Übersicht – in der
+ * Reihenfolge von `EINSTELLUNGEN_BEREICHE`.
+ */
+export type Geltung = 'ich' | 'gruppe' | 'alle';
+
+/** Name, Symbol und Geltung je Bereich – vollständig nach Typ, sobald `EINSTELLUNGEN_BEREICHE` wächst. */
+export const BEREICH_INFO: Record<
+  EinstellungenBereich,
+  { titel: string; icon: IconName; geltung: Geltung }
+> = {
+  anzeige: { titel: 'Meine Anzeige', icon: 'eye', geltung: 'ich' },
+  verfuegbarkeit: { titel: 'Verfügbarkeit fragen', icon: 'user-slash', geltung: 'gruppe' },
+  erinnerungen: { titel: 'Erinnerungen per Mail', icon: 'brief', geltung: 'gruppe' },
+  zauberstab: { titel: 'Zauberstab', icon: 'zauberstab', geltung: 'gruppe' },
+  live: { titel: 'Live-Ansicht', icon: 'play', geltung: 'alle' },
+  propresenter: { titel: 'ProPresenter', icon: 'link', geltung: 'alle' },
+  bildschirme: { titel: 'Bildschirme', icon: 'vollbild', geltung: 'alle' },
+};
+
+/** Die Überschrift eines Blocks der Übersicht (bei `gruppe` steht stattdessen die Wahl der Dienstgruppe). */
+export const BLOCK_TITEL: Record<Exclude<Geltung, 'gruppe'>, string> = {
+  ich: 'Für mich',
+  alle: 'Für alle',
+};
+
+/** Der leise Satz unter dem Namen einer Unterseite, die nicht je Dienstgruppe gilt. */
+export const GELTUNG_SATZ: Record<Exclude<Geltung, 'gruppe'>, string> = {
+  ich: 'Nur für mich',
+  alle: 'Für alle',
+};

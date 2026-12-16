@@ -35,6 +35,8 @@ import {
   ADRESSE_EINSTELLUNGEN,
   ADRESSE_VORLAGEN,
   adresseFuer,
+  adresseFuerEinstellungen,
+  einstellungenBereichAusAdresse,
   adresseFuerTermin,
   adresseFuerVorlage,
   abwesenheitenAbfrageAusAdresse,
@@ -567,6 +569,12 @@ function Dienstplaner() {
                     namen: ladeNamen,
                   }}
                   onGeaendert={einstellungenMelden}
+                  // Übersicht und Unterseiten sind nur andere Adressen derselben Seite: Der Wechsel fragt nie nach (die
+                  // Adresswächter oben prüfen `istEinstellungenAdresse`), und die Seite bleibt montiert.
+                  bereich={einstellungenBereichAusAdresse(hash)}
+                  onBereich={(b) => {
+                    window.location.hash = adresseFuerEinstellungen(b);
+                  }}
                 />
               )}
               {ziel !== null && (

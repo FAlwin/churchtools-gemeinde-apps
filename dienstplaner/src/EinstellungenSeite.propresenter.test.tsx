@@ -6,6 +6,7 @@ import type { Versioniert } from '@shared/ct/versionierterWert';
 import type { PpEinstellung, PpEinstellungStand } from '@shared/propresenter/einstellung';
 import { rechnerText } from '@shared/propresenter/ablage';
 import { EinstellungenSeite } from './EinstellungenSeite';
+import type { EinstellungenBereich } from './reiter';
 import type { PpAblage } from './ladePropresenter';
 import type { PpSchalterAnschluss } from './usePpSchalter';
 
@@ -63,6 +64,7 @@ const versioniert = (mitschalten: boolean, version: number): Versioniert<PpEinst
 
 function zeige(
   o: {
+    bereich?: EinstellungenBereich | null;
     darfAendern?: boolean;
     lesen?: PpSchalterAnschluss['lesen'];
     speichern?: PpSchalterAnschluss['speichern'];
@@ -74,6 +76,7 @@ function zeige(
   );
   render(
     <EinstellungenSeite
+      bereich={o.bereich === undefined ? 'propresenter' : o.bereich}
       darfAendern={o.darfAendern ?? true}
       ich={ICH}
       zeitzone="Europe/Berlin"

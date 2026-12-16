@@ -659,7 +659,7 @@ Dienstkategorien bearbeiten“ und/oder Leitung der Team-Gruppe). Nach dem Test 
 **Das muss passieren:** Der Admin richtet die Erinnerungen einer Dienstgruppe ein – nachdem das Fenster vorher gesagt hat, was
 angelegt wird. Danach stehen in ChurchTools Gruppe, Routine und je Planer die zwei globalen Rechte „Gruppe inkl. ihrer Gruppenmitglieder sehen“ und „Gruppenmitgliedschaften einer Gruppe bearbeiten“ – nur für diese Gruppe, kein Leiter –, und der Dienstplaner zeigt „eingerichtet“.
 
-1. Als **Planer ohne Admin-Recht**: **Einstellungen → Verfügbarkeit & Erinnerungen**, **„Erinnerungen per Mail“ einschalten** (der Kasten fehlt bei „aus“). Im Kasten **„In ChurchTools“** steht, warum es das
+1. Als **Planer ohne Admin-Recht**: **Einstellungen › Erinnerungen per Mail**, **„Erinnerungen per Mail“ einschalten** (der Kasten fehlt bei „aus“). Im Kasten **„In ChurchTools“** steht, warum es das
    braucht, und „Bitte einen Admin, die Erinnerungen einzurichten.“ – **kein** Knopf „Einrichten …“.
 2. Als **Admin**: derselbe Kasten mit dem Knopf **„Einrichten …“**. Hat der Plan ungespeicherte Änderungen, ist er gesperrt
    („Erst speichern, dann einrichten.“).
@@ -717,7 +717,7 @@ selbst. Wer antwortet, steht danach nicht mehr in der Gruppe.
    sie; am **Starttag** trägt **„Fehlende nachtragen“** nur sie ein; an einem späteren Tag fehlt der Knopf (Hinweis: per „Erinnern“).
 7. **Beenden:** „Abfrage beenden“ → alle Teilnehmer sind aus der Gruppe ausgetragen, dann steht die Abfrage als beendet da. Lässt sich jemand nicht
    austragen, bleibt die Abfrage **offen** und die Meldung nennt sie.
-8. **Plan ändern während einer Abfrage:** Einstellungen → Verfügbarkeit & Erinnerungen (Mail an) zeigt leise „Eine Abfrage läuft gerade – Änderungen am Plan gelten
+8. **Plan ändern während einer Abfrage:** Einstellungen › Erinnerungen per Mail (Mail an) zeigt leise „Eine Abfrage läuft gerade – Änderungen am Plan gelten
    erst für die nächste.“; die laufende Routine ändert sich nicht.
 9. **Ohne Recht an der Hilfsgruppe** (Planer-Konto ohne die zwei Rechte): Die Abfrage startet trotzdem, mit Hinweis „ohne automatische Erinnerungen“;
    nichts wird eingetragen.
@@ -739,7 +739,7 @@ dieses Konto), ein Konto **ohne** Planer-Recht, und Zugriff auf ChurchTools zum 
 **Das muss passieren:** Planer stellen je Dienstgruppe ein, wie die Verfügbarkeit gefragt wird; die Wahl wird mit dem „Speichern“ der Leiste auf der Seite „Einstellungen“ gespeichert und gilt
 sofort. Wer nicht plant, sieht die Wahl nicht. (Dass die Oberfläche sich danach richtet, steht in TF-VERF-23, die Abfrage mit „Fertig“ in TF-VERF-24; das Planen in TF-VERF-25 – hier prüfst du nur die Einstellung.)
 
-1. Als Planer **Einstellungen** öffnen: Der Abschnitt **„Verfügbarkeit & Erinnerungen“** beginnt mit **„Verfügbarkeit fragen“** und zwei Wahlpunkten mit je einer Erklärzeile
+1. Als Planer **Einstellungen › Verfügbarkeit fragen** öffnen (Unterseite `#/einstellungen/verfuegbarkeit`): Sie zeigt die Wahl **„Verfügbarkeit fragen“** mit zwei Wahlpunkten mit je einer Erklärzeile
    („Jede Person sagt je Termin zu, vielleicht oder ab. …“ / „Jede Person hakt nur an, wann sie nicht kann. …“). Vorgewählt ist **Ja · Vielleicht · Nein**.
 2. **Nur abwesend** wählen → unten erscheint die Leiste „1 Änderung nicht gespeichert“, **Speichern** → die Leiste verschwindet (die Seite bleibt). Die Seite neu öffnen: **Nur abwesend** ist gewählt. (ChurchTools: Das Dokument der Dienstgruppe enthält `verfuegbarkeit: abwesend`;
    Erinnerungsplan und eingerichtete Erinnerungen sind unverändert.)
@@ -749,7 +749,7 @@ sofort. Wer nicht plant, sieht die Wahl nicht. (Dass die Oberfläche sich danach
    Gruppe B hat ihre **eigene** Wahl (Startwert, wenn nie gesetzt).
 5. **Konflikt:** In zwei Browser-Fenstern (zwei Planer, dieselbe Gruppe) in beiden eine andere Wahl treffen, im ersten Speichern, dann im zweiten → „… hat das inzwischen geändert – nichts
    überschrieben“, es steht der Stand des ersten da.
-6. Als Konto **ohne** Planer-Recht: In den Einstellungen gibt es **keine** Wahl „Verfügbarkeit fragen“ (nur die Live-Ansicht und „Meine Anzeige“).
+6. Als Konto **ohne** Planer-Recht: In den Einstellungen gibt es **keine** Wahl „Verfügbarkeit fragen“ (nur „Meine Anzeige“ und die Live-Ansicht).
 7. Ein Planer ohne Recht an der Ablage „Einstellungen“: Speichern scheitert mit dem Hinweis auf die fehlenden Rechte, nichts wird verändert.
 8. **Mailtext je Art:** Bei einer Gruppe mit **Ja · Vielleicht · Nein** unter „Erinnerungen“ **Text ändern** öffnen: Der Standardtext sagt „… an welchen Terminen du kannst (Ja, Vielleicht oder Nein).“ Auf **Nur abwesend** umstellen (noch nicht speichern): Der Text wechselt sofort zu „… an welchen Terminen du nicht kannst, und tippe auf „Fertig“.“, **kein** „Auf Standard zurücksetzen“, die Leiste zählt **1 Änderung** (nur die Art). Speichern → im Dokument steht nur `verfuegbarkeit: abwesend`, kein Mailtext. Einen eigenen Text eintippen und „Auf Standard zurücksetzen“ → wieder der Text von „Nur abwesend“.
 
@@ -825,7 +825,7 @@ mehr in der Hilfsgruppe und bekommt keine Mail mehr. Gespeichert wird nur „hat
 8. Als Planer **Abfrage … → Stand**: Wer „Fertig“ gedrückt hat, steht unter **Fertig**; die übrigen unter **Noch offen** – **ohne** „x von y offen“. Beim Öffnen werden Fertige aus der Hilfsgruppe
    ausgetragen (leise Zeile). **Erinnern**: Wer „Fertig“ gedrückt hat, bekommt keine Mail; der Text im Fenster nennt „Fertig“. Ohne laufende Abfrage ist die Gruppe gesperrt („Erinnern geht in einer
    laufenden Abfrage“).
-9. **Ablage fehlt (Einrichten und Start):** Gibt es „Antworten <Gruppe>“ noch nicht, nennt **Einstellungen → „Einrichten …“** sie **vor dem Klick** als eigene Zeile („Ablage „Antworten Technik“ – wird angelegt.“; ist sie da: „schon da.“). Nach **Einrichten** steht „Ablage „Antworten Technik“ angelegt“ im Bericht, in ChurchTools gibt es die Kategorie, der Admin hat alle Rechte darauf. Vor dem Einrichten: **Abfrage starten** bei „Nur abwesend“ meldet „Für Technik fehlt die Ablage „Antworten Technik“ – erst „Einrichten …“ in den Einstellungen.“, startet **nicht** und trägt niemanden ein. Eine Gruppe mit **Zusagen** startet unverändert.
+9. **Ablage fehlt (Einrichten und Start):** Gibt es „Antworten <Gruppe>“ noch nicht, nennt **Einstellungen › Erinnerungen per Mail → „Einrichten …“** sie **vor dem Klick** als eigene Zeile („Ablage „Antworten Technik“ – wird angelegt.“; ist sie da: „schon da.“). Nach **Einrichten** steht „Ablage „Antworten Technik“ angelegt“ im Bericht, in ChurchTools gibt es die Kategorie, der Admin hat alle Rechte darauf. Vor dem Einrichten: **Abfrage starten** bei „Nur abwesend“ meldet „Für Technik fehlt die Ablage „Antworten Technik“ – erst „Einrichten …“ in den Einstellungen.“, startet **nicht** und trägt niemanden ein. Eine Gruppe mit **Zusagen** startet unverändert.
 10. **Fehlerfälle:** Ist „Antworten <Gruppe>“ nicht eingerichtet oder nicht freigegeben, sagt **Fertig** das („… nicht eingerichtet oder nicht freigegeben. Bitte die Leitung fragen.“) und schreibt nichts; bei
     einem Aussetzer von ChurchTools steht „… antwortet gerade nicht. Nichts verloren – …“ unter dem Band, der Knopf bleibt, es wird nichts wiederholt. Eine Gruppe mit **Zusagen** ist unverändert (Band
     „noch n von m offen“, kein **Fertig**, Karte mit Fortschritt).
@@ -870,15 +870,15 @@ eine mit **Nur abwesend** (TF-VERF-22). In der „Nur abwesend“-Gruppe hat ein
 
 **Das muss passieren:** „Einstellungen“ ist eine Seite mit der Adresse `…#/einstellungen`, kein Fenster. Unten steht eine Leiste, solange etwas nicht gespeichert ist; wer die Seite so verlässt, wird vorher gefragt.
 
-1. Reiter **„Einstellungen“** öffnen (am Handy unten rechts): Der Reiter ist markiert, oben steht die Überschrift **Einstellungen**, **kein** „Hallo …“ und keine Karten der Startseite. Von oben: **Meine Anzeige**, **Live-Ansicht – für alle**, **Verfügbarkeit & Erinnerungen** (der letzte nur für Planer).
-2. Nichts geändert: **keine** Leiste. Einen Haken bei **Meine Anzeige** umlegen: wirkt sofort, die Leiste erscheint **nicht**.
-3. Bei **Live-Ansicht** eine andere Betriebsart wählen: unten erscheint **„1 Änderung nicht gespeichert“** mit **Verwerfen** und **Speichern**. Zusätzlich bei einer Dienstgruppe die Art („Nur abwesend“) ändern und eine Erinnerung entfernen: **„2 Änderungen …“**, dann **„3 Änderungen …“** – nie mehr als drei. Am Handy steht die Leiste **über** der unteren Reiterleiste und verdeckt keinen Reiter.
+1. Reiter **„Einstellungen“** öffnen (am Handy unten rechts): Der Reiter ist markiert, oben steht die Überschrift **Einstellungen**, **kein** „Hallo …“ und keine Karten der Startseite. Zu sehen ist die **Übersicht** mit den Blöcken „Für mich“ (Meine Anzeige), der Dienstgruppe (Verfügbarkeit fragen, Erinnerungen per Mail, Zauberstab – nur für Planer) und „Für alle“ (Live-Ansicht, ggf. ProPresenter, Bildschirme).
+2. Nichts geändert: **keine** Leiste. In **Meine Anzeige** einen Haken umlegen: wirkt sofort, die Leiste erscheint **nicht**.
+3. In **Live-Ansicht** eine andere Betriebsart wählen: unten erscheint **„1 Änderung nicht gespeichert“** mit **Verwerfen** und **Speichern**. Zusätzlich bei einer Dienstgruppe die Art („Nur abwesend“) ändern und eine Erinnerung entfernen: **„2 Änderungen …“**, dann **„3 Änderungen …“**. Die Leiste steht auf der Übersicht und auf jeder Unterseite. Am Handy steht die Leiste **über** der unteren Reiterleiste und verdeckt keinen Reiter.
 4. **Verwerfen**: alle drei Wahlen springen auf den gespeicherten Stand zurück, die Leiste verschwindet, nichts wird geschrieben.
 5. Wieder zwei Dinge ändern, **Speichern**: „Wird gespeichert …“, beide Knöpfe gesperrt; danach verschwindet die Leiste, die Seite **bleibt offen** und zeigt den neuen Stand. Scheitert ein Teil (Netz kurz weg): Meldung in der Leiste („Live-Ansicht: … Gespeichert: Erinnerungen für Technik.“), die Zahl sinkt auf das, was noch fehlt.
 6. Etwas ändern, dann oben auf einen **anderen Reiter** tippen: Fenster **„Änderungen verwerfen?“**. **Abbrechen** → du bleibst auf der Seite, die Änderung steht noch da. Nochmal tippen, **Verwerfen und wechseln** → du bist auf dem Reiter, die Änderung ist weg (Seite neu öffnen: gespeicherter Stand).
-7. Etwas ändern, dann im Browser **Zurück**: dieselbe Rückfrage, die Adresse bleibt `#/einstellungen`, es kommt **genau eine** Rückfrage. **Abbrechen** → du bleibst; **Verwerfen und wechseln** → du gehst dorthin, wo „Zurück“ hinführt.
+7. Etwas ändern, dann im Browser **Zurück** (aus den Einstellungen heraus): dieselbe Rückfrage, die Adresse bleibt die bisherige Einstellungen-Seite, es kommt **genau eine** Rückfrage. **Abbrechen** → du bleibst; **Verwerfen und wechseln** → du gehst dorthin, wo „Zurück“ hinführt.
 8. Etwas ändern, die Seite **neu laden** oder den Tab schließen: der Browser warnt. Ohne Änderung (oder nach Verwerfen/Speichern) warnt er nicht.
-9. Innerhalb von **Verfügbarkeit & Erinnerungen** die Dienstgruppe wechseln, während deren Plan geändert ist: **eine** Rückfrage (die des Abschnitts), keine zweite.
+9. Auf der Übersicht oder einer Dienstgruppen-Unterseite die Dienstgruppe wechseln, während deren Plan oder Zauberstab geändert ist: **eine** Rückfrage (mit dem Gruppennamen), keine zweite; nach „Verwerfen und wechseln“ sind beide Entwürfe weg.
 10. Als Konto **ohne** Planer-Recht: Live-Ansicht nur zum Ansehen, keine Leiste, auch nach Umlegen eines „Meine Anzeige“-Hakens; beim Reiterwechsel keine Rückfrage.
 
 <details><summary>Technisches</summary>
@@ -896,7 +896,7 @@ eine mit **Nur abwesend** (TF-VERF-22). In der „Nur abwesend“-Gruppe hat ein
 
 **Das muss passieren:** Jede Dienstgruppe hat standardmäßig **keine** Erinnerungs-Mails; ein Planer schaltet sie ein oder aus. Bei „aus“ startet eine Abfrage ohne Automatik und „Was passiert wann“ sagt es ehrlich.
 
-1. **Einstellungen → Verfügbarkeit & Erinnerungen**, eine Gruppe, die noch nie eingestellt wurde: **„Erinnerungen per Mail“** steht **aus**, darunter „Aus – eine Abfrage erscheint nur auf der Startseite. Per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern“.“ Es gibt **keine** Liste, **kein** „Erinnerung hinzufügen“, **keinen** Betreff/Text, **keine** Vorschau und **keinen** Kasten „In ChurchTools“ – auch nicht bei der eingerichteten Gruppe.
+1. **Einstellungen › Erinnerungen per Mail**, eine Gruppe, die noch nie eingestellt wurde: **„Erinnerungen per Mail“** steht **aus**, darunter „Aus – eine Abfrage erscheint nur auf der Startseite. Per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern“.“ Es gibt **keine** Liste, **kein** „Erinnerung hinzufügen“, **keinen** Betreff/Text, **keine** Vorschau und **keinen** Kasten „In ChurchTools“ – auch nicht bei der eingerichteten Gruppe.
 2. Schalter **einschalten**: Die vier Punkte stehen da (beim Öffnen · 2 Tage vor der Frist · am Tag der Frist · nach der Frist jeden Tag, höchstens 3-mal), „An – ChurchTools erinnert alle, die noch nicht geantwortet haben.“, leise „Die Frist legst du beim Start der Abfrage fest: Planen → „Mehr“ → „Abfrage …“.“, dazu Mailtext, Vorschau und (bei Bedarf) der Kasten. Unten die Leiste „1 Änderung nicht gespeichert“; **Speichern**, Seite neu laden: der Schalter ist an.
 3. Einen Punkt ändern und wieder **ausschalten**, **Speichern**: Nach dem Neuladen ist der Schalter aus; wieder **einschalten** füllt erneut den Vorschlag. Mit eigenem **Betreff** und dann aus + speichern + wieder an: der Betreff steht noch da.
 4. **Abfrage starten** bei **„aus“** (Planen → „Mehr“ → Abfrage …): „Was passiert wann“ zeigt **„Keine Erinnerungs-Mails (in den Einstellungen aus). Per Hand: „Erinnern“.“** statt Mail-Zeilen, darunter steht, dass die Mails in den Einstellungen aus sind. **Abfrage starten** geht sofort (auch bei der eingerichteten Gruppe): In ChurchTools wird **niemand** in die Hilfsgruppe eingetragen und die Routine nicht verändert; die Karte erscheint auf der Startseite.

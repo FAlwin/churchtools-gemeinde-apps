@@ -38,6 +38,12 @@ export const STANDARD_ANZEIGE: MeineAnzeige = {
 /** Die Namen der Felder – zugleich die Feldnamen in der Personen-Datei (Format `v: 1`, je Feld Wert + Zeitpunkt). */
 export const ANZEIGE_FELDER = Object.keys(STANDARD_ANZEIGE) as (keyof MeineAnzeige)[];
 
+/** Die zwei Spalten gehören zum Rückblick: Ist er aus, sind sie ausgegraut (ihr Wert bleibt) und zeigen nichts. EINE Stelle für die Seite und den Stand in der Übersicht. */
+export const RUECKBLICK_SPALTEN: readonly (keyof MeineAnzeige)[] = [
+  'spalteSchnitt',
+  'spalteAbweichung',
+];
+
 /**
  * Aus dem Stand der Personen-Datei (oder dem Spiegel im Gerät) die Anzeige. Ein fehlendes Feld, ein unbekanntes Feld
  * (spätere Schalter) oder ein Wert, der kein Ja/Nein ist, ändert nichts: es gilt der Standard „an“.

@@ -11,20 +11,24 @@ import styles from './TitelWahl.module.scss';
  * brach nicht um und schob am Handy die ganze Seite zur Seite, und mit vielen Gruppen wird sie auch am Rechner eng.
  * Das Menü teilt sich Mechanik (`useAufklapp`) und Rand-Messung (`useMenueImBild`) mit Filter und Sortieren.
  *
- * Die Größe der Überschrift bestimmt der Aufrufer über sein `h2` – der Knopf erbt sie. Gibt es nur eine Möglichkeit,
- * ist es eine einfache Überschrift ohne Knopf.
+ * Die Größe der Überschrift bestimmt der Aufrufer über seine Klasse – der Knopf erbt sie. Gibt es nur eine Möglichkeit,
+ * ist es eine einfache Überschrift ohne Knopf. Die Ebene ist `h2`, wo nichts anderes gesagt wird; steht die Wahl unter einer
+ * Seitenüberschrift (Einstellungen: unter „Einstellungen“ / dem Namen des Bereichs), gibt `ebene={3}` die richtige Rangfolge.
  */
 export function TitelWahl<T extends string>({
   optionen,
   wert,
   onWahl,
   titel = 'Gruppe',
+  ebene = 2,
 }: {
   optionen: readonly { wert: T; text: string }[];
   wert: T;
   onWahl: (w: T) => void;
   /** Was gewählt wird – steht im Namen des Knopfs („Gruppe wählen: Bildtechnik“). */
   titel?: string;
+  /** Die Ebene der Überschrift: 2 (Vorgabe) oder 3. */
+  ebene?: 2 | 3;
 }) {
   const { offen, setOffen, rahmen, menue } = useAufklapp();
   useMenueImBild(menue, offen, 'links');
@@ -33,10 +37,11 @@ export function TitelWahl<T extends string>({
   const gewaehlt = optionen.find((o) => o.wert === wert) ?? optionen[0];
   const name = gewaehlt?.text ?? '';
 
-  if (optionen.length <= 1) return <h2>{name}</h2>;
+  const Ueberschrift = ebene === 3 ? 'h3' : 'h2';
+  if (optionen.length <= 1) return <Ueberschrift>{name}</Ueberschrift>;
   return (
     <div className={styles.rahmen} ref={rahmen}>
-      <h2>
+      <Ueberschrift>
         <button
           ref={knopf}
           type="button"
@@ -50,7 +55,7 @@ export function TitelWahl<T extends string>({
           <span className={styles.name}>{name}</span>
           <Icon name="chev-down" size={18} className={offen ? styles.auf : undefined} />
         </button>
-      </h2>
+      </Ueberschrift>
       {offen && (
         <div ref={menue} className={styles.menue} id={id} role="listbox" aria-label={titel}>
           {optionen.map((o) => {

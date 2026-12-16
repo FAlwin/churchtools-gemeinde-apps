@@ -56,7 +56,6 @@ export const abgleichText = (n: number): string =>
  * Die zwei Arten, die Verfügbarkeit zu fragen (V-2) – Wortlaut aus dem abgenommenen Entwurf
  * `verfuegbarkeit-einstellungen-v4.html`. Anders als der Plan gilt die Art sofort.
  */
-export const VERFUEGBARKEIT_TITEL = 'Verfügbarkeit fragen';
 export const VERFUEGBARKEIT_WAHL: { wert: VerfuegbarkeitArt; label: string; erklaerung: string }[] =
   [
     {

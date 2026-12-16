@@ -2,66 +2,55 @@ import type { ReactNode } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
-import { ctJetzt } from '@ui/ct/verbindung';
-import { rechnerAnzeige } from '@shared/propresenter/anzeige';
-import { ladePpAblage } from './ladePropresenter';
+import type { PpLage } from './ppLage';
 import {
   abgleichZeile,
-  abschnittEtikett,
   rechnerTitel,
   rechnerUnterzeile,
   ZUSTAND_ETIKETT,
 } from './propresenterTexte';
-import { usePpAblage } from './usePpAblage';
 import type { PpSchalter } from './usePpSchalter';
 import { einstellungenFehlerText } from './einstellungenTexte';
 import styles from './ProPresenterAbschnitt.module.scss';
 
-/** So oft liest der Abschnitt die Ablage nach – die Brücke meldet sich höchstens alle 2 Minuten. */
+/** So oft liest die Seite die Ablage nach – die Brücke meldet sich höchstens alle 2 Minuten. */
 export const ABSCHNITT_TAKT_MS = 30_000;
 
 /**
- * **Abschnitt „ProPresenter“ in den Einstellungen** (A17-3, Entwurf Teil 2): je ProPresenter-Rechner, ob seine Brücke sich
- * meldet (Etikett verbunden/pausiert/meldet sich nicht) und was sie mit der Playlist macht. Alle sehen ihn; was nur Planer
- * ändern, steht im Teil darunter (`kinder`, der Schalter „schaltet mit“).
+ * **Bereich „ProPresenter“ in den Einstellungen** (A17-3, Entwurf Teil 2; seit EO-1 eine Unterseite): je ProPresenter-Rechner, ob
+ * seine Brücke sich meldet (Etikett verbunden/pausiert/meldet sich nicht) und was sie mit der Playlist macht. Alle sehen ihn; was
+ * nur Planer ändern, steht im Teil darunter (`kinder`, der Schalter „schaltet mit“).
  *
- * **Nicht eingerichtet = kein Abschnitt** (Entscheidung Alwin 11.12.2026): Gibt es die Ablage nicht oder hat sich noch keine
- * Brücke gemeldet, fehlt er ganz. Ein **Lesefehler** dagegen steht da – er ist kein „nicht eingerichtet“.
+ * Die Ablage liest die Seite **einmal** (`usePpAblage`, Takt wie bisher) – nicht dieser Bereich: Übersicht und Unterseite
+ * hängen am selben Stand und fragen nicht doppelt. Wer die Adresse ohne Brücke öffnet, bekommt den Satz „nicht eingerichtet“.
  */
 export function ProPresenterAbschnitt({
+  lage,
   zeitzone,
   kinder,
-  lesen = ladePpAblage,
 }: {
+  lage: PpLage;
   zeitzone: string;
-  /** Was unter den Rechnern steht (nur, wenn der Abschnitt zu sehen ist). */
+  /** Was unter den Rechnern steht (nur, wenn es Rechner gibt). */
   kinder?: ReactNode;
-  /** Nur für Tests. */
-  lesen?: typeof ladePpAblage;
 }) {
-  const { ablage, fehler } = usePpAblage(true, ABSCHNITT_TAKT_MS, lesen);
-  if (!ablage) {
-    if (!fehler) return null;
+  if (lage.art === 'laedt')
     return (
-      <section aria-labelledby="pp-titel" className={styles.abschnitt}>
-        <h3 id="pp-titel" className={styles.titel}>
-          ProPresenter
-        </h3>
-        <p className={styles.fehler} role="alert">
-          {fehler}
-        </p>
-      </section>
+      <p className={styles.leise} role="status">
+        Wird geladen …
+      </p>
     );
-  }
-  const jetzt = Math.max(ablage.jetzt, ctJetzt());
-  const rechner = rechnerAnzeige(ablage.werte, jetzt);
-  if (rechner.length === 0) return null;
-  const etikett = abschnittEtikett(rechner.map((x) => x.zustand));
+  if (lage.art === 'fehlt')
+    return <p className={styles.leise}>ProPresenter ist hier nicht eingerichtet.</p>;
+  if (lage.art === 'fehler')
+    return (
+      <p className={styles.fehler} role="alert">
+        {lage.fehler}
+      </p>
+    );
+  const { rechner, jetzt, fehler } = lage;
   return (
-    <section aria-labelledby="pp-titel" className={styles.abschnitt}>
-      <h3 id="pp-titel" className={styles.titel}>
-        ProPresenter <Etikett ton={etikett.ton}>{etikett.text}</Etikett>
-      </h3>
+    <>
       <p className={styles.leise}>
         Die Brücke auf dem ProPresenter-Rechner hält die Playlist des nächsten Termins aktuell.
       </p>
@@ -96,7 +85,7 @@ export function ProPresenterAbschnitt({
         );
       })}
       {kinder}
-    </section>
+    </>
   );
 }
 

@@ -174,8 +174,11 @@ export function ErweiterungsSeite<T extends string = string>({
       }}
       // Tipp auf den schon gewählten Reiter: wie vorher mit dem Kasten-Umschalter (vor B2) noch einmal „wechseln“ – das
       // führt im Dienstplaner aus der Termin-Ansicht zurück und setzt in den Protokolle Auswahl und Suche zurück.
+      // Auf „Einstellungen“ selbst öffnet der Tipp sie noch einmal: Hat die Seite Unterseiten (Dienstplaner seit EO-1), führt das
+      // zur Übersicht zurück; bei den Apps mit einem Fenster ist „öffnen“ ein zweites Mal ohne Wirkung.
       onErneut={() => {
-        if (bereiche && aktiv !== EINSTELLUNGEN) bereiche.onWechsel(bereiche.aktiv);
+        if (aktiv === EINSTELLUNGEN) einstellungen?.onOeffnen();
+        else if (bereiche) bereiche.onWechsel(bereiche.aktiv);
       }}
     />
   );

@@ -8,6 +8,7 @@
 import { HttpError } from '../middleware/errorHandler.js';
 import { BASE, ctFetch, ctGet } from './ctHttp.js';
 import { forgetSession, userIdMemo } from './ctSessionMemos.js';
+import { anmeldungAbgelehnt, schluesselAus } from '@shared/ct/anmeldung';
 import { sitzungsCookieAus } from '@shared/ct/sitzungCookie';
 import { whoamiId } from '@shared/ct/whoami';
 import type { ChurchToolsUser } from './ctTypes.js';
@@ -44,8 +45,9 @@ export async function login(
     body: JSON.stringify({ username, password }),
   });
 
-  // ChurchTools antwortet bei falschen Zugangsdaten mit 400 (auch 401/403 möglich)
-  if (res.status === 400 || res.status === 401 || res.status === 403) {
+  // ChurchTools antwortet bei falschen Zugangsdaten mit 400 (auch 401/403 möglich) – Regel in `@shared/ct/anmeldung`.
+  // Den Zwei-Faktor-Schritt (`data.status`) wertet die Musik-App noch nicht aus (#1373).
+  if (anmeldungAbgelehnt(res.status)) {
     throw new HttpError(401, 'E-Mail oder Passwort falsch.');
   }
   return sitzungAusAntwort(res, 'login');
@@ -129,8 +131,10 @@ export async function holeAnmeldeSchluessel(
   personId: number,
 ): Promise<string | null> {
   try {
-    const token = await ctGet<unknown>(cookie, `/api/persons/${personId}/logintoken`);
-    if (typeof token === 'string' && token.length >= 20) return token;
+    const token = schluesselAus(
+      await ctGet<unknown>(cookie, `/api/persons/${personId}/logintoken`),
+    );
+    if (token) return token;
     console.warn('[churchtools] anmeldeschluessel → Antwort ohne verwendbaren Schlüssel');
     return null;
   } catch (e) {

@@ -27,6 +27,7 @@ vi.mock('@ui/teilen/pdfSeiten', () => ({
 }));
 
 const { Planen } = await import('./Planen');
+const { keineRegel } = await import('./zielLage.testutil');
 const { PlanTeilenFenster } = await import('./PlanTeilenFenster');
 
 const DIENSTE = diensteAus([
@@ -70,6 +71,7 @@ const PLAN = planAus(ROH, {
 function zeige() {
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}
@@ -374,6 +376,7 @@ describe('Plan teilen mit Personenliste (PL-1)', () => {
     const { daten, nachgebaut } = await import('./entwurfAnschluss.testutil');
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}

@@ -19,6 +19,7 @@ import type { TerminStand } from './terminStand';
 import type { EntwuerfeDaten, EntwurfAnschluss, Schublade } from './ladeEntwuerfe';
 import { ALWIN, TECHNIK, daten, entwurf, gesendet, nachgebaut } from './entwurfAnschluss.testutil';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import type { TermineZustand } from './Termine';
 import { ladeWerKann } from './ladeWerKann';
 import type { AntwortenLader } from './ladeAntworten';
@@ -79,6 +80,7 @@ function zeige(handy = false, onTermin?: (id: number) => void) {
   const onMehr = vi.fn();
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}
@@ -246,6 +248,7 @@ describe('Planen – Zustände', () => {
   it('keine Termine → sagt es; Ladefehler → Fehlerkasten', () => {
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: { spalten: [], gruppen: [] }, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -302,6 +305,7 @@ function schmal(breite = 400) {
 function zeige2() {
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}
@@ -330,6 +334,7 @@ describe('Planen – Terminleiste (E3-5)', () => {
       schmal(platz);
       const { unmount } = render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
           handy={false}
           onNochmal={() => {}}
@@ -406,6 +411,7 @@ describe('Planen – Filter, Breite, abgesetzt (E3-5)', () => {
   it('Gruppenfilter blendet eine Gruppe aus – und bleibt im Gerät gemerkt', () => {
     const { unmount } = render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -431,6 +437,7 @@ describe('Planen – Filter, Breite, abgesetzt (E3-5)', () => {
     const zeigeMit = () =>
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
           handy={false}
           onNochmal={() => {}}
@@ -501,6 +508,7 @@ describe('Planen – Wer wie oft? (E3-5)', () => {
     const laden = vi.fn(() => Promise.resolve({ zeilen: [] as [], plan: PLAN2 }));
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -543,6 +551,7 @@ describe('Planen – Wer wie oft? (E3-5)', () => {
     const laden = vi.fn(() => new Promise<never>(() => {}));
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -593,6 +602,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
   const zeige3 = (handy = false) =>
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={handy}
         onNochmal={() => {}}
@@ -623,6 +633,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
     ]);
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -695,6 +706,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
     );
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -736,6 +748,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
     laden.mockResolvedValue([{ person: { domainIdentifier: '6', title: 'Ben Test' }, score: 0 }]);
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -797,6 +810,7 @@ describe('Planen – Zeitraum-Knopf (14.10.2026)', () => {
   const zeigeZ = (ladeZeitraum: (von: string, bis: string) => Promise<Daten>) =>
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -1024,6 +1038,7 @@ describe('Planen – „ab heute“ lädt am Ende selbst nach (14.10.2026)', () 
     const onMehr = vi.fn();
     const el = (zustand: TermineZustand, mehrMoeglich = true) => (
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={zustand}
         handy={handy}
         onNochmal={() => {}}
@@ -1129,6 +1144,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const anschluss = nachgebaut(a);
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN4, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -1463,6 +1479,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const a = nachgebaut({ laden: () => Promise.resolve(daten([entwurf()])) });
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN4, wochen: 8 }}
         handy
         onNochmal={() => {}}
@@ -1817,6 +1834,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const anzeigen = (plan: Plan, laden = () => Promise.resolve(daten()), handy = false) =>
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
           handy={handy}
           onNochmal={() => {}}
@@ -1974,6 +1992,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     );
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -2012,6 +2031,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const anzeigen = (plan: Plan, handy = false, onAktualisieren = vi.fn()) => {
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
           handy={handy}
           onNochmal={() => {}}
@@ -2160,6 +2180,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const entfernen = vi.fn(() => Promise.resolve({ ok: true as const, entwurf: null }));
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -2365,6 +2386,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const zeige2 = (handy: boolean) =>
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan: zwei, wochen: 8 }}
           handy={handy}
           onNochmal={() => {}}
@@ -2528,6 +2550,7 @@ describe('Planen – von der Startseite: eine Gruppe, nächste 6 Wochen (Wunsch 
     const onFokusEnde = vi.fn();
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
         handy={handy}
         onNochmal={() => {}}

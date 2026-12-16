@@ -11,6 +11,7 @@ import { daten, entwurf, nachgebaut } from './entwurfAnschluss.testutil';
 import { ladeWerKann } from './ladeWerKann';
 import { LANG_MS } from './useLangDruck';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import type { PersonenLader } from './ladePersonen';
 
 vi.mock('./ladeWerKann', () => ({ ladeWerKann: vi.fn(), vergissWerKann: vi.fn() }));
@@ -89,6 +90,7 @@ const ANSICHT = 'dienstplaner.planen.ansicht';
 function zeige(extra: Partial<ComponentProps<typeof Planen>> = {}, handy = false) {
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}

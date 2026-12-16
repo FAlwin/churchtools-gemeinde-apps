@@ -8,6 +8,7 @@ import { planAus } from '@shared/dienstplan/plan';
 import type { RohTermin } from '@shared/dienstplan/termine';
 import { leseAnsicht } from './planenAnsicht';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 
 /**
  * Einzelne Dienste ausblenden (Wunsch 10, Alwin 16.11.2026): Filter-Menü, Matrix, „Personen“, „Wer wie oft?“, Handy,
@@ -64,6 +65,7 @@ function zeige(
   localStorage.setItem(ANSICHT, JSON.stringify(ansicht));
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}

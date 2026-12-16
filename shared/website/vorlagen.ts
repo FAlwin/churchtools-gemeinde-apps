@@ -267,7 +267,7 @@ export const VORLAGEN: readonly Vorlage[] = [
       ],
     }),
   ),
-  vorlage('beitraege', 'Beiträge', 'Die neuesten Beiträge als Karten.', (id) => ({
+  vorlage('beitraege', 'Beiträge', 'Die neuesten Beiträge untereinander, mit Bildern.', (id) => ({
     gestaltung: gestaltung({ hintergrund: { art: 'sanft' } }),
     aufteilung: '1',
     spalten: [spalte(id, [akzent(id), ueberschrift(id), beitraege(id)])],

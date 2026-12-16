@@ -319,7 +319,14 @@ export function seitePruefen(
     menue ?? { eintraege: [] },
     einstellungen ?? vorlaeufigeEinstellungen(null),
   )
-    .filter((h) => h.art === 'pfad' || h.art === 'id' || h.art === 'anker')
+    .filter(
+      (h) =>
+        h.art === 'pfad' ||
+        h.art === 'id' ||
+        h.art === 'anker' ||
+        // Eine reservierte Adresse blockiert nur, wenn es die EIGENE Seite ist (eine andere Seite bleibt Sache der Freigabe/des Baus).
+        (h.art === 'reserviert' && h.seiteId === seite.id),
+    )
     .map((h) => h.meldung);
 }
 

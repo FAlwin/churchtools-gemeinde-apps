@@ -531,9 +531,42 @@ export const einstellungenAusText = (text: string): LeseErgebnis<Einstellungen> 
 // ── Gesamtprüfung ────────────────────────────────────────────────────────────────────────────────────────────
 
 export type Hinweis = {
-  art: 'startseite' | 'pfad' | 'id' | 'anker' | 'link';
+  art: 'startseite' | 'pfad' | 'id' | 'anker' | 'link' | 'reserviert';
   meldung: string;
+  /** Bei `reserviert`: die Seite, um die es geht – `seitePruefen` blockiert nur, wenn es die eigene ist. */
+  seiteId?: string;
 };
+
+/**
+ * **Die obersten Ordner, die die Website selbst braucht** (W5-5-2) – in jeder Fassung (`websiteBauen`): `bilder/` (die WebP-Kopien),
+ * `assets/` (Stylesheet und Skript), `schriften/` und `beitraege/` (die Bildansichten). **Die EINE Liste:** der Bau bildet seine
+ * Pfade aus diesen Namen, die Prüfung der Seitenadressen fragt `istReservierterPfad`. Dazu kommen die Versionsordner des Bau-Dienstes
+ * (`v1`, `v2` …, siehe unten) – die sind keine Ordner einer Fassung, sondern des Webspace.
+ */
+export const BAU_ORDNER = {
+  bilder: 'bilder',
+  assets: 'assets',
+  schriften: 'schriften',
+  beitraege: 'beitraege',
+} as const;
+const RESERVIERTE_PFADE: readonly string[] = Object.values(BAU_ORDNER);
+/** Die Versionsordner des Bau-Dienstes auf dem Webspace (`baudienst/src/webspace.ts`, `versionName`): `/v<Zahl>/` ist für Besucher gesperrt. */
+const VERSIONSORDNER = /^v\d+$/;
+
+/**
+ * Darf eine Seite diese Adresse (ihren `pfad`) **nicht** haben? Ja bei den Ordnern der Website (`BAU_ORDNER`) und bei `v<Zahl>`
+ * (der Bau-Dienst legt dort seine Versionen ab, `/v12/` liefert er nie aus – die Seite wäre nicht erreichbar). Die Startseite
+ * ist ausgenommen: ihre Adresse ist `/`, ihr `pfad` kommt in keiner Adresse vor (der Aufrufer fragt für sie nicht).
+ */
+export const istReservierterPfad = (pfad: string): boolean =>
+  RESERVIERTE_PFADE.includes(pfad) || VERSIONSORDNER.test(pfad);
+
+/** Die Meldung zu einer reservierten Adresse – mit Ausweg. Mit `titel` für die Gesamtprüfung, ohne für das Feld im Fenster. */
+export function reserviertMeldung(pfad: string, titel?: string): string {
+  return titel === undefined
+    ? `Die Adresse „${pfad}“ braucht die Website selbst. Bitte eine andere wählen.`
+    : `Die Adresse „${pfad}“ der Seite „${titel}“ braucht die Website selbst. Bitte unter „Seite einstellen“ eine andere wählen.`;
+}
 
 /** Jeder Baustein einer Seite, in der Reihenfolge der Seite. */
 export function bausteineDerSeite(seite: Seite): Baustein[] {
@@ -639,6 +672,15 @@ export function pruefeWebsite(
         meldung: `Auf Seite „${s.titel}“ ist der Anker „${anker}“ mehrfach vergeben.`,
       });
     }
+  }
+
+  for (const s of seiten) {
+    if (!s.startseite && istReservierterPfad(s.pfad))
+      hinweise.push({
+        art: 'reserviert',
+        meldung: reserviertMeldung(s.pfad, s.titel),
+        seiteId: s.id,
+      });
   }
 
   const vorhanden = new Set(seiten.map((s) => s.id));

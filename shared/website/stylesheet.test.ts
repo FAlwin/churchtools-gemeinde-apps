@@ -8,7 +8,7 @@ import {
   type Gestaltung,
   type Hintergrund,
 } from './modell';
-import { renderSeite } from './render';
+import { renderBildansicht, renderSeite } from './render';
 import { VORLAGEN } from './vorlagen';
 import {
   abschnitt,
@@ -54,11 +54,11 @@ const OHNE_REGEL: Record<string, string> = {
   'w-b-termine': 'Hülle je Bausteintyp',
   'w-b-trenner': 'Hülle je Bausteintyp',
   'w-b-ueberschrift': 'Hülle je Bausteintyp',
-  'w-beitrag-bild': 'Bild im Beitrag – gestaltet über `.w-beitrag img`',
-  'w-beitrag-text': 'Text im Beitrag – erbt',
-  'w-beitrag-titel': 'Titel im Beitrag – gestaltet über `.w-beitrag h3`',
+  'w-beitrag-bilder--2': 'zwei Bilder: zwei Spalten sind die Vorgabe von `.w-beitrag-bilder`',
+  'w-beitrag-bilder--4':
+    'vier Bilder: zwei mal zwei, ebenfalls die Vorgabe von `.w-beitrag-bilder`',
   'w-bildtext-links': 'Gegenstück zu `w-bildtext-rechts`: links ist die Vorgabe der Reihenfolge',
-  'w-datum': 'Datumszeile – gestaltet über `.w-beitrag time` und `.w-videokarte time`',
+  'w-datum': 'Datumszeile der Videokarte – gestaltet über `.w-videokarte time`',
   'w-fuss-nav': 'Navigation der Fußzeile – gestaltet über `.w-fuss ul`/`a`',
   'w-gruppe-name': 'Name der Gruppe – gestaltet über `.w-gruppe h3`',
   'w-gruppe-text': 'Beschreibung der Gruppe – erbt `w-text-weich`',
@@ -80,10 +80,29 @@ function klassenAus(html: string): Set<string> {
 
 const BILD = { id: 'b1', breite: 1600, hoehe: 900 };
 const DYNAMISCH = kontext({
-  beitraege: [
-    { id: '1', titel: 'Beitrag', text: 'Text', datum: '2026-03-05T10:00:00Z', bild: BILD },
-    { id: '2', titel: 'Ohne Bild', text: 'Text', datum: '2026-03-04T10:00:00Z' },
-  ],
+  bildansichtAdresse: (b) => `/beitraege/${b.id}/`,
+  beitraege: [1, 2, 3, 4, 6]
+    .map((n) => ({
+      id: String(n),
+      titel: `Beitrag mit ${n} Bildern`,
+      text: 'Text',
+      datum: `2026-03-0${n}T10:00:00Z`,
+      gruppenName: 'Gemeindeinfos',
+      bilder: Array.from({ length: n }, (_, i) => ({
+        bild: { id: `b${i}`, breite: 1600, hoehe: 900 },
+        ...(i === 0 ? { beschreibung: 'Beschrieben' } : {}),
+      })),
+    }))
+    .concat([
+      {
+        id: '9',
+        titel: '',
+        text: 'Ohne Bild',
+        datum: '2026-03-04T10:00:00Z',
+        gruppenName: '',
+        bilder: [],
+      },
+    ]),
   termine: [
     {
       titel: 'Termin',
@@ -92,6 +111,9 @@ const DYNAMISCH = kontext({
       ganztaegig: false,
       ort: 'Saal',
       kalenderId: 1,
+      untertitel: 'Mit allem',
+      beschreibung: 'Ein Text.',
+      bild: BILD,
     },
     {
       titel: 'Ganztägig',
@@ -149,6 +171,12 @@ function alleSeiten() {
   // Jeder Bausteintyp einzeln.
   for (const typ of BAUSTEIN_TYPEN)
     seiten.push(seite({ abschnitte: [abschnitt([baustein(typ)])] }));
+  // Beiträge (mit 1, 2, 3, 4 und 6 Bildern, ohne Bild) und Termine in voller Zahl – der Standard zeigt nur drei Beiträge.
+  seiten.push(
+    seite({
+      abschnitte: [abschnitt([baustein('beitraege', { anzahl: 10 }), baustein('termine')])],
+    }),
+  );
   // Alle Vorlagen.
   const neueId = idZaehler();
   seiten.push(seite({ abschnitte: VORLAGEN.map((v) => v.erzeugen(neueId)) }));
@@ -189,11 +217,20 @@ function alleSeiten() {
   return seiten;
 }
 
+/** Alle Klassen aller Seiten – und der Bildansichten der Beiträge (eigene Dokumente, W5-5-2). */
+function ausgegebeneKlassen(): Set<string> {
+  const ausgegeben = new Set<string>();
+  for (const s of alleSeiten())
+    for (const c of klassenAus(renderSeite(s, DYNAMISCH))) ausgegeben.add(c);
+  for (const b of DYNAMISCH.beitraege ?? [])
+    if (b.bilder.length > 0)
+      for (const c of klassenAus(renderBildansicht(b, '/', DYNAMISCH))) ausgegeben.add(c);
+  return ausgegeben;
+}
+
 describe('Stylesheet und Renderer', () => {
   it('jede ausgegebene Klasse hat eine Regel – oder steht mit Begründung in der Ausnahmeliste', () => {
-    const ausgegeben = new Set<string>();
-    for (const s of alleSeiten())
-      for (const c of klassenAus(renderSeite(s, DYNAMISCH))) ausgegeben.add(c);
+    const ausgegeben = ausgegebeneKlassen();
     // Die Messung selbst: ohne Klassen mäße der Test nichts.
     expect(ausgegeben.size).toBeGreaterThan(60);
     const ohne = [...ausgegeben].filter((c) => !IM_STYLESHEET.has(c) && !(c in OHNE_REGEL)).sort();
@@ -201,9 +238,7 @@ describe('Stylesheet und Renderer', () => {
   });
 
   it('die Ausnahmeliste ist ehrlich: jede Klasse darin wird auch ausgegeben und hat wirklich keine Regel', () => {
-    const ausgegeben = new Set<string>();
-    for (const s of alleSeiten())
-      for (const c of klassenAus(renderSeite(s, DYNAMISCH))) ausgegeben.add(c);
+    const ausgegeben = ausgegebeneKlassen();
     for (const c of Object.keys(OHNE_REGEL)) {
       expect(IM_STYLESHEET.has(c), `${c} hat inzwischen eine Regel – aus der Liste nehmen`).toBe(
         false,
@@ -212,6 +247,35 @@ describe('Stylesheet und Renderer', () => {
         true,
       );
     }
+  });
+
+  it('die neuen Klassen sind wirklich dabei: 1 bis 4 Bilder, „+N“, Termin mit „Mehr“, Bildansicht mit Pfeilen', () => {
+    const ausgegeben = ausgegebeneKlassen();
+    for (const c of [
+      'w-beitrag-bilder--1',
+      'w-beitrag-bilder--2',
+      'w-beitrag-bilder--3',
+      'w-beitrag-bilder--4',
+      'w-beitrag-mehr',
+      'w-beitrag-kachel',
+      'w-termin-mehr',
+      'w-termin-beschreibung',
+      'w-termin-bild',
+      'w-termin-untertitel',
+      'w-ba',
+      'w-ba-pfeil--zurueck',
+      'w-ba-pfeil--weiter',
+      'w-ba-zu',
+    ])
+      expect(ausgegeben.has(c), c).toBe(true);
+  });
+
+  it('die Leiste der Bildansicht gleitet nicht (WebKit öffnet mit „#bild-4“ sonst oft ein anderes Bild)', () => {
+    const regeln = [
+      ...CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g),
+    ].filter(([, auswahl]) => auswahl.includes('.w-ba-leiste'));
+    expect(regeln.length).toBeGreaterThan(0);
+    for (const [, , inhalt] of regeln) expect(inhalt).not.toContain('scroll-behavior');
   });
 
   it('das Blatt enthält nichts aus dem Entwurf: keine Leiste, keine festen Schriftdateien, keine Gemeinde', () => {

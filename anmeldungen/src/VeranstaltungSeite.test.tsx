@@ -50,6 +50,7 @@ vi.mock('./einrichten', async (original) => {
     meineId: vi.fn(),
     stammdaten: vi.fn(),
     anmeldenVorbereiten: vi.fn(),
+    standardMailAn: vi.fn(),
     anmeldeBedingungen: vi.fn(),
     aendereEinstellungen: vi.fn(),
     speichereAnmeldung: vi.fn(),
@@ -474,6 +475,8 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       m.freigeben.mock.invocationCallOrder[0],
     );
     expect(ab.ablaeufeEinrichten.mock.calls[1]).toEqual(ab.ablaeufeEinrichten.mock.calls[0]);
+    // Mit Abläufen bleibt die Standard-Mail aus (Sicherheit 15.12.2026).
+    expect(m.standardMailAn).not.toHaveBeenCalled();
     // #597: vor dem Freigeben „Pflicht“ von den Spalten der Anmeldung nehmen.
     expect(ff.pflichtNachziehen).toHaveBeenCalledWith(91);
     expect(ff.pflichtNachziehen.mock.invocationCallOrder[0]).toBeLessThan(
@@ -504,6 +507,11 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Jetzt freigeben' }));
     await waitFor(() => expect(m.freigeben).toHaveBeenCalledWith(91));
     expect(ab.ablaeufeEinrichten).not.toHaveBeenCalled();
+    // Seit 15.12.2026 ist die Standard-Mail ab dem Anlegen aus – ohne Abläufe wieder an, und zwar vor dem Freigeben.
+    expect(m.standardMailAn).toHaveBeenCalledWith(91);
+    expect(m.standardMailAn.mock.invocationCallOrder[0]).toBeLessThan(
+      m.freigeben.mock.invocationCallOrder[0],
+    );
     await waitFor(() =>
       expect(gemeldet).toHaveBeenCalledWith(
         expect.objectContaining({

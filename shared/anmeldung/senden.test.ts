@@ -291,14 +291,14 @@ describe('A6-5a (#612): Anmelde-Nr. und Betrag nur für Personen mit Platz', () 
 describe('Link zu „Deine Anmeldung“ (A9-1)', () => {
   const MIT_LINK: CtFormular = {
     ...CT,
-    form: [...CT.form, { id: 630, type: 'custom', name: 'Link zur Anmeldung' }],
+    form: [...CT.form, { id: 630, type: 'custom', name: 'Anmelde-Schlüssel' }],
   };
-  it('mit dem Feld: kommt nur über mitLink dazu – je Person mit ihrem eigenen Link', () => {
+  it('mit dem Feld: kommt nur über mitLink dazu – je Person mit ihrem eigenen Schlüssel', () => {
     const e = einstellungen();
-    e.ctFelder = { ...e.ctFelder, link: 630 };
+    e.ctFelder = { ...e.ctFelder, schluessel: 630 };
     const a = anmeldungAufbauen(e, antworten(), { option: 0, extras: [] }, HEUTE, MIT_LINK);
     expect(a.linkFeld).toBe('630');
-    // Ohne Schlüssel noch kein Link – den kennt erst, wer die Person absendet.
+    // Ohne Schlüssel noch kein Wert – den kennt erst, wer die Person absendet.
     expect(a.forms.some((f) => wert(f.form, 630) !== undefined)).toBe(false);
     const [erste, zweite] = a.forms.map((f, i) => mitLink(a, f, `L${i}`));
     expect([wert(erste.form, 630), wert(zweite.form, 630)]).toEqual(['L0', 'L1']);

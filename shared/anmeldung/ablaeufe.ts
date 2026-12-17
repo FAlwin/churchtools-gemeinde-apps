@@ -7,8 +7,9 @@
  * - Eine Routine gilt für Gruppe + Rolle + Status und startet, sobald jemand dort ankommt – über das Formular, durchs
  *   Team, beim Nachrücken. Darum zwei Routinen: **Platz** (aktiv) und **Warteliste** (wartend).
  * - Die Routine-Mail füllt Gruppenfelder als Platzhalter und kennt `{{#if …}}…{{else}}…{{/if}}`. Einen Platzhalter für
- *   den Abmelde-Schlüssel gibt es nicht – den Link zu „Deine Anmeldung“ schreibt das Formular ins Feld „Link zur
- *   Anmeldung“ (`abmeldeLink`).
+ *   den Abmelde-Schlüssel gibt es nicht – den Schlüssel schreibt das Formular ins Feld „Anmelde-Schlüssel“, den festen
+ *   Teil des Links davor setzt die Mail selbst (`abmeldePraefix`, Sicherheit 15.12.2026: Das Feld schreibt der Gast, das
+ *   Ziel des Links darf nicht von ihm kommen).
  * - Jede Person ist eine eigene Anmeldung (A6) und bekommt ihre eigene Mail. Betrag und Aufschlüsselung stehen nur bei
  *   der ersten Person – die Bankdaten darum nur, wenn das Feld „Betrag“ gefüllt ist.
  *
@@ -22,6 +23,7 @@ import { grussZeilen } from './bewegung';
 import { SYSTEMFELDER, type OeffentlicheEinstellungen } from './formular';
 import { kannEtwasKosten } from './preis';
 import { absatzMitAntworten, alleAngaben, mailBausteine, mailText } from './mailAntworten';
+import { abmeldePraefix, type AnmeldeOrt } from './oeffentlich';
 import { mitCtPlatzhaltern } from './rundmail';
 import { terminZeile } from './termin';
 import { datumText, plusTage } from '../ct/datum';
@@ -346,6 +348,9 @@ const wert = mailText;
  * `unbekannt` – dann darf nichts geschrieben werden (die Mail zeigte sonst „[Betrag]“). `qr` (A9-2b): Check-in-Code in
  * der Bestätigung – maßgeblich ist `qrCodeCheckin` der Gruppe. `spalten` (F7a): Nummer → Name der Spalten der Gruppe –
  * damit `[Frage]` im eigenen Absatz der Bestätigung und „Alle Angaben“ ihren Platzhalter finden (`mailAntworten.ts`).
+ * `ort`: Instanz und Gruppe für den Link zu „Deine Anmeldung“ – mit der Formular-Adresse aus den Einstellungen (E113)
+ * ergibt das den festen Teil des Links (`abmeldePraefix`), dahinter steht der Schlüssel aus dem Feld. Fehlt eins davon,
+ * fehlt der Absatz – ein Link nur aus dem Schlüssel führte nirgendwohin.
  */
 export function ablaufMails(
   e: OeffentlicheEinstellungen,
@@ -360,6 +365,7 @@ export function ablaufMails(
   },
   qr = false,
   spalten: ReadonlyMap<number, string> = new Map(),
+  ort: AnmeldeOrt | null = null,
 ): {
   platz: AblaufMail;
   warte: AblaufMail;
@@ -392,13 +398,21 @@ export function ablaufMails(
     ? html('<p>Hallo [Vorname],</p>')
     : wenn(feld('kontakt'), html(`<p>Hallo [${feld('kontakt')}],</p>`), '<p>Hallo,</p>');
   const nr = wenn(feld('nr'), html(`<br>Anmelde-Nr.: [${feld('nr')}]`));
+  // Das Ziel des Links kommt aus unseren Einstellungen, aus dem Feld (vom Gast geschrieben) nur der Schlüssel dahinter.
+  const praefix =
+    e.formularAdresse && ort ? abmeldePraefix(e.formularAdresse, ort.instanz, ort.gruppeId) : null;
   const link = (was: string) =>
-    wenn(
-      feld('link'),
-      html(
-        `<p>Deine Anmeldung ansehen oder ${was}:<br><a href="[${feld('link')}]">[${feld('link')}]</a></p>`,
-      ),
-    );
+    praefix
+      ? // Nur das Feld „Anmelde-Schlüssel“: Alte Anmeldungen (ganzer Link in „Link zur Anmeldung“) haben es leer – der
+        // Absatz fällt dort weg, statt einen doppelten Link zu zeigen.
+        wenn(
+          feld('schluessel'),
+          html(
+            `<p>Deine Anmeldung ansehen oder ${was}:<br><a href="§p§[${feld('schluessel')}]">§p§[${feld('schluessel')}]</a></p>`,
+            { p: praefix },
+          ),
+        )
+      : '';
   /** Der eigene Absatz – Leerzeilen trennen Absätze, wie beim Schreiben einer Mail. */
   const absatz = (t: EigenerText) =>
     t.absatz

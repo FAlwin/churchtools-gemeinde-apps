@@ -353,8 +353,23 @@ Mit dem Löschdatum schließt die Anmeldung spätestens am Tag davor (23:59 Uhr)
 späteren Anmeldeschluss vor, und im Fenster „Anmeldung“ lässt sich kein späterer speichern. Sonst bekäme, wer sich am
 Löschdatum noch anmeldet, die Bestätigung und wäre im selben Augenblick wieder entfernt (echte Prüfung 28.10.2026).
 
-**„Deine Anmeldung“:** Den Link dazu schreibt das Formular beim Anmelden in das Feld „Link zur Anmeldung“, die
-Bestätigung setzt ihn ein. Ohne eingerichtete Mails steht er als „Austreten“ in der Standard-Mail von ChurchTools.
+**„Deine Anmeldung“:** Beim Anmelden schreibt das Formular nur den **Schlüssel** der Person in das Feld „Anmelde-Schlüssel“.
+Den Link davor baut die Bestätigung selbst – aus der Formular-Adresse in den Einstellungen der Veranstaltung, der Instanz
+und der Nummer der Veranstaltung (Sicherheit, 15.12.2026: Felder kann ein Gast per direktem Aufruf frei füllen; stünde
+dort der ganze Link, könnte er jedes Ziel in eine Mail der Gemeinde setzen). Das ältere Feld „Link zur Anmeldung“ bleibt
+stehen, wird aber nicht mehr geschrieben und in keiner Mail mehr benutzt – Anmeldungen von vorher haben keinen Schlüssel,
+ihre Mails kommen ohne den Absatz mit dem Link. Das neue Feld legt die Erweiterung beim Freigeben, beim Speichern der Mails
+und beim Öffnen einer eingerichteten Veranstaltung an. Ändert ihr die Formular-Adresse der Gemeinde, kommt sie beim
+nächsten **Speichern** in die Veranstaltung, beim nächsten **Öffnen** schreibt der Abgleich die Mails neu. Ohne
+Formular-Adresse fehlt der Absatz mit dem Link.
+
+**Standard-Mail von ChurchTools:** Sie ist ab dem Anlegen (auch bei „Wie eine frühere Veranstaltung“) aus – im Entwurf
+kann sich ohnehin niemand anmelden. Beim Freigeben richtet die Erweiterung ihre eigenen Mails ein; fehlt das Recht
+„Routinen verwalten“, schaltet sie die Standard-Mail wieder an. **Bekannte Grenze:** Die Standard-Mail übernimmt den
+„Austreten“-Link aus dem Aufruf des Gasts (`signOutUrlTemplate`) – dort ist das Ziel weiter frei wählbar. Das betrifft
+Veranstaltungen, die mit der Standard-Mail laufen: ohne das Recht „Routinen verwalten“ freigegeben, ältere Veranstaltungen
+vor „Jetzt einrichten“, und solche mit einem eigenen Ablauf in ChurchTools (die Erweiterung lässt ihn stehen). Abhilfe:
+Mails einrichten lassen.
 Er führt auf eure Formular-Seite
 (`…/#<instanz>/<Nummer>/abmelden/<Schlüssel>`) im Design der Veranstaltung: Dort sieht man, wer angemeldet ist, kann
 einzelne Personen **absagen** (mit Rückfrage), sieht die **Bankdaten** (wenn etwas kostet) und an wen man für

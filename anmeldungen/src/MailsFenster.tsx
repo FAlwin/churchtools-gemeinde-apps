@@ -158,11 +158,19 @@ export function MailsFenster({
     setArbeitet(true);
     setFehler(null);
     try {
-      const [{ platzhalter, spalten }, person] = await Promise.all([
+      const [{ platzhalter, spalten, ort }, person] = await Promise.all([
         mailPlatzhalterLaden(id),
         vorschauPerson(id, art === 'warte' ? 'warte' : 'platz', absender),
       ]);
-      const mails = ablaufMails(e, veranstaltung, platzhalter, { ...texte, zweite }, qr, spalten);
+      const mails = ablaufMails(
+        e,
+        veranstaltung,
+        platzhalter,
+        { ...texte, zweite },
+        qr,
+        spalten,
+        ort,
+      );
       // Die zweite Mail gibt es nur eingeschaltet – ausgeschaltet hat der Reiter keinen Knopf „Vorschau“.
       const m = art === 'zweite' ? mails.zweite : mails[art];
       if (m) {

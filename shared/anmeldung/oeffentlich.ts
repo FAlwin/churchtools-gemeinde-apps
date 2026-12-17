@@ -72,9 +72,23 @@ export function abmeldeVorlage(formularBasis: string, instanz: string): string {
 }
 
 /**
+ * **Der feste Teil des Links zu „Deine Anmeldung“** – alles bis auf den Schlüssel. Die EINE Stelle für den Aufbau:
+ * `abmeldeLink` hängt den Schlüssel an, die Mails der Abläufe (`ablaufMails`) setzen ihn vor das Feld
+ * „Anmelde-Schlüssel“. Sicherheit (15.12.2026): Das Feld schreibt der Gast – stünde dort der ganze Link, könnte er per
+ * direktem Aufruf jedes Ziel in die Mail der Gemeinde setzen. So bestimmt er nur den Teil hinter `#` auf unserer Seite.
+ */
+export function abmeldePraefix(
+  formularBasis: string,
+  instanz: string,
+  gruppeId: number | string,
+): string {
+  return `${formularBasis.split('#')[0]}#${instanz}/${gruppeId}/abmelden/`;
+}
+
+/**
  * **Der fertige Link zu „Deine Anmeldung“** (A9-1) – wie `abmeldeVorlage`, nur schon mit Gruppe und Schlüssel. Der
- * Schlüssel aus `POST /publicgroups/{id}/token` ist derselbe, den ChurchTools zum Abmelden nimmt (gemessen 24.10.2026):
- * Das Formular schreibt den Link vor dem Absenden ins Feld „Link zur Anmeldung“, die Bestätigungsmail setzt ihn ein.
+ * Schlüssel aus `POST /publicgroups/{id}/token` ist derselbe, den ChurchTools zum Abmelden nimmt (gemessen 24.10.2026).
+ * Ins Feld schreibt das Formular seit 15.12.2026 nur noch den Schlüssel („Anmelde-Schlüssel“, `abmeldePraefix`).
  */
 export function abmeldeLink(
   formularBasis: string,
@@ -82,7 +96,7 @@ export function abmeldeLink(
   gruppeId: number | string,
   token: string,
 ): string {
-  return `${formularBasis.split('#')[0]}#${instanz}/${gruppeId}/abmelden/${token}`;
+  return abmeldePraefix(formularBasis, instanz, gruppeId) + token;
 }
 
 /** **Den Link aus der Mail lesen** – das Gegenstück zu `abmeldeVorlage`. `null`, wenn es keiner ist. */

@@ -27,6 +27,7 @@ vi.mock('@ui/ct/verbindung', () => ({
   ctAnfrage: vi.fn(),
   ctDaten: vi.fn(),
   ctAlleSeiten: vi.fn(),
+  ctBasis: () => 'https://test-ecg-donrath.church.tools',
 }));
 vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
@@ -188,7 +189,11 @@ beforeEach(() => {
       .filter((l) => l.routine === Number(m[1]) && (m[2] || l.status !== 'not-started'))
       .map((l) => ({ status: l.status, routineStepId: l.schritt }));
   });
-  ei.systemfelderNachziehen.mockResolvedValue(neueEinstellungen('kinder'));
+  // E113: Die Formular-Adresse steht in den Einstellungen der Veranstaltung – daraus das Ziel des Links in der Mail.
+  ei.systemfelderNachziehen.mockResolvedValue({
+    ...neueEinstellungen('kinder'),
+    formularAdresse: 'https://anmeldung.beispiel.de/',
+  });
   ei.teilnehmerRolle.mockResolvedValue(32);
   ei.anmeldungenIn.mockResolvedValue(0);
   ru.platzhalterLaden.mockResolvedValue(PLATZHALTER);
@@ -339,8 +344,14 @@ describe('ablaeufeEinrichten', () => {
     expect(standardMail).toBe(false);
     // Erst die Routinen, dann die Standard-Mail aus – nie ein Moment ganz ohne Mail.
     expect(aufrufe.at(-1)).toBe('PATCH /groups/165');
-    // Das Feld „Link zur Anmeldung“ wird vorher angelegt.
+    // Das Feld „Anmelde-Schlüssel“ wird vorher angelegt.
     expect(ei.systemfelderNachziehen).toHaveBeenCalledWith(165);
+    // Sicherheit (15.12.2026): Das Ziel des Links baut die Erweiterung – Formular-Adresse, Instanz, Gruppe –, aus dem Feld
+    // kommt nur der Schlüssel dahinter.
+    for (const r of liste)
+      expect(String(mail(r).body)).toContain(
+        `<a href="https://anmeldung.beispiel.de/#test-ecg-donrath.church.tools/165/abmelden/${PLATZHALTER.get('Anmelde-Schlüssel')}">`,
+      );
   });
 
   it('noch einmal (Text geändert): keine neue Routine, der Mail-Schritt behält seine Nummer', async () => {
@@ -383,11 +394,11 @@ describe('ablaeufeEinrichten', () => {
 
   it('fehlt ein Platzhalter (Feld in ChurchTools weg): nichts geschrieben, Meldung nennt das Feld', async () => {
     const ohne = new Map(PLATZHALTER);
-    ohne.delete('Link zur Anmeldung');
+    ohne.delete('Anmelde-Schlüssel');
     ru.platzhalterLaden.mockResolvedValue(ohne);
     const f = await ablaeufeEinrichten(165, 7).catch((x: unknown) => x);
     expect(f).toBeInstanceOf(ApiError);
-    expect((f as ApiError).message).toContain('Link zur Anmeldung');
+    expect((f as ApiError).message).toContain('Anmelde-Schlüssel');
     expect(aufrufe).toEqual([]);
   });
 });
@@ -603,6 +614,30 @@ describe('ablaeufeAbgleichen (A9-2a)', () => {
     expect(body('waiting')).toContain('Wir melden uns.');
     expect([...routinen.values()].every((r) => r.steps[0].actionData.senderId === 9)).toBe(true);
     expect(stand.platz && stand.warte).toBe(true);
+  });
+
+  it('Update (15.12.2026): fehlt „Anmelde-Schlüssel“, wird es VOR dem Lesen der Platzhalter angelegt – die Mail kommt beim selben Öffnen', async () => {
+    await ablaeufeEinrichten(165, 7);
+    // Vorher: Mail ohne den Link-Absatz (wie bei einer Veranstaltung von vor dem Update) …
+    for (const r of routinen.values()) r.steps[0].actionData.body = '<p>alt</p>';
+    // … und ChurchTools kennt den Platzhalter erst, wenn das Feld angelegt ist.
+    let angelegt = false;
+    ei.systemfelderNachziehen.mockImplementation(async () => {
+      await Promise.resolve();
+      angelegt = true;
+      return { ...neueEinstellungen('kinder'), formularAdresse: 'https://anmeldung.beispiel.de/' };
+    });
+    ru.platzhalterLaden.mockImplementation(async () => {
+      if (angelegt) return PLATZHALTER;
+      const ohne = new Map(PLATZHALTER);
+      ohne.delete('Anmelde-Schlüssel');
+      return ohne;
+    });
+    await ablaeufeAbgleichen(165);
+    for (const r of routinen.values())
+      expect(String(r.steps[0].actionData.body)).toContain(
+        `/abmelden/${PLATZHALTER.get('Anmelde-Schlüssel')}`,
+      );
   });
 
   it('abgeschaltet (archiviert) oder nicht eingerichtet: nichts geschrieben', async () => {

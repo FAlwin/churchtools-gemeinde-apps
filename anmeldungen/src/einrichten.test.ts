@@ -45,6 +45,7 @@ import {
   speichereAnmeldung,
   plaetzeUebernehmen,
   speichereBezahlung,
+  standardMailAn,
   STATUS,
   archivListe,
   loeschenEndgueltig,
@@ -398,6 +399,7 @@ function ct() {
           else if (k === 'groupStatusId') g.status = Number(v);
           else if (k === 'visibility' && schlucken.has('SICHTBAR')) continue;
           else if (k === 'emailVerificationMode' && schlucken.has('MODUS')) continue;
+          else if (k === 'sendDefaultSignUpMail' && schlucken.has('STANDARDMAIL')) continue;
           // Gemessen 14.10.2026: verschachtelt still ignoriert, flach gespeichert (unter `newMember`).
           else if (k === 'newMember') continue;
           // L3 (Messung L2-0 e/f): flach geschrieben; ohne Recht 403 „Forbidden to edit the field“.
@@ -597,6 +599,8 @@ describe('legeVeranstaltungAn', () => {
     const g = gruppen.get(id)!;
     expect(g).toMatchObject({ parent: 7, typ: 5, status: 2 });
     expect(g.settings.emailVerificationMode).toBe('existing');
+    // Sicherheit 15.12.2026: die Standard-Mail von ChurchTools gleich aus (ihr „Austreten“ käme vom Gast).
+    expect(g.settings.sendDefaultSignUpMail).toBe(false);
     const e = einstellungenLesen(g.note)!;
     expect(e.wer).toBe('kinder');
     // Gegen die Liste selbst – jedes Systemfeld wird angelegt, auch „Angemeldet von“ (A6-2).
@@ -745,8 +749,11 @@ describe('kopiereVeranstaltung', () => {
       vorlage: 'einfach',
     });
     gruppen.get(quelle)!.settings.emailVerificationMode = 'all';
+    gruppen.get(quelle)!.settings.sendDefaultSignUpMail = true;
     const kopie = await kopiereVeranstaltung(quelle, 'Neu');
     expect(gruppen.get(kopie)!.settings.emailVerificationMode).toBe('existing');
+    // Auch die Kopie ohne Standard-Mail – selbst wenn die Vorlage sie an hatte.
+    expect(gruppen.get(kopie)!.settings.sendDefaultSignUpMail).toBe(false);
     // Die Vorlage selbst bleibt, wie sie ist.
     expect(gruppen.get(quelle)!.settings.emailVerificationMode).toBe('all');
   });
@@ -762,6 +769,24 @@ describe('kopiereVeranstaltung', () => {
     gruppen.get(quelle)!.settings.emailVerificationMode = 'all';
     schlucken.add('MODUS');
     await expect(kopiereVeranstaltung(quelle, 'Neu')).rejects.toThrow(/ohne Bestätigungsmail/);
+  });
+});
+
+describe('Standard-Mail von ChurchTools (Sicherheit 15.12.2026)', () => {
+  it('übernimmt ChurchTools das Abschalten beim Anlegen nicht → Fehler statt eines stillen „aus“', async () => {
+    schlucken.add('STANDARDMAIL');
+    await expect(
+      legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' }),
+    ).rejects.toThrow(/Standard-Mail/);
+  });
+
+  it('standardMailAn: wieder an, nachgelesen', async () => {
+    const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
+    await standardMailAn(id);
+    expect(gruppen.get(id)!.settings.sendDefaultSignUpMail).toBe(true);
+    schlucken.add('STANDARDMAIL');
+    gruppen.get(id)!.settings.sendDefaultSignUpMail = false;
+    await expect(standardMailAn(id)).rejects.toThrow(/Standard-Mail/);
   });
 });
 

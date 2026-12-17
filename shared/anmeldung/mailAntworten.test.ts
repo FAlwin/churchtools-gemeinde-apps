@@ -68,12 +68,14 @@ const bestaetigung = (
   ct: ReadonlyMap<string, string> = CT,
 ) =>
   ablaufMails(
-    x,
+    // Mit Formular-Adresse und Ort – sonst fehlte der Link-Absatz, an dem die Reihenfolge gemessen wird.
+    { ...x, formularAdresse: 'https://anmeldung.beispiel.de/' },
     'Kinderfreizeit',
     ct,
     { platz: { ...OHNE_EIGENEN_TEXT, ...platz }, warte: OHNE_EIGENEN_TEXT },
     false,
     spalten,
+    { instanz: 'test-ecg-donrath.church.tools', gruppeId: 165 },
   );
 
 describe('mailBausteinNamen – die Knöpfe „Antwort einfügen“', () => {

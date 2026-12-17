@@ -30,7 +30,8 @@
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
 import { tagPunkt } from '@shared/ct/datum';
-import { ctAlleSeiten, ctAnfrage, ctDaten } from '@ui/ct/verbindung';
+import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
+import type { AnmeldeOrt } from '@shared/anmeldung/oeffentlich';
 import {
   OHNE_EIGENEN_TEXT,
   ROUTINEN,
@@ -305,14 +306,21 @@ export async function ablaeufeLesen(id: number): Promise<AblaufStand> {
 
 /**
  * **Was die Mails zum Einsetzen brauchen** – die Platzhalter der Gruppe und (F7a) die Namen ihrer Spalten, damit
- * `[Frage]` in der Bestätigung seinen Platzhalter findet. Die EINE Stelle für Speichern, Abgleich und Vorschau: Fehlten
- * die Namen an einer davon, schriebe sie eine andere Mail als die übrigen.
+ * `[Frage]` in der Bestätigung seinen Platzhalter findet, dazu Instanz und Gruppe für den Link zu „Deine Anmeldung“
+ * (`ort`, wie im Link zur Anmeldung: `anmeldeLink`). Die EINE Stelle für Speichern, Abgleich und Vorschau: Fehlte etwas
+ * an einer davon, schriebe sie eine andere Mail als die übrigen.
  */
-export async function mailPlatzhalterLaden(
-  id: number,
-): Promise<{ platzhalter: Map<string, string>; spalten: Map<number, string> }> {
+export async function mailPlatzhalterLaden(id: number): Promise<{
+  platzhalter: Map<string, string>;
+  spalten: Map<number, string>;
+  ort: AnmeldeOrt;
+}> {
   const [platzhalter, felder] = await Promise.all([platzhalterLaden(id), ctFelderLesen(id)]);
-  return { platzhalter, spalten: new Map([...felder].map(([nr, f]) => [nr, f.name])) };
+  return {
+    platzhalter,
+    spalten: new Map([...felder].map(([nr, f]) => [nr, f.name])),
+    ort: { instanz: new URL(ctBasis()).host, gruppeId: id },
+  };
 }
 
 /** Der eigene Text aller Mails aus den Beschreibungen der Routinen – die Erinnerung steht in der von „Platz“. */
@@ -388,9 +396,9 @@ export async function ablaeufeEinrichten(
     const fehler = t && eigenerTextFehler(t);
     if (fehler) throw new ApiError(422, fehler);
   }
-  // Das Feld „Link zur Anmeldung“ muss es geben, bevor eine Mail es als Platzhalter nennt.
+  // Das Feld „Anmelde-Schlüssel“ muss es geben, bevor eine Mail es als Platzhalter nennt.
   const e = await systemfelderNachziehen(id);
-  const [g, { platzhalter, spalten }, rolle, zuordnungen] = await Promise.all([
+  const [g, { platzhalter, spalten, ort }, rolle, zuordnungen] = await Promise.all([
     ctDaten<GruppeRoh>(`/groups/${id}`),
     mailPlatzhalterLaden(id),
     teilnehmerRolle(id),
@@ -430,7 +438,7 @@ export async function ablaeufeEinrichten(
     warteFehler(texte.warte, zweite, datum);
   if (zuLang) throw new ApiError(422, zuLang);
   const mitQr = qr ?? checkinAn(g);
-  const mails = ablaufMails(e, g.name, platzhalter, { ...texte, zweite }, mitQr, spalten);
+  const mails = ablaufMails(e, g.name, platzhalter, { ...texte, zweite }, mitQr, spalten, ort);
   if (mails.unbekannt.length) throw new ApiError(422, fehltInChurchTools(mails.unbekannt));
   const z: ZweiteSchritte | null =
     zweite && mails.zweite ? { mail: mails.zweite, wann: zweite.wann, an: true } : null;
@@ -697,8 +705,10 @@ export async function ablaeufeAbgleichen(
 ): Promise<AblaufStand> {
   const stand = await ablaeufeLesen(id);
   if (!stand.platz || !stand.warte || stand.absenderId === null) return stand;
-  const [e, g, { platzhalter, spalten }, rolle, zuordnungen] = await Promise.all([
-    systemfelderNachziehen(id),
+  // Erst die Systemfelder, dann die Platzhalter: Ein eben angelegtes Feld (z. B. „Anmelde-Schlüssel“, 15.12.2026) fehlte
+  // sonst in den Platzhaltern, und die Mail würde erst beim nächsten Öffnen neu geschrieben.
+  const e = await systemfelderNachziehen(id);
+  const [g, { platzhalter, spalten, ort }, rolle, zuordnungen] = await Promise.all([
     ctDaten<GruppeRoh>(`/groups/${id}`),
     mailPlatzhalterLaden(id),
     teilnehmerRolle(id),
@@ -713,6 +723,7 @@ export async function ablaeufeAbgleichen(
     { ...stand.eigen, zweite: stand.zweite },
     mitQr,
     spalten,
+    ort,
   );
   if (soll.unbekannt.length) return stand;
   const datum = loeschDatum(e);

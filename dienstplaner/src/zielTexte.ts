@@ -10,6 +10,7 @@ import type {
   ZielRegel,
   Zaehlart,
 } from '@shared/dienstplan/zauberRegeln';
+import type { ErklaerungPunkt } from './Erklaerung';
 
 /** „1 Diensttag“, „2 Diensttage“ bzw. „1 Dienst“, „2 Dienste“. */
 export const einsatzWort = (n: number, zaehlen: Zaehlart): string =>
@@ -57,12 +58,18 @@ export function regelSatz(r: ZielRegel): string {
   return `Ziel ${bereich} ${wort} ${JE[r.monate]}`;
 }
 
-/** Die Wahl des Zeitraums mit den Blöcken als Klartext (Einstellungen). */
-export const BLOCK_WAHL: { wert: Blocklaenge; label: string; bloecke: string }[] = [
-  { wert: 1, label: '1 Monat', bloecke: 'Jeder Monat für sich.' },
-  { wert: 2, label: '2 Monate', bloecke: 'Jan–Feb, Mär–Apr, Mai–Jun, Jul–Aug, Sep–Okt, Nov–Dez.' },
-  { wert: 3, label: '3 Monate', bloecke: 'Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez.' },
-  { wert: 6, label: '6 Monate', bloecke: 'Jan–Jun, Jul–Dez.' },
+/** Die Wahl des Zeitraums (Einstellungen) – die Blöcke beginnen immer im Januar, der erste steht als Beispiel dabei. */
+export const BLOCK_WAHL: readonly { wert: Blocklaenge; label: string }[] = [
+  { wert: 1, label: '1 Monat' },
+  { wert: 2, label: '2 Monate (Jan–Feb …)' },
+  { wert: 3, label: '3 Monate (Jan–Mär …)' },
+  { wert: 6, label: '6 Monate (Jan–Jun …)' },
+];
+
+/** „Zwei Dienste am Tag“ (Einstellungen): wie mehrere Dienste einer Person am selben Tag zählen. */
+export const ZAEHLEN_WAHL: readonly { wert: Zaehlart; label: string }[] = [
+  { wert: 'tag', label: 'zählen einmal' },
+  { wert: 'dienst', label: 'zählen zweimal' },
 ];
 
 /** Die Folge-Regel im Band des Zauberstab-Fensters: „höchstens 2 in Folge“. */
@@ -122,28 +129,32 @@ export const folgeGrund = (f: FolgeWerte, max: number): string =>
     ? `schon ${f.davor}${f.plus ? '+' : ''} ${terminWort(f.davor, f.plus)} in Folge (höchstens ${max})`
     : `wären ${f.laenge}${f.plus ? '+' : ''} ${terminWort(f.laenge, f.plus)} in Folge (höchstens ${max})`;
 
-/** Einstellungen › Zauberstab: der zweite Schalter (Z1-2). */
+/** Einstellungen › Zauberstab: die vier Schalter, je einer am Kopf einer Karte (Z1-1 bis Z1-3, Z2). */
+export const ZIEL_SCHALTER = 'Ziel je Person';
 export const FOLGE_SCHALTER = 'Nicht zu oft hintereinander';
-
-/** „Wichtige Termine zuerst planen“ (Z1-3) – der dritte Schalter. */
 export const VORRANG_SCHALTER = 'Wichtige Termine zuerst planen';
-export const VORRANG_AUS_SATZ =
-  'Aus: Bestimmte Termine bekommen ihre Leute, bevor das Ziel oder die Folge-Grenze erreicht ist.';
-export const VORRANG_AN_SATZ =
-  'Ändert nur die Reihenfolge, in der der Zauberstab die Termine füllt – sonst früher zuerst.';
-export const VORRANG_WOERTER_TITEL = 'Zuerst, wenn der Name enthält:';
-export const VORRANG_EINZELN_SATZ =
-  'Einzelne Termine stellst du im Zauberstab-Fenster am Kopf des Termins ein.';
+export const SPERRE_SCHALTER = 'Gesperrte Plätze bleiben gesperrt';
 
-/** Aus: ein Satz, was der Schalter tut. */
-export const FOLGE_AUS_SATZ =
-  'Aus: Der Zauberstab schlägt auch jemanden vor, der dadurch sehr oft direkt hintereinander dran wäre.';
-
-/** An: wie gezählt wird – die Diensttage der Dienstgruppe, nicht Kalenderwochen. */
-export const folgeAnSatz = (gruppe: string): string =>
-  `Gezählt wird über die Termine, an denen ${gruppe} Dienste hat – auch die vor dem gezeigten Zeitraum. Mehrere Termine am selben Tag zählen als einer.`;
-
-/** Z2: der Schalter „Sperre bleibt“ unter „Wichtige Termine zuerst planen“ (Einstellungen › Zauberstab). */
-export const SPERRE_SCHALTER = 'Sperre bleibt, auch wenn jemand eingetragen wird';
-export const SPERRE_SATZ =
-  'An: Nach einer Absage ist der Platz wieder gesperrt. Aus: Die Sperre endet, sobald der Eintrag gesendet ist.';
+/** „Wie funktioniert das?“ unter den vier Karten (EO-2) – alle Erklärungen an einer Stelle. */
+export const ZAUBER_ERKLAERUNG: readonly ErklaerungPunkt[] = [
+  {
+    wort: 'Ohne Regeln',
+    text: 'Der Zauberstab rechnet wie ChurchTools. Die Regeln gelten nur für diese Dienstgruppe.',
+  },
+  {
+    wort: 'Ziel',
+    text: 'Wer unter dem Mindestwert liegt, wird zuerst vorgeschlagen, über den Höchstwert kommt niemand. Höchstens leer = keine Obergrenze, 0 = nie vorschlagen. Leere Felder bei einer Person: Es gilt der Wert für alle.',
+  },
+  {
+    wort: 'In Folge',
+    text: 'Gezählt werden die Tage, an denen die Dienstgruppe Dienste hat, auch vor dem gezeigten Zeitraum.',
+  },
+  {
+    wort: 'Zuerst planen',
+    text: 'Ändert nur die Reihenfolge: Diese Termine bekommen ihre Leute, bevor Ziel oder Folge erreicht sind. Einzelne Termine stellst du im Zauberstab-Fenster am Kopf des Termins ein.',
+  },
+  {
+    wort: 'Gesperrte Plätze',
+    text: 'An: Nach einer Absage ist der Platz wieder gesperrt. Aus: Die Sperre endet, sobald der Eintrag gesendet ist.',
+  },
+];

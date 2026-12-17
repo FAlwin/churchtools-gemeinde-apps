@@ -11,7 +11,6 @@ import {
   type ZauberRegeln,
 } from '@shared/dienstplan/zauberRegeln';
 import type { ZauberRegelnStand } from '@shared/dienstplan/zauberRegelnSpeicher';
-import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { EinstellungenSeite } from './EinstellungenSeite';
 import type { EinstellungenBereich } from './reiter';
 import type { ZauberMitglied } from './useZauberRegeln';
@@ -143,17 +142,30 @@ const gruppeWaehlen = (name: string) => {
   fireEvent.click(screen.getByRole('option', { name }));
 };
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
-const schalter = () => screen.getByRole('button', { name: 'Ziel je Person und Zeitraum' });
+const schalter = () => screen.getByRole('button', { name: 'Ziel je Person' });
 const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
 const feld = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const standardFeld = (wort: 'mindestens' | 'höchstens') =>
   screen.getByLabelText<HTMLInputElement>(wort);
 const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
+const zeitraum = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Zeitraum' });
+const zweiDienste = () =>
+  screen.getByRole<HTMLSelectElement>('combobox', { name: 'Zwei Dienste am Tag' });
+const personenListe = () => screen.queryByRole('list', { name: 'Andere Werte je Person' });
+/** „+ Andere Werte für eine Person“ → im Fenster eine Person wählen. */
+const personDazu = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: '+ Andere Werte für eine Person' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Andere Werte für …' })).getByRole('button', {
+      name,
+    }),
+  );
+};
 /** Der Abschnitt ist gelesen und aufgeklappt (Ziel an). */
 const aufgeklappt = async () => {
   await abschnitt();
-  await screen.findByRole('radiogroup', { name: 'Zeitraum' });
+  await screen.findByRole('combobox', { name: 'Zeitraum' });
 };
 
 afterEach(() => {
@@ -192,26 +204,24 @@ describe('Wer den Bereich sieht', () => {
 });
 
 describe('Lesen und Einstellen', () => {
-  it('aus (kein Wert): Schalter aus, der Zauberstab rechnet wie ChurchTools; an: Zeitraum, Zählart, Standard und Tabelle', async () => {
+  it('aus (kein Wert): nur der Schalter; an: für alle, Zeitraum und Zählart – und keine Liste der ganzen Dienstgruppe', async () => {
     zeige();
     await abschnitt();
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
-    expect(screen.getByText(/rechnet wie ChurchTools/)).toBeTruthy();
-    expect(screen.queryByRole('radiogroup', { name: 'Zeitraum' })).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
     fireEvent.click(schalter());
     await aufgeklappt();
-    expect(screen.getByRole('radio', { name: /3 Monate/ })).toHaveProperty('checked', true);
-    expect(screen.getByRole('radio', { name: /Je Tag einmal/ })).toHaveProperty('checked', true);
-    expect(screen.getByText(/Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez\./)).toBeTruthy();
-    const tabelle = await screen.findByRole('list', { name: 'Ziele je Person' });
-    expect(
-      within(tabelle)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent?.slice(0, 8)),
-    ).toEqual(['Ben Test', 'Carla Te']);
+    expect(zeitraum().value).toBe('3');
+    expect(zeitraum().selectedOptions[0].textContent).toBe('3 Monate (Jan–Mär …)');
+    expect(zweiDienste().selectedOptions[0].textContent).toBe('zählen einmal');
+    expect(standardFeld('mindestens').placeholder).toBe('0');
+    expect(standardFeld('höchstens').placeholder).toBe('–');
+    await screen.findByRole('button', { name: '+ Andere Werte für eine Person' });
+    expect(personenListe()).toBeNull();
+    expect(screen.queryByText('Ben Test')).toBeNull();
   });
 
-  it('gespeicherte Regeln stehen in den Feldern – Person ohne eigene Werte zeigt den Standard als graue Vorgabe', async () => {
+  it('gespeicherte Regeln stehen in den Feldern – eine Person mit eigenen Werten steht da, ihr leeres Feld zeigt den Wert für alle; die anderen fehlen', async () => {
     zeige({
       lesen: () =>
         Promise.resolve(
@@ -219,20 +229,21 @@ describe('Lesen und Einstellen', () => {
         ),
     });
     await aufgeklappt();
-    expect(screen.getByRole('radio', { name: /6 Monate/ })).toHaveProperty('checked', true);
+    expect(zeitraum().value).toBe('6');
     expect(standardFeld('mindestens').value).toBe('1');
     expect(standardFeld('höchstens').value).toBe('3');
-    await screen.findByRole('list', { name: 'Ziele je Person' });
+    await screen.findByRole('list', { name: 'Andere Werte je Person' });
     expect(feld('Ben Test: mindestens').value).toBe('2');
     expect(feld('Ben Test: höchstens').value).toBe('');
     expect(feld('Ben Test: höchstens').placeholder).toBe('3');
-    expect(feld('Carla Test: mindestens').placeholder).toBe('1');
+    expect(screen.queryByText('Carla Test')).toBeNull();
   });
 
-  it('ohne Mitglieder-Lader (Tests, alte Einbindung): nur der Standard, keine Tabelle', async () => {
+  it('ohne Mitglieder-Lader (Tests, alte Einbindung): nur die Werte für alle, keine Personen', async () => {
     zeige({ mitglieder: null, lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
     await aufgeklappt();
-    expect(screen.queryByRole('list', { name: 'Ziele je Person' })).toBeNull();
+    expect(personenListe()).toBeNull();
+    expect(screen.queryByRole('button', { name: /Andere Werte/ })).toBeNull();
     expect(standardFeld('mindestens')).toBeTruthy();
   });
 
@@ -241,11 +252,17 @@ describe('Lesen und Einstellen', () => {
       .fn<(id: number) => Promise<ZauberMitglied[]>>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(LEUTE);
-    zeige({ mitglieder, lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+    zeige({
+      mitglieder,
+      lesen: () => Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, null] } }), 1)),
+    });
     await aufgeklappt();
     await screen.findByText(/Personen der Dienstgruppe konnten nicht geladen werden/);
+    expect(screen.queryByRole('button', { name: /Andere Werte/ })).toBeNull();
+    tippe(standardFeld('mindestens'), '1');
+    expect(standardFeld('mindestens').value).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: 'Nochmal versuchen' }));
-    await screen.findByRole('list', { name: 'Ziele je Person' });
+    await screen.findByRole('list', { name: 'Andere Werte je Person' });
   });
 });
 
@@ -256,11 +273,11 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
     fireEvent.click(schalter());
     await aufgeklappt();
-    fireEvent.click(screen.getByRole('radio', { name: /6 Monate/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /Je Dienst/ }));
+    tippe(zeitraum(), '6');
+    tippe(zweiDienste(), 'dienst');
     tippe(standardFeld('mindestens'), '1');
     tippe(standardFeld('höchstens'), '3');
-    await screen.findByRole('list', { name: 'Ziele je Person' });
+    await personDazu('Ben Test');
     tippe(feld('Ben Test: mindestens'), '2');
     expect(within(leiste()!).getByRole('status').textContent).toBe('1 Änderung nicht gespeichert');
     fireEvent.click(speichernKnopf());
@@ -290,15 +307,15 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('„Standard“ setzt eine Person zurück; ohne Änderung gegenüber dem Gespeicherten keine Leiste', async () => {
+  it('✕ nimmt die Person heraus; ohne Änderung gegenüber dem Gespeicherten keine Leiste', async () => {
     const { speichern } = zeige({
       lesen: () => Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, 3] } }), 3)),
     });
     await aufgeklappt();
-    await screen.findByRole('list', { name: 'Ziele je Person' });
+    await screen.findByRole('list', { name: 'Andere Werte je Person' });
     expect(leiste()).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Ben Test: wieder Standard' }));
-    expect(feld('Ben Test: mindestens').value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Ben Test: wieder wie alle' }));
+    expect(personenListe()).toBeNull();
     expect(leiste()).toBeTruthy();
     fireEvent.click(speichernKnopf());
     await waitFor(() => expect(leiste()).toBeNull());
@@ -311,13 +328,13 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     const MIT_ANNA = () =>
       Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, 3], '46': [2, null] } }), 3));
 
-    it('steht unten in der Tabelle, mit Namen aus ChurchTools und dem Zusatz', async () => {
+    it('steht unten in der Liste, mit Namen aus ChurchTools und dem Zusatz', async () => {
       const namen = vi.fn((ids: readonly number[]) =>
         Promise.resolve(new Map(ids.map((id) => [id, `Anna Test ${id}`]))),
       );
       zeige({ lesen: MIT_ANNA, namen });
       await aufgeklappt();
-      const liste = await screen.findByRole('list', { name: 'Ziele je Person' });
+      const liste = await screen.findByRole('list', { name: 'Andere Werte je Person' });
       expect(await within(liste).findByText('Anna Test 46')).toBeTruthy();
       expect(within(liste).getAllByText(/nicht in der Gruppe/)).toHaveLength(1);
       expect(feld('Anna Test 46: mindestens').value).toBe('2');
@@ -335,8 +352,8 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
       });
       await aufgeklappt();
       await screen.findByText('Anna Test');
-      fireEvent.click(screen.getByRole('button', { name: 'Anna Test: wieder Standard' }));
-      expect(feld('Anna Test: mindestens').value).toBe('');
+      fireEvent.click(screen.getByRole('button', { name: 'Anna Test: wieder wie alle' }));
+      expect(screen.queryByText('Anna Test')).toBeNull();
       fireEvent.click(speichernKnopf());
       await waitFor(() => expect(speichern).toHaveBeenCalled());
       expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, 3] });
@@ -362,7 +379,7 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
         lesen: () => Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, null] } }), 3)),
       });
       await aufgeklappt();
-      await screen.findByRole('list', { name: 'Ziele je Person' });
+      await screen.findByRole('list', { name: 'Andere Werte je Person' });
       expect(screen.queryByText(/nicht in der Gruppe/)).toBeNull();
     });
   });
@@ -401,7 +418,7 @@ describe('Prüfung vor dem Speichern', () => {
       lesen: () => Promise.resolve(stand(regeln({ an: true, max: 2 }), 1)),
     });
     await aufgeklappt();
-    await screen.findByRole('list', { name: 'Ziele je Person' });
+    await personDazu('Ben Test');
     tippe(feld('Ben Test: mindestens'), '3');
     const zeile = feld('Ben Test: mindestens').closest('li')!;
     expect(within(zeile).getByRole('alert').textContent).toBe(
@@ -431,7 +448,7 @@ describe('Fehlerzweige – jeder einzeln', () => {
     const { speichern } = zeige({ lesen });
     const a = await abschnitt();
     await within(a).findByText(/ChurchTools antwortet gerade nicht/);
-    expect(within(a).queryByRole('button', { name: 'Ziel je Person und Zeitraum' })).toBeNull();
+    expect(within(a).queryByRole('button', { name: 'Ziel je Person' })).toBeNull();
     expect(leiste()).toBeNull();
     fireEvent.click(within(a).getByRole('button', { name: 'Nochmal versuchen' }));
     await aufgeklappt();
@@ -444,7 +461,7 @@ describe('Fehlerzweige – jeder einzeln', () => {
         Promise.resolve({ ...stand(), gespeichert: version(standardRegeln(), 7), unlesbar: true }),
     });
     await screen.findByText(ZAUBER_UNLESBAR);
-    expect(screen.queryByRole('button', { name: 'Ziel je Person und Zeitraum' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ziel je Person' })).toBeNull();
     expect(speichern).not.toHaveBeenCalled();
   });
 
@@ -536,39 +553,94 @@ describe('Gruppenwechsel', () => {
   });
 });
 
-describe('Am Handy', () => {
-  it('je Person eine Zeile mit „1–3“; ein Tipp öffnet ein kleines Fenster mit den zwei Feldern', async () => {
-    window.matchMedia = ((abfrage: string) => ({
-      matches: abfrage === HANDY_BREITE,
-      media: abfrage,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-    const { speichern } = zeige({
-      lesen: () =>
-        Promise.resolve(
-          stand(regeln({ an: true, min: 1, max: 3, personen: { '8': [2, null] } }), 1),
-        ),
-    });
+describe('Andere Werte für eine Person', () => {
+  const MIT_BEN = () =>
+    Promise.resolve(stand(regeln({ an: true, min: 1, max: 3, personen: { '8': [2, 3] } }), 2));
+
+  it('„+“ bietet nur Mitglieder ohne eigene Zeile an; die neue Zeile ist leer mit den Werten für alle als Vorgabe und hat den Fokus', async () => {
+    zeige({ lesen: MIT_BEN });
     await aufgeklappt();
-    const tabelle = await screen.findByRole('list', { name: 'Ziele je Person' });
-    expect(within(tabelle).getByRole('button', { name: 'Ben Test: Ziel ändern' }).textContent).toBe(
-      '2–3',
-    );
-    expect(
-      within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }).textContent,
-    ).toBe('Standard');
-    fireEvent.click(within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }));
-    const dialog = await screen.findByRole('dialog');
-    tippe(within(dialog).getByLabelText('Carla Test: höchstens'), '5');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }));
-    expect(
-      within(tabelle).getByRole('button', { name: 'Carla Test: Ziel ändern' }).textContent,
-    ).toBe('1–5');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Andere Werte für eine Person' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Andere Werte für …' });
+    expect(within(fenster).queryByRole('button', { name: 'Ben Test' })).toBeNull();
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Carla Test' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(feld('Carla Test: mindestens').value).toBe('');
+    expect(feld('Carla Test: mindestens').placeholder).toBe('1');
+    expect(feld('Carla Test: höchstens').placeholder).toBe('3');
+    expect(document.activeElement).toBe(feld('Carla Test: mindestens'));
+    // Alle haben jetzt eine Zeile: nichts mehr zu wählen.
+    expect(screen.queryByRole('button', { name: '+ Andere Werte für eine Person' })).toBeNull();
+  });
+
+  it('eine Zeile ohne Werte ist keine Änderung (keine Leiste) und wird nicht gespeichert', async () => {
+    const { speichern } = zeige({ lesen: MIT_BEN });
+    await aufgeklappt();
+    await personDazu('Carla Test');
+    expect(leiste()).toBeNull();
+    tippe(standardFeld('mindestens'), '0');
+    fireEvent.click(speichernKnopf());
+    await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
+    expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, 3] });
+  });
+
+  it('beide Felder geleert: die Zeile bleibt beim Tippen stehen, gespeichert fällt die Person weg', async () => {
+    const { speichern } = zeige({ lesen: MIT_BEN });
+    await aufgeklappt();
+    await screen.findByText('Ben Test');
+    tippe(feld('Ben Test: mindestens'), '');
+    tippe(feld('Ben Test: höchstens'), '');
+    expect(feld('Ben Test: mindestens').value).toBe('');
     fireEvent.click(speichernKnopf());
     await waitFor(() => expect(leiste()).toBeNull());
-    expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, null], '11': [null, 5] });
+    expect(speichern.mock.calls[0][1].ziel.personen).toEqual({});
+    await waitFor(() => expect(personenListe()).toBeNull());
+  });
+
+  it('wer nicht in der Gruppe ist, wird nach dem ✕ nicht wieder angeboten', async () => {
+    zeige({
+      lesen: () => Promise.resolve(stand(regeln({ an: true, personen: { '46': [2, null] } }), 3)),
+    });
+    await aufgeklappt();
+    fireEvent.click(await screen.findByRole('button', { name: 'Person 46: wieder wie alle' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Andere Werte für eine Person' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Andere Werte für …' });
+    expect(within(fenster).getByRole('button', { name: 'Ben Test' })).toBeTruthy();
+    expect(within(fenster).queryByRole('button', { name: 'Person 46' })).toBeNull();
+  });
+});
+
+describe('„Wie funktioniert das?“', () => {
+  it('die Erklärungen sind zugeklappt und gehen mit einem Tipp auf und zu', async () => {
+    zeige();
+    await abschnitt();
+    const knopf = await screen.findByRole('button', { name: 'Wie funktioniert das?' });
+    expect(knopf.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(/rechnet wie ChurchTools/)).toBeNull();
+    fireEvent.click(knopf);
+    expect(screen.getByText(/rechnet wie ChurchTools/)).toBeTruthy();
+    expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual([
+      'Ohne Regeln',
+      'Ziel',
+      'In Folge',
+      'Zuerst planen',
+      'Gesperrte Plätze',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Erklärung verbergen' }));
+    expect(screen.queryByText(/rechnet wie ChurchTools/)).toBeNull();
+  });
+
+  it('Fehler bleiben bei zugeklappter Erklärung sichtbar – auch wenn das Ziel mit einem ungültigen Wert ausgeschaltet wird', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+    await aufgeklappt();
+    tippe(standardFeld('mindestens'), 'abc');
+    expect(screen.getByRole('alert').textContent).toBe('Eine ganze Zahl von 0 bis 99.');
+    fireEvent.click(schalter());
+    // „Speichern“ ist gesperrt – der Grund muss zu sehen sein, obwohl die Felder weg sind.
+    expect(speichernKnopf().disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toMatch(/noch ein Wert ungültig/);
+    fireEvent.click(schalter());
+    tippe(standardFeld('mindestens'), '1');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

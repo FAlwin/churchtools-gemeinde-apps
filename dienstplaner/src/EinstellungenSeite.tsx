@@ -69,7 +69,7 @@ interface Props {
   zeitzone?: string;
   /**
    * Der Abschnitt „Zauberstab“ (Z1-1) – Lesen und Speichern der Regeln (App: `ladeZauberRegeln`/`speichereZauberRegeln`) und
-   * die Mitglieder einer Dienstgruppe für die Tabelle der Ziele je Person (App: aus `ladePersonen` über die ChurchTools-
+   * die Mitglieder einer Dienstgruppe für die anderen Werte beim Ziel je Person (App: aus `ladePersonen` über die ChurchTools-
    * Gruppen ihrer Dienste; ohne sie gibt es nur den Standard). Ohne diese Angabe gibt es den Abschnitt nicht.
    */
   zauber?: {

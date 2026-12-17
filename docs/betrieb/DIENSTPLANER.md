@@ -879,11 +879,14 @@ Der Zauberstab schlägt Personen für freie Plätze vor. Ohne eigene Regel rechn
 kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeitraum eingeteilt sein?
 
 - **Wo einstellen:** Einstellungen › **„Zauberstab“** (unter „Erinnerungen per Mail“, im Block der Dienstgruppe; nur für Planer, nur mit einer planbaren
-  Dienstgruppe). Oben die Dienstgruppe wählen (dieselbe Wahl wie bei Verfügbarkeit und Erinnerungen), **„Ziel je Person und Zeitraum“** einschalten, **Zeitraum** (1, 2, 3 oder 6 Monate – fest
-  ab Januar: bei 3 Monaten Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez), **Gezählt wird** („Je Tag einmal“ oder „Je Dienst“), **Standard**
-  mindestens/höchstens und je Person abweichende Werte (leer = Standard, „0“ als Höchstwert = nie vorschlagen). Eine gespeicherte Abweichung von
-  einer Person, die **nicht (mehr) in der Gruppe** ist, steht unten in der Tabelle mit dem Zusatz „nicht in der Gruppe“ (Name aus ChurchTools, sonst „Person 46“) und lässt sich zurücksetzen. Gespeichert wird mit dem
-  Knopf „Speichern“ der Seite (eine Änderung in der Leiste je Abschnitt); der Mindestwert darf nicht über dem Höchstwert liegen.
+  Dienstgruppe). Oben die Dienstgruppe wählen (dieselbe Wahl wie bei Verfügbarkeit und Erinnerungen). Jede Regel ist eine Karte mit ihrem
+  Schalter; die Erklärungen stehen gesammelt unter **„Wie funktioniert das?“** (EO-2, `Erklaerung.tsx`).
+- **Ziel einstellen:** **„Ziel je Person“** einschalten, **„Für alle“** von … bis … (höchstens leer = keine Obergrenze, „0“ = nie vorschlagen),
+  **„Zeitraum“** (1, 2, 3 oder 6 Monate – fest ab Januar: bei 3 Monaten Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez), **„Zwei Dienste am Tag“**
+  („zählen einmal“ oder „zählen zweimal“). Darunter stehen **nur die Personen mit eigenen Werten**: **„+ Andere Werte für eine Person“**
+  nimmt jemanden dazu, ✕ heraus; ein leeres Feld heißt „wie alle“. Eine Person, die **nicht (mehr) in der Gruppe** ist, steht unten mit dem
+  Zusatz „nicht in der Gruppe“ (Name aus ChurchTools, sonst „Person 46“). Gespeichert wird mit dem Knopf „Speichern“ der Seite (eine Änderung
+  in der Leiste je Abschnitt); der Mindestwert darf nicht über dem Höchstwert liegen.
 - **Wer darf das:** wer die Seite „Einstellungen“ ändern darf (Planer) **und** in ChurchTools die Kategorie „Dienstplaner: Einstellungen“ bearbeiten
   darf. **Kein neues Recht.** Alle anderen sehen den Abschnitt nicht.
 - **Wo es gespeichert ist:** je Dienstgruppe ein Wert `dienstplaner-zauberstab-<ID>` in der Kategorie „Dienstplaner: Einstellungen“ (wie die Abfragen).
@@ -924,7 +927,7 @@ Bestimmte Termine bekommen ihre Leute, **bevor** das Ziel oder die Folge-Grenze 
 - **Was er ändert:** nur die **Reihenfolge**, in der der Zauberstab die Termine füllt – zuerst, normal, später (sonst früher zuerst). Jeder
   Vorschlag zählt für die folgenden mit (Ziel, Folge, Abstände). Die Liste im Fenster bleibt nach Datum geordnet; ohne den Schalter rechnet
   alles wie bisher (`zauberstab.ohneRegeln.test.ts`).
-- **Welche Termine:** (1) **Stichwörter** in den Einstellungen („Zuerst, wenn der Name enthält:“, 2 bis 40 Zeichen, höchstens 20, Groß/Klein
+- **Welche Termine:** (1) **Stichwörter** in den Einstellungen (Feld „Wort im Namen, z. B. Ostern“, 2 bis 40 Zeichen, höchstens 20, Groß/Klein
   egal, Teile eines Wortes zählen) – gleiche Vergleichsregel wie die Termin-Filter (`suchText`/`enthaelt`). (2) **Einzelne Termine** über die kleine
   Auswahl „zuerst · normal · später“ am Kopf des Termins im Zauberstab-Fenster; die ausdrückliche Wahl geht vor dem Stichwort, „normal“ übersteuert
   ein Stichwort. Die Wahl wirkt sofort (neu gerechnet, von Hand gewählte Namen bleiben) **und** wird gemerkt: frisch lesen, nur diesen Termin ändern,
@@ -948,7 +951,7 @@ Ein gesperrter Platz bleibt beim Zauberstab frei. Von Hand eintragen geht weiter
 - **Die ganze Dienstgruppe:** Schloss in der Gruppenzeile für diesen Termin, am Gruppennamen (nur Rechner, ab zwei Terminen) für alle gezeigten
   Termine. Gilt sofort, der Hinweis unten bietet „Rückgängig“. Nur gezeigte Dienste, keine vergangenen oder abgesagten Termine. Das Schloss
   ist zu, wenn alle betroffenen Plätze gesperrt sind.
-- **Wenn jemand eingetragen wird:** Einstellungen › Zauberstab, je Dienstgruppe **„Sperre bleibt, auch wenn jemand eingetragen wird“**
+- **Wenn jemand eingetragen wird:** Einstellungen › Zauberstab, je Dienstgruppe **„Gesperrte Plätze bleiben gesperrt“**
   (Standard an). An: Nach einer Absage ist der Platz wieder gesperrt, das Schloss der Gruppe erfasst auch besetzte Plätze (dort sieht man kein Schloss, der Hinweis nennt sie: „7 Plätze gesperrt, davon 6 besetzt“). Aus: Die Sperre
   endet, sobald der Eintrag gesendet ist, das Schloss der Gruppe erfasst nur freie Plätze ohne Entwurf. Wer direkt in ChurchTools
   einträgt, löst das nicht aus; solche Sperren fallen beim nächsten Sperren oder Öffnen weg.

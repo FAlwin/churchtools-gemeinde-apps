@@ -1,46 +1,63 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { FensterKnopf } from '@ui/fenster/FensterKnopf';
-import { Sheet } from '@ui/fenster/Sheet';
-import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { AuswahlFenster } from '@ui/bedienung/OptionWaehlen';
 import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { Icon } from '@ui/icons/icons';
 import type { ZauberEntwurf } from '@shared/dienstplan/zauberRegelnFormular';
+import type { Blocklaenge, Zaehlart } from '@shared/dienstplan/zauberRegeln';
+import { Erklaerung } from './Erklaerung';
 import {
   BLOCK_WAHL,
-  FOLGE_AUS_SATZ,
   FOLGE_SCHALTER,
-  folgeAnSatz,
-  SPERRE_SATZ,
   SPERRE_SCHALTER,
   terminWort,
-  VORRANG_AN_SATZ,
-  VORRANG_AUS_SATZ,
-  VORRANG_EINZELN_SATZ,
   VORRANG_SCHALTER,
-  VORRANG_WOERTER_TITEL,
-  zielBereichText,
+  ZAEHLEN_WAHL,
+  ZAUBER_ERKLAERUNG,
+  ZIEL_SCHALTER,
 } from './zielTexte';
 import type { ZauberRegelnZustand } from './useZauberRegeln';
-import fenster from './EinstellungenSeite.module.scss';
 import styles from './ZauberstabAbschnitt.module.scss';
 
-const ZAEHLEN_WAHL: { wert: 'tag' | 'dienst'; label: string; erklaerung: string }[] = [
-  {
-    wert: 'tag',
-    label: 'Je Tag einmal',
-    erklaerung: 'Mehrere Dienste am selben Tag zählen einmal.',
-  },
-  { wert: 'dienst', label: 'Je Dienst', erklaerung: 'Jeder Dienst zählt für sich.' },
-];
+/** Eine Regel = eine Karte: oben der Schalter mit dem Namen, darunter (nur wenn an) ihre Zeilen. */
+function Regel({
+  name,
+  an,
+  disabled,
+  umschalten,
+  children,
+}: {
+  name: string;
+  an: boolean;
+  disabled: boolean;
+  umschalten: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={styles.karte}>
+      <div className={styles.kopf}>
+        <SchalterKnopf an={an} disabled={disabled} onClick={umschalten}>
+          {name}
+        </SchalterKnopf>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 /**
- * **Bereich „Zauberstab“** der Einstellungen (Z1-1, seit EO-1 eine eigene Unterseite; die Gruppenwahl liegt darüber, Entwurf `z1-zauberstab-regeln.html` Bild 2): je Dienstgruppe
- * ein Ziel je Person und Zeitraum – mindestens und höchstens so oft dran, als Standard der Gruppe und je Person abweichend.
- * Darunter der zweite Schalter „Nicht zu oft hintereinander“ (Z1-2): höchstens N Termine in Folge, unabhängig vom Ziel.
+ * **Bereich „Zauberstab“** der Einstellungen (Z1-1, eigene Unterseite seit EO-1, kompakt seit EO-2; Entwurf
+ * `einstellungen-ordnung.html`): **eine Karte je Regel** – Ziel je Person, nicht zu oft hintereinander (Z1-2), wichtige Termine
+ * zuerst (Z1-3), gesperrte Plätze (Z2). Alle Erklärungen stehen gesammelt unter „Wie funktioniert das?“.
+ *
+ * **Beim Ziel stehen nur die Personen mit eigenen Werten** (Alwin, 17.12.2026), nicht die ganze Dienstgruppe. Maßgeblich ist
+ * der Schlüssel im Entwurf: „+ Andere Werte für eine Person“ legt ihn mit leeren Feldern an (die graue Vorgabe ist der Wert für
+ * alle), ✕ entfernt ihn. Leere Felder fallen beim Speichern weg (`regelnAusEntwurf`) – die Zeile verschwindet also nicht beim
+ * Tippen, und gespeichert wird nur, was wirklich abweicht.
+ *
  * Das Rechnen steht in `shared/dienstplan/zauberRegeln*.ts`, Lesen und Speichern im Hook `useZauberRegeln`; gespeichert wird
- * mit dem einen „Speichern“ der Seite. Am Handy steht je Person eine Zeile „1–3“, ein Tipp öffnet ein kleines Fenster.
+ * mit dem einen „Speichern“ der Seite.
  */
 export function ZauberstabAbschnitt({
   z,
@@ -50,8 +67,9 @@ export function ZauberstabAbschnitt({
   /** Die Seite speichert gerade. */
   gesperrt: boolean;
 }) {
-  const handy = useMedienAbfrage(HANDY_BREITE);
-  const [person, setPerson] = useState<{ id: number; name: string } | null>(null);
+  const [waehltPerson, setWaehltPerson] = useState(false);
+  /** Gerade über „+ Andere Werte …“ dazugekommen – ihr erstes Feld bekommt den Fokus. */
+  const [neuePerson, setNeuePerson] = useState<number | null>(null);
   // „Wichtige Termine zuerst“ (Z1-3): das Feld für ein neues Stichwort und sein Fehlertext liegen im Hook (`useZauberRegeln`) –
   // sie sollen den Wechsel der Unterseite überleben. Wer die Seite verlässt, ohne das Feld zu verlassen (Browser-„Zurück“), hat
   // sonst nichts übernommen: Beim Verschwinden dieses Bereichs wird das Stichwort deshalb noch aufgenommen.
@@ -74,8 +92,9 @@ export function ZauberstabAbschnitt({
     const neu: [string, string] = nr === 0 ? [t, alt[1]] : [alt[0], t];
     setze({ personen: { ...e.personen, [String(id)]: neu } });
   };
-  const standardZuruecksetzen = (id: number) => {
+  const zeileEntfernen = (id: number) => {
     if (!e) return;
+    setNeuePerson(null);
     const rest = { ...e.personen };
     delete rest[String(id)];
     setze({ personen: rest });
@@ -89,18 +108,11 @@ export function ZauberstabAbschnitt({
   };
 
   const standardMin = e && e.min.trim() !== '' ? e.min.trim() : '0';
-  const standardMax = e && e.max.trim() !== '' ? e.max.trim() : 'keine';
-  const zusammen = (id: number): string => {
-    const p = e?.personen[String(id)];
-    if (!p || (p[0].trim() === '' && p[1].trim() === '')) return 'Standard';
-    const a = p[0].trim() === '' ? standardMin : p[0].trim();
-    const b = p[1].trim() === '' ? (e?.max.trim() ?? '') : p[1].trim();
-    return b === '' ? `ab ${a}` : `${a}–${b}`;
-  };
+  const standardMax = e && e.max.trim() !== '' ? e.max.trim() : '–';
 
   const feldFehler = (id: number): string | null =>
     z.fehler[`p${id}min`] ?? z.fehler[`p${id}max`] ?? z.fehler[`p${id}`] ?? null;
-  /** Ein Zahlfeld einer Person (nr 0 = mindestens, 1 = höchstens) – leer zeigt den Standard als graue Vorgabe. */
+  /** Ein Zahlfeld einer Person (nr 0 = mindestens, 1 = höchstens) – leer zeigt den Wert für alle als graue Vorgabe. */
   const personFeld = (id: number, name: string, nr: 0 | 1) => {
     const p = e?.personen[String(id)] ?? ['', ''];
     const art = nr === 0 ? 'min' : 'max';
@@ -115,17 +127,24 @@ export function ZauberstabAbschnitt({
         value={p[nr]}
         maxLength={3}
         disabled={aus}
+        autoFocus={nr === 0 && id === neuePerson}
         onChange={(ev) => setzePerson(id, nr, ev.target.value)}
       />
     );
   };
-  const hatEigenes = (id: number) => zusammen(id) !== 'Standard';
-  // Fehler an Personen, die nicht (mehr) in der Tabelle stehen – sonst bliebe das Speichern ohne sichtbaren Grund gesperrt.
-  const gezeigt = new Set((z.mitglieder ?? []).map((m) => String(m.id)));
+  const hatZeile = (id: number) => e?.personen[String(id)] !== undefined;
+  const mitEigenen = (z.mitglieder ?? []).filter((m) => hatZeile(m.id));
+  const waehlbar = (z.mitglieder ?? []).filter((m) => !m.keinMitglied && !hatZeile(m.id));
+  // Fehler an Personen, deren Zeile nicht zu sehen ist (Mitglieder nicht geladen) – sonst bliebe das Speichern ohne sichtbaren
+  // Grund gesperrt.
+  const gezeigt = new Set(mitEigenen.map((m) => String(m.id)));
   const verborgeneFehler = Object.keys(z.fehler).some((k) => {
     const m = /^p(\d+)/.exec(k);
     return m !== null && !gezeigt.has(m[1]);
   });
+  // Geprüft wird auch ein ausgeschaltetes Ziel. Ohne diesen Satz wäre „Speichern“ gesperrt und kein Feld zu sehen.
+  const fehlerImZiel = Object.keys(z.fehler).some((k) => /^(min|max|standard|p\d)/.test(k));
+  const standardFehler = z.fehler.min ?? z.fehler.max ?? z.fehler.standard;
 
   return (
     <>
@@ -153,158 +172,119 @@ export function ZauberstabAbschnitt({
 
       {e && z.schreibbar && (
         <>
-          <SchalterKnopf an={e.an} disabled={aus} onClick={() => setze({ an: !e.an })}>
-            Ziel je Person und Zeitraum
-          </SchalterKnopf>
-          <p className={styles.leise}>
-            {e.an
-              ? 'Der Zauberstab schlägt zuerst die vor, die noch unter ihrem Mindestwert liegen, und lässt niemanden über den Höchstwert. Er rechnet so nur für diese Dienstgruppe.'
-              : 'Aus: Der Zauberstab rechnet wie ChurchTools, ohne eigene Regeln.'}
-          </p>
-
-          {e.an && (
-            <>
-              <p id="zauber-zeitraum" className={styles.feldName}>
-                Zeitraum
+          <Regel
+            name={ZIEL_SCHALTER}
+            an={e.an}
+            disabled={aus}
+            umschalten={() => setze({ an: !e.an })}
+          >
+            {!e.an && fehlerImZiel && (
+              <p className={styles.fehler} role="alert">
+                Hier ist noch ein Wert ungültig. Bitte einschalten und das markierte Feld prüfen.
               </p>
-              <div className={fenster.wahl} role="radiogroup" aria-labelledby="zauber-zeitraum">
-                {BLOCK_WAHL.map((w) => (
-                  <label key={w.wert}>
+            )}
+            {e.an && (
+              <>
+                <div className={styles.zeile}>
+                  <span>Für alle</span>
+                  <span className={styles.bereich}>
                     <input
-                      type="radio"
-                      name="zauber-zeitraum"
-                      checked={e.monate === w.wert}
+                      type="text"
+                      inputMode="numeric"
+                      className={styles.zahl}
+                      aria-label="mindestens"
+                      placeholder="0"
+                      value={e.min}
+                      maxLength={3}
+                      aria-invalid={!!(z.fehler.min ?? z.fehler.standard)}
                       disabled={aus}
-                      onChange={() => setze({ monate: w.wert })}
+                      onChange={(ev) => setze({ min: ev.target.value })}
                     />
-                    <span>
-                      {w.label}
-                      <small>{w.bloecke}</small>
-                    </span>
-                  </label>
-                ))}
-              </div>
-
-              <p id="zauber-zaehlen" className={styles.feldName}>
-                Gezählt wird
-              </p>
-              <div className={fenster.wahl} role="radiogroup" aria-labelledby="zauber-zaehlen">
-                {ZAEHLEN_WAHL.map((w) => (
-                  <label key={w.wert}>
+                    bis
                     <input
-                      type="radio"
-                      name="zauber-zaehlen"
-                      checked={e.zaehlen === w.wert}
+                      type="text"
+                      inputMode="numeric"
+                      className={styles.zahl}
+                      aria-label="höchstens"
+                      placeholder="–"
+                      value={e.max}
+                      maxLength={3}
+                      aria-invalid={!!(z.fehler.max ?? z.fehler.standard)}
                       disabled={aus}
-                      onChange={() => setze({ zaehlen: w.wert })}
+                      onChange={(ev) => setze({ max: ev.target.value })}
                     />
-                    <span>
-                      {w.label}
-                      <small>{w.erklaerung}</small>
+                  </span>
+                  {standardFehler && (
+                    <span className={styles.zeilenFehler} role="alert">
+                      {standardFehler}
                     </span>
-                  </label>
-                ))}
-              </div>
-
-              <p className={styles.feldName}>Standard für alle</p>
-              <div className={styles.standard}>
-                <label>
-                  mindestens
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    className={styles.zahl}
-                    placeholder="0"
-                    value={e.min}
-                    maxLength={3}
-                    aria-invalid={!!(z.fehler.min ?? z.fehler.standard)}
+                  )}
+                </div>
+                <label className={styles.zeile}>
+                  <span>Zeitraum</span>
+                  <select
+                    className={styles.auswahl}
+                    value={e.monate}
                     disabled={aus}
-                    onChange={(ev) => setze({ min: ev.target.value })}
-                  />
+                    onChange={(ev) => setze({ monate: Number(ev.target.value) as Blocklaenge })}
+                  >
+                    {BLOCK_WAHL.map((w) => (
+                      <option key={w.wert} value={w.wert}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                <label>
-                  höchstens
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    className={styles.zahl}
-                    placeholder="keine Obergrenze"
-                    value={e.max}
-                    maxLength={3}
-                    aria-invalid={!!(z.fehler.max ?? z.fehler.standard)}
+                <label className={styles.zeile}>
+                  <span>Zwei Dienste am Tag</span>
+                  <select
+                    className={styles.auswahl}
+                    value={e.zaehlen}
                     disabled={aus}
-                    onChange={(ev) => setze({ max: ev.target.value })}
-                  />
+                    onChange={(ev) => setze({ zaehlen: ev.target.value as Zaehlart })}
+                  >
+                    {ZAEHLEN_WAHL.map((w) => (
+                      <option key={w.wert} value={w.wert}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              </div>
-              {(z.fehler.min ?? z.fehler.max ?? z.fehler.standard) && (
-                <p className={styles.fehler} role="alert">
-                  {z.fehler.min ?? z.fehler.max ?? z.fehler.standard}
-                </p>
-              )}
-              <p className={styles.leise}>
-                Höchstens leer lassen = keine Obergrenze. „0“ bei höchstens heißt: nie vorschlagen.
-              </p>
 
-              {z.mitgliederLaedt && (
-                <p className={styles.leise} role="status">
-                  Personen werden geladen …
-                </p>
-              )}
-              {z.mitgliederFehler && (
-                <>
-                  <p className={styles.fehler} role="alert">
-                    Die Personen der Dienstgruppe konnten nicht geladen werden – bis dahin gibt es
-                    nur den Standard.
+                {z.mitgliederLaedt && (
+                  <p className={styles.leise} role="status">
+                    Personen werden geladen …
                   </p>
-                  <TextKnopf onClick={z.mitgliederNeu}>Nochmal versuchen</TextKnopf>
-                </>
-              )}
-              {z.mitglieder && z.mitglieder.length > 0 && (
-                <>
-                  <p className={styles.feldName}>Abweichend je Person</p>
-                  <ul className={styles.personen} aria-label="Ziele je Person">
-                    <li className={`${styles.kopfZeile}`} aria-hidden="true">
-                      <span>Person</span>
-                      {!handy && <span>mindestens</span>}
-                      {!handy && <span>höchstens</span>}
-                      <span />
-                    </li>
-                    {z.mitglieder.map((m) => (
-                      <li key={m.id} className={feldFehler(m.id) ? styles.mitFehler : undefined}>
+                )}
+                {z.mitgliederFehler && (
+                  <div className={styles.hinweis}>
+                    <p className={styles.fehler} role="alert">
+                      Die Personen der Dienstgruppe konnten nicht geladen werden. Andere Werte für
+                      einzelne Personen sind bis dahin nicht zu sehen.
+                    </p>
+                    <TextKnopf onClick={z.mitgliederNeu}>Nochmal versuchen</TextKnopf>
+                  </div>
+                )}
+                {mitEigenen.length > 0 && (
+                  <ul className={styles.personen} aria-label="Andere Werte je Person">
+                    {mitEigenen.map((m) => (
+                      <li key={m.id} className={`${styles.zeile} ${styles.person}`}>
                         <span className={styles.name}>
                           {m.name}
-                          {m.keinMitglied && (
-                            <span className={styles.keinMitglied}> · nicht in der Gruppe</span>
-                          )}
+                          {m.keinMitglied && <small>nicht in der Gruppe</small>}
                         </span>
-                        {handy ? (
-                          <TextKnopf
+                        <span className={styles.bereich}>
+                          {personFeld(m.id, m.name, 0)}
+                          bis
+                          {personFeld(m.id, m.name, 1)}
+                          <ZeilenKnopf
+                            label={`${m.name}: wieder wie alle`}
                             disabled={aus}
-                            ariaLabel={`${m.name}: Ziel ändern`}
-                            onClick={() => setPerson({ id: m.id, name: m.name })}
+                            onClick={() => zeileEntfernen(m.id)}
                           >
-                            {zusammen(m.id)}
-                          </TextKnopf>
-                        ) : (
-                          <>
-                            {personFeld(m.id, m.name, 0)}
-                            {personFeld(m.id, m.name, 1)}
-                            <span className={styles.rechts}>
-                              {hatEigenes(m.id) ? (
-                                <TextKnopf
-                                  disabled={aus}
-                                  ariaLabel={`${m.name}: wieder Standard`}
-                                  onClick={() => standardZuruecksetzen(m.id)}
-                                >
-                                  Standard
-                                </TextKnopf>
-                              ) : (
-                                <span className={styles.leise}>Standard</span>
-                              )}
-                            </span>
-                          </>
-                        )}
+                            <Icon name="x" size={14} />
+                          </ZeilenKnopf>
+                        </span>
                         {feldFehler(m.id) && (
                           <span className={styles.zeilenFehler} role="alert">
                             {feldFehler(m.id)}
@@ -313,86 +293,65 @@ export function ZauberstabAbschnitt({
                       </li>
                     ))}
                   </ul>
-                  <p className={styles.leise}>
-                    Leer lassen heißt: es gilt der Standard (
-                    {zielBereichText({
-                      min: Number(standardMin) || 0,
-                      max: e.max.trim() === '' ? null : Number(e.max),
-                    })}
-                    ).
-                  </p>
-                </>
-              )}
-              {verborgeneFehler && (
-                <p className={styles.fehler} role="alert">
-                  Bei einer Person, die nicht mehr in der Gruppe ist, passen die Werte nicht mehr
-                  zum Standard.
-                </p>
-              )}
-              {z.fehlerAnzahl > 0 && (
-                <p className={styles.fehler} role="status">
-                  Bitte die markierten Felder prüfen – gespeichert wird erst danach.
-                </p>
-              )}
-            </>
-          )}
-
-          {/* „Nicht zu oft hintereinander“ (Z1-2): ein eigener Schalter, unabhängig vom Ziel. */}
-          <div className={styles.folge}>
-            <SchalterKnopf
-              an={e.folgeAn}
-              disabled={aus}
-              onClick={() => setze({ folgeAn: !e.folgeAn })}
-            >
-              {FOLGE_SCHALTER}
-            </SchalterKnopf>
-            {e.folgeAn ? (
-              <>
-                <div className={styles.standard}>
-                  <label>
-                    Höchstens
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      className={styles.zahl}
-                      value={e.folgeMax}
-                      maxLength={3}
-                      aria-invalid={!!z.fehler.folgeMax}
-                      disabled={aus}
-                      onChange={(ev) => setze({ folgeMax: ev.target.value })}
-                    />
-                    {terminWort(Number(e.folgeMax))} in Folge
-                  </label>
-                </div>
-                {z.fehler.folgeMax && (
+                )}
+                {waehlbar.length > 0 && (
+                  <div className={styles.dazu}>
+                    <TextKnopf disabled={aus} onClick={() => setWaehltPerson(true)}>
+                      + Andere Werte für eine Person
+                    </TextKnopf>
+                  </div>
+                )}
+                {verborgeneFehler && (
                   <p className={styles.fehler} role="alert">
-                    {z.fehler.folgeMax}
+                    Bei einer Person, die hier nicht zu sehen ist, passen die Werte nicht.
                   </p>
                 )}
-                <p className={styles.leise}>{folgeAnSatz(z.gruppe?.name ?? 'die Dienstgruppe')}</p>
               </>
-            ) : (
-              <p className={styles.leise}>{FOLGE_AUS_SATZ}</p>
             )}
-          </div>
+          </Regel>
 
-          {/* „Wichtige Termine zuerst planen“ (Z1-3): ein dritter Schalter, unabhängig von Ziel und Folge. */}
-          <div className={styles.folge}>
-            <SchalterKnopf
-              an={e.vorrangAn}
-              disabled={aus}
-              onClick={() => setze({ vorrangAn: !e.vorrangAn })}
-            >
-              {VORRANG_SCHALTER}
-            </SchalterKnopf>
-            {e.vorrangAn ? (
-              <>
-                <p className={styles.leise}>{VORRANG_AN_SATZ}</p>
-                <p id="zauber-woerter" className={styles.feldName}>
-                  {VORRANG_WOERTER_TITEL}
-                </p>
+          <Regel
+            name={FOLGE_SCHALTER}
+            an={e.folgeAn}
+            disabled={aus}
+            umschalten={() => setze({ folgeAn: !e.folgeAn })}
+          >
+            {e.folgeAn && (
+              <div className={styles.zeile}>
+                <span>Höchstens in Folge</span>
+                <span className={styles.bereich}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className={styles.zahl}
+                    aria-label="Höchstens in Folge"
+                    value={e.folgeMax}
+                    maxLength={3}
+                    aria-invalid={!!z.fehler.folgeMax}
+                    disabled={aus}
+                    onChange={(ev) => setze({ folgeMax: ev.target.value })}
+                  />
+                  {terminWort(Number(e.folgeMax))}
+                </span>
+                {z.fehler.folgeMax && (
+                  <span className={styles.zeilenFehler} role="alert">
+                    {z.fehler.folgeMax}
+                  </span>
+                )}
+              </div>
+            )}
+          </Regel>
+
+          <Regel
+            name={VORRANG_SCHALTER}
+            an={e.vorrangAn}
+            disabled={aus}
+            umschalten={() => setze({ vorrangAn: !e.vorrangAn })}
+          >
+            {e.vorrangAn && (
+              <div className={styles.woerterZeile}>
                 {e.woerter.length > 0 && (
-                  <ul className={styles.woerter} aria-labelledby="zauber-woerter">
+                  <ul className={styles.woerter} aria-label="Zuerst, wenn der Name enthält">
                     {e.woerter.map((w) => (
                       <li key={w}>
                         <span>{w}</span>
@@ -416,7 +375,7 @@ export function ZauberstabAbschnitt({
                     className={styles.wortFeld}
                     aria-label="Neues Stichwort"
                     aria-invalid={!!z.wortFehler || !!z.fehler.woerter}
-                    placeholder="z. B. Weihnachten"
+                    placeholder="Wort im Namen, z. B. Ostern"
                     value={z.neuesWort}
                     maxLength={60}
                     disabled={aus}
@@ -436,54 +395,34 @@ export function ZauberstabAbschnitt({
                     {z.wortFehler ?? z.fehler.woerter}
                   </p>
                 )}
-                <p className={styles.leise}>{VORRANG_EINZELN_SATZ}</p>
-              </>
-            ) : (
-              <p className={styles.leise}>{VORRANG_AUS_SATZ}</p>
+              </div>
             )}
-          </div>
+          </Regel>
 
-          {/* „Sperre bleibt“ (Z2): ob ein gesperrter Platz nach dem Eintragen gesperrt bleibt – gilt für die Dienstgruppe. */}
-          <div className={styles.folge}>
-            <SchalterKnopf
-              an={e.sperreBleibt}
-              disabled={aus}
-              onClick={() => setze({ sperreBleibt: !e.sperreBleibt })}
-            >
-              {SPERRE_SCHALTER}
-            </SchalterKnopf>
-            <p className={styles.leise}>{SPERRE_SATZ}</p>
-          </div>
+          <Regel
+            name={SPERRE_SCHALTER}
+            an={e.sperreBleibt}
+            disabled={aus}
+            umschalten={() => setze({ sperreBleibt: !e.sperreBleibt })}
+          />
+
+          <Erklaerung punkte={ZAUBER_ERKLAERUNG} />
         </>
       )}
 
-      {person && e && (
-        <Sheet
-          title={person.name}
-          onClose={() => setPerson(null)}
-          cancelLabel={null}
-          knoepfe={<FensterKnopf onClick={() => setPerson(null)}>Fertig</FensterKnopf>}
-        >
-          <p className={styles.leise}>Leer lassen heißt: es gilt der Standard.</p>
-          <div className={`${styles.standard} ${styles.untereinander}`}>
-            <label>
-              mindestens
-              {personFeld(person.id, person.name, 0)}
-            </label>
-            <label>
-              höchstens
-              {personFeld(person.id, person.name, 1)}
-            </label>
-          </div>
-          {feldFehler(person.id) && (
-            <p className={styles.fehler} role="alert">
-              {feldFehler(person.id)}
-            </p>
-          )}
-          {hatEigenes(person.id) && (
-            <TextKnopf onClick={() => standardZuruecksetzen(person.id)}>Wieder Standard</TextKnopf>
-          )}
-        </Sheet>
+      {waehltPerson && (
+        <AuswahlFenster
+          titel="Andere Werte für …"
+          optionen={waehlbar.map((m) => ({
+            label: m.name,
+            onClick: () => {
+              setWaehltPerson(false);
+              setNeuePerson(m.id);
+              setze({ personen: { ...e?.personen, [String(m.id)]: ['', ''] } });
+            },
+          }))}
+          onClose={() => setWaehltPerson(false)}
+        />
       )}
     </>
   );

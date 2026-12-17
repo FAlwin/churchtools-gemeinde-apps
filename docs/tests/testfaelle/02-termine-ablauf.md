@@ -1916,7 +1916,7 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
 
 </details>
 
-### TF-ABLAUF-63 · Dienstplaner: Einstellungen › Zauberstab (Ziel je Person und Zeitraum)
+### TF-ABLAUF-63 · Dienstplaner: Einstellungen › Zauberstab (Ziel je Person)
 
 **Das brauchst du:** Die Test-Instanz, ein Planer-Konto (Test: Alwin) mit Recht „Dienstplaner: Einstellungen“ bearbeiten, eine Dienstgruppe mit
 mindestens drei Mitgliedern (Test: Technik), ein Konto ohne Planer-Recht. **Nichts davon auf der Live-Instanz.**
@@ -1924,22 +1924,23 @@ mindestens drei Mitgliedern (Test: Technik), ein Konto ohne Planer-Recht. **Nich
 **Das muss passieren:** Planer stellen je Dienstgruppe ein Ziel je Person ein; es wird gespeichert und nichts wird überschrieben.
 
 1. Als **Planer** **Einstellungen** öffnen: Die Zeile **„Zauberstab“** steht im Block der Dienstgruppe nach „Erinnerungen per Mail“; ein Tipp öffnet die Unterseite. Als Konto **ohne** Planer-Recht fehlt er.
-2. Dienstgruppe wählen (Technik): Der Schalter **„Ziel je Person und Zeitraum“** ist aus, darunter steht, dass der Zauberstab wie ChurchTools rechnet.
-3. Einschalten: **Zeitraum** (3 Monate vorgewählt, mit dem Satz „Jan–Mär, Apr–Jun, …“), **„Gezählt wird“**, **Standard mindestens/höchstens** und eine Liste **„Ziele
-   je Person“** mit allen Mitgliedern erscheinen. Am Handy zeigt jede Person eine Zeile („Standard“ oder „1–3“), ein Tipp öffnet ein kleines Fenster mit zwei Feldern und „Fertig“.
+2. Dienstgruppe wählen (Technik): Jede Regel ist eine Karte mit ihrem Schalter. **„Ziel je Person“** ist aus, darunter steht nichts weiter. Ganz unten klappt **„Wie funktioniert das?“** die Erklärungen auf und **„Erklärung verbergen“** wieder zu.
+3. „Ziel je Person“ einschalten: **„Für alle“** mit zwei Zahlfeldern („… bis …“), **„Zeitraum“** (3 Monate vorgewählt) und **„Zwei Dienste am Tag“** („zählen einmal“) erscheinen. Eine Liste aller Mitglieder gibt es nicht, nur Personen mit eigenen Werten stehen da. **„+ Andere Werte für eine Person“** öffnet ein Fenster mit den übrigen Mitgliedern; nach der Wahl steht die Person mit leeren Feldern da (grau: die Werte für alle), der Cursor im ersten Feld. Am Handy sieht alles gleich aus, nichts ragt über den Rand.
 4. Mindestwert 1, Höchstwert 3 setzen, bei einer Person Mindestwert 2: Die Leiste unten zählt „1 Änderung“ je Bereich, **„Speichern“** schreibt genau einmal; danach ist die Leiste weg.
-5. Mindestwert über den Höchstwert setzen (auch bei einer Person gegen den Standard): Hinweis „Der Mindestwert ist größer als der Höchstwert.“ am Feld, **„Speichern“ ist gesperrt**.
+5. Mindestwert über den Höchstwert setzen (auch bei einer Person gegen den Wert für alle): Hinweis „Der Mindestwert ist größer als der Höchstwert.“ am Feld, **„Speichern“ ist gesperrt**.
 6. Seite neu laden: Die Werte stehen wie gespeichert. In ChurchTools (Dienstplaner › Einstellungen) steht ein Wert `dienstplaner-zauberstab-<ID>`; die Dienstgruppe Musik bleibt unberührt.
 7. Zweites Konto speichert vorher eine andere Fassung: Beim Speichern kommt „… hat das inzwischen geändert – nichts überschrieben“ und der neue Stand steht da.
 8. Dienstgruppe wechseln mit ungespeicherter Änderung: Rückfrage „Verwerfen und wechseln“ / „Abbrechen“.
-9. Eine Person mit gespeicherter Abweichung aus der Gruppe nehmen (oder in der Demo: Anna Klassen): Sie steht unten in der Tabelle mit „· nicht in der Gruppe“, ihren Namen holt die App aus ChurchTools; „Standard“ setzt sie zurück, nach dem Speichern ist die Zeile weg. Am Handy stehen im Fenster einer Person „mindestens“ und „höchstens“ bündig untereinander.
+9. Eine Person mit eigenen Werten aus der Gruppe nehmen (oder in der Demo: Anna Klassen): Sie steht unten in der Liste mit „nicht in der Gruppe“, ihren Namen holt die App aus ChurchTools. **✕** nimmt sie heraus; nach dem Speichern gelten für sie die Werte für alle.
+10. Bei einer Person beide Felder leeren: Die Zeile bleibt beim Tippen stehen. Speichern: Sie ist weg. Eine über „+“ gewählte Person ohne Werte zählt nicht als Änderung und wird nicht gespeichert.
+11. In „Für alle“ Text statt einer Zahl eintippen und das Ziel ausschalten: „Speichern“ ist gesperrt, und in der Karte steht, dass noch ein Wert ungültig ist.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/useZauberRegeln.ts`, `dienstplaner/src/ladeZauberRegeln.ts`, `dienstplaner/src/EinstellungenSeite.tsx`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberRegelnSpeicher.ts`
-- **Automatisiert:** ja – `dienstplaner/src/EinstellungenSeite.zauberstab.test.tsx` (Lesen, Speichern genau einmal im Speicherformat, Prüfung min ≤ max, jeder Fehlerzweig einzeln, Gruppenwechsel, Handy, Personen „nicht in der Gruppe“), `shared/dienstplan/zauberRegelnFormular.test.ts`, `shared/dienstplan/zauberRegelnSpeicher.test.ts`; von Hand bleibt das echte Speichern in ChurchTools
-- **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt und von Alwin abgenommen 16.12.2026
+- **Betrifft:** `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/Erklaerung.tsx`, `dienstplaner/src/useZauberRegeln.ts`, `dienstplaner/src/ladeZauberRegeln.ts`, `dienstplaner/src/EinstellungenSeite.tsx`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberRegelnSpeicher.ts`
+- **Automatisiert:** ja – `dienstplaner/src/EinstellungenSeite.zauberstab.test.tsx` (Lesen, Speichern genau einmal im Speicherformat, Prüfung min ≤ max, jeder Fehlerzweig einzeln, Gruppenwechsel, andere Werte je Person, Personen „nicht in der Gruppe“, Erklärung), `shared/dienstplan/zauberRegelnFormular.test.ts`, `shared/dienstplan/zauberRegelnSpeicher.test.ts`; von Hand bleibt das echte Speichern in ChurchTools
+- **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt und von Alwin abgenommen 16.12.2026; EO-2 (17.12.2026): kompakte Karten, nur Personen mit eigenen Werten – in der Test-Instanz noch nicht geprüft
 
 </details>
 
@@ -1975,7 +1976,7 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 
 **Das muss passieren:** Wer zu oft hintereinander dran wäre, wird markiert und nicht vorgeschlagen; ohne die Regel ändert sich nichts.
 
-1. **Einstellungen › Zauberstab**, Dienstgruppe wählen (Überschrift der Übersicht): Unter dem Ziel steht der Schalter **„Nicht zu oft hintereinander“** (aus, mit einem Satz dazu). Einschalten: **„Höchstens [2] Termine in Folge“** und der Satz „Gezählt wird über die Termine, an denen … Dienste hat …“ erscheinen. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen (Überschrift der Übersicht): Unter dem Ziel steht der Schalter **„Nicht zu oft hintereinander“** (aus). Einschalten: **„Höchstens in Folge [2] Termine“** erscheint. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
 2. **Planen › Personen:** Wer zum 3. Mal in Folge dran ist, trägt **„»3“** am Namen im Termin (nur über der Grenze); die Legende nennt es. Die Gruppe ohne Regel zeigt nichts.
 3. **Matrix** (und am Handy der Plan, und die Termin-Ansicht): dasselbe „»3“ am Namen des Platzes.
 4. **„Wer kann?“** an einem freien Platz: Wer schon 2 Termine in Folge hat, steht mit **„· schon 2 in Folge“** orange gerahmt da; ist ein Nachbar danach beteiligt, steht „· wären 3 in Folge“. Die Person bleibt wählbar.
@@ -2035,7 +2036,7 @@ den Schlüssel auf diesem Rechner.
 
 **Das muss passieren:** Der Zauberstab füllt die wichtigen Termine vor den anderen; sonst ändert sich nichts.
 
-1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter „Nicht zu oft hintereinander“ steht der Schalter **„Wichtige Termine zuerst planen“** (aus, mit einem Satz dazu). Einschalten: Erklärung, **„Zuerst, wenn der Name enthält:“**, ein Feld (Platzhalter „z. B. Weihnachten“) mit **„Hinzufügen“** und der Hinweis aufs Zauberstab-Fenster erscheinen.
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter „Nicht zu oft hintereinander“ steht der Schalter **„Wichtige Termine zuerst planen“** (aus). Einschalten: Ein Feld (Platzhalter „Wort im Namen, z. B. Ostern“) mit **„Hinzufügen“** erscheint.
 2. Ein Stichwort eintippen und mit **Enter** oder „Hinzufügen“ aufnehmen: Es steht als Wort mit ✕ da. Ein zu kurzes (1 Zeichen), zu langes (über 40), doppeltes (auch in anderer Schreibweise) oder das 21. Stichwort: Fehlertext am Feld, nichts wird aufgenommen. ✕ entfernt ein Wort. Speichern.
 3. **Planen › Matrix** (und „Personen“ und am Handy der Plan): Im Kopf der Termine, deren Name das Stichwort enthält, steht ein blaues **„zuerst“**. Eine Dienstgruppe ohne Regel zeigt nichts; vergangene Termine auch nicht. Zeigt der Plan mehrere planbare Dienstgruppen, steht „zuerst: Technik“ bzw. „zuerst: Technik, Musik“. In „Personen“ erklärt die Legende „zuerst“ und „später“.
 4. **Zauberstab** für die Gruppe öffnen: Das Band nennt „… · <Stichwort> zuerst“. Jeder Termin trägt am Kopf eine kleine Auswahl **zuerst · normal · später** (der Stichwort-Termin steht auf „zuerst“). Die Liste bleibt nach Datum geordnet. Wer sonst schon sein Ziel erreicht hätte, wird dem wichtigen Termin zugewiesen.
@@ -2093,7 +2094,7 @@ den Schlüssel auf diesem Rechner.
 5. Am Rechner das Schloss **am Gruppennamen:** sperrt alle gezeigten Termine, ein zweiter Klick öffnet alle.
 6. **Personen:** In der Zeile „Plätze“ steht ein Schloss. Antippen → „Für den Zauberstab“ → Öffnen und Sperren gehen dort auch.
 7. **Termin-Ansicht und Handy:** dasselbe Schloss, derselbe Stand. In der Termin-Ansicht stehen Zauberstab und Schloss rechts nebeneinander. Seite neu laden → die Sperren sind noch da. Ein zweites Planer-Konto sieht sie auch.
-8. **Einstellungen › Zauberstab:** „Sperre bleibt, auch wenn jemand eingetragen wird“ ausschalten und speichern. Auf den gesperrten Platz jemanden eintragen und senden (im Sende-Fenster **nur den eigenen Eintrag** angehakt lassen, dort sind alle offenen Entwürfe vorgemerkt), danach zurückziehen und senden: Der Platz ist offen. Mit Haken **an**: Der Platz ist wieder gesperrt.
+8. **Einstellungen › Zauberstab:** „Gesperrte Plätze bleiben gesperrt“ ausschalten und speichern. Auf den gesperrten Platz jemanden eintragen und senden (im Sende-Fenster **nur den eigenen Eintrag** angehakt lassen, dort sind alle offenen Entwürfe vorgemerkt), danach zurückziehen und senden: Der Platz ist offen. Mit Haken **an**: Der Platz ist wieder gesperrt.
 9. Mit einem Konto, das die Entwürfe nur sehen darf: Die Schlösser an den Plätzen sind zu sehen, es gibt aber keine Knöpfe dafür.
 
 <details><summary>Technisches</summary>

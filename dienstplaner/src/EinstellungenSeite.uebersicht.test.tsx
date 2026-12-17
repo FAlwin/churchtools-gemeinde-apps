@@ -452,7 +452,7 @@ describe('Leiste', () => {
           zauberStand({ ...standardRegeln(), ziel: { ...standardRegeln().ziel, an: true } }),
         ),
     });
-    await screen.findByRole('radiogroup', { name: 'Zeitraum' });
+    await screen.findByRole('combobox', { name: 'Zeitraum' });
     fireEvent.change(screen.getByLabelText('mindestens'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('höchstens'), { target: { value: '2' } });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' }).disabled).toBe(

@@ -22,7 +22,7 @@ import { abfragenFehlerText } from './abfragenTexte';
 import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import type { speichereZauberRegeln } from './ladeZauberRegeln';
 
-/** Ein Mitglied einer Dienstgruppe – für die Tabelle der Ziele je Person. */
+/** Ein Mitglied einer Dienstgruppe – für „andere Werte“ beim Ziel je Person. */
 export interface ZauberMitglied {
   id: number;
   name: string;
@@ -37,11 +37,11 @@ export interface ZauberAnschluss {
   ich: { personId: number; name: string };
   /** Die Dienstgruppen, die man planen darf – dieselbe Liste wie bei den Erinnerungen. */
   gruppen: readonly Dienstgruppe[];
-  /** Die Mitglieder der Dienstgruppe (ChurchTools-Gruppen ihrer Dienste). Ohne: nur der Standard, keine Tabelle. */
+  /** Die Mitglieder der Dienstgruppe (ChurchTools-Gruppen ihrer Dienste). Ohne: nur die Werte für alle. */
   mitglieder?: (dienstgruppeId: number) => Promise<ZauberMitglied[]>;
   /**
    * Die Namen zu Personen-Nummern (App: `ladeNamen`) – für gespeicherte Abweichungen von Personen, die nicht (mehr) Mitglied
-   * sind. Ohne, oder wenn es scheitert: „Person {Nummer}“ – die Tabelle bleibt benutzbar.
+   * sind. Ohne, oder wenn es scheitert: „Person {Nummer}“ – die Liste bleibt benutzbar.
    */
   namen?: (ids: readonly number[]) => Promise<Map<number, string>>;
 }

@@ -118,7 +118,9 @@ function verteilungAus(a: Auswertung): Verteilung {
   }));
   // Das am meisten eingeteilte Drittel (gerundet, mindestens eine Person). Bei Gleichstand an der Grenze entscheidet die
   // Reihenfolge der Liste (alphabetisch) – die Summe ändert das nicht.
-  const anzahlDrittel = Math.max(1, Math.round(personen.length / 3));
+  // Dran sind aber nie mehr, als wirklich eingeteilt sind: Bei einem Einsatz unter acht Personen gehen 100 % an EINE Person, nicht an 3.
+  const eingeteilt = personen.filter((p) => p.anzahl > 0).length;
+  const anzahlDrittel = Math.min(Math.max(1, Math.round(personen.length / 3)), eingeteilt);
   const oben = [...personen].sort((x, y) => y.anzahl - x.anzahl).slice(0, anzahlDrittel);
   const obenSumme = oben.reduce((n, p) => n + p.anzahl, 0);
   return {

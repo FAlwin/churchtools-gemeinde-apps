@@ -59,65 +59,76 @@ function MonatsKarte({ s }: { s: StatistikDaten }) {
   return (
     <section className={styles.k} aria-labelledby="stat-monat">
       <h3 id="stat-monat">Plätze je Monat</h3>
-      <p className={styles.kz}>
-        <b>{prozent(s.plaetze.besetzt, gesamt)} %</b> besetzt, {s.plaetze.besetzt} von {gesamt}
-      </p>
-      <SaeulenReihe
-        titel="Plätze je Monat"
-        eng={viele}
-        anteil
-        gewaehlt={gewaehlt}
-        onWahl={setGewaehlt}
-        spalten={s.monate.map((m) => ({
-          schluessel: m.monat,
-          zahl: m.frei,
-          // Über der Säule: wie viele Plätze offen sind – ausgeschrieben, solange Platz ist; bei vielen Monaten nur die Zahl.
-          zahlText:
-            m.besetzt + m.frei === 0
-              ? '–'
-              : viele
-                ? String(m.frei)
-                : m.frei === 0
-                  ? 'voll'
-                  : `${m.frei} ${s.rueckblick ? 'leer' : 'frei'}`,
-          warnung: m.frei > m.besetzt,
-          teile: [
-            { art: 'besetzt', wert: m.besetzt },
-            { art: 'frei', wert: m.frei },
-          ],
-          ansage: `${monatMitRand(m, mitJahr)}: ${m.besetzt} besetzt, ${m.frei} ${freiText}`,
-          beschriftung: (
-            <>
-              {MONATE_KURZ[Number(m.monat.slice(5)) - 1]}
-              {viele && (
-                <small>
-                  {m.monat.endsWith('-01') || m === s.monate[0] ? `’${m.monat.slice(2, 4)}` : ' '}
-                </small>
-              )}
-            </>
-          ),
-        }))}
-      />
-      <Legende
-        punkte={[
-          { art: 'besetzt', text: 'Besetzt' },
-          { art: 'rest', text: `${freiText[0].toUpperCase()}${freiText.slice(1)} (Zahl darüber)` },
-        ]}
-      />
-      <p className={styles.ablese} aria-live="polite">
-        {wahl ? (
-          <>
-            <b>{monatMitRand(wahl, mitJahr)}:</b> {wahl.besetzt} besetzt
-            {wahl.entwuerfeBesetzt > 0 && ` (${wahl.entwuerfeBesetzt} als Entwurf)`}, {wahl.frei}{' '}
-            {freiText}
-            {wahl.entwuerfeFrei > 0 && ` (${wahl.entwuerfeFrei} durch einen Entwurf)`}
-          </>
-        ) : raender.length > 0 ? (
-          `Angebrochene Monate: ${raender.join(', ').replace(/\.$/, '')}. Antippen zeigt den Monat genau.`
-        ) : (
-          'Antippen zeigt den Monat genau.'
-        )}
-      </p>
+      {gesamt === 0 ? (
+        <p className={styles.kz}>In diesem Zeitraum gibt es hier keine Plätze.</p>
+      ) : (
+        <>
+          <p className={styles.kz}>
+            <b>{prozent(s.plaetze.besetzt, gesamt)} %</b> besetzt, {s.plaetze.besetzt} von {gesamt}
+          </p>
+          <SaeulenReihe
+            titel="Plätze je Monat"
+            eng={viele}
+            anteil
+            gewaehlt={gewaehlt}
+            onWahl={setGewaehlt}
+            spalten={s.monate.map((m) => ({
+              schluessel: m.monat,
+              zahl: m.frei,
+              // Über der Säule: wie viele Plätze offen sind – ausgeschrieben, solange Platz ist; bei vielen Monaten nur die Zahl.
+              zahlText:
+                m.besetzt + m.frei === 0
+                  ? '–'
+                  : viele
+                    ? String(m.frei)
+                    : m.frei === 0
+                      ? 'voll'
+                      : `${m.frei} ${s.rueckblick ? 'leer' : 'frei'}`,
+              warnung: m.frei > m.besetzt,
+              teile: [
+                { art: 'besetzt', wert: m.besetzt },
+                { art: 'frei', wert: m.frei },
+              ],
+              ansage: `${monatMitRand(m, mitJahr)}: ${m.besetzt} besetzt, ${m.frei} ${freiText}`,
+              beschriftung: (
+                <>
+                  {MONATE_KURZ[Number(m.monat.slice(5)) - 1]}
+                  {viele && (
+                    <small>
+                      {m.monat.endsWith('-01') || m === s.monate[0]
+                        ? `’${m.monat.slice(2, 4)}`
+                        : ' '}
+                    </small>
+                  )}
+                </>
+              ),
+            }))}
+          />
+          <Legende
+            punkte={[
+              { art: 'besetzt', text: 'Besetzt' },
+              {
+                art: 'rest',
+                text: `${freiText[0].toUpperCase()}${freiText.slice(1)} (Zahl darüber)`,
+              },
+            ]}
+          />
+          <p className={styles.ablese} aria-live="polite">
+            {wahl ? (
+              <>
+                <b>{monatMitRand(wahl, mitJahr)}:</b> {wahl.besetzt} besetzt
+                {wahl.entwuerfeBesetzt > 0 && ` (${wahl.entwuerfeBesetzt} als Entwurf)`},{' '}
+                {wahl.frei} {freiText}
+                {wahl.entwuerfeFrei > 0 && ` (${wahl.entwuerfeFrei} durch einen Entwurf)`}
+              </>
+            ) : raender.length > 0 ? (
+              `Angebrochene Monate: ${raender.join(', ').replace(/\.$/, '')}. Antippen zeigt den Monat genau.`
+            ) : (
+              'Antippen zeigt den Monat genau.'
+            )}
+          </p>
+        </>
+      )}
     </section>
   );
 }

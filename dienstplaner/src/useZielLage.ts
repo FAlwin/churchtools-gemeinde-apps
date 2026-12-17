@@ -18,6 +18,7 @@ import {
   folgeLaenge,
   folgeSicht,
   folgeUm,
+  QUARTAL,
   quartalNach,
   type FolgeQuartal,
   type FolgeSicht,
@@ -327,7 +328,7 @@ export function useZielLage({
   const bereit = (gruppen: readonly number[], tage: readonly string[]): Promise<void> =>
     fuerGruppen(gruppen, async (g, r) => {
       // Das Ziel und die Folge nutzen denselben Zwischenspeicher: ein Quartal wird nie doppelt geholt.
-      if (r.regel.an) await Promise.all(tage.map((t) => blockLaden(zielBlock(t, r.regel.monate))));
+      if (r.regel.an) await Promise.all(tage.map((t) => blockLaden(zielBlock(t, r.regel))));
       if (r.folge) await folgeLaden(g, r.folge, tage);
     });
 
@@ -468,7 +469,7 @@ export function useZielLage({
   const blockStand = (g: number, tag: string): BlockStand | null => {
     const r = regelAn(g);
     if (!r) return null;
-    const block = zielBlock(tag, r.monate);
+    const block = zielBlock(tag, r);
     return { block, lage: blockRef.current.get(schl(block))?.art ?? 'laedt' };
   };
 
@@ -501,17 +502,17 @@ export function useZielLage({
           regel: r,
           basis: basisVon(g),
           vollstaendig: (blockVon) =>
-            blockRef.current.get(schl(zielBlock(blockVon, r.monate)))?.art === 'da',
+            blockRef.current.get(schl(zielBlock(blockVon, r)))?.art === 'da',
         };
       },
       nochmal: (g, tag) => {
         const r = regelAn(g);
         const f = folgeRegel(g);
         const neu: ZielBlock[] = [];
-        if (r) neu.push(zielBlock(tag, r.monate));
+        if (r) neu.push(zielBlock(tag, r));
         if (f) {
           // Gescheiterte Quartale der Folge um den Tag (das eigene und zwei je Richtung).
-          const q0 = zielBlock(tag, 3);
+          const q0 = zielBlock(tag, QUARTAL);
           for (let n = -2; n <= 2; n++) {
             const b = n === 0 ? q0 : quartalNach(q0.von, n);
             if (blockRef.current.get(schl(b))?.art === 'fehler') neu.push(b);

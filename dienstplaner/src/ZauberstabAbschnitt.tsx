@@ -5,7 +5,7 @@ import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { Icon } from '@ui/icons/icons';
 import type { ZauberEntwurf } from '@shared/dienstplan/zauberRegelnFormular';
-import type { Blocklaenge, Zaehlart } from '@shared/dienstplan/zauberRegeln';
+import type { Zaehlart } from '@shared/dienstplan/zauberRegeln';
 import { Erklaerung } from './Erklaerung';
 import {
   BLOCK_WAHL,
@@ -226,7 +226,7 @@ export function ZauberstabAbschnitt({
                     className={styles.auswahl}
                     value={e.monate}
                     disabled={aus}
-                    onChange={(ev) => setze({ monate: Number(ev.target.value) as Blocklaenge })}
+                    onChange={(ev) => setze({ monate: Number(ev.target.value) })}
                   >
                     {BLOCK_WAHL.map((w) => (
                       <option key={w.wert} value={w.wert}>

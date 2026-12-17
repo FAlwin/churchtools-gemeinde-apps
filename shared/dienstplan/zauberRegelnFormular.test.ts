@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   entwurfVon,
   FEHLER_MIN_UEBER_MAX,
+  FEHLER_ZEITRAUM,
   FEHLER_ZAHL,
   regelnAusEntwurf,
   regelnGleich,
@@ -48,6 +49,7 @@ describe('Formular der Zauberstab-Regeln', () => {
   it('Mindestwert über Höchstwert: Standard und Person', () => {
     expect(regelnAusEntwurf({ ...entwurfVon(mit({})), min: '3', max: '2' }).fehler.standard).toBe(
       FEHLER_MIN_UEBER_MAX,
+      FEHLER_ZEITRAUM,
     );
     const p = {
       ...entwurfVon(mit({ min: 0, max: 2 })),
@@ -72,5 +74,64 @@ describe('Formular der Zauberstab-Regeln', () => {
     const b = mit({ personen: { '10': [null, 2], '2': [1, null] } });
     expect(regelnGleich(a, b)).toBe(true);
     expect(regelnGleich(a, mit({ personen: { '2': [1, null] } }))).toBe(false);
+  });
+
+  describe('Zeitraum (EO-2b)', () => {
+    it.each([
+      ['3 ab Januar (alt)', { monate: 3 }],
+      ['6 ab Januar (alt)', { monate: 6 }],
+      ['4 ab September', { monate: 4, start: 9 }],
+      ['5 ab Januar 2026', { monate: 5, jahr: 2026 }],
+      ['7 ab Oktober 2026', { monate: 7, start: 10, jahr: 2026 }],
+      ['12 ab Juli', { monate: 12, start: 7 }],
+    ])('%s: Regeln -> Entwurf -> Regeln gleich, kanonisch', (_n, teil) => {
+      const r = mit(teil);
+      const { regeln, fehler } = regelnAusEntwurf(entwurfVon(r));
+      expect(fehler).toEqual({});
+      expect(regeln).toEqual(r);
+      expect(Object.keys(regeln.ziel).sort()).toEqual(Object.keys(r.ziel).sort());
+      expect(zauberRegelnAus(JSON.parse(JSON.stringify(regeln)))).toEqual(regeln);
+    });
+
+    it('3 Monate ab Januar ergibt exakt das alte JSON – auch mit Entwurfswerten start 1 und Jahr', () => {
+      const e = { ...entwurfVon(mit({ monate: 3 }), 2031), start: 1 };
+      expect(e.jahr).toBe(2031);
+      const z = regelnAusEntwurf(e).regeln.ziel;
+      expect(Object.keys(z)).toEqual(['an', 'monate', 'zaehlen', 'min', 'max', 'personen']);
+    });
+
+    it('Vorbelegung: Startmonat 1, Jahr aus der Regel, sonst das übergebene', () => {
+      expect(entwurfVon(mit({ monate: 5, jahr: 2027 }), 2031)).toMatchObject({
+        start: 1,
+        jahr: 2027,
+      });
+      expect(entwurfVon(mit({ monate: 3 }), 2031)).toMatchObject({ start: 1, jahr: 2031 });
+    });
+
+    it('regelnGleich: „start fehlt“ = „start 1“, überflüssiges Jahr zählt nicht', () => {
+      const a = mit({ monate: 3 });
+      const b = zauberRegelnAus({ ziel: { ...a.ziel, start: 1, jahr: 2026 } })!;
+      expect(regelnGleich(a, b)).toBe(true);
+      expect(regelnGleich(a, mit({ monate: 3, start: 2 }))).toBe(false);
+      expect(regelnGleich(mit({ monate: 5, jahr: 2026 }), mit({ monate: 5, jahr: 2027 }))).toBe(
+        false,
+      );
+    });
+
+    it('ungültige Felder: Fehler „zeitraum“; ein Jahr zählt nur bei wandernden Blöcken', () => {
+      const e = entwurfVon(mit({}));
+      for (const teil of [
+        { monate: 0 },
+        { monate: 13 },
+        { start: 0 },
+        { start: 13 },
+        { monate: 5, jahr: 1999 },
+      ]) {
+        expect(regelnAusEntwurf({ ...e, ...teil }).fehler.zeitraum, JSON.stringify(teil)).toBe(
+          FEHLER_ZEITRAUM,
+        );
+      }
+      expect(regelnAusEntwurf({ ...e, monate: 4, jahr: 1999 }).fehler.zeitraum).toBeUndefined();
+    });
   });
 });

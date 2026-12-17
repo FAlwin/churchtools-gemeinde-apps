@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { letzterTag, MONATE, MONATE_KURZ } from '../ct/datum';
 import type { Plan, PlanPlatz } from './plan';
 import {
   standardRegeln,
@@ -12,6 +13,113 @@ import {
   type ZielEntwurf,
   type ZielRegel,
 } from './zauberRegeln';
+
+/** Die Rechnung VOR EO-2b (Blöcke nur ab Januar, Länge 1/2/3/6) – die Referenz für „Bestehendes bleibt gleich“. */
+function zielBlockAlt(tag: string, monate: 1 | 2 | 3 | 6) {
+  const jahr = tag.slice(0, 4);
+  const erster = Math.floor((Number(tag.slice(5, 7)) - 1) / monate) * monate;
+  const letzter = erster + monate - 1;
+  const mm = (i: number) => String(i + 1).padStart(2, '0');
+  return {
+    von: `${jahr}-${mm(erster)}-01`,
+    bis: letzterTag(`${jahr}-${mm(letzter)}`),
+    name: monate === 1 ? MONATE_KURZ[erster] : `${MONATE_KURZ[erster]}–${MONATE_KURZ[letzter]}`,
+    titel:
+      monate === 1
+        ? `${MONATE[erster]} ${jahr}`
+        : `${MONATE[erster]} bis ${MONATE[letzter]} ${jahr}`,
+  };
+}
+
+describe('zielBlock – frei: je N Monate ab Startmonat (EO-2b)', () => {
+  it('Länge 1, 2, 3, 6 ab Januar: jeder Tag 2025–2027 wie vor dem Umbau', () => {
+    let n = 0;
+    for (let t = Date.UTC(2025, 0, 1); t <= Date.UTC(2027, 11, 31); t += 86_400_000) {
+      const tag = new Date(t).toISOString().slice(0, 10);
+      for (const monate of [1, 2, 3, 6] as const) {
+        expect(zielBlock(tag, { monate }), `${tag} ${monate}`).toEqual(zielBlockAlt(tag, monate));
+        // „start 1“ ist dasselbe wie fehlend, ein überflüssiges Jahr stört nicht.
+        expect(zielBlock(tag, { monate, start: 1, jahr: 2031 })).toEqual(zielBlockAlt(tag, monate));
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(4000);
+  });
+
+  it.each([
+    // 4 Monate ab September: Sep–Dez, Jan–Apr, Mai–Aug
+    ['2026-09-01', '2026-09-01', '2026-12-31', 'Sep–Dez', 'September bis Dezember 2026'],
+    ['2026-12-31', '2026-09-01', '2026-12-31', 'Sep–Dez', 'September bis Dezember 2026'],
+    ['2026-03-10', '2026-01-01', '2026-04-30', 'Jan–Apr', 'Januar bis April 2026'],
+    ['2026-08-31', '2026-05-01', '2026-08-31', 'Mai–Aug', 'Mai bis August 2026'],
+  ] as const)('4 Monate ab September: %s', (tag, von, bis, name, titel) => {
+    expect(zielBlock(tag, { monate: 4, start: 9 })).toEqual({ von, bis, name, titel });
+  });
+
+  it('5 Monate ab Januar 2026 wandern über die Jahre (mit Jahr im Titel)', () => {
+    const r = { monate: 5, jahr: 2026 };
+    expect(zielBlock('2026-01-01', r)).toMatchObject({
+      von: '2026-01-01',
+      bis: '2026-05-31',
+      name: 'Jan–Mai',
+    });
+    expect(zielBlock('2026-06-20', r)).toMatchObject({
+      von: '2026-06-01',
+      bis: '2026-10-31',
+      name: 'Jun–Okt',
+    });
+    expect(zielBlock('2026-12-24', r)).toEqual({
+      von: '2026-11-01',
+      bis: '2027-03-31',
+      name: 'Nov–Mär',
+      titel: 'November 2026 bis März 2027',
+    });
+    expect(zielBlock('2027-04-02', r)).toMatchObject({ von: '2027-04-01', bis: '2027-08-31' });
+    expect(zielBlock('2027-09-01', r)).toMatchObject({ von: '2027-09-01', bis: '2028-01-31' });
+  });
+
+  it('Tag VOR dem Anker: Länge 5, Anker Januar 2026 → 15.10.2025 liegt in Aug–Dez 2025', () => {
+    expect(zielBlock('2025-10-15', { monate: 5, jahr: 2026 })).toEqual({
+      von: '2025-08-01',
+      bis: '2025-12-31',
+      name: 'Aug–Dez',
+      titel: 'August bis Dezember 2025',
+    });
+    // genau ein Tag davor: der letzte Tag des Blocks davor
+    expect(zielBlock('2025-12-31', { monate: 5, jahr: 2026 }).bis).toBe('2025-12-31');
+    expect(zielBlock('2026-01-01', { monate: 5, jahr: 2026 }).von).toBe('2026-01-01');
+  });
+
+  it('Länge 12 ab Juli: ein Jahr, das im Juli beginnt', () => {
+    expect(zielBlock('2026-06-30', { monate: 12, start: 7 })).toEqual({
+      von: '2025-07-01',
+      bis: '2026-06-30',
+      name: 'Jul–Jun',
+      titel: 'Juli 2025 bis Juni 2026',
+    });
+    expect(zielBlock('2026-07-01', { monate: 12, start: 7 })).toMatchObject({
+      von: '2026-07-01',
+      bis: '2027-06-30',
+    });
+  });
+
+  it('Länge 7 ab Oktober 2026', () => {
+    const r = { monate: 7, start: 10, jahr: 2026 };
+    expect(zielBlock('2026-10-01', r)).toMatchObject({
+      von: '2026-10-01',
+      bis: '2027-04-30',
+      name: 'Okt–Apr',
+    });
+    expect(zielBlock('2027-05-01', r)).toMatchObject({ von: '2027-05-01', bis: '2027-11-30' });
+    expect(zielBlock('2026-09-30', r)).toMatchObject({ von: '2026-03-01', bis: '2026-09-30' });
+  });
+
+  it('Teilt die Länge die 12, ist das Jahr egal', () => {
+    expect(zielBlock('2026-10-04', { monate: 4, start: 9, jahr: 2010 })).toEqual(
+      zielBlock('2026-10-04', { monate: 4, start: 9 }),
+    );
+  });
+});
 
 describe('zielBlock – Kalender ab Januar', () => {
   it.each([
@@ -27,7 +135,7 @@ describe('zielBlock – Kalender ab Januar', () => {
     ['2026-07-01', 6, '2026-07-01', '2026-12-31', 'Jul–Dez', 'Juli bis Dezember 2026'],
     ['2026-03-05', 3, '2026-01-01', '2026-03-31', 'Jan–Mär', 'Januar bis März 2026'],
   ] as const)('%s, %s Monate', (tag, monate, von, bis, name, titel) => {
-    expect(zielBlock(tag, monate)).toEqual({ von, bis, name, titel });
+    expect(zielBlock(tag, { monate })).toEqual({ von, bis, name, titel });
   });
 });
 
@@ -87,6 +195,58 @@ describe('zielFuer, zielStand, zielText', () => {
   });
 });
 
+describe('zauberRegelnAus – Zeitraum (EO-2b)', () => {
+  const zielRoh = (teil: Record<string, unknown>) => ({
+    ziel: { an: true, monate: 3, zaehlen: 'tag', min: 1, max: 2, personen: {}, ...teil },
+  });
+  const lies = (teil: Record<string, unknown>) => zauberRegelnAus(zielRoh(teil))?.ziel;
+
+  it('altes JSON ohne start/jahr: unverändert, auch in der Schlüsselmenge', () => {
+    for (const monate of [1, 2, 3, 6]) {
+      expect(lies({ monate })).toEqual(zielRoh({ monate }).ziel);
+      expect(Object.keys(lies({ monate })!)).toEqual(Object.keys(zielRoh({ monate }).ziel));
+    }
+  });
+  it('start 1 wird normalisiert (fehlt), andere Startmonate bleiben', () => {
+    expect(lies({ monate: 4, start: 1 })).not.toHaveProperty('start');
+    expect(lies({ monate: 4, start: 9 })).toMatchObject({ start: 9 });
+  });
+  it('Länge ohne Teiler braucht ein Jahr – sonst null (nie halb gelesen)', () => {
+    expect(zauberRegelnAus(zielRoh({ monate: 5 }))).toBeNull();
+    expect(lies({ monate: 5, jahr: 2026 })).toMatchObject({ monate: 5, jahr: 2026 });
+  });
+  it('überflüssiges Jahr bei teilender Länge fällt weg', () => {
+    expect(lies({ monate: 3, jahr: 2026 })).not.toHaveProperty('jahr');
+    expect(lies({ monate: 12, start: 7, jahr: 2026 })).toEqual({
+      ...zielRoh({ monate: 12 }).ziel,
+      start: 7,
+    });
+  });
+  it('Länge 0, 13, 2.5, Startmonat 0/13 und Jahr außerhalb: null', () => {
+    for (const teil of [
+      { monate: 0 },
+      { monate: 13 },
+      { monate: 2.5 },
+      { monate: 4, start: 0 },
+      { monate: 4, start: 13 },
+      { monate: 5, jahr: 1999 },
+      { monate: 5, jahr: 2101 },
+    ]) {
+      expect(zauberRegelnAus(zielRoh(teil)), JSON.stringify(teil)).toBeNull();
+    }
+  });
+  it('3 Monate ab Januar ist exakt das alte JSON (Schlüsselmenge ohne start/jahr)', () => {
+    expect(Object.keys(standardRegeln().ziel)).toEqual([
+      'an',
+      'monate',
+      'zaehlen',
+      'min',
+      'max',
+      'personen',
+    ]);
+  });
+});
+
 describe('zauberRegelnAus', () => {
   const gut = {
     ziel: {
@@ -113,7 +273,8 @@ describe('zauberRegelnAus', () => {
     ['null', null],
     ['unbekanntes Feld oben', { ...gut, folge: {} }],
     ['unbekanntes Feld im Ziel', { ziel: { ...gut.ziel, x: 1 } }],
-    ['Blocklänge 4', { ziel: { ...gut.ziel, monate: 4 } }],
+    ['Blocklänge 13', { ziel: { ...gut.ziel, monate: 13 } }],
+    ['Blocklänge 5 ohne Startjahr', { ziel: { ...gut.ziel, monate: 5 } }],
     ['Zählart unbekannt', { ziel: { ...gut.ziel, zaehlen: 'woche' } }],
     ['min 100', { ziel: { ...gut.ziel, min: 100 } }],
     ['min negativ', { ziel: { ...gut.ziel, min: -1 } }],

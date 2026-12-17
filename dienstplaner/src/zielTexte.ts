@@ -3,7 +3,6 @@
  * Einstellungen. Gerechnet wird nicht hier (`shared/dienstplan/zauberRegeln.ts`).
  */
 import type {
-  Blocklaenge,
   ZielBlock,
   ZielGrenzen,
   VorrangStufe,
@@ -37,12 +36,11 @@ export const zielTitel = (
 export const NICHT_VOLLSTAENDIG = (block: Pick<ZielBlock, 'name'>): string =>
   `Einsätze ${block.name} nicht vollständig geladen`;
 
-const JE: Record<Blocklaenge, string> = {
-  1: 'je Monat',
-  2: 'alle zwei Monate',
-  3: 'je Quartal',
-  6: 'je Halbjahr',
-};
+/** „je Monat“, „je Quartal“ … – sonst „je N Monate“ (zwei Monate bleiben „alle zwei Monate“). */
+const JE = (monate: number): string =>
+  ({ 1: 'je Monat', 2: 'alle zwei Monate', 3: 'je Quartal', 6: 'je Halbjahr', 12: 'je Jahr' })[
+    monate as 1 | 2 | 3 | 6 | 12
+  ] ?? `je ${monate} Monate`;
 
 /** Die Regel der Gruppe in einem Satz – das Band im Zauberstab-Fenster: „Ziel 1–3 Diensttage je Quartal“. */
 export function regelSatz(r: ZielRegel): string {
@@ -55,11 +53,11 @@ export function regelSatz(r: ZielRegel): string {
         ? `${r.min}–${r.max}`
         : `höchstens ${r.max}`;
   const wort = einsatzWort(r.max ?? Math.max(r.min, 2), r.zaehlen);
-  return `Ziel ${bereich} ${wort} ${JE[r.monate]}`;
+  return `Ziel ${bereich} ${wort} ${JE(r.monate)}`;
 }
 
 /** Die Wahl des Zeitraums (Einstellungen) – die Blöcke beginnen immer im Januar, der erste steht als Beispiel dabei. */
-export const BLOCK_WAHL: readonly { wert: Blocklaenge; label: string }[] = [
+export const BLOCK_WAHL: readonly { wert: number; label: string }[] = [
   { wert: 1, label: '1 Monat' },
   { wert: 2, label: '2 Monate (Jan–Feb …)' },
   { wert: 3, label: '3 Monate (Jan–Mär …)' },

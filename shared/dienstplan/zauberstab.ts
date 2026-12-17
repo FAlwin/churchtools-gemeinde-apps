@@ -184,7 +184,7 @@ export function bewerte(
   const folgeLage = o.folge?.regel.an ? o.folge : null;
   const folgeSicht = folgeLage ? folgeLage.sicht(platz.tag) : null;
   const zielRegel = o.ziel?.regel.an ? o.ziel : null;
-  const block = zielRegel ? zielBlock(platz.tag, zielRegel.regel.monate) : null;
+  const block = zielRegel ? zielBlock(platz.tag, zielRegel.regel) : null;
   // Der Lauf als Einsätze – ein Eintrag ohne Platz zählt als eigener (`#<Nummer>`), nie als Doppelter eines anderen.
   const lauf: ZielEinsatz[] = zielRegel
     ? eingeplant.flatMap((e, i) =>

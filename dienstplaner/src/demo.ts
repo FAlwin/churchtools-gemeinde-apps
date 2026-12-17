@@ -1219,6 +1219,7 @@ function speicherDemo(fall: string) {
       verfuegbarkeit: 'abwesend',
     },
   };
+  // „Ziel je Person“ der Technik: je 4 Monate ab September (Sep–Dez, Jan–Apr, Mai–Aug) – ein Zeitraum, der nicht im Kalenderquartal liegt.
   const zauberTechnik = {
     art: 'dienstplaner-zauberstab-3',
     fassung: 1,
@@ -1228,7 +1229,8 @@ function speicherDemo(fall: string) {
     inhalt: {
       ziel: {
         an: true,
-        monate: 3,
+        monate: 4,
+        start: 9,
         zaehlen: 'tag',
         min: 1,
         max: 2,

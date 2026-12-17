@@ -150,7 +150,7 @@ describe('useZielLage – Nicht zu oft hintereinander (Z1-2)', () => {
   it('beide an: das Quartal des Ziels (3 Monate) und der Folge ist derselbe Block – nicht doppelt geladen', async () => {
     const h = hook({ regeln: regelLader({ 3: regelStand({ monate: 3 }, { max: 2 }) }) });
     await act(() => h.result.current.bereit([3], [TAG]));
-    expect(geladen(h).filter((v) => v === zielBlock(TAG, 3).von)).toHaveLength(1);
+    expect(geladen(h).filter((v) => v === zielBlock(TAG, { monate: 3 }).von)).toHaveLength(1);
     expect(h.result.current.anzeige(3, 5, TAG)).not.toBeNull();
     expect(h.result.current.folgeAnzeige(3, 5, TAG)).not.toBeNull();
   });

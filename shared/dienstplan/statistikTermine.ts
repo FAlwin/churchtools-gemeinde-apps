@@ -170,6 +170,7 @@ export function engeTermine(o: {
 export function rueckmeldungen(a: Auswertung): Rueckmeldungen | null {
   const gefragt = a.personen.filter((p) => !p.ruht && p.zahlen !== null);
   if (gefragt.length === 0) return null;
+  const art = a.art === 'zusagen' ? 'zusagen' : 'abwesend';
   const zahlen: Zahlen = { ja: 0, vielleicht: 0, nein: 0, offen: 0 };
   const keine: string[] = [];
   const teilweise: Rueckmeldungen['teilweise'] = [];
@@ -182,11 +183,13 @@ export function rueckmeldungen(a: Auswertung): Rueckmeldungen | null {
     zahlen.offen += z.offen;
     const alle = z.ja + z.vielleicht + z.nein + z.offen;
     if (z.offen === 0) voll++;
-    else if (z.offen === alle) keine.push(p.name);
-    else teilweise.push({ name: p.name, offen: z.offen });
+    // „Noch nichts“ und „Teilweise“ gibt es nur, wo Antworten gefragt werden: Bei „Nur abwesend“ heißt „offen“ schlicht „nicht abwesend“.
+    else if (art === 'zusagen')
+      if (z.offen === alle) keine.push(p.name);
+      else teilweise.push({ name: p.name, offen: z.offen });
   }
   return {
-    art: a.art === 'zusagen' ? 'zusagen' : 'abwesend',
+    art,
     zahlen,
     personen: gefragt.length,
     voll,

@@ -755,6 +755,9 @@ describe('statistik – Rückmeldungen', () => {
     expect(s.rueckmeldungen).toMatchObject({
       art: 'abwesend',
       zahlen: { ja: 0, vielleicht: 0, nein: 1, offen: 15 },
+      // Bei „Nur abwesend“ ist „offen“ nur „nicht abwesend“ – niemand hat „nichts“ oder „teilweise“ beantwortet.
+      keine: [],
+      teilweise: [],
     });
   });
 });

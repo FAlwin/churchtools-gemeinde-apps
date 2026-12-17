@@ -203,12 +203,12 @@
     color: var(--text2);
     font-size: 12.5px;
   }
-}
 
-// „Zu wenig Leute“ steht als Wort da – die Farbe unterstreicht es nur.
-.zuwenig {
-  color: var(--amber);
-  font-weight: 600;
+  // „Zu wenig Leute“ steht als Wort da – die Farbe unterstreicht es nur. (Im selben Block, sonst schlägt `small` die Farbe.)
+  .zuwenig {
+    color: var(--amber);
+    font-weight: 600;
+  }
 }
 
 .rechts {

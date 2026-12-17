@@ -1,22 +1,47 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { TitelWahl } from '@ui/bedienung/TitelWahl';
+import { Etikett } from '@ui/bedienung/Etikett';
+import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { STANDARD_BETRIEBSART, type Betriebsart } from '@shared/ct/liveAgenda';
 import { einstellungenAus, type EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
 import { ladeEinstellungen, speichereEinstellungen } from './ladeEinstellungen';
-import { useMeineAnzeigeAendern, type MeineAnzeige } from './meineAnzeige';
+import { RUECKBLICK_SPALTEN, useMeineAnzeigeAendern, type MeineAnzeige } from './meineAnzeige';
 import {
   aenderungenText,
   anzahlAenderungen,
+  BEREICH_TITEL_ID,
   BETRIEBSART_WAHL,
   einstellungenFehlerText,
 } from './einstellungenTexte';
-import { ErinnerungsplanAbschnitt } from './ErinnerungsplanAbschnitt';
+import { ErinnerungsplanAbschnitt, VerfuegbarkeitAbschnitt } from './ErinnerungsplanAbschnitt';
+import { EinrichtenFenster } from './EinrichtenFenster';
 import { ZauberstabAbschnitt } from './ZauberstabAbschnitt';
 import { useZauberRegeln, type ZauberMitglied } from './useZauberRegeln';
 import type { ladeZauberRegeln, speichereZauberRegeln } from './ladeZauberRegeln';
 import { BildschirmeAbschnitt } from './BildschirmeAbschnitt';
-import { ProPresenterAbschnitt, PpSchalterTeil } from './ProPresenterAbschnitt';
+import { ABSCHNITT_TAKT_MS, ProPresenterAbschnitt, PpSchalterTeil } from './ProPresenterAbschnitt';
+import { ppEtikett, ppLage, ppZeigen } from './ppLage';
+import { usePpAblage } from './usePpAblage';
+import { useGruppenWahl } from './useGruppenWahl';
+import {
+  EinstellungenUebersicht,
+  EinstellungenUnterseitenKopf,
+  UEBERSICHT_TITEL_ID,
+} from './EinstellungenUebersicht';
+import {
+  type Stand,
+  anzeigeStand,
+  BILDSCHIRME_STAND,
+  erinnerungenStand,
+  liveStand,
+  ppStand,
+  sichtbareBereiche,
+  verfuegbarkeitStand,
+  zauberStand,
+} from './einstellungenStand';
+import type { EinstellungenBereich } from './reiter';
 import { usePpSchalter, type PpSchalterAnschluss } from './usePpSchalter';
 import type { ladePpAblage } from './ladePropresenter';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
@@ -29,7 +54,7 @@ interface Props {
   darfAendern: boolean;
   ich: { personId: number; name: string };
   /**
-   * Der Abschnitt „Verfügbarkeit & Erinnerungen“ (R-4): die Dienstgruppen, die man planen darf, und der Anschluss zu den Abfragen.
+   * Die Bereiche „Verfügbarkeit fragen“ und „Erinnerungen per Mail“ (R-4): die Dienstgruppen, die man planen darf, und der Anschluss zu den Abfragen.
    * Ohne ihn (oder ohne Planer-Recht) gibt es den Abschnitt nicht.
    */
   abfragen?: ErinnerungenAnschluss;
@@ -59,29 +84,46 @@ interface Props {
   speichern?: typeof speichereEinstellungen;
   ppLesen?: typeof ladePpAblage;
   ppSchalter?: PpSchalterAnschluss;
+  /**
+   * Welche Unterseite offen ist (aus der Adresse, `einstellungenBereichAusAdresse`) – `null`/ohne: die Übersicht. Ein Bereich, den
+   * man nicht sehen darf (Mitglied auf `#/einstellungen/zauberstab`), zeigt die Übersicht.
+   */
+  bereich?: EinstellungenBereich | null;
+  /** Der Wunsch, eine Unterseite zu öffnen (`null` = zurück zur Übersicht) – die App setzt die Adresse. */
+  onBereich?: (bereich: EinstellungenBereich | null) => void;
 }
 
 /**
- * **Einstellungen als Seite** (V-6, Entwurf V v2 Abschnitt 4; Adresse `#/einstellungen`, vorher ein Fenster – L4-2, R13: der
- * letzte Reiter öffnet sie). Von oben: **„Meine Anzeige“** (L4-5, A15: jeder stellt für sich ein, was er sehen will – gilt je
- * Person auf allen Geräten, `MeineAnzeigeAnschluss`; die Schalter wirken sofort, zählen nie als Änderung; scheitert
- * ChurchTools, bleibt die Wahl auf diesem Gerät stehen und wird nachgeholt), dann **„Live-Ansicht – für alle“** (die drei
- * Betriebsarten; alle sehen die Wahl, **ändern dürfen nur Planer**), dann **„ProPresenter“** (A17-3, `ProPresenterAbschnitt`:
- * je ProPresenter-Rechner, ob seine Brücke sich meldet, darunter der Planer-Schalter „schaltet mit“ – nur, wenn eine eingerichtet
- * ist), dann der Abschnitt „Verfügbarkeit &
- * Erinnerungen“ (nur Planer, `ErinnerungsplanAbschnitt`).
+ * **Einstellungen als Übersicht mit Unterseiten** (EO-1, Entwurf B; Adresse `#/einstellungen`, Unterseiten
+ * `#/einstellungen/<bereich>` – `reiter.ts`). Die Übersicht zeigt je Bereich eine Zeile mit dem **Stand** (`einstellungenStand.ts`),
+ * eine Unterseite den bisherigen Inhalt des Bereichs: **Meine Anzeige** (L4-5, A15: jeder stellt für sich ein, was er sehen
+ * will; die Schalter wirken sofort und zählen nie als Änderung), **Verfügbarkeit fragen**, **Erinnerungen per Mail** und
+ * **Zauberstab** (je Dienstgruppe, nur Planer), **Live-Ansicht** (die drei Betriebsarten; alle sehen die Wahl, ändern dürfen nur
+ * Planer), **ProPresenter** (A17-3: je Rechner, ob die Brücke sich meldet, darunter der Planer-Schalter) und **Bildschirme**
+ * (nur Planer).
  *
- * **Eine Leiste unten statt Fenster-Knöpfen**, nur für Planer und nur, solange es Ungespeichertes gibt: „N Änderung(en) nicht
- * gespeichert · Verwerfen · Speichern“. N zählt `anzahlAenderungen` (Live-Ansicht, Art der Abfrage, Erinnerungsplan, ProPresenter-Schalter – je eine).
- * Nach dem Speichern schließt nichts mehr: Der Stand ist nachgezogen, die Leiste verschwindet. Gelesen wird beim Öffnen frisch;
- * ein Lesefehler sperrt das Speichern (es gilt der Standard, nichts wird auf „kein Wert“ hin überschrieben). Hat inzwischen
- * ein anderer gespeichert, wird nichts überschrieben: Die Seite zeigt dann dessen Stand.
+ * **Die Seite bleibt beim Wechsel zwischen Übersicht und Unterseiten dieselbe** (kein `key`, die App reicht nur `bereich`
+ * herein): Alle Entwürfe – Live-Ansicht, Art der Abfrage, Erinnerungsplan, Zauberstab, ProPresenter-Schalter – liegen hier und
+ * in den Hooks, nicht in den Bereichen, und überleben darum „Zurück“ und einen anderen Bereich. Dasselbe gilt für das noch nicht
+ * übernommene Stichwort im Zauberstab (`useZauberRegeln`).
  *
- * **Wege aus der Seite:** Reiterklick und „Zurück“ fragt die App ab (`onGeaendert`), Neuladen/Tab schließen der
- * `beforeunload`-Hinweis des Browsers (hier, nur solange es Änderungen gibt). Den Gruppenwechsel im Erinnerungs-Abschnitt
- * fragt der Abschnitt selbst ab – nicht doppelt. **„Einrichten …“** (Fenster über der Seite) liest den Stand danach neu, was
- * ungespeicherte Plan-/Art-Änderungen still verwerfen würde; der Knopf ist aber gesperrt, solange es welche gibt („Erst
- * speichern, dann einrichten“) – so geht dort nichts verloren. Die Betriebsart ist davon nicht berührt.
+ * **EINE Gruppenwahl** (`useGruppenWahl`) für Verfügbarkeit, Erinnerungen und Zauberstab – ihre Überschrift ist die Wahl
+ * (`TitelWahl`) in der Übersicht und auf diesen Unterseiten. Ein Wechsel mit Ungespeichertem in einem der drei fragt EINMAL
+ * („Änderungen verwerfen?“) und verwirft danach beide Entwürfe. Änderungen an Live-Ansicht und ProPresenter berührt er nicht.
+ *
+ * **Eine Leiste unten statt Fenster-Knöpfen**, auf der Übersicht und allen Unterseiten, nur für Planer und nur, solange es
+ * Ungespeichertes gibt: „N Änderung(en) nicht gespeichert · Verwerfen · Speichern“. N zählt `anzahlAenderungen` (Live-Ansicht,
+ * Art der Abfrage, Erinnerungsplan, ProPresenter-Schalter, Zauberstab – je eine). Gelesen wird beim Öffnen frisch; ein Lesefehler
+ * sperrt das Speichern (es gilt der Standard, nichts wird auf „kein Wert“ hin überschrieben). Hat inzwischen ein anderer
+ * gespeichert, wird nichts überschrieben: Die Seite zeigt dann dessen Stand. Sind Zauberstab-Felder ungültig, ist Speichern
+ * gesperrt – und die Leiste sagt es auch, wenn man gerade auf einer anderen Seite ist.
+ *
+ * **Wege aus der Seite:** Reiterklick und „Zurück“ weg von den Einstellungen fragt die App ab (`onGeaendert`) – der Wechsel
+ * zwischen Übersicht und Unterseiten nicht –, Neuladen/Tab schließen der `beforeunload`-Hinweis des Browsers (hier, nur solange es
+ * Änderungen gibt). **„Einrichten …“** (Fenster über der Seite) liest den Stand danach neu, was ungespeicherte Plan-/Art-Änderungen
+ * still verwerfen würde; der Knopf ist aber gesperrt, solange es welche gibt – so geht dort nichts verloren.
+ *
+ * **Die Ablage „ProPresenter“ liest die Seite einmal** (`usePpAblage`) und reicht den Stand an Übersicht und Bereich.
  */
 export function EinstellungenSeite({
   darfAendern,
@@ -95,6 +137,8 @@ export function EinstellungenSeite({
   ppLesen,
   ppSchalter,
   zauber: zauberAnschluss,
+  bereich: bereichGewuenscht = null,
+  onBereich,
 }: Props) {
   const [stand, setStand] = useState<EinstellungenStand | null>(null);
   const [wahl, setWahl] = useState<Betriebsart>(STANDARD_BETRIEBSART);
@@ -116,20 +160,23 @@ export function EinstellungenSeite({
           unlesbar: false,
           fehler: 'voruebergehend',
         });
-        setProblem(fehlerMeldung(e).text);
+        setProblem(`Live-Ansicht: ${fehlerMeldung(e).text}`);
       },
     );
   }, [lesen]);
   useEffect(laden, [laden]);
 
-  // Nur Planer mit mindestens einer planbaren Dienstgruppe sehen den Abschnitt.
-  const erinnerungen = useErinnerungsplan(
-    darfAendern && abfragen && abfragen.gruppen.length > 0 ? abfragen : undefined,
-  );
+  // Nur Planer mit mindestens einer planbaren Dienstgruppe sehen die Bereiche der Dienstgruppen.
   const zeigeErinnerungen = darfAendern && !!abfragen && abfragen.gruppen.length > 0;
-
-  // Der Abschnitt „Zauberstab“ (Z1-1): dieselben Dienstgruppen wie die Erinnerungen, ein eigener Wert je Dienstgruppe.
+  // Der Bereich „Zauberstab“ (Z1-1): dieselben Dienstgruppen wie die Erinnerungen, ein eigener Wert je Dienstgruppe.
   const zeigeZauber = zeigeErinnerungen && !!zauberAnschluss;
+
+  // EINE Gruppenwahl für Verfügbarkeit, Erinnerungen und Zauberstab (EO-1).
+  const gruppenWahl = useGruppenWahl(zeigeErinnerungen && abfragen ? abfragen.gruppen : []);
+  const erinnerungen = useErinnerungsplan(
+    zeigeErinnerungen ? abfragen : undefined,
+    gruppenWahl.gruppeId,
+  );
   const zauber = useZauberRegeln(
     zeigeZauber && abfragen && zauberAnschluss
       ? {
@@ -141,10 +188,14 @@ export function EinstellungenSeite({
           namen: zauberAnschluss.namen,
         }
       : undefined,
+    gruppenWahl.gruppeId,
   );
 
   const { anzeige, setzen: anzeigeSetzen, abgleichFehler } = useMeineAnzeigeAendern();
   const pp = usePpSchalter(darfAendern, ppSchalter);
+  // Die Ablage „ProPresenter“: EINMAL gelesen, für Übersicht und Bereich (Takt wie bisher im Abschnitt).
+  const ppAblage = usePpAblage(true, ABSCHNITT_TAKT_MS, ppLesen);
+  const lage = ppLage(ppAblage.ablage, ppAblage.fehler);
 
   const gesperrt = !darfAendern || stand === null || stand.fehler !== null;
 
@@ -260,11 +311,16 @@ export function EinstellungenSeite({
     }
   };
 
+  /** Die Entwürfe der gewählten Dienstgruppe (Verfügbarkeit, Erinnerungen, Zauberstab) zurück auf den gelesenen Stand. */
+  const gruppeVerwerfen = () => {
+    erinnerungen.verwerfen();
+    zauber.verwerfen();
+  };
+
   /** Alles zurück auf den gelesenen Stand – die Betriebsart hier, Plan und Art im Erinnerungs-Hook. */
   const verwerfen = () => {
     if (stand) setWahl(stand.betriebsart);
-    erinnerungen.verwerfen();
-    zauber.verwerfen();
+    gruppeVerwerfen();
     pp.verwerfen();
     setProblem(null);
   };
@@ -275,75 +331,219 @@ export function EinstellungenSeite({
     </p>
   );
 
+  // ---- Übersicht und Unterseiten (EO-1)
+
+  const sichtbar = sichtbareBereiche({
+    darfAendern,
+    dienstgruppen: zeigeErinnerungen,
+    zauber: zeigeZauber,
+    propresenter: ppZeigen(lage),
+  });
+  // Eine Unterseite, die man nicht sehen darf, zeigt die Übersicht. Ausnahme „ProPresenter“: Wer die Adresse kennt, bekommt
+  // „wird geladen“ bzw. „nicht eingerichtet“ – die Zeile in der Übersicht gibt es nur mit Rechnern.
+  const aktiv: EinstellungenBereich | null =
+    bereichGewuenscht !== null &&
+    (sichtbar.includes(bereichGewuenscht) || bereichGewuenscht === 'propresenter')
+      ? bereichGewuenscht
+      : null;
+
+  // Beim Öffnen einer Unterseite (und zurück) steht der Rollbereich oben – nicht dort, wo man in der Übersicht gerollt hatte.
+  // Der Rollbereich ist der nächste Vorfahr mit `overflow-y: auto|scroll` (der `ErweiterungsRahmen` rollt, nicht das Dokument);
+  // nie `scrollIntoView` (das rollt alle Behälter darüber), und das Dokument fasst `seiteNachOben` an, nicht wir.
+  const seiteRef = useRef<HTMLElement>(null);
+  const erstesMal = useRef(true);
+  useLayoutEffect(() => {
+    if (erstesMal.current) {
+      erstesMal.current = false;
+      return;
+    }
+    for (let k = seiteRef.current?.parentElement ?? null; k; k = k.parentElement) {
+      const y = window.getComputedStyle(k).overflowY;
+      if (y === 'auto' || y === 'scroll') {
+        k.scrollTop = 0;
+        return;
+      }
+    }
+  }, [aktiv]);
+
+  const ungespeichertJe: Partial<Record<EinstellungenBereich, boolean>> = {
+    verfuegbarkeit: darfAendern && erinnerungen.artGeaendert,
+    erinnerungen: darfAendern && erinnerungen.planGeaendert,
+    zauberstab: darfAendern && zauber.geaendert,
+    live: liveGeaendert,
+    propresenter: pp.geaendert,
+  };
+
+  const staende: Record<EinstellungenBereich, Stand> = {
+    anzeige: anzeigeStand(anzeige),
+    verfuegbarkeit: verfuegbarkeitStand({ ...erinnerungen, art: erinnerungen.art }),
+    erinnerungen: erinnerungenStand(erinnerungen),
+    zauberstab: zauberStand(zauber),
+    live: liveStand(stand, wahl),
+    propresenter: ppStand({
+      ablageFehler: lage.art === 'fehler',
+      schalter: pp.stand,
+      mitschalten: pp.wahl,
+      etikett: ppEtikett(lage),
+    }),
+    bildschirme: BILDSCHIRME_STAND,
+  };
+
+  // Die Wahl der Dienstgruppe: die Überschrift ist der Knopf (bei nur einer Gruppe deren Name). Während gespeichert wird,
+  // wechselt nichts (vorher sperrte `disabled` die Auswahlfelder).
+  const dienstgruppeWahl: ReactNode = zeigeErinnerungen && abfragen && (
+    <TitelWahl
+      titel="Dienstgruppe"
+      ebene={3}
+      optionen={abfragen.gruppen.map((g) => ({ wert: String(g.id), text: g.name }))}
+      wert={String(gruppenWahl.gruppeId ?? '')}
+      onWahl={(id) => {
+        if (!arbeitet)
+          gruppenWahl.waehle(
+            Number(id),
+            erinnerungen.geaendert || zauber.geaendert,
+            gruppeVerwerfen,
+          );
+      }}
+    />
+  );
+
+  const oeffnen = (b: EinstellungenBereich | null) => onBereich?.(b);
+
+  const zusatz =
+    aktiv === 'propresenter' && ppEtikett(lage) ? (
+      <Etikett ton={ppEtikett(lage)?.ton ?? 'neutral'}>{ppEtikett(lage)?.text}</Etikett>
+    ) : undefined;
+
   return (
-    <section className={styles.seite} aria-labelledby="einstellungen-titel">
-      <h2 id="einstellungen-titel" className={styles.seitenTitel}>
-        Einstellungen
-      </h2>
-      <MeineAnzeigeTeil anzeige={anzeige} setzen={anzeigeSetzen} abgleichFehler={abgleichFehler} />
-      <section aria-labelledby="live-titel" className={styles.abschnitt}>
-        <h3 id="live-titel" className={styles.titel}>
-          Live-Ansicht – für alle
-        </h3>
-        <p className={styles.leise}>
-          {darfAendern ? 'Ändern dürfen Planer. ' : 'Ändern dürfen nur Planer. '}
-          Wer weiterklicken darf, steht in ChurchTools am Dienst („Erlaubt, die Live-Agenda zu
-          steuern“).
-        </p>
-        {stand === null ? (
-          <p className={styles.leise} role="status">
-            Wird geladen …
-          </p>
-        ) : (
-          <div className={styles.wahl} role="radiogroup" aria-label="Live-Ansicht – für alle">
-            {BETRIEBSART_WAHL.map((w) => (
-              <label key={w.wert}>
-                <input
-                  type="radio"
-                  name="betriebsart"
-                  checked={wahl === w.wert}
-                  disabled={gesperrt || arbeitet}
-                  onChange={() => setWahl(w.wert)}
-                />
-                <span>
-                  {w.label}
-                  <small>{w.erklaerung}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-        {stand?.fehler && (
-          <>
-            <p className={styles.fehler} role="alert">
-              {einstellungenFehlerText(stand.fehler, true)}
-            </p>
-            <FensterKnopf art="zweit" onClick={laden}>
-              Nochmal versuchen
-            </FensterKnopf>
-          </>
-        )}
-      </section>
-      <ProPresenterAbschnitt
-        zeitzone={zeitzone}
-        lesen={ppLesen}
-        kinder={<PpSchalterTeil z={pp} darfAendern={darfAendern} arbeitet={arbeitet} />}
-      />
-      {darfAendern && <BildschirmeAbschnitt gruppen={dienstgruppen} />}
-      {zeigeErinnerungen && <ErinnerungsplanAbschnitt z={erinnerungen} gesperrt={arbeitet} />}
-      {zeigeZauber && <ZauberstabAbschnitt z={zauber} gesperrt={arbeitet} />}
+    <section
+      ref={seiteRef}
+      className={styles.seite}
+      aria-labelledby={aktiv === null ? UEBERSICHT_TITEL_ID : BEREICH_TITEL_ID}
+    >
+      {aktiv === null ? (
+        <EinstellungenUebersicht
+          bereiche={sichtbar}
+          staende={staende}
+          ungespeichert={ungespeichertJe}
+          dienstgruppe={dienstgruppeWahl}
+          onOeffnen={oeffnen}
+        />
+      ) : (
+        <>
+          <EinstellungenUnterseitenKopf
+            bereich={aktiv}
+            dienstgruppe={dienstgruppeWahl}
+            zusatz={zusatz}
+            onZurueck={() => oeffnen(null)}
+          />
+          {aktiv === 'anzeige' && (
+            <MeineAnzeigeTeil
+              anzeige={anzeige}
+              setzen={anzeigeSetzen}
+              abgleichFehler={abgleichFehler}
+            />
+          )}
+          {aktiv === 'verfuegbarkeit' && (
+            <VerfuegbarkeitAbschnitt z={erinnerungen} gesperrt={arbeitet} />
+          )}
+          {aktiv === 'erinnerungen' && (
+            <ErinnerungsplanAbschnitt z={erinnerungen} gesperrt={arbeitet} />
+          )}
+          {aktiv === 'zauberstab' && <ZauberstabAbschnitt z={zauber} gesperrt={arbeitet} />}
+          {aktiv === 'live' && (
+            <>
+              <p className={styles.leise}>
+                {darfAendern ? 'Ändern dürfen Planer. ' : 'Ändern dürfen nur Planer. '}
+                Wer weiterklicken darf, steht in ChurchTools am Dienst („Erlaubt, die Live-Agenda zu
+                steuern“).
+              </p>
+              {stand === null ? (
+                <p className={styles.leise} role="status">
+                  Wird geladen …
+                </p>
+              ) : (
+                <div className={styles.wahl} role="radiogroup" aria-label="Live-Ansicht – für alle">
+                  {BETRIEBSART_WAHL.map((w) => (
+                    <label key={w.wert}>
+                      <input
+                        type="radio"
+                        name="betriebsart"
+                        checked={wahl === w.wert}
+                        disabled={gesperrt || arbeitet}
+                        onChange={() => setWahl(w.wert)}
+                      />
+                      <span>
+                        {w.label}
+                        <small>{w.erklaerung}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              {stand?.fehler && (
+                <>
+                  <p className={styles.fehler} role="alert">
+                    {einstellungenFehlerText(stand.fehler, true)}
+                  </p>
+                  <FensterKnopf art="zweit" onClick={laden}>
+                    Nochmal versuchen
+                  </FensterKnopf>
+                </>
+              )}
+            </>
+          )}
+          {aktiv === 'propresenter' && (
+            <ProPresenterAbschnitt
+              lage={lage}
+              zeitzone={zeitzone}
+              kinder={<PpSchalterTeil z={pp} darfAendern={darfAendern} arbeitet={arbeitet} />}
+            />
+          )}
+          {aktiv === 'bildschirme' && darfAendern && (
+            <BildschirmeAbschnitt gruppen={dienstgruppen} />
+          )}
+        </>
+      )}
+      {/* Fenster und Rückfragen stehen auf der Seite, nicht in den Bereichen: „Zurück“ im Browser nimmt den Bereich weg,
+          während ein Fenster offen ist – ein Fenster im Bereich bliebe sonst mit offenem Zustand zurück. */}
+      {erinnerungen.einrichtenOffen && erinnerungen.gruppe && erinnerungen.einrichten && (
+        <EinrichtenFenster
+          gruppe={erinnerungen.gruppe}
+          gruppenIds={erinnerungen.einrichten.gruppenIds(erinnerungen.gruppe.id)}
+          anschluss={erinnerungen.einrichten.anschluss}
+          onGelaufen={erinnerungen.neuLesen}
+          onClose={erinnerungen.einrichtenSchliessen}
+        />
+      )}
+      {gruppenWahl.wechselFrage !== null && (
+        <ConfirmDialog
+          title="Änderungen verwerfen?"
+          message={`Für ${gruppenWahl.gruppe?.name ?? 'diese Dienstgruppe'} ist noch etwas nicht gespeichert (Verfügbarkeit, Erinnerungen oder Zauberstab). Beim Wechsel zu ${gruppenWahl.wechselFrage.name} gehen die Änderungen verloren.`}
+          confirmLabel="Verwerfen und wechseln"
+          onConfirm={() => gruppenWahl.bestaetigen(gruppeVerwerfen)}
+          onCancel={gruppenWahl.abbrechen}
+        />
+      )}
       {zeigeLeiste ? (
         // Die Leiste klebt unten und bleibt beim Scrollen sichtbar – gestaltet nach `.sendeLeiste` in `Planen.module.scss`,
         // Markup nach `useEinteilen.tsx` („N Entwürfe noch nicht gesendet“). Bewusst lokal gebaut, kein geteilter Baustein.
         <div className={styles.leiste} role="group" aria-label="Noch nicht gespeichert">
           {meldung}
-          <span role="status">{aenderungenText(anzahl)}</span>
+          <span role="status">
+            {aenderungenText(anzahl)}
+            {zauber.fehlerAnzahl > 0 && aktiv !== 'zauberstab' && (
+              <small className={styles.leistenHinweis}>
+                Zauberstab: bitte die markierten Felder prüfen
+              </small>
+            )}
+          </span>
           <span className={styles.leisteKnoepfe}>
             <FensterKnopf art="loeschen" disabled={arbeitet} onClick={verwerfen}>
               Verwerfen
             </FensterKnopf>
             <FensterKnopf
-              // Ungültige Felder im Zauberstab sperren das Speichern (der Abschnitt nennt die Felder).
+              // Ungültige Felder im Zauberstab sperren das Speichern (der Bereich nennt die Felder).
               disabled={arbeitet || zauber.fehlerAnzahl > 0}
               onClick={() => void speichernKlick()}
             >
@@ -359,15 +559,15 @@ export function EinstellungenSeite({
 }
 
 /** Die Schalter von „Meine Anzeige“ – Wortlaut aus dem abgenommenen Entwurf `live-2.html`, Abschnitt 8. */
-const SCHALTER: { feld: keyof MeineAnzeige; label: string; einruecken?: boolean }[] = [
+const SCHALTER: { feld: keyof MeineAnzeige; label: string }[] = [
   {
     feld: 'minutenKnoepfe',
     label: '„−1 / +1 Min“ in der Live-Ansicht zeigen (wie in ChurchTools)',
   },
   { feld: 'schnittBeimPlanen', label: 'Durchschnitt beim Ablauf bearbeiten zeigen' },
   { feld: 'rueckblick', label: 'Rückblick im Termin zeigen' },
-  { feld: 'spalteSchnitt', label: 'Spalte „Ø bisher“', einruecken: true },
-  { feld: 'spalteAbweichung', label: 'Spalte „±“', einruecken: true },
+  { feld: 'spalteSchnitt', label: 'Spalte „Ø bisher“' },
+  { feld: 'spalteAbweichung', label: 'Spalte „±“' },
   { feld: 'infosMeinerGruppen', label: 'Infos meiner Dienstgruppen in der Live-Ansicht' },
 ];
 
@@ -381,19 +581,19 @@ function MeineAnzeigeTeil({
   abgleichFehler: boolean;
 }) {
   return (
-    <section aria-labelledby="meine-anzeige-titel" className={styles.abschnitt}>
-      <h3 id="meine-anzeige-titel" className={styles.titel}>
-        Meine Anzeige
-      </h3>
+    <>
       <p className={styles.leise}>Gilt für dich auf allen deinen Geräten.</p>
       <div className={styles.haken}>
         {SCHALTER.map((sch) => (
-          <label key={sch.feld} className={sch.einruecken ? styles.eingerueckt : undefined}>
+          <label
+            key={sch.feld}
+            className={RUECKBLICK_SPALTEN.includes(sch.feld) ? styles.eingerueckt : undefined}
+          >
             <input
               type="checkbox"
               checked={anzeige[sch.feld]}
               // Die zwei Spalten gehören zum Rückblick: Ist er aus, sind sie ausgegraut (ihr Wert bleibt erhalten).
-              disabled={sch.einruecken === true && !anzeige.rueckblick}
+              disabled={RUECKBLICK_SPALTEN.includes(sch.feld) && !anzeige.rueckblick}
               onChange={(e) => setzen({ [sch.feld]: e.target.checked })}
             />
             <span>{sch.label}</span>
@@ -406,6 +606,6 @@ function MeineAnzeigeTeil({
           und wird nachgeholt.
         </p>
       )}
-    </section>
+    </>
   );
 }

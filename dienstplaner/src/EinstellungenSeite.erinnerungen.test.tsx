@@ -23,6 +23,7 @@ import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenS
 const mitMails = (): AbfragenInhalt => ({ ...standardInhalt(), plan: VORSCHLAG_PLAN });
 import type { AbfrageAnschluss } from './AbfrageFenster';
 import { EinstellungenSeite } from './EinstellungenSeite';
+import type { EinstellungenBereich } from './reiter';
 import { tagKurz } from '@shared/ct/datum';
 import {
   ABFRAGE_UNLESBAR,
@@ -89,8 +90,12 @@ const betriebsartStand = (): EinstellungenStand => ({
 
 type Speichern = AbfrageAnschluss['speichern'];
 
+const betriebsartLesen = () => Promise.resolve(betriebsartStand());
+let geheZu: (b: EinstellungenBereich | null) => void = () => {};
+
 function zeige(
   o: {
+    bereich?: EinstellungenBereich | null;
     darfAendern?: boolean;
     gruppen?: Dienstgruppe[];
     lesen?: (id: number) => Promise<AbfragenStand>;
@@ -110,8 +115,11 @@ function zeige(
           daten: { version: 1, zeit: 'z', von: ICH, inhalt: { betriebsart: 'klicken' } },
         } as SpeicherErgebnis<{ betriebsart: string }>)),
   );
-  render(
+  // Ein stabiles `lesen`/`speichern` über alle Zeichnungen: Wie in der App (Vorgabe aus `ladeEinstellungen`) lädt die Seite
+  // beim Wechsel der Unterseite nicht neu – eine neue Funktion je Zeichnung täte es und verlöre die Wahl der Betriebsart.
+  const seite = (bereich: EinstellungenBereich | null) => (
     <EinstellungenSeite
+      bereich={bereich}
       darfAendern={o.darfAendern ?? true}
       ich={{ personId: 1, name: 'Alwin' }}
       abfragen={{
@@ -119,14 +127,18 @@ function zeige(
         gruppen: o.gruppen ?? [MUSIK, TECHNIK],
         heute: HEUTE,
       }}
-      lesen={() => Promise.resolve(betriebsartStand())}
+      lesen={betriebsartLesen}
       speichern={betriebsart as never}
-    />,
+    />
   );
-  return { lesen, speichern, betriebsart };
+  const ansicht = render(seite(o.bereich === undefined ? 'erinnerungen' : o.bereich));
+  /** Eine andere Unterseite öffnen – die Seite bleibt dieselbe (wie beim Wechsel der Adresse), nichts geht verloren. */
+  const gehe = (bereich: EinstellungenBereich | null) => ansicht.rerender(seite(bereich));
+  geheZu = gehe;
+  return { lesen, speichern, betriebsart, gehe };
 }
 
-const abschnitt = () => screen.findByRole('region', { name: 'Verfügbarkeit & Erinnerungen' });
+const abschnitt = () => screen.findByRole('region', { name: 'Erinnerungen per Mail' });
 const geladen = async () => {
   await abschnitt();
   await screen.findByRole('list', { name: 'Erinnerungen' });
@@ -141,6 +153,27 @@ const gespeichert = async () => {
   expect(screen.queryByRole('alert')).toBeNull();
 };
 const art = (name: RegExp) => screen.getByRole<HTMLInputElement>('radio', { name });
+/** Die Art der Abfrage ist da (Unterseite „Verfügbarkeit fragen“, gelesen). */
+const artGeladen = () => screen.findByRole('radiogroup', { name: 'Verfügbarkeit fragen' });
+/** In der einen Wahl der Dienstgruppe (Überschrift mit Knopf) eine andere Gruppe wählen. */
+const gruppeWaehlen = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: /Dienstgruppe wählen/ }));
+  fireEvent.click(screen.getByRole('option', { name }));
+};
+/** Betriebsart der Live-Ansicht wählen – auf ihrer Unterseite; danach zurück zum Bereich, in dem der Test weiterarbeitet. */
+const liveWaehlen = async (zurueck: EinstellungenBereich | null = 'erinnerungen') => {
+  geheZu('live');
+  await screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' });
+  fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
+  geheZu(zurueck);
+};
+/** Die Art der Abfrage wählen – auf ihrer Unterseite; danach zurück zum Bereich, in dem der Test weiterarbeitet. */
+const artWaehlen = async (name: RegExp, zurueck: EinstellungenBereich | null = 'erinnerungen') => {
+  geheZu('verfuegbarkeit');
+  await artGeladen();
+  fireEvent.click(art(name));
+  geheZu(zurueck);
+};
 const ZUSAGEN = /Ja · Vielleicht · Nein/;
 const ABWESEND = /Nur abwesend/;
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
@@ -160,45 +193,41 @@ const mitArt = (verfuegbarkeit: 'zusagen' | 'abwesend', teil: Partial<AbfragenIn
 
 afterEach(cleanup);
 
-describe('Wer den Abschnitt sieht', () => {
-  it('Planer sehen ihn nach „Meine Anzeige“ und „Live-Ansicht – für alle“ (Reihenfolge der Seite)', async () => {
-    zeige();
-    const a = await abschnitt();
-    const titel = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(titel).toEqual([
-      'Meine Anzeige',
-      'Live-Ansicht – für alle',
-      'Bildschirme', // A17-4b: für Planer immer da, vor den Erinnerungen
-      'Verfügbarkeit & Erinnerungen',
-    ]);
-    expect(a).toBeTruthy();
+describe('Wer den Bereich sieht', () => {
+  it('Planer sehen „Erinnerungen per Mail“ in der Übersicht – unter der Dienstgruppe, vor „Für alle“', async () => {
+    zeige({ bereich: null });
+    const zeile = await screen.findByRole('button', { name: /Erinnerungen per Mail/ });
+    expect(zeile).toBeTruthy();
+    const titel = screen.getAllByRole('heading').map((h) => h.textContent);
+    expect(titel).toEqual(['Einstellungen', 'Für mich', 'Musik', 'Für alle']);
   });
 
-  it('Nicht-Planer sehen ihn nicht – und es wird nichts gelesen', async () => {
+  it('Nicht-Planer sehen ihn nicht – die Adresse führt in die Übersicht, und es wird nichts gelesen', async () => {
     const { lesen } = zeige({ darfAendern: false });
-    await screen.findByRole('radiogroup');
-    expect(screen.queryByRole('region', { name: 'Verfügbarkeit & Erinnerungen' })).toBeNull();
+    await screen.findByRole('heading', { name: 'Einstellungen' });
+    expect(screen.queryByRole('region', { name: 'Erinnerungen per Mail' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Erinnerungen per Mail/ })).toBeNull();
     expect(lesen).not.toHaveBeenCalled();
   });
 
   it('ohne planbare Dienstgruppe gibt es ihn nicht', async () => {
     const { lesen } = zeige({ gruppen: [] });
-    await screen.findByRole('radiogroup');
-    expect(screen.queryByRole('region', { name: 'Verfügbarkeit & Erinnerungen' })).toBeNull();
+    await screen.findByRole('heading', { name: 'Einstellungen' });
+    expect(screen.queryByRole('region', { name: 'Erinnerungen per Mail' })).toBeNull();
     expect(lesen).not.toHaveBeenCalled();
   });
 
-  it('eine Gruppe: kein Wähler, der Name steht da; mehrere: Wähler mit allen Gruppen', async () => {
+  it('eine Gruppe: kein Wähler, der Name steht als Überschrift; mehrere: Wähler mit allen Gruppen', async () => {
     zeige({ gruppen: [MUSIK] });
     await geladen();
-    expect(screen.queryByRole('combobox', { name: 'Dienstgruppe' })).toBeNull();
-    expect(screen.getByText('Für Musik.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Dienstgruppe wählen/ })).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: 'Musik' })).toBeTruthy();
     cleanup();
     zeige();
     await geladen();
-    const wahl = screen.getByRole('combobox', { name: 'Dienstgruppe' });
+    fireEvent.click(screen.getByRole('button', { name: 'Dienstgruppe wählen: Musik' }));
     expect(
-      within(wahl)
+      within(screen.getByRole('listbox', { name: 'Dienstgruppe' }))
         .getAllByRole('option')
         .map((o) => o.textContent),
     ).toEqual(['Musik', 'Technik']);
@@ -458,7 +487,7 @@ describe('Speichern – nur, was sich geändert hat', () => {
   it('nur die Betriebsart: kein Aufruf für den Plan', async () => {
     const { speichern, betriebsart } = zeige();
     await geladen();
-    fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
+    await liveWaehlen();
     fireEvent.click(speichernKnopf());
     await gespeichert();
     expect(betriebsart).toHaveBeenCalledTimes(1);
@@ -468,7 +497,7 @@ describe('Speichern – nur, was sich geändert hat', () => {
   it('beides geändert: je ein Aufruf', async () => {
     const { speichern, betriebsart } = zeige();
     await geladen();
-    fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
+    await liveWaehlen();
     entfernen(0);
     fireEvent.click(speichernKnopf());
     await gespeichert();
@@ -530,29 +559,31 @@ describe('Leiste: Zahl und Verwerfen mit allen drei Teilen', () => {
   it('Betriebsart, Art und Plan geändert: „3 Änderungen“ – Verwerfen setzt alle drei auf den gelesenen Stand zurück, nichts wird geschrieben', async () => {
     const { speichern, betriebsart } = zeige();
     await geladen();
-    fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
+    await liveWaehlen();
     expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
-    fireEvent.click(art(ABWESEND));
+    await artWaehlen(ABWESEND);
     expect(leiste()?.textContent).toContain('2 Änderungen nicht gespeichert');
     entfernen(0);
     expect(leiste()?.textContent).toContain('3 Änderungen nicht gespeichert');
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
     expect(leiste()).toBeNull();
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Bis Beginn/ }).checked).toBe(true);
-    expect(art(ZUSAGEN).checked).toBe(true);
     expect(zeilen()).toHaveLength(VORSCHLAG_PUNKTE.length);
+    geheZu('live');
+    expect(
+      (await screen.findByRole<HTMLInputElement>('radio', { name: /Bis Beginn/ })).checked,
+    ).toBe(true);
+    geheZu('verfuegbarkeit');
+    expect(art(ZUSAGEN).checked).toBe(true);
     expect(speichern).not.toHaveBeenCalled();
     expect(betriebsart).not.toHaveBeenCalled();
   });
 
-  it('Gruppenwechsel mit Änderungen fragt der Abschnitt selbst – die Seite fragt nicht noch einmal', async () => {
+  it('Gruppenwechsel mit Änderungen: genau EINE Rückfrage', async () => {
     zeige();
     await geladen();
     entfernen(0);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dienstgruppe' }), {
-      target: { value: '5' },
-    });
-    // Genau eine Rückfrage (die des Abschnitts).
+    gruppeWaehlen('Technik');
+    // Genau eine Rückfrage (die der Seite, für alle Dienstgruppen-Bereiche).
     expect(await screen.findAllByRole('button', { name: 'Verwerfen und wechseln' })).toHaveLength(
       1,
     );
@@ -571,7 +602,7 @@ describe('Fehlerzweige – jeder einzeln', () => {
         ),
     });
     await geladen();
-    fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
+    await liveWaehlen();
     entfernen(0);
     expect(leiste()?.textContent).toContain('2 Änderungen nicht gespeichert');
     fireEvent.click(speichernKnopf());
@@ -603,7 +634,7 @@ describe('Fehlerzweige – jeder einzeln', () => {
         ),
     });
     await geladen();
-    fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
+    await liveWaehlen();
     entfernen(0);
     expect(leiste()?.textContent).toContain('2 Änderungen nicht gespeichert');
     fireEvent.click(speichernKnopf());
@@ -709,9 +740,12 @@ describe('Fehlerzweige – jeder einzeln', () => {
     await screen.findByText(/die Abfrage konnte nicht gelesen werden/);
     expect(screen.queryByRole('list', { name: 'Erinnerungen' })).toBeNull();
     // die Betriebsart bleibt bedienbar
+    geheZu('live');
     expect(
-      screen.getByRole<HTMLInputElement>('radio', { name: /Von Anfang an klicken/ }).disabled,
+      (await screen.findByRole<HTMLInputElement>('radio', { name: /Von Anfang an klicken/ }))
+        .disabled,
     ).toBe(false);
+    geheZu('erinnerungen');
     fireEvent.click(screen.getByRole('button', { name: 'Nochmal versuchen' }));
     await geladen();
     expect(lesen).toHaveBeenCalledTimes(2);
@@ -729,9 +763,7 @@ describe('Gruppenwechsel', () => {
   it('ohne Änderungen: sofort, die andere Gruppe wird frisch gelesen', async () => {
     const { lesen } = zeige();
     await geladen();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dienstgruppe' }), {
-      target: { value: '5' },
-    });
+    gruppeWaehlen('Technik');
     await waitFor(() => expect(lesen).toHaveBeenLastCalledWith(5));
     expect(screen.queryByText('Änderungen verwerfen?')).toBeNull();
   });
@@ -740,14 +772,10 @@ describe('Gruppenwechsel', () => {
     const { lesen } = zeige();
     await geladen();
     entfernen(0);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dienstgruppe' }), {
-      target: { value: '5' },
-    });
+    gruppeWaehlen('Technik');
     await screen.findByText('Änderungen verwerfen?');
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Dienstgruppe' }).value).toBe(
-      '4',
-    );
+    expect(screen.getByRole('button', { name: 'Dienstgruppe wählen: Musik' })).toBeTruthy();
     expect(zeilen()).toHaveLength(3);
     expect(lesen).toHaveBeenCalledTimes(1);
   });
@@ -756,9 +784,7 @@ describe('Gruppenwechsel', () => {
     const { lesen, speichern } = zeige();
     await geladen();
     entfernen(0);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dienstgruppe' }), {
-      target: { value: '5' },
-    });
+    gruppeWaehlen('Technik');
     fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen und wechseln' }));
     await waitFor(() => expect(lesen).toHaveBeenLastCalledWith(5));
     await waitFor(() => expect(zeilen()).toHaveLength(4));
@@ -767,9 +793,9 @@ describe('Gruppenwechsel', () => {
 });
 
 describe('Verfügbarkeit fragen (V-2)', () => {
-  it('Planer sehen oben im Abschnitt die Auswahl mit beiden Erklärzeilen; Startwert „Ja · Vielleicht · Nein“', async () => {
-    zeige();
-    await geladen();
+  it('Planer sehen auf der Unterseite die Auswahl mit beiden Erklärzeilen; Startwert „Ja · Vielleicht · Nein“', async () => {
+    zeige({ bereich: 'verfuegbarkeit' });
+    await artGeladen();
     const gruppe = screen.getByRole('radiogroup', { name: 'Verfügbarkeit fragen' });
     expect(within(gruppe).getAllByRole('radio')).toHaveLength(2);
     expect(art(ZUSAGEN).checked).toBe(true);
@@ -780,22 +806,25 @@ describe('Verfügbarkeit fragen (V-2)', () => {
     expect(gruppe.textContent).toContain(
       'Jede Person hakt nur an, wann sie nicht kann. Alle anderen Termine gelten als „kann“.',
     );
-    // oben: vor der Liste der Erinnerungen
-    const liste = screen.getByRole('list', { name: 'Erinnerungen' });
-    expect(gruppe.compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // eigene Unterseite: die Liste der Erinnerungen steht dort nicht
+    expect(screen.queryByRole('list', { name: 'Erinnerungen' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Verfügbarkeit fragen' })).toBeTruthy();
   });
 
-  it('Nicht-Planer sehen sie nicht (nur die Live-Ansicht-Wahl bleibt) – und es wird nichts gelesen', async () => {
-    const { lesen } = zeige({ darfAendern: false });
-    await screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' });
+  it('Nicht-Planer sehen sie nicht – die Adresse führt in die Übersicht, es wird nichts gelesen', async () => {
+    const { lesen } = zeige({ bereich: 'verfuegbarkeit', darfAendern: false });
+    await screen.findByRole('heading', { name: 'Einstellungen' });
     expect(screen.queryByRole('radiogroup', { name: 'Verfügbarkeit fragen' })).toBeNull();
     expect(screen.queryByRole('radio', { name: ABWESEND })).toBeNull();
     expect(lesen).not.toHaveBeenCalled();
   });
 
   it('eine gespeicherte Art „Nur abwesend“ wird gezeigt', async () => {
-    zeige({ lesen: () => Promise.resolve(stand(mitArt('abwesend'), 3)) });
-    await geladen();
+    zeige({
+      bereich: 'verfuegbarkeit',
+      lesen: () => Promise.resolve(stand(mitArt('abwesend'), 3)),
+    });
+    await artGeladen();
     expect(art(ABWESEND).checked).toBe(true);
     expect(art(ZUSAGEN).checked).toBe(false);
   });
@@ -805,8 +834,11 @@ describe('Verfügbarkeit fragen (V-2)', () => {
       abfragen: [abfrage],
       einrichtung: { gruppeId: 5, routineId: 6 },
     });
-    const { speichern } = zeige({ lesen: () => Promise.resolve(stand(inhalt, 3)) });
-    await geladen();
+    const { speichern } = zeige({
+      bereich: 'verfuegbarkeit',
+      lesen: () => Promise.resolve(stand(inhalt, 3)),
+    });
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
     fireEvent.click(speichernKnopf());
     await gespeichert();
@@ -819,8 +851,11 @@ describe('Verfügbarkeit fragen (V-2)', () => {
 
   it('nur die Art geändert: ein ausdrücklich gespeicherter Plan bleibt, wie er ist (wird nicht zu „null“ umgerechnet)', async () => {
     const inhalt = mitArt('zusagen', { plan: VORSCHLAG_PLAN });
-    const { speichern } = zeige({ lesen: () => Promise.resolve(stand(inhalt, 3)) });
-    await geladen();
+    const { speichern } = zeige({
+      bereich: 'verfuegbarkeit',
+      lesen: () => Promise.resolve(stand(inhalt, 3)),
+    });
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
     fireEvent.click(speichernKnopf());
     await gespeichert();
@@ -829,8 +864,11 @@ describe('Verfügbarkeit fragen (V-2)', () => {
 
   it('nur der Plan geändert: die Art bleibt, wie gelesen', async () => {
     const { speichern } = zeige({
+      bereich: 'verfuegbarkeit',
       lesen: () => Promise.resolve(stand(mitArt('abwesend'), 3)),
     });
+    await artGeladen();
+    geheZu('erinnerungen');
     await geladen();
     entfernen(0);
     fireEvent.click(speichernKnopf());
@@ -840,10 +878,12 @@ describe('Verfügbarkeit fragen (V-2)', () => {
   });
 
   it('Plan und Art zusammen: genau ein Schreiben (die Leiste zählt zwei Änderungen)', async () => {
-    const { speichern } = zeige();
-    await geladen();
+    const { speichern } = zeige({ bereich: 'verfuegbarkeit' });
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
     expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
+    geheZu('erinnerungen');
+    await geladen();
     entfernen(0);
     expect(leiste()?.textContent).toContain('2 Änderungen nicht gespeichert');
     fireEvent.click(speichernKnopf());
@@ -854,8 +894,8 @@ describe('Verfügbarkeit fragen (V-2)', () => {
   });
 
   it('nichts geändert: keine Leiste, nichts wird geschrieben – auch nach Hin- und Zurückwählen', async () => {
-    const { speichern, betriebsart } = zeige();
-    await geladen();
+    const { speichern, betriebsart } = zeige({ bereich: 'verfuegbarkeit' });
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
     expect(leiste()).not.toBeNull();
     fireEvent.click(art(ZUSAGEN));
@@ -870,24 +910,27 @@ describe('Verfügbarkeit fragen (V-2)', () => {
       4,
     );
     zeige({
+      bereich: 'verfuegbarkeit',
       speichern: () => Promise.resolve({ ok: false, grund: 'konflikt', jetzt: fremd }),
     });
-    await geladen();
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
     fireEvent.click(speichernKnopf());
     const meldung = await screen.findByRole('alert');
     expect(meldung.textContent).toContain('Bea hat das inzwischen geändert – nichts überschrieben');
     expect(leiste()).toBeNull();
     await waitFor(() => expect(art(ZUSAGEN).checked).toBe(true));
+    geheZu('erinnerungen');
     expect(zeilen()).toHaveLength(1);
   });
 
   it('Konflikt, aber es steht schon genau das da (früherer Versuch kam an): fertig', async () => {
     const schon = version(mitArt('abwesend'), 4);
     zeige({
+      bereich: 'verfuegbarkeit',
       speichern: () => Promise.resolve({ ok: false, grund: 'konflikt', jetzt: schon }),
     });
-    await geladen();
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
     fireEvent.click(speichernKnopf());
     await gespeichert();
@@ -896,9 +939,10 @@ describe('Verfügbarkeit fragen (V-2)', () => {
   it('Konflikt mit gleichem Plan, aber anderer Art: nicht „fertig“ – der fremde Stand erscheint', async () => {
     const fremd = version(mitArt('zusagen'), 4);
     zeige({
+      bereich: 'verfuegbarkeit',
       speichern: () => Promise.resolve({ ok: false, grund: 'konflikt', jetzt: fremd }),
     });
-    await geladen();
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
     fireEvent.click(speichernKnopf());
     // Anders als beim „fertig“ oben: eine Meldung steht da, und der fremde Stand ersetzt die Wahl.
@@ -909,6 +953,7 @@ describe('Verfügbarkeit fragen (V-2)', () => {
 
   it('ein unlesbares Dokument sperrt die Auswahl (nie überschreiben)', async () => {
     zeige({
+      bereich: 'verfuegbarkeit',
       lesen: () =>
         Promise.resolve({
           inhalt: mitMails(),
@@ -922,12 +967,10 @@ describe('Verfügbarkeit fragen (V-2)', () => {
   });
 
   it('Gruppenwechsel mit nur geänderter Art: Rückfrage, „Verwerfen und wechseln“ liest die andere Gruppe', async () => {
-    const { lesen, speichern } = zeige();
-    await geladen();
+    const { lesen, speichern } = zeige({ bereich: 'verfuegbarkeit' });
+    await artGeladen();
     fireEvent.click(art(ABWESEND));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dienstgruppe' }), {
-      target: { value: '5' },
-    });
+    gruppeWaehlen('Technik');
     fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen und wechseln' }));
     await waitFor(() => expect(lesen).toHaveBeenLastCalledWith(5));
     await waitFor(() => expect(art(ZUSAGEN).checked).toBe(true));
@@ -953,7 +996,9 @@ describe('Standardtext der Mail je Art (nach V-6)', () => {
     await geladen();
     fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
     expect(text().value).toBe(STANDARD_TEXT);
-    fireEvent.click(art(ABWESEND));
+    await artWaehlen(ABWESEND);
+    // Der Bereich war weg und ist wieder da (das Textfeld klappt neu zu): Der Text folgt der Art trotzdem.
+    fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
     expect(text().value).toBe(STANDARD_TEXT_ABWESEND);
     expect(screen.queryByRole('button', { name: 'Auf Standard zurücksetzen' })).toBeNull();
     expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
@@ -968,7 +1013,7 @@ describe('Standardtext der Mail je Art (nach V-6)', () => {
     fireEvent.change(screen.getByLabelText('Mail – Betreff'), {
       target: { value: 'Mein Betreff' },
     });
-    fireEvent.click(art(ABWESEND));
+    await artWaehlen(ABWESEND);
     fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
     expect(text().value).toBe(STANDARD_TEXT_ABWESEND);
     fireEvent.click(speichernKnopf());

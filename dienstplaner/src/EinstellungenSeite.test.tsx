@@ -5,6 +5,7 @@ import { STANDARD_BETRIEBSART, type Betriebsart } from '@shared/ct/liveAgenda';
 import type { EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
 import type { SpeicherGrund, Versioniert } from '@shared/ct/versionierterWert';
 import { EinstellungenSeite } from './EinstellungenSeite';
+import type { EinstellungenBereich } from './reiter';
 import {
   aenderungenText,
   anzahlAenderungen,
@@ -56,6 +57,7 @@ type Speichern = typeof import('./ladeEinstellungen').speichereEinstellungen;
 
 function zeige(
   o: {
+    bereich?: EinstellungenBereich | null;
     darfAendern?: boolean;
     lesen?: Lesen;
     speichern?: Speichern;
@@ -70,6 +72,7 @@ function zeige(
   const onGeaendert = vi.fn<(g: boolean) => void>();
   const ansicht = render(
     <EinstellungenSeite
+      bereich={o.bereich === undefined ? 'live' : o.bereich}
       darfAendern={o.darfAendern ?? true}
       ich={ICH}
       onGeaendert={onGeaendert}
@@ -107,7 +110,8 @@ describe('EinstellungenSeite', () => {
     expect(screen.getByText(/Ändern dürfen Planer\./)).toBeTruthy();
     // Nichts geändert: keine Leiste.
     expect(leiste()).toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Einstellungen' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Live-Ansicht' })).toBeTruthy();
+    expect(screen.getByText('Für alle')).toBeTruthy();
   });
 
   it('zeigt die gespeicherte Betriebsart', async () => {
@@ -366,17 +370,16 @@ describe('EinstellungenSeite', () => {
   });
 });
 
-describe('EinstellungenSeite – Abschnitt „Bildschirme“ (A17-4b)', () => {
+describe('EinstellungenSeite – Bereich „Bildschirme“ (A17-4b)', () => {
   it('Planer sehen ihn – auch ohne ProPresenter-Brücke und ohne planbare Dienstgruppe', async () => {
-    zeige({ darfAendern: true });
-    await geladen();
-    expect(screen.getByRole('heading', { name: 'Bildschirme' })).toBeTruthy();
+    zeige({ darfAendern: true, bereich: 'bildschirme' });
+    expect(await screen.findByRole('heading', { name: 'Bildschirme' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Adresse zusammenstellen/ })).toBeTruthy();
   });
 
-  it('andere sehen ihn nicht', async () => {
-    zeige({ darfAendern: false });
-    await geladen();
+  it('andere sehen ihn nicht – die Adresse führt sie in die Übersicht', async () => {
+    zeige({ darfAendern: false, bereich: 'bildschirme' });
+    expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Bildschirme' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Adresse zusammenstellen/ })).toBeNull();
   });

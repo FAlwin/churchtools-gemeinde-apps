@@ -1,5 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
-import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
@@ -7,7 +6,6 @@ import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { Icon } from '@ui/icons/icons';
-import { wortHinzufuegen } from '@shared/dienstplan/vorrang';
 import type { ZauberEntwurf } from '@shared/dienstplan/zauberRegelnFormular';
 import {
   BLOCK_WAHL,
@@ -38,7 +36,7 @@ const ZAEHLEN_WAHL: { wert: 'tag' | 'dienst'; label: string; erklaerung: string 
 ];
 
 /**
- * **Abschnitt „Zauberstab“** auf der Seite „Einstellungen“ (Z1-1, Entwurf `z1-zauberstab-regeln.html` Bild 2): je Dienstgruppe
+ * **Bereich „Zauberstab“** der Einstellungen (Z1-1, seit EO-1 eine eigene Unterseite; die Gruppenwahl liegt darüber, Entwurf `z1-zauberstab-regeln.html` Bild 2): je Dienstgruppe
  * ein Ziel je Person und Zeitraum – mindestens und höchstens so oft dran, als Standard der Gruppe und je Person abweichend.
  * Darunter der zweite Schalter „Nicht zu oft hintereinander“ (Z1-2): höchstens N Termine in Folge, unabhängig vom Ziel.
  * Das Rechnen steht in `shared/dienstplan/zauberRegeln*.ts`, Lesen und Speichern im Hook `useZauberRegeln`; gespeichert wird
@@ -54,9 +52,19 @@ export function ZauberstabAbschnitt({
 }) {
   const handy = useMedienAbfrage(HANDY_BREITE);
   const [person, setPerson] = useState<{ id: number; name: string } | null>(null);
-  // „Wichtige Termine zuerst“ (Z1-3): das Feld für ein neues Stichwort und sein Fehlertext – nur die Eingabe, nicht der Entwurf.
-  const [neuesWort, setNeuesWort] = useState('');
-  const [wortFehler, setWortFehler] = useState<string | null>(null);
+  // „Wichtige Termine zuerst“ (Z1-3): das Feld für ein neues Stichwort und sein Fehlertext liegen im Hook (`useZauberRegeln`) –
+  // sie sollen den Wechsel der Unterseite überleben. Wer die Seite verlässt, ohne das Feld zu verlassen (Browser-„Zurück“), hat
+  // sonst nichts übernommen: Beim Verschwinden dieses Bereichs wird das Stichwort deshalb noch aufgenommen.
+  const wortDazuRef = useRef(z.wortDazu);
+  useEffect(() => {
+    wortDazuRef.current = z.wortDazu;
+  });
+  useEffect(
+    () => () => {
+      wortDazuRef.current();
+    },
+    [],
+  );
   const e = z.entwurf;
   const aus = gesperrt || !z.schreibbar;
   const setze = (teil: Partial<ZauberEntwurf>) => e && z.setEntwurf({ ...e, ...teil });
@@ -73,23 +81,11 @@ export function ZauberstabAbschnitt({
     setze({ personen: rest });
   };
 
-  const wortDazu = () => {
-    if (!e) return;
-    if (neuesWort.trim() === '') return;
-    const r = wortHinzufuegen(e.woerter, neuesWort);
-    if ('fehler' in r) {
-      setWortFehler(r.fehler);
-      return;
-    }
-    setWortFehler(null);
-    setNeuesWort('');
-    setze({ woerter: r.woerter });
-  };
   const wortEnter = (ev: KeyboardEvent<HTMLInputElement>) => {
     if (ev.key !== 'Enter') return;
     // Enter schickt hier nichts ab (die Seite hat ihr eigenes „Speichern“) – er fügt das Stichwort hinzu.
     ev.preventDefault();
-    wortDazu();
+    z.wortDazu();
   };
 
   const standardMin = e && e.min.trim() !== '' ? e.min.trim() : '0';
@@ -132,27 +128,7 @@ export function ZauberstabAbschnitt({
   });
 
   return (
-    <section aria-labelledby="zauber-titel" className={styles.abschnitt}>
-      <div className={styles.kopf}>
-        <h3 id="zauber-titel">Zauberstab</h3>
-        {z.gruppen.length > 1 && (
-          <select
-            className={styles.wahl}
-            aria-label="Dienstgruppe für den Zauberstab"
-            value={z.gewaehlt ?? ''}
-            disabled={gesperrt}
-            onChange={(ev) => z.waehle(Number(ev.target.value))}
-          >
-            {z.gruppen.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {z.gruppen.length === 1 && <p className={styles.leise}>Für {z.gruppen[0].name}.</p>}
-
+    <>
       {z.laedt && (
         <p className={styles.leise} role="status">
           Zauberstab-Regeln werden geladen …
@@ -424,7 +400,7 @@ export function ZauberstabAbschnitt({
                           label={`${w} entfernen`}
                           disabled={aus}
                           onClick={() => {
-                            setWortFehler(null);
+                            z.wortFehlerLoeschen();
                             setze({ woerter: e.woerter.filter((x) => x !== w) });
                           }}
                         >
@@ -439,26 +415,25 @@ export function ZauberstabAbschnitt({
                     type="text"
                     className={styles.wortFeld}
                     aria-label="Neues Stichwort"
-                    aria-invalid={!!wortFehler || !!z.fehler.woerter}
+                    aria-invalid={!!z.wortFehler || !!z.fehler.woerter}
                     placeholder="z. B. Weihnachten"
-                    value={neuesWort}
+                    value={z.neuesWort}
                     maxLength={60}
                     disabled={aus}
                     onChange={(ev) => {
-                      setNeuesWort(ev.target.value);
-                      setWortFehler(null);
+                      z.setNeuesWort(ev.target.value);
                     }}
                     onKeyDown={wortEnter}
                     // Wer tippt und gleich „Speichern“ drückt, verliert das Wort nicht: Verlassen des Felds nimmt es auf.
-                    onBlur={wortDazu}
+                    onBlur={z.wortDazu}
                   />
-                  <TextKnopf disabled={aus} onClick={wortDazu}>
+                  <TextKnopf disabled={aus} onClick={z.wortDazu}>
                     Hinzufügen
                   </TextKnopf>
                 </div>
-                {(wortFehler ?? z.fehler.woerter) && (
+                {(z.wortFehler ?? z.fehler.woerter) && (
                   <p className={styles.fehler} role="alert">
-                    {wortFehler ?? z.fehler.woerter}
+                    {z.wortFehler ?? z.fehler.woerter}
                   </p>
                 )}
                 <p className={styles.leise}>{VORRANG_EINZELN_SATZ}</p>
@@ -510,15 +485,6 @@ export function ZauberstabAbschnitt({
           )}
         </Sheet>
       )}
-      {z.wechselFrage !== null && (
-        <ConfirmDialog
-          title="Änderungen verwerfen?"
-          message={`Der Zauberstab für ${z.gruppe?.name ?? 'diese Dienstgruppe'} ist noch nicht gespeichert. Beim Wechsel gehen die Änderungen verloren.`}
-          confirmLabel="Verwerfen und wechseln"
-          onConfirm={z.wechselBestaetigen}
-          onCancel={z.wechselAbbrechen}
-        />
-      )}
-    </section>
+    </>
   );
 }

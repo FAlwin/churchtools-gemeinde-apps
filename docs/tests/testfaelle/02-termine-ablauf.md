@@ -436,7 +436,7 @@ alle „Daten sehen“ (`docs/betrieb/DIENSTPLANER.md`, „Einstellungen für al
 
 **Das muss passieren:** Die Betriebsart bestimmt, wie lange „Live“ ohne Klick der Uhr folgt; Planer stellen sie für alle ein.
 
-1. Dienstplaner → ganz rechts der Reiter **„Einstellungen“** (am Handy unten rechts) → die Seite **„Einstellungen“** (Adresse `#/einstellungen`) mit **„Live-Ansicht – für alle“** und drei
+1. Dienstplaner → ganz rechts der Reiter **„Einstellungen“** (am Handy unten rechts) → die Übersicht (Adresse `#/einstellungen`) → Zeile **„Live-Ansicht“** (Block „Für alle“, Adresse `#/einstellungen/live`) mit drei
    Möglichkeiten; vorgewählt (noch nie gespeichert) ist **„Bis Beginn nach der Uhr, ab Beginn klicken“**.
 2. **Standard, vor Beginn:** „Live“ öffnen → „Jetzt · nach Plan“ läuft durch Soundcheck und Countdown; unter „Jetzt“ steht „Bis Beginn folgt
    „Jetzt“ der Uhr. Ab 10:00 geht es weiter, wenn jemand „Weiter“ drückt.“ Unten **‹ ZURÜCK / WEITER ›** (Titel von Vorgänger und Nachfolger).
@@ -447,7 +447,7 @@ alle „Daten sehen“ (`docs/betrieb/DIENSTPLANER.md`, „Einstellungen für al
    weiter durch den Ablauf, vor dem Start nur **Starten**, kein Zeitkonto.
 6. **„Von Anfang an klicken“** → „Live“ zeigt „Wartet auf „Starten““ und „Noch nicht begonnen“, nichts läuft von selbst; **Starten** beginnt beim
    ersten Punkt (auch vor Beginn).
-7. Mit der Person **ohne** Planer-Recht: Reiter „Einstellungen“ öffnet die Seite, die Auswahl ist **gesperrt** („Ändern dürfen nur Planer“), keine
+7. Mit der Person **ohne** Planer-Recht: Reiter „Einstellungen“ → „Live-Ansicht“ öffnet die Unterseite, die Auswahl ist **gesperrt** („Ändern dürfen nur Planer“), keine
    Leiste und kein „Speichern“.
 8. Zwei Planer gleichzeitig: Der zweite beim Speichern bekommt „… hat das inzwischen geändert – nichts überschrieben“ und sieht den neuen Stand.
 9. Netz weg (WLAN aus) beim Öffnen der Einstellungen: Hinweis „… konnte nicht gelesen werden“, Auswahl gesperrt, **Nochmal versuchen**; ein
@@ -624,9 +624,9 @@ seiner alten Zeit weiter, als wäre man nie weg gewesen. Die kurzen Stopps zähl
 
 **Das brauchst du:** Zwei Geräte (z. B. Rechner und Handy), an beiden mit derselben ChurchTools-Person angemeldet; eine zweite Person ohne Planer-Recht; für die Spalten einen Termin mit Rückblick (TF-ABLAUF-50).
 
-**Das muss passieren:** Auf der Seite **„Einstellungen“** steht ganz oben, vor „Live-Ansicht – für alle“, der Abschnitt **„Meine Anzeige“** („Gilt für dich auf allen deinen Geräten.“) mit sechs Haken, alle **an**. **Jeder** darf sie ändern, auch wer nicht planen darf; die Betriebsarten darüber bleiben Planern vorbehalten. Die Wahl wirkt sofort, ohne „Speichern“.
+**Das muss passieren:** In den **„Einstellungen“** steht ganz oben im Block „Für mich“ die Zeile **„Meine Anzeige“**; ihre Unterseite (Adresse `#/einstellungen/anzeige`, „Nur für mich“) zeigt („Gilt für dich auf allen deinen Geräten.“) mit sechs Haken, alle **an**. **Jeder** darf sie ändern, auch wer nicht planen darf; die Betriebsarten darüber bleiben Planern vorbehalten. Die Wahl wirkt sofort, ohne „Speichern“.
 
-1. Reiter „Einstellungen“ öffnen: sechs Haken – „−1 / +1 Min“ in der Live-Ansicht, Durchschnitt beim Ablauf bearbeiten, Rückblick im Termin, darunter eingerückt Spalte „Ø bisher“ und Spalte „±“, Infos meiner Dienstgruppen in der Live-Ansicht –, alle an.
+1. Reiter „Einstellungen“ → „Meine Anzeige“ öffnen: sechs Haken – „−1 / +1 Min“ in der Live-Ansicht, Durchschnitt beim Ablauf bearbeiten, Rückblick im Termin, darunter eingerückt Spalte „Ø bisher“ und Spalte „±“, Infos meiner Dienstgruppen in der Live-Ansicht –, alle an.
 2. „Rückblick im Termin zeigen“ ausschalten: die zwei eingerückten Spalten-Haken werden grau und lassen sich nicht ändern (ihre Auswahl bleibt erhalten). Wieder einschalten: sie sind wieder frei.
 3. Am Rechner „Durchschnitt beim Ablauf bearbeiten zeigen“ ausschalten, rund 3 Sekunden warten, das Handy **neu laden** und „Einstellungen“ öffnen: der Haken ist dort auch aus.
 4. Dieselbe Änderung am Handy rückgängig machen, am Rechner neu laden: wieder an. (Haken, die nie angefasst wurden, bleiben „an“ – auch wenn die Standardwerte später einmal anders wären.)
@@ -1764,9 +1764,9 @@ Konto, das plant, und eines, das nicht plant. **Nichts davon auf der Live-Instan
 **Das muss passieren:** Ist eine Brücke eingerichtet, sieht jeder je ProPresenter-Rechner, ob sie sich meldet und was sie mit der
 Playlist macht. Den Schalter „ProPresenter schaltet die Live-Ansicht mit“ sehen alle, ändern dürfen ihn nur Planer.
 
-1. **Nicht eingerichtet** (Demo `&pp=keine`, oder eine Instanz ohne Ablage): Auf der Seite „Einstellungen“ gibt es **keinen**
-   Abschnitt „ProPresenter“.
-2. **Verbunden:** Abschnitt „ProPresenter“ mit grünem Etikett **„Verbunden“**; je Rechner eine Karte „Name · ProPresenter 22“,
+1. **Nicht eingerichtet** (Demo `&pp=keine`, oder eine Instanz ohne Ablage): In der Übersicht „Einstellungen“ gibt es **keine**
+   Zeile „ProPresenter“.
+2. **Verbunden:** In der Übersicht steht bei „ProPresenter“ das grüne Etikett **„Verbunden“**; die Unterseite (`#/einstellungen/propresenter`) zeigt es ebenso; je Rechner eine Karte „Name · ProPresenter 22“,
    darunter „meldet sich · vor 20 s · Brücke 0.1.0“ und die Zeile zur Playlist („abgeglichen … · gleicht bis zum Beginn von selbst ab“).
 3. **Pausiert** (Live läuft): Etikett am Rechner **„pausiert“** (blau), die Zeile sagt „Abgleich pausiert – die Live-Ansicht läuft.
    N Änderungen warten (Knopf in der Live-Ansicht).“
@@ -1875,9 +1875,9 @@ bei zwei Punkten **Infos** von Dienstgruppen stehen, ein Planer-Konto und ein Ko
 **Das muss passieren:** Planer stellen im Dienstplaner die Adresse eines Bildschirms zusammen; der Bildschirm zeigt den ganzen Ablauf
 wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner Größe.
 
-1. Als **Planer** **Einstellungen** öffnen: Der Abschnitt **„Bildschirme“** steht nach „ProPresenter“, mit dem Satz „Eine Adresse für
+1. Als **Planer** **Einstellungen** öffnen: Die Zeile **„Bildschirme“** (Block „Für alle“, nach „ProPresenter“) öffnet die Unterseite mit dem Satz „Eine Adresse für
    ProPresenter, einen Infoscreen oder einen Monitor am Bühnenrand …“ und dem Knopf „Adresse zusammenstellen …“. Als Konto **ohne**
-   Planer-Recht fehlt der Abschnitt.
+   Planer-Recht fehlt die Zeile.
 2. Knopf tippen: ein Fenster. Links eine Liste **Für · Ansicht · Aufbau · Erledigte · Infos**, je mit einem Auswahlfeld, rechts die
    **Vorschau**; darunter, durch eine Linie getrennt, **Login-Token** und **Adresse**. Aufbau, Erledigte und Infos sind gesperrt
    (grau), bis die Ansicht **Ablauf** gewählt ist. Die Vorschau zeigt die Bühne mit einem Beispiel-Gottesdienst und ändert sich bei
@@ -1923,7 +1923,7 @@ mindestens drei Mitgliedern (Test: Technik), ein Konto ohne Planer-Recht. **Nich
 
 **Das muss passieren:** Planer stellen je Dienstgruppe ein Ziel je Person ein; es wird gespeichert und nichts wird überschrieben.
 
-1. Als **Planer** **Einstellungen** öffnen: Der Abschnitt **„Zauberstab“** steht nach „Verfügbarkeit & Erinnerungen“. Als Konto **ohne** Planer-Recht fehlt er.
+1. Als **Planer** **Einstellungen** öffnen: Die Zeile **„Zauberstab“** steht im Block der Dienstgruppe nach „Erinnerungen per Mail“; ein Tipp öffnet die Unterseite. Als Konto **ohne** Planer-Recht fehlt er.
 2. Dienstgruppe wählen (Technik): Der Schalter **„Ziel je Person und Zeitraum“** ist aus, darunter steht, dass der Zauberstab wie ChurchTools rechnet.
 3. Einschalten: **Zeitraum** (3 Monate vorgewählt, mit dem Satz „Jan–Mär, Apr–Jun, …“), **„Gezählt wird“**, **Standard mindestens/höchstens** und eine Liste **„Ziele
    je Person“** mit allen Mitgliedern erscheinen. Am Handy zeigt jede Person eine Zeile („Standard“ oder „1–3“), ein Tipp öffnet ein kleines Fenster mit zwei Feldern und „Fertig“.
@@ -1975,7 +1975,7 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 
 **Das muss passieren:** Wer zu oft hintereinander dran wäre, wird markiert und nicht vorgeschlagen; ohne die Regel ändert sich nichts.
 
-1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter dem Ziel steht der Schalter **„Nicht zu oft hintereinander“** (aus, mit einem Satz dazu). Einschalten: **„Höchstens [2] Termine in Folge“** und der Satz „Gezählt wird über die Termine, an denen … Dienste hat …“ erscheinen. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen (Überschrift der Übersicht): Unter dem Ziel steht der Schalter **„Nicht zu oft hintereinander“** (aus, mit einem Satz dazu). Einschalten: **„Höchstens [2] Termine in Folge“** und der Satz „Gezählt wird über die Termine, an denen … Dienste hat …“ erscheinen. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
 2. **Planen › Personen:** Wer zum 3. Mal in Folge dran ist, trägt **„»3“** am Namen im Termin (nur über der Grenze); die Legende nennt es. Die Gruppe ohne Regel zeigt nichts.
 3. **Matrix** (und am Handy der Plan, und die Termin-Ansicht): dasselbe „»3“ am Namen des Platzes.
 4. **„Wer kann?“** an einem freien Platz: Wer schon 2 Termine in Folge hat, steht mit **„· schon 2 in Folge“** orange gerahmt da; ist ein Nachbar danach beteiligt, steht „· wären 3 in Folge“. Die Person bleibt wählbar.
@@ -2128,5 +2128,30 @@ den Schlüssel auf diesem Rechner.
 - **Betrifft:** `shared/dienstplan/statistik.ts`, `shared/dienstplan/platzNachEntwurf.ts`, `shared/dienstplan/auswertung.ts`, `dienstplaner/src/Statistik.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/Planen.tsx`, `ui/bedienung/SaeulenReihe.tsx`, `ui/design/_mixins.scss`
 - **Automatisiert:** ja – `dienstplaner/src/Planen.auswertung.test.tsx` (Verteilung nie mit „0×“, solange Mitglieder laden oder scheitern), `shared/dienstplan/statistik.test.ts` (Plätze je Monat gegen `terminStand`/`gruppenFrei`, Entwürfe, Ränder, Dienste kommend/Rückblick/Alle zusammen, Verteilung, Stufen, Drittel); von Hand bleiben das Aussehen, Antippen/Tastatur der Säulen und der Handy-Umbruch bei vielen Monaten
 - **Historie:** Z6-2b, Entscheidungen Alwin 16.12.2026, Entwurf `dienstplaner-planung/entwurf/z6-2-statistik.html`
+
+</details>
+
+### TF-ABLAUF-71 · Dienstplaner: Einstellungen – Übersicht und Unterseiten
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/einstellungen`), ein Planer-Konto mit mindestens zwei Dienstgruppen, ein Konto ohne Planer-Recht; Rechner und Handy (375 px breit). **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** „Einstellungen“ ist eine Übersicht mit drei Blöcken; jede Zeile zeigt ihren Stand und öffnet eine Unterseite. Entwürfe gehen beim Wechsel zwischen Übersicht und Unterseiten nie verloren und lösen nie eine Rückfrage aus.
+
+1. Reiter **„Einstellungen“** öffnen (Adresse `#/einstellungen`): Block **„Für mich“** (Meine Anzeige), darunter als Überschrift die **Dienstgruppe** (antippen = andere wählen) mit Verfügbarkeit fragen, Erinnerungen per Mail, Zauberstab, dann **„Für alle“** mit Live-Ansicht, ProPresenter (nur wenn es Rechner gibt) und Bildschirme. Jede Zeile hat Symbol, Titel, einen Satz zum Stand („Alles wird gezeigt“, „Ja · Vielleicht · Nein“, „Aus“ oder „An · 4 Zeitpunkte“, „Ohne eigene Regeln“ …) und „›“. Am Handy steht ein Etikett (z. B. „nicht eingerichtet“) **unter** dem Stand-Satz, nichts ragt heraus.
+2. Als Konto **ohne** Planer-Recht: nur „Meine Anzeige“, „Live-Ansicht“ und ggf. „ProPresenter“; kein Block der Dienstgruppe, keine „Bildschirme“.
+3. Eine Zeile antippen (z. B. Erinnerungen per Mail): Unterseite `#/einstellungen/erinnerungen` mit „‹ Einstellungen“, der Überschrift des Bereichs und der Dienstgruppen-Wahl; bei Live-Ansicht, ProPresenter und Bildschirme steht leise „Für alle“, bei Meine Anzeige „Nur für mich“. Der Inhalt ist der bisherige. Beim Wechsel steht die Seite oben, nicht in der Mitte der vorigen Ansicht.
+4. In „Erinnerungen per Mail“ etwas ändern, **„‹ Einstellungen“** tippen: **keine** Rückfrage; in der Übersicht trägt die Zeile einen blauen Punkt („nicht gespeichert“) und zeigt den **geänderten** Stand; die Leiste unten steht auch dort. Zurück in die Unterseite: die Änderung ist noch da. Dasselbe mit dem Browser-„Zurück“ von der Unterseite zur Übersicht.
+5. Im Zauberstab ein Stichwort tippen, **ohne** „Hinzufügen“ zu tippen, zurück zur Übersicht und wieder hinein: das Stichwort steht in der Liste. Ein ungültiges Stichwort (1 Zeichen) bleibt im Feld stehen und zeigt seinen Fehler.
+6. Zauberstab so ändern, dass ein Feld ungültig ist (Höchstwert kleiner als Mindestwert), zurück zur Übersicht: **Speichern** ist gesperrt, die Leiste sagt „Zauberstab: bitte die markierten Felder prüfen“.
+7. Bei einer Änderung in „Verfügbarkeit fragen“ oder „Zauberstab“ die **Dienstgruppe wechseln** (auf Übersicht oder Unterseite): **eine** Rückfrage „Änderungen verwerfen?“ mit dem Gruppennamen; „Abbrechen“ behält alles, „Verwerfen“ wechselt und verwirft **beide** Entwürfe. Eine ungespeicherte Live-Ansicht bleibt davon unberührt und fragt nie.
+8. Eine Änderung stehen lassen, oben auf einen **anderen Reiter** tippen oder Browser-„Zurück“ aus den Einstellungen heraus: Rückfrage „Änderungen verwerfen?“, genau eine. Ein erneuter Tipp auf den Reiter „Einstellungen“, während eine Unterseite offen ist, bringt zurück zur Übersicht (ohne Rückfrage).
+9. Adresse `#/einstellungen/bildschirme` als Konto ohne Planer-Recht aufrufen: die Übersicht erscheint. `#/einstellungen/propresenter` ohne eingerichtete Brücke: kurz „Wird geladen …“, dann „ProPresenter ist hier nicht eingerichtet.“ Lesefehler (Netz weg beim Öffnen): die Zeilen zeigen „Konnte nicht gelesen werden“ statt eines Standardwerts.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/EinstellungenUebersicht.tsx`, `dienstplaner/src/einstellungenStand.ts`, `dienstplaner/src/useGruppenWahl.ts`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/App.tsx`, `ui/erweiterung/ErweiterungsSeite.tsx`
+- **Automatisiert:** ja – `dienstplaner/src/reiter.test.ts` (Adressen), `dienstplaner/src/einstellungenStand.test.tsx` (Stand-Sätze gegen die echten Hooks und Erzeuger, Lade- und Lesefehlerfälle), `dienstplaner/src/EinstellungenSeite.uebersicht.test.tsx` (Übersicht für Planer und Mitglieder, Änderung bleibt beim Wechsel, eine Gruppenwahl, Leistenhinweis, ProPresenter einmal gelesen), `dienstplaner/src/App.test.tsx`, `ui/bedienung/TitelWahl.test.tsx`; von Hand bleiben das Aussehen am Handy, der Scroll nach oben und der Browser-„Zurück“
+- **Historie:** EO-1, Alwin 16.12.2026 („Einstellungen sind zu aufgebläht“), Entwurf B „Unterseiten“
 
 </details>

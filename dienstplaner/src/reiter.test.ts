@@ -14,6 +14,11 @@ import {
   adresseFuerLive,
   liveAusAdresse,
   vorlagenAusAdresse,
+  ADRESSE_EINSTELLUNGEN,
+  adresseFuerEinstellungen,
+  einstellungenBereichAusAdresse,
+  EINSTELLUNGEN_BEREICHE,
+  istEinstellungenAdresse,
 } from './reiter';
 
 describe('Reiter des Dienstplaners', () => {
@@ -129,5 +134,53 @@ describe('Adresse „Verfügbarkeit“ mit einer Abfrage (R-3)', () => {
     expect(reiterAusAdresse('#/abwesenheiten', sichtbareReiter(true))).toBe('abwesenheiten');
     // Eine fremde Adresse mit Anhang ist keine Abwesenheiten-Adresse.
     expect(reiterAusAdresse('#/termine?abfrage=4', sichtbareReiter(true))).toBe('start');
+  });
+});
+
+describe('Adressen der Einstellungen (EO-1)', () => {
+  it('die Übersicht und JEDE Unterseite gehören zu den Einstellungen – ein fremder Name nicht', () => {
+    expect(istEinstellungenAdresse(ADRESSE_EINSTELLUNGEN)).toBe(true);
+    for (const b of EINSTELLUNGEN_BEREICHE) {
+      expect(istEinstellungenAdresse(adresseFuerEinstellungen(b))).toBe(true);
+    }
+    // Auch eine unbekannte Unterseite bleibt in den Einstellungen (sie zeigt die Übersicht) – sonst fragte die App „verwerfen?“.
+    expect(istEinstellungenAdresse('#/einstellungen/quatsch')).toBe(true);
+    for (const h of [
+      '',
+      '#/',
+      '#/einstellungenxyz',
+      '#/einstellungen2',
+      '#/termine',
+      '#/vorlagen',
+    ]) {
+      expect(istEinstellungenAdresse(h)).toBe(false);
+    }
+  });
+
+  it('Bereich ↔ Adresse: hin und zurück gleich, die Übersicht ist `null`', () => {
+    expect(adresseFuerEinstellungen(null)).toBe('#/einstellungen');
+    expect(einstellungenBereichAusAdresse('#/einstellungen')).toBeNull();
+    for (const b of EINSTELLUNGEN_BEREICHE) {
+      expect(einstellungenBereichAusAdresse(adresseFuerEinstellungen(b))).toBe(b);
+    }
+    expect(adresseFuerEinstellungen('zauberstab')).toBe('#/einstellungen/zauberstab');
+  });
+
+  it('unbekannt, mit Anhang oder fremd → Übersicht (`null`)', () => {
+    for (const h of [
+      '#/einstellungen/quatsch',
+      '#/einstellungen/zauberstab/x',
+      '#/einstellungen/zauberstab?x=1',
+      '#/einstellungen/',
+      '#/einstellungen/Zauberstab',
+      '#/termine',
+      '',
+    ]) {
+      expect(einstellungenBereichAusAdresse(h)).toBeNull();
+    }
+  });
+
+  it('die Reiter-Regel kennt die Adressen nicht: Start (darum zuerst `istEinstellungenAdresse` fragen)', () => {
+    expect(reiterAusAdresse('#/einstellungen/zauberstab', sichtbareReiter(true))).toBe('start');
   });
 });

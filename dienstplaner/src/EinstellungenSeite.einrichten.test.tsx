@@ -6,6 +6,7 @@ import { STANDARD_BETRIEBSART } from '@shared/ct/liveAgenda';
 import { VORSCHLAG_PLAN, type AbfragenInhalt } from '@shared/dienstplan/abfragen';
 import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
 import { EinstellungenSeite } from './EinstellungenSeite';
+import type { EinstellungenBereich } from './reiter';
 import type { Lage, Lauf, EinrichtenAnschluss } from './einrichtenAbfragen';
 
 vi.mock('./einrichtenAbfragen', async (original) => ({
@@ -95,6 +96,7 @@ const lage = (teil: Partial<Lage> = {}): Lage => ({
 
 function zeige(
   o: {
+    bereich?: EinstellungenBereich | null;
     darf?: boolean;
     inhalt?: AbfragenInhalt;
     stand?: AbfragenStand;
@@ -107,6 +109,7 @@ function zeige(
   const gruppenIds = vi.fn(() => [21]);
   render(
     <EinstellungenSeite
+      bereich={o.bereich === undefined ? 'erinnerungen' : o.bereich}
       darfAendern
       ich={ICH}
       abfragen={{
@@ -204,7 +207,7 @@ describe('Kasten „In ChurchTools“', () => {
 
   it('Lesefehler: weder „nicht eingerichtet“ noch „Einrichten …“ – sonst droht eine doppelte Einrichtung', async () => {
     zeige({ stand: stand(standardInhalt(), { fehler: 'voruebergehend' }) });
-    await screen.findByRole('region', { name: 'Verfügbarkeit & Erinnerungen' });
+    await screen.findByRole('region', { name: 'Erinnerungen per Mail' });
     await screen.findByText(/lassen sich so nicht ändern/);
     expect(screen.queryByRole('group', { name: 'In ChurchTools' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Einrichten/ })).toBeNull();

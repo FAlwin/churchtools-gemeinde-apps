@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import type { Wert } from '@shared/ct/modulDaten';
 import { rechnerText, VERBUNDEN_MS, type Rechner } from '@shared/propresenter/ablage';
 import type { PpAblage } from './ladePropresenter';
 import { ProPresenterAbschnitt } from './ProPresenterAbschnitt';
+import { ppEtikett, ppLage, ppZeigen } from './ppLage';
+import { usePpAblage } from './usePpAblage';
 
 vi.mock('./ladeEntwuerfe', () => ({ port: {}, modulId: () => Promise.resolve(16) }));
 
@@ -32,8 +34,19 @@ const ablage = (werte: Wert[], kategorie: number | null = 148): PpAblage => ({
   werte,
   jetzt: JETZT,
 });
-const zeige = (lesen: () => Promise<PpAblage>) =>
-  render(<ProPresenterAbschnitt zeitzone="Europe/Berlin" lesen={lesen} kinder={<p>Schalter</p>} />);
+/** So verdrahtet die Einstellungen-Seite den Bereich: die Ablage einmal lesen, die Lage daraus. */
+function Probe({ lesen }: { lesen: () => Promise<PpAblage> }) {
+  const { ablage: a, fehler } = usePpAblage(true, 30_000, lesen);
+  const lage = ppLage(a, fehler);
+  return (
+    <>
+      <p data-testid="etikett">{ppEtikett(lage)?.text ?? '-'}</p>
+      <p data-testid="zeile">{ppZeigen(lage) ? 'ja' : 'nein'}</p>
+      <ProPresenterAbschnitt lage={lage} zeitzone="Europe/Berlin" kinder={<p>Schalter</p>} />
+    </>
+  );
+}
+const zeige = (lesen: () => Promise<PpAblage>) => render(<Probe lesen={lesen} />);
 
 // Die Komponente rechnet mit `max(ablage.jetzt, ctJetzt())` – ohne feste Uhr läuft der Test ab, sobald die echte Zeit
 // hinter JETZT liegt (seit 13.12.2026 rot: „Meldet sich nicht“ statt „Verbunden“).
@@ -47,30 +60,37 @@ afterEach(() => {
 });
 
 describe('ProPresenterAbschnitt', () => {
-  it('nicht eingerichtet (keine Ablage): kein Abschnitt', async () => {
+  it('vor dem ersten Lesen: „Wird geladen …“, noch keine Zeile in der Übersicht', async () => {
+    zeige(() => new Promise<PpAblage>(() => {}));
+    expect(screen.getByText('Wird geladen …')).toBeTruthy();
+    expect(screen.getByTestId('zeile').textContent).toBe('nein');
+  });
+
+  it('nicht eingerichtet (keine Ablage): der Satz, keine Zeile in der Übersicht', async () => {
     const lesen = vi.fn(() => Promise.resolve(ablage([], null)));
-    const { container } = zeige(lesen);
-    await waitFor(() => expect(lesen).toHaveBeenCalled());
-    expect(container.innerHTML).toBe('');
+    zeige(lesen);
+    expect(await screen.findByText('ProPresenter ist hier nicht eingerichtet.')).toBeTruthy();
+    expect(screen.getByTestId('zeile').textContent).toBe('nein');
   });
 
-  it('Ablage da, aber noch keine Brücke gemeldet: kein Abschnitt', async () => {
+  it('Ablage da, aber noch keine Brücke gemeldet: derselbe Satz, keine Zeile', async () => {
     const lesen = vi.fn(() => Promise.resolve(ablage([])));
-    const { container } = zeige(lesen);
-    await waitFor(() => expect(lesen).toHaveBeenCalled());
-    expect(container.innerHTML).toBe('');
+    zeige(lesen);
+    expect(await screen.findByText('ProPresenter ist hier nicht eingerichtet.')).toBeTruthy();
+    expect(screen.getByTestId('zeile').textContent).toBe('nein');
   });
 
-  it('ein Lesefehler steht da – er ist kein „nicht eingerichtet“', async () => {
+  it('ein Lesefehler steht da – er ist kein „nicht eingerichtet“, die Zeile gibt es', async () => {
     zeige(() => Promise.reject(new ApiError(503, 'weg')));
     expect((await screen.findByRole('alert')).textContent).toContain('antwortet gerade nicht');
-    expect(screen.getByRole('heading', { name: 'ProPresenter' })).toBeTruthy();
+    expect(screen.queryByText('ProPresenter ist hier nicht eingerichtet.')).toBeNull();
+    expect(screen.getByTestId('zeile').textContent).toBe('ja');
   });
 
   it('verbunden: Name, Version, Abgleich – und der Teil darunter', async () => {
     zeige(() => Promise.resolve(ablage([rechner()])));
     const karte = await screen.findByRole('list', { name: /Mac-mini-von-ECG/ });
-    expect(screen.getByRole('heading').textContent).toContain('ProPresenter Verbunden');
+    expect(screen.getByTestId('etikett').textContent).toBe('Verbunden');
     expect(karte.textContent).toContain('Mac-mini-von-ECG · ProPresenter 22');
     expect(karte.textContent).toContain('meldet sich · vor 20 s · Brücke 0.1.0');
     expect(within(karte).getByText('verbunden')).toBeTruthy();
@@ -95,7 +115,7 @@ describe('ProPresenterAbschnitt', () => {
   it('meldet sich nicht: rotes Etikett, letzte Meldung, was zu prüfen ist', async () => {
     zeige(() => Promise.resolve(ablage([rechner({ zeit: JETZT - VERBUNDEN_MS - 7 * 60_000 })])));
     const karte = await screen.findByRole('list', { name: /Mac-mini/ });
-    expect(screen.getByRole('heading').textContent).toContain('Meldet sich nicht');
+    expect(screen.getByTestId('etikett').textContent).toBe('Meldet sich nicht');
     expect(karte.textContent).toContain('letzte Meldung heute 10:18 (vor 12 Min)');
     expect(karte.textContent).toContain('ProPresenter-Rechner an? Brücke läuft?');
   });

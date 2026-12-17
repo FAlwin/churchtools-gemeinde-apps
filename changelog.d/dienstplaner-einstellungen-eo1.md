@@ -1,0 +1,5 @@
+### Geändert (Dienstplaner)
+
+- **Einstellungen sind jetzt eine Übersicht mit Unterseiten:** Statt einer langen Seite zeigt „Einstellungen“ drei Blöcke – „Für mich“, die Dienstgruppe (mit Verfügbarkeit fragen, Erinnerungen per Mail, Zauberstab) und „Für alle“ (Live-Ansicht, ProPresenter, Bildschirme). Jede Zeile nennt ihren Stand, ein Tipp öffnet den Bereich. Ein blauer Punkt zeigt Ungespeichertes; „Verfügbarkeit & Erinnerungen“ ist in zwei Bereiche geteilt.
+- **Eine Wahl der Dienstgruppe, eine Rückfrage, eine Speicher-Leiste:** Die Dienstgruppe wählt man einmal für Verfügbarkeit, Erinnerungen und Zauberstab; ein Wechsel mit Ungespeichertem fragt einmal. Die Leiste „Speichern“ steht auf der Übersicht und auf jeder Unterseite. Änderungen gehen beim Wechsel zwischen Übersicht und Unterseiten nicht verloren, auch ein getipptes Zauberstab-Stichwort nicht.
+- **Tipp auf den Reiter „Einstellungen“ führt zurück zur Übersicht** (in allen Erweiterungen mit Einstellungs-Reiter wirkungslos, wo es keine Unterseiten gibt).

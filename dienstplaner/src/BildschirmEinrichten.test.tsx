@@ -37,7 +37,8 @@ function oeffnen() {
 describe('Abschnitt „Bildschirme“', () => {
   it('der Satz, der Knopf; das Fenster erst nach dem Tipp (Sheet)', async () => {
     render(<BildschirmeAbschnitt gruppen={GRUPPEN} />);
-    expect(screen.getByRole('heading', { name: 'Bildschirme' })).toBeTruthy();
+    // Die Überschrift „Bildschirme“ gehört seit EO-1 zur Unterseite der Einstellungen (`EinstellungenSeite.uebersicht.test`).
+    expect(screen.queryByRole('heading')).toBeNull();
     expect(document.body.textContent).toContain(
       'Eine Adresse für ProPresenter, einen Infoscreen oder einen Monitor am Bühnenrand',
     );

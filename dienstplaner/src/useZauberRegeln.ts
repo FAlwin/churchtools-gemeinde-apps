@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { personOhneName } from '@shared/dienstplan/verantwortliche';
+import { wortHinzufuegen } from '@shared/dienstplan/vorrang';
 import { useLaden } from '@ui/ct/useLaden';
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import {
@@ -53,16 +54,21 @@ export const ZAUBER_UNLESBAR =
  * Gruppe, bearbeiten (Entwurf mit Feldtexten, `zauberRegelnFormular.ts`), speichern. Hausregeln wie `useErinnerungsplan`: ein
  * Lesefehler sperrt den Abschnitt, ein **unlesbarer** Wert wird nie überschrieben, bei einem Konflikt wird nichts
  * überschrieben und der neue Stand erscheint, nichts wird automatisch wiederholt. Ungültige Felder sperren das Speichern.
- * **Gruppenwechsel mit ungespeicherten Änderungen:** erst Rückfrage (`wechselFrage`), dann verwerfen.
+ * **Die Gruppe kommt von außen** (`gruppeVon`, EO-1: EINE Gruppenwahl für alle Dienstgruppen-Bereiche, `useGruppenWahl`); dort liegt
+ * auch die Rückfrage bei einem Wechsel mit Ungespeichertem, danach wird mit `verwerfen` zurückgesetzt.
+ *
+ * **Das getippte, noch nicht übernommene Stichwort** („Wichtige Termine zuerst“) liegt hier und nicht im Abschnitt: Der
+ * Abschnitt verschwindet beim Wechsel der Unterseite, und ein `onBlur` feuert dabei nicht (weder bei „Zurück“ im Browser noch
+ * beim Entfernen des Felds) – so ginge die Eingabe still verloren. Der Abschnitt übernimmt es beim Verlassen (`wortDazu`).
  */
-export function useZauberRegeln(a: ZauberAnschluss | undefined) {
+export function useZauberRegeln(a: ZauberAnschluss | undefined, gruppeVon: number | null) {
   const gruppen = a?.gruppen ?? [];
-  const [gewaehlt, setGewaehlt] = useState<number | null>(gruppen[0]?.id ?? null);
-  const [wechselFrage, setWechselFrage] = useState<number | null>(null);
   const [bearb, setBearb] = useState<{ fuer: ZauberRegelnStand; wert: ZauberEntwurf } | null>(null);
+  const [neuesWort, setNeuesWortRoh] = useState('');
+  const [wortFehler, setWortFehler] = useState<string | null>(null);
 
   const lesen = a?.lesen;
-  const gruppe = gruppen.find((g) => g.id === gewaehlt) ?? null;
+  const gruppe = gruppen.find((g) => g.id === gruppeVon) ?? null;
   const gruppeId = gruppe?.id ?? null;
   const { stand, neu, setze } = useLaden<ZauberRegelnStand>(
     () => (lesen && gruppeId !== null ? lesen(gruppeId) : null),
@@ -128,16 +134,23 @@ export function useZauberRegeln(a: ZauberAnschluss | undefined) {
   const setEntwurf = (wert: ZauberEntwurf) => {
     if (lese) setBearb({ fuer: lese, wert });
   };
-  const verwerfen = () => setBearb(null);
-
-  const waehle = (id: number) => {
-    if (id === gewaehlt) return;
-    if (geaendert) setWechselFrage(id);
-    else setGewaehlt(id);
+  const verwerfen = () => {
+    setBearb(null);
+    setNeuesWortRoh('');
+    setWortFehler(null);
   };
-  const wechselBestaetigen = () => {
-    if (wechselFrage !== null) setGewaehlt(wechselFrage);
-    setWechselFrage(null);
+
+  /** Nimmt das getippte Stichwort in die Liste auf – bei einem Fehler bleibt es stehen, der Satz dazu steht in `wortFehler`. */
+  const wortDazu = () => {
+    if (!entwurf || neuesWort.trim() === '') return;
+    const r = wortHinzufuegen(entwurf.woerter, neuesWort);
+    if ('fehler' in r) {
+      setWortFehler(r.fehler);
+      return;
+    }
+    setWortFehler(null);
+    setNeuesWortRoh('');
+    setEntwurf({ ...entwurf, woerter: r.woerter });
   };
 
   /** Speichert die Regeln, wenn sich etwas geändert hat – ein Versuch, nie automatisch wiederholt. */
@@ -198,11 +211,6 @@ export function useZauberRegeln(a: ZauberAnschluss | undefined) {
   return {
     gruppen,
     gruppe,
-    gewaehlt,
-    waehle,
-    wechselFrage,
-    wechselBestaetigen,
-    wechselAbbrechen: () => setWechselFrage(null),
     laedt: stand.art === 'laedt',
     lesefehler,
     unlesbarText: lese?.unlesbar ? ZAUBER_UNLESBAR : null,
@@ -214,6 +222,15 @@ export function useZauberRegeln(a: ZauberAnschluss | undefined) {
     fehlerAnzahl,
     geaendert,
     verwerfen,
+    neuesWort,
+    setNeuesWort: (t: string) => {
+      setNeuesWortRoh(t);
+      setWortFehler(null);
+    },
+    wortFehler,
+    wortDazu,
+    /** Ein Stichwort ist entfernt worden: ein alter Fehler zum Eintippen gilt nicht mehr. */
+    wortFehlerLoeschen: () => setWortFehler(null),
     speichern,
     mitglieder: alle,
     mitgliederLaedt: mitglieder.stand.art === 'laedt' && mitgliederFn !== undefined,

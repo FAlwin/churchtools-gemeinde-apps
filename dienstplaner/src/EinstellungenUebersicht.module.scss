@@ -1,0 +1,135 @@
+// Übersicht und Unterseiten der Einstellungen (EO-1, Entwurf B) – Werte aus ui/design, keine festen Farben.
+@use '@ui/design/mixins' as m;
+
+// Seitentitel wie „Ablaufvorlagen“ (`VorlagenBereich`): 20 px fett.
+.seitenTitel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.block {
+  margin-top: 16px;
+}
+
+.blockTitel {
+  margin: 0 0 6px;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+// Die Wahl der Dienstgruppe: die Überschrift ist der Knopf (`TitelWahl`) und erbt diese Schrift.
+.gruppenWahl {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+
+  h3 {
+    margin: 0;
+    font-size: inherit;
+  }
+}
+
+.liste {
+  @include m.card-list;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+}
+
+// Eine Zeile: Symbol · Name mit Stand · Etikett · „›“. Am Handy rückt das Etikett unter den Stand (nicht daneben –
+// sonst wird der Text gequetscht), das „›“ steht dann in der Mitte der Zeile.
+.zeile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 12px; // die `KlickZeile` bringt 12px in beide Richtungen mit – am Handy stünde sonst Luft unter jeder Zeile
+  padding: 11px 14px;
+
+  // Das „›“ (hängt die `KlickZeile` an) hat immer denselben Platz, mit und ohne Etikett.
+  > :last-child {
+    grid-column: 4;
+  }
+
+  @media (max-width: 759px) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+
+    > :last-child {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+  }
+}
+
+.symbol {
+  color: var(--text2);
+
+  @media (max-width: 759px) {
+    grid-row: 1 / span 2;
+  }
+}
+
+.text {
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
+
+  b {
+    display: block;
+    font-size: 15px;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text2);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.etikett {
+  @media (max-width: 759px) {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 4px;
+  }
+}
+
+// Ein Bereich mit Ungespeichertem: kleiner blauer Punkt hinter dem Namen (für Screenreader mit Text).
+.ungespeichert {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+  vertical-align: middle;
+}
+
+// Kopf einer Unterseite: „‹ Einstellungen“, der Name, darunter Gruppenwahl oder Geltung.
+.kopf {
+  margin-bottom: 8px;
+
+  .seitenTitel {
+    margin-top: 12px;
+  }
+}
+
+.geltung {
+  margin: 0 0 4px;
+  color: var(--text2);
+  font-size: 13px;
+}

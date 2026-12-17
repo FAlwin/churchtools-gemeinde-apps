@@ -1283,7 +1283,7 @@ describe('Start ohne Ablage der Antworten (V-4)', () => {
     verfuegbarkeit: art,
   });
   const MELDUNG =
-    'Für Musik fehlt die Ablage „Dienstplaner: Antworten Musik“ – erst „Einrichten …“ in den Einstellungen.';
+    'Für Musik fehlt die Ablage „Dienstplaner: Antworten Musik“ – erst „Einrichten …“ unter Einstellungen › Erinnerungen per Mail.';
   const starte = async (
     art: 'zusagen' | 'abwesend',
     ablageStand?: AbfrageAnschluss['ablageStand'],

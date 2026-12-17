@@ -56,7 +56,6 @@ export const abgleichText = (n: number): string =>
  * Die zwei Arten, die Verfügbarkeit zu fragen (V-2) – Wortlaut aus dem abgenommenen Entwurf
  * `verfuegbarkeit-einstellungen-v4.html`. Anders als der Plan gilt die Art sofort.
  */
-export const VERFUEGBARKEIT_TITEL = 'Verfügbarkeit fragen';
 export const VERFUEGBARKEIT_WAHL: { wert: VerfuegbarkeitArt; label: string; erklaerung: string }[] =
   [
     {
@@ -116,7 +115,7 @@ export const EINRICHTEN_ABLAGE_RECHTE =
 
 /** Der Start einer Abfrage „Nur abwesend“ ohne bereite Ablage (V-4). */
 export const abfrageOhneAblage = (gruppe: string): string =>
-  `Für ${gruppe} fehlt die Ablage „${kategorieName('Antworten', gruppe)}“ – erst „Einrichten …“ in den Einstellungen.`;
+  `Für ${gruppe} fehlt die Ablage „${kategorieName('Antworten', gruppe)}“ – erst „Einrichten …“ unter Einstellungen › Erinnerungen per Mail.`;
 
 /** Der Schlusssatz: alles ist ansehbar, und was passiert, wenn man es entfernt. */
 export const EINRICHTEN_ANSEHEN =

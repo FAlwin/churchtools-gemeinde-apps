@@ -79,4 +79,18 @@ describe('TitelWahl', () => {
     expect(screen.getByRole('heading', { name: 'Bildtechnik' })).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('Ebene: ohne Angabe h2; mit `ebene={3}` h3 – mit Knopf und im Ein-Option-Zweig', () => {
+    zeigen();
+    expect(screen.getByRole('button', { name: /Gruppe wählen/ }).closest('h2')).not.toBeNull();
+    cleanup();
+    render(<TitelWahl optionen={OPTIONEN} wert="1" onWahl={() => {}} ebene={3} />);
+    const knopf = screen.getByRole('button', { name: /Gruppe wählen/ });
+    expect(knopf.closest('h3')).not.toBeNull();
+    expect(knopf.closest('h2')).toBeNull();
+    cleanup();
+    render(<TitelWahl optionen={[OPTIONEN[0]]} wert="1" onWahl={() => {}} ebene={3} />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Bildtechnik' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  });
 });

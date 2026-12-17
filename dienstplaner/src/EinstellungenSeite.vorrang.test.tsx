@@ -18,6 +18,7 @@ import {
   FEHLER_WORT_ZU_VIELE,
 } from '@shared/dienstplan/vorrang';
 import { EinstellungenSeite } from './EinstellungenSeite';
+import type { EinstellungenBereich } from './reiter';
 import type { ZauberMitglied } from './useZauberRegeln';
 
 vi.mock('./ladePropresenter', () => ({
@@ -71,6 +72,7 @@ type Speichern = (
 
 function zeige(
   o: {
+    bereich?: EinstellungenBereich | null;
     darfAendern?: boolean;
     zauber?: boolean;
     gruppen?: Dienstgruppe[];
@@ -89,6 +91,7 @@ function zeige(
   );
   render(
     <EinstellungenSeite
+      bereich={o.bereich === undefined ? 'zauberstab' : o.bereich}
       darfAendern={o.darfAendern ?? true}
       ich={{ personId: 1, name: 'Alwin' }}
       abfragen={{

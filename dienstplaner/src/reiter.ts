@@ -118,14 +118,45 @@ export function adresseFuerVorlage(id: number): string {
 }
 
 /**
- * **Die Seite „Einstellungen“** (V-6, Entwurf V v2 Abschnitt 4): `#/einstellungen`, vorher ein Fenster. Kein eigener Reiter
+ * **Die Seite „Einstellungen“** (V-6, Entwurf V v2 Abschnitt 4): `#/einstellungen` (seit EO-1 die Übersicht, dazu Unterseiten), vorher ein Fenster. Kein eigener Reiter
  * dieser Liste – `ErweiterungsSeite` hängt ihren Reiter „Einstellungen“ selbst hinten an (R13). `reiterAusAdresse` kennt die
  * Adresse nicht und liefert dafür „Start“: Wer auf Start-Zweige schaut, muss **zuerst** `istEinstellungenAdresse` fragen.
  */
 export const ADRESSE_EINSTELLUNGEN = '#/einstellungen';
 
+/**
+ * **Die Bereiche der Einstellungen** (EO-1, Entwurf B „Übersicht und Unterseiten“) – EINE Liste: `#/einstellungen` ist die
+ * Übersicht, `#/einstellungen/zauberstab` usw. die Unterseite. Wer einen Bereich ergänzt, trägt ihn hier ein; Namen, Symbole und
+ * Gruppierung (`einstellungenTexte.ts`) sind danach nach Typ vollständig zu halten.
+ */
+export const EINSTELLUNGEN_BEREICHE = [
+  'anzeige',
+  'verfuegbarkeit',
+  'erinnerungen',
+  'zauberstab',
+  'live',
+  'propresenter',
+  'bildschirme',
+] as const;
+export type EinstellungenBereich = (typeof EINSTELLUNGEN_BEREICHE)[number];
+
+/**
+ * Gehört die Adresse zu den Einstellungen – die Übersicht **und jede Unterseite**. Daran hängt die Nachfrage „Änderungen
+ * verwerfen?“ der App: Sie kommt nur beim Verlassen der Einstellungen, nie beim Wechsel zwischen Übersicht und Unterseite.
+ */
 export function istEinstellungenAdresse(hash: string): boolean {
-  return hash === ADRESSE_EINSTELLUNGEN;
+  return hash === ADRESSE_EINSTELLUNGEN || hash.startsWith(`${ADRESSE_EINSTELLUNGEN}/`);
+}
+
+/** Der Bereich aus der Adresse; die Übersicht, ein unbekannter Name oder eine fremde Adresse ergibt `null` (= Übersicht). */
+export function einstellungenBereichAusAdresse(hash: string): EinstellungenBereich | null {
+  const name = /^#\/einstellungen\/([a-z]+)$/.exec(hash)?.[1];
+  return EINSTELLUNGEN_BEREICHE.find((b) => b === name) ?? null;
+}
+
+/** Die Adresse eines Bereichs; `null` ist die Übersicht. */
+export function adresseFuerEinstellungen(bereich: EinstellungenBereich | null): string {
+  return bereich === null ? ADRESSE_EINSTELLUNGEN : `${ADRESSE_EINSTELLUNGEN}/${bereich}`;
 }
 
 /**

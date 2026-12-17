@@ -212,17 +212,21 @@ describe('Reiter des Dienstplaners (E3-1)', () => {
     const knoepfe = within(bereiche).getAllByRole('button');
     expect(knoepfe[knoepfe.length - 1].textContent).toBe('Einstellungen');
     fireEvent.click(knoepfe[knoepfe.length - 1]);
+    // Übersicht: eine Zeile je Bereich; die Live-Ansicht öffnet ihre Unterseite.
+    fireEvent.click(await screen.findByRole('button', { name: /Live-Ansicht/ }));
     expect(await screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' })).toBeTruthy();
     // „Speichern“ steht in der Leiste – und die gibt es erst, wenn etwas geändert ist.
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /Von Anfang an klicken/ }));
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeTruthy();
     planer.unmount();
+    window.location.hash = '';
 
     laden.mockResolvedValue(start([]));
     render(<App />);
     const b2 = await screen.findByRole('navigation', { name: 'Bereiche' });
     fireEvent.click(within(b2).getByRole('button', { name: 'Einstellungen' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Live-Ansicht/ }));
     await screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' });
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
     for (const r of screen.getAllByRole('radio'))
@@ -236,6 +240,7 @@ describe('Reiter des Dienstplaners (E3-1)', () => {
     render(<App />);
     const bereiche = await screen.findByRole('navigation', { name: 'Bereiche' });
     fireEvent.click(within(bereiche).getByRole('button', { name: 'Einstellungen' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Meine Anzeige/ }));
     const haken = await screen.findByRole<HTMLInputElement>('checkbox', {
       name: /Rückblick im Termin zeigen/,
     });
@@ -276,7 +281,11 @@ describe('Einstellungen als Seite (V-6)', () => {
   const bereiche = () => screen.findByRole('navigation', { name: 'Bereiche' });
   const reiter = async (name: string) =>
     within(await bereiche()).getByRole<HTMLButtonElement>('button', { name });
-  const funk = () => screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' });
+  /** Die Unterseite „Live-Ansicht“ – von der Übersicht aus per Klick auf ihre Zeile geöffnet. */
+  const funk = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /Live-Ansicht/ }));
+    return screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' });
+  };
   const radio = (label: RegExp) => screen.getByRole<HTMLInputElement>('radio', { name: label });
   const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
   const frage = () => screen.queryByRole('alertdialog', { name: 'Änderungen verwerfen?' });
@@ -297,8 +306,11 @@ describe('Einstellungen als Seite (V-6)', () => {
     termineLaden.mockClear();
     window.location.hash = '#/einstellungen';
     render(<App />);
+    // Übersicht (Adresse ohne Bereich), von dort die Unterseite „Live-Ansicht“.
+    expect(await screen.findByRole('heading', { level: 2, name: 'Einstellungen' })).toBeTruthy();
     await funk();
-    expect(screen.getByRole('heading', { level: 2, name: 'Einstellungen' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/einstellungen/live');
+    expect(screen.getByRole('heading', { level: 2, name: 'Live-Ansicht' })).toBeTruthy();
     expect(screen.queryByText('Hallo Alwin')).toBeNull();
     // Keine Karte der Startseite („Planen“ mit den Dienstgruppen) und kein anderer Reiter-Inhalt.
     expect(screen.queryByRole('region', { name: 'Planen' })).toBeNull();
@@ -318,8 +330,8 @@ describe('Einstellungen als Seite (V-6)', () => {
     laden.mockResolvedValue(start([3]));
     render(<App />);
     fireEvent.click(await reiter('Einstellungen'));
-    await funk();
     expect(window.location.hash).toBe('#/einstellungen');
+    await funk();
     expect(screen.queryByText('Hallo Alwin')).toBeNull();
   });
 
@@ -344,10 +356,10 @@ describe('Einstellungen als Seite (V-6)', () => {
         'Die Einstellungen sind noch nicht gespeichert. Beim Wechsel gehen die Änderungen verloren.',
       ),
     ).toBeTruthy();
-    expect(window.location.hash).toBe('#/einstellungen');
+    expect(window.location.hash).toBe('#/einstellungen/live');
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => expect(frage()).toBeNull());
-    expect(window.location.hash).toBe('#/einstellungen');
+    expect(window.location.hash).toBe('#/einstellungen/live');
     expect(radio(/Von Anfang an klicken/).checked).toBe(true);
     expect(leiste()).not.toBeNull();
   });
@@ -387,10 +399,10 @@ describe('Einstellungen als Seite (V-6)', () => {
     window.location.hash = '#/termine';
     expect(await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' })).toBeTruthy();
     // Das Zurücksetzen löst selbst ein `hashchange` aus – das darf nicht noch einmal fragen und nichts umschalten.
-    await waitFor(() => expect(window.location.hash).toBe('#/einstellungen'));
+    await waitFor(() => expect(window.location.hash).toBe('#/einstellungen/live'));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getAllByRole('alertdialog', { name: 'Änderungen verwerfen?' })).toHaveLength(1);
-    expect(window.location.hash).toBe('#/einstellungen');
+    expect(window.location.hash).toBe('#/einstellungen/live');
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => expect(frage()).toBeNull());
     expect(radio(/Von Anfang an klicken/).checked).toBe(true);
@@ -424,6 +436,90 @@ describe('Einstellungen als Seite (V-6)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen und wechseln' }));
     await screen.findByRole('region', { name: 'Dienste' });
     expect(haelt()).toBe(false);
+  });
+
+  describe('Übersicht und Unterseiten (EO-1)', () => {
+    const uebersicht = () => screen.findByRole('heading', { level: 2, name: 'Einstellungen' });
+
+    it('Wechsel Übersicht ↔ Unterseite ↔ andere Unterseite fragt nie nach – auch nicht mit Ungespeichertem, auch nicht mit „Zurück“ im Browser', async () => {
+      await geaendert(); // Unterseite „Live-Ansicht“, Betriebsart geändert
+      expect(window.location.hash).toBe('#/einstellungen/live');
+      // Zurück zur Übersicht (der Knopf „‹ Einstellungen“ der Unterseite)
+      fireEvent.click(screen.getByRole('button', { name: 'Zurück zu Einstellungen' }));
+      await uebersicht();
+      expect(window.location.hash).toBe('#/einstellungen');
+      expect(frage()).toBeNull();
+      // Die Änderung ist noch da: die Leiste, der Punkt in der Zeile, der gewählte Stand
+      expect(leiste()).not.toBeNull();
+      expect(screen.getByRole('img', { name: 'nicht gespeichert' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Live-Ansicht/ }).textContent).toContain(
+        'Von Anfang an klicken',
+      );
+      // in eine andere Unterseite
+      fireEvent.click(screen.getByRole('button', { name: /Meine Anzeige/ }));
+      await screen.findByRole('heading', { level: 2, name: 'Meine Anzeige' });
+      expect(window.location.hash).toBe('#/einstellungen/anzeige');
+      expect(frage()).toBeNull();
+      // „Zurück“ im Browser: Adresse wechselt auf die Übersicht – keine Rückfrage, nichts verloren
+      window.location.hash = '#/einstellungen';
+      await uebersicht();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(frage()).toBeNull();
+      expect(leiste()).not.toBeNull();
+    });
+
+    it('Verlassen der Einstellungen von einer Unterseite aus fragt (Reiter und „Zurück“) – von der Übersicht aus ebenso', async () => {
+      await geaendert();
+      fireEvent.click(await reiter('Dienste'));
+      expect(
+        await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' }),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() => expect(frage()).toBeNull());
+      expect(window.location.hash).toBe('#/einstellungen/live');
+      // zur Übersicht und von dort „Zurück“ weg
+      fireEvent.click(screen.getByRole('button', { name: 'Zurück zu Einstellungen' }));
+      await uebersicht();
+      window.location.hash = '#/termine';
+      expect(
+        await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' }),
+      ).toBeTruthy();
+      await waitFor(() => expect(window.location.hash).toBe('#/einstellungen'));
+    });
+
+    it('der Reiter „Einstellungen“ führt von einer Unterseite zur Übersicht, ohne Rückfrage', async () => {
+      breite(false);
+      laden.mockResolvedValue(start([3]));
+      window.location.hash = '#/einstellungen/live';
+      render(<App />);
+      await screen.findByRole('radiogroup', { name: 'Live-Ansicht – für alle' });
+      fireEvent.click(await reiter('Einstellungen'));
+      await uebersicht();
+      expect(window.location.hash).toBe('#/einstellungen');
+      expect(frage()).toBeNull();
+    });
+
+    it('eine Unterseite, die man nicht sehen darf, zeigt die Übersicht (Mitglied auf #/einstellungen/zauberstab)', async () => {
+      breite(false);
+      laden.mockResolvedValue(start([]));
+      window.location.hash = '#/einstellungen/zauberstab';
+      render(<App />);
+      await uebersicht();
+      expect(screen.queryByRole('heading', { level: 2, name: 'Zauberstab' })).toBeNull();
+      // Mitglieder sehen Meine Anzeige und die Live-Ansicht (nur lesend) – nicht Verfügbarkeit, Erinnerungen, Zauberstab, Bildschirme
+      const zeilen = screen
+        .getAllByRole('button')
+        .map((k) => k.textContent ?? '')
+        .filter((t) =>
+          /^(Meine Anzeige|Live-Ansicht|Verfügbarkeit fragen|Erinnerungen per Mail|Zauberstab|Bildschirme)/.test(
+            t,
+          ),
+        );
+      expect(zeilen.map((t) => t.replace(/(Meine Anzeige|Live-Ansicht).*/, '$1'))).toEqual([
+        'Meine Anzeige',
+        'Live-Ansicht',
+      ]);
+    });
   });
 
   it('ohne Planer-Recht: Seite zum Ansehen, nie eine Leiste, nie eine Rückfrage', async () => {

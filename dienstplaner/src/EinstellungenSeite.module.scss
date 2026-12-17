@@ -136,3 +136,12 @@
 .seite > .meldung {
   margin-top: 16px;
 }
+
+// Der Satz in der Leiste, wenn ungültige Zauberstab-Felder das Speichern sperren und man gerade woanders ist.
+.leistenHinweis {
+  display: block;
+  margin-top: 2px;
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 500;
+}

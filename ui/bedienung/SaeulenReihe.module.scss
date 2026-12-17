@@ -14,6 +14,10 @@
   @include m.fuellung-null;
 }
 
+.rest {
+  @include m.fuellung-rest;
+}
+
 .saeulen {
   display: flex;
   align-items: stretch;
@@ -83,20 +87,47 @@
   font-weight: 600;
 }
 
+.warnung {
+  color: var(--red);
+}
+
 // Die Fläche für die Teile: Die Höhe der Säule ist der Anteil an der höchsten, deshalb ein klarer Rahmen mit fester Höhe.
 .flaeche {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   justify-content: flex-end;
-  width: min(2.1rem, 72%);
+  width: min(1.7rem, 60%);
   min-height: 0;
 
   i {
     display: block;
     flex: none;
     min-height: 0.3rem;
-    border-radius: 3px 3px 0 0;
+    border-radius: var(--r-card);
+  }
+}
+
+// Anteil-Modus (Monate): alle Säulen gleich hoch, das Blau ist der besetzte Anteil, der Rest bleibt als rote Fläche stehen.
+.anteil {
+  border-bottom: 0;
+
+  .flaeche {
+    justify-content: flex-end;
+    overflow: hidden;
+    border-radius: var(--r-card);
+    @include m.fuellung-rest;
+
+    i {
+      min-height: 0;
+      border-radius: 0;
+    }
+  }
+
+  // Ein Monat ohne einen einzigen Platz: eine leere graue Säule, kein roter „Rest“.
+  .leer .flaeche {
+    box-shadow: none;
+    background: var(--hair);
   }
 }
 

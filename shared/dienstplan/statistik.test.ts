@@ -464,6 +464,42 @@ describe('statistik – Verteilung', () => {
     expect(v.drittel).toEqual({ personen: 1, prozent: 100 });
   });
 
+  it('weniger Eingeteilte als ein Drittel: die wirkliche Zahl – nie „an 3 von 9“, wenn nur eine Person dran ist', () => {
+    // Drei Mitglieder, nur Anna hat einen Einsatz: das Drittel wären 1 – mit sieben Mitgliedern mehr 3, eingeteilt ist trotzdem nur Anna.
+    const MEHR = [
+      ANNA,
+      BEN,
+      CARLA,
+      person(20, 'Dora'),
+      person(21, 'Emil'),
+      person(22, 'Frieda'),
+      person(23, 'Gero'),
+      person(24, 'Hans'),
+    ];
+    const daten: PersonenDaten = new Map<number, GruppenStand>([
+      [90, da([])],
+      [100, da(MEHR)],
+    ]);
+    const nurAnna = MUSIK.map((g) => ({
+      ...g,
+      zeilen: g.zeilen.filter((z) => z.dienst.id === 10),
+    }));
+    const eingabe = {
+      plan: PLAN,
+      spalten: [0],
+      gruppen: nurAnna,
+      alle: false,
+      heute: HEUTE,
+    };
+    const a = auswertung({ ...eingabe, daten });
+    const v = statistik({ ...eingabe, auswertung: a, personenVollstaendig: true }).verteilung!;
+    const dran = a.personen.filter((p) => !p.ruht && p.anzahl > 0).length;
+    expect(v.personen).toBe(MEHR.length);
+    expect(dran).toBe(1);
+    expect(Math.round(v.personen / 3)).toBeGreaterThan(dran); // sonst prüft der Test nichts
+    expect(v.drittel).toEqual({ personen: dran, prozent: 100 });
+  });
+
   it('ohne Einsätze kein Drittel – nie „0 %“ aus einer Division durch null', () => {
     const v = rechne({
       spalten: [2, 3],

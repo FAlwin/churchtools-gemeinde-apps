@@ -458,8 +458,10 @@ eine Dienstgruppe oder „Alle Gruppen zusammen“ (gemerkt je Gerät; ohne Wahl
 - **„selten dran“:** mindestens 3 mögliche Termine (Ja oder Vielleicht), davon weniger als halb so oft eingeteilt wie die Gruppe im
   Schnitt – und erst, wenn bei so vielen Zusagen überhaupt ein Einsatz zu erwarten wäre.
 - **Zeitraum:** eigener, ohne Wahl die nächsten 3 Monate. Das frühere Feld `zeitraumWer` (letzte 3 Monate) wird nicht mehr gelesen.
-- **Statistik unter der Personenliste** (Z6-2b; Entwurf `dienstplaner-planung/entwurf/z6-2-statistik.html`; gerechnet in `shared/dienstplan/statistik.ts`,
-  gezeigt von `dienstplaner/src/Statistik.tsx`; der Link „Zur Statistik“ steht in der Summenzeile). Drei Karten, ohne Wahl und ohne Knopf:
+- **Statistik unter der Personenliste** (Z6-2b/c; Entwurf `dienstplaner-planung/entwurf/z6-2-statistik.html`; gerechnet in `shared/dienstplan/statistik.ts`
+  und `statistikTermine.ts`, gezeigt von `dienstplaner/src/Statistik.tsx`; der Link „Zur Statistik“ steht in der Summenzeile). Bei kommenden Terminen
+  fünf Karten, im Rückblick drei, ohne Wahl und ohne Knopf. Reihenfolge bei kommenden Terminen: Offene Plätze · Enge Termine · Plätze je Monat ·
+  Verteilung · Rückmeldungen; im Rückblick: Plätze je Monat · Verteilung · Leer gebliebene Plätze:
   - **Offene Plätze je Dienst** (bei „Alle Gruppen zusammen“ je Gruppe): Plätze, die in kommenden Terminen noch frei sind; im Rückblick
     „Leer gebliebene Plätze“. Ein Zeitraum mit vergangenen **und** kommenden Terminen zählt hier nur die kommenden (steht als Satz da).
   - **Plätze je Monat:** Säule je Monat, alle gleich hoch: das Blau ist der besetzte Anteil, der Rest bleibt als zarte rote Fläche, darüber steht „N frei“/„N leer“ (rot, wenn mehr leer als besetzt; „voll“, wenn nichts offen ist; bei über 7 Monaten nur die Zahl); Antippen (oder Tastatur) zeigt den Monat genau.
@@ -468,6 +470,19 @@ eine Dienstgruppe oder „Alle Gruppen zusammen“ (gemerkt je Gerät; ohne Wahl
     obere Drittel der Personen fällt. Hier – und nur hier – wirkt „Je Tag nur einmal zählen“. Ruhende Pausierte zählen nicht mit. Laden die Mitglieder noch oder
     sind sie nicht ladbar, steht ein Hinweis statt des Diagramms – nie eine falsche „0×“; sind nicht alle für dich sichtbar, steht der Hinweis
     unter dem Diagramm („wer nie dran ist, kann fehlen“).
+  - **Enge Termine** (nur kommende Termine, heute mit): höchstens fünf, zuerst die, an denen es für einen Dienst zu wenig Leute gibt („Zu wenig Leute: Bass“),
+    dann nach freien Plätzen, dann nach Datum; darunter „und N weitere Termine“. „Könnte“ heißt: Mitglied eines Dienstes mit freiem Platz, nicht pausiert,
+    an dem Termin noch nicht eingeteilt, nicht abwesend und – wo die Gruppe Ja/Vielleicht fragt – mit Ja oder Vielleicht. Gerechnet **je Dienst**
+    (`antwortFuer` mit der Dienst-ID): „nur für Gesang“ zählt bei der Gitarre nicht. Wer zwei freie Dienste könnte, zählt bei beiden; die Zahl ist also bewusst
+    nicht die aus „Wer kann?“. Sind Mitglieder, Abwesenheiten oder Antworten nicht vollständig sichtbar oder noch nicht geladen, entfallen „könnten“ und
+    „Zu wenig Leute“ – es steht nie eine falsche 0.
+  - **Rückmeldungen** (nur kommende Termine, aus demselben Ergebnis wie die Liste): wie viele Personen alles beantwortet haben, Anteil Ja oder Vielleicht, ein Balken
+    (Ja, Vielleicht, Nein oder abwesend, keine Antwort) und die Namen „Noch nichts“ und „Teilweise“. Gruppen ohne Ja/Vielleicht („Nur abwesend“) und „Alle Gruppen
+    zusammen“ zeigen stattdessen „Abwesenheiten“. Die Karte fehlt, wo die Liste keine Verfügbarkeit zeigt (nicht geladen, nicht sichtbar).
+  - **Im Rückblick** fallen Enge Termine und Rückmeldungen weg, weil ChurchTools alte Antworten nicht behält. **Laufender Monat:** zählt als kommend; beide Karten
+    und „Offene Plätze“ zählen nur die kommenden Termine (die Überschrift sagt es: „Lücken und Rückmeldungen: nur die n kommenden Termine“).
+  - **Hinweis zur Verfügbarkeit:** Bei einer Gruppe ohne Antworten steht in einem gemischten Zeitraum **ein** Satz („Antworten sind für diese Gruppe nicht
+    eingerichtet … Bei den Abwesenheiten zählen nur die n kommenden Termine.“), nicht zwei untereinander.
   - **Die Plätze folgen derselben Regel wie die Matrix** (`plaetzeStand`/`platzGiltFrei`, Entwürfe wie in `entwurfSucheAbHeute`): „frei“ ist, was die
     Matrix als frei zeigt. Ein Entwurf, der einen Platz erst füllt oder leert, steht in Klammern („N als Entwurf“).
 

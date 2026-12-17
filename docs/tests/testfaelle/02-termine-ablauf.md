@@ -2109,26 +2109,30 @@ den Schlüssel auf diesem Rechner.
 
 **Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/planen`), ein Planer-Konto, eine Dienstgruppe mit besetzten **und** freien Plätzen, mindestens ein Entwurf. Einmal ein Zeitraum mit vergangenen und kommenden Terminen (z. B. der laufende Monat). **Nichts davon auf der Live-Instanz.**
 
-**Das muss passieren:** Unter der Personenliste stehen drei Karten, die dieselben Plätze zählen wie die Matrix.
+**Das muss passieren:** Unter der Personenliste stehen bei kommenden Terminen fünf Karten (im Rückblick drei), die dieselben Plätze zählen wie die Matrix.
 
-1. **Planen › Auswertung**, „Nächste 3 Monate“: Unter der Personenliste steht „Statistik“ mit „Offene Plätze je Dienst“, „Plätze je Monat“ und „Wie ist es verteilt?“ – in dieser Reihenfolge. In der Summenzeile oben führt „Zur Statistik“ dorthin.
+1. **Planen › Auswertung**, „Nächste 3 Monate“: Unter der Personenliste steht „Statistik“ mit „Offene Plätze je Dienst“, „Enge Termine“, „Plätze je Monat“, „Wie ist es verteilt?“ und „Rückmeldungen“ (bei einer Gruppe ohne Ja/Vielleicht „Abwesenheiten“) – in dieser Reihenfolge. In der Summenzeile oben führt „Zur Statistik“ dorthin.
 2. Die Zahl der freien Plätze je Dienst stimmt mit den roten, gestrichelten Plätzen in der **Matrix** überein (gleicher Zeitraum, gleiche Gruppe).
 3. **Plätze je Monat:** alle Säulen sind gleich hoch, das Blau ist der besetzte Anteil, der Rest eine zarte rote Fläche; darüber steht „N frei“ bzw. „N leer“ (rot, wenn mehr leer als besetzt), bei vollen Monaten „voll“. Die Überschriften sind fett. Eine Säule antippen (und mit Tab + Eingabe) → der Satz darunter nennt den Monat genau. Ein angebrochener Monat am Rand steht als „… ab 16.“ bzw. „… bis 16.“ unter „Angebrochene Monate“.
 4. **Entwurf:** In der Matrix einen freien Platz per Entwurf füllen → in der Statistik sinken die offenen Plätze um 1; den Monat antippen → im Satz darunter steht „(1 als Entwurf)“. Den Entwurf verwerfen → alles wie vorher.
 5. **Wie ist es verteilt?** Eine Säule antippen → die Namen dazu. Sind weniger Personen eingeteilt als ein Drittel der Gruppe, steht die wirkliche Zahl („100 % der Einsätze gehen an 1 von 8 Personen“), nie „an 3 von 8“. Pausierte ohne Einsatz fehlen. „Je Tag nur einmal zählen“ (Filter › Anzeige) an → die Verteilung ändert sich, die Plätze nicht.
-6. Der **laufende Monat** („Dezember“ o. ä.): Überschrift mit dem Zusatz „Offene Plätze: nur die n kommenden Termine“, die Monatssäule zählt den ganzen Monat.
-7. **Rückblick** („Letzte 12 Monate“): Reihenfolge Monat, Verteilung, „Leer gebliebene Plätze je Dienst“.
+6. Der **laufende Monat** („Dezember“ o. ä.): Überschrift mit dem Zusatz „Lücken und Rückmeldungen: nur die n kommenden Termine“, die Monatssäule zählt den ganzen Monat.
+7. **Rückblick** („Letzte 12 Monate“): Reihenfolge Monat, Verteilung, „Leer gebliebene Plätze je Dienst“ – ohne „Enge Termine“ und „Rückmeldungen“.
 8. **Alle Gruppen zusammen:** die Dienste-Karte heißt „… je Gruppe“, jede Gruppe steht einmal da.
 9. Ein Zeitraum von 13 Monaten **am Handy**: nichts läuft seitlich aus dem Bild, die Monatsnamen brechen nicht mitten im Wort. Hell und dunkel sehen gleich lesbar aus.
 10. Eine Gruppe ohne einen Platz im Zeitraum (z. B. „Programm“ in den nächsten 3 Monaten): „Plätze je Monat“ sagt „In diesem Zeitraum gibt es hier keine Plätze.“ statt „0 %, 0 von 0“ über leeren Säulen.
-11. Mitglieder laden noch (oder das Laden scheitert): Die Verteilung zeigt einen Hinweis statt Säulen, nie „0×“. Ein Konto, das nicht alle Mitglieder sieht: Die Säulen stehen, darunter der Hinweis „wer nie dran ist, kann fehlen“.
+11. **Enge Termine:** höchstens fünf, zuerst die mit „Zu wenig Leute: …“, dann die mit den meisten freien Plätzen. Jede Zeile nennt Tag, Dienste („2× Gesang“), „N frei“ und „N könnten“. Eine Person, die an dem Tag in ChurchTools abwesend ist oder in „Pausierte“ steht, zählt nicht als „könnte“; wer an dem Termin schon eingeteilt ist, auch nicht. Wo die Gruppe Ja/Vielleicht fragt: Jemand mit „Ja – nur für Gitarre“ zählt beim Gesang nicht.
+12. **Rückmeldungen:** „N von M haben alles beantwortet“, der Anteil Ja oder Vielleicht und darunter „Noch nichts“ und „Teilweise“ mit Namen; die Zahlen passen zur Spalte „Verfügbarkeit“ in der Liste. „Technik“ (nur Abwesenheiten) zeigt „Abwesenheiten“ statt „Rückmeldungen“, „Alle Gruppen zusammen“ ebenso.
+13. **Gruppe „Programm“ (Antworten nicht eingerichtet) im laufenden Monat:** über der Liste steht **ein** Satz („Antworten sind für diese Gruppe nicht eingerichtet … Bei den Abwesenheiten zählen nur die n kommenden Termine.“), nicht zwei untereinander.
+14. Ein Konto ohne Recht auf Abwesenheiten (oder Mitglieder laden noch): „Enge Termine“ stehen ohne „könnten“ und ohne „Zu wenig Leute“, „Abwesenheiten“ fehlt – nie „niemand könnte“ aus Unwissen.
+15. Mitglieder laden noch (oder das Laden scheitert): Die Verteilung zeigt einen Hinweis statt Säulen, nie „0×“. Ein Konto, das nicht alle Mitglieder sieht: Die Säulen stehen, darunter der Hinweis „wer nie dran ist, kann fehlen“.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `shared/dienstplan/statistik.ts`, `shared/dienstplan/platzNachEntwurf.ts`, `shared/dienstplan/auswertung.ts`, `dienstplaner/src/Statistik.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/Planen.tsx`, `ui/bedienung/SaeulenReihe.tsx`, `ui/design/_mixins.scss`
-- **Automatisiert:** ja – `dienstplaner/src/Planen.auswertung.test.tsx` (Verteilung nie mit „0×“, solange Mitglieder laden oder scheitern), `dienstplaner/src/Statistik.test.tsx` („keine Plätze“ statt „0 %, 0 von 0“), `shared/dienstplan/statistik.test.ts` (Plätze je Monat gegen `terminStand`/`gruppenFrei`, Entwürfe, Ränder, Dienste kommend/Rückblick/Alle zusammen, Verteilung, Stufen, Drittel); von Hand bleiben das Aussehen, Antippen/Tastatur der Säulen und der Handy-Umbruch bei vielen Monaten
-- **Historie:** Z6-2b, Entscheidungen Alwin 16.12.2026, Entwurf `dienstplaner-planung/entwurf/z6-2-statistik.html`
+- **Betrifft:** `shared/dienstplan/statistik.ts`, `shared/dienstplan/statistikTermine.ts`, `shared/dienstplan/platzNachEntwurf.ts`, `shared/dienstplan/auswertung.ts`, `dienstplaner/src/Statistik.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/Planen.tsx`, `ui/bedienung/SaeulenReihe.tsx`, `ui/design/_mixins.scss`
+- **Automatisiert:** ja – `dienstplaner/src/Planen.auswertung.test.tsx` (Verteilung nie mit „0×“, solange Mitglieder laden oder scheitern), `dienstplaner/src/Statistik.test.tsx` („keine Plätze“ statt „0 %, 0 von 0“), `shared/dienstplan/statistik.test.ts` (Plätze je Monat gegen `terminStand`/`gruppenFrei`, Entwürfe, Ränder, Dienste kommend/Rückblick/Alle zusammen, Verteilung, Stufen, Drittel, Enge Termine mit „könnte“ je Dienst, Pause, Abwesenheit, Rückmeldungen); `Planen.auswertung.test.tsx` und `Statistik.test.tsx` (Karten nur bei kommenden Terminen, ohne „könnte“ bei fehlenden Abwesenheiten, ein Satz statt zwei); von Hand bleiben das Aussehen, Antippen/Tastatur der Säulen und der Handy-Umbruch bei vielen Monaten
+- **Historie:** Z6-2b/c, Entscheidungen Alwin 16.12.2026, Entwurf `dienstplaner-planung/entwurf/z6-2-statistik.html`
 
 </details>
 

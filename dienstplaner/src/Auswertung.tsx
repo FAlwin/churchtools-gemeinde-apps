@@ -142,6 +142,11 @@ export function Auswertung({
 
   // Die Statistik rechnet aus demselben Ergebnis `a` und denselben Plätzen – keine zweite Zählung (Z6-2b). Die Verteilung
   // braucht alle Mitglieder: Wer nie dran ist, kennt man nur mit ihnen.
+  // „Könnte noch“ (Enge Termine) braucht mehr als die Liste: Mitglieder UND Abwesenheiten müssen vollständig und sichtbar sein.
+  const koennen =
+    mitVerfuegbar && !lage.mitgliederVerborgen && lage.abwesenheit === 'ok'
+      ? { daten: pd.daten, antworten: antw.antworten, personenlisten: sicht.personenlisten }
+      : null;
   const stat = statistik({
     plan,
     spalten,
@@ -152,6 +157,8 @@ export function Auswertung({
     entwurf: ansicht.ohneEntwuerfe ? undefined : sicht.entwurf,
     grenzen,
     personenVollstaendig: !!lader && !pd.fehler && !pd.neuFehler && !lage.fehler && !personenLaden,
+    rueckmeldungenOk: mitVerfuegbar,
+    koennen,
   });
 
   const personen = a.personen.filter((p) => ansicht.pausierte || !p.ruht);
@@ -213,22 +220,32 @@ export function Auswertung({
     );
   };
 
-  const hinweise: ReactNode[] = [
-    ...(personenLaden || antwortenLaden ? ['Mitglieder und Antworten werden geladen …'] : []),
-    ...(mitVerfuegbar && a.kommende < a.termine
-      ? [
-          `Verfügbarkeit: nur ${a.kommende === 1 ? 'der eine kommende Termin' : `die ${a.kommende} kommenden Termine`}.`,
-        ]
-      : []),
-    // Die drei folgenden Sätze betreffen nur die Verfügbarkeit – im Rückblick (keine kommenden Termine) gibt es sie nicht.
-    ...(a.kommende > 0 &&
+  // Gilt die Verfügbarkeit nur für einen Teil der Termine, steht das dabei – bei einer Gruppe ohne Antworten im selben Satz wie
+  // „nicht eingerichtet“ (dort sind es die Abwesenheiten, die nur für kommende Termine zählen), nicht als zweiter darunter.
+  const nurKommende = mitVerfuegbar && a.kommende < a.termine;
+  const keineAntworten =
+    a.kommende > 0 &&
     a.art === 'nichtSichtbar' &&
     !!antwortenLader &&
     !antwortenLaden &&
-    !antw.fehler
-      ? // ChurchTools zeigt einen fehlenden und einen verbotenen Speicher gleich – die App kann beides nicht unterscheiden.
-        ['Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.']
-      : []),
+    !antw.fehler;
+  const hinweise: ReactNode[] = [
+    ...(personenLaden || antwortenLaden ? ['Mitglieder und Antworten werden geladen …'] : []),
+    // Die Sätze zur Verfügbarkeit betreffen nur kommende Termine – im Rückblick gibt es sie nicht.
+    ...(keineAntworten
+      ? [
+          // ChurchTools zeigt einen fehlenden und einen verbotenen Speicher gleich – die App kann beides nicht unterscheiden.
+          `Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.${
+            nurKommende
+              ? ` Bei den Abwesenheiten ${a.kommende === 1 ? 'zählt nur der eine kommende Termin' : `zählen nur die ${a.kommende} kommenden Termine`}.`
+              : ''
+          }`,
+        ]
+      : nurKommende
+        ? [
+            `Verfügbarkeit: nur ${a.kommende === 1 ? 'der eine kommende Termin' : `die ${a.kommende} kommenden Termine`}.`,
+          ]
+        : []),
     ...(a.kommende > 0 && lage.abwesenheit === 'nichtSichtbar'
       ? ['Abwesenheiten darfst du hier nicht sehen.']
       : a.kommende > 0 && lage.abwesenheit === 'teilweise'

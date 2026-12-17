@@ -386,3 +386,18 @@
     opacity: 0.55;
   }
 }
+
+// Die drei Füllungen der Statistik-Säulen und -Leisten (Dienstplaner „Auswertung“, Z6-2b) – EINE Regel für Säulen, Leisten
+// und Legende: besetzt blau, frei bzw. leer geblieben rot **gestrichelt** (nicht nur Farbe), „0×“ grau.
+@mixin fuellung-besetzt {
+  background: var(--blue);
+}
+
+@mixin fuellung-frei {
+  border: 1.5px dashed var(--red);
+  background: color-mix(in srgb, var(--red) 9%, var(--surface2));
+}
+
+@mixin fuellung-null {
+  background: var(--text3);
+}

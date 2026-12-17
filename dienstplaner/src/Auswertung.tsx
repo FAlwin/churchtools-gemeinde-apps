@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { tagMonat } from '@shared/ct/datum';
 import { auswertung, type AuswertungPerson } from '@shared/dienstplan/auswertung';
 import { gruppenDerDienste, gruppenLage } from '@shared/dienstplan/personenDaten';
 import { rasterDienste } from '@shared/dienstplan/personenRaster';
 import { gruppenName } from '@shared/dienstplan/plan';
+import { statistik } from '@shared/dienstplan/statistik';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
@@ -17,6 +18,7 @@ import type { AntwortenLader } from './ladeAntworten';
 import type { PersonenLader } from './ladePersonen';
 import { ALLE_GRUPPEN, type AuswertungAnsicht } from './planenAnsicht';
 import { schluessel, type Sicht } from './planSicht';
+import { Statistik } from './Statistik';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { usePersonenDaten } from './usePersonenDaten';
 import styles from './Auswertung.module.scss';
@@ -55,6 +57,7 @@ export function Auswertung({
   onAnsicht,
   lader,
   antwortenLader,
+  grenzen,
 }: {
   sicht: Sicht;
   heute: string;
@@ -64,6 +67,8 @@ export function Auswertung({
   /** Mitglieder und Abwesenheiten – ohne stehen nur die Eingeteilten da. */
   lader?: PersonenLader;
   antwortenLader?: AntwortenLader;
+  /** Erster und letzter Tag des gewählten Zeitraums – für „Dezember ab 16.“ in der Statistik; ohne keine Randhinweise. */
+  grenzen?: { von: string; bis: string } | null;
 }) {
   const { plan, spalten, gruppen } = sicht;
   const [sortiert, setSortiert] = useState<{ feld: Feld; umgekehrt: boolean }>({
@@ -71,6 +76,7 @@ export function Auswertung({
     umgekehrt: false,
   });
   const [offen, setOffen] = useState<string | null>(null);
+  const statistikRef = useRef<HTMLDivElement>(null);
 
   // Geladen wird für ALLE gezeigten Gruppen – die Wahl in der Überschrift lädt also nichts neu.
   const dienste = rasterDienste(plan, spalten, gruppen).map((x) => x.zeile.dienst);
@@ -133,6 +139,20 @@ export function Auswertung({
     !personenLaden &&
     !antwortenLaden &&
     (zusagen || lage.abwesenheit !== 'nichtSichtbar');
+
+  // Die Statistik rechnet aus demselben Ergebnis `a` und denselben Plätzen – keine zweite Zählung (Z6-2b). Die Verteilung
+  // braucht alle Mitglieder: Wer nie dran ist, kennt man nur mit ihnen.
+  const stat = statistik({
+    plan,
+    spalten,
+    gruppen: gezeigt,
+    alle,
+    heute,
+    auswertung: a,
+    entwurf: ansicht.ohneEntwuerfe ? undefined : sicht.entwurf,
+    grenzen,
+    personenVollstaendig: !!lader && !pd.fehler && !pd.neuFehler && !lage.fehler && !personenLaden,
+  });
 
   const personen = a.personen.filter((p) => ansicht.pausierte || !p.ruht);
   const wertVon = (p: AuswertungPerson) =>
@@ -252,6 +272,19 @@ export function Auswertung({
               <b>{aktive}</b> {aktive === 1 ? 'Person' : 'Personen'}
             </span>
           )}
+          {stat.monate.length > 0 && (
+            <span className={styles.sprung}>
+              <TextKnopf
+                kompakt
+                onClick={() => {
+                  statistikRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                }}
+              >
+                Zur Statistik
+                <Icon name="chev-down" size={13} />
+              </TextKnopf>
+            </span>
+          )}
         </p>
         {(hinweise.length > 0 || lage.fehler) && (
           <div className={styles.hinweise} role="status">
@@ -367,6 +400,15 @@ export function Auswertung({
           </ul>
         )}
       </section>
+      <div ref={statistikRef}>
+        <Statistik
+          s={stat}
+          kommende={a.kommende}
+          alsTage={ansicht.alsTage}
+          personenLaden={personenLaden}
+          mitgliederVerborgen={lage.mitgliederVerborgen}
+        />
+      </div>
       {person && (
         <AuswertungFenster
           p={person}

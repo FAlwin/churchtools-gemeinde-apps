@@ -1,7 +1,8 @@
 /**
  * **Eigene Ansichten des Teams** (U3, Entwurf `r2-u3-filter-ansichten-v1`, abgenommen 23.11.2026) – anlegen, ändern,
- * umbenennen, verschieben, löschen, ohne Oberfläche. Gespeichert in den Einstellungen der Veranstaltung wie die
- * Spaltenwahl (Entscheidungsliste E2), höchstens `ANSICHTEN_MAX` (E3). Was eine Ansicht zeigt, rechnen dieselben Regeln
+ * umbenennen, verschieben, löschen, ohne Oberfläche. Bearbeitet in den Einstellungen der Veranstaltung wie die
+ * Spaltenwahl (Entscheidungsliste E2), gespeichert aber im Speicher der Erweiterung (E129, `ansichtenAblage.ts`),
+ * höchstens `ANSICHTEN_MAX` (E3). Was eine Ansicht zeigt, rechnen dieselben Regeln
  * wie in den festen Reitern: Filter `tabellenFilter.ts`, Spalten `spaltenWahl` (`tabelle.ts`).
  */
 import {

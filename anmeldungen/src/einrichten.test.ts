@@ -6,6 +6,8 @@ import { mitNeuerAnsicht } from '@shared/anmeldung/ansichten';
 import {
   EINSTELLUNGEN_KENNUNG,
   SYSTEMFELDER,
+  einstellungenAlsText,
+  type EigeneAnsicht,
   HINWEIS_SATZ,
   einstellungenLesen,
   sicherungLesen,
@@ -85,6 +87,10 @@ const gemeinde = vi.hoisted(() => ({
   einladung: null as number | null,
   wirft: false,
 }));
+/** E129: Der Speicher der Erweiterung mit festem Kürzel „anmeldungen“ (sonst käme es aus der Bau-Adresse, im Test `/`). */
+vi.mock('@ui/ct/modulPort', async () =>
+  (await import('./nachweisArten.testutil')).modulPortImTest(),
+);
 vi.mock('@ui/anmeldeformular/gemeindeAblage', async (original) => ({
   ...(await original<typeof import('@ui/anmeldeformular/gemeindeAblage')>()),
   gemeindeEinstellungenLesen: async () => {
@@ -146,6 +152,21 @@ interface Mitglied {
   fields?: { id: number; value: unknown }[];
 }
 let mitglieder: Map<number, Mitglied[] | 403 | 502>;
+/**
+ * **Der Speicher der Erweiterung** (E129: die eigenen Ansichten) – Modul 7 „anmeldungen“, wie gemessen: `POST` legt an,
+ * `PUT`/`DELETE` auf eine fehlende Nummer → 404. `scheitert`: so antwortet ChurchTools auf passende Aufrufe
+ * (`GET`/`POST`/`PUT`/`DELETE` auf die Werte); `verschlucken`: Schreiben sagt OK und speichert nichts.
+ */
+let ablage: {
+  kategorien: { id: number; shorty: string }[];
+  werte: { id: number; dataCategoryId: number; value: string }[];
+  naechster: number;
+  scheitert: { methode: string; status: number } | null;
+  verschlucken: boolean;
+  /** So antwortet ChurchTools auf die Liste der Module (`null` = normal). */
+  moduleFehler: number | null;
+};
+const ANSICHTEN_KAT = 90;
 /** Wie ChurchTools: Antwortmöglichkeiten ohne ID bekommen eine neue (gemessen A5). */
 let naechsteOption = 1;
 const mitIds = (o: unknown) =>
@@ -476,6 +497,36 @@ function ct() {
         },
       });
     }
+    if (m === 'GET' && pfad === '/custommodules')
+      return ablage.moduleFehler
+        ? json(ablage.moduleFehler, { message: 'nachgestellter Fehler' })
+        : json(200, { data: [{ id: 7, shorty: 'anmeldungen' }] });
+    if (m === 'GET' && pfad === '/custommodules/7/customdatacategories')
+      return json(200, { data: ablage.kategorien });
+    r = /^\/custommodules\/7\/customdatacategories\/(\d+)\/customdatavalues(?:\/(\d+))?$/.exec(
+      pfad,
+    );
+    if (r) {
+      if (ablage.scheitert?.methode === m)
+        return json(ablage.scheitert.status, { message: 'nachgestellter Fehler' });
+      const kat = Number(r[1]);
+      if (m === 'GET')
+        return json(200, { data: ablage.werte.filter((w) => w.dataCategoryId === kat) });
+      if (ablage.verschlucken) return json(m === 'POST' ? 201 : 200, { data: {} });
+      if (m === 'POST') {
+        ablage.werte.push({
+          id: ablage.naechster++,
+          dataCategoryId: kat,
+          value: String(body.value),
+        });
+        return json(201, { data: {} });
+      }
+      const i = ablage.werte.findIndex((w) => w.id === Number(r[2]));
+      if (i < 0) return json(404, { message: 'not found' });
+      if (m === 'PUT') ablage.werte[i] = { ...ablage.werte[i], value: String(body.value) };
+      else ablage.werte.splice(i, 1);
+      return json(m === 'PUT' ? 200 : 204, { data: {} });
+    }
     return json(404, { message: `nicht nachgestellt: ${m} ${pfad}` });
   });
 }
@@ -497,6 +548,14 @@ beforeEach(() => {
   aufrufe = [];
   mitglieder = new Map();
   naechsteOption = 1;
+  ablage = {
+    kategorien: [{ id: ANSICHTEN_KAT, shorty: 'anmeldungen-ansichten' }],
+    werte: [],
+    naechster: 500,
+    scheitert: null,
+    verschlucken: false,
+    moduleFehler: null,
+  };
   feldListe = [
     { id: 41, key: 'street' },
     { id: 61, key: 'zip' },
@@ -659,9 +718,13 @@ describe('kopiereVeranstaltung', () => {
     expect(k.terminVerschoben).toBeUndefined();
     expect(k.tabelle).toEqual({ anmeldung: spalten });
     expect(k.druck).toEqual({ spalten: ['alter'], sortierung: 'alter' });
-    expect(k.ansichten).toEqual([
+    // E129: Die Ansichten stehen in keiner Beschreibung (öffentlich lesbar), aber die Kopie hat sie – in der Ablage.
+    expect(einstellungenLesen(g.note)?.ansichten).toBeUndefined();
+    expect(k.ansichten).toBeUndefined();
+    expect((await einstellungenVon(kopie)).ansichten).toEqual([
       { id: 'kueche', name: 'Küchenteam', filter: [{ spalte: 'betrag', ab: 10, bis: null }] },
     ]);
+    expect((await einstellungenVon(quelle)).ansichten).toHaveLength(1);
     // A9-2a: Die Kopie merkt sich die Vorlage – deren eigener Mailtext steht in Routinen, die nicht mitkopiert werden.
     expect(k.nachweise).toEqual([
       { artGruppeId: 61, fuer: 'alle' },
@@ -2847,5 +2910,209 @@ describe('„Für wen?“ (L3)', () => {
       stammdatenStatus = st;
       await expect(ladeFuerWenStammdaten()).rejects.toMatchObject({ status: st });
     }
+  });
+});
+
+/**
+ * **E129 – eigene Ansichten in der Ablage der Erweiterung, nicht in der Beschreibung** (die ist ohne Anmeldung lesbar).
+ * Gegen die echten Wege (`einstellungenVon`, `aendereEinstellungen`, Kopie, Vorlage, Löschen) und den nachgestellten Speicher.
+ */
+describe('Ansichten in der Ablage (E129)', () => {
+  const KUECHE: EigeneAnsicht = {
+    id: 'kueche',
+    name: 'Küchenteam',
+    filter: [{ spalte: 'betrag', ab: 10, bis: null }],
+  };
+  const MUELLER: EigeneAnsicht = {
+    id: 'mueller',
+    name: 'Familie',
+    filter: [{ spalte: 'name', text: 'enthaelt', suche: 'Müller' }],
+  };
+  const neu = () => legeVeranstaltungAn({ name: 'Essen', teamId: 7, artId: 5, vorlage: 'einfach' });
+  /** Eine Veranstaltung von vor E129: die Ansichten stehen noch in der Beschreibung. */
+  async function alteVeranstaltung(ansichten: EigeneAnsicht[] = [MUELLER]) {
+    const id = await neu();
+    const g = gruppen.get(id)!;
+    g.note = einstellungenAlsText({ ...einstellungenLesen(g.note)!, ansichten });
+    return id;
+  }
+  const inBeschreibung = (id: number) => einstellungenLesen(gruppen.get(id)!.note)?.ansichten;
+  /** Was die Ablage für diese Veranstaltung hält (`undefined` = kein Wert). */
+  const inAblage = (id: number) => {
+    const w = ablage.werte.find(
+      (x) => (JSON.parse(x.value) as { art?: string }).art === `anmeldungen-ansichten-${id}`,
+    );
+    return w
+      ? (JSON.parse(w.value) as { inhalt: { ansichten: EigeneAnsicht[] } }).inhalt.ansichten
+      : undefined;
+  };
+  const kontaktAendern = (id: number) =>
+    aendereEinstellungen(id, (x) => ({ ...x, kontakt: 'info@beispiel.de' }));
+
+  it('eine neue Ansicht landet in der Ablage, nicht in der Beschreibung – und wird von dort gelesen', async () => {
+    const id = await neu();
+    await aendereEinstellungen(id, (x) => ({ ...x, ansichten: [MUELLER] }));
+    expect(inAblage(id)).toEqual([MUELLER]);
+    expect(inBeschreibung(id)).toBeUndefined();
+    expect(gruppen.get(id)!.note).not.toContain('Müller');
+    expect((await einstellungenVon(id)).ansichten).toEqual([MUELLER]);
+  });
+
+  it('alte Ansichten in der Beschreibung werden weiter gelesen, solange die Ablage keinen Wert hat', async () => {
+    const id = await alteVeranstaltung();
+    expect((await einstellungenVon(id)).ansichten).toEqual([MUELLER]);
+  });
+
+  it('Umzug beim nächsten Speichern (auch einem fremden): erst in die Ablage, nachgelesen – dann aus der Beschreibung', async () => {
+    const id = await alteVeranstaltung();
+    await kontaktAendern(id);
+    expect(inAblage(id)).toEqual([MUELLER]);
+    expect(inBeschreibung(id)).toBeUndefined();
+    expect((await einstellungenVon(id)).kontakt).toBe('info@beispiel.de');
+    expect((await einstellungenVon(id)).ansichten).toEqual([MUELLER]);
+  });
+
+  it.each([
+    [
+      'ChurchTools antwortet beim Schreiben nicht (503)',
+      () => (ablage.scheitert = { methode: 'POST', status: 503 }),
+    ],
+    ['ChurchTools sagt OK und speichert nichts', () => (ablage.verschlucken = true)],
+    ['die Ablage ist noch nicht eingerichtet', () => (ablage.kategorien = [])],
+  ])(
+    'Umzug klappt nicht (%s) → die Ansichten bleiben in der Beschreibung, das Speichern geht durch',
+    async (_, stoeren) => {
+      const id = await alteVeranstaltung();
+      stoeren();
+      await kontaktAendern(id);
+      expect(inBeschreibung(id)).toEqual([MUELLER]);
+      expect(einstellungenLesen(gruppen.get(id)!.note)?.kontakt).toBe('info@beispiel.de');
+      expect(inAblage(id)).toBeUndefined();
+    },
+  );
+
+  it('Umbenennen (liest die Beschreibung direkt) – antwortet ChurchTools beim Modul nicht, geht es trotzdem durch', async () => {
+    const id = await alteVeranstaltung();
+    ablage.moduleFehler = 503;
+    await umbenennen(id, 'Gemeindeessen');
+    const e = einstellungenLesen(gruppen.get(id)!.note)!;
+    expect(e.bezahlung.zweck).toContain('Gemeindeessen');
+    expect(e.ansichten).toEqual([MUELLER]);
+  });
+
+  it('Drosselung beim Umzug (429) → ChurchTools bremst alles: Speichern scheitert, die Ansichten bleiben in der Beschreibung', async () => {
+    const id = await alteVeranstaltung();
+    const vorher = gruppen.get(id)!.note;
+    ablage.scheitert = { methode: 'POST', status: 429 };
+    await expect(kontaktAendern(id)).rejects.toBeInstanceOf(ApiError);
+    expect(gruppen.get(id)!.note).toBe(vorher);
+    expect(inBeschreibung(id)).toEqual([MUELLER]);
+  });
+
+  it('ein gespeicherter Wert gilt – auch leer: alte Ansichten aus der Beschreibung kommen nicht zurück', async () => {
+    const id = await alteVeranstaltung();
+    await aendereEinstellungen(id, (x) => ({ ...x, ansichten: [] }));
+    expect(inAblage(id)).toEqual([]);
+    expect(inBeschreibung(id)).toBeUndefined();
+    // Selbst wenn die Beschreibung sie (z. B. aus einem älteren Stand) wieder trüge: Die Ablage gilt.
+    const g = gruppen.get(id)!;
+    g.note = einstellungenAlsText({ ...einstellungenLesen(g.note)!, ansichten: [MUELLER] });
+    expect((await einstellungenVon(id)).ansichten).toEqual([]);
+    // … und das nächste fremde Speichern nimmt sie heraus, ohne die Ablage zu überschreiben.
+    await kontaktAendern(id);
+    expect(inBeschreibung(id)).toBeUndefined();
+    expect(inAblage(id)).toEqual([]);
+  });
+
+  it('Lesen der Ablage scheitert vorübergehend → `einstellungenVon` wirft (nie „keine Ansichten“), nichts wird geschrieben', async () => {
+    const id = await neu();
+    await aendereEinstellungen(id, (x) => ({ ...x, ansichten: [MUELLER] }));
+    ablage.scheitert = { methode: 'GET', status: 503 };
+    const vorher = gruppen.get(id)!.note;
+    await expect(einstellungenVon(id)).rejects.toBeInstanceOf(ApiError);
+    await expect(kontaktAendern(id)).rejects.toBeInstanceOf(ApiError);
+    expect(gruppen.get(id)!.note).toBe(vorher);
+    ablage.scheitert = null;
+    expect(inAblage(id)).toEqual([MUELLER]);
+  });
+
+  it('eine geänderte Ansicht, die nicht in die Ablage kommt, wirft – und landet NIE in der Beschreibung', async () => {
+    const id = await neu();
+    const vorher = gruppen.get(id)!.note;
+    ablage.scheitert = { methode: 'POST', status: 503 };
+    await expect(
+      aendereEinstellungen(id, (x) => ({ ...x, ansichten: [MUELLER] })),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(gruppen.get(id)!.note).toBe(vorher);
+    ablage.scheitert = null;
+    ablage.kategorien = [];
+    await expect(
+      aendereEinstellungen(id, (x) => ({ ...x, ansichten: [MUELLER] })),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+  });
+
+  it('Reparieren aus einer älteren Sicherung überschreibt die Ablage nicht – die alten Ansichten gelten nur als Umzug', async () => {
+    const id = await alteVeranstaltung();
+    // Ablage noch nicht eingerichtet: Die Sicherung bekommt die alten Ansichten mit (wie vor E129).
+    ablage.kategorien = [];
+    await kontaktAendern(id);
+    const alteSicherung = structuredClone(gruppen.get(id)!.felder);
+    expect(sicherungLesen(gruppen.get(id)!.felder.map((f) => f.note))?.ansichten).toEqual([
+      MUELLER,
+    ]);
+    ablage.kategorien = [{ id: ANSICHTEN_KAT, shorty: 'anmeldungen-ansichten' }];
+    await aendereEinstellungen(id, (x) => ({ ...x, ansichten: [KUECHE] }));
+    // Die Sicherung steht (z. B. nach einem Aussetzer) noch auf dem alten Stand; jemand bearbeitet die Beschreibung in CT.
+    gruppen.get(id)!.felder = alteSicherung;
+    gruppen.get(id)!.note = 'Treffpunkt ist der Parkplatz.';
+    expect((await einstellungenVon(id)).ansichten).toEqual([KUECHE]);
+    expect(inAblage(id)).toEqual([KUECHE]);
+    expect(inBeschreibung(id)).toBeUndefined();
+  });
+
+  it('jede Veranstaltung hat ihren eigenen Wert', async () => {
+    const a = await neu();
+    const b = await neu();
+    await aendereEinstellungen(a, (x) => ({ ...x, ansichten: [KUECHE] }));
+    await aendereEinstellungen(b, (x) => ({ ...x, ansichten: [MUELLER] }));
+    expect((await einstellungenVon(a)).ansichten).toEqual([KUECHE]);
+    expect((await einstellungenVon(b)).ansichten).toEqual([MUELLER]);
+  });
+
+  it('eine eigene Vorlage mit Ansichten → die neue Veranstaltung hat sie in der Ablage, nicht in der Beschreibung', async () => {
+    const id = await legeVeranstaltungAn({
+      name: 'Freizeit',
+      teamId: 7,
+      artId: 5,
+      vorlage: { ...neueEinstellungen('einfach'), ansichten: [KUECHE] },
+    });
+    expect(inBeschreibung(id)).toBeUndefined();
+    expect(inAblage(id)).toEqual([KUECHE]);
+  });
+
+  it('kopiert von einer Veranstaltung, deren Ansichten noch in der Beschreibung stehen → die Kopie zieht sie um', async () => {
+    const quelle = await alteVeranstaltung([KUECHE]);
+    const kopie = await kopiereVeranstaltung(quelle, 'Essen 2027');
+    expect(inBeschreibung(kopie)).toBeUndefined();
+    expect(inAblage(kopie)).toEqual([KUECHE]);
+  });
+
+  it('endgültig gelöscht → auch die Ansichten sind weg; scheitert das, bleibt das Löschen trotzdem gültig', async () => {
+    const id = await neu();
+    await aendereEinstellungen(id, (x) => ({ ...x, ansichten: [MUELLER] }));
+    await loeschenEndgueltig(id);
+    expect(inAblage(id)).toBeUndefined();
+    const zwei = await neu();
+    await aendereEinstellungen(zwei, (x) => ({ ...x, ansichten: [MUELLER] }));
+    ablage.scheitert = { methode: 'DELETE', status: 503 };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await loeschenEndgueltig(zwei);
+    expect(gruppen.has(zwei)).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      'Ansichten der gelöschten Veranstaltung nicht entfernt.',
+      expect.anything(),
+    );
+    warn.mockRestore();
   });
 });

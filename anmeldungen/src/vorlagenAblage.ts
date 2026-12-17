@@ -45,7 +45,7 @@ export async function eigeneVorlagen(): Promise<GespeicherteVorlage[]> {
 }
 
 /** Die Nummer der angemeldeten Person – `null`, wenn sie sich nicht klären lässt (dann zählt niemand als Ersteller). */
-async function meineNummer(): Promise<number | null> {
+export async function meineNummer(): Promise<number | null> {
   try {
     return angemeldeteId(await ctDaten<unknown>('/whoami'));
   } catch {

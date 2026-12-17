@@ -746,5 +746,10 @@ export async function modulPortImTest() {
   const o = await vi.importActual<typeof import('@ui/ct/modulPort')>('@ui/ct/modulPort');
   const { modulSuchen } = await import('@shared/ct/modulDaten');
   const port = o.modulPortFuer(() => 'anmeldungen');
-  return { ...o, modulPort: port, modulId: (wer: string) => modulSuchen(port, wer) };
+  return {
+    ...o,
+    modulPort: port,
+    versionPort: o.versionPortFuer(() => 'anmeldungen'),
+    modulId: (wer: string) => modulSuchen(port, wer),
+  };
 }

@@ -749,8 +749,9 @@ export type SpaltenFilter =
 
 /**
  * **Eine eigene Ansicht des Teams** (U3, Entwurf `r2-u3-filter-ansichten-v1`, Entscheidungsliste E2/E3): ein Reiter mit
- * Namen neben „Alle“ – Filter, Sortierung, „je Person“ und (wenn abweichend) eigene Spalten. Steht in den Einstellungen
- * der Veranstaltung wie die Spaltenwahl, nur Spaltenschlüssel und Antworten des Formulars, keine Personendaten.
+ * Namen neben „Alle“ – Filter, Sortierung, „je Person“ und (wenn abweichend) eigene Spalten. Gespeichert im Speicher
+ * der Erweiterung (`ansichtenAblage.ts`, E129) – NICHT in der öffentlich lesbaren Beschreibung: ein Suchwort oder eine
+ * Antwort kann Personenbezug haben. Im Schema bleibt das Feld, damit ältere Beschreibungen lesbar bleiben (Umzug).
  */
 export interface EigeneAnsicht {
   /** Fest, auch nach Umbenennen – der Reiter merkt sich die Ansicht daran. */
@@ -842,7 +843,10 @@ export interface OeffentlicheEinstellungen {
    * Team. Fehlt eine Ansicht = Vorgabe (`tabelle.ts`). Nur Spaltenschlüssel, keine Personendaten.
    */
   tabelle?: { anmeldung?: TabellenWahl; person?: TabellenWahl };
-  /** **Eigene Ansichten** des Teams (U3) – höchstens `ANSICHTEN_MAX`; fehlt = keine. Bei „wie frühere“ mitkopiert. */
+  /**
+   * **Eigene Ansichten** des Teams (U3) – höchstens `ANSICHTEN_MAX`; fehlt = keine. Bei „wie frühere“ mitkopiert. Liegen
+   * seit E129 im Speicher der Erweiterung; `einstellungenVon` mischt sie ein, `einstellungenSchreiben` nimmt sie heraus.
+   */
   ansichten?: EigeneAnsicht[];
   /**
    * **Nachweise** (N3b) – je eingeschalteter Nachweis-Art, wer ihn braucht (`NachweisBedarf`); fehlt = keine Art eingeschaltet.
@@ -1046,6 +1050,16 @@ const eigeneAnsichtSchema = z.object({
     .object({ anmeldung: tabellenWahlSchema.optional(), person: tabellenWahlSchema.optional() })
     .optional(),
 });
+const ansichtenSchema = z.array(eigeneAnsichtSchema).max(ANSICHTEN_MAX);
+
+/**
+ * **Eigene Ansichten prüfen** – dieselben Regeln wie in den Einstellungen, für die Ablage im Speicher der Erweiterung
+ * (`ansichtenAblage.ts`, E129). `null`, wenn etwas nicht passt – nie eine Ausnahme.
+ */
+export function ansichtenPruefen(x: unknown): EigeneAnsicht[] | null {
+  const r = ansichtenSchema.safeParse(x);
+  return r.success ? r.data : null;
+}
 
 /** Höchstens so viele Nachweis-Arten je Veranstaltung eingeschaltet (Entscheidungsliste E27: Platz der Einstellungen). */
 export const NACHWEISE_MAX = 10;
@@ -1177,7 +1191,7 @@ const einstellungenSchema = z.object({
     .object({ anmeldung: tabellenWahlSchema.optional(), person: tabellenWahlSchema.optional() })
     .optional(),
   // Seit U3: nur, wenn das Team eigene Ansichten angelegt hat (hält die Einstellungen kurz).
-  ansichten: z.array(eigeneAnsichtSchema).max(ANSICHTEN_MAX).optional(),
+  ansichten: ansichtenSchema.optional(),
   // Seit N3b: nur, wenn mindestens eine Nachweis-Art eingeschaltet ist (hält die Einstellungen kurz).
   nachweise: z.array(nachweisBedarfSchema).max(NACHWEISE_MAX).optional(),
   kopieVon: z.number().int().positive().optional(),

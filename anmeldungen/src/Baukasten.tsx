@@ -1101,7 +1101,7 @@ export function Baukasten({
         const b = bereichVon(formular, f.id) ?? 'person';
         einfuegen({ name: f.frage, feld: { ...f, zustand: 'freiwillig' }, bereich: b });
       }}
-      platz={platzBelegt({ ...e, formular, gestaltung })}
+      platz={platzBelegt({ ...e, ansichten: undefined, formular, gestaltung })}
     />
   );
   const tafelDesign = (

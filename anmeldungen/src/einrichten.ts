@@ -34,10 +34,17 @@ import {
   sichtbarerText,
   sicherungLesen,
   sicherungTeile,
+  type EigeneAnsicht,
   type OeffentlicheEinstellungen,
   type TerminAngabe,
   LEITUNG_MAX,
 } from '@shared/anmeldung/formular';
+import {
+  ansichtenMerken,
+  ansichtenUmziehenFuer,
+  ansichtenWeg,
+  gespeicherteAnsichten,
+} from './ansichtenAblage';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
 import { optionenBelegt } from '@shared/anmeldung/kontingent';
 import { zahlartenSauber } from '@shared/anmeldung/zahlung';
@@ -251,13 +258,48 @@ async function mitGemeindeAngaben(
 }
 
 /**
+ * **Die eigenen Ansichten gehören nicht in die Beschreibung** (E129 – sie ist ohne Anmeldung lesbar). Die EINE Stelle, an
+ * der beim Schreiben entschieden wird, was mit ihnen geschieht; liefert die Einstellungen für die Beschreibung:
+ * - **Unverändert** (`ansichten` fehlt oder ist genau das, was noch in der Beschreibung steht): Stehen dort alte Ansichten,
+ *   werden sie umgezogen – und erst nachdem sie nachweislich in der Ablage stehen, aus der Beschreibung genommen. Klappt das
+ *   nicht (nicht eingerichtet, kein Recht, ChurchTools antwortet nicht), bleiben sie stehen, wie sie sind, und das Speichern
+ *   geht trotzdem durch (Preise, Termin … dürfen daran nicht scheitern).
+ * - **Geändert** (Reiter, Kopie, eigene Vorlage, Rückgängig): in die Ablage (nur bei einem Unterschied, nachgelesen). Scheitert
+ *   das, wirft es, BEVOR die Beschreibung angefasst wird – neue Ansichten landen nie in der Beschreibung.
+ */
+async function ohneAnsichten(
+  id: number,
+  e: OeffentlicheEinstellungen,
+  alt: EigeneAnsicht[] | undefined,
+): Promise<OeffentlicheEinstellungen> {
+  const { ansichten, ...ohne } = e;
+  const unveraendert = ansichten === undefined || JSON.stringify(ansichten) === JSON.stringify(alt);
+  if (!unveraendert) {
+    await ansichtenMerken(id, ansichten);
+    return ohne;
+  }
+  if (!alt) return ohne;
+  return (await ansichtenUmziehenFuer(id, alt)) ? ohne : { ...ohne, ansichten: alt };
+}
+
+/**
  * **Einstellungen schreiben** (A5): unsichtbar und gepackt unter dem sichtbaren Text der Beschreibung – hat
  * jemand dort in ChurchTools eigenen Text geschrieben, bleibt er stehen. Danach die Sicherung. Beides
  * nachgelesen.
  */
-async function einstellungenSchreiben(id: number, e: OeffentlicheEinstellungen): Promise<void> {
+async function einstellungenSchreiben(
+  id: number,
+  e: OeffentlicheEinstellungen,
+  /** Welche Ansichten als „alt, nur umziehen“ zählen – fehlt: die, die noch in der Beschreibung stehen. */
+  alteAnsichten?: EigeneAnsicht[],
+): Promise<void> {
   const vorher = (await gruppe(id)).information?.note;
-  const text = alsText(await mitGemeindeAngaben(id, e), sichtbarerText(vorher));
+  const beschreibung = await ohneAnsichten(
+    id,
+    e,
+    alteAnsichten ?? einstellungenLesen(vorher)?.ansichten,
+  );
+  const text = alsText(await mitGemeindeAngaben(id, beschreibung), sichtbarerText(vorher));
   await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ note: text }) });
   if ((await gruppe(id)).information?.note !== text)
     throw new NichtUebernommen('die Einstellungen');
@@ -318,7 +360,8 @@ export async function reparieren(id: number): Promise<OeffentlicheEinstellungen 
   const e = sicherungLesen([...(await feldNotizen(id)).values()]);
   if (!e) return null;
   try {
-    await einstellungenSchreiben(id, e);
+    // Ansichten aus der Sicherung sind ein alter Stand: nur umziehen, nie einen Wert in der Ablage überschreiben (E129).
+    await einstellungenSchreiben(id, e, e.ansichten);
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 403)) throw err;
   }
@@ -513,6 +556,17 @@ export async function bildEntfernen(id: number): Promise<void> {
  * Einstellungen, wird aus der Sicherung repariert.
  */
 export async function einstellungenVon(id: number): Promise<OeffentlicheEinstellungen> {
+  const [e, gespeichert] = await Promise.all([
+    einstellungenAusBeschreibung(id),
+    gespeicherteAnsichten(id),
+  ]);
+  // E129: Die eigenen Ansichten stehen in der Ablage der Erweiterung; gibt es dort (noch) keinen Wert, gelten die alten
+  // aus der Beschreibung. Ein vorübergehender Fehler beim Lesen wirft (`gespeicherteAnsichten`) – nie „keine Ansichten“.
+  return gespeichert ? { ...e, ansichten: gespeichert } : e;
+}
+
+/** Die Einstellungen aus der Beschreibung (oder der Sicherung) – ohne die Ansichten aus der Ablage. */
+async function einstellungenAusBeschreibung(id: number): Promise<OeffentlicheEinstellungen> {
   const note = (await gruppe(id)).information?.note;
   const e = einstellungenLesen(note);
   if (e) {
@@ -595,11 +649,27 @@ export async function legeVeranstaltungAn(a: {
   const vorlage = typeof a.vorlage === 'string' ? neueEinstellungen(a.vorlage) : a.vorlage;
   // Verwendungszweck gleich mit dem Namen der Veranstaltung („Gemeindeessen [Nachname]“, A4).
   const zweck = `${a.name.slice(0, ZWECK_MAX - NACHNAME.length - 1)} ${NACHNAME}`;
-  const e = { ...vorlage, bezahlung: { ...vorlage.bezahlung, zweck } };
+  // Die Ansichten einer eigenen Vorlage kommen erst zum Schluss in die Ablage (E129, `ansichtenNachziehen`).
+  const { ansichten, ...ohne } = vorlage;
+  const e = { ...ohne, bezahlung: { ...vorlage.bezahlung, zweck } };
   await einstellungenSchreiben(id, e);
   await ohneBestaetigungsmail(id);
   await einstellungenSchreiben(id, { ...e, ctFelder: await systemfelderAnlegen(id) });
+  await ansichtenNachziehen(id, ansichten);
   return id;
+}
+
+/**
+ * **Die Ansichten einer neuen Veranstaltung** (eigene Vorlage, „wie eine frühere“) in die Ablage – erst, wenn die
+ * Veranstaltung samt Einstellungen steht. Scheitert es (Ablage nicht eingerichtet, ChurchTools antwortet nicht), fehlen der
+ * neuen Veranstaltung nur die Ansichten; die Vorlage bzw. die frühere Veranstaltung behält ihre. Nie eine halb angelegte
+ * Veranstaltung wegen einer Ansicht.
+ */
+async function ansichtenNachziehen(id: number, ansichten: EigeneAnsicht[] | undefined) {
+  if (!ansichten?.length) return;
+  await ansichtenMerken(id, ansichten).catch((x: unknown) =>
+    console.warn('Ansichten der neuen Veranstaltung nicht übernommen.', x),
+  );
 }
 
 interface FeldRoh {
@@ -636,6 +706,9 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
   await einstellungenSchreiben(id, {
     // Ohne Datum (die Kopie fände sonst „gestern“ statt) – und ohne „verschoben“ der Vorlage (K1).
     ...mitGewaehltemTermin(quelle, null),
+    // E129: ChurchTools kopiert die Ablage der Erweiterung nicht – die Ansichten kommen danach (`ansichtenNachziehen`).
+    // Stehen in der kopierten Beschreibung noch alte, zieht `einstellungenSchreiben` sie für die Kopie um.
+    ansichten: undefined,
     // R2-1: Die Leitung der Vorlage ist nicht die der Kopie – sonst bliebe sie bei einem Lese-Aussetzer stehen.
     leitung: undefined,
     // A9-2a: Der eigene Mailtext steht in den Routinen der Vorlage – die kopiert ChurchTools nicht mit.
@@ -646,6 +719,7 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
       zweck: zweckMitNeuemNamen(quelle.bezahlung.zweck, quellName, name),
     },
   });
+  await ansichtenNachziehen(id, quelle.ansichten);
   return id;
 }
 
@@ -1190,6 +1264,8 @@ export async function loeschenEndgueltig(id: number): Promise<void> {
     (e: unknown) => !(e instanceof ApiError && e.status === 404),
   );
   if (noch) throw new NichtUebernommen('das Löschen');
+  // E129: Mit der Beschreibung verschwanden früher auch die Ansichten – jetzt stehen sie in der Ablage. Wirft nie.
+  await ansichtenWeg(id);
 }
 
 // ── Rückgängig ──────────────────────────────────────────────────────────────────────────────────

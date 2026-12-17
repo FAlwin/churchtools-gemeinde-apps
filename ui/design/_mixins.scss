@@ -401,3 +401,9 @@
 @mixin fuellung-null {
   background: var(--text3);
 }
+
+// Der freie Rest einer Anteil-Säule: zarte rote Fläche mit feinem Rand (Dienstplaner-Statistik, `SaeulenReihe` mit `anteil`).
+@mixin fuellung-rest {
+  background: color-mix(in srgb, var(--red) 14%, var(--surface2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 30%, transparent);
+}

@@ -2113,7 +2113,7 @@ den Schlüssel auf diesem Rechner.
 
 1. **Planen › Auswertung**, „Nächste 3 Monate“: Unter der Personenliste steht „Statistik“ mit „Offene Plätze je Dienst“, „Plätze je Monat“ und „Wie ist es verteilt?“ – in dieser Reihenfolge. In der Summenzeile oben führt „Zur Statistik“ dorthin.
 2. Die Zahl der freien Plätze je Dienst stimmt mit den roten, gestrichelten Plätzen in der **Matrix** überein (gleicher Zeitraum, gleiche Gruppe).
-3. **Plätze je Monat:** besetzt ist blau, frei rot gestrichelt. Eine Säule antippen (und mit Tab + Eingabe) → der Satz darunter nennt den Monat genau. Ein angebrochener Monat am Rand steht als „… ab 16.“ bzw. „… bis 16.“ unter „Angebrochene Monate“.
+3. **Plätze je Monat:** alle Säulen sind gleich hoch, das Blau ist der besetzte Anteil, der Rest eine zarte rote Fläche; darüber steht „N frei“ bzw. „N leer“ (rot, wenn mehr leer als besetzt), bei vollen Monaten „voll“. Die Überschriften sind fett. Eine Säule antippen (und mit Tab + Eingabe) → der Satz darunter nennt den Monat genau. Ein angebrochener Monat am Rand steht als „… ab 16.“ bzw. „… bis 16.“ unter „Angebrochene Monate“.
 4. **Entwurf:** In der Matrix einen freien Platz per Entwurf füllen → in der Statistik sinken die offenen Plätze um 1; den Monat antippen → im Satz darunter steht „(1 als Entwurf)“. Den Entwurf verwerfen → alles wie vorher.
 5. **Wie ist es verteilt?** Eine Säule antippen → die Namen dazu. Pausierte ohne Einsatz fehlen. „Je Tag nur einmal zählen“ (Filter › Anzeige) an → die Verteilung ändert sich, die Plätze nicht.
 6. Der **laufende Monat** („Dezember“ o. ä.): Überschrift mit dem Zusatz „Offene Plätze: nur die n kommenden Termine“, die Monatssäule zählt den ganzen Monat.

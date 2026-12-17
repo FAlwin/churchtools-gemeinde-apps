@@ -462,7 +462,7 @@ eine Dienstgruppe oder „Alle Gruppen zusammen“ (gemerkt je Gerät; ohne Wahl
   gezeigt von `dienstplaner/src/Statistik.tsx`; der Link „Zur Statistik“ steht in der Summenzeile). Drei Karten, ohne Wahl und ohne Knopf:
   - **Offene Plätze je Dienst** (bei „Alle Gruppen zusammen“ je Gruppe): Plätze, die in kommenden Terminen noch frei sind; im Rückblick
     „Leer gebliebene Plätze“. Ein Zeitraum mit vergangenen **und** kommenden Terminen zählt hier nur die kommenden (steht als Satz da).
-  - **Plätze je Monat:** Säule je Monat, besetzt blau, frei oder leer geblieben rot gestrichelt; Antippen (oder Tastatur) zeigt den Monat genau.
+  - **Plätze je Monat:** Säule je Monat, alle gleich hoch: das Blau ist der besetzte Anteil, der Rest bleibt als zarte rote Fläche, darüber steht „N frei“/„N leer“ (rot, wenn mehr leer als besetzt; „voll“, wenn nichts offen ist; bei über 7 Monaten nur die Zahl); Antippen (oder Tastatur) zeigt den Monat genau.
     Angebrochene Monate am Rand des Zeitraums stehen als Satz („Dezember ab 16.“). Abgesagte Termine fehlen.
   - **Wie ist es verteilt?** Wie viele Personen wie oft dran sind („0×, 1×, 2× …“, ab 9 Einsätzen in Stufen) und welcher Anteil der Einsätze auf das
     obere Drittel der Personen fällt. Hier – und nur hier – wirkt „Je Tag nur einmal zählen“. Ruhende Pausierte zählen nicht mit. Laden die Mitglieder noch oder

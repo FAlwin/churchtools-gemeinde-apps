@@ -65,11 +65,22 @@ function MonatsKarte({ s }: { s: StatistikDaten }) {
       <SaeulenReihe
         titel="Plätze je Monat"
         eng={viele}
+        anteil
         gewaehlt={gewaehlt}
         onWahl={setGewaehlt}
         spalten={s.monate.map((m) => ({
           schluessel: m.monat,
           zahl: m.frei,
+          // Über der Säule: wie viele Plätze offen sind – ausgeschrieben, solange Platz ist; bei vielen Monaten nur die Zahl.
+          zahlText:
+            m.besetzt + m.frei === 0
+              ? '–'
+              : viele
+                ? String(m.frei)
+                : m.frei === 0
+                  ? 'voll'
+                  : `${m.frei} ${s.rueckblick ? 'leer' : 'frei'}`,
+          warnung: m.frei > m.besetzt,
           teile: [
             { art: 'besetzt', wert: m.besetzt },
             { art: 'frei', wert: m.frei },
@@ -90,7 +101,7 @@ function MonatsKarte({ s }: { s: StatistikDaten }) {
       <Legende
         punkte={[
           { art: 'besetzt', text: 'Besetzt' },
-          { art: 'frei', text: `${freiText[0].toUpperCase()}${freiText.slice(1)} (Zahl darüber)` },
+          { art: 'rest', text: `${freiText[0].toUpperCase()}${freiText.slice(1)} (Zahl darüber)` },
         ]}
       />
       <p className={styles.ablese} aria-live="polite">

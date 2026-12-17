@@ -1916,48 +1916,48 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
 
 </details>
 
-### TF-ABLAUF-63 · Dienstplaner: Einstellungen › Zauberstab (Ziel je Person)
+### TF-ABLAUF-63 · Dienstplaner: Einstellungen › Zauberstab (Wie oft je Person)
 
 **Das brauchst du:** Die Test-Instanz, ein Planer-Konto (Test: Alwin) mit Recht „Dienstplaner: Einstellungen“ bearbeiten, eine Dienstgruppe mit
 mindestens drei Mitgliedern (Test: Technik), ein Konto ohne Planer-Recht. **Nichts davon auf der Live-Instanz.**
 
-**Das muss passieren:** Planer stellen je Dienstgruppe ein Ziel je Person ein; es wird gespeichert und nichts wird überschrieben.
+**Das muss passieren:** Planer stellen je Dienstgruppe „Wie oft je Person“ ein; es wird gespeichert und nichts wird überschrieben.
 
 1. Als **Planer** **Einstellungen** öffnen: Die Zeile **„Zauberstab“** steht im Block der Dienstgruppe nach „Erinnerungen per Mail“; ein Tipp öffnet die Unterseite. Als Konto **ohne** Planer-Recht fehlt er.
-2. Dienstgruppe wählen (Technik): Jede Regel ist eine Karte mit ihrem Schalter. **„Ziel je Person“** ist aus, darunter steht nichts weiter. Ganz unten klappt **„Wie funktioniert das?“** die Erklärungen auf und **„Erklärung verbergen“** wieder zu.
-3. „Ziel je Person“ einschalten: **„Für alle“** mit zwei Zahlfeldern („… bis …“), **„Zeitraum“** (3 Monate vorgewählt) und **„Zwei Dienste am Tag“** („zählen einmal“) erscheinen. Eine Liste aller Mitglieder gibt es nicht, nur Personen mit eigenen Werten stehen da. **„+ Andere Werte für eine Person“** öffnet ein Fenster mit den übrigen Mitgliedern; nach der Wahl steht die Person mit leeren Feldern da (grau: die Werte für alle), der Cursor im ersten Feld. Am Handy sieht alles gleich aus, nichts ragt über den Rand.
-4. Mindestwert 1, Höchstwert 3 setzen, bei einer Person Mindestwert 2: Die Leiste unten zählt „1 Änderung“ je Bereich, **„Speichern“** schreibt genau einmal; danach ist die Leiste weg.
-5. Mindestwert über den Höchstwert setzen (auch bei einer Person gegen den Wert für alle): Hinweis „Der Mindestwert ist größer als der Höchstwert.“ am Feld, **„Speichern“ ist gesperrt**.
+2. Dienstgruppe wählen (Technik): Jede Regel ist eine Karte mit ihrem Schalter. **„Wie oft je Person“** ist aus, darunter steht nichts weiter. Ganz unten klappt **„Wie funktioniert das?“** die Erklärungen auf und **„Erklärung verbergen“** wieder zu.
+3. „Wie oft je Person“ einschalten: **„Gezählt je“** mit − / + („3 Monate“, darunter „jetzt Okt–Dez, dann Jan–Mär …“), **„ab“** (Startmonat), **„Mindestens“**, **„Höchstens“** („keine Grenze“) und **„Zwei Dienste am selben Tag“** erscheinen. Länge auf 5 Monate: Es kommt ein **Startjahr** dazu; wieder auf 4: es verschwindet. **Höchstens** auf 0 und weiter −: „keine Grenze“; + von dort setzt den Mindestwert (mindestens 1). Eine Liste aller Mitglieder gibt es nicht, nur **„Ausnahmen“** mit eigenen Werten. **„+ Ausnahme für eine Person“** öffnet ein Fenster mit den übrigen Mitgliedern; nach der Wahl öffnet das Fenster der Person („Andere Werte als für alle (mind. … · max. …)“). Am Handy sieht alles gleich aus, nichts ragt über den Rand.
+4. Mindestens 1, Höchstens 3 setzen, bei einer Person im Fenster („Ändern“) Mindestens 2; „Fertig“, die Zeile zeigt „mind. 2-mal · max. 3-mal“: Die Leiste unten zählt „1 Änderung“ je Bereich, **„Speichern“** schreibt genau einmal; danach ist die Leiste weg.
+5. Mindestens über Höchstens setzen (auch bei einer Person gegen den Wert für alle; der Hinweis steht in ihrer Zeile und im Fenster): Hinweis „Der Mindestwert ist größer als der Höchstwert.“ am Feld, **„Speichern“ ist gesperrt**.
 6. Seite neu laden: Die Werte stehen wie gespeichert. In ChurchTools (Dienstplaner › Einstellungen) steht ein Wert `dienstplaner-zauberstab-<ID>`; die Dienstgruppe Musik bleibt unberührt.
 7. Zweites Konto speichert vorher eine andere Fassung: Beim Speichern kommt „… hat das inzwischen geändert – nichts überschrieben“ und der neue Stand steht da.
 8. Dienstgruppe wechseln mit ungespeicherter Änderung: Rückfrage „Verwerfen und wechseln“ / „Abbrechen“.
 9. Eine Person mit eigenen Werten aus der Gruppe nehmen (oder in der Demo: Anna Klassen): Sie steht unten in der Liste mit „nicht in der Gruppe“, ihren Namen holt die App aus ChurchTools. **✕** nimmt sie heraus; nach dem Speichern gelten für sie die Werte für alle.
-10. Bei einer Person beide Felder leeren: Die Zeile bleibt beim Tippen stehen. Speichern: Sie ist weg. Eine über „+“ gewählte Person ohne Werte zählt nicht als Änderung und wird nicht gespeichert.
-11. In „Für alle“ Text statt einer Zahl eintippen und das Ziel ausschalten: „Speichern“ ist gesperrt, und in der Karte steht, dass noch ein Wert ungültig ist.
+10. Eine über „+ Ausnahme für eine Person“ gewählte Person, deren Fenster ohne Änderung mit „Fertig“ geschlossen wird, hat keine Zeile und zählt nicht als Änderung. **✕** an einer Zeile setzt die Person zurück auf „wie alle“.
+11. Mindestens über Höchstens setzen und „Wie oft je Person“ ausschalten: „Speichern“ ist gesperrt, und in der Karte steht, dass noch ein Wert ungültig ist.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
 - **Betrifft:** `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/Erklaerung.tsx`, `dienstplaner/src/useZauberRegeln.ts`, `dienstplaner/src/ladeZauberRegeln.ts`, `dienstplaner/src/EinstellungenSeite.tsx`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberRegelnSpeicher.ts`
 - **Automatisiert:** ja – `dienstplaner/src/EinstellungenSeite.zauberstab.test.tsx` (Lesen, Speichern genau einmal im Speicherformat, Prüfung min ≤ max, jeder Fehlerzweig einzeln, Gruppenwechsel, andere Werte je Person, Personen „nicht in der Gruppe“, Erklärung), `shared/dienstplan/zauberRegelnFormular.test.ts`, `shared/dienstplan/zauberRegelnSpeicher.test.ts`; von Hand bleibt das echte Speichern in ChurchTools
-- **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt und von Alwin abgenommen 16.12.2026; EO-2 (17.12.2026): kompakte Karten, nur Personen mit eigenen Werten – in der Test-Instanz noch nicht geprüft
+- **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt und von Alwin abgenommen 16.12.2026; EO-2 (17.12.2026): kompakte Karten, nur Personen mit eigenen Werten; EO-2b (17.12.2026): Plus/Minus, freier Zeitraum je N Monate ab Startmonat, Ausnahmen im Fenster – in der Test-Instanz noch nicht geprüft
 
 </details>
 
-### TF-ABLAUF-64 · Dienstplaner: Ziel je Person in Personen, „Wer kann?“ und Zauberstab
+### TF-ABLAUF-64 · Dienstplaner: „Wie oft je Person“ in Personen, „Wer kann?“ und Zauberstab
 
-**Das brauchst du:** Die Test-Instanz mit eingeschaltetem Ziel für eine Dienstgruppe (TF-ABLAUF-63: z. B. Technik, 3 Monate, je Tag, 1 bis 2), mehrere
+**Das brauchst du:** Die Test-Instanz mit eingeschaltetem „Wie oft je Person“ für eine Dienstgruppe (TF-ABLAUF-63: z. B. Technik, 3 Monate, je Tag, 1 bis 2), mehrere
 Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleichen. Alternativ die Demo (`…/ccm/dienstplaner/?demo`, Technik, Ansicht „Personen“). **Nichts davon auf der Live-Instanz.**
 
 **Das muss passieren:** Alle drei Stellen zeigen dieselbe Zahl; ohne Regel ändert sich nichts.
 
-1. **Planen › Personen**, Dienstgruppe mit Regel: Die Spalte **„Einsätze“** zeigt `1/2` statt der einfachen Zahl. Wer unter dem Mindestwert liegt, hat einen **gestrichelten** Rahmen, wer über dem Höchstwert liegt, ist **orange**, sonst schlicht. Im Blockkopf steht **„Ziel Okt–Dez“** (der Zeitraum des Quartals). Ein Tipp/Zeigen auf die Zahl nennt es im Klartext („Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2“).
-2. Eine Dienstgruppe **ohne** Regel: Die Spalte zeigt wie vorher die einfache Zahl, kein „Ziel …“ im Kopf.
+1. **Planen › Personen**, Dienstgruppe mit Regel: Die Spalte **„Einsätze“** zeigt `1/2` statt der einfachen Zahl. Wer unter dem Mindestwert liegt, hat einen **gestrichelten** Rahmen, wer über dem Höchstwert liegt, ist **orange**, sonst schlicht. Im Blockkopf steht **„Wie oft: Okt–Dez“** (der Zeitraum des Quartals). Ein Tipp/Zeigen auf die Zahl nennt es im Klartext („Oktober bis Dezember 2026: 1 Diensttag, Vorgabe mindestens 2“).
+2. Eine Dienstgruppe **ohne** Regel: Die Spalte zeigt wie vorher die einfache Zahl, kein „Wie oft: …“ im Kopf.
 3. Zeitraum so wählen, dass er ins nächste Quartal reicht: Im Kopf steht „ab TT.MM. neu“ – ab da beginnt für die Zahl ein neuer Block.
 4. **„Wer kann?“** an einem freien Platz der Dienstgruppe: Hinter jeder Person steht „· 1/2 Okt–Dez“ in derselben Farbe; niemand wird dadurch gesperrt. Dasselbe in der **Termin-Ansicht** (Termin öffnen, „frei“ antippen).
-5. **Zauberstab** (Matrix oder Termin-Ansicht) öffnen: Das Band nennt die Regel („Eigene Regeln: …“). Wer den Höchstwert erreicht hat, steht unter **„Passt eher nicht“** mit „schon 2 Diensttage Okt–Dez (höchstens 2)“, bei Höchstwert 0 mit „laut Ziel nie vorschlagen“. Wer **unter dem Mindestwert** liegt, wird vor Personen mit besserem Punktestand **vorgeschlagen** („noch 1 bis zum Ziel (1/2 Okt–Dez)“). Ohne Regel schlägt er wie bisher nach Punkten vor.
+5. **Zauberstab** (Matrix oder Termin-Ansicht) öffnen: Das Band nennt die Regel („Eigene Regeln: …“). Wer den Höchstwert erreicht hat, steht unter **„Passt eher nicht“** mit „schon 2 Diensttage Okt–Dez (höchstens 2)“, bei Höchstwert 0 mit „laut „Wie oft je Person“ nie vorschlagen“. Wer **unter dem Mindestwert** liegt, wird vor Personen mit besserem Punktestand **vorgeschlagen** („bis zum Mindestwert (1/2 Okt–Dez)“). Ohne Regel schlägt er wie bisher nach Punkten vor.
 6. Wählt man im Fenster von Hand dieselbe Person für einen zweiten Platz, zählt das mit (die Person rutscht beim Höchstwert in „Passt eher nicht“).
-7. Gelingt das Laden der Einsätze eines Blocks nicht (Netz aus): „Personen“ zeigt `?` und „Einsätze Okt–Dez nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass das Ziel gerade nicht greift. Nichts bricht ab.
+7. Gelingt das Laden der Einsätze eines Blocks nicht (Netz aus): „Personen“ zeigt `?` und „Einsätze Okt–Dez nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass „Wie oft je Person“ gerade nicht greift. Nichts bricht ab.
 8. Regeln nicht lesbar (Lesefehler beim Speicher): Das Fenster nennt es und rechnet **ohne** eigene Regeln wie in ChurchTools.
 9. Mit **„alten Entwürfen“** (Band oben in Planen, Termin vorbei, nie gesendet): Sie zählen **nicht** – die Zahl in „Personen“ und im Zauberstab ist dieselbe wie nach „Alle verwerfen“.
 
@@ -1976,11 +1976,11 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 
 **Das muss passieren:** Wer zu oft hintereinander dran wäre, wird markiert und nicht vorgeschlagen; ohne die Regel ändert sich nichts.
 
-1. **Einstellungen › Zauberstab**, Dienstgruppe wählen (Überschrift der Übersicht): Unter dem Ziel steht der Schalter **„Nicht zu oft hintereinander“** (aus). Einschalten: **„Höchstens in Folge [2] Termine“** erscheint. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen (Überschrift der Übersicht): Unter „Wie oft je Person“ steht der Schalter **„Nicht zu oft hintereinander“** (aus). Einschalten: **„Höchstens in Folge [2] Termine“** erscheint. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
 2. **Planen › Personen:** Wer zum 3. Mal in Folge dran ist, trägt **„»3“** am Namen im Termin (nur über der Grenze); die Legende nennt es. Die Gruppe ohne Regel zeigt nichts.
 3. **Matrix** (und am Handy der Plan, und die Termin-Ansicht): dasselbe „»3“ am Namen des Platzes.
 4. **„Wer kann?“** an einem freien Platz: Wer schon 2 Termine in Folge hat, steht mit **„· schon 2 in Folge“** orange gerahmt da; ist ein Nachbar danach beteiligt, steht „· wären 3 in Folge“. Die Person bleibt wählbar.
-5. **Zauberstab:** Das Band nennt „höchstens 2 in Folge“ (zusammen mit dem Ziel, falls an). Die Person steht unter „Passt eher nicht“ mit „schon 2 Termine in Folge (höchstens 2)“ bzw. „wären 3 Termine in Folge (höchstens 2)“ und wird nicht vorgeschlagen.
+5. **Zauberstab:** Das Band nennt „höchstens 2 in Folge“ (zusammen mit „Wie oft je Person“, falls an). Die Person steht unter „Passt eher nicht“ mit „schon 2 Termine in Folge (höchstens 2)“ bzw. „wären 3 Termine in Folge (höchstens 2)“ und wird nicht vorgeschlagen.
 6. Schlägt das Nachladen der Termine davor/danach fehl (Netz aus): „Personen“ zeigt kein „»“, aber den Hinweis „nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass die Regel gerade nicht greift.
 7. Schalter wieder aus und speichern: alles wie vorher, kein „»“, kein Hinweis.
 
@@ -2039,10 +2039,10 @@ den Schlüssel auf diesem Rechner.
 1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter „Nicht zu oft hintereinander“ steht der Schalter **„Wichtige Termine zuerst planen“** (aus). Einschalten: Ein Feld (Platzhalter „Wort im Namen, z. B. Ostern“) mit **„Hinzufügen“** erscheint.
 2. Ein Stichwort eintippen und mit **Enter** oder „Hinzufügen“ aufnehmen: Es steht als Wort mit ✕ da. Ein zu kurzes (1 Zeichen), zu langes (über 40), doppeltes (auch in anderer Schreibweise) oder das 21. Stichwort: Fehlertext am Feld, nichts wird aufgenommen. ✕ entfernt ein Wort. Speichern.
 3. **Planen › Matrix** (und „Personen“ und am Handy der Plan): Im Kopf der Termine, deren Name das Stichwort enthält, steht ein blaues **„zuerst“**. Eine Dienstgruppe ohne Regel zeigt nichts; vergangene Termine auch nicht. Zeigt der Plan mehrere planbare Dienstgruppen, steht „zuerst: Technik“ bzw. „zuerst: Technik, Musik“. In „Personen“ erklärt die Legende „zuerst“ und „später“.
-4. **Zauberstab** für die Gruppe öffnen: Das Band nennt „… · <Stichwort> zuerst“. Jeder Termin trägt am Kopf eine kleine Auswahl **zuerst · normal · später** (der Stichwort-Termin steht auf „zuerst“). Die Liste bleibt nach Datum geordnet. Wer sonst schon sein Ziel erreicht hätte, wird dem wichtigen Termin zugewiesen.
+4. **Zauberstab** für die Gruppe öffnen: Das Band nennt „… · <Stichwort> zuerst“. Jeder Termin trägt am Kopf eine kleine Auswahl **zuerst · normal · später** (der Stichwort-Termin steht auf „zuerst“). Die Liste bleibt nach Datum geordnet. Wer sonst schon seine Grenze erreicht hätte, wird dem wichtigen Termin zugewiesen.
 5. Die Auswahl eines Termins ändern (z. B. einen anderen auf **„später“**): Die Vorschläge werden sofort neu gerechnet, von Hand gewählte Namen bleiben. Fenster schließen und wieder öffnen: Die Wahl ist gemerkt, im Kopf der Termine steht „später“ (grau).
 6. Das Merken scheitert (Netz aus beim Wählen): Die Wahl gilt im Fenster weiter, darunter steht **„Nicht gemerkt – gilt nur für dieses Mal.“** mit dem Grund. Nach dem Schließen ist sie weg.
-7. Eine Wahl im Fenster treffen, dann in den Einstellungen etwas anderes ändern (z. B. die Folge) und speichern: Die Wahl am Termin bleibt. Umgekehrt löscht das Fenster weder Ziel, noch Folge, noch die Stichwörter.
+7. Eine Wahl im Fenster treffen, dann in den Einstellungen etwas anderes ändern (z. B. die Folge) und speichern: Die Wahl am Termin bleibt. Umgekehrt löscht das Fenster weder „Wie oft je Person“, noch Folge, noch die Stichwörter.
 8. Schalter wieder aus und speichern: Kein „zuerst“/„später“ mehr, keine Auswahl im Fenster, der Zauberstab rechnet wie vorher. Wieder einschalten: Die Wahlen stehen noch da.
 
 <details><summary>Technisches</summary>

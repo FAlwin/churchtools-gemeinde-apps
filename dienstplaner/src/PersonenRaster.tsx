@@ -709,7 +709,7 @@ export function PersonenRaster({
     );
   };
 
-  /** Der stille Hinweis „Ziel Okt–Dez“ im Blockkopf – und „Nochmal“, wenn der Block nicht ankam. */
+  /** Der stille Hinweis „Wie oft: Okt–Dez“ im Blockkopf – und „Nochmal“, wenn der Block nicht ankam. */
   const zielHinweis = (b: RasterBlock) => {
     const g = b.dienst.dienstgruppeId;
     const st = ziel && g !== null && termine.length > 0 ? ziel.blockStand(g, termine[0].tag) : null;
@@ -726,7 +726,7 @@ export function PersonenRaster({
     const danach = termine.find((t) => t.tag > st.block.bis);
     return (
       <span className={styles.blockHinweis}>
-        Ziel {st.block.name}
+        Wie oft: {st.block.name}
         {danach && ` · ab ${danach.tag.slice(8, 10)}.${danach.tag.slice(5, 7)}. neu`}
       </span>
     );

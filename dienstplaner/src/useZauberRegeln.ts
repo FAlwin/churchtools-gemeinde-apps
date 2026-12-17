@@ -37,6 +37,8 @@ export interface ZauberAnschluss {
   ich: { personId: number; name: string };
   /** Die Dienstgruppen, die man planen darf – dieselbe Liste wie bei den Erinnerungen. */
   gruppen: readonly Dienstgruppe[];
+  /** „Heute“ in der Gemeinde (`JJJJ-MM-TT`, App: `heuteImKalender()`) – für „jetzt Okt–Dez, dann …“ und das Startjahr. */
+  heute: string;
   /** Die Mitglieder der Dienstgruppe (ChurchTools-Gruppen ihrer Dienste). Ohne: nur die Werte für alle. */
   mitglieder?: (dienstgruppeId: number) => Promise<ZauberMitglied[]>;
   /**
@@ -121,7 +123,7 @@ export function useZauberRegeln(a: ZauberAnschluss | undefined, gruppeVon: numbe
   const entwurf: ZauberEntwurf | null = lese
     ? bearb?.fuer === lese
       ? bearb.wert
-      : entwurfVon(lese.inhalt)
+      : entwurfVon(lese.inhalt, a ? Number(a.heute.slice(0, 4)) : undefined)
     : null;
   const geprueft = entwurf ? regelnAusEntwurf(entwurf) : null;
   const fehler: ZauberFehler = geprueft?.fehler ?? {};
@@ -232,6 +234,7 @@ export function useZauberRegeln(a: ZauberAnschluss | undefined, gruppeVon: numbe
     /** Ein Stichwort ist entfernt worden: ein alter Fehler zum Eintippen gilt nicht mehr. */
     wortFehlerLoeschen: () => setWortFehler(null),
     speichern,
+    heute: a?.heute ?? '',
     mitglieder: alle,
     mitgliederLaedt: mitglieder.stand.art === 'laedt' && mitgliederFn !== undefined,
     mitgliederFehler: mitglieder.stand.art === 'fehler',

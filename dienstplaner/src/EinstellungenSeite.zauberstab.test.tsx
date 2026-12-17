@@ -29,9 +29,9 @@ vi.mock('./ladePropresenter', () => ({
 }));
 
 /**
- * **Abschnitt „Zauberstab“ in den Einstellungen** (Z1-1): wer ihn sieht, was „Speichern“ schreibt (genau ein Aufruf mit den Regeln
- * im Speicherformat), die Prüfung vor dem Speichern und die Fehlerzweige – jeder einzeln. Das Rechnen prüfen
- * `zauberRegelnFormular.test.ts` und `zauberRegeln.test.ts`.
+ * **Abschnitt „Zauberstab“ in den Einstellungen** (Z1-1, „Wie oft je Person“ seit EO-2b): wer ihn sieht, was „Speichern“
+ * schreibt (genau ein Aufruf mit den Regeln im Speicherformat), die Prüfung vor dem Speichern, die Ausnahmen je Person
+ * und die Fehlerzweige – jeder einzeln. Das Rechnen prüfen `zauberRegelnFormular.test.ts` und `zauberRegeln.test.ts`.
  */
 const ICH = { personId: 1, name: 'Alwin Friesen' };
 const BEA = { personId: 2, name: 'Bea' };
@@ -142,30 +142,47 @@ const gruppeWaehlen = (name: string) => {
   fireEvent.click(screen.getByRole('option', { name }));
 };
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
-const schalter = () => screen.getByRole('button', { name: 'Ziel je Person' });
+const schalter = () => screen.getByRole('button', { name: 'Wie oft je Person' });
 const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
-const feld = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
-const standardFeld = (wort: 'mindestens' | 'höchstens') =>
-  screen.getByLabelText<HTMLInputElement>(wort);
-const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
-const zeitraum = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Zeitraum' });
+/** Ein − Wert + der Seite: die Knöpfe („{label} weniger/mehr“) und der Text dazwischen. */
+const knopf = (label: string, richtung: 'weniger' | 'mehr') =>
+  screen.getByRole<HTMLButtonElement>('button', { name: `${label} ${richtung}` });
+const mehr = (label: string, mal = 1) => {
+  for (let i = 0; i < mal; i++) fireEvent.click(knopf(label, 'mehr'));
+};
+const weniger = (label: string, mal = 1) => {
+  for (let i = 0; i < mal; i++) fireEvent.click(knopf(label, 'weniger'));
+};
+const wert = (label: string) =>
+  screen.getByRole('group', { name: label }).textContent?.replace(/[−+]/g, '');
 const zweiDienste = () =>
-  screen.getByRole<HTMLSelectElement>('combobox', { name: 'Zwei Dienste am Tag' });
-const personenListe = () => screen.queryByRole('list', { name: 'Andere Werte je Person' });
-/** „+ Andere Werte für eine Person“ → im Fenster eine Person wählen. */
+  screen.getByRole<HTMLSelectElement>('combobox', { name: 'Zwei Dienste am selben Tag' });
+const startmonat = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Startmonat' });
+const startjahr = () => screen.queryByRole<HTMLSelectElement>('combobox', { name: 'Startjahr' });
+const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
+const personenListe = () => screen.queryByRole('list', { name: 'Ausnahmen je Person' });
+/** Die Zeile einer Person in der Liste der Ausnahmen. */
+const zeileVon = (name: string) =>
+  within(screen.getByRole('list', { name: 'Ausnahmen je Person' }))
+    .getByText(name)
+    .closest('li')!;
+/** „+ Ausnahme für eine Person“ → im Fenster eine Person wählen (danach ist das Fenster der Person offen). */
 const personDazu = async (name: string) => {
-  fireEvent.click(await screen.findByRole('button', { name: '+ Andere Werte für eine Person' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ Ausnahme für eine Person' }));
   fireEvent.click(
-    within(await screen.findByRole('dialog', { name: 'Andere Werte für …' })).getByRole('button', {
+    within(await screen.findByRole('dialog', { name: 'Ausnahme für …' })).getByRole('button', {
       name,
     }),
   );
+  return screen.findByRole('dialog', { name });
 };
-/** Der Abschnitt ist gelesen und aufgeklappt (Ziel an). */
+const fertig = (fenster: HTMLElement) =>
+  fireEvent.click(within(fenster).getByRole('button', { name: 'Fertig' }));
+/** Der Abschnitt ist gelesen und aufgeklappt („Wie oft je Person“ an). */
 const aufgeklappt = async () => {
   await abschnitt();
-  await screen.findByRole('combobox', { name: 'Zeitraum' });
+  await screen.findByRole('group', { name: 'Länge' });
 };
 
 afterEach(() => {
@@ -204,50 +221,74 @@ describe('Wer den Bereich sieht', () => {
 });
 
 describe('Lesen und Einstellen', () => {
-  it('aus (kein Wert): nur der Schalter; an: für alle, Zeitraum und Zählart – und keine Liste der ganzen Dienstgruppe', async () => {
+  it('aus (kein Wert): nur der Schalter; an: Länge, ab, Mindestens, Höchstens und Zählart – und keine Liste der ganzen Dienstgruppe', async () => {
     zeige();
     await abschnitt();
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
     expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Länge' })).toBeNull();
     fireEvent.click(schalter());
     await aufgeklappt();
-    expect(zeitraum().value).toBe('3');
-    expect(zeitraum().selectedOptions[0].textContent).toBe('3 Monate (Jan–Mär …)');
+    expect(wert('Länge')).toBe('3 Monate');
+    expect(startmonat().selectedOptions[0].textContent).toBe('Januar');
+    expect(startjahr()).toBeNull();
+    expect(wert('Mindestens')).toBe('0-mal');
+    expect(wert('Höchstens')).toBe('keine Grenze');
+    expect(screen.getByText('Mindestens in 3 Monaten')).toBeTruthy();
+    expect(screen.getByText('Höchstens in 3 Monaten')).toBeTruthy();
     expect(zweiDienste().selectedOptions[0].textContent).toBe('zählen einmal');
-    expect(standardFeld('mindestens').placeholder).toBe('0');
-    expect(standardFeld('höchstens').placeholder).toBe('–');
-    await screen.findByRole('button', { name: '+ Andere Werte für eine Person' });
+    await screen.findByRole('button', { name: '+ Ausnahme für eine Person' });
     expect(personenListe()).toBeNull();
     expect(screen.queryByText('Ben Test')).toBeNull();
   });
 
-  it('gespeicherte Regeln stehen in den Feldern – eine Person mit eigenen Werten steht da, ihr leeres Feld zeigt den Wert für alle; die anderen fehlen', async () => {
+  it('gespeicherte Regeln stehen da – eine Person mit eigenen Werten mit ihren WIRKSAMEN Werten (der Gruppenwert für die nicht gesetzte Hälfte); die anderen fehlen', async () => {
     zeige({
       lesen: () =>
         Promise.resolve(
-          stand(regeln({ an: true, monate: 6, min: 1, max: 3, personen: { '8': [2, null] } }), 4),
+          stand(
+            regeln({
+              an: true,
+              monate: 6,
+              start: 7,
+              min: 1,
+              max: 3,
+              personen: { '8': [2, null], '11': [null, 0] },
+            }),
+            4,
+          ),
         ),
     });
     await aufgeklappt();
-    expect(zeitraum().value).toBe('6');
-    expect(standardFeld('mindestens').value).toBe('1');
-    expect(standardFeld('höchstens').value).toBe('3');
-    await screen.findByRole('list', { name: 'Andere Werte je Person' });
-    expect(feld('Ben Test: mindestens').value).toBe('2');
-    expect(feld('Ben Test: höchstens').value).toBe('');
-    expect(feld('Ben Test: höchstens').placeholder).toBe('3');
-    expect(screen.queryByText('Carla Test')).toBeNull();
+    expect(wert('Länge')).toBe('6 Monate');
+    expect(startmonat().value).toBe('7');
+    expect(wert('Mindestens')).toBe('1-mal');
+    expect(wert('Höchstens')).toBe('3-mal');
+    await screen.findByRole('list', { name: 'Ausnahmen je Person' });
+    expect(zeileVon('Ben Test').textContent).toContain('mind. 2-mal · max. 3-mal');
+    expect(zeileVon('Carla Test').textContent).toContain('mind. 1-mal · max. 0-mal');
+  });
+
+  it('ohne Höchstwert für alle zeigt die Ausnahme „keine Grenze“', async () => {
+    zeige({
+      lesen: () =>
+        Promise.resolve(stand(regeln({ an: true, min: 1, personen: { '8': [2, null] } }), 4)),
+    });
+    await aufgeklappt();
+    await screen.findByRole('list', { name: 'Ausnahmen je Person' });
+    expect(zeileVon('Ben Test').textContent).toContain('mind. 2-mal · keine Grenze');
   });
 
   it('ohne Mitglieder-Lader (Tests, alte Einbindung): nur die Werte für alle, keine Personen', async () => {
     zeige({ mitglieder: null, lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
     await aufgeklappt();
     expect(personenListe()).toBeNull();
-    expect(screen.queryByRole('button', { name: /Andere Werte/ })).toBeNull();
-    expect(standardFeld('mindestens')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Ausnahme/ })).toBeNull();
+    expect(screen.queryByText('Ausnahmen')).toBeNull();
+    expect(knopf('Mindestens', 'mehr')).toBeTruthy();
   });
 
-  it('Mitglieder nicht ladbar: Hinweis mit „Nochmal versuchen“, der Standard bleibt bedienbar', async () => {
+  it('Mitglieder nicht ladbar: Hinweis mit „Nochmal versuchen“, die Werte für alle bleiben bedienbar', async () => {
     const mitglieder = vi
       .fn<(id: number) => Promise<ZauberMitglied[]>>()
       .mockRejectedValueOnce(new Error('offline'))
@@ -258,27 +299,142 @@ describe('Lesen und Einstellen', () => {
     });
     await aufgeklappt();
     await screen.findByText(/Personen der Dienstgruppe konnten nicht geladen werden/);
-    expect(screen.queryByRole('button', { name: /Andere Werte/ })).toBeNull();
-    tippe(standardFeld('mindestens'), '1');
-    expect(standardFeld('mindestens').value).toBe('1');
+    expect(screen.queryByRole('button', { name: /Ausnahme für/ })).toBeNull();
+    mehr('Mindestens');
+    expect(wert('Mindestens')).toBe('1-mal');
     fireEvent.click(screen.getByRole('button', { name: 'Nochmal versuchen' }));
-    await screen.findByRole('list', { name: 'Andere Werte je Person' });
+    await screen.findByRole('list', { name: 'Ausnahmen je Person' });
+  });
+});
+
+describe('Länge, Startmonat und Startjahr', () => {
+  it('Länge geht von 1 bis 12 Monate; an den Grenzen sperrt der Knopf; der Text sagt „1 Monat“ und „im Monat“', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true, monate: 2 }), 1)) });
+    await aufgeklappt();
+    weniger('Länge');
+    expect(wert('Länge')).toBe('1 Monat');
+    expect(knopf('Länge', 'weniger').disabled).toBe(true);
+    expect(screen.getByText('Mindestens im Monat')).toBeTruthy();
+    mehr('Länge', 11);
+    expect(wert('Länge')).toBe('12 Monate');
+    expect(knopf('Länge', 'mehr').disabled).toBe(true);
+    expect(screen.getByText('Mindestens in 12 Monaten')).toBeTruthy();
+  });
+
+  it('das Startjahr gibt es nur, wenn die Länge die 12 nicht teilt; es bietet heute −1 bis +1 und den gespeicherten Wert', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true, monate: 4 }), 1)) });
+    await aufgeklappt();
+    expect(startjahr()).toBeNull();
+    mehr('Länge'); // 5 Monate
+    const jahr = startjahr()!;
+    expect(jahr).toBeTruthy();
+    expect(Array.from(jahr.options, (o) => o.value)).toEqual(['2025', '2026', '2027']);
+    expect(jahr.value).toBe('2026');
+    mehr('Länge', 2); // 7 Monate – auch kein Teiler
+    expect(startjahr()).toBeTruthy();
+    weniger('Länge', 3); // 4 Monate – teilt wieder
+    expect(startjahr()).toBeNull();
+  });
+
+  it('ein gespeichertes Startjahr außerhalb von heute ±1 bleibt wählbar', async () => {
+    zeige({
+      lesen: () => Promise.resolve(stand(regeln({ an: true, monate: 5, start: 9, jahr: 2031 }), 1)),
+    });
+    await aufgeklappt();
+    expect(Array.from(startjahr()!.options, (o) => o.value)).toEqual([
+      '2025',
+      '2026',
+      '2027',
+      '2031',
+    ]);
+    expect(startjahr()!.value).toBe('2031');
+  });
+
+  it('„jetzt … dann …“ rechnet mit dem heute der Gemeinde (hier 01.12.2026) und folgt jeder Änderung', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+    await aufgeklappt();
+    const vorschau = () => screen.getByText(/^jetzt/).textContent;
+    expect(vorschau()).toBe('jetzt Okt–Dez, dann Jan–Mär, Apr–Jun …');
+    tippe(startmonat(), '9');
+    // Sep–Nov, Dez–Feb (über den Jahreswechsel, mit Jahren), Mär–Mai, Jun–Aug.
+    expect(vorschau()).toBe('jetzt Dez 2026–Feb 2027, dann Mär–Mai, Jun–Aug …');
+    mehr('Länge'); // 4 Monate ab September: Sep–Dez
+    expect(vorschau()).toBe('jetzt Sep–Dez, dann Jan–Apr, Mai–Aug …');
+  });
+
+  it('liegt heute vor dem ersten Abschnitt eines wandernden Zeitraums: „beginnt …“', async () => {
+    zeige({
+      lesen: () => Promise.resolve(stand(regeln({ an: true, monate: 5, start: 1, jahr: 2027 }), 1)),
+    });
+    await aufgeklappt();
+    expect(screen.getByText('beginnt Jan–Mai 2027')).toBeTruthy();
+  });
+});
+
+describe('Mindestens und Höchstens', () => {
+  it('der Satz zur Wirkung folgt dem Wert', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+    await aufgeklappt();
+    expect(screen.getByText('Kein Mindestwert.')).toBeTruthy();
+    expect(screen.getByText('Der Zauberstab schlägt so oft vor, wie es passt.')).toBeTruthy();
+    mehr('Mindestens');
+    expect(
+      screen.getByText('Wer in 3 Monaten weniger als 1-mal dran war, kommt zuerst dran.'),
+    ).toBeTruthy();
+    mehr('Höchstens'); // keine Grenze → 1
+    mehr('Höchstens'); // 2
+    expect(
+      screen.getByText('Nach 2-mal in 3 Monaten wird niemand mehr vorgeschlagen.'),
+    ).toBeTruthy();
+    weniger('Höchstens', 2); // 0
+    expect(screen.getByText('Wird nie vorgeschlagen.')).toBeTruthy();
+  });
+
+  it('Höchstens: − von 0 geht auf „keine Grenze“, + von dort auf den Mindestwert (mindestens 1)', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true, min: 3, max: 4 }), 1)) });
+    await aufgeklappt();
+    weniger('Höchstens', 4); // 0
+    expect(wert('Höchstens')).toBe('0-mal');
+    weniger('Höchstens');
+    expect(wert('Höchstens')).toBe('keine Grenze');
+    expect(knopf('Höchstens', 'weniger').disabled).toBe(true);
+    mehr('Höchstens');
+    expect(wert('Höchstens')).toBe('3-mal');
+    weniger('Höchstens', 4);
+    mehr('Höchstens');
+    mehr('Höchstens'); // ohne Mindestwert gilt 1
+    cleanup();
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+    await aufgeklappt();
+    mehr('Höchstens');
+    expect(wert('Höchstens')).toBe('1-mal');
+  });
+
+  it('Mindestens sperrt bei 0 und 99', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true, min: 99 }), 1)) });
+    await aufgeklappt();
+    expect(knopf('Mindestens', 'mehr').disabled).toBe(true);
+    weniger('Mindestens', 99);
+    expect(wert('Mindestens')).toBe('0-mal');
+    expect(knopf('Mindestens', 'weniger').disabled).toBe(true);
   });
 });
 
 describe('Speichern – genau ein Aufruf mit den Regeln', () => {
-  it('Ziel einschalten und einstellen: ein Aufruf mit der gelesenen Version; die Leiste zählt eine Änderung und verschwindet danach', async () => {
+  it('einschalten und einstellen: ein Aufruf mit der gelesenen Version; die Leiste zählt eine Änderung und verschwindet danach', async () => {
     const { speichern } = zeige();
     await abschnitt();
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
     fireEvent.click(schalter());
     await aufgeklappt();
-    tippe(zeitraum(), '6');
+    mehr('Länge'); // 4 Monate
+    tippe(startmonat(), '9');
     tippe(zweiDienste(), 'dienst');
-    tippe(standardFeld('mindestens'), '1');
-    tippe(standardFeld('höchstens'), '3');
-    await personDazu('Ben Test');
-    tippe(feld('Ben Test: mindestens'), '2');
+    mehr('Mindestens');
+    mehr('Höchstens', 3); // keine Grenze → 1 → 2 → 3
+    const fenster = await personDazu('Ben Test');
+    mehr('Ben Test: mindestens'); // wirksam 1 → 2
+    fertig(fenster);
     expect(within(leiste()!).getByRole('status').textContent).toBe('1 Änderung nicht gespeichert');
     fireEvent.click(speichernKnopf());
     await waitFor(() => expect(leiste()).toBeNull());
@@ -288,7 +444,8 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     expect(neu).toEqual({
       ziel: {
         an: true,
-        monate: 6,
+        monate: 4,
+        start: 9,
         zaehlen: 'dienst',
         min: 1,
         max: 3,
@@ -307,12 +464,26 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('eine Länge, die die 12 nicht teilt, schreibt Startmonat UND Startjahr', async () => {
+    const { speichern } = zeige({
+      lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)),
+    });
+    await aufgeklappt();
+    mehr('Länge', 2); // 5 Monate
+    tippe(startmonat(), '9');
+    tippe(startjahr()!, '2027');
+    fireEvent.click(speichernKnopf());
+    await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
+    expect(speichern.mock.calls[0][1].ziel).toMatchObject({ monate: 5, start: 9, jahr: 2027 });
+    expect(zauberRegelnAus(speichern.mock.calls[0][1])).toEqual(speichern.mock.calls[0][1]);
+  });
+
   it('✕ nimmt die Person heraus; ohne Änderung gegenüber dem Gespeicherten keine Leiste', async () => {
     const { speichern } = zeige({
       lesen: () => Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, 3] } }), 3)),
     });
     await aufgeklappt();
-    await screen.findByRole('list', { name: 'Andere Werte je Person' });
+    await screen.findByRole('list', { name: 'Ausnahmen je Person' });
     expect(leiste()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ben Test: wieder wie alle' }));
     expect(personenListe()).toBeNull();
@@ -334,10 +505,10 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
       );
       zeige({ lesen: MIT_ANNA, namen });
       await aufgeklappt();
-      const liste = await screen.findByRole('list', { name: 'Andere Werte je Person' });
+      const liste = await screen.findByRole('list', { name: 'Ausnahmen je Person' });
       expect(await within(liste).findByText('Anna Test 46')).toBeTruthy();
       expect(within(liste).getAllByText(/nicht in der Gruppe/)).toHaveLength(1);
-      expect(feld('Anna Test 46: mindestens').value).toBe('2');
+      expect(zeileVon('Anna Test 46').textContent).toContain('mind. 2-mal · keine Grenze');
       // Nur die Person, die nicht Mitglied ist, wird nachgefragt.
       expect(namen).toHaveBeenCalledWith([46]);
       // Mitglieder stehen vorn, die Person unten.
@@ -359,13 +530,13 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
       expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, 3] });
     });
 
-    it('kommt kein Name (Fehler beim Laden), heißt sie „Person 46“ – die Tabelle bleibt bedienbar', async () => {
+    it('kommt kein Name (Fehler beim Laden), heißt sie „Person 46“ – die Liste bleibt bedienbar', async () => {
       zeige({ lesen: MIT_ANNA, namen: () => Promise.reject(new Error('Netz')) });
       await aufgeklappt();
       await screen.findByText('Person 46');
       expect(screen.queryByRole('alert')).toBeNull();
-      expect(feld('Person 46: mindestens').value).toBe('2');
-      expect(feld('Ben Test: mindestens').value).toBe('2');
+      expect(zeileVon('Person 46').textContent).toContain('mind. 2-mal');
+      expect(zeileVon('Ben Test').textContent).toContain('mind. 2-mal · max. 3-mal');
     });
 
     it('ohne Namen-Lader steht sie trotzdem da', async () => {
@@ -379,7 +550,7 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
         lesen: () => Promise.resolve(stand(regeln({ an: true, personen: { '8': [2, null] } }), 3)),
       });
       await aufgeklappt();
-      await screen.findByRole('list', { name: 'Andere Werte je Person' });
+      await screen.findByRole('list', { name: 'Ausnahmen je Person' });
       expect(screen.queryByText(/nicht in der Gruppe/)).toBeNull();
     });
   });
@@ -398,44 +569,42 @@ describe('Speichern – genau ein Aufruf mit den Regeln', () => {
 });
 
 describe('Prüfung vor dem Speichern', () => {
-  it('Mindestwert über Höchstwert (Standard): Hinweis am Feld, „Speichern“ gesperrt, kein Aufruf; korrigiert geht es', async () => {
-    const { speichern } = zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+  it('Mindestwert über Höchstwert (alle): Hinweis an der Zeile, nichts wird still geradegerückt, „Speichern“ gesperrt; korrigiert geht es', async () => {
+    const { speichern } = zeige({
+      lesen: () => Promise.resolve(stand(regeln({ an: true, min: 2, max: 2 }), 1)),
+    });
     await aufgeklappt();
-    tippe(standardFeld('mindestens'), '3');
-    tippe(standardFeld('höchstens'), '2');
+    mehr('Mindestens'); // 3 gegen höchstens 2
     expect(
       (await screen.findAllByText('Der Mindestwert ist größer als der Höchstwert.')).length,
     ).toBeGreaterThan(0);
+    // Beide Werte stehen so da, wie sie gesetzt wurden.
+    expect(wert('Mindestens')).toBe('3-mal');
+    expect(wert('Höchstens')).toBe('2-mal');
     expect(speichernKnopf().disabled).toBe(true);
     fireEvent.click(speichernKnopf());
     expect(speichern).not.toHaveBeenCalled();
-    tippe(standardFeld('höchstens'), '4');
+    mehr('Höchstens');
+    expect(screen.queryByText('Der Mindestwert ist größer als der Höchstwert.')).toBeNull();
     expect(speichernKnopf().disabled).toBe(false);
   });
 
-  it('wirksam geprüft: Person mit Mindestwert 3 gegen den Standard-Höchstwert 2 – Fehler in ihrer Zeile', async () => {
+  it('wirksam geprüft: Person mit Mindestwert 3 gegen den Höchstwert 2 für alle – Fehler in ihrer Zeile UND im Fenster', async () => {
     const { speichern } = zeige({
       lesen: () => Promise.resolve(stand(regeln({ an: true, max: 2 }), 1)),
     });
     await aufgeklappt();
-    await personDazu('Ben Test');
-    tippe(feld('Ben Test: mindestens'), '3');
-    const zeile = feld('Ben Test: mindestens').closest('li')!;
-    expect(within(zeile).getByRole('alert').textContent).toBe(
+    const fenster = await personDazu('Ben Test');
+    mehr('Ben Test: mindestens', 3);
+    expect(within(fenster).getByRole('alert').textContent).toBe(
+      'Der Mindestwert ist größer als der Höchstwert.',
+    );
+    fertig(fenster);
+    expect(within(zeileVon('Ben Test')).getByRole('alert').textContent).toBe(
       'Der Mindestwert ist größer als der Höchstwert.',
     );
     expect(speichernKnopf().disabled).toBe(true);
     expect(speichern).not.toHaveBeenCalled();
-  });
-
-  it('keine Zahl oder über 99: Hinweis, gesperrt', async () => {
-    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
-    await aufgeklappt();
-    for (const falsch of ['abc', '100', '1,5']) {
-      tippe(standardFeld('mindestens'), falsch);
-      expect(await screen.findByText('Eine ganze Zahl von 0 bis 99.')).toBeTruthy();
-      expect(speichernKnopf().disabled).toBe(true);
-    }
   });
 });
 
@@ -448,7 +617,7 @@ describe('Fehlerzweige – jeder einzeln', () => {
     const { speichern } = zeige({ lesen });
     const a = await abschnitt();
     await within(a).findByText(/ChurchTools antwortet gerade nicht/);
-    expect(within(a).queryByRole('button', { name: 'Ziel je Person' })).toBeNull();
+    expect(within(a).queryByRole('button', { name: 'Wie oft je Person' })).toBeNull();
     expect(leiste()).toBeNull();
     fireEvent.click(within(a).getByRole('button', { name: 'Nochmal versuchen' }));
     await aufgeklappt();
@@ -461,7 +630,7 @@ describe('Fehlerzweige – jeder einzeln', () => {
         Promise.resolve({ ...stand(), gespeichert: version(standardRegeln(), 7), unlesbar: true }),
     });
     await screen.findByText(ZAUBER_UNLESBAR);
-    expect(screen.queryByRole('button', { name: 'Ziel je Person' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Wie oft je Person' })).toBeNull();
     expect(speichern).not.toHaveBeenCalled();
   });
 
@@ -477,8 +646,8 @@ describe('Fehlerzweige – jeder einzeln', () => {
     fireEvent.click(speichernKnopf());
     await screen.findByText(/Bea hat das inzwischen geändert – nichts überschrieben/);
     expect(speichern).toHaveBeenCalledTimes(1);
-    expect(standardFeld('mindestens').value).toBe('5');
-    expect(standardFeld('höchstens').value).toBe('6');
+    expect(wert('Mindestens')).toBe('5-mal');
+    expect(wert('Höchstens')).toBe('6-mal');
     // Nichts wird von selbst wiederholt.
     await Promise.resolve();
     expect(speichern).toHaveBeenCalledTimes(1);
@@ -533,15 +702,15 @@ describe('Gruppenwechsel', () => {
         Promise.resolve(stand(id === 5 ? regeln({ an: true, min: 7 }) : regeln({ an: true }), 1)),
     });
     await aufgeklappt();
-    tippe(standardFeld('mindestens'), '2');
+    mehr('Mindestens', 2);
     gruppeWaehlen('Technik');
     await screen.findByRole('button', { name: 'Verwerfen und wechseln' });
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(standardFeld('mindestens').value).toBe('2');
+    expect(wert('Mindestens')).toBe('2-mal');
     expect(lesen).toHaveBeenCalledTimes(1);
     gruppeWaehlen('Technik');
     fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen und wechseln' }));
-    await waitFor(() => expect(standardFeld('mindestens').value).toBe('7'));
+    await waitFor(() => expect(wert('Mindestens')).toBe('7-mal'));
     expect(lesen).toHaveBeenLastCalledWith(5);
   });
 
@@ -553,48 +722,96 @@ describe('Gruppenwechsel', () => {
   });
 });
 
-describe('Andere Werte für eine Person', () => {
+describe('Ausnahmen für eine Person', () => {
   const MIT_BEN = () =>
     Promise.resolve(stand(regeln({ an: true, min: 1, max: 3, personen: { '8': [2, 3] } }), 2));
 
-  it('„+“ bietet nur Mitglieder ohne eigene Zeile an; die neue Zeile ist leer mit den Werten für alle als Vorgabe und hat den Fokus', async () => {
+  it('„+“ bietet nur Mitglieder ohne eigene Zeile an; danach öffnet das Fenster der Person mit dem Satz zu den Werten für alle', async () => {
     zeige({ lesen: MIT_BEN });
     await aufgeklappt();
-    fireEvent.click(await screen.findByRole('button', { name: '+ Andere Werte für eine Person' }));
-    const fenster = await screen.findByRole('dialog', { name: 'Andere Werte für …' });
-    expect(within(fenster).queryByRole('button', { name: 'Ben Test' })).toBeNull();
-    fireEvent.click(within(fenster).getByRole('button', { name: 'Carla Test' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(feld('Carla Test: mindestens').value).toBe('');
-    expect(feld('Carla Test: mindestens').placeholder).toBe('1');
-    expect(feld('Carla Test: höchstens').placeholder).toBe('3');
-    expect(document.activeElement).toBe(feld('Carla Test: mindestens'));
-    // Alle haben jetzt eine Zeile: nichts mehr zu wählen.
-    expect(screen.queryByRole('button', { name: '+ Andere Werte für eine Person' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: '+ Ausnahme für eine Person' }));
+    const wahl = await screen.findByRole('dialog', { name: 'Ausnahme für …' });
+    expect(within(wahl).queryByRole('button', { name: 'Ben Test' })).toBeNull();
+    fireEvent.click(within(wahl).getByRole('button', { name: 'Carla Test' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Carla Test' });
+    expect(
+      within(fenster).getByText('Andere Werte als für alle (mind. 1-mal · max. 3-mal)'),
+    ).toBeTruthy();
+    // Die Anzeige ist der wirksame Wert: der für alle.
+    expect(wert('Carla Test: mindestens')).toBe('1-mal');
+    expect(wert('Carla Test: höchstens')).toBe('3-mal');
+    fertig(fenster);
+    // Alle haben jetzt (vorübergehend) eine Zeile – nach „Fertig“ ohne Änderung ist Carla wieder frei.
+    await screen.findByRole('button', { name: '+ Ausnahme für eine Person' });
   });
 
-  it('eine Zeile ohne Werte ist keine Änderung (keine Leiste) und wird nicht gespeichert', async () => {
+  it('neue Person, Fenster ohne jede Änderung geschlossen: die Zeile verschwindet wieder, es gibt keine Änderung', async () => {
     const { speichern } = zeige({ lesen: MIT_BEN });
     await aufgeklappt();
-    await personDazu('Carla Test');
+    const fenster = await personDazu('Carla Test');
     expect(leiste()).toBeNull();
-    tippe(standardFeld('mindestens'), '0');
+    fertig(fenster);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Carla Test')).toBeNull();
+    expect(personenListe()).toBeTruthy(); // Ben bleibt
+    expect(leiste()).toBeNull();
+    expect(speichern).not.toHaveBeenCalled();
+  });
+
+  it('neue Person mit einer Änderung: die Zeile bleibt und zeigt „mind. … · max. …“ mit den wirksamen Werten', async () => {
+    const { speichern } = zeige({ lesen: MIT_BEN });
+    await aufgeklappt();
+    const fenster = await personDazu('Carla Test');
+    mehr('Carla Test: mindestens'); // 1 → 2, eigener Wert
+    fertig(fenster);
+    expect(zeileVon('Carla Test').textContent).toContain('mind. 2-mal · max. 3-mal');
     fireEvent.click(speichernKnopf());
     await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
-    expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, 3] });
+    expect(speichern.mock.calls[0][1].ziel.personen).toEqual({ '8': [2, 3], '11': [2, null] });
   });
 
-  it('beide Felder geleert: die Zeile bleibt beim Tippen stehen, gespeichert fällt die Person weg', async () => {
+  it('„Ändern“ öffnet das Fenster der Person; ein Druck setzt ihren eigenen Wert, der Gruppenwert bleibt', async () => {
     const { speichern } = zeige({ lesen: MIT_BEN });
     await aufgeklappt();
-    await screen.findByText('Ben Test');
-    tippe(feld('Ben Test: mindestens'), '');
-    tippe(feld('Ben Test: höchstens'), '');
-    expect(feld('Ben Test: mindestens').value).toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ben Test: Werte ändern' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Ben Test' });
+    expect(wert('Ben Test: mindestens')).toBe('2-mal');
+    weniger('Ben Test: höchstens'); // 3 → 2
+    fertig(fenster);
+    expect(zeileVon('Ben Test').textContent).toContain('mind. 2-mal · max. 2-mal');
+    expect(wert('Höchstens')).toBe('3-mal');
     fireEvent.click(speichernKnopf());
-    await waitFor(() => expect(leiste()).toBeNull());
-    expect(speichern.mock.calls[0][1].ziel.personen).toEqual({});
-    await waitFor(() => expect(personenListe()).toBeNull());
+    await waitFor(() => expect(speichern).toHaveBeenCalledTimes(1));
+    expect(speichern.mock.calls[0][1].ziel).toMatchObject({
+      max: 3,
+      personen: { '8': [2, 2] },
+    });
+  });
+
+  it('bei einem Höchstwert für alle gibt es für eine Person kein „keine Grenze“ – − hört bei 0 auf', async () => {
+    zeige({ lesen: MIT_BEN });
+    await aufgeklappt();
+    const fenster = await personDazu('Carla Test');
+    expect(wert('Carla Test: höchstens')).toBe('3-mal');
+    weniger('Carla Test: höchstens', 3);
+    expect(wert('Carla Test: höchstens')).toBe('0-mal');
+    expect(knopf('Carla Test: höchstens', 'weniger').disabled).toBe(true);
+    fertig(fenster);
+  });
+
+  it('gilt für alle „keine Grenze“, zeigt die Person „keine Grenze“; + setzt dann 1 und − geht nicht zurück', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+    await aufgeklappt();
+    const fenster = await personDazu('Carla Test');
+    expect(wert('Carla Test: höchstens')).toBe('keine Grenze');
+    expect(knopf('Carla Test: höchstens', 'weniger').disabled).toBe(true);
+    mehr('Carla Test: höchstens');
+    expect(wert('Carla Test: höchstens')).toBe('1-mal');
+    weniger('Carla Test: höchstens');
+    weniger('Carla Test: höchstens');
+    expect(wert('Carla Test: höchstens')).toBe('0-mal');
+    expect(knopf('Carla Test: höchstens', 'weniger').disabled).toBe(true);
+    fertig(fenster);
   });
 
   it('wer nicht in der Gruppe ist, wird nach dem ✕ nicht wieder angeboten', async () => {
@@ -603,8 +820,8 @@ describe('Andere Werte für eine Person', () => {
     });
     await aufgeklappt();
     fireEvent.click(await screen.findByRole('button', { name: 'Person 46: wieder wie alle' }));
-    fireEvent.click(screen.getByRole('button', { name: '+ Andere Werte für eine Person' }));
-    const fenster = await screen.findByRole('dialog', { name: 'Andere Werte für …' });
+    fireEvent.click(screen.getByRole('button', { name: '+ Ausnahme für eine Person' }));
+    const fenster = await screen.findByRole('dialog', { name: 'Ausnahme für …' });
     expect(within(fenster).getByRole('button', { name: 'Ben Test' })).toBeTruthy();
     expect(within(fenster).queryByRole('button', { name: 'Person 46' })).toBeNull();
   });
@@ -621,7 +838,7 @@ describe('„Wie funktioniert das?“', () => {
     expect(screen.getByText(/rechnet wie ChurchTools/)).toBeTruthy();
     expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual([
       'Ohne Regeln',
-      'Ziel',
+      'Wie oft je Person',
       'In Folge',
       'Zuerst planen',
       'Gesperrte Plätze',
@@ -630,17 +847,19 @@ describe('„Wie funktioniert das?“', () => {
     expect(screen.queryByText(/rechnet wie ChurchTools/)).toBeNull();
   });
 
-  it('Fehler bleiben bei zugeklappter Erklärung sichtbar – auch wenn das Ziel mit einem ungültigen Wert ausgeschaltet wird', async () => {
-    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true }), 1)) });
+  it('Fehler bleiben bei zugeklappter Erklärung sichtbar – auch wenn die Regel mit einem ungültigen Wert ausgeschaltet wird', async () => {
+    zeige({ lesen: () => Promise.resolve(stand(regeln({ an: true, min: 2, max: 2 }), 1)) });
     await aufgeklappt();
-    tippe(standardFeld('mindestens'), 'abc');
-    expect(screen.getByRole('alert').textContent).toBe('Eine ganze Zahl von 0 bis 99.');
+    mehr('Mindestens');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Der Mindestwert ist größer als der Höchstwert.',
+    );
     fireEvent.click(schalter());
-    // „Speichern“ ist gesperrt – der Grund muss zu sehen sein, obwohl die Felder weg sind.
+    // „Speichern“ ist gesperrt – der Grund muss zu sehen sein, obwohl die Zeilen weg sind.
     expect(speichernKnopf().disabled).toBe(true);
     expect(screen.getByRole('alert').textContent).toMatch(/noch ein Wert ungültig/);
     fireEvent.click(schalter());
-    tippe(standardFeld('mindestens'), '1');
+    mehr('Höchstens');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -1,0 +1,45 @@
+@use '../design/mixins' as m;
+
+// − Wert + (EO-2b): zwei eckige Knöpfe um den Wert, Höhe aus dem Token wie alle Knöpfe.
+.wahl {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface2);
+  overflow: hidden;
+}
+
+.knopf {
+  @include m.aktionKnopf;
+  width: var(--knopf-hoehe);
+  height: var(--knopf-hoehe);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 18px;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: -2px;
+  }
+}
+
+.wert {
+  min-width: 72px;
+  padding: 0 6px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+// „keine Grenze“: leiser als eine Zahl.
+.ohne {
+  color: var(--text2);
+  font-size: 13.5px;
+  font-weight: 400;
+}

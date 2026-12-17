@@ -51,7 +51,7 @@ describe('useZielLage – eine Quelle für die Anzeigen (Z1-1)', () => {
     expect(z(5)).toMatchObject({ text: '3/2', stand: 'ueber' });
     expect(z(8)).toMatchObject({ text: '1/2', stand: 'ok' });
     expect(z(11)).toMatchObject({ text: '0/1', stand: 'unter' });
-    expect(z(5)?.titel).toBe('Oktober bis Dezember 2026: 3 Diensttage, Ziel 1 bis 2');
+    expect(z(5)?.titel).toBe('Oktober bis Dezember 2026: 3 Diensttage, Vorgabe 1 bis 2');
     expect(h.zeitraum).toHaveBeenCalledWith(
       zielBlock(TAG, { monate: 3 }).von,
       zielBlock(TAG, { monate: 3 }).bis,

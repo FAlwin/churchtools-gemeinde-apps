@@ -133,7 +133,7 @@ function zeige(
 }
 
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
-const schalter = () => screen.getByRole('button', { name: 'Ziel je Person' });
+const schalter = () => screen.getByRole('button', { name: 'Wie oft je Person' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
 const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
 

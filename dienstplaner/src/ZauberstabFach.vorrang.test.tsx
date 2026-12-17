@@ -120,7 +120,7 @@ describe('Zauberstab-Fenster: Wichtige Termine zuerst (Z1-3)', () => {
     expect(koepfe).toEqual([FRUEH.kopf, WICHTIG.kopf]);
     expect(
       screen.getByText(
-        'Eigene Regeln: Ziel höchstens 1 Diensttag je Quartal (Okt–Dez) · Weihnacht zuerst',
+        'Eigene Regeln: Wie oft höchstens 1 Diensttag je Quartal (Okt–Dez) · Weihnacht zuerst',
       ),
     ).toBeTruthy();
   });

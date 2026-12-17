@@ -873,43 +873,46 @@ halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen imm
 Browser-Bereich der App unterdrückt die Rückfrage; dann `?q=simulate&id=<Person>&location=churchdb`
 aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
 
-## Zauberstab-Regeln: Ziel je Person und Zeitraum, nicht zu oft hintereinander, wichtige Termine zuerst (Z1-1 bis Z1-3, noch nicht veröffentlicht)
+## Zauberstab-Regeln: Wie oft je Person (freier Zeitraum), nicht zu oft hintereinander, wichtige Termine zuerst (Z1-1 bis Z1-3, noch nicht veröffentlicht)
 
 Der Zauberstab schlägt Personen für freie Plätze vor. Ohne eigene Regel rechnet er **wie bisher** (und wie ChurchTools). Eine Planerin
-kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeitraum eingeteilt sein?
+kann je Dienstgruppe **„Wie oft je Person“** einschalten: Wie oft soll jemand in einem Zeitraum eingeteilt sein?
 
 - **Wo einstellen:** Einstellungen › **„Zauberstab“** (unter „Erinnerungen per Mail“, im Block der Dienstgruppe; nur für Planer, nur mit einer planbaren
   Dienstgruppe). Oben die Dienstgruppe wählen (dieselbe Wahl wie bei Verfügbarkeit und Erinnerungen). Jede Regel ist eine Karte mit ihrem
   Schalter; die Erklärungen stehen gesammelt unter **„Wie funktioniert das?“** (EO-2, `Erklaerung.tsx`).
-- **Ziel einstellen:** **„Ziel je Person“** einschalten, **„Für alle“** von … bis … (höchstens leer = keine Obergrenze, „0“ = nie vorschlagen),
-  **„Zeitraum“** (1, 2, 3 oder 6 Monate – fest ab Januar: bei 3 Monaten Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez), **„Zwei Dienste am Tag“**
-  („zählen einmal“ oder „zählen zweimal“). Darunter stehen **nur die Personen mit eigenen Werten**: **„+ Andere Werte für eine Person“**
-  nimmt jemanden dazu, ✕ heraus; ein leeres Feld heißt „wie alle“. Eine Person, die **nicht (mehr) in der Gruppe** ist, steht unten mit dem
+- **„Wie oft je Person“ einstellen:** Schalter **„Wie oft je Person“** einschalten. **„Gezählt je“** 1 bis 12 Monate (− / +): Der Zeitraum ist frei, ab dem **Startmonat**
+  („ab“, vorgewählt Januar) in Abschnitten dieser Länge; darunter steht klein „jetzt Okt–Dez, dann Jan–Mär, Apr–Jun …“. Teilt die Länge die 12 **nicht**
+  (z. B. 5 Monate), wandern die Abschnitte über die Jahre und es gibt zusätzlich ein **Startjahr** (heute −1 bis +1); liegt heute davor, steht „beginnt Jan–Mai 2027“.
+  **„Mindestens“** (0 bis 99) und **„Höchstens“** (0 bis 99 oder **keine Grenze**; − von 0 geht auf „keine Grenze“, + von dort auf den Mindestwert, mindestens 1; „0“ = nie vorschlagen),
+  je mit einem Satz zur Wirkung. **„Zwei Dienste am selben Tag“** zählen einmal oder zweimal. Darunter stehen unter **„Ausnahmen“** **nur die Personen mit eigenen Werten**,
+  je mit den wirksamen Werten („mind. 0-mal · max. 1-mal“): **„Ändern“** öffnet ihr Fenster (Mindestens/Höchstens; hat die Gruppe einen Höchstwert, gibt es für die Person kein „keine Grenze“),
+  ✕ setzt sie zurück auf „wie alle“, **„+ Ausnahme für eine Person“** wählt jemanden und öffnet gleich sein Fenster (ohne Änderung schließen = keine Zeile). Eine Person, die **nicht (mehr) in der Gruppe** ist, steht unten mit dem
   Zusatz „nicht in der Gruppe“ (Name aus ChurchTools, sonst „Person 46“). Gespeichert wird mit dem Knopf „Speichern“ der Seite (eine Änderung
-  in der Leiste je Abschnitt); der Mindestwert darf nicht über dem Höchstwert liegen.
+  in der Leiste je Abschnitt); der Mindestwert darf nicht über dem Höchstwert liegen – nichts wird still zurechtgerückt, der Hinweis steht an der Zeile (und im Fenster der Person).
 - **Wer darf das:** wer die Seite „Einstellungen“ ändern darf (Planer) **und** in ChurchTools die Kategorie „Dienstplaner: Einstellungen“ bearbeiten
   darf. **Kein neues Recht.** Alle anderen sehen den Abschnitt nicht.
 - **Wo es gespeichert ist:** je Dienstgruppe ein Wert `dienstplaner-zauberstab-<ID>` in der Kategorie „Dienstplaner: Einstellungen“ (wie die Abfragen).
   Lesefehler sperren den Abschnitt („Nochmal versuchen“), ein unlesbarer Wert wird nie überschrieben, bei einem Konflikt wird nichts
   überschrieben.
 - **Was man sieht:** In **„Personen“** zeigt die Spalte „Einsätze“ in Blöcken dieser Dienstgruppe `1/2` (bisher/Mindestwert bis Höchstwert; gestrichelt =
-  unter dem Mindestwert, orange = über dem Höchstwert, `?` = Block nicht vollständig geladen, mit „Nochmal“). Im Blockkopf steht „Ziel Okt–Dez“. **„Wer kann?“**
+  unter dem Mindestwert, orange = über dem Höchstwert, `?` = Block nicht vollständig geladen, mit „Nochmal“). Im Blockkopf steht „Wie oft: Okt–Dez“. **„Wer kann?“**
   hängt „· 1/2 Okt–Dez“ an – in der Matrix **und** in der **Termin-Ansicht** (dieselbe Quelle `useZielLage`, dieselben Texte). Im **Zauberstab-Fenster** erklärt ein Band die Regel; wer den Höchstwert erreicht hat, steht unter „Passt eher nicht“, wer unter dem Mindestwert liegt, rückt vor
-  („noch N bis zum Ziel“). Alle Stellen nutzen **dieselbe** Rechnung (`shared/dienstplan/zauberRegeln.ts`).
+  („bis zum Mindestwert (0/1 Okt–Dez)“). Alle Stellen nutzen **dieselbe** Rechnung (`shared/dienstplan/zauberRegeln.ts`).
 - **Was zählt:** zugesagte und angefragte Plätze der Dienstgruppe und **gültige Entwürfe an kommenden Terminen**. Nicht: abgesagte Termine,
   veraltete Entwürfe und Entwürfe an **vergangenen** Terminen („alte Entwürfe“) – die wurden nie gesendet, dort gilt ChurchTools.
 - **Ohne Regel** (nie eingeschaltet, oder aus): alles unverändert wie in ChurchTools.
 
 ### „Nicht zu oft hintereinander“ (Z1-2)
 
-Ein zweiter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Zauberstab, unter dem Ziel): **höchstens N Termine in Folge**
+Ein zweiter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Zauberstab, unter „Wie oft je Person“): **höchstens N Termine in Folge**
 (1 bis 12, Standard 2, standardmäßig aus). Gespeichert im selben Wert `dienstplaner-zauberstab-<ID>` (Feld `folge`, Fassung bleibt 1).
 
 - **Was „in Folge“ heißt:** Diensttage sind die Tage mit einem nicht abgesagten Termin, an dem die Dienstgruppe mindestens einen Platz hat;
   mehrere Termine am selben Tag zählen als einer. Die Folge einer Person sind aufeinanderfolgende Diensttage, an denen sie eingeteilt ist
-  (Zusagen, Anfragen und gültige Entwürfe zählen wie beim Ziel). Länge = davor + 1 + danach; über N wird sie nicht vorgeschlagen.
+  (Zusagen, Anfragen und gültige Entwürfe zählen wie bei „Wie oft je Person“). Länge = davor + 1 + danach; über N wird sie nicht vorgeschlagen.
 - **Geladen wird nach:** Für die Regel holt der Dienstplaner bis zu zwei Quartale vor und nach dem gezeigten Zeitraum (über denselben
-  Zwischenspeicher wie das Ziel). Reicht das nicht („nicht vollständig geladen“), hat die Regel **keine Wirkung** und es gibt kein „»“ –
+  Zwischenspeicher wie „Wie oft je Person“). Reicht das nicht („nicht vollständig geladen“), hat die Regel **keine Wirkung** und es gibt kein „»“ –
   lieber keine Zahl als eine falsche; „Nochmal“ lädt neu.
 - **Was man sieht:** „»3“ am Namen (Personen, Matrix, Handy-Plan, Termin-Ansicht), nur wenn die Position über N liegt, mit „+“, wenn die Folge am
   Rand des Geladenen weitergeht. „Wer kann?“: „· schon 2 in Folge“ (nur Tage davor) bzw. „· wären 3 in Folge“ (ein Nachbar danach beteiligt),
@@ -921,11 +924,11 @@ Ein zweiter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Za
 ### „Wichtige Termine zuerst planen“ (Z1-3)
 
 Ein dritter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Zauberstab, unter „Nicht zu oft hintereinander“, standardmäßig aus):
-Bestimmte Termine bekommen ihre Leute, **bevor** das Ziel oder die Folge-Grenze erreicht ist. Gespeichert im selben Wert
+Bestimmte Termine bekommen ihre Leute, **bevor** „Wie oft je Person“ oder die Folge-Grenze erreicht ist. Gespeichert im selben Wert
 `dienstplaner-zauberstab-<ID>` (Feld `vorrang`: `an`, `woerter`, `termine`; Fassung bleibt 1).
 
 - **Was er ändert:** nur die **Reihenfolge**, in der der Zauberstab die Termine füllt – zuerst, normal, später (sonst früher zuerst). Jeder
-  Vorschlag zählt für die folgenden mit (Ziel, Folge, Abstände). Die Liste im Fenster bleibt nach Datum geordnet; ohne den Schalter rechnet
+  Vorschlag zählt für die folgenden mit (Wie oft, Folge, Abstände). Die Liste im Fenster bleibt nach Datum geordnet; ohne den Schalter rechnet
   alles wie bisher (`zauberstab.ohneRegeln.test.ts`).
 - **Welche Termine:** (1) **Stichwörter** in den Einstellungen (Feld „Wort im Namen, z. B. Ostern“, 2 bis 40 Zeichen, höchstens 20, Groß/Klein
   egal, Teile eines Wortes zählen) – gleiche Vergleichsregel wie die Termin-Filter (`suchText`/`enthaelt`). (2) **Einzelne Termine** über die kleine

@@ -133,11 +133,11 @@ type ZielInfo =
     }
   | null;
 
-/** „noch 1 bis zum Ziel (1/2 Okt–Dez)“ – nur wer unter dem Mindestwert liegt und die Zählung kennt. */
+/** „noch 1 bis zum Mindestwert (1/2 Okt–Dez)“ – nur wer unter dem Mindestwert liegt und die Zählung kennt. */
 function zielRest(k: Bewertet): string | null {
   const z = k.ziel;
   if (!z || z.zahl === null || z.zahl >= z.min) return null;
-  return `noch ${z.min - z.zahl} bis zum Ziel (${zielText(z.zahl, z)} ${z.block})`;
+  return `noch ${z.min - z.zahl} bis zum Mindestwert (${zielText(z.zahl, z)} ${z.block})`;
 }
 
 /** Warum jemand eher nicht passt – die Texte von „Wer kann?“ und ChurchTools, dazu was der Lauf beiträgt. */
@@ -148,7 +148,7 @@ function eherNichtText(k: Bewertet, zaehlen: ZielRegel['zaehlen'] = 'tag'): stri
   if (k.laufGrund === 'am-tag') return 'an diesem Tag schon vorgeschlagen';
   if (k.laufGrund === 'ziel-erreicht' && k.ziel)
     return k.ziel.max === 0
-      ? 'laut Ziel nie vorschlagen'
+      ? 'laut „Wie oft je Person“ nie vorschlagen'
       : `schon ${k.ziel.zahl ?? 0} ${einsatzWort(k.ziel.zahl ?? 0, zaehlen)} ${k.ziel.block} (höchstens ${k.ziel.max})`;
   if (k.laufGrund === 'zu-oft-in-folge' && k.folge && k.folge.laenge !== null)
     return folgeGrund({ ...k.folge, laenge: k.folge.laenge }, k.folge.max);
@@ -499,8 +499,8 @@ export function ZauberstabFach({
       )}
       {zielInfo?.art === 'an' && zielInfo.fehlt.length > 0 && zustand.art !== 'laedt' && (
         <p className={styles.hinweis} role="status">
-          {zielInfo.fehlt.map((n) => NICHT_VOLLSTAENDIG({ name: n })).join('; ')} – das Ziel greift
-          gerade nicht.
+          {zielInfo.fehlt.map((n) => NICHT_VOLLSTAENDIG({ name: n })).join('; ')} – „Wie oft je
+          Person“ greift gerade nicht.
         </p>
       )}
 

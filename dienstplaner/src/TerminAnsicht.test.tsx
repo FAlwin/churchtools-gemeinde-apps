@@ -2351,7 +2351,7 @@ describe('Ziel je Person in der Termin-Ansicht (Z1-1)', () => {
     zeige({ entwuerfe: nachgebaut(), ...ziel() });
     fireEvent.click(await screen.findByRole('button', { name: 'Automatische Planung Technik' }));
     expect(
-      await screen.findByText('Eigene Regeln: Ziel 1–2 Diensttage je Quartal (Okt–Dez)'),
+      await screen.findByText('Eigene Regeln: Wie oft 1–2 Diensttage je Quartal (Okt–Dez)'),
     ).toBeTruthy();
   });
 

@@ -126,16 +126,16 @@ function zeige(
 }
 
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
-const schalter = () => screen.getByRole('button', { name: 'Ziel je Person' });
+const schalter = () => screen.getByRole('button', { name: 'Wie oft je Person' });
 const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
-const standardFeld = (wort: 'mindestens' | 'höchstens') =>
-  screen.getByLabelText<HTMLInputElement>(wort);
+const mehr = (label: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `${label} mehr` }));
 const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
-/** Der Abschnitt ist gelesen und aufgeklappt (Ziel an). */
+/** Der Abschnitt ist gelesen und aufgeklappt (Wie oft je Person an). */
 const aufgeklappt = async () => {
   await abschnitt();
-  await screen.findByRole('combobox', { name: 'Zeitraum' });
+  await screen.findByRole('group', { name: 'Länge' });
 };
 
 afterEach(() => {
@@ -216,13 +216,15 @@ describe('„Nicht zu oft hintereinander“ in den Einstellungen', () => {
     expect(speichern.mock.calls[0][1]).toEqual(standardRegeln());
   });
 
-  it('Speichern erhält beide Teile: Ziel an und Folge an', async () => {
+  it('Speichern erhält beide Teile: „Wie oft je Person“ an und Folge an', async () => {
     const { speichern } = zeige();
     await abschnitt();
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
     fireEvent.click(schalter());
     await aufgeklappt();
-    tippe(standardFeld('höchstens'), '3');
+    mehr('Höchstens'); // keine Grenze → 1
+    mehr('Höchstens');
+    mehr('Höchstens');
     fireEvent.click(folgeSchalter());
     tippe(folgeFeld(), '5');
     fireEvent.click(speichernKnopf());

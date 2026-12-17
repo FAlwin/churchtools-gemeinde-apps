@@ -94,7 +94,8 @@
   padding-left: 14px;
 }
 
-.name {
+// Beschriftung mit kleinem Satz darunter („Gezählt je“, „Mindestens“, Name einer Person).
+.lab {
   flex: 1 1 0;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -102,8 +103,32 @@
   small {
     display: block;
     color: var(--text2);
-    font-size: 12.5px;
+    font-size: 13px;
+    font-weight: 400;
   }
+}
+
+// Am Handy bricht das − Wert + unter den Text um (der Satz braucht die ganze Breite).
+.umbr {
+  @media (max-width: 759px) {
+    .lab {
+      flex-basis: 100%;
+    }
+
+    > :nth-child(2) {
+      margin-left: auto;
+    }
+  }
+}
+
+// „Ausnahmen“: kleine Überschrift über der Liste.
+.ueberschrift {
+  margin: 0;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--hair);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .dazu {

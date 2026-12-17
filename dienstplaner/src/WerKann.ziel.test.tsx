@@ -42,7 +42,7 @@ describe('„Wer kann?“ mit Ziel je Person (Z1-1)', () => {
       anzeige: {
         text: '1/2',
         stand: 'unter',
-        titel: 'Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2',
+        titel: 'Oktober bis Dezember 2026: 1 Diensttag, Vorgabe mindestens 2',
       },
     });
     render(
@@ -57,7 +57,7 @@ describe('„Wer kann?“ mit Ziel je Person (Z1-1)', () => {
     // Der Trennpunkt steht vor dem (gerahmten) Zähler, nicht darin.
     expect(hinweis.parentElement?.textContent).toMatch(/\S · 1\/2 Okt–Dez$/);
     expect(hinweis.getAttribute('title')).toBe(
-      'Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2',
+      'Oktober bis Dezember 2026: 1 Diensttag, Vorgabe mindestens 2',
     );
     expect(hinweis.dataset.ziel).toBe('unter');
     const knopf = screen.getByRole('button', { name: /Anna/ });

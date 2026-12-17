@@ -31,7 +31,6 @@
  * **Antworten aus „Verfügbarkeit“ (E5c-3):** Ja/Vielleicht färben die Zelle, Abwesenheit schlägt sie (Regeln in
  * `personenAntworten.ts`); der Spaltenkopf zählt verschiedene Personen je Antwort.
  */
-import { decktTermin } from '../absences/index';
 import type { Dienst } from '../ct/dienste';
 import { initialenAus } from '../organigramm/mitglieder';
 import type { Entwurf } from './entwuerfe';
@@ -45,7 +44,13 @@ import {
   type PlanSpalte,
   type PlanZeile,
 } from './plan';
-import type { GruppenAbwesenheit, PersonenDaten } from './personenDaten';
+import {
+  abwesenheitAm,
+  abwesenheitenJePerson,
+  gruppenLage,
+  mitgliederDesDienstes,
+  type PersonenDaten,
+} from './personenDaten';
 import {
   pauseAm,
   pausiertAnAllen,
@@ -280,44 +285,17 @@ export function personenRaster(o: {
     }
   }
 
-  // ── Abwesenheiten je Person – aus allen geladenen Gruppen, eine ID einmal (eine Person steht in mehreren Gruppen). ──
-  const abwesenheiten = new Map<number, Map<number, GruppenAbwesenheit>>();
-  for (const stand of daten.values()) {
-    if (stand.art !== 'da' || stand.abwesenheiten === 'nichtSichtbar') continue;
-    for (const a of stand.abwesenheiten) {
-      let je = abwesenheiten.get(a.personId);
-      if (!je) abwesenheiten.set(a.personId, (je = new Map<number, GruppenAbwesenheit>()));
-      je.set(a.id, a);
-    }
-  }
-  const abwesendAm = (personId: number, s: PlanSpalte): RasterZelle['abwesend'] => {
-    const alle = [...(abwesenheiten.get(personId)?.values() ?? [])];
-    const deckt = (a: GruppenAbwesenheit) =>
-      decktTermin(a, { startDate: s.beginn, endDate: s.ende, date: s.tag });
-    // Ein Eintrag mit Uhrzeit zuerst – er gehört genau zu diesem Termin (wie `abwesenheitFuerTermin`).
-    const treffer = alle.find((a) => a.startTime !== null && deckt(a)) ?? alle.find(deckt);
-    return treffer
-      ? { grund: treffer.grund ?? 'Abwesend', von: treffer.startDate, bis: treffer.endDate }
-      : null;
-  };
+  const abwesenheiten = abwesenheitenJePerson(daten);
+  const abwesendAm = (personId: number, sp: PlanSpalte): RasterZelle['abwesend'] =>
+    abwesenheitAm(abwesenheiten, personId, sp);
 
   const diensteZeilen = rasterDienste(plan, spalten, gruppen);
   // Ausgeblendet = nicht in den gezeigten Gruppen (`gezeigteGruppen`) – für Gruppen- und Dienstfilter dieselbe Regel.
   const gezeigteDienste = new Set(gruppen.flatMap((g) => g.zeilen.map((z) => z.dienst.id)));
   const gezeigteGruppen = new Set(gruppen.map((g) => g.gruppe?.id ?? null));
 
-  /** Die Mitglieder (aktiv) der CT-Gruppen eines Dienstes, Personen zusammengeführt. */
-  const mitgliederDes = (d: Dienst) => {
-    const je = new Map<number, { name: string; initialen: string }>();
-    for (const gid of d.gruppenIds) {
-      const stand = daten.get(gid);
-      if (stand?.art !== 'da' || stand.mitglieder === 'verborgen') continue;
-      for (const m of stand.mitglieder) if (!je.has(m.id)) je.set(m.id, m);
-    }
-    return je;
-  };
   const mitgliederJeDienst = new Map(
-    diensteZeilen.map((x) => [x.zeile.dienst.id, mitgliederDes(x.zeile.dienst)]),
+    diensteZeilen.map((x) => [x.zeile.dienst.id, mitgliederDesDienstes(daten, x.zeile.dienst)]),
   );
 
   const blocks: RasterBlock[] = diensteZeilen.map(({ zeile: z }) => {
@@ -468,12 +446,7 @@ export function personenRaster(o: {
       ...geordnet.filter((r) => r.ruhend),
     ];
 
-    // Stand der CT-Gruppen dieses Dienstes.
-    const staende = dienst.gruppenIds.map((id) => ({ id, stand: daten.get(id) }));
-    const fehlerGruppen = staende.flatMap((x) => (x.stand?.art === 'fehler' ? [x] : []));
-    const da = staende.flatMap((x) => (x.stand?.art === 'da' ? [x.stand] : []));
-    const ohneRecht = da.filter((s) => s.abwesenheiten === 'nichtSichtbar').length;
-    const fehlerStand = fehlerGruppen[0]?.stand;
+    const lage = gruppenLage(daten, dienst.gruppenIds);
     return {
       dienst,
       zeilen: zeilenGeordnet,
@@ -483,17 +456,10 @@ export function personenRaster(o: {
         plaetzeStand(z.zellen[i] ?? null, (p) => o.entwurf?.(i, z, p) ?? null),
       ),
       gruppenIds: dienst.gruppenIds,
-      mitgliederVerborgen: da.some((s) => s.mitglieder === 'verborgen'),
+      mitgliederVerborgen: lage.mitgliederVerborgen,
       antworten: antwortSicht(dienst),
-      abwesenheit: ohneRecht === 0 ? 'ok' : ohneRecht === da.length ? 'nichtSichtbar' : 'teilweise',
-      fehler:
-        fehlerStand?.art === 'fehler'
-          ? {
-              gruppenIds: fehlerGruppen.map((x) => x.id),
-              text: fehlerStand.text,
-              nochmal: fehlerGruppen.some((x) => x.stand?.art === 'fehler' && x.stand.nochmal),
-            }
-          : null,
+      abwesenheit: lage.abwesenheit,
+      fehler: lage.fehler,
     };
   });
 

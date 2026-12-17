@@ -14,6 +14,7 @@ import type { AntwortenLader } from './ladeAntworten';
 import type { PersonenLader } from './ladePersonen';
 import type { MailSender } from './erinnernSenden';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import type { AbfrageAnschluss } from './AbfrageFenster';
 import type { Abfrage } from '@shared/dienstplan/abfragen';
 import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
@@ -141,6 +142,7 @@ function zeige(o: Aufbau = {}) {
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'matrix' }));
   const r = render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}
@@ -229,6 +231,7 @@ describe('Dienste ohne Platz (20.11.2026: „Planen“ führt jeden planbaren Di
     localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'matrix' }));
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}

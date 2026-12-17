@@ -45,7 +45,7 @@ export interface PlanPlatz {
   verborgen: boolean;
   /** Der eigene Platz. */
   ich: boolean;
-  /** Die Person – `null` bei freien, verborgenen und Gast-Plätzen („Wer wie oft?“ zählt danach). */
+  /** Die Person – `null` bei freien, verborgenen und Gast-Plätzen („Auswertung“ zählt danach). */
   personId: number | null;
   /** `index` des Platzes in ChurchTools (`null` bei nur einem Platz) – damit findet der Schreibkern ihn. */
   index: number | null;

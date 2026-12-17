@@ -499,7 +499,7 @@ describe('MailsFenster – Team-Mail (F7c)', () => {
     expect(rahmen.getAttribute('srcdoc')).toContain(
       '<p>Neu: ABC234</p><p><b>Anmelde-Nr.:</b> ABC234</p><ul>',
     );
-    expect(rahmen.getAttribute('srcdoc')).toContain('<p><b>Vorname Nachname</b> (Platz)</p>');
+    expect(rahmen.getAttribute('srcdoc')).toContain('<p><b>Vorname Nachname</b> (angemeldet)</p>');
     expect(rahmen.getAttribute('srcdoc')).not.toContain('Allergien');
     expect(ru.vorschauLaden).not.toHaveBeenCalled();
     await speichern();

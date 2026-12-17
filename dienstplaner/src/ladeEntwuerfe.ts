@@ -34,6 +34,8 @@ import {
   personenlisteSpeichern,
   type PersonenlisteErgebnis,
 } from '@shared/dienstplan/personenlisteSpeichern';
+import type { SperrAenderung, Sperren } from '@shared/dienstplan/sperren';
+import { sperrenAendern, type SperrenErgebnis } from '@shared/dienstplan/sperrenSpeichern';
 import { entwurfPortFuer } from '@ui/ct/modulPort';
 import { MODUL_KUERZEL, type Start } from './start';
 import { sende, type SendeEintrag, type SendeErgebnis } from '@shared/dienstplan/senden';
@@ -81,6 +83,12 @@ export interface EntwuerfeDaten {
    * ohne sichtbare Schublade oder ohne Liste fehlen hier; dann gilt alles wie bisher.
    */
   personenlisten: Map<number, Personenliste>;
+  /**
+   * Die gesperrten Plätze je Dienstgruppe (ID, Z2) – aus denselben Werten der Schublade, ohne weitere Anfrage. `'unlesbar'`:
+   * Es liegt ein Wert dieser Art da, den wir nicht lesen (nie als „keine Sperren“ behandeln, nie überschreiben). Ohne Wert
+   * kein Eintrag. **Bewusst nicht in `entwuerfe`:** Sonst zählten gesperrte Plätze beim Senden und Verwerfen als Entwürfe.
+   */
+  sperren: Map<number, Sperren | 'unlesbar'>;
 }
 
 /**
@@ -101,6 +109,7 @@ export async function ladeEntwuerfe(gruppen: Dienstgruppe[]): Promise<EntwuerfeD
   const entwuerfe = new Map<string, Entwurf>();
   const gruppeJe = new Map<string, number>();
   const personenlisten = new Map<number, Personenliste>();
+  const sperren = new Map<number, Sperren | 'unlesbar'>();
   await Promise.all(
     gruppen.map(async (gruppe) => {
       const kategorie = kategorieAusListe(liste, schublade(gruppe).kuerzel);
@@ -118,9 +127,10 @@ export async function ladeEntwuerfe(gruppen: Dienstgruppe[]): Promise<EntwuerfeD
         gruppeJe.set(k, gruppe.id);
       }
       if (l.inhalt.personenliste) personenlisten.set(gruppe.id, l.inhalt.personenliste);
+      if (l.inhalt.sperren) sperren.set(gruppe.id, l.inhalt.sperren);
     }),
   );
-  return { modul, schubladen, entwuerfe, gruppeJe, personenlisten };
+  return { modul, schubladen, entwuerfe, gruppeJe, personenlisten, sperren };
 }
 
 /** Einen Entwurf speichern (frisch lesen, Version vergleichen, schreiben, nachlesen – im Kern). */
@@ -148,6 +158,21 @@ export function speicherePersonenliste(
   const kategorie = daten.schubladen.get(gruppeId)?.kategorie;
   if (kategorie == null) return Promise.resolve({ ok: false, grund: 'kein-recht' });
   return personenlisteSpeichern(port, daten.modul, kategorie, aendern, erwartet);
+}
+
+/**
+ * Plätze einer Dienstgruppe sperren oder öffnen (Z2): frisch lesen, die Änderung auf den frischen Stand legen, schreiben,
+ * nachlesen – im Kern (`sperrenAendern`). Ohne sichtbare Schublade gibt es hier nichts zu schreiben (`kein-recht`).
+ */
+export function speichereSperren(
+  daten: EntwuerfeDaten,
+  gruppeId: number,
+  aenderung: SperrAenderung,
+  heute: string,
+): Promise<SperrenErgebnis> {
+  const kategorie = daten.schubladen.get(gruppeId)?.kategorie;
+  if (kategorie == null) return Promise.resolve({ ok: false, grund: 'kein-recht' });
+  return sperrenAendern(port, daten.modul, kategorie, aenderung, heute);
 }
 
 /** Einen Entwurf entfernen – nur, wenn noch die gesehene Version dasteht (im Kern). */
@@ -261,6 +286,16 @@ export interface EntwurfAnschluss {
     aendern: (alt: Personenliste | null) => ListeInhalt,
     erwartet: number | null,
   ): Promise<PersonenlisteErgebnis>;
+  /**
+   * Plätze einer Dienstgruppe sperren oder öffnen (Z2) – im Kern `sperrenAendern`; die Änderung ist ein Delta auf den frisch
+   * gelesenen Stand, darum kein `erwartet`.
+   */
+  sperren(
+    daten: EntwuerfeDaten,
+    gruppeId: number,
+    aenderung: SperrAenderung,
+    heute: string,
+  ): Promise<SperrenErgebnis>;
   senden(
     daten: EntwuerfeDaten,
     eintraege: readonly SendeEintrag[],
@@ -298,6 +333,7 @@ export function entwurfAnschluss(start: Start, gruppen: () => Dienstgruppe[]): E
     speichern: speichereEntwurf,
     entfernen: entferneEntwurf,
     personenliste: speicherePersonenliste,
+    sperren: speichereSperren,
     senden: sendeEntwuerfe,
     hinweise: ladeSendeHinweise,
     termine: (ids) => ladeTerminStaende(ids),
@@ -336,6 +372,26 @@ export function listeGrundText(grund: EntwurfGrund): string {
       return 'Die Liste wäre zu lang. Bitte ein paar Tags weniger oder kürzere Namen.';
     case 'konflikt':
       return 'Ein anderer Planer hat die Liste inzwischen geändert. Sie ist neu geladen – bitte prüfen und noch einmal versuchen.';
+  }
+}
+
+/** Für die Anzeige: Was ein Grund beim Ändern der **gesperrten Plätze** für den Planer heißt (Z2). */
+export function sperrenGrundText(grund: EntwurfGrund | 'unlesbar'): string {
+  switch (grund) {
+    case 'unlesbar':
+      return 'Die gespeicherten Sperren lassen sich nicht lesen (vielleicht aus einer neueren Fassung). Sie werden nicht überschrieben.';
+    case 'abgemeldet':
+      return 'Du bist bei ChurchTools nicht mehr angemeldet. Bitte die Seite neu laden.';
+    case 'kein-recht':
+      return 'ChurchTools erlaubt dir nicht, die gesperrten Plätze dieser Dienstgruppe zu ändern.';
+    case 'voruebergehend':
+      return 'ChurchTools antwortet gerade nicht. Nichts verloren – bitte gleich noch einmal versuchen.';
+    case 'nicht-angekommen':
+      return 'ChurchTools hat die Änderung nicht übernommen. Bitte noch einmal versuchen.';
+    case 'zu-gross':
+      return 'Zu viele gesperrte Plätze auf einmal. Bitte für weniger Termine sperren.';
+    case 'konflikt':
+      return 'Ein anderer Planer hat die gesperrten Plätze inzwischen geändert. Sie sind neu geladen – bitte prüfen und noch einmal versuchen.';
   }
 }
 

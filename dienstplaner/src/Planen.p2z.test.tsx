@@ -10,6 +10,7 @@ import { daten, entwurf, nachgebaut } from './entwurfAnschluss.testutil';
 import type { EntwuerfeDaten } from './ladeEntwuerfe';
 import { ladeWerKann } from './ladeWerKann';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 import { leereListe, pauseSetzen } from '@shared/dienstplan/personenliste';
@@ -131,6 +132,7 @@ function zeige(
   );
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={o.handy ?? false}
       onNochmal={() => {}}

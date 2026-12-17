@@ -7,18 +7,19 @@ import { HILFE_TERMIN } from './hilfeTexte';
 import { DatumKachel } from '@ui/bedienung/DatumKachel';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import type { Fehlermeldung } from '@ui/ct/fehlerMeldung';
-import { datumText, kachel } from '@shared/ct/datum';
+import { datumText, kachel, tagKurz } from '@shared/ct/datum';
 import { musikAppDirektLink } from '@shared/ct/musikAppLink';
 import type { CtAgenda } from '@shared/ct/typen';
 import { dateienSchluessel, type TerminDatei } from '@shared/ct/terminDateien';
-import { gruppenName } from '@shared/dienstplan/plan';
+import { gruppenName, type Plan } from '@shared/dienstplan/plan';
+import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { modusFuerDienst } from '@shared/dienstplan/modusVorgabe';
 import { leseAnsicht } from './planenAnsicht';
 import { ladeTermin, type TerminDaten } from './ladeTermine';
 import { ladeAblauf } from './ladeBeiwerk';
 import { useMusikApp } from './useMusikApp';
 import { EinteilPlaetze } from './PlanPlaetze';
-import { ZauberKnopf } from './PlanAnsicht';
+import { SchlossKnopf, ZauberKnopf } from './PlanAnsicht';
 import { useEinteilen } from './useEinteilen';
 import type { AntwortenLader } from './ladeAntworten';
 import { darfPlanen } from './planSicht';
@@ -101,6 +102,8 @@ export function TerminAnsicht({
   vertretung,
   entwuerfe,
   ladeAntworten,
+  ladeZeitraum,
+  ladeZauberRegeln,
   heute,
   handy,
   liveStart = false,
@@ -131,6 +134,13 @@ export function TerminAnsicht({
   entwuerfe?: EntwurfAnschluss;
   /** Die Antworten aus „Verfügbarkeit“ für „Wer kann?“ und den Zauberstab (E5c-4) – ohne bleiben beide wie früher. */
   ladeAntworten?: AntwortenLader;
+  /**
+   * Einen Zeitraum laden – für das Ziel je Person (Z1-1): „Wer kann?“ und der Zauberstab zählen darüber wie in „Planen“ (eine
+   * Quelle, `useZielLage`). Ohne bleibt das Ziel aus.
+   */
+  ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
+  /** Die Zauberstab-Regeln je Dienstgruppe – Vorgabe: der echte Lader. */
+  ladeZauberRegeln?: ZauberRegelnLader;
   /** Die Live-Ansicht gleich öffnen (Adresse `#/termin/ID/live`, Knopf „Live“ auf der Startseite) – nur beim ersten Zeigen. */
   liveStart?: boolean;
   /** Heute (`YYYY-MM-DD`, Ortszeit der Gemeinde) – für den Zauberstab. */
@@ -174,6 +184,8 @@ export function TerminAnsicht({
     heute,
     handy,
     antwortenLader: ladeAntworten,
+    ladeZeitraum,
+    ladeZauberRegeln,
     nachfragen: false,
     leisteZusatz: 'an diesem Termin',
     sendenZusatz: (daten) => andereTermineText(daten, terminId),
@@ -473,6 +485,7 @@ export function TerminAnsicht({
             <div className={styles.kartenKopf}>
               <h3>Dienste</h3>
             </div>
+            {einteilen.sperrHinweis(gruppen)}
             {gruppen.length === 0 ? (
               <p className={styles.hinweis}>
                 An diesem Termin stehen keine Dienste, die du sehen darfst.
@@ -485,6 +498,11 @@ export function TerminAnsicht({
                     <ZauberKnopf
                       onKlick={einteilen.amPlatz.onZauberstab([0], g)}
                       text={`Automatische Planung ${gruppenName(g)}`}
+                    />
+                    <SchlossKnopf
+                      knopf={einteilen.amPlatz.onSperren?.([0], g)}
+                      gruppe={gruppenName(g)}
+                      wann={tagKurz(s.tag)}
                     />
                   </h4>
                   {g.zeilen.map((z) => {

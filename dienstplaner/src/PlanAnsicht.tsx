@@ -18,9 +18,10 @@ import { AblaufZeilen, HandyAblauf } from './MatrixAblauf';
 import { MatrixSerie } from './MatrixSerie';
 import { HandyInfos, InfosZeilen } from './MatrixInfos';
 import { vorgabeText, type Modus } from '@shared/dienstplan/modusVorgabe';
-import { darfPlanen, schluessel, type Sicht, nurAnsehen } from './planSicht';
+import { darfPlanen, schluessel, type Sicht, type SperrKnopf, nurAnsehen } from './planSicht';
 import { EinteilPlaetze } from './PlanPlaetze';
 import { useBisUnten } from './useBisUnten';
+import { VorrangEtiketten } from './VorrangEtiketten';
 import styles from './Planen.module.scss';
 
 /**
@@ -94,19 +95,75 @@ export function VorgabeKnopf({
   );
 }
 
-/** Regler in der Gruppenzeile (E4-5-3, wie im Gesamtentwurf) – nur, wo man einen Dienst der Gruppe plant. */
-function ReglerKnopf({ onKlick, text }: { onKlick?: () => void; text: string }) {
-  if (!onKlick) return null;
+/** „Plätze Technik am Do. 24.12. sperren“ – bzw. „… für alle gezeigten Termine öffnen“. */
+function schlossText(gruppe: string, wann: string, knopf?: SperrKnopf): string {
+  const wo = wann === 'alle' ? 'für alle gezeigten Termine' : `am ${wann}`;
+  return `Plätze ${gruppe} ${wo} ${knopf?.gesperrt ? 'öffnen' : 'sperren'}`;
+}
+
+/** Ein Symbolknopf in der Gruppenzeile (Regler, Schloss): eine Optik (`.regler`), ein Knopf im Quelltext. */
+function IconKnopf({
+  icon,
+  text,
+  onKlick,
+  an,
+  aus,
+  klasse,
+}: {
+  icon: 'regler' | 'lock' | 'lock-open';
+  text: string;
+  onKlick: () => void;
+  /** Schaltet etwas ein und aus (Schloss): `aria-pressed`. */
+  an?: boolean;
+  aus?: boolean;
+  klasse?: string;
+}) {
   return (
     <button
       type="button"
-      className={styles.regler}
+      className={klasse ? `${styles.regler} ${klasse}` : styles.regler}
       onClick={onKlick}
+      disabled={aus}
+      aria-pressed={an}
       aria-label={text}
       title={text}
     >
-      <Icon name="regler" size={14} />
+      <Icon name={icon} size={14} />
     </button>
+  );
+}
+
+/** Regler in der Gruppenzeile (E4-5-3, wie im Gesamtentwurf) – nur, wo man einen Dienst der Gruppe plant. */
+function ReglerKnopf({ onKlick, text }: { onKlick?: () => void; text: string }) {
+  if (!onKlick) return null;
+  return <IconKnopf icon="regler" text={text} onKlick={onKlick} />;
+}
+
+/**
+ * **Das Schloss der Gruppe** (Z2): zu, wenn alle betroffenen Plätze für den Zauberstab gesperrt sind; ein Klick sperrt dann alle
+ * bzw. öffnet alle. Gleiche Optik wie der Regler daneben; `aria-pressed` sagt den Zustand, während der Schreibvorgang läuft
+ * ist der Knopf aus (kein zweiter Aufruf).
+ */
+export function SchlossKnopf({
+  knopf,
+  gruppe,
+  wann,
+}: {
+  knopf?: SperrKnopf;
+  gruppe: string;
+  /** „Do. 24.12.“ oder `alle` (alle gezeigten Termine). */
+  wann: string;
+}) {
+  if (!knopf) return null;
+  return (
+    <IconKnopf
+      icon={knopf.gesperrt ? 'lock' : 'lock-open'}
+      text={schlossText(gruppe, wann, knopf)}
+      onKlick={knopf.onKlick}
+      an={knopf.gesperrt}
+      aus={knopf.laeuft}
+      klasse={styles.schlossKnopf}
+    />
   );
 }
 
@@ -136,7 +193,8 @@ function GruppenKnopf({
       <span className={styles.chev}>
         <Icon name="chev-down" size={16} />
       </span>
-      {gruppenName(g)}
+      {/* Gekürzt nur neben den Knöpfen – „nur ansehen“ hat keine, dort stand der Name immer ganz. */}
+      <span className={nurAnsehen ? undefined : styles.gruppenName}>{gruppenName(g)}</span>
       {nurAnsehen && (
         <span className={styles.nurAnsehen}>
           <Etikett>nur ansehen</Etikett>
@@ -207,6 +265,8 @@ export function TabellenPlan({ sicht, breite }: { sicht: Sicht; breite: Breite }
                   )}
                   {/* Die Predigtserie (27.11.2026, Entwurf `predigtserie-matrix-3.html` C) – kursiv mit Buch. */}
                   {sicht.ablauf && <MatrixSerie ma={sicht.ablauf} s={s} />}
+                  {/* „zuerst“/„später“ (Z1-3): nur mit eingeschalteter Regel der Dienstgruppe, an Terminen ab heute. */}
+                  <VorrangEtiketten marken={sicht.vorrang?.(i, sicht.gruppen) ?? []} />
                   <div className={styles.fuellung} aria-hidden="true">
                     <i
                       style={{
@@ -273,6 +333,13 @@ export function TabellenPlan({ sicht, breite }: { sicht: Sicht; breite: Breite }
                         text={`Automatische Planung ${gruppenName(g)} für alle gezeigten Termine`}
                       />
                     )}
+                    {spalten.length > 1 && (
+                      <SchlossKnopf
+                        knopf={sicht.onSperren?.(spalten, g)}
+                        gruppe={gruppenName(g)}
+                        wann="alle"
+                      />
+                    )}
                   </div>
                 </th>
                 {spalten.map((i) => (
@@ -283,6 +350,11 @@ export function TabellenPlan({ sicht, breite }: { sicht: Sicht; breite: Breite }
                         <ZauberKnopf
                           onKlick={sicht.onZauberstab([i], g)}
                           text={`Automatische Planung ${gruppenName(g)} am ${tagKurz(plan.spalten[i].tag)}`}
+                        />
+                        <SchlossKnopf
+                          knopf={sicht.onSperren?.([i], g)}
+                          gruppe={gruppenName(g)}
+                          wann={tagKurz(plan.spalten[i].tag)}
                         />
                         <ReglerKnopf
                           onKlick={sicht.onPlaetze(i, g)}
@@ -390,6 +462,7 @@ export function HandyPlan({ sicht, amEnde }: { sicht: Sicht; amEnde?: () => void
               {tagKurz(s.tag)} · {s.uhrzeit} Uhr ·{' '}
               <span className={st.offen ? styles.offen : styles.besetzt}>{st.text}</span>
             </small>
+            <VorrangEtiketten marken={sicht.vorrang?.(i, sicht.gruppen) ?? []} />
           </div>
           {sicht.onTermin && (
             <button
@@ -424,6 +497,11 @@ export function HandyPlan({ sicht, amEnde }: { sicht: Sicht; amEnde?: () => void
                 <ZauberKnopf
                   onKlick={sicht.onZauberstab([i], g)}
                   text={`Automatische Planung ${gruppenName(g)} am ${tagKurz(s.tag)}`}
+                />
+                <SchlossKnopf
+                  knopf={sicht.onSperren?.([i], g)}
+                  gruppe={gruppenName(g)}
+                  wann={tagKurz(s.tag)}
                 />
                 <ReglerKnopf
                   onKlick={plaetze}

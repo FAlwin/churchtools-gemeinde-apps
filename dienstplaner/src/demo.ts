@@ -15,6 +15,7 @@
 import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { verlaufText } from '@shared/dienstplan/liveVerlaufSpeicher';
+import { SPERREN_ART, SPERREN_FASSUNG, aendereSperren } from '@shared/dienstplan/sperren';
 import type { CtAgendaItem } from '@shared/ct/typen';
 import { DEMO_KALENDER, eintraegeDemo } from './demoEintraege';
 import { PP_DEMO_KATEGORIE, ppDemo } from './demoPropresenter';
@@ -1218,6 +1219,29 @@ function speicherDemo(fall: string) {
       verfuegbarkeit: 'abwesend',
     },
   };
+  const zauberTechnik = {
+    art: 'dienstplaner-zauberstab-3',
+    fassung: 1,
+    version: 1,
+    zeit: zeit(-1, '07:30'),
+    von: { personId: 1, name: 'Alwin Friesen' },
+    inhalt: {
+      ziel: {
+        an: true,
+        monate: 3,
+        zaehlen: 'tag',
+        min: 1,
+        max: 2,
+        personen: { '46': [2, null], '49': [0, null] },
+      },
+      // „Nicht zu oft hintereinander“ (Z1-2): Alwin ist an den Diensttagen der Technik vom −21. bis zum +4. Tag lückenlos dran
+      // (−21, −14, −7, heute, +4) – in Personen und in der Matrix stehen »3 bis »5; am +7. Tag setzen ihn Spike und Anna aus.
+      folge: { an: true, max: 2 },
+      // „Wichtige Termine zuerst“ (Z1-3): die Gebetsabende (102 am +7., 105 am +21. Tag) füllt der Zauberstab zuerst, den
+      // Gottesdienst am +11. Tag (103) ausdrücklich zuletzt – in Matrix und Personen stehen „zuerst“ und „später“ im Kopf.
+      vorrang: { an: true, woerter: ['Gebetsabend'], termine: { '103': [tagVon(11), 'spaeter'] } },
+    },
+  };
   // Technik: Reihenfolge Anna · Alwin · Spike · David · Ben; Tags Einweisung (E) und Springer (S) – Anna ist nur im Ton
   // „Einweisung“; Ben (49) macht Pause ohne Ende und steht unten, blass. Anna pausiert hier bis nach dem 1. Dezember –
   // der Zauberstab schlägt sie für den Ton am 01.12. nicht vor (PL-3), obwohl sie die beste Punktzahl hat.
@@ -1233,6 +1257,24 @@ function speicherDemo(fall: string) {
     ],
     tagsVon: { '6|46': ['e'], '6|19': ['s'], '7|19': ['s'] },
     pause: { '49': {}, '46': { bis: tagVon(12) } },
+  };
+  // Gesperrte Plätze (Z2): In Technik ist der freie Platz Ton am 103 für den Zauberstab gesperrt (Licht am 101 bleibt offen, sonst hätte
+  // der Zauberstab dort nichts zu tun) – mit den echten Funktionen gebaut (Art, Fassung, Aufräumen), nicht von Hand geschrieben. Die Demo speichert Werte wie ChurchTools,
+  // also lässt sich dort sperren und öffnen.
+  const sperrenTechnik = {
+    art: SPERREN_ART,
+    fassung: SPERREN_FASSUNG,
+    version: 1,
+    zeit: zeit(0, '07:00'),
+    termine: aendereSperren(
+      null,
+      {
+        sperren: [{ eventId: 103, serviceId: 6, index: null }],
+        oeffnen: [],
+        tage: new Map([[103, tagVon(11)]]),
+      },
+      tagVon(0),
+    ),
   };
   const alt = (eventId: number, index: number | null, name: string, personId: number) => ({
     ...spike,
@@ -1267,7 +1309,13 @@ function speicherDemo(fall: string) {
         { id: 408, dataCategoryId: 40, value: JSON.stringify(personenlisteMusik) },
       ],
     ],
-    [42, [{ id: 420, dataCategoryId: 42, value: JSON.stringify(personenlisteTechnik) }]],
+    [
+      42,
+      [
+        { id: 420, dataCategoryId: 42, value: JSON.stringify(personenlisteTechnik) },
+        { id: 421, dataCategoryId: 42, value: JSON.stringify(sperrenTechnik) },
+      ],
+    ],
     // „Antworten Technik“ (V-4): leer, bis jemand „Fertig“ drückt.
     [45, []],
     [
@@ -1277,6 +1325,9 @@ function speicherDemo(fall: string) {
         // Das Fenster „Abfrage“ zeigt dafür den Stand; Technik fragt „Nur abwesend“ und hat seit V-4 ebenfalls eine laufende Abfrage.
         { id: 430, dataCategoryId: 43, value: JSON.stringify(abfrageMusik) },
         { id: 431, dataCategoryId: 43, value: JSON.stringify(abfrageTechnik) },
+        // „Zauberstab“ (Z1-1): Technik (3) hat ein Ziel je Person – 3 Monate, je Tag, 1 bis 2; Anna will mindestens 2, Ben darf auch 0.
+        // So stehen in „Personen“ unter (Anna, David), im Ziel (Spike, Ben) und über (Alwin) nebeneinander. Musik hat keine Regel.
+        { id: 432, dataCategoryId: 43, value: JSON.stringify(zauberTechnik) },
       ],
     ],
     [

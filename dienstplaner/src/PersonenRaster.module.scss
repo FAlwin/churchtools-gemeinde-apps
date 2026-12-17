@@ -91,6 +91,36 @@ $anzahl-farben: 8;
   font-variant-numeric: tabular-nums;
 }
 
+// Ziel je Person (Z1-1): unter dem Mindestwert gestrichelter Rahmen, über dem Höchstwert orange – „im Ziel“ bleibt schlicht.
+.zielUnter,
+.zielUeber {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--r-ctrl);
+}
+.zielUnter {
+  border: 1px dashed var(--text2);
+}
+.zielUeber {
+  border: 1px solid var(--amber);
+  background: var(--amber-soft);
+  color: var(--text);
+}
+
+// „»3“ (Z1-2): der Termin in Folge über der Grenze – orange wie ein Ziel über dem Höchstwert, hinter dem Dienst-Tag.
+.folge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--amber);
+  border-radius: var(--r-ctrl);
+  background: var(--amber-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .termin {
   width: var(--cw);
   min-width: var(--cw);
@@ -298,6 +328,14 @@ $anzahl-farben: 8;
 .tagText {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+// Das kleine Schloss in der Zeile „Plätze“ (Z2).
+.tagSchloss {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  margin-left: 4px;
+  color: var(--text2);
 }
 // Angefragt: Kreis mit Fragezeichen (Symbol 14 px).
 .frage {

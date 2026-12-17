@@ -539,7 +539,7 @@ a:hover > .w-pfeil::after,
   display: grid;
   grid-template-columns: 4.25rem 1fr auto;
   gap: 0 1.25rem;
-  align-items: center;
+  align-items: start;
   padding: 1rem 0;
   border-bottom: 1px solid var(--linie);
 }
@@ -592,38 +592,83 @@ a:hover > .w-pfeil::after,
   }
 }
 
-/* Beiträge */
+/* Beiträge: eine Spalte, Trennlinien statt Karten (wie die Terminliste) – W5-5-2 */
 .w-beitraege {
-  display: grid;
-  gap: 2rem;
+  max-width: 44rem;
+  border-top: 1px solid var(--linie);
 }
-@media (min-width: 48rem) {
-  .w-beitraege {
-    grid-template-columns: repeat(3, 1fr);
-  }
+.w-zentriert .w-beitraege {
+  margin-inline: auto;
 }
-.w-beitrag img {
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  border-radius: var(--radius);
-  margin-bottom: 1rem;
+.w-beitrag {
+  padding: 1.75rem 0;
+  border-bottom: 1px solid var(--linie);
 }
-.w-beitrag time {
+.w-beitrag-kopf {
+  margin: 0;
   font-size: 0.85rem;
   font-weight: 700;
   color: var(--farbe-akzent);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.w-beitrag h3 {
-  margin: 0.35rem 0 0.5rem;
+.w-beitrag-titel {
+  margin: 0.35rem 0 0.6rem;
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
 }
-.w-beitrag h3 a {
-  color: inherit;
-  text-decoration: none;
+.w-beitrag-text p {
+  margin: 0 0 0.85em;
 }
-.w-beitrag h3 a:hover {
-  color: var(--farbe-haupt);
+.w-beitrag-text a {
+  overflow-wrap: anywhere;
+}
+
+/* Bilder: 1 = breit, 2 = nebeneinander, 3 = eins groß + zwei, 4 = 2×2 (auf dem vierten ggf. „+N“) */
+.w-beitrag-bilder {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 1rem;
+  grid-template-columns: 1fr 1fr;
+}
+.w-beitrag-kachel {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--sanft-hell);
+}
+.w-beitrag-bilder .w-beitrag-kachel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  aspect-ratio: auto;
+  margin: 0;
+  border-radius: 0;
+  transition: transform 0.3s ease;
+}
+.w-beitrag-kachel:hover img {
+  transform: scale(1.03);
+}
+.w-beitrag-bilder--1 {
+  grid-template-columns: 1fr;
+}
+.w-beitrag-bilder--1 .w-beitrag-kachel {
+  aspect-ratio: 3 / 2;
+}
+.w-beitrag-bilder--3 .w-beitrag-kachel:first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 2 / 1;
+}
+.w-beitrag-mehr {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--farbe-haupt-tief) 62%, transparent);
+  color: var(--farbe-grund);
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 700;
 }
 
 /* Gruppen */
@@ -1349,4 +1394,175 @@ h3,
 .w-leer {
   color: var(--text-weich);
   font-style: italic;
+}
+
+/* Termine: Untertitel, aufklappbare Beschreibung (W5-5-2) */
+.w-termin-untertitel {
+  margin: 0 0 0.15rem;
+  font-weight: 600;
+}
+.w-termin-mehr {
+  margin-top: 0.35rem;
+}
+.w-termin-mehr summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  color: var(--farbe-haupt);
+  font-weight: 700;
+  font-size: 0.95rem;
+  list-style: none;
+}
+.w-termin-mehr summary::-webkit-details-marker {
+  display: none;
+}
+.w-termin-mehr summary::after {
+  content: '';
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.15em) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.w-termin-mehr[open] summary::after {
+  transform: translateY(0.1em) rotate(-135deg);
+}
+.w-termin-mehr summary:hover {
+  color: var(--farbe-akzent);
+}
+.w-termin-beschreibung {
+  margin-top: 0.6rem;
+  color: var(--farbe-text);
+}
+.w-termin .w-termin-beschreibung p {
+  margin: 0 0 0.75em;
+  color: var(--farbe-text);
+}
+.w-termin-bild {
+  width: 100%;
+  max-width: 28rem;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: var(--radius);
+  margin-bottom: 0.85rem;
+}
+
+/* Bildansicht je Beitrag (/beitraege/<id>/): fensterfüllend, ein Bild je Ansicht, ohne Skript (W5-5-2) */
+.w-ba {
+  --ba-grund: color-mix(in srgb, var(--farbe-haupt) 12%, #0b0b0b);
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--ba-grund);
+  color: #fff;
+}
+.w-ba-kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem clamp(0.75rem, 2vw, 1.5rem);
+}
+.w-ba-kopf h1 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.w-ba-kopf .w-beitrag-kopf {
+  color: var(--farbe-sanft);
+  font-size: 0.75rem;
+}
+/* Bewusst OHNE `scroll-behavior: smooth`: WebKit bleibt sonst beim Öffnen mit `#bild-4` oft bei einem anderen Bild stehen (gemessen
+   16.12.2026: 19 von 25 Mal). Die Pfeile springen, das Wischen gleitet von selbst. */
+.w-ba-leiste {
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.w-ba-leiste::-webkit-scrollbar {
+  display: none;
+}
+.w-ba-bild {
+  position: relative;
+  flex: 0 0 100%;
+  margin: 0;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 2.5rem;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.w-ba-bild img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.w-ba-bild figcaption {
+  grid-row: 2;
+  display: grid;
+  place-items: center;
+  font-size: 0.9rem;
+}
+.w-ba-pfeil,
+.w-ba-zu {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ba-grund) 70%, transparent);
+  color: #fff;
+}
+.w-ba-pfeil {
+  position: absolute;
+  top: calc(50% - 2.75rem);
+}
+.w-ba-pfeil--zurueck {
+  left: clamp(0.5rem, 2vw, 1.5rem);
+}
+.w-ba-pfeil--weiter {
+  right: clamp(0.5rem, 2vw, 1.5rem);
+}
+.w-ba-pfeil:hover,
+.w-ba-zu:hover {
+  background: var(--farbe-akzent);
+  color: #fff;
+}
+.w-ba svg {
+  width: 1.6rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Beiträge und Termine auf dunklem Grund (Abschnitt oder Spalte mit heller Schrift): Kopfzeile, Datum und „Mehr“ nehmen das helle
+   Grün, Trennlinien folgen der Schrift, alle Texte erben die Schriftfarbe (in der Spalte mit dunkler Schrift mitten in einem hellen Abschnitt gilt wieder die normale). */
+:is(.w-abschnitt--text-hell, .w-spalte--text-hell) :is(.w-beitraege, .w-termine) {
+  --linie: color-mix(in srgb, currentColor 30%, transparent);
+  --text-weich: currentColor;
+}
+:is(.w-abschnitt--text-hell, .w-spalte--text-hell)
+  :is(.w-beitrag-kopf, .w-termin-datum, .w-termin-mehr summary) {
+  color: var(--farbe-sanft);
+}
+:is(.w-abschnitt--text-hell, .w-spalte--text-hell)
+  :is(.w-termin-beschreibung, .w-termin .w-termin-beschreibung p) {
+  color: inherit;
+}
+.w-abschnitt--text-hell .w-spalte--text-dunkel .w-beitrag-kopf {
+  color: var(--farbe-akzent);
+}
+.w-abschnitt--text-hell .w-spalte--text-dunkel :is(.w-termin-datum, .w-termin-mehr summary) {
+  color: var(--farbe-haupt);
+}
+.w-abschnitt--text-hell .w-spalte--text-dunkel .w-termin-beschreibung,
+.w-abschnitt--text-hell .w-spalte--text-dunkel .w-termin .w-termin-beschreibung p {
+  color: var(--farbe-text);
 }

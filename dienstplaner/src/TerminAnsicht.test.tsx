@@ -16,7 +16,20 @@ import type { Tausch } from './useTausch';
 import type { TerminBlatt } from '@shared/ct/terminBlatt';
 import type { EntwurfAnschluss } from './ladeEntwuerfe';
 import type { Entwurf } from '@shared/dienstplan/entwuerfe';
+import type { Plan } from '@shared/dienstplan/plan';
+import type { ZauberRegelnLader } from './ladeZauberRegeln';
+import {
+  keineRegel,
+  planVon,
+  regelLader,
+  nurFolge,
+  regelStand,
+  termin as zielTermin,
+} from './zielLage.testutil';
 import { ALWIN, daten, entwurf, gesendet, nachgebaut } from './entwurfAnschluss.testutil';
+import { aendereSperren, bewirkt, type SperrAenderung } from '@shared/dienstplan/sperren';
+import { sperrenRoh } from '@shared/dienstplan/sperren.testutil';
+import { sperrenGrundText } from './ladeEntwuerfe';
 
 // Teilen (E8-1): Das Blatt wird festgehalten statt gezeichnet – geprüft wird, was aus den echten Plan-Daten entsteht.
 const blaetter = vi.hoisted(() => [] as unknown[]);
@@ -110,6 +123,8 @@ function zeige(
     entwuerfe?: EntwurfAnschluss;
     handy?: boolean;
     liveStart?: boolean;
+    ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
+    ladeZauberRegeln?: ZauberRegelnLader;
   } = {},
 ) {
   const onTermin = vi.fn();
@@ -128,6 +143,8 @@ function zeige(
       onGeaendert={onGeaendert}
       tausch={p.tausch}
       entwuerfe={p.entwuerfe}
+      ladeZeitraum={p.ladeZeitraum}
+      ladeZauberRegeln={p.ladeZauberRegeln ?? keineRegel}
       heute="2026-10-01"
       handy={p.handy ?? false}
       liveStart={p.liveStart}
@@ -2301,6 +2318,112 @@ describe('Einteilen in der Termin-Ansicht (F1, 09.11.2026)', () => {
   });
 });
 
+describe('Ziel je Person in der Termin-Ansicht (Z1-1)', () => {
+  // Dieselbe Quelle wie in „Planen“ (`useZielLage`): Ben (46) hat im Quartal einen Diensttag, Regel „1 bis 2 je Quartal“.
+  const BLOCK = () => planVon([zielTermin(30, '2026-10-18', [[46, 'Ben Test']])]);
+  const mitKandidat = () => {
+    const spy = ct();
+    const sonst = spy.getMockImplementation()!;
+    spy.mockImplementation((input, init) =>
+      String(input).includes('candidates')
+        ? Promise.resolve(
+            json(200, {
+              data: [{ person: { domainIdentifier: '46', title: 'Ben Test' }, score: 0 }],
+            }),
+          )
+        : sonst(input, init),
+    );
+  };
+  const ziel = () => ({
+    ladeZeitraum: () => Promise.resolve({ plan: BLOCK() }),
+    ladeZauberRegeln: regelLader({ 3: regelStand() }),
+  });
+
+  it('„Wer kann?“ zeigt das Ziel hinter dem Namen', async () => {
+    mitKandidat();
+    zeige({ entwuerfe: nachgebaut(), ...ziel() });
+    fireEvent.click(await screen.findByRole('button', { name: /^frei – Wer kann\?/ }));
+    expect(await screen.findByText('1/2 Okt–Dez')).toBeTruthy();
+  });
+
+  it('der Zauberstab nennt die Regel der Gruppe', async () => {
+    mitKandidat();
+    zeige({ entwuerfe: nachgebaut(), ...ziel() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Automatische Planung Technik' }));
+    expect(
+      await screen.findByText('Eigene Regeln: Ziel 1–2 Diensttage je Quartal (Okt–Dez)'),
+    ).toBeTruthy();
+  });
+
+  it('ohne Zeitraum-Lader bleibt alles wie früher: kein Ziel', async () => {
+    mitKandidat();
+    zeige({ entwuerfe: nachgebaut(), ladeZauberRegeln: regelLader({ 3: regelStand() }) });
+    fireEvent.click(await screen.findByRole('button', { name: /^frei – Wer kann\?/ }));
+    await screen.findByText(/Ben Test/);
+    expect(screen.queryByText(/Okt–Dez/)).toBeNull();
+  });
+});
+
+describe('„Nicht zu oft hintereinander“ in der Termin-Ansicht (Z1-2)', () => {
+  const TITEL = '3. Termin in Folge – höchstens 2';
+  // Alwin (1) ist am 04. und 11.10. dran – am 18.10. (dieser Termin) wäre das der dritte in Folge. Ben am 02.10. unterbricht.
+  const BLOCK = () =>
+    planVon([
+      zielTermin(29, '2026-10-02', [[46, 'Ben Test']]),
+      zielTermin(30, '2026-10-04', [[1, 'Alwin']]),
+      zielTermin(31, '2026-10-11', [[1, 'Alwin']]),
+      zielTermin(32, '2026-10-18', [[1, 'Alwin']]),
+    ]);
+  const mitFolge = (regel = nurFolge()) => ({
+    ladeZeitraum: () => Promise.resolve({ plan: BLOCK() }),
+    ladeZauberRegeln: regelLader({ 3: regel }),
+  });
+
+  it('»3 steht am Namen des Platzes – mit dem Klartext; ohne Regel erscheint nichts', async () => {
+    ct();
+    zeige({ ...mitFolge() });
+    const marke = await screen.findByRole('img', { name: TITEL });
+    expect(marke.textContent).toBe('»3');
+    expect(marke.closest('[class*="platz"]')?.textContent).toContain('Alwin');
+    cleanup();
+    ct();
+    zeige({ ladeZeitraum: mitFolge().ladeZeitraum, ladeZauberRegeln: regelLader({}) });
+    await screen.findByText('Alwin');
+    await Promise.resolve();
+    expect(screen.queryByRole('img', { name: TITEL })).toBeNull();
+  });
+
+  it('auch ein gültiger Entwurf trägt das Zeichen (die Person kommt aus dem Entwurf, nicht aus ChurchTools)', async () => {
+    ct();
+    const e = entwurf({
+      ort: { eventId: 7, serviceId: 7, index: null },
+      ziel: { art: 'person', personId: 1, name: 'Alwin' },
+    });
+    zeige({
+      entwuerfe: nachgebaut({ laden: () => Promise.resolve(daten([e])) }),
+      ladeZeitraum: mitFolge().ladeZeitraum,
+      // Für jede Dienstgruppe an: der Entwurf steht im Dienst Licht, nicht in Technik.
+      ladeZauberRegeln: () => Promise.resolve(nurFolge()),
+    });
+    await waitFor(() =>
+      expect(screen.getAllByRole('img', { name: TITEL }).length).toBeGreaterThan(0),
+    );
+    const zeichen = screen.getAllByRole('img', { name: TITEL });
+    expect(zeichen.some((z) => z.closest('[class*="entwurf"]') !== null)).toBe(true);
+  });
+
+  it('Quartal kommt nicht an: kein »3 (keine falsche Zahl)', async () => {
+    ct();
+    zeige({
+      ladeZeitraum: () => Promise.reject(new Error('offline')),
+      ladeZauberRegeln: regelLader({ 3: nurFolge() }),
+    });
+    await screen.findByText('Alwin');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole('img', { name: TITEL })).toBeNull();
+  });
+});
+
 describe('„Termin bearbeiten“ (T3a)', () => {
   /** ChurchTools mit einem Termin und seinem Kalendereintrag – `PUT` auf den Eintrag ändert das Event (gemessen 02.12.2026). */
   function ctTermin() {
@@ -2462,5 +2585,63 @@ describe('„Termin bearbeiten“ (T3a)', () => {
       // Die Termin-Ansicht hat leise neu gelesen (Termin-Admins bestimmen, wer den Termin ändern darf).
       await waitFor(() => expect(ansichtLesen()).toBeGreaterThan(vorher));
     });
+  });
+});
+
+describe('Plätze sperren in der Termin-Ansicht (Z2)', () => {
+  // Termin 7 am 18.10.: Ton (Dienst 6) hat Alwin, Licht (Dienst 7) ist frei – beide in Technik (Gruppe 3), die Alwin plant.
+  const speicher = () => {
+    let stand: ReturnType<typeof sperrenRoh> | null = null;
+    const sperren = vi.fn((_d: unknown, _g: number, a: SperrAenderung, heute: string) => {
+      const b = bewirkt(stand, a);
+      stand = sperrenRoh({ termine: aendereSperren(stand, a, heute) });
+      return Promise.resolve({ ok: true as const, sperren: stand, bewirkt: b });
+    });
+    return { sperren, stand: () => stand };
+  };
+  const schloss = () =>
+    screen.getByRole('button', { name: /^Plätze Technik am .* (sperren|öffnen)$/ });
+
+  it('das Schloss der Gruppe steht neben dem Zauberstab, sperrt alle Plätze des Termins und zeigt das Schloss am Platz', async () => {
+    ct();
+    const sp = speicher();
+    zeige({
+      entwuerfe: nachgebaut({
+        sperren: sp.sperren,
+        laden: () => Promise.resolve(daten([], {}, [], sp.stand() ? [[3, sp.stand()!]] : [])),
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Plätze Technik am .* sperren$/ }));
+    await screen.findByText('Technik: 2 Plätze gesperrt, davon 1 besetzt');
+    expect(sp.sperren).toHaveBeenCalledTimes(1);
+    const gesperrt = sp.sperren.mock.calls[0][2].sperren;
+    expect(gesperrt).toHaveLength(2);
+    expect(gesperrt).toEqual(
+      expect.arrayContaining([
+        { eventId: 7, serviceId: 6, index: null },
+        { eventId: 7, serviceId: 7, index: null },
+      ]),
+    );
+    await waitFor(() => expect(schloss().getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByRole('button', { name: /^gesperrt, frei – Wer kann\?/ })).toBeTruthy();
+  });
+
+  it('Lage unklar: Hinweis mit „Erneut versuchen“, kein Schloss', async () => {
+    ct();
+    const laden = vi.fn(() => Promise.resolve(daten([], {}, [], [[3, 'unlesbar']])));
+    zeige({ entwuerfe: nachgebaut({ laden }) });
+    const h = await screen.findByRole('status', { name: 'Sperren nicht lesbar' });
+    expect(h.textContent).toContain(sperrenGrundText('unlesbar'));
+    expect(screen.queryByRole('button', { name: /^Plätze Technik am / })).toBeNull();
+    fireEvent.click(within(h).getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(laden.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('am Handy ebenso', async () => {
+    ct();
+    zeige({ handy: true, entwuerfe: nachgebaut({ sperren: speicher().sperren }) });
+    expect(
+      await screen.findByRole('button', { name: /^Plätze Technik am .* sperren$/ }),
+    ).toBeTruthy();
   });
 });

@@ -1,12 +1,13 @@
 import type { Breite } from '@shared/dienstplan/fenster';
 import type { TerminAus } from '@shared/dienstplan/termine';
-import { AB_HEUTE, LETZTE_3, zeitraumAus, type Zeitraum } from '@shared/ct/zeitraum';
+import { AB_HEUTE, NAECHSTE_3, zeitraumAus, type Zeitraum } from '@shared/ct/zeitraum';
 import { kalenderIdsAus } from '@shared/ct/kalenderFilter';
 import type { PlanAus } from '@shared/dienstplan/planFilter';
 import { leseImGeraet, merkeImGeraet, texte, zahlen } from '@ui/bedienung/geraet';
 
 /**
- * Die drei Ansichten in Planen: `matrix`, das Raster der Personen (`raster`, Wunsch 5) und „Wer wie oft?“ (`werWieOft`).
+ * Die drei Ansichten in Planen: `matrix`, das Raster der Personen (`raster`, Wunsch 5) und „Auswertung“ (`werWieOft` – sie hieß
+ * bis Z6, 16.12.2026, „Wer wie oft?“; der gemerkte Wert bleibt).
  * **Bis zum 16.11.2026 hieß „Wer wie oft?“ `'personen'`** – der Name gehört jetzt nicht mehr dazu (er wäre mit dem neuen
  * Knopf „Personen“ verwechselbar); ein so gemerkter Wert wird beim Lesen zu `werWieOft` (`unteransichtAus`).
  */
@@ -46,14 +47,48 @@ export interface PlanenAnsicht {
   /** Ab heute, ein Monat oder ein eigener Zeitraum (Zeitraum-Knopf, 14.10.2026) – der Matrix. */
   zeitraum: Zeitraum;
   /**
-   * Der Zeitraum von „Wer wie oft?“ – eigener, getrennt von der Matrix (E9-3, Alwin 05.11.2026: „da interessiert mich
-   * meistens die Vergangenheit“). Ohne Wahl die letzten 3 Monate.
+   * Der Zeitraum der „Auswertung“ – eigener, getrennt von der Matrix (E9-3). Ohne Wahl die **nächsten** 3 Monate (Z6, Alwin
+   * 16.12.2026: Verfügbarkeit gibt es nur für kommende Termine). Das alte Feld `zeitraumWer` („letzte 3 Monate“) liest niemand
+   * mehr: Es stand auf jedem Gerät, auch ohne dass jemand gewählt hatte – die neue Vorgabe käme sonst nirgends an.
    */
-  zeitraumWer: Zeitraum;
+  zeitraumAuswertung: Zeitraum;
+  auswertung: AuswertungAnsicht;
   /** Die Gruppe „Ablauf“ zugeklappt (E6-6a, Alwin 28.10.2026: auf dem Gerät merken – lange Abläufe schieben die Dienste weit nach unten). */
   ablaufZu: boolean;
   /** Die Gruppe „Infos & Dateien“ zugeklappt (T1b) – gemerkt wie „Ablauf“. */
   infosZu: boolean;
+}
+
+/** „Alle Gruppen zusammen“ – kein Gruppenschlüssel (Zahl oder `ohne`) heißt so. */
+export const ALLE_GRUPPEN = 'alle';
+
+/** Was die „Auswertung“ zeigt (Z6) – die Haken stehen im Filter unter „Anzeige“. */
+export interface AuswertungAnsicht {
+  /** Gruppenschlüssel oder `ALLE_GRUPPEN`; `null`: die erste gezeigte, die man plant. */
+  gruppe: string | null;
+  /** Nur zählen, was in ChurchTools steht. */
+  ohneEntwuerfe: boolean;
+  pausierte: boolean;
+  /** Mehrere Dienste am selben Tag als einen zählen. */
+  alsTage: boolean;
+}
+
+const VORGABE_AUSWERTUNG: AuswertungAnsicht = {
+  gruppe: null,
+  ohneEntwuerfe: false,
+  pausierte: false,
+  alsTage: false,
+};
+
+function auswertungAus(roh: unknown): AuswertungAnsicht {
+  if (!roh || typeof roh !== 'object') return VORGABE_AUSWERTUNG;
+  const a = roh as Record<string, unknown>;
+  return {
+    gruppe: typeof a.gruppe === 'string' ? a.gruppe : null,
+    ohneEntwuerfe: a.ohneEntwuerfe === true,
+    pausierte: a.pausierte === true,
+    alsTage: a.alsTage === true,
+  };
 }
 
 const SCHLUESSEL = 'dienstplaner.planen.ansicht';
@@ -67,7 +102,8 @@ export const VORGABE_ANSICHT: PlanenAnsicht = {
   ausgeblendeteArten: [],
   ausgeblendeteKalender: [],
   zeitraum: AB_HEUTE,
-  zeitraumWer: LETZTE_3,
+  zeitraumAuswertung: NAECHSTE_3,
+  auswertung: VORGABE_AUSWERTUNG,
   ablaufZu: false,
   infosZu: false,
 };
@@ -86,7 +122,8 @@ export function leseAnsicht(): PlanenAnsicht {
       ausgeblendeteArten: texte(a.ausgeblendeteArten),
       ausgeblendeteKalender: kalenderIdsAus(a.ausgeblendeteKalender),
       zeitraum: zeitraumAus(a.zeitraum),
-      zeitraumWer: zeitraumAus(a.zeitraumWer, LETZTE_3),
+      zeitraumAuswertung: zeitraumAus(a.zeitraumAuswertung, NAECHSTE_3),
+      auswertung: auswertungAus(a.auswertung),
       ablaufZu: a.ablaufZu === true,
       infosZu: a.infosZu === true,
     };

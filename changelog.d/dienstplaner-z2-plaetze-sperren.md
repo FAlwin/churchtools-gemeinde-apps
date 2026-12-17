@@ -1,0 +1,3 @@
+### Neu (Dienstplaner)
+
+- **Plätze für den Zauberstab sperren.** Einen freien Platz, der erst einmal frei bleiben soll, kannst du sperren: Platz antippen, in „Wer kann?“ auf „Sperren“. Für die ganze Dienstgruppe gibt es ein Schloss neben dem Zauberstab, je Termin und am Rechner auch für alle gezeigten Termine auf einmal, mit „Rückgängig“. Der Zauberstab lässt gesperrte Plätze frei und sagt, wie viele es sind. Von Hand eintragen geht weiter. Die Sperren sehen alle Planer der Dienstgruppe, in ChurchTools ändert sich nichts. Unter Einstellungen › Zauberstab legst du je Dienstgruppe fest, ob eine Sperre bleibt, wenn jemand eingetragen wird.

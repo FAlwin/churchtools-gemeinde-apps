@@ -10,6 +10,7 @@ import { abwesenheitenAus } from '@shared/dienstplan/personenDaten';
 import { ALWIN, daten, entwurf, nachgebaut } from './entwurfAnschluss.testutil';
 import type { EntwuerfeDaten } from './ladeEntwuerfe';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 
@@ -147,6 +148,7 @@ function zeige(extra: Partial<ComponentProps<typeof Planen>> = {}) {
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'raster' }));
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

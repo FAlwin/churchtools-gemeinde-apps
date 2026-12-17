@@ -19,6 +19,7 @@ import type { TerminStand } from './terminStand';
 import type { EntwuerfeDaten, EntwurfAnschluss, Schublade } from './ladeEntwuerfe';
 import { ALWIN, TECHNIK, daten, entwurf, gesendet, nachgebaut } from './entwurfAnschluss.testutil';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import type { TermineZustand } from './Termine';
 import { ladeWerKann } from './ladeWerKann';
 import type { AntwortenLader } from './ladeAntworten';
@@ -79,6 +80,7 @@ function zeige(handy = false, onTermin?: (id: number) => void) {
   const onMehr = vi.fn();
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}
@@ -246,6 +248,7 @@ describe('Planen – Zustände', () => {
   it('keine Termine → sagt es; Ladefehler → Fehlerkasten', () => {
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: { spalten: [], gruppen: [] }, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -257,7 +260,7 @@ describe('Planen – Zustände', () => {
   });
 });
 
-// ── E3-5: Terminleiste, Filter, Breite, „Wer wie oft?“ ──────────────────────
+// ── E3-5: Terminleiste, Filter, Breite, „Auswertung“ ──────────────────────
 const t = (id: number, name: string, startDate: string, eventServices: object[] = []) =>
   ({ id, name, startDate, endDate: startDate, eventServices }) as RohTermin;
 
@@ -302,6 +305,7 @@ function schmal(breite = 400) {
 function zeige2() {
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}
@@ -330,6 +334,7 @@ describe('Planen – Terminleiste (E3-5)', () => {
       schmal(platz);
       const { unmount } = render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
           handy={false}
           onNochmal={() => {}}
@@ -406,6 +411,7 @@ describe('Planen – Filter, Breite, abgesetzt (E3-5)', () => {
   it('Gruppenfilter blendet eine Gruppe aus – und bleibt im Gerät gemerkt', () => {
     const { unmount } = render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -431,6 +437,7 @@ describe('Planen – Filter, Breite, abgesetzt (E3-5)', () => {
     const zeigeMit = () =>
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
           handy={false}
           onNochmal={() => {}}
@@ -489,18 +496,19 @@ describe('Planen – Filter, Breite, abgesetzt (E3-5)', () => {
   });
 });
 
-describe('Planen – Wer wie oft? (E3-5)', () => {
+describe('Planen – Auswertung (E3-5)', () => {
   afterEach(() => localStorage.clear());
 
-  const umschalten = (name: 'Matrix' | 'Wer wie oft?') =>
+  const umschalten = (name: 'Matrix' | 'Auswertung') =>
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Ansicht' })).getByRole('button', { name }),
     );
 
-  it('Einsätze je Person im eigenen Zeitraum – ohne Wahl die letzten 3 Monate (E9-3) –, meiste zuerst, mit Schnitt', async () => {
+  it('Einsätze je Person im eigenen Zeitraum – ohne Wahl die nächsten 3 Monate (Z6) –, nach Namen, mit Schnitt', async () => {
     const laden = vi.fn(() => Promise.resolve({ zeilen: [] as [], plan: PLAN2 }));
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -509,15 +517,19 @@ describe('Planen – Wer wie oft? (E3-5)', () => {
         ladeZeitraum={laden}
       />,
     );
-    umschalten('Wer wie oft?');
-    expect(laden).toHaveBeenLastCalledWith('2026-07-14', '2026-10-14');
+    umschalten('Auswertung');
+    expect(laden).toHaveBeenLastCalledWith('2026-10-14', '2027-01-14');
+    // Vorn steht „Programm“ – dort ist niemand eingeteilt.
+    expect(await screen.findByText(/noch niemand eingeteilt/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Gruppe wählen/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Technik' }));
     const zeilen = within(await screen.findByRole('table'))
       .getAllByRole('rowheader')
       .map((r) => r.textContent);
     expect(zeilen).toEqual(['Anna Test', 'Ben Test']);
-    expect(screen.getByText('Einsätze (Ø 1,5)')).toBeTruthy();
+    expect(screen.getByText('Ø 1,5')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Zeitraum:/ }).getAttribute('aria-label')).toBe(
-      'Zeitraum: 14.07. – 14.10.2026, Letzte 3 Monate · 4 Termine',
+      'Zeitraum: 14.10.2026 – 14.01.2027, Nächste 3 Monate · 4 Termine',
     );
     // Im Menü die Vergangenheit statt „Ab heute“.
     fireEvent.click(screen.getByRole('button', { name: /^Zeitraum:/ }));
@@ -531,18 +543,22 @@ describe('Planen – Wer wie oft? (E3-5)', () => {
     );
     expect(JSON.parse(localStorage.getItem('dienstplaner.planen.ansicht')!)).toMatchObject({
       zeitraum: { art: 'abHeute' },
-      zeitraumWer: { art: 'letzte', monate: 6 },
+      zeitraumAuswertung: { art: 'letzte', monate: 6 },
     });
   });
 
-  it('der Zeitraum von „Wer wie oft?“ kommt beim nächsten Öffnen aus dem Gerät zurück', () => {
+  it('der Zeitraum von „Auswertung“ kommt beim nächsten Öffnen aus dem Gerät zurück', () => {
     localStorage.setItem(
       'dienstplaner.planen.ansicht',
-      JSON.stringify({ unteransicht: 'werWieOft', zeitraumWer: { art: 'letzte', monate: 12 } }),
+      JSON.stringify({
+        unteransicht: 'werWieOft',
+        zeitraumAuswertung: { art: 'letzte', monate: 12 },
+      }),
     );
     const laden = vi.fn(() => new Promise<never>(() => {}));
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -593,6 +609,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
   const zeige3 = (handy = false) =>
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={handy}
         onNochmal={() => {}}
@@ -623,6 +640,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
     ]);
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -695,6 +713,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
     );
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -736,6 +755,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
     laden.mockResolvedValue([{ person: { domainIdentifier: '6', title: 'Ben Test' }, score: 0 }]);
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN3, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -748,6 +768,7 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
           entfernen: vi.fn(),
           einrichten: vi.fn(),
           personenliste: vi.fn(),
+          sperren: vi.fn(),
           senden: vi.fn(),
           hinweise: vi.fn(),
           anzahl: vi.fn(),
@@ -797,6 +818,7 @@ describe('Planen – Zeitraum-Knopf (14.10.2026)', () => {
   const zeigeZ = (ladeZeitraum: (von: string, bis: string) => Promise<Daten>) =>
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -1024,6 +1046,7 @@ describe('Planen – „ab heute“ lädt am Ende selbst nach (14.10.2026)', () 
     const onMehr = vi.fn();
     const el = (zustand: TermineZustand, mehrMoeglich = true) => (
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={zustand}
         handy={handy}
         onNochmal={() => {}}
@@ -1129,6 +1152,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const anschluss = nachgebaut(a);
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN4, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -1463,6 +1487,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const a = nachgebaut({ laden: () => Promise.resolve(daten([entwurf()])) });
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN4, wochen: 8 }}
         handy
         onNochmal={() => {}}
@@ -1817,6 +1842,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const anzeigen = (plan: Plan, laden = () => Promise.resolve(daten()), handy = false) =>
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
           handy={handy}
           onNochmal={() => {}}
@@ -1974,6 +2000,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     );
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -2012,6 +2039,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const anzeigen = (plan: Plan, handy = false, onAktualisieren = vi.fn()) => {
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
           handy={handy}
           onNochmal={() => {}}
@@ -2160,6 +2188,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const entfernen = vi.fn(() => Promise.resolve({ ok: true as const, entwurf: null }));
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}
@@ -2365,6 +2394,7 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     const zeige2 = (handy: boolean) =>
       render(
         <Planen
+          ladeZauberRegeln={keineRegel}
           zustand={{ art: 'fertig', zeilen: [], plan: zwei, wochen: 8 }}
           handy={handy}
           onNochmal={() => {}}
@@ -2528,6 +2558,7 @@ describe('Planen – von der Startseite: eine Gruppe, nächste 6 Wochen (Wunsch 
     const onFokusEnde = vi.fn();
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN2, wochen: 8 }}
         handy={handy}
         onNochmal={() => {}}

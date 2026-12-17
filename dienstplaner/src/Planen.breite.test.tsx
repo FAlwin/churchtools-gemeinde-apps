@@ -6,6 +6,7 @@ import { DIENST_SPALTE, SPALTENBREITE } from '@shared/dienstplan/fenster';
 import type { RohTermin } from '@shared/dienstplan/termine';
 import { startFuer } from './start.testutil';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 
 /**
  * **Schmal/breit ist die Spaltenbreite – fest, ohne Strecken** (seit 29.10.2026 zwei Breiten statt S/M/L) (Alwin, 28.10.2026: „S/M kein Unterschied“; „Die Ansicht ist
@@ -37,6 +38,7 @@ function zeige(breite: 'schmal' | 'breit') {
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ breite }));
   render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

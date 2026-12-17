@@ -14,6 +14,7 @@ import { daten, entwurf, nachgebaut } from './entwurfAnschluss.testutil';
 import type { EntwuerfeDaten } from './ladeEntwuerfe';
 import { ladeWerKann } from './ladeWerKann';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 
@@ -148,6 +149,7 @@ function zeige(
   );
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={o.handy ?? false}
       onNochmal={() => {}}
@@ -386,6 +388,7 @@ describe('Matrix – Vorgabe „Anfrage | direkt“ am Dienstnamen (P2m, G4)', (
     // Neu aufgebaut, ohne dass die Ansicht neu gesetzt wird (zeige() würde sie überschreiben).
     render(
       <Planen
+        ladeZauberRegeln={keineRegel}
         zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
         handy={false}
         onNochmal={() => {}}

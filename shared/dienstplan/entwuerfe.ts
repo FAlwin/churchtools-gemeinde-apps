@@ -35,6 +35,7 @@ import { gleicherStand, type Belegung, type PlatzOrt } from './einteilen';
 import { kategorieName } from './kategorieNamen';
 import type { ModulRechte } from '../ct/modulRechte';
 import { personenlisteAus, type Personenliste } from './personenliste';
+import { sperrenAus, type Sperren } from './sperren';
 
 const ART = 'dienstplaner-entwurf';
 const FASSUNG = 1;
@@ -226,6 +227,17 @@ export interface Schubladeninhalt {
    * Liste mit, damit sie nicht für immer dort liegen (wie `doppelt` bei Entwürfen).
    */
   listeDoppelt: Wert[];
+  /**
+   * Die gesperrten Plätze der Dienstgruppe (Z2, `sperren.ts`) – der gültige Wert mit `art: 'dienstplaner-sperren'`, `null`
+   * ohne. **`'unlesbar'`**, sobald irgendein Wert dieser Art nicht zu lesen ist (andere Fassung, kaputte Form): Das heißt
+   * nie „keine Sperren“ – wer schreibt, schreibt dann nichts. Entwürfe und Personenliste bleiben davon unberührt; und
+   * umgekehrt fassen Entfernen, Umzug und Personenliste die Sperren nie an (`je`/`doppelt`/`listeWert` kennen sie nicht).
+   */
+  sperren: Sperren | 'unlesbar' | null;
+  /** Der Wert, in dem die gültige Sperren-Liste liegt (das Schreiben ändert ihn) – `null` ohne. */
+  sperrenWert: Wert | null;
+  /** Weitere lesbare Werte mit Sperren (zwei gleichzeitige `POST`) – das Schreiben löscht sie mit. Nie unlesbare. */
+  sperrenDoppelt: Wert[];
 }
 
 export function inhaltAusWerten(werte: Wert[]): Schubladeninhalt {
@@ -233,6 +245,9 @@ export function inhaltAusWerten(werte: Wert[]): Schubladeninhalt {
   const doppelt = new Map<string, Wert[]>();
   let liste: { wert: Wert; liste: Personenliste } | null = null;
   const listeDoppelt: Wert[] = [];
+  let sperre: { wert: Wert; sperren: Sperren } | null = null;
+  let sperrenUnlesbar = false;
+  const sperrenDoppelt: Wert[] = [];
   for (const wert of werte) {
     const pl = personenlisteAus(wert);
     if (pl) {
@@ -242,6 +257,18 @@ export function inhaltAusWerten(werte: Wert[]): Schubladeninhalt {
         listeDoppelt.push(liste.wert);
         liste = neu;
       } else listeDoppelt.push(wert);
+      continue;
+    }
+    const sp = sperrenAus(wert);
+    if (sp === 'unlesbar') sperrenUnlesbar = true;
+    if (sp !== null) {
+      if (sp !== 'unlesbar') {
+        if (!sperre) sperre = { wert, sperren: sp };
+        else if (gewinnt({ wert, ...sp }, { wert: sperre.wert, ...sperre.sperren })) {
+          sperrenDoppelt.push(sperre.wert);
+          sperre = { wert, sperren: sp };
+        } else sperrenDoppelt.push(wert);
+      }
       continue;
     }
     const entwurf = entwurfAus(wert);
@@ -263,6 +290,9 @@ export function inhaltAusWerten(werte: Wert[]): Schubladeninhalt {
     personenliste: liste?.liste ?? null,
     listeWert: liste?.wert ?? null,
     listeDoppelt,
+    sperren: sperrenUnlesbar ? 'unlesbar' : (sperre?.sperren ?? null),
+    sperrenWert: sperre?.wert ?? null,
+    sperrenDoppelt,
   };
 }
 

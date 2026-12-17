@@ -31,6 +31,31 @@ export type PlatzEntwurfMin = {
 /** Wie die Matrix einen Entwurf für Spalte, Zeile und Platz kennt (`Sicht.entwurf`, `entwurfAmPlatz`). */
 export type EntwurfSuche = (spalte: number, zeile: PlanZeile, platz: PlanPlatz) => PlatzEntwurfMin;
 
+/**
+ * Zählt ein Entwurf an diesem Tag noch als Einsatz? An einem vergangenen Termin wurde er nie gesendet und kann es nicht mehr
+ * werden („alte Entwürfe“, `entwurfsLage`) – dort gilt nur ChurchTools. Für Zählungen über die Zeit (Ziel je Person,
+ * „Auswertung“); beide Abnahmen am 16.12.2026 fanden alte Entwürfe, die mitzählten.
+ */
+export const entwurfZaehltNoch = (tag: string, heute: string): boolean => tag >= heute;
+
+/**
+ * **Die Entwurfs-Suche für Zählungen über die Zeit** – `suche`, aber an Terminen vor `heute` ohne Treffer
+ * (`entwurfZaehltNoch`). Die eine Stelle dafür: „Auswertung“ (Einsätze je Person) und die Plätze der Statistik rufen sie,
+ * statt die Regel je nachzubauen. Ohne `suche` (Entwürfe aus) bleibt es ohne – nie eine Suche aus dem Nichts.
+ * `spalten` sind die Termine des Plans in derselben Reihenfolge wie die Spaltennummer der Suche.
+ */
+export function entwurfSucheAbHeute(
+  suche: EntwurfSuche | undefined,
+  spalten: readonly { tag: string }[],
+  heute: string,
+): EntwurfSuche | undefined {
+  return (
+    suche &&
+    ((spalte, zeile, platz) =>
+      entwurfZaehltNoch(spalten[spalte].tag, heute) ? suche(spalte, zeile, platz) : null)
+  );
+}
+
 /** Gilt dieser Platz als frei – nach ChurchTools, bei einem gültigen Entwurf nach dem Entwurf? */
 export function platzGiltFrei(p: PlanPlatz, entwurf: PlatzEntwurfMin): boolean {
   if (entwurf && !entwurf.veraltet) return entwurf.entwurf.ziel.art === 'frei';

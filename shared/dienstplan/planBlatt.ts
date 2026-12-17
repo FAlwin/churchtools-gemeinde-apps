@@ -264,7 +264,7 @@ function personenAbschnitt(
   titel: string | null,
   q: { listen?: ReadonlyMap<number, Personenliste>; ordnung?: Personenliste },
 ): PlanBlattAbschnitt | null {
-  // Die Zählung ist die von „Wer wie oft?“ – hier nur auf die Termine dieser Tabelle begrenzt.
+  // Die Zählung ist die der „Auswertung“ (`werWieOft`, hier ohne Entwürfe) – hier nur auf die Termine dieser Tabelle begrenzt.
   const personen = eingeteilte(plan, spalten, gruppen, q.ordnung);
   if (personen.length === 0) return null;
   return {

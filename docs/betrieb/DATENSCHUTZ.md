@@ -368,6 +368,11 @@ Vorschau nicht geladen. Der Baustein „Eigenes HTML“ (nur Leitung) läuft dor
 
 **Im Browser:** nichts gespeichert.
 
-**Später (nicht in W3a-1):** Der Bau-Dienst liest die Kategorie „Veröffentlicht“ mit einem eigenen ChurchTools-Benutzer und
-legt fertige Seiten auf dem Webspace der Gemeinde ab; YouTube nur mit Einwilligung der Besucher. Diese Seite wird dann mit dem
-Bau-Dienst ergänzt.
+**Der Bau-Dienst** (W5, bisher nur auf der Test-Adresse) liest die Kategorie „Veröffentlicht“ mit einem eigenen ChurchTools-Benutzer und
+legt fertige Seiten auf dem Webspace der Gemeinde ab. Zeigt eine Seite Beiträge oder Termine (W5-5-3), holt er sie **ohne Anmeldung** –
+also nur, was in ChurchTools ohnehin öffentlich ist (`shared/website/inhalteHolen.ts`). Name und Bild der Person, die einen Beitrag
+geschrieben hat, werden nie übernommen. Fotos der Beiträge (oft mit Personen, auch Kindern) liegen als eigene Kopien auf dem Webspace; die
+Seiten mit den großen Bildern sind für Suchmaschinen gesperrt. In ChurchTools gelöschte Beiträge verschwinden mit dem nächsten Lauf von
+der Website; ihre Dateien liegen in der vorigen Fassung noch auf dem Webspace (von außen nicht abrufbar), bis das Aufräumen sie löscht.
+**Grenze:** „Zurückschalten“ bringt sie mit der vorigen Fassung zurück, bis jemand „Fortsetzen“ wählt. YouTube nur mit
+Einwilligung der Besucher. Vor dem Umschalten der echten Website wird diese Seite vervollständigt.

@@ -11,6 +11,7 @@ import { daten, entwurf, nachgebaut } from './entwurfAnschluss.testutil';
 import { ladeWerKann } from './ladeWerKann';
 import { LANG_MS } from './useLangDruck';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import type { PersonenLader } from './ladePersonen';
 
 vi.mock('./ladeWerKann', () => ({ ladeWerKann: vi.fn(), vergissWerKann: vi.fn() }));
@@ -89,6 +90,7 @@ const ANSICHT = 'dienstplaner.planen.ansicht';
 function zeige(extra: Partial<ComponentProps<typeof Planen>> = {}, handy = false) {
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}
@@ -330,10 +332,10 @@ describe('Fokus – bleibt über die Ansichten', () => {
     );
   const lader: PersonenLader = () => Promise.resolve(new Map());
 
-  it('Matrix → Personen → Wer wie oft? → Matrix: derselbe Fokus; „Personen“ umrandet alle Zeilen der Person', async () => {
+  it('Matrix → Personen → Auswertung → Matrix: derselbe Fokus; „Personen“ umrandet alle Zeilen der Person', async () => {
     zeige({
       ladePersonen: lader,
-      // „Wer wie oft?“ lädt die Vergangenheit nach – hier derselbe Plan.
+      // „Auswertung“ lädt ihren eigenen Zeitraum nach – hier derselbe Plan.
       ladeZeitraum: () => Promise.resolve({ zeilen: [] as [], plan: PLAN }),
     });
     fireEvent.click(symbol('Daniel Test'));
@@ -347,7 +349,7 @@ describe('Fokus – bleibt über die Ansichten', () => {
       zeilen.filter((r) => r.getAttribute('data-person') === '12').length,
     );
     expect(leiste()?.textContent).toContain('Fokus: Daniel Test');
-    ansicht('Wer wie oft?');
+    ansicht('Auswertung');
     expect(leiste()?.textContent).toContain('Fokus: Daniel Test');
     ansicht('Matrix');
     expect(namen(umrandet())).toEqual(['Daniel Test', 'Daniel Test', 'Daniel Test']);

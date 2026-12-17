@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { Toast } from '@ui/fenster/Toast';
 import { useToast } from '@ui/fenster/useToast';
@@ -11,9 +11,12 @@ import {
   type EntwurfErgebnis,
 } from '@shared/dienstplan/entwuerfe';
 import type { Eingeplant } from '@shared/dienstplan/zauberstab';
-import { einsaetzeUm, einsaetzeUmText } from '@shared/dienstplan/fokus';
+import { einsaetzeUm, einsaetzeUmText, platzPerson } from '@shared/dienstplan/fokus';
 import type { Modus } from '@shared/dienstplan/modusVorgabe';
 import type { AntwortenLader } from './ladeAntworten';
+import { useZielLage } from './useZielLage';
+import { vorrangMarken } from './vorrangMarken';
+import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { WerKann, type Eintragen, type FreierPlatz } from './WerKann';
 import { EntwurfFach } from './EntwurfFach';
 import { BelegtFach } from './BelegtFach';
@@ -35,6 +38,7 @@ import {
   type Sicht,
 } from './planSicht';
 import { useEntwuerfe } from './useEntwuerfe';
+import { useSperren } from './useSperren';
 import {
   darfAendern,
   entwurfAmPlatz,
@@ -55,7 +59,11 @@ export type EinteilenAmPlatz = Pick<
   | 'onOhnePlatz'
   | 'darfAendern'
   | 'ichId'
+  | 'vorrang'
   | 'onZauberstab'
+  | 'folge'
+  | 'gesperrt'
+  | 'onSperren'
 >;
 
 /** Aus welchem Fenster „Wer kann?“ aufging – „‹“ öffnet genau dieses wieder (`null`: vom freien Platz aus, kein Pfeil). */
@@ -94,6 +102,8 @@ export function useEinteilen({
   fokus,
   modusFuer = () => 'anfrage',
   antwortenLader,
+  ladeZeitraum,
+  ladeZauberRegeln,
 }: {
   plan: Plan | null;
   /** Ohne Anschluss bleibt „Wer kann?“ nur zum Ansehen. */
@@ -131,6 +141,14 @@ export function useEinteilen({
    * `antwortenLaden`, nur planbare Dienstgruppen). Ohne Angabe sind beide wie vor E5c-4.
    */
   antwortenLader?: AntwortenLader;
+  /**
+   * Das Ziel je Person (Z1-1): Mit dem Lader für einen Zeitraum (App: `zeitraumLaden`) holen „Personen“, „Wer kann?“ und der
+   * Zauberstab die Einsätze des Blocks – eine Quelle (`ziel`, wird mit zurückgegeben). Ohne Lader gilt keine Regel
+   * (Termin-Ansicht: unverändert wie vorher).
+   */
+  ladeZeitraum?: (von: string, bis: string) => Promise<{ plan: Plan }>;
+  /** Die Zauberstab-Regeln je Dienstgruppe fürs Ziel je Person – Vorgabe: der echte Lader (Tests spritzen einen ein). */
+  ladeZauberRegeln?: ZauberRegelnLader;
 }) {
   const [frei, setFrei] = useState<FreierPlatz | null>(null);
   // Das Fenster am belegten Platz (E4-5): zurückziehen oder ersetzen.
@@ -142,6 +160,7 @@ export function useEinteilen({
     unter: string;
     zeilen: ZauberZeile[];
     mitEntwurf: number;
+    gesperrt: number;
     eingeplant: Eingeplant[];
     gruppe: { id: number; name: string };
   } | null>(null);
@@ -162,7 +181,7 @@ export function useEinteilen({
   // „Alle verwerfen“ aus der Leiste: die Rückfrage mit der Liste (beim Klick festgehalten) und ob es gerade läuft.
   const [verwerfenListe, setVerwerfenListe] = useState<SendeZeile[] | null>(null);
   const [verwirft, setVerwirft] = useState(false);
-  const { toast, showToast } = useToast();
+  const { toast, aktion: toastAktion, showToast } = useToast();
   // Dienst-ID → Name für „nur für Gesang“ in den Antworten – aus dem Plan, wie im Raster.
   const dienstName = (id: number): string | undefined =>
     plan?.gruppen.flatMap((g) => g.zeilen).find((z) => z.dienst.id === id)?.dienst.name;
@@ -175,11 +194,66 @@ export function useEinteilen({
     neu: ewNeu,
     setzen: ewSetzen,
     setzeListe: ewSetzeListe,
+    setzeSperren: ewSetzeSperren,
     speichern: entwurfSpeichern,
     lage,
   } = useEntwuerfe(entwuerfe, plan, heute, nachfragen);
+  const zielQuelle = useZielLage({
+    plan,
+    daten,
+    heute,
+    ladeZeitraum,
+    ladeRegeln: ladeZauberRegeln,
+    ich: entwuerfe?.ich ?? null,
+  });
+  const ziel = ladeZeitraum ? zielQuelle : undefined;
+  // Gesperrte Plätze (Z2): Schloss, „Wer kann?“, „Personen“, Aufräumen nach dem Senden – ein Schreibweg (`useSperren`).
+  const sp = useSperren({
+    entwuerfe,
+    plan,
+    daten,
+    heute,
+    zielQuelle,
+    setzeSperren: ewSetzeSperren,
+    ewNeu,
+    showToast,
+  });
+
+  // „Nicht zu oft hintereinander“ (Z1-2) zeigt sich an jedem gezeigten Platz: die Regeln der Gruppen im Plan und die Quartale
+  // um alle gezeigten Tage kommen über dieselbe Quelle wie das Ziel (ohne Regel in keiner Gruppe: keine weitere Anfrage).
+  // **Nur Dienstgruppen, die man planen darf** (`darfPlanen`): Das Zeichen hilft beim Einteilen – wer nur seinen Termin ansieht,
+  // lädt dafür nichts und liest keine Hinweise über andere.
+  const folgeBereit = ziel?.folgeBereit;
+  const folgeGruppen = plan
+    ? [
+        ...new Set(
+          plan.gruppen.flatMap((g) =>
+            g.zeilen.flatMap((z) =>
+              z.dienst.dienstgruppeId !== null && plan.spalten.some((s) => darfPlanen(z, s))
+                ? [z.dienst.dienstgruppeId]
+                : [],
+            ),
+          ),
+        ),
+      ].join(',')
+    : '';
+  const folgeTage = plan ? [...new Set(plan.spalten.map((s) => s.tag))].join(',') : '';
+  useEffect(() => {
+    if (folgeBereit && folgeGruppen !== '' && folgeTage !== '')
+      void folgeBereit(folgeGruppen.split(',').map(Number), folgeTage.split(','));
+  }, [folgeBereit, folgeGruppen, folgeTage]);
 
   const amPlatz: EinteilenAmPlatz = {
+    vorrang: (i, gruppen) => (ziel ? vorrangMarken(plan, i, gruppen, heute, ziel.vorrang) : []),
+    folge: (i, zl, p) => {
+      const g = zl.dienst.dienstgruppeId;
+      if (!plan || !ziel || g === null) return null;
+      const s = plan.spalten[i];
+      if (!darfPlanen(zl, s)) return null;
+      const wer = platzPerson(p, entwurfAmPlatz(daten, s, zl, p));
+      const f = wer ? ziel.folgeAnzeige(g, wer.personId, s.tag) : null;
+      return f ? { text: f.text, titel: f.titel } : null;
+    },
     onFrei: (i, zl, nr) => {
       if (plan) setFrei(freierPlatz(plan.spalten[i], zl, zl.zellen[i] ?? [], nr));
     },
@@ -216,6 +290,8 @@ export function useEinteilen({
       });
     },
     darfAendern: (zl) => darfAendern(daten, zl),
+    gesperrt: sp.gesperrt,
+    onSperren: sp.onSperren,
     ichId: entwuerfe?.ich.personId ?? null,
     onZauberstab: (idx, g, dienstId) => {
       const z = entwuerfe && plan ? zauberZeilen(plan, daten, heute, idx, g, dienstId) : null;
@@ -503,6 +579,7 @@ export function useEinteilen({
       {frei && (
         <WerKann
           platz={frei}
+          ziel={ziel}
           antworten={antworten}
           personenliste={daten?.personenlisten.get(frei.gruppeId) ?? null}
           onClose={() => {
@@ -523,6 +600,7 @@ export function useEinteilen({
           }
           eintragen={eintragenFuer(frei)}
           stift={stiftFuer(frei)}
+          sperre={sp.fuerPlatz(frei, ersetzt)}
           fokus={
             fokus && plan && frei.datum
               ? {
@@ -593,7 +671,12 @@ export function useEinteilen({
           zeilen={sendenListe}
           ichId={entwuerfe.ich.personId}
           hinweise={(z) => entwuerfe.hinweise(z)}
-          senden={(eintraege, melde) => entwuerfe.senden(ew.daten, eintraege, melde)}
+          senden={async (eintraege, melde) => {
+            const ergebnisse = await entwuerfe.senden(ew.daten, eintraege, melde);
+            // Haken „Sperre bleibt“ aus: die Sperren der gesendeten Plätze enden (wirft nie, ändert das Ergebnis nicht).
+            await sp.nachSenden(ew.daten, eintraege, ergebnisse);
+            return ergebnisse;
+          }}
           zusatz={sendenZusatz?.(ew.daten)}
           onClose={(geaendert) => {
             setSendenListe(null);
@@ -625,6 +708,7 @@ export function useEinteilen({
       {zauber && (
         <ZauberstabFach
           {...zauber}
+          ziel={ziel}
           antworten={antworten}
           personenliste={daten?.personenlisten.get(zauber.gruppe.id) ?? null}
           vorlieben={entwuerfe?.vorlieben}
@@ -640,7 +724,7 @@ export function useEinteilen({
           }}
         />
       )}
-      <Toast message={toast} />
+      <Toast message={toast} aktion={toastAktion} hoch={offen > 0} />
     </>
   );
 
@@ -703,6 +787,7 @@ export function useEinteilen({
           zustand,
           entwurf: (p) => entwurfAmPlatz(daten, s, zl, p),
           ichId: amPlatz.ichId,
+          gesperrt: (p) => sp.gesperrt(i, zl, p),
         }),
       );
     },
@@ -714,7 +799,11 @@ export function useEinteilen({
       return personenErlaubt(
         i,
         zl,
-        gastNeuAktion(zl.zellen[i], (p) => entwurfAmPlatz(daten, s, zl, p)),
+        gastNeuAktion(
+          zl.zellen[i],
+          (p) => entwurfAmPlatz(daten, s, zl, p),
+          (p) => sp.gesperrt(i, zl, p),
+        ),
       );
     },
     eintragen: async (i, zl, nr, wer, ersetzt) => {
@@ -737,6 +826,7 @@ export function useEinteilen({
   };
 
   return {
+    ziel,
     ew,
     daten,
     ewNeu,
@@ -744,6 +834,8 @@ export function useEinteilen({
     lage,
     showToast,
     amPlatz,
+    platzSperren: sp.platzSperren,
+    sperrHinweis: sp.hinweis,
     leiste,
     fenster,
     werKannOeffnen,

@@ -37,7 +37,19 @@ function ct(antworten: Antworten): string[] {
 /** Vor allen Terminen der Testdaten – sonst fiele Vergangenes weg (E111). */
 const HEUTE = '2026-12-01';
 const OFFEN = '/groups?is_open_for_members=true';
-const liste = (ids: number[]) => json(200, { data: ids.map((id) => ({ id })), meta: {} });
+const liste = (ids: number[], art?: Record<number, number>) =>
+  json(200, {
+    data: ids.map((id) => ({ id, ...(art ? { information: { groupTypeId: art[id] } } : {}) })),
+    meta: {},
+  });
+const ARTEN = '/group/grouptypes';
+const arten = () =>
+  json(200, {
+    data: [
+      { id: 1, name: 'Hauskreis' },
+      { id: 5, name: 'Anmeldung' },
+    ],
+  });
 const gruppe = (name: string, note: string | null, personen: unknown[] = []) =>
   json(200, {
     data: { name, information: { note }, canSignUp: true, signUpPersons: personen },
@@ -320,5 +332,44 @@ describe('Profil für „Für wen?“ (L3)', () => {
     const [w] = mitProfil([veranst()], { ...ich, geburt: '', sexId: undefined });
     expect('geburtstag' in w.personen[0]).toBe(false);
     expect('sexId' in w.personen[0]).toBe(false);
+  });
+});
+
+describe('ladeOffene – nur Gruppen der Art „Anmeldung“ (Sicherheitsfund 15.12.2026)', () => {
+  const art = { 601: 5, 650: 1, 602: 5 };
+
+  it('eine kopierte Einstellungs-Zeile in einer Gruppe anderer Art zählt nicht – und wird gar nicht erst nachgelesen', async () => {
+    const gefragt = ct({
+      ...standard(),
+      [OFFEN]: () => liste([601, 650, 602], art),
+      [ARTEN]: arten,
+      // Die Gruppe 650 trägt eine gültige Einstellungs-Zeile, ist aber ein Hauskreis.
+      '/publicgroups/650': () =>
+        gruppe('Hauskreis Nord', beschreibungMit({ beginn: '2026-12-10T10:00' }), PERSONEN),
+    });
+    expect((await ladeOffene(HEUTE)).map((x) => x.name)).toEqual(['Kindertag', 'Frauentreff']);
+    expect(gefragt).not.toContain('/publicgroups/650');
+  });
+
+  it('Gruppenarten nicht lesbar (403/404) oder Art fehlt: nicht filtern, wie vor dem Fund', async () => {
+    for (const antwort of [
+      () => json(403, { message: 'Forbidden' }),
+      () => json(404, { message: 'Not found' }),
+      () => json(200, { data: [{ id: 1, name: 'Hauskreis' }] }),
+    ]) {
+      ct({ ...standard(), [OFFEN]: () => liste([601, 650, 602], art), [ARTEN]: antwort });
+      expect((await ladeOffene(HEUTE)).map((x) => x.name)).toEqual(['Kindertag', 'Frauentreff']);
+      vi.restoreAllMocks();
+      _bremseLoesen();
+    }
+  });
+
+  it('ein vorübergehender Fehler bei den Gruppenarten (5xx, 429) wirft – der Schutz fällt nicht still weg', async () => {
+    ct({ ...standard(), [OFFEN]: () => liste([601, 602], art), [ARTEN]: () => json(503, {}) });
+    await expect(ladeOffene(HEUTE)).rejects.toMatchObject({ status: 503 });
+    vi.restoreAllMocks();
+    _bremseLoesen();
+    ct({ ...standard(), [OFFEN]: () => liste([601, 602], art), [ARTEN]: () => json(429, {}) });
+    await expect(ladeOffene(HEUTE)).rejects.toBeInstanceOf(ChurchToolsBremst);
   });
 });

@@ -29,6 +29,7 @@ import {
   type PlanenAnsicht,
 } from './planenAnsicht';
 import { gruppenAbschnitt } from './gruppenAbschnitt';
+import { auswertungAbschnitt } from './auswertungAbschnitt';
 import { terminAbschnitte } from './terminAbschnitte';
 import { useBreite } from './useBreite';
 import { FilterKnopf } from '@ui/bedienung/FilterKnopf';
@@ -60,13 +61,14 @@ import type { Start } from './start';
 import { schluessel, type Sicht, darfPlanen } from './planSicht';
 import { Terminleiste } from './Terminleiste';
 import { TabellenPlan, HandyPlan } from './PlanAnsicht';
-import { WerWieOft } from './WerWieOft';
+import { Auswertung } from './Auswertung';
 import { PersonenRaster } from './PersonenRaster';
 import type { PersonenLader } from './ladePersonen';
 import type { AntwortenLader } from './ladeAntworten';
 import { schilder } from '@shared/dienstplan/vertretung';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { dienstFarben } from './personenFarben';
+import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { fehlerHinweis, useEinteilen, type WerKannZurueck } from './useEinteilen';
 import { VorgabeFach } from './VorgabeFach';
 import { modusFuerDienst, vorgabeFuerAlle, vorgabeSetzen } from '@shared/dienstplan/modusVorgabe';
@@ -129,6 +131,8 @@ interface Props {
    * kommen (jeder lädt und scheitert für sich). Ohne gibt es keine Schilder.
    */
   ladeMarkierungen?: AntwortenLader;
+  /** Die Zauberstab-Regeln je Dienstgruppe fürs Ziel je Person – Vorgabe: der echte Lader (Tests spritzen einen ein). */
+  ladeZauberRegeln?: ZauberRegelnLader;
   /**
    * „Erinnern“ (E5c-5): wie die Mail verschickt wird und wohin ihr Knopf führt. Ohne – oder ohne `ladePersonen` und
    * `ladeAntworten`, aus denen sich „fehlt noch“ rechnet – gibt es den Knopf nicht.
@@ -171,7 +175,7 @@ const PlanTeilenFenster = lazy(() =>
  * in jeder Zelle die Plätze. Darüber die Terminleiste mit dem **Zeitraum-Knopf** (Alwin, 14.10.2026): ab heute
  * (passend zur Fensterbreite, ‹ ＋ ＋ › blättern und laden am Ende selbst nach), ein Monat oder ein eigener
  * Zeitraum – dann stehen alle Termine des Bereichs da, und ‹ › springen um den ganzen Bereich. Dazu Filter,
- * Spaltenbreite und „Wer wie oft?“. Eingeteilt wird über Entwürfe (E4): freien Platz antippen → „Wer kann?“,
+ * Spaltenbreite und „Auswertung“. Eingeteilt wird über Entwürfe (E4): freien Platz antippen → „Wer kann?“,
  * belegten Platz → zurückziehen oder ersetzen (E4-5), gesendet über die Leiste unten; der Regler in der Gruppenzeile
  * ändert die Anzahl der Plätze (E4-5-3, sofort). Am Handy: eine Datumsleiste
  * und darunter ein Termin.
@@ -193,6 +197,7 @@ export function Planen({
   ladePersonen,
   ladeAntworten,
   ladeMarkierungen,
+  ladeZauberRegeln,
   erinnern,
   abfragen,
   fokusGruppe = null,
@@ -271,7 +276,7 @@ export function Planen({
 
   // Zeitraum, was dafür geladen ist und welcher Ausschnitt zu sehen ist – `usePlanZeitraum`.
   const {
-    werWieOft,
+    auswertung,
     z,
     setzeZeitraum,
     bereich,
@@ -323,6 +328,7 @@ export function Planen({
 
   // Einteilen über Entwürfe (E4/E5) – Fenster, Leiste und was die Plätze bekommen; dieselben in der Termin-Ansicht (F1).
   const {
+    ziel,
     ew,
     daten,
     ewNeu,
@@ -336,6 +342,8 @@ export function Planen({
     eintragenMoeglich,
     trageEin,
     amPersonen,
+    platzSperren,
+    sperrHinweis,
   } = useEinteilen({
     plan,
     entwuerfe,
@@ -343,6 +351,8 @@ export function Planen({
     handy,
     onGesendet: leiseNeuLaden,
     antwortenLader: ladeAntworten,
+    ladeZeitraum,
+    ladeZauberRegeln,
     // Womit ein neuer Entwurf beginnt – je Dienst, gemerkt je Gerät (P2m); „Wer kann?“, „Personen“, Zauberstab fragen hier.
     modusFuer: (dienstId) => modusFuerDienst(ansicht.direktDienste, dienstId),
     fokus: {
@@ -432,7 +442,7 @@ export function Planen({
       zeile2={zeile2}
       heute={heute}
       abHeuteZusatz={handy ? 'die nächsten Termine' : 'passend zur Fensterbreite'}
-      vergangenheit={werWieOft}
+      rueckblick={auswertung}
       // „＋ früherer / späterer Termin“ liegen im Fenster des Zeitraums (E6, B3) – am Handy blättert die Datumsleiste.
       dazu={
         handy
@@ -570,7 +580,7 @@ export function Planen({
             options={[
               { value: 'matrix', label: 'Matrix' },
               { value: 'raster', label: 'Personen' },
-              { value: 'werWieOft', label: 'Wer wie oft?' },
+              { value: 'werWieOft', label: 'Auswertung' },
             ]}
             onChange={(v) => {
               liste.setAn(false);
@@ -618,6 +628,13 @@ export function Planen({
                             breite: aus.includes('breit') ? 'schmal' : 'breit',
                           }),
                       },
+                    ]
+                  : []),
+                ...(auswertung
+                  ? [
+                      auswertungAbschnitt(ansicht.auswertung, (a) =>
+                        setAnsicht({ ...ansicht, auswertung: a }),
+                      ),
                     ]
                   : []),
               ]}
@@ -689,6 +706,8 @@ export function Planen({
   );
 
   let inhalt: ReactNode;
+  // Z2: Sind die Sperren einer gezeigten Gruppe nicht lesbar, steht das über dem Plan (Matrix, Handy, Personen).
+  let sperrenHinweis: ReactNode = null;
   if (quelle.art === 'laedt') inhalt = <p className={styles.hinweis}>Termine werden geladen …</p>;
   else if (quelle.art === 'fehler')
     inhalt = <FehlerKasten fehler={quelle.fehler} onNochmal={bereich ? zeitraumNeu : onNochmal} />;
@@ -698,9 +717,11 @@ export function Planen({
         ? `In den nächsten ${quelle.wochen} Wochen stehen keine Termine an.`
         : z.art === 'letzte'
           ? `In den letzten ${z.monate} Monaten gab es keine Termine.`
-          : z.art === 'monat'
-            ? `Im ${zeitraumText(z)} stehen keine Termine an.`
-            : `Vom ${zeitraumText(z).replace(' – ', ' bis ')} stehen keine Termine an.`,
+          : z.art === 'naechste'
+            ? `In den nächsten ${z.monate} Monaten stehen keine Termine an.`
+            : z.art === 'monat'
+              ? `Im ${zeitraumText(z)} stehen keine Termine an.`
+              : `Vom ${zeitraumText(z).replace(' – ', ' bis ')} stehen keine Termine an.`,
     );
   else {
     // Die gezeigten Gruppen mit den gezeigten Diensten – daraus rechnen Matrix, Raster, Kopf und Zettel (`planFilter.ts`).
@@ -759,6 +780,7 @@ export function Planen({
       onTermin,
       ablauf: matrixAblauf,
       infos: matrixInfos,
+      platzSperren,
       personen: { ...amPersonen, dazunehmen },
       liste: {
         an: listeAn,
@@ -784,19 +806,29 @@ export function Planen({
           }
         : undefined,
     };
+    sperrenHinweis = sperrHinweis(gruppen);
     inhalt =
       d.gefiltert.length === 0 || gruppen.length === 0 ? (
         hinweis(
           'Nichts eingeblendet – über „Filter“ eine Veranstaltung, Gruppe oder einen Dienst wieder anhaken.',
         )
       ) : ansicht.unteransicht === 'werWieOft' ? (
-        <WerWieOft sicht={sicht} />
+        <Auswertung
+          sicht={sicht}
+          heute={heute}
+          handy={handy}
+          ansicht={ansicht.auswertung}
+          onAnsicht={(a) => setAnsicht({ ...ansicht, auswertung: a })}
+          lader={ladePersonen}
+          antwortenLader={ladeAntworten}
+        />
       ) : ansicht.unteransicht === 'raster' ? (
         <PersonenRaster
           sicht={sicht}
           lader={ladePersonen}
           antwortenLader={ladeAntworten}
           farbe={(id) => farben.get(id) ?? 0}
+          ziel={ziel}
         />
       ) : handy ? (
         <HandyPlan sicht={sicht} amEnde={kannNachladen ? () => nachladen('passend') : undefined} />
@@ -901,6 +933,7 @@ export function Planen({
           </button>
         </div>
       )}
+      {sperrenHinweis}
       <div ref={rahmen}>{inhalt}</div>
       {sendeLeiste}
       {fenster}
@@ -1056,6 +1089,7 @@ export function Planen({
               titel={`Plätze – ${name} · ${tagKurz(s.tag)}`}
               unter={`${s.name} · ${s.uhrzeit} Uhr`}
               z={plaetzeZeile(daten, s, i, platzFenster.dienst, zl)}
+              sperren={zl ? platzSperren(i, zl) : undefined}
               mitEntwuerfen={
                 zl
                   ? plaetzeStand(zl.zellen[i] ?? null, (p) => entwurfAmPlatz(daten, s, zl, p))

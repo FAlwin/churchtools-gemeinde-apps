@@ -103,7 +103,8 @@ export function ppVerbindung(u: PpUmgebung) {
       } catch (e) {
         if (verbunden) {
           const grund = ab.signal.aborted ? 'kein Lebenszeichen' : (e as Error).message;
-          log(`ProPresenter: Verbindung weg (${grund}) – versuche es weiter`);
+          // Selbst angehalten (Abmelden, Beenden) ist kein Abriss – es wird auch nichts weiter versucht.
+          if (!gestoppt) log(`ProPresenter: Verbindung weg (${grund}) – versuche es weiter`);
           verbunden = false;
           o.beiVerbindung?.(false);
         }

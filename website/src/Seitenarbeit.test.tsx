@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import { sperreVon } from '@shared/ct/sperre';
-import type { Menue, Seite } from '@shared/website/modell';
+import { BAU_ORDNER, type Menue, type Seite } from '@shared/website/modell';
 import type { WebsiteStand } from '@shared/website/speicher';
 import { VORLAGEN } from '@shared/website/vorlagen';
 import { abschnitt, baustein, menue, seite, spalte } from '@shared/website/website.testdaten';
@@ -647,6 +647,28 @@ describe('Seite einstellen', () => {
     expect(within(f).getByText('Diese Adresse hat schon eine andere Seite.')).toBeTruthy();
     expect(within(f).getByRole('button', { name: 'Fertig' })).toHaveProperty('disabled', true);
   });
+
+  it.each([...Object.values(BAU_ORDNER), 'v1', 'v12'])(
+    'eine Adresse, die die Website selbst braucht („%s“): eigene Meldung und gesperrtes „Fertig“ (W5-5-2)',
+    async (adresse) => {
+      const zweite = seite({ id: 'z', titel: 'Zweite', pfad: 'zweite', startseite: false });
+      server.seite = zweite;
+      render(
+        <Seitenarbeit
+          {...props({ seite: zweite, stand: stand({ seiten: [START, zweite, IMPRESSUM] }) })}
+        />,
+      );
+      const f = await oeffnen();
+      fireEvent.change(within(f).getByLabelText('Adresse'), { target: { value: adresse } });
+      expect(
+        within(f).getByText(
+          `Die Adresse „${adresse}“ braucht die Website selbst. Bitte eine andere wählen.`,
+        ),
+      ).toBeTruthy();
+      expect(within(f).queryByText('Diese Adresse hat schon eine andere Seite.')).toBeNull();
+      expect(within(f).getByRole('button', { name: 'Fertig' })).toHaveProperty('disabled', true);
+    },
+  );
 
   it('„Seite löschen“ im Fenster übergibt an die Seitenliste (das Bestätigungsfenster gehört ihr)', async () => {
     const onLoeschen = vi.fn();

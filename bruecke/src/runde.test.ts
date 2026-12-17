@@ -341,6 +341,29 @@ describe('erste Runde', () => {
     expect(speicher.werte).toEqual([]);
     expect(log.join('\n')).toMatch(/Ablage „Dienstplaner: ProPresenter“ fehlt/);
   });
+  it('Stand für die Einrichtungsseite (A17-5): Name, ProPresenter, Termin, Abgleich – und ob die Ablage fehlt', async () => {
+    const { b, speicher } = aufbau();
+    expect(b.stand()).toMatchObject({ termin: null, abgleich: null, ablageFehlt: false });
+    speicher.kategorie = false;
+    await b.runde();
+    expect(b.stand().ablageFehlt).toBe(true);
+    speicher.kategorie = true;
+    await b.runde();
+    expect(b.stand()).toEqual({
+      name: 'Mac-mini',
+      pp: 'ProPresenter 22',
+      termin: {
+        id: 397,
+        name: expect.any(String),
+        beginn: '2026-12-13T09:00:00Z',
+        playlist: '13.12.2026',
+      },
+      abgleich: { zeit: expect.any(Number), ok: true },
+      ablageFehlt: false,
+      pause: [],
+      offen: 0,
+    });
+  });
 });
 
 describe('Termin', () => {

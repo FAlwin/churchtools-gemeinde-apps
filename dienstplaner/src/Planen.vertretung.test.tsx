@@ -10,6 +10,7 @@ import { ApiError } from '@ui/ct/fehler';
 import type { AntwortenLader } from './ladeAntworten';
 import { daten, entwurf, nachgebaut } from './entwurfAnschluss.testutil';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 import { ganzSichtbar, planbar } from './start';
 import { startFuer } from './start.testutil';
 
@@ -66,6 +67,7 @@ function zeige(
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'matrix' }));
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: planVon(roh), wochen: 8 }}
       handy={false}
       onNochmal={() => {}}

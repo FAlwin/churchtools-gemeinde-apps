@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
@@ -41,6 +41,8 @@ vi.mock('./einrichten', async (original) => {
     anmeldungVon: vi.fn(),
     darfVeranstaltungEinrichten: vi.fn(),
     darfAblaeufeEinrichten: vi.fn(),
+    darfEinladen: vi.fn().mockResolvedValue(false),
+    gemeindeLogo: vi.fn().mockResolvedValue(null),
     anmeldungenIn: vi.fn(),
     terminNachziehen: vi.fn(),
     freigeben: vi.fn(),
@@ -270,7 +272,19 @@ const STAMM = {
   standorte: [{ id: 0, name: 'Zentrale' }],
   bereiche: [{ id: 1, name: 'Gemeindeliste' }],
 };
+/**
+ * Hier geht nichts ins Netz. `vi.mock('./einrichten')` behält mit `...echt` jede Funktion, die dort nicht nachgestellt ist:
+ * `darfEinladen` fragte so wirklich ChurchTools, und auf einem langsamen CI-Rechner blieb die Seite bei „Wird geladen …“
+ * (CI rot am 16.12.2026). Fehlt wieder eine, wird der Test rot und nennt die Adresse.
+ */
+const netz = vi.fn((adresse: unknown) =>
+  Promise.reject(new TypeError(`Netzaufruf im Test: ${String(adresse)}`)),
+);
+afterEach(() => {
+  expect(netz.mock.calls.map(([adresse]) => String(adresse))).toEqual([]);
+});
 beforeEach(() => {
+  vi.stubGlobal('fetch', netz);
   vi.stubGlobal('window', Object.assign(window, { settings: { base_url: 'https://ct.test/' } }));
   // Freigeben (A6-2): Leitung, Vorgaben für neue Personen, Prüfung danach.
   m.leitungsKandidaten.mockResolvedValue([
@@ -391,8 +405,13 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     m.belegungNachziehen.mockRejectedValueOnce(new Error('503'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     zeigen();
-    await waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(screen.getByRole('region', { name: 'Anmeldung' })).toBeTruthy();
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        'Belegung der Auswahl nicht nachgezogen',
+        expect.objectContaining({ message: '503' }),
+      ),
+    );
+    expect(await screen.findByRole('region', { name: 'Anmeldung' })).toBeTruthy();
     warn.mockRestore();
   });
 

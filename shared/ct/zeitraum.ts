@@ -6,7 +6,15 @@
  *
  * Tage als `YYYY-MM-DD`, Monate als `YYYY-MM` (Ortszeit der Gemeinde), gerechnet mit `shared/ct/datum.ts`.
  */
-import { letzterTag, monatPlus, monatTitel, plusTage, tagMonat, tageBis } from './datum';
+import {
+  letzterTag,
+  monatPlus,
+  monatTitel,
+  plusTage,
+  tagMonat,
+  tagPlusMonate,
+  tageBis,
+} from './datum';
 
 /**
  * **＋ links und rechts bei gewähltem Zeitraum** (E9-3, Alwin 05.11.2026): so viele **einzelne Veranstaltungen**
@@ -17,7 +25,7 @@ export interface Dazu {
   danach: number;
 }
 
-/** Schnellwahlen für die Vergangenheit („Wer wie oft?“, E9-3): die letzten 3, 6 oder 12 Monate bis heute. */
+/** Schnellwahlen für die Vergangenheit („Auswertung“, E9-3): die letzten 3, 6 oder 12 Monate bis heute. */
 export const LETZTE_MONATE = [3, 6, 12] as const;
 export type LetzteMonate = (typeof LETZTE_MONATE)[number];
 
@@ -25,31 +33,23 @@ export type Zeitraum =
   | { art: 'abHeute' }
   | { art: 'monat'; monat: string; dazu?: Dazu }
   | { art: 'eigen'; von: string; bis: string; dazu?: Dazu }
-  | { art: 'letzte'; monate: LetzteMonate; dazu?: Dazu };
+  | { art: 'letzte'; monate: LetzteMonate; dazu?: Dazu }
+  | { art: 'naechste'; monate: 3; dazu?: Dazu };
 
 export const AB_HEUTE: Zeitraum = { art: 'abHeute' };
 
-/** Der Start von „Wer wie oft?“ (E9-3): die letzten 3 Monate. */
-export const LETZTE_3: Zeitraum = { art: 'letzte', monate: 3 };
-
-/**
- * Derselbe Tag `n` Monate früher – gibt es ihn dort nicht (31.05. → Februar), der letzte Tag jenes Monats. „Letzte 3
- * Monate“ am 05.11. heißt also 05.08. bis 05.11.
- */
-function tagVorMonaten(heute: string, n: number): string {
-  const ende = letzterTag(monatPlus(heute.slice(0, 7), -n));
-  const tag = `${ende.slice(0, 8)}${heute.slice(8, 10)}`;
-  return tag > ende ? ende : tag;
-}
+/** Der Start der „Auswertung“ (Z6, Alwin 16.12.2026): Verfügbarkeit gibt es nur für kommende Termine. */
+export const NAECHSTE_3 = { art: 'naechste', monate: 3 } as const satisfies Zeitraum;
 
 /**
  * Erster und letzter Tag (beide eingeschlossen) – `null` für „ab heute“ (das lädt die App selbst). `heute` braucht nur
- * „Letzte N Monate“; die Veranstaltungen von ＋ stecken nicht darin (`mitDazu`).
+ * „Letzte/Nächste N Monate“; die Veranstaltungen von ＋ stecken nicht darin (`mitDazu`).
  */
 export function zeitraumGrenzen(z: Zeitraum, heute: string): { von: string; bis: string } | null {
   if (z.art === 'monat') return { von: `${z.monat}-01`, bis: letzterTag(z.monat) };
   if (z.art === 'eigen') return { von: z.von, bis: z.bis };
-  if (z.art === 'letzte') return { von: tagVorMonaten(heute, z.monate), bis: heute };
+  if (z.art === 'letzte') return { von: tagPlusMonate(heute, -z.monate), bis: heute };
+  if (z.art === 'naechste') return { von: heute, bis: tagPlusMonate(heute, z.monate) };
   return null;
 }
 
@@ -142,6 +142,7 @@ export function spanneText(von: string, bis: string): string {
 export function zeitraumText(z: Exclude<Zeitraum, { art: 'abHeute' }>): string {
   if (z.art === 'monat') return monatTitel(`${z.monat}-01`);
   if (z.art === 'letzte') return `Letzte ${z.monate} Monate`;
+  if (z.art === 'naechste') return `Nächste ${z.monate} Monate`;
   return spanneText(z.von, z.bis);
 }
 
@@ -171,7 +172,7 @@ function dazuAus(roh: unknown): { dazu?: Dazu } {
   return dazu.davor || dazu.danach ? { dazu } : {};
 }
 
-/** Aus dem Gerätespeicher – Unsinn wird `vorgabe` („ab heute“, bei „Wer wie oft?“ die letzten 3 Monate). */
+/** Aus dem Gerätespeicher – Unsinn wird `vorgabe` („ab heute“, bei „Auswertung“ die nächsten 3 Monate). */
 export function zeitraumAus(roh: unknown, vorgabe: Zeitraum = AB_HEUTE): Zeitraum {
   if (!roh || typeof roh !== 'object') return vorgabe;
   const z = roh as Record<string, unknown>;
@@ -190,5 +191,7 @@ export function zeitraumAus(roh: unknown, vorgabe: Zeitraum = AB_HEUTE): Zeitrau
   if (z.art === 'letzte' && LETZTE_MONATE.includes(z.monate as LetzteMonate)) {
     return { art: 'letzte', monate: z.monate as LetzteMonate, ...dazuAus(z.dazu) };
   }
+  if (z.art === 'naechste' && z.monate === 3)
+    return { art: 'naechste', monate: 3, ...dazuAus(z.dazu) };
   return vorgabe;
 }

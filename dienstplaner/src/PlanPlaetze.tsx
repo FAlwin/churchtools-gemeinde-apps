@@ -9,7 +9,7 @@ import {
 import { zielText, type Entwurf } from '@shared/dienstplan/entwuerfe';
 import type { Schild } from '@shared/dienstplan/vertretung';
 import { platzPerson } from '@shared/dienstplan/fokus';
-import { darfPlanen, type EntwurfAmPlatz, type Sicht } from './planSicht';
+import { darfPlanen, type EntwurfAmPlatz, type FolgeMarke, type Sicht } from './planSicht';
 import { useLangDruck } from './useLangDruck';
 import styles from './Planen.module.scss';
 
@@ -27,6 +27,8 @@ export type AmPlatz = Pick<
   | 'ichId'
   | 'fokusId'
   | 'onFokus'
+  | 'folge'
+  | 'gesperrt'
 >;
 
 /**
@@ -63,9 +65,24 @@ export function EinteilPlaetze({
       ichId={am.ichId}
       fokusId={am.fokusId}
       onFokus={am.onFokus}
+      folge={am.folge ? (p) => am.folge?.(i, z, p) ?? null : undefined}
+      gesperrt={am.gesperrt ? (p) => am.gesperrt?.(i, z, p) ?? false : undefined}
     />
   );
 }
+
+/** „»3“ hinter dem Namen – orange wie das Ziel über dem Höchstwert (Z1-2). */
+function FolgeZeichen({ m }: { m: FolgeMarke | null | undefined }) {
+  if (!m) return null;
+  return (
+    <span className={styles.folgeZeichen} role="img" aria-label={m.titel} title={m.titel}>
+      {m.text}
+    </span>
+  );
+}
+
+/** Der Hinweis am Schloss eines gesperrten Platzes. */
+const SPERRE_TITEL = 'Für den Zauberstab gesperrt';
 
 /** Die Plätze eines Dienstes am Termin – ohne Knöpfe nur zum Ansehen (Termin-Ansicht ohne Planen-Recht). */
 export function Plaetze({
@@ -80,8 +97,17 @@ export function Plaetze({
   ichId = null,
   fokusId = null,
   onFokus,
+  folge,
+  gesperrt,
 }: {
   plaetze: PlanPlatz[];
+  /**
+   * Ist dieser freie Platz für den Zauberstab gesperrt (Z2)? Dann steht ein Schloss vor „frei“ (nur bei freien Plätzen ohne
+   * gültigen Entwurf – besetzte und Entwurf-Plätze zeigen nichts). Der Platz bleibt, was er war: antippbar wie sonst.
+   */
+  gesperrt?: (p: PlanPlatz) => boolean;
+  /** Das Zeichen „»3“ für die Person an einem Platz (Z1-2) – ohne die Funktion steht nichts da. */
+  folge?: (p: PlanPlatz) => FolgeMarke | null;
   /** Entwürfe dieses Dienstes am Termin, deren Platz es nicht mehr gibt (#582) – als Schild darunter. */
   ohnePlatz?: Entwurf[];
   onOhnePlatz?: (e: Entwurf) => void;
@@ -135,25 +161,35 @@ export function Plaetze({
                 eigener={a.entwurf.von.personId === ichId}
                 onOeffnen={oeffnen}
                 fokus={fokusId !== null && platzPerson(p, a)?.personId === fokusId}
+                folge={folge?.(p)}
               />
               {schildZeile}
             </Fragment>
           );
         }
+        const zu = p.art === 'frei' && (gesperrt?.(p) ?? false);
         const platz =
           p.art === 'frei' && onFrei ? (
             <button
               type="button"
-              className={`${styles.platz} ${styles.frei} ${styles.freiKnopf}`}
+              className={`${styles.platz} ${styles.frei} ${styles.freiKnopf}${zu ? ' ' + styles.gesperrt : ''}`}
               onClick={() => onFrei(i + 1)}
-              aria-label={`frei – Wer kann? (Platz ${i + 1} von ${plaetze.length})`}
+              aria-label={`${zu ? 'gesperrt, ' : ''}frei – Wer kann? (Platz ${i + 1} von ${plaetze.length})`}
+              title={zu ? SPERRE_TITEL : undefined}
             >
+              {zu && <Icon name="lock" size={12} />}
               frei
             </button>
           ) : p.art !== 'frei' && !p.verborgen && !a && onBelegt ? (
-            <Platz p={p} onAntippen={() => onBelegt(i + 1)} fokusId={fokusId} onFokus={onFokus} />
+            <Platz
+              p={p}
+              onAntippen={() => onBelegt(i + 1)}
+              fokusId={fokusId}
+              onFokus={onFokus}
+              folge={folge?.(p)}
+            />
           ) : (
-            <Platz p={p} fokusId={fokusId} onFokus={onFokus} />
+            <Platz p={p} fokusId={fokusId} onFokus={onFokus} folge={folge?.(p)} gesperrt={zu} />
           );
         if (!a)
           return (
@@ -216,7 +252,9 @@ function EntwurfPlatz({
   eigener,
   onOeffnen,
   fokus,
+  folge,
 }: {
+  folge?: FolgeMarke | null;
   e: Entwurf;
   /** Wer in ChurchTools dort steht (E4-5): wird zurückgezogen bzw. ersetzt. */
   bisher: string | null;
@@ -263,6 +301,7 @@ function EntwurfPlatz({
           {statt && <span className={styles.statt}> statt {statt}</span>}
         </span>
       )}
+      <FolgeZeichen m={folge} />
       {gast && <span className={styles.gast}>Gast</span>}
       {!gast && e.modus === 'direkt' && <span className={styles.direkt}>direkt</span>}
       {!eigener && <span className={styles.von}>{e.von.name}</span>}
@@ -283,7 +322,12 @@ function Platz({
   onAntippen,
   fokusId = null,
   onFokus,
+  folge,
+  gesperrt = false,
 }: {
+  folge?: FolgeMarke | null;
+  /** Gesperrter freier Platz (nur zum Ansehen): Schloss vor „frei“. */
+  gesperrt?: boolean;
   p: PlanPlatz;
   onAntippen?: () => void;
   fokusId?: number | null;
@@ -292,7 +336,17 @@ function Platz({
   const wer = platzPerson(p, null);
   const fokussierbar = wer !== null && onFokus ? () => onFokus(wer.personId, wer.name) : undefined;
   const lang = useLangDruck(fokussierbar);
-  if (p.art === 'frei') return <span className={`${styles.platz} ${styles.frei}`}>frei</span>;
+  if (p.art === 'frei')
+    return gesperrt ? (
+      <span className={`${styles.platz} ${styles.frei} ${styles.gesperrt}`} title={SPERRE_TITEL}>
+        <span role="img" aria-label="gesperrt" className={styles.schloss}>
+          <Icon name="lock" size={12} />
+        </span>
+        frei
+      </span>
+    ) : (
+      <span className={`${styles.platz} ${styles.frei}`}>frei</span>
+    );
   const stand = p.art === 'zugesagt' ? 'zugesagt' : 'angefragt';
   // Antippbar (E4-5): zurückziehen oder ersetzen – ein Knopf mit demselben Aussehen.
   const Tag = onAntippen ? 'button' : 'span';
@@ -317,6 +371,7 @@ function Platz({
       ) : (
         <span className={styles.name}>{p.name}</span>
       )}
+      <FolgeZeichen m={folge} />
       {p.gast && <span className={styles.gast}>Gast</span>}
     </Tag>
   );

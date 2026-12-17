@@ -32,13 +32,19 @@ export const freiOhneEntwurf = (p: PlanPlatz, entwurf: { entwurf: Entwurf } | nu
  *
  * Der **Zauberstab** nimmt bewusst weiter nur `freiOhneEntwurf`: Er speichert ohne Versions-Schutz (`erwartet: null`), und
  * ein „Zurückziehen“ hat der Planer absichtlich gesetzt – das überschreibt man nicht automatisch.
+ *
+ * **Gesperrte Plätze** (Z2, `gesperrt`): Von Hand eintragen geht weiter, aber ein freier Platz **ohne** Sperre kommt zuerst –
+ * die Sperre lenkt nur, wohin ein Eintrag zuerst kommt. Gibt es keinen ungesperrten, gilt der erste freie wie bisher.
  */
 export function platzFuerEintrag(
   plaetze: readonly PlanPlatz[],
   entwurf: PlatzEntwurf,
+  gesperrt?: (p: PlanPlatz) => boolean,
 ): { nr: number; ersetzt: Entwurf | null } | null {
-  const frei = plaetze.findIndex((p) => freiOhneEntwurf(p, entwurf(p)));
-  if (frei >= 0) return { nr: frei + 1, ersetzt: null };
+  const frei = (p: PlanPlatz) => freiOhneEntwurf(p, entwurf(p));
+  const erster = gesperrt ? plaetze.findIndex((p) => frei(p) && !gesperrt(p)) : -1;
+  const aus = erster >= 0 ? erster : plaetze.findIndex(frei);
+  if (aus >= 0) return { nr: aus + 1, ersetzt: null };
   for (const [i, p] of plaetze.entries()) {
     const a = entwurf(p);
     if (a && !a.veraltet && a.entwurf.ziel.art === 'frei') return { nr: i + 1, ersetzt: a.entwurf };
@@ -96,6 +102,8 @@ export function zellenAktion(o: {
   entwurf: PlatzEntwurf;
   /** Die eigene Person – nur eigene Entwürfe nimmt ein Klick weg. */
   ichId: number | null;
+  /** Ist der Platz gesperrt (Z2)? Beim Eintragen kommt ein ungesperrter freier Platz zuerst (`platzFuerEintrag`). */
+  gesperrt?: (p: PlanPlatz) => boolean;
 }): ZellenAktion {
   const { plaetze } = o;
   if (!plaetze) return null;
@@ -131,7 +139,7 @@ export function zellenAktion(o: {
     return platz ? { art: 'belegt', nr: platz.nr } : null;
   }
   if (o.zustand !== null) return null;
-  return freierPlatzAktion(plaetze, o.entwurf);
+  return freierPlatzAktion(plaetze, o.entwurf, o.gesperrt);
 }
 
 /**
@@ -142,8 +150,9 @@ export function zellenAktion(o: {
 export function freierPlatzAktion(
   plaetze: readonly PlanPlatz[],
   entwurf: PlatzEntwurf,
+  gesperrt?: (p: PlanPlatz) => boolean,
 ): Extract<ZellenAktion, { art: 'eintragen' | 'voll' }> {
-  const platz = platzFuerEintrag(plaetze, entwurf);
+  const platz = platzFuerEintrag(plaetze, entwurf, gesperrt);
   if (platz)
     return platz.ersetzt
       ? { art: 'eintragen', nr: platz.nr, ersetzt: platz.ersetzt.version }
@@ -159,7 +168,8 @@ export function freierPlatzAktion(
 export const gastNeuAktion = (
   plaetze: readonly PlanPlatz[] | null,
   entwurf: PlatzEntwurf,
-): ZellenAktion => (plaetze ? freierPlatzAktion(plaetze, entwurf) : null);
+  gesperrt?: (p: PlanPlatz) => boolean,
+): ZellenAktion => (plaetze ? freierPlatzAktion(plaetze, entwurf, gesperrt) : null);
 
 /** „29.11.“ oder „28.11.–30.11.“ – der Zeitraum einer Abwesenheit. */
 const zeitraumText = (von: string, bis: string) =>

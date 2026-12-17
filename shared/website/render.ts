@@ -29,6 +29,7 @@ import { datumText, kachel, tagPunkt } from '../ct/datum';
 import { tagAusIso, uhrText } from '../ct/zeit';
 import { htmlAttr, htmlText } from './html';
 import { markdownZuHtml } from './markdown';
+import { reinTextZuHtml } from './reinText';
 import {
   AUFTEILUNGEN,
   HEX_MUSTER,
@@ -53,19 +54,30 @@ import { brauchtHellenText, cssFuerStyleTag, themeCss } from './theme';
 
 /** Breiten, in denen der Bau-Dienst Bilder bereithält (`srcset`). */
 export const BILD_BREITEN = [480, 800, 1200, 1600] as const;
+/**
+ * Breiten der **Beitragsbilder und des Terminbildes** (E-W54): Beiträge stehen in einer Spalte von höchstens 44 rem, das Terminbild
+ * ist höchstens 28 rem breit – 1600 wäre Verschwendung (Platz auf dem Webspace, Zeit beim Holen). `BILD_BREITEN` gilt für alles andere.
+ */
+export const BEITRAG_BREITEN = [480, 800, 1200] as const;
 
 // ── Daten der dynamischen Bausteine (neutral, nicht die ChurchTools-Rohform) ─────────────────────────────────
 
+/** Ein Bild eines Beitrags; `beschreibung` ist der Alternativtext, den jemand in ChurchTools dazu geschrieben hat. */
+export type BeitragBild = { bild: BildRef; beschreibung?: string };
 export type Beitrag = {
   id: string;
+  /** Darf leer sein (dann steht kein Titel da). */
   titel: string;
-  /** Markdown (der Bau-Dienst wandelt die Rohform von ChurchTools vorher um). */
+  /** **Reiner Text** wie in ChurchTools geschrieben, kein Markdown (`reinTextZuHtml`). `beitraegeAusCt` liefert ihn unverändert. */
   text: string;
   /** ISO-Zeitpunkt. */
   datum: string;
-  bild?: BildRef;
   /** Für den Filter `gruppen` des Bausteins. */
   gruppenId?: number;
+  /** Der Name der Gruppe – steht in der Kopfzeile vor dem Datum. Ohne ihn nur das Datum. */
+  gruppenName?: string;
+  /** In der Reihenfolge, in der sie gezeigt werden. Der Verfasser des Beitrags kommt nie hierher. */
+  bilder: BeitragBild[];
 };
 export type Termin = {
   titel: string;
@@ -75,6 +87,10 @@ export type Termin = {
   ganztaegig: boolean;
   ort?: string;
   kalenderId: number;
+  untertitel?: string;
+  /** Reiner Text (wie bei den Beiträgen). Mit Beschreibung oder Bild steht unter dem Termin ein zugeklapptes „Mehr“. */
+  beschreibung?: string;
+  bild?: BildRef;
 };
 export type SliderFolie = { bild: BildRef; alt: string; link?: Link };
 export type Video = {
@@ -108,6 +124,12 @@ export type RenderKontext = {
   adresseVon: (seite: Seite) => string;
   /** Adresse eines Bildes in dieser Breite (der Renderer fragt nur, er baut nie selbst eine). */
   bildAdresse: (bild: BildRef, breite: number) => string;
+  /**
+   * Adresse der **Bildansicht** eines Beitrags (W5-5-2, E-W58) – die Seite, die seine Bilder groß zeigt; die Kacheln unter dem Beitrag
+   * verlinken dorthin (`<adresse>#bild-<n>`). Fehlt die Funktion (Vorschau in der Erweiterung) oder liefert sie `''`, sind die Kacheln
+   * keine Links (`<span>`). Wie bei `bildAdresse` fragt der Renderer nur; der Bau merkt sich, wonach gefragt wurde.
+   */
+  bildansichtAdresse?: (beitrag: Beitrag) => string;
   /** Adresse der Stylesheet-Datei. */
   stylesheet: string;
   /**
@@ -182,9 +204,10 @@ function bildTag(
   eager: boolean,
   klasse = '',
   sizes = '(min-width: 60rem) 60rem, 100vw',
+  alleBreiten: readonly number[] = BILD_BREITEN,
 ): string {
-  let breiten: number[] = BILD_BREITEN.filter((b) => !bild.breite || b <= bild.breite);
-  if (breiten.length === 0) breiten = [bild.breite ?? BILD_BREITEN[0]];
+  let breiten: number[] = alleBreiten.filter((b) => !bild.breite || b <= bild.breite);
+  if (breiten.length === 0) breiten = [bild.breite ?? alleBreiten[0]];
   const standard = [...breiten].reverse().find((b) => b <= 800) ?? breiten[0];
   // Keine Adresse (der Bau kennt das Bild nicht, z. B. „platzhalter“, W5-2): gar kein <img> statt eines kaputten Bildes.
   if (k.bildAdresse(bild, standard) === '') return '';
@@ -227,20 +250,77 @@ function leer(text: string): string {
   return `<p class="w-leer">${htmlText(text)}</p>`;
 }
 
+/** Die Kopfzeile eines Beitrags: „Gruppe · Datum“ (ohne Gruppenname nur das Datum). */
+function beitragKopf(x: Beitrag, k: RenderKontext): string {
+  const datum = `<time datetime="${htmlAttr(x.datum)}">${htmlText(tagText(x.datum, k.zeitzone))}</time>`;
+  return `<p class="w-beitrag-kopf">${x.gruppenName ? `${htmlText(x.gruppenName)} · ` : ''}${datum}</p>`;
+}
+
+/** Der Alternativtext des Bildes `i` (ab 0) von `n`: die Beschreibung, sonst „Bild 2 von 6 zu „Titel““. */
+function beitragBildAlt(x: Beitrag, i: number): string {
+  const beschreibung = x.bilder[i].beschreibung?.trim();
+  if (beschreibung) return beschreibung;
+  return `Bild ${i + 1} von ${x.bilder.length}${x.titel.trim() ? ` zu „${x.titel.trim()}“` : ''}`;
+}
+
+/** Bis zu vier Kacheln; bei mehr Bildern steht auf der vierten „+N“ (N = Rest). Jede führt zu `<Bildansicht>#bild-<n>`. */
+function beitragBilderHtml(x: Beitrag, k: RenderKontext): string {
+  const n = x.bilder.length;
+  if (n === 0) return '';
+  const sichtbar = Math.min(n, 4);
+  const rest = n - sichtbar;
+  const ansicht = k.bildansichtAdresse?.(x) ?? '';
+  const kacheln = x.bilder.slice(0, sichtbar).map((b, i) => {
+    const voll = n === 1 || (n === 3 && i === 0);
+    const sizes = voll ? '(min-width: 44rem) 44rem, 100vw' : '(min-width: 44rem) 22rem, 50vw';
+    const letzte = rest > 0 && i === sichtbar - 1;
+    const mehr = letzte
+      ? ` – ${rest === 1 ? '1 weiteres Bild' : `${rest} weitere Bilder`} ansehen`
+      : '';
+    const bild = bildTag(b.bild, beitragBildAlt(x, i) + mehr, k, false, '', sizes, BEITRAG_BREITEN);
+    const inhalt =
+      bild + (letzte ? `<span class="w-beitrag-mehr" aria-hidden="true">+${rest}</span>` : '');
+    return ansicht
+      ? `<a class="w-beitrag-kachel" href="${htmlAttr(`${ansicht}#bild-${i + 1}`)}">${inhalt}</a>`
+      : `<span class="w-beitrag-kachel">${inhalt}</span>`;
+  });
+  return `<div class="w-beitrag-bilder w-beitrag-bilder--${sichtbar}">${kacheln.join('')}</div>`;
+}
+
+/** Der **Anker** eines Beitrags auf der Seite (`w-` ist für Abschnitts-Anker reserviert, ein Abschnitt kann so nicht heißen). */
+export const beitragAnker = (id: string): string => `w-beitrag-${id}`;
+
 function beitraegeHtml(b: Extract<Baustein, { typ: 'beitraege' }>, k: RenderKontext): string {
   const gewaehlt = (k.beitraege ?? [])
     .filter((x) => !b.gruppen || (x.gruppenId !== undefined && b.gruppen.includes(x.gruppenId)))
     .sort((a, c) => c.datum.localeCompare(a.datum))
     .slice(0, b.anzahl);
   if (gewaehlt.length === 0) return leer('Zurzeit keine Beiträge.');
-  const karten = gewaehlt.map(
+  const eintraege = gewaehlt.map(
     (x) =>
-      `<article class="w-beitrag">${x.bild ? bildTag(x.bild, '', k, false, 'w-beitrag-bild') : ''}` +
-      `<h3 class="w-beitrag-titel">${htmlText(x.titel)}</h3>` +
-      `<p class="w-datum"><time datetime="${htmlAttr(x.datum)}">${htmlText(tagText(x.datum, k.zeitzone))}</time></p>` +
-      `<div class="w-beitrag-text">${markdownZuHtml(x.text)}</div></article>`,
+      `<article class="w-beitrag" id="${htmlAttr(beitragAnker(x.id))}">${beitragKopf(x, k)}` +
+      (x.titel.trim() ? `<h3 class="w-beitrag-titel">${htmlText(x.titel)}</h3>` : '') +
+      `<div class="w-beitrag-text">${reinTextZuHtml(x.text)}</div>${beitragBilderHtml(x, k)}</article>`,
   );
-  return `<div class="w-beitraege">${karten.join('\n')}</div>`;
+  return `<div class="w-beitraege">${eintraege.join('\n')}</div>`;
+}
+
+/** „Mehr“ unter dem Termin (E-W52): Bild und Beschreibung, immer zugeklappt – nur wenn eines von beiden da ist. */
+function terminMehr(t: Termin, k: RenderKontext): string {
+  const text = t.beschreibung ? reinTextZuHtml(t.beschreibung) : '';
+  const bild = t.bild
+    ? bildTag(
+        t.bild,
+        '',
+        k,
+        false,
+        'w-termin-bild',
+        '(min-width: 28rem) 28rem, 100vw',
+        BEITRAG_BREITEN,
+      )
+    : '';
+  if (text === '' && bild === '') return '';
+  return `<details class="w-termin-mehr"><summary>Mehr</summary><div class="w-termin-beschreibung">${bild}${text}</div></details>`;
 }
 
 function termineHtml(b: Extract<Baustein, { typ: 'termine' }>, k: RenderKontext): string {
@@ -252,8 +332,12 @@ function termineHtml(b: Extract<Baustein, { typ: 'termine' }>, k: RenderKontext)
   const zeilen = gewaehlt.map(
     (t) =>
       `<li class="w-termin">${terminDatum(t, k.zeitzone)}<div><h3 class="w-termin-titel">${htmlText(t.titel)}</h3>` +
+      (t.untertitel?.trim()
+        ? `<p class="w-termin-untertitel">${htmlText(t.untertitel.trim())}</p>`
+        : '') +
       `<p class="w-termin-wann"><time datetime="${htmlAttr(t.beginn)}">${htmlText(terminWann(t, k.zeitzone))}</time></p>` +
       (t.ort ? `<p class="w-ort">${htmlText(t.ort)}</p>` : '') +
+      terminMehr(t, k) +
       '</div></li>',
   );
   return `<ul class="w-termine">${zeilen.join('\n')}</ul>`;
@@ -731,20 +815,25 @@ function banner(k: RenderKontext): string {
   );
 }
 
-/** Eine Seite als vollständiges HTML-Dokument. */
-export function renderSeite(seite: Seite, k: RenderKontext): string {
-  const { name, noindex, sprache } = k.einstellungen;
-  const zaehler: BildZaehler = { offen: true };
-  const inhalt = seite.abschnitte.map((a) => abschnittHtml(a, k, zaehler)).join('\n');
-  const mitYoutube = zeigtYoutube(seite, k);
+/**
+ * Der Kopf eines vollständigen Dokuments – die EINE Stelle für `renderSeite` und `renderBildansicht` (ein zweiter `<head>` würde
+ * bei der nächsten Änderung vom ersten abweichen). Liefert die Zeilen von `<!doctype html>` bis `</head>`; leere Zeilen
+ * (fehlende Beschreibung, kein `noindex`) filtert der Aufrufer.
+ */
+function dokumentKopf(
+  titel: string,
+  beschreibung: string | undefined,
+  noindex: boolean,
+  k: RenderKontext,
+): string[] {
   return [
     '<!doctype html>',
-    `<html lang="${htmlAttr(sprache)}">`,
+    `<html lang="${htmlAttr(k.einstellungen.sprache)}">`,
     '<head>',
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    `<title>${htmlText(`${seite.titel} – ${name}`)}</title>`,
-    seite.beschreibung ? `<meta name="description" content="${htmlAttr(seite.beschreibung)}">` : '',
+    `<title>${htmlText(titel)}</title>`,
+    beschreibung ? `<meta name="description" content="${htmlAttr(beschreibung)}">` : '',
     noindex ? '<meta name="robots" content="noindex">' : '',
     k.stylesheetText
       ? `<style>${cssFuerStyleTag(k.stylesheetText)}</style>`
@@ -752,6 +841,23 @@ export function renderSeite(seite: Seite, k: RenderKontext): string {
     // NACH dem Stylesheet: gleiche Spezifität (`:root`), die spätere Regel – das Theme – gewinnt.
     `<style>${themeCss(k.einstellungen, k)}</style>`,
     '</head>',
+  ];
+}
+
+const zeilenZuDokument = (zeilen: string[]): string =>
+  zeilen
+    .filter((z) => z !== '')
+    .join('\n')
+    .concat('\n');
+
+/** Eine Seite als vollständiges HTML-Dokument. */
+export function renderSeite(seite: Seite, k: RenderKontext): string {
+  const { name, noindex } = k.einstellungen;
+  const zaehler: BildZaehler = { offen: true };
+  const inhalt = seite.abschnitte.map((a) => abschnittHtml(a, k, zaehler)).join('\n');
+  const mitYoutube = zeigtYoutube(seite, k);
+  return zeilenZuDokument([
+    ...dokumentKopf(`${seite.titel} – ${name}`, seite.beschreibung, noindex, k),
     '<body>',
     '<a class="w-sprungmarke" href="#inhalt">Zum Inhalt springen</a>',
     kopf(seite, k),
@@ -763,8 +869,63 @@ export function renderSeite(seite: Seite, k: RenderKontext): string {
     k.skriptAdresse ? `<script src="${htmlAttr(k.skriptAdresse)}" defer></script>` : '',
     '</body>',
     '</html>',
-  ]
-    .filter((z) => z !== '')
-    .join('\n')
-    .concat('\n');
+  ]);
+}
+
+// ── Bildansicht eines Beitrags (W5-5-2, E-W58) ───────────────────────────────────────────────────────────────
+
+/** Ein Pfeil der Bildansicht – ein Sprunglink zum Nachbarbild, geht ohne Skript. */
+function bildPfeil(richtung: 'zurueck' | 'weiter', ziel: number): string {
+  const zeichen = richtung === 'weiter' ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7';
+  const name = richtung === 'weiter' ? 'Nächstes Bild' : 'Voriges Bild';
+  return `<a class="w-ba-pfeil w-ba-pfeil--${richtung}" href="#bild-${ziel}" aria-label="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${zeichen}"/></svg></a>`;
+}
+
+/**
+ * **Die Bildansicht eines Beitrags** als eigenes, vollständiges Dokument (`beitraege/<id>/…`): die Bilder fensterfüllend in einer
+ * Leiste zum Wischen oder – ohne Skript – mit Pfeilen als Sprunglinks, „×“ führt auf `zurueck` (die Seite, von der man kam).
+ * **Ohne Skript, ohne Seitenkopf und Fußzeile**, und **immer `noindex`**: eine dünne Seite, die Fotos zeigt (oft von Kindern), soll
+ * nie in einer Suche auftauchen – das gilt unabhängig von der Einstellung der Website. Das erste Bild lädt sofort, die übrigen träge.
+ * Bei nur einem Bild gibt es keine Pfeile und keine Zählung.
+ */
+export function renderBildansicht(beitrag: Beitrag, zurueck: string, k: RenderKontext): string {
+  const n = beitrag.bilder.length;
+  const titel = beitrag.titel.trim();
+  const figuren = beitrag.bilder.map((b, i) => {
+    const nr = i + 1;
+    const bild = bildTag(
+      b.bild,
+      beitragBildAlt(beitrag, i),
+      k,
+      i === 0,
+      '',
+      '100vw',
+      BEITRAG_BREITEN,
+    );
+    return (
+      `<figure class="w-ba-bild" id="bild-${nr}">${bild}` +
+      (n > 1
+        ? (i > 0 ? bildPfeil('zurueck', nr - 1) : '') +
+          (i < n - 1 ? bildPfeil('weiter', nr + 1) : '')
+        : '') +
+      (n > 1 ? `<figcaption>${nr} von ${n}</figcaption>` : '') +
+      '</figure>'
+    );
+  });
+  const zu =
+    `<a class="w-ba-zu" href="${htmlAttr(zurueck)}" aria-label="Bilder schließen">` +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>';
+  return zeilenZuDokument([
+    ...dokumentKopf(
+      `${titel ? `Bilder: ${titel}` : 'Bilder'} – ${k.einstellungen.name}`,
+      undefined,
+      true,
+      k,
+    ),
+    '<body class="w-ba">',
+    `<header class="w-ba-kopf"><div>${beitragKopf(beitrag, k)}<h1>${htmlText(titel || 'Bilder')}</h1></div>${zu}</header>`,
+    `<main class="w-ba-leiste" tabindex="0" aria-label="Bilder">${figuren.join('')}</main>`,
+    '</body>',
+    '</html>',
+  ]);
 }

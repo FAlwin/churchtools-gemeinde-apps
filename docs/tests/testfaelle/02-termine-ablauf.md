@@ -1004,13 +1004,13 @@ weg als die geladenen Wochen.
 
 </details>
 
-### TF-ABLAUF-25 · Planen: Monat anklicken, ＋ im Zeitraum, „Wer wie oft?“ mit eigenem Zeitraum, Scroll-Leiste
+### TF-ABLAUF-25 · Planen: Monat anklicken, ＋ im Zeitraum, „Auswertung“ mit eigenem Zeitraum, Scroll-Leiste
 
 **Das brauchst du:** Planen am Rechner mit Terminen in mehreren Monaten, vergangene mit Einteilungen; eine Maus ohne
 seitliches Rad (oder das Trackpad nicht benutzen).
 
-**Das muss passieren:** Der Zeitraum lässt sich direkt per Monat wählen, um einzelne Termine erweitern, und „Wer wie
-oft?“ hat einen eigenen Zeitraum für die Vergangenheit. Dass die Matrix seitlich weitergeht, sieht man an der Leiste.
+**Das muss passieren:** Der Zeitraum lässt sich direkt per Monat wählen, um einzelne Termine erweitern, und die
+„Auswertung“ hat einen eigenen Zeitraum. Dass die Matrix seitlich weitergeht, sieht man an der Leiste.
 
 1. Zeitraum-Knopf → Menü: **Ab heute**, darunter **Monat** mit Jahr ‹ › und zwölf Monatsfeldern (Punkt = laufender
    Monat), darunter **Eigener Zeitraum**. **Dez** → das Menü schließt, die Matrix zeigt alle Dezember-Termine. Mit ‹ beim
@@ -1019,8 +1019,8 @@ oft?“ hat einen eigenen Zeitraum für die Vergangenheit. Dass die Matrix seitl
    zeigt die Spanne und darunter „Dezember 2026 + 1 Termin · n Termine“. Die Matrix bleibt dabei stehen (kein „wird
    geladen“). **＋ Früheren Termin dazunehmen** nimmt einen Termin davor dazu. Ausgeblendete Veranstaltungen (Filter) zählen nicht.
 3. Im Menü ist der Dezember weiter blau. **›** (rechts im Rahmen des Zeitraums) springt zum Januar – das ＋ fällt weg.
-4. **Wer wie oft?** → der Knopf zeigt „Letzte 3 Monate · n Termine“ mit der Spanne bis heute; gezählt wird dort. Im
-   Menü oben **Letzte 3/6/12 Monate** statt „Ab heute“, darunter Monatsfelder und eigener Zeitraum.
+4. **Auswertung** → der Knopf zeigt „Nächste 3 Monate · n Termine“ mit der Spanne ab heute; gezählt wird dort. Im
+   Menü oben **Nächste 3 Monate** und **Letzte 3/6/12 Monate** statt „Ab heute“, darunter Monatsfelder und eigener Zeitraum.
 5. Zurück auf **Matrix** → die Matrix hat ihren eigenen Zeitraum behalten. Seite neu laden → beide Zeiträume sind noch da.
 6. Viele Termine (z. B. ein Monat mit Gebetsabenden): unten an der Matrix steht **immer** eine graue Scroll-Leiste, auch
    ohne zu scrollen; mit der Maus ziehen schiebt die Termine seitlich.
@@ -1030,7 +1030,7 @@ oft?“ hat einen eigenen Zeitraum für die Vergangenheit. Dass die Matrix seitl
 
 - **Priorität:** normal
 - **Betrifft:** `shared/ct/zeitraum.ts`, `shared/dienstplan/plan.ts`, `ui/bedienung/ZeitraumKnopf.tsx`, `ui/abwesenheiten/AbwesenheitenSeite.tsx`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/Planen.module.scss`
-- **Automatisiert:** ja – `shared/ct/zeitraum.test.ts` (Letzte N Monate, ＋ zählt nach Filter, Vorlauf, gemerkt), `shared/dienstplan/plan.test.ts` (`planAusschnitt` aus `planAus`), `ui/bedienung/ZeitraumKnopf.test.tsx` (Monatsfelder, Jahr, Vergangenheit, Grenzen), `dienstplaner/src/Planen.test.tsx` (Monat, ＋ ohne Vorgeladenes, leises Nachladen, eigener Zeitraum „Wer wie oft?“ getrennt gemerkt), `ui/design/matrixScrollLeiste.test.ts` (Regel für die Scroll-Leiste), `client/src/pages/Availability.test.tsx`; von Hand bleibt, ob die Leiste im Browser wirklich dauerhaft steht
+- **Automatisiert:** ja – `shared/ct/zeitraum.test.ts` (Letzte N Monate, ＋ zählt nach Filter, Vorlauf, gemerkt), `shared/dienstplan/plan.test.ts` (`planAusschnitt` aus `planAus`), `ui/bedienung/ZeitraumKnopf.test.tsx` (Monatsfelder, Jahr, Vergangenheit, Grenzen), `dienstplaner/src/Planen.test.tsx` (Monat, ＋ ohne Vorgeladenes, leises Nachladen, eigener Zeitraum „Auswertung“ getrennt gemerkt), `ui/design/matrixScrollLeiste.test.ts` (Regel für die Scroll-Leiste), `client/src/pages/Availability.test.tsx`; von Hand bleibt, ob die Leiste im Browser wirklich dauerhaft steht
 - **Historie:** E9-3 (05.11.2026, Entwurf `e9-zeitraum-scrollen.html`, Wünsche aus dem ersten Planen in Live)
 
 </details>
@@ -1052,13 +1052,16 @@ heißen.
 5. Zeitraum = ein Monat, **＋** rechts → der nächste Termin aus einem **angehakten** Kalender kommt dazu; ein Termin im
    abgehakten Kalender dazwischen wird übersprungen.
 6. Liegen alle geladenen Termine in einem Kalender, fehlt der Abschnitt „Kalender“.
+7. **„Alle“ und „Keine“** unter jedem Abschnitt (Dienste, Planen, dort auch „Gruppen“, und Verfügbarkeit): „Keine“ → die
+   Liste ist leer und sagt „Nichts eingeblendet …“; ein Häkchen setzen → nur das steht da; „Alle“ → alles ist wieder da,
+   in „Planen“ auch einzeln abgehakte Dienste.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `shared/ct/kalenderFilter.ts`, `shared/dienstplan/termine.ts`, `shared/dienstplan/plan.ts`, `dienstplaner/src/terminAbschnitte.ts`, `dienstplaner/src/Termine.tsx`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/usePlanZeitraum.ts`, `dienstplaner/src/auswahl.ts`, `dienstplaner/src/planenAnsicht.ts`, `client/src/utils/kalenderFilter.ts`
-- **Automatisiert:** ja – `shared/ct/kalenderFilter.test.ts` (Name aus dem Termin, ohne Kalender sichtbar, ausgeblendete wählbar, gemerkte IDs), `shared/dienstplan/termine.test.ts` (Kalender am Termin, Veranstaltungen nur aus angehakten Kalendern, mit „Meine“), `dienstplaner/src/Termine.test.tsx` + `dienstplaner/src/Planen.test.tsx` (Abschnitt oben, blendet aus, gemerkt, ＋ überspringt, ohne zweiten Kalender kein Abschnitt), `dienstplaner/src/geraet.test.ts`, `client/src/utils/kalenderFilter.test.ts`; 15 Gegenproben einzeln rot; von Hand bleibt der Blick auf echte Kalender
-- **Historie:** Wunsch 6 (09.11.2026, Entwurf `w6-kalender-filter.html`; Live gemessen: außer dem Kalender keine Kategorie am Termin)
+- **Betrifft:** `shared/ct/kalenderFilter.ts`, `shared/dienstplan/termine.ts`, `shared/dienstplan/plan.ts`, `dienstplaner/src/terminAbschnitte.ts`, `dienstplaner/src/Termine.tsx`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/usePlanZeitraum.ts`, `dienstplaner/src/auswahl.ts`, `dienstplaner/src/planenAnsicht.ts`, `client/src/utils/kalenderFilter.ts`, `ui/bedienung/filterAbschnitt.ts`, `ui/bedienung/FilterKnopf.tsx`, `shared/dienstplan/planFilter.ts`, `dienstplaner/src/gruppenAbschnitt.ts`, `ui/abwesenheiten/AbwesenheitenSeite.tsx`
+- **Automatisiert:** ja – `shared/ct/kalenderFilter.test.ts` (Name aus dem Termin, ohne Kalender sichtbar, ausgeblendete wählbar, gemerkte IDs), `shared/dienstplan/termine.test.ts` (Kalender am Termin, Veranstaltungen nur aus angehakten Kalendern, mit „Meine“), `dienstplaner/src/Termine.test.tsx` + `dienstplaner/src/Planen.test.tsx` (Abschnitt oben, blendet aus, gemerkt, ＋ überspringt, ohne zweiten Kalender kein Abschnitt), `dienstplaner/src/geraet.test.ts`, `client/src/utils/kalenderFilter.test.ts`; „Alle | Keine“: `ui/bedienung/FilterKnopf.test.tsx`, `shared/dienstplan/planFilter.test.ts`, `dienstplaner/src/Termine.test.tsx`, `dienstplaner/src/Planen.dienstFilter.test.tsx`, `dienstplaner/src/Abwesenheiten.werkzeug.test.tsx`; 22 Gegenproben einzeln rot; von Hand bleibt der Blick auf echte Kalender
+- **Historie:** Wunsch 6 (09.11.2026, Entwurf `w6-kalender-filter.html`; Live gemessen: außer dem Kalender keine Kategorie am Termin); „Alle | Keine“ 16.12.2026
 
 </details>
 
@@ -1134,7 +1137,7 @@ verwalten“).
 
 **Das muss passieren:** Dieselben Termine wie die Matrix als Raster – wer wann eingeteilt, abwesend oder noch frei ist.
 
-1. **Planen** → oben **Matrix | Personen | Wer wie oft?** → **Personen**: Spalten = die Termine der Matrix (gleicher
+1. **Planen** → oben **Matrix | Personen | Auswertung** → **Personen**: Spalten = die Termine der Matrix (gleicher
    Zeitraum, gleiche Filter), davor **Name** und **Einsätze**; ein Block je Dienst, darin die Personen alphabetisch.
 2. Eine Person, die in zwei Diensten Mitglied ist, steht in **beiden** Blöcken, jeweils mit „auch …“ neben dem Namen. Ist sie
    an einem Tag in beiden Diensten eingeteilt, steht in jeder Zelle der andere als grauer Text „+ Gesang“.
@@ -1155,13 +1158,13 @@ verwalten“).
 9. Am Handy dieselbe Tabelle, **waagerecht scrollbar**, die Namensspalte bleibt stehen.
 10. Verbindung kurz kappen oder ChurchTools bremsen lassen, Ansicht öffnen: Scheitert nur eine Gruppe, steht in **ihrem** Block
     ein Hinweis mit **„Nochmal versuchen“**, die anderen Blöcke bleiben; danach holt der Knopf nur diese Gruppe.
-11. Hatte ein Gerät „Wer wie oft?“ gemerkt (vor 16.11.2026), zeigt es weiter „Wer wie oft?“, nicht das Raster.
+11. Hatte ein Gerät „Wer wie oft?“ gemerkt (vor 16.11.2026), zeigt es die „Auswertung“, nicht das Raster.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `shared/dienstplan/personenRaster.ts`, `shared/dienstplan/personenDaten.ts`, `shared/dienstplan/plan.ts`, `shared/dienstplan/termine.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/ladePersonen.ts`, `dienstplaner/src/usePersonenDaten.ts`, `dienstplaner/src/personenFarben.ts`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/usePlanZeitraum.ts`
-- **Automatisiert:** ja – `shared/dienstplan/personenRaster.test.ts` (Blöcke und Zeilen, Mitglied ohne Einsatz, Eingeteilte ohne Mitgliedschaft, Café mit mehreren Gruppen, Einsätze, „+ …“ auch für ausgeblendete Gruppen, Abwesenheit mehrtägig/mit Uhrzeit/mit Warnung, Gäste, Verborgene, „Noch offen“ = `terminStand`, Entwürfe, Ladezustand), `shared/dienstplan/personenDaten.test.ts`, `dienstplaner/src/ladePersonen.test.ts` (Recht ja/nein, Seitenteilung, Fehlerzweige einzeln, höchstens vier gleichzeitig), `dienstplaner/src/usePersonenDaten.test.tsx`, `dienstplaner/src/Planen.personen.test.tsx` (Umschalter, Laden, Fehler im Block, Hervorheben, Klick ohne Wirkung), `dienstplaner/src/geraet.test.ts` (gemerktes „personen“ → „Wer wie oft?“); 22 Gegenproben einzeln rot; von Hand bleiben echte Rechte, echte Abwesenheiten und der Blick am Handy
+- **Automatisiert:** ja – `shared/dienstplan/personenRaster.test.ts` (Blöcke und Zeilen, Mitglied ohne Einsatz, Eingeteilte ohne Mitgliedschaft, Café mit mehreren Gruppen, Einsätze, „+ …“ auch für ausgeblendete Gruppen, Abwesenheit mehrtägig/mit Uhrzeit/mit Warnung, Gäste, Verborgene, „Noch offen“ = `terminStand`, Entwürfe, Ladezustand), `shared/dienstplan/personenDaten.test.ts`, `dienstplaner/src/ladePersonen.test.ts` (Recht ja/nein, Seitenteilung, Fehlerzweige einzeln, höchstens vier gleichzeitig), `dienstplaner/src/usePersonenDaten.test.tsx`, `dienstplaner/src/Planen.personen.test.tsx` (Umschalter, Laden, Fehler im Block, Hervorheben, Klick ohne Wirkung), `dienstplaner/src/geraet.test.ts` (gemerktes „personen“ → „Auswertung“); 22 Gegenproben einzeln rot; von Hand bleiben echte Rechte, echte Abwesenheiten und der Blick am Handy
 - **Historie:** Wunsch 5 (Alwin 05./06.11.2026, Entwurf `e9-personen-v3.html`; P0 gemessen 13.11.2026), Scheibe P1
 </details>
 
@@ -1180,7 +1183,7 @@ noch, was zählt.
    fehlt die Zeile Bild; **Termin-Kopf**, Füllbalken und die Zeile der Gruppe („N frei“) zählen **ohne** Bild (am Handy auch der
    Zettel und die Datumsleiste); unten „Ansehen und senden“ ist davon unberührt.
 3. **Personen**: Es gibt keinen Block Bild; in der Zeile der Person im Ton steht am selben Tag blass **„+ Bild“** (ohne
-   „(Technik)“). **Noch offen** nennt Bild nicht. **Wer wie oft?** zählt Bild ebenfalls nicht mit.
+   „(Technik)“). **Noch offen** nennt Bild nicht. **Auswertung** zählt Bild ebenfalls nicht mit.
 4. Die ganze Gruppe Technik ausblenden: In „Personen“ steht bei Personen aus anderen Gruppen wie bisher „+ Ton (Technik)“.
 5. Den **Gruppenhaken mit Strich** antippen: Alle Dienste der Gruppe sind wieder an. Den Haken noch einmal antippen: Gruppe
    aus, alle ihre Dienste abgehakt. Alle Dienste einer Gruppe **einzeln** abhaken: Der Gruppenhaken ist dann ebenfalls aus.
@@ -1197,8 +1200,8 @@ noch, was zählt.
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `shared/dienstplan/planFilter.ts`, `shared/dienstplan/personenRaster.ts`, `shared/dienstplan/werWieOft.ts`, `shared/dienstplan/plan.ts`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/gruppenAbschnitt.ts`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/WerWieOft.tsx`, `ui/bedienung/FilterKnopf.tsx`
-- **Automatisiert:** ja – `shared/dienstplan/planFilter.test.ts` (gezeigte Gruppen, freie Plätze neu gezählt, Termin-Stand, alle Dienste einzeln aus = Gruppe aus, Umschalten), `shared/dienstplan/personenRaster.test.ts` („+ Gesang“ blass ohne Gruppenzusatz, mit Gruppenzusatz bei ausgeblendeter Gruppe, „Noch offen“), `dienstplaner/src/Planen.dienstFilter.test.tsx` (Menü mit Strich, Matrix, Kopf/Füllbalken/Zettel, Personen, Block zuklappen, Wer wie oft?, Besuch von der Startseite, Lese-Toleranz), `dienstplaner/src/Planen.teilen.test.tsx`, `dienstplaner/src/Planen.plaetze.test.tsx`, `ui/bedienung/FilterKnopf.test.tsx`, `dienstplaner/src/geraet.test.ts`; 17 Gegenproben einzeln rot; von Hand bleibt der Blick am Handy und im echten ChurchTools
+- **Betrifft:** `shared/dienstplan/planFilter.ts`, `shared/dienstplan/personenRaster.ts`, `shared/dienstplan/werWieOft.ts`, `shared/dienstplan/plan.ts`, `dienstplaner/src/Planen.tsx`, `dienstplaner/src/gruppenAbschnitt.ts`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/Auswertung.tsx`, `ui/bedienung/FilterKnopf.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/planFilter.test.ts` (gezeigte Gruppen, freie Plätze neu gezählt, Termin-Stand, alle Dienste einzeln aus = Gruppe aus, Umschalten), `shared/dienstplan/personenRaster.test.ts` („+ Gesang“ blass ohne Gruppenzusatz, mit Gruppenzusatz bei ausgeblendeter Gruppe, „Noch offen“), `dienstplaner/src/Planen.dienstFilter.test.tsx` (Menü mit Strich, Matrix, Kopf/Füllbalken/Zettel, Personen, Block zuklappen, Auswertung, Besuch von der Startseite, Lese-Toleranz), `dienstplaner/src/Planen.teilen.test.tsx`, `dienstplaner/src/Planen.plaetze.test.tsx`, `ui/bedienung/FilterKnopf.test.tsx`, `dienstplaner/src/geraet.test.ts`; 17 Gegenproben einzeln rot; von Hand bleibt der Blick am Handy und im echten ChurchTools
 - **Historie:** Wunsch 10 (Alwin 16.11.2026: „Ich will z. B. nur Bild rausfiltern“)
 
 </details>
@@ -1218,7 +1221,7 @@ steht (am besten einmal zugesagt, einmal angefragt, einmal als Entwurf), ein fre
    Fenster; dort oben **„Im Plan hervorheben“** (bei Gästen nicht) → Fenster zu, Fokus auf diese Person.
 3. **Handy:** Einen belegten Platz **lang drücken** (eine halbe Sekunde, nicht wischen) → Fokus; kein Fenster. Kurz tippen
    öffnet das Fenster wie immer. Die Leiste bleibt beim Blättern zwischen den Terminen; auf dem Zettel ist der Platz umrandet.
-4. **Personen** und **Wer wie oft?** wählen: Der Fokus **bleibt**. In „Personen“ sind **alle Zeilen** der Person (in jedem
+4. **Personen** und **Auswertung** wählen: Der Fokus **bleibt**. In „Personen“ sind **alle Zeilen** der Person (in jedem
    Dienst) gelb hinterlegt und umrandet, der Name fett. Einen anderen Namen antippen: Der Fokus wechselt (immer nur eine
    Person); denselben noch einmal antippen: Fokus aus.
 5. **Lupe „Person hervorheben“** (Rechner: rechts neben den Reitern; Handy: in der Werkzeugzeile; ein Tipp klappt das Feld auf, Esc oder ✕ klappt zu): „da“ tippen → Vorschläge mit Kreis, Name und Diensten
@@ -1558,7 +1561,7 @@ einmal am Rechner (1280 px) und einmal am Handy (390 px).
 **Das muss passieren:** Über der Tabelle steht **eine** Zeile mit drei Bereichen und nur einem gefüllten Knopf (unten
 „Ansehen und senden“). Alles Seltene liegt einen Klick tiefer; keine Funktion ist weg.
 
-1. **Rechner:** links der Umschalter **Matrix · Personen · Wer wie oft?**, **in der Fenstermitte** der Zeitraum als **ein gerahmtes
+1. **Rechner:** links der Umschalter **Matrix · Personen · Auswertung**, **in der Fenstermitte** der Zeitraum als **ein gerahmtes
    Element** mit ‹ und › (auch dann in der Mitte, wenn rechts nur „Filter“ und „⋯“ stehen), rechts **Filter** und **⋯** – ohne Rahmen,
    erst beim Darüberfahren hinterlegt. Die **Lupe** steht rechts neben den Reitern (Start · Dienste · Planen …).
 2. **⋯** antippen: **Ablauf bearbeiten** (nur Matrix, nur wo man Abläufe bearbeiten darf) · **Vorlagen** | **Erinnern** (nur mit
@@ -1571,7 +1574,7 @@ einmal am Rechner (1280 px) und einmal am Handy (390 px).
 5. **Lupe** antippen → Feld klappt auf; „da“ tippen → Vorschläge; wählen → Fokus. Esc oder ✕ klappt zu.
 6. **Freie Plätze** sind ein graues, gestricheltes Feld mit „＋ frei“; rot ist nur die Zahl „N frei“ am Termin (und in der Gruppenzeile).
 7. **Gruppenzeile** (z. B. „Technik“): Zauberstab und Regler erscheinen am Rechner erst, wenn die Maus auf der Zeile steht.
-8. **Personen** und **Wer wie oft?** wählen: dieselbe Zeile und dasselbe ⋯-Menü; der Abschnitt „Anzeige“ fehlt im Filter.
+8. **Personen** und **Auswertung** wählen: dieselbe Zeile und dasselbe ⋯-Menü; „Breite Spalten“ fehlt im Filter (in der Auswertung stehen unter „Anzeige“ andere Haken).
 9. **Handy:** oben ein **blauer Knopf mit dem Wort der Ansicht und Pfeil** (tippen → die drei Ansichten in einem Fenster), rechts daneben
    **Lupe, Filter, ⋯ – jeder mit Rahmen**; darunter der Zeitraum **gerahmt über die ganze Breite**. **⋯** öffnet ein Fenster „Mehr“
    mit denselben Einträgen (ohne „Ablauf bearbeiten“ – dort der Stift am Termin). Die Lupe legt sich beim Aufklappen über die obere
@@ -1910,5 +1913,194 @@ wie in der Live-Ansicht und richtet sich nach seiner Adresse – nie nach seiner
 - **Betrifft:** `dienstplaner/src/BildschirmeAbschnitt.tsx`, `dienstplaner/src/BildschirmEinrichten.tsx`, `dienstplaner/src/BuehnenVorschau.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/reiter.ts`, `dienstplaner/src/useBuehnenQuelle.ts`, `dienstplaner/src/BuehnenSeite.tsx`, `ui/buehne/BuehnenAblauf.tsx`, `ui/buehne/rolle.ts`, `ui/buehne/BuehnenFlaeche.tsx`, `ui/buehne/buehnenStand.ts`, `ui/buehne/buehnenDemo.ts`, `shared/ct/liveZeilen.ts`, `shared/propresenter/buehne.ts`
 - **Automatisiert:** ja – `shared/ct/liveZeilen.test.ts` (die Zeilen der Live-Liste), `dienstplaner/src/buehnenAdresse.test.ts` (Adresse lesen und bauen, Rundlauf über alle Wahlen, Token oder `HIER` zweimal), `shared/propresenter/buehne.test.ts` („ablauf“ nie nach der Größe), `ui/buehne/buehnenStand.test.ts` (Liste, Infos alle/keine/Nummern, Erledigte weg, Linie „Beginn“), `ui/buehne/rolle.test.ts` (Papierrolle: Mitte, Stufen, Zusammenrücken, nur Punkte zählen, „Beginn“/Überschriften nicht gequetscht), `ui/buehne/BuehnenFlaeche.test.tsx` (Rolle an der echten Liste, Lesefenster, Überschrift zwischen laufendem und nächstem Punkt, beide Aufbauten, keine Bedienelemente), `dienstplaner/src/BuehnenSeite.test.tsx` (Dienstgruppen laden, 403, nur bei „ablauf“), `dienstplaner/src/BildschirmEinrichten.test.tsx` (Schalter ↔ Adresse, Kopieren, Token verdeckt angezeigt und voll kopiert, nichts gespeichert), `dienstplaner/src/EinstellungenSeite.test.tsx` (nur Planer); von Hand bleiben die Vorschau auf einem echten Monitor, das Aussehen aus 2–3 m und die Infos mit echten Dienstgruppen
 - **Historie:** A17-4b, Entwurf `a17-4b-buehne-ablauf.html`, Entscheidungen Alwin 14.12.2026; noch nicht in der Test-Instanz durchgeklickt
+
+</details>
+
+### TF-ABLAUF-63 · Dienstplaner: Einstellungen › Zauberstab (Ziel je Person und Zeitraum)
+
+**Das brauchst du:** Die Test-Instanz, ein Planer-Konto (Test: Alwin) mit Recht „Dienstplaner: Einstellungen“ bearbeiten, eine Dienstgruppe mit
+mindestens drei Mitgliedern (Test: Technik), ein Konto ohne Planer-Recht. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Planer stellen je Dienstgruppe ein Ziel je Person ein; es wird gespeichert und nichts wird überschrieben.
+
+1. Als **Planer** **Einstellungen** öffnen: Der Abschnitt **„Zauberstab“** steht nach „Verfügbarkeit & Erinnerungen“. Als Konto **ohne** Planer-Recht fehlt er.
+2. Dienstgruppe wählen (Technik): Der Schalter **„Ziel je Person und Zeitraum“** ist aus, darunter steht, dass der Zauberstab wie ChurchTools rechnet.
+3. Einschalten: **Zeitraum** (3 Monate vorgewählt, mit dem Satz „Jan–Mär, Apr–Jun, …“), **„Gezählt wird“**, **Standard mindestens/höchstens** und eine Liste **„Ziele
+   je Person“** mit allen Mitgliedern erscheinen. Am Handy zeigt jede Person eine Zeile („Standard“ oder „1–3“), ein Tipp öffnet ein kleines Fenster mit zwei Feldern und „Fertig“.
+4. Mindestwert 1, Höchstwert 3 setzen, bei einer Person Mindestwert 2: Die Leiste unten zählt „1 Änderung“ je Bereich, **„Speichern“** schreibt genau einmal; danach ist die Leiste weg.
+5. Mindestwert über den Höchstwert setzen (auch bei einer Person gegen den Standard): Hinweis „Der Mindestwert ist größer als der Höchstwert.“ am Feld, **„Speichern“ ist gesperrt**.
+6. Seite neu laden: Die Werte stehen wie gespeichert. In ChurchTools (Dienstplaner › Einstellungen) steht ein Wert `dienstplaner-zauberstab-<ID>`; die Dienstgruppe Musik bleibt unberührt.
+7. Zweites Konto speichert vorher eine andere Fassung: Beim Speichern kommt „… hat das inzwischen geändert – nichts überschrieben“ und der neue Stand steht da.
+8. Dienstgruppe wechseln mit ungespeicherter Änderung: Rückfrage „Verwerfen und wechseln“ / „Abbrechen“.
+9. Eine Person mit gespeicherter Abweichung aus der Gruppe nehmen (oder in der Demo: Anna Klassen): Sie steht unten in der Tabelle mit „· nicht in der Gruppe“, ihren Namen holt die App aus ChurchTools; „Standard“ setzt sie zurück, nach dem Speichern ist die Zeile weg. Am Handy stehen im Fenster einer Person „mindestens“ und „höchstens“ bündig untereinander.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/useZauberRegeln.ts`, `dienstplaner/src/ladeZauberRegeln.ts`, `dienstplaner/src/EinstellungenSeite.tsx`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberRegelnSpeicher.ts`
+- **Automatisiert:** ja – `dienstplaner/src/EinstellungenSeite.zauberstab.test.tsx` (Lesen, Speichern genau einmal im Speicherformat, Prüfung min ≤ max, jeder Fehlerzweig einzeln, Gruppenwechsel, Handy, Personen „nicht in der Gruppe“), `shared/dienstplan/zauberRegelnFormular.test.ts`, `shared/dienstplan/zauberRegelnSpeicher.test.ts`; von Hand bleibt das echte Speichern in ChurchTools
+- **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt und von Alwin abgenommen 16.12.2026
+
+</details>
+
+### TF-ABLAUF-64 · Dienstplaner: Ziel je Person in Personen, „Wer kann?“ und Zauberstab
+
+**Das brauchst du:** Die Test-Instanz mit eingeschaltetem Ziel für eine Dienstgruppe (TF-ABLAUF-63: z. B. Technik, 3 Monate, je Tag, 1 bis 2), mehrere
+Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleichen. Alternativ die Demo (`…/ccm/dienstplaner/?demo`, Technik, Ansicht „Personen“). **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Alle drei Stellen zeigen dieselbe Zahl; ohne Regel ändert sich nichts.
+
+1. **Planen › Personen**, Dienstgruppe mit Regel: Die Spalte **„Einsätze“** zeigt `1/2` statt der einfachen Zahl. Wer unter dem Mindestwert liegt, hat einen **gestrichelten** Rahmen, wer über dem Höchstwert liegt, ist **orange**, sonst schlicht. Im Blockkopf steht **„Ziel Okt–Dez“** (der Zeitraum des Quartals). Ein Tipp/Zeigen auf die Zahl nennt es im Klartext („Oktober bis Dezember 2026: 1 Diensttag, Ziel mindestens 2“).
+2. Eine Dienstgruppe **ohne** Regel: Die Spalte zeigt wie vorher die einfache Zahl, kein „Ziel …“ im Kopf.
+3. Zeitraum so wählen, dass er ins nächste Quartal reicht: Im Kopf steht „ab TT.MM. neu“ – ab da beginnt für die Zahl ein neuer Block.
+4. **„Wer kann?“** an einem freien Platz der Dienstgruppe: Hinter jeder Person steht „· 1/2 Okt–Dez“ in derselben Farbe; niemand wird dadurch gesperrt. Dasselbe in der **Termin-Ansicht** (Termin öffnen, „frei“ antippen).
+5. **Zauberstab** (Matrix oder Termin-Ansicht) öffnen: Das Band nennt die Regel („Eigene Regeln: …“). Wer den Höchstwert erreicht hat, steht unter **„Passt eher nicht“** mit „schon 2 Diensttage Okt–Dez (höchstens 2)“, bei Höchstwert 0 mit „laut Ziel nie vorschlagen“. Wer **unter dem Mindestwert** liegt, wird vor Personen mit besserem Punktestand **vorgeschlagen** („noch 1 bis zum Ziel (1/2 Okt–Dez)“). Ohne Regel schlägt er wie bisher nach Punkten vor.
+6. Wählt man im Fenster von Hand dieselbe Person für einen zweiten Platz, zählt das mit (die Person rutscht beim Höchstwert in „Passt eher nicht“).
+7. Gelingt das Laden der Einsätze eines Blocks nicht (Netz aus): „Personen“ zeigt `?` und „Einsätze Okt–Dez nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass das Ziel gerade nicht greift. Nichts bricht ab.
+8. Regeln nicht lesbar (Lesefehler beim Speicher): Das Fenster nennt es und rechnet **ohne** eigene Regeln wie in ChurchTools.
+9. Mit **„alten Entwürfen“** (Band oben in Planen, Termin vorbei, nie gesendet): Sie zählen **nicht** – die Zahl in „Personen“ und im Zauberstab ist dieselbe wie nach „Alle verwerfen“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/zielTexte.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/useEinteilen.tsx`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberstab.ts`
+- **Automatisiert:** ja – `dienstplaner/src/useZielLage.test.tsx` (eine Quelle, ein Block nur einmal, Fehler = unvollständig, neuer Plan), `dienstplaner/src/Planen.personen.ziel.test.tsx` (Zelle, Klassen, Blockkopf, „Nochmal“, ohne Regel unverändert), `dienstplaner/src/WerKann.ziel.test.tsx`, `dienstplaner/src/TerminAnsicht.test.tsx` (Abschnitt „Ziel je Person in der Termin-Ansicht“), `dienstplaner/src/ZauberstabFach.ziel.test.tsx` (Ausschluss, Vorrücken, Band, Lesefehler, unvollständig, Platz zählt einmal), `shared/dienstplan/zauberRegeln.test.ts`, `shared/dienstplan/zauberstab.test.ts`; von Hand bleiben das Aussehen (gestrichelt/orange) und echte Einsatzzahlen
+- **Historie:** Z1-1, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt und von Alwin abgenommen 16.12.2026
+
+</details>
+
+### TF-ABLAUF-66 · Dienstplaner: „Nicht zu oft hintereinander“
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo`, Technik), ein Planer-Konto, eine Dienstgruppe mit mehreren Terminen nacheinander und derselben Person an mindestens drei davon. Eine Dienstgruppe **ohne** die Regel zum Vergleichen. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Wer zu oft hintereinander dran wäre, wird markiert und nicht vorgeschlagen; ohne die Regel ändert sich nichts.
+
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter dem Ziel steht der Schalter **„Nicht zu oft hintereinander“** (aus, mit einem Satz dazu). Einschalten: **„Höchstens [2] Termine in Folge“** und der Satz „Gezählt wird über die Termine, an denen … Dienste hat …“ erscheinen. 0, 13 oder Text: Fehlertext am Feld, „Speichern“ gesperrt. Speichern.
+2. **Planen › Personen:** Wer zum 3. Mal in Folge dran ist, trägt **„»3“** am Namen im Termin (nur über der Grenze); die Legende nennt es. Die Gruppe ohne Regel zeigt nichts.
+3. **Matrix** (und am Handy der Plan, und die Termin-Ansicht): dasselbe „»3“ am Namen des Platzes.
+4. **„Wer kann?“** an einem freien Platz: Wer schon 2 Termine in Folge hat, steht mit **„· schon 2 in Folge“** orange gerahmt da; ist ein Nachbar danach beteiligt, steht „· wären 3 in Folge“. Die Person bleibt wählbar.
+5. **Zauberstab:** Das Band nennt „höchstens 2 in Folge“ (zusammen mit dem Ziel, falls an). Die Person steht unter „Passt eher nicht“ mit „schon 2 Termine in Folge (höchstens 2)“ bzw. „wären 3 Termine in Folge (höchstens 2)“ und wird nicht vorgeschlagen.
+6. Schlägt das Nachladen der Termine davor/danach fehl (Netz aus): „Personen“ zeigt kein „»“, aber den Hinweis „nicht vollständig geladen“ mit **„Nochmal“**; das Zauberstab-Fenster sagt, dass die Regel gerade nicht greift.
+7. Schalter wieder aus und speichern: alles wie vorher, kein „»“, kein Hinweis.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/folge.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberstab.ts`, `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/PlanPlaetze.tsx`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/folge.test.ts`, `zauberRegeln.folge.test.ts`, `zauberstab.folge.test.ts`, `zauberstab.ohneRegeln.test.ts`, `dienstplaner/src/useZielLage.folge.test.tsx`, `Planen.personen.folge.test.tsx`, `Planen.matrix.folge.test.tsx`, `TerminAnsicht.test.tsx`, `WerKann.folge.test.tsx`, `ZauberstabFach.folge.test.tsx`, `EinstellungenSeite.folge.test.tsx`; von Hand bleiben das Aussehen und echte Termine
+- **Historie:** Z1-2, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt 16.12.2026
+
+</details>
+
+### TF-ABLAUF-65 · Dienstplaner: ProPresenter-Brücke über die Einrichtungsseite anmelden und abmelden
+
+**Das brauchst du:** Den Rechner mit ProPresenter (oder einen Mac mit ProPresenter), das Repo, die Test-Instanz mit dem Konto
+„ProPresenter“ (Benutzername und Passwort tippt die Person, der das Konto gehört, selbst) und der Ablage aus Schritt 14. Einen
+leeren Ordner für die Brücke. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Die Brücke startet ohne Einrichtung und zeigt nur die Seite. Nach Benutzername und Passwort läuft sie,
+ohne dass jemand eine Datei anlegt. Das Passwort steht danach in keiner Datei und keiner Zeile des Protokolls. Abmelden löscht nur
+den Schlüssel auf diesem Rechner.
+
+1. Im Terminal `npm start -w bruecke -- --ordner <leerer Ordner>` – es steht „Einrichtungsseite: http://127.0.0.1:47817“.
+2. Die Adresse im Browser öffnen: Etikett **„nicht eingerichtet“**, Formular mit drei Karten. Läuft ProPresenter, steht unter 2
+   grün „gefunden“ mit Rechnername und Port; sonst der gelbe Hinweis und Felder für Rechner und Port.
+3. Als Adresse `https://ecg-donrath.church.tools` eintragen, irgendein Passwort, **Anmelden und starten** → rote Meldung „Vorerst
+   ist nur https://test-ecg-donrath.church.tools erlaubt.“, das Passwortfeld ist leer.
+4. Adresse zurück auf die Test-Instanz, **falsches Passwort** → „Benutzername oder Passwort stimmt nicht … Noch 4 Versuche“.
+5. Richtiges Passwort → kurz „Wird eingerichtet …“, dann Etikett „läuft“ und die Zeilen ChurchTools (angemeldet, Person …),
+   ProPresenter, Termin bzw. Abgleich. Im Protokoll „Angemeldet als Person …“ und „Eingerichtet – Einstellungen und Schlüssel
+   abgelegt“. Im Ordner liegen `einstellungen.json` und `token`.
+6. Im Terminal (zsh) nach dem Passwort suchen, ohne dass es im Befehlsverlauf landet – Passwort tippen (unsichtbar), Enter,
+   Ergebnis **0**:
+   `read -rs "P?Passwort: "; echo; { cat <Ordner>/*; curl -s http://127.0.0.1:47817/zustand; } | grep -cFf <(print -r -- "$P"); unset P`.
+   „Protokoll kopieren“ und in einen Editor einfügen – der Benutzername steht nicht darin.
+7. **Port dieser Seite ändern …** → 47818 → **Ändern**: Der Browser landet auf `http://127.0.0.1:47818`, `einstellungen.json` hat
+   `"port": 47818`. Brücke beenden und neu starten → die Seite kommt wieder unter 47818.
+8. **Abmelden …** → **Abmelden**: Etikett „nicht eingerichtet“, das Formular ist wieder da (vorbelegt), `token` ist weg,
+   `einstellungen.json` (mit Kennung) bleibt. Im Dienstplaner steht nach 5 Minuten „meldet sich nicht“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `bruecke/src/einrichten.ts`, `bruecke/src/start.ts`, `bruecke/src/seite/*`, `bruecke/src/einstellungen.ts`, `bruecke/src/ppSuchen.ts`, `shared/ct/anmeldung.ts`
+- **Automatisiert:** ja – `bruecke/src/einrichten.test.ts` (Reihenfolge, fremde Adresse ohne Aufruf, Zwei-Faktor mit halber Sitzung 5 Min, Bremse, Schlüssel/Person/Ablegen scheitert ohne halbe Einrichtung, Passwort/Benutzername/Schlüssel in keiner Zeile und Datei), `bruecke/src/einstellungen.test.ts`, `bruecke/src/seite/server.test.ts` (Host, Origin, nur 127.0.0.1), `bruecke/src/ppSuchen.test.ts`; von Hand bleiben das echte ChurchTools (`/api/login`, Anmelde-Schlüssel), Zwei-Faktor (kein Testkonto damit) und der Browser
+- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben
+
+</details>
+
+### TF-ABLAUF-67 · Dienstplaner: „Wichtige Termine zuerst planen“
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo`, Technik: Stichwort „Gebetsabend“, ein Gottesdienst ausdrücklich „später“), ein Planer-Konto, eine Dienstgruppe mit mehreren Terminen und freien Plätzen. Eine Dienstgruppe **ohne** die Regel zum Vergleichen. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Der Zauberstab füllt die wichtigen Termine vor den anderen; sonst ändert sich nichts.
+
+1. **Einstellungen › Zauberstab**, Dienstgruppe wählen: Unter „Nicht zu oft hintereinander“ steht der Schalter **„Wichtige Termine zuerst planen“** (aus, mit einem Satz dazu). Einschalten: Erklärung, **„Zuerst, wenn der Name enthält:“**, ein Feld (Platzhalter „z. B. Weihnachten“) mit **„Hinzufügen“** und der Hinweis aufs Zauberstab-Fenster erscheinen.
+2. Ein Stichwort eintippen und mit **Enter** oder „Hinzufügen“ aufnehmen: Es steht als Wort mit ✕ da. Ein zu kurzes (1 Zeichen), zu langes (über 40), doppeltes (auch in anderer Schreibweise) oder das 21. Stichwort: Fehlertext am Feld, nichts wird aufgenommen. ✕ entfernt ein Wort. Speichern.
+3. **Planen › Matrix** (und „Personen“ und am Handy der Plan): Im Kopf der Termine, deren Name das Stichwort enthält, steht ein blaues **„zuerst“**. Eine Dienstgruppe ohne Regel zeigt nichts; vergangene Termine auch nicht. Zeigt der Plan mehrere planbare Dienstgruppen, steht „zuerst: Technik“ bzw. „zuerst: Technik, Musik“. In „Personen“ erklärt die Legende „zuerst“ und „später“.
+4. **Zauberstab** für die Gruppe öffnen: Das Band nennt „… · <Stichwort> zuerst“. Jeder Termin trägt am Kopf eine kleine Auswahl **zuerst · normal · später** (der Stichwort-Termin steht auf „zuerst“). Die Liste bleibt nach Datum geordnet. Wer sonst schon sein Ziel erreicht hätte, wird dem wichtigen Termin zugewiesen.
+5. Die Auswahl eines Termins ändern (z. B. einen anderen auf **„später“**): Die Vorschläge werden sofort neu gerechnet, von Hand gewählte Namen bleiben. Fenster schließen und wieder öffnen: Die Wahl ist gemerkt, im Kopf der Termine steht „später“ (grau).
+6. Das Merken scheitert (Netz aus beim Wählen): Die Wahl gilt im Fenster weiter, darunter steht **„Nicht gemerkt – gilt nur für dieses Mal.“** mit dem Grund. Nach dem Schließen ist sie weg.
+7. Eine Wahl im Fenster treffen, dann in den Einstellungen etwas anderes ändern (z. B. die Folge) und speichern: Die Wahl am Termin bleibt. Umgekehrt löscht das Fenster weder Ziel, noch Folge, noch die Stichwörter.
+8. Schalter wieder aus und speichern: Kein „zuerst“/„später“ mehr, keine Auswahl im Fenster, der Zauberstab rechnet wie vorher. Wieder einschalten: Die Wahlen stehen noch da.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/vorrang.ts`, `shared/dienstplan/vorrangSpeichern.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/zauberRegelnFormular.ts`, `shared/dienstplan/zauberstab.ts`, `dienstplaner/src/useZielLage.ts`, `dienstplaner/src/vorrangMarken.ts`, `dienstplaner/src/ZauberstabFach.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/PersonenRaster.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/vorrang.test.ts`, `vorrangSpeichern.test.ts`, `zauberstab.vorrang.test.ts`, `zauberstab.ohneRegeln.test.ts`, `zauberRegelnSpeicher.test.ts` (Größe), `dienstplaner/src/useZielLage.vorrang.test.tsx`, `ZauberstabFach.vorrang.test.tsx`, `Planen.vorrang.test.tsx`, `EinstellungenSeite.vorrang.test.tsx`; von Hand bleiben das Aussehen und das echte Speichern in ChurchTools
+- **Historie:** Z1-3, Entscheidungen Alwin Dezember 2026; in der Test-Instanz durchgeklickt 16.12.2026 (`test-16.12z3`, Schritt 6 mit simuliertem Netzfehler)
+
+</details>
+
+### TF-ABLAUF-68 · Dienstplaner: „Auswertung“ – wer ist wie oft dran, wer könnte
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo`), ein Planer-Konto, zwei Dienstgruppen: eine, die Ja/Vielleicht abfragt, und eine, die nur Abwesenheiten abfragt. Mindestens ein Entwurf und eine pausierte Person. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Einsätze und Verfügbarkeit stehen je Person nebeneinander. Was du nicht sehen darfst oder was noch lädt, steht als Satz da.
+
+1. **Planen › Auswertung:** Der Zeitraum ist „Nächste 3 Monate“. Über der Karte steht eine Dienstgruppe als Überschrift. Es gibt **keinen** zweiten Umschalter unter „Matrix · Personen · Auswertung“.
+2. Die Gruppe mit Ja/Vielleicht: oben Einsätze, Schnitt und „x von y haben alles beantwortet“. Auch Mitglieder ohne Einsatz stehen da (0). Der Balken und die Zahlen darunter passen zu den Farben in „Personen“.
+3. **Überschrift antippen** → die andere Gruppe: Die Spalte heißt „Abwesenheit“. Wer auch woanders dran ist, trägt „+ n Gruppe“.
+4. **Alle Gruppen zusammen:** Jede Person steht genau einmal da, mit der Zahl je Gruppe. Seite neu laden → die Wahl ist noch da.
+5. Eine Person antippen: ihre Dienste und Antworten Termin für Termin, Entwürfe mit „· Entwurf“, bei einer Abwesenheit der Grund.
+6. **Filter › Anzeige:** „Entwürfe mitzählen“ aus → es zählt nur, was in ChurchTools steht (die Zahlen einzelner Personen ändern sich). „Pausierte zeigen“ an → die pausierte Person erscheint, der Schnitt bleibt. „Je Tag nur einmal zählen“ an → die Spalte heißt „Diensttage“. Die Zahl am Filter-Knopf ändert sich dabei nicht.
+7. Spaltenköpfe antippen: sortiert, beim zweiten Mal umgekehrt.
+8. Zeitraum **Letzte 3 Monate** → nur Einsätze, keine Verfügbarkeit (auch wenn heute ein Termin ist). Ein alter, nie gesendeter Entwurf zählt nicht. Ein Monat mit vergangenen **und** kommenden Terminen → „Verfügbarkeit: nur die n kommenden Termine.“ Im Rückblick steht auch keiner der Sätze zur Verfügbarkeit aus Schritt 9 (nur „Nicht alle Mitglieder sind für dich sichtbar …“ bliebe, falls es zutrifft).
+9. Eine Gruppe ohne eingerichtete Antworten (in der Test-Instanz „Programm“) oder ein Konto, das sie nicht sehen darf: „Antworten sind für diese Gruppe nicht eingerichtet, oder du darfst sie nicht sehen.“ statt „keine Antwort“. Ebenso „Abwesenheiten darfst du hier nicht sehen.“ (Konto ohne Recht auf Abwesenheiten) und bei „Alle Gruppen zusammen“ „Abwesenheiten siehst du nicht von allen.“ – alle drei nur mit kommenden Terminen, im Rückblick nicht.
+10. Am Handy: eine Liste statt der Tabelle, nichts läuft seitlich aus dem Bild.
+11. **⋯ › Teilen:** Im PDF zählen Entwürfe weiterhin nicht mit.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/auswertung.ts`, `shared/dienstplan/platzNachEntwurf.ts`, `shared/dienstplan/werWieOft.ts`, `shared/dienstplan/personenDaten.ts`, `shared/ct/zeitraum.ts`, `ui/bedienung/ZeitraumKnopf.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/AuswertungFenster.tsx`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/usePlanZeitraum.ts`
+- **Automatisiert:** ja – `shared/dienstplan/auswertung.test.ts` (Zählung, Entwürfe, Verfügbarkeit, Pause, „selten dran“), `shared/dienstplan/platzNachEntwurf.test.ts` (Entwürfe zählen erst ab heute), `dienstplaner/src/Planen.auswertung.test.tsx` (Gruppenwahl, Laden, Fehler, Sichtbarkeit, die drei Verfügbarkeits-Sätze nur bei kommenden Terminen, Haken, Sortieren, Fenster), `dienstplaner/src/geraet.test.ts` (gemerkt), `shared/ct/zeitraum.test.ts`; von Hand bleiben das Aussehen und das Konto ohne Recht auf die Antworten
+- **Historie:** Z6-1, Wunsch und Entscheidungen Alwin 16.12.2026 (Variante A „eine Seite“, Start „Nächste 3 Monate“), Entwurf `dienstplaner-planung/entwurf/z6-auswertung-v2.html`
+
+</details>
+
+### TF-ABLAUF-69 · Dienstplaner: Plätze sperren – der Zauberstab lässt sie frei
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/planen`), ein Planer-Konto, eine Dienstgruppe mit mindestens zwei freien Plätzen an kommenden Terminen. Für Schritt 8 eine Person, die eine Anfrage bekommen darf – in der Demo geht nichts hinaus. **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Gesperrte Plätze bleiben beim Zauberstab frei, von Hand eintragen geht weiter. Die Sperre gilt erst als gesetzt, wenn sie gespeichert ist.
+
+1. **Planen › Matrix:** Einen freien Platz antippen, in „Wer kann?“ oben auf **„Sperren“**. Das Fenster bleibt offen, die Zeile wechselt auf „Gesperrt: …“. Nach dem Schließen zeigt der Platz ein Schloss und zählt weiter als „frei“.
+2. Den **Zauberstab** der Gruppe antippen: Der Platz fehlt in den Vorschlägen, oben steht „1 gesperrter Platz bleibt frei“. Abbrechen.
+3. **Schloss in der Gruppenzeile** eines Termins antippen: Es schließt sich, unten steht, wie viele Plätze gesperrt sind (besetzte sind genannt). Sind alle freien Plätze gesperrt, verschwindet der Zauberstab.
+4. **„Rückgängig“** im Hinweis: Es ist wieder wie vorher, der einzeln gesperrte Platz aus Schritt 1 bleibt gesperrt. Der Hinweis liegt nicht auf „Ansehen und senden“.
+5. Am Rechner das Schloss **am Gruppennamen:** sperrt alle gezeigten Termine, ein zweiter Klick öffnet alle.
+6. **Personen:** In der Zeile „Plätze“ steht ein Schloss. Antippen → „Für den Zauberstab“ → Öffnen und Sperren gehen dort auch.
+7. **Termin-Ansicht und Handy:** dasselbe Schloss, derselbe Stand. In der Termin-Ansicht stehen Zauberstab und Schloss rechts nebeneinander. Seite neu laden → die Sperren sind noch da. Ein zweites Planer-Konto sieht sie auch.
+8. **Einstellungen › Zauberstab:** „Sperre bleibt, auch wenn jemand eingetragen wird“ ausschalten und speichern. Auf den gesperrten Platz jemanden eintragen und senden (im Sende-Fenster **nur den eigenen Eintrag** angehakt lassen, dort sind alle offenen Entwürfe vorgemerkt), danach zurückziehen und senden: Der Platz ist offen. Mit Haken **an**: Der Platz ist wieder gesperrt.
+9. Mit einem Konto, das die Entwürfe nur sehen darf: Die Schlösser an den Plätzen sind zu sehen, es gibt aber keine Knöpfe dafür.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/sperren.ts`, `shared/dienstplan/sperrenSpeichern.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/personenEintragen.ts`, `dienstplaner/src/useSperren.tsx`, `dienstplaner/src/planEntwuerfe.ts`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/PlanPlaetze.tsx`, `dienstplaner/src/TerminAnsicht.tsx`, `dienstplaner/src/TerminAnsicht.module.scss`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/PlatzFenster.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`, `ui/fenster/Toast.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/sperren.test.ts` und `shared/dienstplan/sperrenSpeichern.test.ts` (Regel, frisch lesen, nachlesen, nicht lesbar), `shared/dienstplan/zauberRegeln.sperren.test.ts`, `dienstplaner/src/planEntwuerfe.sperren.test.ts`, `dienstplaner/src/Planen.sperren.test.tsx` (Schloss, Rückgängig, „Wer kann?“, Personen, Senden), `dienstplaner/src/useSperren.test.tsx`, `dienstplaner/src/EinstellungenSeite.sperren.test.tsx`; von Hand bleiben das Aussehen, das zweite Konto und das echte Speichern in ChurchTools
+- **Historie:** Z2, Entscheidungen Alwin 16.12.2026 (Schloss in der Gruppenzeile, Sperre je Platz, „bleibt nach Absage“ einstellbar), Entwurf `dienstplaner-planung/entwurf/z2-plaetze-sperren.html`
 
 </details>

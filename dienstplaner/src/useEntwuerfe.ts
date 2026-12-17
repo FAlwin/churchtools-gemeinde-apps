@@ -9,6 +9,7 @@ import {
 } from '@shared/dienstplan/entwuerfe';
 import type { Belegung, PlatzOrt } from '@shared/dienstplan/einteilen';
 import type { Personenliste } from '@shared/dienstplan/personenliste';
+import type { Sperren } from '@shared/dienstplan/sperren';
 import type { EntwuerfeDaten, EntwurfAnschluss } from './ladeEntwuerfe';
 import type { TerminStand } from './terminStand';
 import { entwurfsLage } from './planEntwuerfe';
@@ -104,6 +105,18 @@ export function useEntwuerfe(
       return { ...alt, personenlisten: listen };
     });
 
+  /**
+   * Die gesperrten Plätze einer Dienstgruppe in die geladenen Daten übernehmen (Z2) – **nur, was nachgelesen bestätigt ist**
+   * (`sperrenAendern` liefert nach `ok` und bei einem Konflikt, was jetzt dasteht). `null`: es gibt keine Sperren.
+   */
+  const setzeSperren = (gruppeId: number, sperren: Sperren | null) =>
+    setze((alt) => {
+      const je = new Map(alt.sperren);
+      if (sperren) je.set(gruppeId, sperren);
+      else je.delete(gruppeId);
+      return { ...alt, sperren: je };
+    });
+
   const [staende, setStaende] = useState<Map<number, TerminStand>>(new Map());
   const lage = entwurfsLage(plan, daten, staende, heute);
   const fremdSchluessel = nachfragen ? lage.fremd.join(',') : '';
@@ -120,5 +133,5 @@ export function useEntwuerfe(
     if (nachgefragt.art === 'fertig') setStaende((alt) => new Map([...alt, ...nachgefragt.daten]));
   }, [nachgefragt]);
 
-  return { ew, daten, neu, setzen, setzeListe, speichern, lage };
+  return { ew, daten, neu, setzen, setzeListe, setzeSperren, speichern, lage };
 }

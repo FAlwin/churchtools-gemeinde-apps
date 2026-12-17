@@ -39,8 +39,10 @@ describe('Im Gerät merken (@ui/bedienung/geraet)', () => {
         // Kalender nur als ganze Zahlen über 0, ohne Doppelte (Wunsch 6).
         ausgeblendeteKalender: [12, '2', 12, 0, 2.5, -1],
         zeitraum: { art: 'eigen', von: '2026-02-30', bis: '2026-03-10' },
-        // Unsinn bei „Wer wie oft?“ wird dessen Vorgabe, die letzten 3 Monate (E9-3) – nicht „ab heute“.
-        zeitraumWer: { art: 'letzte', monate: 4 },
+        // Unsinn bei der „Auswertung“ wird deren Vorgabe, die nächsten 3 Monate (Z6) – nicht „ab heute“. Das alte Feld zählt nicht.
+        zeitraumWer: { art: 'letzte', monate: 12 },
+        auswertung: { gruppe: 4, ohneEntwuerfe: 'ja', pausierte: true },
+        zeitraumAuswertung: { art: 'letzte', monate: 4 },
         // Nur `true` klappt den Ablauf zu (E6-6a) – Text zählt nicht. Dasselbe für „Infos & Dateien“ (T1b).
         ablaufZu: 'ja',
         infosZu: 1,
@@ -56,7 +58,8 @@ describe('Im Gerät merken (@ui/bedienung/geraet)', () => {
       ausgeblendeteArten: [],
       ausgeblendeteKalender: [12],
       zeitraum: { art: 'abHeute' },
-      zeitraumWer: { art: 'letzte', monate: 3 },
+      zeitraumAuswertung: { art: 'naechste', monate: 3 },
+      auswertung: { gruppe: null, ohneEntwuerfe: false, pausierte: true, alsTage: false },
       ablaufZu: false,
       infosZu: false,
     });

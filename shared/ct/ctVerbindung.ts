@@ -3,8 +3,8 @@
  * Bau-Dienst der Website EINEN Client teilen). Er läuft als Node-Programm und meldet sich mit dem persönlichen
  * Anmelde-Schlüssel eines eigenen Kontos an. Er bietet dieselben Anschlüsse wie der Browser (`ModulPort`/`VersionPort`
  * für den Speicher, `AltAnfragePort` für die alte Schnittstelle), damit die Regeln in `shared/` unverändert laufen.
- * Dazu zwei lesende Hilfen für den Bau-Dienst: `roh` (eine Antwort ohne `data`-Hülle, z. B. `/api/config`) und `datei`
- * (eine Datei der eigenen Instanz mit der Sitzung laden).
+ * Dazu drei lesende Hilfen für den Bau-Dienst: `roh` (eine Antwort ohne `data`-Hülle, z. B. `/api/config`), `datei`
+ * (eine Datei der eigenen Instanz mit der Sitzung laden) und `oeffentlich` (W5-5-3, siehe unten).
  *
  * Regeln, alle aus dem Browser bzw. dem Server übernommen – nicht nachgebaut:
  * - **Anmelden** über `GET /api/whoami?login_token=…` – der gemessene Weg (A17-0 §13 b/k): Die alte Schnittstelle nimmt
@@ -18,7 +18,12 @@
  *   Recht am Speicher mit 401. Erst `whoami` mit dem Cookie entscheidet: Person → kein Recht (403), niemand → neu
  *   anmelden und einmal wiederholen, unklar → vorübergehend (503). Ein vorübergehender Fehler zerstört die Sitzung nicht.
  * - **Höchstens eine Anmeldung je Minute** – auch wenn ChurchTools gerade jede Sitzung ablehnt.
- * - **Nach 429 geht gar nichts mehr raus**, bis `Retry-After` (sonst `STANDARD_SPERRE_MS`) um ist (#300).
+ * - **Nach 429 geht gar nichts mehr raus**, bis `Retry-After` (sonst `STANDARD_SPERRE_MS`) um ist (#300) – auch für `oeffentlich`,
+ *   und eine 429 auf `oeffentlich` sperrt auch `daten` (EINE Sperre, EINE Zeitgrenze: beides läuft über `rufen`).
+ * - **`oeffentlich` meldet nie an und trägt nie etwas von der Sitzung** (W5-5-3): kein Cookie, kein Schlüssel, kein `whoami`,
+ *   nur `Accept`. Was ChurchTools OHNE Anmeldung herausgibt, ist genau das, was die Website zeigen darf – wer es mit der
+ *   Sitzung des Lese-Kontos holte, bekäme auch Internes. Ein 401 oder 403 mit ChurchTools-Rumpf heißt dort „nicht öffentlich“
+ *   (403); ein 403 ohne Rumpf (Proxy) ist vorübergehend (502); eine Weiterleitung ist ein Fehler, nie „leer“.
  * - **Die Uhr von ChurchTools** kommt aus dem `Date`-Kopf jeder Antwort (`ctJetzt`) – das Lebenszeichen trägt die Zeit
  *   von ChurchTools, damit „verbunden“ im Browser nicht an einer falsch gehenden Rechner-Uhr hängt.
  */
@@ -79,6 +84,8 @@ export function ctVerbindung(u: CtUmgebung) {
   let gesperrtBis = 0;
   let versatz = 0;
   let person = 0;
+  /** Hat ChurchTools den Schlüssel bei der letzten Anmeldung abgelehnt (401/403)? Erst eine Anmeldung danach setzt es zurück. */
+  let abgelehnt = false;
 
   function pruefeBremse(): void {
     const rest = gesperrtBis - jetzt();
@@ -130,6 +137,7 @@ export function ctVerbindung(u: CtUmgebung) {
       headers: { Accept: 'application/json' },
     });
     if (res.status === 401 || res.status === 403) {
+      abgelehnt = true;
       throw new CtFehler(401, 'ChurchTools lehnt den Anmelde-Schlüssel ab – bitte prüfen.');
     }
     if (!res.ok)
@@ -139,6 +147,7 @@ export function ctVerbindung(u: CtUmgebung) {
     if (!neu || !id) throw new CtFehler(502, 'ChurchTools hat keine Sitzung geliefert.');
     cookie = neu;
     csrf = null;
+    abgelehnt = false;
     angemeldetUm = jetzt();
     if (id !== person) log(`ChurchTools: angemeldet (Person ${id})`);
     person = id;
@@ -229,10 +238,11 @@ export function ctVerbindung(u: CtUmgebung) {
   async function bewerten<T>(
     res: Response,
     lesen: (body: unknown) => T,
+    ohneSitzung = false,
   ): Promise<{ pruefen: Pruefen; wert?: T; fehler?: CtFehler }> {
     const body = await rumpfAus(res);
     if (res.status === 401 || (res.status === 403 && istCtVerbot(body))) {
-      csrf = null;
+      if (!ohneSitzung) csrf = null; // eine anonyme Antwort sagt nichts über die Sitzung
       return { pruefen: 'ja' };
     }
     if (res.status === 404)
@@ -253,6 +263,24 @@ export function ctVerbindung(u: CtUmgebung) {
       });
       return bewerten(res, (b) => (b as { data?: unknown } | null)?.data as T);
     }, verweigert);
+  }
+
+  /**
+   * `GET /api<pfad>`, `data` ausgepackt, **ohne Anmeldung** (W5-5-3: Beiträge und Termine der Website). Weder Cookie noch
+   * Schlüssel, keine Sitzung, kein `whoami` – nur `Accept`. Nicht öffentlich (401 oder 403 mit ChurchTools-Rumpf) → `CtFehler`
+   * 403 mit `verweigert`; 403 ohne Rumpf → 502; Weiterleitung → 502 (nie „leer“).
+   */
+  async function oeffentlich<T>(
+    pfad: string,
+    verweigert = `ChurchTools gibt „${pfad.split('?')[0]}“ nicht ohne Anmeldung heraus.`,
+  ): Promise<T> {
+    const res = await rufen(`${u.basis}/api${pfad}`, { headers: { Accept: 'application/json' } });
+    if (res.status >= 300 && res.status < 400)
+      throw new CtFehler(502, `ChurchTools leitet weiter (HTTP ${res.status}).`);
+    const r = await bewerten(res, (b) => (b as { data?: unknown } | null)?.data as T, true);
+    if (r.pruefen === 'ja') throw new CtFehler(403, verweigert);
+    if (r.fehler) throw r.fehler;
+    return r.wert as T;
   }
 
   /** Schreibender Aufruf der neuen Schnittstelle mit JSON-Rumpf. */
@@ -366,8 +394,14 @@ export function ctVerbindung(u: CtUmgebung) {
     ctJetzt: () => jetzt() + versatz,
     /** Die angemeldete Person (0 vor der ersten Anmeldung). */
     person: () => person,
+    /**
+     * Hat ChurchTools den Schlüssel zuletzt abgelehnt? Für die Einrichtungsseite der Brücke (A17-5c): Sie bietet dann neu
+     * anmelden an. Ein Netz- oder Serverfehler setzt das nicht – vorübergehend ist nicht abgelehnt.
+     */
+    schluesselAbgelehnt: () => abgelehnt,
     anmelden: () => sitzung().then(() => person),
     daten,
+    oeffentlich,
     roh,
     datei,
     schreibe,

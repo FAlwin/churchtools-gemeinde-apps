@@ -36,21 +36,21 @@
 >   planen darf, **teilt hier ein** wie in „Planen“ (freier Platz → „Wer kann?“, Entwurf, Zauberstab je Gruppe) und
 >   sendet mit **Ansehen und senden** nur die Entwürfe dieses Termins.
 > - **Planen** (nur Planer): Termine als Spalten, Dienstgruppen und Dienste als Zeilen, der Ablauf als Gruppe oben.
->   **Die Werkzeugzeile** (seit „Ruhige Bedienung“ B3, 20.11.2026): links die Ansicht (Matrix · Personen · Wer wie oft?), in der
+>   **Die Werkzeugzeile** (seit „Ruhige Bedienung“ B3, 20.11.2026): links die Ansicht (Matrix · Personen · Auswertung), in der
 >   Fenstermitte der Zeitraum mit ‹ ›, rechts **Filter** und **⋯**; die Lupe „Person hervorheben“ steht rechts neben den Reitern.
 >   Im **⋯-Menü** liegen Ablauf bearbeiten, Vorlagen, Erinnern, Teilen und Hilfe; „Breite Spalten“ steht im Filter unter „Anzeige“,
 >   „＋ früherer / späterer Termin“ im Fenster des Zeitraums. Am Handy zweizeilig (Ansichtswahl als blauer Knopf, Lupe, Filter, ⋯
 >   mit Rahmen; darunter der Zeitraum). Freie Plätze sind ein graues, gestricheltes „＋ frei“, rot ist nur die Zahl am Termin.
 >   Freien Platz antippen → „Wer kann?“ (Abschnitte nach den Antworten: Ja, Vielleicht, keine Antwort, kann nicht) → **Entwurf**;
 >   Zauberstab (erst Ja, dann Vielleicht, dann ohne Antwort – je Stufe nach der ChurchTools-Rangfolge),
->   Vorlieben je Person (Stift), Platzzahl (Regler: auch Dienste ein- und ausschalten, Terminvorlage übernehmen), „Infos & Dateien“ je Termin, **„Personen“** (Raster: Zeile je Person und Dienst; Klick in eine leere Zelle = Entwurf als Anfrage, nochmal = direkt, nochmal = weg; Klick auf eine bestehende Einteilung = dasselbe Fenster wie in der Matrix, zurückgezogene stehen rot durchgestrichen; Zauberstab je Dienst im Block-Kopf; Antworten als Fläche: Ja grün, Vielleicht gelb, Nein/abwesend rot schraffiert), Vorgabe **„Anfrage oder direkt“** je Dienst (Symbol am Dienstnamen, je Gerät), „Wer wie oft?“, Filter nach Kalender,
+>   Vorlieben je Person (Stift), Platzzahl (Regler: auch Dienste ein- und ausschalten, Terminvorlage übernehmen), „Infos & Dateien“ je Termin, **„Personen“** (Raster: Zeile je Person und Dienst; Klick in eine leere Zelle = Entwurf als Anfrage, nochmal = direkt, nochmal = weg; Klick auf eine bestehende Einteilung = dasselbe Fenster wie in der Matrix, zurückgezogene stehen rot durchgestrichen; Zauberstab je Dienst im Block-Kopf; Antworten als Fläche: Ja grün, Vielleicht gelb, Nein/abwesend rot schraffiert), Vorgabe **„Anfrage oder direkt“** je Dienst (Symbol am Dienstnamen, je Gerät), „Auswertung“, Filter nach Kalender,
 >   Veranstaltung, Gruppe **und einzelnem Dienst** (unter der Gruppe; gilt für Matrix und „Personen“, in „Personen“ klappt ein
 >   Antippen des Dienstes seinen Block zu), **Fokus** (eine Person im ganzen Plan gelb umranden), **Ansehen und senden** bzw. **Alle verwerfen**, **Erinnern** (Mail an alle, die noch nicht geantwortet haben), **Teilen** = der ganze Plan
 >   oder eine Gruppe als PDF (Reihe „Was“, bei „Eine Gruppe“ dazu die Gruppen; „Wir suchen noch …“ gibt es seit E8-4a nicht mehr) in der Reihe **„Ansicht“**
 >   **„Termine“** (Termine × Dienste: je Gruppe eine Tabelle), **„Personen“** (Personen × Termine: eine Tabelle, eine Zeile je Eingeteiltem, alphabetisch, eine Spalte je nicht abgesagtem Termin,
 >   hinten die Zahl der Dienste; ab neun Terminen in Blöcken zu je acht) oder **„Je Person“** (je Eingeteiltem ein Abschnitt mit seinen Terminen: Datum, Uhrzeit, Termin, Dienst; beim ganzen Plan
 >   mit der Gruppe hinter dem Dienst; dazu die Reihe **„Seiten“**: _Seite je Person_ oder _Untereinander_, dann wandert ein Abschnitt, der nicht mehr auf die Seite passt, ganz auf die nächste).
->   Abgesagte Termine fehlen in beiden Personen-Ansichten; gezählt wird wie bei „Wer wie oft?“. Am Handy ein Termin auf einmal.
+>   Abgesagte Termine fehlen in beiden Personen-Ansichten; gezählt wird wie bei „Auswertung“. Am Handy ein Termin auf einmal.
 > - **Verfügbarkeit** (seit V-3, 26.11.2026): **Eine Werkzeugzeile** (B4/R5) – links der Umschalter **„Abwesenheiten | Zusagen“** (nur, wenn mindestens eine **eigene**
 >   Dienstgruppe nach Zusagen fragt, `fragtZusagen`; sonst gibt es nur Abwesenheiten, ohne Umschalter), in der Mitte der Zeitraum mit ‹ ›, rechts **Filter**, **⋯**
 >   und – nur in „Abwesenheiten“ – der grüne Knopf **+ Zeitraum eintragen** (am Handy das runde Plus). **Beim Öffnen „Abwesenheiten“**; über eine Abfrage
@@ -428,7 +428,27 @@ Planer –, ohne etwas zu senden; in ChurchTools ändert sich nichts. Was ein an
   laufen die anderen weiter, am Ende steht, was geklappt hat und was nicht. Sind die Vorlagen von ChurchTools nicht
   erreichbar, sagt das Fach es ruhig; die Plätze lassen sich trotzdem ändern.
 
-**Ansicht „Personen“** (Wunsch 5, P1 – ansehen, P2a – eintragen per Klick; dritter Knopf in Planen neben „Matrix“ und „Wer wie oft?“, ab
+**Ansicht „Auswertung“** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): Die Überschrift wählt
+eine Dienstgruppe oder „Alle Gruppen zusammen“ (gemerkt je Gerät; ohne Wahl die erste, die man plant). Gerechnet wird in
+`shared/dienstplan/auswertung.ts`.
+
+- **Wer steht da:** Mitglieder der gezeigten Dienste und alle, die dort eingeteilt sind. Ganz Pausierte ohne Einsatz fehlen (Haken
+  „Pausierte zeigen“) und zählen in keinem Schnitt mit.
+- **Einsätze:** Entwürfe zählen mit (abschaltbar), an vergangenen Terminen nicht (`entwurfZaehltNoch`, dieselbe Regel wie beim Ziel
+  je Person; die Suche dafür steht als `entwurfSucheAbHeute` in `shared/dienstplan/platzNachEntwurf.ts`). Abgesagte Termine zählen nicht. „Je Tag nur einmal zählen“ macht aus zwei Diensten am
+  selben Tag einen. Das PDF („Plan teilen“) zählt weiter nur, was in ChurchTools steht.
+- **Verfügbarkeit:** nur **kommende** Termine (heute zählt mit), an denen einer der eigenen Dienste vorgesehen ist. Endet der
+  gezeigte Zeitraum heute oder früher, ist er ein Rückblick: dann nur Einsätze, auch wenn heute ein Termin ist. Abwesenheit schlägt jede Antwort; in
+  mehreren Diensten gilt die beste. Fragt die Gruppe nur Abwesenheiten ab – und immer bei „Alle zusammen“ – stehen nur diese da.
+- **Nicht sichtbar, nicht geladen, gescheitert:** steht als Satz da, die Spalte fehlt. Nie „keine Antwort“ oder „nie abwesend“.
+  Die Sätze zur Verfügbarkeit („Antworten sind für diese Gruppe nicht eingerichtet …“, „Abwesenheiten darfst du hier nicht sehen.“,
+  „Abwesenheiten siehst du nicht von allen.“) stehen **nur, wenn Termine kommen** – im Rückblick gibt es keine Verfügbarkeit, also
+  auch keinen Satz darüber. „Nicht alle Mitglieder sind für dich sichtbar …“ bleibt immer, es betrifft auch die Einsätze.
+- **„selten dran“:** mindestens 3 mögliche Termine (Ja oder Vielleicht), davon weniger als halb so oft eingeteilt wie die Gruppe im
+  Schnitt – und erst, wenn bei so vielen Zusagen überhaupt ein Einsatz zu erwarten wäre.
+- **Zeitraum:** eigener, ohne Wahl die nächsten 3 Monate. Das frühere Feld `zeitraumWer` (letzte 3 Monate) wird nicht mehr gelesen.
+
+**Ansicht „Personen“** (Wunsch 5, P1 – ansehen, P2a – eintragen per Klick; dritter Knopf in Planen neben „Matrix“ und „Auswertung“, ab
 16.11.2026): Dieselben Termine wie die Matrix (gleicher Zeitraum, gleiche Filter, auch der Besuch von der Startseite) als
 Raster – Spalten = Termine, Zeilen = Personen, **ein Block je Dienst** in der Reihenfolge der Matrix. Eine Person steht in
 **jedem** ihrer Dienste (Zeile je Person **und** Dienst), daneben „auch Gesang“ (andere gezeigte Dienste, in denen sie
@@ -513,7 +533,7 @@ schaltet ihn weiter (**Klick-Zyklus**, P2m, s. u.: Anfrage → direkt → weg; �
   `terminStand` und `gruppenFrei` in `plan.ts`); „wer steht am Platz“ beantwortet weiter `platzPerson` (`fokus.ts`), mit
   derselben Gültigkeit. **Bewusst ohne Entwürfe** bleiben **Teilen/PDF** (Plan als PDF, Termin-Blatt) und
   alles, was an ChurchTools geht: dort zählt nur ChurchTools, ein Entwurf ist noch nicht verbindlich (`PlanGruppe.frei` ist
-  der ChurchTools-Stand). Ebenso unverändert: die Termin-Liste und die Startseite („Plätze frei“), „Wer wie oft?“ und die Zeile
+  der ChurchTools-Stand). Ebenso unverändert: die Termin-Liste und die Startseite („Plätze frei“), „Auswertung“ und die Zeile
   „+ Gesang“ in „Personen“.
 - **Bestehende Einteilung anklicken (P2b, 17.11.2026):** In „Personen“ öffnet ein Klick auf eine **zugesagte oder angefragte**
   Einteilung (auch auf einen **Gast** in der Zeile „Gäste“) **dasselbe Fenster wie das Antippen eines belegten Platzes in der
@@ -675,7 +695,7 @@ nennt je Entwurf „Anfrage an …“ bzw. „Direkt zuteilen: …“ und zählt
   Regel wie bei Entwürfen und `versionierterWert`) → erst dann gilt es und wird ins Raster übernommen. **Nie automatisch wiederholt**; vorübergehende Fehler
   (Netz, 429, 5xx, Zeitüberschreitung) → „vorübergehend“, das Fenster bleibt mit der Eingabe offen. Die Änderungen setzen absolute Werte, ein
   Versuch, der doch angekommen ist, wird als „schon gespeichert“ erkannt. Ein Wechsel der Ansicht beendet den Modus. Die Demo kann schreiben.
-- **Der gemerkte Wert `personen`** (bis 16.11.2026 der Name von „Wer wie oft?“) wird beim Lesen zu `werWieOft`; das neue
+- **Der gemerkte Wert `personen`** (bis 16.11.2026 der Name von „Wer wie oft?“, seit Z6 „Auswertung“) wird beim Lesen zu `werWieOft`; das neue
   Raster heißt intern `raster`. Wer „Wer wie oft?“ gemerkt hatte, sieht es weiter.
 
 **Fokus-Modus** (Wunsch 11, 16.11.2026; Entwurf `e11-fokus.html`): **eine** Person „anleuchten“ – alle ihre Einsätze in
@@ -697,7 +717,7 @@ verbergen“ sind nie fokussierbar.
   fehlt, wo man dort nicht eintragen darf). (3) **Lupe „Person hervorheben“** (seit B3 rechts neben den Reitern, am Handy in der Werkzeugzeile; ein Tipp klappt das Feld auf,
   Esc oder ✕ klappt zu): Treffer am Anfang des Namens oder eines Wortes, Vorschläge mit Kreis, Name und Diensten – aus den im
   geladenen Plan Eingeteilten. (4) In **„Personen“** das Antippen des Namens (zweites Antippen: „Fokus aus“).
-- **Dauer:** bleibt beim Wechsel Matrix ↔ Personen ↔ Wer wie oft? und beim Blättern; endet mit „Fokus aus“ oder beim
+- **Dauer:** bleibt beim Wechsel Matrix ↔ Personen ↔ Auswertung und beim Blättern; endet mit „Fokus aus“ oder beim
   Verlassen von Planen; wird **nicht** gemerkt. Eine andere Wahl löst die Person ab (immer nur eine).
 - **Technik:** Zustand nur in `Planen.tsx` (`fokusPerson`), die Ansichten lesen ihn über `Sicht.fokusId`/`onFokus`. Die eine
   Regel „wer steht an diesem Platz“ ist `shared/dienstplan/fokus.ts` (`platzPerson`) – Umrandung, Zählen, Suchvorschläge und
@@ -823,12 +843,128 @@ Recht zeigt ChurchTools selbst „Keine ausreichende Berechtigung“.
 **Was in der Matrix steht** (Prüfung mit drei Rollen, 13.10.2026, #525): ChurchTools liefert die Plätze
 einer Dienstgruppe nur dann **vollständig**, wenn die Dienstgruppe „für alle sichtbar“ ist, man sie sehen
 oder bearbeiten darf oder eine Gruppe des Dienstes leitet. Sonst kommen nur die **eigenen** Einträge. Die
-Matrix und „Wer wie oft?“ zeigen deshalb nur vollständig gelieferte Dienste (`siehtDienstGanz`), denn eine
+Matrix und „Auswertung“ zeigen deshalb nur vollständig gelieferte Dienste (`siehtDienstGanz`), denn eine
 halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen immer unter Start und Dienste.
 
 **Selbst prüfen:** In der Test-Instanz als Admin eine Person öffnen → Symbol „Benutzer simulieren“ (der
 Browser-Bereich der App unterdrückt die Rückfrage; dann `?q=simulate&id=<Person>&location=churchdb`
 aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
+
+## Zauberstab-Regeln: Ziel je Person und Zeitraum, nicht zu oft hintereinander, wichtige Termine zuerst (Z1-1 bis Z1-3, noch nicht veröffentlicht)
+
+Der Zauberstab schlägt Personen für freie Plätze vor. Ohne eigene Regel rechnet er **wie bisher** (und wie ChurchTools). Eine Planerin
+kann je Dienstgruppe ein **Ziel** einschalten: Wie oft soll jemand in einem Zeitraum eingeteilt sein?
+
+- **Wo einstellen:** Einstellungen › Abschnitt **„Zauberstab“** (nach „Verfügbarkeit & Erinnerungen“; nur für Planer, nur mit einer planbaren
+  Dienstgruppe). Dienstgruppe wählen, **„Ziel je Person und Zeitraum“** einschalten, **Zeitraum** (1, 2, 3 oder 6 Monate – fest
+  ab Januar: bei 3 Monaten Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez), **Gezählt wird** („Je Tag einmal“ oder „Je Dienst“), **Standard**
+  mindestens/höchstens und je Person abweichende Werte (leer = Standard, „0“ als Höchstwert = nie vorschlagen). Eine gespeicherte Abweichung von
+  einer Person, die **nicht (mehr) in der Gruppe** ist, steht unten in der Tabelle mit dem Zusatz „nicht in der Gruppe“ (Name aus ChurchTools, sonst „Person 46“) und lässt sich zurücksetzen. Gespeichert wird mit dem
+  Knopf „Speichern“ der Seite (eine Änderung in der Leiste je Abschnitt); der Mindestwert darf nicht über dem Höchstwert liegen.
+- **Wer darf das:** wer die Seite „Einstellungen“ ändern darf (Planer) **und** in ChurchTools die Kategorie „Dienstplaner: Einstellungen“ bearbeiten
+  darf. **Kein neues Recht.** Alle anderen sehen den Abschnitt nicht.
+- **Wo es gespeichert ist:** je Dienstgruppe ein Wert `dienstplaner-zauberstab-<ID>` in der Kategorie „Dienstplaner: Einstellungen“ (wie die Abfragen).
+  Lesefehler sperren den Abschnitt („Nochmal versuchen“), ein unlesbarer Wert wird nie überschrieben, bei einem Konflikt wird nichts
+  überschrieben.
+- **Was man sieht:** In **„Personen“** zeigt die Spalte „Einsätze“ in Blöcken dieser Dienstgruppe `1/2` (bisher/Mindestwert bis Höchstwert; gestrichelt =
+  unter dem Mindestwert, orange = über dem Höchstwert, `?` = Block nicht vollständig geladen, mit „Nochmal“). Im Blockkopf steht „Ziel Okt–Dez“. **„Wer kann?“**
+  hängt „· 1/2 Okt–Dez“ an – in der Matrix **und** in der **Termin-Ansicht** (dieselbe Quelle `useZielLage`, dieselben Texte). Im **Zauberstab-Fenster** erklärt ein Band die Regel; wer den Höchstwert erreicht hat, steht unter „Passt eher nicht“, wer unter dem Mindestwert liegt, rückt vor
+  („noch N bis zum Ziel“). Alle Stellen nutzen **dieselbe** Rechnung (`shared/dienstplan/zauberRegeln.ts`).
+- **Was zählt:** zugesagte und angefragte Plätze der Dienstgruppe und **gültige Entwürfe an kommenden Terminen**. Nicht: abgesagte Termine,
+  veraltete Entwürfe und Entwürfe an **vergangenen** Terminen („alte Entwürfe“) – die wurden nie gesendet, dort gilt ChurchTools.
+- **Ohne Regel** (nie eingeschaltet, oder aus): alles unverändert wie in ChurchTools.
+
+### „Nicht zu oft hintereinander“ (Z1-2)
+
+Ein zweiter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Zauberstab, unter dem Ziel): **höchstens N Termine in Folge**
+(1 bis 12, Standard 2, standardmäßig aus). Gespeichert im selben Wert `dienstplaner-zauberstab-<ID>` (Feld `folge`, Fassung bleibt 1).
+
+- **Was „in Folge“ heißt:** Diensttage sind die Tage mit einem nicht abgesagten Termin, an dem die Dienstgruppe mindestens einen Platz hat;
+  mehrere Termine am selben Tag zählen als einer. Die Folge einer Person sind aufeinanderfolgende Diensttage, an denen sie eingeteilt ist
+  (Zusagen, Anfragen und gültige Entwürfe zählen wie beim Ziel). Länge = davor + 1 + danach; über N wird sie nicht vorgeschlagen.
+- **Geladen wird nach:** Für die Regel holt der Dienstplaner bis zu zwei Quartale vor und nach dem gezeigten Zeitraum (über denselben
+  Zwischenspeicher wie das Ziel). Reicht das nicht („nicht vollständig geladen“), hat die Regel **keine Wirkung** und es gibt kein „»“ –
+  lieber keine Zahl als eine falsche; „Nochmal“ lädt neu.
+- **Was man sieht:** „»3“ am Namen (Personen, Matrix, Handy-Plan, Termin-Ansicht), nur wenn die Position über N liegt, mit „+“, wenn die Folge am
+  Rand des Geladenen weitergeht. „Wer kann?“: „· schon 2 in Folge“ (nur Tage davor) bzw. „· wären 3 in Folge“ (ein Nachbar danach beteiligt),
+  orange gerahmt, die Person bleibt wählbar. Zauberstab-Fenster: Band „Eigene Regeln: … · höchstens 2 in Folge“ und Grund unter „Passt eher nicht“.
+- **Wer es sieht:** in Matrix und Termin-Ansicht nur, wer die Dienstgruppe **planen darf** – alle anderen laden dafür auch nichts.
+- **Zusätzliche Anfragen:** Beim Öffnen werden die Regeln aller planbaren Dienstgruppen gemeinsam gelesen (zwei Anfragen, nicht je Gruppe);
+  Quartale kommen nur dazu, wenn eine Gruppe die Regel eingeschaltet hat.
+
+### „Wichtige Termine zuerst planen“ (Z1-3)
+
+Ein dritter, unabhängiger Schalter derselben Dienstgruppe (Einstellungen › Zauberstab, unter „Nicht zu oft hintereinander“, standardmäßig aus):
+Bestimmte Termine bekommen ihre Leute, **bevor** das Ziel oder die Folge-Grenze erreicht ist. Gespeichert im selben Wert
+`dienstplaner-zauberstab-<ID>` (Feld `vorrang`: `an`, `woerter`, `termine`; Fassung bleibt 1).
+
+- **Was er ändert:** nur die **Reihenfolge**, in der der Zauberstab die Termine füllt – zuerst, normal, später (sonst früher zuerst). Jeder
+  Vorschlag zählt für die folgenden mit (Ziel, Folge, Abstände). Die Liste im Fenster bleibt nach Datum geordnet; ohne den Schalter rechnet
+  alles wie bisher (`zauberstab.ohneRegeln.test.ts`).
+- **Welche Termine:** (1) **Stichwörter** in den Einstellungen („Zuerst, wenn der Name enthält:“, 2 bis 40 Zeichen, höchstens 20, Groß/Klein
+  egal, Teile eines Wortes zählen) – gleiche Vergleichsregel wie die Termin-Filter (`suchText`/`enthaelt`). (2) **Einzelne Termine** über die kleine
+  Auswahl „zuerst · normal · später“ am Kopf des Termins im Zauberstab-Fenster; die ausdrückliche Wahl geht vor dem Stichwort, „normal“ übersteuert
+  ein Stichwort. Die Wahl wirkt sofort (neu gerechnet, von Hand gewählte Namen bleiben) **und** wird gemerkt: frisch lesen, nur diesen Termin ändern,
+  mit der frischen Version speichern; bei einem Konflikt genau einmal neu lesen und die eigene Wahl auflegen. Scheitert das Merken, steht
+  „Nicht gemerkt – gilt nur für dieses Mal.“ mit dem Grund da. Einträge für Termine, die mehr als 60 Tage zurückliegen, räumt das nächste Merken auf.
+- **Was man sieht:** im Kopf der Termine (Matrix, „Personen“, Handy-Plan) ein blaues **„zuerst“** bzw. graues **„später“** – nur für Dienstgruppen, die man
+  planen darf, mit eingeschalteter Regel und an Terminen ab heute. Zeigt der Plan genau eine planbare Dienstgruppe, steht nur „zuerst“; sonst mit Gruppe
+  („zuerst: Technik, Musik“); was der Filter ausblendet, zählt nicht. In „Personen“ erklärt die Legende es. Das Zauberstab-Band nennt „… · Weihnachten, Ostern zuerst“ (bis drei Wörter, dann „+2“).
+- **Keine zusätzlichen Anfragen:** Nur der Vorrang an heißt: keine Zählung, keine Quartale – es wird nichts nachgeladen.
+- **Hinweis für Updates:** Das Dokument bleibt Fassung 1. Eine **ältere** ausgelieferte Version liest ein Dokument mit `vorrang` als „nicht lesbar“ (die Regeln sind streng
+  geprüft) und überschreibt es nicht – sie rechnet dann ohne eigene Regeln, bis sie aktualisiert ist.
+- **Größe:** höchstens 300 Abweichungen je Person, 100 Termin-Wahlen und 20 Wörter passen auch im ungünstigsten Fall in einen Wert (Test in `zauberRegelnSpeicher.test.ts`).
+
+## Plätze sperren (Z2, noch nicht veröffentlicht)
+
+Ein gesperrter Platz bleibt beim Zauberstab frei. Von Hand eintragen geht weiter, in ChurchTools ändert sich nichts.
+
+- **Einen Platz sperren:** freien Platz antippen, in „Wer kann?“ oben **„Sperren“** (bzw. „Öffnen“). Gleich in der Matrix, am Handy und in
+  der Termin-Ansicht. Der Platz zeigt ein Schloss und zählt weiter als „frei“. In „Personen“ steht das Schloss in der Zeile „Plätze“,
+  geschaltet wird im Fenster dahinter; ein Klick in eine leere Zelle nimmt zuerst einen Platz ohne Schloss (`platzFuerEintrag`).
+- **Die ganze Dienstgruppe:** Schloss in der Gruppenzeile für diesen Termin, am Gruppennamen (nur Rechner, ab zwei Terminen) für alle gezeigten
+  Termine. Gilt sofort, der Hinweis unten bietet „Rückgängig“. Nur gezeigte Dienste, keine vergangenen oder abgesagten Termine. Das Schloss
+  ist zu, wenn alle betroffenen Plätze gesperrt sind.
+- **Wenn jemand eingetragen wird:** Einstellungen › Zauberstab, je Dienstgruppe **„Sperre bleibt, auch wenn jemand eingetragen wird“**
+  (Standard an). An: Nach einer Absage ist der Platz wieder gesperrt, das Schloss der Gruppe erfasst auch besetzte Plätze (dort sieht man kein Schloss, der Hinweis nennt sie: „7 Plätze gesperrt, davon 6 besetzt“). Aus: Die Sperre
+  endet, sobald der Eintrag gesendet ist, das Schloss der Gruppe erfasst nur freie Plätze ohne Entwurf. Wer direkt in ChurchTools
+  einträgt, löst das nicht aus; solche Sperren fallen beim nächsten Sperren oder Öffnen weg.
+- **Entwürfe** auf einem gesperrten Platz bleiben und werden normal gesendet.
+- **Wer darf das:** wer die Entwürfe der Dienstgruppe ändern darf. Wer sie nur sehen darf, sieht die Schlösser. **Kein neues Recht.**
+- **Wo es gespeichert ist:** ein Wert je Dienstgruppe (`art: dienstplaner-sperren`) in der Kategorie „Dienstplaner: Entwürfe <Gruppe>“, neben
+  Entwürfen und Personenliste. Geschrieben wird nur die eigene Änderung auf den frisch gelesenen Stand, danach wird nachgelesen. Ältere
+  Versionen überspringen den Wert.
+- **Nicht lesbar:** Dann macht der Zauberstab für diese Dienstgruppe keine Vorschläge, über dem Plan steht ein Hinweis, und es wird nichts
+  überschrieben.
+- **Platznummern:** Die Sperre hängt an Termin, Dienst und Platznummer. Anders als Entwürfe zieht sie bei geänderter Platzzahl nicht um:
+  ChurchTools nimmt freie Plätze von hinten weg, ein übrig bleibender freier Platz behält seine Nummer (`shared/dienstplan/sperren.ts`).
+- **Aufräumen:** Sperren vergangener Termine wirken nicht mehr und fallen 60 Tage nach dem Termin beim nächsten Speichern weg.
+
+## ProPresenter-Brücke einrichten (A17-5, noch nicht veröffentlicht, vorerst nur die Test-Instanz)
+
+Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kleine Seite im Browser. Eingerichtet wird nur
+über diese Seite – Dateien von Hand anlegen ist nicht mehr nötig.
+
+1. **Konto „ProPresenter“** in ChurchTools anlegen (eigene Person mit Benutzername und Passwort) und ihm die Rechte aus
+   Schritt 14 geben; die Ablage „Dienstplaner: ProPresenter“ vorab anlegen.
+2. **Brücke starten:** `npm start -w bruecke` (bis A17-6 aus dem Repo; der Ordner ist `~/propresenter-bruecke`, anders mit
+   `-- --ordner <pfad>`). Im Terminal steht die Adresse der Seite, meist **`http://127.0.0.1:47817`** – ist der Port belegt,
+   nimmt die Brücke vorerst einen freien und nennt ihn.
+3. **Auf der Seite** Benutzername und Passwort des Kontos eintragen (bei Zwei-Faktor danach den Code aus der
+   Authenticator-App). Am Mac findet die Seite ProPresenter von selbst (Port aus den ProPresenter-Einstellungen, geprüft mit
+   `/version`); unter Windows oder wenn ProPresenter gerade nicht läuft, den Port aus **ProPresenter › Einstellungen ›
+   Netzwerk** eintragen. **Anmelden und starten.**
+4. Die Brücke holt damit den **Anmelde-Schlüssel** des Kontos, meldet sich zur Probe damit an und legt ihn in `token` ab (nur
+   für den eigenen Benutzer lesbar). **Das Passwort wird nicht gespeichert** und steht nie im Protokoll. Danach zeigt die Seite
+   den Stand: ChurchTools, ProPresenter, Termin und Abgleich, darunter das Protokoll.
+
+**Abmelden …** löscht nur den Schlüssel auf diesem Rechner; in ChurchTools gilt er weiter. Wer ihn dort ungültig machen will:
+beim Konto „ProPresenter“ einen neuen Anmelde-Schlüssel erzeugen – dann meldet die Seite „abgelehnt“ und bietet neu anmelden an.
+**Port dieser Seite ändern …** speichert den neuen Port in `einstellungen.json` und leitet die Seite dorthin um.
+
+**Sicherheit:** Die Seite ist nur auf diesem Rechner erreichbar (`127.0.0.1`), nimmt nur Anfragen an, die von ihr selbst kommen
+(`Host`, `Origin`), und lässt sich in keine fremde Seite einbetten. Andere ChurchTools-Adressen als die Test-Instanz weist sie
+ab, bevor das Passwort irgendwohin geht. Nach fünf abgelehnten Versuchen pausiert sie eine Minute.
 
 ## Bühne und Bildschirme (A17-4, A17-4b, noch nicht veröffentlicht)
 

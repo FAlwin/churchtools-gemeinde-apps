@@ -1,8 +1,12 @@
+import { useState } from 'react';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { Icon } from '@ui/icons/icons';
 import { Sheet } from '@ui/fenster/Sheet';
 import type { AnzahlErgebnis } from '@shared/dienstplan/anzahl';
 import { plaetzeGrenze } from './plaetzeGrenze';
 import { PlatzRegler } from './PlatzRegler';
 import type { PlaetzeZeile } from './PlaetzeFach';
+import type { PlatzSperren } from './planSicht';
 import { useAnzahlSetzen } from './useAnzahlSetzen';
 import { useInsBild } from './useInsBild';
 // Dieselben Fach-Bausteine wie das Plätze-Fach – ein Aussehen für alle.
@@ -22,6 +26,7 @@ export function PlatzFenster({
   unter,
   z,
   mitEntwuerfen = null,
+  sperren,
   aendern,
   laedt = false,
   onGespeichert,
@@ -37,6 +42,11 @@ export function PlatzFenster({
    * Zählungen gleich.
    */
   mitEntwuerfen?: { belegt: number; frei: number } | null;
+  /**
+   * Die freien Plätze ohne Entwurf und ihre Sperren für den Zauberstab (Z2) – je Platz eine Zeile mit Knopf. Solange ein Knopf
+   * oder der Regler schreibt, ist der andere aus (der Plan lädt nach einer Platzzahl-Änderung neu).
+   */
+  sperren?: PlatzSperren;
   aendern: (z: PlaetzeZeile, gesehen: number, neu: number) => Promise<AnzahlErgebnis>;
   /** Plan und Entwürfe laden nach einer Änderung neu (`usePlaetzeFrisch`) – solange sind die Knöpfe gesperrt. */
   laedt?: boolean;
@@ -49,7 +59,20 @@ export function PlatzFenster({
     onGespeichert,
     laedt,
   });
-  const hinweisRef = useInsBild<HTMLDivElement>(meldung);
+  const [umschaltet, setUmschaltet] = useState(false);
+  const [sperrFehler, setSperrFehler] = useState<string | null>(null);
+  const hinweisRef = useInsBild<HTMLDivElement>(meldung ?? sperrFehler);
+  const sperrAus = beschaeftigt || laedt || umschaltet || !!sperren?.laeuft;
+  const umschalten = async (nr: number, sperren_: boolean) => {
+    if (!sperren || sperrAus) return;
+    setUmschaltet(true);
+    setSperrFehler(null);
+    try {
+      setSperrFehler(await sperren.umschalten(nr, sperren_));
+    } finally {
+      setUmschaltet(false);
+    }
+  };
   const n = anzahl.get(z.serviceId) ?? z.anzahl;
   const grenze = plaetzeGrenze(z, n);
   return (
@@ -65,7 +88,7 @@ export function PlatzFenster({
           z={z}
           n={n}
           laeuft={laeuft === z.serviceId}
-          beschaeftigt={knoepfeAus}
+          beschaeftigt={knoepfeAus || umschaltet || !!sperren?.laeuft}
           onSetze={(neu) => void setze(z, neu)}
         />
       </div>
@@ -74,6 +97,31 @@ export function PlatzFenster({
           ? `belegt ${mitEntwuerfen.belegt} · Plätze ${n} · frei ${Math.max(n - mitEntwuerfen.belegt, 0)} (mit Entwürfen)`
           : `belegt ${z.belegt} · Plätze ${n} · frei ${Math.max(n - z.belegt, 0)}`}
       </p>
+      {sperren && sperren.plaetze.length > 0 && (
+        <section className={eigen.sperrBereich} aria-label="Für den Zauberstab">
+          <h3 className={styles.titel}>Für den Zauberstab</h3>
+          {sperren.plaetze.map((p) => (
+            <div
+              key={p.nr}
+              className={`${eigen.sperrZeile}${p.gesperrt ? ' ' + eigen.sperrZu : ''}`}
+            >
+              <span className={eigen.sperrText}>
+                {p.gesperrt && <Icon name="lock" size={14} />}
+                Platz {p.nr} · {p.gesperrt ? 'gesperrt' : 'frei'}
+              </span>
+              {sperren.aendern && (
+                <TextKnopf
+                  disabled={sperrAus}
+                  ariaLabel={`Platz ${p.nr} ${p.gesperrt ? 'öffnen' : 'sperren'}`}
+                  onClick={() => void umschalten(p.nr, !p.gesperrt)}
+                >
+                  {p.gesperrt ? 'Öffnen' : 'Sperren'}
+                </TextKnopf>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
       {grenze.hinweis && <p className={eigen.gesperrtText}>{grenze.hinweis}</p>}
       <p className={styles.hinweis}>
         {n === 0
@@ -85,6 +133,11 @@ export function PlatzFenster({
         {meldung && (
           <p className={styles.fehler} role="alert">
             {meldung}
+          </p>
+        )}
+        {sperrFehler && (
+          <p className={styles.fehler} role="alert">
+            {sperrFehler}
           </p>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { useLaden } from '@ui/ct/useLaden';
 import { Sheet } from '@ui/fenster/Sheet';
@@ -31,6 +31,8 @@ import type { Belegung } from '@shared/dienstplan/einteilen';
 import { hatReihenfolge, tagsFuer, type Personenliste } from '@shared/dienstplan/personenliste';
 import { ladeWerKann, vergissWerKann } from './ladeWerKann';
 import { StiftKnopf, VorliebenFach } from './VorliebenFach';
+import type { ZielQuelle } from './useZielLage';
+import { folgeGrund, folgeKurz } from './zielTexte';
 import type { EntwurfAnschluss } from './ladeEntwuerfe';
 import { grundText } from './ladeEntwuerfe';
 import { GastFeld } from './GastFeld';
@@ -38,6 +40,8 @@ import { GAST_HINWEIS, gastNameAus } from './gastName';
 import { useInsBild } from './useInsBild';
 import type { AntwortenLader } from './ladeAntworten';
 import { usePersonenAntworten } from './usePersonenAntworten';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import type { WerKannSperre } from './useSperren';
 import styles from './WerKann.module.scss';
 
 /** Welcher freie Platz – alles, was das Fach zum Laden und für die Überschrift braucht. */
@@ -113,6 +117,8 @@ export function WerKann({
   fokus,
   antworten,
   personenliste,
+  ziel: zielQuelle,
+  sperre,
 }: {
   platz: FreierPlatz;
   onClose: () => void;
@@ -144,6 +150,17 @@ export function WerKann({
    * ist die Liste „frei und selten dran“ wie bisher.
    */
   personenliste?: Personenliste | null;
+  /**
+   * Das Ziel je Person (Z1-1): hinter dem Hinweis „· 1/2 Okt–Dez“ – nur ein Hinweis, die Person bleibt wählbar. Dieselbe
+   * Quelle wie „Personen“ und der Zauberstab. Ohne Angabe (oder ohne Regel der Dienstgruppe) erscheint nichts.
+   */
+  ziel?: ZielQuelle;
+  /**
+   * Die Zeile „Plätze sperren“ (Z2) oben – nur bei einem freien Platz. Der Zustand kommt von außen (aus den geladenen Sperren,
+   * nicht aus dem Platz vom Öffnen): Das Fenster bleibt offen, die Zeile wechselt, sobald das Ergebnis bestätigt ist. Ohne
+   * Angabe keine Zeile.
+   */
+  sperre?: WerKannSperre | null;
 }) {
   const bezug: ListenBezug = { liste: personenliste, tag: platz.datum };
   const { stand, neu } = useLaden(
@@ -165,6 +182,16 @@ export function WerKann({
       })
     : null;
   const antwortFehler = antw.fehler ?? antw.neuFehler;
+  // Die Regeln der Gruppe und der Block des Termins laden (einmal – dieselbe Quelle wie „Personen“).
+  const zielBereit = zielQuelle?.bereit;
+  useEffect(() => {
+    if (zielBereit && platz.datum && platz.gruppeId > 0)
+      void zielBereit([platz.gruppeId], [platz.datum]);
+  }, [zielBereit, platz.gruppeId, platz.datum]);
+  const zielBlock =
+    zielQuelle && platz.datum && platz.gruppeId > 0
+      ? zielQuelle.blockStand(platz.gruppeId, platz.datum)
+      : null;
   const zustand: Zustand =
     stand.art === 'fertig'
       ? antw.laedt
@@ -181,6 +208,18 @@ export function WerKann({
   const [konflikt, setKonflikt] = useState<{ ziel: Besetzung; jetzt: Entwurf | null } | null>(null);
   const [stiftFuer, setStiftFuer] = useState<{ id: number; name: string } | null>(null);
   const [notiz, setNotiz] = useState<string | null>(null);
+  const [sperrt, setSperrt] = useState(false);
+  const [sperrFehler, setSperrFehler] = useState<string | null>(null);
+  const sperreKlick = async () => {
+    if (!sperre || sperrt || sperre.laeuft) return;
+    setSperrt(true);
+    setSperrFehler(null);
+    try {
+      setSperrFehler(await sperre.onKlick());
+    } finally {
+      setSperrt(false);
+    }
+  };
 
   // Ein Hinweis (Konflikt, Fehler) steht unter der langen Liste – ins Bild rollen (`useInsBild`).
   const hinweisRef = useInsBild<HTMLDivElement>(meldung ?? konflikt);
@@ -210,6 +249,15 @@ export function WerKann({
     const h = kandidatHinweis(k, pause);
     const tags = tagsFuer(personenliste, platz.serviceId, k.personId);
     const zweite = antwortZeile(antwort, k.abwesend !== null);
+    const za =
+      zielQuelle && zielBlock && platz.datum
+        ? zielQuelle.anzeige(platz.gruppeId, k.personId, platz.datum)
+        : null;
+    // „Nicht zu oft hintereinander“ (Z1-2): nur wenn die Person mit dieser Einteilung über die Grenze käme.
+    const fw =
+      zielQuelle && platz.datum && platz.gruppeId > 0
+        ? zielQuelle.folgeWaere(platz.gruppeId, k.personId, platz.datum)
+        : null;
     const inhalt = (
       <>
         <span className={styles.wer}>
@@ -221,7 +269,39 @@ export function WerKann({
               </i>
             )}
           </span>
-          <small className={h.warnung ? styles.warnung : undefined}>{h.text}</small>
+          <small className={h.warnung ? styles.warnung : undefined}>
+            {h.text}
+            {za && zielBlock && (
+              <>
+                {' · '}
+                <span
+                  className={
+                    za.stand === 'unter'
+                      ? styles.zielUnter
+                      : za.stand === 'ueber'
+                        ? styles.zielUeber
+                        : undefined
+                  }
+                  title={za.titel}
+                  data-ziel={za.stand}
+                >
+                  {za.text} {zielBlock.block.name}
+                </span>
+              </>
+            )}
+            {fw && (
+              <>
+                {' · '}
+                <span
+                  className={styles.zielUeber}
+                  title={folgeGrund(fw, fw.max)}
+                  data-folge="ueber"
+                >
+                  {folgeKurz(fw)}
+                </span>
+              </>
+            )}
+          </small>
           {zweite && <small className={styles.antwort}>{zweite}</small>}
           {fokus && <small className={styles.mini}>{fokus.mini(k.personId)}</small>}
         </span>
@@ -282,6 +362,26 @@ export function WerKann({
         {platz.termin} um {platz.uhrzeit} Uhr · Platz {platz.nr} von {platz.von}
         {platz.bisher && <> · statt {platz.bisher.name}</>}
       </p>
+      {sperre && (
+        <div className={`${styles.sperrZeile}${sperre.gesperrt ? ' ' + styles.sperrZu : ''}`}>
+          <span className={styles.sperrText}>
+            <Icon name={sperre.gesperrt ? 'lock' : 'lock-open'} size={15} />
+            {sperre.gesperrt
+              ? 'Gesperrt: Der Zauberstab lässt den Platz frei.'
+              : 'Der Zauberstab darf den Platz füllen.'}
+          </span>
+          {sperre.aendern && (
+            <TextKnopf disabled={sperrt || sperre.laeuft} onClick={() => void sperreKlick()}>
+              {sperre.gesperrt ? 'Öffnen' : 'Sperren'}
+            </TextKnopf>
+          )}
+          {sperrFehler && (
+            <p className={styles.sperrFehler} role="alert">
+              {sperrFehler}
+            </p>
+          )}
+        </div>
+      )}
       {zustand.art === 'laedt' && <p className={styles.hinweis}>„Wer kann?“ wird geladen …</p>}
       {zustand.art === 'fehler' && <FehlerKasten fehler={zustand.fehler} onNochmal={neu} />}
       {zustand.art === 'fertig' && (

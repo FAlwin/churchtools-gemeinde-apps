@@ -1,4 +1,12 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,8 +14,16 @@ import {
   einstellungenAus,
   einstellungenLaden,
   ERLAUBTE_INSTANZ,
+  einrichtungPlanen,
+  Fehlt,
+  instanzPruefen,
+  portSpeichern,
+  seitenPortAus,
   tokenLesen,
+  tokenLoeschen,
+  tokenSchreiben,
 } from './einstellungen';
+import { STANDARD_PORT } from './seite/server';
 
 const GRUND = { churchtools: ERLAUBTE_INSTANZ, propresenter: 'http://127.0.0.1:64375' };
 const KENNUNG = '0f8c2a6e-1b2c-4d5e-8f90-123456789abc';
@@ -70,13 +86,121 @@ describe('Dateien im Ordner', () => {
   });
 
   it('der Schlüssel muss nur für den eigenen Benutzer lesbar sein (außer unter Windows)', () => {
-    expect(() => tokenLesen(ordner, false)).toThrow(/fehlt/);
+    expect(() => tokenLesen(ordner, false)).toThrow(Fehlt);
     const datei = join(ordner, 'token');
     writeFileSync(datei, ' abc \n');
     chmodSync(datei, 0o644);
     expect(() => tokenLesen(ordner, false)).toThrow(/chmod 600/);
+    expect(() => tokenLesen(ordner, false)).not.toThrow(Fehlt);
     expect(tokenLesen(ordner, true)).toBe('abc');
     chmodSync(datei, 0o600);
     expect(tokenLesen(ordner, false)).toBe('abc');
+  });
+});
+
+describe('Noch nicht eingerichtet (A17-5)', () => {
+  it('fehlt einstellungen.json, ist das „Fehlt“ – kein Fehler, die Seite zeigt es nur', () => {
+    const ordner = mkdtempSync(join(tmpdir(), 'bruecke-'));
+    try {
+      expect(() => einstellungenLaden(ordner, () => undefined)).toThrow(Fehlt);
+    } finally {
+      rmSync(ordner, { recursive: true });
+    }
+  });
+
+  it('eine kaputte Datei ist dagegen ein Fehler mit Meldung, kein „Fehlt“', () => {
+    expect(() => einstellungenAus('{kaputt')).toThrow(/kein gültiges JSON/);
+    expect(() => einstellungenAus('{kaputt')).not.toThrow(Fehlt);
+  });
+});
+
+describe('seitenPortAus – Port der Einrichtungsseite', () => {
+  it('ohne Datei oder ohne Eintrag: Standard, nicht fest (darf ausweichen)', () => {
+    expect(seitenPortAus(null)).toEqual({ port: STANDARD_PORT, fest: false });
+    expect(seitenPortAus(JSON.stringify(GRUND))).toEqual({ port: STANDARD_PORT, fest: false });
+  });
+
+  it('eingetragen: dieser Port, fest – auch wenn der Rest der Datei nicht passt', () => {
+    expect(seitenPortAus(JSON.stringify({ port: 48000 }))).toEqual({ port: 48000, fest: true });
+  });
+
+  it('ungültige Ports zählen nicht (unter 1024, über 65535, keine ganze Zahl, Text)', () => {
+    for (const port of [80, 70000, 4.5, '48000']) {
+      expect(seitenPortAus(JSON.stringify({ port }))).toEqual({ port: STANDARD_PORT, fest: false });
+    }
+    expect(seitenPortAus('{kaputt')).toEqual({ port: STANDARD_PORT, fest: false });
+  });
+
+  it('einstellungenAus meldet einen ungültigen Port', () => {
+    expect(() => einstellungenAus(JSON.stringify({ ...GRUND, port: 80 }))).toThrow(/port/);
+  });
+});
+
+describe('Schreiben von der Einrichtungsseite (A17-5c)', () => {
+  let ordner: string;
+  beforeEach(() => {
+    ordner = mkdtempSync(join(tmpdir(), 'bruecke-'));
+  });
+  afterEach(() => rmSync(ordner, { recursive: true, force: true }));
+
+  it('instanzPruefen: nur die Test-Instanz, Schrägstrich und Leerraum egal', () => {
+    expect(instanzPruefen(` ${ERLAUBTE_INSTANZ}/ `)).toBe(ERLAUBTE_INSTANZ);
+    expect(() => instanzPruefen('https://ecg-donrath.church.tools')).toThrow('Vorerst ist nur');
+    // dieselbe Regel in der Datei
+    expect(() =>
+      einstellungenAus(JSON.stringify({ ...GRUND, churchtools: 'https://boese.example' })),
+    ).toThrow('Vorerst ist nur');
+  });
+
+  it('einrichtungPlanen: setzt Adressen und Port, behält alles andere, legt fehlende Kennung an', () => {
+    const vorher = JSON.stringify({
+      ...GRUND,
+      kennung: KENNUNG,
+      name: 'Regie',
+      mitschalten: false,
+    });
+    const neu = JSON.parse(
+      einrichtungPlanen(vorher, { ...GRUND, propresenter: 'http://10.0.0.5:1025', port: 47900 }),
+    ) as Record<string, unknown>;
+    expect(neu).toEqual({
+      ...GRUND,
+      propresenter: 'http://10.0.0.5:1025',
+      kennung: KENNUNG,
+      name: 'Regie',
+      mitschalten: false,
+      port: 47900,
+    });
+    const frisch = JSON.parse(einrichtungPlanen(null, GRUND)) as Record<string, unknown>;
+    expect(typeof frisch.kennung).toBe('string');
+    expect(frisch.port).toBeUndefined();
+    expect(() => einrichtungPlanen(null, { ...GRUND, propresenter: 'nix' })).toThrow();
+    expect(() => einrichtungPlanen(null, { ...GRUND, port: 80 })).toThrow();
+  });
+
+  it('tokenSchreiben: 0600, keine Hilfsdatei bleibt, tokenLesen liest ihn; tokenLoeschen auch ohne Datei', () => {
+    tokenSchreiben(ordner, 'x'.repeat(40));
+    expect(tokenLesen(ordner)).toBe('x'.repeat(40));
+    if (process.platform !== 'win32') {
+      expect(statSync(join(ordner, 'token')).mode & 0o777).toBe(0o600);
+    }
+    expect(readdirSync(ordner)).toEqual(['token']);
+    tokenLoeschen(ordner);
+    expect(() => tokenLesen(ordner)).toThrow(Fehlt);
+    expect(() => tokenLoeschen(ordner)).not.toThrow();
+  });
+
+  it('portSpeichern: nur in eine gültige Datei, alles andere bleibt', () => {
+    expect(() => portSpeichern(ordner, 47900)).toThrow(Fehlt);
+    writeFileSync(
+      join(ordner, 'einstellungen.json'),
+      JSON.stringify({ ...GRUND, kennung: KENNUNG }),
+    );
+    portSpeichern(ordner, 47900);
+    expect(JSON.parse(readFileSync(join(ordner, 'einstellungen.json'), 'utf8'))).toEqual({
+      ...GRUND,
+      kennung: KENNUNG,
+      port: 47900,
+    });
+    expect(() => portSpeichern(ordner, 80)).toThrow();
   });
 });

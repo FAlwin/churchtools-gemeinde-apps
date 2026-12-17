@@ -835,6 +835,7 @@ Bau-Dienstes; wirkt vor dem Rendern, nie als nachträgliches Umschreiben) und �
 | `404.html`                           | „Seite nicht gefunden“ mit denselben Einstellungen und demselben Menü, Link zur Startseite                            |
 | `assets/website-<hash8>.css` · `.js` | Stylesheet und Seiten-Skript; der Hash (FNV, `pruefsumme`) steht im Namen, damit der Zwischenspeicher nie Altes zeigt |
 | `robots.txt`                         | `Disallow: /` bei `noindex`, sonst `Allow: /`                                                                         |
+| `beitraege/<id>/index.html`          | die Bildansicht eines Beitrags (W5-5-2, unten); `…/<pfad der Seite>/index.html` für jede weitere Seite, die ihn zeigt |
 
 Außerdem im Ergebnis: `bilder` (`{ bild, breite, pfad }`, ohne Doppelte, sortiert – **genau die Breiten, nach denen der Renderer
 fragt**; Adresse `/bilder/<dateiId>-<erste 12 Zeichen des Hashs>-<breite>.webp`, nur für ChurchTools-Kennungen, alles andere ist eine
@@ -869,6 +870,99 @@ ausgeliefert. ESLint prüft es ohne Typinformation (`eslint.config.mjs`, eigener
 - `website.css` hat dafür eine Regel `.w-video iframe` (füllt den Kasten).
 - Tests: `shared/website/seitenSkript.test.ts` (jsdom, die Seite kommt von `renderSeite`).
 
+## Beiträge und Termine (W5-5-2, W5-5-3)
+
+Der **reine Kern** für Beiträge und Termine aus ChurchTools (W5-5-2: Abbildung, Aussehen) und, seit W5-5-3, das **Holen im Bau-Dienst** (siehe „Holen im
+Bau-Dienst (W5-5-3)“ unten). Die Vorschau in der Erweiterung zeigt sie erst in W5-5-4 (dort sind Beiträge und Termine weiter leer). Der Kern selbst:
+kein Netz, keine Uhr, kein Zufall.
+
+**Das EINE Abbild ChurchTools → neutral** (`shared/website/beitraegeTermine.ts`): `beitraegeAusCt(data von GET /posts)` und
+`termineAusCt(data von GET /calendars/appointments)` liefern die Formen `Beitrag` und `Termin` aus `render.ts`, fertig und **fest
+sortiert** (Beiträge neueste zuerst, bei gleichem Zeitpunkt die höhere Nummer zuerst; Termine nach Beginn, bei Gleichstand nach
+Termin-Nummer).
+
+- **Ohne Anmeldung holen.** ChurchTools entscheidet, was öffentlich ist; diese Regel wird hier nicht nachgebaut (`isInternal` wird nicht
+  gelesen). Ein Termin-Link (`base.link`) wird bewusst nicht übernommen.
+- **Nie still leer:** Keine Liste, oder ein Eintrag ohne Nummer, Zeitpunkt oder Kalender → `InhalteUnlesbar` (deutsche Meldung, nie mit
+  Inhalten). Der Bau-Dienst lässt dann die bisherige Website stehen. Eine leere Liste ist gültig.
+- **Der Verfasser** eines Beitrags (`actor`, auch sein Bild) wird nie gelesen. Bilder kommen nur aus `images`/`imagesMeta`; die Beschreibung
+  eines Bildes ist sein Alternativtext. `datum` = `publishedDate`, sonst `publicationDate`, sonst `meta.createdDate`.
+- **Termine:** Beginn und Ende immer aus `calculated` (Wiederholungen!); ganztägig nur der Tag. Ort = Name, sonst Treffpunkt, sonst
+  „Straße, PLZ Ort“.
+- **Reihenfolge der Bilder** (`bildreihenfolgeFestigen`): ChurchTools nennt den `sortKey` nicht; haben Bilder denselben, kommt jeder Abruf
+  in anderer Reihenfolge (gemessen 15.12.2026). Entscheidung 16.12.2026: Die Website zeigt die Reihenfolge von ChurchTools; nur wenn
+  ChurchTools keine feste hat, gilt die des Hochladens. Darum zwei Abrufe hintereinander vergleichen: Hat ein Beitrag in beiden dieselben
+  Bilder in verschiedener Reihenfolge, werden sie nach Dateinummer aufsteigend geordnet, sonst bleibt die erste Fassung. Benutzt wird sie von `inhalteHolen.ts` (W5-5-3).
+
+**Aussehen** (Entwurf W5-5-1, abgenommen): Beiträge untereinander mit Trennlinien (kein Raster mehr), Kopfzeile „Gruppe · Datum“, ganzer Text,
+darunter bis zu vier Bildkacheln (ab fünf Bildern „+N“ auf der vierten). Text und Beschreibung sind **reiner Text** (`reinText.ts`):
+Absätze an Leerzeilen, Zeilenumbrüche, `http(s)`-Adressen werden Links – **kein Markdown**. Termine zeigen den Untertitel und, wenn es eine
+Beschreibung oder ein Bild gibt, ein zugeklapptes „Mehr“. Beitragsbilder und das Terminbild gibt es nur in 480, 800 und 1200
+(`BEITRAG_BREITEN`, E-W54), alles andere bleibt bei `BILD_BREITEN`.
+
+**Bildansicht** (`renderBildansicht`, E-W58): Die Kacheln führen auf eine eigene Seite, die die Bilder fensterfüllend zeigt – ohne Skript
+(Pfeile sind Sprunglinks; ohne `scroll-behavior: smooth`, sonst öffnet WebKit oft das falsche Bild), **immer `noindex`** (dünne Seite, Fotos oft mit Kindern, unabhängig von der Einstellung der Website), ohne
+Seitenkopf und Fußzeile. „×“ führt zurück auf die Seite, von der man kam (`#w-beitrag-<id>`); darum legt der Bau je Beitrag **und** Seite
+eine an: die erste Seite, die ihn zeigt (Startseite zuerst), bekommt `beitraege/<id>/index.html`, jede weitere
+`beitraege/<id>/<pfad der Seite>/index.html`. Die ID wird Teil des Dateipfads: nur Ziffern, sonst keine Bildansicht und eine Warnung. In der
+Vorschau (kein `bildansichtAdresse`) sind die Kacheln keine Links.
+
+**Reservierte Adressen:** Eine Seite darf nicht `bilder`, `assets`, `schriften`, `beitraege` oder `v<Zahl>` heißen (die Ordner einer
+Fassung, `BAU_ORDNER` in `modell.ts`, und die Versionsordner des Bau-Dienstes, die er nie ausliefert). `pruefeWebsite` meldet es (Art
+`reserviert`, mit Ausweg), `seitePruefen` blockiert das Speichern nur, wenn die **eigene** Seite betroffen ist, das Fenster „Seite einstellen“
+zeigt eine eigene Meldung, und `freierPfad` weicht aus („Beiträge“ wird `beitraege-2`). **Im Bau bleibt es bei der Warnung** – Dateien
+überschreiben sich nicht, und eine schon veröffentlichte Seite soll nicht verschwinden.
+
+Tests: `beitraegeTermine.test.ts`, `reinText.test.ts`, `render.test.ts`, `stylesheet.test.ts`, `angriffe.test.ts`,
+`bau/websiteBauen.beitraege.test.ts`; die Rohdaten dafür kommen aus `beitraegeTermine.testutil.ts`.
+
+### Holen im Bau-Dienst (W5-5-3)
+
+`inhalteHolen` (`shared/website/inhalteHolen.ts`, browserfrei, ohne Uhr und Netz – der Abruf und der Tag kommen herein, damit die Vorschau in W5-5-4
+denselben Ablauf benutzen kann) läuft im Lauf **nach der Zeitzone und vor `websiteBauen`** (`baudienst/src/lauf.ts`).
+
+**Was geholt wird** – nur, was eine Seite zeigt:
+
+- **Beiträge:** nur, wenn irgendeine Seite einen Baustein „Beiträge aus ChurchTools“ hat. `GET /posts?limit=50`, **zweimal nacheinander**
+  (`bildreihenfolgeFestigen` vergleicht die beiden Antworten, siehe oben). Scheitert der zweite Abruf, scheitert alles – kein Rückfall auf den ersten.
+- **Termine:** nur die Kalender, die ein Baustein „Termine aus ChurchTools“ gewählt hat (ohne Doppelte, aufsteigend), je Kalender **ein** Abruf von
+  `GET /calendars/appointments` (Pfad nur aus `terminPfad`) von **heute bis heute + 6 Monate** (`tagPlusMonate`, ein Tag am Monatsende rutscht auf den
+  letzten Tag des Zielmonats). „Heute“ ist der Tag in der Zeitzone der Gemeinde (`heuteImKalender`) – kurz nach Mitternacht in Berlin ist es in UTC noch der
+  Vortag. Alle Antworten gehen **zusammen** durch `termineAusCt` (eine feste Sortierung über alle Kalender). Termine werden **nie nach der Uhrzeit**
+  aussortiert (sonst änderte sich die Website bei jedem Terminende); der Tag genügt.
+- Hat keine Seite einen dieser Bausteine, gibt es **keinen** Abruf: Ein Aussetzer bei `/posts` darf eine Website ohne Beiträge nicht aufhalten.
+
+**Ohne Anmeldung** (`ctVerbindung.oeffentlich`): kein Cookie, kein Schlüssel, keine Sitzung, kein `whoami` – nur `Accept: application/json`. ChurchTools liefert
+dann genau das, was öffentlich ist; interne Termine kommen nie an. Der Abruf läuft über dieselbe Zeitgrenze (15 s) und dieselbe 429-Sperre wie alles andere
+(nach 429 geht auch `daten` erst nach `Retry-After` wieder; umgekehrt gilt es ebenso).
+
+**Fehler – der Lauf bricht in jedem Fall ab, ohne zu schreiben** (die bisherige Website bleibt; Takt: 3 → 6 → 12 → 30 Minuten):
+
+| Fall                                                                    | Meldung (Beginn)                                                                            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| HTTP 500/502/503, Netzfehler, 429 (Bremse), Zeitüberschreitung          | „ChurchTools: …“ (dieselben Texte wie bei jedem anderen Abruf)                              |
+| 403 **ohne** ChurchTools-Rumpf (Proxy, Firewall)                        | „ChurchTools: …HTTP 403.“ – vorübergehend, **nicht** „nicht öffentlich“                     |
+| 200 mit HTML oder ohne `data`, `data` keine Liste                       | „Die Beiträge/Termine aus ChurchTools haben nicht die erwartete Form …“ (`InhalteUnlesbar`) |
+| ein Eintrag ohne Nummer, Zeitpunkt oder Kalender                        | „Beitrag/Termin Nr. n aus ChurchTools hat kein brauchbares Feld …“ (`InhalteUnlesbar`)      |
+| 401, oder 403 **mit** ChurchTools-Rumpf (Kalender nicht öffentlich/weg) | „Der Kalender Nr. 5 auf der Seite „Termine“ ist nicht öffentlich oder gibt es nicht mehr …“ |
+
+Eine **leere Liste** (`[]`) ist gültig: Die Seite zeigt „Zurzeit keine Beiträge.“ bzw. „Zurzeit keine Termine.“
+
+**Ein nicht öffentlicher Kalender hält den Dienst an** (Entscheidung 16.12.2026): Der Dienst baut **nicht** ohne den Kalender weiter. Ein 403 kann auch nach
+einem Aussetzer oder einer geänderten Freigabe kommen; baute der Dienst dann weiter, verschwänden die Termine von der Website, und die Lücke sähe niemand.
+Die Meldung nennt die Seiten („auf der Seite „A““, „auf den Seiten „A“ und „B““, ab drei „„A“, „B“ und 2 weiteren“) und steht in „Freigaben“ (dort nach 300
+Zeichen gekürzt, darum kurz). Abhilfe: den Kalender in ChurchTools öffentlich machen oder im Baustein abwählen. Ein 403 bei `/posts` ist **kein** Kalender-Fehler.
+
+**Kein eigener Fingerabdruck:** Der Fingerabdruck von `websiteBauen` geht über alles Gerenderte samt Bildliste und enthält damit genau die gezeigten Beiträge und
+Termine. Ein Abdruck der Rohdaten löste bei Unsichtbarem einen kompletten Upload aus (anderer Verfasser, zufällig wechselnde Bildreihenfolge, Termine hinter der Anzahl).
+Darum: unveränderte Daten – auch bei rotierender Bildreihenfolge, anderem Verfasser, anderer Reihenfolge in der Antwort – ergeben „unverändert“, ohne Bildabrufe.
+
+**Tageswechsel:** Um Mitternacht (Uhr der Gemeinde) rückt „heute“ weiter; ein Termin von gestern fällt aus der Liste, der nächste Takt (≤ 3 Minuten) baut dann neu.
+Neues erscheint sonst nach spätestens etwa sechs Minuten auf der Website: höchstens drei Minuten bis zum nächsten Takt, dazu Bauen und Hochladen im selben Lauf.
+
+Tests: `shared/website/inhalteHolen.test.ts` (reine Logik, Meldungen), `shared/ct/ctVerbindung.test.ts` (`oeffentlich`), `baudienst/src/lauf.test.ts` (ganzer Lauf mit
+nachgebautem ChurchTools: Pfade, kein Cookie, unverändert, jeder Fehlerzweig, Zeitüberschreitung mit Fake-Timern).
+
 ## Bau-Dienst (W5-2, lokal)
 
 Das Programm in `baudienst/` (Node, wie die Brücke): ein Lauf liest die Veröffentlicht-Kategorien aus ChurchTools, baut mit dem
@@ -894,8 +988,8 @@ geht auch `npm start --workspace=baudienst` mit gesetzter Umgebung – **das ist
 2. Anmelden (Sitzung wie die Brücke, `shared/ct/ctVerbindung.ts` – ein Client für beide), Modul `website` und Kategorien finden, jede
    Veröffentlicht-Kategorie lesen. Der Speicher-Anschluss ist **nur lesend**; Entwürfe werden nie angefragt.
 3. `bauStand`; bei `ok: false` oder einer blockierenden Warnung: abbrechen, **nichts schreiben**.
-4. Zeitzone aus `GET /api/config` (sonst `Europe/Berlin`); `websiteBauen` mit leeren Terminen, Beiträgen, Slider und Livestream (kommt in
-   W5-5; dort sind vergangene Termine **vor** dem Bau auszusortieren – der Renderer kennt keine Uhr).
+4. Zeitzone aus `GET /api/config` (sonst `Europe/Berlin`); **Beiträge und Termine holen** (ohne Anmeldung, nur was eine Seite zeigt, siehe „Holen im Bau-Dienst
+   (W5-5-3)“; ein Fehler dabei bricht ab, ohne zu schreiben); `websiteBauen` mit diesen Beiträgen und Terminen, leerem Slider und ohne Livestream (kommen später).
 5. Gleicher Fingerabdruck wie beim letzten Bau (`.baudienst.json`) **und** `aktuell` ist da → „unverändert“, nichts geschrieben, nichts
    geholt. (Beim **erzwungenen** Neubau des Takts – täglich 03:00 – entfällt dieser Vergleich: alles wird neu gebaut, Bilder und Schriften neu geholt.)
 6. Sonst alles in `.neu-<zeit>` schreiben (Dateien, Bilder, Schriften, Lizenzen), dann tauschen: `aktuell` → `.alt-<zeit>`, `.neu-<zeit>`
@@ -910,6 +1004,8 @@ Ergebnis: `{ ergebnis: 'gebaut' | 'unveraendert' | 'abgebrochen', meldung, hinwe
 | Einstellungen fehlen oder sind ungültig                                                                                                                                 | vor dem Start, die Meldung nennt nie einen Wert  |
 | Fremdes im Ziel (alles außer `aktuell`, `.baudienst.json`, `.neu-*`, `.alt-*`)                                                                                          | ganz am Anfang und noch einmal vor dem Tausch    |
 | ChurchTools antwortet nicht oder mit Fehler (503, Netz, kein Recht …)                                                                                                   | beim Lesen, bei Zeitzone, Bildern, Schriften     |
+| Beiträge oder Termine nicht holbar oder unlesbar (Fehler, Zeitgrenze, 429, keine Liste, kaputter Eintrag) – nie als „leer“ gewertet                                     | nach der Zeitzone, vor dem Bauen                 |
+| Ein Kalender ist nicht öffentlich oder gelöscht (403 mit ChurchTools-Rumpf) – der Dienst baut nicht ohne ihn weiter                                                     | nach der Zeitzone, vor dem Bauen                 |
 | `bauStand` ok: false (Einstellungen der Website nicht veröffentlicht, Kategorie fehlt)                                                                                  | nach dem Lesen                                   |
 | Blockierende Warnung: eine Seite oder ein Wert ist nicht lesbar, die jüngste Kopie ist nicht lesbar                                                                     | nach dem Lesen – auch bei gleichem Fingerabdruck |
 | Bild: nicht 200, Inhaltstyp nicht `image/…` oder Datei beginnt nicht mit `RIFF`                                                                                         | beim Holen                                       |
@@ -1028,6 +1124,10 @@ vergleichen und diesen sofort wieder hochladen. Deshalb **legt `zurueck` die Mar
 (W5-4b-1)“) – und zwar **vor** dem Umschalten: Scheitert danach etwas, bleibt höchstens „angehalten, aber nicht zurückgeschaltet“ (sicher; die
 Meldung sagt es); andersherum bliebe bei einem Abbruch dazwischen „zurückgeschaltet, aber nicht angehalten“, und der nächste Takt überschriebe die
 Notbremse. Scheitert schon die Marke, ist noch nichts geschaltet. **`npm run weiter --workspace=baudienst`** löscht die Marke wieder.
+
+**Grenze beim Zurückschalten (seit W5-5-3):** Die vorige Fassung enthält die Beiträge und Fotos von damals. **Was seitdem in ChurchTools gelöscht wurde – oft Fotos
+mit Kindern –, steht mit ihr wieder online, bis jemand „Fortsetzen“ wählt** (danach baut der Dienst den aktuellen Stand neu). Das gilt für den Knopf **und** für
+`npm run zurueck`; die Rückfrage im Knopf sagt es.
 
 **Hostschlüssel eintragen (einmalig, sicher):** `StrictHostKeyChecking=yes` – der Dienst verbindet sich nur mit einem Rechner, dessen Schlüssel
 in `SFTP_KNOWN_HOSTS` steht. Ein Schlüssel, den man einfach „nimmt“, schützt nicht; deshalb:
@@ -1170,8 +1270,8 @@ Klick nur; die Oberfläche zeigt den Knopf dann nicht. Ohne Status des Bau-Diens
 **Der Knopf** ist ein leiser Textknopf neben der Zeile (R2 „Still“, kein zweiter gefüllter Knopf neben „Freigeben“ – ein Nebenweg für den Ernstfall, kein
 Alltag; ein ⋯-Menü mit einem einzigen Eintrag wäre schwerer zu finden):
 
-- läuft normal → **„Zurückschalten und anhalten …“**; Rückfrage im Fenster: „Die Website wird auf die vorige Fassung zurückgeschaltet. Danach geht nichts Neues
-  online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.“ (Knöpfe „Zurückschalten und anhalten“ / „Abbrechen“);
+- läuft normal → **„Zurückschalten und anhalten …“**; Rückfrage im Fenster: „Die Website wird auf die vorige Fassung zurückgeschaltet. Beiträge und Fotos, die seitdem in ChurchTools
+  gelöscht wurden, stehen dann wieder online. Danach geht nichts Neues online, bis jemand „Fortsetzen“ wählt. Gedacht für den Fall, dass die Website nach einer Freigabe kaputt aussieht.“ (Knöpfe „Zurückschalten und anhalten“ / „Abbrechen“);
 - angehalten → **„Fortsetzen …“** mit kurzer Rückfrage;
 - bis zur Quittung statt des Knopfes die Zeile **„Wird angehalten …“** bzw. **„Wird fortgesetzt …“** (ruhig); nach **15 Minuten** ohne Quittung **„Der Bau-Dienst hat den
   Wunsch noch nicht ausgeführt (seit 14.12., 10:02)“** in Warnfarbe;
@@ -1226,13 +1326,13 @@ Der Bau-Dienst läuft später als Container auf dem NAS (W5-4d). Das Image baut 
 `node --import tsx src/start.ts --takt` (= `npm start`, aber ohne `npm` dazwischen, damit `docker stop` den Node-Prozess erreicht). Die Startzeile nennt
 die Version (`APP_VERSION`, in der CI der Tag).
 
-- **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin) und die Datei `known_hosts`. Als Bind-Ordner auf dem NAS muss er für
-  die Benutzer-ID 1000 beschreibbar sein.
+- **Volume `/daten`** (gehört `node`): darin `bau/` (der Bauordner, `aktuell/` darin). Auf dem NAS ein **benanntes** Volume, Docker übernimmt den Besitzer
+  aus dem Image. Die Vorgabe `known_hosts` im Volume gilt nur ohne Compose-Datei; auf dem NAS kommt die Datei aus dem Projektordner (siehe „Betrieb auf dem NAS“).
 - **Vorgaben im Image:** `ZIEL_ORDNER=/daten/bau`, `SFTP_KNOWN_HOSTS=/daten/known_hosts`, `HOME=/home/node`, `NODE_ENV=production`. Die `.env` auf dem NAS braucht
-  daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` und – seit W5-4d-1 für das NAS
-  Pflicht – `BAUDIENST_NAME=nas` (und ggf. `SFTP_PORT`, `NOINDEX`). Ohne den Namen wäre die Kennung die Container-ID; die wechselt bei jedem Neuanlegen
-  des Containers (Update), und „Freigaben“ zeigte danach eine Stunde lang fälschlich „Ein zweiter Bau-Dienst …“ (siehe „Lauf-Sperre (W5-4d-1)“).
-  Die `known_hosts`-Datei (Hostschlüssel des Webspace, `StrictHostKeyChecking=yes`) legt Alwin einmal ins Volume.
+  daher nur: `CT_BASIS`, `CT_SCHLUESSEL`, `WEBSITE_GRUPPE`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORT`, `WEBSITE_ADRESSE` (und ggf. `SFTP_PORT`).
+  `BAUDIENST_NAME=nas` (seit W5-4d-1 für das NAS Pflicht – ohne ihn wäre die Kennung die Container-ID, die bei jedem Update wechselt, und „Freigaben“
+  zeigte danach eine Stunde lang fälschlich „Ein zweiter Bau-Dienst …“), `NOINDEX=ja` und `SFTP_KNOWN_HOSTS=/config/known_hosts` stehen **fest in der
+  Compose-Datei**, die `known_hosts`-Datei liegt im Projektordner (siehe „Betrieb auf dem NAS (W5-4d)“).
 - **Keine Geheimnisse im Image:** `.dockerignore` schließt `.env`-Dateien auch in Unterordnern aus (`**/.env*`); das Passwort geht nur über die Umgebung.
 - **Prüfung:** CI-Job `baudienst-image` baut das Image und prüft Benutzer `node`, `sftp`, ausführbares `askpass.sh`, keine Entwickler-Werkzeuge, keine `.env`
   im Image – und dass ein Start ohne Einstellungen mit der Meldung „Einstellungen unvollständig oder ungültig“ endet (Exit ≠ 0, kein Stacktrace).
@@ -1330,10 +1430,45 @@ Fassung dauerhaft mit „Webspace enthält fremde Dateien – nichts geschrieben
 W5-4d-1** (ein neuer Tag nach dem Merge, nicht `v0.1.0`). Zurück auf eine ältere Fassung geht nur, wenn vorher `.baudienst-schreiber` und ein (leerer)
 `.baudienst-sperre` von Hand gelöscht werden – und kein neuer Dienst mehr läuft.
 
+## Betrieb auf dem NAS (W5-4d)
+
+Auf dem NAS läuft der Bau-Dienst als Docker-Projekt aus **`deploy/baudienst-compose.yml`** (Entscheidungen E-W45 bis E-W48 im Bauplan), gemessen am
+15.12.2026: Intel (`x86_64`), DSM 7.4.1, Docker 24.0.2 mit API 1.43, Compose 2.20.1, Log-Treiber `db`. Projektordner `/volume1/docker/website-baudienst/`
+mit drei Dateien:
+
+| Datei                                                        | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml` (bzw. die Compose-Datei im Container Manager) | Kopie von `deploy/baudienst-compose.yml`                                                                                                                                                                                                                                                                                                                                                                            |
+| `.env`                                                       | Zugangsdaten nach `deploy/baudienst.env.beispiel`, **Modus 600**. Werte trägt nur Alwin ein; der Container Manager zeigt sie jedem DSM-Admin. **Passwort und Schlüssel in einfache Anführungszeichen** (`SFTP_PASSWORT='…'`): Ohne sie setzt Compose bei `$` Variablen ein und schneidet ab ` #` ab – ohne Meldung, das Passwort wäre einfach „falsch“. Enthält ein Wert selbst ein `'`, einen anderen Wert wählen. |
+| `known_hosts`                                                | eine Zeile: der `ssh-ed25519`-Eintrag für `www622.your-server.de` aus `~/.ssh/known_hosts` des Mac. DSM hat kein `ssh-keyscan`; der Fingerabdruck vom NAS (per `ssh -v … \| grep 'server host key'`) war am 15.12. gleich dem des Mac. **Vor dem ersten Start anlegen** – fehlt die Datei, legt Docker an ihrer Stelle einen leeren Ordner an.                                                                      |
+
+- **Fester Projektname** `website-baudienst` (Lehre Musik-App 08.07.2026: sonst neues leeres Volume). `/daten` ist ein **benanntes Volume** – Docker übernimmt den
+  Besitzer `node` aus dem Image, kein `chown` nötig. Der Inhalt (`bau/`) lässt sich jederzeit neu bauen.
+- **Fest in der Compose-Datei, nicht in der `.env`:** `BAUDIENST_NAME=nas`, `NOINDEX=ja` (Test-Adresse; beim Umschalten auf `ecg-donrath.de` entfernen),
+  `SFTP_KNOWN_HOSTS=/config/known_hosts`. `stop_grace_period: 2m`: Ein laufender Lauf darf zu Ende gehen; wird er doch hart beendet, übernimmt der neu
+  gestartete Dienst seine Sperre sofort (gleiche Kennung, siehe „Lauf-Sperre“).
+- **Updates:** eigener Watchtower `website-baudienst-watchtower` (Fork `ghcr.io/nicholas-fedor/watchtower:1.25.0`, feste Version) mit Scope `website-baudienst`,
+  täglich **04:30** (`WATCHTOWER_SCHEDULE=0 30 4 * * *`, `TZ=Europe/Berlin`), `WATCHTOWER_TIMEOUT=2m`, `WATCHTOWER_CLEANUP=true`, ohne Anmeldedaten (beide Images
+  öffentlich), ohne Meldungen. Die drei anderen Watchtower auf dem NAS haben eigene Scopes (gemessen 15.12.) und fassen den Bau-Dienst nicht an. Der Docker-Socket
+  gibt dem Watchtower Vollzugriff auf Docker, auch mit `:ro` – bewusst in Kauf genommen. Die Watchtower-Version hebt Alwin von Hand; Mindestvoraussetzung
+  Docker-API 1.43 (das NAS hat genau 1.43 – startet Watchtower nach einem DSM-Update nicht mehr, zuerst `sudo docker version` ansehen).
+- **Neue Version des Bau-Dienstes:** Tag `baudienst-vX.Y.Z` (Alwin) → Image `:latest` → Watchtower zieht es in der nächsten Nacht. Mindestens **0.2.0**
+  (ältere Images kennen die Lauf-Sperre nicht).
+- **Zurückgehen:** in der Compose-Datei `:latest` durch eine Version ersetzen (z. B. `:0.2.0`) und das Projekt neu erstellen (Container Manager: Stopp →
+  Löschen **ohne** Volumes → Erstellen; ein reiner Neustart übernimmt Änderungen nicht). Watchtower zieht dann nur noch diese Version.
+- **Ein Schreiber:** Läuft der Container, hat der Mac keine `.env.lokal` mit SFTP-Werten. Notbremse im Alltag per Knopf (W5-4b-2); `npm run zurueck`/`weiter`
+  vom Mac nur bei gestopptem Container oder mit Sperre (sie meldet „arbeitet gerade“).
+- **Prüfung:** Der CI-Job `baudienst-image` startet die echte Compose-Datei mit dem frisch gebauten Image, ohne `SFTP_HOST` (also nur lokaler Bau, kein
+  Schreiber): `config` gültig, Dienst läuft als `node`, die drei festen Werte kommen an, `/daten` gehört `node` und ist beschreibbar, `known_hosts` ist
+  eingehängt, Scope-Label stimmt, ein Wert in einfachen Anführungszeichen mit `$`, `#` und Leerzeichen kommt unverändert an, `docker compose stop`
+  im Leerlauf endet in unter 30 s mit Exit 0. Der Watchtower wird dort nicht gestartet. Die CI hat ein neueres Compose als das NAS (2.20.1); dass das
+  Passwort dort richtig ankommt, belegt der erste Upload in W5-4d-4.
+- Die bebilderte Klick-Anleitung für den Container Manager folgt in W5-4d-3, das Einrichten in W5-4d-4.
+
 ## Was noch fehlt
 
 W4 Bilder · W5 Bau-Dienst und Veröffentlichen (W5-1, der Bau-Kern in `shared/`, W5-2, der Dienst lokal, W5-3, das Hochladen per SFTP, und
-W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, und W5-4d-1, die Lauf-Sperre (siehe oben), sind da; NAS folgt in W5-4d, Termine und Beiträge in W5-5) · Release
+W5-4b-1, der Takt mit der Angehalten-Marke, W5-4b-2, der Knopf für die Leitung, W5-4c, das Image, W5-4d-1, die Lauf-Sperre, und W5-4d-2, die Compose-Datei fürs NAS (siehe oben), sind da; Einrichten auf dem NAS folgt in W5-4d-3/-4; Termine und Beiträge: der Kern steht seit W5-5-2, das Holen im Bau-Dienst seit W5-5-3; es fehlen noch die Vorschau-Daten in der Erweiterung (W5-5-4)) · Release
 (`website-v…`; Tag erst nach grünem Merge, siehe `.github/workflows/website-release.yml`).
 
 ## Release

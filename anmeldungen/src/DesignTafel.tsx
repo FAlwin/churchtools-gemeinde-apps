@@ -15,11 +15,13 @@ import {
   abschnittFarbenVon,
   geaendertSeitVorlage,
   kontrastVerhaeltnis,
+  logoAnzeige,
   titelbildGross,
   vorlageVon,
   vorlageWechseln,
 } from '@shared/anmeldung/gestaltung';
 import { farbeSauber } from '@shared/anmeldung/farbFavoriten';
+import { ctBasis } from '@ui/ct/basis';
 import { LogoAuswahl } from './LogoAuswahl';
 import type { Favoriten } from './farbFavoriten';
 import k from './Baukasten.module.scss';
@@ -425,8 +427,8 @@ export function DesignTafel({
                 aria-pressed={eigenesZeigen}
                 onClick={() => setEigenOffen(true)}
               >
-                {g.logo === 'eigen' && g.logoUrl ? (
-                  <img src={titelbildGross(g.logoUrl, 120)} alt="" />
+                {g.logo === 'eigen' && logoAnzeige(g, ctBasis()) ? (
+                  <img src={titelbildGross(logoAnzeige(g, ctBasis())!, 120)} alt="" />
                 ) : (
                   <span className={k.leerLogo}>+</span>
                 )}
@@ -450,7 +452,7 @@ export function DesignTafel({
             {eigenesZeigen && (
               <LogoAuswahl
                 veranstaltungId={veranstaltungId}
-                gewaehlt={g.logo === 'eigen' ? g.logoUrl : null}
+                gewaehlt={g.logo === 'eigen' ? logoAnzeige(g, ctBasis()) : null}
                 onWaehlen={(url) => onGestaltung({ ...g, logo: 'eigen', logoUrl: url })}
                 onEntfernt={(url) => {
                   if (g.logoUrl === url) onGestaltung({ ...g, logo: 'keins', logoUrl: null });

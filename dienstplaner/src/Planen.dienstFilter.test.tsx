@@ -8,9 +8,10 @@ import { planAus } from '@shared/dienstplan/plan';
 import type { RohTermin } from '@shared/dienstplan/termine';
 import { leseAnsicht } from './planenAnsicht';
 import { Planen } from './Planen';
+import { keineRegel } from './zielLage.testutil';
 
 /**
- * Einzelne Dienste ausblenden (Wunsch 10, Alwin 16.11.2026): Filter-Menü, Matrix, „Personen“, „Wer wie oft?“, Handy,
+ * Einzelne Dienste ausblenden (Wunsch 10, Alwin 16.11.2026): Filter-Menü, Matrix, „Personen“, „Auswertung“, Handy,
  * Besuch von der Startseite. Der Plan kommt aus `planAus` mit rohen Terminen; die Rechnung selbst prüfen
  * `shared/dienstplan/planFilter.test.ts` und `personenRaster.test.ts`.
  *
@@ -64,6 +65,7 @@ function zeige(
   localStorage.setItem(ANSICHT, JSON.stringify(ansicht));
   return render(
     <Planen
+      ladeZauberRegeln={keineRegel}
       zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
       handy={handy}
       onNochmal={() => {}}
@@ -128,6 +130,34 @@ describe('Filter-Menü: Dienste unter der Gruppe', () => {
     expect(haken('Technik').indeterminate).toBe(false);
     expect(gemerkt().ausgeblendeteGruppen).toEqual(['3']);
     expect(screen.queryByRole('button', { name: /Technik/, expanded: true })).toBeNull();
+  });
+});
+
+describe('Filter-Menü: „Alle | Keine“ unter den Gruppen (16.12.2026)', () => {
+  const kurz = (name: string) =>
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Gruppen' })).getByRole('button', { name }),
+    );
+
+  it('„Keine“ hakt alle Gruppen und Dienste ab; danach zeigt ein Haken nur diesen Dienst', () => {
+    zeige({ ausgeblendeteDienste: [7] });
+    filter();
+    kurz('Keine');
+    expect(gemerkt().ausgeblendeteGruppen).toEqual(['3', '4']);
+    expect(gemerkt().ausgeblendeteDienste).toEqual([]);
+    expect(screen.getByText(/^Nichts eingeblendet/)).toBeTruthy();
+    fireEvent.click(haken('Technik: Bild'));
+    expect(hatZeile('Bild')).toBe(true);
+    expect(hatZeile('Ton')).toBe(false);
+  });
+
+  it('„Alle“ zeigt auch einzeln abgehakte Dienste wieder', () => {
+    zeige({ ausgeblendeteGruppen: ['4'], ausgeblendeteDienste: [7] });
+    filter();
+    kurz('Alle');
+    expect(haken('Technik: Bild').checked).toBe(true);
+    expect(haken('Musik').checked).toBe(true);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
   });
 });
 
@@ -227,17 +257,20 @@ describe('Ansicht „Personen“', () => {
   });
 });
 
-describe('„Wer wie oft?“', () => {
+describe('„Auswertung“', () => {
   it('zählt wie die Matrix: ohne den ausgeblendeten Dienst', async () => {
     zeige({ unteransicht: 'werWieOft' });
-    expect((await screen.findAllByText('Anna Test'))[0].closest('tr')!.textContent).toMatch(
-      /Ton.*Bild/,
+    fireEvent.click(await screen.findByRole('button', { name: 'Anna Test' }));
+    expect(screen.getByRole('dialog', { name: 'Anna Test' }).textContent).toMatch(
+      /2 Einsätze im Zeitraum.*Technik: Ton.*Technik: Bild/,
     );
     cleanup();
     zeige({ unteransicht: 'werWieOft', ausgeblendeteDienste: [7] });
-    const zeile = (await screen.findAllByText('Anna Test'))[0].closest('tr')!;
-    expect(zeile.textContent).not.toContain('Bild');
-    expect(zeile.textContent).toContain('Ton');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anna Test' }));
+    const fenster = screen.getByRole('dialog', { name: 'Anna Test' });
+    expect(fenster.textContent).toContain('1 Einsatz im Zeitraum (+\u00a01 Technik)');
+    expect(fenster.textContent).toContain('Technik: Ton');
+    expect(fenster.textContent).not.toContain('Bild');
   });
 });
 

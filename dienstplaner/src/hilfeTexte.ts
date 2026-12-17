@@ -45,6 +45,16 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     ],
   },
   {
+    titel: 'Auswertung',
+    punkte: [
+      'Die Überschrift wählt eine Dienstgruppe oder „Alle Gruppen zusammen“. Je Person stehen Einsätze und Verfügbarkeit nebeneinander; antippen zeigt sie Termin für Termin.',
+      'Verfügbarkeit gibt es nur für kommende Termine. Bei einem vergangenen Zeitraum stehen nur die Einsätze da.',
+      '„+ 2 Technik“ heißt: Die Person ist zusätzlich zweimal in der Technik dran.',
+      '„selten dran“: Die Person hat mindestens dreimal Ja oder Vielleicht gesagt, ist aber weniger als halb so oft eingeteilt wie die anderen im Schnitt.',
+      'Im Filter unter „Anzeige“: Entwürfe mitzählen, Pausierte zeigen, und zwei Dienste am selben Tag nur einmal zählen.',
+    ],
+  },
+  {
     titel: 'Anfrage oder direkt',
     punkte: [
       'Rahmen gestrichelt = Anfrage, durchgezogen = direkt (ohne Rückfrage zugesagt).',
@@ -64,7 +74,11 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     punkte: [
       'Regler in der Gruppenzeile: Plätze, Dienste ein/aus, Vorlage – wirkt sofort (Plätze auch über die Zeile „Plätze“ in „Personen“).',
       'Zauberstab: schlägt Personen für freie Plätze vor, als Entwurf – wer in „Verfügbarkeit“ Ja gesagt hat, kommt zuerst.',
+      'Platz sperren: freien Platz antippen, in „Wer kann?“ auf „Sperren“ – der Zauberstab lässt ihn frei, von Hand eintragen geht weiter. Das Schloss neben dem Zauberstab sperrt oder öffnet die ganze Gruppe.',
       'Stift am Namen: Vorlieben der Person – wirkt sofort.',
+      'Ziel je Person (wenn eine Planerin es unter Einstellungen › Zauberstab eingeschaltet hat): In „Personen“ steht bei „Einsätze“ z. B. „1/2“ – bisherige Einsätze im Zeitraum (Okt–Dez) von Ziel; gestrichelt = noch unter dem Mindestwert, orange = über dem Höchstwert. Der Zauberstab richtet sich danach.',
+      'Nicht zu oft hintereinander (wenn eingeschaltet): In „Personen“ und in der Matrix steht „»3“ am Namen, wenn jemand zum dritten Mal in Folge an einem Termin der Dienstgruppe dran wäre – über der eingestellten Grenze. „Wer kann?“ nennt es („schon 2 in Folge“), der Zauberstab schlägt die Person dann nicht vor.',
+      'Wichtige Termine zuerst planen (wenn eingeschaltet): Der Zauberstab füllt bestimmte Termine vor den anderen – so bekommen sie ihre Leute, bevor das Ziel oder die Folge-Grenze erreicht ist. Welche Termine, legen Stichwörter im Namen fest (Einstellungen › Zauberstab) oder die kleine Auswahl „zuerst · normal · später“ am Kopf des Termins im Zauberstab-Fenster. In Matrix und „Personen“ steht „zuerst“ bzw. „später“ im Kopf des Termins.',
     ],
   },
   {
@@ -79,7 +93,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     titel: 'Ansicht',
     punkte: [
       'Schraffiert = abwesend, rot umrandet = abwesend und trotzdem eingeteilt.',
-      'Filter: auch einzelne Dienste ausblenden.',
+      'Filter: auch einzelne Dienste ausblenden. „Keine“ hakt alles ab – dann nur anhaken, was du sehen willst.',
       'Fokus („Person hervorheben“): alle Einsätze einer Person gelb umrandet.',
     ],
   },
@@ -97,7 +111,7 @@ export const HILFE_DIENSTE: readonly HilfeAbschnitt[] = [
     titel: 'Werkzeugzeile',
     punkte: [
       'Links „Meine | Alle“, rechts Filter und „Mehr“ (drei Punkte).',
-      'Im Filter lassen sich Kalender und Terminarten ausblenden.',
+      'Im Filter lassen sich Kalender und Terminarten ausblenden, mit „Alle“ und „Keine“ auf einmal.',
       'Bei „Meine“ steht im Menü „Mehr“ der Eintrag „Teilen“: alle kommenden eigenen Dienste als PDF.',
       'Ist die Liste leer, führt „Alle Termine zeigen“ direkt zu „Alle“; „Weitere Wochen laden“ steht unter der Liste.',
     ],
@@ -111,6 +125,7 @@ export const HILFE_TERMIN: readonly HilfeAbschnitt[] = [
       'Freien Platz antippen zeigt „Wer kann?“ – dort trägst du jemanden als Entwurf ein.',
       'Belegten Platz antippen: zurückziehen oder ersetzen.',
       'Der Zauberstab in der Gruppenüberschrift plant nur diesen Termin.',
+      'Das Schloss daneben sperrt die Plätze der Gruppe an diesem Termin für den Zauberstab.',
     ],
   },
   {

@@ -13,6 +13,8 @@ import {
 } from '@shared/dienstplan/plan';
 import { entwurfVeraltet, ortSchluessel, type Entwurf } from '@shared/dienstplan/entwuerfe';
 import { freiOhneEntwurf } from '@shared/dienstplan/personenEintragen';
+import type { PlatzOrt } from '@shared/dienstplan/einteilen';
+import { istGesperrt, type Sperren } from '@shared/dienstplan/sperren';
 import type { Eingeplant } from '@shared/dienstplan/zauberstab';
 import type { AlterEntwurf } from './AlteEntwuerfeFach';
 import type { EntwuerfeDaten } from './ladeEntwuerfe';
@@ -113,8 +115,71 @@ export function entwurfsLage(
 }
 
 /**
+ * **Die gesperrten Plätze einer Dienstgruppe, wie sie der Zauberstab sieht** (Z2): `null` = es gibt keine Sperren,
+ * `'unklar'` = die Schublade ließ sich nicht laden oder der Wert ist nicht zu lesen – dann wird für die Gruppe **nichts**
+ * gefüllt (nie raten, ob etwas gesperrt ist; ein Zauberstab, der gesperrte Plätze füllt, wäre schlimmer als einer, der
+ * pausiert).
+ */
+export function sperrLage(daten: EntwuerfeDaten, gruppeId: number): Sperren | null | 'unklar' {
+  if (daten.schubladen.get(gruppeId)?.fehler) return 'unklar';
+  const s = daten.sperren.get(gruppeId) ?? null;
+  return s === 'unlesbar' ? 'unklar' : s;
+}
+
+/** Ist dieser Platz gesperrt? (`istGesperrt` – die eine Regel; unklar zählt hier als „nein“, die Aufrufer fragen `sperrLage`.) */
+export function gesperrtAm(
+  daten: EntwuerfeDaten,
+  s: PlanSpalte,
+  zl: PlanZeile,
+  p: PlanPlatz,
+): boolean {
+  const lage = sperrLage(daten, zl.dienst.dienstgruppeId ?? 0);
+  return (
+    lage !== 'unklar' &&
+    istGesperrt(lage, { eventId: s.id, serviceId: zl.dienst.id, index: p.index })
+  );
+}
+
+/**
+ * **Die Plätze, die der Zauberstab ansehen darf** – der gemeinsame Durchlauf für `zauberZeilen` und `sperrbarePlaetze`:
+ * nicht abgesagt (`nimmtEintraegeAn`), nicht vorbei, wo man den Dienst planen und die Entwürfe der Gruppe ändern darf. Der
+ * Reihe nach: Termin, Dienst, Platz – so rechnet auch der Kern. `lage`: wie es um die Sperren der Gruppe steht (`sperrLage`).
+ * `dienstId`: nur dieser Dienst der Gruppe.
+ */
+function* zauberPlaetze(
+  plan: Plan,
+  daten: EntwuerfeDaten,
+  heute: string,
+  idx: number[],
+  g: PlanGruppe,
+  dienstId?: number,
+): Generator<{
+  s: PlanSpalte;
+  zl: PlanZeile;
+  zelle: PlanPlatz[];
+  p: PlanPlatz;
+  n: number;
+  lage: Sperren | null | 'unklar';
+}> {
+  for (const i of [...idx].sort((a, b) => a - b)) {
+    const s = plan.spalten[i];
+    // Abgesagte Termine nehmen keine Einträge an (`nimmtEintraegeAn`); vergangene füllt nur der Zauberstab nicht.
+    if (!nimmtEintraegeAn(s) || s.tag < heute) continue;
+    for (const zl of g.zeilen) {
+      if (dienstId !== undefined && zl.dienst.id !== dienstId) continue;
+      if (!darfPlanen(zl, s) || !darfAendern(daten, zl)) continue;
+      const lage = sperrLage(daten, zl.dienst.dienstgruppeId ?? 0);
+      const zelle = zl.zellen[i] ?? [];
+      for (const [n, p] of zelle.entries()) yield { s, zl, zelle, p, n, lage };
+    }
+  }
+}
+
+/**
  * Die freien Plätze für den Zauberstab (E5-2): nicht abgesagt, nicht vorbei, wo man den Dienst planen und die
- * Entwürfe der Gruppe ändern darf – **ohne Entwurf** (die bleiben, wie sie sind; gezählt in `mitEntwurf`).
+ * Entwürfe der Gruppe ändern darf – **ohne Entwurf** (die bleiben, wie sie sind; gezählt in `mitEntwurf`) und **nicht
+ * gesperrt** (Z2: gesperrte freie Plätze ohne Entwurf bleiben leer und werden in `gesperrt` gezählt; ein Platz MIT Entwurf
+ * zählt weiter nur in `mitEntwurf`). Ist die Lage der Sperren einer Gruppe unklar (`sperrLage`), kommen aus ihr keine Zeilen.
  * Der Reihe nach: Termin, Dienst, Platz – so rechnet auch der Kern.
  *
  * `dienstId`: nur dieser Dienst der Gruppe (der Zauberstab in „Personen“, P2z) – dieselbe Rechnung, nur mit einem
@@ -127,45 +192,80 @@ export function zauberZeilen(
   idx: number[],
   g: PlanGruppe,
   dienstId?: number,
-): { zeilen: ZauberZeile[]; mitEntwurf: number } {
+): { zeilen: ZauberZeile[]; mitEntwurf: number; gesperrt: number } {
   const zeilen: ZauberZeile[] = [];
   let mitEntwurf = 0;
-  if (!plan || !daten) return { zeilen, mitEntwurf };
-  for (const i of [...idx].sort((a, b) => a - b)) {
-    const s = plan.spalten[i];
-    // Abgesagte Termine nehmen keine Einträge an (`nimmtEintraegeAn`); vergangene füllt nur der Zauberstab nicht.
-    if (!nimmtEintraegeAn(s) || s.tag < heute) continue;
-    for (const zl of g.zeilen) {
-      if (dienstId !== undefined && zl.dienst.id !== dienstId) continue;
-      if (!darfPlanen(zl, s) || !darfAendern(daten, zl)) continue;
-      const zelle = zl.zellen[i] ?? [];
-      zelle.forEach((p, n) => {
-        if (p.art !== 'frei') return;
-        // Ein Platz mit Entwurf bleibt, wie er ist (dieselbe Regel wie „Personen“: `freiOhneEntwurf`).
-        if (!freiOhneEntwurf(p, entwurfAmPlatz(daten, s, zl, p))) {
-          mitEntwurf++;
-          return;
-        }
-        zeilen.push({
-          schluessel: ortSchluessel({ eventId: s.id, serviceId: zl.dienst.id, index: p.index }),
-          terminId: s.id,
-          serviceId: zl.dienst.id,
-          tag: s.tag,
-          schonDa: zelle.flatMap((x) => (x.personId !== null ? [x.personId] : [])),
-          dienst: zl.dienst.name,
-          nr: n + 1,
-          von: zelle.length,
-          kopf: `${tagKurz(s.tag)} · ${s.name} · ${s.uhrzeit} Uhr`,
-          monatName: monatName(s.tag),
-          index: p.index,
-          gruppeId: zl.dienst.dienstgruppeId ?? 0,
-          gesehen: p.belegung,
-          stift: zl.planbar,
-        });
-      });
+  let gesperrt = 0;
+  if (!plan || !daten) return { zeilen, mitEntwurf, gesperrt };
+  for (const { s, zl, zelle, p, n, lage } of zauberPlaetze(plan, daten, heute, idx, g, dienstId)) {
+    if (p.art !== 'frei') continue;
+    // Ein Platz mit Entwurf bleibt, wie er ist (dieselbe Regel wie „Personen“: `freiOhneEntwurf`).
+    if (!freiOhneEntwurf(p, entwurfAmPlatz(daten, s, zl, p))) {
+      mitEntwurf++;
+      continue;
     }
+    if (lage === 'unklar') continue;
+    if (istGesperrt(lage, { eventId: s.id, serviceId: zl.dienst.id, index: p.index })) {
+      gesperrt++;
+      continue;
+    }
+    zeilen.push({
+      schluessel: ortSchluessel({ eventId: s.id, serviceId: zl.dienst.id, index: p.index }),
+      terminId: s.id,
+      serviceId: zl.dienst.id,
+      tag: s.tag,
+      schonDa: zelle.flatMap((x) => (x.personId !== null ? [x.personId] : [])),
+      dienst: zl.dienst.name,
+      nr: n + 1,
+      von: zelle.length,
+      kopf: `${tagKurz(s.tag)} · ${s.name} · ${s.uhrzeit} Uhr`,
+      terminName: s.name,
+      monatName: monatName(s.tag),
+      index: p.index,
+      gruppeId: zl.dienst.dienstgruppeId ?? 0,
+      gesehen: p.belegung,
+      stift: zl.planbar,
+    });
   }
-  return { zeilen, mitEntwurf };
+  return { zeilen, mitEntwurf, gesperrt };
+}
+
+/** Ein Platz, den das Schloss einer Dienstgruppe betrifft – mit dem Tag seines Termins (für `SperrAenderung.tage`). */
+export interface SperrPlatz {
+  ort: PlatzOrt;
+  tag: string;
+  /** Steht dort schon jemand? Im Plan sieht man dieser Sperre nichts an – die Meldung sagt es deshalb dazu. */
+  besetzt: boolean;
+}
+
+/**
+ * **Die Plätze, die das Schloss einer Dienstgruppe betrifft** (Z2): dieselben Bedingungen wie beim Zauberstab (gemeinsamer
+ * Durchlauf `zauberPlaetze`: nicht abgesagt, nicht vorbei, planen und Entwürfe ändern dürfen; dazu die Lage der Sperren nicht
+ * unklar). `bleibt` (`ZauberRegeln.sperren.bleibt`): `true` – alle Plätze der Zellen, auch besetzte (die Sperre soll auch nach
+ * einer Absage gelten); `false` – nur freie ohne Entwurf (die Sperre endet mit dem Eintrag, also gibt es für Besetztes nichts
+ * zu sperren). `dienstId`: nur dieser Dienst.
+ */
+export function sperrbarePlaetze(
+  plan: Plan | null,
+  daten: EntwuerfeDaten | null,
+  heute: string,
+  idx: number[],
+  g: PlanGruppe,
+  bleibt: boolean,
+  dienstId?: number,
+): SperrPlatz[] {
+  if (!plan || !daten) return [];
+  const aus: SperrPlatz[] = [];
+  for (const { s, zl, p, lage } of zauberPlaetze(plan, daten, heute, idx, g, dienstId)) {
+    if (lage === 'unklar') continue;
+    if (!bleibt && !freiOhneEntwurf(p, entwurfAmPlatz(daten, s, zl, p))) continue;
+    aus.push({
+      ort: { eventId: s.id, serviceId: zl.dienst.id, index: p.index },
+      tag: s.tag,
+      besetzt: p.art !== 'frei',
+    });
+  }
+  return aus;
 }
 
 /**
@@ -183,7 +283,7 @@ export function zauberEingeplant(
   for (const [k, e] of daten.entwuerfe) {
     const tag = tagJe.get(e.ort.eventId);
     if (daten.gruppeJe.get(k) !== g.gruppe.id || !tag || e.ziel.art !== 'person') continue;
-    out.push({ personId: e.ziel.personId, tag });
+    out.push({ personId: e.ziel.personId, tag, ort: k, entwurf: true });
   }
   return out;
 }

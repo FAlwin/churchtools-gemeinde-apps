@@ -167,7 +167,7 @@ export function terminAenderbar(start: Start, termin: AblaufTermin): boolean {
   );
 }
 
-/** Liefert ChurchTools alle Plätze dieses Dienstes – oder nur die eigenen? (Matrix, „Wer wie oft?“) */
+/** Liefert ChurchTools alle Plätze dieses Dienstes – oder nur die eigenen? (Matrix, „Auswertung“) */
 export function ganzSichtbar(start: Start, dienst: Dienst): boolean {
   const gruppe = start.dienstgruppen.find((g) => g.id === dienst.dienstgruppeId);
   return siehtDienstGanz(start.rechte, dienst, gruppe?.fuerAlle === true, geleiteteGruppen(start));

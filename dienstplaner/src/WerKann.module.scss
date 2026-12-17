@@ -320,3 +320,52 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+// Ziel je Person (Z1-1): „· 1/2 Okt–Dez“ hinter dem Hinweis – wie in „Personen“ (unter = gestrichelt, über = orange).
+.wer .zielUnter,
+.wer .zielUeber {
+  padding: 0 5px;
+  border-radius: var(--r-ctrl);
+  // Der Rahmen bleibt in einer Zeile, und der Zähler ist nicht rot, nur weil der Grund davor („am Tag schon …“) es ist.
+  white-space: nowrap;
+  color: var(--text);
+}
+.wer .zielUnter {
+  border: 1px dashed var(--text2);
+}
+.wer .zielUeber {
+  border: 1px solid var(--amber);
+  background: var(--amber-soft);
+}
+
+// ── Plätze sperren (Z2): die Zeile oben im Fenster ───────────────────────────────────────────────────────────────────
+.sperrZeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.sperrZu {
+  border: 1px solid var(--border);
+}
+
+.sperrText {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sperrFehler {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--red);
+  font-size: 13.5px;
+}

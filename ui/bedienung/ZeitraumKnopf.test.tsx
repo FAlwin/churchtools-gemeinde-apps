@@ -70,7 +70,7 @@ describe('ZeitraumKnopf (14.10.2026)', () => {
     expect(gedrueckt()).toBe('Feb');
   });
 
-  it('„Wer wie oft?“ (`vergangenheit`): oben die letzten 3, 6, 12 Monate statt „Ab heute“', () => {
+  it('„Auswertung“ (`rueckblick`): oben die nächsten 3 und die letzten 3, 6, 12 Monate statt „Ab heute“', () => {
     const onWahl = vi.fn();
     render(
       <ZeitraumKnopf
@@ -79,7 +79,7 @@ describe('ZeitraumKnopf (14.10.2026)', () => {
         zeile2="y"
         heute="2026-11-05"
         abHeuteZusatz="passend zur Fensterbreite"
-        vergangenheit
+        rueckblick
         onWahl={onWahl}
       />,
     );
@@ -89,6 +89,9 @@ describe('ZeitraumKnopf (14.10.2026)', () => {
     expect(screen.getByLabelText<HTMLInputElement>('von').value).toBe('2026-08-05');
     fireEvent.click(screen.getByRole('button', { name: /^Letzte 12 Monate/ }));
     expect(onWahl).toHaveBeenCalledWith({ art: 'letzte', monate: 12 });
+    fireEvent.click(screen.getByRole('button', { name: /^Zeitraum:/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Nächste 3 Monate/ }));
+    expect(onWahl).toHaveBeenLastCalledWith({ art: 'naechste', monate: 3 });
   });
 
   it('`fruehestens`/`spaetestens` sperren Monate und Jahre außerhalb (Abwesenheiten)', () => {

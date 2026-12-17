@@ -20,6 +20,29 @@ import {
 } from '@shared/dienstplan/personenAntworten';
 import type { EntwurfErgebnis } from '@shared/dienstplan/entwuerfe';
 import type { Belegung } from '@shared/dienstplan/einteilen';
+import {
+  zielText,
+  type FolgeRegel,
+  type VorrangRegel,
+  type VorrangStufe,
+  type ZielRegel,
+} from '@shared/dienstplan/zauberRegeln';
+import type { SpeicherGrund } from '@shared/ct/versionierterWert';
+import { vorrangStufe } from '@shared/dienstplan/vorrang';
+import type { FolgeLage, ZielLage } from '@shared/dienstplan/zauberstab';
+import type { ZielQuelle } from './useZielLage';
+import { einstellungenFehlerText } from './einstellungenTexte';
+import {
+  einsatzWort,
+  FOLGE_NICHT_VOLLSTAENDIG,
+  folgeGrund,
+  folgeSatz,
+  NICHT_VOLLSTAENDIG,
+  regelSatz,
+  vorrangSatz,
+  VORRANG_NICHT_GEMERKT,
+  VORRANG_STUFEN,
+} from './zielTexte';
 import { abfrageSchluessel, ladeZauberstab } from './ladeZauberstab';
 import { grundText, type EntwurfAnschluss } from './ladeEntwuerfe';
 import { vergissWerKann } from './ladeWerKann';
@@ -42,6 +65,8 @@ export interface ZauberZeile {
   von: number;
   /** Überschrift des Termins, z. B. „So, 25.10. · Gottesdienst · 10:00 Uhr“ – Zeilen mit gleichem Kopf stehen zusammen. */
   kopf: string;
+  /** Der Name des Termins allein („Gottesdienst“) – für „Wichtige Termine zuerst“ (Stichwort, Auswahl am Kopf). */
+  terminName: string;
   /** „Oktober“ – für „N× im Oktober“. */
   monatName: string;
   /** Wo der Entwurf hinkommt: `index` des Platzes, die Dienstgruppe (Schublade) und was dort jetzt steht. */
@@ -82,15 +107,51 @@ function antwortenDes(
   );
 }
 
+/** Der Grund eines misslungenen Merkens in Worten – die Regeln liegen bei den Einstellungen, also deren Worte; dazu „unlesbar“. */
+const fehlerGrund = (grund: SpeicherGrund | 'unlesbar'): string =>
+  grund === 'unlesbar'
+    ? 'Die gespeicherten Regeln sind nicht lesbar – bitte in den Einstellungen nachsehen.'
+    : einstellungenFehlerText(grund, false);
+
 /** Die Antwort aus „Verfügbarkeit“ als kurzer Text hinter dem Namen („Ja“, „Vielleicht – nur bis 12 Uhr“). */
 const antwortKurz = (k: Bewertet): string | null => (k.antwort ? antwortText(k.antwort) : null);
 
+/** Was das Band über die Regeln der Gruppe sagt (Z1-1) – gerechnet beim Laden, damit es zu den Vorschlägen passt. */
+type ZielInfo =
+  | { art: 'fehler' }
+  | {
+      art: 'an';
+      /** Das Ziel – `null`, wenn nur „Nicht zu oft hintereinander“ an ist (Z1-2). */
+      regel: ZielRegel | null;
+      folge: FolgeRegel | null;
+      /** „Wichtige Termine zuerst“ (Z1-3) – `null`, wenn aus. */
+      vorrang: VorrangRegel | null;
+      /** Die Folge kann an mindestens einem Termin nicht rechnen (Quartal nicht geladen). */
+      folgeFehlt: boolean;
+      namen: string[];
+      fehlt: string[];
+    }
+  | null;
+
+/** „noch 1 bis zum Ziel (1/2 Okt–Dez)“ – nur wer unter dem Mindestwert liegt und die Zählung kennt. */
+function zielRest(k: Bewertet): string | null {
+  const z = k.ziel;
+  if (!z || z.zahl === null || z.zahl >= z.min) return null;
+  return `noch ${z.min - z.zahl} bis zum Ziel (${zielText(z.zahl, z)} ${z.block})`;
+}
+
 /** Warum jemand eher nicht passt – die Texte von „Wer kann?“ und ChurchTools, dazu was der Lauf beiträgt. */
-function eherNichtText(k: Bewertet): string {
+function eherNichtText(k: Bewertet, zaehlen: ZielRegel['zaehlen'] = 'tag'): string {
   const h = kandidatHinweis(k);
   if (h.warnung) return h.text;
   if (k.pause) return pauseText(k.pause);
   if (k.laufGrund === 'am-tag') return 'an diesem Tag schon vorgeschlagen';
+  if (k.laufGrund === 'ziel-erreicht' && k.ziel)
+    return k.ziel.max === 0
+      ? 'laut Ziel nie vorschlagen'
+      : `schon ${k.ziel.zahl ?? 0} ${einsatzWort(k.ziel.zahl ?? 0, zaehlen)} ${k.ziel.block} (höchstens ${k.ziel.max})`;
+  if (k.laufGrund === 'zu-oft-in-folge' && k.folge && k.folge.laenge !== null)
+    return folgeGrund({ ...k.folge, laenge: k.folge.laenge }, k.folge.max);
   if (k.laufGrund === 'hoechstens') return `höchstens ${k.hoechstensImMonat}× im Monat`;
   if (k.laufGrund === 'andere-dienste' && k.antwort)
     return `Antwort gilt nicht für diesen Dienst: ${antwortText(k.antwort)}`;
@@ -98,6 +159,10 @@ function eherNichtText(k: Bewertet): string {
   if (k.frueherAbgesagt < 0) return 'hat zuvor abgesagt oder wurde herausgenommen';
   return k.hauptGrund ?? 'passt laut ChurchTools nicht';
 }
+
+/** „1 gesperrter Platz bleibt frei“ / „N gesperrte Plätze bleiben frei“. */
+const gesperrtText = (n: number) =>
+  n === 1 ? '1 gesperrter Platz bleibt frei' : `${n} gesperrte Plätze bleiben frei`;
 
 /**
  * **Das Zauberstab-Fenster** (Bauplan E5-2, Entwurf `e5-entwurf.html`, Alwin 16.10.2026): erst „Wer kann?“ für
@@ -114,12 +179,14 @@ export function ZauberstabFach({
   zeilen,
   eingeplant,
   mitEntwurf,
+  gesperrt = 0,
   uebernehmen,
   onClose,
   gruppe,
   vorlieben,
   antworten,
   personenliste,
+  ziel,
 }: {
   titel: string;
   unter: string;
@@ -128,6 +195,8 @@ export function ZauberstabFach({
   eingeplant: Eingeplant[];
   /** Freie Plätze mit Entwurf – bleiben, wie sie sind. */
   mitEntwurf: number;
+  /** Freie Plätze, die für den Zauberstab gesperrt sind (Z2) – bleiben frei. */
+  gesperrt?: number;
   uebernehmen: (
     wahlen: Wahl[],
     melde: (index: number, ergebnis: EntwurfErgebnis) => void,
@@ -144,6 +213,11 @@ export function ZauberstabFach({
   antworten?: { lader: AntwortenLader; dienstName: (id: number) => string | undefined };
   /** Die Personenliste der Dienstgruppe (PL-3): Wer an dem Termin pausiert, wird nie vorgeschlagen. Ohne Angabe keine Pause. */
   personenliste?: Personenliste | null;
+  /**
+   * Das Ziel je Person (Z1-1): dieselbe Quelle wie „Personen“ und „Wer kann?“. Das Fenster lädt die Regeln der Gruppe und
+   * die Blöcke seiner Termine mit den Kandidaten; ohne Regel – oder ohne Angabe – rechnet alles wie vorher.
+   */
+  ziel?: ZielQuelle;
 }) {
   const [zustand, setZustand] = useState<Zustand>({ art: 'laedt', fertig: 0, gesamt: 0 });
   const [versuch, setVersuch] = useState(0);
@@ -151,6 +225,16 @@ export function ZauberstabFach({
   // Die Antworten – geladen mit den Kandidaten; scheitern sie, rechnet der Zauberstab ohne und sagt es (`antwortFehler`).
   const [antw, setAntw] = useState<PersonenAntworten>(KEINE_ANTWORTEN);
   const [antwortFehler, setAntwortFehler] = useState(false);
+  // Die Regel der Gruppe beim Laden festgehalten (`lage` für den Kern, `info` fürs Band).
+  const [zielLage, setZielLage] = useState<ZielLage | undefined>(undefined);
+  const [zielInfo, setZielInfo] = useState<ZielInfo>(null);
+  const [folgeLage, setFolgeLage] = useState<FolgeLage | undefined>(undefined);
+  // „Wichtige Termine zuerst“ (Z1-3): die Regel beim Laden und die Wahlen dieses Fensters (gelten sofort, auch wenn das
+  // Merken scheitert). Die Ref ist, was die Rechnung liest – so sieht sie auch eine Wahl, die eben erst kam.
+  const [vorrangRegel, setVorrangRegel] = useState<VorrangRegel | undefined>(undefined);
+  const lokalRef = useRef(new Map<number, VorrangStufe>());
+  const [lokal, setLokal] = useState<Map<number, VorrangStufe>>(new Map());
+  const [vorrangFehler, setVorrangFehler] = useState<{ termin: string; text: string } | null>(null);
   const [wahl, setWahl] = useState<Map<string, number | null>>(new Map());
   const [hand, setHand] = useState<Set<string>>(new Set());
   const [ergebnisse, setErgebnisse] = useState<Map<string, EntwurfErgebnis>>(new Map());
@@ -178,6 +262,24 @@ export function ZauberstabFach({
   const [stiftFuer, setStiftFuer] = useState<{ id: number; name: string } | null>(null);
   const [notiz, setNotiz] = useState<string | null>(null);
   const festNachLaden = useRef<Map<string, number | null>>(new Map());
+  /** Die Stufe eines Platzes für die Reihenfolge der Rechnung – `undefined` ohne eingeschalteten Vorrang (dann rechnet alles wie vorher). */
+  const stufenFuer = (regel: VorrangRegel | undefined) =>
+    regel
+      ? (p: ZauberPlatz): VorrangStufe =>
+          lokalRef.current.get(p.terminId) ??
+          vorrangStufe(regel, {
+            id: p.terminId,
+            name: zeilen.find((z) => z.terminId === p.terminId)?.terminName ?? '',
+          })
+      : undefined;
+  /** EINE Stelle für alle Rechnungen des Fensters (erstes Rechnen, „Neu vorschlagen“, Neuladen nach dem Stift, Wahl am Termin). */
+  const rechne = (
+    p: ZauberPlatz[],
+    fest: Map<string, number | null>,
+    zl: ZielLage | undefined,
+    fl: FolgeLage | undefined,
+    vr: VorrangRegel | undefined,
+  ) => vorschlagen(p, { eingeplant, fest, ziel: zl, folge: fl, vorrang: stufenFuer(vr) });
   useEffect(() => {
     const ab = new AbortController();
     abbruch.current = ab;
@@ -198,9 +300,40 @@ export function ZauberstabFach({
           !ab.signal.aborted && setZustand({ art: 'laedt', fertig, gesamt }),
       }),
       antwortenLaden,
+      // Regeln und Blöcke der Termine – scheitert etwas, ist es „keine Wirkung“ (die Quelle wirft nie).
+      ziel && gruppe.id > 0
+        ? ziel.bereit([gruppe.id], [...new Set(zeilen.map((z) => z.tag))])
+        : Promise.resolve(),
     ]).then(
       ([m, { a, fehler }]) => {
         if (ab.signal.aborted) return;
+        const zl = ziel && gruppe.id > 0 ? ziel.lage(gruppe.id) : undefined;
+        const fl = ziel && gruppe.id > 0 ? ziel.folge(gruppe.id) : undefined;
+        const rl = ziel && gruppe.id > 0 ? ziel.regel(gruppe.id) : null;
+        const staende = zl && ziel ? zeilen.map((z) => ziel.blockStand(gruppe.id, z.tag)) : [];
+        const vr = ziel && gruppe.id > 0 ? ziel.vorrang(gruppe.id) : undefined;
+        setZielLage(zl);
+        setFolgeLage(fl);
+        setVorrangRegel(vr);
+        setZielInfo(
+          rl?.art === 'fehler'
+            ? { art: 'fehler' }
+            : rl?.art === 'an'
+              ? {
+                  art: 'an',
+                  regel: rl.regel.an ? rl.regel : null,
+                  folge: rl.folge ?? null,
+                  vorrang: rl.vorrang ?? null,
+                  folgeFehlt: !!fl && zeilen.some((z) => !fl.sicht(z.tag).vollstaendig),
+                  namen: [...new Set(staende.flatMap((b) => (b ? [b.block.name] : [])))],
+                  fehlt: [
+                    ...new Set(
+                      staende.flatMap((b) => (b && b.lage !== 'da' ? [b.block.name] : [])),
+                    ),
+                  ],
+                }
+              : null,
+        );
         const p = zeilen.map((z) => ({
           ...z,
           roh: m.get(abfrageSchluessel(z.terminId, z.serviceId)) ?? [],
@@ -211,7 +344,7 @@ export function ZauberstabFach({
         setAntw(a);
         setAntwortFehler(fehler);
         const fest = festNachLaden.current;
-        setWahl(vorschlagen(p, { eingeplant, fest }));
+        setWahl(rechne(p, fest, zl, fl, vr));
         setHand(new Set(fest.keys()));
         setZustand({ art: 'pruefen' });
       },
@@ -231,14 +364,32 @@ export function ZauberstabFach({
     for (const q of plaetze) {
       const person = wahl.get(q.schluessel);
       if (q.schluessel !== p.schluessel && person != null)
-        andere.push({ personId: person, tag: q.tag });
+        andere.push({ personId: person, tag: q.tag, ort: q.schluessel });
     }
-    return bewerte(p, andere);
+    return bewerte(p, andere, { ziel: zielLage, folge: folgeLage });
   };
 
   const neuVorschlagen = () => {
     const fest = new Map([...hand].map((k) => [k, wahl.get(k) ?? null] as const));
-    setWahl(vorschlagen(plaetze, { eingeplant, fest }));
+    setWahl(rechne(plaetze, fest, zielLage, folgeLage, vorrangRegel));
+  };
+
+  /**
+   * Eine Wahl am Kopf eines Termins: wirkt **sofort** (neu rechnen, die von Hand gewählten Namen bleiben fest) und wird
+   * gemerkt. Scheitert das Merken, gilt sie im Fenster weiter – mit dem Grund darunter.
+   */
+  const waehleVorrang = (z: ZauberZeile, stufe: VorrangStufe) => {
+    lokalRef.current.set(z.terminId, stufe);
+    setLokal(new Map(lokalRef.current));
+    setVorrangFehler(null);
+    const fest = new Map([...hand].map((k) => [k, wahl.get(k) ?? null] as const));
+    setWahl(rechne(plaetze, fest, zielLage, folgeLage, vorrangRegel));
+    if (!ziel) return;
+    void ziel
+      .vorrangWaehlen(gruppe.id, { id: z.terminId, name: z.terminName, tag: z.tag }, stufe)
+      .then((r) => {
+        if (!r.ok) setVorrangFehler({ termin: z.kopf, text: fehlerGrund(r.grund) });
+      });
   };
 
   const waehle = (k: string, person: number | null) => {
@@ -246,6 +397,7 @@ export function ZauberstabFach({
     setHand((alt) => new Set(alt).add(k));
   };
 
+  const zaehlen = zielInfo?.art === 'an' ? (zielInfo.regel?.zaehlen ?? 'tag') : 'tag';
   const zeilenMitOptionen = plaetze.map((p) => ({ p, opts: optionen(p) }));
   const wahlen: Wahl[] = zeilenMitOptionen.flatMap(({ p, opts }) => {
     const person = wahl.get(p.schluessel);
@@ -277,12 +429,12 @@ export function ZauberstabFach({
   };
 
   // Nach Terminen geordnet (die Zeilen kommen schon sortiert).
-  const gruppen: { kopf: string; zeilen: typeof zeilenMitOptionen }[] = [];
+  const gruppen: { kopf: string; zeile: ZauberZeile; zeilen: typeof zeilenMitOptionen }[] = [];
   for (const z of zeilenMitOptionen) {
-    const kopf = zeilen.find((x) => x.schluessel === z.p.schluessel)!.kopf;
+    const zeile = zeilen.find((x) => x.schluessel === z.p.schluessel)!;
     const letzte = gruppen.at(-1);
-    if (letzte?.kopf === kopf) letzte.zeilen.push(z);
-    else gruppen.push({ kopf, zeilen: [z] });
+    if (letzte?.kopf === zeile.kopf) letzte.zeilen.push(z);
+    else gruppen.push({ kopf: zeile.kopf, zeile, zeilen: [z] });
   }
   const zeileVon = (k: string) => zeilen.find((x) => x.schluessel === k)!;
   const zeigtListe =
@@ -324,10 +476,45 @@ export function ZauberstabFach({
               Plätze, an denen schon ein Entwurf liegt, bleiben, wie sie sind.
             </p>
           )}
+          {gesperrt > 0 && <p className={styles.hinweis}>{gesperrtText(gesperrt)}</p>}
         </>
       )}
 
       {notiz && <p className={styles.notiz}>{notiz}</p>}
+
+      {zielInfo && zustand.art !== 'laedt' && (
+        <p className={styles.hinweis} role="status">
+          {zielInfo.art === 'fehler'
+            ? 'Regeln der Gruppe nicht lesbar – der Zauberstab rechnet gerade ohne eigene Regeln, wie in ChurchTools.'
+            : `Eigene Regeln: ${[
+                zielInfo.regel
+                  ? `${regelSatz(zielInfo.regel)} (${zielInfo.namen.join(', ')})`
+                  : null,
+                zielInfo.folge ? folgeSatz(zielInfo.folge.max) : null,
+                zielInfo.vorrang ? vorrangSatz(zielInfo.vorrang.woerter) : null,
+              ]
+                .filter((t) => t !== null)
+                .join(' · ')}`}
+        </p>
+      )}
+      {zielInfo?.art === 'an' && zielInfo.fehlt.length > 0 && zustand.art !== 'laedt' && (
+        <p className={styles.hinweis} role="status">
+          {zielInfo.fehlt.map((n) => NICHT_VOLLSTAENDIG({ name: n })).join('; ')} – das Ziel greift
+          gerade nicht.
+        </p>
+      )}
+
+      {zielInfo?.art === 'an' && zielInfo.folgeFehlt && zustand.art !== 'laedt' && (
+        <p className={styles.hinweis} role="status">
+          {FOLGE_NICHT_VOLLSTAENDIG} – „Nicht zu oft hintereinander“ greift gerade nicht.
+        </p>
+      )}
+
+      {vorrangFehler && zustand.art !== 'laedt' && (
+        <p className={styles.hinweis} role="status">
+          {VORRANG_NICHT_GEMERKT} ({vorrangFehler.termin}: {vorrangFehler.text})
+        </p>
+      )}
 
       {antwortFehler && zustand.art !== 'laedt' && (
         <p className={styles.hinweis} role="status">
@@ -364,6 +551,7 @@ export function ZauberstabFach({
                   sie sind
                 </span>
               )}
+              {gesperrt > 0 && <span className={styles.leise}> · {gesperrtText(gesperrt)}</span>}
               <small>Nichts wird gesendet: „Übernehmen“ legt Entwürfe an.</small>
             </p>
           )}
@@ -380,7 +568,30 @@ export function ZauberstabFach({
 
           {gruppen.map((g) => (
             <section key={g.kopf} className={styles.termin} aria-label={g.kopf}>
-              <h4>{g.kopf}</h4>
+              <header className={styles.terminKopf}>
+                <h4>{g.kopf}</h4>
+                {vorrangRegel && (
+                  <select
+                    className={styles.vorrang}
+                    aria-label={`Reihenfolge – ${g.kopf}`}
+                    value={
+                      lokal.get(g.zeile.terminId) ??
+                      vorrangStufe(vorrangRegel, {
+                        id: g.zeile.terminId,
+                        name: g.zeile.terminName,
+                      })
+                    }
+                    disabled={zustand.art !== 'pruefen'}
+                    onChange={(e) => waehleVorrang(g.zeile, e.target.value as VorrangStufe)}
+                  >
+                    {VORRANG_STUFEN.map((s) => (
+                      <option key={s.stufe} value={s.stufe}>
+                        {s.text}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </header>
               {g.zeilen.map(({ p, opts }) => {
                 const z = zeileVon(p.schluessel);
                 const person = wahl.get(p.schluessel) ?? null;
@@ -414,6 +625,7 @@ export function ZauberstabFach({
                           {passt.map((o) => (
                             <option key={o.personId} value={o.personId}>
                               {o.name} ({o.imMonat}×){antwortKurz(o) ? ` – ${antwortKurz(o)}` : ''}
+                              {zielRest(o) ? ` – ${zielRest(o)}` : ''}
                             </option>
                           ))}
                         </optgroup>
@@ -422,7 +634,7 @@ export function ZauberstabFach({
                         <optgroup label="Passt eher nicht">
                           {eher.map((o) => (
                             <option key={o.personId} value={o.personId}>
-                              {o.name} – {eherNichtText(o)}
+                              {o.name} – {eherNichtText(o, zaehlen)}
                               {antwortKurz(o) && o.laufGrund !== 'andere-dienste'
                                 ? ` (${antwortKurz(o)})`
                                 : ''}
@@ -464,8 +676,8 @@ export function ZauberstabFach({
                             ? 'Niemand Passendes frei – frei lassen oder bewusst jemanden wählen.'
                             : 'bleibt frei'
                           : gewaehlt && !gewaehlt.passt
-                            ? `Achtung: ${eherNichtText(gewaehlt)}`
-                            : `${gewaehlt?.imMonat ?? 0}× im ${z.monatName} eingeteilt${gewaehlt && antwortKurz(gewaehlt) ? ` · ${antwortKurz(gewaehlt)}` : ''} · bekommt beim Senden eine Anfrage`}
+                            ? `Achtung: ${eherNichtText(gewaehlt, zaehlen)}`
+                            : `${gewaehlt?.imMonat ?? 0}× im ${z.monatName} eingeteilt${gewaehlt && antwortKurz(gewaehlt) ? ` · ${antwortKurz(gewaehlt)}` : ''}${gewaehlt && zielRest(gewaehlt) ? ` · ${zielRest(gewaehlt)}` : ''} · bekommt beim Senden eine Anfrage`}
                     </small>
                   </div>
                 );

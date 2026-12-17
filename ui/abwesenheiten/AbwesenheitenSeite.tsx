@@ -11,6 +11,7 @@ import { useNeuAnlegen } from '../bedienung/NeuAnlegen';
 import { ZeitraumKnopf } from '../bedienung/ZeitraumKnopf';
 import { ZeitraumLeiste } from '../bedienung/ZeitraumLeiste';
 import { FilterKnopf } from '../bedienung/FilterKnopf';
+import { alleKeine, type FilterOption } from '../bedienung/filterAbschnitt';
 import { Segment } from '../bedienung/Segment';
 import { AnsichtWahl } from '../bedienung/AnsichtWahl';
 import { Etikett } from '../bedienung/Etikett';
@@ -363,6 +364,7 @@ export function AbwesenheitenSeite({
     [artenVorgabe, alleEvents],
   );
   const knoepfe = useMemo(() => knoepfeAus(arten, alleEvents), [arten, alleEvents]);
+  const artOptionen: FilterOption[] = knoepfe.map((k) => ({ wert: k.id, text: k.name }));
   // Noch nichts gemerkt: die Wahl der alten Art („nur Gottesdienst“) einmal umrechnen – gespeichert wird erst beim
   // ersten Häkchen, bis dahin gilt die Umrechnung bei jedem Öffnen gleich.
   const ausgeblendet = aus ?? ausgeblendetAusAlterWahl(filter.alteWahl(), knoepfe);
@@ -379,11 +381,10 @@ export function AbwesenheitenSeite({
   /** In „Zusagen“ nur Termine mit Diensten einer Zusagen-Gruppe; ist sie nicht zu ermitteln (`null`), stehen alle da. */
   const zeigtTermin = (e: AbsenceEvent): boolean =>
     !imZusagenBlatt || zusagenJeTermin === null || (!!zusagenJeTermin && zusagenJeTermin.has(e.id));
-  const zeitraumEvents = filtereTermine(
-    alleEvents.filter((e) => e.date >= ab && e.date <= grenzen.bis && zeigtTermin(e)),
-    ausgeblendet,
-    arten,
+  const ungefiltert = alleEvents.filter(
+    (e) => e.date >= ab && e.date <= grenzen.bis && zeigtTermin(e),
   );
+  const zeitraumEvents = filtereTermine(ungefiltert, ausgeblendet, arten);
   const monatsGruppen = [...new Set(zeitraumEvents.map((e) => monatVon(e.date)))].map((m) => ({
     monat: m,
     events: zeitraumEvents.filter((e) => monatVon(e.date) === m),
@@ -1037,9 +1038,10 @@ export function AbwesenheitenSeite({
               abschnitte={[
                 {
                   titel: 'Veranstaltungen',
-                  optionen: knoepfe.map((k) => ({ wert: k.id, text: k.name })),
+                  optionen: artOptionen,
                   aus: ausgeblendet,
                   onAus: setzeAusgeblendet,
+                  kurz: alleKeine(artOptionen, ausgeblendet, setzeAusgeblendet),
                 },
               ]}
             />
@@ -1096,7 +1098,9 @@ export function AbwesenheitenSeite({
             <div className={styles.leer}>
               {zusagenLaedt
                 ? 'Termine mit Diensten werden geladen …'
-                : 'Kein Termin in diesem Zeitraum.'}
+                : ungefiltert.length > 0
+                  ? 'Nichts eingeblendet – über „Filter“ eine Veranstaltung wieder anhaken.'
+                  : 'Kein Termin in diesem Zeitraum.'}
             </div>
           </div>
         )}

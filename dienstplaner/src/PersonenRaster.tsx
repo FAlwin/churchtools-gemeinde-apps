@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { closestCenter, DndContext, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Icon } from '@ui/icons/icons';
 import { modusWort } from '@shared/dienstplan/modusVorgabe';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { useZiehSensoren } from '@ui/bedienung/useZiehSensoren';
 import { innerScrollOnly, resetViewportAfterDrag } from '@ui/bedienung/dndAutoScroll';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -38,8 +39,12 @@ import { VorgabeKnopf, ZauberKnopf } from './PlanAnsicht';
 import { ANZAHL_FARBEN } from './personenFarben';
 import { blockSchluessel, type Sicht } from './planSicht';
 import { useBisUnten } from './useBisUnten';
+import type { ZielQuelle } from './useZielLage';
+import { FOLGE_NICHT_VOLLSTAENDIG } from './zielTexte';
 import { usePersonenDaten } from './usePersonenDaten';
 import { usePersonenAntworten } from './usePersonenAntworten';
+import { Etikett } from '@ui/bedienung/Etikett';
+import { VorrangEtiketten } from './VorrangEtiketten';
 import planen from './Planen.module.scss';
 import styles from './PersonenRaster.module.scss';
 
@@ -138,16 +143,22 @@ function GastTag({ g, onKlick }: { g: RasterGast; onKlick?: () => void }) {
 function Legende({
   tags,
   mitFarben,
+  mitFolge,
+  mitVorrang,
 }: {
   tags: { name: string; kuerzel: string }[];
   mitFarben: boolean;
+  /** Eine gezeigte Dienstgruppe hat „Nicht zu oft hintereinander“ an (Z1-2). */
+  mitFolge: boolean;
+  /** Im Kopf eines Termins steht „zuerst“ oder „später“ (Z1-3). */
+  mitVorrang: boolean;
 }) {
   return (
     <div
       className={styles.legende}
       role="group"
       aria-label={
-        tags.length === 0
+        tags.length === 0 && !mitFolge && !mitVorrang
           ? 'Legende zu den Farben'
           : mitFarben
             ? 'Legende zu den Farben und Tags'
@@ -155,6 +166,26 @@ function Legende({
       }
     >
       {mitFarben && <FarbLegende />}
+      {mitFolge && (
+        <span className={styles.legendeZeile}>
+          <span className={styles.legendeEintrag}>
+            <span className={styles.folge}>»3</span>
+            zu oft hintereinander, hier der 3. Termin in Folge
+          </span>
+        </span>
+      )}
+      {mitVorrang && (
+        <span className={styles.legendeZeile}>
+          <span className={styles.legendeEintrag}>
+            <Etikett ton="blau">zuerst</Etikett>
+            wird beim automatischen Planen zuerst gefüllt
+          </span>
+          <span className={styles.legendeEintrag}>
+            <Etikett>später</Etikett>
+            zuletzt
+          </span>
+        </span>
+      )}
       {tags.length > 0 && (
         <span className={styles.legendeZeile}>
           <span className={styles.legendeTitel}>Tags:</span>
@@ -262,6 +293,7 @@ export function PersonenRaster({
   lader,
   antwortenLader,
   farbe,
+  ziel,
 }: {
   sicht: Sicht;
   /** Lädt Mitglieder und Abwesenheiten – ohne bleibt es bei den Eingeteilten. */
@@ -270,6 +302,8 @@ export function PersonenRaster({
   antwortenLader?: AntwortenLader;
   /** Die Farbe eines Dienstes (`personenFarben.ts`). */
   farbe: (dienstId: number) => number;
+  /** Das Ziel je Person (Z1-1): In Blöcken einer Dienstgruppe mit Regel zeigt „Einsätze“ „1/2“ statt der Zahl. */
+  ziel?: ZielQuelle;
 }) {
   const { plan, spalten, gruppen, zugeklappt, onUmschalten } = sicht;
   const bisUnten = useBisUnten();
@@ -304,6 +338,22 @@ export function PersonenRaster({
     ),
   ];
   const antw = usePersonenAntworten(antwortenLader, antwortGruppen);
+
+  // Das Ziel je Person (Z1-1): Regeln der Gruppen und der Block des ersten gezeigten Termins – dieselbe Quelle wie „Wer kann?“.
+  const zielBereit = ziel?.bereit;
+  const folgeBereit = ziel?.folgeBereit;
+  const zielGruppen = antwortGruppen.join(',');
+  const zielTag = spalten.length ? plan.spalten[spalten[0]]?.tag : undefined;
+  // „Nicht zu oft hintereinander“ (Z1-2) zeigt sich an JEDEM gezeigten Termin – ihre Quartale kommen für alle Tage.
+  const alleTage = spalten.map((i) => plan.spalten[i]?.tag ?? '').join(',');
+  useEffect(() => {
+    if (zielBereit && zielTag && zielGruppen !== '')
+      void zielBereit(zielGruppen.split(',').map(Number), [zielTag]);
+  }, [zielBereit, zielGruppen, zielTag]);
+  useEffect(() => {
+    if (folgeBereit && alleTage !== '' && zielGruppen !== '')
+      void folgeBereit(zielGruppen.split(',').map(Number), alleTage.split(',').filter(Boolean));
+  }, [folgeBereit, zielGruppen, alleTage]);
 
   // Das Fenster zu einem Klick: Warnung (mit „Trotzdem eintragen“) oder „Dienst voll“.
   const [fenster, setFenster] = useState<
@@ -356,6 +406,15 @@ export function PersonenRaster({
     );
   }
   const termine = spalten.map((i) => plan.spalten[i]);
+  // Eine gezeigte Dienstgruppe hat „Nicht zu oft hintereinander“ an: erst dann steht die Zeile in der Legende (Z1-2).
+  const mitFolge =
+    !!ziel &&
+    raster.blocks.some(
+      (b) => b.dienst.dienstgruppeId !== null && ziel.folge(b.dienst.dienstgruppeId) !== undefined,
+    );
+  // „zuerst“/„später“ im Terminkopf (Z1-3) – die Legende steht nur da, wo auch ein Etikett zu sehen ist.
+  const vorrangJe = spalten.map((i) => sicht.vorrang?.(i, gruppen) ?? []);
+  const mitVorrang = vorrangJe.some((m) => m.length > 0);
   // Die Zeile der Matrix zu jedem Block – der Platz, auf den eingetragen wird, gehört zu ihr.
   const diensteDa = rasterDienste(plan, spalten, gruppen);
   const zeileJe = new Map<number, PlanZeile>(diensteDa.map((x) => [x.zeile.dienst.id, x.zeile]));
@@ -596,9 +655,86 @@ export function PersonenRaster({
     </button>
   );
 
+  /** „Einsätze“: bei einer Dienstgruppe mit Ziel „1/2“ (`ziel.anzeige`), sonst die Zahl wie bisher. */
+  const einsaetzeZelle = (b: RasterBlock, r: RasterZeile) => {
+    const g = b.dienst.dienstgruppeId;
+    const za =
+      ziel && g !== null && termine.length > 0 ? ziel.anzeige(g, r.personId, termine[0].tag) : null;
+    if (!za) return <td className={styles.einsaetze}>{r.einsaetze}</td>;
+    return (
+      <td className={styles.einsaetze} title={za.titel}>
+        <span
+          className={
+            za.stand === 'unter'
+              ? styles.zielUnter
+              : za.stand === 'ueber'
+                ? styles.zielUeber
+                : undefined
+          }
+          data-ziel={za.stand}
+        >
+          {za.text}
+        </span>
+      </td>
+    );
+  };
+
+  /** „»3“ am Dienst-Tag: der dritte Termin in Folge bei höchstens 2 (Z1-2) – nur an einer Einteilung, nur über der Grenze. */
+  const folgeMarke = (b: RasterBlock, r: RasterZeile, pos: number) => {
+    const g = b.dienst.dienstgruppeId;
+    const zustand = r.zellen[pos].zustand;
+    if (!ziel || g === null || !zustand || zustand === 'zurueck') return null;
+    const f = ziel.folgeAnzeige(g, r.personId, termine[pos].tag);
+    if (!f) return null;
+    return (
+      <span className={styles.folge} role="img" aria-label={f.titel} title={f.titel}>
+        {f.text}
+      </span>
+    );
+  };
+
+  /** „Termine in Folge nicht vollständig geladen“ mit „Nochmal“ – wenn ein Quartal an einem gezeigten Tag nicht ankam. */
+  const folgeHinweis = (b: RasterBlock) => {
+    const g = b.dienst.dienstgruppeId;
+    if (!ziel || g === null) return null;
+    const tag = termine.find((t) => ziel.folgeStand(g, t.tag)?.lage === 'fehler')?.tag;
+    if (!tag) return null;
+    return (
+      <span className={styles.blockFehler} role="alert">
+        {FOLGE_NICHT_VOLLSTAENDIG}
+        <TextKnopf kompakt onClick={() => ziel.nochmal(g, tag)}>
+          Nochmal
+        </TextKnopf>
+      </span>
+    );
+  };
+
+  /** Der stille Hinweis „Ziel Okt–Dez“ im Blockkopf – und „Nochmal“, wenn der Block nicht ankam. */
+  const zielHinweis = (b: RasterBlock) => {
+    const g = b.dienst.dienstgruppeId;
+    const st = ziel && g !== null && termine.length > 0 ? ziel.blockStand(g, termine[0].tag) : null;
+    if (!ziel || g === null || !st) return null;
+    if (st.lage === 'fehler')
+      return (
+        <span className={styles.blockFehler} role="alert">
+          Einsätze {st.block.name} nicht vollständig geladen
+          <TextKnopf kompakt onClick={() => ziel.nochmal(g, termine[0].tag)}>
+            Nochmal
+          </TextKnopf>
+        </span>
+      );
+    const danach = termine.find((t) => t.tag > st.block.bis);
+    return (
+      <span className={styles.blockHinweis}>
+        Ziel {st.block.name}
+        {danach && ` · ab ${danach.tag.slice(8, 10)}.${danach.tag.slice(5, 7)}. neu`}
+      </span>
+    );
+  };
+
   const zellen = (b: RasterBlock, r: RasterZeile) => (
     <>
-      <td className={styles.einsaetze}>{r.einsaetze}</td>
+      {einsaetzeZelle(b, r)}
       {r.zellen.map((z, pos) => {
         const a = aktionFuer(b, r, pos);
         const antwort = z.antwort ? zellenText(z.antwort, !!z.abwesend) : null;
@@ -658,6 +794,7 @@ export function PersonenRaster({
             )}
             {antwort && <span className={styles.vorleser}>{antwort}</span>}
             <Zelle z={z} dienst={b.dienst.name} farbe={farbe(b.dienst.id)} />
+            {folgeMarke(b, r, pos)}
           </td>
         );
       })}
@@ -737,6 +874,8 @@ export function PersonenRaster({
             {antwortenLader && !antw.laedt && !antw.fehler && b.antworten === 'nichtSichtbar' && (
               <span className={styles.blockHinweis}>Antworten nicht sichtbar</span>
             )}
+            {zielHinweis(b)}
+            {folgeHinweis(b)}
             {b.mitgliederVerborgen && (
               <span className={styles.blockHinweis}>
                 Mitglieder einer Gruppe nicht sichtbar – es stehen nur die Eingeteilten da
@@ -850,6 +989,8 @@ export function PersonenRaster({
           const text = plaetzeZelleText(p);
           const abgesagt = termine[pos].abgesagt;
           const oeffnen = zl ? sicht.onPlatz?.(spalten[pos], zl) : undefined;
+          // Ein Schloss, wenn an diesem Termin ein freier Platz ohne Entwurf für den Zauberstab gesperrt ist (Z2).
+          const zu = (zl ? sicht.platzSperren?.(spalten[pos], zl)?.gesperrt : 0) ?? 0;
           const tag = (
             <span
               className={`${styles.tag}${p.frei > 0 && !abgesagt ? ' ' + styles.offenTag : ''}`}
@@ -860,6 +1001,16 @@ export function PersonenRaster({
               }
             >
               <span className={styles.tagText}>{text}</span>
+              {zu > 0 && (
+                <span
+                  className={styles.tagSchloss}
+                  role="img"
+                  aria-label={`${zu} gesperrt`}
+                  title="Für den Zauberstab gesperrt"
+                >
+                  <Icon name="lock" size={11} />
+                </span>
+              )}
             </span>
           );
           return (
@@ -873,7 +1024,7 @@ export function PersonenRaster({
                 <button
                   type="button"
                   className={styles.plaetzeKnopf}
-                  aria-label={`Plätze ${b.dienst.name} am ${tagKurz(termine[pos].tag)}: ${text} – ändern`}
+                  aria-label={`Plätze ${b.dienst.name} am ${tagKurz(termine[pos].tag)}: ${text}${zu > 0 ? `, ${zu} gesperrt` : ''} – ändern`}
                 >
                   {tag}
                 </button>
@@ -904,10 +1055,15 @@ export function PersonenRaster({
       {neuFehler && <FehlerKasten fehler={neuFehler} onNochmal={neuLaden} />}
       {antw.fehler && <FehlerKasten fehler={antw.fehler} onNochmal={antw.neuLaden} />}
       {antw.neuFehler && <FehlerKasten fehler={antw.neuFehler} onNochmal={antw.neuLaden} />}
-      {(raster.antwortZahlen.some((z) => z !== null) || raster.tagLegende.length > 0) && (
+      {(raster.antwortZahlen.some((z) => z !== null) ||
+        raster.tagLegende.length > 0 ||
+        mitFolge ||
+        mitVorrang) && (
         <Legende
           tags={raster.tagLegende}
           mitFarben={raster.antwortZahlen.some((z) => z !== null)}
+          mitFolge={mitFolge}
+          mitVorrang={mitVorrang}
         />
       )}
       {/* Ziehen (PL-2): nur im Modus „Liste bearbeiten“ tragen die Zeilen einen Griff; ohne ihn bleibt der Rahmen leer. */}
@@ -946,6 +1102,7 @@ export function PersonenRaster({
                     <b>{tagKurz(s.tag)}</b>
                     {s.name}
                     <i>{s.abgesagt ? 'abgesagt' : `${s.uhrzeit} Uhr`}</i>
+                    <VorrangEtiketten marken={vorrangJe[pos]} />
                     {raster.antwortZahlen[pos] && (
                       <b className={styles.antwortZahl}>{zahlenText(raster.antwortZahlen[pos])}</b>
                     )}

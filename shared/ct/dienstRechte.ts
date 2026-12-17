@@ -84,7 +84,7 @@ export function darfDienstPlanen(
  * Prüfung mit drei Rollen): ChurchTools gibt alle Plätze eines Dienstes heraus, wenn die Dienstgruppe für
  * alle sichtbar ist (`viewAll`), wenn man sie sehen oder bearbeiten darf, oder wenn man eine
  * ChurchTools-Gruppe des Dienstes leitet. Sonst kommen nur die **eigenen** Einträge – eine Matrix daraus
- * zeigte die übrigen Plätze als „nicht vorgesehen“, und „Wer wie oft?“ ließe Leute aus. Termin-Admin zählt
+ * zeigte die übrigen Plätze als „nicht vorgesehen“, und „Auswertung“ ließe Leute aus. Termin-Admin zählt
  * hier nicht: Die Matrix-Zeile reicht über viele Termine.
  */
 export function siehtDienstGanz(

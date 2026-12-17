@@ -9,9 +9,15 @@
  * 3. `bauStand` – `ok: false` bricht ab. **Blockierende Warnungen** (`unlesbar`: eine Seite oder das Menü ist gerade nicht lesbar)
  *    brechen ebenfalls ab, **ohne zu schreiben**: Sonst verschwände die Seite von der Website, nur weil ChurchTools gestottert hat
  *    („vorübergehend ist nicht ungültig“). Alles andere sind Hinweise, es wird gebaut.
- * 4. Zeitzone der Gemeinde, `websiteBauen`.
+ * 4. Zeitzone der Gemeinde, **Beiträge und Termine holen** (`inhalteHolen`, W5-5-3: ohne Anmeldung, nur was eine Seite zeigt),
+ *    `websiteBauen`. Scheitert das Holen – Fehler, unlesbare Antwort, nicht öffentlicher Kalender –, bricht der Lauf ab, **ohne zu
+ *    schreiben**: Eine leere Liste aus einem Aussetzer ließe Beiträge und Termine von der Website verschwinden.
  * 5. **Unverändert?** Gleicher Fingerabdruck wie beim letzten Bau **und** `aktuell` ist da → nichts tun, nichts holen (außer beim erzwungenen Neubau `erzwingen`: dort entfällt der Vergleich). (Fehlt
  *    `aktuell`, wird neu gebaut – sonst bliebe die Website nach einem gelöschten Ordner für immer leer.)
+ *    **Es gibt keinen zweiten Fingerabdruck für Beiträge und Termine:** Der Fingerabdruck von `websiteBauen` geht über alles
+ *    Gerenderte samt Bildliste und enthält damit genau die gezeigten Beiträge und Termine. Ein Abdruck der Rohdaten würde bei
+ *    Unsichtbarem (anderer Verfasser, weitere Termine hinter der Anzahl, wechselnde Bildreihenfolge) einen kompletten Upload
+ *    auslösen. Rückt „heute“ um Mitternacht weiter, ändert sich die Liste – der nächste Takt baut dann von selbst neu.
  * 6. Alles in `.neu-<zeit>` schreiben (Dateien, Bilder, Schriften, Lizenzen); erst wenn es ganz da ist, tauschen. Scheitert etwas,
  *    wird `.neu-<zeit>` gelöscht und `aktuell` bleibt unberührt.
  *
@@ -30,13 +36,15 @@ import {
   type ModulPort,
 } from '@shared/ct/modulDaten';
 import { CtFehler, type CtVerbindung } from '@shared/ct/ctVerbindung';
-import { zeitzoneAusKonfig } from '@shared/ct/zeit';
+import { heuteImKalender, zeitzoneAusKonfig } from '@shared/ct/zeit';
 import { bauStand, blockierendeWarnungen } from '@shared/website/bau/bauStand';
 import { websiteBauen, type BauErgebnis } from '@shared/website/bau/websiteBauen';
 import { ctBildAdresse } from '@shared/website/bilder';
 import { kuerzelLesen, kuerzelVeroeffentlicht } from '@shared/website/einrichten';
 import type { OnlineKategorie } from '@shared/website/freigabe';
 import { juengsteFreigabe } from '@shared/website/bauStatus';
+import { InhalteUnlesbar } from '@shared/website/beitraegeTermine';
+import { KalenderNichtOeffentlich, inhalteHolen } from '@shared/website/inhalteHolen';
 import { websiteLesen } from '@shared/website/speicher';
 import type { Einstellungen } from './einstellungen';
 import {
@@ -85,7 +93,7 @@ export interface StandDatei {
 export interface LaufUmgebung {
   einstellungen: Pick<Einstellungen, 'basis' | 'gruppe' | 'zielOrdner' | 'noindex'>;
   /** Die Verbindung zu ChurchTools (Lese-Konto). Der Lauf braucht davon nur Lesendes. */
-  ct: Pick<CtVerbindung, 'modulPort' | 'roh' | 'datei' | 'daten'>;
+  ct: Pick<CtVerbindung, 'modulPort' | 'roh' | 'datei' | 'daten' | 'oeffentlich'>;
   /** Inhalt von `shared/website/website.css` und `website.js` (Standard: von der Platte, `standardQuellen`). */
   cssText: string;
   skriptText: string;
@@ -294,17 +302,21 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
         { hinweise: stand.warnungen.filter((w) => !blockiert.includes(w)).map((w) => w.text) },
       );
 
-    // 4. Zeitzone, bauen. Vergangene Termine wären hier VOR dem Bau auszusortieren (der Renderer kennt keine Uhr) –
-    //    sobald Termine hereinkommen (W5-5), geschieht das an dieser Stelle, vor `websiteBauen`.
+    // 4. Zeitzone, Beiträge und Termine (ohne Anmeldung; „heute“ in der Zeitzone der Gemeinde), bauen. Der Renderer kennt keine
+    //    Uhr: Der Tag kommt von hier, vergangene Tage sortiert schon der Abruf aus (`from=heute`).
     const zeitzone = zeitzoneAusKonfig(await u.ct.roh('/config')) ?? STANDARD_ZEITZONE;
     zeitzoneGelesen = zeitzone;
+    const inhalte = await inhalteHolen(stand.seiten, {
+      holen: (pfad) => u.ct.oeffentlich(pfad),
+      heute: heuteImKalender(new Date(jetzt()), zeitzone),
+    });
     const bau = websiteBauen(stand, {
       cssText: u.cssText,
       skriptText: u.skriptText,
       zeitzone,
       noindex: u.einstellungen.noindex || undefined,
-      beitraege: [],
-      termine: [],
+      beitraege: inhalte.beitraege,
+      termine: inhalte.termine,
       sliderFolien: [],
       livestream: undefined,
     });
@@ -352,6 +364,10 @@ export async function lauf(u: LaufUmgebung): Promise<LaufErgebnis> {
     });
   } catch (e) {
     if (neu) await rm(neu, { recursive: true, force: true }).catch(() => undefined);
+    // `InhalteUnlesbar` sagt schon „die bisherige Website bleibt“, `KalenderNichtOeffentlich` nennt, was zu tun ist.
+    if (e instanceof InhalteUnlesbar) return fertig('abgebrochen', e.message);
+    if (e instanceof KalenderNichtOeffentlich)
+      return fertig('abgebrochen', `${e.message} Die bisherige Website bleibt.`);
     const text =
       e instanceof Abbruch
         ? e.message

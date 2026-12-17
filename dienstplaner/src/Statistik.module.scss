@@ -170,3 +170,48 @@
     font-size: 14px;
   }
 }
+
+// ── Enge Termine ─────────────────────────────────────────────────────────────
+.termine {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--hair);
+    font-size: 14px;
+  }
+
+  li:first-child {
+    padding-top: 0;
+  }
+
+  li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 12.5px;
+  }
+}
+
+// „Zu wenig Leute“ steht als Wort da – die Farbe unterstreicht es nur.
+.zuwenig {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.rechts {
+  text-align: right;
+  white-space: nowrap;
+}

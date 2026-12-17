@@ -55,6 +55,15 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     ],
   },
   {
+    titel: 'Statistik in der Auswertung',
+    punkte: [
+      'Unter der Liste steht die Statistik („Zur Statistik“ springt hin). Bei kommenden Terminen: Offene Plätze, Enge Termine, Plätze je Monat, „Wie ist es verteilt?“ und Rückmeldungen. Bei einem vergangenen Zeitraum nur Monate, Verteilung und leer gebliebene Plätze.',
+      '„Plätze je Monat“: Die Säulen sind gleich hoch, das Blau ist der besetzte Anteil, darüber steht, wie viele Plätze frei oder leer geblieben sind. Eine Säule antippen zeigt den Monat genau, bei „Wie ist es verteilt?“ die Namen.',
+      '„Enge Termine“: Termine mit freien Plätzen, zuerst die, für die es zu wenig Leute gibt. „Könnten“ sind Mitglieder, die an dem Tag nicht abwesend, nicht pausiert und noch nicht eingeteilt sind – und wo ihr Ja/Vielleicht abfragt, auch so geantwortet haben. Ist das nicht sicher zu sagen, steht die Zahl nicht da.',
+      '„Rückmeldungen“ zählt nur kommende Termine. Läuft der Zeitraum über heute hinaus (z. B. der laufende Monat), gelten Offene Plätze, Enge Termine und Rückmeldungen nur für die kommenden Termine.',
+    ],
+  },
+  {
     titel: 'Anfrage oder direkt',
     punkte: [
       'Rahmen gestrichelt = Anfrage, durchgezogen = direkt (ohne Rückfrage zugesagt).',

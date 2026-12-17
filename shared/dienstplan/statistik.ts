@@ -22,6 +22,13 @@ import {
   plaetzeStand,
   type EntwurfSuche,
 } from './platzNachEntwurf';
+import {
+  engeTermine,
+  rueckmeldungen,
+  type EngeTermine,
+  type Koennen,
+  type Rueckmeldungen,
+} from './statistikTermine';
 
 /** Besetzte und freie Plätze eines Monats – nur, was im Zeitraum liegt. */
 export interface MonatPlaetze {
@@ -85,6 +92,10 @@ export interface Statistik {
   };
   /** `null`, wo die Personenzahlen nicht stimmen können (Mitglieder nicht geladen). */
   verteilung: Verteilung | null;
+  /** Nur bei kommenden Terminen (im Rückblick `null`: ChurchTools behält alte Antworten nicht). */
+  enge: EngeTermine | null;
+  /** Nur bei kommenden Terminen mit verlässlichen Antworten bzw. Abwesenheiten, sonst `null`. */
+  rueckmeldungen: Rueckmeldungen | null;
 }
 
 /** Die Stufen ab 9 Einsätzen: so breit ist eine Stufe, damit es höchstens sechs Säulen neben der 0× werden. */
@@ -164,6 +175,16 @@ export function statistik(o: {
   grenzen?: { von: string; bis: string } | null;
   /** Sind alle Mitglieder der gezeigten Gruppen geladen? Sonst fehlen in der Verteilung die, die nie dran sind. */
   personenVollstaendig: boolean;
+  /**
+   * Stimmen die Antworten bzw. Abwesenheiten, die `auswertung` zeigt (Z6-1b: geladen, sichtbar, kein Fehler)? Nur dann gibt es
+   * die Karte „Rückmeldungen“.
+   */
+  rueckmeldungenOk?: boolean;
+  /**
+   * Alles, was „könnte noch“ braucht – **nur übergeben**, wenn Mitglieder, Abwesenheiten und (bei Ja/Vielleicht) Antworten
+   * vollständig und sichtbar sind. Ohne entfallen „könnten“ und „Zu wenig Leute“.
+   */
+  koennen?: Koennen | null;
 }): Statistik {
   const { plan, gruppen, auswertung: a } = o;
   const spalten = o.spalten.filter((i) => !plan.spalten[i].abgesagt);
@@ -251,5 +272,17 @@ export function statistik(o: {
       nurKommende,
     },
     verteilung: o.personenVollstaendig ? verteilungAus(a) : null,
+    enge: rueckblick
+      ? null
+      : engeTermine({
+          plan,
+          spalten,
+          gruppen,
+          heute: o.heute,
+          suche,
+          auswertung: a,
+          koennen: o.koennen ?? null,
+        }),
+    rueckmeldungen: o.rueckmeldungenOk ? rueckmeldungen(a) : null,
   };
 }

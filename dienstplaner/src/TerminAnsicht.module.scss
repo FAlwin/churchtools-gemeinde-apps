@@ -156,11 +156,12 @@
     border-top: 0;
   }
 
-  // Rechts der Zauberstab für diesen Termin (F1) – wie in der Gruppenzeile der Matrix; ohne ihn gleich hoch wie vorher.
+  // Rechts der Zauberstab für diesen Termin (F1) und daneben das Schloss (Z2) – wie in der Gruppenzeile der Matrix; ohne sie
+  // gleich hoch wie vorher. Der erste Knopf schiebt alle nach rechts: `space-between` stellte den Zauberstab in die Mitte,
+  // sobald das Schloss dazukam.
   h4 {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
     min-height: 38px;
     margin: 0;
@@ -169,6 +170,10 @@
     color: var(--text);
     font-size: 14px;
     font-weight: 600;
+
+    > button:first-of-type {
+      margin-left: auto;
+    }
   }
 }
 

@@ -1,0 +1,488 @@
+import { describe, expect, it } from 'vitest';
+import { diensteAus } from '../ct/dienste';
+import { auswertung } from './auswertung';
+import { abwesenheitenAus, type GruppenStand, type PersonenDaten } from './personenDaten';
+import type { Personenliste } from './personenliste';
+import { gruppenFrei, planAus, terminStand } from './plan';
+import { entwurfSucheAbHeute, type EntwurfSuche } from './platzNachEntwurf';
+import { stufenBreite, stufenFuer, statistik, type Statistik } from './statistik';
+import type { RohTermin } from './termine';
+import { VERBORGENE_PERSON } from './termine';
+
+/**
+ * Musik: Gesang (9, 2 Plätze), Gitarre (10) – Technik: Ton (6). Heute ist der 15.11.2026:
+ * 25.10. und 08.11. sind vorbei, 15.11. ist heute, 22.11. kommt, 29.11. ist abgesagt, 06.12. und 03.01.2027 kommen.
+ */
+const HEUTE = '2026-11-15';
+const DIENSTE = diensteAus([
+  { id: 9, name: 'Gesang', serviceGroupId: 4, groupIds: [90], sortKey: 1 },
+  { id: 10, name: 'Gitarre', serviceGroupId: 4, groupIds: [100], sortKey: 2 },
+  { id: 6, name: 'Ton', serviceGroupId: 3, groupIds: [60], sortKey: 3 },
+]);
+const GRUPPEN = [
+  { id: 4, name: 'Musik', fuerAlle: false },
+  { id: 3, name: 'Technik', fuerAlle: false },
+];
+const platz = (serviceId: number, personId: number | null, name: string | null) => ({
+  serviceId,
+  personId,
+  name,
+  isAccepted: true,
+});
+const frei = (serviceId: number) => platz(serviceId, null, null);
+const t = (id: number, tag: string, eventServices: object[], mehr: object = {}): RohTermin => ({
+  id,
+  name: 'GD',
+  startDate: `${tag}T09:00:00Z`,
+  endDate: `${tag}T10:30:00Z`,
+  eventServices,
+  ...mehr,
+});
+const TERMINE: RohTermin[] = [
+  // 0: vorbei – Gitarre Anna, Gesang: 1 besetzt, 1 leer geblieben
+  t(1, '2026-10-25', [platz(10, 5, 'Anna'), platz(9, 8, 'Ben'), frei(9), platz(6, 5, 'Anna')]),
+  // 1: vorbei – alles besetzt
+  t(2, '2026-11-08', [platz(10, 5, 'Anna'), platz(9, 8, 'Ben'), platz(9, 11, 'Carla')]),
+  // 2: heute – Gitarre frei, Gesang ein Gast und ein freier Platz
+  t(3, '2026-11-15', [frei(10), platz(9, null, 'Gastsängerin'), frei(9), frei(6)]),
+  // 3: kommt – Gitarre Anna, Gesang zweimal frei
+  t(4, '2026-11-22', [platz(10, 5, 'Anna'), frei(9), frei(9), platz(6, 8, 'Ben')]),
+  // 4: abgesagt – darf nirgends mitzählen
+  t(5, '2026-11-29', [frei(10), frei(9), frei(9), frei(6)], { isCanceled: true }),
+  // 5: kommt – Gitarre „Namen verbergen“ (besetzt, aber keine Person), Gesang Ben + frei
+  t(6, '2026-12-06', [platz(10, VERBORGENE_PERSON, 'Verborgen'), platz(9, 8, 'Ben'), frei(9)]),
+  // 6: Jahreswechsel
+  t(7, '2027-01-03', [frei(10), frei(9), frei(9), frei(6)]),
+];
+const PLAN = planAus(TERMINE, {
+  ichId: 1,
+  dienste: DIENSTE,
+  dienstgruppen: GRUPPEN,
+  zeitzone: 'Europe/Berlin',
+  planbar: () => true,
+  ganzSichtbar: () => true,
+});
+const MUSIK = PLAN.gruppen.filter((g) => g.gruppe?.id === 4);
+const ALLE_SPALTEN = PLAN.spalten.map((_, i) => i);
+
+const person = (id: number, name: string) => ({
+  id,
+  name,
+  bild: null,
+  initialen: name.slice(0, 2),
+});
+const da = (
+  mitglieder: ReturnType<typeof person>[],
+  abwesenheiten: Extract<GruppenStand, { art: 'da' }>['abwesenheiten'] = [],
+): GruppenStand => ({ art: 'da', mitglieder, abwesenheiten });
+const ANNA = person(5, 'Anna');
+const BEN = person(8, 'Ben');
+const CARLA = person(11, 'Carla');
+const DANA = person(12, 'Dana');
+const DATEN: PersonenDaten = new Map<number, GruppenStand>([
+  [90, da([BEN, CARLA, DANA], abwesenheitenAus([]))],
+  [100, da([ANNA, DANA])],
+  [60, da([ANNA, BEN])],
+]);
+
+const auswerten = (mehr: Partial<Parameters<typeof auswertung>[0]> = {}) =>
+  auswertung({
+    plan: PLAN,
+    spalten: ALLE_SPALTEN,
+    gruppen: MUSIK,
+    alle: false,
+    heute: HEUTE,
+    daten: DATEN,
+    ...mehr,
+  });
+/** Statistik mit demselben Satz Eingaben wie die Auswertung – so ruft die Ansicht beide auf. */
+const rechne = (
+  mehr: Partial<Parameters<typeof auswertung>[0]> & {
+    grenzen?: { von: string; bis: string } | null;
+    personenVollstaendig?: boolean;
+  } = {},
+): Statistik => {
+  const { grenzen, personenVollstaendig = true, ...rest } = mehr;
+  const spalten = rest.spalten ?? ALLE_SPALTEN;
+  const gruppen = rest.gruppen ?? MUSIK;
+  const heute = rest.heute ?? HEUTE;
+  return statistik({
+    plan: PLAN,
+    spalten,
+    gruppen,
+    alle: rest.alle ?? false,
+    heute,
+    auswertung: auswerten({ ...rest, spalten, gruppen, heute }),
+    entwurf: rest.entwurf,
+    grenzen,
+    personenVollstaendig,
+  });
+};
+const monat = (s: Statistik, m: string) => s.monate.find((x) => x.monat === m)!;
+const dienst = (s: Statistik, name: string) => s.dienste.zeilen.find((d) => d.name === name);
+
+const person5 = (name: string, id: number) => ({
+  entwurf: { ziel: { art: 'person' as const, personId: id, name } },
+  veraltet: false,
+});
+
+describe('statistik – Plätze je Monat', () => {
+  it('besetzt und frei je Monat, abgesagte Termine zählen nicht, Jahreswechsel bleibt getrennt', () => {
+    const s = rechne();
+    expect(s.monate.map((m) => m.monat)).toEqual(['2026-10', '2026-11', '2026-12', '2027-01']);
+    // Oktober: Gitarre 1 + Gesang 2 – davon 1 frei. November ohne den abgesagten 29.: 08.11. (3 Plätze), 15.11. (3), 22.11. (3).
+    expect(monat(s, '2026-10')).toMatchObject({ besetzt: 2, frei: 1 });
+    expect(monat(s, '2026-11')).toMatchObject({ besetzt: 3 + 1 + 1, frei: 0 + 2 + 2 });
+    expect(monat(s, '2026-12')).toMatchObject({ besetzt: 2, frei: 1 });
+    expect(monat(s, '2027-01')).toMatchObject({ besetzt: 0, frei: 3 });
+    expect(s.plaetze).toEqual({ besetzt: 2 + 5 + 2, frei: 1 + 4 + 1 + 3 });
+  });
+
+  it('dieselbe Zahl wie „N frei“ in der Matrix: terminStand und gruppenFrei, mit und ohne Entwürfe', () => {
+    const entwurf: EntwurfSuche = (i, z) =>
+      PLAN.spalten[i].id === 4 && z.dienst.id === 9 ? person5('Dana', 12) : null;
+    for (const e of [undefined, entwurf]) {
+      const s = rechne({ entwurf: e });
+      const such = entwurfSucheAbHeute(e, PLAN.spalten, HEUTE);
+      const soll = ALLE_SPALTEN.filter((i) => !PLAN.spalten[i].abgesagt).reduce(
+        (n, i) => n + (terminStand(MUSIK, i, such)?.frei ?? 0),
+        0,
+      );
+      expect(s.plaetze.frei).toBe(soll);
+      const sollGruppe = ALLE_SPALTEN.filter((i) => !PLAN.spalten[i].abgesagt).reduce(
+        (n, i) => n + (gruppenFrei(MUSIK[0], i, such) ?? 0),
+        0,
+      );
+      expect(s.plaetze.frei).toBe(sollGruppe);
+    }
+  });
+
+  it('ein Entwurf an einem kommenden Termin besetzt einen Platz, ein Entwurf an einem vergangenen zählt nicht', () => {
+    // Dana als Entwurf auf jedem Gesangs-Platz – auch am 25.10. (vorbei) und am 22.11. (kommt).
+    const entwurf: EntwurfSuche = (_i, z) => (z.dienst.id === 9 ? person5('Dana', 12) : null);
+    const mit = rechne({ entwurf });
+    const ohne = rechne();
+    // Vorbei: unverändert – der freie Gesangs-Platz am 25.10. bleibt „leer geblieben“.
+    expect(monat(mit, '2026-10')).toEqual(monat(ohne, '2026-10'));
+    expect(monat(mit, '2026-10').entwuerfeBesetzt).toBe(0);
+    // Heute und später: die freien Gesangs-Plätze sind durch den Entwurf besetzt (15.11. 1, 22.11. 2, 06.12. 1, 03.01. 2).
+    // November: nur die Gitarre am 15.11. bleibt frei; der Gast am 15.11. wird ersetzt, bleibt also besetzt.
+    expect(monat(mit, '2026-11')).toMatchObject({ frei: 1, entwuerfeBesetzt: 1 + 2 });
+    expect(monat(mit, '2026-12')).toMatchObject({ frei: 0, entwuerfeBesetzt: 1 });
+    expect(monat(mit, '2027-01')).toMatchObject({ frei: 1, entwuerfeBesetzt: 2 });
+  });
+
+  it('ein veralteter Entwurf zählt nicht – am Platz gilt ChurchTools', () => {
+    const veraltet: EntwurfSuche = (_i, z) =>
+      z.dienst.id === 9 ? { ...person5('Dana', 12), veraltet: true } : null;
+    expect(rechne({ entwurf: veraltet }).monate).toEqual(rechne().monate);
+  });
+
+  it('ein Entwurf „Zurückziehen“ macht einen belegten Platz frei und steht als Entwurf da', () => {
+    const zurueck: EntwurfSuche = (i, z) =>
+      PLAN.spalten[i].id === 4 && z.dienst.id === 10
+        ? { entwurf: { ziel: { art: 'frei' } }, veraltet: false }
+        : null;
+    const s = rechne({ entwurf: zurueck });
+    expect(monat(s, '2026-11')).toMatchObject({ besetzt: 4, frei: 5, entwuerfeFrei: 1 });
+  });
+
+  it('Entwürfe aus: nur ChurchTools', () => {
+    const entwurf: EntwurfSuche = () => person5('Dana', 12);
+    const s = rechne({ entwurf: undefined });
+    expect(s.monate.every((m) => m.entwuerfeBesetzt === 0 && m.entwuerfeFrei === 0)).toBe(true);
+    expect(rechne({ entwurf }).plaetze.besetzt).toBeGreaterThan(s.plaetze.besetzt);
+  });
+
+  it('„Namen verbergen“: besetzt, aber kein Einsatz in der Auswertung', () => {
+    const s = rechne();
+    const a = auswerten();
+    // 06.12.: Gitarre verborgen + Gesang Ben besetzt – in der Liste steht nur Ben.
+    expect(monat(s, '2026-12').besetzt).toBe(2);
+    const einsaetze = a.personen
+      .flatMap((p) => p.einsaetze)
+      .filter((e) => e.spalte.tag === '2026-12-06');
+    expect(einsaetze.map((e) => e.dienst)).toEqual(['Gesang']);
+  });
+
+  it('Ränder: „Dezember ab 16.“, „März bis 16.“, Jahreswechsel; ein ganzer Monat hat keinen', () => {
+    const s = rechne({ grenzen: { von: '2026-10-25', bis: '2027-01-03' } });
+    expect(monat(s, '2026-10').abTag).toBe(25);
+    expect(monat(s, '2027-01').bisTag).toBe(3);
+    expect(monat(s, '2026-11').abTag).toBeUndefined();
+    expect(monat(s, '2026-11').bisTag).toBeUndefined();
+    const ganz = rechne({ grenzen: { von: '2026-10-01', bis: '2027-01-31' } });
+    expect(ganz.monate.every((m) => m.abTag === undefined && m.bisTag === undefined)).toBe(true);
+    // Ohne Grenzen (oder wenn ein Termin außerhalb liegt, weil ＋ Veranstaltungen dazunahm): keine Randhinweise.
+    expect(rechne().monate.every((m) => m.abTag === undefined)).toBe(true);
+    // Termine außerhalb des Zeitraums (＋ nahm Veranstaltungen dazu): die Ränder würden Falsches sagen – also keine.
+    const zuEng = rechne({ grenzen: { von: '2026-11-10', bis: '2026-11-20' } });
+    expect(zuEng.monate.every((m) => m.abTag === undefined && m.bisTag === undefined)).toBe(true);
+  });
+
+  it('ein Monat im Schaltjahr endet am 29. – „bis 29.“ ist dort der ganze Monat', () => {
+    const plan = planAus([t(1, '2028-02-27', [frei(9)])], {
+      ichId: 1,
+      dienste: DIENSTE,
+      dienstgruppen: GRUPPEN,
+      zeitzone: 'Europe/Berlin',
+      planbar: () => true,
+      ganzSichtbar: () => true,
+    });
+    const gruppen = plan.gruppen.filter((g) => g.gruppe?.id === 4);
+    const rechneFeb = (bis: string) =>
+      statistik({
+        plan,
+        spalten: [0],
+        gruppen,
+        alle: false,
+        heute: '2028-02-01',
+        auswertung: auswertung({
+          plan,
+          spalten: [0],
+          gruppen,
+          alle: false,
+          heute: '2028-02-01',
+          daten: DATEN,
+        }),
+        grenzen: { von: '2028-02-01', bis },
+        personenVollstaendig: true,
+      });
+    expect(rechneFeb('2028-02-29').monate[0].bisTag).toBeUndefined();
+    expect(rechneFeb('2028-02-28').monate[0].bisTag).toBe(28);
+  });
+});
+
+describe('statistik – offene Plätze je Dienst', () => {
+  it('nur kommende Termine (heute mit), sortiert nach freien Plätzen', () => {
+    const s = rechne();
+    expect(s.rueckblick).toBe(false);
+    expect(s.dienste).toMatchObject({ je: 'dienst', nurKommende: true });
+    // Ab 15.11.: Gesang 1 (heute) + 2 (22.11.) + 1 (06.12.) + 2 (03.01.), Gitarre 15.11. und 03.01.
+    expect(s.dienste.zeilen.map((d) => [d.name, d.frei])).toEqual([
+      ['Gesang', 1 + 2 + 1 + 2],
+      ['Gitarre', 2],
+    ]);
+    // Gegenprobe gegen die Matrix: ab dem 15.11. ohne den abgesagten Termin.
+    const such = entwurfSucheAbHeute(undefined, PLAN.spalten, HEUTE);
+    const kommend = ALLE_SPALTEN.filter(
+      (i) => !PLAN.spalten[i].abgesagt && PLAN.spalten[i].tag >= HEUTE,
+    );
+    expect(s.dienste.frei).toBe(
+      kommend.reduce((n, i) => n + (terminStand(MUSIK, i, such)?.frei ?? 0), 0),
+    );
+  });
+
+  it('Reihenfolge nach freien Plätzen, nicht nach der Matrix – und ein Dienst ohne Platz im Zeitraum fehlt', () => {
+    const umgekehrt = MUSIK.map((g) => ({ ...g, zeilen: [...g.zeilen].reverse() }));
+    expect(umgekehrt[0].zeilen[0].dienst.name).toBe('Gitarre');
+    expect(rechne({ gruppen: umgekehrt }).dienste.zeilen.map((d) => d.name)).toEqual([
+      'Gesang',
+      'Gitarre',
+    ]);
+    // Ein Dienst, der an den gezeigten Terminen 0 Plätze hat (Regler auf 0), steht nicht als „0 von 0“ da.
+    const ohnePlaetze = MUSIK.map((g) => ({
+      ...g,
+      zeilen: g.zeilen.map((z) =>
+        z.dienst.id === 10 ? { ...z, zellen: z.zellen.map((c) => (c ? [] : c)) } : z,
+      ),
+    }));
+    expect(rechne({ gruppen: ohnePlaetze }).dienste.zeilen.map((d) => d.name)).toEqual(['Gesang']);
+  });
+
+  it('Rückblick: alle Termine, „leer geblieben“', () => {
+    const s = rechne({ spalten: [0, 1] });
+    expect(s.rueckblick).toBe(true);
+    expect(s.dienste.nurKommende).toBe(false);
+    expect(dienst(s, 'Gesang')).toMatchObject({ besetzt: 3, frei: 1 });
+    expect(dienst(s, 'Gitarre')).toMatchObject({ besetzt: 2, frei: 0 });
+    expect(s.gemischt).toBe(false);
+  });
+
+  it('ein Zeitraum, der heute endet, ist ein Rückblick – auch wenn heute ein Termin ist', () => {
+    const s = rechne({ spalten: [0, 1, 2] });
+    expect(s.rueckblick).toBe(true);
+    expect(dienst(s, 'Gitarre')).toMatchObject({ besetzt: 2, frei: 1 });
+  });
+
+  it('laufender Monat (Vergangenes und Kommendes): die Säule zeigt alles, die Dienste nur Kommendes', () => {
+    const s = rechne({ spalten: [1, 2, 3, 4] });
+    expect(s.gemischt).toBe(true);
+    // 08.11. ist vorbei und alles besetzt: Es darf die offenen Plätze nicht verändern, die Säule zählt es mit.
+    expect(monat(s, '2026-11').besetzt).toBe(3 + 1 + 1);
+    // Heute: Gitarre 1 + Gesang 1; 22.11.: Gesang 2.
+    expect(s.dienste.frei).toBe(1 + 1 + 2);
+  });
+
+  it('Alle Gruppen zusammen: je Gruppe statt je Dienst', () => {
+    const s = rechne({ gruppen: PLAN.gruppen, alle: true });
+    expect(s.dienste.je).toBe('gruppe');
+    expect(s.dienste.zeilen.map((d) => d.name).sort()).toEqual(['Musik', 'Technik']);
+    const musik = rechne();
+    expect(dienst(s, 'Musik')?.frei).toBe(musik.dienste.frei);
+    // Technik (Ton): frei am 15.11. und am 03.01. – der abgesagte 29.11. zählt nicht.
+    expect(s.plaetze.frei).toBe(rechne().plaetze.frei + 2);
+  });
+
+  it('abgesagter Termin zählt nirgends, auch nicht, wenn er in den Spalten steht', () => {
+    const ohne = rechne({ spalten: ALLE_SPALTEN.filter((i) => !PLAN.spalten[i].abgesagt) });
+    expect(rechne()).toEqual(ohne);
+    expect(rechne({ spalten: [4] }).monate).toEqual([]);
+  });
+
+  it('Entwürfe: ein Entwurf an einem kommenden Termin senkt die offenen Plätze, ein alter nicht', () => {
+    const entwurf: EntwurfSuche = (_i, z) => (z.dienst.id === 10 ? person5('Dana', 12) : null);
+    expect(dienst(rechne({ entwurf }), 'Gitarre')?.frei).toBe(0);
+    const rueck = rechne({ spalten: [0, 1], entwurf });
+    expect(rueck.dienste.frei).toBe(rechne({ spalten: [0, 1] }).dienste.frei);
+  });
+
+  it('leerer Plan: nichts', () => {
+    const s = rechne({ spalten: [] });
+    expect(s.monate).toEqual([]);
+    expect(s.dienste.zeilen).toEqual([]);
+    expect(s.plaetze).toEqual({ besetzt: 0, frei: 0 });
+  });
+});
+
+describe('statistik – Verteilung', () => {
+  it('wie viele Personen wie oft dran sind – 0× für sich, nur aus den Zahlen der Auswertung', () => {
+    const s = rechne();
+    const a = auswerten();
+    const v = s.verteilung!;
+    expect(v.stufen[0]).toMatchObject({ von: 0, bis: 0 });
+    // Jede Person steht in genau einer Stufe, und die Stufe passt zu `anzahl` aus der Auswertung.
+    for (const p of a.personen) {
+      const stufe = v.stufen.filter((x) => x.personen.some((q) => q.schluessel === p.schluessel));
+      expect(stufe).toHaveLength(1);
+      expect(p.anzahl >= stufe[0].von && p.anzahl <= stufe[0].bis).toBe(true);
+    }
+    expect(v.personen).toBe(a.personen.length);
+    expect(v.summe).toBe(a.summe);
+  });
+
+  it('ruhende Pausierte zählen nicht mit', () => {
+    const pausen: Personenliste = {
+      version: 1,
+      zeit: '2026-11-01T00:00:00Z',
+      reihe: [],
+      tags: [],
+      tagsVon: {},
+      pause: { '12': {} },
+    };
+    const ohnePause = auswerten();
+    const mit = auswerten({ personenlisten: new Map([[4, pausen]]) });
+    const sMit = statistik({
+      plan: PLAN,
+      spalten: ALLE_SPALTEN,
+      gruppen: MUSIK,
+      alle: false,
+      heute: HEUTE,
+      auswertung: mit,
+      personenVollstaendig: true,
+    });
+    const aktiv = mit.personen.filter((p) => !p.ruht).length;
+    expect(sMit.verteilung?.personen).toBe(aktiv);
+    expect(aktiv).toBeLessThan(ohnePause.personen.length);
+  });
+
+  it('„Je Tag nur einmal zählen“ wirkt hier, aber nicht auf die Plätze', () => {
+    const tage = rechne({ alsTage: true });
+    const normal = rechne();
+    expect(tage.plaetze).toEqual(normal.plaetze);
+    expect(tage.verteilung?.summe).toBeLessThanOrEqual(normal.verteilung!.summe);
+  });
+
+  it('die Stufen: bis 8 je eine Säule, ab 9 in Stufen von 2, 3, 5, 10 …', () => {
+    expect(stufenBreite(8)).toBe(1);
+    expect(stufenBreite(9)).toBe(2);
+    expect(stufenBreite(18)).toBe(3);
+    expect(stufenBreite(30)).toBe(5);
+    expect(stufenBreite(60)).toBe(10);
+    expect(stufenFuer(3).map((x) => [x.von, x.bis])).toEqual([
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ]);
+    expect(stufenFuer(9).map((x) => [x.von, x.bis])).toEqual([
+      [0, 0],
+      [1, 2],
+      [3, 4],
+      [5, 6],
+      [7, 8],
+      [9, 9],
+    ]);
+    // Die Stufen decken jede Zahl von 0 bis zur größten lückenlos und genau einmal ab.
+    for (const meiste of [0, 1, 8, 9, 12, 25, 37, 60, 130]) {
+      const stufen = stufenFuer(meiste);
+      for (let n = 0; n <= meiste; n++)
+        expect(stufen.filter((x) => n >= x.von && n <= x.bis)).toHaveLength(1);
+    }
+  });
+
+  it('das meist eingeteilte Drittel und sein Anteil', () => {
+    // Rückblick 25.10.–15.11.: Anna 2, Ben 2, Carla 1, Gast 1 – das obere Drittel (2 von 4 Personen) trägt 4 von 6 = 67 %.
+    const v = rechne({ spalten: [0, 1, 2] }).verteilung!;
+    const a = auswerten({ spalten: [0, 1, 2] });
+    const aktiv = a.personen.filter((p) => !p.ruht);
+    const gerundet = Math.max(1, Math.round(aktiv.length / 3));
+    const oben = [...aktiv].sort((x, y) => y.anzahl - x.anzahl).slice(0, gerundet);
+    expect(v.drittel).toEqual({ personen: gerundet, prozent: 67 });
+    expect(v.drittel?.personen).toBe(gerundet);
+    expect(v.drittel?.prozent).toBe(
+      Math.round((oben.reduce((n, p) => n + p.anzahl, 0) / a.summe) * 100),
+    );
+  });
+
+  it('eine einzige Person: das Drittel sind mindestens eine Person – nie 0 von 1', () => {
+    const daten: PersonenDaten = new Map<number, GruppenStand>([
+      [90, da([])],
+      [100, da([ANNA])],
+    ]);
+    const nurAnna = MUSIK.map((g) => ({
+      ...g,
+      zeilen: g.zeilen.filter((z) => z.dienst.id === 10),
+    }));
+    const v = statistik({
+      plan: PLAN,
+      spalten: [0],
+      gruppen: nurAnna,
+      alle: false,
+      heute: HEUTE,
+      auswertung: auswertung({
+        plan: PLAN,
+        spalten: [0],
+        gruppen: nurAnna,
+        alle: false,
+        heute: HEUTE,
+        daten,
+      }),
+      personenVollstaendig: true,
+    }).verteilung!;
+    expect(v.personen).toBe(1);
+    expect(v.drittel).toEqual({ personen: 1, prozent: 100 });
+  });
+
+  it('ohne Einsätze kein Drittel – nie „0 %“ aus einer Division durch null', () => {
+    const v = rechne({
+      spalten: [2, 3],
+      gruppen: MUSIK.map((g) => ({ ...g, zeilen: [] })),
+    }).verteilung!;
+    expect(v.summe).toBe(0);
+    expect(v.drittel).toBeNull();
+  });
+
+  it('sind die Mitglieder nicht geladen, gibt es keine Verteilung – nie eine falsche 0×', () => {
+    expect(rechne({ personenVollstaendig: false }).verteilung).toBeNull();
+    // Plätze sind davon unabhängig.
+    expect(rechne({ personenVollstaendig: false }).monate).toEqual(rechne().monate);
+  });
+
+  it('Entwürfe: ein Entwurf an einem kommenden Termin zählt als Einsatz in der Verteilung', () => {
+    const entwurf: EntwurfSuche = (_i, z) => (z.dienst.id === 10 ? person5('Dana', 12) : null);
+    const mit = rechne({ entwurf }).verteilung!;
+    const ohne = rechne().verteilung!;
+    expect(mit.summe).toBeGreaterThan(ohne.summe);
+  });
+});

@@ -2092,20 +2092,46 @@ den Schlüssel auf diesem Rechner.
 4. **„Rückgängig“** im Hinweis: Es ist wieder wie vorher, der einzeln gesperrte Platz aus Schritt 1 bleibt gesperrt. Der Hinweis liegt nicht auf „Ansehen und senden“.
 5. Am Rechner das Schloss **am Gruppennamen:** sperrt alle gezeigten Termine, ein zweiter Klick öffnet alle.
 6. **Personen:** In der Zeile „Plätze“ steht ein Schloss. Antippen → „Für den Zauberstab“ → Öffnen und Sperren gehen dort auch.
-7. **Termin-Ansicht und Handy:** dasselbe Schloss, derselbe Stand. Seite neu laden → die Sperren sind noch da. Ein zweites Planer-Konto sieht sie auch.
+7. **Termin-Ansicht und Handy:** dasselbe Schloss, derselbe Stand. In der Termin-Ansicht stehen Zauberstab und Schloss rechts nebeneinander. Seite neu laden → die Sperren sind noch da. Ein zweites Planer-Konto sieht sie auch.
 8. **Einstellungen › Zauberstab:** „Sperre bleibt, auch wenn jemand eingetragen wird“ ausschalten und speichern. Auf den gesperrten Platz jemanden eintragen und senden (im Sende-Fenster **nur den eigenen Eintrag** angehakt lassen, dort sind alle offenen Entwürfe vorgemerkt), danach zurückziehen und senden: Der Platz ist offen. Mit Haken **an**: Der Platz ist wieder gesperrt.
 9. Mit einem Konto, das die Entwürfe nur sehen darf: Die Schlösser an den Plätzen sind zu sehen, es gibt aber keine Knöpfe dafür.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `shared/dienstplan/sperren.ts`, `shared/dienstplan/sperrenSpeichern.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/personenEintragen.ts`, `dienstplaner/src/useSperren.tsx`, `dienstplaner/src/planEntwuerfe.ts`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/PlanPlaetze.tsx`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/PlatzFenster.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`, `ui/fenster/Toast.tsx`
+- **Betrifft:** `shared/dienstplan/sperren.ts`, `shared/dienstplan/sperrenSpeichern.ts`, `shared/dienstplan/zauberRegeln.ts`, `shared/dienstplan/personenEintragen.ts`, `dienstplaner/src/useSperren.tsx`, `dienstplaner/src/planEntwuerfe.ts`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/PlanPlaetze.tsx`, `dienstplaner/src/TerminAnsicht.tsx`, `dienstplaner/src/TerminAnsicht.module.scss`, `dienstplaner/src/WerKann.tsx`, `dienstplaner/src/PlatzFenster.tsx`, `dienstplaner/src/ZauberstabAbschnitt.tsx`, `ui/fenster/Toast.tsx`
 - **Automatisiert:** ja – `shared/dienstplan/sperren.test.ts` und `shared/dienstplan/sperrenSpeichern.test.ts` (Regel, frisch lesen, nachlesen, nicht lesbar), `shared/dienstplan/zauberRegeln.sperren.test.ts`, `dienstplaner/src/planEntwuerfe.sperren.test.ts`, `dienstplaner/src/Planen.sperren.test.tsx` (Schloss, Rückgängig, „Wer kann?“, Personen, Senden), `dienstplaner/src/useSperren.test.tsx`, `dienstplaner/src/EinstellungenSeite.sperren.test.tsx`; von Hand bleiben das Aussehen, das zweite Konto und das echte Speichern in ChurchTools
 - **Historie:** Z2, Entscheidungen Alwin 16.12.2026 (Schloss in der Gruppenzeile, Sperre je Platz, „bleibt nach Absage“ einstellbar), Entwurf `dienstplaner-planung/entwurf/z2-plaetze-sperren.html`
 
 </details>
 
-### TF-ABLAUF-70 · Dienstplaner: Einstellungen – Übersicht und Unterseiten
+### TF-ABLAUF-70 · Dienstplaner: Statistik unter der Auswertung – Plätze und Verteilung
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/planen`), ein Planer-Konto, eine Dienstgruppe mit besetzten **und** freien Plätzen, mindestens ein Entwurf. Einmal ein Zeitraum mit vergangenen und kommenden Terminen (z. B. der laufende Monat). **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** Unter der Personenliste stehen drei Karten, die dieselben Plätze zählen wie die Matrix.
+
+1. **Planen › Auswertung**, „Nächste 3 Monate“: Unter der Personenliste steht „Statistik“ mit „Offene Plätze je Dienst“, „Plätze je Monat“ und „Wie ist es verteilt?“ – in dieser Reihenfolge. In der Summenzeile oben führt „Zur Statistik“ dorthin.
+2. Die Zahl der freien Plätze je Dienst stimmt mit den roten, gestrichelten Plätzen in der **Matrix** überein (gleicher Zeitraum, gleiche Gruppe).
+3. **Plätze je Monat:** besetzt ist blau, frei rot gestrichelt. Eine Säule antippen (und mit Tab + Eingabe) → der Satz darunter nennt den Monat genau. Ein angebrochener Monat am Rand steht als „… ab 16.“ bzw. „… bis 16.“ unter „Angebrochene Monate“.
+4. **Entwurf:** In der Matrix einen freien Platz per Entwurf füllen → in der Statistik sinken die offenen Plätze um 1; den Monat antippen → im Satz darunter steht „(1 als Entwurf)“. Den Entwurf verwerfen → alles wie vorher.
+5. **Wie ist es verteilt?** Eine Säule antippen → die Namen dazu. Pausierte ohne Einsatz fehlen. „Je Tag nur einmal zählen“ (Filter › Anzeige) an → die Verteilung ändert sich, die Plätze nicht.
+6. Der **laufende Monat** („Dezember“ o. ä.): Überschrift mit dem Zusatz „Offene Plätze: nur die n kommenden Termine“, die Monatssäule zählt den ganzen Monat.
+7. **Rückblick** („Letzte 12 Monate“): Reihenfolge Monat, Verteilung, „Leer gebliebene Plätze je Dienst“.
+8. **Alle Gruppen zusammen:** die Dienste-Karte heißt „… je Gruppe“, jede Gruppe steht einmal da.
+9. Ein Zeitraum von 13 Monaten **am Handy**: nichts läuft seitlich aus dem Bild, die Monatsnamen brechen nicht mitten im Wort. Hell und dunkel sehen gleich lesbar aus.
+10. Mitglieder laden noch (oder das Laden scheitert): Die Verteilung zeigt einen Hinweis statt Säulen, nie „0×“. Ein Konto, das nicht alle Mitglieder sieht: Die Säulen stehen, darunter der Hinweis „wer nie dran ist, kann fehlen“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/statistik.ts`, `shared/dienstplan/platzNachEntwurf.ts`, `shared/dienstplan/auswertung.ts`, `dienstplaner/src/Statistik.tsx`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/Planen.tsx`, `ui/bedienung/SaeulenReihe.tsx`, `ui/design/_mixins.scss`
+- **Automatisiert:** ja – `dienstplaner/src/Planen.auswertung.test.tsx` (Verteilung nie mit „0×“, solange Mitglieder laden oder scheitern), `shared/dienstplan/statistik.test.ts` (Plätze je Monat gegen `terminStand`/`gruppenFrei`, Entwürfe, Ränder, Dienste kommend/Rückblick/Alle zusammen, Verteilung, Stufen, Drittel); von Hand bleiben das Aussehen, Antippen/Tastatur der Säulen und der Handy-Umbruch bei vielen Monaten
+- **Historie:** Z6-2b, Entscheidungen Alwin 16.12.2026, Entwurf `dienstplaner-planung/entwurf/z6-2-statistik.html`
+
+</details>
+
+### TF-ABLAUF-71 · Dienstplaner: Einstellungen – Übersicht und Unterseiten
 
 **Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/einstellungen`), ein Planer-Konto mit mindestens zwei Dienstgruppen, ein Konto ohne Planer-Recht; Rechner und Handy (375 px breit). **Nichts davon auf der Live-Instanz.**
 

@@ -1,0 +1,165 @@
+// Die Statistik unter der „Auswertung“ (Z6-2b, Entwurf `z6-2-statistik.html`). Nur CSS, keine Diagramm-Bibliothek.
+// Besetzt blau, frei rot **gestrichelt** (nicht nur Farbe), „0×“ grau. Alle Farben aus den gemeinsamen Werten.
+@use '@ui/design/mixins' as m;
+
+.statistik {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  // Der Link „Zur Statistik“ springt hierher – ein kleiner Abstand nach oben, damit die Überschrift nicht am Rand klebt.
+  scroll-margin-top: 8px;
+}
+
+.abschnitt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 6px 2px 0;
+  font-size: 18px;
+
+  small {
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+
+.gitter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 12px;
+}
+
+.k {
+  @include m.card-list;
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+}
+
+.ganz {
+  grid-column: 1 / -1;
+}
+
+.kz {
+  margin: 0;
+  color: var(--text2);
+  font-size: 14px;
+
+  b {
+    color: var(--text);
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+  }
+}
+
+// ── Die Füllungen für Leisten und Legende: eine Regel mit den Säulen (`@ui/bedienung/SaeulenReihe`) ────────────
+.besetzt {
+  @include m.fuellung-besetzt;
+}
+
+.frei {
+  @include m.fuellung-frei;
+}
+
+.null {
+  @include m.fuellung-null;
+}
+
+.ablese {
+  min-height: 2.8em;
+  margin: 0;
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.45;
+
+  b {
+    color: var(--text);
+  }
+}
+
+.fehlt {
+  margin: 0;
+  color: var(--text2);
+  font-size: 13px;
+}
+
+// ── Legende ──────────────────────────────────────────────────────────────────
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text2);
+  font-size: 12.5px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  i {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+  }
+}
+
+// ── Offene Plätze je Dienst ──────────────────────────────────────────────────
+.dienste {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) 1fr auto;
+  align-items: center;
+  gap: 9px 12px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+
+  // Eine Zeile ist ein <li>, die Spalten laufen über alle Zeilen durch (subgrid-frei: `display: contents`).
+  li {
+    display: contents;
+  }
+}
+
+.leiste {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  min-width: 0;
+
+  i {
+    display: block;
+    min-width: 4px;
+  }
+
+  i:last-child {
+    border-radius: 0 3px 3px 0;
+  }
+}
+
+.wert {
+  color: var(--text2);
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+
+  b {
+    color: var(--text);
+    font-size: 14px;
+  }
+}

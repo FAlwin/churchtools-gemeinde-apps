@@ -16,7 +16,12 @@ import type { Dienst } from '@shared/ct/dienste';
 import { gezeigteGruppen } from '@shared/dienstplan/planFilter';
 import { fokusKandidaten, fokusTexte, fokusZahlen } from '@shared/dienstplan/fokus';
 import { terminFilter, WEITERE } from '@shared/dienstplan/termine';
-import { zeitraumText, zeitraumVerschieben, type Zeitraum } from '@shared/ct/zeitraum';
+import {
+  zeitraumGrenzen,
+  zeitraumText,
+  zeitraumVerschieben,
+  type Zeitraum,
+} from '@shared/ct/zeitraum';
 import { planenZeitraum } from '@shared/dienstplan/start';
 import type { TermineZustand } from './Termine';
 import type { TermineDaten } from './ladeTermine';
@@ -821,6 +826,7 @@ export function Planen({
           onAnsicht={(a) => setAnsicht({ ...ansicht, auswertung: a })}
           lader={ladePersonen}
           antwortenLader={ladeAntworten}
+          grenzen={zeitraumGrenzen(ansicht.zeitraumAuswertung, heute)}
         />
       ) : ansicht.unteransicht === 'raster' ? (
         <PersonenRaster

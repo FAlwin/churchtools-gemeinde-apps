@@ -156,7 +156,7 @@ löschen (mit **Rückgängig**).
 - **Priorität:** normal
 - **Betrifft:** `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnsichtFenster.tsx`, `shared/anmeldung/ansichten.ts`, `shared/anmeldung/formular.ts`, `ui/bedienung/ReiterLeiste.tsx`, `shared/anmeldung/ansichtenAblage.ts`, `anmeldungen/src/ansichtenAblage.ts`, `anmeldungen/src/einrichten.ts`
 - **Automatisiert:** ja – `ansichten.test.ts` (anlegen, Namen, höchstens 12, ändern, Spalten, verschieben, löschen/Rückgängig, Bereinigen, Speichern/Lesen), `einrichten.test.ts` (Kopie; „Ansichten in der Ablage (E129)“: Ablage statt Beschreibung, Umzug erst nach Nachlesen, vorübergehende Fehler, Vorlage, Kopie, Reparieren, Löschen), `ansichtenAblage.test.ts` und `AnmeldungenReiter.test.tsx` („Eigene Ansichten (U3)“); von Hand bleiben Neuladen, zweites Konto, Handy, Rechte in echtem ChurchTools und der öffentliche Abruf
-- **Historie:** U3 (23.11.2026, Entwurf `r2-u3-filter-ansichten-v1`); E129 (15.12.2026, Ablage im Datenbereich)
+- **Historie:** U3 (23.11.2026, Entwurf `r2-u3-filter-ansichten-v1`); E129 (15.12.2026, Ablage im Datenbereich), abgenommen 17.12.2026 (test-15.12s, 424): Schritte 9 und 10, dazu Ansicht anlegen und löschen; ein Mitglied ohne „Anmeldungen sehen“ bekommt an der Ablage 401. Nicht geprüft: Kopie (7), Handy (8), zweites Konto mit Leserecht (6)
 
 </details>
 

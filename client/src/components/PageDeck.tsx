@@ -26,6 +26,7 @@ import { LassoEbene } from './LassoEbene';
 import { SlidePanes } from './SlidePanes';
 import { Spinner } from '@ui/bedienung/Spinner';
 import styles from './PageDeck.module.scss';
+import { anmerkungenZeichnen } from '../utils/dunkelAnzeige';
 import { maltStriche } from '../utils/malwerkzeug';
 
 // Aus der Umrechnung (#420): Dieselben Grenzen gelten beim Wiederherstellen eines Ausschnitts.
@@ -76,6 +77,8 @@ interface PageDeckProps {
   onZoomedChange?: (zoomed: boolean) => void;
   /** Erhöht sich, wenn der Reset-Knopf der Kopfleiste gedrückt wird → sichtbaren Zoom zurücksetzen. */
   resetZoomSignal?: number;
+  /** Dunkles Blatt (OS3): Anmerkungen im Blätter-Streifen hell zeigen wie auf der Seite. */
+  dunkel?: boolean;
 }
 
 // Stabiler Default für `viewKeyFor` (kein Ansehen).
@@ -121,6 +124,7 @@ export function PageDeck({
   syncTick = 0,
   onZoomedChange,
   resetZoomSignal = 0,
+  dunkel = false,
 }: PageDeckProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentRefs = useRefPair<HTMLCanvasElement>();
@@ -325,12 +329,17 @@ export function PageDeck({
       // Beide Ebenen in den Streifen zeichnen (Overlay zuerst, interaktive Ebene obenauf) –
       // im Slide sieht die Seite damit exakt aus wie in der Live-Ansicht.
       const texts: PageTextObj[] = [];
-      for (const key of [overlayKeyFor(p), ownKeyFor(p)]) {
-        if (!key) continue;
-        const strokes = strokeImgCache.current.get(key);
-        if (strokes && strokes.complete && strokes.naturalWidth > 0) ctx.drawImage(strokes, 0, 0);
-        texts.push(...readPageTexts<PageTextObj>(key));
-      }
+      const keys = [overlayKeyFor(p), ownKeyFor(p)];
+      // Dunkles Blatt (OS3): die Striche wie in der Live-Ansicht hell – dort macht das der CSS-Filter.
+      anmerkungenZeichnen(ctx, dunkel, (ziel) => {
+        for (const key of keys) {
+          if (!key) continue;
+          const strokes = strokeImgCache.current.get(key);
+          if (strokes && strokes.complete && strokes.naturalWidth > 0)
+            ziel.drawImage(strokes, 0, 0);
+        }
+      });
+      for (const key of keys) if (key) texts.push(...readPageTexts<PageTextObj>(key));
       out.push({ canvas: c, texts, zoom: loadZoom(p), aspect: `${src.width} / ${src.height}` });
     }
     return out;

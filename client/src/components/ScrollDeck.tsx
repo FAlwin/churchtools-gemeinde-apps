@@ -10,6 +10,7 @@ import { Icon } from '@ui/icons/icons';
 import type { PageTextObj } from '../hooks/usePageDraw';
 import type { DrawTool } from '../types/index';
 import { RollenMalen } from './RollenMalen';
+import { anmerkungenZeichnen } from '../utils/dunkelAnzeige';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
@@ -73,6 +74,8 @@ interface ScrollDeckProps {
     setDrawColor: (c: string) => void;
     drawColors: string[];
   };
+  /** Dunkles Blatt (OS3): Anmerkungen auf der Rolle hell zeigen (die Seiten selbst sind schon dunkel gesetzt). */
+  dunkel?: boolean;
 }
 
 /**
@@ -101,6 +104,7 @@ export function ScrollDeck({
   syncTick = 0,
   schrittRef,
   malen,
+  dunkel = false,
 }: ScrollDeckProps) {
   const huelleRef = useRef<HTMLDivElement | null>(null);
   const [leiste, setLeiste] = useState<HTMLDivElement | null>(null);
@@ -321,6 +325,7 @@ export function ScrollDeck({
                 src={src}
                 root={rootRef}
                 quelle={anmerkungFuer(p)}
+                dunkel={dunkel}
                 syncTick={syncTick + gespeichert}
                 gedimmt={!!malen && p !== malSeite}
                 onAktivieren={malen && p !== malSeite ? () => setMalSeite(p) : undefined}
@@ -364,6 +369,7 @@ interface ScrollSeiteProps {
   src: HTMLCanvasElement;
   root: MutableRefObject<HTMLDivElement | null>;
   quelle: Anmerkungsquelle;
+  dunkel: boolean;
   syncTick: number;
   /** Beim Malen: nicht die Mal-Seite – abgeblendet, ein Tipp macht sie zur Mal-Seite. */
   gedimmt?: boolean;
@@ -428,6 +434,7 @@ function ScrollSeite({
   src,
   root,
   quelle,
+  dunkel,
   syncTick,
   seitenRef,
   malen,
@@ -534,31 +541,34 @@ function ScrollSeite({
         c.width = src.width;
         c.height = hoehePx;
         ctx.drawImage(src, 0, 0);
-        // Erst alle fremden, dann alle eigenen Striche – die eigenen liegen obenauf (wie beim Blättern).
-        for (const ebene of [0, 1] as const) {
-          bilder.forEach((paar, seite) => {
-            const bild = paar[ebene];
-            if (!bild) return;
-            const eigen = ebene === 1;
-            // Beim Malen stehen die eigenen Kerne in der Mal-Ebene – hier nur noch die Lücken.
-            if (liste)
-              stricheAufRolle(
-                ctx,
-                bild,
-                liste,
-                seite,
-                c.width,
-                eigen && bearbeiten ? 'luecke' : undefined,
-              );
-            else if (!(eigen && bearbeiten)) ctx.drawImage(bild, 0, 0);
-          });
-        }
+        // Dunkles Blatt (OS3): die Striche hell – wie der CSS-Filter auf der Mal-Ebene, gespeichert bleibt die Farbe.
+        anmerkungenZeichnen(ctx, dunkel, (ziel) => {
+          // Erst alle fremden, dann alle eigenen Striche – die eigenen liegen obenauf (wie beim Blättern).
+          for (const ebene of [0, 1] as const) {
+            bilder.forEach((paar, seite) => {
+              const bild = paar[ebene];
+              if (!bild) return;
+              const eigen = ebene === 1;
+              // Beim Malen stehen die eigenen Kerne in der Mal-Ebene – hier nur noch die Lücken.
+              if (liste)
+                stricheAufRolle(
+                  ziel,
+                  bild,
+                  liste,
+                  seite,
+                  c.width,
+                  eigen && bearbeiten ? 'luecke' : undefined,
+                );
+              else if (!(eigen && bearbeiten)) ziel.drawImage(bild, 0, 0);
+            });
+          }
+        });
       },
     );
     return () => {
       aktuell = false;
     };
-  }, [nah, src, hoehePx, seiten, liste, syncTick, bearbeiten]);
+  }, [nah, src, hoehePx, seiten, liste, syncTick, bearbeiten, dunkel]);
 
   const texte = useMemo(
     () =>

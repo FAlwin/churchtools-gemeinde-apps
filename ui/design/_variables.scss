@@ -37,6 +37,14 @@
   // Längste Zeile für Fließtext (Hinweise, Fußzeilen). Seit die Seiten die volle Fensterbreite nutzen (Alwin,
   // 16.11.2026), liefen solche Sätze sonst über 1800 px – zu lang zum Lesen.
   --lese-breite: 960px;
+
+  // Liedblatt „Teil für Teil“ (OS2, Entwurf 4): Trennbalken zwischen den Teilen und die Markierung des aktuellen Teils.
+  // Papier bleibt hell, auch im Dunkelmodus der App – das dunkle Blatt ist eine eigene Einstellung (OS3).
+  --papier-grund: #fff;
+  --papier-balken: #e6e8ec;
+  --papier-blau: #155dfc;
+  // Platz, den das Blatt rechts für die Sprungleiste frei hält (Knopf + Luft zu beiden Seiten).
+  --sprung-rand: calc(var(--knopf-hoehe) + 20px + env(safe-area-inset-right, 0px));
 }
 
 // ── Dunkel wie ChurchTools ───────────────────────────────────────────
@@ -95,6 +103,17 @@ html[data-theme='dark'] {
 
   --nav-bg: #27272a;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+// ── Dunkles Liedblatt (OS3, Entwurf 4 `.papier.dunkel`) ──────────────
+// Je Gerät eingestellt, unabhängig vom Dunkelmodus der App: Der Bereich mit dem Blatt trägt `data-blatt="dunkel"`.
+// Anmerkungen (Striche, Texte) zeigt der Filter hell – gespeichert bleibt ihre Farbe (`utils/dunkelAnzeige.ts`).
+[data-blatt='dunkel'] {
+  --papier-grund: #000;
+  --papier-balken: #27272a;
+  --papier-blau: #669cff;
+  --blatt-umgebung: #000;
+  --anmerkung-filter: invert(1) hue-rotate(180deg);
 }
 
 // ── Ebene über ChurchTools ───────────────────────────────────────────

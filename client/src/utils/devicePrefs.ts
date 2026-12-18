@@ -20,6 +20,8 @@ const KEYS = {
   drawbarCollapsed: 'worship:drawbar-collapsed',
   /** Senkrechte Verschiebung der Werkzeugleiste in Pixeln. */
   drawbarOffsetY: 'worship:drawbar-y',
+  /** Liedblatt hell, dunkel oder wie die App (OS3) – je Gerät: Das Bühnen-iPad ist dunkel, das eigene vielleicht nicht. */
+  blatt: 'worship:blatt',
   /** Gewählte Termin-Art im Tab „Abwesenheiten" (#400) – JSON-Liste mit höchstens einer ID, leer = alle. */
   abwesenheitenFilter: 'worship:abwesenheiten-filter',
   /** Ausgeblendete Termin-Arten im Tab „Abwesenheiten" (seit 28.10.2026) – JSON-Liste, leer = alle zu sehen. */
@@ -187,6 +189,28 @@ export function getTeilenMitAnmerkungen(): boolean {
 
 export function setTeilenMitAnmerkungen(an: boolean): void {
   write('teilenMitAnmerkungen', an ? '1' : '0');
+}
+
+/** Das Liedblatt (OS3): hell wie Papier, dunkel (weiß auf Schwarz) oder wie die App gerade aussieht. */
+export type BlattFarbe = 'hell' | 'dunkel' | 'app';
+
+const blattHoerer = new Set<() => void>();
+
+/** Ohne Angabe (oder mit Unsinn): hell – wie bisher („Vorgabe bleibt wie heute“). */
+export function getBlatt(): BlattFarbe {
+  const v = read('blatt');
+  return v === 'dunkel' || v === 'app' ? v : 'hell';
+}
+
+/** Speichert und sagt es allen Anzeigen (Einstellungen und Menü „Aussehen“ stellen denselben Wert um). */
+export function setBlatt(blatt: BlattFarbe): void {
+  write('blatt', blatt);
+  blattHoerer.forEach((f) => f());
+}
+
+export function blattAbonnieren(f: () => void): () => void {
+  blattHoerer.add(f);
+  return () => blattHoerer.delete(f);
 }
 
 /** Wie die Lieder eines Ablaufs angezeigt werden (#551): Seite für Seite oder untereinander. */

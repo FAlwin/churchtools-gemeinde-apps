@@ -255,3 +255,15 @@ describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
     }
   });
 });
+
+describe('Teilen und Drucken bleiben hell (OS3)', () => {
+  it('auch mit dunklem Blatt auf dem Gerät setzen die Optionen fürs Teilen NIE „dunkel“', () => {
+    localStorage.setItem('worship:blatt', 'dunkel');
+    try {
+      expect(pdfOptionsForSong(song(), settings()).dunkel).toBeUndefined();
+      expect(loadSongPdfOpts(song()).dunkel).toBeUndefined();
+    } finally {
+      localStorage.removeItem('worship:blatt');
+    }
+  });
+});

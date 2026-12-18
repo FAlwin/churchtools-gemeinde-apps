@@ -177,3 +177,29 @@ describe('useChartStream', () => {
     expect(uebergeben[0].versionKey).toBe('akustik');
   });
 });
+
+describe('useChartStream – dunkles Blatt (OS3)', () => {
+  const optsVon = (aufruf: number) =>
+    (
+      generateSetlistPdfWithOwners.mock.calls[aufruf][1] as (s: SetlistSong) => {
+        dunkel?: boolean;
+      }
+    )({ ...songs[0], originalKey: 'C', targetKey: 'C' });
+
+  it('setzt dunkel, baut beim Umschalten neu und sagt am Ergebnis, wie es gesetzt ist', () => {
+    localStorage.clear();
+    const { result, rerender } = renderHook(
+      ({ dunkel }) => useChartStream({ songs, songsSig: 'a', settings, logo: null, dunkel }),
+      { initialProps: { dunkel: false } },
+    );
+    act(() => void vi.advanceTimersByTime(0));
+    expect(optsVon(0).dunkel).toBe(false);
+    expect(result.current?.dunkel).toBe(false);
+
+    rerender({ dunkel: true });
+    act(() => void vi.advanceTimersByTime(0));
+    expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(2);
+    expect(optsVon(1).dunkel).toBe(true);
+    expect(result.current?.dunkel).toBe(true);
+  });
+});

@@ -119,13 +119,15 @@
 }
 
 .contentCanvas {
-  background: #fff;
+  background: var(--papier-grund);
   // Dezenter Schatten → die weiße Seite hebt sich klar vom grauen Hintergrund ab.
   box-shadow: 0 1px 10px rgba(0, 0, 0, 0.16);
 }
 
 .annoCanvas {
   touch-action: none;
+  // Dunkles Blatt (OS3): Striche hell zeigen – nur die Anzeige, gespeichert bleibt die Farbe.
+  filter: var(--anmerkung-filter, none);
 }
 
 // Text-Anmerkungs-Ebene: gleiches Seitenverhältnis wie die Seite (aspectRatio inline) → liegt
@@ -134,6 +136,7 @@
   position: relative;
   container-type: size;
   line-height: 1;
+  filter: var(--anmerkung-filter, none);
 }
 
 .textObj {

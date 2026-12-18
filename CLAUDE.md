@@ -668,6 +668,8 @@ protokolliert; Luft über einem Teil `HALTE_LUFT` in mm, höchstens der halbe Ab
 keine Luft). Hochgeladene PDFs halten am Anfang jeder Seite (OS1, `halteStellen`). Die Fußpfeile ebenso. **Seit OS1
 (Bühne/OnSong) rechnet ein Tritt vom ZIEL der noch laufenden Bewegung** (`pedalAusgang`, ohne Zeitgeber: gilt, solange
 `scrollTop` zwischen Start und Ziel liegt; Finger/Rad vergessen es) – vorher ging der zweite schnelle Tritt verloren.
+Ein Neuaufbau der Seiten mit unveränderten Maßen (z. B. neu geladene Einstellungen beim Liedwechsel) setzt `scrollTop`
+während eines Pedal-Schritts NICHT mehr hart – das hielt die weiche Bewegung mittendrin an (`masse()` in `ScrollDeck`).
 Unter dem Ende des Ablaufs liegt genau so viel Platz, dass die letzte Halte-Stelle oben ankommt (`platzUnten`); ein
 ⅔-Schritt läuft nicht hinein (`ende` in `pedalZiel`), und „ganz unten“ in `seiteInDerMitte` misst ohne ihn. Die
 Ansicht schreibt die Halte-Stellen bei jedem Tritt nach `data-halte`, das Inhalt-Ende nach `data-ende` (für den

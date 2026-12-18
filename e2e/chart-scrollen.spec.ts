@@ -229,6 +229,15 @@ test('am Ende des Ablaufs kommt auch der letzte Teil oben an (OS1)', async ({ pa
   // Darunter liegt nur so viel Platz, wie dafür nötig war – und ganz unten gilt das letzte Lied.
   await expect(page.getByTestId('platz-unten')).toBeAttached();
   await expect(kopfTitel(page)).toContainText('Treu');
+
+  // Dasselbe in einem Zug: so viele schnelle Tritte, wie es Halte-Stellen gibt – jeder rechnet vom Ziel des
+  // vorigen (OS1). Dass ein Neuaufbau der Seiten unterwegs die Bewegung nicht anhält, prüft `ScrollDeck.test.tsx`:
+  // Hier baut die Ansicht nicht neu auf (der Server läuft mit, die Einstellungen kommen ohne Fehler).
+  await deck(page).evaluate((el) => el.scrollTo({ top: 0, behavior: 'auto' }));
+  expect(await ruhig(page)).toBe(0);
+  for (let i = 0; i < t.halte.length + 2; i++) await page.keyboard.press('ArrowDown');
+  expect(await ruhig(page)).toBe(t.halte[t.halte.length - 1]);
+  await expect(kopfTitel(page)).toContainText('Treu');
 });
 
 test.describe('langes Lied, niedriges Fenster', () => {

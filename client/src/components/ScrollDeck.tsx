@@ -127,6 +127,8 @@ export function ScrollDeck({
   const inhaltRef = useRef<HTMLDivElement | null>(null);
   // Die weiche Bewegung des letzten Pedal-Tritts, solange sie läuft (OS1, `pedalAusgang`).
   const laufend = useRef<PedalBewegung | null>(null);
+  // Die Maße der Seiten, als die Bewegung begann – ein Neuaufbau mit denselben Maßen lässt sie weiterlaufen.
+  const laufendMasse = useRef('');
   // Platz unter dem Ende des Ablaufs, damit der letzte Teil oben ankommen kann (OS1, `platzUnten`).
   const [platz, setPlatz] = useState(0);
 
@@ -135,6 +137,10 @@ export function ScrollDeck({
 
   /** Oberkante einer Seite im Scroll-Inhalt. */
   const oben = (p: number): number => seitenRefs.current[p]?.offsetTop ?? 0;
+
+  /** Lage und Höhe aller Seiten als Text – gleich heißt: dieselben Bildpunkte, dieselben Halte-Stellen. */
+  const masse = (): string =>
+    seitenRefs.current.map((b) => `${b?.offsetTop ?? -1}:${b?.offsetHeight ?? -1}`).join(',');
 
   function springeZu(pos: ScrollPosition) {
     const el = rootRef.current;
@@ -147,6 +153,10 @@ export function ScrollDeck({
   // gemerkte Stelle – VOR dem Zeichnen, damit nichts sichtbar springt.
   useLayoutEffect(() => {
     if (loading || pages.length === 0) return;
+    // Läuft gerade ein Pedal-Schritt und stehen die Seiten wie vorher, nichts anfassen (OS1): Ein hartes
+    // `scrollTop` beendet die weiche Bewegung mittendrin. So geschehen beim Übergang ins nächste Lied – dort
+    // kommen die Einstellungen neu, und der Strom baut mit gleichem Ergebnis neu auf.
+    if (laufend.current && masse() === laufendMasse.current) return;
     // Neue Seiten, neue Maße: ein gemerktes Ziel in Bildpunkten gilt nicht mehr.
     laufend.current = null;
     const pos = positionRef.current;
@@ -255,6 +265,7 @@ export function ScrollDeck({
         pedalZiel(von, h, halte, richtung, ende),
       );
       laufend.current = { von: el.scrollTop, ziel };
+      laufendMasse.current = masse();
       const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       el.scrollTo({ top: ziel, behavior: ruhig ? 'auto' : 'smooth' });
     };

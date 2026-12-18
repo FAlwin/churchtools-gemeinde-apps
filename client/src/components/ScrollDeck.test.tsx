@@ -46,9 +46,9 @@ function zeige(p: {
     ((r: PedalRichtung) => void) | null
   >;
   const positionRef: MutableRefObject<ScrollPosition> = { current: SCROLL_START };
-  render(
+  const deckMit = (pages: HTMLCanvasElement[]) => (
     <ScrollDeck
-      pages={p.pages ?? [seite(), seite()]}
+      pages={pages}
       loading={false}
       error={null}
       loadingLabel="lädt"
@@ -59,9 +59,15 @@ function zeige(p: {
       positionRef={positionRef}
       onTipp={p.onTipp}
       schrittRef={schrittRef}
-    />,
+    />
   );
-  return { schrittRef, deck: screen.getByTestId('scroll-deck') };
+  const { rerender } = render(deckMit(p.pages ?? [seite(), seite()]));
+  return {
+    schrittRef,
+    deck: screen.getByTestId('scroll-deck'),
+    /** Neuaufbau der Seiten (neue Leinwände, gleiche Maße) – wie nach neu geladenen Einstellungen. */
+    neuAufbauen: () => rerender(deckMit([seite(), seite()])),
+  };
 }
 
 // jsdom kann nicht zeichnen – die Leinwand bleibt leer, getestet wird hier nur, was um sie herum passiert.
@@ -113,6 +119,24 @@ describe('ScrollDeck – Bedienung', () => {
     expect(ziele.at(-1)).toBe(900);
     // Für den Browser-Test lesbar: wo der Inhalt endet.
     expect(deck.dataset.ende).toBe('4400');
+  });
+
+  it('ein Neuaufbau mit gleichen Maßen unterbricht einen laufenden Pedal-Schritt nicht (OS1)', () => {
+    const { schrittRef, deck, neuAufbauen } = zeige({});
+    Object.defineProperty(deck, 'clientHeight', { value: 600 });
+    deck.scrollTo = () => undefined;
+    deck.scrollTop = 500;
+    schrittRef.current?.(1);
+    neuAufbauen();
+    // Vorher setzte der Neuaufbau `scrollTop` hart auf die gemerkte Stelle – die weiche Bewegung war weg.
+    expect(deck.scrollTop).toBe(500);
+  });
+
+  it('ohne laufenden Pedal-Schritt stellt ein Neuaufbau die gemerkte Stelle her (wie bisher)', () => {
+    const { deck, neuAufbauen } = zeige({});
+    deck.scrollTop = 500;
+    neuAufbauen();
+    expect(deck.scrollTop).toBe(0);
   });
 
   it('ein Tipp aufs Blatt schaltet die Leisten', () => {

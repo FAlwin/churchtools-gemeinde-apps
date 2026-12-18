@@ -779,6 +779,8 @@ In einem hochgeladenen PDF hält das Pedal am Anfang jeder Seite. Eine Zeile `Fl
 1. **Einstellungen → Liedansicht: Scrollen**, ein Lied aus dem Ablauf öffnen.
 2. Zweimal schnell hintereinander treten (oder ↓ ↓): Das Blatt gleitet **zwei** Teile weiter. Dasselbe rückwärts
    (↑ ↑): zwei Teile zurück. Dasselbe mit dem Pfeil **›** unten in der Fußleiste, zweimal schnell getippt.
+   Fünfmal schnell hintereinander über ein Liedende hinweg: Das Blatt gleitet ohne Halt bis zum fünften Teil und
+   bleibt nicht mitten in einem Teil stehen.
 3. Bis ans Ende des Ablaufs treten: Der letzte Teil des letzten Lieds steht oben, darunter leere Fläche; ein weiterer
    Tritt bewegt nichts mehr. Kopfzeile und Ablauf-Leiste zeigen das letzte Lied. Mit dem Finger ganz nach unten wischen:
    ebenfalls das letzte Lied.
@@ -794,8 +796,7 @@ In einem hochgeladenen PDF hält das Pedal am Anfang jeder Seite. Eine Zeile `Fl
 - **Priorität:** hoch
 - **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/pedalSchritt.ts`, `shared/lieder/chordpro.ts`, `shared/ct/liedtext.ts`, `ui/lied/editor/ChordProInput.tsx`
 - **Automatisiert:** weitgehend – `pedalSchritt.test.ts` (Ziel der laufenden Bewegung vor/zurück, dreimal schnell,
-  Finger übernimmt, Platz unten, ⅔ nicht in den Platz, PDF-Seitenanfänge), `ScrollDeck.test.tsx` (Verdrahtung, Finger
-  vergisst das Ziel), `e2e/chart-scrollen.spec.ts` („zweimal schnell = zwei Teile“ vor, zurück und mit dem Fußpfeil;
+  Finger übernimmt, Platz unten, ⅔ nicht in den Platz, PDF-Seitenanfänge), `ScrollDeck.test.tsx` (Verdrahtung, Finger vergisst das Ziel, Neuaufbau mit gleichen Maßen hält die Bewegung nicht an), `e2e/chart-scrollen.spec.ts` („zweimal schnell = zwei Teile“ vor, zurück und mit dem Fußpfeil;
   letzter Teil kommt oben an), `chordpro.test.ts` (`Flow:` nie Liedtext, Kurzform, Rangfolge, erster Treffer gewinnt,
   eine Flow-Zeile nach `flowSetzen`), `songTextIndex.test.ts` (Suche). Von Hand bleiben ein echtes Pedal, ein echtes
   hochgeladenes PDF und der Blick am Apple-TV-Bildschirm

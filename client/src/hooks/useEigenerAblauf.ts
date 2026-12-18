@@ -1,11 +1,30 @@
 import { useSyncExternalStore } from 'react';
-import { ablaufAnzeige, eigenerAblaufAbonnieren, type AblaufAnzeige } from '../utils/eigenerAblauf';
+import {
+  ablaufAnzeige,
+  ablaufJeLied,
+  ablaufStand,
+  eigenerAblaufAbonnieren,
+  type AblaufAnzeige,
+} from '../utils/eigenerAblauf';
 
 /**
  * Die Auswahl „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen, #1216) als Zustand: ändert sie sich
- * (Einstellungen oder Ablauf-Fenster), rendern alle, die sie lesen, neu – vor allem `useChartStream`, das dann das Blatt
- * neu baut.
+ * (Einstellungen oder Lied-Menü), rendern alle, die sie lesen, neu. Mit Lied: was das Blatt dieses Lieds zeigt (eigene
+ * Wahl, sonst Vorgabe); ohne Lied: die Vorgabe.
  */
-export function useEigenerAblauf(): AblaufAnzeige {
-  return useSyncExternalStore(eigenerAblaufAbonnieren, ablaufAnzeige);
+export function useEigenerAblauf(songId?: number): AblaufAnzeige {
+  return useSyncExternalStore(eigenerAblaufAbonnieren, () => ablaufAnzeige(songId));
+}
+
+/** Die eigene Wahl für dieses Lied, `null` = es gilt die Vorgabe. */
+export function useAblaufJeLied(songId: number): AblaufAnzeige | null {
+  return useSyncExternalStore(eigenerAblaufAbonnieren, () => ablaufJeLied(songId));
+}
+
+/**
+ * Ein Zähler, der bei JEDER Änderung steigt – Vorgabe, Wahl an irgendeinem Lied, Darstellung. Für `useChartStream`:
+ * das Blatt enthält mehrere Lieder, gelesen wird je Lied in `pdfOptionsForSong`; hier nur das Signal zum Neubauen.
+ */
+export function useAblaufStand(): number {
+  return useSyncExternalStore(eigenerAblaufAbonnieren, ablaufStand);
 }

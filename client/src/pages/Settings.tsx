@@ -26,7 +26,7 @@ import { liedStart, setLiedStart, type LiedStart } from '../utils/standardAnsich
 import {
   ABLAUF_ANZEIGEN,
   ABLAUF_SCHRIFTEN,
-  setAblaufAnzeige,
+  setAblaufVorgabe,
   setAblaufSchrift,
 } from '../utils/eigenerAblauf';
 import { useAblaufSchrift } from '../hooks/useAblaufSchrift';
@@ -230,7 +230,8 @@ export function Settings({
             Gilt auf allen deinen Geräten. Was du an einem Lied selbst wählst, bleibt für dieses
             Lied.
           </p>
-          {/* #1216: drei Stufen, Vorgabe „Wie im Text“; persönlich, auf allen Geräten (Konto-Einstellung). */}
+          {/* #1216: drei Stufen, Vorgabe „Wie im Text“; persönlich, auf allen Geräten (Konto-Einstellung). Gilt für jedes
+              Lied ohne eigene Wahl im Lied-Menü (18.12.2026). */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
             <span className={styles.setLabel}>Eigener Ablauf</span>
             <Segment
@@ -238,13 +239,14 @@ export function Settings({
               value={eigenerAblauf}
               ariaLabel="Eigener Ablauf"
               options={ABLAUF_ANZEIGEN}
-              onChange={setAblaufAnzeige}
+              onChange={setAblaufVorgabe}
             />
           </div>
           <p className={styles.installHint}>
             Für Lieder mit eigenem Ablauf: „Mit Ablaufhinweis“ zeigt oben die Ablaufzeile, die Teile
             bleiben wie im Text. „Wie gesungen“ stellt die Teile in diese Reihenfolge,
-            Wiederholungen ausgeschrieben. Gilt auf allen deinen Geräten.
+            Wiederholungen ausgeschrieben. Das ist die Vorgabe – im Lied-Menü unter „Ablauf“ kannst
+            du für einzelne Lieder etwas anderes wählen. Gilt auf allen deinen Geräten.
           </p>
           {/* #1221: Darstellung des Ablaufs im Kopf (Dezent / Kürzel / Groß) – persönlich, auf allen Geräten. */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>

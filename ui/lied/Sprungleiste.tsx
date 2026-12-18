@@ -1,4 +1,4 @@
-import { Icon } from '@ui/icons/icons';
+import { Icon } from '../icons/icons';
 import styles from './Sprungleiste.module.scss';
 
 /** Ein Knopf der Sprungleiste – die Rechnung dazu steht bei der App (Musik-App: `utils/teilFuerTeil.ts`). */

@@ -847,11 +847,11 @@ beim **Teilen als PDF** ändert sich nichts.
   `devicePrefs.teilFuerTeil.test.ts`, `e2e/chart-scrollen.spec.ts` (Zeile für Zeile im langen Lied),
   `e2e/blatt-einfuehrung.spec.ts` (kurze Einführung einmal). Von Hand bleiben echtes Pedal, Apple TV und das Gefühl
   beim Gleiten
-- **Bekannte Grenze (Entscheidung offen):** Die Luft zwischen den Teilen gibt es nur auf der Rolle, nicht auf A4. Ein
+- **Bekannte Grenze (Alwin, 18.12.2026: so lassen, mit OSN neu ansehen):** Die Luft zwischen den Teilen gibt es nur auf der Rolle, nicht auf A4. Ein
   **Strich** dort geht beim Speichern verloren (im Browser nachgestellt: ein Strich in die Luft über „Vers 2“ und einer auf
   den Text von Vers 2, Anmerken aus, neu laden → der auf dem Text bleibt, der in der Luft ist weg); ein **Text** dort rückt
-  laut Code (`rolleNachA4`) an den nächstgelegenen Teil davor oder danach (nicht im Browser geprüft). Bis zur Entscheidung
-  nicht dort malen.
+  laut Code (`rolleNachA4`) an den nächstgelegenen Teil davor oder danach (nicht im Browser geprüft). Also nicht in die
+  Luft malen.
 - **Historie:** OS2 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
 
 </details>

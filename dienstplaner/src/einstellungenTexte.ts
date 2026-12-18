@@ -1,26 +1,48 @@
 import type { IconName } from '@ui/icons/icons';
 import type { Betriebsart } from '@shared/ct/liveAgenda';
 import type { SpeicherGrund } from '@shared/ct/versionierterWert';
+import type { ErklaerungPunkt } from './Erklaerung';
 import type { EinstellungenBereich } from './reiter';
 
-/** Die drei Betriebsarten der Live-Ansicht (A3/A4) – Wortlaut aus dem abgenommenen Entwurf `live-2.html`, Abschnitt 8. */
-export const BETRIEBSART_WAHL: { wert: Betriebsart; label: string; erklaerung: string }[] = [
+/**
+ * Die drei Betriebsarten der Live-Ansicht (A3/A4) – Wortlaut aus dem abgenommenen Entwurf `live-2.html`, Abschnitt 8. Seit EO-3
+ * steht auf der Seite nur die kurze Unterzeile (`kurz`); `erklaerung` ist der ganze Satz für „Wie funktioniert das?“.
+ */
+export const BETRIEBSART_WAHL: {
+  wert: Betriebsart;
+  label: string;
+  kurz: string;
+  erklaerung: string;
+}[] = [
   {
     wert: 'bis-beginn',
     label: 'Bis Beginn nach der Uhr, ab Beginn klicken',
+    kurz: 'Ab Beginn wartet die Ansicht auf „Weiter“.',
     erklaerung:
       'Vor Beginn läuft alles von selbst. Ab Beginn wartet die Ansicht auf „Weiter“ und läuft sonst rot ins Minus.',
   },
   {
     wert: 'immer-uhr',
     label: 'Immer nach der Uhr',
+    kurz: 'Folgt der Uhr, bis jemand „Starten“ drückt.',
     erklaerung: 'Wie bisher: folgt der Uhr, bis jemand „Starten“ drückt.',
   },
   {
     wert: 'klicken',
     label: 'Von Anfang an klicken',
+    kurz: 'Auch der erste Punkt muss gestartet werden.',
     erklaerung: 'Auch der erste Punkt vor Beginn muss gestartet werden.',
   },
+];
+
+/** „Wie funktioniert das?“ zur Live-Ansicht (EO-3): für wen es gilt, wer weiterklicken darf und was die drei Arten tun. */
+export const LIVE_ERKLAERUNG: readonly ErklaerungPunkt[] = [
+  { wort: 'Gilt für', text: 'alle. Ändern dürfen Planer.' },
+  {
+    wort: 'Weiterklicken',
+    text: 'Wer weiterklicken darf, steht in ChurchTools am Dienst („Erlaubt, die Live-Agenda zu steuern“).',
+  },
+  ...BETRIEBSART_WAHL.map((w) => ({ wort: w.label, text: w.erklaerung })),
 ];
 
 /** Was unter dem Fenster steht, wenn Lesen oder Speichern scheitert. */

@@ -5,12 +5,14 @@ import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
 import type { PpLage } from './ppLage';
 import {
   abgleichZeile,
+  PP_ERKLAERUNG,
   rechnerTitel,
   rechnerUnterzeile,
   ZUSTAND_ETIKETT,
 } from './propresenterTexte';
 import type { PpSchalter } from './usePpSchalter';
 import { einstellungenFehlerText } from './einstellungenTexte';
+import { Erklaerung } from './Erklaerung';
 import styles from './ProPresenterAbschnitt.module.scss';
 
 /** So oft liest die Seite die Ablage nach – die Brücke meldet sich höchstens alle 2 Minuten. */
@@ -51,9 +53,6 @@ export function ProPresenterAbschnitt({
   const { rechner, jetzt, fehler } = lage;
   return (
     <>
-      <p className={styles.leise}>
-        Die Brücke auf dem ProPresenter-Rechner hält die Playlist des nächsten Termins aktuell.
-      </p>
       {fehler && (
         <p className={styles.fehler} role="status">
           {fehler}
@@ -85,13 +84,15 @@ export function ProPresenterAbschnitt({
         );
       })}
       {kinder}
+      <Erklaerung punkte={PP_ERKLAERUNG} />
     </>
   );
 }
 
 /**
  * **Der Planer-Schalter „ProPresenter schaltet die Live-Ansicht mit“** (A17-3, Wortlaut aus dem Entwurf). Steht unter den
- * Rechnern (`kinder` von `ProPresenterAbschnitt`); alle sehen ihn, ändern dürfen nur Planer. Gespeichert wird über die Leiste
+ * Rechnern (`kinder` von `ProPresenterAbschnitt`); alle sehen ihn, ändern dürfen nur Planer (das steht offen da). Was er
+ * bewirkt, steht unter „Wie funktioniert das?“ am Ende der Seite (EO-3). Gespeichert wird über die Leiste
  * der Seite. Die Brücke liest ihn alle 10 Minuten (`bruecke/src/planerSchalter.ts`).
  */
 export function PpSchalterTeil({
@@ -113,10 +114,7 @@ export function PpSchalterTeil({
         >
           ProPresenter schaltet die Live-Ansicht mit
         </SchalterKnopf>
-        <p className={styles.leise}>
-          Geht ein Eintrag mit Inhalt (Lied, Folien) live, springt „Jetzt“ auf seinen Punkt. Leere
-          Platzhalter schalten nicht.{darfAendern ? '' : ' Ändern dürfen nur Planer.'}
-        </p>
+        {!darfAendern && <p className={styles.leise}>Ändern dürfen nur Planer.</p>}
       </div>
       {z.stand?.fehler && (
         <>

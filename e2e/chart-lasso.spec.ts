@@ -79,6 +79,34 @@ async function strichBei(page: Page, fx: number, fy: number): Promise<number> {
   );
 }
 
+/**
+ * In welcher Höhe (Anteil 0..1) das gespeicherte Bild der A4-Seite bei `fx` einen Strich hat – die Mitte der deckenden
+ * Zeilen, −1 ohne Strich. Seit OS2 hat die Rolle zwischen den Teilen mehr Luft als A4: Wo ein Strich auf der Rolle
+ * landet, liegt auf A4 weiter oben. Die Tests messen deshalb, wo er auf A4 steht, und prüfen die Bewegung von dort.
+ */
+async function strichZeile(page: Page, fx: number): Promise<number> {
+  return page.evaluate(
+    async ({ key, fx }) => {
+      const daten = localStorage.getItem(key);
+      if (!daten) return -1;
+      const img = new Image();
+      img.src = daten;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(Math.round(fx * c.width), 0, 1, c.height).data;
+      const zeilen: number[] = [];
+      for (let y = 0; y < c.height; y++) if (d[y * 4 + 3] > 100) zeilen.push(y);
+      if (zeilen.length === 0) return -1;
+      return (zeilen[0] + zeilen[zeilen.length - 1]) / 2 / c.height;
+    },
+    { key: SEITE, fx },
+  );
+}
+
 test.describe('Blättern', () => {
   test.use({ viewport: { width: 390, height: 760 } });
 
@@ -178,34 +206,32 @@ test.describe('Rolle', () => {
     const malen = page.getByTestId('rollen-malen');
     await expect(malen).toBeVisible({ timeout: 30_000 });
     const b = (await malen.boundingBox())!;
-    // Die erste Rolle beginnt wie die A4-Seite: gleiche mm, nur die Seitenhöhe ist eine andere.
-    const a4 = (x: number, yy: number) =>
-      [(x - b.x) / b.width, ((yy - b.y) * 210) / b.width / 297] as const;
-
+    const fx = 130 / b.width;
+    // Auf dem Text von Vers 1 (in der Luft zwischen den Teilen ginge der Strich verloren, OS2).
     const y = b.y + 110;
     await zug(page, [
       [b.x + 80, y],
       [b.x + 180, y],
     ]);
-    await expect
-      .poll(() => strichBei(page, ...a4(b.x + 130, y)), { timeout: 5_000 })
-      .toBeGreaterThan(100);
+    await expect.poll(() => strichZeile(page, fx), { timeout: 5_000 }).toBeGreaterThan(0);
+    const fy0 = await strichZeile(page, fx);
 
     await page.getByRole('button', { name: 'Lasso', exact: true }).click();
     await zug(page, umkreisen(b.x + 60, y - 15, b.x + 200, y + 15));
     await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    // 15 px nach oben – im selben Teil; 30 nach unten läge seit OS2 in der Luft darunter (dort sperrt das Ablegen).
     await zug(page, [
       [b.x + 130, y],
-      [b.x + 130, y + 15],
-      [b.x + 130, y + 30],
+      [b.x + 130, y - 8],
+      [b.x + 130, y - 15],
     ]);
     await page.mouse.click(b.x + 30, y + 70);
     await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
 
-    await expect
-      .poll(() => strichBei(page, ...a4(b.x + 130, y + 30)), { timeout: 5_000 })
-      .toBeGreaterThan(100);
-    expect(await strichBei(page, ...a4(b.x + 130, y))).toBe(0);
+    // 15 px höher auf der Rolle = so viele mm höher auf A4 (derselbe Teil), an der alten Stelle nichts.
+    const fy1 = fy0 - (15 * 210) / b.width / 297;
+    await expect.poll(() => strichBei(page, fx, fy1), { timeout: 5_000 }).toBeGreaterThan(100);
+    expect(await strichBei(page, fx, fy0)).toBe(0);
   });
 
   test('ein Text unter dem letzten Teil lässt sich greifen und zurechtrücken', async ({ page }) => {
@@ -293,16 +319,14 @@ test.describe('Rolle', () => {
     const malen = page.getByTestId('rollen-malen');
     await expect(malen).toBeVisible({ timeout: 30_000 });
     const b = (await malen.boundingBox())!;
-    const a4 = (x: number, yy: number) =>
-      [(x - b.x) / b.width, ((yy - b.y) * 210) / b.width / 297] as const;
+    const fx = 130 / b.width;
     const y = b.y + 110;
     await zug(page, [
       [b.x + 80, y],
       [b.x + 180, y],
     ]);
-    await expect
-      .poll(() => strichBei(page, ...a4(b.x + 130, y)), { timeout: 5_000 })
-      .toBeGreaterThan(100);
+    await expect.poll(() => strichZeile(page, fx), { timeout: 5_000 }).toBeGreaterThan(0);
+    const fy0 = await strichZeile(page, fx);
 
     await page.getByRole('button', { name: 'Lasso', exact: true }).click();
     await zug(page, umkreisen(b.x + 60, y - 15, b.x + 200, y + 15));
@@ -321,7 +345,7 @@ test.describe('Rolle', () => {
     await page.getByRole('button', { name: 'Rückgängig' }).click();
     await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
     await page.waitForTimeout(1_000); // Speichern der Rolle läuft verzögert
-    expect(await strichBei(page, ...a4(b.x + 130, y))).toBeGreaterThan(100);
+    expect(await strichBei(page, fx, fy0)).toBeGreaterThan(100);
   });
 
   test('ein Strich aus der Lücke am Seitenende (über dem nächsten Teil) lässt sich greifen', async ({
@@ -414,16 +438,14 @@ test.describe('Rolle', () => {
     const malen = page.getByTestId('rollen-malen');
     await expect(malen).toBeVisible({ timeout: 30_000 });
     const b = (await malen.boundingBox())!;
-    const a4 = (x: number, yy: number) =>
-      [(x - b.x) / b.width, ((yy - b.y) * 210) / b.width / 297] as const;
+    const fx = 130 / b.width;
     const y = b.y + 110;
     await zug(page, [
       [b.x + 80, y],
       [b.x + 180, y],
     ]);
-    await expect
-      .poll(() => strichBei(page, ...a4(b.x + 130, y)), { timeout: 5_000 })
-      .toBeGreaterThan(100);
+    await expect.poll(() => strichZeile(page, fx), { timeout: 5_000 }).toBeGreaterThan(0);
+    const fy0 = await strichZeile(page, fx);
     await page.getByRole('button', { name: 'Lasso', exact: true }).click();
     await zug(page, umkreisen(b.x + 60, y - 15, b.x + 200, y + 15));
     await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
@@ -436,13 +458,13 @@ test.describe('Rolle', () => {
     await page.getByRole('button', { name: 'Anmerken beenden' }).click();
     await expect(malen).toHaveCount(0);
     await page.waitForTimeout(1_000); // Speichern der Rolle läuft verzögert
-    expect(await strichBei(page, ...a4(b.x + 130, y))).toBeGreaterThan(100);
+    expect(await strichBei(page, fx, fy0)).toBeGreaterThan(100);
   });
 
   /** Einen roten Strich quer über die erste A4-Seite des Demo-Lieds legen, bei `yMm`. */
-  async function roterStrich(page: Page, yMm: number) {
+  async function roterStrich(page: Page, yMm: number | number[]) {
     await page.evaluate(
-      ({ yMm, seite }) => {
+      ({ hoehen, seite }) => {
         const c = document.createElement('canvas');
         c.width = 1191;
         c.height = 1684;
@@ -450,17 +472,36 @@ test.describe('Rolle', () => {
         const mm = c.width / 210;
         ctx.strokeStyle = '#ff0000';
         ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(60 * mm, yMm * mm);
-        ctx.lineTo(150 * mm, yMm * mm);
-        ctx.stroke();
+        for (const y of hoehen) {
+          ctx.beginPath();
+          ctx.moveTo(60 * mm, y * mm);
+          ctx.lineTo(150 * mm, y * mm);
+          ctx.stroke();
+        }
         localStorage.setItem(seite, c.toDataURL());
       },
-      { yMm, seite: SEITE },
+      { hoehen: typeof yMm === 'number' ? [yMm] : yMm, seite: SEITE },
     );
     await page.reload();
     await expect(page.getByRole('button', { name: /^(Werkzeuge|Anmerken)$/ }).first()).toBeVisible({
       timeout: 30_000,
+    });
+  }
+
+  /** Bildschirm-Zeilen, in denen die erste Rolle bei x = 105 mm Rot zeigt. */
+  async function rotAufDerRolle(page: Page): Promise<number[]> {
+    return page.getByTestId('scroll-deck').evaluate((el) => {
+      const c = el.querySelector('canvas');
+      if (!c) return [];
+      const r = c.getBoundingClientRect();
+      const d = c.getContext('2d')!.getImageData(Math.round(c.width / 2), 0, 1, c.height).data;
+      const zeilen: number[] = [];
+      for (let y = 0; y < c.height; y++) {
+        const i = y * 4;
+        if (d[i] > 180 && d[i + 1] < 90 && d[i + 2] < 90)
+          zeilen.push(r.top + (y * r.height) / c.height);
+      }
+      return zeilen;
     });
   }
 
@@ -469,31 +510,42 @@ test.describe('Rolle', () => {
   }) => {
     await vorbereiten(page, 'scrollen');
     const rolle = (await page.getByTestId('scroll-deck').locator('canvas').first().boundingBox())!;
-    const hoeheMm = (rolle.height * 210) / rolle.width;
-    // Rot, 4 mm über dem Ende der Rolle: auf A4 Leerraum unter dem letzten Teil, auf der Rolle genauso darunter.
-    await roterStrich(page, hoeheMm - 4);
+    // Das Demo-Lied ist kurz: 250 mm auf A4 liegen weit unter dem letzten Teil, die Rolle zeigt den Strich darunter.
+    expect((rolle.height * 210) / rolle.width).toBeLessThan(230);
+    await roterStrich(page, 250);
+
+    // Wo die Rolle ihn zeigt (die Luft der Rolle schiebt ihn tiefer als 250 mm) – hinscrollen in die Bildmitte.
+    // Vor dem Stift: Beim Malen zeigt die Mal-Ebene die Striche, nicht mehr die Rolle.
+    await expect.poll(async () => (await rotAufDerRolle(page)).length).toBeGreaterThan(0);
+    const vorher = await rotAufDerRolle(page);
+    await page
+      .getByTestId('scroll-deck')
+      .evaluate((el, y) => (el.scrollTop += y - window.innerHeight / 2), vorher[0]);
+    await expect.poll(async () => Math.round((await rotAufDerRolle(page))[0])).toBeLessThan(260);
+    const z = await rotAufDerRolle(page);
+    const y = (z[0] + z[z.length - 1]) / 2;
     await oeffneWerkzeug(page, 'Anmerken');
-    const malen = page.getByTestId('rollen-malen');
-    await expect(malen).toBeVisible({ timeout: 30_000 });
-    const b = (await malen.boundingBox())!;
-    const y = b.y + ((hoeheMm - 4) * b.width) / 210;
+    await expect(page.getByTestId('rollen-malen')).toBeVisible({ timeout: 30_000 });
+    const b = (await page.getByTestId('rollen-malen').boundingBox())!;
+    const xMm = (mm: number) => b.x + (mm * b.width) / 210;
 
     await page.getByRole('button', { name: 'Lasso', exact: true }).click();
-    await zug(page, umkreisen(b.x + 80, y - 6, b.x + 310, y + 6));
+    await zug(page, umkreisen(xMm(50), y - 6, xMm(160), y + 6));
     await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
     await zug(page, [
-      [b.x + 195, y],
-      [b.x + 195, y - 15],
-      [b.x + 195, y - 30],
+      [xMm(105), y],
+      [xMm(105), y - 15],
+      [xMm(105), y - 30],
     ]);
-    await page.mouse.click(b.x + 30, b.y + 110);
+    await page.mouse.click(xMm(20), y + 40);
     await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
     await page.getByRole('button', { name: 'Anmerken beenden' }).click();
-    const neuMm = hoeheMm - 4 - (30 * 210) / b.width;
+    // 30 px höher auf der Rolle = so viele mm höher auf A4; an der alten Stelle nichts mehr.
+    const neuMm = 250 - (30 * 210) / b.width;
     await expect
       .poll(() => strichBei(page, 0.5, neuMm / 297), { timeout: 5_000 })
       .toBeGreaterThan(100);
-    expect(await strichBei(page, 0.5, (hoeheMm - 4) / 297)).toBe(0);
+    expect(await strichBei(page, 0.5, 250 / 297)).toBe(0);
   });
 
   test('ein Strich weit unten auf der A4-Seite: die Rolle wächst, er steht so weit unter dem Lied wie auf A4 (#626)', async ({
@@ -503,22 +555,31 @@ test.describe('Rolle', () => {
     const canvas = page.getByTestId('scroll-deck').locator('canvas').first();
     const vorher = (await canvas.boundingBox())!;
     const liedMm = (vorher.height * 210) / vorher.width;
-    // 270 mm: weit hinter dem Ende der Rolle (das Demo-Lied ist kurz).
+    // 260 und 270 mm: weit hinter dem Ende der Rolle (das Demo-Lied ist kurz).
     expect(liedMm).toBeLessThan(250);
-    await roterStrich(page, 270);
-    /** Wo (mm von oben) die Rolle bei x = 105 mm Rot zeigt. */
+    await roterStrich(page, [260, 270]);
+    /** Wo (mm von oben) die Rolle bei x = 105 mm rote Striche zeigt – je Strich die Oberkante. */
     const rotMm = () =>
       canvas.evaluate((c: HTMLCanvasElement) => {
         const d = c.getContext('2d')!.getImageData(Math.round(c.width / 2), 0, 1, c.height).data;
+        const kanten: number[] = [];
+        let davor = false;
         for (let y = 0; y < c.height; y++) {
           const i = y * 4;
-          if (d[i] > 180 && d[i + 1] < 90 && d[i + 2] < 90) return (y * 210) / c.width;
+          const rot = d[i] > 180 && d[i + 1] < 90 && d[i + 2] < 90;
+          if (rot && !davor) kanten.push((y * 210) / c.width);
+          davor = rot;
         }
-        return -1;
+        return kanten;
       });
-    // Das Demo-Lied steht auf einer Seite: Rolle und A4 laufen bis zum Ende gleich – also auch bei 270 mm.
-    await expect.poll(rotMm, { timeout: 10_000 }).toBeCloseTo(270 - 0.7, 0);
+    await expect.poll(async () => (await rotMm()).length, { timeout: 10_000 }).toBe(2);
+    const [oben, unten] = await rotMm();
+    // Unter dem Lied ist die Rolle nur verschoben, nicht gestaucht: Die beiden Striche stehen 10 mm auseinander wie
+    // auf A4. Darüber hat die Rolle mehr Luft zwischen den Teilen (OS2) – sie stehen also tiefer als auf A4.
+    expect(unten - oben).toBeCloseTo(10, 0);
+    expect(oben).toBeGreaterThan(260 - 0.7);
+    // Die Rolle ist mitgewachsen.
     const nachher = (await canvas.boundingBox())!;
-    expect((nachher.height * 210) / nachher.width).toBeGreaterThan(270);
+    expect((nachher.height * 210) / nachher.width).toBeGreaterThan(unten);
   });
 });

@@ -58,7 +58,7 @@ async function tritt(page: Page, taste: string, richtung: PedalRichtung) {
   const { halte, hoehe, ende, max, zeilen } = await geometrie(page);
   const soll = Math.min(max, pedalZiel(vorher, hoehe, halte, richtung, ende, zeilen));
   expect(await ruhig(page)).toBe(soll);
-  return { vorher, nachher: soll, halte, hoehe, zeilen };
+  return { vorher, nachher: soll, halte, hoehe, zeilen, max };
 }
 
 /**
@@ -273,8 +273,9 @@ test('am Ende des Ablaufs kommt auch der letzte Teil oben an (OS1)', async ({ pa
 test.describe('langes Lied, niedriges Fenster', () => {
   // So niedrig, dass ein Teil (neun Zeilen) nicht mehr auf den Bildschirm passt – und so schmal wie ein
   // kleines Handy: Dort war der Abstand über einem Teil kleiner als die Luft (feste 8 px), und oben schaute
-  // ein Streifen der Zeile davor herein (Alwin 19.10.2026).
-  test.use({ viewport: { width: 320, height: 300 } });
+  // ein Streifen der Zeile davor herein (Alwin 19.10.2026). Seit OS2 hält das Blatt rechts Platz für die Sprungleiste
+  // frei und wird schmaler – bei 300 px Höhe passten die Teile dann wieder aufs Bild; deshalb 250.
+  test.use({ viewport: { width: 320, height: 250 } });
 
   test('Pedal: lange Teile Zeile für Zeile, keine angeschnitten, hält am ---- (#609, OS2)', async ({
     page,
@@ -297,6 +298,9 @@ test.describe('langes Lied, niedriges Fenster', () => {
     // Ein Lied: Titel, sechs Teile, ein ---- in Vers 3.
     expect(erster.halte).toHaveLength(8);
     const trenner = erster.halte[4];
+    // Voraussetzung: Mindestens ein Teil ist höher als das Bild – sonst prüft der Test die Zeilen-Schritte gar nicht.
+    const abstaende = erster.halte.slice(1).map((h, i) => h - erster.halte[i]);
+    expect(Math.max(...abstaende)).toBeGreaterThan(erster.hoehe);
     // Vers 1 oben – vom Titelkopf darüber kein Streifen an der Kante.
     expect(erster.nachher).toBe(erster.halte[1]);
     expect(await schriftZwischen(page, erster.nachher, erster.nachher + 1)).toBe(false);
@@ -306,16 +310,23 @@ test.describe('langes Lied, niedriges Fenster', () => {
     for (let i = 0; i < 60; i++) {
       const t = await tritt(page, 'ArrowDown', 1);
       if (t.nachher === t.vorher) break; // am Ende
-      expect(t.nachher - t.vorher).toBeLessThanOrEqual(t.hoehe);
+      // Keine Zeile, die noch nicht ganz zu sehen war, rutscht oben hinaus. Weiter als ein Bildschirm geht es nur, wenn
+      // dazwischen bloß Luft liegt (die nächste Halte-Stelle liegt knapp darunter).
+      expect(
+        // 2 px Spiel wie in `pedalZiel` – die Zeilen-Rahmen überlappen um Ober- und Unterlängen.
+        t.zeilen.some((z) => z.y0 >= t.vorher && z.y0 < t.nachher && z.y1 > t.vorher + t.hoehe + 2),
+      ).toBe(false);
+      // Ganz unten: Der Browser scrollt nicht weiter – der Rest des letzten Teils steht dann ganz auf dem Bild.
+      if (t.nachher === t.max) {
+        ziele.push(t.nachher);
+        break;
+      }
       if (!t.halte.includes(t.nachher)) {
         // Mitten im Teil: oben steht der Anfang einer Zeile – und zwar der ersten, die vorher nicht ganz zu sehen war.
         zeilenSchritte++;
         const zeile = t.zeilen.find((z) => z.y0 === t.nachher);
         expect(zeile).toBeTruthy();
         expect(zeile!.y1).toBeGreaterThan(t.vorher + t.hoehe);
-        expect(
-          t.zeilen.some((z) => z.y0 > t.vorher && z.y0 < t.nachher && z.y1 > t.vorher + t.hoehe),
-        ).toBe(false);
       }
       // An einer Halte-Stelle schneidet die Kante keine Zeile an – weder über einem Teil noch am ----.
       else expect(await schriftZwischen(page, t.nachher, t.nachher + 1)).toBe(false);
@@ -479,12 +490,12 @@ test('Stift an auf der Rolle: eigene Texte im Lied bleiben – auf der A4-Seite 
     { id: 4, fx: 0.5, fy: 0.3, text: 'Bleib da', color: '#d92d20', sizeCqh: 1.2 },
   ]);
   await page.addInitScript(
-    ({ tour, seite, text }) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
+    ({ touren, seite, text }) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:liedansicht', 'scrollen');
       localStorage.setItem(`${seite}_text`, text);
     },
-    { tour: TOUR_CHART, seite: SEITE, text },
+    { touren: TOUREN, seite: SEITE, text },
   );
   await page.goto('/?demo=chart');
   await expect
@@ -533,13 +544,22 @@ test.describe('mit Touch', () => {
         { timeout: 5_000 },
       )
       .toContain('leise!');
-    // Auf der A4-Seite steht er, wo er auf der Rolle stand – in A4-Anteilen (die Rolle ist kürzer).
+    // Auf der A4-Seite steht er weiter oben als auf der Rolle – die hat seit OS2 mehr Luft zwischen den Teilen.
     const fy = await page.evaluate(
       () =>
         JSON.parse(localStorage.getItem('worship_docdraw_song999001_a999001_voriginal_0_text')!)[0]
           .fy,
     );
-    const mm = ((box.y + 100 - box.y) * 210) / box.width;
-    expect(fy).toBeCloseTo(mm / 297, 2);
+    const mm = (100 * 210) / box.width;
+    expect(fy).toBeGreaterThan(0);
+    expect(fy).toBeLessThan(mm / 297);
+    // Und der Weg zurück stimmt: Nach dem Neuladen zeigt die Rolle ihn wieder genau dort, wo er getippt wurde.
+    const vorher = (await deck(page).getByText('leise!').boundingBox())!;
+    await page.reload();
+    const text = deck(page).getByText('leise!');
+    await expect(text).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(async () => Math.round((await text.boundingBox())!.y))
+      .toBe(Math.round(vorher.y));
   });
 });

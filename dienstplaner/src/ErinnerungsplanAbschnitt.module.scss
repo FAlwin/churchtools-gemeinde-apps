@@ -12,7 +12,11 @@
 }
 
 // „3 Tage vor der Frist“, „Nach der Frist jeden Tag, höchstens 3-mal“: Text und Auswahlfelder in einer umbrechenden Reihe.
+// Sie nimmt den Platz neben dem ✕ und bricht IN sich um – sonst rutscht das ✕ am Handy in eine eigene Zeile (die Zeile selbst
+// darf umbrechen, `%zeile`).
 .wortReihe {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

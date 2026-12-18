@@ -104,7 +104,7 @@ describe('Zauberstab-Fenster mit „Nicht zu oft hintereinander“ (Z1-2)', () =
     expect(screen.getByText('Eigene Regeln: höchstens 2 in Folge')).toBeTruthy();
   });
 
-  it('Band: beide Regeln – Ziel, dann „· höchstens 2 in Folge“', async () => {
+  it('Band: beide Regeln – „Wie oft“, dann „· höchstens 2 in Folge“', async () => {
     laden.mockResolvedValue([BEN]);
     zeige(
       quelleMit({
@@ -115,7 +115,7 @@ describe('Zauberstab-Fenster mit „Nicht zu oft hintereinander“ (Z1-2)', () =
     await screen.findByText('1 Vorschlag');
     expect(
       screen.getByText(
-        'Eigene Regeln: Ziel 1–2 Diensttage je Quartal (Okt–Dez) · höchstens 2 in Folge',
+        'Eigene Regeln: Wie oft 1–2 Diensttage je Quartal (Okt–Dez) · höchstens 2 in Folge',
       ),
     ).toBeTruthy();
   });

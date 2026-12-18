@@ -87,10 +87,10 @@ describe('Personen mit Ziel je Person', () => {
     expect(zielZelle(t, 'Carla')?.textContent).toBe('0/1');
     expect(zielZelle(t, 'Carla')?.dataset.ziel).toBe('unter');
     expect(zielZelle(t, 'Anna')?.closest('td')?.getAttribute('title')).toBe(
-      'Oktober bis Dezember 2026: 3 Diensttage, Ziel 1 bis 2',
+      'Oktober bis Dezember 2026: 3 Diensttage, Vorgabe 1 bis 2',
     );
     // Der Kopf des Blocks sagt, welcher Zeitraum zählt – einmal, für die Dienstgruppe mit Regel.
-    expect(within(t).getAllByText('Ziel Okt–Dez')).toHaveLength(1);
+    expect(within(t).getAllByText('Wie oft: Okt–Dez')).toHaveLength(1);
   });
 
   it('Dienstgruppe ohne Regel: genau wie vorher – nur die drei Zeilen der Gruppe mit Regel tragen ein Ziel', async () => {
@@ -112,7 +112,7 @@ describe('Personen mit Ziel je Person', () => {
     const t = await raster();
     await waitFor(() => expect(regeln).toHaveBeenCalled());
     expect(t.querySelectorAll('[data-ziel]')).toHaveLength(0);
-    expect(screen.queryByText(/Ziel Okt–Dez/)).toBeNull();
+    expect(screen.queryByText(/Wie oft: Okt–Dez/)).toBeNull();
     expect(zeitraum).not.toHaveBeenCalled();
   });
 
@@ -132,6 +132,6 @@ describe('Personen mit Ziel je Person', () => {
   it('der gezeigte Zeitraum reicht über das Quartal: „ab 04.01. neu“ im Kopf', async () => {
     zeige(planVon([termin(40, '2026-12-27', [[5, 'Anna Test']]), termin(41, '2027-01-04', [])]));
     await raster();
-    await screen.findByText('Ziel Okt–Dez · ab 04.01. neu');
+    await screen.findByText('Wie oft: Okt–Dez · ab 04.01. neu');
   });
 });

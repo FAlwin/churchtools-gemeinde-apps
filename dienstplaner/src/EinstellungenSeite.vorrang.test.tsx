@@ -133,7 +133,7 @@ function zeige(
 }
 
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
-const schalter = () => screen.getByRole('button', { name: 'Ziel je Person und Zeitraum' });
+const schalter = () => screen.getByRole('button', { name: 'Wie oft je Person' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
 const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
 
@@ -159,33 +159,17 @@ const mitVorrang = (v: Partial<ZauberRegeln['vorrang']>): ZauberRegeln => ({
 });
 
 describe('„Wichtige Termine zuerst planen“ in den Einstellungen', () => {
-  it('aus: ein Satz, was es tut – unabhängig von Ziel und Folge', async () => {
+  it('aus: nur der Schalter, kein Feld – unabhängig von Ziel und Folge', async () => {
     zeige();
     await bereit();
-    expect(
-      screen.getByText(
-        'Aus: Bestimmte Termine bekommen ihre Leute, bevor das Ziel oder die Folge-Grenze erreicht ist.',
-      ),
-    ).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Neues Stichwort' })).toBeNull();
   });
 
-  it('an: Erklärung, Stichwort-Feld mit Platzhalter, Hinweis aufs Fenster', async () => {
+  it('an: Stichwort-Feld mit Platzhalter, der sagt, wo gesucht wird', async () => {
     zeige();
     await bereit();
     fireEvent.click(vorrangSchalter());
-    expect(
-      screen.getByText(
-        'Ändert nur die Reihenfolge, in der der Zauberstab die Termine füllt – sonst früher zuerst.',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText('Zuerst, wenn der Name enthält:')).toBeTruthy();
-    expect(wortFeld().placeholder).toBe('z. B. Weihnachten');
-    expect(
-      screen.getByText(
-        'Einzelne Termine stellst du im Zauberstab-Fenster am Kopf des Termins ein.',
-      ),
-    ).toBeTruthy();
+    expect(wortFeld().placeholder).toBe('Wort im Namen, z. B. Ostern');
     // Ziel und Folge bleiben aus.
     expect(schalter().getAttribute('aria-pressed')).toBe('false');
   });
@@ -267,6 +251,7 @@ describe('„Wichtige Termine zuerst planen“ in den Einstellungen', () => {
     });
     await abschnitt();
     await waitFor(() => expect(vorrangSchalter().getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByRole('list', { name: 'Zuerst, wenn der Name enthält' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Weihnachten entfernen' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ostern entfernen' })).toBeTruthy();
   });

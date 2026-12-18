@@ -9,6 +9,10 @@
  *
  * Entscheidungen (Alwin, 15.12.2026):
  *  - **Blöcke nach dem Kalender ab Januar**, Länge 1, 2, 3 oder 6 Monate (3 → Jan–Mär, Apr–Jun, Jul–Sep, Okt–Dez).
+ *  - **Frei einstellbar seit EO-2b (Alwin, 17.12.2026): „je N Monate ab Startmonat“**, N = 1 bis 12, Startmonat frei. Teilt N
+ *    die 12 nicht, wandern die Blöcke über die Jahre – dann gehört ein Startjahr dazu (`jahr`). **Kanonische Form:** `start`
+ *    fehlt, wenn es Januar ist; `jahr` steht genau dann da, wenn `12 % monate !== 0`. „3 Monate ab Januar“ ist damit
+ *    unverändert das alte JSON (ältere Fassungen lesen es weiter).
  *  - **Gezählt wird „je Tag einmal“** (Standard: zwei Dienste am selben Tag sind ein Einsatz) **oder „je Dienst“.**
  *  - **Entwürfe zählen mit** (gültige an kommenden Terminen – dieselbe Regel wie „Noch offen“: `platzPerson` mit dem Entwurf am Platz).
  *  - Der Höchstwert **schließt aus**, der Mindestwert **rückt vor** (innerhalb der Antwort-Stufe) – beides im Zauberstab.
@@ -38,12 +42,16 @@ import {
   type PlanZeile,
 } from './plan';
 
-export type Blocklaenge = 1 | 2 | 3 | 6;
 export type Zaehlart = 'tag' | 'dienst';
 
 export interface ZielRegel {
   an: boolean;
-  monate: Blocklaenge;
+  /** Länge eines Blocks in Monaten, 1 bis 12. */
+  monate: number;
+  /** Erster Monat eines Blocks im Startjahr (1 = Januar, 12 = Dezember); fehlt = Januar (kanonisch, nie 1 gespeichert). */
+  start?: number;
+  /** Startjahr der Blöcke – nur, wenn `monate` die 12 nicht teilt (sonst wiederholen sich die Blöcke jedes Jahr). */
+  jahr?: number;
   zaehlen: Zaehlart;
   /** Standard der Gruppe: mindestens so oft (0 = kein Mindestwert). */
   min: number;
@@ -116,10 +124,31 @@ export const standardRegeln = (): ZauberRegeln => ({
 
 const zahl = z.number().int().min(0).max(GRENZE_ZAHL);
 
+/** Grenzen des Startjahrs (nur bei Blocklängen, die die 12 nicht teilen). */
+export const JAHR_MIN = 2000;
+export const JAHR_MAX = 2100;
+
+/** Wiederholen sich die Blöcke jedes Jahr? Dann spielt das Startjahr keine Rolle. */
+export const teiltJahr = (monate: number): boolean => 12 % monate === 0;
+
+/** Die kanonische Form von Startmonat und Startjahr (siehe Kopf): nur, was etwas aussagt. */
+export function zeitraumKanonisch(
+  monate: number,
+  start: number | undefined,
+  jahr: number | undefined,
+): Pick<ZielRegel, 'start' | 'jahr'> {
+  return {
+    ...(start !== undefined && start > 1 ? { start } : {}),
+    ...(!teiltJahr(monate) && jahr !== undefined ? { jahr } : {}),
+  };
+}
+
 const zielSchema = z
   .strictObject({
     an: z.boolean(),
-    monate: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(6)]),
+    monate: z.number().int().min(1).max(12),
+    start: z.number().int().min(1).max(12).optional(),
+    jahr: z.number().int().min(JAHR_MIN).max(JAHR_MAX).optional(),
     zaehlen: z.enum(['tag', 'dienst']),
     min: zahl,
     max: zahl.nullable(),
@@ -130,7 +159,21 @@ const zielSchema = z
   })
   // Ein Mindestwert über dem Höchstwert (auch bei einer Abweichung) ginge nie auf.
   .refine((r) => r.max === null || r.min <= r.max)
-  .refine((r) => Object.values(r.personen).every(([a, b]) => a === null || b === null || a <= b));
+  .refine((r) => Object.values(r.personen).every(([a, b]) => a === null || b === null || a <= b))
+  // Wandernde Blöcke brauchen ihr Startjahr – ohne es ließe sich der Block nicht bestimmen (nie halb gelesen).
+  .refine((r) => teiltJahr(r.monate) || r.jahr !== undefined)
+  // Beim Lesen auf die kanonische Form bringen: „start 1“ und ein überflüssiges Jahr fallen weg.
+  .transform(
+    ({ an, monate, start, jahr, zaehlen, min, max, personen }): ZielRegel => ({
+      an,
+      monate,
+      ...zeitraumKanonisch(monate, start, jahr),
+      zaehlen,
+      min,
+      max,
+      personen,
+    }),
+  );
 
 const folgeSchema = z.strictObject({
   an: z.boolean(),
@@ -184,20 +227,42 @@ export interface ZielBlock {
   titel: string;
 }
 
-/** Der Block, in dem `tag` liegt – Kalender ab Januar. */
-export function zielBlock(tag: string, monate: Blocklaenge): ZielBlock {
-  const jahr = tag.slice(0, 4);
-  const erster = Math.floor((Number(tag.slice(5, 7)) - 1) / monate) * monate;
+/** Das Jahr, ab dem die Blöcke gezählt werden, wenn sie sich jedes Jahr wiederholen (beliebig, nur fest). */
+const FESTER_ANKER = 2000;
+
+/**
+ * Der Block, in dem `tag` liegt: „je `monate` Monate ab `start`“ (Januar, wenn er fehlt). Teilt die Länge die 12 nicht, zählt
+ * der Anker im `jahr` – **echtes Abrunden** auch für Tage vor dem Anker (die Blöcke laufen nach hinten genauso weiter).
+ */
+export function zielBlock(
+  tag: string,
+  regel: Pick<ZielRegel, 'monate' | 'start' | 'jahr'>,
+): ZielBlock {
+  const { monate } = regel;
+  const anker =
+    (teiltJahr(monate) ? FESTER_ANKER : (regel.jahr ?? FESTER_ANKER)) * 12 +
+    ((regel.start ?? 1) - 1);
+  const m = Number(tag.slice(0, 4)) * 12 + (Number(tag.slice(5, 7)) - 1);
+  const erster = anker + Math.floor((m - anker) / monate) * monate;
   const letzter = erster + monate - 1;
-  const mm = (i: number) => String(i + 1).padStart(2, '0');
+  const teile = (i: number) => {
+    const j = Math.floor(i / 12);
+    return { j, mon: i - j * 12 };
+  };
+  const a = teile(erster);
+  const b = teile(letzter);
+  const jahrText = (j: number) => String(j).padStart(4, '0');
+  const mm = (mon: number) => String(mon + 1).padStart(2, '0');
   return {
-    von: `${jahr}-${mm(erster)}-01`,
-    bis: letzterTag(`${jahr}-${mm(letzter)}`),
-    name: monate === 1 ? MONATE_KURZ[erster] : `${MONATE_KURZ[erster]}–${MONATE_KURZ[letzter]}`,
+    von: `${jahrText(a.j)}-${mm(a.mon)}-01`,
+    bis: letzterTag(`${jahrText(b.j)}-${mm(b.mon)}`),
+    name: monate === 1 ? MONATE_KURZ[a.mon] : `${MONATE_KURZ[a.mon]}–${MONATE_KURZ[b.mon]}`,
     titel:
       monate === 1
-        ? `${MONATE[erster]} ${jahr}`
-        : `${MONATE[erster]} bis ${MONATE[letzter]} ${jahr}`,
+        ? `${MONATE[a.mon]} ${a.j}`
+        : a.j === b.j
+          ? `${MONATE[a.mon]} bis ${MONATE[b.mon]} ${a.j}`
+          : `${MONATE[a.mon]} ${a.j} bis ${MONATE[b.mon]} ${b.j}`,
   };
 }
 

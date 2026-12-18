@@ -127,22 +127,18 @@ function zeige(
 
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
 const sperreSchalter = () =>
-  screen.getByRole('button', { name: 'Sperre bleibt, auch wenn jemand eingetragen wird' });
+  screen.getByRole('button', { name: 'Gesperrte Plätze bleiben gesperrt' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
-const SATZ =
-  'An: Nach einer Absage ist der Platz wieder gesperrt. Aus: Die Sperre endet, sobald der Eintrag gesendet ist.';
-
 afterEach(() => {
   cleanup();
   window.matchMedia = undefined as never;
 });
 
 describe('„Sperre bleibt“ in den Einstellungen (Z2)', () => {
-  it('steht mit dem Satz unter „Wichtige Termine zuerst planen“ und ist standardmäßig an', async () => {
+  it('steht unter „Wichtige Termine zuerst planen“ und ist standardmäßig an', async () => {
     zeige();
     await abschnitt();
     await waitFor(() => expect(sperreSchalter().getAttribute('aria-pressed')).toBe('true'));
-    expect(screen.getByText(SATZ)).toBeTruthy();
     const vorrang = screen.getByRole('button', { name: 'Wichtige Termine zuerst planen' });
     expect(
       vorrang.compareDocumentPosition(sperreSchalter()) & Node.DOCUMENT_POSITION_FOLLOWING,

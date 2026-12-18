@@ -169,6 +169,7 @@ describe('Zauberstab – mit useZauberRegeln', () => {
           speichern: (() => Promise.resolve({ ok: true, daten: null })) as never,
           ich: ICH,
           gruppen: [MUSIK],
+          heute: '2026-12-01',
         },
         MUSIK.id,
       ),

@@ -126,16 +126,16 @@ function zeige(
 }
 
 const abschnitt = () => screen.findByRole('region', { name: 'Zauberstab' });
-const schalter = () => screen.getByRole('button', { name: 'Ziel je Person und Zeitraum' });
+const schalter = () => screen.getByRole('button', { name: 'Wie oft je Person' });
 const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
-const standardFeld = (wort: 'mindestens' | 'höchstens') =>
-  screen.getByLabelText<HTMLInputElement>(wort);
+const mehr = (label: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `${label} mehr` }));
 const tippe = (el: HTMLElement, text: string) => fireEvent.change(el, { target: { value: text } });
-/** Der Abschnitt ist gelesen und aufgeklappt (Ziel an). */
+/** Der Abschnitt ist gelesen und aufgeklappt (Wie oft je Person an). */
 const aufgeklappt = async () => {
   await abschnitt();
-  await screen.findByRole('radiogroup', { name: 'Zeitraum' });
+  await screen.findByRole('group', { name: 'Länge' });
 };
 
 afterEach(() => {
@@ -147,26 +147,24 @@ const folgeSchalter = () => screen.getByRole('button', { name: 'Nicht zu oft hin
 const folgeFeld = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Höchstens/ });
 
 describe('„Nicht zu oft hintereinander“ in den Einstellungen', () => {
-  it('aus: ein Satz, was es tut – unabhängig vom Ziel (auch bei ausgeschaltetem Ziel zu sehen)', async () => {
+  it('aus: nur der Schalter, kein Feld – unabhängig vom Ziel (auch bei ausgeschaltetem Ziel zu sehen)', async () => {
     zeige();
     await abschnitt();
     await waitFor(() => expect(folgeSchalter().getAttribute('aria-pressed')).toBe('false'));
     expect(schalter().getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText(/^Aus: Der Zauberstab schlägt auch jemanden vor/)).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: /^Höchstens/ })).toBeNull();
   });
 
-  it('an: „Höchstens [2] Termine in Folge“ und wie gezählt wird – mit dem Namen der Dienstgruppe', async () => {
+  it('an: „Höchstens in Folge [2] Termine“, bei 1 „Termin“', async () => {
     zeige();
     await abschnitt();
     await waitFor(() => expect(folgeSchalter().getAttribute('aria-pressed')).toBe('false'));
     fireEvent.click(folgeSchalter());
     expect(folgeFeld().value).toBe('2');
-    expect(
-      screen.getByText(
-        'Gezählt wird über die Termine, an denen Musik Dienste hat – auch die vor dem gezeigten Zeitraum. Mehrere Termine am selben Tag zählen als einer.',
-      ),
-    ).toBeTruthy();
+    const zeile = () => folgeFeld().parentElement!.textContent;
+    expect(zeile()).toBe('Termine');
+    tippe(folgeFeld(), '1');
+    expect(zeile()).toBe('Termin');
     // Das Ziel bleibt dabei aus.
     expect(schalter().getAttribute('aria-pressed')).toBe('false');
   });
@@ -218,13 +216,15 @@ describe('„Nicht zu oft hintereinander“ in den Einstellungen', () => {
     expect(speichern.mock.calls[0][1]).toEqual(standardRegeln());
   });
 
-  it('Speichern erhält beide Teile: Ziel an und Folge an', async () => {
+  it('Speichern erhält beide Teile: „Wie oft je Person“ an und Folge an', async () => {
     const { speichern } = zeige();
     await abschnitt();
     await waitFor(() => expect(schalter().getAttribute('aria-pressed')).toBe('false'));
     fireEvent.click(schalter());
     await aufgeklappt();
-    tippe(standardFeld('höchstens'), '3');
+    mehr('Höchstens'); // keine Grenze → 1
+    mehr('Höchstens');
+    mehr('Höchstens');
     fireEvent.click(folgeSchalter());
     tippe(folgeFeld(), '5');
     fireEvent.click(speichernKnopf());

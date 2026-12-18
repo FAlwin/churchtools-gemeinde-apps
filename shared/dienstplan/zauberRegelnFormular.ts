@@ -7,12 +7,14 @@
 import {
   GRENZE_FOLGE,
   GRENZE_ZAHL,
+  JAHR_MAX,
+  JAHR_MIN,
   MAX_WOERTER,
   standardRegeln,
   WORT_MAX,
   WORT_MIN,
+  zeitraumKanonisch,
   zielFuer,
-  type Blocklaenge,
   type VorrangRegel,
   type ZauberRegeln,
   type Zaehlart,
@@ -23,7 +25,12 @@ import { suchText } from '../organigramm/ansichten';
 /** Die Felder als Text – leer heißt „Standard“ (bei Personen) bzw. 0 / keine Obergrenze (beim Standard). */
 export interface ZauberEntwurf {
   an: boolean;
-  monate: Blocklaenge;
+  /** Länge eines Blocks in Monaten (1 bis 12). */
+  monate: number;
+  /** Startmonat (1 = Januar, Vorgabe). */
+  start: number;
+  /** Startjahr – zählt nur, wenn `monate` die 12 nicht teilt (sonst wird es beim Speichern weggelassen). */
+  jahr: number;
   zaehlen: Zaehlart;
   min: string;
   max: string;
@@ -46,23 +53,30 @@ export interface ZauberEntwurf {
 
 /**
  * Schlüssel der Fehler: `min`, `max`, `standard` (Mindestwert über Höchstwert), `p<id>min`, `p<id>max`, `p<id>` (beides),
- * dazu `folgeMax` (Z1-2) und `woerter` (Z1-3) – **nie mit `p` + Ziffer beginnen**, sonst hielte die Tabelle ihn für den Fehler einer Person.
+ * dazu `zeitraum` (EO-2b), `folgeMax` (Z1-2) und `woerter` (Z1-3) – **nie mit `p` + Ziffer beginnen**, sonst hielte die Tabelle ihn für den Fehler einer Person.
  */
 export type ZauberFehler = Record<string, string>;
 
 export const FEHLER_ZAHL = `Eine ganze Zahl von 0 bis ${GRENZE_ZAHL}.`;
+export const FEHLER_ZEITRAUM = `Länge 1 bis 12 Monate, Startmonat 1 bis 12, Startjahr ${JAHR_MIN} bis ${JAHR_MAX}.`;
 export const FEHLER_FOLGE = `Eine ganze Zahl von 1 bis ${GRENZE_FOLGE}.`;
 export const FEHLER_MIN_UEBER_MAX = 'Der Mindestwert ist größer als der Höchstwert.';
 export const FEHLER_WOERTER =
   'Die Stichwörter passen nicht (zu kurz, zu lang, doppelt oder zu viele).';
 
+/** Jahr, wenn weder die Regel noch der Aufrufer eins nennt (nur eine Vorbelegung des Feldes, nie gespeichert). */
+const JAHR_VORGABE = 2026;
+
 const text = (n: number | null): string => (n === null ? '' : String(n));
 
-export function entwurfVon(r: ZauberRegeln): ZauberEntwurf {
+/** `heuteJahr`: Vorbelegung des Startjahrs, wenn die Regel keins hat (der Aufrufer kennt „heute“ – hier nie die Uhr). */
+export function entwurfVon(r: ZauberRegeln, heuteJahr: number = JAHR_VORGABE): ZauberEntwurf {
   const z = r.ziel;
   return {
     an: z.an,
     monate: z.monate,
+    start: z.start ?? 1,
+    jahr: z.jahr ?? heuteJahr,
     zaehlen: z.zaehlen,
     min: z.min === 0 ? '' : String(z.min),
     max: text(z.max),
@@ -124,7 +138,21 @@ export function regelnAusEntwurf(e: ZauberEntwurf): { regeln: ZauberRegeln; fehl
     new Set(e.woerter.map(suchText)).size === e.woerter.length;
   if (!woerterGut) fehler.woerter = FEHLER_WOERTER;
   const vorrang: VorrangRegel = { an: e.vorrangAn, woerter: e.woerter, termine: e.vorrangTermine };
-  const ziel: ZielRegel = { an: e.an, monate: e.monate, zaehlen: e.zaehlen, min, max, personen };
+  const ganz = (n: number, von: number, bis: number) => Number.isInteger(n) && n >= von && n <= bis;
+  const zeitraumGut =
+    ganz(e.monate, 1, 12) &&
+    ganz(e.start, 1, 12) &&
+    (12 % e.monate === 0 || ganz(e.jahr, JAHR_MIN, JAHR_MAX));
+  if (!zeitraumGut) fehler.zeitraum = FEHLER_ZEITRAUM;
+  const ziel: ZielRegel = {
+    an: e.an,
+    monate: e.monate,
+    ...(zeitraumGut ? zeitraumKanonisch(e.monate, e.start, e.jahr) : {}),
+    zaehlen: e.zaehlen,
+    min,
+    max,
+    personen,
+  };
   if (!fehler.min && !fehler.max && max !== null && min > max)
     fehler.standard = FEHLER_MIN_UEBER_MAX;
   for (const id of Object.keys(personen)) {

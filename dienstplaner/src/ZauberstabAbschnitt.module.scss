@@ -1,135 +1,154 @@
-// Abschnitt „Zauberstab“ in den Einstellungen (Z1-1, Entwurf z1-zauberstab-regeln.html Bild 2) – nur Tokens aus ui/design.
+// Bereich „Zauberstab“ in den Einstellungen (EO-2, Entwurf einstellungen-ordnung.html) – nur Tokens aus ui/design.
 @use '@ui/design/mixins' as m;
 
 .leise {
-  margin: 6px 0 0;
+  margin: 6px 0;
   color: var(--text2);
   font-size: 13px;
   line-height: 1.45;
 }
 
 .fehler {
-  margin: 8px 0 0;
+  margin: 8px 0;
   color: var(--red);
   font-size: 14px;
 }
 
-.feldName {
-  display: block;
-  margin: 14px 0 4px;
+// Eine Regel = eine Karte.
+.karte {
+  @include m.card-list;
+  margin-top: 12px;
+  padding: 0 14px;
+}
+
+// Der Schalter füllt die ganze Kopfzeile: Als Raster-Kind streckt er sich auf die Mindesthöhe.
+.kopf {
+  display: grid;
+  min-height: calc(var(--knopf-hoehe) + 10px);
+}
+
+// Beschriftung links, Feld rechts; ein Fehler rückt in eine eigene Zeile darunter.
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: calc(var(--knopf-hoehe) + 10px);
+  padding: 5px 0;
+  border-top: 1px solid var(--hair);
   color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+}
+
+.bereich {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--text2);
 }
 
 .zahl {
   @include m.eingabefeld;
-  width: 76px;
-  padding: 4px 8px;
+  width: 52px;
+  height: var(--knopf-hoehe);
+  padding: 0 6px;
   font-size: 14px;
-  text-align: right;
-}
+  text-align: center;
 
-.standard {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-
-  label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text);
-    font-size: 14px;
+  &[aria-invalid='true'] {
+    border-color: var(--red);
   }
 }
 
-// Im kleinen Fenster (Handy) stehen „mindestens“ und „höchstens“ untereinander – die Felder beginnen bündig, egal wie lang
-// die Beschriftung ist: ein Raster aus Beschriftung | Feld, die Labels lösen sich dafür in ihre Teile auf.
-.untereinander {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  align-items: center;
-  gap: 8px 12px;
-
-  label {
-    display: contents;
-  }
-}
-
-// Die Tabelle: Person | mindestens | höchstens | Standard. Am Handy nur Person und die Kurzform „1–3“.
-.personen {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 76px 76px 90px;
-    align-items: center;
-    gap: 4px 10px;
-    padding: 6px 0;
-    border-top: 1px solid var(--hair);
-    color: var(--text);
-    font-size: 14px;
-
-    &:first-child {
-      border-top: 0;
-    }
-  }
-
-  @media (max-width: 759px) {
-    li {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-  }
-}
-
-.kopfZeile {
-  color: var(--text2) !important;
-  font-size: 12.5px !important;
-
-  span {
-    text-align: right;
-  }
-  span:first-child {
-    text-align: left;
-  }
-}
-
-.name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rechts {
-  text-align: right;
-}
-
-.mitFehler {
-  background: var(--bg);
+.auswahl {
+  @include m.eingabefeld;
+  @include m.auswahlpfeil;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--knopf-hoehe);
+  padding-left: 10px;
+  font-size: 14px;
 }
 
 .zeilenFehler {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   color: var(--red);
   font-size: 13px;
 }
 
-.keinMitglied {
+.hinweis {
+  padding-bottom: 6px;
+  border-top: 1px solid var(--hair);
+}
+
+// Nur die Personen mit eigenen Werten – eingerückt unter „Für alle“.
+.personen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  padding-left: 14px;
+}
+
+// Beschriftung mit kleinem Satz darunter („Gezählt je“, „Mindestens“, Name einer Person).
+.lab {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+
+// Am Handy bricht das − Wert + unter den Text um (der Satz braucht die ganze Breite).
+.umbr {
+  @media (max-width: 759px) {
+    .lab {
+      flex-basis: 100%;
+    }
+
+    > :nth-child(2) {
+      margin-left: auto;
+    }
+  }
+}
+
+// „Ausnahmen“: kleine Überschrift über der Liste.
+.ueberschrift {
+  margin: 0;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--hair);
   color: var(--text2);
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-// „Nicht zu oft hintereinander“ (Z1-2): eigener Block unter dem Ziel.
-.folge {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+.dazu {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--knopf-hoehe) + 10px);
+  border-top: 1px solid var(--hair);
+
+  // Der stille Knopf bringt 4px Rand mit – das Wort soll mit den Beschriftungen darüber fluchten.
+  > * {
+    margin-left: -4px;
+  }
 }
 
-// „Wichtige Termine zuerst planen“ (Z1-3): die Stichwörter als kleine Reihe mit ✕, darunter das Feld mit „Hinzufügen“.
+// „Wichtige Termine zuerst planen“: die Stichwörter als kleine Reihe mit ✕, darunter das Feld mit „Hinzufügen“.
+.woerterZeile {
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+}
+
 .woerter {
   display: flex;
   flex-wrap: wrap;
@@ -153,15 +172,20 @@
 
 .wortNeu {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
 .wortFeld {
   @include m.eingabefeld;
-  flex: 1 1 200px;
+  flex: 1 1 0;
+  min-width: 0;
   max-width: 320px;
-  padding: 4px 8px;
+  height: var(--knopf-hoehe);
+  padding: 0 10px;
   font-size: 14px;
+
+  &[aria-invalid='true'] {
+    border-color: var(--red);
+  }
 }

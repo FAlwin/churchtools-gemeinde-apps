@@ -155,7 +155,7 @@ export function quelleMit(o: {
     lage: () =>
       an ? { regel: an, basis: o.basis ?? [], vollstaendig: () => komplett } : undefined,
     blockStand: (_g, tag) =>
-      an ? { block: zielBlock(tag, an.monate), lage: komplett ? 'da' : 'fehler' } : null,
+      an ? { block: zielBlock(tag, an), lage: komplett ? 'da' : 'fehler' } : null,
     nochmal: vi.fn(),
     folge: () => o.folge?.lage,
     folgeAnzeige: () => o.folge?.anzeige ?? null,

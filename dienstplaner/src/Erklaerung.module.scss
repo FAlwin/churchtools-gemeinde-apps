@@ -1,0 +1,34 @@
+// „Wie funktioniert das?“ – ein stiller Knopf, darunter ein ruhiger Kasten (EO-2).
+.erklaerung {
+  margin-top: 4px;
+}
+
+.kasten {
+  margin: 4px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 13.5px;
+  line-height: 1.5;
+
+  div + div {
+    margin-top: 6px;
+  }
+
+  dt {
+    display: inline;
+    color: var(--text);
+    font-weight: 600;
+
+    &::after {
+      content: ': ';
+    }
+  }
+
+  dd {
+    display: inline;
+    margin: 0;
+  }
+}

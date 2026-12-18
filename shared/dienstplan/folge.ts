@@ -51,12 +51,18 @@ export function einsatzTageVon(einsaetze: readonly ZielEinsatz[], personId: numb
   return tage;
 }
 
+/** Die Folge lädt feste Kalenderquartale – unabhängig vom Zeitraum der Ziel-Regel (auch bei Startmonat September). */
+export const QUARTAL = { monate: 3 } as const;
+
 /** Das Quartal `n` Quartale nach (oder bei negativem `n` vor) dem Quartal, das mit `von` (erster Tag) beginnt. */
 export function quartalNach(von: string, n: number): ZielBlock {
   const gesamt = Number(von.slice(0, 4)) * 12 + (Number(von.slice(5, 7)) - 1) + 3 * n;
   const jahr = Math.floor(gesamt / 12);
   const monat = gesamt - jahr * 12 + 1;
-  return zielBlock(`${String(jahr).padStart(4, '0')}-${String(monat).padStart(2, '0')}-01`, 3);
+  return zielBlock(
+    `${String(jahr).padStart(4, '0')}-${String(monat).padStart(2, '0')}-01`,
+    QUARTAL,
+  );
 }
 
 /** Wie es um ein Quartal steht: geladen (mit den Diensttagen der Gruppe darin), unterwegs, gescheitert oder noch nie gefragt. */
@@ -93,7 +99,7 @@ export function folgeSicht(
   max: number,
   quartal: (block: ZielBlock) => FolgeQuartal,
 ): FolgeSicht {
-  const q0 = zielBlock(tag, 3);
+  const q0 = zielBlock(tag, QUARTAL);
   const a = quartal(q0);
   if (a.art !== 'da') {
     return {

@@ -6,6 +6,7 @@ import {
   folgeLaenge,
   folgeSicht,
   folgeUm,
+  QUARTAL,
   quartalNach,
   type FolgeQuartal,
 } from './folge';
@@ -136,6 +137,26 @@ describe('folgeUm', () => {
     expect(
       folgeUm(new Set(['2026-10-11']), sicht(TAGE, false, false), '2026-10-18').davorPlus,
     ).toBe(false);
+  });
+});
+
+describe('Quartale der Folge sind fest – der Zeitraum des Ziels verschiebt sie nicht (EO-2b)', () => {
+  it('Kalenderquartal, auch wenn die Ziel-Regel im September beginnt', () => {
+    const ziel = { monate: 4, start: 9 };
+    // Das Ziel rechnet Sep–Dez; die Folge lädt weiter Okt–Dez.
+    expect(zielBlock('2026-10-11', ziel).von).toBe('2026-09-01');
+    expect(zielBlock('2026-10-11', QUARTAL)).toMatchObject({
+      von: '2026-10-01',
+      bis: '2026-12-31',
+    });
+    // Die Folge fragt für einen Tag genau das Kalenderquartal – unabhängig von jeder Ziel-Regel.
+    const gefragt: string[] = [];
+    folgeSicht('2026-10-11', 2, (b) => {
+      gefragt.push(b.von);
+      return { art: 'neu' };
+    });
+    expect(gefragt).toEqual(['2026-10-01']);
+    expect(quartalNach('2026-10-01', 1).von).toBe('2027-01-01');
   });
 });
 
@@ -276,7 +297,7 @@ describe('Einsätze kommen aus der Zählung des Ziels – alte Entwürfe zählen
     );
     const q: FolgeQuartal = { art: 'da', tage: diensttageAus(p, 4) };
     const s = folgeSicht('2026-10-11', 1, (b) =>
-      b.von === zielBlock('2026-10-11', 3).von ? q : { art: 'da', tage: [] },
+      b.von === zielBlock('2026-10-11', { monate: 3 }).von ? q : { art: 'da', tage: [] },
     );
     expect(s.vollstaendig).toBe(true);
     expect(folgeUm(einsatzTageVon(e, 1), s, '2026-10-11')).toMatchObject({ davor: 1, danach: 0 });

@@ -66,7 +66,7 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     zeige(quelleMit({ basis: BASIS }));
     await screen.findByText('1 Vorschlag');
     expect(
-      screen.getByText('Eigene Regeln: Ziel 1–2 Diensttage je Quartal (Okt–Dez)'),
+      screen.getByText('Eigene Regeln: Wie oft 1–2 Diensttage je Quartal (Okt–Dez)'),
     ).toBeTruthy();
   });
 
@@ -80,12 +80,14 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     ).toBeTruthy();
   });
 
-  it('Höchstwert 0: „laut Ziel nie vorschlagen“; „je Dienst“ heißt „Dienste“', async () => {
+  it('Höchstwert 0: „laut „Wie oft je Person“ nie vorschlagen“; „je Dienst“ heißt „Dienste“', async () => {
     laden.mockResolvedValue([ANNA, BEN]);
     const nie = regelStand({ personen: { '5': [null, 0] } }).inhalt.ziel;
     zeige(quelleMit({ regel: { art: 'an', regel: nie }, basis: BASIS }));
     await screen.findByText('1 Vorschlag');
-    expect(screen.getByRole('option', { name: 'Anna – laut Ziel nie vorschlagen' })).toBeTruthy();
+    expect(
+      screen.getByRole('option', { name: 'Anna – laut „Wie oft je Person“ nie vorschlagen' }),
+    ).toBeTruthy();
     cleanup();
     const dienste = regelStand({ zaehlen: 'dienst', max: 3 }).inhalt.ziel;
     zeige(quelleMit({ regel: { art: 'an', regel: dienste }, basis: BASIS }));
@@ -95,7 +97,7 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     ).toBeTruthy();
   });
 
-  it('Vorrücken: wer unter dem Mindestwert liegt, wird vor dem besseren Punktestand vorgeschlagen – „noch 1 bis zum Ziel“', async () => {
+  it('Vorrücken: wer unter dem Mindestwert liegt, wird vor dem besseren Punktestand vorgeschlagen – „noch 1 bis zum Mindestwert“', async () => {
     // Anna (Punkte 0) hat einen Einsatz (im Ziel), Carla (-10) keinen: ohne Regel gewinnt Anna, mit Regel Carla.
     const eins = BASIS.filter((e) => e.personId === 8);
     laden.mockResolvedValue([k(8, 'Ben', 0), CARLA]);
@@ -103,7 +105,7 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     await screen.findByText('1 Vorschlag');
     expect(gewaehlt()).toMatch(/^Carla/);
     expect(
-      screen.getByRole('option', { name: /Carla.*noch 1 bis zum Ziel \(0\/1 Okt–Dez\)/ }),
+      screen.getByRole('option', { name: /Carla.*noch 1 bis zum Mindestwert \(0\/1 Okt–Dez\)/ }),
     ).toBeTruthy();
     cleanup();
     laden.mockResolvedValue([k(8, 'Ben', 0), CARLA]);
@@ -131,7 +133,7 @@ describe('Zauberstab-Fenster mit Ziel je Person (Z1-1)', () => {
     expect(gewaehlt()).toMatch(/^Anna/);
     expect(
       screen.getByText(
-        'Einsätze Okt–Dez nicht vollständig geladen – das Ziel greift gerade nicht.',
+        'Einsätze Okt–Dez nicht vollständig geladen – „Wie oft je Person“ greift gerade nicht.',
       ),
     ).toBeTruthy();
   });

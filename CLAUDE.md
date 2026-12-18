@@ -660,20 +660,27 @@ in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten.
 Ein Tipp aufs Blatt = Leisten aus/ein. **Pedal-Tasten** für beide Modi stehen EINMAL in `utils/pedalTasten.ts`
 (→/↓/Bild↓/Leertaste weiter, ←/↑/Bild↑/Umschalt+Leertaste zurück; nicht bei gedrückt gehaltener Taste, mit
 Strg/⌘/Alt, in Eingaben oder Leertaste auf einem Knopf); im Scroll-Modus geht ein Tritt **Teil für Teil**
-(#609): zur nächsten Halte-Stelle (Titel, Teil-Anfang, `----`), wenn sie schon zu sehen ist, sonst ⅔ Bildschirm
-(`SCHRITT_ANTEIL`, Alwin: 85 % war zu weit) – Regel `pedalZiel` (`utils/pedalSchritt.ts`), Halte-Stellen
-`pedalHalte` (`ui/lied/rollenAbbildung.ts`, aus dem Satzplan: `stuecke` + `weiterschalten`, beim Setzen der Rolle
-protokolliert; Luft über einem Teil `HALTE_LUFT` in mm, höchstens der halbe Abstand zum Teil davor bzw. Kopf
-`KOPF_ABSTAND` – feste Bildpunkte ließen auf schmalen Handys einen Streifen der Zeile davor herein; am `----`
-keine Luft). Hochgeladene PDFs halten am Anfang jeder Seite (OS1, `halteStellen`). Die Fußpfeile ebenso. **Seit OS1
+(#609): zur nächsten Halte-Stelle (Titel, Teil-Anfang, `----`), wenn sie schon zu sehen ist, sonst – seit OS2 – an
+der ersten Zeile, die noch nicht ganz zu sehen war (`zeilen` des Satzplans, `zeilenStellen`); ⅔ Bildschirm
+(`SCHRITT_ANTEIL`, Alwin: 85 % war zu weit) nur noch ohne Zeilen (hochgeladene PDFs) – Regel `pedalZiel`
+(`utils/pedalSchritt.ts`), Halte-Stellen `pedalHalte` (`ui/lied/rollenAbbildung.ts`) = Oberkanten der `teile` des
+Satzplans. **„Teil für Teil“ (OS2, Entwurf 4):** Die Rolle hat zwischen den Teilen und am `----` feste Luft
+(`TEIL_LUFT_UNTEN`, `TRENNBALKEN`, `TEIL_LUFT_OBEN` in `blattMasse.ts`, NUR auf der Rolle – A4 und damit Teilen/Drucken
+bleiben, wie sie waren; `streifen()` rechnet je Stück über `rollenStelle`, ein `----` teilt das Stück auch auf A4).
+Trennbalken, blaue Markierung des Teils oben, Aufleuchten nach dem Sprung und die Sprungleiste
+(`ui/lied/Sprungleiste.tsx`) zeichnet `ScrollDeck` als Ebenen über der Rolle (Rechnung `utils/teilFuerTeil.ts`), nicht
+ins Blatt. Die drei Einstellungen (aufleuchten, Sprungleiste, Gleiten/Sofort) je Gerät in `devicePrefs`
+(`useTeilFuerTeil`), in den Einstellungen UND im Menü „Aussehen“. Mit Sprungleiste hält das Blatt rechts
+`--sprung-rand` frei; an/aus behält die Stelle (Anteil der Seitenhöhe). Hochgeladene PDFs halten am Anfang jeder Seite
+(OS1, `halteStellen`). Die Fußpfeile ebenso. **Seit OS1
 (Bühne/OnSong) rechnet ein Tritt vom ZIEL der noch laufenden Bewegung** (`pedalAusgang`, ohne Zeitgeber: gilt, solange
 `scrollTop` zwischen Start und Ziel liegt; Finger/Rad vergessen es) – vorher ging der zweite schnelle Tritt verloren.
 Ein Neuaufbau der Seiten mit unveränderten Maßen (z. B. neu geladene Einstellungen beim Liedwechsel) setzt `scrollTop`
 während eines Pedal-Schritts NICHT mehr hart – das hielt die weiche Bewegung mittendrin an (`masse()` in `ScrollDeck`).
 Unter dem Ende des Ablaufs liegt genau so viel Platz, dass die letzte Halte-Stelle oben ankommt (`platzUnten`); ein
 ⅔-Schritt läuft nicht hinein (`ende` in `pedalZiel`), und „ganz unten“ in `seiteInDerMitte` misst ohne ihn. Die
-Ansicht schreibt die Halte-Stellen bei jedem Tritt nach `data-halte`, das Inhalt-Ende nach `data-ende` (für den
-E2E). E2E: `e2e/chart-scrollen.spec.ts` (dort auch „zweimal schnell = zwei Teile“).
+Ansicht schreibt die Halte-Stellen bei jedem Tritt nach `data-halte`, das Inhalt-Ende nach `data-ende`, die Zeilen nach
+`data-zeilen` (für den E2E). E2E: `e2e/chart-scrollen.spec.ts` (dort auch „zweimal schnell = zwei Teile“).
 
 **Gesten:** **ein Finger blättert, zwei Finger zoomen + verschieben** (auch im Zeichenmodus – ein
 begonnener Strich wird bei Zweitfinger verworfen; Apple Pencil zeichnet, Finger zoomen). Pinch zoomt

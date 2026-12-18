@@ -518,7 +518,8 @@ Einstellung gilt nur auf diesem Gerät.
    **letzte** Lied ist gewählt, auch wenn es kurz ist; ganz nach oben: das erste (B4, 30.10.2026).
 3. Das Pedal treten (oder ↓ / Leertaste auf einer Tastatur): Der nächste Teil steht oben, die Linie blitzt kurz
    auf. Am oberen Rand schaut nichts von der Zeile davor (oder vom Liedkopf über dem ersten Teil) herein. Ein Lied mit `----` im Text: Das Pedal hält auch dort. Am Emporen-Monitor (oder einem kleinen Fenster)
-   ein Teil, der nicht ganz passt: erst ⅔ weiter, keine Zeile fehlt. Rückwärts mit dem anderen Pedal (↑ /
+   ein Teil, der nicht ganz passt: weiter an einer ganzen Zeile – die erste, die noch nicht ganz zu sehen war, steht
+   oben; keine Zeile fehlt, keine ist angeschnitten (OS2). Rückwärts mit dem anderen Pedal (↑ /
    Umschalt+Leertaste) an den Anfang des Teils.
 4. Einmal aufs Blatt tippen → Leisten weg; nochmal → Leisten da.
 5. Ein anderes Lied in der Ablauf-Leiste oben antippen → dieses Lied steht oben (seit B3 statt der Punkte unten).
@@ -539,7 +540,7 @@ Einstellung gilt nur auf diesem Gerät.
 - **Priorität:** hoch
 - **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/components/RollenMalen.tsx`, `client/src/utils/rolleSpeichern.ts`, `client/src/hooks/useTextEingabe.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/pages/ChordChart.tsx`, `client/src/utils/pedalTasten.ts`, `client/src/utils/pedalSchritt.ts`, `client/src/hooks/useChartNavigation.ts`, `client/src/components/PageDeck.tsx`, `client/src/utils/devicePrefs.ts`, `client/src/pages/Settings.tsx`
 - **Automatisiert:** weitgehend – `e2e/chart-scrollen.spec.ts` (Seiten nahtlos und voll breit, Pedal Teil für
-  Teil samt ⅔ bei langen Teilen und Halt am `----`,
+  Teil samt Zeile für Zeile bei langen Teilen und Halt am `----`,
   Kopfzeile folgt der Mitte, Tipp, Lied in der Leiste, Fußpfeil, `blatt-leiste.spec.ts` (Leiste folgt und scrollt mit,
   Ende = letztes Lied), `scrollPosition.test.ts` (Rand-Regel), Malen einzeln und zurück an dieselbe Stelle, quer
   eine Seite, je Lied eine Rolle), `chordPdf.test.ts` (Rolle), `pedalTasten.test.ts`, `pedalSchritt.test.ts`, `ScrollDeck.test.tsx`,
@@ -802,5 +803,50 @@ In einem hochgeladenen PDF hält das Pedal am Anfang jeder Seite. Eine Zeile `Fl
   hochgeladenes PDF und der Blick am Apple-TV-Bildschirm
 - **Historie:** OS1 aus dem Bauplan „Bühne/OnSong“ (Vorführung bei einem Worship-Team, 17.12.2026: der Sprung war bei
   schnellen Tritten nicht sauber)
+
+</details>
+
+### TF-CHART-25 · Teil für Teil: Balken, Markierung, Aufleuchten, Sprungleiste
+
+**Das brauchst du:** Ein iPad (am besten mit Pedal oder Klicker, sonst eine Bluetooth-Tastatur) und ein iPhone, einen
+Gottesdienst mit drei oder mehr Liedern, davon eines mit `----` mitten in einem Teil und eines mit einem langen Teil
+(mehr als ein Bildschirm, z. B. mit großer Schrift).
+
+**Das muss passieren:** In der Liedansicht **Scrollen** steht über jedem Teil ein grauer Balken, der Teil oben hat links
+einen blauen Strich. Jeder Tritt holt den nächsten Teil (oder das Stück nach `----`) nach oben; er leuchtet kurz blau
+auf. Passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter. Rechts steht die Sprungleiste mit den
+Kürzeln des Lieds, ein Tipp springt hin. Alle drei Einstellungen gelten nur für dieses Gerät. Beim **Blättern** und
+beim **Teilen als PDF** ändert sich nichts.
+
+1. **Einstellungen → Während des Spielens:** Unter „Liedansicht“ stehen „Nach dem Sprung aufleuchten“, „Sprungleiste am
+   Rand“ (beide an) und „Weiterschalten: Gleiten · Sofort“ (Gleiten), jeweils mit „neu“. Liedansicht **Scrollen** wählen.
+2. Ein Lied öffnen: Beim ersten Mal erscheint eine kurze Einführung mit zwei Schritten („Teil für Teil“,
+   „Sprungleiste“). Danach nicht mehr – auch nicht nach einem Neustart der App.
+3. Treten: Der nächste Teil steht oben, der blaue Strich wandert mit, der Teil leuchtet etwa zwei Sekunden auf. Am
+   `----` hält das Pedal ebenfalls; dort gibt es keinen eigenen Knopf in der Sprungleiste.
+4. Das lange Lied: Ein Tritt geht an einer ganzen Zeile weiter – oben steht die Zeile, die vorher unten angeschnitten
+   war; keine Zeile fehlt. Zurück (↑) an die vorige Stelle.
+5. **Sprungleiste:** Ein Tipp auf ein Kürzel springt zu diesem Teil, der Pfeil nach oben zum Liedanfang. Der aktuelle Teil
+   ist in der Leiste blau umrandet. Beim Scrollen ins nächste Lied zeigt die Leiste dessen Teile.
+6. Im Liedblatt **Aussehen** öffnen: „Teil für Teil“ mit denselben Schaltern. „Sprungleiste am Rand“ aus → die Leiste
+   verschwindet, das Blatt wird breiter, **dieselbe Stelle** bleibt oben. Wieder an → wieder schmaler, dieselbe Stelle.
+7. „Nach dem Sprung aufleuchten“ aus → Treten leuchtet nicht mehr. „Weiterschalten: Sofort“ → das Blatt springt ohne
+   Gleiten (über Apple TV ruhiger). In den Einstellungen stehen dieselben Werte.
+8. Auf dem iPhone: die Einstellungen sind dort noch auf der Vorgabe (je Gerät). Sprungleiste und Balken wie am iPad.
+9. Etwas auf einen Teil malen und schreiben (Anmerken) → beim **Blättern** steht es an derselben Stelle wie vorher.
+   **Lied teilen → PDF:** keine Balken, keine zusätzliche Luft zwischen den Teilen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/teilFuerTeil.ts`, `client/src/utils/pedalSchritt.ts`, `ui/lied/Sprungleiste.tsx`, `ui/lied/chordPdf.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/utils/devicePrefs.ts`, `client/src/hooks/useTeilFuerTeil.ts`, `client/src/pages/Settings.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/utils/onboarding.ts`
+- **Automatisiert:** weitgehend – `chordPdf.test.ts` (Luft zwischen den Teilen, Bereiche und Zeilen nur auf der Rolle,
+  A4 unverändert), `rollenAbbildung.test.ts` (Anmerkungen je Stück umgerechnet, `----` mitten im Teil), `kopfHoehe.test.ts`
+  (A4-Kopf unverändert), `pedalSchritt.test.ts` (Zeile für Zeile), `teilFuerTeil.test.ts` (Bereiche, Sprungleiste),
+  `ScrollDeck.test.tsx` (Balken, Markierung, Leiste, Aufleuchten, Sofort, Rand), `Settings.test.tsx`,
+  `devicePrefs.teilFuerTeil.test.ts`, `e2e/chart-scrollen.spec.ts` (Zeile für Zeile im langen Lied),
+  `e2e/blatt-einfuehrung.spec.ts` (kurze Einführung einmal). Von Hand bleiben echtes Pedal, Apple TV und das Gefühl
+  beim Gleiten
+- **Historie:** OS2 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
 
 </details>

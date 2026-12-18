@@ -681,7 +681,9 @@ TF-CHART-27.
 7. **Ohne** Bearbeitungsrecht: kein **Bearbeiten ›**, „Als PDF teilen“ bleibt.
 8. Daneben tippen und X schließen, ohne etwas zu ändern. Unten steht kein „Schließen“ (seit 02.11.2026).
 9. Aus dem Lied-Menü **Tonart**, **Kapo**, **Dateien verwalten** und **Lied und Arrangements …** öffnen:
-   Jedes Fenster hat „‹“ vor dem Titel → zurück ins Lied-Menü; das X schließt ganz. **Abschnitte transponieren**
+   Jedes Fenster hat „‹“ vor dem Titel → zurück ins Lied-Menü, und zwar dorthin, wo man war (Tonart/Kapo → Übersicht,
+   Dateien/Lied und Arrangements → „Bearbeiten“, „Ablauf ändern …“ → Seite Ablauf); das X schließt ganz. Neu geöffnet
+   beginnt das Menü wieder auf der Übersicht. **Abschnitte transponieren**
    (aus „Tonart wählen“) führt mit „‹“ zurück zu „Tonart wählen“. In „Stammdaten“ ein Arrangement
    öffnen → „‹“ und „Abbrechen“ führen zurück zu den Stammdaten, das X schließt beide. In „Dateien verwalten“ beim
    Stift einer Version steht unter dem Feld „Datei in ChurchTools: …“ mit dem künftigen Dateinamen.

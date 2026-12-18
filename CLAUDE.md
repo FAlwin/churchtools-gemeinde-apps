@@ -680,6 +680,20 @@ begonnener Strich wird bei Zweitfinger verworfen; Apple Pencil zeichnet, Finger 
 und **speichert automatisch** (kein „Fertig"-Modus); Zurücksetzen über den Knopf in der Kopfleiste.
 Im 2-up ist beim Anmerken nur die **aktive** Seite beschreibbar (die andere ausgegraut/gesperrt).
 
+**Dunkles Blatt (OS3, Bühne/OnSong, 18.12.2026):** „Liedblatt: Hell · Dunkel · Wie die App“ je Gerät
+(`devicePrefs` `worship:blatt`, Vorgabe hell; `hooks/useBlatt.ts`, „Wie die App“ beobachtet `html[data-theme]`, das App
+UND Erweiterung setzen; Umschalter `components/BlattWahl.tsx` in Einstellungen → Darstellung und im Menü „Aussehen“).
+`chordPdf` setzt mit `dunkel` weiß auf Schwarz (Farbsatz `DUNKEL`, jede Seite schwarz gefüllt, kein Abstand anders) –
+gesetzt **nur in `useChartStream`**, nie in `pdfOptionsForSong` (Teilen/Drucken bleiben hell, Test in
+`chartPdfOptions.test.ts`); das Logo bekommt dort `logoFuerDunkel` (weißer Grund durchsichtig). Alles Übrige rechnet
+`utils/dunkelAnzeige.ts` mit EINER Umkehrung (`invert(1) hue-rotate(180deg)`): Leinwände, die **gespeichert** werden
+(`.annoCanvas`, `.malLeinwand`) und die Texte bekommen sie als CSS-Filter (`--anmerkung-filter`, gesetzt mit
+`data-blatt="dunkel"` am Blatt-Bereich in `ChordChart`) – nie die Bildpunkte, sonst speicherte das nächste Malen die
+falsche Farbe; Leinwände, die nur gezeigt werden (Rolle in `ScrollSeite`, Streifen in `composePane`), über
+`anmerkungenZeichnen` in JS, Dokument-Seiten als Kopie (`useSetlistPages`, der Vorrat bleibt hell). `data-blatt` und die
+`dunkel`-Props kommen von `useSetlistPages().dunkel` – mit den Seiten veröffentlicht, damit nichts vor dem Blatt umspringt.
+Papierfarben `--papier-*` in `ui/design/_variables.scss`.
+
 **Anmerkungen** kapselt `hooks/usePageDraw.ts` **pro Seite**: Striche (Stift/Marker/Radierer) auf einer
 Anno-Canvas + Textfelder + **Rückgängig/Wiederholen**. Text wird **inline direkt auf der Seite**
 bearbeitet (Tipp = Cursor an der Stelle; außerhalb tippen legt fest; **ein** Tipp auf einen Text

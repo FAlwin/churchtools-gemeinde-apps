@@ -804,3 +804,45 @@ In einem hochgeladenen PDF hält das Pedal am Anfang jeder Seite. Eine Zeile `Fl
   schnellen Tritten nicht sauber)
 
 </details>
+
+### TF-CHART-26 · Dunkles Blatt: weiß auf Schwarz, Teilen bleibt hell
+
+**Das brauchst du:** Ein iPad und ein iPhone, einen Gottesdienst mit zwei oder mehr Liedern, davon eines mit
+hochgeladenem PDF (Anzeige auf das PDF gestellt) und eines mit eigenen Anmerkungen (ein Strich in Blau, ein Text, eine
+Stelle mit dem Textmarker).
+
+**Das muss passieren:** Mit **Liedblatt: Dunkel** steht das Blatt weiß auf Schwarz, auch die Fläche darum ist schwarz.
+Das Logo steht ohne weißen Kasten da. Das hochgeladene PDF ist umgekehrt (heller Text auf Schwarz, Farben bleiben
+erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gespeichert** bleibt ihre Farbe: Zurück auf
+„Hell“ ist alles wie vorher. „Als PDF teilen“ bleibt immer schwarz auf weiß. Die Einstellung gilt nur für dieses Gerät.
+
+1. **Einstellungen → Darstellung:** Unter „Erscheinungsbild“ steht „Liedblatt: Hell · Dunkel · Wie die App“ mit „neu“, auf
+   **Hell**. **Dunkel** wählen.
+2. Ein Lied öffnen (Blättern): Blatt und Fläche schwarz, Schrift weiß, Kopfband dunkelgrau, Ablauf-Kürzel hellblau. Das
+   Logo oben rechts ohne weißen Kasten. Zum nächsten Lied blättern: Während des Wischens sehen die Anmerkungen genauso
+   aus wie danach.
+3. Das Lied mit dem PDF: umgekehrt, heller Text auf Schwarz. Das Lied mit Anmerkungen: der blaue Strich hellblau, der
+   Text hell. Der **Textmarker** ist dunkler als auf dem hellen Blatt – lesbar bleibt der Text darunter.
+4. **Anmerken** auf dem dunklen Blatt: in Blau malen, einen Text schreiben, beenden. Im Liedblatt **Aussehen** öffnen:
+   „Blatt“ zeigt **Dunkel**; auf **Hell** stellen → das Blatt ist sofort wieder hell, der neue Strich **dunkelblau**,
+   der Text in seiner Farbe.
+5. **Liedansicht Scrollen** (Einstellungen): dasselbe auf der Rolle – Blatt, Fläche und der Platz unter dem Liedende
+   schwarz, Anmerkungen hell.
+6. Wieder **Dunkel**, dann **Lied teilen → PDF** (auch „Mit Anmerkungen“) und ein ganzes Liederheft teilen: schwarz auf
+   weiß, Logo wie immer, Anmerkungen in ihrer Farbe.
+7. **Wie die App** wählen: Bei „Erscheinungsbild: Hell“ ist das Blatt hell, bei „Dunkel“ dunkel – umschalten, das Blatt
+   zieht mit. In der ChurchTools-Erweiterung folgt es dem Aussehen von ChurchTools.
+8. Auf dem iPhone steht die Einstellung noch auf **Hell** (je Gerät).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `ui/lied/chordPdf.ts`, `client/src/hooks/useChartStream.ts`, `client/src/hooks/useSetlistPages.ts`, `client/src/hooks/useBlatt.ts`, `client/src/utils/dunkelAnzeige.ts`, `client/src/utils/devicePrefs.ts`, `client/src/components/BlattWahl.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/pages/ChordChart.tsx`, `ui/design/_variables.scss`
+- **Automatisiert:** weitgehend – `chordPdf.test.ts` (jede Seite schwarz, weiße Schrift, hell unverändert, kein Abstand
+  anders), `useChartStream.test.ts` (Option, Neuaufbau beim Umschalten), `chartPdfOptions.test.ts` (Teilen setzt nie
+  „dunkel“), `useSetlistPages.test.ts` (Dokumente als Kopie umgekehrt, Vorrat bleibt hell), `dunkelAnzeige.test.ts`
+  (Umrechnung, Logo ohne Weiß, Anmerkungen auf eigener Ebene), `useBlatt.test.ts` („Wie die App“ zieht mit),
+  `Settings.test.tsx`. Von Hand bleiben echtes PDF, Textmarker und der Blick auf den Bühnen-Bildschirm
+- **Historie:** OS3 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
+
+</details>

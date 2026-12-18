@@ -73,13 +73,13 @@ interface SongMenuProps {
    * 30.10.2026). `null` = noch nie; `undefined` = unbekannt (kein Recht, lädt, Fehler) → keine Zeile.
    */
   zuletztGesungen?: string | null;
+  /** Die gezeigte Seite, vom Blatt gehalten (sonst hält das Menü sie selbst). */
+  seite?: LiedMenueSeite;
+  onSeite?: (seite: LiedMenueSeite) => void;
   /**
    * Ein Tipp auf ein Kürzel der Ablauf-Leiste: zu diesem Teil der Rolle springen (`AblaufChip.teil`). Nur beim
    * Scrollen – beim Blättern fehlt es, die Kürzel sind dann nur eine Anzeige.
    */
-  /** Die gezeigte Seite, vom Blatt gehalten (sonst hält das Menü sie selbst). */
-  seite?: LiedMenueSeite;
-  onSeite?: (seite: LiedMenueSeite) => void;
   onSprungZuTeil?: (teil: number) => void;
   onClose: () => void;
   onOpenKeyPicker: () => void;

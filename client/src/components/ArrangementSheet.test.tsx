@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { ArrangementAnsicht, SongSource } from '@shared/types/index';
 import { knopfFolge } from '@ui/fenster/fenster.testutil';
 
@@ -73,7 +73,14 @@ describe('ArrangementSheet – Speichern', () => {
 
   it('schickt nur die Änderung – nicht das ganze Formular', () => {
     const { onSave, speichern } = zeige();
-    fireEvent.change(screen.getByDisplayValue('G'), { target: { value: 'A' } });
+    // Tonart wählen wie beim Transponieren (18.12.2026): Feld antippen → Fenster → „A“.
+    fireEvent.click(screen.getByRole('button', { name: 'G' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Tonart wählen' })).getByRole('button', {
+        name: 'A',
+      }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Tonart wählen' })).toBeNull();
     fireEvent.click(speichern());
     expect(onSave).toHaveBeenCalledWith({ name: 'Akustik', key: 'A' });
   });

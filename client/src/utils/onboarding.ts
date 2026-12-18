@@ -60,7 +60,9 @@ export const TOUR_TERMINE = 'termine-v4';
 // Scheibe B1+B2 (28.10.2026): Kopfkarte mit Ablauf-Leiste und beschrifteten Knöpfen – „Lied-Optionen" zeigt auf die
 // Leiste, „Werkzeuge" auf die Knopfreihe (`chart-werkzeuge`), der Schritt am Werkzeuge-Knopf entfällt. Version
 // BEWUSST NICHT erhöht (Alwin, 28.10.2026): Nur neue Nutzer sehen die Einführung.
-export const TOUR_CHART = 'chart-v9';
+// chart-v10 (18.12.2026, OS5): Lied-Menü B3 – Kacheln Tonart · Kapo · Arrangement, Ablauf als Kürzel, „Bearbeiten ›“;
+// Abschnitte unter „Tonart“. Die Einführung erscheint einmal neu (Alwin, 18.12.2026).
+export const TOUR_CHART = 'chart-v10';
 
 /**
  * „Teil für Teil“ (OS2, 18.12.2026): „Scrollen“ geht jetzt Teil für Teil, mit Trennbalken, Markierung und Sprungleiste.

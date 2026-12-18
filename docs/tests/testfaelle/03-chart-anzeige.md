@@ -906,6 +906,8 @@ Bearbeiten-Recht für Lieder und eins ohne.
 Anzeige als eine Reihe. Im Scroll-Modus springt ein Kürzel zum Teil, beim Blättern nicht. „Ablauf ändern …“ gibt es nur
 auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter „Einzelne Abschnitte“.
 
+0. Nach dem Update ein Liedblatt öffnen: Die Einführung des Liedblatts erscheint einmal (Tour `chart-v10`), ihr Schritt
+   an der Lied-Leiste nennt Kacheln, Kürzel, „Bearbeiten“ und „Abschnitte transponieren“. Danach nicht mehr.
 1. Lied mit eigenem Ablauf öffnen (Blättern), auf das gewählte Lied in der oberen Leiste tippen: Oben ggf. „Zuletzt
    gesungen“, dann drei Kacheln **Tonart** (Tonart, darunter „Original“ bzw. die Originaltonart), **Kapo** („–“, „ohne
    Kapo“), **Arrangement** (Name, darunter „Version: …“). Darunter **Ablauf · Wie im Text** mit den Kürzeln (z. B. „V1 C

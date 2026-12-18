@@ -81,3 +81,12 @@ describe('Tonart wählen › Einzelne Abschnitte (OS5)', () => {
     expect(screen.queryByText('Einzelne Abschnitte')).toBeNull();
   });
 });
+
+/** OS5: Der Bund wirkt sofort – das Kapo-Fenster bleibt offen, damit man mehrmals − oder + tippen kann. */
+describe('Kapo-Seite: −/+ lässt das Fenster offen (OS5)', () => {
+  it('„Kapo mehr“ schließt nichts', () => {
+    const onOverlay = zeige('capo');
+    fireEvent.click(screen.getByRole('button', { name: 'Kapo mehr' }));
+    expect(onOverlay).not.toHaveBeenCalled();
+  });
+});

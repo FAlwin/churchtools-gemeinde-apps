@@ -1,7 +1,7 @@
 import type { ChordProSection, SetlistSong, SongArrangementOption } from '@shared/types/index';
 import type { ResolvedVersion } from '../utils/songVersions';
 import type { SongSettings } from '../utils/chartSettings';
-import { CapoPicker } from './CapoPicker';
+import { KapoSeite } from './KapoSeite';
 import { ChartAppearanceMenu } from './ChartAppearanceMenu';
 import { KeyPicker } from './KeyPicker';
 import { SectionTransposeSheet } from './SectionTransposeSheet';
@@ -180,14 +180,12 @@ export function ChartOverlays({
 
   if (overlay === 'capo') {
     return (
-      <CapoPicker
+      <KapoSeite
         capo={set.capo}
         shapeKey={shapeKey}
         soundingKey={curKey}
-        onPick={(c) => {
-          onSetting({ capo: c });
-          schliessen();
-        }}
+        // Seit OS5 −/+: Der Bund wirkt sofort, das Fenster bleibt offen.
+        onPick={(c) => onSetting({ capo: c })}
         onClose={schliessen}
         zurueck={zumMenue}
       />

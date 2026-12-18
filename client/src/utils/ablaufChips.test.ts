@@ -59,7 +59,10 @@ describe('ablaufChips – die Ablauf-Leiste im Lied-Menü (OS5)', () => {
   });
 
   it('ein vertippter Ablauf zählt nicht – wie auf dem Blatt (teileImFlow)', () => {
-    const r = chips(MIT_FLOW.replace('{flow: Vers 1, Chorus, Vers 2, Chorus, Chorus}', '{flow: Xyz}'), 'gesungen');
+    const r = chips(
+      MIT_FLOW.replace('{flow: Vers 1, Chorus, Vers 2, Chorus, Chorus}', '{flow: Xyz}'),
+      'gesungen',
+    );
     expect(r.eigener).toBe(false);
     expect(r.chips.map((c) => c.teil)).toEqual([0, 1, 2]);
   });

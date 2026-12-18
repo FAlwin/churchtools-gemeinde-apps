@@ -476,7 +476,7 @@ export function SongMenu({
           <span>{zuletztGesungen ? fmtPlayDate(zuletztGesungen) : 'noch nie'}</span>
         </div>
       )}
-      <div className={styles.kacheln} data-tour="lied-kacheln">
+      <div className={styles.kacheln}>
         <WertKachel
           titel="Tonart"
           wert={curKey}

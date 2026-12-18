@@ -895,3 +895,50 @@ erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gesp
 - **Historie:** OS3 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
 
 </details>
+
+### TF-CHART-27 · Lied-Menü: Kacheln, Ablauf-Kürzel und Abschnitte unter der Tonart
+
+**Das brauchst du:** Ein iPad und ein iPhone, einen Gottesdienst mit einem Lied **mit** eigenem Ablauf (`{flow: …}`,
+ein Teil kommt zweimal vor), einem Lied **ohne** eigenen Ablauf und einem Lied mit hochgeladenem PDF. Ein Konto mit
+Bearbeiten-Recht für Lieder und eins ohne.
+
+**Das muss passieren:** Das Lied-Menü zeigt oben Tonart · Kapo · Arrangement, darunter den Ablauf als Kürzel und die
+Anzeige als eine Reihe. Im Scroll-Modus springt ein Kürzel zum Teil, beim Blättern nicht. „Ablauf ändern …“ gibt es nur
+auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter „Einzelne Abschnitte“.
+
+1. Lied mit eigenem Ablauf öffnen (Blättern), auf das gewählte Lied in der oberen Leiste tippen: Oben ggf. „Zuletzt
+   gesungen“, dann drei Kacheln **Tonart** (Tonart, darunter „Original“ bzw. die Originaltonart), **Kapo** („–“, „ohne
+   Kapo“), **Arrangement** (Name, darunter „Version: …“). Darunter **Ablauf · Wie im Text** mit den Kürzeln (z. B. „V1 C
+   V2 C C“) und dem Satz „Springen geht bei der Liedansicht „Scrollen““, dann **Anzeige**, unten **Als PDF teilen** und
+   **Bearbeiten ›**.
+2. Am iPhone hochkant: Tonart und Kapo nebeneinander, Arrangement darunter über die ganze Breite. Nichts ragt über den
+   Rand.
+3. **Tonart** antippen: „Tonart wählen“ öffnet sich wie bisher. Darunter steht **Einzelne Abschnitte** › **Abschnitte
+   transponieren** mit „–“. Antippen → die Liste der Teile, unten der Hinweis auf einen eigenen Teil „Chorus 2“. Einen
+   Teil +2 setzen, **‹** führt zurück zu „Tonart wählen“, dort steht jetzt „1 aktiv“. Das Blatt zeigt den Teil höher,
+   die Tonart-Kachel „1 Abschn. verschoben“. Zurücksetzen.
+4. **Einstellungen → Liedansicht: Scrollen**, das Lied öffnen, Menü öffnen: Der Satz lautet jetzt „Tippen springt zum
+   Teil.“ Ein Kürzel weiter hinten antippen → das Menü schließt, die Rolle gleitet zu diesem Teil (Teil oben, kurz
+   blau). Bei „Auf meinem Blatt: Wie im Text“ landet das zweite „C“ beim (einzigen) Chorus; bei „Wie gesungen“ beim
+   zweiten Chorus auf der Rolle.
+5. **Mehr ›**: Seite Ablauf mit „Dieses Lied“, **Auf meinem Blatt** (Wahl wirkt sofort und schließt) und – mit Recht –
+   **Für alle › Ablauf ändern …**. Ohne Recht fehlt dieser Teil. Unter **Bearbeiten ›** steht kein „Ablauf ändern“ mehr.
+6. Lied **ohne** eigenen Ablauf: Gruppe heißt **Teile · kein eigener Ablauf**, jeder Teil einmal. Mit Recht: **Mehr ›** →
+   „Das Lied hat noch keinen eigenen Ablauf …“ und **Ablauf anlegen …**. Ohne Recht gibt es kein „Mehr ›“.
+7. **Anzeige**: „Akkorde & Text“, „Nur Text“ und das PDF mit Symbol und Namen in einer Reihe; das Gezeigte ist gewählt.
+   PDF antippen → Menü schließt, das PDF ist zu sehen. Menü wieder öffnen: keine Ablauf-Gruppe (gehört zu den Akkorden).
+8. **Arrangement**-Kachel: öffnet „Arrangement & Version“ wie bisher. Ohne Recht, mit einem Arrangement und ohne
+   Versionen ist die Kachel nur eine Anzeige.
+9. **Kapo**-Kachel: öffnet das Kapo-Fenster wie bisher (die neue Kapo-Seite folgt mit OS5 Teil 2).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/SongMenu.tsx`, `client/src/components/ChartOverlays.tsx`, `client/src/components/KeyPicker.tsx`, `client/src/components/SectionTransposeSheet.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/pages/ChordChart.tsx`, `client/src/utils/teilFuerTeil.ts`, `ui/bedienung/WertKachel.tsx`, `ui/lied/KuerzelLeiste.tsx`
+- **Automatisiert:** weitgehend – `SongMenu.test.tsx` (Kacheln, Kürzel, Sprung erst nach dem Schließen, Seite Ablauf,
+  Bearbeiten, Anzeige-Reihe, Versionen), `ChartOverlays.zurueck.test.tsx` (Abschnitte unter der Tonart, „‹“ dorthin),
+  `ablaufChips.test.ts` (Kürzel und Sprungziel je Anzeige). Von Hand bleiben der Sprung auf der echten Rolle und das
+  Aussehen am iPhone
+- **Historie:** OS5 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, Variante B3, 18.12.2026)
+
+</details>

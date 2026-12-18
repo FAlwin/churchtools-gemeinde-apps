@@ -39,8 +39,8 @@ export interface ChordPdfOptions {
   sectionSemitones?: Record<number, number>;
   /** Anzuzeigende Tonart im Kopf (z. B. transponiert). Fällt auf targetKey/originalKey zurück. */
   displayKey?: string;
-  /** App-Logo oben rechts (HTMLImageElement oder PNG-DataURL). Optional. */
-  logo?: HTMLImageElement | string | null;
+  /** App-Logo oben rechts (Bild, Leinwand – etwa ohne weißen Grund fürs dunkle Blatt – oder PNG-DataURL). Optional. */
+  logo?: HTMLImageElement | HTMLCanvasElement | string | null;
   /**
    * **Eine lange Seite statt A4** (Scroll-Modus, #607): eine Spalte, kein Seitenumbruch, die Seite ist
    * so hoch wie der Inhalt, die CCLI-Angabe steht direkt darunter. Keine Lücken mehr am Seitenende und
@@ -62,6 +62,11 @@ export interface ChordPdfOptions {
    * V · C · C², `gross` dieselben Kürzel größer. Keine Stufe verschiebt den Liedtext.
    */
   ablaufSchrift?: AblaufSchrift;
+  /**
+   * **Dunkles Blatt** (OS3): weiß auf Schwarz. Nur die Farben ändern sich, kein Abstand – Anmerkungen liegen weiter
+   * genau so. Setzt NUR `useChartStream` (Anzeige), nie `pdfOptionsForSong` (Teilen, Drucken).
+   */
+  dunkel?: boolean;
 }
 
 /** Die drei Stufen von `ChordPdfOptions.ablaufSchrift` (#1221). */
@@ -88,15 +93,48 @@ const UEBER_DEM_TEIL = TRENNBALKEN + TEIL_LUFT_OBEN;
 const PT_TO_MM = 0.352777;
 // A4 Hochformat – Maße in `blattMasse.ts`, die Umrechnung der Anmerkungen nutzt dieselben (#614).
 // Alles schwarz halten (SongSelect-Look) – damit Akkorde auch auf S/W-Druckern klar sichtbar sind.
-const TEXT_COLOR: [number, number, number] = [20, 17, 15];
-const CHORD_COLOR: [number, number, number] = TEXT_COLOR;
-const LABEL_COLOR: [number, number, number] = TEXT_COLOR;
-const MUTED_COLOR: [number, number, number] = [90, 90, 90];
-// Kopfband im ChurchTools-Stil (#1221, Entwurf CT-1) – dieselben Werte wie `ui/design/_farben.scss`:
-const KOPF_GRUND: [number, number, number] = [248, 250, 252]; // slate-50 (`--section`)
-const KOPF_RAND: [number, number, number] = [226, 232, 240]; // slate-200 (`--border`)
-const KOPF_GEDAEMPFT: [number, number, number] = [69, 85, 108]; // slate-600 (`--text2`) – Autor
-const KOPF_BLAU: [number, number, number] = [21, 93, 252]; // blue-600 (`--blue`)
+type Rgb = [number, number, number];
+/** Die Farben eines Blatts. `grund` = Seitenfläche (hell: keine, das Papier bleibt weiß). */
+interface Farbsatz {
+  text: Rgb;
+  akkord: Rgb;
+  label: Rgb;
+  gedaempft: Rgb;
+  kopfGrund: Rgb;
+  kopfRand: Rgb;
+  kopfGedaempft: Rgb;
+  kopfBlau: Rgb;
+  grund: Rgb | null;
+}
+const TEXT_COLOR: Rgb = [20, 17, 15];
+// Kopfband im ChurchTools-Stil (#1221, Entwurf CT-1) – dieselben Werte wie `ui/design/_farben.scss`.
+const HELL: Farbsatz = {
+  text: TEXT_COLOR,
+  akkord: TEXT_COLOR,
+  label: TEXT_COLOR,
+  gedaempft: [90, 90, 90],
+  kopfGrund: [248, 250, 252], // slate-50 (`--section`)
+  kopfRand: [226, 232, 240], // slate-200 (`--border`)
+  kopfGedaempft: [69, 85, 108], // slate-600 (`--text2`) – Autor
+  kopfBlau: [21, 93, 252], // blue-600 (`--blue`)
+  grund: null,
+};
+/**
+ * **Dunkles Blatt (OS3, Bühne/OnSong):** weiß auf Schwarz, Kopfband und Blau wie der Dunkelmodus von ChurchTools
+ * (`ui/design/_variables.scss`, Entwurf 4 `.papier.dunkel`). Nur für die Anzeige (`useChartStream`) – Teilen und
+ * Drucken bleiben hell, weil `pdfOptionsForSong` die Option nie setzt.
+ */
+const DUNKEL: Farbsatz = {
+  text: [255, 255, 255],
+  akkord: [255, 255, 255],
+  label: [255, 255, 255],
+  gedaempft: [144, 161, 185], // `--text3` dunkel
+  kopfGrund: [24, 24, 27], // zinc-900
+  kopfRand: [63, 63, 70], // zinc-700
+  kopfGedaempft: [202, 213, 226], // `--text2` dunkel
+  kopfBlau: [102, 156, 255], // `--blue-ink` dunkel
+  grund: [0, 0, 0],
+};
 /** „Groß“: Kürzel so viel größer als die Kopfzeile (passt noch in den vorhandenen Platz). */
 const GROSS_FAKTOR = 1.3;
 /** Innenabstand des Bands links, rechts, oben (liegt im Seitenrand). */
@@ -159,10 +197,19 @@ export function generateChordPdf(
     rolle = false,
     eigenerAblauf = 'text',
     ablaufSchrift = 'dezent',
+    dunkel = false,
   } = opts;
+  const F = dunkel ? DUNKEL : HELL;
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
   const cols = rolle ? 1 : gewaehlteSpalten;
   const d = doc ?? (rolle ? rollenDokument(rollenHoehe(song, opts)) : neuesA4());
+  /** Dunkles Blatt: die ganze Seite zuerst schwarz füllen – auf jeder neuen Seite wieder. */
+  function grundMalen() {
+    if (!F.grund) return;
+    d.setFillColor(...F.grund);
+    d.rect(0, 0, d.internal.pageSize.getWidth(), d.internal.pageSize.getHeight(), 'F');
+  }
+  grundMalen();
 
   const lyricH = fontPt * PT_TO_MM * 1.18; // Höhe einer Textzeile
   const chordPt = Math.max(8, Math.round(fontPt * 0.95));
@@ -224,6 +271,7 @@ export function generateChordPdf(
     col += 1;
     if (col >= cols) {
       d.addPage();
+      grundMalen();
       col = 0;
       pageNo += 1;
     }
@@ -243,8 +291,13 @@ export function generateChordPdf(
       const lw = 17; // mm (eng zugeschnittenes Logo → ohne Eigenrand kleiner ansetzen)
       const logoMargin = 6; // sauber in die Ecke, oben = rechts gleich
       let lh = lw;
-      if (typeof logo !== 'string' && logo.naturalWidth > 0)
-        lh = lw * (logo.naturalHeight / logo.naturalWidth);
+      if (typeof logo !== 'string') {
+        const [b, h] =
+          logo instanceof HTMLCanvasElement
+            ? [logo.width, logo.height]
+            : [logo.naturalWidth, logo.naturalHeight];
+        if (b > 0) lh = lw * (h / b);
+      }
       d.addImage(logo, 'PNG', PAGE_W - logoMargin - lw, logoMargin, lw, lh);
       logoBottom = logoMargin + lh;
     } catch {
@@ -294,7 +347,7 @@ export function generateChordPdf(
     if (zeichnen) {
       d.setFont('helvetica', 'bold');
       d.setFontSize(titlePt);
-      d.setTextColor(...TEXT_COLOR);
+      d.setTextColor(...F.text);
       d.text(head.title, MARGIN, ky + titlePt * PT_TO_MM);
     }
     ky += titlePt * PT_TO_MM + 1.5;
@@ -322,12 +375,12 @@ export function generateChordPdf(
           zeilen.forEach((z, n) => {
             const grund = ky + subH + n * (subH + 1);
             if (n === 0 && z.startsWith(ABLAUF_WORT)) {
-              d.setTextColor(...KOPF_BLAU);
+              d.setTextColor(...F.kopfBlau);
               d.text(ABLAUF_WORT, MARGIN, grund);
-              d.setTextColor(...TEXT_COLOR);
+              d.setTextColor(...F.text);
               d.text(z.slice(ABLAUF_WORT.length), MARGIN + d.getTextWidth(ABLAUF_WORT), grund);
             } else {
-              d.setTextColor(...TEXT_COLOR);
+              d.setTextColor(...F.text);
               d.text(z, MARGIN, grund);
             }
           });
@@ -361,12 +414,12 @@ export function generateChordPdf(
     teile.forEach((t, n) => {
       if (n > 0) {
         d.setFont('helvetica', 'normal');
-        d.setTextColor(...MUTED_COLOR);
+        d.setTextColor(...F.gedaempft);
         d.text(TRENNER, ix, grund);
         ix += d.getTextWidth(TRENNER);
       }
       d.setFont('helvetica', t.fett ? 'bold' : 'normal');
-      d.setTextColor(...(t.fett ? TEXT_COLOR : KOPF_GEDAEMPFT));
+      d.setTextColor(...(t.fett ? F.text : F.kopfGedaempft));
       d.text(t.text, ix, grund);
       ix += d.getTextWidth(t.text);
     });
@@ -416,13 +469,13 @@ export function generateChordPdf(
     const { eintraege, wortBreite, pt, h, grund } = kuerzelSatz(oben, gross);
     d.setFont('helvetica', 'normal');
     d.setFontSize(subPt);
-    d.setTextColor(...KOPF_BLAU);
+    d.setTextColor(...F.kopfBlau);
     d.text(ABLAUF_WORT, MARGIN, grund);
     let kx = MARGIN + wortBreite;
     eintraege.forEach((e, n) => {
       d.setFont('helvetica', 'bold');
       d.setFontSize(pt);
-      d.setTextColor(...TEXT_COLOR);
+      d.setTextColor(...F.text);
       d.text(e.text, kx, grund);
       kx += d.getTextWidth(e.text);
       if (e.mal > 1) {
@@ -434,7 +487,7 @@ export function generateChordPdf(
       if (n < eintraege.length - 1) {
         d.setFont('helvetica', 'normal');
         d.setFontSize(pt);
-        d.setTextColor(...MUTED_COLOR);
+        d.setTextColor(...F.gedaempft);
         d.text(' · ', kx, grund);
         kx += d.getTextWidth(' · ');
       }
@@ -447,8 +500,8 @@ export function generateChordPdf(
   // Kürzel tiefer; das Band reicht dann bis knapp darunter (Abnahme 30.11.2026: „sitzt auf der Kante“) – immer noch
   // weit über dem ersten Teil (`KOPF_ABSTAND`), der Liedtext rührt sich nicht.
   const bandUnten = Math.max(kopfEnde + KOPF_POLSTER_UNTEN, kuerzelGrund + KOPF_LUFT_UNTER_KUERZEL);
-  d.setFillColor(...KOPF_GRUND);
-  d.setDrawColor(...KOPF_RAND);
+  d.setFillColor(...F.kopfGrund);
+  d.setDrawColor(...F.kopfRand);
   d.setLineWidth(0.25);
   d.roundedRect(
     MARGIN - KOPF_POLSTER,
@@ -553,14 +606,14 @@ export function generateChordPdf(
       if (p.chord) {
         d.setFont('helvetica', 'bold');
         d.setFontSize(chordPt);
-        d.setTextColor(...CHORD_COLOR);
+        d.setTextColor(...F.akkord);
         d.text(p.chord, cx, yChord);
         chordDebt = d.getTextWidth(p.chord) + 1.5;
       }
       if (p.text) {
         d.setFont('helvetica', 'normal');
         d.setFontSize(fontPt);
-        d.setTextColor(...TEXT_COLOR);
+        d.setTextColor(...F.text);
         d.text(p.text, cx, yLyric);
       }
       let adv = tw;
@@ -621,7 +674,7 @@ export function generateChordPdf(
       ensure(labelH + rowH);
       d.setFont('helvetica', 'bold');
       d.setFontSize(labelPt);
-      d.setTextColor(...LABEL_COLOR);
+      d.setTextColor(...F.label);
       d.text(sec.label.toUpperCase(), x, y + labelPt * PT_TO_MM);
       zeileMerken(y, y + labelH);
       y += labelH;
@@ -678,14 +731,14 @@ export function generateChordPdf(
   if (song.ccli) {
     d.setFont('helvetica', 'italic');
     d.setFontSize(8);
-    d.setTextColor(...MUTED_COLOR);
+    d.setTextColor(...F.gedaempft);
     d.text(`CCLI-Liednummer ${song.ccli}`, PAGE_W / 2, ccliY, { align: 'center' });
   }
   let fussY = ccliY; // Grundlinie der untersten Fußzeile
   if (hinweisZeilen.length > 0) {
     d.setFont('helvetica', 'normal');
     d.setFontSize(HINWEIS_PT);
-    d.setTextColor(...MUTED_COLOR);
+    d.setTextColor(...F.gedaempft);
     const hy = song.ccli ? ccliY + HINWEIS_ABSTAND : ccliY;
     hinweisZeilen.forEach((z, i) => {
       fussY = hy + i * HINWEIS_ZEILE;

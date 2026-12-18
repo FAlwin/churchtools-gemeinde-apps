@@ -6,6 +6,7 @@ import { Segment } from '@ui/bedienung/Segment';
 import { Icon } from '@ui/icons/icons';
 import { SupportBox } from '../components/SupportBox';
 import { SchalterZeile } from '../components/SchalterZeile';
+import { BlattEinstellung } from '../components/BlattWahl';
 import { InstallierenHinweis } from '../components/InstallierenHinweis';
 import { VerwaltungZeilen } from '../components/VerwaltungZeilen';
 import { VerwaltungFenster } from '../components/VerwaltungFenster';
@@ -160,6 +161,8 @@ export function Settings({
               onChange={setThemePref}
             />
           </div>
+          {/* OS3: dunkles Liedblatt – je Gerät, auch im Liedblatt unter „Aussehen“. */}
+          <BlattEinstellung />
         </div>
       </div>
 

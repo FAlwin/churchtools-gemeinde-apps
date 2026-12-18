@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import { pdfOptionsForSong } from '../utils/chartPdfOptions';
 import { useEigenerAblauf } from './useEigenerAblauf';
@@ -6,6 +6,7 @@ import { useAblaufSchrift } from './useAblaufSchrift';
 import { loadSettings, type SongSettings } from '../utils/chartSettings';
 import { generateSetlistPdfWithOwners, type SetlistPageOwner } from '@ui/lied/chordPdf';
 import { versionText } from '../utils/songVersions';
+import { logoFuerDunkel } from '../utils/dunkelAnzeige';
 
 /**
  * Baut den durchgehenden Seitenstrom: alle Lieder des Ablaufs zu EINER PDF (#314, Mechanik #197).
@@ -25,6 +26,8 @@ import { versionText } from '../utils/songVersions';
 export interface ChartStream {
   data: ArrayBuffer;
   owners: SetlistPageOwner[];
+  /** Ist DIESES Ergebnis dunkel gesetzt (OS3)? Die Dokument-Seiten richten sich danach, nicht nach der Einstellung. */
+  dunkel: boolean;
 }
 
 interface UseChartStreamArgs {
@@ -43,6 +46,11 @@ interface UseChartStreamArgs {
   logo: HTMLImageElement | null;
   /** Scroll-Modus (#607): je Lied eine lange Seite statt A4. */
   rolle?: boolean;
+  /**
+   * Dunkles Blatt (OS3) – NUR hier, nie in `pdfOptionsForSong`: Darüber läuft auch „Als PDF teilen“, und Teilen und
+   * Drucken bleiben schwarz auf weiß.
+   */
+  dunkel?: boolean;
 }
 
 export function useChartStream({
@@ -51,11 +59,14 @@ export function useChartStream({
   settings,
   logo,
   rolle = false,
+  dunkel = false,
 }: UseChartStreamArgs): ChartStream | null {
   const [stream, setStream] = useState<ChartStream | null>(null);
   // Die Auswahl selbst wird in `pdfOptionsForSong` gelesen; hier nur, damit das Blatt nach dem Umschalten neu entsteht.
   const eigenerAblauf = useEigenerAblauf();
   const schrift = useAblaufSchrift();
+  // Das Logo hat einen weißen Grund – auf dem dunklen Blatt stünde es als Kasten da. Teilen behält das Original.
+  const blattLogo = useMemo(() => (logo && dunkel ? logoFuerDunkel(logo) : logo), [logo, dunkel]);
   useEffect(() => {
     if (songs.length === 0) {
       setStream(null);
@@ -70,11 +81,13 @@ export function useChartStream({
       });
       const { doc, owners } = generateSetlistPdfWithOwners(songsForPdf, (s) => ({
         ...pdfOptionsForSong(s, settings[s.id] ?? loadSettings(s), logo),
+        logo: blattLogo,
         rolle,
+        dunkel,
       }));
       // Zwischenzeitlich hat sich die Eingabe geändert → dieses Ergebnis ist veraltet, verwerfen.
       if (cancelled) return;
-      setStream({ data: doc.output('arraybuffer'), owners });
+      setStream({ data: doc.output('arraybuffer'), owners, dunkel });
     };
     // Nach dem Zeichnen bauen; `requestIdleCallback` lässt Eingaben zuerst durch, der Timeout sorgt
     // dafür, dass es auch bei Dauerlast zügig passiert. Ältere Safari-Versionen kennen rIC nicht –
@@ -92,7 +105,7 @@ export function useChartStream({
       cancelScheduled();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songsSig, settings, logo, rolle, eigenerAblauf, schrift]);
+  }, [songsSig, settings, blattLogo, rolle, dunkel, eigenerAblauf, schrift]);
 
   return stream;
 }

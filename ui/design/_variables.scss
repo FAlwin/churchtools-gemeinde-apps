@@ -105,6 +105,17 @@ html[data-theme='dark'] {
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
+// ── Dunkles Liedblatt (OS3, Entwurf 4 `.papier.dunkel`) ──────────────
+// Je Gerät eingestellt, unabhängig vom Dunkelmodus der App: Der Bereich mit dem Blatt trägt `data-blatt="dunkel"`.
+// Anmerkungen (Striche, Texte) zeigt der Filter hell – gespeichert bleibt ihre Farbe (`utils/dunkelAnzeige.ts`).
+[data-blatt='dunkel'] {
+  --papier-grund: #000;
+  --papier-balken: #27272a;
+  --papier-blau: #669cff;
+  --blatt-umgebung: #000;
+  --anmerkung-filter: invert(1) hue-rotate(180deg);
+}
+
 // ── Ebene über ChurchTools ───────────────────────────────────────────
 :root {
   // Was die ganze Fläche deckt (Vollbild der Musik-App, Präsentation im Organigramm, „Ablauf zeigen“ im Dienstplaner),

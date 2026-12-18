@@ -101,7 +101,7 @@
 .seite {
   position: relative;
   width: 100%;
-  background: #fff;
+  background: var(--papier-grund);
 }
 
 // Beim Malen: Seiten, auf denen gerade NICHT gemalt wird (ein Tipp macht sie zur Mal-Seite). Wie beim
@@ -125,6 +125,7 @@
   container-type: size;
   line-height: 1;
   pointer-events: none;
+  filter: var(--anmerkung-filter, none);
 }
 
 // Wo der Bildschirm vor dem Pedal-Tritt endete – kurz, damit man die Zeile wiederfindet.
@@ -177,4 +178,5 @@
   // Ein Finger malt; gescrollt wird mit zwei Fingern (selbst gemacht in `ScrollDeck`).
   touch-action: none;
   cursor: crosshair;
+  filter: var(--anmerkung-filter, none);
 }

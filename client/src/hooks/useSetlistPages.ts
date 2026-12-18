@@ -12,12 +12,18 @@ import {
   type StreamOwner,
 } from '../utils/streamCompose';
 import { useLatestRef } from './useLatestRef';
+import { dunkleKopie } from '../utils/dunkelAnzeige';
 
 interface Args {
   /** Kombinierte ChordPro-PDF (alle Lieder) – Quelle der Akkord-Seiten. */
   chordPdfData: ArrayBuffer | null;
   /** Seiten-Besitzer der ChordPro-PDF (ein Eintrag je Akkord-Seite, in derselben Reihenfolge). */
   chordOwners: SetlistPageOwner[];
+  /**
+   * Ist die Akkord-PDF dunkel gesetzt (OS3)? Dann werden hochgeladene Dokumente für die Anzeige umgekehrt – als
+   * Kopie, der Vorrat bleibt hell (zurück auf „Hell“ zeigt sofort wieder das Original).
+   */
+  chordDunkel?: boolean;
   songs: SetlistSong[];
   settings: Record<number, SongSettings>;
   /**
@@ -28,6 +34,23 @@ interface Args {
   onDocError?: (songTitles: string[]) => void;
 }
 
+/** Dokument-Seiten fürs dunkle Blatt (OS3): umgekehrte Kopien, je Original-Leinwand nur einmal gerechnet. */
+function dunkleDokumente(
+  vorrat: Map<number, HTMLCanvasElement[]>,
+  kopien: WeakMap<HTMLCanvasElement, HTMLCanvasElement>,
+): Map<number, HTMLCanvasElement[]> {
+  return new Map(
+    [...vorrat].map(([id, seiten]) => [
+      id,
+      seiten.map((c) => {
+        let k = kopien.get(c);
+        if (!k) kopien.set(c, (k = dunkleKopie(c)));
+        return k;
+      }),
+    ]),
+  );
+}
+
 /**
  * Baut den durchgehenden Setlist-Strom als EINE geordnete Seiten-Liste (Leinwände) + Besitzer.
  * Für jedes Lied steuert – je nach `viewSource` – entweder die ChordPro-Seite(n) ODER das gewählte
@@ -35,7 +58,14 @@ interface Args {
  * den ganzen Ablauf wischen. Dokument-Seiten werden je Datei-ID zwischengespeichert, damit ein
  * Neuaufbau der Akkord-Seiten (z. B. beim Transponieren) sie nicht erneut laden muss.
  */
-export function useSetlistPages({ chordPdfData, chordOwners, songs, settings, onDocError }: Args) {
+export function useSetlistPages({
+  chordPdfData,
+  chordOwners,
+  chordDunkel = false,
+  songs,
+  settings,
+  onDocError,
+}: Args) {
   const [pages, setPages] = useState<HTMLCanvasElement[]>([]);
   const [owners, setOwners] = useState<StreamOwner[]>([]);
   // Einstellungs-Schnappschuss, mit dem die AKTUELL SICHTBAREN Seiten gebaut wurden. Anmerkungs-
@@ -43,14 +73,19 @@ export function useSetlistPages({ chordPdfData, chordOwners, songs, settings, on
   // Einstellungen – sonst wechseln die Notiz-Ebenen schon während des asynchronen Neuaufbaus
   // (Notizen „erscheinen vor dem Text", Stift schreibt in die falsche Ebene).
   const [publishedSettings, setPublishedSettings] = useState<Record<number, SongSettings>>({});
+  // Dunkel oder hell – GEMEINSAM mit den Seiten veröffentlicht, damit Fläche und Filter der Anmerkungen nicht vor den
+  // Seiten umspringen (der Neuaufbau läuft asynchron).
+  const [dunkel, setDunkel] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const docCache = useRef<Map<number, HTMLCanvasElement[]>>(new Map());
+  // Die dunklen Kopien je Original-Leinwand – fällt ein Dokument aus dem Vorrat, fallen sie mit.
+  const dunkleSeiten = useRef<WeakMap<HTMLCanvasElement, HTMLCanvasElement>>(new WeakMap());
   const firstDone = useRef(false);
   // Die Eingaben, die sich JEDES Render neu ergeben, über Refs lesen statt als Abhängigkeit führen
   // (Muster aus #193). Dadurch braucht der Effekt unten kein abgeschaltetes `exhaustive-deps` mehr.
-  const liveRef = useLatestRef({ chordOwners, songs, settings, onDocError });
+  const liveRef = useLatestRef({ chordOwners, chordDunkel, songs, settings, onDocError });
 
   // Neu bauen, wenn sich die Akkord-PDF (Transponieren/Text/Reihenfolge) oder die Quellwahl
   // (Akkorde ↔ Dokument) je Lied ändert.
@@ -119,7 +154,9 @@ export function useSetlistPages({ chordPdfData, chordOwners, songs, settings, on
         songs: curSongs,
         settings: curSettings,
         chordBySong,
-        docPages: docCache.current,
+        docPages: liveRef.current.chordDunkel
+          ? dunkleDokumente(docCache.current, dunkleSeiten.current)
+          : docCache.current,
       });
 
       // Ein gewähltes Dokument, das nicht geladen werden konnte, darf nicht STILL zu Akkorden werden.
@@ -131,6 +168,7 @@ export function useSetlistPages({ chordPdfData, chordOwners, songs, settings, on
       if (cancelled) return;
       setPages(nextPages);
       setOwners(nextOwners);
+      setDunkel(liveRef.current.chordDunkel);
       // Schnappschuss GEMEINSAM mit den Seiten veröffentlichen (siehe Kommentar am State).
       setPublishedSettings(curSettings);
       firstDone.current = true;
@@ -151,5 +189,5 @@ export function useSetlistPages({ chordPdfData, chordOwners, songs, settings, on
     // Auslöser zusammen mit `viewSig`.
   }, [chordPdfData, viewSig, liveRef]);
 
-  return { pages, owners, publishedSettings, loading, error };
+  return { pages, owners, publishedSettings, dunkel, loading, error };
 }

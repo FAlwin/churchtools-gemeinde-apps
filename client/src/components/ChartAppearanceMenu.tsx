@@ -10,6 +10,7 @@ import { setTeilFuerTeil } from '../utils/devicePrefs';
 import { useTeilFuerTeil, WEITERSCHALTEN_OPTIONS } from '../hooks/useTeilFuerTeil';
 import { SchalterZeile } from './SchalterZeile';
 import styles from '../pages/ChordChart.module.scss';
+import { BlattWahl } from './BlattWahl';
 
 interface ChartAppearanceMenuProps {
   fontSize: number;
@@ -47,6 +48,10 @@ export function ChartAppearanceMenu({
             A+
           </button>
         </div>
+
+        {/* Dunkles Blatt (OS3, Entwurf 4): je Gerät, dieselbe Einstellung wie unter Einstellungen → Liedansicht. */}
+        <div className={styles.menuLbl}>Blatt</div>
+        <BlattWahl />
 
         {!ohneSpalten && <div className={styles.menuLbl}>Spalten</div>}
         {!ohneSpalten && (

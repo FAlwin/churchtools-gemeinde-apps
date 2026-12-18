@@ -700,3 +700,44 @@ describe('generateChordPdf – Blatt ohne Akkorde steht eng (#1270)', () => {
     expect(rollenHoehe(einAkkord)).toBeGreaterThan(rollenHoehe(einAkkord, { lyricsOnly: true }));
   });
 });
+
+describe('generateChordPdf – dunkles Blatt (OS3)', () => {
+  const LANG = song({
+    chordpro: Array.from({ length: 60 }, (_, i) => `{c: Vers ${i}}\n[C]Zeile [G]mit Text`).join(
+      '\n',
+    ),
+  });
+  /** Was das Blatt füllt und in welcher Farbe es schreibt – je Seite. */
+  function mitschreiben(dunkel: boolean) {
+    const d = new jsPDF({ unit: 'mm', format: 'a4' });
+    const rect = vi.spyOn(d, 'rect');
+    const fill = vi.spyOn(d, 'setFillColor');
+    const text = vi.spyOn(d, 'setTextColor');
+    generateChordPdf(LANG, { dunkel }, d);
+    return { d, rect, fill, text };
+  }
+
+  it('füllt JEDE Seite schwarz und schreibt weiß', () => {
+    const { d, rect, fill, text } = mitschreiben(true);
+    expect(d.getNumberOfPages()).toBeGreaterThan(1);
+    const ganzeSeiten = rect.mock.calls.filter((c) => c[0] === 0 && c[1] === 0 && c[4] === 'F');
+    expect(ganzeSeiten).toHaveLength(d.getNumberOfPages());
+    expect(fill.mock.calls).toContainEqual([0, 0, 0]);
+    expect(text.mock.calls).toContainEqual([255, 255, 255]);
+    expect(text.mock.calls).not.toContainEqual([20, 17, 15]);
+  });
+
+  it('hell (Vorgabe) bleibt wie bisher: keine Fläche, dunkle Schrift', () => {
+    const { rect, text } = mitschreiben(false);
+    expect(rect.mock.calls.filter((c) => c[4] === 'F')).toHaveLength(0);
+    expect(text.mock.calls).toContainEqual([20, 17, 15]);
+    expect(text.mock.calls).not.toContainEqual([255, 255, 255]);
+  });
+
+  it('ändert nur Farben, keinen Abstand: Satzplan und Seitenzahl wie hell', () => {
+    expect(satzplaene(LANG, { dunkel: true })).toEqual(satzplaene(LANG, {}));
+    expect(rollenHoehe(LANG, { dunkel: true })).toBe(rollenHoehe(LANG, {}));
+    const hell = generateChordPdf(LANG, {}).getNumberOfPages();
+    expect(generateChordPdf(LANG, { dunkel: true }).getNumberOfPages()).toBe(hell);
+  });
+});

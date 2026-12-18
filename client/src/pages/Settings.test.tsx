@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from '@shared/types/index';
 import { speicherFehler } from '../utils/speicherFehler';
 
@@ -306,5 +306,20 @@ describe('Einstellungen – Verwaltung', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Leitung/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(speichern.mock.calls[0][0]).toMatchObject({ noteRoles: [{ groupId: 1, roles: [9] }] });
+  });
+});
+
+describe('Einstellungen – Liedblatt hell/dunkel (OS3)', () => {
+  it('steht unter „Darstellung“ auf „Hell“ und merkt sich „Dunkel“ auf diesem Gerät', () => {
+    localStorage.removeItem('worship:blatt');
+    zeige();
+    const gruppe = screen.getByRole('group', { name: 'Liedblatt' });
+    expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Hell');
+    fireEvent.click(within(gruppe).getByRole('button', { name: 'Dunkel' }));
+    expect(
+      within(gruppe).getByRole('button', { name: 'Dunkel' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(localStorage.getItem('worship:blatt')).toBe('dunkel');
+    localStorage.removeItem('worship:blatt');
   });
 });

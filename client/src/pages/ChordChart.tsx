@@ -45,6 +45,7 @@ import { useChartNavigation } from '../hooks/useChartNavigation';
 import { useChartEditor } from '../hooks/useChartEditor';
 import { useAppLogo } from '../hooks/useAppLogo';
 import { useChartStream } from '../hooks/useChartStream';
+import { useBlatt } from '../hooks/useBlatt';
 import { useChartSync, useResyncAfterEditor } from '../hooks/useChartSync';
 import {
   useArrangementUeberschreibung,
@@ -220,12 +221,15 @@ export function ChordChart({
   // Scroll-Modus (#551) – Erklärung unten bei der Navigation. Hier schon gebraucht: Im Scroll-Modus ist
   // jedes Lied EINE lange Seite (#607).
   const [scrollModus] = useState(() => getLiedansicht() === 'scrollen');
+  // Dunkles Blatt (OS3) – je Gerät; „Wie die App“ zieht mit, wenn die App umschaltet.
+  const { dunkel: blattDunkel } = useBlatt();
   const stream = useChartStream({
     songs,
     songsSig,
     settings: effSettings,
     logo,
     rolle: scrollModus,
+    dunkel: blattDunkel,
   });
 
   // Durchgehender Strom: Akkord- UND Dokument-Seiten in Setlist-Reihenfolge zu EINER Seiten-Liste
@@ -234,11 +238,13 @@ export function ChordChart({
     pages,
     owners,
     publishedSettings,
+    dunkel: seitenDunkel,
     loading: pagesLoading,
     error: pagesError,
   } = useSetlistPages({
     chordPdfData: stream?.data ?? null,
     chordOwners: stream?.owners ?? [],
+    chordDunkel: stream?.dunkel ?? false,
     songs,
     settings: effSettings,
     // Ein gewähltes Dokument, das nicht geladen werden konnte, fällt auf die Akkorde zurück – das
@@ -721,6 +727,9 @@ export function ChordChart({
         <div
           className={`${styles.chartArea}${leistenAus ? ' ' + styles.chartAreaVollbild : ''}`}
           data-tour="chart-blaettern"
+          // Fläche, Papier und Anmerkungs-Filter fürs dunkle Blatt (`ui/design/_variables.scss`) – mit den Seiten
+          // umgeschaltet; solange noch keine da sind (erstes Laden), gleich nach der Einstellung, ohne grauen Blitz.
+          data-blatt={(pages.length > 0 ? seitenDunkel : blattDunkel) ? 'dunkel' : undefined}
         >
           {songs.length > 0 && scrollModus ? (
             <ScrollDeck
@@ -735,6 +744,7 @@ export function ChordChart({
               onTipp={leistenUmschalten}
               syncTick={syncTick}
               schrittRef={schrittRef}
+              dunkel={seitenDunkel}
               malen={
                 drawMode
                   ? {
@@ -772,6 +782,7 @@ export function ChordChart({
               onMiddleTap={leistenUmschalten}
               onZoomedChange={setStreamZoomed}
               resetZoomSignal={werkzeug.resetZoomSignal}
+              dunkel={seitenDunkel}
             />
           ) : (
             <div className={styles.empty}>

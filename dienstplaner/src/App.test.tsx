@@ -241,12 +241,11 @@ describe('Reiter des Dienstplaners (E3-1)', () => {
     const bereiche = await screen.findByRole('navigation', { name: 'Bereiche' });
     fireEvent.click(within(bereiche).getByRole('button', { name: 'Einstellungen' }));
     fireEvent.click(await screen.findByRole('button', { name: /Meine Anzeige/ }));
-    const haken = await screen.findByRole<HTMLInputElement>('checkbox', {
-      name: /Rückblick im Termin zeigen/,
-    });
-    expect(haken.checked).toBe(true);
+    // Seit EO-3 ein Schalter (Knopf mit `aria-pressed`), kein Kästchen.
+    const haken = await screen.findByRole<HTMLButtonElement>('button', { name: /^Rückblick/ });
+    expect(haken.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(haken);
-    expect(haken.checked).toBe(false);
+    expect(haken.getAttribute('aria-pressed')).toBe('false');
     // Ein Spiegel je Person (hier die Person 1), nur mit der gewählten Einstellung.
     const gemerkt = JSON.parse(localStorage.getItem('dienstplaner.anzeige.1') ?? 'null') as {
       v: number;
@@ -257,9 +256,9 @@ describe('Reiter des Dienstplaners (E3-1)', () => {
     expect(gemerkt.felder.rueckblick.w).toBe(false);
     // Der Abgleich scheitert (offline) – leiser Hinweis, die Auswahl bleibt stehen.
     expect(await screen.findByText(/Noch nicht in ChurchTools gespeichert/)).toBeTruthy();
-    expect(haken.checked).toBe(false);
+    expect(haken.getAttribute('aria-pressed')).toBe('false');
     // Die zwei Spalten gehören zum Rückblick.
-    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Spalte „±“/ }).disabled).toBe(
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Spalte „±“/ }).disabled).toBe(
       true,
     );
   });

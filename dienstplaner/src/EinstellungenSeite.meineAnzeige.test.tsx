@@ -30,12 +30,12 @@ vi.mock('./ladePropresenter', () => ({
  * dahinter prüft `MeineAnzeigeAnschluss.test.tsx`; hier ersetzt ein Spion das Setzen.
  */
 const TEXTE: Record<keyof MeineAnzeige, RegExp> = {
-  minutenKnoepfe: /„−1 \/ \+1 Min“ in der Live-Ansicht zeigen/,
-  schnittBeimPlanen: /Durchschnitt beim Ablauf bearbeiten zeigen/,
-  rueckblick: /Rückblick im Termin zeigen/,
-  spalteSchnitt: /Spalte „Ø bisher“/,
-  spalteAbweichung: /Spalte „±“/,
-  infosMeinerGruppen: /Infos meiner Dienstgruppen in der Live-Ansicht/,
+  minutenKnoepfe: /^„−1 \/ \+1 Min“/,
+  schnittBeimPlanen: /^Durchschnitt beim Bearbeiten/,
+  rueckblick: /^Rückblick/,
+  spalteSchnitt: /^Spalte „Ø bisher“/,
+  spalteAbweichung: /^Spalte „±“/,
+  infosMeinerGruppen: /^Infos meiner Dienstgruppen/,
 };
 
 function zeige(
@@ -72,8 +72,18 @@ function zeige(
   );
   return { setzen };
 }
-const haken = (f: keyof MeineAnzeige) =>
-  screen.getByRole<HTMLInputElement>('checkbox', { name: TEXTE[f] });
+// Seit EO-3 ist jede Zeile ein Schalter (ein Knopf mit `aria-pressed`), kein Kästchen mehr.
+const haken = (f: keyof MeineAnzeige) => {
+  const k = screen.getByRole<HTMLButtonElement>('button', { name: TEXTE[f] });
+  return {
+    get checked() {
+      return k.getAttribute('aria-pressed') === 'true';
+    },
+    disabled: k.disabled,
+    element: k,
+  };
+};
+const klick = (f: keyof MeineAnzeige) => fireEvent.click(haken(f).element);
 
 afterEach(cleanup);
 
@@ -86,8 +96,31 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     await anzeigeDa();
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Meine Anzeige']);
     expect(screen.getByText('Nur für mich')).toBeTruthy();
-    expect(screen.getByText('Gilt für dich auf allen deinen Geräten.')).toBeTruthy();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(6);
+    // Die Schalter stehen nach Ort sortiert, jeder mit dem Ort als Unterzeile; die zwei Spalten gehören zum Rückblick.
+    expect(ANZEIGE_FELDER.map((f) => haken(f).element.textContent).sort()).toEqual(
+      [
+        '„−1 / +1 Min“Live-Ansicht',
+        'Infos meiner DienstgruppenLive-Ansicht',
+        'Durchschnitt beim BearbeitenAblauf',
+        'RückblickTermin',
+        'Spalte „Ø bisher“',
+        'Spalte „±“',
+      ].sort(),
+    );
+    const reihenfolge = screen.getAllByRole('button', { pressed: true }).map((k) => k.textContent);
+    expect(reihenfolge.slice(0, 6)).toEqual([
+      '„−1 / +1 Min“Live-Ansicht',
+      'Infos meiner DienstgruppenLive-Ansicht',
+      'Durchschnitt beim BearbeitenAblauf',
+      'RückblickTermin',
+      'Spalte „Ø bisher“',
+      'Spalte „±“',
+    ]);
+    // Die Erklärung steht zugeklappt: Der Satz erscheint erst nach „Wie funktioniert das?“.
+    expect(screen.queryByText(/auf allen deinen Geräten/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Wie funktioniert das?' }));
+    expect(screen.getByText(/auf allen deinen Geräten/)).toBeTruthy();
+    expect(screen.getByText(/wirkt sofort, ohne „Speichern“/i)).toBeTruthy();
     for (const f of ANZEIGE_FELDER) expect(haken(f).checked).toBe(true);
   });
 
@@ -95,7 +128,7 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     const { setzen } = zeige();
     await anzeigeDa();
     for (const f of ANZEIGE_FELDER) {
-      fireEvent.click(haken(f));
+      klick(f);
       expect(setzen).toHaveBeenLastCalledWith({ [f]: false });
     }
     expect(setzen).toHaveBeenCalledTimes(6);
@@ -105,7 +138,7 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     const { setzen } = zeige({ planer: false });
     await anzeigeDa();
     expect(haken('minutenKnoepfe').disabled).toBe(false);
-    fireEvent.click(haken('minutenKnoepfe'));
+    klick('minutenKnoepfe');
     expect(setzen).toHaveBeenCalledWith({ minutenKnoepfe: false });
     // Nichts zu speichern: keine Leiste (und kein „Fertig“ mehr – die Seite wird mit einem Reiter verlassen).
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
@@ -123,10 +156,10 @@ describe('EinstellungenSeite – Meine Anzeige (L4-5)', () => {
     await anzeigeDa();
     const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert' });
     expect(leiste()).toBeNull();
-    fireEvent.click(haken('schnittBeimPlanen'));
+    klick('schnittBeimPlanen');
     expect(setzen).toHaveBeenCalledWith({ schnittBeimPlanen: false });
     // „Meine Anzeige“ zählt nie als Änderung – auch nicht, wenn alle Haken umgelegt sind.
-    for (const f of ANZEIGE_FELDER) fireEvent.click(haken(f));
+    for (const f of ANZEIGE_FELDER) klick(f);
     expect(leiste()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
   });

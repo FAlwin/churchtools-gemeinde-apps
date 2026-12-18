@@ -106,8 +106,14 @@ describe('EinstellungenSeite', () => {
     expect(radio(/Bis Beginn nach der Uhr, ab Beginn klicken/).checked).toBe(true);
     expect(radio(/Immer nach der Uhr/).checked).toBe(false);
     expect(radio(/Von Anfang an klicken/).checked).toBe(false);
+    // EO-3: Auf der Seite stehen nur die kurzen Unterzeilen; die langen Sätze erst unter „Wie funktioniert das?“.
+    for (const w of BETRIEBSART_WAHL) expect(screen.getByText(w.kurz)).toBeTruthy();
+    expect(screen.queryByText(/Wie bisher: folgt der Uhr/)).toBeNull();
+    expect(screen.queryByText(/Ändern dürfen Planer\./)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Wie funktioniert das?' }));
     expect(screen.getByText(/Wie bisher: folgt der Uhr, bis jemand „Starten“ drückt/)).toBeTruthy();
     expect(screen.getByText(/Ändern dürfen Planer\./)).toBeTruthy();
+    expect(screen.getByText(/Erlaubt, die Live-Agenda zu steuern/)).toBeTruthy();
     // Nichts geändert: keine Leiste.
     expect(leiste()).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Live-Ansicht' })).toBeTruthy();
@@ -160,7 +166,9 @@ describe('EinstellungenSeite', () => {
     for (const r of screen.getAllByRole('radio'))
       expect((r as HTMLInputElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
+    // „Ändern dürfen nur Planer.“ ist ein Stand und steht offen – ohne die Erklärung zu öffnen.
     expect(screen.getByText(/Ändern dürfen nur Planer\./)).toBeTruthy();
+    expect(screen.queryByText(/Erlaubt, die Live-Agenda zu steuern/)).toBeNull();
     // Auch nach einem Klick auf eine gesperrte Wahl: keine Leiste, nichts zu verwerfen, nichts hält das Neuladen auf.
     fireEvent.click(radio(/Von Anfang an klicken/));
     expect(leiste()).toBeNull();

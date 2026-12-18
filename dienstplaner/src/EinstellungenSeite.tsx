@@ -7,12 +7,13 @@ import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { STANDARD_BETRIEBSART, type Betriebsart } from '@shared/ct/liveAgenda';
 import { einstellungenAus, type EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
 import { ladeEinstellungen, speichereEinstellungen } from './ladeEinstellungen';
-import { RUECKBLICK_SPALTEN, useMeineAnzeigeAendern, type MeineAnzeige } from './meineAnzeige';
+import { useMeineAnzeigeAendern } from './meineAnzeige';
+import { MeineAnzeigeAbschnitt } from './MeineAnzeigeAbschnitt';
+import { LiveAbschnitt } from './LiveAbschnitt';
 import {
   aenderungenText,
   anzahlAenderungen,
   BEREICH_TITEL_ID,
-  BETRIEBSART_WAHL,
   einstellungenFehlerText,
 } from './einstellungenTexte';
 import { ErinnerungsplanAbschnitt, VerfuegbarkeitAbschnitt } from './ErinnerungsplanAbschnitt';
@@ -439,7 +440,7 @@ export function EinstellungenSeite({
             onZurueck={() => oeffnen(null)}
           />
           {aktiv === 'anzeige' && (
-            <MeineAnzeigeTeil
+            <MeineAnzeigeAbschnitt
               anzeige={anzeige}
               setzen={anzeigeSetzen}
               abgleichFehler={abgleichFehler}
@@ -453,46 +454,14 @@ export function EinstellungenSeite({
           )}
           {aktiv === 'zauberstab' && <ZauberstabAbschnitt z={zauber} gesperrt={arbeitet} />}
           {aktiv === 'live' && (
-            <>
-              <p className={styles.leise}>
-                {darfAendern ? 'Ändern dürfen Planer. ' : 'Ändern dürfen nur Planer. '}
-                Wer weiterklicken darf, steht in ChurchTools am Dienst („Erlaubt, die Live-Agenda zu
-                steuern“).
-              </p>
-              {stand === null ? (
-                <p className={styles.leise} role="status">
-                  Wird geladen …
-                </p>
-              ) : (
-                <div className={styles.wahl} role="radiogroup" aria-label="Live-Ansicht – für alle">
-                  {BETRIEBSART_WAHL.map((w) => (
-                    <label key={w.wert}>
-                      <input
-                        type="radio"
-                        name="betriebsart"
-                        checked={wahl === w.wert}
-                        disabled={gesperrt || arbeitet}
-                        onChange={() => setWahl(w.wert)}
-                      />
-                      <span>
-                        {w.label}
-                        <small>{w.erklaerung}</small>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-              {stand?.fehler && (
-                <>
-                  <p className={styles.fehler} role="alert">
-                    {einstellungenFehlerText(stand.fehler, true)}
-                  </p>
-                  <FensterKnopf art="zweit" onClick={laden}>
-                    Nochmal versuchen
-                  </FensterKnopf>
-                </>
-              )}
-            </>
+            <LiveAbschnitt
+              darfAendern={darfAendern}
+              stand={stand}
+              wahl={wahl}
+              onWahl={setWahl}
+              gesperrt={gesperrt || arbeitet}
+              laden={laden}
+            />
           )}
           {aktiv === 'propresenter' && (
             <ProPresenterAbschnitt
@@ -556,57 +525,5 @@ export function EinstellungenSeite({
         meldung
       )}
     </section>
-  );
-}
-
-/** Die Schalter von „Meine Anzeige“ – Wortlaut aus dem abgenommenen Entwurf `live-2.html`, Abschnitt 8. */
-const SCHALTER: { feld: keyof MeineAnzeige; label: string }[] = [
-  {
-    feld: 'minutenKnoepfe',
-    label: '„−1 / +1 Min“ in der Live-Ansicht zeigen (wie in ChurchTools)',
-  },
-  { feld: 'schnittBeimPlanen', label: 'Durchschnitt beim Ablauf bearbeiten zeigen' },
-  { feld: 'rueckblick', label: 'Rückblick im Termin zeigen' },
-  { feld: 'spalteSchnitt', label: 'Spalte „Ø bisher“' },
-  { feld: 'spalteAbweichung', label: 'Spalte „±“' },
-  { feld: 'infosMeinerGruppen', label: 'Infos meiner Dienstgruppen in der Live-Ansicht' },
-];
-
-function MeineAnzeigeTeil({
-  anzeige,
-  setzen,
-  abgleichFehler,
-}: {
-  anzeige: MeineAnzeige;
-  setzen: (teil: Partial<MeineAnzeige>) => void;
-  abgleichFehler: boolean;
-}) {
-  return (
-    <>
-      <p className={styles.leise}>Gilt für dich auf allen deinen Geräten.</p>
-      <div className={styles.haken}>
-        {SCHALTER.map((sch) => (
-          <label
-            key={sch.feld}
-            className={RUECKBLICK_SPALTEN.includes(sch.feld) ? styles.eingerueckt : undefined}
-          >
-            <input
-              type="checkbox"
-              checked={anzeige[sch.feld]}
-              // Die zwei Spalten gehören zum Rückblick: Ist er aus, sind sie ausgegraut (ihr Wert bleibt erhalten).
-              disabled={RUECKBLICK_SPALTEN.includes(sch.feld) && !anzeige.rueckblick}
-              onChange={(e) => setzen({ [sch.feld]: e.target.checked })}
-            />
-            <span>{sch.label}</span>
-          </label>
-        ))}
-      </div>
-      {abgleichFehler && (
-        <p className={styles.leise} role="status">
-          Noch nicht in ChurchTools gespeichert – deine Auswahl gilt vorerst nur auf diesem Gerät
-          und wird nachgeholt.
-        </p>
-      )}
-    </>
   );
 }

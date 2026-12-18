@@ -236,6 +236,8 @@ einer „Nur abwesend“-Gruppe nicht.
   Standard nie als „eigener Text“ gespeichert, und nur die Art zählt als Änderung. Auch `mailFuer` wendet die Regel an: Ein
   gespeicherter Plan mit eigenem Betreff, dessen Text wörtlich ein Standardtext ist, verschickt den Text der aktuellen Art.
 
+**Einstellungen kompakt (EO-3, 18.12.2026):** Wie der Zauberstab (EO-2) sind auch Erinnerungen per Mail, Verfügbarkeit fragen, Meine Anzeige, Live-Ansicht und ProPresenter kompakt: Karten mit Schaltern und kurzen Unterzeilen (die gemeinsame Optik steht einmal in `dienstplaner/src/_einstellungsKarten.scss`), **Stand, Warnungen und Fehler immer offen**, alle Erklärsätze gesammelt unter **„Wie funktioniert das?“** (`Erklaerung.tsx`). **Erinnerungen:** Betreff und Text stehen nicht mehr offen auf der Seite, sondern im Fenster **„Mailtext“** (`MailtextFenster.tsx`: Felder, Platzhalter-Knöpfe, „Auf Standard zurücksetzen“, „Fertig“; es arbeitet auf einer Kopie – ✕, Esc oder ein Tipp daneben verwirft); die Zeile „Mailtext ›“ nennt „Standard“ oder „Eigener Text“ und zeigt unbekannte Platzhalter auch ohne das Fenster. „In ChurchTools“ ist eine Zeile mit Etikett „eingerichtet“ bzw. „Einrichten …“ (Logik unverändert).
+
 **Einstellungen für alle** (Live-Ansicht 2, L4-2, seit Alwin 23.11.2026): Der letzte Reiter **„Einstellungen“** öffnet die **Seite `#/einstellungen`**
 (seit V-6, 26.11.2026; vorher ein Fenster) mit der **Betriebsart der Live-Ansicht** (bis Beginn nach der Uhr, ab Beginn klicken = Standard · immer nach der Uhr · von Anfang an klicken).
 Gespeichert ist sie als **ein Wert** in der Ablage **„Dienstplaner: Einstellungen“** (Kürzel `dienstplaner-einstellungen`, Modul Dienstplaner; die
@@ -318,8 +320,8 @@ die bisherige Seite zurück, bis die Antwort da ist) – **der Wechsel zwischen 
 `App.tsx` fragt sie zuerst ab (`istEinstellungenAdresse`), damit auf der Seite weder die Startseite noch deren Termine noch „Hallo …“ erscheinen. Die ProPresenter-Ablage liest die Seite
 **einmal** (`usePpAblage`) für die Übersicht und die Unterseite.
 
-**Meine Anzeige** (Live-Ansicht 2, L4-5, Alwin 23.11.2026): Auf der Seite „Einstellungen › Meine Anzeige“ stellt **jede Person für sich** ein, was sie sehen will –
-sechs Haken, **Standard alles an**: „−1 / +1 Min“ in der Live-Ansicht (nur die Knöpfe; die Rechnung bleibt), Durchschnitt beim Ablauf
+**Meine Anzeige** (Live-Ansicht 2, L4-5, Alwin 23.11.2026; seit EO-3 als eine Karte aus Schaltern, nach Ort sortiert: Live-Ansicht, Ablauf, Termin; „Gilt für dich auf allen deinen Geräten.“ und „wirkt sofort“ unter „Wie funktioniert das?“): Auf der Seite „Einstellungen › Meine Anzeige“ stellt **jede Person für sich** ein, was sie sehen will –
+sechs Schalter, **Standard alles an**: „−1 / +1 Min“ in der Live-Ansicht (nur die Knöpfe; die Rechnung bleibt), Durchschnitt beim Ablauf
 bearbeiten, Rückblick im Termin (darunter eingerückt die Spalten „Ø bisher“ und „±“, nur wählbar, solange der Rückblick an ist) und die Infos
 der eigenen Dienstgruppen in der Live-Ansicht (A16: nur die Dienstgruppen, in denen man an diesem Termin eingeteilt ist – sonst die Wahl unter
 „Spalten“). **Jeder** darf „Meine Anzeige“ ändern, auch wer nicht planen darf; die Betriebsart der Live-Ansicht bleibt Planern vorbehalten. Der Reiter

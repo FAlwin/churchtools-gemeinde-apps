@@ -1,52 +1,41 @@
 // Bereich „Zauberstab“ in den Einstellungen (EO-2, Entwurf einstellungen-ordnung.html) – nur Tokens aus ui/design.
 @use '@ui/design/mixins' as m;
-
+@use './einstellungsKarten';
+// Die gemeinsamen Karten (leise … dazu) stehen in `_einstellungsKarten.scss` – eine Stelle für alle Einstellungs-Bereiche.
 .leise {
-  margin: 6px 0;
-  color: var(--text2);
-  font-size: 13px;
-  line-height: 1.45;
+  @extend %leise;
 }
 
 .fehler {
-  margin: 8px 0;
-  color: var(--red);
-  font-size: 14px;
+  @extend %fehler;
 }
 
-// Eine Regel = eine Karte.
 .karte {
-  @include m.card-list;
-  margin-top: 12px;
-  padding: 0 14px;
+  @extend %karte;
 }
 
-// Der Schalter füllt die ganze Kopfzeile: Als Raster-Kind streckt er sich auf die Mindesthöhe.
 .kopf {
-  display: grid;
-  min-height: calc(var(--knopf-hoehe) + 10px);
+  @extend %kopf;
 }
 
-// Beschriftung links, Feld rechts; ein Fehler rückt in eine eigene Zeile darunter.
 .zeile {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  min-height: calc(var(--knopf-hoehe) + 10px);
-  padding: 5px 0;
-  border-top: 1px solid var(--hair);
-  color: var(--text);
-  font-size: 14px;
+  @extend %zeile;
 }
 
 .bereich {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  color: var(--text2);
+  @extend %bereich;
+}
+
+.lab {
+  @extend %lab;
+}
+
+.auswahl {
+  @extend %auswahl;
+}
+
+.dazu {
+  @extend %dazu;
 }
 
 .zahl {
@@ -60,16 +49,6 @@
   &[aria-invalid='true'] {
     border-color: var(--red);
   }
-}
-
-.auswahl {
-  @include m.eingabefeld;
-  @include m.auswahlpfeil;
-  min-width: 0;
-  max-width: 100%;
-  height: var(--knopf-hoehe);
-  padding-left: 10px;
-  font-size: 14px;
 }
 
 .zeilenFehler {
@@ -94,20 +73,6 @@
   padding-left: 14px;
 }
 
-// Beschriftung mit kleinem Satz darunter („Gezählt je“, „Mindestens“, Name einer Person).
-.lab {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-
-  small {
-    display: block;
-    color: var(--text2);
-    font-size: 13px;
-    font-weight: 400;
-  }
-}
-
 // Am Handy bricht das − Wert + unter den Text um (der Satz braucht die ganze Breite).
 .umbr {
   @media (max-width: 759px) {
@@ -129,18 +94,6 @@
   color: var(--text2);
   font-size: 13px;
   font-weight: 700;
-}
-
-.dazu {
-  display: flex;
-  align-items: center;
-  min-height: calc(var(--knopf-hoehe) + 10px);
-  border-top: 1px solid var(--hair);
-
-  // Der stille Knopf bringt 4px Rand mit – das Wort soll mit den Beschriftungen darüber fluchten.
-  > * {
-    margin-left: -4px;
-  }
 }
 
 // „Wichtige Termine zuerst planen“: die Stichwörter als kleine Reihe mit ✕, darunter das Feld mit „Hinzufügen“.

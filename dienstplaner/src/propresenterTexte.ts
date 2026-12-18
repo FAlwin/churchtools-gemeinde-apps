@@ -8,6 +8,7 @@ import type { PauseGrund } from '@shared/propresenter/abgleich';
 import type { Rechner } from '@shared/propresenter/ablage';
 import type { BandStand, RechnerZustand } from '@shared/propresenter/anzeige';
 import { uhrText } from '@shared/ct/zeit';
+import type { ErklaerungPunkt } from './Erklaerung';
 
 const ISO = (ms: number) => new Date(ms).toISOString();
 
@@ -200,3 +201,18 @@ export function rueckfrageSatz(rechner: readonly Rechner[], hatListe: boolean): 
 
 export const RUECKFRAGE_WARNUNG =
   'Das Bild flackert kurz. Läuft gerade etwas, schickt die Brücke danach dieselbe Folie noch einmal, damit die Pfeiltasten weiter gehen.';
+
+/**
+ * „Wie funktioniert das?“ zu ProPresenter (EO-3): was die Brücke tut und was der Schalter „schaltet die Live-Ansicht mit“
+ * bewirkt. Die Sätze standen vorher als Einleitung und unter dem Schalter.
+ */
+export const PP_ERKLAERUNG: readonly ErklaerungPunkt[] = [
+  {
+    wort: 'Die Brücke',
+    text: 'Die Brücke auf dem ProPresenter-Rechner hält die Playlist des nächsten Termins aktuell.',
+  },
+  {
+    wort: 'Schaltet mit',
+    text: 'Geht ein Eintrag mit Inhalt (Lied, Folien) live, springt „Jetzt“ auf seinen Punkt. Leere Platzhalter schalten nicht.',
+  },
+];

@@ -27,10 +27,10 @@ import type { EinstellungenBereich } from './reiter';
 import { tagKurz } from '@shared/ct/datum';
 import {
   ABFRAGE_UNLESBAR,
-  MAILS_AN,
   MAILS_AUS,
   MAILS_FRIST,
   MAILS_SCHALTER,
+  PLAN_GILT_AB_NAECHSTER,
   mailsAusLaufend,
 } from './abfragenTexte';
 
@@ -176,6 +176,15 @@ const artWaehlen = async (name: RegExp, zurueck: EinstellungenBereich | null = '
 };
 const ZUSAGEN = /Ja · Vielleicht · Nein/;
 const ABWESEND = /Nur abwesend/;
+/** Das Fenster „Mailtext“ öffnen (die Zeile „Mailtext ›“ der Seite) – liefert Abfragen darin. */
+const mailtextOeffnen = () => {
+  fireEvent.click(screen.getByRole('button', { name: /^Mailtext/ }));
+  return within(screen.getByRole('dialog', { name: 'Mailtext' }));
+};
+const fertig = () => fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+/** Die Erklärung unter „Wie funktioniert das?“ aufklappen. */
+const erklaerungAuf = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Wie funktioniert das?' }));
 const speichernKnopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
 const entfernen = (i: number) =>
   fireEvent.click(screen.getAllByRole('button', { name: 'Erinnerung entfernen' })[i]);
@@ -309,50 +318,115 @@ describe('Liste', () => {
 });
 
 describe('Mail und Vorschau', () => {
-  it('Betreff-Feld mit dem Standard als Platzhalter; „Text ändern“ klappt das Textfeld auf', async () => {
+  it('Die Seite zeigt nur die Zeile „Mailtext“; Betreff und Text stehen im Fenster, der Betreff mit dem Standard als Platzhalter', async () => {
     zeige();
     await geladen();
-    const betreff = screen.getByLabelText('Mail – Betreff');
-    expect(betreff.getAttribute('placeholder')).toBe(STANDARD_BETREFF);
-    expect(screen.queryByLabelText('Mail – Text')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
-    expect(screen.getByLabelText('Mail – Text')).toBeTruthy();
-    expect(
-      screen.getByText(/Platzhalter: \{zeitraum\}, \{frist\}, \{gruppe\}, \{vorname\}/),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Mailtext.*Standard/ })).toBeTruthy();
+    expect(screen.queryByLabelText('Betreff')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const f = mailtextOeffnen();
+    expect(f.getByLabelText('Betreff').getAttribute('placeholder')).toBe(STANDARD_BETREFF);
+    expect(f.getByLabelText<HTMLTextAreaElement>('Text').value).toBe(STANDARD_TEXT);
+    expect(f.getByText('Platzhalter – ein Tipp fügt ihn ein:')).toBeTruthy();
+    expect(f.getAllByRole('button').map((b) => b.textContent)).toEqual(
+      expect.arrayContaining(['{zeitraum}', '{frist}', '{gruppe}', '{vorname}', 'Fertig']),
+    );
   });
 
-  it('„Auf Standard zurücksetzen“ erscheint nur bei eigenem Text und setzt zurück', async () => {
+  it('„Auf Standard zurücksetzen“ erscheint im Fenster nur bei eigenem Text und setzt zurück', async () => {
     zeige();
     await geladen();
-    expect(screen.queryByRole('button', { name: 'Auf Standard zurücksetzen' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Mail – Betreff'), {
-      target: { value: 'Mein Betreff' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Auf Standard zurücksetzen' }));
-    expect(screen.getByLabelText<HTMLInputElement>('Mail – Betreff').value).toBe(STANDARD_BETREFF);
+    const f = mailtextOeffnen();
+    expect(f.queryByRole('button', { name: 'Auf Standard zurücksetzen' })).toBeNull();
+    fireEvent.change(f.getByLabelText('Betreff'), { target: { value: 'Mein Betreff' } });
+    fireEvent.click(f.getByRole('button', { name: 'Auf Standard zurücksetzen' }));
+    expect(f.getByLabelText<HTMLInputElement>('Betreff').value).toBe(STANDARD_BETREFF);
+    expect(f.queryByRole('button', { name: 'Auf Standard zurücksetzen' })).toBeNull();
+    // Das Fenster arbeitet auf einer Kopie: Erst „Fertig“ übernimmt – hier ohne Unterschied zum Stand davor.
+    fertig();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(leiste()).toBeNull();
+    expect(screen.getByRole('button', { name: /^Mailtext.*Standard/ })).toBeTruthy();
   });
 
-  it('ein unbekannter Platzhalter wird gemeldet, Speichern bleibt möglich', async () => {
+  it('„Fertig“ übernimmt die Änderung in die Seite (ungespeichert, „Eigener Text“); Schließen mit ✕ verwirft sie', async () => {
     zeige();
     await geladen();
-    fireEvent.change(screen.getByLabelText('Mail – Betreff'), {
-      target: { value: 'Im {zeitrum}' },
-    });
-    await screen.findByText(/Diesen Platzhalter gibt es nicht: \{zeitrum\} im Betreff/);
+    let f = mailtextOeffnen();
+    fireEvent.change(f.getByLabelText('Text'), { target: { value: 'Hallo {vorname}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fenster schließen' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(leiste()).toBeNull();
+    expect(screen.getByRole('button', { name: /^Mailtext.*Standard/ })).toBeTruthy();
+    f = mailtextOeffnen();
+    expect(f.getByLabelText<HTMLTextAreaElement>('Text').value).toBe(STANDARD_TEXT);
+    fireEvent.change(f.getByLabelText('Text'), { target: { value: 'Hallo {vorname}' } });
+    fertig();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
+    expect(screen.getByRole('button', { name: /^Mailtext.*Eigener Text/ })).toBeTruthy();
+    expect(mailtextOeffnen().getByLabelText<HTMLTextAreaElement>('Text').value).toBe(
+      'Hallo {vorname}',
+    );
+  });
+
+  it('ein Platzhalter-Knopf fügt an der Stelle des Cursors ein; {vorname} geht im Betreff nicht', async () => {
+    zeige();
+    await geladen();
+    const f = mailtextOeffnen();
+    const text = f.getByLabelText<HTMLTextAreaElement>('Text');
+    fireEvent.change(text, { target: { value: 'Hallo , bitte antworten.' } });
+    text.focus();
+    fireEvent.focus(text);
+    text.setSelectionRange(6, 6);
+    fireEvent.click(f.getByRole('button', { name: '{vorname}' }));
+    expect(text.value).toBe('Hallo {vorname}, bitte antworten.');
+    const betreff = f.getByLabelText<HTMLInputElement>('Betreff');
+    fireEvent.change(betreff, { target: { value: 'Frist ' } });
+    betreff.focus();
+    fireEvent.focus(betreff);
+    betreff.setSelectionRange(6, 6);
+    fireEvent.click(f.getByRole('button', { name: '{frist}' }));
+    expect(betreff.value).toBe('Frist {frist}');
+    // Im Betreff gibt es {vorname} nicht: der Knopf ist gesperrt, der Betreff bleibt unberührt.
+    expect(f.getByRole<HTMLButtonElement>('button', { name: '{vorname}' }).disabled).toBe(true);
+    expect(betreff.value).toBe('Frist {frist}');
+  });
+
+  it('ohne vorher ins Feld zu tippen hängt der Platzhalter ans Ende des Texts', async () => {
+    zeige();
+    await geladen();
+    const f = mailtextOeffnen();
+    fireEvent.click(f.getByRole('button', { name: '{gruppe}' }));
+    expect(f.getByLabelText<HTMLTextAreaElement>('Text').value).toBe(`${STANDARD_TEXT}{gruppe}`);
+  });
+
+  it('ein unbekannter Platzhalter wird im Fenster UND in der Zeile gemeldet, Speichern bleibt möglich', async () => {
+    zeige();
+    await geladen();
+    const f = mailtextOeffnen();
+    expect(f.queryByText(/Diesen Platzhalter gibt es nicht/)).toBeNull();
+    fireEvent.change(f.getByLabelText('Betreff'), { target: { value: 'Im {zeitrum}' } });
+    await f.findByText(/Diesen Platzhalter gibt es nicht: \{zeitrum\} im Betreff/);
+    fertig();
+    // Die Warnung steht auf der Seite in der Zeile, ohne dass man das Fenster öffnet.
+    expect(screen.getByText('{zeitrum} gibt es nicht')).toBeTruthy();
     expect(speichernKnopf().disabled).toBe(false);
   });
 
-  it('Hinweise: 0:15 Uhr, Pause; ohne Automatik der Satz zu ChurchTools', async () => {
+  it('Stand und Warnungen stehen offen; wann die Mails kommen und die Einrichtung erst unter „Wie funktioniert das?“', async () => {
     zeige();
     await geladen();
-    expect(screen.getByText(/Mails kommen gegen 0:15 Uhr am jeweiligen Tag/)).toBeTruthy();
+    // Offen: die Zeile „In ChurchTools“ mit ihrem Stand.
+    expect(screen.getByText('Einmalig nötig, damit Mails von selbst rausgehen')).toBeTruthy();
+    expect(screen.queryByText(/Mails kommen gegen 0:15 Uhr/)).toBeNull();
+    expect(screen.queryByText(/gegen 0:15 Uhr am jeweiligen Tag/)).toBeNull();
+    expect(screen.queryByText(MAILS_FRIST)).toBeNull();
+    erklaerungAuf();
+    expect(screen.getByText(/gegen 0:15 Uhr am jeweiligen Tag/)).toBeTruthy();
     expect(screen.getByText(/Wer alles beantwortet hat oder pausiert, bekommt keine/)).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Automatische Erinnerungen sind für Musik noch nicht eingerichtet – bis dahin per „Erinnern“.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(MAILS_FRIST)).toBeTruthy();
+    expect(screen.getByText(/legt der Dienstplaner in ChurchTools eine Hilfsgruppe/)).toBeTruthy();
   });
 
   it('Vorschau: Beispiel mit Standard; ändert sich mit der Liste', async () => {
@@ -546,7 +620,9 @@ describe('Speichern – nur, was sich geändert hat', () => {
   it('eigener Betreff: gespeichert, der Text bleibt Standard (mail mit beiden Feldern)', async () => {
     const { speichern } = zeige();
     await geladen();
-    fireEvent.change(screen.getByLabelText('Mail – Betreff'), { target: { value: ' Neu ' } });
+    const f = mailtextOeffnen();
+    fireEvent.change(f.getByLabelText('Betreff'), { target: { value: ' Neu ' } });
+    fertig();
     fireEvent.click(speichernKnopf());
     await gespeichert();
     const mail = speichern.mock.calls[0][1].plan?.mail;
@@ -793,19 +869,21 @@ describe('Gruppenwechsel', () => {
 });
 
 describe('Verfügbarkeit fragen (V-2)', () => {
-  it('Planer sehen auf der Unterseite die Auswahl mit beiden Erklärzeilen; Startwert „Ja · Vielleicht · Nein“', async () => {
+  it('Planer sehen auf der Unterseite die Auswahl mit beiden Unterzeilen; Startwert „Ja · Vielleicht · Nein“', async () => {
     zeige({ bereich: 'verfuegbarkeit' });
     await artGeladen();
     const gruppe = screen.getByRole('radiogroup', { name: 'Verfügbarkeit fragen' });
     expect(within(gruppe).getAllByRole('radio')).toHaveLength(2);
     expect(art(ZUSAGEN).checked).toBe(true);
     expect(art(ABWESEND).checked).toBe(false);
-    expect(gruppe.textContent).toContain(
-      'Jede Person sagt je Termin zu, vielleicht oder ab. Die Planer sehen „Ja“ und „Vielleicht“ beim Einteilen.',
-    );
-    expect(gruppe.textContent).toContain(
-      'Jede Person hakt nur an, wann sie nicht kann. Alle anderen Termine gelten als „kann“.',
-    );
+    // Auf der Seite stehen die kurzen Unterzeilen; die langen Sätze erst unter „Wie funktioniert das?“.
+    expect(gruppe.textContent).toContain('Jede Person antwortet je Termin.');
+    expect(gruppe.textContent).toContain('Jede Person hakt nur an, wann sie nicht kann.');
+    expect(screen.queryByText(/Die Planer sehen „Ja“ und „Vielleicht“ beim Einteilen/)).toBeNull();
+    expect(screen.queryByText(/Alle anderen Termine gelten als „kann“/)).toBeNull();
+    erklaerungAuf();
+    expect(screen.getByText(/Die Planer sehen „Ja“ und „Vielleicht“ beim Einteilen/)).toBeTruthy();
+    expect(screen.getByText(/Alle anderen Termine gelten als „kann“/)).toBeTruthy();
     // eigene Unterseite: die Liste der Erinnerungen steht dort nicht
     expect(screen.queryByRole('list', { name: 'Erinnerungen' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Verfügbarkeit fragen' })).toBeTruthy();
@@ -979,14 +1057,15 @@ describe('Verfügbarkeit fragen (V-2)', () => {
 });
 
 describe('Standardtext der Mail je Art (nach V-6)', () => {
-  const text = () => screen.getByLabelText<HTMLTextAreaElement>('Mail – Text');
+  /** Das Feld „Text“ im Fenster „Mailtext“ – das Fenster wird dafür geöffnet. */
+  const text = () => mailtextOeffnen().getByLabelText<HTMLTextAreaElement>('Text');
 
   it('bei „Nur abwesend“ steht der passende Standardtext im Feld und als Platzhalter', async () => {
     zeige({ lesen: () => Promise.resolve(stand(mitArt('abwesend'), 3)) });
     await geladen();
-    fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
-    expect(text().value).toBe(STANDARD_TEXT_ABWESEND);
-    expect(text().getAttribute('placeholder')).toBe(STANDARD_TEXT_ABWESEND);
+    const t = text();
+    expect(t.value).toBe(STANDARD_TEXT_ABWESEND);
+    expect(t.getAttribute('placeholder')).toBe(STANDARD_TEXT_ABWESEND);
     expect(screen.queryByRole('button', { name: 'Auf Standard zurücksetzen' })).toBeNull();
   });
 
@@ -994,13 +1073,13 @@ describe('Standardtext der Mail je Art (nach V-6)', () => {
     const inhalt = mitArt('zusagen');
     const { speichern } = zeige({ lesen: () => Promise.resolve(stand(inhalt, 3)) });
     await geladen();
-    fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
     expect(text().value).toBe(STANDARD_TEXT);
+    fireEvent.click(screen.getByRole('button', { name: 'Fenster schließen' }));
     await artWaehlen(ABWESEND);
-    // Der Bereich war weg und ist wieder da (das Textfeld klappt neu zu): Der Text folgt der Art trotzdem.
-    fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
+    // Der Bereich war weg und ist wieder da: Der Text folgt der Art trotzdem.
     expect(text().value).toBe(STANDARD_TEXT_ABWESEND);
     expect(screen.queryByRole('button', { name: 'Auf Standard zurücksetzen' })).toBeNull();
+    fertig();
     expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
     fireEvent.click(speichernKnopf());
     await gespeichert();
@@ -1010,12 +1089,12 @@ describe('Standardtext der Mail je Art (nach V-6)', () => {
   it('eigener Betreff, dann Art umstellen: der Text bleibt Standard der neuen Art', async () => {
     const { speichern } = zeige({ lesen: () => Promise.resolve(stand(mitArt('zusagen'), 3)) });
     await geladen();
-    fireEvent.change(screen.getByLabelText('Mail – Betreff'), {
-      target: { value: 'Mein Betreff' },
-    });
+    const f = mailtextOeffnen();
+    fireEvent.change(f.getByLabelText('Betreff'), { target: { value: 'Mein Betreff' } });
+    fertig();
     await artWaehlen(ABWESEND);
-    fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
     expect(text().value).toBe(STANDARD_TEXT_ABWESEND);
+    fertig();
     fireEvent.click(speichernKnopf());
     await gespeichert();
     expect(speichern.mock.calls[0][1].plan?.mail).toEqual({
@@ -1027,10 +1106,10 @@ describe('Standardtext der Mail je Art (nach V-6)', () => {
   it('„Auf Standard zurücksetzen“ nimmt den Text der gewählten Art', async () => {
     zeige({ lesen: () => Promise.resolve(stand(mitArt('abwesend'), 3)) });
     await geladen();
-    fireEvent.click(screen.getByRole('button', { name: 'Text ändern' }));
-    fireEvent.change(text(), { target: { value: 'Eigener Text' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Auf Standard zurücksetzen' }));
-    expect(text().value).toBe(STANDARD_TEXT_ABWESEND);
+    const f = mailtextOeffnen();
+    fireEvent.change(f.getByLabelText('Text'), { target: { value: 'Eigener Text' } });
+    fireEvent.click(f.getByRole('button', { name: 'Auf Standard zurücksetzen' }));
+    expect(f.getByLabelText<HTMLTextAreaElement>('Text').value).toBe(STANDARD_TEXT_ABWESEND);
   });
 });
 
@@ -1052,8 +1131,7 @@ describe('Schalter „Erinnerungen per Mail“ (R-6)', () => {
     expect(screen.getByText(MAILS_AUS)).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Erinnerungen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Erinnerung hinzufügen' })).toBeNull();
-    expect(screen.queryByLabelText('Mail – Betreff')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Text ändern' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Mailtext/ })).toBeNull();
     expect(screen.queryByLabelText('Vorschau')).toBeNull();
     expect(screen.queryByText(/gegen 0:15 Uhr am jeweiligen Tag/)).toBeNull();
     // Auch bei einer schon eingerichteten Gruppe: der Kasten fehlt.
@@ -1068,9 +1146,10 @@ describe('Schalter „Erinnerungen per Mail“ (R-6)', () => {
     fireEvent.click(await schalter());
     expect((await schalter()).getAttribute('aria-pressed')).toBe('true');
     expect(zeilen()).toHaveLength(VORSCHLAG_PUNKTE.length);
-    expect(screen.getByText(MAILS_AN)).toBeTruthy();
+    expect(screen.queryByText(MAILS_AUS)).toBeNull();
+    erklaerungAuf();
     expect(screen.getByText(MAILS_FRIST)).toBeTruthy();
-    expect(screen.getByLabelText('Mail – Betreff')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Mailtext/ })).toBeTruthy();
     expect(screen.getByLabelText('Vorschau')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'In ChurchTools' })).toBeTruthy();
     expect(leiste()).not.toBeNull();
@@ -1133,5 +1212,26 @@ describe('Schalter „Erinnerungen per Mail“ (R-6)', () => {
     zeige({ lesen: lesenAus(aus({ abfragen: [abfrage] }), 3) });
     await schalter();
     expect(screen.queryByText(mailsAusLaufend(tagKurz(abfrage.frist)))).toBeNull();
+  });
+});
+
+describe('Erinnerungen kompakt (EO-3)', () => {
+  it('„Gilt ab der nächsten Abfrage“ und die Vorschau stehen offen, ohne die Erklärung zu öffnen', async () => {
+    zeige({ lesen: () => Promise.resolve(stand({ ...mitMails(), abfragen: [abfrage] }, 3)) });
+    await geladen();
+    expect(screen.getByText(PLAN_GILT_AB_NAECHSTER)).toBeTruthy();
+    expect(screen.getByLabelText('Vorschau')).toBeTruthy();
+    expect(screen.queryByText(MAILS_FRIST)).toBeNull();
+  });
+
+  it('„Fertig“ ohne Änderung lässt die Zeile „Mailtext“ bei „Standard“ und die Seite ungeändert', async () => {
+    zeige();
+    await geladen();
+    expect(screen.getByRole('button', { name: /^Mailtext.*Standard/ })).toBeTruthy();
+    mailtextOeffnen();
+    fertig();
+    expect(leiste()).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Mailtext.*Standard/ })).toBeTruthy();
   });
 });

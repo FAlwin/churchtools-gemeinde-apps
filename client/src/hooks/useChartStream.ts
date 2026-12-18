@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import { pdfOptionsForSong } from '../utils/chartPdfOptions';
 import { useEigenerAblauf } from './useEigenerAblauf';
+import { useOhneKapo } from './useOhneKapo';
 import { useAblaufSchrift } from './useAblaufSchrift';
 import { loadSettings, type SongSettings } from '../utils/chartSettings';
 import { generateSetlistPdfWithOwners, type SetlistPageOwner } from '@ui/lied/chordPdf';
@@ -65,6 +66,7 @@ export function useChartStream({
   // Die Auswahl selbst wird in `pdfOptionsForSong` gelesen; hier nur, damit das Blatt nach dem Umschalten neu entsteht.
   const eigenerAblauf = useEigenerAblauf();
   const schrift = useAblaufSchrift();
+  const kapoAnzeige = useOhneKapo();
   // Das Logo hat einen weißen Grund – auf dem dunklen Blatt stünde es als Kasten da. Teilen behält das Original.
   const blattLogo = useMemo(() => (logo && dunkel ? logoFuerDunkel(logo) : logo), [logo, dunkel]);
   useEffect(() => {
@@ -105,7 +107,7 @@ export function useChartStream({
       cancelScheduled();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songsSig, settings, blattLogo, rolle, dunkel, eigenerAblauf, schrift]);
+  }, [songsSig, settings, blattLogo, rolle, dunkel, eigenerAblauf, schrift, kapoAnzeige]);
 
   return stream;
 }

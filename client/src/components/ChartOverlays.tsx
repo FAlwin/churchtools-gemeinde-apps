@@ -5,7 +5,7 @@ import { CapoPicker } from './CapoPicker';
 import { ChartAppearanceMenu } from './ChartAppearanceMenu';
 import { KeyPicker } from './KeyPicker';
 import { SectionTransposeSheet } from './SectionTransposeSheet';
-import { SongMenu } from './SongMenu';
+import { SongMenu, type LiedMenueSeite } from './SongMenu';
 
 /** Welches Overlay offen ist – höchstens eines, deshalb EIN Feld statt fünf Flaggen (#283). */
 export type ChartOverlay = 'key' | 'capo' | 'sec' | 'appearance' | 'menu' | null;
@@ -57,6 +57,9 @@ interface ChartOverlaysProps {
   ohneSpalten?: boolean;
   /** Scroll-Modus (OS5): ein Kürzel im Lied-Menü springt zu diesem Teil der Rolle. Beim Blättern nicht gesetzt. */
   onSprungZuTeil?: (teil: number) => void;
+  /** Die Seite des Lied-Menüs – das Blatt hält sie, damit „‹“ aus Dateien/Ablauf dorthin zurückführt. */
+  menueSeite?: LiedMenueSeite;
+  onMenueSeite?: (seite: LiedMenueSeite) => void;
 }
 
 export function ChartOverlays({
@@ -87,6 +90,8 @@ export function ChartOverlays({
   onDeleteVersion,
   ohneSpalten = false,
   onSprungZuTeil,
+  menueSeite,
+  onMenueSeite,
 }: ChartOverlaysProps) {
   const schliessen = () => onOverlay(null);
   /**
@@ -132,6 +137,8 @@ export function ChartOverlays({
         onOpenKeyPicker={() => onOverlay('key')}
         onOpenCapoPicker={() => onOverlay('capo')}
         onSprungZuTeil={onSprungZuTeil}
+        seite={menueSeite}
+        onSeite={onMenueSeite}
         onSharePdf={onSharePdf}
         onEditCurrent={onEditCurrent}
         onOpenFiles={onOpenFiles}

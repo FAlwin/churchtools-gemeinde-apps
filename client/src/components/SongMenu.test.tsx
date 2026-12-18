@@ -292,6 +292,46 @@ describe('SongMenu – Seite „Ablauf“ (OS5: „Ablauf ändern“ nur hier)',
   });
 });
 
+describe('SongMenu – Seite vom Blatt gehalten (OS5)', () => {
+  it('„‹“ aus einem Fenster: das Menü beginnt auf der gehaltenen Seite; ein Wechsel meldet die neue', () => {
+    const onSeite = vi.fn();
+    render(
+      <SongMenu
+        song={song()}
+        set={DEFAULT_SETTINGS}
+        curKey="C"
+        shapeKey="C"
+        arrangements={[]}
+        ablaufArrangementId={1}
+        sections={[]}
+        versions={VERSIONS}
+        currentVersion={VERSIONS[0]}
+        isOriginal
+        hasVersions
+        canEditSong
+        seite="bearbeiten"
+        onSeite={onSeite}
+        onClose={vi.fn()}
+        onOpenKeyPicker={vi.fn()}
+        onOpenCapoPicker={vi.fn()}
+        onSharePdf={vi.fn()}
+        onEditCurrent={vi.fn()}
+        onOpenFiles={vi.fn()}
+        onOpenAblauf={vi.fn()}
+        onEditSong={vi.fn()}
+        onEditNotenblatt={vi.fn()}
+        onNewVersion={vi.fn()}
+        onDeleteVersion={vi.fn()}
+        onChange={vi.fn()}
+        onSelectVersion={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Dateien verwalten')).toBeTruthy();
+    tippe('Zurück');
+    expect(onSeite).toHaveBeenCalledWith('start');
+  });
+});
+
 describe('SongMenu – Bearbeiten ›', () => {
   it('Notenblatt, eigene Version, Dateien, Lied und Arrangements – „Ablauf ändern“ steht nicht mehr hier', () => {
     setup({ song: MIT_FLOW() });

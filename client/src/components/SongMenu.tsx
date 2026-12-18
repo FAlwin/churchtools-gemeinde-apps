@@ -77,6 +77,9 @@ interface SongMenuProps {
    * Ein Tipp auf ein Kürzel der Ablauf-Leiste: zu diesem Teil der Rolle springen (`AblaufChip.teil`). Nur beim
    * Scrollen – beim Blättern fehlt es, die Kürzel sind dann nur eine Anzeige.
    */
+  /** Die gezeigte Seite, vom Blatt gehalten (sonst hält das Menü sie selbst). */
+  seite?: LiedMenueSeite;
+  onSeite?: (seite: LiedMenueSeite) => void;
   onSprungZuTeil?: (teil: number) => void;
   onClose: () => void;
   onOpenKeyPicker: () => void;
@@ -97,7 +100,9 @@ interface SongMenuProps {
   onSelectVersion: (versionKey: string) => void;
 }
 
-type Seite = 'start' | 'ablauf' | 'version' | 'bearbeiten';
+/** Die Seiten des Lied-Menüs – `start` ist die Übersicht. */
+export type LiedMenueSeite = 'start' | 'ablauf' | 'version' | 'bearbeiten';
+type Seite = LiedMenueSeite;
 
 /** Eine Zeile im Fenster: links der Name, rechts Wert, Haken, Symbol oder „›“ zur Unterseite. */
 function Zeile({
@@ -179,6 +184,8 @@ export function SongMenu({
   canEditSong,
   zuletztGesungen,
   onSprungZuTeil,
+  seite: gehalteneSeite,
+  onSeite,
   onClose,
   onOpenKeyPicker,
   onOpenCapoPicker,
@@ -193,7 +200,11 @@ export function SongMenu({
   onChange,
   onSelectVersion,
 }: SongMenuProps) {
-  const [seite, setSeite] = useState<Seite>('start');
+  // Hält das Blatt die Seite (`seite`/`onSeite`), führt „‹“ aus einem Fenster, das von einer Unterseite aufging
+  // (Dateien, Ablauf ändern …), dorthin zurück – sonst ginge die Seite verloren, weil das Menü dazwischen zu ist.
+  const [eigeneSeite, setEigeneSeite] = useState<Seite>('start');
+  const seite = gehalteneSeite ?? eigeneSeite;
+  const setSeite = onSeite ?? setEigeneSeite;
   const ablaufAnzeige = useEigenerAblauf();
   /**
    * Jede Auswahl schließt das Menü – siehe Kopfkommentar.

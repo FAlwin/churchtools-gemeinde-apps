@@ -20,15 +20,15 @@ import {
 const TOUREN = [TOUR_TERMINE, TOUR_CHART, TOUR_SETLIST, TOUR_SETLIST_EDIT];
 
 /**
- * Lied-Menü öffnen und in die Unterseite „Version“ – dort stehen seit 29.10.2026 die Arrangements (das Menü ist ein
- * Fenster mit Übersicht und Unterseiten).
+ * Lied-Menü öffnen und in die Unterseite „Arrangement & Version“ – seit OS5 über die Kachel „Arrangement“ (vorher die
+ * Gruppe „Version“).
  */
 async function liedMenueVersion(page: Page) {
   await page
     .getByRole('navigation', { name: 'Lieder im Ablauf' })
     .locator('[aria-current="true"]')
     .click();
-  await page.getByRole('region', { name: 'Version' }).getByRole('button').click();
+  await page.getByRole('button', { name: /^Arrangement/ }).click();
 }
 
 test('das Arrangement lässt sich umschalten – lokal, mit neuem Notenblatt', async ({ page }) => {

@@ -665,8 +665,13 @@ Strg/⌘/Alt, in Eingaben oder Leertaste auf einem Knopf); im Scroll-Modus geht 
 `pedalHalte` (`ui/lied/rollenAbbildung.ts`, aus dem Satzplan: `stuecke` + `weiterschalten`, beim Setzen der Rolle
 protokolliert; Luft über einem Teil `HALTE_LUFT` in mm, höchstens der halbe Abstand zum Teil davor bzw. Kopf
 `KOPF_ABSTAND` – feste Bildpunkte ließen auf schmalen Handys einen Streifen der Zeile davor herein; am `----`
-keine Luft). Hochgeladene PDFs haben keine Halte-Stellen → ⅔. Die Fußpfeile ebenso. Die Ansicht schreibt die
-Halte-Stellen bei jedem Tritt nach `data-halte` (für den E2E). E2E: `e2e/chart-scrollen.spec.ts`.
+keine Luft). Hochgeladene PDFs halten am Anfang jeder Seite (OS1, `halteStellen`). Die Fußpfeile ebenso. **Seit OS1
+(Bühne/OnSong) rechnet ein Tritt vom ZIEL der noch laufenden Bewegung** (`pedalAusgang`, ohne Zeitgeber: gilt, solange
+`scrollTop` zwischen Start und Ziel liegt; Finger/Rad vergessen es) – vorher ging der zweite schnelle Tritt verloren.
+Unter dem Ende des Ablaufs liegt genau so viel Platz, dass die letzte Halte-Stelle oben ankommt (`platzUnten`); ein
+⅔-Schritt läuft nicht hinein (`ende` in `pedalZiel`), und „ganz unten“ in `seiteInDerMitte` misst ohne ihn. Die
+Ansicht schreibt die Halte-Stellen bei jedem Tritt nach `data-halte`, das Inhalt-Ende nach `data-ende` (für den
+E2E). E2E: `e2e/chart-scrollen.spec.ts` (dort auch „zweimal schnell = zwei Teile“).
 
 **Gesten:** **ein Finger blättert, zwei Finger zoomen + verschieben** (auch im Zeichenmodus – ein
 begonnener Strich wird bei Zweitfinger verworfen; Apple Pencil zeichnet, Finger zoomen). Pinch zoomt
@@ -750,7 +755,10 @@ client`, Kürzel `VITE_KEY`) baut die App als ChurchTools-Erweiterung unter `/cc
   SongSelect (`{comment: Vers}`, optionale Akkorde `[(E)]`, Bass-Akkorde `[E/G#]`)
   - **`{flow: …}`** (#606) ordnet die Teile nach ihrer Überschrift (`teileImFlow` in `shared/lieder/chordpro.ts`;
     Nicht-Genanntes fällt weg, kein Treffer → alles wie im Text; `index` = Stelle im Original für die
-    Abschnitts-Transponierung). Nur das Blatt (`chordPdf`) nutzt den Flow – Liedtext-Vorschau und
+    Abschnitts-Transponierung). **Seit OS1 auch OnSong:** `Flow:` ohne Klammern (eine Regel `FLOW_ZEILE` für Blatt,
+    Metadaten, Editor, Suche – nie als Liedtext), Kurzform mit Leerzeichen „V1 C1a V2“ (`flowEintraege`), Zuordnung voller
+    Name → Kürzel genau (OnSong-Anfangsbuchstaben oder `kuerzelFuer`) → Kürzel ohne Nummer, erster Treffer gewinnt
+    (`teilFuerEintrag`). Nur das Blatt (`chordPdf`) nutzt den Flow – Liedtext-Vorschau und
     Abschnitts-Menü bleiben beim Original. **Seit #1216 nach Wunsch:** `ChordPdfOptions.eigenerAblauf` =
     `text` (Vorgabe) | `hinweis` (nur Kopfzeile „Ablauf: …“) | `gesungen` (Kopfzeile + Umsortierung), gesetzt NUR in
     `pdfOptionsForSong` aus der persönlichen Auswahl `utils/eigenerAblauf.ts` („Eigener Ablauf“, `worship_ablauf_0`,

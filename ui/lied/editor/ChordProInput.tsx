@@ -22,6 +22,7 @@ import {
   AKKORD_KLAMMER,
   ENDE_ZEILE,
   abschnittsKopf,
+  FLOW_ZEILE,
   flowEintraege,
   flowName,
   parseChordPro,
@@ -110,12 +111,9 @@ const highlighter = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
-/**
- * **Die `{flow: …}`-Zeile ist im Text unsichtbar** (Lied-Editor L2, 22.10.2026): Den Ablauf bearbeitet man
- * über die Kärtchen; im Text stünde sie nur doppelt. Sie bleibt im ChordPro (gespeichert wird Zeichen für
- * Zeichen); der Cursor springt über sie hinweg.
- */
-const FLOW_ZEILE = /^\s*\{flow[:\s][^}]*\}\s*$/i;
+// **Die Flow-Zeile ist im Text unsichtbar** (Lied-Editor L2, 22.10.2026): Den Ablauf bearbeitet man über die
+// Kärtchen; im Text stünde sie nur doppelt. Sie bleibt im ChordPro (gespeichert wird Zeichen für Zeichen); der
+// Cursor springt über sie hinweg. Welche Zeile das ist – auch `Flow:` ohne Klammern (OS1) –, sagt `FLOW_ZEILE`.
 /** Ganze Zeilen unsichtbar machen (Flow-Zeile, L2; Liedinfo-Kopfzeilen, L4) – der Cursor springt darüber. */
 function zeilenAusblenden(state: EditorState, muster: RegExp): DecorationSet {
   const b = new RangeSetBuilder<Decoration>();

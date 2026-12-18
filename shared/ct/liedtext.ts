@@ -6,6 +6,7 @@
  * und derselben „nur mit Text"-Regel. Die Suche im Liedtext bleibt im Server (Massenlauf, Plan 3c).
  */
 import { isOriginalChordpro } from './arrangementFiles';
+import { FLOW_ZEILE } from '../lieder/chordpro';
 import type { CtArrangementFile } from './typen';
 
 /**
@@ -20,6 +21,9 @@ import type { CtArrangementFile } from './typen';
  */
 export function chordproZuLesetext(chordpro: string): string {
   return chordpro
+    .split('\n')
+    .filter((z) => !FLOW_ZEILE.test(z)) // die Flow-Zeile, auch ohne Klammern (OnSong, OS1)
+    .join('\n')
     .replace(/\{[^}]*\}/g, ' ') // Direktiven samt Inhalt
     .replace(/^\s*-{4,}\s*$/gm, ' ') // Weiterschalt-Punkte `----` (#606) sind kein Liedtext
     .replace(/\[[^\]]*\]/g, '') // Akkorde ERSATZLOS – sonst zerfallen Wörter

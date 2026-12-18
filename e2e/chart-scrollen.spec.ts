@@ -51,15 +51,25 @@ async function halteStellen(page: Page): Promise<number[]> {
  */
 async function tritt(page: Page, taste: string, richtung: PedalRichtung) {
   const vorher = await scrollTop(page);
-  const { hoehe, ende } = await deck(page).evaluate((el) => ({
-    hoehe: el.clientHeight,
-    ende: el.scrollHeight - el.clientHeight,
-  }));
   await page.keyboard.press(taste);
-  const halte = await halteStellen(page);
-  const soll = Math.min(ende, pedalZiel(vorher, hoehe, halte, richtung));
+  const { halte, hoehe, ende, max } = await geometrie(page);
+  const soll = Math.min(max, pedalZiel(vorher, hoehe, halte, richtung, ende));
   expect(await ruhig(page)).toBe(soll);
   return { vorher, nachher: soll, halte, hoehe };
+}
+
+/**
+ * Was die Ansicht beim letzten Tritt gerechnet hat: Halte-Stellen, wo der Inhalt endet (`data-ende`, OS1 –
+ * ein ⅔-Schritt läuft nicht in den Platz darunter) und wie weit der Browser scrollen kann.
+ */
+async function geometrie(page: Page) {
+  const halte = await halteStellen(page);
+  const { hoehe, ende, max } = await deck(page).evaluate((el) => ({
+    hoehe: el.clientHeight,
+    ende: Number(el.dataset.ende ?? Infinity),
+    max: el.scrollHeight - el.clientHeight,
+  }));
+  return { halte, hoehe, ende, max };
 }
 
 /** Steht in diesen Zeilen der Scroll-Fläche (linke Hälfte der ersten Rolle) dunkle Schrift? */
@@ -154,6 +164,71 @@ test('Scrollen: Rollen untereinander, Pedal, Tipp, Lied-Punkt', async ({ page })
   await expect(kopfTitel(page)).toContainText('Großer Gott');
   await page.getByRole('button', { name: 'Weiter / nächste Seite' }).click();
   expect(await ruhig(page)).toBe(pedalZiel(0, erster.hoehe, await halteStellen(page), 1));
+});
+
+test('zweimal schnell = zwei Teile, auch zurück und mit den Pfeilen unten (OS1)', async ({
+  page,
+}) => {
+  await page.addInitScript((tour: string) => {
+    localStorage.setItem(`worship:onboard-${tour}`, '1');
+    localStorage.setItem('worship:liedansicht', 'scrollen');
+  }, TOUR_CHART);
+  await page.goto('/?demo=chart');
+  await expect
+    .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
+      timeout: 30_000,
+    })
+    .toBe(3);
+  // Einmal treten, damit die Ansicht ihre Halte-Stellen verrät – dann zurück an den Anfang.
+  await tritt(page, 'ArrowDown', 1);
+  await deck(page).evaluate((el) => el.scrollTo({ top: 0, behavior: 'auto' }));
+  expect(await ruhig(page)).toBe(0);
+  const { halte, hoehe, ende, max } = await geometrie(page);
+  const ziel = (von: number, r: PedalRichtung) =>
+    Math.min(max, pedalZiel(von, hoehe, halte, r, ende));
+  const eins = ziel(0, 1);
+  const zwei = ziel(eins, 1);
+  // Die Demo-Teile passen auf den Bildschirm: zwei echte Teil-Sprünge, kein ⅔-Schritt.
+  expect(halte).toContain(eins);
+  expect(halte).toContain(zwei);
+  expect(zwei).toBeGreaterThan(eins);
+
+  // Zwei Tritte direkt hintereinander – der zweite kommt, während die erste Bewegung noch läuft.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  expect(await ruhig(page)).toBe(zwei);
+
+  // Zurück genauso: zweimal schnell = zwei Teile zurück.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  expect(await ruhig(page)).toBe(ziel(ziel(zwei, -1), -1));
+
+  // Die Pfeile der Fußleiste gehen denselben Weg.
+  const weiter = page.getByRole('button', { name: 'Weiter / nächste Seite' });
+  const start = await scrollTop(page);
+  await weiter.click();
+  await weiter.click();
+  expect(await ruhig(page)).toBe(ziel(ziel(start, 1), 1));
+});
+
+test('am Ende des Ablaufs kommt auch der letzte Teil oben an (OS1)', async ({ page }) => {
+  await page.addInitScript((tour: string) => {
+    localStorage.setItem(`worship:onboard-${tour}`, '1');
+    localStorage.setItem('worship:liedansicht', 'scrollen');
+  }, TOUR_CHART);
+  await page.goto('/?demo=chart');
+  await expect
+    .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
+      timeout: 30_000,
+    })
+    .toBe(3);
+  // Bis ans Ende treten: Der letzte Tritt, der noch etwas bewegt, holt die letzte Halte-Stelle nach oben.
+  let t = await tritt(page, 'ArrowDown', 1);
+  for (let i = 0; i < 40 && t.nachher !== t.vorher; i++) t = await tritt(page, 'ArrowDown', 1);
+  expect(t.nachher).toBe(t.halte[t.halte.length - 1]);
+  // Darunter liegt nur so viel Platz, wie dafür nötig war – und ganz unten gilt das letzte Lied.
+  await expect(page.getByTestId('platz-unten')).toBeAttached();
+  await expect(kopfTitel(page)).toContainText('Treu');
 });
 
 test.describe('langes Lied, niedriges Fenster', () => {

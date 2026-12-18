@@ -10,6 +10,6 @@
 - **Hochgeladene PDFs halten am Anfang jeder Seite**, statt nur in ⅔-Schritten weiterzugehen.
 - **`Flow:` ohne Klammern** (Schreibweise von OnSong) steht nicht mehr als Liedtext auf dem Blatt. Der Ablauf darin
   wird verstanden, auch in der Kurzform mit Leerzeichen (`Flow: V1 C V2 C`): erst der volle Name, dann das Kürzel
-  („V1“ = „Vers 1“), dann das Kürzel ohne Nummer („C“ = der erste Chorus). Dass eine Nummer samt Buchstaben
-  („C1a“) als ein Kürzel gilt und Groß-/Kleinschreibung nicht zählt, ist unsere Annahme – das OnSong-Handbuch regelt es
-  nicht. Wird der Ablauf im Editor umgestellt, wird die Zeile zu `{flow: …}`; es entsteht keine zweite.
+  („V1“ = „Vers 1“), dann das Kürzel ohne Nummer („C“ = der erste Chorus). Eine Nummer samt Buchstaben
+  („C1a“) gilt als ein Kürzel, Groß-/Kleinschreibung zählt nicht – das OnSong-Handbuch regelt beides nicht, so ist es
+  entschieden. Wird der Ablauf im Editor umgestellt, wird die Zeile zu `{flow: …}`; es entsteht keine zweite.

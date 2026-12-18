@@ -1,15 +1,20 @@
 /**
- * **Wie das eigene Blatt einen eigenen Ablauf zeigt** (#1216) – persönlich, für das ganze Konto und damit auf jedem Gerät.
+ * **Wie das eigene Blatt einen eigenen Ablauf zeigt** (#1216) – persönlich, über das Konto auf jedem Gerät.
  *
  * Hat ein Lied einen eigenen Ablauf (`{flow: …}`), wählt jede Person für sich eine von drei Stufen (Alwin, 30.11.2026):
  *  - **Wie im Text** (Vorgabe, wird nicht gespeichert): Teile wie im Text, keine Kopfzeile.
  *  - **Mit Ablaufhinweis**: oben „Ablauf: …“, die Teile einmal wie im Text.
  *  - **Wie gesungen**: oben „Ablauf: …“, Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben.
  *
- * Gespeichert wie „Lieder öffnen mit“ (`standardAnsicht.ts`): als `worship_ablauf_0` unter `KONTO_ID`. „Wie gesungen“
- * steht dort als `an` – so hieß der frühere Schalter „Eigenen Ablauf zeigen“, wer ihn eingeschaltet hatte, behält
- * genau sein Blatt. Gelesen wird der Wert fürs Blatt NUR in `pdfOptionsForSong` – darüber laufen Bildschirm, „Als PDF
- * teilen“ und das Ablauf-PDF.
+ * **Vorgabe und Wahl je Lied** (Alwin, 18.12.2026: „bei einem wie gesungen, beim anderen wie im Text“): Die Vorgabe
+ * steht in Einstellungen und gilt für jedes Lied, für das nichts eigenes gewählt ist. Im Lied-Menü wählt man für DIESES
+ * Lied (`worship_ablauf_<Lied>`, ein Wert für alle Versionen des Lieds); „Vorgabe“ nimmt die Wahl wieder heraus.
+ *
+ * Die Vorgabe ist gespeichert wie „Lieder öffnen mit“ (`standardAnsicht.ts`): als `worship_ablauf_0` unter `KONTO_ID`.
+ * „Wie gesungen“ steht dort als `an` – so hieß der frühere Schalter „Eigenen Ablauf zeigen“, wer ihn eingeschaltet hatte,
+ * behält genau sein Blatt. Je Lied steht auch „Wie im Text“ im Speicher (`text`) – sonst ließe es sich von einer anderen
+ * Vorgabe nicht unterscheiden. Gelesen wird der Wert fürs Blatt NUR in `pdfOptionsForSong` – darüber laufen Bildschirm,
+ * „Als PDF teilen“ und das Ablauf-PDF.
  */
 import { KONTO_ID } from '@shared/keys/index';
 import type { AblaufAnzeige, AblaufSchrift } from '@ui/lied/chordPdf';
@@ -24,21 +29,66 @@ const GESPEICHERT: Record<AblaufAnzeige, string | null> = {
   gesungen: 'an',
 };
 
-const hoerer = new Set<() => void>();
+/** Gespeicherter Wert je Lied – hier hat auch „Wie im Text“ einen Wert; nichts im Speicher heißt „Vorgabe“. */
+const GESPEICHERT_JE_LIED: Record<AblaufAnzeige, string> = {
+  text: 'text',
+  hinweis: 'hinweis',
+  gesungen: 'an',
+};
 
-export function ablaufAnzeige(): AblaufAnzeige {
+const hoerer = new Set<() => void>();
+/** Zählt jede Änderung – für alle, die neu bauen müssen, egal an welchem Lied sich etwas geändert hat. */
+let stand = 0;
+
+function melden(): void {
+  stand += 1;
+  for (const h of hoerer) h();
+}
+
+/** Die eigene Wahl für dieses Lied, `null` = keine (dann gilt die Vorgabe). */
+export function ablaufJeLied(songId: number): AblaufAnzeige | null {
+  const wert = lsSong('ablauf', songId);
+  if (wert === GESPEICHERT_JE_LIED.gesungen) return 'gesungen';
+  if (wert === GESPEICHERT_JE_LIED.hinweis) return 'hinweis';
+  if (wert === GESPEICHERT_JE_LIED.text) return 'text';
+  return null;
+}
+
+/** Die Vorgabe aus Einstellungen (`worship_ablauf_0`). */
+export function ablaufVorgabe(): AblaufAnzeige {
   const wert = lsSong('ablauf', KONTO_ID);
   if (wert === GESPEICHERT.gesungen) return 'gesungen';
   if (wert === GESPEICHERT.hinweis) return 'hinweis';
   return 'text';
 }
 
-export function setAblaufAnzeige(anzeige: AblaufAnzeige): void {
-  setLsSong('ablauf', KONTO_ID, GESPEICHERT[anzeige]);
-  for (const h of hoerer) h();
+/** Was das Blatt zeigt: die Wahl für das Lied, sonst die Vorgabe. Ohne Lied: die Vorgabe. */
+export function ablaufAnzeige(songId?: number): AblaufAnzeige {
+  if (songId !== undefined && songId !== KONTO_ID) {
+    const eigene = ablaufJeLied(songId);
+    if (eigene) return eigene;
+  }
+  return ablaufVorgabe();
 }
 
-/** Die Auswahl in Einstellungen und im Ablauf-Fenster – EINE Liste, gleiche Worte an beiden Stellen. */
+/** Setzt die Vorgabe für alle Lieder ohne eigene Wahl (Einstellungen). */
+export function setAblaufVorgabe(anzeige: AblaufAnzeige): void {
+  setLsSong('ablauf', KONTO_ID, GESPEICHERT[anzeige]);
+  melden();
+}
+
+/** Setzt die Wahl für EIN Lied (Lied-Menü); `null` nimmt sie heraus, dann gilt wieder die Vorgabe. */
+export function setAblaufJeLied(songId: number, anzeige: AblaufAnzeige | null): void {
+  setLsSong('ablauf', songId, anzeige ? GESPEICHERT_JE_LIED[anzeige] : null);
+  melden();
+}
+
+/** Für `useSyncExternalStore`: steigt bei jeder Änderung von Vorgabe, Wahl je Lied oder Darstellung. */
+export function ablaufStand(): number {
+  return stand;
+}
+
+/** Die Auswahl in Einstellungen und im Lied-Menü – EINE Liste, gleiche Worte an beiden Stellen. */
 export const ABLAUF_ANZEIGEN: { value: AblaufAnzeige; label: string }[] = [
   { value: 'text', label: 'Wie im Text' },
   { value: 'hinweis', label: 'Mit Ablaufhinweis' },
@@ -66,7 +116,7 @@ export function ablaufSchrift(): AblaufSchrift {
 
 export function setAblaufSchrift(schrift: AblaufSchrift): void {
   setLsSong('kuerzel', KONTO_ID, SCHRIFT_GESPEICHERT[schrift]);
-  for (const h of hoerer) h();
+  melden();
 }
 
 /** Die Auswahl in Einstellungen „Ablauf darstellen“. */
@@ -76,7 +126,7 @@ export const ABLAUF_SCHRIFTEN: { value: AblaufSchrift; label: string }[] = [
   { value: 'gross', label: 'Groß' },
 ];
 
-/** Für `useSyncExternalStore`: Wer das Blatt baut, baut nach dem Umschalten neu (`useEigenerAblauf`). */
+/** Für `useSyncExternalStore`: Wer das Blatt baut, baut nach dem Umschalten neu (`useEigenerAblauf`, `useAblaufStand`). */
 export function eigenerAblaufAbonnieren(h: () => void): () => void {
   hoerer.add(h);
   return () => {

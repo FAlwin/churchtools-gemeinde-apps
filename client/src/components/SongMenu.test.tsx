@@ -489,14 +489,32 @@ describe('SongMenu – Anzeige › Ablauf (#1216, persönlich, wirkt sofort)', (
     expect(anzeige.getByText('Ablauf').closest('button')?.textContent).toBe('AblaufWie im Text');
   });
 
-  it('Unterseite: eine Wahl gilt sofort und schließt das Menü – kein Speichern', async () => {
-    const { ablaufAnzeige } = await import('../utils/eigenerAblauf');
+  it('Unterseite: eine Wahl gilt sofort NUR für dieses Lied und schließt das Menü – kein Speichern', async () => {
+    const { ablaufAnzeige, ablaufJeLied } = await import('../utils/eigenerAblauf');
     const h = setup({ song: MIT_FLOW() });
     fireEvent.click(within(screen.getByRole('region', { name: 'Anzeige' })).getByText('Ablauf'));
     fireEvent.click(screen.getByText('Mit Ablaufhinweis'));
-    expect(ablaufAnzeige()).toBe('hinweis');
+    expect(ablaufJeLied(7)).toBe('hinweis');
+    expect(ablaufAnzeige(7)).toBe('hinweis');
+    expect(ablaufAnzeige()).toBe('text'); // die Vorgabe für alle anderen Lieder bleibt
     expect(h.onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Speichern')).toBeNull();
+  });
+
+  it('Unterseite: „Vorgabe“ zeigt die Wahl aus Einstellungen und nimmt die eigene Wahl heraus', async () => {
+    const { ablaufJeLied, setAblaufJeLied, setAblaufVorgabe } =
+      await import('../utils/eigenerAblauf');
+    setAblaufVorgabe('gesungen');
+    setAblaufJeLied(7, 'text');
+    setup({ song: MIT_FLOW() });
+    const anzeige = within(screen.getByRole('region', { name: 'Anzeige' }));
+    expect(anzeige.getByText('Ablauf').closest('button')?.textContent).toBe('AblaufWie im Text');
+    fireEvent.click(anzeige.getByText('Ablauf'));
+    expect(screen.getByText('Vorgabe').closest('button')?.textContent).toContain(
+      'Wie gesungen – aus Einstellungen',
+    );
+    fireEvent.click(screen.getByText('Vorgabe'));
+    expect(ablaufJeLied(7)).toBeNull();
   });
 
   it('ohne eigenen Ablauf (oder mit vertipptem) gibt es nichts zu wählen – keine Zeile', () => {

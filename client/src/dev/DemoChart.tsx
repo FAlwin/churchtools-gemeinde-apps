@@ -87,8 +87,9 @@ const LANG: SetlistSong[] = [
 ];
 
 /**
- * `?demo=chart&lied=ablauf`: ein Lied mit eigenem Ablauf (`{flow: …}`, #1216) und einer Version – zum Prüfen von
- * „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen) und „Lied-Menü › Bearbeiten › Ablauf“.
+ * `?demo=chart&lied=ablauf`: zwei Lieder mit eigenem Ablauf (`{flow: …}`, #1216), das erste mit einer Version – zum Prüfen von
+ * „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen, Vorgabe und Wahl je Lied) und „Lied-Menü › Bearbeiten ›
+ * Ablauf“.
  */
 const ABLAUF: SetlistSong[] = [
   {
@@ -119,6 +120,18 @@ const ABLAUF: SetlistSong[] = [
       },
     ],
   },
+  // Zweites Lied mit eigenem Ablauf: zeigt, dass die Wahl im Lied-Menü nur für EIN Lied gilt (18.12.2026).
+  song(
+    999011,
+    'Zweites Lied (mit Ablauf)',
+    'G',
+    `{title: Zweites Lied}
+{flow: Chorus, Vers, Chorus}
+{comment: Vers}
+[G]Eine Zeile im Vers [C]zum Ausprobieren
+{comment: Chorus}
+[G]Der Refrain kommt [D]zuerst und zuletzt`,
+  ),
 ];
 
 /**

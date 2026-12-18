@@ -1,5 +1,5 @@
 // Die Statistik unter der „Auswertung“ (Z6-2b, Entwurf `z6-2-statistik.html`). Nur CSS, keine Diagramm-Bibliothek.
-// Besetzt blau, frei rot **gestrichelt** (nicht nur Farbe), „0×“ grau. Alle Farben aus den gemeinsamen Werten.
+// Besetzt blau, frei rot (Leisten gestrichelt, Monatssäulen als zarte Fläche mit Zahl und Wort – nicht nur Farbe), „0×“ grau. Alle Farben aus den gemeinsamen Werten.
 @use '@ui/design/mixins' as m;
 
 .statistik {
@@ -17,6 +17,8 @@
   gap: 2px 12px;
   margin: 6px 2px 0;
   font-size: 18px;
+  // ChurchTools setzt Überschriften auf Normalgewicht zurück – Gewicht und Größe hier ausdrücklich setzen.
+  font-weight: 700;
 
   small {
     color: var(--text2);
@@ -43,6 +45,7 @@
   h3 {
     margin: 0;
     font-size: 15px;
+    font-weight: 600;
   }
 }
 
@@ -64,6 +67,10 @@
 }
 
 // ── Die Füllungen für Leisten und Legende: eine Regel mit den Säulen (`@ui/bedienung/SaeulenReihe`) ────────────
+.rest {
+  @include m.fuellung-rest;
+}
+
 .besetzt {
   @include m.fuellung-besetzt;
 }
@@ -162,4 +169,49 @@
     color: var(--text);
     font-size: 14px;
   }
+}
+
+// ── Enge Termine ─────────────────────────────────────────────────────────────
+.termine {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--hair);
+    font-size: 14px;
+  }
+
+  li:first-child {
+    padding-top: 0;
+  }
+
+  li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 12.5px;
+  }
+
+  // „Zu wenig Leute“ steht als Wort da – die Farbe unterstreicht es nur. (Im selben Block, sonst schlägt `small` die Farbe.)
+  .zuwenig {
+    color: var(--amber);
+    font-weight: 600;
+  }
+}
+
+.rechts {
+  text-align: right;
+  white-space: nowrap;
 }

@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { MONATE, MONATE_KURZ } from '@shared/ct/datum';
+import { MONATE, MONATE_KURZ, tagKurz } from '@shared/ct/datum';
 import type {
   DienstPlaetze,
   MonatPlaetze,
   Statistik as StatistikDaten,
   VerteilungStufe,
 } from '@shared/dienstplan/statistik';
+import type { EngeTermine, Rueckmeldungen } from '@shared/dienstplan/statistikTermine';
 import { SaeulenReihe } from '@ui/bedienung/SaeulenReihe';
+import { VerfuegbarBalken } from './AuswertungTeile';
+// Die Farben von Ja, Vielleicht, Nein und „keine Antwort“ stehen nur einmal da: in der Auswertung (Liste und Karte teilen sie).
+import farben from './Auswertung.module.scss';
 import styles from './Statistik.module.scss';
 
 const plural = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`;
@@ -29,12 +33,12 @@ const randText = (m: MonatPlaetze) =>
 const monatMitRand = (m: MonatPlaetze, mitJahr: boolean) =>
   `${monatName(m, mitJahr)}${m.abTag || m.bisTag ? ` (${randText(m)})` : ''}`;
 
-function Legende({ punkte }: { punkte: { art: string; text: string }[] }) {
+function Legende({ punkte }: { punkte: { art: string; text: string; klasse?: string }[] }) {
   return (
     <ul className={styles.legende} aria-label="Legende">
       {punkte.map((p) => (
         <li key={p.art}>
-          <i className={styles[p.art]} /> {p.text}
+          <i className={p.klasse ?? styles[p.art]} /> {p.text}
         </li>
       ))}
     </ul>
@@ -59,54 +63,76 @@ function MonatsKarte({ s }: { s: StatistikDaten }) {
   return (
     <section className={styles.k} aria-labelledby="stat-monat">
       <h3 id="stat-monat">Plätze je Monat</h3>
-      <p className={styles.kz}>
-        <b>{prozent(s.plaetze.besetzt, gesamt)} %</b> besetzt, {s.plaetze.besetzt} von {gesamt}
-      </p>
-      <SaeulenReihe
-        titel="Plätze je Monat"
-        eng={viele}
-        gewaehlt={gewaehlt}
-        onWahl={setGewaehlt}
-        spalten={s.monate.map((m) => ({
-          schluessel: m.monat,
-          zahl: m.frei,
-          teile: [
-            { art: 'besetzt', wert: m.besetzt },
-            { art: 'frei', wert: m.frei },
-          ],
-          ansage: `${monatMitRand(m, mitJahr)}: ${m.besetzt} besetzt, ${m.frei} ${freiText}`,
-          beschriftung: (
-            <>
-              {MONATE_KURZ[Number(m.monat.slice(5)) - 1]}
-              {viele && (
-                <small>
-                  {m.monat.endsWith('-01') || m === s.monate[0] ? `’${m.monat.slice(2, 4)}` : ' '}
-                </small>
-              )}
-            </>
-          ),
-        }))}
-      />
-      <Legende
-        punkte={[
-          { art: 'besetzt', text: 'Besetzt' },
-          { art: 'frei', text: `${freiText[0].toUpperCase()}${freiText.slice(1)} (Zahl darüber)` },
-        ]}
-      />
-      <p className={styles.ablese} aria-live="polite">
-        {wahl ? (
-          <>
-            <b>{monatMitRand(wahl, mitJahr)}:</b> {wahl.besetzt} besetzt
-            {wahl.entwuerfeBesetzt > 0 && ` (${wahl.entwuerfeBesetzt} als Entwurf)`}, {wahl.frei}{' '}
-            {freiText}
-            {wahl.entwuerfeFrei > 0 && ` (${wahl.entwuerfeFrei} durch einen Entwurf)`}
-          </>
-        ) : raender.length > 0 ? (
-          `Angebrochene Monate: ${raender.join(', ').replace(/\.$/, '')}. Antippen zeigt den Monat genau.`
-        ) : (
-          'Antippen zeigt den Monat genau.'
-        )}
-      </p>
+      {gesamt === 0 ? (
+        <p className={styles.kz}>In diesem Zeitraum gibt es hier keine Plätze.</p>
+      ) : (
+        <>
+          <p className={styles.kz}>
+            <b>{prozent(s.plaetze.besetzt, gesamt)} %</b> besetzt, {s.plaetze.besetzt} von {gesamt}
+          </p>
+          <SaeulenReihe
+            titel="Plätze je Monat"
+            eng={viele}
+            anteil
+            gewaehlt={gewaehlt}
+            onWahl={setGewaehlt}
+            spalten={s.monate.map((m) => ({
+              schluessel: m.monat,
+              zahl: m.frei,
+              // Über der Säule: wie viele Plätze offen sind – ausgeschrieben, solange Platz ist; bei vielen Monaten nur die Zahl.
+              zahlText:
+                m.besetzt + m.frei === 0
+                  ? '–'
+                  : viele
+                    ? String(m.frei)
+                    : m.frei === 0
+                      ? 'voll'
+                      : `${m.frei} ${s.rueckblick ? 'leer' : 'frei'}`,
+              warnung: m.frei > m.besetzt,
+              teile: [
+                { art: 'besetzt', wert: m.besetzt },
+                { art: 'frei', wert: m.frei },
+              ],
+              ansage: `${monatMitRand(m, mitJahr)}: ${m.besetzt} besetzt, ${m.frei} ${freiText}`,
+              beschriftung: (
+                <>
+                  {MONATE_KURZ[Number(m.monat.slice(5)) - 1]}
+                  {viele && (
+                    <small>
+                      {m.monat.endsWith('-01') || m === s.monate[0]
+                        ? `’${m.monat.slice(2, 4)}`
+                        : ' '}
+                    </small>
+                  )}
+                </>
+              ),
+            }))}
+          />
+          <Legende
+            punkte={[
+              { art: 'besetzt', text: 'Besetzt' },
+              {
+                art: 'rest',
+                text: `${freiText[0].toUpperCase()}${freiText.slice(1)} (Zahl darüber)`,
+              },
+            ]}
+          />
+          <p className={styles.ablese} aria-live="polite">
+            {wahl ? (
+              <>
+                <b>{monatMitRand(wahl, mitJahr)}:</b> {wahl.besetzt} besetzt
+                {wahl.entwuerfeBesetzt > 0 && ` (${wahl.entwuerfeBesetzt} als Entwurf)`},{' '}
+                {wahl.frei} {freiText}
+                {wahl.entwuerfeFrei > 0 && ` (${wahl.entwuerfeFrei} durch einen Entwurf)`}
+              </>
+            ) : raender.length > 0 ? (
+              `Angebrochene Monate: ${raender.join(', ').replace(/\.$/, '')}. Antippen zeigt den Monat genau.`
+            ) : (
+              'Antippen zeigt den Monat genau.'
+            )}
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -254,12 +280,127 @@ function DienstKarte({
   );
 }
 
+/** „3 könnten“, „1 könnte“, „niemand könnte“ – `null`, wo sich das nicht verlässlich sagen lässt (dann steht nichts da). */
+const koenntenText = (n: number | null, zusagen: boolean) =>
+  n === null
+    ? null
+    : n === 0
+      ? 'niemand könnte'
+      : zusagen
+        ? `${n} ${n === 1 ? 'könnte' : 'könnten'}`
+        : `${n} nicht abwesend`;
+
+function EngeKarte({ e }: { e: EngeTermine }) {
+  return (
+    <section className={styles.k} aria-labelledby="stat-enge">
+      <h3 id="stat-enge">Enge Termine</h3>
+      {e.zeilen.length === 0 ? (
+        <p className={styles.kz}>Alle kommenden Termine sind besetzt.</p>
+      ) : (
+        <>
+          <ul className={styles.termine}>
+            {e.zeilen.map((z) => {
+              const koennten = koenntenText(z.koennten, e.zusagen);
+              return (
+                <li key={z.tag}>
+                  <span>
+                    <b>{tagKurz(z.tag)}</b>
+                    <small>
+                      {z.dienste
+                        .map((d) => (d.frei > 1 ? `${d.frei}× ${d.name}` : d.name))
+                        .join(', ')}
+                    </small>
+                    {z.zuWenig.length > 0 && (
+                      <small className={styles.zuwenig}>
+                        Zu wenig Leute: {z.zuWenig.join(', ')}
+                      </small>
+                    )}
+                  </span>
+                  <span className={styles.rechts}>
+                    <b>{z.frei} frei</b>
+                    {koennten && <small>{koennten}</small>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {e.weitere > 0 && (
+            <p className={styles.fehlt}>
+              {plural(e.weitere, 'weiterer Termin', 'weitere Termine')} mit freien Plätzen
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function RueckKarte({ r }: { r: Rueckmeldungen }) {
+  const { zahlen: z } = r;
+  const gesamt = z.ja + z.vielleicht + z.nein + z.offen;
+  const zusagen = r.art === 'zusagen';
+  return (
+    <section className={`${styles.k} ${styles.ganz}`} aria-labelledby="stat-rueck">
+      <h3 id="stat-rueck">{zusagen ? 'Rückmeldungen' : 'Abwesenheiten'}</h3>
+      <p className={styles.kz}>
+        {zusagen ? (
+          <>
+            <b>
+              {r.voll} von {r.personen}
+            </b>{' '}
+            haben alles beantwortet, {prozent(z.ja + z.vielleicht, gesamt)} % Ja oder Vielleicht
+          </>
+        ) : (
+          <>
+            <b>{prozent(z.nein, gesamt)} %</b> abwesend, über alle Personen und kommenden Termine
+          </>
+        )}
+      </p>
+      <VerfuegbarBalken z={z} hoch />
+      <Legende
+        punkte={[
+          ...(zusagen
+            ? [
+                { art: 'ja', text: `Ja (${z.ja})`, klasse: farben.ja },
+                {
+                  art: 'vielleicht',
+                  text: `Vielleicht (${z.vielleicht})`,
+                  klasse: farben.vielleicht,
+                },
+              ]
+            : []),
+          {
+            art: 'nein',
+            text: `${zusagen ? 'Nein oder abwesend' : 'Abwesend'} (${z.nein})`,
+            klasse: farben.nein,
+          },
+          {
+            art: 'offen',
+            text: `${zusagen ? 'Keine Antwort' : 'Nicht abwesend'} (${z.offen})`,
+            klasse: farben.offen,
+          },
+        ]}
+      />
+      {r.keine.length > 0 && (
+        <p className={styles.fehlt}>
+          <b>Noch nichts:</b> {r.keine.join(', ')}
+        </p>
+      )}
+      {r.teilweise.length > 0 && (
+        <p className={styles.fehlt}>
+          <b>Teilweise:</b> {r.teilweise.map((p) => `${p.name} (${p.offen} offen)`).join(', ')}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /**
  * **Die Statistik unter der Personenliste** (Z6-2b, Entwurf `z6-2-statistik.html`): Plätze je Monat, offene bzw. leer gebliebene
  * Plätze je Dienst oder Gruppe und die Verteilung. Vorausplanen und Rückblick sind gleich wichtig, deshalb wechselt die
- * Reihenfolge: kommende Termine zuerst die Lücken, im Rückblick zuerst der Verlauf. Gerechnet wird in
- * `shared/dienstplan/statistik.ts`, hier steht nur die Anzeige. Die Karten aus Z6-2c (Enge Termine, Rückmeldungen) kommen
- * später in dieselbe Reihe.
+ * Reihenfolge: kommende Termine zuerst die Lücken (offene Plätze, Enge Termine), dann Monate, Verteilung und
+ * Rückmeldungen; im Rückblick zuerst der Verlauf – Enge Termine und Rückmeldungen fallen dort weg (Z6-2c), weil ChurchTools alte
+ * Antworten nicht behält. Gerechnet wird in `shared/dienstplan/statistik.ts`, hier steht nur die Anzeige.
  */
 export function Statistik({
   s,
@@ -293,7 +434,7 @@ export function Statistik({
         Statistik
         {s.gemischt && (
           <small>
-            Offene Plätze: nur{' '}
+            Lücken und Rückmeldungen: nur{' '}
             {kommende === 1 ? 'der eine kommende Termin' : `die ${kommende} kommenden Termine`}
           </small>
         )}
@@ -308,8 +449,10 @@ export function Statistik({
         ) : (
           <>
             <DienstKarte s={s} ganz={false} />
+            {s.enge && <EngeKarte e={s.enge} />}
             {monat}
             {verteilung}
+            {s.rueckmeldungen && <RueckKarte r={s.rueckmeldungen} />}
           </>
         )}
       </div>

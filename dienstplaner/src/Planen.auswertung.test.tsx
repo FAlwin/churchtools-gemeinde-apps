@@ -309,6 +309,18 @@ describe('Auswertung – Verfügbarkeits-Sätze nur bei kommenden Terminen', () 
     expect(within(await tabelle()).getByRole('button', { name: 'Anna' })).toBeTruthy();
   });
 
+  it('Gruppe ohne Antworten, gemischter Zeitraum: EIN Satz – nicht „Verfügbarkeit: nur …“ und „nicht eingerichtet“ untereinander', async () => {
+    // 20.10.: der Termin am 18.10. ist vorbei, 25.10. und 01.11. kommen.
+    zeige({ ladeAntworten: KEINE_ANTWORTEN, heute: '2026-10-20' });
+    await zeilen();
+    expect(
+      screen.getByText(
+        `${NICHT_EINGERICHTET} Bei den Abwesenheiten zählen nur die 2 kommenden Termine.`,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Verfügbarkeit: nur/)).toBeNull();
+  });
+
   it('„Abwesenheiten darfst du hier nicht sehen“: bei kommenden Terminen da, im Rückblick nicht', async () => {
     const hinweis = 'Abwesenheiten darfst du hier nicht sehen.';
     zeige({ ladePersonen: TECHNIK_OHNE_RECHT, heute: KOMMEND }, { auswertung: { gruppe: '3' } });
@@ -342,6 +354,57 @@ describe('Auswertung – Verfügbarkeits-Sätze nur bei kommenden Terminen', () 
     zeige({ ladePersonen: verborgen, heute: RUECKBLICK });
     await zeilen();
     expect(screen.getByText(hinweis)).toBeTruthy();
+  });
+});
+
+/**
+ * Enge Termine und Rückmeldungen (Z6-2c): nur bei kommenden Terminen, und nur so genau, wie Mitglieder, Abwesenheiten und Antworten
+ * wirklich da sind. Gerechnet wird in `shared/dienstplan/statistikTermine.ts` (dort geprüft). Heute 14.10. = Termine kommen.
+ */
+describe('Auswertung – Statistik: Enge Termine und Rückmeldungen', () => {
+  const enge = () => screen.queryByRole('region', { name: 'Enge Termine' });
+  const TECHNIK_OHNE_RECHT: PersonenLader = () =>
+    Promise.resolve(new Map([...STAND, [60, da([person(8, 'Ben')], 'nichtSichtbar')]]));
+
+  it('kommende Termine: beide Karten stehen da, „Enge Termine“ mit „könnte“', async () => {
+    zeige();
+    await zeilen();
+    // 01.11.: der Gesangs-Platz ist frei; Anna und Carla sind Mitglieder, Carla hat nicht geantwortet, Anna auch nicht.
+    expect(within(enge()!).getByText('So, 01.11.')).toBeTruthy();
+    expect(within(enge()!).getByText(/könnte/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Rückmeldungen' })).toBeTruthy();
+  });
+
+  it('Rückblick: keine der beiden Karten', async () => {
+    zeige({ heute: '2026-11-02' });
+    await zeilen();
+    expect(enge()).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Rückmeldungen' })).toBeNull();
+  });
+
+  it('Abwesenheiten nicht sichtbar: die Termine stehen da, aber ohne „könnte“ und ohne die Karte „Abwesenheiten“', async () => {
+    zeige({ ladePersonen: TECHNIK_OHNE_RECHT }, { auswertung: { gruppe: '3' } });
+    await zeilen();
+    expect(within(enge()!).getByText('So, 01.11.')).toBeTruthy();
+    expect(within(enge()!).queryByText(/könnte|nicht abwesend|Zu wenig/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Abwesenheiten' })).toBeNull();
+  });
+
+  it('Musik fragt Zusagen, Abwesenheiten sind nicht sichtbar: die Rückmeldungen stehen, „könnte“ nicht (Abwesende würden mitgezählt)', async () => {
+    const ohneAbwesenheit: PersonenLader = () =>
+      Promise.resolve(
+        new Map([...STAND, [90, da([person(5, 'Anna'), person(11, 'Carla')], 'nichtSichtbar')]]),
+      );
+    zeige({ ladePersonen: ohneAbwesenheit });
+    await zeilen();
+    expect(screen.getByRole('region', { name: 'Rückmeldungen' })).toBeTruthy();
+    expect(within(enge()!).queryByText(/könnte|Zu wenig/)).toBeNull();
+  });
+
+  it('Mitglieder laden noch: kein „könnte“ (sonst stünde dort eine falsche 0)', async () => {
+    zeige({ ladePersonen: () => new Promise<never>(() => {}) });
+    await tabelle();
+    expect(within(enge()!).queryByText(/könnte|Zu wenig/)).toBeNull();
   });
 });
 

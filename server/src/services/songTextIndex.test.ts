@@ -157,6 +157,10 @@ describe('chordproZuText – die Regel, an der eine naive Suche scheitert', () =
     expect(chordproZuLesetext('Hand- und Fußball')).toBe('Hand- und Fußball');
   });
 
+  it('die Flow-Zeile ohne Klammern (OnSong, OS1) ist kein Liedtext', () => {
+    expect(chordproZuLesetext('Flow: V1 C V2\nZeile eins')).toBe('Zeile eins');
+  });
+
   it('schreibt klein und drückt Leerraum zusammen', () => {
     expect(chordproZuText('DEINE   Treue\n\n  trägt')).toBe('deine treue trägt');
   });

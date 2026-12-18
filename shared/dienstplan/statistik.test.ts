@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { diensteAus } from '../ct/dienste';
 import { auswertung } from './auswertung';
+import type { PersonenAntworten } from './personenAntworten';
 import { abwesenheitenAus, type GruppenStand, type PersonenDaten } from './personenDaten';
 import type { Personenliste } from './personenliste';
 import { gruppenFrei, planAus, terminStand } from './plan';
 import { entwurfSucheAbHeute, type EntwurfSuche } from './platzNachEntwurf';
 import { stufenBreite, stufenFuer, statistik, type Statistik } from './statistik';
+import type { Koennen } from './statistikTermine';
 import type { RohTermin } from './termine';
+import type { Antworten } from './verfuegbarkeit';
 import { VERBORGENE_PERSON } from './termine';
 
 /**
@@ -100,9 +103,11 @@ const rechne = (
   mehr: Partial<Parameters<typeof auswertung>[0]> & {
     grenzen?: { von: string; bis: string } | null;
     personenVollstaendig?: boolean;
+    koennen?: Koennen | null;
+    rueckmeldungenOk?: boolean;
   } = {},
 ): Statistik => {
-  const { grenzen, personenVollstaendig = true, ...rest } = mehr;
+  const { grenzen, personenVollstaendig = true, koennen, rueckmeldungenOk, ...rest } = mehr;
   const spalten = rest.spalten ?? ALLE_SPALTEN;
   const gruppen = rest.gruppen ?? MUSIK;
   const heute = rest.heute ?? HEUTE;
@@ -116,6 +121,8 @@ const rechne = (
     entwurf: rest.entwurf,
     grenzen,
     personenVollstaendig,
+    koennen,
+    rueckmeldungenOk,
   });
 };
 const monat = (s: Statistik, m: string) => s.monate.find((x) => x.monat === m)!;
@@ -464,6 +471,42 @@ describe('statistik – Verteilung', () => {
     expect(v.drittel).toEqual({ personen: 1, prozent: 100 });
   });
 
+  it('weniger Eingeteilte als ein Drittel: die wirkliche Zahl – nie „an 3 von 9“, wenn nur eine Person dran ist', () => {
+    // Drei Mitglieder, nur Anna hat einen Einsatz: das Drittel wären 1 – mit sieben Mitgliedern mehr 3, eingeteilt ist trotzdem nur Anna.
+    const MEHR = [
+      ANNA,
+      BEN,
+      CARLA,
+      person(20, 'Dora'),
+      person(21, 'Emil'),
+      person(22, 'Frieda'),
+      person(23, 'Gero'),
+      person(24, 'Hans'),
+    ];
+    const daten: PersonenDaten = new Map<number, GruppenStand>([
+      [90, da([])],
+      [100, da(MEHR)],
+    ]);
+    const nurAnna = MUSIK.map((g) => ({
+      ...g,
+      zeilen: g.zeilen.filter((z) => z.dienst.id === 10),
+    }));
+    const eingabe = {
+      plan: PLAN,
+      spalten: [0],
+      gruppen: nurAnna,
+      alle: false,
+      heute: HEUTE,
+    };
+    const a = auswertung({ ...eingabe, daten });
+    const v = statistik({ ...eingabe, auswertung: a, personenVollstaendig: true }).verteilung!;
+    const dran = a.personen.filter((p) => !p.ruht && p.anzahl > 0).length;
+    expect(v.personen).toBe(MEHR.length);
+    expect(dran).toBe(1);
+    expect(Math.round(v.personen / 3)).toBeGreaterThan(dran); // sonst prüft der Test nichts
+    expect(v.drittel).toEqual({ personen: dran, prozent: 100 });
+  });
+
   it('ohne Einsätze kein Drittel – nie „0 %“ aus einer Division durch null', () => {
     const v = rechne({
       spalten: [2, 3],
@@ -484,5 +527,237 @@ describe('statistik – Verteilung', () => {
     const mit = rechne({ entwurf }).verteilung!;
     const ohne = rechne().verteilung!;
     expect(mit.summe).toBeGreaterThan(ohne.summe);
+  });
+});
+
+// ── Enge Termine und Rückmeldungen (Z6-2c) ──────────────────────────────────────────────────────────────────────────
+const abw = (personId: number, von: string, bis: string) => ({
+  id: personId,
+  person: { domainIdentifier: String(personId) },
+  absenceReason: { nameTranslated: 'Urlaub' },
+  startDate: von,
+  endDate: bis,
+});
+/** Wie `DATEN`, aber mit Abwesenheiten (alle drei Gruppen lesen sie – sie sind je Person, nicht je Gruppe). */
+const datenMit = (abwesend: unknown[]): PersonenDaten =>
+  new Map<number, GruppenStand>([
+    [90, da([BEN, CARLA, DANA], abwesenheitenAus(abwesend))],
+    [100, da([ANNA, DANA])],
+    [60, da([ANNA, BEN])],
+  ]);
+const antworten = (je: Record<number, Antworten>): PersonenAntworten => ({
+  jePerson: new Map(Object.entries(je).map(([k, v]) => [Number(k), v])),
+  sichtbar: new Set([4]),
+});
+const ja = { a: 'ja' as const, tag: '2026-11-15' } as Antworten[string];
+const tageDer = (s: Statistik) => s.enge?.zeilen.map((z) => z.tag);
+const am = (s: Statistik, tag: string) => s.enge!.zeilen.find((z) => z.tag === tag)!;
+
+describe('statistik – Enge Termine', () => {
+  it('nur kommende Termine (heute mit), ohne abgesagte; zuerst die mit den meisten freien Plätzen, dann nach Datum', () => {
+    const s = rechne();
+    // 15.11. (heute): Gitarre 1 + Gesang 1 · 22.11.: Gesang 2 · 06.12.: Gesang 1 · 03.01.: Gitarre 1 + Gesang 2. Der 29.11. ist abgesagt.
+    expect(tageDer(s)).toEqual(['2027-01-03', '2026-11-15', '2026-11-22', '2026-12-06']);
+    expect(s.enge!.zeilen.map((z) => z.frei)).toEqual([3, 2, 2, 1]);
+    expect(s.enge!.weitere).toBe(0);
+    // Die Dienste in der Reihenfolge der Matrix, mit ihren freien Plätzen.
+    expect(am(s, '2027-01-03').dienste).toEqual([
+      { name: 'Gesang', frei: 2 },
+      { name: 'Gitarre', frei: 1 },
+    ]);
+  });
+
+  it('dieselbe Zahl wie „N frei“ in der Matrix, auch mit einem Entwurf', () => {
+    const entwurf: EntwurfSuche = (i, z) =>
+      PLAN.spalten[i].id === 4 && z.dienst.id === 9 ? person5('Dana', 12) : null;
+    const s = rechne({ entwurf });
+    const such = entwurfSucheAbHeute(entwurf, PLAN.spalten, HEUTE);
+    for (const z of s.enge!.zeilen) expect(z.frei).toBe(terminStand(MUSIK, z.spalte, such)?.frei);
+    // Am 22.11. besetzt der Entwurf beide freien Plätze: der Termin ist nicht mehr eng.
+    expect(tageDer(s)).not.toContain('2026-11-22');
+  });
+
+  it('Rückblick: gibt es nicht – ChurchTools behält alte Antworten nicht', () => {
+    expect(rechne({ spalten: [0, 1] }).enge).toBeNull();
+    // Ein Zeitraum, der heute endet, ist auch einer.
+    expect(rechne({ spalten: [0, 1, 2] }).enge).toBeNull();
+  });
+
+  it('nur die fünf engsten stehen da, der Rest als Zahl', () => {
+    const viele = planAus(
+      [
+        '2026-11-22',
+        '2026-11-29',
+        '2026-12-06',
+        '2026-12-13',
+        '2026-12-20',
+        '2026-12-27',
+        '2027-01-03',
+      ].map((tag, n) => t(20 + n, tag, [frei(9)])),
+      {
+        ichId: 1,
+        dienste: DIENSTE,
+        dienstgruppen: GRUPPEN,
+        zeitzone: 'Europe/Berlin',
+        planbar: () => true,
+        ganzSichtbar: () => true,
+      },
+    );
+    const gruppen = viele.gruppen.filter((g) => g.gruppe?.id === 4);
+    const spalten = viele.spalten.map((_, i) => i);
+    const s = statistik({
+      plan: viele,
+      spalten,
+      gruppen,
+      alle: false,
+      heute: HEUTE,
+      auswertung: auswertung({
+        plan: viele,
+        spalten,
+        gruppen,
+        alle: false,
+        heute: HEUTE,
+        daten: DATEN,
+      }),
+      personenVollstaendig: true,
+    });
+    expect(s.enge!.zeilen).toHaveLength(5);
+    expect(s.enge!.weitere).toBe(2);
+    // Gleich viele freie Plätze: nach Datum.
+    expect(tageDer(s)).toEqual([
+      '2026-11-22',
+      '2026-11-29',
+      '2026-12-06',
+      '2026-12-13',
+      '2026-12-20',
+    ]);
+  });
+
+  it('ohne verlässliche Abwesenheiten und Mitglieder (`koennen` fehlt): kein „könnten“, kein „Zu wenig Leute“ – nie eine falsche 0', () => {
+    const s = rechne();
+    expect(s.enge!.zeilen.every((z) => z.koennten === null && z.zuWenig.length === 0)).toBe(true);
+  });
+
+  it('„könnten“: Mitglieder der Dienste mit freiem Platz, nicht abwesend – und wer an dem Termin schon eingeteilt ist, fällt weg', () => {
+    const s = rechne({ koennen: { daten: datenMit([]) } });
+    // 15.11.: Gitarre (Anna, Dana) + Gesang (Ben, Carla, Dana) – der Gast ist keine Person aus der Gruppe.
+    expect(am(s, '2026-11-15').koennten).toBe(4);
+    // 22.11.: Anna ist an der Gitarre eingeteilt – für Gesang bleiben Ben, Carla, Dana (Gitarre ist dort nicht frei).
+    expect(am(s, '2026-11-22').koennten).toBe(3);
+    // 06.12.: Ben singt schon – für den freien Gesangs-Platz bleiben Carla und Dana.
+    expect(am(s, '2026-12-06').koennten).toBe(2);
+  });
+
+  it('Abwesende könnten nicht; reicht es für einen Dienst nicht, steht er unter „Zu wenig Leute“ – und der Termin rückt nach vorn', () => {
+    const urlaub = datenMit([
+      abw(8, '2027-01-03', '2027-01-03'),
+      abw(11, '2027-01-02', '2027-01-04'),
+    ]);
+    const s = rechne({ koennen: { daten: urlaub } });
+    // 03.01.: Gesang braucht 2, es bleibt nur Dana – Gitarre (Anna, Dana) reicht.
+    expect(am(s, '2027-01-03')).toMatchObject({ koennten: 2, zuWenig: ['Gesang'] });
+    expect(am(s, '2026-11-15').zuWenig).toEqual([]);
+    // Der Termin mit zu wenig Leuten steht vor denen mit gleich vielen freien Plätzen.
+    expect(tageDer(s)![0]).toBe('2027-01-03');
+    const knapper = rechne({
+      koennen: {
+        daten: datenMit([
+          abw(8, '2026-11-22', '2026-11-22'),
+          abw(11, '2026-11-22', '2026-11-22'),
+          abw(12, '2026-11-22', '2026-11-22'),
+        ]),
+      },
+    });
+    expect(tageDer(knapper)![0]).toBe('2026-11-22');
+    expect(am(knapper, '2026-11-22')).toMatchObject({ koennten: 0, zuWenig: ['Gesang'] });
+  });
+
+  it('Pausierte könnten nicht', () => {
+    const liste = { version: 1, zeit: '', reihe: [], tags: [], tagsVon: {}, pause: { '12': {} } };
+    const s = rechne({
+      koennen: { daten: datenMit([]), personenlisten: new Map([[4, liste]]) },
+      personenlisten: new Map([[4, liste]]),
+    });
+    // 15.11.: ohne Dana bleiben Anna, Ben und Carla.
+    expect(am(s, '2026-11-15').koennten).toBe(3);
+  });
+
+  it('wo Ja/Vielleicht gefragt wird, zählt nur das – und „nur für Gitarre“ gilt nicht für den Gesang (je Dienst, nicht die beste Antwort)', () => {
+    // Dana hat für den 15.11. „Ja – nur für Gitarre“ gesagt, sonst hat niemand geantwortet.
+    const a = antworten({ 12: { '3': { ...ja, dienste: [10] } } });
+    const s = rechne({ antworten: a, koennen: { daten: datenMit([]), antworten: a } });
+    // Gitarre: Dana. Gesang: niemand – obwohl Dana in `auswertung` als „Ja“ zählt (beste Antwort über beide Dienste).
+    expect(am(s, '2026-11-15')).toMatchObject({ koennten: 1, zuWenig: ['Gesang'] });
+    // Und wer nicht geantwortet hat, könnte hier nicht: 22.11. hat keine einzige Antwort.
+    expect(am(s, '2026-11-22')).toMatchObject({ koennten: 0, zuWenig: ['Gesang'] });
+  });
+
+  it('Vielleicht zählt wie Ja', () => {
+    const a = antworten({ 8: { '4': { ...ja, a: 'vielleicht' } }, 11: { '4': ja } });
+    const s = rechne({ antworten: a, koennen: { daten: datenMit([]), antworten: a } });
+    expect(am(s, '2026-11-22')).toMatchObject({ koennten: 2, zuWenig: [] });
+  });
+});
+
+describe('statistik – Rückmeldungen', () => {
+  const a = antworten({
+    // Carla: alles beantwortet (Gesang an allen vier kommenden Terminen) · Ben: nur den 15.11.
+    11: { '3': ja, '4': ja, '6': ja, '7': ja },
+    8: { '3': ja },
+  });
+
+  it('Ja, Vielleicht, Nein, keine Antwort – über alle Personen und kommenden Termine; wer nichts und wer teilweise beantwortet hat', () => {
+    const s = rechne({ antworten: a, rueckmeldungenOk: true });
+    expect(s.rueckmeldungen).toMatchObject({
+      art: 'zusagen',
+      zahlen: { ja: 5, vielleicht: 0, nein: 0, offen: 3 + 4 + 4 },
+      personen: 4,
+      voll: 1,
+      keine: ['Anna', 'Dana'],
+      teilweise: [{ name: 'Ben', offen: 3 }],
+    });
+  });
+
+  it('dieselben Zahlen wie in der Liste der Auswertung (`zahlen` je Person)', () => {
+    const s = rechne({ antworten: a, rueckmeldungenOk: true });
+    const liste = auswertung({
+      plan: PLAN,
+      spalten: ALLE_SPALTEN,
+      gruppen: MUSIK,
+      alle: false,
+      heute: HEUTE,
+      daten: DATEN,
+      antworten: a,
+    });
+    const summe = liste.personen.reduce((n, p) => n + (p.zahlen?.ja ?? 0), 0);
+    expect(s.rueckmeldungen!.zahlen.ja).toBe(summe);
+    expect(s.rueckmeldungen!.voll).toBe(liste.beantwortet!.voll);
+  });
+
+  it('nicht verlässlich (geladen, sichtbar, ohne Fehler): keine Karte', () => {
+    expect(rechne({ antworten: a }).rueckmeldungen).toBeNull();
+    expect(rechne({ antworten: a, rueckmeldungenOk: false }).rueckmeldungen).toBeNull();
+  });
+
+  it('Rückblick: keine Karte', () => {
+    expect(
+      rechne({ antworten: a, rueckmeldungenOk: true, spalten: [0, 1] }).rueckmeldungen,
+    ).toBeNull();
+  });
+
+  it('eine Gruppe, die keine Zusagen fragt: nur „abwesend“ und „nicht abwesend“', () => {
+    const nur = { ...a, nurAbwesend: new Set([4]) };
+    const s = rechne({
+      antworten: nur,
+      daten: datenMit([abw(8, '2026-11-22', '2026-11-22')]),
+      rueckmeldungenOk: true,
+    });
+    expect(s.rueckmeldungen).toMatchObject({
+      art: 'abwesend',
+      zahlen: { ja: 0, vielleicht: 0, nein: 1, offen: 15 },
+      // Bei „Nur abwesend“ ist „offen“ nur „nicht abwesend“ – niemand hat „nichts“ oder „teilweise“ beantwortet.
+      keine: [],
+      teilweise: [],
+    });
   });
 });

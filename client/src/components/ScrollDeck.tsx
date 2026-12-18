@@ -15,7 +15,15 @@ import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { seiteInDerMitte, type ScrollPosition } from '../utils/scrollPosition';
-import { pedalZiel } from '../utils/pedalSchritt';
+import {
+  halteStellen,
+  pedalAngekommen,
+  pedalAusgang,
+  pedalZiel,
+  platzUnten,
+  type HalteSeite,
+  type PedalBewegung,
+} from '../utils/pedalSchritt';
 import {
   pedalHalte,
   ROLLEN_RAND_UNTEN,
@@ -116,13 +124,28 @@ export function ScrollDeck({
   const gemeldet = useRef<number>(positionRef.current.mitte);
   const onSeiteRef = useLatestRef(onSeite);
   const [merker, setMerker] = useState<{ top: number; n: number } | null>(null);
+  const inhaltRef = useRef<HTMLDivElement | null>(null);
+  // Die weiche Bewegung des letzten Pedal-Tritts, solange sie läuft (OS1, `pedalAusgang`).
+  const laufend = useRef<PedalBewegung | null>(null);
+  // Die Maße der Seiten, als die Bewegung begann – ein Neuaufbau mit denselben Maßen lässt sie weiterlaufen.
+  const laufendMasse = useRef('');
+  // Platz unter dem Ende des Ablaufs, damit der letzte Teil oben ankommen kann (OS1, `platzUnten`).
+  const [platz, setPlatz] = useState(0);
+
+  /** Höhe aller Seiten – ohne den Platz darunter. */
+  const inhaltHoehe = (): number => inhaltRef.current?.offsetHeight ?? 0;
 
   /** Oberkante einer Seite im Scroll-Inhalt. */
   const oben = (p: number): number => seitenRefs.current[p]?.offsetTop ?? 0;
 
+  /** Lage und Höhe aller Seiten als Text – gleich heißt: dieselben Bildpunkte, dieselben Halte-Stellen. */
+  const masse = (): string =>
+    seitenRefs.current.map((b) => `${b?.offsetTop ?? -1}:${b?.offsetHeight ?? -1}`).join(',');
+
   function springeZu(pos: ScrollPosition) {
     const el = rootRef.current;
     if (!el) return;
+    laufend.current = null;
     el.scrollTop = oben(pos.seite) + pos.versatz;
   }
 
@@ -130,6 +153,12 @@ export function ScrollDeck({
   // gemerkte Stelle – VOR dem Zeichnen, damit nichts sichtbar springt.
   useLayoutEffect(() => {
     if (loading || pages.length === 0) return;
+    // Läuft gerade ein Pedal-Schritt und stehen die Seiten wie vorher, nichts anfassen (OS1): Ein hartes
+    // `scrollTop` beendet die weiche Bewegung mittendrin. So geschehen beim Übergang ins nächste Lied – dort
+    // kommen die Einstellungen neu, und der Strom baut mit gleichem Ergebnis neu auf.
+    if (laufend.current && masse() === laufendMasse.current) return;
+    // Neue Seiten, neue Maße: ein gemerktes Ziel in Bildpunkten gilt nicht mehr.
+    laufend.current = null;
     const pos = positionRef.current;
     springeZu({ ...pos, seite: Math.min(pos.seite, pages.length - 1) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei neuem Seitenstand, nicht bei jeder Position
@@ -152,6 +181,7 @@ export function ScrollDeck({
     const lesen = () => {
       rahmen = 0;
       const y = el.scrollTop;
+      if (laufend.current && pedalAngekommen(y, laufend.current)) laufend.current = null;
       const kanten = seitenRefs.current.map((_, i) => oben(i));
       let p = 0;
       for (let i = 0; i < kanten.length; i++) {
@@ -159,7 +189,8 @@ export function ScrollDeck({
         else break;
       }
       // Gilt die Seite in der Bildmitte – am Rand die erste bzw. letzte (`seiteInDerMitte`, Scheibe B4).
-      const m = seiteInDerMitte(kanten, y, el.clientHeight, el.scrollHeight);
+      // „Ganz unten“ heißt: das Ende der Seiten ist zu sehen – der Platz darunter zählt nicht (OS1).
+      const m = seiteInDerMitte(kanten, y, el.clientHeight, inhaltHoehe());
       positionRef.current = { seite: p, versatz: Math.max(0, y - oben(p)), mitte: m };
       if (m !== gemeldet.current) {
         gemeldet.current = m;
@@ -177,41 +208,66 @@ export function ScrollDeck({
   }, [onSeiteRef, positionRef]);
 
   /**
-   * Die Halte-Stellen des Pedals (#609) als Scroll-Positionen: je Liedrolle Titel, Teil-Anfänge und `----`
-   * (`pedalHalte`, in mm, samt Luft darüber). Die Rolle ist so breit wie A4 – daraus der Maßstab.
-   * Hochgeladene PDFs haben keine; dort bleibt es beim ⅔-Schritt.
+   * Die Halte-Stellen des Pedals (#609) als Scroll-Positionen – die Regel steht in `halteStellen`: je
+   * Liedrolle Titel, Teil-Anfänge und `----`, bei einem hochgeladenen Dokument der Anfang jeder Seite (OS1).
    */
   function haltePunkte(): number[] {
-    const out: number[] = [];
+    const seiten: HalteSeite[] = [];
     pages.forEach((_, p) => {
-      const abb = anmerkungFuer(p).abbildung;
       const box = seitenRefs.current[p];
-      if (!abb || !box) return;
-      const pxProMm = box.offsetWidth / PAGE_W;
-      for (const mm of pedalHalte(abb)) out.push(Math.round(box.offsetTop + mm * pxProMm));
+      if (!box) return;
+      const abb = anmerkungFuer(p).abbildung;
+      seiten.push({
+        oben: box.offsetTop,
+        pxProMm: box.offsetWidth / PAGE_W,
+        halteMm: abb ? pedalHalte(abb) : null,
+      });
     });
-    return out.sort((a, b) => a - b);
+    return halteStellen(seiten);
   }
   const halteRef = useLatestRef(haltePunkte);
 
+  // Platz unter dem Ende des Ablaufs messen – beim Aufbau und sobald sich die Größe ändert (Drehen,
+  // Rolle wächst für Anmerkungen, #626). Der Platz liegt außerhalb von `inhalt`, misst sich also nicht mit.
+  useEffect(() => {
+    const el = rootRef.current;
+    const inhalt = inhaltRef.current;
+    if (!el || !inhalt) return;
+    const messen = () =>
+      setPlatz(platzUnten(halteRef.current(), inhalt.offsetHeight, el.clientHeight));
+    messen();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(messen);
+    ro.observe(el);
+    ro.observe(inhalt);
+    return () => ro.disconnect();
+  }, [halteRef, loading, pages]);
+
   // Pedal: Teil für Teil (#609) – zur nächsten Halte-Stelle, wenn sie schon zu sehen ist, sonst ⅔ weiter
-  // (`pedalZiel`). Vorwärts zeigt eine Linie kurz die alte Unterkante.
+  // (`pedalZiel`). Gerechnet wird vom Ziel einer noch laufenden Bewegung (OS1, `pedalAusgang`): zweimal
+  // schnell = zwei Teile. Vorwärts zeigt eine Linie kurz die alte Unterkante.
   useEffect(() => {
     schrittRef.current = (richtung) => {
       const el = rootRef.current;
       if (!el) return;
       const h = el.clientHeight;
       const halte = halteRef.current();
-      // Für den Browser-Test lesbar: wo das Pedal anhält (#609).
+      // Für den Browser-Test lesbar: wo das Pedal anhält (#609) und wo der Inhalt endet (OS1).
+      const ende = Math.max(0, inhaltHoehe() - h);
       el.dataset.halte = halte.join(',');
-      const amEnde = el.scrollTop + h >= el.scrollHeight - 2;
-      if (richtung === 1 && !amEnde)
-        setMerker((m) => ({ top: el.scrollTop + h, n: (m?.n ?? 0) + 1 }));
+      el.dataset.ende = String(ende);
+      const von = pedalAusgang(el.scrollTop, laufend.current);
+      const amEnde = von + h >= inhaltHoehe() - 2;
+      if (richtung === 1 && !amEnde) setMerker((m) => ({ top: von + h, n: (m?.n ?? 0) + 1 }));
+      // Nie über das hinaus, was der Browser scrollen kann – sonst käme die Bewegung nie „an“.
+      const ziel = Math.min(
+        Math.max(0, el.scrollHeight - h),
+        pedalZiel(von, h, halte, richtung, ende),
+      );
+      laufend.current = { von: el.scrollTop, ziel };
+      laufendMasse.current = masse();
       const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      el.scrollTo({
-        top: pedalZiel(el.scrollTop, h, halte, richtung),
-        behavior: ruhig ? 'auto' : 'smooth',
-      });
+      el.scrollTo({ top: ziel, behavior: ruhig ? 'auto' : 'smooth' });
     };
     return () => {
       schrittRef.current = null;
@@ -228,7 +284,12 @@ export function ScrollDeck({
         onClick={() => {
           if (!malen) onTipp?.();
         }}
+        onWheel={() => {
+          // Wer selbst scrollt, hat das Ziel des Pedals übernommen (OS1).
+          laufend.current = null;
+        }}
         onTouchStart={(e) => {
+          laufend.current = null;
           zweiFinger.current = malen && e.touches.length === 2 ? mitteY(e.touches) : null;
         }}
         onTouchMove={(e) => {
@@ -253,7 +314,7 @@ export function ScrollDeck({
           </div>
         )}
         {!loading && (
-          <div className={styles.inhalt}>
+          <div ref={inhaltRef} className={styles.inhalt}>
             {pages.map((src, p) => (
               <ScrollSeite
                 key={p}
@@ -287,6 +348,10 @@ export function ScrollDeck({
               />
             )}
           </div>
+        )}
+        {/* Platz unter dem Ende des Ablaufs (OS1): Fläche wie hinter dem Blatt, nur so hoch wie nötig. */}
+        {!loading && platz > 0 && (
+          <div data-testid="platz-unten" style={{ height: platz }} aria-hidden />
         )}
       </div>
       {/* Werkzeugleiste beim Malen – außerhalb der Scroll-Fläche, damit sie stehen bleibt. */}

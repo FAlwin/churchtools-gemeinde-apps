@@ -1219,7 +1219,7 @@ function speicherDemo(fall: string) {
       verfuegbarkeit: 'abwesend',
     },
   };
-  // „Ziel je Person“ der Technik: je 4 Monate ab September (Sep–Dez, Jan–Apr, Mai–Aug) – ein Zeitraum, der nicht im Kalenderquartal liegt.
+  // „Wie oft je Person“ der Technik: je 4 Monate ab September (Sep–Dez, Jan–Apr, Mai–Aug) – ein Zeitraum, der nicht im Kalenderquartal liegt.
   const zauberTechnik = {
     art: 'dienstplaner-zauberstab-3',
     fassung: 1,
@@ -1327,7 +1327,7 @@ function speicherDemo(fall: string) {
         // Das Fenster „Abfrage“ zeigt dafür den Stand; Technik fragt „Nur abwesend“ und hat seit V-4 ebenfalls eine laufende Abfrage.
         { id: 430, dataCategoryId: 43, value: JSON.stringify(abfrageMusik) },
         { id: 431, dataCategoryId: 43, value: JSON.stringify(abfrageTechnik) },
-        // „Zauberstab“ (Z1-1): Technik (3) hat ein Ziel je Person – 3 Monate, je Tag, 1 bis 2; Anna will mindestens 2, Ben darf auch 0.
+        // „Zauberstab“ (Z1-1, EO-2b): Technik (3) hat „Wie oft je Person“ – 4 Monate ab September, je Tag, 1 bis 2; Anna will mindestens 2, Ben darf auch 0.
         // So stehen in „Personen“ unter (Anna, David), im Ziel (Spike, Ben) und über (Alwin) nebeneinander. Musik hat keine Regel.
         { id: 432, dataCategoryId: 43, value: JSON.stringify(zauberTechnik) },
       ],

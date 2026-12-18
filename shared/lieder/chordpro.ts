@@ -7,6 +7,7 @@
  * und um den SongSelect-Dialekt + Typen erweitert.
  */
 import type { ChordProSection } from '../types/index';
+import { kuerzelFuer } from './ablaufKuerzel';
 
 /** Ein Akkord-/Text-Paar einer Zeile. */
 interface ChordPair {
@@ -107,8 +108,9 @@ export function parseChordPro(text: string): ChordProSection[] {
       continue;
     }
 
-    // Sonstige Metadaten-Direktiven ({title}, {key}, {tempo} …) überspringen
-    if (/^\{.*\}$/.test(ln)) continue;
+    // Sonstige Metadaten-Direktiven ({title}, {key}, {tempo} …) überspringen – und die Flow-Zeile auch
+    // ohne Klammern (OnSong: `Flow: V1 C V2`, OS1): Sie ist nie Liedtext.
+    if (/^\{.*\}$/.test(ln) || FLOW_ZEILE.test(ln)) continue;
 
     // Leerzeile
     if (!ln) {
@@ -148,21 +150,91 @@ export function flowName(s: string): string {
   return s.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-/** Die Einträge einer Flow-Zeile („Intro, Vers 1, Chorus 1") – leere fallen weg. */
+/**
+ * **Die Flow-Zeile** – EINE Regel für Blatt, Metadaten, Editor und Suche (OS1): ChordPro `{flow: …}` und die
+ * OnSong-Schreibweise ohne Klammern `Flow: V1 C V2` (Handbuch „Flow“). Vorher stand die zweite als Liedtext
+ * auf dem Blatt, und der Editor hätte beim ersten Umstellen eine zweite Flow-Zeile angelegt.
+ */
+export const FLOW_ZEILE = /^\s*(?:\{flow(?:[:\s][^}]*)?\}|flow\s*:.*)\s*$/i;
+
+/** Der Wert einer Flow-Zeile – `null`, wenn die Zeile keine ist. */
+export function flowWert(zeile: string): string | null {
+  const ln = zeile.trim();
+  if (!FLOW_ZEILE.test(ln)) return null;
+  const m = ln.match(/^\{flow[:\s]*(.*?)\}$/i) ?? ln.match(/^flow\s*:\s*(.*)$/i);
+  return (m?.[1] ?? '').trim();
+}
+
+/**
+ * Ein Wort der OnSong-Kurzform: Buchstaben, dahinter höchstens Ziffern und ein kleiner Buchstabe – `V`,
+ * `V1`, `C1a`, `PC`, `Br`. Ein Eintrag wie „Vers 1“ (ohne Komma) besteht NICHT nur daraus („1“ allein,
+ * „Vers“ zu lang) und bleibt ein Name.
+ */
+const KURZWORT = /^\p{L}{1,3}\d*\p{Ll}?$/u;
+
+/**
+ * **Die Einträge einer Flow-Zeile** – leere fallen weg. Langform mit Komma („Intro, Vers 1, Chorus 1“), wie
+ * der Editor sie schreibt; OnSong-Kurzform mit Leerzeichen („V1 C V2“, Handbuch „Flow“, OS1). Ohne Komma
+ * wird nur dann an Leerzeichen getrennt, wenn JEDES Wort wie ein Kürzel aussieht – sonst bliebe von einem
+ * einzigen Teil „Vers 1“ nur „Vers“ und „1“.
+ */
 export function flowEintraege(flow: string | undefined): string[] {
-  return (flow ?? '')
+  const roh = (flow ?? '').trim();
+  if (!roh) return [];
+  if (!roh.includes(',')) {
+    const woerter = roh.split(/\s+/);
+    if (woerter.length > 1 && woerter.every((w) => KURZWORT.test(w))) return woerter;
+  }
+  return roh
     .split(',')
     .map((e) => e.trim())
     .filter(Boolean);
 }
 
 /**
+ * **Das OnSong-Kürzel eines Teil-Namens** (Handbuch „Flow“: der erste Buchstabe jedes Worts, „Verse 1“ →
+ * „V1“). Annahme, die das Handbuch nicht regelt: Eine Nummer samt Buchstaben bleibt ganz („Chorus 1a“ →
+ * „c1a“), auch wenn sie am Wort klebt („Verse1“ → „v1“); verglichen wird ohne Groß-/Kleinschreibung.
+ */
+function onsongKuerzel(name: string): string {
+  return flowName(name)
+    .split(/[\s\-_]+/)
+    .filter(Boolean)
+    .map((w) => {
+      const m = w.match(/^(\p{L})\p{L}*(\d.*)?$/u);
+      return m ? m[1] + (m[2] ?? '') : w;
+    })
+    .join('');
+}
+
+/**
+ * **Welcher Teil zu einem Flow-Eintrag gehört** – in fester Rangfolge, der erste passende Teil gewinnt (wie im
+ * OnSong-Handbuch):
+ *  1. der volle Name (so wie seit #606 – vorhandene Flow-Zeilen bleiben, wie sie sind);
+ *  2. das Kürzel genau: OnSong-Kürzel („V1“, „PC“) oder das, was unser Blatt selbst schreibt (`kuerzelFuer`:
+ *     „Rf“, „Pc“) – so versteht der Leser, was der Schreiber erzeugt;
+ *  3. das Kürzel ohne Nummer („C“ für „Chorus 1“) → der erste Teil dieser Art.
+ */
+function teilFuerEintrag(eintrag: string, alle: FlowTeil[]): FlowTeil | undefined {
+  const e = flowName(eintrag);
+  const voll = alle.find((t) => flowName(t.label) === e);
+  if (voll) return voll;
+  const kuerzel = (t: FlowTeil) =>
+    t.label.trim() ? [onsongKuerzel(t.label), flowName(kuerzelFuer(t.label))] : [];
+  const genau = alle.find((t) => kuerzel(t).includes(e));
+  if (genau) return genau;
+  if (!/^\p{L}+$/u.test(e)) return undefined;
+  return alle.find((t) => kuerzel(t).some((k) => k.startsWith(e) && /^\d/.test(k.slice(e.length))));
+}
+
+/**
  * **Die Teile in der Reihenfolge der Flow-Zeile** (`{flow: …}`, #606, Alwin + Musik-Bereichsleiter).
  *
- * Zugeordnet wird über die Abschnitts-Überschrift (bei SongSelect `{comment: Vers 1}`). Entscheidungen
- * (17.10.2026): Teile, die im Flow nicht vorkommen, fallen **weg** (wie bei OnSong); wiederholte Teile
- * stehen jeweils voll da. Namen, zu denen es keinen Teil gibt, kommen in `unbekannt` (der Editor zeigt
- * sie an).
+ * Zugeordnet wird über die Abschnitts-Überschrift (bei SongSelect `{comment: Vers 1}`), seit OS1 auch über
+ * Kürzel (`teilFuerEintrag`). Entscheidungen (17.10.2026): Teile, die im Flow nicht vorkommen, fallen
+ * **weg** (wie bei OnSong); wiederholte Teile stehen jeweils voll da. Namen, zu denen es keinen Teil gibt,
+ * kommen in `unbekannt` (der Editor zeigt sie an). In `flow` steht je Treffer der Eintrag, wie er in der
+ * Zeile steht – bei einem Kürzel der Name des Teils, damit das Kopfband „Ablauf: …“ lesbar bleibt.
  *
  * Ohne Flow – oder wenn KEIN Name passt – bleibt alles wie im Text: Ein vertippter Flow darf das Blatt
  * nicht leer machen.
@@ -177,19 +249,14 @@ export function teileImFlow(
   const alle = sections.map((s, index) => ({ ...s, index }));
   const eintraege = flowEintraege(flow);
   if (eintraege.length === 0) return { teile: alle, unbekannt: [], flow: [] };
-  const nachName = new Map<string, FlowTeil>();
-  for (const t of alle) {
-    const n = flowName(t.label);
-    if (n && !nachName.has(n)) nachName.set(n, t);
-  }
   const teile: FlowTeil[] = [];
   const unbekannt: string[] = [];
   const gefunden: string[] = [];
   for (const e of eintraege) {
-    const t = nachName.get(flowName(e));
+    const t = teilFuerEintrag(e, alle);
     if (t) {
       teile.push(t);
-      gefunden.push(e);
+      gefunden.push(flowName(t.label) === flowName(e) ? e : t.label.trim());
     } else if (!unbekannt.includes(e)) unbekannt.push(e);
   }
   if (teile.length === 0) return { teile: alle, unbekannt, flow: [] };
@@ -211,7 +278,7 @@ export function flowEinfuegen(
   let ziel = -1;
   for (const raw of zeilen) {
     const ln = raw.trim();
-    if (/^\{flow[:\s]/i.test(ln)) return { vorhanden: true, pos };
+    if (FLOW_ZEILE.test(ln)) return { vorhanden: true, pos };
     pos += raw.length + 1;
   }
   pos = 0;
@@ -247,7 +314,7 @@ export function flowSetzen(
   const zeile = eintraege.length > 0 ? `{flow: ${eintraege.join(', ')}}` : '';
   let pos = 0;
   for (const raw of text.split('\n')) {
-    if (/^\{flow[:\s]/i.test(raw.trim())) {
+    if (FLOW_ZEILE.test(raw)) {
       if (raw === zeile) return null;
       if (zeile) return { from: pos, to: pos + raw.length, insert: zeile };
       // Weg damit – samt Zeilenende (am Textende das davor), sonst bliebe eine Leerzeile.
@@ -333,6 +400,11 @@ export function parseMetadata(text: string): Record<string, string> {
       .trim()
       .match(/^\{(title|artist|key|tempo|time|ccli|composer|copyright|flow)[:\s]+(.+?)\}$/i);
     if (m) meta[m[1].toLowerCase()] = m[2].trim();
+    else {
+      // Flow auch ohne Klammern (OnSong, OS1) – dieselbe Regel wie Blatt und Editor.
+      const flow = flowWert(raw);
+      if (flow) meta.flow = flow;
+    }
   }
   return meta;
 }

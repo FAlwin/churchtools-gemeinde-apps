@@ -507,7 +507,7 @@ Liedern, davon eins mit Anmerkungen. Wenn vorhanden: ein Bluetooth-Pedal (AirTur
 als **eine lange Seite** so breit wie der Bildschirm – quer am iPad **eine**, nicht zwei. Keine Lücken: weder
 am Ende einer früheren A4-Seite noch zwischen Outro und CCLI-Angabe (#607). Die Anmerkungen stehen an derselben Stelle wie beim Blättern. Ein Pedal-Tritt holt **den nächsten Teil** an
 den oberen Rand – bzw. die nächste Stelle mit `----` (#609). Ist ein Teil länger als der Bildschirm, geht es erst
-um etwa ⅔ weiter, damit nichts übersprungen wird; hochgeladene PDFs immer um ⅔. Zurück: an den Anfang des
+um etwa ⅔ weiter, damit nichts übersprungen wird; hochgeladene PDFs halten am Anfang jeder Seite (OS1, siehe TF-CHART-24). Zurück: an den Anfang des
 aktuellen bzw. vorigen Teils. Eine blaue gestrichelte Linie zeigt kurz, wo der Bildschirm vorher endete. Gedrückt
 halten löst keinen Dauerlauf aus. Ein Tipp aufs Blatt blendet die Leisten aus und wieder ein. Die
 Einstellung gilt nur auf diesem Gerät.
@@ -761,5 +761,46 @@ ausgeschrieben.
 - **Historie:** #1221 (Alwin 30.11.2026: Kopfband CT-1, gleiche Höhe wie bisher, Schreibweise persönlich; Vorbilder
   Planning Center und eine Gemeinde-Vorlage; nach der ersten Abnahme Kopf K2 ohne Etiketten, „Auf meinem Blatt“ ins
   Lied-Menü unter Anzeige)
+
+</details>
+
+### TF-CHART-24 · Bühne: zweimal schnell, Ende des Ablaufs, PDF und OnSong-Flow
+
+**Das brauchst du:** Ein iPad (am besten mit Pedal oder Klicker, sonst eine Bluetooth-Tastatur), einen Gottesdienst
+mit drei oder mehr Liedern, davon eines mit hochgeladenem PDF statt ChordPro. Für Schritt 5 ein Lied, das du bearbeiten
+darfst (am besten in der Test-Instanz).
+
+**Das muss passieren:** In der Liedansicht **Scrollen** geht jeder Tritt genau einen Teil weiter – auch wenn man
+zweimal kurz hintereinander tritt, während das Blatt noch gleitet (vorher ging der zweite Tritt verloren). Am Ende des
+Ablaufs kommt auch der letzte, kurze Teil an den oberen Rand; darunter ist nur so viel leere Fläche wie dafür nötig.
+In einem hochgeladenen PDF hält das Pedal am Anfang jeder Seite. Eine Zeile `Flow: …` ohne geschweifte Klammern
+(Schreibweise von OnSong) steht nie als Liedtext auf dem Blatt; ihr Ablauf gilt, auch als Kurzform `V1 C V2`.
+
+1. **Einstellungen → Liedansicht: Scrollen**, ein Lied aus dem Ablauf öffnen.
+2. Zweimal schnell hintereinander treten (oder ↓ ↓): Das Blatt gleitet **zwei** Teile weiter. Dasselbe rückwärts
+   (↑ ↑): zwei Teile zurück. Dasselbe mit dem Pfeil **›** unten in der Fußleiste, zweimal schnell getippt.
+   Fünfmal schnell hintereinander über ein Liedende hinweg: Das Blatt gleitet ohne Halt bis zum fünften Teil und
+   bleibt nicht mitten in einem Teil stehen.
+3. Bis ans Ende des Ablaufs treten: Der letzte Teil des letzten Lieds steht oben, darunter leere Fläche; ein weiterer
+   Tritt bewegt nichts mehr. Kopfzeile und Ablauf-Leiste zeigen das letzte Lied. Mit dem Finger ganz nach unten wischen:
+   ebenfalls das letzte Lied.
+4. Ein Lied mit hochgeladenem PDF: Ein Tritt holt den Anfang der nächsten Seite nach oben, wenn er schon zu sehen ist;
+   ist die Seite höher als der Bildschirm, geht es erst ⅔ weiter.
+5. Ein Lied bearbeiten, oben `Flow: V1 C V2 C` (ohne Klammern) eintragen, die Teile heißen „Vers 1“, „Chorus“,
+   „Vers 2“. Vorschau: die Teile in dieser Reihenfolge, „Ablauf: …“ im Kopf, **keine** Zeile „Flow: …“ im Liedtext. Im
+   Text ist die Zeile unsichtbar. In der Ablauf-Karte ein Kärtchen verschieben → speichern → im Text steht genau
+   **eine** Zeile `{flow: …}`.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/pedalSchritt.ts`, `shared/lieder/chordpro.ts`, `shared/ct/liedtext.ts`, `ui/lied/editor/ChordProInput.tsx`
+- **Automatisiert:** weitgehend – `pedalSchritt.test.ts` (Ziel der laufenden Bewegung vor/zurück, dreimal schnell,
+  Finger übernimmt, Platz unten, ⅔ nicht in den Platz, PDF-Seitenanfänge), `ScrollDeck.test.tsx` (Verdrahtung, Finger vergisst das Ziel, Neuaufbau mit gleichen Maßen hält die Bewegung nicht an), `e2e/chart-scrollen.spec.ts` („zweimal schnell = zwei Teile“ vor, zurück und mit dem Fußpfeil;
+  letzter Teil kommt oben an), `chordpro.test.ts` (`Flow:` nie Liedtext, Kurzform, Rangfolge, erster Treffer gewinnt,
+  eine Flow-Zeile nach `flowSetzen`), `songTextIndex.test.ts` (Suche). Von Hand bleiben ein echtes Pedal, ein echtes
+  hochgeladenes PDF und der Blick am Apple-TV-Bildschirm
+- **Historie:** OS1 aus dem Bauplan „Bühne/OnSong“ (Vorführung bei einem Worship-Team, 17.12.2026: der Sprung war bei
+  schnellen Tritten nicht sauber)
 
 </details>

@@ -136,6 +136,13 @@ describe('SongMenu – Übersicht B3 (OS5)', () => {
     expect(kacheln()[0]).toBe('TonartC2 Abschn. verschoben');
   });
 
+  it('beim Dokument ist die Tonart nur eine Auskunft – ein PDF lässt sich nicht transponieren; Kapo bleibt', () => {
+    const h = setup({ set: { viewSource: 4711 } });
+    expect(screen.queryByRole('button', { name: /^Tonart/ })).toBeNull();
+    tippe(/^Kapo/);
+    expect(h.onOpenCapoPicker).toHaveBeenCalledTimes(1);
+  });
+
   it('Kapo: Bund und gegriffene Tonart', () => {
     setup({ set: { capo: 3 } });
     expect(kacheln()[1]).toBe('Kapo3Bund 3 · Griff A');

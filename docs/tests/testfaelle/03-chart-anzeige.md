@@ -685,26 +685,26 @@ Ablauf gilt für alle.
 „Ablauf: …“ oben, jeder Teil einmal in der Reihenfolge des Texts. In **Einstellungen › Eigener Ablauf** wählt man
 **Mit Ablaufhinweis** (oben „Ablauf: …“, Teile weiter je einmal wie im Text) oder **Wie gesungen** (oben „Ablauf: …“,
 Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben) – auf dem Bildschirm, in „Als PDF teilen“ und im PDF des
-ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten und steht auch im **Lied-Menü › Anzeige › Ablauf** (wirkt
-sofort, ohne Speichern, auch ohne Bearbeiten-Recht). Im **Lied-Menü › Bearbeiten › Ablauf ändern** stellt man den
+ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten und steht auch im **Lied-Menü › Ablauf (Mehr ›) › Auf meinem
+Blatt** (wirkt sofort, ohne Speichern, auch ohne Bearbeiten-Recht). Im **Lied-Menü › Ablauf (Mehr ›) › Ablauf ändern …**
+(seit OS5 nur dort) stellt man den
 Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinweis, dass der Ablauf für alle gilt, und
 „Speichern“ – die eigene Anzeige steht dort bewusst nicht.
 
 1. Einstellungen → **Eigener Ablauf** steht auf **Wie im Text**. Ein Lied mit eigenem Ablauf öffnen → das Blatt steht
    wie im Text, oben kein „Ablauf: …“.
-2. Lied-Menü (⋯ am Lied) → **Bearbeiten** → ganz oben **Ablauf ändern** mit „Eigener“ bzw. „Wie im Text“ daneben →
-   antippen.
+2. Lied-Menü (Tipp aufs gewählte Lied) → neben „Ablauf“ **Mehr ›** → unter „Für alle“ **Ablauf ändern …** antippen.
    Das Fenster zeigt die Kärtchen. **+ Chorus** → **Speichern** → Meldung „Ablauf gespeichert.“ Das Blatt ändert sich
    nicht („Wie im Text“).
-3. Lied-Menü → **Anzeige** → **Ablauf ›** → „Mit Ablaufhinweis“ → das Menü schließt, das Blatt zeigt sofort oben
+3. Lied-Menü → **Mehr ›** → unter „Auf meinem Blatt“ „Mit Ablaufhinweis“ → das Menü schließt, das Blatt zeigt sofort oben
    „Ablauf …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
    Wiederholungen ausgeschrieben. In Einstellungen steht unter **Eigener Ablauf** dieselbe Wahl. Mit einem Konto ohne
-   Bearbeiten-Recht ist **Anzeige › Ablauf** genauso da.
+   Bearbeiten-Recht ist **Mehr › Auf meinem Blatt** genauso da.
 4. „Als PDF teilen“ und im Termin „Teilen“ → beide PDFs folgen der Wahl (alle drei Stufen einmal ansehen).
 5. Am **Original** des Lieds **Ablauf ändern** öffnen → zusätzlich ein Feld „Name der neuen Version“; ohne Namen ist
    **Als Version speichern** grau. Vorher am Original eine andere Tonart wählen (z. B. D). Namen eintragen, speichern →
    das Blatt wechselt auf die neue Version, in derselben Tonart (D); das Original bleibt unverändert.
-6. Mit einem Konto ohne Bearbeiten-Recht: Im Lied-Menü gibt es **Bearbeiten** und damit **Ablauf** nicht.
+6. Mit einem Konto ohne Bearbeiten-Recht: Auf der Seite Ablauf fehlt **Ablauf ändern …** (und **Bearbeiten ›** fehlt ganz).
 7. Am zweiten Gerät mit demselben Konto: **Eigener Ablauf** steht wie auf dem ersten. Wer den früheren Schalter
    „Eigenen Ablauf zeigen“ eingeschaltet hatte, landet auf „Wie gesungen“.
 8. **Handy:** Schritte 2 und 3 – das Fenster passt auf den Bildschirm, die Kärtchen lassen sich mit dem Finger ziehen.

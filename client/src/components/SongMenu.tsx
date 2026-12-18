@@ -488,7 +488,9 @@ export function SongMenu({
                 ? 'Original'
                 : `Original ${song.targetKey}`
           }
-          onClick={pick(onOpenKeyPicker)}
+          // Ein PDF/Bild lässt sich nicht transponieren – dort ist die Tonart nur eine Auskunft (wie bisher ohne
+          // „Transponieren“).
+          onClick={showsChords ? pick(onOpenKeyPicker) : undefined}
         />
         <WertKachel
           titel="Kapo"

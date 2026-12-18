@@ -515,8 +515,11 @@ beenden“, beim Ansehen nur „Zurück zu den eigenen Notizen“. Jeder Knopf s
 **Fenster darunter** (Aussehen, Tempo, Hinweis „Ablauf geändert“) hängen an der GEMESSENEN Unterkante
 (`--blatt-kopf-unten` im Blatt, `--blatt-kopf-unten-fix` für `fixed`; `--chart-kopf-unten` nur noch Vorgabe) und
 öffnen unter ihrem Knopf (`--werkzeug-links`). Das **Lied-Menü** ist seit 29.10.2026 ein Fenster in der Mitte (`Sheet`)
-mit Übersicht – Tonart, Anzeige, Version, Bearbeiten („Notenblatt bearbeiten“, „Eigene Version anlegen“ direkt, #1231), Teilen – und Unterseiten mit „‹“ (`Sheet zurueck`); eine Unterseite mit nur
-einem Punkt entfällt (`SongMenu.tsx`). Die Fußleiste nutzt
+mit Übersicht – seit OS5 (18.12.2026) Variante B3: Kacheln Tonart · Kapo · Arrangement (`ui/bedienung/WertKachel`), Ablauf als
+Kürzel (`ui/lied/KuerzelLeiste`, Regel `ablaufChips` in `utils/teilFuerTeil.ts`; im Scroll-Modus springt ein Tipp zum Teil über
+`teilSprungRef` in `ScrollDeck`), Anzeige als eine Reihe, „Als PDF teilen“ und „Bearbeiten ›“ – und Unterseiten mit „‹“
+(`Sheet zurueck`): Ablauf („Auf meinem Blatt“, „Ablauf ändern …“ nur hier), Bearbeiten, Arrangement & Version
+(`SongMenu.tsx`). „Abschnitte transponieren“ öffnet aus „Tonart wählen“ (`KeyPicker abschnitte`), sein „‹“ führt dorthin. Die Fußleiste nutzt
 `--blatt-fuss-polster` (in der Erweiterung schmal wie `--reiter-polster`; `ui/design/polster.test.ts` verlangt für
 jedes `…-polster` das Gegenstück). Seit B3 (30.10.2026) ist die Fußleiste „‹ Zurück“ · „Nächstes
 Lied: …“ · „Weiter ›“ aus `KopfKnopf` (`symbolHinten`), am Handy nur Pfeile + „Nächstes: …“; die Punktreihe ist weg
@@ -790,7 +793,7 @@ client`, Kürzel `VITE_KEY`) baut die App als ChurchTools-Erweiterung unter `/cc
     eine Infozeile (Autor · Tonart · Takt · Tempo) und Ablauf auf hellem Band im CT-Stil (Farben wie `ui/design/_farben.scss`), Ablauf „Dezent / Kürzel /
     Groß“ (`ablaufSchrift`, Regel `shared/lieder/ablaufKuerzel.ts`, `worship_kuerzel_0`: `an` = Kürzel, `gross`). **Zeilenvorschübe des Kopfs NIE
     ändern** – der Text muss dort beginnen wie bisher, sonst verrutschen alle Anmerkungen (`kopfHoehe.test.ts`,
-    Momentaufnahme vom alten Kopf; nicht neu schreiben). Am Blatt: Lied-Menü › Bearbeiten › Ablauf
+    Momentaufnahme vom alten Kopf; nicht neu schreiben). Am Blatt: Lied-Menü › Ablauf (Mehr ›) › Ablauf ändern …
     (`AblaufFenster`, `flowSetzen` auf den gespeicherten Versionstext, Schreiben über `versionSchreiben` aus
     `useChartEditor`; am Original neue Version). **`----`** allein in einer Zeile = Weiterschalt-Punkt
     (`ChordProSection.umbrueche`), nirgends als Text.

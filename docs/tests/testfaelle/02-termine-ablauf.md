@@ -436,8 +436,8 @@ alle „Daten sehen“ (`docs/betrieb/DIENSTPLANER.md`, „Einstellungen für al
 
 **Das muss passieren:** Die Betriebsart bestimmt, wie lange „Live“ ohne Klick der Uhr folgt; Planer stellen sie für alle ein.
 
-1. Dienstplaner → ganz rechts der Reiter **„Einstellungen“** (am Handy unten rechts) → die Übersicht (Adresse `#/einstellungen`) → Zeile **„Live-Ansicht“** (Block „Für alle“, Adresse `#/einstellungen/live`) mit drei
-   Möglichkeiten; vorgewählt (noch nie gespeichert) ist **„Bis Beginn nach der Uhr, ab Beginn klicken“**.
+1. Dienstplaner → ganz rechts der Reiter **„Einstellungen“** (am Handy unten rechts) → die Übersicht (Adresse `#/einstellungen`) → Zeile **„Live-Ansicht“** (Block „Für alle“, Adresse `#/einstellungen/live`) als Karte mit drei
+   Möglichkeiten und je einer kurzen Unterzeile; die längeren Sätze („Gilt für alle.“, wer weiterklicken darf, was jede Art genau tut) stehen unter „Wie funktioniert das?“; vorgewählt (noch nie gespeichert) ist **„Bis Beginn nach der Uhr, ab Beginn klicken“**.
 2. **Standard, vor Beginn:** „Live“ öffnen → „Jetzt · nach Plan“ läuft durch Soundcheck und Countdown; unter „Jetzt“ steht „Bis Beginn folgt
    „Jetzt“ der Uhr. Ab 10:00 geht es weiter, wenn jemand „Weiter“ drückt.“ Unten **‹ ZURÜCK / WEITER ›** (Titel von Vorgänger und Nachfolger).
 3. **Standard, ab Beginn ohne Klick:** Die Ansicht bleibt am letzten Punkt vor Beginn stehen, das Etikett heißt **„Wartet auf „Weiter““**, die
@@ -447,7 +447,7 @@ alle „Daten sehen“ (`docs/betrieb/DIENSTPLANER.md`, „Einstellungen für al
    weiter durch den Ablauf, vor dem Start nur **Starten**, kein Zeitkonto.
 6. **„Von Anfang an klicken“** → „Live“ zeigt „Wartet auf „Starten““ und „Noch nicht begonnen“, nichts läuft von selbst; **Starten** beginnt beim
    ersten Punkt (auch vor Beginn).
-7. Mit der Person **ohne** Planer-Recht: Reiter „Einstellungen“ → „Live-Ansicht“ öffnet die Unterseite, die Auswahl ist **gesperrt** („Ändern dürfen nur Planer“), keine
+7. Mit der Person **ohne** Planer-Recht: Reiter „Einstellungen“ → „Live-Ansicht“ öffnet die Unterseite, die Auswahl ist **gesperrt**, „Ändern dürfen nur Planer.“ steht offen darunter, keine
    Leiste und kein „Speichern“.
 8. Zwei Planer gleichzeitig: Der zweite beim Speichern bekommt „… hat das inzwischen geändert – nichts überschrieben“ und sieht den neuen Stand.
 9. Netz weg (WLAN aus) beim Öffnen der Einstellungen: Hinweis „… konnte nicht gelesen werden“, Auswahl gesperrt, **Nochmal versuchen**; ein
@@ -624,10 +624,10 @@ seiner alten Zeit weiter, als wäre man nie weg gewesen. Die kurzen Stopps zähl
 
 **Das brauchst du:** Zwei Geräte (z. B. Rechner und Handy), an beiden mit derselben ChurchTools-Person angemeldet; eine zweite Person ohne Planer-Recht; für die Spalten einen Termin mit Rückblick (TF-ABLAUF-50).
 
-**Das muss passieren:** In den **„Einstellungen“** steht ganz oben im Block „Für mich“ die Zeile **„Meine Anzeige“**; ihre Unterseite (Adresse `#/einstellungen/anzeige`, „Nur für mich“) zeigt („Gilt für dich auf allen deinen Geräten.“) mit sechs Haken, alle **an**. **Jeder** darf sie ändern, auch wer nicht planen darf; die Betriebsarten darüber bleiben Planern vorbehalten. Die Wahl wirkt sofort, ohne „Speichern“.
+**Das muss passieren:** In den **„Einstellungen“** steht ganz oben im Block „Für mich“ die Zeile **„Meine Anzeige“**; ihre Unterseite (Adresse `#/einstellungen/anzeige`, „Nur für mich“) zeigt sechs Schalter in einer Karte, alle **an**; „Gilt für dich auf allen deinen Geräten.“ steht erst unter „Wie funktioniert das?“. **Jeder** darf sie ändern, auch wer nicht planen darf; die Betriebsarten darüber bleiben Planern vorbehalten. Die Wahl wirkt sofort, ohne „Speichern“.
 
-1. Reiter „Einstellungen“ → „Meine Anzeige“ öffnen: sechs Haken – „−1 / +1 Min“ in der Live-Ansicht, Durchschnitt beim Ablauf bearbeiten, Rückblick im Termin, darunter eingerückt Spalte „Ø bisher“ und Spalte „±“, Infos meiner Dienstgruppen in der Live-Ansicht –, alle an.
-2. „Rückblick im Termin zeigen“ ausschalten: die zwei eingerückten Spalten-Haken werden grau und lassen sich nicht ändern (ihre Auswahl bleibt erhalten). Wieder einschalten: sie sind wieder frei.
+1. Reiter „Einstellungen“ → „Meine Anzeige“ öffnen: sechs Schalter nach Ort sortiert – „−1 / +1 Min“ (Live-Ansicht), Infos meiner Dienstgruppen (Live-Ansicht), Durchschnitt beim Bearbeiten (Ablauf), Rückblick (Termin), darunter eingerückt Spalte „Ø bisher“ und Spalte „±“ –, alle an. Der Ort steht je Zeile als kleine Unterzeile.
+2. „Rückblick“ ausschalten: die zwei eingerückten Spalten-Schalter werden grau und lassen sich nicht ändern (ihre Auswahl bleibt erhalten). Wieder einschalten: sie sind wieder frei.
 3. Am Rechner „Durchschnitt beim Ablauf bearbeiten zeigen“ ausschalten, rund 3 Sekunden warten, das Handy **neu laden** und „Einstellungen“ öffnen: der Haken ist dort auch aus.
 4. Dieselbe Änderung am Handy rückgängig machen, am Rechner neu laden: wieder an. (Haken, die nie angefasst wurden, bleiben „an“ – auch wenn die Standardwerte später einmal anders wären.)
 5. Als Person **ohne** Planer-Recht: Die Haken lassen sich ändern, die Betriebsarten sind grau, es erscheint keine Leiste unten (kein „Speichern“).
@@ -1778,7 +1778,8 @@ Playlist macht. Den Schalter „ProPresenter schaltet die Live-Ansicht mit“ se
    „Planer-Schalter „Mitschalten“ ist jetzt aus (Dienstplaner)“. Ein Klick in ProPresenter schaltet die Live-Ansicht dann **nicht**
    mehr weiter. Wieder einschalten → nach spätestens 10 Minuten schaltet sie wieder mit.
 7. **Ohne Planer-Recht:** Der Schalter ist zu sehen, aber gesperrt; darunter „Ändern dürfen nur Planer.“
-8. **Handy** (390 px): Karten und Schalter brechen um, nichts ragt rechts heraus.
+8. **Erklärung:** Ganz unten steht **„Wie funktioniert das?“**; erst aufgeklappt erscheinen die Sätze zur Brücke und zum Mitschalten (nicht mehr als Einleitung oben).
+9. **Handy** (390 px): Karten und Schalter brechen um, nichts ragt rechts heraus.
 
 <details><summary>Technisches</summary>
 

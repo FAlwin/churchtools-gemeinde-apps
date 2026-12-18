@@ -1,0 +1,41 @@
+@use '../design/mixins' as *;
+
+// Kürzel-Leiste (Lied-Menü B3, OS5, Entwurf 4 `.chips` / `.chip`).
+.leiste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kuerzel {
+  @include auswahlKnopf;
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: var(--knopf-hoehe);
+  max-width: 100%;
+  padding: 0 10px;
+  border-radius: var(--r-ctrl);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--blue-soft);
+    }
+  }
+}
+
+// Nur Anzeige (beim Blättern): kein Zeiger, kein Hervorheben.
+.still {
+  cursor: default;
+  @media (hover: hover) {
+    &:hover {
+      background: var(--seg-track);
+    }
+  }
+}

@@ -7,14 +7,10 @@
  * fürs Blatt NUR in `pdfOptionsForSong` – darüber laufen Bildschirm, „Als PDF teilen“ und das Ablauf-PDF.
  */
 import { KONTO_ID } from '@shared/keys/index';
-import {
-  KLING_FARBEN,
-  OHNE_KAPO_VORGABE,
-  type KapoStelle,
-  type KlingFarbe,
-  type OhneKapo,
-} from '@ui/lied/ohneKapo';
+import { OHNE_KAPO_VORGABE, type KapoStelle, type OhneKapo } from '@ui/lied/ohneKapo';
+import { farbeAus, farbKennung, gleicheFarbe } from '@ui/lied/blattFarben';
 import { lsSong, setLsSong } from './songVersions';
+import { eigeneFarben, eigeneFarbenAbonnieren } from './eigeneFarben';
 
 export type { OhneKapo };
 
@@ -35,23 +31,26 @@ export function ohneKapo(): OhneKapo {
       : OHNE_KAPO_VORGABE.stelle,
     klammer: klammer === null ? OHNE_KAPO_VORGABE.klammer : klammer === '1',
     klein: klein === null ? OHNE_KAPO_VORGABE.klein : klein === '1',
-    farbe:
-      farbe !== null && farbe in KLING_FARBEN ? (farbe as KlingFarbe) : OHNE_KAPO_VORGABE.farbe,
+    // Name einer festen oder `id` einer eigenen Farbe; entfernt oder unbekannt → Vorgabe (`farbeAus`).
+    farbe: farbeAus(farbe, eigeneFarben()) ?? OHNE_KAPO_VORGABE.farbe,
   };
   if (
     zuletzt &&
     zuletzt.stelle === neu.stelle &&
     zuletzt.klammer === neu.klammer &&
     zuletzt.klein === neu.klein &&
-    zuletzt.farbe === neu.farbe
+    gleicheFarbe(zuletzt.farbe, neu.farbe) // auch der Ton einer eigenen – „Farbe ändern“ baut neu
   )
     return zuletzt;
   zuletzt = neu;
   return neu;
 }
 
-/** Einen oder mehrere Teile ändern; was der Vorgabe gleicht, wird aus dem Speicher genommen. */
-export function setOhneKapo(aenderung: Partial<OhneKapo>): void {
+/**
+ * Einen oder mehrere Teile ändern; was der Vorgabe gleicht, wird aus dem Speicher genommen. Die Farbe kommt als
+ * Kennung (Name oder `id`, `farbKennung`).
+ */
+export function setOhneKapo(aenderung: Partial<Omit<OhneKapo, 'farbe'> & { farbe: string }>): void {
   const v = OHNE_KAPO_VORGABE;
   const bool = (b: boolean) => (b ? '1' : '0');
   if (aenderung.stelle !== undefined)
@@ -65,14 +64,21 @@ export function setOhneKapo(aenderung: Partial<OhneKapo>): void {
   if (aenderung.klein !== undefined)
     setLsSong('kapoklein', KONTO_ID, aenderung.klein === v.klein ? null : bool(aenderung.klein));
   if (aenderung.farbe !== undefined)
-    setLsSong('kapofarbe', KONTO_ID, aenderung.farbe === v.farbe ? null : aenderung.farbe);
+    setLsSong(
+      'kapofarbe',
+      KONTO_ID,
+      aenderung.farbe === farbKennung(v.farbe) ? null : aenderung.farbe,
+    );
   for (const h of hoerer) h();
 }
 
 /** Für `useSyncExternalStore`: Wer das Blatt baut, baut nach dem Umschalten neu (`useOhneKapo`). */
 export function ohneKapoAbonnieren(h: () => void): () => void {
   hoerer.add(h);
+  // Die Farbe kann eine eigene sein: ändert oder entfernt jemand sie, sieht das Blatt das auch.
+  const weg = eigeneFarbenAbonnieren(h);
   return () => {
     hoerer.delete(h);
+    weg();
   };
 }

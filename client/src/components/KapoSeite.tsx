@@ -1,18 +1,15 @@
 import { Sheet } from '@ui/fenster/Sheet';
 import { Segment } from '@ui/bedienung/Segment';
 import { ZahlWahl } from '@ui/bedienung/ZahlWahl';
-import { FarbWahl } from '@ui/bedienung/FarbWahl';
-import {
-  akkordTeile,
-  klingCss,
-  KLING_FARBEN_REIHE,
-  type KapoStelle,
-  type KlingFarbe,
-} from '@ui/lied/ohneKapo';
+import { BlattFarbWahl } from '@ui/lied/BlattFarbWahl';
+import { akkordTeile, OHNE_KAPO_VORGABE, type KapoStelle } from '@ui/lied/ohneKapo';
+import { farbeCss, farbKennung } from '@ui/lied/blattFarben';
 import { transposeChord } from '@shared/lieder/transpose';
 import { useOhneKapo } from '../hooks/useOhneKapo';
 import { useBlatt } from '../hooks/useBlatt';
 import { setOhneKapo } from '../utils/ohneKapo';
+import { useEigeneFarben } from '../hooks/useEigeneFarben';
+import { setEigeneFarben } from '../utils/eigeneFarben';
 import styles from './KapoSeite.module.scss';
 
 /** Der höchste Bund (Entwurf 4; das frühere Raster ging bis 7). */
@@ -57,6 +54,7 @@ export function KapoSeite({
 }) {
   const o = useOhneKapo();
   const { dunkel } = useBlatt();
+  const eigene = useEigeneFarben();
   const beispielKapo = capo > 0 ? capo : 2;
 
   return (
@@ -109,11 +107,14 @@ export function KapoSeite({
             ariaLabel="Größe"
           />
           <div className={styles.lbl}>Farbe</div>
-          <FarbWahl<KlingFarbe>
+          <BlattFarbWahl
             label="Farbe"
             wert={o.farbe}
-            farben={KLING_FARBEN_REIHE.map((f) => ({ wert: f, name: f, css: klingCss(f, dunkel) }))}
-            onChange={(farbe) => setOhneKapo({ farbe })}
+            eigene={eigene}
+            dunkel={dunkel}
+            ersatz={farbKennung(OHNE_KAPO_VORGABE.farbe)}
+            onWahl={(farbe) => setOhneKapo({ farbe })}
+            onEigene={setEigeneFarben}
           />
         </>
       )}
@@ -137,7 +138,7 @@ export function KapoSeite({
                         : styles.kling
                       : undefined
                   }
-                  style={t.kling ? { color: klingCss(o.farbe, dunkel) } : undefined}
+                  style={t.kling ? { color: farbeCss(o.farbe, dunkel) } : undefined}
                 >
                   {t.text}
                 </span>

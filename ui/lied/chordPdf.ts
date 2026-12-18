@@ -10,7 +10,8 @@ import { ablaufKuerzel as ablaufKuerzelVon } from '@shared/lieder/ablaufKuerzel'
 import { metaWerte } from '@shared/ct/chordproMeta';
 import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
-import { akkordTeile, KLEIN_ANTEIL, KLING_FARBEN, type OhneKapo } from './ohneKapo';
+import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
+import { farbeRgb } from './blattFarben';
 import type { Abbildung, Satzplan, Stueck } from './rollenAbbildung';
 import {
   KOPF_ABSTAND,
@@ -553,7 +554,7 @@ export function generateChordPdf(
    * überlappte ein Doppel-Akkord den nächsten oder die Zeile bräche an der falschen Stelle um.
    */
   const klingPt = ohneKapo?.klein ? chordPt * KLEIN_ANTEIL : chordPt;
-  const klingFarbe = ohneKapo ? KLING_FARBEN[ohneKapo.farbe][dunkel ? 'dunkel' : 'hell'] : F.akkord;
+  const klingFarbe = ohneKapo ? farbeRgb(ohneKapo.farbe, dunkel) : F.akkord;
   const AKKORD_LUECKE = chordPt * PT_TO_MM * 0.32;
   function akkordGruppe(p: Pair, cx?: number, yChord?: number): number {
     if (!p.chord) return 0;

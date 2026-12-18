@@ -11,6 +11,7 @@ import {
 } from './chordPdf';
 import type { SetlistSong } from '@shared/types/index';
 import { TEIL_LUFT_OBEN, TEIL_LUFT_UNTEN, TRENNBALKEN } from './blattMasse';
+import { farbeRgb } from './blattFarben';
 
 /**
  * #192: `chordPdf.ts` ist der Kern der App (ChordPro → A4-Seiten) und war bei 0 % Abdeckung – ein
@@ -844,5 +845,25 @@ describe('generateChordPdf – Kapo und Akkord ohne Kapo (OS5)', () => {
     generateChordPdf(lied(), { ...KAPO, fontPt: 20, ohneKapo: { ...AN, klein: true } }, d);
     expect(farben).toContain('21,93,252');
     expect(groessen.some((g) => Math.abs(g - 19 * 0.72) < 0.01)).toBe(true);
+  });
+
+  it('eine eigene Farbe: auf ihrem Blatt genau so, auf dem anderen (z. B. im hellen Teilen-PDF) lesbar gemacht', () => {
+    const geschriebeneFarben = (o: Partial<Parameters<typeof generateChordPdf>[1]>) => {
+      const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const farben: string[] = [];
+      vi.spyOn(d, 'setTextColor').mockImplementation(((...f: number[]) => {
+        farben.push(f.join(','));
+        return d;
+      }) as typeof d.setTextColor);
+      generateChordPdf(lied(), { ...KAPO, ...o }, d);
+      return farben;
+    };
+    const gelb = { id: 'e1', hex: '#ffd21e', dunkel: true };
+    expect(geschriebeneFarben({ dunkel: true, ohneKapo: { ...AN, farbe: gelb } })).toContain(
+      '255,210,30',
+    );
+    const hell = geschriebeneFarben({ ohneKapo: { ...AN, farbe: gelb } });
+    expect(hell).not.toContain('255,210,30');
+    expect(hell).toContain(farbeRgb(gelb, false).join(','));
   });
 });

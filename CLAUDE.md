@@ -520,7 +520,10 @@ Kürzel (`ui/lied/KuerzelLeiste`, Regel `ablaufChips` in `utils/teilFuerTeil.ts`
 `teilSprungRef` in `ScrollDeck`), Anzeige als eine Reihe, „Als PDF teilen“ und „Bearbeiten ›“ – und Unterseiten mit „‹“
 (`Sheet zurueck`): Ablauf („Auf meinem Blatt“, „Ablauf ändern …“ nur hier), Bearbeiten, Arrangement & Version
 (`SongMenu.tsx`). „Abschnitte transponieren“ öffnet aus „Tonart wählen“ (`KeyPicker abschnitte`), sein „‹“ führt dorthin. Die Kachel „Kapo“ öffnet die `KapoSeite` (Bund 0–11 je Lied; „Akkord ohne Kapo“ für alle Lieder als Konto-Einstellung
-`utils/ohneKapo.ts`, Regel und Farben `ui/lied/ohneKapo.ts`, Vorgabe `OHNE_KAPO_VORGABE`). Gelesen fürs Blatt nur in
+`utils/ohneKapo.ts`, Regel `ui/lied/ohneKapo.ts`, Vorgabe `OHNE_KAPO_VORGABE`). **Farben des Blatts** (Kasten Punkt 4, auch
+für OS4): Regeln `ui/lied/blattFarben.ts` (7 feste, bis zu 7 eigene, auf dem anderen Blatt auf Kontrast 4,5 angepasst –
+`farbeRgb` ist die EINE Stelle), Auswahl `ui/lied/BlattFarbWahl` (speichert erst beim Schließen des Farbwählers), Konto-Liste
+`utils/eigeneFarben.ts` (`worship_eigenefarben_0`); eine entfernte eigene Farbe liest jeder Verwender als seine Vorgabe. Gelesen fürs Blatt nur in
 `pdfOptionsForSong`; in `chordPdf` rechnet `akkordGruppe` die Breite für Umbruch UND Zeichnen – nie getrennt. Die Seite
 des Lied-Menüs hält das Blatt (`menueSeite`), damit „‹“ aus Dateien/Ablauf auf die Unterseite zurückführt. Die Fußleiste nutzt
 `--blatt-fuss-polster` (in der Erweiterung schmal wie `--reiter-polster`; `ui/design/polster.test.ts` verlangt für

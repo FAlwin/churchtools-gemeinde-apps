@@ -906,6 +906,8 @@ Bearbeiten-Recht für Lieder und eins ohne.
 Anzeige als eine Reihe. Im Scroll-Modus springt ein Kürzel zum Teil, beim Blättern nicht. „Ablauf ändern …“ gibt es nur
 auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter „Einzelne Abschnitte“.
 
+0. Nach dem Update ein Liedblatt öffnen: Die Einführung des Liedblatts erscheint einmal (Tour `chart-v10`), ihr Schritt
+   an der Lied-Leiste nennt Kacheln, Kürzel, „Bearbeiten“ und „Abschnitte transponieren“. Danach nicht mehr.
 1. Lied mit eigenem Ablauf öffnen (Blättern), auf das gewählte Lied in der oberen Leiste tippen: Oben ggf. „Zuletzt
    gesungen“, dann drei Kacheln **Tonart** (Tonart, darunter „Original“ bzw. die Originaltonart), **Kapo** („–“, „ohne
    Kapo“), **Arrangement** (Name, darunter „Version: …“). Darunter **Ablauf · Wie im Text** mit den Kürzeln (z. B. „V1 C
@@ -962,6 +964,11 @@ können dadurch neben ihrer Stelle liegen. Das ist erwartet; „Nicht zeigen“ 
 3. **Dahinter**: Schreibweise, Größe und Farbe erscheinen. Vorschau und Blatt zeigen „F G“ (G blau). **F (G)** →
    „F (G)“. **Davor** → „(G) F“. **Kleiner** → der klingende Akkord kleiner. Eine andere Farbe → Vorschau und Blatt in
    dieser Farbe. Mit dunklem Liedblatt (TF-CHART-26) ist die Farbe hell genug.
+   **Eigene Farbe:** „+“ antippen, im Farbwähler ein helles Gelb wählen und schließen → ein neuer Farbpunkt, gewählt,
+   darunter „Farbe ändern“ und „Entfernen“; Vorschau und Blatt gelb. Auf „Dunkel“ umschalten (TF-CHART-26): das Gelb
+   steht genau so da. Zurück auf „Hell“ und „Als PDF teilen“: dort ist es dunkler, aber lesbar. „Farbe ändern“ → neuer
+   Ton auf dem Blatt. Bis zu sieben eigene, dann verschwindet das „+“. **Entfernen** → Blau ist wieder gewählt. Am
+   zweiten Gerät (Schritt 7) stehen dieselben eigenen Farben.
 4. Dichte Akkorde (eine Zeile mit vielen Akkorden): Kein Akkord liegt über einem anderen, die Zeile bricht notfalls um.
 5. **Als PDF teilen**: dasselbe Blatt, mit Kopf „Kapo 2 (F)“ und den zwei Akkorden. Im Ablauf **Teilen** (PDF des
    Termins) ebenso.
@@ -972,12 +979,15 @@ können dadurch neben ihrer Stelle liegen. Das ist erwartet; „Nicht zeigen“ 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/components/KapoSeite.tsx`, `ui/bedienung/FarbWahl.tsx`, `ui/lied/ohneKapo.ts`, `ui/lied/chordPdf.ts`, `client/src/utils/ohneKapo.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/ChartOverlays.tsx`, `shared/keys/index.ts`
+- **Betrifft:** `client/src/components/KapoSeite.tsx`, `ui/lied/BlattFarbWahl.tsx`, `ui/lied/blattFarben.ts`, `client/src/utils/eigeneFarben.ts`, `ui/lied/ohneKapo.ts`, `ui/lied/chordPdf.ts`, `client/src/utils/ohneKapo.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/ChartOverlays.tsx`, `shared/keys/index.ts`
 - **Automatisiert:** weitgehend – `chordPdf.test.ts` (Kopf, Reihenfolge, Klammern, Breite beim Zeichnen UND beim
   Umbruch, Farbe, Größe), `chartPdfOptions.test.ts` (Bildschirm und Speicher-Weg tragen Kapo und Einstellung, Vorgabe
   wird nicht gespeichert), `useChartStream.test.ts` (Neuaufbau beim Umschalten), `KapoSeite.test.tsx` (−/+, Grenzen,
-  Vorschau aus derselben Regel), `ChartOverlays.zurueck.test.tsx` (Fenster bleibt offen). Von Hand bleiben das echte
-  PDF, das dunkle Blatt und das zweite Gerät
-- **Historie:** OS5 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
+  Vorschau aus derselben Regel), `ChartOverlays.zurueck.test.tsx` (Fenster bleibt offen), `blattFarben.test.ts`
+  (lesbar auf dem anderen Blatt, Liste prüfen, höchstens sieben), `BlattFarbWahl.test.tsx` (anlegen erst beim Schließen,
+  ändern, entfernen → Vorgabe), `eigeneFarben.test.ts` (Speicher, entfernte Farbe → Blau, „Farbe ändern“ baut neu). Von
+  Hand bleiben das echte PDF, das dunkle Blatt, der Farbwähler des Geräts und das zweite Gerät
+- **Historie:** OS5 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026); Palette mit eigenen Farben, Vorgabe „Nicht
+  zeigen“ und Kopf „Kapo n (Griff)“ auch im geteilten PDF entschieden von Alwin am 18.12.2026
 
 </details>

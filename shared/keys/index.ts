@@ -123,6 +123,8 @@ export const SETTINGS_BASES = [
   'kapoklammer',
   'kapoklein',
   'kapofarbe',
+  // Bühne/OnSong Kasten Punkt 4: die eigenen Farben des Kontos (JSON, `ui/lied/blattFarben.ts`), für alle Farben des Blatts.
+  'eigenefarben',
 ] as const;
 
 /**

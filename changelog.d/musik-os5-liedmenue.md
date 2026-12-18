@@ -8,3 +8,4 @@
 - „Tonart wählen“ ist unverändert; darunter steht neu „Einzelne Abschnitte“ › „Abschnitte transponieren“ (bisher ein
   eigener Punkt im Lied-Menü). Ein Teil wird weiterhin überall verschoben, wo er gesungen wird; für eine einzelne
   Stelle („letzter Chorus höher“) nennt das Fenster den Weg über einen eigenen Teil im Notenblatt.
+- Die Einführung des Liedblatts erscheint einmal neu und erklärt das neue Lied-Menü.

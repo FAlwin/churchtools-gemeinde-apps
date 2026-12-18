@@ -55,6 +55,8 @@ interface ChartOverlaysProps {
   onDeleteVersion: () => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
   ohneSpalten?: boolean;
+  /** Scroll-Modus (OS5): ein Kürzel im Lied-Menü springt zu diesem Teil der Rolle. Beim Blättern nicht gesetzt. */
+  onSprungZuTeil?: (teil: number) => void;
 }
 
 export function ChartOverlays({
@@ -84,13 +86,18 @@ export function ChartOverlays({
   onNewVersion,
   onDeleteVersion,
   ohneSpalten = false,
+  onSprungZuTeil,
 }: ChartOverlaysProps) {
   const schliessen = () => onOverlay(null);
   /**
-   * „‹“ der Fenster, die aus dem Lied-Menü aufgehen (Alwin, 02.11.2026). Tonart, Kapo und Abschnitte öffnen NUR dort –
-   * der Pfeil führt deshalb immer dorthin zurück, ohne dass sich jemand merken müsste, woher man kam.
+   * „‹“ der Fenster, die aus dem Lied-Menü aufgehen (Alwin, 02.11.2026). Tonart und Kapo öffnen NUR dort – der Pfeil
+   * führt deshalb immer dorthin zurück, ohne dass sich jemand merken müsste, woher man kam. „Abschnitte transponieren“
+   * öffnet seit OS5 nur aus „Tonart wählen“ – sein Pfeil führt dorthin.
    */
   const zumMenue = () => onOverlay('menu');
+  const zurTonart = () => onOverlay('key');
+  /** „Einzelne Abschnitte“ gibt es nur bei Akkorden mit Teilen – beim Dokument gibt es nichts zu verschieben. */
+  const mitAbschnitten = set.viewSource === 'chords' && sections.length > 0;
 
   if (overlay === 'appearance') {
     return (
@@ -111,6 +118,7 @@ export function ChartOverlays({
         song={song}
         set={set}
         curKey={curKey}
+        shapeKey={shapeKey}
         sections={sections}
         arrangements={arrangements}
         ablaufArrangementId={ablaufArrangementId}
@@ -123,7 +131,7 @@ export function ChartOverlays({
         onClose={schliessen}
         onOpenKeyPicker={() => onOverlay('key')}
         onOpenCapoPicker={() => onOverlay('capo')}
-        onOpenSectionTranspose={() => onOverlay('sec')}
+        onSprungZuTeil={onSprungZuTeil}
         onSharePdf={onSharePdf}
         onEditCurrent={onEditCurrent}
         onOpenFiles={onOpenFiles}
@@ -154,6 +162,11 @@ export function ChartOverlays({
         }}
         onClose={schliessen}
         zurueck={zumMenue}
+        abschnitte={
+          mitAbschnitten
+            ? { aktiv: Object.keys(set.secShift).length, onOpen: () => onOverlay('sec') }
+            : undefined
+        }
       />
     );
   }
@@ -190,7 +203,7 @@ export function ChartOverlays({
         }}
         onReset={() => onSetting({ secShift: {} })}
         onClose={schliessen}
-        zurueck={zumMenue}
+        zurueck={zurTonart}
       />
     );
   }

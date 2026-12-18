@@ -40,7 +40,13 @@ import { PAGE_W } from '@ui/lied/blattMasse';
 import { Spinner } from '@ui/bedienung/Spinner';
 import { Sprungleiste } from '@ui/lied/Sprungleiste';
 import { useTeilFuerTeil } from '../hooks/useTeilFuerTeil';
-import { bereichAn, bereicheInPx, sprungKnoepfe, type Bereich } from '../utils/teilFuerTeil';
+import {
+  bereichAn,
+  bereicheInPx,
+  sprungKnoepfe,
+  sprungZiel,
+  type Bereich,
+} from '../utils/teilFuerTeil';
 import deck from './PageDeck.module.scss';
 import styles from './ScrollDeck.module.scss';
 
@@ -67,6 +73,11 @@ interface ScrollDeckProps {
   syncTick?: number;
   /** Hier legt die Ansicht ihren Pedal-Schritt ab (die Navigation ruft ihn bei einer Pedal-Taste). */
   schrittRef: MutableRefObject<((richtung: PedalRichtung) => void) | null>;
+  /**
+   * Hier legt die Ansicht den Sprung zu einem Teil ab (OS5): Ein Tipp auf ein Kürzel im Lied-Menü springt wie die
+   * Sprungleiste – gleitend oder sofort, mit Aufleuchten. `seite` = Seite des Lieds, `teil` = `Bereich.teil`.
+   */
+  teilSprungRef?: MutableRefObject<((seite: number, teil: number) => void) | null>;
   /**
    * Malen (#608): Ist es gesetzt, liegt über der Seite in der Bildmitte (`seite`) die Mal-Ebene. Ein
    * Finger malt, zwei Finger scrollen; ein Tipp schaltet dann keine Leisten.
@@ -107,6 +118,7 @@ export function ScrollDeck({
   onTipp,
   syncTick = 0,
   schrittRef,
+  teilSprungRef,
   malen,
   dunkel = false,
 }: ScrollDeckProps) {
@@ -355,6 +367,20 @@ export function ScrollDeck({
       schrittRef.current = null;
     };
   }, [schrittRef, halteRef, seitenRef, weiterRef]);
+
+  // Sprung zu einem Teil von außen (OS5, Kürzel im Lied-Menü) – derselbe Weg wie die Sprungleiste.
+  useEffect(() => {
+    if (!teilSprungRef) return;
+    teilSprungRef.current = (seite, teil) => {
+      const el = rootRef.current;
+      const y = sprungZiel(bereicheRef.current, seite, teil);
+      if (!el || y === null) return;
+      weiterRef.current(el, Math.min(Math.max(0, el.scrollHeight - el.clientHeight), y));
+    };
+    return () => {
+      teilSprungRef.current = null;
+    };
+  }, [teilSprungRef, bereicheRef, weiterRef]);
 
   const knoepfe = sprungKnoepfe(bereiche, jetzt >= 0 ? bereiche[jetzt].y0 : -1);
   const aktuell = jetzt >= 0 ? bereiche[jetzt] : null;

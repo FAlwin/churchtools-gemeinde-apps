@@ -291,6 +291,8 @@ export function ChordChart({
    * Neuaufbau der Seiten hinweg.
    */
   const schrittRef = useRef<((richtung: PedalRichtung) => void) | null>(null);
+  /** Sprung zu einem Teil (OS5) – von `ScrollDeck` abgelegt, ein Kürzel im Lied-Menü ruft ihn. */
+  const teilSprungRef = useRef<((seite: number, teil: number) => void) | null>(null);
   const scrollPos = useRef<ScrollPosition>(SCROLL_START);
   const { pageIdx, activeIdx, atStart, atEnd, next, prev, goToSong, setPage, setActivePage } =
     useChartNavigation({
@@ -721,6 +723,15 @@ export function ChordChart({
           onNewVersion={openNewVersion}
           onDeleteVersion={() => setConfirmDelEdited(true)}
           ohneSpalten={scrollModus}
+          onSprungZuTeil={
+            scrollModus
+              ? (teil) =>
+                  teilSprungRef.current?.(
+                    owners.findIndex((o) => o.songIdx === activeSongIdx),
+                    teil,
+                  )
+              : undefined
+          }
         />
 
         {/* Anzeige-Bereich: EIN durchgehender Strom (Akkorde + Dokumente gemischt) */}
@@ -744,6 +755,7 @@ export function ChordChart({
               onTipp={leistenUmschalten}
               syncTick={syncTick}
               schrittRef={schrittRef}
+              teilSprungRef={teilSprungRef}
               dunkel={seitenDunkel}
               malen={
                 drawMode

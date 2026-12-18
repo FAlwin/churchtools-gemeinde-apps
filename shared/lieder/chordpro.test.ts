@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   ENDE_ZEILE,
+  FLOW_ZEILE,
+  flowEintraege,
   akkordVerschieben,
   akkordeImText,
   flowEinfuegen,
@@ -186,6 +188,94 @@ describe('teileImFlow – {flow: …} (#606)', () => {
     const { teile, flow } = teileImFlow(parseChordPro(TEXT), undefined);
     expect(teile.map((t) => t.index)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(flow).toEqual([]);
+  });
+});
+
+describe('OnSong-Flow – ohne Klammern und als Kurzform (OS1)', () => {
+  // Eigener Beispieltext (kein echtes Lied): OnSong-Kopf mit `Flow:` ohne Klammern, Teile als Überschrift.
+  const ONSONG = [
+    'Probelied',
+    'Flow: V1 C1a V2 C1a B C1a',
+    '{comment: Verse 1}',
+    'erste Zeile',
+    '{comment: Verse 2}',
+    'zweite Zeile',
+    '{comment: Chorus 1a}',
+    'Kehrzeile',
+    '{comment: Chorus 1b}',
+    'andere Kehrzeile',
+    '{comment: Bridge}',
+    'Brückenzeile',
+  ].join('\n');
+
+  it('`Flow:` ohne Klammern ist nie Liedtext', () => {
+    const zeilen = parseChordPro(ONSONG).flatMap((t) => t.lines);
+    expect(zeilen.some((z) => /flow/i.test(z))).toBe(false);
+    expect(parseMetadata(ONSONG).flow).toBe('V1 C1a V2 C1a B C1a');
+  });
+
+  it('erkennt die Zeile in beiden Schreibweisen – und sonst nichts', () => {
+    expect(FLOW_ZEILE.test('{flow: V1, C}')).toBe(true);
+    expect(FLOW_ZEILE.test('  Flow: V1 C V2')).toBe(true);
+    expect(FLOW_ZEILE.test('flow:V1')).toBe(true);
+    expect(FLOW_ZEILE.test('Flowers bloom tonight')).toBe(false);
+    expect(FLOW_ZEILE.test('{flower: x}')).toBe(false);
+  });
+
+  it('Kurzform mit Leerzeichen: jedes Kürzel ein Eintrag; ein einzelner Name bleibt ganz', () => {
+    expect(flowEintraege('V1 C1a V2')).toEqual(['V1', 'C1a', 'V2']);
+    expect(flowEintraege('Vers 1')).toEqual(['Vers 1']);
+    expect(flowEintraege('Verse 1, Chorus')).toEqual(['Verse 1', 'Chorus']);
+  });
+
+  it('Kurzform wird den Teilen zugeordnet – mit Wiederholungen', () => {
+    const { teile, unbekannt, flow } = teileImFlow(
+      parseChordPro(ONSONG),
+      parseMetadata(ONSONG).flow,
+    );
+    expect(teile.map((t) => t.label)).toEqual([
+      'Verse 1',
+      'Chorus 1a',
+      'Verse 2',
+      'Chorus 1a',
+      'Bridge',
+      'Chorus 1a',
+    ]);
+    expect(unbekannt).toEqual([]);
+    // Fürs Kopfband „Ablauf: …“ der Name des Teils, nicht das Kürzel.
+    expect(flow[0]).toBe('Verse 1');
+  });
+
+  it('Kürzel ohne Nummer: der erste passende Teil gewinnt (wie im OnSong-Handbuch)', () => {
+    const { teile } = teileImFlow(parseChordPro(ONSONG), 'V C');
+    expect(teile.map((t) => t.label)).toEqual(['Verse 1', 'Chorus 1a']);
+  });
+
+  it('auch mit Komma und mit unseren eigenen Kürzeln (Refrain → Rf, Pre-Chorus → Pc)', () => {
+    const text = ['{comment: Pre-Chorus}', 'p', '{comment: Refrain}', 'r'].join('\n');
+    expect(teileImFlow(parseChordPro(text), 'PC, Rf, R').teile.map((t) => t.label)).toEqual([
+      'Pre-Chorus',
+      'Refrain',
+      'Refrain',
+    ]);
+  });
+
+  it('der volle Name geht vor dem Kürzel – vorhandene Flow-Zeilen bleiben, wie sie sind', () => {
+    // Ein Teil heißt wirklich „C“; „C“ meint ihn, nicht den Chorus.
+    const text = ['{comment: Chorus}', 'x', '{comment: C}', 'y'].join('\n');
+    expect(teileImFlow(parseChordPro(text), 'C').teile.map((t) => t.label)).toEqual(['C']);
+    expect(teileImFlow(parseChordPro(text), 'Chorus').teile.map((t) => t.label)).toEqual([
+      'Chorus',
+    ]);
+  });
+
+  it('der Editor ersetzt die Zeile ohne Klammern – es bleibt genau eine Flow-Zeile', () => {
+    const aenderung = flowSetzen(ONSONG, ['Verse 1', 'Bridge']);
+    expect(aenderung).not.toBeNull();
+    const neu = ONSONG.slice(0, aenderung!.from) + aenderung!.insert + ONSONG.slice(aenderung!.to);
+    const flowZeilen = neu.split('\n').filter((z) => FLOW_ZEILE.test(z));
+    expect(flowZeilen).toEqual(['{flow: Verse 1, Bridge}']);
+    expect(flowEinfuegen(ONSONG)).toMatchObject({ vorhanden: true });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pedalZiel } from './pedalSchritt';
+import { halteStellen, pedalAngekommen, pedalAusgang, pedalZiel, platzUnten } from './pedalSchritt';
 import { SCHRITT_ANTEIL } from './scrollPosition';
 
 /** Bildschirm 600 px hoch; ⅔ davon aus derselben Konstante wie die App. */
@@ -22,7 +22,7 @@ describe('pedalZiel – Teil für Teil (#609)', () => {
     expect(pedalZiel(249, H, [0, 250, 700], 1)).toBe(700);
   });
 
-  it('ohne Halte-Stellen (hochgeladenes PDF): ⅔ wie bisher, in beide Richtungen', () => {
+  it('ohne Halte-Stellen in Reichweite: ⅔, in beide Richtungen', () => {
     expect(pedalZiel(1000, H, [], 1)).toBe(1000 + SCHRITT);
     expect(pedalZiel(1000, H, [], -1)).toBe(1000 - SCHRITT);
   });
@@ -38,5 +38,89 @@ describe('pedalZiel – Teil für Teil (#609)', () => {
   it('zurück: liegt der Anfang mehr als einen Bildschirm oben, erst ⅔ – und nie unter 0', () => {
     expect(pedalZiel(2000, H, [0, 250], -1)).toBe(2000 - SCHRITT);
     expect(pedalZiel(100, H, [], -1)).toBe(0);
+  });
+});
+
+describe('pedalAusgang – zweimal schnell = zwei Teile (OS1)', () => {
+  const halte = [0, 250, 500, 750];
+
+  it('ohne laufende Bewegung: von der Scroll-Position', () => {
+    expect(pedalAusgang(120, null)).toBe(120);
+  });
+
+  it('läuft die Bewegung noch, vom Ziel – der zweite Tritt geht einen Teil weiter', () => {
+    const erster = pedalZiel(0, H, halte, 1);
+    expect(erster).toBe(250);
+    // Der Befund aus der Vorführung: unterwegs bei 177 kommt der zweite Tritt.
+    const laufend = { von: 0, ziel: erster };
+    const zweiter = pedalZiel(pedalAusgang(177, laufend), H, halte, 1);
+    expect(zweiter).toBe(500);
+    // Ohne das gemerkte Ziel fand der Tritt dieselbe Halte-Stelle noch einmal.
+    expect(pedalZiel(177, H, halte, 1)).toBe(250);
+  });
+
+  it('auch rückwärts: schnell vor und zurück landet wieder am Anfang', () => {
+    const laufend = { von: 250, ziel: 500 };
+    expect(pedalZiel(pedalAusgang(300, laufend), H, halte, -1)).toBe(250);
+    // Rückwärts unterwegs (von 750 nach 500), der nächste Rückwärts-Tritt geht zu 250.
+    expect(pedalZiel(pedalAusgang(640, { von: 750, ziel: 500 }), H, halte, -1)).toBe(250);
+  });
+
+  it('dreimal schnell = drei Teile', () => {
+    let laufend = null as { von: number; ziel: number } | null;
+    let oben = 0;
+    for (let i = 0; i < 3; i++) {
+      const ziel = pedalZiel(pedalAusgang(oben, laufend), H, halte, 1);
+      laufend = { von: oben, ziel };
+      oben += 10; // die Bewegung kommt kaum voran
+    }
+    expect(laufend?.ziel).toBe(750);
+  });
+
+  it('wer selbst woandershin gescrollt hat, für den gilt wieder die Scroll-Position', () => {
+    expect(pedalAusgang(900, { von: 0, ziel: 250 })).toBe(900);
+  });
+
+  it('angekommen: dann ist das Ziel die Stelle selbst', () => {
+    expect(pedalAngekommen(249, { von: 0, ziel: 250 })).toBe(true);
+    expect(pedalAngekommen(200, { von: 0, ziel: 250 })).toBe(false);
+  });
+});
+
+describe('Ende des Ablaufs (OS1)', () => {
+  it('platzUnten: so viel, dass die letzte Halte-Stelle oben ankommt – nicht mehr', () => {
+    // Inhalt 1000 hoch, letzter Teil beginnt bei 900: ohne Platz endet das Scrollen bei 400.
+    expect(platzUnten([0, 500, 900], 1000, H)).toBe(500);
+    // Der letzte Teil ist länger als der Bildschirm: kein Platz nötig.
+    expect(platzUnten([0, 200], 1000, H)).toBe(0);
+    expect(platzUnten([], 1000, H)).toBe(0);
+  });
+
+  it('pedalZiel: der ⅔-Schritt läuft nicht in den Platz unter dem Inhalt', () => {
+    // Inhalt endet bei Scroll-Position 400; ohne sichtbare Halte-Stelle bleibt es dort.
+    expect(pedalZiel(300, H, [0, 1500], 1, 400)).toBe(400);
+  });
+
+  it('pedalZiel: die letzte Halte-Stelle erreicht man trotzdem – und von dort geht es nicht zurück', () => {
+    expect(pedalZiel(500, H, [0, 500, 900], 1, 400)).toBe(900);
+    expect(pedalZiel(900, H, [0, 500, 900], 1, 400)).toBe(900);
+  });
+});
+
+describe('halteStellen (OS1)', () => {
+  it('Liedrolle: die mm aus dem Satzplan, umgerechnet', () => {
+    expect(halteStellen([{ oben: 100, pxProMm: 2, halteMm: [0, 30.2, 80] }])).toEqual([
+      100, 160, 260,
+    ]);
+  });
+
+  it('hochgeladenes Dokument: der Anfang jeder Seite', () => {
+    expect(
+      halteStellen([
+        { oben: 0, pxProMm: 2, halteMm: [0, 40] },
+        { oben: 400, pxProMm: 2, halteMm: null },
+        { oben: 960, pxProMm: 2, halteMm: null },
+      ]),
+    ).toEqual([0, 80, 400, 960]);
   });
 });

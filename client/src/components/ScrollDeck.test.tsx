@@ -46,9 +46,9 @@ function zeige(p: {
     ((r: PedalRichtung) => void) | null
   >;
   const positionRef: MutableRefObject<ScrollPosition> = { current: SCROLL_START };
-  render(
+  const deckMit = (pages: HTMLCanvasElement[]) => (
     <ScrollDeck
-      pages={p.pages ?? [seite(), seite()]}
+      pages={pages}
       loading={false}
       error={null}
       loadingLabel="lädt"
@@ -59,9 +59,15 @@ function zeige(p: {
       positionRef={positionRef}
       onTipp={p.onTipp}
       schrittRef={schrittRef}
-    />,
+    />
   );
-  return { schrittRef, deck: screen.getByTestId('scroll-deck') };
+  const { rerender } = render(deckMit(p.pages ?? [seite(), seite()]));
+  return {
+    schrittRef,
+    deck: screen.getByTestId('scroll-deck'),
+    /** Neuaufbau der Seiten (neue Leinwände, gleiche Maße) – wie nach neu geladenen Einstellungen. */
+    neuAufbauen: () => rerender(deckMit([seite(), seite()])),
+  };
 }
 
 // jsdom kann nicht zeichnen – die Leinwand bleibt leer, getestet wird hier nur, was um sie herum passiert.
@@ -92,18 +98,45 @@ describe('ScrollDeck – Anmerkungen wie beim Blättern', () => {
 });
 
 describe('ScrollDeck – Bedienung', () => {
-  it('Pedal ohne Halte-Stellen (hochgeladenes PDF): ein Schritt ist ⅔ der Höhe, vor und zurück', () => {
+  it('Pedal: ⅔ der Höhe, wo keine Halte-Stelle in Reichweite ist – und vom Ziel einer laufenden Bewegung (OS1)', () => {
+    // jsdom misst nichts: alles 5000 hoch, die Seiten beginnen bei 0 – die einzige Halte-Stelle liegt hinter uns.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(5000);
     const { schrittRef, deck } = zeige({});
     Object.defineProperty(deck, 'clientHeight', { value: 600 });
     Object.defineProperty(deck, 'scrollHeight', { value: 5000 });
     deck.scrollTop = 500;
     const ziele: number[] = [];
     deck.scrollTo = ((o: ScrollToOptions) => ziele.push(o.top ?? NaN)) as typeof deck.scrollTo;
+    // Die Bewegung kommt hier nie voran (scrollTo tut nichts): wie zwei Tritte kurz hintereinander.
+    schrittRef.current?.(1);
     schrittRef.current?.(1);
     schrittRef.current?.(-1);
     // ⅔ ist eine Entscheidung (Alwin, 14.10.2026: 85 % war zu weit) – deshalb die Zahl, nicht die Konstante.
-    // Teil für Teil (#609) gilt nur, wo es Halte-Stellen gibt (Liedrollen) – hier keine.
-    expect(ziele).toEqual([900, 100]);
+    expect(ziele).toEqual([900, 1300, 900]);
+    // Wer selbst scrollt (Finger), übernimmt: der nächste Tritt rechnet wieder von der Scroll-Position.
+    fireEvent.touchStart(deck, { touches: [{ clientY: 10 }] });
+    schrittRef.current?.(1);
+    expect(ziele.at(-1)).toBe(900);
+    // Für den Browser-Test lesbar: wo der Inhalt endet.
+    expect(deck.dataset.ende).toBe('4400');
+  });
+
+  it('ein Neuaufbau mit gleichen Maßen unterbricht einen laufenden Pedal-Schritt nicht (OS1)', () => {
+    const { schrittRef, deck, neuAufbauen } = zeige({});
+    Object.defineProperty(deck, 'clientHeight', { value: 600 });
+    deck.scrollTo = () => undefined;
+    deck.scrollTop = 500;
+    schrittRef.current?.(1);
+    neuAufbauen();
+    // Vorher setzte der Neuaufbau `scrollTop` hart auf die gemerkte Stelle – die weiche Bewegung war weg.
+    expect(deck.scrollTop).toBe(500);
+  });
+
+  it('ohne laufenden Pedal-Schritt stellt ein Neuaufbau die gemerkte Stelle her (wie bisher)', () => {
+    const { deck, neuAufbauen } = zeige({});
+    deck.scrollTop = 500;
+    neuAufbauen();
+    expect(deck.scrollTop).toBe(0);
   });
 
   it('ein Tipp aufs Blatt schaltet die Leisten', () => {

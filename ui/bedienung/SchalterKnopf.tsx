@@ -27,7 +27,11 @@ export function SchalterKnopf({
       onClick={onClick}
     >
       {children}
-      <Schalter an={an} />
+      {/* Eigene Hülle, damit ein gesperrter Knopf auch den Schalter blass zeichnen kann (die Klassen von `Schalter` sind
+          von hier aus nicht erreichbar). */}
+      <span className={styles.schalter}>
+        <Schalter an={an} />
+      </span>
     </button>
   );
 }

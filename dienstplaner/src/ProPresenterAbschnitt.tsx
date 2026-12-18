@@ -13,6 +13,7 @@ import {
 import type { PpSchalter } from './usePpSchalter';
 import { einstellungenFehlerText } from './einstellungenTexte';
 import { Erklaerung } from './Erklaerung';
+import karten from './EinstellungenKarten.module.scss';
 import styles from './ProPresenterAbschnitt.module.scss';
 
 /** So oft liest die Seite die Ablage nach – die Brücke meldet sich höchstens alle 2 Minuten. */
@@ -106,16 +107,19 @@ export function PpSchalterTeil({
 }) {
   return (
     <>
-      <div className={styles.schalter}>
-        <SchalterKnopf
-          an={z.wahl}
-          disabled={z.gesperrt || arbeitet}
-          onClick={() => z.setWahl(!z.wahl)}
-        >
-          ProPresenter schaltet die Live-Ansicht mit
-        </SchalterKnopf>
-        {!darfAendern && <p className={styles.leise}>Ändern dürfen nur Planer.</p>}
+      {/* In einer Karte wie jeder andere Schalter der Einstellungen (EO-3, Abnahme). */}
+      <div className={karten.karte}>
+        <div className={karten.kopf}>
+          <SchalterKnopf
+            an={z.wahl}
+            disabled={z.gesperrt || arbeitet}
+            onClick={() => z.setWahl(!z.wahl)}
+          >
+            ProPresenter schaltet die Live-Ansicht mit
+          </SchalterKnopf>
+        </div>
       </div>
+      {!darfAendern && <p className={styles.leise}>Ändern dürfen nur Planer.</p>}
       {z.stand?.fehler && (
         <>
           <p className={styles.fehler} role="alert">

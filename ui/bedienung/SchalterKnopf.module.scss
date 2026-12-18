@@ -20,3 +20,13 @@
     color: var(--text2);
   }
 }
+
+// Gesperrt sieht auch der Schalter gesperrt aus – sonst bleibt er kräftig blau und lädt zum Antippen ein (EO-3, Abnahme).
+.schalter {
+  display: flex;
+  flex-shrink: 0;
+
+  .zeile:disabled & {
+    opacity: 0.45;
+  }
+}

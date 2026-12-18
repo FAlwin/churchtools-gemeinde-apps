@@ -251,49 +251,58 @@ export function ErinnerungsplanAbschnitt({
                         )}
                         {p.art === 'nachFrist' && (
                           <>
-                            Nach der Frist
-                            <select
-                              className={karten.auswahl}
-                              aria-label="Wie oft nach der Frist"
-                              value={p.alleTage}
-                              disabled={aus}
-                              onChange={(ev) =>
-                                punkte(
-                                  mitGeaendertemPunkt(e.punkte, i, {
-                                    ...p,
-                                    alleTage: Number(ev.target.value),
-                                  }),
-                                )
-                              }
-                            >
-                              {bereich(GRENZEN.tage).map((n) => (
-                                <option key={n} value={n}>
-                                  {n === 1 ? 'jeden Tag' : `alle ${n} Tage`}
-                                </option>
-                              ))}
-                            </select>
-                            , höchstens
-                            <select
-                              className={karten.auswahl}
-                              aria-label="Höchstens wie viele Erinnerungen nach der Frist"
-                              value={p.hoechstens}
-                              disabled={aus}
-                              onChange={(ev) =>
-                                punkte(
-                                  mitGeaendertemPunkt(e.punkte, i, {
-                                    ...p,
-                                    hoechstens: Number(ev.target.value),
-                                  }),
-                                )
-                              }
-                            >
-                              {bereich(GRENZEN.hoechstens).map((n) => (
-                                <option key={n} value={n}>
-                                  {n}
-                                </option>
-                              ))}
-                            </select>
-                            -mal
+                            {/* Zwei Wortgruppen, die nie in sich umbrechen – so steht am Handy kein Komma am Zeilenanfang
+                                (EO-3, Abnahme). */}
+                            <span className={styles.gruppe}>
+                              Nach der Frist
+                              <span className={styles.mitKomma}>
+                                <select
+                                  className={karten.auswahl}
+                                  aria-label="Wie oft nach der Frist"
+                                  value={p.alleTage}
+                                  disabled={aus}
+                                  onChange={(ev) =>
+                                    punkte(
+                                      mitGeaendertemPunkt(e.punkte, i, {
+                                        ...p,
+                                        alleTage: Number(ev.target.value),
+                                      }),
+                                    )
+                                  }
+                                >
+                                  {bereich(GRENZEN.tage).map((n) => (
+                                    <option key={n} value={n}>
+                                      {n === 1 ? 'jeden Tag' : `alle ${n} Tage`}
+                                    </option>
+                                  ))}
+                                </select>
+                                ,
+                              </span>
+                            </span>
+                            <span className={styles.gruppe}>
+                              höchstens
+                              <select
+                                className={karten.auswahl}
+                                aria-label="Höchstens wie viele Erinnerungen nach der Frist"
+                                value={p.hoechstens}
+                                disabled={aus}
+                                onChange={(ev) =>
+                                  punkte(
+                                    mitGeaendertemPunkt(e.punkte, i, {
+                                      ...p,
+                                      hoechstens: Number(ev.target.value),
+                                    }),
+                                  )
+                                }
+                              >
+                                {bereich(GRENZEN.hoechstens).map((n) => (
+                                  <option key={n} value={n}>
+                                    {n}
+                                  </option>
+                                ))}
+                              </select>
+                              -mal
+                            </span>
                           </>
                         )}
                       </span>

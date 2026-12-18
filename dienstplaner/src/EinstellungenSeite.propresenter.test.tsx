@@ -128,7 +128,7 @@ describe('EinstellungenSeite – Schalter „ProPresenter schaltet mit“ (A17-3
     const s = await schalter();
     await waitFor(() => expect(an(s)).toBe(false));
     expect(s.disabled).toBe(true);
-    expect(s.parentElement?.textContent).toContain('Ändern dürfen nur Planer.');
+    expect(screen.getByText('Ändern dürfen nur Planer.')).toBeTruthy();
   });
 
   it('Lesefehler: gesperrt, Meldung und „Nochmal versuchen“', async () => {
@@ -172,9 +172,9 @@ describe('EinstellungenSeite – Schalter „ProPresenter schaltet mit“ (A17-3
 describe('EinstellungenSeite – ProPresenter kompakt (EO-3)', () => {
   it('Stand, Schalter und „Ändern dürfen nur Planer.“ stehen offen; die Erklärsätze erst unter „Wie funktioniert das?“', async () => {
     zeige({ darfAendern: false });
-    const s = await schalter();
+    await schalter();
     await screen.findByRole('list', { name: /Mac-mini-von-ECG/ });
-    expect(s.parentElement?.textContent).toContain('Ändern dürfen nur Planer.');
+    expect(screen.getByText('Ändern dürfen nur Planer.')).toBeTruthy();
     for (const p of PP_ERKLAERUNG) expect(screen.queryByText(p.text)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Wie funktioniert das?' }));
     for (const p of PP_ERKLAERUNG) expect(screen.getByText(p.text)).toBeTruthy();
@@ -183,7 +183,7 @@ describe('EinstellungenSeite – ProPresenter kompakt (EO-3)', () => {
   it('als Planer steht unter dem Schalter kein Satz mehr', async () => {
     zeige();
     const s = await schalter();
-    expect(s.parentElement?.textContent).not.toContain('Ändern dürfen nur Planer.');
+    expect(screen.queryByText('Ändern dürfen nur Planer.')).toBeNull();
     expect(s.parentElement?.textContent).not.toContain('springt „Jetzt“');
   });
 });

@@ -22,3 +22,17 @@
   align-items: center;
   gap: 4px 8px;
 }
+
+// „Nach der Frist [jeden Tag], höchstens [3] -mal“ in zwei Gruppen, die nur zwischeneinander umbrechen.
+.gruppe {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+// Das Komma klebt am Auswahlfeld davor.
+.mitKomma {
+  display: inline-flex;
+  align-items: center;
+}

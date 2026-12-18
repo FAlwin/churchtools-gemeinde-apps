@@ -5,7 +5,10 @@
  * von Trennbalken zu Trennbalken). Hier wird daraus die Lage in Bildpunkten, der aktuelle Teil und die Sprungleiste –
  * reine Rechnung, damit sie ohne Oberfläche geprüft werden kann.
  */
+import type { ChordProSection } from '@shared/types/index';
 import { kuerzelFuer } from '@shared/lieder/ablaufKuerzel';
+import { teileImFlow } from '@shared/lieder/chordpro';
+import type { AblaufAnzeige } from '@ui/lied/chordPdf';
 import { TRENNBALKEN } from '@ui/lied/blattMasse';
 import type { TeilBereich } from '@ui/lied/rollenAbbildung';
 
@@ -104,4 +107,67 @@ export function sprungKnoepfe(bereiche: readonly Bereich[], y: number): SprungKn
       aktiv: n === aktiv,
     };
   });
+}
+
+/** Ein Kürzel der Ablauf-Leiste im Lied-Menü (OS5, B3) – und welcher Teil der Rolle dazu gehört. */
+export interface AblaufChip {
+  /** Das Kürzel („V1“, „C“) – dieselbe Regel wie Sprungleiste und Kopfband (`kuerzelFuer`). */
+  text: string;
+  /** Der volle Name, für Screenreader und den Hinweis. */
+  name: string;
+  /** Stelle des Teils auf der Rolle (`Bereich.teil`) – wohin ein Tipp springt. */
+  teil: number;
+}
+
+/**
+ * **Die Ablauf-Leiste im Lied-Menü** (OS5, Entwurf 4 Variante B3, Kasten Punkt 13).
+ *
+ * - **Mit eigenem Ablauf** (`{flow}`): je Eintrag des Ablaufs ein Kürzel, Wiederholungen so oft, wie gesungen wird.
+ * - **Ohne**: die Teile in der Reihenfolge des Textes, jeder Name einmal („Teile · kein eigener Ablauf“).
+ *
+ * Wohin ein Tipp springt, hängt davon ab, wie die Rolle den Ablauf zeigt – sie folgt der persönlichen Wahl „Eigener
+ * Ablauf“ (OS2): Bei „Wie gesungen“ steht jeder Eintrag als eigener Teil da (Stelle im Ablauf), sonst steht jeder Teil
+ * einmal wie im Text (Stelle im Original, `index`). Ohne diese Unterscheidung landete der siebte Kürzel ins Leere.
+ * Welche Teile überhaupt zum Ablauf gehören, entscheidet `teileImFlow` – dieselbe Regel wie das Blatt.
+ */
+export function ablaufChips(
+  sections: readonly ChordProSection[],
+  flow: string | undefined,
+  anzeige: AblaufAnzeige,
+): { eigener: boolean; chips: AblaufChip[] } {
+  const imFlow = teileImFlow([...sections], flow);
+  if (imFlow.flow.length > 0) {
+    return {
+      eigener: true,
+      chips: imFlow.teile.map((t, j) => ({
+        text: kurz(t.label, t.index + 1),
+        name: t.label.trim() || `Teil ${t.index + 1}`,
+        teil: anzeige === 'gesungen' ? j : t.index,
+      })),
+    };
+  }
+  const gesehen = new Set<string>();
+  const chips: AblaufChip[] = [];
+  sections.forEach((s, index) => {
+    const name = s.label.trim();
+    const schluessel = name.toLowerCase();
+    if (name && gesehen.has(schluessel)) return;
+    if (name) gesehen.add(schluessel);
+    chips.push({ text: kurz(name, index + 1), name: name || `Teil ${index + 1}`, teil: index });
+  });
+  return { eigener: false, chips };
+}
+
+/**
+ * Wohin ein Kürzel aus dem Lied-Menü springt (OS5): die Oberkante des Teils `teil` auf der Seite `seite` – nur der
+ * Anfang des Teils, nie ein Stück hinter einem `----`. `null`, wenn es ihn dort nicht gibt (Dokument, Blatt noch im Bau).
+ */
+export function sprungZiel(
+  bereiche: readonly Bereich[],
+  seite: number,
+  teil: number,
+): number | null {
+  // `bereicheInPx` sortiert nach der Oberkante: Der Anfang eines Teils steht immer vor seinen Stücken hinter `----`.
+  const b = bereiche.find((x) => x.seite === seite && x.teil === teil);
+  return b ? b.y0 : null;
 }

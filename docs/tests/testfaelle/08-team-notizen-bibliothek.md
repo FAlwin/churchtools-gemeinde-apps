@@ -159,7 +159,8 @@ gleich das **Notenblatt** – die App zeigt danach Akkorde, ohne dass man etwas 
    Es öffnet sich **dieselbe Suche** wie im Ablauf (04.09.2026). Einen Titel tippen, den es bei euch
    gibt: Ein Tipp auf die Zeile **öffnet das Blatt** – kein Plus, keine Vorschau (nichts anzulegen).
    Einen Titel tippen, den es nirgends gibt, dann oben rechts **„Selbst eintippen"**: Das leere Formular
-   kommt **mit dem getippten Titel als Liedname**. Nur Kategorie wählen, anlegen. In der Erfolgsansicht
+   kommt **mit dem getippten Titel als Liedname**. Kategorie wählen, die **Tonart** antippen und im Fenster „Tonart
+   wählen“ (wie beim Transponieren, seit 18.12.2026 statt Eintippen) z. B. **G** wählen, anlegen. In der Erfolgsansicht
    steht jetzt **„Notenblatt schreiben"** (04.09.2026): Antippen öffnet den Editor **ohne
    Versionsname-Feld**, mit `{title: …}`, `{key: …}` und – falls eingetragen – `{ccli: …}` als Gerüst.
    Ein paar Zeilen tippen, **Speichern**: Der Editor schließt sich, der Satz heißt „… ist angelegt – mit
@@ -523,8 +524,11 @@ würde Tonart, Tempo und Länge löschen, und das ließe sich über die App nich
 1. **Liederheft** → beim Testlied auf den **Stift** tippen. Unter den Stammdaten steht
    **„Arrangements"** mit allen Arrangements; beim Standard steht „STANDARD". Unter dem Namen
    stehen Tonart, Tempo, Takt, Länge und – falls gesetzt – Quelle und Liednummer.
-2. **Ein Arrangement antippen** und **nur die Tonart** ändern, dann **Speichern**. In ChurchTools
-   nachsehen: Die Tonart ist neu, **Tempo, Takt, Länge und Beschreibung stehen unverändert da**.
+2. **Ein Arrangement antippen** und **nur die Tonart** ändern, dann **Speichern**. Die Tonart wird nicht
+   eingetippt: Ein Tipp auf das Feld öffnet **„Tonart wählen“** mit Dur und Moll – dasselbe Fenster wie beim
+   Transponieren, die aktuelle Tonart ist blau. Eine Tonart antippen → das Fenster schließt, das Feld zeigt sie;
+   „Ohne Tonart“ leert es. In ChurchTools nachsehen: Die Tonart ist neu, **Tempo, Takt, Länge und Beschreibung stehen
+   unverändert da**.
 3. Dasselbe Arrangement erneut öffnen, eine **Liednummer** eintippen, ohne eine Quelle zu wählen.
    Unter dem Feld steht der Hinweis, dass ChurchTools das nicht speichert, und **„Speichern" bleibt
    grau**. Eine **Quelle** wählen → der Hinweis ist weg, Speichern geht. Danach steht in ChurchTools
@@ -548,9 +552,9 @@ würde Tonart, Tempo und Länge löschen, und das ließe sich über die App nich
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/components/ArrangementSheet.tsx`, `client/src/components/ArrangementListe.tsx`, `ui/lied/arrangementFormular.ts`, `client/src/components/EditSongSheet.tsx`, `server/src/services/arrangementVerwaltung.ts`, `server/src/services/arrangementPayload.ts`, `server/src/services/ctSongSources.ts`, `server/src/services/ctWrite.ts`
+- **Betrifft:** `client/src/components/ArrangementSheet.tsx`, `ui/lied/TonartFeld.tsx`, `ui/lied/TonartFenster.tsx`, `client/src/components/ArrangementListe.tsx`, `ui/lied/arrangementFormular.ts`, `client/src/components/EditSongSheet.tsx`, `server/src/services/arrangementVerwaltung.ts`, `server/src/services/arrangementPayload.ts`, `server/src/services/ctSongSources.ts`, `server/src/services/ctWrite.ts`
 - **Automatisiert:** teilweise – `server/src/services/arrangementVerwaltung.test.ts` (beide Löschsperren, Quelle unbekannt, Liednummer ohne Quelle, Standardwechsel wird nachgesehen, unsinniges Tempo wird `null` statt `NaN`), `server/src/services/arrangementPayload.test.ts` (nichts nebenbei löschen, alle acht Felder, aus unsinnigem `bpm` gar kein Tempo), `ui/lied/arrangementFormular.test.ts` (Länge hin und zurück, nur Geändertes schicken, Tempo-Bereich gegen `@shared/tempo`), `client/src/components/ArrangementSheet.test.tsx` und `EditSongSheet.test.tsx` (welche Knöpfe wann); von Hand bleibt, dass ChurchTools die Werte wirklich so übernimmt und beim Schreiben nichts verliert
-- **Historie:** #396 (20.09.2026), gemessen mit `server/scripts/probe-arrangements.ts` und `-alt.ts`; Schritt 4b aus dem Code-Check (v2.25.1, 21.09.2026)
+- **Historie:** #396 (20.09.2026), gemessen mit `server/scripts/probe-arrangements.ts` und `-alt.ts`; Schritt 4b aus dem Code-Check (v2.25.1, 21.09.2026); Tonart wählen statt eintippen (Alwin, 18.12.2026, `ui/lied/TonartFeld.test.tsx`)
 
 </details>
 

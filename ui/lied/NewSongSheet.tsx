@@ -28,6 +28,7 @@ import { LIED_GRENZEN } from '@shared/types/index';
 import { FensterKnopf } from '../fenster/FensterKnopf';
 import { Sheet } from '../fenster/Sheet';
 import { FensterEbene } from '../fenster/FensterEbene';
+import { TonartFeld } from './TonartFeld';
 import { LiedSchonVorhanden } from './LiedSchonVorhanden';
 import { Icon } from '../icons/icons';
 import { CenterMessage } from '../bedienung/CenterMessage';
@@ -387,13 +388,8 @@ export function NewSongSheet({
                 Stammdaten haben sie deshalb nichts zu suchen. */}
             <div className={feld.field}>
               <span className={feld.label}>Tonart</span>
-              <input
-                className={feld.input}
-                placeholder="z. B. E"
-                value={formular.key}
-                maxLength={LIED_GRENZEN.key}
-                onChange={(e) => setzeFeld('key', e.target.value)}
-              />
+              {/* Wählen wie beim Transponieren, nicht eintippen (18.12.2026). */}
+              <TonartFeld wert={formular.key} onWaehle={(k) => setzeFeld('key', k)} leerErlaubt />
             </div>
 
             <div className={feld.field}>

@@ -49,7 +49,6 @@ describe('Formular der Zauberstab-Regeln', () => {
   it('Mindestwert über Höchstwert: Standard und Person', () => {
     expect(regelnAusEntwurf({ ...entwurfVon(mit({})), min: '3', max: '2' }).fehler.standard).toBe(
       FEHLER_MIN_UEBER_MAX,
-      FEHLER_ZEITRAUM,
     );
     const p = {
       ...entwurfVon(mit({ min: 0, max: 2 })),

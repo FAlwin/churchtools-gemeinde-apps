@@ -10,6 +10,7 @@ import {
   satzplaene,
 } from './chordPdf';
 import type { SetlistSong } from '@shared/types/index';
+import { TEIL_LUFT_OBEN, TEIL_LUFT_UNTEN, TRENNBALKEN } from './blattMasse';
 
 /**
  * #192: `chordPdf.ts` ist der Kern der App (ChordPro → A4-Seiten) und war bei 0 % Abdeckung – ein
@@ -447,11 +448,48 @@ describe('satzplaene – wo A4 und Rolle was stehen haben (#614)', () => {
     const { rolle } = satzplaene(teile(4, 9));
     expect(rolle.stuecke.map((s) => s.teil)).toEqual([0, 1, 2, 3]);
     for (let i = 1; i < rolle.stuecke.length; i++) {
-      // Zwischen zwei Teilen nur der Abstand – kein Seitenende.
+      // Zwischen zwei Teilen nur die Bühnen-Luft mit dem Trennbalken (OS2) – kein Seitenende.
       const abstand = rolle.stuecke[i].y0 - rolle.stuecke[i - 1].y1;
-      expect(abstand).toBeGreaterThan(0);
-      expect(abstand).toBeLessThan(10);
+      expect(abstand).toBeCloseTo(TEIL_LUFT_UNTEN + TRENNBALKEN + TEIL_LUFT_OBEN, 6);
     }
+  });
+
+  it('OS2: die Rolle kennt ihre Bereiche – Titel, jeder Teil, jedes ---- – lückenlos von Balken zu Balken', () => {
+    const { rolle, a4 } = satzplaene(
+      song({
+        chordpro: [
+          '{comment: Vers 1}',
+          '[C]Eins',
+          '[C]Zwei',
+          '----',
+          '[C]Drei',
+          '{comment: Chorus}',
+          '[G]Vier',
+        ].join('\n'),
+      }),
+    );
+    const t = rolle.teile!;
+    expect(t.map((b) => [b.teil, b.name, b.fort])).toEqual([
+      [-1, '', false],
+      [0, 'Vers 1', false],
+      [0, 'Vers 1', true],
+      [1, 'Chorus', false],
+    ]);
+    expect(t[0].y0).toBe(0);
+    for (let i = 1; i < t.length; i++) expect(t[i].y0).toBeCloseTo(t[i - 1].y1, 9);
+    // Unter jedem Balken die Luft, dann beginnt das Stück (Vers 1 ist am ---- geteilt).
+    const st = rolle.stuecke;
+    expect(st.map((s) => s.teil)).toEqual([0, 0, 1]);
+    expect(st[1].imTeil).toBeCloseTo(st[0].y1 - st[0].y0, 9);
+    for (let i = 1; i < t.length; i++)
+      expect(st[i - 1].y0).toBeCloseTo(t[i].y0 + TRENNBALKEN + TEIL_LUFT_OBEN, 9);
+    // Auf A4 wird ebenfalls geteilt, aber nichts verschoben: das zweite Stück schließt lückenlos an.
+    expect(a4.stuecke.map((s) => s.teil)).toEqual([0, 0, 1]);
+    expect(a4.stuecke[1].y0).toBeCloseTo(a4.stuecke[0].y1, 9);
+    expect(a4.teile).toBeUndefined();
+    // Zeilen: Überschrift + zwei Zeilen, dann (nach dem ----) eine, dann Überschrift + eine.
+    expect(rolle.zeilen).toHaveLength(6);
+    expect(a4.zeilen).toBeUndefined();
   });
 
   it('A4 mit einer Spalte: dieselben Stück-Höhen wie auf der Rolle (gleiche Umbrüche)', () => {

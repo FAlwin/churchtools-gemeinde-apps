@@ -14,7 +14,14 @@ import { VersionsFuss } from '../components/VersionsFuss';
 import { useVerwaltung } from '../hooks/useVerwaltung';
 import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
-import { getLiedansicht, setLiedansicht, type Liedansicht } from '../utils/devicePrefs';
+import {
+  getLiedansicht,
+  setLiedansicht,
+  setTeilFuerTeil,
+  type Liedansicht,
+} from '../utils/devicePrefs';
+import { useTeilFuerTeil, WEITERSCHALTEN_OPTIONS } from '../hooks/useTeilFuerTeil';
+import { Etikett } from '@ui/bedienung/Etikett';
 import { liedStart, setLiedStart, type LiedStart } from '../utils/standardAnsicht';
 import {
   ABLAUF_ANZEIGEN,
@@ -96,6 +103,7 @@ export function Settings({
   const verwaltung = useVerwaltung(site, isAdmin);
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
+  const teilFuerTeil = useTeilFuerTeil();
   const [start, setStartState] = useState(liedStart);
   const eigenerAblauf = useEigenerAblauf();
   const schrift = useAblaufSchrift();
@@ -175,7 +183,37 @@ export function Settings({
             />
           </div>
           <p className={styles.installHint}>
-            „Scrollen" zeigt die Lieder untereinander. Gilt nur für dieses Gerät.
+            „Scrollen“ geht Teil für Teil: Jeder Klick oder Tritt bringt den nächsten Teil nach
+            oben. Gilt nur für dieses Gerät.
+          </p>
+          {/* OS2 „Teil für Teil“: drei Einstellungen fürs Scrollen, je Gerät – auch im Liedblatt unter „Aussehen“. */}
+          <SchalterZeile
+            label="Nach dem Sprung aufleuchten"
+            neu
+            an={teilFuerTeil.aufleuchten}
+            onUmschalten={() => setTeilFuerTeil({ aufleuchten: !teilFuerTeil.aufleuchten })}
+          />
+          <SchalterZeile
+            label="Sprungleiste am Rand"
+            neu
+            an={teilFuerTeil.sprungleiste}
+            onUmschalten={() => setTeilFuerTeil({ sprungleiste: !teilFuerTeil.sprungleiste })}
+          />
+          <div className={styles.setRow}>
+            <span className={styles.setLabel}>
+              Weiterschalten <Etikett ton="blau">neu</Etikett>
+            </span>
+            <Segment
+              className={styles.themeSeg}
+              value={teilFuerTeil.weiterschalten}
+              ariaLabel="Weiterschalten"
+              options={WEITERSCHALTEN_OPTIONS}
+              onChange={(w) => setTeilFuerTeil({ weiterschalten: w })}
+            />
+          </div>
+          <p className={styles.installHint}>
+            Diese drei gelten bei „Scrollen“ und nur für dieses Gerät. „Sofort“ wirkt über Apple TV
+            oft ruhiger. Du findest sie auch im Liedblatt unter „Aussehen“.
           </p>
           {/* 30.10.2026: für Sängerinnen und Sänger – persönlich, auf allen Geräten (Konto-Einstellung). */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>

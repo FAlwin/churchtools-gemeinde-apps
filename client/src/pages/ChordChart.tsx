@@ -26,6 +26,8 @@ import { useAppVollbild } from '../hooks/useAppVollbild';
 import { Coachmarks } from '../components/Coachmarks';
 import {
   chartSchritte,
+  TEIL_FUER_TEIL_SCHRITTE,
+  TOUR_TEIL_FUER_TEIL,
   HINT_VOLLBILD,
   TOUR_CHART,
   isTourDone,
@@ -191,7 +193,8 @@ export function ChordChart({
 
   // Geführte Einführung Chart-Ansicht (#Onboarding, Gruppe 2): startet beim ersten Öffnen, sobald
   // die Seiten gerendert sind (dann existieren die hervorzuhebenden Elemente).
-  const [chartTour, setChartTour] = useState(false);
+  // Welche Einführung läuft: die ganze – oder nur das Neue von „Teil für Teil“ (OS2, `TOUR_TEIL_FUER_TEIL`).
+  const [chartTour, setChartTour] = useState<'ganz' | 'teil' | null>(null);
   // Anmerkungs-Farben: feste ECG-Palette (unten `DRAW_COLORS`), plus der freie Farbwähler in der
   // Leiste. Kein Weiß und kein Dunkelmodus-Wechsel – gezeichnet wird immer auf weißen PDF-Seiten.
   const [drawColor, setDrawColor] = useState('#0062ac'); // Standard-Anmerkungsfarbe: Blau
@@ -271,8 +274,10 @@ export function ChordChart({
 
   // Einführung Chart-Ansicht beim ersten Mal starten – erst wenn die Seiten fertig gerendert sind.
   useEffect(() => {
-    if (!pagesLoading && pages.length > 0 && !isTourDone(TOUR_CHART)) setChartTour(true);
-  }, [pagesLoading, pages.length]);
+    if (pagesLoading || pages.length === 0) return;
+    if (!isTourDone(TOUR_CHART)) setChartTour('ganz');
+    else if (scrollModus && !isTourDone(TOUR_TEIL_FUER_TEIL)) setChartTour('teil');
+  }, [pagesLoading, pages.length, scrollModus]);
 
   // Blättern/Ausrichtung/Tastatur. Tastatur-Navigation pausiert, solange Editor oder Zeichenmodus
   // offen sind (per Ref übergeben, weil `showEditor` erst unten aus dem Editor-Hook kommt).
@@ -938,10 +943,12 @@ export function ChordChart({
 
         {chartTour && (
           <Coachmarks
-            steps={chartSchritte(scrollModus)}
+            steps={chartTour === 'ganz' ? chartSchritte(scrollModus) : TEIL_FUER_TEIL_SCHRITTE}
             onClose={() => {
-              markTourDone(TOUR_CHART);
-              setChartTour(false);
+              if (chartTour === 'ganz') markTourDone(TOUR_CHART);
+              // Wer die ganze Einführung im Scroll-Modus gesehen hat, kennt „Teil für Teil“ schon.
+              if (chartTour === 'teil' || scrollModus) markTourDone(TOUR_TEIL_FUER_TEIL);
+              setChartTour(null);
             }}
           />
         )}

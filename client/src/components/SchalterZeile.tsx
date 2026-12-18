@@ -1,5 +1,6 @@
 import styles from '../pages/Settings.module.scss';
 import { Schalter } from '@ui/bedienung/Schalter';
+import { Etikett } from '@ui/bedienung/Etikett';
 
 interface SchalterZeileProps {
   /** Beschriftung links – zugleich der Name des Schalters für Screenreader. */
@@ -8,6 +9,8 @@ interface SchalterZeileProps {
   onUmschalten: () => void;
   /** Erklärung unter der Beschriftung (optional, z. B. im Teilen-Fenster). */
   hinweis?: string;
+  /** Kleines Etikett „neu“ neben der Beschriftung – für eine Einstellung, die gerade dazukam (OS2). */
+  neu?: boolean;
 }
 
 /**
@@ -20,7 +23,18 @@ interface SchalterZeileProps {
  * sind außerdem für Screenreader ein Ärgernis. Ein einziger Knopf braucht beides nicht. Der Schalter selbst ist
  * `Schalter` (#413) – derselbe wie in `LinksManager` und im Punkt-Fenster (`ui/ablauf/PunktFenster`).
  */
-export function SchalterZeile({ label, an, onUmschalten, hinweis }: SchalterZeileProps) {
+export function SchalterZeile({ label, an, onUmschalten, hinweis, neu }: SchalterZeileProps) {
+  const beschriftung = (
+    <span className={styles.setLabel}>
+      {label}
+      {neu && (
+        <>
+          {' '}
+          <Etikett ton="blau">neu</Etikett>
+        </>
+      )}
+    </span>
+  );
   return (
     <button
       type="button"
@@ -30,11 +44,11 @@ export function SchalterZeile({ label, an, onUmschalten, hinweis }: SchalterZeil
     >
       {hinweis ? (
         <span className={styles.textMitHinweis}>
-          <span className={styles.setLabel}>{label}</span>
+          {beschriftung}
           <span className={styles.zeilenHinweis}>{hinweis}</span>
         </span>
       ) : (
-        <span className={styles.setLabel}>{label}</span>
+        beschriftung
       )}
       <Schalter an={an} />
     </button>

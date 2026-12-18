@@ -176,6 +176,29 @@ describe('Einstellungen – Liedansicht (#551)', () => {
     expect(localStorage.getItem('worship:liedansicht')).toBe('scrollen');
   });
 
+  it('OS2: „Teil für Teil“ – drei Einstellungen dieses Geräts, gleich nach der Liedansicht', async () => {
+    const { getTeilFuerTeil, teilFuerTeilVergessen } = await import('../utils/devicePrefs');
+    localStorage.clear();
+    teilFuerTeilVergessen();
+    zeige();
+    const leuchten = screen.getByRole('button', { name: /Nach dem Sprung aufleuchten/ });
+    const leiste = screen.getByRole('button', { name: /Sprungleiste am Rand/ });
+    expect(leuchten.getAttribute('aria-pressed')).toBe('true');
+    expect(leiste.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(leuchten);
+    fireEvent.click(leiste);
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort' }));
+    expect(getTeilFuerTeil()).toEqual({
+      aufleuchten: false,
+      sprungleiste: false,
+      weiterschalten: 'sofort',
+    });
+    expect(leuchten.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText(/„Sofort“ wirkt über Apple TV oft ruhiger/)).toBeTruthy();
+    localStorage.clear();
+    teilFuerTeilVergessen();
+  });
+
   it('#1221: „Ablauf darstellen“ steht auf „Dezent“ und wählt Kürzel und Groß', async () => {
     const { ablaufSchrift, setAblaufSchrift } = await import('../utils/eigenerAblauf');
     setAblaufSchrift('dezent');

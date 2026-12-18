@@ -11,7 +11,17 @@ import { metaWerte } from '@shared/ct/chordproMeta';
 import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import type { Abbildung, Satzplan, Stueck } from './rollenAbbildung';
-import { KOPF_ABSTAND, MARGIN, PAGE_H, PAGE_W, spaltenBreite, spaltenX } from './blattMasse';
+import {
+  KOPF_ABSTAND,
+  MARGIN,
+  PAGE_H,
+  PAGE_W,
+  TEIL_LUFT_OBEN,
+  TEIL_LUFT_UNTEN,
+  TRENNBALKEN,
+  spaltenBreite,
+  spaltenX,
+} from './blattMasse';
 
 /** Optionen für die PDF-Erzeugung aus ChordPro (Issue: PDF-Export). */
 export interface ChordPdfOptions {
@@ -34,7 +44,8 @@ export interface ChordPdfOptions {
   /**
    * **Eine lange Seite statt A4** (Scroll-Modus, #607): eine Spalte, kein Seitenumbruch, die Seite ist
    * so hoch wie der Inhalt, die CCLI-Angabe steht direkt darunter. Keine Lücken mehr am Seitenende und
-   * zwischen Outro und Fußzeile (Rückmeldung Musik-Bereichsleiter, 17.10.2026).
+   * zwischen Outro und Fußzeile (Rückmeldung Musik-Bereichsleiter, 17.10.2026). Seit OS2 („Teil für Teil“)
+   * steht zwischen den Teilen und an jedem `----` die Bühnen-Luft (`TEIL_LUFT_UNTEN` … `TEIL_LUFT_OBEN`).
    */
   rolle?: boolean;
   /**
@@ -75,6 +86,9 @@ interface Protokoll extends Satzplan {
 function leeresProtokoll(): Protokoll {
   return { hoehe: 0, stuecke: [], weiterschalten: [], kopfEnde: 0, spalten: 1, seiten: 1 };
 }
+
+/** Von einem Trennbalken auf der Rolle bis zum nächsten Teil: Balken und Luft darunter (OS2). */
+const UEBER_DEM_TEIL = TRENNBALKEN + TEIL_LUFT_OBEN;
 
 const PT_TO_MM = 0.352777;
 // A4 Hochformat – Maße in `blattMasse.ts`, die Umrechnung der Anmerkungen nutzt dieselben (#614).
@@ -237,6 +251,18 @@ export function generateChordPdf(
     if (!o || y <= o.y0) return; // leeres Stück (Umbruch direkt am Anfang) – zählt nicht
     protokoll?.stuecke.push({ ...o, y1: y });
     imTeilLauf += y - o.y0;
+  }
+
+  // ── Bereiche und Zeilen der Rolle mitschreiben (OS2) ──
+  // Ein Bereich reicht von einem Trennbalken zum nächsten; der erste (Titelkopf) beginnt bei 0.
+  function bereichOeffnen(teil: number, name: string, fort: boolean, trenner: number) {
+    if (!rolle || !protokoll) return;
+    const t = (protokoll.teile ??= []);
+    if (t.length > 0) t[t.length - 1].y1 = trenner;
+    t.push({ teil, name, fort, y0: trenner, y1: trenner });
+  }
+  function zeileMerken(y0: number, y1: number) {
+    if (rolle && protokoll) (protokoll.zeilen ??= []).push({ y0, y1 });
   }
 
   function nextColumn() {
@@ -488,9 +514,12 @@ export function generateChordPdf(
   );
   y = kopf(true);
 
-  // Spalten beginnen unter dem Titelkopf UND unter dem Logo (nur Seite 1).
-  const startY = Math.max(y, logoBottom) + KOPF_ABSTAND;
+  // Spalten beginnen unter dem Titelkopf UND unter dem Logo (nur Seite 1). Auf der Rolle (OS2) unter dem Band und dem
+  // Logo die Bühnen-Luft mit dem ersten Trennbalken – A4 bleibt, wie es war (Anmerkungen!).
+  const ersterTrenner = Math.max(y, logoBottom) + TEIL_LUFT_UNTEN;
+  const startY = rolle ? ersterTrenner + UEBER_DEM_TEIL : Math.max(y, logoBottom) + KOPF_ABSTAND;
   y = startY;
+  bereichOeffnen(-1, '', false, 0);
   x = colX(0);
   if (protokoll) {
     protokoll.kopfEnde = startY;
@@ -597,10 +626,17 @@ export function generateChordPdf(
       if (chordDebt < 0) chordDebt = 0;
       cx += adv;
     });
+    zeileMerken(y, y + rowH);
     y += rowH;
   }
 
   sections.forEach((sec, teil) => {
+    // Auf der Rolle beginnt jeder Teil an einem Trennbalken (OS2): erst die Luft unter dem vorigen, dann der Balken.
+    if (rolle) {
+      if (teil > 0) y += TEIL_LUFT_UNTEN - sectionGap;
+      bereichOeffnen(teil, sec.label ?? '', false, teil > 0 ? y : ersterTrenner);
+      if (teil > 0) y += UEBER_DEM_TEIL;
+    }
     // Die Abschnitts-Transponierung hängt am Teil im ORIGINAL – auch wenn er im Flow wiederkehrt.
     const secSemi = semitones + (sectionSemitones?.[sec.index] ?? 0);
 
@@ -640,13 +676,25 @@ export function generateChordPdf(
       d.setFontSize(labelPt);
       d.setTextColor(...F.label);
       d.text(sec.label.toUpperCase(), x, y + labelPt * PT_TO_MM);
+      zeileMerken(y, y + labelH);
       y += labelH;
     }
     blocks.forEach((b, zeile) => {
       // Weiterschalt-Punkt `----` vor dieser Zeile (#609): Hier hält das Pedal auf der Rolle an. Die
       // Blöcke stehen 1:1 für `sec.lines`, deren Stellen `umbrueche` zählt. (Auf A4 kann die Zeile danach
       // noch in die nächste Spalte rutschen – gebraucht wird die Stelle nur auf der Rolle, die nie umbricht.)
-      if (sec.umbrueche?.includes(zeile)) protokoll?.weiterschalten.push({ seite: pageNo, y });
+      if (sec.umbrueche?.includes(zeile)) {
+        // Das Stück endet hier – auf A4 und auf der Rolle gleich (OS2): Auf der Rolle kommt nun Luft mit einem
+        // Trennbalken, und die Anmerkungen werden je Stück umgerechnet. Auf A4 rührt sich nichts.
+        stueckSchliessen();
+        if (rolle) {
+          y += TEIL_LUFT_UNTEN;
+          bereichOeffnen(teil, sec.label ?? '', true, y);
+        }
+        protokoll?.weiterschalten.push({ seite: pageNo, y });
+        if (rolle) y += UEBER_DEM_TEIL;
+        stueckOeffnen(teil);
+      }
       if ('gap' in b) {
         y += emptyGap;
         return;
@@ -700,6 +748,9 @@ export function generateChordPdf(
   if (protokoll) {
     protokoll.hoehe = (song.ccli || hinweis ? fussY + 2 : inhaltEnde) + MARGIN;
     protokoll.seiten = pageNo + 1;
+    // Der letzte Bereich endet wie jeder andere: Luft unter dem Teil (dort stünde der nächste Balken).
+    const t = protokoll.teile;
+    if (t && t.length > 0) t[t.length - 1].y1 = inhaltEnde + TEIL_LUFT_UNTEN;
   }
 
   return d;

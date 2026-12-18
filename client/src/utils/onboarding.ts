@@ -63,6 +63,14 @@ export const TOUR_TERMINE = 'termine-v4';
 export const TOUR_CHART = 'chart-v9';
 
 /**
+ * „Teil für Teil“ (OS2, 18.12.2026): „Scrollen“ geht jetzt Teil für Teil, mit Trennbalken, Markierung und Sprungleiste.
+ * Eigener Merker statt `chart-v10`: Nur wer auf diesem Gerät scrollt, bekommt die zwei Schritte beim nächsten Öffnen –
+ * wer blättert, hat nichts Neues und soll nicht die ganze Einführung noch einmal sehen. Läuft die ganze Einführung im
+ * Scroll-Modus (neue Nutzer), gilt dieser Merker mit als gesehen.
+ */
+export const TOUR_TEIL_FUER_TEIL = 'teil-fuer-teil-v1';
+
+/**
  * Einmaliger Hinweis, wenn die Leisten zum ersten Mal ausgeblendet werden (#319).
  *
  * Ohne ihn kann man feststecken: Mit ausgeblendeten Leisten ist auch der Zurück-Knopf weg, und
@@ -212,14 +220,29 @@ export const CHART_STEPS: CoachStep[] = [
  */
 export const CHART_SCHRITT_SCROLLEN: CoachStep = {
   selector: '[data-tour="chart-blaettern"]',
-  title: 'Scrollen',
-  body: 'Die Lieder stehen untereinander – wische nach oben und unten. Ein Pedal oder die Pfeiltasten holen den nächsten Teil des Lieds nach oben – lange Teile in Stücken. Ein Tipp aufs Blatt blendet die Leisten aus – dann hat das Blatt die ganze Fläche. Zum Blättern zurück: unter „Einstellungen“ bei „Liedansicht“.',
+  title: 'Teil für Teil',
+  body: 'Die Lieder stehen untereinander, über jedem Teil ein Balken. Ein Pedal oder die Pfeiltasten holen den nächsten Teil nach oben; passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter. Der blaue Strich links zeigt, wo ihr seid. Wischen geht weiterhin. Ein Tipp aufs Blatt blendet die Leisten aus – dann hat das Blatt die ganze Fläche. Zum Blättern zurück: unter „Einstellungen“ bei „Liedansicht“.',
+};
+
+/** Die Sprungleiste am Rand (OS2) – fehlt sie (ausgeblendet, nur Dokumente), überspringt `Coachmarks` den Schritt. */
+export const CHART_SCHRITT_SPRUNGLEISTE: CoachStep = {
+  selector: '[data-tour="sprungleiste"]',
+  title: 'Sprungleiste',
+  body: 'Am rechten Rand stehen die Teile des Lieds als Kürzel – ein Tipp springt hin, der Pfeil nach oben zum Liedanfang. Ausblenden, das Aufleuchten abschalten oder sofort statt gleitend weiterschalten: im Liedblatt unter „Aussehen“.',
 };
 
 /** Die Einführung der Chart-Ansicht passend zur Liedansicht dieses Geräts. */
 export function chartSchritte(scrollen: boolean): CoachStep[] {
-  return scrollen ? [CHART_SCHRITT_SCROLLEN, ...CHART_STEPS.slice(1)] : CHART_STEPS;
+  return scrollen
+    ? [CHART_SCHRITT_SCROLLEN, CHART_SCHRITT_SPRUNGLEISTE, ...CHART_STEPS.slice(1)]
+    : CHART_STEPS;
 }
+
+/** Nur das Neue von „Teil für Teil“ – für alle, die die Einführung schon kennen und auf diesem Gerät scrollen (OS2). */
+export const TEIL_FUER_TEIL_SCHRITTE: CoachStep[] = [
+  CHART_SCHRITT_SCROLLEN,
+  CHART_SCHRITT_SPRUNGLEISTE,
+];
 
 /** Gruppe 3 – Ablauf-Ansicht (beim ersten Öffnen eines Gottesdienstes). */
 export const SETLIST_STEPS: CoachStep[] = [

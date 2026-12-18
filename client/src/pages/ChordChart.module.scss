@@ -838,6 +838,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+// „Teil für Teil“ im Menü Aussehen (OS2): die Schalterzeilen der Einstellungen, enger.
+.menuSchalter > button {
+  padding: 8px 12px;
+}
+
 .menuLblRow {
   display: flex;
   align-items: baseline;

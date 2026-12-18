@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { halteStellen, pedalAngekommen, pedalAusgang, pedalZiel, platzUnten } from './pedalSchritt';
+import {
+  halteStellen,
+  pedalAngekommen,
+  pedalAusgang,
+  pedalZiel,
+  platzUnten,
+  zeilenStellen,
+} from './pedalSchritt';
 import { SCHRITT_ANTEIL } from './scrollPosition';
 
 /** Bildschirm 600 px hoch; ⅔ davon aus derselben Konstante wie die App. */
@@ -122,5 +129,60 @@ describe('halteStellen (OS1)', () => {
         { oben: 960, pxProMm: 2, halteMm: null },
       ]),
     ).toEqual([0, 80, 400, 960]);
+  });
+});
+
+describe('pedalZiel – passt ein Teil nicht, weiter an einer ganzen Zeile (OS2)', () => {
+  // Ein langer Teil ab 100: Zeilen à 80 px bis 1700, der nächste Teil (Balken) bei 1760.
+  const zeilen = Array.from({ length: 20 }, (_, i) => ({ y0: 100 + i * 80, y1: 180 + i * 80 }));
+  const halte = [0, 100, 1760];
+
+  it('vorwärts: die erste nicht ganz gelesene Zeile kommt nach oben', () => {
+    // Von 100 aus sind die Zeilen bis 660 ganz zu sehen (bis 700 der Bildschirm); 660–740 ist angeschnitten.
+    expect(pedalZiel(100, H, halte, 1, Infinity, zeilen)).toBe(660);
+    // Ohne Zeilen (Gegenprobe): wie bisher ⅔.
+    expect(pedalZiel(100, H, halte, 1)).toBe(100 + SCHRITT);
+  });
+
+  it('vorwärts: nichts wird übersprungen – Zeile für Zeile bis zum Balken des nächsten Teils', () => {
+    let oben = 100;
+    const ziele: number[] = [];
+    for (let i = 0; i < 6 && oben < 1760; i++) {
+      oben = pedalZiel(oben, H, halte, 1, Infinity, zeilen);
+      ziele.push(oben);
+    }
+    expect(ziele).toEqual([660, 1220, 1760]);
+    // Jede Zeile war einmal ganz zu sehen: die Ziele liegen an Zeilenanfängen bzw. am Balken.
+    for (const z of ziele.slice(0, -1)) expect(zeilen.some((r) => r.y0 === z)).toBe(true);
+  });
+
+  it('vorwärts: fehlt bis zum Balken nur Luft, geht es zum Balken – nicht ⅔ in die Luft', () => {
+    const kurz = [
+      { y0: 100, y1: 580 },
+      { y0: 900, y1: 980 },
+    ];
+    expect(pedalZiel(0, H, [0, 100, 660, 840], 1, Infinity, kurz)).toBe(100);
+    expect(pedalZiel(100, H, [0, 100, 760, 840], 1, Infinity, kurz)).toBe(760);
+  });
+
+  it('zurück: spiegelbildlich, an einer Zeile ausgerichtet – nicht über den Teil-Anfang hinaus', () => {
+    // Von 1220 zurück: die oberste Zeile, mit der 1220 noch auf den Bildschirm passt.
+    expect(pedalZiel(1220, H, halte, -1, Infinity, zeilen)).toBe(660);
+    expect(pedalZiel(660, H, halte, -1, Infinity, zeilen)).toBe(100);
+    // Ohne Zeilen (Gegenprobe): ⅔.
+    expect(pedalZiel(1220, H, halte, -1)).toBe(1220 - SCHRITT);
+  });
+
+  it('zeilenStellen: mm der Liedrolle in Bildpunkte, sortiert, nie angeschnitten gerundet', () => {
+    expect(
+      zeilenStellen([
+        { oben: 1000, pxProMm: 2, halteMm: [0], zeilenMm: [{ y0: 10.3, y1: 20.3 }] },
+        { oben: 0, pxProMm: 2, halteMm: [0], zeilenMm: [{ y0: 5, y1: 9 }] },
+        { oben: 500, pxProMm: 2, halteMm: null },
+      ]),
+    ).toEqual([
+      { y0: 10, y1: 18 },
+      { y0: 1020, y1: 1041 },
+    ]);
   });
 });

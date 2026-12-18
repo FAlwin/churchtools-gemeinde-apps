@@ -1,3 +1,4 @@
+import type { SatzZeile } from '@ui/lied/rollenAbbildung';
 import type { PedalRichtung } from './pedalTasten';
 import { SCHRITT_ANTEIL } from './scrollPosition';
 
@@ -16,6 +17,12 @@ const SPIEL = 2;
  * sortiert). `ende` (OS1): die größte Scroll-Position, an der noch Inhalt den Bildschirm füllt – ein
  * ⅔-Schritt läuft nicht in den Platz darunter (`platzUnten`), der ist nur dafür da, dass die letzte
  * Halte-Stelle oben ankommen kann. Ohne `ende` begrenzt der Browser.
+ *
+ * **Passt ein Teil nicht auf den Bildschirm** („Teil für Teil“, OS2, Bauplan-Entscheidung 2): Gibt es `zeilen` (die
+ * gesetzten Zeilen der Liedrolle, Scroll-Positionen), geht es an einer ganzen Zeile weiter – die erste Zeile, die noch
+ * nicht ganz zu sehen war, steht danach oben. Nichts wird übersprungen, keine Zeile oben angeschnitten. Zurück
+ * spiegelbildlich: so weit, dass die bisher oberste Zeile gerade noch ganz unten steht, an einer Zeile ausgerichtet.
+ * Nur ohne Zeilen (hochgeladenes PDF) bleibt der ⅔-Schritt.
  */
 export function pedalZiel(
   oben: number,
@@ -23,17 +30,35 @@ export function pedalZiel(
   halte: readonly number[],
   richtung: PedalRichtung,
   ende = Infinity,
+  zeilen: readonly SatzZeile[] = [],
 ): number {
   const schritt = Math.round(hoehe * SCHRITT_ANTEIL);
   if (richtung === 1) {
     const naechste = halte.find((h) => h > oben + SPIEL);
     if (naechste !== undefined && naechste <= oben + hoehe) return naechste;
+    // Die erste Zeile, deren Unterkante unter dem Bildschirm liegt – sie kommt nach oben (nie über `naechste` hinaus).
+    // Ist bis zur nächsten Halte-Stelle keine Zeile angeschnitten (nur Luft fehlt noch), dorthin.
+    if (zeilen.length > 0) {
+      const zeile = zeilen.find((z) => z.y0 > oben + SPIEL && z.y1 > oben + hoehe + SPIEL);
+      if (zeile && (naechste === undefined || zeile.y0 < naechste)) return zeile.y0;
+      if (naechste !== undefined) return naechste;
+    }
     // Nie rückwärts: steht man schon im Platz unter dem Inhalt (letzter Teil oben), bleibt es dort.
     return Math.min(oben + schritt, Math.max(oben, ende));
   }
   let vorige: number | undefined;
   for (const h of halte) if (h < oben - SPIEL) vorige = h;
-  return vorige !== undefined && vorige >= oben - hoehe ? vorige : Math.max(0, oben - schritt);
+  if (vorige !== undefined && vorige >= oben - hoehe) return vorige;
+  // Die oberste Zeile, mit der die bisher oberste noch auf den Bildschirm passt (nie über `vorige` hinaus).
+  const zeile = zeilen.find(
+    (z) =>
+      z.y0 >= oben - hoehe - SPIEL &&
+      z.y0 < oben - SPIEL &&
+      (vorige === undefined || z.y0 > vorige),
+  );
+  if (zeile) return zeile.y0;
+  if (zeilen.length > 0 && vorige !== undefined) return vorige;
+  return Math.max(0, oben - schritt);
 }
 
 /** Eine weiche Pedal-Bewegung, die vielleicht noch läuft: von wo nach wo. */
@@ -76,6 +101,8 @@ export interface HalteSeite {
    * Dokument (PDF, Bild), das keinen Satzplan hat.
    */
   halteMm: readonly number[] | null;
+  /** Die gesetzten Zeilen der Liedrolle in mm (OS2) – fehlt bei einem hochgeladenen Dokument. */
+  zeilenMm?: readonly SatzZeile[] | null;
 }
 
 /**
@@ -103,4 +130,20 @@ export function halteStellen(seiten: readonly HalteSeite[]): number[] {
 export function platzUnten(halte: readonly number[], inhalt: number, hoehe: number): number {
   if (halte.length === 0) return 0;
   return Math.max(0, Math.round(halte[halte.length - 1] + hoehe - inhalt));
+}
+
+/**
+ * **Die Zeilen aller Liedrollen** als Scroll-Positionen (OS2), sortiert – für „passt ein Teil nicht, weiter an einer
+ * ganzen Zeile“ (`pedalZiel`). Hochgeladene Dokumente haben keine.
+ */
+export function zeilenStellen(seiten: readonly HalteSeite[]): SatzZeile[] {
+  const out: SatzZeile[] = [];
+  for (const s of seiten)
+    for (const z of s.zeilenMm ?? [])
+      out.push({
+        // Abgerundet bzw. aufgerundet: lieber einen Bildpunkt Luft als eine angeschnittene Zeile.
+        y0: Math.floor(s.oben + z.y0 * s.pxProMm),
+        y1: Math.ceil(s.oben + z.y1 * s.pxProMm),
+      });
+  return out.sort((a, b) => a.y0 - b.y0);
 }

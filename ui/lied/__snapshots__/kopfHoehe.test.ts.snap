@@ -45,8 +45,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > langerTi
     ],
   ],
   "kopfEnde": 36.022,
-  "rolleHoehe": 403,
-  "rolleKopf": 36.022,
+  "rolleHoehe": 481,
+  "rolleKopf": 51.222,
   "seiten": 2,
 }
 `;
@@ -96,8 +96,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > langerTi
     ],
   ],
   "kopfEnde": 37.139,
-  "rolleHoehe": 566,
-  "rolleKopf": 37.139,
+  "rolleHoehe": 637,
+  "rolleKopf": 52.339,
   "seiten": 3,
 }
 `;
@@ -147,8 +147,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > langerTi
     ],
   ],
   "kopfEnde": 36.022,
-  "rolleHoehe": 403,
-  "rolleKopf": 36.022,
+  "rolleHoehe": 481,
+  "rolleKopf": 51.222,
   "seiten": 2,
 }
 `;
@@ -198,8 +198,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > langerTi
     ],
   ],
   "kopfEnde": 45.9,
-  "rolleHoehe": 640,
-  "rolleKopf": 45.9,
+  "rolleHoehe": 708,
+  "rolleKopf": 61.1,
   "seiten": 2,
 }
 `;
@@ -249,8 +249,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > langerTi
     ],
   ],
   "kopfEnde": 31.847,
-  "rolleHoehe": 399,
-  "rolleKopf": 31.847,
+  "rolleHoehe": 476,
+  "rolleKopf": 47.047,
   "seiten": 2,
 }
 `;
@@ -300,8 +300,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > langerTi
     ],
   ],
   "kopfEnde": 31.847,
-  "rolleHoehe": 399,
-  "rolleKopf": 31.847,
+  "rolleHoehe": 476,
+  "rolleKopf": 47.047,
   "seiten": 2,
 }
 `;
@@ -351,8 +351,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > langerTi
     ],
   ],
   "kopfEnde": 30.436,
-  "rolleHoehe": 349,
-  "rolleKopf": 30.436,
+  "rolleHoehe": 429,
+  "rolleKopf": 45.636,
   "seiten": 1,
 }
 `;
@@ -402,8 +402,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > nackt ·
     ],
   ],
   "kopfEnde": 31.847,
-  "rolleHoehe": 399,
-  "rolleKopf": 31.847,
+  "rolleHoehe": 476,
+  "rolleKopf": 47.047,
   "seiten": 2,
 }
 `;
@@ -453,8 +453,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > nackt ·
     ],
   ],
   "kopfEnde": 31.2,
-  "rolleHoehe": 560,
-  "rolleKopf": 31.2,
+  "rolleHoehe": 631,
+  "rolleKopf": 46.4,
   "seiten": 3,
 }
 `;
@@ -504,8 +504,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > nackt ·
     ],
   ],
   "kopfEnde": 31.847,
-  "rolleHoehe": 399,
-  "rolleKopf": 31.847,
+  "rolleHoehe": 476,
+  "rolleKopf": 47.047,
   "seiten": 2,
 }
 `;
@@ -555,8 +555,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > nackt ·
     ],
   ],
   "kopfEnde": 39.256,
-  "rolleHoehe": 633,
-  "rolleKopf": 39.256,
+  "rolleHoehe": 701,
+  "rolleKopf": 54.456,
   "seiten": 2,
 }
 `;
@@ -606,8 +606,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > nackt ·
     ],
   ],
   "kopfEnde": 27.672,
-  "rolleHoehe": 395,
-  "rolleKopf": 27.672,
+  "rolleHoehe": 472,
+  "rolleKopf": 42.872,
   "seiten": 2,
 }
 `;
@@ -657,8 +657,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > nackt ·
     ],
   ],
   "kopfEnde": 27.672,
-  "rolleHoehe": 395,
-  "rolleKopf": 27.672,
+  "rolleHoehe": 472,
+  "rolleKopf": 42.872,
   "seiten": 2,
 }
 `;
@@ -708,8 +708,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > nackt ·
     ],
   ],
   "kopfEnde": 27,
-  "rolleHoehe": 346,
-  "rolleKopf": 27,
+  "rolleHoehe": 426,
+  "rolleKopf": 42.2,
   "seiten": 1,
 }
 `;
@@ -759,8 +759,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > voll · 
     ],
   ],
   "kopfEnde": 36.022,
-  "rolleHoehe": 403,
-  "rolleKopf": 36.022,
+  "rolleHoehe": 481,
+  "rolleKopf": 51.222,
   "seiten": 2,
 }
 `;
@@ -810,8 +810,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > voll · 
     ],
   ],
   "kopfEnde": 37.139,
-  "rolleHoehe": 566,
-  "rolleKopf": 37.139,
+  "rolleHoehe": 637,
+  "rolleKopf": 52.339,
   "seiten": 3,
 }
 `;
@@ -861,8 +861,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > voll · 
     ],
   ],
   "kopfEnde": 36.022,
-  "rolleHoehe": 403,
-  "rolleKopf": 36.022,
+  "rolleHoehe": 481,
+  "rolleKopf": 51.222,
   "seiten": 2,
 }
 `;
@@ -912,8 +912,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > voll · 
     ],
   ],
   "kopfEnde": 45.9,
-  "rolleHoehe": 640,
-  "rolleKopf": 45.9,
+  "rolleHoehe": 708,
+  "rolleKopf": 61.1,
   "seiten": 2,
 }
 `;
@@ -963,8 +963,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > voll · 
     ],
   ],
   "kopfEnde": 31.847,
-  "rolleHoehe": 399,
-  "rolleKopf": 31.847,
+  "rolleHoehe": 476,
+  "rolleKopf": 47.047,
   "seiten": 2,
 }
 `;
@@ -1014,8 +1014,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > voll · 
     ],
   ],
   "kopfEnde": 31.847,
-  "rolleHoehe": 399,
-  "rolleKopf": 31.847,
+  "rolleHoehe": 476,
+  "rolleKopf": 47.047,
   "seiten": 2,
 }
 `;
@@ -1065,8 +1065,8 @@ exports[`Liedblatt: Text beginnt an derselben Stelle (Kopfband #1221) > voll · 
     ],
   ],
   "kopfEnde": 30.436,
-  "rolleHoehe": 349,
-  "rolleKopf": 30.436,
+  "rolleHoehe": 429,
+  "rolleKopf": 45.636,
   "seiten": 1,
 }
 `;

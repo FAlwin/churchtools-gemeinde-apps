@@ -38,6 +38,12 @@ const KEYS = {
   teilenMitAnmerkungen: 'worship:teilen-anmerkungen',
   /** Liedansicht: blättern oder scrollen (#551) – je Gerät, am Handy will man es vielleicht anders als am iPad. */
   liedansicht: 'worship:liedansicht',
+  /** „Teil für Teil“ (OS2): nach dem Sprung leuchtet der Teil kurz auf – `0` = aus, sonst an. */
+  aufleuchten: 'worship:teil-aufleuchten',
+  /** „Teil für Teil“ (OS2): Sprungleiste am rechten Rand – `0` = aus, sonst an. */
+  sprungleiste: 'worship:sprungleiste',
+  /** „Teil für Teil“ (OS2): weiterschalten `gleiten` (Vorgabe) oder `sofort`. */
+  weiterschalten: 'worship:weiterschalten',
   /** Für wen dieses Gerät zuletzt lief – erkennt den Personenwechsel ohne Abmelden (30.10.2026, `personenWechsel.ts`). */
   letztePerson: 'worship:letzte-person',
 } as const;
@@ -199,4 +205,50 @@ export function getLiedansicht(): Liedansicht {
 
 export function setLiedansicht(ansicht: Liedansicht): void {
   write('liedansicht', ansicht);
+}
+
+/**
+ * **„Teil für Teil“ – drei Einstellungen fürs Scrollen, je Gerät** (OS2, Bauplan Kasten Punkt 12): nach dem Sprung
+ * aufleuchten (Vorgabe an), Sprungleiste am Rand (Vorgabe an), weiterschalten Gleiten oder Sofort (Vorgabe Gleiten –
+ * „Sofort“ wirkt über Apple TV oft ruhiger). Sie stehen in den Einstellungen UND im Menü „Aussehen“ des Liedblatts;
+ * beide stellen denselben Wert um – EIN Schlüssel je Einstellung. Wer sie anzeigt, hört über `teilFuerTeilAbonnieren` mit.
+ */
+export interface TeilFuerTeil {
+  aufleuchten: boolean;
+  sprungleiste: boolean;
+  weiterschalten: 'gleiten' | 'sofort';
+}
+
+const teilHoerer = new Set<() => void>();
+let teilStand: TeilFuerTeil | null = null;
+
+/** Der Stand – derselbe Gegenstand, bis sich etwas ändert (für `useSyncExternalStore`). */
+export function getTeilFuerTeil(): TeilFuerTeil {
+  teilStand ??= {
+    aufleuchten: read('aufleuchten') !== '0',
+    sprungleiste: read('sprungleiste') !== '0',
+    weiterschalten: read('weiterschalten') === 'sofort' ? 'sofort' : 'gleiten',
+  };
+  return teilStand;
+}
+
+export function setTeilFuerTeil(neu: Partial<TeilFuerTeil>): void {
+  const stand = { ...getTeilFuerTeil(), ...neu };
+  if (neu.aufleuchten !== undefined) write('aufleuchten', neu.aufleuchten ? '1' : '0');
+  if (neu.sprungleiste !== undefined) write('sprungleiste', neu.sprungleiste ? '1' : '0');
+  if (neu.weiterschalten !== undefined) write('weiterschalten', neu.weiterschalten);
+  teilStand = stand;
+  for (const h of teilHoerer) h();
+}
+
+export function teilFuerTeilAbonnieren(h: () => void): () => void {
+  teilHoerer.add(h);
+  return () => {
+    teilHoerer.delete(h);
+  };
+}
+
+/** Nur für Tests: den gemerkten Stand vergessen (der Speicher ist neu befüllt). */
+export function teilFuerTeilVergessen(): void {
+  teilStand = null;
 }

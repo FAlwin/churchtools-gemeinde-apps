@@ -21,6 +21,7 @@ import {
   pedalAusgang,
   pedalZiel,
   platzUnten,
+  zeilenStellen,
   type HalteSeite,
   type PedalBewegung,
 } from '../utils/pedalSchritt';
@@ -36,6 +37,9 @@ import {
 } from '@ui/lied/rollenAbbildung';
 import { PAGE_W } from '@ui/lied/blattMasse';
 import { Spinner } from '@ui/bedienung/Spinner';
+import { Sprungleiste } from '@ui/lied/Sprungleiste';
+import { useTeilFuerTeil } from '../hooks/useTeilFuerTeil';
+import { bereichAn, bereicheInPx, sprungKnoepfe, type Bereich } from '../utils/teilFuerTeil';
 import deck from './PageDeck.module.scss';
 import styles from './ScrollDeck.module.scss';
 
@@ -131,6 +135,19 @@ export function ScrollDeck({
   const laufendMasse = useRef('');
   // Platz unter dem Ende des Ablaufs, damit der letzte Teil oben ankommen kann (OS1, `platzUnten`).
   const [platz, setPlatz] = useState(0);
+  // „Teil für Teil“ (OS2): die Bereiche der Liedrollen in Bildpunkten, welcher oben steht, welcher gerade aufleuchtet.
+  const teilFuerTeil = useTeilFuerTeil();
+  const einstellungRef = useLatestRef(teilFuerTeil);
+  const [bereiche, setBereiche] = useState<Bereich[]>([]);
+  const bereicheRef = useLatestRef(bereiche);
+  const [jetzt, setJetzt] = useState(-1);
+  const [blitz, setBlitz] = useState<{ i: number; n: number } | null>(null);
+  // Die Sprungleiste hält rechts Platz frei – sobald es im Ablauf überhaupt einen Lied-Teil gibt, damit die Breite
+  // beim Scrollen von einem Dokument in ein Lied nicht springt. Ausgeblendet: kein Platz (Bauplan OS2).
+  const mitRand = teilFuerTeil.sprungleiste && bereiche.length > 0;
+  // Wo im Bild die Seite oben stand, als Anteil ihrer Höhe – damit eine neue Breite (Sprungleiste an/aus) dieselbe
+  // Stelle zeigt. In Bildpunkten wäre sie nach dem Umrechnen verrutscht.
+  const anteilRef = useRef<{ seite: number; anteil: number } | null>(null);
 
   /** Höhe aller Seiten – ohne den Platz darunter. */
   const inhaltHoehe = (): number => inhaltRef.current?.offsetHeight ?? 0;
@@ -192,6 +209,11 @@ export function ScrollDeck({
       // „Ganz unten“ heißt: das Ende der Seiten ist zu sehen – der Platz darunter zählt nicht (OS1).
       const m = seiteInDerMitte(kanten, y, el.clientHeight, inhaltHoehe());
       positionRef.current = { seite: p, versatz: Math.max(0, y - oben(p)), mitte: m };
+      const h = seitenRefs.current[p]?.offsetHeight ?? 0;
+      anteilRef.current = h > 0 ? { seite: p, anteil: Math.max(0, y - oben(p)) / h } : null;
+      // Der aktuelle Teil (OS2): Ziel einer laufenden Bewegung zählt schon – sonst wanderte die Markierung durch
+      // jeden Teil, an dem das Gleiten vorbeikommt.
+      setJetzt(bereichAn(bereicheRef.current, laufend.current ? laufend.current.ziel : y));
       if (m !== gemeldet.current) {
         gemeldet.current = m;
         onSeiteRef.current(m);
@@ -205,13 +227,17 @@ export function ScrollDeck({
       el.removeEventListener('scroll', beimScrollen);
       if (rahmen) cancelAnimationFrame(rahmen);
     };
-  }, [onSeiteRef, positionRef]);
+  }, [onSeiteRef, positionRef, bereicheRef]);
 
   /**
    * Die Halte-Stellen des Pedals (#609) als Scroll-Positionen – die Regel steht in `halteStellen`: je
    * Liedrolle Titel, Teil-Anfänge und `----`, bei einem hochgeladenen Dokument der Anfang jeder Seite (OS1).
    */
   function haltePunkte(): number[] {
+    return halteStellen(halteSeiten());
+  }
+  /** Die Seiten, wie das Pedal sie braucht – Lage, Maßstab und aus dem Satzplan Halte-Stellen und Zeilen. */
+  function halteSeiten(): HalteSeite[] {
     const seiten: HalteSeite[] = [];
     pages.forEach((_, p) => {
       const box = seitenRefs.current[p];
@@ -221,11 +247,29 @@ export function ScrollDeck({
         oben: box.offsetTop,
         pxProMm: box.offsetWidth / PAGE_W,
         halteMm: abb ? pedalHalte(abb) : null,
+        zeilenMm: abb?.rolle.zeilen ?? null,
       });
     });
-    return halteStellen(seiten);
+    return seiten;
   }
   const halteRef = useLatestRef(haltePunkte);
+  const seitenRef = useLatestRef(halteSeiten);
+  /** Die Bereiche der Liedrollen in Bildpunkten (OS2) – Trennbalken, Markierung, Sprungleiste. */
+  function bereicheMessen(): Bereich[] {
+    const seiten = pages.flatMap((_, p) => {
+      const box = seitenRefs.current[p];
+      if (!box) return [];
+      return [
+        {
+          oben: box.offsetTop,
+          pxProMm: box.offsetWidth / PAGE_W,
+          teile: anmerkungFuer(p).abbildung?.rolle.teile ?? null,
+        },
+      ];
+    });
+    return bereicheInPx(seiten);
+  }
+  const bereicheMessenRef = useLatestRef(bereicheMessen);
 
   // Platz unter dem Ende des Ablaufs messen – beim Aufbau und sobald sich die Größe ändert (Drehen,
   // Rolle wächst für Anmerkungen, #626). Der Platz liegt außerhalb von `inhalt`, misst sich also nicht mit.
@@ -233,15 +277,49 @@ export function ScrollDeck({
     const el = rootRef.current;
     const inhalt = inhaltRef.current;
     if (!el || !inhalt) return;
-    const messen = () =>
+    const messen = () => {
       setPlatz(platzUnten(halteRef.current(), inhalt.offsetHeight, el.clientHeight));
+      const neu = bereicheMessenRef.current();
+      // Nur bei echter Änderung neu zeichnen – der Beobachter meldet sich auch bei gleichen Maßen.
+      setBereiche((alt) => (JSON.stringify(alt) === JSON.stringify(neu) ? alt : neu));
+      setJetzt(bereichAn(neu, el.scrollTop));
+    };
     messen();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(messen);
     ro.observe(el);
     ro.observe(inhalt);
     return () => ro.disconnect();
-  }, [halteRef, loading, pages]);
+  }, [halteRef, bereicheMessenRef, loading, pages]);
+
+  // Sprungleiste an oder aus: Das Blatt wird schmaler bzw. breiter, die Seiten niedriger bzw. höher. Dieselbe Stelle
+  // bleibt oben – VOR dem Zeichnen, damit nichts sichtbar springt.
+  const warMitRand = useRef(mitRand);
+  useLayoutEffect(() => {
+    if (warMitRand.current === mitRand) return;
+    warMitRand.current = mitRand;
+    const el = rootRef.current;
+    const a = anteilRef.current;
+    if (!el || !a) return;
+    laufend.current = null;
+    el.scrollTop = oben(a.seite) + a.anteil * (seitenRefs.current[a.seite]?.offsetHeight ?? 0);
+  }, [mitRand]);
+
+  /**
+   * Weiterschalten zu einer Stelle (OS2): gleitend oder sofort (Einstellung je Gerät; `prefers-reduced-motion` immer
+   * sofort). Ist „Aufleuchten“ an, leuchtet der Teil am Ziel kurz auf – damit alle sehen, wo es weitergeht.
+   */
+  function weiter(el: HTMLDivElement, ziel: number) {
+    laufend.current = { von: el.scrollTop, ziel };
+    laufendMasse.current = masse();
+    const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const sofort = ruhig || einstellungRef.current.weiterschalten === 'sofort';
+    el.scrollTo({ top: ziel, behavior: sofort ? 'auto' : 'smooth' });
+    const i = bereichAn(bereicheRef.current, ziel);
+    setJetzt(i);
+    if (einstellungRef.current.aufleuchten && i >= 0) setBlitz((b) => ({ i, n: (b?.n ?? 0) + 1 }));
+  }
+  const weiterRef = useLatestRef(weiter);
 
   // Pedal: Teil für Teil (#609) – zur nächsten Halte-Stelle, wenn sie schon zu sehen ist, sonst ⅔ weiter
   // (`pedalZiel`). Gerechnet wird vom Ziel einer noch laufenden Bewegung (OS1, `pedalAusgang`): zweimal
@@ -252,27 +330,31 @@ export function ScrollDeck({
       if (!el) return;
       const h = el.clientHeight;
       const halte = halteRef.current();
-      // Für den Browser-Test lesbar: wo das Pedal anhält (#609) und wo der Inhalt endet (OS1).
+      // Für den Browser-Test lesbar: wo das Pedal anhält (#609), wo der Inhalt endet (OS1) und die Zeilen (OS2).
       const ende = Math.max(0, inhaltHoehe() - h);
       el.dataset.halte = halte.join(',');
       el.dataset.ende = String(ende);
       const von = pedalAusgang(el.scrollTop, laufend.current);
       const amEnde = von + h >= inhaltHoehe() - 2;
       if (richtung === 1 && !amEnde) setMerker((m) => ({ top: von + h, n: (m?.n ?? 0) + 1 }));
+      // Passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter (OS2, `zeilen`).
+      const zeilen = zeilenStellen(seitenRef.current());
+      el.dataset.zeilen = zeilen.map((z) => `${z.y0}-${z.y1}`).join(',');
       // Nie über das hinaus, was der Browser scrollen kann – sonst käme die Bewegung nie „an“.
       const ziel = Math.min(
         Math.max(0, el.scrollHeight - h),
-        pedalZiel(von, h, halte, richtung, ende),
+        pedalZiel(von, h, halte, richtung, ende, zeilen),
       );
-      laufend.current = { von: el.scrollTop, ziel };
-      laufendMasse.current = masse();
-      const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      el.scrollTo({ top: ziel, behavior: ruhig ? 'auto' : 'smooth' });
+      weiterRef.current(el, ziel);
     };
     return () => {
       schrittRef.current = null;
     };
-  }, [schrittRef, halteRef]);
+  }, [schrittRef, halteRef, seitenRef, weiterRef]);
+
+  const knoepfe = sprungKnoepfe(bereiche, jetzt >= 0 ? bereiche[jetzt].y0 : -1);
+  const aktuell = jetzt >= 0 ? bereiche[jetzt] : null;
+  const blitzBereich = blitz ? bereiche[blitz.i] : undefined;
 
   return (
     <div ref={huelleRef} className={styles.huelle}>
@@ -314,7 +396,11 @@ export function ScrollDeck({
           </div>
         )}
         {!loading && (
-          <div ref={inhaltRef} className={styles.inhalt}>
+          <div
+            ref={inhaltRef}
+            className={`${styles.inhalt}${mitRand ? ' ' + styles.mitRand : ''}`}
+            data-testid="scroll-inhalt"
+          >
             {pages.map((src, p) => (
               <ScrollSeite
                 key={p}
@@ -339,6 +425,42 @@ export function ScrollDeck({
                 }}
               />
             ))}
+            {/* „Teil für Teil“ (OS2): Trennbalken, Markierung des aktuellen Teils, Aufleuchten nach dem Sprung. Nur in
+                der Anzeige – das Blatt selbst (Teilen, Drucken) bleibt, wie es ist. */}
+            {bereiche.map((b, i) =>
+              b.balken > 0 ? (
+                <div
+                  key={`b${i}`}
+                  className={styles.balken}
+                  style={{ top: b.y0, height: b.balken }}
+                  aria-hidden
+                />
+              ) : null,
+            )}
+            {aktuell && (
+              <div
+                className={styles.jetzt}
+                data-testid="teil-markierung"
+                style={{
+                  top: aktuell.y0 + aktuell.balken,
+                  height: aktuell.y1 - aktuell.y0 - aktuell.balken,
+                }}
+                aria-hidden
+              />
+            )}
+            {blitzBereich && blitz && (
+              <div
+                key={blitz.n}
+                className={styles.blitz}
+                data-testid="teil-blitz"
+                style={{
+                  top: blitzBereich.y0 + blitzBereich.balken,
+                  height: blitzBereich.y1 - blitzBereich.y0 - blitzBereich.balken,
+                }}
+                onAnimationEnd={() => setBlitz(null)}
+                aria-hidden
+              />
+            )}
             {merker && (
               <div
                 key={merker.n}
@@ -354,6 +476,17 @@ export function ScrollDeck({
           <div data-testid="platz-unten" style={{ height: platz }} aria-hidden />
         )}
       </div>
+      {/* Sprungleiste (OS2) – außerhalb der Scroll-Fläche, damit sie stehen bleibt; beim Malen nicht. */}
+      {mitRand && !malen && (
+        <Sprungleiste
+          knoepfe={knoepfe}
+          onSprung={(i) => {
+            const el = rootRef.current;
+            if (el)
+              weiter(el, Math.min(Math.max(0, el.scrollHeight - el.clientHeight), knoepfe[i].y));
+          }}
+        />
+      )}
       {/* Werkzeugleiste beim Malen – außerhalb der Scroll-Fläche, damit sie stehen bleibt. */}
       <div ref={setLeiste} className={styles.leiste} />
     </div>

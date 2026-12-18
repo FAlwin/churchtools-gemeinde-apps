@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TOUR_CHART } from '../client/src/utils/onboarding';
+import { TOUR_CHART, TOUR_TEIL_FUER_TEIL } from '../client/src/utils/onboarding';
 import { pedalZiel } from '../client/src/utils/pedalSchritt';
+import type { SatzZeile } from '../ui/lied/rollenAbbildung';
 import type { PedalRichtung } from '../client/src/utils/pedalTasten';
 
 /**
@@ -17,6 +18,8 @@ import type { PedalRichtung } from '../client/src/utils/pedalTasten';
 test.use({ viewport: { width: 390, height: 420 } });
 
 const deck = (page: Page) => page.getByTestId('scroll-deck');
+/** Beide Einführungen als gesehen – die ganze und die kurze zu „Teil für Teil“ (OS2), sonst läge sie über dem Blatt. */
+const TOUREN = [TOUR_CHART, TOUR_TEIL_FUER_TEIL];
 
 async function scrollTop(page: Page): Promise<number> {
   return deck(page).evaluate((el) => Math.round(el.scrollTop));
@@ -52,24 +55,40 @@ async function halteStellen(page: Page): Promise<number[]> {
 async function tritt(page: Page, taste: string, richtung: PedalRichtung) {
   const vorher = await scrollTop(page);
   await page.keyboard.press(taste);
-  const { halte, hoehe, ende, max } = await geometrie(page);
-  const soll = Math.min(max, pedalZiel(vorher, hoehe, halte, richtung, ende));
+  const { halte, hoehe, ende, max, zeilen } = await geometrie(page);
+  const soll = Math.min(max, pedalZiel(vorher, hoehe, halte, richtung, ende, zeilen));
   expect(await ruhig(page)).toBe(soll);
-  return { vorher, nachher: soll, halte, hoehe };
+  return { vorher, nachher: soll, halte, hoehe, zeilen, max };
 }
 
 /**
  * Was die Ansicht beim letzten Tritt gerechnet hat: Halte-Stellen, wo der Inhalt endet (`data-ende`, OS1 –
- * ein ⅔-Schritt läuft nicht in den Platz darunter) und wie weit der Browser scrollen kann.
+ * ein ⅔-Schritt läuft nicht in den Platz darunter), die gesetzten Zeilen (`data-zeilen`, OS2 – passt ein Teil nicht
+ * aufs Bild, geht es an einer ganzen Zeile weiter) und wie weit der Browser scrollen kann.
  */
 async function geometrie(page: Page) {
   const halte = await halteStellen(page);
-  const { hoehe, ende, max } = await deck(page).evaluate((el) => ({
+  const { hoehe, ende, max, roh } = await deck(page).evaluate((el) => ({
     hoehe: el.clientHeight,
     ende: Number(el.dataset.ende ?? Infinity),
     max: el.scrollHeight - el.clientHeight,
+    roh: el.dataset.zeilen ?? '',
   }));
-  return { halte, hoehe, ende, max };
+  const zeilen: SatzZeile[] = roh
+    .split(',')
+    .filter(Boolean)
+    .map((z) => {
+      const [y0, y1] = z.split('-').map(Number);
+      return { y0, y1 };
+    });
+  return { halte, hoehe, ende, max, zeilen };
+}
+
+/** Wie breit das Blatt ist – mit Sprungleiste (OS2) hält es rechts Platz frei. */
+async function blattBreite(page: Page): Promise<number> {
+  return page
+    .getByTestId('scroll-inhalt')
+    .evaluate((el) => el.clientWidth - parseFloat(getComputedStyle(el).paddingRight));
 }
 
 /** Steht in diesen Zeilen der Scroll-Fläche (linke Hälfte der ersten Rolle) dunkle Schrift? */
@@ -90,10 +109,10 @@ async function schriftZwischen(page: Page, y0: number, y1: number): Promise<bool
 }
 
 test('Scrollen: Rollen untereinander, Pedal, Tipp, Lied-Punkt', async ({ page }) => {
-  await page.addInitScript((tour: string) => {
-    localStorage.setItem(`worship:onboard-${tour}`, '1');
+  await page.addInitScript((touren: string[]) => {
+    for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
     localStorage.setItem('worship:liedansicht', 'scrollen');
-  }, TOUR_CHART);
+  }, TOUREN);
   await page.goto('/?demo=chart');
 
   // Die Seiten stehen untereinander, jede so breit wie der Bildschirm, ohne Lücke.
@@ -110,6 +129,10 @@ test('Scrollen: Rollen untereinander, Pedal, Tipp, Lied-Punkt', async ({ page })
       },
     )
     .toBe(true);
+  // Jede so breit wie das Blatt: der Bildschirm ohne den Rand für die Sprungleiste (OS2).
+  const breite = await blattBreite(page);
+  expect(breite).toBeGreaterThan(300);
+  expect(breite).toBeLessThan(390);
   const seiten = await deck(page).evaluate((el) =>
     [...el.querySelectorAll('canvas')].map((c) => {
       const box = c.parentElement!;
@@ -123,7 +146,7 @@ test('Scrollen: Rollen untereinander, Pedal, Tipp, Lied-Punkt', async ({ page })
   for (let i = 1; i < seiten.length; i++) {
     // nahtlos (±1 px: offsetTop/offsetHeight runden je für sich)
     expect(Math.abs(seiten[i].top - (seiten[i - 1].top + seiten[i - 1].h))).toBeLessThanOrEqual(1);
-    expect(seiten[i].w).toBe(390);
+    expect(seiten[i].w).toBe(breite);
   }
   await expect(kopfTitel(page)).toContainText('Großer Gott');
 
@@ -169,10 +192,10 @@ test('Scrollen: Rollen untereinander, Pedal, Tipp, Lied-Punkt', async ({ page })
 test('zweimal schnell = zwei Teile, auch zurück und mit den Pfeilen unten (OS1)', async ({
   page,
 }) => {
-  await page.addInitScript((tour: string) => {
-    localStorage.setItem(`worship:onboard-${tour}`, '1');
+  await page.addInitScript((touren: string[]) => {
+    for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
     localStorage.setItem('worship:liedansicht', 'scrollen');
-  }, TOUR_CHART);
+  }, TOUREN);
   await page.goto('/?demo=chart');
   await expect
     .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
@@ -183,9 +206,9 @@ test('zweimal schnell = zwei Teile, auch zurück und mit den Pfeilen unten (OS1)
   await tritt(page, 'ArrowDown', 1);
   await deck(page).evaluate((el) => el.scrollTo({ top: 0, behavior: 'auto' }));
   expect(await ruhig(page)).toBe(0);
-  const { halte, hoehe, ende, max } = await geometrie(page);
+  const { halte, hoehe, ende, max, zeilen } = await geometrie(page);
   const ziel = (von: number, r: PedalRichtung) =>
-    Math.min(max, pedalZiel(von, hoehe, halte, r, ende));
+    Math.min(max, pedalZiel(von, hoehe, halte, r, ende, zeilen));
   const eins = ziel(0, 1);
   const zwei = ziel(eins, 1);
   // Die Demo-Teile passen auf den Bildschirm: zwei echte Teil-Sprünge, kein ⅔-Schritt.
@@ -212,10 +235,10 @@ test('zweimal schnell = zwei Teile, auch zurück und mit den Pfeilen unten (OS1)
 });
 
 test('am Ende des Ablaufs kommt auch der letzte Teil oben an (OS1)', async ({ page }) => {
-  await page.addInitScript((tour: string) => {
-    localStorage.setItem(`worship:onboard-${tour}`, '1');
+  await page.addInitScript((touren: string[]) => {
+    for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
     localStorage.setItem('worship:liedansicht', 'scrollen');
-  }, TOUR_CHART);
+  }, TOUREN);
   await page.goto('/?demo=chart');
   await expect
     .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
@@ -250,14 +273,17 @@ test('am Ende des Ablaufs kommt auch der letzte Teil oben an (OS1)', async ({ pa
 test.describe('langes Lied, niedriges Fenster', () => {
   // So niedrig, dass ein Teil (neun Zeilen) nicht mehr auf den Bildschirm passt – und so schmal wie ein
   // kleines Handy: Dort war der Abstand über einem Teil kleiner als die Luft (feste 8 px), und oben schaute
-  // ein Streifen der Zeile davor herein (Alwin 19.10.2026).
-  test.use({ viewport: { width: 320, height: 300 } });
+  // ein Streifen der Zeile davor herein (Alwin 19.10.2026). Seit OS2 hält das Blatt rechts Platz für die Sprungleiste
+  // frei und wird schmaler – bei 300 px Höhe passten die Teile dann wieder aufs Bild; deshalb 250.
+  test.use({ viewport: { width: 320, height: 250 } });
 
-  test('Pedal: lange Teile in ⅔-Schritten, hält am ---- (#609)', async ({ page }) => {
-    await page.addInitScript((tour: string) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
+  test('Pedal: lange Teile Zeile für Zeile, keine angeschnitten, hält am ---- (#609, OS2)', async ({
+    page,
+  }) => {
+    await page.addInitScript((touren: string[]) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:liedansicht', 'scrollen');
-    }, TOUR_CHART);
+    }, TOUREN);
     await page.goto('/?demo=chart&lied=lang');
     await expect
       .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
@@ -272,23 +298,42 @@ test.describe('langes Lied, niedriges Fenster', () => {
     // Ein Lied: Titel, sechs Teile, ein ---- in Vers 3.
     expect(erster.halte).toHaveLength(8);
     const trenner = erster.halte[4];
+    // Voraussetzung: Mindestens ein Teil ist höher als das Bild – sonst prüft der Test die Zeilen-Schritte gar nicht.
+    const abstaende = erster.halte.slice(1).map((h, i) => h - erster.halte[i]);
+    expect(Math.max(...abstaende)).toBeGreaterThan(erster.hoehe);
     // Vers 1 oben – vom Titelkopf darüber kein Streifen an der Kante.
     expect(erster.nachher).toBe(erster.halte[1]);
     expect(await schriftZwischen(page, erster.nachher, erster.nachher + 1)).toBe(false);
 
     const ziele: number[] = [erster.nachher];
-    let zweiDrittel = 0;
-    for (let i = 0; i < 40; i++) {
+    let zeilenSchritte = 0;
+    for (let i = 0; i < 60; i++) {
       const t = await tritt(page, 'ArrowDown', 1);
       if (t.nachher === t.vorher) break; // am Ende
-      expect(t.nachher - t.vorher).toBeLessThanOrEqual(t.hoehe);
-      if (!t.halte.includes(t.nachher)) zweiDrittel++;
+      // Keine Zeile, die noch nicht ganz zu sehen war, rutscht oben hinaus. Weiter als ein Bildschirm geht es nur, wenn
+      // dazwischen bloß Luft liegt (die nächste Halte-Stelle liegt knapp darunter).
+      expect(
+        // 2 px Spiel wie in `pedalZiel` – die Zeilen-Rahmen überlappen um Ober- und Unterlängen.
+        t.zeilen.some((z) => z.y0 >= t.vorher && z.y0 < t.nachher && z.y1 > t.vorher + t.hoehe + 2),
+      ).toBe(false);
+      // Ganz unten: Der Browser scrollt nicht weiter – der Rest des letzten Teils steht dann ganz auf dem Bild.
+      if (t.nachher === t.max) {
+        ziele.push(t.nachher);
+        break;
+      }
+      if (!t.halte.includes(t.nachher)) {
+        // Mitten im Teil: oben steht der Anfang einer Zeile – und zwar der ersten, die vorher nicht ganz zu sehen war.
+        zeilenSchritte++;
+        const zeile = t.zeilen.find((z) => z.y0 === t.nachher);
+        expect(zeile).toBeTruthy();
+        expect(zeile!.y1).toBeGreaterThan(t.vorher + t.hoehe);
+      }
       // An einer Halte-Stelle schneidet die Kante keine Zeile an – weder über einem Teil noch am ----.
       else expect(await schriftZwischen(page, t.nachher, t.nachher + 1)).toBe(false);
       ziele.push(t.nachher);
     }
-    // Die Teile sind länger als der Bildschirm: Es gab ⅔-Schritte – und trotzdem hielt das Pedal am ----.
-    expect(zweiDrittel).toBeGreaterThan(0);
+    // Die Teile sind länger als der Bildschirm: Es gab Schritte Zeile für Zeile – und trotzdem hielt das Pedal am ----.
+    expect(zeilenSchritte).toBeGreaterThan(0);
     expect(ziele).toContain(trenner);
   });
 });
@@ -299,10 +344,10 @@ test.describe('iPad quer', () => {
   test('eine Seite in voller Breite statt zwei nebeneinander – und nur ein Lied sichtbar', async ({
     page,
   }) => {
-    await page.addInitScript((tour: string) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
+    await page.addInitScript((touren: string[]) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:liedansicht', 'scrollen');
-    }, TOUR_CHART);
+    }, TOUREN);
     await page.goto('/?demo=chart');
     await expect
       .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
@@ -312,7 +357,7 @@ test.describe('iPad quer', () => {
     const breiten = await deck(page).evaluate((el) =>
       [...el.querySelectorAll('canvas')].map((c) => c.parentElement!.offsetWidth),
     );
-    expect(new Set(breiten)).toEqual(new Set([1180]));
+    expect(new Set(breiten)).toEqual(new Set([await blattBreite(page)]));
     // Beim Blättern wären hier zwei Lieder sichtbar (in der Leiste hinterlegt) – im Scroll-Modus eins.
     await expect(
       page.getByRole('navigation', { name: 'Lieder im Ablauf' }).locator('[class*="liedSichtbar"]'),
@@ -330,8 +375,8 @@ test.describe('iPad quer', () => {
 
 test('Anmerkungen vom Blättern erscheinen auf der Rolle (#614)', async ({ page }) => {
   // Ein Textfeld auf A4-Seite 1 von „Großer Gott" (Demo-Lied 999001), unten im Refrain.
-  await page.addInitScript((tour: string) => {
-    localStorage.setItem(`worship:onboard-${tour}`, '1');
+  await page.addInitScript((touren: string[]) => {
+    for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
     localStorage.setItem('worship:liedansicht', 'scrollen');
     localStorage.setItem(
       'worship_docdraw_song999001_a999001_voriginal_0_text',
@@ -339,7 +384,7 @@ test('Anmerkungen vom Blättern erscheinen auf der Rolle (#614)', async ({ page 
         { id: 1, fx: 0.7, fy: 0.25, text: 'leise!', color: '#d92d20', sizeCqh: 1.5, bold: true },
       ]),
     );
-  }, TOUR_CHART);
+  }, TOUREN);
   await page.goto('/?demo=chart');
   await expect(deck(page)).toBeVisible({ timeout: 30_000 });
   const text = deck(page).getByText('leise!');
@@ -361,10 +406,10 @@ test('Anmerkungen vom Blättern erscheinen auf der Rolle (#614)', async ({ page 
 test('Malen auf der Rolle: ein Strich landet auf der A4-Seite und bleibt sichtbar (#608)', async ({
   page,
 }) => {
-  await page.addInitScript((tour: string) => {
-    localStorage.setItem(`worship:onboard-${tour}`, '1');
+  await page.addInitScript((touren: string[]) => {
+    for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
     localStorage.setItem('worship:liedansicht', 'scrollen');
-  }, TOUR_CHART);
+  }, TOUREN);
   await page.goto('/?demo=chart');
   await expect
     .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
@@ -445,12 +490,12 @@ test('Stift an auf der Rolle: eigene Texte im Lied bleiben – auf der A4-Seite 
     { id: 4, fx: 0.5, fy: 0.3, text: 'Bleib da', color: '#d92d20', sizeCqh: 1.2 },
   ]);
   await page.addInitScript(
-    ({ tour, seite, text }) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
+    ({ touren, seite, text }) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:liedansicht', 'scrollen');
       localStorage.setItem(`${seite}_text`, text);
     },
-    { tour: TOUR_CHART, seite: SEITE, text },
+    { touren: TOUREN, seite: SEITE, text },
   );
   await page.goto('/?demo=chart');
   await expect
@@ -470,10 +515,10 @@ test.describe('mit Touch', () => {
   test.use({ hasTouch: true });
 
   test('Text auf der Rolle: landet als Textfeld auf der A4-Seite (#608)', async ({ page }) => {
-    await page.addInitScript((tour: string) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
+    await page.addInitScript((touren: string[]) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:liedansicht', 'scrollen');
-    }, TOUR_CHART);
+    }, TOUREN);
     await page.goto('/?demo=chart');
     await expect
       .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
@@ -499,13 +544,22 @@ test.describe('mit Touch', () => {
         { timeout: 5_000 },
       )
       .toContain('leise!');
-    // Auf der A4-Seite steht er, wo er auf der Rolle stand – in A4-Anteilen (die Rolle ist kürzer).
+    // Auf der A4-Seite steht er weiter oben als auf der Rolle – die hat seit OS2 mehr Luft zwischen den Teilen.
     const fy = await page.evaluate(
       () =>
         JSON.parse(localStorage.getItem('worship_docdraw_song999001_a999001_voriginal_0_text')!)[0]
           .fy,
     );
-    const mm = ((box.y + 100 - box.y) * 210) / box.width;
-    expect(fy).toBeCloseTo(mm / 297, 2);
+    const mm = (100 * 210) / box.width;
+    expect(fy).toBeGreaterThan(0);
+    expect(fy).toBeLessThan(mm / 297);
+    // Und der Weg zurück stimmt: Nach dem Neuladen zeigt die Rolle ihn wieder genau dort, wo er getippt wurde.
+    const vorher = (await deck(page).getByText('leise!').boundingBox())!;
+    await page.reload();
+    const text = deck(page).getByText('leise!');
+    await expect(text).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(async () => Math.round((await text.boundingBox())!.y))
+      .toBe(Math.round(vorher.y));
   });
 });

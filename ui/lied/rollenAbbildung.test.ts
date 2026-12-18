@@ -4,7 +4,6 @@ import { satzplaene } from './chordPdf';
 import {
   a4NachRolle,
   kerneAufSeite,
-  HALTE_LUFT,
   pedalHalte,
   rollenUnterkante,
   rolleNachA4,
@@ -15,7 +14,7 @@ import {
   textAufRolle,
   type Abbildung,
 } from './rollenAbbildung';
-import { KOPF_ABSTAND, PAGE_H, PAGE_W } from './blattMasse';
+import { PAGE_H, PAGE_W, TEIL_LUFT_OBEN, TEIL_LUFT_UNTEN, TRENNBALKEN } from './blattMasse';
 import type { SetlistSong } from '@shared/types/index';
 
 /**
@@ -324,7 +323,7 @@ describe('rahmenAufKernen – wo das Lasso auf der Rolle ablegen darf (#615)', (
   });
 });
 
-describe('pedalHalte – wo das Pedal auf der Rolle anhält (#609)', () => {
+describe('pedalHalte – wo das Pedal auf der Rolle anhält (#609, OS2)', () => {
   // Drei Teile, im zweiten ein Weiterschalt-Punkt nach der zweiten Zeile.
   const MIT_TRENNER = lied(
     [
@@ -341,50 +340,32 @@ describe('pedalHalte – wo das Pedal auf der Rolle anhält (#609)', () => {
     ].join('\n'),
   );
 
-  it('Titel, jeder Teil-Anfang und der ---- – in dieser Reihenfolge', () => {
+  it('Titel, jeder Teil und der ---- – jeweils am Trennbalken, in dieser Reihenfolge', () => {
     const a = abb({}, MIT_TRENNER);
     const halte = pedalHalte(a);
-    const teilAnfaenge = a.rolle.stuecke.filter((s) => s.imTeil === 0).map((s) => s.y0);
-    expect(teilAnfaenge).toHaveLength(3);
-    expect(a.rolle.weiterschalten).toHaveLength(1);
+    expect(halte).toEqual(a.rolle.teile!.map((t) => t.y0));
     expect(halte).toHaveLength(5);
     expect(halte[0]).toBe(0);
-    // Ein Teil-Anfang samt Luft darüber, der ---- genau an seiner Zeile.
-    for (const [i, y0] of [teilAnfaenge[0], teilAnfaenge[1]].entries()) {
-      expect(halte[i + 1]).toBeLessThan(y0);
-      expect(halte[i + 1]).toBeGreaterThanOrEqual(y0 - HALTE_LUFT);
-    }
     expect(halte[3]).toBe(a.rolle.weiterschalten[0].y);
-    expect(halte[4]).toBeLessThan(teilAnfaenge[2]);
   });
 
-  // Alwin 19.10.2026: Über Vers 1 schaute ein Streifen der Tonart-Zeile herein – die Luft (feste 8 px) war
-  // auf dem Handy größer als der Abstand zum Kopf. Geprüft am echten Satz, kleinste und große Schrift.
+  // Die Luft über und unter jedem Balken: Steht ein Teil oben, ist von dem davor nichts mehr zu sehen (Alwin
+  // 19.10.2026: „ein Streifen der Zeile davor schaut herein“) – geprüft am echten Satz, kleine und große Schrift.
   it.each([8, 11, 20])(
-    'die Luft über einem Teil reicht nie über die Mitte des Abstands zum Kopf bzw. Teil davor (%ipt)',
+    'über jeder Halte-Stelle endet der Teil davor mit voller Luft (%ipt)',
     (fontPt) => {
       const a = satzplaene(MIT_TRENNER, { fontPt });
       const halte = pedalHalte(a);
-      const enden = [a.rolle.kopfEnde - KOPF_ABSTAND, ...a.rolle.stuecke.map((s) => s.y1)];
-      for (const s of a.rolle.stuecke.filter((st) => st.imTeil === 0)) {
-        const davor = Math.max(...enden.filter((e) => e <= s.y0));
-        const mitte = (davor + s.y0) / 2;
-        // Genau eine Halte-Stelle gehört zu diesem Teil: zwischen der Mitte des Abstands und dem Teil.
-        expect(halte.filter((h) => h >= mitte - 1e-9 && h < s.y0)).toHaveLength(1);
-        expect(halte.filter((h) => h > davor && h < mitte - 1e-9)).toEqual([]);
+      // Unter dem Titelkopf: dieselbe Luft bis zum ersten Teil.
+      expect(a.rolle.kopfEnde - halte[1]).toBeCloseTo(TRENNBALKEN + TEIL_LUFT_OBEN, 6);
+      for (const h of halte.slice(2)) {
+        const davor = Math.max(...a.rolle.stuecke.filter((s) => s.y1 <= h).map((s) => s.y1));
+        expect(h - davor).toBeCloseTo(TEIL_LUFT_UNTEN, 6);
+        const danach = Math.min(...a.rolle.stuecke.filter((s) => s.y0 >= h).map((s) => s.y0));
+        expect(danach - h).toBeCloseTo(TRENNBALKEN + TEIL_LUFT_OBEN, 6);
       }
     },
   );
-
-  it('der ---- liegt im Chorus, zwei Zeilen unter seinem Anfang', () => {
-    const a = abb({}, MIT_TRENNER);
-    const chorus = a.rolle.stuecke.find((s) => s.teil === 1)!;
-    const w = a.rolle.weiterschalten[0].y;
-    expect(w).toBeGreaterThan(chorus.y0);
-    expect(w).toBeLessThan(chorus.y1);
-    // Überschrift + zwei Zeilen von drei liegen darüber – also mehr als die Hälfte des Chorus.
-    expect(w - chorus.y0).toBeGreaterThan((chorus.y1 - chorus.y0) / 2);
-  });
 
   it('kehrt ein Teil im Flow wieder, hält es bei jedem Vorkommen – samt seinem ----', () => {
     const text = `{flow: Vers 1, Chorus, Vers 1, Chorus}\n${MIT_TRENNER.chordpro}`;
@@ -400,6 +381,50 @@ describe('pedalHalte – wo das Pedal auf der Rolle anhält (#609)', () => {
     const a = abb();
     expect(a.rolle.weiterschalten).toEqual([]);
     expect(pedalHalte(a)).toHaveLength(1 + 6);
+  });
+
+  it('ohne Bereiche (älterer Satzplan) nur der Anfang', () => {
+    const a = abb();
+    expect(pedalHalte({ ...a, rolle: { ...a.rolle, teile: undefined } })).toEqual([0]);
+  });
+});
+
+describe('---- mitten im Teil (OS2): Anmerkungen darunter verrutschen nicht', () => {
+  const lang = lied(
+    [
+      '{comment: Vers 1}',
+      ...Array(5).fill('[C]Zeile mit [G]Text'),
+      '----',
+      ...Array(5).fill('[C]Zeile mit [G]Text'),
+      '{comment: Chorus}',
+      '[G]Vier',
+    ].join('\n'),
+  );
+
+  it('ein Punkt unter dem ---- landet auf derselben Zeile der Rolle – trotz der Luft dazwischen', () => {
+    const a = abb({}, lang);
+    const st = streifen(a);
+    const [, a4Unten] = a.a4.stuecke.filter((s) => s.teil === 0);
+    const [, rolleUnten] = a.rolle.stuecke.filter((s) => s.teil === 0);
+    // Gegenprobe zur alten Rechnung (Teil-Anfang + imTeil): sie läge um die Luft zu hoch.
+    const alt = a.rolle.stuecke[0].y0 + a4Unten.imTeil;
+    expect(rolleUnten.y0 - alt).toBeCloseTo(TEIL_LUFT_UNTEN + TRENNBALKEN + TEIL_LUFT_OBEN, 6);
+    for (const dy of [0.5, 5, a4Unten.y1 - a4Unten.y0 - 0.5]) {
+      const z = a4NachRolle(st, a4Unten.seite, 30, a4Unten.y0 + dy)!;
+      expect(z.art).toBe('kern');
+      expect(z.y).toBeCloseTo(rolleUnten.y0 + dy, 6);
+      // Und zurück auf dieselbe A4-Stelle.
+      expect(rolleNachA4(st, 30, z.y)!.y).toBeCloseTo(a4Unten.y0 + dy, 6);
+    }
+  });
+
+  it('in der Luft um den Balken steht kein Kern – das Lasso legt dort nicht ab', () => {
+    const a = abb({}, lang);
+    const st = streifen(a);
+    const balken = a.rolle.teile!.find((t) => t.fort)!.y0;
+    expect(rahmenAufKernen(st, { x: 20, y: balken, w: 60, h: TRENNBALKEN })).toBe(false);
+    // Ein Text dort wird beim Speichern an den nächsten Kern geklemmt (wie rechts neben 2 Spalten).
+    expect(rolleNachA4(st, 30, balken)).not.toBeNull();
   });
 });
 

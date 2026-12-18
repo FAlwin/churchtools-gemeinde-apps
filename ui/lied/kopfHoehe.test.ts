@@ -10,6 +10,10 @@ import { generateChordPdf, satzplaene, type ChordPdfOptions } from './chordPdf';
  * ALLEN Blättern daneben. Deshalb steht hier eine Momentaufnahme, aufgenommen mit dem Kopf VOR dem Kopfband: wo jedes
  * Stück jedes Teils auf A4 und auf der Rolle liegt, wo der Kopf endet, wie hoch die Rolle ist. Ändert sich das, ist es
  * kein Schönheitsfehler, sondern verschobene Anmerkungen – die Momentaufnahme NICHT einfach neu schreiben.
+ *
+ * Einmal bewusst neu geschrieben (OS2 „Teil für Teil“, 18.12.2026): NUR `rolleKopf` und `rolleHoehe` – die Rolle hat
+ * jetzt Bühnen-Luft zwischen den Teilen. Alle A4-Lagen sind unverändert; die Rolle zeigt die Anmerkungen je Stück
+ * umgerechnet (`rollenAbbildung.ts`), sie verrutschen dadurch nicht.
  */
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';

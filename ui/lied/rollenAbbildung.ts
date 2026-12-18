@@ -17,15 +17,7 @@
  *
  * Alle Angaben in mm; die Rolle ist so breit wie A4.
  */
-import {
-  KOPF_ABSTAND,
-  MARGIN,
-  PAGE_H,
-  PAGE_W,
-  COL_GAP,
-  spaltenBreite,
-  spaltenX,
-} from './blattMasse';
+import { MARGIN, PAGE_H, PAGE_W, COL_GAP, spaltenBreite, spaltenX } from './blattMasse';
 
 /** Ein zusammenhängender Lauf eines Teils in einer Spalte einer Seite. */
 export interface Stueck {
@@ -41,6 +33,27 @@ export interface Stueck {
   imTeil: number;
 }
 
+/**
+ * Ein Bereich der Rolle von Trennbalken zu Trennbalken („Teil für Teil“, OS2): der Titelkopf (`teil` −1), ein Teil
+ * oder – bei `fort` – das, was ein `----` innerhalb eines Teils abtrennt. `y0` ist die Oberkante des Balkens darüber
+ * (beim Titel 0), `y1` die des nächsten (beim letzten Bereich das Ende der Rolle). Daraus entstehen Halte-Stellen,
+ * Trennbalken, die Markierung des aktuellen Teils und die Sprungleiste.
+ */
+export interface TeilBereich {
+  teil: number;
+  /** Überschrift des Teils, wie im Text (leer, wenn er keine hat). */
+  name: string;
+  fort: boolean;
+  y0: number;
+  y1: number;
+}
+
+/** Eine gesetzte Zeile der Rolle (Überschrift oder Akkord- plus Textzeile), in mm. */
+export interface SatzZeile {
+  y0: number;
+  y1: number;
+}
+
 /** Was ein Satz-Durchlauf über die Lage der Teile weiß. */
 export interface Satzplan {
   stuecke: Stueck[];
@@ -53,6 +66,10 @@ export interface Satzplan {
   kopfEnde: number;
   spalten: number;
   seiten: number;
+  /** Nur auf der Rolle (OS2): die Bereiche von Trennbalken zu Trennbalken, von oben nach unten. */
+  teile?: TeilBereich[];
+  /** Nur auf der Rolle (OS2): jede gesetzte Zeile – „passt ein Teil nicht, weiter an einer ganzen Zeile“. */
+  zeilen?: SatzZeile[];
 }
 
 /** A4-Satz und Rollen-Satz desselben Lieds. */
@@ -82,10 +99,17 @@ export interface Streifen {
   art: 'kern' | 'luecke';
 }
 
-/** Wo der Teil `teil` auf der Rolle beginnt. */
-function rollenAnfang(abb: Abbildung, teil: number): number {
-  const s = abb.rolle.stuecke.find((r) => r.teil === teil);
-  return s ? s.y0 - s.imTeil : abb.rolle.kopfEnde;
+/**
+ * Wo eine Stelle eines Teils auf der Rolle steht: `imTeil` mm nach seinem Anfang, die Luft an einem `----` nicht
+ * mitgezählt (OS2). Gesucht wird das Rollen-Stück, in dem diese Stelle liegt – an einem `----` sind A4 und Rolle
+ * gleich geteilt, ein A4-Stück liegt also immer ganz in einem Rollen-Stück.
+ */
+function rollenStelle(abb: Abbildung, teil: number, imTeil: number): number {
+  const eigene = abb.rolle.stuecke.filter((r) => r.teil === teil);
+  if (eigene.length === 0) return abb.rolle.kopfEnde + imTeil;
+  let r = eigene[0];
+  for (const x of eigene) if (x.imTeil <= imTeil + 1e-6) r = x;
+  return r.y0 + (imTeil - r.imTeil);
 }
 
 /** Waagerechter Bereich einer A4-Spalte – bis zur Mitte des Zwischenraums, außen bis zum Rand. */
@@ -145,7 +169,7 @@ export function streifen(abb: Abbildung): Streifen[] {
       // Über dem ersten Stück (oberer Rand ab Seite 2): gehört zur Lücke davor.
       luecke(oben, hier[0].y0, verschiebung);
       hier.forEach((s, i) => {
-        const ziel = rollenAnfang(abb, s.teil) + s.imTeil;
+        const ziel = rollenStelle(abb, s.teil, s.imTeil);
         out.push({
           seite,
           quelle: { x: x0, y: s.y0, w: x1 - x0, h: s.y1 - s.y0 },
@@ -383,33 +407,13 @@ export function rahmenAufKernen(liste: Streifen[], r: Rechteck, raster = 6): boo
   return true;
 }
 
-/** Luft über einem angesprungenen Teil (mm, #609) – die Überschrift klebt nicht an der Kante. */
-export const HALTE_LUFT = 2;
-
 /**
- * **Wo das Pedal auf der Rolle anhält** (#609, Alwin 17.10.2026: „Teil für Teil“): der Titel (Anfang der
- * Rolle), der Anfang jedes Teils und jeder Weiterschalt-Punkt `----` – sortiert, in mm von oben, als
- * Oberkante des Bildschirms. Ein Teil, der im Flow wiederkehrt, hält bei jedem Vorkommen.
- *
- * Über einem Teil bleibt `HALTE_LUFT` frei, höchstens aber die Hälfte des Abstands zum Teil davor bzw. zum
- * Titelkopf – sonst schaut dessen letzte Zeile als Streifen herein (Alwin 19.10.2026). In mm, damit die
- * Luft mit der Bildschirmbreite wächst und schrumpft wie der Abstand selbst; feste Bildpunkte waren auf
- * schmalen Handys größer als der Abstand. Am `----` stoßen zwei Zeilen aneinander: dort keine Luft.
+ * **Wo das Pedal auf der Rolle anhält** („Teil für Teil“, OS2; vorher #609): an der Oberkante jedes Bereichs – der
+ * Titel (Anfang der Rolle), jeder Teil und jedes `----`, jeweils mit dem Trennbalken oben am Bildschirm und der Luft
+ * darunter. Ein Teil, der im Ablauf wiederkehrt, hält bei jedem Vorkommen. Sortiert, in mm von oben.
  */
 export function pedalHalte(abb: Abbildung): number[] {
-  const { rolle } = abb;
-  // Die Rolle hat eine Spalte: Davor steht das Stück mit dem größten Ende darüber, sonst der Titelkopf.
-  const ueber = (y0: number) =>
-    Math.max(
-      rolle.kopfEnde - KOPF_ABSTAND,
-      ...rolle.stuecke.filter((s) => s.y1 <= y0).map((s) => s.y1),
-    );
-  const stellen = [
-    0,
-    ...rolle.stuecke
-      .filter((s) => s.imTeil === 0)
-      .map((s) => s.y0 - Math.min(HALTE_LUFT, (s.y0 - ueber(s.y0)) / 2)),
-    ...rolle.weiterschalten.map((w) => w.y),
-  ];
-  return [...new Set(stellen)].sort((a, b) => a - b);
+  const teile = abb.rolle.teile;
+  if (!teile || teile.length === 0) return [0];
+  return [...new Set([0, ...teile.map((t) => t.y0)])].sort((a, b) => a - b);
 }

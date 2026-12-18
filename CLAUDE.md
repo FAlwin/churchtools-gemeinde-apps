@@ -1002,7 +1002,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
-- **`dienstplan-v2.7.0` (17.12.2026) = Zauberstab-Regeln, Plätze sperren, Auswertung (Z1-1 bis Z1-3 #1382/#1384/#1387, Z2
+- **`dienstplan-v2.7.0` (18.12.2026) = Zauberstab-Regeln, Plätze sperren, Auswertung (Z1-1 bis Z1-3 #1382/#1384/#1387, Z2
   #1392/#1394, Z6 #1389/#1390/#1393/#1396/#1397/#1398, EO-1 #1395, #1391, #1366).** Zauberstab-Regeln je Dienstgruppe
   (`shared/dienstplan/zauberstab.ts`), Sperren (der Zauberstab lässt gesperrte Plätze frei), „Auswertung“ statt „Wer wie oft?“ mit
   Statistik (`shared/dienstplan/statistik.ts`, `statistikTermine.ts`), Einstellungen als Übersicht mit Unterseiten, Filter „Alle |

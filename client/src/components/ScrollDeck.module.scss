@@ -39,7 +39,7 @@
 // Sprungleiste an (OS2): Das Blatt hält rechts Platz frei – Papierfarbe, damit es wie ein Rand des Blatts wirkt.
 .mitRand {
   padding-right: var(--sprung-rand);
-  background: #fff;
+  background: var(--papier-grund);
 }
 
 // „Teil für Teil“ (OS2, Entwurf 4): Trennbalken zwischen den Teilen – in der Luft, die die Rolle dafür lässt.

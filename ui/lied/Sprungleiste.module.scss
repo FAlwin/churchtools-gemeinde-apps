@@ -1,0 +1,44 @@
+@use '../design/mixins' as *;
+
+// Sprungleiste am rechten Rand (OS2, Entwurf 4): senkrecht, mittig, eigene Scroll-Fläche wenn es eng wird.
+// Die Breite steht in `--sprung-rand` (ScrollDeck hält dem Blatt genau so viel Platz frei).
+.leiste {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  width: var(--knopf-hoehe);
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 6px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.knopf {
+  @include auswahlKnopf;
+  pointer-events: auto;
+  flex: none;
+  width: 100%;
+  min-height: var(--knopf-hoehe);
+  padding: 0 2px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-ctrl);
+  font-size: 13px;
+  font-weight: 700;
+  // Lange Kürzel (eigene Teilnamen) dürfen nicht über den Knopf hinausragen.
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an {
+  @include auswahlKnopfAn;
+}

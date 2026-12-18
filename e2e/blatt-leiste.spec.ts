@@ -3,6 +3,7 @@ import {
   TOUR_CHART,
   TOUR_SETLIST,
   TOUR_SETLIST_EDIT,
+  TOUR_TEIL_FUER_TEIL,
   TOUR_TERMINE,
 } from '../client/src/utils/onboarding';
 
@@ -21,7 +22,7 @@ async function oeffneLiedblatt(page: Page) {
       for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:onboard-hint-vollbild', '1');
     },
-    [TOUR_TERMINE, TOUR_CHART, TOUR_SETLIST, TOUR_SETLIST_EDIT],
+    [TOUR_TERMINE, TOUR_CHART, TOUR_TEIL_FUER_TEIL, TOUR_SETLIST, TOUR_SETLIST_EDIT],
   );
   await page.route('**/api/services/*/setlist', async (route) => {
     const res = await route.fetch();
@@ -196,7 +197,7 @@ test('ein Lied aus der Liederliste: der Liedname als Titel, „← Lieder“, in
     (touren: string[]) => {
       for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
     },
-    [TOUR_TERMINE, TOUR_CHART, TOUR_SETLIST, TOUR_SETLIST_EDIT],
+    [TOUR_TERMINE, TOUR_CHART, TOUR_TEIL_FUER_TEIL, TOUR_SETLIST, TOUR_SETLIST_EDIT],
   );
   await page.goto('/');
   await page.getByLabel(/E-Mail/i).fill('test@example.org');

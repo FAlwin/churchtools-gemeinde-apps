@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef, type MutableRefObject } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ScrollDeck } from './ScrollDeck';
 import { SCROLL_START, type ScrollPosition } from '../utils/scrollPosition';
 import { textSchluessel } from '../utils/annotationKeys';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { satzplaene } from '@ui/lied/chordPdf';
 import type { Anmerkungsquelle } from '@ui/lied/rollenAbbildung';
+import { setTeilFuerTeil, teilFuerTeilVergessen } from '../utils/devicePrefs';
 
 const KEINE = (): Anmerkungsquelle => ({ seiten: [{ own: null, over: null }] });
 
@@ -332,5 +333,118 @@ describe('ScrollDeck – malen (#608)', () => {
     expect(malIn()).toBe(1);
     expect(seiten()[0].className).toMatch(/gedimmt/);
     expect(seiten()[1].className).not.toMatch(/gedimmt/);
+  });
+});
+
+describe('ScrollDeck – Teil für Teil (OS2)', () => {
+  /** Ein Lied mit Vers, Chorus und einem ---- mitten im Vers – als Rolle, 1 Bildpunkt je mm. */
+  function lied(hoehe = 600) {
+    const abbildung = satzplaene({
+      title: 'T',
+      author: '',
+      chordpro:
+        '{comment: Vers 1}\n[C]Eins\n[C]Zwei\n----\n[C]Drei\n{comment: Chorus}\n[F]Vier\n[F]Fünf',
+      originalKey: 'C',
+      targetKey: 'C',
+      bpm: null,
+      timeSig: null,
+      ccli: null,
+    });
+    const rolle = document.createElement('canvas');
+    rolle.width = 210;
+    rolle.height = Math.round(abbildung.rolle.hoehe);
+    // jsdom misst nichts: die Seite ist so breit wie A4 in mm – dann sind mm gleich Bildpunkte.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(210);
+    const d = zeige({ pages: [rolle], anmerkungFuer: () => ({ seiten: [], abbildung }) });
+    Object.defineProperty(d.deck, 'clientHeight', { value: hoehe });
+    Object.defineProperty(d.deck, 'scrollHeight', { value: 5000 });
+    const ziele: ScrollToOptions[] = [];
+    d.deck.scrollTo = ((o: ScrollToOptions) => ziele.push(o)) as typeof d.deck.scrollTo;
+    return { ...d, abbildung, ziele };
+  }
+  const knoepfe = () => screen.queryAllByRole('button', { hidden: true });
+
+  beforeEach(() => {
+    localStorage.clear();
+    teilFuerTeilVergessen();
+  });
+
+  it('Trennbalken über jedem Teil und am ----, nicht über dem Titel; der aktuelle Teil ist markiert', () => {
+    const { abbildung } = lied();
+    const teile = abbildung.rolle.teile!;
+    // Titel, Vers 1, Vers 1 nach ----, Chorus.
+    expect(teile.map((t) => [t.teil, t.fort])).toEqual([
+      [-1, false],
+      [0, false],
+      [0, true],
+      [1, false],
+    ]);
+    const balken = document.querySelectorAll('[class*="balken"]');
+    expect([...balken].map((b) => parseFloat((b as HTMLElement).style.top))).toEqual(
+      teile.slice(1).map((t) => Math.round(t.y0)),
+    );
+    expect(screen.getByTestId('teil-markierung')).toBeTruthy();
+  });
+
+  it('Sprungleiste: ↑ und je Teil ein Kürzel (---- ohne eigenen Knopf); ein Tipp springt und leuchtet auf', () => {
+    const { abbildung, ziele } = lied();
+    const k = knoepfe();
+    expect(k.map((b) => b.getAttribute('aria-label'))).toEqual(['Liedanfang', 'Vers 1', 'Chorus']);
+    expect(k.map((b) => b.textContent)).toEqual(['', 'V1', 'C']);
+    expect(k[0].getAttribute('aria-current')).toBe('true');
+    fireEvent.click(k[2]);
+    const chorus = abbildung.rolle.teile!.find((t) => t.teil === 1)!;
+    expect(ziele.at(-1)).toEqual({ top: Math.round(chorus.y0), behavior: 'smooth' });
+    expect(screen.getByTestId('teil-blitz')).toBeTruthy();
+    // Der Chorus ist jetzt der aktuelle Teil – schon während das Blatt noch gleitet.
+    expect(knoepfe()[2].getAttribute('aria-current')).toBe('true');
+  });
+
+  it('Pedal: zum nächsten Teil, der Teil leuchtet auf', () => {
+    const { abbildung, schrittRef, ziele } = lied();
+    act(() => schrittRef.current?.(1));
+    const vers = abbildung.rolle.teile!.find((t) => t.teil === 0)!;
+    expect(ziele.at(-1)?.top).toBe(Math.round(vers.y0));
+    expect(screen.getByTestId('teil-blitz')).toBeTruthy();
+  });
+
+  it('Pedal in einem Teil, der nicht aufs Bild passt: weiter an einer ganzen Zeile', () => {
+    // Ein Bildschirm von 12 mm: Der Vers passt nicht, ⅔ (8 mm) schnitte eine Zeile an.
+    const { abbildung, schrittRef, ziele, deck } = lied(12);
+    const vers = abbildung.rolle.teile!.find((t) => t.teil === 0 && !t.fort)!;
+    deck.scrollTop = Math.round(vers.y0);
+    act(() => schrittRef.current?.(1));
+    const zeilen = abbildung.rolle.zeilen!.map((z) => Math.floor(z.y0));
+    expect(zeilen).toContain(ziele.at(-1)?.top);
+  });
+
+  it('„Aufleuchten“ aus: kein Aufleuchten; „Sofort“: kein Gleiten', () => {
+    setTeilFuerTeil({ aufleuchten: false, weiterschalten: 'sofort' });
+    const { schrittRef, ziele } = lied();
+    act(() => schrittRef.current?.(1));
+    expect(ziele.at(-1)?.behavior).toBe('auto');
+    expect(screen.queryByTestId('teil-blitz')).toBeNull();
+  });
+
+  it('Sprungleiste aus: keine Knöpfe und kein Platz am Rand', () => {
+    setTeilFuerTeil({ sprungleiste: false });
+    lied();
+    expect(knoepfe()).toEqual([]);
+    expect(screen.getByTestId('scroll-inhalt').className).not.toMatch(/mitRand/);
+  });
+
+  it('Sprungleiste an: das Blatt hält rechts Platz frei – auch wenn man die Einstellung im Liedblatt umstellt', () => {
+    lied();
+    expect(screen.getByTestId('scroll-inhalt').className).toMatch(/mitRand/);
+    act(() => setTeilFuerTeil({ sprungleiste: false }));
+    expect(screen.getByTestId('scroll-inhalt').className).not.toMatch(/mitRand/);
+    expect(knoepfe()).toEqual([]);
+  });
+
+  it('ein hochgeladenes Dokument hat keine Teile: keine Balken, keine Leiste', () => {
+    zeige({});
+    expect(document.querySelectorAll('[class*="balken"]')).toHaveLength(0);
+    expect(knoepfe()).toEqual([]);
+    expect(screen.getByTestId('scroll-inhalt').className).not.toMatch(/mitRand/);
   });
 });

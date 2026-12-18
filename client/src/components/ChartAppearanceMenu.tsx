@@ -4,7 +4,11 @@
  * Gilt für das aktive Lied: Schriftgröße und Spaltenzahl. Bewusst ohne Kenntnis der
  * Einstellungs-Struktur – die Komponente meldet nur „so groß" bzw. „so viele Spalten".
  */
+import { Segment } from '@ui/bedienung/Segment';
 import { stepFontSize } from '../utils/chartSettings';
+import { setTeilFuerTeil } from '../utils/devicePrefs';
+import { useTeilFuerTeil, WEITERSCHALTEN_OPTIONS } from '../hooks/useTeilFuerTeil';
+import { SchalterZeile } from './SchalterZeile';
 import styles from '../pages/ChordChart.module.scss';
 
 interface ChartAppearanceMenuProps {
@@ -13,7 +17,10 @@ interface ChartAppearanceMenuProps {
   onFontSize: (next: number) => void;
   onCols: (next: 1 | 2) => void;
   onClose: () => void;
-  /** Scroll-Modus: Die Rolle hat keine Spalten – der Schalter entfällt (Alwin, 17.10.2026). */
+  /**
+   * Scroll-Modus: Die Rolle hat keine Spalten – der Schalter entfällt (Alwin, 17.10.2026). Dafür steht hier „Teil für
+   * Teil“ (OS2, Entwurf 4): dieselben drei Einstellungen wie in den Einstellungen, je Gerät.
+   */
   ohneSpalten?: boolean;
 }
 
@@ -25,6 +32,7 @@ export function ChartAppearanceMenu({
   onClose,
   ohneSpalten = false,
 }: ChartAppearanceMenuProps) {
+  const teil = useTeilFuerTeil();
   return (
     <>
       <div className={styles.scrim} onClick={onClose} />
@@ -56,6 +64,31 @@ export function ChartAppearanceMenu({
               2 Spalten
             </button>
           </div>
+        )}
+
+        {ohneSpalten && (
+          <>
+            <div className={styles.menuLbl}>Teil für Teil</div>
+            <div className={styles.menuSchalter}>
+              <SchalterZeile
+                label="Nach dem Sprung aufleuchten"
+                an={teil.aufleuchten}
+                onUmschalten={() => setTeilFuerTeil({ aufleuchten: !teil.aufleuchten })}
+              />
+              <SchalterZeile
+                label="Sprungleiste am Rand"
+                an={teil.sprungleiste}
+                onUmschalten={() => setTeilFuerTeil({ sprungleiste: !teil.sprungleiste })}
+              />
+            </div>
+            <div className={styles.menuLbl}>Weiterschalten</div>
+            <Segment
+              value={teil.weiterschalten}
+              ariaLabel="Weiterschalten"
+              options={WEITERSCHALTEN_OPTIONS}
+              onChange={(w) => setTeilFuerTeil({ weiterschalten: w })}
+            />
+          </>
         )}
       </div>
     </>

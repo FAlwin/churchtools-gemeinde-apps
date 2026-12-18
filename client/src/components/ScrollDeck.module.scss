@@ -36,6 +36,67 @@
   position: relative;
 }
 
+// Sprungleiste an (OS2): Das Blatt hält rechts Platz frei – Papierfarbe, damit es wie ein Rand des Blatts wirkt.
+.mitRand {
+  padding-right: var(--sprung-rand);
+  background: #fff;
+}
+
+// „Teil für Teil“ (OS2, Entwurf 4): Trennbalken zwischen den Teilen – in der Luft, die die Rolle dafür lässt.
+.balken {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: var(--papier-balken);
+  pointer-events: none;
+}
+
+.mitRand > .balken {
+  width: calc(100% - var(--sprung-rand));
+}
+
+// Der Teil, der oben steht: links eine Markierung.
+.jetzt {
+  position: absolute;
+  left: 0;
+  width: 4px;
+  background: var(--papier-blau);
+  pointer-events: none;
+}
+
+// Nach dem Sprung leuchtet der Teil kurz auf (2 Sekunden, wie OnSongs „Trennzeichen“).
+.blitz {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  animation: blitz 2s ease-out forwards;
+}
+
+.mitRand > .blitz {
+  width: calc(100% - var(--sprung-rand));
+}
+
+@keyframes blitz {
+  0%,
+  45% {
+    background: color-mix(in srgb, var(--papier-blau) 16%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+// Ohne Bewegung: kein Verblassen, sondern 2 Sekunden lang zart hinterlegt.
+@keyframes blitzRuhig {
+  0% {
+    background: color-mix(in srgb, var(--papier-blau) 10%, transparent);
+  }
+  100% {
+    background: color-mix(in srgb, var(--papier-blau) 10%, transparent);
+  }
+}
+
 // Keine Lücke, kein Schatten, kein Rand: Die Seiten laufen ineinander (Alwin, 14.10.2026).
 .seite {
   position: relative;
@@ -91,6 +152,10 @@
   .merker {
     animation-duration: 0.01s;
     animation-delay: 1.2s;
+  }
+
+  .blitz {
+    animation: blitzRuhig 2s linear forwards;
   }
 }
 

@@ -37,6 +37,13 @@
   // Längste Zeile für Fließtext (Hinweise, Fußzeilen). Seit die Seiten die volle Fensterbreite nutzen (Alwin,
   // 16.11.2026), liefen solche Sätze sonst über 1800 px – zu lang zum Lesen.
   --lese-breite: 960px;
+
+  // Liedblatt „Teil für Teil“ (OS2, Entwurf 4): Trennbalken zwischen den Teilen und die Markierung des aktuellen Teils.
+  // Papier bleibt hell, auch im Dunkelmodus der App – das dunkle Blatt ist eine eigene Einstellung (OS3).
+  --papier-balken: #e6e8ec;
+  --papier-blau: #155dfc;
+  // Platz, den das Blatt rechts für die Sprungleiste frei hält (Knopf + Luft zu beiden Seiten).
+  --sprung-rand: calc(var(--knopf-hoehe) + 20px + env(safe-area-inset-right, 0px));
 }
 
 // ── Dunkel wie ChurchTools ───────────────────────────────────────────

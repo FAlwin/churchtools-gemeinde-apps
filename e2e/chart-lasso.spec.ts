@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TOUR_CHART } from '../client/src/utils/onboarding';
+import { TOUR_CHART, TOUR_TEIL_FUER_TEIL } from '../client/src/utils/onboarding';
 import { oeffneWerkzeug } from './werkzeug';
 
 /**
@@ -18,15 +18,16 @@ async function vorbereiten(
   spalten: 1 | 2 = 1,
 ) {
   await page.addInitScript(
-    ({ tour, ansicht, texte, seite, spalten }) => {
+    ({ tour, teil, ansicht, texte, seite, spalten }) => {
       localStorage.setItem(`worship:onboard-${tour}`, '1');
+      localStorage.setItem(`worship:onboard-${teil}`, '1');
       localStorage.setItem('worship:liedansicht', ansicht);
       if (texte) localStorage.setItem(`${seite}_text`, JSON.stringify(texte));
       // Zwei Spalten auf A4: Auf der Rolle stehen die Teile in schmalen Streifen – rechts daneben gibt es
       // keine A4-Stelle (#615).
       if (spalten === 2) localStorage.setItem('worship_cols_999001', '2');
     },
-    { tour: TOUR_CHART, ansicht, texte, seite: SEITE, spalten },
+    { tour: TOUR_CHART, teil: TOUR_TEIL_FUER_TEIL, ansicht, texte, seite: SEITE, spalten },
   );
   await page.goto('/?demo=chart');
   // Erst wenn das Blatt steht, gibt es die Werkzeuge (je nach Breite als Menü oder einzeln).
@@ -327,10 +328,13 @@ test.describe('Rolle', () => {
     page,
   }) => {
     // Langes Lied: Seite 1 endet mit einer Lücke, die Rolle zeigt sie über dem sechsten Teil.
-    await page.addInitScript((tour: string) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
-      localStorage.setItem('worship:liedansicht', 'scrollen');
-    }, TOUR_CHART);
+    await page.addInitScript(
+      (touren: string[]) => {
+        for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
+        localStorage.setItem('worship:liedansicht', 'scrollen');
+      },
+      [TOUR_CHART, TOUR_TEIL_FUER_TEIL],
+    );
     await page.goto('/?demo=chart&lied=lang');
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     // Ein roter Strich ganz unten auf A4-Seite 1 (287 mm) – dort steht auf A4 nichts.

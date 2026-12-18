@@ -2,9 +2,9 @@
 
 - **Liedansicht „Scrollen“: zweimal schnell treten = zwei Teile weiter.** Kam der zweite Tritt (Pedal, Klicker,
   Pfeiltaste oder der Pfeil in der Fußleiste), während das Blatt noch glitt, ging er bisher verloren. Jetzt rechnet
-  jeder Tritt vom Ziel der laufenden Bewegung aus – vorwärts wie rückwärts. Außerdem hielt die Bewegung manchmal
-  mitten im Teil an, wenn die Ansicht beim Übergang ins nächste Lied neu aufbaute (beim Durchklicken gefunden); ein
-  Neuaufbau mit unveränderten Seiten lässt sie jetzt weiterlaufen.
+  jeder Tritt vom Ziel der laufenden Bewegung aus – vorwärts wie rückwärts. Außerdem setzte ein Neuaufbau der Seiten
+  während eines Schritts die Stelle hart, und die Bewegung blieb mitten im Teil stehen (in der Demo beim Übergang ins
+  nächste Lied gefunden); bei unveränderten Seiten läuft sie jetzt weiter.
 - **Der letzte Teil des Ablaufs kommt oben an.** Unter dem Ende ist jetzt genau so viel Platz, dass auch ein kurzer
   letzter Teil an den oberen Rand rückt.
 - **Hochgeladene PDFs halten am Anfang jeder Seite**, statt nur in ⅔-Schritten weiterzugehen.

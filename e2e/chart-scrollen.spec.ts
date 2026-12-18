@@ -222,8 +222,15 @@ test('am Ende des Ablaufs kommt auch der letzte Teil oben an (OS1)', async ({ pa
       timeout: 30_000,
     })
     .toBe(3);
-  // Bis ans Ende treten: Der letzte Tritt, der noch etwas bewegt, holt die letzte Halte-Stelle nach oben.
+  // Steht das Ende der Seiten unten im Bild, gilt das letzte Lied – auch wenn darunter noch Platz liegt (B4 + OS1).
   let t = await tritt(page, 'ArrowDown', 1);
+  const { ende } = await geometrie(page);
+  await deck(page).evaluate((el, y) => el.scrollTo({ top: y, behavior: 'auto' }), ende);
+  expect(await ruhig(page)).toBe(ende);
+  await expect(kopfTitel(page)).toContainText('Treu');
+
+  // Bis ans Ende treten: Der letzte Tritt, der noch etwas bewegt, holt die letzte Halte-Stelle nach oben.
+  t = await tritt(page, 'ArrowDown', 1);
   for (let i = 0; i < 40 && t.nachher !== t.vorher; i++) t = await tritt(page, 'ArrowDown', 1);
   expect(t.nachher).toBe(t.halte[t.halte.length - 1]);
   // Darunter liegt nur so viel Platz, wie dafür nötig war – und ganz unten gilt das letzte Lied.
@@ -232,7 +239,7 @@ test('am Ende des Ablaufs kommt auch der letzte Teil oben an (OS1)', async ({ pa
 
   // Dasselbe in einem Zug: so viele schnelle Tritte, wie es Halte-Stellen gibt – jeder rechnet vom Ziel des
   // vorigen (OS1). Dass ein Neuaufbau der Seiten unterwegs die Bewegung nicht anhält, prüft `ScrollDeck.test.tsx`:
-  // Hier baut die Ansicht nicht neu auf (der Server läuft mit, die Einstellungen kommen ohne Fehler).
+  // hier fiel die Gegenprobe dazu nicht auf, die Ansicht baut in diesem Lauf unterwegs offenbar nicht neu auf.
   await deck(page).evaluate((el) => el.scrollTo({ top: 0, behavior: 'auto' }));
   expect(await ruhig(page)).toBe(0);
   for (let i = 0; i < t.halte.length + 2; i++) await page.keyboard.press('ArrowDown');

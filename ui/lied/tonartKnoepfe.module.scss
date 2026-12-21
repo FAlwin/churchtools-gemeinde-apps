@@ -1,4 +1,4 @@
-// Gemeinsame Stile für Tonart- und Kapo-Auswahlgitter.
+// Gemeinsame Stile für Tonart- und Kapo-Auswahlgitter (Tonart: `TonartFenster`, Kapo: `CapoPicker` der Musik-App).
 
 .secLbl {
   font-size: 10px;
@@ -119,4 +119,8 @@
   font-size: 13px;
   line-height: 1.45;
   color: var(--text3);
+}
+
+.secLblAbstand {
+  margin-top: 12px;
 }

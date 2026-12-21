@@ -72,6 +72,7 @@ function zeige(anzeige: Partial<MeineAnzeige>) {
         betriebsartLesen={() =>
           Promise.resolve({
             betriebsart: 'immer-uhr',
+            leitungSteuert: true,
             gespeichert: null,
             unlesbar: false,
             fehler: null,
@@ -83,9 +84,17 @@ function zeige(anzeige: Partial<MeineAnzeige>) {
         schreiben={() => new Promise<never>(() => {})}
         ablaufLesen={() => Promise.resolve({ id: 126, items: ITEMS })}
         verlaufLesen={() =>
-          Promise.resolve({ ok: true, wechsel: [], ausnahmen: [], vorhanden: false })
+          Promise.resolve({
+            ok: true,
+            wechsel: [],
+            ausnahmen: [],
+            korrekturen: [],
+            vorhanden: false,
+          })
         }
-        verlaufSchreiben={() => Promise.resolve({ ok: true, wechsel: [], ausnahmen: [] })}
+        verlaufSchreiben={() =>
+          Promise.resolve({ ok: true, wechsel: [], ausnahmen: [], korrekturen: [] })
+        }
       />
     </AnzeigeKontext.Provider>,
   );

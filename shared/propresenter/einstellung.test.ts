@@ -68,7 +68,15 @@ describe('ppEinstellungLesen', () => {
     expect(r.ok).toBe(true);
     // Ein Dienstplaner bis v2.5.0 speichert nur die Betriebsart – das eigene Dokument bleibt davon unberührt.
     expect(
-      (await einstellungenSpeichern(p, modul, { betriebsart: 'klicken' }, ALEX, null)).ok,
+      (
+        await einstellungenSpeichern(
+          p,
+          modul,
+          { betriebsart: 'klicken', leitungSteuert: true },
+          ALEX,
+          null,
+        )
+      ).ok,
     ).toBe(true);
     expect((await ppEinstellungLesen(p, modul)).inhalt.mitschalten).toBe(false);
     expect((await einstellungenLesen(p, modul)).betriebsart).toBe('klicken');

@@ -473,8 +473,7 @@ export function TerminAnsicht({
               schnitt={verlaeufe.schnitt}
               darfAusnehmen={planer}
               anzeige={anzeige}
-              onAusnahmen={(ausnahmen) => {
-                const neu = { wechsel: verlaeufe.termine?.get(terminId)?.wechsel ?? [], ausnahmen };
+              onVerlauf={(neu) => {
                 verlaeufe.setzeTermin(terminId, neu);
                 void verlaufImCacheErsetzen(terminId, neu);
               }}

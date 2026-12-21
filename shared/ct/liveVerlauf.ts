@@ -142,6 +142,8 @@ export interface Lauf {
   lied: boolean;
   /** Warum der Lauf nicht als gemessen zählt (kein ±, kein Ø) – `undefined`: er zählt. Abgeleitet in `laeufeAus`. */
   nichtGemessen?: NichtGemessen;
+  /** Seine Dauer ist nachgetragen (`Korrektur`): Er beginnt früher bzw. später als geklickt, sein Ende ist der Klick. */
+  nachgetragen?: true;
 }
 
 /** Warum ein Lauf nicht gemessen ist: vor dem Termintag begonnen, viel zu lang, oder durchgeklickt (kürzer als `FEHLKLICK_MS`). */
@@ -157,6 +159,8 @@ export interface LaeufeOptionen {
   ab?: number;
   /** Die Punkte des Ablaufs – ihre Plan-Dauer für die Regel „überlang“. Ohne sie gilt nur die 3-Stunden-Grenze. */
   liste?: readonly LivePunkt[];
+  /** Nachgetragene Dauern (`Korrektur`, Alwin 21.12.2026) – angewandt nach der Fehlklick-Regel, siehe `nachtragenAnwenden`. */
+  korrekturen?: readonly Korrektur[];
 }
 
 /** 0:00 Uhr des Tages `tag` (`JJJJ-MM-TT`) in der Zeitzone der Gemeinde, als Zeitpunkt (ms) – der Beginn des Termintags. */
@@ -196,6 +200,9 @@ const dauerMs = (l: Lauf) => (l.bis ?? l.seit) - l.seit;
  *
  * **Reset und „nicht gemessen“** (Alwin 03.12.2026, siehe Dateikopf): Ein Wechsel mit `reset` verwirft alle Läufe und
  * `uebersprungen` davor. Danach bekommt jeder Lauf, der nicht zählt, seinen Grund (`Lauf.nichtGemessen`, `optionen`).
+ *
+ * **Nachgetragene Dauern** (`optionen.korrekturen`, Alwin 21.12.2026) wirken nach der Fehlklick-Regel und vor „nicht gemessen“
+ * (`nachtragenAnwenden`) – die Fehlklick-Regel sieht also immer die echten Klicks.
  */
 export function laeufeAus(verlauf: readonly Wechsel[], optionen: LaeufeOptionen = {}): Laeufe {
   const laeufe: Lauf[] = [];
@@ -245,6 +252,7 @@ export function laeufeAus(verlauf: readonly Wechsel[], optionen: LaeufeOptionen 
       laeufe.push(neuerLauf(w));
     }
   }
+  nachtragenAnwenden(laeufe, nachgetragen(optionen.korrekturen ?? []));
   const planSek = new Map<number, number>();
   for (const p of optionen.liste ?? []) {
     if (!p.weggelassen && !p.liedOhneDauer && p.dauerSek > 0) planSek.set(p.id, p.dauerSek);
@@ -263,7 +271,8 @@ function nichtGemessenGrund(
   planSek: ReadonlyMap<number, number>,
 ): NichtGemessen | undefined {
   if (ab !== undefined && l.seit < ab) return 'vorTermin';
-  if (l.bis === null) return undefined;
+  // Eine nachgetragene Dauer hat jemand bewusst eingetragen – sie zählt (auch kurz oder lang).
+  if (l.bis === null || l.nachgetragen) return undefined;
   const dauer = l.bis - l.seit;
   const plan = l.punktId === null ? undefined : planSek.get(l.punktId);
   if (dauer > UEBERLANG_MS && (plan === undefined || dauer > plan * 1000 * UEBERLANG_FAKTOR)) {
@@ -407,7 +416,15 @@ export function prognose(
 export type PunktDauer =
   | { art: 'plan'; planSek: number }
   | { art: 'laeuft'; planSek: number; gelaufenSek: number }
-  | { art: 'gelaufen'; planSek: number; gelaufenSek: number; pm: number | null; gemessen: boolean };
+  | {
+      art: 'gelaufen';
+      planSek: number;
+      gelaufenSek: number;
+      pm: number | null;
+      gemessen: boolean;
+      /** Die Dauer ist nachgetragen (`Korrektur`) – die Anzeige trägt das Etikett „nachgetragen“. */
+      nachgetragen: boolean;
+    };
 
 export function dauerJePunkt(
   liste: readonly LivePunkt[],
@@ -418,6 +435,7 @@ export function dauerJePunkt(
   const stelle = stand?.stelle ?? null;
   const gelaufen = gelaufenJePunkt(laeufe, jetzt);
   const abw = abweichungen(liste, laeufe, jetzt, stelle);
+  const korrigiert = new Set(laeufe.flatMap((l) => (l.nachgetragen ? [l.punktId] : [])));
   const aus = new Map<number, PunktDauer>();
   for (const [i, p] of liste.entries()) {
     if (p.weggelassen || p.liedOhneDauer) continue;
@@ -436,6 +454,7 @@ export function dauerJePunkt(
         gelaufenSek: Math.round(g.ms / 1000),
         pm,
         gemessen: g.gemessen,
+        nachgetragen: korrigiert.has(p.id),
       });
     } else {
       aus.set(p.id, { art: 'plan', planSek });
@@ -546,6 +565,60 @@ export function nachzutragen(
   return wechselAus(liste, stand.stelle, stand.seit, davorZusatz);
 }
 
+// ── Einträge am Verlauf: je Schlüssel gilt der neueste ──────────────────────
+//
+// Die gemeinsame Mechanik für „Aus dem Schnitt nehmen“ (`Ausnahme`) und „Dauer nachtragen“ (`Korrektur`): Jeder Eintrag trägt
+// einen Zeitpunkt, je Schlüssel gilt der neueste; eine Rücknahme ist selbst ein Eintrag mit neuerem Zeitpunkt (ein Löschen käme
+// gegen ein Gerät, das den alten Eintrag noch kennt, beim Zusammenführen nicht durch). So schreiben sich zwei Geräte nichts weg.
+
+interface Eintragsart<T extends { zeit: number }> {
+  schluessel: (x: T) => string;
+  /** Bei gleichem Zeitpunkt: gewinnt `x` gegen `da`? (Damit ist das Ergebnis auf jedem Gerät dasselbe.) */
+  vorrang: (x: T, da: T) => boolean;
+  /** Sagen beide dasselbe? */
+  gleich: (a: T, b: T) => boolean;
+}
+
+function eintraegeZusammenfuehren<T extends { zeit: number }>(
+  art: Eintragsart<T>,
+  a: readonly T[],
+  b: readonly T[],
+): T[] {
+  const karte = new Map<string, T>();
+  for (const x of [...a, ...b]) {
+    const da = karte.get(art.schluessel(x));
+    if (!da || x.zeit > da.zeit || (x.zeit === da.zeit && art.vorrang(x, da))) {
+      karte.set(art.schluessel(x), { ...x });
+    }
+  }
+  return [...karte.values()];
+}
+
+/** Ein Zeitpunkt, der **sicher neuer** ist als der bisherige Eintrag – auch wenn die Uhr dieses Geräts nachgeht. */
+function neuerZeitpunkt<T extends { zeit: number }>(
+  art: Eintragsart<T>,
+  bisher: readonly T[],
+  neu: T,
+  jetzt: number,
+): number {
+  const alt = bisher.find((x) => art.schluessel(x) === art.schluessel(neu));
+  return alt ? Math.max(jetzt, alt.zeit + 1) : jetzt;
+}
+
+/** Steckt jeder Eintrag aus `neue` in `verlauf` – oder steht dort schon ein neuerer (bzw. gleich alter mit Vorrang)? */
+function eintraegeEnthalten<T extends { zeit: number }>(
+  art: Eintragsart<T>,
+  verlauf: readonly T[],
+  neue: readonly T[],
+): boolean {
+  return neue.every((n) => {
+    const w = verlauf.find((x) => art.schluessel(x) === art.schluessel(n));
+    return (
+      !!w && (w.zeit > n.zeit || (w.zeit === n.zeit && (art.gleich(w, n) || art.vorrang(w, n))))
+    );
+  });
+}
+
 // ── Aus dem Schnitt nehmen (A9, L4-4) ────────────────────────────────────────
 
 /**
@@ -561,8 +634,12 @@ export interface Ausnahme {
   aus: boolean;
 }
 
-const ausnahmeSchluessel = (a: Pick<Ausnahme, 'punkt'>) =>
-  a.punkt === null ? 'termin' : String(a.punkt);
+const AUSNAHME: Eintragsart<Ausnahme> = {
+  schluessel: (a) => (a.punkt === null ? 'termin' : String(a.punkt)),
+  // Bei gleichem Zeitpunkt gewinnt „heraus“ – nie geht eine Markierung verloren, nur weil zwei Geräte gleichzeitig schrieben.
+  vorrang: (x, da) => x.aus && !da.aus,
+  gleich: (a, b) => a.aus === b.aus,
+};
 
 /**
  * **Zwei Stände der Markierungen zu einem**: je Punkt (bzw. Termin) die neuere; bei gleichem Zeitpunkt gewinnt „heraus“ –
@@ -572,14 +649,9 @@ export function ausnahmenZusammenfuehren(
   a: readonly Ausnahme[],
   b: readonly Ausnahme[],
 ): Ausnahme[] {
-  const karte = new Map<string, Ausnahme>();
-  for (const x of [...a, ...b]) {
-    const da = karte.get(ausnahmeSchluessel(x));
-    if (!da || x.zeit > da.zeit || (x.zeit === da.zeit && x.aus && !da.aus)) {
-      karte.set(ausnahmeSchluessel(x), { ...x });
-    }
-  }
-  return [...karte.values()].sort((x, y) => (x.punkt ?? -1) - (y.punkt ?? -1) || x.zeit - y.zeit);
+  return eintraegeZusammenfuehren(AUSNAHME, a, b).sort(
+    (x, y) => (x.punkt ?? -1) - (y.punkt ?? -1) || x.zeit - y.zeit,
+  );
 }
 
 /**
@@ -592,8 +664,7 @@ export function ausnahmeSetzen(
   aus: boolean,
   jetzt: number,
 ): Ausnahme[] {
-  const alt = bisher.find((x) => ausnahmeSchluessel(x) === ausnahmeSchluessel({ punkt }));
-  const zeit = alt ? Math.max(jetzt, alt.zeit + 1) : jetzt;
+  const zeit = neuerZeitpunkt(AUSNAHME, bisher, { punkt, zeit: jetzt, aus }, jetzt);
   return ausnahmenZusammenfuehren(bisher, [{ punkt, zeit, aus }]);
 }
 
@@ -613,9 +684,149 @@ export function ausnahmenEnthalten(
   verlauf: readonly Ausnahme[],
   neue: readonly Ausnahme[],
 ): boolean {
-  return neue.every((n) => {
-    const w = verlauf.find((x) => ausnahmeSchluessel(x) === ausnahmeSchluessel(n));
-    // Bei gleichem Zeitpunkt gilt „heraus“ (`ausnahmenZusammenfuehren`) – dann ist auch eine gleichzeitige Rücknahme „drin“.
-    return !!w && (w.zeit > n.zeit || (w.zeit === n.zeit && (w.aus === n.aus || w.aus)));
-  });
+  // Bei gleichem Zeitpunkt gilt „heraus“ (`ausnahmenZusammenfuehren`) – dann ist auch eine gleichzeitige Rücknahme „drin“.
+  return eintraegeEnthalten(AUSNAHME, verlauf, neue);
+}
+
+// ── Dauer nachtragen (Alwin 20./21.12.2026) ──────────────────────────────────
+
+/**
+ * **Eine nachgetragene Dauer** am Verlauf eines Termins (Fund aus dem Gottesdienst am 20.12.2026: zwei Punkte nicht
+ * weitergeklickt, im Verlauf mit 0:01). `sek` = die Dauer des Punkts in Sekunden, `null` = **Rücknahme** („Gemessene Dauer
+ * wiederherstellen“) – sie bleibt als Eintrag stehen, wie bei `Ausnahme`. Je Punkt gilt die neueste.
+ *
+ * **Die Regel (Alwin 21.12.2026: „die Punkte davor rücken“):** Spätere Klicks bleiben echte Messungen. Der Punkt behält sein
+ * Ende (den Klick, mit dem es weiterging) und beginnt entsprechend früher (bzw. später, wenn man kürzt); **alles davor bis zum
+ * Live-Beginn rückt mit**, die Dauern dort bleiben. Damit erben ±, „Warum“, Rückblick (auch der Beginn) und „Ø bisher“ die
+ * Korrektur ohne eigene Rechnung. Zeitkonto, „Ende voraussichtlich“ und die Restzeit rechnen nur mit dem laufenden Punkt –
+ * sie ändert die Korrektur nicht. ChurchTools' eigene Live-Agenda bleibt, wie geklickt (`switchdate` lässt sich nicht
+ * zurückschreiben). Nur Punkte, die schon einmal dran waren und gerade nicht laufen.
+ */
+export interface Korrektur {
+  punkt: number;
+  /** Wann eingetragen (ms, Uhr des Geräts) – bestimmt, welche von zwei Korrekturen gilt. */
+  zeit: number;
+  /** Die Dauer in Sekunden; `null` = zurückgenommen. */
+  sek: number | null;
+}
+
+const KORREKTUR: Eintragsart<Korrektur> = {
+  schluessel: (k) => String(k.punkt),
+  // Gleicher Zeitpunkt (zwei Geräte im selben Augenblick): die längere Dauer, eine Rücknahme zuletzt – auf jedem Gerät gleich.
+  vorrang: (x, da) => (x.sek ?? -1) > (da.sek ?? -1),
+  gleich: (a, b) => a.sek === b.sek,
+};
+
+/** **Zwei Stände der Korrekturen zu einem** – je Punkt die neuere (`eintraegeZusammenfuehren`). */
+export function korrekturenZusammenfuehren(
+  a: readonly Korrektur[],
+  b: readonly Korrektur[],
+): Korrektur[] {
+  return eintraegeZusammenfuehren(KORREKTUR, a, b).sort((x, y) => x.punkt - y.punkt);
+}
+
+/** **Eine Dauer nachtragen** (`sek`) oder zurücknehmen (`null`) – mit einem Zeitpunkt, der sicher neuer ist als der bisherige. */
+export function korrekturSetzen(
+  bisher: readonly Korrektur[],
+  punkt: number,
+  sek: number | null,
+  jetzt: number,
+): Korrektur {
+  const neu: Korrektur = { punkt, zeit: jetzt, sek: sek === null ? null : Math.round(sek) };
+  return { ...neu, zeit: neuerZeitpunkt(KORREKTUR, bisher, neu, jetzt) };
+}
+
+/** Steckt jede Korrektur aus `neue` in `verlauf` – oder steht dort schon eine neuere für denselben Punkt? */
+export function korrekturenEnthalten(
+  verlauf: readonly Korrektur[],
+  neue: readonly Korrektur[],
+): boolean {
+  return eintraegeEnthalten(KORREKTUR, verlauf, neue);
+}
+
+/** Was gilt: je Punkt (ID) die nachgetragene Dauer in Sekunden – zurückgenommene fehlen. */
+export function nachgetragen(korrekturen: readonly Korrektur[]): Map<number, number> {
+  const aus = new Map<number, number>();
+  for (const k of korrekturenZusammenfuehren([], korrekturen)) {
+    if (k.sek !== null && k.sek >= 0) aus.set(k.punkt, k.sek);
+  }
+  return aus;
+}
+
+/**
+ * Die Korrekturen auf die Läufe anwenden (in `laeufeAus`, nach der Fehlklick-Regel) – siehe `Korrektur`. Von hinten nach vorn:
+ * Der **letzte abgeschlossene** Lauf eines Punkts bekommt so viel Zeit, dass alle abgeschlossenen Läufe des Punkts zusammen die
+ * nachgetragene Dauer ergeben (bei „Neu starten“ mehrere); sein Ende bleibt, sein Beginn rückt, und um genau so viel rücken alle
+ * Läufe davor. Läuft der Punkt gerade (offener Lauf), wirkt seine Korrektur nicht – die Restzeit bleibt, wie geklickt.
+ */
+function nachtragenAnwenden(laeufe: Lauf[], dauer: ReadonlyMap<number, number>): void {
+  if (dauer.size === 0) return;
+  const laeuftGerade = new Set(
+    laeufe.flatMap((l) => (l.bis === null && l.punktId !== null ? [l.punktId] : [])),
+  );
+  const erledigt = new Set<number>();
+  for (let k = laeufe.length - 1; k >= 0; k--) {
+    const l = laeufe[k];
+    if (l.punktId === null || l.bis === null || erledigt.has(l.punktId)) continue;
+    erledigt.add(l.punktId);
+    const sek = dauer.get(l.punktId);
+    if (sek === undefined || laeuftGerade.has(l.punktId)) continue;
+    // Frühere Läufe desselben Punkts zählen mit – und gelten ebenfalls als nachgetragen, damit die Summe die eingetragene Dauer
+    // ist (ein „durchgeklickter“ oder „überlanger“ früherer Lauf fiele sonst heraus).
+    let andere = 0;
+    for (let j = 0; j < k; j++) {
+      const x = laeufe[j];
+      if (x.punktId !== l.punktId || x.bis === null) continue;
+      andere += x.bis - x.seit;
+      x.nachgetragen = true;
+    }
+    const neuSeit = l.bis - Math.max(0, sek * 1000 - andere);
+    const verschiebung = neuSeit - l.seit;
+    l.seit = neuSeit;
+    l.nachgetragen = true;
+    for (let j = 0; j < k; j++) {
+      laeufe[j].seit += verschiebung;
+      if (laeufe[j].bis !== null) laeufe[j].bis = (laeufe[j].bis as number) + verschiebung;
+    }
+  }
+}
+
+/** Was das Fenster „Dauer nachtragen“ vorab zeigt: wann der Punkt endet (bleibt), wann er und Live dann beginnen. */
+export interface NachtragenVorschau {
+  /** Ende des Punkts (ms) – der Klick, mit dem es weiterging; bleibt. */
+  ende: number;
+  seitVorher: number;
+  seitNachher: number;
+  /** Beginn von Live (erster Lauf eines Punkts) vorher und nachher (ms). */
+  liveVorher: number;
+  liveNachher: number;
+}
+
+/**
+ * **Die Vorschau im Fenster „Dauer nachtragen“** – dieselbe Rechnung wie die Anzeige (`laeufeAus` mit und ohne die neue
+ * Korrektur). `null`, wenn der Punkt keinen abgeschlossenen Lauf hat oder gerade läuft (dann gibt es nichts nachzutragen).
+ */
+export function nachtragenVorschau(
+  verlauf: readonly Wechsel[],
+  optionen: LaeufeOptionen,
+  punkt: number,
+  sek: number,
+): NachtragenVorschau | null {
+  const vorher = laeufeAus(verlauf, optionen).laeufe;
+  const korrekturen = korrekturenZusammenfuehren(optionen.korrekturen ?? [], [
+    { punkt, zeit: Number.MAX_SAFE_INTEGER, sek },
+  ]);
+  const nachher = laeufeAus(verlauf, { ...optionen, korrekturen }).laeufe;
+  const letzter = (ls: Lauf[]) => ls.filter((l) => l.punktId === punkt && l.bis !== null).at(-1);
+  const v = letzter(vorher);
+  const n = letzter(nachher);
+  if (!v || !n || !n.nachgetragen || v.bis === null) return null;
+  const live = (ls: Lauf[]) => ls.find((l) => l.punktId !== null)?.seit ?? v.seit;
+  return {
+    ende: v.bis,
+    seitVorher: v.seit,
+    seitNachher: n.seit,
+    liveVorher: live(vorher),
+    liveNachher: live(nachher),
+  };
 }

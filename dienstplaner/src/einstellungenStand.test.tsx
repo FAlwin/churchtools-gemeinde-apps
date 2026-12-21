@@ -240,6 +240,7 @@ describe('Zauberstab – mit useZauberRegeln', () => {
 describe('Live-Ansicht', () => {
   const s = (teil: Partial<EinstellungenStand> = {}): EinstellungenStand => ({
     betriebsart: STANDARD_BETRIEBSART,
+    leitungSteuert: true,
     gespeichert: null,
     unlesbar: false,
     fehler: null,

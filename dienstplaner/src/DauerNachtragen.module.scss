@@ -1,0 +1,73 @@
+// Fenster „Dauer nachtragen“ (Entwurf live-dauer-nachtragen.html) – Live-Ansicht und Rückblick.
+@use '@ui/design/mixins' as m;
+
+.rumpf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text);
+
+  p {
+    margin: 0;
+  }
+}
+
+.titel {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.gemessen {
+  color: var(--text2);
+}
+
+.felder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text2);
+  font-size: 12px;
+
+  input {
+    @include m.eingabefeld;
+    width: 76px;
+    padding: 8px 10px;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.doppel {
+  padding-bottom: 9px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.wiePlan {
+  margin-left: auto;
+}
+
+.vorschau {
+  padding: 10px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--surface2);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.ct {
+  color: var(--text3);
+  font-size: 13px;
+}
+
+.fehler {
+  color: var(--red);
+}

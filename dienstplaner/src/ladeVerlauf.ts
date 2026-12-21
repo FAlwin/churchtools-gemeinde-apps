@@ -8,7 +8,7 @@
  * jeder Takt die wachsende Kategorie noch einmal liest. Neu gelesen wird nur auf Anforderung (`verlaufCacheLeeren`, z. B. nach
  * dem Schließen von „Live“). Ein Fehler wird **nicht** gehalten: Der nächste Aufruf versucht es wieder.
  */
-import type { Ausnahme, Wechsel } from '@shared/ct/liveVerlauf';
+import type { Ausnahme, Korrektur, Wechsel } from '@shared/ct/liveVerlauf';
 import type { VerlaufTermin } from '@shared/ct/liveRueckblick';
 import {
   verlaufAlleLesen,
@@ -26,6 +26,10 @@ export const schreibeVerlauf = (terminId: number, neue: readonly Wechsel[]) =>
 /** Markierungen „nicht im Schnitt“ festhalten (A9): zusammengeführt, nachgelesen – wie die Wechsel. */
 export const schreibeAusnahmen = (terminId: number, neue: readonly Ausnahme[]) =>
   verlaufSchreiben(port, modulId, terminId, [], neue);
+
+/** Nachgetragene Dauern festhalten (Alwin 21.12.2026): zusammengeführt, nachgelesen – wie die Markierungen. */
+export const schreibeKorrekturen = (terminId: number, neue: readonly Korrektur[]) =>
+  verlaufSchreiben(port, modulId, terminId, [], [], { korrekturen: neue });
 
 let gehalten: Promise<VerlaufAlle> | null = null;
 

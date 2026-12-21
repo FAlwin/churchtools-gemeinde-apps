@@ -4,13 +4,19 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { HANDY_BREITE } from '@ui/bedienung/useMedienAbfrage';
 import { itemLabel } from '@shared/ct/ablaufZeile';
 import { endeStelle, kontoText, liveListe } from '@shared/ct/liveAgenda';
-import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
+import {
+  ausnahmeSetzen,
+  korrekturSetzen,
+  wechselAus,
+  zusammenfuehren,
+  type Wechsel,
+} from '@shared/ct/liveVerlauf';
 import { schnittAus, schnittSchluessel, type VerlaufTermin } from '@shared/ct/liveRueckblick';
 import { VERLAUF_VERWEIGERT } from '@shared/dienstplan/liveVerlaufSpeicher';
 import type { CtAgendaItem } from '@shared/ct/typen';
 import { Rueckblick } from './Rueckblick';
 import { STANDARD_ANZEIGE } from './meineAnzeige';
-import type { schreibeAusnahmen } from './ladeVerlauf';
+import type { schreibeAusnahmen, schreibeKorrekturen } from './ladeVerlauf';
 
 const EVENT = 7;
 const T0 = Date.parse('2026-11-22T09:00:00Z');
@@ -78,9 +84,17 @@ function zeige(
   p: Partial<React.ComponentProps<typeof Rueckblick>> = {},
   v: VerlaufTermin = verlauf,
 ) {
-  const onAusnahmen = vi.fn();
+  const onVerlauf = vi.fn();
   const schreiben = vi.fn<typeof schreibeAusnahmen>((_t, neue) =>
-    Promise.resolve({ ok: true, wechsel: [...v.wechsel], ausnahmen: [...neue] }),
+    Promise.resolve({ ok: true, wechsel: [...v.wechsel], ausnahmen: [...neue], korrekturen: [] }),
+  );
+  const korrekturenSchreiben = vi.fn<typeof schreibeKorrekturen>((_t, neue) =>
+    Promise.resolve({
+      ok: true,
+      wechsel: [...v.wechsel],
+      ausnahmen: [...v.ausnahmen],
+      korrekturen: [...neue],
+    }),
   );
   const r = render(
     <Rueckblick
@@ -92,12 +106,13 @@ function zeige(
       schnitt={schnitt}
       darfAusnehmen
       anzeige={STANDARD_ANZEIGE}
-      onAusnahmen={onAusnahmen}
+      onVerlauf={onVerlauf}
       schreiben={schreiben}
+      korrekturenSchreiben={korrekturenSchreiben}
       {...p}
     />,
   );
-  return { ...r, onAusnahmen, schreiben };
+  return { ...r, onVerlauf, schreiben, korrekturenSchreiben };
 }
 
 const zeileVon = (name: string) =>
@@ -269,15 +284,16 @@ describe('Aus dem Schnitt nehmen (A9)', () => {
   });
 
   it('ein Punkt: Menü „Aus dem Schnitt nehmen“ schreibt die Markierung und meldet das Nachgelesene', async () => {
-    const { schreiben, onAusnahmen } = zeige();
+    const { schreiben, onVerlauf } = zeige();
     fireEvent.click(within(zeileVon('Predigt')).getByRole('button', { name: 'Mehr – Predigt' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Aus dem Schnitt nehmen' }));
-    await waitFor(() => expect(onAusnahmen).toHaveBeenCalled());
+    await waitFor(() => expect(onVerlauf).toHaveBeenCalled());
     expect(schreiben).toHaveBeenCalledTimes(1);
     const [terminId, neue] = schreiben.mock.calls[0];
     expect(terminId).toBe(EVENT);
     expect(neue).toEqual([{ punkt: 7, zeit: expect.any(Number) as number, aus: true }]);
-    expect(onAusnahmen).toHaveBeenCalledWith(neue);
+    // Der ganze nachgelesene Stand geht zurück – Wechsel und Korrekturen bleiben dabei.
+    expect(onVerlauf).toHaveBeenCalledWith({ wechsel, ausnahmen: neue, korrekturen: [] });
   });
 
   it('der ganze Termin: Menü im Kartenkopf', async () => {
@@ -319,11 +335,11 @@ describe('Aus dem Schnitt nehmen (A9)', () => {
     const schreiben = vi.fn<typeof schreibeAusnahmen>(() =>
       Promise.resolve({ ok: false, grund: 'voruebergehend' }),
     );
-    const { onAusnahmen } = zeige({ schreiben });
+    const { onVerlauf } = zeige({ schreiben });
     fireEvent.click(within(zeileVon('Predigt')).getByRole('button', { name: 'Mehr – Predigt' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Aus dem Schnitt nehmen' }));
     expect((await screen.findByRole('alert')).textContent).toContain('nicht speichern');
-    expect(onAusnahmen).not.toHaveBeenCalled();
+    expect(onVerlauf).not.toHaveBeenCalled();
     // Die Zeile zählt weiter – es wurde nichts verändert.
     expect(within(zeileVon('Predigt')).queryByText('nicht im Schnitt')).toBeNull();
   });
@@ -357,5 +373,74 @@ describe('Ø bisher in der Karte', () => {
   it('noch kein Schnitt gelesen: Striche statt Zahlen', () => {
     zeige({ schnitt: null });
     expect(zeileVon('Predigt').textContent).toContain('–');
+  });
+});
+
+describe('Dauer nachtragen im Rückblick (Alwin 21.12.2026)', () => {
+  const oeffnen = (name: string) => {
+    fireEvent.click(within(zeileVon(name)).getByRole('button', { name: `Mehr – ${name}` }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Dauer nachtragen …' }));
+    return screen.getByRole('dialog', { name: 'Dauer nachtragen' });
+  };
+
+  it('ohne Recht kein Eintrag (kein „⋯“)', () => {
+    zeige({ darfAusnehmen: false });
+    expect(screen.queryByRole('menuitem', { name: 'Dauer nachtragen …' })).toBeNull();
+  });
+
+  it('das Fenster zeigt die gemessene Dauer und die Vorschau; Speichern hält die Korrektur fest und meldet den Stand', async () => {
+    const { korrekturenSchreiben, onVerlauf } = zeige();
+    const fenster = oeffnen('Gebet');
+    expect(within(fenster).getByText(/Gemessen: 6:00/)).toBeTruthy();
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Wie geplant (5:00)' }));
+    expect(within(fenster).getByLabelText('Minuten')).toHaveProperty('value', '5');
+    expect(fenster.textContent).toContain('Bleibt: Ende um');
+    expect(fenster.textContent).toContain('Die Punkte davor rücken mit');
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onVerlauf).toHaveBeenCalled());
+    const [terminId, neue] = korrekturenSchreiben.mock.calls[0];
+    expect(terminId).toBe(EVENT);
+    expect(neue).toEqual([{ punkt: 5, zeit: expect.any(Number) as number, sek: 300 }]);
+    expect(onVerlauf).toHaveBeenCalledWith({ wechsel, ausnahmen: [], korrekturen: neue });
+    expect(screen.queryByRole('dialog', { name: 'Dauer nachtragen' })).toBeNull();
+  });
+
+  it('mit Korrektur: Etikett „nachgetragen“, die eingetragene Dauer – und „Gemessene Dauer wiederherstellen“ nimmt sie zurück', async () => {
+    const k = korrekturSetzen([], 5, 300, T0);
+    const { korrekturenSchreiben } = zeige({}, { wechsel, ausnahmen: [], korrekturen: [k] });
+    const gebet = zeileVon('Gebet');
+    expect(within(gebet).getByText('nachgetragen')).toBeTruthy();
+    expect(gebet.textContent).toContain('5:00');
+    expect(within(zeileVon('Predigt')).queryByText('nachgetragen')).toBeNull();
+    const fenster = oeffnen('Gebet');
+    fireEvent.click(
+      within(fenster).getByRole('button', { name: 'Gemessene Dauer wiederherstellen' }),
+    );
+    await waitFor(() => expect(korrekturenSchreiben).toHaveBeenCalled());
+    const neu = korrekturenSchreiben.mock.calls[0][1][0];
+    expect(neu).toMatchObject({ punkt: 5, sek: null });
+    expect(neu.zeit).toBeGreaterThan(k.zeit);
+  });
+
+  it('ungültige Sekunden: kein Speichern', () => {
+    zeige();
+    const fenster = oeffnen('Gebet');
+    fireEvent.change(within(fenster).getByLabelText('Sekunden'), { target: { value: '75' } });
+    expect(fenster.textContent).toContain('Bitte Minuten und Sekunden');
+    expect(within(fenster).getByRole('button', { name: 'Speichern' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('ohne Recht beim Speichern: Hinweis im Fenster, nichts gemeldet', async () => {
+    const korrekturenSchreiben = vi.fn<typeof schreibeKorrekturen>(() =>
+      Promise.resolve({ ok: false, grund: 'kein-recht' }),
+    );
+    const { onVerlauf } = zeige({ korrekturenSchreiben });
+    const fenster = oeffnen('Gebet');
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
+    expect((await within(fenster).findByRole('alert')).textContent).toBe(VERLAUF_VERWEIGERT);
+    expect(onVerlauf).not.toHaveBeenCalled();
   });
 });

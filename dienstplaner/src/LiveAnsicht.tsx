@@ -5,7 +5,9 @@ import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { NachbarKnopf } from '@ui/ablauf/NachbarKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { MehrMenue } from '@ui/bedienung/MehrMenue';
+import { Etikett } from '@ui/bedienung/Etikett';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
+import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -20,6 +22,7 @@ import {
   liveLage,
   liveListe,
   restText,
+  darfLiveSteuernMit,
   ringLaenge,
   stelleNachziehen,
   weiterZiel,
@@ -41,9 +44,10 @@ import type { InfoGruppe } from '@shared/types/index';
 import { ladeAblauf } from './ladeBeiwerk';
 import type { EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
 import { ladeLive, schreibeLive } from './ladeLive';
-import { ladeVerlauf, schreibeVerlauf } from './ladeVerlauf';
+import { ladeVerlauf, schreibeKorrekturen, schreibeVerlauf } from './ladeVerlauf';
+import { DauerNachtragen } from './DauerNachtragen';
 import { useMeineAnzeige } from './meineAnzeige';
-import { useBetriebsart } from './useBetriebsart';
+import { useLiveEinstellungen } from './useBetriebsart';
 import { useLive } from './useLive';
 import { useVerlauf } from './useVerlauf';
 import styles from './LiveAnsicht.module.scss';
@@ -138,10 +142,16 @@ export const FEHLKLICK_HINWEIS_MS = 5_000;
  * gemessen“ zählt (vor dem Termintag, überlang, durchgeklickt), rechnet `laeufeAus` – hier bekommt es nur den Termintag und die Liste.
  *
  * **Steuern** (L3, Alwin 02.11.2026: „genau wie ChurchTools“): Wer an diesem Termin in einem Dienst mit „Live-Agenda
- * steuern“ eingeteilt ist (`steuern`), bekommt ‹ Zurück, Weiter ›, −1/+1 Min bzw. „Starten“ – ChurchTools selbst prüft
+ * steuern“ eingeteilt ist (`steuern`) – und seit 21.12.2026, solange die Einstellung es erlaubt, Leitungen und Verantwortliche
+ * (`leitung`, `darfLiveSteuernMit`) –, bekommt ‹ Zurück, Weiter ›, −1/+1 Min bzw. „Starten“ – ChurchTools selbst prüft
  * beim Speichern nichts. Vor jedem Schalten wird der Ablauf frisch gelesen: Hat er sich geändert, wird die Stelle
  * erst nachgezogen (`stelleNachziehen`), sonst schaltete man vom falschen Punkt aus weiter. Geschrieben wird über den
  * Kern (nachlesen inklusive); der neue Stand steht sofort da.
+ *
+ * **Dauer nachtragen** (Alwin 21.12.2026, Entwurf `live-dauer-nachtragen.html`): Wer steuern darf, schaltet über „⋯“ einen Modus
+ * ein – oben ein Band mit „Fertig“, erledigte Punkte bekommen einen Stift und öffnen das Fenster (`DauerNachtragen`); Weiter,
+ * Zurück und ±1 Min ruhen solange. Die Regel („die Punkte davor rücken“) steht in `laeufeAus`; die Korrekturen hält
+ * `useVerlauf`. Zeitkonto, Restzeit und „Ende voraussichtlich“ ändern sich dadurch nicht.
  */
 export function LiveAnsicht({
   titel,
@@ -154,7 +164,8 @@ export function LiveAnsicht({
   infoGruppen,
   zeitzone,
   onSchliessen,
-  steuern = false,
+  steuern: eingeteilt = false,
+  leitung = false,
   ppBand,
   onAblauf,
   lesen = ladeLive,
@@ -163,6 +174,7 @@ export function LiveAnsicht({
   betriebsartLesen,
   verlaufLesen = ladeVerlauf,
   verlaufSchreiben = schreibeVerlauf,
+  korrekturenSchreiben = schreibeKorrekturen,
 }: {
   titel: string;
   /** Tag des Termins (`JJJJ-MM-TT`, Gemeinde-Zeit). */
@@ -179,8 +191,13 @@ export function LiveAnsicht({
   infoGruppen: readonly InfoGruppe[];
   zeitzone: string;
   onSchliessen: () => void;
-  /** Darf ich die Live-Agenda dieses Termins steuern (`darfLiveSteuern`)? */
+  /** Bin ich an diesem Termin zum Steuern eingeteilt (`darfLiveSteuern`)? */
   steuern?: boolean;
+  /**
+   * Darf ich ihn als Leitung steuern (`darfLiveLeiten`: Verantwortliche, Planer/Leitung eines steuernden Dienstes)? Gilt nur,
+   * solange die Einstellung „Auch Leitungen und Verantwortliche“ an ist (`darfLiveSteuernMit`).
+   */
+  leitung?: boolean;
   /** Das Band „In ProPresenter aktualisieren“ (A17-3, `ProPresenterBand`) – steht unter der Kopfzeile. */
   ppBand?: ReactNode;
   /** Ein frisch gelesener, geänderter Ablauf (vor dem Schalten) – damit Liste und Termin-Ansicht ihn zeigen. */
@@ -192,6 +209,7 @@ export function LiveAnsicht({
   betriebsartLesen?: () => Promise<EinstellungenStand>;
   verlaufLesen?: typeof ladeVerlauf;
   verlaufSchreiben?: typeof schreibeVerlauf;
+  korrekturenSchreiben?: typeof schreibeKorrekturen;
 }) {
   const wurzel = useRef<HTMLDivElement>(null);
   const aktuell = useRef<HTMLLIElement>(null);
@@ -209,7 +227,8 @@ export function LiveAnsicht({
   const { umschalten: vollbildUmschalten } = vollbild;
   useWakeLock(true);
   const live = useLive(terminId, agendaId, lesen);
-  const betriebsart = useBetriebsart(betriebsartLesen);
+  const { betriebsart, leitungSteuert } = useLiveEinstellungen(betriebsartLesen);
+  const steuern = darfLiveSteuernMit(eingeteilt, leitung, leitungSteuert);
   const anzeige = useMeineAnzeige();
 
   const liste = useMemo(() => liveListe(items, terminId), [items, terminId]);
@@ -217,6 +236,9 @@ export function LiveAnsicht({
   const [steuerFehler, setSteuerFehler] = useState<LiveGrund | null>(null);
   /** Der Fehlklick, der gerade als „nicht gezählt“ gemeldet ist: der Wechsel (Zeit + Stelle), den „Neu starten“ zurücknimmt. */
   const [fehlklick, setFehlklick] = useState<{ zeit: number; stelle: number } | null>(null);
+  /** Der Modus „Dauer nachtragen“ und der Punkt, dessen Fenster offen ist. */
+  const [nachtragen, setNachtragen] = useState(false);
+  const [nachtragenPunkt, setNachtragenPunkt] = useState<LivePunkt | null>(null);
   // Wer steuern darf, hält die Wechsel fest (T4); alle anderen lesen nur.
   const verlauf = useVerlauf({
     terminId,
@@ -238,6 +260,7 @@ export function LiveAnsicht({
     liste,
     stand: live.stand,
     verlauf: verlauf.verlauf,
+    korrekturen: verlauf.korrekturen,
     betriebsart,
     jetzt: live.jetzt,
     versatz: live.versatz,
@@ -387,15 +410,22 @@ export function LiveAnsicht({
     onSchliessen();
   }
 
+  // Ein offenes Fenster schließt Escape selbst (`Sheet`, `ConfirmDialog`) – dann nicht zugleich „Live“; im Modus „Dauer
+  // nachtragen“ beendet Escape erst den Modus.
+  const escapeRef = useRef<'fenster' | 'modus' | null>(null);
+  escapeRef.current =
+    nachtragenPunkt !== null || zuruecksetzenFrage ? 'fenster' : nachtragen ? 'modus' : null;
   useEffect(() => {
     wurzel.current?.focus();
     const taste = (ev: KeyboardEvent) => {
       if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (escapeRef.current === 'fenster') return;
       if (ev.key === 'f' || ev.key === 'F') vollbildUmschalten();
       else if (ev.key === 'Escape') {
         // Im Vollbild beendet der Browser selbst das Vollbild – nicht zusätzlich schließen.
         if (document.fullscreenElement) return;
-        onSchliessen();
+        if (escapeRef.current === 'modus') setNachtragen(false);
+        else onSchliessen();
       } else return;
       ev.preventDefault();
     };
@@ -526,18 +556,34 @@ export function LiveAnsicht({
   // Nach der Uhr gibt es nur „Starten“ – außer die Betriebsart „bis Beginn“ zeigt schon einen Punkt: dann ‹ Zurück / Weiter ›.
   const nurStarten = lage.art === 'nach-plan' && !(lage.weiterAbJetzt && lage.jetzt !== null);
 
-  // Das „⋯“-Menü der Leiste: „Zurücksetzen“ nur mit Steuer-Recht und nur, wenn Live läuft.
-  const mehrOptionen: Option[] =
-    steuern && laeuftInCt
+  // Das „⋯“-Menü der Leiste, nur mit Steuer-Recht: „Dauer nachtragen …“, sobald ein Punkt erledigt ist; „Zurücksetzen“, wenn
+  // Live läuft.
+  const etwasErledigt = laeufe.some((l) => l.punktId !== null && l.bis !== null);
+  const mehrOptionen: Option[] = [
+    ...(steuern && etwasErledigt
+      ? [
+          {
+            label: nachtragen ? 'Dauer nachtragen beenden' : 'Dauer nachtragen …',
+            symbol: <Icon name="pencil" size={16} />,
+            onClick: () => setNachtragen((an) => !an),
+          },
+        ]
+      : []),
+    ...(steuern && laeuftInCt
       ? [
           {
             label: 'Zurücksetzen',
             symbol: <Icon name="refresh" size={16} />,
-            gesperrt: beschaeftigt,
+            gesperrt: beschaeftigt || nachtragen,
             onClick: () => setZuruecksetzenFrage(true),
           },
         ]
-      : [];
+      : []),
+  ];
+  /** Darf die Zeile im Modus angetippt werden? Nur Erledigtes, das schon gelaufen ist (nicht der laufende Punkt). */
+  const nachtragbar = (z: { dauer: PunktDauer | undefined; weggelassen: boolean }) =>
+    nachtragen && !z.weggelassen && z.dauer?.art === 'gelaufen';
+  const punktVon = useMemo(() => new Map(liste.map((p) => [p.id, p])), [liste]);
 
   const standVon =
     live.gelesenUm !== null ? uhrzeit(live.gelesenUm - live.versatz, zeitzone) : null;
@@ -586,6 +632,22 @@ export function LiveAnsicht({
             />
           </div>
         </div>
+
+        {nachtragen && (
+          <div className={styles.nachtragenBand} role="status">
+            <span>
+              <b>Dauer nachtragen</b> · Tippe auf einen erledigten Punkt. Spätere Klicks bleiben,
+              die Punkte davor rücken mit.
+            </span>
+            <KopfKnopf
+              onClick={() => setNachtragen(false)}
+              label="Fertig"
+              symbol={<Icon name="check" size={16} />}
+              haupt
+              wortAmHandy
+            />
+          </div>
+        )}
 
         {live.fehler && (
           <p className={styles.fehler} role="status">
@@ -733,10 +795,14 @@ export function LiveAnsicht({
                           </span>
                         </li>
                       );
+                    const tippbar = nachtragbar(z);
+                    const p = punktVon.get(z.id);
+                    const oeffnen = () => p && setNachtragenPunkt(p);
                     const klasse = [
                       styles.punkt,
                       z.weggelassen ? styles.weggelassen : z.erledigt ? styles.erledigt : '',
                       z.aktuell ? styles.aktuell : '',
+                      tippbar ? styles.nachtragbar : '',
                     ]
                       .filter(Boolean)
                       .join(' ');
@@ -749,13 +815,26 @@ export function LiveAnsicht({
                         ref={z.aktuell ? aktuell : undefined}
                         className={klasse}
                         aria-current={z.aktuell ? 'step' : undefined}
+                        onClick={tippbar ? oeffnen : undefined}
                       >
                         <span className={styles.zeit}>{z.zeit}</span>
                         <span className={styles.titel}>
-                          {z.erledigt && !z.weggelassen && (
-                            <Icon name="check" size={14} className={styles.haken} />
+                          <span className={styles.titelText}>
+                            {z.erledigt && !z.weggelassen && (
+                              <Icon name="check" size={14} className={styles.haken} />
+                            )}
+                            {z.titel}
+                          </span>
+                          {z.dauer?.art === 'gelaufen' && z.dauer.nachgetragen && (
+                            <Etikett title="Die Dauer ist nachgetragen – in ChurchTools steht sie, wie geklickt.">
+                              nachgetragen
+                            </Etikett>
                           )}
-                          {z.titel}
+                          {tippbar && (
+                            <ZeilenKnopf onClick={oeffnen} label={`Dauer nachtragen: ${z.titel}`}>
+                              <Icon name="pencil" size={14} />
+                            </ZeilenKnopf>
+                          )}
                         </span>
                         <span className={styles.werKlein}>{z.wer}</span>
                         {tabelle &&
@@ -884,7 +963,7 @@ export function LiveAnsicht({
                 title="Live-Agenda starten"
                 symbol={<Icon name="play" size={16} />}
                 haupt
-                disabled={beschaeftigt}
+                disabled={beschaeftigt || nachtragen}
               />
             ) : (
               <>
@@ -893,7 +972,7 @@ export function LiveAnsicht({
                   label="ZURÜCK"
                   titel={zurueckTitel}
                   onClick={() => void schalten('zurueck')}
-                  disabled={beschaeftigt}
+                  disabled={beschaeftigt || nachtragen}
                   ariaLabel="Zum vorigen Punkt"
                   hinweis={`Zum vorigen Punkt: ${zurueckTitel}`}
                 />
@@ -905,14 +984,14 @@ export function LiveAnsicht({
                         label="1 Min"
                         title="Eine Minute weniger"
                         symbol={<Icon name="minus" size={16} />}
-                        disabled={beschaeftigt}
+                        disabled={beschaeftigt || nachtragen}
                       />
                       <KopfKnopf
                         onClick={() => void schalten('plus')}
                         label="1 Min"
                         title="Eine Minute mehr"
                         symbol={<Icon name="plus" size={16} />}
-                        disabled={beschaeftigt}
+                        disabled={beschaeftigt || nachtragen}
                       />
                     </>
                   )}
@@ -922,7 +1001,7 @@ export function LiveAnsicht({
                   label="WEITER"
                   titel={weiterTitel}
                   onClick={() => void schalten('weiter')}
-                  disabled={beschaeftigt || lage.art === 'ende'}
+                  disabled={beschaeftigt || nachtragen || lage.art === 'ende'}
                   haupt
                   ariaLabel="Zum nächsten Punkt"
                   hinweis={`Zum nächsten Punkt: ${weiterTitel}`}
@@ -932,7 +1011,7 @@ export function LiveAnsicht({
             {fehlklick && (
               <p className={styles.fehlklick} role="status">
                 <span>Zeit läuft weiter – Fehlklick nicht gezählt ·</span>
-                <TextKnopf onClick={() => void neuStarten()} disabled={beschaeftigt}>
+                <TextKnopf onClick={() => void neuStarten()} disabled={beschaeftigt || nachtragen}>
                   Neu starten
                 </TextKnopf>
               </p>
@@ -946,6 +1025,19 @@ export function LiveAnsicht({
         )}
         {/* Die Fläche hängt an `body` (über `#root`): Auch ihre Fenster müssen dorthin, sonst lägen sie dahinter (`FensterEbene`). */}
         <FensterImBody.Provider value>
+          {nachtragenPunkt && (
+            <DauerNachtragen
+              punkt={nachtragenPunkt}
+              titel={titelVon(nachtragenPunkt)}
+              terminId={terminId}
+              verlauf={verlauf.verlauf}
+              optionen={{ ab: termintag, liste, korrekturen: verlauf.korrekturen }}
+              zeitzone={zeitzone}
+              schreiben={korrekturenSchreiben}
+              onGespeichert={(r) => verlauf.korrekturenUebernehmen(r.korrekturen)}
+              onSchliessen={() => setNachtragenPunkt(null)}
+            />
+          )}
           {zuruecksetzenFrage && (
             <ConfirmDialog
               title="Live zurücksetzen?"

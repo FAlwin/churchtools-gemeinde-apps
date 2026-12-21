@@ -15,6 +15,11 @@ import {
   ausnahmenZusammenfuehren,
   ausnahmeSetzen,
   enthaelt,
+  korrekturenEnthalten,
+  korrekturenZusammenfuehren,
+  korrekturSetzen,
+  nachgetragen,
+  nachtragenVorschau,
   gelaufenJePunkt,
   FEHLKLICK_MS,
   UEBERLANG_MS,
@@ -1142,6 +1147,7 @@ describe('dauerJePunkt – Dauer je Punkt in der Live-Liste (Alwin 07.12.2026)',
       gelaufenSek: 360,
       pm: -60,
       gemessen: true,
+      nachgetragen: false,
     });
     expect(d.get(liste[1].id)).toEqual({ art: 'laeuft', planSek: 300, gelaufenSek: 120 });
     expect(d.get(liste[2].id)).toEqual({ art: 'plan', planSek: 300 });
@@ -1167,6 +1173,7 @@ describe('dauerJePunkt – Dauer je Punkt in der Live-Liste (Alwin 07.12.2026)',
       gelaufenSek: 10,
       pm: null,
       gemessen: false,
+      nachgetragen: false,
     });
   });
 
@@ -1198,5 +1205,206 @@ describe('dauerJePunkt – Dauer je Punkt in der Live-Liste (Alwin 07.12.2026)',
     const d = dauerJePunkt(l, laeufeAus(v).laeufe, T0 + 600_000, stand(5, T0 + 500_000));
     expect([...d.keys()]).toEqual([l[0].id, l[1].id]);
     expect(d.get(l[1].id)).toMatchObject({ art: 'gelaufen', gelaufenSek: 200, pm: 100 });
+  });
+});
+
+// ── Dauer nachtragen (Alwin 21.12.2026: „die Punkte davor rücken“) ─────────────────────────────────────────────────────
+
+describe('Korrekturen – zusammenführen, zurücknehmen, enthalten', () => {
+  const B = liste[1].id;
+  const C = liste[2].id;
+
+  it('je Punkt gilt die neueste; die Rücknahme (`null`) nimmt sie heraus', () => {
+    const a = korrekturSetzen([], B, 240, 1000);
+    const b = korrekturSetzen([a], B, 180, 2000);
+    expect(nachgetragen(korrekturenZusammenfuehren([a], [b]))).toEqual(new Map([[B, 180]]));
+    const z = korrekturSetzen([a, b], B, null, 3000);
+    expect(nachgetragen(korrekturenZusammenfuehren([a, b], [z])).size).toBe(0);
+  });
+
+  it('die neue Korrektur ist sicher neuer – auch wenn die Uhr dieses Geräts nachgeht', () => {
+    const alt = korrekturSetzen([], B, 240, 5000);
+    const neu = korrekturSetzen([alt], B, 60, 1000);
+    expect(neu.zeit).toBe(5001);
+    expect(nachgetragen(korrekturenZusammenfuehren([neu], [alt]))).toEqual(new Map([[B, 60]]));
+    expect(nachgetragen(korrekturenZusammenfuehren([alt], [neu]))).toEqual(new Map([[B, 60]]));
+  });
+
+  it('zwei Geräte: verschiedene Punkte bleiben beide; gleicher Zeitpunkt: auf jedem Gerät dasselbe Ergebnis', () => {
+    const b = korrekturSetzen([], B, 240, 1000);
+    const c = korrekturSetzen([], C, 90, 1000);
+    expect(nachgetragen(korrekturenZusammenfuehren([b], [c]))).toEqual(
+      new Map([
+        [B, 240],
+        [C, 90],
+      ]),
+    );
+    const kurz = { punkt: B, zeit: 1000, sek: 60 };
+    const lang = { punkt: B, zeit: 1000, sek: 240 };
+    const weg = { punkt: B, zeit: 1000, sek: null };
+    expect(korrekturenZusammenfuehren([kurz], [lang, weg])).toEqual([lang]);
+    expect(korrekturenZusammenfuehren([weg, lang], [kurz])).toEqual([lang]);
+    expect(korrekturenZusammenfuehren([b], [b])).toHaveLength(1);
+  });
+
+  it('Sekunden werden ganzzahlig festgehalten', () => {
+    expect(korrekturSetzen([], B, 239.6, 1000).sek).toBe(240);
+  });
+
+  it('enthalten: eine neuere Korrektur desselben Punkts genügt, eine ältere nicht', () => {
+    const neu = { punkt: B, zeit: 2000, sek: 120 };
+    expect(korrekturenEnthalten([{ punkt: B, zeit: 3000, sek: null }], [neu])).toBe(true);
+    expect(korrekturenEnthalten([{ punkt: B, zeit: 1000, sek: 120 }], [neu])).toBe(false);
+    expect(korrekturenEnthalten([{ punkt: B, zeit: 2000, sek: 60 }], [neu])).toBe(false);
+    expect(korrekturenEnthalten([neu], [neu])).toBe(true);
+    expect(korrekturenEnthalten([], [neu])).toBe(false);
+    expect(korrekturenEnthalten([], [])).toBe(true);
+  });
+});
+
+describe('laeufeAus – nachgetragene Dauer: die Punkte davor rücken', () => {
+  const [A, B, C, D] = liste.map((p) => p.id);
+  /** Der Fall vom 20.12.2026: B wurde nicht weitergeklickt, im Verlauf steht er mit 0:01. */
+  const v = [
+    wechselAus(liste, 1, T0),
+    wechselAus(liste, 2, T0 + 600_000), // A lief 10 Min (eigentlich 5 A + 5 B)
+    wechselAus(liste, 3, T0 + 601_000), // B: 1 s – durchgeklickt
+    wechselAus(liste, 4, T0 + 901_000), // C: 5 Min, D läuft
+  ];
+  const kor = (punkt: number, sek: number | null) => [korrekturSetzen([], punkt, sek, T0)];
+  const lauf = (ls: ReturnType<typeof laeufeAus>['laeufe'], id: number) =>
+    ls.find((l) => l.punktId === id) as (typeof ls)[number];
+
+  it('ohne Korrektur: wie geklickt (B durchgeklickt, nicht gemessen)', () => {
+    const ls = laeufeAus(v).laeufe;
+    expect(lauf(ls, B).nichtGemessen).toBe('durchgeklickt');
+    expect(lauf(ls, B).nachgetragen).toBeUndefined();
+  });
+
+  it('B = 5 Min: B behält sein Ende, beginnt früher; A rückt mit (Dauer bleibt), C und D bleiben, wie geklickt', () => {
+    const ls = laeufeAus(v, { korrekturen: kor(B, 300) }).laeufe;
+    expect(lauf(ls, B)).toMatchObject({
+      seit: T0 + 301_000,
+      bis: T0 + 601_000,
+      nachgetragen: true,
+    });
+    expect(lauf(ls, B).nichtGemessen).toBeUndefined();
+    expect(lauf(ls, A)).toMatchObject({ seit: T0 - 299_000, bis: T0 + 301_000 });
+    expect(lauf(ls, A).nachgetragen).toBeUndefined();
+    expect(lauf(ls, C)).toMatchObject({ seit: T0 + 601_000, bis: T0 + 901_000 });
+    expect(lauf(ls, D)).toMatchObject({ seit: T0 + 901_000, bis: null });
+  });
+
+  it('wirkt auf ±, Dauer je Punkt und gelaufene Zeit – das Zeitkonto des laufenden Punkts bleibt', () => {
+    const jetzt = T0 + 960_000;
+    const stand = standVon(4, T0 + 901_000);
+    const ohne = laeufeAus(v).laeufe;
+    const mit = laeufeAus(v, { korrekturen: kor(B, 300) }).laeufe;
+    expect(abweichungen(liste, ohne, jetzt, 4).has(B)).toBe(false);
+    expect(abweichungen(liste, mit, jetzt, 4).get(B)).toEqual({ sek: 0, laeuft: false });
+    expect(abweichungen(liste, mit, jetzt, 4).get(A)).toEqual({ sek: -300, laeuft: false });
+    expect(dauerJePunkt(liste, mit, jetzt, stand).get(B)).toEqual({
+      art: 'gelaufen',
+      planSek: 300,
+      gelaufenSek: 300,
+      pm: 0,
+      gemessen: true,
+      nachgetragen: true,
+    });
+    expect(dauerJePunkt(liste, mit, jetzt, stand).get(A)).toMatchObject({ nachgetragen: false });
+    // Der laufende Punkt rechnet mit dem Stand von ChurchTools – die Korrektur davor ändert ihn nicht.
+    expect(liveLage(liste, wirksamerStand(stand, mit), jetzt, 'klicken')).toEqual(
+      liveLage(liste, wirksamerStand(stand, ohne), jetzt, 'klicken'),
+    );
+  });
+
+  it('kürzen geht auch: A = 5 Min → A beginnt später, nichts davor', () => {
+    const ls = laeufeAus(v, { korrekturen: kor(A, 300) }).laeufe;
+    expect(lauf(ls, A)).toMatchObject({
+      seit: T0 + 300_000,
+      bis: T0 + 600_000,
+      nachgetragen: true,
+    });
+    expect(lauf(ls, B)).toMatchObject({ seit: T0 + 600_000, bis: T0 + 601_000 });
+  });
+
+  it('zwei Korrekturen: die Verschiebungen addieren sich nach vorn', () => {
+    const korrekturen = korrekturenZusammenfuehren(kor(B, 300), kor(C, 360));
+    const ls = laeufeAus(v, { korrekturen }).laeufe;
+    expect(lauf(ls, C)).toMatchObject({ seit: T0 + 541_000, bis: T0 + 901_000 }); // +60 s länger
+    expect(lauf(ls, B)).toMatchObject({ seit: T0 + 241_000, bis: T0 + 541_000 });
+    expect(lauf(ls, A)).toMatchObject({ seit: T0 - 359_000, bis: T0 + 241_000 });
+  });
+
+  it('der laufende Punkt: keine Wirkung (die Restzeit bleibt, wie geklickt)', () => {
+    expect(laeufeAus(v, { korrekturen: kor(D, 60) }).laeufe).toEqual(laeufeAus(v).laeufe);
+  });
+
+  it('läuft der Punkt gerade wieder (er war schon einmal dran), wirkt seine Korrektur nicht', () => {
+    const v2 = [
+      wechselAus(liste, 1, T0),
+      wechselAus(liste, 2, T0 + 120_000),
+      wechselAus(liste, 1, T0 + 420_000), // zurück zu A, A läuft
+    ];
+    expect(laeufeAus(v2, { korrekturen: kor(A, 300) }).laeufe).toEqual(laeufeAus(v2).laeufe);
+  });
+
+  it('eine bewusst kurze Dauer zählt als gemessen (nicht „durchgeklickt“)', () => {
+    const ls = laeufeAus(v, { korrekturen: kor(B, 3) }).laeufe;
+    expect(lauf(ls, B)).toMatchObject({ seit: T0 + 598_000, nachgetragen: true });
+    expect(lauf(ls, B).nichtGemessen).toBeUndefined();
+    expect(gelaufenJePunkt(ls, T0 + 960_000).get(B)).toMatchObject({ ms: 3000, gemessen: true });
+  });
+
+  it('zurückgenommen: wieder wie geklickt', () => {
+    const k = kor(B, 300);
+    const zurueck = korrekturenZusammenfuehren(k, [korrekturSetzen(k, B, null, T0 + 1)]);
+    expect(laeufeAus(v, { korrekturen: zurueck }).laeufe).toEqual(laeufeAus(v).laeufe);
+  });
+
+  it('ein Punkt mit zwei Läufen: die Summe ist die eingetragene Dauer, der letzte Lauf gleicht aus', () => {
+    const v2 = [
+      wechselAus(liste, 1, T0),
+      wechselAus(liste, 2, T0 + 120_000), // A 2 Min
+      wechselAus(liste, 1, T0 + 420_000), // B 5 Min, zurück zu A (kein Fehlklick)
+      wechselAus(liste, 3, T0 + 480_000), // A noch 1 Min
+    ];
+    const ls = laeufeAus(v2, { korrekturen: kor(A, 300) }).laeufe;
+    const a = ls.filter((l) => l.punktId === A);
+    expect(a).toHaveLength(2);
+    expect(a[1]).toMatchObject({ seit: T0 + 300_000, bis: T0 + 480_000 }); // 3 Min, Ende bleibt
+    expect(a[0]).toMatchObject({ seit: T0 - 120_000, bis: T0 }); // davor um 2 Min gerückt
+    expect(gelaufenJePunkt(ls, T0 + 480_000).get(A)).toMatchObject({ ms: 300_000, gemessen: true });
+    expect(lauf(ls, B)).toMatchObject({ seit: T0, bis: T0 + 300_000 });
+  });
+
+  it('nach „Neu starten“ (Zurücksetzen) zählt nur, was seitdem lief', () => {
+    const v3 = [
+      wechselAus(liste, 1, T0),
+      wechselAus(liste, 2, T0 + 300_000),
+      { ...wechselAus(liste, 1, T0 + 400_000), reset: true as const },
+      wechselAus(liste, 2, T0 + 700_000),
+      wechselAus(liste, 3, T0 + 701_000),
+    ];
+    const ls = laeufeAus(v3, { korrekturen: kor(B, 300) }).laeufe;
+    expect(ls.map((l) => l.punktId)).toEqual([A, B, C]);
+    expect(lauf(ls, B)).toMatchObject({ seit: T0 + 401_000, bis: T0 + 701_000 });
+    expect(lauf(ls, A)).toMatchObject({ seit: T0 + 101_000, bis: T0 + 401_000 });
+  });
+
+  it('nachtragenVorschau: Ende bleibt, Beginn des Punkts und von Live rücken – dieselbe Rechnung wie die Anzeige', () => {
+    expect(nachtragenVorschau(v, {}, B, 300)).toEqual({
+      ende: T0 + 601_000,
+      seitVorher: T0 + 600_000,
+      seitNachher: T0 + 301_000,
+      liveVorher: T0,
+      liveNachher: T0 - 299_000,
+    });
+    // Mit einer schon vorhandenen Korrektur desselben Punkts: „vorher“ ist der Stand mit ihr.
+    const v1 = nachtragenVorschau(v, { korrekturen: kor(B, 300) }, B, 120);
+    expect(v1).toMatchObject({ seitVorher: T0 + 301_000, seitNachher: T0 + 481_000 });
+    // Der laufende oder ein nie gelaufener Punkt: keine Vorschau.
+    expect(nachtragenVorschau(v, {}, D, 60)).toBeNull();
+    expect(nachtragenVorschau(v, {}, liste[4].id, 60)).toBeNull();
   });
 });

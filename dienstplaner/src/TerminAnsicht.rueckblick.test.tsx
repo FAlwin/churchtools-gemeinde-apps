@@ -23,12 +23,15 @@ const ablage = vi.hoisted(() => ({
 vi.mock('./ladeVerlauf', () => ({
   ladeAlleVerlaeufe: ablage.alle,
   schreibeAusnahmen: ablage.schreibeAusnahmen,
+  schreibeKorrekturen: vi.fn(),
   verlaufCacheLeeren: ablage.leeren,
   verlaufImCacheErsetzen: ablage.ersetzen,
   ladeVerlauf: vi.fn(() =>
-    Promise.resolve({ ok: true, wechsel: [], ausnahmen: [], vorhanden: false }),
+    Promise.resolve({ ok: true, wechsel: [], ausnahmen: [], korrekturen: [], vorhanden: false }),
   ),
-  schreibeVerlauf: vi.fn(() => Promise.resolve({ ok: true, wechsel: [], ausnahmen: [] })),
+  schreibeVerlauf: vi.fn(() =>
+    Promise.resolve({ ok: true, wechsel: [], ausnahmen: [], korrekturen: [] }),
+  ),
 }));
 
 const T0 = Date.parse('2026-10-18T08:00:00Z');
@@ -230,9 +233,13 @@ describe('Rückblick im Termin (L4-4)', () => {
 
   it('Planer sehen „⋯“ und nehmen einen Punkt aus dem Schnitt – die Zeile trägt danach das Etikett', async () => {
     ct();
-    ablage.alle.mockResolvedValue(alsAntwort({ 7: { wechsel: BEENDET, ausnahmen: [] } }));
+    // Eine nachgetragene Dauer steht schon im Verlauf – sie darf beim Markieren nicht verloren gehen.
+    const k = { punkt: 1, zeit: T0, sek: 600 };
+    ablage.alle.mockResolvedValue(
+      alsAntwort({ 7: { wechsel: BEENDET, ausnahmen: [], korrekturen: [k] } }),
+    );
     ablage.schreibeAusnahmen.mockImplementation((_t: number, neue: unknown[]) =>
-      Promise.resolve({ ok: true, wechsel: BEENDET, ausnahmen: neue }),
+      Promise.resolve({ ok: true, wechsel: BEENDET, ausnahmen: neue, korrekturen: [k] }),
     );
     zeige();
     const karte = await screen.findByRole('region', { name: 'Rückblick' });
@@ -242,7 +249,10 @@ describe('Rückblick im Termin (L4-4)', () => {
     expect(ablage.schreibeAusnahmen.mock.calls[0][1]).toMatchObject([{ punkt: 3, aus: true }]);
     expect(await within(karte).findByText('nicht im Schnitt')).toBeTruthy();
     // Gemerkt auch im gehaltenen Stand – ohne neu zu lesen
-    expect(ablage.ersetzen).toHaveBeenCalledWith(7, expect.objectContaining({ wechsel: BEENDET }));
+    expect(ablage.ersetzen).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ wechsel: BEENDET, korrekturen: [k] }),
+    );
     expect(ablage.alle).toHaveBeenCalledTimes(1);
   });
 

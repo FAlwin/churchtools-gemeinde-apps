@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { STANDARD_BETRIEBSART, type Betriebsart } from '@shared/ct/liveAgenda';
-import type { EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
+import type {
+  DienstplanerEinstellungen,
+  EinstellungenStand,
+} from '@shared/dienstplan/liveEinstellungen';
 import type { SpeicherGrund, Versioniert } from '@shared/ct/versionierterWert';
 import { EinstellungenSeite } from './EinstellungenSeite';
 import type { EinstellungenBereich } from './reiter';
@@ -38,14 +41,16 @@ const gespeichert = (
   betriebsart: Betriebsart,
   version: number,
   von = BEA,
-): Versioniert<{ betriebsart: Betriebsart }> => ({
+  leitungSteuert = true,
+): Versioniert<DienstplanerEinstellungen> => ({
   version,
   zeit: 'z',
   von,
-  inhalt: { betriebsart },
+  inhalt: { betriebsart, leitungSteuert },
 });
 const stand = (teil: Partial<EinstellungenStand> = {}): EinstellungenStand => ({
   betriebsart: STANDARD_BETRIEBSART,
+  leitungSteuert: true,
   gespeichert: null,
   unlesbar: false,
   fehler: null,
@@ -67,7 +72,10 @@ function zeige(
   const speichern = vi.fn<Speichern>(
     o.speichern ??
       ((neu, _von, _erwartet) =>
-        Promise.resolve({ ok: true, daten: gespeichert(neu.betriebsart, 1, ICH) })),
+        Promise.resolve({
+          ok: true,
+          daten: gespeichert(neu.betriebsart, 1, ICH, neu.leitungSteuert),
+        })),
   );
   const onGeaendert = vi.fn<(g: boolean) => void>();
   const ansicht = render(
@@ -123,7 +131,13 @@ describe('EinstellungenSeite', () => {
   it('zeigt die gespeicherte Betriebsart', async () => {
     zeige({
       lesen: () =>
-        Promise.resolve(stand({ betriebsart: 'klicken', gespeichert: gespeichert('klicken', 3) })),
+        Promise.resolve(
+          stand({
+            betriebsart: 'klicken',
+            leitungSteuert: true,
+            gespeichert: gespeichert('klicken', 3),
+          }),
+        ),
     });
     await geladen();
     expect(radio(/Von Anfang an klicken/).checked).toBe(true);
@@ -133,7 +147,11 @@ describe('EinstellungenSeite', () => {
     const { speichern } = zeige({
       lesen: () =>
         Promise.resolve(
-          stand({ betriebsart: 'immer-uhr', gespeichert: gespeichert('immer-uhr', 3) }),
+          stand({
+            betriebsart: 'immer-uhr',
+            leitungSteuert: true,
+            gespeichert: gespeichert('immer-uhr', 3),
+          }),
         ),
     });
     await geladen();
@@ -141,7 +159,11 @@ describe('EinstellungenSeite', () => {
     expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
     fireEvent.click(speichernKnopf());
     await waitFor(() => expect(leiste()).toBeNull());
-    expect(speichern).toHaveBeenCalledWith({ betriebsart: 'klicken' }, ICH, 3);
+    expect(speichern).toHaveBeenCalledWith(
+      { betriebsart: 'klicken', leitungSteuert: true },
+      ICH,
+      3,
+    );
     // Die Seite bleibt, die Wahl steht, und der neue Stand (Version 1 aus der Antwort) ist die Grundlage der nächsten Änderung.
     expect(radio(/Von Anfang an klicken/).checked).toBe(true);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -149,6 +171,64 @@ describe('EinstellungenSeite', () => {
     fireEvent.click(speichernKnopf());
     await waitFor(() => expect(speichern).toHaveBeenCalledTimes(2));
     expect(speichern.mock.calls[1][2]).toBe(1);
+  });
+
+  it('„Auch Leitungen und Verantwortliche klicken weiter“ (21.12.2026): zeigt den Stand, ausschalten speichert beide Felder', async () => {
+    const { speichern } = zeige({
+      lesen: () =>
+        Promise.resolve(
+          stand({
+            betriebsart: 'klicken',
+            leitungSteuert: true,
+            gespeichert: gespeichert('klicken', 4),
+          }),
+        ),
+    });
+    await geladen();
+    const schalter = screen.getByRole('button', { name: /Auch Leitungen und Verantwortliche/ });
+    expect(schalter.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(schalter);
+    expect(leiste()?.textContent).toContain('1 Änderung nicht gespeichert');
+    fireEvent.click(speichernKnopf());
+    await waitFor(() => expect(leiste()).toBeNull());
+    // Die Betriebsart geht unverändert mit – sonst ginge sie beim Speichern des Schalters verloren (und umgekehrt).
+    expect(speichern).toHaveBeenCalledWith(
+      { betriebsart: 'klicken', leitungSteuert: false },
+      ICH,
+      4,
+    );
+    expect(
+      screen
+        .getByRole('button', { name: /Auch Leitungen und Verantwortliche/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('gespeichert „aus“: der Schalter steht aus; die Betriebsart ändern lässt ihn aus', async () => {
+    const { speichern } = zeige({
+      lesen: () =>
+        Promise.resolve(
+          stand({
+            betriebsart: 'immer-uhr',
+            leitungSteuert: false,
+            gespeichert: gespeichert('immer-uhr', 2, BEA, false),
+          }),
+        ),
+    });
+    await geladen();
+    expect(
+      screen
+        .getByRole('button', { name: /Auch Leitungen und Verantwortliche/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+    fireEvent.click(radio(/Von Anfang an klicken/));
+    fireEvent.click(speichernKnopf());
+    await waitFor(() => expect(leiste()).toBeNull());
+    expect(speichern).toHaveBeenCalledWith(
+      { betriebsart: 'klicken', leitungSteuert: false },
+      ICH,
+      2,
+    );
   });
 
   it('erstes Speichern ohne Wert: erwartet „null“', async () => {
@@ -181,7 +261,11 @@ describe('EinstellungenSeite', () => {
         .fn<Lesen>()
         .mockResolvedValueOnce(stand({ fehler: 'voruebergehend' }))
         .mockResolvedValue(
-          stand({ betriebsart: 'klicken', gespeichert: gespeichert('klicken', 2) }),
+          stand({
+            betriebsart: 'klicken',
+            leitungSteuert: true,
+            gespeichert: gespeichert('klicken', 2),
+          }),
         );
       const { speichern } = zeige({ lesen });
       await screen.findByText(/konnte nicht gelesen werden/);
@@ -263,7 +347,11 @@ describe('EinstellungenSeite', () => {
       const { speichern } = zeige({
         lesen: () =>
           Promise.resolve(
-            stand({ betriebsart: 'immer-uhr', gespeichert: gespeichert('immer-uhr', 3) }),
+            stand({
+              betriebsart: 'immer-uhr',
+              leitungSteuert: true,
+              gespeichert: gespeichert('immer-uhr', 3),
+            }),
           ),
       });
       await geladen();
@@ -292,7 +380,8 @@ describe('EinstellungenSeite', () => {
       zeige({
         speichern: (neu) =>
           new Promise((ok) => {
-            fertig = () => ok({ ok: true, daten: gespeichert(neu.betriebsart, 1, ICH) });
+            fertig = () =>
+              ok({ ok: true, daten: gespeichert(neu.betriebsart, 1, ICH, neu.leitungSteuert) });
           }),
       });
       await geladen();

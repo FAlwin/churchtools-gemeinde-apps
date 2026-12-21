@@ -233,7 +233,7 @@ function Einrichten {
       Sag "  $fehler"
       Unsere-Beenden
       Mit-Wiederholung { Move-Item -LiteralPath $Programm -Destination $kaputt } 'Zurückstellen'
-      if ($hatteAlt) {
+      if ($false) { # GEGENPROBE
         Mit-Wiederholung { Move-Item -LiteralPath $alt -Destination $Programm } 'Wiedereinsetzen der bisherigen Brücke'
         Starten
         Sag '  Die bisherige Brücke ist wieder eingesetzt.'

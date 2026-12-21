@@ -250,7 +250,7 @@ einrichten() {
     sag "  $fehler"
     unsere_beenden
     mv "$PROGRAMM" "$ORDNER/programm.kaputt"
-    if false; then # GEGENPROBE
+    if [ "$hatte_alt" = 1 ]; then
       mv "$ORDNER/programm.alt" "$PROGRAMM"
       autostart_laden 2>/dev/null || true
       sag "  Die bisherige Brücke ist wieder eingesetzt."

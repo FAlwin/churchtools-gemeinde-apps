@@ -666,7 +666,13 @@ Schlüssel vom Zeitpunkt der Auswahl, weil schon weitergeblättert sein kann); T
 Ablegen, wo kein Kern ist (2 Spalten: rechts neben dem schmalen Streifen) – dort ginge es beim Speichern verloren. „Malt Striche?“ ist EINE Regel
 (`utils/malwerkzeug.ts`). Demo mit langem Lied: `?demo=chart&lied=lang`. Die Position (`ScrollPosition`
 in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten.
-Ein Tipp aufs Blatt = Leisten aus/ein. **Pedal-Tasten** für beide Modi stehen EINMAL in `utils/pedalTasten.ts`
+Ein Tipp aufs Blatt = Leisten aus/ein. **Doppeltipp in die Mitte schließt das Blatt** (#1419, 21.12.2026, je Gerät
+`worship:doppeltipp-schliesst`, Vorgabe aus; Einstellungen › Während des Spielens, Vorschlag nach 3× „← Ablauf“ in 10 Min.,
+`utils/zurueckVorschlag.ts`): Zonen und Erkennung EINMAL in `utils/doppeltipp.ts` für Blättern UND Scrollen, Zeitfenster
+300 ms bis zum AUFSETZEN des zweiten Fingers, 80 px Abstand; ist es an, wartet ein einfacher Tipp in die Mitte. Direkt vor
+dem Schließen schluckt `nachklickSchlucken` 0,8 s lang jeden Klick am Dokument – am iPad öffnete der nachgereichte Klick
+sonst im Ablauf darunter ein Lied (`preventDefault` am `touchend` reichte nicht; Chromium und WebKit-Simulation zeigten es
+nicht). **Pedal-Tasten** für beide Modi stehen EINMAL in `utils/pedalTasten.ts`
 (→/↓/Bild↓/Leertaste weiter, ←/↑/Bild↑/Umschalt+Leertaste zurück; nicht bei gedrückt gehaltener Taste, mit
 Strg/⌘/Alt, in Eingaben oder Leertaste auf einem Knopf); im Scroll-Modus geht ein Tritt **Teil für Teil**
 (#609): zur nächsten Halte-Stelle (Titel, Teil-Anfang, `----`), wenn sie schon zu sehen ist, sonst – seit OS2 – an

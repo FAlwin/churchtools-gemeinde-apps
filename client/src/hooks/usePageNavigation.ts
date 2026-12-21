@@ -28,8 +28,8 @@ interface UsePageNavigationParams {
 /**
  * Blättern per Wisch und Tipp (#193 – vorher inline in `PageDeck`).
  *
- * Drei Zonen: linkes Fünftel zurück, rechtes Fünftel weiter, Mitte blendet die Leisten aus bzw.
- * wieder ein (#319) – und NUR das. Ein Wisch braucht ≥45 px und muss deutlich waagerechter als
+ * Drei Zonen (`tippZone` in `utils/doppeltipp.ts`, je 18 % Rand): links zurück, rechts weiter, Mitte blendet die
+ * Leisten aus bzw. wieder ein (#319) – oder schließt mit Doppeltipp das Blatt (`onMiddleTap`, 21.12.2026). Ein Wisch braucht ≥45 px und muss deutlich waagerechter als
  * senkrecht sein, ein Tipp darf sich kaum bewegen (<12 px) – dazwischen passiert nichts, damit ein
  * abgebrochener Wisch nicht als Tipp durchgeht.
  *

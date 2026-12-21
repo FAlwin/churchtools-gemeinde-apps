@@ -14,7 +14,7 @@
  *    ist wiederholbar, weil Zusammenführen dasselbe Ergebnis liefert). Nur ein Fehler beim LESEN ist nie „leer“.
  *  - **Ohne Kategorie oder ohne Leserecht** liefert ChurchTools eine leere Liste – dann gibt es schlicht keinen Verlauf
  *    (`vorhanden: false`), die Anzeige lässt ± und „Warum“ leise weg.
- *  - Ein Wert fasst höchstens 10.000 Zeichen (`MAX_ZEICHEN`): Wird es knapp, entfallen die Titel und Liednamen (Punkt-ID und Lied-ID reichen).
+ *  - Ein Wert fasst höchstens 10.000 Zeichen (`MAX_ZEICHEN`): Wird es knapp, entfallen erst Titel und Liednamen (Punkt-ID und Lied-ID reichen), dann auch die Lied-ID (die Auswertung liest den Ablauf nach).
  *  - **Aus dem Schnitt nehmen** (L4-4, A9): Die Markierungen (`Ausnahme`) stehen im selben Wert (`x`) und werden genauso
  *    zusammengeführt, nie ersetzt – je Punkt gilt die neuere Markierung, die Rücknahme ist eine Markierung mit `aus: false`.
  *  - **Alle Verläufe auf einmal** (`verlaufAlleLesen`) liest der Schnitt „Ø bisher“ (T5): ein Lesen der Kategorie, danach
@@ -202,7 +202,12 @@ export function verlaufText(
   if (voll.length <= MAX_ZEICHEN) return voll;
   // Kurz: ohne Titel und Liedname – Punkt-ID und Lied-ID reichen fürs Rechnen.
   const kurz = text(wechsel.map((w) => ({ ...w, titel: '', liedName: undefined })));
-  return kurz.length <= MAX_ZEICHEN ? kurz : null;
+  if (kurz.length <= MAX_ZEICHEN) return kurz;
+  // Noch kürzer: auch ohne Lied-ID (die Auswertung liest dann den Ablauf nach) – so passen so viele Wechsel wie vor der Lied-ID.
+  const kuerzer = text(
+    wechsel.map((w) => ({ ...w, titel: '', liedName: undefined, liedId: undefined })),
+  );
+  return kuerzer.length <= MAX_ZEICHEN ? kuerzer : null;
 }
 
 function grundAus(p: VersionPort, e: unknown): VerlaufGrund {

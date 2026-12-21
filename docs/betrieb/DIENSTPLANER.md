@@ -289,6 +289,15 @@ trägt der Wechsel ein Lied-Merkmal. Es zählen nur Termine, deren Live zu Ende 
 Titel (bei Überlänge entfallen die Titel). Dasselbe „Ø m:ss“ steht **leise unter der Dauer beim Ablauf bearbeiten** (nur dort, nicht in der
 Ansicht und nicht in der Matrix).
 
+**Dauer der Ablaufpunkte** (Planen › Auswertung, Überschrift „Dauer der Ablaufpunkte“, 21.12.2026): dieselbe Rechnung wie „Ø bisher“,
+aber für die Termine des gewählten Zeitraums und ausführlich – je Punkt-Titel und je **Lied** (nach Lied-ID) Ø, kürzester und längster
+Lauf, Anzahl und auffällige Läufe („deutlich länger/kürzer“: mehr als ein Viertel **und** mindestens eine Minute neben dem üblichen Lauf,
+dem Median; erst ab drei Läufen), dazu „Alle Lieder“. Ein Tipp auf eine Zeile zeigt jeden Lauf mit Datum und Link zum Termin. Damit
+Lieder einzeln zählen, trägt der Wechsel seit diesem Stand Lied-ID und -name (`g`/`gn`; bei Überlänge fällt erst der Name, dann die ID
+weg). Fehlt die ID – ältere Verläufe, eine Brücke mit altem Stand –, liest die Auswertung den Ablauf des Termins einmal nach (höchstens
+drei gleichzeitig; ein Lesefehler zählt das Lied nur bei „Alle Lieder“ und lässt sich wiederholen). Eine fehlende ID ist nie ein Grund,
+den Wechsel neu zu schreiben. Rechnung: `dauerUebersicht` in `shared/ct/liveRueckblick.ts`.
+
 **Aus dem Schnitt nehmen** (A9): Wenn jemand das Weiterklicken vergessen hat, nehmen **Planer** (wer in diesem Termin einen Dienst planen
 darf, oder Admin) im Rückblick über „⋯“ einen **Punkt** (Zeile) oder im Kartenkopf den **ganzen Termin** heraus – und wieder hinein.
 Die Zeile bleibt stehen („nicht im Schnitt“), zählt aber nicht für Ø und nicht für „eingeholt/überzogen“. Gespeichert wird die Markierung

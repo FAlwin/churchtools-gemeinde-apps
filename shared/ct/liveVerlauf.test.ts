@@ -851,13 +851,15 @@ describe('Lied-Merkmal am Wechsel (L4-4, T5)', () => {
     }
   });
 
-  it('ein Stand ohne Lied-ID „enthält“ den Wechsel mit ID noch nicht – ein fehlender Name stört nicht (Überlänge)', () => {
+  it('fehlende Lied-ID oder fehlender Name im Stand sind kein Grund zum Nachtragen – nur eine ANDERE ID', () => {
+    // Ein älterer Schreiber (alte Brücke) oder die Überlänge lassen sie weg; sonst würde jede Minute neu geschrieben.
     const ohneId: Wechsel = { ...wechselAus(MIT_LIED, 2, T0) };
     delete ohneId.liedId;
     const ohneName: Wechsel = { ...wechselAus(MIT_LIED, 2, T0) };
     delete ohneName.liedName;
-    expect(enthaelt([ohneId], [wechselAus(MIT_LIED, 2, T0)])).toBe(false);
+    expect(enthaelt([ohneId], [wechselAus(MIT_LIED, 2, T0)])).toBe(true);
     expect(enthaelt([ohneName], [wechselAus(MIT_LIED, 2, T0)])).toBe(true);
+    expect(enthaelt([{ ...ohneName, liedId: 8 }], [wechselAus(MIT_LIED, 2, T0)])).toBe(false);
   });
 
   it('der Lauf weiß, welches Lied – auch wenn erst die Fehlklick-Rückkehr es mitbringt', () => {

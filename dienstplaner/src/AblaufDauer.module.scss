@@ -1,7 +1,10 @@
 // „Dauer der Ablaufpunkte“ (Alwin 21.12.2026, Entwurf `dauer-ablaufpunkte.html`). Karte, Tabelle und Liste kommen aus
 // `Auswertung.module.scss` – hier steht nur, was neu ist.
 
-.zahl {
+// `th.zahl`/`td.zahl`: sonst gewinnt `.tabelle td { text-align: left }` aus der Auswertung.
+.zahl,
+th.zahl,
+td.zahl {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

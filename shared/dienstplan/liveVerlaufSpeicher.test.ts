@@ -551,18 +551,28 @@ describe('Lied-Merkmal im Wert', () => {
     expect(wechselAusWert(wertMit(1, wechsel), TERMIN)).toEqual(wechsel);
   });
 
-  it('übersteht auch das Weglassen der Titel bei Überlänge', () => {
-    // 150 statt 200 (21.12.2026): Seit die Lied-ID mitgeht, ist jeder Wechsel ein paar Zeichen länger.
-    const viele = Array.from({ length: 150 }, (_, i) => ({
+  const vieleLieder = (anzahl: number) =>
+    Array.from({ length: anzahl }, (_, i) => ({
       ...wechselAus(MIT_LIED, 1, T0 + i * 1000),
       titel: 'x'.repeat(60),
     }));
-    const text = verlaufText(TERMIN, viele) as string;
+
+  it('übersteht auch das Weglassen der Titel bei Überlänge – Liedname weg, Lied-ID bleibt, solange sie passt', () => {
+    const text = verlaufText(TERMIN, vieleLieder(150)) as string;
     const gelesen = wechselAusWert({ id: 1, dataCategoryId: KAT, value: text }, TERMIN)!;
     expect(gelesen.every((x) => x.lied === true && x.titel === '')).toBe(true);
-    // Der Liedname entfällt wie der Titel, die Lied-ID bleibt.
     expect(gelesen.every((x) => x.liedId === 7 && x.liedName === undefined)).toBe(true);
     expect(text).not.toContain('"gn"');
+  });
+
+  it('so viele Wechsel wie vor der Lied-ID: notfalls entfällt auch sie', () => {
+    const text = verlaufText(TERMIN, vieleLieder(200)) as string;
+    const gelesen = wechselAusWert({ id: 1, dataCategoryId: KAT, value: text }, TERMIN)!;
+    expect(gelesen).toHaveLength(200);
+    expect(gelesen.every((x) => x.lied === true && x.titel === '' && x.liedId === undefined)).toBe(
+      true,
+    );
+    expect(text).not.toContain('"g"');
   });
 });
 

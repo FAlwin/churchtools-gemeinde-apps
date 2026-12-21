@@ -105,8 +105,11 @@ export function enthaelt(verlauf: readonly Wechsel[], neue: readonly Wechsel[]):
     if (n.zusatzDavor !== undefined && w.zusatzDavor !== n.zusatzDavor) return false;
     if (n.ausgleich !== undefined && w.ausgleich !== n.ausgleich) return false;
     if (n.lied === true && w.lied !== true) return false;
-    // Der Liedname wird nicht verglichen: Bei Überlänge entfällt er beim Speichern (wie der Titel), die ID bleibt.
-    if (n.liedId !== undefined && w.liedId !== n.liedId) return false;
+    // Lied-ID und -name sind nur Beiwerk für die Auswertung („Dauer der Ablaufpunkte“), kein Grund zum Nachtragen: Bei Überlänge
+    // entfallen sie beim Speichern, und ein älterer Schreiber (alte Brücke, offener Tab vom Stand davor) lässt sie weg. Würde ein
+    // fehlendes `liedId` als „fehlt“ gelten, schriebe dieses Gerät den Wechsel jede Minute neu – und der alte Schreiber nähme ihn
+    // wieder heraus. Fehlt die ID, liest die Auswertung den Ablauf nach. Nur eine ANDERE ID ist ein anderer Wechsel.
+    if (n.liedId !== undefined && w.liedId !== undefined && w.liedId !== n.liedId) return false;
     if (n.reset === true && w.reset !== true) return false;
     return n.neu !== true || w.neu === true;
   });

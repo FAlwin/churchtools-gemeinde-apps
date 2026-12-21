@@ -270,7 +270,7 @@ describe('aenderungen', () => {
     const [neu] = anwenden(m, key(ch1.seite), [t]);
     expect(neu.anker!.jedeWiederholung).toBe(true);
     expect(neu.anker!.vorkommen).toBe(0);
-    expect(neu.anker!.dx).toBeGreaterThan(t.anker!.dx);
+    expect(neu.anker!.dx).toBeGreaterThan(t.anker.dx);
   });
 
   it('neuer Text: unter den eigenen Schlüssel, gleich mit Anker', () => {
@@ -306,7 +306,7 @@ describe('aenderungen', () => {
     const { t, a, ziel, herkunft } = gewandert();
     const geloescht = anwenden(aenderungen([a], [], ziel, 'x'), key(herkunft), [t]);
     expect(geloescht).toEqual([]);
-    const m = aenderungen([], [a as AngezeigterText], ziel, key(ziel.seite));
+    const m = aenderungen([], [a], ziel, key(ziel.seite));
     expect([...m.keys()]).toEqual([key(herkunft)]);
     expect(anwenden(m, key(herkunft), geloescht)).toEqual([t]);
   });

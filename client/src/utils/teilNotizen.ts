@@ -137,13 +137,7 @@ const istAngezeigt = (t: AnnotationText): t is AngezeigterText =>
 /** Der neue gespeicherte Stand eines angezeigten Textes, den der Nutzer geändert hat (`n` = neue Anzeige). */
 function nachAenderung(a: AngezeigterText, n: AnnotationText, ziel: Seitenlage): AnnotationText {
   // Format und Inhalt aus der Anzeige; Stelle und Anker regelt diese Funktion.
-  const {
-    id: _id,
-    fx: _fx,
-    fy: _fy,
-    anker: _a,
-    ...format
-  } = ohneInterna(n as AnnotationText | AngezeigterText);
+  const { id: _id, fx: _fx, fy: _fy, anker: _a, ...format } = ohneInterna(n);
   const basis: AnnotationText = { ...a.quelle, ...format };
   const bewegt = n.fx !== a.fx || n.fy !== a.fy;
   // Nur Format oder Text geändert, Anker schon da: Stelle und Anker bleiben.

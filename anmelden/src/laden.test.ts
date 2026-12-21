@@ -170,6 +170,14 @@ describe('ladeOffene – E111: Vergangenes bleibt weg', () => {
 });
 
 describe('ladeStart', () => {
+  // `ladeStart` rechnet mit dem echten Heute; die Veranstaltungen aus `standard()` liegen im Dezember 2026 –
+  // mit der echten Uhr fiel der Test am 21.12.2026. Deshalb ein fester Tag (`HEUTE`).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${HEUTE}T09:00:00Z`));
+  });
+  afterEach(() => vi.useRealTimers());
+
   const whoami = () =>
     json(200, {
       data: { id: 201, firstName: ' Anna ', lastName: 'Muster', email: ' anna@beispiel.test ' },

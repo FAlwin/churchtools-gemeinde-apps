@@ -72,6 +72,7 @@ function zeige(anzeige: Partial<MeineAnzeige>) {
         betriebsartLesen={() =>
           Promise.resolve({
             betriebsart: 'immer-uhr',
+            leitungSteuert: true,
             gespeichert: null,
             unlesbar: false,
             fehler: null,

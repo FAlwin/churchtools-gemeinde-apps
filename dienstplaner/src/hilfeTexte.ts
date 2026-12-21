@@ -155,6 +155,13 @@ export const HILFE_TERMIN: readonly HilfeAbschnitt[] = [
     ],
   },
   {
+    titel: 'Live: wer weiterklicken darf',
+    punkte: [
+      'Weiterklicken darf, wer an diesem Termin in einem Dienst eingeteilt ist, der in ChurchTools „Erlaubt, die Live-Agenda zu steuern“ hat.',
+      'Ist in den Einstellungen unter „Live-Ansicht“ der Schalter „Auch Leitungen und Verantwortliche klicken weiter“ an (Standard), dürfen es ohne Einteilung auch die Verantwortlichen des Termins und wer einen solchen Dienst an diesem Termin planen darf. Das gilt nur im Dienstplaner – in der Live-Agenda von ChurchTools klicken weiter nur die Eingeteilten.',
+    ],
+  },
+  {
     titel: 'Dauer nachtragen',
     punkte: [
       'Wurde ein Punkt nicht rechtzeitig weitergeklickt, trägst du nach, wie lange er wirklich lief: im Rückblick im Menü „Mehr“ (drei Punkte) an der Zeile, in der Live-Ansicht im Menü „Mehr“ unter „Dauer nachtragen …“ – dann haben erledigte Punkte einen Stift, „Fertig“ beendet das.',

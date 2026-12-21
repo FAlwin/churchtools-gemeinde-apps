@@ -11,7 +11,7 @@
  *  - `pos_id` ist eine **Stelle in einer Liste**, keine Punkt-ID: 0 = „noch nicht gestartet“, dann alle Punkte ohne
  *    Überschriften **einschließlich der weggelassenen** (Auge), zuletzt „Ende“. Zurück auf `null` geht nicht.
  *  - ChurchTools prüft beim Speichern **nichts** (auch nicht bei Personen ohne Admin, Dienst oder Recht). Wer steuern
- *    darf, entscheidet allein die Oberfläche – bei ChurchTools wie hier (`darfLiveSteuern`).
+ *    darf, entscheidet allein die Oberfläche – bei ChurchTools wie hier (`darfLiveSteuern`, im Dienstplaner `darfLiveSteuernMit`).
  *
  * **Live-Ansicht 2, L4-2** (Alwin, 23.11.2026): Die **Betriebsart** (`Betriebsart`, einstellbar für alle) bestimmt, wie lange
  * „Jetzt“ ohne Klick nach der Uhr läuft (T2, ohne Schreiben); das **Zeitkonto** (`konto`, T3/A5) ersetzt die alte Gesamt-
@@ -419,9 +419,10 @@ export interface LivePlatz {
 }
 
 /**
- * **Darf diese Person die Live-Agenda dieses Termins steuern?** Genau die Regel von ChurchTools (`cs_liveview.js`,
- * Alwin 02.11.2026 „genau wie CT“): an diesem Termin auf einem gültigen Platz eingeteilt, in einem Dienst mit
- * „Live-Agenda steuern“. Admins nicht automatisch. Zugesagt muss man nicht haben – ChurchTools fragt das nicht.
+ * **Ist diese Person zum Steuern eingeteilt?** Genau die Regel von ChurchTools (`cs_liveview.js`, Alwin 02.11.2026 „genau
+ * wie CT“): an diesem Termin auf einem gültigen Platz eingeteilt, in einem Dienst mit „Live-Agenda steuern“. Admins nicht
+ * automatisch. Zugesagt muss man nicht haben – ChurchTools fragt das nicht. Ob man im Dienstplaner steuern darf, sagt
+ * erst `darfLiveSteuernMit` – dort kommen Leitungen und Verantwortliche dazu (21.12.2026).
  */
 export function darfLiveSteuern(
   termin: { eventServices?: readonly LivePlatz[] | null },
@@ -434,6 +435,46 @@ export function darfLiveSteuern(
     const dienst = ctId(p.serviceId);
     return dienst !== null && dienste.get(dienst)?.liveSteuern === true;
   });
+}
+
+/**
+ * **Darf diese Person den Termin als Leitung steuern** (Alwin 21.12.2026: „Leiter der Dienstgruppen, die weiterklicken
+ * können, und die Organisatoren müssen nicht eingeteilt sein“)? Ja, wenn sie
+ * 1. **Verantwortliche** (Admin) dieses Termins ist (`terminAdmin`), **oder**
+ * 2. einen Dienst mit „Live-Agenda steuern“ **planen darf** (`planbar` = `darfDienstPlanen` ohne Termin-Admin: Planer der
+ *    Dienstgruppe oder Leitung der ChurchTools-Gruppe des Dienstes), der an **diesem** Termin einen gültigen Platz hat – sonst
+ *    dürfte die Technik-Leitung jeden Termin steuern, auch ohne Technik.
+ *
+ * Ob das gilt, schaltet die Einstellung „Auch Leitungen und Verantwortliche“ (`darfLiveSteuernMit`). ChurchTools prüft beim
+ * Weiterschalten nichts (Dateikopf) – in seiner eigenen Live-Agenda bleiben es die Eingeteilten.
+ */
+export function darfLiveLeiten(
+  termin: { eventServices?: readonly LivePlatz[] | null },
+  dienste: ReadonlyMap<number, Pick<Dienst, 'liveSteuern'>>,
+  planbar: (dienstId: number) => boolean,
+  terminAdmin: boolean,
+): boolean {
+  if (terminAdmin) return true;
+  return (termin.eventServices ?? []).some((p) => {
+    if (p.isValid === false) return false;
+    const dienst = ctId(p.serviceId);
+    return dienst !== null && dienste.get(dienst)?.liveSteuern === true && planbar(dienst);
+  });
+}
+
+/** Ob Leitungen und Verantwortliche ohne Einteilung steuern, wenn nichts (Lesbares) gespeichert ist: ja (Alwin 21.12.2026). */
+export const STANDARD_LEITUNG_STEUERT = true;
+
+/**
+ * **Darf ich im Dienstplaner steuern?** – die EINE Verknüpfung für die Live-Ansicht: eingeteilt (`darfLiveSteuern`) oder, wenn
+ * die Einstellung es erlaubt (`leitungSteuert`), als Leitung (`darfLiveLeiten`).
+ */
+export function darfLiveSteuernMit(
+  eingeteilt: boolean,
+  leitung: boolean,
+  leitungSteuert: boolean,
+): boolean {
+  return eingeteilt || (leitung && leitungSteuert);
 }
 
 /**

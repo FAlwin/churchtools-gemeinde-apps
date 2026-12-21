@@ -55,6 +55,7 @@ const zauberStand = (inhalt: ZauberRegeln = standardRegeln()): ZauberRegelnStand
 const betriebsartLesen = () =>
   Promise.resolve({
     betriebsart: STANDARD_BETRIEBSART,
+    leitungSteuert: true,
     gespeichert: null,
     unlesbar: false,
     fehler: null,

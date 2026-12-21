@@ -2184,3 +2184,24 @@ den Schlüssel auf diesem Rechner.
 - **Historie:** 21.12.2026 (Alwin, nach dem Gottesdienst am 20.12.: zwei Punkte nicht weitergeklickt; Entwurf `entwurf/live-dauer-nachtragen.html`)
 
 </details>
+
+### TF-ABLAUF-74 · Dienstplaner: Weiterklicken als Leitung oder Verantwortliche (ohne Einteilung)
+
+**Das brauchst du:** Test-Instanz, Termin am heutigen Tag mit Ablauf (z. B. Termin 397), an dem ein Dienst mit „Live-Agenda steuern“ (Test: „Ton“) einen Platz hat. Ein Konto, das dort **nicht** eingeteilt ist, aber Verantwortlicher (Admin) des Termins ist oder die Dienstgruppe des Dienstes planen darf (bzw. die Gruppe des Dienstes leitet); es braucht „Ändern“ an der Ablage „Dienstplaner: Live-Verlauf“. Dazu ein Planer-Konto für die Einstellungen.
+
+**Das muss passieren:** Mit dem Schalter „Auch Leitungen und Verantwortliche klicken weiter“ (Standard an) steuert dieses Konto die Live-Ansicht wie ein Eingeteilter; ausgeschaltet folgt es nur.
+
+1. Einstellungen › **Live-Ansicht**: unter den Betriebsarten der Schalter **„Auch Leitungen und Verantwortliche klicken weiter“** – an (auch, wenn dort noch nie gespeichert wurde).
+2. Mit dem nicht eingeteilten Konto „Live“ öffnen → unten **Zurück / Weiter / ±1 Min** (bzw. „Starten“). Einmal **Weiter** → in der Live-Agenda von ChurchTools steht der neue Punkt; auf einem zweiten Gerät erscheint der Wechsel, nach Ende im Rückblick mit Dauer (der Verlauf wurde geschrieben).
+3. Als Planer den Schalter **aus**, speichern → die Betriebsart bleibt, wie sie war. Beim nicht eingeteilten Konto verschwinden die Knöpfe nach spätestens 30 s (oder nach Neuladen); ein Eingeteilter steuert weiter.
+4. Gegenprobe: Ein Konto, das nur eine Dienstgruppe **ohne** steuernden Dienst plant (z. B. Musik), bekommt auch mit Schalter an keine Knöpfe – ebenso an einem Termin, an dem der steuernde Dienst gar keinen Platz hat.
+5. Schalter wieder **an** speichern.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/ct/liveAgenda.ts`, `shared/dienstplan/plan.ts`, `shared/dienstplan/liveEinstellungen.ts`, `dienstplaner/src/LiveAbschnitt.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/useBetriebsart.ts`
+- **Automatisiert:** ja – `shared/ct/liveAgenda.test.ts` (`darfLiveLeiten`, `darfLiveSteuernMit`), `shared/dienstplan/plan.test.ts` (Spalte `liveLeitung`), `shared/dienstplan/liveEinstellungen.test.ts` (alter Wert = an, aus bleibt aus), `dienstplaner/src/EinstellungenSeite.test.tsx` (Schalter, beide Felder gespeichert), `dienstplaner/src/LiveAnsicht.test.tsx` (Leitung mit Schalter an/aus); von Hand bleiben echte Rechte in ChurchTools und das Schreiben des Live-Verlaufs durch ein nicht eingeteiltes Konto
+- **Historie:** 21.12.2026 (Alwin: „nervt beim Testen“ – Leitungen und Organisatoren sollen ohne Einteilung weiterklicken)
+
+</details>

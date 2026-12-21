@@ -116,6 +116,7 @@ function zeige(
       betriebsartLesen={() =>
         Promise.resolve({
           betriebsart: 'klicken',
+          leitungSteuert: true,
           gespeichert: null,
           unlesbar: false,
           fehler: null,

@@ -65,7 +65,19 @@ function aufbau(mitKategorie = true) {
 
 describe('einstellungenAus (Validierung)', () => {
   it.each(['bis-beginn', 'immer-uhr', 'klicken'] as const)('%s ist gültig', (a) => {
-    expect(einstellungenAus({ betriebsart: a })).toEqual({ betriebsart: a });
+    // Ein Wert von vor dem 21.12.2026 hat kein `leitungSteuert` – er bleibt lesbar, der Schalter gilt als an.
+    expect(einstellungenAus({ betriebsart: a })).toEqual({ betriebsart: a, leitungSteuert: true });
+  });
+
+  it('„Leitungen klicken weiter“ aus bleibt aus, an bleibt an', () => {
+    expect(einstellungenAus({ betriebsart: 'klicken', leitungSteuert: false })).toEqual({
+      betriebsart: 'klicken',
+      leitungSteuert: false,
+    });
+    expect(einstellungenAus({ betriebsart: 'klicken', leitungSteuert: true })).toEqual({
+      betriebsart: 'klicken',
+      leitungSteuert: true,
+    });
   });
 
   it.each([
@@ -77,6 +89,7 @@ describe('einstellungenAus (Validierung)', () => {
     { betriebsart: 'foo' },
     { betriebsart: 3 },
     { betriebsart: null },
+    { betriebsart: 'klicken', leitungSteuert: 'ja' },
   ])('%j ist ungültig', (roh) => {
     expect(einstellungenAus(roh)).toBeNull();
   });
@@ -87,6 +100,7 @@ describe('einstellungenLesen', () => {
     const { p } = aufbau(false);
     expect(await einstellungenLesen(p, modul)).toEqual({
       betriebsart: STANDARD_BETRIEBSART,
+      leitungSteuert: true,
       gespeichert: null,
       unlesbar: false,
       fehler: null,

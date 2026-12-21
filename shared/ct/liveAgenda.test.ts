@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { AltAnfragePort } from './altSchnittstelle';
 import { diensteAus } from './dienste';
 import {
+  darfLiveLeiten,
   darfLiveSteuern,
+  darfLiveSteuernMit,
   eigeneDienstgruppen,
   endeStelle,
   kontoSek,
@@ -880,5 +882,52 @@ describe('eigeneDienstgruppen und liveInfoGruppen – Infos nur der eigenen Grup
 
   it('nirgends eingeteilt: wie bisher die Wahl unter „Spalten“', () => {
     expect(liveInfoGruppen([], sichtbar, gewaehlt)).toBe(gewaehlt);
+  });
+});
+
+describe('darfLiveLeiten – Leitungen und Verantwortliche ohne Einteilung (Alwin 21.12.2026)', () => {
+  const dienste = diensteAus([
+    { id: 6, name: 'Ton', allowControlLiveAgenda: true },
+    { id: 9, name: 'Gesang', allowControlLiveAgenda: false },
+  ]);
+  const alle = () => true;
+  const keiner = () => false;
+  const mitTon = { eventServices: [{ serviceId: 6, personId: 2, isValid: true }] };
+
+  it('Verantwortliche des Termins – auch ohne steuernden Dienst und ohne Planer-Recht', () => {
+    expect(darfLiveLeiten({ eventServices: [] }, dienste, keiner, true)).toBe(true);
+  });
+
+  it('wer einen steuernden Dienst an diesem Termin planen darf – eingeteilt ist dort jemand anders', () => {
+    expect(darfLiveLeiten(mitTon, dienste, (id) => id === 6, false)).toBe(true);
+    // Auch ein freier Platz zählt: Der Dienst ist am Termin vorgesehen.
+    expect(
+      darfLiveLeiten({ eventServices: [{ serviceId: 6, personId: null }] }, dienste, alle, false),
+    ).toBe(true);
+  });
+
+  it('nicht: Dienst nicht planbar, Dienst ohne Recht, Dienst nicht an diesem Termin, ungültiger Platz', () => {
+    expect(darfLiveLeiten(mitTon, dienste, keiner, false)).toBe(false);
+    expect(
+      darfLiveLeiten({ eventServices: [{ serviceId: 9, personId: 2 }] }, dienste, alle, false),
+    ).toBe(false);
+    expect(darfLiveLeiten({ eventServices: [] }, dienste, alle, false)).toBe(false);
+    expect(darfLiveLeiten({ eventServices: null }, dienste, alle, false)).toBe(false);
+    expect(
+      darfLiveLeiten(
+        { eventServices: [{ serviceId: 6, personId: 2, isValid: false }] },
+        dienste,
+        alle,
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  it('darfLiveSteuernMit: eingeteilt immer; als Leitung nur mit Einstellung an', () => {
+    expect(darfLiveSteuernMit(true, false, false)).toBe(true);
+    expect(darfLiveSteuernMit(true, true, false)).toBe(true);
+    expect(darfLiveSteuernMit(false, true, true)).toBe(true);
+    expect(darfLiveSteuernMit(false, true, false)).toBe(false);
+    expect(darfLiveSteuernMit(false, false, true)).toBe(false);
   });
 });

@@ -22,6 +22,7 @@ import {
   liveLage,
   liveListe,
   restText,
+  darfLiveSteuernMit,
   ringLaenge,
   stelleNachziehen,
   weiterZiel,
@@ -46,7 +47,7 @@ import { ladeLive, schreibeLive } from './ladeLive';
 import { ladeVerlauf, schreibeKorrekturen, schreibeVerlauf } from './ladeVerlauf';
 import { DauerNachtragen } from './DauerNachtragen';
 import { useMeineAnzeige } from './meineAnzeige';
-import { useBetriebsart } from './useBetriebsart';
+import { useLiveEinstellungen } from './useBetriebsart';
 import { useLive } from './useLive';
 import { useVerlauf } from './useVerlauf';
 import styles from './LiveAnsicht.module.scss';
@@ -141,7 +142,8 @@ export const FEHLKLICK_HINWEIS_MS = 5_000;
  * gemessen“ zählt (vor dem Termintag, überlang, durchgeklickt), rechnet `laeufeAus` – hier bekommt es nur den Termintag und die Liste.
  *
  * **Steuern** (L3, Alwin 02.11.2026: „genau wie ChurchTools“): Wer an diesem Termin in einem Dienst mit „Live-Agenda
- * steuern“ eingeteilt ist (`steuern`), bekommt ‹ Zurück, Weiter ›, −1/+1 Min bzw. „Starten“ – ChurchTools selbst prüft
+ * steuern“ eingeteilt ist (`steuern`) – und seit 21.12.2026, solange die Einstellung es erlaubt, Leitungen und Verantwortliche
+ * (`leitung`, `darfLiveSteuernMit`) –, bekommt ‹ Zurück, Weiter ›, −1/+1 Min bzw. „Starten“ – ChurchTools selbst prüft
  * beim Speichern nichts. Vor jedem Schalten wird der Ablauf frisch gelesen: Hat er sich geändert, wird die Stelle
  * erst nachgezogen (`stelleNachziehen`), sonst schaltete man vom falschen Punkt aus weiter. Geschrieben wird über den
  * Kern (nachlesen inklusive); der neue Stand steht sofort da.
@@ -162,7 +164,8 @@ export function LiveAnsicht({
   infoGruppen,
   zeitzone,
   onSchliessen,
-  steuern = false,
+  steuern: eingeteilt = false,
+  leitung = false,
   ppBand,
   onAblauf,
   lesen = ladeLive,
@@ -188,8 +191,13 @@ export function LiveAnsicht({
   infoGruppen: readonly InfoGruppe[];
   zeitzone: string;
   onSchliessen: () => void;
-  /** Darf ich die Live-Agenda dieses Termins steuern (`darfLiveSteuern`)? */
+  /** Bin ich an diesem Termin zum Steuern eingeteilt (`darfLiveSteuern`)? */
   steuern?: boolean;
+  /**
+   * Darf ich ihn als Leitung steuern (`darfLiveLeiten`: Verantwortliche, Planer/Leitung eines steuernden Dienstes)? Gilt nur,
+   * solange die Einstellung „Auch Leitungen und Verantwortliche“ an ist (`darfLiveSteuernMit`).
+   */
+  leitung?: boolean;
   /** Das Band „In ProPresenter aktualisieren“ (A17-3, `ProPresenterBand`) – steht unter der Kopfzeile. */
   ppBand?: ReactNode;
   /** Ein frisch gelesener, geänderter Ablauf (vor dem Schalten) – damit Liste und Termin-Ansicht ihn zeigen. */
@@ -219,7 +227,8 @@ export function LiveAnsicht({
   const { umschalten: vollbildUmschalten } = vollbild;
   useWakeLock(true);
   const live = useLive(terminId, agendaId, lesen);
-  const betriebsart = useBetriebsart(betriebsartLesen);
+  const { betriebsart, leitungSteuert } = useLiveEinstellungen(betriebsartLesen);
+  const steuern = darfLiveSteuernMit(eingeteilt, leitung, leitungSteuert);
   const anzeige = useMeineAnzeige();
 
   const liste = useMemo(() => liveListe(items, terminId), [items, terminId]);

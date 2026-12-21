@@ -62,6 +62,7 @@ function setup(
     onEditNotenblatt: vi.fn(),
     onNewVersion: vi.fn(),
     onDeleteVersion: vi.fn(),
+    onRenameVersion: vi.fn(),
     onChange: vi.fn(),
     onSelectVersion: vi.fn(),
   };
@@ -340,6 +341,7 @@ describe('SongMenu – Seite vom Blatt gehalten (OS5)', () => {
         onEditNotenblatt={vi.fn()}
         onNewVersion={vi.fn()}
         onDeleteVersion={vi.fn()}
+        onRenameVersion={vi.fn()}
         onChange={vi.fn()}
         onSelectVersion={vi.fn()}
       />,
@@ -486,23 +488,65 @@ describe('SongMenu – jede Auswahl schließt das Menü', () => {
 });
 
 describe('SongMenu – was zum angezeigten Inhalt passt', () => {
-  it('ohne Bearbeitungsrecht fehlen Neue Version und Löschen', () => {
+  it('ohne Bearbeitungsrecht fehlen Neue Version und das „⋯“ der Versionen', () => {
     setup({ canEdit: false, set: { versionKey: 'akustik' } });
     tippe(/^Arrangement/);
     expect(screen.queryByText('Neue Version…')).toBeNull();
-    expect(screen.queryByText('„Akustik" löschen')).toBeNull();
+    expect(screen.queryByRole('button', { name: '„Akustik“: mehr' })).toBeNull();
   });
+});
 
-  it('das Original lässt sich nicht löschen, eine Version schon', () => {
+/**
+ * **Versionen direkt in der Liste umbenennen und löschen** (Alwin, 21.12.2026) – über ein „⋯“ je Version, auch wenn eine
+ * andere gezeigt wird. Vorher ging Löschen nur für die gewählte („„X" löschen“ unter der Liste), Umbenennen nur im
+ * Editor oder in „Dateien verwalten“.
+ */
+describe('SongMenu – „⋯“ je Version', () => {
+  it('jede eigene Version hat ein „⋯“, das Original keins – auch wenn gerade das Original gezeigt wird', () => {
     setup({ set: { versionKey: 'original' } });
     tippe(/^Arrangement/);
-    expect(screen.queryByText('„Original" löschen')).toBeNull();
-    cleanup();
-    setup({ set: { versionKey: 'akustik' } });
-    tippe(/^Arrangement/);
-    expect(screen.getByText('„Akustik" löschen')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '„Akustik“: mehr' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '„Original“: mehr' })).toBeNull();
+    // Die alte Lösch-Zeile unter der Liste gibt es nicht mehr – ein Weg, nicht zwei.
+    expect(screen.queryByText(/löschen$/)).toBeNull();
   });
 
+  it('ein Tipp aufs „⋯“ öffnet nur das Menü – die Version wird nicht gewählt, nichts schließt', () => {
+    const h = setup({ set: { versionKey: 'original' } });
+    tippe(/^Arrangement/);
+    fireEvent.click(screen.getByRole('button', { name: '„Akustik“: mehr' }));
+    expect(screen.getByRole('button', { name: /Umbenennen …/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Löschen …/ })).toBeTruthy();
+    expect(h.onSelectVersion).not.toHaveBeenCalled();
+    expect(h.onClose).not.toHaveBeenCalled();
+  });
+
+  it('„Umbenennen …“ meldet DIESE Version (nicht die gezeigte) – erst schließen, dann handeln', () => {
+    const h = setup({ set: { versionKey: 'original' } });
+    tippe(/^Arrangement/);
+    fireEvent.click(screen.getByRole('button', { name: '„Akustik“: mehr' }));
+    fireEvent.click(screen.getByRole('button', { name: /Umbenennen …/ }));
+    expect(h.onRenameVersion).toHaveBeenCalledWith({ key: 'akustik', name: 'Akustik' });
+    expect(h.onDeleteVersion).not.toHaveBeenCalled();
+    expect(h.onClose.mock.invocationCallOrder[0]).toBeLessThan(
+      h.onRenameVersion.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('„Löschen …“ meldet DIESE Version – erst schließen, dann handeln', () => {
+    const h = setup({ set: { versionKey: 'original' } });
+    tippe(/^Arrangement/);
+    fireEvent.click(screen.getByRole('button', { name: '„Akustik“: mehr' }));
+    fireEvent.click(screen.getByRole('button', { name: /Löschen …/ }));
+    expect(h.onDeleteVersion).toHaveBeenCalledWith({ key: 'akustik', name: 'Akustik' });
+    expect(h.onRenameVersion).not.toHaveBeenCalled();
+    expect(h.onClose.mock.invocationCallOrder[0]).toBeLessThan(
+      h.onDeleteVersion.mock.invocationCallOrder[0],
+    );
+  });
+});
+
+describe('SongMenu – was zum angezeigten Inhalt passt (Auskunft)', () => {
   it('nichts zu wählen (ein Arrangement, keine Versionen, kein Recht): die Kachel ist nur eine Auskunft', () => {
     setup({ canEdit: false, hasVersions: false });
     expect(screen.queryByRole('button', { name: /^Arrangement/ })).toBeNull();

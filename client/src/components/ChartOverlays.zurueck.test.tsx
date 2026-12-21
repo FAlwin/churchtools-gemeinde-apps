@@ -41,6 +41,7 @@ function zeige(overlay: ChartOverlay, sections: unknown[] = []) {
       onEditNotenblatt={vi.fn()}
       onNewVersion={vi.fn()}
       onDeleteVersion={vi.fn()}
+      onRenameVersion={vi.fn()}
     />,
   );
   return onOverlay;

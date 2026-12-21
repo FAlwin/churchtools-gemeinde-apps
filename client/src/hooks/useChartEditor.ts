@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SetlistSong, SongVersion } from '@shared/types/index';
-import { createVersion, updateVersion, deleteVersion } from '../services/churchtoolsApi';
+import { createVersion, deleteVersion } from '../services/churchtoolsApi';
 import { ApiError } from '../services/api';
 import {
   getSemitoneOffset,
@@ -10,7 +10,13 @@ import {
 } from '@shared/lieder/transpose';
 import { parseMetadata } from '@shared/lieder/chordpro';
 import { einstellungenMitnehmen } from '../utils/songVersions';
-import { umbenannteVersionMitnehmen } from '../services/versionUmbenannt';
+import { versionAendernUndMitnehmen } from '../services/versionUmbenannt';
+
+/** Eine Version, mit der etwas geschehen soll (löschen, umbenennen) – nicht unbedingt die gezeigte (21.12.2026). */
+export interface VersionZiel {
+  key: string;
+  name: string;
+}
 
 interface UseChartEditorArgs {
   /** Aktuell angezeigtes Lied. */
@@ -70,7 +76,22 @@ export function useChartEditor({
     text: '',
     name: '',
   });
-  const [confirmDelEdited, setConfirmDelEdited] = useState(false);
+  /** Die Version, deren Löschen gerade gefragt wird – die gezeigte (Editor) oder eine aus der Versionsliste („⋯“). */
+  const [loeschVersion, setLoeschVersionRoh] = useState<VersionZiel | null>(null);
+  /** Rückfrage öffnen oder schließen – ein Fehler vom letzten Versuch gehört nicht in die nächste Rückfrage. */
+  const setLoeschVersion = (v: VersionZiel | null): void => {
+    setEditorError(null);
+    setLoeschVersionRoh(v);
+  };
+  /** Die Version im Fenster „Version umbenennen“ („⋯“ der Versionsliste) – `null` = Fenster zu. */
+  const [umbenennVersion, setUmbenennVersionRoh] = useState<VersionZiel | null>(null);
+  const [umbenennt, setUmbenennt] = useState(false);
+  /** Warum es nicht ging – steht IM Fenster, das offen bleibt (wie in „Dateien verwalten“). */
+  const [umbenennFehler, setUmbenennFehler] = useState<string | null>(null);
+  const setUmbenennVersion = (v: VersionZiel | null): void => {
+    setUmbenennFehler(null);
+    setUmbenennVersionRoh(v);
+  };
 
   /**
    * Der Start-Text des Editors: **in der klingenden Tonart des Blatts** (#398).
@@ -124,17 +145,26 @@ export function useChartEditor({
       gleicherText = false,
     }: { nachAuswahl?: () => void; gleicherText?: boolean } = {},
   ): Promise<SongVersion> {
-    const v = neu
-      ? await createVersion(song.id, song.arrangementId, name, text)
-      : await updateVersion(song.id, song.arrangementId, versionKey, { text, name });
     // Das Aussehen geht mit (30.10.2026) – bei einer neuen Version und beim Umbenennen, das einen neuen Schlüssel
     // ergibt. Vor `selectVersion`, denn die liest die Einstellungen der Version sofort. Umbenannt = dieselbe Version
-    // unter neuem Schlüssel: auch die eigenen Anmerkungen gehören zu ihr (`versionUmbenannt`). Eine NEUE Version
-    // bekommt keine – ihr Text ist ein anderer, die Striche säßen an falschen Stellen.
-    if (neu)
+    // unter neuem Schlüssel: auch die eigenen Anmerkungen gehören zu ihr (`versionAendernUndMitnehmen`, dieselbe Folge
+    // wie „Dateien verwalten“ und das „⋯“ der Versionsliste). Eine NEUE Version bekommt keine – ihr Text ist ein
+    // anderer, die Striche säßen an falschen Stellen.
+    let v: SongVersion;
+    if (neu) {
+      v = await createVersion(song.id, song.arrangementId, name, text);
       einstellungenMitnehmen(song.id, versionKey, v.key, gleicherText ? 'gleicherText' : 'neu');
-    else umbenannteVersionMitnehmen(song.id, versionKey, v.key);
-    selectVersion(song.id, v.key);
+      selectVersion(song.id, v.key);
+    } else {
+      // Geändert wird die gezeigte – der Kern schaltet deshalb auf ihren (womöglich neuen) Schlüssel.
+      v = await versionAendernUndMitnehmen(
+        song.id,
+        song.arrangementId,
+        versionKey,
+        { text, name },
+        { versionKey, selectVersion },
+      );
+    }
     nachAuswahl?.();
     onReload?.();
     return v;
@@ -164,19 +194,56 @@ export function useChartEditor({
     }
   }
 
+  /**
+   * Löscht die gefragte Version (`loeschVersion`). War es die gezeigte, geht der Editor zu und das Blatt aufs Original;
+   * eine andere (aus der Versionsliste, 21.12.2026) lässt die gezeigte stehen.
+   */
   async function handleDeleteVersion() {
+    const ziel = loeschVersion;
+    if (!ziel) return;
     setEditorSaving(true);
     setEditorError(null);
     try {
-      await deleteVersion(song.id, song.arrangementId, versionKey);
-      setShowEditor(false);
-      setConfirmDelEdited(false);
-      selectVersion(song.id, 'original');
+      await deleteVersion(song.id, song.arrangementId, ziel.key);
+      setLoeschVersionRoh(null);
+      if (ziel.key === versionKey) {
+        setShowEditor(false);
+        selectVersion(song.id, 'original');
+      }
       onReload?.();
     } catch (e) {
       setEditorError(e instanceof ApiError ? e.message : 'Löschen fehlgeschlagen.');
     } finally {
       setEditorSaving(false);
+    }
+  }
+
+  /**
+   * Benennt die Version im Fenster um (`umbenennVersion`, „⋯“ der Versionsliste) – über dieselbe Folge wie der Editor
+   * und „Dateien verwalten“. Liefert die Version unter ihrem neuen Namen, bei einem Fehler `null` (der steht dann im
+   * Fenster, das offen bleibt).
+   */
+  async function versionUmbenennen(eingabe: string): Promise<SongVersion | null> {
+    const ziel = umbenennVersion;
+    if (!ziel) return null;
+    setUmbenennt(true);
+    setUmbenennFehler(null);
+    try {
+      const v = await versionAendernUndMitnehmen(
+        song.id,
+        song.arrangementId,
+        ziel.key,
+        { name: eingabe.trim() },
+        { versionKey, selectVersion },
+      );
+      setUmbenennVersionRoh(null);
+      onReload?.();
+      return v;
+    } catch (e) {
+      setUmbenennFehler(e instanceof Error ? e.message : 'Das Umbenennen ist fehlgeschlagen.');
+      return null;
+    } finally {
+      setUmbenennt(false);
     }
   }
 
@@ -186,8 +253,13 @@ export function useChartEditor({
     editorSaving,
     editorError,
     editor,
-    confirmDelEdited,
-    setConfirmDelEdited,
+    loeschVersion,
+    setLoeschVersion,
+    umbenennVersion,
+    setUmbenennVersion,
+    umbenennt,
+    umbenennFehler,
+    versionUmbenennen,
     openEditCurrent,
     openNewVersion,
     handleEditorSave,

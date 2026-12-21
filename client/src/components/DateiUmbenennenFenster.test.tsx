@@ -130,3 +130,47 @@ describe('DateiUmbenennenFenster – zurück und schließen (02.11.2026)', () =>
     expect(screen.queryByText(/Datei in ChurchTools:/)).toBeNull();
   });
 });
+
+/**
+ * Aus der Versionsliste im Lied-Menü („⋯“, 21.12.2026) gibt es keinen Dateieintrag – nur den Namen. Die Prüfung muss
+ * dieselbe sein wie bei einer Version aus „Dateien verwalten“; einen Dateinamen nennt das Fenster dort nicht (den bildet
+ * ChurchTools aus dem Liednamen, der Titel auf dem Blatt kann ein anderer sein).
+ */
+describe('DateiUmbenennenFenster – Version aus der Versionsliste', () => {
+  function versionSetup() {
+    const onUmbenennen = vi.fn();
+    render(
+      <DateiUmbenennenFenster
+        version={{ name: 'Akustik' }}
+        benennt={false}
+        fehler={null}
+        onUmbenennen={onUmbenennen}
+        onClose={vi.fn()}
+        onZurueck={vi.fn()}
+      />,
+    );
+    const feld = screen.getByLabelText<HTMLInputElement>('Name');
+    const knopf = screen.getByRole<HTMLButtonElement>('button', { name: 'Umbenennen' });
+    return { onUmbenennen, feld, knopf };
+  }
+
+  it('heißt „Version umbenennen“, zeigt nur den Namen – ohne Endung und ohne Dateinamen', () => {
+    const { feld } = versionSetup();
+    expect(screen.getByText('Version umbenennen')).toBeTruthy();
+    expect(feld.value).toBe('Akustik');
+    fireEvent.change(feld, { target: { value: 'Live' } });
+    expect(screen.queryByText(/Datei in ChurchTools/)).toBeNull();
+    expect(screen.queryByText('.chordpro')).toBeNull();
+  });
+
+  it('wie bei „Dateien verwalten“: unverändert oder leer bleibt der Knopf grau', () => {
+    const { feld, knopf, onUmbenennen } = versionSetup();
+    expect(knopf.disabled).toBe(true);
+    fireEvent.change(feld, { target: { value: '  ' } });
+    expect(knopf.disabled).toBe(true);
+    fireEvent.change(feld, { target: { value: 'Live' } });
+    expect(knopf.disabled).toBe(false);
+    fireEvent.click(knopf);
+    expect(onUmbenennen).toHaveBeenCalledWith('Live');
+  });
+});

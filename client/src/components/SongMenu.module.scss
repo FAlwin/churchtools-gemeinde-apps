@@ -187,10 +187,6 @@
   color: var(--text3);
 }
 
-.gefahr {
-  color: var(--red);
-}
-
 .notiz {
   margin-left: 6px;
   color: var(--text3);
@@ -204,4 +200,17 @@
   font-size: 13px;
   line-height: 1.45;
   color: var(--text3);
+}
+
+/* Versionsliste: die Zeile (wählen) und rechts daneben ihr „⋯“ (umbenennen, löschen – 21.12.2026). Zwei Knöpfe
+   nebeneinander, nicht ineinander: ein Tipp aufs „⋯“ wählt die Version nicht mit. */
+.zeileMitKnopf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
 }

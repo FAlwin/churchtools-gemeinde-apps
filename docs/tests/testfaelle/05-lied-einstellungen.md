@@ -780,3 +780,42 @@ Erscheint nach dem Holen **keine** Datei, obwohl Erfolg gemeldet wurde, oder ble
 - **Historie:** #1223 (Entwurf Alwin 02.12.2026), `files/ccli` #1239
 
 </details>
+
+### TF-EINST-24 · Versionen in der Liste umbenennen und löschen („⋯“)
+
+**Das brauchst du:** Ein Lied mit mindestens zwei eigenen Versionen (z. B. „Akustik“ und „Live“), Recht zum Bearbeiten
+der Lieder. Am besten am Test-Lied „Treu“ – Umbenennen und Löschen schreiben in ChurchTools.
+
+**Das muss passieren:** Jede eigene Version hat in der Versionsliste rechts ein **„⋯“** mit **„Umbenennen …“** und
+**„Löschen …“** – auch, wenn gerade eine andere Version oder das Original gezeigt wird. Das **Original** hat keins. Unter
+der Liste steht keine Zeile „„…“ löschen“ mehr.
+
+1. Das **Original** zeigen. Lied-Menü › Kachel **Arrangement/Version** → bei „Akustik“ und „Live“ steht ein „⋯“, beim
+   Original nicht.
+2. Bei „Live“ auf **„⋯“** tippen: ein kleines Fenster „„Live““ mit **Umbenennen …** und **Löschen …**. Die Version wird
+   dabei **nicht** gewählt.
+3. **Umbenennen …** → Fenster „Version umbenennen“ mit „Live“ im Feld (ohne Dateinamen – den bildet ChurchTools). In „Live 2“
+   ändern → **Umbenennen** → Meldung „Version heißt jetzt „Live 2"“. Das Blatt zeigt weiter das **Original**.
+4. **„‹“** im Fenster „Version umbenennen“ (statt Umbenennen) führt zurück auf die Versionsliste.
+5. Die gezeigte Version umbenennen („Akustik“ zeigen, dann bei „Akustik“ **⋯ › Umbenennen …**): Das Blatt bleibt auf
+   ihr – Tonart, Aussehen und deine Anmerkungen sind unter dem neuen Namen da.
+6. **Löschen …** bei einer **nicht** gezeigten Version → Rückfrage nennt ihren Namen → **Löschen**: Sie ist aus der Liste
+   weg, das Blatt bleibt auf der gezeigten Version.
+7. **Löschen …** bei der **gezeigten** Version → danach zeigt das Blatt das Original.
+8. Ohne Recht zum Bearbeiten: kein „⋯“, kein „Neue Version…“.
+9. In ChurchTools nachsehen: Die Datei der umbenannten Version heißt „Titel — Live 2 (App).chordpro“, die gelöschte ist
+   weg, das Original unberührt.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Warum:** schreibt in ChurchTools; Löschen ist endgültig
+- **Betrifft:** `client/src/components/SongMenu.tsx`, `client/src/components/DateiUmbenennenFenster.tsx`, `client/src/hooks/useChartEditor.ts`, `client/src/services/versionUmbenannt.ts`, `client/src/pages/ChordChart.tsx`
+- **Automatisiert:** weitgehend – `SongMenu.test.tsx` („⋯“ je Version, nicht beim Original, meldet DIESE Version, erst
+  schließen), `useChartEditor.test.ts` (fremde/gezeigte Version löschen und umbenennen), `DateiUmbenennenFenster.test.tsx`
+  (Version ohne Dateieintrag), `useArrangementDateien.test.tsx` (derselbe Kern). Von Hand bleiben der Blick nach
+  ChurchTools und das Aussehen am Handy.
+- **Historie:** Alwin 21.12.2026 („direkt löschbar, nicht erst nach dem Auswählen“, Variante „⋯-Menü je Zeile“, dazu
+  Umbenennen)
+
+</details>

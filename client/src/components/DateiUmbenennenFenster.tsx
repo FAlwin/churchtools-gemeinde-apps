@@ -7,18 +7,38 @@
  *
  * Die Prüfung ist dieselbe Regel, die der Kern vor dem Schreiben anwendet (`umbenennPruefung` → `neuerDateiname`) –
  * das Fenster sagt es nur früher. Was ChurchTools ablehnt (Recht, gleicher Name), steht danach hier im Fenster.
+ *
+ * **Auch für eine Version aus der Versionsliste** (`version` statt `datei`, „⋯“ im Lied-Menü, 21.12.2026): Dort gibt es
+ * keinen Dateieintrag, nur den Namen – die Prüfung ist dieselbe (`versionNamePruefung`). Den künftigen Dateinamen
+ * nennt das Fenster dort nicht: Den bildet ChurchTools aus dem Liednamen, und der Titel auf dem Blatt kann ein anderer
+ * sein (`{title}` der Datei) – lieber kein Hinweis als ein falscher.
  */
 import { useState } from 'react';
 import type { ArrangementFileEntry } from '@shared/types/index';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
-import { umbenennPruefung, umbenennVorlage, versionsDateiname } from '../utils/dateiVerwaltung';
+import {
+  umbenennPruefung,
+  umbenennVorlage,
+  versionNamePruefung,
+  versionsDateiname,
+} from '../utils/dateiVerwaltung';
 import feld from '@ui/lied/SongFields.module.scss';
 import styles from '@ui/lied/NewSongSheet.module.scss';
 import eigen from './DateiUmbenennenFenster.module.scss';
 
-interface Props {
-  datei: ArrangementFileEntry;
+/** Eine Version ohne Dateieintrag (Versionsliste im Lied-Menü): nur ihr Name. */
+export interface VersionZumUmbenennen {
+  name: string;
+}
+
+type Props = Gemeinsam &
+  (
+    | { datei: ArrangementFileEntry; version?: never }
+    | { version: VersionZumUmbenennen; datei?: never }
+  );
+
+interface Gemeinsam {
   /** Läuft das Umbenennen gerade? Dann ist das Fenster gesperrt. */
   benennt: boolean;
   /** Was ChurchTools (oder der Kern) abgelehnt hat. */
@@ -26,26 +46,31 @@ interface Props {
   onUmbenennen: (eingabe: string) => void;
   /** X: schließt alles – das Umbenennen UND die Dateien darunter (02.11.2026). */
   onClose: () => void;
-  /** „‹“ und „Abbrechen“: zurück zu den Dateien. */
+  /** „‹“ und „Abbrechen“: zurück zu den Dateien bzw. zur Versionsliste im Lied-Menü. */
   onZurueck: () => void;
 }
 
 export function DateiUmbenennenFenster({
   datei,
+  version,
   benennt,
   fehler,
   onUmbenennen,
   onClose,
   onZurueck,
 }: Props) {
-  const vorlage = umbenennVorlage(datei);
-  const istVersion = vorlage.versionKey !== null;
+  const vorlage = datei
+    ? umbenennVorlage(datei)
+    : { basis: version.name, endung: '', versionKey: null };
+  const istVersion = !datei || vorlage.versionKey !== null;
   const [eingabe, setEingabe] = useState(vorlage.basis);
-  const pruefung = umbenennPruefung(datei, eingabe);
+  const pruefung = datei
+    ? umbenennPruefung(datei, eingabe)
+    : versionNamePruefung(version.name, eingabe);
   const bereit = !benennt && pruefung.fehler === null && !pruefung.gleich;
   // Den Prüf-Fehler erst zeigen, wenn man etwas getippt hat – ein Fenster, das beim Öffnen schon schimpft, wäre falsch.
   const hinweis = fehler ?? (pruefung.gleich ? null : pruefung.fehler);
-  const dateiname = versionsDateiname(datei, eingabe);
+  const dateiname = datei ? versionsDateiname(datei, eingabe) : null;
 
   return (
     <Sheet

@@ -1,4 +1,5 @@
 import type { ChordProSection, SetlistSong, SongArrangementOption } from '@shared/types/index';
+import type { VersionZiel } from '../hooks/useChartEditor';
 import type { ResolvedVersion } from '../utils/songVersions';
 import type { SongSettings } from '../utils/chartSettings';
 import { KapoSeite } from './KapoSeite';
@@ -52,7 +53,8 @@ interface ChartOverlaysProps {
   onEditSong: () => void;
   onEditNotenblatt: () => void;
   onNewVersion: () => void;
-  onDeleteVersion: () => void;
+  onDeleteVersion: (v: VersionZiel) => void;
+  onRenameVersion: (v: VersionZiel) => void;
   /** „Anmerkungen übernehmen“ (21.12.2026) – nur, wenn es eine Quelle gibt. */
   onAnmerkungenUebernehmen?: () => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
@@ -90,6 +92,7 @@ export function ChartOverlays({
   onEditNotenblatt,
   onNewVersion,
   onDeleteVersion,
+  onRenameVersion,
   onAnmerkungenUebernehmen,
   ohneSpalten = false,
   onSprungZuTeil,
@@ -150,6 +153,7 @@ export function ChartOverlays({
         onEditNotenblatt={onEditNotenblatt}
         onNewVersion={onNewVersion}
         onDeleteVersion={onDeleteVersion}
+        onRenameVersion={onRenameVersion}
         onAnmerkungenUebernehmen={onAnmerkungenUebernehmen}
         onChange={onSetting}
         onSelectVersion={onSelectVersion}

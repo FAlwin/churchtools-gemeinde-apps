@@ -771,6 +771,38 @@ describe('Spiegel der Merkliste – Neustart (A17-6a)', () => {
     expect(namen(w.pp.einzige().items)).toEqual(MIT_SEGEN);
   });
 
+  it('auch ohne Neustart: nach einem Schreiben ohne Antwort schreibt die nächste Runde nicht doppelt', async () => {
+    const w = aufbau();
+    await w.b.runde();
+    w.ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    w.pp.antwortWeg = true; // geschrieben hat ProPresenter trotzdem
+    await w.b.runde();
+    await w.b.runde();
+    await w.b.runde();
+    const pl = w.pp.einzige();
+    expect(namen(pl.items)).toEqual(MIT_SEGEN);
+    expect(w.pp.zaehle('PUT')).toBe(2);
+    expect(merkVon(w.speicher.werte, 397, KENNUNG)?.merk.eintraege.map((e) => e.uuid)).toEqual(
+      pl.items.map((e) => e.id.uuid),
+    );
+    expect(w.speicher.rechner()[0].abgleich).toMatchObject({ ok: true });
+  });
+
+  it('auch ohne Neustart: passt das Nachlesen nicht, schreibt die nächste Runde nicht blind weiter', async () => {
+    const w = aufbau();
+    await w.b.runde();
+    w.ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    w.pp.nachlesenKuerzen = true;
+    await w.b.runde();
+    w.pp.nachlesenKuerzen = false;
+    await w.b.runde();
+    expect(w.pp.zaehle('PUT')).toBe(2);
+    expect(w.speicher.rechner()[0].abgleich).toMatchObject({
+      ok: false,
+      text: expect.stringMatching(/nicht zuzuordnen/) as string,
+    });
+  });
+
   it('übergeht einen Spiegel eines anderen Termins oder in fremder Form – dann gilt die Ablage', async () => {
     const { b, ct, pp, spiegel, neu } = aufbau();
     await b.runde();

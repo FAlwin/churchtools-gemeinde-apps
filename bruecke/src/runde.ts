@@ -14,7 +14,8 @@
  * Runde mit der alten Merkliste alles für fremd und verdoppelte die Playlist. **Über einen Neustart hinweg** trägt das der
  * Spiegel `merkliste.json` (A17-6a, `shared/propresenter/spiegel.ts`): vor dem Schreiben nach ProPresenter steht darin die
  * Sendung, nach dem Nachlesen die neue Merkliste – beides vor der Ablage. Beim Laden der Merkliste eines Termins entscheidet
- * `merkZuordnen`, welche Liste gilt; passt keine, schreibt die Brücke nicht.
+ * `merkZuordnen`, welche Liste gilt; passt keine, schreibt die Brücke nicht. Dasselbe nach einem Schreiben, bei dem offen
+ * bleibt, ob ProPresenter es übernommen hat (keine Antwort, Nachlesen passt nicht): Die Merkliste wird neu geladen.
  *
  * **Für das Mitschalten** (A17-2c-2, `mitschalten.ts`) gibt die Runde Termin, Merkliste und eine **Sperre** heraus: Vor dem
  * eigenen Schreiben nach ProPresenter bis 3 Sekunden danach (auch nach einem Fehler) zählen Meldungen aus ProPresenter nicht
@@ -469,13 +470,18 @@ export function bruecke(u: RundeUmgebung) {
           } catch (f) {
             // ProPresenter hat abgelehnt (4xx): Das `PUT` gilt ganz oder gar nicht (§8), also kam nichts an – die Sendung aus
             // dem Spiegel nehmen. Sonst hielte ein Neustart Einträge des Operators in einer leeren Playlist für unzuordenbar.
-            // Ohne Antwort (Status `null`) bleibt sie: Dann ist offen, ob ProPresenter geschrieben hat.
             if (f instanceof PpFehler && f.status !== null && f.status >= 400 && f.status < 500) {
               try {
                 spiegeln();
               } catch {
                 // bleibt die Sendung stehen – dann meldet ein Neustart schlimmstenfalls „nicht zuzuordnen“, verdoppelt nichts
               }
+            } else {
+              // Sonst ist offen, ob ProPresenter geschrieben hat (keine Antwort, Nachlesen passt nicht). Die alte Merkliste
+              // hielte dann alles für fremd, und die nächste Runde schriebe doppelt. Also die Merkliste neu laden: Die
+              // nächste Runde ordnet über `merkZuordnen` zu – aus der Sendung im Spiegel oder gar nicht.
+              merk = null;
+              merkGespeichert = true;
             }
             throw f;
           }

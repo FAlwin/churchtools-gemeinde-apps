@@ -2163,7 +2163,7 @@ den Schlüssel auf diesem Rechner.
 
 </details>
 
-### TF-ABLAUF-72 · Dienstplaner: Dauer nachtragen (Live-Ansicht und Rückblick)
+### TF-ABLAUF-73 · Dienstplaner: Dauer nachtragen (Live-Ansicht und Rückblick)
 
 **Das brauchst du:** Test-Instanz, Termin am heutigen Tag mit Ablauf (z. B. Termin 397), eine Person mit „Live-Agenda steuern“ (Dienst „Ton“) und Planer-Recht; die Ablage „Live-Verlauf“ muss **änderbar** sein. Live mit drei, vier Punkten durchspielen und dabei einen Punkt **sofort weiterklicken** (unter 30 s – „durchgeklickt“).
 

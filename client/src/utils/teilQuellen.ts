@@ -10,6 +10,8 @@ import type { Seitenlage, TextQuelle } from './teilNotizen';
 
 /** Was eine Seite zum Verteilen braucht: ihre Lage und die Präfixe beider Darstellungen ihres Lieds. */
 export interface NotizLage {
+  /** Das Lied der Seite – zum Festmachen aller Notizen eines Lieds. */
+  songId: number;
   ziel: Seitenlage;
   praefixe: { praefix: string; eigeneEbene: boolean }[];
 }

@@ -243,6 +243,7 @@ export function notizLageFuer(
   const praefix = (l: boolean) =>
     ANNO_DRAW_NS + levelPrefix(o.songId, o.versionKey, l, o.arrangementId);
   return {
+    songId: o.songId,
     ziel: { satz: o.satz, lage: o.lage, seite: o.localPage },
     praefixe: [
       { praefix: praefix(lyr), eigeneEbene: true },

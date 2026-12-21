@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Icon } from '@ui/icons/icons';
 import {
   TransformWrapper,
@@ -8,7 +8,12 @@ import {
 import type { DrawTool } from '../types/index';
 import { usePageDraw, type PageTextObj, type TextUmleitung } from '../hooks/usePageDraw';
 import type { AnnotationText } from '@shared/types/index';
-import { verteilen, type AngezeigterText, type ListenAenderung } from '../utils/teilNotizen';
+import {
+  festmachen,
+  verteilen,
+  type AngezeigterText,
+  type ListenAenderung,
+} from '../utils/teilNotizen';
 import { seitenMitTexten, textQuellen, type NotizLage } from '../utils/teilQuellen';
 import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { pushField } from '../services/annotations';
@@ -95,6 +100,13 @@ interface PageDeckProps {
    * dem eigenen Schlüssel, wie bisher.
    */
   notizLageFor?: (page: number) => NotizLage | null;
+  /**
+   * OSN N3: Hier legt PageDeck „Notizen eines Lieds festmachen“ ab – die Seite ruft es VOR einer Änderung, die den
+   * Satz verschiebt (A−/A+, Spalten, Tonart …). Jede eigene Notiz ohne Anker bekommt ihn an der Stelle, an der sie
+   * gerade steht (Entscheidung 8: still, nur was noch keinen hat). Über `schreiben`, damit eine offene Seite ihren
+   * Stand behält.
+   */
+  festmachenRef?: MutableRefObject<((songId: number) => void) | null>;
 }
 
 // Stabiler Default für `viewKeyFor` (kein Ansehen).
@@ -145,6 +157,7 @@ export function PageDeck({
   resetZoomSignal = 0,
   dunkel = false,
   notizLageFor = OHNE_LAGE,
+  festmachenRef,
 }: PageDeckProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentRefs = useRefPair<HTMLCanvasElement>();
@@ -268,6 +281,16 @@ export function PageDeck({
     pushField(key, 'texts', neu);
     setSchreibTick((t) => t + 1);
   };
+  if (festmachenRef)
+    festmachenRef.current = (songId) => {
+      for (let p = 0; p < pageCount; p++) {
+        const nl = notizLageFor(p);
+        if (!nl || nl.songId !== songId) continue;
+        const eigen = nl.praefixe.find((x) => x.eigeneEbene);
+        if (!eigen) continue;
+        schreiben(eigen.praefix + nl.ziel.seite, (liste) => festmachen(liste, nl.ziel) ?? liste);
+      }
+    };
   const anzeigen = [anzeigeFuer(pageIndex, lagen[0]), anzeigeFuer(pageIndex + 1, lagen[1])];
   [keyA, keyB].forEach((key, j) => {
     const anz = anzeigen[j];

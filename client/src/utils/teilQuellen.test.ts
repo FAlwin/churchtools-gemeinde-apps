@@ -9,6 +9,7 @@ const PL = 'worship_docdraw_song1_voriginal_lyr_';
 const t = (id: number) => ({ id, fx: 0.1, fy: 0.1, text: `t${id}`, color: '#000', sizeCqh: 2 });
 const satz = { stuecke: [], weiterschalten: [], kopfEnde: 30, spalten: 1, seiten: 1 };
 const nl: NotizLage = {
+  songId: 1,
   ziel: { satz, lage: 'L', seite: 0 },
   praefixe: [
     { praefix: P, eigeneEbene: true },

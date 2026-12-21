@@ -7,7 +7,7 @@
  * Die Wege der Seite und ihre Regeln stehen in `seite/wege.ts`; hier wird nur verdrahtet.
  *
  * Start: `npm start -w bruecke -- [--ordner <pfad>]` – im Ordner (Standard `~/propresenter-bruecke`) liegen
- * `einstellungen.json` und `token`.
+ * `einstellungen.json` und `token`; der Betrieb legt dort `merkliste.json` an (Spiegel der Merkliste, A17-6a).
  */
 import { readFileSync } from 'node:fs';
 import { geraeteZeitzone, uhrText } from '@shared/ct/zeit';
@@ -58,6 +58,7 @@ function einrichtungPruefen(): void {
     hinweis = null;
     betrieb = betriebStarten({
       e,
+      ordner,
       token,
       version,
       log,

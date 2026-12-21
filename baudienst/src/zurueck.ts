@@ -45,6 +45,8 @@ export interface ZurueckUmgebung {
   log?: (text: string) => void;
   /** Vor dem ersten Schreiben (W5-4d-1): die Lauf-Sperre prüfen und erneuern. Wirft = nichts ändern (vorübergehend). */
   vorUmschalten?: () => Promise<void>;
+  /** `BAUDIENST_FREIE_ORDNER`: geduldete fremde Ordner in der Wurzel (nie angefasst). */
+  freieOrdner?: readonly string[];
 }
 
 export interface ZurueckErgebnis {
@@ -109,7 +111,7 @@ export async function zurueckschalten(u: ZurueckUmgebung): Promise<ZurueckErgebn
 
   try {
     const wurzel = await u.sftp.liste('.');
-    const fremd = fremdeEintraege(wurzel);
+    const fremd = fremdeEintraege(wurzel, u.freieOrdner);
     if (fremd.length > 0)
       return abbruch(
         `${FREMD_MELDUNG}: ${fremd.slice(0, 5).join(', ')}${fremd.length > 5 ? ' …' : ''}.`,

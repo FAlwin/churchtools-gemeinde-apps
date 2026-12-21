@@ -57,6 +57,56 @@ const los = async (l: Lauf): Promise<HochladenErgebnis> =>
     zufall: () => 'zufall',
   });
 
+describe('hochladen – freie Ordner (BAUDIENST_FREIE_ORDNER)', () => {
+  it('ein freier Ordner neben Eigenem bricht nicht ab und wird von keinem schreibenden Befehl berührt; ohne die Einstellung ist er fremd', async () => {
+    const ws = new FakeWebspace().datei('gebetswoche/index.php', '<?php');
+    const aktuell = await bau(FP1);
+    const ohne = await hochladen({
+      sftp: ws,
+      aktuellOrdner: aktuell,
+      fingerabdruck: FP1,
+      websiteAdresse: ADRESSE,
+      holen: fakeWeb(ws, ADRESSE),
+      zufall: () => 'zufall',
+    });
+    expect(ohne.ergebnis).toBe('abgebrochen');
+    expect(ws.schreibend).toEqual([]);
+
+    const mit = async (fp: string, ordner: string) =>
+      hochladen({
+        sftp: ws,
+        aktuellOrdner: ordner,
+        fingerabdruck: fp,
+        websiteAdresse: ADRESSE,
+        holen: fakeWeb(ws, ADRESSE),
+        zufall: () => 'zufall',
+        freieOrdner: ['gebetswoche'],
+      });
+    // Zwei Läufe, damit auch das Aufräumen alter Versionen (Löschbefehle) einmal läuft.
+    expect((await mit(FP1, aktuell)).ergebnis).toBe('hochgeladen');
+    expect((await mit(FP2, await bau(FP2))).ergebnis).toBe('hochgeladen');
+    expect((await mit(FP3, await bau(FP3))).ergebnis).toBe('hochgeladen');
+    expect(ws.namen()).toContain('gebetswoche');
+    expect(ws.text('gebetswoche/index.php')).toBe('<?php');
+    expect(ws.schreibend.filter((b) => b.includes('gebetswoche'))).toEqual([]);
+  });
+
+  it('eine DATEI mit dem Namen eines freien Ordners bleibt fremd', async () => {
+    const ws = new FakeWebspace().datei('gebetswoche', 'x');
+    const r = await hochladen({
+      sftp: ws,
+      aktuellOrdner: await bau(FP1),
+      fingerabdruck: FP1,
+      websiteAdresse: ADRESSE,
+      holen: fakeWeb(ws, ADRESSE),
+      zufall: () => 'zufall',
+      freieOrdner: ['gebetswoche'],
+    });
+    expect(r.ergebnis).toBe('abgebrochen');
+    expect(ws.schreibend).toEqual([]);
+  });
+});
+
 describe('hochladen – der Normalfall', () => {
   it('erster Lauf auf leerem Webspace: v1, .htaccess mit Kommentar, Prüfabrufe, Website liefert die neue Startseite', async () => {
     const ws = new FakeWebspace();

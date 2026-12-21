@@ -102,12 +102,21 @@ export function umbenennPruefung(
   eingabe: string,
 ): { fehler: string | null; gleich: boolean } {
   const vorlage = umbenennVorlage(datei);
-  if (vorlage.versionKey !== null) {
-    const name = eingabe.trim();
-    return { fehler: name ? null : 'Bitte einen Namen angeben.', gleich: name === vorlage.basis };
-  }
+  if (vorlage.versionKey !== null) return versionNamePruefung(vorlage.basis, eingabe);
   const neu = neuerDateiname(datei.name, eingabe);
   return { fehler: neu.fehler, gleich: neu.name === datei.name };
+}
+
+/**
+ * Die Prüfung des neuen Namens einer **Version** – EINE Regel für „Dateien verwalten“ und das „⋯“ der Versionsliste im
+ * Lied-Menü (21.12.2026): nur „nicht leer“; was ChurchTools sonst ablehnt, meldet `versionAendern`.
+ */
+export function versionNamePruefung(
+  bisher: string,
+  eingabe: string,
+): { fehler: string | null; gleich: boolean } {
+  const name = eingabe.trim();
+  return { fehler: name ? null : 'Bitte einen Namen angeben.', gleich: name === bisher };
 }
 
 /**

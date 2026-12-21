@@ -34,6 +34,9 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { WertKachel } from '@ui/bedienung/WertKachel';
+import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
+import { AuswahlFenster } from '@ui/bedienung/OptionWaehlen';
+import type { VersionZiel } from '../hooks/useChartEditor';
 import { KuerzelLeiste } from '@ui/lied/KuerzelLeiste';
 import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
@@ -95,7 +98,12 @@ interface SongMenuProps {
   /** Das ORIGINAL-Notenblatt des gezeigten Arrangements bearbeiten (#1231) – nur für Berechtigte. */
   onEditNotenblatt: () => void;
   onNewVersion: () => void;
-  onDeleteVersion: () => void;
+  /**
+   * Eine Version löschen bzw. umbenennen – über das „⋯“ ihrer Zeile in der Versionsliste (Alwin, 21.12.2026: direkt
+   * dort, nicht erst nach dem Auswählen; beim Original nicht). Es muss nicht die gezeigte sein.
+   */
+  onDeleteVersion: (v: VersionZiel) => void;
+  onRenameVersion: (v: VersionZiel) => void;
   /**
    * „Anmerkungen übernehmen“ (21.12.2026) – nur gesetzt, wenn es eine andere Version, Darstellung oder Datei dieses
    * Lieds mit eigenen Anmerkungen gibt. Fehlt er, steht der Eintrag nicht da.
@@ -202,10 +210,13 @@ export function SongMenu({
   onEditNotenblatt,
   onNewVersion,
   onDeleteVersion,
+  onRenameVersion,
   onAnmerkungenUebernehmen,
   onChange,
   onSelectVersion,
 }: SongMenuProps) {
+  /** Die Version, deren „⋯“ offen ist – `null` = zu. */
+  const [versionMenue, setVersionMenue] = useState<VersionZiel | null>(null);
   // Hält das Blatt die Seite (`seite`/`onSeite`), führt „‹“ aus einem Fenster, das von einer Unterseite aufging
   // (Dateien, Ablauf ändern …), dorthin zurück – sonst ginge die Seite verloren, weil das Menü dazwischen zu ist.
   const [eigeneSeite, setEigeneSeite] = useState<Seite>('start');
@@ -421,19 +432,35 @@ export function SongMenu({
         )}
         {mitVersionen && (
           <Gruppe titel="Version">
-            {versions.map((v) => (
-              <Zeile
-                key={v.key}
-                an={set.versionKey === v.key}
-                onClick={pick(() => onSelectVersion(v.key))}
-              >
-                {v.name}
-                {(hasOwnNotes(song.id, v.key, false, song.arrangementId) ||
-                  hasOwnNotes(song.id, v.key, true, song.arrangementId)) && (
-                  <Icon name="pencil" size={12} className={styles.notiz} />
-                )}
-              </Zeile>
-            ))}
+            {versions.map((v) => {
+              const zeile = (
+                <Zeile
+                  key={v.key}
+                  an={set.versionKey === v.key}
+                  onClick={pick(() => onSelectVersion(v.key))}
+                >
+                  {v.name}
+                  {(hasOwnNotes(song.id, v.key, false, song.arrangementId) ||
+                    hasOwnNotes(song.id, v.key, true, song.arrangementId)) && (
+                    <Icon name="pencil" size={12} className={styles.notiz} />
+                  )}
+                </Zeile>
+              );
+              // Das Original lässt sich weder umbenennen noch löschen – nur eigene Versionen bekommen ein „⋯“.
+              if (!canEditSong || v.key === 'original') return zeile;
+              return (
+                <div key={v.key} className={styles.zeileMitKnopf}>
+                  {zeile}
+                  <ZeilenKnopf
+                    label={`„${v.name}“: mehr`}
+                    title="Umbenennen oder löschen"
+                    onClick={() => setVersionMenue({ key: v.key, name: v.name })}
+                  >
+                    <Icon name="mehr" size={16} />
+                  </ZeilenKnopf>
+                </div>
+              );
+            })}
             {canEditSong && (
               <Zeile
                 onClick={pick(onNewVersion)}
@@ -442,15 +469,31 @@ export function SongMenu({
                 Neue Version…
               </Zeile>
             )}
-            {canEditSong && !isOriginal && (
-              <Zeile
-                onClick={pick(onDeleteVersion)}
-                rechts={<Icon name="trash" size={16} className={styles.gefahr} />}
-              >
-                <span className={styles.gefahr}>„{currentVersion.name}" löschen</span>
-              </Zeile>
-            )}
           </Gruppe>
+        )}
+        {versionMenue && (
+          <AuswahlFenster
+            titel={`„${versionMenue.name}“`}
+            optionen={[
+              {
+                label: 'Umbenennen …',
+                symbol: <Icon name="pencil" size={18} />,
+                onClick: () => {
+                  setVersionMenue(null);
+                  pick(() => onRenameVersion(versionMenue))();
+                },
+              },
+              {
+                label: 'Löschen …',
+                symbol: <Icon name="trash" size={18} />,
+                onClick: () => {
+                  setVersionMenue(null);
+                  pick(() => onDeleteVersion(versionMenue))();
+                },
+              },
+            ]}
+            onClose={() => setVersionMenue(null)}
+          />
         )}
       </Fenster>
     );

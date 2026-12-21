@@ -35,9 +35,16 @@ vi.mock('../services/churchtoolsApi', () => ({
   deleteSongFile: (...a: unknown[]) => deleteSongFile(...a),
   getSongFileBlob: (...a: unknown[]) => getSongFileBlob(...a),
 }));
-const umbenannteVersionMitnehmen = vi.fn();
-vi.mock('../services/versionUmbenannt', () => ({
-  umbenannteVersionMitnehmen: (...a: unknown[]) => umbenannteVersionMitnehmen(...a),
+// Der echte Kern `versionAendernUndMitnehmen` läuft mit; gemessen wird an seinen beiden Hälften (Aussehen, Anmerkungen).
+const anmerkungenMitnehmen = vi.fn();
+const einstellungenMitnehmen = vi.fn();
+vi.mock('../services/annotations', async (echt) => ({
+  ...(await echt<typeof import('../services/annotations')>()),
+  anmerkungenMitnehmen: (...a: unknown[]) => anmerkungenMitnehmen(...a),
+}));
+vi.mock('../utils/songVersions', async (echt) => ({
+  ...(await echt<typeof import('../utils/songVersions')>()),
+  einstellungenMitnehmen: (...a: unknown[]) => einstellungenMitnehmen(...a),
 }));
 const shareOrDownload = vi.fn();
 vi.mock('@ui/teilen/shareFile', () => ({
@@ -222,7 +229,8 @@ describe('useArrangementDateien – umbenennen', () => {
     });
     expect(updateVersion).toHaveBeenCalledWith(12, 500, 'akustik', { name: 'Live' });
     expect(renameArrangementFile).not.toHaveBeenCalled();
-    expect(umbenannteVersionMitnehmen).toHaveBeenCalledWith(12, 'akustik', 'live');
+    expect(anmerkungenMitnehmen).toHaveBeenCalledWith(12, 'akustik', 'live');
+    expect(einstellungenMitnehmen).toHaveBeenCalledWith(12, 'akustik', 'live', 'umbenannt');
     // Gezeigt war das Original – die Wahl bleibt, wie sie war.
     expect(selectVersion).not.toHaveBeenCalled();
   });
@@ -236,7 +244,7 @@ describe('useArrangementDateien – umbenennen', () => {
       await result.current.umbenennen('Live');
     });
     expect(selectVersion).toHaveBeenCalledWith(12, 'live');
-    expect(umbenannteVersionMitnehmen.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(anmerkungenMitnehmen.mock.invocationCallOrder[0]).toBeLessThan(
       selectVersion.mock.invocationCallOrder[0],
     );
   });
@@ -251,7 +259,7 @@ describe('useArrangementDateien – umbenennen', () => {
     expect(result.current.umbenennFehler).toBe('Es gibt bereits eine Version „Live".');
     expect(result.current.umbenennDatei).toEqual(VERSION);
     expect(result.current.benennt).toBe(false);
-    expect(umbenannteVersionMitnehmen).not.toHaveBeenCalled();
+    expect(anmerkungenMitnehmen).not.toHaveBeenCalled();
     expect(selectVersion).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
   });

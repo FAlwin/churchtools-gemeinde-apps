@@ -12,6 +12,7 @@ on:
     paths:
       - 'client/**'
       - 'dienstplaner/**'
+      - 'anmeldungen/**'
       - 'organigramm/**'
       - 'protokolle/**'
       - 'gebetsabend/**'

@@ -265,29 +265,101 @@ describe('useChartEditor – Speichern', () => {
 });
 
 describe('useChartEditor – Löschen', () => {
-  it('löscht die Version und kehrt zum Original zurück', async () => {
+  it('die gezeigte Version: löschen, Editor zu, zurück zum Original', async () => {
     const { result, args } = starte({ isOriginal: false, versionKey: 'akustik' });
-    act(() => result.current.setConfirmDelEdited(true));
+    act(() => result.current.setShowEditor(true));
+    act(() => result.current.setLoeschVersion({ key: 'akustik', name: 'Akustik' }));
     await act(async () => {
       await result.current.handleDeleteVersion();
     });
     expect(deleteVersion).toHaveBeenCalledWith(12, 77, 'akustik');
     expect(args.selectVersion).toHaveBeenCalledWith(12, 'original');
-    expect(result.current.confirmDelEdited).toBe(false);
+    expect(result.current.showEditor).toBe(false);
+    expect(result.current.loeschVersion).toBeNull();
+    expect(args.onReload).toHaveBeenCalled();
+  });
+
+  it('eine ANDERE Version (aus der Versionsliste): gelöscht wird sie, die gezeigte bleibt gewählt', async () => {
+    // 21.12.2026: Löschen direkt im „⋯“ der Liste – vorher löschte der Weg immer die gezeigte und sprang aufs Original.
+    const { result, args } = starte({ isOriginal: false, versionKey: 'akustik' });
+    act(() => result.current.setLoeschVersion({ key: 'live', name: 'Live' }));
+    await act(async () => {
+      await result.current.handleDeleteVersion();
+    });
+    expect(deleteVersion).toHaveBeenCalledWith(12, 77, 'live');
+    expect(args.selectVersion).not.toHaveBeenCalled();
+    expect(result.current.loeschVersion).toBeNull();
     expect(args.onReload).toHaveBeenCalled();
   });
 
   it('lässt die Rückfrage bei einem Fehlschlag stehen und meldet ihn', async () => {
     deleteVersion.mockRejectedValue(new ApiError(403, 'Keine Berechtigung.'));
     const { result, args } = starte({ isOriginal: false, versionKey: 'akustik' });
-    act(() => result.current.setConfirmDelEdited(true));
+    act(() => result.current.setLoeschVersion({ key: 'akustik', name: 'Akustik' }));
     await act(async () => {
       await result.current.handleDeleteVersion();
     });
-    expect(result.current.confirmDelEdited).toBe(true);
+    expect(result.current.loeschVersion).toEqual({ key: 'akustik', name: 'Akustik' });
     expect(result.current.editorError).toBe('Keine Berechtigung.');
     expect(result.current.editorSaving).toBe(false);
     expect(args.selectVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe('useChartEditor – Rückfrage neu öffnen', () => {
+  it('der Fehler vom letzten Versuch steht nicht in der nächsten Rückfrage', async () => {
+    deleteVersion.mockRejectedValue(new ApiError(502, 'Fehler 502'));
+    const { result } = starte({ isOriginal: true, versionKey: 'original' });
+    act(() => result.current.setLoeschVersion({ key: 'live', name: 'Live' }));
+    await act(async () => {
+      await result.current.handleDeleteVersion();
+    });
+    expect(result.current.editorError).toBe('Fehler 502');
+    act(() => result.current.setLoeschVersion(null));
+    act(() => result.current.setLoeschVersion({ key: 'live', name: 'Live' }));
+    expect(result.current.editorError).toBeNull();
+  });
+});
+
+describe('useChartEditor – Umbenennen aus der Versionsliste (21.12.2026)', () => {
+  it('eine andere Version: neuer Name, die gezeigte bleibt gewählt, Fenster zu', async () => {
+    updateVersion.mockResolvedValue({ key: 'live2', name: 'Live 2', text: '', writtenKey: null });
+    const { result, args } = starte({ isOriginal: true, versionKey: 'original' });
+    act(() => result.current.setUmbenennVersion({ key: 'live', name: 'Live' }));
+    let v: unknown;
+    await act(async () => {
+      v = await result.current.versionUmbenennen(' Live 2 ');
+    });
+    expect(updateVersion).toHaveBeenCalledWith(12, 77, 'live', { name: 'Live 2' });
+    expect(v).toMatchObject({ name: 'Live 2' });
+    expect(args.selectVersion).not.toHaveBeenCalled();
+    expect(result.current.umbenennVersion).toBeNull();
+    expect(args.onReload).toHaveBeenCalled();
+  });
+
+  it('die gezeigte Version: das Blatt folgt auf den neuen Schlüssel', async () => {
+    updateVersion.mockResolvedValue({ key: 'live2', name: 'Live 2', text: '', writtenKey: null });
+    const { result, args } = starte({ isOriginal: false, versionKey: 'live' });
+    act(() => result.current.setUmbenennVersion({ key: 'live', name: 'Live' }));
+    await act(async () => {
+      await result.current.versionUmbenennen('Live 2');
+    });
+    expect(args.selectVersion).toHaveBeenCalledWith(12, 'live2');
+  });
+
+  it('ein Fehler steht im Fenster, das offen bleibt', async () => {
+    updateVersion.mockRejectedValue(new Error('Es gibt bereits eine Version „Live 2".'));
+    const { result, args } = starte({ isOriginal: true, versionKey: 'original' });
+    act(() => result.current.setUmbenennVersion({ key: 'live', name: 'Live' }));
+    let v: unknown = 'unberuehrt';
+    await act(async () => {
+      v = await result.current.versionUmbenennen('Live 2');
+    });
+    expect(v).toBeNull();
+    expect(result.current.umbenennFehler).toBe('Es gibt bereits eine Version „Live 2".');
+    expect(result.current.umbenennVersion).toEqual({ key: 'live', name: 'Live' });
+    expect(result.current.umbenennt).toBe(false);
+    expect(args.onReload).not.toHaveBeenCalled();
   });
 });
 

@@ -65,7 +65,7 @@ const FPS = 12;
 // ---------- Dev-Server ----------
 
 const MUSIK = { port: 5173, befehl: ['run', 'dev:client'], pfad: '/' };
-/** @param {'dienstplaner' | 'organigramm' | 'protokolle' | 'gebetsabend'} app */
+/** @param {'dienstplaner' | 'anmeldungen' | 'organigramm' | 'protokolle' | 'gebetsabend'} app */
 function erweiterung(app) {
   const port = /** @type {number} */ (ERWEITERUNGEN.find((e) => e.app === app)?.port);
   return {
@@ -77,6 +77,7 @@ function erweiterung(app) {
 const SERVER = {
   musik: MUSIK,
   dienstplaner: erweiterung('dienstplaner'),
+  anmeldungen: erweiterung('anmeldungen'),
   organigramm: erweiterung('organigramm'),
   protokolle: erweiterung('protokolle'),
   gebetsabend: erweiterung('gebetsabend'),
@@ -174,8 +175,10 @@ async function fertig(page) {
  * @param {{ width: number; height: number }} groesse
  * @param {string} url
  * @param {Ablauf} ablauf
+ * @param {(page: import('@playwright/test').Page) => Promise<void>} [vorab] läuft vor dem Beginn des Videos (wird
+ *   abgeschnitten) – etwa um eine Meldung wegzuräumen, die die Demo beim Öffnen zeigt
  */
-async function video(browser, name, groesse, url, ablauf) {
+async function video(browser, name, groesse, url, ablauf, vorab) {
   if (!name.startsWith(NUR)) return;
   const t0 = Date.now();
   const ctx = await browser.newContext({
@@ -187,6 +190,7 @@ async function video(browser, name, groesse, url, ablauf) {
   await vorbereiten(page);
   await page.goto(url);
   await fertig(page);
+  if (vorab) await vorab(page);
   const start = (Date.now() - t0) / 1000;
   await ablauf(
     page,
@@ -295,6 +299,49 @@ async function aufnehmen(browser) {
     await knopf('Planen').click();
     await p(2800);
   });
+
+  // Anmeldungen (erstes Release 21.12.2026): Startseite → Lobpreisfreizeit mit Kennzahlen und Liste → Formular im
+  // Baukasten: ein Baustein dazu, im Designer Startpunkt „Bunt“ und eine Farbe. Breit (IPAD), sonst steht der
+  // Baukasten ohne Leiste da.
+  await video(
+    browser,
+    'anmeldungen',
+    IPAD,
+    url('anmeldungen'),
+    async (page, p, knopf) => {
+      await p(1800);
+      await veranstaltungOeffnen(page);
+      await p(2000);
+      await page.mouse.move(590, 520);
+      await page.mouse.wheel(0, 560);
+      await p(2400);
+      await knopf('Vorbereiten').click();
+      await p(1200);
+      await page.getByRole('button', { name: /^2 · Formular/ }).click();
+      await p(1200);
+      await knopf('Bearbeiten').click();
+      await p(600);
+      // Der Baukasten springt zur zuletzt gewählten Frage – fürs Video nach oben zum Titelbild.
+      await page.mouse.move(420, 420);
+      await page.mouse.wheel(0, -4000);
+      await p(2000);
+      // Bausteine (Alwin 21.12.2026: Bausteine und Designer zeigen): ein Klick setzt den Baustein ins Formular.
+      await page
+        .getByRole('button', { name: /Notfallkontakt/ })
+        .first()
+        .click();
+      await p(2600);
+      await knopf('Design').click();
+      await p(1800);
+      await page.getByRole('button', { name: /^Bunt/ }).click();
+      await p(2400);
+      await knopf('Farben').click();
+      await p(1200);
+      await knopf('Beere').click();
+      await p(2800);
+    },
+    meldungWeg,
+  );
 
   await video(browser, 'organigramm', QUER, url('organigramm'), async (page, p, knopf) => {
     await p(1600);
@@ -434,6 +481,7 @@ function gifsBauen() {
   };
   bauen([{ video: 'musik' }], 560, 788, 'musik-demo.gif', 96);
   bauen([{ video: 'dienstplaner' }], 720, 480, 'dienstplaner-demo.gif');
+  bauen([{ video: 'anmeldungen' }], 720, 500, 'anmeldungen-demo.gif');
   bauen([{ video: 'organigramm' }], 720, 480, 'organigramm-demo.gif');
   bauen([{ video: 'protokolle' }], 720, 480, 'protokolle-demo.gif');
   bauen(
@@ -468,6 +516,17 @@ const STANDBILDER = [
     (p) => knopfIn(p, 'Verfügbarkeit').click(),
   ],
   ['dienstplaner-planen', 'dienstplaner', '', QUER, (p) => knopfIn(p, 'Planen').click()],
+  ['anmeldungen-start', 'anmeldungen', '', IPAD, meldungWeg],
+  [
+    'anmeldungen-veranstaltung',
+    'anmeldungen',
+    '',
+    IPAD,
+    async (p) => {
+      await meldungWeg(p);
+      await veranstaltungOeffnen(p);
+    },
+  ],
   ['organigramm-baum', 'organigramm', '', QUER],
   ['organigramm-mindmap', 'organigramm', '', QUER, (p) => ansichtWaehlen(p, 'Mindmap')],
   ['organigramm-karten', 'organigramm', '', QUER, (p) => ansichtWaehlen(p, 'Karten')],
@@ -496,6 +555,32 @@ const STANDBILDER = [
   ['gebetsabend-zuhoeren', 'gebetsabend', 'zuhoerer', QUER],
   ['gebetsabend-technik', 'gebetsabend', 'technik', QUER],
 ];
+
+/**
+ * Die Demo der Anmeldungen trägt beim Öffnen als Admin Personen in einen Nachweis ein und meldet das unten
+ * („3 Personen zum Nachweis angemeldet.“). Die Meldung verdeckt die Liste – weg damit, wenn sie da ist.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+async function meldungWeg(page) {
+  const meldung = page.getByText(/zum Nachweis angemeldet/).first();
+  await meldung.waitFor({ timeout: 10_000 }).catch(() => undefined);
+  if (!(await meldung.isVisible())) return;
+  await meldung.locator('xpath=..').getByRole('button').first().click();
+  await meldung.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => undefined);
+}
+
+/**
+ * Die Lobpreisfreizeit der Demo öffnen – sie hat Anmeldungen, Warteliste und Preise.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+async function veranstaltungOeffnen(page) {
+  await page
+    .getByRole('button', { name: /Lobpreisfreizeit/ })
+    .first()
+    .click();
+}
 
 /** Reiter „To-Dos“ der Protokolle – mit oder ohne Zähler im Namen („To-Dos, 4 fällig“, seit v1.1.0). */
 const REITER_TODOS = /^To-Dos(, \d+ fällig)?$/;

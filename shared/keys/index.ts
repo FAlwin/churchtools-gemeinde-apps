@@ -118,6 +118,13 @@ export const SETTINGS_BASES = [
   'ablauf',
   // #1221: Ablauf im Kopf als Kürzel (`worship_kuerzel_0`, Konto-Einstellung).
   'kuerzel',
+  // OS5: „Akkord ohne Kapo“ – Stelle, Klammern, Größe, Farbe (Konto-Einstellungen `worship_kapo…_0`).
+  'kapostelle',
+  'kapoklammer',
+  'kapoklein',
+  'kapofarbe',
+  // Bühne/OnSong Kasten Punkt 4: die eigenen Farben des Kontos (JSON, `ui/lied/blattFarben.ts`), für alle Farben des Blatts.
+  'eigenefarben',
 ] as const;
 
 /**

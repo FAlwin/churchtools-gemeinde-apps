@@ -71,8 +71,10 @@ export interface AblaufFuerTermin {
   beginn: string;
   /** Kalender und Admins für die Bearbeiten-Regel (`ablaufBearbeitbar`). */
   ablaufTermin: AblaufTermin;
-  /** Darf ich die Live-Agenda dieses Termins steuern (`darfLiveSteuern`, aus `planAus`)? */
+  /** Bin ich zum Steuern der Live-Agenda eingeteilt (`darfLiveSteuern`, aus `planAus`)? */
   liveSteuern?: boolean;
+  /** Darf ich als Leitung steuern (`darfLiveLeiten`, aus `planAus`) – wenn die Einstellung es erlaubt? */
+  liveLeitung?: boolean;
   /** Die Dienstgruppen, in denen ich an diesem Termin eingeteilt bin (`eigeneDienstgruppen`) – Infos in „Live“ (A16). */
   eigeneGruppen?: readonly number[];
 }
@@ -572,6 +574,7 @@ export function TerminAblauf({
             onLiveGeschlossen?.();
           }}
           steuern={termin.liveSteuern === true}
+          leitung={termin.liveLeitung === true}
           onAblauf={onAblauf}
           ppBand={
             <ProPresenterBand

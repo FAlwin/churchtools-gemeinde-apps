@@ -1,0 +1,84 @@
+// Farbauswahl des Liedblatts (Bühne/OnSong Kasten Punkt 4, Entwurf 4 `.farbwahl`): runde Farbknöpfe auf der Farbe des
+// gezeigten Blatts (`--papier-grund`, mit `data-blatt="dunkel"` schwarz), der gewählte mit blauem Ring.
+.farben {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--papier-grund);
+}
+
+.farbe,
+.plus {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible,
+  &:focus-within {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+}
+
+.farbe[aria-checked='true'] {
+  border-color: var(--blue);
+}
+
+.punkt {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+// „+“: gestrichelter Kreis, darin unsichtbar der Farbwähler über die ganze Fläche (antippen öffnet ihn).
+.plus {
+  position: relative;
+  overflow: hidden;
+  border: 1px dashed var(--text3);
+  color: var(--papier-text);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.plus input,
+.eigenKnopf input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.eigenZeile {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.eigenKnopf {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: var(--knopf-hoehe);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}

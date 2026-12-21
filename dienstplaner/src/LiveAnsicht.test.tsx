@@ -22,7 +22,13 @@ import { BETRIEBSART_NOCHMAL_MS, BETRIEBSART_TAKT_MS } from './useBetriebsart';
 const betriebsartMit =
   (betriebsart: Betriebsart, fehler: EinstellungenStand['fehler'] = null) =>
   (): Promise<EinstellungenStand> =>
-    Promise.resolve({ betriebsart, gespeichert: null, unlesbar: false, fehler });
+    Promise.resolve({
+      betriebsart,
+      leitungSteuert: true,
+      gespeichert: null,
+      unlesbar: false,
+      fehler,
+    });
 
 /**
  * Die Ansicht mit der Betriebsart „immer nach der Uhr“ als Vorgabe – so verhielt sie sich vor L4-2, und die alten Tests
@@ -52,11 +58,12 @@ function verlaufImSpeicher() {
         ok: true,
         wechsel: [...wechsel],
         ausnahmen: [],
+        korrekturen: [],
         vorhanden: wechsel.length > 0,
       }),
     schreiben: (_t: number, neue: readonly Wechsel[]): Promise<VerlaufSchreiben> => {
       wechsel = zusammenfuehren(wechsel, neue);
-      return Promise.resolve({ ok: true, wechsel: [...wechsel], ausnahmen: [] });
+      return Promise.resolve({ ok: true, wechsel: [...wechsel], ausnahmen: [], korrekturen: [] });
     },
   };
 }
@@ -477,6 +484,9 @@ describe('LiveAnsicht – steuern (L3)', () => {
     start: { stelle: number | null; seit: string | null; zusatz?: number },
     o: {
       steuern?: boolean;
+      leitung?: boolean;
+      /** Einstellung „Auch Leitungen und Verantwortliche klicken weiter“; ohne Angabe die Vorgabe (an). */
+      leitungSteuert?: boolean;
       schreibeFehler?: LiveGrund;
       ablauf?: CtAgendaItem[] | 'fehler';
     } = {},
@@ -517,6 +527,19 @@ describe('LiveAnsicht – steuern (L3)', () => {
         zeitzone="Europe/Berlin"
         onSchliessen={() => {}}
         steuern={o.steuern ?? true}
+        leitung={o.leitung}
+        {...(o.leitungSteuert === undefined
+          ? {}
+          : {
+              betriebsartLesen: () =>
+                Promise.resolve({
+                  betriebsart: 'immer-uhr' as const,
+                  leitungSteuert: o.leitungSteuert!,
+                  gespeichert: null,
+                  unlesbar: false,
+                  fehler: null,
+                }),
+            })}
         onAblauf={onAblauf}
         lesen={lesen}
         schreiben={schreiben}
@@ -537,6 +560,22 @@ describe('LiveAnsicht – steuern (L3)', () => {
 
   it('ohne Recht keine Knöpfe – nur folgen', async () => {
     zeigeSteuern({ stelle: 3, seit: '2027-03-07T09:07:00Z' }, { steuern: false });
+    await fertig();
+    expect(screen.queryByRole('group', { name: 'Live-Agenda steuern' })).toBeNull();
+  });
+
+  it('Leitung ohne Einteilung (21.12.2026): mit Einstellung an steuert sie, mit aus nur folgen', async () => {
+    zeigeSteuern(
+      { stelle: 3, seit: '2027-03-07T09:07:00Z' },
+      { steuern: false, leitung: true, leitungSteuert: true },
+    );
+    await fertig();
+    expect(screen.getByRole('group', { name: 'Live-Agenda steuern' })).toBeTruthy();
+    cleanup();
+    zeigeSteuern(
+      { stelle: 3, seit: '2027-03-07T09:07:00Z' },
+      { steuern: false, leitung: true, leitungSteuert: false },
+    );
     await fertig();
     expect(screen.queryByRole('group', { name: 'Live-Agenda steuern' })).toBeNull();
   });

@@ -4,8 +4,14 @@ import { Etikett } from '@ui/bedienung/Etikett';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
-import { STANDARD_BETRIEBSART, type Betriebsart } from '@shared/ct/liveAgenda';
-import { einstellungenAus, type EinstellungenStand } from '@shared/dienstplan/liveEinstellungen';
+import {
+  einstellungenAus,
+  gleicheWerte,
+  STANDARD_EINSTELLUNGEN,
+  werteAus,
+  type DienstplanerEinstellungen,
+  type EinstellungenStand,
+} from '@shared/dienstplan/liveEinstellungen';
 import { ladeEinstellungen, speichereEinstellungen } from './ladeEinstellungen';
 import { useMeineAnzeigeAendern } from './meineAnzeige';
 import { MeineAnzeigeAbschnitt } from './MeineAnzeigeAbschnitt';
@@ -142,7 +148,7 @@ export function EinstellungenSeite({
   onBereich,
 }: Props) {
   const [stand, setStand] = useState<EinstellungenStand | null>(null);
-  const [wahl, setWahl] = useState<Betriebsart>(STANDARD_BETRIEBSART);
+  const [wahl, setWahl] = useState<DienstplanerEinstellungen>(STANDARD_EINSTELLUNGEN);
   const [arbeitet, setArbeitet] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -152,11 +158,11 @@ export function EinstellungenSeite({
     lesen().then(
       (s) => {
         setStand(s);
-        setWahl(s.betriebsart);
+        setWahl(werteAus(s));
       },
       (e: unknown) => {
         setStand({
-          betriebsart: STANDARD_BETRIEBSART,
+          ...STANDARD_EINSTELLUNGEN,
           gespeichert: null,
           unlesbar: false,
           fehler: 'voruebergehend',
@@ -202,7 +208,7 @@ export function EinstellungenSeite({
   const gesperrt = !darfAendern || stand === null || stand.fehler !== null;
 
   // Was ungespeichert ist – nur Planer, nur mit gelesenem Stand. `wahl` kann sich nur bei `!gesperrt` ändern.
-  const liveGeaendert = !gesperrt && wahl !== stand.betriebsart;
+  const liveGeaendert = !gesperrt && !gleicheWerte(wahl, stand);
   const anzahl = anzahlAenderungen({
     live: liveGeaendert,
     art: darfAendern && erinnerungen.artGeaendert,
@@ -228,13 +234,16 @@ export function EinstellungenSeite({
     return () => window.removeEventListener('beforeunload', warnen);
   }, [zeigeLeiste]);
 
-  /** Speichert die Betriebsart – `null`: geklappt, sonst der Satz für den Planer. */
+  /**
+   * Speichert die Einstellungen der Live-Ansicht – immer **beide** Felder (Betriebsart und „Leitungen steuern“), sonst ginge das
+   * andere verloren. `null`: geklappt, sonst der Satz für den Planer.
+   */
   const betriebsartSpeichern = async (aktuell: EinstellungenStand): Promise<string | null> => {
     try {
-      const r = await speichern({ betriebsart: wahl }, ich, aktuell.gespeichert?.version ?? null);
+      const r = await speichern(wahl, ich, aktuell.gespeichert?.version ?? null);
       if (r.ok) {
         setStand({
-          betriebsart: wahl,
+          ...wahl,
           gespeichert: r.daten ?? aktuell.gespeichert,
           unlesbar: false,
           fehler: null,
@@ -245,17 +254,17 @@ export function EinstellungenSeite({
         const jetzt = r.jetzt;
         const inhalt = jetzt ? einstellungenAus(jetzt.inhalt) : null;
         // Steht schon genau das da, was gewünscht war (etwa ein früherer Versuch war doch angekommen): fertig.
-        if (jetzt && inhalt?.betriebsart === wahl) {
-          setStand({ betriebsart: wahl, gespeichert: jetzt, unlesbar: false, fehler: null });
+        if (jetzt && inhalt && gleicheWerte(inhalt, wahl)) {
+          setStand({ ...wahl, gespeichert: jetzt, unlesbar: false, fehler: null });
           return null;
         }
         setStand({
-          betriebsart: inhalt?.betriebsart ?? STANDARD_BETRIEBSART,
+          ...(inhalt ?? STANDARD_EINSTELLUNGEN),
           gespeichert: jetzt,
           unlesbar: jetzt !== null && inhalt === null,
           fehler: null,
         });
-        setWahl(inhalt?.betriebsart ?? STANDARD_BETRIEBSART);
+        setWahl(inhalt ?? STANDARD_EINSTELLUNGEN);
         return `${jetzt?.von.name ?? 'Ein anderer'} hat das inzwischen geändert – nichts überschrieben. Hier steht jetzt der neue Stand.`;
       }
       return einstellungenFehlerText(r.grund, false);
@@ -271,7 +280,7 @@ export function EinstellungenSeite({
    */
   const speichernKlick = async () => {
     if (stand === null) return;
-    const betriebsartNoetig = wahl !== stand.betriebsart;
+    const betriebsartNoetig = !gleicheWerte(wahl, stand);
     if (!betriebsartNoetig && !erinnerungen.geaendert && !pp.geaendert && !zauber.geaendert) return;
     setArbeitet(true);
     setProblem(null);
@@ -321,7 +330,7 @@ export function EinstellungenSeite({
 
   /** Alles zurück auf den gelesenen Stand – die Betriebsart hier, Plan und Art im Erinnerungs-Hook. */
   const verwerfen = () => {
-    if (stand) setWahl(stand.betriebsart);
+    if (stand) setWahl(werteAus(stand));
     gruppeVerwerfen();
     pp.verwerfen();
     setProblem(null);
@@ -381,7 +390,7 @@ export function EinstellungenSeite({
     verfuegbarkeit: verfuegbarkeitStand({ ...erinnerungen, art: erinnerungen.art }),
     erinnerungen: erinnerungenStand(erinnerungen),
     zauberstab: zauberStand(zauber),
-    live: liveStand(stand, wahl),
+    live: liveStand(stand, wahl.betriebsart),
     propresenter: ppStand({
       ablageFehler: lage.art === 'fehler',
       schalter: pp.stand,

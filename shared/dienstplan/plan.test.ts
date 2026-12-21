@@ -156,6 +156,7 @@ describe('planAus', () => {
         ende: '2026-10-18T08:00:00Z',
         ablaufTermin: { kalenderId: null, terminAdminIds: [] },
         liveSteuern: false,
+        liveLeitung: false,
         eigeneGruppen: [3],
         infos: '',
         dateien: [],
@@ -174,6 +175,7 @@ describe('planAus', () => {
         ende: '2026-10-25T09:00:00Z',
         ablaufTermin: { kalenderId: null, terminAdminIds: [] },
         liveSteuern: false,
+        liveLeitung: false,
         eigeneGruppen: [],
         infos: '',
         dateien: [],
@@ -212,6 +214,43 @@ describe('planAus', () => {
     expect(p.spalten.map((s) => [s.id, s.liveSteuern])).toEqual([
       [10, true],
       [11, false],
+    ]);
+  });
+
+  it('Steuern als Leitung (21.12.2026): Verantwortliche oder wer einen steuernden Dienst des Termins planen darf – Regel `darfLiveLeiten`', () => {
+    const mitRecht = diensteAus([
+      { id: 6, name: 'Ton', serviceGroupId: 3, allowControlLiveAgenda: true },
+      { id: 7, name: 'Licht', serviceGroupId: 3 },
+      { id: 9, name: 'Gesang', serviceGroupId: 4 },
+      { id: 1, name: 'Predigt', serviceGroupId: 1 },
+    ]);
+    const termine = [
+      termin(30, '2026-11-01T09:00:00Z', [{ serviceId: 6, personId: 5, name: 'Anna' }]),
+      termin(31, '2026-11-08T09:00:00Z', [{ serviceId: 7, personId: 5, name: 'Anna' }]),
+      termin(32, '2026-11-15T09:00:00Z', [{ serviceId: 9, personId: 5, name: 'Anna' }], {
+        adminIds: [ICH],
+      }),
+    ];
+    const leitung = (planbar: (d: { id: number }) => boolean) =>
+      planAus(termine, {
+        ichId: ICH,
+        dienste: mitRecht,
+        dienstgruppen: GRUPPEN,
+        zeitzone: 'Europe/Berlin',
+        planbar,
+        ganzSichtbar: () => true,
+      }).spalten.map((s) => [s.id, s.liveSteuern, s.liveLeitung]);
+    // Ton planbar: 30 (Ton am Termin) ja, 31 (nur Licht) nein, 32 als Verantwortlicher ja. Eingeteilt bin ich nirgends.
+    expect(leitung((d) => d.id === 6)).toEqual([
+      [30, false, true],
+      [31, false, false],
+      [32, false, true],
+    ]);
+    // Nur Licht planbar (ohne Recht): nur noch der Verantwortliche.
+    expect(leitung((d) => d.id === 7)).toEqual([
+      [30, false, false],
+      [31, false, false],
+      [32, false, true],
     ]);
   });
 

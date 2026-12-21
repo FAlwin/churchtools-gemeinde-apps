@@ -14,6 +14,7 @@ import { mitschalten } from './mitschalten';
 import { PLANER_SCHALTER_MS, planerSchalter } from './planerSchalter';
 import { ppVerbindung } from './pp';
 import { bruecke, type RundeStand } from './runde';
+import { dateiSpiegel } from './spiegel';
 
 /** Jede Minute ein Abgleich; während der Pause alle 10 Sekunden ein Blick nach einem Auftrag (Bauplan A17, „Takte“). */
 export const RUNDE_MS = 60_000;
@@ -21,6 +22,8 @@ export const AUFTRAG_MS = 10_000;
 
 export interface BetriebUmgebung {
   e: Einstellungen;
+  /** Ordner der Brücke – dort liegt der Spiegel der Merkliste (A17-6a). */
+  ordner: string;
   token: string;
   version: string;
   log: (text: string) => void;
@@ -50,6 +53,7 @@ export function betriebStarten(u: BetriebUmgebung) {
     ct,
     alt,
     ablage: ablageZugang(speicher, wer),
+    spiegel: dateiSpiegel(u.ordner, log),
     pp: pp.anfrage,
     kennung: e.kennung,
     name: e.name,

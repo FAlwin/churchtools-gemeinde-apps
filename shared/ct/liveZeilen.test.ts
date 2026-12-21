@@ -197,7 +197,14 @@ describe('dauerTextAus – gegen die Dauer, wie dauerJePunkt sie liefert', () =>
     expect(dauerTextAus({ art: 'plan', planSek: 0 }, false)).toEqual({ text: '', plan: false });
     expect(
       dauerTextAus(
-        { art: 'gelaufen', planSek: 300, gelaufenSek: 372, pm: -72, gemessen: true },
+        {
+          art: 'gelaufen',
+          planSek: 300,
+          gelaufenSek: 372,
+          pm: -72,
+          gemessen: true,
+          nachgetragen: false,
+        },
         false,
       ),
     ).toEqual({ text: '6:12', plan: false });

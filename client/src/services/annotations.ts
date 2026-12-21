@@ -30,6 +30,8 @@ import type { AnnotationText, GespeicherterZoom, PageAnnotation } from '@shared/
 import { jsonOderNull, lokalSchreiben } from '../utils/lokalSpeicher';
 import { ohneTextSuffix, textSchluessel } from '../utils/annotationKeys';
 import { versionKopien } from '../utils/versionMigration';
+import { mergeStrokes, stricheEinpassen } from '../utils/strokes';
+import { einpassMass, textEinpassen } from '../utils/anmerkungenUebernehmen';
 
 // Namensräume und Grammatik aus @shared/keys – EINZIGE Quelle für Client und Server (#250).
 const DRAW = ANNO_DRAW_NS;
@@ -304,4 +306,78 @@ export function anmerkungenMitnehmen(songId: number, alt: string, neu: string): 
     }
   }
   return seiten.size;
+}
+
+// ── Anmerkungen kopieren: aus einer anderen Ebene oder Datei, oder aus den Team-Notizen ──
+/** Wie kopiert wird: dazulegen (Eigene bleiben) oder ersetzen (die Seiten des Ziels zuerst leeren). */
+export type KopierArt = 'dazu' | 'ersetzen';
+
+/** Die Leinwand-Arbeit, im Test ersetzbar (jsdom hat keine echte Leinwand). */
+export interface KopierWerkzeug {
+  einpassen: typeof stricheEinpassen;
+  zusammenlegen: typeof mergeStrokes;
+}
+const LEINWAND: KopierWerkzeug = { einpassen: stricheEinpassen, zusammenlegen: mergeStrokes };
+
+/**
+ * **Anmerkungen Seite für Seite kopieren** – die EINE Stelle dafür (21.12.2026). `von`/`nach` sind Strich-Schlüssel
+ * mit Namensraum; die Texte liegen unter `textSchluessel`. Die Quelle bleibt unverändert.
+ *
+ * Zwei Aufrufer: „Anmerkungen übernehmen“ (eigene Anmerkungen einer anderen Version oder Datei, mit `blatt` – die
+ * Striche werden ins Blatt eingepasst, die Texte rücken mit) und das Übernehmen der Team-Notizen
+ * (`useTeamNotesImport`, ohne `blatt`: dieselbe Ansicht, nichts umzurechnen). Vorher stand diese Schleife dort von
+ * Hand; eine dritte Kopie hätte die Lehre aus #457 (`lokalSchreiben` wirft nie) oder den Feld-Merge vergessen können.
+ *
+ * Geschrieben wird wie jeder Strich: ins Gerät und über `pushField` zum Konto (Dokument-Seiten bleiben dabei lokal,
+ * das entscheidet `pushField`). Text-IDs werden neu vergeben, damit sie sich mit vorhandenen nicht beißen.
+ *
+ * Zurück kommt `zuruecknehmen`: stellt jede geschriebene Seite her, wie sie vorher war (für „Rückgängig“).
+ */
+export async function anmerkungenKopieren(
+  paare: { von: string; nach: string }[],
+  art: KopierArt,
+  blatt?: { b: number; h: number },
+  werkzeug: KopierWerkzeug = LEINWAND,
+): Promise<{ seiten: number; zuruecknehmen: () => void }> {
+  const vorher: { nach: string; striche: string | null; texte: string | null }[] = [];
+  let neueId = Date.now();
+  for (const { von, nach } of paare) {
+    const ihreStriche = localStorage.getItem(von);
+    const ihreTexte =
+      jsonOderNull<AnnotationText[]>(localStorage.getItem(textSchluessel(von))) ?? [];
+    let striche = ihreStriche;
+    let mass: { anteilB: number; anteilH: number } | null = null;
+    if (blatt && ihreStriche) {
+      const eingepasst = await werkzeug.einpassen(ihreStriche, blatt);
+      striche = eingepasst?.bild ?? null;
+      if (eingepasst) mass = einpassMass(eingepasst.quelle, blatt);
+    }
+    const texte = ihreTexte.map((t) => ({ ...textEinpassen(t, mass), id: neueId++ }));
+
+    const alteStriche = localStorage.getItem(nach);
+    const alteTexteRoh = localStorage.getItem(textSchluessel(nach));
+    const alteTexte = jsonOderNull<AnnotationText[]>(alteTexteRoh) ?? [];
+    const neueStriche =
+      art === 'ersetzen' ? striche : await werkzeug.zusammenlegen(alteStriche, striche);
+    const neueTexte = art === 'ersetzen' ? texte : [...alteTexte, ...texte];
+    if (neueStriche === alteStriche && neueTexte.length === alteTexte.length && !texte.length)
+      continue; // nichts zu tun – auch kein Hochladen
+    vorher.push({ nach, striche: alteStriche, texte: alteTexteRoh });
+    seiteSchreiben(nach, neueStriche, neueTexte);
+  }
+  return {
+    seiten: vorher.length,
+    zuruecknehmen: () => {
+      for (const v of vorher)
+        seiteSchreiben(v.nach, v.striche, jsonOderNull<AnnotationText[]>(v.texte) ?? []);
+    },
+  };
+}
+
+/** Striche und Texte einer Seite schreiben – ins Gerät (wirft nie, #457) und zum Konto. */
+function seiteSchreiben(key: string, striche: string | null, texte: AnnotationText[]): void {
+  lokalSchreiben(key, striche);
+  pushField(key, 'strokes', striche);
+  lokalSchreiben(textSchluessel(key), texte.length ? JSON.stringify(texte) : null);
+  pushField(key, 'texts', texte);
 }

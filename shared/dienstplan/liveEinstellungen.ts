@@ -1,6 +1,7 @@
 /**
- * **Die Einstellungen des Dienstplaners „für alle“** (Live-Ansicht 2, L4-2, Alwin 23.11.2026): bisher nur die
- * **Betriebsart der Live-Ansicht** (`Betriebsart` in `shared/ct/liveAgenda.ts`, die Regel selbst steht dort).
+ * **Die Einstellungen des Dienstplaners „für alle“** (Live-Ansicht 2, L4-2, Alwin 23.11.2026): die **Betriebsart der
+ * Live-Ansicht** (`Betriebsart` in `shared/ct/liveAgenda.ts`, die Regel selbst steht dort) und seit 21.12.2026, ob
+ * **Leitungen und Verantwortliche** ohne Einteilung steuern (`leitungSteuert`, Regel `darfLiveSteuernMit`).
  *
  * Gespeichert wird EIN Wert in der Kategorie `dienstplaner-einstellungen` des Dienstplaner-Moduls – mit Version, Konflikt
  * und Nachlesen wie bei jedem Dokument der Erweiterung (`shared/ct/versionierterWert`, Schwester: „Was das Organigramm
@@ -15,7 +16,12 @@
  *  - **Geschrieben wird nie automatisch wiederholt**, erfolgreich ist erst, was nachgelesen dasteht.
  */
 import { z } from 'zod';
-import { BETRIEBSARTEN, STANDARD_BETRIEBSART, type Betriebsart } from '../ct/liveAgenda';
+import {
+  BETRIEBSARTEN,
+  STANDARD_BETRIEBSART,
+  STANDARD_LEITUNG_STEUERT,
+  type Betriebsart,
+} from '../ct/liveAgenda';
 import { kategorieSicherstellen, kategorieSuchen, type KategorieAngabe } from '../ct/modulDaten';
 import { kategorieName } from './kategorieNamen';
 import {
@@ -43,19 +49,52 @@ export const VERWEIGERT =
 /** Was gespeichert wird. */
 export interface DienstplanerEinstellungen {
   betriebsart: Betriebsart;
+  /**
+   * Leitungen und Verantwortliche dürfen in der Live-Ansicht steuern, ohne eingeteilt zu sein (`darfLiveLeiten`, Alwin
+   * 21.12.2026). Werte von davor haben das Feld nicht – dann gilt `STANDARD_LEITUNG_STEUERT`. Ein älteres Gerät, das die
+   * Betriebsart speichert, schreibt es nicht mit: Danach gilt wieder der Standard (an).
+   */
+  leitungSteuert: boolean;
 }
 
-const schema = z.object({ betriebsart: z.enum(BETRIEBSARTEN) });
+// Das neue Feld ist optional: Ein Wert von vorher bleibt lesbar (sonst fiele auch seine Betriebsart auf den Standard). Die
+// Fassung bleibt 1 – ältere Geräte lesen den neuen Wert weiter (zod lässt das unbekannte Feld weg).
+const schema = z.object({
+  betriebsart: z.enum(BETRIEBSARTEN),
+  leitungSteuert: z.boolean().optional(),
+});
 
 /** Ein gespeicherter Inhalt – `null`, wenn er nicht dieses Format hat (andere Fassung, beschädigt, von Hand geändert). */
 export function einstellungenAus(roh: unknown): DienstplanerEinstellungen | null {
   const r = schema.safeParse(roh);
-  return r.success ? { betriebsart: r.data.betriebsart } : null;
+  return r.success
+    ? {
+        betriebsart: r.data.betriebsart,
+        leitungSteuert: r.data.leitungSteuert ?? STANDARD_LEITUNG_STEUERT,
+      }
+    : null;
 }
 
-/** Was beim Lesen herauskommt. `betriebsart` gilt **immer** (Standard, wenn nichts Lesbares dasteht). */
+/** Was nichts Lesbares gespeichert hat – die Standards. */
+export const STANDARD_EINSTELLUNGEN: DienstplanerEinstellungen = {
+  betriebsart: STANDARD_BETRIEBSART,
+  leitungSteuert: STANDARD_LEITUNG_STEUERT,
+};
+
+/** Nur die Werte – ohne Version, Fehler und Co. (`EinstellungenStand` trägt sie mit). */
+export function werteAus(s: DienstplanerEinstellungen): DienstplanerEinstellungen {
+  return { betriebsart: s.betriebsart, leitungSteuert: s.leitungSteuert };
+}
+
+/** Sind beide Werte gleich? – für „ungespeichert“ und den Konflikt-Vergleich; JEDES Feld zählt. */
+export function gleicheWerte(a: DienstplanerEinstellungen, b: DienstplanerEinstellungen): boolean {
+  return a.betriebsart === b.betriebsart && a.leitungSteuert === b.leitungSteuert;
+}
+
+/** Was beim Lesen herauskommt. `betriebsart` und `leitungSteuert` gelten **immer** (Standard, wenn nichts Lesbares dasteht). */
 export interface EinstellungenStand {
   betriebsart: Betriebsart;
+  leitungSteuert: boolean;
   /** Der gespeicherte Wert samt Version – `null`: es gibt keinen (oder er war nicht zu lesen, dann steht `fehler` da). */
   gespeichert: Versioniert<DienstplanerEinstellungen> | null;
   /** Der Wert war da, hatte aber nicht das erwartete Format – es gilt der Standard; Speichern ersetzt ihn. */
@@ -65,7 +104,7 @@ export interface EinstellungenStand {
 }
 
 const standard = (teil: Partial<EinstellungenStand> = {}): EinstellungenStand => ({
-  betriebsart: STANDARD_BETRIEBSART,
+  ...STANDARD_EINSTELLUNGEN,
   gespeichert: null,
   unlesbar: false,
   fehler: null,
@@ -102,13 +141,13 @@ export async function einstellungenLesen(
   const inhalt = einstellungenAus(l.daten.inhalt);
   return inhalt
     ? {
-        betriebsart: inhalt.betriebsart,
+        ...inhalt,
         gespeichert: { ...l.daten, inhalt },
         unlesbar: false,
         fehler: null,
       }
     : standard({
-        gespeichert: { ...l.daten, inhalt: { betriebsart: STANDARD_BETRIEBSART } },
+        gespeichert: { ...l.daten, inhalt: STANDARD_EINSTELLUNGEN },
         unlesbar: true,
       });
 }

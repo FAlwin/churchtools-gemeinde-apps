@@ -81,13 +81,19 @@ function zeige(
         ok: true,
         wechsel: [...speicher.wechsel],
         ausnahmen: [],
+        korrekturen: [],
         vorhanden: speicher.wechsel.length > 0,
       }),
   );
   const verlaufSchreiben = vi.fn(
     (_t: number, neue: readonly Wechsel[]): Promise<VerlaufSchreiben> => {
       speicher.wechsel = zusammenfuehren(speicher.wechsel, neue);
-      return Promise.resolve({ ok: true, wechsel: [...speicher.wechsel], ausnahmen: [] });
+      return Promise.resolve({
+        ok: true,
+        wechsel: [...speicher.wechsel],
+        ausnahmen: [],
+        korrekturen: [],
+      });
     },
   );
   render(
@@ -109,6 +115,7 @@ function zeige(
       betriebsartLesen={() =>
         Promise.resolve({
           betriebsart: o.betriebsart ?? 'klicken',
+          leitungSteuert: true,
           gespeichert: null,
           unlesbar: false,
           fehler: null,

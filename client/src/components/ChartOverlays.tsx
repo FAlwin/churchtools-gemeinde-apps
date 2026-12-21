@@ -1,11 +1,11 @@
 import type { ChordProSection, SetlistSong, SongArrangementOption } from '@shared/types/index';
 import type { ResolvedVersion } from '../utils/songVersions';
 import type { SongSettings } from '../utils/chartSettings';
-import { CapoPicker } from './CapoPicker';
+import { KapoSeite } from './KapoSeite';
 import { ChartAppearanceMenu } from './ChartAppearanceMenu';
 import { KeyPicker } from './KeyPicker';
 import { SectionTransposeSheet } from './SectionTransposeSheet';
-import { SongMenu } from './SongMenu';
+import { SongMenu, type LiedMenueSeite } from './SongMenu';
 
 /** Welches Overlay offen ist – höchstens eines, deshalb EIN Feld statt fünf Flaggen (#283). */
 export type ChartOverlay = 'key' | 'capo' | 'sec' | 'appearance' | 'menu' | null;
@@ -53,8 +53,15 @@ interface ChartOverlaysProps {
   onEditNotenblatt: () => void;
   onNewVersion: () => void;
   onDeleteVersion: () => void;
+  /** „Anmerkungen übernehmen“ (21.12.2026) – nur, wenn es eine Quelle gibt. */
+  onAnmerkungenUebernehmen?: () => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
   ohneSpalten?: boolean;
+  /** Scroll-Modus (OS5): ein Kürzel im Lied-Menü springt zu diesem Teil der Rolle. Beim Blättern nicht gesetzt. */
+  onSprungZuTeil?: (teil: number) => void;
+  /** Die Seite des Lied-Menüs – das Blatt hält sie, damit „‹“ aus Dateien/Ablauf dorthin zurückführt. */
+  menueSeite?: LiedMenueSeite;
+  onMenueSeite?: (seite: LiedMenueSeite) => void;
 }
 
 export function ChartOverlays({
@@ -83,14 +90,22 @@ export function ChartOverlays({
   onEditNotenblatt,
   onNewVersion,
   onDeleteVersion,
+  onAnmerkungenUebernehmen,
   ohneSpalten = false,
+  onSprungZuTeil,
+  menueSeite,
+  onMenueSeite,
 }: ChartOverlaysProps) {
   const schliessen = () => onOverlay(null);
   /**
-   * „‹“ der Fenster, die aus dem Lied-Menü aufgehen (Alwin, 02.11.2026). Tonart, Kapo und Abschnitte öffnen NUR dort –
-   * der Pfeil führt deshalb immer dorthin zurück, ohne dass sich jemand merken müsste, woher man kam.
+   * „‹“ der Fenster, die aus dem Lied-Menü aufgehen (Alwin, 02.11.2026). Tonart und Kapo öffnen NUR dort – der Pfeil
+   * führt deshalb immer dorthin zurück, ohne dass sich jemand merken müsste, woher man kam. „Abschnitte transponieren“
+   * öffnet seit OS5 nur aus „Tonart wählen“ – sein Pfeil führt dorthin.
    */
   const zumMenue = () => onOverlay('menu');
+  const zurTonart = () => onOverlay('key');
+  /** „Einzelne Abschnitte“ gibt es nur bei Akkorden mit Teilen – beim Dokument gibt es nichts zu verschieben. */
+  const mitAbschnitten = set.viewSource === 'chords' && sections.length > 0;
 
   if (overlay === 'appearance') {
     return (
@@ -111,6 +126,7 @@ export function ChartOverlays({
         song={song}
         set={set}
         curKey={curKey}
+        shapeKey={shapeKey}
         sections={sections}
         arrangements={arrangements}
         ablaufArrangementId={ablaufArrangementId}
@@ -123,7 +139,9 @@ export function ChartOverlays({
         onClose={schliessen}
         onOpenKeyPicker={() => onOverlay('key')}
         onOpenCapoPicker={() => onOverlay('capo')}
-        onOpenSectionTranspose={() => onOverlay('sec')}
+        onSprungZuTeil={onSprungZuTeil}
+        seite={menueSeite}
+        onSeite={onMenueSeite}
         onSharePdf={onSharePdf}
         onEditCurrent={onEditCurrent}
         onOpenFiles={onOpenFiles}
@@ -132,6 +150,7 @@ export function ChartOverlays({
         onEditNotenblatt={onEditNotenblatt}
         onNewVersion={onNewVersion}
         onDeleteVersion={onDeleteVersion}
+        onAnmerkungenUebernehmen={onAnmerkungenUebernehmen}
         onChange={onSetting}
         onSelectVersion={onSelectVersion}
       />
@@ -154,20 +173,23 @@ export function ChartOverlays({
         }}
         onClose={schliessen}
         zurueck={zumMenue}
+        abschnitte={
+          mitAbschnitten
+            ? { aktiv: Object.keys(set.secShift).length, onOpen: () => onOverlay('sec') }
+            : undefined
+        }
       />
     );
   }
 
   if (overlay === 'capo') {
     return (
-      <CapoPicker
+      <KapoSeite
         capo={set.capo}
         shapeKey={shapeKey}
         soundingKey={curKey}
-        onPick={(c) => {
-          onSetting({ capo: c });
-          schliessen();
-        }}
+        // Seit OS5 −/+: Der Bund wirkt sofort, das Fenster bleibt offen.
+        onPick={(c) => onSetting({ capo: c })}
         onClose={schliessen}
         zurueck={zumMenue}
       />
@@ -190,7 +212,7 @@ export function ChartOverlays({
         }}
         onReset={() => onSetting({ secShift: {} })}
         onClose={schliessen}
-        zurueck={zumMenue}
+        zurueck={zurTonart}
       />
     );
   }

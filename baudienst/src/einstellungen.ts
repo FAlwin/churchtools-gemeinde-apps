@@ -11,12 +11,16 @@
  * `A-Z a-z 0-9 . _ -`, 1–63 Zeichen; `mac-befehl` ist für die Befehle vom Mac reserviert. Fehlt er, gilt der Rechnername – dann aber nie
  * die Regel „eigener toter Vorgänger“ (darum wird gemerkt, ob er ausdrücklich gesetzt ist: `name !== null`).
  *
+ * **`BAUDIENST_FREIE_ORDNER`** (optional, kommagetrennt, z. B. `gebetswoche`): Ordner in der Wurzel des Webspace, die jemand anderes
+ * betreibt. Der Fremd-Schutz (`fremdeEintraege`) duldet sie, der Dienst fasst sie nie an. Namen: siehe `freierOrdnerFehler`.
+ *
  * **Hochladen ist optional:** Fehlt `SFTP_HOST`, wird nur lokal gebaut (wie in W5-2) und die übrigen `SFTP_…`-Werte werden nicht
  * gelesen. Steht `SFTP_HOST`, müssen alle anderen da und gültig sein – sonst Fehler (halb eingestellt ist gefährlicher als gar nicht).
  */
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { KENNUNG, MAC_BEFEHL } from './sperre';
+import { freierOrdnerFehler } from './webspace';
 
 export interface Einstellungen {
   /** Adresse der Instanz, https, ohne Schrägstrich am Ende. */
@@ -33,6 +37,8 @@ export interface Einstellungen {
   sftp: SftpZiel | null;
   /** `BAUDIENST_NAME` – `null` = nicht gesetzt (dann gilt der Rechnername, siehe Kopf). */
   name: string | null;
+  /** `BAUDIENST_FREIE_ORDNER` – geduldete fremde Ordner in der Wurzel des Webspace (leer = keine). */
+  freieOrdner: string[];
 }
 
 /** Zugang zum Webspace und die Adresse, unter der er ausgeliefert wird. */
@@ -83,6 +89,22 @@ const schema = z.object({
       'darf nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich enthalten (höchstens 63 Zeichen)',
     )
     .refine((n) => n !== MAC_BEFEHL, 'ist für die Befehle vom Mac reserviert'),
+  BAUDIENST_FREIE_ORDNER: z
+    .string()
+    .optional()
+    .transform((s) =>
+      (s ?? '')
+        .split(',')
+        .map((n) => n.trim())
+        .filter((n) => n !== ''),
+    )
+    .superRefine((namen, ctx) => {
+      // Die Meldung nennt den Namen nie (wie bei den anderen Einstellungen), nur die Stelle in der Liste.
+      namen.forEach((n, i) => {
+        const f = freierOrdnerFehler(n);
+        if (f) ctx.addIssue({ code: 'custom', message: `Eintrag ${i + 1} ${f}` });
+      });
+    }),
 });
 
 const sftpSchema = z.object({
@@ -160,5 +182,6 @@ export function einstellungenAus(env: Readonly<Record<string, string | undefined
     noindex: r.data.NOINDEX === 'ja',
     sftp,
     name: r.data.BAUDIENST_NAME === '' ? null : r.data.BAUDIENST_NAME,
+    freieOrdner: [...new Set(r.data.BAUDIENST_FREIE_ORDNER)],
   };
 }

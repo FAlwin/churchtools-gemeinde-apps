@@ -1,7 +1,7 @@
 /**
  * **Den Ablauf eines Lieds direkt am Liedblatt einstellen** (#1216, Entwurf freigegeben 30.11.2026).
  *
- * Öffnet sich aus dem Lied-Menü („Bearbeiten › Ablauf“, nur mit Editor-Recht) und zeigt dieselben Kärtchen wie der
+ * Öffnet sich aus dem Lied-Menü (Seite Ablauf › „Ablauf ändern …“ seit OS5, nur mit Editor-Recht) und zeigt dieselben Kärtchen wie der
  * Editor (`AblaufKarte`: ziehen, entfernen, „+ Teil“, „Wie im Text“) – ohne den ganzen Editor. Regeln werden hier nicht
  * nachgebaut:
  *  - **Lesen und Schreiben der Flow-Zeile:** `AblaufKarte` + `flowSetzen`, angewandt auf den GESPEICHERTEN Text der
@@ -16,7 +16,7 @@
  *
  * Der Ablauf gilt für alle, die diese Version ansehen – das sagt der Hinweis. Wie das EIGENE Blatt ihn zeigt, steht
  * bewusst NICHT hier (Alwin, 30.11.2026: neben „Speichern“ erwartete man, auch die eigene Wahl speichern zu müssen),
- * sondern im Lied-Menü unter „Anzeige › Ablauf“ und in Einstellungen – dort wirkt sie sofort.
+ * sondern im Lied-Menü auf der Seite Ablauf („Auf meinem Blatt“) und in Einstellungen – dort wirkt sie sofort.
  */
 import { useState } from 'react';
 import { flowSetzen } from '@shared/lieder/chordpro';

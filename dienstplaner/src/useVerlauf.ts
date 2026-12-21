@@ -3,8 +3,10 @@ import type { LivePunkt, LiveStand } from '@shared/ct/liveAgenda';
 import {
   enthaelt,
   gelesenUebernehmen,
+  korrekturenZusammenfuehren,
   nachzutragen,
   zusammenfuehren,
+  type Korrektur,
   type Wechsel,
 } from '@shared/ct/liveVerlauf';
 import { ladeVerlauf, schreibeVerlauf } from './ladeVerlauf';
@@ -28,6 +30,10 @@ export interface VerlaufZustand {
   notieren: (neue: Wechsel[]) => void;
   /** Frisch lesen und den Verlauf liefern – scheitert das Lesen, der bekannte (vorübergehend ist nicht ungültig). */
   frisch: () => Promise<Wechsel[]>;
+  /** Die nachgetragenen Dauern dieses Termins (gelesen, zusammengeführt). */
+  korrekturen: Korrektur[];
+  /** Nachgelesene Korrekturen übernehmen (nach dem eigenen Festhalten) – zusammengeführt mit den bekannten. */
+  korrekturenUebernehmen: (k: readonly Korrektur[]) => void;
 }
 
 /**
@@ -60,6 +66,14 @@ export function useVerlauf({
 }): VerlaufZustand {
   const [verlauf, setVerlauf] = useState<Wechsel[]>([]);
   const [gelesen, setGelesen] = useState(false);
+  const [korrekturen, setKorrekturen] = useState<Korrektur[]>([]);
+  const korrekturenUebernehmen = useCallback((k: readonly Korrektur[]) => {
+    setKorrekturen((alt) => {
+      const neu = korrekturenZusammenfuehren(alt, k);
+      // Nur ändern, wenn sich etwas geändert hat – sonst liefe jeder Takt durch alle Abhängigen.
+      return JSON.stringify(neu) === JSON.stringify(alt) ? alt : neu;
+    });
+  }, []);
   const verlaufRef = useRef<Wechsel[]>([]);
   const ausstehend = useRef<Wechsel[]>([]);
   const gesperrt = useRef(false);
@@ -101,8 +115,9 @@ export function useVerlauf({
     if (aus.current || !r.ok) return;
     setGelesen(true);
     uebernehmen(r.wechsel);
+    korrekturenUebernehmen(r.korrekturen);
     if (ausstehend.current.length > 0) void schreibenVersuchenRef.current();
-  }, [lesen, terminId, uebernehmen]);
+  }, [lesen, terminId, uebernehmen, korrekturenUebernehmen]);
 
   const schreibenVersuchen = useCallback(async (): Promise<void> => {
     if (!schreibenErlaubt || gesperrt.current || schreibtGerade.current) return;
@@ -121,6 +136,7 @@ export function useVerlauf({
       // Ein `ok` heißt: alles aus `paket` steht nachgelesen im Verlauf – `uebernehmen` zieht es aus „ausstehend“ ab. Kam
       // beim Schreiben etwas dazu, geht die Schleife noch einmal.
       uebernehmen(r.wechsel);
+      korrekturenUebernehmen(r.korrekturen);
       // Sicherung gegen eine Endlosschleife: Blieb vom Paket etwas stehen, wird erst im nächsten Takt weiter versucht.
       if (
         ausstehend.current.some(
@@ -130,7 +146,7 @@ export function useVerlauf({
         return;
       }
     }
-  }, [schreibenErlaubt, schreiben, terminId, uebernehmen]);
+  }, [schreibenErlaubt, schreiben, terminId, uebernehmen, korrekturenUebernehmen]);
 
   schreibenVersuchenRef.current = schreibenVersuchen;
 
@@ -204,5 +220,5 @@ export function useVerlauf({
     return () => window.clearTimeout(id);
   }, [schreibenErlaubt, gelesen, stelle, seit, notieren]);
 
-  return { verlauf, notieren, frisch };
+  return { verlauf, notieren, frisch, korrekturen, korrekturenUebernehmen };
 }

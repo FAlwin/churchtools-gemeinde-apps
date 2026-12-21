@@ -40,7 +40,14 @@ import { PAGE_W } from '@ui/lied/blattMasse';
 import { Spinner } from '@ui/bedienung/Spinner';
 import { Sprungleiste } from '@ui/lied/Sprungleiste';
 import { useTeilFuerTeil } from '../hooks/useTeilFuerTeil';
-import { bereichAn, bereicheInPx, sprungKnoepfe, type Bereich } from '../utils/teilFuerTeil';
+import {
+  bereichAn,
+  bereicheInPx,
+  sprungKnoepfe,
+  sprungZiel,
+  type Bereich,
+} from '../utils/teilFuerTeil';
+import { tippZone, type TippZone } from '../utils/doppeltipp';
 import deck from './PageDeck.module.scss';
 import styles from './ScrollDeck.module.scss';
 
@@ -61,12 +68,24 @@ interface ScrollDeckProps {
   onSeite: (page: number) => void;
   /** Die Position wird hier mitgeschrieben – zum Zurückkehren nach dem Malen und nach Neuaufbau. */
   positionRef: MutableRefObject<ScrollPosition>;
-  /** Tipp aufs Blatt: Leisten aus/ein (Alwin, 14.10.2026: überall, nicht nur in der Mitte). */
-  onTipp?: () => void;
+  /**
+   * Tipp aufs Blatt: Leisten aus/ein (Alwin, 14.10.2026: überall, nicht nur in der Mitte). Mit Stelle und Zone – in der
+   * Mitte erkennt die Chart-Ansicht den Doppeltipp (21.12.2026), am Rand schaltet sie sofort.
+   */
+  onTipp?: (x: number, y: number, zone: TippZone) => void;
+  /** Ein zweiter Finger kommt dazu – ein wartender Tipp in die Mitte verfällt (Doppeltipp, 21.12.2026). */
+  onTippAbbrechen?: () => void;
+  /** Ein Finger setzt auf: Das Zeitfenster des Doppeltipps gilt bis zum Aufsetzen des zweiten (21.12.2026). */
+  onTippRunter?: (x: number, y: number) => void;
   /** Erhöht sich nach einem Abgleich der Anmerkungen → neu zeichnen. */
   syncTick?: number;
   /** Hier legt die Ansicht ihren Pedal-Schritt ab (die Navigation ruft ihn bei einer Pedal-Taste). */
   schrittRef: MutableRefObject<((richtung: PedalRichtung) => void) | null>;
+  /**
+   * Hier legt die Ansicht den Sprung zu einem Teil ab (OS5): Ein Tipp auf ein Kürzel im Lied-Menü springt wie die
+   * Sprungleiste – gleitend oder sofort, mit Aufleuchten. `seite` = Seite des Lieds, `teil` = `Bereich.teil`.
+   */
+  teilSprungRef?: MutableRefObject<((seite: number, teil: number) => void) | null>;
   /**
    * Malen (#608): Ist es gesetzt, liegt über der Seite in der Bildmitte (`seite`) die Mal-Ebene. Ein
    * Finger malt, zwei Finger scrollen; ein Tipp schaltet dann keine Leisten.
@@ -105,8 +124,11 @@ export function ScrollDeck({
   onSeite,
   positionRef,
   onTipp,
+  onTippAbbrechen,
+  onTippRunter,
   syncTick = 0,
   schrittRef,
+  teilSprungRef,
   malen,
   dunkel = false,
 }: ScrollDeckProps) {
@@ -356,6 +378,20 @@ export function ScrollDeck({
     };
   }, [schrittRef, halteRef, seitenRef, weiterRef]);
 
+  // Sprung zu einem Teil von außen (OS5, Kürzel im Lied-Menü) – derselbe Weg wie die Sprungleiste.
+  useEffect(() => {
+    if (!teilSprungRef) return;
+    teilSprungRef.current = (seite, teil) => {
+      const el = rootRef.current;
+      const y = sprungZiel(bereicheRef.current, seite, teil);
+      if (!el || y === null) return;
+      weiterRef.current(el, Math.min(Math.max(0, el.scrollHeight - el.clientHeight), y));
+    };
+    return () => {
+      teilSprungRef.current = null;
+    };
+  }, [teilSprungRef, bereicheRef, weiterRef]);
+
   const knoepfe = sprungKnoepfe(bereiche, jetzt >= 0 ? bereiche[jetzt].y0 : -1);
   const aktuell = jetzt >= 0 ? bereiche[jetzt] : null;
   const blitzBereich = blitz ? bereiche[blitz.i] : undefined;
@@ -367,8 +403,10 @@ export function ScrollDeck({
         className={styles.root}
         data-testid="scroll-deck"
         data-eigener-scroll=""
-        onClick={() => {
-          if (!malen) onTipp?.();
+        onClick={(e) => {
+          if (malen || !onTipp) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          onTipp(e.clientX, e.clientY, tippZone((e.clientX - r.left) / r.width));
         }}
         onWheel={() => {
           // Wer selbst scrollt, hat das Ziel des Pedals übernommen (OS1).
@@ -376,6 +414,8 @@ export function ScrollDeck({
         }}
         onTouchStart={(e) => {
           laufend.current = null;
+          if (e.touches.length > 1) onTippAbbrechen?.();
+          else if (!malen) onTippRunter?.(e.touches[0].clientX, e.touches[0].clientY);
           zweiFinger.current = malen && e.touches.length === 2 ? mitteY(e.touches) : null;
         }}
         onTouchMove={(e) => {

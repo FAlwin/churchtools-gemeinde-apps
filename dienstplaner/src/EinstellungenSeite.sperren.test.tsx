@@ -115,6 +115,7 @@ function zeige(
       lesen={() =>
         Promise.resolve({
           betriebsart: STANDARD_BETRIEBSART,
+          leitungSteuert: true,
           gespeichert: null,
           unlesbar: false,
           fehler: null,

@@ -11,8 +11,11 @@
  *
  * **Die Merkliste in der Hand ist maßgeblich.** Hat ProPresenter geschrieben (neue UUIDs!), die Ablage aber nicht, gilt die
  * neue Merkliste weiter; vor dem nächsten Schreiben nach ProPresenter muss sie in der Ablage stehen. Sonst hielte die nächste
- * Runde mit der alten Merkliste alles für fremd und verdoppelte die Playlist. ⚠️ Das gilt nur, solange die Brücke läuft:
- * Startet sie in genau diesem Fenster neu, kommt die alte Merkliste aus der Ablage zurück (offen für A17-5/6).
+ * Runde mit der alten Merkliste alles für fremd und verdoppelte die Playlist. **Über einen Neustart hinweg** trägt das der
+ * Spiegel `merkliste.json` (A17-6a, `shared/propresenter/spiegel.ts`): vor dem Schreiben nach ProPresenter steht darin die
+ * Sendung, nach dem Nachlesen die neue Merkliste – beides vor der Ablage. Beim Laden der Merkliste eines Termins entscheidet
+ * `merkZuordnen`, welche Liste gilt; passt keine, schreibt die Brücke nicht. Dasselbe nach einem Schreiben, bei dem offen
+ * bleibt, ob ProPresenter es übernommen hat (keine Antwort, Nachlesen passt nicht): Die Merkliste wird neu geladen.
  *
  * **Für das Mitschalten** (A17-2c-2, `mitschalten.ts`) gibt die Runde Termin, Merkliste und eine **Sperre** heraus: Vor dem
  * eigenen Schreiben nach ProPresenter bis 3 Sekunden danach (auch nach einem Fehler) zählen Meldungen aus ProPresenter nicht
@@ -39,6 +42,12 @@ import {
 } from '@shared/propresenter/ablage';
 import { benoetigteLieder, liedKatalog, sollListe } from '@shared/propresenter/soll';
 import {
+  merkZuordnen,
+  nichtZuzuordnen,
+  type Sendung,
+  type Spiegel,
+} from '@shared/propresenter/spiegel';
+import {
   playlistName,
   TERMIN_NACHLAUF_MS,
   terminKandidaten,
@@ -49,7 +58,7 @@ import {
 import type { PpArrangement } from '@shared/propresenter/typen';
 import { zusammenfuehren, type NeuerEintrag } from '@shared/propresenter/zusammenfuehren';
 import type { AblageZugang } from './ablage';
-import type { PpVerbindung } from './pp';
+import { PpFehler, type PpVerbindung } from './pp';
 import {
   arrangementsLesen,
   bibliothekenLesen,
@@ -83,6 +92,8 @@ export interface RundeUmgebung {
   };
   alt: AltAnfragePort;
   ablage: AblageZugang;
+  /** Der Spiegel der Merkliste im Ordner der Brücke (A17-6a). `schreiben` wirft, wenn es nicht geht. */
+  spiegel: { lesen(): Spiegel | null; schreiben(s: Spiegel): void };
   pp: PpVerbindung['anfrage'];
   kennung: string;
   /** Name aus der Einstellungsdatei – hat Vorrang vor dem Namen aus ProPresenter (Alwin 11.12.2026); `null`: keiner eingetragen. */
@@ -249,6 +260,11 @@ export function bruecke(u: RundeUmgebung) {
     return nach;
   }
 
+  /** Den Spiegel auf die Merkliste in der Hand setzen (dazu die Sendung, falls gerade geschickt wird). Wirft bei Fehler. */
+  function spiegeln(sendung: Sendung | null = null): void {
+    u.spiegel.schreiben({ merk, sendung });
+  }
+
   /** Wird die Merkliste nach diesem Schreiben noch in einen Wert passen? Sonst gar nicht erst nach ProPresenter schreiben. */
   function passtNachSchreiben(m: Merkliste, neu: readonly NeuerEintrag[]): boolean {
     const probe = neu.map((n) => ({
@@ -348,16 +364,53 @@ export function bruecke(u: RundeUmgebung) {
       auftrag = a2 && auftragOffen(a2, { quittung }) ? a2 : null;
       if (auftrag) u.log(`Auftrag „In ProPresenter aktualisieren“ (${auftrag.id})`);
 
+      let stand: Awaited<ReturnType<typeof playlistLesen>> = null;
+      let gelesen = false;
       if (!merk || merk.terminId !== g.e.id) {
-        merk = merkVon(werte, g.e.id, u.kennung)?.merk ?? null;
+        // Laden (Neustart, anderer Termin): Spiegel und Ablage gegen die Playlist in ProPresenter halten (A17-6a).
+        merk = null;
         merkGespeichert = true;
+        const ausAblage = merkVon(werte, g.e.id, u.kennung)?.merk ?? null;
+        const sp = u.spiegel.lesen();
+        const ausSpiegel =
+          sp?.merk?.terminId === g.e.id && sp.merk.kennung === u.kennung ? sp.merk : null;
+        const sendung =
+          sp?.sendung?.terminId === g.e.id && sp.sendung.kennung === u.kennung ? sp.sendung : null;
+        const basis = ausSpiegel ?? ausAblage;
+        if (basis) {
+          stand = await playlistLesen(u.pp, basis.playlist);
+          gelesen = true;
+          if (!stand) merk = basis;
+          else {
+            const z = merkZuordnen(
+              stand.items,
+              basis.playlist,
+              [
+                ...(ausSpiegel ? [{ merk: ausSpiegel, quelle: 'spiegel' as const }] : []),
+                ...(ausAblage ? [{ merk: ausAblage, quelle: 'ablage' as const }] : []),
+              ],
+              sendung,
+            );
+            if (!z) throw new Error(nichtZuzuordnen(stand.name));
+            merk = z.merk;
+            if (z.quelle !== 'ablage') {
+              u.log(
+                z.quelle === 'sendung'
+                  ? 'Merkliste nach einem Neustart aus der letzten Sendung zugeordnet'
+                  : 'Merkliste nach einem Neustart aus merkliste.json übernommen',
+              );
+            }
+            merkGespeichert = !!ausAblage && merkText(ausAblage) === merkText(merk);
+            if (sendung || z.quelle !== 'spiegel') spiegeln();
+          }
+        }
       }
       if (merk && !merkGespeichert) {
         // Erst festhalten, was ProPresenter zuletzt vergeben hat – vorher wird nicht geschrieben.
         werte = await merkSpeichern(ort, werte, merk);
       }
 
-      let stand = merk ? await playlistLesen(u.pp, merk.playlist) : null;
+      if (merk && !gelesen) stand = await playlistLesen(u.pp, merk.playlist);
       if (!merk || !stand) {
         if (merk) u.log('Die Playlist gibt es in ProPresenter nicht mehr – lege sie neu an');
         const name = await neuerName(g);
@@ -365,6 +418,7 @@ export function bruecke(u: RundeUmgebung) {
         u.log(`Playlist „${name}“ in ProPresenter angelegt`);
         merk = { terminId: g.e.id, kennung: u.kennung, playlist: uuid, eintraege: [] };
         merkGespeichert = false;
+        spiegeln(); // vor der Ablage – sonst legte ein Neustart genau hier eine zweite Playlist an
         werte = await merkSpeichern(ort, werte, merk);
         stand = { name, items: [] };
       }
@@ -401,11 +455,44 @@ export function bruecke(u: RundeUmgebung) {
         const liveKey = lage.playlistLive
           ? (merk.eintraege.find((m) => m.uuid === ppLive.item)?.key ?? null)
           : null;
+        // Erst in den Spiegel, was geschickt wird – geht das nicht, wird nicht geschrieben (A17-6a).
+        spiegeln({
+          terminId: merk.terminId,
+          kennung: merk.kennung,
+          playlist: merk.playlist,
+          eintraege: neu.map((n) => ({ key: n.key, gesendet: n.gesendet })),
+        });
         sperreBis = u.ct.ctJetzt() + SPERRE_VOR_MS;
         try {
-          const r = await playlistSchreiben(u.pp, merk.playlist, neu);
+          let r: Awaited<ReturnType<typeof playlistSchreiben>>;
+          try {
+            r = await playlistSchreiben(u.pp, merk.playlist, neu);
+          } catch (f) {
+            // ProPresenter hat abgelehnt (4xx): Das `PUT` gilt ganz oder gar nicht (§8), also kam nichts an – die Sendung aus
+            // dem Spiegel nehmen. Sonst hielte ein Neustart Einträge des Operators in einer leeren Playlist für unzuordenbar.
+            if (f instanceof PpFehler && f.status !== null && f.status >= 400 && f.status < 500) {
+              try {
+                spiegeln();
+              } catch {
+                // bleibt die Sendung stehen – dann meldet ein Neustart schlimmstenfalls „nicht zuzuordnen“, verdoppelt nichts
+              }
+            } else {
+              // Sonst ist offen, ob ProPresenter geschrieben hat (keine Antwort, Nachlesen passt nicht). Die alte Merkliste
+              // hielte dann alles für fremd, und die nächste Runde schriebe doppelt. Also die Merkliste neu laden: Die
+              // nächste Runde ordnet über `merkZuordnen` zu – aus der Sendung im Spiegel oder gar nicht.
+              merk = null;
+              merkGespeichert = true;
+            }
+            throw f;
+          }
           merk = { ...merk, eintraege: r.merk };
           merkGespeichert = false;
+          try {
+            spiegeln();
+          } catch (f) {
+            // Dann steht dort noch die Sendung – ein Neustart ordnet daraus dieselbe Merkliste zu.
+            u.log(`merkliste.json nicht geschrieben (${meldung(f)})`);
+          }
           offen = [];
           letzterHinweis = '';
           u.log(`Aktualisiert: ${aenderungen.join(' · ')}`);

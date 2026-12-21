@@ -196,10 +196,12 @@
     border-radius: 999px;
   }
 }
-// Die aufgeklappte Liste – fest am Knopf (`Kuerzel` setzt top/bottom und right), über der Tabelle.
+// Die aufgeklappte Liste – fest am Knopf (`Kuerzel` setzt top/bottom und right), über der Tabelle. Sie hängt an `body`:
+// Im Vollbild der Musik-App (`#root[data-vollbild]`, `--ebene-vollflaeche`) läge sie mit einer kleinen Zahl DAHINTER und
+// ginge scheinbar nicht auf (Alwin, 20.12.2026) – darum die Fenster-Ebene, wie alles, was an `body` hängt.
 .zustaendigAufklapp {
   position: fixed;
-  z-index: 50;
+  z-index: var(--ebene-fenster);
   min-width: 220px;
   max-width: min(320px, calc(100vw - 24px));
   max-height: 320px;

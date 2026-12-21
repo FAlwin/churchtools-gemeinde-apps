@@ -12,7 +12,7 @@
 import type { Dienst } from '../ct/dienste';
 import type { Dienstgruppe } from '../ct/dienstgruppen';
 import { ablaufTerminVon, type AblaufTermin } from '../ct/ablaufRecht';
-import { darfLiveSteuern, eigeneDienstgruppen } from '../ct/liveAgenda';
+import { darfLiveLeiten, darfLiveSteuern, eigeneDienstgruppen } from '../ct/liveAgenda';
 import { terminKalenderAus, type TerminKalender } from '../ct/kalenderFilter';
 import { infosAus } from '../ct/terminInfos';
 import { dateienAus, type TerminDatei } from '../ct/terminDateien';
@@ -65,8 +65,13 @@ export interface PlanSpalte {
   ende: string;
   /** Kalender und Admins für die Bearbeiten-Regel des Ablaufs (`ablaufBearbeitbar`, E6-6a). */
   ablaufTermin: AblaufTermin;
-  /** Darf ich die Live-Agenda dieses Termins steuern (`darfLiveSteuern`, E6b-2 L3)? */
+  /** Bin ich an diesem Termin zum Steuern der Live-Agenda eingeteilt (`darfLiveSteuern`, E6b-2 L3)? */
   liveSteuern: boolean;
+  /**
+   * Darf ich ihn als Leitung steuern – Verantwortliche des Termins oder wer einen steuernden Dienst an ihm planen darf
+   * (`darfLiveLeiten`, 21.12.2026)? Ob das gilt, sagt die Einstellung (`darfLiveSteuernMit`).
+   */
+  liveLeitung: boolean;
   /** Die Dienstgruppen, in denen ich an diesem Termin eingeteilt bin (`eigeneDienstgruppen`) – Infos in „Live“ (A16). */
   eigeneGruppen: number[];
   /** „Weitere Infos“ am Termin (`infosAus`), leer ohne. */
@@ -209,6 +214,15 @@ export function planAus(
       ende: terminEnde(t),
       ablaufTermin: ablaufTerminVon(t),
       liveSteuern: darfLiveSteuern(t, o.dienste, o.ichId),
+      liveLeitung: darfLiveLeiten(
+        t,
+        o.dienste,
+        (id) => {
+          const d = o.dienste.get(id);
+          return d !== undefined && o.planbar(d);
+        },
+        istTerminAdmin(t, o.ichId),
+      ),
       eigeneGruppen: eigeneDienstgruppen(t, o.dienste, o.ichId),
       infos: infosAus(t),
       dateien: dateienAus(t),

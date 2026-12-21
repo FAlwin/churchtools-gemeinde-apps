@@ -60,7 +60,9 @@ export const TOUR_TERMINE = 'termine-v4';
 // Scheibe B1+B2 (28.10.2026): Kopfkarte mit Ablauf-Leiste und beschrifteten Knöpfen – „Lied-Optionen" zeigt auf die
 // Leiste, „Werkzeuge" auf die Knopfreihe (`chart-werkzeuge`), der Schritt am Werkzeuge-Knopf entfällt. Version
 // BEWUSST NICHT erhöht (Alwin, 28.10.2026): Nur neue Nutzer sehen die Einführung.
-export const TOUR_CHART = 'chart-v9';
+// chart-v10 (18.12.2026, OS5): Lied-Menü B3 – Kacheln Tonart · Kapo · Arrangement, Ablauf als Kürzel, „Bearbeiten ›“;
+// Abschnitte unter „Tonart“. Die Einführung erscheint einmal neu (Alwin, 18.12.2026).
+export const TOUR_CHART = 'chart-v10';
 
 /**
  * „Teil für Teil“ (OS2, 18.12.2026): „Scrollen“ geht jetzt Teil für Teil, mit Trennbalken, Markierung und Sprungleiste.
@@ -205,7 +207,7 @@ export const CHART_STEPS: CoachStep[] = [
   {
     selector: '[data-tour="chart-lied"]',
     title: 'Lieder im Ablauf',
-    body: 'Hier oben stehen alle Lieder des Ablaufs – wische seitwärts, um zu sehen, was kommt. Ein Tipp auf ein Lied springt hin; im Querformat wählst du so auch das zweite sichtbare Lied aus. Ein Tipp auf das gewählte (blau unterstrichen) öffnet sein Fenster: Tonart und Kapo, Akkorde oder nur Text, die Version – und unter „Bearbeiten" das Notenblatt, eigene Versionen, die Dateien sowie Lied und Arrangements (Name, Tonart, Autor). Wer die Lied-Statistik sehen darf, sieht dort oben, wann das Lied zuletzt gesungen wurde. Bearbeitest du eine Version, arbeitet der Editor in der Tonart, die hier eingestellt ist – gespeichert wird, was du siehst.',
+    body: 'Hier oben stehen alle Lieder des Ablaufs – wische seitwärts, um zu sehen, was kommt. Ein Tipp auf ein Lied springt hin; im Querformat wählst du so auch das zweite sichtbare Lied aus. Ein Tipp auf das gewählte (blau unterstrichen) öffnet sein Fenster: oben Tonart, Kapo und Arrangement, darunter der Ablauf als Kürzel (beim Scrollen springt ein Tipp zum Teil), die Anzeige – Akkorde, nur Text oder eine Datei – und unter „Bearbeiten" das Notenblatt, eigene Versionen, die Dateien sowie Lied und Arrangements (Name, Tonart, Autor). Einzelne Teile transponierst du unter „Tonart" › „Abschnitte transponieren". Unter „Kapo" stellst du den Bund ein und, ob der Akkord ohne Kapo daneben steht. Wer die Lied-Statistik sehen darf, sieht dort oben, wann das Lied zuletzt gesungen wurde. Bearbeitest du eine Version, arbeitet der Editor in der Tonart, die hier eingestellt ist – gespeichert wird, was du siehst.',
   },
   {
     selector: '[data-tour="chart-werkzeuge"]',

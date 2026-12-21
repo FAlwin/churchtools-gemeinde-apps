@@ -10,6 +10,8 @@ import { ablaufKuerzel as ablaufKuerzelVon } from '@shared/lieder/ablaufKuerzel'
 import { metaWerte } from '@shared/ct/chordproMeta';
 import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
+import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
+import { farbeRgb } from './blattFarben';
 import type { Abbildung, Satzplan, Stueck } from './rollenAbbildung';
 import {
   KOPF_ABSTAND,
@@ -67,6 +69,16 @@ export interface ChordPdfOptions {
    * genau so. Setzt NUR `useChartStream` (Anzeige), nie `pdfOptionsForSong` (Teilen, Drucken).
    */
   dunkel?: boolean;
+  /**
+   * **Kapo im Bund** (OS5). Der Versatz der Akkorde steckt schon in `semitones` (dort ist der Kapo abgezogen); hier
+   * nur, damit der Kopf „Kapo 2 (F)“ nennt und der klingende Akkord berechnet werden kann. Setzt `pdfOptionsForSong`.
+   */
+  kapo?: number;
+  /**
+   * **Akkord ohne Kapo** (OS5, Konto-Einstellung): den klingenden Akkord dahinter/davor zeigen. Wirkt nur mit `kapo`.
+   * Ändert die Breite der Akkorde und damit den Umbruch – gezeichnete Anmerkungen können dadurch verrutschen.
+   */
+  ohneKapo?: OhneKapo;
 }
 
 /** Die drei Stufen von `ChordPdfOptions.ablaufSchrift` (#1221). */
@@ -198,8 +210,12 @@ export function generateChordPdf(
     eigenerAblauf = 'text',
     ablaufSchrift = 'dezent',
     dunkel = false,
+    kapo = 0,
+    ohneKapo,
   } = opts;
   const F = dunkel ? DUNKEL : HELL;
+  /** Den klingenden Akkord gibt es nur mit Kapo und gewählter Stelle. */
+  const mitKling = kapo > 0 && !!ohneKapo && ohneKapo.stelle !== 'aus';
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
   const cols = rolle ? 1 : gewaehlteSpalten;
   const d = doc ?? (rolle ? rollenDokument(rollenHoehe(song, opts)) : neuesA4());
@@ -325,6 +341,9 @@ export function generateChordPdf(
   const headKey = displayKey || song.targetKey || song.originalKey || '';
   const infoTeile: string[] = [];
   if (headKey) infoTeile.push(`Tonart ${headKey}`);
+  // Mit Kapo steht die KLINGENDE Tonart oben, die Akkorde aber gegriffen – der Kopf nennt deshalb beides (OS5):
+  // „Tonart G · Kapo 2 (F)“. Ein Teil mehr in derselben Zeile – kein Zeilenvorschub mehr (`kopfHoehe.test.ts`).
+  if (headKey && kapo > 0) infoTeile.push(`Kapo ${kapo} (${transposeChord(headKey, -kapo, flat)})`);
   if (song.timeSig) infoTeile.push(`Takt ${song.timeSig}`);
   if (song.bpm) infoTeile.push(`${song.bpm} BPM`);
 
@@ -526,7 +545,33 @@ export function generateChordPdf(
     protokoll.spalten = cols;
   }
 
-  type Pair = { chord: string | null; text: string };
+  /** `kling` = der klingende Akkord (ohne Kapo), nur mit `mitKling`. */
+  type Pair = { chord: string | null; text: string; kling?: string | null };
+
+  /**
+   * **Die Akkord-Gruppe – Breite und Zeichnen aus EINER Regel** (OS5): gegriffen, dazu ggf. der klingende Akkord
+   * (`akkordTeile`). `wrapLine` bricht nach dieser Breite um, `drawRow` zeichnet danach – rechneten beide getrennt,
+   * überlappte ein Doppel-Akkord den nächsten oder die Zeile bräche an der falschen Stelle um.
+   */
+  const klingPt = ohneKapo?.klein ? chordPt * KLEIN_ANTEIL : chordPt;
+  const klingFarbe = ohneKapo ? farbeRgb(ohneKapo.farbe, dunkel) : F.akkord;
+  const AKKORD_LUECKE = chordPt * PT_TO_MM * 0.32;
+  function akkordGruppe(p: Pair, cx?: number, yChord?: number): number {
+    if (!p.chord) return 0;
+    const teile = akkordTeile(p.chord, mitKling ? p.kling : null, ohneKapo);
+    let w = 0;
+    teile.forEach((t, n) => {
+      if (n > 0) w += AKKORD_LUECKE;
+      d.setFont('helvetica', 'bold');
+      d.setFontSize(t.kling ? klingPt : chordPt);
+      if (cx !== undefined && yChord !== undefined) {
+        d.setTextColor(...(t.kling ? klingFarbe : F.akkord));
+        d.text(t.text, cx + w, yChord);
+      }
+      w += d.getTextWidth(t.text);
+    });
+    return w;
+  }
   // Eine Liedzeile in Token zerlegen (Akkord bleibt am ersten Wort) und an Wortgrenzen so
   // umbrechen, dass sie in die Spaltenbreite passt (kein Abschneiden, kein Überlauf).
   function wrapLine(pairs: Pair[]): Pair[][] {
@@ -536,7 +581,7 @@ export function generateChordPdf(
     for (const p of pairs) {
       const words = (p.text || '').match(/\S+\s*|\s+/g);
       if (!words) {
-        toks.push({ chord: p.chord, text: p.text || '' });
+        toks.push({ chord: p.chord, text: p.text || '', kling: p.kling });
         continue;
       }
       // Akkord auf das erste Wort mit echtem Text legen – nicht auf ein führendes Leerzeichen
@@ -545,16 +590,18 @@ export function generateChordPdf(
       // Text), bleibt der Akkord am ersten Token (Abstand dort gewollt).
       const firstWordIdx = words.findIndex((w) => /\S/.test(w));
       const chordIdx = firstWordIdx === -1 ? 0 : firstWordIdx;
-      words.forEach((w, wi) => toks.push({ chord: wi === chordIdx ? p.chord : null, text: w }));
+      words.forEach((w, wi) =>
+        toks.push(
+          wi === chordIdx ? { chord: p.chord, text: w, kling: p.kling } : { chord: null, text: w },
+        ),
+      );
     }
     const rows: Pair[][] = [[]];
     let lineW = 0;
     for (const t of toks) {
       let adv = d.getTextWidth(t.text);
       if (t.chord) {
-        d.setFont('helvetica', 'bold');
-        d.setFontSize(chordPt);
-        adv = Math.max(adv, d.getTextWidth(t.chord) + 1.5);
+        adv = Math.max(adv, akkordGruppe(t) + 1.5);
         d.setFont('helvetica', 'normal');
         d.setFontSize(fontPt);
       }
@@ -603,13 +650,7 @@ export function generateChordPdf(
       d.setFont('helvetica', 'normal');
       d.setFontSize(fontPt);
       const tw = d.getTextWidth(p.text || '');
-      if (p.chord) {
-        d.setFont('helvetica', 'bold');
-        d.setFontSize(chordPt);
-        d.setTextColor(...F.akkord);
-        d.text(p.chord, cx, yChord);
-        chordDebt = d.getTextWidth(p.chord) + 1.5;
-      }
+      if (p.chord) chordDebt = akkordGruppe(p, cx, yChord) + 1.5;
       if (p.text) {
         d.setFont('helvetica', 'normal');
         d.setFontSize(fontPt);
@@ -656,6 +697,8 @@ export function generateChordPdf(
         const pairs = parseLine(rawLine).map((p) => ({
           chord: p.chord ? transposeChord(p.chord, secSemi, flat) : null,
           text: p.text,
+          // Klingend = gegriffen + Kapo (der Kapo ist in `semitones` schon abgezogen).
+          kling: mitKling && p.chord ? transposeChord(p.chord, secSemi + kapo, flat) : null,
         }));
         rows = wrapLine(pairs);
       }

@@ -2182,7 +2182,50 @@ den Schlüssel auf diesem Rechner.
 
 - **Priorität:** normal
 - **Betrifft:** `shared/ct/liveRueckblick.ts`, `shared/ct/liveVerlauf.ts`, `shared/ct/liveAgenda.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`, `dienstplaner/src/AblaufDauer.tsx`, `dienstplaner/src/useAblaufDauer.ts`, `dienstplaner/src/useVerlaufDaten.ts`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/planenAnsicht.ts`, `dienstplaner/src/Planen.tsx`
-- **Automatisiert:** ja – `shared/ct/liveRueckblick.test.ts` (`dauerUebersicht`: gleiche Zahlen wie `schnittAus`, Lieder einzeln/zusammen, auffällig nach Median ab drei Läufen, Ausnahmen, ohne „Ende“, Nachlesen), `shared/ct/liveVerlauf.test.ts` (Lied am Wechsel), `shared/dienstplan/liveVerlaufSpeicher.test.ts` (Überlänge ohne Liedname), `dienstplaner/src/useAblaufDauer.test.tsx` (nur alte Verläufe im Zeitraum, einmal gelesen, Fehler nicht gemerkt), `dienstplaner/src/Planen.auswertung.test.tsx` (Umschalter, gemerkt, alter Stand `dauer`); von Hand bleiben das Aussehen und echte ChurchTools-Abläufe
+- **Automatisiert:** ja – `shared/ct/liveRueckblick.test.ts` (`dauerUebersicht`: gleiche Zahlen wie `schnittAus`, Lieder einzeln/zusammen, auffällig nach Median ab drei Läufen, Ausnahmen, ohne „Ende“, Nachlesen), `shared/ct/liveVerlauf.test.ts` (Lied am Wechsel), `shared/dienstplan/liveVerlaufSpeicher.test.ts` (Überlänge ohne Liedname), `dienstplaner/src/useAblaufDauer.test.tsx` (nur alte Verläufe im Zeitraum, einmal gelesen, Fehler nicht gemerkt), `dienstplaner/src/Planen.auswertung.test.tsx` (Unterreiter, gemerkt, alter Stand `dauer`); von Hand bleiben das Aussehen und echte ChurchTools-Abläufe
 - **Historie:** Alwin 20./21.12.2026, Entwurf `dienstplaner-planung/entwurf/dauer-ablaufpunkte.html`
+
+</details>
+
+### TF-ABLAUF-73 · Dienstplaner: Dauer nachtragen (Live-Ansicht und Rückblick)
+
+**Das brauchst du:** Test-Instanz, Termin am heutigen Tag mit Ablauf (z. B. Termin 397), eine Person mit „Live-Agenda steuern“ (Dienst „Ton“) und Planer-Recht; die Ablage „Live-Verlauf“ muss **änderbar** sein. Live mit drei, vier Punkten durchspielen und dabei einen Punkt **sofort weiterklicken** (unter 30 s – „durchgeklickt“).
+
+**Das muss passieren:** Wer steuern darf, trägt in der Live-Ansicht die wirkliche Dauer eines erledigten Punkts nach; Planer können es im Rückblick. Der Punkt behält sein Ende, die Punkte davor rücken mit; ChurchTools' Live-Agenda bleibt, wie geklickt.
+
+1. In der Live-Ansicht **„⋯“ → „Dauer nachtragen …“** → oben ein blaues Band „Dauer nachtragen · Tippe auf einen erledigten Punkt …“ mit **„Fertig“**; erledigte Punkte haben einen **Stift**, der laufende nicht. **Weiter, Zurück und ±1 Min sind ausgegraut.**
+2. Den durchgeklickten Punkt antippen → Fenster „Dauer nachtragen“: „Gemessen: 0:0x (zählt bisher nicht)“. **„Wie geplant“** tippen → die Vorschau nennt das Ende (bleibt), den neuen Beginn und „Live begann um …“. **Speichern** → die Zeile trägt **„nachgetragen“**, hat jetzt ein ± (bei „Wie geplant“ ±0:00), „Warum“ passt dazu. **Zeitkonto und Restzeit bleiben gleich.** Der Modus bleibt an; einen zweiten Punkt nachtragen.
+3. **„Fertig“** → Band weg, Weiter/Zurück wieder bedienbar. Ohne Modus tut ein Tipp auf eine Zeile nichts. **Escape** im Modus beendet den Modus, nicht „Live“; bei offenem Fenster schließt Escape nur das Fenster.
+4. **Zweites Gerät** (Live offen, nur zusehen): nach spätestens 15 s steht dort ebenfalls „nachgetragen“ mit demselben ±. In der **Live-Agenda von ChurchTools** stehen die Zeiten unverändert, wie geklickt.
+5. Live beenden („Ende“) → im Termin der **Rückblick**: die Zeile mit „nachgetragen“ und der eingetragenen Dauer, der **Beginn** ist mit nach vorn gerückt. **„⋯“ → „Dauer nachtragen …“** an einer anderen Zeile → speichern → Zeile und „Ø bisher“ ändern sich. Im Fenster eines nachgetragenen Punkts **„Gemessene Dauer wiederherstellen“** → wieder wie geklickt (kein Etikett).
+6. Wer **nicht steuern** darf, sieht in der Live-Ansicht kein „⋯“; wer **nicht planen** darf, im Rückblick kein „⋯“. Ohne Schreibrecht an der Ablage: im Fenster der Rechte-Satz, nichts ändert sich.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/ct/liveVerlauf.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`, `dienstplaner/src/DauerNachtragen.tsx`, `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/Rueckblick.tsx`, `dienstplaner/src/useVerlauf.ts`
+- **Automatisiert:** ja – `shared/ct/liveVerlauf.test.ts` (Regel „die Punkte davor rücken“, mehrere Läufe, Neu starten, laufender Punkt, Vorschau), `shared/ct/liveRueckblick.test.ts` (Beginn, Etikett, Ø), `shared/dienstplan/liveVerlaufSpeicher.test.ts` (Ablage `k`, zwei Geräte, Rücknahme, 504), `dienstplaner/src/LiveAnsicht.nachtragen.test.tsx` (Modus, Steuern gesperrt, Escape, Lesen auf einem zusehenden Gerät), `dienstplaner/src/Rueckblick.test.tsx` (Menü, Fenster, Rücknahme, Rechte); von Hand bleiben echte zwei Geräte, ChurchTools' Live-Agenda und das Aussehen am Handy/iPad
+- **Historie:** 21.12.2026 (Alwin, nach dem Gottesdienst am 20.12.: zwei Punkte nicht weitergeklickt; Entwurf `entwurf/live-dauer-nachtragen.html`)
+
+</details>
+
+### TF-ABLAUF-74 · Dienstplaner: Weiterklicken als Leitung oder Verantwortliche (ohne Einteilung)
+
+**Das brauchst du:** Test-Instanz, Termin am heutigen Tag mit Ablauf (z. B. Termin 397), an dem ein Dienst mit „Live-Agenda steuern“ (Test: „Ton“) einen Platz hat. Ein Konto, das dort **nicht** eingeteilt ist, aber Verantwortlicher (Admin) des Termins ist oder die Dienstgruppe des Dienstes planen darf (bzw. die Gruppe des Dienstes leitet); es braucht „Ändern“ an der Ablage „Dienstplaner: Live-Verlauf“. Dazu ein Planer-Konto für die Einstellungen.
+
+**Das muss passieren:** Mit dem Schalter „Auch Leitungen und Verantwortliche klicken weiter“ (Standard an) steuert dieses Konto die Live-Ansicht wie ein Eingeteilter; ausgeschaltet folgt es nur.
+
+1. Einstellungen › **Live-Ansicht**: unter den Betriebsarten der Schalter **„Auch Leitungen und Verantwortliche klicken weiter“** – an (auch, wenn dort noch nie gespeichert wurde).
+2. Mit dem nicht eingeteilten Konto „Live“ öffnen → unten **Zurück / Weiter / ±1 Min** (bzw. „Starten“). Einmal **Weiter** → in der Live-Agenda von ChurchTools steht der neue Punkt; auf einem zweiten Gerät erscheint der Wechsel, nach Ende im Rückblick mit Dauer (der Verlauf wurde geschrieben).
+3. Als Planer den Schalter **aus**, speichern → die Betriebsart bleibt, wie sie war. Beim nicht eingeteilten Konto verschwinden die Knöpfe nach spätestens 30 s (oder nach Neuladen); ein Eingeteilter steuert weiter.
+4. Gegenprobe: Ein Konto, das nur eine Dienstgruppe **ohne** steuernden Dienst plant (z. B. Musik), bekommt auch mit Schalter an keine Knöpfe – ebenso an einem Termin, an dem der steuernde Dienst gar keinen Platz hat.
+5. Schalter wieder **an** speichern.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/ct/liveAgenda.ts`, `shared/dienstplan/plan.ts`, `shared/dienstplan/liveEinstellungen.ts`, `dienstplaner/src/LiveAbschnitt.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/useBetriebsart.ts`
+- **Automatisiert:** ja – `shared/ct/liveAgenda.test.ts` (`darfLiveLeiten`, `darfLiveSteuernMit`), `shared/dienstplan/plan.test.ts` (Spalte `liveLeitung`), `shared/dienstplan/liveEinstellungen.test.ts` (alter Wert = an, aus bleibt aus), `dienstplaner/src/EinstellungenSeite.test.tsx` (Schalter, beide Felder gespeichert), `dienstplaner/src/LiveAnsicht.test.tsx` (Leitung mit Schalter an/aus); von Hand bleiben echte Rechte in ChurchTools und das Schreiben des Live-Verlaufs durch ein nicht eingeteiltes Konto
+- **Historie:** 21.12.2026 (Alwin: „nervt beim Testen“ – Leitungen und Organisatoren sollen ohne Einteilung weiterklicken)
 
 </details>

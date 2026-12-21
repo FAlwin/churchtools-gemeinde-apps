@@ -25,7 +25,7 @@ const liveOk = (): LiveLesen => ({
   stand: { stelle: 1, seit: Date.now() - 60_000, zusatzSek: 0, serverZeit: Date.now() },
 });
 vi.mock('./ladeVerlauf', () => ({
-  ladeVerlauf: () => Promise.resolve({ ok: true, wechsel: [] }),
+  ladeVerlauf: () => Promise.resolve({ ok: true, wechsel: [], ausnahmen: [], korrekturen: [] }),
   schreibeVerlauf: () => Promise.reject(new Error('Die Bühne schreibt nie')),
 }));
 vi.mock('./ladeEinstellungen', () => ({

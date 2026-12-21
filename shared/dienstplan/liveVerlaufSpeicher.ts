@@ -17,6 +17,8 @@
  *  - Ein Wert fasst höchstens 10.000 Zeichen (`MAX_ZEICHEN`): Wird es knapp, entfallen erst Titel und Liednamen (Punkt-ID und Lied-ID reichen), dann auch die Lied-ID (die Auswertung liest den Ablauf nach).
  *  - **Aus dem Schnitt nehmen** (L4-4, A9): Die Markierungen (`Ausnahme`) stehen im selben Wert (`x`) und werden genauso
  *    zusammengeführt, nie ersetzt – je Punkt gilt die neuere Markierung, die Rücknahme ist eine Markierung mit `aus: false`.
+ *  - **Dauer nachtragen** (Alwin 21.12.2026): Die Korrekturen (`Korrektur`) stehen ebenfalls im selben Wert (`k`) und werden
+ *    genauso zusammengeführt – je Punkt die neuere, die Rücknahme ist eine Korrektur mit `s: null`.
  *  - **Alle Verläufe auf einmal** (`verlaufAlleLesen`) liest der Schnitt „Ø bisher“ (T5): ein Lesen der Kategorie, danach
  *    wird gerechnet.
  */
@@ -25,8 +27,11 @@ import {
   ausnahmenEnthalten,
   ausnahmenZusammenfuehren,
   enthaelt,
+  korrekturenEnthalten,
+  korrekturenZusammenfuehren,
   zusammenfuehren,
   type Ausnahme,
+  type Korrektur,
   type Wechsel,
 } from '../ct/liveVerlauf';
 import type { VerlaufTermin } from '../ct/liveRueckblick';
@@ -76,13 +81,15 @@ export type VerlaufLesen =
       wechsel: Wechsel[];
       /** Die Markierungen „nicht im Schnitt“ dieses Termins (L4-4). */
       ausnahmen: Ausnahme[];
+      /** Die nachgetragenen Dauern dieses Termins. */
+      korrekturen: Korrektur[];
       /** Es gibt zu diesem Termin einen Wert (sonst: kein Verlauf, keine Kategorie oder kein Recht, ihn zu sehen). */
       vorhanden: boolean;
     }
   | { ok: false; grund: VerlaufGrund };
 
 export type VerlaufSchreiben =
-  | { ok: true; wechsel: Wechsel[]; ausnahmen: Ausnahme[] }
+  | { ok: true; wechsel: Wechsel[]; ausnahmen: Ausnahme[]; korrekturen: Korrektur[] }
   | { ok: false; grund: VerlaufGrund };
 
 /** Alle Verläufe der Kategorie, je Termin – für den Schnitt „Ø bisher“. */
@@ -115,12 +122,20 @@ const ausnahmeSchema = z.object({
   a: z.boolean(),
 });
 
+/** Eine nachgetragene Dauer, wie sie im Wert steht: `p` Punkt-ID, `z` Zeit, `s` Sekunden (`null` = zurückgenommen). */
+const korrekturSchema = z.object({
+  p: z.number().int(),
+  z: z.number().int(),
+  s: z.number().int().min(0).nullable(),
+});
+
 const schema = z.object({
   art: z.literal(VERLAUF_ART.art),
   fassung: z.literal(VERLAUF_ART.fassung),
   terminId: z.number().int(),
   wechsel: z.array(z.unknown()),
   x: z.array(z.unknown()).optional(),
+  k: z.array(z.unknown()).optional(),
 });
 
 /** Ein Wechsel für die Ablage. */
@@ -142,9 +157,14 @@ const zuAblage = (w: Wechsel): z.infer<typeof ablageSchema> => ({
  * Der Inhalt eines gespeicherten Werts – `null`, wenn er nicht von uns ist. Einzelne unlesbare Wechsel oder Markierungen
  * werden übersprungen (von Hand geändert, beschädigt), die anderen bleiben.
  */
-function inhaltVon(
-  wert: Wert,
-): { terminId: number; wechsel: Wechsel[]; ausnahmen: Ausnahme[] } | null {
+type Inhalt = {
+  terminId: number;
+  wechsel: Wechsel[];
+  ausnahmen: Ausnahme[];
+  korrekturen: Korrektur[];
+};
+
+function inhaltVon(wert: Wert): Inhalt | null {
   const roh = inhaltAus<unknown>(wert, VERLAUF_ART.art, VERLAUF_ART.fassung);
   const s = schema.safeParse(roh);
   if (!s.success) return null;
@@ -172,7 +192,11 @@ function inhaltVon(
     const r = ausnahmeSchema.safeParse(x);
     return r.success ? [{ punkt: r.data.p, zeit: r.data.z, aus: r.data.a }] : [];
   });
-  return { terminId: s.data.terminId, wechsel, ausnahmen };
+  const korrekturen = (s.data.k ?? []).flatMap((x): Korrektur[] => {
+    const r = korrekturSchema.safeParse(x);
+    return r.success ? [{ punkt: r.data.p, zeit: r.data.z, sek: r.data.s }] : [];
+  });
+  return { terminId: s.data.terminId, wechsel, ausnahmen, korrekturen };
 }
 
 /**
@@ -189,14 +213,17 @@ export function verlaufText(
   terminId: number,
   wechsel: readonly Wechsel[],
   ausnahmen: readonly Ausnahme[] = [],
+  korrekturen: readonly Korrektur[] = [],
 ): string | null {
   const x = ausnahmen.map((a) => ({ p: a.punkt, z: a.zeit, a: a.aus }));
+  const k = korrekturen.map((a) => ({ p: a.punkt, z: a.zeit, s: a.sek }));
   const text = (w: readonly Wechsel[]) =>
     JSON.stringify({
       ...VERLAUF_ART,
       terminId,
       wechsel: w.map(zuAblage),
       ...(x.length > 0 ? { x } : {}),
+      ...(k.length > 0 ? { k } : {}),
     });
   const voll = text(wechsel);
   if (voll.length <= MAX_ZEICHEN) return voll;
@@ -217,15 +244,21 @@ function grundAus(p: VersionPort, e: unknown): VerlaufGrund {
 }
 
 /** Alle Werte dieses Termins (ein Wert je Termin – zwei, wenn zwei Geräte gleichzeitig den ersten angelegt haben), kleinste ID zuerst. */
-function werteVon(
-  werte: readonly Wert[],
-  terminId: number,
-): { wert: Wert; wechsel: Wechsel[]; ausnahmen: Ausnahme[] }[] {
+type WertInhalt = { wert: Wert } & Omit<Inhalt, 'terminId'>;
+
+function werteVon(werte: readonly Wert[], terminId: number): WertInhalt[] {
   return werte
     .flatMap((wert) => {
       const inhalt = inhaltVon(wert);
       return inhalt && inhalt.terminId === terminId
-        ? [{ wert, wechsel: inhalt.wechsel, ausnahmen: inhalt.ausnahmen }]
+        ? [
+            {
+              wert,
+              wechsel: inhalt.wechsel,
+              ausnahmen: inhalt.ausnahmen,
+              korrekturen: inhalt.korrekturen,
+            },
+          ]
         : [];
     })
     .sort((a, b) => a.wert.id - b.wert.id);
@@ -235,6 +268,8 @@ const vereint = (liste: readonly { wechsel: Wechsel[] }[]): Wechsel[] =>
   liste.reduce<Wechsel[]>((acc, x) => zusammenfuehren(acc, x.wechsel), []);
 const vereinteAusnahmen = (liste: readonly { ausnahmen: Ausnahme[] }[]): Ausnahme[] =>
   liste.reduce<Ausnahme[]>((acc, x) => ausnahmenZusammenfuehren(acc, x.ausnahmen), []);
+const vereinteKorrekturen = (liste: readonly { korrekturen: Korrektur[] }[]): Korrektur[] =>
+  liste.reduce<Korrektur[]>((acc, x) => korrekturenZusammenfuehren(acc, x.korrekturen), []);
 
 /**
  * **Lesen** – frisch, nie aus einem Zwischenspeicher. Keine Kategorie (noch nie ein Live-Termin – oder ChurchTools zeigt sie
@@ -248,12 +283,15 @@ export async function verlaufLesen(
   try {
     const modulId = await modul();
     const kategorie = await kategorieSuchen(p, modulId, VERLAUF_KATEGORIE.kuerzel);
-    if (kategorie === null) return { ok: true, wechsel: [], ausnahmen: [], vorhanden: false };
+    if (kategorie === null) {
+      return { ok: true, wechsel: [], ausnahmen: [], korrekturen: [], vorhanden: false };
+    }
     const da = werteVon(await werteLesen(p, modulId, kategorie), terminId);
     return {
       ok: true,
       wechsel: vereint(da),
       ausnahmen: vereinteAusnahmen(da),
+      korrekturen: vereinteKorrekturen(da),
       vorhanden: da.length > 0,
     };
   } catch (e) {
@@ -282,6 +320,7 @@ export async function verlaufAlleLesen(
       termine.set(inhalt.terminId, {
         wechsel: zusammenfuehren(da?.wechsel ?? [], inhalt.wechsel),
         ausnahmen: ausnahmenZusammenfuehren(da?.ausnahmen ?? [], inhalt.ausnahmen),
+        korrekturen: korrekturenZusammenfuehren(da?.korrekturen ?? [], inhalt.korrekturen),
       });
     }
     return { ok: true, termine };
@@ -299,6 +338,8 @@ export async function verlaufAlleLesen(
  * **`anlegen: false`** (die ProPresenter-Brücke, A17-2c-2): Die Kategorie nur finden, nie anlegen. Sieht ein Konto sie nicht,
  * fände `kategorieSuchen` nichts – und mit dem Recht zum Anlegen entstünde eine **zweite** Kategorie mit demselben Kürzel
  * (ChurchTools nimmt das an); dorthin geschrieben, sähe die Live-Ansicht den Verlauf nie.
+ *
+ * **`korrekturen`**: nachgetragene Dauern (`Korrektur`), festgehalten wie die Markierungen.
  */
 export async function verlaufSchreiben(
   p: VersionPort,
@@ -306,11 +347,12 @@ export async function verlaufSchreiben(
   terminId: number,
   neue: readonly Wechsel[],
   neueAusnahmen: readonly Ausnahme[] = [],
-  o: { anlegen?: boolean } = {},
+  o: { anlegen?: boolean; korrekturen?: readonly Korrektur[] } = {},
 ): Promise<VerlaufSchreiben> {
+  const neueKorrekturen = o.korrekturen ?? [];
   let letzterGrund: VerlaufGrund = 'nicht-angekommen';
   for (let versuch = 0; versuch < VERLAUF_VERSUCHE; versuch++) {
-    let da: { wert: Wert; wechsel: Wechsel[]; ausnahmen: Ausnahme[] }[];
+    let da: WertInhalt[];
     let modulId: number;
     let kategorie: number;
     try {
@@ -327,13 +369,24 @@ export async function verlaufSchreiben(
     }
     const gelesen = vereint(da);
     const gelesenAusnahmen = vereinteAusnahmen(da);
-    if (enthaelt(gelesen, neue) && ausnahmenEnthalten(gelesenAusnahmen, neueAusnahmen)) {
-      return { ok: true, wechsel: gelesen, ausnahmen: gelesenAusnahmen };
+    const gelesenKorrekturen = vereinteKorrekturen(da);
+    if (
+      enthaelt(gelesen, neue) &&
+      ausnahmenEnthalten(gelesenAusnahmen, neueAusnahmen) &&
+      korrekturenEnthalten(gelesenKorrekturen, neueKorrekturen)
+    ) {
+      return {
+        ok: true,
+        wechsel: gelesen,
+        ausnahmen: gelesenAusnahmen,
+        korrekturen: gelesenKorrekturen,
+      };
     }
     const text = verlaufText(
       terminId,
       zusammenfuehren(gelesen, neue),
       ausnahmenZusammenfuehren(gelesenAusnahmen, neueAusnahmen),
+      korrekturenZusammenfuehren(gelesenKorrekturen, neueKorrekturen),
     );
     if (text === null) return { ok: false, grund: 'zu-gross' };
     try {
@@ -350,8 +403,17 @@ export async function verlaufSchreiben(
     }
     const nach = await verlaufLesen(p, modul, terminId);
     if (!nach.ok) return nach;
-    if (enthaelt(nach.wechsel, neue) && ausnahmenEnthalten(nach.ausnahmen, neueAusnahmen)) {
-      return { ok: true, wechsel: nach.wechsel, ausnahmen: nach.ausnahmen };
+    if (
+      enthaelt(nach.wechsel, neue) &&
+      ausnahmenEnthalten(nach.ausnahmen, neueAusnahmen) &&
+      korrekturenEnthalten(nach.korrekturen, neueKorrekturen)
+    ) {
+      return {
+        ok: true,
+        wechsel: nach.wechsel,
+        ausnahmen: nach.ausnahmen,
+        korrekturen: nach.korrekturen,
+      };
     }
     letzterGrund = 'nicht-angekommen';
   }

@@ -4,6 +4,7 @@ import type { StreamOwner } from './streamCompose';
 import { drawKeyForOwner, viewKeyForOwner, zoomKeyBaseForOwner } from './streamKeys';
 import { eigenerSchluessel } from './pageKeys';
 import type { Anmerkungsquelle } from '@ui/lied/rollenAbbildung';
+import type { AnmerkungsZiel } from './anmerkungenUebernehmen';
 
 /**
  * Welche Anmerkungs-/Zoom-Ebene gehört zu welcher Seite des durchgehenden Stroms? (#314)
@@ -186,4 +187,38 @@ export function anmerkungsquelleFuer(
     return { own, over };
   });
   return { seiten, abbildung: o.abbildung };
+}
+
+/**
+ * **In welches Blatt „Anmerkungen übernehmen“ schreibt** (21.12.2026): die A4-Seiten des Lieds `songIdx`, wie sie
+ * gerade gezeigt werden – Version, Arrangement und Darstellung aus dem Besitzer der Seiten, „Nur Text“ am
+ * veröffentlichten Schnappschuss (dieselbe Regel wie beim Malen, `isLyricsOnlyFor`).
+ *
+ * Im Scroll-Modus steht dort die Rolle; sie hat keine eigenen Anmerkungen (#614), maßgeblich sind ihre A4-Seiten –
+ * die Schlüssel werden gebildet wie in `anmerkungsquelleFuer`. `null`, wenn das Lied gerade eine Datei zeigt oder noch
+ * keine Seiten hat.
+ */
+export function anmerkungsZielFuer(
+  songIdx: number,
+  owners: StreamOwner[],
+  published: Record<number, SongSettings>,
+  live: Record<number, SongSettings>,
+): AnmerkungsZiel | null {
+  const eigene = owners.filter((o) => o.songIdx === songIdx);
+  const erste = eigene[0];
+  if (!erste || erste.kind !== 'chord') return null;
+  const lyr = isLyricsOnlyFor(erste.songId, published, live);
+  const a4: StreamOwner[] = erste.abbildung
+    ? Array.from({ length: erste.abbildung.a4.seiten }, (_, i) => ({
+        ...erste,
+        localPage: i,
+        abbildung: undefined,
+      }))
+    : [...eigene].sort((a, b) => a.localPage - b.localPage);
+  return {
+    versionKey: erste.versionKey,
+    lyr,
+    arrangementId: erste.arrangementId,
+    seiten: a4.map((o) => drawKeyForOwner(o, lyr)),
+  };
 }

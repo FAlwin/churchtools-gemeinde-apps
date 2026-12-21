@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { endeStelle, liveListe, liveStandAus, type LivePunkt } from './liveAgenda';
 import {
   ausnahmeSetzen,
+  korrekturSetzen,
   laeufeAus,
   resetWechsel,
   termintagBeginn,
@@ -683,5 +684,63 @@ describe('dauerUebersicht – Dauer der Ablaufpunkte über alle Termine (21.12.2
       ohneEnde: 0,
       liedUnbekannt: 0,
     });
+  });
+});
+
+describe('Dauer nachtragen im Rückblick und im Ø (Alwin 21.12.2026)', () => {
+  /** Die Begrüßung wurde nicht weitergeklickt: der Soundcheck lief scheinbar 15 Min, die Begrüßung 1 s. */
+  const v = durchgang([
+    [1, 0],
+    [2, 899],
+    [3, 900],
+    [4, 1200],
+    [5, 1500],
+    [6, 1800],
+    [ENDE, 3600],
+  ]);
+  const mit: VerlaufTermin = {
+    wechsel: v,
+    ausnahmen: [],
+    korrekturen: [korrekturSetzen([], 2, 600, T0)],
+  };
+
+  it('ohne Korrektur: Beginn unbekannt, die Begrüßung ohne ±', () => {
+    const rb = rueckblickAus(liste, ohne(v))!;
+    expect(rb.beginn).toBeNull();
+    expect(rb.zeilen.find((z) => z.punkt.id === 2)).toMatchObject({
+      gelaufenSek: 1,
+      abweichungSek: null,
+      nachgetragen: false,
+    });
+  });
+
+  it('mit Korrektur: Beginn rückt mit, die Zeile trägt „nachgetragen“, das Ende bleibt', () => {
+    const rb = rueckblickAus(liste, mit)!;
+    expect(rb.beginn).toEqual({ zeit: T0 + 300_000, abweichungSek: 0 });
+    expect(rb.ende.zeit).toBe(T0 + 3600_000);
+    expect(rb.zeilen.find((z) => z.punkt.id === 2)).toMatchObject({
+      gelaufenSek: 600,
+      abweichungSek: 0,
+      nachgetragen: true,
+    });
+    // Der Soundcheck davor behält seine Dauer, er rückt nur nach vorn.
+    expect(rb.zeilen.find((z) => z.punkt.id === 1)).toMatchObject({
+      gelaufenSek: 899,
+      nachgetragen: false,
+    });
+  });
+
+  it('der Ø zählt die nachgetragene Dauer – dieselbe Rechnung wie der Rückblick', () => {
+    const k = schnittSchluessel('Begrüßung', false)!;
+    expect(schnittAus([ohne(v)]).get(k)).toBeUndefined();
+    expect(schnittAus([mit]).get(k)).toEqual({ sek: 600, n: 1 });
+  });
+
+  it('die „Dauer der Ablaufpunkte“ zählt sie ebenso', () => {
+    const k = schnittSchluessel('Begrüßung', false)!;
+    const zeile = (vt: VerlaufTermin) =>
+      dauerUebersicht([{ terminId: 1, verlauf: vt }]).punkte.find((z) => z.schluessel === k);
+    expect(zeile(ohne(v))).toBeUndefined();
+    expect(zeile(mit)).toMatchObject({ sek: 600, anzahl: 1 });
   });
 });

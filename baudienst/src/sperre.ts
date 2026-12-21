@@ -193,6 +193,8 @@ export interface SperreUmgebung {
   gedaechtnis?: SperrGedaechtnis;
   jetzt?: () => number;
   zufall?: () => string;
+  /** `BAUDIENST_FREIE_ORDNER`: geduldete fremde Ordner in der Wurzel (nie angefasst). */
+  freieOrdner?: readonly string[];
 }
 
 /** Eine gehaltene Sperre. */
@@ -227,8 +229,8 @@ export function toterVorgaenger(ich: Ich, halter: Halter): boolean {
 
 const meldungVon = (e: unknown): string => (e instanceof Error ? e.message : 'unbekannter Fehler');
 
-function fremdPruefen(wurzel: readonly Eintrag[]): void {
-  const fremd = fremdeEintraege(wurzel);
+function fremdPruefen(wurzel: readonly Eintrag[], freieOrdner?: readonly string[]): void {
+  const fremd = fremdeEintraege(wurzel, freieOrdner);
   if (fremd.length > 0)
     throw new Error(
       `${FREMD_MELDUNG}: ${fremd.slice(0, 5).join(', ')}${fremd.length > 5 ? ' …' : ''}.`,
@@ -376,7 +378,7 @@ export async function sperreNehmen(u: SperreUmgebung): Promise<NehmenErgebnis> {
   try {
     // 1. Erst lesen: Fremdes → Abbruch, bevor irgendetwas geschrieben wird.
     const wurzel = await u.sftp.liste('.');
-    fremdPruefen(wurzel);
+    fremdPruefen(wurzel, u.freieOrdner);
     const schreiberDa = wurzel.some((e) => e.name === SCHREIBER && !e.ordner);
 
     // 2. Nehmen – ein Batch.

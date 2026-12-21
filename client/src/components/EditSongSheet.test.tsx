@@ -382,10 +382,20 @@ describe('EditSongSheet – Arrangements (#396)', () => {
     expect(screen.getByDisplayValue('4/4')).toBeTruthy();
   });
 
+  /** Tonart wie beim Transponieren wählen (18.12.2026): Feld „G“ antippen → Fenster → „A“. */
+  const waehleTonartA = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'G' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Tonart wählen' })).getByRole('button', {
+        name: 'A',
+      }),
+    );
+  };
+
   it('schickt beim Speichern nur das geänderte Feld', async () => {
     zeige();
     fireEvent.click(zeile('Akustik'));
-    fireEvent.change(screen.getByDisplayValue('G'), { target: { value: 'A' } });
+    waehleTonartA();
     fireEvent.click(screen.getAllByRole('button', { name: 'Speichern' })[1]);
     await waitFor(() =>
       expect(arrAendernFn).toHaveBeenCalledWith({
@@ -480,11 +490,11 @@ describe('EditSongSheet – Arrangements (#396)', () => {
     arrAendernFn.mockRejectedValue(new Error('Diese Quelle kennt ChurchTools nicht.'));
     zeige();
     fireEvent.click(zeile('Akustik'));
-    fireEvent.change(screen.getByDisplayValue('G'), { target: { value: 'A' } });
+    waehleTonartA();
     fireEvent.click(screen.getAllByRole('button', { name: 'Speichern' })[1]);
     await waitFor(() => expect(screen.getByText(/kennt ChurchTools nicht/)).toBeTruthy());
     // Die Eingabe steht noch da – sie darf nicht verloren gehen (#270).
-    expect(screen.getByDisplayValue('A')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'A' })).toBeTruthy();
   });
 });
 

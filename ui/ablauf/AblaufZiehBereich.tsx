@@ -175,7 +175,8 @@ export function AblaufZiehBereich({
         {/* Über allen Spalten – der Punkt selbst bliebe in seiner Zelle hinter den Nachbarspalten. Im `body`, weil der
             Bereich in einer Tabelle steht (ein `div` in `tbody` wäre kein gültiges HTML). */}
         <BodyPortal>
-          <DragOverlay dropAnimation={null}>
+          {/* Im Vollbild der Musik-App liegt `#root` auf `--ebene-vollflaeche`; das Zieh-Bild (Vorgabe 999) wäre darunter unsichtbar. */}
+          <DragOverlay dropAnimation={null} style={{ zIndex: 'var(--ebene-fenster)' }}>
             {gezogen && (
               <div className={styles.ziehBild}>
                 <Icon name="grip" size={14} />

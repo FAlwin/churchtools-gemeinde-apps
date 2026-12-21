@@ -1,10 +1,64 @@
 // Lied-Menü als Fenster (29.10.2026): Gruppen mit Zeilen, Haarlinie zwischen den Zeilen.
+// Seit OS5 (B3, Entwurf 4) in der Übersicht drei Kacheln, die Ablauf-Leiste, die Anzeige als Reihe und zwei Knöpfe.
 
 .liste {
   display: flex;
   flex-direction: column;
   // Die Zeilen reichen bis an den Rand des Fensterinhalts, damit die Fläche beim Zeigen ganz hinterlegt ist.
   margin: 0 -12px;
+  // Die Kacheln richten sich nach der Breite des Fensters, nicht des Geräts (`@container` unten).
+  container-type: inline-size;
+}
+
+// Tonart · Kapo · Arrangement nebeneinander; ist das Fenster schmal (Handy), steht Arrangement darunter über die volle
+// Breite (Entwurf 4: unter 480 px Bildschirm – das Fenster ist dann rund 420 px breit).
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 12px;
+  margin-bottom: 4px;
+}
+
+@container (max-width: 420px) {
+  .kacheln {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > :last-child {
+      grid-column: 1 / -1;
+      min-height: 64px;
+    }
+  }
+}
+
+// Die Anzeige als eine Reihe (Akkorde & Text · Nur Text · je Datei); lange Dateinamen werden gekürzt, viele brechen um.
+.anzeige {
+  flex-wrap: wrap;
+  padding: 2px 12px 0;
+
+  > button {
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+}
+
+.dateiName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// „Als PDF teilen“ · „Bearbeiten ›“ unten, je die halbe Breite.
+.knoepfe {
+  display: flex;
+  gap: 8px;
+  padding: 0 12px;
+  margin-top: 16px;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 // „Zuletzt gesungen“ ganz oben – eine Auskunft, nicht antippbar (30.10.2026).
@@ -19,18 +73,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gruppe + .gruppe {
+.gruppe {
   margin-top: 10px;
 }
 
 .gruppenTitel {
-  padding: 4px 12px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px 6px;
   font-family: var(--ui);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text3);
+}
+
+// Zusatz hinter dem Gruppentitel („Ablauf · Wie im Text“) – normal geschrieben, nicht in Großbuchstaben.
+.neben {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+// Kürzel-Leiste in einer Gruppe: mit Rand wie die Kacheln.
+.gruppe > [role='group'] {
+  padding: 0 12px;
 }
 
 .zeile {
@@ -106,17 +176,6 @@
   color: var(--text3);
 }
 
-.wertAktiv {
-  flex-shrink: 0;
-  max-width: 50%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--blue-ink);
-}
-
 .haken {
   flex-shrink: 0;
   color: var(--blue);
@@ -138,16 +197,11 @@
   vertical-align: -1px;
 }
 
-// Erklärung unter der Datei-Auswahl (30.10.2026): wo umbenannt und gelöscht wird.
+// Erklärungen unter einer Auswahl (Ablauf-Leiste, „Auf meinem Blatt“).
 .hinweis {
   margin: 10px 12px 0;
   font-family: var(--ui);
   font-size: 13px;
   line-height: 1.45;
   color: var(--text3);
-}
-
-.dokSymbol {
-  color: var(--text3);
-  vertical-align: -2px;
 }

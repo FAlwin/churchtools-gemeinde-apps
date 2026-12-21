@@ -25,6 +25,7 @@ import {
 import {
   laeufeAus,
   prognose,
+  type Korrektur,
   termintagBeginn,
   wirksamerStand,
   type Lauf,
@@ -44,10 +45,15 @@ export interface LiveEingabe {
   stand: LiveStand | null;
   /** Der Live-Verlauf des Termins. */
   verlauf: readonly Wechsel[];
+  /**
+   * Nachgetragene Dauern (`Korrektur`). Sie ändern nur Erledigtes (±, „Warum“, Dauer je Punkt) – Restzeit, Zeitkonto und
+   * Prognose nicht. Live-Ansicht und Bühne („Ablauf“) geben sie beide mit, damit die Dauern überall gleich sind.
+   */
+  korrekturen?: readonly Korrektur[];
   betriebsart: Betriebsart;
   /** Jetzt in der Uhr des **Geräts** (ms). */
   jetzt: number;
-  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrVersatz`). */
+  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrMessung`, `uhrAbgleich`). */
   versatz: number;
   /** Tag des Termins (`JJJJ-MM-TT`, Uhr der Gemeinde). */
   tag: string;
@@ -111,7 +117,7 @@ export function liveSicht(e: LiveEingabe): LiveSicht {
   const titel = e.titel ?? ((p: LivePunkt) => p.title);
   const termintag = termintagBeginn(e.tag, e.zeitzone);
   // Was davor gestartet wurde, zählt nicht (`laeufeAus`); mit den Läufen kommt der wirksame Stand.
-  const { laeufe } = laeufeAus(e.verlauf, { ab: termintag, liste });
+  const { laeufe } = laeufeAus(e.verlauf, { ab: termintag, liste, korrekturen: e.korrekturen });
   const wirksam = wirksamerStand(stand, laeufe);
   // Gerechnet wird in der Uhr von ChurchTools, damit Restzeit und Abweichung auf allen Geräten gleich sind.
   const jetzt = e.jetzt - e.versatz;

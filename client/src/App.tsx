@@ -53,6 +53,7 @@ import { TabBar, type TabId } from './components/TabBar';
 import { VollbildKnopf } from './components/VollbildKnopf';
 import { VollbildImReiter } from './components/VollbildOrt';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
+import { ZurueckVorschlag } from './components/ZurueckVorschlag';
 import { Toast } from './components/Toast';
 import { useToast } from './hooks/useToast';
 import { Coachmarks } from './components/Coachmarks';
@@ -525,40 +526,44 @@ export default function App() {
     // (etwa „abgeschlossen", 09.10.2026) auf dieser Seite nie an. Die Kopie bleibt der Rückfall.
     const frischerTermin = servicesQuery.data?.find((s) => s.id === service.id) ?? service;
     return (
-      <Setlist
-        service={frischerTermin}
-        items={items}
-        isLoading={agendaQuery.isLoading}
-        isError={agendaQuery.isError}
-        onRetry={() => agendaQuery.refetch()}
-        onSelect={(i) => {
-          setSongIndex(i);
-          setView({ type: 'chart', source: 'setlist' });
-        }}
-        onBack={() => setView(null)}
-        isReordering={reorderAgenda.isPending}
-        actions={{
-          reorder: (order, gesehen) =>
-            reorderAgenda.mutateAsync({ order, gesehen }).then(() => undefined),
-          remove: (itemId) =>
-            deleteAgendaItem.mutateAsync(itemId).then((r) => r.wiederherstellen ?? null),
-          restore: (g) => restoreAgendaItem.mutateAsync(g).then(() => undefined),
-          update: (itemId, fields, gesehen) =>
-            updateAgendaItem.mutateAsync({ itemId, fields, gesehen }).then(() => undefined),
-          setVorBeginn: (itemId, vorBeginn) =>
-            setAgendaItemVorBeginn.mutateAsync({ itemId, vorBeginn }).then(() => undefined),
-          setWeggelassen: (itemId, weggelassen) =>
-            setAgendaItemWeggelassen.mutateAsync({ itemId, weggelassen }).then(() => undefined),
-          add: (data) => createAgendaItem.mutateAsync(data).then(() => undefined),
-        }}
-        services={agendaServices.data ?? []}
-        canEdit={darfAblauf(frischerTermin)}
-        // Unbekannt (`undefined`) heißt: kein Hinweis.
-        gruppenVerborgen={caps?.siehtAlleDienstgruppen === false}
-        infoGruppen={caps?.infoGruppen}
-        onAblaufSichtbar={setAblaufSichtbar}
-        vorlagenRechte={vorlagenRechteAus(caps)}
-      />
+      <>
+        <Setlist
+          service={frischerTermin}
+          items={items}
+          isLoading={agendaQuery.isLoading}
+          isError={agendaQuery.isError}
+          onRetry={() => agendaQuery.refetch()}
+          onSelect={(i) => {
+            setSongIndex(i);
+            setView({ type: 'chart', source: 'setlist' });
+          }}
+          onBack={() => setView(null)}
+          isReordering={reorderAgenda.isPending}
+          actions={{
+            reorder: (order, gesehen) =>
+              reorderAgenda.mutateAsync({ order, gesehen }).then(() => undefined),
+            remove: (itemId) =>
+              deleteAgendaItem.mutateAsync(itemId).then((r) => r.wiederherstellen ?? null),
+            restore: (g) => restoreAgendaItem.mutateAsync(g).then(() => undefined),
+            update: (itemId, fields, gesehen) =>
+              updateAgendaItem.mutateAsync({ itemId, fields, gesehen }).then(() => undefined),
+            setVorBeginn: (itemId, vorBeginn) =>
+              setAgendaItemVorBeginn.mutateAsync({ itemId, vorBeginn }).then(() => undefined),
+            setWeggelassen: (itemId, weggelassen) =>
+              setAgendaItemWeggelassen.mutateAsync({ itemId, weggelassen }).then(() => undefined),
+            add: (data) => createAgendaItem.mutateAsync(data).then(() => undefined),
+          }}
+          services={agendaServices.data ?? []}
+          canEdit={darfAblauf(frischerTermin)}
+          // Unbekannt (`undefined`) heißt: kein Hinweis.
+          gruppenVerborgen={caps?.siehtAlleDienstgruppen === false}
+          infoGruppen={caps?.infoGruppen}
+          onAblaufSichtbar={setAblaufSichtbar}
+          vorlagenRechte={vorlagenRechteAus(caps)}
+        />
+        {/* Nach dem dritten „← Ablauf“ im Liedblatt: einmal der Vorschlag, den Doppeltipp einzuschalten (21.12.2026). */}
+        <ZurueckVorschlag />
+      </>
     );
   }
 
@@ -758,6 +763,8 @@ export default function App() {
       </VollbildImReiter.Provider>
       {handy && reiter}
       <Toast message={toast} />
+      {/* Aus der Liederliste („← Lieder“) landet man hier – derselbe Vorschlag wie im Ablauf. */}
+      <ZurueckVorschlag />
       {tab === 'termine' && tourActive && (
         <Coachmarks
           steps={TERMINE_STEPS}

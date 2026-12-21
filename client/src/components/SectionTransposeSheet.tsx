@@ -19,6 +19,11 @@ const MAX = 11;
 /**
  * Einzelne Abschnitte (Vers/Chorus/…) zusätzlich transponieren (Issue #16).
  * Der Versatz gilt relativ zur aktuellen Lied-Tonart und wird pro Lied gespeichert.
+ *
+ * **Je Teil, nicht je Stelle im Ablauf** (Alwin, 18.12.2026, OS5): Ein Chorus, der dreimal gesungen wird, wird überall
+ * verschoben – die Liste zeigt deshalb die Teile, wie sie im Text stehen (`sections` aus `parseChordPro`, Index = Stelle im
+ * Original, dieselbe wie `sectionSemitones[sec.index]` in `chordPdf`). Soll nur eine Stelle anders klingen, bekommt das
+ * Lied dafür einen eigenen Teil („Chorus 2“) im Notenblatt-Editor; darauf weist der Hinweis unten hin.
  */
 export function SectionTransposeSheet({
   sections,
@@ -37,7 +42,7 @@ export function SectionTransposeSheet({
   return (
     <Sheet title="Abschnitte transponieren" onClose={onClose} knoepfe={null} zurueck={zurueck}>
       <div className={styles.hint}>
-        Verschiebt einzelne Abschnitte zusätzlich zur Lied-Tonart (z. B. letzter Chorus +1).
+        Verschiebt einzelne Teile zusätzlich zur Lied-Tonart – überall, wo der Teil gesungen wird.
       </div>
       <div className={styles.list}>
         {sections.length === 0 ? (
@@ -79,6 +84,10 @@ export function SectionTransposeSheet({
           Alle zurücksetzen
         </button>
       )}
+      <div className={`${styles.hint} ${styles.hintUnten}`}>
+        Soll nur eine Stelle anders klingen, etwa der letzte Chorus: im Notenblatt einen eigenen
+        Teil anlegen („Chorus 2“) und den hier verschieben.
+      </div>
     </Sheet>
   );
 }

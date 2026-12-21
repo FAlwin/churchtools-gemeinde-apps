@@ -7,7 +7,7 @@ import type { Option } from '@ui/bedienung/OptionWaehlen';
 import { itemLabel } from '@shared/ct/ablaufZeile';
 import { tagMonat } from '@shared/ct/datum';
 import { kontoText, liveListe, restText } from '@shared/ct/liveAgenda';
-import { ausnahmeSetzen, termintagBeginn, type Ausnahme } from '@shared/ct/liveVerlauf';
+import { ausnahmeSetzen, termintagBeginn } from '@shared/ct/liveVerlauf';
 import {
   rueckblickAus,
   schnittSchluessel,
@@ -19,7 +19,8 @@ import { VERLAUF_VERWEIGERT } from '@shared/dienstplan/liveVerlaufSpeicher';
 import type { CtAgendaItem } from '@shared/ct/typen';
 import { uhrText } from '@shared/ct/zeit';
 import type { MeineAnzeige } from './meineAnzeige';
-import { schreibeAusnahmen } from './ladeVerlauf';
+import { schreibeAusnahmen, schreibeKorrekturen } from './ladeVerlauf';
+import { DauerNachtragen } from './DauerNachtragen';
 import styles from './Rueckblick.module.scss';
 
 const NICHT_GESPEICHERT = 'Die Markierung ließ sich nicht speichern. Bitte noch einmal versuchen.';
@@ -48,6 +49,9 @@ function PlusMinus({ sek }: { sek: number | null }) {
  * (`schreibeAusnahmen`); die Zeile bleibt stehen, trägt das Etikett „nicht im Schnitt“ und zählt nicht für „Ø bisher“ und
  * die größten Abweichungen.
  *
+ * **Dauer nachtragen** (Alwin 21.12.2026, dieselben Rechte wie oben): „⋯“ je Zeile öffnet das Fenster `DauerNachtragen`; die
+ * Zeile trägt danach das Etikett „nachgetragen“, Beginn, ± und „Ø bisher“ rechnen mit der eingetragenen Dauer.
+ *
  * **Nicht gemessene Punkte** (Alwin 03.12.2026: vor dem Termintag gestartet, überlang, durchgeklickt – siehe `liveVerlauf.ts`)
  * bleiben als Zeile stehen, zeigen aber „–“ statt ±; „Gelaufen“ bleibt.
  */
@@ -60,8 +64,9 @@ export function Rueckblick({
   schnitt,
   darfAusnehmen,
   anzeige,
-  onAusnahmen,
+  onVerlauf,
   schreiben = schreibeAusnahmen,
+  korrekturenSchreiben = schreibeKorrekturen,
 }: {
   terminId: number;
   tag: string;
@@ -73,13 +78,21 @@ export function Rueckblick({
   /** Darf man Punkte und Termine aus dem Schnitt nehmen? (Wer planen darf; ohne: kein „⋯“.) */
   darfAusnehmen: boolean;
   anzeige: Pick<MeineAnzeige, 'rueckblick' | 'spalteSchnitt' | 'spalteAbweichung'>;
-  /** Die Markierungen dieses Termins haben sich geändert (nachgelesen) – der Aufrufer hält sie. */
-  onAusnahmen: (ausnahmen: Ausnahme[]) => void;
+  /**
+   * Der Verlauf dieses Termins hat sich geändert (Markierung oder nachgetragene Dauer, nachgelesen) – der Aufrufer hält ihn.
+   * Immer der ganze nachgelesene Stand, damit nichts von dem anderen verloren geht.
+   */
+  onVerlauf: (neu: VerlaufTermin) => void;
   schreiben?: typeof schreibeAusnahmen;
+  korrekturenSchreiben?: typeof schreibeKorrekturen;
 }) {
   const handy = useMedienAbfrage(HANDY_BREITE);
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Die Zeile, deren Fenster „Dauer nachtragen“ offen ist. */
+  const [nachtragenZeile, setNachtragenZeile] = useState<RueckblickZeile | null>(null);
+  const liste = useMemo(() => liveListe(items, terminId), [items, terminId]);
+  const ab = termintagBeginn(tag, zeitzone);
   // Dieselbe Bezeichnung wie in der Live-Liste („Lied – Halleluja“): `itemLabel`, nicht nachgebaut.
   const bezeichnung = useMemo(() => {
     const nachId = new Map(items.map((i) => [i.id, itemLabel(i)]));
@@ -87,8 +100,8 @@ export function Rueckblick({
   }, [items]);
   const rb = useMemo(
     // Läufe, die vor 0:00 des Termintags begannen, zählen nicht (Alwin 03.12.2026): Der Termintag kommt von hier.
-    () => rueckblickAus(liveListe(items, terminId), verlauf, termintagBeginn(tag, zeitzone)),
-    [items, terminId, verlauf, tag, zeitzone],
+    () => rueckblickAus(liste, verlauf, ab),
+    [liste, verlauf, ab],
   );
   // Die Punkte in den Abschnitten des Ablaufs – ein Band je Überschrift, die Punkte hat.
   const abschnitte = useMemo(() => {
@@ -117,7 +130,8 @@ export function Rueckblick({
     );
     try {
       const r = neu ? await schreiben(terminId, [neu]) : null;
-      if (r?.ok) onAusnahmen(r.ausnahmen);
+      if (r?.ok)
+        onVerlauf({ wechsel: r.wechsel, ausnahmen: r.ausnahmen, korrekturen: r.korrekturen });
       else setFehler(r?.grund === 'kein-recht' ? VERLAUF_VERWEIGERT : NICHT_GESPEICHERT);
     } catch {
       setFehler(NICHT_GESPEICHERT);
@@ -153,6 +167,12 @@ export function Rueckblick({
             gesperrt: laeuft,
             onClick: () => void setzen(z.punkt.id, !z.ausgenommen),
           },
+          {
+            label: 'Dauer nachtragen …',
+            symbol: <Icon name="pencil" size={16} />,
+            gesperrt: laeuft,
+            onClick: () => setNachtragenZeile(z),
+          },
         ]
       : [];
     return (
@@ -165,6 +185,11 @@ export function Rueckblick({
           <span className={styles.name}>{bezeichnung(z.punkt)}</span>
           {z.ausgenommen && (
             <Etikett title="Dieser Punkt zählt nicht für „Ø bisher“.">nicht im Schnitt</Etikett>
+          )}
+          {z.nachgetragen && (
+            <Etikett title="Die Dauer ist nachgetragen – in ChurchTools steht sie, wie geklickt.">
+              nachgetragen
+            </Etikett>
           )}
         </span>
         <span role="presentation" className={styles.meta}>
@@ -286,6 +311,21 @@ export function Rueckblick({
           „Ø bisher“ zählt gleichnamige Punkte aller Termine mit Rückblick; alle Lieder zählen
           zusammen als „Lied“.
         </p>
+      )}
+      {nachtragenZeile && (
+        <DauerNachtragen
+          punkt={nachtragenZeile.punkt}
+          titel={bezeichnung(nachtragenZeile.punkt)}
+          terminId={terminId}
+          verlauf={verlauf.wechsel}
+          optionen={{ ab, liste, korrekturen: verlauf.korrekturen }}
+          zeitzone={zeitzone}
+          schreiben={korrekturenSchreiben}
+          onGespeichert={(r) =>
+            onVerlauf({ wechsel: r.wechsel, ausnahmen: r.ausnahmen, korrekturen: r.korrekturen })
+          }
+          onSchliessen={() => setNachtragenZeile(null)}
+        />
       )}
     </section>
   );

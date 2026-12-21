@@ -1,5 +1,8 @@
 import type { SetlistSong } from '@shared/types/index';
+import { useState } from 'react';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ChordChart } from '../pages/ChordChart';
+import { ZurueckVorschlag } from '../components/ZurueckVorschlag';
 
 /**
  * NUR Entwicklung (?demo=chart): mountet ChordChart mit mehreren Testliedern (ohne CT-Login),
@@ -88,8 +91,8 @@ const LANG: SetlistSong[] = [
 
 /**
  * `?demo=chart&lied=ablauf`: zwei Lieder mit eigenem Ablauf (`{flow: …}`, #1216), das erste mit einer Version – zum Prüfen von
- * „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen, Vorgabe und Wahl je Lied) und „Lied-Menü › Bearbeiten ›
- * Ablauf“.
+ * „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen, Vorgabe und Wahl je Lied) und „Lied-Menü › Ablauf
+ * (Mehr ›) › Ablauf ändern …“.
  */
 const ABLAUF: SetlistSong[] = [
   {
@@ -181,12 +184,23 @@ Zweite Zeile vier`,
 
 export function DemoChart() {
   const lied = new URLSearchParams(window.location.search).get('lied');
+  // „Zurück“ (Knopf oder Doppeltipp, 21.12.2026) führt auf eine Ersatz-Seite – dort erscheint auch der Vorschlag.
+  const [zu, setZu] = useState(false);
+  if (zu) {
+    return (
+      <div style={{ padding: 24 }}>
+        <p>Demo – hier wäre der Ablauf.</p>
+        <TextKnopf onClick={() => setZu(false)}>Lied wieder öffnen</TextKnopf>
+        <ZurueckVorschlag />
+      </div>
+    );
+  }
   return (
     <ChordChart
       songs={lied === 'lang' ? LANG : lied === 'ablauf' ? ABLAUF : lied === 'ccli' ? CCLI : SONGS}
       startIndex={0}
       kopf={{ titel: 'Demo – Liedblatt', zurueckZiel: 'Ablauf' }}
-      onBack={() => undefined}
+      onBack={() => setZu(true)}
       canEditSong
     />
   );

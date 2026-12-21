@@ -14,15 +14,15 @@ entsprechend verschoben.
 
 1. Ein Lied öffnen.
 2. Oben auf den **Liedtitel** tippen.
-3. Auf **Transponieren** tippen, im Fenster „Tonart wählen" eine Tonart zwei Halbtöne höher wählen
+3. Die Kachel **Tonart** antippen, im Fenster „Tonart wählen" eine Tonart zwei Halbtöne höher wählen
    (z. B. von G nach A) und das Menü schließen.
 4. Wieder auf den Titel tippen.
-5. Bei **Kapo** die 2 wählen und schließen.
+5. Die Kachel **Kapo** antippen, mit **+** auf „Bund 2“ stellen und das Fenster schließen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** kritisch
-- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/SongMenu.tsx`, `client/src/utils/chartSettings.ts`, `shared/lieder/transpose.ts`, `client/src/components/KeyPicker.tsx`, `client/src/components/CapoPicker.tsx`, `ui/lied/chordPdf.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/utils/activeSongView.ts`, `client/src/components/ChartOverlays.tsx`
+- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/SongMenu.tsx`, `client/src/utils/chartSettings.ts`, `shared/lieder/transpose.ts`, `client/src/components/KeyPicker.tsx`, `client/src/components/KapoSeite.tsx`, `ui/lied/chordPdf.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/utils/activeSongView.ts`, `client/src/components/ChartOverlays.tsx`
 - **Automatisiert:** teilweise – `shared/lieder/transpose.test.ts`, `client/src/hooks/useSongSettings.test.tsx`
   und seit #314 `client/src/utils/activeSongView.test.ts` (Kapo wird ABGEZOGEN – „klingt A, Kapo 2 →
   Griff G"; dazu die Info-Zeile im Kopf)
@@ -113,10 +113,10 @@ bleibt vollständig.
 ist wieder alles einheitlich.
 
 1. Ein Lied öffnen, oben auf den **Liedtitel** tippen.
-2. **Abschnitte transponieren** wählen.
+2. Die Kachel **Tonart** antippen, darunter **Einzelne Abschnitte** › **Abschnitte transponieren** wählen (seit OS5).
 3. Beim **Refrain** auf +2 stellen, die Verse auf 0 lassen.
 4. Schließen und das Blatt ansehen.
-5. Wieder in **Abschnitte transponieren** gehen.
+5. Wieder in **Abschnitte transponieren** gehen (Tonart › Einzelne Abschnitte).
 6. Den Refrain zurück auf **0** stellen und schließen.
 
 <details><summary>Technisches</summary>
@@ -223,7 +223,7 @@ hängt – auch Dateien, die die App sonst nirgends zeigt (z. B. eine MP3).
 2. **Herunterladen:** Eine Zeile antippen → auf dem iPad öffnet sich das Teilen-Menü, am Rechner
    wird geladen. Die Datei ist vollständig und lässt sich öffnen.
 3. **Hochladen:** „Datei hinzufügen …", ein PDF wählen → es erscheint in der Liste **und** im
-   Lied-Menü unter „Anzeige“ → „Datei ›“ als weitere Datei (bei nur einer Datei steht sie direkt neben „Datei“).
+   Lied-Menü unter „Anzeige“ als weitere Datei in der Reihe (mit Symbol und Namen).
 4. **Gleicher Name:** Dieselbe Datei nochmal wählen → Warnung, dass ChurchTools **nicht ersetzt**
    und sie danach zweimal daliegt. Abbrechen → nichts passiert.
 5. **Zu groß:** Eine Datei über 50 MB wählen → Meldung **bevor** etwas übertragen wird.
@@ -590,7 +590,8 @@ Kopfzeilen sind aus dem Notenblatt verschwunden, `{key}` ist noch da.
    lässt sie im Notenblatt.
 6. **Neues Lied mit SongSelect-Notenblatt**: Danach hat das Lied in ChurchTools Tempo und Takt (wenn vorher leer),
    im Notenblatt fehlen die Kopfzeilen bis auf `{key}`.
-7. **Tonart umstellen (#1235):** Liedinfo › Tonart von E auf F ändern und das Feld verlassen (oder Enter) → Frage
+7. **Tonart umstellen (#1235):** Liedinfo › Tonart antippen → Fenster „Tonart wählen“ (wie beim Transponieren, seit
+   18.12.2026 statt Eintippen) → F → Frage
    „Akkorde nach F transponieren?“ (blauer Knopf). **Transponieren:** Alle Akkorde und `{key}` stehen sofort in F (in
    b-Tonarten mit b, wie die Akkord-Leiste: „Bb“ statt „A#“), der Kopf sagt „Tonart F“, Rückgängig nimmt es zurück.
    **Nur Tonart:** Der Text bleibt in E. Für denselben Wert wird nicht noch einmal gefragt. Speichern → das Liedblatt
@@ -660,28 +661,31 @@ Format-Menü hatte) und abgesetzt „Nur für andere Programme“. Im Text sind 
 zu bearbeiten; Handy hochkant und iPad. Ein zweites Konto ohne dieses Recht.
 
 **Das muss passieren:** Das gewählte Lied in der Leiste noch einmal antippen → ein Fenster **in der Mitte**, egal
-welches Lied gewählt ist (vorher klappte es unter dem Lied auf und wanderte mit). Oben der Liedtitel, darunter die
-Gruppen **Tonart** (Transponieren · „Kapo · Abschnitte ›“), **Anzeige** (Akkorde & Text · Nur Text · „Datei“),
-**Version** (die gewählte Fassung ›), **Bearbeiten** („Ablauf ändern“ · „Notenblatt bearbeiten“ · „Eigene Version anlegen“ ·
-„Dateien verwalten“ · „Lied und Arrangements …“, seit #1231) und
-**Teilen** („Als PDF teilen“).
+welches Lied gewählt ist (vorher klappte es unter dem Lied auf und wanderte mit). Oben der Liedtitel, darunter seit
+OS5 (18.12.2026) die Kacheln **Tonart** · **Kapo** · **Arrangement**, die Ablauf-Kürzel (Mehr ›), **Anzeige** (Akkorde &
+Text · Nur Text · jede Datei) und unten **Als PDF teilen** und **Bearbeiten ›** („Notenblatt bearbeiten“ · „Eigene
+Version anlegen“ · „Dateien verwalten“ · „Lied und Arrangements …“, seit #1231). Kacheln, Kürzel und Abschnitte prüft
+TF-CHART-27.
 
-1. „Kapo · Abschnitte ›“ → Unterseite mit „‹“ vor dem Titel; **‹** führt zurück, das Fenster bleibt offen.
-2. **Transponieren** → das Fenster schließt, die Tonart-Auswahl öffnet (ebenfalls in der Mitte).
-3. Unter **Version ›** ein anderes Arrangement bzw. eine andere Version wählen → das Blatt wechselt, das Fenster ist
-   zu; beim nächsten Öffnen steht die Wahl in der Übersicht.
-4. „Datei“ → das PDF wählen (bei mehreren Dateien über „Datei ›“) → das PDF wird gezeigt; in der Übersicht steht sein
-   Name rechts in Blau.
-5. Beim PDF: Unter **Tonart** steht nur **Kapo** (direkt, ohne Unterseite), die Gruppe **Version** fehlt, unter
-   **Bearbeiten** stehen „Dateien verwalten“ und „Lied und Arrangements …“ direkt (kein Editor).
+1. **Bearbeiten ›** → Unterseite mit „‹“ vor dem Titel; **‹** führt zurück, das Fenster bleibt offen.
+2. Kachel **Tonart** → das Fenster schließt, die Tonart-Auswahl öffnet (ebenfalls in der Mitte).
+3. Kachel **Arrangement** → ein anderes Arrangement bzw. eine andere Version wählen → das Blatt wechselt, das Fenster
+   ist zu; beim nächsten Öffnen steht die Wahl in der Kachel.
+4. Unter **Anzeige** das PDF wählen → das PDF wird gezeigt; beim nächsten Öffnen ist es in der Reihe gewählt.
+5. Beim PDF: Die Tonart-Kachel ist nur eine Anzeige (ein PDF lässt sich nicht transponieren), **Kapo** bleibt
+   antippbar, die Ablauf-Kürzel fehlen, die Arrangement-Kachel nennt keine Version, unter **Bearbeiten ›** stehen nur
+   „Dateien verwalten“ und „Lied und Arrangements …“ (kein Editor).
 6. Beim Original: **Eigene Version anlegen** → der Editor öffnet für eine neue Fassung. Bei einer benannten Version
    heißt der Eintrag **Version bearbeiten**, rechts ihr Name. **Notenblatt bearbeiten** (Untertitel „Text des
    Liedes“) öffnet immer das **Original** des gezeigten Arrangements – auch wenn gerade eine eigene Version gezeigt wird
    (#1231). „Lied und Arrangements …“ trägt den Untertitel „Name, Tonart, Autor, CCLI“.
-7. **Ohne** Bearbeitungsrecht: keine Gruppe **Bearbeiten**, „Als PDF teilen“ bleibt.
+7. **Ohne** Bearbeitungsrecht: kein **Bearbeiten ›**, „Als PDF teilen“ bleibt.
 8. Daneben tippen und X schließen, ohne etwas zu ändern. Unten steht kein „Schließen“ (seit 02.11.2026).
-9. Aus dem Lied-Menü **Transponieren**, **Kapo**, **Abschnitte**, **Dateien verwalten** und **Lied und Arrangements …** öffnen:
-   Jedes Fenster hat „‹“ vor dem Titel → zurück ins Lied-Menü; das X schließt ganz. In „Stammdaten“ ein Arrangement
+9. Aus dem Lied-Menü **Tonart**, **Kapo**, **Dateien verwalten** und **Lied und Arrangements …** öffnen:
+   Jedes Fenster hat „‹“ vor dem Titel → zurück ins Lied-Menü, und zwar dorthin, wo man war (Tonart/Kapo → Übersicht,
+   Dateien/Lied und Arrangements → „Bearbeiten“, „Ablauf ändern …“ → Seite Ablauf); das X schließt ganz. Neu geöffnet
+   beginnt das Menü wieder auf der Übersicht. **Abschnitte transponieren**
+   (aus „Tonart wählen“) führt mit „‹“ zurück zu „Tonart wählen“. In „Stammdaten“ ein Arrangement
    öffnen → „‹“ und „Abbrechen“ führen zurück zu den Stammdaten, das X schließt beide. In „Dateien verwalten“ beim
    Stift einer Version steht unter dem Feld „Datei in ChurchTools: …“ mit dem künftigen Dateinamen.
 10. Liederheft › **Neues Lied** → „Selbst eintippen“ → im Formular führt „‹“ zurück zur Suche.

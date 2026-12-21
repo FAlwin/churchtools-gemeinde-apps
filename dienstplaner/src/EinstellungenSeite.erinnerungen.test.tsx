@@ -83,6 +83,7 @@ const stand = (inhalt: AbfragenInhalt = mitMails(), v: number | null = null): Ab
 
 const betriebsartStand = (): EinstellungenStand => ({
   betriebsart: STANDARD_BETRIEBSART,
+  leitungSteuert: true,
   gespeichert: null,
   unlesbar: false,
   fehler: null,

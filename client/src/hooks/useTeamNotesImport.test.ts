@@ -28,10 +28,14 @@ vi.mock('../services/teamNotes', () => ({
   loadViewMirror: (...a: unknown[]) => loadViewMirror(...a),
   clearViewMirror: () => clearViewMirror(),
 }));
-vi.mock('../services/annotations', () => ({ pushField: vi.fn() }));
+// Der Import kopiert seit 21.12.2026 über `anmerkungenKopieren` – der echte Dienst, das Netz ist abgeklemmt
+// (`fetch` im `beforeEach`).
 vi.mock('../services/userSettings', () => ({ pushSetting: vi.fn() }));
 const mergeStrokes = vi.fn();
-vi.mock('../utils/strokes', () => ({ mergeStrokes: (...a: unknown[]) => mergeStrokes(...a) }));
+vi.mock('../utils/strokes', () => ({
+  mergeStrokes: (...a: unknown[]) => mergeStrokes(...a),
+  stricheEinpassen: vi.fn(),
+}));
 
 const { useTeamNotesImport } = await import('./useTeamNotesImport');
 
@@ -77,6 +81,7 @@ beforeEach(() => {
   getSettingsOf.mockResolvedValue({});
   loadViewMirror.mockResolvedValue(undefined);
   mergeStrokes.mockResolvedValue('data:vereint');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
 });
 
 afterEach(() => {

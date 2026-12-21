@@ -372,3 +372,37 @@ dem großen iPad bleibt die gewohnte eine Spalte.
 - **Historie:** #633 (gemessen 19.10.2026: Leiste 507 px hoch bei 375 px Bildschirmhöhe)
 
 </details>
+
+### TF-ANNO-16 · Anmerkungen aus einer anderen Version oder Datei übernehmen
+
+**Das muss passieren:** Eigene Anmerkungen einer anderen Version, Darstellung oder einer hochgeladenen Datei desselben
+Lieds lassen sich auf das gezeigte Blatt übernehmen – Seite für Seite, nach einer Rückfrage. Vorhandene Anmerkungen
+werden nie stillschweigend überschrieben, die Quelle bleibt unverändert.
+
+1. Ein Lied mit hochgeladenem Bild oder PDF öffnen, im Lied-Menü das **Dokument** anzeigen und darauf etwas malen
+   und einen Text setzen.
+2. Zurück auf die **Akkorde** schalten. Lied-Menü öffnen: Bei „Anzeige“ steht rechts **„Anmerkungen übernehmen ›“**.
+   Bei einem Lied ohne andere Anmerkungen fehlt der Eintrag.
+3. Antippen: Unter „Dateien · nur auf diesem Gerät“ steht die Datei. Antippen: Die Rückfrage zeigt „Seite 1 → 1“,
+   den Hinweis auf das Lasso und – auf leerem Blatt – keine Wahl „Dazulegen | Ersetzen“.
+4. **Übernehmen**: Striche und Text stehen auf dem Akkordblatt, kleiner eingepasst. In der Meldung **Rückgängig**:
+   alles ist wieder weg. Noch einmal übernehmen und mit dem Lasso zurechtschieben.
+5. Auf einer Version (z. B. „Original“) etwas malen, auf eine andere Version wechseln, die schon Anmerkungen hat,
+   und übernehmen: Jetzt erscheint die Wahl **Dazulegen | Ersetzen**, vorausgewählt Dazulegen. Dazulegen: beides steht
+   da. Die Quelle (Original) ist unverändert.
+6. Am **Original** im Lied-Menü › Ablauf › „Ablauf ändern …“ speichern: Die Meldung sagt, dass die Anmerkungen am
+   Original liegen, und bietet **„Übernehmen …“** an. Antippen: Die Rückfrage öffnet direkt mit dem Original.
+7. Im **Scroll-Modus** (Einstellungen › Liedansicht: Scrollen) dasselbe einmal: Die Anmerkungen stehen danach auch auf
+   der langen Seite.
+8. Ein zweites Gerät öffnen: Übernommene Anmerkungen auf einem Akkordblatt sind dort ebenfalls da (Konto).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/components/AnmerkungenUebernehmenFenster.tsx`, `client/src/hooks/useAnmerkungenUebernehmen.ts`, `client/src/utils/anmerkungenUebernehmen.ts`, `client/src/services/annotations.ts`, `client/src/utils/chartPageKeys.ts`, `client/src/components/SongMenu.tsx`, `client/src/pages/ChordChart.tsx`
+- **Automatisiert:** teilweise – `anmerkungenUebernehmen.test.ts` (Quellen, Seiten, Einpassen), `annotations.kopieren.test.ts`
+  (Dazulegen/Ersetzen/Rückgängig), `chartPageKeys.test.ts` (Ziel = A4-Seiten auch hinter der Rolle),
+  `AnmerkungenUebernehmenFenster.test.tsx`, `SongMenu.test.tsx`. Aussehen, Lasso und zweites Gerät bleiben von Hand.
+- **Historie:** Alwins Notiz vom 20.12.2026 (Anmerkungen weg nach „Ablauf ändern“; Notizen vom Bild aufs ChordPro)
+
+</details>

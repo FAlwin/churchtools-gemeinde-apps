@@ -35,12 +35,18 @@ export const BETRIEBSART_WAHL: {
   },
 ];
 
+/** Der Schalter „Leitungen klicken weiter“ (Alwin 21.12.2026) – Regel `darfLiveLeiten`/`darfLiveSteuernMit`. */
+export const LEITUNG_STEUERT = {
+  label: 'Auch Leitungen und Verantwortliche klicken weiter',
+  kurz: 'Ohne eingeteilt zu sein: die Verantwortlichen des Termins und wer einen Dienst mit „Live-Agenda steuern“ an diesem Termin planen darf.',
+} as const;
+
 /** „Wie funktioniert das?“ zur Live-Ansicht (EO-3): für wen es gilt, wer weiterklicken darf und was die drei Arten tun. */
 export const LIVE_ERKLAERUNG: readonly ErklaerungPunkt[] = [
   { wort: 'Gilt für', text: 'alle. Ändern dürfen Planer.' },
   {
     wort: 'Weiterklicken',
-    text: 'Wer weiterklicken darf, steht in ChurchTools am Dienst („Erlaubt, die Live-Agenda zu steuern“).',
+    text: 'Wer in einem Dienst eingeteilt ist, der in ChurchTools „Erlaubt, die Live-Agenda zu steuern“ hat. Mit dem Schalter darunter auch die Verantwortlichen des Termins und wer einen solchen Dienst an diesem Termin planen darf (Planer der Dienstgruppe, Leitung der Gruppe des Dienstes) – nur hier im Dienstplaner, in der Live-Agenda von ChurchTools nicht.',
   },
   ...BETRIEBSART_WAHL.map((w) => ({ wort: w.label, text: w.erklaerung })),
 ];

@@ -22,7 +22,9 @@ export type ChartFenster =
   | 'stammdaten'
   // Original-Notenblatt direkt aus dem Lied-Menü (#1231, Entwurf A).
   | 'notenblatt'
-  | 'ablauf';
+  | 'ablauf'
+  // Anmerkungen aus einer anderen Version oder Datei übernehmen (21.12.2026).
+  | 'anmerkungen';
 
 /** Was aus dem einen Feld für Kopfzeile und Overlays folgt – rein, damit es ohne React prüfbar ist. */
 export function fensterAnsicht(overlay: ChartFenster) {
@@ -33,7 +35,8 @@ export function fensterAnsicht(overlay: ChartFenster) {
       overlay === 'files' ||
       overlay === 'stammdaten' ||
       overlay === 'notenblatt' ||
-      overlay === 'ablauf'
+      overlay === 'ablauf' ||
+      overlay === 'anmerkungen'
         ? null
         : overlay,
     offenesWerkzeug:
@@ -50,7 +53,8 @@ export function fensterAnsicht(overlay: ChartFenster) {
       overlay === 'files' ||
       overlay === 'stammdaten' ||
       overlay === 'notenblatt' ||
-      overlay === 'ablauf',
+      overlay === 'ablauf' ||
+      overlay === 'anmerkungen',
   };
 }
 

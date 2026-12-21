@@ -192,19 +192,29 @@ const merkSchema = z.object({
 
 /** Der Text der Merkliste – `null`, wenn er nicht in einen Wert passt (dann nicht schreiben, nie still kürzen). */
 export function merkText(m: Merkliste): string | null {
-  const text = JSON.stringify({
+  const text = JSON.stringify(merkInhalt(m));
+  return text.length <= MAX_ZEICHEN ? text : null;
+}
+
+/** Die Merkliste in ihrer gespeicherten Form – dieselbe in der Ablage und im Spiegel der Brücke. */
+export function merkInhalt(m: Merkliste) {
+  return {
     ...MERK_ART,
     terminId: m.terminId,
     kennung: m.kennung,
     playlist: m.playlist,
     e: m.eintraege.map((x) => ({ u: x.uuid, k: x.key, g: x.gesendet })),
-  });
-  return text.length <= MAX_ZEICHEN ? text : null;
+  };
 }
 
 /** Eine Merkliste aus einem Wert – `null`, wenn er nicht von uns ist. */
 export function merkAus(wert: Wert): Merkliste | null {
-  const s = merkSchema.safeParse(inhaltAus<unknown>(wert, MERK_ART.art, MERK_ART.fassung));
+  return merkAusInhalt(inhaltAus<unknown>(wert, MERK_ART.art, MERK_ART.fassung));
+}
+
+/** Eine Merkliste aus dem gelesenen Inhalt (Ablage oder Spiegel der Brücke) – `null`: nicht in unserer Form. */
+export function merkAusInhalt(inhalt: unknown): Merkliste | null {
+  const s = merkSchema.safeParse(inhalt);
   if (!s.success) return null;
   return {
     terminId: s.data.terminId,

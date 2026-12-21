@@ -297,7 +297,13 @@ describe('fremde Werte in derselben Kategorie bleiben unberührt', () => {
   it('Abfragen werden vom Betriebsart-Speichern nicht berührt – beide lesen ihr eigenes', async () => {
     const { s, p } = aufbau();
     await speichern(p, null);
-    const r = await einstellungenSpeichern(p, modul, { betriebsart: 'immer-uhr' }, ALEX, null);
+    const r = await einstellungenSpeichern(
+      p,
+      modul,
+      { betriebsart: 'immer-uhr', leitungSteuert: true },
+      ALEX,
+      null,
+    );
     expect(r).toMatchObject({ ok: true, daten: { version: 1 } });
     expect(s.werte).toHaveLength(2);
     expect((await lesen(p)).inhalt).toEqual(INHALT);

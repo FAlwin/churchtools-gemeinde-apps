@@ -55,6 +55,12 @@
   }
 }
 
+// Der leisere zweite Knopf („Nein danke“): weiß statt blau, nicht fett.
+.nebenAktion {
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 500;
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

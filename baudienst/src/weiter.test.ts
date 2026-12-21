@@ -35,6 +35,16 @@ describe('weiter – die Angehalten-Marke löschen', () => {
     expect(ws.dateien.has(ANGEHALTEN)).toBe(true);
   });
 
+  it('ein freier Ordner (BAUDIENST_FREIE_ORDNER) bricht nicht ab und wird nicht berührt; ohne Einstellung ist er fremd', async () => {
+    const ws = webspace().datei(ANGEHALTEN, MARKE).datei('gebetswoche/index.php', '<?php');
+    expect((await weiterMachen({ sftp: ws })).ergebnis).toBe('abgebrochen');
+    expect(ws.schreibend).toEqual([]);
+    const r = await weiterMachen({ sftp: ws, freieOrdner: ['gebetswoche'] });
+    expect(r.ergebnis).toBe('fortgesetzt');
+    expect(ws.schreibend).toEqual([`rm ${ANGEHALTEN}`]);
+    expect(ws.text('gebetswoche/index.php')).toBe('<?php');
+  });
+
   it('ein Ordner namens .angehalten ist fremd und wird nicht angefasst', async () => {
     const ws = webspace().ordner(ANGEHALTEN);
     const r = await weiterMachen({ sftp: ws });

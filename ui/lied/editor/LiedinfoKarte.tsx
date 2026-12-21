@@ -4,6 +4,7 @@ import type { LiedinfoFeld, LiedinfoVergleich } from '@shared/ct/liedinfo';
 import { liedinfoUebernehmen, liedinfoWert, type LiedinfoFormular } from '../liedinfoFormular';
 // Die Feld-Stile direkt aus dem Modul der Stammdaten-Felder: dieselbe Sorte Eingabe, dasselbe Aussehen.
 import feld from '../SongFields.module.scss';
+import { TonartFeld } from '../TonartFeld';
 import styles from './LiedinfoKarte.module.scss';
 
 interface Props {
@@ -40,7 +41,10 @@ export function LiedinfoKarte({
   const karteRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!fokus) return;
-    karteRef.current?.querySelector<HTMLInputElement>(`[data-feld="${fokus.feld}"]`)?.focus();
+    const ziel = karteRef.current?.querySelector<HTMLElement>(`[data-feld="${fokus.feld}"]`);
+    // Die Tonart ist ein Wähl-Feld (`TonartFeld`): „ansteuern“ heißt dort das Fenster öffnen.
+    if (ziel instanceof HTMLButtonElement) ziel.click();
+    else ziel?.focus();
   }, [fokus]);
   const v = (f: LiedinfoFeld) => vergleich.find((x) => x.feld === f);
 
@@ -126,18 +130,17 @@ export function LiedinfoKarte({
           <label className={feld.label} htmlFor={`${id}-3`}>
             Tonart
           </label>
-          <input
+          {/* Wählen wie beim Transponieren (18.12.2026): Die Wahl IST das „fertig“ – danach fragt der Editor, ob
+              die Akkorde mitwandern (#1235). */}
+          <TonartFeld
             id={`${id}-3`}
-            className={feld.input}
-            placeholder="z. B. E"
-            value={formular.arrangement.key}
-            maxLength={ARRANGEMENT_GRENZEN.key}
-            readOnly={!darf}
-            data-feld="key"
-            onChange={(e) => arr('key', e.target.value)}
-            onBlur={(e) => onTonartFertig?.(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') onTonartFertig?.(e.currentTarget.value);
+            wert={formular.arrangement.key}
+            gesperrt={!darf}
+            datenFeld="key"
+            leerErlaubt
+            onWaehle={(k) => {
+              arr('key', k);
+              onTonartFertig?.(k);
             }}
           />
         </div>

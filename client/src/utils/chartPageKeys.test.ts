@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  anmerkungsZielFuer,
   anmerkungsquelleFuer,
   drawKeyForPage,
   isLyricsOnlyFor,
@@ -189,5 +190,45 @@ describe('anmerkungsquelleFuer – was eine Seite des Scroll-Modus zeigt (#614)'
   it('eine A4-Seite (oder ein Dokument): nur ihre eigenen Schlüssel, ohne Abbildung', () => {
     const q = anmerkungsquelleFuer(0, [owner()], {}, {}, null, 'NS_', false);
     expect(q).toEqual({ seiten: [{ own: drawKeyForPage(0, [owner()], {}, {}), over: null }] });
+  });
+});
+
+describe('anmerkungsZielFuer – wohin „Anmerkungen übernehmen“ schreibt (21.12.2026)', () => {
+  const abbildung = {
+    a4: { stuecke: [], weiterschalten: [], kopfEnde: 30, spalten: 1, seiten: 2 },
+    rolle: { stuecke: [], weiterschalten: [], kopfEnde: 30, spalten: 1, seiten: 1, hoehe: 600 },
+  };
+  const nurText = { 12: { ...DEFAULT_SETTINGS, lyricsOnly: true } };
+
+  it('beim Blättern: die A4-Seiten des Lieds, in Seitenfolge – dieselben Schlüssel, unter denen gemalt wird', () => {
+    const owners = [
+      owner({ songIdx: 0, songId: 7 }),
+      owner({ songIdx: 1, localPage: 1, versionKey: 'gottesdienst' }),
+      owner({ songIdx: 1, localPage: 0, versionKey: 'gottesdienst' }),
+    ];
+    const z = anmerkungsZielFuer(1, owners, {}, {});
+    expect(z).toMatchObject({ versionKey: 'gottesdienst', lyr: false, arrangementId: 45 });
+    expect(z?.seiten).toEqual([
+      drawKeyForPage(2, owners, {}, {}),
+      drawKeyForPage(1, owners, {}, {}),
+    ]);
+  });
+
+  it('im Scroll-Modus: die A4-Seiten hinter der Rolle, nicht die Rolle', () => {
+    const z = anmerkungsZielFuer(0, [owner({ abbildung })], {}, {});
+    expect(z?.seiten).toEqual(
+      [0, 1].map((p) => drawKeyForPage(0, [owner({ localPage: p })], {}, {})),
+    );
+  });
+
+  it('„Nur Text“ am veröffentlichten Stand – wie beim Malen', () => {
+    const z = anmerkungsZielFuer(0, [owner()], nurText, {});
+    expect(z?.lyr).toBe(true);
+    expect(z?.seiten[0]).toBe(drawKeyForPage(0, [owner()], nurText, {}));
+  });
+
+  it('zeigt das Lied eine Datei oder hat es keine Seiten, gibt es kein Ziel', () => {
+    expect(anmerkungsZielFuer(0, [owner({ kind: 'doc', fileId: 5 })], {}, {})).toBeNull();
+    expect(anmerkungsZielFuer(3, [owner()], {}, {})).toBeNull();
   });
 });

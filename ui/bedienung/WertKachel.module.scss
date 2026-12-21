@@ -1,0 +1,66 @@
+@use '../design/mixins' as *;
+
+// Kachel mit Wert (Lied-Menü B3, OS5, Entwurf 4 `.kachel`): eckig mit Rahmen wie die übrigen Knöpfe.
+.kachel {
+  @include aktionKnopf;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 10px 12px;
+  border-radius: var(--r-ctrl);
+  text-align: left;
+  color: var(--text);
+}
+
+// Nur Auskunft: sieht aus wie die anderen, ist aber nicht antippbar.
+.auskunft {
+  cursor: default;
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface3);
+    }
+  }
+}
+
+.titel {
+  font-family: var(--ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+
+.wert {
+  max-width: 100%;
+  font-family: var(--ui);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.klein {
+  font-size: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.aktiv {
+  color: var(--blue-ink);
+}
+
+.unter {
+  max-width: 100%;
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text3);
+  overflow-wrap: anywhere;
+}

@@ -515,8 +515,17 @@ beenden“, beim Ansehen nur „Zurück zu den eigenen Notizen“. Jeder Knopf s
 **Fenster darunter** (Aussehen, Tempo, Hinweis „Ablauf geändert“) hängen an der GEMESSENEN Unterkante
 (`--blatt-kopf-unten` im Blatt, `--blatt-kopf-unten-fix` für `fixed`; `--chart-kopf-unten` nur noch Vorgabe) und
 öffnen unter ihrem Knopf (`--werkzeug-links`). Das **Lied-Menü** ist seit 29.10.2026 ein Fenster in der Mitte (`Sheet`)
-mit Übersicht – Tonart, Anzeige, Version, Bearbeiten („Notenblatt bearbeiten“, „Eigene Version anlegen“ direkt, #1231), Teilen – und Unterseiten mit „‹“ (`Sheet zurueck`); eine Unterseite mit nur
-einem Punkt entfällt (`SongMenu.tsx`). Die Fußleiste nutzt
+mit Übersicht – seit OS5 (18.12.2026) Variante B3: Kacheln Tonart · Kapo · Arrangement (`ui/bedienung/WertKachel`), Ablauf als
+Kürzel (`ui/lied/KuerzelLeiste`, Regel `ablaufChips` in `utils/teilFuerTeil.ts`; im Scroll-Modus springt ein Tipp zum Teil über
+`teilSprungRef` in `ScrollDeck`), Anzeige als eine Reihe, „Als PDF teilen“ und „Bearbeiten ›“ – und Unterseiten mit „‹“
+(`Sheet zurueck`): Ablauf („Auf meinem Blatt“, „Ablauf ändern …“ nur hier), Bearbeiten, Arrangement & Version
+(`SongMenu.tsx`). „Abschnitte transponieren“ öffnet aus „Tonart wählen“ (`KeyPicker abschnitte`), sein „‹“ führt dorthin. Die Kachel „Kapo“ öffnet die `KapoSeite` (Bund 0–11 je Lied; „Akkord ohne Kapo“ für alle Lieder als Konto-Einstellung
+`utils/ohneKapo.ts`, Regel `ui/lied/ohneKapo.ts`, Vorgabe `OHNE_KAPO_VORGABE`). **Farben des Blatts** (Kasten Punkt 4, auch
+für OS4): Regeln `ui/lied/blattFarben.ts` (7 feste, bis zu 7 eigene, auf dem anderen Blatt auf Kontrast 4,5 angepasst –
+`farbeRgb` ist die EINE Stelle), Auswahl `ui/lied/BlattFarbWahl` (speichert erst beim Schließen des Farbwählers), Konto-Liste
+`utils/eigeneFarben.ts` (`worship_eigenefarben_0`); eine entfernte eigene Farbe liest jeder Verwender als seine Vorgabe. Gelesen fürs Blatt nur in
+`pdfOptionsForSong`; in `chordPdf` rechnet `akkordGruppe` die Breite für Umbruch UND Zeichnen – nie getrennt. Die Seite
+des Lied-Menüs hält das Blatt (`menueSeite`), damit „‹“ aus Dateien/Ablauf auf die Unterseite zurückführt. Die Fußleiste nutzt
 `--blatt-fuss-polster` (in der Erweiterung schmal wie `--reiter-polster`; `ui/design/polster.test.ts` verlangt für
 jedes `…-polster` das Gegenstück). Seit B3 (30.10.2026) ist die Fußleiste „‹ Zurück“ · „Nächstes
 Lied: …“ · „Weiter ›“ aus `KopfKnopf` (`symbolHinten`), am Handy nur Pfeile + „Nächstes: …“; die Punktreihe ist weg
@@ -790,7 +799,7 @@ client`, Kürzel `VITE_KEY`) baut die App als ChurchTools-Erweiterung unter `/cc
     eine Infozeile (Autor · Tonart · Takt · Tempo) und Ablauf auf hellem Band im CT-Stil (Farben wie `ui/design/_farben.scss`), Ablauf „Dezent / Kürzel /
     Groß“ (`ablaufSchrift`, Regel `shared/lieder/ablaufKuerzel.ts`, `worship_kuerzel_0`: `an` = Kürzel, `gross`). **Zeilenvorschübe des Kopfs NIE
     ändern** – der Text muss dort beginnen wie bisher, sonst verrutschen alle Anmerkungen (`kopfHoehe.test.ts`,
-    Momentaufnahme vom alten Kopf; nicht neu schreiben). Am Blatt: Lied-Menü › Bearbeiten › Ablauf
+    Momentaufnahme vom alten Kopf; nicht neu schreiben). Am Blatt: Lied-Menü › Ablauf (Mehr ›) › Ablauf ändern …
     (`AblaufFenster`, `flowSetzen` auf den gespeicherten Versionstext, Schreiben über `versionSchreiben` aus
     `useChartEditor`; am Original neue Version). **`----`** allein in einer Zeile = Weiterschalt-Punkt
     (`ChordProSection.umbrueche`), nirgends als Text.

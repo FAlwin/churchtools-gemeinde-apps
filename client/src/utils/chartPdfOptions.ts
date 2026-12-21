@@ -4,6 +4,7 @@ import type { SongSettings } from './chartSettings';
 import { notierteTonart } from './songVersions';
 import { getSemitoneOffset } from '@shared/lieder/transpose';
 import { ablaufAnzeige, ablaufSchrift } from './eigenerAblauf';
+import { ohneKapo } from './ohneKapo';
 
 /**
  * Übersetzt die Anzeige-Einstellungen eines Lieds in die PDF-Optionen (#197).
@@ -41,5 +42,9 @@ export function pdfOptionsForSong(
     eigenerAblauf: ablaufAnzeige(song.id),
     // Ebenso persönlich (#1221): wie der Ablauf im Kopf geschrieben wird (Dezent / Kürzel / Groß).
     ablaufSchrift: ablaufSchrift(),
+    // OS5: Kapo für den Kopf („Kapo 2 (F)“) und den klingenden Akkord; wie er aussieht, ist persönlich (Konto).
+    // Hier und nur hier – Teilen und Drucken zeigen damit dasselbe wie der Bildschirm.
+    kapo: st.capo,
+    ohneKapo: ohneKapo(),
   };
 }

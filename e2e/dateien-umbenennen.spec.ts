@@ -38,6 +38,7 @@ test('Datei umbenennen: Endung fest, Versions-Name gesperrt, neuer Name in der L
     .getByRole('navigation', { name: 'Lieder im Ablauf' })
     .locator('[aria-current="true"]')
     .click();
+  await page.getByRole('button', { name: /^Bearbeiten/ }).click();
   await page.getByText('Dateien verwalten', { exact: true }).click();
   await expect(page.getByText(ORIGINAL, { exact: true })).toBeVisible({ timeout: 20_000 });
 

@@ -20,7 +20,39 @@ describe('einstellungenAus', () => {
       noindex: true,
       sftp: null,
       name: null,
+      freieOrdner: [],
     });
+  });
+
+  it('BAUDIENST_FREIE_ORDNER: kommagetrennt, Leerzeichen egal, leer = keine; Ungültiges wird abgelehnt, ohne den Wert zu nennen', () => {
+    const lies = (w: string | undefined) =>
+      einstellungenAus({ ...GUT, BAUDIENST_FREIE_ORDNER: w }).freieOrdner;
+    expect(lies(undefined)).toEqual([]);
+    expect(lies('')).toEqual([]);
+    expect(lies('  ')).toEqual([]);
+    expect(lies('gebetswoche')).toEqual(['gebetswoche']);
+    expect(lies(' gebetswoche , umfrage-2 ,, gebetswoche')).toEqual(['gebetswoche', 'umfrage-2']);
+    for (const falsch of [
+      'Gebetswoche',
+      'v3',
+      '.htaccess',
+      '../x',
+      'a/b',
+      '-x',
+      'a'.repeat(42),
+      'gut,V1',
+      'gut,v12',
+    ]) {
+      let text = '';
+      try {
+        lies(falsch);
+      } catch (e) {
+        text = (e as Error).message;
+      }
+      expect(text, falsch).toMatch(/BAUDIENST_FREIE_ORDNER/);
+      expect(text).not.toContain(falsch);
+    }
+    expect(lies('a'.repeat(41))).toEqual(['a'.repeat(41)]);
   });
 
   it('BAUDIENST_NAME (W5-4d-1): optional, nur sichere Zeichen, 1–63, „mac-befehl“ reserviert – die Meldung nennt den Wert nie', () => {

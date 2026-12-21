@@ -53,7 +53,7 @@ export interface LiveEingabe {
   betriebsart: Betriebsart;
   /** Jetzt in der Uhr des **Geräts** (ms). */
   jetzt: number;
-  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrVersatz`). */
+  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrMessung`, `uhrAbgleich`). */
   versatz: number;
   /** Tag des Termins (`JJJJ-MM-TT`, Uhr der Gemeinde). */
   tag: string;

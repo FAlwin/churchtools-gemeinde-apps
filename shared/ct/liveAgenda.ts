@@ -166,9 +166,60 @@ export function liveStandAus(roh: unknown): LiveStand | null {
   };
 }
 
-/** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht – aus einer Antwort und ihrem Empfangszeitpunkt. */
-export function uhrVersatz(stand: LiveStand, empfangen: number): number {
-  return empfangen - stand.serverZeit;
+// ── Die Uhr: Versatz und Sekundentakt ────────────────────────────────────────
+//
+// Fund vom 20.12.2026 (Gottesdienst, Aufnahmen iPhone/iPad): Die Restzeit zählte ungleichmäßig – mal stand eine Sekunde
+// nur 0,5 s, die nächste 1,5 s, immer zu früh und im Takt der Abfrage. Ursachen: Nach jeder Abfrage wurde die Uhr außer der
+// Reihe neu gesetzt, der Sekundentakt lag irgendwo in der Sekunde, und der Versatz wurde erst NACH dem Warten gemessen –
+// die schwankende Laufzeit steckte darin und verschob die Anzeige bei jeder Abfrage. Die Regeln dagegen stehen hier.
+
+/**
+ * **Eine Messung des Uhrversatzes:** um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`versatz`) und wie
+ * weit sie höchstens danebenliegen kann (`unsicher`, ms). ChurchTools stempelt `currentTime` irgendwann zwischen Senden und
+ * Empfangen – also liegt der wahre Versatz sicher in `versatz ± unsicher`.
+ */
+export interface UhrMessung {
+  versatz: number;
+  unsicher: number;
+}
+
+/**
+ * Den Versatz aus einer Antwort messen – wie NTP aus der **Mitte** von Senden und Empfangen; die halbe Laufzeit ist die
+ * Unsicherheit. Ohne Sendezeit (`null`, etwa nach Schreiben + Nachlesen) ist die Unsicherheit unbekannt: unendlich – jede
+ * echte Messung löst sie ab.
+ */
+export function uhrMessung(
+  stand: LiveStand,
+  gesendet: number | null,
+  empfangen: number,
+): UhrMessung {
+  if (gesendet === null) return { versatz: empfangen - stand.serverZeit, unsicher: Infinity };
+  return {
+    versatz: (gesendet + empfangen) / 2 - stand.serverZeit,
+    unsicher: Math.max(0, empfangen - gesendet) / 2,
+  };
+}
+
+/**
+ * **Welche Messung gilt:** die genauere (kleinere Unsicherheit) – eine ungenauere ändert nichts, sonst springt die Anzeige
+ * mit jeder langsamen Antwort. Nur wenn beide nicht mehr zusammenpassen (ihre Bereiche überschneiden sich nicht), hat sich
+ * eine Uhr verstellt: Dann gilt die neue.
+ */
+export function uhrAbgleich(alt: UhrMessung | null, neu: UhrMessung): UhrMessung {
+  if (alt === null || neu.unsicher < alt.unsicher) return neu;
+  if (Math.abs(neu.versatz - alt.versatz) > alt.unsicher + neu.unsicher) return neu;
+  return alt;
+}
+
+/**
+ * **Wie lange bis zum nächsten Sekundentakt** (ms, Uhr des Geräts). Restzeit und Zeitkonto runden (`Math.round`) Abstände zu
+ * ganzen Sekunden (`switchdate` und Plan-Zeiten haben keine Bruchteile) – ihre Anzeige springt also bei **,500** in der Uhr
+ * von ChurchTools. Der Takt liegt genau dazwischen, bei **,000**: So ändert jeder Takt die Zahl genau einmal, und eine
+ * Schwankung von Versatz oder Zeitgeber unter einer halben Sekunde ändert nichts. Immer > 0.
+ */
+export function msBisTakt(geraet: number, versatz: number): number {
+  const inSekunde = (((geraet - versatz) % 1000) + 1000) % 1000;
+  return 1000 - inSekunde;
 }
 
 // ── Die Liste ────────────────────────────────────────────────────────────────
@@ -323,7 +374,7 @@ function nachPlan(liste: readonly LivePunkt[], jetzt: number, art: Betriebsart):
 
 /**
  * **Was „Live“ zeigt** – aus der Liste, dem Stand und der Zeit `jetzt` **in der Uhr von ChurchTools** (Gerät minus
- * `uhrVersatz`). Ohne Stand (nie gelesen oder nie gestartet) und bei Stelle 0 läuft es nach der Uhr – wie weit, sagt die
+ * Versatz, `uhrMessung`). Ohne Stand (nie gelesen oder nie gestartet) und bei Stelle 0 läuft es nach der Uhr – wie weit, sagt die
  * `betriebsart` (L4-2).
  *
  * Abweichung: ChurchTools rechnet den Plan-Beginn selbst aus den Dauern davor – samt weggelassener Punkte. Wir nehmen

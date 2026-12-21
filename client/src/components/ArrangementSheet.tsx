@@ -22,6 +22,7 @@ import { ARRANGEMENT_GRENZEN, type ArrangementAnsicht, type SongSource } from '@
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import { Icon } from '@ui/icons/icons';
+import { TonartFeld } from '@ui/lied/TonartFeld';
 import feld from '@ui/lied/SongFields.module.scss';
 import styles from '@ui/lied/NewSongSheet.module.scss';
 import eigen from './ArrangementSheet.module.scss';
@@ -158,13 +159,8 @@ export function ArrangementSheet({
 
         <div className={feld.field}>
           <span className={feld.label}>Tonart</span>
-          <input
-            className={feld.input}
-            placeholder="z. B. E"
-            value={formular.key}
-            maxLength={ARRANGEMENT_GRENZEN.key}
-            onChange={(e) => setze('key', e.target.value)}
-          />
+          {/* Wählen wie beim Transponieren, nicht eintippen (18.12.2026). */}
+          <TonartFeld wert={formular.key} onWaehle={(k) => setze('key', k)} leerErlaubt />
         </div>
 
         <div className={feld.field}>

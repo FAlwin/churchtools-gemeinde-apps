@@ -118,6 +118,7 @@ export function useSetlistPages({
           localPage: o.localPage,
           ...(o.abbildung ? { abbildung: o.abbildung } : {}),
           ...(o.satz ? { satz: o.satz } : {}),
+          ...(o.lage !== undefined ? { lage: o.lage } : {}),
         });
         chordBySong.set(o.songIdx, list);
       });

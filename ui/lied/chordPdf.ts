@@ -985,6 +985,11 @@ export interface SetlistPageOwner {
    * welcher Seite steht. Daran lösen verankerte Notizen ihren Teil-Anker auf (`ankerZuText`).
    */
   satz?: Satzplan;
+  /**
+   * Lage-Stempel dieses Satzes (OSN N3, `lageStempel`) – nur, wenn der Aufrufer den Liedinhalt nennt (`inhaltFor`).
+   * Eine Notiz mit demselben Stempel steht auf genau diesem Satz; ihre `fx`/`fy` gelten dann unverändert.
+   */
+  lage?: string;
 }
 
 /**
@@ -995,6 +1000,8 @@ export interface SetlistPageOwner {
 export function generateSetlistPdfWithOwners(
   songs: (SetlistSong & { versionKey?: string })[],
   optsFor: (song: SetlistSong) => ChordPdfOptions,
+  /** Liedinhalt für den Lage-Stempel (die App gibt `blattSignatur`); ohne ihn tragen die Seiten keinen Stempel. */
+  inhaltFor?: (song: SetlistSong) => string,
 ): { doc: jsPDF; owners: SetlistPageOwner[] } {
   let d: jsPDF | null = null;
   const owners: SetlistPageOwner[] = [];
@@ -1024,6 +1031,7 @@ export function generateSetlistPdfWithOwners(
     }
     const after = d.getNumberOfPages();
     const versionKey = song.versionKey ?? 'original';
+    const lage = inhaltFor ? lageStempel(opts, inhaltFor(song)) : undefined;
     for (let p = 0; p <= after - before; p++) {
       owners.push({
         songIdx: si,
@@ -1032,6 +1040,7 @@ export function generateSetlistPdfWithOwners(
         localPage: p,
         ...(abbildung ? { abbildung } : {}),
         ...(satz ? { satz } : {}),
+        ...(lage !== undefined ? { lage } : {}),
       });
     }
   });

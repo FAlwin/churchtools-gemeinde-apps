@@ -9,6 +9,7 @@ import {
   rollenBereiche,
   rollenHoehe,
   satzplaene,
+  lageStempel,
   TITEL_MIN_ANTEIL,
   titelEinpassen,
 } from './chordPdf';
@@ -156,6 +157,26 @@ describe('generateSetlistPdfWithOwners – Seiten-Zuordnung', () => {
       expect(erwartet.seiten).toBe(seiten.length);
       expect(o0(seiten).abbildung).toBeUndefined();
     }
+  });
+
+  it('Lage-Stempel je Seite nur mit Liedinhalt – genau `lageStempel(opts, inhalt)` (OSN N3)', () => {
+    const opts = { fontPt: 13, cols: 2 as const };
+    const lied = { ...SHORT, id: 20 };
+    const ohne = generateSetlistPdfWithOwners([lied], () => opts).owners;
+    expect(ohne.every((o) => o.lage === undefined)).toBe(true);
+    const mit = generateSetlistPdfWithOwners(
+      [lied],
+      () => opts,
+      (s) => `inhalt-${s.id}`,
+    ).owners;
+    expect(mit.every((o) => o.lage === lageStempel(opts, 'inhalt-20'))).toBe(true);
+    // Gegenprobe: eine satzwirksame Option ändert ihn
+    const groesser = generateSetlistPdfWithOwners(
+      [lied],
+      () => ({ ...opts, fontPt: 14 }),
+      (s) => `inhalt-${s.id}`,
+    );
+    expect(groesser.owners[0].lage).not.toBe(mit[0].lage);
   });
 
   it('Rolle: der Satzplan ist der A4-Teil der Abbildung (OSN N2)', () => {

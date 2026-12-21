@@ -8,6 +8,7 @@ import { loadSettings, type SongSettings } from '../utils/chartSettings';
 import { generateSetlistPdfWithOwners, type SetlistPageOwner } from '@ui/lied/chordPdf';
 import { versionText } from '../utils/songVersions';
 import { logoFuerDunkel } from '../utils/dunkelAnzeige';
+import { blattSignatur } from '../utils/blattSignatur';
 
 /**
  * Baut den durchgehenden Seitenstrom: alle Lieder des Ablaufs zu EINER PDF (#314, Mechanik #197).
@@ -82,12 +83,18 @@ export function useChartStream({
         const st = settings[s.id] ?? loadSettings(s);
         return { ...s, chordpro: versionText(s, st.versionKey), versionKey: st.versionKey };
       });
-      const { doc, owners } = generateSetlistPdfWithOwners(songsForPdf, (s) => ({
-        ...pdfOptionsForSong(s, settings[s.id] ?? loadSettings(s), logo),
-        logo: blattLogo,
-        rolle,
-        dunkel,
-      }));
+      const { doc, owners } = generateSetlistPdfWithOwners(
+        songsForPdf,
+        (s) => ({
+          ...pdfOptionsForSong(s, settings[s.id] ?? loadSettings(s), logo),
+          logo: blattLogo,
+          rolle,
+          dunkel,
+        }),
+        // Lage-Stempel (OSN N3): der gesetzte Text (`chordpro` ist hier schon die gewählte Version) – die übrigen
+        // Versionen nicht, sie ändern den Satz nicht.
+        (s) => blattSignatur([{ ...s, versions: [] }]),
+      );
       // Zwischenzeitlich hat sich die Eingabe geändert → dieses Ergebnis ist veraltet, verwerfen.
       if (cancelled) return;
       setStream({ data: doc.output('arraybuffer'), owners, dunkel });

@@ -2,6 +2,12 @@
 // getönt, weil ein 10 px hoher Balken sonst kaum zu sehen ist; „Nein“ zusätzlich schraffiert (nicht nur Farbe).
 @use '@ui/design/mixins' as m;
 
+// Umschalter „Dienste | Ablauf“ über der Überschrift (21.12.2026).
+.art {
+  align-self: flex-start;
+  margin: 4px 2px 0;
+}
+
 .titel {
   margin: 4px 2px 0;
 

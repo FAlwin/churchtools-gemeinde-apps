@@ -48,8 +48,8 @@ function Spanne({ z }: { z: DauerZeile }) {
 const vonBis = (z: DauerZeile) => `${restText(z.kuerzester.sek)} – ${restText(z.laengster.sek)}`;
 
 /**
- * **„Dauer der Ablaufpunkte“** (Alwin 21.12.2026, Entwurf `dauer-ablaufpunkte.html`): in Planen › Auswertung über die Überschrift
- * wählbar. Je Punkt-Titel und je Lied (dazu „Alle Lieder“): Ø, kürzester und längster Lauf, wie oft, auffällige Läufe; eine Zeile
+ * **„Dauer der Ablaufpunkte“** (Alwin 21.12.2026, Entwurf `dauer-ablaufpunkte.html`): in Planen › Auswertung über den Umschalter
+ * „Dienste | Ablauf“. Je Punkt-Titel und je Lied (dazu „Alle Lieder“): Ø, kürzester und längster Lauf, wie oft, auffällige Läufe; eine Zeile
  * antippen zeigt jeden Lauf mit Termin. Gerechnet wird in `shared/ct/liveRueckblick.ts` (`dauerUebersicht`) aus den Live-Verläufen
  * der Termine im Zeitraum der Auswertung.
  */

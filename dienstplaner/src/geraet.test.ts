@@ -41,7 +41,7 @@ describe('Im Gerät merken (@ui/bedienung/geraet)', () => {
         zeitraum: { art: 'eigen', von: '2026-02-30', bis: '2026-03-10' },
         // Unsinn bei der „Auswertung“ wird deren Vorgabe, die nächsten 3 Monate (Z6) – nicht „ab heute“. Das alte Feld zählt nicht.
         zeitraumWer: { art: 'letzte', monate: 12 },
-        auswertung: { gruppe: 4, ohneEntwuerfe: 'ja', pausierte: true },
+        auswertung: { art: 'irgendwas', gruppe: 4, ohneEntwuerfe: 'ja', pausierte: true },
         zeitraumAuswertung: { art: 'letzte', monate: 4 },
         // Nur `true` klappt den Ablauf zu (E6-6a) – Text zählt nicht. Dasselbe für „Infos & Dateien“ (T1b).
         ablaufZu: 'ja',
@@ -59,7 +59,13 @@ describe('Im Gerät merken (@ui/bedienung/geraet)', () => {
       ausgeblendeteKalender: [12],
       zeitraum: { art: 'abHeute' },
       zeitraumAuswertung: { art: 'naechste', monate: 3 },
-      auswertung: { gruppe: null, ohneEntwuerfe: false, pausierte: true, alsTage: false },
+      auswertung: {
+        art: 'dienste',
+        gruppe: null,
+        ohneEntwuerfe: false,
+        pausierte: true,
+        alsTage: false,
+      },
       ablaufZu: false,
       infosZu: false,
     });

@@ -7,6 +7,7 @@ import { gruppenName } from '@shared/dienstplan/plan';
 import { statistik } from '@shared/dienstplan/statistik';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
+import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { TitelWahl } from '@ui/bedienung/TitelWahl';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
@@ -17,7 +18,7 @@ import { verfuegbarText, woandersText } from './auswertungTexte';
 import type { AntwortenLader } from './ladeAntworten';
 import type { PersonenLader } from './ladePersonen';
 import { AblaufDauer } from './AblaufDauer';
-import { ABLAUF_DAUER, ALLE_GRUPPEN, type AuswertungAnsicht } from './planenAnsicht';
+import { ALLE_GRUPPEN, type AuswertungAnsicht, type AuswertungArt } from './planenAnsicht';
 import { schluessel, type Sicht } from './planSicht';
 import { Statistik } from './Statistik';
 import { usePersonenAntworten } from './usePersonenAntworten';
@@ -59,46 +60,55 @@ interface AuswertungProps {
   onLetzteMonate?: () => void;
 }
 
-/**
- * Was die Überschrift der Auswertung wählt: jede gezeigte Dienstgruppe, „Alle Gruppen zusammen“ und – unabhängig von den
- * Gruppen – „Dauer der Ablaufpunkte“ (21.12.2026).
- */
+/** Was die Überschrift der Auswertung wählt: jede gezeigte Dienstgruppe und „Alle Gruppen zusammen“. */
 function optionenAus(gruppen: Sicht['gruppen']) {
   return [
     ...gruppen.map((g) => ({ wert: schluessel(g), text: gruppenName(g) })),
     ...(gruppen.length > 1 ? [{ wert: ALLE_GRUPPEN, text: 'Alle Gruppen zusammen' }] : []),
-    { wert: ABLAUF_DAUER, text: 'Dauer der Ablaufpunkte' },
   ];
 }
 
+const ARTEN: { value: AuswertungArt; label: string }[] = [
+  { value: 'dienste', label: 'Dienste' },
+  { value: 'ablauf', label: 'Ablauf' },
+];
+
 /**
- * **„Auswertung“**: über die Überschrift entweder die Einsätze der Dienstgruppen (`AuswertungDienste`) oder die „Dauer der
- * Ablaufpunkte“ aus dem Live-Verlauf (`AblaufDauer`) – getrennte Bausteine, damit die eine nichts für die andere lädt.
+ * **„Auswertung“**: oben der Umschalter „Dienste | Ablauf“ (Alwin 21.12.2026 – in der Überschrift zwischen den Gruppen war die
+ * Dauer schwer zu finden), darunter die Einsätze der Dienstgruppen (`AuswertungDienste`) oder die „Dauer der Ablaufpunkte“ aus
+ * dem Live-Verlauf (`AblaufDauer`) – getrennte Bausteine, damit die eine nichts für die andere lädt. Der Zeitraum gilt für beide.
  */
 export function Auswertung(props: AuswertungProps) {
   const { sicht, ansicht, onAnsicht } = props;
-  if (ansicht.gruppe !== ABLAUF_DAUER) return <AuswertungDienste {...props} />;
   return (
-    <AblaufDauer
-      spalten={sicht.plan.spalten}
-      handy={props.handy}
-      onTermin={props.onTermin}
-      onLetzteMonate={props.onLetzteMonate}
-      titel={
-        <TitelWahl
-          optionen={optionenAus(sicht.gruppen)}
-          wert={ABLAUF_DAUER}
-          onWahl={(gruppe) => onAnsicht({ ...ansicht, gruppe })}
+    <>
+      <Segment
+        verbunden
+        className={styles.art}
+        ariaLabel="Auswerten"
+        value={ansicht.art}
+        options={ARTEN}
+        onChange={(art) => onAnsicht({ ...ansicht, art })}
+      />
+      {ansicht.art === 'ablauf' ? (
+        <AblaufDauer
+          spalten={sicht.plan.spalten}
+          handy={props.handy}
+          onTermin={props.onTermin}
+          onLetzteMonate={props.onLetzteMonate}
+          titel={<h2>Dauer der Ablaufpunkte</h2>}
         />
-      }
-    />
+      ) : (
+        <AuswertungDienste {...props} />
+      )}
+    </>
   );
 }
 
 /**
  * **„Auswertung“ der Dienstgruppen** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): die Überschrift wählt eine
- * Dienstgruppe oder alle zusammen, darunter je Person Einsätze und Verfügbarkeit **nebeneinander** – bewusst ohne zweiten
- * Umschalter unter dem der Werkzeugzeile. Antippen öffnet die Person Termin für Termin.
+ * Dienstgruppe oder alle zusammen, darunter je Person Einsätze und Verfügbarkeit **nebeneinander** – ohne Umschalter für
+ * Einsätze/Verfügbarkeit (der einzige Umschalter darüber wählt seit 21.12.2026 „Dienste | Ablauf“). Antippen öffnet die Person Termin für Termin.
  *
  * Gerechnet wird in `shared/dienstplan/auswertung.ts`; gefiltert wie Matrix und „Personen“. Was nicht geladen oder nicht sichtbar
  * ist, steht als Hinweis da – nie als „keine Antwort“ oder „nie abwesend“.

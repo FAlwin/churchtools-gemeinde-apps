@@ -196,10 +196,11 @@ describe('Planen – Ansicht „Personen“', () => {
     expect(lader).toHaveBeenCalledWith([7, 9], '2026-10-18', '2026-10-21');
     // Blöcke in Reihenfolge der Matrix: Ton, Gesang; darin alphabetisch; ein Mitglied ohne Einsatz hat eine Zeile.
     expect(namen(t).filter((n) => n && !/^(Gäste|Plätze|Noch offen|Name)$/.test(n))).toEqual([
-      'AnAnna Testauch Gesang', // Ton: Anna (Mitglied beider Gruppen)
-      'AnAnna Testauch Ton', // Gesang
-      'BeBen Test',
-      'CaCarla Test',
+      // Initialen, Name, kurzer Name fürs Handy (`kurzname`, nur dort zu sehen), „auch …“.
+      'AnAnna TestAnnaauch Gesang', // Ton: Anna (Mitglied beider Gruppen)
+      'AnAnna TestAnnaauch Ton', // Gesang
+      'BeBen TestBen',
+      'CaCarla TestCarla',
     ]);
     // Einsätze: Anna im Gesang einmal (angefragt), im Ton einmal.
     const annaGesang = screen.getAllByText('Anna Test')[1].closest('tr')!;

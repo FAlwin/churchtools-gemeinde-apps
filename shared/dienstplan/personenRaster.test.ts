@@ -157,6 +157,22 @@ describe('personenRaster – Blöcke und Zeilen', () => {
     ]);
   });
 
+  it('der kurze Name je Zeile ist eindeutig innerhalb des Blocks (Handy, `kurzNamen`)', () => {
+    const daten: PersonenDaten = new Map([
+      ...DATEN,
+      [90, da([ANNA, BEN, person(13, 'Ben Krause'), DANIEL])],
+    ]);
+    const r = personenRaster({ plan: PLAN, spalten: ALLE_SPALTEN, gruppen: ALLE_GRUPPEN, daten });
+    expect(block(r, GESANG).zeilen.map((z) => z.kurzname)).toEqual([
+      'Anna',
+      'Ben Kr.',
+      'Ben Ku.',
+      'Daniel',
+    ]);
+    // Im Block Gitarre steht nur ein Daniel – dort reicht der Vorname.
+    expect(zeile(r, GITARRE, 12).kurzname).toBe('Daniel');
+  });
+
   it('ein Mitglied ohne Einsatz hat eine Zeile mit leeren Zellen und 0 Einsätzen', () => {
     const r = personenRaster({
       plan: PLAN,

@@ -42,6 +42,8 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
     punkte: [
       'Die Farbe der Zelle ist die Antwort aus „Verfügbarkeit“: grün = Ja, gelb = Vielleicht, rot schraffiert = Nein oder abwesend, weiß = keine Antwort.',
       'Darunter im Spaltenkopf: wie viele Personen Ja oder Vielleicht geantwortet haben. Notiz und „nur für …“ stehen im Tooltip der Zelle.',
+      'Der Spaltenkopf ist derselbe wie in der Matrix: Datum oder Name antippen öffnet den Termin.',
+      'Am Handy: Zur Seite gewischt steht nur der Vorname, nach unten gescrollt nur das Datum – ganz links bzw. oben ist wieder alles da.',
     ],
   },
   {

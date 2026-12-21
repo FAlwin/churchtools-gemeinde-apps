@@ -10,12 +10,12 @@ import {
   type PlanGruppe,
   type PlanSpalte,
   type PlanZeile,
-  type TerminStand,
 } from '@shared/dienstplan/plan';
 import { DIENST_SPALTE, SPALTENBREITE, type Breite } from '@shared/dienstplan/fenster';
 import { CtSymbol } from './CtSymbol';
 import { AblaufZeilen, HandyAblauf } from './MatrixAblauf';
-import { MatrixSerie } from './MatrixSerie';
+import { standText } from './standText';
+import { TerminKopf } from './TerminKopf';
 import { HandyInfos, InfosZeilen } from './MatrixInfos';
 import { vorgabeText, type Modus } from '@shared/dienstplan/modusVorgabe';
 import { darfPlanen, schluessel, type Sicht, type SperrKnopf, nurAnsehen } from './planSicht';
@@ -23,18 +23,6 @@ import { EinteilPlaetze } from './PlanPlaetze';
 import { useBisUnten } from './useBisUnten';
 import { VorrangEtiketten } from './VorrangEtiketten';
 import styles from './Planen.module.scss';
-
-/**
- * „N frei“ eines Termins – über die gezeigten Gruppen (`terminStand`, **mit gültigen Entwürfen**: sie sind ja blau gestrichelt
- * zu sehen); „—“, wo keine davon einen Dienst hat.
- */
-function standText(s: PlanSpalte, stand: TerminStand | null): { text: string; offen: boolean } {
-  if (s.abgesagt) return { text: 'abgesagt', offen: false };
-  if (!stand) return { text: '—', offen: false };
-  return stand.frei > 0
-    ? { text: `${stand.frei} frei`, offen: true }
-    : { text: 'alles besetzt', offen: false };
-}
 
 function GruppenStand({ frei }: { frei: number | null }) {
   if (frei === null) return <span className={`${styles.gruppenStand} ${styles.nichts}`}>—</span>;
@@ -229,9 +217,6 @@ export function TabellenPlan({ sicht, breite }: { sicht: Sicht; breite: Breite }
             </th>
             {spalten.map((i) => {
               const s = plan.spalten[i];
-              const k = kachel(s.tag);
-              const stand = terminStand(gruppen, i, sicht.entwurf);
-              const st = standText(s, stand);
               return (
                 <th
                   key={s.id}
@@ -239,44 +224,7 @@ export function TabellenPlan({ sicht, breite }: { sicht: Sicht; breite: Breite }
                   className={`${styles.kopf}${zelleKlasse(s)}`}
                   data-neben={neben(s) || undefined}
                 >
-                  <div className={styles.kopfDatum}>
-                    <KachelLink
-                      tag={k.tag}
-                      monat={k.monat}
-                      onKlick={sicht.onTermin ? () => sicht.onTermin?.(s.id) : undefined}
-                    />
-                    <small>
-                      {tagKurz(s.tag).slice(0, 2)} · {s.uhrzeit}
-                    </small>
-                  </div>
-                  {sicht.onTermin ? (
-                    <button
-                      type="button"
-                      className={`${styles.kopfName} ${styles.kopfLink}`}
-                      title={`${s.name} öffnen – Ablauf und Dienste`}
-                      onClick={() => sicht.onTermin?.(s.id)}
-                    >
-                      {s.name}
-                    </button>
-                  ) : (
-                    <span className={styles.kopfName} title={s.name}>
-                      {s.name}
-                    </span>
-                  )}
-                  {/* Die Predigtserie (27.11.2026, Entwurf `predigtserie-matrix-3.html` C) – kursiv mit Buch. */}
-                  {sicht.ablauf && <MatrixSerie ma={sicht.ablauf} s={s} />}
-                  {/* „zuerst“/„später“ (Z1-3): nur mit eingeschalteter Regel der Dienstgruppe, an Terminen ab heute. */}
-                  <VorrangEtiketten marken={sicht.vorrang?.(i, sicht.gruppen) ?? []} />
-                  <div className={styles.fuellung} aria-hidden="true">
-                    <i
-                      style={{
-                        width: `${stand?.plaetze ? Math.round(((stand.plaetze - stand.frei) / stand.plaetze) * 100) : 0}%`,
-                      }}
-                    />
-                  </div>
-                  <span className={`${styles.stand}${st.offen ? ' ' + styles.offen : ''}`}>
-                    {st.text}
-                  </span>
+                  <TerminKopf sicht={sicht} i={i} />
                 </th>
               );
             })}

@@ -370,7 +370,8 @@ describe('Personen – abgesagte Termine nehmen keine Einträge an', () => {
     fireEvent.click(zellen[zellen.length - 1]);
     expect(s).not.toHaveBeenCalled();
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(within(t).getByText('abgesagt', { selector: 'i' })).toBeTruthy();
+    // Der Terminkopf (derselbe wie in der Matrix) sagt „abgesagt“ statt „N frei“.
+    expect(within(t.querySelector('thead')!).getByText('abgesagt')).toBeTruthy();
   });
 
   it('der eigene Entwurf in der abgesagten Spalte lässt sich wegnehmen – wie in der Matrix; neu eintragen nicht', async () => {

@@ -31,6 +31,7 @@
  * **Antworten aus „Verfügbarkeit“ (E5c-3):** Ja/Vielleicht färben die Zelle, Abwesenheit schlägt sie (Regeln in
  * `personenAntworten.ts`); der Spaltenkopf zählt verschiedene Personen je Antwort.
  */
+import { kurzNamen } from './kurzname';
 import type { Dienst } from '../ct/dienste';
 import { initialenAus } from '../organigramm/mitglieder';
 import type { Entwurf } from './entwuerfe';
@@ -113,6 +114,8 @@ export interface RasterZeile {
   schluessel: string;
   personId: number;
   name: string;
+  /** Der kurze Name für die schmale Spalte am Handy (`kurzNamen`, eindeutig innerhalb des Blocks). */
+  kurzname: string;
   initialen: string;
   /** Mitglied einer CT-Gruppe des Dienstes? Sonst steht sie nur da, weil sie eingeteilt ist. */
   mitglied: boolean;
@@ -421,6 +424,7 @@ export function personenRaster(o: {
         schluessel: `${dienst.id}|${personId}`,
         personId,
         name: person.name,
+        kurzname: person.name,
         initialen: person.initialen,
         mitglied: mitglieder.has(personId),
         auch,
@@ -440,7 +444,11 @@ export function personenRaster(o: {
       };
     });
     // Reihenfolge der Personenliste (ohne Liste: alphabetisch wie vorher); wer ruht, steht danach unten – in derselben Reihenfolge.
-    const geordnet = sortiereNachListe(liste, zeilen);
+    const kurz = kurzNamen(zeilen.map((r) => r.name));
+    const geordnet = sortiereNachListe(
+      liste,
+      zeilen.map((r, i) => ({ ...r, kurzname: kurz[i] })),
+    );
     const zeilenGeordnet = [
       ...geordnet.filter((r) => !r.ruhend),
       ...geordnet.filter((r) => r.ruhend),

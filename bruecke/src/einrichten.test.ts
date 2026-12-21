@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { BREMSE_MS, BREMSE_VERSUCHE, einrichten, HALB_MS } from './einrichten';
 import { ERLAUBTE_INSTANZ } from './einstellungen';
 import { protokoll } from './protokoll';
+import { PROTOKOLL_DATEI, protokollDatei } from './protokollDatei';
 
 const BASIS = ERLAUBTE_INSTANZ;
 const SCHLUESSEL = 'S'.repeat(30) + '/+&=?äö';
@@ -99,11 +100,20 @@ afterEach(() => {
   rmSync(ordner, { recursive: true, force: true });
 });
 
-function aufbau(o: { pruefen?: (b: string, t: string) => Promise<number> } = {}) {
+function aufbau(
+  o: { pruefen?: (b: string, t: string) => Promise<number>; mitDatei?: boolean } = {},
+) {
   const t = attrappe();
   let uhr = 1_000_000;
   const konsole: string[] = [];
-  const p = protokoll({ zeile: (x) => x, ausgabe: (z) => konsole.push(z) });
+  // `mitDatei`: wie im Programm (A17-6b) jede Zeile auch in protokoll.txt im Ordner.
+  const datei = protokollDatei({ ordner, ersatz: (t) => konsole.push(t) });
+  datei.freigeben();
+  const p = protokoll({
+    zeile: (x) => x,
+    ausgabe: (z) => konsole.push(z),
+    datei: o.mitDatei ? datei.schreiben : undefined,
+  });
   const ein = einrichten({
     ordner,
     log: p.log,
@@ -353,10 +363,11 @@ describe('Bremse und Fehler', () => {
   });
 });
 
-describe('Passwort und Schlüssel bleiben geheim (Prüfkriterium A17-5)', () => {
-  it('nach allen Wegen steht weder Passwort noch Benutzername in Protokoll, Konsole oder einer Datei – der Schlüssel nur in „token“', async () => {
+describe('Passwort und Schlüssel bleiben geheim (Prüfkriterium A17-5, seit A17-6b auch protokoll.txt)', () => {
+  it('nach allen Wegen steht weder Passwort noch Benutzername in Protokoll, Konsole oder einer Datei (auch protokoll.txt) – der Schlüssel nur in „token“', async () => {
     const a = aufbau({
       pruefen: (_b, token) => Promise.reject(new Error(`abgelehnt: ${token}`)),
+      mitDatei: true,
     });
     for (const l of ['falsch', '500', 'netz', '429', 'setup', 'ohne-cookie'] as Login[]) {
       a.t.login = l;
@@ -366,7 +377,7 @@ describe('Passwort und Schlüssel bleiben geheim (Prüfkriterium A17-5)', () => 
     a.t.login = 'ok';
     await a.ein.anmelden(DATEN);
     // Zwei-Faktor mit falschem und richtigem Code, Prüfung über die echte Verbindung.
-    const b = aufbau();
+    const b = aufbau({ mitDatei: true });
     b.t.login = 'totp';
     await b.ein.anmelden(DATEN);
     await b.ein.code('111111');
@@ -389,5 +400,7 @@ describe('Passwort und Schlüssel bleiben geheim (Prüfkriterium A17-5)', () => 
       expect(inDateien.filter((x) => x.includes(f) && !x.startsWith('token:'))).toEqual([]);
     }
     expect(texte.join('\n')).toContain('Anmeldung abgelehnt');
+    // Die Datei ist wirklich geschrieben und mitgeprüft – sonst wäre der Blick in die Dateien oben leer und grün.
+    expect(readFileSync(join(ordner, PROTOKOLL_DATEI), 'utf8')).toContain('Anmeldung abgelehnt');
   });
 });

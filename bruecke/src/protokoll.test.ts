@@ -48,3 +48,13 @@ describe('protokoll', () => {
     expect(p.zeilen()).toEqual(['09:00  *** *** bleibt']);
   });
 });
+
+describe('protokoll → Datei (A17-6b)', () => {
+  it('die Datei bekommt den geschwärzten Text ohne Vorsilbe', () => {
+    const datei: string[] = [];
+    const p = protokoll({ zeile: (t) => `09:00  ${t}`, datei: (t) => datei.push(t) });
+    p.geheim('GEHEIMNIS');
+    p.log('mit GEHEIMNIS drin');
+    expect(datei).toEqual(['mit *** drin']);
+  });
+});

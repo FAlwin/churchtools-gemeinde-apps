@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   dauerUebersicht,
   liederImAblauf,
@@ -8,6 +8,7 @@ import {
 } from '@shared/ct/liveRueckblick';
 import { mapLimit } from '@shared/ct/mapLimit';
 import type { Fehlermeldung } from '@ui/ct/fehlerMeldung';
+import { useLaden } from '@ui/ct/useLaden';
 import { ladeAblauf } from './ladeBeiwerk';
 import { useVerlaufDaten } from './useVerlaufDaten';
 
@@ -64,40 +65,23 @@ export function useAblaufDauer(
     () => termineZumNachlesen(termine).filter((id) => !gehalten.has(id)),
     [termine],
   );
-  const [stand, setStand] = useState<{ laeuft: boolean; fehler: number; runde: number }>({
-    laeuft: false,
-    fehler: 0,
-    runde: 0,
-  });
-  const [, setGelesen] = useState(0);
-
-  useEffect(() => {
+  // Gelesen wird über `useLaden` (#845): späte Antworten zählen nicht, „Nochmal“ ist `neu()`. Die Antwort ist die Zahl der
+  // Abläufe, die sich nicht lesen ließen – ein einzelner Fehler bricht den Lauf nicht ab.
+  const { stand, neu } = useLaden(() => {
     // Nach „Nochmal“ nur, was noch fehlt.
     const offen = fehlend.filter((id) => !gehalten.has(id));
-    if (offen.length === 0) {
-      setStand((s) => (s.laeuft || s.fehler ? { ...s, laeuft: false, fehler: 0 } : s));
-      return;
-    }
-    let aktuell = true;
+    if (offen.length === 0) return null;
     let fehler = 0;
-    setStand((s) => ({ ...s, laeuft: true }));
-    void mapLimit(offen, GLEICHZEITIG, async (id) => {
+    return mapLimit(offen, GLEICHZEITIG, async (id) => {
       try {
         gehalten.set(id, await lade(id));
       } catch {
         fehler++;
       }
-    }).then(() => {
-      if (!aktuell) return;
-      setGelesen((n) => n + 1);
-      setStand((s) => ({ ...s, laeuft: false, fehler }));
-    });
-    return () => {
-      aktuell = false;
-    };
-    // `lade` ist je Aufrufer fest; neu gelesen wird bei anderen Terminen oder „Nochmal“ (`runde`).
+    }).then(() => fehler);
+    // `lade` ist je Aufrufer fest; neu gelesen wird bei anderen Terminen oder „Nochmal“.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fehlend, stand.runde]);
+  }, [fehlend]);
 
   const nachgelesen = new Map(
     termine.flatMap(({ terminId }) => {
@@ -110,8 +94,8 @@ export function useAblaufDauer(
     laedt: verlaeufe.laedt,
     fehler: verlaeufe.fehler,
     neuLesen: verlaeufe.neuLesen,
-    liederLaden: stand.laeuft,
-    liederFehler: stand.fehler,
-    nochmal: () => setStand((s) => ({ ...s, runde: s.runde + 1 })),
+    liederLaden: stand.art === 'laedt',
+    liederFehler: stand.art === 'fertig' ? stand.daten : 0,
+    nochmal: neu,
   };
 }

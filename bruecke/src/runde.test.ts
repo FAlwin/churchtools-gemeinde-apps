@@ -14,6 +14,7 @@ import {
   type Rechner,
 } from '@shared/propresenter/ablage';
 import { ARRANGEMENTS, BIBLIOTHEKEN, lied, punkt } from '@shared/propresenter/testdaten.testutil';
+import { spiegelAus, spiegelText, type Spiegel } from '@shared/propresenter/spiegel';
 import type { PpEintrag } from '@shared/propresenter/typen';
 import { describe, expect, it, vi } from 'vitest';
 import { ablageZugang } from './ablage';
@@ -141,6 +142,10 @@ class Speicher {
       const id = Number(pfad.split('/').pop());
       const w = this.werte.find((x) => x.id === id);
       if (!w) return Promise.reject(new CtFehler(404, pfad));
+      if (a.method === 'PUT' && this.anhalten?.(value)) {
+        this.anhalten = null;
+        return new Promise<void>(() => undefined); // Absturz: kommt nie an
+      }
       if (a.method === 'PUT') w.value = value;
       if (a.method === 'DELETE') this.werte = this.werte.filter((x) => x !== w);
       return Promise.resolve();
@@ -171,6 +176,8 @@ class Pp {
   beimPut: (() => void) | null = null;
   /** Nachlesen nach dem `PUT` liefert einen Eintrag zu wenig. */
   nachlesenKuerzen = false;
+  /** Absturz nachstellen: das nächste `PUT` kommt nie zurück – `vor` ohne, `nach` mit übernommenen Einträgen. */
+  haltBeimPut: 'vor' | 'nach' | null = null;
   private zaehler = 0;
 
   anfrage = (async (pfad: string, init: RequestInit = {}) => {
@@ -211,12 +218,16 @@ class Pp {
     if (pl[2]) return null; // focus, trigger
     if (art === 'PUT') {
       this.beimPut?.();
+      const halt = this.haltBeimPut;
+      this.haltBeimPut = null;
+      if (halt === 'vor') return new Promise(() => undefined);
       if (this.putFehler) throw new PpFehler(400, `ProPresenter ${pfad} → 400`);
       p.items = (JSON.parse(init.body as string) as PpEintrag[]).map((e) => ({
         ...e,
         id: { ...e.id, uuid: `E-${++this.zaehler}` },
       }));
       if (this.nachlesenKuerzen) p.items = p.items.slice(1);
+      if (halt === 'nach') return new Promise(() => undefined);
       return null;
     }
     return { id: { uuid: pl[1], name: p.name }, items: structuredClone(p.items) };
@@ -233,6 +244,25 @@ class Pp {
   }
 }
 
+// ── Spiegel der Merkliste (die Datei `merkliste.json`, im Speicher) ───────────────────────────────────────────────────────
+
+class SpiegelDatei {
+  text: string | null = null;
+  schreibFehler = false;
+  geschrieben = 0;
+  port = {
+    lesen: (): Spiegel | null => (this.text === null ? null : spiegelAus(this.text)),
+    schreiben: (s: Spiegel): void => {
+      if (this.schreibFehler) throw new Error('Platte voll');
+      this.geschrieben++;
+      this.text = spiegelText(s);
+    },
+  };
+  inhalt(): Spiegel | null {
+    return this.port.lesen();
+  }
+}
+
 // ── Aufbau ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const ABLAUF = (): CtAgendaItem[] => [
@@ -246,6 +276,7 @@ function aufbau(o: { name?: string } = {}) {
   const ct = new Ct();
   const speicher = new Speicher();
   const pp = new Pp();
+  const spiegel = new SpiegelDatei();
   const log: string[] = [];
   ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', ABLAUF());
   const neu = () =>
@@ -253,6 +284,7 @@ function aufbau(o: { name?: string } = {}) {
       ct: { daten: ct.daten, ctJetzt: () => ct.jetzt },
       alt: ct.alt,
       ablage: ablageZugang(speicher.port, 'Der Dienstplaner'),
+      spiegel: spiegel.port,
       pp: pp.anfrage,
       kennung: KENNUNG,
       name: o.name ?? null,
@@ -261,7 +293,7 @@ function aufbau(o: { name?: string } = {}) {
       zeitzone: () => ZONE,
       log: (t) => log.push(t),
     });
-  return { ct, speicher, pp, log, b: neu(), neu };
+  return { ct, speicher, pp, spiegel, log, b: neu(), neu };
 }
 
 const auftrag = (id: string, zeit: number): Auftrag => ({
@@ -568,6 +600,165 @@ describe('Merkliste in der Ablage', () => {
     ct.ablaeufe.get(397)!.items.push(punkt({ id: 6, title: 'Gebet', duration: 120 }));
     await b.runde();
     expect(pp.zaehle('PUT')).toBe(2);
+  });
+});
+
+describe('Spiegel der Merkliste – Neustart (A17-6a)', () => {
+  const istMerk = (v: string) => v.includes('dienstplaner-pp-merk');
+  const MIT_SEGEN = [...SOLL_NAMEN, 'Segen (2 Min)'];
+
+  /** Nach der ersten Runde: „Segen“ dazu, dann stürzt die Brücke an der Stelle `halt` ab und startet neu. */
+  async function absturzBeimAktualisieren(halt: (w: ReturnType<typeof aufbau>) => void) {
+    const w = aufbau();
+    await w.b.runde();
+    w.ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    halt(w);
+    void w.b.runde(); // kommt nie zurück – wie ein Absturz: kein catch, kein finally
+    await new Promise((ok) => setTimeout(ok, 0));
+    return { ...w, b: w.neu() };
+  }
+
+  /** Genau eine Playlist, jeder Punkt einmal – und die Merkliste in der Ablage passt zu ProPresenter. */
+  async function nichtsVerdoppelt(w: Awaited<ReturnType<typeof absturzBeimAktualisieren>>) {
+    await w.b.runde();
+    await w.b.runde();
+    const pl = w.pp.einzige();
+    expect(namen(pl.items)).toEqual(MIT_SEGEN);
+    expect(merkVon(w.speicher.werte, 397, KENNUNG)?.merk.eintraege.map((e) => e.uuid)).toEqual(
+      pl.items.map((e) => e.id.uuid),
+    );
+    expect(w.spiegel.inhalt()).toMatchObject({ sendung: null });
+  }
+
+  it.each([
+    [
+      'bevor das Schreiben in ProPresenter ankommt',
+      (w: ReturnType<typeof aufbau>) => (w.pp.haltBeimPut = 'vor'),
+    ],
+    [
+      'nachdem ProPresenter geschrieben hat, vor dem Nachlesen',
+      (w: ReturnType<typeof aufbau>) => (w.pp.haltBeimPut = 'nach'),
+    ],
+    [
+      'nach dem Spiegel, bevor die Ablage die neue Merkliste hat',
+      (w: ReturnType<typeof aufbau>) => (w.speicher.anhalten = istMerk),
+    ],
+  ])('Neustart %s: verdoppelt nichts', async (_stelle, halt) => {
+    await nichtsVerdoppelt(await absturzBeimAktualisieren(halt));
+  });
+
+  it('Neustart nach dem Anlegen der Playlist, bevor die Ablage sie kennt: keine zweite Playlist', async () => {
+    const { speicher, pp, spiegel, neu } = aufbau();
+    speicher.anhalten = istMerk;
+    void neu().runde(); // legt die Playlist an und hängt beim Festhalten der Merkliste
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(pp.playlists.size).toBe(1);
+    expect(merkVon(speicher.werte, 397, KENNUNG)).toBeNull();
+    expect(spiegel.inhalt()?.merk?.playlist).toBe([...pp.playlists.keys()][0]);
+    const b = neu();
+    await b.runde();
+    expect(namen(pp.einzige().items)).toEqual(SOLL_NAMEN);
+  });
+
+  it('Neustart nach dem Spiegel: gilt auch, wenn der Operator inzwischen etwas dazugelegt hat', async () => {
+    const w = await absturzBeimAktualisieren((x) => (x.speicher.anhalten = istMerk));
+    const pl = w.pp.playlists.get(w.pp.einzige().uuid)!;
+    pl.items.push({
+      id: { uuid: 'OP-1', name: 'Video', index: 0 },
+      type: 'presentation',
+    } as PpEintrag);
+    await w.b.runde();
+    expect(w.log).toContain('Merkliste nach einem Neustart aus merkliste.json übernommen');
+    expect(namen(w.pp.einzige().items)).toEqual([...MIT_SEGEN, 'Video']);
+  });
+
+  it('ordnet nach einem Absturz mitten im Schreiben der Reihe nach zu – nie nach Namen', async () => {
+    const w = await absturzBeimAktualisieren((x) => (x.pp.haltBeimPut = 'nach'));
+    await w.b.runde();
+    expect(w.log).toContain('Merkliste nach einem Neustart aus der letzten Sendung zugeordnet');
+    expect(w.pp.zaehle('PUT')).toBe(2); // das hängende – danach stimmt alles, nichts mehr zu schreiben
+  });
+
+  it('füllt eine Playlist, die der Operator leer geräumt hat, nach einem Neustart wieder', async () => {
+    const { b, pp, neu } = aufbau();
+    await b.runde();
+    pp.playlists.get(pp.einzige().uuid)!.items = [];
+    await neu().runde();
+    expect(namen(pp.einzige().items)).toEqual(SOLL_NAMEN);
+  });
+
+  it('bleibt nicht stehen, wenn der Operator einen unserer Einträge gelöscht hat', async () => {
+    const { b, pp, neu } = aufbau();
+    await b.runde();
+    const pl = pp.playlists.get(pp.einzige().uuid)!;
+    pl.items = pl.items.filter((e) => e.id.name !== 'Predigt (30 Min)');
+    await neu().runde();
+    expect(namen(pp.einzige().items)).toEqual(SOLL_NAMEN);
+  });
+
+  it('schreibt nicht, wenn keine Liste zur Playlist passt – und sagt im Lebenszeichen, was zu tun ist', async () => {
+    const w = await absturzBeimAktualisieren((x) => (x.pp.haltBeimPut = 'nach'));
+    // Vor dem Neustart hat der Operator noch etwas dazugelegt – jetzt passt weder eine Liste noch die Zahl der Sendung.
+    const pl = w.pp.playlists.get(w.pp.einzige().uuid)!;
+    pl.items.push({
+      id: { uuid: 'OP-1', name: 'Video', index: 0 },
+      type: 'presentation',
+    } as PpEintrag);
+    const vorher = w.pp.zaehle('PUT');
+    await w.b.runde();
+    expect(w.pp.zaehle('PUT')).toBe(vorher);
+    expect(w.speicher.rechner()[0].abgleich).toMatchObject({
+      ok: false,
+      text: 'Playlist „13.12.2026“ nicht zuzuordnen – in ProPresenter löschen, dann entsteht sie neu.',
+    });
+    expect(w.pp.playlists.size).toBe(1);
+  });
+
+  it('legt sie neu an, wenn der Operator sie danach löscht', async () => {
+    const w = await absturzBeimAktualisieren((x) => (x.pp.haltBeimPut = 'nach'));
+    const pl = w.pp.playlists.get(w.pp.einzige().uuid)!;
+    pl.items.push({
+      id: { uuid: 'OP-1', name: 'Video', index: 0 },
+      type: 'presentation',
+    } as PpEintrag);
+    await w.b.runde();
+    w.pp.playlists.clear();
+    await w.b.runde();
+    expect(namen(w.pp.einzige().items)).toEqual(MIT_SEGEN);
+  });
+
+  it('schreibt nicht nach ProPresenter, wenn der Spiegel nicht zu schreiben ist', async () => {
+    const { b, ct, pp, spiegel, speicher } = aufbau();
+    await b.runde();
+    spiegel.schreibFehler = true;
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    expect(pp.zaehle('PUT')).toBe(1);
+    expect(speicher.rechner()[0].abgleich).toMatchObject({ ok: false, text: 'Platte voll' });
+  });
+
+  it('nimmt die Sendung zurück, wenn ProPresenter ablehnt – Einträge des Operators bleiben nach einem Neustart', async () => {
+    const { pp, neu, spiegel } = aufbau();
+    pp.putFehler = true;
+    await neu().runde(); // angelegt, das erste Schreiben abgelehnt
+    expect(spiegel.inhalt()).toMatchObject({ sendung: null });
+    const pl = pp.playlists.get(pp.einzige().uuid)!;
+    pl.items.push({
+      id: { uuid: 'OP-1', name: 'Video', index: 0 },
+      type: 'presentation',
+    } as PpEintrag);
+    pp.putFehler = false;
+    await neu().runde();
+    expect(namen(pp.einzige().items)).toEqual(['Video', ...SOLL_NAMEN]);
+  });
+
+  it('übergeht einen Spiegel eines anderen Termins oder in fremder Form – dann gilt die Ablage', async () => {
+    const { b, ct, pp, spiegel, neu } = aufbau();
+    await b.runde();
+    spiegel.text = '{"kaputt":';
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await neu().runde();
+    expect(namen(pp.einzige().items)).toEqual(MIT_SEGEN);
   });
 });
 

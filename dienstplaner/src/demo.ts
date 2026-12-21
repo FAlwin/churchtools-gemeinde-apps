@@ -9,6 +9,8 @@
  * die Seite neu laden setzt ihn zurück. **Rückblick und Ø (L4-4):** Der Gottesdienst vor einer Woche (108, `#/termin/108`) hat einen
  * fertigen Live-Verlauf – Karte „Rückblick“ mit eingeholt/überzogen und einer Zeile „nicht im Schnitt“ (die Gebetsgemeinschaft); die zwei
  * Gottesdienste davor (109, 110) liefern nur ihren Verlauf für „Ø bisher“ (und das leise „Ø“ beim Ablauf bearbeiten, z. B. in 101).
+ * **Dauer der Ablaufpunkte (21.12.2026):** Planen › Auswertung, Zeitraum „Letzte 3 Monate“, Unterreiter „Dauer der Ablaufpunkte“ –
+ * 108–112 mit wechselnden Liedern; 112 kennt seine Lieder nur aus dem Ablauf (nachgelesen).
  * **Meine Anzeige (L4-5):** Reiter „Einstellungen“ → sechs Haken; gespeichert wird in einer Personen-Datei (hier im Speicher, `personenDateiDemo`).
  * Wird nie mitgebaut (siehe `main.tsx`).
  */
@@ -151,8 +153,9 @@ const TERMINE = [
     // Zweite offene Anfrage an Alwin (Licht) – damit „Alle zusagen“ (E7-1) in der Demo erscheint.
     eventServices: [platz(6, null, null), platz(7, 1, 'Alwin'), platz(9, 19, 'Spike')],
   },
-  // Die Gottesdienste der letzten drei Wochen: 108 mit Ablauf und Rückblick, 109 und 110 nur mit ihrem Live-Verlauf (für „Ø bisher“).
-  ...[108, 109, 110].map((id, i) => ({
+  // Die Gottesdienste der letzten fünf Wochen: 108 mit Ablauf und Rückblick, 109–111 nur mit ihrem Live-Verlauf (für „Ø bisher“ und
+  // „Dauer der Ablaufpunkte“), 112 mit einem Verlauf von vor dem Mitschreiben der Lieder und seinem Ablauf (zum Nachlesen).
+  ...[108, 109, 110, 111, 112].map((id, i) => ({
     id,
     name: 'Gottesdienst',
     startDate: zeit(-7 * (i + 1), '08:00'),
@@ -739,22 +742,52 @@ const ABLAUF_VERGANGEN: DemoPunkt[] = [
   { id: 61, type: 'normal', title: 'Soundcheck', duration: 300 },
   { id: 62, type: 'header', title: 'Lobpreis' },
   { id: 63, type: 'normal', title: 'Begrüßung', duration: 600 },
-  { id: 64, type: 'song', title: 'Lied', duration: 240, song: { title: 'Halleluja' } },
-  { id: 65, type: 'song', title: 'Lied', duration: 240, song: { title: 'Treu' } },
+  { id: 64, type: 'song', title: 'Lied', duration: 240, song: { title: 'Halleluja', songId: 26 } },
+  { id: 65, type: 'song', title: 'Lied', duration: 240, song: { title: 'Treu', songId: 25 } },
   { id: 66, type: 'normal', title: 'Gebetsgemeinschaft', duration: 300 },
   { id: 67, type: 'header', title: 'Predigt' },
   { id: 68, type: 'normal', title: 'Predigt', duration: 1800 },
   { id: 69, type: 'normal', title: 'Segen', duration: 300 },
 ];
 
+/** Die Lieder der Liederliste (`LIEDER`) – „Der Herr ist mein Hirte“ steht nicht darin, nur in Abläufen. */
+const LIED = {
+  treu: { title: 'Treu', songId: 25 },
+  halleluja: { title: 'Halleluja', songId: 26 },
+  wayMaker: { title: 'Way Maker', songId: 27 },
+  hirte: { title: 'Der Herr ist mein Hirte', songId: 28 },
+};
+
+/** `ABLAUF_VERGANGEN` mit zwei anderen Liedern (für „Dauer der Ablaufpunkte“ je Lied). */
+const mitLiedern = (
+  erstes: { title: string; songId: number },
+  zweites: { title: string; songId: number },
+): DemoPunkt[] =>
+  ABLAUF_VERGANGEN.map((p) =>
+    p.id === 64 ? { ...p, song: erstes } : p.id === 65 ? { ...p, song: zweites } : p,
+  );
+
+/** Der Ablauf von 112 – an ihm liest „Dauer der Ablaufpunkte“ nach, welche Lieder liefen (sein Verlauf kennt sie nicht). */
+const ABLAUF_112 = mitLiedern(LIED.halleluja, LIED.hirte);
+
 /**
- * **Die Live-Verläufe der drei vergangenen Gottesdienste** (L4-4): je Punkt, wie lange er lief (Sekunden), in der Reihenfolge von
+ * **Die Live-Verläufe der vergangenen Gottesdienste** (L4-4): je Punkt, wie lange er lief (Sekunden), in der Reihenfolge von
  * `ABLAUF_VERGANGEN`. Die Wechsel entstehen mit den Erzeugern (`wechselAus`), der Wert mit `verlaufText` – wie ihn die App ablegt.
- * 108 ist der mit Rückblick: Die Gebetsgemeinschaft lief 19:40 und ist **aus dem Schnitt genommen**.
+ * 108 ist der mit Rückblick: Die Gebetsgemeinschaft lief 19:40 und ist **aus dem Schnitt genommen**. `ohneLied`: ein Verlauf von vor
+ * dem 21.12.2026, der nur „Lied“ kennt, nicht welches.
  */
-function verlaufDemo(terminId: number, tage: number, lauf: number[], ausnahmen = false): string {
-  const items = ABLAUF_VERGANGEN as unknown as CtAgendaItem[];
-  const liste = liveListe(items, terminId);
+function verlaufDemo(
+  terminId: number,
+  tage: number,
+  lauf: number[],
+  ausnahmen = false,
+  ablauf: DemoPunkt[] = ABLAUF_VERGANGEN,
+  ohneLied = false,
+): string {
+  const items = ablauf as unknown as CtAgendaItem[];
+  const liste = liveListe(items, terminId).map((p) =>
+    ohneLied ? { ...p, liedId: undefined, liedName: undefined } : p,
+  );
   const beginn = Date.parse(zeit(tage, '08:00'));
   // Der Soundcheck beginnt 20 s nach seinem Plan (5 Minuten vor dem Beginn), der Rest folgt Schlag auf Schlag.
   let t = beginn - 300_000 + 20_000;
@@ -1344,12 +1377,49 @@ function speicherDemo(fall: string) {
         {
           id: 441,
           dataCategoryId: 44,
-          value: verlaufDemo(109, -14, [300, 520, 230, 240, 330, 1900, 290]),
+          value: verlaufDemo(
+            109,
+            -14,
+            [300, 520, 230, 240, 330, 1900, 290],
+            false,
+            mitLiedern(LIED.wayMaker, LIED.treu),
+          ),
         },
         {
           id: 442,
           dataCategoryId: 44,
-          value: verlaufDemo(110, -21, [310, 560, 260, 250, 360, 1750, 300]),
+          value: verlaufDemo(
+            110,
+            -21,
+            [310, 560, 260, 250, 360, 1750, 300],
+            false,
+            mitLiedern(LIED.halleluja, LIED.hirte),
+          ),
+        },
+        // 111: Treu mit langem Zwischenspiel, Predigt 44:10 – beides „deutlich länger“ in „Dauer der Ablaufpunkte“.
+        {
+          id: 443,
+          dataCategoryId: 44,
+          value: verlaufDemo(
+            111,
+            -28,
+            [300, 480, 245, 610, 300, 2650, 290],
+            false,
+            mitLiedern(LIED.wayMaker, LIED.treu),
+          ),
+        },
+        // 112: vor dem Mitschreiben der Lieder – die Übersicht liest sie aus dem Ablauf nach. Segen mit Abendmahl: 14:40.
+        {
+          id: 444,
+          dataCategoryId: 44,
+          value: verlaufDemo(
+            112,
+            -35,
+            [320, 500, 250, 235, 340, 1500, 880],
+            false,
+            ABLAUF_112,
+            true,
+          ),
         },
       ],
     ],
@@ -1552,6 +1622,8 @@ export function demoStarten(fall: string): void {
     ablaufDemo(fall, 107, 0, ABLAUF_107, 90, { beginnMs: LIVE_BEGINN, beginnPos: 2 }),
     // Der Gottesdienst vor einer Woche mit fertigem Live-Verlauf (L4-4): Rückblick und „nicht im Schnitt“.
     ablaufDemo(fall, 108, -7, ABLAUF_VERGANGEN, 120),
+    // Ein älterer Gottesdienst, dessen Lieder „Dauer der Ablaufpunkte“ nachliest.
+    ablaufDemo(fall, 112, -35, ABLAUF_112, 140),
   ];
   const mitDienstplanerRechten = (roh: unknown) => {
     const r = roh as { data: Record<string, unknown> };

@@ -14,7 +14,7 @@
  *    ist wiederholbar, weil Zusammenführen dasselbe Ergebnis liefert). Nur ein Fehler beim LESEN ist nie „leer“.
  *  - **Ohne Kategorie oder ohne Leserecht** liefert ChurchTools eine leere Liste – dann gibt es schlicht keinen Verlauf
  *    (`vorhanden: false`), die Anzeige lässt ± und „Warum“ leise weg.
- *  - Ein Wert fasst höchstens 10.000 Zeichen (`MAX_ZEICHEN`): Wird es knapp, entfallen die Titel (die Punkt-ID reicht).
+ *  - Ein Wert fasst höchstens 10.000 Zeichen (`MAX_ZEICHEN`): Wird es knapp, entfallen erst Titel und Liednamen (Punkt-ID und Lied-ID reichen), dann auch die Lied-ID (die Auswertung liest den Ablauf nach).
  *  - **Aus dem Schnitt nehmen** (L4-4, A9): Die Markierungen (`Ausnahme`) stehen im selben Wert (`x`) und werden genauso
  *    zusammengeführt, nie ersetzt – je Punkt gilt die neuere Markierung, die Rücknahme ist eine Markierung mit `aus: false`.
  *  - **Dauer nachtragen** (Alwin 21.12.2026): Die Korrekturen (`Korrektur`) stehen ebenfalls im selben Wert (`k`) und werden
@@ -99,7 +99,7 @@ export type VerlaufAlle =
 
 /**
  * Ein Wechsel, wie er im Wert steht – mit kurzen Schlüsseln, damit viele Wechsel in die 10.000 Zeichen eines Werts passen:
- * `s` Stelle, `p` Punkt-ID, `t` Titel, `z` Zeit, `d` Zusatzzeit davor, `a` Ausgleich, `n` neu gestartet, `l` Lied, `r` zurückgesetzt („Zurücksetzen“, Alwin 03.12.2026).
+ * `s` Stelle, `p` Punkt-ID, `t` Titel, `z` Zeit, `d` Zusatzzeit davor, `a` Ausgleich, `n` neu gestartet, `l` Lied, `g`/`gn` welches Lied (ID, Name – 21.12.2026), `r` zurückgesetzt („Zurücksetzen“, Alwin 03.12.2026).
  */
 const ablageSchema = z.object({
   s: z.number().int().min(0),
@@ -110,6 +110,8 @@ const ablageSchema = z.object({
   a: z.number().int().optional(),
   n: z.literal(true).optional(),
   l: z.literal(true).optional(),
+  g: z.number().int().optional(),
+  gn: z.string().optional(),
   r: z.literal(true).optional(),
 });
 
@@ -146,6 +148,8 @@ const zuAblage = (w: Wechsel): z.infer<typeof ablageSchema> => ({
   ...(w.ausgleich === undefined ? {} : { a: w.ausgleich }),
   ...(w.neu === true ? { n: true as const } : {}),
   ...(w.lied === true ? { l: true as const } : {}),
+  ...(w.liedId === undefined ? {} : { g: w.liedId }),
+  ...(w.liedName ? { gn: w.liedName } : {}),
   ...(w.reset === true ? { r: true as const } : {}),
 });
 
@@ -178,6 +182,8 @@ function inhaltVon(wert: Wert): Inhalt | null {
         ...(a.a === undefined ? {} : { ausgleich: a.a }),
         ...(a.n === true ? { neu: true as const } : {}),
         ...(a.l === true ? { lied: true as const } : {}),
+        ...(a.g === undefined ? {} : { liedId: a.g }),
+        ...(a.gn ? { liedName: a.gn } : {}),
         ...(a.r === true ? { reset: true as const } : {}),
       },
     ];
@@ -221,8 +227,14 @@ export function verlaufText(
     });
   const voll = text(wechsel);
   if (voll.length <= MAX_ZEICHEN) return voll;
-  const kurz = text(wechsel.map((w) => ({ ...w, titel: '' })));
-  return kurz.length <= MAX_ZEICHEN ? kurz : null;
+  // Kurz: ohne Titel und Liedname – Punkt-ID und Lied-ID reichen fürs Rechnen.
+  const kurz = text(wechsel.map((w) => ({ ...w, titel: '', liedName: undefined })));
+  if (kurz.length <= MAX_ZEICHEN) return kurz;
+  // Noch kürzer: auch ohne Lied-ID (die Auswertung liest dann den Ablauf nach) – so passen so viele Wechsel wie vor der Lied-ID.
+  const kuerzer = text(
+    wechsel.map((w) => ({ ...w, titel: '', liedName: undefined, liedId: undefined })),
+  );
+  return kuerzer.length <= MAX_ZEICHEN ? kuerzer : null;
 }
 
 function grundAus(p: VersionPort, e: unknown): VerlaufGrund {

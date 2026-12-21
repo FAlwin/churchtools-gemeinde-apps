@@ -65,6 +65,12 @@ export interface LivePunkt {
    * Lieder als „Lied“ zusammenzählen (L4-4, T5). Fehlt es (alte Stände), gilt der Punkt als kein Lied.
    */
   lied?: boolean;
+  /**
+   * Welches Lied (`song.songId` und `song.title` aus dem Ablauf) – für die „Dauer der Ablaufpunkte“ je Lied (21.12.2026). Fehlt
+   * bei Punkten ohne Lied und in alten Ständen.
+   */
+  liedId?: number;
+  liedName?: string;
   /** An diesem Termin weggelassen (Auge): wird übersprungen, zählt aber mit (gleiche Stelle wie ChurchTools). */
   weggelassen: boolean;
   /** Geplanter Beginn an diesem Termin (ms); `null` ohne Zeit oder wenn weggelassen. */
@@ -242,6 +248,7 @@ export function liveListe(items: readonly CtAgendaItem[], eventId: number): Live
         dauerSek,
         liedOhneDauer: dauerSek === 0 && !!i.song,
         lied: !!i.song,
+        ...(i.song ? { liedId: i.song.songId, liedName: i.song.title } : {}),
         weggelassen,
         planBeginn: beginn === null ? null : Date.parse(beginn),
         vorBeginn: i.isBeforeEvent === true,

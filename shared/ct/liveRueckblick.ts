@@ -17,8 +17,12 @@
  *    genommenen (ganzer Termin oder einzelner Punkt, A9) und nur Punkte, deren Titel im Verlauf steht (bei Überlänge
  *    entfallen die Titel, `liveVerlaufSpeicher.ts`) – und nur **gemessene** Punkte (siehe oben). Der Ø kennt weder den Termintag noch
  *    die Plan-Dauer je Termin: Er wendet Reset, „überlang“ (nur die 3 Stunden) und „durchgeklickt“ an, nicht „vor dem Termintag“.
+ *  - `dauerUebersicht`: **Dauer der Ablaufpunkte** (Alwin 21.12.2026) – dieselbe Prüfung je Termin wie der Ø (`gemessenePunkte`),
+ *    dazu je Lied (Lied-ID aus dem Verlauf, bei älteren Verläufen aus dem nachgelesenen Ablauf), kürzester/längster Lauf und
+ *    auffällige Läufe. Der Ø beim Planen bleibt davon unberührt: „Lied“ zählt dort weiter alle Lieder zusammen.
  */
 import { endeStelle, planEnde, type LivePunkt } from './liveAgenda';
+import type { CtAgendaItem } from './typen';
 import {
   abweichungen,
   ausgenommen,
@@ -62,31 +66,291 @@ export interface SchnittWert {
 }
 export type Schnitt = ReadonlyMap<string, SchnittWert>;
 
+/** Ein gemessener Punkt eines beendeten Termins – was in „Ø bisher“ und in die „Dauer der Ablaufpunkte“ eingeht. */
+export interface GemessenerPunkt {
+  punktId: number;
+  /** Titel aus dem Verlauf (`''`, wenn er bei Überlänge entfallen ist). */
+  titel: string;
+  lied: boolean;
+  /** Welches Lied – aus dem Verlauf, fehlt bei älteren (siehe `Wechsel.liedId`). */
+  liedId?: number;
+  liedName?: string;
+  /** Beginn des ersten Laufs (ms). */
+  seit: number;
+  /** Gelaufen (ms), wie `gelaufenJePunkt` es für gemessene Punkte rechnet. */
+  ms: number;
+  /** Aus dem Schnitt genommen (A9) – der Punkt oder der ganze Termin. */
+  ausgenommen: boolean;
+}
+
+/**
+ * **Die gemessenen Punkte eines Termins** – die EINE Prüfung hinter `schnittAus` und `dauerUebersicht`: `null`, wenn Live nicht mit
+ * „Ende“ abgeschlossen ist; sonst jeder Punkt mit mindestens einem gemessenen Lauf. Aus dem Schnitt Genommenes bleibt mit
+ * `ausgenommen` drin – die Übersicht zeigt es grau, der Schnitt lässt es weg.
+ */
+export function gemessenePunkte(v: VerlaufTermin): GemessenerPunkt[] | null {
+  const aus = ausgenommen(v.ausnahmen);
+  const { laeufe } = laeufeAus(v.wechsel, { korrekturen: v.korrekturen });
+  if (!terminBeendet(laeufe)) return null;
+  const gelaufen = gelaufenJePunkt(laeufe, 0);
+  const erster = new Map<number, Lauf>();
+  const lied = new Map<number, { liedId?: number; liedName?: string }>();
+  for (const l of laeufe) {
+    if (l.punktId === null) continue;
+    if (!erster.has(l.punktId)) erster.set(l.punktId, l);
+    const da = lied.get(l.punktId) ?? {};
+    lied.set(l.punktId, {
+      liedId: da.liedId ?? l.liedId,
+      liedName: da.liedName || l.liedName,
+    });
+  }
+  const punkte: GemessenerPunkt[] = [];
+  for (const [id, g] of gelaufen) {
+    const l = erster.get(id);
+    if (!l || !g.gemessen) continue;
+    const { liedId, liedName } = lied.get(id) ?? {};
+    punkte.push({
+      punktId: id,
+      titel: l.titel,
+      lied: l.lied,
+      ...(liedId === undefined ? {} : { liedId }),
+      ...(liedName ? { liedName } : {}),
+      seit: l.seit,
+      ms: g.ms,
+      ausgenommen: aus.termin || aus.punkte.has(id),
+    });
+  }
+  return punkte;
+}
+
 /** **Ø bisher** aus allen Verläufen (T5) – siehe Dateikopf. */
 export function schnittAus(verlaeufe: Iterable<VerlaufTermin>): Schnitt {
   const summe = new Map<string, { ms: number; n: number }>();
   for (const v of verlaeufe) {
-    const aus = ausgenommen(v.ausnahmen);
-    if (aus.termin) continue;
-    const { laeufe } = laeufeAus(v.wechsel, { korrekturen: v.korrekturen });
-    if (!terminBeendet(laeufe)) continue;
-    const gelaufen = gelaufenJePunkt(laeufe, 0);
-    const erster = new Map<number, Lauf>();
-    for (const l of laeufe) {
-      if (l.punktId !== null && !erster.has(l.punktId)) erster.set(l.punktId, l);
-    }
-    for (const [id, g] of gelaufen) {
-      const l = erster.get(id);
-      if (!l || !g.gemessen || aus.punkte.has(id) || l.titel === '') continue;
-      const schluessel = schnittSchluessel(l.titel, l.lied);
+    for (const p of gemessenePunkte(v) ?? []) {
+      if (p.ausgenommen || p.titel === '') continue;
+      const schluessel = schnittSchluessel(p.titel, p.lied);
       if (schluessel === null) continue;
       const alt = summe.get(schluessel) ?? { ms: 0, n: 0 };
-      summe.set(schluessel, { ms: alt.ms + g.ms, n: alt.n + 1 });
+      summe.set(schluessel, { ms: alt.ms + p.ms, n: alt.n + 1 });
     }
   }
   return new Map(
     [...summe].map(([k, v]) => [k, { sek: Math.round(v.ms / v.n / 1000), n: v.n }] as const),
   );
+}
+
+// ── Dauer der Ablaufpunkte (Übersicht über alle Termine, Alwin 21.12.2026) ──────
+
+/** Ein Lied, wie es im Ablauf stand. */
+export interface LiedAngabe {
+  id: number;
+  name: string;
+}
+
+/** Die Lieder eines Ablaufs: Punkt-ID → Lied – zum Nachlesen für Verläufe, die das Lied noch nicht kennen. */
+export function liederImAblauf(items: readonly CtAgendaItem[]): Map<number, LiedAngabe> {
+  return new Map(
+    items.flatMap((i) =>
+      i.song ? [[i.id, { id: i.song.songId, name: i.song.title.trim() }] as const] : [],
+    ),
+  );
+}
+
+/**
+ * **Ein Lauf ist auffällig** („deutlich länger/kürzer“, Entwurf `dauer-ablaufpunkte.html`): mehr als ein Viertel
+ * (`AUFFAELLIG_ANTEIL`) **und** mindestens eine Minute (`AUFFAELLIG_SEK`) neben dem **üblichen** Lauf – dem Median, nicht dem Ø: Ein
+ * einzelner sehr langer Lauf zöge den Ø so weit hoch, dass er selbst nicht mehr auffiele. Erst ab drei Läufen (`AUFFAELLIG_AB`).
+ */
+export const AUFFAELLIG_ANTEIL = 0.25;
+export const AUFFAELLIG_SEK = 60;
+export const AUFFAELLIG_AB = 3;
+
+export type Auffaellig = 'laenger' | 'kuerzer';
+
+export interface DauerLauf {
+  terminId: number;
+  punktId: number;
+  /** Beginn des Laufs (ms) – die Liste steht danach, der jüngste zuerst. */
+  seit: number;
+  /** Gelaufen (ms) – der Ø rechnet damit, genau wie „Ø bisher“; `sek` ist gerundet für die Anzeige. */
+  ms: number;
+  sek: number;
+  /** Welches Lied (nur in der Zeile „Alle Lieder“ von Belang); `null`, wenn es nicht bekannt ist. */
+  liedName: string | null;
+  /** Aus dem Schnitt genommen – steht da, zählt aber nirgends. */
+  ausgenommen: boolean;
+  auffaellig: Auffaellig | null;
+}
+
+export interface DauerZeile {
+  /** `titel:…` (wie `schnittSchluessel`), `lied` für alle Lieder, `lied:<songId>` für ein Lied. */
+  schluessel: string;
+  name: string;
+  lied: boolean;
+  /** Ø in Sekunden (gerundet) über die zählenden Läufe. */
+  sek: number;
+  /** So oft ist der Punkt gelaufen (zählende Läufe – bei Liedern meist mehrere je Termin). */
+  anzahl: number;
+  kuerzester: DauerLauf;
+  laengster: DauerLauf;
+  /** Alle Läufe, auch die aus dem Schnitt genommenen, der jüngste zuerst. */
+  laeufe: DauerLauf[];
+  laenger: number;
+  kuerzer: number;
+}
+
+export interface DauerUebersicht {
+  /** Die Punkte (ohne Lieder), längster Ø zuerst. */
+  punkte: DauerZeile[];
+  /** Alle Lieder zusammen – `null` ohne gezählten Lied-Lauf. */
+  alleLieder: DauerZeile | null;
+  /** Jedes Lied für sich, längster Ø zuerst. */
+  lieder: DauerZeile[];
+  /** Termine, deren Live mit „Ende“ abgeschlossen ist. */
+  termine: number;
+  /** Termine mit Live-Verlauf, aber ohne „Ende“ – sie zählen nicht. */
+  ohneEnde: number;
+  /** Lied-Läufe, bei denen nicht bekannt ist, welches Lied lief – sie zählen nur bei „Alle Lieder“. */
+  liedUnbekannt: number;
+}
+
+const median = (zahlen: readonly number[]): number => {
+  const s = [...zahlen].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+function zeileAus(
+  schluessel: string,
+  name: string,
+  lied: boolean,
+  laeufe: DauerLauf[],
+): DauerZeile | null {
+  const zaehlt = laeufe.filter((l) => !l.ausgenommen);
+  if (zaehlt.length === 0) return null;
+  const ueblich = median(zaehlt.map((l) => l.sek));
+  const mit = laeufe
+    .map((l): DauerLauf => {
+      const d = l.sek - ueblich;
+      const auffaellig =
+        !l.ausgenommen &&
+        zaehlt.length >= AUFFAELLIG_AB &&
+        Math.abs(d) >= AUFFAELLIG_SEK &&
+        Math.abs(d) > ueblich * AUFFAELLIG_ANTEIL;
+      return { ...l, auffaellig: auffaellig ? (d > 0 ? 'laenger' : 'kuerzer') : null };
+    })
+    .sort((a, b) => b.seit - a.seit);
+  const gezaehlt = mit.filter((l) => !l.ausgenommen);
+  return {
+    schluessel,
+    name,
+    lied,
+    sek: Math.round(gezaehlt.reduce((s, l) => s + l.ms, 0) / gezaehlt.length / 1000),
+    anzahl: gezaehlt.length,
+    kuerzester: gezaehlt.reduce((a, b) => (b.sek < a.sek ? b : a)),
+    laengster: gezaehlt.reduce((a, b) => (b.sek > a.sek ? b : a)),
+    laeufe: mit,
+    laenger: mit.filter((l) => l.auffaellig === 'laenger').length,
+    kuerzer: mit.filter((l) => l.auffaellig === 'kuerzer').length,
+  };
+}
+
+/** Hat der Verlauf überhaupt einen Punkt, der lief (sonst ist er kein „Termin ohne Ende“, sondern nie gestartet)? */
+const liefEtwas = (v: VerlaufTermin) => v.wechsel.some((w) => w.stelle >= 1 && w.punktId !== null);
+
+/**
+ * **Die Termine, deren Lieder nachzulesen sind** (Alwin 21.12.2026, „auch rückwirkend“): Verläufe von vor dem Mitschreiben kennen
+ * nur „Lied“ – für sie liest die Übersicht den Ablauf (`liederImAblauf`). Nur beendete Termine mit gemessenem Lied ohne ID oder Name.
+ */
+export function termineZumNachlesen(
+  termine: Iterable<{ terminId: number; verlauf: VerlaufTermin }>,
+): number[] {
+  const ids: number[] = [];
+  for (const t of termine) {
+    const punkte = gemessenePunkte(t.verlauf);
+    if (punkte?.some((p) => p.lied && (p.liedId === undefined || !p.liedName))) {
+      ids.push(t.terminId);
+    }
+  }
+  return ids;
+}
+
+/**
+ * **Dauer der Ablaufpunkte** über alle gegebenen Termine (Alwin 21.12.2026): je Punkt-Titel und je Lied Ø, kürzester und längster
+ * Lauf, wie oft, und auffällige Läufe – dazu alle Lieder zusammen. Dieselben Regeln wie „Ø bisher“ (`gemessenePunkte`); anders
+ * als dort brauchen Lieder keinen Titel (sie zählen über „Lied“ bzw. die Lied-ID). Welches Lied lief, kommt aus dem Verlauf, sonst
+ * aus `nachgelesen` (Termin → Punkt-ID → Lied, nur mit derselben ID oder wenn der Verlauf keine kennt).
+ */
+export function dauerUebersicht(
+  termine: Iterable<{ terminId: number; verlauf: VerlaufTermin }>,
+  nachgelesen: ReadonlyMap<number, ReadonlyMap<number, LiedAngabe>> = new Map(),
+): DauerUebersicht {
+  const gruppen = new Map<
+    string,
+    { name: string; seit: number; lied: boolean; laeufe: DauerLauf[] }
+  >();
+  const dazu = (schluessel: string, name: string, lied: boolean, l: DauerLauf) => {
+    const g = gruppen.get(schluessel) ?? { name, seit: l.seit, lied, laeufe: [] };
+    // Der Name des jüngsten Laufs gilt (ein Titel kann sich in der Schreibweise ändern, ein Lied umbenannt werden).
+    if (l.seit >= g.seit) Object.assign(g, { name, seit: l.seit });
+    g.laeufe.push(l);
+    gruppen.set(schluessel, g);
+  };
+  let anzahlTermine = 0;
+  let ohneEnde = 0;
+  let liedUnbekannt = 0;
+  for (const { terminId, verlauf } of termine) {
+    const punkte = gemessenePunkte(verlauf);
+    if (!punkte) {
+      if (liefEtwas(verlauf)) ohneEnde++;
+      continue;
+    }
+    anzahlTermine++;
+    for (const p of punkte) {
+      const basis = {
+        terminId,
+        punktId: p.punktId,
+        seit: p.seit,
+        ms: p.ms,
+        sek: Math.round(p.ms / 1000),
+        ausgenommen: p.ausgenommen,
+        auffaellig: null,
+      };
+      if (!p.lied) {
+        const schluessel = schnittSchluessel(p.titel, false);
+        if (schluessel !== null)
+          dazu(schluessel, p.titel.trim(), false, { ...basis, liedName: null });
+        continue;
+      }
+      const ablauf = nachgelesen.get(terminId)?.get(p.punktId);
+      const passt =
+        ablauf && (p.liedId === undefined || ablauf.id === p.liedId) ? ablauf : undefined;
+      const id = p.liedId ?? passt?.id;
+      const name = p.liedName || passt?.name || null;
+      const lauf = { ...basis, liedName: name };
+      dazu('lied', 'Alle Lieder', true, lauf);
+      if (id === undefined) {
+        if (!p.ausgenommen) liedUnbekannt++;
+      } else {
+        dazu(`lied:${id}`, name ?? 'Lied ohne Namen', true, lauf);
+      }
+    }
+  }
+  const zeilen = [...gruppen].flatMap(([k, g]) => {
+    const z = zeileAus(k, g.name, g.lied, g.laeufe);
+    return z ? [z] : [];
+  });
+  const nachDauer = (a: DauerZeile, b: DauerZeile) =>
+    b.sek - a.sek || a.name.localeCompare(b.name, 'de');
+  return {
+    punkte: zeilen.filter((z) => !z.lied).sort(nachDauer),
+    alleLieder: zeilen.find((z) => z.schluessel === 'lied') ?? null,
+    lieder: zeilen.filter((z) => z.lied && z.schluessel !== 'lied').sort(nachDauer),
+    termine: anzahlTermine,
+    ohneEnde,
+    liedUnbekannt,
+  };
 }
 
 export interface RueckblickZeile {

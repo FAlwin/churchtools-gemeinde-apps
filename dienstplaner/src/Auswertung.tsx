@@ -7,6 +7,7 @@ import { gruppenName } from '@shared/dienstplan/plan';
 import { statistik } from '@shared/dienstplan/statistik';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
+import { ReiterLeiste, type Reiter } from '@ui/bedienung/ReiterLeiste';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { TitelWahl } from '@ui/bedienung/TitelWahl';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
@@ -16,7 +17,8 @@ import { Schilder, VerfuegbarBalken } from './AuswertungTeile';
 import { verfuegbarText, woandersText } from './auswertungTexte';
 import type { AntwortenLader } from './ladeAntworten';
 import type { PersonenLader } from './ladePersonen';
-import { ALLE_GRUPPEN, type AuswertungAnsicht } from './planenAnsicht';
+import { AblaufDauer } from './AblaufDauer';
+import { ALLE_GRUPPEN, type AuswertungAnsicht, type AuswertungArt } from './planenAnsicht';
 import { schluessel, type Sicht } from './planSicht';
 import { Statistik } from './Statistik';
 import { usePersonenAntworten } from './usePersonenAntworten';
@@ -41,24 +43,7 @@ function wannText(p: AuswertungPerson): string {
     .join(' · ');
 }
 
-/**
- * **„Auswertung“** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): die Überschrift wählt eine
- * Dienstgruppe oder alle zusammen, darunter je Person Einsätze und Verfügbarkeit **nebeneinander** – bewusst ohne zweiten
- * Umschalter unter dem der Werkzeugzeile. Antippen öffnet die Person Termin für Termin.
- *
- * Gerechnet wird in `shared/dienstplan/auswertung.ts`; gefiltert wie Matrix und „Personen“. Was nicht geladen oder nicht sichtbar
- * ist, steht als Hinweis da – nie als „keine Antwort“ oder „nie abwesend“.
- */
-export function Auswertung({
-  sicht,
-  heute,
-  handy,
-  ansicht,
-  onAnsicht,
-  lader,
-  antwortenLader,
-  grenzen,
-}: {
+interface AuswertungProps {
   sicht: Sicht;
   heute: string;
   handy: boolean;
@@ -69,7 +54,74 @@ export function Auswertung({
   antwortenLader?: AntwortenLader;
   /** Erster und letzter Tag des gewählten Zeitraums – für „Dezember ab 16.“ in der Statistik; ohne keine Randhinweise. */
   grenzen?: { von: string; bis: string } | null;
-}) {
+  /** Termin öffnen (aus „Dauer der Ablaufpunkte“). */
+  onTermin?: (id: number) => void;
+  /** Den Zeitraum auf die letzten 3 Monate stellen – „Dauer der Ablaufpunkte“ bietet es an, solange nichts gelaufen ist. */
+  onLetzteMonate?: () => void;
+}
+
+/** Was die Überschrift der Auswertung wählt: jede gezeigte Dienstgruppe und „Alle Gruppen zusammen“. */
+function optionenAus(gruppen: Sicht['gruppen']) {
+  return [
+    ...gruppen.map((g) => ({ wert: schluessel(g), text: gruppenName(g) })),
+    ...(gruppen.length > 1 ? [{ wert: ALLE_GRUPPEN, text: 'Alle Gruppen zusammen' }] : []),
+  ];
+}
+
+const ARTEN: Reiter<AuswertungArt>[] = [
+  { id: 'dienste', label: 'Dienste', icon: 'people' },
+  { id: 'ablauf', label: 'Dauer der Ablaufpunkte', icon: 'clock' },
+];
+
+/**
+ * **„Auswertung“**: oben die Unterreiter „Dienste · Dauer der Ablaufpunkte“ (Alwin 21.12.2026, Entwurf `dauer-ort-varianten.html`,
+ * Variante C – in der Überschrift zwischen den Gruppen war die Dauer schwer zu finden, und ein zweiter Kästchen-Umschalter sähe
+ * aus wie der der Ansicht), darunter die Einsätze der Dienstgruppen (`AuswertungDienste`) oder die „Dauer der Ablaufpunkte“ aus
+ * dem Live-Verlauf (`AblaufDauer`) – getrennte Bausteine, damit die eine nichts für die andere lädt. Der Zeitraum gilt für beide.
+ */
+export function Auswertung(props: AuswertungProps) {
+  const { sicht, ansicht, onAnsicht } = props;
+  return (
+    <>
+      <ReiterLeiste
+        oben
+        name="Auswerten"
+        reiter={ARTEN}
+        aktiv={ansicht.art}
+        onWechsel={(art) => onAnsicht({ ...ansicht, art })}
+      />
+      {ansicht.art === 'ablauf' ? (
+        <AblaufDauer
+          spalten={sicht.plan.spalten}
+          handy={props.handy}
+          onTermin={props.onTermin}
+          onLetzteMonate={props.onLetzteMonate}
+        />
+      ) : (
+        <AuswertungDienste {...props} />
+      )}
+    </>
+  );
+}
+
+/**
+ * **„Auswertung“ der Dienstgruppen** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): die Überschrift wählt eine
+ * Dienstgruppe oder alle zusammen, darunter je Person Einsätze und Verfügbarkeit **nebeneinander** – ohne Umschalter für
+ * Einsätze/Verfügbarkeit (darüber stehen seit 21.12.2026 nur die Unterreiter „Dienste · Dauer der Ablaufpunkte“). Antippen öffnet die Person Termin für Termin.
+ *
+ * Gerechnet wird in `shared/dienstplan/auswertung.ts`; gefiltert wie Matrix und „Personen“. Was nicht geladen oder nicht sichtbar
+ * ist, steht als Hinweis da – nie als „keine Antwort“ oder „nie abwesend“.
+ */
+function AuswertungDienste({
+  sicht,
+  heute,
+  handy,
+  ansicht,
+  onAnsicht,
+  lader,
+  antwortenLader,
+  grenzen,
+}: AuswertungProps) {
   const { plan, spalten, gruppen } = sicht;
   const [sortiert, setSortiert] = useState<{ feld: Feld; umgekehrt: boolean }>({
     feld: 'name',
@@ -93,10 +145,7 @@ export function Auswertung({
   ]);
 
   // ── Was gezeigt wird: eine Gruppe – oder alle, die der Filter zeigt. ──
-  const optionen = [
-    ...gruppen.map((g) => ({ wert: schluessel(g), text: gruppenName(g) })),
-    ...(gruppen.length > 1 ? [{ wert: ALLE_GRUPPEN, text: 'Alle Gruppen zusammen' }] : []),
-  ];
+  const optionen = optionenAus(gruppen);
   // Ohne Wahl (oder wenn die gemerkte Gruppe gerade ausgeblendet ist – gemerkt bleibt sie): die erste, die man plant.
   const start = gruppen.find((g) => g.planbar) ?? gruppen[0];
   const wert =

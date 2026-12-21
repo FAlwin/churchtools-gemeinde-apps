@@ -62,8 +62,16 @@ export interface PlanenAnsicht {
 /** „Alle Gruppen zusammen“ – kein Gruppenschlüssel (Zahl oder `ohne`) heißt so. */
 export const ALLE_GRUPPEN = 'alle';
 
+/**
+ * Was die Auswertung auswertet – Unterreiter „Dienste · Dauer der Ablaufpunkte“ oben (Alwin 21.12.2026: in der Überschrift zwischen den Gruppen war
+ * „Dauer der Ablaufpunkte“ schwer zu finden).
+ */
+export type AuswertungArt = 'dienste' | 'ablauf';
+
 /** Was die „Auswertung“ zeigt (Z6) – die Haken stehen im Filter unter „Anzeige“. */
 export interface AuswertungAnsicht {
+  /** „Dienste“ (Einsätze je Gruppe) oder „Dauer der Ablaufpunkte“. */
+  art: AuswertungArt;
   /** Gruppenschlüssel oder `ALLE_GRUPPEN`; `null`: die erste gezeigte, die man plant. */
   gruppe: string | null;
   /** Nur zählen, was in ChurchTools steht. */
@@ -74,6 +82,7 @@ export interface AuswertungAnsicht {
 }
 
 const VORGABE_AUSWERTUNG: AuswertungAnsicht = {
+  art: 'dienste',
   gruppe: null,
   ohneEntwuerfe: false,
   pausierte: false,
@@ -83,8 +92,11 @@ const VORGABE_AUSWERTUNG: AuswertungAnsicht = {
 function auswertungAus(roh: unknown): AuswertungAnsicht {
   if (!roh || typeof roh !== 'object') return VORGABE_AUSWERTUNG;
   const a = roh as Record<string, unknown>;
+  // Bis zum Umschalter (21.12.2026, nur in einer Test-ZIP) stand „Dauer der Ablaufpunkte“ als Gruppe `dauer` in der Überschrift.
+  const alteDauer = a.gruppe === 'dauer';
   return {
-    gruppe: typeof a.gruppe === 'string' ? a.gruppe : null,
+    art: a.art === 'ablauf' || alteDauer ? 'ablauf' : 'dienste',
+    gruppe: typeof a.gruppe === 'string' && !alteDauer ? a.gruppe : null,
     ohneEntwuerfe: a.ohneEntwuerfe === true,
     pausierte: a.pausierte === true,
     alsTage: a.alsTage === true,

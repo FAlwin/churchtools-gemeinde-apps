@@ -53,6 +53,12 @@ export interface Wechsel {
   neu?: true;
   /** Der Punkt ist ein Lied – für den Schnitt im Rückblick (alle Lieder zählen zusammen als „Lied“, T5). */
   lied?: true;
+  /**
+   * Welches Lied lief (`songId`, Name) – für die „Dauer der Ablaufpunkte“ je Lied (Alwin 21.12.2026). Nur bei Lied-Punkten; ältere
+   * Verläufe haben es nicht (dann liest die Übersicht den Ablauf nach). Bei Überlänge entfällt der Name wie der Titel, die ID bleibt.
+   */
+  liedId?: number;
+  liedName?: string;
   /** „Zurücksetzen“: Der Wechsel auf Stelle 0 verwirft alles, was davor gelaufen ist (`laeufeAus`). Geht beim Zusammenführen nie verloren. */
   reset?: true;
 }
@@ -83,6 +89,8 @@ export function zusammenfuehren(a: readonly Wechsel[], b: readonly Wechsel[]): W
     if (w.ausgleich !== undefined) neu.ausgleich = w.ausgleich;
     if (w.neu === true) neu.neu = true;
     if (w.lied === true) neu.lied = true;
+    if (w.liedId !== undefined) neu.liedId = w.liedId;
+    if (w.liedName !== undefined && w.liedName !== '') neu.liedName = w.liedName;
     if (w.reset === true) neu.reset = true;
     karte.set(schluessel(w), neu);
   }
@@ -97,6 +105,11 @@ export function enthaelt(verlauf: readonly Wechsel[], neue: readonly Wechsel[]):
     if (n.zusatzDavor !== undefined && w.zusatzDavor !== n.zusatzDavor) return false;
     if (n.ausgleich !== undefined && w.ausgleich !== n.ausgleich) return false;
     if (n.lied === true && w.lied !== true) return false;
+    // Lied-ID und -name sind nur Beiwerk für die Auswertung („Dauer der Ablaufpunkte“), kein Grund zum Nachtragen: Bei Überlänge
+    // entfallen sie beim Speichern, und ein älterer Schreiber (alte Brücke, offener Tab vom Stand davor) lässt sie weg. Würde ein
+    // fehlendes `liedId` als „fehlt“ gelten, schriebe dieses Gerät den Wechsel jede Minute neu – und der alte Schreiber nähme ihn
+    // wieder heraus. Fehlt die ID, liest die Auswertung den Ablauf nach. Nur eine ANDERE ID ist ein anderer Wechsel.
+    if (n.liedId !== undefined && w.liedId !== undefined && w.liedId !== n.liedId) return false;
     if (n.reset === true && w.reset !== true) return false;
     return n.neu !== true || w.neu === true;
   });
@@ -140,6 +153,9 @@ export interface Lauf {
   wechsel: Wechsel[];
   /** Der Punkt ist ein Lied (für den Schnitt, T5). */
   lied: boolean;
+  /** Welches Lied (aus dem Wechsel, siehe `Wechsel.liedId`) – fehlt bei alten Verläufen. */
+  liedId?: number;
+  liedName?: string;
   /** Warum der Lauf nicht als gemessen zählt (kein ±, kein Ø) – `undefined`: er zählt. Abgeleitet in `laeufeAus`. */
   nichtGemessen?: NichtGemessen;
   /** Seine Dauer ist nachgetragen (`Korrektur`): Er beginnt früher bzw. später als geklickt, sein Ende ist der Klick. */
@@ -185,6 +201,8 @@ const neuerLauf = (w: Wechsel): Lauf => ({
   ausgleich: 0,
   wechsel: [w],
   lied: w.lied === true,
+  ...(w.liedId === undefined ? {} : { liedId: w.liedId }),
+  ...(w.liedName ? { liedName: w.liedName } : {}),
 });
 
 const dauerMs = (l: Lauf) => (l.bis ?? l.seit) - l.seit;
@@ -243,6 +261,8 @@ export function laeufeAus(verlauf: readonly Wechsel[], optionen: LaeufeOptionen 
         l.ausgleich = w.ausgleich ?? 0;
         l.wechsel.push(w);
         if (w.lied === true) l.lied = true;
+        if (l.liedId === undefined && w.liedId !== undefined) l.liedId = w.liedId;
+        if (!l.liedName && w.liedName) l.liedName = w.liedName;
       } else {
         // „Neu starten“: Der frühere Lauf bleibt, wie er war (er endete mit dem ersten kurzen Stopp); der Punkt bekommt
         // einen neuen Lauf ab dem Rückkehr-Wechsel.
@@ -480,6 +500,8 @@ export function wechselAus(
     zeit,
     ...(zusatzDavor === undefined ? {} : { zusatzDavor }),
     ...(p?.lied === true ? { lied: true as const } : {}),
+    ...(p?.lied === true && p.liedId !== undefined ? { liedId: p.liedId } : {}),
+    ...(p?.lied === true && p.liedName ? { liedName: p.liedName } : {}),
   };
 }
 

@@ -168,6 +168,34 @@ describe('Auswertung – Gruppe und Gesamtansicht', () => {
     expect(screen.getByRole('heading', { name: 'Musik' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Gruppe wählen/ })).toBeNull();
   });
+
+  it('Unterreiter „Dienste · Dauer der Ablaufpunkte“: der zweite zeigt die Dauer und wird gemerkt', async () => {
+    zeige();
+    await zeilen();
+    const unterreiter = screen.getByRole('navigation', { name: 'Auswerten' });
+    fireEvent.click(within(unterreiter).getByRole('button', { name: 'Dauer der Ablaufpunkte' }));
+    const reiter = within(unterreiter).getByRole('button', { name: 'Dauer der Ablaufpunkte' });
+    expect(reiter.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Live-Verläufe werden geladen …')).toBeTruthy();
+    expect(
+      screen.queryByRole('table', { name: 'Einsätze und Verfügbarkeit je Person' }),
+    ).toBeNull();
+    expect(JSON.parse(localStorage.getItem(SCHLUESSEL)!).auswertung.art).toBe('ablauf');
+    // Kein zweiter Kästchen-Umschalter neben dem der Ansicht (Alwin 21.12.2026).
+    expect(screen.getAllByRole('group', { name: 'Ansicht' })).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Auswerten' })).toBeNull();
+    fireEvent.click(within(unterreiter).getByRole('button', { name: 'Dienste' }));
+    expect(await tabelle()).toBeTruthy();
+  });
+
+  it('ein gemerkter alter Stand „Dauer“ (Gruppe `dauer`) öffnet den Ablauf', async () => {
+    zeige({}, { auswertung: { gruppe: 'dauer' } });
+    const reiter = await screen.findByRole('button', { name: 'Dauer der Ablaufpunkte' });
+    expect(reiter.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      screen.queryByRole('table', { name: 'Einsätze und Verfügbarkeit je Person' }),
+    ).toBeNull();
+  });
 });
 
 describe('Auswertung – was nicht da ist, wird gesagt', () => {
@@ -418,6 +446,7 @@ describe('Auswertung – Haken, Sortieren, Fenster', () => {
     expect(screen.getByRole('columnheader', { name: 'Diensttage' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem(SCHLUESSEL)!).auswertung).toEqual({
+      art: 'dienste',
       gruppe: 'alle',
       ohneEntwuerfe: false,
       pausierte: false,

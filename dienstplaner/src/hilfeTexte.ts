@@ -47,7 +47,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
   {
     titel: 'Auswertung',
     punkte: [
-      'Die Überschrift wählt eine Dienstgruppe oder „Alle Gruppen zusammen“. Je Person stehen Einsätze und Verfügbarkeit nebeneinander; antippen zeigt sie Termin für Termin.',
+      'Oben zwei Unterreiter: „Dienste“ (Einsätze) und „Dauer der Ablaufpunkte“. Bei „Dienste“ wählt die Überschrift eine Dienstgruppe oder „Alle Gruppen zusammen“. Je Person stehen Einsätze und Verfügbarkeit nebeneinander; antippen zeigt sie Termin für Termin.',
       'Verfügbarkeit gibt es nur für kommende Termine. Bei einem vergangenen Zeitraum stehen nur die Einsätze da.',
       '„+ 2 Technik“ heißt: Die Person ist zusätzlich zweimal in der Technik dran.',
       '„selten dran“: Die Person hat mindestens dreimal Ja oder Vielleicht gesagt, ist aber weniger als halb so oft eingeteilt wie die anderen im Schnitt.',
@@ -61,6 +61,14 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
       '„Plätze je Monat“: Die Säulen sind gleich hoch, das Blau ist der besetzte Anteil, darüber steht, wie viele Plätze frei oder leer geblieben sind. Eine Säule antippen zeigt den Monat genau, bei „Wie ist es verteilt?“ die Namen.',
       '„Enge Termine“: Termine mit freien Plätzen, zuerst die, für die es zu wenig Leute gibt. „Könnten“ sind Mitglieder, die an dem Tag nicht abwesend, nicht pausiert und noch nicht eingeteilt sind – und wo ihr Ja/Vielleicht abfragt, auch so geantwortet haben. Ist das nicht sicher zu sagen, steht die Zahl nicht da.',
       '„Rückmeldungen“ zählt nur kommende Termine. Läuft der Zeitraum über heute hinaus (z. B. der laufende Monat), gelten Offene Plätze, Enge Termine und Rückmeldungen nur für die kommenden Termine.',
+    ],
+  },
+  {
+    titel: 'Dauer der Ablaufpunkte',
+    punkte: [
+      'Auswertung › „Dauer der Ablaufpunkte“: Wie lange jeder Punkt in den Terminen des Zeitraums gelaufen ist – Ø, kürzester und längster Lauf und wie oft. Gezählt werden nur Termine, die live mit „Ende“ abgeschlossen wurden. Was im Live-Verlauf ausgenommen ist, fehlt.',
+      'Lieder stehen zusammen („Alle Lieder“) und je Lied. Bei älteren Terminen liest der Dienstplaner einmal den Ablauf nach, um zu wissen, welches Lied es war.',
+      '„deutlich länger / kürzer“: mehr als ein Viertel und mindestens eine Minute vom üblichen Lauf weg – erst ab drei Läufen. Eine Zeile antippen zeigt jeden Lauf mit Datum; das Datum öffnet den Termin.',
     ],
   },
   {

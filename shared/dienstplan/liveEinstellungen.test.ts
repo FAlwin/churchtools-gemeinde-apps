@@ -197,7 +197,7 @@ describe('einstellungenLesen', () => {
 
 describe('einstellungenSpeichern', () => {
   const speichern = (p: VersionPort, a: Betriebsart, erwartet: number | null, von = ALEX) =>
-    einstellungenSpeichern(p, modul, { betriebsart: a }, von, erwartet);
+    einstellungenSpeichern(p, modul, { betriebsart: a, leitungSteuert: true }, von, erwartet);
 
   it('erstes Speichern legt die Kategorie an, dann den Wert – und es steht nachgelesen da', async () => {
     const { s, k, p } = aufbau(false);

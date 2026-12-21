@@ -108,6 +108,9 @@ describe('generateChordPdf – Seitenaufteilung', () => {
   });
 });
 
+/** Der erste Besitzer einer Liste. */
+const o0 = <T>(liste: T[]): T => liste[0];
+
 describe('generateSetlistPdfWithOwners – Seiten-Zuordnung', () => {
   it('liefert für JEDE Seite genau einen Besitzer', () => {
     const { doc, owners } = generateSetlistPdfWithOwners(
@@ -134,6 +137,32 @@ describe('generateSetlistPdfWithOwners – Seiten-Zuordnung', () => {
     expect(zweite[0].localPage).toBe(0);
     // Die Seiten des zweiten Lieds kommen NACH denen des ersten.
     expect(owners.findIndex((o) => o.songId === 20)).toBe(erste.length);
+  });
+
+  it('Blättern: jede Seite trägt den A4-Satzplan ihres Lieds, genau wie ihn `satzplaene` setzt (OSN N2)', () => {
+    const lang = { ...longSong(400), id: 10 };
+    const kurz = { ...SHORT, id: 20 };
+    const opts = { fontPt: 13, cols: 2 as const };
+    const { owners } = generateSetlistPdfWithOwners([lang, kurz], () => opts);
+    for (const [lied, id] of [
+      [lang, 10],
+      [kurz, 20],
+    ] as const) {
+      const seiten = owners.filter((o) => o.songId === id);
+      const erwartet = satzplaene(lied, opts).a4;
+      expect(erwartet.stuecke.length).toBeGreaterThan(0);
+      for (const o of seiten) expect(o.satz).toEqual(erwartet);
+      // Die Seitenzählung des Plans passt zu `localPage`.
+      expect(erwartet.seiten).toBe(seiten.length);
+      expect(o0(seiten).abbildung).toBeUndefined();
+    }
+  });
+
+  it('Rolle: der Satzplan ist der A4-Teil der Abbildung (OSN N2)', () => {
+    const { owners } = generateSetlistPdfWithOwners([{ ...SHORT, id: 20 }], () => ({
+      rolle: true,
+    }));
+    expect(owners[0].satz).toBe(owners[0].abbildung!.a4);
   });
 
   it('übernimmt den Versions-Schlüssel (steuert die versionsbezogenen Anmerkungen)', () => {

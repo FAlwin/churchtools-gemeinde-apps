@@ -1,6 +1,6 @@
 import type { SetlistSong } from '@shared/types/index';
 import type { SongSettings } from './chartSettings';
-import type { Abbildung } from '@ui/lied/rollenAbbildung';
+import type { Abbildung, Satzplan } from '@ui/lied/rollenAbbildung';
 
 /** Wem gehört eine Seite im durchgehenden Strom (Lied + Seite darin, Akkorde oder Dokument). */
 export interface StreamOwner {
@@ -19,6 +19,8 @@ export interface StreamOwner {
    * der Rolle auf A4-Seite 1.
    */
   abbildung?: Abbildung;
+  /** Der A4-Satzplan des Lieds (OSN N2, Blättern und Rolle) – für verankerte Notizen (`ankerZuText`). */
+  satz?: Satzplan;
 }
 
 /** Eine gerenderte Akkord-Seite mit ihrer Version und ihrer Seite im Lied (aus dem Blatt). */
@@ -29,6 +31,8 @@ export interface ChordPage<T> {
   localPage: number;
   /** Die Rolle des Scroll-Modus: wo A4 und Rolle was stehen haben (#614). */
   abbildung?: Abbildung;
+  /** Der A4-Satzplan des Lieds (`SetlistPageOwner.satz`, OSN N2). */
+  satz?: Satzplan;
 }
 
 interface ComposeInput<T> {
@@ -86,7 +90,7 @@ export function composeStream<T>({ songs, settings, chordBySong, docPages }: Com
     // Ein gewähltes, aber nicht ladbares Dokument → Rückfall auf die Akkorde, und das wird gemeldet.
     if (doc) fellBackToChords.push(song.id);
 
-    for (const { canvas, versionKey, localPage, abbildung } of chordBySong.get(si) ?? []) {
+    for (const { canvas, versionKey, localPage, abbildung, satz } of chordBySong.get(si) ?? []) {
       pages.push(canvas);
       owners.push({
         songIdx: si,
@@ -96,6 +100,7 @@ export function composeStream<T>({ songs, settings, chordBySong, docPages }: Com
         versionKey,
         arrangementId: song.arrangementId,
         ...(abbildung ? { abbildung } : {}),
+        ...(satz ? { satz } : {}),
       });
     }
   });

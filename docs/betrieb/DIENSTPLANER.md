@@ -1027,14 +1027,47 @@ Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kle
 
 1. **Konto „ProPresenter“** in ChurchTools anlegen (eigene Person mit Benutzername und Passwort) und ihm die Rechte aus
    Schritt 14 geben; die Ablage „Dienstplaner: ProPresenter“ vorab anlegen.
-2. **Brücke starten:** `npm start -w bruecke` (bis zum Paket in A17-6c aus dem Repo). Der Ordner ist seit A17-6b
-   **Mac `~/Library/Application Support/ProPresenter-Bruecke`**, **Windows `%LOCALAPPDATA%\ProPresenter-Bruecke`**; anders
-   mit `-- --ordner <pfad>` – eine schon eingerichtete Brücke im früheren Ordner läuft so weiter:
-   `npm start -w bruecke -- --ordner ~/propresenter-bruecke`. Im Terminal steht die Adresse der Seite, meist
-   **`http://127.0.0.1:47817`** – ist der Port belegt, nimmt die Brücke vorerst einen freien und nennt ihn. Läuft im selben
-   Ordner schon eine Brücke, endet der zweite Start sofort und sagt das. **Das gilt nur für denselben Ordner:** Läuft die
-   alte Brücke in `~/propresenter-bruecke` weiter, während im neuen Ordner eingerichtet wird, schreiben zwei Brücken mit
-   verschiedener Kennung dieselbe Playlist – sie verdoppelt sich. Darum die alte erst beenden.
+2. **Brücke einrichten** (seit A17-6c mit einer Zeile, kein Node und kein Repo nötig; vor dem ersten Release nur mit einer
+   Vorabversion `--version 1.0.0-rcN`). **Mac** im Terminal – nicht über den Browser laden, der Mac sperrt die Datei sonst:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/FAlwin/churchtools-gemeinde-apps/main/bruecke/einrichten.sh | bash
+   ```
+
+   **Windows** in PowerShell (kein Administrator nötig):
+
+   ```powershell
+   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/FAlwin/churchtools-gemeinde-apps/main/bruecke/einrichten.ps1)))
+   ```
+
+   Die Zeile lädt die Brücke samt Node 26 aus dem GitHub-Release, prüft die Prüfsumme, setzt sie im Ordner **Mac
+   `~/Library/Application Support/ProPresenter-Bruecke`**, **Windows `%LOCALAPPDATA%\ProPresenter-Bruecke`** unter `programm/`
+   ein, richtet den Autostart ein (Mac: LaunchAgent, startet nach einem Absturz neu; Windows: Autostart-Eintrag ohne Fenster und
+   Startmenü-Eintrag „ProPresenter-Brücke“, nach einem Absturz von Hand über das Startmenü), startet sie und öffnet ihre Seite,
+   meist **`http://127.0.0.1:47817`**. **Aktualisieren** = dieselbe Zeile noch einmal: Einstellungen, Schlüssel, Merkliste und
+   Protokoll bleiben; scheitert das Laden oder die Prüfung, läuft die bisherige Brücke unverändert weiter, und meldet sich die
+   neue nicht, kommt die bisherige zurück. **Entfernen** = dieselbe Zeile mit `entfernen` (Mac: `| bash -s -- entfernen`,
+   Windows: `… ))) entfernen`); sie fragt, ob Einstellungen und Schlüssel auf diesem Rechner auch weg sollen. In ChurchTools
+   wird dabei nichts gelöscht, der Anmelde-Schlüssel dort nie widerrufen. Läuft im Ordner eine von Hand gestartete Brücke, bricht
+   das Einrichten ab, ohne etwas zu ändern – erst diese beenden. Der Ordner vor A17-6b (`~/propresenter-bruecke`) wird nicht
+   angefasst und nicht übernommen.
+
+   **Aus dem Repo** (Entwicklung): `npm start -w bruecke`, anderer Ordner mit `-- --ordner <pfad>` – eine schon eingerichtete
+   Brücke im früheren Ordner läuft so weiter: `npm start -w bruecke -- --ordner ~/propresenter-bruecke`. Ist der Port belegt,
+   nimmt die Brücke vorerst einen freien und nennt ihn. Läuft im selben Ordner schon eine Brücke, endet der zweite Start sofort
+   und sagt das. **Das gilt nur für denselben Ordner:** Läuft die alte Brücke in `~/propresenter-bruecke` weiter, während im
+   neuen Ordner eingerichtet wird, schreiben zwei Brücken mit verschiedener Kennung dieselbe Playlist – sie verdoppelt sich.
+   Darum die alte erst beenden.
+
+   **Release** (nur mit Alwins Ja): Tag `bruecke-vX.Y.Z` → `.github/workflows/bruecke-release.yml` baut das Paket
+   (`bruecke/paket.mjs`: offizielles Node 26 aus `bruecke/node.json` samt SHA-256 + `bruecke.cjs`; `bruecke-mac-arm64.tar.gz`,
+   `bruecke-mac-x64.tar.gz`, `bruecke-windows-x64.zip`, `SHA256SUMS`), prüft auf Mac Apple, Mac Intel und Windows Signatur,
+   Einrichten, Aktualisieren, Abbruch vor dem Tausch, zweimal Einrichten und Entfernen (`bruecke/probe-einrichten.mjs`) und
+   veröffentlicht erst danach – immer `make_latest: false`, mit Zusatz (`-rc1`) als Vorabversion. Ein PR, der `bruecke/` oder
+   `shared/` ändert, fährt denselben Lauf als Trockenlauf ohne Release. Die Version, die die Zeile einrichtet, steht in beiden
+   Skripten (`BRUECKE_VERSION`) – beim Release dort nachziehen. Neue Node-Version: `node.json` aus `SHASUMS256.txt` von
+   nodejs.org.
+
 3. **Auf der Seite** Benutzername und Passwort des Kontos eintragen (bei Zwei-Faktor danach den Code aus der
    Authenticator-App). Am Mac findet die Seite ProPresenter von selbst (Port aus den ProPresenter-Einstellungen, geprüft mit
    `/version`); unter Windows oder wenn ProPresenter gerade nicht läuft, den Port aus **ProPresenter › Einstellungen ›

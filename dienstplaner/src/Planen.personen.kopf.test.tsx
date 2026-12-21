@@ -47,7 +47,7 @@ const person = (id: number, name: string) => ({
   initialen: name.slice(0, 2),
 });
 const MITGLIEDER = [person(5, 'David Penner'), person(6, 'David Peters'), person(7, 'Lea Muster')];
-const lader = (ids: number[]) =>
+const lader = (ids: readonly number[]) =>
   Promise.resolve<PersonenDaten>(
     new Map<number, GruppenStand>(
       ids.map((g) => [g, { art: 'da', mitglieder: MITGLIEDER, abwesenheiten: [] }]),

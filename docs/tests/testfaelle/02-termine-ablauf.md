@@ -2229,3 +2229,34 @@ den Schlüssel auf diesem Rechner.
 - **Historie:** 21.12.2026 (Alwin: „nervt beim Testen“ – Leitungen und Organisatoren sollen ohne Einteilung weiterklicken)
 
 </details>
+
+### TF-ABLAUF-75 · Planen › Personen: Terminkopf wie in der Matrix, am Handy schmal beim Scrollen
+
+**Das brauchst du:** Dienstplaner als Planer; ein Zeitraum mit mehreren Terminen, mindestens einer mit Predigtserie im
+Ablauf; ein Dienst, in dem zwei Personen denselben Vornamen haben (sonst nur der Blick auf die Vornamen); Rechner/iPad und
+Handy (oder schmales Fenster unter 760 px).
+
+**Das muss passieren:** „Personen“ hat denselben Spaltenkopf wie die Matrix und öffnet daraus den Termin; am Handy wird es
+beim Scrollen schmal, ohne dass etwas verloren geht.
+
+1. **Planen → Personen**: Jeder Spaltenkopf zeigt Datumskachel, Wochentag · Uhrzeit, den Namen in Blau, ggf. die
+   **Predigtserie**, „zuerst“/„später“, Füllbalken und „N frei“ (bzw. „alles besetzt“/„abgesagt“) – wie in der **Matrix**;
+   darunter die Zahl „N ja · N vielleicht“. Die Predigtserie steht auch, wenn die Matrix seit dem Laden nie offen war.
+2. Den **Namen** im Kopf antippen → der Termin öffnet sich (Ablauf und Dienste). Zurück, dann die **Datumskachel** antippen →
+   ebenso.
+3. Matrix ansehen: Ihr Kopf sieht aus wie vorher.
+4. **Am Handy**, „Personen“: Die Tabelle **zur Seite wischen** → die Namensspalte wird schmal, nur noch der Vorname, ohne
+   Bild und „auch …“; bei gleichem Vornamen im Dienst „David Pen.“ / „David Pet.“. Ganz nach links zurück → wieder voller
+   Name mit Bild.
+5. In der Tabelle **nach unten scrollen** → jeder Terminkopf zeigt nur noch die Datumskachel; die Kachel antippen öffnet den
+   Termin. Ganz nach oben → wieder der ganze Kopf. Kein Flackern am oberen Rand.
+6. Mit VoiceOver: Auch in der schmalen Ansicht liest der Name den vollen Namen vor.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/TerminKopf.tsx`, `dienstplaner/src/TerminKopf.module.scss`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/PersonenRaster.module.scss`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/MatrixSerie.tsx`, `dienstplaner/src/schrumpfen.ts`, `shared/dienstplan/kurzname.ts`, `shared/dienstplan/personenRaster.ts`
+- **Automatisiert:** ja – `dienstplaner/src/Planen.personen.kopf.test.tsx` (Name und Kachel öffnen den Termin, Kopf mit „N frei“, Predigtserie ohne Matrix und jeder Ablauf einmal gelesen, schmal beim Wischen, klein beim Scrollen), `dienstplaner/src/schrumpfen.test.ts` (Hysterese, Rest-Bedingung, gleicher Wert), `shared/dienstplan/kurzname.test.ts`, `shared/dienstplan/personenRaster.test.ts` (Kurzname je Block); 8 Gegenproben einzeln rot; von Hand bleiben der Blick am echten Handy (Wischen, Scrollen, Flackern) und VoiceOver
+- **Historie:** 21.12.2026 (Alwin: „Eigentlich kann die Kopfzeile so sein wie in der Matrix“; Entwürfe A und N2 + K1)
+
+</details>

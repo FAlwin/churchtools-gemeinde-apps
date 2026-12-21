@@ -11,8 +11,12 @@ import {
   type Wechsel,
 } from './liveVerlauf';
 import {
+  dauerUebersicht,
+  gemessenePunkte,
+  liederImAblauf,
   rueckblickAus,
   schnittAus,
+  termineZumNachlesen,
   schnittSchluessel,
   terminBeendet,
   type VerlaufTermin,
@@ -429,5 +433,255 @@ describe('schnittAus / rueckblickAus – gleiche Rechnung für nicht gemessene P
     expect(s.has(schnittSchluessel('Begrüßung', false)!)).toBe(false);
     expect(rb.zeilen.find((z) => z.punkt.id === 3)?.abweichungSek).toBe(0);
     expect(s.get('lied')).toEqual({ sek: 300, n: 2 });
+  });
+});
+
+describe('dauerUebersicht – Dauer der Ablaufpunkte über alle Termine (21.12.2026)', () => {
+  /** Derselbe Ablauf wie oben, aber mit eigenen Liedern (ID, Name) je Termin. */
+  function listeMit(lied1: [number, string], lied2: [number, string]): LivePunkt[] {
+    const song = ([songId, title]: [number, string]) =>
+      ({ title, songId, arrangementId: 1, arrangement: 'Standard' }) as CtAgendaItem['song'];
+    return liveListe(
+      ITEMS.map((i) =>
+        i.id === 3 ? { ...i, song: song(lied1) } : i.id === 4 ? { ...i, song: song(lied2) } : i,
+      ),
+      EVENT,
+    );
+  }
+  const HALLELUJA: [number, string] = [10, 'Halleluja'];
+  const GNADE: [number, string] = [11, 'Gnade'];
+  const WAY_MAKER: [number, string] = [12, 'Way Maker'];
+
+  /** Ein Termin `woche` Wochen nach T0: Begrüßung, Lied 1, Lied 2, Predigt (Sekunden), mit diesen Liedern. */
+  function termin(
+    woche: number,
+    [begruessung, lied1, lied2, predigt]: [number, number, number, number],
+    lieder: [[number, string], [number, string]] = [HALLELUJA, GNADE],
+  ): Wechsel[] {
+    const t1 = begruessung;
+    const t2 = t1 + lied1;
+    const t3 = t2 + lied2;
+    return durchgang(
+      [
+        [2, 0],
+        [3, t1],
+        [4, t2],
+        [6, t3],
+        [ENDE, t3 + predigt],
+      ],
+      T0 + woche * 7 * 24 * 60 * MIN,
+      listeMit(...lieder),
+    );
+  }
+  const mit = (terminId: number, wechsel: Wechsel[], ausnahmen: Ausnahme[] = []) => ({
+    terminId,
+    verlauf: { wechsel, ausnahmen },
+  });
+  /** Ein Verlauf von vor dem Mitschreiben: die Lieder ohne ID und Name. */
+  const alt = (wechsel: Wechsel[]) =>
+    wechsel.map((w) => {
+      const { liedId: _id, liedName: _name, ...rest } = w;
+      return rest;
+    });
+
+  const DREI = [
+    mit(1, termin(0, [480, 240, 300, 2000], [HALLELUJA, GNADE])),
+    mit(2, termin(1, [600, 200, 600, 1800], [WAY_MAKER, GNADE])),
+    mit(3, termin(2, [540, 260, 310, 2600], [HALLELUJA, GNADE])),
+  ];
+
+  it('je Titel: Ø, wie oft, kürzester und längster Lauf – längster Ø zuerst', () => {
+    const u = dauerUebersicht(DREI);
+    expect(u.termine).toBe(3);
+    expect(u.punkte.map((z) => z.name)).toEqual(['Predigt', 'Begrüßung']);
+    const predigt = u.punkte[0];
+    expect(predigt).toMatchObject({ sek: 2133, anzahl: 3, lied: false });
+    expect(predigt.kuerzester).toMatchObject({ terminId: 2, sek: 1800 });
+    expect(predigt.laengster).toMatchObject({ terminId: 3, sek: 2600 });
+    // Der jüngste Lauf zuerst.
+    expect(predigt.laeufe.map((l) => l.terminId)).toEqual([3, 2, 1]);
+  });
+
+  it('dieselben Zahlen wie „Ø bisher“ – für jeden Titel und für alle Lieder zusammen', () => {
+    const u = dauerUebersicht(DREI);
+    const s = schnittAus(DREI.map((t) => t.verlauf));
+    for (const z of u.punkte) {
+      expect(s.get(schnittSchluessel(z.name, false)!)).toEqual({ sek: z.sek, n: z.anzahl });
+    }
+    expect(s.get('lied')).toEqual({ sek: u.alleLieder!.sek, n: u.alleLieder!.anzahl });
+  });
+
+  it('Lieder einzeln (nach Lied-ID) und zusammen', () => {
+    const u = dauerUebersicht(DREI);
+    expect(u.alleLieder).toMatchObject({ name: 'Alle Lieder', anzahl: 6, lied: true });
+    expect(u.lieder.map((z) => [z.schluessel, z.name, z.anzahl])).toEqual([
+      ['lied:11', 'Gnade', 3],
+      ['lied:10', 'Halleluja', 2],
+      ['lied:12', 'Way Maker', 1],
+    ]);
+    // In „Alle Lieder“ steht bei jedem Lauf, welches Lied es war.
+    expect(new Set(u.alleLieder!.laeufe.map((l) => l.liedName))).toEqual(
+      new Set(['Halleluja', 'Gnade', 'Way Maker']),
+    );
+    expect(u.liedUnbekannt).toBe(0);
+  });
+
+  it('auffällig: mehr als ein Viertel UND mindestens 1 Minute neben dem üblichen Lauf (Median), erst ab 3 Läufen', () => {
+    const u = dauerUebersicht(DREI);
+    // Gnade 300, 600, 310: üblich 310, 600 ist 290 s (94 %) länger.
+    const gnade = u.lieder.find((z) => z.name === 'Gnade')!;
+    expect(gnade.laeufe.map((l) => [l.sek, l.auffaellig])).toEqual([
+      [310, null],
+      [600, 'laenger'],
+      [300, null],
+    ]);
+    expect(gnade).toMatchObject({ laenger: 1, kuerzer: 0 });
+    // Predigt 2000, 1800, 2600: üblich 2000, 2600 ist +600 s (30 %) – auffällig; 1800 ist −200 s (10 %) – nicht.
+    expect(u.punkte[0]).toMatchObject({ laenger: 1, kuerzer: 0 });
+    // Begrüßung 480, 600, 540: höchstens 60 s (11 %) – nichts auffällig.
+    expect(u.punkte[1]).toMatchObject({ laenger: 0, kuerzer: 0 });
+    // Halleluja: nur 2 Läufe – nie auffällig.
+    expect(u.lieder.find((z) => z.name === 'Halleluja')).toMatchObject({ laenger: 0, kuerzer: 0 });
+  });
+
+  it('bei nur zwei Läufen ist nichts auffällig – auch wenn sie weit auseinanderliegen', () => {
+    const u = dauerUebersicht([
+      mit(1, termin(0, [480, 240, 300, 2000], [WAY_MAKER, GNADE])),
+      mit(2, termin(1, [480, 900, 300, 2000], [WAY_MAKER, GNADE])),
+    ]);
+    expect(u.lieder.find((z) => z.name === 'Way Maker')).toMatchObject({
+      anzahl: 2,
+      laenger: 0,
+      kuerzer: 0,
+    });
+  });
+
+  it('auffällig kürzer – und unter einer Minute ist nichts auffällig, auch bei mehr als einem Viertel', () => {
+    const u = dauerUebersicht([
+      mit(1, termin(0, [100, 240, 240, 2000])),
+      mit(2, termin(1, [100, 240, 240, 2000])),
+      mit(3, termin(2, [150, 240, 240, 1000])),
+    ]);
+    // Begrüßung 150 statt 100: +50 % aber nur 50 s.
+    expect(u.punkte.find((z) => z.name === 'Begrüßung')).toMatchObject({ laenger: 0, kuerzer: 0 });
+    expect(u.punkte.find((z) => z.name === 'Predigt')).toMatchObject({ laenger: 0, kuerzer: 1 });
+  });
+
+  it('aus dem Schnitt Genommenes steht im Lauf, zählt aber nicht – Punkt und ganzer Termin', () => {
+    const u = dauerUebersicht([
+      mit(1, termin(0, [480, 240, 300, 9000]), ausnahmeSetzen([], 6, true, T0)),
+      mit(2, termin(1, [600, 200, 600, 1800])),
+      mit(3, termin(2, [540, 260, 310, 2600]), ausnahmeSetzen([], null, true, T0)),
+    ]);
+    const predigt = u.punkte.find((z) => z.name === 'Predigt')!;
+    expect(predigt).toMatchObject({ sek: 1800, anzahl: 1 });
+    expect(predigt.laeufe.map((l) => [l.terminId, l.ausgenommen, l.auffaellig])).toEqual([
+      [3, true, null],
+      [2, false, null],
+      [1, true, null],
+    ]);
+    expect(predigt.laengster.terminId).toBe(2);
+    expect(u.punkte.find((z) => z.name === 'Begrüßung')).toMatchObject({ sek: 540, anzahl: 2 });
+  });
+
+  it('nur Termine mit „Ende“ – die anderen werden gezählt, nie gestartete nicht', () => {
+    const ohneEnde = termin(3, [480, 240, 300, 2000]).slice(0, -1);
+    const nieGestartet: Wechsel[] = [{ stelle: 0, punktId: null, titel: '', zeit: T0 }];
+    const u = dauerUebersicht([...DREI, mit(4, ohneEnde), mit(5, nieGestartet)]);
+    expect(u).toMatchObject({ termine: 3, ohneEnde: 1 });
+    expect(u.punkte[0].anzahl).toBe(3);
+  });
+
+  it('ein Titel ändert die Schreibweise: eine Zeile, der jüngste Titel gilt', () => {
+    const anders = termin(5, [480, 240, 300, 2000]).map((w) =>
+      w.titel === 'Predigt' ? { ...w, titel: ' predigt ' } : w,
+    );
+    const u = dauerUebersicht([mit(9, anders), ...DREI]);
+    expect(u.punkte.filter((z) => z.schluessel === 'titel:predigt')).toHaveLength(1);
+    expect(u.punkte.find((z) => z.schluessel === 'titel:predigt')).toMatchObject({
+      name: 'predigt',
+      anzahl: 4,
+    });
+  });
+
+  it('Verläufe ohne Titel (Überlänge): Lieder zählen weiter über die Lied-ID, andere Punkte nicht', () => {
+    const ohneTitel = termin(0, [480, 240, 300, 2000]).map((w) => ({
+      ...w,
+      titel: '',
+      liedName: undefined,
+    }));
+    const u = dauerUebersicht([mit(1, ohneTitel)], new Map([[1, liederImAblauf(ITEMS)]]));
+    expect(u.punkte).toEqual([]);
+    expect(u.alleLieder?.anzahl).toBe(2);
+    // Die IDs aus dem Verlauf (10, 11) passen nicht zum Ablauf (ID 1) – der Name wird dann nicht übernommen.
+    expect(u.lieder.map((z) => [z.schluessel, z.name])).toEqual([
+      ['lied:11', 'Lied ohne Namen'],
+      ['lied:10', 'Lied ohne Namen'],
+    ]);
+  });
+
+  it('alte Verläufe ohne Lied: nur bei „Alle Lieder“ – mit dem nachgelesenen Ablauf auch einzeln', () => {
+    const alte = [mit(1, alt(termin(0, [480, 240, 300, 2000]))), ...DREI.slice(1)];
+    const ohne = dauerUebersicht(alte);
+    expect(ohne.liedUnbekannt).toBe(2);
+    expect(ohne.alleLieder?.anzahl).toBe(6);
+    expect(ohne.lieder.find((z) => z.name === 'Gnade')?.anzahl).toBe(2);
+    expect(termineZumNachlesen(alte)).toEqual([1]);
+
+    const ablauf = liederImAblauf(
+      ITEMS.map((i) =>
+        i.id === 3
+          ? { ...i, song: { ...i.song!, songId: 10, title: 'Halleluja' } }
+          : i.id === 4
+            ? { ...i, song: { ...i.song!, songId: 11, title: ' Gnade ' } }
+            : i,
+      ),
+    );
+    expect([...ablauf]).toEqual([
+      [3, { id: 10, name: 'Halleluja' }],
+      [4, { id: 11, name: 'Gnade' }],
+    ]);
+    const nach = dauerUebersicht(alte, new Map([[1, ablauf]]));
+    expect(nach.liedUnbekannt).toBe(0);
+    expect(nach.lieder.find((z) => z.name === 'Gnade')?.anzahl).toBe(3);
+    expect(nach.lieder.find((z) => z.name === 'Halleluja')?.anzahl).toBe(2);
+  });
+
+  it('termineZumNachlesen: nur beendete Termine mit einem Lied ohne ID oder Namen', () => {
+    const ohneEnde = alt(termin(3, [480, 240, 300, 2000])).slice(0, -1);
+    const nurName = termin(4, [480, 240, 300, 2000]).map((w) => ({ ...w, liedName: undefined }));
+    expect(
+      termineZumNachlesen([
+        ...DREI,
+        mit(4, ohneEnde),
+        mit(5, nurName),
+        mit(6, alt(termin(5, [480, 240, 300, 2000]))),
+      ]),
+    ).toEqual([5, 6]);
+  });
+
+  it('gemessenePunkte: `null` ohne Ende, sonst jeder gemessene Punkt mit Lied und Ausnahme', () => {
+    expect(gemessenePunkte(ohne(termin(0, [480, 240, 300, 2000]).slice(0, -1)))).toBeNull();
+    const p = gemessenePunkte({
+      wechsel: termin(0, [480, 240, 300, 2000]),
+      ausnahmen: ausnahmeSetzen([], 2, true, T0),
+    })!;
+    expect(p.map((x) => [x.punktId, x.lied, x.liedId ?? null, x.ausgenommen])).toEqual([
+      [2, false, null, true],
+      [3, true, 10, false],
+      [4, true, 11, false],
+      [6, false, null, false],
+    ]);
+  });
+
+  it('ohne Termine: leer', () => {
+    expect(dauerUebersicht([])).toEqual({
+      punkte: [],
+      alleLieder: null,
+      lieder: [],
+      termine: 0,
+      ohneEnde: 0,
+      liedUnbekannt: 0,
+    });
   });
 });

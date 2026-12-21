@@ -833,6 +833,47 @@ describe('Lied-Merkmal am Wechsel (L4-4, T5)', () => {
     expect(laeufe[0]).toMatchObject({ fortgesetzt: true, lied: true });
   });
 
+  it('der Wechsel auf ein Lied trägt auch, welches Lied (ID und Name) – ein anderer Punkt nicht (21.12.2026)', () => {
+    expect(wechselAus(MIT_LIED, 2, T0)).toMatchObject({ liedId: 7, liedName: 'Halleluja' });
+    expect('liedId' in wechselAus(MIT_LIED, 1, T0)).toBe(false);
+    expect('liedName' in wechselAus(MIT_LIED, 1, T0)).toBe(false);
+  });
+
+  it('zusammenführen behält Lied-ID und Name, auch wenn nur eine Seite sie kennt', () => {
+    const alt: Wechsel = { ...wechselAus(MIT_LIED, 2, T0) };
+    delete alt.liedId;
+    delete alt.liedName;
+    for (const z of [
+      zusammenfuehren([alt], [wechselAus(MIT_LIED, 2, T0)]),
+      zusammenfuehren([wechselAus(MIT_LIED, 2, T0)], [alt]),
+    ]) {
+      expect(z[0]).toMatchObject({ liedId: 7, liedName: 'Halleluja' });
+    }
+  });
+
+  it('ein Stand ohne Lied-ID „enthält“ den Wechsel mit ID noch nicht – ein fehlender Name stört nicht (Überlänge)', () => {
+    const ohneId: Wechsel = { ...wechselAus(MIT_LIED, 2, T0) };
+    delete ohneId.liedId;
+    const ohneName: Wechsel = { ...wechselAus(MIT_LIED, 2, T0) };
+    delete ohneName.liedName;
+    expect(enthaelt([ohneId], [wechselAus(MIT_LIED, 2, T0)])).toBe(false);
+    expect(enthaelt([ohneName], [wechselAus(MIT_LIED, 2, T0)])).toBe(true);
+  });
+
+  it('der Lauf weiß, welches Lied – auch wenn erst die Fehlklick-Rückkehr es mitbringt', () => {
+    const erster: Wechsel = { ...wechselAus(MIT_LIED, 2, T0) };
+    delete erster.liedId;
+    delete erster.liedName;
+    const { laeufe } = laeufeAus([
+      erster,
+      wechselAus(MIT_LIED, 1, T0 + 300_000),
+      wechselAus(MIT_LIED, 2, T0 + 310_000),
+    ]);
+    expect(laeufe).toHaveLength(1);
+    expect(laeufe[0]).toMatchObject({ fortgesetzt: true, liedId: 7, liedName: 'Halleluja' });
+    expect(laeufeAus([wechselAus(MIT_LIED, 2, T0)]).laeufe[0]).toMatchObject({ liedId: 7 });
+  });
+
   it('ein normaler Punkt ist kein Lied', () => {
     const { laeufe } = laeufeAus([
       wechselAus(MIT_LIED, 1, T0),

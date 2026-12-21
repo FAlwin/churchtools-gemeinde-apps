@@ -552,13 +552,17 @@ describe('Lied-Merkmal im Wert', () => {
   });
 
   it('übersteht auch das Weglassen der Titel bei Überlänge', () => {
-    const viele = Array.from({ length: 200 }, (_, i) => ({
+    // 150 statt 200 (21.12.2026): Seit die Lied-ID mitgeht, ist jeder Wechsel ein paar Zeichen länger.
+    const viele = Array.from({ length: 150 }, (_, i) => ({
       ...wechselAus(MIT_LIED, 1, T0 + i * 1000),
       titel: 'x'.repeat(60),
     }));
     const text = verlaufText(TERMIN, viele) as string;
     const gelesen = wechselAusWert({ id: 1, dataCategoryId: KAT, value: text }, TERMIN)!;
     expect(gelesen.every((x) => x.lied === true && x.titel === '')).toBe(true);
+    // Der Liedname entfällt wie der Titel, die Lied-ID bleibt.
+    expect(gelesen.every((x) => x.liedId === 7 && x.liedName === undefined)).toBe(true);
+    expect(text).not.toContain('"gn"');
   });
 });
 

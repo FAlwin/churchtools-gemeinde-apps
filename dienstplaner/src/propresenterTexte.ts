@@ -248,11 +248,20 @@ export const SCHRITT_ANMELDEN = {
   text: 'Die Seite öffnet sich von selbst. Dort mit dem Konto „ProPresenter“ anmelden – welche Rechte es braucht, steht in der Anleitung.',
 };
 
+/**
+ * Keine Ablage zu sehen, aber ohne „Berechtigungen verwalten“ (Einrichtungs-Bauplan, Regel 3): ChurchTools zeigt eine Kategorie
+ * ohne Sichtrecht gar nicht – „fehlt“ und „nicht sichtbar“ sehen gleich aus. Dann wird nichts angelegt (sonst droht eine zweite).
+ */
+export const ABLAGE_NICHT_PRUEFBAR =
+  'Ob die Ablage fehlt oder du sie nur nicht sehen darfst, lässt sich ohne „Berechtigungen verwalten“ nicht prüfen – darum legt der Dienstplaner hier nichts an. Bitte jemanden mit diesem Recht (meist die Verwaltung der Gemeinde), sie anzulegen.';
+
 /** Der Satz über den Schritten. */
-export const einrichtenSatz = (ablage: boolean): string =>
+export const einrichtenSatz = (ablage: boolean, pruefbar = true): string =>
   ablage
     ? 'Die Ablage ist da. Noch meldet sich keine Brücke.'
-    : 'ProPresenter ist hier noch nicht eingerichtet. Drei Schritte:';
+    : pruefbar
+      ? 'ProPresenter ist hier noch nicht eingerichtet. Drei Schritte:'
+      : 'Keine Ablage zu sehen – nicht prüfbar. Drei Schritte:';
 
 /** Was nach einem Fehler beim Anlegen dasteht: abgelehnt = nichts geändert; sonst ist unklar, ob sie entstanden ist. */
 export function anlegenFehlerText(abgelehnt: boolean, meldung: string): string {

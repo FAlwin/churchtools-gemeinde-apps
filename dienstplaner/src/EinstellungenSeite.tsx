@@ -96,6 +96,11 @@ interface Props {
    * Schritte zum Einrichten samt Knopf „Ablage anlegen“ und die Zeile der Brücke (A17-6d). Ohne: der Satz, wer helfen kann.
    */
   darfEinrichten?: boolean;
+  /**
+   * „Berechtigungen verwalten“ (`start.verwalten`): Nur damit gilt „keine Ablage zu sehen“ als „fehlt“ und „Ablage anlegen“ steht
+   * da – sonst „nicht prüfbar“ (Einrichtungs-Bauplan, Regel 3). Fehlt es (Tests), gilt „ja“.
+   */
+  ablagePruefbar?: boolean;
   /** Nur für Tests: wie die Ablage angelegt wird (sonst `ppAblageAnlegen`). */
   ppAnlegen?: typeof ppAblageAnlegen;
   /**
@@ -151,6 +156,7 @@ export function EinstellungenSeite({
   ppLesen,
   ppSchalter,
   darfEinrichten = false,
+  ablagePruefbar = true,
   // Erst beim Anlegen nachschlagen (Tests ersetzen `ladePropresenter` ohne diese Funktion).
   ppAnlegen = () => ppAblageAnlegen(),
   zauber: zauberAnschluss,
@@ -406,7 +412,7 @@ export function EinstellungenSeite({
       fehlt: lage.art === 'fehlt' ? { ablage: lage.ablage } : undefined,
       schalter: pp.stand,
       mitschalten: pp.wahl,
-      etikett: ppEtikett(lage, darfEinrichten),
+      etikett: ppEtikett(lage, darfEinrichten, ablagePruefbar),
     }),
     bildschirme: BILDSCHIRME_STAND,
   };
@@ -433,9 +439,9 @@ export function EinstellungenSeite({
   const oeffnen = (b: EinstellungenBereich | null) => onBereich?.(b);
 
   const zusatz =
-    aktiv === 'propresenter' && ppEtikett(lage, darfEinrichten) ? (
-      <Etikett ton={ppEtikett(lage, darfEinrichten)?.ton ?? 'neutral'}>
-        {ppEtikett(lage, darfEinrichten)?.text}
+    aktiv === 'propresenter' && ppEtikett(lage, darfEinrichten, ablagePruefbar) ? (
+      <Etikett ton={ppEtikett(lage, darfEinrichten, ablagePruefbar)?.ton ?? 'neutral'}>
+        {ppEtikett(lage, darfEinrichten, ablagePruefbar)?.text}
       </Etikett>
     ) : undefined;
 
@@ -491,7 +497,9 @@ export function EinstellungenSeite({
               zeitzone={zeitzone}
               kinder={<PpSchalterTeil z={pp} darfAendern={darfAendern} arbeitet={arbeitet} />}
               einrichten={
-                darfEinrichten ? { anlegen: ppAnlegen, angelegt: ppAblage.uebernehmen } : undefined
+                darfEinrichten
+                  ? { anlegen: ppAnlegen, angelegt: ppAblage.uebernehmen, pruefbar: ablagePruefbar }
+                  : undefined
               }
             />
           )}

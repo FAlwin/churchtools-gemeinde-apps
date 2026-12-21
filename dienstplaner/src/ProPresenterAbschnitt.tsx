@@ -49,7 +49,12 @@ export function ProPresenterAbschnitt({
   /** Was unter den Rechnern steht (nur, wenn es Rechner gibt). */
   kinder?: ReactNode;
   /** Nur wer im Dienstplaner Kategorien anlegen darf: wie angelegt wird und wohin der nachgelesene Stand geht. */
-  einrichten?: { anlegen: () => Promise<PpAblage>; angelegt: (a: PpAblage) => void };
+  einrichten?: {
+    anlegen: () => Promise<PpAblage>;
+    angelegt: (a: PpAblage) => void;
+    /** „Berechtigungen verwalten“ – nur dann heißt „keine Ablage zu sehen“ wirklich „fehlt“ (Regel 3). */
+    pruefbar: boolean;
+  };
 }) {
   if (lage.art === 'laedt')
     return (
@@ -61,6 +66,7 @@ export function ProPresenterAbschnitt({
     return einrichten ? (
       <PpEinrichtenSchritte
         ablage={lage.ablage}
+        pruefbar={einrichten.pruefbar}
         anlegen={einrichten.anlegen}
         angelegt={einrichten.angelegt}
       />

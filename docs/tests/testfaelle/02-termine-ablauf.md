@@ -2232,7 +2232,7 @@ den Schlüssel auf diesem Rechner.
 
 ### TF-ABLAUF-75 · Dienstplaner: ProPresenter-Brücke einrichten (Ablage anlegen, Zeile, „Neue Version“)
 
-**Das brauchst du:** Die Demo (`?demo&pp=keine`, `leer`, `alt`, `abgelehnt`, `unklar`, `unlesbar`; ohne Recht
+**Das brauchst du:** Die Demo (`?demo&pp=keine`, `leer`, `alt`, `abgelehnt`, `unklar`, `unlesbar`, `nichtpruefbar`; ohne Recht
 `?demo=mitglied&pp=keine`) – oder die Test-Instanz **ohne** Ablage „Dienstplaner: ProPresenter“, ein Admin-Konto und ein Konto
 ohne „Kategorien erstellen“. **Die Test-Instanz nur mit Alwins Ja (legt dort eine Kategorie an), nie die Live-Instanz.**
 
@@ -2249,6 +2249,9 @@ drei Schritten ein; der Dienstplaner legt nur die Ablage an, setzt keine Rechte 
 5. **Unklar** (`&pp=unklar`): rot „Ob die Ablage angelegt wurde, ist unklar …“; **Nochmal versuchen** → „angelegt“, es entsteht
    keine zweite Ablage.
 6. **Nicht lesbar** (`&pp=unlesbar`): nur die Fehlermeldung, **kein** Knopf zum Anlegen.
+   **Nicht prüfbar** (`&pp=nichtpruefbar`: „Kategorien erstellen“ ja, „Berechtigungen verwalten“ nein): Etikett „Nicht
+   prüfbar“, in Schritt 1 der Satz „Ob die Ablage fehlt oder du sie nur nicht sehen darfst …“, **kein** Knopf; Zeile und
+   Anleitung bleiben.
 7. **Ohne Recht** (`?demo=mitglied&pp=keine`): Satz „… Einrichten kann, wer in ChurchTools beim Dienstplaner „Kategorien
    erstellen“ darf …“ und der Link zur Anleitung, kein Knopf, keine Zeile.
 8. **Neue Version** (`&pp=alt`, Brücke 0.9.0): am Rechner blau „Neue Version“ und „Brücke 1.0.0 ist da …“; unten „Brücke

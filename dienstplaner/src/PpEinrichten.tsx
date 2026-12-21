@@ -14,6 +14,7 @@ import {
 } from '@shared/propresenter/einrichten';
 import type { PpAblage } from './ladePropresenter';
 import {
+  ABLAGE_NICHT_PRUEFBAR,
   anlegenFehlerText,
   EINRICHTEN_ANLEITUNG,
   einrichtenKlappTitel,
@@ -91,10 +92,16 @@ type Anlegen = { art: 'ruhe' } | { art: 'laeuft' } | { art: 'fehler'; text: stri
  */
 export function PpEinrichtenSchritte({
   ablage,
+  pruefbar = true,
   anlegen,
   angelegt,
 }: {
   ablage: boolean;
+  /**
+   * Lässt sich „keine Ablage zu sehen“ als „fehlt“ lesen? Nur mit „Berechtigungen verwalten“ (Einrichtungs-Bauplan, Regel 3) –
+   * ohne Sichtrecht liefert ChurchTools eine leere Liste, ein Anlegen machte dann eine zweite Ablage. Sonst: kein Knopf.
+   */
+  pruefbar?: boolean;
   anlegen: () => Promise<PpAblage>;
   angelegt: (a: PpAblage) => void;
 }) {
@@ -112,7 +119,7 @@ export function PpEinrichtenSchritte({
   };
   return (
     <>
-      <p className={styles.leise}>{einrichtenSatz(ablage)}</p>
+      <p className={styles.leise}>{einrichtenSatz(ablage, pruefbar)}</p>
       <ol className={styles.schritte}>
         <li className={styles.schritt}>
           <span className={`${styles.nr}${ablage ? ` ${styles.ok}` : ''}`} aria-hidden="true">
@@ -123,6 +130,8 @@ export function PpEinrichtenSchritte({
             <small>{SCHRITT_ABLAGE.text}</small>
             {ablage ? (
               <Etikett ton="gruen">{SCHRITT_ABLAGE.erledigt}</Etikett>
+            ) : !pruefbar ? (
+              <p className={styles.leise}>{ABLAGE_NICHT_PRUEFBAR}</p>
             ) : (
               <>
                 {z.art === 'fehler' && (

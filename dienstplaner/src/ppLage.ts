@@ -38,13 +38,16 @@ export const ppZeigen = (l: PpLage, darfEinrichten = false): boolean =>
 
 /**
  * Das Etikett an der Überschrift: der schlechteste Zustand aller Rechner; ohne Rechner für wen einrichten darf „Nicht
- * eingerichtet“, sonst keins.
+ * eingerichtet“, sonst keins. Ist keine Ablage zu sehen und fehlt „Berechtigungen verwalten“ (`pruefbar`), ist das kein
+ * „fehlt“, sondern „Nicht prüfbar“ (Einrichtungs-Bauplan, Regel 3).
  */
 export const ppEtikett = (
   l: PpLage,
   darfEinrichten = false,
+  pruefbar = true,
 ): { ton: EtikettTon; text: string } | undefined => {
   if (l.art === 'rechner') return abschnittEtikett(l.rechner.map((x) => x.zustand));
-  if (l.art === 'fehlt' && darfEinrichten) return { ton: 'neutral', text: 'Nicht eingerichtet' };
+  if (l.art === 'fehlt' && darfEinrichten)
+    return { ton: 'neutral', text: pruefbar || l.ablage ? 'Nicht eingerichtet' : 'Nicht prüfbar' };
   return undefined;
 };

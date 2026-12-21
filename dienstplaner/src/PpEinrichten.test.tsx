@@ -10,6 +10,7 @@ import { ProPresenterAbschnitt } from './ProPresenterAbschnitt';
 import { ppEtikett, ppLage, ppZeigen } from './ppLage';
 import { usePpAblage } from './usePpAblage';
 import {
+  ABLAGE_NICHT_PRUEFBAR,
   AKTUALISIEREN_OHNE_RECHT,
   EINRICHTEN_OHNE_RECHT,
   neueVersionSatz,
@@ -47,17 +48,19 @@ const ablage = (werte: Wert[], kategorie: number | null = 148): PpAblage => ({
 function Probe({
   lesen,
   darf,
+  pruefbar = true,
   anlegen,
 }: {
   lesen: () => Promise<PpAblage>;
   darf: boolean;
+  pruefbar?: boolean;
   anlegen?: () => Promise<PpAblage>;
 }) {
   const z = usePpAblage(true, 30_000, lesen);
   const lage = ppLage(z.ablage, z.fehler);
   return (
     <>
-      <p data-testid="etikett">{ppEtikett(lage, darf)?.text ?? '-'}</p>
+      <p data-testid="etikett">{ppEtikett(lage, darf, pruefbar)?.text ?? '-'}</p>
       <p data-testid="zeile">{ppZeigen(lage, darf) ? 'ja' : 'nein'}</p>
       <ProPresenterAbschnitt
         lage={lage}
@@ -67,6 +70,7 @@ function Probe({
             ? {
                 anlegen: anlegen ?? (() => Promise.reject(new Error('nicht erwartet'))),
                 angelegt: z.uebernehmen,
+                pruefbar,
               }
             : undefined
         }
@@ -149,6 +153,33 @@ describe('Brücke einrichten – keine Ablage', () => {
     const t = (await screen.findByRole('alert')).textContent ?? '';
     expect(t).toContain('ist unklar');
     expect(t).not.toMatch(/^Nicht angelegt/);
+  });
+});
+
+describe('Brücke einrichten – ohne „Berechtigungen verwalten“ (Regel 3)', () => {
+  it('keine Ablage zu sehen: „Nicht prüfbar“, kein Knopf – angelegt wird nichts; Zeile und Anleitung bleiben', async () => {
+    const anlegen = vi.fn(() => Promise.resolve(ablage([])));
+    render(
+      <Probe
+        lesen={() => Promise.resolve(ablage([], null))}
+        darf
+        pruefbar={false}
+        anlegen={anlegen}
+      />,
+    );
+    expect(await screen.findByText(ABLAGE_NICHT_PRUEFBAR)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: SCHRITT_ABLAGE.knopf })).toBeNull();
+    expect(screen.getByTestId('etikett').textContent).toBe('Nicht prüfbar');
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe(EINRICHT_ZEILE.mac);
+    expect(screen.getByRole('link', { name: /Anleitung/ })).toBeTruthy();
+    expect(anlegen).not.toHaveBeenCalled();
+  });
+
+  it('Ablage zu sehen: Schritt 1 erledigt, „Nicht eingerichtet“ – die Ablage ist ja belegt da', async () => {
+    render(<Probe lesen={() => Promise.resolve(ablage([]))} darf pruefbar={false} />);
+    expect(await screen.findByText(SCHRITT_ABLAGE.erledigt)).toBeTruthy();
+    expect(screen.queryByText(ABLAGE_NICHT_PRUEFBAR)).toBeNull();
+    expect(screen.getByTestId('etikett').textContent).toBe('Nicht eingerichtet');
   });
 });
 

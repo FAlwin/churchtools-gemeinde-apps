@@ -16,6 +16,8 @@
  * - `unklar` – keine Ablage, beim Anlegen geht die Antwort verloren (503) – die Ablage entsteht trotzdem; „Nochmal versuchen“
  *   findet sie und legt nichts doppelt an.
  * - `unlesbar` – die Werte der Ablage lassen sich nicht lesen (503) → „nicht prüfbar“, kein Knopf.
+ * - `nichtpruefbar` – keine Ablage, „Kategorien erstellen“ ja, aber ohne „Berechtigungen verwalten“ → „Nicht prüfbar“, kein Knopf
+ *   (Einrichtungs-Bauplan, Regel 3; das Recht setzt `demo.ts`).
  *
  * Die Werte entstehen über die Erzeuger der Brücke (`rechnerText`), wie in ChurchTools.
  */
@@ -54,7 +56,8 @@ const KATEGORIE = {
 };
 
 export function ppDemo(art: string | null): PpDemo {
-  if (art === 'keine') return { kategorie: null, werte: [], tick: () => {} };
+  if (art === 'keine' || art === 'nichtpruefbar')
+    return { kategorie: null, werte: [], tick: () => {} };
   if (art === 'abgelehnt' || art === 'unklar')
     return { kategorie: null, werte: [], tick: () => {}, anlegen: art };
   if (art === 'leer') return { kategorie: KATEGORIE, werte: [], tick: () => {} };

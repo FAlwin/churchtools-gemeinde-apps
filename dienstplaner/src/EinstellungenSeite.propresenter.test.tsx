@@ -68,6 +68,7 @@ function zeige(
     bereich?: EinstellungenBereich | null;
     darfAendern?: boolean;
     darfEinrichten?: boolean;
+    ablagePruefbar?: boolean;
     ablage?: PpAblage;
     lesen?: PpSchalterAnschluss['lesen'];
     speichern?: PpSchalterAnschluss['speichern'];
@@ -94,6 +95,7 @@ function zeige(
       }
       ppLesen={() => Promise.resolve(o.ablage ?? eineBruecke)}
       darfEinrichten={o.darfEinrichten}
+      ablagePruefbar={o.ablagePruefbar}
       ppSchalter={{ lesen, speichern }}
     />,
   );
@@ -217,5 +219,14 @@ describe('EinstellungenSeite – ProPresenter einrichten (A17-6d)', () => {
     zeige({ darfEinrichten: false, ablage: keineAblage });
     expect(await screen.findByText(/Einrichten kann, wer in ChurchTools/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
+  });
+
+  it('Kategorien anlegen, aber ohne „Berechtigungen verwalten“: „Nicht prüfbar“, kein Knopf (Regel 3)', async () => {
+    zeige({ darfEinrichten: true, ablagePruefbar: false, ablage: keineAblage });
+    expect(
+      await screen.findByText(/lässt sich ohne „Berechtigungen verwalten“ nicht prüfen/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
+    expect(screen.getAllByText('Nicht prüfbar').length).toBeGreaterThan(0);
   });
 });

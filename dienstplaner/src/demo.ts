@@ -555,7 +555,12 @@ function daten(fall: string): Record<string, unknown> {
     '/api/info': { siteName: 'Evangeliumschristen- Gemeinde e.V.' },
     '/api/permissions/global': {
       data: {
-        churchcore: { 'administer persons': fall !== 'mitglied' },
+        // `?pp=nichtpruefbar`: Kategorien erstellen ja, „Berechtigungen verwalten“ nein → „nicht prüfbar“ (A17-6d, Regel 3).
+        churchcore: {
+          'administer persons':
+            fall !== 'mitglied' &&
+            new URLSearchParams(window.location.search).get('pp') !== 'nichtpruefbar',
+        },
         churchservice: fall === 'mitglied' ? MITGLIED : PLANER,
         // „Termin bearbeiten“ (T3a): Titel, Zeit und Kalender nur in Kalendern mit „Kalender bearbeiten“ – der Planer in
         // „Gottesdienste“ und „Gemeindeveranstaltungen“, nicht in „Jugend“.

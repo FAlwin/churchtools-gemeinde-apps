@@ -29,7 +29,7 @@ export interface BuehnenRoh {
   stand: LiveStand | null;
   verlauf: readonly Wechsel[];
   betriebsart: Betriebsart;
-  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrVersatz`). */
+  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrMessung`, `uhrAbgleich`). */
   versatz: number;
   zeitzone: string;
   /** Wann zuletzt alles gelesen war (Uhr des Geräts); `null` = noch nie. */

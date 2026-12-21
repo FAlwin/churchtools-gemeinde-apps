@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { istReservierterPfad } from '@shared/website/modell';
 import {
   ANGEHALTEN,
+  HTACCESS,
+  HTACCESS_NEU,
   PRUEF_KOPF,
   SCHREIBER,
   SPERRE,
   dateienLesen,
   dateienListe,
   fremdeEintraege,
+  freierOrdnerFehler,
   htaccess,
   htaccessLesen,
   markeLesen,
@@ -132,6 +135,23 @@ describe('Versionen und Fremdes', () => {
     expect(versionAus('v12')).toBe(12);
     for (const x of ['v0', 'v01', 'v', 'V1', 'v1a', 'x1', 'v1/', '.v1'])
       expect(versionAus(x)).toBeNull();
+  });
+
+  it('fremdeEintraege mit freien Ordnern: ein Ordner dieses Namens ist nicht fremd, eine Datei desselben Namens schon', () => {
+    expect(fremdeEintraege([e('gebetswoche', true)], ['gebetswoche'])).toEqual([]);
+    expect(fremdeEintraege([e('gebetswoche')], ['gebetswoche'])).toEqual(['gebetswoche']);
+    expect(fremdeEintraege([e('gebetswoche', true)])).toEqual(['gebetswoche']);
+    expect(fremdeEintraege([e('gebetswoche', true)], [])).toEqual(['gebetswoche']);
+    expect(fremdeEintraege([e('anderer', true), e('wp-config.php')], ['gebetswoche'])).toEqual([
+      'anderer',
+      'wp-config.php',
+    ]);
+  });
+
+  it('freierOrdnerFehler: eigene Namen, Versionsordner und Pfade sind nicht erlaubt', () => {
+    expect(freierOrdnerFehler('gebetswoche')).toBeNull();
+    for (const n of ['v3', HTACCESS, HTACCESS_NEU, ANGEHALTEN, SCHREIBER, SPERRE, 'Aa', '../x', ''])
+      expect(freierOrdnerFehler(n), n).not.toBeNull();
   });
 
   it('fremdeEintraege: nur .htaccess, .htaccess.neu, .angehalten, .baudienst-schreiber (Dateien), .baudienst-sperre, v<Zahl> (Ordner) und . / .. sind erlaubt', () => {

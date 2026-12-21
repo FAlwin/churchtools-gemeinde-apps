@@ -15,7 +15,9 @@ import { useVerwaltung } from '../hooks/useVerwaltung';
 import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
 import {
+  getDoppeltippSchliesst,
   getLiedansicht,
+  setDoppeltippSchliesst,
   setLiedansicht,
   setTeilFuerTeil,
   type Liedansicht,
@@ -103,6 +105,7 @@ export function Settings({
   const verwaltung = useVerwaltung(site, isAdmin);
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
+  const [doppeltipp, setDoppeltipp] = useState(getDoppeltippSchliesst);
   const teilFuerTeil = useTeilFuerTeil();
   const [start, setStartState] = useState(liedStart);
   const eigenerAblauf = useEigenerAblauf();
@@ -214,6 +217,21 @@ export function Settings({
           <p className={styles.installHint}>
             Diese drei gelten bei „Scrollen“ und nur für dieses Gerät. „Sofort“ wirkt über Apple TV
             oft ruhiger. Du findest sie auch im Liedblatt unter „Aussehen“.
+          </p>
+          {/* 21.12.2026: Doppeltipp in die Mitte schließt das Liedblatt – je Gerät, Vorgabe aus. */}
+          <SchalterZeile
+            label="Doppeltipp schließt das Lied"
+            neu
+            an={doppeltipp}
+            onUmschalten={() => {
+              setDoppeltipp(!doppeltipp);
+              setDoppeltippSchliesst(!doppeltipp);
+            }}
+          />
+          <p className={styles.installHint}>
+            Zweimal schnell in die Mitte des Liedblatts tippen führt zurück zum Ablauf bzw. zur
+            Liederliste. Ein einfacher Tipp blendet die Leisten dann einen Moment später aus und
+            ein. Gilt nur für dieses Gerät.
           </p>
           {/* 30.10.2026: für Sängerinnen und Sänger – persönlich, auf allen Geräten (Konto-Einstellung). */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>

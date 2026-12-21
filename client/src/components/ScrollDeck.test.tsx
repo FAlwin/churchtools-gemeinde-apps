@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRef, type MutableRefObject } from 'react';
+import { createRef, type ComponentProps, type MutableRefObject } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ScrollDeck } from './ScrollDeck';
 import { SCROLL_START, type ScrollPosition } from '../utils/scrollPosition';
@@ -40,7 +40,8 @@ const MALEN = {
 function zeige(p: {
   anmerkungFuer?: (n: number) => Anmerkungsquelle;
   pages?: HTMLCanvasElement[];
-  onTipp?: () => void;
+  onTipp?: ComponentProps<typeof ScrollDeck>['onTipp'];
+  onTippAbbrechen?: () => void;
   malen?: typeof MALEN;
 }) {
   const schrittRef = createRef<((r: PedalRichtung) => void) | null>() as MutableRefObject<
@@ -59,6 +60,7 @@ function zeige(p: {
       onSeite={vi.fn()}
       positionRef={positionRef}
       onTipp={p.onTipp}
+      onTippAbbrechen={p.onTippAbbrechen}
       schrittRef={schrittRef}
     />
   );
@@ -145,6 +147,33 @@ describe('ScrollDeck – Bedienung', () => {
     const { deck } = zeige({ onTipp });
     fireEvent.click(deck);
     expect(onTipp).toHaveBeenCalledTimes(1);
+  });
+
+  it('meldet Stelle und Zone des Tipps – der Doppeltipp gilt nur in der Mitte (21.12.2026)', () => {
+    const onTipp = vi.fn();
+    const { deck } = zeige({ onTipp });
+    deck.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 1000, height: 800, right: 1000, bottom: 800 }) as DOMRect;
+    fireEvent.click(deck, { clientX: 500, clientY: 300 });
+    fireEvent.click(deck, { clientX: 50, clientY: 300 });
+    fireEvent.click(deck, { clientX: 950, clientY: 300 });
+    expect(onTipp.mock.calls).toEqual([
+      [500, 300, 'mitte'],
+      [50, 300, 'links'],
+      [950, 300, 'rechts'],
+    ]);
+  });
+
+  it('ein zweiter Finger bricht einen wartenden Tipp ab', () => {
+    const onTippAbbrechen = vi.fn();
+    const { deck } = zeige({ onTippAbbrechen });
+    fireEvent.touchStart(deck, {
+      touches: [
+        { clientX: 400, clientY: 100 },
+        { clientX: 600, clientY: 100 },
+      ],
+    });
+    expect(onTippAbbrechen).toHaveBeenCalledTimes(1);
   });
 
   it('räumt den Pedal-Schritt beim Verlassen ab – sonst scrollte das Pedal ins Leere', () => {

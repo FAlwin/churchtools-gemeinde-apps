@@ -41,6 +41,7 @@ import { Spinner } from '@ui/bedienung/Spinner';
 import { Sprungleiste } from '@ui/lied/Sprungleiste';
 import { useTeilFuerTeil } from '../hooks/useTeilFuerTeil';
 import { bereichAn, bereicheInPx, sprungKnoepfe, type Bereich } from '../utils/teilFuerTeil';
+import { tippZone, type TippZone } from '../utils/doppeltipp';
 import deck from './PageDeck.module.scss';
 import styles from './ScrollDeck.module.scss';
 
@@ -61,8 +62,13 @@ interface ScrollDeckProps {
   onSeite: (page: number) => void;
   /** Die Position wird hier mitgeschrieben – zum Zurückkehren nach dem Malen und nach Neuaufbau. */
   positionRef: MutableRefObject<ScrollPosition>;
-  /** Tipp aufs Blatt: Leisten aus/ein (Alwin, 14.10.2026: überall, nicht nur in der Mitte). */
-  onTipp?: () => void;
+  /**
+   * Tipp aufs Blatt: Leisten aus/ein (Alwin, 14.10.2026: überall, nicht nur in der Mitte). Mit Stelle und Zone – in der
+   * Mitte erkennt die Chart-Ansicht den Doppeltipp (21.12.2026), am Rand schaltet sie sofort.
+   */
+  onTipp?: (x: number, y: number, zone: TippZone) => void;
+  /** Ein zweiter Finger kommt dazu – ein wartender Tipp in die Mitte verfällt (Doppeltipp, 21.12.2026). */
+  onTippAbbrechen?: () => void;
   /** Erhöht sich nach einem Abgleich der Anmerkungen → neu zeichnen. */
   syncTick?: number;
   /** Hier legt die Ansicht ihren Pedal-Schritt ab (die Navigation ruft ihn bei einer Pedal-Taste). */
@@ -105,6 +111,7 @@ export function ScrollDeck({
   onSeite,
   positionRef,
   onTipp,
+  onTippAbbrechen,
   syncTick = 0,
   schrittRef,
   malen,
@@ -367,8 +374,10 @@ export function ScrollDeck({
         className={styles.root}
         data-testid="scroll-deck"
         data-eigener-scroll=""
-        onClick={() => {
-          if (!malen) onTipp?.();
+        onClick={(e) => {
+          if (malen || !onTipp) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          onTipp(e.clientX, e.clientY, tippZone((e.clientX - r.left) / r.width));
         }}
         onWheel={() => {
           // Wer selbst scrollt, hat das Ziel des Pedals übernommen (OS1).
@@ -376,6 +385,7 @@ export function ScrollDeck({
         }}
         onTouchStart={(e) => {
           laufend.current = null;
+          if (e.touches.length > 1) onTippAbbrechen?.();
           zweiFinger.current = malen && e.touches.length === 2 ? mitteY(e.touches) : null;
         }}
         onTouchMove={(e) => {

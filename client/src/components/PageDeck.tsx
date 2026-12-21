@@ -62,8 +62,10 @@ interface PageDeckProps {
   onPageIndex: (i: number) => void;
   activePage: number;
   onActivePage: (i: number) => void;
-  /** Tipp in die Mitte – die Chart-Ansicht blendet damit ihre Leisten aus/ein (#319). */
-  onMiddleTap?: () => void;
+  /** Tipp in die Mitte – die Chart-Ansicht blendet damit ihre Leisten aus/ein (#319) oder erkennt den Doppeltipp. */
+  onMiddleTap?: (x: number, y: number) => void;
+  /** Ein zweiter Finger kommt dazu – ein wartender Tipp in die Mitte verfällt (Doppeltipp, 21.12.2026). */
+  onTippAbbrechen?: () => void;
 
   drawMode: boolean;
   drawColor: string;
@@ -115,6 +117,7 @@ export function PageDeck({
   activePage,
   onActivePage,
   onMiddleTap,
+  onTippAbbrechen,
   drawMode,
   drawColor,
   setDrawColor,
@@ -418,6 +421,7 @@ export function PageDeck({
     onPageIndex,
     onActivePage,
     onMiddleTap,
+    onTippAbbrechen,
   });
 
   const slots: number[] = [];

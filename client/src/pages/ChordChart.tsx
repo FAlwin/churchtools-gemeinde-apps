@@ -18,7 +18,9 @@ import { ChordEditor } from '@ui/lied/editor/ChordEditor';
 import { PageDeck } from '../components/PageDeck';
 import { ScrollDeck } from '../components/ScrollDeck';
 import { SCROLL_START, type ScrollPosition } from '../utils/scrollPosition';
-import { getLiedansicht } from '../utils/devicePrefs';
+import { getDoppeltippSchliesst, getLiedansicht } from '../utils/devicePrefs';
+import { useMitteTipp } from '../hooks/useMitteTipp';
+import { zurueckGetippt } from '../utils/zurueckVorschlag';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { useSongSettings } from '../hooks/useSongSettings';
 import { useLandscape } from '../hooks/useLandscape';
@@ -208,6 +210,9 @@ export function ChordChart({
    * jede Bedienung und wüsste nicht, warum.
    */
   const [leistenAus, setLeistenAus] = useState(false);
+  // Schließt ein Doppeltipp in die Mitte das Blatt? (21.12.2026, je Gerät, Vorgabe aus) Gelesen beim Öffnen – umgestellt
+  // wird in den Einstellungen oder im Vorschlag nach „← Ablauf“, beides außerhalb des Liedblatts.
+  const [doppeltippAn] = useState(getDoppeltippSchliesst);
   // Vollbild der ganzen App (nur Erweiterung) – ein Werkzeug im Kopf, getrennt vom Tipp in die Mitte.
   const [vollbildAn, vollbildUmschalten] = useAppVollbild();
   // Erhöhen → die verfügbare Fläche hat sich geändert (Leisten umgeschaltet, #319). PageDeck baut
@@ -591,11 +596,24 @@ export function ChordChart({
     if (wirdAusgeblendet && !isTourDone(HINT_VOLLBILD)) {
       markTourDone(HINT_VOLLBILD);
       showToast(
-        scrollModus
-          ? 'Leisten ausgeblendet – nochmal aufs Blatt tippen holt sie zurück.'
-          : 'Leisten ausgeblendet – nochmal in die Mitte tippen holt sie zurück.',
+        doppeltippAn
+          ? 'Leisten ausgeblendet – einmal in die Mitte tippen holt sie zurück, zweimal schnell schließt das Lied.'
+          : scrollModus
+            ? 'Leisten ausgeblendet – nochmal aufs Blatt tippen holt sie zurück.'
+            : 'Leisten ausgeblendet – nochmal in die Mitte tippen holt sie zurück.',
       );
     }
+  };
+
+  /*
+   * Doppeltipp in die Mitte schließt das Liedblatt (21.12.2026). Beim Anmerken gehört der Finger dem Stift: dann kein
+   * Warten, kein Schließen (ein wartender Tipp verfällt beim Einschalten).
+   */
+  const mitte = useMitteTipp(doppeltippAn && !drawMode, leistenUmschalten, onBack);
+  // Der Knopf „← Ablauf“ zählt für den Vorschlag, den Doppeltipp einzuschalten – das Schließen per Doppeltipp nicht.
+  const zurueckMitKnopf = () => {
+    zurueckGetippt();
+    onBack();
   };
 
   const nextSong = activeSongIdx < songs.length - 1 ? songs[activeSongIdx + 1] : null;
@@ -628,7 +646,7 @@ export function ChordChart({
             taktStartMs={taktStart}
             schlaegeProTakt={schlaegeProTakt}
             tempoAktiv={tempoAktiv}
-            onBack={onBack}
+            onBack={zurueckMitKnopf}
             /*
              * JEDER Knopf setzt das Zustandsfeld genau einmal – auf das nächste Fenster oder auf `null`. Ein
              * zusätzliches Schließen danach würde das gerade geöffnete Fenster sofort wieder zumachen (ein Feld für
@@ -741,7 +759,8 @@ export function ChordChart({
               seite={activeIdx}
               onSeite={setPage}
               positionRef={scrollPos}
-              onTipp={leistenUmschalten}
+              onTipp={(x, y, zone) => (zone === 'mitte' ? mitte.tipp(x, y) : leistenUmschalten())}
+              onTippAbbrechen={mitte.abbrechen}
               syncTick={syncTick}
               schrittRef={schrittRef}
               dunkel={seitenDunkel}
@@ -779,7 +798,8 @@ export function ChordChart({
               setDrawTool={setDrawTool}
               drawColors={DRAW_COLORS}
               syncTick={syncTick}
-              onMiddleTap={leistenUmschalten}
+              onMiddleTap={mitte.tipp}
+              onTippAbbrechen={mitte.abbrechen}
               onZoomedChange={setStreamZoomed}
               resetZoomSignal={werkzeug.resetZoomSignal}
               dunkel={seitenDunkel}

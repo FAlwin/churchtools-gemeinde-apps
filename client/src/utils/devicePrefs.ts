@@ -48,6 +48,12 @@ const KEYS = {
   weiterschalten: 'worship:weiterschalten',
   /** Für wen dieses Gerät zuletzt lief – erkennt den Personenwechsel ohne Abmelden (30.10.2026, `personenWechsel.ts`). */
   letztePerson: 'worship:letzte-person',
+  /** Doppeltipp in die Mitte schließt das Liedblatt (21.12.2026) – `1` = an, sonst aus (Vorgabe). */
+  doppeltippSchliesst: 'worship:doppeltipp-schliesst',
+  /** Zeitpunkte der letzten Tipps auf „← Ablauf“ im Liedblatt – JSON-Liste, für den Vorschlag (`zurueckVorschlag.ts`). */
+  zurueckZeiten: 'worship:zurueck-zeiten',
+  /** Der Vorschlag „Schneller zurück“ wurde beantwortet (`1`) – er kommt auf diesem Gerät nie wieder. */
+  zurueckVorschlagErledigt: 'worship:zurueck-vorschlag-erledigt',
 } as const;
 
 type PrefKey = keyof typeof KEYS;
@@ -275,4 +281,35 @@ export function teilFuerTeilAbonnieren(h: () => void): () => void {
 /** Nur für Tests: den gemerkten Stand vergessen (der Speicher ist neu befüllt). */
 export function teilFuerTeilVergessen(): void {
   teilStand = null;
+}
+
+/** Schließt ein Doppeltipp in die Mitte das Liedblatt? (21.12.2026) Je Gerät, Vorgabe aus. */
+export function getDoppeltippSchliesst(): boolean {
+  return read('doppeltippSchliesst') === '1';
+}
+
+export function setDoppeltippSchliesst(an: boolean): void {
+  write('doppeltippSchliesst', an ? '1' : '0');
+}
+
+/** Wann zuletzt „← Ablauf“ im Liedblatt getippt wurde (ms seit 1970) – Unlesbares zählt als nichts. */
+export function getZurueckZeiten(): number[] {
+  try {
+    const v: unknown = JSON.parse(read('zurueckZeiten') ?? '[]');
+    return Array.isArray(v) ? v.filter((t): t is number => typeof t === 'number') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setZurueckZeiten(zeiten: number[]): void {
+  write('zurueckZeiten', JSON.stringify(zeiten));
+}
+
+export function getZurueckVorschlagErledigt(): boolean {
+  return read('zurueckVorschlagErledigt') === '1';
+}
+
+export function setZurueckVorschlagErledigt(): void {
+  write('zurueckVorschlagErledigt', '1');
 }

@@ -1,0 +1,41 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { doppeltippErkennen, type DoppeltippErkenner } from '../utils/doppeltipp';
+import { useLatestRef } from './useLatestRef';
+
+/**
+ * Der Tipp in die Mitte des Liedblatts (#319 + Doppeltipp, 21.12.2026).
+ *
+ * `doppeltipp` aus: jeder Tipp ruft `einzel` sofort – wie bisher, ohne Warten. An: `einzel` erst nach dem Zeitfenster,
+ * ein zweiter Tipp ruft `doppel`. Wird `doppeltipp` abgeschaltet (Malen beginnt) oder die Ansicht verlassen, verfällt
+ * ein wartender Tipp ohne Wirkung.
+ */
+export function useMitteTipp(doppeltipp: boolean, einzel: () => void, doppel: () => void) {
+  const einzelRef = useLatestRef(einzel);
+  const doppelRef = useLatestRef(doppel);
+  const erkennerRef = useRef<DoppeltippErkenner | null>(null);
+
+  useEffect(() => {
+    if (!doppeltipp) return;
+    const erkenner = doppeltippErkennen({
+      einzel: () => einzelRef.current(),
+      doppel: () => doppelRef.current(),
+    });
+    erkennerRef.current = erkenner;
+    return () => {
+      erkenner.abbrechen();
+      erkennerRef.current = null;
+    };
+  }, [doppeltipp, einzelRef, doppelRef]);
+
+  const tipp = useCallback(
+    (x: number, y: number) => {
+      const erkenner = erkennerRef.current;
+      if (erkenner) erkenner.tipp(x, y);
+      else einzelRef.current();
+    },
+    [einzelRef],
+  );
+  const abbrechen = useCallback(() => erkennerRef.current?.abbrechen(), []);
+
+  return { tipp, abbrechen };
+}

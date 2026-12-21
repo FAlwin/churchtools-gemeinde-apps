@@ -190,4 +190,34 @@ describe('usePageNavigation – Wischen und der nachgereichte Klick', () => {
     klick(result, 0.5); // der nachgereichte Klick …
     expect(args.onMiddleTap).toHaveBeenCalledTimes(1); // … darf nicht doppelt schalten
   });
+
+  // Doppeltipp (21.12.2026): Die Chart-Ansicht braucht die Stelle, um zwei Tipps als einen Doppeltipp zu erkennen.
+  it('meldet die Stelle eines Tipps in die Mitte', () => {
+    const { result, args } = starte();
+    wisch(result, 500, 500, 120, 120);
+    expect(args.onMiddleTap).toHaveBeenCalledWith(500, 120);
+  });
+
+  it('beim Doppeltipp per Touch wird auch der Klick nach dem ZWEITEN Tipp verworfen', () => {
+    const { result, args } = starte();
+    wisch(result, 500, 500);
+    klick(result, 0.5);
+    wisch(result, 505, 505);
+    klick(result, 0.5);
+    expect(args.onMiddleTap).toHaveBeenCalledTimes(2); // zwei Tipps – kein dritter aus einem Klick
+  });
+
+  it('ein zweiter Finger (Zoom) bricht einen wartenden Tipp ab', () => {
+    const onTippAbbrechen = vi.fn();
+    const { result } = starte({ onTippAbbrechen });
+    act(() =>
+      result.current.onTouchStart({
+        touches: [
+          { clientX: 400, clientY: 100 },
+          { clientX: 600, clientY: 100 },
+        ],
+      } as unknown as React.TouchEvent),
+    );
+    expect(onTippAbbrechen).toHaveBeenCalledTimes(1);
+  });
 });

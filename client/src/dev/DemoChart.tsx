@@ -1,5 +1,7 @@
 import type { SetlistSong } from '@shared/types/index';
+import { useState } from 'react';
 import { ChordChart } from '../pages/ChordChart';
+import { ZurueckVorschlag } from '../components/ZurueckVorschlag';
 
 /**
  * NUR Entwicklung (?demo=chart): mountet ChordChart mit mehreren Testliedern (ohne CT-Login),
@@ -181,12 +183,25 @@ Zweite Zeile vier`,
 
 export function DemoChart() {
   const lied = new URLSearchParams(window.location.search).get('lied');
+  // „Zurück“ (Knopf oder Doppeltipp, 21.12.2026) führt auf eine Ersatz-Seite – dort erscheint auch der Vorschlag.
+  const [zu, setZu] = useState(false);
+  if (zu) {
+    return (
+      <div style={{ padding: 24 }}>
+        <p>Demo – hier wäre der Ablauf.</p>
+        <button type="button" onClick={() => setZu(false)}>
+          Lied wieder öffnen
+        </button>
+        <ZurueckVorschlag />
+      </div>
+    );
+  }
   return (
     <ChordChart
       songs={lied === 'lang' ? LANG : lied === 'ablauf' ? ABLAUF : lied === 'ccli' ? CCLI : SONGS}
       startIndex={0}
       kopf={{ titel: 'Demo – Liedblatt', zurueckZiel: 'Ablauf' }}
-      onBack={() => undefined}
+      onBack={() => setZu(true)}
       canEditSong
     />
   );

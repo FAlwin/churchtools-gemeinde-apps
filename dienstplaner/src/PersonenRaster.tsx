@@ -44,7 +44,8 @@ import { FOLGE_NICHT_VOLLSTAENDIG } from './zielTexte';
 import { usePersonenDaten } from './usePersonenDaten';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { Etikett } from '@ui/bedienung/Etikett';
-import { VorrangEtiketten } from './VorrangEtiketten';
+import { TerminKopf } from './TerminKopf';
+import { schrumpfLage, type Schrumpf } from './schrumpfen';
 import planen from './Planen.module.scss';
 import styles from './PersonenRaster.module.scss';
 
@@ -312,6 +313,8 @@ export function PersonenRaster({
   // schwach, nur solange man darüber ist. Das **Festhalten** ist seit Wunsch 11 der Fokus-Modus (`sicht.fokusId`):
   // Antippen des Namens nimmt die Person in den Fokus – kräftig gelb, in allen ihren Zeilen, über die Ansichten hinweg.
   const [ueber, setUeber] = useState<number | null>(null);
+  // Am Handy schrumpfen Namen und Terminkopf beim Scrollen (`schrumpfen.ts`); am Rechner ohne Wirkung (nur Stil am Handy).
+  const [schrumpf, setSchrumpf] = useState<Schrumpf>({ schmal: false, klein: false });
   const hervor = ueber;
   const fokusId = sicht.fokusId ?? null;
 
@@ -636,6 +639,10 @@ export function PersonenRaster({
         )}
       </span>
       <span className={styles.personName}>{r.name}</span>
+      {/* Am Handy nach dem Wischen nur der Vorname (Entwurf `planen-personen-handy.html` N2, `kurzNamen`). */}
+      <span className={styles.kurzName} aria-hidden="true">
+        {r.kurzname}
+      </span>
       {r.tags.length > 0 && (
         <span className={styles.vorleser}>, {r.tags.map((t) => t.name).join(', ')}</span>
       )}
@@ -1076,9 +1083,24 @@ export function PersonenRaster({
         // Der versteckte Text für Screenreader gehört nicht in die Tabelle (ein `div` in `tbody`).
         accessibility={{ container: document.body }}
       >
-        <div className={planen.rahmen} ref={bisUnten.ref} style={bisUnten.style}>
+        <div
+          className={planen.rahmen}
+          ref={bisUnten.ref}
+          style={bisUnten.style}
+          onScroll={(e) => {
+            const r = e.currentTarget;
+            setSchrumpf((alt) =>
+              schrumpfLage(alt, {
+                links: r.scrollLeft,
+                oben: r.scrollTop,
+                scrollbarHoch: r.scrollHeight - r.clientHeight,
+              }),
+            );
+          }}
+        >
           <table
             className={styles.raster}
+            data-schmal={schrumpf.schmal || undefined}
             style={{
               ['--n' as string]: termine.length,
               width: 'calc(var(--namew) + var(--einw) + var(--n) * var(--cw))',
@@ -1099,13 +1121,14 @@ export function PersonenRaster({
                     scope="col"
                     className={`${styles.termin}${s.abgesagt ? ' ' + styles.abgesagtSpalte : ''}`}
                   >
-                    <b>{tagKurz(s.tag)}</b>
-                    {s.name}
-                    <i>{s.abgesagt ? 'abgesagt' : `${s.uhrzeit} Uhr`}</i>
-                    <VorrangEtiketten marken={vorrangJe[pos]} />
-                    {raster.antwortZahlen[pos] && (
-                      <b className={styles.antwortZahl}>{zahlenText(raster.antwortZahlen[pos])}</b>
-                    )}
+                    {/* Derselbe Kopf wie in der Matrix (Alwin, 21.12.2026): Kachel und Name öffnen den Termin. */}
+                    <TerminKopf sicht={sicht} i={spalten[pos]} klein={schrumpf.klein}>
+                      {raster.antwortZahlen[pos] && (
+                        <b className={styles.antwortZahl}>
+                          {zahlenText(raster.antwortZahlen[pos])}
+                        </b>
+                      )}
+                    </TerminKopf>
                   </th>
                 ))}
               </tr>

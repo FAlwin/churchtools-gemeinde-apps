@@ -161,7 +161,7 @@ describe('Ansicht „Personen“ mit Personenliste (PL-1)', () => {
     const t = await raster();
     await waitFor(() => expect(gesang(t).length).toBeGreaterThan(1));
     const z = gesang(t);
-    expect(z.map((x) => x.slice(0, 11))).toEqual(['AnAnna Test', 'BeBen Test', 'CaCarla Tes']);
+    expect(z.map((x) => x.slice(0, 11))).toEqual(['AnAnna Test', 'BeBen TestB', 'CaCarla Tes']);
     expect(t.textContent).not.toContain('In Pause oder ganz abwesend');
     expect(screen.queryByText('Tags:')).toBeNull();
   });

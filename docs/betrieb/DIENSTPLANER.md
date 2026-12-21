@@ -537,6 +537,17 @@ je Termin die freien Plätze der gezeigten Dienste („Gesang ×2“) – gezäh
 hier nie einen Namen. Maus über dem Namen hebt alle Zeilen der Person schwach blau hervor; Antippen des Namens nimmt die Person in den **Fokus** (s. u.). Am Handy ist es
 dieselbe Tabelle, waagerecht scrollbar, die Namensspalte bleibt stehen. Kürzel und Farben einstellen kommt mit P3.
 
+**Kopf wie in der Matrix (21.12.2026, Entwürfe `planen-personen-wie-matrix.html` A und `planen-personen-handy.html` N2 + K1):**
+Der Spaltenkopf ist derselbe Baustein wie in der Matrix (`TerminKopf.tsx`): Datumskachel, Wochentag · Uhrzeit, Name,
+Predigtserie, „zuerst“/„später“, Füllbalken und „N frei“; Kachel und Name öffnen den Termin. Darunter steht in „Personen“
+zusätzlich die Zahl der Ja/Vielleicht. Die Predigtserie lädt ihren Ablauf selbst, also auch, wenn die Matrix nie offen war.
+Breite (schmal/breit), Legende und Raster bleiben, wie sie waren. **Am Handy** (unter 760 px) schrumpft die Ansicht beim
+Scrollen (`schrumpfen.ts`, mit Hysterese: rein ab 24 px, raus erst ganz am Rand; klein nur, wenn darunter noch ≥ 160 px zu
+scrollen sind, sonst flackerte der Kopf): waagerecht gewischt wird die Namensspalte 84 px schmal und zeigt nur den
+**Kurznamen** (`shared/dienstplan/kurzname.ts`: Vorname, bei gleichem Vornamen im Block so viel vom Nachnamen, bis sie sich
+unterscheiden – „David Pen.“ / „David Pet.“), ohne Bild, Tag-Kürzel am Bild und „auch …“; der volle Name bleibt für Vorleser.
+Nach unten gescrollt zeigt jeder Terminkopf nur noch die Datumskachel.
+
 **Eintragen per Klick (P2a, 16.11.2026):** Ein Klick in eine **leere Zelle** (Person × Termin im Block eines Dienstes) legt sofort
 einen **Entwurf** an – derselbe Weg wie die Wahl in „Wer kann?“ (gleiche Funktion, gleicher Hinweis „… eingetragen – noch nicht
 gesendet“, gleicher Schutz gegen gleichzeitige Änderungen), auf den **ersten freien Platz** dieses Dienstes an diesem Termin

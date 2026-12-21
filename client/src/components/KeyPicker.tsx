@@ -1,6 +1,5 @@
-import { Sheet } from '@ui/fenster/Sheet';
-import { ALL_KEYS_MAJOR, ALL_KEYS_MINOR } from '@shared/lieder/transpose';
-import styles from './keyButtons.module.scss';
+import { TonartFenster } from '@ui/lied/TonartFenster';
+import styles from '@ui/lied/tonartKnoepfe.module.scss';
 
 interface KeyPickerProps {
   currentKey: string;
@@ -15,7 +14,7 @@ interface KeyPickerProps {
   zurueck?: () => void;
 }
 
-/** Bottom-Sheet zur Tonart-Auswahl (Dur/Moll). */
+/** Tonart zum Transponieren wählen – das Raster ist `TonartFenster`, dasselbe wie in jedem Tonart-Feld. */
 export function KeyPicker({
   currentKey,
   defaultKey,
@@ -26,38 +25,18 @@ export function KeyPicker({
   zurueck,
 }: KeyPickerProps) {
   return (
-    <Sheet title="Tonart wählen" onClose={onClose} knoepfe={null} zurueck={zurueck}>
-      <div className={styles.secLbl}>Dur</div>
-      <div className={styles.grid}>
-        {ALL_KEYS_MAJOR.map((k) => (
-          <button
-            key={k}
-            className={`${styles.btn}${currentKey === k ? ' ' + styles.active : ''}`}
-            onClick={() => onPick(k)}
-          >
-            {k}
+    <TonartFenster
+      aktuell={currentKey}
+      onWaehle={onPick}
+      onClose={onClose}
+      zurueck={zurueck}
+      unten={
+        isCustom && (
+          <button className={styles.reset} onClick={onReset}>
+            Zurücksetzen (Original: {defaultKey})
           </button>
-        ))}
-      </div>
-      <div className={styles.secLbl} style={{ marginTop: 12 }}>
-        Moll
-      </div>
-      <div className={styles.grid}>
-        {ALL_KEYS_MINOR.map((k) => (
-          <button
-            key={k}
-            className={`${styles.btn}${currentKey === k ? ' ' + styles.active : ''}`}
-            onClick={() => onPick(k)}
-          >
-            {k}
-          </button>
-        ))}
-      </div>
-      {isCustom && (
-        <button className={styles.reset} onClick={onReset}>
-          Zurücksetzen (Original: {defaultKey})
-        </button>
-      )}
-    </Sheet>
+        )
+      }
+    />
   );
 }

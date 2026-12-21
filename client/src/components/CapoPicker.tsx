@@ -1,5 +1,5 @@
 import { Sheet } from '@ui/fenster/Sheet';
-import styles from './keyButtons.module.scss';
+import styles from '@ui/lied/tonartKnoepfe.module.scss';
 
 interface CapoPickerProps {
   capo: number;

@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import { Segment } from '@ui/bedienung/Segment';
-import { Icon } from '@ui/icons/icons';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import type { KopierArt } from '../services/annotations';
 import styles from './AnmerkungenUebernehmenFenster.module.scss';
 
@@ -93,9 +93,8 @@ export function AnmerkungenUebernehmenFenster({
                 {gruppe === 'datei' ? 'Dateien · nur auf diesem Gerät' : 'Versionen'}
               </div>
               {zeilen.map((q) => (
-                <button
+                <KlickZeile
                   key={q.id}
-                  type="button"
                   className={styles.zeile}
                   onClick={() => {
                     setArt('dazu');
@@ -106,8 +105,7 @@ export function AnmerkungenUebernehmenFenster({
                     {q.titel}
                     <span className={styles.unter}>{q.unter}</span>
                   </span>
-                  <Icon name="chev-right" size={16} className={styles.weiter} />
-                </button>
+                </KlickZeile>
               ))}
             </section>
           );

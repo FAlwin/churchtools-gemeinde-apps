@@ -49,9 +49,11 @@ describe('anmerkungsQuellen', () => {
     expect(q[2].seiten).toEqual([{ seite: 0, schluessel: datei(900, 0) }]);
   });
 
-  it('nur DIESES Lied – fremde Lieder liegen im selben Namensraum', () => {
+  it('nur DIESES Lied – fremde Lieder liegen im selben Namensraum und ergäben sonst eine doppelte Zeile', () => {
     localStorage.setItem(eigen('original', false, 0, 45, 99), 'data:anderes-lied');
     expect(anmerkungsQuellen(lied(), ziel)).toEqual([]);
+    localStorage.setItem(eigen('original', false, 0), 'data:dieses-lied');
+    expect(anmerkungsQuellen(lied(), ziel).map((x) => x.id)).toEqual(['v:45|original|0']);
   });
 
   it('leere Seiten zählen nicht (dieselbe Regel wie der Stift-Marker)', () => {

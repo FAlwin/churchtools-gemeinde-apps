@@ -60,7 +60,7 @@ export function ohneTextSuffix(key: string): string {
  *
  * Wer etwas ändert: `grep -rn 'song\${'` für die Erzeuger, nicht nur nach den Mustern suchen.
  */
-const LEVEL_PAGE_RE = /^song(\d+)(?:_a(\d+))?_v([a-z0-9-]+)(_lyr)?_(\d+)$/i;
+const LEVEL_PAGE_RE = /^song\d+(?:_a(\d+))?_v([a-z0-9-]+)(_lyr)?_(\d+)$/i;
 
 /**
  * Präfix aller Seiten EINER Ebene (Arrangement + Version + Darstellungsart) – ohne Namensraum.
@@ -157,12 +157,8 @@ export const levelKeyOf = (g: {
 /**
  * Alle Ebenen (Version + Darstellungsart) mit ihren Seiten unter einem Namensraum-Präfix
  * (z. B. dem Team-Ansichts-Spiegel `VIEW_NS`), Seiten aufsteigend sortiert.
- *
- * `songId`: nur die Ebenen dieses Lieds. Der Team-Spiegel braucht das nicht (er wird je Lied geladen); die EIGENEN
- * Anmerkungen (`OWN_DRAW_PREFIX`) liegen aber für alle Lieder nebeneinander – ohne Filter mischten sich ihre Ebenen,
- * denn eine `AnnotationLevel` trägt das Lied nicht (21.12.2026, Anmerkungen übernehmen).
  */
-export function levelsUnderNamespace(nsPrefix: string, songId?: number): AnnotationLevel[] {
+export function levelsUnderNamespace(nsPrefix: string): AnnotationLevel[] {
   const map = new Map<string, Set<number>>();
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
@@ -170,14 +166,13 @@ export function levelsUnderNamespace(nsPrefix: string, songId?: number): Annotat
     const base = ohneTextSuffix(k.slice(nsPrefix.length));
     const m = LEVEL_PAGE_RE.exec(base);
     if (!m) continue;
-    if (songId !== undefined && Number(m[1]) !== songId) continue;
     const gk = levelKeyOf({
-      arrangementId: m[2] ? Number(m[2]) : null,
-      versionKey: m[3],
-      lyr: !!m[4],
+      arrangementId: m[1] ? Number(m[1]) : null,
+      versionKey: m[2],
+      lyr: !!m[3],
     });
     if (!map.has(gk)) map.set(gk, new Set());
-    map.get(gk)!.add(Number(m[5]));
+    map.get(gk)!.add(Number(m[4]));
   }
   return [...map.entries()].map(([gk, pages]) => {
     const [arr, versionKey, lyr] = gk.split('|');

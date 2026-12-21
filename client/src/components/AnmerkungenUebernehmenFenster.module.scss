@@ -28,22 +28,12 @@
 
 .zeile {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 46px;
-  padding: 8px 4px;
-  border: none;
+  padding: 10px 4px;
   border-radius: var(--r-ctrl);
-  background: none;
   font-family: var(--ui);
   font-size: 15px;
   font-weight: 600;
   color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 
   // Gerade Trennlinie über die volle Breite – wie im Lied-Menü (`ui/design/trennlinien.test.ts`).
   & + &::before {
@@ -52,20 +42,10 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 1px;
-    background: var(--hair);
+    border-top: 1px solid var(--hair);
   }
   &:active {
     background: var(--surface3);
-  }
-  @media (hover: hover) {
-    &:hover {
-      background: var(--surface3);
-    }
-  }
-  &:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: -2px;
   }
 }
 
@@ -81,11 +61,6 @@
   margin: 2px 0 0;
   font-size: 12px;
   font-weight: 500;
-  color: var(--text3);
-}
-
-.weiter {
-  flex-shrink: 0;
   color: var(--text3);
 }
 

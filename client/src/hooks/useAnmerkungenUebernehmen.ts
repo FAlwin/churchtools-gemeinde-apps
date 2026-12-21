@@ -55,13 +55,10 @@ export function useAnmerkungenUebernehmen({
   const bereit = !!ziel && ziel.versionKey === gewaehlteVersion && !!blattBreite;
 
   // Liest den Gerätespeicher – nur neu, wenn sich Lied, Blatt oder `neuLesen` ändern (`ziel` hält der Aufrufer stabil).
-  const quellen: AnmerkungsQuelle[] = useMemo(
-    () => {
-      void neuLesen; // nur Auslöser: der Gerätespeicher hat sich womöglich geändert
-      return ziel ? anmerkungsQuellen(song, ziel) : [];
-    },
-    [song, ziel, neuLesen],
-  );
+  const quellen: AnmerkungsQuelle[] = useMemo(() => {
+    void neuLesen; // nur Auslöser: der Gerätespeicher hat sich womöglich geändert
+    return ziel ? anmerkungsQuellen(song, ziel) : [];
+  }, [song, ziel, neuLesen]);
 
   const zeilen: QuelleZeile[] = useMemo(
     () =>

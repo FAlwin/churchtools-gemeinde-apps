@@ -343,7 +343,8 @@ export async function anmerkungenKopieren(
   let neueId = Date.now();
   for (const { von, nach } of paare) {
     const ihreStriche = localStorage.getItem(von);
-    const ihreTexte = jsonOderNull<AnnotationText[]>(localStorage.getItem(textSchluessel(von))) ?? [];
+    const ihreTexte =
+      jsonOderNull<AnnotationText[]>(localStorage.getItem(textSchluessel(von))) ?? [];
     let striche = ihreStriche;
     let mass: { anteilB: number; anteilH: number } | null = null;
     if (blatt && ihreStriche) {

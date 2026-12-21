@@ -72,31 +72,30 @@ export function anmerkungsQuellen(
   ziel: Pick<AnmerkungsZiel, 'versionKey' | 'lyr' | 'arrangementId'>,
 ): AnmerkungsQuelle[] {
   const zielId = levelKeyOf(ziel);
-  const versionen: AnmerkungsQuelle[] = levelsUnderNamespace(OWN_DRAW_PREFIX, song.id).flatMap(
-    (ebene) => {
-      if (ebene.arrangementId === null || levelKeyOf(ebene) === zielId) return [];
-      const arrangementId = ebene.arrangementId;
-      const seiten = ebene.pages
-        .map((seite) => ({
-          seite,
-          schluessel:
-            OWN_DRAW_PREFIX +
-            songPageKey(song.id, ebene.versionKey, ebene.lyr, seite, arrangementId),
-        }))
-        .filter((s) => seiteHatNotizen(s.schluessel));
-      if (seiten.length === 0) return [];
-      return [
-        {
-          id: `v:${levelKeyOf(ebene)}`,
-          art: 'version' as const,
-          versionKey: ebene.versionKey,
-          lyr: ebene.lyr,
-          arrangementId,
-          seiten,
-        },
-      ];
-    },
-  );
+  const versionen: AnmerkungsQuelle[] = levelsUnderNamespace(OWN_DRAW_PREFIX).flatMap((ebene) => {
+    if (ebene.arrangementId === null || levelKeyOf(ebene) === zielId) return [];
+    const arrangementId = ebene.arrangementId;
+    // Die Ebenen gelten für alle Lieder (eine Ebene trägt kein Lied). Nur DIESES Lied zählt, weil jede Seite unter
+    // seinem Schlüssel nachgesehen wird – eine Ebene, die nur ein anderes Lied hat, bleibt so ohne Seiten.
+    const seiten = ebene.pages
+      .map((seite) => ({
+        seite,
+        schluessel:
+          OWN_DRAW_PREFIX + songPageKey(song.id, ebene.versionKey, ebene.lyr, seite, arrangementId),
+      }))
+      .filter((s) => seiteHatNotizen(s.schluessel));
+    if (seiten.length === 0) return [];
+    return [
+      {
+        id: `v:${levelKeyOf(ebene)}`,
+        art: 'version' as const,
+        versionKey: ebene.versionKey,
+        lyr: ebene.lyr,
+        arrangementId,
+        seiten,
+      },
+    ];
+  });
   // Original zuerst, dann wie die Versionen im Lied stehen; je Version erst „Akkorde & Text“.
   const reihe = ['original', ...song.versions.map((v) => v.key)];
   const rang = (k: string) => (reihe.includes(k) ? reihe.indexOf(k) : reihe.length);
@@ -115,7 +114,16 @@ export function anmerkungsQuellen(
       schluessel: OWN_DRAW_PREFIX + docPageKey(d.fileId, seite),
     }));
     return seiten.length
-      ? [{ id: `d:${d.fileId}`, art: 'datei' as const, fileId: d.fileId, name: d.name, type: d.type, seiten }]
+      ? [
+          {
+            id: `d:${d.fileId}`,
+            art: 'datei' as const,
+            fileId: d.fileId,
+            name: d.name,
+            type: d.type,
+            seiten,
+          },
+        ]
       : [];
   });
   return [...versionen, ...dateien];

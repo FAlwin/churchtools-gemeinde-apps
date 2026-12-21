@@ -2,6 +2,7 @@ import type { SpeicherGrund } from '@shared/ct/versionierterWert';
 import { PLANER_GRUPPENRECHTE } from '@shared/dienstplan/abfrageAutomatik';
 import type { VerfuegbarkeitArt } from '@shared/dienstplan/abfragen';
 import { kategorieName } from '@shared/dienstplan/kategorieNamen';
+import type { ErklaerungPunkt } from './Erklaerung';
 
 /** Hinweis, wenn der gespeicherte Wert nicht lesbar ist – er stammt dann womöglich aus einer neueren Fassung: nie überschreiben. */
 export const ABFRAGE_UNLESBAR =
@@ -54,31 +55,39 @@ export const abgleichText = (n: number): string =>
 
 /**
  * Die zwei Arten, die Verfügbarkeit zu fragen (V-2) – Wortlaut aus dem abgenommenen Entwurf
- * `verfuegbarkeit-einstellungen-v4.html`. Anders als der Plan gilt die Art sofort.
+ * `verfuegbarkeit-einstellungen-v4.html`; seit EO-3 mit kurzer Unterzeile, die langen Sätze stehen in
+ * `VERFUEGBARKEIT_ERKLAERUNG`. Anders als der Plan gilt die Art sofort.
  */
-export const VERFUEGBARKEIT_WAHL: { wert: VerfuegbarkeitArt; label: string; erklaerung: string }[] =
-  [
-    {
-      wert: 'zusagen',
-      label: 'Ja · Vielleicht · Nein',
-      erklaerung:
-        'Jede Person sagt je Termin zu, vielleicht oder ab. Die Planer sehen „Ja“ und „Vielleicht“ beim Einteilen.',
-    },
-    {
-      wert: 'abwesend',
-      label: 'Nur abwesend',
-      erklaerung:
-        'Jede Person hakt nur an, wann sie nicht kann. Alle anderen Termine gelten als „kann“.',
-    },
-  ];
+export const VERFUEGBARKEIT_WAHL: { wert: VerfuegbarkeitArt; label: string; kurz: string }[] = [
+  { wert: 'zusagen', label: 'Ja · Vielleicht · Nein', kurz: 'Jede Person antwortet je Termin.' },
+  {
+    wert: 'abwesend',
+    label: 'Nur abwesend',
+    kurz: 'Jede Person hakt nur an, wann sie nicht kann.',
+  },
+];
+
+/** „Wie funktioniert das?“ zu „Verfügbarkeit fragen“ (EO-3): was die zwei Arten für die Planer bedeuten. */
+export const VERFUEGBARKEIT_ERKLAERUNG: readonly ErklaerungPunkt[] = [
+  {
+    wort: 'Ja · Vielleicht · Nein',
+    text: 'Jede Person sagt je Termin zu, vielleicht oder ab. Die Planer sehen „Ja“ und „Vielleicht“ beim Einteilen.',
+  },
+  {
+    wort: 'Nur abwesend',
+    text: 'Jede Person hakt nur an, wann sie nicht kann. Alle anderen Termine gelten als „kann“.',
+  },
+  { wort: 'Wann es gilt', text: 'Die Art gilt sofort, nicht erst ab der nächsten Abfrage.' },
+];
 
 /** Der Schalter „Erinnerungen per Mail“ (R-6) – Wortlaut aus dem abgenommenen Entwurf `erinnerungen-schalter.html`. */
 export const MAILS_SCHALTER = 'Erinnerungen per Mail';
-export const MAILS_AUS =
-  'Aus – eine Abfrage erscheint nur auf der Startseite. Per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern“.';
-export const MAILS_AN = 'An – ChurchTools erinnert alle, die noch nicht geantwortet haben.';
+export const MAILS_AUS = 'Aus – per Hand erinnern geht trotzdem: Planen → „Mehr“ → „Erinnern“.';
+/** Zur Erklärung (EO-3): wann die Mails kommen und wer keine bekommt. */
+export const MAILS_WANN =
+  'ChurchTools erinnert alle, die noch nicht geantwortet haben, gegen 0:15 Uhr am jeweiligen Tag. Wer alles beantwortet hat oder pausiert, bekommt keine.';
 export const MAILS_FRIST =
-  'Die Frist legst du beim Start der Abfrage fest: Planen → „Mehr“ → „Abfrage …“.';
+  'Die Frist legst du beim Start der Abfrage fest: Planen → „Mehr“ → „Abfrage …“. Eine laufende Abfrage behält ihren bisherigen Plan.';
 /** Der Schalter wird im Entwurf auf „aus“ gelegt, während eine Abfrage läuft (sie erinnert weiter nach dem bisherigen Plan). */
 export const mailsAusLaufend = (frist: string): string =>
   `Die laufende Abfrage (Frist ${frist}) erinnert noch nach dem bisherigen Plan. Sofort stoppen: Planen → „Mehr“ → „Abfrage …“ → „Abfrage beenden“.`;
@@ -120,3 +129,16 @@ export const abfrageOhneAblage = (gruppe: string): string =>
 /** Der Schlusssatz: alles ist ansehbar, und was passiert, wenn man es entfernt. */
 export const EINRICHTEN_ANSEHEN =
   'Alles lässt sich in ChurchTools ansehen. Entfernt man die Gruppe dort, gibt es keine automatischen Erinnerungen mehr – Abfragen und „Erinnern“ per Hand gehen trotzdem.';
+
+/**
+ * „Wie funktioniert das?“ zu „Erinnerungen per Mail“ (EO-3) – die Sätze, die vorher unter den Feldern standen. Die Texte zur
+ * Einrichtung sind dieselben Konstanten wie im Fenster „Einrichten …“ (`EinrichtenFenster`), nicht abgetippt.
+ */
+export const ERINNERUNGEN_ERKLAERUNG: readonly ErklaerungPunkt[] = [
+  { wort: 'Wann', text: MAILS_WANN },
+  { wort: 'Frist', text: MAILS_FRIST },
+  {
+    wort: 'In ChurchTools',
+    text: `${EINRICHTEN_WARUM} ${EINRICHTEN_GRUPPE} ${EINRICHTEN_ROUTINE} ${EINRICHTEN_RECHTE}`,
+  },
+];

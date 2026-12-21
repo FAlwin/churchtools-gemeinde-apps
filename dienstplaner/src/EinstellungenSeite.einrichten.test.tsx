@@ -143,14 +143,18 @@ describe('Kasten „In ChurchTools“', () => {
   it('nicht eingerichtet, Admin: Satz zum Warum – mit den zwei Rechten der Planer, kein Leiter – und „Einrichten …“', async () => {
     zeige({ darf: true });
     const k = await kasten();
+    // Auf der Seite steht nur der Stand; das Warum und die zwei Rechte unter „Wie funktioniert das?“.
+    expect(within(k).getByText('Einmalig nötig, damit Mails von selbst rausgehen')).toBeTruthy();
+    expect(screen.queryByText(/Gruppenmitgliedschaften einer Gruppe bearbeiten/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Wie funktioniert das?' }));
     expect(
-      within(k).getByText(
+      screen.getByText(
         /„Gruppe inkl. ihrer Gruppenmitglieder sehen“ und „Gruppenmitgliedschaften einer Gruppe bearbeiten“/,
       ),
     ).toBeTruthy();
-    expect(k.textContent).not.toMatch(/Leiter der Gruppe|als Leiter/);
+    expect(document.body.textContent).not.toMatch(/Leiter der Gruppe|als Leiter/);
     expect(
-      within(k).getByText(
+      screen.getByText(
         /legt der Dienstplaner in ChurchTools eine Hilfsgruppe mit einer Routine an/,
       ),
     ).toBeTruthy();
@@ -172,29 +176,27 @@ describe('Kasten „In ChurchTools“', () => {
     expect(within(k).getByText(/Bitte einen Admin/)).toBeTruthy();
   });
 
-  it('eingerichtet: grünes Etikett, Satz mit Gruppenname, „Was ist das?“ klappt die Erklärung auf', async () => {
+  it('eingerichtet: grünes Etikett und Unterzeile; Gruppenname und Erklärung erst unter „Wie funktioniert das?“', async () => {
     zeige({ inhalt: EINGERICHTET });
     const k = await kasten();
     expect(within(k).getByText('eingerichtet')).toBeTruthy();
+    expect(within(k).getByText('Hilfsgruppe mit Routine ist da')).toBeTruthy();
+    expect(screen.queryByText(/Meine Gruppen/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Wie funktioniert das?' }));
     expect(
-      within(k).getByText(`Gruppe „${GNAME}“ mit einer Routine, die diesen Plan verschickt.`),
+      screen.getByText(`Gruppe „${GNAME}“ mit einer Routine, die diesen Plan verschickt.`),
     ).toBeTruthy();
-    expect(within(k).queryByText(/Meine Gruppen/)).toBeNull();
-    fireEvent.click(within(k).getByRole('button', { name: 'Was ist das?' }));
-    expect(within(k).getByText(/Meine Gruppen/)).toBeTruthy();
-    fireEvent.click(within(k).getByRole('button', { name: 'Erklärung verbergen' }));
-    expect(within(k).queryByText(/Meine Gruppen/)).toBeNull();
+    expect(screen.getByText(/Meine Gruppen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Erklärung verbergen' }));
+    expect(screen.queryByText(/Meine Gruppen/)).toBeNull();
   });
 
   it('eingerichtet: die Hinweise „noch nicht eingerichtet“ sind weg – und es steht nichts Falsches da', async () => {
     zeige({ inhalt: EINGERICHTET });
-    await kasten();
+    const k = await kasten();
     expect(screen.queryByText(/noch nicht eingerichtet/)).toBeNull();
-    expect(
-      screen.getByText(
-        'Erinnerungen verschickt ChurchTools gegen 0:15 Uhr an alle, die dann noch offen sind.',
-      ),
-    ).toBeTruthy();
+    expect(within(k).queryByText(/Einmalig nötig/)).toBeNull();
+    expect(within(k).queryByRole('button', { name: 'Einrichten …' })).toBeNull();
   });
 
   it('eingerichtet, Admin: „Planer prüfen …“ öffnet das Fenster (zum Nachtragen der Rechte)', async () => {

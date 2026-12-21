@@ -1,0 +1,48 @@
+// Fenster „Mailtext“ (EO-3, Entwurf erinnerungen-kompakt.html, Fassung A) – nur Tokens aus ui/design.
+@use '@ui/design/mixins' as m;
+@use './einstellungsKarten';
+
+.leise {
+  @extend %leise;
+}
+
+.feldName {
+  display: block;
+  margin: 14px 0 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.feld {
+  @include m.eingabefeld;
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.text {
+  min-height: 200px;
+  font-family: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+// Die vier Platzhalter als kleine Reihe – ein Tipp fügt ein.
+.platzhalter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 0 6px;
+}
+
+.warnung {
+  margin: 8px 0 0;
+  color: var(--red);
+  font-size: 13px;
+  line-height: 1.45;
+}

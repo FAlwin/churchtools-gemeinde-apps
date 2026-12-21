@@ -6,7 +6,7 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { eigeneEbene } from './anmerkungsEbene';
 import * as A from './ablaufPdf';
 import { liedPdfBauen } from './liedPdf';
-import { setAblaufAnzeige } from './eigenerAblauf';
+import { setAblaufVorgabe } from './eigenerAblauf';
 
 /**
  * `liedPdfBauen` (#845, 4e) – das aktive Lied als PDF zum Teilen. Gebaut wird mit `ablaufPdfBauen` (dort getestet);
@@ -60,11 +60,11 @@ describe('liedPdfBauen', () => {
       ];
     };
     expect(await lesen()).toEqual(['text', 'text']);
-    setAblaufAnzeige('hinweis');
+    setAblaufVorgabe('hinweis');
     expect(await lesen()).toEqual(['hinweis', 'hinweis']);
-    setAblaufAnzeige('gesungen');
+    setAblaufVorgabe('gesungen');
     expect(await lesen()).toEqual(['gesungen', 'gesungen']);
-    setAblaufAnzeige('text');
+    setAblaufVorgabe('text');
   });
 
   it('Akkorde: die angezeigte Version, Optionen wie auf dem Bildschirm, ohne Anmerkungen', async () => {

@@ -1,0 +1,156 @@
+// Die gemeinsamen Karten der Einstellungs-Bereiche (EO-2 Zauberstab, EO-3 Erinnerungen, Verfügbarkeit, Meine Anzeige,
+// Live-Ansicht, ProPresenter, Fenster „Mailtext“) – EINE Stelle für Optik und Abstände, damit die Unterseiten nicht
+// auseinanderlaufen. Die Module binden sie je Klasse mit `.x { @extend %x; }` ein (CSS-Module brauchen den Klassennamen im eigenen Modul); nur Tokens aus ui/design.
+@use '@ui/design/mixins' as m;
+
+%leise {
+  margin: 6px 0;
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+%fehler {
+  margin: 8px 0;
+  color: var(--red);
+  font-size: 14px;
+}
+
+// Eine Karte = ein Block zusammengehöriger Zeilen.
+%karte {
+  @include m.card-list;
+  margin-top: 12px;
+  padding: 0 14px;
+}
+
+// Der Schalter füllt die ganze Kopfzeile: Als Raster-Kind streckt er sich auf die Mindesthöhe.
+%kopf {
+  display: grid;
+  min-height: calc(var(--knopf-hoehe) + 10px);
+}
+
+// Beschriftung links, Feld rechts; ein Fehler rückt in eine eigene Zeile darunter.
+%zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: calc(var(--knopf-hoehe) + 10px);
+  padding: 5px 0;
+  border-top: 1px solid var(--hair);
+  color: var(--text);
+  font-size: 14px;
+}
+
+// Mehrere Schalter untereinander in EINER Karte (Meine Anzeige): jede Zeile ein Schalter, Linie dazwischen.
+%schalterZeile {
+  display: grid;
+  min-height: calc(var(--knopf-hoehe) + 10px);
+
+  & + & {
+    border-top: 1px solid var(--hair);
+  }
+}
+
+// Eingerückt unter dem Schalter, zu dem die Zeile gehört.
+%ein {
+  padding-left: 18px;
+}
+
+// Eine Auswahl je Zeile (Radio, Beschriftung mit kurzem Satz darunter).
+%wahlZeile {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 12px;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    margin: 0;
+  }
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+// Eine ganze Zeile als Knopf (`KlickZeile`) mit Beschriftung und Unterzeile.
+%klickZeile {
+  min-height: calc(var(--knopf-hoehe) + 10px);
+  padding: 5px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 14px;
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+%bereich {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--text2);
+}
+
+// Beschriftung mit kleinem Satz darunter.
+%lab {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+
+%auswahl {
+  @include m.eingabefeld;
+  @include m.auswahlpfeil;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--knopf-hoehe);
+  padding-left: 10px;
+  font-size: 14px;
+}
+
+// Die Zeile „+ … hinzufügen“ am Ende einer Karte.
+%dazu {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--knopf-hoehe) + 10px);
+  border-top: 1px solid var(--hair);
+
+  // Der stille Knopf bringt 4px Rand mit – das Wort soll mit den Beschriftungen darüber fluchten.
+  > * {
+    margin-left: -4px;
+  }
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+// Der Stand unter den Karten (läuft gerade, Vorschau): dezent hinterlegt, immer sichtbar.
+%stand {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: var(--r-card);
+  background: var(--bg);
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.45;
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: 4px;
+  }
+}

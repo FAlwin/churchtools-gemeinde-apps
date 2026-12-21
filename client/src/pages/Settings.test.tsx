@@ -214,8 +214,8 @@ describe('Einstellungen – Liedansicht (#551)', () => {
   });
 
   it('#1216: „Eigener Ablauf“ steht auf „Wie im Text“ und wählt jede der drei Stufen', async () => {
-    const { ablaufAnzeige, setAblaufAnzeige } = await import('../utils/eigenerAblauf');
-    setAblaufAnzeige('text');
+    const { ablaufAnzeige, setAblaufVorgabe } = await import('../utils/eigenerAblauf');
+    setAblaufVorgabe('text');
     zeige();
     const gruppe = screen.getByRole('group', { name: 'Eigener Ablauf' });
     expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Wie im Text');
@@ -226,7 +226,7 @@ describe('Einstellungen – Liedansicht (#551)', () => {
     expect(gruppe.querySelector('button[aria-pressed="true"]')?.textContent).toBe(
       'Mit Ablaufhinweis',
     );
-    setAblaufAnzeige('text');
+    setAblaufVorgabe('text');
   });
 });
 

@@ -1,0 +1,59 @@
+// Die gemeinsamen Karten der Einstellungs-Bereiche (EO-3): Erinnerungen, Verfügbarkeit, Meine Anzeige, Live-Ansicht,
+// ProPresenter – dieselbe Optik wie der Zauberstab; die Regeln stehen EINMAL in `_einstellungsKarten.scss`.
+@use './einstellungsKarten';
+
+.leise {
+  @extend %leise;
+}
+
+.fehler {
+  @extend %fehler;
+}
+
+.karte {
+  @extend %karte;
+}
+
+.kopf {
+  @extend %kopf;
+}
+
+.zeile {
+  @extend %zeile;
+}
+
+.schalterZeile {
+  @extend %schalterZeile;
+}
+
+.ein {
+  @extend %ein;
+}
+
+.wahlZeile {
+  @extend %wahlZeile;
+}
+
+.klickZeile {
+  @extend %klickZeile;
+}
+
+.bereich {
+  @extend %bereich;
+}
+
+.lab {
+  @extend %lab;
+}
+
+.auswahl {
+  @extend %auswahl;
+}
+
+.dazu {
+  @extend %dazu;
+}
+
+.stand {
+  @extend %stand;
+}

@@ -84,13 +84,15 @@ sichtbar. Nach Schritt 5 steht der Text fest an seiner Stelle.
 3. **Weit unten** auf eine freie Stelle der Seite tippen.
 4. „Einsatz Bass" eintippen.
 5. Neben den Text tippen, um ihn zu übernehmen.
+6. **Am PC mit der Maus** (Chrome) dasselbe einmal beim **Blättern** und einmal im **Scroll-Modus** (Einstellungen ›
+   Liedansicht: Scrollen): Ein Klick mit dem **T** öffnet das Feld mit Cursor, der getippte Text bleibt stehen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/components/PageTextLayer.tsx`, `client/src/hooks/useKeyboardInsets.ts`, `client/src/components/PageDeck.tsx`
-- **Automatisiert:** teilweise – `client/src/components/PageTextLayer.test.tsx`
-- **Historie:** #207
+- **Betrifft:** `client/src/components/PageTextLayer.tsx`, `client/src/hooks/useKeyboardInsets.ts`, `client/src/components/PageDeck.tsx`, `client/src/hooks/useTextEingabe.ts`
+- **Automatisiert:** teilweise – `client/src/components/PageTextLayer.test.tsx`, `client/src/hooks/useTextEingabe.test.tsx` (Maus unterdrückt das folgende `mousedown`)
+- **Historie:** #207; 21.12.2026 – am PC im Scroll-Modus verschwand das Textfeld sofort wieder (Schritt 6)
 
 </details>
 

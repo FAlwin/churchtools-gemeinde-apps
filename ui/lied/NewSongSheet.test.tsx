@@ -265,7 +265,8 @@ describe('NewSongSheet – ein Treffer füllt das Formular (#378)', () => {
     // Die Autoren stehen als eine Zeile im Feld – CCLI liefert sie als Liste.
     expect(screen.getByDisplayValue('Autor A, Autor B')).toBeTruthy();
     expect(screen.getByDisplayValue('5841527')).toBeTruthy();
-    expect(screen.getByDisplayValue('E')).toBeTruthy();
+    // Die Tonart ist ein Wähl-Feld (18.12.2026) – sie steht als Knopf-Text da.
+    expect(screen.getByRole('button', { name: 'E' }).getAttribute('aria-haspopup')).toBe('dialog');
   });
 
   it('holt das Copyright nach – es fehlt in der Trefferliste von CCLI', () => {

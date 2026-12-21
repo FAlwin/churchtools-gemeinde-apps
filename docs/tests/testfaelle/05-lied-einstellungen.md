@@ -590,7 +590,8 @@ Kopfzeilen sind aus dem Notenblatt verschwunden, `{key}` ist noch da.
    lässt sie im Notenblatt.
 6. **Neues Lied mit SongSelect-Notenblatt**: Danach hat das Lied in ChurchTools Tempo und Takt (wenn vorher leer),
    im Notenblatt fehlen die Kopfzeilen bis auf `{key}`.
-7. **Tonart umstellen (#1235):** Liedinfo › Tonart von E auf F ändern und das Feld verlassen (oder Enter) → Frage
+7. **Tonart umstellen (#1235):** Liedinfo › Tonart antippen → Fenster „Tonart wählen“ (wie beim Transponieren, seit
+   18.12.2026 statt Eintippen) → F → Frage
    „Akkorde nach F transponieren?“ (blauer Knopf). **Transponieren:** Alle Akkorde und `{key}` stehen sofort in F (in
    b-Tonarten mit b, wie die Akkord-Leiste: „Bb“ statt „A#“), der Kopf sagt „Tonart F“, Rückgängig nimmt es zurück.
    **Nur Tonart:** Der Text bleibt in E. Für denselben Wert wird nicht noch einmal gefragt. Speichern → das Liedblatt

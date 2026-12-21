@@ -6,9 +6,11 @@ import {
   generateChordPdf,
   generateSetlistPdfWithOwners,
   lizenzHinweis,
+  rollenBereiche,
   rollenHoehe,
   satzplaene,
 } from './chordPdf';
+import { balkenHoehe } from './rollenAbbildung';
 import type { SetlistSong } from '@shared/types/index';
 import { TEIL_LUFT_OBEN, TEIL_LUFT_UNTEN, TRENNBALKEN } from './blattMasse';
 import { farbeRgb } from './blattFarben';
@@ -491,6 +493,24 @@ describe('satzplaene – wo A4 und Rolle was stehen haben (#614)', () => {
     // Zeilen: Überschrift + zwei Zeilen, dann (nach dem ----) eine, dann Überschrift + eine.
     expect(rolle.zeilen).toHaveLength(6);
     expect(a4.zeilen).toBeUndefined();
+  });
+
+  it('Editor-Vorschau (21.12.2026): rollenBereiche = die Bereiche der Rolle; ein Pedal-Halt teilt auch mit Leerzeile danach', () => {
+    // So steht es im Text, wenn „Einfügen › Pedal-Halt“ mit dem Cursor am Ende von Zeile 2 kommt: `----` und eine Leerzeile.
+    const s = song({
+      chordpro: ['{comment: Vers 1}', '[C]Eins', '[C]Zwei', '----', '', '[C]Drei', '[C]Vier'].join(
+        '\n',
+      ),
+    });
+    const b = rollenBereiche(s);
+    expect(b.map((t) => [t.teil, t.name, t.fort])).toEqual([
+      [-1, '', false],
+      [0, 'Vers 1', false],
+      [0, 'Vers 1', true],
+    ]);
+    expect(b).toEqual(satzplaene(s).rolle.teile);
+    // Balken über jedem Teil und jedem Stück, nie über dem Titel – dieselbe Regel wie in der Scroll-Ansicht.
+    expect(b.map(balkenHoehe)).toEqual([0, TRENNBALKEN, TRENNBALKEN]);
   });
 
   it('A4 mit einer Spalte: dieselben Stück-Höhen wie auf der Rolle (gleiche Umbrüche)', () => {

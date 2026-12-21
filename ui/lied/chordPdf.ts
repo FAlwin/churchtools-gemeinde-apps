@@ -12,7 +12,7 @@ import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
 import { farbeRgb } from './blattFarben';
-import type { Abbildung, Satzplan, Stueck } from './rollenAbbildung';
+import type { Abbildung, Satzplan, Stueck, TeilBereich } from './rollenAbbildung';
 import {
   KOPF_ABSTAND,
   MARGIN,
@@ -851,6 +851,14 @@ function rollenProbe(song: ChordPdfSong, opts: ChordPdfOptions): Protokoll {
   generateChordPdf(song, { ...opts, rolle: true }, probe, p);
   p.hoehe = Math.min(ROLLE_MAX_H, Math.max(ROLLE_MIN_H, Math.ceil(p.hoehe)));
   return p;
+}
+
+/**
+ * Die Bereiche der Rolle (OS2) – Titel, jeder Teil, jedes Stück nach `----` – für die Editor-Vorschau im Scroll-Modus.
+ * Derselbe Probesatz wie für die Höhe der Rolle, also dieselben Stellen wie im Liederheft.
+ */
+export function rollenBereiche(song: ChordPdfSong, opts: ChordPdfOptions = {}): TeilBereich[] {
+  return rollenProbe(song, opts).teile ?? [];
 }
 
 /**

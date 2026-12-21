@@ -16,3 +16,18 @@
   border-radius: 2px;
   max-width: 100%;
 }
+
+// Scroll-Modus: Trennbalken über der Rolle (OS2) – wie im Liederheft, damit man den Pedal-Halt vor dem Speichern sieht.
+.blatt {
+  position: relative;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.balken {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--papier-balken);
+  pointer-events: none;
+}

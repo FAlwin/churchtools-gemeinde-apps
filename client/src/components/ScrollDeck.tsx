@@ -153,7 +153,6 @@ export function ScrollDeck({
   // Die zuletzt GEMELDETE Seite – weicht `seite` davon ab, kam der Wunsch von außen (Lied-Punkt).
   const gemeldet = useRef<number>(positionRef.current.mitte);
   const onSeiteRef = useLatestRef(onSeite);
-  const [merker, setMerker] = useState<{ top: number; n: number } | null>(null);
   const inhaltRef = useRef<HTMLDivElement | null>(null);
   // Die weiche Bewegung des letzten Pedal-Tritts, solange sie läuft (OS1, `pedalAusgang`).
   const laufend = useRef<PedalBewegung | null>(null);
@@ -290,6 +289,7 @@ export function ScrollDeck({
           oben: box.offsetTop,
           pxProMm: box.offsetWidth / PAGE_W,
           teile: anmerkungFuer(p).abbildung?.rolle.teile ?? null,
+          unten: box.offsetTop + box.offsetHeight,
         },
       ];
     });
@@ -349,7 +349,7 @@ export function ScrollDeck({
 
   // Pedal: Teil für Teil (#609) – zur nächsten Halte-Stelle, wenn sie schon zu sehen ist, sonst ⅔ weiter
   // (`pedalZiel`). Gerechnet wird vom Ziel einer noch laufenden Bewegung (OS1, `pedalAusgang`): zweimal
-  // schnell = zwei Teile. Vorwärts zeigt eine Linie kurz die alte Unterkante.
+  // schnell = zwei Teile. (Die gestrichelte Linie an der alten Unterkante ist seit den Teilen weg, 21.12.2026.)
   useEffect(() => {
     schrittRef.current = (richtung) => {
       const el = rootRef.current;
@@ -361,8 +361,6 @@ export function ScrollDeck({
       el.dataset.halte = halte.join(',');
       el.dataset.ende = String(ende);
       const von = pedalAusgang(el.scrollTop, laufend.current);
-      const amEnde = von + h >= inhaltHoehe() - 2;
-      if (richtung === 1 && !amEnde) setMerker((m) => ({ top: von + h, n: (m?.n ?? 0) + 1 }));
       // Passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter (OS2, `zeilen`).
       const zeilen = zeilenStellen(seitenRef.current());
       el.dataset.zeilen = zeilen.map((z) => `${z.y0}-${z.y1}`).join(',');
@@ -503,14 +501,6 @@ export function ScrollDeck({
                   height: blitzBereich.y1 - blitzBereich.y0 - blitzBereich.balken,
                 }}
                 onAnimationEnd={() => setBlitz(null)}
-                aria-hidden
-              />
-            )}
-            {merker && (
-              <div
-                key={merker.n}
-                className={styles.merker}
-                style={{ top: merker.top }}
                 aria-hidden
               />
             )}

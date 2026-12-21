@@ -128,33 +128,7 @@
   filter: var(--anmerkung-filter, none);
 }
 
-// Wo der Bildschirm vor dem Pedal-Tritt endete – kurz, damit man die Zeile wiederfindet.
-.merker {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 0;
-  border-top: 2px dashed var(--blue);
-  pointer-events: none;
-  animation: merkerAus 1.4s ease-out forwards;
-}
-
-@keyframes merkerAus {
-  0%,
-  40% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .merker {
-    animation-duration: 0.01s;
-    animation-delay: 1.2s;
-  }
-
   .blitz {
     animation: blitzRuhig 2s linear forwards;
   }

@@ -9,8 +9,7 @@ import type { ChordProSection } from '@shared/types/index';
 import { kuerzelFuer } from '@shared/lieder/ablaufKuerzel';
 import { teileImFlow } from '@shared/lieder/chordpro';
 import type { AblaufAnzeige } from '@ui/lied/chordPdf';
-import { TRENNBALKEN } from '@ui/lied/blattMasse';
-import type { TeilBereich } from '@ui/lied/rollenAbbildung';
+import { balkenHoehe, type TeilBereich } from '@ui/lied/rollenAbbildung';
 
 /** Unterhalb davon gilt eine Stelle als „schon da“ (Rundung beim Scrollen) – wie in `pedalSchritt`. */
 const SPIEL = 2;
@@ -57,7 +56,7 @@ export function bereicheInPx(seiten: readonly BereichSeite[]): Bereich[] {
         y0: Math.round(s.oben + t.y0 * s.pxProMm),
         y1:
           n === teile.length - 1 && s.unten !== undefined ? Math.max(y1, Math.round(s.unten)) : y1,
-        balken: t.teil < 0 ? 0 : Math.max(1, Math.round(TRENNBALKEN * s.pxProMm)),
+        balken: balkenHoehe(t) > 0 ? Math.max(1, Math.round(balkenHoehe(t) * s.pxProMm)) : 0,
       });
     });
   });

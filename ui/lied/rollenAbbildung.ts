@@ -17,7 +17,15 @@
  *
  * Alle Angaben in mm; die Rolle ist so breit wie A4.
  */
-import { MARGIN, PAGE_H, PAGE_W, COL_GAP, spaltenBreite, spaltenX } from './blattMasse';
+import {
+  MARGIN,
+  PAGE_H,
+  PAGE_W,
+  COL_GAP,
+  TRENNBALKEN,
+  spaltenBreite,
+  spaltenX,
+} from './blattMasse';
 
 /** Ein zusammenhängender Lauf eines Teils in einer Spalte einer Seite. */
 export interface Stueck {
@@ -46,6 +54,14 @@ export interface TeilBereich {
   fort: boolean;
   y0: number;
   y1: number;
+}
+
+/**
+ * Höhe des Trennbalkens über einem Bereich der Rolle (mm, OS2) – 0 beim Titelkopf, über ihm steht keiner. EINE Regel für
+ * die Scroll-Ansicht (`teilFuerTeil.bereicheInPx`) und die Editor-Vorschau im Scroll-Modus.
+ */
+export function balkenHoehe(t: TeilBereich): number {
+  return t.teil < 0 ? 0 : TRENNBALKEN;
 }
 
 /** Eine gesetzte Zeile der Rolle (Überschrift oder Akkord- plus Textzeile), in mm. */

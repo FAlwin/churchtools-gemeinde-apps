@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 // Worker inline im Bundle (@ui/teilen/pdfSetup) → funktioniert auch offline (#32).
 import '../../teilen/pdfSetup';
-import { type ChordPdfSong, generateChordPdf } from '../chordPdf';
+import {
+  type ChordPdfOptions,
+  type ChordPdfSong,
+  generateChordPdf,
+  rollenBereiche,
+} from '../chordPdf';
+import { PAGE_W } from '../blattMasse';
+import { balkenHoehe } from '../rollenAbbildung';
 import { parseMetadata } from '@shared/lieder/chordpro';
 import { wirksamerMassstab } from '../../teilen/leinwand';
 import { useLiedZugriff } from '../liedZugriff';
@@ -74,17 +81,25 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
         ccli: null,
       };
 
+      const opts: ChordPdfOptions = {
+        semitones,
+        fontPt: 11,
+        cols: 1,
+        rolle,
+        logo,
+        // Im Editor baut man den Ablauf gerade – die Vorschau zeigt ihn immer (#1216, Entwurf freigegeben 30.11.2026).
+        eigenerAblauf: 'gesungen',
+      };
       let bytes: ArrayBuffer;
+      // Im Scroll-Modus: wo die Trennbalken stehen – über jedem Teil und an jedem Pedal-Halt `----`, wie im Liederheft
+      // (Alwin, 21.12.2026: so sieht man vor dem Speichern, dass geteilt wird). Bei „Blättern“ bleibt A4, wie es ist.
+      let balken: { y: number; h: number }[] = [];
       try {
-        bytes = generateChordPdf(song, {
-          semitones,
-          fontPt: 11,
-          cols: 1,
-          rolle,
-          logo,
-          // Im Editor baut man den Ablauf gerade – die Vorschau zeigt ihn immer (#1216, Entwurf freigegeben 30.11.2026).
-          eigenerAblauf: 'gesungen',
-        }).output('arraybuffer');
+        bytes = generateChordPdf(song, opts).output('arraybuffer');
+        if (rolle)
+          balken = rollenBereiche(song, opts)
+            .filter((t) => balkenHoehe(t) > 0)
+            .map((t) => ({ y: t.y0, h: balkenHoehe(t) }));
       } catch {
         return; // ungültiger Zwischenstand beim Tippen – nächster Lauf rendert neu
       }
@@ -95,7 +110,7 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
         if (!wrap) return;
         const width = Math.max(120, wrap.clientWidth - 24);
         const dpr = Math.min(3, window.devicePixelRatio || 1); // Retina-scharf, gedeckelt
-        const canvases: HTMLCanvasElement[] = [];
+        const canvases: HTMLElement[] = [];
         const n = Math.min(pdf.numPages, MAX_PAGES);
         for (let i = 1; i <= n; i++) {
           const page = await pdf.getPage(i);
@@ -114,7 +129,24 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
           if (!ctx) return;
           await page.render({ canvasContext: ctx, viewport: vp }).promise;
           if (cancelled) return;
-          canvases.push(canvas);
+          if (!rolle || balken.length === 0) {
+            canvases.push(canvas);
+            continue;
+          }
+          // Die Rolle ist eine einzige Seite: Balken als Ebene darüber, in mm → Bildpunkte der angezeigten Breite.
+          const pxProMm = width / PAGE_W;
+          const blatt = document.createElement('div');
+          blatt.className = styles.blatt;
+          blatt.append(canvas);
+          for (const b of balken) {
+            const el = document.createElement('div');
+            el.className = styles.balken;
+            el.dataset.testid = 'vorschau-balken';
+            el.style.top = `${Math.round(b.y * pxProMm)}px`;
+            el.style.height = `${Math.max(1, Math.round(b.h * pxProMm))}px`;
+            blatt.append(el);
+          }
+          canvases.push(blatt);
         }
         // Erst nach vollständigem Rendern austauschen → kein Aufblitzen einer leeren Vorschau.
         wrap.replaceChildren(...canvases);

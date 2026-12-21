@@ -574,7 +574,10 @@ Text selbst sieht man keine `{flow: …}`-Zeile. `----` erscheint nirgends.
 5. Ein Lied, in dessen Ablauf ein Name steht, den es nicht gibt (z. B. `Refrain`) → dieses Kärtchen ist
    rot umrandet und sagt „fehlt im Text“.
 6. **Handy:** Umschalter **Ablauf** → eine Liste mit Griff und großem ×, darunter „Teil hinzufügen“.
-7. **Einfügen → Pedal-Halt** mitten in einem Vers → im Text die Linie „Pedal hält hier“, in der Vorschau unsichtbar.
+7. **Einfügen → Pedal-Halt** mitten in einem Vers → im Text die Linie „Pedal hält hier“. Bei **Liedansicht: Blättern**
+   ist er in der Vorschau unsichtbar; bei **Scrollen** steht dort ein grauer Trennbalken mitten im Vers (wie über jedem
+   Teil) – so sieht man vor dem Speichern, dass der Vers geteilt wird (21.12.2026). Nach dem Speichern hält das Pedal
+   in der Scroll-Ansicht genau dort.
 8. Speichern, Lied im Ablauf öffnen → mit **Einstellungen › Eigener Ablauf › Wie gesungen** zeigt das Blatt dieselbe
    Reihenfolge, „Als PDF teilen“ ebenso; mit „Wie im Text“ (Standard) steht das Blatt wie im Text (siehe
    TF-CHART-22). Die Vorschau im Editor zeigt den Ablauf immer.

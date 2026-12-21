@@ -5,7 +5,7 @@
 <h1 align="center">Gemeinde-Apps für ChurchTools</h1>
 
 <p align="center">
-  Chord Charts, Dienstpläne, Organigramm, Protokolle und Gemeinde-Stream – direkt mit eurem ChurchTools verbunden.<br>
+  Chord Charts, Dienstpläne, Anmeldungen, Organigramm, Protokolle und Gemeinde-Stream – direkt mit eurem ChurchTools verbunden.<br>
   Kostenlos, quelloffen, ohne eigene Datenbank.
 </p>
 
@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases/latest"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Musik-App%2A" alt="Musik-App herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=dienstplan"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Dienstplaner%2A" alt="Dienstplaner herunterladen"></a>
+  <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=anmeldung"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Anmeldungen%2A" alt="Anmeldungen herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=organigramm"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Organigramm%2A" alt="Organigramm herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Protokolle%2A" alt="Protokolle herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Gebetsabend%2A" alt="Gemeinde-Stream herunterladen"></a>
@@ -39,15 +40,14 @@ _Administration → Erweiterungen_ hochladet (einmalig vom ChurchTools-Support
 [freischalten lassen](docs/betrieb/ERWEITERUNG.md#erweiterungen-freischalten)). Die Musik-App läuft außerdem auf einem eigenen Server
 (dann auch offline und als App auf dem Home-Bildschirm). Weiter unten stellt sich jede App mit einem kurzen Video vor.
 
-| App                                     | Wofür                                                                                 | Download                                                                                        | Anleitung                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [**Musik-App**](#musik-app)             | Chord Charts der Setlist, automatisch transponiert; Ablauf, Lieder, Abwesenheiten     | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases/latest)        | [Erweiterung](docs/betrieb/ERWEITERUNG.md) · [Server](INSTALL.md) |
-| [**Dienstplaner**](#dienstplaner)       | Dienste aller Gruppen planen, zusagen, tauschen; freie Plätze auf einen Blick         | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=dienstplan)  | [Anleitung](docs/betrieb/DIENSTPLANER.md)                         |
-| [**Organigramm**](#organigramm)         | Bereiche, Gruppen und Leitung als Baum, Karten oder Mindmap – auch als PDF            | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=organigramm) | [Anleitung](docs/betrieb/ORGANIGRAMM.md)                          |
-| [**Protokolle**](#protokolle)           | Sitzungsprotokolle mit Beschlüssen und To-Dos; die Leitung schreibt, die Gruppe liest | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle)  | [Anleitung](docs/betrieb/PROTOKOLLE.md)                           |
-| [**Gemeinde-Stream**](#gemeinde-stream) | Interne Veranstaltungen als Audio-/Video-Übertragung nur für Mitglieder               | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend) | [Anleitung](docs/betrieb/GEBETSABEND.md)                          |
-
-**In Arbeit:** [Anmeldungen](docs/betrieb/ANMELDUNGEN.md) (Ersatz für Jotform & Co.).
+| App                                     | Wofür                                                                                             | Download                                                                                        | Anleitung                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [**Musik-App**](#musik-app)             | Chord Charts der Setlist, automatisch transponiert; Ablauf, Lieder, Abwesenheiten                 | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases/latest)        | [Erweiterung](docs/betrieb/ERWEITERUNG.md) · [Server](INSTALL.md) |
+| [**Dienstplaner**](#dienstplaner)       | Dienste aller Gruppen planen, zusagen, tauschen; freie Plätze auf einen Blick                     | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=dienstplan)  | [Anleitung](docs/betrieb/DIENSTPLANER.md)                         |
+| [**Anmeldungen**](#anmeldungen)         | Anmeldungen zu Veranstaltungen mit eigenem Formular, Preisen und Warteliste – statt Jotform & Co. | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=anmeldung)   | [Anleitung](docs/betrieb/ANMELDUNGEN.md)                          |
+| [**Organigramm**](#organigramm)         | Bereiche, Gruppen und Leitung als Baum, Karten oder Mindmap – auch als PDF                        | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=organigramm) | [Anleitung](docs/betrieb/ORGANIGRAMM.md)                          |
+| [**Protokolle**](#protokolle)           | Sitzungsprotokolle mit Beschlüssen und To-Dos; die Leitung schreibt, die Gruppe liest             | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle)  | [Anleitung](docs/betrieb/PROTOKOLLE.md)                           |
+| [**Gemeinde-Stream**](#gemeinde-stream) | Interne Veranstaltungen als Audio-/Video-Übertragung nur für Mitglieder                           | [ZIP herunterladen](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend) | [Anleitung](docs/betrieb/GEBETSABEND.md)                          |
 
 > **Hinweis:** Dies ist ein **inoffizielles Community-Projekt** und steht in keiner Verbindung
 > zur ChurchTools GmbH. „ChurchTools" ist eine Marke der jeweiligen Inhaber. Die Namen der Apps
@@ -150,6 +150,20 @@ Ein Dienstplan für alle Dienstgruppen der Gemeinde – gespeichert in ChurchToo
 - **Erinnern** – eine Mail an alle, die noch nicht geantwortet haben, mit ihren offenen Terminen; **Plan teilen** als PDF: nach Terminen, nach Personen oder je Person
 
 **[Download](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=dienstplan)** · [Anleitung](docs/betrieb/DIENSTPLANER.md)
+
+## Anmeldungen
+
+Anmeldungen zu Freizeiten, Kindertagen oder Essen – angelegt vom Team, gespeichert in ChurchTools, ohne Jotform & Co.
+
+- **Eigenes Formular** im Baukasten: Fragen, Bedingungen, Farben und Logo der Gemeinde; Gäste brauchen kein Konto
+- **Preise und Bezahlung:** Preise nach Alter, Rabatte und Extras, Verwendungszweck mit Namen, „Zahlung offen“ auf einen Blick
+- **Plätze und Warteliste**, Bestätigung per Mail mit Link zum Absagen, Rundmail und Druckliste
+- **Datenschutz eingebaut:** Jede Veranstaltung hat ein Löschdatum, danach entfernt ChurchTools die Anmeldungen selbst
+- Mit der zweiten Erweiterung **„Anmelden“** melden sich Mitglieder mit Login direkt in ChurchTools an
+
+Das Formular legt jede Gemeinde auf ihren eigenen Webspace – es gibt keine fremde Seite dazwischen.
+
+**[Download](https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=anmeldung)** · [Anleitung](docs/betrieb/ANMELDUNGEN.md)
 
 ## Organigramm
 

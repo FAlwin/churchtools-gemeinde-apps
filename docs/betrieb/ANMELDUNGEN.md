@@ -1,19 +1,20 @@
 # Anmeldungen – ChurchTools-Erweiterung
 
-> **Stand 15.12.2026: fertig für den Live-Gang.** Verwaltung, öffentliches Formular, Anmeldungsliste, Nachweise und die
-> Seite „Anmelden“ für Mitglieder mit Login sind gebaut und in der Test-Instanz abgenommen (Nutzertest in zwei Runden).
+> **Stand 21.12.2026: `anmeldung-v1.0.0`, die erste veröffentlichte Version.** Verwaltung, öffentliches Formular,
+> Anmeldungsliste, Nachweise und die Seite „Anmelden“ für Mitglieder mit Login sind in der Test-Instanz abgenommen
+> (Nutzertest in zwei Runden, Sicherheitsprüfung mit vier behobenen Funden).
 > Was die Gemeinde einmal einrichtet, steht in „Einrichten zum Live-Gang“; was im Alltag hilft, in „Im Betrieb“.
 
 Die Anmeldungen ersetzen Jotform & Co.: Veranstalter legen Anmeldungen zu Veranstaltungen selbst an und
 verwalten sie in ChurchTools. Teilnehmende melden sich über ein öffentliches Formular an und können
-selbst ändern oder absagen. **Alles liegt in ChurchTools** – es gibt keinen eigenen Server.
+selbst absagen. **Alles liegt in ChurchTools** – es gibt keinen eigenen Server.
 
 Sie besteht aus zwei Teilen:
 
 |              | **Erweiterung** (für das Team)              | **Formular** (für Teilnehmende)                                  |
 | ------------ | ------------------------------------------- | ---------------------------------------------------------------- |
 | Wo           | Menüpunkt in ChurchTools                    | eigene Adresse der Gemeinde (z. B. `anmeldung.eure-gemeinde.de`) |
-| Anmelden     | Wer in ChurchTools angemeldet ist, ist drin | ohne Konto; ändern und absagen über den Link in der Bestätigung  |
+| Anmelden     | Wer in ChurchTools angemeldet ist, ist drin | ohne Konto; absagen über den Link in der Bestätigung             |
 | Installieren | ZIP hochladen (unten)                       | Formular-Paket auf den eigenen Webspace legen (unten)            |
 
 ## Installieren
@@ -104,8 +105,7 @@ oder sie austragen.
 
 **Fremde Einstellungs-Zeile** (Sicherheitsfund 15.12.2026): Die Seite „Anmelden“ zeigt nur Gruppen der Art „Anmeldung“ –
 eine kopierte Einstellungs-Zeile (z. B. mit eigener IBAN) in der Beschreibung einer anderen Gruppe bleibt dort wirkungslos
-(ob einfache Mitglieder die Gruppenarten lesen dürfen, ist ungemessen; sonst gilt wie bisher jede offene Gruppe mit
-Einstellungs-Zeile). Das **öffentliche Formular** bekommt die Gruppenart nicht (`/publicgroups/{id}` liefert sie nicht) und
+(einfache Mitglieder dürfen die Gruppenarten lesen, gemessen 17.12.2026). Das **öffentliche Formular** bekommt die Gruppenart nicht (`/publicgroups/{id}` liefert sie nicht) und
 kann das nicht prüfen: Wer Gruppen öffentlich stellen darf, könnte eine fremde Einstellungs-Zeile nutzen – das Recht
 „öffentlich stellen“ deshalb sparsam vergeben.
 
@@ -439,7 +439,7 @@ Status – wer eine Veranstaltung einrichten darf, darf sie also auch freigeben.
 
 **Freigeben macht die Anmeldung für Gäste lesbar:** Die Erweiterung stellt die Gruppe dabei auf „öffentlich“
 (`visibility`). Nur so kann das Formular sie ohne Login lesen. In einer öffentlichen Liste taucht sie dadurch
-nicht auf – gefunden wird sie nur über ihren Link.
+nicht auf – Gäste finden sie über ihren Link, Mitglieder mit Login auch auf der Seite „Anmelden“ (falls eingerichtet).
 
 **Freigeben richtet das Anmelden ein** (A6-2): ChurchTools nimmt eine Anmeldung erst an, wenn die Gruppe eine
 **Leitung** hat und feststeht, welchen **Status, Standort und Bereich** neue Personen bekommen. Beim Freigeben
@@ -522,7 +522,7 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
   so, wie Gäste es sehen; rechts die Leiste mit **Bausteine** und **Design**.
   - **Hinzufügen:** einen Baustein an die richtige Stelle ins Formular ziehen oder antippen (er landet unter
     dem gewählten Feld). Die Bausteine stehen als schlanke Zeilen in Gruppen: **Personen** · **Häufig** · **Eigene
-    Frage** · **Gestaltung**. Empfohlene Bausteine (Geburtsdatum, Telefon, Anschrift …) gibt es je einmal; ist
+    Frage** · **Gestaltung**. Empfohlene Bausteine (Geburtsdatum, Telefon, Adresse …) gibt es je einmal; ist
     einer schon im Formular, steht er unten unter **„Schon im Formular (N)“** (beim Öffnen zugeklappt) – ein Tipp
     springt zur Frage und hebt sie kurz hervor.
   - **Entfernen:** beim Darüberfahren erscheint an jeder Frage ein ✕ (am Handy, sobald die Frage gewählt ist) –
@@ -614,8 +614,8 @@ mitarbeiten (z. B. über den Status oder global über die Gruppen).
 
 ## Die Seite „Anmelden“ für alle mit Login (Paket L)
 
-**Stand 14.12.2026:** L1–L5 sind gebaut und in der Test-Instanz abgenommen; live erst mit dem ersten Release, das die ZIP
-`anmelden` enthält. Was die Gemeinde dafür einmal einrichtet, steht unten in **„Einrichten zum Live-Gang“**.
+**Stand 21.12.2026:** L1–L6 sind in der Test-Instanz abgenommen; die ZIP `anmelden` hängt seit `anmeldung-v1.0.0` am
+Release. Was die Gemeinde dafür einmal einrichtet, steht unten in **„Einrichten zum Live-Gang“**.
 
 Neben der Verwaltung gibt es eine **eigene, kleine Erweiterung „Anmelden“** (Kürzel **`anmelden`**, eigener Menüpunkt, eigenes
 Recht „sehen“). Sie ist für **alle Gemeindeglieder mit Login** gedacht – die Verwaltung „Anmeldungen“ bleibt beim Team. Der Link zum

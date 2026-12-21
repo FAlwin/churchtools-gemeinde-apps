@@ -973,7 +973,7 @@ den Skill `/festhalten`, der genau das automatisiert.
    `node scripts/release-notizen.mjs --app musik-app --tag vX.Y.Z` (Tag muss lokal existieren).
 6. **Taggen:** `git tag vX.Y.Z && git push origin vX.Y.Z` → CI baut `:latest` + `:X.Y` + `:X`
    (Major-Tag, damit Gemeinden sicher auf `:2` bleiben können). Prod-Deploy bewusst, nicht nebenbei.
-   **Die Anmeldungen haben einen eigenen Weg:** Tag `anmeldung-vX.Y.Z` (ab v0.1.0) →
+   **Die Anmeldungen haben einen eigenen Weg:** Tag `anmeldung-vX.Y.Z` (erste Version v1.0.0) →
    `anmeldungen-release.yml` → Release mit `anmeldungen-vX.Y.Z.zip`, **immer `make_latest: false`**
    (sonst zeigt `/releases/latest` den Musik-Apps ein Anmelde-Release als Update). Anleitung:
    `docs/betrieb/ANMELDUNGEN.md`.
@@ -1017,6 +1017,11 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **`anmeldung-v1.0.0` (21.12.2026) = erste veröffentlichte Version der Anmeldungen.** Drei ZIPs an einem Release:
+  Erweiterung `anmeldungen`, Seite `anmelden` (Paket L) und das öffentliche Formular für den eigenen Webspace. Vorher in
+  der Test-Instanz abgenommen: Nutzertest in zwei Runden, Sicherheitsprüfung mit vier Funden (#1379 fremde Gruppe und
+  Logo-Adresse, #1380 nur der Schlüssel in der Mail, #1381 Ansichten nicht öffentlich). README mit eigenem Abschnitt;
+  keine Einführung (die Erweiterungen haben keine Tour). Pilot: Bibel Action Tag 2027 und Mittagessen Eislaufen.
 - **v2.45.1 · `protokolle-v1.12.1` (14.12.2026) = zwei kleine Fix-Releases.** Musik-App: „Akkordblatt (PDF) aus SongSelect
   holen …“ nur, wenn SongSelect eines hat (#1286); Anmerken-Leiste am Handy quer mehrspaltig (#633, PR #1347,
   `client/src/utils/leistenSpalten.ts` – Spalten aus der gemessenen Höhe der Malfläche). Protokolle: „⋯“-Menü im Reiter

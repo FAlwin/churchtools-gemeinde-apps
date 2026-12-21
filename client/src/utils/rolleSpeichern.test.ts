@@ -78,6 +78,19 @@ describe('texteZurueck – Texte der Rolle auf die A4-Seiten', () => {
     expect(danach.map((t: { text: string }) => t.text)).toEqual(['in Lücke']);
   });
 
+  it('verankerte Notiz auf der Rolle verschoben: der Anker fällt weg, unverschoben bleibt er (OSN N3)', () => {
+    const anker = { teil: 0, vorkommen: 0, dy: 0.1, dx: 0.3, lage: 'L1' };
+    const t = { ...text(1, (abb.a4.stuecke[0].y0 + 2) / 297, 'leise'), anker };
+    localStorage.setItem(textSchluessel(KEYS[0]), JSON.stringify([t]));
+    const aufRolle = textAufRolle(t, liste, 0, H)!;
+    texteZurueck([aufRolle], H, KEYS, liste);
+    expect(JSON.parse(localStorage.getItem(textSchluessel(KEYS[0]))!)[0].anker).toEqual(anker);
+    texteZurueck([{ ...aufRolle, fy: aufRolle.fy + 0.005 }], H, KEYS, liste);
+    const danach = JSON.parse(localStorage.getItem(textSchluessel(KEYS[0]))!);
+    expect(danach[0].anker).toBeUndefined();
+    expect(danach[0].text).toBe('leise');
+  });
+
   it('nichts geändert → nichts gespeichert, nichts geschickt', () => {
     texteZurueck([], H, KEYS, liste);
     expect(push).not.toHaveBeenCalled();

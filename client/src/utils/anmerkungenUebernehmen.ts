@@ -170,16 +170,19 @@ export function einpassMass(
 }
 
 /**
- * Ein Text der Quelle an seiner Stelle im Blatt: Ort in Anteilen und Größe (in % der Seitenhöhe) rücken mit der
+ * Ein Text der Quelle an seiner Stelle im Blatt (ohne Teil-Anker): Ort in Anteilen und Größe (in % der Seitenhöhe) rücken mit der
  * eingepassten Quelle. Ohne Maß (die Quelle hat nur Texte, keine Striche) bleibt er, wo er war – als Anteil der Seite.
  */
 export function textEinpassen(
   t: AnnotationText,
   mass: { anteilB: number; anteilH: number } | null,
 ): AnnotationText {
-  if (!mass) return { ...t };
+  // Der Teil-Anker (OSN) gilt für den Satz der Quelle, nicht für dieses Blatt: Er bleibt zurück. Die Notiz steht an
+  // ihrer Stelle und bekommt beim ersten Anfassen einen neuen Anker.
+  const { anker: _anker, ...ohneAnker } = t;
+  if (!mass) return ohneAnker;
   return {
-    ...t,
+    ...ohneAnker,
     fx: t.fx * mass.anteilB,
     fy: t.fy * mass.anteilH,
     sizeCqh: t.sizeCqh * mass.anteilH,

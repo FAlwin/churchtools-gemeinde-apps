@@ -3,6 +3,7 @@ import { VIEW_NS } from '../services/teamNotes';
 import {
   anmerkungsquelleFuer,
   drawKeyForPage,
+  notizLageFuer,
   pageLabelFor,
   viewKeyForPage,
   zoomKeyBaseForPage,
@@ -76,5 +77,9 @@ export function useSeitenSchluessel({
       viewMode === 'merge',
     );
 
-  return { drawKeyFor, zoomKeyBaseFor, pageLabel, viewKeyFor, anmerkungFuer };
+  /** Blättern (OSN N3): Lage und Textquellen einer Seite für Notizen am Teil – `null` = wie bisher. */
+  const notizLageFor = (page: number) =>
+    notizLageFuer(page, owners, publishedSettings, effSettings);
+
+  return { drawKeyFor, zoomKeyBaseFor, pageLabel, viewKeyFor, anmerkungFuer, notizLageFor };
 }

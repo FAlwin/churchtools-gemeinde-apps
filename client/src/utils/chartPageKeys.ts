@@ -1,4 +1,5 @@
-import { ANNO_ZOOM_NS } from '@shared/keys/index';
+import { ANNO_DRAW_NS, ANNO_ZOOM_NS, levelPrefix } from '@shared/keys/index';
+import type { NotizLage } from './teilQuellen';
 import { DEFAULT_SETTINGS, type SongSettings } from './chartSettings';
 import type { StreamOwner } from './streamCompose';
 import { drawKeyForOwner, viewKeyForOwner, zoomKeyBaseForOwner } from './streamKeys';
@@ -220,5 +221,32 @@ export function anmerkungsZielFuer(
     lyr,
     arrangementId: erste.arrangementId,
     seiten: a4.map((o) => drawKeyForOwner(o, lyr)),
+  };
+}
+
+/**
+ * **Lage einer Seite für „Notizen am Teil“** (OSN N3): Satzplan, Stempel und Seite, dazu die Präfixe beider
+ * Darstellungen des Lieds (Entscheidung 3: verankerte Notizen gelten in „Nur Text“ und „Akkorde & Text“). `null` für
+ * Dokumente, die Rolle (kommt mit N4) und Seiten ohne Satzplan oder Stempel – dort bleibt alles wie bisher.
+ *
+ * Die eigene Darstellung entscheidet derselbe veröffentlichte Schnappschuss wie bei `drawKeyForPage`.
+ */
+export function notizLageFuer(
+  page: number,
+  owners: StreamOwner[],
+  published: Record<number, SongSettings>,
+  live: Record<number, SongSettings>,
+): NotizLage | null {
+  const o = owners[page];
+  if (!o || o.kind !== 'chord' || o.abbildung || !o.satz || o.lage === undefined) return null;
+  const lyr = isLyricsOnlyFor(o.songId, published, live);
+  const praefix = (l: boolean) =>
+    ANNO_DRAW_NS + levelPrefix(o.songId, o.versionKey, l, o.arrangementId);
+  return {
+    ziel: { satz: o.satz, lage: o.lage, seite: o.localPage },
+    praefixe: [
+      { praefix: praefix(lyr), eigeneEbene: true },
+      { praefix: praefix(!lyr), eigeneEbene: false },
+    ],
   };
 }

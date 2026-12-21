@@ -120,6 +120,9 @@ export async function stricheZurueck(
   });
 }
 
+/** Rundungsrauschen der Umrechnung Rolle ↔ A4 – darunter gilt eine Notiz als nicht verschoben. */
+const ANKER_TOLERANZ = 1e-4;
+
 /**
  * Die Texte des Entwurfs zurück auf ihre A4-Seiten. Was auf einer Seite in einer LÜCKE steht, war nicht im
  * Entwurf und bleibt, wie es ist; alles andere ersetzt der Entwurf (neue, geänderte, gelöschte Texte).
@@ -131,9 +134,24 @@ export function texteZurueck(
   liste: Streifen[],
 ): void {
   const jeSeite = eigene.map(() => [] as AnnotationText[]);
+  // Notizen am Teil (OSN N3): Die Rolle rechnet noch nicht mit dem Anker (kommt mit N4). Wurde eine verankerte Notiz
+  // hier verschoben, passt ihr Anker nicht mehr zur neuen Stelle – mit gleichem Stempel spränge sie beim Blättern an
+  // die alte Stelle zurück. Dann fällt der Anker weg; sie steht wieder nur an `fx`/`fy`, wie vor OSN.
+  const vorher = new Map<number, AnnotationText>();
+  for (const key of eigene)
+    if (key) for (const t of readPageTexts<AnnotationText>(key)) vorher.set(t.id, t);
   for (const t of texte) {
     const z = textAufSeite(t, liste, rollenHoehe);
-    if (z && jeSeite[z.seite]) jeSeite[z.seite].push(z.text);
+    if (!z || !jeSeite[z.seite]) continue;
+    const alt = vorher.get(z.text.id);
+    const bewegt =
+      !alt ||
+      Math.abs(alt.fx - z.text.fx) > ANKER_TOLERANZ ||
+      Math.abs(alt.fy - z.text.fy) > ANKER_TOLERANZ;
+    if (z.text.anker && bewegt) {
+      const { anker: _anker, ...ohne } = z.text;
+      jeSeite[z.seite].push(ohne);
+    } else jeSeite[z.seite].push(z.text);
   }
   eigene.forEach((key, seite) => {
     if (!key) return;

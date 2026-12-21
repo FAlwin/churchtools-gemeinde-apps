@@ -3,6 +3,12 @@ import type { AnnotationText } from '@shared/types/index';
 import { pushField } from '../services/annotations';
 import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
+import {
+  aenderungen,
+  type AngezeigterText,
+  type ListenAenderung,
+  type Seitenlage,
+} from '../utils/teilNotizen';
 
 /** Signatur der Sync-Push-Funktion (privat: pushField, global: pushSharedField). */
 type PushFn = (lsKey: string, field: 'strokes' | 'texts', value: unknown) => void;
@@ -41,6 +47,19 @@ interface Snapshot {
   texts: PageTextObj[];
 }
 
+/**
+ * **Umleitung für Notizen am Teil** (OSN N3). Steht auf der Seite mehr oder anderes als unter ihrem eigenen
+ * Schlüssel (gewanderte Notizen, Wiederholungen, die andere Darstellung), arbeiten die Werkzeuge auf der ANZEIGE;
+ * jede Änderung geht über `aenderungen` an den Schlüssel, unter dem der Text gespeichert ist. Der Aufrufer
+ * (`PageDeck`) setzt sie je Render und leitet `schreiben` an die richtige Stelle (offene Seite oder Gerätespeicher).
+ */
+export interface TextUmleitung {
+  anzeige: AngezeigterText[];
+  ziel: Seitenlage | null;
+  eigenerKey: string;
+  schreiben: (key: string, f: ListenAenderung) => void;
+}
+
 type CanvasRef = React.MutableRefObject<HTMLCanvasElement | null>;
 type LayerRef = React.MutableRefObject<HTMLDivElement | null>;
 
@@ -58,6 +77,8 @@ export function usePageDraw(
   // Sync-Ziel: privat (pushField, Default) ODER global (pushSharedField). Der localStorage-Namensraum
   // steckt bereits im `storageKey`-Präfix; nur die Push-Funktion unterscheidet sich.
   push: PushFn = pushField,
+  // Notizen am Teil (OSN N3): ohne Umleitung arbeitet der Hook genau auf den Texten seines Schlüssels, wie bisher.
+  umleitung?: React.MutableRefObject<TextUmleitung | null>,
 ) {
   // Schon im ersten Render mit den gespeicherten Texten – nicht leer (22.10.2026): Der Speicher-Effekt läuft
   // beim Einhängen einmal mit diesem Stand. War er leer, während `loadedJson` schon den geladenen Stand trug,
@@ -146,7 +167,24 @@ export function usePageDraw(
     }
   }, [texts, textKey, drawKey]);
 
-  function snapshot(t: PageTextObj[] = texts): Snapshot {
+  /** Was die Werkzeuge gerade sehen: die Anzeige der Umleitung oder die eigenen Texte. */
+  function aktuell(): PageTextObj[] {
+    return umleitung?.current?.anzeige ?? texts;
+  }
+  /**
+   * Eine Änderung der Texte, so wie die Werkzeuge sie sehen. Mit Umleitung wird daraus je Speicherort eine Änderung
+   * der gespeicherten Liste (`aenderungen`) – nie die Anzeige selbst gespeichert.
+   */
+  function aendereAnzeige(fn: (alt: PageTextObj[]) => PageTextObj[]) {
+    const u = umleitung?.current;
+    if (!u) {
+      setTexts(fn);
+      return;
+    }
+    for (const [key, f] of aenderungen(u.anzeige, fn(u.anzeige), u.ziel, u.eigenerKey))
+      u.schreiben(key, f);
+  }
+  function snapshot(t: PageTextObj[] = aktuell()): Snapshot {
     const c = strokesRef.current;
     const img = c && c.width ? c.toDataURL('image/png', 0.7) : null;
     return { img, texts: t };
@@ -173,7 +211,7 @@ export function usePageDraw(
   }
   function applySnapshot(s: Snapshot) {
     setSelectedId(null);
-    setTexts(s.texts);
+    aendereAnzeige(() => s.texts);
     const c = strokesRef.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx) return;
@@ -247,7 +285,7 @@ export function usePageDraw(
     const t = text.trim();
     if (pending.editId != null) {
       pushHistory();
-      setTexts((prev) =>
+      aendereAnzeige((prev) =>
         t
           ? prev.map((o) => (o.id === pending.editId ? { ...o, text: t } : o))
           : prev.filter((o) => o.id !== pending.editId),
@@ -257,7 +295,7 @@ export function usePageDraw(
     } else if (t) {
       pushHistory();
       const id = Date.now();
-      setTexts((prev) => [
+      aendereAnzeige((prev) => [
         ...prev,
         { id, fx: pending.fx, fy: pending.fy, text: t, color, sizeCqh, ...style },
       ]);
@@ -282,18 +320,18 @@ export function usePageDraw(
   }
   function deleteText(id: number) {
     pushHistory();
-    setTexts((prev) => prev.filter((o) => o.id !== id));
+    aendereAnzeige((prev) => prev.filter((o) => o.id !== id));
     setSelectedId(null);
   }
   function setColor(id: number, color: string) {
-    setTexts((prev) => prev.map((o) => (o.id === id ? { ...o, color } : o)));
+    aendereAnzeige((prev) => prev.map((o) => (o.id === id ? { ...o, color } : o)));
   }
   /** Absatz-Formatierung eines vorhandenen Textes ändern (wirkt live, wird automatisch gespeichert). */
   function setStyle(id: number, patch: Partial<TextStyle>) {
-    setTexts((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+    aendereAnzeige((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   }
   function resize(id: number, delta: number) {
-    setTexts((prev) =>
+    aendereAnzeige((prev) =>
       prev.map((o) =>
         o.id === id ? { ...o, sizeCqh: Math.max(1, Math.min(10, o.sizeCqh + delta)) } : o,
       ),
@@ -302,7 +340,7 @@ export function usePageDraw(
   /** Größe direkt setzen (Zieh-Knopf am Auswahlrahmen). Verlauf sichert der Aufrufer einmal am Zieh-Start. */
   function setSize(id: number, sizeCqh: number) {
     const s = Math.max(1, Math.min(10, sizeCqh));
-    setTexts((prev) => prev.map((o) => (o.id === id ? { ...o, sizeCqh: s } : o)));
+    aendereAnzeige((prev) => prev.map((o) => (o.id === id ? { ...o, sizeCqh: s } : o)));
   }
 
   function startDrag(e: React.PointerEvent, o: PageTextObj) {
@@ -321,7 +359,7 @@ export function usePageDraw(
       drag.current.moved = true;
       pushHistory();
     }
-    setTexts((prev) =>
+    aendereAnzeige((prev) =>
       prev.map((o) =>
         o.id === id ? { ...o, fx: drag.current!.ofx + dfx, fy: drag.current!.ofy + dfy } : o,
       ),
@@ -333,7 +371,7 @@ export function usePageDraw(
     // Tipp (ohne Verschieben) auf einen Text → direkt in den Inline-Editor (Cursor), auch wenn
     // er vorher noch nicht ausgewählt war. startDrag hat ihn bereits selektiert.
     if (d && !d.moved) {
-      const o = texts.find((x) => x.id === d.id);
+      const o = aktuell().find((x) => x.id === d.id);
       if (o) editText(o);
     }
   }
@@ -343,7 +381,7 @@ export function usePageDraw(
    * beim Auswählen und bewegt die Texte danach live. Gespeichert wird wie bei jeder Änderung.
    */
   function aendereTexte(fn: (alt: PageTextObj[]) => PageTextObj[]) {
-    setTexts(fn);
+    aendereAnzeige(fn);
   }
 
   function clearAll() {
@@ -355,12 +393,18 @@ export function usePageDraw(
       localStorage.removeItem(drawKey);
       pushRef.current(drawKey, 'strokes', null);
     }
-    setTexts([]);
+    // Mit Umleitung: nur, was auf DIESER Seite steht (Alwin, 21.12.2026) – eine hierher gewanderte Notiz geht mit,
+    // eine von hier weggewanderte bleibt.
+    aendereAnzeige(() => []);
     setSelectedId(null);
   }
 
   return {
     texts,
+    /** Die gespeicherten Texte des eigenen Schlüssels (ohne Umleitung = `texts`). */
+    roh: texts,
+    /** Die gespeicherte Liste des eigenen Schlüssels ändern – für die Umleitung einer anderen Seite (OSN N3). */
+    aendereRoh: (f: ListenAenderung) => setTexts(f),
     selectedId,
     setSelectedId,
     pending,

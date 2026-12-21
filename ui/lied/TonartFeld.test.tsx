@@ -54,7 +54,7 @@ describe('TonartFeld', () => {
 
   it('gesperrt: zeigt die Tonart, öffnet aber nichts', () => {
     render(<TonartFeld wert="G" onWaehle={vi.fn()} gesperrt />);
-    const knopf = screen.getByRole('button', { name: 'G' });
+    const knopf = screen.getByRole<HTMLButtonElement>('button', { name: 'G' });
     expect(knopf.disabled).toBe(true);
     fireEvent.click(knopf);
     expect(screen.queryByRole('dialog')).toBeNull();

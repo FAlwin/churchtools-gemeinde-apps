@@ -82,7 +82,7 @@ describe('LiedinfoKarte', () => {
 
   it('nur lesen: das Tonart-Feld zeigt die Tonart und ist gesperrt', () => {
     zeige(false);
-    expect(screen.getByLabelText('Tonart').disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLButtonElement>('Tonart').disabled).toBe(true);
     expect(screen.getByLabelText('Tonart').textContent).toBe('E');
   });
 

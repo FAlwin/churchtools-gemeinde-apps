@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon } from '@ui/icons/icons';
+import { Icon } from '../icons/icons';
 import feld from './SongFields.module.scss';
 import knoepfe from './tonartKnoepfe.module.scss';
 import styles from './TonartFeld.module.scss';

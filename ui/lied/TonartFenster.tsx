@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Sheet } from '@ui/fenster/Sheet';
+import { Sheet } from '../fenster/Sheet';
 import { ALL_KEYS_MAJOR, ALL_KEYS_MINOR, gleicheTonart } from '@shared/lieder/transpose';
 import styles from './tonartKnoepfe.module.scss';
 

@@ -1063,8 +1063,9 @@ Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kle
    (`bruecke/paket.mjs`: offizielles Node 26 aus `bruecke/node.json` samt SHA-256 + `bruecke.cjs`; `bruecke-mac-arm64.tar.gz`,
    `bruecke-mac-x64.tar.gz`, `bruecke-windows-x64.zip`, `SHA256SUMS`), prüft auf Mac Apple, Mac Intel und Windows Signatur,
    Einrichten, Aktualisieren, Abbruch vor dem Tausch, zweimal Einrichten und Entfernen (`bruecke/probe-einrichten.mjs`) und
-   veröffentlicht erst danach – immer `make_latest: false`, mit Zusatz (`-rc1`) als Vorabversion. Ein PR, der `bruecke/` oder
-   `shared/` ändert, fährt denselben Lauf als Trockenlauf ohne Release. Die Version, die die Zeile einrichtet, steht in beiden
+   veröffentlicht erst danach – immer `make_latest: false`, mit Zusatz (`-rc1`) als Vorabversion. Ein PR, der `bruecke/` (oder den
+   Workflow) ändert, fährt denselben Lauf als Trockenlauf ohne Release; Änderungen nur in `shared/` nicht – vor einem Release
+   deshalb `gh workflow run bruecke-release.yml --ref main` als Trockenlauf. Die Version, die die Zeile einrichtet, steht in beiden
    Skripten (`BRUECKE_VERSION`) – beim Release dort nachziehen. Neue Node-Version: `node.json` aus `SHASUMS256.txt` von
    nodejs.org.
 

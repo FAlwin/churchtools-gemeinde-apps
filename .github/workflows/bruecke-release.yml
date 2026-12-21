@@ -9,7 +9,9 @@ name: Release ProPresenter-Brücke
 #   Update-Hinweis. Darum nennt die Einrichtungszeile die Version der Brücke ausdrücklich.
 # - Tags mit Zusatz (`bruecke-v1.0.0-rc1`) werden Vorabversionen – nur für die Test-Instanz (Entscheidung Alwin 17.12.2026).
 # - **Trockenlauf ohne Release:** von Hand (`gh workflow run bruecke-release.yml --ref <zweig>`) oder in einem PR, der
-#   die Brücke ändert. Dann wird mit der Version `0.0.0-trocken.<lauf>` gebaut und geprüft, veröffentlicht wird nichts.
+#   `bruecke/` oder diesen Workflow ändert. Dann wird mit der Version `0.0.0-trocken.<lauf>` gebaut und geprüft,
+#   veröffentlicht wird nichts. Änderungen nur in `shared/` lösen ihn bewusst NICHT aus (Alwin 21.12.2026: „Nur bei
+#   bruecke/“) – die Brücke nutzt `shared/` trotzdem, darum vor einem Release den Trockenlauf von Hand auf `main` anstoßen.
 #
 # Ablauf: erst in main mergen (CI grün) → `git tag bruecke-vX.Y.Z && git push origin bruecke-vX.Y.Z` (nur mit Alwins Ja).
 on:
@@ -20,7 +22,6 @@ on:
   pull_request:
     paths:
       - 'bruecke/**'
-      - 'shared/**'
       - '.github/workflows/bruecke-release.yml'
 
 concurrency:

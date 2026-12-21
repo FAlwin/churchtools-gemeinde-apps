@@ -507,8 +507,9 @@ Liedern, davon eins mit Anmerkungen. Wenn vorhanden: ein Bluetooth-Pedal (AirTur
 als **eine lange Seite** so breit wie der Bildschirm – quer am iPad **eine**, nicht zwei. Keine Lücken: weder
 am Ende einer früheren A4-Seite noch zwischen Outro und CCLI-Angabe (#607). Die Anmerkungen stehen an derselben Stelle wie beim Blättern. Ein Pedal-Tritt holt **den nächsten Teil** an
 den oberen Rand – bzw. die nächste Stelle mit `----` (#609). Ist ein Teil länger als der Bildschirm, geht es erst
-um etwa ⅔ weiter, damit nichts übersprungen wird; hochgeladene PDFs halten am Anfang jeder Seite (OS1, siehe TF-CHART-24). Zurück: an den Anfang des
-aktuellen bzw. vorigen Teils. Eine blaue gestrichelte Linie zeigt kurz, wo der Bildschirm vorher endete. Gedrückt
+an der ersten Zeile weiter, die noch nicht ganz zu sehen war (OS2), damit nichts übersprungen wird; hochgeladene PDFs halten am Anfang jeder Seite (OS1, siehe TF-CHART-24). Zurück: an den Anfang des
+aktuellen bzw. vorigen Teils. Eine gestrichelte Linie gibt es nicht mehr (21.12.2026); wo es weitergeht, zeigen
+Trennbalken und der blaue Strich links, der beim letzten Teil bis zum Ende des Liedblatts reicht. Gedrückt
 halten löst keinen Dauerlauf aus. Ein Tipp aufs Blatt blendet die Leisten aus und wieder ein. Die
 Einstellung gilt nur auf diesem Gerät.
 

@@ -2061,7 +2061,7 @@ den Schlüssel auf diesem Rechner.
 
 **Das muss passieren:** Einsätze und Verfügbarkeit stehen je Person nebeneinander. Was du nicht sehen darfst oder was noch lädt, steht als Satz da.
 
-1. **Planen › Auswertung:** Der Zeitraum ist „Nächste 3 Monate“. Über der Karte steht eine Dienstgruppe als Überschrift. Darunter steht nur der Umschalter **„Dienste | Ablauf“** (auf „Dienste“), kein weiterer (seit 21.12.2026, TF-ABLAUF-72).
+1. **Planen › Auswertung:** Der Zeitraum ist „Nächste 3 Monate“. Darunter die unterstrichenen Unterreiter **„Dienste · Dauer der Ablaufpunkte“** (auf „Dienste“, seit 21.12.2026, TF-ABLAUF-72), über der Karte eine Dienstgruppe als Überschrift. Es gibt **keinen** zweiten Kästchen-Umschalter.
 2. Die Gruppe mit Ja/Vielleicht: oben Einsätze, Schnitt und „x von y haben alles beantwortet“. Auch Mitglieder ohne Einsatz stehen da (0). Der Balken und die Zahlen darunter passen zu den Farben in „Personen“.
 3. **Überschrift antippen** → die andere Gruppe: Die Spalte heißt „Abwesenheit“. Wer auch woanders dran ist, trägt „+ n Gruppe“.
 4. **Alle Gruppen zusammen:** Jede Person steht genau einmal da, mit der Zahl je Gruppe. Seite neu laden → die Wahl ist noch da.
@@ -2167,9 +2167,9 @@ den Schlüssel auf diesem Rechner.
 
 **Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/planen`, Ansicht „Auswertung“), mindestens drei Termine, die live bis „Ende“ durchgeklickt wurden (TF-ABLAUF-50), mit Liedern; Rechner und Handy (375 px breit). **Nichts davon auf der Live-Instanz.**
 
-**Das muss passieren:** Über der Auswertung steht der Umschalter **„Dienste | Ablauf“**; „Ablauf“ zeigt **„Dauer der Ablaufpunkte“**. Sie zeigt für die Termine des Zeitraums, wie lange jeder Punkt gelaufen ist – nach denselben Regeln wie „Ø bisher“ (TF-ABLAUF-51); das Ø beim Planen ändert sich dadurch **nicht**.
+**Das muss passieren:** Über der Auswertung stehen unterstrichene Unterreiter **„Dienste · Dauer der Ablaufpunkte“** (sie sehen aus wie die Reiter ganz oben, nicht wie der Umschalter „Matrix · Personen · Auswertung“). Der zweite zeigt für die Termine des Zeitraums, wie lange jeder Punkt gelaufen ist – nach denselben Regeln wie „Ø bisher“ (TF-ABLAUF-51); das Ø beim Planen ändert sich dadurch **nicht**.
 
-1. Auswertung öffnen, oben **„Ablauf“** antippen → Überschrift **„Dauer der Ablaufpunkte“** (die Gruppenwahl der Überschrift kennt sie nicht mehr). Die Wahl bleibt beim Neuladen. Oben: wie viele Termine mit Live-Verlauf, Punkte und Lieder. Darunter je Punkt-Titel **Ø**, **kürzester – längster** (mit Balken), **Anzahl** („5×“) und **Auffällig**; längster Ø zuerst, die Spaltenköpfe sortieren um.
+1. Auswertung öffnen, Unterreiter **„Dauer der Ablaufpunkte“** antippen → die Karte steht direkt darunter, ohne eigene Überschrift (die Gruppenwahl kennt sie nicht mehr). Die Wahl bleibt beim Neuladen. Oben: wie viele Termine mit Live-Verlauf, Punkte und Lieder. Darunter je Punkt-Titel **Ø**, **kürzester – längster** (mit Balken), **Anzahl** („5×“) und **Auffällig**; längster Ø zuerst, die Spaltenköpfe sortieren um.
 2. Darunter **„Lieder zusammen und einzeln“**: zuerst **„Alle Lieder“** (dieselbe Zahl wie „Lied Ø“ im Rückblick), dann jedes Lied einzeln mit seinem Namen – auch bei Terminen, die vor diesem Stand live liefen (der Dienstplaner liest deren Ablauf einmal nach; dabei steht kurz „Die Lieder älterer Termine werden nachgelesen …“).
 3. **Auffällig:** Ein Lauf, der mehr als ein Viertel **und** mindestens eine Minute vom üblichen Lauf abweicht, steht als rotes „1× deutlich länger“ bzw. blaues „1× deutlich kürzer“ – erst ab drei Läufen.
 4. Eine Zeile antippen: Fenster mit jedem Lauf (jüngster zuerst), Datum und Termin, Dauer und „+m:ss zum Ø“; bei „Alle Lieder“ steht der Liedname dabei. Ausgenommene Läufe (TF-ABLAUF-50) stehen grau mit „nicht im Schnitt“. Das Datum antippen öffnet den Termin.

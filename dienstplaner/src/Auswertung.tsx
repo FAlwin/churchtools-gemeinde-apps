@@ -7,7 +7,7 @@ import { gruppenName } from '@shared/dienstplan/plan';
 import { statistik } from '@shared/dienstplan/statistik';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
-import { Segment } from '@ui/bedienung/Segment';
+import { ReiterLeiste, type Reiter } from '@ui/bedienung/ReiterLeiste';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { TitelWahl } from '@ui/bedienung/TitelWahl';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
@@ -68,27 +68,27 @@ function optionenAus(gruppen: Sicht['gruppen']) {
   ];
 }
 
-const ARTEN: { value: AuswertungArt; label: string }[] = [
-  { value: 'dienste', label: 'Dienste' },
-  { value: 'ablauf', label: 'Ablauf' },
+const ARTEN: Reiter<AuswertungArt>[] = [
+  { id: 'dienste', label: 'Dienste', icon: 'people' },
+  { id: 'ablauf', label: 'Dauer der Ablaufpunkte', icon: 'clock' },
 ];
 
 /**
- * **„Auswertung“**: oben der Umschalter „Dienste | Ablauf“ (Alwin 21.12.2026 – in der Überschrift zwischen den Gruppen war die
- * Dauer schwer zu finden), darunter die Einsätze der Dienstgruppen (`AuswertungDienste`) oder die „Dauer der Ablaufpunkte“ aus
+ * **„Auswertung“**: oben die Unterreiter „Dienste · Dauer der Ablaufpunkte“ (Alwin 21.12.2026, Entwurf `dauer-ort-varianten.html`,
+ * Variante C – in der Überschrift zwischen den Gruppen war die Dauer schwer zu finden, und ein zweiter Kästchen-Umschalter sähe
+ * aus wie der der Ansicht), darunter die Einsätze der Dienstgruppen (`AuswertungDienste`) oder die „Dauer der Ablaufpunkte“ aus
  * dem Live-Verlauf (`AblaufDauer`) – getrennte Bausteine, damit die eine nichts für die andere lädt. Der Zeitraum gilt für beide.
  */
 export function Auswertung(props: AuswertungProps) {
   const { sicht, ansicht, onAnsicht } = props;
   return (
     <>
-      <Segment
-        verbunden
-        className={styles.art}
-        ariaLabel="Auswerten"
-        value={ansicht.art}
-        options={ARTEN}
-        onChange={(art) => onAnsicht({ ...ansicht, art })}
+      <ReiterLeiste
+        oben
+        name="Auswerten"
+        reiter={ARTEN}
+        aktiv={ansicht.art}
+        onWechsel={(art) => onAnsicht({ ...ansicht, art })}
       />
       {ansicht.art === 'ablauf' ? (
         <AblaufDauer
@@ -96,7 +96,6 @@ export function Auswertung(props: AuswertungProps) {
           handy={props.handy}
           onTermin={props.onTermin}
           onLetzteMonate={props.onLetzteMonate}
-          titel={<h2>Dauer der Ablaufpunkte</h2>}
         />
       ) : (
         <AuswertungDienste {...props} />
@@ -108,7 +107,7 @@ export function Auswertung(props: AuswertungProps) {
 /**
  * **„Auswertung“ der Dienstgruppen** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): die Überschrift wählt eine
  * Dienstgruppe oder alle zusammen, darunter je Person Einsätze und Verfügbarkeit **nebeneinander** – ohne Umschalter für
- * Einsätze/Verfügbarkeit (der einzige Umschalter darüber wählt seit 21.12.2026 „Dienste | Ablauf“). Antippen öffnet die Person Termin für Termin.
+ * Einsätze/Verfügbarkeit (darüber stehen seit 21.12.2026 nur die Unterreiter „Dienste · Dauer der Ablaufpunkte“). Antippen öffnet die Person Termin für Termin.
  *
  * Gerechnet wird in `shared/dienstplan/auswertung.ts`; gefiltert wie Matrix und „Personen“. Was nicht geladen oder nicht sichtbar
  * ist, steht als Hinweis da – nie als „keine Antwort“ oder „nie abwesend“.

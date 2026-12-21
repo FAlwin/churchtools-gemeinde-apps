@@ -63,14 +63,14 @@ export interface PlanenAnsicht {
 export const ALLE_GRUPPEN = 'alle';
 
 /**
- * Was die Auswertung auswertet – Umschalter „Dienste | Ablauf“ oben (Alwin 21.12.2026: in der Überschrift zwischen den Gruppen war
+ * Was die Auswertung auswertet – Unterreiter „Dienste · Dauer der Ablaufpunkte“ oben (Alwin 21.12.2026: in der Überschrift zwischen den Gruppen war
  * „Dauer der Ablaufpunkte“ schwer zu finden).
  */
 export type AuswertungArt = 'dienste' | 'ablauf';
 
 /** Was die „Auswertung“ zeigt (Z6) – die Haken stehen im Filter unter „Anzeige“. */
 export interface AuswertungAnsicht {
-  /** „Dienste“ (Einsätze je Gruppe) oder „Ablauf“ (Dauer der Ablaufpunkte). */
+  /** „Dienste“ (Einsätze je Gruppe) oder „Dauer der Ablaufpunkte“. */
   art: AuswertungArt;
   /** Gruppenschlüssel oder `ALLE_GRUPPEN`; `null`: die erste gezeigte, die man plant. */
   gruppe: string | null;

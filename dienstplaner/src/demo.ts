@@ -9,7 +9,7 @@
  * die Seite neu laden setzt ihn zurück. **Rückblick und Ø (L4-4):** Der Gottesdienst vor einer Woche (108, `#/termin/108`) hat einen
  * fertigen Live-Verlauf – Karte „Rückblick“ mit eingeholt/überzogen und einer Zeile „nicht im Schnitt“ (die Gebetsgemeinschaft); die zwei
  * Gottesdienste davor (109, 110) liefern nur ihren Verlauf für „Ø bisher“ (und das leise „Ø“ beim Ablauf bearbeiten, z. B. in 101).
- * **Dauer der Ablaufpunkte (21.12.2026):** Planen › Auswertung, Zeitraum „Letzte 3 Monate“, Umschalter „Ablauf“ –
+ * **Dauer der Ablaufpunkte (21.12.2026):** Planen › Auswertung, Zeitraum „Letzte 3 Monate“, Unterreiter „Dauer der Ablaufpunkte“ –
  * 108–112 mit wechselnden Liedern; 112 kennt seine Lieder nur aus dem Ablauf (nachgelesen).
  * **Meine Anzeige (L4-5):** Reiter „Einstellungen“ → sechs Haken; gespeichert wird in einer Personen-Datei (hier im Speicher, `personenDateiDemo`).
  * Wird nie mitgebaut (siehe `main.tsx`).

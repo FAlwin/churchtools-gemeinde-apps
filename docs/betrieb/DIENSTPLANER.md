@@ -289,7 +289,7 @@ trägt der Wechsel ein Lied-Merkmal. Es zählen nur Termine, deren Live zu Ende 
 Titel (bei Überlänge entfallen die Titel). Dasselbe „Ø m:ss“ steht **leise unter der Dauer beim Ablauf bearbeiten** (nur dort, nicht in der
 Ansicht und nicht in der Matrix).
 
-**Dauer der Ablaufpunkte** (Planen › Auswertung, Umschalter „Dienste | Ablauf“, 21.12.2026): dieselbe Rechnung wie „Ø bisher“,
+**Dauer der Ablaufpunkte** (Planen › Auswertung, Unterreiter „Dauer der Ablaufpunkte“, 21.12.2026): dieselbe Rechnung wie „Ø bisher“,
 aber für die Termine des gewählten Zeitraums und ausführlich – je Punkt-Titel und je **Lied** (nach Lied-ID) Ø, kürzester und längster
 Lauf, Anzahl und auffällige Läufe („deutlich länger/kürzer“: mehr als ein Viertel **und** mindestens eine Minute neben dem üblichen Lauf,
 dem Median; erst ab drei Läufen), dazu „Alle Lieder“. Ein Tipp auf eine Zeile zeigt jeden Lauf mit Datum und Link zum Termin. Damit

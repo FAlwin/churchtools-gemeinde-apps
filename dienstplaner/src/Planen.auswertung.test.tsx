@@ -169,23 +169,32 @@ describe('Auswertung – Gruppe und Gesamtansicht', () => {
     expect(screen.queryByRole('button', { name: /^Gruppe wählen/ })).toBeNull();
   });
 
-  it('Umschalter „Dienste | Ablauf“: Ablauf zeigt die Dauer der Ablaufpunkte und wird gemerkt', async () => {
+  it('Unterreiter „Dienste · Dauer der Ablaufpunkte“: der zweite zeigt die Dauer und wird gemerkt', async () => {
     zeige();
     await zeilen();
-    const umschalter = screen.getByRole('group', { name: 'Auswerten' });
-    fireEvent.click(within(umschalter).getByRole('button', { name: 'Ablauf' }));
-    expect(screen.getByRole('heading', { name: 'Dauer der Ablaufpunkte' })).toBeTruthy();
+    const unterreiter = screen.getByRole('navigation', { name: 'Auswerten' });
+    fireEvent.click(within(unterreiter).getByRole('button', { name: 'Dauer der Ablaufpunkte' }));
+    const reiter = within(unterreiter).getByRole('button', { name: 'Dauer der Ablaufpunkte' });
+    expect(reiter.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Live-Verläufe werden geladen …')).toBeTruthy();
     expect(
       screen.queryByRole('table', { name: 'Einsätze und Verfügbarkeit je Person' }),
     ).toBeNull();
     expect(JSON.parse(localStorage.getItem(SCHLUESSEL)!).auswertung.art).toBe('ablauf');
-    fireEvent.click(within(umschalter).getByRole('button', { name: 'Dienste' }));
+    // Kein zweiter Kästchen-Umschalter neben dem der Ansicht (Alwin 21.12.2026).
+    expect(screen.getAllByRole('group', { name: 'Ansicht' })).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Auswerten' })).toBeNull();
+    fireEvent.click(within(unterreiter).getByRole('button', { name: 'Dienste' }));
     expect(await tabelle()).toBeTruthy();
   });
 
   it('ein gemerkter alter Stand „Dauer“ (Gruppe `dauer`) öffnet den Ablauf', async () => {
     zeige({}, { auswertung: { gruppe: 'dauer' } });
-    expect(await screen.findByRole('heading', { name: 'Dauer der Ablaufpunkte' })).toBeTruthy();
+    const reiter = await screen.findByRole('button', { name: 'Dauer der Ablaufpunkte' });
+    expect(reiter.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      screen.queryByRole('table', { name: 'Einsätze und Verfügbarkeit je Person' }),
+    ).toBeNull();
   });
 });
 

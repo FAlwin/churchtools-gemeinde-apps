@@ -47,7 +47,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
   {
     titel: 'Auswertung',
     punkte: [
-      'Oben schaltet „Dienste | Ablauf“ zwischen den Einsätzen und der Dauer der Ablaufpunkte um. Bei „Dienste“ wählt die Überschrift eine Dienstgruppe oder „Alle Gruppen zusammen“. Je Person stehen Einsätze und Verfügbarkeit nebeneinander; antippen zeigt sie Termin für Termin.',
+      'Oben zwei Unterreiter: „Dienste“ (Einsätze) und „Dauer der Ablaufpunkte“. Bei „Dienste“ wählt die Überschrift eine Dienstgruppe oder „Alle Gruppen zusammen“. Je Person stehen Einsätze und Verfügbarkeit nebeneinander; antippen zeigt sie Termin für Termin.',
       'Verfügbarkeit gibt es nur für kommende Termine. Bei einem vergangenen Zeitraum stehen nur die Einsätze da.',
       '„+ 2 Technik“ heißt: Die Person ist zusätzlich zweimal in der Technik dran.',
       '„selten dran“: Die Person hat mindestens dreimal Ja oder Vielleicht gesagt, ist aber weniger als halb so oft eingeteilt wie die anderen im Schnitt.',
@@ -66,7 +66,7 @@ export const HILFE_PLANEN: readonly HilfeAbschnitt[] = [
   {
     titel: 'Dauer der Ablaufpunkte',
     punkte: [
-      'Auswertung › „Ablauf“: Wie lange jeder Punkt in den Terminen des Zeitraums gelaufen ist – Ø, kürzester und längster Lauf und wie oft. Gezählt werden nur Termine, die live mit „Ende“ abgeschlossen wurden. Was im Live-Verlauf ausgenommen ist, fehlt.',
+      'Auswertung › „Dauer der Ablaufpunkte“: Wie lange jeder Punkt in den Terminen des Zeitraums gelaufen ist – Ø, kürzester und längster Lauf und wie oft. Gezählt werden nur Termine, die live mit „Ende“ abgeschlossen wurden. Was im Live-Verlauf ausgenommen ist, fehlt.',
       'Lieder stehen zusammen („Alle Lieder“) und je Lied. Bei älteren Terminen liest der Dienstplaner einmal den Ablauf nach, um zu wissen, welches Lied es war.',
       '„deutlich länger / kürzer“: mehr als ein Viertel und mindestens eine Minute vom üblichen Lauf weg – erst ab drei Läufen. Eine Zeile antippen zeigt jeden Lauf mit Datum; das Datum öffnet den Termin.',
     ],

@@ -48,8 +48,8 @@ function Spanne({ z }: { z: DauerZeile }) {
 const vonBis = (z: DauerZeile) => `${restText(z.kuerzester.sek)} – ${restText(z.laengster.sek)}`;
 
 /**
- * **„Dauer der Ablaufpunkte“** (Alwin 21.12.2026, Entwurf `dauer-ablaufpunkte.html`): in Planen › Auswertung über den Umschalter
- * „Dienste | Ablauf“. Je Punkt-Titel und je Lied (dazu „Alle Lieder“): Ø, kürzester und längster Lauf, wie oft, auffällige Läufe; eine Zeile
+ * **„Dauer der Ablaufpunkte“** (Alwin 21.12.2026, Entwurf `dauer-ablaufpunkte.html`): in Planen › Auswertung über den Unterreiter
+ * „Dauer der Ablaufpunkte“. Je Punkt-Titel und je Lied (dazu „Alle Lieder“): Ø, kürzester und längster Lauf, wie oft, auffällige Läufe; eine Zeile
  * antippen zeigt jeden Lauf mit Termin. Gerechnet wird in `shared/ct/liveRueckblick.ts` (`dauerUebersicht`) aus den Live-Verläufen
  * der Termine im Zeitraum der Auswertung.
  */
@@ -62,8 +62,8 @@ export function AblaufDauer({
 }: {
   spalten: readonly PlanSpalte[];
   handy: boolean;
-  /** Die Wahl in der Überschrift (wie in der übrigen Auswertung). */
-  titel: ReactNode;
+  /** Überschrift über der Karte – ohne steht die Karte direkt unter den Unterreitern der Auswertung. */
+  titel?: ReactNode;
   onTermin?: (id: number) => void;
   /** Auf „Letzte 3 Monate“ wechseln – nur, solange der Zeitraum ein anderer ist. */
   onLetzteMonate?: () => void;
@@ -210,7 +210,7 @@ export function AblaufDauer({
 
   return (
     <>
-      <div className={aw.titel}>{titel}</div>
+      {titel && <div className={aw.titel}>{titel}</div>}
       {d.fehler && <FehlerKasten fehler={d.fehler} onNochmal={d.neuLesen} />}
       {!u ? (
         !d.fehler && (

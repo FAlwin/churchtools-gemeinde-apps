@@ -286,3 +286,29 @@ describe('Teilen und Drucken bleiben hell (OS3)', () => {
     }
   });
 });
+
+/**
+ * **Akkord ohne Kapo** (OS5): Bildschirm, Teilen und Drucken laufen alle durch `pdfOptionsForSong` – auch der Weg über
+ * den Speicher (`loadSongPdfOpts`, Ablauf-PDF). Beide müssen den Kapo und die Konto-Einstellung tragen.
+ */
+describe('Akkord ohne Kapo – Bildschirm, Teilen und Drucken gleich (OS5)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('Vorgabe: Kapo im Kopf, klingender Akkord „Nicht zeigen“', () => {
+    const o = pdfOptionsForSong(song(), settings({ capo: 2 }));
+    expect(o.kapo).toBe(2);
+    expect(o.ohneKapo?.stelle).toBe('aus');
+  });
+
+  it('die gewählte Einstellung gilt auf beiden Wegen; die Vorgabe wird nicht gespeichert', async () => {
+    const { setOhneKapo } = await import('./ohneKapo');
+    setOhneKapo({ stelle: 'davor', klammer: true, farbe: 'Rot' });
+    const erwartet = { stelle: 'davor', klammer: true, klein: false, farbe: 'Rot' };
+    expect(pdfOptionsForSong(song(), settings({ capo: 3 })).ohneKapo).toEqual(erwartet);
+    localStorage.setItem('worship_capo_1_original', '3');
+    expect(loadSongPdfOpts(song()).ohneKapo).toEqual(erwartet);
+    expect(loadSongPdfOpts(song()).kapo).toBe(3);
+    setOhneKapo({ stelle: 'aus', klammer: false, farbe: 'Blau' });
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('worship_kapo'))).toEqual([]);
+  });
+});

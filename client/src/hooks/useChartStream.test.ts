@@ -23,6 +23,7 @@ vi.mock('../utils/logoAsset', () => ({ logoTightUrl: 'data:image/png;base64,AA' 
 const { useChartStream } = await import('./useChartStream');
 const { setAblaufJeLied, setAblaufVorgabe, setAblaufSchrift } =
   await import('../utils/eigenerAblauf');
+const { setOhneKapo } = await import('../utils/ohneKapo');
 
 /** Ein PDF-Ergebnis, an dessen Nutzdaten man den Lauf wiedererkennt. */
 function pdfErgebnis(marke: number) {
@@ -105,6 +106,23 @@ describe('useChartStream', () => {
     )({ ...songs[0], originalKey: 'C', targetKey: 'C' });
     expect(opts.ablaufSchrift).toBe('gross');
     act(() => setAblaufSchrift('dezent'));
+  });
+
+  it('OS5: baut nach dem Umschalten von „Akkord ohne Kapo“ neu', () => {
+    localStorage.clear();
+    renderHook(() => useChartStream({ songs, songsSig: 'a', settings, logo: null }));
+    act(() => void vi.advanceTimersByTime(0));
+    expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(1);
+    act(() => setOhneKapo({ stelle: 'dahinter' }));
+    act(() => void vi.advanceTimersByTime(0));
+    expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(2);
+    const opts = (
+      generateSetlistPdfWithOwners.mock.calls[1][1] as (s: SetlistSong) => {
+        ohneKapo?: { stelle: string };
+      }
+    )({ ...songs[0], originalKey: 'C', targetKey: 'C' });
+    expect(opts.ohneKapo?.stelle).toBe('dahinter');
+    act(() => setOhneKapo({ stelle: 'aus' }));
   });
 
   it('baut NICHT im Render, sondern erst danach', () => {

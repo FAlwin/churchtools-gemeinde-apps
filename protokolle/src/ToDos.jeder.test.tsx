@@ -70,6 +70,9 @@ const zeige = (a: Aufgabe, schreibbar: number[]) => {
 const karte = () => screen.getByText('Abwesenheiten eintragen').closest('li, div[class]')!;
 
 beforeEach(() => {
+  // Fester Tag nach `AM`: Erledigte zeigt die Übersicht nur 30 Tage lang – mit der echten Uhr fiel der Test am 20.12.2026.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-25T09:00:00Z'));
   vi.clearAllMocks();
   localStorage.clear();
   vi.mocked(M.ladeGruppenMitglieder).mockResolvedValue([
@@ -78,7 +81,10 @@ beforeEach(() => {
     { id: 24, name: 'Maria Klein', bild: null, initialen: 'MK' },
   ]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('To-Do-Übersicht: „Jeder für sich“ (W10)', () => {
   it('Voraussetzung: der Gesamtstand ist „in Arbeit“', () => {

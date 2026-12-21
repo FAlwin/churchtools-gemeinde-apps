@@ -16,10 +16,9 @@ import {
   holeAkkordblattAusSongSelect,
   holeChordProAusSongSelect,
   renameArrangementFile,
-  updateVersion,
   uploadArrangementFile,
 } from '../services/churchtoolsApi';
-import { umbenannteVersionMitnehmen } from '../services/versionUmbenannt';
+import { versionAendernUndMitnehmen } from '../services/versionUmbenannt';
 import type { NotenblattArt } from '@shared/ct/songselect';
 import { shareOrDownload } from '@ui/teilen/shareFile';
 import { pruefeUpload, umbenennVorlage } from '../utils/dateiVerwaltung';
@@ -209,10 +208,9 @@ export function useArrangementDateien({
    * Umbenennen (31.10.2026) – **zwei Wege, je nach Art.**
    *
    * Eine Datei (PDF, Bild, Original-ChordPro) bekommt in ChurchTools direkt einen neuen Namen; ID und Inhalt bleiben,
-   * und mit der ID bleiben gewählte Anzeige und PDF-Anmerkungen. Eine **Version** dagegen geht über `updateVersion` wie
-   * beim Speichern im Editor: Ihr Name steckt im Schlüssel, und Aussehen und Anmerkungen ziehen mit um
-   * (`umbenannteVersionMitnehmen`). Ist es die gerade gezeigte, zeigt das Blatt sie danach unter dem neuen Schlüssel –
-   * sonst fiele es auf das Original zurück.
+   * und mit der ID bleiben gewählte Anzeige und PDF-Anmerkungen. Eine **Version** dagegen geht denselben Weg wie der
+   * Editor und das „⋯“ der Versionsliste (`versionAendernUndMitnehmen`): Ihr Name steckt im Schlüssel, Aussehen und
+   * Anmerkungen ziehen mit um, und ist es die gerade gezeigte, zeigt das Blatt sie danach unter dem neuen Schlüssel.
    */
   const umbenennen = async (eingabe: string): Promise<void> => {
     const f = umbenennDatei;
@@ -222,9 +220,13 @@ export function useArrangementDateien({
     try {
       const alt = umbenennVorlage(f).versionKey;
       if (alt !== null) {
-        const v = await updateVersion(songId, arrangementId, alt, { name: eingabe.trim() });
-        umbenannteVersionMitnehmen(songId, alt, v.key);
-        if (versionKey === alt) selectVersion?.(songId, v.key);
+        const v = await versionAendernUndMitnehmen(
+          songId,
+          arrangementId,
+          alt,
+          { name: eingabe.trim() },
+          { versionKey, selectVersion },
+        );
         showToast(`Version heißt jetzt „${v.name}".`);
       } else {
         const liste = await renameArrangementFile(songId, arrangementId, f.fileId, eingabe);

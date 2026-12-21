@@ -62,6 +62,9 @@ import { EditSongSheet } from '../components/EditSongSheet';
 import { OriginalNotenblatt } from '../components/OriginalNotenblatt';
 import { blattSignatur } from '../utils/blattSignatur';
 import { AblaufFenster } from '../components/AblaufFenster';
+import { DateiUmbenennenFenster } from '../components/DateiUmbenennenFenster';
+// Dieselbe rote Fehlerzeile wie im Fenster „Version umbenennen“ (`DateiUmbenennenFenster`).
+import fehlerStil from '@ui/lied/NewSongSheet.module.scss';
 import { AnmerkungenUebernehmenFenster } from '../components/AnmerkungenUebernehmenFenster';
 import { useAnmerkungenUebernehmen } from '../hooks/useAnmerkungenUebernehmen';
 import { anmerkungsZielFuer } from '../utils/chartPageKeys';
@@ -560,8 +563,13 @@ export function ChordChart({
     editorSaving,
     editorError,
     editor,
-    confirmDelEdited,
-    setConfirmDelEdited,
+    loeschVersion,
+    setLoeschVersion,
+    umbenennVersion,
+    setUmbenennVersion,
+    umbenennt,
+    umbenennFehler,
+    versionUmbenennen,
     openEditCurrent,
     openNewVersion,
     handleEditorSave,
@@ -770,7 +778,8 @@ export function ChordChart({
           onEditNotenblatt={() => setOverlay('notenblatt')}
           onEditCurrent={openEditCurrent}
           onNewVersion={openNewVersion}
-          onDeleteVersion={() => setConfirmDelEdited(true)}
+          onDeleteVersion={setLoeschVersion}
+          onRenameVersion={setUmbenennVersion}
           onAnmerkungenUebernehmen={
             anmerkungen.quellen.length > 0
               ? () => {
@@ -881,7 +890,11 @@ export function ChordChart({
             saving={editorSaving}
             error={editorError}
             onSave={handleEditorSave}
-            onDelete={editor.mode === 'edit' ? () => setConfirmDelEdited(true) : undefined}
+            onDelete={
+              editor.mode === 'edit'
+                ? () => setLoeschVersion({ key: set.versionKey, name: currentVersion.name })
+                : undefined
+            }
             onClose={() => setShowEditor(false)}
             tonart={curKey}
             kapo={set.capo}
@@ -889,13 +902,41 @@ export function ChordChart({
           />
         )}
 
-        {confirmDelEdited && (
+        {loeschVersion && (
           <ConfirmDialog
             title="Version löschen?"
-            message={`Die Version „${currentVersion.name}" von „${song.title}" wird aus ChurchTools entfernt. Das Original bleibt erhalten.`}
+            message={`Die Version „${loeschVersion.name}" von „${song.title}" wird aus ChurchTools entfernt. Das Original bleibt erhalten.`}
             confirmLabel={editorSaving ? 'Löschen…' : 'Löschen'}
+            beschaeftigt={editorSaving}
             onConfirm={() => void handleDeleteVersion()}
-            onCancel={() => setConfirmDelEdited(false)}
+            onCancel={() => setLoeschVersion(null)}
+          >
+            {/* Aus der Versionsliste ist kein Editor offen, der den Fehler zeigt – er steht hier (21.12.2026). */}
+            {editorError && !showEditor && (
+              <div className={fehlerStil.err} role="alert">
+                {editorError}
+              </div>
+            )}
+          </ConfirmDialog>
+        )}
+
+        {/* „Umbenennen …“ im Mehr-Menü der Versionsliste (21.12.2026) – dasselbe Fenster wie in „Dateien verwalten“. */}
+        {umbenennVersion && (
+          <DateiUmbenennenFenster
+            version={{ name: umbenennVersion.name }}
+            benennt={umbenennt}
+            fehler={umbenennFehler}
+            onUmbenennen={(eingabe) =>
+              void versionUmbenennen(eingabe).then((v) => {
+                if (v) showToast(`Version heißt jetzt „${v.name}".`);
+              })
+            }
+            onClose={() => setUmbenennVersion(null)}
+            // „‹“/„Abbrechen“: zurück auf die Versionsliste des Lied-Menüs (die Seite hält `menueSeite`).
+            onZurueck={() => {
+              setUmbenennVersion(null);
+              setOverlay('menu');
+            }}
           />
         )}
 

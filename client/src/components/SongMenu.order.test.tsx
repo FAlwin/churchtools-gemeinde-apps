@@ -65,6 +65,7 @@ function renderMenu(spy: { onClose: () => void; onOpenKeyPicker: () => void }) {
       onEditNotenblatt={vi.fn()}
       onNewVersion={vi.fn()}
       onDeleteVersion={vi.fn()}
+      onRenameVersion={vi.fn()}
       onChange={vi.fn()}
       onSelectVersion={vi.fn()}
     />,

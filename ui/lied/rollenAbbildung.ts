@@ -26,11 +26,19 @@ import {
   spaltenBreite,
   spaltenX,
 } from './blattMasse';
+import type { TeilAnker } from '@shared/types/index';
 
 /** Ein zusammenhängender Lauf eines Teils in einer Spalte einer Seite. */
 export interface Stueck {
   /** Stelle des Teils in der angezeigten Reihenfolge (Flow). */
   teil: number;
+  /**
+   * Derselbe Teil im ORIGINAL (Stelle im Text, `FlowTeil.index`) – bleibt beim Umschalten der Ablaufart gleich,
+   * `teil` nicht. Daran hängt der Teil-Anker einer Notiz (OSN).
+   */
+  original: number;
+  /** Das wievielte Vorkommen von `original` im angezeigten Ablauf (0 = erstes). */
+  vorkommen: number;
   seite: number;
   spalte: number;
   /** Linker Rand der Spalte. */
@@ -432,4 +440,102 @@ export function pedalHalte(abb: Abbildung): number[] {
   const teile = abb.rolle.teile;
   if (!teile || teile.length === 0) return [0];
   return [...new Set([0, ...teile.map((t) => t.y0)])].sort((a, b) => a - b);
+}
+
+// ── Teil-Anker einer Text-Notiz (OSN – „Notizen am Teil“, 21.12.2026) ──────────────────────────────────────
+// Eine Text-Notiz steht auf einer A4-Seite an `fx`/`fy`. Der Anker sagt zusätzlich, an welchem Liedteil sie hängt
+// und wie weit in ihm – damit bleibt sie am Teil, wenn ein anderer Satz (Schriftgröße, Spalten, Tonart, Ablauf) den
+// Teil woandershin rückt. NUR diese beiden Funktionen rechnen zwischen Seite und Anker; niemand baut das nach.
+// Regeln (Vorschlag `vorschlag-notizen-am-teil.md`, Abschnitt 3):
+//  - Titelkopf (Seite 1 über den Teilen) = `teil` −1, Anteile von Kopfhöhe und Seitenbreite.
+//  - Lücken (unter einem Teil, oberer Rand ab Seite 2, leere Spalte) gehören zum Ende des zuletzt gesetzten Stücks –
+//    dieselbe Regel wie `streifen()`. Dort wird `dy` > 1.
+//  - Höhe und Breite als ANTEILE von Teilhöhe und Spaltenbreite: Wird die Schrift größer, wandert die Notiz mit.
+
+/** Die Stücke eines Vorkommens (gleiches `teil` im Flow) und seine ganze Höhe in mm. */
+function vorkommenHoehe(stuecke: readonly Stueck[], teil: number): number {
+  let h = 0;
+  for (const s of stuecke) if (s.teil === teil) h = Math.max(h, s.imTeil + (s.y1 - s.y0));
+  return h;
+}
+
+/** In welcher Spalte ein Punkt liegt – über `spaltenBereich`, die Fuge geteilt in der Mitte. */
+function spalteBei(x: number, spalten: number): number {
+  for (let c = 0; c < spalten; c++) if (x < spaltenBereich(c, spalten).x1) return c;
+  return spalten - 1;
+}
+
+/**
+ * **Seite + `fx`/`fy` → Teil-Anker** (OSN). `a4` ist der Satzplan, mit dem die Seite gerade gezeigt wird, `lage` der
+ * Stempel dieses Satzes (`lageStempel`). `null` nur, wenn der Satz gar keine Teile hat (leeres Lied).
+ */
+export function textZuAnker(
+  a4: Satzplan,
+  seite: number,
+  fx: number,
+  fy: number,
+  lage: string,
+): TeilAnker | null {
+  const x = fx * PAGE_W;
+  const y = fy * PAGE_H;
+  if (seite === 0 && y < a4.kopfEnde)
+    return { teil: -1, vorkommen: 0, dy: a4.kopfEnde > 0 ? y / a4.kopfEnde : 0, dx: fx, lage };
+  if (a4.stuecke.length === 0) return null;
+  const spalte = spalteBei(x, a4.spalten);
+  // Das Stück, in dem der Punkt liegt – sonst das letzte, das im Satz davor steht (Seite, Spalte, Höhe).
+  const vor = (s: Stueck) =>
+    s.seite < seite ||
+    (s.seite === seite && (s.spalte < spalte || (s.spalte === spalte && s.y0 <= y)));
+  let st: Stueck | undefined;
+  for (const s of a4.stuecke) if (vor(s)) st = s;
+  st ??= a4.stuecke[0]; // über dem allerersten Teil (kommt kaum vor): dessen Anfang, `dy` < 0
+  const hoehe = vorkommenHoehe(a4.stuecke, st.teil);
+  return {
+    teil: st.original,
+    vorkommen: st.vorkommen,
+    dy: hoehe > 0 ? (st.imTeil + (y - st.y0)) / hoehe : 0,
+    dx: (x - st.x) / spaltenBreite(a4.spalten),
+    lage,
+  };
+}
+
+/** Wo eine verankerte Notiz in einem Satz steht: Seite und `fx`/`fy` (Anteile der A4-Seite). */
+export interface AnkerStelle {
+  seite: number;
+  fx: number;
+  fy: number;
+}
+
+/**
+ * **Teil-Anker → Stellen im Satz `a4`** (OSN). Eine Liste, weil eine Notiz mit `jedeWiederholung` an jedem Vorkommen
+ * ihres Teils steht. Sonst genau eine Stelle: am gespeicherten Vorkommen, fehlt es (Ablauf „wie im Text“ zeigt den
+ * Teil nur einmal), am ersten. **Leer**, wenn es den Teil im Satz nicht mehr gibt – dann gilt `fx`/`fy` der
+ * Herkunftsseite, es geht nichts verloren.
+ */
+export function ankerZuText(a4: Satzplan, anker: TeilAnker): AnkerStelle[] {
+  const klemmeY = (y: number) => Math.min(PAGE_H - 0.01, Math.max(0, y));
+  if (anker.teil < 0)
+    return [{ seite: 0, fx: anker.dx, fy: klemmeY(anker.dy * a4.kopfEnde) / PAGE_H }];
+  // Die Vorkommen des Teils, in Satz-Reihenfolge – je Vorkommen sein Flow-Index.
+  const vorkommen = new Map<number, number>();
+  for (const s of a4.stuecke)
+    if (s.original === anker.teil && !vorkommen.has(s.vorkommen))
+      vorkommen.set(s.vorkommen, s.teil);
+  if (vorkommen.size === 0) return [];
+  const ziele = anker.jedeWiederholung
+    ? [...vorkommen.values()]
+    : [vorkommen.get(anker.vorkommen) ?? vorkommen.values().next().value!];
+  const breite = spaltenBreite(a4.spalten);
+  return ziele.map((teil) => {
+    const eigene = a4.stuecke.filter((s) => s.teil === teil);
+    const pos = anker.dy * vorkommenHoehe(a4.stuecke, teil);
+    // Das Stück, in dem diese Stelle des Teils liegt; davor der Anfang, dahinter das Ende (Lücke) des letzten.
+    let st = eigene[0];
+    for (const s of eigene) if (s.imTeil <= pos + 1e-6) st = s;
+    return {
+      seite: st.seite,
+      fx: (st.x + anker.dx * breite) / PAGE_W,
+      fy: klemmeY(st.y0 + (pos - st.imTeil)) / PAGE_H,
+    };
+  });
 }

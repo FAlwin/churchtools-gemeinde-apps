@@ -11,11 +11,26 @@ async function myUserId(req: Request): Promise<number> {
   return req.ctUserId ?? (await getUserId(ctCookie(req)));
 }
 import { anmerkungenHolen, anmerkungSchreiben } from '../services/kontoAblage.js';
-import type { AnnotationText, GespeicherterZoom, PageAnnotation } from '@shared/types/index';
+import type {
+  AnnotationText,
+  GespeicherterZoom,
+  PageAnnotation,
+  TeilAnker,
+} from '@shared/types/index';
 import { ANNO_KEY_RE } from '@shared/keys/index';
 import { ctCookie } from '../utils/ctCookie.js';
 import { songIdsFromQuery } from '../utils/songIdsQuery.js';
 import type { GleicheSchluessel } from '../utils/schemaSpiegel.js';
+
+/** Teil-Anker einer Text-Notiz (OSN). Anteile bewusst NICHT auf 0–1 begrenzt (Lücken, Spaltenfuge). */
+const ankerSchema = z.object({
+  teil: z.number().int().min(-1),
+  vorkommen: z.number().int().min(0),
+  dy: z.number(),
+  dx: z.number(),
+  lage: z.string().max(40),
+  jedeWiederholung: z.boolean().optional(),
+});
 
 const textSchema = z.object({
   id: z.number(),
@@ -31,6 +46,7 @@ const textSchema = z.object({
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
   align: z.enum(['left', 'center', 'right']).optional(),
+  anker: ankerSchema.optional(),
 });
 
 /** Gespeicherter Zoom (#420: mit `fx`/`fy`, der Stelle auf dem Blatt). */
@@ -70,6 +86,9 @@ const _zoomSchluessel: GleicheSchluessel<GespeicherterZoom, z.infer<typeof zoomS
 void _annoSchluessel;
 void _textSchluessel;
 void _zoomSchluessel;
+// Der Teil-Anker (OSN) ist wieder verschachtelt und optional – eigene Zeile, sonst ginge `anker` still verloren.
+const _ankerSchluessel: GleicheSchluessel<TeilAnker, z.infer<typeof ankerSchema>> = true;
+void _ankerSchluessel;
 
 // Die Schlüsselform kommt aus @shared/keys (#250) – dieselbe Konstante wie im Client. Vorher stand
 // dieselbe Regex hier wortgleich ein zweites Mal; wäre eine der beiden gedriftet, hätte der Server

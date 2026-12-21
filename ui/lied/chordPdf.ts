@@ -12,6 +12,7 @@ import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
 import { farbeRgb } from './blattFarben';
+import { pruefsumme } from '@shared/ct/teile';
 import type { Abbildung, Satzplan, Stueck, TeilBereich } from './rollenAbbildung';
 import {
   KOPF_ABSTAND,
@@ -258,8 +259,20 @@ export function generateChordPdf(
   // um, beginnt ein neues Stück desselben Teils; `imTeil` sagt, wie weit der Teil davor schon war.
   let offen: Omit<Stueck, 'y1'> | null = null;
   let imTeilLauf = 0;
+  // Welcher Teil im Original gerade gesetzt wird und das wievielte Mal (OSN) – gesetzt am Anfang jedes Teils.
+  let original = -1;
+  let vorkommen = 0;
   function stueckOeffnen(teil: number) {
-    offen = { teil, seite: pageNo, spalte: col, x: colX(col), y0: y, imTeil: imTeilLauf };
+    offen = {
+      teil,
+      original,
+      vorkommen,
+      seite: pageNo,
+      spalte: col,
+      x: colX(col),
+      y0: y,
+      imTeil: imTeilLauf,
+    };
   }
   function stueckSchliessen() {
     const o = offen;
@@ -712,6 +725,8 @@ export function generateChordPdf(
     if (y + secH > bottom && secH <= bottom - colTop) nextColumn();
 
     imTeilLauf = 0;
+    original = sec.index;
+    vorkommen = sections.slice(0, teil).filter((s) => s.index === sec.index).length;
     stueckOeffnen(teil);
     if (sec.label) {
       ensure(labelH + rowH);
@@ -875,6 +890,52 @@ export function satzplaene(
   const { hoehe, ...rolle } = rollenProbe(song, opts);
   const { hoehe: _a4Hoehe, ...a4Plan } = a4;
   return { a4: a4Plan, rolle: { ...rolle, hoehe } };
+}
+
+/**
+ * Welche Optionen den **Satz** eines Blatts ändern (OSN): `true` = kommt in den Lage-Stempel. Ein `Record` über ALLE
+ * Schlüssel, damit der Compiler jede neue Option (etwa die Größen aus OS4) hier einordnen lässt – vergessen kann man
+ * sie nicht, sonst verrutschten verankerte Notizen wieder unbemerkt.
+ */
+const SETZT_DEN_SATZ: Record<keyof ChordPdfOptions, boolean> = {
+  semitones: true, // andere Akkorde → andere Breiten → anderer Umbruch
+  cols: true,
+  fontPt: true,
+  lyricsOnly: true,
+  flat: true, // ♭ statt ♯: andere Breite
+  sectionSemitones: true,
+  eigenerAblauf: true, // Reihenfolge und Zahl der Teile
+  kapo: true, // Kopfzeile und – mit `ohneKapo` – der klingende Akkord
+  ohneKapo: true, // zweiter Akkord, andere Breite (siehe dort)
+  displayKey: false, // nur Text in der Kopfzeile, deren Höhe fest ist (`kopfHoehe.test.ts`)
+  ablaufSchrift: false, // „Keine Stufe verschiebt den Liedtext“ (siehe dort)
+  logo: false, // steht im Kopf, rückt nichts
+  dunkel: false, // nur Farben
+  rolle: false, // der Stempel gilt für den A4-Satz; die Rolle wird daraus umgerechnet
+};
+
+/**
+ * **Lage-Stempel** (OSN): kurzer Fingerabdruck von allem, woraus der A4-Satz eines Lieds entsteht – die
+ * satzwirksamen Optionen (`SETZT_DEN_SATZ`) und der Liedinhalt (`inhalt`, die App gibt `blattSignatur`). Zwei Notizen
+ * mit demselben Stempel stehen auf demselben Satz; dann gilt ihr `fx`/`fy` unverändert, sonst wird ihr Anker neu
+ * aufgelöst.
+ */
+export function lageStempel(opts: ChordPdfOptions, inhalt: string): string {
+  const teile: Record<string, unknown> = {};
+  for (const k of Object.keys(SETZT_DEN_SATZ).sort() as (keyof ChordPdfOptions)[])
+    if (SETZT_DEN_SATZ[k] && opts[k] !== undefined) teile[k] = opts[k];
+  // Abschnitts-Transponierung als sortierte Paare – die Reihenfolge der Schlüssel darf nicht zählen.
+  // Beim klingenden Akkord zählt, wo und wie groß er steht – seine Farbe rückt nichts.
+  if (opts.ohneKapo) {
+    const { farbe: _farbe, ...ohneFarbe } = opts.ohneKapo;
+    teile.ohneKapo = ohneFarbe;
+  }
+  const verschoben = Object.entries(opts.sectionSemitones ?? {})
+    .filter(([, v]) => v)
+    .sort(([a], [b]) => Number(a) - Number(b));
+  if (verschoben.length) teile.sectionSemitones = verschoben;
+  else delete teile.sectionSemitones;
+  return pruefsumme(JSON.stringify([teile, inhalt]));
 }
 
 /** Welches Lied (und welche Seite darin) gehört zu einer Seite der zusammengefassten PDF. */

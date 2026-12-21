@@ -603,7 +603,10 @@ Stücks, 2 Spalten → an den linken Rand gerückt; der Platz unter dem letzten 
 soweit dort etwas steht – `rollenUnterkante`, in `ScrollSeite`; beim Malen bleibt die Höhe stehen, die Mal-Ebene
 kommt erst nach dem Ausmessen, `kerneAufSeite` schreibt nur zurück, was die Rolle abdeckt, #626),
 `anmerkungsquelleFuer` (chartPageKeys) liefert je Seite die
-Schlüssel. Blatt-Maße EINMAL in `ui/lied/blattMasse.ts`. Achtung: `composeStream` übernimmt `localPage` und
+Schlüssel. **Notizen am Teil (OSN, seit 21.12.2026 im Bau, Vorschlag `musik-planung/docs/vorschlag-notizen-am-teil.md`):**
+Eine Text-Notiz kann einen `anker` tragen (`TeilAnker`: Teil im Original, Vorkommen, Anteile im Teil, Lage-Stempel) –
+gerechnet NUR über `textZuAnker`/`ankerZuText` (`rollenAbbildung.ts`), der Stempel NUR über `lageStempel` (`chordPdf.ts`,
+jede neue `ChordPdfOptions` muss in `SETZT_DEN_SATZ` eingeordnet werden). N1 = Datenform und Rechnen; Anzeigen folgt. Blatt-Maße EINMAL in `ui/lied/blattMasse.ts`. Achtung: `composeStream` übernimmt `localPage` und
 `abbildung` aus dem Blatt (nicht neu zählen!). jsPDF-`addPage()` ohne Format nimmt das der VORIGEN Seite. Leinwand-Deckel für iOS
 `ui/teilen/leinwand.ts` (seit E8-1 in `ui/`, mit der PDF-Vorschau). Hochgeladene PDFs bleiben Seiten. Die Editor-Vorschau folgt der Liedansicht.
 **Neuer Lied-Editor in Scheiben L0–L6** (seit 22.10.2026; Bauplan + L0-Messung außerhalb des Repos in

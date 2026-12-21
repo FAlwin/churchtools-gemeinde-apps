@@ -80,6 +80,8 @@ export interface HochladenUmgebung {
   log?: (text: string) => void;
   /** Direkt vor dem Umschalten (W5-4d-1): die Lauf-Sperre prüfen und erneuern (`GehalteneSperre.erneuern`). Wirft = nicht umschalten. */
   vorUmschalten?: () => Promise<void>;
+  /** `BAUDIENST_FREIE_ORDNER`: geduldete fremde Ordner in der Wurzel (nie angefasst). */
+  freieOrdner?: readonly string[];
 }
 
 interface LokaleDatei {
@@ -239,7 +241,7 @@ export async function hochladen(u: HochladenUmgebung): Promise<HochladenErgebnis
 
     // 1. Wurzel lesen, Fremdes.
     const wurzel: Eintrag[] = await u.sftp.liste('.');
-    const fremd = fremdeEintraege(wurzel);
+    const fremd = fremdeEintraege(wurzel, u.freieOrdner);
     if (fremd.length > 0)
       throw new Abbruch(
         `${FREMD_MELDUNG}: ${fremd.slice(0, 5).join(', ')}${fremd.length > 5 ? ' …' : ''}.`,

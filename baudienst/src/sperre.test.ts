@@ -84,6 +84,44 @@ describe('werText / werLesen / kennungAus', () => {
   });
 });
 
+describe('Lauf-Sperre – freie Ordner', () => {
+  it('ein freier Ordner neben Eigenem bricht das Nehmen nicht ab, wird nie berührt; ohne Einstellung ist er fremd (nichts geschrieben)', async () => {
+    const ws = new FakeWebspace().datei('gebetswoche/index.php', '<?php');
+    const nehmen = (freieOrdner?: string[]): Promise<NehmenErgebnis> =>
+      sperreNehmen({
+        sftp: ws,
+        ich: NAS,
+        jetzt: () => JETZT,
+        zufall: () => MEIN,
+        ...(freieOrdner ? { freieOrdner } : {}),
+      });
+    await expect(nehmen()).rejects.toThrow(/fremde Dateien.*gebetswoche/);
+    expect(ws.schreibend).toEqual([]);
+    const r = await nehmen(['gebetswoche']);
+    expect(r.art).toBe('gehalten');
+    expect(ws.schreibend.length).toBeGreaterThan(0);
+    expect(ws.schreibend.filter((b) => b.includes('gebetswoche'))).toEqual([]);
+  });
+
+  it('befehlMitSperre reicht die freien Ordner an das Nehmen durch', async () => {
+    const ws = new FakeWebspace().datei('gebetswoche/index.php', '<?php');
+    const ausgabe: string[] = [];
+    const code = await befehlMitSperre(
+      {
+        sftp: ws,
+        prozessStart: JETZT,
+        jetzt: () => JETZT,
+        zufall: () => MEIN,
+        freieOrdner: ['gebetswoche'],
+      },
+      () => Promise.resolve(0),
+      (t) => ausgabe.push(t),
+    );
+    expect(code, ausgabe.join('|')).toBe(0);
+    expect(ws.schreibend.filter((b) => b.includes('gebetswoche'))).toEqual([]);
+  });
+});
+
 describe('sperreNehmen – Normalfall', () => {
   it('genommen und freigegeben: mkdir + put wer in EINEM Batch, Freigabe löscht beides – 3 Verbindungen', async () => {
     const { ws, nehmen } = aufbau();

@@ -1,0 +1,58 @@
+// Kapo-Seite (OS5, Entwurf 4 `fenster==='kapo'`).
+.lbl {
+  margin: 14px 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text3);
+
+  &:first-child {
+    margin-top: 2px;
+  }
+}
+
+.bund {
+  display: flex;
+  justify-content: center;
+}
+
+.hinweis {
+  margin: 8px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text3);
+}
+
+// Ein Stück Blatt: Akkorde über dem Text, wie im Lied.
+.vorschau {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--papier-grund);
+  color: var(--papier-text);
+  font-size: 17px;
+}
+
+.paar {
+  display: inline-flex;
+  flex-direction: column;
+  white-space: pre;
+}
+
+.akk {
+  display: inline-flex;
+  gap: 0.32em;
+  font-weight: 700;
+}
+
+.klein {
+  font-size: 0.72em;
+  align-self: flex-end;
+}
+
+.kling {
+  font-weight: 700;
+}

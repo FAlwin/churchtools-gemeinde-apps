@@ -937,7 +937,7 @@ auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter
    PDF antippen → Menü schließt, das PDF ist zu sehen. Menü wieder öffnen: keine Ablauf-Gruppe (gehört zu den Akkorden).
 8. **Arrangement**-Kachel: öffnet „Arrangement & Version“ wie bisher. Ohne Recht, mit einem Arrangement und ohne
    Versionen ist die Kachel nur eine Anzeige.
-9. **Kapo**-Kachel: öffnet das Kapo-Fenster wie bisher (die neue Kapo-Seite folgt mit OS5 Teil 2).
+9. **Kapo**-Kachel: öffnet die Kapo-Seite (TF-CHART-28).
 
 <details><summary>Technisches</summary>
 
@@ -948,5 +948,52 @@ auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter
   `ablaufChips.test.ts` (Kürzel und Sprungziel je Anzeige). Von Hand bleiben der Sprung auf der echten Rolle und das
   Aussehen am iPhone
 - **Historie:** OS5 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, Variante B3, 18.12.2026)
+
+</details>
+
+### TF-CHART-28 · Kapo-Seite: Bund −/+ und Akkord ohne Kapo
+
+**Das brauchst du:** Ein iPad und ein iPhone, ein Lied mit Akkorden in G (oder einer anderen Tonart) und zwei Geräte
+mit demselben Konto. Am besten ein Lied mit eigenen Anmerkungen (ein Strich über einem Akkord).
+
+**Das muss passieren:** Die Kachel „Kapo“ öffnet die Seite „Kapo“. Der Bund wirkt sofort, das Fenster bleibt offen. Mit
+Kapo stehen die gegriffenen Akkorde da und der Kopf nennt „Kapo n (Griff)“. „Akkord ohne Kapo“ zeigt auf Wunsch den
+klingenden Akkord dahinter oder davor – auf dem Bildschirm, in „Als PDF teilen“ und auf jedem Gerät des Kontos.
+**Achtung:** Ein zweiter Akkord macht die Akkordzeile breiter, Zeilen können anders umbrechen – gezeichnete Anmerkungen
+können dadurch neben ihrer Stelle liegen. Das ist erwartet; „Nicht zeigen“ stellt das alte Blatt wieder her.
+
+1. Lied öffnen, Lied-Menü, Kachel **Kapo** („–“, „ohne Kapo“) antippen: Seite „Kapo“ mit **Ohne Kapo** und − / +, der
+   Satz „Ohne Kapo steht nur ein Akkord da.“, darunter **Akkord ohne Kapo: Nicht zeigen** und eine Vorschau „(Beispiel
+   mit Kapo 2)“ mit F und C.
+2. **+** zweimal: „Bund 2“, das Fenster bleibt offen, „Gegriffen wird in F, ohne Kapo ist es G.“ Das Blatt dahinter
+   zeigt F statt G, der Kopf „Tonart G · Kapo 2 (F)“. − bei „Ohne Kapo“ und + bei „Bund 11“ sind gesperrt.
+3. **Dahinter**: Schreibweise, Größe und Farbe erscheinen. Vorschau und Blatt zeigen „F G“ (G blau). **F (G)** →
+   „F (G)“. **Davor** → „(G) F“. **Kleiner** → der klingende Akkord kleiner. Eine andere Farbe → Vorschau und Blatt in
+   dieser Farbe. Mit dunklem Liedblatt (TF-CHART-26) ist die Farbe hell genug.
+   **Eigene Farbe:** „+“ antippen, im Farbwähler ein helles Gelb wählen und schließen → ein neuer Farbpunkt, gewählt,
+   darunter „Farbe ändern“ und „Entfernen“; Vorschau und Blatt gelb. Auf „Dunkel“ umschalten (TF-CHART-26): das Gelb
+   steht genau so da. Zurück auf „Hell“ und „Als PDF teilen“: dort ist es dunkler, aber lesbar. „Farbe ändern“ → neuer
+   Ton auf dem Blatt. Bis zu sieben eigene, dann verschwindet das „+“. **Entfernen** → Blau ist wieder gewählt. Am
+   zweiten Gerät (Schritt 7) stehen dieselben eigenen Farben.
+4. Dichte Akkorde (eine Zeile mit vielen Akkorden): Kein Akkord liegt über einem anderen, die Zeile bricht notfalls um.
+5. **Als PDF teilen**: dasselbe Blatt, mit Kopf „Kapo 2 (F)“ und den zwei Akkorden. Im Ablauf **Teilen** (PDF des
+   Termins) ebenso.
+6. **‹** führt zurück ins Lied-Menü; die Kachel zeigt „2 · Bund 2 · Griff F“.
+7. Am zweiten Gerät: Das Lied hat dort den Kapo dieses Lieds, „Akkord ohne Kapo“ steht wie auf dem ersten.
+8. **Nicht zeigen** und Bund auf „Ohne Kapo“ zurück: Das Blatt sieht aus wie vorher, Anmerkungen liegen wieder richtig.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/KapoSeite.tsx`, `ui/lied/BlattFarbWahl.tsx`, `ui/lied/blattFarben.ts`, `client/src/utils/eigeneFarben.ts`, `ui/lied/ohneKapo.ts`, `ui/lied/chordPdf.ts`, `client/src/utils/ohneKapo.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/ChartOverlays.tsx`, `shared/keys/index.ts`
+- **Automatisiert:** weitgehend – `chordPdf.test.ts` (Kopf, Reihenfolge, Klammern, Breite beim Zeichnen UND beim
+  Umbruch, Farbe, Größe), `chartPdfOptions.test.ts` (Bildschirm und Speicher-Weg tragen Kapo und Einstellung, Vorgabe
+  wird nicht gespeichert), `useChartStream.test.ts` (Neuaufbau beim Umschalten), `KapoSeite.test.tsx` (−/+, Grenzen,
+  Vorschau aus derselben Regel), `ChartOverlays.zurueck.test.tsx` (Fenster bleibt offen), `blattFarben.test.ts`
+  (lesbar auf dem anderen Blatt, Liste prüfen, höchstens sieben), `BlattFarbWahl.test.tsx` (anlegen erst beim Schließen,
+  ändern, entfernen → Vorgabe), `eigeneFarben.test.ts` (Speicher, entfernte Farbe → Blau, „Farbe ändern“ baut neu). Von
+  Hand bleiben das echte PDF, das dunkle Blatt, der Farbwähler des Geräts und das zweite Gerät
+- **Historie:** OS5 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026); Palette mit eigenen Farben, Vorgabe „Nicht
+  zeigen“ und Kopf „Kapo n (Griff)“ auch im geteilten PDF entschieden von Alwin am 18.12.2026
 
 </details>

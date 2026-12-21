@@ -14,15 +14,15 @@ entsprechend verschoben.
 
 1. Ein Lied öffnen.
 2. Oben auf den **Liedtitel** tippen.
-3. Auf **Transponieren** tippen, im Fenster „Tonart wählen" eine Tonart zwei Halbtöne höher wählen
+3. Die Kachel **Tonart** antippen, im Fenster „Tonart wählen" eine Tonart zwei Halbtöne höher wählen
    (z. B. von G nach A) und das Menü schließen.
 4. Wieder auf den Titel tippen.
-5. Bei **Kapo** die 2 wählen und schließen.
+5. Die Kachel **Kapo** antippen, mit **+** auf „Bund 2“ stellen und das Fenster schließen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** kritisch
-- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/SongMenu.tsx`, `client/src/utils/chartSettings.ts`, `shared/lieder/transpose.ts`, `client/src/components/KeyPicker.tsx`, `client/src/components/CapoPicker.tsx`, `ui/lied/chordPdf.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/utils/activeSongView.ts`, `client/src/components/ChartOverlays.tsx`
+- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/SongMenu.tsx`, `client/src/utils/chartSettings.ts`, `shared/lieder/transpose.ts`, `client/src/components/KeyPicker.tsx`, `client/src/components/KapoSeite.tsx`, `ui/lied/chordPdf.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/utils/activeSongView.ts`, `client/src/components/ChartOverlays.tsx`
 - **Automatisiert:** teilweise – `shared/lieder/transpose.test.ts`, `client/src/hooks/useSongSettings.test.tsx`
   und seit #314 `client/src/utils/activeSongView.test.ts` (Kapo wird ABGEZOGEN – „klingt A, Kapo 2 →
   Griff G"; dazu die Info-Zeile im Kopf)

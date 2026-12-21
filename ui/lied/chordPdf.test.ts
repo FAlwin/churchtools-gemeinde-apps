@@ -11,6 +11,7 @@ import {
 } from './chordPdf';
 import type { SetlistSong } from '@shared/types/index';
 import { TEIL_LUFT_OBEN, TEIL_LUFT_UNTEN, TRENNBALKEN } from './blattMasse';
+import { farbeRgb } from './blattFarben';
 
 /**
  * #192: `chordPdf.ts` ist der Kern der App (ChordPro → A4-Seiten) und war bei 0 % Abdeckung – ein
@@ -739,5 +740,130 @@ describe('generateChordPdf – dunkles Blatt (OS3)', () => {
     expect(rollenHoehe(LANG, { dunkel: true })).toBe(rollenHoehe(LANG, {}));
     const hell = generateChordPdf(LANG, {}).getNumberOfPages();
     expect(generateChordPdf(LANG, { dunkel: true }).getNumberOfPages()).toBe(hell);
+  });
+});
+
+/**
+ * **Akkord ohne Kapo** (OS5): Mit Kapo stehen die GEGRIFFENEN Akkorde da; auf Wunsch zusätzlich der klingende,
+ * dahinter oder davor. Der Kopf nennt den Kapo samt gegriffener Tonart.
+ */
+describe('generateChordPdf – Kapo und Akkord ohne Kapo (OS5)', () => {
+  // Klingend G, Kapo 2 → gegriffen F (pdfOptionsForSong zieht den Kapo von `semitones` ab).
+  const lied = () =>
+    song({ originalKey: 'G', targetKey: 'G', chordpro: '{comment: Vers}\n[G]Du bist [D]hier' });
+  const KAPO = { semitones: -2, kapo: 2, displayKey: 'G' } as const;
+  const AN = { stelle: 'dahinter', klammer: false, klein: false, farbe: 'Blau' } as const;
+
+  it('der Kopf nennt „Kapo 2 (F)“ neben der klingenden Tonart', () => {
+    const t = geschrieben(lied(), KAPO);
+    const i = t.indexOf('Tonart G');
+    expect(t.slice(i, i + 3)).toEqual(['Tonart G', '  ·  ', 'Kapo 2 (F)']);
+    expect(geschrieben(lied(), { displayKey: 'G' }).some((x) => x.startsWith('Kapo'))).toBe(false);
+  });
+
+  it('„Nicht zeigen“ (und ohne Einstellung): nur die gegriffenen Akkorde', () => {
+    for (const ohneKapo of [undefined, { ...AN, stelle: 'aus' as const }]) {
+      const t = geschrieben(lied(), { ...KAPO, ohneKapo });
+      expect(t).toContain('F');
+      expect(t).not.toContain('G');
+    }
+  });
+
+  it('„Dahinter“: gegriffen, dann klingend – „Davor“ umgekehrt, mit Klammern auf Wunsch', () => {
+    const akk = (o: object) =>
+      geschrieben(lied(), { ...KAPO, ohneKapo: { ...AN, ...o } }).filter((x) =>
+        /^\(?[A-G][#b]?\)?$/.test(x),
+      );
+    expect(akk({})).toEqual(['F', 'G', 'C', 'D']);
+    expect(akk({ stelle: 'davor' })).toEqual(['G', 'F', 'D', 'C']);
+    expect(akk({ klammer: true })).toEqual(['F', '(G)', 'C', '(D)']);
+  });
+
+  it('ohne Kapo kein zweiter Akkord, auch wenn „Dahinter“ gewählt ist', () => {
+    const t = geschrieben(lied(), { displayKey: 'G', ohneKapo: AN });
+    expect(t.filter((x) => x === 'G' || x === 'D')).toEqual(['G', 'D']);
+  });
+
+  it('Breite aus EINER Regel: der nächste Akkord rückt um den Doppel-Akkord weiter', () => {
+    const xVon = (ohneKapo?: object) => {
+      const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const xs: Record<string, number> = {};
+      const echt = d.text.bind(d);
+      vi.spyOn(d, 'text').mockImplementation(((t: string, x: number, ...rest: unknown[]) => {
+        if (t === 'C') xs.C = x;
+        return (echt as (...a: unknown[]) => jsPDF)(t, x, ...rest);
+      }) as typeof d.text);
+      // Kurze Silbe vor dem zweiten Akkord: ohne Platz für den Doppel-Akkord stünden sie übereinander.
+      generateChordPdf(
+        song({ chordpro: '{comment: V}\n[G]a[D]b' }),
+        { ...KAPO, ohneKapo: ohneKapo as never },
+        d,
+      );
+      return xs.C;
+    };
+    expect(xVon(AN)).toBeGreaterThan(xVon());
+  });
+
+  it('der Umbruch rechnet mit derselben Breite: dichte Doppel-Akkorde brauchen mehr Zeilen', () => {
+    const zeilen = (ohneKapo?: object) => {
+      const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const ys = new Set<number>();
+      const echt = d.text.bind(d);
+      vi.spyOn(d, 'text').mockImplementation(((
+        t: string,
+        x: number,
+        y: number,
+        ...rest: unknown[]
+      ) => {
+        if (t === 'a ') ys.add(Math.round(y * 10));
+        return (echt as (...a: unknown[]) => jsPDF)(t, x, y, ...rest);
+      }) as typeof d.text);
+      const zeile = Array.from({ length: 40 }, () => '[Gsus4]a ').join('');
+      generateChordPdf(
+        song({ chordpro: `{comment: V}\n${zeile}` }),
+        { ...KAPO, ohneKapo: ohneKapo as never },
+        d,
+      );
+      return ys.size;
+    };
+    expect(zeilen(AN)).toBeGreaterThan(zeilen());
+  });
+
+  it('der klingende Akkord bekommt seine Farbe, „Kleiner“ eine kleinere Schrift', () => {
+    const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const farben: string[] = [];
+    const groessen: number[] = [];
+    vi.spyOn(d, 'setTextColor').mockImplementation(((...f: number[]) => {
+      farben.push(f.join(','));
+      return d;
+    }) as typeof d.setTextColor);
+    const echtGroesse = d.setFontSize.bind(d);
+    vi.spyOn(d, 'setFontSize').mockImplementation((n: number) => {
+      groessen.push(n);
+      return echtGroesse(n);
+    });
+    generateChordPdf(lied(), { ...KAPO, fontPt: 20, ohneKapo: { ...AN, klein: true } }, d);
+    expect(farben).toContain('21,93,252');
+    expect(groessen.some((g) => Math.abs(g - 19 * 0.72) < 0.01)).toBe(true);
+  });
+
+  it('eine eigene Farbe: auf ihrem Blatt genau so, auf dem anderen (z. B. im hellen Teilen-PDF) lesbar gemacht', () => {
+    const geschriebeneFarben = (o: Partial<Parameters<typeof generateChordPdf>[1]>) => {
+      const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const farben: string[] = [];
+      vi.spyOn(d, 'setTextColor').mockImplementation(((...f: number[]) => {
+        farben.push(f.join(','));
+        return d;
+      }) as typeof d.setTextColor);
+      generateChordPdf(lied(), { ...KAPO, ...o }, d);
+      return farben;
+    };
+    const gelb = { id: 'e1', hex: '#ffd21e', dunkel: true };
+    expect(geschriebeneFarben({ dunkel: true, ohneKapo: { ...AN, farbe: gelb } })).toContain(
+      '255,210,30',
+    );
+    const hell = geschriebeneFarben({ ohneKapo: { ...AN, farbe: gelb } });
+    expect(hell).not.toContain('255,210,30');
+    expect(hell).toContain(farbeRgb(gelb, false).join(','));
   });
 });

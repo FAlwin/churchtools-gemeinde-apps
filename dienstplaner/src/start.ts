@@ -27,7 +27,7 @@ import {
 import { darfTerminAendern } from '@shared/ct/terminInfos';
 import { rechteAus, STANDARD_ADMIN_RECHT } from '@shared/ct/rechte';
 import { darfVerwalten } from '@shared/ct/rollenRechte';
-import { kategorienBearbeitenIn } from '@shared/ct/modulRechte';
+import { kategorienBearbeitenIn, modulRechteAus } from '@shared/ct/modulRechte';
 import { schreibbareKalender } from '@shared/ct/kalenderRechte';
 import { darfStammdaten } from '@shared/dienstplan/verantwortliche';
 import { liedRechteAus, type LiedRechte } from '@ui/lied/liedZugriff';
@@ -74,6 +74,11 @@ export interface Start {
    * der Start die Namen „Dienstplaner: …“ nach (Z-K, `kategorienNachziehen.ts`). Fehlt es (Tests), gilt „keine“.
    */
   kategorienUmbenennen?: readonly number[];
+  /**
+   * Darf im Dienstplaner-Modul Kategorien anlegen (`create custom category`, `modulRechteAus(…).anlegen`) – nur damit gibt es
+   * unter Einstellungen › ProPresenter den Knopf „Ablage anlegen“ und die Zeile der Brücke (A17-6d). Fehlt es (Tests), gilt „nein“.
+   */
+  kategorienAnlegen?: boolean;
 }
 
 export interface StartLieder {
@@ -110,6 +115,7 @@ export async function ladeStart(): Promise<Start> {
     kalenderBearbeiten: [...schreibbareKalender(rechteRoh)],
     stammdaten: darfStammdaten(rechteRoh),
     kategorienUmbenennen: kategorienBearbeitenIn(rechteRoh?.[MODUL_KUERZEL]),
+    kategorienAnlegen: modulRechteAus(rechteRoh?.[MODUL_KUERZEL]).anlegen,
   };
 }
 

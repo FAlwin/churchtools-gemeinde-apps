@@ -1459,9 +1459,17 @@ function speicherDemo(fall: string) {
     if (pfad === '/api/custommodules/16/customdatacategories') {
       if (methode === 'GET') return { status: 200, data: kategorien };
       const r = rumpf as { name: string; shorty: string };
+      // „Ablage anlegen“ (A17-6d): abgelehnt (401) oder Antwort verloren (503, die Ablage entsteht trotzdem).
+      const ppAnlegen = r.shorty === 'dienstplaner-propresenter' ? pp.anlegen : undefined;
+      if (ppAnlegen === 'abgelehnt')
+        return { status: 401, data: { message: 'Keine Berechtigung' } };
       const k = { id: naechste++, shorty: r.shorty, name: r.name };
       kategorien.push(k);
       werte.set(k.id, []);
+      if (ppAnlegen === 'unklar') {
+        pp.anlegen = undefined;
+        return { status: 503 };
+      }
       return { status: 201, data: k };
     }
     // Umbenennen (Z-K): `PUT` mit dem vollen Rumpf – ändert nur den Namen, wie in ChurchTools gemessen (14.12.2026).
@@ -1479,6 +1487,7 @@ function speicherDemo(fall: string) {
     if (!m) return undefined;
     const liste = werte.get(Number(m[1]));
     if (!liste) return { status: 404 };
+    if (Number(m[1]) === PP_DEMO_KATEGORIE && pp.unlesbar) return { status: 503 };
     if (Number(m[1]) === PP_DEMO_KATEGORIE) pp.tick(liste);
     if (methode === 'GET') return { status: 200, data: liste };
     if (methode === 'POST') {

@@ -313,6 +313,23 @@ describe('ProPresenter und Bildschirme', () => {
     );
   });
 
+  it('nicht eingerichtet (A17-6d): ohne Ablage „Brücke einrichten“, mit Ablage „Noch meldet sich keine Brücke“ – auch vor dem Schalter', () => {
+    const e = { ton: 'neutral' as const, text: 'Nicht eingerichtet' };
+    expect(
+      ppStand({
+        ablageFehler: false,
+        fehlt: { ablage: false },
+        schalter: null,
+        mitschalten: true,
+        etikett: e,
+      }),
+    ).toEqual({ text: 'Brücke einrichten', etikett: e });
+    expect(
+      ppStand({ ablageFehler: false, fehlt: { ablage: true }, schalter: null, mitschalten: true })
+        .text,
+    ).toBe('Noch meldet sich keine Brücke');
+  });
+
   it('Bildschirme: der feste Satz', () => {
     expect(BILDSCHIRME_STAND.text).toBe('Adresse für Bühne, Infoscreen oder ProPresenter');
   });

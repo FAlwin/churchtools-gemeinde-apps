@@ -549,6 +549,7 @@ function Dienstplaner() {
               {start && einstellungenSeite && (
                 <EinstellungenSeite
                   darfAendern={darfPlanen}
+                  darfEinrichten={start.kategorienAnlegen === true}
                   zeitzone={zeitzone}
                   ich={{ personId: start.ichId, name: start.vorname }}
                   dienstgruppen={start.dienstgruppen.map(({ id, name }) => ({ id, name }))}

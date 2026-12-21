@@ -67,6 +67,8 @@ function zeige(
   o: {
     bereich?: EinstellungenBereich | null;
     darfAendern?: boolean;
+    darfEinrichten?: boolean;
+    ablage?: PpAblage;
     lesen?: PpSchalterAnschluss['lesen'];
     speichern?: PpSchalterAnschluss['speichern'];
   } = {},
@@ -90,7 +92,8 @@ function zeige(
           fehler: null,
         })
       }
-      ppLesen={() => Promise.resolve(eineBruecke)}
+      ppLesen={() => Promise.resolve(o.ablage ?? eineBruecke)}
+      darfEinrichten={o.darfEinrichten}
       ppSchalter={{ lesen, speichern }}
     />,
   );
@@ -186,5 +189,33 @@ describe('EinstellungenSeite – ProPresenter kompakt (EO-3)', () => {
     const s = await schalter();
     expect(screen.queryByText('Ändern dürfen nur Planer.')).toBeNull();
     expect(s.parentElement?.textContent).not.toContain('springt „Jetzt“');
+  });
+});
+
+describe('EinstellungenSeite – ProPresenter einrichten (A17-6d)', () => {
+  const keineAblage: PpAblage = { kategorie: null, werte: [], jetzt: JETZT };
+
+  it('wer Kategorien anlegen darf, sieht die Zeile „ProPresenter“ auch ohne Brücke – mit „Nicht eingerichtet“', async () => {
+    zeige({ bereich: null, darfEinrichten: true, ablage: keineAblage });
+    const zeile = await screen.findByRole('button', { name: /^ProPresenter/ });
+    expect(zeile.textContent).toContain('Brücke einrichten');
+    expect(zeile.textContent).toContain('Nicht eingerichtet');
+  });
+
+  it('ohne das Recht gibt es die Zeile ohne Brücke nicht (wie bisher)', async () => {
+    zeige({ bereich: null, darfEinrichten: false, ablage: keineAblage });
+    await screen.findByRole('button', { name: /Live-Ansicht/ });
+    // Die Ablage ist gelesen (sofort aufgelöst) – erst danach zählt „keine Zeile“.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: /^ProPresenter/ })).toBeNull();
+  });
+
+  it('Unterseite mit Recht: Knopf „Ablage anlegen“; ohne Recht der Satz, wer helfen kann', async () => {
+    zeige({ darfEinrichten: true, ablage: keineAblage });
+    expect(await screen.findByRole('button', { name: 'Ablage anlegen' })).toBeTruthy();
+    cleanup();
+    zeige({ darfEinrichten: false, ablage: keineAblage });
+    expect(await screen.findByText(/Einrichten kann, wer in ChurchTools/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
   });
 });

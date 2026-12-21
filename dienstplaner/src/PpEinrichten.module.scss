@@ -1,0 +1,130 @@
+@use '@ui/design/mixins' as m;
+
+// „Brücke einrichten“ unter Einstellungen › ProPresenter (A17-6d, Entwurf `a17-6d-einrichten.html`, Variante A).
+
+.leise {
+  margin: 4px 0 8px;
+  color: var(--text2);
+  font-size: 14px;
+}
+
+.fehler {
+  margin: 6px 0 8px;
+  color: var(--red);
+  font-size: 14px;
+}
+
+// Die drei Schritte als eine Karte, je Schritt eine Zeile mit Nummer.
+.schritte {
+  @include m.card-list;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.schritt {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+
+  & + & {
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+}
+
+.nr {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface3);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ok {
+  background: var(--antwort-ja);
+  color: var(--green);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+
+  > b {
+    display: block;
+    font-size: 15px;
+  }
+
+  > small {
+    display: block;
+    margin: 2px 0 8px;
+    color: var(--text2);
+    font-size: 13px;
+  }
+}
+
+.zeile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.code {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+
+  // Am Handy bekäme die Zeile neben dem Knopf nur ~150 px – dort steht er darunter.
+  @media (max-width: 480px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.feld {
+  @include m.eingabefeld;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font-family: var(--mono, monospace);
+  font-size: 13px;
+  resize: none;
+}
+
+.hinweis {
+  margin: 0;
+  color: var(--text2);
+  font-size: 13px;
+}
+
+.link {
+  color: var(--blue-ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.klapp {
+  @include m.card-list;
+  margin: 8px 0 12px;
+}
+
+.klappKopf {
+  width: 100%;
+}
+
+.klappInhalt {
+  padding: 4px 14px 14px;
+}

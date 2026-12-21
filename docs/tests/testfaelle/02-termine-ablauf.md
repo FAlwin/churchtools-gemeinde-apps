@@ -1764,10 +1764,10 @@ Konto, das plant, und eines, das nicht plant. **Nichts davon auf der Live-Instan
 **Das muss passieren:** Ist eine Brücke eingerichtet, sieht jeder je ProPresenter-Rechner, ob sie sich meldet und was sie mit der
 Playlist macht. Den Schalter „ProPresenter schaltet die Live-Ansicht mit“ sehen alle, ändern dürfen ihn nur Planer.
 
-1. **Nicht eingerichtet** (Demo `&pp=keine`, oder eine Instanz ohne Ablage): In der Übersicht „Einstellungen“ gibt es **keine**
-   Zeile „ProPresenter“.
+1. **Nicht eingerichtet** (Demo `&pp=keine` mit `?demo=mitglied`, oder eine Instanz ohne Ablage, Konto ohne „Kategorien
+   erstellen“): In der Übersicht „Einstellungen“ gibt es **keine** Zeile „ProPresenter“ (mit dem Recht: TF-ABLAUF-75).
 2. **Verbunden:** In der Übersicht steht bei „ProPresenter“ das grüne Etikett **„Verbunden“**; die Unterseite (`#/einstellungen/propresenter`) zeigt es ebenso; je Rechner eine Karte „Name · ProPresenter 22“,
-   darunter „meldet sich · vor 20 s · Brücke 0.1.0“ und die Zeile zur Playlist („abgeglichen … · gleicht bis zum Beginn von selbst ab“).
+   darunter „meldet sich · vor 20 s · Brücke 1.0.0“ und die Zeile zur Playlist („abgeglichen … · gleicht bis zum Beginn von selbst ab“).
 3. **Pausiert** (Live läuft): Etikett am Rechner **„pausiert“** (blau), die Zeile sagt „Abgleich pausiert – die Live-Ansicht läuft.
    N Änderungen warten (Knopf in der Live-Ansicht).“
 4. **Meldet sich nicht** (Brücke beenden oder Demo `&pp=weg`; nach 5 Min): Abschnitt-Etikett rot **„Meldet sich nicht“**, am Rechner
@@ -2227,5 +2227,40 @@ den Schlüssel auf diesem Rechner.
 - **Betrifft:** `shared/ct/liveAgenda.ts`, `shared/dienstplan/plan.ts`, `shared/dienstplan/liveEinstellungen.ts`, `dienstplaner/src/LiveAbschnitt.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/useBetriebsart.ts`
 - **Automatisiert:** ja – `shared/ct/liveAgenda.test.ts` (`darfLiveLeiten`, `darfLiveSteuernMit`), `shared/dienstplan/plan.test.ts` (Spalte `liveLeitung`), `shared/dienstplan/liveEinstellungen.test.ts` (alter Wert = an, aus bleibt aus), `dienstplaner/src/EinstellungenSeite.test.tsx` (Schalter, beide Felder gespeichert), `dienstplaner/src/LiveAnsicht.test.tsx` (Leitung mit Schalter an/aus); von Hand bleiben echte Rechte in ChurchTools und das Schreiben des Live-Verlaufs durch ein nicht eingeteiltes Konto
 - **Historie:** 21.12.2026 (Alwin: „nervt beim Testen“ – Leitungen und Organisatoren sollen ohne Einteilung weiterklicken)
+
+</details>
+
+### TF-ABLAUF-75 · Dienstplaner: ProPresenter-Brücke einrichten (Ablage anlegen, Zeile, „Neue Version“)
+
+**Das brauchst du:** Die Demo (`?demo&pp=keine`, `leer`, `alt`, `abgelehnt`, `unklar`, `unlesbar`; ohne Recht
+`?demo=mitglied&pp=keine`) – oder die Test-Instanz **ohne** Ablage „Dienstplaner: ProPresenter“, ein Admin-Konto und ein Konto
+ohne „Kategorien erstellen“. **Die Test-Instanz nur mit Alwins Ja (legt dort eine Kategorie an), nie die Live-Instanz.**
+
+**Das muss passieren:** Wer beim Dienstplaner Kategorien erstellen darf, richtet die Brücke unter Einstellungen › ProPresenter in
+drei Schritten ein; der Dienstplaner legt nur die Ablage an, setzt keine Rechte und legt nichts doppelt an.
+
+1. **Mit Recht, keine Ablage** (`&pp=keine`): Übersicht zeigt „ProPresenter · Brücke einrichten · **Nicht eingerichtet**“. Unterseite:
+   drei Schritte – „Ablage in ChurchTools“ mit **„Ablage anlegen“**, die Zeile zum Kopieren (Mac vorgewählt, unter Windows Windows),
+   „Auf der Seite der Brücke anmelden“ mit **„Anleitung: ProPresenter-Brücke ↗“**.
+2. **Ablage anlegen** → kurz „Wird angelegt …“, dann ✓ und „angelegt“, darüber „Die Ablage ist da. Noch meldet sich keine
+   Brücke.“ In ChurchTools gibt es genau **eine** Kategorie `dienstplaner-propresenter`, Rechte daran unverändert.
+3. **Kopieren** → „Kopiert“; die Zeile ist wörtlich die aus `DIENSTPLANER.md`. **Windows** umschalten → PowerShell-Zeile.
+4. **Abgelehnt** (`&pp=abgelehnt`): rot „Nicht angelegt – …“, Knopf „Nochmal versuchen“.
+5. **Unklar** (`&pp=unklar`): rot „Ob die Ablage angelegt wurde, ist unklar …“; **Nochmal versuchen** → „angelegt“, es entsteht
+   keine zweite Ablage.
+6. **Nicht lesbar** (`&pp=unlesbar`): nur die Fehlermeldung, **kein** Knopf zum Anlegen.
+7. **Ohne Recht** (`?demo=mitglied&pp=keine`): Satz „… Einrichten kann, wer in ChurchTools beim Dienstplaner „Kategorien
+   erstellen“ darf …“ und der Link zur Anleitung, kein Knopf, keine Zeile.
+8. **Neue Version** (`&pp=alt`, Brücke 0.9.0): am Rechner blau „Neue Version“ und „Brücke 1.0.0 ist da …“; unten „Brücke
+   aktualisieren“ **aufgeklappt** mit der Zeile. Bei aktueller Brücke (`&pp=verbunden`) heißt die Zeile „Brücke einrichten oder
+   aktualisieren“ und ist zu.
+9. **Handy** (390 px): der Knopf „Kopieren“ steht unter der Zeile, nichts ragt rechts heraus.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/propresenter/einrichten.ts`, `dienstplaner/src/PpEinrichten.tsx`, `dienstplaner/src/ProPresenterAbschnitt.tsx`, `dienstplaner/src/EinstellungenSeite.tsx`, `dienstplaner/src/ladePropresenter.ts`, `dienstplaner/src/usePpAblage.ts`, `dienstplaner/src/ppLage.ts`, `dienstplaner/src/start.ts`
+- **Automatisiert:** ja – `shared/propresenter/einrichten.test.ts` (anlegen, schon da, kein Doppel, Lesefehler ohne Schreiben, Nachlesen, Versionsvergleich, Wächter Version/Zeilen), `dienstplaner/src/PpEinrichten.test.tsx` (mit/ohne Recht, abgelehnt/unklar, Lesefehler, Neue Version), `dienstplaner/src/usePpAblage.test.ts` (Takt startet nach dem Anlegen neu), `dienstplaner/src/EinstellungenSeite.propresenter.test.tsx` (Zeile in der Übersicht nur mit Recht); von Hand bleiben echte Rechte in ChurchTools und das Anlegen in der Test-Instanz
+- **Historie:** 21.12.2026, Bauplan Dienstplaner A17-6d, Entwurf `dienstplaner-planung/entwurf/a17-6d-einrichten.html` (Variante A; Alwin: Zeile bei „Neue Version“ nur, wer Kategorien anlegen darf); Demo am PC und Handy durchgesehen
 
 </details>

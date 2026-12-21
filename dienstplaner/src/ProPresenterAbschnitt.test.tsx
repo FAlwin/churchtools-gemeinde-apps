@@ -8,6 +8,7 @@ import type { PpAblage } from './ladePropresenter';
 import { ProPresenterAbschnitt } from './ProPresenterAbschnitt';
 import { ppEtikett, ppLage, ppZeigen } from './ppLage';
 import { usePpAblage } from './usePpAblage';
+import { EINRICHTEN_OHNE_RECHT } from './propresenterTexte';
 
 vi.mock('./ladeEntwuerfe', () => ({ port: {}, modulId: () => Promise.resolve(16) }));
 
@@ -69,21 +70,23 @@ describe('ProPresenterAbschnitt', () => {
   it('nicht eingerichtet (keine Ablage): der Satz, keine Zeile in der Übersicht', async () => {
     const lesen = vi.fn(() => Promise.resolve(ablage([], null)));
     zeige(lesen);
-    expect(await screen.findByText('ProPresenter ist hier nicht eingerichtet.')).toBeTruthy();
+    expect(await screen.findByText(EINRICHTEN_OHNE_RECHT)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Anleitung/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
     expect(screen.getByTestId('zeile').textContent).toBe('nein');
   });
 
   it('Ablage da, aber noch keine Brücke gemeldet: derselbe Satz, keine Zeile', async () => {
     const lesen = vi.fn(() => Promise.resolve(ablage([])));
     zeige(lesen);
-    expect(await screen.findByText('ProPresenter ist hier nicht eingerichtet.')).toBeTruthy();
+    expect(await screen.findByText(EINRICHTEN_OHNE_RECHT)).toBeTruthy();
     expect(screen.getByTestId('zeile').textContent).toBe('nein');
   });
 
   it('ein Lesefehler steht da – er ist kein „nicht eingerichtet“, die Zeile gibt es', async () => {
     zeige(() => Promise.reject(new ApiError(503, 'weg')));
     expect((await screen.findByRole('alert')).textContent).toContain('antwortet gerade nicht');
-    expect(screen.queryByText('ProPresenter ist hier nicht eingerichtet.')).toBeNull();
+    expect(screen.queryByText(EINRICHTEN_OHNE_RECHT)).toBeNull();
     expect(screen.getByTestId('zeile').textContent).toBe('ja');
   });
 

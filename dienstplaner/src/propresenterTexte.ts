@@ -216,3 +216,63 @@ export const PP_ERKLAERUNG: readonly ErklaerungPunkt[] = [
     text: 'Geht ein Eintrag mit Inhalt (Lied, Folien) live, springt „Jetzt“ auf seinen Punkt. Leere Platzhalter schalten nicht.',
   },
 ];
+
+// ── Brücke einrichten (A17-6d, Entwurf `a17-6d-einrichten.html`, Variante A) ────────────────────────────────────────────
+
+/** Wer die Brücke nicht einrichten darf, liest, wer helfen kann. */
+export const EINRICHTEN_OHNE_RECHT =
+  'ProPresenter ist hier noch nicht eingerichtet. Einrichten kann, wer in ChurchTools beim Dienstplaner „Kategorien erstellen“ darf – meist die Verwaltung der Gemeinde.';
+
+/** Neue Version, aber kein Recht zum Einrichten (Entscheidung Alwin 21.12.2026: die Zeile sehen nur, wer einrichten darf). */
+export const AKTUALISIEREN_OHNE_RECHT =
+  'Aktualisieren kann, wer in ChurchTools beim Dienstplaner „Kategorien erstellen“ darf – meist die Verwaltung der Gemeinde.';
+
+export const EINRICHTEN_ANLEITUNG = 'Anleitung: ProPresenter-Brücke';
+
+export const SCHRITT_ABLAGE = {
+  titel: 'Ablage in ChurchTools',
+  text: 'Legt beim Dienstplaner die Kategorie „Dienstplaner: ProPresenter“ an. Darin meldet sich die Brücke. Rechte setzt der Dienstplaner nicht – welche das Konto der Brücke braucht, steht in der Anleitung.',
+  knopf: 'Ablage anlegen',
+  laeuft: 'Wird angelegt …',
+  erledigt: 'angelegt',
+  nochmal: 'Nochmal versuchen',
+};
+
+export const SCHRITT_ZEILE = {
+  titel: 'Brücke auf dem ProPresenter-Rechner',
+  text: 'Zeile kopieren und dort einfügen.',
+};
+
+export const SCHRITT_ANMELDEN = {
+  titel: 'Auf der Seite der Brücke anmelden',
+  text: 'Die Seite öffnet sich von selbst. Dort mit dem Konto „ProPresenter“ anmelden – welche Rechte es braucht, steht in der Anleitung.',
+};
+
+/** Der Satz über den Schritten. */
+export const einrichtenSatz = (ablage: boolean): string =>
+  ablage
+    ? 'Die Ablage ist da. Noch meldet sich keine Brücke.'
+    : 'ProPresenter ist hier noch nicht eingerichtet. Drei Schritte:';
+
+/** Was nach einem Fehler beim Anlegen dasteht: abgelehnt = nichts geändert; sonst ist unklar, ob sie entstanden ist. */
+export function anlegenFehlerText(abgelehnt: boolean, meldung: string): string {
+  return abgelehnt
+    ? `Nicht angelegt – ${meldung}`
+    : `Ob die Ablage angelegt wurde, ist unklar: ${meldung} „Nochmal versuchen“ prüft zuerst und legt nichts doppelt an.`;
+}
+
+/** Unter der Zeile: wo man sie einfügt, je System. */
+export const zeileHinweis = (system: 'mac' | 'windows', version: string): string =>
+  `${
+    system === 'mac'
+      ? 'Auf dem ProPresenter-Rechner im Terminal einfügen – nicht über den Browser laden, der Mac sperrt die Datei sonst.'
+      : 'Auf dem ProPresenter-Rechner in PowerShell einfügen – kein Administrator nötig.'
+  } Richtet Brücke ${version} ein und startet sie bei jeder Anmeldung von selbst. Dieselbe Zeile aktualisiert eine ältere Brücke.`;
+
+/** Die zusammengeklappte Zeile unter den Rechnern. */
+export const einrichtenKlappTitel = (veraltet: boolean): string =>
+  veraltet ? 'Brücke aktualisieren' : 'Brücke einrichten oder aktualisieren';
+
+/** In der Karte eines Rechners mit älterer Brücke. */
+export const neueVersionSatz = (version: string): string =>
+  `Brücke ${version} ist da – auf diesem Rechner die Zeile unten noch einmal ausführen. Anmeldung und Einstellungen bleiben.`;

@@ -44,7 +44,7 @@ export const ppZeigen = (l: PpLage, darfEinrichten = false): boolean =>
 export const ppEtikett = (
   l: PpLage,
   darfEinrichten = false,
-  pruefbar = true,
+  pruefbar = false,
 ): { ton: EtikettTon; text: string } | undefined => {
   if (l.art === 'rechner') return abschnittEtikett(l.rechner.map((x) => x.zustand));
   if (l.art === 'fehlt' && darfEinrichten)

@@ -92,7 +92,7 @@ type Anlegen = { art: 'ruhe' } | { art: 'laeuft' } | { art: 'fehler'; text: stri
  */
 export function PpEinrichtenSchritte({
   ablage,
-  pruefbar = true,
+  pruefbar,
   anlegen,
   angelegt,
 }: {
@@ -101,7 +101,7 @@ export function PpEinrichtenSchritte({
    * Lässt sich „keine Ablage zu sehen“ als „fehlt“ lesen? Nur mit „Berechtigungen verwalten“ (Einrichtungs-Bauplan, Regel 3) –
    * ohne Sichtrecht liefert ChurchTools eine leere Liste, ein Anlegen machte dann eine zweite Ablage. Sonst: kein Knopf.
    */
-  pruefbar?: boolean;
+  pruefbar: boolean;
   anlegen: () => Promise<PpAblage>;
   angelegt: (a: PpAblage) => void;
 }) {

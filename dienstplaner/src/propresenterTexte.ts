@@ -256,7 +256,7 @@ export const ABLAGE_NICHT_PRUEFBAR =
   'Ob die Ablage fehlt oder du sie nur nicht sehen darfst, lässt sich ohne „Berechtigungen verwalten“ nicht prüfen – darum legt der Dienstplaner hier nichts an. Bitte jemanden mit diesem Recht (meist die Verwaltung der Gemeinde), sie anzulegen.';
 
 /** Der Satz über den Schritten. */
-export const einrichtenSatz = (ablage: boolean, pruefbar = true): string =>
+export const einrichtenSatz = (ablage: boolean, pruefbar: boolean): string =>
   ablage
     ? 'Die Ablage ist da. Noch meldet sich keine Brücke.'
     : pruefbar

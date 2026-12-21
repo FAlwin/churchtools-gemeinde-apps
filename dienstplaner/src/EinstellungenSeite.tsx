@@ -98,7 +98,7 @@ interface Props {
   darfEinrichten?: boolean;
   /**
    * „Berechtigungen verwalten“ (`start.verwalten`): Nur damit gilt „keine Ablage zu sehen“ als „fehlt“ und „Ablage anlegen“ steht
-   * da – sonst „nicht prüfbar“ (Einrichtungs-Bauplan, Regel 3). Fehlt es (Tests), gilt „ja“.
+   * da – sonst „nicht prüfbar“ (Einrichtungs-Bauplan, Regel 3). Fehlt es, gilt „nein“ – sicher: lieber kein Knopf als eine zweite Ablage.
    */
   ablagePruefbar?: boolean;
   /** Nur für Tests: wie die Ablage angelegt wird (sonst `ppAblageAnlegen`). */
@@ -156,7 +156,7 @@ export function EinstellungenSeite({
   ppLesen,
   ppSchalter,
   darfEinrichten = false,
-  ablagePruefbar = true,
+  ablagePruefbar = false,
   // Erst beim Anlegen nachschlagen (Tests ersetzen `ladePropresenter` ohne diese Funktion).
   ppAnlegen = () => ppAblageAnlegen(),
   zauber: zauberAnschluss,

@@ -198,7 +198,7 @@ describe('EinstellungenSeite – ProPresenter einrichten (A17-6d)', () => {
   const keineAblage: PpAblage = { kategorie: null, werte: [], jetzt: JETZT };
 
   it('wer Kategorien anlegen darf, sieht die Zeile „ProPresenter“ auch ohne Brücke – mit „Nicht eingerichtet“', async () => {
-    zeige({ bereich: null, darfEinrichten: true, ablage: keineAblage });
+    zeige({ bereich: null, darfEinrichten: true, ablagePruefbar: true, ablage: keineAblage });
     const zeile = await screen.findByRole('button', { name: /^ProPresenter/ });
     expect(zeile.textContent).toContain('Brücke einrichten');
     expect(zeile.textContent).toContain('Nicht eingerichtet');
@@ -213,7 +213,7 @@ describe('EinstellungenSeite – ProPresenter einrichten (A17-6d)', () => {
   });
 
   it('Unterseite mit Recht: Knopf „Ablage anlegen“; ohne Recht der Satz, wer helfen kann', async () => {
-    zeige({ darfEinrichten: true, ablage: keineAblage });
+    zeige({ darfEinrichten: true, ablagePruefbar: true, ablage: keineAblage });
     expect(await screen.findByRole('button', { name: 'Ablage anlegen' })).toBeTruthy();
     cleanup();
     zeige({ darfEinrichten: false, ablage: keineAblage });
@@ -222,11 +222,18 @@ describe('EinstellungenSeite – ProPresenter einrichten (A17-6d)', () => {
   });
 
   it('Kategorien anlegen, aber ohne „Berechtigungen verwalten“: „Nicht prüfbar“, kein Knopf (Regel 3)', async () => {
+    // Fehlt die Angabe, gilt sie als „nein“ (sicher) – auch das zählt hier: erst ausdrücklich, dann weggelassen.
     zeige({ darfEinrichten: true, ablagePruefbar: false, ablage: keineAblage });
     expect(
       await screen.findByText(/lässt sich ohne „Berechtigungen verwalten“ nicht prüfen/),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
     expect(screen.getAllByText('Nicht prüfbar').length).toBeGreaterThan(0);
+    cleanup();
+    zeige({ darfEinrichten: true, ablage: keineAblage });
+    expect(
+      await screen.findByText(/lässt sich ohne „Berechtigungen verwalten“ nicht prüfen/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
   });
 });

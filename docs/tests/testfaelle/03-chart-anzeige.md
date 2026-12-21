@@ -698,14 +698,18 @@ Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinwe
    nicht („Wie im Text“).
 3. Lied-Menü → **Mehr ›** → unter „Auf meinem Blatt“ „Mit Ablaufhinweis“ → das Menü schließt, das Blatt zeigt sofort oben
    „Ablauf …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
-   Wiederholungen ausgeschrieben. In Einstellungen steht unter **Eigener Ablauf** dieselbe Wahl. Mit einem Konto ohne
-   Bearbeiten-Recht ist **Mehr › Auf meinem Blatt** genauso da.
+   Wiederholungen ausgeschrieben. Mit einem Konto ohne Bearbeiten-Recht ist **Mehr › Auf meinem Blatt** genauso da.
+   3a. **Je Lied (18.12.2026):** Ein zweites Lied mit eigenem Ablauf öffnen → es steht weiter nach der Vorgabe aus
+   Einstellungen (hier „Wie im Text“), nicht nach der Wahl am ersten Lied. Einstellungen → **Eigener Ablauf** → „Wie
+   gesungen“ → das zweite Lied folgt, das erste bleibt bei seiner eigenen Wahl. Am ersten Lied **Mehr › Auf meinem Blatt ›
+   Vorgabe** (darunter „Wie gesungen – aus Einstellungen“) → es folgt wieder der Vorgabe. Im Ablauf mit beiden Liedern
+   zeigt jedes Blatt seine eigene Wahl.
 4. „Als PDF teilen“ und im Termin „Teilen“ → beide PDFs folgen der Wahl (alle drei Stufen einmal ansehen).
 5. Am **Original** des Lieds **Ablauf ändern** öffnen → zusätzlich ein Feld „Name der neuen Version“; ohne Namen ist
    **Als Version speichern** grau. Vorher am Original eine andere Tonart wählen (z. B. D). Namen eintragen, speichern →
    das Blatt wechselt auf die neue Version, in derselben Tonart (D); das Original bleibt unverändert.
 6. Mit einem Konto ohne Bearbeiten-Recht: Auf der Seite Ablauf fehlt **Ablauf ändern …** (und **Bearbeiten ›** fehlt ganz).
-7. Am zweiten Gerät mit demselben Konto: **Eigener Ablauf** steht wie auf dem ersten. Wer den früheren Schalter
+7. Am zweiten Gerät mit demselben Konto: **Eigener Ablauf** und die Wahl je Lied stehen wie auf dem ersten. Wer den früheren Schalter
    „Eigenen Ablauf zeigen“ eingeschaltet hatte, landet auf „Wie gesungen“.
 8. **Handy:** Schritte 2 und 3 – das Fenster passt auf den Bildschirm, die Kärtchen lassen sich mit dem Finger ziehen.
 
@@ -716,7 +720,8 @@ Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinwe
 - **Automatisiert:** weitgehend – `chordPdf.test.ts` (alle drei Stufen, vertippter Flow ohne Wegweiser),
   `chartPdfOptions.test.ts` (Bildschirm-/Teilen-Weg und Ablauf-PDF-Weg bis zum fertigen Blatt, alle drei Stufen),
   `liedPdf.test.ts` (Teilen trägt die Auswahl), `useChartStream.test.ts` (Umschalten baut neu),
-  `eigenerAblauf.test.ts` (Konto-Schlüssel, alter Wert „an“ = Wie gesungen, Neu-Rendern), `AblaufFenster.test.tsx` (Flow-Zeile von `flowSetzen` auf
+  `eigenerAblauf.test.ts` (Konto-Schlüssel, alter Wert „an“ = Wie gesungen, Neu-Rendern; je Lied: Wahl vor Vorgabe,
+  „Vorgabe“ nimmt sie heraus, Schlüssel `worship_ablauf_<Lied>`), `useChartStream.test.ts` auch: Wahl an EINEM Lied baut neu, `AblaufFenster.test.tsx` (Flow-Zeile von `flowSetzen` auf
   dem gespeicherten Text, Original → neue Version mit Namen, Fehler bleibt im Fenster), `useChartEditor.test.ts`
   (neue Version mit gleichem Text nimmt Tonart und Abschnitte mit), `SongMenu.test.tsx`
   (Eintrag nur mit Recht und bei Akkorden), `PdfPreview.test.tsx` (Editor-Vorschau immer mit Ablauf). Von Hand
@@ -724,7 +729,8 @@ Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinwe
 - **Historie:** #1216 (Alwin 28.11.2026: Standard „wie im Text“, Kopfzeile + Umsortierung nur zusammen und persönlich;
   Recht wie der Editor, am Original neue Version, Entwurf freigegeben 30.11.2026; drei Stufen „Wie im Text / Mit
   Ablaufhinweis / Wie gesungen“ statt Schalter, Alwin 30.11.2026). Anmerkungen, die auf dem
-  umsortierten Blatt gezeichnet wurden, sitzen nur bei „Wie gesungen“ an der richtigen Stelle – von Alwin in Kauf genommen
+  umsortierten Blatt gezeichnet wurden, sitzen nur bei „Wie gesungen“ an der richtigen Stelle – von Alwin in Kauf genommen.
+  Wahl je Lied mit Vorgabe aus Einstellungen: Alwin 18.12.2026 („bei einem wie gesungen, beim anderen wie im Text“)
 
 </details>
 

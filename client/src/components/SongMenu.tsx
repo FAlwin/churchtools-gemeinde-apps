@@ -10,7 +10,7 @@
  *   „Arrangement & Version“; nur eine Auskunft, wenn es dort nichts zu wählen gibt). Am Handy steht Arrangement unter
  *   Tonart und Kapo über die volle Breite.
  * - **Ablauf** als Kürzel-Leiste – ein Tipp springt beim Scrollen zum Teil (`ablaufChips`). „Mehr ›“ öffnet die Seite
- *   „Ablauf“: dort „Auf meinem Blatt“ (persönlich, wie in Einstellungen) und **„Ablauf ändern …“ – nur hier** (#1216; bis
+ *   „Ablauf“: dort „Auf meinem Blatt“ (persönlich, je Lied; sonst die Vorgabe aus Einstellungen) und **„Ablauf ändern …“ – nur hier** (#1216; bis
  *   OS5 unter „Bearbeiten“). Ohne eigenen Ablauf heißt die Leiste „Teile · kein eigener Ablauf“, die Seite bietet
  *   „Ablauf anlegen …“.
  * - **Anzeige** als eine Reihe mit ALLEN Arten des Lieds: Akkorde & Text · Nur Text · je Datei (PDF/Bild). Bis OS5 lagen
@@ -39,8 +39,8 @@ import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
 import { parseChordPro, parseMetadata } from '@shared/lieder/chordpro';
 import { versionText } from '../utils/songVersions';
-import { ABLAUF_ANZEIGEN, setAblaufAnzeige } from '../utils/eigenerAblauf';
-import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
+import { ABLAUF_ANZEIGEN, setAblaufJeLied } from '../utils/eigenerAblauf';
+import { useAblaufJeLied, useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import { ablaufChips } from '../utils/teilFuerTeil';
 import styles from './SongMenu.module.scss';
 
@@ -205,7 +205,10 @@ export function SongMenu({
   const [eigeneSeite, setEigeneSeite] = useState<Seite>('start');
   const seite = gehalteneSeite ?? eigeneSeite;
   const setSeite = onSeite ?? setEigeneSeite;
-  const ablaufAnzeige = useEigenerAblauf();
+  // Was DIESES Blatt zeigt (eigene Wahl, sonst Vorgabe), die eigene Wahl allein und die Vorgabe aus Einstellungen.
+  const ablaufAnzeige = useEigenerAblauf(song.id);
+  const ablaufEigene = useAblaufJeLied(song.id);
+  const ablaufVorgabe = useEigenerAblauf();
   /**
    * Jede Auswahl schließt das Menü – siehe Kopfkommentar.
    *
@@ -263,18 +266,30 @@ export function SongMenu({
           <>
             <Gruppe titel="Dieses Lied">{leiste}</Gruppe>
             <Gruppe titel="Auf meinem Blatt">
+              {/* Je Lied (Alwin, 18.12.2026, #1406): „Vorgabe“ folgt Einstellungen „Eigener Ablauf“, die drei Stufen
+                  gelten nur für dieses Lied. */}
+              <Zeile
+                an={ablaufEigene === null}
+                onClick={pick(() => setAblaufJeLied(song.id, null))}
+              >
+                Vorgabe
+                <span className={styles.unterzeile}>
+                  {ABLAUF_ANZEIGEN.find((a) => a.value === ablaufVorgabe)?.label} – aus
+                  Einstellungen
+                </span>
+              </Zeile>
               {ABLAUF_ANZEIGEN.map((a) => (
                 <Zeile
                   key={a.value}
-                  an={a.value === ablaufAnzeige}
-                  onClick={pick(() => setAblaufAnzeige(a.value))}
+                  an={a.value === ablaufEigene}
+                  onClick={pick(() => setAblaufJeLied(song.id, a.value))}
                 >
                   {a.label}
                 </Zeile>
               ))}
               <p className={styles.hinweis}>
-                Nur für dich, auf allen deinen Geräten – dieselbe Wahl wie in Einstellungen „Eigener
-                Ablauf“.
+                Gilt nur für dieses Lied – nur für dich, auf allen deinen Geräten. Für alle anderen
+                Lieder gilt die Vorgabe aus Einstellungen „Eigener Ablauf“.
               </p>
             </Gruppe>
             {mitBearbeiten && (

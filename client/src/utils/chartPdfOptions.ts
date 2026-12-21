@@ -36,8 +36,9 @@ export function pdfOptionsForSong(
     displayKey: targetKey,
     logo,
     // Persönliche Auswahl „Eigener Ablauf“ (#1216) – hier und nur hier: Bildschirm, „Als PDF teilen“ und Ablauf-PDF laufen alle
-    // durch diese Funktion. Wer ein Blatt baut, ohne hier vorbeizukommen, zeigt den eigenen Ablauf nicht.
-    eigenerAblauf: ablaufAnzeige(),
+    // durch diese Funktion. Wer ein Blatt baut, ohne hier vorbeizukommen, zeigt den eigenen Ablauf nicht. Je Lied
+    // (18.12.2026): die Wahl für dieses Lied, sonst die Vorgabe aus Einstellungen.
+    eigenerAblauf: ablaufAnzeige(song.id),
     // Ebenso persönlich (#1221): wie der Ablauf im Kopf geschrieben wird (Dezent / Kürzel / Groß).
     ablaufSchrift: ablaufSchrift(),
   };

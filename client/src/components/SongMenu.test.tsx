@@ -246,15 +246,31 @@ describe('SongMenu – Ablauf der GEZEIGTEN Version (#1216)', () => {
 });
 
 describe('SongMenu – Seite „Ablauf“ (OS5: „Ablauf ändern“ nur hier)', () => {
-  it('eigener Ablauf: „Auf meinem Blatt“ wirkt sofort und schließt – kein Speichern', async () => {
-    const { ablaufAnzeige } = await import('../utils/eigenerAblauf');
+  it('eigener Ablauf: „Auf meinem Blatt“ gilt sofort NUR für dieses Lied und schließt – kein Speichern', async () => {
+    const { ablaufAnzeige, ablaufJeLied } = await import('../utils/eigenerAblauf');
     const h = setup({ song: MIT_FLOW(), canEdit: false });
     tippe('Mehr ›');
     expect(screen.getByRole('dialog').textContent).toContain('Auf meinem Blatt');
     fireEvent.click(screen.getByText('Mit Ablaufhinweis'));
-    expect(ablaufAnzeige()).toBe('hinweis');
+    expect(ablaufJeLied(7)).toBe('hinweis');
+    expect(ablaufAnzeige(7)).toBe('hinweis');
+    expect(ablaufAnzeige()).toBe('text'); // die Vorgabe für alle anderen Lieder bleibt (#1406)
     expect(h.onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Speichern')).toBeNull();
+  });
+
+  it('„Vorgabe“ zeigt die Wahl aus Einstellungen und nimmt die eigene Wahl heraus (#1406)', async () => {
+    const { ablaufJeLied, setAblaufJeLied, setAblaufVorgabe } =
+      await import('../utils/eigenerAblauf');
+    setAblaufVorgabe('gesungen');
+    setAblaufJeLied(7, 'text');
+    setup({ song: MIT_FLOW(), canEdit: false });
+    tippe('Mehr ›');
+    expect(screen.getByText('Vorgabe').closest('button')?.textContent).toContain(
+      'Wie gesungen – aus Einstellungen',
+    );
+    fireEvent.click(screen.getByText('Vorgabe'));
+    expect(ablaufJeLied(7)).toBeNull();
   });
 
   it('„Ablauf ändern …“ nur mit Recht – öffnet das Fenster und schließt', () => {

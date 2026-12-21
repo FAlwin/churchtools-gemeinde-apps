@@ -137,6 +137,11 @@ export function useTextEingabe({
     // noch innerhalb der Tipp-Geste → iOS öffnet die Tastatur.
     flushSync(() => d.placeText(fx, fy, e.clientX, e.clientY));
     focusEditor(slot);
+    // Maus (und Stift): Nach dem `pointerdown` schickt der Browser noch ein `mousedown` – dessen Standard nimmt dem
+    // eben fokussierten Feld den Fokus wieder, das leere Feld wird verworfen (21.12.2026, am PC im Scroll-Modus kein Text
+    // möglich). `preventDefault` hier unterdrückt dieses `mousedown`; der Klick selbst kommt weiter. Bei Fingern nicht
+    // nötig und nicht angefasst – dort hängt die iOS-Tastatur an genau dieser Geste.
+    if (e.pointerType !== 'touch') e.preventDefault();
   }
 
   // Zieh-Knopf am Auswahlrahmen: Größe des ausgewählten Textes per Ziehen ändern.

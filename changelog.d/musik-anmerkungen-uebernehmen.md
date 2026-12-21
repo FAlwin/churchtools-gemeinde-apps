@@ -8,7 +8,7 @@
   das Übernehmen zurücknehmen; zurechtschieben geht mit dem Lasso. Anmerkungen von einer Datei werden aufs
   Akkordblatt eingepasst.
 - **Nach „Ablauf ändern“ am Original** entsteht eine neue Version, die Anmerkungen bleiben am Original. Die Meldung
-  danach bietet jetzt „Übernehmen …“ an.
+  danach bietet jetzt „Übernehmen …“ an und bleibt stehen, bis man „Übernehmen …“ oder „Schließen“ antippt.
 
 ### Intern (Musik-App)
 

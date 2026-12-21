@@ -84,13 +84,15 @@ sichtbar. Nach Schritt 5 steht der Text fest an seiner Stelle.
 3. **Weit unten** auf eine freie Stelle der Seite tippen.
 4. „Einsatz Bass" eintippen.
 5. Neben den Text tippen, um ihn zu übernehmen.
+6. **Am PC mit der Maus** (Chrome) dasselbe einmal beim **Blättern** und einmal im **Scroll-Modus** (Einstellungen ›
+   Liedansicht: Scrollen): Ein Klick mit dem **T** öffnet das Feld mit Cursor, der getippte Text bleibt stehen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/components/PageTextLayer.tsx`, `client/src/hooks/useKeyboardInsets.ts`, `client/src/components/PageDeck.tsx`
-- **Automatisiert:** teilweise – `client/src/components/PageTextLayer.test.tsx`
-- **Historie:** #207
+- **Betrifft:** `client/src/components/PageTextLayer.tsx`, `client/src/hooks/useKeyboardInsets.ts`, `client/src/components/PageDeck.tsx`, `client/src/hooks/useTextEingabe.ts`
+- **Automatisiert:** teilweise – `client/src/components/PageTextLayer.test.tsx`, `client/src/hooks/useTextEingabe.test.tsx` (Maus unterdrückt das folgende `mousedown`)
+- **Historie:** #207; 21.12.2026 – am PC im Scroll-Modus verschwand das Textfeld sofort wieder (Schritt 6)
 
 </details>
 
@@ -391,7 +393,9 @@ werden nie stillschweigend überschrieben, die Quelle bleibt unverändert.
    und übernehmen: Jetzt erscheint die Wahl **Dazulegen | Ersetzen**, vorausgewählt Dazulegen. Dazulegen: beides steht
    da. Die Quelle (Original) ist unverändert.
 6. Am **Original** im Lied-Menü › Ablauf › „Ablauf ändern …“ speichern: Die Meldung sagt, dass die Anmerkungen am
-   Original liegen, und bietet **„Übernehmen …“** an. Antippen: Die Rückfrage öffnet direkt mit dem Original.
+   Original liegen, und bietet **„Übernehmen …“** und **„Schließen“** an. Sie verschwindet **nicht von selbst** (eine
+   Minute warten). Antippen: Die Rückfrage öffnet direkt mit dem Original. Ein zweites Mal mit **Schließen**: Die
+   Meldung ist weg, sonst ändert sich nichts.
 7. Im **Scroll-Modus** (Einstellungen › Liedansicht: Scrollen) dasselbe einmal: Die Anmerkungen stehen danach auch auf
    der langen Seite.
 8. Ein zweites Gerät öffnen: Übernommene Anmerkungen auf einem Akkordblatt sind dort ebenfalls da (Konto).
@@ -399,7 +403,7 @@ werden nie stillschweigend überschrieben, die Quelle bleibt unverändert.
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/components/AnmerkungenUebernehmenFenster.tsx`, `client/src/hooks/useAnmerkungenUebernehmen.ts`, `client/src/utils/anmerkungenUebernehmen.ts`, `client/src/services/annotations.ts`, `client/src/utils/chartPageKeys.ts`, `client/src/components/SongMenu.tsx`, `client/src/pages/ChordChart.tsx`
+- **Betrifft:** `client/src/components/AnmerkungenUebernehmenFenster.tsx`, `client/src/components/AnmerkungenAmOriginal.tsx`, `client/src/hooks/useAnmerkungenUebernehmen.ts`, `client/src/utils/anmerkungenUebernehmen.ts`, `client/src/services/annotations.ts`, `client/src/utils/chartPageKeys.ts`, `client/src/components/SongMenu.tsx`, `client/src/pages/ChordChart.tsx`
 - **Automatisiert:** teilweise – `anmerkungenUebernehmen.test.ts` (Quellen, Seiten, Einpassen), `annotations.kopieren.test.ts`
   (Dazulegen/Ersetzen/Rückgängig), `chartPageKeys.test.ts` (Ziel = A4-Seiten auch hinter der Rolle),
   `AnmerkungenUebernehmenFenster.test.tsx`, `SongMenu.test.tsx`. Aussehen, Lasso und zweites Gerät bleiben von Hand.

@@ -38,6 +38,7 @@ import {
 } from '../utils/onboarding';
 import { SharersSheet } from '../components/SharersSheet';
 import { Toast } from '../components/Toast';
+import { AnmerkungenAmOriginal } from '../components/AnmerkungenAmOriginal';
 import { useToast } from '../hooks/useToast';
 import { deriveActiveSongView } from '../utils/activeSongView';
 import { chartHead } from '@ui/lied/chordPdf';
@@ -164,6 +165,13 @@ export function ChordChart({
     useChartOverlay();
 
   const { toast, aktion: toastAktion, showToast } = useToast();
+  // Hinweis nach „Ablauf ändern“ am Original – bleibt stehen, bis er beantwortet ist (`AnmerkungenAmOriginal`). Er steht
+  // nur bei dem Lied, an dem gespeichert wurde – „Übernehmen …“ gilt dem gezeigten Blatt.
+  const [amOriginal, setAmOriginal] = useState<{
+    songId: number;
+    meldung: string;
+    quelle: string;
+  } | null>(null);
   // ── Team-Notizen (#124, PCO-Modell): „Notizen von …" ansehen + übernehmen ──
   // Ganzer Ansehen-/Import-Zustand samt abgeleiteter effSettings gekapselt in useTeamNotesImport.
   // Import-Vorschau: das Chart zeigt LIVE das Ergebnis (merge = eigene + fremde Ebene übereinander,
@@ -978,7 +986,7 @@ export function ChordChart({
           />
         )}
 
-        {/* Ablauf am Blatt einstellen (#1216) – Text der GESPEICHERTEN Version, geschrieben wie im Editor. */}
+        {/* Anmerkungen aus einer anderen Version oder Datei übernehmen (21.12.2026). */}
         {overlay === 'anmerkungen' && anmerkungsZiel && (
           <AnmerkungenUebernehmenFenster
             zielName={`${currentVersion.name} · ${anzeigeName(anmerkungsZiel.lyr)}`}
@@ -992,6 +1000,7 @@ export function ChordChart({
           />
         )}
 
+        {/* Ablauf am Blatt einstellen (#1216) – Text der GESPEICHERTEN Version, geschrieben wie im Editor. */}
         {overlay === 'ablauf' && (
           <AblaufFenster
             text={versionText(song, set.versionKey)}
@@ -1009,13 +1018,7 @@ export function ChordChart({
                 showToast(meldung);
                 return;
               }
-              showToast(`${meldung} Deine Anmerkungen liegen am Original.`, {
-                label: 'Übernehmen …',
-                onClick: () => {
-                  anmerkungen.setStart(original);
-                  setOverlay('anmerkungen');
-                },
-              });
+              setAmOriginal({ songId: song.id, meldung, quelle: original });
             }}
             onClose={() => setOverlay(null)}
             zurueck={() => setOverlay('menu')}
@@ -1032,6 +1035,17 @@ export function ChordChart({
         />
 
         <Toast message={toast} aktion={toastAktion} />
+        {amOriginal?.songId === song.id && (
+          <AnmerkungenAmOriginal
+            meldung={amOriginal.meldung}
+            onSchliessen={() => setAmOriginal(null)}
+            onUebernehmen={() => {
+              anmerkungen.setStart(amOriginal.quelle);
+              setAmOriginal(null);
+              setOverlay('anmerkungen');
+            }}
+          />
+        )}
 
         {teilenOffen && (
           <TeilenFenster

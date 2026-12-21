@@ -50,15 +50,37 @@ function zeige(over: { draw?: PageDraw; drawMode?: boolean; drawTool?: 'text' | 
   return { ...r, draw, props };
 }
 
-/** Ein Tipp auf die Text-Ebene. */
-const tipp = (x: number, y: number) =>
-  ({ clientX: x, clientY: y, stopPropagation: vi.fn() }) as unknown as React.PointerEvent;
+/** Ein Tipp auf die Text-Ebene – mit dem Finger, wenn nicht anders gesagt. */
+const tipp = (x: number, y: number, pointerType = 'touch') =>
+  ({
+    clientX: x,
+    clientY: y,
+    pointerType,
+    stopPropagation: vi.fn(),
+    preventDefault: vi.fn(),
+  }) as unknown as React.PointerEvent;
 
 describe('useTextEingabe – Text platzieren', () => {
   it('mit dem Text-Werkzeug: neues Feld an der Tippstelle (als Anteil der Fläche)', () => {
     const { result, draw } = zeige();
     act(() => result.current.layerDown(tipp(300, 400), 0));
     expect(draw.placeText).toHaveBeenCalledWith(0.5, 0.25, 300, 400);
+  });
+
+  it('mit der Maus: das folgende `mousedown` wird unterdrückt – sonst nimmt es dem neuen Feld den Fokus wieder', () => {
+    // 21.12.2026: am PC im Scroll-Modus ließ sich kein Text setzen (Feld entstand und verschwand sofort).
+    const { result, draw } = zeige();
+    const maus = tipp(300, 400, 'mouse');
+    act(() => result.current.layerDown(maus, 0));
+    expect(draw.placeText).toHaveBeenCalled();
+    expect(maus.preventDefault).toHaveBeenCalled();
+  });
+
+  it('mit dem Finger bleibt die Geste unberührt (iOS öffnet die Tastatur in ihr)', () => {
+    const { result } = zeige();
+    const finger = tipp(300, 400, 'touch');
+    act(() => result.current.layerDown(finger, 0));
+    expect(finger.preventDefault).not.toHaveBeenCalled();
   });
 
   it('mit einem anderen Werkzeug oder außerhalb des Malmodus: nichts', () => {

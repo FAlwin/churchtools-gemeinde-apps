@@ -115,3 +115,21 @@ export function doppeltippErkennen({
     abbrechen,
   };
 }
+
+/** So lange schluckt die Seite nach dem Schließen per Doppeltipp jeden Klick. */
+export const NACHKLICK_MS = 800;
+
+/**
+ * Nach dem Schließen per Doppeltipp schluckt die Seite eine Weile jeden Klick (Alwins Test am iPad, 21.12.2026: Der
+ * zweite Tipp öffnete im Ablauf darunter sofort wieder ein Lied). Das `preventDefault` am `touchend` reicht dafür nicht
+ * überall – beim Scrollen kommt der Tipp ohnehin erst über den Klick, und iOS reicht Klicks auch nach. Diese Sperre
+ * hängt am Dokument, nicht am Blatt: Das ist beim Klick schon weg.
+ */
+export function nachklickSchlucken(ms = NACHKLICK_MS): void {
+  const schlucken = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  document.addEventListener('click', schlucken, true);
+  setTimeout(() => document.removeEventListener('click', schlucken, true), ms);
+}

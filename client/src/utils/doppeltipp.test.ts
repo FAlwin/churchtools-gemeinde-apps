@@ -1,9 +1,12 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DOPPELTIPP_ABSTAND_PX,
   DOPPELTIPP_HALTEN_MS,
   DOPPELTIPP_MS,
   doppeltippErkennen,
+  NACHKLICK_MS,
+  nachklickSchlucken,
   tippZone,
 } from './doppeltipp';
 
@@ -12,7 +15,10 @@ import {
  * einfachen Tipp von selbst aus, und ein Test „nur einmal umgeschaltet“ wäre auch ohne die Erkennung grün.
  */
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.runOnlyPendingTimers(); // eine Klick-Sperre aus dem Test darf nicht in den nächsten hängen
+  vi.useRealTimers();
+});
 
 function erkenner() {
   const einzel = vi.fn();
@@ -144,5 +150,21 @@ describe('doppeltippErkennen', () => {
     vi.advanceTimersByTime(1000);
     expect(einzel).not.toHaveBeenCalled();
     expect(doppel).not.toHaveBeenCalled();
+  });
+});
+
+describe('nachklickSchlucken', () => {
+  it('schluckt eine Weile jeden Klick auf der Seite – danach kommen Klicks wieder an', () => {
+    const knopf = document.createElement('button');
+    document.body.append(knopf);
+    const geklickt = vi.fn();
+    knopf.addEventListener('click', geklickt);
+    nachklickSchlucken();
+    knopf.click();
+    expect(geklickt).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(NACHKLICK_MS);
+    knopf.click();
+    expect(geklickt).toHaveBeenCalledTimes(1);
+    knopf.remove();
   });
 });

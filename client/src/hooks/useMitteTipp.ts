@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { doppeltippErkennen, type DoppeltippErkenner } from '../utils/doppeltipp';
+import {
+  doppeltippErkennen,
+  nachklickSchlucken,
+  type DoppeltippErkenner,
+} from '../utils/doppeltipp';
 import { useLatestRef } from './useLatestRef';
 
 /**
@@ -18,7 +22,11 @@ export function useMitteTipp(doppeltipp: boolean, einzel: () => void, doppel: ()
     if (!doppeltipp) return;
     const erkenner = doppeltippErkennen({
       einzel: () => einzelRef.current(),
-      doppel: () => doppelRef.current(),
+      doppel: () => {
+        // Erst die Sperre, dann schließen: Der Klick, den der Tipp nachreicht, träfe sonst den Ablauf darunter.
+        nachklickSchlucken();
+        doppelRef.current();
+      },
     });
     erkennerRef.current = erkenner;
     return () => {

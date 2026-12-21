@@ -6,7 +6,10 @@ import { DOPPELTIPP_MS } from '../utils/doppeltipp';
 
 // Fake-Timer: Mit echten Timern erledigte das Zeitfenster die Arbeit, die der Test dem Hook zuschreibt.
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.runOnlyPendingTimers(); // eine Klick-Sperre aus dem Test darf nicht in den nächsten hängen
+  vi.useRealTimers();
+});
 
 function starte(an: boolean) {
   const einzel = vi.fn();
@@ -72,5 +75,32 @@ describe('useMitteTipp', () => {
     result.current.tipp(100, 100);
     expect(doppel).toHaveBeenCalledTimes(1);
     expect(einzel).not.toHaveBeenCalled();
+  });
+
+  it('nach dem Schließen per Doppeltipp kommt der nachgereichte Klick nicht an', () => {
+    const { doppel, result } = starte(true);
+    const knopf = document.createElement('button');
+    document.body.append(knopf);
+    const geklickt = vi.fn();
+    knopf.addEventListener('click', geklickt);
+    result.current.tipp(100, 100);
+    result.current.tipp(100, 100);
+    expect(doppel).toHaveBeenCalledTimes(1);
+    knopf.click(); // der Klick des zweiten Tipps, auf dem Ablauf darunter
+    expect(geklickt).not.toHaveBeenCalled();
+    knopf.remove();
+  });
+
+  it('ein einfacher Tipp sperrt keine Klicks', () => {
+    const { result } = starte(true);
+    const knopf = document.createElement('button');
+    document.body.append(knopf);
+    const geklickt = vi.fn();
+    knopf.addEventListener('click', geklickt);
+    result.current.tipp(100, 100);
+    vi.advanceTimersByTime(DOPPELTIPP_MS);
+    knopf.click();
+    expect(geklickt).toHaveBeenCalledTimes(1);
+    knopf.remove();
   });
 });

@@ -1,5 +1,6 @@
 import type { SetlistSong } from '@shared/types/index';
 import { useState } from 'react';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ChordChart } from '../pages/ChordChart';
 import { ZurueckVorschlag } from '../components/ZurueckVorschlag';
 
@@ -189,9 +190,7 @@ export function DemoChart() {
     return (
       <div style={{ padding: 24 }}>
         <p>Demo – hier wäre der Ablauf.</p>
-        <button type="button" onClick={() => setZu(false)}>
-          Lied wieder öffnen
-        </button>
+        <TextKnopf onClick={() => setZu(false)}>Lied wieder öffnen</TextKnopf>
         <ZurueckVorschlag />
       </div>
     );

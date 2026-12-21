@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ArrangementAnsicht, LiedStammdatenAnsicht } from '@shared/types/index';
 import { LiedinfoKarte } from './LiedinfoKarte';
 import { liedinfoStart, type LiedinfoQuelle } from '../liedinfoFormular';
@@ -38,6 +38,54 @@ function zeige(darf = true) {
 }
 
 describe('LiedinfoKarte', () => {
+  it('Tonart wird gewählt (18.12.2026): Wahl ändert das Arrangement und meldet „fertig“ für die Transponier-Frage', () => {
+    const quelle: LiedinfoQuelle = { lied: LIED, arrangement: ARR, darf: true };
+    const { formular, vergleich } = liedinfoStart(quelle, DATEI);
+    const aendern = vi.fn();
+    const fertig = vi.fn();
+    render(
+      <LiedinfoKarte
+        formular={formular}
+        vergleich={vergleich}
+        darf
+        aendern={aendern}
+        onTonartFertig={fertig}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Tonart'));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Tonart wählen' })).getByRole('button', {
+        name: 'F',
+      }),
+    );
+    expect(aendern.mock.calls[0][0].arrangement.key).toBe('F');
+    expect(fertig).toHaveBeenCalledWith('F');
+  });
+
+  it('„Einfügen › Liedinfo › Tonart“ öffnet das Fenster', () => {
+    const quelle: LiedinfoQuelle = { lied: LIED, arrangement: ARR, darf: true };
+    const { formular, vergleich } = liedinfoStart(quelle, DATEI);
+    const { rerender } = render(
+      <LiedinfoKarte formular={formular} vergleich={vergleich} darf aendern={vi.fn()} />,
+    );
+    rerender(
+      <LiedinfoKarte
+        formular={formular}
+        vergleich={vergleich}
+        darf
+        aendern={vi.fn()}
+        fokus={{ feld: 'key', n: 1 }}
+      />,
+    );
+    expect(screen.getByRole('dialog', { name: 'Tonart wählen' })).toBeTruthy();
+  });
+
+  it('nur lesen: das Tonart-Feld zeigt die Tonart und ist gesperrt', () => {
+    zeige(false);
+    expect(screen.getByLabelText<HTMLButtonElement>('Tonart').disabled).toBe(true);
+    expect(screen.getByLabelText('Tonart').textContent).toBe('E');
+  });
+
   it('Abweichung: Hinweis mit dem Datei-Wert, „übernehmen“ legt ihn ins Feld', () => {
     const { aendern } = zeige();
     expect(screen.getByLabelText('Interpret / Autor')).toHaveProperty('value', 'Gerster');

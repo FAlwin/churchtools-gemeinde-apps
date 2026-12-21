@@ -87,6 +87,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  // Fester Tag nach `AM`: Erledigte zeigt die Übersicht nur 30 Tage lang – mit der echten Uhr fiel der Test am 20.12.2026.
+  vi.setSystemTime(new Date('2026-11-25T09:00:00Z'));
   vi.mocked(M.ladeGruppenMitglieder).mockResolvedValue([
     { id: 1, name: 'Alwin Friesen', bild: null, initialen: 'AF' },
     { id: 23, name: 'Johann Becker', bild: null, initialen: 'JB' },

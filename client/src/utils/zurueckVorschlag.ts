@@ -6,6 +6,7 @@
  * Gezählt wird NUR der Knopf im Kopf des Liedblatts (`BlattKopf` → `onBack`), nicht das Schließen per Doppeltipp.
  */
 import {
+  doppeltippAbonnieren,
   getDoppeltippSchliesst,
   getZurueckVorschlagErledigt,
   getZurueckZeiten,
@@ -44,15 +45,20 @@ export function zurueckGetippt(jetzt = Date.now()): void {
   }
 }
 
-/** Steht der Vorschlag gerade da? (für `useSyncExternalStore`) */
+/**
+ * Steht der Vorschlag gerade da? (für `useSyncExternalStore`) Schaltet jemand den Doppeltipp von Hand ein, während er
+ * offen ist (er steht auch über den Einstellungen), ist er erledigt.
+ */
 export function vorschlagOffen(): boolean {
-  return offen;
+  return offen && !getDoppeltippSchliesst();
 }
 
 export function vorschlagAbonnieren(h: () => void): () => void {
   hoerer.add(h);
+  const abDoppeltipp = doppeltippAbonnieren(h);
   return () => {
     hoerer.delete(h);
+    abDoppeltipp();
   };
 }
 

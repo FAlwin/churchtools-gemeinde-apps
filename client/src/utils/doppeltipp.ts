@@ -27,8 +27,12 @@ export function tippZone(anteil: number): TippZone {
 }
 
 export interface DoppeltippErkenner {
-  /** Ein Tipp in die Mitte, an dieser Stelle (Bildschirm-Pixel). */
-  tipp: (x: number, y: number) => void;
+  /**
+   * Ein Tipp in die Mitte, an dieser Stelle (Bildschirm-Pixel). `true`, wenn er den Doppeltipp vollendet hat – der
+   * Aufrufer verhindert dann den Klick, den ein Touch nachreicht (er träfe sonst die Seite, die nach dem Schließen
+   * darunter liegt).
+   */
+  tipp: (x: number, y: number) => boolean;
   /** Ein wartender Tipp verfällt ohne Wirkung – etwa wenn ein zweiter Finger zum Zoomen dazukommt. */
   abbrechen: () => void;
 }
@@ -63,7 +67,7 @@ export function doppeltippErkennen({
         abbrechen();
         if (nah) {
           doppel();
-          return;
+          return true;
         }
         einzel(); // der erste war ein einfacher Tipp – er wartet nicht noch einmal
       }
@@ -75,6 +79,7 @@ export function doppeltippErkennen({
           einzel();
         }, ms),
       };
+      return false;
     },
     abbrechen,
   };

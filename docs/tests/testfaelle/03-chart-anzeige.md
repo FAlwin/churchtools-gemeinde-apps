@@ -916,12 +916,14 @@ Vorschlag, sie einzuschalten.
    Ein Tipp in die Mitte schaltet die Leisten sofort, zwei schnelle Tipps schalten zweimal – das Blatt bleibt offen.
 2. Im Liedblatt dreimal hintereinander über **„← Ablauf“** zurück und das Lied wieder öffnen. Nach dem dritten Mal steht
    im Ablauf unten: „Schneller zurück: Zweimal schnell in die Mitte des Liedblatts tippen schließt es.“ mit **Nein danke**
-   und **Einschalten**. Er bleibt stehen, bis man antwortet.
+   und **Einschalten**. Er bleibt stehen, bis man antwortet, und verdeckt nichts Wichtiges – auch am iPhone nicht (das
+   Plus und ein Hinweis „Ablauf aktualisiert“ bleiben erreichbar).
 3. **Einschalten** tippen: kurz „Eingeschaltet. Ändern kannst du das unter Einstellungen › Während des Spielens.“ In den
    Einstellungen steht der Schalter jetzt auf **an**. Weitere „← Ablauf“ bringen den Vorschlag nicht mehr.
 4. Ein Lied öffnen (Blättern): **Einmal** in die Mitte tippen → die Leisten gehen kurz danach weg; der Hinweis nennt jetzt
    auch „zweimal schnell schließt das Lied“. Noch einmal → sie kommen zurück. **Zweimal schnell** in die Mitte → zurück im
-   Ablauf, ohne dass die Leisten vorher umschalten.
+   Ablauf, ohne dass die Leisten vorher umschalten. Im Ablauf öffnet sich dabei **kein** Lied von selbst (der Finger
+   lag beim Schließen dort, wo jetzt die Liste steht).
 5. Am **linken und rechten Rand** tippen und wischen: Das Blatt blättert sofort, ohne Warten. Mit **zwei Fingern** zoomen:
    Die Leisten schalten dabei nicht um.
 6. **Anmerken** einschalten und zweimal schnell in die Mitte tippen: Es entsteht ein Punkt, das Blatt bleibt offen.

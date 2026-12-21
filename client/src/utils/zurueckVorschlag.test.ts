@@ -80,4 +80,13 @@ describe('Vorschlag „Schneller zurück“', () => {
     zurueckGetippt(2 * MIN);
     expect(vorschlagOffen()).toBe(false);
   });
+
+  it('verschwindet, wenn jemand den Doppeltipp von Hand einschaltet', () => {
+    zurueckGetippt(0);
+    zurueckGetippt(MIN);
+    zurueckGetippt(2 * MIN);
+    expect(vorschlagOffen()).toBe(true);
+    setDoppeltippSchliesst(true);
+    expect(vorschlagOffen()).toBe(false);
+  });
 });

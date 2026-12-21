@@ -37,9 +37,9 @@ describe('doppeltippErkennen', () => {
 
   it('zwei Tipps im Zeitfenster an fast derselben Stelle sind ein Doppeltipp – und KEIN einfacher', () => {
     const { einzel, doppel, e } = erkenner();
-    e.tipp(100, 100);
+    expect(e.tipp(100, 100)).toBe(false);
     vi.advanceTimersByTime(DOPPELTIPP_MS - 50);
-    e.tipp(120, 110);
+    expect(e.tipp(120, 110)).toBe(true); // meldet: hat geschlossen
     expect(doppel).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(1000);
     expect(einzel).not.toHaveBeenCalled();

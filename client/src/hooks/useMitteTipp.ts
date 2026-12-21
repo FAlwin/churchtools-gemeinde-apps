@@ -28,10 +28,11 @@ export function useMitteTipp(doppeltipp: boolean, einzel: () => void, doppel: ()
   }, [doppeltipp, einzelRef, doppelRef]);
 
   const tipp = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number): boolean => {
       const erkenner = erkennerRef.current;
-      if (erkenner) erkenner.tipp(x, y);
-      else einzelRef.current();
+      if (erkenner) return erkenner.tipp(x, y);
+      einzelRef.current();
+      return false;
     },
     [einzelRef],
   );

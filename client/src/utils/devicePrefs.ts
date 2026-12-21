@@ -283,13 +283,24 @@ export function teilFuerTeilVergessen(): void {
   teilStand = null;
 }
 
+const doppeltippHoerer = new Set<() => void>();
+
 /** Schließt ein Doppeltipp in die Mitte das Liedblatt? (21.12.2026) Je Gerät, Vorgabe aus. */
 export function getDoppeltippSchliesst(): boolean {
   return read('doppeltippSchliesst') === '1';
 }
 
+/** Speichert und sagt es allen Anzeigen – der Schalter in den Einstellungen zieht mit, wenn der Vorschlag einschaltet. */
 export function setDoppeltippSchliesst(an: boolean): void {
   write('doppeltippSchliesst', an ? '1' : '0');
+  doppeltippHoerer.forEach((h) => h());
+}
+
+export function doppeltippAbonnieren(h: () => void): () => void {
+  doppeltippHoerer.add(h);
+  return () => {
+    doppeltippHoerer.delete(h);
+  };
 }
 
 /** Wann zuletzt „← Ablauf“ im Liedblatt getippt wurde (ms seit 1970) – Unlesbares zählt als nichts. */

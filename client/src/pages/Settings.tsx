@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { SiteConfig } from '@shared/types/index';
 import type { Theme, ThemePref } from '../types/index';
 import { SeitenGeruest } from '../components/SeitenGeruest';
@@ -15,6 +15,7 @@ import { useVerwaltung } from '../hooks/useVerwaltung';
 import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
 import {
+  doppeltippAbonnieren,
   getDoppeltippSchliesst,
   getLiedansicht,
   setDoppeltippSchliesst,
@@ -105,7 +106,12 @@ export function Settings({
   const verwaltung = useVerwaltung(site, isAdmin);
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
-  const [doppeltipp, setDoppeltipp] = useState(getDoppeltippSchliesst);
+  // Abonniert: Der Vorschlag „Schneller zurück“ kann ihn einschalten, während die Einstellungen offen sind.
+  const doppeltipp = useSyncExternalStore(
+    doppeltippAbonnieren,
+    getDoppeltippSchliesst,
+    getDoppeltippSchliesst,
+  );
   const teilFuerTeil = useTeilFuerTeil();
   const [start, setStartState] = useState(liedStart);
   const eigenerAblauf = useEigenerAblauf();
@@ -223,10 +229,7 @@ export function Settings({
             label="Doppeltipp schließt das Lied"
             neu
             an={doppeltipp}
-            onUmschalten={() => {
-              setDoppeltipp(!doppeltipp);
-              setDoppeltippSchliesst(!doppeltipp);
-            }}
+            onUmschalten={() => setDoppeltippSchliesst(!doppeltipp)}
           />
           <p className={styles.installHint}>
             Zweimal schnell in die Mitte des Liedblatts tippen führt zurück zum Ablauf bzw. zur

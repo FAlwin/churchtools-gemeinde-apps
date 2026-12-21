@@ -207,6 +207,29 @@ describe('usePageNavigation – Wischen und der nachgereichte Klick', () => {
     expect(args.onMiddleTap).toHaveBeenCalledTimes(2); // zwei Tipps – kein dritter aus einem Klick
   });
 
+  it('verhindert den nachgereichten Klick NUR beim Tipp, der das Blatt schließt', () => {
+    // Der Klick käme sonst auf der Seite an, die nach dem Schließen darunter liegt (Ablauf), und öffnete dort ein Lied.
+    const onMiddleTap = vi.fn<(x: number, y: number) => boolean | undefined>();
+    onMiddleTap.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const { result } = starte({ onMiddleTap });
+    const tipp = () => {
+      const preventDefault = vi.fn();
+      act(() => {
+        result.current.onTouchStart({
+          touches: [{ clientX: 500, clientY: 100 }],
+        } as unknown as React.TouchEvent);
+        result.current.onTouchEnd({
+          changedTouches: [{ clientX: 500, clientY: 100 }],
+          currentTarget: flaeche(),
+          preventDefault,
+        } as unknown as React.TouchEvent);
+      });
+      return preventDefault;
+    };
+    expect(tipp()).not.toHaveBeenCalled(); // erster Tipp: wartet, der Klick darf kommen (wird unten gesperrt)
+    expect(tipp()).toHaveBeenCalledTimes(1); // zweiter Tipp schließt: kein Klick
+  });
+
   it('ein zweiter Finger (Zoom) bricht einen wartenden Tipp ab', () => {
     const onTippAbbrechen = vi.fn();
     const { result } = starte({ onTippAbbrechen });

@@ -62,8 +62,11 @@ interface PageDeckProps {
   onPageIndex: (i: number) => void;
   activePage: number;
   onActivePage: (i: number) => void;
-  /** Tipp in die Mitte – die Chart-Ansicht blendet damit ihre Leisten aus/ein (#319) oder erkennt den Doppeltipp. */
-  onMiddleTap?: (x: number, y: number) => void;
+  /**
+   * Tipp in die Mitte – die Chart-Ansicht blendet damit ihre Leisten aus/ein (#319) oder erkennt den Doppeltipp
+   * (`true` = hat geschlossen, siehe `usePageNavigation`).
+   */
+  onMiddleTap?: (x: number, y: number) => boolean | undefined;
   /** Ein zweiter Finger kommt dazu – ein wartender Tipp in die Mitte verfällt (Doppeltipp, 21.12.2026). */
   onTippAbbrechen?: () => void;
 

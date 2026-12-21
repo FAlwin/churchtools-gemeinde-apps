@@ -1,4 +1,4 @@
-// Gemeinsame Stile für Tonart- und Kapo-Auswahlgitter.
+// Gemeinsame Stile für Tonart- und Kapo-Auswahlgitter (Tonart: `TonartFenster`, Kapo: `CapoPicker` der Musik-App).
 
 .secLbl {
   font-size: 10px;
@@ -84,4 +84,43 @@
   border-radius: var(--r-ctrl);
   padding: 2px 8px;
   font-family: var(--ui);
+}
+
+// „Einzelne Abschnitte“ unter den Tonarten (OS5, Entwurf 4): eine Zeile zu „Abschnitte transponieren“.
+.abschnitte {
+  min-height: 46px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  font-family: var(--ui);
+}
+
+.abschnitteName {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.abschnitteWert {
+  font-size: 13px;
+  color: var(--text3);
+}
+
+.abschnitteAktiv {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue-ink);
+}
+
+.hinweis {
+  margin: 8px 4px 0;
+  font-family: var(--ui);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text3);
+}
+
+.secLblAbstand {
+  margin-top: 12px;
 }

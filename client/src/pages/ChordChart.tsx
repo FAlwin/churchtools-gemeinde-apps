@@ -6,6 +6,7 @@ import type { LeistenLied } from '../components/AblaufLeiste';
 import { leistenTipp } from '../utils/werkzeuge';
 import { ChartFooter } from '../components/ChartFooter';
 import { ChartOverlays } from '../components/ChartOverlays';
+import type { LiedMenueSeite } from '../components/SongMenu';
 import { useChartOverlay } from '../hooks/useChartOverlay';
 import { useTempoSteuerung } from '../hooks/useTempoSteuerung';
 import { useLokaleUmzuege } from '../hooks/useLokaleUmzuege';
@@ -296,6 +297,9 @@ export function ChordChart({
    * Neuaufbau der Seiten hinweg.
    */
   const schrittRef = useRef<((richtung: PedalRichtung) => void) | null>(null);
+  /** Sprung zu einem Teil (OS5) – von `ScrollDeck` abgelegt, ein Kürzel im Lied-Menü ruft ihn. */
+  const teilSprungRef = useRef<((seite: number, teil: number) => void) | null>(null);
+  const [menueSeite, setMenueSeite] = useState<LiedMenueSeite>('start');
   const scrollPos = useRef<ScrollPosition>(SCROLL_START);
   const { pageIdx, activeIdx, atStart, atEnd, next, prev, goToSong, setPage, setActivePage } =
     useChartNavigation({
@@ -450,6 +454,8 @@ export function ChordChart({
     });
     if (was === 'nichts') return;
     if (was === 'menue') {
+      // Frisch geöffnet beginnt das Menü auf der Übersicht; „‹“ aus einem Fenster behält die Unterseite.
+      setMenueSeite('start');
       toggleOverlay('menu');
       return;
     }
@@ -715,6 +721,8 @@ export function ChordChart({
           // teilen sich zwar die Regel „höchstens eines offen", haben aber eine ganz andere
           // Bedienung. `useChartOverlay` filtert sie heraus, statt den Typ dort aufzuweichen.
           overlay={chartOverlay}
+          menueSeite={menueSeite}
+          onMenueSeite={setMenueSeite}
           /* Eigener Pfeil statt `setOverlay`: Der Zustand kennt mehr Werte als `ChartOverlay`. */
           onOverlay={(o) => setOverlay(o)}
           song={song}
@@ -739,6 +747,15 @@ export function ChordChart({
           onNewVersion={openNewVersion}
           onDeleteVersion={() => setConfirmDelEdited(true)}
           ohneSpalten={scrollModus}
+          onSprungZuTeil={
+            scrollModus
+              ? (teil) =>
+                  teilSprungRef.current?.(
+                    owners.findIndex((o) => o.songIdx === activeSongIdx),
+                    teil,
+                  )
+              : undefined
+          }
         />
 
         {/* Anzeige-Bereich: EIN durchgehender Strom (Akkorde + Dokumente gemischt) */}
@@ -764,6 +781,7 @@ export function ChordChart({
               onTippRunter={mitte.runter}
               syncTick={syncTick}
               schrittRef={schrittRef}
+              teilSprungRef={teilSprungRef}
               dunkel={seitenDunkel}
               malen={
                 drawMode

@@ -60,3 +60,21 @@ describe('Fenster zeichnen sich in der Fenster-Ebene', () => {
     expect(treffer).toEqual([]);
   });
 });
+
+describe('Was an `body` hängt, liegt auch im Vollbild der Musik-App darüber (Alwin, 20.12.2026)', () => {
+  // Im Vollbild liegt `#root` auf `--ebene-vollflaeche`. Ein Menü an `body` mit z-index 50 oder dem Zieh-Bild-Vorgabewert 999
+  // lag dahinter: Der Tipp auf die Kreise „+3“ schien nichts zu tun, die Liste öffnete sich unsichtbar.
+  it.each([
+    ['ui/ablauf/AblaufTeile.module.scss', 'zustaendigAufklapp'],
+    ['ui/ablauf/AgendaSortableRow.module.scss', 'zeilenMenue'],
+  ])('%s: .%s nimmt var(--ebene-fenster)', (datei, klasse) => {
+    const block = new RegExp(`\\.${klasse}\\s*\\{([^}]*)\\}`).exec(lies(datei))?.[1] ?? '';
+    expect(block).toMatch(/z-index:\s*var\(--ebene-fenster\)/);
+  });
+
+  it('das Zieh-Bild der Ablauf-Liste (dnd-kit, Vorgabe 999) nimmt var(--ebene-fenster)', () => {
+    expect(lies('ui/ablauf/AblaufZiehBereich.tsx')).toMatch(
+      /<DragOverlay[^>]*zIndex:\s*'var\(--ebene-fenster\)'/s,
+    );
+  });
+});

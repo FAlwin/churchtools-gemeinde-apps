@@ -11,6 +11,8 @@ import { ANGEHALTEN, FREMD_MELDUNG, fremdeEintraege } from './webspace';
 export interface WeiterUmgebung {
   sftp: SftpPort;
   log?: (text: string) => void;
+  /** `BAUDIENST_FREIE_ORDNER`: geduldete fremde Ordner in der Wurzel (nie angefasst). */
+  freieOrdner?: readonly string[];
 }
 
 export interface WeiterErgebnis {
@@ -28,7 +30,7 @@ export async function weiterMachen(u: WeiterUmgebung): Promise<WeiterErgebnis> {
   });
   try {
     const wurzel = await u.sftp.liste('.');
-    const fremd = fremdeEintraege(wurzel);
+    const fremd = fremdeEintraege(wurzel, u.freieOrdner);
     if (fremd.length > 0)
       return abbruch(
         `${FREMD_MELDUNG}: ${fremd.slice(0, 5).join(', ')}${fremd.length > 5 ? ' …' : ''}.`,

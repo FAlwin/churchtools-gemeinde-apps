@@ -425,13 +425,16 @@ describe('ChordEditor – Tonart in der Liedinfo umstellen (#1235)', () => {
     zeige({ initialText: TEXT, mitVersionsname: false, liedinfo: quelle, tonart: 'E' });
     eingabe.aendern.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Liedinfo' }));
-    const feld = screen.getByLabelText('Tonart');
-    fireEvent.change(feld, { target: { value: wert } });
-    fireEvent.blur(feld);
-    return feld;
+    waehleTonart(wert);
+  }
+  /** Seit 18.12.2026 wird die Tonart gewählt, nicht eingetippt: Feld antippen → Fenster „Tonart wählen“ → Knopf. */
+  function waehleTonart(wert: string) {
+    fireEvent.click(screen.getByLabelText('Tonart'));
+    const fenster = screen.getByRole('dialog', { name: 'Tonart wählen' });
+    fireEvent.click(within(fenster).getByRole('button', { name: wert }));
   }
 
-  it('fragt nach dem Verlassen des Felds – „Transponieren“ schreibt Akkorde und {key} um, der Kopf zieht mit', () => {
+  it('fragt nach der Wahl – „Transponieren“ schreibt Akkorde und {key} um, der Kopf zieht mit', () => {
     tonartAuf('F');
     const frage = screen.getByRole('alertdialog', { name: 'Akkorde nach F transponieren?' });
     fireEvent.click(within(frage).getByRole('button', { name: 'Transponieren' }));
@@ -445,19 +448,19 @@ describe('ChordEditor – Tonart in der Liedinfo umstellen (#1235)', () => {
   });
 
   it('„Nur Tonart“ lässt den Text, wie er ist – und fragt für denselben Wert nicht noch einmal', () => {
-    const feld = tonartAuf('F');
+    tonartAuf('F');
     fireEvent.click(screen.getByRole('button', { name: 'Nur Tonart' }));
-    fireEvent.blur(feld);
+    waehleTonart('F');
 
     expect(eingabe.aendern).not.toHaveBeenCalled();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('keine Frage, wenn sich nichts zu transponieren ändert (gleiche Tonart, unbekannte Eingabe)', () => {
+  it('keine Frage, wenn sich nichts zu transponieren ändert (gleiche Tonart, Tonart entfernt)', () => {
     tonartAuf('E');
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Tonart'), { target: { value: '?' } });
-    fireEvent.blur(screen.getByLabelText('Tonart'));
+    fireEvent.click(screen.getByLabelText('Tonart'));
+    fireEvent.click(screen.getByRole('button', { name: 'Ohne Tonart' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

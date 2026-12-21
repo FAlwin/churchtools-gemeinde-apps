@@ -1008,6 +1008,11 @@ Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kle
 beim Konto „ProPresenter“ einen neuen Anmelde-Schlüssel erzeugen – dann meldet die Seite „abgelehnt“ und bietet neu anmelden an.
 **Port dieser Seite ändern …** speichert den neuen Port in `einstellungen.json` und leitet die Seite dorthin um.
 
+**Was im Ordner liegt:** `einstellungen.json`, `token` und `merkliste.json`. Die letzte schreibt die Brücke selbst: welche
+Einträge der Playlist ihr gehören (vor und nach jedem Schreiben nach ProPresenter). So verdoppelt sich die Playlist nicht, wenn
+die Brücke genau beim Aktualisieren neu startet. Nicht von Hand ändern; gelöscht gilt wieder die Merkliste aus ChurchTools.
+Meldet die Seite „Playlist … nicht zuzuordnen“, die Playlist in ProPresenter löschen – die Brücke legt sie neu an.
+
 **Sicherheit:** Die Seite ist nur auf diesem Rechner erreichbar (`127.0.0.1`), nimmt nur Anfragen an, die von ihr selbst kommen
 (`Host`, `Origin`), und lässt sich in keine fremde Seite einbetten. Andere ChurchTools-Adressen als die Test-Instanz weist sie
 ab, bevor das Passwort irgendwohin geht. Nach fünf abgelehnten Versuchen pausiert sie eine Minute.

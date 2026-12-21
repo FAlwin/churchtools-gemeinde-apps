@@ -20,9 +20,13 @@ async function main(): Promise<number> {
   const sftp = e.sftp;
   // Unter der Lauf-Sperre (W5-4d-1, Kennung `mac-befehl`): nie gleichzeitig mit einem laufenden Bau-Dienst.
   return befehlMitSperre(
-    { sftp: opensshPort(sftp), prozessStart: Date.now() },
+    { sftp: opensshPort(sftp), prozessStart: Date.now(), freieOrdner: e.freieOrdner },
     async () => {
-      const r = await weiterMachen({ sftp: opensshPort(sftp), log: ausgabe });
+      const r = await weiterMachen({
+        sftp: opensshPort(sftp),
+        freieOrdner: e.freieOrdner,
+        log: ausgabe,
+      });
       ausgabe(`${r.ergebnis.toUpperCase()}: ${r.meldung}`, r.ergebnis === 'abgebrochen');
       return r.ergebnis === 'abgebrochen' ? 1 : 0;
     },

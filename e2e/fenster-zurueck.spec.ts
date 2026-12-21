@@ -31,10 +31,12 @@ async function liedMenue(page: Page) {
     .getByRole('navigation', { name: 'Lieder im Ablauf' })
     .locator('[aria-current="true"]')
     .click();
+  // Seit OS5 stehen Dateien und Stammdaten auf der Unterseite „Bearbeiten ›“.
+  await page.getByRole('button', { name: /^Bearbeiten/ }).click();
   await expect(page.getByText('Dateien verwalten', { exact: true })).toBeVisible();
 }
 
-test('Lied-Menü → Dateien / Stammdaten: „‹“ führt zurück ins Lied-Menü, X schließt ganz', async ({
+test('Lied-Menü › Bearbeiten → Dateien / Stammdaten: „‹“ führt zurück auf „Bearbeiten“, X schließt ganz', async ({
   page,
 }) => {
   await anmelden(page);

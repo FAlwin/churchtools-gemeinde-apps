@@ -117,6 +117,7 @@ export function useSetlistPages({
           versionKey: o.versionKey,
           localPage: o.localPage,
           ...(o.abbildung ? { abbildung: o.abbildung } : {}),
+          ...(o.satz ? { satz: o.satz } : {}),
         });
         chordBySong.set(o.songIdx, list);
       });

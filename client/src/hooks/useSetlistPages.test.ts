@@ -64,3 +64,20 @@ describe('useSetlistPages – dunkles Blatt (OS3)', () => {
     expect(dunkleKopie).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useSetlistPages – Satzplan je Seite (OSN N2)', () => {
+  it('reicht den A4-Satzplan des Blatts an die Seite weiter', async () => {
+    const satz = { stuecke: [], weiterschalten: [], kopfEnde: 30, spalten: 1 as const, seiten: 1 };
+    const { result } = renderHook(() =>
+      useSetlistPages({
+        chordPdfData: new ArrayBuffer(1),
+        chordOwners: [{ ...owners[0], satz }],
+        chordDunkel: false,
+        songs,
+        settings,
+      }),
+    );
+    await waitFor(() => expect(result.current.owners).toHaveLength(2));
+    expect(result.current.owners.find((o) => o.songId === 8)?.satz).toBe(satz);
+  });
+});

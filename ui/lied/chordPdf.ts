@@ -980,6 +980,11 @@ export interface SetlistPageOwner {
    * Anmerkungen – sie zeigt die der A4-Seiten, umgerechnet (#614).
    */
   abbildung?: Abbildung;
+  /**
+   * Der A4-Satzplan des Lieds (OSN N2) – beim Blättern UND bei der Rolle (dort `abbildung.a4`): wo jeder Teil auf
+   * welcher Seite steht. Daran lösen verankerte Notizen ihren Teil-Anker auf (`ankerZuText`).
+   */
+  satz?: Satzplan;
 }
 
 /**
@@ -996,6 +1001,8 @@ export function generateSetlistPdfWithOwners(
   songs.forEach((song, si) => {
     const opts = optsFor(song);
     let abbildung: Abbildung | undefined;
+    // Beim Blättern schreibt derselbe Satz seinen Plan mit (kein zweites Setzen); die Rolle hat ihn schon.
+    let a4: Protokoll | undefined;
     // Jede Seite bekommt ihr Format ausdrücklich: `addPage()` ohne Angabe nimmt das der VORIGEN Seite
     // (nachgemessen 17.10.2026) – nach einer Rolle wäre das nächste A4-Blatt sonst so lang wie sie.
     if (opts.rolle) {
@@ -1003,10 +1010,18 @@ export function generateSetlistPdfWithOwners(
       const { format, orientation } = rollenFormat(abbildung.rolle.hoehe);
       if (d) d.addPage(format, orientation);
       else d = new jsPDF({ unit: 'mm', format, orientation });
-    } else if (d) d.addPage('a4', 'p');
-    else d = neuesA4();
+    } else {
+      if (d) d.addPage('a4', 'p');
+      else d = neuesA4();
+      a4 = leeresProtokoll();
+    }
     const before = d.getNumberOfPages();
-    generateChordPdf(song, opts, d);
+    generateChordPdf(song, opts, d, a4);
+    let satz: Satzplan | undefined = abbildung?.a4;
+    if (a4) {
+      const { hoehe: _hoehe, ...plan } = a4;
+      satz = plan;
+    }
     const after = d.getNumberOfPages();
     const versionKey = song.versionKey ?? 'original';
     for (let p = 0; p <= after - before; p++) {
@@ -1016,6 +1031,7 @@ export function generateSetlistPdfWithOwners(
         versionKey,
         localPage: p,
         ...(abbildung ? { abbildung } : {}),
+        ...(satz ? { satz } : {}),
       });
     }
   });

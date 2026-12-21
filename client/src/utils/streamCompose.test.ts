@@ -161,6 +161,17 @@ describe('composeStream – die Rolle des Scroll-Modus (#607/#614)', () => {
     expect(owners[0].abbildung).toBe(abbildung);
   });
 
+  it('reicht den A4-Satzplan durch (OSN N2)', () => {
+    const satz = { stuecke: [], weiterschalten: [], kopfEnde: 30, spalten: 1, seiten: 1 };
+    const { owners } = composeStream({
+      songs: [song(10)],
+      settings: {},
+      chordBySong: new Map([[0, [{ canvas: 'A1', versionKey: 'original', localPage: 0, satz }]]]),
+      docPages: new Map(),
+    });
+    expect(owners[0].satz).toBe(satz);
+  });
+
   it('A4-Seiten tragen keine Abbildung', () => {
     const { owners } = composeStream({
       songs: [song(10)],

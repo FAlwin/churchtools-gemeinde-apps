@@ -463,7 +463,22 @@ export function bruecke(u: RundeUmgebung) {
         });
         sperreBis = u.ct.ctJetzt() + SPERRE_VOR_MS;
         try {
-          const r = await playlistSchreiben(u.pp, merk.playlist, neu);
+          let r: Awaited<ReturnType<typeof playlistSchreiben>>;
+          try {
+            r = await playlistSchreiben(u.pp, merk.playlist, neu);
+          } catch (f) {
+            // ProPresenter hat abgelehnt (4xx): Das `PUT` gilt ganz oder gar nicht (§8), also kam nichts an – die Sendung aus
+            // dem Spiegel nehmen. Sonst hielte ein Neustart Einträge des Operators in einer leeren Playlist für unzuordenbar.
+            // Ohne Antwort (Status `null`) bleibt sie: Dann ist offen, ob ProPresenter geschrieben hat.
+            if (f instanceof PpFehler && f.status !== null && f.status >= 400 && f.status < 500) {
+              try {
+                spiegeln();
+              } catch {
+                // bleibt die Sendung stehen – dann meldet ein Neustart schlimmstenfalls „nicht zuzuordnen“, verdoppelt nichts
+              }
+            }
+            throw f;
+          }
           merk = { ...merk, eintraege: r.merk };
           merkGespeichert = false;
           try {
@@ -476,17 +491,6 @@ export function bruecke(u: RundeUmgebung) {
           letzterHinweis = '';
           u.log(`Aktualisiert: ${aenderungen.join(' · ')}`);
           if (lage.playlistLive) u.log(await reparieren(u.pp, merk.playlist, folie, liveKey, neu));
-        } catch (f) {
-          // ProPresenter hat abgelehnt (4xx): Das `PUT` gilt ganz oder gar nicht (§8), also kam nichts an – die Sendung aus dem
-          // Spiegel nehmen. Sonst hielte ein Neustart die Einträge des Operators in einer leeren Playlist für unzuordenbar.
-          if (f instanceof PpFehler && f.status !== null && f.status >= 400 && f.status < 500) {
-            try {
-              spiegeln();
-            } catch {
-              // bleibt die Sendung stehen – dann meldet ein Neustart schlimmstenfalls „nicht zuzuordnen“, verdoppelt nichts
-            }
-          }
-          throw f;
         } finally {
           sperreBis = u.ct.ctJetzt() + SPERRE_NACH_MS;
         }

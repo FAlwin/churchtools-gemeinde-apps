@@ -178,6 +178,8 @@ class Pp {
   nachlesenKuerzen = false;
   /** Absturz nachstellen: das nächste `PUT` kommt nie zurück – `vor` ohne, `nach` mit übernommenen Einträgen. */
   haltBeimPut: 'vor' | 'nach' | null = null;
+  /** Das nächste `PUT` übernimmt ProPresenter, die Antwort bleibt aber aus (Zeitüberschreitung, Status `null`). */
+  antwortWeg = false;
   private zaehler = 0;
 
   anfrage = (async (pfad: string, init: RequestInit = {}) => {
@@ -228,6 +230,10 @@ class Pp {
       }));
       if (this.nachlesenKuerzen) p.items = p.items.slice(1);
       if (halt === 'nach') return new Promise(() => undefined);
+      if (this.antwortWeg) {
+        this.antwortWeg = false;
+        throw new PpFehler(null, 'ProPresenter antwortet nicht');
+      }
       return null;
     }
     return { id: { uuid: pl[1], name: p.name }, items: structuredClone(p.items) };
@@ -750,6 +756,19 @@ describe('Spiegel der Merkliste – Neustart (A17-6a)', () => {
     pp.putFehler = false;
     await neu().runde();
     expect(namen(pp.einzige().items)).toEqual(['Video', ...SOLL_NAMEN]);
+  });
+
+  it('lässt die Sendung stehen, wenn ProPresenter nicht antwortet – ein Neustart ordnet daraus zu', async () => {
+    const w = aufbau();
+    await w.b.runde();
+    w.ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    w.pp.antwortWeg = true; // geschrieben hat ProPresenter trotzdem
+    await w.b.runde();
+    expect(w.spiegel.inhalt()?.sendung?.eintraege).toHaveLength(MIT_SEGEN.length);
+    const b = w.neu();
+    await b.runde();
+    expect(w.log).toContain('Merkliste nach einem Neustart aus der letzten Sendung zugeordnet');
+    expect(namen(w.pp.einzige().items)).toEqual(MIT_SEGEN);
   });
 
   it('übergeht einen Spiegel eines anderen Termins oder in fremder Form – dann gilt die Ablage', async () => {

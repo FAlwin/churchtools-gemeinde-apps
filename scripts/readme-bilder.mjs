@@ -229,7 +229,7 @@ async function bild(browser, name, groesse, url) {
 }
 
 /**
- * Liedblatt-Demo: Liedmenü → Transponieren nach A, dann „Nur Text“ und zurück.
+ * Liedblatt-Demo: Liedmenü → Kachel „Tonart“ → A, dann „Nur Text“ und zurück (Lied-Menü B3 seit OS5).
  *
  * @param {import('@playwright/test').Page} page
  * @param {(ms: number) => Promise<void>} p
@@ -243,7 +243,10 @@ async function liedblatt(page, p) {
   await p(1400);
   await menue();
   await p(1100);
-  await page.getByText('Transponieren').click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Tonart/ })
+    .click();
   await p(1100);
   await page.getByRole('button', { name: 'A', exact: true }).click();
   await p(500);

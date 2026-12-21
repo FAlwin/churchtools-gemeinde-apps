@@ -26,11 +26,19 @@ import {
   spaltenBreite,
   spaltenX,
 } from './blattMasse';
+import type { TeilAnker } from '@shared/types/index';
 
 /** Ein zusammenhängender Lauf eines Teils in einer Spalte einer Seite. */
 export interface Stueck {
   /** Stelle des Teils in der angezeigten Reihenfolge (Flow). */
   teil: number;
+  /**
+   * Derselbe Teil im ORIGINAL (Stelle im Text, `FlowTeil.index`) – bleibt beim Umschalten der Ablaufart gleich,
+   * `teil` nicht. Daran hängt der Teil-Anker einer Notiz (OSN).
+   */
+  original: number;
+  /** Das wievielte Vorkommen von `original` im angezeigten Ablauf (0 = erstes). */
+  vorkommen: number;
   seite: number;
   spalte: number;
   /** Linker Rand der Spalte. */
@@ -138,24 +146,45 @@ function spaltenBereich(spalte: number, spalten: number): { x0: number; x1: numb
 }
 
 /**
- * Alle Streifen der A4-Seiten mit ihrem Ziel auf der Rolle – lückenlos: Jede Stelle einer A4-Seite liegt
- * in genau einem Streifen (der Titelkopf, ein Kern oder eine Lücke).
+ * Ein Bereich einer A4-Seite und zu welchem Stück er gehört – die EINE Regel für Lücken, genutzt von `streifen()`
+ * (Rolle) und vom Teil-Anker (`textZuAnker`/`ankerZuText`, OSN).
  */
-export function streifen(abb: Abbildung): Streifen[] {
-  const { a4 } = abb;
-  const out: Streifen[] = [];
+interface A4Bereich {
+  seite: number;
+  spalte: number;
+  quelle: Rechteck;
+  art: Streifen['art'];
+  /** Der Titelkopf (oben auf Seite 1). */
+  kopf: boolean;
+  /**
+   * Das Stück, zu dem der Bereich gehört: bei `dahinter: false` das Stück selbst, sonst das zuletzt gesetzte davor –
+   * eine Lücke gehört ans Ende des vorigen Stücks. `null` nur beim Kopf und vor dem allerersten Stück.
+   */
+  stueck: Stueck | null;
+  dahinter: boolean;
+}
+
+/**
+ * Alle Bereiche der A4-Seiten in Satz-Reihenfolge – lückenlos: Jede Stelle einer A4-Seite liegt in genau einem (der
+ * Titelkopf, ein Stück oder eine Lücke).
+ */
+function a4Bereiche(a4: Satzplan): A4Bereich[] {
+  const out: A4Bereich[] = [];
   // Das letzte Stück des Lieds (Satz-Reihenfolge): Der Platz darunter ist auf der Rolle frei – dort steht er
   // genauso wie auf A4, also als Kern (#626). Die Rolle wächst, wenn dort etwas steht (`rollenUnterkante`).
   const letztes = a4.stuecke[a4.stuecke.length - 1];
   // Titelkopf: auf beiden gleich – er steht oben auf der ersten Seite bzw. der Rolle.
   out.push({
     seite: 0,
+    spalte: 0,
     quelle: { x: 0, y: 0, w: PAGE_W, h: a4.kopfEnde },
-    ziel: { x: 0, y: 0 },
     art: 'kern',
+    kopf: true,
+    stueck: null,
+    dahinter: true,
   });
-  /** Wohin eine Lücke kommt: ans Ende des zuletzt gesetzten Stücks (auf der Rolle). */
-  let lueckenZiel = abb.rolle.kopfEnde;
+  /** Das zuletzt gesetzte Stück – ihm gehören die Lücken dahinter. */
+  let zuletzt: Stueck | null = null;
   for (let seite = 0; seite < a4.seiten; seite++) {
     for (let spalte = 0; spalte < a4.spalten; spalte++) {
       const { x0, x1 } = spaltenBereich(spalte, a4.spalten);
@@ -163,44 +192,79 @@ export function streifen(abb: Abbildung): Streifen[] {
       const hier = a4.stuecke
         .filter((s) => s.seite === seite && s.spalte === spalte)
         .sort((a, b) => a.y0 - b.y0);
-      const luecke = (
-        y0: number,
-        y1: number,
-        verschiebeX: number,
-        art: Streifen['art'] = 'luecke',
-      ) => {
+      const luecke = (y0: number, y1: number, art: Streifen['art'] = 'luecke') => {
         if (y1 > y0)
           out.push({
             seite,
+            spalte,
             quelle: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 },
-            ziel: { x: x0 - verschiebeX, y: lueckenZiel },
             art,
+            kopf: false,
+            stueck: zuletzt,
+            dahinter: true,
           });
       };
-      const verschiebung = spaltenX(spalte, a4.spalten) - MARGIN;
       if (hier.length === 0) {
-        luecke(oben, PAGE_H, verschiebung);
+        luecke(oben, PAGE_H);
         continue;
       }
       // Über dem ersten Stück (oberer Rand ab Seite 2): gehört zur Lücke davor.
-      luecke(oben, hier[0].y0, verschiebung);
+      luecke(oben, hier[0].y0);
       hier.forEach((s, i) => {
-        const ziel = rollenStelle(abb, s.teil, s.imTeil);
         out.push({
           seite,
+          spalte,
           quelle: { x: x0, y: s.y0, w: x1 - x0, h: s.y1 - s.y0 },
-          ziel: { x: x0 - verschiebung, y: ziel },
           art: 'kern',
+          kopf: false,
+          stueck: s,
+          dahinter: false,
         });
-        lueckenZiel = ziel + (s.y1 - s.y0);
+        zuletzt = s;
         // Dahinter bis zum nächsten Stück – der Abstand zwischen zwei Teilen steht auf der Rolle genauso
         // (also ein Kern) – bzw. bis zum Spalten-Ende (die echte Lücke).
-        if (i < hier.length - 1) luecke(s.y1, hier[i + 1].y0, verschiebung, 'kern');
-        else luecke(s.y1, PAGE_H, verschiebung, s === letztes ? 'kern' : 'luecke');
+        if (i < hier.length - 1) luecke(s.y1, hier[i + 1].y0, 'kern');
+        else luecke(s.y1, PAGE_H, s === letztes ? 'kern' : 'luecke');
       });
     }
   }
   return out;
+}
+
+/** Der Bereich, in dem eine Stelle einer A4-Seite liegt (mm). */
+function bereichBei(liste: readonly A4Bereich[], seite: number, x: number, y: number) {
+  return liste.find(
+    (b) =>
+      b.seite === seite &&
+      x >= b.quelle.x &&
+      x <= b.quelle.x + b.quelle.w &&
+      y >= b.quelle.y &&
+      y < b.quelle.y + b.quelle.h,
+  );
+}
+
+/**
+ * Alle Streifen der A4-Seiten mit ihrem Ziel auf der Rolle – lückenlos: Jede Stelle einer A4-Seite liegt
+ * in genau einem Streifen (der Titelkopf, ein Kern oder eine Lücke).
+ */
+export function streifen(abb: Abbildung): Streifen[] {
+  const { a4 } = abb;
+  return a4Bereiche(a4).map((b) => {
+    const verschiebung = b.kopf ? 0 : spaltenX(b.spalte, a4.spalten) - MARGIN;
+    let y: number;
+    if (b.kopf) y = 0;
+    else if (!b.stueck) y = abb.rolle.kopfEnde;
+    else {
+      const s = b.stueck;
+      y = rollenStelle(abb, s.teil, s.imTeil) + (b.dahinter ? s.y1 - s.y0 : 0);
+    }
+    return {
+      seite: b.seite,
+      quelle: b.quelle,
+      ziel: { x: b.quelle.x - verschiebung, y },
+      art: b.art,
+    };
+  });
 }
 
 /** Ein Punkt einer A4-Seite (mm) auf der Rolle (mm) – über den Streifen, in dem er liegt. */
@@ -432,4 +496,127 @@ export function pedalHalte(abb: Abbildung): number[] {
   const teile = abb.rolle.teile;
   if (!teile || teile.length === 0) return [0];
   return [...new Set([0, ...teile.map((t) => t.y0)])].sort((a, b) => a - b);
+}
+
+// ── Teil-Anker einer Text-Notiz (OSN – „Notizen am Teil“, 21.12.2026) ──────────────────────────────────────
+// Eine Text-Notiz steht auf einer A4-Seite an `fx`/`fy`. Der Anker sagt zusätzlich, an welchem Liedteil sie hängt
+// und wie weit in ihm – damit bleibt sie am Teil, wenn ein anderer Satz (Schriftgröße, Spalten, Tonart, Ablauf) den
+// Teil woandershin rückt. NUR diese beiden Funktionen rechnen zwischen Seite und Anker; niemand baut das nach.
+// Regeln (Vorschlag `vorschlag-notizen-am-teil.md`, Abschnitt 3):
+//  - Titelkopf (Seite 1 über den Teilen) = `teil` −1, Anteile von Kopfhöhe und Seitenbreite.
+//  - Lücken (unter einem Teil, oberer Rand ab Seite 2, leere Spalte) gehören zum Ende des zuletzt gesetzten Stücks –
+//    dieselbe Regel wie `streifen()`. Dort wird `dy` > 1.
+//  - Höhe und Breite als ANTEILE von Teilhöhe und Spaltenbreite: Wird die Schrift größer, wandert die Notiz mit.
+
+/** Die Stücke eines Vorkommens (gleiches `teil` im Flow) und seine ganze Höhe in mm. */
+function vorkommenHoehe(stuecke: readonly Stueck[], teil: number): number {
+  let h = 0;
+  for (const s of stuecke) if (s.teil === teil) h = Math.max(h, s.imTeil + (s.y1 - s.y0));
+  return h;
+}
+
+/**
+ * **Seite + `fx`/`fy` → Teil-Anker** (OSN). `a4` ist der Satzplan, mit dem die Seite gerade gezeigt wird, `lage` der
+ * Stempel dieses Satzes (`lageStempel`). `null` nur, wenn der Satz gar keine Teile hat (leeres Lied).
+ */
+export function textZuAnker(
+  a4: Satzplan,
+  seite: number,
+  fx: number,
+  fy: number,
+  lage: string,
+): TeilAnker | null {
+  const x = fx * PAGE_W;
+  const y = fy * PAGE_H;
+  const bereiche = a4Bereiche(a4);
+  const b = bereichBei(bereiche, seite, x, y);
+  if (b?.kopf)
+    return { teil: -1, vorkommen: 0, dy: a4.kopfEnde > 0 ? y / a4.kopfEnde : 0, dx: fx, lage };
+  if (a4.stuecke.length === 0) return null;
+  // Ohne Bereich (außerhalb der Seite) oder vor dem allerersten Stück: an dessen Anfang.
+  const st = b?.stueck ?? a4.stuecke[0];
+  // In einer Lücke: hinter dem Stück, gezählt durch alle Lücken, die ihm vorher gehören (in Satz-Reihenfolge) –
+  // `ankerZuText` geht denselben Weg zurück.
+  const davor = (l: A4Bereich) =>
+    bereiche
+      .slice(0, bereiche.indexOf(l))
+      .filter((v) => v.dahinter && v.stueck === l.stueck)
+      .reduce((summe, v) => summe + v.quelle.h, 0);
+  const imTeil = !b?.stueck
+    ? 0
+    : b.dahinter
+      ? st.imTeil + (st.y1 - st.y0) + davor(b) + (y - b.quelle.y)
+      : st.imTeil + (y - st.y0);
+  const hoehe = vorkommenHoehe(a4.stuecke, st.teil);
+  // Waagerecht an der Spalte, in der die Notiz steht (in einer Lücke ist das nicht die des Stücks).
+  const spalte = b?.spalte ?? st.spalte;
+  return {
+    teil: st.original,
+    vorkommen: st.vorkommen,
+    dy: hoehe > 0 ? imTeil / hoehe : 0,
+    dx: (x - spaltenX(spalte, a4.spalten)) / spaltenBreite(a4.spalten),
+    lage,
+  };
+}
+
+/** Wo eine verankerte Notiz in einem Satz steht: Seite und `fx`/`fy` (Anteile der A4-Seite). */
+export interface AnkerStelle {
+  seite: number;
+  fx: number;
+  fy: number;
+}
+
+/**
+ * **Teil-Anker → Stellen im Satz `a4`** (OSN). Eine Liste, weil eine Notiz mit `jedeWiederholung` an jedem Vorkommen
+ * ihres Teils steht. Sonst genau eine Stelle: am gespeicherten Vorkommen, fehlt es (Ablauf „wie im Text“ zeigt den
+ * Teil nur einmal), am ersten. **Leer**, wenn es den Teil im Satz nicht mehr gibt – dann gilt `fx`/`fy` der
+ * Herkunftsseite, es geht nichts verloren.
+ */
+export function ankerZuText(a4: Satzplan, anker: TeilAnker): AnkerStelle[] {
+  const klemme = (v: number, hi: number) => Math.min(hi - 0.01, Math.max(0, v));
+  if (anker.teil < 0)
+    return [
+      {
+        seite: 0,
+        fx: klemme(anker.dx * PAGE_W, PAGE_W) / PAGE_W,
+        fy: klemme(anker.dy * a4.kopfEnde, PAGE_H) / PAGE_H,
+      },
+    ];
+  // Die Vorkommen des Teils, in Satz-Reihenfolge – je Vorkommen sein Flow-Index.
+  const vorkommen = new Map<number, number>();
+  for (const s of a4.stuecke)
+    if (s.original === anker.teil && !vorkommen.has(s.vorkommen))
+      vorkommen.set(s.vorkommen, s.teil);
+  if (vorkommen.size === 0) return [];
+  const ziele = anker.jedeWiederholung
+    ? [...vorkommen.values()]
+    : [vorkommen.get(anker.vorkommen) ?? vorkommen.values().next().value!];
+  const breite = spaltenBreite(a4.spalten);
+  const bereiche = a4Bereiche(a4);
+  const stelle = (seite: number, spalte: number, y: number): AnkerStelle => ({
+    seite,
+    fx: klemme(spaltenX(spalte, a4.spalten) + anker.dx * breite, PAGE_W) / PAGE_W,
+    fy: klemme(y, PAGE_H) / PAGE_H,
+  });
+  return ziele.map((teil) => {
+    const eigene = a4.stuecke.filter((s) => s.teil === teil);
+    const hoehe = vorkommenHoehe(a4.stuecke, teil);
+    const pos = anker.dy * hoehe;
+    const letztes = eigene[eigene.length - 1];
+    if (pos > hoehe) {
+      // Hinter dem Teil: durch die Lücken, die seinem letzten Stück gehören (rechts daneben, nächste Seite …).
+      let rest = pos - hoehe;
+      const luecken = bereiche.filter((b) => b.dahinter && b.stueck === letztes);
+      for (const l of luecken) {
+        if (rest < l.quelle.h) return stelle(l.seite, l.spalte, l.quelle.y + rest);
+        rest -= l.quelle.h;
+      }
+      const l = luecken[luecken.length - 1];
+      if (l) return stelle(l.seite, l.spalte, l.quelle.y + l.quelle.h);
+    }
+    // Im Teil: das Stück, in dem diese Stelle liegt; davor der Anfang des ersten.
+    let st = eigene[0];
+    for (const s of eigene) if (s.imTeil <= pos + 1e-6) st = s;
+    return stelle(st.seite, st.spalte, st.y0 + (pos - st.imTeil));
+  });
 }

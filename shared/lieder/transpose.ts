@@ -133,6 +133,15 @@ export function shiftKey(key: string, semitones: number): string {
   return indexToNote(base + semitones, false) + (isMinor ? 'm' : '');
 }
 
+/**
+ * Gleiche Tonart, egal ob mit # oder b geschrieben (Bb = A#, Ebm = D#m) – für die Markierung im Fenster „Tonart wählen“
+ * (`ui/lied/TonartFenster`). Eine unlesbare Angabe ist nur sich selbst gleich – `shiftKey` gibt sie unverändert zurück.
+ */
+export function gleicheTonart(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  return shiftKey(a.trim(), 0) === shiftKey(b.trim(), 0);
+}
+
 export const ALL_KEYS_MAJOR = [...CHROM];
 export const ALL_KEYS_MINOR = CHROM.map((k) => k + 'm');
 

@@ -1,0 +1,28 @@
+// Das Tonart-Feld sieht aus wie ein Eingabefeld (`SongFields .input`), ist aber ein Knopf mit Pfeil.
+.knopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--ui);
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.wert {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.platzhalter {
+  color: var(--text3);
+}
+
+.pfeil {
+  color: var(--text3);
+  flex-shrink: 0;
+}

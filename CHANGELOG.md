@@ -7,6 +7,161 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [Unreleased]
 
+## [2.46.0] – 2026-12-21
+
+### Geändert (Musik-App)
+
+- „Scrollen“: Die gestrichelte blaue Linie, die nach einem Pedal-Tritt kurz die alte Unterkante des Bildschirms zeigte,
+  ist weg – wo es weitergeht, zeigen jetzt Trennbalken und Markierung des Teils.
+- Der blaue Strich links am letzten Teil eines Lieds reicht jetzt bis zum Ende des Liedblatts, über den CCLI-Hinweis und
+  Notizen darunter hinweg bis zum nächsten Lied.
+- Notenblatt-Editor: Steht die Liedansicht auf „Scrollen“, zeigt die Vorschau die Trennbalken wie beim Spielen – über
+  jedem Teil und an jedem Pedal-Halt. So sieht man vor dem Speichern, wo ein Vers geteilt wird. Bei „Blättern“ bleibt die
+  Vorschau, wie sie war.
+
+### Neu (Musik-App)
+
+- **Versionen direkt in der Liste umbenennen und löschen:** Im Lied-Menü unter Arrangement/Version hat jede eigene
+  Version rechts ein „⋯“ mit „Umbenennen …“ und „Löschen …“ – auch, wenn gerade eine andere Version oder das Original
+  gezeigt wird. Das Original hat keins. Die Zeile „„…“ löschen“ unter der Liste entfällt. Wird die gezeigte Version
+  umbenannt, bleibt das Blatt auf ihr; wird sie gelöscht, zeigt es das Original.
+
+### Intern (Musik-App)
+
+- Eine Version ändern samt Mitnehmen von Aussehen und Anmerkungen steht jetzt an EINER Stelle
+  (`versionAendernUndMitnehmen` in `services/versionUmbenannt.ts`) – für Editor, „Dateien verwalten“ und das neue „⋯“.
+  Das Fenster „Version umbenennen“ ist dasselbe wie in „Dateien verwalten“ (`DateiUmbenennenFenster` mit `version`).
+
+### Behoben (Musik-App)
+
+- **Text-Anmerkungen mit der Maus:** Am PC ließ sich im Scroll-Modus kein Text auf das Liedblatt setzen – das Feld
+  entstand und verschwand sofort wieder. Ein Klick mit dem Text-Werkzeug öffnet jetzt das Feld wie mit dem Finger.
+
+### Neu (Musik-App)
+
+- **Doppeltipp schließt das Lied:** Zweimal schnell in die Mitte des Liedblatts tippen führt zurück zum Ablauf bzw. zur
+  Liederliste – in „Blättern“ und „Scrollen“. Einschalten unter Einstellungen › Während des Spielens (je Gerät, Vorgabe
+  aus). Ist es an, blendet ein einfacher Tipp in die Mitte die Leisten einen Moment später (0,3 s) aus und ein; an den
+  Rändern blättert ein Tipp weiter sofort. Beim Anmerken, mit zwei Fingern und mit dem Pedal ändert sich nichts. Wer
+  das Lied dreimal innerhalb von 10 Minuten über „← Ablauf“ verlässt, bekommt einmal den Vorschlag, es einzuschalten.
+
+### Neu (Musik-App)
+
+- **Anmerkungen übernehmen:** Im Lied-Menü steht bei „Anzeige“ der Eintrag **„Anmerkungen übernehmen ›“**, sobald es
+  zu einem Lied eigene Anmerkungen auf einer anderen Version, Darstellung (Akkorde & Text / Nur Text) oder einer
+  hochgeladenen Datei (PDF, Bild) gibt. Man wählt die Quelle, sieht, welche Seite wohin geht, und übernimmt die
+  Anmerkungen Seite für Seite auf das gezeigte Blatt; die Quelle bleibt unverändert. Hat das Blatt schon Anmerkungen,
+  fragt die App „Dazulegen“ oder „Ersetzen“ – vorausgewählt ist Dazulegen. Mit „Rückgängig“ in der Meldung lässt sich
+  das Übernehmen zurücknehmen; zurechtschieben geht mit dem Lasso. Anmerkungen von einer Datei werden aufs
+  Akkordblatt eingepasst.
+- **Nach „Ablauf ändern“ am Original** entsteht eine neue Version, die Anmerkungen bleiben am Original. Die Meldung
+  danach bietet jetzt „Übernehmen …“ an und bleibt stehen, bis man „Übernehmen …“ oder „Schließen“ antippt.
+
+### Intern (Musik-App)
+
+- Der Team-Notizen-Import kopiert über denselben Baustein (`anmerkungenKopieren` in `services/annotations.ts`).
+
+### Neu (Musik-App)
+
+- Kapo-Seite (Bühne/OnSong, OS5): Im Lied-Menü öffnet die Kachel „Kapo“ eine eigene Seite. Der Bund wird mit − und +
+  eingestellt (bis Bund 11, vorher 7), gilt für dieses Lied und wirkt sofort. Darunter für alle Lieder: **Akkord ohne
+  Kapo** – Nicht zeigen · Dahinter · Davor, Schreibweise „F G“ oder „F (G)“, gleich groß oder kleiner und eine Farbe – mit
+  Vorschau. So sieht, wer mit Kapo spielt, auch den klingenden Akkord der Band. Die Einstellung gilt auf allen Geräten.
+- Mit Kapo nennt der Kopf des Liedblatts beides, etwa „Tonart G · Kapo 2 (F)“. „Als PDF teilen“ und Drucken zeigen
+  dasselbe wie der Bildschirm.
+- Eigene Farben: Neben den sieben festen Farben lassen sich bis zu sieben eigene über den Farbwähler anlegen („+“), ändern
+  und entfernen. Sie gelten auf allen Geräten. Auf dem Blatt, auf dem sie gewählt wurden, erscheinen sie genau so; auf
+  dem anderen (hell/dunkel) und im geteilten PDF werden sie nur so weit angepasst, dass man sie lesen kann.
+
+### Geändert (Musik-App)
+
+- Neues Lied-Menü (Bühne/OnSong, OS5): Ein Tipp auf das gewählte Lied zeigt oben drei Kacheln – Tonart, Kapo und
+  Arrangement (mit Version) –, darunter den Ablauf als Kürzel, die Anzeige als eine Reihe (Akkorde & Text · Nur Text ·
+  jede hochgeladene Datei) und unten „Als PDF teilen“ und „Bearbeiten ›“. Im Scroll-Modus springt ein Tipp auf ein
+  Kürzel direkt zu diesem Teil. „Mehr ›“ öffnet die Seite Ablauf: „Auf meinem Blatt“ und – nur dort – „Ablauf
+  ändern …“; ohne eigenen Ablauf stehen die Teile des Lieds und „Ablauf anlegen …“.
+- „Tonart wählen“ ist unverändert; darunter steht neu „Einzelne Abschnitte“ › „Abschnitte transponieren“ (bisher ein
+  eigener Punkt im Lied-Menü). Ein Teil wird weiterhin überall verschoben, wo er gesungen wird; für eine einzelne
+  Stelle („letzter Chorus höher“) nennt das Fenster den Weg über einen eigenen Teil im Notenblatt.
+- Die Einführung des Liedblatts erscheint einmal neu und erklärt das neue Lied-Menü.
+
+### Behoben (Musik-App)
+
+- **Vollbild in ChurchTools: Die Liste der Zuständigen geht wieder auf.** Ein Tipp auf die Kreise („TH · EN · +3“) rechts im Ablauf tat im Vollbild scheinbar nichts – die Liste öffnete sich, lag aber hinter der Vollbild-Fläche. Ebenso das Menü des Plus an einer Ablauf-Zeile und das Zieh-Bild beim Umsortieren.
+
+### Geändert (Musik-App + Dienstplaner)
+
+- **Tonart wählen statt eintippen:** Beim Bearbeiten und Anlegen eines Arrangements, bei „Neues Lied“ und in der
+  Liedinfo des Notenblatt-Editors öffnet das Tonart-Feld jetzt dasselbe Fenster „Tonart wählen“ wie beim
+  Transponieren – Dur und Moll als Knöpfe, die aktuelle Tonart markiert (auch in b-Schreibweise, „Bb“ wie „A#“).
+  „Ohne Tonart“ leert das Feld. In der Liedinfo fragt der Editor nach der Wahl wie bisher, ob die Akkorde mitwandern.
+
+### Geändert (Musik-App)
+
+- **Eigener Ablauf je Lied:** Im Lied-Menü unter „Ablauf“ gilt die Wahl (Wie im Text / Mit Ablaufhinweis / Wie
+  gesungen) jetzt nur für dieses Lied – ein Lied lässt sich wie gesungen zeigen, ein anderes wie im Text. Was in
+  Einstellungen unter „Eigener Ablauf“ steht, ist die Vorgabe für alle Lieder ohne eigene Wahl; „Vorgabe“ im Lied-Menü
+  stellt ein Lied wieder darauf zurück. Persönlich, auf allen eigenen Geräten. Bisher änderte die Wahl am Lied die
+  Einstellung für alle Lieder.
+
+### Neu (Musik-App)
+
+- Dunkles Liedblatt (Bühne/OnSong, OS3): „Liedblatt: Hell · Dunkel · Wie die App“ unter Einstellungen → Darstellung und
+  im Liedblatt unter „Aussehen“, je Gerät, Vorgabe „Hell“. „Dunkel“ zeigt das Blatt weiß auf Schwarz, auch die Fläche
+  darum; das Logo steht ohne weißen Kasten da. Hochgeladene PDFs und Bilder werden umgekehrt, die Farben bleiben
+  erkennbar. Anmerkungen werden hell gezeigt, gespeichert bleibt ihre Farbe. „Wie die App“ folgt dem Erscheinungsbild der
+  App bzw. von ChurchTools. „Als PDF teilen“ und Drucken bleiben schwarz auf weiß.
+
+### Neu (Musik-App)
+
+- „Scrollen“ geht jetzt Teil für Teil (Bühne/OnSong, OS2): Über jedem Teil steht ein Trennbalken, der Teil oben hat links
+  einen blauen Strich. Jeder Klick oder Tritt holt den nächsten Teil (oder das Stück nach `----`) nach oben, danach
+  leuchtet er kurz auf. Passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter – nichts wird übersprungen,
+  keine Zeile angeschnitten.
+- Sprungleiste am rechten Rand mit den Kürzeln der Teile des Lieds; ein Tipp springt hin, der Pfeil nach oben zum
+  Liedanfang.
+- Drei neue Einstellungen je Gerät unter „Während des Spielens“ und im Liedblatt unter „Aussehen“: „Nach dem Sprung
+  aufleuchten“, „Sprungleiste am Rand“ und „Weiterschalten: Gleiten · Sofort“ („Sofort“ wirkt über Apple TV oft
+  ruhiger).
+
+### Geändert (Musik-App)
+
+- Wer auf einem Gerät „Scrollen“ nutzt, sieht nach dem Update mehr Luft zwischen den Teilen und einmal eine kurze
+  Einführung. Blättern und „Als PDF teilen“ bleiben, wie sie waren; Anmerkungen bleiben an ihrer Stelle.
+
+### Behoben (Musik-App)
+
+- **Liedansicht „Scrollen“: zweimal schnell treten = zwei Teile weiter.** Kam der zweite Tritt (Pedal, Klicker,
+  Pfeiltaste oder der Pfeil in der Fußleiste), während das Blatt noch glitt, ging er bisher verloren. Jetzt rechnet
+  jeder Tritt vom Ziel der laufenden Bewegung aus – vorwärts wie rückwärts. Außerdem setzte ein Neuaufbau der Seiten
+  während eines Schritts die Stelle hart, und die Bewegung blieb mitten im Teil stehen (in der Demo beim Übergang ins
+  nächste Lied gefunden); bei unveränderten Seiten läuft sie jetzt weiter.
+- **Der letzte Teil des Ablaufs kommt oben an.** Unter dem Ende ist jetzt genau so viel Platz, dass auch ein kurzer
+  letzter Teil an den oberen Rand rückt.
+- **Hochgeladene PDFs halten am Anfang jeder Seite**, statt nur in ⅔-Schritten weiterzugehen.
+- **`Flow:` ohne Klammern** (Schreibweise von OnSong) steht nicht mehr als Liedtext auf dem Blatt. Der Ablauf darin
+  wird verstanden, auch in der Kurzform mit Leerzeichen (`Flow: V1 C V2 C`): erst der volle Name, dann das Kürzel
+  („V1“ = „Vers 1“), dann das Kürzel ohne Nummer („C“ = der erste Chorus). Eine Nummer samt Buchstaben
+  („C1a“) gilt als ein Kürzel, Groß-/Kleinschreibung zählt nicht – das OnSong-Handbuch regelt beides nicht, so ist es
+  entschieden. Wird der Ablauf im Editor umgestellt, wird die Zeile zu `{flow: …}`; es entsteht keine zweite.
+
+### Neu (Dienstplaner + Musik-App)
+
+- **Filter mit „Alle“ und „Keine“:** Im Filter stehen unter den Häkchen jetzt überall die Kurzwege **„Alle“** und **„Keine“** – im Dienstplaner in **„Dienste“**, **„Planen“** (Kalender, Veranstaltungen, Gruppen) und **„Verfügbarkeit“**, in der Musik-App bei den Abwesenheiten. Wer nur einen Dienst sehen will, tippt „Keine“ und hakt ihn an. Ist alles ausgeblendet, sagt die Liste das, statt „keine Dienste“ oder „kein Termin“ zu melden.
+
+### Behoben (alle Apps)
+
+- **Langes Filter-Menü:** Es scrollt jetzt in sich und ragt nicht mehr unten aus dem Bild.
+
+### Neu (Dienstplaner)
+
+- **Predigtserie:** Die Predigtserie, die man seit Kurzem in der ChurchTools-App am Ablauf setzen kann, steht jetzt auch im Dienstplaner über dem Ablauf – in „Ablauf zeigen“ und im Termin-PDF ebenso. Wer den Ablauf bearbeiten darf, setzt, ändert oder entfernt sie im Bearbeiten über die Zeile „Predigtserie“. Am Ablauf ändert sich dabei sonst nichts. In „Planen“ steht die Serie kursiv mit Buch im Spaltenkopf jedes Termins und lässt sich im „Ablauf bearbeiten“ dort ändern.
+- **Schloss im Ablauf-Kopf:** Ist ein Ablauf in ChurchTools abgeschlossen („Ablaufplan festlegen“), steht neben „Ablauf“ ein kleines Schloss – man sieht es schon vor dem Bearbeiten.
+
+### Geändert (Musik-App + Dienstplaner)
+
+- **Davor / Danach nennt die Zuständigen:** Auf der Seite eines Ablaufpunkts zeigen die Knöpfe „Davor“ und „Danach“ unter dem Titel jetzt auch, wer für den Nachbarpunkt zuständig ist – wie die Karte in der ChurchTools-App.
+
 ## [2.45.1] – 2026-12-14
 
 ### Behoben (Musik-App)

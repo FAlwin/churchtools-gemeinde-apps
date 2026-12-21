@@ -1032,6 +1032,15 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **v2.46.0 (21.12.2026) = Bühne/OnSong OS1–OS3 + OS5 und Anmerkungen.** Pedal rechnet vom Ziel der laufenden Bewegung,
+  OnSong-`Flow:` (#1401); „Scrollen“ Teil für Teil mit Trennbalken, Markierung und Sprungleiste (#1403, #1424); dunkles
+  Liedblatt (#1404); Lied-Menü B3 mit Kacheln, Kapo-Seite und eigenen Farben (#1408, #1409); eigener Ablauf je Lied
+  (#1406, #1412); Tonart wählen statt eintippen (#1407); Anmerkungen aus anderer Version/Datei übernehmen (#1414),
+  Text-Anmerkungen mit der Maus (#1421); Versionen in der Liste umbenennen/löschen (#1422); Doppeltipp schließt das
+  Blatt (#1419); Zuständige im Vollbild (#1415). Touren `chart-v10` und neu `teil-fuer-teil-v1` (nur wer scrollt). Im
+  Changelog nur Musik-/alle-Apps-Einträge (Alwin, 21.12.), die übrigen bleiben in `changelog.d/`. iPad-Abnahme OS1–OS5
+  mit ZIP `test-21.12`. README-Video neu (Skript kennt das Lied-Menü B3). Bekannt: Striche in der Luft zwischen zwei
+  Teilen der Rolle gehen verloren (TF-CHART-25) – kommt mit OSN.
 - **`anmeldung-v1.0.0` (21.12.2026) = erste veröffentlichte Version der Anmeldungen.** Drei ZIPs an einem Release:
   Erweiterung `anmeldungen`, Seite `anmelden` (Paket L) und das öffentliche Formular für den eigenen Webspace. Vorher in
   der Test-Instanz abgenommen: Nutzertest in zwei Runden, Sicherheitsprüfung mit vier Funden (#1379 fremde Gruppe und

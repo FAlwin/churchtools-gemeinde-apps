@@ -139,7 +139,7 @@ export function zusammenfuehren(
  * alte Merkliste bleibt („ein Erfolgssignal ist kein Beleg“).
  */
 export function merklisteNachSchreiben(
-  geschickt: readonly NeuerEintrag[],
+  geschickt: readonly Pick<NeuerEintrag, 'key' | 'gesendet'>[],
   nachgelesen: readonly PpEintrag[],
 ): MerkEintrag[] {
   if (nachgelesen.length !== geschickt.length) {

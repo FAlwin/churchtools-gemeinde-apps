@@ -76,6 +76,7 @@ async function main(): Promise<number> {
             aktuellOrdner: join(e.zielOrdner, AKTUELL),
             fingerabdruck,
             websiteAdresse: sftp.websiteAdresse,
+            freieOrdner: e.freieOrdner,
             log: aus,
             ...(vorUmschalten ? { vorUmschalten } : {}),
           })
@@ -83,7 +84,8 @@ async function main(): Promise<number> {
     // Der Wunsch der Leitung (Knopf in „Freigaben“, W5-4b-2): derselbe Weg wie `npm run zurueck` / `npm run weiter`.
     ...(sftp
       ? {
-          sperre: () => sperreNehmen({ sftp: opensshPort(sftp), ich, gedaechtnis }),
+          sperre: () =>
+            sperreNehmen({ sftp: opensshPort(sftp), ich, gedaechtnis, freieOrdner: e.freieOrdner }),
           wunsch: (vorUmschalten) =>
             wunschAusfuehren({
               sftp: opensshPort(sftp),
@@ -93,10 +95,12 @@ async function main(): Promise<number> {
                   sftp: opensshPort(sftp),
                   websiteAdresse: sftp.websiteAdresse,
                   grund: 'zurückgeschaltet per Knopf',
+                  freieOrdner: e.freieOrdner,
                   log: aus,
                   ...(vorUmschalten ? { vorUmschalten } : {}),
                 }),
-              weiter: () => weiterMachen({ sftp: opensshPort(sftp), log: aus }),
+              weiter: () =>
+                weiterMachen({ sftp: opensshPort(sftp), freieOrdner: e.freieOrdner, log: aus }),
             }),
         }
       : {}),

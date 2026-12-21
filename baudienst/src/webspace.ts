@@ -75,11 +75,19 @@ export interface Eintrag {
  * Die Einträge im Wurzelordner des Webspace, die **nicht** vom Dienst stammen (sortiert; `.` und `..` zählen nicht). Erlaubt sind
  * nur `.htaccess`, `.htaccess.neu`, `.angehalten`, `.baudienst-schreiber` (je eine Datei), `.baudienst-sperre` und `v<Zahl>` (je ein
  * Ordner). Eine Datei namens `v3` oder `.baudienst-sperre`, ein Ordner `.htaccess` ist fremd. Leer = in Ordnung.
+ *
+ * **Freie Ordner** (`BAUDIENST_NAME`-Nachbar `BAUDIENST_FREIE_ORDNER`, `einstellungen.ts`): Ein Ordner mit einem dieser Namen gehört
+ * jemand anderem und ist ausdrücklich geduldet – er zählt nicht als fremd. Eine **Datei** mit dem Namen bleibt fremd. Der Dienst
+ * fasst einen freien Ordner nie an: Aufgeräumt wird nur über die Dateiliste einer `v<N>`-Version (`loeschBefehle`).
  */
-export function fremdeEintraege(eintraege: readonly Eintrag[]): string[] {
+export function fremdeEintraege(
+  eintraege: readonly Eintrag[],
+  freieOrdner: readonly string[] = [],
+): string[] {
   return eintraege
     .filter((e) => e.name !== '.' && e.name !== '..')
     .filter((e) => {
+      if (e.ordner && freieOrdner.includes(e.name)) return false;
       if (
         e.name === HTACCESS ||
         e.name === HTACCESS_NEU ||
@@ -92,6 +100,19 @@ export function fremdeEintraege(eintraege: readonly Eintrag[]): string[] {
     })
     .map((e) => e.name)
     .sort();
+}
+
+/**
+ * Ein erlaubter Name für `BAUDIENST_FREIE_ORDNER`: klein geschrieben, kein Punkt am Anfang, kein Pfad; kein Versionsordner und keiner
+ * der eigenen Namen. Gibt den Grund zurück, warum nicht – oder `null`.
+ */
+export function freierOrdnerFehler(name: string): string | null {
+  if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(name))
+    return 'darf nur kleine Buchstaben, Ziffern und Bindestrich enthalten (höchstens 41 Zeichen, nicht mit Bindestrich beginnen)';
+  if (versionAus(name) !== null) return 'darf nicht wie ein Versionsordner (v<Zahl>) heißen';
+  if ([HTACCESS, HTACCESS_NEU, ANGEHALTEN, SCHREIBER, SPERRE].includes(name))
+    return 'ist ein eigener Name des Bau-Dienstes';
+  return null;
 }
 
 export const FREMD_MELDUNG = 'Webspace enthält fremde Dateien – nichts geschrieben';

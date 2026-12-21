@@ -180,7 +180,7 @@ export function einstellungenLaden(ordner: string, log: (t: string) => void): Ei
  * Eine Datei atomar schreiben: erst eine Hilfsdatei daneben (neu angelegt, `wx`, mit den Rechten `modus`), dann umbenennen.
  * So steht nie eine halbe Datei da, und der Schlüssel ist keinen Augenblick für andere lesbar.
  */
-function atomarSchreiben(datei: string, text: string, modus: number): void {
+export function atomarSchreiben(datei: string, text: string, modus: number): void {
   const hilfe = `${datei}.neu-${randomBytes(4).toString('hex')}`;
   try {
     writeFileSync(hilfe, text, { mode: modus, flag: 'wx' });

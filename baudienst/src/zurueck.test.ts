@@ -38,6 +38,28 @@ const los = (ws: FakeWebspace, holen = fakeWeb(ws, ADRESSE)) =>
     jetzt: () => JETZT,
   });
 
+describe('zurückschalten – freie Ordner', () => {
+  it('ein freier Ordner neben Eigenem bricht nicht ab und wird nie berührt; ohne Einstellung ist er fremd', async () => {
+    const ws = webspace().datei('gebetswoche/index.php', '<?php');
+    const ohne = await los(ws);
+    expect(ohne.ergebnis).toBe('abgebrochen');
+    expect(ws.schreibend).toEqual([]);
+
+    const r = await zurueckschalten({
+      sftp: ws,
+      websiteAdresse: ADRESSE,
+      holen: fakeWeb(ws, ADRESSE),
+      zufall: () => 'zufall',
+      jetzt: () => JETZT,
+      freieOrdner: ['gebetswoche'],
+    });
+    expect(r.ergebnis).toBe('zurueckgeschaltet');
+    expect(ws.schreibend.length).toBeGreaterThan(0);
+    expect(ws.schreibend.filter((b) => b.includes('gebetswoche'))).toEqual([]);
+    expect(ws.text('gebetswoche/index.php')).toBe('<?php');
+  });
+});
+
 describe('zurückschalten', () => {
   it('die .htaccess zeigt danach auf die vorherige Version (mit deren Fingerabdruck), nichts wird gelöscht, die Website liefert den alten Stand', async () => {
     const ws = webspace();

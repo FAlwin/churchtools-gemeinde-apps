@@ -8,7 +8,6 @@ import {
   aenderungen,
   festmachen,
   verteilen,
-  type AngezeigterText,
   type Seitenlage,
   type TextQuelle,
 } from './teilNotizen';

@@ -214,7 +214,7 @@ einrichten() {
   xattr -dr com.apple.quarantine "$NEU/programm" 2>/dev/null || true
   local gemeldet
   gemeldet=$("$NEU/programm/node" "$NEU/programm/bruecke.cjs" --version 2>/dev/null) || gemeldet=""
-  [ "$gemeldet" = "$VERSION" ] || stirb "Die geladene Brücke meldet „$gemeldet“ statt $VERSION – nichts geändert."
+  [ "$gemeldet" = "$VERSION" ] || stirb "Die geladene Brücke meldet „${gemeldet}“ statt $VERSION – nichts geändert."
 
   # 2. Hält eine Brücke von woanders (z. B. aus dem Terminal gestartet) den Ordner, endete die neue sofort wieder.
   local pid port antwort
@@ -327,11 +327,11 @@ haupt() {
       --wartezeit) WARTEZEIT="${2:?--wartezeit braucht eine Angabe}"; shift ;;
       --ja) DATEN_LOESCHEN=ja ;;
       --behalten) DATEN_LOESCHEN=nein ;;
-      *) stirb "Unbekannte Angabe „$1“." ;;
+      *) stirb "Unbekannte Angabe „${1}“." ;;
     esac
     shift
   done
-  printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || stirb "Version „$VERSION“ ist ungültig."
+  printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || stirb "Version „${VERSION}“ ist ungültig."
   QUELLE="${QUELLE:-https://github.com/$REPO/releases/download/bruecke-v$VERSION}"
   QUELLE="${QUELLE%/}"
   "$aktion"

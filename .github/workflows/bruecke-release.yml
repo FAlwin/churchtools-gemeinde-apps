@@ -112,8 +112,9 @@ jobs:
           $datei = [IO.File]::ReadAllText("$PWD\bruecke\einrichten.ps1", [Text.Encoding]::UTF8)
           # Der Checkout unter Windows schreibt CRLF – verglichen wird ohne Zeilenenden.
           if (($geladen -replace "`r`n", "`n") -ne ($datei -replace "`r`n", "`n")) { throw 'irm liefert einen anderen Text als die Datei (Kodierung?)' }
-          if ($geladen -notmatch 'Brücke') { throw 'Umlaute kommen nicht an' }
-          Write-Host 'ok – irm liest einrichten.ps1 unverändert (UTF-8)'
+          # Das ü aus dem Zeichencode: Den Schritt selbst liest Windows PowerShell nicht als UTF-8.
+          if (-not $geladen.Contains('Br' + [char]0xFC + 'cke')) { throw 'Umlaute kommen nicht an' }
+          Write-Host 'ok - irm liest einrichten.ps1 unveraendert (UTF-8)'
 
       - name: Einrichten, Aktualisieren, Entfernen
         run: >

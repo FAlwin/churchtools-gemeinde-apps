@@ -113,4 +113,23 @@ describe('Release-Beschreibung je App (30.10.2026)', () => {
     expect(ueberschriftFehler('### Neu (S7-3)')).toContain('fehlt die App');
     expect(ueberschriftFehler('### Neues (Musik-App)')).toContain('unbekannt');
   });
+
+  it('die ProPresenter-Brücke hat eigene Release-Notizen – nur, was sie nennt (A17-6c)', () => {
+    const j = abschnitte(
+      [
+        '### Neu (ProPresenter-Brücke, A17-6c)\n\n- Paket\n',
+        '### Neu (Dienstplaner)\n\n- Knopf\n',
+        '### Behoben (Dienstplaner + ProPresenter-Brücke)\n\n- Merkliste\n',
+      ].join('\n'),
+    );
+    expect(ueberschriftFehler('### Neu (ProPresenter-Brücke, A17-6c)')).toBeNull();
+    expect(notizen(j, [], 'bruecke')).toBe('### Neu\n\n- Paket\n\n### Behoben\n\n- Merkliste');
+    expect(notizen(j, [], 'dienstplaner')).toBe('### Neu\n\n- Knopf\n\n### Behoben\n\n- Merkliste');
+    expect(
+      vorigerTag('bruecke-v1.0.0', ['bruecke-v1.0.0-rc1', 'dienstplan-v2.7.0']),
+    ).toBeUndefined();
+    expect(vorigerTag('bruecke-v1.1.0', ['bruecke-v1.0.0', 'bruecke-v1.0.0-rc2'])).toBe(
+      'bruecke-v1.0.0',
+    );
+  });
 });

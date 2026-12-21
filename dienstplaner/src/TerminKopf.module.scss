@@ -1,0 +1,100 @@
+// Der Kopf eines Termins in Planen (`TerminKopf.tsx`) – EIN Aussehen für die Matrix und „Personen“ (21.12.2026; vorher als
+// `.kopfDatum`/`.kopfName`/… in `Planen.module.scss`). Die Zelle drumherum (Breite, Höhe, Kleben) gehört der Tabelle.
+
+.kopf {
+  min-width: 0;
+}
+
+.datum {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+
+  // Darf in schmalen Spalten (S) umbrechen – „Mi ·“ über „19:00“ –, statt die Spalte zu verbreitern.
+  small {
+    min-width: 0;
+    color: var(--text2);
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+}
+
+.name {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Name im Spaltenkopf als Knopf zur Termin-Ansicht (E6-1b) – sieht aus wie der Name, unterstrichen beim Zeigen.
+.link {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--blue);
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.fuellung {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--surface3);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--green);
+  }
+}
+
+.stand {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.offen {
+  color: var(--red);
+  font-weight: 600;
+}
+
+// Am Handy schrumpft der Kopf beim Scrollen nach unten auf die Kachel (Entwurf `planen-personen-handy.html` K1). Was
+// wegfällt, bleibt für Vorleser da: Der Name ist ihr Weg zum Termin (die Kachel ist für sie unsichtbar).
+@media (max-width: 759px) {
+  .kopf[data-klein] {
+    .datum {
+      margin-bottom: 0;
+
+      small {
+        display: none;
+      }
+    }
+
+    .mehr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}

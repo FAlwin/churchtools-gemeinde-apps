@@ -126,6 +126,10 @@ $anzahl-farben: 8;
   min-width: var(--cw);
   max-width: var(--cw);
 }
+// Der Terminkopf ist seit 21.12.2026 derselbe wie in der Matrix (`TerminKopf`) – mit ihrem Innenabstand.
+.raster thead th.termin {
+  padding: 10px 11px;
+}
 .abgesagtSpalte {
   @include m.abgesagt-blass;
 }
@@ -274,6 +278,10 @@ $anzahl-farben: 8;
   flex: none;
   max-width: 100%;
   font-weight: 700;
+}
+// Der kurze Name (`RasterZeile.kurzname`) – nur am Handy nach dem waagerechten Wischen (siehe unten).
+.kurzName {
+  display: none;
 }
 .auch,
 .keinMitglied {
@@ -847,5 +855,38 @@ $anzahl-farben: 8;
 
   > * {
     background: var(--blue-soft) !important;
+  }
+}
+
+// ── Am Handy beim Wischen schmal (Entwurf `planen-personen-handy.html` N2, Alwin 21.12.2026) ───────────────────────────
+// Waagerecht gewischt (`data-schmal`, `schrumpfen.ts`): nur der Vorname, ohne Bild und „auch …“, die Spalte 84 px. Der volle
+// Name bleibt für Vorleser (unsichtbar statt weg), der kurze ist für sie ausgeblendet. Ganz links ist alles wieder wie vorher.
+@media (max-width: 759px) {
+  .raster[data-schmal] {
+    --namew: 84px;
+
+    .avatar,
+    .auch,
+    .keinMitglied {
+      display: none;
+    }
+
+    .personName {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .kurzName {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 700;
+    }
   }
 }

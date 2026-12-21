@@ -398,8 +398,11 @@
 
 .titel {
   display: inline-flex;
+  // Etikett „nachgetragen“ und Stift rutschen am Handy in die nächste Zeile, statt den Titel Buchstabe für Buchstabe zu
+  // umbrechen (der Text ist ein Flex-Kind und würde sonst auf seine kleinste Breite schrumpfen).
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  column-gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -891,5 +894,36 @@
 
   .fehlklick {
     padding: 8px 10px;
+  }
+}
+
+// „Dauer nachtragen“ (Alwin 21.12.2026): Band mit „Fertig“, erledigte Zeilen mit Stift – nur in diesem Modus tippbar.
+.nachtragenBand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 20px 0;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--r-ctrl);
+  background: var(--blue-soft);
+  color: var(--text);
+  font-size: 14px;
+
+  > span {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+}
+
+.nachtragbar {
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--blue-soft);
+    }
   }
 }

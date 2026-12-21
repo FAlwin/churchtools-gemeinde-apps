@@ -7,7 +7,7 @@
 import { ablaufZeileAus, zustaendigeText, itemLabel } from '@shared/ct/ablaufZeile';
 import { liveListe, type Betriebsart, type LivePunkt, type LiveStand } from '@shared/ct/liveAgenda';
 import { liveSicht } from '@shared/ct/liveSicht';
-import { dauerJePunkt, type Wechsel } from '@shared/ct/liveVerlauf';
+import { dauerJePunkt, type Korrektur, type Wechsel } from '@shared/ct/liveVerlauf';
 import { liveZeilen, type LiveZeile } from '@shared/ct/liveZeilen';
 import type { CtAgendaItem } from '@shared/ct/typen';
 import { gemeindeZeitzone, tagAusIso, uhrText } from '@shared/ct/zeit';
@@ -28,6 +28,8 @@ export interface BuehnenRoh {
   /** Der Live-Stand von ChurchTools (roh). */
   stand: LiveStand | null;
   verlauf: readonly Wechsel[];
+  /** Nachgetragene Dauern (`Korrektur`) – wie in der Live-Ansicht; fehlt: keine. */
+  korrekturen?: readonly Korrektur[];
   betriebsart: Betriebsart;
   /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrVersatz`). */
   versatz: number;
@@ -131,6 +133,7 @@ export function buehnenStand(
     liste,
     stand: roh.stand,
     verlauf: roh.verlauf,
+    korrekturen: roh.korrekturen,
     betriebsart: roh.betriebsart,
     jetzt,
     versatz: roh.versatz,

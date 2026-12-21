@@ -1382,7 +1382,7 @@ describe('laeufeAus – nachgetragene Dauer: die Punkte davor rücken', () => {
     const v3 = [
       wechselAus(liste, 1, T0),
       wechselAus(liste, 2, T0 + 300_000),
-      { ...wechselAus(liste, 1, T0 + 400_000), reset: true },
+      { ...wechselAus(liste, 1, T0 + 400_000), reset: true as const },
       wechselAus(liste, 2, T0 + 700_000),
       wechselAus(liste, 3, T0 + 701_000),
     ];

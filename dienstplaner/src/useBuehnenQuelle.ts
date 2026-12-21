@@ -239,7 +239,7 @@ export function useBuehnenLive({
   const lesen = useBuehnenLesen(anmeldung);
   const live = useLive(termin.id, ablauf.id ?? 0, lesen);
   const liste = useMemo(() => liveListe(ablauf.items, termin.id), [ablauf.items, termin.id]);
-  const { verlauf } = useVerlauf({
+  const { verlauf, korrekturen } = useVerlauf({
     terminId: termin.id,
     liste,
     stand: live.stand,
@@ -257,6 +257,7 @@ export function useBuehnenLive({
         items: ablauf.items,
         stand: live.stand,
         verlauf,
+        korrekturen,
         betriebsart,
         versatz: live.versatz,
         zeitzone: gemeindeZeitzone(),

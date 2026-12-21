@@ -298,6 +298,23 @@ alte kennt. Geschrieben wird mit demselben Recht wie der Verlauf („ändern“ 
 nichts. Zwei Planer, die im selben Augenblick schreiben, können sich theoretisch eine Markierung wegschreiben (ChurchTools prüft keine Version);
 das ist bewusst hingenommen – es sind seltene, von Hand gesetzte Markierungen, und das nächste Setzen/Lesen holt sie nach.
 
+**Dauer nachtragen** (Alwin 21.12.2026, nach dem Gottesdienst am 20.12.: zwei Punkte nicht weitergeklickt, im Verlauf mit 0:01): Wer
+weiß, wie lange ein Punkt wirklich lief, trägt die Dauer nach. **In der Live-Ansicht** (nur wer steuern darf): „⋯“ → **„Dauer nachtragen …“**
+schaltet einen Modus ein – oben ein blaues Band mit **„Fertig“**, erledigte Punkte bekommen einen Stift und öffnen beim Antippen das Fenster;
+Weiter, Zurück und ±1 Min ruhen, bis „Fertig“ (oder Escape) den Modus beendet. Ein Tipp auf eine Zeile ohne den Modus tut nichts, damit
+im Gottesdienst nichts versehentlich passiert. **Im Rückblick** (wer planen darf, wie „aus dem Schnitt nehmen“): „⋯“ je Zeile → „Dauer
+nachtragen …“. Im Fenster stehen die gemessene Dauer, Minuten und Sekunden, „Wie geplant“ und eine Vorschau; „Gemessene Dauer
+wiederherstellen“ nimmt die Korrektur zurück. **Die Regel: die Punkte davor rücken.** Spätere Klicks bleiben echte Messungen; der
+korrigierte Punkt behält sein Ende (den Klick, mit dem es weiterging) und beginnt früher bzw. später, alles davor bis zum Live-Beginn rückt
+mit (die Dauern dort bleiben). Danach rechnen ± des Punkts, „Warum“, der Rückblick (auch der Beginn) und „Ø bisher“ mit der eingetragenen
+Dauer, die Zeile trägt das Etikett **„nachgetragen“**; eine bewusst kurze oder lange Dauer zählt als gemessen. **Nicht** ändern sich
+Zeitkonto, Restzeit und „Ende voraussichtlich“ (sie hängen nur am laufenden Punkt), und ein Punkt, der gerade läuft, lässt sich nicht
+nachtragen. **ChurchTools' eigene Live-Agenda bleibt, wie geklickt** – nachgetragen wird nur in der Ablage des Dienstplaners. Gespeichert
+wird im Wert des Termins (`k`: Punkt-ID, Zeitpunkt, Sekunden oder `null` für die Rücknahme), zusammengeführt wie die Markierungen – je Punkt
+gilt die neueste, zwei Geräte schreiben sich nichts weg. ⚠️ Ein Gerät mit einer **älteren Version** des Dienstplaners (oder der
+ProPresenter-Brücke), das danach einen Wechsel schreibt, kennt `k` nicht und lässt die Korrekturen beim Schreiben weg – deshalb beim
+Ausliefern alle Geräte (und die Brücke) auf die neue Version bringen.
+
 **Die Seite „Einstellungen“** (V-6, 26.11.2026, Entwurf V v2 Abschnitt 4; **seit EO-1 eine Übersicht mit Unterseiten**, Entwurf B „Einstellungen ordnen“):
 Die Seite `#/einstellungen` ist eine **Übersicht** mit drei Blöcken – **„Für mich“** (Meine Anzeige), der **Dienstgruppe** (die Überschrift ist die Wahl der Dienstgruppe;
 darunter Verfügbarkeit fragen · Erinnerungen per Mail · Zauberstab, nur für Planer) und **„Für alle“** (Live-Ansicht · ProPresenter, nur mit Rechnern · Bildschirme, nur Planer).
@@ -1094,6 +1111,11 @@ TF-ABLAUF-62.
   ursprünglichen Plan; „−1 / +1 Min“ ändert nur den Kreis). Läuft Live seit **vor dem Termintag**, nennt das Zeitkonto unter der
   (dann sehr hohen) Zahl den Grund („Zählt seit dem Start am … – Live wurde vor dem Termintag gestartet.“, #1274); die Zahl im
   Ring wird je nach Länge kleiner (`ringLaenge()`, #1275).
+- **Dauer nachtragen** (21.12.2026): Korrekturen (`Korrektur`, `korrekturSetzen`, `korrekturenZusammenfuehren`, `nachgetragen`) in
+  `shared/ct/liveVerlauf.ts` – dieselbe Mechanik wie die Markierungen (`Eintragsart`); angewandt in `laeufeAus` (`optionen.korrekturen`, nach
+  der Fehlklick-Regel, vor „nicht gemessen“), Vorschau `nachtragenVorschau` mit derselben Rechnung. Gespeichert als `k` im Wert
+  (`liveVerlaufSpeicher.ts`, `verlaufSchreiben(…, { korrekturen })`), gehalten von `useVerlauf` (`korrekturen`), weitergereicht an `liveSicht`
+  (Live-Ansicht und Bühne) und `rueckblickAus`/`schnittAus`. Das Fenster ist `dienstplaner/src/DauerNachtragen.tsx` (Live-Ansicht und Rückblick).
 - **Live-Verlauf, ±, Prognose und Fehlklick** (L4-3): **eine** Rechnung in `shared/ct/liveVerlauf.ts` (Wechsel zusammenführen, wirksame Läufe
   samt Fehlklick-Regel `laeufeAus`, `wirksamerStand`, `abweichungen`, `warumPunkte`, `prognose`, `wechselBeiKlick`, `nachzutragen`), Ablage und
   Zusammenführen in `shared/dienstplan/liveVerlaufSpeicher.ts`, Browser-Anschluss `dienstplaner/src/ladeVerlauf.ts`, Takt und Nachtragen

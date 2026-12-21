@@ -46,8 +46,8 @@ export interface LiveEingabe {
   /** Der Live-Verlauf des Termins. */
   verlauf: readonly Wechsel[];
   /**
-   * Nachgetragene Dauern (`Korrektur`). Sie ändern nur Erledigtes (±, Dauer je Punkt) – Restzeit, Zeitkonto und Prognose nicht;
-   * die Bühne kommt deshalb ohne sie aus.
+   * Nachgetragene Dauern (`Korrektur`). Sie ändern nur Erledigtes (±, „Warum“, Dauer je Punkt) – Restzeit, Zeitkonto und
+   * Prognose nicht. Live-Ansicht und Bühne („Ablauf“) geben sie beide mit, damit die Dauern überall gleich sind.
    */
   korrekturen?: readonly Korrektur[];
   betriebsart: Betriebsart;

@@ -169,8 +169,16 @@ export function DauerNachtragen({
             <>
               Bleibt: Ende um <b>{uhrzeit(vorschau.ende, zeitzone)}</b> (der Klick).
               <br />
-              Beginnt dann um <b>{uhrzeit(vorschau.seitNachher, zeitzone)}</b> statt{' '}
-              {uhrzeit(vorschau.seitVorher, zeitzone)}.
+              {vorschau.seitNachher === vorschau.seitVorher ? (
+                <>
+                  Beginnt weiter um <b>{uhrzeit(vorschau.seitNachher, zeitzone)}</b>.
+                </>
+              ) : (
+                <>
+                  Beginnt dann um <b>{uhrzeit(vorschau.seitNachher, zeitzone)}</b> statt{' '}
+                  {uhrzeit(vorschau.seitVorher, zeitzone)}.
+                </>
+              )}
               {vorschau.liveNachher !== vorschau.liveVorher && (
                 <>
                   <br />

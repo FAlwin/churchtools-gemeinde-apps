@@ -399,12 +399,21 @@
 .titel {
   display: inline-flex;
   // Etikett „nachgetragen“ und Stift rutschen am Handy in die nächste Zeile, statt den Titel Buchstabe für Buchstabe zu
-  // umbrechen (der Text ist ein Flex-Kind und würde sonst auf seine kleinste Breite schrumpfen).
+  // umbrechen (der Titel ist ein Flex-Kind und würde sonst auf seine kleinste Breite schrumpfen).
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+// Haken und Titel bleiben beisammen: ein langer Titel bricht in sich um, statt den Haken allein in der ersten Zeile
+// zu lassen.
+.titelText {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
 }
 
 .werKlein {

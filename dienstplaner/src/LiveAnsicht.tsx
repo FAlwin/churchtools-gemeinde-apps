@@ -810,10 +810,12 @@ export function LiveAnsicht({
                       >
                         <span className={styles.zeit}>{z.zeit}</span>
                         <span className={styles.titel}>
-                          {z.erledigt && !z.weggelassen && (
-                            <Icon name="check" size={14} className={styles.haken} />
-                          )}
-                          {z.titel}
+                          <span className={styles.titelText}>
+                            {z.erledigt && !z.weggelassen && (
+                              <Icon name="check" size={14} className={styles.haken} />
+                            )}
+                            {z.titel}
+                          </span>
                           {z.dauer?.art === 'gelaufen' && z.dauer.nachgetragen && (
                             <Etikett title="Die Dauer ist nachgetragen – in ChurchTools steht sie, wie geklickt.">
                               nachgetragen

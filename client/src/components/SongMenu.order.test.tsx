@@ -45,6 +45,7 @@ function renderMenu(spy: { onClose: () => void; onOpenKeyPicker: () => void }) {
       }
       set={SETTINGS}
       curKey="G"
+      shapeKey="G"
       sections={[{ name: 'Vers 1', lines: [] } as never]}
       arrangements={[]}
       ablaufArrangementId={1}
@@ -56,7 +57,6 @@ function renderMenu(spy: { onClose: () => void; onOpenKeyPicker: () => void }) {
       onClose={spy.onClose}
       onOpenKeyPicker={spy.onOpenKeyPicker}
       onOpenCapoPicker={vi.fn()}
-      onOpenSectionTranspose={vi.fn()}
       onSharePdf={vi.fn()}
       onEditCurrent={vi.fn()}
       onOpenFiles={vi.fn()}
@@ -83,8 +83,8 @@ describe('SongMenu – Reihenfolge von Schließen und Aktion (#283)', () => {
       onOpenKeyPicker: () => reihenfolge.push('action'),
     });
 
-    // Anker: „Abschnitte transponieren" enthält das Wort ebenfalls.
-    fireEvent.click(screen.getByRole('button', { name: /^Transponieren/ }));
+    // Seit OS5 die Kachel „Tonart“ (Titel steht vorn im Namen).
+    fireEvent.click(screen.getByRole('button', { name: /^Tonart/ }));
 
     expect(reihenfolge).toEqual(['close', 'action']);
   });
@@ -94,8 +94,8 @@ describe('SongMenu – Reihenfolge von Schließen und Aktion (#283)', () => {
     const onOpenKeyPicker = vi.fn();
     renderMenu({ onClose, onOpenKeyPicker });
 
-    // Anker: „Abschnitte transponieren" enthält das Wort ebenfalls.
-    fireEvent.click(screen.getByRole('button', { name: /^Transponieren/ }));
+    // Seit OS5 die Kachel „Tonart“ (Titel steht vorn im Namen).
+    fireEvent.click(screen.getByRole('button', { name: /^Tonart/ }));
 
     expect(onClose).toHaveBeenCalledOnce();
     expect(onOpenKeyPicker).toHaveBeenCalledOnce();

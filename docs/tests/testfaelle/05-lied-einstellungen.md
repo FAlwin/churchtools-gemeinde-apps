@@ -113,10 +113,10 @@ bleibt vollständig.
 ist wieder alles einheitlich.
 
 1. Ein Lied öffnen, oben auf den **Liedtitel** tippen.
-2. **Abschnitte transponieren** wählen.
+2. Die Kachel **Tonart** antippen, darunter **Einzelne Abschnitte** › **Abschnitte transponieren** wählen (seit OS5).
 3. Beim **Refrain** auf +2 stellen, die Verse auf 0 lassen.
 4. Schließen und das Blatt ansehen.
-5. Wieder in **Abschnitte transponieren** gehen.
+5. Wieder in **Abschnitte transponieren** gehen (Tonart › Einzelne Abschnitte).
 6. Den Refrain zurück auf **0** stellen und schließen.
 
 <details><summary>Technisches</summary>
@@ -223,7 +223,7 @@ hängt – auch Dateien, die die App sonst nirgends zeigt (z. B. eine MP3).
 2. **Herunterladen:** Eine Zeile antippen → auf dem iPad öffnet sich das Teilen-Menü, am Rechner
    wird geladen. Die Datei ist vollständig und lässt sich öffnen.
 3. **Hochladen:** „Datei hinzufügen …", ein PDF wählen → es erscheint in der Liste **und** im
-   Lied-Menü unter „Anzeige“ → „Datei ›“ als weitere Datei (bei nur einer Datei steht sie direkt neben „Datei“).
+   Lied-Menü unter „Anzeige“ als weitere Datei in der Reihe (mit Symbol und Namen).
 4. **Gleicher Name:** Dieselbe Datei nochmal wählen → Warnung, dass ChurchTools **nicht ersetzt**
    und sie danach zweimal daliegt. Abbrechen → nichts passiert.
 5. **Zu groß:** Eine Datei über 50 MB wählen → Meldung **bevor** etwas übertragen wird.
@@ -661,28 +661,31 @@ Format-Menü hatte) und abgesetzt „Nur für andere Programme“. Im Text sind 
 zu bearbeiten; Handy hochkant und iPad. Ein zweites Konto ohne dieses Recht.
 
 **Das muss passieren:** Das gewählte Lied in der Leiste noch einmal antippen → ein Fenster **in der Mitte**, egal
-welches Lied gewählt ist (vorher klappte es unter dem Lied auf und wanderte mit). Oben der Liedtitel, darunter die
-Gruppen **Tonart** (Transponieren · „Kapo · Abschnitte ›“), **Anzeige** (Akkorde & Text · Nur Text · „Datei“),
-**Version** (die gewählte Fassung ›), **Bearbeiten** („Ablauf ändern“ · „Notenblatt bearbeiten“ · „Eigene Version anlegen“ ·
-„Dateien verwalten“ · „Lied und Arrangements …“, seit #1231) und
-**Teilen** („Als PDF teilen“).
+welches Lied gewählt ist (vorher klappte es unter dem Lied auf und wanderte mit). Oben der Liedtitel, darunter seit
+OS5 (18.12.2026) die Kacheln **Tonart** · **Kapo** · **Arrangement**, die Ablauf-Kürzel (Mehr ›), **Anzeige** (Akkorde &
+Text · Nur Text · jede Datei) und unten **Als PDF teilen** und **Bearbeiten ›** („Notenblatt bearbeiten“ · „Eigene
+Version anlegen“ · „Dateien verwalten“ · „Lied und Arrangements …“, seit #1231). Kacheln, Kürzel und Abschnitte prüft
+TF-CHART-27.
 
-1. „Kapo · Abschnitte ›“ → Unterseite mit „‹“ vor dem Titel; **‹** führt zurück, das Fenster bleibt offen.
-2. **Transponieren** → das Fenster schließt, die Tonart-Auswahl öffnet (ebenfalls in der Mitte).
-3. Unter **Version ›** ein anderes Arrangement bzw. eine andere Version wählen → das Blatt wechselt, das Fenster ist
-   zu; beim nächsten Öffnen steht die Wahl in der Übersicht.
-4. „Datei“ → das PDF wählen (bei mehreren Dateien über „Datei ›“) → das PDF wird gezeigt; in der Übersicht steht sein
-   Name rechts in Blau.
-5. Beim PDF: Unter **Tonart** steht nur **Kapo** (direkt, ohne Unterseite), die Gruppe **Version** fehlt, unter
-   **Bearbeiten** stehen „Dateien verwalten“ und „Lied und Arrangements …“ direkt (kein Editor).
+1. **Bearbeiten ›** → Unterseite mit „‹“ vor dem Titel; **‹** führt zurück, das Fenster bleibt offen.
+2. Kachel **Tonart** → das Fenster schließt, die Tonart-Auswahl öffnet (ebenfalls in der Mitte).
+3. Kachel **Arrangement** → ein anderes Arrangement bzw. eine andere Version wählen → das Blatt wechselt, das Fenster
+   ist zu; beim nächsten Öffnen steht die Wahl in der Kachel.
+4. Unter **Anzeige** das PDF wählen → das PDF wird gezeigt; beim nächsten Öffnen ist es in der Reihe gewählt.
+5. Beim PDF: Die Tonart-Kachel ist nur eine Anzeige (ein PDF lässt sich nicht transponieren), **Kapo** bleibt
+   antippbar, die Ablauf-Kürzel fehlen, die Arrangement-Kachel nennt keine Version, unter **Bearbeiten ›** stehen nur
+   „Dateien verwalten“ und „Lied und Arrangements …“ (kein Editor).
 6. Beim Original: **Eigene Version anlegen** → der Editor öffnet für eine neue Fassung. Bei einer benannten Version
    heißt der Eintrag **Version bearbeiten**, rechts ihr Name. **Notenblatt bearbeiten** (Untertitel „Text des
    Liedes“) öffnet immer das **Original** des gezeigten Arrangements – auch wenn gerade eine eigene Version gezeigt wird
    (#1231). „Lied und Arrangements …“ trägt den Untertitel „Name, Tonart, Autor, CCLI“.
-7. **Ohne** Bearbeitungsrecht: keine Gruppe **Bearbeiten**, „Als PDF teilen“ bleibt.
+7. **Ohne** Bearbeitungsrecht: kein **Bearbeiten ›**, „Als PDF teilen“ bleibt.
 8. Daneben tippen und X schließen, ohne etwas zu ändern. Unten steht kein „Schließen“ (seit 02.11.2026).
-9. Aus dem Lied-Menü **Transponieren**, **Kapo**, **Abschnitte**, **Dateien verwalten** und **Lied und Arrangements …** öffnen:
-   Jedes Fenster hat „‹“ vor dem Titel → zurück ins Lied-Menü; das X schließt ganz. In „Stammdaten“ ein Arrangement
+9. Aus dem Lied-Menü **Tonart**, **Kapo**, **Dateien verwalten** und **Lied und Arrangements …** öffnen:
+   Jedes Fenster hat „‹“ vor dem Titel → zurück ins Lied-Menü, und zwar dorthin, wo man war (Tonart/Kapo → Übersicht,
+   Dateien/Lied und Arrangements → „Bearbeiten“, „Ablauf ändern …“ → Seite Ablauf); das X schließt ganz. Neu geöffnet
+   beginnt das Menü wieder auf der Übersicht. **Abschnitte transponieren**
+   (aus „Tonart wählen“) führt mit „‹“ zurück zu „Tonart wählen“. In „Stammdaten“ ein Arrangement
    öffnen → „‹“ und „Abbrechen“ führen zurück zu den Stammdaten, das X schließt beide. In „Dateien verwalten“ beim
    Stift einer Version steht unter dem Feld „Datei in ChurchTools: …“ mit dem künftigen Dateinamen.
 10. Liederheft › **Neues Lied** → „Selbst eintippen“ → im Formular führt „‹“ zurück zur Suche.

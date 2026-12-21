@@ -685,30 +685,30 @@ Ablauf gilt für alle.
 „Ablauf: …“ oben, jeder Teil einmal in der Reihenfolge des Texts. In **Einstellungen › Eigener Ablauf** wählt man
 **Mit Ablaufhinweis** (oben „Ablauf: …“, Teile weiter je einmal wie im Text) oder **Wie gesungen** (oben „Ablauf: …“,
 Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben) – auf dem Bildschirm, in „Als PDF teilen“ und im PDF des
-ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten und steht auch im **Lied-Menü › Anzeige › Ablauf** (wirkt
-sofort, ohne Speichern, auch ohne Bearbeiten-Recht). Im **Lied-Menü › Bearbeiten › Ablauf ändern** stellt man den
+ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten und steht auch im **Lied-Menü › Ablauf (Mehr ›) › Auf meinem
+Blatt** (wirkt sofort, ohne Speichern, auch ohne Bearbeiten-Recht). Im **Lied-Menü › Ablauf (Mehr ›) › Ablauf ändern …**
+(seit OS5 nur dort) stellt man den
 Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinweis, dass der Ablauf für alle gilt, und
 „Speichern“ – die eigene Anzeige steht dort bewusst nicht.
 
 1. Einstellungen → **Eigener Ablauf** steht auf **Wie im Text**. Ein Lied mit eigenem Ablauf öffnen → das Blatt steht
    wie im Text, oben kein „Ablauf: …“.
-2. Lied-Menü (⋯ am Lied) → **Bearbeiten** → ganz oben **Ablauf ändern** mit „Eigener“ bzw. „Wie im Text“ daneben →
-   antippen.
+2. Lied-Menü (Tipp aufs gewählte Lied) → neben „Ablauf“ **Mehr ›** → unter „Für alle“ **Ablauf ändern …** antippen.
    Das Fenster zeigt die Kärtchen. **+ Chorus** → **Speichern** → Meldung „Ablauf gespeichert.“ Das Blatt ändert sich
    nicht („Wie im Text“).
-3. Lied-Menü → **Anzeige** → **Ablauf ›** → „Mit Ablaufhinweis“ → das Menü schließt, das Blatt zeigt sofort oben
+3. Lied-Menü → **Mehr ›** → unter „Auf meinem Blatt“ „Mit Ablaufhinweis“ → das Menü schließt, das Blatt zeigt sofort oben
    „Ablauf …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
-   Wiederholungen ausgeschrieben. Mit einem Konto ohne Bearbeiten-Recht ist **Anzeige › Ablauf** genauso da.
+   Wiederholungen ausgeschrieben. Mit einem Konto ohne Bearbeiten-Recht ist **Mehr › Auf meinem Blatt** genauso da.
    3a. **Je Lied (18.12.2026):** Ein zweites Lied mit eigenem Ablauf öffnen → es steht weiter nach der Vorgabe aus
    Einstellungen (hier „Wie im Text“), nicht nach der Wahl am ersten Lied. Einstellungen → **Eigener Ablauf** → „Wie
-   gesungen“ → das zweite Lied folgt, das erste bleibt bei seiner eigenen Wahl. Am ersten Lied **Anzeige › Ablauf ›
+   gesungen“ → das zweite Lied folgt, das erste bleibt bei seiner eigenen Wahl. Am ersten Lied **Mehr › Auf meinem Blatt ›
    Vorgabe** (darunter „Wie gesungen – aus Einstellungen“) → es folgt wieder der Vorgabe. Im Ablauf mit beiden Liedern
    zeigt jedes Blatt seine eigene Wahl.
 4. „Als PDF teilen“ und im Termin „Teilen“ → beide PDFs folgen der Wahl (alle drei Stufen einmal ansehen).
 5. Am **Original** des Lieds **Ablauf ändern** öffnen → zusätzlich ein Feld „Name der neuen Version“; ohne Namen ist
    **Als Version speichern** grau. Vorher am Original eine andere Tonart wählen (z. B. D). Namen eintragen, speichern →
    das Blatt wechselt auf die neue Version, in derselben Tonart (D); das Original bleibt unverändert.
-6. Mit einem Konto ohne Bearbeiten-Recht: Im Lied-Menü gibt es **Bearbeiten** und damit **Ablauf** nicht.
+6. Mit einem Konto ohne Bearbeiten-Recht: Auf der Seite Ablauf fehlt **Ablauf ändern …** (und **Bearbeiten ›** fehlt ganz).
 7. Am zweiten Gerät mit demselben Konto: **Eigener Ablauf** und die Wahl je Lied stehen wie auf dem ersten. Wer den früheren Schalter
    „Eigenen Ablauf zeigen“ eingeschaltet hatte, landet auf „Wie gesungen“.
 8. **Handy:** Schritte 2 und 3 – das Fenster passt auf den Bildschirm, die Kärtchen lassen sich mit dem Finger ziehen.
@@ -899,5 +899,54 @@ erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gesp
   (Umrechnung, Logo ohne Weiß, Anmerkungen auf eigener Ebene), `useBlatt.test.ts` („Wie die App“ zieht mit),
   `Settings.test.tsx`. Von Hand bleiben echtes PDF, Textmarker und der Blick auf den Bühnen-Bildschirm
 - **Historie:** OS3 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
+
+</details>
+
+### TF-CHART-27 · Lied-Menü: Kacheln, Ablauf-Kürzel und Abschnitte unter der Tonart
+
+**Das brauchst du:** Ein iPad und ein iPhone, einen Gottesdienst mit einem Lied **mit** eigenem Ablauf (`{flow: …}`,
+ein Teil kommt zweimal vor), einem Lied **ohne** eigenen Ablauf und einem Lied mit hochgeladenem PDF. Ein Konto mit
+Bearbeiten-Recht für Lieder und eins ohne.
+
+**Das muss passieren:** Das Lied-Menü zeigt oben Tonart · Kapo · Arrangement, darunter den Ablauf als Kürzel und die
+Anzeige als eine Reihe. Im Scroll-Modus springt ein Kürzel zum Teil, beim Blättern nicht. „Ablauf ändern …“ gibt es nur
+auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter „Einzelne Abschnitte“.
+
+0. Nach dem Update ein Liedblatt öffnen: Die Einführung des Liedblatts erscheint einmal (Tour `chart-v10`), ihr Schritt
+   an der Lied-Leiste nennt Kacheln, Kürzel, „Bearbeiten“ und „Abschnitte transponieren“. Danach nicht mehr.
+1. Lied mit eigenem Ablauf öffnen (Blättern), auf das gewählte Lied in der oberen Leiste tippen: Oben ggf. „Zuletzt
+   gesungen“, dann drei Kacheln **Tonart** (Tonart, darunter „Original“ bzw. die Originaltonart), **Kapo** („–“, „ohne
+   Kapo“), **Arrangement** (Name, darunter „Version: …“). Darunter **Ablauf · Wie im Text** mit den Kürzeln (z. B. „V1 C
+   V2 C C“) und dem Satz „Springen geht bei der Liedansicht „Scrollen““, dann **Anzeige**, unten **Als PDF teilen** und
+   **Bearbeiten ›**.
+2. Am iPhone hochkant: Tonart und Kapo nebeneinander, Arrangement darunter über die ganze Breite. Nichts ragt über den
+   Rand.
+3. **Tonart** antippen: „Tonart wählen“ öffnet sich wie bisher. Darunter steht **Einzelne Abschnitte** › **Abschnitte
+   transponieren** mit „–“. Antippen → die Liste der Teile, unten der Hinweis auf einen eigenen Teil „Chorus 2“. Einen
+   Teil +2 setzen, **‹** führt zurück zu „Tonart wählen“, dort steht jetzt „1 aktiv“. Das Blatt zeigt den Teil höher,
+   die Tonart-Kachel „1 Abschn. verschoben“. Zurücksetzen.
+4. **Einstellungen → Liedansicht: Scrollen**, das Lied öffnen, Menü öffnen: Der Satz lautet jetzt „Tippen springt zum
+   Teil.“ Ein Kürzel weiter hinten antippen → das Menü schließt, die Rolle gleitet zu diesem Teil (Teil oben, kurz
+   blau). Bei „Auf meinem Blatt: Wie im Text“ landet das zweite „C“ beim (einzigen) Chorus; bei „Wie gesungen“ beim
+   zweiten Chorus auf der Rolle.
+5. **Mehr ›**: Seite Ablauf mit „Dieses Lied“, **Auf meinem Blatt** (Wahl wirkt sofort und schließt) und – mit Recht –
+   **Für alle › Ablauf ändern …**. Ohne Recht fehlt dieser Teil. Unter **Bearbeiten ›** steht kein „Ablauf ändern“ mehr.
+6. Lied **ohne** eigenen Ablauf: Gruppe heißt **Teile · kein eigener Ablauf**, jeder Teil einmal. Mit Recht: **Mehr ›** →
+   „Das Lied hat noch keinen eigenen Ablauf …“ und **Ablauf anlegen …**. Ohne Recht gibt es kein „Mehr ›“.
+7. **Anzeige**: „Akkorde & Text“, „Nur Text“ und das PDF mit Symbol und Namen in einer Reihe; das Gezeigte ist gewählt.
+   PDF antippen → Menü schließt, das PDF ist zu sehen. Menü wieder öffnen: keine Ablauf-Gruppe (gehört zu den Akkorden).
+8. **Arrangement**-Kachel: öffnet „Arrangement & Version“ wie bisher. Ohne Recht, mit einem Arrangement und ohne
+   Versionen ist die Kachel nur eine Anzeige.
+9. **Kapo**-Kachel: öffnet das Kapo-Fenster wie bisher (die neue Kapo-Seite folgt mit OS5 Teil 2).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/SongMenu.tsx`, `client/src/components/ChartOverlays.tsx`, `client/src/components/KeyPicker.tsx`, `client/src/components/SectionTransposeSheet.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/pages/ChordChart.tsx`, `client/src/utils/teilFuerTeil.ts`, `ui/bedienung/WertKachel.tsx`, `ui/lied/KuerzelLeiste.tsx`
+- **Automatisiert:** weitgehend – `SongMenu.test.tsx` (Kacheln, Kürzel, Sprung erst nach dem Schließen, Seite Ablauf,
+  Bearbeiten, Anzeige-Reihe, Versionen), `ChartOverlays.zurueck.test.tsx` (Abschnitte unter der Tonart, „‹“ dorthin),
+  `ablaufChips.test.ts` (Kürzel und Sprungziel je Anzeige). Von Hand bleiben der Sprung auf der echten Rolle und das
+  Aussehen am iPhone
+- **Historie:** OS5 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, Variante B3, 18.12.2026)
 
 </details>

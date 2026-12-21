@@ -1,27 +1,24 @@
 /**
  * Lied-Menü der Chart-Ansicht (#198 – vorher inline in `pages/ChordChart.tsx`, ~190 Zeilen JSX).
  *
- * **Ein Fenster in der Mitte** wie alle ChurchTools-Fenster (Alwin am iPhone, 29.10.2026: „nicht so schön, dass es an
- * verschiedenen Positionen runterklappt … besser sortiert, vielleicht mit Untermenüs“). Vorher klappte es unter dem
- * gewählten Lied der Leiste auf und wanderte mit ihm. Entschieden: Variante 1 (Fenster) mit der Aufteilung aus
- * Variante 2 – Häufiges direkt in der Übersicht, Seltenes auf einer Unterseite mit „‹“ zurück:
+ * **Ein Fenster in der Mitte** wie alle ChurchTools-Fenster (29.10.2026). **Seit OS5 (Bühne/OnSong, Alwin 18.12.2026)
+ * Variante B3 „Kacheln mit Ablauf-Leiste“** aus Entwurf 4 – vorher bis zu 14 gleich aussehende Zeilen in sechs Gruppen,
+ * Spielen und Bearbeiten vermischt:
  *
- * - **Tonart:** Transponieren · „Kapo · Abschnitte ›“
- * - **Anzeige:** Akkorde & Text · Nur Text · „Datei ›“ (die hochgeladenen Dokumente, PDF oder Bild). Bis zum 30.10.2026
- *   standen Nur Text und die Dokumente zusammen unter „Nur Text · PDF ›“ – Alwin: „irreführend, dass man unter Nur Text
- *   eine PDF wählt“ (Entwurf „Auswahl, Anzeige & Dateien“, abgenommen).
- * - **Version:** die gewählte Fassung › (Arrangements, Versionen, neue Version, löschen)
- * - **Anzeige:** … · „Ablauf ›“ (nur bei eigenem Ablauf; persönlich, wirkt sofort – Unterseite, Alwin 30.11.2026)
- * - **Bearbeiten:** „Ablauf ändern“ (#1216, Fenster `AblaufFenster`) · „Notenblatt bearbeiten“ · „Eigene Version anlegen“
- *   (bzw. „Version bearbeiten“) · „Dateien verwalten“ · „Lied und Arrangements …“, alle direkt (seit 30.10.2026; vorher
- *   lagen Dateien und Stammdaten auf einer Unterseite) – nur mit Bearbeitungsrecht. Zuerst stand der Editor unter
- *   „Lied › Teilen, Bearbeiten …“; Alwin fand ihn dort nicht (29.10.2026, am iPhone). **Seit #1231 (Alwin, 02.12.2026,
- *   Entwurf A):** Der Text des Liedes (das Original) hat einen eigenen Eintrag – vorher ging es nur über „Stammdaten …“
- *   › „Notenblatt bearbeiten“, und „Im Editor öffnen – als neue Version“ sah aus wie der Weg dorthin, legte aber eine
- *   eigene Fassung an. „Stammdaten …“ heißt jetzt „Lied und Arrangements …“ mit Untertitel (Name, Tonart, Autor, CCLI).
- * - **Teilen:** „Als PDF teilen“
+ * - **Zuletzt gesungen** (wie bisher, nur mit Statistik).
+ * - **Drei Kacheln:** Tonart (öffnet „Tonart wählen“ mit „Einzelne Abschnitte“) · Kapo · Arrangement (öffnet
+ *   „Arrangement & Version“; nur eine Auskunft, wenn es dort nichts zu wählen gibt). Am Handy steht Arrangement unter
+ *   Tonart und Kapo über die volle Breite.
+ * - **Ablauf** als Kürzel-Leiste – ein Tipp springt beim Scrollen zum Teil (`ablaufChips`). „Mehr ›“ öffnet die Seite
+ *   „Ablauf“: dort „Auf meinem Blatt“ (persönlich, je Lied; sonst die Vorgabe aus Einstellungen) und **„Ablauf ändern …“ – nur hier** (#1216; bis
+ *   OS5 unter „Bearbeiten“). Ohne eigenen Ablauf heißt die Leiste „Teile · kein eigener Ablauf“, die Seite bietet
+ *   „Ablauf anlegen …“.
+ * - **Anzeige** als eine Reihe mit ALLEN Arten des Lieds: Akkorde & Text · Nur Text · je Datei (PDF/Bild). Bis OS5 lagen
+ *   mehrere Dateien auf einer eigenen Unterseite.
+ * - Unten **„Als PDF teilen“** und **„Bearbeiten ›“** (Notenblatt, eigene Version, Dateien, Lied und Arrangements – nur
+ *   mit Bearbeitungsrecht).
  *
- * Eine Unterseite, auf der nur EIN Punkt stünde, entfällt – der Punkt steht dann direkt in der Übersicht.
+ * Eine Unterseite, auf der nur EIN Punkt stünde, entfällt.
  *
  * Das Menü **schließt sich selbst** nach jeder Auswahl. Vorher stand `setShowSongMenu(false)` elf Mal
  * in den Klick-Handlern; ein vergessener Aufruf hätte das Menü offen über der Änderung stehen lassen.
@@ -33,12 +30,18 @@ import type { SetlistSong, ChordProSection, SongArrangementOption } from '@share
 import type { SongSettings } from '../utils/chartSettings';
 import { Icon } from '@ui/icons/icons';
 import { Sheet } from '@ui/fenster/Sheet';
+import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import { Segment } from '@ui/bedienung/Segment';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { WertKachel } from '@ui/bedienung/WertKachel';
+import { KuerzelLeiste } from '@ui/lied/KuerzelLeiste';
 import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
-import { parseChordPro, parseMetadata, teileImFlow } from '@shared/lieder/chordpro';
+import { parseChordPro, parseMetadata } from '@shared/lieder/chordpro';
 import { versionText } from '../utils/songVersions';
 import { ABLAUF_ANZEIGEN, setAblaufJeLied } from '../utils/eigenerAblauf';
 import { useAblaufJeLied, useEigenerAblauf } from '../hooks/useEigenerAblauf';
+import { ablaufChips } from '../utils/teilFuerTeil';
 import styles from './SongMenu.module.scss';
 
 /** Eine wählbare Fassung des Lieds (Original oder benannte Version). */
@@ -50,11 +53,13 @@ interface VersionChoice {
 interface SongMenuProps {
   song: SetlistSong;
   set: SongSettings;
-  /** Klingende Tonart, wie sie im Menü neben „Transponieren" steht. */
+  /** Klingende Tonart, wie sie in der Kachel „Tonart“ steht. */
   curKey: string;
-  /** Abschnitte des angezeigten Textes – ohne sie gibt es nichts zu transponieren/teilen. */
+  /** Gegriffene Tonart (Kapo abgezogen) – „Bund 2 · Griff F“ in der Kachel „Kapo“. */
+  shapeKey: string;
+  /** Abschnitte des angezeigten Textes – ohne sie gibt es nichts zu teilen. */
   sections: ChordProSection[];
-  /** Alle Arrangements des Lieds (#320). Bei nur einem erscheint nichts. */
+  /** Alle Arrangements des Lieds (#320). Bei nur einem gibt es nichts umzuschalten. */
   arrangements: SongArrangementOption[];
   /** Arrangement, das im ABLAUF steht – die Wahl darauf bedeutet „keine eigene Wahl". */
   ablaufArrangementId: number;
@@ -68,15 +73,22 @@ interface SongMenuProps {
    * 30.10.2026). `null` = noch nie; `undefined` = unbekannt (kein Recht, lädt, Fehler) → keine Zeile.
    */
   zuletztGesungen?: string | null;
+  /** Die gezeigte Seite, vom Blatt gehalten (sonst hält das Menü sie selbst). */
+  seite?: LiedMenueSeite;
+  onSeite?: (seite: LiedMenueSeite) => void;
+  /**
+   * Ein Tipp auf ein Kürzel der Ablauf-Leiste: zu diesem Teil der Rolle springen (`AblaufChip.teil`). Nur beim
+   * Scrollen – beim Blättern fehlt es, die Kürzel sind dann nur eine Anzeige.
+   */
+  onSprungZuTeil?: (teil: number) => void;
   onClose: () => void;
   onOpenKeyPicker: () => void;
   onOpenCapoPicker: () => void;
-  onOpenSectionTranspose: () => void;
   onSharePdf: () => void;
   onEditCurrent: () => void;
   /** Dateien des Arrangements verwalten (#321) – nur für Berechtigte. */
   onOpenFiles: () => void;
-  /** Ablauf am Blatt einstellen (#1216) – nur für Berechtigte, steht unter „Bearbeiten“. */
+  /** Ablauf am Blatt einstellen (#1216) – nur für Berechtigte, steht auf der Seite „Ablauf“. */
   onOpenAblauf: () => void;
   /** Stammdaten des Liedes ändern (#322, Schritt 11) – nur für Berechtigte. */
   onEditSong: () => void;
@@ -88,7 +100,9 @@ interface SongMenuProps {
   onSelectVersion: (versionKey: string) => void;
 }
 
-type Seite = 'start' | 'tonart' | 'datei' | 'version' | 'ablauf';
+/** Die Seiten des Lied-Menüs – `start` ist die Übersicht. */
+export type LiedMenueSeite = 'start' | 'ablauf' | 'version' | 'bearbeiten';
+type Seite = LiedMenueSeite;
 
 /** Eine Zeile im Fenster: links der Name, rechts Wert, Haken, Symbol oder „›“ zur Unterseite. */
 function Zeile({
@@ -120,24 +134,46 @@ function Zeile({
   );
 }
 
-/** Ein Wert rechts in der Zeile – blau, wenn er vom Normalen abweicht (Kapo, verschobene Abschnitte). */
-function Wert({ children, aktiv = false }: { children: ReactNode; aktiv?: boolean }) {
-  return <span className={aktiv ? styles.wertAktiv : styles.wert}>{children}</span>;
+/** Ein Wert rechts in der Zeile. */
+function Wert({ children }: { children: ReactNode }) {
+  return <span className={styles.wert}>{children}</span>;
 }
 
-function Gruppe({ titel, children }: { titel: string; children: ReactNode }) {
+function Gruppe({
+  titel,
+  neben,
+  rechts,
+  children,
+}: {
+  titel: string;
+  /** Kleiner Zusatz hinter dem Titel („· Wie im Text“). */
+  neben?: string;
+  /** Rechts in der Titelzeile („Mehr ›“). */
+  rechts?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className={styles.gruppe} aria-label={titel}>
-      <div className={styles.gruppenTitel}>{titel}</div>
+      <div className={styles.gruppenTitel}>
+        <span>
+          {titel}
+          {neben && <span className={styles.neben}> · {neben}</span>}
+        </span>
+        {rechts}
+      </div>
       {children}
     </section>
   );
 }
 
+/** Was „Anzeige“ zeigt: Akkorde & Text, Nur Text oder eine Datei (`datei-<ID>`, der Segment-Wert ist Text). */
+type Anzeige = 'akkorde' | 'text' | `datei-${number}`;
+
 export function SongMenu({
   song,
   set,
   curKey,
+  shapeKey,
   sections,
   arrangements,
   ablaufArrangementId,
@@ -147,10 +183,12 @@ export function SongMenu({
   hasVersions,
   canEditSong,
   zuletztGesungen,
+  onSprungZuTeil,
+  seite: gehalteneSeite,
+  onSeite,
   onClose,
   onOpenKeyPicker,
   onOpenCapoPicker,
-  onOpenSectionTranspose,
   onSharePdf,
   onEditCurrent,
   onOpenFiles,
@@ -162,7 +200,11 @@ export function SongMenu({
   onChange,
   onSelectVersion,
 }: SongMenuProps) {
-  const [seite, setSeite] = useState<Seite>('start');
+  // Hält das Blatt die Seite (`seite`/`onSeite`), führt „‹“ aus einem Fenster, das von einer Unterseite aufging
+  // (Dateien, Ablauf ändern …), dorthin zurück – sonst ginge die Seite verloren, weil das Menü dazwischen zu ist.
+  const [eigeneSeite, setEigeneSeite] = useState<Seite>('start');
+  const seite = gehalteneSeite ?? eigeneSeite;
+  const setSeite = onSeite ?? setEigeneSeite;
   // Was DIESES Blatt zeigt (eigene Wahl, sonst Vorgabe), die eigene Wahl allein und die Vorgabe aus Einstellungen.
   const ablaufAnzeige = useEigenerAblauf(song.id);
   const ablaufEigene = useAblaufJeLied(song.id);
@@ -182,8 +224,7 @@ export function SongMenu({
   };
   const showsChords = set.viewSource === 'chords';
 
-  // ── Was es gibt (dieselben Bedingungen wie vor dem Umbau) ──
-  const mitAbschnitten = showsChords;
+  // ── Was es gibt ──
   /** Auch beim Dokument (07.10.2026): Geteilt wird, was das Lied zeigt. */
   const mitTeilen = !showsChords || sections.length > 0;
   const mitBearbeiten = canEditSong && showsChords;
@@ -192,130 +233,145 @@ export function SongMenu({
   const dokumente = song.documents;
   const abschnitteAktiv = Object.keys(set.secShift).length;
   /**
-   * Hat die gezeigte Fassung einen eigenen Ablauf, den das Blatt auch zeigen KANN? Dieselbe Regel wie das Blatt
-   * (`teileImFlow`): Ein vertippter Flow ohne passenden Teil zählt nicht – dann gäbe es nichts zu wählen.
+   * Ablauf und Teile der gezeigten Fassung – dieselbe Regel wie das Blatt (`teileImFlow` in `ablaufChips`): Ein
+   * vertippter Flow ohne passenden Teil zählt nicht als eigener Ablauf.
    */
   const ablaufText = showsChords ? versionText(song, set.versionKey) : '';
-  const eigenerAblauf =
-    showsChords &&
-    teileImFlow(parseChordPro(ablaufText), parseMetadata(ablaufText).flow).flow.length > 0;
+  const ablauf = showsChords
+    ? ablaufChips(parseChordPro(ablaufText), parseMetadata(ablaufText).flow, ablaufAnzeige)
+    : { eigener: false, chips: [] };
+  const eigenerAblauf = ablauf.eigener;
   const ablaufWahl = ABLAUF_ANZEIGEN.find((a) => a.value === ablaufAnzeige) ?? ABLAUF_ANZEIGEN[0];
-
-  // ── Zeilen, die in Übersicht UND Unterseite stehen können ──
-  const kapo = (
-    <Zeile
-      onClick={pick(onOpenCapoPicker)}
-      rechts={set.capo > 0 ? <Wert aktiv>Bund {set.capo}</Wert> : <Wert>–</Wert>}
-    >
-      Kapo
-    </Zeile>
-  );
-  const nurText = (
-    <Zeile
-      an={showsChords && set.lyricsOnly}
-      onClick={pick(() => onChange({ viewSource: 'chords', lyricsOnly: true }))}
-    >
-      Nur Text
-      {hasOwnNotes(song.id, set.versionKey, true, song.arrangementId) && (
-        <Icon name="pencil" size={12} className={styles.notiz} />
-      )}
-    </Zeile>
-  );
-  /* Dateien des Arrangements (#321) – auch bei einem Dokument (`showsChords` fehlt hier bewusst): Wer ein PDF ansieht,
-     will genau dort ein neues hochladen können. */
-  const dateien = (
-    <Zeile
-      onClick={pick(onOpenFiles)}
-      rechts={<Icon name="anhang" size={16} className={styles.symbol} />}
-    >
-      Dateien verwalten
-    </Zeile>
-  );
-  /* Stammdaten (#322, Schritt 11) – neben den Dateien, weil beides das LIED pflegt und nicht die Anzeige. Wer hier
-     merkt, dass der Autor fehlt, soll ihn hier ergänzen können. Seit #1231 „Lied und Arrangements …“ mit Untertitel:
-     „Stammdaten“ sagte nicht, dass hier auch die Tonart steht. */
-  const stammdaten = (
-    <Zeile
-      onClick={pick(onEditSong)}
-      rechts={<Icon name="info" size={16} className={styles.symbol} />}
-    >
-      Lied und Arrangements …<span className={styles.unterzeile}>Name, Tonart, Autor, CCLI</span>
-    </Zeile>
-  );
-  const teilen = (
-    <Zeile
-      onClick={pick(onSharePdf)}
-      rechts={<Icon name="share" size={16} className={styles.symbol} />}
-    >
-      Als PDF teilen
-    </Zeile>
+  /** Ein Tipp aufs Kürzel springt – nur beim Scrollen, und erst nach dem Schließen (#283). */
+  const sprung = onSprungZuTeil
+    ? (i: number) => pick(() => onSprungZuTeil(ablauf.chips[i].teil))()
+    : undefined;
+  const leiste = (
+    <>
+      <KuerzelLeiste
+        kuerzel={ablauf.chips}
+        onTipp={sprung}
+        ariaLabel={eigenerAblauf ? 'Ablauf' : 'Teile'}
+      />
+      <p className={styles.hinweis}>
+        {sprung ? 'Tippen springt zum Teil.' : 'Springen geht bei der Liedansicht „Scrollen“.'}
+      </p>
+    </>
   );
 
-  if (seite === 'tonart') {
+  if (seite === 'ablauf') {
     return (
-      <Fenster titel="Kapo & Abschnitte" zurueck={() => setSeite('start')} onClose={onClose}>
-        {kapo}
-        <Zeile
-          onClick={pick(onOpenSectionTranspose)}
-          rechts={abschnitteAktiv > 0 ? <Wert aktiv>{abschnitteAktiv} aktiv</Wert> : <Wert>–</Wert>}
-        >
-          Abschnitte transponieren
-        </Zeile>
-      </Fenster>
-    );
-  }
-
-  if (seite === 'datei') {
-    return (
-      <Fenster titel="Datei anzeigen" zurueck={() => setSeite('start')} onClose={onClose}>
-        {dokumente.map((d) => (
-          <Zeile
-            key={d.fileId}
-            an={set.viewSource === d.fileId}
-            onClick={pick(() => onChange({ viewSource: d.fileId }))}
-          >
-            <Icon
-              name={d.type === 'pdf' ? 'dokument' : 'bild'}
-              size={14}
-              className={styles.dokSymbol}
-            />{' '}
-            {d.name}
-          </Zeile>
-        ))}
-        {canEditSong && (
-          <p className={styles.hinweis}>
-            Hier nur wählen, was angezeigt wird. Umbenennen, hinzufügen und löschen unter
-            „Bearbeiten › Dateien verwalten“.
-          </p>
+      <Fenster titel="Ablauf" zurueck={() => setSeite('start')} onClose={onClose}>
+        {eigenerAblauf ? (
+          <>
+            <Gruppe titel="Dieses Lied">{leiste}</Gruppe>
+            <Gruppe titel="Auf meinem Blatt">
+              {/* Je Lied (Alwin, 18.12.2026, #1406): „Vorgabe“ folgt Einstellungen „Eigener Ablauf“, die drei Stufen
+                  gelten nur für dieses Lied. */}
+              <Zeile
+                an={ablaufEigene === null}
+                onClick={pick(() => setAblaufJeLied(song.id, null))}
+              >
+                Vorgabe
+                <span className={styles.unterzeile}>
+                  {ABLAUF_ANZEIGEN.find((a) => a.value === ablaufVorgabe)?.label} – aus
+                  Einstellungen
+                </span>
+              </Zeile>
+              {ABLAUF_ANZEIGEN.map((a) => (
+                <Zeile
+                  key={a.value}
+                  an={a.value === ablaufEigene}
+                  onClick={pick(() => setAblaufJeLied(song.id, a.value))}
+                >
+                  {a.label}
+                </Zeile>
+              ))}
+              <p className={styles.hinweis}>
+                Gilt nur für dieses Lied – nur für dich, auf allen deinen Geräten. Für alle anderen
+                Lieder gilt die Vorgabe aus Einstellungen „Eigener Ablauf“.
+              </p>
+            </Gruppe>
+            {mitBearbeiten && (
+              <Gruppe titel="Für alle">
+                <Zeile onClick={pick(onOpenAblauf)}>
+                  Ablauf ändern …
+                  <span className={styles.unterzeile}>
+                    Reihenfolge der Teile – gilt für alle, die das Lied sehen
+                  </span>
+                </Zeile>
+              </Gruppe>
+            )}
+          </>
+        ) : (
+          <>
+            <Gruppe titel="Teile dieses Lieds">
+              <KuerzelLeiste kuerzel={ablauf.chips} onTipp={sprung} ariaLabel="Teile" />
+              <p className={styles.hinweis}>
+                Das Lied hat noch keinen eigenen Ablauf. Die Teile stehen so, wie sie im Text
+                vorkommen.
+              </p>
+            </Gruppe>
+            {mitBearbeiten && (
+              <Gruppe titel="Für alle">
+                <Zeile onClick={pick(onOpenAblauf)}>
+                  Ablauf anlegen …
+                  <span className={styles.unterzeile}>
+                    Reihenfolge festlegen, z. B. Chorus nach jedem Vers
+                  </span>
+                </Zeile>
+              </Gruppe>
+            )}
+          </>
         )}
       </Fenster>
     );
   }
 
-  if (seite === 'ablauf') {
+  if (seite === 'bearbeiten') {
     return (
-      <Fenster titel="Ablauf auf meinem Blatt" zurueck={() => setSeite('start')} onClose={onClose}>
-        {/* Je Lied (Alwin, 18.12.2026): „Vorgabe“ folgt Einstellungen „Eigener Ablauf“, die drei Stufen gelten nur
-            für dieses Lied. */}
-        <Zeile an={ablaufEigene === null} onClick={pick(() => setAblaufJeLied(song.id, null))}>
-          Vorgabe
-          <span className={styles.unterzeile}>
-            {ABLAUF_ANZEIGEN.find((a) => a.value === ablaufVorgabe)?.label} – aus Einstellungen
-          </span>
-        </Zeile>
-        {ABLAUF_ANZEIGEN.map((a) => (
+      <Fenster titel="Bearbeiten" zurueck={() => setSeite('start')} onClose={onClose}>
+        {/* Der Text des Liedes – das Original des gezeigten Arrangements (#1231). Derselbe Baustein wie im
+            Stammdaten-Fenster (`OriginalNotenblatt`). Beim Dokument gibt es keinen Editor. */}
+        {mitBearbeiten && (
           <Zeile
-            key={a.value}
-            an={a.value === ablaufEigene}
-            onClick={pick(() => setAblaufJeLied(song.id, a.value))}
+            onClick={pick(onEditNotenblatt)}
+            rechts={<Icon name="pencil" size={16} className={styles.symbol} />}
           >
-            {a.label}
+            Notenblatt bearbeiten
+            <span className={styles.unterzeile}>Text des Liedes</span>
           </Zeile>
-        ))}
-        <p className={styles.hinweis}>
-          Gilt nur für dieses Lied – nur für dich, auf allen deinen Geräten. Für alle anderen Lieder
-          gilt die Vorgabe aus Einstellungen „Eigener Ablauf“.
-        </p>
+        )}
+        {/* Die eigene Fassung: am Original eine neue anlegen, an einer Version diese bearbeiten. */}
+        {mitBearbeiten &&
+          (isOriginal ? (
+            <Zeile
+              onClick={pick(onEditCurrent)}
+              rechts={<Icon name="plus" size={16} className={styles.symbol} />}
+            >
+              Eigene Version anlegen
+            </Zeile>
+          ) : (
+            <Zeile onClick={pick(onEditCurrent)} rechts={<Wert>{currentVersion.name}</Wert>}>
+              Version bearbeiten
+            </Zeile>
+          ))}
+        {/* Dateien des Arrangements (#321) – auch bei einem Dokument: Wer ein PDF ansieht, will genau dort ein neues
+            hochladen können. */}
+        <Zeile
+          onClick={pick(onOpenFiles)}
+          rechts={<Icon name="anhang" size={16} className={styles.symbol} />}
+        >
+          Dateien verwalten
+        </Zeile>
+        {/* Stammdaten (#322, Schritt 11) – seit #1231 „Lied und Arrangements …“ mit Untertitel. */}
+        <Zeile
+          onClick={pick(onEditSong)}
+          rechts={<Icon name="info" size={16} className={styles.symbol} />}
+        >
+          Lied und Arrangements …
+          <span className={styles.unterzeile}>Name, Tonart, Autor, CCLI</span>
+        </Zeile>
       </Fenster>
     );
   }
@@ -395,21 +451,48 @@ export function SongMenu({
   }
 
   // ── Übersicht ──
-  const anzeigeDok = dokumente.find((d) => d.fileId === set.viewSource);
-  const versionName = mitArrangements
-    ? [
-        arrangements.find((a) => a.arrangementId === song.arrangementId)?.arrangementName,
-        mitVersionen ? currentVersion.name : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : currentVersion.name;
-  const tonartUnten = [
-    set.capo > 0 ? `Bund ${set.capo}` : null,
-    abschnitteAktiv > 0 ? `${abschnitteAktiv} Abschn.` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const arrangementName =
+    arrangements.find((a) => a.arrangementId === song.arrangementId)?.arrangementName ||
+    song.arrangementName;
+  const anzeige: Anzeige =
+    set.viewSource === 'chords' ? (set.lyricsOnly ? 'text' : 'akkorde') : `datei-${set.viewSource}`;
+  /** Eigene Notizen in einer Anzeige – ein kleiner Stift neben dem Namen (wie bisher in den Zeilen). */
+  const notizStift = (lyr: boolean) =>
+    hasOwnNotes(song.id, set.versionKey, lyr, song.arrangementId) ? (
+      <Icon name="pencil" size={12} className={styles.notiz} />
+    ) : null;
+  const anzeigen: { value: Anzeige; label: ReactNode; name: string }[] = [
+    {
+      value: 'akkorde',
+      label: <>Akkorde &amp; Text{notizStift(false)}</>,
+      name: 'Akkorde & Text',
+    },
+    {
+      value: 'text',
+      label: <>Nur Text{notizStift(true)}</>,
+      name: 'Nur Text',
+    },
+    ...dokumente.map((d) => ({
+      value: `datei-${d.fileId}` as const,
+      label: (
+        <>
+          <Icon name={d.type === 'pdf' ? 'dokument' : 'bild'} size={14} />
+          <span className={styles.dateiName}>{d.name}</span>
+        </>
+      ),
+      name: d.name,
+    })),
+  ];
+  const anzeigeWaehlen = (wert: Anzeige) =>
+    pick(() =>
+      onChange(
+        wert === 'akkorde'
+          ? { viewSource: 'chords', lyricsOnly: false }
+          : wert === 'text'
+            ? { viewSource: 'chords', lyricsOnly: true }
+            : { viewSource: Number(wert.slice('datei-'.length)) },
+      ),
+    )();
 
   return (
     <Fenster titel={song.title} onClose={onClose}>
@@ -419,117 +502,80 @@ export function SongMenu({
           <span>{zuletztGesungen ? fmtPlayDate(zuletztGesungen) : 'noch nie'}</span>
         </div>
       )}
-      <Gruppe titel="Tonart">
-        <Zeile onClick={pick(onOpenKeyPicker)} rechts={<Wert aktiv>{curKey}</Wert>}>
-          Transponieren
-        </Zeile>
-        {mitAbschnitten ? (
-          <Zeile
-            weiter
-            onClick={() => setSeite('tonart')}
-            rechts={tonartUnten ? <Wert aktiv>{tonartUnten}</Wert> : undefined}
-          >
-            Kapo · Abschnitte
-          </Zeile>
-        ) : (
-          kapo
-        )}
-      </Gruppe>
+      <div className={styles.kacheln}>
+        <WertKachel
+          titel="Tonart"
+          wert={curKey}
+          aktiv
+          unter={
+            abschnitteAktiv > 0
+              ? `${abschnitteAktiv} Abschn. verschoben`
+              : set.key === null
+                ? 'Original'
+                : `Original ${song.targetKey}`
+          }
+          // Ein PDF/Bild lässt sich nicht transponieren – dort ist die Tonart nur eine Auskunft (wie bisher ohne
+          // „Transponieren“).
+          onClick={showsChords ? pick(onOpenKeyPicker) : undefined}
+        />
+        <WertKachel
+          titel="Kapo"
+          wert={set.capo > 0 ? set.capo : '–'}
+          aktiv={set.capo > 0}
+          unter={set.capo > 0 ? `Bund ${set.capo} · Griff ${shapeKey}` : 'ohne Kapo'}
+          onClick={pick(onOpenCapoPicker)}
+        />
+        <WertKachel
+          titel="Arrangement"
+          wert={arrangementName}
+          klein
+          unter={mitVersionen ? `Version: ${currentVersion.name}` : undefined}
+          onClick={mitArrangements || mitVersionen ? () => setSeite('version') : undefined}
+        />
+      </div>
+
+      {ablauf.chips.length > 0 && (
+        <Gruppe
+          titel={eigenerAblauf ? 'Ablauf' : 'Teile'}
+          neben={eigenerAblauf ? ablaufWahl.label : 'kein eigener Ablauf'}
+          rechts={
+            eigenerAblauf || mitBearbeiten ? (
+              <TextKnopf kompakt onClick={() => setSeite('ablauf')}>
+                Mehr ›
+              </TextKnopf>
+            ) : undefined
+          }
+        >
+          {leiste}
+        </Gruppe>
+      )}
 
       <Gruppe titel="Anzeige">
-        <Zeile
-          an={showsChords && !set.lyricsOnly}
-          onClick={pick(() => onChange({ viewSource: 'chords', lyricsOnly: false }))}
-        >
-          Akkorde &amp; Text
-          {hasOwnNotes(song.id, set.versionKey, false, song.arrangementId) && (
-            <Icon name="pencil" size={12} className={styles.notiz} />
-          )}
-        </Zeile>
-        {nurText}
-        {/* Eigener Ablauf (#1216): wie das eigene Blatt ihn zeigt – persönlich, wirkt sofort, auch ohne Bearbeiten-Recht. */}
-        {eigenerAblauf && (
-          <Zeile weiter onClick={() => setSeite('ablauf')} rechts={<Wert>{ablaufWahl.label}</Wert>}>
-            Ablauf
-          </Zeile>
-        )}
-        {/* Genau eine Datei: direkt wählbar – eine Unterseite mit einem Punkt entfällt (Kopfkommentar). */}
-        {dokumente.length === 1 && (
-          <Zeile
-            an={set.viewSource === dokumente[0].fileId}
-            onClick={pick(() => onChange({ viewSource: dokumente[0].fileId }))}
-            rechts={<Wert>{dokumente[0].name}</Wert>}
-          >
-            Datei
-          </Zeile>
-        )}
-        {dokumente.length > 1 && (
-          <Zeile
-            weiter
-            onClick={() => setSeite('datei')}
-            rechts={
-              anzeigeDok ? (
-                <Wert aktiv>{anzeigeDok.name}</Wert>
-              ) : (
-                <Wert>{dokumente.length} Dateien</Wert>
-              )
-            }
-          >
-            Datei
-          </Zeile>
-        )}
+        <Segment
+          value={anzeige}
+          options={anzeigen}
+          onChange={anzeigeWaehlen}
+          ariaLabel="Anzeige"
+          className={styles.anzeige}
+        />
       </Gruppe>
 
-      {(mitArrangements || mitVersionen) && (
-        <Gruppe titel="Version">
-          <Zeile weiter onClick={() => setSeite('version')}>
-            {versionName}
-          </Zeile>
-        </Gruppe>
-      )}
-
-      {canEditSong && (
-        <Gruppe titel="Bearbeiten">
-          {/* Beim Dokument gibt es keinen Editor – dann stehen nur Dateien und Stammdaten da. */}
-          {mitBearbeiten && (
-            <Zeile
-              onClick={pick(onOpenAblauf)}
-              rechts={<Wert>{eigenerAblauf ? 'Eigener' : 'Wie im Text'}</Wert>}
-            >
-              Ablauf ändern
-            </Zeile>
+      {(mitTeilen || canEditSong) && (
+        <div className={styles.knoepfe}>
+          {mitTeilen && (
+            <FensterKnopf art="zweit" onClick={pick(onSharePdf)}>
+              <Icon name="share" size={16} />
+              Als PDF teilen
+            </FensterKnopf>
           )}
-          {/* Der Text des Liedes – das Original des gezeigten Arrangements (#1231). Derselbe Baustein wie im
-              Stammdaten-Fenster (`OriginalNotenblatt`). */}
-          {mitBearbeiten && (
-            <Zeile
-              onClick={pick(onEditNotenblatt)}
-              rechts={<Icon name="pencil" size={16} className={styles.symbol} />}
-            >
-              Notenblatt bearbeiten
-              <span className={styles.unterzeile}>Text des Liedes</span>
-            </Zeile>
+          {canEditSong && (
+            <FensterKnopf art="zweit" onClick={() => setSeite('bearbeiten')}>
+              Bearbeiten
+              <Icon name="chev-right" size={16} />
+            </FensterKnopf>
           )}
-          {/* Die eigene Fassung: am Original eine neue anlegen, an einer Version diese bearbeiten. */}
-          {mitBearbeiten &&
-            (isOriginal ? (
-              <Zeile
-                onClick={pick(onEditCurrent)}
-                rechts={<Icon name="plus" size={16} className={styles.symbol} />}
-              >
-                Eigene Version anlegen
-              </Zeile>
-            ) : (
-              <Zeile onClick={pick(onEditCurrent)} rechts={<Wert>{currentVersion.name}</Wert>}>
-                Version bearbeiten
-              </Zeile>
-            ))}
-          {dateien}
-          {stammdaten}
-        </Gruppe>
+        </div>
       )}
-
-      {mitTeilen && <Gruppe titel="Teilen">{teilen}</Gruppe>}
     </Fenster>
   );
 }

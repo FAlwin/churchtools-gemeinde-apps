@@ -62,6 +62,9 @@ export interface PlanenAnsicht {
 /** „Alle Gruppen zusammen“ – kein Gruppenschlüssel (Zahl oder `ohne`) heißt so. */
 export const ALLE_GRUPPEN = 'alle';
 
+/** „Dauer der Ablaufpunkte“ in der Überschrift der Auswertung (21.12.2026) – ebenfalls kein Gruppenschlüssel. */
+export const ABLAUF_DAUER = 'dauer';
+
 /** Was die „Auswertung“ zeigt (Z6) – die Haken stehen im Filter unter „Anzeige“. */
 export interface AuswertungAnsicht {
   /** Gruppenschlüssel oder `ALLE_GRUPPEN`; `null`: die erste gezeigte, die man plant. */

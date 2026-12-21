@@ -827,6 +827,12 @@ export function Planen({
           lader={ladePersonen}
           antwortenLader={ladeAntworten}
           grenzen={zeitraumGrenzen(ansicht.zeitraumAuswertung, heute)}
+          onTermin={onTermin}
+          onLetzteMonate={
+            ansicht.zeitraumAuswertung.art === 'letzte'
+              ? undefined
+              : () => setAnsicht({ ...ansicht, zeitraumAuswertung: { art: 'letzte', monate: 3 } })
+          }
         />
       ) : ansicht.unteransicht === 'raster' ? (
         <PersonenRaster

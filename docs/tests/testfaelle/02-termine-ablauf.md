@@ -2162,3 +2162,27 @@ den Schlüssel auf diesem Rechner.
 - **Historie:** EO-1, Alwin 16.12.2026 („Einstellungen sind zu aufgebläht“), Entwurf B „Unterseiten“
 
 </details>
+
+### TF-ABLAUF-72 · Dienstplaner: „Dauer der Ablaufpunkte“ in der Auswertung
+
+**Das brauchst du:** Die Test-Instanz oder die Demo (`…/ccm/dienstplaner/?demo#/planen`, Ansicht „Auswertung“), mindestens drei Termine, die live bis „Ende“ durchgeklickt wurden (TF-ABLAUF-50), mit Liedern; Rechner und Handy (375 px breit). **Nichts davon auf der Live-Instanz.**
+
+**Das muss passieren:** In der Überschrift der Auswertung steht unter den Dienstgruppen **„Dauer der Ablaufpunkte“**. Sie zeigt für die Termine des Zeitraums, wie lange jeder Punkt gelaufen ist – nach denselben Regeln wie „Ø bisher“ (TF-ABLAUF-51); das Ø beim Planen ändert sich dadurch **nicht**.
+
+1. Auswertung öffnen, Überschrift antippen → **„Dauer der Ablaufpunkte“**. Oben: wie viele Termine mit Live-Verlauf, Punkte und Lieder. Darunter je Punkt-Titel **Ø**, **kürzester – längster** (mit Balken), **Anzahl** („5×“) und **Auffällig**; längster Ø zuerst, die Spaltenköpfe sortieren um.
+2. Darunter **„Lieder zusammen und einzeln“**: zuerst **„Alle Lieder“** (dieselbe Zahl wie „Lied Ø“ im Rückblick), dann jedes Lied einzeln mit seinem Namen – auch bei Terminen, die vor diesem Stand live liefen (der Dienstplaner liest deren Ablauf einmal nach; dabei steht kurz „Die Lieder älterer Termine werden nachgelesen …“).
+3. **Auffällig:** Ein Lauf, der mehr als ein Viertel **und** mindestens eine Minute vom üblichen Lauf abweicht, steht als rotes „1× deutlich länger“ bzw. blaues „1× deutlich kürzer“ – erst ab drei Läufen.
+4. Eine Zeile antippen: Fenster mit jedem Lauf (jüngster zuerst), Datum und Termin, Dauer und „+m:ss zum Ø“; bei „Alle Lieder“ steht der Liedname dabei. Ausgenommene Läufe (TF-ABLAUF-50) stehen grau mit „nicht im Schnitt“. Das Datum antippen öffnet den Termin.
+5. **Zeitraum** ändern (Pfeile, „Letzte 3 Monate“): die Zahlen folgen. Ein Zeitraum ohne live abgeschlossenen Termin zeigt einen Satz und den Knopf **„Letzte 3 Monate zeigen“**.
+6. Ein Termin, der live lief, aber nie mit „Ende“ abgeschlossen wurde, zählt nicht und wird als Hinweis genannt.
+7. **Handy (375 px):** statt der Tabelle eine Liste – Titel, „Ø m:ss“, darunter „5× gelaufen · kürzester – längster“, Etikett darunter; nichts abgeschnitten, das Fenster passt.
+8. **Demo:** Predigt mit einem deutlich längeren Lauf, „Alle Lieder“ und vier Lieder einzeln (Termin 112 wird nachgelesen).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/ct/liveRueckblick.ts`, `shared/ct/liveVerlauf.ts`, `shared/ct/liveAgenda.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`, `dienstplaner/src/AblaufDauer.tsx`, `dienstplaner/src/useAblaufDauer.ts`, `dienstplaner/src/useVerlaufDaten.ts`, `dienstplaner/src/Auswertung.tsx`, `dienstplaner/src/Planen.tsx`
+- **Automatisiert:** ja – `shared/ct/liveRueckblick.test.ts` (`dauerUebersicht`: gleiche Zahlen wie `schnittAus`, Lieder einzeln/zusammen, auffällig nach Median ab drei Läufen, Ausnahmen, ohne „Ende“, Nachlesen), `shared/ct/liveVerlauf.test.ts` (Lied am Wechsel), `shared/dienstplan/liveVerlaufSpeicher.test.ts` (Überlänge ohne Liedname), `dienstplaner/src/useAblaufDauer.test.tsx` (nur alte Verläufe im Zeitraum, einmal gelesen, Fehler nicht gemerkt), `dienstplaner/src/Planen.auswertung.test.tsx` (Eintrag in der Überschrift); von Hand bleiben das Aussehen und echte ChurchTools-Abläufe
+- **Historie:** Alwin 20./21.12.2026, Entwurf `dienstplaner-planung/entwurf/dauer-ablaufpunkte.html`
+
+</details>

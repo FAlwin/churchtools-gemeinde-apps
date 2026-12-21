@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import type { Fehlermeldung } from '@ui/ct/fehlerMeldung';
 import { useLaden } from '@ui/ct/useLaden';
 import type { VerlaufGrund } from '@shared/dienstplan/liveVerlaufSpeicher';
 import {
@@ -48,6 +49,10 @@ export function useVerlaufDaten(
 ): {
   termine: VerlaufTermine | null;
   schnitt: Schnitt | null;
+  /** Beim ersten Lesen – die „Dauer der Ablaufpunkte“ zeigt solange „wird geladen“. */
+  laedt: boolean;
+  /** Das Lesen ist gescheitert – Rückblick und Ø lassen es leise weg, die „Dauer der Ablaufpunkte“ sagt es. */
+  fehler: Fehlermeldung | null;
   setzeTermin: (terminId: number, neu: VerlaufTermin) => void;
   /** Noch einmal lesen (leise: die bisherigen Daten bleiben stehen, bis neue da sind). */
   neuLesen: () => void;
@@ -68,6 +73,8 @@ export function useVerlaufDaten(
   return {
     termine,
     schnitt,
+    laedt: an && stand.art === 'laedt',
+    fehler: stand.art === 'fehler' ? stand.fehler : null,
     setzeTermin: (terminId, verlauf) => setze((alt) => new Map(alt).set(terminId, verlauf)),
     neuLesen: neu,
   };

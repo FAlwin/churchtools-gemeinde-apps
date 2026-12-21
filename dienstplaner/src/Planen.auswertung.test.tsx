@@ -162,11 +162,14 @@ describe('Auswertung – Gruppe und Gesamtansicht', () => {
     ]);
   });
 
-  it('nur eine Gruppe im Filter: einfache Überschrift; eine ausgeblendete gemerkte Gruppe zählt nicht', async () => {
+  it('nur eine Gruppe im Filter: sie und „Dauer der Ablaufpunkte“ zur Wahl; eine ausgeblendete gemerkte Gruppe zählt nicht', async () => {
     zeige({}, { ausgeblendeteGruppen: ['3'], auswertung: { gruppe: '3' } });
     await zeilen();
-    expect(screen.getByRole('heading', { name: 'Musik' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Gruppe wählen/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Gruppe wählen: Musik/ }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Musik',
+      'Dauer der Ablaufpunkte',
+    ]);
   });
 });
 

@@ -16,7 +16,8 @@ import { Schilder, VerfuegbarBalken } from './AuswertungTeile';
 import { verfuegbarText, woandersText } from './auswertungTexte';
 import type { AntwortenLader } from './ladeAntworten';
 import type { PersonenLader } from './ladePersonen';
-import { ALLE_GRUPPEN, type AuswertungAnsicht } from './planenAnsicht';
+import { AblaufDauer } from './AblaufDauer';
+import { ABLAUF_DAUER, ALLE_GRUPPEN, type AuswertungAnsicht } from './planenAnsicht';
 import { schluessel, type Sicht } from './planSicht';
 import { Statistik } from './Statistik';
 import { usePersonenAntworten } from './usePersonenAntworten';
@@ -41,24 +42,7 @@ function wannText(p: AuswertungPerson): string {
     .join(' · ');
 }
 
-/**
- * **„Auswertung“** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): die Überschrift wählt eine
- * Dienstgruppe oder alle zusammen, darunter je Person Einsätze und Verfügbarkeit **nebeneinander** – bewusst ohne zweiten
- * Umschalter unter dem der Werkzeugzeile. Antippen öffnet die Person Termin für Termin.
- *
- * Gerechnet wird in `shared/dienstplan/auswertung.ts`; gefiltert wie Matrix und „Personen“. Was nicht geladen oder nicht sichtbar
- * ist, steht als Hinweis da – nie als „keine Antwort“ oder „nie abwesend“.
- */
-export function Auswertung({
-  sicht,
-  heute,
-  handy,
-  ansicht,
-  onAnsicht,
-  lader,
-  antwortenLader,
-  grenzen,
-}: {
+interface AuswertungProps {
   sicht: Sicht;
   heute: string;
   handy: boolean;
@@ -69,7 +53,66 @@ export function Auswertung({
   antwortenLader?: AntwortenLader;
   /** Erster und letzter Tag des gewählten Zeitraums – für „Dezember ab 16.“ in der Statistik; ohne keine Randhinweise. */
   grenzen?: { von: string; bis: string } | null;
-}) {
+  /** Termin öffnen (aus „Dauer der Ablaufpunkte“). */
+  onTermin?: (id: number) => void;
+  /** Den Zeitraum auf die letzten 3 Monate stellen – „Dauer der Ablaufpunkte“ bietet es an, solange nichts gelaufen ist. */
+  onLetzteMonate?: () => void;
+}
+
+/**
+ * Was die Überschrift der Auswertung wählt: jede gezeigte Dienstgruppe, „Alle Gruppen zusammen“ und – unabhängig von den
+ * Gruppen – „Dauer der Ablaufpunkte“ (21.12.2026).
+ */
+function optionenAus(gruppen: Sicht['gruppen']) {
+  return [
+    ...gruppen.map((g) => ({ wert: schluessel(g), text: gruppenName(g) })),
+    ...(gruppen.length > 1 ? [{ wert: ALLE_GRUPPEN, text: 'Alle Gruppen zusammen' }] : []),
+    { wert: ABLAUF_DAUER, text: 'Dauer der Ablaufpunkte' },
+  ];
+}
+
+/**
+ * **„Auswertung“**: über die Überschrift entweder die Einsätze der Dienstgruppen (`AuswertungDienste`) oder die „Dauer der
+ * Ablaufpunkte“ aus dem Live-Verlauf (`AblaufDauer`) – getrennte Bausteine, damit die eine nichts für die andere lädt.
+ */
+export function Auswertung(props: AuswertungProps) {
+  const { sicht, ansicht, onAnsicht } = props;
+  if (ansicht.gruppe !== ABLAUF_DAUER) return <AuswertungDienste {...props} />;
+  return (
+    <AblaufDauer
+      spalten={sicht.plan.spalten}
+      handy={props.handy}
+      onTermin={props.onTermin}
+      onLetzteMonate={props.onLetzteMonate}
+      titel={
+        <TitelWahl
+          optionen={optionenAus(sicht.gruppen)}
+          wert={ABLAUF_DAUER}
+          onWahl={(gruppe) => onAnsicht({ ...ansicht, gruppe })}
+        />
+      }
+    />
+  );
+}
+
+/**
+ * **„Auswertung“ der Dienstgruppen** (Z6-1, bis 16.12.2026 „Wer wie oft?“; Entwurf `z6-auswertung-v2.html`, Variante A): die Überschrift wählt eine
+ * Dienstgruppe oder alle zusammen, darunter je Person Einsätze und Verfügbarkeit **nebeneinander** – bewusst ohne zweiten
+ * Umschalter unter dem der Werkzeugzeile. Antippen öffnet die Person Termin für Termin.
+ *
+ * Gerechnet wird in `shared/dienstplan/auswertung.ts`; gefiltert wie Matrix und „Personen“. Was nicht geladen oder nicht sichtbar
+ * ist, steht als Hinweis da – nie als „keine Antwort“ oder „nie abwesend“.
+ */
+function AuswertungDienste({
+  sicht,
+  heute,
+  handy,
+  ansicht,
+  onAnsicht,
+  lader,
+  antwortenLader,
+  grenzen,
+}: AuswertungProps) {
   const { plan, spalten, gruppen } = sicht;
   const [sortiert, setSortiert] = useState<{ feld: Feld; umgekehrt: boolean }>({
     feld: 'name',
@@ -93,10 +136,7 @@ export function Auswertung({
   ]);
 
   // ── Was gezeigt wird: eine Gruppe – oder alle, die der Filter zeigt. ──
-  const optionen = [
-    ...gruppen.map((g) => ({ wert: schluessel(g), text: gruppenName(g) })),
-    ...(gruppen.length > 1 ? [{ wert: ALLE_GRUPPEN, text: 'Alle Gruppen zusammen' }] : []),
-  ];
+  const optionen = optionenAus(gruppen);
   // Ohne Wahl (oder wenn die gemerkte Gruppe gerade ausgeblendet ist – gemerkt bleibt sie): die erste, die man plant.
   const start = gruppen.find((g) => g.planbar) ?? gruppen[0];
   const wert =

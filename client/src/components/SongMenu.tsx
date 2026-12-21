@@ -37,8 +37,8 @@ import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
 import { parseChordPro, parseMetadata, teileImFlow } from '@shared/lieder/chordpro';
 import { versionText } from '../utils/songVersions';
-import { ABLAUF_ANZEIGEN, setAblaufAnzeige } from '../utils/eigenerAblauf';
-import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
+import { ABLAUF_ANZEIGEN, setAblaufJeLied } from '../utils/eigenerAblauf';
+import { useAblaufJeLied, useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './SongMenu.module.scss';
 
 /** Eine wählbare Fassung des Lieds (Original oder benannte Version). */
@@ -163,7 +163,10 @@ export function SongMenu({
   onSelectVersion,
 }: SongMenuProps) {
   const [seite, setSeite] = useState<Seite>('start');
-  const ablaufAnzeige = useEigenerAblauf();
+  // Was DIESES Blatt zeigt (eigene Wahl, sonst Vorgabe), die eigene Wahl allein und die Vorgabe aus Einstellungen.
+  const ablaufAnzeige = useEigenerAblauf(song.id);
+  const ablaufEigene = useAblaufJeLied(song.id);
+  const ablaufVorgabe = useEigenerAblauf();
   /**
    * Jede Auswahl schließt das Menü – siehe Kopfkommentar.
    *
@@ -292,18 +295,26 @@ export function SongMenu({
   if (seite === 'ablauf') {
     return (
       <Fenster titel="Ablauf auf meinem Blatt" zurueck={() => setSeite('start')} onClose={onClose}>
+        {/* Je Lied (Alwin, 18.12.2026): „Vorgabe“ folgt Einstellungen „Eigener Ablauf“, die drei Stufen gelten nur
+            für dieses Lied. */}
+        <Zeile an={ablaufEigene === null} onClick={pick(() => setAblaufJeLied(song.id, null))}>
+          Vorgabe
+          <span className={styles.unterzeile}>
+            {ABLAUF_ANZEIGEN.find((a) => a.value === ablaufVorgabe)?.label} – aus Einstellungen
+          </span>
+        </Zeile>
         {ABLAUF_ANZEIGEN.map((a) => (
           <Zeile
             key={a.value}
-            an={a.value === ablaufAnzeige}
-            onClick={pick(() => setAblaufAnzeige(a.value))}
+            an={a.value === ablaufEigene}
+            onClick={pick(() => setAblaufJeLied(song.id, a.value))}
           >
             {a.label}
           </Zeile>
         ))}
         <p className={styles.hinweis}>
-          Nur für dich, auf allen deinen Geräten – dieselbe Wahl wie in Einstellungen „Eigener
-          Ablauf“.
+          Gilt nur für dieses Lied – nur für dich, auf allen deinen Geräten. Für alle anderen Lieder
+          gilt die Vorgabe aus Einstellungen „Eigener Ablauf“.
         </p>
       </Fenster>
     );

@@ -175,6 +175,34 @@ export function chartHead(song: Pick<SetlistSong, 'title' | 'author' | 'chordpro
   };
 }
 
+/** Kleinste Titelschrift als Anteil der vollen – darunter wird der Titel mit „…“ gekürzt. */
+export const TITEL_MIN_ANTEIL = 0.6;
+
+/**
+ * Ein langer Titel passt sich der Breite an (21.12.2026, „Heilige Nacht, Heilige Nacht, Engel und seliges Loben“ lief
+ * über den Blattrand): erst kleiner bis `TITEL_MIN_ANTEIL`, reicht das nicht, mit „…“ gekürzt. **Nie umbrechen** – eine
+ * zweite Titelzeile schöbe den Liedtext nach unten, und alle Anmerkungen säßen daneben (`kopfHoehe.test.ts`). Der
+ * Aufrufer setzt die Grundlinie deshalb weiter nach der vollen Größe. Erwartet die Titelschrift (fett) schon gesetzt.
+ */
+export function titelEinpassen(
+  d: jsPDF,
+  titel: string,
+  breite: number,
+  pt: number,
+): { text: string; pt: number } {
+  d.setFontSize(pt);
+  const voll = d.getTextWidth(titel);
+  if (voll <= breite) return { text: titel, pt };
+  const minPt = pt * TITEL_MIN_ANTEIL;
+  // Die Breite wächst linear mit der Schriftgröße – eine Rechnung statt Probieren.
+  const passend = Math.floor(((pt * breite) / voll) * 10) / 10;
+  if (passend >= minPt) return { text: titel, pt: passend };
+  d.setFontSize(minPt);
+  let text = titel;
+  while (text.length > 1 && d.getTextWidth(`${text.trimEnd()}…`) > breite) text = text.slice(0, -1);
+  return { text: `${text.trimEnd()}…`, pt: minPt };
+}
+
 /**
  * Was ein Blatt wirklich braucht (#283): Titel/Autor über `chartHead`, dazu Akkorde, Tonarten, Taktart
  * und Tempo. NICHT das ganze `SetlistSong` – die weite Signatur war der Grund, warum `PdfPreview` ein
@@ -365,9 +393,11 @@ export function generateChordPdf(
     let ky = y;
     if (zeichnen) {
       d.setFont('helvetica', 'bold');
-      d.setFontSize(titlePt);
+      const titel = titelEinpassen(d, head.title, kopfRechts - MARGIN, titlePt);
+      d.setFontSize(titel.pt);
       d.setTextColor(...F.text);
-      d.text(head.title, MARGIN, ky + titlePt * PT_TO_MM);
+      d.text(titel.text, MARGIN, ky + titlePt * PT_TO_MM);
+      d.setFontSize(titlePt);
     }
     ky += titlePt * PT_TO_MM + 1.5;
 

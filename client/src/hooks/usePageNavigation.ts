@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { tippZone } from '../utils/doppeltipp';
 
 interface UsePageNavigationParams {
   pageIndex: number;
@@ -13,9 +14,15 @@ interface UsePageNavigationParams {
    * Tipp in die MITTE (#319) – blendet Kopf- und Fußzeile aus bzw. wieder ein.
    *
    * Optional, weil das Blättern auch ohne funktionieren muss: `PageDeck` wird nicht nur von der
-   * Chart-Ansicht benutzt.
+   * Chart-Ansicht benutzt. Mit der Stelle des Tipps (Bildschirm-Pixel) – der Doppeltipp (21.12.2026) braucht sie.
+   * Gibt `true` zurück, wenn der Tipp das Blatt geschlossen hat: Dann wird der Klick verhindert, den der Touch
+   * nachreicht – er käme erst an, wenn schon der Ablauf darunter liegt, und öffnete dort womöglich ein Lied.
    */
-  onMiddleTap?: () => void;
+  onMiddleTap?: (x: number, y: number) => boolean | undefined;
+  /** Ein zweiter Finger kommt dazu (Zoom): Ein wartender Tipp in die Mitte darf nichts mehr auslösen. */
+  onTippAbbrechen?: () => void;
+  /** Ein Finger setzt auf: Das Zeitfenster des Doppeltipps gilt bis zum Aufsetzen des zweiten (21.12.2026). */
+  onTippRunter?: (x: number, y: number) => void;
 }
 
 /**
@@ -37,6 +44,8 @@ export function usePageNavigation({
   onPageIndex,
   onActivePage,
   onMiddleTap,
+  onTippAbbrechen,
+  onTippRunter,
 }: UsePageNavigationParams) {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
@@ -56,16 +65,17 @@ export function usePageNavigation({
     }
   }
 
-  function tapAt(clientX: number, root: HTMLElement) {
+  /** `true`, wenn der Tipp die Ansicht geschlossen hat (Doppeltipp). */
+  function tapAt(clientX: number, clientY: number, root: HTMLElement): boolean {
     const r = root.getBoundingClientRect();
-    const fx = (clientX - r.left) / r.width;
-    if (fx < 0.18) {
+    const zone = tippZone((clientX - r.left) / r.width);
+    if (zone === 'links') {
       go(-1); // linker Rand → zurück
-      return;
+      return false;
     }
-    if (fx > 0.82) {
+    if (zone === 'rechts') {
       go(1); // rechter Rand → weiter
-      return;
+      return false;
     }
     // Mitte: Kopf- und Fußzeile aus-/einblenden (#319) – in BEIDEN Ausrichtungen, damit die
     // Bedienung sich nicht mit dem Drehen ändert.
@@ -74,26 +84,32 @@ export function usePageNavigation({
     // beides: Vollbild UND die angetippte Hälfte aktiv machen. Wer das andere Lied auswählen wollte,
     // landete dabei im Vollbild – die Kopfzeile verschwand, die Auswahl sah man erst nach dem
     // Zurückschalten. Ausgewählt wird über die Ablauf-Leiste der Kopfkarte (`BlattKopf`, Scheibe B2).
-    onMiddleTap?.();
+    return onMiddleTap?.(clientX, clientY) === true;
   }
 
   function onTouchStart(e: React.TouchEvent) {
     // Ein Finger = blättern (hier). Zwei+ Finger gehören der Zoom-Bibliothek (Zoom + Verschieben).
     if (drawMode || e.touches.length > 1) {
       touchStart.current = null;
+      if (e.touches.length > 1) onTippAbbrechen?.();
       return;
     }
     touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    onTippRunter?.(touchStart.current.x, touchStart.current.y);
   }
 
   function onTouchEnd(e: React.TouchEvent) {
     if (drawMode || !touchStart.current) return;
     const dx = touchStart.current.x - e.changedTouches[0].clientX;
     const dy = touchStart.current.y - e.changedTouches[0].clientY;
-    const startX = touchStart.current.x;
+    const { x: startX, y: startY } = touchStart.current;
     touchStart.current = null;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx > 0 ? 1 : -1);
-    else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) tapAt(startX, e.currentTarget as HTMLElement);
+    else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+      // Doppeltipp hat geschlossen: Den nachgereichten Klick gibt es dann gar nicht erst (21.12.2026). Die Sperre unten
+      // hilft hier nicht – sie hängt an diesem Element, und das ist beim Klick schon weg.
+      if (tapAt(startX, startY, e.currentTarget as HTMLElement)) e.preventDefault();
+    }
     suppressClick.current = true;
     window.setTimeout(() => (suppressClick.current = false), 500);
   }
@@ -104,7 +120,7 @@ export function usePageNavigation({
       suppressClick.current = false; // war ein Touch-Tap (schon behandelt) → Klick ignorieren
       return;
     }
-    tapAt(e.clientX, e.currentTarget as HTMLElement);
+    tapAt(e.clientX, e.clientY, e.currentTarget as HTMLElement);
   }
 
   return { onTouchStart, onTouchEnd, onClick };

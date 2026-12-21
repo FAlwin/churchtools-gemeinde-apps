@@ -23,10 +23,13 @@ export interface ToastAktion {
 export function Toast({
   message,
   aktion,
+  nebenAktion,
   hoch = false,
 }: {
   message: ReactNode;
   aktion?: ToastAktion;
+  /** Ein zweiter, leiserer Knopf vor `aktion` – etwa „Nein danke“ neben „Einschalten“ (21.12.2026). */
+  nebenAktion?: ToastAktion;
   /** Unten steht schon eine Leiste mit Knöpfen („Prüfen und senden“): darüber statt darauf – sonst tippt man daneben. */
   hoch?: boolean;
 }) {
@@ -38,6 +41,15 @@ export function Toast({
       {...{ [BEREICH_ATTRIBUT]: '' }}
     >
       <span>{message}</span>
+      {aktion && nebenAktion && (
+        <button
+          type="button"
+          className={`${styles.aktion} ${styles.nebenAktion}`}
+          onClick={nebenAktion.onClick}
+        >
+          {nebenAktion.label}
+        </button>
+      )}
       {aktion && (
         <button type="button" className={styles.aktion} onClick={aktion.onClick}>
           {aktion.label}

@@ -997,3 +997,51 @@ können dadurch neben ihrer Stelle liegen. Das ist erwartet; „Nicht zeigen“ 
   zeigen“ und Kopf „Kapo n (Griff)“ auch im geteilten PDF entschieden von Alwin am 18.12.2026
 
 </details>
+
+### TF-CHART-29 · Doppeltipp in die Mitte schließt das Lied
+
+**Das brauchst du:** Ein iPad und ein iPhone, einen Gottesdienst mit zwei oder mehr Liedern.
+
+**Das muss passieren:** Ist **Doppeltipp schließt das Lied** an, führt zweimal schnell in die Mitte des Liedblatts zurück
+zum Ablauf (bzw. zur Liederliste). Ein einfacher Tipp in die Mitte blendet die Leisten einen Moment später (0,3 s) aus
+und ein. An den Rändern blättert ein Tipp sofort. Beim Anmerken, mit zwei Fingern und mit dem Pedal ändert sich nichts.
+Ist die Einstellung aus, ist alles wie bisher. Nach dreimal „← Ablauf“ innerhalb von 10 Minuten kommt einmal der
+Vorschlag, sie einzuschalten.
+
+1. **Einstellungen → Während des Spielens:** „Doppeltipp schließt das Lied“ mit „neu“ steht auf **aus**. Ein Lied öffnen:
+   Ein Tipp in die Mitte schaltet die Leisten sofort, zwei schnelle Tipps schalten zweimal – das Blatt bleibt offen.
+2. Im Liedblatt dreimal hintereinander über **„← Ablauf“** zurück und das Lied wieder öffnen. Nach dem dritten Mal steht
+   im Ablauf unten: „Schneller zurück: Zweimal schnell in die Mitte des Liedblatts tippen schließt es.“ mit **Nein danke**
+   und **Einschalten**. Er bleibt stehen, bis man antwortet, und verdeckt nichts Wichtiges – auch am iPhone nicht (das
+   Plus und ein Hinweis „Ablauf aktualisiert“ bleiben erreichbar).
+3. **Einschalten** tippen: kurz „Eingeschaltet. Ändern kannst du das unter Einstellungen › Während des Spielens.“ In den
+   Einstellungen steht der Schalter jetzt auf **an**. Weitere „← Ablauf“ bringen den Vorschlag nicht mehr.
+4. Ein Lied öffnen (Blättern): **Einmal** in die Mitte tippen → die Leisten gehen kurz danach weg; der Hinweis nennt jetzt
+   auch „zweimal schnell schließt das Lied“. Noch einmal → sie kommen zurück. **Zweimal schnell** in die Mitte → zurück im
+   Ablauf, ohne dass die Leisten vorher umschalten. Im Ablauf öffnet sich dabei **kein** Lied von selbst (der Finger
+   lag beim Schließen dort, wo jetzt die Liste steht).
+   **Am iPad ganz normal doppeltippen**, nicht besonders schnell und ohne genau zu zielen (ein Finger breit daneben
+   ist in Ordnung): Es gelingt beim ersten Versuch, fast jedes Mal.
+5. Am **linken und rechten Rand** tippen und wischen: Das Blatt blättert sofort, ohne Warten. Mit **zwei Fingern** zoomen:
+   Die Leisten schalten dabei nicht um.
+6. **Anmerken** einschalten und zweimal schnell in die Mitte tippen: Es entsteht ein Punkt, das Blatt bleibt offen.
+   Anmerken beenden.
+7. **Pedal** (oder Pfeiltasten): weiter und zurück wie immer.
+8. **Liedansicht Scrollen:** zweimal schnell in die Mitte → zurück im Ablauf; ein Tipp an den Rand schaltet die Leisten
+   sofort; die Sprungleiste springt wie gewohnt.
+9. Aus der **Liederliste** ein Lied öffnen und zweimal in die Mitte tippen → zurück in der Liederliste.
+10. Auf dem iPhone steht die Einstellung noch auf **aus** (je Gerät). Dasselbe in der ChurchTools-Erweiterung.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/utils/doppeltipp.ts`, `client/src/hooks/useMitteTipp.ts`, `client/src/hooks/usePageNavigation.ts`, `client/src/components/PageDeck.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/pages/ChordChart.tsx`, `client/src/pages/Settings.tsx`, `client/src/utils/zurueckVorschlag.ts`, `client/src/components/ZurueckVorschlag.tsx`, `client/src/utils/devicePrefs.ts`, `client/src/App.tsx`, `ui/fenster/Toast.tsx`
+- **Automatisiert:** weitgehend – `doppeltipp.test.ts` (Zeitfenster, Abstand, Abbrechen; Fake-Timer),
+  `useMitteTipp.test.ts` (aus = sofort, Malen/Verlassen lässt den wartenden Tipp verfallen), `usePageNavigation.test.ts`
+  (Stelle, Klick nach dem zweiten Tipp verworfen, zweiter Finger), `ScrollDeck.test.tsx` (Zonen, zweiter Finger),
+  `zurueckVorschlag.test.ts` (3× in 10 Minuten, einmal je Gerät); Fenster bis zum Aufsetzen, 80 px Abstand und die
+  Klick-Sperre nach dem Schließen ebenfalls dort. Von Hand bleibt das Gefühl am echten Gerät
+- **Historie:** Wunsch Alwin 20.12.2026, Entwurf `musik-planung/entwurf/doppeltipp-schliessen-v1` (Variante A, 300 ms,
+  entschieden 21.12.2026)
+
+</details>

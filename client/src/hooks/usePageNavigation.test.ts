@@ -190,4 +190,68 @@ describe('usePageNavigation – Wischen und der nachgereichte Klick', () => {
     klick(result, 0.5); // der nachgereichte Klick …
     expect(args.onMiddleTap).toHaveBeenCalledTimes(1); // … darf nicht doppelt schalten
   });
+
+  // Doppeltipp (21.12.2026): Die Chart-Ansicht braucht die Stelle, um zwei Tipps als einen Doppeltipp zu erkennen.
+  it('meldet die Stelle eines Tipps in die Mitte', () => {
+    const { result, args } = starte();
+    wisch(result, 500, 500, 120, 120);
+    expect(args.onMiddleTap).toHaveBeenCalledWith(500, 120);
+  });
+
+  it('beim Doppeltipp per Touch wird auch der Klick nach dem ZWEITEN Tipp verworfen', () => {
+    const { result, args } = starte();
+    wisch(result, 500, 500);
+    klick(result, 0.5);
+    wisch(result, 505, 505);
+    klick(result, 0.5);
+    expect(args.onMiddleTap).toHaveBeenCalledTimes(2); // zwei Tipps – kein dritter aus einem Klick
+  });
+
+  it('verhindert den nachgereichten Klick NUR beim Tipp, der das Blatt schließt', () => {
+    // Der Klick käme sonst auf der Seite an, die nach dem Schließen darunter liegt (Ablauf), und öffnete dort ein Lied.
+    const onMiddleTap = vi.fn<(x: number, y: number) => boolean | undefined>();
+    onMiddleTap.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const { result } = starte({ onMiddleTap });
+    const tipp = () => {
+      const preventDefault = vi.fn();
+      act(() => {
+        result.current.onTouchStart({
+          touches: [{ clientX: 500, clientY: 100 }],
+        } as unknown as React.TouchEvent);
+        result.current.onTouchEnd({
+          changedTouches: [{ clientX: 500, clientY: 100 }],
+          currentTarget: flaeche(),
+          preventDefault,
+        } as unknown as React.TouchEvent);
+      });
+      return preventDefault;
+    };
+    expect(tipp()).not.toHaveBeenCalled(); // erster Tipp: wartet, der Klick darf kommen (wird unten gesperrt)
+    expect(tipp()).toHaveBeenCalledTimes(1); // zweiter Tipp schließt: kein Klick
+  });
+
+  it('ein zweiter Finger (Zoom) bricht einen wartenden Tipp ab', () => {
+    const onTippAbbrechen = vi.fn();
+    const { result } = starte({ onTippAbbrechen });
+    act(() =>
+      result.current.onTouchStart({
+        touches: [
+          { clientX: 400, clientY: 100 },
+          { clientX: 600, clientY: 100 },
+        ],
+      } as unknown as React.TouchEvent),
+    );
+    expect(onTippAbbrechen).toHaveBeenCalledTimes(1);
+  });
+
+  it('meldet das Aufsetzen eines Fingers mit der Stelle (Doppeltipp-Fenster)', () => {
+    const onTippRunter = vi.fn();
+    const { result } = starte({ onTippRunter });
+    act(() =>
+      result.current.onTouchStart({
+        touches: [{ clientX: 500, clientY: 120 }],
+      } as unknown as React.TouchEvent),
+    );
+    expect(onTippRunter).toHaveBeenCalledWith(500, 120);
+  });
 });

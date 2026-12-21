@@ -153,6 +153,10 @@ Ein Dienstplan für alle Dienstgruppen der Gemeinde – gespeichert in ChurchToo
 
 ## Anmeldungen
 
+<p align="center">
+  <img src="docs/bilder/anmeldungen-demo.gif" width="640" alt="Anmeldungen: Startseite, eine Freizeit mit Plätzen, Warteliste und Anmeldungsliste, dann das Formular im Baukasten mit Design">
+</p>
+
 Anmeldungen zu Freizeiten, Kindertagen oder Essen – angelegt vom Team, gespeichert in ChurchTools, ohne Jotform & Co.
 
 - **Eigenes Formular** im Baukasten: Fragen, Bedingungen, Farben und Logo der Gemeinde; Gäste brauchen kein Konto

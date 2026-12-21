@@ -281,7 +281,7 @@ try {
     pruefe(status === 'Valid', `Authenticode-Signatur von node.exe gültig (${status})`);
   } else {
     execFileSync('codesign', ['--verify', '--strict', node]);
-    const info = spawnSync('codesign', ['-dv', node], { encoding: 'utf8' }).stderr;
+    const info = spawnSync('codesign', ['-dvv', node], { encoding: 'utf8' }).stderr;
     pruefe(
       /Authority=Developer ID Application/.test(info),
       'codesign: Signatur gültig, Developer ID',

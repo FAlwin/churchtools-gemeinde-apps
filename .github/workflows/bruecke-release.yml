@@ -110,7 +110,8 @@ jobs:
           $url = "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.pull_request.head.sha || github.sha }}/bruecke/einrichten.ps1"
           $geladen = irm $url
           $datei = [IO.File]::ReadAllText("$PWD\bruecke\einrichten.ps1", [Text.Encoding]::UTF8)
-          if ($geladen -ne $datei) { throw "irm liefert einen anderen Text als die Datei (Kodierung?)" }
+          # Der Checkout unter Windows schreibt CRLF – verglichen wird ohne Zeilenenden.
+          if (($geladen -replace "`r`n", "`n") -ne ($datei -replace "`r`n", "`n")) { throw 'irm liefert einen anderen Text als die Datei (Kodierung?)' }
           if ($geladen -notmatch 'Brücke') { throw 'Umlaute kommen nicht an' }
           Write-Host 'ok – irm liest einrichten.ps1 unverändert (UTF-8)'
 

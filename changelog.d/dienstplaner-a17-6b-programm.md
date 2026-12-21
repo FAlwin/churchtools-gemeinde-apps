@@ -12,3 +12,7 @@
   plus `protokoll.alt.txt`, ein Schreibfehler hält die Brücke nicht an; der Grund eines Absturzes steht darin. Neuer
   CI-Schritt „ProPresenter-Brücke als Programm“ (`bruecke/probe-programm.mjs`): bündelt in einen Ordner außerhalb des Repos,
   startet dort und prüft Version, `laeuft.json`, zweiten Start, `protokoll.txt` und sauberes Ende.
+  Beim Bündeln ist `import.meta` nur in `src/version.ts` erlaubt (im CommonJS-Bündel leer); jede andere Stelle bricht das
+  Bündeln ab. **Prüfpunkte für A17-6c (Windows), ungemessen:** `laeuft.json` wird über einen harten Link angelegt (NTFS),
+  geändert über Umbenennen auf eine bestehende Datei; die Rechte 0600 wirken dort nicht; ohne SIGTERM endet die Brücke hart,
+  `laeuft.json` bleibt stehen und der nächste Start übernimmt sie (die Probe prüft unter Windows nur, dass der Prozess weg ist).

@@ -18,7 +18,7 @@ export const ZIEL_NODE = 'node22';
 /** Bündelt `src/start.ts` nach `ziel`. `version` ist Pflicht – ein Bündel ohne Version gibt es nicht. */
 export async function buendeln({ version, ziel = join(HIER, 'dist', 'bruecke.cjs') }) {
   if (!version || typeof version !== 'string') throw new Error('buendeln: Version fehlt.');
-  await build({
+  const ergebnis = await build({
     entryPoints: [join(HIER, 'src', 'start.ts')],
     outfile: resolve(ziel),
     bundle: true,
@@ -27,11 +27,25 @@ export async function buendeln({ version, ziel = join(HIER, 'dist', 'bruecke.cjs
     target: ZIEL_NODE,
     tsconfig: join(HIER, 'tsconfig.json'),
     define: { __BRUECKE_VERSION__: JSON.stringify(version) },
-    // `import.meta.url` steht nur im Rückweg ohne fest eingesetzte Version (src/version.ts) – im Bündel nie ausgeführt.
-    logOverride: { 'empty-import-meta': 'silent' },
     legalComments: 'none',
-    logLevel: 'warning',
+    // Warnungen prüft der Block darunter selbst.
+    logLevel: 'error',
   });
+  // Im CommonJS-Bündel ist `import.meta` leer. Erlaubt ist es nur in src/version.ts – dort steht es im Rückweg ohne fest
+  // eingesetzte Version und läuft im Bündel nie. Jede andere Stelle (z. B. ein `import.meta.env` aus einem geteilten Modul)
+  // brach erst im Betrieb – darum hier ein Fehler beim Bauen.
+  const fremd = [];
+  for (const w of ergebnis.warnings) {
+    const datei = (w.location?.file ?? '').replaceAll('\\', '/');
+    if (w.id === 'empty-import-meta' && datei.endsWith('src/version.ts')) continue;
+    if (w.id === 'empty-import-meta') fremd.push(`${datei}:${w.location?.line ?? '?'}`);
+    else console.warn(`Warnung beim Bündeln: ${w.text} (${datei})`);
+  }
+  if (fremd.length > 0) {
+    throw new Error(
+      `buendeln: import.meta ist im Bündel leer – nur src/version.ts darf es nutzen: ${fremd.join(', ')}`,
+    );
+  }
   return resolve(ziel);
 }
 

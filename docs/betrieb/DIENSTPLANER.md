@@ -1032,7 +1032,9 @@ Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kle
    mit `-- --ordner <pfad>` – eine schon eingerichtete Brücke im früheren Ordner läuft so weiter:
    `npm start -w bruecke -- --ordner ~/propresenter-bruecke`. Im Terminal steht die Adresse der Seite, meist
    **`http://127.0.0.1:47817`** – ist der Port belegt, nimmt die Brücke vorerst einen freien und nennt ihn. Läuft im selben
-   Ordner schon eine Brücke, endet der zweite Start sofort und sagt das.
+   Ordner schon eine Brücke, endet der zweite Start sofort und sagt das. **Das gilt nur für denselben Ordner:** Läuft die
+   alte Brücke in `~/propresenter-bruecke` weiter, während im neuen Ordner eingerichtet wird, schreiben zwei Brücken mit
+   verschiedener Kennung dieselbe Playlist – sie verdoppelt sich. Darum die alte erst beenden.
 3. **Auf der Seite** Benutzername und Passwort des Kontos eintragen (bei Zwei-Faktor danach den Code aus der
    Authenticator-App). Am Mac findet die Seite ProPresenter von selbst (Port aus den ProPresenter-Einstellungen, geprüft mit
    `/version`); unter Windows oder wenn ProPresenter gerade nicht läuft, den Port aus **ProPresenter › Einstellungen ›

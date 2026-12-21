@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import { Icon } from '@ui/icons/icons';
 import {
   TransformWrapper,
@@ -25,6 +32,7 @@ import { usePageCanvases } from '../hooks/usePageCanvases';
 import { useZoomOrchestration } from '../hooks/useZoomOrchestration';
 import { ZOOM_GRENZEN, type Blatt, type Flaeche } from '../utils/zoomAusschnitt';
 import { useRefPair } from '../hooks/useRefPair';
+import { useLatestRef } from '../hooks/useLatestRef';
 import { useLandscape } from '../hooks/useLandscape';
 import { eigenerSchluessel, joinKeys, splitKeys } from '../utils/pageKeys';
 import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
@@ -281,16 +289,24 @@ export function PageDeck({
     pushField(key, 'texts', neu);
     setSchreibTick((t) => t + 1);
   };
-  if (festmachenRef)
-    festmachenRef.current = (songId) => {
-      for (let p = 0; p < pageCount; p++) {
-        const nl = notizLageFor(p);
-        if (!nl || nl.songId !== songId) continue;
-        const eigen = nl.praefixe.find((x) => x.eigeneEbene);
-        if (!eigen) continue;
-        schreiben(eigen.praefix + nl.ziel.seite, (liste) => festmachen(liste, nl.ziel) ?? liste);
-      }
+  // Neueste Fassung je Render; abgelegt im Layout-Effekt und beim Aushängen wieder entfernt – sonst riefe die Seite
+  // nach dem Wechsel aufs Scrollen eine alte Fassung auf, deren offene Seiten es nicht mehr gibt.
+  const festmachenAktuell = useLatestRef((songId: number) => {
+    for (let p = 0; p < pageCount; p++) {
+      const nl = notizLageFor(p);
+      if (!nl || nl.songId !== songId) continue;
+      const eigen = nl.praefixe.find((x) => x.eigeneEbene);
+      if (!eigen) continue;
+      schreiben(eigen.praefix + nl.ziel.seite, (liste) => festmachen(liste, nl.ziel) ?? liste);
+    }
+  });
+  useLayoutEffect(() => {
+    if (!festmachenRef) return;
+    festmachenRef.current = (songId) => festmachenAktuell.current(songId);
+    return () => {
+      festmachenRef.current = null;
     };
+  }, [festmachenRef, festmachenAktuell]);
   const anzeigen = [anzeigeFuer(pageIndex, lagen[0]), anzeigeFuer(pageIndex + 1, lagen[1])];
   [keyA, keyB].forEach((key, j) => {
     const anz = anzeigen[j];

@@ -140,18 +140,14 @@ export function AnmerkungenUebernehmenFenster({
       onClose={onClose}
       zurueck={() => setGewaehlt(null)}
       beschaeftigt={laeuft}
+      onAbbrechen={() => (start ? onClose() : setGewaehlt(null))}
       knoepfe={
-        <>
-          <FensterKnopf art="zweit" onClick={() => (start ? onClose() : setGewaehlt(null))}>
-            Abbrechen
-          </FensterKnopf>
-          <FensterKnopf
-            disabled={laeuft || !bereit || quelle.zuordnung.length === 0}
-            onClick={() => void los()}
-          >
-            {laeuft ? 'Wird übernommen …' : bereit ? 'Übernehmen' : 'Blatt wird aufgebaut …'}
-          </FensterKnopf>
-        </>
+        <FensterKnopf
+          disabled={laeuft || !bereit || quelle.zuordnung.length === 0}
+          onClick={() => void los()}
+        >
+          {laeuft ? 'Wird übernommen …' : bereit ? 'Übernehmen' : 'Blatt wird aufgebaut …'}
+        </FensterKnopf>
       }
     >
       <div className={styles.ziel}>

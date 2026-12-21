@@ -18,6 +18,7 @@ import {
   Fehlt,
   instanzPruefen,
   portSpeichern,
+  standardOrdner,
   seitenPortAus,
   tokenLesen,
   tokenLoeschen,
@@ -202,5 +203,38 @@ describe('Schreiben von der Einrichtungsseite (A17-5c)', () => {
       port: 47900,
     });
     expect(() => portSpeichern(ordner, 80)).toThrow();
+  });
+});
+
+describe('standardOrdner – der Ordner der Brücke je System (A17-6b)', () => {
+  it('Mac: Application Support', () => {
+    expect(standardOrdner('darwin', {}, '/Users/anna')).toBe(
+      '/Users/anna/Library/Application Support/ProPresenter-Bruecke',
+    );
+  });
+
+  it('Windows: LOCALAPPDATA, ohne die Variable AppData\\Local im Benutzerordner', () => {
+    expect(
+      standardOrdner(
+        'win32',
+        { LOCALAPPDATA: 'C:\\Users\\anna\\AppData\\Local' },
+        'C:\\Users\\anna',
+      ),
+    ).toBe('C:\\Users\\anna\\AppData\\Local\\ProPresenter-Bruecke');
+    expect(standardOrdner('win32', {}, 'C:\\Users\\anna')).toBe(
+      'C:\\Users\\anna\\AppData\\Local\\ProPresenter-Bruecke',
+    );
+  });
+
+  it('sonst (Linux, CI): XDG_DATA_HOME bzw. ~/.local/share – nie mehr ~/propresenter-bruecke', () => {
+    expect(standardOrdner('linux', { XDG_DATA_HOME: '/daten' }, '/home/anna')).toBe(
+      '/daten/ProPresenter-Bruecke',
+    );
+    expect(standardOrdner('linux', {}, '/home/anna')).toBe(
+      '/home/anna/.local/share/ProPresenter-Bruecke',
+    );
+    for (const s of ['darwin', 'win32', 'linux'] as const) {
+      expect(standardOrdner(s, {}, '/h')).not.toContain('propresenter-bruecke');
+    }
   });
 });

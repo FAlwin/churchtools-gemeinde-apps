@@ -55,6 +55,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Die ProPresenter-Brücke als eigenes Programm (A17-6b): gebündelt in einen Ordner außerhalb des Repos, dort gestartet –
+      # Version, laeuft.json (nur eine je Ordner), protokoll.txt, sauberes Ende. Ab A17-6c auch auf Mac und Windows.
+      - name: ProPresenter-Brücke als Programm
+        run: npm run probe -w bruecke
+
       # Die zweite Auslieferung (#337): die App als ChurchTools-Erweiterung (ZIP). Mitgebaut, damit ein
       # PR, der nur die PWA im Blick hat, den Extension-Build nicht unbemerkt bricht.
       - name: Build ChurchTools-Erweiterung

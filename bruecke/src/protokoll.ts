@@ -13,6 +13,8 @@ export interface ProtokollUmgebung {
   zeile: (text: string) => string;
   /** Wohin die Zeile außerdem geht (Konsole). */
   ausgabe?: (zeile: string) => void;
+  /** Bekommt den schon geschwärzten Text ohne `zeile` davor – für `protokoll.txt` (A17-6b), die ihr eigenes Datum setzt. */
+  datei?: (text: string) => void;
   max?: number;
 }
 
@@ -32,10 +34,12 @@ export function protokoll(u: ProtokollUmgebung) {
 
   return {
     log: (text: string): void => {
-      const z = u.zeile(schwaerzen(text));
+      const geschwaerzt = schwaerzen(text);
+      const z = u.zeile(geschwaerzt);
       zeilen.push(z);
       if (zeilen.length > max) zeilen.splice(0, zeilen.length - max);
       u.ausgabe?.(z);
+      u.datei?.(geschwaerzt);
     },
     /** Ein Geheimnis anmelden; die Rückgabe meldet es wieder ab (z. B. das Passwort nach der Anmeldung). */
     geheim: (wert: string): (() => void) => {

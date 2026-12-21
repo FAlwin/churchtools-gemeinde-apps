@@ -20,14 +20,36 @@ import {
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { hostname, homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 import { z } from 'zod';
 import { istKennung, neueKennung } from '@shared/propresenter/ablage';
 import { STANDARD_PORT } from './seite/server';
 
 /** Bis zur Probe mit Alwin (A17-2d) darf die Brücke nur mit der Test-Instanz sprechen. */
 export const ERLAUBTE_INSTANZ = 'https://test-ecg-donrath.church.tools';
-export const STANDARD_ORDNER = join(homedir(), 'propresenter-bruecke');
+/** Name des Ordners der Brücke im Datenordner des Systems (A17-6b). */
+export const ORDNER_NAME = 'ProPresenter-Bruecke';
+
+/**
+ * **Der Ordner der Brücke** (A17-6b): Mac `~/Library/Application Support/ProPresenter-Bruecke`, Windows
+ * `%LOCALAPPDATA%\ProPresenter-Bruecke` (fehlt die Variable: `<Benutzer>\AppData\Local`), sonst
+ * `$XDG_DATA_HOME/ProPresenter-Bruecke` bzw. `~/.local/share/…`. Darin liegen `einstellungen.json`, `token`,
+ * `merkliste.json`, `laeuft.json` und `protokoll.txt`. Der frühere Ordner `~/propresenter-bruecke` (bis A17-6a) wird
+ * weder angefasst noch übernommen – er geht weiter mit `--ordner`.
+ */
+export function standardOrdner(
+  system: NodeJS.Platform = process.platform,
+  umgebung: NodeJS.ProcessEnv = process.env,
+  heim: string = homedir(),
+): string {
+  if (system === 'darwin') return posix.join(heim, 'Library', 'Application Support', ORDNER_NAME);
+  if (system === 'win32') {
+    const lokal = umgebung.LOCALAPPDATA || win32.join(heim, 'AppData', 'Local');
+    return win32.join(lokal, ORDNER_NAME);
+  }
+  const daten = umgebung.XDG_DATA_HOME || posix.join(heim, '.local', 'share');
+  return posix.join(daten, ORDNER_NAME);
+}
 /** Erlaubte Ports der Einrichtungsseite – unter 1024 braucht es Administrator-Rechte. */
 export const PORT_MIN = 1024;
 export const PORT_MAX = 65535;

@@ -1027,9 +1027,14 @@ Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kle
 
 1. **Konto „ProPresenter“** in ChurchTools anlegen (eigene Person mit Benutzername und Passwort) und ihm die Rechte aus
    Schritt 14 geben; die Ablage „Dienstplaner: ProPresenter“ vorab anlegen.
-2. **Brücke starten:** `npm start -w bruecke` (bis A17-6 aus dem Repo; der Ordner ist `~/propresenter-bruecke`, anders mit
-   `-- --ordner <pfad>`). Im Terminal steht die Adresse der Seite, meist **`http://127.0.0.1:47817`** – ist der Port belegt,
-   nimmt die Brücke vorerst einen freien und nennt ihn.
+2. **Brücke starten:** `npm start -w bruecke` (bis zum Paket in A17-6c aus dem Repo). Der Ordner ist seit A17-6b
+   **Mac `~/Library/Application Support/ProPresenter-Bruecke`**, **Windows `%LOCALAPPDATA%\ProPresenter-Bruecke`**; anders
+   mit `-- --ordner <pfad>` – eine schon eingerichtete Brücke im früheren Ordner läuft so weiter:
+   `npm start -w bruecke -- --ordner ~/propresenter-bruecke`. Im Terminal steht die Adresse der Seite, meist
+   **`http://127.0.0.1:47817`** – ist der Port belegt, nimmt die Brücke vorerst einen freien und nennt ihn. Läuft im selben
+   Ordner schon eine Brücke, endet der zweite Start sofort und sagt das. **Das gilt nur für denselben Ordner:** Läuft die
+   alte Brücke in `~/propresenter-bruecke` weiter, während im neuen Ordner eingerichtet wird, schreiben zwei Brücken mit
+   verschiedener Kennung dieselbe Playlist – sie verdoppelt sich. Darum die alte erst beenden.
 3. **Auf der Seite** Benutzername und Passwort des Kontos eintragen (bei Zwei-Faktor danach den Code aus der
    Authenticator-App). Am Mac findet die Seite ProPresenter von selbst (Port aus den ProPresenter-Einstellungen, geprüft mit
    `/version`); unter Windows oder wenn ProPresenter gerade nicht läuft, den Port aus **ProPresenter › Einstellungen ›
@@ -1042,7 +1047,11 @@ Die Brücke läuft auf dem Rechner mit ProPresenter und hat dort eine eigene kle
 beim Konto „ProPresenter“ einen neuen Anmelde-Schlüssel erzeugen – dann meldet die Seite „abgelehnt“ und bietet neu anmelden an.
 **Port dieser Seite ändern …** speichert den neuen Port in `einstellungen.json` und leitet die Seite dorthin um.
 
-**Was im Ordner liegt:** `einstellungen.json`, `token` und `merkliste.json`. Die letzte schreibt die Brücke selbst: welche
+**Was im Ordner liegt:** `einstellungen.json`, `token`, `merkliste.json`, `laeuft.json` und `protokoll.txt`.
+`laeuft.json` nennt die Brücke, die den Ordner gerade benutzt (Prozess, Port) – beim Beenden verschwindet die Datei, nach
+einem Absturz übernimmt der nächste Start sie. `protokoll.txt` ist das Protokoll der Seite mit Datum, auch über Neustarts hinweg
+(höchstens 1 MB, dazu eine ältere `protokoll.alt.txt`); Schlüssel und Passwort stehen nie darin. `merkliste.json` schreibt die
+Brücke selbst: welche
 Einträge der Playlist ihr gehören (vor und nach jedem Schreiben nach ProPresenter). So verdoppelt sich die Playlist nicht, wenn
 die Brücke genau beim Aktualisieren neu startet. Nicht von Hand ändern; gelöscht gilt wieder die Merkliste aus ChurchTools.
 Meldet die Seite „Playlist … nicht zuzuordnen“, die Playlist in ProPresenter löschen – die Brücke legt sie neu an.

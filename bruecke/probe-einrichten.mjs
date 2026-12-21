@@ -123,11 +123,16 @@ function skript(a) {
     if (a.wartezeit) teile.push('--wartezeit', String(a.wartezeit));
     if (a.daten === 'ja') teile.push('--ja');
     if (a.daten === 'behalten') teile.push('--behalten');
-    // Wie `curl … | bash -s -- …`: Die Eingabe der Shell ist das Skript selbst.
+    // Wie `curl … | bash -s -- …`: Die Eingabe der Shell ist das Skript selbst. Ausdrücklich /bin/bash (3.2, wie bei
+    // einer Gemeinde ohne Homebrew) und nur die Werkzeuge des Systems im PATH.
     r = spawnSync(
-      'bash',
-      ['-c', 'cat "$0" | bash -s -- "$@"', join(HIER, 'einrichten.sh'), ...teile],
-      { encoding: 'utf8', timeout: 240_000 },
+      '/bin/bash',
+      ['-c', 'cat "$0" | /bin/bash -s -- "$@"', join(HIER, 'einrichten.sh'), ...teile],
+      {
+        encoding: 'utf8',
+        timeout: 240_000,
+        env: { ...process.env, PATH: '/usr/bin:/bin:/usr/sbin:/sbin' },
+      },
     );
   }
   const ausgabe = `${r.stdout ?? ''}${r.stderr ?? ''}`;
@@ -298,6 +303,10 @@ function umgebautesPaket(name, buendel) {
 try {
   console.log(`Probe Einrichten auf ${process.platform}/${process.arch}: ${ARCHIV}, ${V0} → ${V}`);
   console.log(`  Ordner ${ORDNER}`);
+  if (MAC)
+    console.log(
+      `  ${execFileSync('/bin/bash', ['--version'], { encoding: 'utf8' }).split('\n')[0]}`,
+    );
 
   // 1. Signatur
   const roh = join(arbeit, 'signatur');

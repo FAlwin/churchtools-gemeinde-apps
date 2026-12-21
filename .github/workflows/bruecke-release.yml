@@ -104,7 +104,8 @@ jobs:
       # Die Zeile der Gemeinden holt das Skript über raw.githubusercontent.com. Unter Windows PowerShell 5.1 muss `irm`
       # den Text als UTF-8 lesen (Umlaute) – geprüft am Stand dieses Laufs.
       - name: Skript wie über die Einrichtungszeile geladen (Windows)
-        if: runner.os == 'Windows'
+        # Nur aus dem eigenen Repo: Den Stand eines Forks gibt es unter github.repository nicht.
+        if: runner.os == 'Windows' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         shell: powershell
         run: |
           $url = "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.pull_request.head.sha || github.sha }}/bruecke/einrichten.ps1"

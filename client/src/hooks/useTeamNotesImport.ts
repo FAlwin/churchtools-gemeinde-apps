@@ -9,24 +9,11 @@ import {
   clearViewMirror,
   type Sharer,
 } from '../services/teamNotes';
-import { pushField } from '../services/annotations';
+import { anmerkungenKopieren } from '../services/annotations';
 import { availableVersions, setLsVersion, setLsSong, readVersioned } from '../utils/songVersions';
 import { type SongSettings, settingsForLevel, DEFAULT_SETTINGS } from '../utils/chartSettings';
-import { mergeStrokes } from '../utils/strokes';
-import {
-  levelsUnderNamespace,
-  levelKeyOf,
-  OWN_DRAW_PREFIX,
-  textSchluessel,
-} from '../utils/annotationKeys';
+import { levelsUnderNamespace, levelKeyOf, OWN_DRAW_PREFIX } from '../utils/annotationKeys';
 import { beschreibeEbene } from '../utils/annotationLevelLabel';
-import { jsonOderNull, lokalSchreiben } from '../utils/lokalSpeicher';
-
-/** Textobjekt einer Anmerkungs-Seite (Form wird beim Import 1:1 übernommen). */
-interface PageTextObjLike {
-  id: number;
-  [k: string]: unknown;
-}
 
 interface UseTeamNotesImportParams {
   songs: SetlistSong[];
@@ -165,51 +152,28 @@ export function useTeamNotesImport({
         g.arrangementId === viewing.arrangementId,
     );
     if (!level) return;
-    {
-      for (const page of level.pages) {
-        /**
-         * Schlüssel über `songPageKey` – NICHT von Hand zusammengesetzt (#320, 3c).
-         *
-         * Hier stand `song${songId}_v${versionKey}${seg}_${page}`: eine VIERTE Umsetzung derselben
-         * Grammatik, und die einzige ohne Arrangement. Folge, von Alwin gemeldet: Man konnte die
-         * Notizen eines Kollegen auswählen, sah aber nichts – und „Zusammenführen"/„Ersetzen" tat
-         * ebenfalls nichts. Gelesen wurde unter einem Schlüssel, den es bei ihm nicht gab, und
-         * geschrieben unter einen, der nicht angezeigt wird.
-         *
-         * Das Arrangement kommt aus der ANGESEHENEN Ebene – es ist seines, nicht das eigene.
-         */
+    /**
+     * Schlüssel über `songPageKey` – NICHT von Hand zusammengesetzt (#320, 3c).
+     *
+     * Hier stand `song${songId}_v${versionKey}${seg}_${page}`: eine VIERTE Umsetzung derselben
+     * Grammatik, und die einzige ohne Arrangement. Folge, von Alwin gemeldet: Man konnte die
+     * Notizen eines Kollegen auswählen, sah aber nichts – und „Zusammenführen"/„Ersetzen" tat
+     * ebenfalls nichts. Gelesen wurde unter einem Schlüssel, den es bei ihm nicht gab, und
+     * geschrieben unter einen, der nicht angezeigt wird.
+     *
+     * Das Arrangement kommt aus der ANGESEHENEN Ebene – es ist seines, nicht das eigene.
+     *
+     * Kopiert wird über `anmerkungenKopieren` – dieselbe Stelle wie „Anmerkungen übernehmen“ (21.12.2026); bis dahin
+     * stand die Schleife hier von Hand. Ohne Blattmaß: Die Ansicht der Person wird mit übernommen, die Seiten sind
+     * also dieselben, nichts ist umzurechnen.
+     */
+    await anmerkungenKopieren(
+      level.pages.map((page) => {
         const base = songPageKey(songId, level.versionKey, level.lyr, page, level.arrangementId);
-        const theirStrokes = localStorage.getItem(VIEW_NS + base);
-        const theirTexts =
-          jsonOderNull<PageTextObjLike[]>(localStorage.getItem(textSchluessel(VIEW_NS + base))) ??
-          [];
-        const ownKey = OWN_DRAW_PREFIX + base;
-        if (mode === 'replace') {
-          // `lokalSchreiben` wirft nie – ein voller Gerätespeicher verhindert das Hochladen nicht (#457).
-          lokalSchreiben(ownKey, theirStrokes ?? null);
-          pushField(ownKey, 'strokes', theirStrokes ?? null);
-          lokalSchreiben(
-            textSchluessel(ownKey),
-            theirTexts.length ? JSON.stringify(theirTexts) : null,
-          );
-          pushField(ownKey, 'texts', theirTexts);
-        } else {
-          const merged = await mergeStrokes(localStorage.getItem(ownKey), theirStrokes);
-          if (merged) {
-            lokalSchreiben(ownKey, merged);
-            pushField(ownKey, 'strokes', merged);
-          }
-          const ownTexts =
-            jsonOderNull<PageTextObjLike[]>(localStorage.getItem(textSchluessel(ownKey))) ?? [];
-          const withNewIds = theirTexts.map((t, i) => ({ ...t, id: Date.now() + i }));
-          const mergedTexts = [...ownTexts, ...withNewIds];
-          if (mergedTexts.length) {
-            lokalSchreiben(textSchluessel(ownKey), JSON.stringify(mergedTexts));
-            pushField(ownKey, 'texts', mergedTexts);
-          }
-        }
-      }
-    }
+        return { von: VIEW_NS + base, nach: OWN_DRAW_PREFIX + base };
+      }),
+      mode === 'merge' ? 'dazu' : 'ersetzen',
+    );
     // Ziel-Ebene = die angesehene Ebene; DIESE Ansicht wird danach angezeigt.
     const vs = viewSettings[songId];
     const pVersion = viewing.versionKey;

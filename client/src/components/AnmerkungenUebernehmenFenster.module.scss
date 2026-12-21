@@ -1,0 +1,141 @@
+// „Anmerkungen übernehmen“ (21.12.2026) – Zeilen wie im Lied-Menü (`SongMenu.module.scss`), dazu Ziel-Kasten,
+// Seitenzuordnung und Hinweis, wenn Seiten der Quelle kein Gegenstück haben.
+
+.ziel {
+  font-family: var(--ui);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text2);
+  background: var(--surface2);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-ctrl);
+  padding: 8px 10px;
+
+  b {
+    color: var(--text);
+  }
+}
+
+.gruppe {
+  padding: 14px 0 4px;
+  font-family: var(--ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+
+.zeile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 4px;
+  border: none;
+  border-radius: var(--r-ctrl);
+  background: none;
+  font-family: var(--ui);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  // Gerade Trennlinie über die volle Breite – wie im Lied-Menü (`ui/design/trennlinien.test.ts`).
+  & + &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--hair);
+  }
+  &:active {
+    background: var(--surface3);
+  }
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface3);
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: -2px;
+  }
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unter {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text3);
+}
+
+.weiter {
+  flex-shrink: 0;
+  color: var(--text3);
+}
+
+.seiten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--text2);
+
+  span {
+    border: 1px solid var(--hair);
+    border-radius: 3px;
+    padding: 2px 6px;
+  }
+}
+
+.weg {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.warn {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-ctrl);
+  background: var(--amber-soft);
+  font-family: var(--ui);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.wahl {
+  margin-top: 12px;
+  font-family: var(--ui);
+  font-size: 13px;
+  color: var(--text2);
+
+  > p:first-child {
+    margin: 0 0 6px;
+  }
+}
+
+.hinweis {
+  margin: 12px 0 0;
+  font-family: var(--ui);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text3);
+}

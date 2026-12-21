@@ -60,6 +60,10 @@ import { EditSongSheet } from '../components/EditSongSheet';
 import { OriginalNotenblatt } from '../components/OriginalNotenblatt';
 import { blattSignatur } from '../utils/blattSignatur';
 import { AblaufFenster } from '../components/AblaufFenster';
+import { AnmerkungenUebernehmenFenster } from '../components/AnmerkungenUebernehmenFenster';
+import { useAnmerkungenUebernehmen } from '../hooks/useAnmerkungenUebernehmen';
+import { anmerkungsZielFuer } from '../utils/chartPageKeys';
+import { anzeigeName } from '../utils/annotationLevelLabel';
 import { versionText } from '../utils/songVersions';
 import { useArrangementDateien } from '../hooks/useArrangementDateien';
 import { useSetlistPages } from '../hooks/useSetlistPages';
@@ -157,7 +161,7 @@ export function ChordChart({
   const { overlay, setOverlay, toggleOverlay, chartOverlay, offenesWerkzeug, liedFensterOffen } =
     useChartOverlay();
 
-  const { toast, showToast } = useToast();
+  const { toast, aktion: toastAktion, showToast } = useToast();
   // ── Team-Notizen (#124, PCO-Modell): „Notizen von …" ansehen + übernehmen ──
   // Ganzer Ansehen-/Import-Zustand samt abgeleiteter effSettings gekapselt in useTeamNotesImport.
   // Import-Vorschau: das Chart zeigt LIVE das Ergebnis (merge = eigene + fremde Ebene übereinander,
@@ -494,6 +498,27 @@ export function ChordChart({
     },
   };
 
+  /**
+   * „Anmerkungen übernehmen“ (21.12.2026): eigene Anmerkungen einer anderen Version, Darstellung oder Datei ins gezeigte
+   * Blatt kopieren. Ziel sind die A4-Seiten des aktiven Lieds (auch im Scroll-Modus), gemessen an der Breite seiner Seite.
+   */
+  const anmerkungsZiel = useMemo(
+    () => anmerkungsZielFuer(activeSongIdx, owners, publishedSettings, effSettings),
+    [activeSongIdx, owners, publishedSettings, effSettings],
+  );
+  const ersteSeiteDesLieds = owners.findIndex((o) => o.songIdx === activeSongIdx);
+  const anmerkungen = useAnmerkungenUebernehmen({
+    song,
+    ziel: anmerkungsZiel,
+    gewaehlteVersion: set.versionKey,
+    blattBreite: pages[ersteSeiteDesLieds]?.width ?? null,
+    versionName: ebenenNamen.versionName,
+    arrangementName: ebenenNamen.arrangementName,
+    neuLesen: `${syncTick}|${overlay}`,
+    setSyncTick,
+    showToast,
+  });
+
   // Tempo, Puls und Klick samt gemeinsamem Takt-Raster (#145) – in `useTempoSteuerung`.
   const {
     bpmPulse,
@@ -728,6 +753,14 @@ export function ChordChart({
           onEditCurrent={openEditCurrent}
           onNewVersion={openNewVersion}
           onDeleteVersion={() => setConfirmDelEdited(true)}
+          onAnmerkungenUebernehmen={
+            anmerkungen.quellen.length > 0
+              ? () => {
+                  anmerkungen.setStart(null);
+                  setOverlay('anmerkungen');
+                }
+              : undefined
+          }
           ohneSpalten={scrollModus}
           onSprungZuTeil={
             scrollModus
@@ -924,6 +957,19 @@ export function ChordChart({
         )}
 
         {/* Ablauf am Blatt einstellen (#1216) – Text der GESPEICHERTEN Version, geschrieben wie im Editor. */}
+        {overlay === 'anmerkungen' && anmerkungsZiel && (
+          <AnmerkungenUebernehmenFenster
+            zielName={`${currentVersion.name} · ${anzeigeName(anmerkungsZiel.lyr)}`}
+            zielSeiten={anmerkungsZiel.seiten.length}
+            quellen={anmerkungen.quellen}
+            start={anmerkungen.start}
+            bereit={anmerkungen.bereit}
+            uebernehmen={anmerkungen.uebernehmen}
+            onClose={() => setOverlay(null)}
+            zurueck={anmerkungen.start ? undefined : () => setOverlay('menu')}
+          />
+        )}
+
         {overlay === 'ablauf' && (
           <AblaufFenster
             text={versionText(song, set.versionKey)}
@@ -933,7 +979,22 @@ export function ChordChart({
             schreiben={(text, name, neu) =>
               versionSchreiben(text, name, neu, { gleicherText: true })
             }
-            onGespeichert={showToast}
+            onGespeichert={(meldung) => {
+              // Am Original legt „Ablauf ändern“ eine neue Version an – die Anmerkungen bleiben am Original (Fund 1,
+              // 21.12.2026). Entschieden: nichts geht von selbst mit; die Meldung bietet das Übernehmen an.
+              const original = isOriginal ? anmerkungen.originalAlsQuelle() : null;
+              if (!original) {
+                showToast(meldung);
+                return;
+              }
+              showToast(`${meldung} Deine Anmerkungen liegen am Original.`, {
+                label: 'Übernehmen …',
+                onClick: () => {
+                  anmerkungen.setStart(original);
+                  setOverlay('anmerkungen');
+                },
+              });
+            }}
             onClose={() => setOverlay(null)}
             zurueck={() => setOverlay('menu')}
           />
@@ -948,7 +1009,7 @@ export function ChordChart({
           canUseCcli={canUseCcli}
         />
 
-        <Toast message={toast} />
+        <Toast message={toast} aktion={toastAktion} />
 
         {teilenOffen && (
           <TeilenFenster

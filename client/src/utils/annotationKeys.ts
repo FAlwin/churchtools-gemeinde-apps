@@ -8,7 +8,7 @@
  * localStorage-Scans (Stift-Marker im Lied-Menü, Team-Import) nicht jeweils eigene Regexe pflegen.
  */
 
-import { ANNO_DRAW_NS, levelPrefix } from '@shared/keys/index';
+import { ANNO_DRAW_NS, docPageKey, levelPrefix } from '@shared/keys/index';
 
 /** Präfix der EIGENEN (privaten) Anmerkungen – aus der geteilten Grammatik (#250). */
 export const OWN_DRAW_PREFIX = ANNO_DRAW_NS;
@@ -60,7 +60,7 @@ export function ohneTextSuffix(key: string): string {
  *
  * Wer etwas ändert: `grep -rn 'song\${'` für die Erzeuger, nicht nur nach den Mustern suchen.
  */
-const LEVEL_PAGE_RE = /^song\d+(?:_a(\d+))?_v([a-z0-9-]+)(_lyr)?_(\d+)$/i;
+const LEVEL_PAGE_RE = /^song(\d+)(?:_a(\d+))?_v([a-z0-9-]+)(_lyr)?_(\d+)$/i;
 
 /**
  * Präfix aller Seiten EINER Ebene (Arrangement + Version + Darstellungsart) – ohne Namensraum.
@@ -87,19 +87,54 @@ export function hasStoredNotesForLevel(
   arrangementId: number | null,
 ): boolean {
   const prefix = OWN_DRAW_PREFIX + levelPagePrefix(songId, versionKey, lyr, arrangementId);
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (!k || !k.startsWith(prefix)) continue;
-    // Nur reine Seiten-Schlüssel (Striche) bzw. deren `_text` zählen – keine Fremd-/Zoom-Suffixe.
-    if (!/^\d+$/.test(ohneTextSuffix(k.slice(prefix.length)))) continue;
+  return seitenMitNotizen(prefix).length > 0;
+}
+
+/**
+ * Hat diese Anmerkungs-Seite etwas gespeichert (Striche ODER Texte)? `pageKey` mit Namensraum, ohne `_text`.
+ *
+ * **Die eine Regel** für „hier liegt etwas“ – vorher stand `v && v !== '[]'` nur im Stift-Marker; das Übernehmen
+ * (Anmerkungen aus einer anderen Version oder Datei, 21.12.2026) braucht dieselbe, sonst böte es Quellen an, die der
+ * Stift-Marker als leer zeigt.
+ */
+export function seiteHatNotizen(pageKey: string): boolean {
+  for (const k of [pageKey, textSchluessel(pageKey)]) {
     const v = localStorage.getItem(k);
     if (v && v !== '[]') return true;
   }
   return false;
 }
 
+/**
+ * Die Seiten unter einem Präfix (mit Namensraum, endet vor der Seitenzahl), auf denen etwas gespeichert ist –
+ * aufsteigend. Nur reine Seiten-Schlüssel (Striche) bzw. deren `_text` zählen, keine Fremd-/Zoom-Suffixe.
+ */
+function seitenMitNotizen(prefix: string): number[] {
+  const seiten = new Set<number>();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(prefix)) continue;
+    const rest = ohneTextSuffix(k.slice(prefix.length));
+    if (!/^\d+$/.test(rest)) continue;
+    if (seiteHatNotizen(prefix + rest)) seiten.add(Number(rest));
+  }
+  return [...seiten].sort((a, b) => a - b);
+}
+
+/**
+ * Die Seiten eines hochgeladenen Dokuments (PDF/Bild), auf denen das Konto EIGENE Anmerkungen hat – aufsteigend.
+ *
+ * Dokument-Anmerkungen liegen nur auf dem Gerät (sie passen absichtlich nicht auf `ANNO_KEY_RE`); gezählt wird also,
+ * was DIESES Gerät hat. Das Präfix kommt aus `docPageKey`, nicht von Hand – mit Seite 0 gebildet und die Zahl
+ * abgeschnitten, damit eine geänderte Grammatik hier mitwandert.
+ */
+export function dokumentSeitenMitNotizen(fileId: number): number[] {
+  const muster = docPageKey(fileId, 0);
+  return seitenMitNotizen(OWN_DRAW_PREFIX + muster.slice(0, -1));
+}
+
 /** Eine Anmerkungs-Ebene mit den Seiten, auf denen etwas gespeichert ist. */
-interface AnnotationLevel {
+export interface AnnotationLevel {
   versionKey: string;
   lyr: boolean;
   /** Arrangement der Ebene, `null` bei Bestandsnotizen ohne Segment. */
@@ -122,8 +157,12 @@ export const levelKeyOf = (g: {
 /**
  * Alle Ebenen (Version + Darstellungsart) mit ihren Seiten unter einem Namensraum-Präfix
  * (z. B. dem Team-Ansichts-Spiegel `VIEW_NS`), Seiten aufsteigend sortiert.
+ *
+ * `songId`: nur die Ebenen dieses Lieds. Der Team-Spiegel braucht das nicht (er wird je Lied geladen); die EIGENEN
+ * Anmerkungen (`OWN_DRAW_PREFIX`) liegen aber für alle Lieder nebeneinander – ohne Filter mischten sich ihre Ebenen,
+ * denn eine `AnnotationLevel` trägt das Lied nicht (21.12.2026, Anmerkungen übernehmen).
  */
-export function levelsUnderNamespace(nsPrefix: string): AnnotationLevel[] {
+export function levelsUnderNamespace(nsPrefix: string, songId?: number): AnnotationLevel[] {
   const map = new Map<string, Set<number>>();
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
@@ -131,13 +170,14 @@ export function levelsUnderNamespace(nsPrefix: string): AnnotationLevel[] {
     const base = ohneTextSuffix(k.slice(nsPrefix.length));
     const m = LEVEL_PAGE_RE.exec(base);
     if (!m) continue;
+    if (songId !== undefined && Number(m[1]) !== songId) continue;
     const gk = levelKeyOf({
-      arrangementId: m[1] ? Number(m[1]) : null,
-      versionKey: m[2],
-      lyr: !!m[3],
+      arrangementId: m[2] ? Number(m[2]) : null,
+      versionKey: m[3],
+      lyr: !!m[4],
     });
     if (!map.has(gk)) map.set(gk, new Set());
-    map.get(gk)!.add(Number(m[4]));
+    map.get(gk)!.add(Number(m[5]));
   }
   return [...map.entries()].map(([gk, pages]) => {
     const [arr, versionKey, lyr] = gk.split('|');

@@ -6,7 +6,7 @@ describe('fensterAnsicht', () => {
   it('ChartOverlays sieht nur seine eigenen Namen', () => {
     for (const eigen of ['key', 'capo', 'sec', 'appearance', 'menu'] as const)
       expect(fensterAnsicht(eigen).chartOverlay).toBe(eigen);
-    for (const fremd of ['tempo', 'files', 'stammdaten', 'notenblatt', 'ablauf'] as const)
+    for (const fremd of ['tempo', 'files', 'stammdaten', 'notenblatt', 'ablauf', 'anmerkungen'] as const)
       expect(fensterAnsicht(fremd).chartOverlay).toBeNull();
   });
 
@@ -26,6 +26,7 @@ describe('fensterAnsicht', () => {
       'stammdaten',
       'notenblatt',
       'ablauf',
+      'anmerkungen',
     ] as const)
       expect(fensterAnsicht(o).liedFensterOffen).toBe(true);
     for (const o of ['appearance', 'tempo', null] as const)

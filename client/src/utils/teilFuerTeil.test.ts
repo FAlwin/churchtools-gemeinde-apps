@@ -36,6 +36,23 @@ describe('bereicheInPx / bereichAn', () => {
     ]);
   });
 
+  it('der letzte Teil eines Lieds reicht bis zur Unterkante der Rolle – über CCLI und Notizen bis zum nächsten Lied', () => {
+    const teile = [
+      { teil: -1, name: '', fort: false, y0: 0, y1: 40 },
+      { teil: 0, name: 'Vers 1', fort: false, y0: 40, y1: 100 },
+      { teil: 1, name: 'Chorus', fort: false, y0: 100, y1: 160 },
+    ];
+    const mit = bereicheInPx([{ oben: 0, pxProMm: 2, teile, unten: 400 }]);
+    expect(mit.map((b) => b.y1)).toEqual([80, 200, 400]);
+    // Unter dem Text, aber über dem Hinweis: noch der Chorus, nicht „kein Teil“.
+    expect(bereichAn(mit, 380)).toBe(2);
+    // Ohne gemessene Unterkante bleibt es beim Satzplan; kürzer als der Satzplan wird der Teil nie.
+    expect(bereicheInPx([{ oben: 0, pxProMm: 2, teile }]).map((b) => b.y1)).toEqual([80, 200, 320]);
+    expect(bereicheInPx([{ oben: 0, pxProMm: 2, teile, unten: 250 }]).map((b) => b.y1)).toEqual([
+      80, 200, 320,
+    ]);
+  });
+
   it('Trennbalken: über jedem Teil und jedem Abschnitt nach ----, nie über dem Titel', () => {
     // 1,2 mm × 2 px/mm, gerundet – nie dünner als ein Bildpunkt.
     expect(BEREICHE.map((b) => b.balken)).toEqual([0, 2, 2, 2, 0, 2]);

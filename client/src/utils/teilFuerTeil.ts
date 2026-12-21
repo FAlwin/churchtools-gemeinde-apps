@@ -23,6 +23,11 @@ export interface BereichSeite {
   pxProMm: number;
   /** Die Bereiche der Liedrolle – `null` bei einem hochgeladenen Dokument (es hat keine Teile). */
   teile: readonly TeilBereich[] | null;
+  /**
+   * Unterkante der Seite im Scroll-Inhalt (px). Der letzte Bereich eines Lieds reicht bis dorthin – über CCLI-Hinweis
+   * und Notizen unter dem Liedende hinweg bis zum nächsten Lied (Alwin, 21.12.2026: die Markierung endete am Text).
+   */
+  unten?: number;
 }
 
 /** Ein Bereich (Titel, Teil oder Abschnitt nach `----`) in Bildpunkten. */
@@ -41,16 +46,20 @@ export interface Bereich {
 export function bereicheInPx(seiten: readonly BereichSeite[]): Bereich[] {
   const out: Bereich[] = [];
   seiten.forEach((s, seite) => {
-    for (const t of s.teile ?? [])
+    const teile = s.teile ?? [];
+    teile.forEach((t, n) => {
+      const y1 = Math.round(s.oben + t.y1 * s.pxProMm);
       out.push({
         seite,
         teil: t.teil,
         name: t.name,
         fort: t.fort,
         y0: Math.round(s.oben + t.y0 * s.pxProMm),
-        y1: Math.round(s.oben + t.y1 * s.pxProMm),
+        y1:
+          n === teile.length - 1 && s.unten !== undefined ? Math.max(y1, Math.round(s.unten)) : y1,
         balken: t.teil < 0 ? 0 : Math.max(1, Math.round(TRENNBALKEN * s.pxProMm)),
       });
+    });
   });
   return out.sort((a, b) => a.y0 - b.y0);
 }

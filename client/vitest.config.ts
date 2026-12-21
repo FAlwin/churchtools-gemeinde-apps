@@ -54,6 +54,8 @@ export default defineConfig({
       '../anmelden/src/**/*.test.{ts,tsx}',
       '../website/src/**/*.test.{ts,tsx}',
       '../bruecke/src/**/*.test.ts',
+      // Paket und Einrichtungs-Skripte der Brücke (A17-6c).
+      '../bruecke/*.test.mjs',
       '../baudienst/src/**/*.test.ts',
       // Werkzeuge mit eigenen Regeln (Formular hochladen, 15.10.2026).
       '../scripts/**/*.test.mjs',

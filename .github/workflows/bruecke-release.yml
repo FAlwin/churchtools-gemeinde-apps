@@ -1,0 +1,205 @@
+name: Release ProPresenter-Brücke
+
+# Die ProPresenter-Brücke des Dienstplaners (A17-6c, Bauplan A17-6 Punkt 8) hat ihren eigenen Release-Weg:
+# Tag `bruecke-vX.Y.Z` → Paket bauen (`bruecke/paket.mjs`: offizielles Node 26 + bruecke.cjs je System) → auf echten
+# Runnern (Mac Apple, Mac Intel, Windows) Signatur, Einrichten, gemeldete Version, Aktualisieren, Abbruch vor dem Tausch,
+# zweimal Einrichten und Entfernen prüfen (`bruecke/probe-einrichten.mjs`) → ERST DANN veröffentlichen.
+#
+# - **`make_latest: false` ist Pflicht:** Die installierten Musik-Apps fragen `/releases/latest` nach ihrem
+#   Update-Hinweis. Darum nennt die Einrichtungszeile die Version der Brücke ausdrücklich.
+# - Tags mit Zusatz (`bruecke-v1.0.0-rc1`) werden Vorabversionen – nur für die Test-Instanz (Entscheidung Alwin 17.12.2026).
+# - **Trockenlauf ohne Release:** von Hand (`gh workflow run bruecke-release.yml --ref <zweig>`) oder in einem PR, der
+#   die Brücke ändert. Dann wird mit der Version `0.0.0-trocken.<lauf>` gebaut und geprüft, veröffentlicht wird nichts.
+#
+# Ablauf: erst in main mergen (CI grün) → `git tag bruecke-vX.Y.Z && git push origin bruecke-vX.Y.Z` (nur mit Alwins Ja).
+on:
+  push:
+    tags:
+      - 'bruecke-v*'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'bruecke/**'
+      - 'shared/**'
+      - '.github/workflows/bruecke-release.yml'
+
+concurrency:
+  group: bruecke-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      vorher: ${{ steps.version.outputs.vorher }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+
+      # Aus dem Tag (`bruecke-v1.0.0-rc1` → `1.0.0-rc1`), sonst ein Trockenlauf. `vorher` ist ein zweites Paket mit anderer
+      # Version, damit die Probe wirklich AKTUALISIERT (es wird nie veröffentlicht).
+      - name: Version ermitteln
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/bruecke-v* ]]; then
+            v="${GITHUB_REF_NAME#bruecke-v}"
+          else
+            v="0.0.0-trocken.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "vorher=${v}-vorher" >> "$GITHUB_OUTPUT"
+
+      - name: Paket bauen
+        run: |
+          node bruecke/paket.mjs --version "${{ steps.version.outputs.version }}" --ziel dist/paket
+          node bruecke/paket.mjs --version "${{ steps.version.outputs.vorher }}" --ziel dist/vorher
+          cat dist/paket/SHA256SUMS
+          ls -l dist/paket
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bruecke-paket
+          path: dist/paket
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bruecke-vorher
+          path: dist/vorher
+          retention-days: 3
+
+  pruefen:
+    needs: bauen
+    strategy:
+      fail-fast: false
+      matrix:
+        # Mac Apple (arm64), Mac Intel (x64), Windows. macOS 15 statt „latest“: näher an dem, was Gemeinden haben.
+        runner: [macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      # Nur für die Probe des Programms (bündelt selbst); die Einrichtung braucht kein Node auf dem Rechner.
+      - name: Install
+        run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: bruecke-paket
+          path: dist/paket
+      - uses: actions/download-artifact@v4
+        with:
+          name: bruecke-vorher
+          path: dist/vorher
+
+      # Die Zeile der Gemeinden holt das Skript über raw.githubusercontent.com. Unter Windows PowerShell 5.1 muss `irm`
+      # den Text als UTF-8 lesen (Umlaute) – geprüft am Stand dieses Laufs.
+      - name: Skript wie über die Einrichtungszeile geladen (Windows)
+        # Nur aus dem eigenen Repo: Den Stand eines Forks gibt es unter github.repository nicht.
+        if: runner.os == 'Windows' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        shell: powershell
+        run: |
+          $url = "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.pull_request.head.sha || github.sha }}/bruecke/einrichten.ps1"
+          $geladen = irm $url
+          $datei = [IO.File]::ReadAllText("$PWD\bruecke\einrichten.ps1", [Text.Encoding]::UTF8)
+          # Der Checkout unter Windows schreibt CRLF – verglichen wird ohne Zeilenenden.
+          if (($geladen -replace "`r`n", "`n") -ne ($datei -replace "`r`n", "`n")) { throw 'irm liefert einen anderen Text als die Datei (Kodierung?)' }
+          # Das ü aus dem Zeichencode: Den Schritt selbst liest Windows PowerShell nicht als UTF-8.
+          if (-not $geladen.Contains('Br' + [char]0xFC + 'cke')) { throw 'Umlaute kommen nicht an' }
+          Write-Host 'ok - irm liest einrichten.ps1 unveraendert (UTF-8)'
+
+      - name: Einrichten, Aktualisieren, Entfernen
+        run: >
+          node bruecke/probe-einrichten.mjs
+          --neu dist/paket --version "${{ needs.bauen.outputs.version }}"
+          --vorher dist/vorher --version-vorher "${{ needs.bauen.outputs.vorher }}"
+
+      # Die Probe des Programms (A17-6b) mit dem Node AUS DEM PAKET: harter Link (laeuft.json), Umbenennen, Ende ohne
+      # SIGTERM unter Windows – die Prüfpunkte aus 6b für dieses System.
+      - name: Brücke als Programm mit dem Node aus dem Paket
+        shell: bash
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            macOS-ARM64) a=bruecke-mac-arm64.tar.gz ;;
+            macOS-X64) a=bruecke-mac-x64.tar.gz ;;
+            Windows-X64) a=bruecke-windows-x64.zip ;;
+          esac
+          d="$RUNNER_TEMP/paket-node"
+          mkdir -p "$d"
+          if [ "$RUNNER_OS" = Windows ]; then
+            /c/Windows/System32/tar.exe -xf "dist/paket/$a" -C "$d"
+            n="$d/programm/node.exe"
+          else
+            tar -xzf "dist/paket/$a" -C "$d"
+            n="$d/programm/node"
+          fi
+          "$n" --version
+          "$n" bruecke/probe-programm.mjs
+
+  veroeffentlichen:
+    needs: [bauen, pruefen]
+    if: startsWith(github.ref, 'refs/tags/bruecke-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: bruecke-paket
+          path: dist/paket
+
+      - name: Release-Beschreibung aus dem CHANGELOG
+        id: notizen
+        run: |
+          {
+            echo 'text<<NOTIZEN_ENDE'
+            node scripts/release-notizen.mjs --app bruecke --tag "$GITHUB_REF_NAME"
+            echo 'NOTIZEN_ENDE'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: GitHub Release veröffentlichen
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          name: ProPresenter-Brücke v${{ needs.bauen.outputs.version }}
+          make_latest: false
+          prerelease: ${{ contains(needs.bauen.outputs.version, '-') }}
+          body: |
+            ### ProPresenter-Brücke – Programm für den ProPresenter-Rechner
+
+            Die Brücke gleicht den Ablauf aus dem Dienstplaner als Playlist in ProPresenter ab und schaltet die
+            Live-Ansicht mit. **Nicht von hier herunterladen**, sondern mit einer Zeile einrichten (Mac: Terminal,
+            Windows: PowerShell) – sie lädt die passende Datei, prüft die Prüfsumme und richtet den Autostart ein:
+
+            ```
+            curl -fsSL https://raw.githubusercontent.com/FAlwin/churchtools-gemeinde-apps/main/bruecke/einrichten.sh | bash -s -- --version ${{ needs.bauen.outputs.version }}
+            ```
+
+            ```
+            & ([scriptblock]::Create((irm https://raw.githubusercontent.com/FAlwin/churchtools-gemeinde-apps/main/bruecke/einrichten.ps1))) -Version ${{ needs.bauen.outputs.version }}
+            ```
+
+            Anleitung: https://github.com/FAlwin/churchtools-gemeinde-apps/blob/main/docs/betrieb/DIENSTPLANER.md
+
+            ${{ steps.notizen.outputs.text }}
+          files: |
+            dist/paket/bruecke-mac-arm64.tar.gz
+            dist/paket/bruecke-mac-x64.tar.gz
+            dist/paket/bruecke-windows-x64.zip
+            dist/paket/SHA256SUMS
+          fail_on_unmatched_files: true

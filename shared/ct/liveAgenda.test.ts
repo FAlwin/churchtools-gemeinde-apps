@@ -20,7 +20,9 @@ import {
   planDauerText,
   STANDARD_BETRIEBSART,
   stelleNachziehen,
-  uhrVersatz,
+  msBisTakt,
+  uhrAbgleich,
+  uhrMessung,
   vorigeStelle,
   weiterZiel,
   zurueckZiel,
@@ -193,9 +195,66 @@ describe('liveStandAus – Antworten wie gemessen', () => {
     expect(liveStandAus({ pos_id: '-1', currentTime: 1 })).toBeNull();
   });
 
-  it('Uhrabgleich: Gerät geht 3 s vor', () => {
+  it('Uhrabgleich: Gerät geht 3 s vor – gemessen aus der Mitte von Senden und Empfangen', () => {
     const s = liveStandAus({ pos_id: null, currentTime: 1_000_000 }) as LiveStand;
-    expect(uhrVersatz(s, 1_003_000)).toBe(3000);
+    // 400 ms unterwegs: ChurchTools stempelte irgendwann dazwischen – die Mitte ist die beste Schätzung.
+    expect(uhrMessung(s, 1_002_800, 1_003_200)).toEqual({ versatz: 3000, unsicher: 200 });
+    // Ohne Sendezeit (nach Schreiben + Nachlesen): Empfang, Unsicherheit unbekannt.
+    expect(uhrMessung(s, null, 1_003_000)).toEqual({ versatz: 3000, unsicher: Infinity });
+  });
+});
+
+describe('Uhr der Live-Ansicht – gleichmäßig zählen (Fund 20.12.2026)', () => {
+  it('uhrAbgleich: die genauere Messung gilt, eine ungenauere ändert nichts', () => {
+    const gut = { versatz: 3000, unsicher: 100 };
+    expect(uhrAbgleich(null, gut)).toBe(gut);
+    // Langsame Antwort (1,4 s unterwegs): ihr Bereich passt zur guten Messung → bleibt bei der guten.
+    expect(uhrAbgleich(gut, { versatz: 3600, unsicher: 700 })).toBe(gut);
+    // Schnellere Antwort: ersetzt.
+    const besser = { versatz: 3020, unsicher: 40 };
+    expect(uhrAbgleich(gut, besser)).toBe(besser);
+    // Gleich genau: bleibt – sonst wackelt die Anzeige zwischen gleich guten Messungen.
+    expect(uhrAbgleich(gut, { versatz: 3150, unsicher: 100 })).toBe(gut);
+  });
+
+  it('uhrAbgleich: passen die Bereiche nicht mehr zusammen, hat sich eine Uhr verstellt – dann gilt die neue', () => {
+    const gut = { versatz: 3000, unsicher: 100 };
+    const verstellt = { versatz: 9000, unsicher: 500 };
+    expect(uhrAbgleich(gut, verstellt)).toBe(verstellt);
+    // Eine Messung ohne Sendezeit wird von jeder echten abgelöst.
+    const unbekannt = { versatz: 3400, unsicher: Infinity };
+    expect(uhrAbgleich(unbekannt, gut)).toBe(gut);
+    expect(uhrAbgleich(gut, unbekannt)).toBe(gut);
+  });
+
+  it('msBisTakt: der Takt liegt bei ,000 in der Uhr von ChurchTools – mittig zwischen den Sprüngen bei ,500', () => {
+    // Gerät 3 s vor: Gerät 1_003_250 = CT 1_000_250 → noch 750 ms bis CT 1_001_000.
+    expect(msBisTakt(1_003_250, 3000)).toBe(750);
+    // Genau auf dem Takt: der nächste ist eine ganze Sekunde weiter (nie 0 – sonst liefe der Zeitgeber im Kreis).
+    expect(msBisTakt(1_003_000, 3000)).toBe(1000);
+    // Bruchteile im Versatz und Gerät hinter ChurchTools.
+    expect(msBisTakt(1_000_100, -150.5)).toBe(749.5);
+  });
+
+  it('msBisTakt passt zur Rundung: von Takt zu Takt fällt die Restzeit genau um 1, auch bei Versatz-Schwankung < 0,5 s', () => {
+    const p = liveListe(ABLAUF_L0, EVENT);
+    // Predigt (Stelle 3), geklickt um 09:05:07 – `switchdate` hat nur ganze Sekunden.
+    const seit = ms('2027-03-07T09:05:07Z');
+    const stand: LiveStand = { stelle: 3, seit, zusatzSek: 0, serverZeit: seit };
+    const versatz = 1234;
+    let geraet = seit + versatz + 317; // irgendwo in der Sekunde
+    let vorher: number | null = null;
+    for (let i = 0; i < 30; i++) {
+      geraet += msBisTakt(geraet, versatz);
+      // Zeitgeber feuert bis 40 ms spät, und der Versatz schwankt bis ±400 ms – die Zahl bleibt dieselbe.
+      const zahlen = [-400, 0, 400].map((s) => {
+        const l = lage(p, stand, geraet + 40 - (versatz + s));
+        return l.art === 'laeuft' ? l.restSek : NaN;
+      });
+      expect(new Set(zahlen).size).toBe(1);
+      if (vorher !== null) expect(zahlen[0]).toBe(vorher - 1);
+      vorher = zahlen[0];
+    }
   });
 });
 

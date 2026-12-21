@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { uhrVersatz, type LiveGrund, type LiveStand } from '@shared/ct/liveAgenda';
+import {
+  msBisTakt,
+  uhrAbgleich,
+  uhrMessung,
+  type LiveGrund,
+  type LiveStand,
+  type UhrMessung,
+} from '@shared/ct/liveAgenda';
 import { ladeLive } from './ladeLive';
 
 /** Wie oft nachgefragt wird – so oft wie die Live-Agenda von ChurchTools (gemessen 02.11.2026, Alwin: „wie CT“). */
 export const TAKT_MS = 2500;
-/** Wie oft die Uhr und die Restzeit weiterspringen. */
-const UHR_MS = 1000;
 
 /** Fehler, nach denen weiteres Nachfragen nichts bringt: abgemeldet, kein Recht, Antwort anders als gemessen. */
 const ENDGUELTIG: readonly LiveGrund[] = ['abgemeldet', 'kein-recht', 'unlesbar'];
@@ -13,13 +18,16 @@ const ENDGUELTIG: readonly LiveGrund[] = ['abgemeldet', 'kein-recht', 'unlesbar'
 export interface LiveZustand {
   /** Der zuletzt gelesene Stand – bleibt bei einem Fehler stehen (vorübergehend ist nicht ungültig). */
   stand: LiveStand | null;
-  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht (`uhrVersatz`). */
+  /** Um wie viele ms die Uhr des Geräts der von ChurchTools vorausgeht – die genaueste Messung (`uhrAbgleich`). */
   versatz: number;
   /** Wann zuletzt erfolgreich gelesen wurde (Uhr des Geräts); `null` vor dem ersten Erfolg. */
   gelesenUm: number | null;
   /** Der letzte Fehler, `null` nach einem Erfolg. */
   fehler: LiveGrund | null;
-  /** Jetzt, in der Uhr des Geräts – springt jede Sekunde. */
+  /**
+   * Jetzt, in der Uhr des Geräts – springt jede Sekunde, und zwar NUR im Sekundentakt (`msBisTakt`), nie nach einer Abfrage
+   * oder einem Klick: sonst stünde eine Sekunde mal 0,5 s, mal 1,5 s (Fund 20.12.2026).
+   */
   jetzt: number;
   /**
    * Einen frisch geschriebenen und nachgelesenen Stand sofort zeigen (Steuern, L3) – nicht erst bei der nächsten
@@ -39,20 +47,32 @@ export function useLive(
   agendaId: number,
   lesen: typeof ladeLive = ladeLive,
 ): LiveZustand {
-  const [zustand, setZustand] = useState<Omit<LiveZustand, 'jetzt' | 'uebernehmen'>>({
-    stand: null,
-    versatz: 0,
-    gelesenUm: null,
-    fehler: null,
-  });
+  const [zustand, setZustand] = useState<{
+    stand: LiveStand | null;
+    uhr: UhrMessung | null;
+    gelesenUm: number | null;
+    fehler: LiveGrund | null;
+  }>({ stand: null, uhr: null, gelesenUm: null, fehler: null });
   const [jetzt, setJetzt] = useState(() => Date.now());
   // Zählt jedes `uebernehmen`: Eine Abfrage, die davor losging, bringt einen älteren Stand – sie wird verworfen.
   const uebernommen = useRef(0);
+  const versatz = zustand.uhr?.versatz ?? 0;
 
+  // Der Sekundentakt – mittig zwischen den Sprüngen der Anzeige, nach jedem Takt neu ausgerichtet (kein Weglaufen).
   useEffect(() => {
-    const id = window.setInterval(() => setJetzt(Date.now()), UHR_MS);
-    return () => window.clearInterval(id);
-  }, []);
+    let timer: number | undefined;
+    const naechster = () => {
+      timer = window.setTimeout(
+        () => {
+          setJetzt(Date.now());
+          naechster();
+        },
+        msBisTakt(Date.now(), versatz),
+      );
+    };
+    naechster();
+    return () => window.clearTimeout(timer);
+  }, [versatz]);
 
   useEffect(() => {
     let aus = false;
@@ -71,6 +91,8 @@ export function useLive(
       if (aus || beendet || laeuft || document.visibilityState === 'hidden') return;
       laeuft = true;
       const nr = uebernommen.current;
+      // Gemessen wird ab dem Senden: Die Laufzeit bestimmt, wie genau der Versatz ist (`uhrMessung`).
+      const gesendet = Date.now();
       const r = await lesen(eventId, agendaId);
       laeuft = false;
       if (aus) return;
@@ -80,13 +102,14 @@ export function useLive(
       }
       const um = Date.now();
       if (r.ok) {
-        setZustand({
+        const messung = uhrMessung(r.stand, gesendet, um);
+        setZustand((z) => ({
           stand: r.stand,
-          versatz: uhrVersatz(r.stand, um),
+          uhr: uhrAbgleich(z.uhr, messung),
           gelesenUm: um,
           fehler: null,
-        });
-        setJetzt(um);
+        }));
+        // Die Uhr springt hier NICHT außer der Reihe – genau dieses Neusetzen nach jeder Abfrage ließ die Sekunden springen.
         planen();
         return;
       }
@@ -109,14 +132,22 @@ export function useLive(
 
   const uebernehmen = useCallback((stand: LiveStand, empfangen: number) => {
     uebernommen.current++;
-    setZustand({
+    setZustand((z) => ({
       stand,
-      versatz: uhrVersatz(stand, empfangen),
+      uhr: uhrAbgleich(z.uhr, uhrMessung(stand, null, empfangen)),
       gelesenUm: empfangen,
       fehler: null,
-    });
-    setJetzt(empfangen);
+    }));
+    // Auch hier kein Neusetzen der Uhr: Sie steht auf der letzten vollen Sekunde (Takt), `switchdate` ebenso – der neue Punkt
+    // beginnt also mit seiner Dauer. Eine frische Uhr mitten in der Sekunde zeigte, je nach Laufzeit, schon Dauer − 1.
   }, []);
 
-  return { ...zustand, jetzt, uebernehmen };
+  return {
+    stand: zustand.stand,
+    versatz,
+    gelesenUm: zustand.gelesenUm,
+    fehler: zustand.fehler,
+    jetzt,
+    uebernehmen,
+  };
 }

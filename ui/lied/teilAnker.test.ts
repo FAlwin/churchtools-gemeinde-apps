@@ -117,6 +117,49 @@ describe('textZuAnker / ankerZuText – derselbe Satz', () => {
     expect(anker.dy).toBeGreaterThan(1);
   });
 
+  it('oberer Rand ab Seite 2: hin und zurück auf derselben Seite an derselben Stelle', () => {
+    const plan = a4(SECHS);
+    expect(plan.seiten).toBeGreaterThan(1);
+    const p = { seite: 1, fx: 0.4, fy: 5 / PAGE_H }; // über dem ersten Teil von Seite 2
+    expect(stueckBei(plan, p.seite, p.fx, p.fy)).toBeUndefined();
+    const anker = textZuAnker(plan, p.seite, p.fx, p.fy, 'x')!;
+    // gehört ans Ende des letzten Teils von Seite 1
+    expect(anker.teil).toBe(plan.stuecke.filter((s) => s.seite === 0).at(-1)!.original);
+    expect(anker.dy).toBeGreaterThan(1);
+    const [z] = ankerZuText(plan, anker);
+    expect(z.seite).toBe(1);
+    expect(z.fx).toBeCloseTo(p.fx, 6);
+    expect(z.fy).toBeCloseTo(p.fy, 6);
+  });
+
+  it('leere Spalte: hin und zurück in derselben Spalte an derselben Stelle', () => {
+    // Zwei kurze Teile in zwei Spalten: die rechte Spalte bleibt leer.
+    const kurz = lied([teil('Vers 1', 3), teil('Chorus', 3)].join('\n'));
+    const plan = a4(kurz, { cols: 2 });
+    expect(plan.stuecke.every((s) => s.spalte === 0)).toBe(true);
+    const p = { seite: 0, fx: 0.75, fy: 0.5 };
+    const anker = textZuAnker(plan, p.seite, p.fx, p.fy, 'x')!;
+    expect(anker).toMatchObject({ teil: 1 });
+    expect(anker.dy).toBeGreaterThan(1);
+    const [z] = ankerZuText(plan, anker);
+    expect(z.seite).toBe(0);
+    expect(z.fx).toBeCloseTo(p.fx, 6);
+    expect(z.fy).toBeCloseTo(p.fy, 6);
+  });
+
+  it('Lücke in einem anderen Satz: die Notiz steht hinter dem Ende ihres Teils, nicht in ihm', () => {
+    const alt = a4(SECHS, { fontPt: 10 });
+    const neu = a4(SECHS, { fontPt: 14 });
+    const p = { seite: 1, fx: 0.4, fy: 5 / PAGE_H };
+    const anker = textZuAnker(alt, p.seite, p.fx, p.fy, 'x')!;
+    const [z] = ankerZuText(neu, anker);
+    const ende = neu.stuecke.filter((s) => s.original === anker.teil).at(-1)!;
+    const dahinter =
+      z.seite > ende.seite || (z.seite === ende.seite && z.fy * PAGE_H >= ende.y1 - 1e-6);
+    expect(dahinter).toBe(true);
+    expect(stueckBei(neu, z.seite, z.fx, z.fy)?.original).not.toBe(anker.teil);
+  });
+
   it('einen Teil, den es nicht mehr gibt, findet der Satz nicht: keine Stelle (dann gilt fx/fy)', () => {
     const plan = a4(SECHS);
     expect(ankerZuText(plan, { teil: 42, vorkommen: 0, dy: 0.5, dx: 0.1, lage: '' })).toEqual([]);
@@ -187,16 +230,22 @@ describe('ein anderer Satz – die Notiz bleibt am Teil', () => {
 });
 
 describe('wiederholte Teile', () => {
-  const gesungen = a4(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
-  const zweiterChorus = gesungen.stuecke.find((s) => s.original === 1 && s.vorkommen === 1)!;
-  const p = stelleIn(zweiterChorus);
-  const anker = textZuAnker(gesungen, p.seite, p.fx, p.fy, 'x')!;
+  // In jedem Test neu (nicht beim Sammeln): Bricht das Rechnen, fällt der benannte Test statt der ganzen Datei.
+  function amZweitenChorus() {
+    const gesungen = a4(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
+    const zweiterChorus = gesungen.stuecke.find((s) => s.original === 1 && s.vorkommen === 1);
+    expect(zweiterChorus).toBeDefined();
+    const p = stelleIn(zweiterChorus!);
+    return { gesungen, anker: textZuAnker(gesungen, p.seite, p.fx, p.fy, 'x')! };
+  }
 
   it('am 2. Chorus: Original-Index und Vorkommen 1', () => {
+    const { anker } = amZweitenChorus();
     expect(anker).toMatchObject({ teil: 1, vorkommen: 1 });
   });
 
   it('„nur hier“: genau eine Stelle, am 2. Chorus', () => {
+    const { gesungen, anker } = amZweitenChorus();
     const st = ankerZuText(gesungen, anker);
     expect(st).toHaveLength(1);
     expect(stueckBei(gesungen, st[0].seite, st[0].fx, st[0].fy)).toMatchObject({
@@ -206,11 +255,13 @@ describe('wiederholte Teile', () => {
   });
 
   it('„bei jeder Wiederholung“: an allen drei Chorus-Vorkommen', () => {
+    const { gesungen, anker } = amZweitenChorus();
     const st = ankerZuText(gesungen, { ...anker, jedeWiederholung: true });
     expect(st.map((s) => stueckBei(gesungen, s.seite, s.fx, s.fy)?.vorkommen)).toEqual([0, 1, 2]);
   });
 
   it('„wie im Text“ zeigt den Chorus nur einmal: dann am ersten', () => {
+    const { anker } = amZweitenChorus();
     const text = a4(MIT_ABLAUF, { eigenerAblauf: 'text' });
     const st = ankerZuText(text, anker);
     expect(st).toHaveLength(1);
@@ -256,6 +307,21 @@ describe('lageStempel', () => {
     expect(lageStempel({ ...kapo, ohneKapo: { ...OHNE_KAPO_VORGABE, farbe: 'Rot' } }, inhalt)).toBe(
       lageStempel(kapo, inhalt),
     );
+  });
+
+  it('was nicht im Stempel steht, ändert den Satz wirklich nicht', () => {
+    const satz = (o: ChordPdfOptions) =>
+      JSON.stringify(satzplaene(MIT_ABLAUF, { ...basis, ...o }).a4);
+    const ohne = satz({});
+    for (const o of [
+      { dunkel: true },
+      { logo: 'data:x' },
+      { displayKey: 'F#m' },
+      { ablaufSchrift: 'gross' as const, eigenerAblauf: 'hinweis' as const },
+    ] satisfies ChordPdfOptions[]) {
+      const vergleich = o.eigenerAblauf ? satz({ eigenerAblauf: o.eigenerAblauf }) : ohne;
+      expect(satz(o), JSON.stringify(o)).toBe(vergleich);
+    }
   });
 
   it('Abschnitts-Transponierung: Reihenfolge und Nullen zählen nicht', () => {

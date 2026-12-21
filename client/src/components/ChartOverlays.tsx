@@ -53,6 +53,8 @@ interface ChartOverlaysProps {
   onEditNotenblatt: () => void;
   onNewVersion: () => void;
   onDeleteVersion: () => void;
+  /** „Anmerkungen übernehmen“ (21.12.2026) – nur, wenn es eine Quelle gibt. */
+  onAnmerkungenUebernehmen?: () => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
   ohneSpalten?: boolean;
   /** Scroll-Modus (OS5): ein Kürzel im Lied-Menü springt zu diesem Teil der Rolle. Beim Blättern nicht gesetzt. */
@@ -88,6 +90,7 @@ export function ChartOverlays({
   onEditNotenblatt,
   onNewVersion,
   onDeleteVersion,
+  onAnmerkungenUebernehmen,
   ohneSpalten = false,
   onSprungZuTeil,
   menueSeite,
@@ -147,6 +150,7 @@ export function ChartOverlays({
         onEditNotenblatt={onEditNotenblatt}
         onNewVersion={onNewVersion}
         onDeleteVersion={onDeleteVersion}
+        onAnmerkungenUebernehmen={onAnmerkungenUebernehmen}
         onChange={onSetting}
         onSelectVersion={onSelectVersion}
       />

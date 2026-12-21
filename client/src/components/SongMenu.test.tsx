@@ -47,6 +47,7 @@ function setup(
     arrangements?: SongArrangementOption[];
     zuletzt?: string | null;
     sprung?: (teil: number) => void;
+    anmerkungen?: () => void;
   } = {},
 ) {
   const handlers = {
@@ -81,6 +82,7 @@ function setup(
       canEditSong={over.canEdit ?? true}
       zuletztGesungen={over.zuletzt}
       onSprungZuTeil={over.sprung}
+      onAnmerkungenUebernehmen={over.anmerkungen}
       {...handlers}
     />,
   );
@@ -582,5 +584,27 @@ describe('SongMenu – zuletzt gesungen', () => {
   it('ohne Statistik (kein Recht, lädt, Fehler) keine Zeile – keine Behauptung', () => {
     setup();
     expect(screen.queryByText('Zuletzt gesungen')).toBeNull();
+  });
+
+  describe('Anmerkungen übernehmen (Anzeige, rechts)', () => {
+    const KNOPF = /Anmerkungen übernehmen/;
+
+    it('nur, wenn es etwas zu übernehmen gibt – ohne Aktion kein Eintrag', () => {
+      setup();
+      expect(screen.queryByRole('button', { name: KNOPF })).toBeNull();
+    });
+
+    it('bei einem Dokument nicht – die Zielseiten sind dann keine Akkordseiten', () => {
+      setup({ set: { viewSource: 4711 }, anmerkungen: vi.fn() });
+      expect(screen.queryByRole('button', { name: KNOPF })).toBeNull();
+    });
+
+    it('ein Tipp schließt das Menü und öffnet das Fenster', () => {
+      const anmerkungen = vi.fn();
+      const h = setup({ anmerkungen });
+      fireEvent.click(screen.getByRole('button', { name: KNOPF }));
+      expect(anmerkungen).toHaveBeenCalledTimes(1);
+      expect(h.onClose).toHaveBeenCalledTimes(1);
+    });
   });
 });

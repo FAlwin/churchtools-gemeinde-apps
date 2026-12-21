@@ -96,6 +96,11 @@ interface SongMenuProps {
   onEditNotenblatt: () => void;
   onNewVersion: () => void;
   onDeleteVersion: () => void;
+  /**
+   * „Anmerkungen übernehmen“ (21.12.2026) – nur gesetzt, wenn es eine andere Version, Darstellung oder Datei dieses
+   * Lieds mit eigenen Anmerkungen gibt. Fehlt er, steht der Eintrag nicht da.
+   */
+  onAnmerkungenUebernehmen?: () => void;
   onChange: (patch: Partial<SongSettings>) => void;
   onSelectVersion: (versionKey: string) => void;
 }
@@ -197,6 +202,7 @@ export function SongMenu({
   onEditNotenblatt,
   onNewVersion,
   onDeleteVersion,
+  onAnmerkungenUebernehmen,
   onChange,
   onSelectVersion,
 }: SongMenuProps) {
@@ -550,7 +556,19 @@ export function SongMenu({
         </Gruppe>
       )}
 
-      <Gruppe titel="Anzeige">
+      {/* „Anmerkungen übernehmen ›“ rechts neben „Anzeige“ (Platz A1, Alwin 21.12.2026) – nur wenn es eine andere
+          Version oder Datei mit eigenen Anmerkungen gibt und Akkorde gezeigt werden. Nicht unter „Bearbeiten“: es sind
+          die eigenen Anmerkungen, dafür braucht es kein Bearbeiten-Recht. */}
+      <Gruppe
+        titel="Anzeige"
+        rechts={
+          onAnmerkungenUebernehmen && showsChords ? (
+            <TextKnopf kompakt onClick={pick(onAnmerkungenUebernehmen)}>
+              Anmerkungen übernehmen ›
+            </TextKnopf>
+          ) : undefined
+        }
+      >
         <Segment
           value={anzeige}
           options={anzeigen}

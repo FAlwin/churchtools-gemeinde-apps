@@ -761,6 +761,7 @@ export function ChordChart({
               positionRef={scrollPos}
               onTipp={(x, y, zone) => (zone === 'mitte' ? mitte.tipp(x, y) : leistenUmschalten())}
               onTippAbbrechen={mitte.abbrechen}
+              onTippRunter={mitte.runter}
               syncTick={syncTick}
               schrittRef={schrittRef}
               dunkel={seitenDunkel}
@@ -800,6 +801,7 @@ export function ChordChart({
               syncTick={syncTick}
               onMiddleTap={mitte.tipp}
               onTippAbbrechen={mitte.abbrechen}
+              onTippRunter={mitte.runter}
               onZoomedChange={setStreamZoomed}
               resetZoomSignal={werkzeug.resetZoomSignal}
               dunkel={seitenDunkel}

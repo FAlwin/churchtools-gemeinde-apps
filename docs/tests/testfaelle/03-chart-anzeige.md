@@ -924,6 +924,8 @@ Vorschlag, sie einzuschalten.
    auch „zweimal schnell schließt das Lied“. Noch einmal → sie kommen zurück. **Zweimal schnell** in die Mitte → zurück im
    Ablauf, ohne dass die Leisten vorher umschalten. Im Ablauf öffnet sich dabei **kein** Lied von selbst (der Finger
    lag beim Schließen dort, wo jetzt die Liste steht).
+   **Am iPad ganz normal doppeltippen**, nicht besonders schnell und ohne genau zu zielen (ein Finger breit daneben
+   ist in Ordnung): Es gelingt beim ersten Versuch, fast jedes Mal.
 5. Am **linken und rechten Rand** tippen und wischen: Das Blatt blättert sofort, ohne Warten. Mit **zwei Fingern** zoomen:
    Die Leisten schalten dabei nicht um.
 6. **Anmerken** einschalten und zweimal schnell in die Mitte tippen: Es entsteht ein Punkt, das Blatt bleibt offen.

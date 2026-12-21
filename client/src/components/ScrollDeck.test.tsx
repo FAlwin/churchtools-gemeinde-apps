@@ -42,6 +42,7 @@ function zeige(p: {
   pages?: HTMLCanvasElement[];
   onTipp?: ComponentProps<typeof ScrollDeck>['onTipp'];
   onTippAbbrechen?: () => void;
+  onTippRunter?: (x: number, y: number) => void;
   malen?: typeof MALEN;
 }) {
   const schrittRef = createRef<((r: PedalRichtung) => void) | null>() as MutableRefObject<
@@ -61,6 +62,7 @@ function zeige(p: {
       positionRef={positionRef}
       onTipp={p.onTipp}
       onTippAbbrechen={p.onTippAbbrechen}
+      onTippRunter={p.onTippRunter}
       schrittRef={schrittRef}
     />
   );
@@ -176,6 +178,13 @@ describe('ScrollDeck – Bedienung', () => {
     expect(onTippAbbrechen).toHaveBeenCalledTimes(1);
   });
 
+  it('meldet das Aufsetzen eines Fingers (Doppeltipp-Fenster)', () => {
+    const onTippRunter = vi.fn();
+    const { deck } = zeige({ onTippRunter });
+    fireEvent.touchStart(deck, { touches: [{ clientX: 500, clientY: 200 }] });
+    expect(onTippRunter).toHaveBeenCalledWith(500, 200);
+  });
+
   it('räumt den Pedal-Schritt beim Verlassen ab – sonst scrollte das Pedal ins Leere', () => {
     const schrittRef = { current: null } as MutableRefObject<((r: PedalRichtung) => void) | null>;
     const { unmount } = render(
@@ -259,6 +268,13 @@ describe('ScrollDeck – malen (#608)', () => {
     const { deck } = zeige({ onTipp, malen: MALEN });
     fireEvent.click(deck);
     expect(onTipp).not.toHaveBeenCalled();
+  });
+
+  it('beim Malen meldet ein Finger kein Aufsetzen – er malt', () => {
+    const onTippRunter = vi.fn();
+    const { deck } = zeige({ onTippRunter, malen: MALEN });
+    fireEvent.touchStart(deck, { touches: [{ clientX: 500, clientY: 200 }] });
+    expect(onTippRunter).not.toHaveBeenCalled();
   });
 
   it('zwei Finger scrollen; ein Finger nicht (der malt)', () => {

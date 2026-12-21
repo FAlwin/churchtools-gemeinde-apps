@@ -62,4 +62,15 @@ describe('useMitteTipp', () => {
     vi.advanceTimersByTime(1000);
     expect(einzel).not.toHaveBeenCalled();
   });
+
+  it('reicht das Aufsetzen an die Erkennung weiter (Fenster bis zum Aufsetzen)', () => {
+    const { einzel, doppel, result } = starte(true);
+    result.current.tipp(100, 100);
+    vi.advanceTimersByTime(DOPPELTIPP_MS - 50);
+    result.current.runter(100, 100);
+    vi.advanceTimersByTime(150);
+    result.current.tipp(100, 100);
+    expect(doppel).toHaveBeenCalledTimes(1);
+    expect(einzel).not.toHaveBeenCalled();
+  });
 });

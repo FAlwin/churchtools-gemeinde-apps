@@ -243,4 +243,15 @@ describe('usePageNavigation – Wischen und der nachgereichte Klick', () => {
     );
     expect(onTippAbbrechen).toHaveBeenCalledTimes(1);
   });
+
+  it('meldet das Aufsetzen eines Fingers mit der Stelle (Doppeltipp-Fenster)', () => {
+    const onTippRunter = vi.fn();
+    const { result } = starte({ onTippRunter });
+    act(() =>
+      result.current.onTouchStart({
+        touches: [{ clientX: 500, clientY: 120 }],
+      } as unknown as React.TouchEvent),
+    );
+    expect(onTippRunter).toHaveBeenCalledWith(500, 120);
+  });
 });

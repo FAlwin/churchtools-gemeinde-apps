@@ -69,6 +69,8 @@ interface PageDeckProps {
   onMiddleTap?: (x: number, y: number) => boolean | undefined;
   /** Ein zweiter Finger kommt dazu – ein wartender Tipp in die Mitte verfällt (Doppeltipp, 21.12.2026). */
   onTippAbbrechen?: () => void;
+  /** Ein Finger setzt auf: Das Zeitfenster des Doppeltipps gilt bis zum Aufsetzen des zweiten (21.12.2026). */
+  onTippRunter?: (x: number, y: number) => void;
 
   drawMode: boolean;
   drawColor: string;
@@ -121,6 +123,7 @@ export function PageDeck({
   onActivePage,
   onMiddleTap,
   onTippAbbrechen,
+  onTippRunter,
   drawMode,
   drawColor,
   setDrawColor,
@@ -425,6 +428,7 @@ export function PageDeck({
     onActivePage,
     onMiddleTap,
     onTippAbbrechen,
+    onTippRunter,
   });
 
   const slots: number[] = [];

@@ -37,6 +37,8 @@ export function useMitteTipp(doppeltipp: boolean, einzel: () => void, doppel: ()
     [einzelRef],
   );
   const abbrechen = useCallback(() => erkennerRef.current?.abbrechen(), []);
+  /** Ein Finger setzt auf – das Zeitfenster gilt bis zum Aufsetzen, nicht bis zum Loslassen. */
+  const runter = useCallback((x: number, y: number) => erkennerRef.current?.runter(x, y), []);
 
-  return { tipp, abbrechen };
+  return { tipp, abbrechen, runter };
 }

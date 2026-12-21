@@ -69,6 +69,8 @@ interface ScrollDeckProps {
   onTipp?: (x: number, y: number, zone: TippZone) => void;
   /** Ein zweiter Finger kommt dazu – ein wartender Tipp in die Mitte verfällt (Doppeltipp, 21.12.2026). */
   onTippAbbrechen?: () => void;
+  /** Ein Finger setzt auf: Das Zeitfenster des Doppeltipps gilt bis zum Aufsetzen des zweiten (21.12.2026). */
+  onTippRunter?: (x: number, y: number) => void;
   /** Erhöht sich nach einem Abgleich der Anmerkungen → neu zeichnen. */
   syncTick?: number;
   /** Hier legt die Ansicht ihren Pedal-Schritt ab (die Navigation ruft ihn bei einer Pedal-Taste). */
@@ -112,6 +114,7 @@ export function ScrollDeck({
   positionRef,
   onTipp,
   onTippAbbrechen,
+  onTippRunter,
   syncTick = 0,
   schrittRef,
   malen,
@@ -386,6 +389,7 @@ export function ScrollDeck({
         onTouchStart={(e) => {
           laufend.current = null;
           if (e.touches.length > 1) onTippAbbrechen?.();
+          else if (!malen) onTippRunter?.(e.touches[0].clientX, e.touches[0].clientY);
           zweiFinger.current = malen && e.touches.length === 2 ? mitteY(e.touches) : null;
         }}
         onTouchMove={(e) => {

@@ -9,10 +9,20 @@
  * Die Zonen stehen hier EINMAL – Blättern (`usePageNavigation`) und Scrollen (`ScrollDeck`) teilen sie.
  */
 
-/** So lange wartet ein einfacher Tipp in die Mitte auf einen zweiten (Alwin, 21.12.2026: 300 ms). */
+/**
+ * So lange wartet ein einfacher Tipp in die Mitte auf einen zweiten (Alwin, 21.12.2026: 300 ms) – gemessen vom
+ * Loslassen des ersten bis zum AUFSETZEN des zweiten Fingers, wie bei iOS. Bis zum 21.12. lief die Zeit bis zum
+ * Loslassen des zweiten; die Zeit, die der Finger auf dem Glas liegt, ging davon ab, und am iPad gelang der Doppeltipp
+ * nur selten (Alwins Test).
+ */
 export const DOPPELTIPP_MS = 300;
-/** So weit darf der zweite Tipp vom ersten entfernt sein – weiter weg sind es zwei einzelne Tipps. */
-export const DOPPELTIPP_ABSTAND_PX = 40;
+/**
+ * So weit darf der zweite Tipp vom ersten entfernt sein – weiter weg sind es zwei einzelne Tipps. 40 px waren am iPad
+ * zu eng (rund 7 mm, Alwins Test 21.12.2026).
+ */
+export const DOPPELTIPP_ABSTAND_PX = 80;
+/** Liegt der zweite Finger länger, ist es kein Doppeltipp mehr: Der erste Tipp gilt dann als einfacher. */
+export const DOPPELTIPP_HALTEN_MS = 500;
 
 /** Linker und rechter Rand (je 18 %) blättern, dazwischen liegt die Mitte. */
 const RAND = 0.18;
@@ -33,6 +43,11 @@ export interface DoppeltippErkenner {
    * darunter liegt).
    */
   tipp: (x: number, y: number) => boolean;
+  /**
+   * Ein Finger setzt auf (Bildschirm-Pixel). Wartet ein Tipp und ist der Finger nah genug, hält das Zeitfenster an,
+   * bis er wieder loslässt (höchstens `DOPPELTIPP_HALTEN_MS`). Liegt er zu weit weg, zählt der wartende Tipp sofort.
+   */
+  runter: (x: number, y: number) => void;
   /** Ein wartender Tipp verfällt ohne Wirkung – etwa wenn ein zweiter Finger zum Zoomen dazukommt. */
   abbrechen: () => void;
 }
@@ -47,11 +62,13 @@ export function doppeltippErkennen({
   doppel,
   ms = DOPPELTIPP_MS,
   abstand = DOPPELTIPP_ABSTAND_PX,
+  halten = DOPPELTIPP_HALTEN_MS,
 }: {
   einzel: () => void;
   doppel: () => void;
   ms?: number;
   abstand?: number;
+  halten?: number;
 }): DoppeltippErkenner {
   let wartend: { x: number; y: number; zeit: ReturnType<typeof setTimeout> } | null = null;
 
@@ -80,6 +97,20 @@ export function doppeltippErkennen({
         }, ms),
       };
       return false;
+    },
+    runter(x, y) {
+      if (!wartend) return;
+      if (Math.hypot(x - wartend.x, y - wartend.y) > abstand) {
+        abbrechen();
+        einzel(); // ein anderer Tipp beginnt – der erste wartet nicht weiter
+        return;
+      }
+      // Das Fenster ist eingehalten: Jetzt zählt nur noch, dass der Finger bald wieder loslässt.
+      clearTimeout(wartend.zeit);
+      wartend.zeit = setTimeout(() => {
+        wartend = null;
+        einzel();
+      }, halten);
     },
     abbrechen,
   };

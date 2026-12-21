@@ -21,6 +21,8 @@ interface UsePageNavigationParams {
   onMiddleTap?: (x: number, y: number) => boolean | undefined;
   /** Ein zweiter Finger kommt dazu (Zoom): Ein wartender Tipp in die Mitte darf nichts mehr auslösen. */
   onTippAbbrechen?: () => void;
+  /** Ein Finger setzt auf: Das Zeitfenster des Doppeltipps gilt bis zum Aufsetzen des zweiten (21.12.2026). */
+  onTippRunter?: (x: number, y: number) => void;
 }
 
 /**
@@ -43,6 +45,7 @@ export function usePageNavigation({
   onActivePage,
   onMiddleTap,
   onTippAbbrechen,
+  onTippRunter,
 }: UsePageNavigationParams) {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
@@ -92,6 +95,7 @@ export function usePageNavigation({
       return;
     }
     touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    onTippRunter?.(touchStart.current.x, touchStart.current.y);
   }
 
   function onTouchEnd(e: React.TouchEvent) {

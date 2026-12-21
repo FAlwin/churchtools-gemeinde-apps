@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import { pdfOptionsForSong } from '../utils/chartPdfOptions';
-import { useEigenerAblauf } from './useEigenerAblauf';
+import { useAblaufStand } from './useEigenerAblauf';
 import { useOhneKapo } from './useOhneKapo';
 import { useAblaufSchrift } from './useAblaufSchrift';
 import { loadSettings, type SongSettings } from '../utils/chartSettings';
@@ -63,8 +63,9 @@ export function useChartStream({
   dunkel = false,
 }: UseChartStreamArgs): ChartStream | null {
   const [stream, setStream] = useState<ChartStream | null>(null);
-  // Die Auswahl selbst wird in `pdfOptionsForSong` gelesen; hier nur, damit das Blatt nach dem Umschalten neu entsteht.
-  const eigenerAblauf = useEigenerAblauf();
+  // Die Auswahl selbst wird je Lied in `pdfOptionsForSong` gelesen; hier nur, damit das Blatt nach dem Umschalten neu
+  // entsteht – auch wenn nur die Wahl an EINEM Lied geändert wurde.
+  const ablaufStand = useAblaufStand();
   const schrift = useAblaufSchrift();
   const kapoAnzeige = useOhneKapo();
   // Das Logo hat einen weißen Grund – auf dem dunklen Blatt stünde es als Kasten da. Teilen behält das Original.
@@ -107,7 +108,7 @@ export function useChartStream({
       cancelScheduled();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songsSig, settings, blattLogo, rolle, dunkel, eigenerAblauf, schrift, kapoAnzeige]);
+  }, [songsSig, settings, blattLogo, rolle, dunkel, ablaufStand, schrift, kapoAnzeige]);
 
   return stream;
 }

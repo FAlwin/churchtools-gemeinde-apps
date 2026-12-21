@@ -4,7 +4,7 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { loadSongPdfOpts } from './songPdfOpts';
 import { DEFAULT_SETTINGS, type SongSettings } from './chartSettings';
 import type { SetlistSong } from '@shared/types/index';
-import { setAblaufAnzeige, setAblaufSchrift } from './eigenerAblauf';
+import { setAblaufJeLied, setAblaufVorgabe, setAblaufSchrift } from './eigenerAblauf';
 import { generateChordPdf } from '@ui/lied/chordPdf';
 import { vi } from 'vitest';
 import { jsPDF } from 'jspdf';
@@ -224,7 +224,7 @@ describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
   });
 
   it('„Mit Ablaufhinweis“: Kopfzeile, die Teile aber einmal wie im Text', () => {
-    setAblaufAnzeige('hinweis');
+    setAblaufVorgabe('hinweis');
     for (const t of beideWege()) {
       expect(t).toEqual(expect.arrayContaining(['Ablauf', '  Chorus – Vers – Chorus']));
       expect(teile(t)).toEqual(['VERS', 'CHORUS']);
@@ -232,7 +232,7 @@ describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
   });
 
   it('#1221 Kürzel: beide Wege tragen die persönliche Wahl bis aufs Blatt', () => {
-    setAblaufAnzeige('hinweis');
+    setAblaufVorgabe('hinweis');
     expect(pdfOptionsForSong(FLOW, settings()).ablaufSchrift).toBe('dezent');
     setAblaufSchrift('kuerzel');
     for (const t of beideWege()) {
@@ -248,11 +248,30 @@ describe('#1216 – eigener Ablauf nach persönlicher Auswahl', () => {
   });
 
   it('„Wie gesungen“: Kopfzeile und Teile in Ablauf-Reihenfolge, Wiederholung ausgeschrieben', () => {
-    setAblaufAnzeige('gesungen');
+    setAblaufVorgabe('gesungen');
     for (const t of beideWege()) {
       expect(t).toEqual(expect.arrayContaining(['Ablauf', '  Chorus – Vers – Chorus']));
       expect(teile(t)).toEqual(['CHORUS', 'VERS', 'CHORUS']);
     }
+  });
+});
+
+describe('Ablauf je Lied (18.12.2026)', () => {
+  const LIED = song();
+  beforeEach(() => localStorage.clear());
+
+  it('die Wahl am Lied geht der Vorgabe vor – auf Bildschirm, Teilen und Ablauf-PDF', () => {
+    setAblaufVorgabe('gesungen');
+    setAblaufJeLied(LIED.id, 'text');
+    expect(pdfOptionsForSong(LIED, settings()).eigenerAblauf).toBe('text');
+    expect(loadSongPdfOpts(LIED).eigenerAblauf).toBe('text');
+    // Ein anderes Lied folgt weiter der Vorgabe.
+    expect(pdfOptionsForSong({ ...LIED, id: LIED.id + 1 }, settings()).eigenerAblauf).toBe(
+      'gesungen',
+    );
+    setAblaufJeLied(LIED.id, null);
+    expect(pdfOptionsForSong(LIED, settings()).eigenerAblauf).toBe('gesungen');
+    setAblaufVorgabe('text');
   });
 });
 

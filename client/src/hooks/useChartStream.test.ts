@@ -21,7 +21,8 @@ vi.mock('@ui/lied/chordPdf', () => ({
 vi.mock('../utils/logoAsset', () => ({ logoTightUrl: 'data:image/png;base64,AA' }));
 
 const { useChartStream } = await import('./useChartStream');
-const { setAblaufAnzeige, setAblaufSchrift } = await import('../utils/eigenerAblauf');
+const { setAblaufJeLied, setAblaufVorgabe, setAblaufSchrift } =
+  await import('../utils/eigenerAblauf');
 const { setOhneKapo } = await import('../utils/ohneKapo');
 
 /** Ein PDF-Ergebnis, an dessen Nutzdaten man den Lauf wiedererkennt. */
@@ -66,11 +67,28 @@ describe('useChartStream', () => {
       )({ ...songs[0], originalKey: 'C', targetKey: 'C' });
     expect(optsVon(0).eigenerAblauf).toBe('text');
 
-    act(() => setAblaufAnzeige('hinweis'));
+    act(() => setAblaufVorgabe('hinweis'));
     act(() => void vi.advanceTimersByTime(0));
     expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(2);
     expect(optsVon(1).eigenerAblauf).toBe('hinweis');
-    act(() => setAblaufAnzeige('text'));
+    act(() => setAblaufVorgabe('text'));
+  });
+
+  it('baut neu, wenn nur die Wahl an EINEM Lied geändert wird – und gibt sie diesem Lied mit', () => {
+    localStorage.clear();
+    renderHook(() => useChartStream({ songs, songsSig: 'a', settings, logo: null }));
+    act(() => void vi.advanceTimersByTime(0));
+    expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(1);
+    act(() => setAblaufJeLied(songs[0].id, 'gesungen'));
+    act(() => void vi.advanceTimersByTime(0));
+    expect(generateSetlistPdfWithOwners).toHaveBeenCalledTimes(2);
+    const opts = (
+      generateSetlistPdfWithOwners.mock.calls[1][1] as (s: SetlistSong) => {
+        eigenerAblauf?: string;
+      }
+    )({ ...songs[0], originalKey: 'C', targetKey: 'C' });
+    expect(opts.eigenerAblauf).toBe('gesungen');
+    act(() => setAblaufJeLied(songs[0].id, null));
   });
 
   it('#1221: baut nach dem Umschalten von „Ablauf darstellen“ neu', () => {

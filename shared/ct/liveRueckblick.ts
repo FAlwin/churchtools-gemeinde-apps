@@ -25,6 +25,7 @@ import {
   gelaufenJePunkt,
   laeufeAus,
   type Ausnahme,
+  type Korrektur,
   type Lauf,
   type Wechsel,
 } from './liveVerlauf';
@@ -33,6 +34,8 @@ import {
 export interface VerlaufTermin {
   wechsel: readonly Wechsel[];
   ausnahmen: readonly Ausnahme[];
+  /** Nachgetragene Dauern (Alwin 21.12.2026) – fehlt bei Ständen ohne. */
+  korrekturen?: readonly Korrektur[];
 }
 
 /** Ist Live zu Ende? Zuletzt steht der Lauf „Ende“ (Stelle ≥ 1 ohne Punkt) und ist noch offen. */
@@ -65,7 +68,7 @@ export function schnittAus(verlaeufe: Iterable<VerlaufTermin>): Schnitt {
   for (const v of verlaeufe) {
     const aus = ausgenommen(v.ausnahmen);
     if (aus.termin) continue;
-    const { laeufe } = laeufeAus(v.wechsel);
+    const { laeufe } = laeufeAus(v.wechsel, { korrekturen: v.korrekturen });
     if (!terminBeendet(laeufe)) continue;
     const gelaufen = gelaufenJePunkt(laeufe, 0);
     const erster = new Map<number, Lauf>();
@@ -95,6 +98,8 @@ export interface RueckblickZeile {
   abweichungSek: number | null;
   /** Aus dem Schnitt genommen (A9) – die Zeile bleibt stehen, zählt aber nicht für Ø und die größten Abweichungen. */
   ausgenommen: boolean;
+  /** Die Dauer ist nachgetragen (`Korrektur`). */
+  nachgetragen: boolean;
 }
 
 export interface Rueckblick {
@@ -123,8 +128,9 @@ export function rueckblickAus(
   /** Beginn des Termintags (`termintagBeginn`) – Läufe, die davor begannen, zählen nicht als gemessen. */
   ab?: number,
 ): Rueckblick | null {
-  const { laeufe } = laeufeAus(verlauf.wechsel, { ab, liste });
+  const { laeufe } = laeufeAus(verlauf.wechsel, { ab, liste, korrekturen: verlauf.korrekturen });
   if (!terminBeendet(laeufe)) return null;
+  const korrigiert = new Set(laeufe.flatMap((l) => (l.nachgetragen ? [l.punktId] : [])));
   const endeLauf = laeufe[laeufe.length - 1];
   const aus = ausgenommen(verlauf.ausnahmen);
   const gelaufen = gelaufenJePunkt(laeufe, endeLauf.seit);
@@ -139,6 +145,7 @@ export function rueckblickAus(
         gelaufenSek: Math.round(g.ms / 1000),
         abweichungSek: plusminus.get(punkt.id)?.sek ?? null,
         ausgenommen: aus.punkte.has(punkt.id),
+        nachgetragen: korrigiert.has(punkt.id),
       },
     ];
   });

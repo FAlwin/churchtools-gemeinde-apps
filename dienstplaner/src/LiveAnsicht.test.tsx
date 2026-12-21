@@ -52,11 +52,12 @@ function verlaufImSpeicher() {
         ok: true,
         wechsel: [...wechsel],
         ausnahmen: [],
+        korrekturen: [],
         vorhanden: wechsel.length > 0,
       }),
     schreiben: (_t: number, neue: readonly Wechsel[]): Promise<VerlaufSchreiben> => {
       wechsel = zusammenfuehren(wechsel, neue);
-      return Promise.resolve({ ok: true, wechsel: [...wechsel], ausnahmen: [] });
+      return Promise.resolve({ ok: true, wechsel: [...wechsel], ausnahmen: [], korrekturen: [] });
     },
   };
 }

@@ -3,10 +3,13 @@ import { liveListe, liveStandAus, type LiveStand } from '../ct/liveAgenda';
 import {
   ausgenommen,
   ausnahmeSetzen,
+  korrekturSetzen,
+  nachgetragen,
   resetWechsel,
   wechselAus,
   zusammenfuehren,
   type Ausnahme,
+  type Korrektur,
   type Wechsel,
 } from '../ct/liveVerlauf';
 import { schnittAus } from '../ct/liveRueckblick';
@@ -173,6 +176,7 @@ describe('verlaufLesen', () => {
       ok: true,
       wechsel: [],
       ausnahmen: [],
+      korrekturen: [],
       vorhanden: false,
     });
   });
@@ -183,6 +187,7 @@ describe('verlaufLesen', () => {
       ok: true,
       wechsel: [],
       ausnahmen: [],
+      korrekturen: [],
       vorhanden: false,
     });
   });
@@ -193,6 +198,7 @@ describe('verlaufLesen', () => {
       ok: true,
       wechsel: [w(1, 0), w(2, 300)],
       ausnahmen: [],
+      korrekturen: [],
       vorhanden: true,
     });
   });
@@ -228,7 +234,7 @@ describe('verlaufSchreiben', () => {
   it('legt Kategorie und Wert an, wenn es beides noch nicht gibt – und liest nach', async () => {
     const { s, k, p } = aufbau(false);
     const r = await verlaufSchreiben(p, modul, TERMIN, [w(1, 0)]);
-    expect(r).toEqual({ ok: true, wechsel: [w(1, 0)], ausnahmen: [] });
+    expect(r).toEqual({ ok: true, wechsel: [w(1, 0)], ausnahmen: [], korrekturen: [] });
     expect(k.angelegt).toBe(1);
     expect(gespeichert(s.werte)).toEqual([w(1, 0)]);
   });
@@ -244,7 +250,7 @@ describe('verlaufSchreiben', () => {
   it('anlegen: false – gibt es die Kategorie, wird wie sonst geschrieben und nachgelesen', async () => {
     const { s, p } = aufbau(true);
     const r = await verlaufSchreiben(p, modul, TERMIN, [w(1, 0)], [], { anlegen: false });
-    expect(r).toEqual({ ok: true, wechsel: [w(1, 0)], ausnahmen: [] });
+    expect(r).toEqual({ ok: true, wechsel: [w(1, 0)], ausnahmen: [], korrekturen: [] });
     expect(gespeichert(s.werte)).toEqual([w(1, 0)]);
   });
 
@@ -528,6 +534,134 @@ describe('Markierungen „nicht im Schnitt“ im Wert (A9)', () => {
       },
     ]);
     expect(await ausnahmenIm(p)).toEqual([{ punkt: 101, zeit: 5, aus: true }]);
+  });
+});
+
+describe('Nachgetragene Dauern im Wert (Alwin 21.12.2026)', () => {
+  async function korrekturenIm(p: VersionPort, termin = TERMIN): Promise<Korrektur[]> {
+    const r = await verlaufLesen(p, modul, termin);
+    if (!r.ok) throw new Error('nicht gelesen');
+    return r.korrekturen;
+  }
+  const B = liste[1].id;
+  const C = liste[2].id;
+
+  it('werden mit dem Schlüssel `k` abgelegt und wieder gelesen (über den Erzeuger)', async () => {
+    const { s, p } = aufbau(true, [wertMit(100, [w(1, 0), w(2, 300), w(3, 301)])]);
+    const k = korrekturSetzen([], B, 240, T0);
+    const r = await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [k] });
+    expect(r).toMatchObject({ ok: true, korrekturen: [k] });
+    expect(await korrekturenIm(p)).toEqual([k]);
+    expect(JSON.parse(s.werte[0].value)).toMatchObject({ k: [{ p: B, z: T0, s: 240 }] });
+    // Die Wechsel bleiben, wie geklickt.
+    expect(gespeichert(s.werte)).toEqual([w(1, 0), w(2, 300), w(3, 301)]);
+  });
+
+  it('ein Wechsel oder eine Markierung, die danach geschrieben werden, nehmen die Korrektur nicht mit', async () => {
+    const { p } = aufbau(true, [wertMit(100, [w(1, 0), w(2, 300)])]);
+    const k = korrekturSetzen([], B, 240, T0);
+    await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [k] });
+    await verlaufSchreiben(p, modul, TERMIN, [w(3, 600)]);
+    await verlaufSchreiben(p, modul, TERMIN, [], ausnahmeSetzen([], C, true, T0));
+    expect(await korrekturenIm(p)).toEqual([k]);
+  });
+
+  it('zwei Geräte tragen verschiedene Punkte nach: beide bleiben', async () => {
+    const { s, p } = aufbau(true, [wertMit(100, [w(1, 0)])]);
+    const b = korrekturSetzen([], B, 240, T0);
+    const c = korrekturSetzen([], C, 120, T0 + 5);
+    s.werte[0] = { ...s.werte[0], value: verlaufText(TERMIN, [w(1, 0)], [], [c]) as string };
+    expect((await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [b] })).ok).toBe(true);
+    expect(nachgetragen(await korrekturenIm(p))).toEqual(
+      new Map([
+        [B, 240],
+        [C, 120],
+      ]),
+    );
+  });
+
+  it('überschreibt ein anderes Gerät den Wert gleich nach unserem Schreiben, führen wir noch einmal zusammen', async () => {
+    const { s, p } = aufbau(true, [wertMit(100, [w(1, 0)])]);
+    const b = korrekturSetzen([], B, 240, T0);
+    const c = korrekturSetzen([], C, 120, T0 + 5);
+    let einmal = true;
+    s.vorher = (x) => {
+      if (x.method === 'PUT' && einmal) {
+        einmal = false;
+        queueMicrotask(() => {
+          s.werte[0] = { ...s.werte[0], value: verlaufText(TERMIN, [w(1, 0)], [], [c]) as string };
+        });
+      }
+    };
+    expect((await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [b] })).ok).toBe(true);
+    expect([...nachgetragen(await korrekturenIm(p)).keys()]).toEqual([B, C]);
+  });
+
+  it('die neuere Korrektur desselben Punkts gilt – die Rücknahme kommt auch gegen ein Gerät mit der alten durch', async () => {
+    const { p } = aufbau(true, [wertMit(100, [w(1, 0)])]);
+    const alt = korrekturSetzen([], B, 240, T0);
+    await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [alt] });
+    const zurueck = korrekturSetzen([alt], B, null, T0 - 9000); // Uhr dieses Geräts geht nach
+    expect(zurueck.zeit).toBeGreaterThan(alt.zeit);
+    await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [zurueck] });
+    expect(nachgetragen(await korrekturenIm(p)).size).toBe(0);
+    // Das alte Gerät schreibt seine veraltete Korrektur erneut – die Rücknahme bleibt.
+    await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [alt] });
+    expect(nachgetragen(await korrekturenIm(p)).size).toBe(0);
+  });
+
+  it('ist die Korrektur schon da, wird nichts geschrieben', async () => {
+    const { s, p } = aufbau(true, [wertMit(100, [w(1, 0)])]);
+    const k = korrekturSetzen([], B, 240, T0);
+    await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [k] });
+    const n = s.schreibvorgaenge.length;
+    expect((await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [k] })).ok).toBe(true);
+    expect(s.schreibvorgaenge).toHaveLength(n);
+  });
+
+  it('vorübergehender Fehler: nichts geht kaputt, später wiederholbar', async () => {
+    const { s, p } = aufbau(true, [wertMit(100, [w(1, 0), w(2, 300)])]);
+    const k = korrekturSetzen([], B, 240, T0);
+    s.schreibenWirft = new Fehler(504);
+    expect(await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [k] })).toEqual({
+      ok: false,
+      grund: 'voruebergehend',
+    });
+    expect(await korrekturenIm(p)).toEqual([]);
+    expect(gespeichert(s.werte).map((x) => x.stelle)).toEqual([1, 2]);
+    s.schreibenWirft = null;
+    expect((await verlaufSchreiben(p, modul, TERMIN, [], [], { korrekturen: [k] })).ok).toBe(true);
+    expect(await korrekturenIm(p)).toEqual([k]);
+  });
+
+  it('Werte ohne Korrekturen bleiben lesbar; eine beschädigte wird übersprungen', async () => {
+    const { p } = aufbau(true, [
+      {
+        id: 100,
+        dataCategoryId: KAT,
+        value: JSON.stringify({
+          art: 'dienstplaner-live-verlauf',
+          fassung: 1,
+          terminId: TERMIN,
+          wechsel: [],
+          k: [{ p: 'x' }, { p: B, z: 5, s: -3 }, { p: C, z: 6, s: 90 }, { p: B, z: 7, s: null }],
+        }),
+      },
+    ]);
+    expect(await korrekturenIm(p)).toEqual([
+      { punkt: B, zeit: 7, sek: null },
+      { punkt: C, zeit: 6, sek: 90 },
+    ]);
+    const ohne = aufbau(true, [wertMit(100, [w(1, 0)])]);
+    expect(await korrekturenIm(ohne.p)).toEqual([]);
+  });
+
+  it('verlaufAlleLesen bringt sie mit', async () => {
+    const k = korrekturSetzen([], B, 240, T0);
+    const { s, p } = aufbau(true, [wertMit(100, [w(1, 0)])]);
+    s.werte[0] = { ...s.werte[0], value: verlaufText(TERMIN, [w(1, 0)], [], [k]) as string };
+    const r = await verlaufAlleLesen(p, modul);
+    expect(r.ok && r.termine.get(TERMIN)?.korrekturen).toEqual([k]);
   });
 });
 

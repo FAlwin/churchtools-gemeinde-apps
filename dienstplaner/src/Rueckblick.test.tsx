@@ -80,7 +80,7 @@ function zeige(
 ) {
   const onAusnahmen = vi.fn();
   const schreiben = vi.fn<typeof schreibeAusnahmen>((_t, neue) =>
-    Promise.resolve({ ok: true, wechsel: [...v.wechsel], ausnahmen: [...neue] }),
+    Promise.resolve({ ok: true, wechsel: [...v.wechsel], ausnahmen: [...neue], korrekturen: [] }),
   );
   const r = render(
     <Rueckblick

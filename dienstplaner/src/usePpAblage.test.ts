@@ -82,4 +82,29 @@ describe('usePpAblage', () => {
     await act(async () => fertig(A(1)));
     expect(result.current.ablage).toEqual(A(5));
   });
+
+  it('nach „Ablage anlegen“ (A17-6d): ein übernommener Stand MIT Ablage lässt den Takt wieder anlaufen', async () => {
+    const lesen = vi
+      .fn<() => Promise<PpAblage>>()
+      .mockResolvedValueOnce({ kategorie: null, werte: [], jetzt: 1 })
+      .mockResolvedValue(A(7));
+    const { result } = renderHook(() => usePpAblage(true, 1000, lesen));
+    await schritt(3000);
+    expect(lesen).toHaveBeenCalledTimes(1);
+    act(() => result.current.uebernehmen(A(5)));
+    await schritt(0);
+    expect(lesen).toHaveBeenCalledTimes(2);
+    await schritt(2000);
+    expect(lesen).toHaveBeenCalledTimes(4);
+    expect(result.current.ablage).toEqual(A(7));
+  });
+
+  it('übernommener Stand OHNE Ablage startet nichts neu', async () => {
+    const lesen = vi.fn(() => Promise.resolve<PpAblage>({ kategorie: null, werte: [], jetzt: 1 }));
+    const { result } = renderHook(() => usePpAblage(true, 1000, lesen));
+    await schritt(1000);
+    act(() => result.current.uebernehmen({ kategorie: null, werte: [], jetzt: 2 }));
+    await schritt(3000);
+    expect(lesen).toHaveBeenCalledTimes(1);
+  });
 });

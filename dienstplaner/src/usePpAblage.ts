@@ -8,7 +8,10 @@ export interface PpAblageZustand {
   ablage: PpAblage | null;
   /** Der Satz zum letzten Lesefehler, `null` nach einem Erfolg. */
   fehler: string | null;
-  /** Einen frisch geschriebenen und nachgelesenen Stand sofort zeigen (nach dem Knopf). */
+  /**
+   * Einen frisch geschriebenen und nachgelesenen Stand sofort zeigen (nach dem Knopf). Hatte das Lesen aufgehört, weil es keine
+   * Ablage gab, und bringt der Stand jetzt eine (nach „Ablage anlegen“, A17-6d), läuft der Takt wieder an.
+   */
   uebernehmen: (a: PpAblage) => void;
 }
 
@@ -28,6 +31,8 @@ export function usePpAblage(
   const [ablage, setAblage] = useState<PpAblage | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const uebernommen = useRef(0);
+  const ohneAblage = useRef(false);
+  const [runde, setRunde] = useState(0);
 
   useEffect(() => {
     if (!an) return;
@@ -50,7 +55,10 @@ export function usePpAblage(
           setAblage(a);
           setFehler(null);
         }
-        if (a.kategorie === null) beendet = true;
+        if (a.kategorie === null) {
+          beendet = true;
+          ohneAblage.current = true;
+        }
       } catch (e) {
         if (aus) return;
         setFehler(fehlerMeldung(e).text);
@@ -70,12 +78,16 @@ export function usePpAblage(
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', sichtbar);
     };
-  }, [an, taktMs, lesen]);
+  }, [an, taktMs, lesen, runde]);
 
   const uebernehmen = useCallback((a: PpAblage) => {
     uebernommen.current++;
     setAblage(a);
     setFehler(null);
+    if (a.kategorie !== null && ohneAblage.current) {
+      ohneAblage.current = false;
+      setRunde((r) => r + 1);
+    }
   }, []);
 
   return { ablage, fehler, uebernehmen };

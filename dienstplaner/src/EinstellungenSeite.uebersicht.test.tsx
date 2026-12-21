@@ -11,6 +11,7 @@ import { rechnerText } from '@shared/propresenter/ablage';
 import { EinstellungenSeite } from './EinstellungenSeite';
 import type { PpAblage } from './ladePropresenter';
 import type { EinstellungenBereich } from './reiter';
+import { EINRICHTEN_OHNE_RECHT } from './propresenterTexte';
 
 vi.mock('./ladePropresenter', () => ({
   ladePpAblage: () => Promise.resolve({ kategorie: null, werte: [], jetzt: 0 }),
@@ -488,7 +489,7 @@ describe('ProPresenter', () => {
     expect(ppLesen).toHaveBeenCalledTimes(1);
   });
 
-  it('Adresse ohne Brücke: erst „Wird geladen …“, dann „ProPresenter ist hier nicht eingerichtet.“', async () => {
+  it('Adresse ohne Brücke: erst „Wird geladen …“, dann der Satz, wer einrichten kann (A17-6d)', async () => {
     let fertig: (a: PpAblage) => void = () => {};
     zeige({
       bereich: 'propresenter',
@@ -499,7 +500,7 @@ describe('ProPresenter', () => {
     });
     expect(await screen.findByText('Wird geladen …')).toBeTruthy();
     fertig({ kategorie: null, werte: [], jetzt: 0 });
-    expect(await screen.findByText('ProPresenter ist hier nicht eingerichtet.')).toBeTruthy();
+    expect(await screen.findByText(EINRICHTEN_OHNE_RECHT)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'ProPresenter' })).toBeTruthy();
   });
 });

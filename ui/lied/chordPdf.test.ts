@@ -9,6 +9,8 @@ import {
   rollenBereiche,
   rollenHoehe,
   satzplaene,
+  TITEL_MIN_ANTEIL,
+  titelEinpassen,
 } from './chordPdf';
 import { balkenHoehe } from './rollenAbbildung';
 import type { SetlistSong } from '@shared/types/index';
@@ -580,6 +582,48 @@ describe('Kopf: Infozeile (#1221, Entwurf K2)', () => {
     const t = geschrieben(lied({ author: 'Sehr langer Name '.repeat(20) }));
     expect(t.some((x) => x.startsWith('Sehr langer Name') && x.endsWith('…'))).toBe(true);
     expect(t).toEqual(expect.arrayContaining(['Tonart E', 'Takt 2/2', '72 BPM']));
+  });
+});
+
+describe('Kopf: langer Titel (21.12.2026)', () => {
+  const LANG = 'Heilige Nacht, Heilige Nacht, Engel und seliges Loben';
+
+  function messer() {
+    const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    d.setFont('helvetica', 'bold');
+    return d;
+  }
+
+  it('ein kurzer Titel bleibt, wie er ist', () => {
+    expect(titelEinpassen(messer(), 'Treu', 150, 20)).toEqual({ text: 'Treu', pt: 20 });
+  });
+
+  it('ein langer Titel wird kleiner, bis er passt – ganz, ohne „…“', () => {
+    const d = messer();
+    const r = titelEinpassen(d, LANG, 150, 26);
+    expect(r.text).toBe(LANG);
+    expect(r.pt).toBeLessThan(26);
+    expect(r.pt).toBeGreaterThanOrEqual(26 * TITEL_MIN_ANTEIL);
+    d.setFontSize(r.pt);
+    expect(d.getTextWidth(r.text)).toBeLessThanOrEqual(150);
+  });
+
+  it('reicht die kleinste Schrift nicht, wird mit „…“ gekürzt', () => {
+    const d = messer();
+    const r = titelEinpassen(d, LANG.repeat(3), 150, 26);
+    expect(r.pt).toBe(26 * TITEL_MIN_ANTEIL);
+    expect(r.text.endsWith('…')).toBe(true);
+    d.setFontSize(r.pt);
+    expect(d.getTextWidth(r.text)).toBeLessThanOrEqual(150);
+  });
+
+  it('auf dem Blatt steht der Titel ganz, und der Liedtext beginnt an derselben Stelle wie bei einem kurzen', () => {
+    const text = '{comment: Vers 1}\nHeilige Nacht';
+    const kurz = song({ title: 'Kurz', chordpro: text });
+    const lang = song({ title: LANG, chordpro: text });
+    expect(geschrieben(lang, { fontPt: 20 })).toContain(LANG);
+    // Anmerkungen hängen an den Lagen der Teile – ein langer Titel darf nichts verschieben.
+    expect(satzplaene(lang, { fontPt: 20 })).toEqual(satzplaene(kurz, { fontPt: 20 }));
   });
 });
 

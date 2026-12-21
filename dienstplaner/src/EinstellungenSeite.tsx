@@ -50,7 +50,7 @@ import {
 } from './einstellungenStand';
 import type { EinstellungenBereich } from './reiter';
 import { usePpSchalter, type PpSchalterAnschluss } from './usePpSchalter';
-import type { ladePpAblage } from './ladePropresenter';
+import { ppAblageAnlegen, type ladePpAblage } from './ladePropresenter';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
 import type { InfoGruppe } from '@shared/types/index';
 import { useErinnerungsplan, type ErinnerungenAnschluss } from './useErinnerungsplan';
@@ -91,6 +91,18 @@ interface Props {
   speichern?: typeof speichereEinstellungen;
   ppLesen?: typeof ladePpAblage;
   ppSchalter?: PpSchalterAnschluss;
+  /**
+   * Darf im Dienstplaner-Modul Kategorien anlegen (`Start.kategorienAnlegen`) – dann zeigt „ProPresenter“ auch ohne Brücke die
+   * Schritte zum Einrichten samt Knopf „Ablage anlegen“ und die Zeile der Brücke (A17-6d). Ohne: der Satz, wer helfen kann.
+   */
+  darfEinrichten?: boolean;
+  /**
+   * „Berechtigungen verwalten“ (`start.verwalten`): Nur damit gilt „keine Ablage zu sehen“ als „fehlt“ und „Ablage anlegen“ steht
+   * da – sonst „nicht prüfbar“ (Einrichtungs-Bauplan, Regel 3). Fehlt es, gilt „nein“ – sicher: lieber kein Knopf als eine zweite Ablage.
+   */
+  ablagePruefbar?: boolean;
+  /** Nur für Tests: wie die Ablage angelegt wird (sonst `ppAblageAnlegen`). */
+  ppAnlegen?: typeof ppAblageAnlegen;
   /**
    * Welche Unterseite offen ist (aus der Adresse, `einstellungenBereichAusAdresse`) – `null`/ohne: die Übersicht. Ein Bereich, den
    * man nicht sehen darf (Mitglied auf `#/einstellungen/zauberstab`), zeigt die Übersicht.
@@ -143,6 +155,10 @@ export function EinstellungenSeite({
   speichern = speichereEinstellungen,
   ppLesen,
   ppSchalter,
+  darfEinrichten = false,
+  ablagePruefbar = false,
+  // Erst beim Anlegen nachschlagen (Tests ersetzen `ladePropresenter` ohne diese Funktion).
+  ppAnlegen = () => ppAblageAnlegen(),
   zauber: zauberAnschluss,
   bereich: bereichGewuenscht = null,
   onBereich,
@@ -348,10 +364,10 @@ export function EinstellungenSeite({
     darfAendern,
     dienstgruppen: zeigeErinnerungen,
     zauber: zeigeZauber,
-    propresenter: ppZeigen(lage),
+    propresenter: ppZeigen(lage, darfEinrichten),
   });
   // Eine Unterseite, die man nicht sehen darf, zeigt die Übersicht. Ausnahme „ProPresenter“: Wer die Adresse kennt, bekommt
-  // „wird geladen“ bzw. „nicht eingerichtet“ – die Zeile in der Übersicht gibt es nur mit Rechnern.
+  // „wird geladen“ bzw. den Satz, wer einrichten kann – die Zeile in der Übersicht gibt es nur mit Rechnern (oder zum Einrichten).
   const aktiv: EinstellungenBereich | null =
     bereichGewuenscht !== null &&
     (sichtbar.includes(bereichGewuenscht) || bereichGewuenscht === 'propresenter')
@@ -393,9 +409,10 @@ export function EinstellungenSeite({
     live: liveStand(stand, wahl.betriebsart),
     propresenter: ppStand({
       ablageFehler: lage.art === 'fehler',
+      fehlt: lage.art === 'fehlt' ? { ablage: lage.ablage } : undefined,
       schalter: pp.stand,
       mitschalten: pp.wahl,
-      etikett: ppEtikett(lage),
+      etikett: ppEtikett(lage, darfEinrichten, ablagePruefbar),
     }),
     bildschirme: BILDSCHIRME_STAND,
   };
@@ -422,8 +439,10 @@ export function EinstellungenSeite({
   const oeffnen = (b: EinstellungenBereich | null) => onBereich?.(b);
 
   const zusatz =
-    aktiv === 'propresenter' && ppEtikett(lage) ? (
-      <Etikett ton={ppEtikett(lage)?.ton ?? 'neutral'}>{ppEtikett(lage)?.text}</Etikett>
+    aktiv === 'propresenter' && ppEtikett(lage, darfEinrichten, ablagePruefbar) ? (
+      <Etikett ton={ppEtikett(lage, darfEinrichten, ablagePruefbar)?.ton ?? 'neutral'}>
+        {ppEtikett(lage, darfEinrichten, ablagePruefbar)?.text}
+      </Etikett>
     ) : undefined;
 
   return (
@@ -477,6 +496,11 @@ export function EinstellungenSeite({
               lage={lage}
               zeitzone={zeitzone}
               kinder={<PpSchalterTeil z={pp} darfAendern={darfAendern} arbeitet={arbeitet} />}
+              einrichten={
+                darfEinrichten
+                  ? { anlegen: ppAnlegen, angelegt: ppAblage.uebernehmen, pruefbar: ablagePruefbar }
+                  : undefined
+              }
             />
           )}
           {aktiv === 'bildschirme' && darfAendern && (

@@ -981,6 +981,32 @@ export interface AnnotationText {
   italic?: boolean;
   underline?: boolean;
   align?: 'left' | 'center' | 'right';
+  /**
+   * **Teil-Anker** (OSN, 21.12.2026): an welchem Liedteil die Notiz hängt. Optional – Notizen ohne Anker stehen wie
+   * bisher nur an `fx`/`fy` ihrer Seite; `fx`/`fy` werden auch mit Anker weiter gepflegt (ältere App-Stände).
+   */
+  anker?: TeilAnker;
+}
+
+/**
+ * **Wo eine Text-Notiz in ihrem Liedteil steht** (OSN). Damit bleibt sie am Teil, wenn sich der Satz ändert
+ * (Schriftgröße, Spalten, Tonart, Ablauf). Gerechnet wird nur in `ui/lied/rollenAbbildung.ts`
+ * (`textZuAnker`/`ankerZuText`). Die Werte sind ANTEILE und nicht auf 0–1 geklemmt: Was in einer Lücke unter
+ * einem Teil steht, gehört zu dessen Ende (`dy` > 1), was in der Spaltenfuge steht, hat `dx` < 0 oder > 1.
+ */
+export interface TeilAnker {
+  /** Teil im ORIGINAL (Stelle im Text, `FlowTeil.index`); −1 = Titelkopf. */
+  teil: number;
+  /** Das wievielte Vorkommen des Teils im angezeigten Ablauf (0 = erstes). */
+  vorkommen: number;
+  /** Höhe im Teil als Anteil der Teilhöhe (Bezugspunkt wie `fy`). */
+  dy: number;
+  /** Lage in der Spalte als Anteil der Spaltenbreite (beim Titelkopf: der Seitenbreite). */
+  dx: number;
+  /** Lage-Stempel beim Speichern (`lageStempel`); leer = immer über den Anker setzen. */
+  lage: string;
+  /** Bei jeder Wiederholung des Teils zeigen statt nur an `vorkommen` (Alwin, 18.12.2026; fehlt = nur hier). */
+  jedeWiederholung?: boolean;
 }
 
 /**

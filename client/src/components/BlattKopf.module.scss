@@ -224,6 +224,8 @@
 .liedTitel {
   flex: 0 1 auto;
   min-width: 0;
+  // Ein langer Titel nimmt nicht die halbe Leiste ein (21.12.2026) – der ganze steht auf dem Blatt.
+  max-width: 18em;
   overflow: hidden;
   text-overflow: ellipsis;
 }

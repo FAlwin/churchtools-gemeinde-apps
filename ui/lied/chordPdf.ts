@@ -12,6 +12,7 @@ import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
 import { farbeRgb } from './blattFarben';
+import { pruefsumme } from '@shared/ct/teile';
 import type { Abbildung, Satzplan, Stueck, TeilBereich } from './rollenAbbildung';
 import {
   KOPF_ABSTAND,
@@ -175,6 +176,34 @@ export function chartHead(song: Pick<SetlistSong, 'title' | 'author' | 'chordpro
   };
 }
 
+/** Kleinste Titelschrift als Anteil der vollen – darunter wird der Titel mit „…“ gekürzt. */
+export const TITEL_MIN_ANTEIL = 0.6;
+
+/**
+ * Ein langer Titel passt sich der Breite an (21.12.2026, „Heilige Nacht, Heilige Nacht, Engel und seliges Loben“ lief
+ * über den Blattrand): erst kleiner bis `TITEL_MIN_ANTEIL`, reicht das nicht, mit „…“ gekürzt. **Nie umbrechen** – eine
+ * zweite Titelzeile schöbe den Liedtext nach unten, und alle Anmerkungen säßen daneben (`kopfHoehe.test.ts`). Der
+ * Aufrufer setzt die Grundlinie deshalb weiter nach der vollen Größe. Erwartet die Titelschrift (fett) schon gesetzt.
+ */
+export function titelEinpassen(
+  d: jsPDF,
+  titel: string,
+  breite: number,
+  pt: number,
+): { text: string; pt: number } {
+  d.setFontSize(pt);
+  const voll = d.getTextWidth(titel);
+  if (voll <= breite) return { text: titel, pt };
+  const minPt = pt * TITEL_MIN_ANTEIL;
+  // Die Breite wächst linear mit der Schriftgröße – eine Rechnung statt Probieren.
+  const passend = Math.floor(((pt * breite) / voll) * 10) / 10;
+  if (passend >= minPt) return { text: titel, pt: passend };
+  d.setFontSize(minPt);
+  let text = titel;
+  while (text.length > 1 && d.getTextWidth(`${text.trimEnd()}…`) > breite) text = text.slice(0, -1);
+  return { text: `${text.trimEnd()}…`, pt: minPt };
+}
+
 /**
  * Was ein Blatt wirklich braucht (#283): Titel/Autor über `chartHead`, dazu Akkorde, Tonarten, Taktart
  * und Tempo. NICHT das ganze `SetlistSong` – die weite Signatur war der Grund, warum `PdfPreview` ein
@@ -258,8 +287,20 @@ export function generateChordPdf(
   // um, beginnt ein neues Stück desselben Teils; `imTeil` sagt, wie weit der Teil davor schon war.
   let offen: Omit<Stueck, 'y1'> | null = null;
   let imTeilLauf = 0;
+  // Welcher Teil im Original gerade gesetzt wird und das wievielte Mal (OSN) – gesetzt am Anfang jedes Teils.
+  let original = -1;
+  let vorkommen = 0;
   function stueckOeffnen(teil: number) {
-    offen = { teil, seite: pageNo, spalte: col, x: colX(col), y0: y, imTeil: imTeilLauf };
+    offen = {
+      teil,
+      original,
+      vorkommen,
+      seite: pageNo,
+      spalte: col,
+      x: colX(col),
+      y0: y,
+      imTeil: imTeilLauf,
+    };
   }
   function stueckSchliessen() {
     const o = offen;
@@ -365,9 +406,11 @@ export function generateChordPdf(
     let ky = y;
     if (zeichnen) {
       d.setFont('helvetica', 'bold');
-      d.setFontSize(titlePt);
+      const titel = titelEinpassen(d, head.title, kopfRechts - MARGIN, titlePt);
+      d.setFontSize(titel.pt);
       d.setTextColor(...F.text);
-      d.text(head.title, MARGIN, ky + titlePt * PT_TO_MM);
+      d.text(titel.text, MARGIN, ky + titlePt * PT_TO_MM);
+      d.setFontSize(titlePt);
     }
     ky += titlePt * PT_TO_MM + 1.5;
 
@@ -712,6 +755,8 @@ export function generateChordPdf(
     if (y + secH > bottom && secH <= bottom - colTop) nextColumn();
 
     imTeilLauf = 0;
+    original = sec.index;
+    vorkommen = sections.slice(0, teil).filter((s) => s.index === sec.index).length;
     stueckOeffnen(teil);
     if (sec.label) {
       ensure(labelH + rowH);
@@ -875,6 +920,52 @@ export function satzplaene(
   const { hoehe, ...rolle } = rollenProbe(song, opts);
   const { hoehe: _a4Hoehe, ...a4Plan } = a4;
   return { a4: a4Plan, rolle: { ...rolle, hoehe } };
+}
+
+/**
+ * Welche Optionen den **Satz** eines Blatts ändern (OSN): `true` = kommt in den Lage-Stempel. Ein `Record` über ALLE
+ * Schlüssel, damit der Compiler jede neue Option (etwa die Größen aus OS4) hier einordnen lässt – vergessen kann man
+ * sie nicht, sonst verrutschten verankerte Notizen wieder unbemerkt.
+ */
+const SETZT_DEN_SATZ: Record<keyof ChordPdfOptions, boolean> = {
+  semitones: true, // andere Akkorde → andere Breiten → anderer Umbruch
+  cols: true,
+  fontPt: true,
+  lyricsOnly: true,
+  flat: true, // ♭ statt ♯: andere Breite
+  sectionSemitones: true,
+  eigenerAblauf: true, // Reihenfolge und Zahl der Teile
+  kapo: true, // Kopfzeile und – mit `ohneKapo` – der klingende Akkord
+  ohneKapo: true, // zweiter Akkord, andere Breite (siehe dort)
+  displayKey: false, // nur Text in der Kopfzeile, deren Höhe fest ist (`kopfHoehe.test.ts`)
+  ablaufSchrift: false, // „Keine Stufe verschiebt den Liedtext“ (siehe dort)
+  logo: false, // steht im Kopf, rückt nichts
+  dunkel: false, // nur Farben
+  rolle: false, // der Stempel gilt für den A4-Satz; die Rolle wird daraus umgerechnet
+};
+
+/**
+ * **Lage-Stempel** (OSN): kurzer Fingerabdruck von allem, woraus der A4-Satz eines Lieds entsteht – die
+ * satzwirksamen Optionen (`SETZT_DEN_SATZ`) und der Liedinhalt (`inhalt`, die App gibt `blattSignatur`). Zwei Notizen
+ * mit demselben Stempel stehen auf demselben Satz; dann gilt ihr `fx`/`fy` unverändert, sonst wird ihr Anker neu
+ * aufgelöst.
+ */
+export function lageStempel(opts: ChordPdfOptions, inhalt: string): string {
+  const teile: Record<string, unknown> = {};
+  for (const k of Object.keys(SETZT_DEN_SATZ).sort() as (keyof ChordPdfOptions)[])
+    if (SETZT_DEN_SATZ[k] && opts[k] !== undefined) teile[k] = opts[k];
+  // Abschnitts-Transponierung als sortierte Paare – die Reihenfolge der Schlüssel darf nicht zählen.
+  // Beim klingenden Akkord zählt, wo und wie groß er steht – seine Farbe rückt nichts.
+  if (opts.ohneKapo) {
+    const { farbe: _farbe, ...ohneFarbe } = opts.ohneKapo;
+    teile.ohneKapo = ohneFarbe;
+  }
+  const verschoben = Object.entries(opts.sectionSemitones ?? {})
+    .filter(([, v]) => v)
+    .sort(([a], [b]) => Number(a) - Number(b));
+  if (verschoben.length) teile.sectionSemitones = verschoben;
+  else delete teile.sectionSemitones;
+  return pruefsumme(JSON.stringify([teile, inhalt]));
 }
 
 /** Welches Lied (und welche Seite darin) gehört zu einer Seite der zusammengefassten PDF. */

@@ -23,6 +23,9 @@
 # Gestartet wird ohne Fenster über `conhost.exe --headless` – ein Run-Eintrag direkt auf node.exe öffnete ein
 # Konsolenfenster, und wer es schließt, beendet die Brücke.
 #
+# Keine deutschen Anführungszeichen außerhalb von Kommentaren: PowerShell liest „ “ ‚ ‘ als Anführungszeichen
+# (Wächter bruecke/paket.test.mjs).
+#
 # Fehler werfen (`throw`), statt `exit` zu rufen: Über die Zeile oben liefe `exit` im Fenster des Nutzers und schlösse es.
 
 param(
@@ -195,7 +198,7 @@ function Einrichten {
     Get-ChildItem -LiteralPath $neuProgramm -Recurse -File | Unblock-File
     $gemeldet = ''
     try { $gemeldet = ((& $neuNode $neuBuendel --version 2>$null) | Out-String).Trim() } catch { $gemeldet = '' }
-    if ($gemeldet -ne $Version) { throw "Die geladene Brücke meldet „$gemeldet“ statt $Version – nichts geändert." }
+    if ($gemeldet -ne $Version) { throw "Die geladene Brücke meldet die Version $gemeldet statt $Version – nichts geändert." }
 
     # 2. Hält eine Brücke von woanders (z. B. von Hand gestartet) den Ordner, endete die neue sofort wieder.
     $l = Lauf-Lesen
@@ -293,7 +296,7 @@ function Entfernen {
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 if (-not $Version) { $Version = $BRUECKE_VERSION }
-if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Version „$Version“ ist ungültig." }
+if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Ungültige Version: $Version" }
 if (-not $Quelle) { $Quelle = $env:BRUECKE_QUELLE }
 if (-not $Quelle) { $Quelle = "https://github.com/$REPO/releases/download/bruecke-v$Version" }
 $Quelle = $Quelle.TrimEnd('/', '\')

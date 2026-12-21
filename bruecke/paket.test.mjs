@@ -92,6 +92,15 @@ describe('Skripte und Paket nennen dasselbe (Wächter A17-6c)', () => {
     for (const z of ZIELE) expect(workflow).toContain(`dist/paket/${z.name}`);
   });
 
+  it('einrichten.ps1 hat keine typografischen Anführungszeichen außerhalb von Kommentaren', () => {
+    // PowerShell liest „ “ ” ‚ ‘ ’ als Anführungszeichen – im Text beendeten sie die Zeichenkette (Trockenlauf 21.12.2026).
+    const zeilen = ps1
+      .split('\n')
+      .map((z, i) => [i + 1, z.replace(/#.*$/, '')])
+      .filter(([, z]) => /[\u2018-\u201F]/.test(z));
+    expect(zeilen).toEqual([]);
+  });
+
   it('derselbe Autostart-Name in Skript und Probe', () => {
     const label = feld(sh, /^LABEL="([^"]+)"/m);
     expect(probe).toContain(`'${label}'`);

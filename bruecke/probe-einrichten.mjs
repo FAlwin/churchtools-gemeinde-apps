@@ -83,9 +83,18 @@ function pruefe(bedingung, text) {
   console.log(`  ok – ${text}`);
 }
 
+/**
+ * Windows PowerShell 5.1 wie bei einer Gemeinde: Läuft die Probe unter `pwsh` (Runner), erbte sie dessen `PSModulePath`
+ * und fände Module wie Microsoft.PowerShell.Security nicht (Trockenlauf 21.12.2026).
+ */
+const PS_UMGEBUNG = Object.fromEntries(
+  Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'),
+);
+
 function ps(befehl) {
   return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', befehl], {
     encoding: 'utf8',
+    env: PS_UMGEBUNG,
   }).trim();
 }
 
@@ -105,7 +114,7 @@ function skript(a) {
     r = spawnSync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', befehl],
-      { encoding: 'utf8', timeout: 240_000 },
+      { encoding: 'utf8', timeout: 240_000, env: PS_UMGEBUNG },
     );
   } else {
     const teile = [a.aktion ?? 'einrichten', '--nicht-oeffnen'];
@@ -171,9 +180,28 @@ async function brueckeJetzt() {
     });
     const j = await r.json();
     return j.id === l.id ? { ...l, version: j.version } : null;
-  } catch {
+  } catch (f) {
+    letzterFehler = f instanceof Error ? `${f.message} ${f.cause ?? ''}` : String(f);
     return null;
   }
+}
+let letzterFehler = '';
+
+/** Läuft (noch) die Brücke mit dieser Lauf-Kennung? Bis zu 10 s – eine einzelne Abfrage kann an der Verbindung scheitern. */
+async function dieselbe(id, text) {
+  let b = null;
+  const bis = Date.now() + 10_000;
+  while (Date.now() < bis) {
+    b = await brueckeJetzt();
+    if (b?.id === id) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  if (b?.id !== id)
+    console.error(
+      `      laeuft.json: ${JSON.stringify(lauf())}, Seite: ${JSON.stringify(b)}, Fehler: ${letzterFehler}`,
+    );
+  pruefe(b?.id === id, text);
+  return b;
 }
 
 async function warten(bedingung, ms, was) {
@@ -310,8 +338,8 @@ try {
   );
   r = skript({ version: V, quelle: kaputt });
   pruefe(r.code !== 0 && /Prüfsumme/.test(r.ausgabe), 'Abbruch mit Hinweis auf die Prüfsumme');
-  let b = await brueckeJetzt();
-  pruefe(b?.id === b0.id && b?.version === V0, 'dieselbe Brücke (Lauf-Kennung) läuft weiter');
+  let b = await dieselbe(b0.id, 'dieselbe Brücke (Lauf-Kennung) läuft weiter');
+  pruefe(b.version === V0, `sie meldet weiter ${V0}`);
 
   // 4. Falsche Version im Archiv
   console.log('4. Archiv meldet eine andere Version');
@@ -321,8 +349,7 @@ try {
   );
   r = skript({ version: V, quelle: falsch });
   pruefe(r.code !== 0 && /9\.9\.9-falsch/.test(r.ausgabe), 'Abbruch mit der gemeldeten Version');
-  b = await brueckeJetzt();
-  pruefe(b?.id === b0.id, 'dieselbe Brücke läuft weiter');
+  await dieselbe(b0.id, 'dieselbe Brücke läuft weiter');
 
   // 5. Aktualisieren
   console.log('5. Aktualisieren auf die neue Version');
@@ -383,8 +410,7 @@ try {
   );
   r = skript({ version: V, quelle: NEU });
   pruefe(r.code !== 0 && /nicht von dieser Einrichtung/.test(r.ausgabe), 'Abbruch: fremde Brücke');
-  b = await brueckeJetzt();
-  pruefe(b?.id === bf.id, 'die fremde Brücke läuft weiter');
+  await dieselbe(bf.id, 'die fremde Brücke läuft weiter');
   pruefe(!existsSync(join(ORDNER, 'programm')), 'nichts eingesetzt');
   fremd.kill('SIGKILL');
   await warten(() => !lebt(fremd.pid), 10_000, 'fremde Brücke endet');

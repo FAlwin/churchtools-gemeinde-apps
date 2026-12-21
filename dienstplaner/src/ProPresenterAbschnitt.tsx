@@ -2,9 +2,15 @@ import type { ReactNode } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
+import { brueckeVeraltet, BRUECKE_AKTUELL } from '@shared/propresenter/einrichten';
+import type { PpAblage } from './ladePropresenter';
 import type { PpLage } from './ppLage';
+import { AnleitungLink, PpEinrichtenKlapp, PpEinrichtenSchritte } from './PpEinrichten';
 import {
   abgleichZeile,
+  AKTUALISIEREN_OHNE_RECHT,
+  EINRICHTEN_OHNE_RECHT,
+  neueVersionSatz,
   PP_ERKLAERUNG,
   rechnerTitel,
   rechnerUnterzeile,
@@ -25,17 +31,30 @@ export const ABSCHNITT_TAKT_MS = 30_000;
  * nur Planer ändern, steht im Teil darunter (`kinder`, der Schalter „schaltet mit“).
  *
  * Die Ablage liest die Seite **einmal** (`usePpAblage`, Takt wie bisher) – nicht dieser Bereich: Übersicht und Unterseite
- * hängen am selben Stand und fragen nicht doppelt. Wer die Adresse ohne Brücke öffnet, bekommt den Satz „nicht eingerichtet“.
+ * hängen am selben Stand und fragen nicht doppelt.
+ *
+ * **Einrichten (A17-6d, Variante A):** Meldet sich keine Brücke, sieht wer im Dienstplaner Kategorien anlegen darf
+ * (`einrichten`) die drei Schritte (Ablage anlegen, Zeile kopieren, anmelden); alle anderen den Satz, wer helfen kann. Melden
+ * sich Rechner, steht darunter zugeklappt „Brücke einrichten oder aktualisieren“ – nur für wen einrichten darf. Eine ältere
+ * Brücke (`version.bruecke` < `BRUECKE_AKTUELL`) trägt „Neue Version“; die Zeile dazu sieht nur, wer einrichten darf.
  */
 export function ProPresenterAbschnitt({
   lage,
   zeitzone,
   kinder,
+  einrichten,
 }: {
   lage: PpLage;
   zeitzone: string;
   /** Was unter den Rechnern steht (nur, wenn es Rechner gibt). */
   kinder?: ReactNode;
+  /** Nur wer im Dienstplaner Kategorien anlegen darf: wie angelegt wird und wohin der nachgelesene Stand geht. */
+  einrichten?: {
+    anlegen: () => Promise<PpAblage>;
+    angelegt: (a: PpAblage) => void;
+    /** „Berechtigungen verwalten“ – nur dann heißt „keine Ablage zu sehen“ wirklich „fehlt“ (Regel 3). */
+    pruefbar: boolean;
+  };
 }) {
   if (lage.art === 'laedt')
     return (
@@ -44,7 +63,20 @@ export function ProPresenterAbschnitt({
       </p>
     );
   if (lage.art === 'fehlt')
-    return <p className={styles.leise}>ProPresenter ist hier nicht eingerichtet.</p>;
+    return einrichten ? (
+      <PpEinrichtenSchritte
+        ablage={lage.ablage}
+        pruefbar={einrichten.pruefbar}
+        anlegen={einrichten.anlegen}
+        angelegt={einrichten.angelegt}
+      />
+    ) : (
+      <>
+        <p className={styles.leise}>{EINRICHTEN_OHNE_RECHT}</p>
+        <AnleitungLink />
+      </>
+    );
+  // Lesefehler ohne je einen Stand: „nicht prüfbar“ – kein Knopf zum Anlegen (sie kann ja da sein).
   if (lage.art === 'fehler')
     return (
       <p className={styles.fehler} role="alert">
@@ -52,6 +84,7 @@ export function ProPresenterAbschnitt({
       </p>
     );
   const { rechner, jetzt, fehler } = lage;
+  const veraltet = rechner.some(({ rechner: r }) => brueckeVeraltet(r.version.bruecke));
   return (
     <>
       {fehler && (
@@ -62,6 +95,7 @@ export function ProPresenterAbschnitt({
       {rechner.map(({ rechner: r, zustand }) => {
         const z = ZUSTAND_ETIKETT[zustand];
         const a = abgleichZeile(r, zustand, zeitzone, jetzt);
+        const alt = brueckeVeraltet(r.version.bruecke);
         return (
           <ul
             key={r.kennung}
@@ -73,8 +107,16 @@ export function ProPresenterAbschnitt({
                 <b>{rechnerTitel(r)}</b>
                 <small>{rechnerUnterzeile(r, zustand, jetzt, zeitzone)}</small>
               </span>
+              {alt && <Etikett ton="blau">Neue Version</Etikett>}
               <Etikett ton={z.ton}>{z.text}</Etikett>
             </li>
+            {alt && (
+              <li className={styles.zeile}>
+                <span className={styles.text}>
+                  {einrichten ? neueVersionSatz(BRUECKE_AKTUELL) : AKTUALISIEREN_OHNE_RECHT}
+                </span>
+              </li>
+            )}
             <li className={`${styles.zeile}${a.fehler ? ` ${styles.rot}` : ''}`}>
               <span className={styles.text}>
                 {a.titel}
@@ -85,6 +127,7 @@ export function ProPresenterAbschnitt({
         );
       })}
       {kinder}
+      {einrichten && <PpEinrichtenKlapp veraltet={veraltet} />}
       <Erklaerung punkte={PP_ERKLAERUNG} />
     </>
   );

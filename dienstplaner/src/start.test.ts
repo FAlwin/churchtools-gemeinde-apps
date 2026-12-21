@@ -4,6 +4,7 @@ import { _bremseLoesen, _vergissCsrf } from '@ui/ct/verbindung';
 import {
   ganzSichtbar,
   ladeStart,
+  MODUL_KUERZEL,
   planbar,
   planbareDienstgruppen,
   startLiederAus,
@@ -91,6 +92,7 @@ describe('ladeStart (Dienstplaner)', () => {
       stammdaten: false,
       // Ohne `edit custom category` für das Modul: keine Kategorie zum Umbenennen (Z-K).
       kategorienUmbenennen: [],
+      kategorienAnlegen: false,
       ichId: 1,
       vorname: 'Alwin',
       nachname: 'Friesen',
@@ -176,6 +178,26 @@ describe('ladeStart (Dienstplaner)', () => {
     expect((await ladeStart()).stammdaten).toBe(false);
     mit('ja');
     expect((await ladeStart()).stammdaten).toBe(false);
+  });
+
+  it('Kategorien anlegen am eigenen Modul („create custom category“, A17-6d): nur ein eindeutiges true zählt', async () => {
+    const mit = (wert: unknown) =>
+      ct({
+        ...GUT,
+        '/permissions/global': () =>
+          json(200, {
+            data: {
+              churchservice: { 'edit servicegroup': [3] },
+              [MODUL_KUERZEL]: { 'create custom category': wert },
+            },
+          }),
+      });
+    mit(true);
+    expect((await ladeStart()).kategorienAnlegen).toBe(true);
+    mit(false);
+    expect((await ladeStart()).kategorienAnlegen).toBe(false);
+    mit('ja');
+    expect((await ladeStart()).kategorienAnlegen).toBe(false);
   });
 
   it('Dienste ohne Liste → Fehler 502 (ohne Dienste keine Namen und keine freien Plätze)', async () => {

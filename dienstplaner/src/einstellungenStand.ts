@@ -120,12 +120,19 @@ export function liveStand(s: EinstellungenStand | null, wahl: Betriebsart): Stan
  */
 export function ppStand(g: {
   ablageFehler: boolean;
+  /** Nicht eingerichtet (A17-6d, nur wer einrichten darf sieht die Zeile dann): ob die Ablage schon da ist. */
+  fehlt?: { ablage: boolean };
   schalter: PpEinstellungStand | null;
   mitschalten: boolean;
   etikett?: Stand['etikett'];
 }): Stand {
   const { etikett } = g;
   if (g.ablageFehler) return { ...STAND_NICHT_GELESEN };
+  if (g.fehlt)
+    return {
+      text: g.fehlt.ablage ? 'Noch meldet sich keine Brücke' : 'Brücke einrichten',
+      etikett,
+    };
   if (g.schalter === null) return { ...STAND_LAEDT, etikett };
   if (g.schalter.fehler !== null) return { ...STAND_NICHT_GELESEN, etikett };
   return {
@@ -139,7 +146,7 @@ export const BILDSCHIRME_STAND: Stand = { text: 'Adresse für Bühne, Infoscreen
 /**
  * **Welche Bereiche jemand in der Übersicht sieht** – wie vor EO-1 die Abschnitte: „Meine Anzeige“ und „Live-Ansicht“ alle;
  * die drei Dienstgruppen-Bereiche nur Planer mit mindestens einer planbaren Dienstgruppe (Zauberstab zusätzlich nur mit
- * Anschluss); „ProPresenter“ nur, wenn sich Rechner melden oder das Lesen scheitert (`ppZeigen` in `ppLage.ts`); „Bildschirme“ nur Planer.
+ * Anschluss); „ProPresenter“ nur, wenn sich Rechner melden oder das Lesen scheitert – wer einrichten darf, auch ohne Brücke (`ppZeigen` in `ppLage.ts`); „Bildschirme“ nur Planer.
  * In der Reihenfolge von `EINSTELLUNGEN_BEREICHE`.
  */
 export function sichtbareBereiche(g: {

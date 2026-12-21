@@ -4,8 +4,9 @@
  * (`ladeEntwuerfe`). Format und Regeln stehen in `shared/propresenter/ablage.ts`, die Anzeige in `shared/propresenter/anzeige.ts`.
  *
  * Hausregeln:
- *  - **Die Kategorie wird nur gesucht, nie angelegt** – sie legt der Admin von Hand an (Anleitung, Schritt 14). Ein Planer, der
- *    den Knopf drückt, darf keine zweite Ablage entstehen lassen.
+ *  - **Lesen und der Auftrag suchen die Kategorie nur, nie legen sie sie an** – ein Planer, der den Knopf im Band drückt, darf
+ *    keine zweite Ablage entstehen lassen. Angelegt wird sie nur über `ppAblageAnlegen` (Einstellungen › ProPresenter, Schritt 1,
+ *    nur mit „Kategorien erstellen“, A17-6d; Regeln in `shared/propresenter/einrichten.ts`).
  *  - **Keine Kategorie = nicht eingerichtet** (`kategorie: null`); ChurchTools zeigt eine Kategorie ohne Sichtrecht gar nicht
  *    erst – das lässt sich nicht unterscheiden. Ein **Lesefehler** wird geworfen und ist nie „nicht eingerichtet“.
  *  - Der Auftrag ist **ein** Wert je Termin: vorhanden → ändern, sonst anlegen, jedes Mal mit neuer ID; danach nachlesen. Nie
@@ -33,6 +34,7 @@ import {
   ppEinstellungSpeichern,
   type PpEinstellung,
 } from '@shared/propresenter/einstellung';
+import { ppAblageEinrichten } from '@shared/propresenter/einrichten';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { ctJetzt } from '@ui/ct/verbindung';
 import { modulId, port } from './ladeEntwuerfe';
@@ -112,6 +114,18 @@ export async function ppAuftragZuruecknehmen(terminId: number): Promise<PpAblage
   const nach = await werteLesen(port, o.modul, o.kategorie);
   if (nach.some(dieses)) throw new NichtUebernommen('das Zurücknehmen des Auftrags');
   return { kategorie: o.kategorie, werte: nach, jetzt: ctJetzt() };
+}
+
+/**
+ * **„Ablage anlegen“** (A17-6d, Einstellungen › ProPresenter): die Ablage anlegen oder die vorhandene finden
+ * (`ppAblageEinrichten` – liest zuerst, liest nach, setzt keine Rechte) und danach frisch lesen. Wirft bei jedem Fehler; nach
+ * einem Fehler beim Senden kann sie trotzdem entstanden sein – der nächste Versuch findet sie dann.
+ */
+export async function ppAblageAnlegen(): Promise<PpAblage> {
+  const modul = await modulId();
+  await ppAblageEinrichten(port, modul);
+  gefunden = null;
+  return ladePpAblage();
 }
 
 /** Der Planer-Schalter „ProPresenter schaltet die Live-Ansicht mit“ (Regeln in `shared/propresenter/einstellung.ts`). */

@@ -555,7 +555,12 @@ function daten(fall: string): Record<string, unknown> {
     '/api/info': { siteName: 'Evangeliumschristen- Gemeinde e.V.' },
     '/api/permissions/global': {
       data: {
-        churchcore: { 'administer persons': fall !== 'mitglied' },
+        // `?pp=nichtpruefbar`: Kategorien erstellen ja, „Berechtigungen verwalten“ nein → „nicht prüfbar“ (A17-6d, Regel 3).
+        churchcore: {
+          'administer persons':
+            fall !== 'mitglied' &&
+            new URLSearchParams(window.location.search).get('pp') !== 'nichtpruefbar',
+        },
         churchservice: fall === 'mitglied' ? MITGLIED : PLANER,
         // „Termin bearbeiten“ (T3a): Titel, Zeit und Kalender nur in Kalendern mit „Kalender bearbeiten“ – der Planer in
         // „Gottesdienste“ und „Gemeindeveranstaltungen“, nicht in „Jugend“.
@@ -1459,9 +1464,17 @@ function speicherDemo(fall: string) {
     if (pfad === '/api/custommodules/16/customdatacategories') {
       if (methode === 'GET') return { status: 200, data: kategorien };
       const r = rumpf as { name: string; shorty: string };
+      // „Ablage anlegen“ (A17-6d): abgelehnt (401) oder Antwort verloren (503, die Ablage entsteht trotzdem).
+      const ppAnlegen = r.shorty === 'dienstplaner-propresenter' ? pp.anlegen : undefined;
+      if (ppAnlegen === 'abgelehnt')
+        return { status: 401, data: { message: 'Keine Berechtigung' } };
       const k = { id: naechste++, shorty: r.shorty, name: r.name };
       kategorien.push(k);
       werte.set(k.id, []);
+      if (ppAnlegen === 'unklar') {
+        pp.anlegen = undefined;
+        return { status: 503 };
+      }
       return { status: 201, data: k };
     }
     // Umbenennen (Z-K): `PUT` mit dem vollen Rumpf – ändert nur den Namen, wie in ChurchTools gemessen (14.12.2026).
@@ -1479,6 +1492,7 @@ function speicherDemo(fall: string) {
     if (!m) return undefined;
     const liste = werte.get(Number(m[1]));
     if (!liste) return { status: 404 };
+    if (Number(m[1]) === PP_DEMO_KATEGORIE && pp.unlesbar) return { status: 503 };
     if (Number(m[1]) === PP_DEMO_KATEGORIE) pp.tick(liste);
     if (methode === 'GET') return { status: 200, data: liste };
     if (methode === 'POST') {

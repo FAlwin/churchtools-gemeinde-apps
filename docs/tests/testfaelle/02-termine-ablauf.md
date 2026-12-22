@@ -1758,7 +1758,7 @@ nennt seine Dauer – auch die tatsächliche.
 ### TF-ABLAUF-59 · Dienstplaner: Abschnitt „ProPresenter“ in den Einstellungen, Schalter „schaltet mit“
 
 **Das brauchst du:** Die Test-Instanz mit eingerichteter Ablage „ProPresenter“ und einer laufenden Brücke (Anleitung
-`docs/betrieb/DIENSTPLANER.md`, Schritt 14) – oder die Demo (`?demo`, mit `&pp=pausiert`, `verbunden`, `weg`, `keine`). Ein
+`docs/betrieb/PROPRESENTER.md`, Rechte Nr. 14) – oder die Demo (`?demo`, mit `&pp=pausiert`, `verbunden`, `weg`, `keine`). Ein
 Konto, das plant, und eines, das nicht plant. **Nichts davon auf der Live-Instanz.**
 
 **Das muss passieren:** Ist eine Brücke eingerichtet, sieht jeder je ProPresenter-Rechner, ob sie sich meldet und was sie mit der
@@ -1828,7 +1828,7 @@ ProPresenter ist, und kann es mit einem Knopf trotzdem hinüberschicken – nach
 
 ### TF-ABLAUF-61 · Dienstplaner: Bühne in ProPresenter (`#/buehne`)
 
-**Das brauchst du:** Die Test-Instanz mit dem Konto **„Bühne“** (nur Leserechte, `docs/betrieb/DIENSTPLANER.md`, Schritt 16) und
+**Das brauchst du:** Die Test-Instanz mit dem Konto **„Bühne“** (nur Leserechte, `docs/betrieb/PROPRESENTER.md`, Rechte Nr. 16) und
 dessen Anmelde-Schlüssel, ProPresenter mit einem Bühnen-Layout, einen **heutigen** Termin mit Ablauf – sonst zeigt die Bühne nur
 „Als Nächstes“. Zum Weiterschalten ein Konto mit „Live-Agenda steuern“ (Test: Dienst „Ton“). Ohne ProPresenter: die Demo
 (`?demo#/buehne`, alle Zustände nebeneinander mit `?demo#/buehne?zustaende`). **Nichts davon auf der Live-Instanz; den Schlüssel
@@ -1851,7 +1851,7 @@ etwas von ChurchTools, so groß wie die Form es erlaubt. Sie meldet sich selbst 
    HH:MM“, die Anzeige bleibt stehen und läuft weiter herunter. WLAN an → das Band verschwindet.
 8. **Ohne Schlüssel hinter dem `#`** (Adresse nur mit `?login_token=`): Läuft die Sitzung ab (oder wird in ChurchTools abgemeldet),
    steht „Anmeldung abgelaufen – Adresse neu einrichten“. Mit Schlüssel hinter dem `#` meldet sie sich selbst wieder an.
-   **Steht das rote Band dauerhaft, obwohl das Netz da ist:** zuerst die Rechte des Kontos „Bühne“ aus Schritt 16 prüfen – ein fehlendes
+   **Steht das rote Band dauerhaft, obwohl das Netz da ist:** zuerst die Rechte des Kontos „Bühne“ aus Nr. 16 prüfen – ein fehlendes
    Recht (z. B. für die Live-Agenda) sieht auf der Bühne genauso aus wie ein Netzausfall.
 9. **Kein Recht kaputt:** Das Konto „Bühne“ schreibt nichts – im Live-Verlauf und in den Einstellungen ändert sich durch die Bühne
    nichts.
@@ -1867,7 +1867,7 @@ etwas von ChurchTools, so groß wie die Form es erlaubt. Sie meldet sich selbst 
 
 ### TF-ABLAUF-62 · Dienstplaner: Bühne „Ablauf“ und Abschnitt „Bildschirme“
 
-**Das brauchst du:** Die Test-Instanz mit dem Konto **„Bühne“** (nur Leserechte, `docs/betrieb/DIENSTPLANER.md`, Schritt 16, dazu
+**Das brauchst du:** Die Test-Instanz mit dem Konto **„Bühne“** (nur Leserechte, `docs/betrieb/PROPRESENTER.md`, Rechte Nr. 16, dazu
 **„Dienstgruppen sehen“** für die Dienstgruppen mit Infos) und dessen Anmelde-Schlüssel, einen **heutigen** Termin mit Ablauf, in dem
 bei zwei Punkten **Infos** von Dienstgruppen stehen, ein Planer-Konto und ein Konto ohne Planer-Recht. Einen Bildschirm im Browser
 (Rechner oder Monitor am Bühnenrand, 16:9, im Vollbild). Zum Weiterschalten ein Konto mit „Live-Agenda steuern“ (Test: Dienst „Ton“).
@@ -1997,7 +1997,7 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 ### TF-ABLAUF-65 · Dienstplaner: ProPresenter-Brücke über die Einrichtungsseite anmelden und abmelden
 
 **Das brauchst du:** Den Rechner mit ProPresenter (oder einen Mac mit ProPresenter), das Repo, die Test-Instanz mit dem Konto
-„ProPresenter“ (Benutzername und Passwort tippt die Person, der das Konto gehört, selbst) und der Ablage aus Schritt 14. Einen
+„ProPresenter“ (Benutzername und Passwort tippt die Person, der das Konto gehört, selbst) und der Ablage aus Schritt 2 der Anleitung (`docs/betrieb/PROPRESENTER.md`). Einen
 leeren Ordner für die Brücke. **Nichts davon auf der Live-Instanz.**
 
 **Das muss passieren:** Die Brücke startet ohne Einrichtung und zeigt nur die Seite. Nach Benutzername und Passwort läuft sie,
@@ -2244,7 +2244,7 @@ drei Schritten ein; der Dienstplaner legt nur die Ablage an, setzt keine Rechte 
    „Auf der Seite der Brücke anmelden“ mit **„Anleitung: ProPresenter-Brücke ↗“**.
 2. **Ablage anlegen** → kurz „Wird angelegt …“, dann ✓ und „angelegt“, darüber „Die Ablage ist da. Noch meldet sich keine
    Brücke.“ In ChurchTools gibt es genau **eine** Kategorie `dienstplaner-propresenter`, Rechte daran unverändert.
-3. **Kopieren** → „Kopiert“; die Zeile ist wörtlich die aus `DIENSTPLANER.md`. **Windows** umschalten → PowerShell-Zeile.
+3. **Kopieren** → „Kopiert“; die Zeile ist wörtlich die aus `PROPRESENTER.md`. **Windows** umschalten → PowerShell-Zeile.
 4. **Abgelehnt** (`&pp=abgelehnt`): rot „Nicht angelegt – …“, Knopf „Nochmal versuchen“.
 5. **Unklar** (`&pp=unklar`): rot „Ob die Ablage angelegt wurde, ist unklar …“; **Nochmal versuchen** → „angelegt“, es entsteht
    keine zweite Ablage.
@@ -2296,5 +2296,93 @@ beim Scrollen schmal, ohne dass etwas verloren geht.
 - **Betrifft:** `dienstplaner/src/TerminKopf.tsx`, `dienstplaner/src/TerminKopf.module.scss`, `dienstplaner/src/PersonenRaster.tsx`, `dienstplaner/src/PersonenRaster.module.scss`, `dienstplaner/src/PlanAnsicht.tsx`, `dienstplaner/src/MatrixSerie.tsx`, `dienstplaner/src/schrumpfen.ts`, `shared/dienstplan/kurzname.ts`, `shared/dienstplan/personenRaster.ts`
 - **Automatisiert:** ja – `dienstplaner/src/Planen.personen.kopf.test.tsx` (Name und Kachel öffnen den Termin, Kopf mit „N frei“, Predigtserie ohne Matrix und jeder Ablauf einmal gelesen, schmal beim Wischen, klein beim Scrollen), `dienstplaner/src/schrumpfen.test.ts` (Hysterese, Rest-Bedingung, gleicher Wert), `shared/dienstplan/kurzname.test.ts`, `shared/dienstplan/personenRaster.test.ts` (Kurzname je Block); 8 Gegenproben einzeln rot; von Hand bleiben der Blick am echten Handy (Wischen, Scrollen, Flackern) und VoiceOver
 - **Historie:** 21.12.2026 (Alwin: „Eigentlich kann die Kopfzeile so sein wie in der Matrix“; Entwürfe A und N2 + K1)
+
+</details>
+
+### TF-ABLAUF-77 · ProPresenter-Brücke: nach der Anleitung von der Zeile bis „läuft“
+
+**Das brauchst du:** Einen Rechner mit ProPresenter (Mac, dazu später Windows), den Dienstplaner als Admin mit „Kategorien
+erstellen“ und „Berechtigungen verwalten“, die Test-Instanz mit dem Konto „ProPresenter“ samt Rechten (`docs/betrieb/PROPRESENTER.md`,
+Nr. 14 und 15) und die Anleitung **in der Hand** – es wird nur nach ihr gearbeitet. Ein Release der Brücke (bis `bruecke-v1.0.0`
+nur eine Vorabversion: dann die Zeile mit `--version 1.0.0-rcN`). **Nur die Test-Instanz, nie die Live-Instanz.** Die Ablage und
+die Anmeldung selbst: TF-ABLAUF-75 und TF-ABLAUF-65.
+
+**Das muss passieren:** Eine Person ohne Vorwissen kommt nach der Anleitung ohne Rückfrage von der Zeile bis zum Etikett „läuft“ –
+in **unter 10 Minuten** (Konto und Rechte getrennt gestoppt).
+
+1. **Die Anleitung lesen:** Schritte 1–5 sind in dieser Reihenfolge nachvollziehbar; der Link „Anleitung: ProPresenter-Brücke ↗“ im
+   Dienstplaner (Einstellungen › ProPresenter) öffnet `PROPRESENTER.md` – nicht den Dienstplaner-Abschnitt.
+2. **In ProPresenter** Einstellungen › Netzwerk › „Netzwerk aktivieren“, den Port ansehen.
+3. **Mac:** Die Zeile aus der Anleitung im Terminal einfügen (nicht über den Browser laden). Am Ende „Fertig: Die
+   ProPresenter-Brücke … läuft und startet bei jeder Anmeldung von selbst.“ und die Seite öffnet sich unter
+   `http://127.0.0.1:47817`.
+   **Windows:** die PowerShell-Zeile; kein Administrator, **kein schwarzes Fenster**, das offen bleibt.
+4. Auf der Seite anmelden (Benutzername und Passwort des Kontos; Zwei-Faktor, wenn eingeschaltet): Etikett **„läuft“**, ChurchTools
+   „angemeldet“, ProPresenter „verbunden“, Termin und Abgleich.
+5. **Neustart des Rechners** (oder Abmelden und Anmelden): Die Brücke ist von selbst wieder da, ohne dass jemand etwas tut; Einstellungen
+   und Anmeldung bleiben.
+6. **Die Meldungen** aus der Tabelle „Wenn etwas nicht geht“ stimmen wörtlich mit dem überein, was die Seite zeigt – mindestens
+   „nicht erreichbar – ProPresenter geöffnet? …“ (ProPresenter beenden) und die abgelehnte Adresse (TF-ABLAUF-65 Schritt 3).
+7. Die Playlist erscheint in ProPresenter **unten in der Bibliothek**; Platzhalter schalten die Live-Ansicht nicht weiter, ein
+   Lied, das live geht, schon (TF-ABLAUF-59, TF-ABLAUF-60).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `docs/betrieb/PROPRESENTER.md`, `bruecke/einrichten.sh`, `bruecke/einrichten.ps1`, `shared/propresenter/einrichten.ts`, `dienstplaner/src/PpEinrichten.tsx`
+- **Automatisiert:** teilweise – `shared/propresenter/einrichten.test.ts` (Zeilen stehen wörtlich und nur in `PROPRESENTER.md`, der Link zeigt dorthin), `bruecke/probe-einrichten.mjs` im Workflow `bruecke-release.yml` (Skripte auf den drei Prüfrechnern); die Anleitung selbst, Autostart nach echtem Neustart, Windows-Fenster und ProPresenter nur von Hand
+- **Historie:** 22.12.2026, Bauplan Dienstplaner A17-6e; noch nicht durchgespielt (erst mit der Vorabversion `bruecke-v1.0.0-rc1`)
+
+</details>
+
+### TF-ABLAUF-78 · ProPresenter-Brücke: nach der Anleitung aktualisieren
+
+**Das brauchst du:** Eine eingerichtete, laufende Brücke (TF-ABLAUF-77) und eine **neuere** Version im Release; die Dateien
+`einstellungen.json` und `token` im Ordner der Brücke. **Nur Test-Instanz.**
+
+**Das muss passieren:** Dieselbe Zeile noch einmal führt zur neuen Version; nichts geht verloren; scheitert etwas vorher, läuft die
+alte weiter.
+
+1. Im Dienstplaner (Einstellungen › ProPresenter) steht am Rechner **„Neue Version“** (Brücke älter als `BRUECKE_AKTUELL`), die
+   Zeile ist aufgeklappt (nur mit „Kategorien erstellen“; ohne das Recht steht dort, wer helfen kann).
+2. Die Zeile aus der Anleitung bei **laufender** Brücke ausführen: Ausgabe „Prüfsumme stimmt.“, „Bisherige Brücke beenden und
+   tauschen …“, „Fertig“; die Seite meldet die neue Version (Fuß: „Brücke X.Y.Z“), Etikett „läuft“, **ohne neu anzumelden**.
+3. `einstellungen.json` (mit der Kennung), `token`, `merkliste.json` und `protokoll.txt` sind unverändert da; die **Playlist in
+   ProPresenter hat sich nicht verdoppelt**.
+4. Die Zeile **ohne Netz** ausführen: Meldung „… ließ sich nicht laden …“ – die bisherige Brücke läuft unverändert weiter.
+5. Im Dienstplaner verschwindet „Neue Version“ nach dem nächsten Lebenszeichen (bis zu 2 Minuten).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `docs/betrieb/PROPRESENTER.md`, `bruecke/einrichten.sh`, `bruecke/einrichten.ps1`, `shared/propresenter/einrichten.ts`
+- **Automatisiert:** teilweise – `bruecke/probe-einrichten.mjs` (Aktualisieren, Abbruch vor dem Tausch, Rückfall) auf den drei Prüfrechnern, `shared/propresenter/einrichten.test.ts` (Versionsvergleich); Playlist in echtem ProPresenter nur von Hand
+- **Historie:** 22.12.2026, Bauplan Dienstplaner A17-6e; noch nicht durchgespielt
+
+</details>
+
+### TF-ABLAUF-79 · ProPresenter-Brücke: nach der Anleitung entfernen
+
+**Das brauchst du:** Eine eingerichtete Brücke (TF-ABLAUF-77); in ChurchTools das Konto „ProPresenter“. **Nur Test-Instanz.**
+
+**Das muss passieren:** Die Brücke verschwindet vom Rechner, in ChurchTools bleibt alles, wie es ist.
+
+1. Die Zeile aus der Anleitung mit **`entfernen`** am Ende ausführen (Mac: `| bash -s -- entfernen`, Windows: `… ))) entfernen`):
+   „Programm und Autostart sind entfernt.“ Die Seite unter `http://127.0.0.1:47817` antwortet nicht mehr.
+2. Die Rückfrage „Einstellungen und Anmelde-Schlüssel auf diesem Rechner auch löschen? … [j/N]“ mit **N** beantworten: Beide
+   bleiben im Ordner („… bleiben in … (für ein späteres Einrichten)“).
+3. Die Zeile aus Schritt 4 der Anleitung noch einmal **ohne** `entfernen`: Die Brücke ist wieder da, **ohne neu anzumelden**
+   (Einstellungen und Schlüssel waren geblieben).
+4. Noch einmal mit `entfernen`, jetzt mit **j**: Einstellungen und Schlüssel sind gelöscht. Nach einem **Neustart** startet keine
+   Brücke mehr.
+5. In ChurchTools: Das Konto, seine Rechte und der Anmelde-Schlüssel sind unverändert; die Ablage „Dienstplaner: ProPresenter“
+   steht noch da. Im Dienstplaner meldet sich der Rechner nach 5 Minuten nicht mehr.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `docs/betrieb/PROPRESENTER.md`, `bruecke/einrichten.sh`, `bruecke/einrichten.ps1`
+- **Automatisiert:** teilweise – `bruecke/probe-einrichten.mjs` (Entfernen mit `--ja` und `--behalten`) auf den drei Prüfrechnern; die Rückfrage über das Terminal und der Neustart nur von Hand
+- **Historie:** 22.12.2026, Bauplan Dienstplaner A17-6e; noch nicht durchgespielt
 
 </details>

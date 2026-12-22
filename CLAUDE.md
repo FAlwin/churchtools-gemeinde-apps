@@ -886,6 +886,12 @@ Neue Nutzer bekommen beim ersten Mal eine geführte Einführung mit Hinweisblase
   Server (`reuseExistingServer`) – aber nur aus DIESER Arbeitskopie: Läuft auf einem der Ports (4599, 3001, 5173,
   528x) ein Server aus einem anderen Ordner, bricht der Lauf mit Port und Ordner ab (`scripts/fremde-server.mjs`,
   06.11.2026 – vorher testete er still fremden Code). Dann warten oder den anderen Server stoppen.
+  **Alle Tests kommen von EINER Adresse:** Unangemeldet zählen ihre Anfragen auf denselben Schlüssel des API-Limits
+  (600 je 15 Minuten) und der Anmelde-Bremse (50 je 15 Minuten; ein Lauf brauchte 45). Darum setzt
+  `playwright.config.ts` dem Testserver `API_LIMIT_TEST` und `LOGIN_LIMIT_TEST` (`pruefeTestLimit` in
+  `server/src/config.ts`, in Produktion ignoriert) – vorher scheiterten bei 133 Tests die letzten an der Anmeldung
+  („ChurchTools antwortet gerade nicht“, OSN N4b, 22.12.2026). Scheitern nur die letzten Tests mit Login, zuerst an ein
+  Limit denken.
 - **CI:** `.github/workflows/ci.yml` – Job `build-and-test` (`lint` + `build` + `test`) **und**
   Job `e2e` (Playwright-Smoke, Chromium) bei jedem PR und Push auf `main`. Kein DB-Service nötig.
 - **Wer prüft was (seit 16.11.2026):** Die **volle** Prüfkette läuft nur auf GitHub – mehrere Sitzungen mit

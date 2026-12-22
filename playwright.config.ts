@@ -38,6 +38,11 @@ const SERVER = [
       SITE_CONFIG_PATH: '.e2e-data/site.json',
       CAPABILITIES_CACHE_PATH: '.e2e-data/caps.json',
       SEEN_SETLISTS_PATH: '.e2e-data/seen.json',
+      // Alle Tests kommen von EINER Adresse; unangemeldet zählen sie auf denselben Schlüssel. Mit den
+      // 600 Anfragen je 15 Minuten aus `apiEingang` scheiterten die letzten Tests, und von den 50
+      // Anmeldungen brauchte ein Lauf schon 45 (OSN N4b, 22.12.2026). In Produktion ignoriert.
+      API_LIMIT_TEST: '10000',
+      LOGIN_LIMIT_TEST: '1000',
     },
   },
   {

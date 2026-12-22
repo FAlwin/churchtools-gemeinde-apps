@@ -193,7 +193,7 @@ export function BildschirmEinrichten({
               ? 'Kopieren hat nicht geklappt – die Adresse ist markiert, bitte von Hand kopieren.'
               : mitSchluessel
                 ? 'Der Login-Token steckt in der kopierten Adresse (hier verdeckt). Gespeichert wird er nicht – beim Schließen ist er weg.'
-                : `Ohne Login-Token: ${SCHLUESSEL_PLATZHALTER} zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16.`}
+                : `Ohne Login-Token: ${SCHLUESSEL_PLATZHALTER} zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Rechte Nr. 16.`}
           </p>
         </div>
       </div>

@@ -146,12 +146,21 @@ describe('Wächter: Dienstplaner und Einrichtungs-Skripte', () => {
     expect(ps).toBe(BRUECKE_AKTUELL);
   });
 
-  it('die Zeilen für Mac und Windows stehen wörtlich in der Anleitung (docs/betrieb/DIENSTPLANER.md)', () => {
-    const doku = lies('../../docs/betrieb/DIENSTPLANER.md')
-      .split('\n')
-      .map((z) => z.trim());
-    expect(doku).toContain(EINRICHT_ZEILE.mac);
-    expect(doku).toContain(EINRICHT_ZEILE.windows);
+  it('die Zeilen für Mac und Windows stehen wörtlich in der Anleitung (docs/betrieb/PROPRESENTER.md) – und nur dort', () => {
+    const zeilen = (datei: string) =>
+      lies(datei)
+        .split('\n')
+        .map((z) => z.trim());
+    const doku = zeilen('../../docs/betrieb/PROPRESENTER.md');
+    for (const z of [EINRICHT_ZEILE.mac, EINRICHT_ZEILE.windows]) {
+      expect(doku.filter((x) => x === z)).toHaveLength(1);
+      // Eine zweite Kopie in DIENSTPLANER.md würde beim nächsten Umbau auseinanderlaufen.
+      expect(zeilen('../../docs/betrieb/DIENSTPLANER.md')).not.toContain(z);
+    }
+  });
+
+  it('der Link zeigt auf PROPRESENTER.md', () => {
+    expect(BRUECKE_ANLEITUNG).toMatch(/\/docs\/betrieb\/PROPRESENTER\.md$/);
   });
 
   it('der Link zur Anleitung zeigt auf eine Datei, die es gibt', () => {

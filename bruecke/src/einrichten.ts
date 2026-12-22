@@ -168,7 +168,7 @@ export function einrichten(u: EinrichtenUmgebung) {
       throw fehler('Die Anmeldung ist nicht abgeschlossen – bitte noch einmal.');
     if (res.status === 403) {
       throw fehler(
-        'ChurchTools gibt diesem Konto seinen Anmelde-Schlüssel nicht heraus (keine Berechtigung) – siehe Anleitung, Schritt 14.',
+        'ChurchTools gibt diesem Konto seinen Anmelde-Schlüssel nicht heraus (keine Berechtigung) – siehe Anleitung, Rechte Nr. 14.',
       );
     }
     if (!res.ok) throw fehler(`Anmelde-Schlüssel nicht erhalten (HTTP ${res.status}).`);

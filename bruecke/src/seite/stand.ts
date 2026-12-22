@@ -64,7 +64,7 @@ export function standZeilen(b: BetriebStand, zone: string): StandZeile[] {
   if (r.ablageFehlt) {
     zeilen.push({
       titel: 'Dienstplaner',
-      text: 'Die Ablage „Dienstplaner: ProPresenter“ ist für dieses Konto nicht zu sehen. Anlegen bzw. Rechte geben: Anleitung, Schritt 14.',
+      text: 'Die Ablage „Dienstplaner: ProPresenter“ ist für dieses Konto nicht zu sehen. Anlegen bzw. Rechte geben: Anleitung, Rechte Nr. 14.',
       etikett: { text: 'fehlt', farbe: 'gelb' },
     });
     return zeilen;

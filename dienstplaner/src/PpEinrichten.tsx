@@ -26,7 +26,7 @@ import {
 } from './propresenterTexte';
 import styles from './PpEinrichten.module.scss';
 
-/** Der Link zur Anleitung (bis A17-6e der Abschnitt in `DIENSTPLANER.md`). */
+/** Der Link zur Anleitung (`docs/betrieb/PROPRESENTER.md`, Adresse in `BRUECKE_ANLEITUNG`). */
 export function AnleitungLink() {
   return (
     <a className={styles.link} href={BRUECKE_ANLEITUNG} target="_blank" rel="noopener noreferrer">

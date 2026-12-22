@@ -6,8 +6,10 @@
 
 const CHROM = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
-/** b-Tonarten auf Halbton-Index abbilden (Db = C#, …). */
-const FLATMAP: Record<string, number> = {
+/** Die zweiten Namen eines Halbtons (Db = C#, E# = F, Cb = B …) – zusammen mit `CHROM` jeder Ton `[A-G][#b]?`. */
+const ZWEITNAMEN: Record<string, number> = {
+  'E#': 5,
+  'B#': 0,
   Db: 1,
   Eb: 3,
   Fb: 4,
@@ -23,7 +25,7 @@ const FLATSET = new Set([1, 3, 6, 8, 10]);
 /** Notenname → Halbton-Index (0–11). -1, wenn unbekannt. */
 function noteToIndex(note: string): number {
   const i = CHROM.indexOf(note as (typeof CHROM)[number]);
-  return i !== -1 ? i : (FLATMAP[note] ?? -1);
+  return i !== -1 ? i : (ZWEITNAMEN[note] ?? -1);
 }
 
 /** Halbton-Index → Notenname. `flat` wählt b-Schreibweise. */
@@ -49,7 +51,12 @@ export function transposeChord(chord: string, semitones: number, flat = false): 
   if (!t) return chord;
   const rootIndex = noteToIndex(t.grund);
   if (rootIndex === -1) return chord;
-  const bass = t.bass ? '/' + indexToNote(noteToIndex(t.bass) + semitones, flat) : '';
+  let bass = '';
+  if (t.bass) {
+    // Reine Absicherung: Ein Bass ohne Halbton bliebe stehen – mit -1 gerechnet würde er still zu C.
+    const bassIndex = noteToIndex(t.bass);
+    bass = '/' + (bassIndex === -1 ? t.bass : indexToNote(bassIndex + semitones, flat));
+  }
   return indexToNote(rootIndex + semitones, flat) + t.art + bass;
 }
 

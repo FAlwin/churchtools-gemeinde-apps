@@ -482,10 +482,12 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 2. Liedansicht **Scrollen**: „leise!“ steht an allen drei Chorussen, jeweils mit dem kleinen Kettenglied.
 3. Aussehen → Schrift **A+** dreimal: „leise!“ bleibt neben der ersten Zeile jedes Chorus (die Notiz selbst wird
    nicht größer).
-4. Eine Notiz in **„Nur Text“** an einen Teil setzen, zurück auf „Akkorde & Text“, Scrollen: Sie steht beim selben Teil.
+4. Liedansicht **Blättern**, „Nur Text“: eine Notiz an einen Teil setzen. Zurück auf „Akkorde & Text“, Liedansicht
+   **Scrollen**: Sie steht beim selben Teil. _(Auf der Rolle gesetzte Notizen bekommen erst mit N4b einen Anker.)_
 5. „Notizen von …“ einer anderen Person ansehen (ohne Zusammenführen): Die eigenen Notizen sind auf der Rolle weg.
-6. Stift einschalten (bis N4b): Notizen stehen an ihrer gespeicherten Stelle, Wiederholungen fehlen beim Malen – nach
-   dem Ausschalten wieder am Teil. _(Wird mit N4b anders.)_
+6. Stift einschalten (bis N4b): Notizen stehen an ihrer gespeicherten Stelle, Wiederholungen und Notizen aus der
+   anderen Darstellung fehlen beim Malen – nach dem Ausschalten wieder am Teil, der Anker bleibt. _(Wird mit N4b
+   anders.)_
 
 <details><summary>Technisches</summary>
 

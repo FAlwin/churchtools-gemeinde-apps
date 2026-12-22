@@ -105,6 +105,8 @@ interface ScrollDeckProps {
   dunkel?: boolean;
 }
 
+const OHNE_NOTIZLAGE = (): NotizLage | null => null;
+
 /**
  * **Scroll-Modus** (#551, Dev-Stammtisch 14.10.2026): alle Seiten des Ablaufs untereinander, jede in
  * voller Breite – auch quer am iPad, dort wird die Schrift dadurch deutlich größer als im 2-up.
@@ -118,8 +120,6 @@ interface ScrollDeckProps {
  * Speicher: Nur Seiten in der Nähe des Bildschirms bekommen eine Leinwand; weiter entfernte werden
  * freigegeben. Zwanzig Seiten in voller Auflösung gleichzeitig wären auf älteren iPads zu viel.
  */
-const OHNE_NOTIZLAGE = (): NotizLage | null => null;
-
 export function ScrollDeck({
   pages,
   loading,
@@ -628,11 +628,7 @@ function ScrollSeite({
   );
   // Notizen am Teil (OSN N4): als Zeichenkette in die Abhängigkeiten – `notizLage` ist je Render ein neues Objekt.
   const nlSig = notizLage
-    ? [
-        notizLage.songId,
-        notizLage.ziel.lage,
-        ...notizLage.praefixe.map((x) => `${+x.eigeneEbene}${x.praefix}`),
-      ].join('\u0001')
+    ? JSON.stringify([notizLage.songId, notizLage.ziel.lage, notizLage.praefixe])
     : '';
   /**
    * Die eigenen Notizen je A4-Seite, wie das Blättern sie verteilt (Anker, jede Wiederholung, andere Darstellung) – in
@@ -640,12 +636,8 @@ function ScrollSeite({
    */
   const verteilt = useMemo(() => {
     if (!nlSig || !abbildung) return null;
-    const [songId, lage, ...rest] = nlSig.split('\u0001');
-    const nl: NotizLage = {
-      songId: Number(songId),
-      ziel: { satz: abbildung.a4, lage, seite: 0 },
-      praefixe: rest.map((x) => ({ eigeneEbene: x[0] === '1', praefix: x.slice(1) })),
-    };
+    const [songId, lage, praefixe] = JSON.parse(nlSig) as [number, string, NotizLage['praefixe']];
+    const nl: NotizLage = { songId, ziel: { satz: abbildung.a4, lage, seite: 0 }, praefixe };
     return verteilenAufRolle(textQuellen(nl, new Map()), nl.ziel, (i) => seiten[i]?.own ?? null);
     // syncTick ist das Signal, dass sich der Speicher geändert hat.
     // eslint-disable-next-line react-hooks/exhaustive-deps

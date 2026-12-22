@@ -94,7 +94,7 @@ export function fremdeTexte(
   fremdKey: string | null,
   ziel: Seitenlage | null,
   seitenVon: (praefix: string) => number[] = seitenMitTexten,
-): AnnotationText[] {
+): (AnnotationText & { herkunft?: string })[] {
   if (!fremdKey) return [];
   const m = ziel ? /^(.*\D)\d+$/.exec(fremdKey) : null;
   if (!ziel || !m) return readPageTexts<AnnotationText>(fremdKey);

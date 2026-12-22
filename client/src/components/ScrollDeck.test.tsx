@@ -689,6 +689,26 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     expect((h / w) * PAGE_W).toBeGreaterThan(abb.rolle.hoehe + 10);
   });
 
+  it('Team-Notizen (N6): die Rolle wächst auch für eine fremde Notiz, die unter einer anderen Seite liegt', async () => {
+    const abb = lied(teil('Vers 1', 2));
+    const s0 = abb.a4.stuecke[0];
+    const fx = 0.5;
+    const fy = (s0.y1 + 60) / PAGE_H; // weit unter dem einzigen Teil
+    const anker = textZuAnker(abb.a4, 0, fx, fy, 'L-alt')!;
+    // Gespeichert unter Seite 4 (das Lied war früher länger) – die rohe Messung von `fremd_0` sieht sie nicht.
+    localStorage.setItem(
+      textSchluessel('fremd_3'),
+      JSON.stringify([{ id: 9, fx, fy, text: 'fremd unten', color: '#000', sizeCqh: 2, anker }]),
+    );
+    rolleZeigen(abb, 'L', { own: false, fremd: true });
+    const el = await screen.findByText('fremd unten');
+    const box = el.closest('[style*="aspect-ratio"]') as HTMLElement;
+    await vi.waitFor(() => {
+      const [w, h] = box.style.aspectRatio.split('/').map((x) => parseFloat(x));
+      expect((h / w) * PAGE_W).toBeGreaterThan(abb.rolle.hoehe + 10);
+    });
+  });
+
   it('beim Malen (N4b): die Mal-Ebene zeigt eine Notiz am Teil, genau einmal – auch wenn sie gespeichert in einer Lücke steht', async () => {
     // Gesucht: eine Notiz, die gespeichert in einer Lücke steht, am Teil aber in einem Kern. Bis N4b fehlte sie beim Malen.
     const alt = lied(SECHS).a4;

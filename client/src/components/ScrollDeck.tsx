@@ -816,7 +816,8 @@ function ScrollSeite({
         // Fremde Notizen mit Anker an ihrem Teil wie die eigenen (OSN N6).
         const fremd = fremdeTexte(x.over, nl ? { ...nl.ziel, seite } : null).map((t) => ({
           t,
-          schluessel: `${seite}f#${t.id}`,
+          // Mit Herkunft wie bei den eigenen: Seit N6 kommen fremde Texte einer Seite auch aus anderen Seiten.
+          schluessel: `${seite}f#${t.herkunft ?? ''}#${t.id}`,
         }));
         // Beim Malen stehen die eigenen Notizen alle in der Mal-Ebene (OSN N4b) – hier nur die fremden.
         const eigen = bearbeiten

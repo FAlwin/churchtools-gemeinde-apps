@@ -369,8 +369,8 @@ Vor dem Teilen zeigt das Fenster die Seiten; „Herunterladen" speichert ohne Te
 9. Ein Ablauf **ohne Lieder** → „Teilen“ ist trotzdem da und öffnet gleich das Termin-Blatt (ohne Wahl oben).
 10. **Notizen am Teil (OSN N6):** Im Lied eine Text-Notiz in einen späteren Teil setzen, eine zweite in einen Chorus
     mit **Kettenglied** („Bei jedem Chorus“). Dann **A+** (größere Schrift), sodass der Teil auf eine andere Seite rutscht,
-    und wieder **A−** zurück auf die Ausgangsgröße. **Als PDF teilen** mit **Meine Anmerkungen**: Die erste Notiz steht am
-    Teil, die zweite an **jedem** Chorus – genau wie im Liedblatt.
+    und **so lassen**. **Als PDF teilen** mit **Meine Anmerkungen**: Die erste Notiz steht am Teil (auf der neuen Seite),
+    die zweite an **jedem** Chorus – genau wie im Liedblatt. Danach die Schrift wieder zurückstellen.
 
 <details><summary>Technisches</summary>
 

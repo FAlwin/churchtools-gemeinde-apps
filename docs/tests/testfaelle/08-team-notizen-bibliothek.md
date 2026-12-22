@@ -26,7 +26,7 @@ und Schriftgröße übernommen – **deine Tonart und dein Kapo bleiben aber dei
 - **Priorität:** hoch
 - **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/services/teamNotes.ts`, `client/src/utils/teilQuellen.ts`, `client/src/services/annotations.ts`, `client/src/components/PageTextLayer.tsx`, `client/src/utils/annotationKeys.ts`, `client/src/utils/strokes.ts`, `client/src/components/ChartTeamNotesBars.tsx`
 - **Automatisiert:** teilweise – `client/src/services/annotations.keys.test.ts`, `client/src/utils/strokes.test.ts`,
-  `client/src/utils/notizenTeilen.test.ts` (fremde Notizen am Teil), `client/src/components/ScrollDeck.test.tsx` (Rolle),
+  `client/src/utils/notizenTeilen.test.ts` (fremde Notizen am Teil), `client/src/components/ScrollDeck.test.tsx` (Rolle), `client/src/components/PageDeck.fremd.test.tsx` (Blättern; der Wisch-Streifen nur von Hand),
   `client/src/services/annotations.kopieren.test.ts` (Übernehmen behält den Anker)
 - **Historie:** #124, OSN N6 22.12.2026 (fremde Notizen am Teil)
 

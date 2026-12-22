@@ -16,13 +16,19 @@ und Schriftgröße übernommen – **deine Tonart und dein Kapo bleiben aber dei
 4. **Zusammenführen** einschalten und hinschauen.
 5. **Übernehmen** tippen.
 6. Oben auf den Liedtitel tippen und Tonart und Kapo prüfen.
+7. **Notizen am Teil (OSN N6):** Das zweite Konto setzt eine Text-Notiz in einen späteren Teil und stellt danach seine
+   Schrift größer, sodass der Teil auf eine andere Seite rutscht. Ansehen: Die Notiz steht **am Teil**, so wie das zweite
+   Konto sie sieht – beim Blättern und beim Scrollen. Nach **Übernehmen** bleibt sie am Teil, auch wenn du danach deine
+   Schrift änderst. Das Blatt erscheint beim Ansehen weiter im Layout der anderen Person (bis N7).
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/services/teamNotes.ts`, `client/src/components/PageTextLayer.tsx`, `client/src/utils/annotationKeys.ts`, `client/src/utils/strokes.ts`, `client/src/components/ChartTeamNotesBars.tsx`
-- **Automatisiert:** teilweise – `client/src/services/annotations.keys.test.ts`, `client/src/utils/strokes.test.ts`
-- **Historie:** #124
+- **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/services/teamNotes.ts`, `client/src/utils/teilQuellen.ts`, `client/src/services/annotations.ts`, `client/src/components/PageTextLayer.tsx`, `client/src/utils/annotationKeys.ts`, `client/src/utils/strokes.ts`, `client/src/components/ChartTeamNotesBars.tsx`
+- **Automatisiert:** teilweise – `client/src/services/annotations.keys.test.ts`, `client/src/utils/strokes.test.ts`,
+  `client/src/utils/notizenTeilen.test.ts` (fremde Notizen am Teil), `client/src/components/ScrollDeck.test.tsx` (Rolle),
+  `client/src/services/annotations.kopieren.test.ts` (Übernehmen behält den Anker)
+- **Historie:** #124, OSN N6 22.12.2026 (fremde Notizen am Teil)
 
 </details>
 

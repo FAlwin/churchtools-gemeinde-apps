@@ -8,6 +8,8 @@ import {
   type AblaufEintrag,
 } from './ablaufPdf';
 import { setLsSong } from './songVersions';
+import { lageStempel, satzplaene } from '@ui/lied/chordPdf';
+import { blattSignatur } from './blattSignatur';
 
 /**
  * Den Ablauf als EIN PDF teilen – jedes Lied so, wie es angezeigt wird (07.10.2026). Anlass: Bei einer
@@ -116,6 +118,43 @@ describe('ablaufPdfBauen – mit Anmerkungen', () => {
       'chord lied1 a11 original s0 datei- lyrfalse',
       'doc lied2 a22 original s0 datei32 lyrfalse',
       'doc lied2 a22 original s1 datei32 lyrfalse',
+    ]);
+  });
+
+  it('Akkord-Seiten tragen Satzplan und Stempel wie im Liedblatt – je Lied ab Seite 0 (OSN N6)', async () => {
+    const lang = song({
+      id: 1,
+      chordpro: Array.from({ length: 6 }, (_, n) =>
+        [
+          `{comment: Vers ${n + 1}}`,
+          ...Array.from({ length: 8 }, () => '[C]Zeile mit [G]Text'),
+        ].join('\n'),
+      ).join('\n'),
+    });
+    const kurz = song({ id: 2 });
+    const opts = { fontPt: 14 };
+    const gefragt: { song: number; seite: number; seiten?: number; lage?: string }[] = [];
+    await ablaufPdfBauen([akkorde(lang), akkorde(kurz)], {
+      ladeSeiten: async () => [],
+      akkordOpts: () => opts,
+      ebene: async (s) => {
+        gefragt.push({ song: s.songId, seite: s.localPage, seiten: s.satz?.seiten, lage: s.lage });
+        return null;
+      },
+    });
+    const erwartet = (x: SetlistSong) => ({
+      seiten: satzplaene(x, {}).a4.seiten,
+      lage: lageStempel({}, blattSignatur([{ ...x, versions: [] }])),
+    });
+    // `akkorde()` gibt die Optionen des Eintrags ({}), nicht `akkordOpts`.
+    expect(erwartet(lang).seiten).toBeGreaterThan(1);
+    expect(gefragt).toEqual([
+      ...Array.from({ length: erwartet(lang).seiten }, (_, i) => ({
+        song: 1,
+        seite: i,
+        ...erwartet(lang),
+      })),
+      { song: 2, seite: 0, ...erwartet(kurz) },
     ]);
   });
 

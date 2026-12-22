@@ -1,6 +1,12 @@
 import type { AnnotationText } from '@shared/types/index';
 import { readPageTexts, textSchluessel } from './annotationKeys';
-import { festmachen, type ListenAenderung, type Seitenlage, type TextQuelle } from './teilNotizen';
+import {
+  festmachen,
+  verteilen,
+  type ListenAenderung,
+  type Seitenlage,
+  type TextQuelle,
+} from './teilNotizen';
 
 /**
  * **Wo die Texte eines Lieds liegen** (OSN N3): die Seiten-Schlüssel einer Ebene im Gerät – gefunden über ihren
@@ -72,4 +78,26 @@ export function festmachenAuf(
   if (!eigen) return;
   const ziel = { ...nl.ziel, seite };
   schreiben(eigen.praefix + seite, (liste) => festmachen(liste, ziel) ?? liste);
+}
+
+/**
+ * **Fremde Notizen (Team-Notizen) auf einer Seite** (OSN N6): dieselbe Verteilung wie bei den eigenen – verankerte
+ * Notizen der anderen Person stehen an ihrem Teil, „bei jedem Chorus“ an jedem, auch wenn sie auf einer anderen Seite
+ * gespeichert sind. Ohne Lage (Dokument, kein Satzplan) oder ohne Seitenzahl im Schlüssel die Texte unter `fremdKey`,
+ * wie bisher. Angesehen wird nur die gewählte Ebene der anderen Person (dieselbe, die „Übernehmen“ kopiert) – nie die
+ * andere Darstellung. Liest nur.
+ *
+ * Bis N7 sieht man die Seite im Layout der anderen Person (`effSettings`, Alwin 22.12.2026) – stimmt ihr Stempel, bleibt
+ * jede Notiz bitgleich an ihrem `fx`/`fy`.
+ */
+export function fremdeTexte(
+  fremdKey: string | null,
+  ziel: Seitenlage | null,
+  seitenVon: (praefix: string) => number[] = seitenMitTexten,
+): AnnotationText[] {
+  if (!fremdKey) return [];
+  const m = ziel ? /^(.*\D)\d+$/.exec(fremdKey) : null;
+  if (!ziel || !m) return readPageTexts<AnnotationText>(fremdKey);
+  const nl: NotizLage = { songId: 0, ziel, praefixe: [{ praefix: m[1], eigeneEbene: true }] };
+  return verteilen(textQuellen(nl, new Map(), seitenVon), ziel, null);
 }

@@ -22,7 +22,13 @@ import {
   type AngezeigterText,
   type ListenAenderung,
 } from '../utils/teilNotizen';
-import { festmachenAuf, seitenMitTexten, textQuellen, type NotizLage } from '../utils/teilQuellen';
+import {
+  festmachenAuf,
+  fremdeTexte,
+  seitenMitTexten,
+  textQuellen,
+  type NotizLage,
+} from '../utils/teilQuellen';
 import { texteAendern } from '../utils/texteSchreiben';
 import { pushField } from '../services/annotations';
 import { useTextEingabe } from '../hooks/useTextEingabe';
@@ -333,13 +339,21 @@ export function PageDeck({
   // bliebe nach einem Server-Sync der alte Text-Stand stehen. Bewusst KEIN `useState`+`useEffect`:
   // das ergäbe einen Render mit noch altem Stand → beim Blättern blitzt der Text der Vorseite auf
   // (dieselbe Klasse Fehler wie #113).
+  // Fremde Notizen mit Anker stehen an ihrem Teil wie die eigenen (OSN N6, `fremdeTexte`). Die Lagen als einzelne Werte:
+  // `notizLageFor` baut je Render neue Objekte, Satzplan und Stempel selbst bleiben gleich.
+  const [zielA, zielB] = [lagen[0]?.ziel, lagen[1]?.ziel];
+  const [satzA, lageA, seiteA] = [zielA?.satz, zielA?.lage, zielA?.seite ?? 0];
+  const [satzB, lageB, seiteB] = [zielB?.satz, zielB?.lage, zielB?.seite ?? 0];
   const overlayTexts: PageTextObj[][] = useMemo(() => {
     const out: PageTextObj[][] = [[], []];
     if (loading) return out;
-    for (let j = 0; j < 2; j++) out[j] = readPageTexts<PageTextObj>(overKeys[j]);
+    const ziel = (satz: typeof satzA, lage: typeof lageA, seite: number) =>
+      satz && lage !== undefined ? { satz, lage, seite } : null;
+    out[0] = fremdeTexte(overKeys[0], ziel(satzA, lageA, seiteA));
+    out[1] = fremdeTexte(overKeys[1], ziel(satzB, lageB, seiteB));
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overKeys, syncTick, loading]);
+  }, [overKeys, syncTick, loading, satzA, lageA, seiteA, satzB, lageB, seiteB]);
 
   // ── Striche zeichnen (Stift/Marker/Radierer) – Engine ausgelagert in usePointerStrokes ──
   const { strokeDown, strokeMove, strokeUp } = usePointerStrokes({
@@ -446,7 +460,7 @@ export function PageDeck({
         }
       });
       const [fremd, eigen] = keys;
-      if (fremd) texts.push(...readPageTexts<PageTextObj>(fremd));
+      if (fremd) texts.push(...fremdeTexte(fremd, notizLageFor(p)?.ziel ?? null));
       // Eigene Texte wie auf der Seite selbst – gewanderte Notizen stehen schon im Streifen an ihrer Stelle (OSN N3).
       if (eigen)
         texts.push(...(anzeigeFuer(p, notizLageFor(p)) ?? readPageTexts<PageTextObj>(eigen)));

@@ -83,6 +83,15 @@ describe('anmerkungenKopieren', () => {
     expect(texte(NACH)[0].fy).toBe(0.8);
   });
 
+  it('Teil-Anker: ohne Blattmaß (Team-Import) bleibt er, mit Blattmaß (andere Version/Datei) fällt er weg (OSN N6)', async () => {
+    const anker = { teil: 2, vorkommen: 1, dy: 0.4, dx: 0.1, lage: 'L', jedeWiederholung: true };
+    localStorage.setItem(textSchluessel(VON), JSON.stringify([{ ...text(1), anker }]));
+    await anmerkungenKopieren([{ von: VON, nach: NACH }], 'ersetzen', undefined, werkzeug);
+    expect(texte(NACH)[0]).toMatchObject({ anker });
+    await anmerkungenKopieren([{ von: VON, nach: NACH }], 'ersetzen', BLATT, werkzeug);
+    expect(texte(NACH)[0]).not.toHaveProperty('anker');
+  });
+
   it('„Dazulegen“ lässt die eigenen stehen und gibt neuen Texten neue IDs', async () => {
     localStorage.setItem(VON, 'IHRE');
     localStorage.setItem(textSchluessel(VON), JSON.stringify([text(1)]));

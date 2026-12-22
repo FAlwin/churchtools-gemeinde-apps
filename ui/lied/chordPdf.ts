@@ -100,6 +100,17 @@ function leeresProtokoll(): Protokoll {
   return { hoehe: 0, stuecke: [], weiterschalten: [], kopfEnde: 0, spalten: 1, seiten: 1 };
 }
 
+/**
+ * **Ein Lied auf A4 ins Dokument `doc` setzen und seinen Satzplan zurückgeben** (OSN N6) – EINE Stelle für den
+ * Seitenstrom des Liedblatts und das geteilte PDF, damit beide dieselben Teil-Lagen kennen.
+ */
+export function a4Setzen(song: ChordPdfSong, opts: ChordPdfOptions, doc: jsPDF): Satzplan {
+  const protokoll = leeresProtokoll();
+  generateChordPdf(song, { ...opts, rolle: false }, doc, protokoll);
+  const { hoehe: _hoehe, ...plan } = protokoll;
+  return plan;
+}
+
 /** Von einem Trennbalken auf der Rolle bis zum nächsten Teil: Balken und Luft darunter (OS2). */
 const UEBER_DEM_TEIL = TRENNBALKEN + TEIL_LUFT_OBEN;
 
@@ -1008,8 +1019,6 @@ export function generateSetlistPdfWithOwners(
   songs.forEach((song, si) => {
     const opts = optsFor(song);
     let abbildung: Abbildung | undefined;
-    // Beim Blättern schreibt derselbe Satz seinen Plan mit (kein zweites Setzen); die Rolle hat ihn schon.
-    let a4: Protokoll | undefined;
     // Jede Seite bekommt ihr Format ausdrücklich: `addPage()` ohne Angabe nimmt das der VORIGEN Seite
     // (nachgemessen 17.10.2026) – nach einer Rolle wäre das nächste A4-Blatt sonst so lang wie sie.
     if (opts.rolle) {
@@ -1020,15 +1029,12 @@ export function generateSetlistPdfWithOwners(
     } else {
       if (d) d.addPage('a4', 'p');
       else d = neuesA4();
-      a4 = leeresProtokoll();
     }
     const before = d.getNumberOfPages();
-    generateChordPdf(song, opts, d, a4);
+    // Beim Blättern schreibt derselbe Satz seinen Plan mit (kein zweites Setzen); die Rolle hat ihn schon.
     let satz: Satzplan | undefined = abbildung?.a4;
-    if (a4) {
-      const { hoehe: _hoehe, ...plan } = a4;
-      satz = plan;
-    }
+    if (abbildung) generateChordPdf(song, opts, d);
+    else satz = a4Setzen(song, opts, d);
     const after = d.getNumberOfPages();
     const versionKey = song.versionKey ?? 'original';
     const lage = inhaltFor ? lageStempel(opts, inhaltFor(song)) : undefined;

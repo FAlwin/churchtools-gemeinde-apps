@@ -230,7 +230,25 @@ function notizPraefixe(
   published: Record<number, SongSettings>,
   live: Record<number, SongSettings>,
 ): NotizLage['praefixe'] {
-  const lyr = isLyricsOnlyFor(o.songId, published, live);
+  return notizPraefixeFuer(o, isLyricsOnlyFor(o.songId, published, live));
+}
+
+/**
+ * **Lage einer gesetzten Akkord-Seite außerhalb des Liedblatts** (OSN N6, „Als PDF teilen“): dieselbe Regel wie
+ * `notizLageFuer`, nur mit der Darstellung (`lyr`) direkt – das geteilte PDF hat keinen Schnappschuss. `null` für
+ * Dokumente, die Rolle und Seiten ohne Satzplan oder Stempel.
+ */
+export function notizLageSeite(o: StreamOwner, lyr: boolean): NotizLage | null {
+  if (o.kind !== 'chord' || o.abbildung || !o.satz || o.lage === undefined) return null;
+  return {
+    songId: o.songId,
+    ziel: { satz: o.satz, lage: o.lage, seite: o.localPage },
+    praefixe: notizPraefixeFuer(o, lyr),
+  };
+}
+
+/** Die Präfixe beider Darstellungen eines Lieds bei bekannter Darstellung `lyr` – die eigene zuerst. */
+function notizPraefixeFuer(o: StreamOwner, lyr: boolean): NotizLage['praefixe'] {
   const praefix = (l: boolean) =>
     ANNO_DRAW_NS + levelPrefix(o.songId, o.versionKey, l, o.arrangementId);
   return [

@@ -2,6 +2,10 @@ import type { PageTextObj } from '../hooks/usePageDraw';
 import type { AnmerkungsEbene } from './ablaufPdf';
 import { readPageTexts } from './annotationKeys';
 import { drawKeyForOwner } from './streamKeys';
+import { notizLageSeite } from './chartPageKeys';
+import { textQuellen } from './teilQuellen';
+import { verteilen } from './teilNotizen';
+import type { StreamOwner } from './streamCompose';
 import { textStyleOf } from './textObjStyle';
 
 /**
@@ -9,7 +13,8 @@ import { textStyleOf } from './textObjStyle';
  * 07.10.2026: „zum Üben digital, beim Auftritt Blätter").
  *
  * Gelesen wird, was das Liedblatt zeigt: die Striche (PNG unter dem Seitenschlüssel) und die Texte
- * (`<Schlüssel>_text`). Gezeichnet wird so wie auf dem Bildschirm (`PageTextLayer`, `.textObj`):
+ * (`<Schlüssel>_text`) – bei Akkord-Seiten mit Satzplan die Texte, die das Liedblatt dort zeigt (OSN N6: verankerte
+ * Notizen am Teil, auch aus anderen Seiten und der anderen Darstellung, „bei jedem Chorus“ an jedem). Gezeichnet wird so wie auf dem Bildschirm (`PageTextLayer`, `.textObj`):
  * linke obere Ecke bei `fx`/`fy`, Größe in Prozent der Seitenhöhe (`cqh`), Zeilenhöhe 1, die Format-
  * Vorgaben aus `textStyleOf` – nicht ein zweites Mal hingeschrieben. Nur EIGENE Anmerkungen: fremde
  * (Team-Notizen) gehören nicht in ein PDF, das man weitergibt.
@@ -63,9 +68,10 @@ export async function anmerkungAlsBild(
   schluessel: string,
   breite: number,
   hoehe: number,
+  alleTexte: readonly PageTextObj[] = readPageTexts<PageTextObj>(schluessel),
 ): Promise<string | null> {
   const striche = localStorage.getItem(schluessel);
-  const texte = readPageTexts<PageTextObj>(schluessel).filter((t) => t.text.trim() !== '');
+  const texte = alleTexte.filter((t) => t.text.trim() !== '');
   if (!striche && texte.length === 0) return null;
   const c = document.createElement('canvas');
   c.width = breite;
@@ -86,4 +92,19 @@ export async function anmerkungAlsBild(
  * Grammatik (siehe `annotationKeys.ts`, „FÜNF Stellen").
  */
 export const eigeneEbene: AnmerkungsEbene = (seite, lyricsOnly, breite, hoehe) =>
-  anmerkungAlsBild(drawKeyForOwner(seite, lyricsOnly), breite, hoehe);
+  anmerkungAlsBild(
+    drawKeyForOwner(seite, lyricsOnly),
+    breite,
+    hoehe,
+    texteDerSeite(seite, lyricsOnly),
+  );
+
+/**
+ * Die eigenen Texte, die auf dieser Seite stehen – über dieselbe Verteilung wie im Liedblatt (`verteilen`), wenn die
+ * Seite ihren Satz kennt; sonst (Dokument) die unter ihrem Schlüssel. Liest nur.
+ */
+export function texteDerSeite(seite: StreamOwner, lyricsOnly: boolean): PageTextObj[] {
+  const nl = notizLageSeite(seite, lyricsOnly);
+  if (!nl) return readPageTexts<PageTextObj>(drawKeyForOwner(seite, lyricsOnly));
+  return verteilen(textQuellen(nl, new Map()), nl.ziel, null);
+}

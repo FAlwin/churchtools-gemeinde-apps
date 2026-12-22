@@ -352,7 +352,9 @@ export async function anmerkungenKopieren(
       striche = eingepasst?.bild ?? null;
       if (eingepasst) mass = einpassMass(eingepasst.quelle, blatt);
     }
-    const texte = ihreTexte.map((t) => ({ ...textEinpassen(t, mass), id: neueId++ }));
+    // Ohne Blattmaß (Team-Notizen übernehmen): dasselbe Lied, dieselbe Ebene – nichts umzurechnen, der Teil-Anker
+    // bleibt (OSN N6). Mit Blattmaß (andere Version oder Datei) gilt er nicht, `textEinpassen` lässt ihn weg.
+    const texte = ihreTexte.map((t) => ({ ...(blatt ? textEinpassen(t, mass) : t), id: neueId++ }));
 
     const alteStriche = localStorage.getItem(nach);
     const alteTexteRoh = localStorage.getItem(textSchluessel(nach));

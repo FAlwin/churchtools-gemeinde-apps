@@ -7,7 +7,6 @@ import {
   type MutableRefObject,
 } from 'react';
 import { Icon } from '@ui/icons/icons';
-import type { PageTextObj } from '../hooks/usePageDraw';
 import type { DrawTool } from '../types/index';
 import { RollenMalen } from './RollenMalen';
 import { anmerkungenZeichnen } from '../utils/dunkelAnzeige';
@@ -15,7 +14,7 @@ import { useLatestRef } from '../hooks/useLatestRef';
 import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
 import { verteilen, verteilenAufRolle } from '../utils/teilNotizen';
-import { festmachenAuf, textQuellen, type NotizLage } from '../utils/teilQuellen';
+import { festmachenAuf, fremdeTexte, textQuellen, type NotizLage } from '../utils/teilQuellen';
 import { texteAendern } from '../utils/texteSchreiben';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { seiteInDerMitte, type ScrollPosition } from '../utils/scrollPosition';
@@ -740,7 +739,7 @@ function ScrollSeite({
         bilder.forEach((paar, seite) => {
           const striche = paar.filter((b): b is HTMLImageElement => !!b);
           const texte = [
-            ...readPageTexts<PageTextObj>(seiten[seite].over),
+            ...fremdeTexte(seiten[seite].over, nl ? { ...nl.ziel, seite } : null),
             ...(eigeneJeSeite[seite] ?? []),
           ];
           const bis = (q: Rechteck) =>
@@ -762,7 +761,7 @@ function ScrollSeite({
     return () => {
       aktuell = false;
     };
-  }, [liste, seiten, basisMm, syncTick, bearbeiten, eigeneJeSeite]);
+  }, [liste, seiten, basisMm, syncTick, bearbeiten, eigeneJeSeite, nl]);
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -814,9 +813,11 @@ function ScrollSeite({
   const texte = useMemo(
     () =>
       seiten.flatMap((x, seite) => {
-        const fremd = readPageTexts<PageTextObj>(x.over).map((t) => ({
+        // Fremde Notizen mit Anker an ihrem Teil wie die eigenen (OSN N6).
+        const fremd = fremdeTexte(x.over, nl ? { ...nl.ziel, seite } : null).map((t) => ({
           t,
-          schluessel: `${seite}f#${t.id}`,
+          // Mit Herkunft wie bei den eigenen: Seit N6 kommen fremde Texte einer Seite auch aus anderen Seiten.
+          schluessel: `${seite}f#${t.herkunft ?? ''}#${t.id}`,
         }));
         // Beim Malen stehen die eigenen Notizen alle in der Mal-Ebene (OSN N4b) – hier nur die fremden.
         const eigen = bearbeiten

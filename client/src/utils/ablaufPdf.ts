@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf';
 import type { SetlistSong, SongDocument } from '@shared/types/index';
 import { loadSettings } from './chartSettings';
-import { generateChordPdf, type ChordPdfOptions } from '@ui/lied/chordPdf';
+import { a4Setzen, lageStempel, type ChordPdfOptions } from '@ui/lied/chordPdf';
+import { blattSignatur } from './blattSignatur';
 import { selectedVersionKey, versionText } from './songVersions';
 import type { StreamOwner } from './streamCompose';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
@@ -158,11 +159,14 @@ export async function ablaufPdfBauen(
     neueSeite();
     const opts = quelle.art === 'akkorde' ? quelle.opts : mittel.akkordOpts(song);
     const erste = d.getNumberOfPages();
-    generateChordPdf(song, opts, d);
+    // Satzplan und Stempel wie im Liedblatt (`generateSetlistPdfWithOwners`): Verankerte Notizen stehen im PDF am Teil
+    // (OSN N6), auch wenn der Satz hier anders aussieht als beim Zeichnen.
+    const satz = a4Setzen(song, opts, d);
+    const lage = lageStempel(opts, blattSignatur([{ ...song, versions: [] }]));
     if (mittel.ebene) {
       for (let seite = erste; seite <= d.getNumberOfPages(); seite++) {
         const bild = await mittel.ebene(
-          besitzer('chord', seite - erste),
+          { ...besitzer('chord', seite - erste), satz, lage },
           !!opts.lyricsOnly,
           AKKORD_EBENE.breite,
           AKKORD_EBENE.hoehe,

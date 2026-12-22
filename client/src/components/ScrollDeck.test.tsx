@@ -539,6 +539,8 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     lage: string,
     p: {
       own?: boolean;
+      /** Angesehene fremde Notizen (Team-Notizen) unter `fremd_<i>`. */
+      fremd?: boolean;
       malen?: typeof MALEN;
       mitLage?: boolean;
       strict?: boolean;
@@ -565,7 +567,7 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
       anmerkungFuer: () => ({
         seiten: Array.from({ length: abbildung.a4.seiten }, (_, i) => ({
           own: p.own === false ? null : `song1_${i}`,
-          over: null,
+          over: p.fremd ? `fremd_${i}` : null,
         })),
         abbildung,
       }),
@@ -607,6 +609,27 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     const top = parseFloat(screen.getByText('am Teil').style.top);
     expect(top / 100).toBeCloseTo(erwartet.fy, 4);
     // Gegenprobe: an `fx`/`fy` der alten Seite stünde sie woanders.
+    const ohne = textAufRolle(t, liste, s, hoeheMm)!;
+    expect(Math.abs(ohne.fy - erwartet.fy)).toBeGreaterThan(0.01);
+  });
+
+  it('Team-Notizen (N6): eine verankerte fremde Notiz steht beim Teil – wie die eigenen', () => {
+    const alt = lied(SECHS).a4;
+    const gross = lied(SECHS, { fontPt: 16 });
+    const { seite: s, t } = notizIn(alt, 4, 'L-alt');
+    localStorage.setItem(textSchluessel(`fremd_${s}`), JSON.stringify([t]));
+    const { rolle, nl } = rolleZeigen(gross, 'L-gross', { own: false, fremd: true });
+    const liste = streifen(gross);
+    const hoeheMm = (PAGE_W * rolle.height) / rolle.width;
+    const quellen = [{ key: `fremd_${s}`, seite: s, eigeneEbene: true, texte: [t] }];
+    const erwartet = Array.from({ length: gross.a4.seiten }, (_, i) =>
+      verteilen(quellen, { ...nl.ziel, seite: i }, null).map((x) =>
+        textAufRolle(x, liste, i, hoeheMm),
+      ),
+    ).flat()[0]!;
+    const top = parseFloat(screen.getByText('am Teil').style.top);
+    expect(top / 100).toBeCloseTo(erwartet.fy, 4);
+    // Gegenprobe: roh an `fx`/`fy` ihrer Seite stünde sie woanders.
     const ohne = textAufRolle(t, liste, s, hoeheMm)!;
     expect(Math.abs(ohne.fy - erwartet.fy)).toBeGreaterThan(0.01);
   });
@@ -664,6 +687,26 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     const box = el.closest('[style*="aspect-ratio"]') as HTMLElement;
     const [w, h] = box.style.aspectRatio.split('/').map((x) => parseFloat(x));
     expect((h / w) * PAGE_W).toBeGreaterThan(abb.rolle.hoehe + 10);
+  });
+
+  it('Team-Notizen (N6): die Rolle wächst auch für eine fremde Notiz, die unter einer anderen Seite liegt', async () => {
+    const abb = lied(teil('Vers 1', 2));
+    const s0 = abb.a4.stuecke[0];
+    const fx = 0.5;
+    const fy = (s0.y1 + 60) / PAGE_H; // weit unter dem einzigen Teil
+    const anker = textZuAnker(abb.a4, 0, fx, fy, 'L-alt')!;
+    // Gespeichert unter Seite 4 (das Lied war früher länger) – die rohe Messung von `fremd_0` sieht sie nicht.
+    localStorage.setItem(
+      textSchluessel('fremd_3'),
+      JSON.stringify([{ id: 9, fx, fy, text: 'fremd unten', color: '#000', sizeCqh: 2, anker }]),
+    );
+    rolleZeigen(abb, 'L', { own: false, fremd: true });
+    const el = await screen.findByText('fremd unten');
+    const box = el.closest('[style*="aspect-ratio"]') as HTMLElement;
+    await vi.waitFor(() => {
+      const [w, h] = box.style.aspectRatio.split('/').map((x) => parseFloat(x));
+      expect((h / w) * PAGE_W).toBeGreaterThan(abb.rolle.hoehe + 10);
+    });
   });
 
   it('beim Malen (N4b): die Mal-Ebene zeigt eine Notiz am Teil, genau einmal – auch wenn sie gespeichert in einer Lücke steht', async () => {

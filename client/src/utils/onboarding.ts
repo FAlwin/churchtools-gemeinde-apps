@@ -87,6 +87,13 @@ export const HINT_VOLLBILD = 'hinweis-vollbild';
  * allen erneut gezeigt, auch in der Server-App, wo es den Knopf nicht gibt).
  */
 export const HINT_VOLLBILD_KNOPF = 'hinweis-vollbild-knopf';
+
+/**
+ * Einmaliger Hinweis am Kettenglied-Knopf (OSN N3b, Entwurf v3 – Alwin, 21.12.2026): „Übrigens: Diese Notiz kann auch
+ * automatisch bei jedem Chorus stehen.“ Erscheint, wenn der Knopf zum ersten Mal zu sehen ist (eine Notiz in einem
+ * Teil, der mehrmals vorkommt) – kein Tour-Schritt, denn den bräuchte nur, wer gerade so eine Notiz setzt.
+ */
+export const HINT_JEDE_WIEDERHOLUNG = 'hinweis-jede-wiederholung';
 // setlist-v2 (08.10.2026, v2.29.0): Teilen fragt jetzt nach den Anmerkungen und nimmt auch die PDFs aus
 // ChurchTools mit – der Schritt „Als PDF teilen" sagt es, und Bestandsnutzer sollen ihn einmal sehen.
 // v2.30.0 (08.10.2026): Text um Vorschau und Herunterladen ergänzt – bewusst OHNE neue Version: v2 ging

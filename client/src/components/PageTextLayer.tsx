@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import type { DrawTool } from '../types/index';
 import type { usePageDraw, PageTextObj, TextStyle } from '../hooks/usePageDraw';
 import { textObjStyle, textStyleOf } from '../utils/textObjStyle';
+import { Icon } from '@ui/icons/icons';
 import styles from './PageDeck.module.scss';
 
 /** Anmerkungs-Zustand einer Seite, wie ihn `usePageDraw` liefert. */
@@ -117,6 +118,13 @@ export function PageTextLayer({
               onPointerCancel={d.endDrag}
             >
               {o.text}
+              {/* „Bei jeder Wiederholung“ (OSN N3b): klein das Kettenglied am Rand – außerhalb des Textkastens, damit
+                  der Text an seiner Stelle bleibt. */}
+              {o.anker?.jedeWiederholung && (
+                <span className={styles.wiederholt} title="Bei jeder Wiederholung">
+                  <Icon name="kette" size={12} stroke={2.6} />
+                </span>
+              )}
               {/* Zieh-Knopf (Ecke unten rechts) am ausgewählten Text: Größe ändern. */}
               {o.id === d.selectedId && textTool && (
                 <span

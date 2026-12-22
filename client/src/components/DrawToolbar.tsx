@@ -9,6 +9,8 @@ import {
 import type { DrawTool } from '../types/index';
 import type { TextStyle, TextAlign } from '../hooks/usePageDraw';
 import { Icon } from '@ui/icons/icons';
+import { Coachmarks } from './Coachmarks';
+import { HINT_JEDE_WIEDERHOLUNG, isTourDone, markTourDone } from '../utils/onboarding';
 import styles from './DrawToolbar.module.scss';
 
 interface DrawToolbarProps {
@@ -48,7 +50,33 @@ interface DrawToolbarProps {
   /** Stil des AUSGEWÄHLTEN Textes + Setter (wirkt dann live auf diesen). */
   selectedStyle?: TextStyle;
   onSelectedStyle?: (patch: Partial<TextStyle>) => void;
+  /**
+   * „Bei jeder Wiederholung“ der ausgewählten Notiz (OSN N3b) – nur gesetzt, wenn ihr Teil mehrmals vorkommt. `text`
+   * ist das Stück „bei jedem Chorus“ aus `beiJedem`.
+   */
+  wiederholung?: { an: boolean; text: string } | null;
+  onWiederholung?: (an: boolean) => void;
 }
+
+/** Fett · Kursiv · Unterstrichen – ein Knopf je Format, das Zeichen zeigt die Wirkung. */
+const FORMATE: {
+  key: 'bold' | 'italic' | 'underline';
+  name: string;
+  zeichen: string;
+  stil: CSSProperties;
+}[] = [
+  { key: 'bold', name: 'Fett', zeichen: 'B', stil: { fontWeight: 800 } },
+  { key: 'italic', name: 'Kursiv', zeichen: 'I', stil: { fontStyle: 'italic', fontWeight: 600 } },
+  {
+    key: 'underline',
+    name: 'Unterstrichen',
+    zeichen: 'U',
+    stil: { textDecoration: 'underline', fontWeight: 600 },
+  },
+];
+
+/** „bei jedem Chorus zeigen“ → „Bei jedem Chorus zeigen“. */
+const grossAnfang = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Voreingestellte Strichstärken je Werkzeug (Canvas-Pixel bei Renderskala 2) – von fein bis
 // richtig dick (Marker/Radierer bis „Flächen-Format").
@@ -94,6 +122,8 @@ export function DrawToolbar({
   setTextStyle,
   selectedStyle,
   onSelectedStyle,
+  wiederholung = null,
+  onWiederholung,
 }: DrawToolbarProps) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const colorWrapRef = useRef<HTMLDivElement>(null);
@@ -162,6 +192,7 @@ export function DrawToolbar({
   // Aktuell „ausgeklapptes" Werkzeug (erneuter Tipp auf das aktive Werkzeug): bei Stift/Marker/
   // Radierer die Strichstärke, beim Text der Einstellungs-Balken.
   const [expandedTool, setExpandedTool] = useState<DrawTool | null>(null);
+  const [hinweisZeigen, setHinweisZeigen] = useState(() => !isTourDone(HINT_JEDE_WIEDERHOLUNG));
   const toolsRef = useRef<HTMLDivElement>(null);
 
   // Aktive Farbe/Größe: bei ausgewähltem Text dessen Werte, sonst die Voreinstellung.
@@ -395,45 +426,20 @@ export function DrawToolbar({
                   <span className={styles.sizeBtnLabel}>A+</span>
                 </button>
                 <div className={styles.vsep} />
-                <button
-                  className={`${styles.toolBtn}${activeStyle.bold ? ' ' + styles.on : ''}`}
-                  onClick={() => toggleFmt('bold')}
-                  title="Fett"
-                  aria-label="Fett"
-                  aria-pressed={activeStyle.bold}
-                >
-                  <span className={styles.fmtLabel} style={{ fontWeight: 800 }}>
-                    B
-                  </span>
-                </button>
-                <button
-                  className={`${styles.toolBtn}${activeStyle.italic ? ' ' + styles.on : ''}`}
-                  onClick={() => toggleFmt('italic')}
-                  title="Kursiv"
-                  aria-label="Kursiv"
-                  aria-pressed={activeStyle.italic}
-                >
-                  <span
-                    className={styles.fmtLabel}
-                    style={{ fontStyle: 'italic', fontWeight: 600 }}
+                {FORMATE.map((f) => (
+                  <button
+                    key={f.key}
+                    className={`${styles.toolBtn}${activeStyle[f.key] ? ' ' + styles.on : ''}`}
+                    onClick={() => toggleFmt(f.key)}
+                    title={f.name}
+                    aria-label={f.name}
+                    aria-pressed={activeStyle[f.key]}
                   >
-                    I
-                  </span>
-                </button>
-                <button
-                  className={`${styles.toolBtn}${activeStyle.underline ? ' ' + styles.on : ''}`}
-                  onClick={() => toggleFmt('underline')}
-                  title="Unterstrichen"
-                  aria-label="Unterstrichen"
-                  aria-pressed={activeStyle.underline}
-                >
-                  <span
-                    className={styles.fmtLabel}
-                    style={{ textDecoration: 'underline', fontWeight: 600 }}
-                  >
-                    U
-                  </span>
-                </button>
+                    <span className={styles.fmtLabel} style={f.stil}>
+                      {f.zeichen}
+                    </span>
+                  </button>
+                ))}
                 <div className={styles.vsep} />
                 {(['left', 'center', 'right'] as const).map((a) => (
                   <button
@@ -451,11 +457,44 @@ export function DrawToolbar({
                     <Icon name={`align-${a}`} size={19} stroke={2} />
                   </button>
                 ))}
+                {wiederholung && onWiederholung && (
+                  <>
+                    <div className={styles.vsep} />
+                    <button
+                      className={`${styles.toolBtn}${wiederholung.an ? ' ' + styles.on : ''}`}
+                      onClick={() => onWiederholung(!wiederholung.an)}
+                      title={grossAnfang(`${wiederholung.text} zeigen`)}
+                      aria-label={grossAnfang(`${wiederholung.text} zeigen`)}
+                      aria-pressed={wiederholung.an}
+                      data-tour="jede-wiederholung"
+                    >
+                      <Icon name="kette" size={19} stroke={2} />
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Einmal, wenn der Kettenglied-Knopf zum ersten Mal zu sehen ist (OSN N3b): derselbe Baustein wie die Touren. */}
+      {hinweisZeigen && wiederholung && expandedTool === 'text' && (
+        <Coachmarks
+          hinweis
+          steps={[
+            {
+              selector: '[data-tour="jede-wiederholung"]',
+              title: 'Übrigens',
+              body: `Diese Notiz kann auch automatisch ${wiederholung.text} stehen. Dafür diesen Knopf antippen.`,
+            },
+          ]}
+          onClose={() => {
+            markTourDone(HINT_JEDE_WIEDERHOLUNG);
+            setHinweisZeigen(false);
+          }}
+        />
+      )}
 
       {/* Aktionen */}
       <div className={styles.sep} />

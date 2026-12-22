@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AnnotationText } from '@shared/types/index';
+import type { AnnotationText, TeilAnker } from '@shared/types/index';
 import { pushField } from '../services/annotations';
 import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
@@ -59,6 +59,12 @@ export interface TextUmleitung {
   eigenerKey: string;
   schreiben: (key: string, f: ListenAenderung) => void;
 }
+
+/**
+ * Platzhalter, wenn eine Notiz noch keinen Anker hat und „bei jeder Wiederholung“ bekommt: `aenderungen` liest davon nur
+ * den Schalter und rechnet den Anker selbst (`nachAenderung`) – gespeichert wird er nie.
+ */
+const OHNE_ANKER: TeilAnker = { teil: -1, vorkommen: 0, dy: 0, dx: 0, lage: '' };
 
 type CanvasRef = React.MutableRefObject<HTMLCanvasElement | null>;
 type LayerRef = React.MutableRefObject<HTMLDivElement | null>;
@@ -326,6 +332,21 @@ export function usePageDraw(
   function setColor(id: number, color: string) {
     aendereAnzeige((prev) => prev.map((o) => (o.id === id ? { ...o, color } : o)));
   }
+  /**
+   * „Bei jeder Wiederholung“ ein/aus (OSN N3b) – nur mit Umleitung, denn nur dort gibt es Teile. Der Schalter geht am
+   * angezeigten Anker mit; `aenderungen` macht daraus den gespeicherten Anker (ohne Anker: einen neuen). Ein Schritt im
+   * Verlauf, weil Wiederholungen dazukommen oder verschwinden.
+   */
+  function setWiederholung(id: number, an: boolean) {
+    // Ohne Satzplan (`ziel`) gibt es keine Teile – und der Platzhalter-Anker landete sonst im Speicher.
+    if (!umleitung?.current?.ziel) return;
+    pushHistory();
+    aendereAnzeige((prev) =>
+      prev.map((o) =>
+        o.id === id ? { ...o, anker: { ...(o.anker ?? OHNE_ANKER), jedeWiederholung: an } } : o,
+      ),
+    );
+  }
   /** Absatz-Formatierung eines vorhandenen Textes ändern (wirkt live, wird automatisch gespeichert). */
   function setStyle(id: number, patch: Partial<TextStyle>) {
     aendereAnzeige((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
@@ -424,6 +445,7 @@ export function usePageDraw(
     deleteText,
     setColor,
     setStyle,
+    setWiederholung,
     resize,
     setSize,
     aendereTexte,

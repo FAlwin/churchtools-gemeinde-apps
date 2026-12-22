@@ -16,8 +16,10 @@ import type { DrawTool } from '../types/index';
 import { usePageDraw, type PageTextObj, type TextUmleitung } from '../hooks/usePageDraw';
 import type { AnnotationText } from '@shared/types/index';
 import {
+  beiJedem,
   festmachen,
   verteilen,
+  wiederholungFuer,
   type AngezeigterText,
   type ListenAenderung,
 } from '../utils/teilNotizen';
@@ -115,11 +117,14 @@ interface PageDeckProps {
    * Stand behält.
    */
   festmachenRef?: MutableRefObject<((songId: number) => void) | null>;
+  /** OSN N3b: Überschrift eines Teils (`original`) eines Lieds – für „bei jedem Chorus“; `null` = unbekannt. */
+  teilNameFor?: (songId: number, teil: number) => string | null;
 }
 
 // Stabiler Default für `viewKeyFor` (kein Ansehen).
 const NO_VIEW = (): string | null => null;
 const OHNE_LAGE = (): NotizLage | null => null;
+const OHNE_NAMEN = (): string | null => null;
 
 /**
  * Gemeinsame 2-Seiten-Engine für ChordPro-Strom (StreamView) UND hochgeladene PDFs/Bilder
@@ -166,6 +171,7 @@ export function PageDeck({
   dunkel = false,
   notizLageFor = OHNE_LAGE,
   festmachenRef,
+  teilNameFor = OHNE_NAMEN,
 }: PageDeckProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentRefs = useRefPair<HTMLCanvasElement>();
@@ -319,6 +325,14 @@ export function PageDeck({
   });
   const activeSlot = Math.max(0, Math.min(perView - 1, activePage - pageIndex));
   const activeDraw = draws[activeSlot];
+  // Kettenglied-Knopf (OSN N3b): nur, wenn der Teil der ausgewählten Notiz mehrmals vorkommt.
+  const aktivLage = lagen[activeSlot];
+  const ausgewaehlt = activeDraw.texts.find((o) => o.id === activeDraw.selectedId);
+  const wdh = aktivLage && ausgewaehlt ? wiederholungFuer(ausgewaehlt, aktivLage.ziel) : null;
+  const wiederholung =
+    aktivLage && wdh
+      ? { an: wdh.an, text: beiJedem(teilNameFor(aktivLage.songId, wdh.teil)) }
+      : null;
 
   // Texte des Overlay-Bereichs (nur lesend) je sichtbarem Slot – direkt aus localStorage.
   //
@@ -692,6 +706,7 @@ export function PageDeck({
           textStyle={textStyle}
           setTextStyle={setTextStyle}
           onClear={() => setConfirmClear(true)}
+          wiederholung={wiederholung}
         />
       )}
 

@@ -90,4 +90,13 @@ describe('usePageDraw mit Umleitung (OSN N3)', () => {
     act(() => result.current.undo());
     expect(speicher[FREMD]).toEqual([t]);
   });
+
+  it('„bei jeder Wiederholung“ ohne Satzplan: nichts geschrieben, kein Platzhalter-Anker (N3b)', () => {
+    const t = gespeichert(1, 'leise');
+    const speicher = { [FREMD]: [t] };
+    const { result, schreiben } = aufbau([zeige(t, FREMD)], speicher);
+    act(() => result.current.setWiederholung(1, true));
+    expect(schreiben).not.toHaveBeenCalled();
+    expect(speicher[FREMD]).toEqual([t]);
+  });
 });

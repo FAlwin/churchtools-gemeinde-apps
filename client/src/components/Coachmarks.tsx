@@ -16,6 +16,8 @@ interface CoachmarksProps {
   steps: CoachStep[];
   /** Wird aufgerufen, wenn die Tour beendet ist (durchlaufen ODER übersprungen). */
   onClose: () => void;
+  /** Ein einzelner Hinweis statt einer Tour (OSN N3b): ohne Zähler und „Überspringen“, Knopf „Verstanden“. */
+  hinweis?: boolean;
 }
 
 interface Box {
@@ -35,7 +37,8 @@ const GAP = 12; // Abstand der Sprechblase zum Element
  * Symbol, weil nichts gespeichert ist), wird der Schritt automatisch übersprungen. Robust ohne
  * erzwungene Navigation: die Tour läuft dort, wo der Nutzer gerade ist.
  */
-export function Coachmarks({ steps, onClose }: CoachmarksProps) {
+export function Coachmarks({ steps, onClose, hinweis = false }: CoachmarksProps) {
+  const einzeln = hinweis;
   const [idx, setIdx] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const closedRef = useRef(false);
@@ -138,15 +141,19 @@ export function Coachmarks({ steps, onClose }: CoachmarksProps) {
         <div className={styles.title}>{step.title}</div>
         <div className={styles.body}>{step.body}</div>
         <div className={styles.foot}>
+          {/* Ein einzelner Hinweis (`hinweis`, z. B. „Übrigens“ am Kettenglied) ist keine Tour: ohne Zähler und
+              Überspringen, nur „Verstanden“. */}
           <span className={styles.count}>
-            Schritt {idx + 1} von {steps.length}
+            {einzeln ? '' : `Schritt ${idx + 1} von ${steps.length}`}
           </span>
           <div className={styles.actions}>
-            <button className={styles.skip} onClick={close}>
-              Überspringen
-            </button>
+            {!einzeln && (
+              <button className={styles.skip} onClick={close}>
+                Überspringen
+              </button>
+            )}
             <button className={styles.next} onClick={next}>
-              {idx + 1 >= steps.length ? 'Fertig' : 'Weiter'}
+              {einzeln ? 'Verstanden' : idx + 1 >= steps.length ? 'Fertig' : 'Weiter'}
             </button>
           </div>
         </div>

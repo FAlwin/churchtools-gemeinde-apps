@@ -54,6 +54,18 @@ export function verwandelterRahmen(r: Rahmen, v: Verwandlung): Rahmen {
   return { x: r.x + v.dx, y: r.y + v.dy, w: r.w * v.s, h: r.h * v.s };
 }
 
+/**
+ * Wohin der Hinweis „Hier wird nichts gespeichert“ gehört: weg von der gesperrten Stelle, damit er nicht genau dort
+ * steht, wo man hinschieben will (Alwin, 22.12.2026). Ragt die Auswahl oben hinaus (Luft zwischen zwei Teilen, Kopf),
+ * ist die obere Hälfte gesperrt und die untere frei → Hinweis unter den Rahmen. Sonst darüber, wie bisher. Ganz oben
+ * an der Ebene ist über dem Rahmen kein Platz → ebenfalls darunter.
+ */
+export function hinweisUnten(z: Rahmen, ablegbar: (z: Rahmen) => boolean): boolean {
+  if (z.y <= 0) return true;
+  const halb = z.h / 2;
+  return !ablegbar({ ...z, h: halb }) && ablegbar({ ...z, y: z.y + halb, h: halb });
+}
+
 /** Ein Punkt der Auswahl nach der Verwandlung (relativ zur linken oberen Ecke vergrößert). */
 export function verwandelterPunkt(p: Punkt, r: Rahmen, v: Verwandlung): Punkt {
   return { x: r.x + v.dx + (p.x - r.x) * v.s, y: r.y + v.dy + (p.y - r.y) * v.s };

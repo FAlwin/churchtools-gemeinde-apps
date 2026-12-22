@@ -13,6 +13,7 @@ import {
   verwandelterRahmen,
   type Punkt,
   type Rahmen,
+  hinweisUnten,
   type Verwandlung,
 } from '../utils/lasso';
 import styles from './LassoEbene.module.scss';
@@ -346,7 +347,11 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
             onPointerCancel={abbrechen}
           />
           {hinweis && (
-            <span className={styles.hinweis} role="status">
+            <span
+              className={styles.hinweis}
+              data-unten={ablegbar && hinweisUnten(z, ablegbar) ? '' : undefined}
+              role="status"
+            >
               Hier wird nichts gespeichert – bitte aufs Lied schieben
             </span>
           )}

@@ -334,7 +334,10 @@ verschwindet und nichts steht doppelt da.
 9. **Scroll-Modus, Lied mit 2 Spalten:** Eine Auswahl nach rechts neben den schmalen Streifen des Lieds schieben und
    daneben tippen → Hinweis „Hier wird nichts gespeichert – bitte aufs Lied schieben“, die Auswahl bleibt. Stift
    aus → sie springt an ihre alte Stelle zurück.
-10. **Scroll-Modus:** Beim Blättern ganz unten auf die letzte Seite schreiben (unter den letzten Teil). Auf
+10. **Scroll-Modus:** Eine Auswahl so weit nach oben schieben, dass sie über den Anfang eines Teils in die Luft
+    darüber ragt, und daneben tippen → der Hinweis steht **unter** der Auswahl (nicht über der Stelle, an die du
+    schieben willst). Ragt sie unten hinaus oder steht sie ganz daneben, steht er darüber.
+11. **Scroll-Modus:** Beim Blättern ganz unten auf die letzte Seite schreiben (unter den letzten Teil). Auf
     **Scrollen** umstellen: Die Notiz steht genauso weit unter dem letzten Teil, die lange Seite ist dafür länger
     geworden. Mit dem Lasso etwas nach oben schieben, auf **Blättern** zurück: Sie steht dort ebenfalls höher.
 
@@ -343,7 +346,7 @@ verschwindet und nichts steht doppelt da.
 - **Priorität:** normal
 - **Betrifft:** `client/src/components/LassoEbene.tsx`, `client/src/utils/lasso.ts`, `client/src/utils/rolleSpeichern.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/RollenMalen.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/DrawToolbar.tsx`
 - **Automatisiert:** weitgehend – `e2e/chart-lasso.spec.ts` (Blättern: verschieben + Rückgängig, Griff +
-  Werkzeugwechsel; Rolle: verschieben, Lücken-Text, Lücken-Strich, Text und Strich unter dem letzten Teil, die Rolle
+  Werkzeugwechsel; Rolle: Hinweis unter der Auswahl, wenn sie oben hinausragt, verschieben, Lücken-Text, Lücken-Strich, Text und Strich unter dem letzten Teil, die Rolle
   wächst für eine Notiz weit unten, Sperre neben dem 2-Spalten-Streifen mit Rückgängig und mit Stift aus), `lasso.test.ts`, `rollenNotizen.test.ts` (Texte auf der Rolle, auch beide Wiederholungen zusammen), `rollenAbbildung.test.ts`. Von Hand
   bleiben Finger/Pencil am Gerät, Zwei-Finger-Zoom bzw. -Scrollen während einer Auswahl und das Querformat (Lasso nur
   auf der aktiven Seite)

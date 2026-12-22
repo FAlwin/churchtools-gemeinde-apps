@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hinweisUnten,
   MASSSTAB,
   OHNE,
   imLasso,
@@ -85,5 +86,23 @@ describe('Verschieben und Vergrößern', () => {
   it('nicht kleiner als MASSSTAB.min, nicht größer als MASSSTAB.max', () => {
     expect(massstabAusZiehen(r, OHNE, -5, 0, 1)).toBe(MASSSTAB.min);
     expect(massstabAusZiehen(r, OHNE, 50, 0, 1)).toBe(MASSSTAB.max);
+  });
+});
+
+describe('hinweisUnten – der Hinweis steht weg von der gesperrten Stelle', () => {
+  // Gesperrt ist alles oberhalb von 0,3 (Luft über dem Teil) und unterhalb von 0,8.
+  const ablegbar = (z: { y: number; h: number }) => z.y >= 0.3 && z.y + z.h <= 0.8;
+
+  it('ragt die Auswahl oben hinaus → darunter', () => {
+    expect(hinweisUnten({ x: 0.1, y: 0.25, w: 0.2, h: 0.2 }, ablegbar)).toBe(true);
+  });
+  it('ragt sie unten hinaus → darüber, wie bisher', () => {
+    expect(hinweisUnten({ x: 0.1, y: 0.7, w: 0.2, h: 0.2 }, ablegbar)).toBe(false);
+  });
+  it('ganz oben an der Ebene → darunter (darüber wäre kein Platz)', () => {
+    expect(hinweisUnten({ x: 0.1, y: 0, w: 0.2, h: 0.2 }, () => false)).toBe(true);
+  });
+  it('ganz gesperrt (neben dem Streifen) → darüber, wie bisher', () => {
+    expect(hinweisUnten({ x: 0.8, y: 0.4, w: 0.1, h: 0.1 }, () => false)).toBe(false);
   });
 });

@@ -44,8 +44,10 @@
   border-radius: var(--r-ctrl);
   background: var(--papier-grund);
   color: var(--papier-text);
-  font-size: 15px;
-  line-height: 1.25;
+  // Die Schrift des Blatts (jsPDF „helvetica“), nicht die der App.
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1.2;
+  overflow: hidden;
 }
 
 .band {
@@ -56,31 +58,45 @@
 }
 
 .titel {
-  font-size: 18px;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .angaben {
   margin-top: 2px;
-  font-size: 12px;
   color: var(--text2);
 
   b {
     color: var(--papier-text);
   }
 
-  &[style] b {
+  &[data-gewaehlt] b {
     color: inherit;
   }
 }
 
 .teil {
+  margin-bottom: 2px;
   font-weight: 700;
 }
 
-.akkorde {
-  font-weight: 700;
+// Eine Zeile des Blatts: je Paar der Akkord über seinem Text.
+.zeileBlatt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.paar {
+  display: inline-flex;
+  flex-direction: column;
   white-space: pre;
+}
+
+.akkord {
+  font-weight: 700;
 }
 
 .liste {
@@ -94,12 +110,20 @@
 
 .kopf {
   display: flex;
+  flex-wrap: wrap; // am Handy: Name oben, Knöpfe darunter
   align-items: center;
   gap: 8px;
 }
 
+.knoepfe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .name {
-  flex: 1;
+  flex: 1 1 140px;
   font-size: 15px;
   font-weight: 700;
 
@@ -115,21 +139,14 @@
   color: var(--text3);
 }
 
-// Farbpunkt der Zeile – auf der Farbe des Blatts, damit man sieht, ob die Farbe dort lesbar ist.
-.farbGrund {
-  display: grid;
-  place-items: center;
-  width: 30px;
+// Farbpunkt: die Farbe groß, der Grund des Blatts als schmaler Ring – man sieht, ob die Farbe dort lesbar ist.
+.farbPunkt {
+  width: 26px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--papier-grund);
-
-  span {
-    width: 20px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.5);
-  }
+  box-shadow:
+    0 0 0 3px var(--papier-grund),
+    0 0 0 4px var(--border);
 }
 
 .augePlatz {
@@ -139,6 +156,24 @@
 
 .palette {
   margin-top: 8px;
+}
+
+.warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-ctrl);
+  background: var(--amber-soft);
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.4;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
 }
 
 .zuruecksetzen {

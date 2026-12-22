@@ -62,10 +62,10 @@ interface ChartOverlaysProps {
   /** „Anmerkungen übernehmen“ (21.12.2026) – nur, wenn es eine Quelle gibt. */
   onAnmerkungenUebernehmen?: () => void;
   /**
-   * „Größen und Farben“ (OS4): „Lieder öffnen mit: Nur Text“ für alle Lieder umstellen – das Blatt macht vorher die
-   * Notizen des offenen Lieds fest und lädt danach die Einstellungen neu.
+   * „Größen und Farben“ (OS4): Stil oder Vorgabe ändern – das Blatt macht vorher die Notizen des offenen Lieds fest,
+   * führt `aendern()` aus und liest danach die Einstellungen neu.
    */
-  onNurTextAlle: (nurText: boolean) => void;
+  onStilAendern: (aendern: () => void) => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
   ohneSpalten?: boolean;
   /** Scroll-Modus (OS5): ein Kürzel im Lied-Menü springt zu diesem Teil der Rolle. Beim Blättern nicht gesetzt. */
@@ -103,7 +103,7 @@ export function ChartOverlays({
   onDeleteVersion,
   onRenameVersion,
   onAnmerkungenUebernehmen,
-  onNurTextAlle,
+  onStilAendern,
   ohneSpalten = false,
   onSprungZuTeil,
   menueSeite,
@@ -137,13 +137,11 @@ export function ChartOverlays({
   if (overlay === 'stil') {
     return (
       <GroessenFarbenFenster
-        songId={song.id}
-        versionKey={set.versionKey}
-        nurText={set.lyricsOnly}
-        onNurText={
-          set.viewSource === 'chords' ? (lyricsOnly) => onSetting({ lyricsOnly }) : undefined
-        }
-        onNurTextAlle={onNurTextAlle}
+        song={song}
+        set={set}
+        sections={sections}
+        onSetting={onSetting}
+        onStilAendern={onStilAendern}
         onClose={schliessen}
         zurueck={() => onOverlay('appearance')}
       />

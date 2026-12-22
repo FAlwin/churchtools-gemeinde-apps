@@ -523,7 +523,12 @@ Kürzel (`ui/lied/KuerzelLeiste`, Regel `ablaufChips` in `utils/teilFuerTeil.ts`
 `utils/ohneKapo.ts`, Regel `ui/lied/ohneKapo.ts`, Vorgabe `OHNE_KAPO_VORGABE`). **Farben des Blatts** (Kasten Punkt 4, auch
 für OS4): Regeln `ui/lied/blattFarben.ts` (7 feste, bis zu 7 eigene, auf dem anderen Blatt auf Kontrast 4,5 angepasst –
 `farbeRgb` ist die EINE Stelle), Auswahl `ui/lied/BlattFarbWahl` (speichert erst beim Schließen des Farbwählers), Konto-Liste
-`utils/eigeneFarben.ts` (`worship_eigenefarben_0`); eine entfernte eigene Farbe liest jeder Verwender als seine Vorgabe. Gelesen fürs Blatt nur in
+`utils/eigeneFarben.ts` (`worship_eigenefarben_0`); eine entfernte eigene Farbe liest jeder Verwender als seine Vorgabe. **Größen und Farben je Textart (OS4, 22.12.2026):** Fenster `GroessenFarbenFenster` aus
+„Aussehen“; Regeln `ui/lied/blattStil.ts` (Größe = Abstand zum Text in A−/A+-Einheiten, pt NUR über `satzPt`/`textPt`, ohne
+Wert die alten Formeln), Speicher `client/src/utils/blattStil.ts` (`worship_stil_<Lied>_<Version>`, „Alle Lieder“
+`worship_stil_0`). Gelesen über `buildSettings` → `SongSettings.stil` (Lied vor Konto je Feld; Konto nur für die eigene
+Quelle, wie `nurTextVorgabe`), umgerechnet in `pdfOptionsForSong` (`farben`, `groessen`, `ausblenden`). Im Lied wird auch die
+Vorgabe ausdrücklich gespeichert; „Eigene Werte entfernen“ nimmt auch `fs` und `lyrics`. Gelesen fürs Blatt nur in
 `pdfOptionsForSong`; in `chordPdf` rechnet `akkordGruppe` die Breite für Umbruch UND Zeichnen – nie getrennt. Die Seite
 des Lied-Menüs hält das Blatt (`menueSeite`), damit „‹“ aus Dateien/Ablauf auf die Unterseite zurückführt. Die Fußleiste nutzt
 `--blatt-fuss-polster` (in der Erweiterung schmal wie `--reiter-polster`; `ui/design/polster.test.ts` verlangt für

@@ -202,6 +202,10 @@ export function useTeamNotesImport({
     );
     const rawShift = rawGet('secshift');
     if (rawShift) setLsVersion('secshift', songId, pVersion, rawShift);
+    // Größen und Farben (OS4) des Lieds gehören zur Ansicht – Größen verschieben den Satz wie Spalten und Schrift. „Alle
+    // Lieder“ der Person ist nicht geteilt; ihre Lieder ohne eigene Werte sehen hier so aus wie die eigenen.
+    const rawStil = rawGet('stil');
+    if (rawStil) setLsVersion('stil', songId, pVersion, rawStil);
     reloadSettings();
     const target = songs.find((x) => x.id === songId);
     const vName =

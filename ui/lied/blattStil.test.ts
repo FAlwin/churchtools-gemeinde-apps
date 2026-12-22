@@ -3,68 +3,139 @@ import {
   farbeFuer,
   farbeSetzen,
   gezeigteFarbe,
+  gezeigteGroesse,
+  groessenSchritt,
+  groesseSetzen,
   hatEigenenWert,
   hatWerte,
+  satzPt,
+  stilVerschmelzen,
   stilWerteAlsText,
   stilWerteAusText,
   stilWerteLesen,
+  textPt,
   wirksameFarben,
+  wirksameGroessen,
+  wirksamesAusblenden,
+  zeigenSetzen,
 } from './blattStil';
 
 const GELB = { id: 'e1', hex: '#ffd21e', dunkel: false };
 
-describe('blattStil – Farben je Textart (OS4)', () => {
-  it('liest nur bekannte Textarten und gültige Kennungen (der Wert kommt über den Abgleich)', () => {
+describe('blattStil – Werte lesen und setzen (OS4)', () => {
+  it('liest nur bekannte Textarten, gültige Kennungen und Zahlen in den Grenzen (der Wert kommt über den Abgleich)', () => {
     expect(
       stilWerteLesen({
         farben: { akkorde: 'Blau', text: 'e1', quatsch: 'Rot', titel: 7, teil: '<b>' },
+        groessen: { titel: 12, text: 4, teil: 1.5, akkorde: 999 },
+        zeigen: { angaben: false, akkorde: false, teil: 'nein' },
+        text: 24,
       }),
-    ).toEqual({ farben: { akkorde: 'Blau', text: 'e1' } });
+    ).toEqual({
+      farben: { akkorde: 'Blau', text: 'e1' },
+      groessen: { titel: 12 },
+      zeigen: { angaben: false },
+      text: 24,
+    });
     expect(stilWerteLesen(null)).toEqual({});
     expect(stilWerteAusText('{kaputt')).toEqual({});
     expect(stilWerteAusText(null)).toEqual({});
   });
 
-  it('die Vorgabe wählen entfernt den Wert; nichts gesetzt = nichts speichern', () => {
-    let w = farbeSetzen({}, 'akkorde', 'Blau');
-    expect(w).toEqual({ farben: { akkorde: 'Blau' } });
+  it('im Lied wird auch die Vorgabe ausdrücklich gespeichert, bei „Alle Lieder“ entfernt sie den Wert', () => {
+    expect(farbeSetzen({}, 'akkorde', 'Schrift', 'lied')).toEqual({
+      farben: { akkorde: 'Schrift' },
+    });
+    let w = farbeSetzen({}, 'akkorde', 'Blau', 'alle');
     expect(stilWerteAlsText(w)).toBe('{"farben":{"akkorde":"Blau"}}');
-    w = farbeSetzen(w, 'akkorde', 'Schrift');
+    w = farbeSetzen(w, 'akkorde', 'Schrift', 'alle');
     expect(w).toEqual({});
     expect(stilWerteAlsText(w)).toBeNull();
-    // Angaben: Vorgabe ist „Grau“ (= heutige Mischung)
-    expect(farbeSetzen({}, 'angaben', 'Grau')).toEqual({});
+    expect(zeigenSetzen({}, 'teil', true, 'lied')).toEqual({ zeigen: { teil: true } });
+    expect(zeigenSetzen({ zeigen: { teil: false } }, 'teil', true, 'alle')).toEqual({});
+    expect(groesseSetzen({ groessen: { titel: 4 } }, 'titel', undefined)).toEqual({});
   });
 
-  it('das Lied geht vor „Alle Lieder“; ohne beides gilt nichts (heutiges Blatt)', () => {
-    const lied = { farben: { akkorde: 'Rot' } };
-    const konto = { farben: { akkorde: 'Blau', teil: 'Grün' } };
-    expect(farbeFuer('akkorde', lied, konto, [])).toBe('Rot');
-    expect(farbeFuer('teil', lied, konto, [])).toBe('Grün');
-    expect(farbeFuer('titel', lied, konto, [])).toBeNull();
-    expect(gezeigteFarbe('titel', lied, konto, [])).toBe('Schrift');
-    expect(gezeigteFarbe('angaben', {}, {}, [])).toBe('Grau');
+  it('das Lied geht vor „Alle Lieder“ – je Feld; ein ausdrückliches „Schrift“ schlägt Orange für alle', () => {
+    const w = stilVerschmelzen(
+      { farben: { akkorde: 'Schrift' }, zeigen: { angaben: true } },
+      {
+        farben: { akkorde: 'Orange', teil: 'Grün' },
+        zeigen: { angaben: false },
+        groessen: { titel: 4 },
+        text: 24,
+      },
+    );
+    expect(w).toEqual({
+      farben: { akkorde: 'Schrift', teil: 'Grün' },
+      groessen: { titel: 4 },
+      zeigen: { angaben: true },
+    });
+    expect(wirksameFarben(w, [])).toEqual({ teil: 'Grün' });
+    expect(wirksamesAusblenden(w)).toBeUndefined();
+    expect(farbeFuer('titel', w, [])).toBeNull();
+    expect(gezeigteFarbe('titel', w, [])).toBe('Schrift');
+    expect(gezeigteFarbe('angaben', {}, [])).toBe('Grau');
   });
 
-  it('eine entfernte eigene Farbe zählt nicht – dann gilt die nächste Stufe', () => {
-    const lied = { farben: { text: 'e1' } };
-    const konto = { farben: { text: 'Blau' } };
-    expect(farbeFuer('text', lied, konto, [GELB])).toEqual(GELB);
-    expect(farbeFuer('text', lied, konto, [])).toBe('Blau');
+  it('eine entfernte eigene Farbe liest sich als Vorgabe', () => {
+    expect(farbeFuer('text', { farben: { text: 'e1' } }, [GELB])).toEqual(GELB);
+    expect(farbeFuer('text', { farben: { text: 'e1' } }, [])).toBeNull();
   });
 
-  it('wirksameFarben: undefined, solange alles wie heute ist – Optionen bleiben dann gleich', () => {
-    expect(wirksameFarben({}, {}, [])).toBeUndefined();
-    expect(wirksameFarben({ farben: { angaben: 'Grau' } }, {}, [])).toBeUndefined();
-    expect(
-      wirksameFarben({ farben: { text: 'e1' } }, { farben: { titel: 'Rot' } }, [GELB]),
-    ).toEqual({ text: GELB, titel: 'Rot' });
+  it('wirksame Werte sind undefined, solange alles wie heute ist – Optionen und Lage-Stempel bleiben dann gleich', () => {
+    expect(wirksameFarben({}, [])).toBeUndefined();
+    expect(wirksameFarben({ farben: { angaben: 'Grau' } }, [])).toBeUndefined();
+    expect(wirksameGroessen(20, {})).toBeUndefined();
+    expect(wirksamesAusblenden({ zeigen: { teil: true } })).toBeUndefined();
+    expect(wirksamesAusblenden({ zeigen: { teil: false } })).toEqual({ teil: true });
   });
 
   it('hatWerte / hatEigenenWert (blauer Punkt, „Eigene Werte entfernen“)', () => {
     expect(hatWerte({})).toBe(false);
     expect(hatWerte({ farben: { teil: 'Rot' } })).toBe(true);
+    expect(hatWerte({ text: 22 })).toBe(true);
     expect(hatEigenenWert({ farben: { teil: 'Rot' } }, 'teil')).toBe(true);
+    expect(hatEigenenWert({ groessen: { titel: 2 } }, 'titel')).toBe(true);
+    expect(hatEigenenWert({ zeigen: { angaben: false } }, 'angaben')).toBe(true);
     expect(hatEigenenWert({ farben: { teil: 'Rot' } }, 'text')).toBe(false);
+  });
+});
+
+describe('blattStil – Größen (OS4)', () => {
+  it('satzPt ohne eigene Werte = die bisherigen Formeln des Satzes', () => {
+    for (const fontPt of [8, 11, 12, 18, 24])
+      expect(satzPt(fontPt)).toEqual({
+        text: fontPt,
+        titel: fontPt + 6,
+        angaben: Math.max(8, fontPt - 2),
+        teil: Math.max(10, Math.round(fontPt)),
+        akkorde: Math.max(8, Math.round(fontPt * 0.95)),
+      });
+    expect(satzPt(12, { akkorde: 20 }).akkorde).toBe(20);
+    expect(textPt(20)).toBe(12);
+    expect(textPt(12)).toBe(8); // nie unter 8 pt
+  });
+
+  it('die gezeigte Zahl: heute Titel 30, Angaben 17, Teil 20, Akkorde 18 bei Text 20', () => {
+    expect(
+      ['titel', 'angaben', 'teil', 'akkorde', 'text'].map((a) =>
+        gezeigteGroesse(a as never, 20, {}),
+      ),
+    ).toEqual([30, 17, 20, 18, 20]);
+  });
+
+  it('ein Schritt speichert den Abstand zum Text – A−/A+ zieht die Textart danach mit', () => {
+    const abstand = groessenSchritt('titel', 20, {}, 1);
+    expect(abstand).toBe(12);
+    const w = groesseSetzen({}, 'titel', abstand);
+    expect(gezeigteGroesse('titel', 20, w)).toBe(32);
+    expect(gezeigteGroesse('titel', 24, w)).toBe(36); // A+ zweimal: alles wächst mit
+    expect(wirksameGroessen(20, w)).toEqual({ titel: 19.2 }); // 32 × 0,6 pt
+  });
+
+  it('Grenzen 10–48', () => {
+    expect(gezeigteGroesse('titel', 40, { groessen: { titel: 20 } })).toBe(48);
+    expect(groessenSchritt('akkorde', 12, { groessen: { akkorde: -2 } }, -1)).toBe(-2);
   });
 });

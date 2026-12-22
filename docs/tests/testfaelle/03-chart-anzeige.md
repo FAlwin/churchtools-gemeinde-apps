@@ -1050,38 +1050,53 @@ Vorschlag, sie einzuschalten.
 
 </details>
 
-### TF-CHART-30 · Größen und Farben: Farben je Textart
+### TF-CHART-30 · Größen und Farben je Textart
 
-**Das brauchst du:** Ein iPad und ein iPhone mit demselben Konto, zwei Lieder mit Akkorden.
+**Das brauchst du:** Ein iPad und ein iPhone mit demselben Konto, zwei Lieder mit Akkorden, eines davon mit einer
+gezeichneten Anmerkung und einer Text-Notiz.
 
-**Das muss passieren:** „Aussehen › Größen und Farben …“ öffnet ein Fenster mit Vorschau. Jede Textart (Titel, Angaben,
-Teil-Überschrift, Akkorde, Text) bekommt eine eigene Farbe, sofort auf dem Blatt. „Dieses Lied“ gilt nur hier, „Alle
-Lieder“ für alle Lieder ohne eigene Werte. Anmerkungen liegen weiter an ihrer Stelle (nur Farben, kein anderer Satz).
+**Das muss passieren:** „Aussehen › Größen und Farben …“ öffnet ein Fenster mit Vorschau des offenen Lieds. Jede Textart
+(Titel, Angaben, Teil-Überschrift, Akkorde, Text) hat − / + und eine Farbe; Angaben, Teil-Überschrift und Akkorde ein
+Auge. Alles wirkt sofort auf dem Blatt. „Dieses Lied“ gilt nur hier, „Alle Lieder“ für alle Lieder ohne eigene Werte.
+Ohne eigene Werte sieht das Blatt aus wie vorher.
 
-1. Lied öffnen, **Aussehen** → unten **Größen und Farben …**: Fenster mit „Gilt für: Dieses Lied | Alle Lieder“,
-   Vorschau und fünf Zeilen mit Farbpunkt.
-2. **Dieses Lied**, Farbpunkt bei **Akkorde** → Palette klappt auf; **Blau** wählen: Vorschau und Blatt zeigen blaue
-   Akkorde. Ebenso Titel rot, Teil-Überschrift grün. Eine eigene Farbe („+“) geht wie bei der Kapo-Seite (TF-CHART-28).
-3. **‹** führt zurück ins Menü „Aussehen“. Ein Strich-Anmerkung liegt noch an derselben Stelle.
-4. Anderes Lied öffnen: dort ist alles wie vorher.
-5. **Alle Lieder**, Akkorde **Orange**: das andere Lied hat orange Akkorde; das erste Lied behält Blau, das Fenster
-   zeigt dort „Dieses Lied hat eigene Werte – sie gelten hier weiter.“
-6. **Eigene Werte dieses Lieds entfernen** → das erste Lied wird orange. **Alle Lieder auf Vorgabe zurücksetzen** →
-   alles wie vorher.
-7. **Auge bei Akkorde** (Dieses Lied): das Blatt zeigt nur Text; noch einmal → Akkorde wieder da. Bei „Alle Lieder“
-   wird „Lieder öffnen mit: Nur Text“ zur Vorgabe (Einstellungen).
-8. Mit dunklem Liedblatt (TF-CHART-26): Farben lesbar, Vorschau dunkel.
-9. **Als PDF teilen**: dieselben Farben. Am zweiten Gerät dieselben Werte.
+1. Lied öffnen, **Aussehen** → unten die Zeile **Größen und Farben … ›** (mit Rahmen, wie eine Listenzeile). Antippen:
+   Fenster mit „Gilt für: Dieses Lied | Alle Lieder“, Vorschau mit Titel, Angaben und den ersten Zeilen des Lieds (in der
+   Schrift des Blatts), darunter fünf Zeilen. Bei Text 20 stehen dort Titel 30, Angaben 17, Teil-Überschrift 20, Akkorde 18.
+2. **Titel +** zweimal → 34, Vorschau und Blatt mit größerem Titel. Hat das Lied Anmerkungen, erscheint der Hinweis
+   „Größen verschieben den Umbruch …“. Die Text-Notiz steht danach noch an ihrem Teil.
+3. **Auge bei Teil-Überschrift** → durchgestrichenes Auge, Zeile grau, Größe und Farbe gesperrt; im Blatt fehlen „VERS 1“
+   usw. Noch einmal → wieder da. Ebenso **Angaben**.
+4. **Farbpunkt bei Akkorde** → Palette, **Blau**: Vorschau und Blatt blau. Der Punkt zeigt die Farbe groß, der Ring den
+   Grund des Blatts.
+5. **‹** führt zurück ins Menü „Aussehen“; **A+** macht alles zusammen größer (der Titel bleibt um denselben Abstand
+   größer als der Text).
+6. Anderes Lied öffnen: alles wie vorher.
+7. **Alle Lieder**, Akkorde **Orange**, Text **+**: das andere Lied hat orange Akkorde und größeren Text. Im ersten Lied
+   stehen bei „Alle Lieder“ blaue Punkte an Titel, Teil-Überschrift, Akkorde (und Text, wenn dort A−/A+ benutzt wurde),
+   dazu „Dieses Lied hat eigene Werte – sie gelten hier weiter.“ Die Werte im Fenster zeigen die für alle (nicht die des
+   Lieds).
+8. **Auge bei Akkorde** unter „Alle Lieder“: Lieder ohne eigene Wahl zeigen sofort nur Text, auch das offene, wenn es
+   keine eigene hat. Hat es eine (blauer Punkt bei Akkorde), bleibt es dabei. In den Einstellungen steht „Lieder öffnen
+   mit: Nur Text“.
+9. Im ersten Lied **Dieses Lied** → **Eigene Werte dieses Lieds entfernen**: es folgt „Alle Lieder“ (orange, Größe für
+   alle). **Alle Lieder auf Vorgabe zurücksetzen** → alles wie am Anfang.
+10. Mit dunklem Liedblatt (TF-CHART-26) und dunkler App: Farben lesbar, Vorschau dunkel, Augen klar erkennbar.
+11. **Als PDF teilen**: dieselben Größen und Farben (hell). Am zweiten Gerät dieselben Werte; am iPhone stehen Name und
+    Knöpfe einer Zeile untereinander.
 
 <details><summary>Technisches</summary>
 
-- **Priorität:** normal
-- **Betrifft:** `client/src/components/GroessenFarbenFenster.tsx`, `ui/lied/blattStil.ts`, `client/src/utils/blattStil.ts`, `client/src/hooks/useStilStand.ts`, `ui/lied/chordPdf.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/ChartOverlays.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `shared/keys/index.ts`, `client/src/utils/songVersions.ts`
-- **Automatisiert:** weitgehend – `chordPdf.test.ts` (jede Textart in ihrer Farbe, ohne Farben wie bisher, Satzplan und
-  Lage-Stempel unverändert), `ui/lied/blattStil.test.ts` (Lied vor Konto, entfernte eigene Farbe), `client/src/utils/blattStil.test.ts`
-  (Schlüssel, Mitnehmen in neue Version, Neuaufbau), `GroessenFarbenFenster.test.tsx`, `ChartAppearanceMenu.test.tsx`.
-  Von Hand bleiben PDF, dunkles Blatt und das zweite Gerät
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/GroessenFarbenFenster.tsx`, `ui/lied/blattStil.ts`, `client/src/utils/blattStil.ts`, `client/src/utils/chartSettings.ts`, `client/src/utils/chartPdfOptions.ts`, `ui/lied/chordPdf.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/ChartOverlays.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/pages/ChordChart.tsx`, `client/src/hooks/useTeamNotesImport.ts`, `client/src/utils/songVersions.ts`, `shared/keys/index.ts`
+- **Automatisiert:** weitgehend – `chordPdf.test.ts` (Farbe und Größe je Textart, Augen, ohne Werte wie bisher, Lage-Stempel
+  nur bei Größen/Augen anders), `ui/lied/blattStil.test.ts` (Lied vor Konto je Feld, ausdrückliche Vorgabe im Lied, Abstand
+  zum Text, Grenzen, `satzPt` = alte Formeln), `client/src/utils/blattStil.test.ts` (über `loadSettings`, Schrift für
+  alle, fremde Notizen ohne eigenes „Alle Lieder“, Entfernen auch alter Schlüssel), `GroessenFarbenFenster.test.tsx`
+  (−/+, Augen, blaue Punkte, Festmachen, Vorschau), `kopfHoehe.test.ts` unverändert. Von Hand bleiben PDF, dunkles
+  Blatt, Anmerkungen nach dem Umbruch und das zweite Gerät
 - **Historie:** OS4 aus dem Bauplan „Bühne/OnSong“, Entwurf `musik-planung/entwurf/os4-groessen-farben-v1` (Variante A,
-  entschieden von Alwin am 22.12.2026); Teil 1 = Farben, Teil 2 = Größen
+  entschieden von Alwin am 22.12.2026); erste Fassung nur mit Farben, nach Alwins Test am 22.12.2026 mit Größen, Augen
+  und Vorschau des offenen Lieds
 
 </details>

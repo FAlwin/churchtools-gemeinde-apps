@@ -144,6 +144,16 @@ export function setLsVersion(
 }
 
 /**
+ * Einen pro-Version gespeicherten Wert ganz entfernen – auch unter den alten Schlüsseln (Rückfälle in
+ * `versionKeyCandidates`), sonst läse `lsVersion` danach den alten Wert. „Eigene Werte dieses Lieds entfernen“ (OS4).
+ */
+export function entferneVersioned(base: string, songId: number, versionKey: string): void {
+  setLsVersion(base, songId, versionKey, null);
+  for (const k of versionKeyCandidates(base, songId, versionKey).slice(1))
+    if (localStorage.getItem(k) !== null) lokalSchreiben(k, null);
+}
+
+/**
  * Was eine Version von der mitbekommt, aus der sie entstand (Alwin, 30.10.2026: „Wenn ich etwas einstelle zb im Editor
  * … soll bitte genau die Ansicht, mit dem gleichen Aussehen von vorher erscheinen“). Die Einstellungen gelten je
  * Version; eine im Editor neu gespeicherte Version stand deshalb in Schrift 20, einer Spalte, mit Akkorden da.

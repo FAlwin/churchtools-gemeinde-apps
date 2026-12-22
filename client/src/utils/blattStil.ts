@@ -5,19 +5,14 @@
  *    Version kann anders gesetzt sein als das Original.
  *  - „Alle Lieder“: EIN Wert fürs Konto (`worship_stil_0`, `KONTO_ID`), auf jedem Gerät des Kontos.
  *
- * Beide als JSON (`stilWerteAlsText`), nur was von der Vorgabe abweicht. Gelesen fürs Blatt NUR in `pdfOptionsForSong`
- * (`stilFarbenFuer`) – darüber laufen Bildschirm, „Als PDF teilen“ und das Ablauf-PDF.
+ * Beide als JSON (`stilWerteAlsText`). Fürs Blatt liest sie `buildSettings` (`SongSettings.stil`, Lied vor „Alle
+ * Lieder“), umgerechnet in `pdfOptionsForSong` – darüber laufen Bildschirm, „Als PDF teilen“ und das Ablauf-PDF.
+ * Nach dem Schreiben müssen die Einstellungen neu gelesen werden (`reloadSettings`).
  */
 import { KONTO_ID } from '@shared/keys/index';
-import {
-  stilWerteAlsText,
-  stilWerteAusText,
-  wirksameFarben,
-  type StilFarben,
-  type StilWerte,
-} from '@ui/lied/blattStil';
-import { lsSong, lsVersion, setLsSong, setLsVersion } from './songVersions';
-import { eigeneFarben, eigeneFarbenAbonnieren } from './eigeneFarben';
+import { stilWerteAlsText, stilWerteAusText, type StilWerte } from '@ui/lied/blattStil';
+import { entferneVersioned, lsSong, lsVersion, setLsSong, setLsVersion } from './songVersions';
+import { eigeneFarbenAbonnieren } from './eigeneFarben';
 
 const BASIS = 'stil';
 
@@ -59,9 +54,31 @@ export function setStilKonto(werte: StilWerte): void {
   melden();
 }
 
-/** Die Farben fürs Blatt dieses Lieds – `undefined` = wie heute. */
-export function stilFarbenFuer(songId: number, versionKey: string): StilFarben | undefined {
-  return wirksameFarben(stilLied(songId, versionKey), stilKonto(), eigeneFarben());
+/**
+ * Hat dieses Lied eigene Werte, die „Alle Lieder“ schlagen? Dazu zählen auch die Schriftgröße (`fs`, A−/A+) und „Nur
+ * Text“ (`lyrics`) – beide gelten vor der Vorgabe für alle Lieder.
+ */
+export function liedHatEigenes(
+  songId: number,
+  versionKey: string,
+): {
+  stil: StilWerte;
+  schrift: boolean;
+  nurText: boolean;
+} {
+  return {
+    stil: stilLied(songId, versionKey),
+    schrift: lsVersion('fs', songId, versionKey) !== null,
+    nurText: lsVersion('lyrics', songId, versionKey) !== null,
+  };
+}
+
+/** „Eigene Werte dieses Lieds entfernen“: Stil, Schriftgröße und „Nur Text“ – danach gilt „Alle Lieder“. */
+export function eigeneWerteEntfernen(songId: number, versionKey: string): void {
+  entferneVersioned(BASIS, songId, versionKey);
+  entferneVersioned('fs', songId, versionKey);
+  entferneVersioned('lyrics', songId, versionKey);
+  melden();
 }
 
 /** Für `useSyncExternalStore`: der Änderungszähler. */

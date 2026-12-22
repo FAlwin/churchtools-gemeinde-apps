@@ -1,26 +1,48 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import type { ChordProSection, SetlistSong } from '@shared/types/index';
+import { parseLine } from '@shared/lieder/chordpro';
+import { transposeChord } from '@shared/lieder/transpose';
 import { Sheet } from '@ui/fenster/Sheet';
-import { Segment } from '@ui/bedienung/Segment';
-import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import { Segment } from '@ui/bedienung/Segment';
+import { ZahlWahl } from '@ui/bedienung/ZahlWahl';
+import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { Icon } from '@ui/icons/icons';
 import { BlattFarbWahl } from '@ui/lied/BlattFarbWahl';
 import { farbeCss } from '@ui/lied/blattFarben';
+import { chartHead } from '@ui/lied/chordPdf';
 import {
   FARB_VORGABE,
+  GROESSE_MAX,
+  GROESSE_MIN,
   TEXT_ARTEN,
   farbeSetzen,
   gezeigteFarbe,
+  gezeigteGroesse,
+  groessenSchritt,
+  groesseSetzen,
   hatEigenenWert,
   hatWerte,
+  zeigenSetzen,
+  type AugenArt,
+  type StilWerte,
   type TextArt,
 } from '@ui/lied/blattStil';
 import { useBlatt } from '../hooks/useBlatt';
 import { useEigeneFarben } from '../hooks/useEigeneFarben';
 import { useStilStand } from '../hooks/useStilStand';
+import { FONT_MAX, FONT_MIN, stepFontSize, type SongSettings } from '../utils/chartSettings';
+import { pdfOptionsForSong } from '../utils/chartPdfOptions';
 import { setEigeneFarben } from '../utils/eigeneFarben';
-import { setStilKonto, setStilLied, stilKonto, stilLied } from '../utils/blattStil';
-import { liedStart } from '../utils/standardAnsicht';
+import {
+  eigeneWerteEntfernen,
+  liedHatEigenes,
+  setStilKonto,
+  setStilLied,
+  stilKonto,
+} from '../utils/blattStil';
+import { liedStart, setLiedStart } from '../utils/standardAnsicht';
+import { hasStoredNotesForLevel } from '../utils/annotationKeys';
 import styles from './GroessenFarbenFenster.module.scss';
 
 type Gilt = 'lied' | 'alle';
@@ -30,32 +52,45 @@ const GILT: { value: Gilt; label: string }[] = [
   { value: 'alle', label: 'Alle Lieder' },
 ];
 
+/** Vorschau: A−/A+-Einheit → Pixel (Text 20 → 16 px), damit das Stück Blatt ins Fenster passt. */
+const VORSCHAU_PX = 0.8;
+
+const istAugenArt = (art: TextArt): art is AugenArt => art === 'angaben' || art === 'teil';
+
 /**
  * **„Größen und Farben“** (OS4, Entwurf `os4-groessen-farben-v1`, Variante A – Alwin 22.12.2026): aus dem Menü
- * „Aussehen“. Oben „Dieses Lied | Alle Lieder“ und eine kleine Vorschau, darunter je Textart eine Zeile mit Farbpunkt
- * (die Palette klappt unter der Zeile auf) und – bei den Akkorden – dem Auge.
+ * „Aussehen“. Oben „Dieses Lied | Alle Lieder“ und eine Vorschau aus dem offenen Lied, darunter je Textart eine Zeile mit
+ * − Größe +, Farbpunkt (die Palette klappt unter der Zeile auf) und – bei Angaben, Teil-Überschrift und Akkorden – dem
+ * Auge.
  *
- * Teil 1: Farben und das Auge der Akkorde. Die Akkorde aus = das heutige „Nur Text“ (kein zweiter Schalter): für dieses
- * Lied die Anzeige des Lieds, für alle Lieder „Lieder öffnen mit: Nur Text“. Ein eigener Wert des Lieds bleibt stehen,
- * wenn „Alle Lieder“ sich ändert (blauer Punkt), bis „Eigene Werte dieses Lieds entfernen“.
+ *  - **Text** ist A−/A+ (`fontSize` des Lieds); „Alle Lieder“ setzt die Größe für Lieder ohne eigene.
+ *  - Die übrigen Größen sind Abstände zum Text – A−/A+ macht weiter alles zusammen größer oder kleiner.
+ *  - **Akkorde aus** = das heutige „Nur Text“ (kein zweiter Schalter): für dieses Lied die Anzeige des Lieds, für alle
+ *    Lieder „Lieder öffnen mit: Nur Text“.
+ *  - Ein eigener Wert des Lieds bleibt stehen, wenn „Alle Lieder“ sich ändert (blauer Punkt), bis „Eigene Werte dieses
+ *    Lieds entfernen“. Bei „Alle Lieder“ zeigt das Fenster nur die Werte für alle.
+ *
+ * Jede Änderung läuft über `onSetting` bzw. `onStilAendern`: Das Blatt macht vorher die Notizen fest (OSN) und liest
+ * danach die Einstellungen neu.
  */
 export function GroessenFarbenFenster({
-  songId,
-  versionKey,
-  nurText,
-  onNurText,
-  onNurTextAlle,
+  song,
+  set,
+  sections,
+  onSetting,
+  onStilAendern,
   onClose,
   zurueck,
 }: {
-  songId: number;
-  versionKey: string;
-  /** Zeigt dieses Lied gerade „Nur Text“? */
-  nurText: boolean;
-  /** Akkorde dieses Lieds an/aus (die Anzeige des Lieds). `undefined`: Das Lied zeigt ein Dokument – kein Auge. */
-  onNurText?: (nurText: boolean) => void;
-  /** „Lieder öffnen mit: Nur Text“ für alle Lieder umstellen. */
-  onNurTextAlle: (nurText: boolean) => void;
+  song: SetlistSong;
+  /** Die Einstellungen des Lieds (Schrift, Nur Text, `stil` = Lied vor „Alle Lieder“). */
+  set: SongSettings;
+  /** Die Teile der gewählten Version – für die Vorschau. */
+  sections: ChordProSection[];
+  /** Eine Einstellung des Lieds ändern (Schrift, Nur Text) – das Blatt macht dabei die Notizen fest. */
+  onSetting: (patch: Partial<SongSettings>) => void;
+  /** Stil oder Vorgabe ändern: Notizen festmachen, `aendern()` ausführen, Einstellungen neu lesen. */
+  onStilAendern: (aendern: () => void) => void;
   onClose: () => void;
   /** „‹“ – zurück zum Menü „Aussehen“. */
   zurueck?: () => void;
@@ -65,26 +100,78 @@ export function GroessenFarbenFenster({
   const eigene = useEigeneFarben();
   const [gilt, setGilt] = useState<Gilt>('lied');
   const [offen, setOffen] = useState<TextArt | null>(null);
-  const lied = stilLied(songId, versionKey);
+  const [groesseGeaendert, setGroesseGeaendert] = useState(false);
+  const songId = song.id;
+  const versionKey = set.versionKey;
+  const liedEigen = liedHatEigenes(songId, versionKey);
+  const lied = liedEigen.stil;
   const konto = stilKonto();
   const alleNurText = liedStart() === 'text';
+  /** Akkorde lassen sich für das Lied nur abschalten, wenn es Akkorde zeigt (kein Dokument). */
+  const mitAkkorden = set.viewSource === 'chords';
 
-  const farbe = (art: TextArt) => gezeigteFarbe(art, lied, konto, eigene);
-  const waehlen = (art: TextArt, kennung: string) => {
-    if (gilt === 'lied') setStilLied(songId, versionKey, farbeSetzen(lied, art, kennung));
-    else setStilKonto(farbeSetzen(konto, art, kennung));
+  // Was das Fenster zeigt: bei „Dieses Lied“ das, was für das Lied gilt; bei „Alle Lieder“ nur die Werte für alle.
+  const w: StilWerte = gilt === 'lied' ? set.stil : konto;
+  const schrift = gilt === 'lied' ? set.fontSize : (konto.text ?? 20);
+  const akkordeAn = gilt === 'lied' ? !set.lyricsOnly : !alleNurText;
+  const farbe = (art: TextArt) => gezeigteFarbe(art, w, eigene);
+  const zeigt = (art: TextArt) =>
+    art === 'akkorde' ? akkordeAn : istAugenArt(art) ? w.zeigen?.[art] !== false : true;
+  const groesse = (art: TextArt) => gezeigteGroesse(art, schrift, w);
+
+  /** Den Stil des gewählten Bereichs ändern. `satz`: verschiebt den Umbruch (Größe, Auge). */
+  const stilAendern = (neu: (alt: StilWerte) => StilWerte, satz: boolean) => {
+    if (satz) setGroesseGeaendert(true);
+    onStilAendern(() => {
+      if (gilt === 'lied') setStilLied(songId, versionKey, neu(lied));
+      else setStilKonto(neu(konto));
+    });
   };
-  const akkordeAn = gilt === 'lied' ? !nurText : !alleNurText;
-  const akkordeUmschalten = () => {
-    if (gilt === 'lied') onNurText?.(akkordeAn);
-    else onNurTextAlle(akkordeAn);
+
+  const farbeWaehlen = (art: TextArt, kennung: string) =>
+    stilAendern((alt) => farbeSetzen(alt, art, kennung, gilt), false);
+
+  const groesseAendern = (art: TextArt, richtung: 1 | -1) => {
+    if (art === 'text') {
+      setGroesseGeaendert(true);
+      if (gilt === 'lied') onSetting({ fontSize: stepFontSize(set.fontSize, richtung) });
+      else stilAendern((alt) => ({ ...alt, text: stepFontSize(schrift, richtung) }), true);
+      return;
+    }
+    // Der Abstand rechnet von der Schrift des Bereichs – im Lied von dessen A−/A+, für alle von deren Vorgabe.
+    stilAendern((alt) => groesseSetzen(alt, art, groessenSchritt(art, schrift, w, richtung)), true);
   };
+
+  const augeUmschalten = (art: TextArt) => {
+    setGroesseGeaendert(true);
+    const an = !zeigt(art);
+    if (art === 'akkorde') {
+      if (gilt === 'lied') onSetting({ lyricsOnly: !an });
+      else onStilAendern(() => setLiedStart(an ? 'akkorde' : 'text'));
+      return;
+    }
+    if (istAugenArt(art)) stilAendern((alt) => zeigenSetzen(alt, art, an, gilt), true);
+  };
+
+  /** Der blaue Punkt bei „Alle Lieder“: Hier gilt für dieses Lied ein eigener Wert. */
+  const liedHatHier = (art: TextArt) =>
+    hatEigenenWert(lied, art) ||
+    (art === 'text' && liedEigen.schrift) ||
+    (art === 'akkorde' && liedEigen.nurText);
+  const liedHatEtwas = hatWerte(lied) || liedEigen.schrift || liedEigen.nurText;
+  const kontoHatEtwas = hatWerte(konto) || alleNurText;
+  const hatAnmerkungen = hasStoredNotesForLevel(
+    songId,
+    versionKey,
+    set.lyricsOnly,
+    set.arrangementId,
+  );
 
   return (
     <Sheet title="Größen und Farben" onClose={onClose} knoepfe={null} zurueck={zurueck}>
       <div className={styles.lbl}>Gilt für</div>
       <Segment value={gilt} options={GILT} onChange={setGilt} ariaLabel="Gilt für" />
-      {gilt === 'alle' && hatWerte(lied) && (
+      {gilt === 'alle' && liedHatEtwas && (
         <p className={styles.eigen}>
           <span className={styles.punkt} aria-hidden />
           Dieses Lied hat eigene Werte – sie gelten hier weiter.
@@ -92,46 +179,30 @@ export function GroessenFarbenFenster({
       )}
 
       <div className={styles.lbl}>Vorschau</div>
-      <div
-        className={styles.vorschau}
-        data-blatt={dunkel ? 'dunkel' : undefined}
-        data-testid="stil-vorschau"
-      >
-        <div className={styles.band}>
-          <div className={styles.titel} style={{ color: farbeCss(farbe('titel'), dunkel) }}>
-            Lied A – Morgenlicht
-          </div>
-          <div
-            className={styles.angaben}
-            // Angaben in der Vorgabe: heutige Mischung (gedämpft), sonst ganz in der gewählten Farbe.
-            style={
-              hatGewaehlt('angaben') ? { color: farbeCss(farbe('angaben'), dunkel) } : undefined
-            }
-          >
-            Mia K. · <b>Tonart G</b> · <b>Takt 4/4</b>
-          </div>
-        </div>
-        <div className={styles.teil} style={{ color: farbeCss(farbe('teil'), dunkel) }}>
-          VERS 1
-        </div>
-        {akkordeAn && (
-          <div className={styles.akkorde} style={{ color: farbeCss(farbe('akkorde'), dunkel) }}>
-            G{'      '}D{'        '}Em
-          </div>
-        )}
-        <div style={{ color: farbeCss(farbe('text'), dunkel) }}>Hier steht die erste Zeile</div>
-      </div>
+      <Vorschau
+        song={song}
+        set={set}
+        sections={sections}
+        dunkel={dunkel}
+        farbe={(art) => farbeCss(farbe(art), dunkel)}
+        angabenGewaehlt={farbe('angaben') !== FARB_VORGABE.angaben}
+        px={(art) => groesse(art) * VORSCHAU_PX}
+        zeigt={zeigt}
+      />
 
       <div className={styles.lbl}>Textarten</div>
       <div className={styles.liste}>
         {TEXT_ARTEN.map(({ art, name, hinweis }) => {
-          const aus = art === 'akkorde' && !akkordeAn;
+          const an = zeigt(art);
+          const hatAuge = art === 'akkorde' ? mitAkkorden || gilt === 'alle' : istAugenArt(art);
+          const g = groesse(art);
+          const [min, max] = art === 'text' ? [FONT_MIN, FONT_MAX] : [GROESSE_MIN, GROESSE_MAX];
           return (
-            <div key={art} className={styles.zeile} data-aus={aus || undefined}>
+            <div key={art} className={styles.zeile} data-aus={!an || undefined}>
               <div className={styles.kopf}>
                 <span className={styles.name}>
                   {name}
-                  {gilt === 'alle' && hatEigenenWert(lied, art) && (
+                  {gilt === 'alle' && liedHatHier(art) && (
                     <span
                       className={styles.punkt}
                       title="Dieses Lied hat hier einen eigenen Wert"
@@ -140,29 +211,52 @@ export function GroessenFarbenFenster({
                   )}
                   {hinweis && <span className={styles.hinweis}>{hinweis}</span>}
                 </span>
-                <ZeilenKnopf
-                  label={`Farbe: ${name}`}
-                  an={offen === art}
-                  onClick={() => setOffen(offen === art ? null : art)}
-                >
-                  {/* Der Punkt auf der Farbe des Blatts – man sieht, ob die Farbe dort lesbar ist. */}
-                  <span className={styles.farbGrund} data-blatt={dunkel ? 'dunkel' : undefined}>
-                    <span style={{ background: farbeCss(farbe(art), dunkel) }} />
-                  </span>
-                </ZeilenKnopf>
-                {art === 'akkorde' && (gilt === 'alle' || onNurText) ? (
+                <span className={styles.knoepfe}>
+                  <ZahlWahl
+                    label={`Größe: ${name}`}
+                    wert={g}
+                    min={min}
+                    max={max}
+                    disabled={!an}
+                    text={(n) => String(n)}
+                    onChange={(neu) => {
+                      if (neu !== null) groesseAendern(art, neu > g ? 1 : -1);
+                    }}
+                  />
                   <ZeilenKnopf
-                    label={akkordeAn ? 'Akkorde ausblenden (Nur Text)' : 'Akkorde zeigen'}
-                    an={akkordeAn}
-                    onClick={akkordeUmschalten}
+                    label={`Farbe: ${name}`}
+                    an={offen === art}
+                    disabled={!an}
+                    onClick={() => setOffen(offen === art ? null : art)}
                   >
-                    <Icon name={akkordeAn ? 'eye' : 'eye-off'} size={20} />
+                    {/* Die Farbe groß, der Grund des Blatts nur als Ring – man sieht, ob sie dort lesbar ist. */}
+                    <span
+                      className={styles.farbPunkt}
+                      data-blatt={dunkel ? 'dunkel' : undefined}
+                      style={{ background: farbeCss(farbe(art), dunkel) }}
+                    />
                   </ZeilenKnopf>
-                ) : (
-                  <span className={styles.augePlatz} aria-hidden />
-                )}
+                  {hatAuge ? (
+                    // Kein `an`: Der Baustein füllte dann das Symbol – das Auge selbst zeigt offen oder zu.
+                    <ZeilenKnopf
+                      label={an ? `${name} ausblenden` : `${name} zeigen`}
+                      title={
+                        art === 'akkorde'
+                          ? an
+                            ? 'Akkorde ausblenden (Nur Text)'
+                            : 'Akkorde zeigen'
+                          : undefined
+                      }
+                      onClick={() => augeUmschalten(art)}
+                    >
+                      <Icon name={an ? 'eye' : 'eye-off'} size={20} />
+                    </ZeilenKnopf>
+                  ) : (
+                    <span className={styles.augePlatz} aria-hidden />
+                  )}
+                </span>
               </div>
-              {offen === art && (
+              {offen === art && an && (
                 <div className={styles.palette}>
                   <BlattFarbWahl
                     label={`Farbe: ${name}`}
@@ -170,7 +264,7 @@ export function GroessenFarbenFenster({
                     eigene={eigene}
                     dunkel={dunkel}
                     ersatz={FARB_VORGABE[art]}
-                    onWahl={(k) => waehlen(art, k)}
+                    onWahl={(k) => farbeWaehlen(art, k)}
                     onEigene={setEigeneFarben}
                   />
                 </div>
@@ -180,31 +274,140 @@ export function GroessenFarbenFenster({
         })}
       </div>
 
-      {gilt === 'lied' && hatWerte(lied) && (
+      {groesseGeaendert && hatAnmerkungen && (
+        <p className={styles.warn} role="status">
+          <Icon name="warnung" size={16} />
+          <span>
+            Größen verschieben den Umbruch. Text-Notizen ziehen mit ihrem Teil mit, gezeichnete
+            Striche können danach neben ihrer Stelle liegen.
+            {gilt === 'alle' && ' In anderen Liedern werden Notizen dabei nicht festgemacht.'}
+          </span>
+        </p>
+      )}
+
+      {gilt === 'lied' && liedHatEtwas && (
         <FensterKnopf
           art="zweit"
           className={styles.zuruecksetzen}
-          onClick={() => setStilLied(songId, versionKey, {})}
+          onClick={() => onStilAendern(() => eigeneWerteEntfernen(songId, versionKey))}
         >
           Eigene Werte dieses Lieds entfernen
         </FensterKnopf>
       )}
-      {gilt === 'alle' && hatWerte(konto) && (
-        <FensterKnopf art="zweit" className={styles.zuruecksetzen} onClick={() => setStilKonto({})}>
+      {gilt === 'alle' && kontoHatEtwas && (
+        <FensterKnopf
+          art="zweit"
+          className={styles.zuruecksetzen}
+          onClick={() =>
+            onStilAendern(() => {
+              setStilKonto({});
+              setLiedStart('akkorde');
+            })
+          }
+        >
           Alle Lieder auf Vorgabe zurücksetzen
         </FensterKnopf>
       )}
       <p className={styles.hin}>
         {gilt === 'lied'
-          ? 'Gilt nur für dieses Lied. Geteilt und gedruckt kommen die Farben mit.'
-          : 'Gilt für alle Lieder ohne eigene Werte, auf jedem Gerät. Geteilt und gedruckt kommen die Farben mit.'}{' '}
+          ? 'Gilt nur für dieses Lied. Geteilt und gedruckt kommen Größen und Farben mit.'
+          : 'Gilt für alle Lieder ohne eigene Werte, auf jedem Gerät. Geteilt und gedruckt kommen Größen und Farben mit.'}{' '}
         A−/A+ im Menü „Aussehen“ macht alles zusammen größer oder kleiner.
       </p>
     </Sheet>
   );
+}
 
-  /** Ist für diese Textart eine andere Farbe als die Vorgabe gewählt? */
-  function hatGewaehlt(art: TextArt): boolean {
-    return farbe(art) !== FARB_VORGABE[art];
-  }
+/**
+ * Ein Stück des offenen Lieds in den gewählten Werten: Kopfband mit Titel und Angaben, die erste Teil-Überschrift und
+ * die ersten zwei Zeilen – in der Schrift des Blatts (Helvetica). Ohne Liedtext ein Beispiel.
+ */
+function Vorschau({
+  song,
+  set,
+  sections,
+  dunkel,
+  farbe,
+  angabenGewaehlt,
+  px,
+  zeigt,
+}: {
+  song: SetlistSong;
+  set: SongSettings;
+  sections: ChordProSection[];
+  dunkel: boolean;
+  farbe: (art: TextArt) => string;
+  angabenGewaehlt: boolean;
+  px: (art: TextArt) => number;
+  zeigt: (art: TextArt) => boolean;
+}) {
+  const head = chartHead(song);
+  const opts = pdfOptionsForSong(song, set);
+  const teil = sections.find((s) => s.lines.some((l) => l.trim())) ?? null;
+  const zeilen = teil
+    ? teil.lines
+        .filter((l) => l.trim())
+        .slice(0, 2)
+        .map((l) => parseLine(l))
+    : [
+        [
+          { chord: 'G', text: 'Hier steht die ' },
+          { chord: 'D', text: 'erste Zeile' },
+        ],
+      ];
+  const semi = opts.semitones ?? 0;
+  const angaben: string[] = [];
+  if (opts.displayKey) angaben.push(`Tonart ${opts.displayKey}`);
+  if (song.timeSig) angaben.push(`Takt ${song.timeSig}`);
+  if (song.bpm) angaben.push(`${song.bpm} BPM`);
+  const stil = (art: TextArt): CSSProperties => ({ color: farbe(art), fontSize: px(art) });
+
+  return (
+    <div
+      className={styles.vorschau}
+      data-blatt={dunkel ? 'dunkel' : undefined}
+      data-testid="stil-vorschau"
+    >
+      <div className={styles.band}>
+        <div className={styles.titel} style={stil('titel')}>
+          {head.title}
+        </div>
+        {zeigt('angaben') && (head.author || angaben.length > 0) && (
+          <div
+            className={styles.angaben}
+            // In der Vorgabe die heutige Mischung (Autor gedämpft, Rest kräftig), sonst ganz in der gewählten Farbe.
+            style={angabenGewaehlt ? stil('angaben') : { fontSize: px('angaben') }}
+            data-gewaehlt={angabenGewaehlt || undefined}
+          >
+            {head.author && <span>{head.author}</span>}
+            {angaben.map((a, n) => (
+              <span key={a}>
+                {(n > 0 || head.author) && ' · '}
+                <b>{a}</b>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      {zeigt('teil') && teil?.label && (
+        <div className={styles.teil} style={stil('teil')}>
+          {teil.label.toUpperCase()}
+        </div>
+      )}
+      {zeilen.map((paare, z) => (
+        <div key={z} className={styles.zeileBlatt}>
+          {paare.map((p, i) => (
+            <span key={i} className={styles.paar}>
+              {zeigt('akkorde') && (
+                <span className={styles.akkord} style={stil('akkorde')}>
+                  {p.chord ? transposeChord(p.chord, semi, false) : ' '}
+                </span>
+              )}
+              <span style={stil('text')}>{p.text || ' '}</span>
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }

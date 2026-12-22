@@ -134,7 +134,7 @@ export function texteZurueck(
   liste: Streifen[],
 ): void {
   const jeSeite = eigene.map(() => [] as AnnotationText[]);
-  // Notizen am Teil (OSN N3): Die Rolle rechnet noch nicht mit dem Anker (kommt mit N4). Wurde eine verankerte Notiz
+  // Notizen am Teil (OSN N3): Das Malen auf der Rolle rechnet noch nicht mit dem Anker (kommt mit N4b). Wurde eine verankerte Notiz
   // hier verschoben, passt ihr Anker nicht mehr zur neuen Stelle – mit gleichem Stempel spränge sie beim Blättern an
   // die alte Stelle zurück. Dann fällt der Anker weg; sie steht wieder nur an `fx`/`fy`, wie vor OSN.
   const vorher = new Map<number, AnnotationText>();

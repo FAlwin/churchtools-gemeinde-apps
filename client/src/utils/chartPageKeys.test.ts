@@ -5,6 +5,7 @@ import {
   drawKeyForPage,
   isLyricsOnlyFor,
   notizLageFuer,
+  notizLageRolle,
   pageLabelFor,
   viewKeyForPage,
   zoomKeyBaseForPage,
@@ -260,5 +261,32 @@ describe('notizLageFuer – Lage einer Seite für Notizen am Teil (OSN N3)', () 
     ])
       expect(notizLageFuer(0, [o], {}, {})).toBeNull();
     expect(notizLageFuer(3, [mit()], {}, {})).toBeNull();
+  });
+});
+
+describe('notizLageRolle – Lage der Rolle für Notizen am Teil (OSN N4)', () => {
+  const a4 = { stuecke: [], weiterschalten: [], kopfEnde: 30, spalten: 2, seiten: 3 };
+  const abbildung = { a4, rolle: { ...a4, spalten: 1, seiten: 1, hoehe: 400 } } as NonNullable<
+    StreamOwner['abbildung']
+  >;
+  const rolle = (over: Partial<StreamOwner> = {}) =>
+    owner({ abbildung, satz: a4, lage: 'L1', ...over });
+
+  it('Rolle: Satzplan des A4-Satzes, derselbe Stempel, Präfixe wie beim Blättern', () => {
+    const nl = notizLageRolle(0, [rolle()], settingsOf({ 12: { lyricsOnly: true } }), {})!;
+    expect(nl.ziel).toEqual({ satz: a4, lage: 'L1', seite: 0 });
+    const blatt = owner({ satz: a4, lage: 'L1', localPage: 2 });
+    expect(nl.praefixe).toEqual(
+      notizLageFuer(0, [blatt], settingsOf({ 12: { lyricsOnly: true } }), {})!.praefixe,
+    );
+  });
+
+  it('keine Rolle oder kein Stempel: nichts', () => {
+    for (const o of [
+      owner({ satz: a4, lage: 'L1' }),
+      rolle({ lage: undefined }),
+      rolle({ kind: 'doc' }),
+    ])
+      expect(notizLageRolle(0, [o], {}, {})).toBeNull();
   });
 });

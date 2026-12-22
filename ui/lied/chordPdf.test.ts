@@ -179,6 +179,22 @@ describe('generateSetlistPdfWithOwners – Seiten-Zuordnung', () => {
     expect(groesser.owners[0].lage).not.toBe(mit[0].lage);
   });
 
+  it('Rolle und Blättern tragen denselben Stempel – auch mit 2 Spalten und dunklem Blatt (OSN N4)', () => {
+    const lied = { ...SHORT, id: 20 };
+    const inhalt = (x: { id: number }) => `inhalt-${x.id}`;
+    const opts = { fontPt: 13, cols: 2 as const };
+    const blatt = generateSetlistPdfWithOwners([lied], () => opts, inhalt).owners;
+    const rolle = generateSetlistPdfWithOwners(
+      [lied],
+      () => ({ ...opts, rolle: true, dunkel: true }),
+      inhalt,
+    ).owners;
+    expect(rolle[0].lage).toBeDefined();
+    expect(rolle[0].lage).toBe(blatt[0].lage);
+    // Der Satz der Rolle ist der des Blätterns – auf ihn verweist der Stempel.
+    expect(rolle[0].abbildung!.a4).toEqual(blatt[0].satz);
+  });
+
   it('Rolle: der Satzplan ist der A4-Teil der Abbildung (OSN N2)', () => {
     const { owners } = generateSetlistPdfWithOwners([{ ...SHORT, id: 20 }], () => ({
       rolle: true,

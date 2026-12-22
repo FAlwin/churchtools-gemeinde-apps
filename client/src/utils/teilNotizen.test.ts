@@ -10,6 +10,7 @@ import {
   beiJedem,
   festmachen,
   verteilen,
+  verteilenAufRolle,
   wiederholungFuer,
   type Seitenlage,
   type TextQuelle,
@@ -423,5 +424,42 @@ describe('„bei jeder Wiederholung“ umschalten (N3b)', () => {
       if (opts.eigenerAblauf)
         expect(gezeigt).toEqual(['Vers 1', 'Chorus', 'Vers 2', 'Chorus', 'Bridge', 'Chorus']);
     }
+  });
+});
+
+describe('verteilenAufRolle – die Rolle zeigt dasselbe wie das Blättern (OSN N4)', () => {
+  const alt = a4(SECHS);
+  const gross = a4(SECHS, { fontPt: 16 });
+
+  it('Stempel anders: jede Seite der Rolle = verteilen beim Blättern; Gegenprobe ohne Anker bleibt an fx/fy', () => {
+    const v5 = alt.stuecke.find((s) => s.original === 4)!;
+    const mit = notiz(1, alt, stelleIn(v5), 'L-alt');
+    const ohne = { ...notiz(2, alt, stelleIn(v5), null) };
+    const quellen = [quelle(v5.seite, [mit, ohne])];
+    const ziel = lageVon(gross, 'L-gross', 0);
+    const rolle = verteilenAufRolle(quellen, ziel, (s) => key(s));
+    expect(rolle).toHaveLength(gross.seiten);
+    rolle.forEach((liste, s) =>
+      expect(liste).toEqual(verteilen(quellen, { ...ziel, seite: s }, key(s))),
+    );
+    const neu = gross.stuecke.find((s) => s.original === 4)!;
+    const n1 = rolle.flat().find((t) => t.quelle.id === 1)!;
+    expect(rolle[neu.seite]).toContain(n1);
+    // Gegenprobe: ohne Anker auf ihrer alten Seite an der alten Stelle
+    const n2 = rolle.flat().find((t) => t.quelle.id === 2)!;
+    expect(rolle[v5.seite]).toContain(n2);
+    expect([n2.fx, n2.fy]).toEqual([ohne.fx, ohne.fy]);
+  });
+
+  it('eigene Ebene ausgeblendet („Notizen von …“): keine eigenen Notizen, auch keine aus der anderen Darstellung', () => {
+    const v1 = alt.stuecke.find((s) => s.original === 0)!;
+    const quellen = [
+      quelle(v1.seite, [notiz(1, alt, stelleIn(v1), 'L')]),
+      quelle(v1.seite, [notiz(2, alt, stelleIn(v1), 'L')], false),
+    ];
+    const ziel = lageVon(alt, 'L', 0);
+    expect(verteilenAufRolle(quellen, ziel, () => null).flat()).toEqual([]);
+    // Gegenprobe: mit eigener Ebene stehen beide da
+    expect(verteilenAufRolle(quellen, ziel, (s) => key(s)).flat()).toHaveLength(2);
   });
 });

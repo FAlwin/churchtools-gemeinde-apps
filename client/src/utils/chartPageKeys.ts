@@ -224,10 +224,25 @@ export function anmerkungsZielFuer(
   };
 }
 
+/** Die Präfixe beider Darstellungen eines Lieds – die eigene (veröffentlichter Schnappschuss) zuerst. */
+function notizPraefixe(
+  o: StreamOwner,
+  published: Record<number, SongSettings>,
+  live: Record<number, SongSettings>,
+): NotizLage['praefixe'] {
+  const lyr = isLyricsOnlyFor(o.songId, published, live);
+  const praefix = (l: boolean) =>
+    ANNO_DRAW_NS + levelPrefix(o.songId, o.versionKey, l, o.arrangementId);
+  return [
+    { praefix: praefix(lyr), eigeneEbene: true },
+    { praefix: praefix(!lyr), eigeneEbene: false },
+  ];
+}
+
 /**
  * **Lage einer Seite für „Notizen am Teil“** (OSN N3): Satzplan, Stempel und Seite, dazu die Präfixe beider
  * Darstellungen des Lieds (Entscheidung 3: verankerte Notizen gelten in „Nur Text“ und „Akkorde & Text“). `null` für
- * Dokumente, die Rolle (kommt mit N4) und Seiten ohne Satzplan oder Stempel – dort bleibt alles wie bisher.
+ * Dokumente, die Rolle (dafür `notizLageRolle`) und Seiten ohne Satzplan oder Stempel – dort bleibt alles wie bisher.
  *
  * Die eigene Darstellung entscheidet derselbe veröffentlichte Schnappschuss wie bei `drawKeyForPage`.
  */
@@ -239,15 +254,29 @@ export function notizLageFuer(
 ): NotizLage | null {
   const o = owners[page];
   if (!o || o.kind !== 'chord' || o.abbildung || !o.satz || o.lage === undefined) return null;
-  const lyr = isLyricsOnlyFor(o.songId, published, live);
-  const praefix = (l: boolean) =>
-    ANNO_DRAW_NS + levelPrefix(o.songId, o.versionKey, l, o.arrangementId);
   return {
     songId: o.songId,
     ziel: { satz: o.satz, lage: o.lage, seite: o.localPage },
-    praefixe: [
-      { praefix: praefix(lyr), eigeneEbene: true },
-      { praefix: praefix(!lyr), eigeneEbene: false },
-    ],
+    praefixe: notizPraefixe(o, published, live),
+  };
+}
+
+/**
+ * **Dasselbe für die Rolle** (OSN N4): Die Rolle zeigt die Notizen ALLER A4-Seiten ihres Lieds – Satzplan und Stempel
+ * sind die des A4-Satzes (`abbildung.a4`, derselbe Stempel wie beim Blättern). `ziel.seite` ist 0; der Aufrufer setzt
+ * je A4-Seite die eigene ein. `null`, wenn die Seite keine Rolle ist oder keinen Stempel trägt.
+ */
+export function notizLageRolle(
+  page: number,
+  owners: StreamOwner[],
+  published: Record<number, SongSettings>,
+  live: Record<number, SongSettings>,
+): NotizLage | null {
+  const o = owners[page];
+  if (!o || o.kind !== 'chord' || !o.abbildung || o.lage === undefined) return null;
+  return {
+    songId: o.songId,
+    ziel: { satz: o.abbildung.a4, lage: o.lage, seite: 0 },
+    praefixe: notizPraefixe(o, published, live),
   };
 }

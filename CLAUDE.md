@@ -613,12 +613,14 @@ Darstellungen des Lieds auf die Seiten (`verteilen`) und rechnet jede Änderung 
 IMMER unter dem Schlüssel, unter dem die Notiz liegt (Herkunftsseite; `usePageDraw` mit `TextUmleitung`, PageDeck routet
 an die offene Seite oder schreibt Gerät + Konto). Nur Anzeigen schreibt nie. Quellen über den Präfix (`teilQuellen.ts`),
 auch Seiten, die es nach Schrumpfen nicht mehr gibt. Vor jeder Einstellungsänderung macht `festmachenRef` (ChordChart →
-PageDeck) eigene Notizen ohne Anker fest. Rolle (bis N4) und „Anmerkungen übernehmen“ lassen den Anker fallen, wo er
+PageDeck) eigene Notizen ohne Anker fest. Malen auf der Rolle (bis N4b) und „Anmerkungen übernehmen“ lassen den Anker fallen, wo er
 nicht mehr passt; Teilen-PDF und Team-Notizen nehmen bis N6 `fx`/`fy`. **N3b:** Kommt der Teil einer ausgewählten Notiz mehrmals
 vor (`wiederholungFuer`: verschiedene Vorkommen, nicht Stücke), zeigt die Text-Spalte der Leiste das Kettenglied
 (`Icon kette`, „Bei jedem Chorus zeigen“ über `beiJedem` – Name aus `sections` des aktiven Lieds); `setWiederholung`
 legt den Schalter am angezeigten Anker um, `nachAenderung` schreibt ihn (aus = Feld weg). Jede Notiz mit dem Schalter
-trägt klein das Kettenglied (`.wiederholt`). Einmaliger Hinweis `HINT_JEDE_WIEDERHOLUNG` über `Coachmarks hinweis`. Blatt-Maße EINMAL in `ui/lied/blattMasse.ts`. Achtung: `composeStream` übernimmt `localPage` und
+trägt klein das Kettenglied (`.wiederholt`). Einmaliger Hinweis `HINT_JEDE_WIEDERHOLUNG` über `Coachmarks hinweis`. **N4a:** Die Rolle ZEIGT die Notizen wie das Blättern: `notizLageRolle` (`chartPageKeys`, Satz `abbildung.a4`,
+derselbe Stempel) → `verteilenAufRolle` (je A4-Seite `verteilen`) → `textAufRolle`; ohne eigene Ebene keine eigenen Notizen.
+Beim Malen (`bearbeiten`) bis N4b der alte Weg – `RollenMalen` nimmt die gespeicherte Lage in den Entwurf. Blatt-Maße EINMAL in `ui/lied/blattMasse.ts`. Achtung: `composeStream` übernimmt `localPage` und
 `abbildung` aus dem Blatt (nicht neu zählen!). jsPDF-`addPage()` ohne Format nimmt das der VORIGEN Seite. Leinwand-Deckel für iOS
 `ui/teilen/leinwand.ts` (seit E8-1 in `ui/`, mit der PDF-Vorschau). Hochgeladene PDFs bleiben Seiten. Die Editor-Vorschau folgt der Liedansicht.
 **Neuer Lied-Editor in Scheiben L0–L6** (seit 22.10.2026; Bauplan + L0-Messung außerhalb des Repos in

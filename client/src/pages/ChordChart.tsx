@@ -132,7 +132,7 @@ export function ChordChart({
   /**
    * Notizen am Teil (OSN N3): Vor jeder Änderung an den Einstellungen eines Lieds (A−/A+, Spalten, Tonart …) werden
    * seine Notizen ohne Anker festgemacht – an der Stelle, an der sie gerade stehen. Danach folgen sie ihrem Teil.
-   * PageDeck legt die Funktion ab (`festmachenRef`); beim Scrollen gibt es sie noch nicht (Rolle: N4).
+   * PageDeck legt die Funktion ab (`festmachenRef`); beim Scrollen gibt es sie noch nicht (Rolle: N4b).
    */
   const festmachenRef = useRef<((songId: number) => void) | null>(null);
   const updateSetting = useCallback<typeof einstellungAendern>(
@@ -572,14 +572,21 @@ export function ChordChart({
   } = useTempoSteuerung(song, set);
 
   // Anmerkungs-/Zoom-Schlüssel je Strom-Seite – in `useSeitenSchluessel`.
-  const { drawKeyFor, zoomKeyBaseFor, pageLabel, viewKeyFor, anmerkungFuer, notizLageFor } =
-    useSeitenSchluessel({
-      owners,
-      publishedSettings,
-      effSettings,
-      viewing,
-      viewMode,
-    });
+  const {
+    drawKeyFor,
+    zoomKeyBaseFor,
+    pageLabel,
+    viewKeyFor,
+    anmerkungFuer,
+    notizLageFor,
+    notizLageRolleFor,
+  } = useSeitenSchluessel({
+    owners,
+    publishedSettings,
+    effSettings,
+    viewing,
+    viewMode,
+  });
 
   const [teilenOffen, setTeilenOffen] = useState(false);
   /** „Als PDF teilen“ – das aktive Lied als einzelne PDF (`liedPdfBauen`, dort die Begründung zu #239). */
@@ -845,6 +852,7 @@ export function ChordChart({
               error={pagesError}
               loadingLabel="Lieder werden vorbereitet…"
               anmerkungFuer={anmerkungFuer}
+              notizLageFor={notizLageRolleFor}
               seite={activeIdx}
               onSeite={setPage}
               positionRef={scrollPos}

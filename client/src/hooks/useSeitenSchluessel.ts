@@ -4,6 +4,7 @@ import {
   anmerkungsquelleFuer,
   drawKeyForPage,
   notizLageFuer,
+  notizLageRolle,
   pageLabelFor,
   viewKeyForPage,
   zoomKeyBaseForPage,
@@ -81,5 +82,17 @@ export function useSeitenSchluessel({
   const notizLageFor = (page: number) =>
     notizLageFuer(page, owners, publishedSettings, effSettings);
 
-  return { drawKeyFor, zoomKeyBaseFor, pageLabel, viewKeyFor, anmerkungFuer, notizLageFor };
+  /** Scrollen (OSN N4): dasselbe für eine Rolle – Stempel und Präfixe ihres Lieds. */
+  const notizLageRolleFor = (page: number) =>
+    notizLageRolle(page, owners, publishedSettings, effSettings);
+
+  return {
+    drawKeyFor,
+    zoomKeyBaseFor,
+    pageLabel,
+    viewKeyFor,
+    anmerkungFuer,
+    notizLageFor,
+    notizLageRolleFor,
+  };
 }

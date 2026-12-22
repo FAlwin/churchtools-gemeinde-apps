@@ -472,3 +472,30 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 - **Historie:** OSN N3b, Entwurf `musik-planung/entwurf/notizen-am-teil-n3-v3` (Alwin, 21.12.2026: Kettenglied, Hinweis)
 
 </details>
+
+### TF-ANNO-19 · Notizen am Teil beim Scrollen (Rolle zeigt sie am Teil)
+
+**Das muss passieren:** Die Liedansicht „Scrollen“ zeigt Text-Notizen dort, wo ihr Teil steht – wie beim Blättern.
+
+1. Einstellungen → „Eigener Ablauf“: **Wie gesungen**. Liedansicht **Blättern**. Demo `?demo=chart&lied=ablauf`,
+   „Treu“: neben den **ersten Chorus** „leise!“ schreiben und das Kettenglied einschalten (TF-ANNO-18).
+2. Liedansicht **Scrollen**: „leise!“ steht an allen drei Chorussen, jeweils mit dem kleinen Kettenglied.
+3. Aussehen → Schrift **A+** dreimal: „leise!“ bleibt neben der ersten Zeile jedes Chorus (die Notiz selbst wird
+   nicht größer).
+4. Liedansicht **Blättern**, „Nur Text“: eine Notiz an einen Teil setzen. Zurück auf „Akkorde & Text“, Liedansicht
+   **Scrollen**: Sie steht beim selben Teil. _(Auf der Rolle gesetzte Notizen bekommen erst mit N4b einen Anker.)_
+5. „Notizen von …“ einer anderen Person ansehen (ohne Zusammenführen): Die eigenen Notizen sind auf der Rolle weg.
+6. Stift einschalten (bis N4b): Notizen stehen an ihrer gespeicherten Stelle, Wiederholungen und Notizen aus der
+   anderen Darstellung fehlen beim Malen – nach dem Ausschalten wieder am Teil, der Anker bleibt. _(Wird mit N4b
+   anders.)_
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/chartPageKeys.ts`, `client/src/utils/teilNotizen.ts`, `client/src/hooks/useSeitenSchluessel.ts`, `client/src/pages/ChordChart.tsx`
+- **Automatisiert:** größtenteils – `ScrollDeck.test.tsx` (Teil, ohne Lage, jede Wiederholung, andere Darstellung, eigene
+  Ebene aus, Ausmessen, Malen mit gespeicherter Lage), `teilNotizen.test.ts` (`verteilenAufRolle`),
+  `chartPageKeys.test.ts` (`notizLageRolle`). Geräte und Bild bleiben von Hand.
+- **Historie:** OSN N4a (Alwin, 22.12.2026: zwei PRs, erst Anzeigen)
+
+</details>

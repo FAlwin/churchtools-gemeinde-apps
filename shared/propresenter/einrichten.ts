@@ -7,7 +7,7 @@
  *  - `BRUECKE_AKTUELL` ist die Version, die die Zeile einrichtet – dieselbe Nummer wie `BRUECKE_VERSION` in
  *    `bruecke/einrichten.sh` und `bruecke/einrichten.ps1` (Wächter `einrichten.test.ts`). „Neue Version“ vergleicht damit
  *    (`brueckeVeraltet`); die Brücke selbst fragt nirgends nach (Entscheidung Alwin 17.12.2026).
- *  - `EINRICHT_ZEILE` sind die Zeilen für Mac und Windows – wörtlich wie in `docs/betrieb/DIENSTPLANER.md` (Wächter).
+ *  - `EINRICHT_ZEILE` sind die Zeilen für Mac und Windows – wörtlich wie in `docs/betrieb/PROPRESENTER.md` (Wächter).
  */
 import { kategorieSicherstellen, kategorieSuchen, type ModulPort } from '../ct/modulDaten';
 import { PP_KATEGORIE } from './ablage';
@@ -25,12 +25,9 @@ export const EINRICHT_ZEILE = {
 
 export type BrueckeSystem = keyof typeof EINRICHT_ZEILE;
 
-/**
- * Die Anleitung zur Brücke. Bis A17-6e der Abschnitt in `DIENSTPLANER.md` (ohne Anker – der hinge an einer Überschrift mit
- * Klammern), mit 6e auf `PROPRESENTER.md` umstellen – nur hier.
- */
+/** Die Anleitung zur Brücke (Paket A17-6e). Der Link steht nur hier. */
 export const BRUECKE_ANLEITUNG =
-  'https://github.com/FAlwin/churchtools-gemeinde-apps/blob/main/docs/betrieb/DIENSTPLANER.md';
+  'https://github.com/FAlwin/churchtools-gemeinde-apps/blob/main/docs/betrieb/PROPRESENTER.md';
 
 /** Meldung, wenn ChurchTools das Anlegen ablehnt. */
 export const PP_ANLEGEN_VERWEIGERT =

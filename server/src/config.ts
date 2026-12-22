@@ -61,6 +61,19 @@ export function pruefeSessionSecret(wert: string, produktion: boolean): string {
   return wert;
 }
 
+/**
+ * **Höhere Limits nur für Tests** (`API_LIMIT_TEST`, `LOGIN_LIMIT_TEST`): Die e2e-Tests laufen alle von
+ * EINER Adresse; unangemeldet zählen ihre Anfragen auf denselben Schlüssel – bei 600 Anfragen in 15
+ * Minuten scheiterten die letzten Tests, und von den 50 Anmeldungen brauchte ein Lauf schon 45 (OSN N4b,
+ * 22.12.2026). In Produktion wird der Wert IGNORIERT: die Limits sind ein Schutz. Ohne gültigen Eintrag
+ * `undefined` = der Standard der jeweiligen Bremse.
+ */
+export function pruefeTestLimit(wert: string | undefined, produktion: boolean): number | undefined {
+  if (produktion || !wert?.trim()) return undefined;
+  const zahl = Number(wert.trim());
+  return Number.isInteger(zahl) && zahl > 0 ? zahl : undefined;
+}
+
 /** Zeitzone, wenn `ZEITZONE` nicht gesetzt ist – die der ECG und aller deutschen Gemeinden. */
 export const STANDARD_ZEITZONE = 'Europe/Berlin';
 
@@ -134,6 +147,9 @@ export const config = {
   zeitzone: pruefeZeitzone(process.env.ZEITZONE),
   // Wem die Absender-Adresse geglaubt wird (#849) – siehe `pruefeTrustProxy`.
   trustProxy: pruefeTrustProxy(process.env.TRUST_PROXY),
+  /** Nur Tests: höheres API- und Anmelde-Limit, in Produktion ignoriert – siehe `pruefeTestLimit`. */
+  apiLimitTest: pruefeTestLimit(process.env.API_LIMIT_TEST, isProductionEnv),
+  loginLimitTest: pruefeTestLimit(process.env.LOGIN_LIMIT_TEST, isProductionEnv),
   /** Ablageort der Laufzeit-Branding-Datei (persistentes Docker-Volume). */
   siteConfigPath: process.env.SITE_CONFIG_PATH ?? './data/site.json',
   /** Ablageordner der kontobezogenen Anmerkungen (eine JSON-Datei je ChurchTools-Konto). */

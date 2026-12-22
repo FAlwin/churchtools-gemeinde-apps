@@ -228,12 +228,19 @@ export function beiJedem(name: string | null | undefined): string {
  * Werkzeuge sie bauen: verschoben, Format, gelöscht, neu). Neue Texte kommen unter `eigenerKey` und bekommen gleich
  * einen Anker. Ein `neu`-Eintrag mit einer anderen `quelle` als vorher stammt aus dem Verlauf (Rückgängig): Er wird
  * so zurückgeschrieben, wie er damals gespeichert war.
+ *
+ * `je` (Rolle, OSN N4b): Seite und eigener Schlüssel je neuem Text – auf der Rolle steht jeder Text auf seiner A4-Seite.
+ * Beim Blättern gelten für alle `ziel` und `eigenerKey`.
  */
 export function aenderungen(
   alt: readonly AngezeigterText[],
   neu: readonly AnnotationText[],
   ziel: Seitenlage | null,
   eigenerKey: string,
+  je: (n: AnnotationText) => { ziel: Seitenlage | null; eigenerKey: string } = () => ({
+    ziel,
+    eigenerKey,
+  }),
 ): Map<string, ListenAenderung> {
   const jeKey = new Map<string, ListenAenderung[]>();
   const dazu = (key: string, f: ListenAenderung) => jeKey.set(key, [...(jeKey.get(key) ?? []), f]);
@@ -253,18 +260,20 @@ export function aenderungen(
       bleibt.add(`${n.herkunft}|${n.quelle.id}`);
       continue;
     }
+    const hier = je(n);
     if (!a) {
       const t = ohneInterna(n);
-      const anker = ziel ? textZuAnker(ziel.satz, ziel.seite, t.fx, t.fy, ziel.lage) : null;
-      ersetzen(eigenerKey, anker ? { ...t, anker } : t);
+      const z = hier.ziel;
+      const anker = z ? textZuAnker(z.satz, z.seite, t.fx, t.fy, z.lage) : null;
+      ersetzen(hier.eigenerKey, anker ? { ...t, anker } : t);
       continue;
     }
     if (JSON.stringify(ohneInterna(n)) === JSON.stringify(ohneInterna(a))) continue;
-    if (!ziel) {
+    if (!hier.ziel) {
       ersetzen(a.herkunft, { ...a.quelle, ...ohneInterna(n), id: a.quelle.id });
       continue;
     }
-    ersetzen(a.herkunft, nachAenderung(a, n, ziel));
+    ersetzen(a.herkunft, nachAenderung(a, n, hier.ziel));
   }
   // Verschwunden: gelöscht – auch eine Wiederholung löscht die Notiz (sie ist ja dieselbe). Was der Verlauf eben
   // zurückgeholt hat, bleibt.

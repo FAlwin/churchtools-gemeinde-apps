@@ -107,7 +107,7 @@ app.use(cookieParser(config.sessionSecret));
 // entschlüsselbar) einmal löschen, statt es bei jeder Anfrage erneut geschickt zu bekommen (#268).
 app.use(dropUnusableSessionCookie);
 // Erst das Rate-Limit, dann der Rumpf – mit kleiner Grenze außer für Anmerkungen/Einstellungen (#844).
-app.use(apiEingang());
+app.use(apiEingang({ max: config.apiLimitTest }));
 
 // ── Routen ──────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {

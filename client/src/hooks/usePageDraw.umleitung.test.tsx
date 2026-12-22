@@ -51,6 +51,22 @@ function aufbau(anzeige: AngezeigterText[], speicher: Record<string, AnnotationT
 describe('usePageDraw mit Umleitung (OSN N3)', () => {
   beforeEach(() => localStorage.clear());
 
+  it('mit `rechnen` (Rolle, N4b): die Umleitung rechnet selbst – alte und neue Anzeige gehen hinein', () => {
+    const t = gespeichert(1, 'leise');
+    const speicher = { [FREMD]: [t] };
+    const { result, schreiben, umleitung } = aufbau([zeige(t, FREMD)], speicher);
+    const rechnen = vi.fn(
+      () => new Map<string, ListenAenderung>([['song1_x', () => [gespeichert(9, 'gerechnet')]]]),
+    );
+    umleitung.current = { ...umleitung.current, rechnen };
+    act(() => result.current.setColor(1, '#00f'));
+    expect(rechnen).toHaveBeenCalledTimes(1);
+    const [alt, neu] = rechnen.mock.calls[0] as unknown as [AngezeigterText[], AnnotationText[]];
+    expect(alt[0].color).toBe('#f00');
+    expect(neu[0].color).toBe('#00f');
+    expect(schreiben.mock.calls.map((c) => c[0])).toEqual(['song1_x']);
+  });
+
   it('Farbe einer hergewanderten Notiz: geändert wird sie unter IHREM Schlüssel, die eigene Liste bleibt', () => {
     const t = gespeichert(1, 'leise');
     const speicher = { [FREMD]: [t] };

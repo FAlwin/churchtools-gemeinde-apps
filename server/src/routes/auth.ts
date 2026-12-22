@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { postLogin, postLogout, getMe } from '../controllers/authController.js';
 import { ipRateKey } from '../utils/ipKey.js';
+import { config } from '../config.js';
 
 const router = Router();
 
@@ -13,7 +14,8 @@ const router = Router();
 // den ChurchTools-Zugangsdaten wäre praktisch wirkungslos.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 50,
+  // Nur die e2e-Tests setzen `LOGIN_LIMIT_TEST` (in Produktion ignoriert, `pruefeTestLimit`).
+  max: config.loginLimitTest ?? 50,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => ipRateKey(req.ip),

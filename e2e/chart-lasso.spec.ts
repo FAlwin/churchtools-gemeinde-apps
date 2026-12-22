@@ -340,12 +340,83 @@ test.describe('Rolle', () => {
     await page.mouse.click(b.x + 30, y + 40);
     await expect(page.getByText('Hier wird nichts gespeichert')).toBeVisible();
     await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    // Gesperrt ist die ganze Auswahl (nicht nur oben): der Hinweis bleibt darüber.
+    await expect(page.getByText('Hier wird nichts gespeichert')).not.toHaveAttribute('data-unten');
 
     // Rückgängig legt zwingend ab – zurück an die alte Stelle – und nimmt dann den Lasso-Schritt zurück.
     await page.getByRole('button', { name: 'Rückgängig' }).click();
     await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
     await page.waitForTimeout(1_000); // Speichern der Rolle läuft verzögert
     expect(await strichBei(page, fx, fy0)).toBeGreaterThan(100);
+  });
+
+  test('oben über den Teil hinaus geschoben: der Hinweis steht UNTER der Auswahl, nicht über der Zielstelle', async ({
+    page,
+  }) => {
+    await vorbereiten(page, 'scrollen');
+    await oeffneWerkzeug(page, 'Anmerken');
+    const malen = page.getByTestId('rollen-malen');
+    await expect(malen).toBeVisible({ timeout: 30_000 });
+    const b = (await malen.boundingBox())!;
+    const fx = 130 / b.width;
+    const y = b.y + 150;
+    await zug(page, [
+      [b.x + 80, y],
+      [b.x + 180, y],
+    ]);
+    await expect.poll(() => strichZeile(page, fx), { timeout: 5_000 }).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Lasso', exact: true }).click();
+    await zug(page, umkreisen(b.x + 60, y - 15, b.x + 200, y + 15));
+    await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    // Nach oben, bis die obere Kante über den oberen Rand der Rolle hinausragt.
+    await zug(page, [
+      [b.x + 130, y],
+      [b.x + 130, y - 70],
+      [b.x + 130, b.y - 20],
+    ]);
+    await page.mouse.click(b.x + 30, y + 40);
+    const hinweis = page.getByText('Hier wird nichts gespeichert');
+    await expect(hinweis).toBeVisible();
+    await expect(hinweis).toHaveAttribute('data-unten', '');
+    const h = (await hinweis.boundingBox())!;
+    const r = (await page.getByTestId('lasso-auswahl').boundingBox())!;
+    expect(h.y).toBeGreaterThanOrEqual(r.y + r.height);
+  });
+
+  test('großer Rahmen, Strich im Teil: abgelegt wird, auch wenn der leere Rand in die Luft darüber ragt', async ({
+    page,
+  }) => {
+    await vorbereiten(page, 'scrollen');
+    await oeffneWerkzeug(page, 'Anmerken');
+    const malen = page.getByTestId('rollen-malen');
+    await expect(malen).toBeVisible({ timeout: 30_000 });
+    const b = (await malen.boundingBox())!;
+    // Unter jedem Trennbalken liegt Luft (auf A4 gibt es sie nicht), dann der Teil.
+    const [balken, naechster] = await Promise.all([
+      page.getByTestId('trennbalken').nth(0).boundingBox(),
+      page.getByTestId('trennbalken').nth(1).boundingBox(),
+    ]);
+    // Mitten im Teil zwischen den beiden Balken.
+    const y = (balken!.y + naechster!.y) / 2 + 6;
+    await zug(page, [
+      [b.x + 80, y],
+      [b.x + 180, y],
+    ]);
+    const fx = 130 / b.width;
+    await expect.poll(() => strichZeile(page, fx), { timeout: 5_000 }).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Lasso', exact: true }).click();
+    // Die Form beginnt direkt unter dem Balken – in der Luft, wo nichts gespeichert werden kann.
+    await zug(page, umkreisen(b.x + 60, balken!.y + balken!.height + 3, b.x + 200, y + 8));
+    await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    await zug(page, [
+      [b.x + 130, y],
+      [b.x + 145, y + 2],
+    ]);
+    await page.mouse.click(b.x + 30, y + 30);
+    await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
+    await expect(page.getByText('Hier wird nichts gespeichert')).toHaveCount(0);
   });
 
   test('ein Strich aus der Lücke am Seitenende (über dem nächsten Teil) lässt sich greifen', async ({

@@ -14,8 +14,9 @@ import { anmerkungenZeichnen } from '../utils/dunkelAnzeige';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
-import { verteilenAufRolle } from '../utils/teilNotizen';
-import { textQuellen, type NotizLage } from '../utils/teilQuellen';
+import { verteilen, verteilenAufRolle } from '../utils/teilNotizen';
+import { festmachenAuf, textQuellen, type NotizLage } from '../utils/teilQuellen';
+import { texteAendern } from '../utils/texteSchreiben';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { seiteInDerMitte, type ScrollPosition } from '../utils/scrollPosition';
 import {
@@ -66,6 +67,13 @@ interface ScrollDeckProps {
   anmerkungFuer: (page: number) => Anmerkungsquelle;
   /** Notizen am Teil auf der Rolle (OSN N4): Stempel und Präfixe des Lieds einer Rolle – `null` = wie bisher. */
   notizLageFor?: (page: number) => NotizLage | null;
+  /** Name eines Teils (Original-Index) eines Lieds – für „Bei jedem Chorus zeigen“ beim Malen (OSN N4b). */
+  teilNameFor?: (songId: number, teil: number) => string | null;
+  /**
+   * Hier legt die Rolle „Festmachen vor dem Umstellen“ ab (Rest von N5, wie `PageDeck`): eigene Notizen ohne Anker eines
+   * Lieds bekommen einen, bevor eine Einstellung die Lage ändert.
+   */
+  festmachenRef?: MutableRefObject<((songId: number) => void) | null>;
   /** Die sichtbare Seite laut Navigation. Weicht sie von der gemeldeten ab (Tipp auf einen Lied-Punkt), wird sie nach oben geholt. */
   seite: number;
   /** Meldet, welche Seite gerade in der Bildmitte steht. */
@@ -106,6 +114,7 @@ interface ScrollDeckProps {
 }
 
 const OHNE_NOTIZLAGE = (): NotizLage | null => null;
+const OHNE_TEILNAMEN = (): string | null => null;
 
 /**
  * **Scroll-Modus** (#551, Dev-Stammtisch 14.10.2026): alle Seiten des Ablaufs untereinander, jede in
@@ -127,6 +136,8 @@ export function ScrollDeck({
   loadingLabel,
   anmerkungFuer,
   notizLageFor = OHNE_NOTIZLAGE,
+  teilNameFor = OHNE_TEILNAMEN,
+  festmachenRef,
   seite,
   onSeite,
   positionRef,
@@ -143,6 +154,27 @@ export function ScrollDeck({
   const [leiste, setLeiste] = useState<HTMLDivElement | null>(null);
   // Nach dem Zurückschreiben auf die A4-Seiten neu lesen (Stift aus → die Anzeige zeigt das Gemalte).
   const [gespeichert, setGespeichert] = useState(0);
+  // Festmachen vor dem Umstellen (Rest von N5) auch beim Scrollen: je Rolle des Lieds jede A4-Seite. Neueste Fassung je
+  // Render, abgelegt im Layout-Effekt und beim Aushängen entfernt (wie in `PageDeck`).
+  const festmachenAktuell = useLatestRef((songId: number) => {
+    let geschrieben = false;
+    pages.forEach((_, p) => {
+      const nl = notizLageFor(p);
+      if (nl?.songId !== songId) return;
+      for (let i = 0; i < nl.ziel.satz.seiten; i++)
+        festmachenAuf(nl, i, (key, f) => {
+          geschrieben = texteAendern(key, f) || geschrieben;
+        });
+    });
+    if (geschrieben) setGespeichert((n) => n + 1);
+  });
+  useLayoutEffect(() => {
+    if (!festmachenRef) return;
+    festmachenRef.current = (songId) => festmachenAktuell.current(songId);
+    return () => {
+      festmachenRef.current = null;
+    };
+  }, [festmachenRef, festmachenAktuell]);
   // Auf welcher Seite gemalt wird: beim Einschalten des Stifts die in der Bildmitte; ein Tipp auf eine
   // andere Seite macht sie zur Mal-Seite (wie beim Blättern im Querformat, #53) – ohne Strich.
   const [malSeite, setMalSeite] = useState(seite);
@@ -457,6 +489,7 @@ export function ScrollDeck({
                 root={rootRef}
                 quelle={anmerkungFuer(p)}
                 notizLage={notizLageFor(p)}
+                teilNameFor={teilNameFor}
                 dunkel={dunkel}
                 syncTick={syncTick + gespeichert}
                 gedimmt={!!malen && p !== malSeite}
@@ -483,6 +516,7 @@ export function ScrollDeck({
                 <div
                   key={`b${i}`}
                   className={styles.balken}
+                  data-testid="trennbalken"
                   style={{ top: b.y0, height: b.balken }}
                   aria-hidden
                 />
@@ -541,6 +575,7 @@ interface ScrollSeiteProps {
   root: MutableRefObject<HTMLDivElement | null>;
   quelle: Anmerkungsquelle;
   notizLage: NotizLage | null;
+  teilNameFor: (songId: number, teil: number) => string | null;
   dunkel: boolean;
   syncTick: number;
   /** Beim Malen: nicht die Mal-Seite – abgeblendet, ein Tipp macht sie zur Mal-Seite. */
@@ -607,6 +642,7 @@ function ScrollSeite({
   root,
   quelle,
   notizLage,
+  teilNameFor,
   dunkel,
   syncTick,
   seitenRef,
@@ -630,18 +666,34 @@ function ScrollSeite({
   const nlSig = notizLage
     ? JSON.stringify([notizLage.songId, notizLage.ziel.lage, notizLage.praefixe])
     : '';
-  /**
-   * Die eigenen Notizen je A4-Seite, wie das Blättern sie verteilt (Anker, jede Wiederholung, andere Darstellung) – in
-   * A4-Lage; `null` ohne Rolle oder Stempel (dann wie bisher die eigenen Texte jeder Seite).
-   */
-  const verteilt = useMemo(() => {
+  /** Satz und Stempel der Rolle (OSN N4) – `null` ohne Rolle oder Stempel. */
+  const nl = useMemo((): NotizLage | null => {
     if (!nlSig || !abbildung) return null;
     const [songId, lage, praefixe] = JSON.parse(nlSig) as [number, string, NotizLage['praefixe']];
-    const nl: NotizLage = { songId, ziel: { satz: abbildung.a4, lage, seite: 0 }, praefixe };
-    return verteilenAufRolle(textQuellen(nl, new Map()), nl.ziel, (i) => seiten[i]?.own ?? null);
+    return { songId, ziel: { satz: abbildung.a4, lage, seite: 0 }, praefixe };
+  }, [nlSig, abbildung]);
+  /**
+   * Die eigenen Notizen je A4-Seite in A4-Lage, mit Herkunft – wie das Blättern sie verteilt (Anker, jede Wiederholung,
+   * andere Darstellung). Ohne Stempel die eigenen Texte jeder Seite, wie früher. Anzeige, Ausmessen und Malen (N4b) lesen
+   * nur diese Liste.
+   */
+  const eigeneJeSeite = useMemo(
+    () =>
+      nl
+        ? verteilenAufRolle(textQuellen(nl, new Map()), nl.ziel, (i) => seiten[i]?.own ?? null)
+        : seiten.map((x, i) =>
+            x.own
+              ? verteilen(
+                  [{ key: x.own, seite: i, eigeneEbene: true, texte: readPageTexts(x.own) }],
+                  null,
+                  x.own,
+                )
+              : [],
+          ),
     // syncTick ist das Signal, dass sich der Speicher geändert hat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nlSig, abbildung, seiten, syncTick]);
+    [nl, seiten, syncTick],
+  );
   /** Höhe des gesetzten Lieds in mm (die Rolle ist so breit wie A4). */
   const basisMm = (PAGE_W * src.height) / src.width;
   // Steht unter dem letzten Teil etwas (auf A4 ist dort oft Platz), wächst die Rolle bis dahin (#626).
@@ -687,11 +739,9 @@ function ScrollSeite({
         let unten = 0;
         bilder.forEach((paar, seite) => {
           const striche = paar.filter((b): b is HTMLImageElement => !!b);
-          // Beim Malen gilt bis N4b die gespeicherte Lage (`RollenMalen`), sonst die verteilte – gemessen wird beides.
           const texte = [
             ...readPageTexts<PageTextObj>(seiten[seite].over),
-            ...readPageTexts<PageTextObj>(seiten[seite].own),
-            ...(verteilt?.[seite] ?? []),
+            ...(eigeneJeSeite[seite] ?? []),
           ];
           const bis = (q: Rechteck) =>
             striche.reduce<number | null>((m, b) => {
@@ -712,7 +762,7 @@ function ScrollSeite({
     return () => {
       aktuell = false;
     };
-  }, [liste, seiten, basisMm, syncTick, bearbeiten, verteilt]);
+  }, [liste, seiten, basisMm, syncTick, bearbeiten, eigeneJeSeite]);
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -764,33 +814,24 @@ function ScrollSeite({
   const texte = useMemo(
     () =>
       seiten.flatMap((x, seite) => {
-        const fremd = readPageTexts<PageTextObj>(x.over);
-        // Notizen am Teil (OSN N4): die eigenen wie beim Blättern verteilt. Beim Malen bis N4b wie bisher – die
-        // Mal-Ebene nimmt die gespeicherte Lage in ihren Entwurf, sonst stünden Notizen doppelt da oder fehlten.
-        const amTeil = !bearbeiten ? verteilt?.[seite] : undefined;
-        const eigen = amTeil ?? readPageTexts<PageTextObj>(x.own);
-        const schluessel = (t: PageTextObj, istEigen: boolean) =>
-          amTeil && istEigen
-            ? `${(t as (typeof amTeil)[number]).herkunft}#${t.id}`
-            : `${seite}${istEigen ? 'e' : 'f'}#${t.id}`;
-        if (!liste)
-          return (bearbeiten ? fremd : [...fremd, ...eigen]).map((t) => ({
-            ...t,
-            schluessel: `${t.id}`,
-          }));
-        return [
-          ...fremd.map((t) => ({ t, eigen: false })),
-          ...eigen.map((t) => ({ t, eigen: true })),
-        ].flatMap(({ t, eigen: istEigen }) => {
+        const fremd = readPageTexts<PageTextObj>(x.over).map((t) => ({
+          t,
+          schluessel: `${seite}f#${t.id}`,
+        }));
+        // Beim Malen stehen die eigenen Notizen alle in der Mal-Ebene (OSN N4b) – hier nur die fremden.
+        const eigen = bearbeiten
+          ? []
+          : (eigeneJeSeite[seite] ?? []).map((t) => ({ t, schluessel: `${t.herkunft}#${t.id}` }));
+        const alle = [...fremd, ...eigen];
+        if (!liste) return alle.map(({ t, schluessel: k }) => ({ ...t, schluessel: k }));
+        return alle.flatMap(({ t, schluessel: k }) => {
           const z = textAufRolle(t, liste, seite, hoeheMm);
-          // Beim Malen stehen eigene Texte der Kerne in der Mal-Ebene (dort bearbeitbar).
-          if (!z || (istEigen && bearbeiten && z.art === 'kern')) return [];
-          return [{ ...z, schluessel: schluessel(t, istEigen) }];
+          return z ? [{ ...z, schluessel: k }] : [];
         });
       }),
     // syncTick ist das Signal, dass sich der Speicher geändert hat (wie in PageDeck).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seiten, liste, hoeheMm, syncTick, bearbeiten, verteilt],
+    [seiten, liste, hoeheMm, syncTick, bearbeiten, eigeneJeSeite],
   );
 
   const seitenformat = `${src.width} / ${hoehePx}`;
@@ -840,6 +881,9 @@ function ScrollSeite({
           setDrawColor={malen.setDrawColor}
           drawColors={malen.drawColors}
           onGespeichert={malen.onGespeichert}
+          jeSeite={eigeneJeSeite}
+          basis={nl?.ziel ?? null}
+          teilName={nl ? (teil) => teilNameFor(nl.songId, teil) : undefined}
         />
       )}
     </div>

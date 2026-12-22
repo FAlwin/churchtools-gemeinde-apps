@@ -1,24 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { AnnotationText } from '@shared/types/index';
 import type { DrawTool } from '../types/index';
-import { usePageDraw } from '../hooks/usePageDraw';
+import { usePageDraw, type TextUmleitung } from '../hooks/usePageDraw';
 import { usePointerStrokes } from '../hooks/usePointerStrokes';
 import { useTextEingabe } from '../hooks/useTextEingabe';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { pushField } from '../services/annotations';
 import { textSchluessel } from '../utils/annotationKeys';
-import { lokalSchreiben } from '../utils/lokalSpeicher';
+import { texteAendern } from '../utils/texteSchreiben';
+import { aenderungenRolle, rollenAnzeige } from '../utils/rollenNotizen';
+import {
+  beiJedem,
+  wiederholungFuer,
+  type AngezeigterText,
+  type Seitenlage,
+} from '../utils/teilNotizen';
 import { rahmenAufKernen, streifen, type Anmerkungsquelle } from '@ui/lied/rollenAbbildung';
 import { PAGE_W } from '@ui/lied/blattMasse';
 import {
   bildLaden,
   entwurfStriche,
-  entwurfTexte,
   lueckenStricheHolen,
-  lueckenTexteHolen,
   stricheZurueck,
-  texteZurueck,
 } from '../utils/rolleSpeichern';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { PageDrawToolbar } from './PageDrawToolbar';
@@ -50,16 +53,29 @@ interface RollenMalenProps {
   drawColors: string[];
   /** Nachdem auf die A4-Seiten geschrieben wurde – die Anzeige liest dann neu. */
   onGespeichert: () => void;
+  /**
+   * Notizen am Teil (OSN N4b): die eigenen Texte je A4-Seite in A4-Lage, wie die Seite sie verteilt hat – EINE Liste
+   * für Anzeige und Malen. Nur bei der Rolle.
+   */
+  jeSeite?: readonly (readonly AngezeigterText[])[];
+  /** Satz und Stempel des Lieds – `null` ohne Stempel (dann ohne Anker, wie früher). */
+  basis?: Seitenlage | null;
+  /** Name eines Teils (Original-Index) – für „Bei jedem Chorus zeigen“. */
+  teilName?: (teil: number) => string | null;
 }
+
+const KEINE: readonly (readonly AngezeigterText[])[] = [];
 
 /**
  * **Malen auf der Rolle** (#608, Alwin 17.10.2026: „Direkt, scrollen mit 2 Fingern"). Liegt über der
  * Seite in der Bildmitte, solange der Stift an ist. Alles Werkzeug wie beim Blättern – derselbe Kern
  * (`usePageDraw`, `usePointerStrokes`, `useTextEingabe`, `PageTextLayer`, `PageDrawToolbar`), keine Kopie.
  *
- * Bei der Rolle wird in einem Entwurf gemalt (Rollen-Koordinaten, nur die Kerne der A4-Seiten); jede
- * Änderung schreibt `rolleSpeichern` zurück auf die A4-Seiten. Bei einer gewöhnlichen Seite (hochgeladenes
- * PDF) wird direkt auf ihre eigene Ebene gemalt – genau wie beim Blättern.
+ * Bei der Rolle werden Striche in einem Entwurf gemalt (Rollen-Koordinaten, nur die Kerne der A4-Seiten); jede
+ * Änderung schreibt `rolleSpeichern` zurück auf die A4-Seiten. Texte gehen wie beim Blättern über die Umleitung
+ * (`usePageDraw`, OSN N4b): Die Werkzeuge arbeiten auf der Anzeige (`rollenAnzeige`), jede Änderung rechnet
+ * `aenderungenRolle` zurück an die Herkunftsseite. Bei einer gewöhnlichen Seite (hochgeladenes PDF) wird direkt auf
+ * ihre eigene Ebene gemalt – genau wie beim Blättern.
  */
 export function RollenMalen({
   quelle,
@@ -74,6 +90,9 @@ export function RollenMalen({
   setDrawColor,
   drawColors,
   onGespeichert,
+  jeSeite = KEINE,
+  basis = null,
+  teilName,
 }: RollenMalenProps) {
   const annoRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
@@ -84,30 +103,15 @@ export function RollenMalen({
   const eigeneSig = quelle.seiten.map((s) => s.own ?? '').join('\u0001');
   const eigene = useMemo(() => eigeneSig.split('\u0001').map((k) => k || null), [eigeneSig]);
 
-  // Der Entwurf der Rolle: eigener, nur lokaler Schlüssel (Doppelpunkt-Namensraum → kein Konto-Abgleich).
-  // Seine Texte müssen VOR `usePageDraw` im Speicher stehen – der liest sie beim Schlüsselwechsel noch im
-  // Render. Deshalb hier im Memo (einmal je Rolle) und nicht in einem Effekt.
-  const entwurf = useMemo(() => {
-    if (!liste) return null;
-    const key = `worship:rolle-entwurf:${eigeneSig}:${Date.now()}`;
-    lokalSchreiben(textSchluessel(key), JSON.stringify(entwurfTexte(eigene, liste, hoeheMm)));
-    return key;
-  }, [liste, eigeneSig, eigene, hoeheMm]);
+  // Der Entwurf der Rolle: eigener, nur lokaler Schlüssel (Doppelpunkt-Namensraum → kein Konto-Abgleich) – seit
+  // OSN N4b nur noch für die Striche; Texte gehen über die Umleitung. Seine Textliste bleibt leer, und `speichern`
+  // schreibt Texte nie zurück (am 22.10.2026 löschte ein leer gelesener Entwurf die eigenen Texte der Kerne).
+  const entwurf = useMemo(
+    () => (liste ? `worship:rolle-entwurf:${eigeneSig}:${Date.now()}` : null),
+    [liste, eigeneSig],
+  );
   useEffect(() => {
-    if (!entwurf || !liste) return;
-    // Erneut eingehängt (StrictMode, 22.10.2026): Das Aufräumen unten hat die Texte des Entwurfs schon
-    // weggenommen, das Memo läuft nicht noch einmal. `usePageDraw` läse sie leer und schriebe „keine Texte"
-    // auf die A4-Seiten zurück – die eigenen Texte im Lied wären gelöscht. Also neu anlegen, aus den A4-Seiten
-    // (dort steht jede Änderung schon, Texte werden sofort gespeichert). Dieser Effekt läuft vor denen von
-    // `usePageDraw`.
-    let fehlt = false;
-    try {
-      fehlt = localStorage.getItem(textSchluessel(entwurf)) === null;
-    } catch {
-      /* Speicher gesperrt – dann liest auch `usePageDraw` nichts */
-    }
-    if (fehlt)
-      lokalSchreiben(textSchluessel(entwurf), JSON.stringify(entwurfTexte(eigene, liste, hoeheMm)));
+    if (!entwurf) return;
     return () => {
       try {
         localStorage.removeItem(entwurf);
@@ -116,8 +120,6 @@ export function RollenMalen({
         /* Speicher gesperrt – dann gab es auch nichts zu räumen */
       }
     };
-    // Nur beim Wechsel des Entwurfs – `eigene`, `liste`, `hoeheMm` ändern ihn ohnehin mit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entwurf]);
 
   // Zurückschreiben: Texte sofort (billig), Striche gesammelt (ein Bild je A4-Seite kostet Zeit).
@@ -158,19 +160,55 @@ export function RollenMalen({
   function speichern(_key: string, feld: 'strokes' | 'texts', wert: unknown) {
     const l = live.current;
     if (!l.liste) return;
-    if (feld === 'texts') {
-      texteZurueck(wert as AnnotationText[], l.hoeheMm, l.eigene, l.liste);
-      l.onGespeichert();
-      return;
-    }
+    // Texte schreibt bei der Rolle nur die Umleitung – der Entwurf hat keine.
+    if (feld === 'texts') return;
     offeneStriche.current = { wert: (wert as string | null) ?? null };
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(stricheJetzt, SPEICHERN_NACH_MS);
   }
 
-  // Bei einer gewöhnlichen Seite direkt auf ihre Ebene, sonst in den Entwurf.
+  // Notizen am Teil (OSN N4b): was auf der Rolle steht – alle eigenen Texte aller A4-Seiten in Rollen-Lage.
+  const anzeige = useMemo(
+    () => (liste ? rollenAnzeige(jeSeite, liste, hoeheMm) : null),
+    [jeSeite, liste, hoeheMm],
+  );
+  const umleitung = useRef<TextUmleitung | null>(null);
+  umleitung.current =
+    anzeige && liste
+      ? {
+          anzeige,
+          ziel: basis,
+          eigenerKey: eigene[0] ?? '',
+          schreiben: (key, f) => {
+            if (texteAendern(key, f)) live.current.onGespeichert();
+          },
+          rechnen: (alt, neu) =>
+            aenderungenRolle(alt, neu, liste, hoeheMm, basis, (i) => eigene[i] ?? ''),
+        }
+      : null;
+
+  // Bei einer gewöhnlichen Seite direkt auf ihre Ebene, sonst in den Entwurf (nur Striche).
   const schluessel = entwurf ?? quelle.seiten[0]?.own ?? null;
-  const draw = usePageDraw(schluessel, annoRef, layerRef, 0, entwurf ? speichern : pushField);
+  const roh = usePageDraw(
+    schluessel,
+    annoRef,
+    layerRef,
+    0,
+    entwurf ? speichern : pushField,
+    umleitung,
+  );
+  const draw = anzeige ? { ...roh, texts: anzeige } : roh;
+
+  // Kettenglied (OSN N3b) auch auf der Rolle: gefragt wird in A4-Lage auf der A4-Seite des Textes.
+  const gewaehlt = anzeige?.find((o) => o.id === draw.selectedId);
+  const wdh =
+    basis && gewaehlt
+      ? wiederholungFuer(
+          { ...gewaehlt, fx: gewaehlt.a4.fx, fy: gewaehlt.a4.fy },
+          { ...basis, seite: gewaehlt.a4.seite },
+        )
+      : null;
+  const wiederholung = wdh ? { an: wdh.an, text: beiJedem(teilName?.(wdh.teil)) } : null;
 
   // Die Leinwand füllen: Entwurf aus den Kernen der A4-Seiten bzw. die eigenen Striche der Seite.
   useEffect(() => {
@@ -198,15 +236,15 @@ export function RollenMalen({
     onActivePage: () => {},
   });
 
-  // Lasso (#615): Was beim Blättern in einer Lücke steht, liegt auf der Rolle über dem nächsten Teil – aber
-  // nicht im Entwurf. Das Lasso holt es vor dem Ausschneiden dazu („ans Lückenende, dann zurechtrücken").
+  // Lasso (#615): Striche, die beim Blättern in einer Lücke stehen, liegen auf der Rolle über dem nächsten Teil – aber
+  // nicht im Entwurf. Das Lasso holt sie vor dem Ausschneiden dazu („ans Lückenende, dann zurechtrücken"). Texte in
+  // Lücken stehen seit OSN N4b ohnehin in der Anzeige.
   async function lueckenHolen(form: Punkt[]): Promise<Dazugeholt> {
     const c = annoRef.current;
     if (!c || !liste) return { texte: [], striche: false };
-    const texte = lueckenTexteHolen(form, hoeheMm, eigene, liste);
     const striche = await lueckenStricheHolen(c, form, eigene, liste);
-    if (texte.length || striche) onGespeichert();
-    return { texte, striche };
+    if (striche) onGespeichert();
+    return { texte: [], striche };
   }
 
   /** Nur über dem Lied ablegen – darunter gäbe es keine A4-Stelle (#615). */
@@ -293,11 +331,12 @@ export function RollenMalen({
               textStyle={text.textStyle}
               setTextStyle={text.setTextStyle}
               onClear={() => setLoeschenFragen(true)}
+              wiederholung={wiederholung}
             />
             {loeschenFragen && (
               <ConfirmDialog
                 title="Markierungen löschen?"
-                message="Alle Zeichnungen und Texte dieses Lieds werden entfernt. Was beim Blättern in einer Lücke am Seitenende steht, bleibt."
+                message="Alle Zeichnungen und Texte dieses Lieds werden entfernt. Zeichnungen, die beim Blättern in einer Lücke am Seitenende stehen, bleiben."
                 confirmLabel="Löschen"
                 onConfirm={() => {
                   draw.clearAll();

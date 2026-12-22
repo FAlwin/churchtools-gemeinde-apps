@@ -334,7 +334,13 @@ verschwindet und nichts steht doppelt da.
 9. **Scroll-Modus, Lied mit 2 Spalten:** Eine Auswahl nach rechts neben den schmalen Streifen des Lieds schieben und
    daneben tippen → Hinweis „Hier wird nichts gespeichert – bitte aufs Lied schieben“, die Auswahl bleibt. Stift
    aus → sie springt an ihre alte Stelle zurück.
-10. **Scroll-Modus:** Beim Blättern ganz unten auf die letzte Seite schreiben (unter den letzten Teil). Auf
+10. **Scroll-Modus:** Eine Auswahl so weit nach oben schieben, dass sie über den Anfang eines Teils in die Luft
+    darüber ragt, und daneben tippen → der Hinweis steht **unter** der Auswahl (nicht über der Stelle, an die du
+    schieben willst). Ragt sie unten hinaus oder steht sie ganz daneben, steht er darüber.
+11. **Scroll-Modus:** Einen kleinen Strich mitten in einem Teil mit einem **großen** Lasso einkreisen, dessen Rand
+    oben bis in die Luft über dem Teil reicht. Etwas verschieben, daneben tippen → abgelegt, kein Hinweis. Geprüft
+    wird nur, wo Striche stehen; Texte dürfen überall hin (sie hängen sich an den nächsten Teil).
+12. **Scroll-Modus:** Beim Blättern ganz unten auf die letzte Seite schreiben (unter den letzten Teil). Auf
     **Scrollen** umstellen: Die Notiz steht genauso weit unter dem letzten Teil, die lange Seite ist dafür länger
     geworden. Mit dem Lasso etwas nach oben schieben, auf **Blättern** zurück: Sie steht dort ebenfalls höher.
 
@@ -343,8 +349,8 @@ verschwindet und nichts steht doppelt da.
 - **Priorität:** normal
 - **Betrifft:** `client/src/components/LassoEbene.tsx`, `client/src/utils/lasso.ts`, `client/src/utils/rolleSpeichern.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/RollenMalen.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/DrawToolbar.tsx`
 - **Automatisiert:** weitgehend – `e2e/chart-lasso.spec.ts` (Blättern: verschieben + Rückgängig, Griff +
-  Werkzeugwechsel; Rolle: verschieben, Lücken-Text, Lücken-Strich, Text und Strich unter dem letzten Teil, die Rolle
-  wächst für eine Notiz weit unten, Sperre neben dem 2-Spalten-Streifen mit Rückgängig und mit Stift aus), `lasso.test.ts`, `rolleSpeichern.test.ts`, `rollenAbbildung.test.ts`. Von Hand
+  Werkzeugwechsel; Rolle: Hinweis unter der Auswahl, wenn sie oben hinausragt, großer Rahmen mit Strich im Teil, verschieben, Lücken-Text, Lücken-Strich, Text und Strich unter dem letzten Teil, die Rolle
+  wächst für eine Notiz weit unten, Sperre neben dem 2-Spalten-Streifen mit Rückgängig und mit Stift aus), `lasso.test.ts`, `rollenNotizen.test.ts` (Texte auf der Rolle, auch beide Wiederholungen zusammen), `rollenAbbildung.test.ts`. Von Hand
   bleiben Finger/Pencil am Gerät, Zwei-Finger-Zoom bzw. -Scrollen während einer Auswahl und das Querformat (Lasso nur
   auf der aktiven Seite)
 - **Historie:** #615 (Alwin, 17.10.2026: „Ans Lückenende … dann brauchen wir eine Art Lasso“)
@@ -415,7 +421,7 @@ werden nie stillschweigend überschrieben, die Quelle bleibt unverändert.
 
 **Das muss passieren:** Eine Text-Notiz gehört zu dem Liedteil, neben dem sie steht. Wird die Liedschrift größer oder
 kleiner, gibt es mehr oder weniger Spalten oder springt der Teil auf eine andere Seite, wandert die Notiz mit. Beim
-**Scrollen** und beim **Teilen als PDF** bleibt bis zu den nächsten Schritten alles wie bisher (an der alten Stelle).
+**Teilen als PDF** bleibt bis zum nächsten Schritt alles wie bisher (an der alten Stelle); das Scrollen prüft TF-ANNO-19.
 
 1. Liedansicht **Blättern**. Ein Lied mit vier oder mehr Teilen öffnen, Anmerken → Text, neben Vers 2 „leise“
    schreiben, außerhalb tippen.
@@ -437,8 +443,7 @@ kleiner, gibt es mehr oder weniger Spalten oder springt der Teil auf eine andere
 - **Betrifft:** `client/src/utils/teilNotizen.ts`, `client/src/utils/teilQuellen.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/PageDeck.tsx`, `client/src/utils/chartPageKeys.ts`, `client/src/pages/ChordChart.tsx`, `ui/lied/rollenAbbildung.ts`, `ui/lied/chordPdf.ts`, `client/src/utils/rolleSpeichern.ts`
 - **Automatisiert:** teilweise – `teilNotizen.test.ts` (Verteilen, Zurückschreiben, Stempel, Vorkommen, Verlauf; gegen
   echte Satzpläne), `usePageDraw.umleitung.test.tsx` (Schreiben an den Herkunftsschlüssel, Papierkorb, Rückgängig),
-  `teilQuellen.test.ts`, `chartPageKeys.test.ts`, `rolleSpeichern.test.ts` (Anker fällt auf der Rolle beim Verschieben
-  weg). Wandern, Querformat und zweites Gerät bleiben von Hand.
+  `teilQuellen.test.ts`, `chartPageKeys.test.ts`. Wandern, Querformat und zweites Gerät bleiben von Hand.
 - **Historie:** OSN N3a (Vorschlag `musik-planung/docs/vorschlag-notizen-am-teil.md`)
 
 </details>
@@ -483,19 +488,26 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 3. Aussehen → Schrift **A+** dreimal: „leise!“ bleibt neben der ersten Zeile jedes Chorus (die Notiz selbst wird
    nicht größer).
 4. Liedansicht **Blättern**, „Nur Text“: eine Notiz an einen Teil setzen. Zurück auf „Akkorde & Text“, Liedansicht
-   **Scrollen**: Sie steht beim selben Teil. _(Auf der Rolle gesetzte Notizen bekommen erst mit N4b einen Anker.)_
+   **Scrollen**: Sie steht beim selben Teil.
 5. „Notizen von …“ einer anderen Person ansehen (ohne Zusammenführen): Die eigenen Notizen sind auf der Rolle weg.
-6. Stift einschalten (bis N4b): Notizen stehen an ihrer gespeicherten Stelle, Wiederholungen und Notizen aus der
-   anderen Darstellung fehlen beim Malen – nach dem Ausschalten wieder am Teil, der Anker bleibt. _(Wird mit N4b
-   anders.)_
+6. Stift einschalten: Alle Notizen bleiben stehen, wo sie waren – auch die Wiederholungen und die aus „Nur Text“.
+   Stift aus: nichts hat sich verschoben.
+7. Beim Scrollen mit dem Stift neben den **zweiten** Chorus „hier“ schreiben, außerhalb tippen. Liedansicht
+   **Blättern**: „hier“ steht neben dem zweiten Chorus. Zurück auf **Scrollen**, **A+**: „hier“ bleibt neben ihm.
+8. Auf der Rolle eine Notiz antippen, die in einem Chorus steht: Das Kettenglied erscheint in der Text-Spalte, ein Tipp
+   zeigt sie an jedem Chorus. Eine der Wiederholungen verschieben: alle wandern mit. **Rückgängig** zweimal: wie vorher.
+9. Papierkorb auf der Rolle: Alle Notizen des Lieds sind weg. **Rückgängig**: alle wieder da.
+10. Ein hochgeladenes PDF (Dokument statt Akkorde) auf der Rolle beschriften: Die Notiz bleibt wie bisher auf seiner Seite.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/chartPageKeys.ts`, `client/src/utils/teilNotizen.ts`, `client/src/hooks/useSeitenSchluessel.ts`, `client/src/pages/ChordChart.tsx`
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/components/RollenMalen.tsx`, `client/src/utils/chartPageKeys.ts`, `client/src/utils/teilNotizen.ts`, `client/src/utils/rollenNotizen.ts`, `client/src/utils/texteSchreiben.ts`, `client/src/utils/teilQuellen.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/hooks/useSeitenSchluessel.ts`, `client/src/pages/ChordChart.tsx`
 - **Automatisiert:** größtenteils – `ScrollDeck.test.tsx` (Teil, ohne Lage, jede Wiederholung, andere Darstellung, eigene
-  Ebene aus, Ausmessen, Malen mit gespeicherter Lage), `teilNotizen.test.ts` (`verteilenAufRolle`),
-  `chartPageKeys.test.ts` (`notizLageRolle`). Geräte und Bild bleiben von Hand.
-- **Historie:** OSN N4a (Alwin, 22.12.2026: zwei PRs, erst Anzeigen)
+  Ebene aus, Ausmessen, Malen zeigt Wiederholungen, Stift an/aus schreibt nichts auch unter StrictMode, Festmachen beim
+  Scrollen), `rollenNotizen.test.ts` (Malen auf der Rolle gegen einen echten Satz: unverändert nichts, Lücke bitgleich,
+  Seitenwechsel, neu, `_lyr`, Rückgängig, doppelte id), `usePageDraw.umleitung.test.tsx` (`rechnen`), `teilNotizen.test.ts`
+  (`verteilenAufRolle`), `chartPageKeys.test.ts` (`notizLageRolle`). Geräte, iPad-Stift und Bild bleiben von Hand.
+- **Historie:** OSN N4a (Alwin, 22.12.2026: zwei PRs, erst Anzeigen), N4b (Malen auf der Rolle über den Anker)
 
 </details>

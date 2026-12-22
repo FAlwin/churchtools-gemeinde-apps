@@ -132,7 +132,7 @@ export function ChordChart({
   /**
    * Notizen am Teil (OSN N3): Vor jeder Änderung an den Einstellungen eines Lieds (A−/A+, Spalten, Tonart …) werden
    * seine Notizen ohne Anker festgemacht – an der Stelle, an der sie gerade stehen. Danach folgen sie ihrem Teil.
-   * PageDeck legt die Funktion ab (`festmachenRef`); beim Scrollen gibt es sie noch nicht (Rolle: N4b).
+   * PageDeck legt die Funktion ab (`festmachenRef`); beim Scrollen legt sie `ScrollDeck` ab (je A4-Seite der Rolle, N4b).
    */
   const festmachenRef = useRef<((songId: number) => void) | null>(null);
   const updateSetting = useCallback<typeof einstellungAendern>(
@@ -853,6 +853,8 @@ export function ChordChart({
               loadingLabel="Lieder werden vorbereitet…"
               anmerkungFuer={anmerkungFuer}
               notizLageFor={notizLageRolleFor}
+              teilNameFor={teilNameFor}
+              festmachenRef={festmachenRef}
               seite={activeIdx}
               onSeite={setPage}
               positionRef={scrollPos}

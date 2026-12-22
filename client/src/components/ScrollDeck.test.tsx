@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRef, type ComponentProps, type MutableRefObject } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createRef, StrictMode, type ComponentProps, type MutableRefObject } from 'react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ScrollDeck } from './ScrollDeck';
 import { SCROLL_START, type ScrollPosition } from '../utils/scrollPosition';
 import { textSchluessel } from '../utils/annotationKeys';
@@ -53,6 +53,8 @@ function zeige(p: {
   onTippRunter?: (x: number, y: number) => void;
   malen?: typeof MALEN;
   notizLageFor?: (n: number) => NotizLage | null;
+  strict?: boolean;
+  festmachenRef?: MutableRefObject<((songId: number) => void) | null>;
 }) {
   const schrittRef = createRef<((r: PedalRichtung) => void) | null>() as MutableRefObject<
     ((r: PedalRichtung) => void) | null
@@ -66,6 +68,7 @@ function zeige(p: {
       loadingLabel="lädt"
       anmerkungFuer={p.anmerkungFuer ?? KEINE}
       notizLageFor={p.notizLageFor}
+      festmachenRef={p.festmachenRef}
       malen={p.malen}
       seite={0}
       onSeite={vi.fn()}
@@ -76,7 +79,9 @@ function zeige(p: {
       schrittRef={schrittRef}
     />
   );
-  const { rerender } = render(deckMit(p.pages ?? [seite(), seite()]));
+  const { rerender } = render(deckMit(p.pages ?? [seite(), seite()]), {
+    wrapper: p.strict ? StrictMode : undefined,
+  });
   return {
     schrittRef,
     deck: screen.getByTestId('scroll-deck'),
@@ -532,7 +537,13 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
   function rolleZeigen(
     abbildung: ReturnType<typeof lied>,
     lage: string,
-    p: { own?: boolean; malen?: typeof MALEN; mitLage?: boolean } = {},
+    p: {
+      own?: boolean;
+      malen?: typeof MALEN;
+      mitLage?: boolean;
+      strict?: boolean;
+      festmachenRef?: MutableRefObject<((songId: number) => void) | null>;
+    } = {},
   ) {
     const rolle = document.createElement('canvas');
     rolle.width = 210;
@@ -548,6 +559,8 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     zeige({
       pages: [rolle],
       malen: p.malen,
+      strict: p.strict,
+      festmachenRef: p.festmachenRef,
       notizLageFor: p.mitLage === false ? undefined : () => nl,
       anmerkungFuer: () => ({
         seiten: Array.from({ length: abbildung.a4.seiten }, (_, i) => ({
@@ -653,9 +666,8 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     expect((h / w) * PAGE_W).toBeGreaterThan(abb.rolle.hoehe + 10);
   });
 
-  it('beim Malen (bis N4b) zeigt die Seite die Notiz an ihrer GESPEICHERTEN Stelle – sonst fehlte sie', async () => {
-    // Gesucht: eine Notiz, die gespeichert in einer Lücke steht (die Mal-Ebene nimmt sie nicht), am Teil aber in einem
-    // Kern (die Seite blendet eigene Kern-Texte beim Malen aus). Mit der verteilten Lage wäre sie weg.
+  it('beim Malen (N4b): die Mal-Ebene zeigt eine Notiz am Teil, genau einmal – auch wenn sie gespeichert in einer Lücke steht', async () => {
+    // Gesucht: eine Notiz, die gespeichert in einer Lücke steht, am Teil aber in einem Kern. Bis N4b fehlte sie beim Malen.
     const alt = lied(SECHS).a4;
     const gross = lied(SECHS, { fontPt: 16 });
     const liste = streifen(gross);
@@ -682,16 +694,80 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     expect(fund).not.toBeNull();
     localStorage.setItem(textSchluessel(`song1_${fund!.seite}`), JSON.stringify([fund!.t]));
     rolleZeigen(gross, 'L-gross', { malen: MALEN });
-    await screen.findByTestId('rollen-malen');
+    const ebene = await screen.findByTestId('rollen-malen');
     expect(screen.getAllByText('am Teil')).toHaveLength(1);
+    expect(within(ebene).getAllByText('am Teil')).toHaveLength(1);
   });
 
-  it('beim Malen (bis N4b) wie bisher: die Mal-Ebene hat die Notiz an ihrer gespeicherten Stelle, nur einmal', async () => {
+  it('beim Malen (N4b): „bei jeder Wiederholung“ steht auch in der Mal-Ebene an jedem Chorus', async () => {
     const abb = lied(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
     const { seite: s, t } = notizIn(abb.a4, 1, 'L', { jedeWiederholung: true });
     localStorage.setItem(textSchluessel(`song1_${s}`), JSON.stringify([t]));
     rolleZeigen(abb, 'L', { malen: MALEN });
+    const ebene = await screen.findByTestId('rollen-malen');
+    expect(within(ebene).getAllByText('am Teil')).toHaveLength(2);
+    expect(screen.getAllByText('am Teil')).toHaveLength(2);
+  });
+
+  it('Festmachen vor dem Umstellen auch beim Scrollen: jede A4-Seite des Lieds, nur Notizen ohne Anker', () => {
+    const abb = lied(SECHS);
+    const v5 = abb.a4.stuecke.find((x) => x.original === 5)!;
+    const ohne = {
+      id: 1,
+      fx: 0.4,
+      fy: (v5.y0 + 2) / PAGE_H,
+      text: 'ohne',
+      color: '#000',
+      sizeCqh: 2,
+    };
+    const mit = notizIn(abb.a4, 0, 'L-alt');
+    localStorage.setItem(textSchluessel(`song1_${v5.seite}`), JSON.stringify([ohne]));
+    localStorage.setItem(textSchluessel(`song1_${mit.seite}`), JSON.stringify([mit.t]));
+    const festmachenRef: MutableRefObject<((songId: number) => void) | null> = { current: null };
+    rolleZeigen(abb, 'L', { festmachenRef });
+    act(() => festmachenRef.current?.(1));
+    const lesen = (s: number) =>
+      JSON.parse(localStorage.getItem(textSchluessel(`song1_${s}`))!) as {
+        anker?: { lage: string; teil: number };
+      }[];
+    expect(lesen(v5.seite)[0].anker).toMatchObject({ lage: 'L', teil: 5 });
+    // Schon verankert: bleibt, wie es war
+    expect(lesen(mit.seite)[0].anker?.lage).toBe('L-alt');
+    // Anderes Lied: nichts
+    localStorage.setItem(textSchluessel(`song1_${v5.seite}`), JSON.stringify([ohne]));
+    act(() => festmachenRef.current?.(2));
+    expect(lesen(v5.seite)[0].anker).toBeUndefined();
+  });
+
+  it('Papierkorb auf der Rolle löscht am Herkunftsschlüssel, Rückgängig holt die Notiz samt Anker zurück', async () => {
+    const abb = lied(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
+    const { seite: s, t } = notizIn(abb.a4, 1, 'L', { jedeWiederholung: true });
+    const schluessel = textSchluessel(`song1_${s}`);
+    localStorage.setItem(schluessel, JSON.stringify([t]));
+    rolleZeigen(abb, 'L', { malen: MALEN });
     await screen.findByTestId('rollen-malen');
-    expect(screen.getAllByText('am Teil')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Alles löschen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
+    expect(JSON.parse(localStorage.getItem(schluessel) ?? '[]')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
+    expect(JSON.parse(localStorage.getItem(schluessel)!)).toEqual([t]);
+  });
+
+  it('Stift an und wieder aus schreibt nichts – auch nicht unter StrictMode', async () => {
+    const abb = lied(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
+    const { seite: s, t } = notizIn(abb.a4, 1, 'L', { jedeWiederholung: true });
+    const lyr = { ...notizIn(abb.a4, 0, 'L-nurtext').t, id: 8, text: 'nur text' };
+    localStorage.setItem(textSchluessel(`song1_${s}`), JSON.stringify([t]));
+    localStorage.setItem(textSchluessel(`song1_lyr_${s}`), JSON.stringify([lyr]));
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    rolleZeigen(abb, 'L', { malen: MALEN, strict: true });
+    const ebene = await screen.findByTestId('rollen-malen');
+    expect(within(ebene).getByText('nur text')).toBeTruthy();
+    cleanup();
+    const angefasst = [...setItem.mock.calls, ...removeItem.mock.calls].filter(([k]) =>
+      String(k).startsWith('song1'),
+    );
+    expect(angefasst).toEqual([]);
   });
 });

@@ -76,4 +76,12 @@
   width: max-content;
   max-width: 220px;
   pointer-events: none;
+
+  // Ragt die Auswahl oben hinaus, steht der Hinweis darunter – sonst verdeckte er die Stelle, an die man schiebt.
+  &[data-unten] {
+    bottom: auto;
+    top: 100%;
+    margin-bottom: 0;
+    margin-top: 10px;
+  }
 }

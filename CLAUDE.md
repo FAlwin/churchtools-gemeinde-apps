@@ -613,14 +613,18 @@ Darstellungen des Lieds auf die Seiten (`verteilen`) und rechnet jede Änderung 
 IMMER unter dem Schlüssel, unter dem die Notiz liegt (Herkunftsseite; `usePageDraw` mit `TextUmleitung`, PageDeck routet
 an die offene Seite oder schreibt Gerät + Konto). Nur Anzeigen schreibt nie. Quellen über den Präfix (`teilQuellen.ts`),
 auch Seiten, die es nach Schrumpfen nicht mehr gibt. Vor jeder Einstellungsänderung macht `festmachenRef` (ChordChart →
-PageDeck) eigene Notizen ohne Anker fest. Malen auf der Rolle (bis N4b) und „Anmerkungen übernehmen“ lassen den Anker fallen, wo er
-nicht mehr passt; Teilen-PDF und Team-Notizen nehmen bis N6 `fx`/`fy`. **N3b:** Kommt der Teil einer ausgewählten Notiz mehrmals
+PageDeck) eigene Notizen ohne Anker fest. „Anmerkungen übernehmen“ lässt den Anker fallen, wo er nicht mehr passt; Teilen-PDF und Team-Notizen nehmen bis N6 `fx`/`fy`. **N3b:** Kommt der Teil einer ausgewählten Notiz mehrmals
 vor (`wiederholungFuer`: verschiedene Vorkommen, nicht Stücke), zeigt die Text-Spalte der Leiste das Kettenglied
 (`Icon kette`, „Bei jedem Chorus zeigen“ über `beiJedem` – Name aus `sections` des aktiven Lieds); `setWiederholung`
 legt den Schalter am angezeigten Anker um, `nachAenderung` schreibt ihn (aus = Feld weg). Jede Notiz mit dem Schalter
 trägt klein das Kettenglied (`.wiederholt`). Einmaliger Hinweis `HINT_JEDE_WIEDERHOLUNG` über `Coachmarks hinweis`. **N4a:** Die Rolle ZEIGT die Notizen wie das Blättern: `notizLageRolle` (`chartPageKeys`, Satz `abbildung.a4`,
 derselbe Stempel) → `verteilenAufRolle` (je A4-Seite `verteilen`) → `textAufRolle`; ohne eigene Ebene keine eigenen Notizen.
-Beim Malen (`bearbeiten`) bis N4b der alte Weg – `RollenMalen` nimmt die gespeicherte Lage in den Entwurf. Blatt-Maße EINMAL in `ui/lied/blattMasse.ts`. Achtung: `composeStream` übernimmt `localPage` und
+**N4b:** Beim Malen auf der Rolle arbeiten die Werkzeuge auf derselben Anzeige (`utils/rollenNotizen.ts`: `rollenAnzeige` = alle eigenen Texte
+aller A4-Seiten in Rollen-Lage, Kern und Lücke; `aenderungenRolle` rechnet in Rollen-Koordinaten zurück, unbewegte Texte
+behalten ihre A4-Lage bitgenau, und ruft `aenderungen` mit `je` – Seite und Schlüssel je neuem Text). `TextUmleitung.rechnen`
+schaltet das in `usePageDraw` ein; geschrieben wird über `utils/texteSchreiben.ts` (`texteAendern`, auch für PageDeck).
+Der Entwurf der Rolle hält seitdem nur Striche, `speichern('texts')` schreibt nie. Beim Malen zeigt die Seite selbst keine
+eigenen Texte (sonst doppelt); Kettenglied und `festmachenRef` (`festmachenAuf` in `teilQuellen.ts`) gelten auch beim Scrollen. Blatt-Maße EINMAL in `ui/lied/blattMasse.ts`. Achtung: `composeStream` übernimmt `localPage` und
 `abbildung` aus dem Blatt (nicht neu zählen!). jsPDF-`addPage()` ohne Format nimmt das der VORIGEN Seite. Leinwand-Deckel für iOS
 `ui/teilen/leinwand.ts` (seit E8-1 in `ui/`, mit der PDF-Vorschau). Hochgeladene PDFs bleiben Seiten. Die Editor-Vorschau folgt der Liedansicht.
 **Neuer Lied-Editor in Scheiben L0–L6** (seit 22.10.2026; Bauplan + L0-Messung außerhalb des Repos in
@@ -668,7 +672,7 @@ letztes Lied erreichte die Mitte sonst nie). **Malen (#608):** direkt auf der Se
 `PageTextLayer`, `PageDrawToolbar`, Text-Bedienung in `hooks/useTextEingabe.ts`, aus `PageDeck` herausgelöst).
 Bei der Rolle wird in einem nur lokalen **Entwurf** gemalt (Kerne der A4-Seiten in Rollen-Koordinaten,
 Schlüssel `worship:rolle-entwurf:…`); `utils/rolleSpeichern.ts` schreibt jede Änderung Kern für Kern auf die
-A4-Seiten zurück (Striche gesammelt nach 700 ms und beim Verlassen, Texte sofort; Texte in Lücken bleiben).
+A4-Seiten zurück (Striche gesammelt nach 700 ms und beim Verlassen; Texte seit OSN N4b über den Anker, siehe oben).
 Ein Finger malt, **zwei Finger scrollen** (selbst gemacht in `ScrollDeck`, die Mal-Leinwand hat
 `touch-action: none`); ein Tipp schaltet beim Malen keine Leisten. Gemalt wird auf EINER Seite (`malSeite`,
 beim Einschalten die in der Bildmitte); ein Tipp auf eine andere macht sie dazu, die übrigen sind abgeblendet
@@ -678,9 +682,11 @@ beim Einschalten die in der Bildmitte); ein Tipp auf eine andere macht sie dazu,
 in `utils/lasso.ts`). Striche werden ausgeschnitten und schweben bis zum Ablegen (dann `strichSpeicherFuer` – mit dem
 Schlüssel vom Zeitpunkt der Auswahl, weil schon weitergeblättert sein kann); Texte bewegen sich live
 (`aendereTexte`). Ein Verlaufsschritt; Rückgängig/Wiederherstellen/Löschen legen über `setAbschliessen` zuerst ab
-(und lassen den Schritt im Verlauf). Auf der Rolle holt `vorAuswahl` die Lücken-Anmerkungen von den A4-Seiten
-(`lueckenTexteHolen`/`lueckenStricheHolen`, Striche nur über Kernen) und `ablegbar` (`rahmenAufKernen`) sperrt das
-Ablegen, wo kein Kern ist (2 Spalten: rechts neben dem schmalen Streifen) – dort ginge es beim Speichern verloren. „Malt Striche?“ ist EINE Regel
+(und lassen den Schritt im Verlauf). Auf der Rolle holt `vorAuswahl` die Lücken-Striche von den A4-Seiten
+(`lueckenStricheHolen`, nur über Kernen; Texte stehen seit OSN N4b ohnehin in der Anzeige) und `ablegbar` (`rahmenAufKernen`) sperrt das
+Ablegen, wo kein Kern ist (2 Spalten: rechts neben dem schmalen Streifen) – dort ginge es beim Speichern verloren. Geprüft wird
+nur die Fläche mit Strichen (`Auswahl.striche` aus `inhaltRahmen`, mitgeführt über `innenVerwandelt`), nicht der gezogene
+Rahmen – Texte gar nicht; der Hinweis steht weg von der gesperrten Stelle (`hinweisUnten`). „Malt Striche?“ ist EINE Regel
 (`utils/malwerkzeug.ts`). Demo mit langem Lied: `?demo=chart&lied=lang`. Die Position (`ScrollPosition`
 in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten.
 Ein Tipp aufs Blatt = Leisten aus/ein. **Doppeltipp in die Mitte schließt das Blatt** (#1419, 21.12.2026, je Gerät
@@ -880,6 +886,12 @@ Neue Nutzer bekommen beim ersten Mal eine geführte Einführung mit Hinweisblase
   Server (`reuseExistingServer`) – aber nur aus DIESER Arbeitskopie: Läuft auf einem der Ports (4599, 3001, 5173,
   528x) ein Server aus einem anderen Ordner, bricht der Lauf mit Port und Ordner ab (`scripts/fremde-server.mjs`,
   06.11.2026 – vorher testete er still fremden Code). Dann warten oder den anderen Server stoppen.
+  **Alle Tests kommen von EINER Adresse:** Unangemeldet zählen ihre Anfragen auf denselben Schlüssel des API-Limits
+  (600 je 15 Minuten) und der Anmelde-Bremse (50 je 15 Minuten; ein Lauf brauchte 45). Darum setzt
+  `playwright.config.ts` dem Testserver `API_LIMIT_TEST` und `LOGIN_LIMIT_TEST` (`pruefeTestLimit` in
+  `server/src/config.ts`, in Produktion ignoriert) – vorher scheiterten bei 133 Tests die letzten an der Anmeldung
+  („ChurchTools antwortet gerade nicht“, OSN N4b, 22.12.2026). Scheitern nur die letzten Tests mit Login, zuerst an ein
+  Limit denken.
 - **CI:** `.github/workflows/ci.yml` – Job `build-and-test` (`lint` + `build` + `test`) **und**
   Job `e2e` (Playwright-Smoke, Chromium) bei jedem PR und Push auf `main`. Kein DB-Service nötig.
 - **Wer prüft was (seit 16.11.2026):** Die **volle** Prüfkette läuft nur auf GitHub – mehrere Sitzungen mit

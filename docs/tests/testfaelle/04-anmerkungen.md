@@ -344,7 +344,7 @@ verschwindet und nichts steht doppelt da.
 - **Betrifft:** `client/src/components/LassoEbene.tsx`, `client/src/utils/lasso.ts`, `client/src/utils/rolleSpeichern.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/RollenMalen.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/DrawToolbar.tsx`
 - **Automatisiert:** weitgehend – `e2e/chart-lasso.spec.ts` (Blättern: verschieben + Rückgängig, Griff +
   Werkzeugwechsel; Rolle: verschieben, Lücken-Text, Lücken-Strich, Text und Strich unter dem letzten Teil, die Rolle
-  wächst für eine Notiz weit unten, Sperre neben dem 2-Spalten-Streifen mit Rückgängig und mit Stift aus), `lasso.test.ts`, `rolleSpeichern.test.ts`, `rollenAbbildung.test.ts`. Von Hand
+  wächst für eine Notiz weit unten, Sperre neben dem 2-Spalten-Streifen mit Rückgängig und mit Stift aus), `lasso.test.ts`, `rollenNotizen.test.ts` (Texte auf der Rolle, auch beide Wiederholungen zusammen), `rollenAbbildung.test.ts`. Von Hand
   bleiben Finger/Pencil am Gerät, Zwei-Finger-Zoom bzw. -Scrollen während einer Auswahl und das Querformat (Lasso nur
   auf der aktiven Seite)
 - **Historie:** #615 (Alwin, 17.10.2026: „Ans Lückenende … dann brauchen wir eine Art Lasso“)

@@ -739,6 +739,20 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     expect(lesen(v5.seite)[0].anker).toBeUndefined();
   });
 
+  it('Papierkorb auf der Rolle löscht am Herkunftsschlüssel, Rückgängig holt die Notiz samt Anker zurück', async () => {
+    const abb = lied(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
+    const { seite: s, t } = notizIn(abb.a4, 1, 'L', { jedeWiederholung: true });
+    const schluessel = textSchluessel(`song1_${s}`);
+    localStorage.setItem(schluessel, JSON.stringify([t]));
+    rolleZeigen(abb, 'L', { malen: MALEN });
+    await screen.findByTestId('rollen-malen');
+    fireEvent.click(screen.getByRole('button', { name: 'Alles löschen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
+    expect(JSON.parse(localStorage.getItem(schluessel) ?? '[]')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
+    expect(JSON.parse(localStorage.getItem(schluessel)!)).toEqual([t]);
+  });
+
   it('Stift an und wieder aus schreibt nichts – auch nicht unter StrictMode', async () => {
     const abb = lied(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
     const { seite: s, t } = notizIn(abb.a4, 1, 'L', { jedeWiederholung: true });

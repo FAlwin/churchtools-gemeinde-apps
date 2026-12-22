@@ -174,3 +174,58 @@ describe('aenderungenRolle – Malen auf der Rolle schreibt an die Herkunftsseit
     expect(neu.get(key(v(5).seite))![0].color).toBe('#f00');
   });
 });
+
+describe('aenderungenRolle – „bei jedem Chorus“ auf der Rolle (OSN N4b)', () => {
+  const abl = satzplaene(
+    lied(
+      `{flow: Vers 1, Chorus, Vers 2, Chorus}\n${teil('Vers 1', 4)}\n${teil('Chorus', 4)}\n${teil('Vers 2', 4)}`,
+    ),
+    { eigenerAblauf: 'gesungen' },
+  );
+  const l2 = streifen(abl);
+  const H2 = abl.rolle.hoehe;
+  const b2: Seitenlage = { satz: abl.a4, lage: 'L', seite: 0 };
+  const anzeige = (sp: Speicher) =>
+    rollenAnzeige(
+      verteilenAufRolle(
+        [...sp].map(([k, texte]) => ({ key: k, seite: 0, eigeneEbene: true, texte })),
+        b2,
+        (i) => key(i),
+      ),
+      l2,
+      H2,
+    );
+
+  it('beide Wiederholungen zusammen verschoben (Lasso): ein Eintrag, um die Strecke einmal verschoben', () => {
+    const c = abl.a4.stuecke.find((s) => s.original === 1)!;
+    const { fx, fy } = mitte(c);
+    const t: AnnotationText = {
+      id: 1,
+      fx,
+      fy,
+      text: 'leise',
+      color: '#000',
+      sizeCqh: 1.5,
+      anker: { ...textZuAnker(abl.a4, c.seite, fx, fy, 'L')!, jedeWiederholung: true },
+    };
+    const sp: Speicher = new Map([[key(0), [t]]]);
+    const a = anzeige(sp);
+    expect(a).toHaveLength(2);
+    const d = 0.05;
+    const neu = anwenden(
+      sp,
+      aenderungenRolle(
+        a,
+        a.map((x) => ({ ...x, fx: x.fx + d })),
+        l2,
+        H2,
+        b2,
+        (i) => key(i),
+      ),
+    );
+    expect(neu.get(key(0))).toHaveLength(1);
+    const danach = anzeige(neu);
+    expect(danach).toHaveLength(2);
+    danach.forEach((x, i) => expect(x.fx).toBeCloseTo(a[i].fx + d, 4));
+  });
+});

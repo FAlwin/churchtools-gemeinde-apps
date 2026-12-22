@@ -19,7 +19,7 @@
 - **Status:** Fertig & produktiv – auf dem Synology-NAS deployt, intern im WLAN **und**
   extern unter `https://musik.ecg-donrath.de` live.
 
-  **Stand 12.10.2026: Produktiv läuft `v2.34.1`** – am 12.10.2026 am Bundle **gemessen**, nicht aus der
+  **Stand 22.12.2026: Produktiv läuft `v2.46.0`** – am 22.12.2026 am Bundle **gemessen**, nicht aus der
   Doku übernommen. So misst man die laufende
   Version: Der Versionsstring steckt im ausgelieferten Bundle
   (`curl -s https://musik.ecg-donrath.de/ | grep -oE 'assets/index-[^"]+\.js'`, dann diese Datei holen
@@ -1061,7 +1061,8 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Blatt (#1419); Zuständige im Vollbild (#1415). Touren `chart-v10` und neu `teil-fuer-teil-v1` (nur wer scrollt). Im
   Changelog nur Musik-/alle-Apps-Einträge (Alwin, 21.12.), die übrigen bleiben in `changelog.d/`. iPad-Abnahme OS1–OS5
   mit ZIP `test-21.12`. README-Video neu (Skript kennt das Lied-Menü B3). Bekannt: Striche in der Luft zwischen zwei
-  Teilen der Rolle gehen verloren (TF-CHART-25) – kommt mit OSN.
+  Teilen der Rolle gehen verloren (TF-CHART-25) – kommt mit OSN. **Auf dem NAS seit 22.12.2026** (Bundle `v2.46.0`,
+  `doppeltipp-schliesst` im `index`-Chunk).
 - **`anmeldung-v1.0.0` (21.12.2026) = erste veröffentlichte Version der Anmeldungen.** Drei ZIPs an einem Release:
   Erweiterung `anmeldungen`, Seite `anmelden` (Paket L) und das öffentliche Formular für den eigenen Webspace. Vorher in
   der Test-Instanz abgenommen: Nutzertest in zwei Runden, Sicherheitsprüfung mit vier Funden (#1379 fremde Gruppe und

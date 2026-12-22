@@ -1,6 +1,6 @@
 import type { AnnotationText } from '@shared/types/index';
 import { readPageTexts, textSchluessel } from './annotationKeys';
-import type { Seitenlage, TextQuelle } from './teilNotizen';
+import { festmachen, type ListenAenderung, type Seitenlage, type TextQuelle } from './teilNotizen';
 
 /**
  * **Wo die Texte eines Lieds liegen** (OSN N3): die Seiten-Schlüssel einer Ebene im Gerät – gefunden über ihren
@@ -57,4 +57,19 @@ export function textQuellen(
     }
   }
   return out;
+}
+
+/**
+ * **Festmachen vor dem Umstellen** (Rest von N5) für EINE Seite eines Lieds: die eigenen Notizen ohne Anker bekommen einen –
+ * mit der Lage, die gerade zu sehen ist. Blättern (je offene Seite) und Rolle (je A4-Seite) gehen darüber.
+ */
+export function festmachenAuf(
+  nl: NotizLage,
+  seite: number,
+  schreiben: (key: string, f: ListenAenderung) => void,
+): void {
+  const eigen = nl.praefixe.find((x) => x.eigeneEbene);
+  if (!eigen) return;
+  const ziel = { ...nl.ziel, seite };
+  schreiben(eigen.praefix + seite, (liste) => festmachen(liste, ziel) ?? liste);
 }

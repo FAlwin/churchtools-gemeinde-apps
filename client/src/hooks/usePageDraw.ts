@@ -58,6 +58,11 @@ export interface TextUmleitung {
   ziel: Seitenlage | null;
   eigenerKey: string;
   schreiben: (key: string, f: ListenAenderung) => void;
+  /**
+   * Rolle (OSN N4b): rechnet eine Änderung der Anzeige selbst in Änderungen je Speicherort um (Rollen- → A4-Lage, je
+   * Text seine A4-Seite). Ohne: `aenderungen` mit `ziel` und `eigenerKey`.
+   */
+  rechnen?: (alt: AngezeigterText[], neu: PageTextObj[]) => Map<string, ListenAenderung>;
 }
 
 /**
@@ -187,8 +192,11 @@ export function usePageDraw(
       setTexts(fn);
       return;
     }
-    for (const [key, f] of aenderungen(u.anzeige, fn(u.anzeige), u.ziel, u.eigenerKey))
-      u.schreiben(key, f);
+    const neu = fn(u.anzeige);
+    const je = u.rechnen
+      ? u.rechnen(u.anzeige, neu)
+      : aenderungen(u.anzeige, neu, u.ziel, u.eigenerKey);
+    for (const [key, f] of je) u.schreiben(key, f);
   }
   function snapshot(t: PageTextObj[] = aktuell()): Snapshot {
     const c = strokesRef.current;

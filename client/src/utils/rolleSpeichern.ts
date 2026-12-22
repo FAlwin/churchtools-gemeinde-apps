@@ -2,25 +2,17 @@
  * **Was auf der Rolle gemalt wird, auf den A4-Seiten speichern** (#608).
  *
  * Die Anmerkungen leben auf den A4-Seiten (#614). Gemalt wird auf der Rolle in einem **Entwurf**: einer
- * Leinwand und einer Textliste in Rollen-Koordinaten, die beim Start aus den KERNEN der A4-Seiten
- * zusammengesetzt werden. Jede Änderung geht von hier zurück auf die A4-Seiten – Kern für Kern (die
+ * Leinwand in Rollen-Koordinaten, die beim Start aus den KERNEN der A4-Seiten zusammengesetzt wird. Jede Änderung geht von hier zurück auf die A4-Seiten – Kern für Kern (die
  * Lücken bleiben unberührt; sie liegen auf der Rolle über dem nächsten Teil). Nur das Lasso holt
- * Lücken-Anmerkungen ausdrücklich in den Entwurf (`lueckenTexteHolen`, `lueckenStricheHolen`, #615). Gespeichert wird wie beim Blättern: im Gerät (`lokalSchreiben`) und zum Konto (`pushField`).
+ * Lücken-Striche ausdrücklich in den Entwurf (`lueckenStricheHolen`, #615). Gespeichert wird wie beim Blättern: im Gerät
+ * (`lokalSchreiben`) und zum Konto (`pushField`). **Texte** gehen seit OSN N4b nicht mehr über den Entwurf, sondern
+ * über die Umleitung von `usePageDraw` (`rollenNotizen.ts`).
  */
-import type { AnnotationText } from '@shared/types/index';
 import { pushField } from '../services/annotations';
 import { lokalSchreiben } from './lokalSpeicher';
-import { readPageTexts, textSchluessel } from './annotationKeys';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
-import { hatInhalt, imLasso, lassoPfad, pixelRahmen, type Punkt } from './lasso';
-import {
-  a4NachRolle,
-  kerneAufSeite,
-  stricheAufRolle,
-  textAufRolle,
-  textAufSeite,
-  type Streifen,
-} from '@ui/lied/rollenAbbildung';
+import { hatInhalt, lassoPfad, pixelRahmen, type Punkt } from './lasso';
+import { kerneAufSeite, stricheAufRolle, type Streifen } from '@ui/lied/rollenAbbildung';
 
 /** Ein gespeichertes Strich-Bild laden – `null`, wenn es keins gibt oder es kaputt ist. */
 export function bildLaden(daten: string | null): Promise<HTMLImageElement | null> {
@@ -58,22 +50,6 @@ export async function entwurfStriche(
   bilder.forEach((bild, seite) => {
     if (bild) stricheAufRolle(ctx, bild, liste, seite, leinwand.width, 'kern');
   });
-}
-
-/** Die eigenen Texte aller A4-Seiten, die in einem Kern stehen – in Rollen-Koordinaten. */
-export function entwurfTexte(
-  eigene: (string | null)[],
-  liste: Streifen[],
-  rollenHoehe: number,
-): AnnotationText[] {
-  return eigene.flatMap((k, seite) =>
-    readPageTexts<AnnotationText>(k).flatMap((t) => {
-      const z = textAufRolle(t, liste, seite, rollenHoehe);
-      if (!z || z.art !== 'kern') return [];
-      const { art: _art, ...text } = z;
-      return [text];
-    }),
-  );
 }
 
 /** Größe einer A4-Leinwand in Bildpunkten zu einer Breite. */
@@ -118,82 +94,6 @@ export async function stricheZurueck(
     lokalSchreiben(key, daten);
     pushField(key, 'strokes', daten);
   });
-}
-
-/** Rundungsrauschen der Umrechnung Rolle ↔ A4 – darunter gilt eine Notiz als nicht verschoben. */
-const ANKER_TOLERANZ = 1e-4;
-
-/**
- * Die Texte des Entwurfs zurück auf ihre A4-Seiten. Was auf einer Seite in einer LÜCKE steht, war nicht im
- * Entwurf und bleibt, wie es ist; alles andere ersetzt der Entwurf (neue, geänderte, gelöschte Texte).
- */
-export function texteZurueck(
-  texte: AnnotationText[],
-  rollenHoehe: number,
-  eigene: (string | null)[],
-  liste: Streifen[],
-): void {
-  const jeSeite = eigene.map(() => [] as AnnotationText[]);
-  // Notizen am Teil (OSN N3): Das Malen auf der Rolle rechnet noch nicht mit dem Anker (kommt mit N4b). Wurde eine verankerte Notiz
-  // hier verschoben, passt ihr Anker nicht mehr zur neuen Stelle – mit gleichem Stempel spränge sie beim Blättern an
-  // die alte Stelle zurück. Dann fällt der Anker weg; sie steht wieder nur an `fx`/`fy`, wie vor OSN.
-  const vorher = new Map<number, AnnotationText>();
-  for (const key of eigene)
-    if (key) for (const t of readPageTexts<AnnotationText>(key)) vorher.set(t.id, t);
-  for (const t of texte) {
-    const z = textAufSeite(t, liste, rollenHoehe);
-    if (!z || !jeSeite[z.seite]) continue;
-    const alt = vorher.get(z.text.id);
-    const bewegt =
-      !alt ||
-      Math.abs(alt.fx - z.text.fx) > ANKER_TOLERANZ ||
-      Math.abs(alt.fy - z.text.fy) > ANKER_TOLERANZ;
-    if (z.text.anker && bewegt) {
-      const { anker: _anker, ...ohne } = z.text;
-      jeSeite[z.seite].push(ohne);
-    } else jeSeite[z.seite].push(z.text);
-  }
-  eigene.forEach((key, seite) => {
-    if (!key) return;
-    const inLuecke = readPageTexts<AnnotationText>(key).filter(
-      (t) => a4NachRolle(liste, seite, t.fx * PAGE_W, t.fy * PAGE_H)?.art === 'luecke',
-    );
-    const neu = [...inLuecke, ...jeSeite[seite]];
-    const vorher = lesen(textSchluessel(key)) ?? '[]';
-    if (JSON.stringify(neu) === vorher) return;
-    lokalSchreiben(textSchluessel(key), neu.length ? JSON.stringify(neu) : null);
-    pushField(key, 'texts', neu);
-  });
-}
-
-/**
- * **Lasso auf der Rolle: die Texte aus den Lücken holen** (#615). Was beim Blättern in einer Lücke steht,
- * zeigt die Rolle am Ende des vorigen Stücks – oft über dem nächsten Teil. Liegt seine Mitte in der
- * Lasso-Form, wird es von seiner A4-Seite genommen und in Rollen-Koordinaten zurückgegeben; der Aufrufer
- * legt es in den Entwurf, und beim Speichern landet es über `texteZurueck` im Kern, wo es jetzt steht.
- */
-export function lueckenTexteHolen(
-  form: Punkt[],
-  rollenHoehe: number,
-  eigene: (string | null)[],
-  liste: Streifen[],
-): AnnotationText[] {
-  const geholt: AnnotationText[] = [];
-  eigene.forEach((key, seite) => {
-    if (!key) return;
-    const alle = readPageTexts<AnnotationText>(key);
-    const bleiben = alle.filter((t) => {
-      const z = textAufRolle(t, liste, seite, rollenHoehe);
-      if (!z || z.art !== 'luecke' || !imLasso({ x: z.fx, y: z.fy }, form)) return true;
-      const { art: _art, ...text } = z;
-      geholt.push(text);
-      return false;
-    });
-    if (bleiben.length === alle.length) return;
-    lokalSchreiben(textSchluessel(key), bleiben.length ? JSON.stringify(bleiben) : null);
-    pushField(key, 'texts', bleiben);
-  });
-  return geholt;
 }
 
 /**

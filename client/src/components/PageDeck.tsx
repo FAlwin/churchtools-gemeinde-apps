@@ -17,14 +17,13 @@ import { usePageDraw, type PageTextObj, type TextUmleitung } from '../hooks/useP
 import type { AnnotationText } from '@shared/types/index';
 import {
   beiJedem,
-  festmachen,
   verteilen,
   wiederholungFuer,
   type AngezeigterText,
   type ListenAenderung,
 } from '../utils/teilNotizen';
-import { seitenMitTexten, textQuellen, type NotizLage } from '../utils/teilQuellen';
-import { lokalSchreiben } from '../utils/lokalSpeicher';
+import { festmachenAuf, seitenMitTexten, textQuellen, type NotizLage } from '../utils/teilQuellen';
+import { texteAendern } from '../utils/texteSchreiben';
 import { pushField } from '../services/annotations';
 import { useTextEingabe } from '../hooks/useTextEingabe';
 import { useSlideTransition, type SlideSlot } from '../hooks/useSlideTransition';
@@ -37,7 +36,7 @@ import { useRefPair } from '../hooks/useRefPair';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useLandscape } from '../hooks/useLandscape';
 import { eigenerSchluessel, joinKeys, splitKeys } from '../utils/pageKeys';
-import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
+import { readPageTexts } from '../utils/annotationKeys';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { PageDrawToolbar } from './PageDrawToolbar';
 import { PageTextLayer } from './PageTextLayer';
@@ -287,23 +286,14 @@ export function PageDeck({
   const schreiben = (key: string, f: ListenAenderung) => {
     if (key === keyA) return drawA.aendereRoh(f);
     if (key === keyB) return drawB.aendereRoh(f);
-    const alt = readPageTexts<AnnotationText>(key);
-    const neu = f(alt);
-    if (JSON.stringify(neu) === JSON.stringify(alt)) return;
-    // Dasselbe wie der Speicher-Effekt von `usePageDraw`: Gerät (wirft nie) und Konto.
-    lokalSchreiben(textSchluessel(key), neu.length ? JSON.stringify(neu) : null);
-    pushField(key, 'texts', neu);
-    setSchreibTick((t) => t + 1);
+    if (texteAendern(key, f)) setSchreibTick((t) => t + 1);
   };
   // Neueste Fassung je Render; abgelegt im Layout-Effekt und beim Aushängen wieder entfernt – sonst riefe die Seite
   // nach dem Wechsel aufs Scrollen eine alte Fassung auf, deren offene Seiten es nicht mehr gibt.
   const festmachenAktuell = useLatestRef((songId: number) => {
     for (let p = 0; p < pageCount; p++) {
       const nl = notizLageFor(p);
-      if (!nl || nl.songId !== songId) continue;
-      const eigen = nl.praefixe.find((x) => x.eigeneEbene);
-      if (!eigen) continue;
-      schreiben(eigen.praefix + nl.ziel.seite, (liste) => festmachen(liste, nl.ziel) ?? liste);
+      if (nl?.songId === songId) festmachenAuf(nl, nl.ziel.seite, schreiben);
     }
   });
   useLayoutEffect(() => {

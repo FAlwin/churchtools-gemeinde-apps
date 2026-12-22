@@ -684,7 +684,9 @@ Schlüssel vom Zeitpunkt der Auswahl, weil schon weitergeblättert sein kann); T
 (`aendereTexte`). Ein Verlaufsschritt; Rückgängig/Wiederherstellen/Löschen legen über `setAbschliessen` zuerst ab
 (und lassen den Schritt im Verlauf). Auf der Rolle holt `vorAuswahl` die Lücken-Striche von den A4-Seiten
 (`lueckenStricheHolen`, nur über Kernen; Texte stehen seit OSN N4b ohnehin in der Anzeige) und `ablegbar` (`rahmenAufKernen`) sperrt das
-Ablegen, wo kein Kern ist (2 Spalten: rechts neben dem schmalen Streifen) – dort ginge es beim Speichern verloren. „Malt Striche?“ ist EINE Regel
+Ablegen, wo kein Kern ist (2 Spalten: rechts neben dem schmalen Streifen) – dort ginge es beim Speichern verloren. Geprüft wird
+nur die Fläche mit Strichen (`Auswahl.striche` aus `inhaltRahmen`, mitgeführt über `innenVerwandelt`), nicht der gezogene
+Rahmen – Texte gar nicht; der Hinweis steht weg von der gesperrten Stelle (`hinweisUnten`). „Malt Striche?“ ist EINE Regel
 (`utils/malwerkzeug.ts`). Demo mit langem Lied: `?demo=chart&lied=lang`. Die Position (`ScrollPosition`
 in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten.
 Ein Tipp aufs Blatt = Leisten aus/ein. **Doppeltipp in die Mitte schließt das Blatt** (#1419, 21.12.2026, je Gerät

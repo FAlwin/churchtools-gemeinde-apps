@@ -55,6 +55,40 @@ export function verwandelterRahmen(r: Rahmen, v: Verwandlung): Rahmen {
 }
 
 /**
+ * Ein Rechteck INNERHALB des Auswahl-Rahmens nach der Verwandlung – verschoben und vergrößert mit dem Rahmen (wie
+ * `verwandelterPunkt`). So wandert die Fläche mit, auf der wirklich Striche stehen.
+ */
+export function innenVerwandelt(innen: Rahmen, r: Rahmen, v: Verwandlung): Rahmen {
+  const a = verwandelterPunkt({ x: innen.x, y: innen.y }, r, v);
+  return { x: a.x, y: a.y, w: innen.w * v.s, h: innen.h * v.s };
+}
+
+/**
+ * Wo auf einer Leinwand wirklich etwas steht (Bildpunkte mit Deckkraft) – `null`, wenn sie leer ist. Das Lasso prüft
+ * beim Ablegen nur diese Fläche, nicht den Rahmen der gezogenen Form: Dessen leerer Rand ragte oft in die Luft
+ * zwischen zwei Teilen, obwohl der Strich ganz im Teil stand (Alwin, 22.12.2026).
+ */
+export function inhaltRahmen(
+  c: HTMLCanvasElement,
+): { x: number; y: number; w: number; h: number } | null {
+  const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data;
+  if (!d) return null;
+  let x0 = c.width;
+  let y0 = c.height;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < c.width; x++)
+      if (d[(y * c.width + x) * 4 + 3] > 0) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+/**
  * Wohin der Hinweis „Hier wird nichts gespeichert“ gehört: weg von der gesperrten Stelle, damit er nicht genau dort
  * steht, wo man hinschieben will (Alwin, 22.12.2026). Ragt die Auswahl oben hinaus (Luft zwischen zwei Teilen, Kopf),
  * ist die obere Hälfte gesperrt und die untere frei → Hinweis unter den Rahmen. Sonst darüber, wie bisher. Ganz oben

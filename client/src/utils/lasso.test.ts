@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  innenVerwandelt,
   hinweisUnten,
   MASSSTAB,
   OHNE,
@@ -104,5 +105,23 @@ describe('hinweisUnten – der Hinweis steht weg von der gesperrten Stelle', () 
   });
   it('ganz gesperrt (neben dem Streifen) → darüber, wie bisher', () => {
     expect(hinweisUnten({ x: 0.8, y: 0.4, w: 0.1, h: 0.1 }, () => false)).toBe(false);
+  });
+});
+
+describe('innenVerwandelt – die Fläche mit Strichen wandert mit dem Rahmen', () => {
+  const r = { x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
+  const innen = { x: 0.3, y: 0.35, w: 0.1, h: 0.05 };
+  it('verschoben: um dieselbe Strecke', () => {
+    const z = innenVerwandelt(innen, r, { dx: 0.1, dy: -0.05, s: 1 });
+    expect(z.x).toBeCloseTo(0.4);
+    expect(z.y).toBeCloseTo(0.3);
+    expect(z.w).toBeCloseTo(0.1);
+  });
+  it('vergrößert: von der linken oberen Ecke des RAHMENS aus, nicht der eigenen', () => {
+    const z = innenVerwandelt(innen, r, { dx: 0, dy: 0, s: 2 });
+    expect(z.x).toBeCloseTo(0.4);
+    expect(z.y).toBeCloseTo(0.5);
+    expect(z.w).toBeCloseTo(0.2);
+    expect(z.h).toBeCloseTo(0.1);
   });
 });

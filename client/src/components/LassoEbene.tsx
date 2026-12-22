@@ -3,7 +3,6 @@ import type { usePageDraw, PageTextObj } from '../hooks/usePageDraw';
 import { useLatestRef } from '../hooks/useLatestRef';
 import {
   OHNE,
-  hatInhalt,
   imLasso,
   lassoPfad,
   pixelRahmen,
@@ -14,6 +13,8 @@ import {
   type Punkt,
   type Rahmen,
   hinweisUnten,
+  inhaltRahmen,
+  innenVerwandelt,
   type Verwandlung,
 } from '../utils/lasso';
 import styles from './LassoEbene.module.scss';
@@ -47,6 +48,11 @@ interface Auswahl {
   rahmen: Rahmen;
   /** Die ausgeschnittenen Striche, so groß wie der Rahmen (in Bildpunkten der Leinwand). */
   schwebe: HTMLCanvasElement | null;
+  /**
+   * Wo in der Auswahl wirklich Striche stehen (Anteile der Leinwand, wie `rahmen`) – nur diese Fläche muss beim
+   * Ablegen gespeichert werden können. Texte nicht: Sie hängen sich seit OSN N4b an den nächsten Teil.
+   */
+  striche: Rahmen | null;
   /** Ausgewählte Texte mit ihrer Lage beim Auswählen. */
   texte: Map<number, { fx: number; fy: number; size: number }>;
   /** Leinwand und Speichern zum Zeitpunkt der Auswahl – die Seite kann inzwischen eine andere sein. */
@@ -136,7 +142,7 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
     const a = live.current.auswahl;
     if (!a) return true;
     let t = live.current.v;
-    if (ablegbar && !ablegbar(verwandelterRahmen(a.rahmen, t))) {
+    if (ablegbar && a.striche && !ablegbar(innenVerwandelt(a.striche, a.rahmen, t))) {
       if (!zwingend) {
         setHinweis(true);
         return false;
@@ -195,7 +201,8 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
       sc.drawImage(c, bx, by, bw, bh, 0, 0, bw, bh);
       sc.globalCompositeOperation = 'destination-in';
       sc.fill(pfad);
-      const mitStrichen = hatInhalt(schwebe);
+      const inhalt = inhaltRahmen(schwebe);
+      const mitStrichen = inhalt !== null;
       const gewaehlt = texte.filter((o) => imLasso({ x: o.fx, y: o.fy }, f));
       if (!mitStrichen && gewaehlt.length === 0) return;
 
@@ -210,6 +217,9 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
       const neu: Auswahl = {
         rahmen: { x: bx / W, y: by / H, w: bw / W, h: bh / H },
         schwebe: mitStrichen ? schwebe : null,
+        striche: inhalt
+          ? { x: (bx + inhalt.x) / W, y: (by + inhalt.y) / H, w: inhalt.w / W, h: inhalt.h / H }
+          : null,
         texte: new Map(gewaehlt.map((o) => [o.id, { fx: o.fx, fy: o.fy, size: o.sizeCqh }])),
         leinwand: c,
         sichern: live.current.draw.strichSpeicherFuer(),
@@ -299,6 +309,11 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
   }
 
   const z = auswahl ? verwandelterRahmen(auswahl.rahmen, v) : null;
+  // Der Hinweis steht weg von der gesperrten Stelle – geprüft wird, wo wirklich Striche stehen.
+  const hinweisDarunter =
+    !!ablegbar &&
+    !!auswahl?.striche &&
+    hinweisUnten(innenVerwandelt(auswahl.striche, auswahl.rahmen, v), ablegbar);
   const prozent = (n: number) => `${n * 100}%`;
 
   return (
@@ -349,7 +364,7 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
           {hinweis && (
             <span
               className={styles.hinweis}
-              data-unten={ablegbar && hinweisUnten(z, ablegbar) ? '' : undefined}
+              data-unten={hinweisDarunter ? '' : undefined}
               role="status"
             >
               Hier wird nichts gespeichert – bitte aufs Lied schieben

@@ -516,6 +516,7 @@ export function ScrollDeck({
                 <div
                   key={`b${i}`}
                   className={styles.balken}
+                  data-testid="trennbalken"
                   style={{ top: b.y0, height: b.balken }}
                   aria-hidden
                 />

@@ -185,7 +185,7 @@ describe('Fenster „Adresse zusammenstellen“', () => {
     oeffnen();
     await screen.findByLabelText('Vorschau');
     expect(document.body.textContent).toContain(
-      'Ohne Login-Token: HIER zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Schritt 16',
+      'Ohne Login-Token: HIER zweimal durch den Login-Token des Kontos „Bühne“ ersetzen – Anleitung: Rechte Nr. 16',
     );
   });
 

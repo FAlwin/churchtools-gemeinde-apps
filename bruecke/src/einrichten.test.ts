@@ -339,7 +339,7 @@ describe('Bremse und Fehler', () => {
     );
     const b = aufbau();
     b.t.schluesselStatus = 403;
-    expect(((await b.ein.anmelden(DATEN)) as { text: string }).text).toContain('Schritt 14');
+    expect(((await b.ein.anmelden(DATEN)) as { text: string }).text).toContain('Rechte Nr. 14');
     const c = aufbau({ pruefen: () => Promise.resolve(99) });
     expect(((await c.ein.anmelden(DATEN)) as { text: string }).text).toContain('Person 99');
     expect(dateien()).toEqual([]);

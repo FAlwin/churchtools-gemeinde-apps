@@ -89,7 +89,7 @@ describe('standZeilen – Abgleich', () => {
       titel: 'Dienstplaner',
       etikett: { farbe: 'gelb', text: 'fehlt' },
     });
-    expect(z[2].text).toContain('Schritt 14');
+    expect(z[2].text).toContain('Rechte Nr. 14');
   });
 
   it('noch kein Abgleich: grau', () => {

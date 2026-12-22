@@ -101,7 +101,14 @@ export function rechtRumpf(r: Recht): { authId: number; dataId?: number[] } {
   return r.dataId === null ? { authId: r.authId } : { authId: r.authId, dataId: [r.dataId] };
 }
 
-/** **Wer Rechte setzen darf**: wer in ChurchTools Rechte vergeben darf (`churchcore: administer persons`). */
+/**
+ * **„Darf Rechte vergeben“** („Berechtigungen verwalten“, `churchcore: administer persons`) – die EINE Regel für alle
+ * Erweiterungen (#1111): Nur ein echtes `true` zählt. Bis 22.12.2026 lasen Organigramm und Anmeldungen dasselbe Recht über
+ * `rechteAus(…).isAdmin`; das ist aber das **einstellbare** Admin-Recht der Musik-App (`ADMIN_PERMISSION`), eine andere Frage.
+ *
+ * Eine leere oder unlesbare Antwort ist hier „nein“. Wer das von „hat das Recht nicht“ unterscheiden muss (ein Aussetzer
+ * von ChurchTools ist keine Absage), ruft **vorher** `rechteAntwortPruefen` (`./rechte`) – so Organigramm und Anmeldungen.
+ */
 export function darfVerwalten(globaleRechte: unknown): boolean {
   const cc = (globaleRechte as { churchcore?: Record<string, unknown> } | null)?.churchcore;
   return cc?.['administer persons'] === true;

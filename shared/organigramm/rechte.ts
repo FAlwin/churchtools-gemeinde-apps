@@ -8,7 +8,8 @@
  * reicht der globale Teil – Leitungen dürfen weder umhängen noch anlegen (gemessen O0 §3), und ein Gruppen-Admin hat
  * intern `+edit group hierarchy: false`, darf es aber trotzdem (O0 §4).
  */
-import { idsAusRecht, rechteAntwortPruefen, rechteAus, STANDARD_ADMIN_RECHT } from '../ct/rechte';
+import { idsAusRecht, rechteAntwortPruefen } from '../ct/rechte';
+import { darfVerwalten } from '../ct/rollenRechte';
 
 export interface OrgRechte {
   /** Gruppen verwalten (umhängen, anlegen, löschen) – für alle Gruppen. */
@@ -26,7 +27,7 @@ export interface OrgRechte {
   /**
    * „Berechtigungen verwalten“ (`churchcore: administer persons`, O9-F8) – NICHT dasselbe wie `gruppenVerwalten`. Nur wer
    * es hat, darf die Regeln der Wechsel-Gruppen lesen (`GET /dynamicgroups/{id}/ruleset`) und sieht, welche Wechseltage
-   * dort eingetragen sind. Gelesen über `rechteAus` wie in Musik-App und Dienstplaner – keine zweite Auswertung.
+   * dort eingetragen sind. Gelesen über `darfVerwalten` wie in allen Erweiterungen – keine zweite Auswertung (#1111).
    */
   rechteVerwalten: boolean;
 }
@@ -138,6 +139,6 @@ export function orgRechteAus(
     mitgliederAlle: db['edit group memberships'] === true,
     mitgliederGruppen: idsAusRecht(db['edit group memberships of group']) ?? [],
     mitgliederTypen: idsAusRecht(db['edit group memberships of grouptype']) ?? [],
-    rechteVerwalten: rechteAus(data, STANDARD_ADMIN_RECHT, fehler).isAdmin,
+    rechteVerwalten: darfVerwalten(data),
   };
 }

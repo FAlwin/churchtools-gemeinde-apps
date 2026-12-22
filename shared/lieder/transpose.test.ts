@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   inTonartUmschreiben,
   istTonart,
+  gleicheTonart,
   transposeChord,
   getSemitoneOffset,
   shiftKey,
@@ -55,6 +56,42 @@ describe('transposeChord', () => {
     expect(transposeChord('   ', 2)).toBe('   ');
     // 'H' ist deutsche Notation, nicht im chromatischen Set -> unverändert
     expect(transposeChord('H', 2)).toBe('H');
+  });
+});
+
+describe('E#, B#, Fb, Cb', () => {
+  it('transponiert sie als Grundton – auch mit Art und in Klammern', () => {
+    expect(['E#', 'B#', 'Fb', 'Cb'].map((c) => transposeChord(c, 1))).toEqual([
+      'F#',
+      'C#',
+      'F',
+      'C',
+    ]);
+    expect(transposeChord('E#m7', 1)).toBe('F#m7');
+    expect(transposeChord('(B#sus4)', 2)).toBe('(Dsus4)');
+  });
+
+  it('transponiert sie als Bass – nie still zu C', () => {
+    expect(transposeChord('C#/E#', 1)).toBe('D/F#');
+    expect(transposeChord('C#/B#', 1)).toBe('D/C#');
+    expect(transposeChord('Db/Fb', 2, true)).toBe('Eb/Gb');
+    expect(transposeChord('Ab/Cb', 1)).toBe('A/C');
+  });
+
+  it('kennt jeden Ton, den die Akkord-Regel durchlässt – Grundton und Bass gleich', () => {
+    for (const ton of [...'ABCDEFG'].flatMap((b) => [b, `${b}#`, `${b}b`])) {
+      const hoeher = transposeChord(ton, 1);
+      expect(hoeher, ton).not.toBe(ton);
+      expect(transposeChord(`C/${ton}`, 1), ton).toBe(`C#/${hoeher}`);
+    }
+  });
+
+  it('gilt auch für Tonarten und getippte Akkorde', () => {
+    expect([istTonart('E#'), istTonart('B#m')]).toEqual([true, true]);
+    expect(gleicheTonart('E#', 'F')).toBe(true);
+    expect(getSemitoneOffset('E#', 'G')).toBe(2);
+    expect(shiftKey('B#m', 2)).toBe('Dm');
+    expect(akkordLesen('c#/e#')).toBe('C#/E#');
   });
 });
 

@@ -4,6 +4,7 @@ import {
   anmerkungsquelleFuer,
   drawKeyForPage,
   isLyricsOnlyFor,
+  notizLageFuer,
   pageLabelFor,
   viewKeyForPage,
   zoomKeyBaseForPage,
@@ -230,5 +231,34 @@ describe('anmerkungsZielFuer – wohin „Anmerkungen übernehmen“ schreibt (2
   it('zeigt das Lied eine Datei oder hat es keine Seiten, gibt es kein Ziel', () => {
     expect(anmerkungsZielFuer(0, [owner({ kind: 'doc', fileId: 5 })], {}, {})).toBeNull();
     expect(anmerkungsZielFuer(3, [owner()], {}, {})).toBeNull();
+  });
+});
+
+describe('notizLageFuer – Lage einer Seite für Notizen am Teil (OSN N3)', () => {
+  const satz = { stuecke: [], weiterschalten: [], kopfEnde: 30, spalten: 1, seiten: 2 };
+  const mit = (over: Partial<StreamOwner> = {}) =>
+    owner({ satz, lage: 'L1', localPage: 1, ...over });
+
+  it('Akkord-Seite mit Satzplan und Stempel: Lage + beide Darstellungen, die eigene zuerst', () => {
+    const nl = notizLageFuer(0, [mit()], settingsOf({ 12: { lyricsOnly: true } }), {})!;
+    expect(nl.ziel).toEqual({ satz, lage: 'L1', seite: 1 });
+    // Dieselben Schlüssel wie `drawKeyForPage` – Präfix + Seite
+    expect(nl.praefixe[0].praefix + 1).toBe(
+      drawKeyForPage(0, [mit()], settingsOf({ 12: { lyricsOnly: true } }), {}),
+    );
+    expect(nl.praefixe.map((x) => x.eigeneEbene)).toEqual([true, false]);
+    expect(nl.praefixe[1].praefix).not.toContain('_lyr');
+  });
+
+  it('ohne Lage: Dokument, Rolle, kein Satzplan, kein Stempel', () => {
+    const abbildung = {} as NonNullable<StreamOwner['abbildung']>;
+    for (const o of [
+      mit({ kind: 'doc' }),
+      mit({ abbildung }),
+      mit({ satz: undefined }),
+      mit({ lage: undefined }),
+    ])
+      expect(notizLageFuer(0, [o], {}, {})).toBeNull();
+    expect(notizLageFuer(3, [mit()], {}, {})).toBeNull();
   });
 });

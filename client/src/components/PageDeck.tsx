@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import { Icon } from '@ui/icons/icons';
 import {
   TransformWrapper,
@@ -6,7 +13,16 @@ import {
   type ReactZoomPanPinchRef,
 } from 'react-zoom-pan-pinch';
 import type { DrawTool } from '../types/index';
-import { usePageDraw, type PageTextObj } from '../hooks/usePageDraw';
+import { usePageDraw, type PageTextObj, type TextUmleitung } from '../hooks/usePageDraw';
+import type { AnnotationText } from '@shared/types/index';
+import {
+  festmachen,
+  verteilen,
+  type AngezeigterText,
+  type ListenAenderung,
+} from '../utils/teilNotizen';
+import { seitenMitTexten, textQuellen, type NotizLage } from '../utils/teilQuellen';
+import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { pushField } from '../services/annotations';
 import { useTextEingabe } from '../hooks/useTextEingabe';
 import { useSlideTransition, type SlideSlot } from '../hooks/useSlideTransition';
@@ -16,9 +32,10 @@ import { usePageCanvases } from '../hooks/usePageCanvases';
 import { useZoomOrchestration } from '../hooks/useZoomOrchestration';
 import { ZOOM_GRENZEN, type Blatt, type Flaeche } from '../utils/zoomAusschnitt';
 import { useRefPair } from '../hooks/useRefPair';
+import { useLatestRef } from '../hooks/useLatestRef';
 import { useLandscape } from '../hooks/useLandscape';
 import { eigenerSchluessel, joinKeys, splitKeys } from '../utils/pageKeys';
-import { readPageTexts } from '../utils/annotationKeys';
+import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { PageDrawToolbar } from './PageDrawToolbar';
 import { PageTextLayer } from './PageTextLayer';
@@ -86,10 +103,23 @@ interface PageDeckProps {
   resetZoomSignal?: number;
   /** Dunkles Blatt (OS3): Anmerkungen im Blätter-Streifen hell zeigen wie auf der Seite. */
   dunkel?: boolean;
+  /**
+   * Notizen am Teil (OSN N3): Lage und Textquellen einer Seite – `null` (Dokument, ohne Satzplan) = Texte nur aus
+   * dem eigenen Schlüssel, wie bisher.
+   */
+  notizLageFor?: (page: number) => NotizLage | null;
+  /**
+   * OSN N3: Hier legt PageDeck „Notizen eines Lieds festmachen“ ab – die Seite ruft es VOR einer Änderung, die den
+   * Satz verschiebt (A−/A+, Spalten, Tonart …). Jede eigene Notiz ohne Anker bekommt ihn an der Stelle, an der sie
+   * gerade steht (Entscheidung 8: still, nur was noch keinen hat). Über `schreiben`, damit eine offene Seite ihren
+   * Stand behält.
+   */
+  festmachenRef?: MutableRefObject<((songId: number) => void) | null>;
 }
 
 // Stabiler Default für `viewKeyFor` (kein Ansehen).
 const NO_VIEW = (): string | null => null;
+const OHNE_LAGE = (): NotizLage | null => null;
 
 /**
  * Gemeinsame 2-Seiten-Engine für ChordPro-Strom (StreamView) UND hochgeladene PDFs/Bilder
@@ -134,6 +164,8 @@ export function PageDeck({
   onZoomedChange,
   resetZoomSignal = 0,
   dunkel = false,
+  notizLageFor = OHNE_LAGE,
+  festmachenRef,
 }: PageDeckProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentRefs = useRefPair<HTMLCanvasElement>();
@@ -216,21 +248,82 @@ export function PageDeck({
   // Ein Anmerkungs-Zustand je sichtbarer Seite (fixe Anzahl Hooks – Regeln der Hooks). Bewusst am
   // EIGENEN Schlüssel (nicht am wirksamen): Beim Ansehen einer fremden Ebene bleibt die eigene
   // Ebene der Bearbeitungs-Gegenstand, sie wird nur nicht angezeigt.
-  const drawA = usePageDraw(drawKeyFor(pageIndex), annoRefs[0], layerRefs[0], syncTick, pushField);
-  const drawB = usePageDraw(
-    drawKeyFor(pageIndex + 1),
-    annoRefs[1],
-    layerRefs[1],
-    syncTick,
-    pushField,
-  );
-  const draws = [drawA, drawB];
+  // Notizen am Teil (OSN N3): je Slot die Umleitung der Werkzeuge auf die Anzeige (gesetzt weiter unten).
+  const umleitungen = useRefPair<TextUmleitung>();
+  const keyA = drawKeyFor(pageIndex);
+  const keyB = drawKeyFor(pageIndex + 1);
+  const drawA = usePageDraw(keyA, annoRefs[0], layerRefs[0], syncTick, pushField, umleitungen[0]);
+  const drawB = usePageDraw(keyB, annoRefs[1], layerRefs[1], syncTick, pushField, umleitungen[1]);
+
+  // ── Notizen am Teil (OSN N3) ──
+  // Was die offenen Seiten halten, geht vor dem Gerätespeicher (ihr Stand ist womöglich noch nicht geschrieben).
+  const live = new Map<string, AnnotationText[]>();
+  if (keyA) live.set(keyA, drawA.roh);
+  if (keyB) live.set(keyB, drawB.roh);
+  // Geschrieben an einen Schlüssel, den keine offene Seite hält → neu verteilen.
+  const [schreibTick, setSchreibTick] = useState(0);
+  const lagen = [notizLageFor(pageIndex), notizLageFor(pageIndex + 1)];
+  // Die Suche im Gerätespeicher je Ebene – nur neu, wenn sich etwas geändert haben kann (sie liefe sonst je Render,
+  // beim Ziehen also bei jeder Bewegung).
+  const praefixSig = joinKeys(lagen.flatMap((nl) => nl?.praefixe.map((x) => x.praefix) ?? []));
+  const seitenJePraefix = useMemo(() => {
+    const m = new Map<string, number[]>();
+    for (const pr of splitKeys(praefixSig)) if (pr && !m.has(pr)) m.set(pr, seitenMitTexten(pr));
+    return m;
+    // `schreibTick`/`syncTick` lesen wir nicht – sie sind das Signal, dass sich der Gerätespeicher geändert hat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [praefixSig, schreibTick, syncTick]);
+  const seitenVon = (pr: string) => seitenJePraefix.get(pr) ?? seitenMitTexten(pr);
+  /** Was auf Seite `p` steht – `null`, wenn sie keine Lage hat (dann gelten die eigenen Texte). */
+  const anzeigeFuer = (p: number, nl: NotizLage | null): AngezeigterText[] | null =>
+    nl ? verteilen(textQuellen(nl, live, seitenVon), nl.ziel, drawKeyFor(p)) : null;
+  /** Schreibt eine Änderung dorthin, wo der Text liegt: an die offene Seite oder in den Gerätespeicher. */
+  const schreiben = (key: string, f: ListenAenderung) => {
+    if (key === keyA) return drawA.aendereRoh(f);
+    if (key === keyB) return drawB.aendereRoh(f);
+    const alt = readPageTexts<AnnotationText>(key);
+    const neu = f(alt);
+    if (JSON.stringify(neu) === JSON.stringify(alt)) return;
+    // Dasselbe wie der Speicher-Effekt von `usePageDraw`: Gerät (wirft nie) und Konto.
+    lokalSchreiben(textSchluessel(key), neu.length ? JSON.stringify(neu) : null);
+    pushField(key, 'texts', neu);
+    setSchreibTick((t) => t + 1);
+  };
+  // Neueste Fassung je Render; abgelegt im Layout-Effekt und beim Aushängen wieder entfernt – sonst riefe die Seite
+  // nach dem Wechsel aufs Scrollen eine alte Fassung auf, deren offene Seiten es nicht mehr gibt.
+  const festmachenAktuell = useLatestRef((songId: number) => {
+    for (let p = 0; p < pageCount; p++) {
+      const nl = notizLageFor(p);
+      if (!nl || nl.songId !== songId) continue;
+      const eigen = nl.praefixe.find((x) => x.eigeneEbene);
+      if (!eigen) continue;
+      schreiben(eigen.praefix + nl.ziel.seite, (liste) => festmachen(liste, nl.ziel) ?? liste);
+    }
+  });
+  useLayoutEffect(() => {
+    if (!festmachenRef) return;
+    festmachenRef.current = (songId) => festmachenAktuell.current(songId);
+    return () => {
+      festmachenRef.current = null;
+    };
+  }, [festmachenRef, festmachenAktuell]);
+  const anzeigen = [anzeigeFuer(pageIndex, lagen[0]), anzeigeFuer(pageIndex + 1, lagen[1])];
+  [keyA, keyB].forEach((key, j) => {
+    const anz = anzeigen[j];
+    umleitungen[j].current =
+      anz && key ? { anzeige: anz, ziel: lagen[j]!.ziel, eigenerKey: key, schreiben } : null;
+  });
+  const draws = [drawA, drawB].map((d, j) => {
+    const anz = anzeigen[j];
+    return anz ? { ...d, texts: anz } : d;
+  });
   const activeSlot = Math.max(0, Math.min(perView - 1, activePage - pageIndex));
   const activeDraw = draws[activeSlot];
 
   // Texte des Overlay-Bereichs (nur lesend) je sichtbarem Slot – direkt aus localStorage.
   //
-  // Einziges verbliebenes Disable in dieser Datei (#193, vorher 11). Grund: `syncTick` wird im
+  // Eines von zwei Disables in dieser Datei (#193, vorher 11; das zweite steht aus demselben Grund an der Suche nach
+  // den Textquellen, OSN N3). Grund: `syncTick` wird im
   // Rumpf nicht gelesen – er IST das Signal, dass sich der localStorage geändert hat, und genau den
   // liest der Rumpf. ESLint kann das nicht sehen und hält die Abhängigkeit für überflüssig; ohne sie
   // bliebe nach einem Server-Sync der alte Text-Stand stehen. Bewusst KEIN `useState`+`useEffect`:
@@ -348,7 +441,11 @@ export function PageDeck({
             ziel.drawImage(strokes, 0, 0);
         }
       });
-      for (const key of keys) if (key) texts.push(...readPageTexts<PageTextObj>(key));
+      const [fremd, eigen] = keys;
+      if (fremd) texts.push(...readPageTexts<PageTextObj>(fremd));
+      // Eigene Texte wie auf der Seite selbst – gewanderte Notizen stehen schon im Streifen an ihrer Stelle (OSN N3).
+      if (eigen)
+        texts.push(...(anzeigeFuer(p, notizLageFor(p)) ?? readPageTexts<PageTextObj>(eigen)));
       out.push({ canvas: c, texts, zoom: loadZoom(p), aspect: `${src.width} / ${src.height}` });
     }
     return out;

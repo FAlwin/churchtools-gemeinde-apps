@@ -410,3 +410,35 @@ werden nie stillschweigend überschrieben, die Quelle bleibt unverändert.
 - **Historie:** Alwins Notiz vom 20.12.2026 (Anmerkungen weg nach „Ablauf ändern“; Notizen vom Bild aufs ChordPro)
 
 </details>
+
+### TF-ANNO-17 · Notizen am Teil: eine Text-Notiz bleibt beim Blättern an ihrem Liedteil
+
+**Das muss passieren:** Eine Text-Notiz gehört zu dem Liedteil, neben dem sie steht. Wird die Liedschrift größer oder
+kleiner, gibt es mehr oder weniger Spalten oder springt der Teil auf eine andere Seite, wandert die Notiz mit. Beim
+**Scrollen** und beim **Teilen als PDF** bleibt bis zu den nächsten Schritten alles wie bisher (an der alten Stelle).
+
+1. Liedansicht **Blättern**. Ein Lied mit vier oder mehr Teilen öffnen, Anmerken → Text, neben Vers 2 „leise“
+   schreiben, außerhalb tippen.
+2. Aussehen → **A+** mehrmals: „leise“ steht weiter neben Vers 2, auch wenn Vers 2 nach unten oder auf Seite 2
+   rutscht. **A−** zurück auf den alten Wert: „leise“ steht genau wie am Anfang.
+3. Eine **alte** Notiz (von vor diesem Stand) auf einem Lied: einmal **A+** → sie wandert ab jetzt ebenfalls mit.
+4. Nach A+ die gewanderte Notiz auf der neuen Seite **verschieben**, Farbe ändern, löschen und **Rückgängig**: alles
+   wirkt, nichts verdoppelt sich, das Löschen ist nach Rückgängig wieder da.
+5. Wieder auf den alten Wert (A−): Die Notiz steht an der neuen, verschobenen Stelle neben ihrem Teil.
+6. Auf der Seite, von der die Notiz weggewandert ist, **Alles löschen** (Papierkorb): Nur was dort zu sehen ist,
+   verschwindet – die weggewanderte Notiz bleibt.
+7. **Nur Text** einschalten: Die Notiz steht auch dort neben Vers 2. Zurück zu **Akkorde & Text**: ebenso.
+8. Querformat (zwei Seiten nebeneinander): Notiz von der linken auf die rechte Seite schieben – sie steht danach dort.
+9. Ein zweites Gerät öffnen: Die Notiz steht dort an derselben Stelle (Konto).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/utils/teilNotizen.ts`, `client/src/utils/teilQuellen.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/PageDeck.tsx`, `client/src/utils/chartPageKeys.ts`, `client/src/pages/ChordChart.tsx`, `ui/lied/rollenAbbildung.ts`, `ui/lied/chordPdf.ts`, `client/src/utils/rolleSpeichern.ts`
+- **Automatisiert:** teilweise – `teilNotizen.test.ts` (Verteilen, Zurückschreiben, Stempel, Vorkommen, Verlauf; gegen
+  echte Satzpläne), `usePageDraw.umleitung.test.tsx` (Schreiben an den Herkunftsschlüssel, Papierkorb, Rückgängig),
+  `teilQuellen.test.ts`, `chartPageKeys.test.ts`, `rolleSpeichern.test.ts` (Anker fällt auf der Rolle beim Verschieben
+  weg). Wandern, Querformat und zweites Gerät bleiben von Hand.
+- **Historie:** OSN N3a (Vorschlag `musik-planung/docs/vorschlag-notizen-am-teil.md`)
+
+</details>

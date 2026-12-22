@@ -21,6 +21,8 @@ export interface StreamOwner {
   abbildung?: Abbildung;
   /** Der A4-Satzplan des Lieds (OSN N2, Blättern und Rolle) – für verankerte Notizen (`ankerZuText`). */
   satz?: Satzplan;
+  /** Lage-Stempel des Satzes (`SetlistPageOwner.lage`, OSN N3). */
+  lage?: string;
 }
 
 /** Eine gerenderte Akkord-Seite mit ihrer Version und ihrer Seite im Lied (aus dem Blatt). */
@@ -33,6 +35,8 @@ export interface ChordPage<T> {
   abbildung?: Abbildung;
   /** Der A4-Satzplan des Lieds (`SetlistPageOwner.satz`, OSN N2). */
   satz?: Satzplan;
+  /** Lage-Stempel des Satzes (`SetlistPageOwner.lage`, OSN N3). */
+  lage?: string;
 }
 
 interface ComposeInput<T> {
@@ -90,7 +94,8 @@ export function composeStream<T>({ songs, settings, chordBySong, docPages }: Com
     // Ein gewähltes, aber nicht ladbares Dokument → Rückfall auf die Akkorde, und das wird gemeldet.
     if (doc) fellBackToChords.push(song.id);
 
-    for (const { canvas, versionKey, localPage, abbildung, satz } of chordBySong.get(si) ?? []) {
+    for (const { canvas, versionKey, localPage, abbildung, satz, lage } of chordBySong.get(si) ??
+      []) {
       pages.push(canvas);
       owners.push({
         songIdx: si,
@@ -101,6 +106,7 @@ export function composeStream<T>({ songs, settings, chordBySong, docPages }: Com
         arrangementId: song.arrangementId,
         ...(abbildung ? { abbildung } : {}),
         ...(satz ? { satz } : {}),
+        ...(lage !== undefined ? { lage } : {}),
       });
     }
   });

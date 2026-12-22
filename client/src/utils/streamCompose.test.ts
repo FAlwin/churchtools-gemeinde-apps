@@ -166,10 +166,14 @@ describe('composeStream – die Rolle des Scroll-Modus (#607/#614)', () => {
     const { owners } = composeStream({
       songs: [song(10)],
       settings: {},
-      chordBySong: new Map([[0, [{ canvas: 'A1', versionKey: 'original', localPage: 0, satz }]]]),
+      chordBySong: new Map([
+        [0, [{ canvas: 'A1', versionKey: 'original', localPage: 0, satz, lage: 'L7' }]],
+      ]),
       docPages: new Map(),
     });
     expect(owners[0].satz).toBe(satz);
+    // …und den Lage-Stempel (OSN N3)
+    expect(owners[0].lage).toBe('L7');
   });
 
   it('A4-Seiten tragen keine Abbildung', () => {

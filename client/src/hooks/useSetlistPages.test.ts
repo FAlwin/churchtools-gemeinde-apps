@@ -71,7 +71,7 @@ describe('useSetlistPages – Satzplan je Seite (OSN N2)', () => {
     const { result } = renderHook(() =>
       useSetlistPages({
         chordPdfData: new ArrayBuffer(1),
-        chordOwners: [{ ...owners[0], satz }],
+        chordOwners: [{ ...owners[0], satz, lage: 'L7' }],
         chordDunkel: false,
         songs,
         settings,
@@ -79,5 +79,6 @@ describe('useSetlistPages – Satzplan je Seite (OSN N2)', () => {
     );
     await waitFor(() => expect(result.current.owners).toHaveLength(2));
     expect(result.current.owners.find((o) => o.songId === 8)?.satz).toBe(satz);
+    expect(result.current.owners.find((o) => o.songId === 8)?.lage).toBe('L7');
   });
 });

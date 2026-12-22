@@ -135,4 +135,13 @@ describe('einpassMass / textEinpassen – Striche und Texte passen zueinander', 
     expect(textEinpassen(t, { anteilB: 1, anteilH: 0.5 })).toEqual({ ...t, fy: 0.4, sizeCqh: 1.5 });
     expect(textEinpassen(t, null)).toEqual(t);
   });
+
+  it('der Teil-Anker bleibt zurück – er gilt für den Satz der Quelle (OSN N3)', () => {
+    const t = { id: 1, fx: 0.5, fy: 0.8, text: 'Hi', color: '#f00', sizeCqh: 3 };
+    const anker = { teil: 2, vorkommen: 0, dy: 0.5, dx: 0.2, lage: 'L1' };
+    expect(textEinpassen({ ...t, anker }, null)).toEqual(t);
+    expect(textEinpassen({ ...t, anker }, { anteilB: 1, anteilH: 0.5 })).not.toHaveProperty(
+      'anker',
+    );
+  });
 });

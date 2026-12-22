@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import { Screen } from '../components/Screen';
 import { BlattKopf, type BlattKopfAngaben } from '../components/BlattKopf';
@@ -123,8 +123,25 @@ export function ChordChart({
   canUseCcli = false,
 }: ChordChartProps) {
   // Anzeige-Einstellungen aller Lieder – Halten und Speichern liegt in useSongSettings (#198).
-  const { settings, updateSetting, selectVersion, reloadSettings } =
-    useSongSettings(songsAusAblauf);
+  const {
+    settings,
+    updateSetting: einstellungAendern,
+    selectVersion,
+    reloadSettings,
+  } = useSongSettings(songsAusAblauf);
+  /**
+   * Notizen am Teil (OSN N3): Vor jeder Änderung an den Einstellungen eines Lieds (A−/A+, Spalten, Tonart …) werden
+   * seine Notizen ohne Anker festgemacht – an der Stelle, an der sie gerade stehen. Danach folgen sie ihrem Teil.
+   * PageDeck legt die Funktion ab (`festmachenRef`); beim Scrollen gibt es sie noch nicht (Rolle: N4).
+   */
+  const festmachenRef = useRef<((songId: number) => void) | null>(null);
+  const updateSetting = useCallback<typeof einstellungAendern>(
+    (id, patch) => {
+      festmachenRef.current?.(id);
+      einstellungAendern(id, patch);
+    },
+    [einstellungAendern],
+  );
 
   /**
    * Ein selbst gewähltes Arrangement einsetzen (#320).
@@ -551,13 +568,14 @@ export function ChordChart({
   } = useTempoSteuerung(song, set);
 
   // Anmerkungs-/Zoom-Schlüssel je Strom-Seite – in `useSeitenSchluessel`.
-  const { drawKeyFor, zoomKeyBaseFor, pageLabel, viewKeyFor, anmerkungFuer } = useSeitenSchluessel({
-    owners,
-    publishedSettings,
-    effSettings,
-    viewing,
-    viewMode,
-  });
+  const { drawKeyFor, zoomKeyBaseFor, pageLabel, viewKeyFor, anmerkungFuer, notizLageFor } =
+    useSeitenSchluessel({
+      owners,
+      publishedSettings,
+      effSettings,
+      viewing,
+      viewMode,
+    });
 
   const [teilenOffen, setTeilenOffen] = useState(false);
   /** „Als PDF teilen“ – das aktive Lied als einzelne PDF (`liedPdfBauen`, dort die Begründung zu #239). */
@@ -852,6 +870,8 @@ export function ChordChart({
               error={pagesError}
               loadingLabel="Lieder werden vorbereitet…"
               drawKeyFor={drawKeyFor}
+              notizLageFor={notizLageFor}
+              festmachenRef={festmachenRef}
               viewKeyFor={viewKeyFor}
               previewOwn={viewMode === 'merge'}
               zoomKeyBaseFor={zoomKeyBaseFor}

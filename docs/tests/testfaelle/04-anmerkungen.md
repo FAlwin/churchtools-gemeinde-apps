@@ -457,7 +457,8 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 4. Eine der Wiederholungen verschieben, Farbe ändern: alle ändern sich mit. **Rückgängig**: nur noch am ersten Chorus.
 5. Eine Notiz neben dem **Vers**, der nur einmal vorkommt: kein Kettenglied-Knopf.
 6. Noch eine Notiz in einen Chorus setzen: Der Hinweis kommt nicht wieder, auch nicht nach einem Neustart.
-7. Kettenglied wieder aus: Die Notiz steht nur noch am ersten Chorus, das kleine Zeichen ist weg.
+7. Die Notiz am **zweiten** Chorus antippen und dort das Kettenglied ausschalten: Sie steht nur noch am ersten Chorus,
+   das kleine Zeichen ist weg; Farbe und Fett wirken danach weiter (die Notiz am ersten Chorus ist ausgewählt).
 8. Ein zweites Gerät öffnen: Die Notiz steht dort an jedem Chorus (Konto); der Hinweis erscheint dort einmal.
 
 <details><summary>Technisches</summary>
@@ -465,8 +466,9 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 - **Priorität:** normal
 - **Betrifft:** `client/src/components/DrawToolbar.tsx`, `client/src/components/PageDrawToolbar.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/PageTextLayer.tsx`, `client/src/components/Coachmarks.tsx`, `client/src/hooks/usePageDraw.ts`, `client/src/utils/teilNotizen.ts`, `client/src/utils/onboarding.ts`, `client/src/pages/ChordChart.tsx`, `ui/icons/icons.tsx`
 - **Automatisiert:** teilweise – `teilNotizen.test.ts` (Schalter an/aus, ohne Anker, `wiederholungFuer`, `beiJedem`),
-  `usePageDraw.umleitung.test.tsx` (ohne Satzplan nichts geschrieben), `Coachmarks.test.tsx` (einzelner Hinweis). Knopf,
-  Hinweis-Lage und zweites Gerät bleiben von Hand.
+  `usePageDraw.umleitung.test.tsx` (ohne Satzplan nichts geschrieben, Auswahl nach Ausschalten an einer Wiederholung),
+  `DrawToolbar.test.tsx` (Knopf, Zustand, Hinweis einmal), `Coachmarks.test.tsx` (einzelner Hinweis). Hinweis-Lage und
+  zweites Gerät bleiben von Hand.
 - **Historie:** OSN N3b, Entwurf `musik-planung/entwurf/notizen-am-teil-n3-v3` (Alwin, 21.12.2026: Kettenglied, Hinweis)
 
 </details>

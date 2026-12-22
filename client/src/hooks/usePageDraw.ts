@@ -340,12 +340,16 @@ export function usePageDraw(
   function setWiederholung(id: number, an: boolean) {
     // Ohne Satzplan (`ziel`) gibt es keine Teile – und der Platzhalter-Anker landete sonst im Speicher.
     if (!umleitung?.current?.ziel) return;
+    const gezeigt = umleitung.current.anzeige.find((o) => o.id === id);
     pushHistory();
     aendereAnzeige((prev) =>
       prev.map((o) =>
         o.id === id ? { ...o, anker: { ...(o.anker ?? OHNE_ANKER), jedeWiederholung: an } } : o,
       ),
     );
+    // An einer Wiederholung ausgeschaltet: Diese Kopie verschwindet – die Auswahl geht auf die Notiz selbst (sie steht
+    // vielleicht auf einer anderen Seite; dann ist eben nichts ausgewählt), sonst zeigten Knöpfe ins Leere.
+    if (!an && gezeigt?.kopie) setSelectedId(gezeigt.quelle.id);
   }
   /** Absatz-Formatierung eines vorhandenen Textes ändern (wirkt live, wird automatisch gespeichert). */
   function setStyle(id: number, patch: Partial<TextStyle>) {

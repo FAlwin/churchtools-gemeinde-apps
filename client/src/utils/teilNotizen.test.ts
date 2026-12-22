@@ -4,6 +4,7 @@ import type { AnnotationText, SetlistSong } from '@shared/types/index';
 import { satzplaene, type ChordPdfOptions } from '@ui/lied/chordPdf';
 import { textZuAnker, type Satzplan, type Stueck } from '@ui/lied/rollenAbbildung';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
+import { parseChordPro } from '@shared/lieder/chordpro';
 import {
   aenderungen,
   beiJedem,
@@ -404,5 +405,23 @@ describe('„bei jeder Wiederholung“ umschalten (N3b)', () => {
     expect(beiJedem('Pre-Chorus')).toBe('bei jedem Pre-Chorus');
     expect(beiJedem('')).toBe('bei jeder Wiederholung dieses Teils');
     expect(beiJedem(null)).toBe('bei jeder Wiederholung dieses Teils');
+  });
+
+  it('der Name eines Teils: `parseChordPro(text)[original]` trifft den Teil im Satz – mit Ablauf, gesungen, Nur Text', () => {
+    // ChordChart nimmt den Namen aus `sections` (parseChordPro des angezeigten Textes), der Anker zählt `original` im
+    // Satz von chordPdf. Zwei Stellen, eine Zählung – hier gegen den Erzeuger festgehalten.
+    const text = MIT_ABLAUF.chordpro;
+    const namen = parseChordPro(text).map((x) => x.label);
+    for (const opts of [
+      {},
+      { eigenerAblauf: 'gesungen' as const },
+      { eigenerAblauf: 'gesungen' as const, lyricsOnly: true },
+    ]) {
+      const satz = a4(MIT_ABLAUF, opts);
+      const gezeigt = satz.stuecke.map((st) => namen[st.original]);
+      expect(gezeigt.every(Boolean)).toBe(true);
+      if (opts.eigenerAblauf)
+        expect(gezeigt).toEqual(['Vers 1', 'Chorus', 'Vers 2', 'Chorus', 'Bridge', 'Chorus']);
+    }
   });
 });

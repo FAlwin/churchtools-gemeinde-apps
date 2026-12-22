@@ -140,3 +140,50 @@ describe('DrawToolbar – mehrere Spalten, wenn die Höhe nicht reicht (#633)', 
     expect(el.style.getPropertyValue('--verschiebung')).toBe('0px');
   });
 });
+
+describe('DrawToolbar – „Bei jedem Chorus zeigen“ (OSN N3b)', () => {
+  const textAusgewaehlt = {
+    drawTool: 'text' as const,
+    isTextSelected: true,
+    textStyle: { bold: false, italic: false, underline: false, align: 'center' as const },
+    selectedStyle: { bold: false, italic: false, underline: false, align: 'center' as const },
+    onSelectedStyle: vi.fn(),
+  };
+
+  it('ohne Wiederholung kein Kettenglied', () => {
+    setup(textAusgewaehlt);
+    expect(screen.getByLabelText('Fett')).toBeTruthy();
+    expect(screen.queryByLabelText(/zeigen$/)).toBeNull();
+  });
+
+  it('mit Wiederholung: Beschriftung, Zustand – und ein Tipp schaltet um', () => {
+    localStorage.setItem('worship:onboard-hinweis-jede-wiederholung', '1');
+    const onWiederholung = vi.fn();
+    setup({
+      ...textAusgewaehlt,
+      wiederholung: { an: false, text: 'bei jedem Chorus' },
+      onWiederholung,
+    });
+    const knopf = screen.getByLabelText('Bei jedem Chorus zeigen');
+    expect(knopf.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(knopf);
+    expect(onWiederholung).toHaveBeenCalledWith(true);
+  });
+
+  it('beim ersten Mal der Hinweis „Übrigens“ – danach nie wieder', () => {
+    const props = {
+      ...textAusgewaehlt,
+      wiederholung: { an: true, text: 'bei jeder Bridge' },
+      onWiederholung: vi.fn(),
+    };
+    setup(props);
+    expect(screen.getByText(/automatisch bei jeder Bridge stehen/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Verstanden'));
+    cleanup();
+    setup(props);
+    expect(screen.queryByText(/automatisch bei jeder Bridge stehen/)).toBeNull();
+    expect(screen.getByLabelText('Bei jeder Bridge zeigen').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+});

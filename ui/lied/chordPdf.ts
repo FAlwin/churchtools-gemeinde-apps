@@ -12,6 +12,7 @@ import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
 import { farbeRgb } from './blattFarben';
+import { satzPt, type StilAusblenden, type StilFarben, type StilGroessen } from './blattStil';
 import { pruefsumme } from '@shared/ct/teile';
 import type { Abbildung, Satzplan, Stueck, TeilBereich } from './rollenAbbildung';
 import {
@@ -80,6 +81,19 @@ export interface ChordPdfOptions {
    * Ändert die Breite der Akkorde und damit den Umbruch – gezeichnete Anmerkungen können dadurch verrutschen.
    */
   ohneKapo?: OhneKapo;
+  /**
+   * **Farben je Textart** (OS4, „Größen und Farben“): nur die Textarten mit eigener Farbe; fehlt eine, sieht sie aus wie
+   * heute. Nur Farben – kein Abstand ändert sich, Anmerkungen bleiben, wo sie sind. Gilt auch für Teilen und Drucken
+   * (dort auf hellem Blatt, `farbeRgb` passt eigene Farben an). Setzt NUR `pdfOptionsForSong`.
+   */
+  farben?: StilFarben;
+  /**
+   * Größen und Farben (OS4): Schriftgrößen je Textart in pt – nur die mit eigenem Wert, sonst gelten die bisherigen
+   * Formeln (`satzPt`). Verschiebt den Satz. Gesetzt NUR in `pdfOptionsForSong`.
+   */
+  groessen?: StilGroessen;
+  /** Größen und Farben (OS4): Angaben bzw. Teil-Überschrift ausblenden. Verschiebt den Satz. */
+  ausblenden?: StilAusblenden;
 }
 
 /** Die drei Stufen von `ChordPdfOptions.ablaufSchrift` (#1221). */
@@ -159,6 +173,34 @@ const DUNKEL: Farbsatz = {
   kopfBlau: [102, 156, 255], // `--blue-ink` dunkel
   grund: [0, 0, 0],
 };
+/** Der Farbsatz eines Blatts mit den Farben je Textart (OS4). */
+interface BlattFarbsatz extends Farbsatz {
+  titel: Rgb;
+  liedtext: Rgb;
+  /** Die ganze Infozeile in einer Farbe – `null` = heutige Mischung (Autor gedämpft, Rest kräftig). */
+  angaben: Rgb | null;
+}
+
+/**
+ * Grund-Farbsatz (hell/dunkel) plus Farben je Textart (OS4). Ohne eigene Farbe bleibt jede Stelle wie bisher – `text`
+ * selbst (Ablauf im Kopf) bleibt immer die Schriftfarbe des Blatts, „Text“ meint nur den Liedtext.
+ */
+function farbsatzMit(
+  basis: Farbsatz,
+  farben: StilFarben | undefined,
+  dunkel: boolean,
+): BlattFarbsatz {
+  const ton = (f: StilFarben[keyof StilFarben]): Rgb | null => (f ? farbeRgb(f, dunkel) : null);
+  return {
+    ...basis,
+    akkord: ton(farben?.akkorde) ?? basis.akkord,
+    label: ton(farben?.teil) ?? basis.label,
+    titel: ton(farben?.titel) ?? basis.text,
+    liedtext: ton(farben?.text) ?? basis.text,
+    angaben: ton(farben?.angaben),
+  };
+}
+
 /** „Groß“: Kürzel so viel größer als die Kopfzeile (passt noch in den vorhandenen Platz). */
 const GROSS_FAKTOR = 1.3;
 /** Innenabstand des Bands links, rechts, oben (liegt im Seitenrand). */
@@ -185,6 +227,26 @@ export function chartHead(song: Pick<SetlistSong, 'title' | 'author' | 'chordpro
     title: meta.title || song.title,
     author: meta.artist || song.author,
   };
+}
+
+/**
+ * Die kräftigen Teile der Infozeile im Kopf: „Tonart G · Kapo 2 (F) · Takt 4/4 · 72 BPM“ (ohne Autor). EINE Stelle für
+ * das Blatt und die Vorschau im Fenster „Größen und Farben“ (OS4).
+ */
+export function kopfAngaben(
+  song: Pick<SetlistSong, 'targetKey' | 'originalKey' | 'timeSig' | 'bpm'>,
+  opts: Pick<ChordPdfOptions, 'displayKey' | 'kapo' | 'flat'>,
+): string[] {
+  const { displayKey, kapo = 0, flat = false } = opts;
+  const headKey = displayKey || song.targetKey || song.originalKey || '';
+  const teile: string[] = [];
+  if (headKey) teile.push(`Tonart ${headKey}`);
+  // Mit Kapo steht die KLINGENDE Tonart oben, die Akkorde aber gegriffen – der Kopf nennt deshalb beides (OS5):
+  // „Tonart G · Kapo 2 (F)“. Ein Teil mehr in derselben Zeile – kein Zeilenvorschub mehr (`kopfHoehe.test.ts`).
+  if (headKey && kapo > 0) teile.push(`Kapo ${kapo} (${transposeChord(headKey, -kapo, flat)})`);
+  if (song.timeSig) teile.push(`Takt ${song.timeSig}`);
+  if (song.bpm) teile.push(`${song.bpm} BPM`);
+  return teile;
 }
 
 /** Kleinste Titelschrift als Anteil der vollen – darunter wird der Titel mit „…“ gekürzt. */
@@ -244,7 +306,6 @@ export function generateChordPdf(
     lyricsOnly = false,
     flat = false,
     sectionSemitones,
-    displayKey,
     logo,
     rolle = false,
     eigenerAblauf = 'text',
@@ -252,8 +313,13 @@ export function generateChordPdf(
     dunkel = false,
     kapo = 0,
     ohneKapo,
+    farben,
+    groessen,
+    ausblenden,
   } = opts;
-  const F = dunkel ? DUNKEL : HELL;
+  /** Die Schriftgrößen je Textart – ohne eigene Werte genau die bisherigen (`satzPt`). */
+  const P = satzPt(fontPt, groessen);
+  const F = farbsatzMit(dunkel ? DUNKEL : HELL, farben, dunkel);
   /** Den klingenden Akkord gibt es nur mit Kapo und gewählter Stelle. */
   const mitKling = kapo > 0 && !!ohneKapo && ohneKapo.stelle !== 'aus';
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
@@ -268,7 +334,7 @@ export function generateChordPdf(
   grundMalen();
 
   const lyricH = fontPt * PT_TO_MM * 1.18; // Höhe einer Textzeile
-  const chordPt = Math.max(8, Math.round(fontPt * 0.95));
+  const chordPt = P.akkorde;
   const chordH = chordPt * PT_TO_MM * 1.15; // Höhe einer Akkordzeile
   // Ein Blatt GANZ ohne Akkorde (etwa der Liedtext aus SongSelect, #1262) steht so eng wie „Nur Text“: Sonst bliebe
   // über jeder Zeile eine leere Akkordzeile stehen, und der Abstand vor dem nächsten Teil wirkte kleiner als der
@@ -279,7 +345,9 @@ export function generateChordPdf(
   const emptyGap = lyricH * 0.5;
   const sectionGap = lyricH * 0.8;
   // Labels deutlicher: fett, etwas größer als der Text, mit klarem Abstand darüber.
-  const labelPt = Math.max(10, Math.round(fontPt * 1.0));
+  const labelPt = P.teil;
+  /** Teil-Überschriften zeichnen? (Auge im Fenster „Größen und Farben“; der Name bleibt für Sprungleiste und Anker.) */
+  const mitLabel = (label: string | undefined): label is string => !!label && !ausblenden?.teil;
   const labelH = labelPt * PT_TO_MM * 1.3 + 2.5;
 
   const colW = spaltenBreite(cols);
@@ -374,9 +442,12 @@ export function generateChordPdf(
   }
 
   const head = chartHead(song);
-  const titlePt = fontPt + 6;
+  const titlePt = P.titel;
   const subPt = Math.max(8, fontPt - 2);
   const subH = subPt * PT_TO_MM; // Höhe einer kleinen Kopfzeile
+  // Die Infozeile hat ihre eigene Größe (Angaben, OS4); Ablauf und Kürzel bleiben bei `subPt`.
+  const angabenPt = P.angaben;
+  const angabenH = angabenPt * PT_TO_MM;
 
   // Flow (#606): Teile in der Reihenfolge der `{flow: …}`-Zeile; sie steht als Wegweiser im Kopf. Seit #1216 nach
   // Wunsch (`eigenerAblauf`): „text“ = wie im Text ohne Wegweiser, „hinweis“ = nur der Wegweiser, „gesungen“ = beides.
@@ -390,14 +461,7 @@ export function generateChordPdf(
   const sections =
     eigenerAblauf === 'gesungen' ? imFlow.teile : teileImFlow(abschnitte, undefined).teile;
 
-  const headKey = displayKey || song.targetKey || song.originalKey || '';
-  const infoTeile: string[] = [];
-  if (headKey) infoTeile.push(`Tonart ${headKey}`);
-  // Mit Kapo steht die KLINGENDE Tonart oben, die Akkorde aber gegriffen – der Kopf nennt deshalb beides (OS5):
-  // „Tonart G · Kapo 2 (F)“. Ein Teil mehr in derselben Zeile – kein Zeilenvorschub mehr (`kopfHoehe.test.ts`).
-  if (headKey && kapo > 0) infoTeile.push(`Kapo ${kapo} (${transposeChord(headKey, -kapo, flat)})`);
-  if (song.timeSig) infoTeile.push(`Takt ${song.timeSig}`);
-  if (song.bpm) infoTeile.push(`${song.bpm} BPM`);
+  const infoTeile = kopfAngaben(song, opts);
 
   // Rechts bleibt das Logo frei – der Wegweiser kann mehrzeilig werden.
   const kopfRechts = PAGE_W - MARGIN - (logo ? 22 : 0);
@@ -419,7 +483,7 @@ export function generateChordPdf(
       d.setFont('helvetica', 'bold');
       const titel = titelEinpassen(d, head.title, kopfRechts - MARGIN, titlePt);
       d.setFontSize(titel.pt);
-      d.setTextColor(...F.text);
+      d.setTextColor(...F.titel);
       d.text(titel.text, MARGIN, ky + titlePt * PT_TO_MM);
       d.setFontSize(titlePt);
     }
@@ -428,11 +492,11 @@ export function generateChordPdf(
     // Autor · Tonart · Takt · Tempo in EINER ruhigen Zeile (Entwurf K2, Alwin 30.11.2026 – die Etiketten wirkten gedrängt).
     // Der alte Kopf brauchte dafür bis zu zwei Zeilen; der Vorschub bleibt genau so groß (Anmerkungen!), die frei
     // gewordene Zeile wird je zur Hälfte Luft über und unter der Infozeile.
-    const infoZeilen = (head.author ? 1 : 0) + (infoTeile.length ? 1 : 0);
+    const infoZeilen = ausblenden?.angaben ? 0 : (head.author ? 1 : 0) + (infoTeile.length ? 1 : 0);
     if (infoZeilen > 0) {
-      const luft = (infoZeilen - 1) * (subH + 1);
-      if (zeichnen) infoZeile(ky + luft / 2 + subH);
-      ky += infoZeilen * (subH + 1);
+      const luft = (infoZeilen - 1) * (angabenH + 1);
+      if (zeichnen) infoZeile(ky + luft / 2 + angabenH);
+      ky += infoZeilen * (angabenH + 1);
     }
 
     if (flow.length > 0) {
@@ -467,7 +531,7 @@ export function generateChordPdf(
 
   /** Die Infozeile (K2): Autor gedämpft, dann „· Tonart E · Takt 4/4 · 72 BPM“ kräftig. Zu lang → Autor gekürzt. */
   function infoZeile(grund: number) {
-    d.setFontSize(subPt);
+    d.setFontSize(angabenPt);
     const TRENNER = '  ·  ';
     d.setFont('helvetica', 'bold');
     const rest = infoTeile;
@@ -487,12 +551,12 @@ export function generateChordPdf(
     teile.forEach((t, n) => {
       if (n > 0) {
         d.setFont('helvetica', 'normal');
-        d.setTextColor(...F.gedaempft);
+        d.setTextColor(...(F.angaben ?? F.gedaempft));
         d.text(TRENNER, ix, grund);
         ix += d.getTextWidth(TRENNER);
       }
       d.setFont('helvetica', t.fett ? 'bold' : 'normal');
-      d.setTextColor(...(t.fett ? F.text : F.kopfGedaempft));
+      d.setTextColor(...(F.angaben ?? (t.fett ? F.text : F.kopfGedaempft)));
       d.text(t.text, ix, grund);
       ix += d.getTextWidth(t.text);
     });
@@ -708,7 +772,7 @@ export function generateChordPdf(
       if (p.text) {
         d.setFont('helvetica', 'normal');
         d.setFontSize(fontPt);
-        d.setTextColor(...F.text);
+        d.setTextColor(...F.liedtext);
         d.text(p.text, cx, yLyric);
       }
       let adv = tw;
@@ -737,7 +801,7 @@ export function generateChordPdf(
 
     // Sektion vorab umbrechen + Gesamthöhe berechnen (Label + Zeilen/Leerzeilen).
     const blocks: ({ gap: true } | { rows: Pair[][] })[] = [];
-    let secH = sec.label ? labelH : 0;
+    let secH = mitLabel(sec.label) ? labelH : 0;
     for (const rawLine of sec.lines) {
       if (rawLine === '') {
         blocks.push({ gap: true });
@@ -769,7 +833,7 @@ export function generateChordPdf(
     original = sec.index;
     vorkommen = sections.slice(0, teil).filter((s) => s.index === sec.index).length;
     stueckOeffnen(teil);
-    if (sec.label) {
+    if (mitLabel(sec.label)) {
       ensure(labelH + rowH);
       d.setFont('helvetica', 'bold');
       d.setFontSize(labelPt);
@@ -952,6 +1016,9 @@ const SETZT_DEN_SATZ: Record<keyof ChordPdfOptions, boolean> = {
   ablaufSchrift: false, // „Keine Stufe verschiebt den Liedtext“ (siehe dort)
   logo: false, // steht im Kopf, rückt nichts
   dunkel: false, // nur Farben
+  farben: false, // nur Farben je Textart (OS4)
+  groessen: true, // Größen je Textart (OS4)
+  ausblenden: true, // Angaben/Teil-Überschrift aus (OS4)
   rolle: false, // der Stempel gilt für den A4-Satz; die Rolle wird daraus umgerechnet
 };
 

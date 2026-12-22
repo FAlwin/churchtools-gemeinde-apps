@@ -3,6 +3,7 @@ import type { SetlistSong } from '@shared/types/index';
 import { pdfOptionsForSong } from '../utils/chartPdfOptions';
 import { useAblaufStand } from './useEigenerAblauf';
 import { useOhneKapo } from './useOhneKapo';
+import { useStilStand } from './useStilStand';
 import { useAblaufSchrift } from './useAblaufSchrift';
 import { loadSettings, type SongSettings } from '../utils/chartSettings';
 import { generateSetlistPdfWithOwners, type SetlistPageOwner } from '@ui/lied/chordPdf';
@@ -69,6 +70,7 @@ export function useChartStream({
   const ablaufStand = useAblaufStand();
   const schrift = useAblaufSchrift();
   const kapoAnzeige = useOhneKapo();
+  const stil = useStilStand();
   // Das Logo hat einen weißen Grund – auf dem dunklen Blatt stünde es als Kasten da. Teilen behält das Original.
   const blattLogo = useMemo(() => (logo && dunkel ? logoFuerDunkel(logo) : logo), [logo, dunkel]);
   useEffect(() => {
@@ -115,7 +117,7 @@ export function useChartStream({
       cancelScheduled();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songsSig, settings, blattLogo, rolle, dunkel, ablaufStand, schrift, kapoAnzeige]);
+  }, [songsSig, settings, blattLogo, rolle, dunkel, ablaufStand, schrift, kapoAnzeige, stil]);
 
   return stream;
 }

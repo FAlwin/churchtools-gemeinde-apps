@@ -825,6 +825,13 @@ export function ChordChart({
                 }
               : undefined
           }
+          onStilAendern={(aendern) => {
+            // „Größen und Farben“ (OS4): erst die Notizen des offenen Lieds festmachen (OSN), dann ändern und die
+            // Einstellungen neu lesen – Lieder ohne eigene Werte folgen „Alle Lieder“ sofort.
+            festmachenRef.current?.(song.id);
+            aendern();
+            reloadSettings();
+          }}
           ohneSpalten={scrollModus}
           onSprungZuTeil={
             scrollModus

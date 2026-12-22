@@ -1,0 +1,200 @@
+// Fenster „Größen und Farben“ (OS4, Entwurf os4-groessen-farben-v1, Variante A).
+.lbl {
+  margin: 14px 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text3);
+
+  &:first-child {
+    margin-top: 2px;
+  }
+}
+
+.eigen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 4px 0;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+// Der blaue Punkt: dieses Lied hat hier einen eigenen Wert.
+.punkt {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+  vertical-align: middle;
+
+  .eigen > & {
+    margin-left: 0;
+  }
+}
+
+// Ein Stück Blatt in den gewählten Farben – auf der Farbe des gezeigten Blatts (hell/dunkel).
+.vorschau {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--papier-grund);
+  color: var(--papier-text);
+  // Die Schrift des Blatts (jsPDF „helvetica“), nicht die der App.
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+.band {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-ctrl);
+  background: var(--papier-balken);
+}
+
+.titel {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.angaben {
+  margin-top: 2px;
+  color: var(--text2);
+
+  b {
+    color: var(--papier-text);
+  }
+
+  &[data-gewaehlt] b {
+    color: inherit;
+  }
+}
+
+.teil {
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+
+// Eine Zeile des Blatts: je Paar der Akkord über seinem Text.
+.zeileBlatt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.paar {
+  display: inline-flex;
+  flex-direction: column;
+  white-space: pre;
+}
+
+.akkord {
+  font-weight: 700;
+}
+
+.liste {
+  border-top: 1px solid var(--border);
+}
+
+.zeile {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap; // am Handy: Name oben, Knöpfe darunter
+  align-items: center;
+  gap: 8px;
+}
+
+.knoepfe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.name {
+  flex: 1 1 140px;
+  font-size: 15px;
+  font-weight: 700;
+
+  .zeile[data-aus] & {
+    color: var(--text3);
+  }
+}
+
+.hinweis {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text3);
+}
+
+// Farbpunkt: die Farbe groß, der Grund des Blatts als schmaler Ring – man sieht, ob die Farbe dort lesbar ist.
+.farbPunkt {
+  width: 26px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--papier-grund),
+    0 0 0 4px var(--border);
+}
+
+.augePlatz {
+  flex: none;
+  width: var(--knopf-hoehe);
+}
+
+.palette {
+  margin-top: 8px;
+}
+
+.warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-ctrl);
+  background: var(--amber-soft);
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.4;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}
+
+.liedKnoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+
+  > * {
+    flex: 1 1 200px;
+  }
+}
+
+.zuruecksetzen {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.hin {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text3);
+}

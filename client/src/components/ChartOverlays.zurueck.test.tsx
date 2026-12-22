@@ -42,6 +42,7 @@ function zeige(overlay: ChartOverlay, sections: unknown[] = []) {
       onNewVersion={vi.fn()}
       onDeleteVersion={vi.fn()}
       onRenameVersion={vi.fn()}
+      onStilAendern={vi.fn()}
     />,
   );
   return onOverlay;

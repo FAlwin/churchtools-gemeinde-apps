@@ -91,6 +91,26 @@ export function hasStoredNotesForLevel(
 }
 
 /**
+ * Hat das Konto auf dieser Ebene gezeichnete STRICHE (nicht nur Texte)? Texte mit Anker ziehen bei einem neuen Umbruch
+ * mit ihrem Teil mit, Striche nicht – der Hinweis in „Größen und Farben“ (OS4) gilt nur ihnen.
+ */
+export function hatStricheAufEbene(
+  songId: number,
+  versionKey: string,
+  lyr: boolean,
+  arrangementId: number | null,
+): boolean {
+  const prefix = OWN_DRAW_PREFIX + levelPagePrefix(songId, versionKey, lyr, arrangementId);
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(prefix) || !/^\d+$/.test(k.slice(prefix.length))) continue;
+    const v = localStorage.getItem(k);
+    if (v && v !== '[]') return true;
+  }
+  return false;
+}
+
+/**
  * Hat diese Anmerkungs-Seite etwas gespeichert (Striche ODER Texte)? `pageKey` mit Namensraum, ohne `_text`.
  *
  * **Die eine Regel** für „hier liegt etwas“ – vorher stand `v && v !== '[]'` nur im Stift-Marker; das Übernehmen

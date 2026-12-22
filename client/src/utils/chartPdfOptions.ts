@@ -5,6 +5,8 @@ import { notierteTonart } from './songVersions';
 import { getSemitoneOffset } from '@shared/lieder/transpose';
 import { ablaufAnzeige, ablaufSchrift } from './eigenerAblauf';
 import { ohneKapo } from './ohneKapo';
+import { textPt, wirksameFarben, wirksameGroessen, wirksamesAusblenden } from '@ui/lied/blattStil';
+import { eigeneFarben } from './eigeneFarben';
 
 /**
  * Übersetzt die Anzeige-Einstellungen eines Lieds in die PDF-Optionen (#197).
@@ -29,9 +31,9 @@ export function pdfOptionsForSong(
   return {
     semitones: getSemitoneOffset(notiert, targetKey) - st.capo,
     cols: st.cols,
-    // Die Anzeige rechnet in Bildschirm-Pixeln, die PDF in Punkt – 0,6 ist der eingespielte Faktor.
-    // Nie unter 8 pt, sonst wird das Chart auf dem Notenständer unlesbar.
-    fontPt: Math.max(8, Math.round(st.fontSize * 0.6)),
+    // Die Anzeige rechnet in Bildschirm-Pixeln, die PDF in Punkt – 0,6 ist der eingespielte Faktor (`textPt`, EINE
+    // Stelle mit dem Fenster „Größen und Farben“). Nie unter 8 pt, sonst wird das Chart auf dem Notenständer unlesbar.
+    fontPt: textPt(st.fontSize),
     lyricsOnly: st.lyricsOnly,
     sectionSemitones: st.secShift,
     displayKey: targetKey,
@@ -46,5 +48,10 @@ export function pdfOptionsForSong(
     // Hier und nur hier – Teilen und Drucken zeigen damit dasselbe wie der Bildschirm.
     kapo: st.capo,
     ohneKapo: ohneKapo(),
+    // OS4 „Größen und Farben“: je Textart Farbe, Größe und an/aus – „Dieses Lied“ vor „Alle Lieder“ (`st.stil`, in
+    // `buildSettings` zusammengeführt). Auch fürs Teilen (immer hell). Ohne eigene Werte `undefined` = Blatt wie heute.
+    farben: wirksameFarben(st.stil, eigeneFarben()),
+    groessen: wirksameGroessen(st.fontSize, st.stil),
+    ausblenden: wirksamesAusblenden(st.stil),
   };
 }

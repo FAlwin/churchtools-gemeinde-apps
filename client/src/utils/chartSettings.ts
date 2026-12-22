@@ -9,6 +9,8 @@ import {
   type SettingSource,
 } from './songVersions';
 import { gemeindeAnsicht, liedStart, standardQuelle } from './standardAnsicht';
+import { stilVerschmelzen, stilWerteAusText, type StilWerte } from '@ui/lied/blattStil';
+import { stilKonto } from './blattStil';
 
 /** Einstellungen pro Lied (Tonart, Kapo, Abschnitts-Transponierung, Schrift, Spalten, Anzeige). */
 export interface SongSettings {
@@ -38,6 +40,11 @@ export interface SongSettings {
    * ein Stück zählt, ist seine Sache und nicht Teil der geteilten Ansicht.
    */
   zaehlweise: number | null;
+  /**
+   * Größen und Farben je Textart (OS4): der Wert dieser Version, darunter „Alle Lieder“ (nur fürs eigene Konto –
+   * beim Ansehen fremder Notizen nur deren Wert des Lieds). Gelesen fürs Blatt in `pdfOptionsForSong`.
+   */
+  stil: StilWerte;
   /** Schlüssel der gewählten Version ('original' oder Slug) – Einstellungen gelten je Version. */
   versionKey: string;
   viewSource: 'chords' | number; // 'chords' oder fileId eines hochgeladenen Dokuments
@@ -52,6 +59,7 @@ export const DEFAULT_SETTINGS: SongSettings = {
   secShift: {},
   arrangementId: null,
   zaehlweise: null,
+  stil: {},
   versionKey: 'original',
   viewSource: 'chords',
 };
@@ -108,6 +116,8 @@ function buildSettings(
   versionKey: string,
   /** „Nur Text“, wenn an dieser Version nichts gewählt ist – die eigene Wahl „Lieder öffnen mit“ (30.10.2026). */
   nurTextVorgabe = false,
+  /** „Alle Lieder“ aus „Größen und Farben“ (OS4) – nur für das eigene Konto, wie `nurTextVorgabe`. */
+  stilVorgabe: StilWerte = {},
 ): Omit<SongSettings, 'viewSource' | 'lyricsOnly' | 'arrangementId'> & { lyricsOnly: boolean } {
   const get = (base: string): string | null => readVersioned(src, base, songId, versionKey);
   const lyrics = get('lyrics');
@@ -115,7 +125,8 @@ function buildSettings(
     key: get('key') || null,
     capo: intOr(get('capo'), DEFAULT_SETTINGS.capo),
     cols: intOr(get('cols'), DEFAULT_SETTINGS.cols) === 2 ? 2 : 1,
-    fontSize: intOr(get('fs'), DEFAULT_SETTINGS.fontSize),
+    // Ohne eigene Größe die von „Alle Lieder“ (OS4), sonst 20.
+    fontSize: intOr(get('fs'), stilVorgabe.text ?? DEFAULT_SETTINGS.fontSize),
     // Ein ausdrückliches „Akkorde & Text“ steht als '0' da und schlägt die Vorgabe.
     lyricsOnly: lyrics === null ? nurTextVorgabe : lyrics === '1',
     secShift: parseSecShift(get('secshift')),
@@ -123,6 +134,7 @@ function buildSettings(
     zaehlweise: ZAEHLWEISEN.includes(intOr(get('zaehl'), 0) as 1 | 2 | 3)
       ? intOr(get('zaehl'), 0)
       : null,
+    stil: stilVerschmelzen(stilWerteAusText(get('stil')), stilVorgabe),
     versionKey,
   };
 }
@@ -158,7 +170,7 @@ export function loadSettings(
   const arrangementId =
     Number.isInteger(arrId) && arrId > 0 && song.arrangementCount > 1 ? arrId : null;
   return {
-    ...buildSettings(fromLocalStorage, song.id, versionKey, start === 'text'),
+    ...buildSettings(fromLocalStorage, song.id, versionKey, start === 'text', stilKonto()),
     viewSource,
     arrangementId,
   };

@@ -125,6 +125,8 @@ export const SETTINGS_BASES = [
   'kapofarbe',
   // Bühne/OnSong Kasten Punkt 4: die eigenen Farben des Kontos (JSON, `ui/lied/blattFarben.ts`), für alle Farben des Blatts.
   'eigenefarben',
+  // OS4: „Größen und Farben“ je Textart (JSON, `ui/lied/blattStil.ts`) – je Lied-Version und fürs Konto (`worship_stil_0`).
+  'stil',
 ] as const;
 
 /**

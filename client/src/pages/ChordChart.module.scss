@@ -944,3 +944,19 @@
 .menuError {
   color: var(--red, #bb2946);
 }
+
+// „Größen und Farben …“ im Menü „Aussehen“ (OS4): eine Zeile mit „›“, unten im Menü.
+// „Größen und Farben …“ unten im Menü (OS4): eine Zeile wie eine Liste – mit Abstand, Rahmen und „›“. Die Hülle trägt
+// Rahmen und Abstand; die Zeile darin wird über die Hülle gestaltet (höheres Gewicht als `KlickZeile`).
+.menuWeiter {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  overflow: hidden;
+
+  > button {
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+}

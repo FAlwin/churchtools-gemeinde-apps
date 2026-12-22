@@ -997,3 +997,122 @@ describe('generateChordPdf – Kapo und Akkord ohne Kapo (OS5)', () => {
     expect(hell).toContain(farbeRgb(gelb, false).join(','));
   });
 });
+
+/**
+ * **Farben je Textart** (OS4, „Größen und Farben“): Titel, Angaben, Teil-Überschrift, Akkorde und Liedtext je in ihrer
+ * Farbe – und nur Farben: Satz und Lage-Stempel bleiben, Anmerkungen verrutschen nicht.
+ */
+describe('generateChordPdf – Farben je Textart (OS4)', () => {
+  const LIED = song({
+    title: 'Morgenlicht',
+    author: 'Mia K.',
+    targetKey: 'G',
+    chordpro:
+      '{comment: Vers 1}\n[G]Hier steht die [D]erste Zeile\n{comment: Chorus}\n[C]Zeile drei',
+  });
+  /** Welcher Text in welcher Farbe geschrieben wurde. */
+  function textFarben(opts: Parameters<typeof generateChordPdf>[1]) {
+    const d = new jsPDF({ unit: 'mm', format: 'a4' });
+    let farbe = '';
+    const paare: [string, string][] = [];
+    const echtFarbe = d.setTextColor.bind(d);
+    vi.spyOn(d, 'setTextColor').mockImplementation(((...f: number[]) => {
+      farbe = f.join(',');
+      return echtFarbe(...(f as [number, number, number]));
+    }) as typeof d.setTextColor);
+    const echtText = d.text.bind(d);
+    vi.spyOn(d, 'text').mockImplementation(((t: string | string[], ...rest: unknown[]) => {
+      paare.push([String(t).trim(), farbe]);
+      return (echtText as (...a: unknown[]) => jsPDF)(t, ...rest);
+    }) as typeof d.text);
+    generateChordPdf(LIED, opts, d);
+    return (stueck: string) => paare.filter(([t]) => t.includes(stueck)).map(([, f]) => f);
+  }
+  const rgb = (f: Parameters<typeof farbeRgb>[0], dunkel = false) => farbeRgb(f, dunkel).join(',');
+
+  it('jede Textart in ihrer Farbe', () => {
+    const farbeVon = textFarben({
+      farben: { titel: 'Rot', angaben: 'Grün', teil: 'Violett', akkorde: 'Blau', text: 'Orange' },
+    });
+    expect(farbeVon('Morgenlicht')).toEqual([rgb('Rot')]);
+    expect(new Set(farbeVon('Tonart G'))).toEqual(new Set([rgb('Grün')]));
+    expect(new Set(farbeVon('Mia K.'))).toEqual(new Set([rgb('Grün')]));
+    expect(farbeVon('VERS 1')).toEqual([rgb('Violett')]);
+    expect(farbeVon('erste')).toEqual([rgb('Orange')]);
+    expect(new Set(farbeVon('D'))).toContain(rgb('Blau'));
+  });
+
+  it('ohne Farbe einer Textart bleibt sie wie heute – auch auf dem dunklen Blatt', () => {
+    const hell = textFarben({ farben: { akkorde: 'Blau' } });
+    expect(hell('Morgenlicht')).toEqual(['20,17,15']);
+    expect(hell('erste')).toEqual(['20,17,15']);
+    expect(hell('Mia K.')).toEqual(['69,85,108']); // Autor gedämpft wie bisher
+    const dunkel = textFarben({ dunkel: true, farben: { akkorde: 'Blau' } });
+    expect(dunkel('erste')).toEqual(['255,255,255']);
+    expect(new Set(dunkel('D'))).toContain(rgb('Blau', true));
+  });
+
+  it('ändert nur Farben: Satzplan, Rollenhöhe und Lage-Stempel wie ohne', () => {
+    const farben = { titel: 'Rot', teil: 'Blau', akkorde: 'Grün', text: 'Grau' } as const;
+    expect(satzplaene(LIED, { farben })).toEqual(satzplaene(LIED, {}));
+    expect(rollenHoehe(LIED, { farben })).toBe(rollenHoehe(LIED, {}));
+    expect(lageStempel({ farben }, 'x')).toBe(lageStempel({}, 'x'));
+  });
+});
+
+describe('generateChordPdf – Größen und Augen je Textart (OS4)', () => {
+  const LIED = song({
+    title: 'Morgenlicht',
+    author: 'Mia K.',
+    targetKey: 'G',
+    chordpro:
+      '{comment: Vers 1}\n[G]Hier steht die [D]erste Zeile\n{comment: Chorus}\n[C]Zeile drei',
+  });
+  /** Welcher Text in welcher Größe (pt) geschrieben wurde. */
+  function textGroessen(opts: Parameters<typeof generateChordPdf>[1]) {
+    const d = new jsPDF({ unit: 'mm', format: 'a4' });
+    const paare: [string, number][] = [];
+    const echtText = d.text.bind(d);
+    vi.spyOn(d, 'text').mockImplementation(((t: string | string[], ...rest: unknown[]) => {
+      paare.push([String(t).trim(), d.getFontSize()]);
+      return (echtText as (...a: unknown[]) => jsPDF)(t, ...rest);
+    }) as typeof d.text);
+    generateChordPdf(LIED, opts, d);
+    return (stueck: string) => paare.filter(([t]) => t.includes(stueck)).map(([, g]) => g);
+  }
+
+  it('jede Textart in ihrer Größe, ohne eigene Werte wie heute', () => {
+    const heute = textGroessen({ fontPt: 12 });
+    expect(heute('Morgenlicht')).toEqual([18]);
+    expect(heute('VERS 1')).toEqual([12]);
+    const gross = textGroessen({
+      fontPt: 12,
+      groessen: { titel: 24, angaben: 14, teil: 16, akkorde: 15 },
+    });
+    expect(gross('Morgenlicht')).toEqual([24]);
+    expect(new Set(gross('Tonart G'))).toEqual(new Set([14]));
+    expect(gross('VERS 1')).toEqual([16]);
+    expect(gross('erste')).toEqual([12]);
+    expect(new Set(gross('D'))).toContain(15);
+  });
+
+  it('Augen: Angaben bzw. Teil-Überschrift fallen weg, der Name des Teils bleibt im Satzplan', () => {
+    const ohne = textGroessen({ ausblenden: { angaben: true, teil: true } });
+    expect(ohne('Tonart G')).toEqual([]);
+    expect(ohne('Mia K.')).toEqual([]);
+    expect(ohne('VERS 1')).toEqual([]);
+    expect(ohne('erste').length).toBeGreaterThan(0);
+    const plan = satzplaene(LIED, { ausblenden: { teil: true } });
+    expect(JSON.stringify(plan)).toContain('Vers 1');
+  });
+
+  it('Größen und Augen verschieben den Satz – der Lage-Stempel ändert sich; ohne bleibt er gleich', () => {
+    expect(lageStempel({ groessen: { titel: 24 } }, 'x')).not.toBe(lageStempel({}, 'x'));
+    expect(lageStempel({ ausblenden: { teil: true } }, 'x')).not.toBe(lageStempel({}, 'x'));
+    expect(lageStempel({ groessen: undefined, ausblenden: undefined }, 'x')).toBe(
+      lageStempel({}, 'x'),
+    );
+    expect(satzplaene(LIED, { ausblenden: { teil: true } })).not.toEqual(satzplaene(LIED, {}));
+    expect(satzplaene(LIED, { groessen: { akkorde: 20 } })).not.toEqual(satzplaene(LIED, {}));
+  });
+});

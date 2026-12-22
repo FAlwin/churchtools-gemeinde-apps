@@ -29,6 +29,8 @@ interface PageDrawToolbarProps {
   setTextStyle: (fn: (s: TextStyle) => TextStyle) => void;
   /** „Alles löschen" – die Rückfrage stellt der Eltern-Screen. */
   onClear: () => void;
+  /** „Bei jeder Wiederholung“ der ausgewählten Notiz (OSN N3b), `null` = kein Knopf. */
+  wiederholung?: { an: boolean; text: string } | null;
 }
 
 /**
@@ -56,6 +58,7 @@ export function PageDrawToolbar({
   textStyle,
   setTextStyle,
   onClear,
+  wiederholung = null,
 }: PageDrawToolbarProps) {
   const selected = activeDraw.texts.find((o) => o.id === activeDraw.selectedId) ?? null;
   /** Führt eine Aktion nur aus, wenn wirklich ein Text ausgewählt ist. */
@@ -98,6 +101,8 @@ export function PageDrawToolbar({
       setTextStyle={setTextStyle}
       selectedStyle={selected ? textStyleOf(selected) : undefined}
       onSelectedStyle={(patch) => withSelected((id) => activeDraw.setStyle(id, patch))()}
+      wiederholung={wiederholung}
+      onWiederholung={(an) => withSelected((id) => activeDraw.setWiederholung(id, an))()}
       onUndo={activeDraw.undo}
       canUndo={activeDraw.canUndo}
       onRedo={activeDraw.redo}

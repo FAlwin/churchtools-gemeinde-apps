@@ -4,10 +4,13 @@ import type { AnnotationText, SetlistSong } from '@shared/types/index';
 import { satzplaene, type ChordPdfOptions } from '@ui/lied/chordPdf';
 import { textZuAnker, type Satzplan, type Stueck } from '@ui/lied/rollenAbbildung';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
+import { parseChordPro } from '@shared/lieder/chordpro';
 import {
   aenderungen,
+  beiJedem,
   festmachen,
   verteilen,
+  wiederholungFuer,
   type Seitenlage,
   type TextQuelle,
 } from './teilNotizen';
@@ -72,6 +75,11 @@ const quelle = (seite: number, texte: AnnotationText[], eigeneEbene = true): Tex
   eigeneEbene,
   texte,
 });
+const anwenden = (
+  m: Map<string, (l: AnnotationText[]) => AnnotationText[]>,
+  k: string,
+  l: AnnotationText[],
+) => (m.get(k) ?? ((x) => x))(l);
 const lageVon = (satz: Satzplan, lage: string, seite: number): Seitenlage => ({
   satz,
   lage,
@@ -186,12 +194,6 @@ describe('verteilen', () => {
 describe('aenderungen', () => {
   const alt = a4(SECHS);
   const gross = a4(SECHS, { fontPt: 16 });
-  const anwenden = (
-    m: Map<string, (l: AnnotationText[]) => AnnotationText[]>,
-    k: string,
-    l: AnnotationText[],
-  ) => (m.get(k) ?? ((x) => x))(l);
-
   /** Eine Notiz, die durch größere Schrift von ihrer Herkunftsseite gewandert ist. */
   function gewandert() {
     const v = alt.stuecke.find((s) => s.original === 4)!;
@@ -336,5 +338,90 @@ describe('festmachen', () => {
     expect(out[0].anker!.lage).toBe('L1');
     expect(out[1]).toBe(mit);
     expect(festmachen([mit], lageVon(plan, 'L1', st.seite))).toBeNull();
+  });
+});
+
+describe('„bei jeder Wiederholung“ umschalten (N3b)', () => {
+  const plan = a4(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
+  const ch1 = plan.stuecke.find((s) => s.original === 1 && s.vorkommen === 0)!;
+  const v1 = plan.stuecke.find((s) => s.original === 0)!;
+  const ziel = lageVon(plan, 'L1', ch1.seite);
+  /** Den Schalter an einer angezeigten Notiz umlegen – so wie `usePageDraw.setWiederholung`. */
+  const umlegen = (t: AnnotationText, an: boolean) => {
+    const anzeige = verteilen([quelle(ch1.seite, [t])], ziel, null);
+    const haupt = anzeige.find((a) => !a.kopie)!;
+    const m = aenderungen(
+      anzeige,
+      anzeige.map((a) =>
+        a === haupt ? { ...a, anker: { ...(a.anker ?? t.anker!), jedeWiederholung: an } } : a,
+      ),
+      ziel,
+      key(ch1.seite),
+    );
+    return anwenden(m, key(ch1.seite), [t])[0];
+  };
+
+  it('an: der Anker bekommt den Schalter, Stelle und übriger Anker bleiben', () => {
+    const t = notiz(5, plan, stelleIn(ch1), 'L1');
+    const neu = umlegen(t, true);
+    expect(neu.anker).toEqual({ ...t.anker, jedeWiederholung: true });
+    expect([neu.fx, neu.fy]).toEqual([t.fx, t.fy]);
+  });
+
+  it('aus: das Feld fällt weg – wie bei einer Notiz, die nie an war', () => {
+    const t0 = notiz(5, plan, stelleIn(ch1), 'L1');
+    const t = { ...t0, anker: { ...t0.anker!, jedeWiederholung: true } };
+    expect(umlegen(t, false).anker).toEqual(t0.anker);
+  });
+
+  it('eine Notiz ohne Anker bekommt ihn beim Einschalten', () => {
+    const t = notiz(5, plan, stelleIn(ch1), null);
+    const neu = umlegen(t, true);
+    expect(neu.anker?.teil).toBe(1);
+    expect(neu.anker?.jedeWiederholung).toBe(true);
+  });
+
+  it('wiederholungFuer: Chorus (3×) ja, Vers 1 (1×) nein; zählt Vorkommen, nicht Stücke', () => {
+    expect(wiederholungFuer(notiz(1, plan, stelleIn(ch1), 'L1'), ziel)).toEqual({
+      teil: 1,
+      an: false,
+    });
+    expect(
+      wiederholungFuer(notiz(1, plan, stelleIn(v1), null), lageVon(plan, 'L1', v1.seite)),
+    ).toBeNull();
+    // Ein Teil über zwei Spalten/Seiten: zwei Stücke, EIN Vorkommen
+    const lang = a4(lied([teil('Vers 1', 70)].join('\n')));
+    const st = lang.stuecke[0];
+    expect(lang.stuecke.filter((s) => s.original === 0).length).toBeGreaterThan(1);
+    expect(
+      wiederholungFuer(notiz(1, lang, stelleIn(st), null), lageVon(lang, 'L1', st.seite)),
+    ).toBeNull();
+  });
+
+  it('beiJedem: Nummer weg, jeder/jedem nach dem Wort, ohne Namen eine neutrale Fassung', () => {
+    expect(beiJedem('Chorus 2')).toBe('bei jedem Chorus');
+    expect(beiJedem('Refrain')).toBe('bei jedem Refrain');
+    expect(beiJedem('Bridge')).toBe('bei jeder Bridge');
+    expect(beiJedem('Pre-Chorus')).toBe('bei jedem Pre-Chorus');
+    expect(beiJedem('')).toBe('bei jeder Wiederholung dieses Teils');
+    expect(beiJedem(null)).toBe('bei jeder Wiederholung dieses Teils');
+  });
+
+  it('der Name eines Teils: `parseChordPro(text)[original]` trifft den Teil im Satz – mit Ablauf, gesungen, Nur Text', () => {
+    // ChordChart nimmt den Namen aus `sections` (parseChordPro des angezeigten Textes), der Anker zählt `original` im
+    // Satz von chordPdf. Zwei Stellen, eine Zählung – hier gegen den Erzeuger festgehalten.
+    const text = MIT_ABLAUF.chordpro;
+    const namen = parseChordPro(text).map((x) => x.label);
+    for (const opts of [
+      {},
+      { eigenerAblauf: 'gesungen' as const },
+      { eigenerAblauf: 'gesungen' as const, lyricsOnly: true },
+    ]) {
+      const satz = a4(MIT_ABLAUF, opts);
+      const gezeigt = satz.stuecke.map((st) => namen[st.original]);
+      expect(gezeigt.every(Boolean)).toBe(true);
+      if (opts.eigenerAblauf)
+        expect(gezeigt).toEqual(['Vers 1', 'Chorus', 'Vers 2', 'Chorus', 'Bridge', 'Chorus']);
+    }
   });
 });

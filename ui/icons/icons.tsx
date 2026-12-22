@@ -40,6 +40,7 @@ export type IconName =
   | 'clock'
   | 'pin'
   | 'link'
+  | 'kette'
   | 'external'
   | 'share'
   | 'trash'
@@ -490,6 +491,15 @@ export function Icon({ name, size = 22, stroke = 2, style, className }: IconProp
           <path d="M9.5 14.5l5-5" />
           <path d="M11.5 7.5l1-1a4 4 0 0 1 5.66 5.66l-1 1" />
           <path d="M12.5 16.5l-1 1a4 4 0 0 1-5.66-5.66l1-1" />
+        </svg>
+      );
+    // Kettenglied (OSN N3b, Entwurf v3 – Alwin, 21.12.2026): „bei jeder Wiederholung“ – die Notizen sind
+    // verknüpft, ändert man eine, ändern sich alle. Bewusst kein Pfeil (sah aus wie Zurück/Wiederholen).
+    case 'kette':
+      return (
+        <svg {...p}>
+          <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+          <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
         </svg>
       );
     case 'external':

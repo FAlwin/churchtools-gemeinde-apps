@@ -63,4 +63,15 @@ describe('Coachmarks', () => {
     expect(screen.getByText('Zweiter Schritt')).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('ein einzelner Hinweis: ohne Zähler und Überspringen, „Verstanden“ schließt (OSN N3b)', () => {
+    document.body.innerHTML = '<button data-tour="a">A</button>';
+    const onClose = vi.fn();
+    render(<Coachmarks hinweis steps={[twoSteps[0]]} onClose={onClose} />);
+    expect(screen.getByText('Erklärung A')).toBeTruthy();
+    expect(screen.queryByText(/Schritt \d+ von/)).toBeNull();
+    expect(screen.queryByText(/Überspringen/)).toBeNull();
+    fireEvent.click(screen.getByText('Verstanden'));
+    expect(onClose).toHaveBeenCalled();
+  });
 });

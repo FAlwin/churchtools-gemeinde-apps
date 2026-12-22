@@ -446,6 +446,10 @@ export function ChordChart({
     activeDoc,
     headInfo,
   } = deriveActiveSongView(song, set);
+  // „Bei jedem Chorus“ (OSN N3b): Namen der Teile kennt nur das aktive Lied – die ausgewählte Notiz steht auf ihm
+  // (beim Anmerken ist nur die aktive Seite beschreibbar). Sonst ohne Namen.
+  const teilNameFor = (songId: number, teil: number) =>
+    songId === song?.id ? (sections[teil]?.label ?? null) : null;
 
   // Was die Werkzeug-Knöpfe tun – in `useWerkzeugSteuerung`.
   const werkzeug = useWerkzeugSteuerung({
@@ -872,6 +876,7 @@ export function ChordChart({
               drawKeyFor={drawKeyFor}
               notizLageFor={notizLageFor}
               festmachenRef={festmachenRef}
+              teilNameFor={teilNameFor}
               viewKeyFor={viewKeyFor}
               previewOwn={viewMode === 'merge'}
               zoomKeyBaseFor={zoomKeyBaseFor}

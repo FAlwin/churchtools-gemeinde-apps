@@ -442,3 +442,33 @@ kleiner, gibt es mehr oder weniger Spalten oder springt der Teil auf eine andere
 - **Historie:** OSN N3a (Vorschlag `musik-planung/docs/vorschlag-notizen-am-teil.md`)
 
 </details>
+
+### TF-ANNO-18 · Notizen am Teil: „Bei jedem Chorus zeigen“ (Kettenglied)
+
+**Das muss passieren:** Steht eine Text-Notiz in einem Teil, der im gesungenen Ablauf mehrmals vorkommt, lässt sie
+sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, danach nie wieder (je Gerät).
+
+1. Einstellungen → „Eigener Ablauf“: **Wie gesungen**. Liedansicht **Blättern**. Ein Lied mit `{flow: …}` öffnen, in
+   dem der Chorus mehrmals vorkommt (Demo: `?demo=chart&lied=ablauf`, „Treu“).
+2. Anmerken → Text, neben den **ersten Chorus** „leise!“ schreiben, außerhalb tippen: Ein Hinweis „Übrigens“ zeigt auf
+   den Kettenglied-Knopf unten in der Text-Spalte („… automatisch bei jedem Chorus stehen“), ohne „Schritt 1 von 1“ und
+   ohne „Überspringen“. **Verstanden** schließt ihn.
+3. Kettenglied antippen: „leise!“ steht jetzt an jedem Chorus, daneben klein ein Kettenglied; der Knopf ist blau.
+4. Eine der Wiederholungen verschieben, Farbe ändern: alle ändern sich mit. **Rückgängig**: nur noch am ersten Chorus.
+5. Eine Notiz neben dem **Vers**, der nur einmal vorkommt: kein Kettenglied-Knopf.
+6. Noch eine Notiz in einen Chorus setzen: Der Hinweis kommt nicht wieder, auch nicht nach einem Neustart.
+7. Die Notiz am **zweiten** Chorus antippen und dort das Kettenglied ausschalten: Sie steht nur noch am ersten Chorus,
+   das kleine Zeichen ist weg; Farbe und Fett wirken danach weiter (die Notiz am ersten Chorus ist ausgewählt).
+8. Ein zweites Gerät öffnen: Die Notiz steht dort an jedem Chorus (Konto); der Hinweis erscheint dort einmal.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/components/DrawToolbar.tsx`, `client/src/components/PageDrawToolbar.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/PageTextLayer.tsx`, `client/src/components/Coachmarks.tsx`, `client/src/hooks/usePageDraw.ts`, `client/src/utils/teilNotizen.ts`, `client/src/utils/onboarding.ts`, `client/src/pages/ChordChart.tsx`, `ui/icons/icons.tsx`
+- **Automatisiert:** teilweise – `teilNotizen.test.ts` (Schalter an/aus, ohne Anker, `wiederholungFuer`, `beiJedem`),
+  `usePageDraw.umleitung.test.tsx` (ohne Satzplan nichts geschrieben, Auswahl nach Ausschalten an einer Wiederholung),
+  `DrawToolbar.test.tsx` (Knopf, Zustand, Hinweis einmal), `Coachmarks.test.tsx` (einzelner Hinweis). Hinweis-Lage und
+  zweites Gerät bleiben von Hand.
+- **Historie:** OSN N3b, Entwurf `musik-planung/entwurf/notizen-am-teil-n3-v3` (Alwin, 21.12.2026: Kettenglied, Hinweis)
+
+</details>

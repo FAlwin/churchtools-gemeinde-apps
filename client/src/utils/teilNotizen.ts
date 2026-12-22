@@ -140,18 +140,23 @@ function nachAenderung(a: AngezeigterText, n: AnnotationText, ziel: Seitenlage):
   const { id: _id, fx: _fx, fy: _fy, anker: _a, ...format } = ohneInterna(n);
   const basis: AnnotationText = { ...a.quelle, ...format };
   const bewegt = n.fx !== a.fx || n.fy !== a.fy;
-  // Nur Format oder Text geändert, Anker schon da: Stelle und Anker bleiben.
-  if (!bewegt && a.quelle.anker) return basis;
+  // „Bei jeder Wiederholung“ (N3b) kommt als Schalter am angezeigten Anker; alles andere am Anker rechnet diese
+  // Funktion selbst.
+  const war = !!a.quelle.anker?.jedeWiederholung;
+  const will = n.anker ? !!n.anker.jedeWiederholung : war;
+  // Nur Format, Text oder der Schalter geändert, Anker schon da: Stelle und übriger Anker bleiben.
+  if (!bewegt && a.quelle.anker)
+    return will === war ? basis : { ...basis, anker: mitWiederholung(a.quelle.anker, will) };
   const anker = textZuAnker(ziel.satz, ziel.seite, n.fx, n.fy, ziel.lage);
   if (!anker)
     return a.eigeneEbene && a.herkunftSeite === ziel.seite
       ? { ...basis, fx: n.fx, fy: n.fy }
       : basis;
   const alt = a.quelle.anker;
-  if (alt?.jedeWiederholung) {
+  if (will) {
     anker.jedeWiederholung = true;
     // Eine Wiederholung verschoben: Das gespeicherte Vorkommen bleibt, nur die Stelle im Teil ändert sich.
-    if (a.kopie && anker.teil === alt.teil) anker.vorkommen = alt.vorkommen;
+    if (a.kopie && alt && anker.teil === alt.teil) anker.vorkommen = alt.vorkommen;
   }
   if (a.eigeneEbene && !a.kopie && ziel.seite === a.herkunftSeite)
     return { ...basis, fx: n.fx, fy: n.fy, anker };
@@ -161,6 +166,43 @@ function nachAenderung(a: AngezeigterText, n: AnnotationText, ziel: Seitenlage):
   }
   // Steht woanders als auf der Herkunftsseite (Regel 5): neuer Anker, leerer Stempel, `fx`/`fy` bleiben.
   return { ...basis, anker: { ...anker, lage: '' } };
+}
+
+/** Der Anker mit oder ohne „bei jeder Wiederholung“ – ausgeschaltet fehlt das Feld (wie bei alten Notizen). */
+function mitWiederholung(anker: TeilAnker, an: boolean): TeilAnker {
+  const { jedeWiederholung: _j, ...rest } = anker;
+  return an ? { ...rest, jedeWiederholung: true } : rest;
+}
+
+/**
+ * **Kommt der Teil dieser Notiz mehrmals vor?** (N3b) Gezählt werden verschiedene Vorkommen im Satz, nicht Stücke –
+ * ein Teil über zwei Spalten ist EIN Vorkommen. Ohne Anker zählt der Teil an der angezeigten Stelle. `null`: kein
+ * Teil oder nur einmal da – dann gibt es den Knopf nicht.
+ */
+export function wiederholungFuer(
+  t: AnnotationText,
+  ziel: Seitenlage,
+): { teil: number; an: boolean } | null {
+  const teil = t.anker?.teil ?? textZuAnker(ziel.satz, ziel.seite, t.fx, t.fy, ziel.lage)?.teil;
+  if (teil === undefined || teil < 0) return null;
+  const vorkommen = new Set(
+    ziel.satz.stuecke.filter((s) => s.original === teil).map((s) => s.vorkommen),
+  );
+  return vorkommen.size > 1 ? { teil, an: !!t.anker?.jedeWiederholung } : null;
+}
+
+/** Weibliche Teilnamen („die Bridge“) – sonst „jedem“ (der Chorus, der Vers, das Intro). */
+const WEIBLICH = new Set(['bridge', 'strophe', 'coda', 'wiederholung', 'überleitung']);
+
+/**
+ * „bei jedem Chorus“ / „bei jeder Bridge“ (N3b) – aus der Überschrift des Teils ohne Nummer („Chorus 2“ → „Chorus“).
+ * Ohne Namen: „bei jeder Wiederholung dieses Teils“.
+ */
+export function beiJedem(name: string | null | undefined): string {
+  const ohneNummer = (name ?? '').replace(/\s*\d+[a-z]?\s*$/i, '').trim();
+  if (!ohneNummer) return 'bei jeder Wiederholung dieses Teils';
+  const wort = ohneNummer.toLowerCase().split(/[\s-]/).pop() ?? '';
+  return `bei ${WEIBLICH.has(wort) ? 'jeder' : 'jedem'} ${ohneNummer}`;
 }
 
 /**

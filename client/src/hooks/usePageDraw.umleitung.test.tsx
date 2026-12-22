@@ -4,6 +4,10 @@ import { renderHook, act } from '@testing-library/react';
 import type { AnnotationText } from '@shared/types/index';
 import { usePageDraw, DEFAULT_TEXT_STYLE, type TextUmleitung } from './usePageDraw';
 import type { AngezeigterText, ListenAenderung } from '../utils/teilNotizen';
+import { verteilen } from '../utils/teilNotizen';
+import { satzplaene } from '@ui/lied/chordPdf';
+import { textZuAnker } from '@ui/lied/rollenAbbildung';
+import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
 
 /**
  * Notizen am Teil (OSN N3): Mit Umleitung arbeiten die Werkzeuge auf der ANZEIGE einer Seite, und jede Änderung geht
@@ -89,5 +93,47 @@ describe('usePageDraw mit Umleitung (OSN N3)', () => {
     umleitung.current = { ...umleitung.current, anzeige: [] };
     act(() => result.current.undo());
     expect(speicher[FREMD]).toEqual([t]);
+  });
+
+  it('„bei jeder Wiederholung“ ohne Satzplan: nichts geschrieben, kein Platzhalter-Anker (N3b)', () => {
+    const t = gespeichert(1, 'leise');
+    const speicher = { [FREMD]: [t] };
+    const { result, schreiben } = aufbau([zeige(t, FREMD)], speicher);
+    act(() => result.current.setWiederholung(1, true));
+    expect(schreiben).not.toHaveBeenCalled();
+    expect(speicher[FREMD]).toEqual([t]);
+  });
+
+  it('an einer Wiederholung ausgeschaltet: die Auswahl geht auf die Notiz selbst, nicht ins Leere (N3b)', () => {
+    const teil = (name: string) => `{comment: ${name}}\n[C]Eine Zeile [G]mit Text`;
+    const satz = satzplaene(
+      {
+        title: 'T',
+        author: '',
+        originalKey: 'C',
+        targetKey: 'C',
+        bpm: null,
+        timeSig: null,
+        ccli: null,
+        chordpro: ['{flow: Vers, Chorus, Chorus}', teil('Vers'), teil('Chorus')].join('\n'),
+      },
+      { eigenerAblauf: 'gesungen' },
+    ).a4;
+    const ch = satz.stuecke.find((x) => x.original === 1 && x.vorkommen === 0)!;
+    const fx = (ch.x + 20) / PAGE_W;
+    const fy = (ch.y0 + ch.y1) / 2 / PAGE_H;
+    const anker = { ...textZuAnker(satz, ch.seite, fx, fy, 'L1')!, jedeWiederholung: true };
+    const t: AnnotationText = { ...gespeichert(1, 'leise'), fx, fy, anker };
+    const ziel = { satz, lage: 'L1', seite: ch.seite };
+    const quelle = { key: EIGEN, seite: ch.seite, eigeneEbene: true, texte: [t] };
+    const anzeige = verteilen([quelle], ziel, EIGEN);
+    const kopie = anzeige.find((a) => a.kopie)!;
+    const speicher: Record<string, AnnotationText[]> = { [EIGEN]: [t] };
+    const { result, umleitung } = aufbau(anzeige, speicher);
+    umleitung.current = { ...umleitung.current, ziel };
+    act(() => result.current.setSelectedId(kopie.id));
+    act(() => result.current.setWiederholung(kopie.id, false));
+    expect(speicher[EIGEN][0].anker?.jedeWiederholung).toBeUndefined();
+    expect(result.current.selectedId).toBe(t.id);
   });
 });

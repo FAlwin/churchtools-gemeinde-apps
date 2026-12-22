@@ -139,6 +139,21 @@
   filter: var(--anmerkung-filter, none);
 }
 
+// „Bei jeder Wiederholung“ (OSN N3b): Kettenglied oben rechts neben dem Text, in seiner Farbe, mit der Schrift skaliert.
+.wiederholt {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  margin-left: 0.15em;
+  line-height: 0;
+  pointer-events: none;
+
+  svg {
+    width: 0.6em;
+    height: 0.6em;
+  }
+}
+
 .textObj {
   position: absolute;
   // fx/fy markieren die MITTE des Textes → er erscheint dort, wo man tippt (nicht darunter/rechts).

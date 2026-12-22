@@ -115,6 +115,24 @@ export function verteilen(
   return out;
 }
 
+/**
+ * **Die Rolle** (OSN N4): Die Rolle zeigt die Notizen ALLER A4-Seiten ihres Lieds. Sie rechnet nichts Eigenes: je A4-Seite
+ * dasselbe `verteilen` wie beim Blättern (derselbe A4-Satz, derselbe Stempel), der Aufrufer rechnet das Ergebnis dann
+ * mit `textAufRolle` auf die Rolle um. `eigenerKey(i)` = Schlüssel der eigenen Ebene von Seite `i`; `null` heißt: die
+ * eigene Ebene ist gerade ausgeblendet („Notizen von …“) – dann zeigt die Rolle keine eigenen Notizen, auch keine
+ * verankerten aus der anderen Darstellung.
+ */
+export function verteilenAufRolle(
+  quellen: readonly TextQuelle[],
+  ziel: Seitenlage,
+  eigenerKey: (seite: number) => string | null,
+): AngezeigterText[][] {
+  return Array.from({ length: ziel.satz.seiten }, (_, seite) => {
+    const key = eigenerKey(seite);
+    return key === null ? [] : verteilen(quellen, { ...ziel, seite }, key);
+  });
+}
+
 /** Eine Änderung an der Liste unter einem Schlüssel (gespeicherte Texte, nicht die angezeigten). */
 export type ListenAenderung = (liste: AnnotationText[]) => AnnotationText[];
 

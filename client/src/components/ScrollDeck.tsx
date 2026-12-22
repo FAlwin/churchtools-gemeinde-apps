@@ -14,6 +14,8 @@ import { anmerkungenZeichnen } from '../utils/dunkelAnzeige';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
+import { verteilenAufRolle } from '../utils/teilNotizen';
+import { textQuellen, type NotizLage } from '../utils/teilQuellen';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { seiteInDerMitte, type ScrollPosition } from '../utils/scrollPosition';
 import {
@@ -62,6 +64,8 @@ interface ScrollDeckProps {
    * A4-Seiten des Lieds samt Umrechnung (#614).
    */
   anmerkungFuer: (page: number) => Anmerkungsquelle;
+  /** Notizen am Teil auf der Rolle (OSN N4): Stempel und Präfixe des Lieds einer Rolle – `null` = wie bisher. */
+  notizLageFor?: (page: number) => NotizLage | null;
   /** Die sichtbare Seite laut Navigation. Weicht sie von der gemeldeten ab (Tipp auf einen Lied-Punkt), wird sie nach oben geholt. */
   seite: number;
   /** Meldet, welche Seite gerade in der Bildmitte steht. */
@@ -114,12 +118,15 @@ interface ScrollDeckProps {
  * Speicher: Nur Seiten in der Nähe des Bildschirms bekommen eine Leinwand; weiter entfernte werden
  * freigegeben. Zwanzig Seiten in voller Auflösung gleichzeitig wären auf älteren iPads zu viel.
  */
+const OHNE_NOTIZLAGE = (): NotizLage | null => null;
+
 export function ScrollDeck({
   pages,
   loading,
   error,
   loadingLabel,
   anmerkungFuer,
+  notizLageFor = OHNE_NOTIZLAGE,
   seite,
   onSeite,
   positionRef,
@@ -449,6 +456,7 @@ export function ScrollDeck({
                 src={src}
                 root={rootRef}
                 quelle={anmerkungFuer(p)}
+                notizLage={notizLageFor(p)}
                 dunkel={dunkel}
                 syncTick={syncTick + gespeichert}
                 gedimmt={!!malen && p !== malSeite}
@@ -532,6 +540,7 @@ interface ScrollSeiteProps {
   src: HTMLCanvasElement;
   root: MutableRefObject<HTMLDivElement | null>;
   quelle: Anmerkungsquelle;
+  notizLage: NotizLage | null;
   dunkel: boolean;
   syncTick: number;
   /** Beim Malen: nicht die Mal-Seite – abgeblendet, ein Tipp macht sie zur Mal-Seite. */
@@ -597,6 +606,7 @@ function ScrollSeite({
   src,
   root,
   quelle,
+  notizLage,
   dunkel,
   syncTick,
   seitenRef,
@@ -616,6 +626,30 @@ function ScrollSeite({
       }),
     [schluessel],
   );
+  // Notizen am Teil (OSN N4): als Zeichenkette in die Abhängigkeiten – `notizLage` ist je Render ein neues Objekt.
+  const nlSig = notizLage
+    ? [
+        notizLage.songId,
+        notizLage.ziel.lage,
+        ...notizLage.praefixe.map((x) => `${+x.eigeneEbene}${x.praefix}`),
+      ].join('\u0001')
+    : '';
+  /**
+   * Die eigenen Notizen je A4-Seite, wie das Blättern sie verteilt (Anker, jede Wiederholung, andere Darstellung) – in
+   * A4-Lage; `null` ohne Rolle oder Stempel (dann wie bisher die eigenen Texte jeder Seite).
+   */
+  const verteilt = useMemo(() => {
+    if (!nlSig || !abbildung) return null;
+    const [songId, lage, ...rest] = nlSig.split('\u0001');
+    const nl: NotizLage = {
+      songId: Number(songId),
+      ziel: { satz: abbildung.a4, lage, seite: 0 },
+      praefixe: rest.map((x) => ({ eigeneEbene: x[0] === '1', praefix: x.slice(1) })),
+    };
+    return verteilenAufRolle(textQuellen(nl, new Map()), nl.ziel, (i) => seiten[i]?.own ?? null);
+    // syncTick ist das Signal, dass sich der Speicher geändert hat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nlSig, abbildung, seiten, syncTick]);
   /** Höhe des gesetzten Lieds in mm (die Rolle ist so breit wie A4). */
   const basisMm = (PAGE_W * src.height) / src.width;
   // Steht unter dem letzten Teil etwas (auf A4 ist dort oft Platz), wächst die Rolle bis dahin (#626).
@@ -661,9 +695,11 @@ function ScrollSeite({
         let unten = 0;
         bilder.forEach((paar, seite) => {
           const striche = paar.filter((b): b is HTMLImageElement => !!b);
+          // Beim Malen gilt bis N4b die gespeicherte Lage (`RollenMalen`), sonst die verteilte – gemessen wird beides.
           const texte = [
             ...readPageTexts<PageTextObj>(seiten[seite].over),
             ...readPageTexts<PageTextObj>(seiten[seite].own),
+            ...(verteilt?.[seite] ?? []),
           ];
           const bis = (q: Rechteck) =>
             striche.reduce<number | null>((m, b) => {
@@ -684,7 +720,7 @@ function ScrollSeite({
     return () => {
       aktuell = false;
     };
-  }, [liste, seiten, basisMm, syncTick, bearbeiten]);
+  }, [liste, seiten, basisMm, syncTick, bearbeiten, verteilt]);
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -737,8 +773,19 @@ function ScrollSeite({
     () =>
       seiten.flatMap((x, seite) => {
         const fremd = readPageTexts<PageTextObj>(x.over);
-        const eigen = readPageTexts<PageTextObj>(x.own);
-        if (!liste) return bearbeiten ? fremd : [...fremd, ...eigen];
+        // Notizen am Teil (OSN N4): die eigenen wie beim Blättern verteilt. Beim Malen bis N4b wie bisher – die
+        // Mal-Ebene nimmt die gespeicherte Lage in ihren Entwurf, sonst stünden Notizen doppelt da oder fehlten.
+        const amTeil = !bearbeiten ? verteilt?.[seite] : undefined;
+        const eigen = amTeil ?? readPageTexts<PageTextObj>(x.own);
+        const schluessel = (t: PageTextObj, istEigen: boolean) =>
+          amTeil && istEigen
+            ? `${(t as (typeof amTeil)[number]).herkunft}#${t.id}`
+            : `${seite}${istEigen ? 'e' : 'f'}#${t.id}`;
+        if (!liste)
+          return (bearbeiten ? fremd : [...fremd, ...eigen]).map((t) => ({
+            ...t,
+            schluessel: `${t.id}`,
+          }));
         return [
           ...fremd.map((t) => ({ t, eigen: false })),
           ...eigen.map((t) => ({ t, eigen: true })),
@@ -746,12 +793,12 @@ function ScrollSeite({
           const z = textAufRolle(t, liste, seite, hoeheMm);
           // Beim Malen stehen eigene Texte der Kerne in der Mal-Ebene (dort bearbeitbar).
           if (!z || (istEigen && bearbeiten && z.art === 'kern')) return [];
-          return [{ ...z, id: seite * 1_000_000 + t.id }];
+          return [{ ...z, schluessel: schluessel(t, istEigen) }];
         });
       }),
     // syncTick ist das Signal, dass sich der Speicher geändert hat (wie in PageDeck).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seiten, liste, hoeheMm, syncTick, bearbeiten],
+    [seiten, liste, hoeheMm, syncTick, bearbeiten, verteilt],
   );
 
   const seitenformat = `${src.width} / ${hoehePx}`;
@@ -776,8 +823,13 @@ function ScrollSeite({
       {texte.length > 0 && (
         <div className={styles.textEbene}>
           {texte.map((o) => (
-            <div key={o.id} className={deck.textObj} style={textObjStyle(o)}>
+            <div key={o.schluessel} className={deck.textObj} style={textObjStyle(o)}>
               {o.text}
+              {o.anker?.jedeWiederholung && (
+                <span className={deck.wiederholt} title="Bei jeder Wiederholung">
+                  <Icon name="kette" size={12} stroke={2.6} />
+                </span>
+              )}
             </div>
           ))}
         </div>

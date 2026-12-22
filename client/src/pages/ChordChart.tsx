@@ -572,14 +572,21 @@ export function ChordChart({
   } = useTempoSteuerung(song, set);
 
   // Anmerkungs-/Zoom-Schlüssel je Strom-Seite – in `useSeitenSchluessel`.
-  const { drawKeyFor, zoomKeyBaseFor, pageLabel, viewKeyFor, anmerkungFuer, notizLageFor } =
-    useSeitenSchluessel({
-      owners,
-      publishedSettings,
-      effSettings,
-      viewing,
-      viewMode,
-    });
+  const {
+    drawKeyFor,
+    zoomKeyBaseFor,
+    pageLabel,
+    viewKeyFor,
+    anmerkungFuer,
+    notizLageFor,
+    notizLageRolleFor,
+  } = useSeitenSchluessel({
+    owners,
+    publishedSettings,
+    effSettings,
+    viewing,
+    viewMode,
+  });
 
   const [teilenOffen, setTeilenOffen] = useState(false);
   /** „Als PDF teilen“ – das aktive Lied als einzelne PDF (`liedPdfBauen`, dort die Begründung zu #239). */
@@ -845,6 +852,7 @@ export function ChordChart({
               error={pagesError}
               loadingLabel="Lieder werden vorbereitet…"
               anmerkungFuer={anmerkungFuer}
+              notizLageFor={notizLageRolleFor}
               seite={activeIdx}
               onSeite={setPage}
               positionRef={scrollPos}

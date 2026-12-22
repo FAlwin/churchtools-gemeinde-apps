@@ -7,7 +7,15 @@ import { SCROLL_START, type ScrollPosition } from '../utils/scrollPosition';
 import { textSchluessel } from '../utils/annotationKeys';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { satzplaene } from '@ui/lied/chordPdf';
-import type { Anmerkungsquelle } from '@ui/lied/rollenAbbildung';
+import {
+  streifen,
+  textAufRolle,
+  textZuAnker,
+  type Anmerkungsquelle,
+} from '@ui/lied/rollenAbbildung';
+import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
+import type { NotizLage } from '../utils/teilQuellen';
+import { verteilen } from '../utils/teilNotizen';
 import { setTeilFuerTeil, teilFuerTeilVergessen } from '../utils/devicePrefs';
 
 const KEINE = (): Anmerkungsquelle => ({ seiten: [{ own: null, over: null }] });
@@ -44,6 +52,7 @@ function zeige(p: {
   onTippAbbrechen?: () => void;
   onTippRunter?: (x: number, y: number) => void;
   malen?: typeof MALEN;
+  notizLageFor?: (n: number) => NotizLage | null;
 }) {
   const schrittRef = createRef<((r: PedalRichtung) => void) | null>() as MutableRefObject<
     ((r: PedalRichtung) => void) | null
@@ -56,6 +65,7 @@ function zeige(p: {
       error={null}
       loadingLabel="lädt"
       anmerkungFuer={p.anmerkungFuer ?? KEINE}
+      notizLageFor={p.notizLageFor}
       malen={p.malen}
       seite={0}
       onSeite={vi.fn()}
@@ -491,5 +501,197 @@ describe('ScrollDeck – Teil für Teil (OS2)', () => {
     expect(document.querySelectorAll('[class*="balken"]')).toHaveLength(0);
     expect(knoepfe()).toEqual([]);
     expect(screen.getByTestId('scroll-inhalt').className).not.toMatch(/mitRand/);
+  });
+});
+
+describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
+  const lied = (chordpro: string, opts: Parameters<typeof satzplaene>[1] = {}) =>
+    satzplaene(
+      {
+        title: 'T',
+        author: '',
+        chordpro,
+        originalKey: 'C',
+        targetKey: 'C',
+        bpm: null,
+        timeSig: null,
+        ccli: null,
+      },
+      opts,
+    );
+  const teil = (name: string, zeilen: number) =>
+    `{comment: ${name}}\n${Array.from({ length: zeilen }, () => '[C]Zeile mit [G]Text').join('\n')}`;
+  const SECHS = Array.from({ length: 6 }, (_, n) => teil(`Vers ${n + 1}`, 8)).join('\n');
+  const MIT_ABLAUF = [
+    '{flow: Vers, Chorus, Vers, Chorus}',
+    teil('Vers', 3),
+    teil('Chorus', 3),
+  ].join('\n');
+
+  /** Eine Rolle zu `abbildung`, die Seiten unter `song1_<i>`, Lage `lage`. */
+  function rolleZeigen(
+    abbildung: ReturnType<typeof lied>,
+    lage: string,
+    p: { own?: boolean; malen?: typeof MALEN; mitLage?: boolean } = {},
+  ) {
+    const rolle = document.createElement('canvas');
+    rolle.width = 210;
+    rolle.height = Math.round(abbildung.rolle.hoehe);
+    const nl: NotizLage = {
+      songId: 1,
+      ziel: { satz: abbildung.a4, lage, seite: 0 },
+      praefixe: [
+        { praefix: 'song1_', eigeneEbene: true },
+        { praefix: 'song1_lyr_', eigeneEbene: false },
+      ],
+    };
+    zeige({
+      pages: [rolle],
+      malen: p.malen,
+      notizLageFor: p.mitLage === false ? undefined : () => nl,
+      anmerkungFuer: () => ({
+        seiten: Array.from({ length: abbildung.a4.seiten }, (_, i) => ({
+          own: p.own === false ? null : `song1_${i}`,
+          over: null,
+        })),
+        abbildung,
+      }),
+    });
+    return { rolle, nl };
+  }
+  /** Eine Notiz mitten im Stück `s` des Satzes `plan`, verankert mit `lage`. */
+  function notizIn(
+    plan: ReturnType<typeof lied>['a4'],
+    original: number,
+    lage: string,
+    extra = {},
+  ) {
+    const s = plan.stuecke.find((x) => x.original === original)!;
+    const fx = (s.x + 20) / PAGE_W;
+    const fy = (s.y0 + 0.5 * (s.y1 - s.y0)) / PAGE_H;
+    const anker = { ...textZuAnker(plan, s.seite, fx, fy, lage)!, ...extra };
+    return {
+      seite: s.seite,
+      t: { id: 5, fx, fy, text: 'am Teil', color: '#000', sizeCqh: 2, anker },
+    };
+  }
+
+  it('Stempel anders: die Notiz steht beim Teil – wie beim Blättern, auf die Rolle umgerechnet', () => {
+    const alt = lied(SECHS).a4;
+    const gross = lied(SECHS, { fontPt: 16 });
+    const { seite: s, t } = notizIn(alt, 4, 'L-alt');
+    localStorage.setItem(textSchluessel(`song1_${s}`), JSON.stringify([t]));
+    const { rolle, nl } = rolleZeigen(gross, 'L-gross');
+    // Erwartet: verteilen (Blättern) je A4-Seite, dann textAufRolle – dieselbe Regel.
+    const liste = streifen(gross);
+    const hoeheMm = (PAGE_W * rolle.height) / rolle.width;
+    const quellen = [{ key: `song1_${s}`, seite: s, eigeneEbene: true, texte: [t] }];
+    const erwartet = Array.from({ length: gross.a4.seiten }, (_, i) =>
+      verteilen(quellen, { ...nl.ziel, seite: i }, `song1_${i}`).map((x) =>
+        textAufRolle(x, liste, i, hoeheMm),
+      ),
+    ).flat()[0]!;
+    const top = parseFloat(screen.getByText('am Teil').style.top);
+    expect(top / 100).toBeCloseTo(erwartet.fy, 4);
+    // Gegenprobe: an `fx`/`fy` der alten Seite stünde sie woanders.
+    const ohne = textAufRolle(t, liste, s, hoeheMm)!;
+    expect(Math.abs(ohne.fy - erwartet.fy)).toBeGreaterThan(0.01);
+  });
+
+  it('ohne Lage der Rolle (`notizLageFor` fehlt) wie bisher an fx/fy', () => {
+    const alt = lied(SECHS).a4;
+    const gross = lied(SECHS, { fontPt: 16 });
+    const { seite: s, t } = notizIn(alt, 4, 'L-alt');
+    localStorage.setItem(textSchluessel(`song1_${s}`), JSON.stringify([t]));
+    const { rolle } = rolleZeigen(gross, 'L-gross', { mitLage: false });
+    const ohne = textAufRolle(t, streifen(gross), s, (PAGE_W * rolle.height) / rolle.width)!;
+    expect(parseFloat(screen.getByText('am Teil').style.top) / 100).toBeCloseTo(ohne.fy, 4);
+  });
+
+  it('„bei jeder Wiederholung“: an jedem Chorus, mit dem kleinen Kettenglied', () => {
+    const abb = lied(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
+    const { seite: s, t } = notizIn(abb.a4, 1, 'L', { jedeWiederholung: true });
+    localStorage.setItem(textSchluessel(`song1_${s}`), JSON.stringify([t]));
+    rolleZeigen(abb, 'L');
+    expect(screen.getAllByText('am Teil')).toHaveLength(2);
+    expect(screen.getAllByTitle('Bei jeder Wiederholung')).toHaveLength(2);
+  });
+
+  it('aus der anderen Darstellung: verankerte Notizen stehen auch hier', () => {
+    const abb = lied(SECHS);
+    const { seite: s, t } = notizIn(abb.a4, 2, 'L-nurtext');
+    localStorage.setItem(textSchluessel(`song1_lyr_${s}`), JSON.stringify([t]));
+    rolleZeigen(abb, 'L');
+    expect(screen.getAllByText('am Teil')).toHaveLength(1);
+  });
+
+  it('eigene Ebene ausgeblendet („Notizen von …“): keine eigenen Notizen am Teil', () => {
+    const abb = lied(SECHS);
+    const { seite: s, t } = notizIn(abb.a4, 2, 'L-alt');
+    localStorage.setItem(textSchluessel(`song1_${s}`), JSON.stringify([t]));
+    localStorage.setItem(textSchluessel(`song1_lyr_${s}`), JSON.stringify([{ ...t, id: 6 }]));
+    rolleZeigen(abb, 'L', { own: false });
+    expect(screen.queryByText('am Teil')).toBeNull();
+  });
+
+  it('die Rolle wächst auch für eine verteilte Notiz unter dem letzten Teil (#626)', async () => {
+    const abb = lied(teil('Vers 1', 2));
+    const s0 = abb.a4.stuecke[0];
+    const fx = 0.5;
+    const fy = (s0.y1 + 60) / PAGE_H; // weit unter dem einzigen Teil
+    const anker = textZuAnker(abb.a4, 0, fx, fy, 'L-nurtext')!;
+    expect(anker).toBeTruthy();
+    // Nur in der ANDEREN Darstellung – die rohe Messung der eigenen Ebene sieht sie nicht.
+    localStorage.setItem(
+      textSchluessel('song1_lyr_0'),
+      JSON.stringify([{ id: 9, fx, fy, text: 'unten', color: '#000', sizeCqh: 2, anker }]),
+    );
+    rolleZeigen(abb, 'L');
+    const el = await screen.findByText('unten');
+    const box = el.closest('[style*="aspect-ratio"]') as HTMLElement;
+    const [w, h] = box.style.aspectRatio.split('/').map((x) => parseFloat(x));
+    expect((h / w) * PAGE_W).toBeGreaterThan(abb.rolle.hoehe + 10);
+  });
+
+  it('beim Malen (bis N4b) zeigt die Seite die Notiz an ihrer GESPEICHERTEN Stelle – sonst fehlte sie', async () => {
+    // Gesucht: eine Notiz, die gespeichert in einer Lücke steht (die Mal-Ebene nimmt sie nicht), am Teil aber in einem
+    // Kern (die Seite blendet eigene Kern-Texte beim Malen aus). Mit der verteilten Lage wäre sie weg.
+    const alt = lied(SECHS).a4;
+    const gross = lied(SECHS, { fontPt: 16 });
+    const liste = streifen(gross);
+    const hoeheMm = gross.rolle.hoehe;
+    let fund: { seite: number; t: ReturnType<typeof notizIn>['t'] } | null = null;
+    for (const st of alt.stuecke)
+      for (let a = 0.05; a < 1 && !fund; a += 0.05) {
+        const fx = (st.x + 20) / PAGE_W;
+        const fy = (st.y0 + a * (st.y1 - st.y0)) / PAGE_H;
+        const anker = textZuAnker(alt, st.seite, fx, fy, 'L-alt');
+        if (!anker) continue;
+        const t = { id: 5, fx, fy, text: 'am Teil', color: '#000', sizeCqh: 2, anker };
+        const roh = textAufRolle(t, liste, st.seite, hoeheMm);
+        const quellen = [
+          { key: `song1_${st.seite}`, seite: st.seite, eigeneEbene: true, texte: [t] },
+        ];
+        const am = Array.from({ length: gross.a4.seiten }, (_, i) =>
+          verteilen(quellen, { satz: gross.a4, lage: 'L-gross', seite: i }, `song1_${i}`).map((x) =>
+            textAufRolle(x, liste, i, hoeheMm),
+          ),
+        ).flat()[0];
+        if (roh?.art === 'luecke' && am?.art === 'kern') fund = { seite: st.seite, t };
+      }
+    expect(fund).not.toBeNull();
+    localStorage.setItem(textSchluessel(`song1_${fund!.seite}`), JSON.stringify([fund!.t]));
+    rolleZeigen(gross, 'L-gross', { malen: MALEN });
+    await screen.findByTestId('rollen-malen');
+    expect(screen.getAllByText('am Teil')).toHaveLength(1);
+  });
+
+  it('beim Malen (bis N4b) wie bisher: die Mal-Ebene hat die Notiz an ihrer gespeicherten Stelle, nur einmal', async () => {
+    const abb = lied(MIT_ABLAUF, { eigenerAblauf: 'gesungen' });
+    const { seite: s, t } = notizIn(abb.a4, 1, 'L', { jedeWiederholung: true });
+    localStorage.setItem(textSchluessel(`song1_${s}`), JSON.stringify([t]));
+    rolleZeigen(abb, 'L', { malen: MALEN });
+    await screen.findByTestId('rollen-malen');
+    expect(screen.getAllByText('am Teil')).toHaveLength(1);
   });
 });

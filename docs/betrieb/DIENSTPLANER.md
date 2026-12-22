@@ -1064,24 +1064,9 @@ ChurchTools-Rahmen und ohne Knöpfe. Sie läuft an zwei Orten: **durchsichtig ü
 **Infoscreen oder Monitor am Bühnenrand** (z. B. ein Raspberry Pi oder PC mit einem Browser im Vollbild- bzw. Kiosk-Modus, 24 Zoll
 quer). Jeder Bildschirm zeigt, was **in seiner Adresse** steht – gespeichert wird nichts, das Konto „Bühne“ bleibt nur lesend.
 
-1. **Konto „Bühne“** in ChurchTools anlegen (eine eigene Person, keine echte) und ihm **nur** die Leserechte aus Nr. 16 ([PROPRESENTER.md › Rechte](PROPRESENTER.md#rechte)) geben.
-2. **Anmelde-Schlüssel** des Kontos erzeugen (Person öffnen → Sicherheit → Login-Token). Er ist ein Passwort: nicht in Mails, Chats
-   oder Tickets kopieren.
-3. **Adresse zusammenstellen:** im Dienstplaner **Einstellungen › Bildschirme › „Adresse zusammenstellen …“** (nur Planer). Ansicht,
-   bei „Ablauf“ auch Aufbau, Erledigte und Infos wählen, die Vorschau ansehen, den **Login-Token** des Kontos „Bühne“ ins Feld
-   einfügen und **„Adresse kopieren“**. Der Token steht dann zweimal in der kopierten Adresse; im Fenster ist er verdeckt,
-   gespeichert wird er nirgends (beim Schließen ist er weg). Ohne Token steht dort zweimal der Platzhalter `HIER` – ihn dann von
-   Hand ersetzen. Die Adresse sieht so aus (`<S>` = Schlüssel):
-
-   `https://<instanz>/ccm/dienstplaner/?login_token=<S>#/buehne?login_token=<S>`
-
-   Vor dem `#` meldet ChurchTools beim Laden an (und entfernt ihn aus der Adresse); hinter dem `#` bleibt er erhalten, damit sich die
-   Bühne selbst neu anmelden kann – die Sitzung lebt nur 24 Stunden, die Web-Füllung hält sie nicht einmal zuverlässig.
-
-4. **ProPresenter:** im **Bühnen-Layout** eine Form anlegen, **Füllen › Web**, die Adresse eintragen.
-   **Infoscreen/Monitor:** die Adresse mit **`&hintergrund=schwarz`** im Browser öffnen (Vollbild bzw. Kiosk-Modus, Bildschirmschoner
-   und Ruhezustand aus). Ohne diese Angabe ist die Bühne durchsichtig – das braucht ProPresenter; im Browser stünde die weiße Schrift
-   sonst auf Weiß. Im Fenster „Adresse zusammenstellen“ heißt das „Für: Bildschirm mit Browser“.
+**Einrichten** (Konto „Bühne“ mit den Rechten Nr. 16, Login-Token, Adresse zusammenstellen, Eintragen in ProPresenter oder im Browser)
+steht Schritt für Schritt in [PROPRESENTER.md › Bühne und Bildschirme](PROPRESENTER.md#bühne-und-bildschirme-auch-ohne-brücke).
+Hier stehen die Ansichten und das Verhalten.
 
 **Ansichten (`&ansicht=…`):**
 
@@ -1098,8 +1083,7 @@ quer). Jeder Bildschirm zeigt, was **in seiner Adresse** steht – gespeichert w
     Punkt (vor Beginn der nächste), groß. Die Punkte davor und danach werden mit dem Abstand kleiner, schmaler und blasser; „Beginn“
     und Überschriften bleiben fast groß. Beim Weiterschalten rollt die Liste weich durch das Fenster.
   - `infos=keine` oder `infos=5,6`: die Infos der Dienstgruppen unter den Punkten (Vorgabe: alle). Zahlen = Dienstgruppen-IDs.
-    Welche Infos ein Punkt überhaupt hat, entscheidet ChurchTools nach dem Recht „Dienstgruppen sehen“ des Kontos „Bühne“ (Schritt
-    16); die Namen holt die Bühne mit `GET /servicegroups` (alle 10 Minuten). Ohne dieses Recht läuft die Bühne ohne Infos weiter.
+    Welche Infos ein Punkt überhaupt hat, entscheidet ChurchTools nach dem Recht „Dienstgruppen sehen“ des Kontos „Bühne“ (Nr. 16 in [PROPRESENTER.md](PROPRESENTER.md#rechte)); die Namen holt die Bühne mit `GET /servicegroups` (alle 10 Minuten). Ohne dieses Recht läuft die Bühne ohne Infos weiter.
 
 **Was sie von selbst tut:** Termin wie die Brücke (läuft Live, der; sonst der laufende oder nächste mit Ablauf; eine Stunde Nachlauf),
 Termine alle 10 Minuten, Ablauf jede Minute, Live-Stand alle 2,5 s. Ist niemand mehr angemeldet, meldet sie sich mit dem Schlüssel neu

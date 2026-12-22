@@ -13,9 +13,11 @@ Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
 <!-- 6f-HINWEIS-ANFANG: Dieser Kasten fällt mit Paket 6f (Öffnen für andere Instanzen) und dem Release bruecke-v1.0.0 weg – nur hier. -->
 
 > **Ehrlicher Stand (22.12.2026):** Die Brücke nimmt **vorerst nur die Test-Instanz** von ChurchTools an
-> (`https://test-ecg-donrath.church.tools`); jede andere Adresse weist sie ab, bevor ein Passwort irgendwohin geht
-> („Vorerst ist nur … erlaubt.“). Außerdem gibt es **noch kein Release `bruecke-v1.0.0`** – die Zeile in Schritt 4 funktioniert
-> erst danach. Die **Bühne** ist davon nicht betroffen.
+> (`https://test-ecg-donrath.church.tools`); jede andere Adresse weist sie ab, bevor ein Passwort irgendwohin geht – auf der Seite
+> der Brücke erscheint „Vorerst ist nur … erlaubt.“ Außerdem gibt es **noch kein Release `bruecke-v1.0.0`**: Die Zeile in Schritt 4
+> lädt es aus GitHub und funktioniert erst danach (bis dahin nur mit einer Vorabversion: Mac `… | bash -s -- --version 1.0.0-rcN`,
+> Windows `… ))) -Version 1.0.0-rcN`; schlägt das Laden mit „… ließ sich nicht laden …“ fehl, gibt es sie nicht). Die **Bühne** ist
+> davon nicht betroffen.
 
 <!-- 6f-HINWEIS-ENDE -->
 
@@ -26,25 +28,14 @@ Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
 - **ProPresenter** mit eingeschalteter Netzwerk-Schnittstelle (Schritt 3). Gemessen wurde mit ProPresenter 22 auf dem Mac.
 - **Dienstplaner** ab v2.6.0 für die Brücke selbst; der Bereich **Einstellungen › ProPresenter › „Brücke einrichten“** (Ablage
   anlegen, Zeile zum Kopieren, Hinweis „Neue Version“) ist erst in der Version nach v2.7.0 dabei.
-- **In ChurchTools:** jemand mit den Rechten „Kategorien erstellen“ **und** „Berechtigungen verwalten“ (für Schritt 1 und 2) und
+- **In ChurchTools:** jemand mit den Rechten „Kategorien erstellen“ **und** „Berechtigungen verwalten“ (für Schritt 1 und die Rechte in Schritt 2) und
   jemand, der ein neues Konto anlegen darf.
 - **Zwei Personen sind sinnvoll:** eine in ChurchTools, eine am ProPresenter-Rechner. Das Passwort des Kontos tippt am Ende, wer am
   Rechner sitzt – es muss nicht weitergegeben werden.
 
 ## Schritt für Schritt
 
-### 1. Konto „ProPresenter“ in ChurchTools anlegen
-
-Die Brücke meldet sich mit einem **eigenen Konto** an, nicht mit einer echten Person.
-
-1. In ChurchTools eine neue Person anlegen (z. B. „ProPresenter Brücke“), **ohne E-Mail-Adresse** (dann geht keine Einladung raus),
-   mit Benutzername und Passwort. Ohne diesen Zugang gibt ChurchTools keinen Anmelde-Schlüssel heraus.
-2. Status wie bei einer Person, die Namen sehen darf („Freund“, Namen bis Stufe 1).
-3. Dem Konto die Rechte aus Nr. 14 der Tabelle unten geben.
-
-Ist für das Konto Zwei-Faktor-Anmeldung eingeschaltet, fragt die Brücke später nach dem Code.
-
-### 2. Ablage anlegen
+### 1. Ablage anlegen
 
 Im Dienstplaner **Einstellungen › ProPresenter** öffnen. Wer dort „Kategorien erstellen“ darf, sieht drei Schritte und den Knopf
 **„Ablage anlegen“**. Er legt die Ablage **„Dienstplaner: ProPresenter“** an, wenn es sie noch nicht gibt, und liest nach. Ein
@@ -52,7 +43,20 @@ zweiter Klick legt nichts doppelt an.
 
 - Anlegen darf nur, wer auch **„Berechtigungen verwalten“** hat. Ohne dieses Recht kann der Dienstplaner nicht sehen, ob die Ablage
   schon da ist – dann steht dort „Nicht prüfbar“ und es gibt keinen Knopf (sonst könnte eine zweite Ablage entstehen).
-- **Rechte setzt der Dienstplaner nicht.** Sie kommen von Hand, nach der Tabelle unten (Nr. 14 und 15).
+- **Rechte setzt der Dienstplaner nicht.** Sie kommen von Hand, nach der Tabelle unter [Rechte](#rechte): Nr. 14 für das Konto der Brücke (Schritt 2), Nr. 15 für Planer und Steuernde.
+
+### 2. Konto „ProPresenter“ in ChurchTools anlegen
+
+Die Brücke meldet sich mit einem **eigenen Konto** an, nicht mit einer echten Person.
+
+1. In ChurchTools eine neue Person anlegen (z. B. „ProPresenter Brücke“), **ohne E-Mail-Adresse** (dann geht keine Einladung raus),
+   mit Benutzername und Passwort. Ohne diesen Zugang gibt ChurchTools keinen Anmelde-Schlüssel heraus.
+2. Status wie bei einer Person, die Namen sehen darf („Freund“, Namen bis Stufe 1).
+3. Dem Konto die Rechte aus **Nr. 14** der Tabelle unter [Rechte](#rechte) geben. Die Ablage aus Schritt 1 muss dafür schon da sein – die
+   Rechte beziehen sich auf sie. **Nr. 15** gilt nicht dem Konto, sondern Planern und allen, die die Live-Agenda steuern (ebenfalls
+   nach Schritt 1).
+
+Ist für das Konto Zwei-Faktor-Anmeldung eingeschaltet, fragt die Brücke später nach dem Code.
 
 ### 3. In ProPresenter das Netzwerk einschalten
 
@@ -86,7 +90,7 @@ Autostart: am Mac ein Eintrag, der die Brücke nach einem Absturz neu startet; u
 
 ### 5. Auf der Seite der Brücke anmelden
 
-1. **Adresse eurer ChurchTools**, **Benutzername** und **Passwort** des Kontos aus Schritt 1 eintragen. Bei Zwei-Faktor danach den
+1. **Adresse eurer ChurchTools**, **Benutzername** und **Passwort** des Kontos aus Schritt 2 eintragen. Bei Zwei-Faktor danach den
    6-stelligen Code aus der Authenticator-App.
 2. Unter „ProPresenter“ steht grün „gefunden“ mit dem Port. Sonst den Port aus Schritt 3 eintragen.
 3. **Anmelden und starten.**
@@ -123,14 +127,21 @@ Alle drei Zeilen gelten **zusätzlich** zu den Rechten aus [DIENSTPLANER.md › 
 Die Bühne läuft **durchsichtig über dem Bühnen-Layout von ProPresenter** oder auf einem **Bildschirm am Bühnenrand** (Browser im
 Vollbild). Sie braucht nur das Konto „Bühne“ (Nr. 16), keine Brücke.
 
-1. Konto **„Bühne“** in ChurchTools anlegen (eigene Person, keine echte) mit den Rechten aus **Nr. 16**.
-2. Den **Login-Token** des Kontos erzeugen (Person öffnen › Sicherheit › Login-Token). Er ist ein Passwort: nicht in Mails oder
-   Chats weitergeben.
-3. Im Dienstplaner **Einstellungen › Bildschirme › „Adresse zusammenstellen …“** (nur Planer): Ansicht wählen, den Token einfügen,
-   **„Adresse kopieren“**. Der Token wird nirgends gespeichert.
+1. Konto **„Bühne“** in ChurchTools anlegen: eine eigene Person, keine echte, **ohne E-Mail-Adresse** (dann geht keine Einladung
+   raus), mit Benutzername und Passwort – **erst dann** gibt ChurchTools einen Login-Token heraus. Status wie beim Konto der Brücke
+   („Freund“: Namen bis Stufe 1 – die braucht die Bühne für die Zuständigen). Rechte aus **Nr. 16**, **nur Leserechte**. Ohne
+   „Dienstplaner: Live-Verlauf“ fehlt auf der Bühne das Zeitkonto, ohne „Einstellungen“ gilt die Standard-Betriebsart.
+2. Den **Login-Token** des Kontos erzeugen (Person öffnen › Sicherheit › Login-Token). Er ist ein Passwort: nicht in Mails, Chats
+   oder Tickets kopieren.
+3. Im Dienstplaner **Einstellungen › Bildschirme › „Adresse zusammenstellen …“** (nur Planer): Ansicht wählen (bei „Ablauf“ auch
+   Aufbau, Erledigte und Infos), die Vorschau ansehen, den Token einfügen, **„Adresse kopieren“**. Der Token steht dann zweimal in
+   der Adresse, wird aber nirgends gespeichert (beim Schließen des Fensters ist er weg). Ohne Token steht zweimal der Platzhalter
+   `HIER` – ihn dann von Hand ersetzen. Die Adresse sieht so aus (`<S>` = Schlüssel):
+   `https://<instanz>/ccm/dienstplaner/?login_token=<S>#/buehne?login_token=<S>`
 4. **In ProPresenter:** im **Bühnen-Layout** eine Form anlegen, **Füllen › Web**, die Adresse eintragen.
-   **Auf einem Bildschirm:** die Adresse mit **`&hintergrund=schwarz`** im Browser öffnen (im Fenster „Adresse zusammenstellen“
-   heißt das „Für: Bildschirm mit Browser“).
+   **Auf einem Bildschirm** (z. B. Raspberry Pi oder PC, Vollbild/Kiosk, Bildschirmschoner und Ruhezustand aus): die Adresse mit
+   **`&hintergrund=schwarz`** öffnen – ohne diese Angabe ist die Bühne durchsichtig, das braucht ProPresenter, und im Browser stünde
+   die weiße Schrift auf Weiß. Im Fenster „Adresse zusammenstellen“ heißt das „Für: Bildschirm mit Browser“.
 
 Alle Ansichten (`ansicht=…`, `aufbau`, `erledigt`, `infos`) und was die Bühne von selbst tut, stehen in
 [DIENSTPLANER.md › Bühne und Bildschirme](DIENSTPLANER.md#bühne-und-bildschirme-a17-4-a17-4b-seit-v260).
@@ -162,7 +173,7 @@ wie er ist. Soll er ungültig werden: beim Konto „ProPresenter“ einen neuen 
 ## Was die Brücke tut – und was nicht
 
 - Sie legt für den nächsten Termin mit Ablauf **eine Playlist** an (Name: das Datum, bei zwei Terminen mit Ablauf am selben Tag mit
-  Uhrzeit), mit **Lieder als Präsentation** (wenn es sie in ProPresenter gibt) und **allem anderen als Platzhalter** mit Titel und
+  Uhrzeit), mit **Liedern als Präsentation** (wenn es sie in ProPresenter gibt) und **allem anderen als Platzhalter** mit Titel und
   Dauer. Sie gleicht bis zum Beginn von selbst ab.
 - **Die Playlist erscheint in ProPresenter unten in der Bibliothek.** Alte Playlists löscht man von Hand – die Brücke räumt nichts
   auf.
@@ -196,25 +207,30 @@ der Seite löscht nur den Schlüssel auf diesem Rechner. **Port dieser Seite än
 
 Die Meldungen stehen so auf der Seite der Brücke, im Protokoll oder im Terminal.
 
-| Meldung                                                                                                                 | Was es heißt                                                              | Was du tust                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| „Vorerst ist nur https://test-ecg-donrath.church.tools erlaubt.“                                                        | Die Brücke nimmt vorerst nur die Test-Instanz an.                         | Warten, bis das Öffnen (Paket 6f) fertig ist.                                           |
-| „Benutzername oder Passwort stimmt nicht … Noch 4 Versuche“                                                             | Anmeldung abgelehnt. Nach fünf Fehlversuchen eine Minute Pause.           | Eingaben prüfen; das Passwort tippt die Person, der das Konto gehört.                   |
-| „ChurchTools gibt diesem Konto seinen Anmelde-Schlüssel nicht heraus (keine Berechtigung)“                              | Dem Konto fehlen Rechte oder der Zugang.                                  | Konto und Rechte Nr. 14 prüfen.                                                         |
-| „Für dieses Konto verlangt ChurchTools die Zwei-Faktor-Anmeldung, sie ist aber noch nicht eingerichtet …“               | Zwei-Faktor ist verlangt, aber nie eingerichtet worden.                   | Einmal im Browser bei ChurchTools mit dem Konto anmelden und sie einrichten.            |
-| „Die Brücke ist schon eingerichtet – zum Wechseln erst abmelden.“                                                       | Es gibt schon einen Schlüssel.                                            | **Abmelden …**, dann neu anmelden.                                                      |
-| Etikett „abgelehnt“: „… lehnt den Anmelde-Schlüssel ab (Konto gesperrt oder neuer Schlüssel erzeugt)“                   | ChurchTools nimmt den Schlüssel nicht mehr.                               | Auf der Seite neu anmelden.                                                             |
-| „nicht angemeldet – siehe Protokoll; die Brücke versucht es jede Minute weiter“                                         | ChurchTools war nicht erreichbar oder lehnt ab.                           | Internet prüfen, Protokoll lesen.                                                       |
-| „nicht erreichbar – ProPresenter geöffnet? Unter Einstellungen › Netzwerk „Netzwerk aktivieren“ an?“                    | Die Brücke erreicht ProPresenter nicht.                                   | ProPresenter starten, Netzwerk einschalten, Port prüfen („Erneut suchen“).              |
-| „Die Ablage „Dienstplaner: ProPresenter“ ist für dieses Konto nicht zu sehen.“                                          | Ablage fehlt oder das Konto darf sie nicht sehen.                         | Schritt 2, dann Rechte Nr. 14.                                                          |
-| „Termin … übergangen: Seinen Ablauf darf dieses Konto nicht sehen (Recht „Abläufe sehen“ für seinen Kalender).“         | Dem Konto fehlt das Recht für diesen Kalender.                            | Recht Nr. 14 ergänzen.                                                                  |
-| „Playlist … nicht zuzuordnen – in ProPresenter löschen, dann entsteht sie neu.“                                         | Die Brücke erkennt ihre Playlist nicht wieder (z. B. von Hand verändert). | Die Playlist in ProPresenter löschen.                                                   |
-| „Die Playlist wäre zu lang für die Merkliste – nicht geschrieben.“                                                      | Zu viele Einträge.                                                        | Ablauf kürzen oder melden.                                                              |
-| „Die Prüfsumme von … stimmt nicht – nichts geändert, die bisherige Brücke läuft weiter.“                                | Das Laden war fehlerhaft.                                                 | Zeile noch einmal ausführen.                                                            |
-| „… ließ sich nicht laden …“                                                                                             | Kein Zugriff auf GitHub.                                                  | Internet prüfen, noch einmal versuchen; gibt es noch kein Release, geht es erst danach. |
-| „In … läuft schon eine Brücke, die nicht von dieser Einrichtung stammt … Bitte diese zuerst beenden – nichts geändert.“ | Eine von Hand gestartete Brücke hält den Ordner.                          | Diese beenden, dann die Zeile noch einmal.                                              |
-| „Die neue Brücke hat sich nach … Sekunden nicht mit Version … gemeldet.“                                                | Neue Brücke startet nicht; die bisherige kommt zurück.                    | `protokoll.txt` im Ordner der Brücke lesen.                                             |
-| „macOS … ist zu alt – die Brücke braucht macOS 13.5 oder neuer.“ / „Die Brücke braucht Windows 10 oder neuer.“          | Rechner zu alt.                                                           | –                                                                                       |
+| Meldung                                                                                                                                                                       | Was es heißt                                                                                                                                                          | Was du tust                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| „Benutzername oder Passwort stimmt nicht – oder das Konto ist gesperrt. Noch 4 Versuche, dann eine Minute Pause.“                                                             | Anmeldung abgelehnt (die Zahl zählt herunter). Nach dem letzten Versuch: „… Jetzt eine Minute Pause.“, danach „Zu viele Fehlversuche – bitte noch … Sekunden warten.“ | Eingaben prüfen; das Passwort tippt die Person, der das Konto gehört. Ist das Konto gesperrt, in ChurchTools freigeben. |
+| „Der Code stimmt nicht. Noch … Versuche, dann eine Minute Pause.“                                                                                                             | Der Code aus der Authenticator-App war falsch oder zu alt.                                                                                                            | Den aktuellen Code eingeben.                                                                                            |
+| „Die Anmeldung ist abgelaufen – bitte noch einmal mit Passwort anmelden.“                                                                                                     | Zwischen Passwort und Code vergingen mehr als 5 Minuten.                                                                                                              | Noch einmal mit dem Passwort beginnen.                                                                                  |
+| „Für dieses Konto verlangt ChurchTools die Zwei-Faktor-Anmeldung, sie ist aber noch nicht eingerichtet. Bitte einmal im Browser bei ChurchTools anmelden und sie einrichten.“ | Zwei-Faktor ist verlangt, aber nie eingerichtet worden.                                                                                                               | Einmal im Browser bei ChurchTools mit dem Konto anmelden und sie einrichten.                                            |
+| „ChurchTools gibt diesem Konto seinen Anmelde-Schlüssel nicht heraus (keine Berechtigung) – siehe Anleitung, Schritt 14.“                                                     | Dem Konto fehlen Rechte. (Mit „Schritt 14“ ist **Nr. 14** in der Tabelle unter Rechte gemeint.)                                                                       | Konto und Rechte Nr. 14 prüfen.                                                                                         |
+| „Die Anmeldung ist nicht abgeschlossen – bitte noch einmal.“ / „ChurchTools hat unerwartet geantwortet.“                                                                      | ChurchTools hat die Anmeldung nicht sauber abgeschlossen.                                                                                                             | Noch einmal anmelden; hilft das nicht, Protokoll lesen.                                                                 |
+| „ChurchTools ist nicht erreichbar (Internet?).“ / „ChurchTools bremst Anmeldungen gerade – bitte in einer Minute noch einmal.“                                                | Keine Verbindung, oder ChurchTools drosselt gerade.                                                                                                                   | Internet prüfen, eine Minute warten.                                                                                    |
+| „Vorerst ist nur … erlaubt.“                                                                                                                                                  | Siehe Kasten „Ehrlicher Stand“ oben.                                                                                                                                  | –                                                                                                                       |
+| „Die Brücke ist schon eingerichtet – zum Wechseln erst abmelden.“                                                                                                             | Es gibt schon einen Schlüssel.                                                                                                                                        | **Abmelden …**, dann neu anmelden.                                                                                      |
+| Etikett „abgelehnt“: „… lehnt den Anmelde-Schlüssel ab (Konto gesperrt oder neuer Schlüssel erzeugt) – bitte oben neu anmelden“                                               | ChurchTools nimmt den Schlüssel nicht mehr.                                                                                                                           | Auf der Seite neu anmelden.                                                                                             |
+| „nicht angemeldet – siehe Protokoll; die Brücke versucht es jede Minute weiter“                                                                                               | ChurchTools war nicht erreichbar oder lehnt ab.                                                                                                                       | Internet prüfen, Protokoll lesen.                                                                                       |
+| „nicht erreichbar – ProPresenter geöffnet? Unter Einstellungen › Netzwerk „Netzwerk aktivieren“ an?“                                                                          | Die Brücke erreicht ProPresenter nicht.                                                                                                                               | ProPresenter starten, Netzwerk einschalten, Port prüfen („Erneut suchen“).                                              |
+| „Die Ablage „Dienstplaner: ProPresenter“ ist für dieses Konto nicht zu sehen. Anlegen bzw. Rechte geben: Anleitung, Schritt 14.“                                              | Ablage fehlt oder das Konto darf sie nicht sehen. (Wieder **Nr. 14**.)                                                                                                | Schritt 1, dann Rechte Nr. 14.                                                                                          |
+| „Termin … übergangen: Seinen Ablauf darf dieses Konto nicht sehen (Recht „Abläufe sehen“ für seinen Kalender).“                                                               | Dem Konto fehlt das Recht für diesen Kalender.                                                                                                                        | Recht Nr. 14 ergänzen.                                                                                                  |
+| „Playlist … nicht zuzuordnen – in ProPresenter löschen, dann entsteht sie neu.“                                                                                               | Die Brücke erkennt ihre Playlist nicht wieder (z. B. von Hand verändert).                                                                                             | Die Playlist in ProPresenter löschen.                                                                                   |
+| „Die Playlist wäre zu lang für die Merkliste – nicht geschrieben.“                                                                                                            | Zu viele Einträge für die Merkliste.                                                                                                                                  | Ablauf kürzen oder melden.                                                                                              |
+| Beim Einrichten (Terminal): „… ließ sich nicht laden (…)“ oder „… fehlt in …“                                                                                                 | Die Zeile lief, aber die Brücken-Datei oder die Prüfsummen gibt es unter der Version nicht (kein Release?) oder GitHub ist nicht erreichbar.                          | Internet prüfen; gibt es noch kein Release, geht es erst danach.                                                        |
+| Beim Einrichten (Terminal): ein Fehler von `curl` oder PowerShell, bevor irgendetwas von der Brücke erscheint                                                                 | Das Skript selbst ließ sich nicht laden (kein Netz, Adresse falsch abgeschrieben).                                                                                    | Internet prüfen, die Zeile genau so kopieren.                                                                           |
+| „Die Prüfsumme von … stimmt nicht – nichts geändert, die bisherige Brücke läuft weiter.“                                                                                      | Das Laden war fehlerhaft.                                                                                                                                             | Zeile noch einmal ausführen.                                                                                            |
+| „In … läuft schon eine Brücke, die nicht von dieser Einrichtung stammt (Prozess …, Seite …). Bitte diese zuerst beenden – nichts geändert.“                                   | Eine von Hand gestartete Brücke hält den Ordner.                                                                                                                      | Diese beenden, dann die Zeile noch einmal.                                                                              |
+| „Die neue Brücke hat sich nach … Sekunden nicht mit Version … gemeldet.“ (Windows: „… Was die Brücke dazu schreibt, steht in …\protokoll.txt.“)                               | Die neue Brücke startet nicht; die bisherige kommt zurück.                                                                                                            | `protokoll.txt` im Ordner der Brücke lesen.                                                                             |
+| „macOS … ist zu alt – die Brücke braucht macOS 13.5 oder neuer.“ / „Die Brücke braucht Windows 10 oder neuer.“                                                                | Rechner zu alt.                                                                                                                                                       | –                                                                                                                       |
 
 ## Noch nicht gemessen
 
@@ -223,6 +239,6 @@ Das steht ehrlich offen:
 - **ProPresenter unter Windows** (der Port wird dort von Hand eingetragen).
 - **Intel-Mac:** nur auf dem GitHub-Prüfrechner geprüft, nicht an einem echten Rechner.
 - **Windows mit „Smart App Control“** und der Download von GitHub mit SmartScreen.
-- **Eine Gemeinde mit eigener Domain** (ChurchTools unter anderer Adresse als die Test-Instanz).
+- **Eine Gemeinde mit eigener Domain** (ChurchTools mit eigener Adresse, nicht unter `….church.tools`).
 - Kein Fenster unter Windows nach der Anmeldung, Autostart nach einem echten Neustart, ältere Systeme (macOS 13.5/14, Windows 10).
 - Die Bühne über mehr als 24 Stunden am Stück.

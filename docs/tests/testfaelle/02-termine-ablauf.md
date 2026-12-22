@@ -1997,7 +1997,7 @@ Einteilungen im aktuellen Quartal, eine Dienstgruppe **ohne** Regel zum Vergleic
 ### TF-ABLAUF-65 · Dienstplaner: ProPresenter-Brücke über die Einrichtungsseite anmelden und abmelden
 
 **Das brauchst du:** Den Rechner mit ProPresenter (oder einen Mac mit ProPresenter), das Repo, die Test-Instanz mit dem Konto
-„ProPresenter“ (Benutzername und Passwort tippt die Person, der das Konto gehört, selbst) und der Ablage aus Schritt 2 der Anleitung (`docs/betrieb/PROPRESENTER.md`). Einen
+„ProPresenter“ (Benutzername und Passwort tippt die Person, der das Konto gehört, selbst) und der Ablage aus Schritt 1 der Anleitung (`docs/betrieb/PROPRESENTER.md`). Einen
 leeren Ordner für die Brücke. **Nichts davon auf der Live-Instanz.**
 
 **Das muss passieren:** Die Brücke startet ohne Einrichtung und zeigt nur die Seite. Nach Benutzername und Passwort läuft sie,
@@ -2304,13 +2304,13 @@ beim Scrollen schmal, ohne dass etwas verloren geht.
 **Das brauchst du:** Einen Rechner mit ProPresenter (Mac, dazu später Windows), den Dienstplaner als Admin mit „Kategorien
 erstellen“ und „Berechtigungen verwalten“, die Test-Instanz mit dem Konto „ProPresenter“ samt Rechten (`docs/betrieb/PROPRESENTER.md`,
 Nr. 14 und 15) und die Anleitung **in der Hand** – es wird nur nach ihr gearbeitet. Ein Release der Brücke (bis `bruecke-v1.0.0`
-nur eine Vorabversion: dann die Zeile mit `--version 1.0.0-rcN`). **Nur die Test-Instanz, nie die Live-Instanz.** Die Ablage und
+nur eine Vorabversion: dann die Zeile mit Mac `… | bash -s -- --version 1.0.0-rcN`, Windows `… ))) -Version 1.0.0-rcN`). **Nur die Test-Instanz, nie die Live-Instanz.** Die Ablage und
 die Anmeldung selbst: TF-ABLAUF-75 und TF-ABLAUF-65.
 
 **Das muss passieren:** Eine Person ohne Vorwissen kommt nach der Anleitung ohne Rückfrage von der Zeile bis zum Etikett „läuft“ –
 in **unter 10 Minuten** (Konto und Rechte getrennt gestoppt).
 
-1. **Die Anleitung lesen:** Schritte 1–5 sind in dieser Reihenfolge nachvollziehbar; der Link „Anleitung: ProPresenter-Brücke ↗“ im
+1. **Die Anleitung lesen:** Schritte 1–5 (Ablage, Konto samt Rechten, Netzwerk, Zeile, Anmelden) sind in dieser Reihenfolge nachvollziehbar; der Link „Anleitung: ProPresenter-Brücke ↗“ im
    Dienstplaner (Einstellungen › ProPresenter) öffnet `PROPRESENTER.md` – nicht den Dienstplaner-Abschnitt.
 2. **In ProPresenter** Einstellungen › Netzwerk › „Netzwerk aktivieren“, den Port ansehen.
 3. **Mac:** Die Zeile aus der Anleitung im Terminal einfügen (nicht über den Browser laden). Am Ende „Fertig: Die
@@ -2347,9 +2347,11 @@ alte weiter.
    Zeile ist aufgeklappt (nur mit „Kategorien erstellen“; ohne das Recht steht dort, wer helfen kann).
 2. Die Zeile aus der Anleitung bei **laufender** Brücke ausführen: Ausgabe „Prüfsumme stimmt.“, „Bisherige Brücke beenden und
    tauschen …“, „Fertig“; die Seite meldet die neue Version (Fuß: „Brücke X.Y.Z“), Etikett „läuft“, **ohne neu anzumelden**.
-3. `einstellungen.json` (mit der Kennung), `token`, `merkliste.json` und `protokoll.txt` sind unverändert da; die **Playlist in
-   ProPresenter hat sich nicht verdoppelt**.
-4. Die Zeile **ohne Netz** ausführen: Meldung „… ließ sich nicht laden …“ – die bisherige Brücke läuft unverändert weiter.
+3. `einstellungen.json` (die Kennung darin) und `token` sind **unverändert**, `merkliste.json` und `protokoll.txt` sind **noch da**
+   (die laufende Brücke schreibt sie weiter); die **Playlist in ProPresenter hat sich nicht verdoppelt**.
+4. Die Zeile mit einer Version, die es nicht gibt (Mac `… | bash -s -- --version 9.9.9`, Windows `… ))) -Version 9.9.9`) ausführen:
+   Meldung „… ließ sich nicht laden …“ – die bisherige Brücke läuft unverändert weiter. (Ganz **ohne Netz** erscheint stattdessen schon
+   vorher ein Fehler von `curl` bzw. PowerShell – auch dann ändert sich nichts.)
 5. Im Dienstplaner verschwindet „Neue Version“ nach dem nächsten Lebenszeichen (bis zu 2 Minuten).
 
 <details><summary>Technisches</summary>

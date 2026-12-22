@@ -36,6 +36,7 @@ import { pdfOptionsForSong } from '../utils/chartPdfOptions';
 import { setEigeneFarben } from '../utils/eigeneFarben';
 import {
   eigeneWerteEntfernen,
+  fuerAlleUebernehmen,
   liedHatEigenes,
   setStilKonto,
   setStilLied,
@@ -281,13 +282,24 @@ export function GroessenFarbenFenster({
       )}
 
       {gilt === 'lied' && liedHatEtwas && (
-        <FensterKnopf
-          art="zweit"
-          className={styles.zuruecksetzen}
-          onClick={() => onStilAendern(() => eigeneWerteEntfernen(songId, versionKey))}
-        >
-          Eigene Werte dieses Lieds entfernen
-        </FensterKnopf>
+        <div className={styles.liedKnoepfe}>
+          {/* Wer erst am Lied einstellt und dann merkt, dass es für alle gelten soll (Alwin, 22.12.2026). */}
+          <FensterKnopf
+            art="hell"
+            onClick={() => {
+              onStilAendern(() => fuerAlleUebernehmen(songId, versionKey));
+              setGilt('alle');
+            }}
+          >
+            Für alle Lieder übernehmen
+          </FensterKnopf>
+          <FensterKnopf
+            art="zweit"
+            onClick={() => onStilAendern(() => eigeneWerteEntfernen(songId, versionKey))}
+          >
+            Eigene Werte dieses Lieds entfernen
+          </FensterKnopf>
+        </div>
       )}
       {gilt === 'alle' && kontoHatEtwas && (
         <FensterKnopf

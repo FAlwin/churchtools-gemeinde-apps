@@ -224,6 +224,21 @@ export function stilVerschmelzen(lied: StilWerte, konto: StilWerte): StilWerte {
   });
 }
 
+/**
+ * **„Für alle Lieder übernehmen“** (Alwin, 22.12.2026: erst für das Lied eingestellt, dann gemerkt, dass es für alle
+ * gelten soll): die Werte des Lieds über „Alle Lieder“ legen. Was dabei die Vorgabe ist, fällt weg – „Alle Lieder“
+ * speichert nur Abweichungen. `schrift` = die eigene Schriftgröße des Lieds (A−/A+), falls es eine hat.
+ */
+export function liedFuerAlle(lied: StilWerte, konto: StilWerte, schrift?: number): StilWerte {
+  let w: StilWerte = { ...stilVerschmelzen(lied, konto), text: konto.text };
+  for (const art of Object.keys(w.farben ?? {}) as TextArt[])
+    w = farbeSetzen(w, art, w.farben![art]!, 'alle');
+  for (const art of Object.keys(w.zeigen ?? {}) as AugenArt[])
+    w = zeigenSetzen(w, art, w.zeigen![art]!, 'alle');
+  if (schrift !== undefined) w = { ...w, text: schrift === 20 ? undefined : schrift };
+  return ohneLeere(w);
+}
+
 /** Die Farbe, die für eine Textart gilt – `null` = Vorgabe (heutiges Blatt). Eine entfernte eigene Farbe zählt nicht. */
 export function farbeFuer(
   art: TextArt,

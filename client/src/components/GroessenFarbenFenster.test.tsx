@@ -154,6 +154,22 @@ describe('GroessenFarbenFenster', () => {
     expect(stilKonto()).toEqual({ farben: { titel: 'Blau' }, text: 24 });
   });
 
+  it('„Für alle Lieder übernehmen“: die Werte des Lieds werden „Alle Lieder“, das Lied folgt danach der Vorgabe', () => {
+    setStilLied(12, 'original', { farben: { akkorde: 'Blau' } });
+    setLsVersion('fs', 12, 'original', '24');
+    setLsVersion('lyrics', 12, 'original', '1');
+    const { festmachen } = zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Für alle Lieder übernehmen' }));
+    expect(stilKonto()).toEqual({ farben: { akkorde: 'Blau' }, text: 24 });
+    expect(liedStart()).toBe('text');
+    expect(stilLied(12, 'original')).toEqual({});
+    expect(lsVersion('fs', 12, 'original')).toBeNull();
+    expect(festmachen).toHaveBeenCalled();
+    // Das Fenster wechselt auf „Alle Lieder“ und zeigt die übernommenen Werte.
+    expect(groesse('Text')).toBe('24');
+    expect(screen.queryByText('Dieses Lied hat eigene Werte – sie gelten hier weiter.')).toBeNull();
+  });
+
   it('Vorschau zeigt das offene Lied', () => {
     zeige();
     const v = screen.getByTestId('stil-vorschau');

@@ -6,6 +6,7 @@ import {
   gezeigteGroesse,
   groessenSchritt,
   groesseSetzen,
+  liedFuerAlle,
   hatEigenenWert,
   hatWerte,
   satzPt,
@@ -89,6 +90,27 @@ describe('blattStil – Werte lesen und setzen (OS4)', () => {
     expect(wirksameGroessen(20, {})).toBeUndefined();
     expect(wirksamesAusblenden({ zeigen: { teil: true } })).toBeUndefined();
     expect(wirksamesAusblenden({ zeigen: { teil: false } })).toEqual({ teil: true });
+  });
+
+  it('„Für alle Lieder übernehmen“: Lied über „Alle Lieder“, Vorgaben fallen weg', () => {
+    expect(
+      liedFuerAlle(
+        {
+          farben: { akkorde: 'Blau', titel: 'Schrift' },
+          zeigen: { teil: true, angaben: false },
+          groessen: { titel: 12 },
+        },
+        { farben: { titel: 'Rot', text: 'Grün' }, zeigen: { teil: false }, text: 24 },
+        22,
+      ),
+    ).toEqual({
+      farben: { akkorde: 'Blau', text: 'Grün' },
+      groessen: { titel: 12 },
+      zeigen: { angaben: false },
+      text: 22,
+    });
+    expect(liedFuerAlle({}, { text: 24 })).toEqual({ text: 24 });
+    expect(liedFuerAlle({}, { text: 24 }, 20)).toEqual({});
   });
 
   it('hatWerte / hatEigenenWert (blauer Punkt, „Eigene Werte entfernen“)', () => {

@@ -1081,8 +1081,12 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
    mit: Nur Text“.
 9. Im ersten Lied **Dieses Lied** → **Eigene Werte dieses Lieds entfernen**: es folgt „Alle Lieder“ (orange, Größe für
    alle). **Alle Lieder auf Vorgabe zurücksetzen** → alles wie am Anfang.
-10. Mit dunklem Liedblatt (TF-CHART-26) und dunkler App: Farben lesbar, Vorschau dunkel, Augen klar erkennbar.
-11. **Als PDF teilen**: dieselben Größen und Farben (hell). Am zweiten Gerät dieselben Werte; am iPhone stehen Name und
+10. **Für alle Lieder übernehmen:** Im ersten Lied unter **Dieses Lied** Akkorde blau und Text + einstellen, dann **Für
+    alle Lieder übernehmen** → das Fenster springt auf „Alle Lieder“ und zeigt Blau und die größere Schrift, ohne blaue
+    Punkte. Das andere Lied hat jetzt ebenfalls blaue Akkorde und größere Schrift. Ein drittes Lied mit eigenen Werten
+    behält seine.
+11. Mit dunklem Liedblatt (TF-CHART-26) und dunkler App: Farben lesbar, Vorschau dunkel, Augen klar erkennbar.
+12. **Als PDF teilen**: dieselben Größen und Farben (hell). Am zweiten Gerät dieselben Werte; am iPhone stehen Name und
     Knöpfe einer Zeile untereinander.
 
 <details><summary>Technisches</summary>
@@ -1097,6 +1101,6 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
   Blatt, Anmerkungen nach dem Umbruch und das zweite Gerät
 - **Historie:** OS4 aus dem Bauplan „Bühne/OnSong“, Entwurf `musik-planung/entwurf/os4-groessen-farben-v1` (Variante A,
   entschieden von Alwin am 22.12.2026); erste Fassung nur mit Farben, nach Alwins Test am 22.12.2026 mit Größen, Augen
-  und Vorschau des offenen Lieds
+  und Vorschau des offenen Lieds; „Für alle Lieder übernehmen“ auf Alwins Wunsch (22.12.2026)
 
 </details>

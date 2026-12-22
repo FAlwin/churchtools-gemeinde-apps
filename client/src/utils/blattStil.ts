@@ -10,7 +10,13 @@
  * Nach dem Schreiben müssen die Einstellungen neu gelesen werden (`reloadSettings`).
  */
 import { KONTO_ID } from '@shared/keys/index';
-import { stilWerteAlsText, stilWerteAusText, type StilWerte } from '@ui/lied/blattStil';
+import {
+  liedFuerAlle,
+  stilWerteAlsText,
+  stilWerteAusText,
+  type StilWerte,
+} from '@ui/lied/blattStil';
+import { setLiedStart } from './standardAnsicht';
 import { entferneVersioned, lsSong, lsVersion, setLsSong, setLsVersion } from './songVersions';
 import { eigeneFarbenAbonnieren } from './eigeneFarben';
 
@@ -79,6 +85,25 @@ export function eigeneWerteEntfernen(songId: number, versionKey: string): void {
   entferneVersioned('fs', songId, versionKey);
   entferneVersioned('lyrics', songId, versionKey);
   melden();
+}
+
+/**
+ * „Für alle Lieder übernehmen“: Stil, Schriftgröße und „Nur Text“ dieses Lieds werden zu „Alle Lieder“, das Lied folgt
+ * danach wieder der Vorgabe (seine eigenen Werte sind weg). Andere Lieder mit eigenen Werten bleiben, wie sie sind.
+ */
+export function fuerAlleUebernehmen(songId: number, versionKey: string): void {
+  const fs = lsVersion('fs', songId, versionKey);
+  const schrift = fs === null ? undefined : parseInt(fs, 10);
+  setStilKonto(
+    liedFuerAlle(
+      stilLied(songId, versionKey),
+      stilKonto(),
+      schrift !== undefined && Number.isFinite(schrift) ? schrift : undefined,
+    ),
+  );
+  const nurText = lsVersion('lyrics', songId, versionKey);
+  if (nurText !== null) setLiedStart(nurText === '1' ? 'text' : 'akkorde');
+  eigeneWerteEntfernen(songId, versionKey);
 }
 
 /** Für `useSyncExternalStore`: der Änderungszähler. */

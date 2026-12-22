@@ -5,6 +5,7 @@ import { notierteTonart } from './songVersions';
 import { getSemitoneOffset } from '@shared/lieder/transpose';
 import { ablaufAnzeige, ablaufSchrift } from './eigenerAblauf';
 import { ohneKapo } from './ohneKapo';
+import { stilFarbenFuer } from './blattStil';
 
 /**
  * Übersetzt die Anzeige-Einstellungen eines Lieds in die PDF-Optionen (#197).
@@ -46,5 +47,7 @@ export function pdfOptionsForSong(
     // Hier und nur hier – Teilen und Drucken zeigen damit dasselbe wie der Bildschirm.
     kapo: st.capo,
     ohneKapo: ohneKapo(),
+    // OS4 „Größen und Farben“: Farben je Textart, „Dieses Lied“ vor „Alle Lieder“. Auch fürs Teilen (immer hell).
+    farben: stilFarbenFuer(song.id, st.versionKey),
   };
 }

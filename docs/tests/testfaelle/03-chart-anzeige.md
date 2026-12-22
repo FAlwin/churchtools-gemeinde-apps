@@ -1049,3 +1049,39 @@ Vorschlag, sie einzuschalten.
   entschieden 21.12.2026)
 
 </details>
+
+### TF-CHART-30 · Größen und Farben: Farben je Textart
+
+**Das brauchst du:** Ein iPad und ein iPhone mit demselben Konto, zwei Lieder mit Akkorden.
+
+**Das muss passieren:** „Aussehen › Größen und Farben …“ öffnet ein Fenster mit Vorschau. Jede Textart (Titel, Angaben,
+Teil-Überschrift, Akkorde, Text) bekommt eine eigene Farbe, sofort auf dem Blatt. „Dieses Lied“ gilt nur hier, „Alle
+Lieder“ für alle Lieder ohne eigene Werte. Anmerkungen liegen weiter an ihrer Stelle (nur Farben, kein anderer Satz).
+
+1. Lied öffnen, **Aussehen** → unten **Größen und Farben …**: Fenster mit „Gilt für: Dieses Lied | Alle Lieder“,
+   Vorschau und fünf Zeilen mit Farbpunkt.
+2. **Dieses Lied**, Farbpunkt bei **Akkorde** → Palette klappt auf; **Blau** wählen: Vorschau und Blatt zeigen blaue
+   Akkorde. Ebenso Titel rot, Teil-Überschrift grün. Eine eigene Farbe („+“) geht wie bei der Kapo-Seite (TF-CHART-28).
+3. **‹** führt zurück ins Menü „Aussehen“. Ein Strich-Anmerkung liegt noch an derselben Stelle.
+4. Anderes Lied öffnen: dort ist alles wie vorher.
+5. **Alle Lieder**, Akkorde **Orange**: das andere Lied hat orange Akkorde; das erste Lied behält Blau, das Fenster
+   zeigt dort „Dieses Lied hat eigene Werte – sie gelten hier weiter.“
+6. **Eigene Werte dieses Lieds entfernen** → das erste Lied wird orange. **Alle Lieder auf Vorgabe zurücksetzen** →
+   alles wie vorher.
+7. **Auge bei Akkorde** (Dieses Lied): das Blatt zeigt nur Text; noch einmal → Akkorde wieder da. Bei „Alle Lieder“
+   wird „Lieder öffnen mit: Nur Text“ zur Vorgabe (Einstellungen).
+8. Mit dunklem Liedblatt (TF-CHART-26): Farben lesbar, Vorschau dunkel.
+9. **Als PDF teilen**: dieselben Farben. Am zweiten Gerät dieselben Werte.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/components/GroessenFarbenFenster.tsx`, `ui/lied/blattStil.ts`, `client/src/utils/blattStil.ts`, `client/src/hooks/useStilStand.ts`, `ui/lied/chordPdf.ts`, `client/src/utils/chartPdfOptions.ts`, `client/src/hooks/useChartStream.ts`, `client/src/components/ChartOverlays.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `shared/keys/index.ts`, `client/src/utils/songVersions.ts`
+- **Automatisiert:** weitgehend – `chordPdf.test.ts` (jede Textart in ihrer Farbe, ohne Farben wie bisher, Satzplan und
+  Lage-Stempel unverändert), `ui/lied/blattStil.test.ts` (Lied vor Konto, entfernte eigene Farbe), `client/src/utils/blattStil.test.ts`
+  (Schlüssel, Mitnehmen in neue Version, Neuaufbau), `GroessenFarbenFenster.test.tsx`, `ChartAppearanceMenu.test.tsx`.
+  Von Hand bleiben PDF, dunkles Blatt und das zweite Gerät
+- **Historie:** OS4 aus dem Bauplan „Bühne/OnSong“, Entwurf `musik-planung/entwurf/os4-groessen-farben-v1` (Variante A,
+  entschieden von Alwin am 22.12.2026); Teil 1 = Farben, Teil 2 = Größen
+
+</details>

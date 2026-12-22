@@ -12,7 +12,12 @@ import { ChartAppearanceMenu } from './ChartAppearanceMenu';
  * dass an den Grenzen der unveränderte Wert gemeldet wird, statt gar nichts zu tun.
  */
 function setup(over: { fontSize?: number; cols?: 1 | 2 } = {}) {
-  const handlers = { onFontSize: vi.fn(), onCols: vi.fn(), onClose: vi.fn() };
+  const handlers = {
+    onFontSize: vi.fn(),
+    onCols: vi.fn(),
+    onClose: vi.fn(),
+    onGroessenFarben: vi.fn(),
+  };
   render(
     <ChartAppearanceMenu fontSize={over.fontSize ?? 20} cols={over.cols ?? 1} {...handlers} />,
   );
@@ -54,10 +59,21 @@ describe('ChartAppearanceMenu', () => {
   });
 
   it('im Scroll-Modus keine Spaltenwahl – die Rolle hat keine Spalten (17.10.2026)', () => {
-    const handlers = { onFontSize: vi.fn(), onCols: vi.fn(), onClose: vi.fn() };
+    const handlers = {
+      onFontSize: vi.fn(),
+      onCols: vi.fn(),
+      onClose: vi.fn(),
+      onGroessenFarben: vi.fn(),
+    };
     render(<ChartAppearanceMenu fontSize={20} cols={2} ohneSpalten {...handlers} />);
     expect(screen.queryByText('Spalten')).toBeNull();
     expect(screen.queryByText('2 Spalten')).toBeNull();
     expect(screen.getByText('A+')).toBeTruthy();
+  });
+
+  it('„Größen und Farben …“ öffnet das eigene Fenster (OS4)', () => {
+    const h = setup();
+    screen.getByText('Größen und Farben …').click();
+    expect(h.onGroessenFarben).toHaveBeenCalledTimes(1);
   });
 });

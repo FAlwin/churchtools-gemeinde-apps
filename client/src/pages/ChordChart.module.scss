@@ -944,3 +944,11 @@
 .menuError {
   color: var(--red, #bb2946);
 }
+
+// „Größen und Farben …“ im Menü „Aussehen“ (OS4): eine Zeile mit „›“, unten im Menü.
+.menuWeiter {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
+}

@@ -4,12 +4,16 @@ import type { ResolvedVersion } from '../utils/songVersions';
 import type { SongSettings } from '../utils/chartSettings';
 import { KapoSeite } from './KapoSeite';
 import { ChartAppearanceMenu } from './ChartAppearanceMenu';
+import { GroessenFarbenFenster } from './GroessenFarbenFenster';
 import { KeyPicker } from './KeyPicker';
 import { SectionTransposeSheet } from './SectionTransposeSheet';
 import { SongMenu, type LiedMenueSeite } from './SongMenu';
 
-/** Welches Overlay offen ist – höchstens eines, deshalb EIN Feld statt fünf Flaggen (#283). */
-export type ChartOverlay = 'key' | 'capo' | 'sec' | 'appearance' | 'menu' | null;
+/**
+ * Welches Overlay offen ist – höchstens eines, deshalb EIN Feld statt fünf Flaggen (#283).
+ * `stil` = „Größen und Farben“ (OS4), öffnet aus dem Menü „Aussehen“.
+ */
+export type ChartOverlay = 'key' | 'capo' | 'sec' | 'appearance' | 'stil' | 'menu' | null;
 
 /**
  * Die Auswahl-Overlays der Lied-Anzeige (#314 – vorher inline in `pages/ChordChart.tsx`).
@@ -57,6 +61,11 @@ interface ChartOverlaysProps {
   onRenameVersion: (v: VersionZiel) => void;
   /** „Anmerkungen übernehmen“ (21.12.2026) – nur, wenn es eine Quelle gibt. */
   onAnmerkungenUebernehmen?: () => void;
+  /**
+   * „Größen und Farben“ (OS4): „Lieder öffnen mit: Nur Text“ für alle Lieder umstellen – das Blatt macht vorher die
+   * Notizen des offenen Lieds fest und lädt danach die Einstellungen neu.
+   */
+  onNurTextAlle: (nurText: boolean) => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
   ohneSpalten?: boolean;
   /** Scroll-Modus (OS5): ein Kürzel im Lied-Menü springt zu diesem Teil der Rolle. Beim Blättern nicht gesetzt. */
@@ -94,6 +103,7 @@ export function ChartOverlays({
   onDeleteVersion,
   onRenameVersion,
   onAnmerkungenUebernehmen,
+  onNurTextAlle,
   ohneSpalten = false,
   onSprungZuTeil,
   menueSeite,
@@ -118,7 +128,24 @@ export function ChartOverlays({
         onFontSize={(fontSize) => onSetting({ fontSize })}
         onCols={(cols) => onSetting({ cols })}
         onClose={schliessen}
+        onGroessenFarben={() => onOverlay('stil')}
         ohneSpalten={ohneSpalten}
+      />
+    );
+  }
+
+  if (overlay === 'stil') {
+    return (
+      <GroessenFarbenFenster
+        songId={song.id}
+        versionKey={set.versionKey}
+        nurText={set.lyricsOnly}
+        onNurText={
+          set.viewSource === 'chords' ? (lyricsOnly) => onSetting({ lyricsOnly }) : undefined
+        }
+        onNurTextAlle={onNurTextAlle}
+        onClose={schliessen}
+        zurueck={() => onOverlay('appearance')}
       />
     );
   }

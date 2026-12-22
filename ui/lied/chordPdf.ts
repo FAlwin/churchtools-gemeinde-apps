@@ -12,6 +12,7 @@ import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
 import { farbeRgb } from './blattFarben';
+import type { StilFarben } from './blattStil';
 import { pruefsumme } from '@shared/ct/teile';
 import type { Abbildung, Satzplan, Stueck, TeilBereich } from './rollenAbbildung';
 import {
@@ -80,6 +81,12 @@ export interface ChordPdfOptions {
    * Ändert die Breite der Akkorde und damit den Umbruch – gezeichnete Anmerkungen können dadurch verrutschen.
    */
   ohneKapo?: OhneKapo;
+  /**
+   * **Farben je Textart** (OS4, „Größen und Farben“): nur die Textarten mit eigener Farbe; fehlt eine, sieht sie aus wie
+   * heute. Nur Farben – kein Abstand ändert sich, Anmerkungen bleiben, wo sie sind. Gilt auch für Teilen und Drucken
+   * (dort auf hellem Blatt, `farbeRgb` passt eigene Farben an). Setzt NUR `pdfOptionsForSong`.
+   */
+  farben?: StilFarben;
 }
 
 /** Die drei Stufen von `ChordPdfOptions.ablaufSchrift` (#1221). */
@@ -159,6 +166,34 @@ const DUNKEL: Farbsatz = {
   kopfBlau: [102, 156, 255], // `--blue-ink` dunkel
   grund: [0, 0, 0],
 };
+/** Der Farbsatz eines Blatts mit den Farben je Textart (OS4). */
+interface BlattFarbsatz extends Farbsatz {
+  titel: Rgb;
+  liedtext: Rgb;
+  /** Die ganze Infozeile in einer Farbe – `null` = heutige Mischung (Autor gedämpft, Rest kräftig). */
+  angaben: Rgb | null;
+}
+
+/**
+ * Grund-Farbsatz (hell/dunkel) plus Farben je Textart (OS4). Ohne eigene Farbe bleibt jede Stelle wie bisher – `text`
+ * selbst (Ablauf im Kopf) bleibt immer die Schriftfarbe des Blatts, „Text“ meint nur den Liedtext.
+ */
+function farbsatzMit(
+  basis: Farbsatz,
+  farben: StilFarben | undefined,
+  dunkel: boolean,
+): BlattFarbsatz {
+  const ton = (f: StilFarben[keyof StilFarben]): Rgb | null => (f ? farbeRgb(f, dunkel) : null);
+  return {
+    ...basis,
+    akkord: ton(farben?.akkorde) ?? basis.akkord,
+    label: ton(farben?.teil) ?? basis.label,
+    titel: ton(farben?.titel) ?? basis.text,
+    liedtext: ton(farben?.text) ?? basis.text,
+    angaben: ton(farben?.angaben),
+  };
+}
+
 /** „Groß“: Kürzel so viel größer als die Kopfzeile (passt noch in den vorhandenen Platz). */
 const GROSS_FAKTOR = 1.3;
 /** Innenabstand des Bands links, rechts, oben (liegt im Seitenrand). */
@@ -252,8 +287,9 @@ export function generateChordPdf(
     dunkel = false,
     kapo = 0,
     ohneKapo,
+    farben,
   } = opts;
-  const F = dunkel ? DUNKEL : HELL;
+  const F = farbsatzMit(dunkel ? DUNKEL : HELL, farben, dunkel);
   /** Den klingenden Akkord gibt es nur mit Kapo und gewählter Stelle. */
   const mitKling = kapo > 0 && !!ohneKapo && ohneKapo.stelle !== 'aus';
   // Die Rolle hat immer eine Spalte – zwei Spalten auf einer endlos langen Seite ergäben keinen Sinn.
@@ -419,7 +455,7 @@ export function generateChordPdf(
       d.setFont('helvetica', 'bold');
       const titel = titelEinpassen(d, head.title, kopfRechts - MARGIN, titlePt);
       d.setFontSize(titel.pt);
-      d.setTextColor(...F.text);
+      d.setTextColor(...F.titel);
       d.text(titel.text, MARGIN, ky + titlePt * PT_TO_MM);
       d.setFontSize(titlePt);
     }
@@ -487,12 +523,12 @@ export function generateChordPdf(
     teile.forEach((t, n) => {
       if (n > 0) {
         d.setFont('helvetica', 'normal');
-        d.setTextColor(...F.gedaempft);
+        d.setTextColor(...(F.angaben ?? F.gedaempft));
         d.text(TRENNER, ix, grund);
         ix += d.getTextWidth(TRENNER);
       }
       d.setFont('helvetica', t.fett ? 'bold' : 'normal');
-      d.setTextColor(...(t.fett ? F.text : F.kopfGedaempft));
+      d.setTextColor(...(F.angaben ?? (t.fett ? F.text : F.kopfGedaempft)));
       d.text(t.text, ix, grund);
       ix += d.getTextWidth(t.text);
     });
@@ -708,7 +744,7 @@ export function generateChordPdf(
       if (p.text) {
         d.setFont('helvetica', 'normal');
         d.setFontSize(fontPt);
-        d.setTextColor(...F.text);
+        d.setTextColor(...F.liedtext);
         d.text(p.text, cx, yLyric);
       }
       let adv = tw;
@@ -952,6 +988,7 @@ const SETZT_DEN_SATZ: Record<keyof ChordPdfOptions, boolean> = {
   ablaufSchrift: false, // „Keine Stufe verschiebt den Liedtext“ (siehe dort)
   logo: false, // steht im Kopf, rückt nichts
   dunkel: false, // nur Farben
+  farben: false, // nur Farben je Textart (OS4)
   rolle: false, // der Stempel gilt für den A4-Satz; die Rolle wird daraus umgerechnet
 };
 

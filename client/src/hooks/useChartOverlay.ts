@@ -40,7 +40,7 @@ export function fensterAnsicht(overlay: ChartFenster) {
         ? null
         : overlay,
     offenesWerkzeug:
-      overlay === 'appearance'
+      overlay === 'appearance' || overlay === 'stil'
         ? ('aussehen' as const)
         : overlay === 'tempo'
           ? ('tempo' as const)

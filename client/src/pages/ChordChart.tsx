@@ -5,6 +5,7 @@ import { BlattKopf, type BlattKopfAngaben } from '../components/BlattKopf';
 import type { LeistenLied } from '../components/AblaufLeiste';
 import { leistenTipp } from '../utils/werkzeuge';
 import { ChartFooter } from '../components/ChartFooter';
+import { setLiedStart } from '../utils/standardAnsicht';
 import { ChartOverlays } from '../components/ChartOverlays';
 import type { LiedMenueSeite } from '../components/SongMenu';
 import { useChartOverlay } from '../hooks/useChartOverlay';
@@ -825,6 +826,13 @@ export function ChordChart({
                 }
               : undefined
           }
+          onNurTextAlle={(nurText) => {
+            // „Lieder öffnen mit: Nur Text“ (OS4, Auge der Akkorde für alle Lieder): erst die Notizen des offenen Lieds
+            // festmachen (OSN), dann die Vorgabe umstellen und die Einstellungen neu lesen – Lieder ohne eigene Wahl folgen.
+            festmachenRef.current?.(song.id);
+            setLiedStart(nurText ? 'text' : 'akkorde');
+            reloadSettings();
+          }}
           ohneSpalten={scrollModus}
           onSprungZuTeil={
             scrollModus

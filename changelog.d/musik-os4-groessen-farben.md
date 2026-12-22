@@ -1,0 +1,3 @@
+### Neu (Musik-App)
+
+- **Größen und Farben (Teil 1):** Im Menü „Aussehen“ des Liedblatts öffnet „Größen und Farben …“ ein eigenes Fenster. Dort bekommt jede Textart eine eigene Farbe: Titel, Angaben (Autor, Tonart, Takt, Tempo), Teil-Überschrift, Akkorde und Liedtext – aus denselben Farben wie bei „Akkord ohne Kapo“, eigene Farben eingeschlossen. Die Werte gelten für „Dieses Lied“ oder „Alle Lieder“; eigene Werte eines Lieds bleiben dabei stehen. Ein Auge bei den Akkorden schaltet „Nur Text“ für das Lied bzw. als Vorgabe für alle Lieder. Die Farben stehen auch in „Als PDF teilen“ und gelten auf jedem Gerät des Kontos. Größen je Textart folgen in Teil 2.

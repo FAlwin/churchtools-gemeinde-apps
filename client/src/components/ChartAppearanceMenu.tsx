@@ -11,6 +11,7 @@ import { useTeilFuerTeil, WEITERSCHALTEN_OPTIONS } from '../hooks/useTeilFuerTei
 import { SchalterZeile } from './SchalterZeile';
 import styles from '../pages/ChordChart.module.scss';
 import { BlattWahl } from './BlattWahl';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
 
 interface ChartAppearanceMenuProps {
   fontSize: number;
@@ -18,6 +19,8 @@ interface ChartAppearanceMenuProps {
   onFontSize: (next: number) => void;
   onCols: (next: 1 | 2) => void;
   onClose: () => void;
+  /** „Größen und Farben …“ (OS4): öffnet das eigene Fenster. */
+  onGroessenFarben: () => void;
   /**
    * Scroll-Modus: Die Rolle hat keine Spalten – der Schalter entfällt (Alwin, 17.10.2026). Dafür steht hier „Teil für
    * Teil“ (OS2, Entwurf 4): dieselben drei Einstellungen wie in den Einstellungen, je Gerät.
@@ -31,6 +34,7 @@ export function ChartAppearanceMenu({
   onFontSize,
   onCols,
   onClose,
+  onGroessenFarben,
   ohneSpalten = false,
 }: ChartAppearanceMenuProps) {
   const teil = useTeilFuerTeil();
@@ -95,6 +99,11 @@ export function ChartAppearanceMenu({
             />
           </>
         )}
+
+        {/* OS4 (Entwurf 4, Kasten Punkt 7): Farben (und mit Teil 2 Größen) je Textart im eigenen Fenster. */}
+        <KlickZeile onClick={onGroessenFarben} className={styles.menuWeiter}>
+          <span>Größen und Farben …</span>
+        </KlickZeile>
       </div>
     </>
   );

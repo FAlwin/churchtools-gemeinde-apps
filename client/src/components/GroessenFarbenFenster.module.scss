@@ -1,0 +1,154 @@
+// Fenster „Größen und Farben“ (OS4, Entwurf os4-groessen-farben-v1, Variante A).
+.lbl {
+  margin: 14px 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text3);
+
+  &:first-child {
+    margin-top: 2px;
+  }
+}
+
+.eigen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 4px 0;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+// Der blaue Punkt: dieses Lied hat hier einen eigenen Wert.
+.punkt {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+  vertical-align: middle;
+
+  .eigen > & {
+    margin-left: 0;
+  }
+}
+
+// Ein Stück Blatt in den gewählten Farben – auf der Farbe des gezeigten Blatts (hell/dunkel).
+.vorschau {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--papier-grund);
+  color: var(--papier-text);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.band {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-ctrl);
+  background: var(--papier-balken);
+}
+
+.titel {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.angaben {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text2);
+
+  b {
+    color: var(--papier-text);
+  }
+
+  &[style] b {
+    color: inherit;
+  }
+}
+
+.teil {
+  font-weight: 700;
+}
+
+.akkorde {
+  font-weight: 700;
+  white-space: pre;
+}
+
+.liste {
+  border-top: 1px solid var(--border);
+}
+
+.zeile {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.name {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+
+  .zeile[data-aus] & {
+    color: var(--text3);
+  }
+}
+
+.hinweis {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text3);
+}
+
+// Farbpunkt der Zeile – auf der Farbe des Blatts, damit man sieht, ob die Farbe dort lesbar ist.
+.farbGrund {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--papier-grund);
+
+  span {
+    width: 20px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.5);
+  }
+}
+
+.augePlatz {
+  flex: none;
+  width: var(--knopf-hoehe);
+}
+
+.palette {
+  margin-top: 8px;
+}
+
+.zuruecksetzen {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.hin {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text3);
+}

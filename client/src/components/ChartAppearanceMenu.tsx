@@ -100,10 +100,13 @@ export function ChartAppearanceMenu({
           </>
         )}
 
-        {/* OS4 (Entwurf 4, Kasten Punkt 7): Farben (und mit Teil 2 Größen) je Textart im eigenen Fenster. */}
-        <KlickZeile onClick={onGroessenFarben} className={styles.menuWeiter}>
-          <span>Größen und Farben …</span>
-        </KlickZeile>
+        {/* OS4 (Entwurf 4, Kasten Punkt 7): Größen und Farben je Textart im eigenen Fenster. Rahmen und Abstand an der
+            Hülle – an der Zeile selbst hinge es an der Reihenfolge im gebauten CSS (KlickZeile setzt Rand und Schrift). */}
+        <div className={styles.menuWeiter}>
+          <KlickZeile onClick={onGroessenFarben}>
+            <span>Größen und Farben …</span>
+          </KlickZeile>
+        </div>
       </div>
     </>
   );

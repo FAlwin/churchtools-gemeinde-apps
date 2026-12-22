@@ -46,7 +46,7 @@ export type AugenArt = 'angaben' | 'teil';
 
 /** Größen in der Einheit von A−/A+ (Text 20 = heute), wie im Entwurf. */
 export const GROESSE_MIN = 10;
-export const GROESSE_MAX = 48;
+export const GROESSE_MAX = 60; // der Titel steht bei Text 40 schon heute auf 50
 export const GROESSE_SCHRITT = 2;
 
 /**
@@ -295,13 +295,19 @@ export function satzPt(
 
 const imRahmen = (g: number) => Math.min(GROESSE_MAX, Math.max(GROESSE_MIN, g));
 
-/** Die Größen fürs Blatt in pt aus Schriftgröße und Abständen – `undefined`, wenn keine Textart einen eigenen hat. */
+/**
+ * Die Größen fürs Blatt in pt aus Schriftgröße und Abständen – `undefined`, wenn keine Textart einen eigenen hat. Zeigt
+ * ein Abstand genau die heutige Zahl (etwa nach + und wieder −), fällt er weg: Dann gilt wieder die alte Formel – sonst
+ * stünde 18 da, gesetzt würden aber 10,8 statt 11 pt, und der Lage-Stempel wäre ein anderer.
+ */
 export function wirksameGroessen(schrift: number, w: StilWerte): StilGroessen | undefined {
   const aus: StilGroessen = {};
   for (const art of GROESSEN_ARTEN) {
     const abstand = w.groessen?.[art];
-    if (abstand !== undefined)
-      aus[art] = Math.round(imRahmen(schrift + abstand) * PT_JE_EINHEIT * 10) / 10;
+    if (abstand === undefined) continue;
+    const g = imRahmen(schrift + abstand);
+    if (g === gezeigteGroesse(art, schrift, {})) continue;
+    aus[art] = Math.round(g * PT_JE_EINHEIT * 10) / 10;
   }
   return Object.keys(aus).length ? aus : undefined;
 }
@@ -322,16 +328,4 @@ export function groessenSchritt(
   richtung: 1 | -1,
 ): number {
   return imRahmen(gezeigteGroesse(art, schrift, w) + richtung * GROESSE_SCHRITT) - schrift;
-}
-
-/** Ist ein Schritt in diese Richtung noch möglich? */
-export function groessenSchrittMoeglich(
-  art: TextArt,
-  schrift: number,
-  w: StilWerte,
-  richtung: 1 | -1,
-  grenzen: { min: number; max: number } = { min: GROESSE_MIN, max: GROESSE_MAX },
-): boolean {
-  const g = gezeigteGroesse(art, schrift, w);
-  return richtung > 0 ? g < grenzen.max : g > grenzen.min;
 }

@@ -10,7 +10,7 @@ import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { Icon } from '@ui/icons/icons';
 import { BlattFarbWahl } from '@ui/lied/BlattFarbWahl';
 import { farbeCss } from '@ui/lied/blattFarben';
-import { chartHead } from '@ui/lied/chordPdf';
+import { chartHead, kopfAngaben } from '@ui/lied/chordPdf';
 import {
   FARB_VORGABE,
   GROESSE_MAX,
@@ -42,7 +42,7 @@ import {
   stilKonto,
 } from '../utils/blattStil';
 import { liedStart, setLiedStart } from '../utils/standardAnsicht';
-import { hasStoredNotesForLevel } from '../utils/annotationKeys';
+import { hatStricheAufEbene } from '../utils/annotationKeys';
 import styles from './GroessenFarbenFenster.module.scss';
 
 type Gilt = 'lied' | 'alle';
@@ -160,12 +160,7 @@ export function GroessenFarbenFenster({
     (art === 'akkorde' && liedEigen.nurText);
   const liedHatEtwas = hatWerte(lied) || liedEigen.schrift || liedEigen.nurText;
   const kontoHatEtwas = hatWerte(konto) || alleNurText;
-  const hatAnmerkungen = hasStoredNotesForLevel(
-    songId,
-    versionKey,
-    set.lyricsOnly,
-    set.arrangementId,
-  );
+  const hatStriche = hatStricheAufEbene(songId, versionKey, set.lyricsOnly, set.arrangementId);
 
   return (
     <Sheet title="Größen und Farben" onClose={onClose} knoepfe={null} zurueck={zurueck}>
@@ -274,7 +269,7 @@ export function GroessenFarbenFenster({
         })}
       </div>
 
-      {groesseGeaendert && hatAnmerkungen && (
+      {groesseGeaendert && hatStriche && (
         <p className={styles.warn} role="status">
           <Icon name="warnung" size={16} />
           <span>
@@ -356,10 +351,7 @@ function Vorschau({
         ],
       ];
   const semi = opts.semitones ?? 0;
-  const angaben: string[] = [];
-  if (opts.displayKey) angaben.push(`Tonart ${opts.displayKey}`);
-  if (song.timeSig) angaben.push(`Takt ${song.timeSig}`);
-  if (song.bpm) angaben.push(`${song.bpm} BPM`);
+  const angaben = kopfAngaben(song, opts);
   const stil = (art: TextArt): CSSProperties => ({ color: farbe(art), fontSize: px(art) });
 
   return (
@@ -376,7 +368,11 @@ function Vorschau({
           <div
             className={styles.angaben}
             // In der Vorgabe die heutige Mischung (Autor gedämpft, Rest kräftig), sonst ganz in der gewählten Farbe.
-            style={angabenGewaehlt ? stil('angaben') : { fontSize: px('angaben') }}
+            style={
+              angabenGewaehlt
+                ? stil('angaben')
+                : { fontSize: px('angaben'), color: farbe('angaben') }
+            }
             data-gewaehlt={angabenGewaehlt || undefined}
           >
             {head.author && <span>{head.author}</span>}

@@ -229,6 +229,26 @@ export function chartHead(song: Pick<SetlistSong, 'title' | 'author' | 'chordpro
   };
 }
 
+/**
+ * Die kräftigen Teile der Infozeile im Kopf: „Tonart G · Kapo 2 (F) · Takt 4/4 · 72 BPM“ (ohne Autor). EINE Stelle für
+ * das Blatt und die Vorschau im Fenster „Größen und Farben“ (OS4).
+ */
+export function kopfAngaben(
+  song: Pick<SetlistSong, 'targetKey' | 'originalKey' | 'timeSig' | 'bpm'>,
+  opts: Pick<ChordPdfOptions, 'displayKey' | 'kapo' | 'flat'>,
+): string[] {
+  const { displayKey, kapo = 0, flat = false } = opts;
+  const headKey = displayKey || song.targetKey || song.originalKey || '';
+  const teile: string[] = [];
+  if (headKey) teile.push(`Tonart ${headKey}`);
+  // Mit Kapo steht die KLINGENDE Tonart oben, die Akkorde aber gegriffen – der Kopf nennt deshalb beides (OS5):
+  // „Tonart G · Kapo 2 (F)“. Ein Teil mehr in derselben Zeile – kein Zeilenvorschub mehr (`kopfHoehe.test.ts`).
+  if (headKey && kapo > 0) teile.push(`Kapo ${kapo} (${transposeChord(headKey, -kapo, flat)})`);
+  if (song.timeSig) teile.push(`Takt ${song.timeSig}`);
+  if (song.bpm) teile.push(`${song.bpm} BPM`);
+  return teile;
+}
+
 /** Kleinste Titelschrift als Anteil der vollen – darunter wird der Titel mit „…“ gekürzt. */
 export const TITEL_MIN_ANTEIL = 0.6;
 
@@ -286,7 +306,6 @@ export function generateChordPdf(
     lyricsOnly = false,
     flat = false,
     sectionSemitones,
-    displayKey,
     logo,
     rolle = false,
     eigenerAblauf = 'text',
@@ -442,14 +461,7 @@ export function generateChordPdf(
   const sections =
     eigenerAblauf === 'gesungen' ? imFlow.teile : teileImFlow(abschnitte, undefined).teile;
 
-  const headKey = displayKey || song.targetKey || song.originalKey || '';
-  const infoTeile: string[] = [];
-  if (headKey) infoTeile.push(`Tonart ${headKey}`);
-  // Mit Kapo steht die KLINGENDE Tonart oben, die Akkorde aber gegriffen – der Kopf nennt deshalb beides (OS5):
-  // „Tonart G · Kapo 2 (F)“. Ein Teil mehr in derselben Zeile – kein Zeilenvorschub mehr (`kopfHoehe.test.ts`).
-  if (headKey && kapo > 0) infoTeile.push(`Kapo ${kapo} (${transposeChord(headKey, -kapo, flat)})`);
-  if (song.timeSig) infoTeile.push(`Takt ${song.timeSig}`);
-  if (song.bpm) infoTeile.push(`${song.bpm} BPM`);
+  const infoTeile = kopfAngaben(song, opts);
 
   // Rechts bleibt das Logo frei – der Wegweiser kann mehrzeilig werden.
   const kopfRechts = PAGE_W - MARGIN - (logo ? 22 : 0);

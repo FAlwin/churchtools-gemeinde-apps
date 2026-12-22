@@ -149,8 +149,12 @@ export function setLsVersion(
  */
 export function entferneVersioned(base: string, songId: number, versionKey: string): void {
   setLsVersion(base, songId, versionKey, null);
+  // Auch im Konto entfernen – die alten Schlüssel passen auf `SETTINGS_KEY_RE`, der Abgleich holte sie sonst zurück.
   for (const k of versionKeyCandidates(base, songId, versionKey).slice(1))
-    if (localStorage.getItem(k) !== null) lokalSchreiben(k, null);
+    if (localStorage.getItem(k) !== null) {
+      lokalSchreiben(k, null);
+      pushSetting(k, null);
+    }
 }
 
 /**

@@ -134,8 +134,17 @@ describe('blattStil – Größen (OS4)', () => {
     expect(wirksameGroessen(20, w)).toEqual({ titel: 19.2 }); // 32 × 0,6 pt
   });
 
-  it('Grenzen 10–48', () => {
-    expect(gezeigteGroesse('titel', 40, { groessen: { titel: 20 } })).toBe(48);
+  it('+ und wieder −: die alte Formel gilt wieder (kein eigener pt-Wert, alter Lage-Stempel)', () => {
+    for (const schrift of [12, 14, 20, 26, 40])
+      for (const art of ['titel', 'angaben', 'teil', 'akkorde'] as const) {
+        let w = groesseSetzen({}, art, groessenSchritt(art, schrift, {}, 1));
+        w = groesseSetzen(w, art, groessenSchritt(art, schrift, w, -1));
+        expect(wirksameGroessen(schrift, w)).toBeUndefined();
+      }
+  });
+
+  it('Grenzen 10–60', () => {
+    expect(gezeigteGroesse('titel', 40, { groessen: { titel: 30 } })).toBe(60);
     expect(groessenSchritt('akkorde', 12, { groessen: { akkorde: -2 } }, -1)).toBe(-2);
   });
 });

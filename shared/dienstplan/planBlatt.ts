@@ -2,18 +2,19 @@
  * **Das Plan-Blatt** (Bauplan E8-2/E8-4, Entwürfe `e8-teilen.html`, `e8-4-ansichten.html`) – was aus „Planen“ aufs geteilte
  * PDF kommt: **was** (der ganze Plan mit je einem Abschnitt je Gruppe, oder nur eine Gruppe, z. B. für den Gruppenchat) in
  * welcher **Ansicht** (Knöpfe „Termine“ · „Personen“ · „Je Person“): „Termine“ = Termine × Dienste (je Gruppe eine Tabelle),
- * „Personen“ = Personen × Termine (E8-4b: eine Tabelle über alle gewählten Gruppen, je Eingeteilter eine Zeile, je nicht
- * abgesagtem Termin eine Spalte, höchstens acht Termine je Tabelle) und „Je Person“ (E8-4c: je Eingeteilter ein Abschnitt
- * mit seinen Terminen, auf einer eigenen Seite oder alle untereinander). Gezählt wird in beiden Personen-Ansichten mit
- * `werWieOft`, abgesagte Termine fehlen in beiden (`personenTermine`) – nichts nachgebaut. Geteilt werden die
- * Termine und Gruppen, die „Planen“ gerade zeigt; Entwürfe stehen nicht im Plan, aufs Blatt kommt also nur Gesendetes. Gezeichnet wird in `ui/teilen/planBlattPdf.ts` – mit
- * denselben Zellen wie das Termin-Blatt (`terminBlatt.ts`).
+ * „Personen“ = wie am Bildschirm, je Monat eine Seite mit einem Block je Dienst (E8-5, gerechnet in `planPersonen.ts`) und
+ * „Je Person“ (E8-4c: je Eingeteilter ein Abschnitt mit seinen Terminen, auf einer eigenen Seite oder alle untereinander,
+ * gezählt mit `werWieOft`). Abgesagte Termine fehlen in beiden Personen-Ansichten (`personenTermine`). Geteilt werden die
+ * Termine und Gruppen, die „Planen“ gerade zeigt; Entwürfe stehen nicht im Plan, aufs Blatt kommt also nur Gesendetes.
+ * Gezeichnet wird in `ui/teilen/planBlattPdf.ts`.
  */
 import { datumText, MONATE, tagKurz, tagMonat, tagPunkt } from '../ct/datum';
 import type { Lauf, Zelle } from '../ct/terminBlatt';
 import { zaehleFrei } from './platzNachEntwurf';
 import { gruppenName, type Plan, type PlanGruppe, type PlanPlatz, type PlanSpalte } from './plan';
-import { hatReihenfolge, sortiereNachListe, tagsFuer, type Personenliste } from './personenliste';
+import type { PersonenDaten } from './personenDaten';
+import { sortiereNachListe, type Personenliste } from './personenliste';
+import { personenSeiten, type PersonenSeite } from './planPersonen';
 import { werWieOft, type Einsatz, type PersonEinsaetze } from './werWieOft';
 
 /** Die Ansichten des Blatts: „Termine“ (Termine × Dienste), „Personen“ (Personen × Termine) und „Je Person“ (E8-4c). */
@@ -30,24 +31,31 @@ export type PlanBlattWas =
 
 /**
  * Die Wahl im Fenster „Plan teilen“: **was** (erste Reihe) in welcher **Ansicht** (zweite Reihe); bei „Je Person“ dazu die
- * **Seiten** (dritte Reihe) – sie bleiben Teil der Wahl, auch wenn gerade eine andere Ansicht steht.
+ * **Seiten** (dritte Reihe), bei „Personen“ der Schalter „Abwesenheiten zeigen“ – beide bleiben Teil der Wahl, auch wenn
+ * gerade eine andere Ansicht steht.
  */
-export type PlanBlattWahl = PlanBlattWas & { ansicht: PlanBlattAnsicht; seiten: PlanBlattSeiten };
+export type PlanBlattWahl = PlanBlattWas & {
+  ansicht: PlanBlattAnsicht;
+  seiten: PlanBlattSeiten;
+  abwesenheiten: boolean;
+};
 
 export const PLAN_BLATT_STANDARD: PlanBlattWahl = {
   was: 'plan',
   ansicht: 'termine',
   seiten: 'seite',
+  abwesenheiten: true,
 };
 
-/** Der Hinweis, wenn in den Personen-Ansichten niemand eingeteilt ist – eine Stelle für beide. */
+/** Der Hinweis, wenn in „Je Person“ niemand eingeteilt ist. */
 const NIEMAND_EINGETEILT = 'In diesem Zeitraum ist niemand eingeteilt.';
 
 /**
  * **Die gemerkte Wahl lesen** (`leseImGeraet`): nur bekannte Formen, sonst der ganze Plan. Bis E8-2 stand dort
  * `{ art: 'plan' | 'gruppe' | 'suchen', gruppe }` – `plan` und `gruppe` (mit der Gruppe) werden übernommen, „Wir suchen
  * noch …“ gibt es nicht mehr und wird zum ganzen Plan. Die Ansicht: `personen` und `person` bleiben, alles andere ist
- * „Termine“; die Seiten: `alle` bleibt, alles andere (auch fehlend, ältere Wahl) ist `seite`.
+ * „Termine“; die Seiten: `alle` bleibt, alles andere (auch fehlend, ältere Wahl) ist `seite`. „Abwesenheiten zeigen“ ist
+ * an, solange nicht ausdrücklich „aus“ gemerkt ist.
  */
 export function planBlattWahlAus(roh: unknown): PlanBlattWahl {
   const r = (roh && typeof roh === 'object' ? roh : {}) as {
@@ -56,14 +64,16 @@ export function planBlattWahlAus(roh: unknown): PlanBlattWahl {
     gruppe?: unknown;
     ansicht?: unknown;
     seiten?: unknown;
+    abwesenheiten?: unknown;
   };
   const was = r.was ?? r.art;
   const ansicht: PlanBlattAnsicht =
     r.ansicht === 'personen' || r.ansicht === 'person' ? r.ansicht : 'termine';
   const seiten: PlanBlattSeiten = r.seiten === 'alle' ? 'alle' : 'seite';
+  const abwesenheiten = r.abwesenheiten !== false;
   if (was === 'gruppe' && (typeof r.gruppe === 'number' || r.gruppe === null))
-    return { was: 'gruppe', gruppe: r.gruppe, ansicht, seiten };
-  return { ...PLAN_BLATT_STANDARD, ansicht, seiten };
+    return { was: 'gruppe', gruppe: r.gruppe, ansicht, seiten, abwesenheiten };
+  return { ...PLAN_BLATT_STANDARD, ansicht, seiten, abwesenheiten };
 }
 
 export interface PlanBlattQuelle {
@@ -75,11 +85,12 @@ export interface PlanBlattQuelle {
   gemeinde: string | null;
   app: string;
   stand: string;
-  /**
-   * Die Personenlisten je Dienstgruppe (ID, PL-1): „Personen“ druckt Tags hinter dem Namen; bei „Eine Gruppe“ gilt die
-   * gespeicherte Reihenfolge. Ohne Angabe oder ohne Liste der Gruppe ist alles wie bisher.
-   */
+  /** Die Personenlisten je Dienstgruppe (ID, PL-1): „Personen“ nimmt daraus Reihenfolge, Tags und Pause. */
   personenlisten?: ReadonlyMap<number, Personenliste>;
+  /** „Personen“: Mitglieder und Abwesenheiten der CT-Gruppen (`ladePersonen`). Ohne: nur Eingeteilte. */
+  personenDaten?: PersonenDaten;
+  /** „Personen“: die Farbe eines Dienstes, dieselbe wie am Bildschirm. */
+  farbe?: (dienstId: number) => number;
 }
 
 export interface PlanBlattAbschnitt {
@@ -87,8 +98,6 @@ export interface PlanBlattAbschnitt {
   titel: string | null;
   kopf: string[];
   zeilen: Zelle[][];
-  /** „Personen“: die erste Spalte ist der Name, die letzte die schmale Summe (`planSpalten`). */
-  personen?: true;
   /** „Je Person“: Datum · Uhrzeit · Termin · Dienst (`planSpalten`); der Titel ist der Name. */
   person?: true;
   /** Grauer Text hinter dem Titel im Band („8 Dienste“). */
@@ -107,6 +116,10 @@ export interface PlanBlatt {
   stand: string;
   quer: boolean;
   abschnitte: PlanBlattAbschnitt[];
+  /** „Personen“: die Monatsseiten statt `abschnitte`. */
+  personen?: PersonenSeite[];
+  /** „Personen“: ob Abwesenheiten schraffiert sind (dann steht sie in der Legende). */
+  mitAbwesenheiten?: boolean;
   /** Statt einer leeren Tabelle. */
   leer: string | null;
   dateiname: string;
@@ -178,108 +191,6 @@ function gruppenAbschnitt(
 }
 
 /**
- * Höchstens so viele Termine je Tabelle der Ansicht „Personen × Termine“ – darüber wird in Blöcke geteilt. Bei zehn
- * stießen auf A4 quer die Köpfe mit Uhrzeit („SO, 13.12. 18:00“) aneinander (Probe 19.11.2026); bei acht bleiben je
- * Termin gut 25 mm.
- */
-export const PERSONEN_TERMINE_MAX = 8;
-
-/**
- * Die Termin-Köpfe der Personen-Tabelle: „So, 06.12.“; kommt derselbe Tag in DIESER Tabelle mehrfach vor, steht bei diesen
- * Spalten die Uhrzeit dahinter („So, 06.12. 18:00“). Der Kopf ist einzeilig – kein Terminname.
- */
-function personenKoepfe(plan: Plan, spalten: readonly number[]): string[] {
-  const proTag = new Map<string, number>();
-  for (const i of spalten)
-    proTag.set(plan.spalten[i].tag, (proTag.get(plan.spalten[i].tag) ?? 0) + 1);
-  return spalten.map((i) => {
-    const s = plan.spalten[i];
-    return (proTag.get(s.tag) ?? 0) > 1 ? `${tagKurz(s.tag)} ${s.uhrzeit}` : tagKurz(s.tag);
-  });
-}
-
-/** Die Zelle einer Person an einem Termin: ihre Dienste mit „, “, angefragte wie in `dienstZelle` grau; sonst leer. */
-function personenZelle(p: PersonEinsaetze, spalte: PlanSpalte): Zelle {
-  const teile = p.einsaetze
-    .filter((e) => e.spalte === spalte)
-    .map((e): Lauf[] =>
-      e.zugesagt
-        ? [{ text: e.dienst }]
-        : [{ text: e.dienst }, { text: ' (angefragt)', stil: 'grau' }],
-    );
-  const laeufe = teile.flatMap((t, i) => (i === 0 ? t : [{ text: ', ' }, ...t]));
-  return { absaetze: [{ laeufe }] };
-}
-
-/**
- * **Die Tags einer Person im PDF** („Begleitung, Leitung“): die Tags, die sie in den **gezeigten** Diensten (denen ihrer
- * Einsätze in dieser Tabelle) hat – mit dem Namen ausgeschrieben. Gilt ein Tag nur für einen Teil dieser Dienste, steht der
- * Dienst dahinter („Einweisung (Ton)“). Tags verschiedener Dienstgruppen mit demselben Namen zählen als einer. Leer ohne Tags.
- */
-function tagsText(
-  p: PersonEinsaetze,
-  listen: ReadonlyMap<number, Personenliste> | undefined,
-): string {
-  if (p.personId === null || !listen) return '';
-  const dienste = new Map<number, { name: string; gruppeId: number | null }>();
-  for (const e of p.einsaetze)
-    if (!dienste.has(e.dienstId)) dienste.set(e.dienstId, { name: e.dienst, gruppeId: e.gruppeId });
-  const gelten = new Map<string, Set<number>>(); // Tag-Name → Dienste, in denen er gilt
-  for (const [dienstId, d] of dienste) {
-    const liste = d.gruppeId === null ? undefined : listen.get(d.gruppeId);
-    for (const t of tagsFuer(liste, dienstId, p.personId)) {
-      const da = gelten.get(t.name) ?? new Set<number>();
-      da.add(dienstId);
-      gelten.set(t.name, da);
-    }
-  }
-  return [...gelten]
-    .map(([name, ids]) =>
-      ids.size === dienste.size
-        ? name
-        : `${name} (${[...ids].map((id) => dienste.get(id)?.name ?? '').join(', ')})`,
-    )
-    .join(', ');
-}
-
-/** Der Name in der ersten Spalte: fett, dahinter grau die Tags (`tagsText`) – wie „Clara Dyck · Begleitung, Leitung“. */
-function personenNameZelle(
-  p: PersonEinsaetze,
-  listen: ReadonlyMap<number, Personenliste> | undefined,
-): Zelle {
-  const tags = tagsText(p, listen);
-  const laeufe: Lauf[] = [{ text: p.name, stil: 'fett' }];
-  if (tags !== '') laeufe.push({ text: ` · ${tags}`, stil: 'grau' });
-  return { absaetze: [{ laeufe }] };
-}
-
-/**
- * Eine Personen-Tabelle für höchstens acht Termine; `null`, wenn in ihnen niemand eingeteilt ist. `ordnung`: die
- * Personenliste, nach der die Zeilen stehen (nur „Eine Gruppe“) – sonst alphabetisch.
- */
-function personenAbschnitt(
-  plan: Plan,
-  spalten: readonly number[],
-  gruppen: readonly PlanGruppe[],
-  titel: string | null,
-  q: { listen?: ReadonlyMap<number, Personenliste>; ordnung?: Personenliste },
-): PlanBlattAbschnitt | null {
-  // Die Zählung ist die der „Auswertung“ (`werWieOft`, hier ohne Entwürfe) – hier nur auf die Termine dieser Tabelle begrenzt.
-  const personen = eingeteilte(plan, spalten, gruppen, q.ordnung);
-  if (personen.length === 0) return null;
-  return {
-    titel,
-    personen: true,
-    kopf: ['Person', ...personenKoepfe(plan, spalten), 'Dienste'],
-    zeilen: personen.map((p) => [
-      personenNameZelle(p, q.listen),
-      ...spalten.map((i) => personenZelle(p, plan.spalten[i])),
-      { absaetze: [{ laeufe: [{ text: String(p.einsaetze.length) }] }] },
-    ]),
-  };
-}
-
-/**
  * Die Termine der Personen-Ansichten („Personen“ und „Je Person“): die gezeigten ohne abgesagte. **Die eine Stelle für
  * diese Regel.** Spalten sind nach Zeit sortiert (`planAus`).
  */
@@ -287,18 +198,14 @@ function personenTermine(q: PlanBlattQuelle): number[] {
   return q.spalten.filter((i) => !q.plan.spalten[i].abgesagt);
 }
 
-/**
- * Die Eingeteilten in den gegebenen Terminen und Gruppen – gezählt von `werWieOft`, alphabetisch („deutsch“ sortiert) –
- * oder in der Reihenfolge der Personenliste (`ordnung`, `sortiereNachListe`: wer dort fehlt, danach alphabetisch).
- */
+/** „Je Person“: die Eingeteilten in den gegebenen Terminen und Gruppen – gezählt von `werWieOft`, alphabetisch. */
 function eingeteilte(
   plan: Plan,
   spalten: readonly number[],
   gruppen: readonly PlanGruppe[],
-  ordnung?: Personenliste,
 ): PersonEinsaetze[] {
   const { personen } = werWieOft(plan, { spalten: [...spalten], gruppen });
-  return sortiereNachListe(ordnung, personen);
+  return sortiereNachListe(undefined, personen); // ohne Liste: „deutsch“ alphabetisch
 }
 
 /** „Je Person“: ein Abschnitt mit den Terminen einer Person – ein Termin eine Zeile, mehrere Dienste darin untereinander. */
@@ -361,37 +268,23 @@ export function planBlatt(q: PlanBlattQuelle, wahl: PlanBlattWahl): PlanBlatt {
     };
   }
   if (wahl.ansicht === 'personen') {
-    // Abgesagte Termine gibt es in dieser Ansicht nicht.
-    const termine = personenTermine(q);
-    // Die Reihenfolge der Personenliste nur bei „Eine Gruppe“ – beim ganzen Plan gehören die Personen mehreren Listen an,
-    // dort bleibt es alphabetisch (die Tags stehen trotzdem dahinter).
-    const ordnung =
-      wahl.was === 'gruppe' &&
-      wahl.gruppe !== null &&
-      hatReihenfolge(q.personenlisten?.get(wahl.gruppe))
-        ? q.personenlisten?.get(wahl.gruppe)
-        : undefined;
-    const bloecke: number[][] = [];
-    for (let k = 0; k < termine.length; k += PERSONEN_TERMINE_MAX)
-      bloecke.push(termine.slice(k, k + PERSONEN_TERMINE_MAX));
-    const tabellen = bloecke.flatMap((b) => {
-      const tage = b.map((i) => q.plan.spalten[i].tag);
-      const a = personenAbschnitt(
-        q.plan,
-        b,
-        gruppen,
-        bloecke.length > 1 ? spanneLang(tage[0], tage[tage.length - 1]) : null,
-        { listen: q.personenlisten, ordnung },
-      );
-      return a ? [a] : [];
+    const personen = personenSeiten({
+      plan: q.plan,
+      spalten: personenTermine(q), // abgesagte Termine gibt es in dieser Ansicht nicht
+      gruppen,
+      daten: q.personenDaten ?? new Map(),
+      personenlisten: q.personenlisten,
+      farbe: q.farbe ?? (() => 0),
+      abwesenheiten: wahl.abwesenheiten,
     });
     return {
       ...kopf,
-      untertitel: untertitel ? `${untertitel} · Personen × Termine` : '',
       titel: dienstTitel,
-      quer: tabellen.some((a) => a.kopf.length >= QUER_AB),
-      abschnitte: tabellen,
-      leer: tabellen.length > 0 ? null : NIEMAND_EINGETEILT,
+      quer: true,
+      abschnitte: [],
+      personen,
+      mitAbwesenheiten: wahl.abwesenheiten,
+      leer: personen.length > 0 ? null : 'In diesem Zeitraum sind keine Dienste vorgesehen.',
       dateiname: `${dienstTitel} Personen ${datei}`.trim(),
     };
   }

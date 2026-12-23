@@ -304,3 +304,20 @@ export function taktRaster(
     schlaegeProTakt: gezaehlteSchlaegeProTakt(timeSig, zaehlweise),
   };
 }
+
+/**
+ * **Betonung je gezähltem Schlag** (K3): 2 betont, 1 normal, 0 stumm. Sie wird nicht gespeichert und gilt für das
+ * Lied und die Zählweise, für die sie eingestellt wurde. Der Vorzähler zählt immer hörbar durch.
+ */
+export type Betonung = 0 | 1 | 2;
+
+/** Vorgabe: die Eins betont, alles andere normal. Passt das Muster nicht zur Taktlänge, gilt ebenfalls die Vorgabe. */
+export function betonungenFuer(muster: readonly Betonung[] | null, schlaege: number): Betonung[] {
+  if (muster && muster.length === schlaege) return [...muster];
+  return Array.from({ length: schlaege }, (_, i) => (i === 0 ? 2 : 1));
+}
+
+/** Ein Tipp auf den Schlag: betont → normal → stumm → betont. */
+export function naechsteBetonung(b: Betonung): Betonung {
+  return b === 2 ? 1 : b === 1 ? 0 : 2;
+}

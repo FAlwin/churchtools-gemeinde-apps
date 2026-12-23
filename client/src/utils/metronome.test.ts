@@ -21,6 +21,8 @@ import {
   taktRaster,
   taktartTeile,
   wirksameZaehlweise,
+  betonungenFuer,
+  naechsteBetonung,
 } from './metronome';
 
 /**
@@ -442,5 +444,17 @@ describe('taktRaster – keine unmögliche Unterteilung klickt weiter', () => {
       unterteilung: 'schlag',
       klicksProSchlag: 1,
     });
+  });
+});
+
+describe('Betonung je Schlag (K3)', () => {
+  it('Vorgabe: die Eins betont; ein Muster falscher Länge zählt nicht', () => {
+    expect(betonungenFuer(null, 3)).toEqual([2, 1, 1]);
+    expect(betonungenFuer([0, 0], 3)).toEqual([2, 1, 1]);
+    expect(betonungenFuer([1, 2, 0], 3)).toEqual([1, 2, 0]);
+  });
+
+  it('ein Tipp läuft betont → normal → stumm → betont', () => {
+    expect([2, 1, 0].map((b) => naechsteBetonung(b as 0 | 1 | 2))).toEqual([1, 0, 2]);
   });
 });

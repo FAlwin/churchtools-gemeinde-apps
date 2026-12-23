@@ -7,7 +7,9 @@ import {
   einzaehlStart,
   erstesSchlagAb,
   isAccent,
+  type Betonung,
 } from '../utils/metronome';
+import type { Schlag } from '../utils/schlagAnzeige';
 
 /**
  * Der hörbare Klick (#145 Folge-Wunsch) – geplant auf der **Audio-Uhr**, nicht auf dem Bildtakt.
@@ -63,6 +65,12 @@ interface UseMetronomeArgs {
    * keins" – dann beginnt der Klick bei sich selbst.
    */
   taktStartMs: number | null;
+  /** Betonung je Schlag (K3) – gilt ab dem Ende des Vorzählers. `null` = Vorgabe. */
+  betonungen?: readonly Betonung[] | null;
+  /** Lautstärke als Faktor auf die eingebauten Pegel (1 = wie bisher). */
+  pegel?: number;
+  /** Meldet jeden Schlag, wenn er erklingt (für die Anzeigen), und `null`, wenn der Klick endet. */
+  onSchlag?: (schlag: Omit<Schlag, 'blitz'> | null, bpm: number) => void;
   /** Wird gerufen, wenn der Klick von selbst endet (Einzählen fertig) – die Anzeige zieht nach. */
   onEnde?: () => void;
 }
@@ -91,6 +99,9 @@ export function useMetronome({
   klicksProSchlag,
   taktStartMs,
   onEnde,
+  betonungen = null,
+  pegel = 1,
+  onSchlag,
 }: UseMetronomeArgs): void {
   // Der Rückruf darf sich ändern, ohne den laufenden Takt neu aufzubauen.
   const endeRef = useRef(onEnde);
@@ -100,6 +111,17 @@ export function useMetronome({
   takteRef.current = vorzaehlTakte;
   const teilerRef = useRef(klicksProSchlag);
   teilerRef.current = klicksProSchlag;
+  const betonungRef = useRef(betonungen);
+  betonungRef.current = betonungen;
+  const pegelRef = useRef(pegel);
+  pegelRef.current = pegel;
+  const schlagRef = useRef(onSchlag);
+  schlagRef.current = onSchlag;
+  /** Gemeinsamer Ausgang des laufenden Klicks – die Lautstärke wirkt sofort, ohne Neustart. */
+  const ausgang = useRef<GainNode | null>(null);
+  useEffect(() => {
+    if (ausgang.current) ausgang.current.gain.value = pegel;
+  }, [pegel]);
   /** Ist in diesem Lauf schon eingezählt? Nur „aus“ und ein neuer Modus setzen es zurück. */
   const eingezaehlt = useRef(false);
   const modusZuvor = useRef<KlickModus>('aus');
@@ -108,13 +130,14 @@ export function useMetronome({
 
   /** Einen einzelnen Klick zur Zeit `zeit` (Audio-Uhr) einplanen. */
   const klick = useCallback((ctx: AudioContext, zeit: number, art: 'eins' | 'schlag' | 'sub') => {
+    if (!ausgang.current) return;
     const ton = ctx.createOscillator();
     const huelle = ctx.createGain();
     ton.frequency.value = { eins: 1600, schlag: 800, sub: 1100 }[art];
     // Sehr kurzer Ausklang statt hartem Abschalten – sonst knackt es.
     huelle.gain.setValueAtTime({ eins: 0.5, schlag: 0.3, sub: 0.1 }[art], zeit);
     huelle.gain.exponentialRampToValueAtTime(0.001, zeit + KLICK_S);
-    ton.connect(huelle).connect(ctx.destination);
+    ton.connect(huelle).connect(ausgang.current);
     ton.start(zeit);
     ton.stop(zeit + KLICK_S);
   }, []);
@@ -135,6 +158,12 @@ export function useMetronome({
     const ctx = new Ctx();
     // iOS/Safari starten angehalten; der Tipp auf den Schalter ist die nötige Berührung.
     void ctx.resume();
+    const master = ctx.createGain();
+    master.gain.value = pegelRef.current;
+    master.connect(ctx.destination);
+    ausgang.current = master;
+    /** Eingeplante Schläge, die noch nicht erklungen sind – die Anzeige folgt dem Ton, nicht der Planung. */
+    const wartend: { zeit: number; schlag: Omit<Schlag, 'blitz'> }[] = [];
 
     const proTakt = schlaegeProTakt;
 
@@ -159,8 +188,17 @@ export function useMetronome({
     let naechster = ersterSchlag; // Index des nächsten noch NICHT eingeplanten Schlags
     let beendet = false;
 
+    const anzeigen = () => {
+      while (wartend.length && wartend[0].zeit <= ctx.currentTime) {
+        // Erst herausnehmen, dann melden: `?.()` wertet ohne Empfänger auch das Argument nicht aus (Endlosschleife).
+        const { schlag } = wartend.shift()!;
+        schlagRef.current?.(schlag, bpm);
+      }
+    };
+
     const planen = () => {
       if (beendet) return;
+      anzeigen();
       while (rasterNull + beatTimeSec(naechster, bpm) < ctx.currentTime + VORLAUF_S) {
         if (
           countInDone(
@@ -172,18 +210,32 @@ export function useMetronome({
           )
         ) {
           beendet = true;
+          schlagRef.current?.(null, bpm);
           endeRef.current?.();
           return;
         }
         const zeit = (schlag: number) =>
           Math.max(ctx.currentTime, rasterNull + beatTimeSec(schlag, bpm));
-        klick(ctx, zeit(naechster), isAccent(naechster, proTakt) ? 'eins' : 'schlag');
+        const imTakt = naechster % proTakt;
+        const vor = naechster < vorzaehlEnde;
+        // Im Vorzähler zählt immer die Eins betont und alles hörbar; danach gilt das eigene Muster.
+        const betonung = vor
+          ? isAccent(naechster, proTakt)
+            ? 2
+            : 1
+          : (betonungRef.current?.[imTakt] ?? (imTakt === 0 ? 2 : 1));
+        if (betonung > 0) klick(ctx, zeit(naechster), betonung === 2 ? 'eins' : 'schlag');
+        wartend.push({
+          zeit: zeit(naechster),
+          schlag: { nr: naechster - ersterSchlag, imTakt, schlaege: proTakt, vor },
+        });
         // Zwischenklicks erst NACH dem Vorzähler – dort zählt man ganze Schläge. Aus dem Index gerechnet, nicht
         // aufsummiert: Der nächste Schlag liegt exakt im Raster, der Übergang hat keine Lücke und keinen Doppelschlag.
         if (naechster >= vorzaehlEnde) {
           eingezaehlt.current = true;
           const teile = teilerRef.current;
-          for (let i = 1; i < teile; i++) klick(ctx, zeit(naechster + i / teile), 'sub');
+          for (let i = 1; betonung > 0 && i < teile; i++)
+            klick(ctx, zeit(naechster + i / teile), 'sub');
         }
         naechster++;
       }
@@ -194,6 +246,8 @@ export function useMetronome({
     return () => {
       beendet = true;
       window.clearInterval(timer);
+      ausgang.current = null;
+      schlagRef.current?.(null, bpm);
       // Schließen statt nur anhalten: Ein offener AudioContext hält auf manchen Geräten die
       // Audio-Einheit wach und kostet Strom. Bereits eingeplante Klicks verstummen dabei.
       void ctx.close();

@@ -1,9 +1,29 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import type { SongSettings } from '../utils/chartSettings';
-import { taktRaster } from '../utils/metronome';
+import { betonungenFuer, taktRaster, type Betonung } from '../utils/metronome';
+import { getKlickLaut, KLICK_LAUT_VORGABE, setKlickLaut } from '../utils/devicePrefs';
+import { schlagMelden } from '../utils/schlagAnzeige';
 import { vorzaehlerAbonnieren, vorzaehlTakte } from '../utils/vorzaehler';
 import { useMetronome, type KlickModus } from './useMetronome';
+
+/** So lange muss das Tempo still stehen, bis Puls und Klick es übernehmen (beim Drehen am Rad). */
+export const TEMPO_RUHE_MS = 200;
+
+/** `wert` erst nach kurzer Ruhe weitergeben; ändert sich `sofort` (Lied, Zählweise), gilt er gleich. */
+function useRuhig<T>(wert: T, sofort: string, warten: boolean): T {
+  const [ruhig, setRuhig] = useState({ wert, sofort });
+  const gleich = !warten || ruhig.sofort !== sofort;
+  useEffect(() => {
+    if (gleich) {
+      setRuhig((b) => (b.wert === wert && b.sofort === sofort ? b : { wert, sofort }));
+      return;
+    }
+    const t = window.setTimeout(() => setRuhig({ wert, sofort }), TEMPO_RUHE_MS);
+    return () => window.clearTimeout(t);
+  }, [wert, sofort, gleich]);
+  return gleich ? wert : ruhig.wert;
+}
 
 /**
  * Tempo, Puls und Klick des Liedblatts (#145) – aus `ChordChart.tsx` herausgelöst (#465), unverändert.
@@ -21,7 +41,15 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
    * antippt, soll es erst hören und dann speichern. Läge er im Menü, klänge der Klick weiter im
    * alten Tempo, während das Menü ein neues anzeigt.
    */
-  const [tempoWert, setTempoWert] = useState<number | null>(null);
+  const [tempoWert, setTempoRoh] = useState<number | null>(null);
+  /**
+   * „Folgt dem Ablauf“ (K4): an = beim Liedwechsel gilt das Tempo des neuen Lieds. Bewusst nicht gemerkt – ein
+   * vergessenes „Aus“ ließe am nächsten Sonntag still im falschen Tempo klicken.
+   */
+  const [folgt, setFolgtRoh] = useState(true);
+  const [blitz, setBlitz] = useState(false);
+  const [lautstaerke, setLautRoh] = useState(getKlickLaut);
+  const [betonung, setBetonungRoh] = useState<{ fuer: string; muster: Betonung[] } | null>(null);
 
   /**
    * Wirksames Tempo: das eingestellte, sonst das aus ChurchTools. Steht EINMAL hier und wird von
@@ -38,11 +66,18 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
    * Puls und Klick bekommen fertig das gezählte Tempo und die gezählte Taktlänge, statt jeder für
    * sich aus Taktart und Zählweise dasselbe abzuleiten.
    */
-  const { klickTempo, schlaegeProTakt, unterteilung, klicksProSchlag } = taktRaster(
+  const { schlaegeProTakt, unterteilung, klicksProSchlag } = taktRaster(
     wirksamesTempo,
     song.timeSig,
     set.zaehlweise,
     set.unterteilung,
+  );
+  /** Ändert sich das, beginnen Puls und Klick neu auf der Eins. */
+  const rasterFuer = `${song.id}|${schlaegeProTakt}|${set.zaehlweise}`;
+  // Gilt für das Lied und die Zählweise, für die es eingestellt wurde – sonst wieder die Vorgabe.
+  const betonungen = betonungenFuer(
+    betonung?.fuer === rasterFuer ? betonung.muster : null,
+    schlaegeProTakt,
   );
   const vorzaehler = useSyncExternalStore(vorzaehlerAbonnieren, vorzaehlTakte);
 
@@ -52,8 +87,15 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   useEffect(() => {
     if (liedZuvor.current === song.id) return;
     liedZuvor.current = song.id;
-    setTempoWert(null);
-  }, [song.id]);
+    if (folgt) setTempoRoh(null);
+  }, [song.id, folgt]);
+
+  /** „Zurücksetzen“ heißt immer „Tempo dieses Lieds“ – auch wenn gerade nicht gefolgt wird. */
+  const setTempoWert = (v: number | null) => setTempoRoh(v === null && !folgt ? song.bpm : v);
+  const setFolgt = (an: boolean) => {
+    setFolgtRoh(an);
+    setTempoRoh(an ? null : wirksamesTempo);
+  };
 
   /**
    * Nullpunkt des gemeinsamen Takt-Rasters, in `performance.now()`-Millisekunden.
@@ -68,23 +110,36 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
    */
   const [taktStart, setTaktStart] = useState<number | null>(null);
   const taktLaeuft = bpmPulse || klickModus !== 'aus';
-  const taktTempo = useRef(wirksamesTempo);
+  // Puls und Klick übernehmen ein gedrehtes Tempo erst, wenn es kurz stillsteht – sonst baute jede Raste den
+  // Klick neu auf und es ratterte. Ohne laufenden Takt und beim Liedwechsel gilt es sofort.
+  const ruhigesTempo = useRuhig(wirksamesTempo, rasterFuer, taktLaeuft);
+  const ruhigerKlick = taktRaster(
+    ruhigesTempo,
+    song.timeSig,
+    set.zaehlweise,
+    set.unterteilung,
+  ).klickTempo;
+  const taktMerkmal = `${ruhigesTempo}|${rasterFuer}`;
+  const taktZuvor = useRef(taktMerkmal);
   useEffect(() => {
     if (!taktLaeuft) {
       setTaktStart(null);
       return;
     }
     setTaktStart((bisher) =>
-      bisher === null || taktTempo.current !== wirksamesTempo ? performance.now() : bisher,
+      bisher === null || taktZuvor.current !== taktMerkmal ? performance.now() : bisher,
     );
-    taktTempo.current = wirksamesTempo;
-  }, [taktLaeuft, wirksamesTempo]);
+    taktZuvor.current = taktMerkmal;
+  }, [taktLaeuft, taktMerkmal]);
 
   // Hörbarer Klick auf der Audio-Uhr. Endet er von selbst (Einzählen fertig), zieht der Modus nach –
   // sonst stünde das Menü weiter auf „Einzählen", obwohl längst nichts mehr klingt.
   useMetronome({
-    bpm: klickTempo,
+    bpm: ruhigerKlick,
     schlaegeProTakt,
+    betonungen,
+    pegel: lautstaerke / KLICK_LAUT_VORGABE,
+    onSchlag: schlagMelden,
     modus: klickModus,
     vorzaehlTakte: vorzaehler,
     klicksProSchlag,
@@ -100,8 +155,19 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     tempoWert,
     setTempoWert,
     wirksamesTempo,
-    klickTempo,
+    klickTempo: ruhigerKlick,
     schlaegeProTakt,
+    betonungen,
+    setBetonungen: (muster: Betonung[]) => setBetonungRoh({ fuer: rasterFuer, muster }),
+    folgt,
+    setFolgt,
+    blitz,
+    setBlitz,
+    lautstaerke,
+    setLautstaerke: (prozent: number) => {
+      setLautRoh(prozent);
+      setKlickLaut(prozent);
+    },
     /** Die geltende Unterteilung (K2) – „schlag“, wenn die gewählte hier nicht aufgeht. */
     unterteilung,
     vorzaehler,

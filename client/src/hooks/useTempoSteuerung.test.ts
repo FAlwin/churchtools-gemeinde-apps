@@ -14,8 +14,12 @@ let uhr = 10;
 let zeiten: number[] = [];
 
 /** Audio-Uhr wie im Browser: Jeder neue Kontext fängt bei null an. */
+let kontexteGesamt = 0;
 class FakeAudioContext {
   private null = uhr;
+  constructor() {
+    kontexteGesamt++;
+  }
   get currentTime() {
     return uhr - this.null;
   }
@@ -66,5 +70,61 @@ describe('useTempoSteuerung – der Klick beginnt sofort', () => {
     // zweite ist Schlag 0 im Raster, der dritte einen Schlag (0,5 s) danach.
     expect(zeiten[1]).toBeLessThan(0.1);
     expect(zeiten[2]).toBeCloseTo(0.5, 2);
+  });
+});
+
+describe('useTempoSteuerung – Drehrad und „Folgt dem Ablauf“ (K3/K4)', () => {
+  const schritte = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      uhr += 0.025;
+      act(() => void vi.advanceTimersByTime(25));
+    }
+  };
+
+  it('20 schnelle Rasten bauen den Klick nur EINMAL neu auf', () => {
+    const { result } = renderHook(() => useTempoSteuerung(lied, DEFAULT_SETTINGS));
+    act(() => result.current.setKlickModus('dauerhaft'));
+    schritte(20);
+    const vorher = kontexteGesamt;
+    for (let i = 1; i <= 20; i++) {
+      act(() => result.current.setTempoWert(120 + i));
+      schritte(1);
+    }
+    expect(kontexteGesamt).toBe(vorher);
+    schritte(20);
+    // Neues Tempo und neues Raster kommen in zwei Durchläufen an – nicht in zwanzig.
+    expect(kontexteGesamt - vorher).toBeLessThanOrEqual(2);
+    expect(result.current.klickTempo).toBe(140);
+  });
+
+  it('folgt: das neue Lied bringt sein Tempo mit; aus: das Tempo bleibt, „Zurücksetzen“ holt das des Lieds', () => {
+    const zweites = { id: 2, bpm: 90, timeSig: '4/4' } as SetlistSong;
+    const { result, rerender } = renderHook(
+      (s: SetlistSong) => useTempoSteuerung(s, DEFAULT_SETTINGS),
+      {
+        initialProps: lied,
+      },
+    );
+    act(() => result.current.setFolgt(false));
+    rerender(zweites);
+    expect(result.current.wirksamesTempo).toBe(120);
+    act(() => result.current.setTempoWert(null));
+    expect(result.current.wirksamesTempo).toBe(90);
+    act(() => result.current.setFolgt(true));
+    rerender(lied);
+    expect(result.current.wirksamesTempo).toBe(120);
+  });
+
+  it('die Betonung gilt nur für das Lied, für das sie eingestellt wurde', () => {
+    const { result, rerender } = renderHook(
+      (s: SetlistSong) => useTempoSteuerung(s, DEFAULT_SETTINGS),
+      {
+        initialProps: lied,
+      },
+    );
+    act(() => result.current.setBetonungen([2, 0, 2, 0]));
+    expect(result.current.betonungen).toEqual([2, 0, 2, 0]);
+    rerender({ ...lied, id: 2 });
+    expect(result.current.betonungen).toEqual([2, 1, 1, 1]);
   });
 });

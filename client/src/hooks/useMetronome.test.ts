@@ -346,3 +346,62 @@ describe('useMetronome – Einzählen & los (K2)', () => {
     expect(zwischen().length).toBeGreaterThan(0);
   });
 });
+
+describe('useMetronome – Betonung und Anzeige (K3/K4)', () => {
+  type Extra = { betonungen?: (0 | 1 | 2)[]; pegel?: number; vorzaehlTakte?: number };
+  function mit(extra: Extra, teiler = 1) {
+    const gemeldet: ({ nr: number; imTakt: number; vor: boolean } | null)[] = [];
+    const hook = renderHook(
+      (p: Extra) =>
+        useMetronome({
+          bpm: 120,
+          schlaegeProTakt: 4,
+          modus: 'dauerhaft',
+          vorzaehlTakte: p.vorzaehlTakte ?? 0,
+          klicksProSchlag: teiler,
+          taktStartMs: null,
+          betonungen: p.betonungen,
+          pegel: p.pegel,
+          onSchlag: (s) => gemeldet.push(s),
+        }),
+      { initialProps: extra },
+    );
+    return { ...hook, gemeldet };
+  }
+
+  it('ein stummer Schlag bleibt samt Zwischenklicks still, zweimal betont klingt zweimal hoch', () => {
+    mit({ betonungen: [2, 0, 2, 1] }, 2);
+    laufen(1.8);
+    expect(geplant.slice(0, 6).map((g) => g.frequenz)).toEqual([1600, 1100, 1600, 1100, 800, 1100]);
+    expect(geplant.map((g) => Math.round(g.zeit * 100) / 100)).not.toContain(0.55);
+  });
+
+  it('der Vorzähler klickt auch auf stumm gestellten Schlägen', () => {
+    mit({ betonungen: [0, 0, 0, 0], vorzaehlTakte: 1 });
+    laufen(3.9);
+    expect(geplant.map((g) => g.frequenz)).toEqual([1600, 800, 800, 800]);
+  });
+
+  it('Betonung und Lautstärke wirken im laufenden Klick ohne Neustart', () => {
+    const { rerender } = mit({ betonungen: [2, 1, 1, 1], pegel: 1 });
+    laufen(0.5);
+    rerender({ betonungen: [1, 1, 1, 1], pegel: 0.5 });
+    laufen(0.5);
+    expect(geschlossen).toBe(0);
+  });
+
+  it('meldet jeden Schlag erst, wenn er erklingt – auch ohne Ton – und am Ende `null`', () => {
+    const { gemeldet, unmount } = mit({ betonungen: [2, 0, 1, 1], vorzaehlTakte: 1 });
+    laufen(2.6);
+    expect(gemeldet.map((s) => s && [s.imTakt, s.vor])).toEqual([
+      [0, true],
+      [1, true],
+      [2, true],
+      [3, true],
+      [0, false],
+      [1, false],
+    ]);
+    unmount();
+    expect(gemeldet.at(-1)).toBeNull();
+  });
+});

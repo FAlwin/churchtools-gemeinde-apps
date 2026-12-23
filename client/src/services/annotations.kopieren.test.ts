@@ -192,6 +192,7 @@ describe('anmerkungenKopieren – umgesetzt am Teil', () => {
     eigene: (k) => localStorage.getItem(k),
     praefix: P,
     umzug: null,
+    blatt: [P + '0', P + '1', P + '2'],
     ...over,
   });
 
@@ -258,5 +259,14 @@ describe('anmerkungenKopieren – umgesetzt am Teil', () => {
     const r = await anmerkungenKopieren([{ von: VON, nach: NACH }], 'dazu', undefined, werkzeug);
     r.zuruecknehmen();
     expect(localStorage.getItem(ANNO_LAGE_NS + NACH.slice(ANNO_DRAW_NS.length))).toBe(alteLage);
+  });
+
+  it('Ersetzen gilt dem ganzen Blatt: eigene Striche einer Seite, auf die nichts kommt, gehen auch', async () => {
+    localStorage.setItem(P + '0', 'EIGEN0');
+    localStorage.setItem(P + '2', 'EIGEN2');
+    await anmerkungenKopieren([], 'ersetzen', undefined, werkzeug, umgesetzt());
+    expect(localStorage.getItem(P + '0')).toBeNull();
+    expect(localStorage.getItem(P + '2')).toBeNull();
+    expect(localStorage.getItem(P + '1')).toBe('AM_TEIL');
   });
 });

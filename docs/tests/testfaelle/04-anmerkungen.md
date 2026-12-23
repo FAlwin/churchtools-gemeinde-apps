@@ -530,7 +530,10 @@ Seite. Im geteilten PDF stehen die Striche dort, wo das Liedblatt sie zeigt, jed
 5. Zurück auf **Akkorde & Text**: Dort stehen die Striche unverändert (die Quelle bleibt).
 6. **A+** zweimal (Striche wandern mit, TF-CHART-31), dann Lied-Menü › **Als PDF teilen** mit Anmerkungen: Im PDF stehen
    beide Striche bei ihrem Wort, gewachsen, und keiner zusätzlich an der alten Stelle.
-7. Aus einer **anderen Version** übernehmen: wie bisher eingepasst, Seite auf Seite, mit dem Hinweis aufs Lasso.
+7. Aus einer **anderen Version** übernehmen: wie bisher eingepasst, Seite auf Seite, mit dem Hinweis aufs Lasso. Ebenso
+   bei Strichen, die vor diesem Stand gemalt wurden: Das Fenster zeigt dann die Seitenliste.
+8. Ein Lied, dessen Zeilen mit Leerzeichen ausgerichtet sind (SongSelect) oder Silbentrenner haben: Der Kringel liegt
+   auch dort um sein Wort.
 
 <details><summary>Technisches</summary>
 
@@ -538,8 +541,9 @@ Seite. Im geteilten PDF stehen die Striche dort, wo das Liedblatt sie zeigt, jed
 - **Betrifft:** `client/src/hooks/useAnmerkungenUebernehmen.ts`, `client/src/utils/anmerkungenUebernehmen.ts`, `client/src/services/annotations.ts`, `client/src/utils/stricheImSatz.ts`, `client/src/utils/anmerkungsEbene.ts`, `ui/lied/strichGruppen.ts`, `ui/lied/chordPdf.ts`
 - **Automatisiert:** größtenteils – `e2e/chart-striche-am-teil.spec.ts` (Akkorde & Text → Nur Text: höher, mit Lage,
   Quelle unverändert), `strichGruppen.test.ts` (an jsPDFs gezeichnetem Wort, beide Richtungen, Luft der Akkorde),
-  `annotations.kopieren.test.ts` (Lage, verankerte Notizen nicht doppelt, Dazulegen im Satz, Umzug, Rückgängig samt
-  Lage), `anmerkungsEbene.test.ts` (PDF über den Leser: gewandert = alte Seite leer, einmal je Lied). Das PDF selbst und
+  `annotations.kopieren.test.ts` (Lage, verankerte Notizen nicht doppelt, Dazulegen im Satz, Umzug, Ersetzen fürs ganze
+  Blatt, Rückgängig samt Lage), `useAnmerkungenUebernehmen.test.ts` (nur mit Lage, Breite, Lesefehler, Meldungen),
+  `AnmerkungenUebernehmenFenster.test.tsx` (keine Seitenliste, Knopf frei), `anmerkungsEbene.test.ts` (PDF über den Leser: gewandert = alte Seite leer, einmal je Lied). Das PDF selbst und
   echte Finger bleiben von Hand.
 - **Historie:** OSN N7d-1 (23.12.2026, Entscheidung 3 zu N7)
 

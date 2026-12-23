@@ -155,34 +155,39 @@ function bleibt(q: StrichQuelle): Verschiebung {
   };
 }
 
-/** Die Luft aller Umbruch-Zeilen einer Zeile als [Stelle, Breite], nach der Stelle sortiert. */
-function luftDer(zeilen: readonly StrichZeile[]): [number, number][] {
+/**
+ * Die Textstellen aller Umbruch-Zeilen einer Zeile als [Stelle in der Zeile, Stelle im reinen Text], sortiert – `null`,
+ * wenn eine Umbruch-Zeile keine hat (Lagen vor N7d): dann rechnet `zeilenZiel` wie bisher, sonst verschöbe es alte Striche.
+ */
+function textStellenDer(zeilen: readonly StrichZeile[]): [number, number][] | null {
   const out: [number, number][] = [];
-  for (const z of zeilen)
-    for (let i = 0; i + 1 < (z.luft?.length ?? 0); i += 2) out.push([z.luft![i], z.luft![i + 1]]);
+  for (const z of zeilen) {
+    if (!z.textStellen) return null;
+    for (let i = 0; i + 1 < z.textStellen.length; i += 2)
+      out.push([z.textStellen[i], z.textStellen[i + 1]]);
+  }
   return out.sort((a, b) => a[0] - b[0]);
 }
 
-/** Stelle in der Zeile (mit Luft) → Stelle im Text (ohne). Mitten in der Luft zählt ihr Anfang. */
-export function ohneLuft(u: number, luft: readonly [number, number][]): number {
-  let t = u;
-  for (const [stelle, breite] of luft) {
-    if (u >= stelle + breite) t -= breite;
-    else if (u > stelle) t -= u - stelle;
-  }
-  return t;
+/**
+ * Stelle in der Zeile → Stelle im reinen Text. Zwischen zwei Stellen läuft der Text gleich schnell; was eine Zeile dort
+ * breiter ist als ihr Text (Platz für einen Akkord), zählt zum Anfang der nächsten.
+ */
+export function zumText(u: number, stellen: readonly [number, number][]): number {
+  let i = -1;
+  while (i + 1 < stellen.length && stellen[i + 1][0] <= u) i++;
+  if (i < 0) return u - (stellen[0] ? stellen[0][0] - stellen[0][1] : 0);
+  const t = stellen[i][1] + (u - stellen[i][0]);
+  return i + 1 < stellen.length ? Math.min(t, stellen[i + 1][1]) : t;
 }
 
-/** Stelle im Text → Stelle in der Zeile (mit Luft): jede Luft, die davor beginnt, kommt dazu. */
-export function mitLuft(t: number, luft: readonly [number, number][]): number {
-  let u = t;
-  let davor = 0;
-  for (const [stelle, breite] of luft) {
-    if (t <= stelle - davor) break;
-    u += breite;
-    davor += breite;
-  }
-  return u;
+/** Stelle im reinen Text → Stelle in der Zeile (die Umkehrung von `zumText`). */
+export function ausText(t: number, stellen: readonly [number, number][]): number {
+  let i = -1;
+  while (i + 1 < stellen.length && stellen[i + 1][1] <= t) i++;
+  if (i < 0) return t + (stellen[0] ? stellen[0][0] - stellen[0][1] : 0);
+  const u = stellen[i][0] + (t - stellen[i][1]);
+  return i + 1 < stellen.length ? Math.min(u, stellen[i + 1][0]) : u;
 }
 
 /** Wie weit ein Punkt höchstens neben seiner Zeile liegen darf, um noch zu ihr zu gehören (mm). */
@@ -229,13 +234,18 @@ export function zeilenZiel(
   const kandidaten = imTeil.filter((z) => z.zeile === r.zeile).sort((a, b) => a.ab - b.ab);
   if (!kandidaten.length) return undefined;
   const skala = kandidaten[0].schrift / (r.schrift || 1);
-  // Über den Text der Zeile: erst die Luft der Akkorde im alten Satz heraus, dann die im neuen hinein (N7d) – sonst
-  // landet ein Strich zwischen „Akkorde & Text“ und „Nur Text“ bis zu 10 mm neben seinem Wort.
+  // Über den reinen Text der Zeile (N7d): Akkorde schieben die Wörter in „Akkorde & Text“ auseinander – sonst landet
+  // ein Strich in der anderen Ansicht bis zu 10 mm neben seinem Wort. Ohne Textstellen (alte Lagen) wie bisher.
   const altZeile = alt.strichZeilen.filter(
     (z) => z.original === r.original && z.vorkommen === r.vorkommen && z.zeile === r.zeile,
   );
-  const text = ohneLuft(r.ab + x - spaltenX(r.spalte, alt.spalten), luftDer(altZeile));
-  const u = mitLuft(text * skala, luftDer(kandidaten));
+  const vonStellen = textStellenDer(altZeile);
+  const nachStellen = textStellenDer(kandidaten);
+  const inZeile = r.ab + x - spaltenX(r.spalte, alt.spalten);
+  const u =
+    vonStellen && nachStellen
+      ? ausText(zumText(inZeile, vonStellen) * skala, nachStellen)
+      : inZeile * skala;
   const z = kandidaten.filter((k) => k.ab <= u).pop() ?? kandidaten[0];
   const hoch = r.y1 - r.y0;
   const ry = hoch > 0 ? (y - r.y0) / hoch : 0;
@@ -245,7 +255,10 @@ export function zeilenZiel(
   return {
     seite: z.seite,
     x: spaltenX(z.spalte, neu.spalten) + u - z.ab,
-    y: anders ? z.y1 - (r.y1 - y) * skala : z.y0 + ry * (z.y1 - z.y0),
+    // In der Zeile bleiben: Ein Kringel um einen Akkord läge von unten gerechnet sonst in der Zeile darüber.
+    y: anders
+      ? Math.min(z.y1, Math.max(z.y0, z.y1 - (r.y1 - y) * skala))
+      : z.y0 + ry * (z.y1 - z.y0),
     skala,
   };
 }

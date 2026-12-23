@@ -352,11 +352,18 @@ export async function anmerkungenKopieren(
   blatt?: { b: number; h: number },
   werkzeug: KopierWerkzeug = LEINWAND,
   umgesetzt?: Umgesetzt,
-): Promise<{ seiten: number; zuruecknehmen: () => void }> {
+): Promise<{ seiten: number; zuruecknehmen: () => void; fehler?: true }> {
   const vorher: Vorher[] = [];
   let neueId = Date.now();
-  // Mit umgesetzten Strichen (N7d) bekommen auch Seiten Striche, die in den Paaren nicht vorkommen.
-  const ziele = [...new Set([...paare.map((p) => p.nach), ...(umgesetzt?.striche.keys() ?? [])])];
+  // Mit umgesetzten Strichen (N7d) bekommen auch Seiten Striche, die in den Paaren nicht vorkommen; beim Ersetzen das
+  // ganze Blatt.
+  const ziele = [
+    ...new Set([
+      ...paare.map((p) => p.nach),
+      ...(umgesetzt?.striche.keys() ?? []),
+      ...(umgesetzt && art === 'ersetzen' ? umgesetzt.blatt : []),
+    ]),
+  ];
   if (umgesetzt) {
     // Erst die eigene Ebene in den Satz des Blatts umziehen (wie beim ersten Strich, N7b) – sonst stünde das Übernommene
     // in neuem Satz und die übrigen eigenen Seiten noch im alten. „Rückgängig“ legt ALLE berührten Seiten zurück: Eine
@@ -365,7 +372,7 @@ export async function anmerkungenKopieren(
     for (const k of beruehrt) vorher.push(vorherVon(k, localStorage.getItem(textSchluessel(k))));
     const praefix = umgesetzt.praefix;
     if (umgesetzt.umzug?.length && !stricheUmziehen(umgesetzt.umzug, pushField))
-      return { seiten: 0, zuruecknehmen: () => {} };
+      return { seiten: 0, zuruecknehmen: () => {}, fehler: true };
     const v = vorgemerkt.get(praefix);
     vorgemerkt.delete(praefix);
     if (umgesetzt.umzug?.length) v?.fertig?.();
@@ -430,6 +437,11 @@ export interface Umgesetzt {
   /** Präfix der eigenen Ebene und – falls sie noch in einem alten Satz steht – ihr Umzug (Ergebnis des Lesers). */
   praefix: string;
   umzug: UmzugSeite[] | null;
+  /**
+   * Alle Seiten des Blatts: Beim Ersetzen gilt es für das ganze Blatt – die Striche wandern am Teil auf andere Seiten,
+   * „diese Seiten“ gibt es dann nicht mehr.
+   */
+  blatt: readonly string[];
 }
 
 /** Wie eine Seite vor dem Kopieren aussah – roh, samt Lage, damit „Rückgängig“ nichts zu Altbestand macht. */

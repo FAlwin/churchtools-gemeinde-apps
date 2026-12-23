@@ -143,7 +143,8 @@ export function AnmerkungenUebernehmenFenster({
       onAbbrechen={() => (start ? onClose() : setGewaehlt(null))}
       knoepfe={
         <FensterKnopf
-          disabled={laeuft || !bereit || quelle.zuordnung.length === 0}
+          // Am Teil können Striche auch von Seiten kommen, die das Blatt nicht hat – sie wandern an ihren Teil.
+          disabled={laeuft || !bereit || (!quelle.amTeil && quelle.zuordnung.length === 0)}
           onClick={() => void los()}
         >
           {laeuft ? 'Wird übernommen …' : bereit ? 'Übernehmen' : 'Blatt wird aufgebaut …'}
@@ -192,7 +193,9 @@ export function AnmerkungenUebernehmenFenster({
           <p className={styles.unter}>
             {art === 'dazu'
               ? 'Deine bleiben, die übernommenen kommen dazu.'
-              : 'Deine Anmerkungen auf diesen Seiten werden gelöscht.'}
+              : quelle.amTeil
+                ? 'Deine Anmerkungen auf diesem Blatt werden gelöscht.'
+                : 'Deine Anmerkungen auf diesen Seiten werden gelöscht.'}
           </p>
         </div>
       )}

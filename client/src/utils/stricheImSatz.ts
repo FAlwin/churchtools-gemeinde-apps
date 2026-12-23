@@ -96,11 +96,16 @@ export async function stricheImSatz(ziel: StrichZiel): Promise<UmzugSeite[] | nu
 export async function stricheAusEbene(
   quellPraefix: string,
   ziel: StrichZiel,
-): Promise<{ seiten: { seite: number; key: string; bild: string }[]; uebrig: number[] } | null> {
+): Promise<{
+  seiten: { seite: number; key: string; bild: string }[];
+  uebrig: number[];
+  /** Breite der Strich-Bilder in Bildpunkten (`0` ohne Striche). */
+  breite: number;
+} | null> {
   const seiten = strichSeitenDer(quellPraefix, alleSchluessel()).filter((s) =>
     localStorage.getItem(s.key),
   );
-  if (!seiten.length) return { seiten: [], uebrig: [] };
+  if (!seiten.length) return { seiten: [], uebrig: [], breite: 0 };
   const lagen = seiten.map((s) => strichLageLesen(s.key));
   if (lagen.some((l) => !l)) return null;
   const geladen = await seitenLaden(seiten, lagen);
@@ -117,7 +122,24 @@ export async function stricheAusEbene(
     }
     out.push({ seite, key: ziel.praefix + seite, bild: teileZeichnen(teile, geladen) });
   }
-  return { seiten: out, uebrig };
+  return { seiten: out, uebrig, breite: geladen.breite };
+}
+
+/**
+ * Stehen Striche dieser Ebene in einem anderen Satz als `ziel`? Dasselbe wie die erste Prüfung von `stricheImSatz` –
+ * damit ein `null` von dort („nichts zu tun“) von „ließ sich nicht lesen“ unterschieden werden kann.
+ */
+export function ebeneMussUmrechnen(ziel: StrichZiel): boolean {
+  const seiten = strichSeitenDer(ziel.praefix, alleSchluessel());
+  return mussUmrechnen(
+    seiten.map((s) => strichLageLesen(s.key)),
+    ziel.lage,
+  );
+}
+
+/** Haben alle Seiten mit Strichen unter diesen Schlüsseln eine gültige Lage? (Sonst lassen sie sich nicht umsetzen.) */
+export function alleMitLage(schluessel: readonly string[]): boolean {
+  return schluessel.every((k) => !localStorage.getItem(k) || !!strichLageLesen(k));
 }
 
 interface Geladen {

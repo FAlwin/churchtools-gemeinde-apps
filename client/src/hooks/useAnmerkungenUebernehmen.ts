@@ -1,9 +1,14 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import type { SetlistSong } from '@shared/types/index';
+import type { AnnotationText, SetlistSong } from '@shared/types/index';
 import type { ToastAktion } from '@ui/fenster/Toast';
 import { anmerkungenKopieren, type KopierArt, type Umgesetzt } from '../services/annotations';
 import { ANNO_DRAW_NS, levelPrefix } from '@shared/keys/index';
-import { stricheAusEbene, stricheImSatz } from '../utils/stricheImSatz';
+import {
+  alleMitLage,
+  ebeneMussUmrechnen,
+  stricheAusEbene,
+  stricheImSatz,
+} from '../utils/stricheImSatz';
 import {
   a4Mass,
   anmerkungsQuellen,
@@ -14,7 +19,7 @@ import {
   type AnmerkungsZiel,
 } from '../utils/anmerkungenUebernehmen';
 import { anzeigeName } from '../utils/annotationLevelLabel';
-import { hasStoredNotesForLevel, levelKeyOf } from '../utils/annotationKeys';
+import { hasStoredNotesForLevel, levelKeyOf, readPageTexts } from '../utils/annotationKeys';
 import type { QuelleZeile } from '../components/AnmerkungenUebernehmenFenster';
 
 interface Args {
@@ -37,23 +42,39 @@ interface Args {
 const seitenText = (n: number) => (n === 1 ? '1 Seite' : `${n} Seiten`);
 
 /**
- * „Nur Text“ ↔ „Akkorde & Text“ derselben Version (OSN N7d, Entscheidung 3): die Striche der Quelle über Teil, Zeile und
- * Wort in den Satz des Blatts setzen – und die eigenen so lesen, wie das Blatt sie zeigt (zum Dazulegen). `null`, wenn
- * die Quelle sich nicht umsetzen lässt (eine Seite ohne Lage, ein kaputtes Bild): dann wie bisher einpassen.
+ * Geht diese Quelle **am Teil** (OSN N7d, Entscheidung 3)? „Nur Text“ ↔ „Akkorde & Text“ derselben Version – und nur,
+ * wenn jede ihrer Seiten mit Strichen weiß, in welchem Satz sie gemalt wurde. Striche von vor N7 haben das nicht: Für
+ * sie bleibt es beim Einpassen, und das Fenster zeigt die Seitenliste wie bisher.
+ */
+function amTeil(
+  q: AnmerkungsQuelle,
+  ziel: AnmerkungsZiel,
+): q is AnmerkungsQuelle & {
+  art: 'version';
+} {
+  return umsetzbar(q, ziel) && alleMitLage(q.seiten.map((s) => s.schluessel));
+}
+
+/**
+ * Die Striche der Quelle über Teil, Zeile und Wort in den Satz des Blatts setzen – und die eigenen so lesen, wie das
+ * Blatt sie zeigt (zum Dazulegen). `null` = doch nicht am Teil, sondern einpassen: eine Seite ließ sich nicht lesen,
+ * die eigenen Striche sind umzurechnen, ließen sich aber nicht, oder die Bilder sind anders groß als das Blatt.
  */
 async function amTeilUmsetzen(
   songId: number,
   q: AnmerkungsQuelle & { art: 'version' },
   ziel: AnmerkungsZiel,
+  blattBreite: number,
 ): Promise<{ umgesetzt: Umgesetzt; uebrig: number[] } | null> {
   const zielSatz = { praefix: ziel.praefix!, satz: ziel.satz!, lage: ziel.lage! };
   const quelle = ANNO_DRAW_NS + levelPrefix(songId, q.versionKey, q.lyr, q.arrangementId);
   const [aus, eigen] = await Promise.all([
     stricheAusEbene(quelle, zielSatz),
-    stricheImSatz(zielSatz).catch(() => undefined),
+    stricheImSatz(zielSatz).catch(() => null),
   ]);
-  // Lassen sich die eigenen nicht lesen, lieber einpassen als in ein Bild mit zwei Sätzen dazulegen.
-  if (!aus || eigen === undefined) return null;
+  if (!aus || (aus.breite && aus.breite !== blattBreite)) return null;
+  // `null` heißt dort auch „ließ sich nicht lesen“ – dann nicht in ein Bild mit zwei Sätzen dazulegen.
+  if (!eigen && ebeneMussUmrechnen(zielSatz)) return null;
   return {
     uebrig: aus.uebrig,
     umgesetzt: {
@@ -65,6 +86,7 @@ async function amTeilUmsetzen(
       },
       praefix: zielSatz.praefix,
       umzug: eigen,
+      blatt: ziel.seiten,
     },
   };
 }
@@ -106,10 +128,10 @@ export function useAnmerkungenUebernehmen({
               zuordnung: paare.map((p) => ({ von: p.seite + 1, nach: p.seite + 1 })),
               uebrig: uebrig.map((s) => s + 1),
               // Am Teil können die Striche auf jede Seite des Blatts wandern – gefragt wird, wenn es irgendwo welche hat.
-              zielBelegt: umsetzbar(q, ziel)
+              zielBelegt: amTeil(q, ziel)
                 ? zielHatNotizen(ziel.seiten.map((nach) => ({ nach })))
                 : zielHatNotizen(paare),
-              ...(umsetzbar(q, ziel) ? { amTeil: true } : {}),
+              ...(amTeil(q, ziel) ? { amTeil: true } : {}),
             };
             if (q.art === 'datei')
               return {
@@ -137,19 +159,30 @@ export function useAnmerkungenUebernehmen({
   async function uebernehmen(quelleId: string, art: KopierArt): Promise<void> {
     const q = quellen.find((x) => x.id === quelleId);
     if (!q || !ziel || !bereit || !blattBreite) return;
-    const { paare } = seitenPaare(q, ziel);
-    const amTeil = umsetzbar(q, ziel) ? await amTeilUmsetzen(song.id, q, ziel) : null;
-    const ergebnis = amTeil
-      ? await anmerkungenKopieren(paare, art, undefined, undefined, amTeil.umgesetzt)
+    const { paare, uebrig } = seitenPaare(q, ziel);
+    const amT = amTeil(q, ziel) ? await amTeilUmsetzen(song.id, q, ziel, blattBreite) : null;
+    const ergebnis = amT
+      ? await anmerkungenKopieren(paare, art, undefined, undefined, amT.umgesetzt)
       : await anmerkungenKopieren(paare, art, a4Mass(blattBreite));
     setSyncTick((t) => t + 1);
+    if (ergebnis.fehler) {
+      showToast('Speichern hat nicht geklappt – nichts übernommen.');
+      return;
+    }
     if (ergebnis.seiten === 0) {
       showToast('Nichts zu übernehmen.');
       return;
     }
-    const meldung = amTeil
-      ? amTeil.uebrig.length
-        ? 'Anmerkungen übernommen. Was über das Blatt hinausging, blieb in der Quelle.'
+    // Am Teil sagt das Fenster keine Seiten an – was nicht aufs Blatt passte (Striche oder freie Texte), sagt die Meldung.
+    // Freie Texte gehen Seite auf Seite (verankerte zeigt das Blatt ohnehin) – fehlt die Seite, bleiben sie zurück.
+    const texteBleiben = uebrig.some((n) =>
+      readPageTexts<AnnotationText>(q.seiten.find((s) => s.seite === n)?.schluessel ?? '').some(
+        (t) => !t.anker,
+      ),
+    );
+    const meldung = amT
+      ? amT.uebrig.length || texteBleiben
+        ? 'Anmerkungen übernommen. Was nicht mehr aufs Blatt passte, blieb in der Quelle.'
         : 'Anmerkungen übernommen – an ihren Stellen im Text.'
       : 'Anmerkungen übernommen. Mit dem Lasso zurechtschieben.';
     showToast(meldung, {

@@ -81,6 +81,21 @@ function waehle(eintrag: 'Duplizieren' | 'Löschen') {
   fireEvent.click(screen.getByRole('button', { name: 'Menü der Auswahl' }));
   fireEvent.click(screen.getByRole('menuitem', { name: eintrag }));
 }
+/** Jede ausgeschnittene Fläche ist voller Striche. */
+function stricheUeberall() {
+  const nichts = () => {};
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: nichts,
+    fill: nichts,
+    clearRect: nichts,
+    save: nichts,
+    restore: nichts,
+    translate: nichts,
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({
+      data: new Uint8ClampedArray(w * h * 4).fill(255),
+    }),
+  } as unknown as null);
+}
 const texte = () => speicher.map((t) => t.text).sort();
 
 describe('Menü der Lasso-Auswahl (LM1)', () => {
@@ -194,19 +209,8 @@ describe('Menü der Lasso-Auswahl (LM1)', () => {
   });
 
   it('eine Kopie, die abgelegt werden MUSS, wo nichts gespeichert wird: zurück aufs Original, der Schritt bleibt', async () => {
-    // Striche überall; gespeichert wird nur an der Stelle des Originals (links oben bei 0,2/0,4).
-    const nichts = () => {};
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: nichts,
-      fill: nichts,
-      clearRect: nichts,
-      save: nichts,
-      restore: nichts,
-      translate: nichts,
-      getImageData: (_x: number, _y: number, w: number, h: number) => ({
-        data: new Uint8ClampedArray(w * h * 4).fill(255),
-      }),
-    } as unknown as null);
+    stricheUeberall();
+    // Gespeichert wird nur an der Stelle des Originals (links oben bei 0,2/0,4).
     const nurDort = (r: Rahmen) => Math.abs(r.x - 0.2) < 0.02 && Math.abs(r.y - 0.4) < 0.02;
     const { rerender } = render(<Seite ablegbar={nurDort} />);
     await einkreisen();
@@ -217,6 +221,35 @@ describe('Menü der Lasso-Auswahl (LM1)', () => {
     expect(speicher[3].fx).toBeCloseTo(0.3);
     expect(draw.canUndo).toBe(true);
     act(() => draw.undo());
+    expect(speicher).toHaveLength(3);
+  });
+
+  it('das Original steht, wo nichts gespeichert wird (Rolle: am Trennbalken): unbewegt lässt es sich duplizieren', async () => {
+    stricheUeberall();
+    const nichtDort = (r: Rahmen) => Math.abs(r.x - 0.2) > 0.02;
+    render(<Seite ablegbar={nichtDort} />);
+    const vorher = speicher;
+    await einkreisen();
+    waehle('Duplizieren');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(speicher).toHaveLength(5);
+    expect(speicher.slice(0, 3)).toEqual(vorher);
+    act(() => draw.undo());
+    expect(speicher).toEqual(vorher);
+    expect(draw.canUndo).toBe(false);
+  });
+
+  it('das Original an eine gesperrte Stelle geschoben: Hinweis statt Kopie', async () => {
+    stricheUeberall();
+    const nurDort = (r: Rahmen) => Math.abs(r.x - 0.2) < 0.02;
+    render(<Seite ablegbar={nurDort} />);
+    await einkreisen();
+    await zug([
+      [400, 500],
+      [500, 500],
+    ]);
+    waehle('Duplizieren');
+    expect(screen.getByRole('status').textContent).toContain('Hier wird nichts gespeichert');
     expect(speicher).toHaveLength(3);
   });
 

@@ -150,12 +150,14 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
    * `ausVerlauf`: aufgerufen von Rückgängig/Wiederherstellen/Löschen. Dann bleibt der Lasso-Schritt im
    * Verlauf, auch wenn nichts bewegt wurde – Rückgängig nimmt gleich danach genau ihn zurück. Würde er hier
    * verworfen, träfe Rückgängig den Schritt DAVOR (den Strich selbst).
+   *
+   * `ungeprueft`: Die Auswahl steht noch, wo sie war – dort darf sie immer wieder hin.
    */
-  function uebernehmen(zwingend: boolean, ausVerlauf = false): boolean {
+  function uebernehmen(zwingend: boolean, ausVerlauf = false, ungeprueft = false): boolean {
     const a = live.current.auswahl;
     if (!a) return true;
     let t = live.current.v;
-    if (!hierAblegbar(a, t)) {
+    if (!ungeprueft && !hierAblegbar(a, t)) {
       if (!zwingend) {
         setHinweis(true);
         return false;
@@ -234,8 +236,11 @@ export function LassoEbene({ leinwandRef, draw, vorAuswahl, ablegbar }: LassoEbe
   function duplizieren() {
     const a = live.current.auswahl;
     const t = live.current.v;
+    if (!a) return;
+    // Ein Strich, der den Trennbalken der Rolle berührt, lässt sich duplizieren, ohne ihn erst wegzuschieben: Er bleibt ja.
+    const unbewegt = !a.kopie && t.dx === 0 && t.dy === 0 && t.s === 1;
     // `ausVerlauf`: Der Schritt bleibt, auch wenn das Original unbewegt ist – er gehört jetzt der Kopie.
-    if (!a || !uebernehmen(false, true)) return;
+    if (!uebernehmen(false, true, unbewegt)) return;
     const d = live.current.draw;
     if (a.kopie) d.pushHistory();
     const gewaehlt = d.texts.filter((o) => a.texte.has(o.id));

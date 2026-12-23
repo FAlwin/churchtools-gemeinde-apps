@@ -19,6 +19,7 @@ async function vorbereiten(
   ansicht: 'blaettern' | 'scrollen',
   texte?: unknown[],
   spalten: 1 | 2 = 1,
+  touren = TOUREN,
 ) {
   await page.addInitScript(
     ({ touren, ansicht, texte, seite, spalten }) => {
@@ -29,7 +30,7 @@ async function vorbereiten(
       // keine A4-Stelle (#615).
       if (spalten === 2) localStorage.setItem('worship_cols_999001', '2');
     },
-    { touren: TOUREN, ansicht, texte, seite: SEITE, spalten },
+    { touren, ansicht, texte, seite: SEITE, spalten },
   );
   await page.goto('/?demo=chart');
   // Erst wenn das Blatt steht, gibt es die Werkzeuge (je nach Breite als Menü oder einzeln).
@@ -400,6 +401,43 @@ test.describe('Menü der Auswahl beim Blättern (LM1)', () => {
     const menue = (await page.getByRole('menu').boundingBox())!;
     expect(menue.x).toBeGreaterThanOrEqual(0);
     expect(menue.x + menue.width).toBeLessThanOrEqual(390);
+  });
+
+  test('erstes Mal, Rahmen bis unter die Werkzeugleiste: nach „Verstanden“ ist „⋯“ zu treffen', async ({
+    page,
+  }) => {
+    await vorbereiten(
+      page,
+      'blaettern',
+      undefined,
+      1,
+      TOUREN.filter((t) => t !== HINT_LASSO_MENUE),
+    );
+    await oeffneWerkzeug(page, 'Anmerken');
+    const anno = page.locator('canvas[class*="annoCanvas"]').nth(1);
+    await expect(anno).toBeVisible({ timeout: 30_000 });
+    const b = (await anno.boundingBox())!;
+    const y = b.y + b.height * 0.3;
+    await zug(page, [
+      [b.x + 80, y],
+      [b.x + 180, y],
+    ]);
+    await page.getByRole('button', { name: 'Lasso', exact: true }).click();
+    await zug(page, umkreisen(b.x + 60, y - 20, b.x + 345, y + 30));
+    // Die Ecke des Rahmens liegt unter der Leiste – der Knopf ist ausgewichen, und der Hinweis zeigt auf IHN.
+    const leiste = (await page.getByRole('button', { name: 'Stift' }).boundingBox())!;
+    const rahmen = (await page.getByTestId('lasso-auswahl').boundingBox())!;
+    expect(rahmen.x + rahmen.width).toBeGreaterThan(leiste.x);
+    const loch = (await page.locator('[role="dialog"] [class*="hole"]').boundingBox())!;
+    await page.getByRole('button', { name: 'Verstanden' }).click();
+    const knopf = page.getByRole('button', { name: 'Menü der Auswahl' });
+    const k = (await knopf.boundingBox())!;
+    const getroffen = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'),
+      [k.x + k.width / 2, k.y + k.height / 2],
+    );
+    expect(getroffen).toBe('Menü der Auswahl');
+    expect(Math.abs(loch.x + loch.width / 2 - (k.x + k.width / 2))).toBeLessThan(3);
   });
 });
 

@@ -64,7 +64,7 @@ export function LassoMenue({
   const huelle = useRef<HTMLDivElement>(null);
   // Liegt die Ecke unter der Werkzeugleiste oder außerhalb des Bildschirms (Handy, Auswahl über die ganze Breite), rückt
   // der Knopf nach links, bis man ihn trifft.
-  const [weg, setWeg] = useState(0);
+  const [weg, setWeg] = useState<number | null>(null);
   const { x, y, w, h } = rahmen;
   useLayoutEffect(() => {
     const stelle = huelle.current;
@@ -83,7 +83,7 @@ export function LassoMenue({
           '--rechts': `${(x + w) * 100}%`,
           '--oben': `${y * 100}%`,
           '--unten': `${(y + h) * 100}%`,
-          '--weg': `${weg}px`,
+          '--weg': `${weg ?? 0}px`,
         } as CSSProperties
       }
       {...NICHT_WEITER}
@@ -106,7 +106,8 @@ export function LassoMenue({
           },
         ]}
       />
-      {hinweis && (
+      {/* Erst nach dem Messen: Der Hinweis hebt den Knopf dort hervor, wohin er ausgewichen ist. */}
+      {hinweis && weg !== null && (
         <Coachmarks
           hinweis
           steps={HINWEIS}

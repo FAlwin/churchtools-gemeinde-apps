@@ -694,7 +694,7 @@ nur die Fläche mit Strichen (`Auswahl.striche` aus `inhaltRahmen`, mitgeführt 
 Rahmen – Texte gar nicht; der Hinweis steht weg von der gesperrten Stelle (`hinweisUnten`). **„⋯“ an der Auswahl (LM1, 23.12.2026):** `LassoMenue` (Lage,
 Ausweichen vor der Werkzeugleiste, einmaliger Hinweis `HINT_LASSO_MENUE`) um den Baustein `ui/bedienung/SchwebeMenue`;
 beim Ziehen weg. **Löschen** legt nicht ab – der Verlaufsschritt vom Auswählen holt alles zurück. **Duplizieren** legt das
-Original ab und behält diesen Schritt; die Kopie (`Auswahl.kopie`) wird immer gespeichert, auch unbewegt, und liegt an der
+Original ab (unbewegt auch dort, wo nichts gespeichert würde) und behält diesen Schritt; die Kopie (`Auswahl.kopie`) wird immer gespeichert, auch unbewegt, und liegt an der
 ersten Stelle aus `kopieVersatz`, die auf der Seite und `ablegbar` ist. Text-Kopien nur über `kopieVon` (`teilNotizen.ts`):
 neue ganzzahlige Kennung, ohne `quelle` und Anker – den rechnet `aenderungen` neu, „bei jedem Chorus“ geht nicht mit.
 „Malt Striche?“ ist EINE Regel

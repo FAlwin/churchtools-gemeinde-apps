@@ -1,0 +1,42 @@
+// Der Punkt, an dem der Knopf sitzt – die Mitte des Knopfs.
+.punkt {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.knopf {
+  position: absolute;
+  left: -15px;
+  top: -15px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--blue);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  touch-action: none;
+  filter: var(--schwebe-menue-filter, none);
+
+  // Für den Finger größer als zu sehen (44 px und mehr).
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+  }
+}
+
+// Das Menü hängt an `body`: nur der Punkt, an dem `MenueListe` aufklappt.
+.stelle {
+  --menue-breite: 170px;
+  position: fixed;
+  z-index: var(--ebene-fenster);
+  width: 0;
+  height: 0;
+}

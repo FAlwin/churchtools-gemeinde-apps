@@ -94,6 +94,14 @@ export const HINT_VOLLBILD_KNOPF = 'hinweis-vollbild-knopf';
  * Teil, der mehrmals vorkommt) – kein Tour-Schritt, denn den bräuchte nur, wer gerade so eine Notiz setzt.
  */
 export const HINT_JEDE_WIEDERHOLUNG = 'hinweis-jede-wiederholung';
+
+/**
+ * Einmaliger Hinweis am „⋯“ der Lasso-Auswahl (LM1, 23.12.2026): duplizieren und löschen. Erscheint bei der ersten
+ * Auswahl – ein Schritt in `CHART_STEPS` fände sein Ziel nicht (den Knopf gibt es nur, solange etwas ausgewählt ist) und
+ * würde stillschweigend übersprungen. Der eigene Merker erreicht auch alle, die `chart-v10` schon kennen; die Version der
+ * Tour bleibt darum.
+ */
+export const HINT_LASSO_MENUE = 'hinweis-lasso-menue';
 // setlist-v2 (08.10.2026, v2.29.0): Teilen fragt jetzt nach den Anmerkungen und nimmt auch die PDFs aus
 // ChurchTools mit – der Schritt „Als PDF teilen" sagt es, und Bestandsnutzer sollen ihn einmal sehen.
 // v2.30.0 (08.10.2026): Text um Vorschau und Herunterladen ergänzt – bewusst OHNE neue Version: v2 ging
@@ -219,7 +227,7 @@ export const CHART_STEPS: CoachStep[] = [
   {
     selector: '[data-tour="chart-werkzeuge"]',
     title: 'Werkzeuge',
-    body: 'Die Knöpfe wirken auf das gewählte Lied: „Aussehen" für Schriftgröße, Spalten, ein dunkles Blatt (weiß auf Schwarz, etwa für die Bühne) und „Größen und Farben …“ je Textart, „Tempo" mit Puls, Klick und Mittippen (gespeichert in ChurchTools wird es nur über den Knopf ganz unten im Tempo-Fenster), „Anmerken" zum Zeichnen und Schreiben auf der Seite und – wenn freigeschaltet – „Notizen von …" für die geteilten Anmerkungen deines Teams. Läuft der Puls, ist „Tempo" blau umrandet; beim Zeichnen heißt der Knopf „Anmerken beenden".',
+    body: 'Die Knöpfe wirken auf das gewählte Lied: „Aussehen" für Schriftgröße, Spalten, ein dunkles Blatt (weiß auf Schwarz, etwa für die Bühne) und „Größen und Farben …“ je Textart, „Tempo" mit Puls, Klick und Mittippen (gespeichert in ChurchTools wird es nur über den Knopf ganz unten im Tempo-Fenster), „Anmerken" zum Zeichnen und Schreiben auf der Seite (mit dem Lasso eingekreist lässt sich etwas verschieben, vergrößern, duplizieren oder löschen) und – wenn freigeschaltet – „Notizen von …" für die geteilten Anmerkungen deines Teams. Läuft der Puls, ist „Tempo" blau umrandet; beim Zeichnen heißt der Knopf „Anmerken beenden".',
   },
 ];
 

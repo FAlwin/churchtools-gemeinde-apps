@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   innenVerwandelt,
+  KOPIE_VERSATZ,
+  kopieVersatz,
+  umschliessend,
   hinweisUnten,
   MASSSTAB,
   OHNE,
@@ -123,5 +126,43 @@ describe('innenVerwandelt – die Fläche mit Strichen wandert mit dem Rahmen', 
     expect(z.y).toBeCloseTo(0.5);
     expect(z.w).toBeCloseTo(0.2);
     expect(z.h).toBeCloseTo(0.1);
+  });
+});
+
+describe('kopieVersatz – wo die Kopie einer Auswahl liegt (LM1)', () => {
+  const mitte = { x: 0.4, y: 0.4, w: 0.2, h: 0.1 };
+  const x = KOPIE_VERSATZ;
+
+  it('schräg rechts unten, nach unten so weit wie nach rechts – auch auf der langen Rolle', () => {
+    expect(kopieVersatz(mitte, 1)).toEqual({ dx: x, dy: x });
+    // Rolle zehnmal so hoch wie breit: ein Zehntel des Anteils ist derselbe Weg auf dem Bildschirm.
+    const v = kopieVersatz(mitte, 0.1);
+    expect(v.dx).toBeCloseTo(x);
+    expect(v.dy).toBeCloseTo(x / 10);
+  });
+
+  it('am Rand weicht sie aus: unten → rechts oben, rechts → links unten, Ecke → links oben', () => {
+    expect(kopieVersatz({ ...mitte, y: 0.89 }, 1)).toEqual({ dx: x, dy: -x });
+    expect(kopieVersatz({ ...mitte, x: 0.79 }, 1)).toEqual({ dx: -x, dy: x });
+    expect(kopieVersatz({ ...mitte, x: 0.79, y: 0.89 }, 1)).toEqual({ dx: -x, dy: -x });
+  });
+
+  it('gesperrte Stellen (Rolle: Luft zwischen den Teilen) meidet sie; notfalls nur seitlich', () => {
+    expect(kopieVersatz(mitte, 1, (_dx, dy) => dy <= 0)).toEqual({ dx: x, dy: -x });
+    expect(kopieVersatz(mitte, 1, (_dx, dy) => dy === 0)).toEqual({ dx: x, dy: 0 });
+  });
+
+  it('speicherbar geht vor „ganz auf der Seite“; passt nichts, bleibt es bei rechts unten', () => {
+    const breit = { x: 0, y: 0.4, w: 1, h: 0.1 };
+    expect(kopieVersatz(breit, 1, (_dx, dy) => dy < 0)).toEqual({ dx: x, dy: -x });
+    expect(kopieVersatz(mitte, 1, () => false)).toEqual({ dx: x, dy: x });
+  });
+
+  it('umschliessend: der kleinste Rahmen um Striche und Text-Punkte', () => {
+    const r = umschliessend([mitte, { x: 0.7, y: 0.2, w: 0, h: 0 }]);
+    expect(r.x).toBeCloseTo(0.4);
+    expect(r.y).toBeCloseTo(0.2);
+    expect(r.w).toBeCloseTo(0.3);
+    expect(r.h).toBeCloseTo(0.3);
   });
 });

@@ -2,6 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { useEscape } from './useEscape';
 
 /**
+ * **Ein Menü an `body` schließt beim Scrollen und Drehen** – es steht fest am Bildschirm, sein Knopf wandert darunter weg.
+ * Für das Plus an der Ablauf-Zeile und das „⋯“ der Lasso-Auswahl.
+ */
+export function useZuBeimScrollen(offen: boolean, setOffen: (offen: boolean) => void) {
+  useEffect(() => {
+    if (!offen) return;
+    const zu = () => setOffen(false);
+    window.addEventListener('scroll', zu, true);
+    window.addEventListener('resize', zu);
+    return () => {
+      window.removeEventListener('scroll', zu, true);
+      window.removeEventListener('resize', zu);
+    };
+  }, [offen, setOffen]);
+}
+
+/**
  * **Ein Menü unter einem Knopf** – auf, zu, schließen bei Tipp daneben oder Escape. Eine Stelle für
  * Filter- und Zeitraum-Knopf (14.10.2026) und „+ … hinzufügen“ (`OptionWaehlen`, S2 – baute die Mechanik zunächst
  * ein zweites Mal), damit sie nicht mehrfach entsteht. `rahmen` kommt an das

@@ -28,6 +28,10 @@
     vertical-align: -3px;
     color: var(--text2);
   }
+  &.gefahr,
+  &.gefahr svg {
+    color: var(--red);
+  }
   &[aria-current] {
     color: var(--blue-ink);
     font-weight: 700;
@@ -54,15 +58,14 @@
   top: calc(100% + 4px);
   right: 0;
   z-index: 40;
-  min-width: 240px;
+  // Schmaler, wo der Platz knapp ist (Menü der Lasso-Auswahl am Handy, LM1).
+  min-width: var(--menue-breite, 240px);
   box-shadow: 0 10px 30px rgba(15, 23, 43, 0.18);
 
-  // Über dem Knopf, linksbündig mit ihm – für „Darunter einfügen“ unten links im Punkt-Fenster.
+  // Über dem Knopf statt darunter – z. B. „Darunter einfügen“ unten links im Punkt-Fenster.
   &.nachOben {
     top: auto;
     bottom: calc(100% + 4px);
-    right: auto;
-    left: 0;
   }
 
   // Linksbündig mit dem Knopf (Ansichtswahl links in der Werkzeugzeile).

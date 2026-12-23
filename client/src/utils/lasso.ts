@@ -100,6 +100,53 @@ export function hinweisUnten(z: Rahmen, ablegbar: (z: Rahmen) => boolean): boole
   return !ablegbar({ ...z, h: halb }) && ablegbar({ ...z, y: z.y + halb, h: halb });
 }
 
+/** Der kleinste Rahmen um mehrere Rechtecke. */
+export function umschliessend(teile: Rahmen[]): Rahmen {
+  const x = Math.min(...teile.map((t) => t.x));
+  const y = Math.min(...teile.map((t) => t.y));
+  return {
+    x,
+    y,
+    w: Math.max(...teile.map((t) => t.x + t.w)) - x,
+    h: Math.max(...teile.map((t) => t.y + t.h)) - y,
+  };
+}
+
+/** So weit liegt eine Kopie neben dem Original – Anteil der Seitenbreite, in beide Richtungen gleich viel. */
+export const KOPIE_VERSATZ = 0.04;
+
+/**
+ * **Wo die Kopie einer Auswahl liegt** (LM1): schräg rechts unten neben dem Original. Ragte sie dort über den Rand oder
+ * läge sie, wo nichts gespeichert wird (`ablegbar`, Rolle), weicht sie aus: rechts oben, links unten, links oben,
+ * dann nur seitlich. Passt nichts, bleibt es bei rechts unten – dann sagt der Hinweis beim Ablegen, was zu tun ist.
+ *
+ * `inhalt` = wo das Original jetzt steht, `seitenVerhaeltnis` = Breite/Höhe der Fläche: Der Versatz ist nach unten so
+ * weit wie nach rechts, auch auf der langen Rolle (dort wäre ein fester Anteil der Höhe ein halber Bildschirm).
+ */
+export function kopieVersatz(
+  inhalt: Rahmen,
+  seitenVerhaeltnis: number,
+  ablegbar: (dx: number, dy: number) => boolean = () => true,
+): { dx: number; dy: number } {
+  const x = KOPIE_VERSATZ;
+  const y = KOPIE_VERSATZ * seitenVerhaeltnis;
+  const stellen = [
+    { dx: x, dy: y },
+    { dx: x, dy: -y },
+    { dx: -x, dy: y },
+    { dx: -x, dy: -y },
+    { dx: x, dy: 0 },
+    { dx: -x, dy: 0 },
+  ];
+  const aufDerSeite = ({ dx, dy }: { dx: number; dy: number }) =>
+    inhalt.x + dx >= 0 &&
+    inhalt.y + dy >= 0 &&
+    inhalt.x + inhalt.w + dx <= 1 &&
+    inhalt.y + inhalt.h + dy <= 1;
+  const erlaubt = stellen.filter((s) => ablegbar(s.dx, s.dy));
+  return erlaubt.find(aufDerSeite) ?? erlaubt[0] ?? stellen[0];
+}
+
 /** Ein Punkt der Auswahl nach der Verwandlung (relativ zur linken oberen Ecke vergrößert). */
 export function verwandelterPunkt(p: Punkt, r: Rahmen, v: Verwandlung): Punkt {
   return { x: r.x + v.dx + (p.x - r.x) * v.s, y: r.y + v.dy + (p.y - r.y) * v.s };

@@ -128,6 +128,10 @@ ChurchTools). Ausnahme: der ChordPro-**Editor** nutzt bewusst Monospace (`'JetBr
     `ui/design/protokollBlattUeberlauf.test.ts`). **Erst schließt das Menü, dann läuft die Aktion** – eine Aktion, die ein Fenster öffnet, wird
     sonst vom Schließen zurückgesetzt (Lehre 05.08.2026); jeder Eintrag bekommt einen eigenen Test (`MehrMenue.test.tsx`).
     Fenster, die ein Eintrag öffnet, gehören der Seite (eigener Zustand), nicht dem Menü (`HilfeFenster`).
+  - **`SchwebeMenue`** (`ui/bedienung`, LM1, 23.12.2026): rundes „⋯“ an etwas, das auf einer Fläche schwebt (Lasso-Auswahl),
+    mit kleinem Menü daneben – auch am Handy, weil ein Fenster zudeckte, worauf es sich bezieht. Nur dafür; Seltenes einer
+    Seite gehört ins `MehrMenue`. Ein Eintrag mit `gefahr` (Löschen) ist rot und steht nach einem `trenner` am Ende.
+    Klappmenüs schließen beim Scrollen über `useZuBeimScrollen` (`useAufklapp.ts`).
   - **`ZeitraumLeiste`** (`ui/bedienung`, B4; R5): ‹ Zeitraum › als EIN gerahmter Baustein für die Mitte der Werkzeugzeile; die Pfeile
     bekommen vom Aufrufer Name, Zustand und Wirkung („Planen“: `Terminleiste`, „Verfügbarkeit“: `AbwesenheitenSeite`). Statt eines
     Zeitraums für „Dienste“ lässt man `mitte` weg – `rechts` bleibt trotzdem rechts. **`TextKnopf`** (B4; R2): ein stiller Knopf als

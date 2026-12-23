@@ -1,8 +1,8 @@
-import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useEditorState } from '@blocknote/react';
 import { Icon, type IconName } from '@ui/icons/icons';
 import { BodyPortal } from '@ui/fenster/BodyPortal';
-import { useAufklapp } from '@ui/bedienung/useAufklapp';
+import { useAufklapp, useZuBeimScrollen } from '@ui/bedienung/useAufklapp';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { useThema } from '@ui/design/useThema';
 import { punktEbene, type Block } from '@shared/protokolle/dokument';
@@ -182,16 +182,7 @@ function Menue({
   const knopf = useRef<HTMLButtonElement>(null);
   const [stelle, setStelle] = useState<CSSProperties>({});
 
-  useEffect(() => {
-    if (!offen) return;
-    const zu = () => setOffen(false);
-    window.addEventListener('scroll', zu, true);
-    window.addEventListener('resize', zu);
-    return () => {
-      window.removeEventListener('scroll', zu, true);
-      window.removeEventListener('resize', zu);
-    };
-  }, [offen, setOffen]);
+  useZuBeimScrollen(offen, setOffen);
 
   function umschalten(): void {
     const r = knopf.current?.getBoundingClientRect();

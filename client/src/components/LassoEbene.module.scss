@@ -59,6 +59,20 @@
   touch-action: none;
 }
 
+// „⋯“ an der Ecke oben rechts (LM1). Es steht in der Ebene statt im Rahmen, damit es auf der Seite bleibt, auch wenn die
+// Auswahl den Rand berührt – und über einer flachen Auswahl weiter oben, sonst läge es auf dem Griff.
+.menueKnopfStelle {
+  position: absolute;
+  left: clamp(16px, var(--rechts), calc(100% - 16px));
+  top: clamp(16px, min(var(--oben), calc(var(--unten) - 40px)), calc(100% - 16px));
+  width: 0;
+  height: 0;
+  // Ausweichen vor der Werkzeugleiste (gemessen in `LassoMenue`) – ohne die Stelle selbst zu ändern, an der gemessen wird.
+  transform: translateX(calc(-1 * var(--weg, 0px)));
+  // Dunkles Blatt: Die Text-Ebene darüber kehrt alles um – ein zweites Mal umgekehrt ist der Knopf wieder weiß-blau.
+  --schwebe-menue-filter: var(--anmerkung-filter, none);
+}
+
 // Wo die Rolle keinen Kern hat (2 Spalten: neben dem Streifen), wird nichts gespeichert (#615) – sagen statt
 // still verlieren.
 .hinweis {

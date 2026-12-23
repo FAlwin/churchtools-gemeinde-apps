@@ -311,13 +311,13 @@ Minuten später liegen sie auch in ChurchTools – und damit in der Erweiterung.
 
 </details>
 
-### TF-ANNO-14 · Lasso: auswählen, verschieben, vergrößern
+### TF-ANNO-14 · Lasso: auswählen, verschieben, vergrößern, duplizieren, löschen
 
 **Das brauchst du:** Ein Lied mit ein paar Strichen und einem Text. Für Schritt 8 im Scroll-Modus ein Lied, bei dem
 beim Blättern unten auf Seite 1 etwas in die leere Lücke gemalt wurde.
 
 **Das muss passieren:** Was du einkreist, ist ausgewählt (gestrichelter Rahmen) – Striche UND Texte. Es lässt sich
-verschieben und am blauen Punkt gleichmäßig vergrößern. Nach dem Ablegen steht es an der neuen Stelle, auch nach dem
+verschieben, am blauen Punkt gleichmäßig vergrößern und über **„⋯“** duplizieren oder löschen. Nach dem Ablegen steht es an der neuen Stelle, auch nach dem
 Neuladen und beim Blättern bzw. Scrollen. **Rückgängig** nimmt die ganze Lasso-Bewegung auf einmal zurück. Nichts
 verschwindet und nichts steht doppelt da.
 
@@ -343,17 +343,29 @@ verschwindet und nichts steht doppelt da.
 12. **Scroll-Modus:** Beim Blättern ganz unten auf die letzte Seite schreiben (unter den letzten Teil). Auf
     **Scrollen** umstellen: Die Notiz steht genauso weit unter dem letzten Teil, die lange Seite ist dafür länger
     geworden. Mit dem Lasso etwas nach oben schieben, auf **Blättern** zurück: Sie steht dort ebenfalls höher.
+13. **Löschen:** Einen Strich und einen Text einkreisen, oben rechts am Rahmen **„⋯“** › **Löschen**. Beides ist sofort
+    weg, ohne Rückfrage. **Ein** Tipp auf Rückgängig holt beides zurück. (Beim allerersten Einkreisen erklärt ein
+    Hinweis die drei Punkte.)
+14. **Duplizieren:** Wieder einkreisen, **„⋯“** › **Duplizieren**. Das Original bleibt stehen, die Kopie liegt schräg
+    daneben und ist ausgewählt. Ziehen bewegt nur die Kopie. Daneben tippen → abgelegt. **Ein** Tipp auf Rückgängig
+    nimmt die Kopie samt Verschieben zurück, das Original steht wie vorher.
+15. Beim Ziehen und Vergrößern sind „⋯“ und Menü weg, danach ist der Knopf wieder da.
+16. Schritte 13 und 14 beim **Scrollen**, dann auf **Blättern** umstellen: Es steht dasselbe da. Einmal auf dem
+    **dunklen Blatt** und einmal am **Handy** (Rahmen bis unter die Werkzeugleiste): „⋯“ ist gut zu sehen und zu treffen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/components/LassoEbene.tsx`, `client/src/utils/lasso.ts`, `client/src/utils/rolleSpeichern.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/RollenMalen.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/DrawToolbar.tsx`
+- **Betrifft:** `client/src/components/LassoEbene.tsx`, `client/src/components/LassoMenue.tsx`, `ui/bedienung/SchwebeMenue.tsx`, `client/src/utils/lasso.ts`, `client/src/utils/teilNotizen.ts`, `client/src/utils/rolleSpeichern.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/RollenMalen.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/DrawToolbar.tsx`
 - **Automatisiert:** weitgehend – `e2e/chart-lasso.spec.ts` (Blättern: verschieben + Rückgängig, Griff +
   Werkzeugwechsel; Rolle: Hinweis unter der Auswahl, wenn sie oben hinausragt, großer Rahmen mit Strich im Teil, verschieben, Lücken-Text, Lücken-Strich, Text und Strich unter dem letzten Teil, die Rolle
-  wächst für eine Notiz weit unten, Sperre neben dem 2-Spalten-Streifen mit Rückgängig und mit Stift aus), `lasso.test.ts`, `rollenNotizen.test.ts` (Texte auf der Rolle, auch beide Wiederholungen zusammen), `rollenAbbildung.test.ts`. Von Hand
+  wächst für eine Notiz weit unten, Sperre neben dem 2-Spalten-Streifen mit Rückgängig und mit Stift aus; Menü „⋯“: Löschen und Duplizieren beim Blättern
+  und auf der Rolle samt Rückgängig, Kopie an gesperrter Stelle, Menü am Rand), `LassoEbene.test.tsx` (Verlaufsschritte,
+  neue Kennungen und Anker der Kopie, Menü beim Ziehen weg), `lasso.test.ts` (auch der Versatz der Kopie), `rollenNotizen.test.ts` (Texte auf der Rolle, auch beide Wiederholungen zusammen), `rollenAbbildung.test.ts`. Von Hand
   bleiben Finger/Pencil am Gerät, Zwei-Finger-Zoom bzw. -Scrollen während einer Auswahl und das Querformat (Lasso nur
   auf der aktiven Seite)
-- **Historie:** #615 (Alwin, 17.10.2026: „Ans Lückenende … dann brauchen wir eine Art Lasso“)
+- **Historie:** #615 (Alwin, 17.10.2026: „Ans Lückenende … dann brauchen wir eine Art Lasso“), LM1 (23.12.2026:
+  Duplizieren und Löschen, Schritte 13–16)
 
 </details>
 

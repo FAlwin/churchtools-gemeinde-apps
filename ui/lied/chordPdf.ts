@@ -751,9 +751,10 @@ export function generateChordPdf(
 
   // ── Zeilen für die Striche mitschreiben (OSN N7b) ──
   // Je gesetzte Zeile: Herkunft (Teil, Vorkommen, Zeile im Teil) und wo sie in der ungebrochenen Zeile beginnt.
-  function strichZeileMerken(y0: number, y1: number, zeile: number, ab: number) {
+  function strichZeileMerken(y0: number, y1: number, zeile: number, ab: number, luft?: number[]) {
     if (!protokoll) return;
     (protokoll.strichZeilen ??= []).push({
+      ...(luft?.length ? { luft } : {}),
       seite: pageNo,
       spalte: col,
       y0,
@@ -782,6 +783,7 @@ export function generateChordPdf(
     // wieder ein Akkord käme – sonst entstünde eine unnötige Lücke. `chordDebt` = Restbreite,
     // die der zuletzt gesetzte Akkord bis zum nächsten Akkord noch beansprucht.
     let chordDebt = 0;
+    const luft: number[] = [];
     cells.forEach((p, i) => {
       d.setFont('helvetica', 'normal');
       d.setFontSize(fontPt);
@@ -797,6 +799,8 @@ export function generateChordPdf(
       chordDebt -= tw;
       const next = cells[i + 1];
       if (chordDebt > 0 && next && next.chord) {
+        // Für die Striche merken, wo die Zeile breiter ist als ihr Text (N7d) – in mm der ungebrochenen Zeile.
+        luft.push(Math.round((ab + cx - x + tw) * 100) / 100, Math.round(chordDebt * 100) / 100);
         adv += chordDebt; // gerade so viel Platz, dass der nächste Akkord nicht überlappt
         chordDebt = 0;
       }
@@ -804,7 +808,7 @@ export function generateChordPdf(
       cx += adv;
     });
     zeileMerken(y, y + rowH);
-    strichZeileMerken(y, y + rowH, zeile, ab);
+    strichZeileMerken(y, y + rowH, zeile, ab, luft);
     y += rowH;
     return cx - x;
   }

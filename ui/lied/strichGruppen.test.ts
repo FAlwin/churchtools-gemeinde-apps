@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { lageStempel, satzplaene, type ChordPdfOptions } from './chordPdf';
+import { jsPDF } from 'jspdf';
+import { a4Setzen, lageStempel, satzplaene, type ChordPdfOptions } from './chordPdf';
 import { ankerZuText, textZuAnker, type Satzplan } from './rollenAbbildung';
 import { PAGE_H, PAGE_W, spaltenX } from './blattMasse';
 import {
@@ -335,4 +336,61 @@ describe('strichLage', () => {
       strichAbdruck('data:image/png;base64,QUJE'),
     );
   });
+});
+
+/**
+ * „Anmerkungen übernehmen“ zwischen „Akkorde & Text“ und „Nur Text“ (OSN N7d, Entscheidung 3): Akkorde schieben Luft in
+ * die Zeile – gemessen bis 10 mm. Ein Kringel um ein Wort muss in der anderen Ansicht um DASSELBE Wort liegen.
+ * Gemessen wird am gezeichneten Text (wo jsPDF das Wort hinschreibt), nicht an der Rechnung selbst.
+ */
+describe('Nur Text ↔ Akkorde & Text', () => {
+  const DICHT = lied(
+    '{comment: Vers 1}\n[Gsus4]Herr, [D/F#]dein [Em7]Wort [Cmaj7]ist [Am7]mein [D]Licht Amen Halleluja\n[C]Noch eine Zeile',
+  );
+
+  /** Setzt das Lied und merkt, wo jsPDF jedes Wort hinschreibt (Mitte, mm). */
+  function setzen(opts: ChordPdfOptions) {
+    const d = new jsPDF();
+    const worte = new Map<string, { x: number; y: number }>();
+    const text = d.text.bind(d) as (t: unknown, x: number, y: number, ...r: unknown[]) => jsPDF;
+    (d as unknown as { text: typeof text }).text = (t, x, y, ...r) => {
+      if (typeof t === 'string') {
+        // Jedes Wort des gezeichneten Stücks an seiner Stelle (gleiche Schrift wie beim Zeichnen).
+        let ab = 0;
+        for (const w of t.split(' ')) {
+          if (w && !worte.has(w)) worte.set(w, { x: x + ab + d.getTextWidth(w) / 2, y: y - 1.5 });
+          ab += d.getTextWidth(w + ' ');
+        }
+      }
+      return text(t, x, y, ...r);
+    };
+    const satz = a4Setzen({ ...DICHT, chordpro: DICHT.chordpro }, opts, d);
+    return { satz, worte };
+  }
+
+  for (const [von, nach] of [
+    [{}, { lyricsOnly: true }],
+    [{ lyricsOnly: true }, {}],
+  ] as [ChordPdfOptions, ChordPdfOptions][]) {
+    it(`${von.lyricsOnly ? 'Nur Text → Akkorde' : 'Akkorde → Nur Text'}: der Kringel liegt um dasselbe Wort`, () => {
+      const a = setzen(von);
+      const n = setzen(nach);
+      for (const wort of ['Amen', 'Halleluja', 'Licht']) {
+        const w = a.worte.get(wort)!;
+        const ziel = n.worte.get(wort)!;
+        const b = leer();
+        malen(b, w.x - 3, w.y - 2, 6, 4);
+        const [v] = stricheUmsetzen(
+          [{ seite: 0, bild: b, lage: lageFuer(a.satz, von) }],
+          n.satz,
+          stempel(nach),
+        );
+        const ist = mitteNach(v);
+        expect(Math.abs(ist.x - ziel.x), wort).toBeLessThan(1);
+        expect(Math.abs(ist.y - ziel.y), wort).toBeLessThan(2);
+      }
+      // Vorbedingung: Ohne die Luft herauszurechnen stünde er daneben – die Ansichten sind dort wirklich verschieden.
+      expect(Math.abs(a.worte.get('Amen')!.x - n.worte.get('Amen')!.x)).toBeGreaterThan(5);
+    });
+  }
 });

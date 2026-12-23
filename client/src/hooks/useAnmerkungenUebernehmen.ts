@@ -1,11 +1,14 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import type { ToastAktion } from '@ui/fenster/Toast';
-import { anmerkungenKopieren, type KopierArt } from '../services/annotations';
+import { anmerkungenKopieren, type KopierArt, type Umgesetzt } from '../services/annotations';
+import { ANNO_DRAW_NS, levelPrefix } from '@shared/keys/index';
+import { stricheAusEbene, stricheImSatz } from '../utils/stricheImSatz';
 import {
   a4Mass,
   anmerkungsQuellen,
   seitenPaare,
+  umsetzbar,
   zielHatNotizen,
   type AnmerkungsQuelle,
   type AnmerkungsZiel,
@@ -32,6 +35,39 @@ interface Args {
 }
 
 const seitenText = (n: number) => (n === 1 ? '1 Seite' : `${n} Seiten`);
+
+/**
+ * „Nur Text“ ↔ „Akkorde & Text“ derselben Version (OSN N7d, Entscheidung 3): die Striche der Quelle über Teil, Zeile und
+ * Wort in den Satz des Blatts setzen – und die eigenen so lesen, wie das Blatt sie zeigt (zum Dazulegen). `null`, wenn
+ * die Quelle sich nicht umsetzen lässt (eine Seite ohne Lage, ein kaputtes Bild): dann wie bisher einpassen.
+ */
+async function amTeilUmsetzen(
+  songId: number,
+  q: AnmerkungsQuelle & { art: 'version' },
+  ziel: AnmerkungsZiel,
+): Promise<{ umgesetzt: Umgesetzt; uebrig: number[] } | null> {
+  const zielSatz = { praefix: ziel.praefix!, satz: ziel.satz!, lage: ziel.lage! };
+  const quelle = ANNO_DRAW_NS + levelPrefix(songId, q.versionKey, q.lyr, q.arrangementId);
+  const [aus, eigen] = await Promise.all([
+    stricheAusEbene(quelle, zielSatz),
+    stricheImSatz(zielSatz).catch(() => undefined),
+  ]);
+  // Lassen sich die eigenen nicht lesen, lieber einpassen als in ein Bild mit zwei Sätzen dazulegen.
+  if (!aus || eigen === undefined) return null;
+  return {
+    uebrig: aus.uebrig,
+    umgesetzt: {
+      striche: new Map(aus.seiten.map((s) => [s.key, s.bild])),
+      inSatz: { satz: zielSatz.satz, lage: zielSatz.lage },
+      eigene: (key) => {
+        const neu = eigen?.find((e) => e.key === key);
+        return neu ? neu.bild : localStorage.getItem(key);
+      },
+      praefix: zielSatz.praefix,
+      umzug: eigen,
+    },
+  };
+}
 
 /**
  * **„Anmerkungen übernehmen“ am Liedblatt** (Alwin, 21.12.2026): welche Quellen es gibt, wie das Fenster sie zeigt,
@@ -69,7 +105,11 @@ export function useAnmerkungenUebernehmen({
               id: q.id,
               zuordnung: paare.map((p) => ({ von: p.seite + 1, nach: p.seite + 1 })),
               uebrig: uebrig.map((s) => s + 1),
-              zielBelegt: zielHatNotizen(paare),
+              // Am Teil können die Striche auf jede Seite des Blatts wandern – gefragt wird, wenn es irgendwo welche hat.
+              zielBelegt: umsetzbar(q, ziel)
+                ? zielHatNotizen(ziel.seiten.map((nach) => ({ nach })))
+                : zielHatNotizen(paare),
+              ...(umsetzbar(q, ziel) ? { amTeil: true } : {}),
             };
             if (q.art === 'datei')
               return {
@@ -98,13 +138,21 @@ export function useAnmerkungenUebernehmen({
     const q = quellen.find((x) => x.id === quelleId);
     if (!q || !ziel || !bereit || !blattBreite) return;
     const { paare } = seitenPaare(q, ziel);
-    const ergebnis = await anmerkungenKopieren(paare, art, a4Mass(blattBreite));
+    const amTeil = umsetzbar(q, ziel) ? await amTeilUmsetzen(song.id, q, ziel) : null;
+    const ergebnis = amTeil
+      ? await anmerkungenKopieren(paare, art, undefined, undefined, amTeil.umgesetzt)
+      : await anmerkungenKopieren(paare, art, a4Mass(blattBreite));
     setSyncTick((t) => t + 1);
     if (ergebnis.seiten === 0) {
       showToast('Nichts zu übernehmen.');
       return;
     }
-    showToast('Anmerkungen übernommen. Mit dem Lasso zurechtschieben.', {
+    const meldung = amTeil
+      ? amTeil.uebrig.length
+        ? 'Anmerkungen übernommen. Was über das Blatt hinausging, blieb in der Quelle.'
+        : 'Anmerkungen übernommen – an ihren Stellen im Text.'
+      : 'Anmerkungen übernommen. Mit dem Lasso zurechtschieben.';
+    showToast(meldung, {
       label: 'Rückgängig',
       onClick: () => {
         ergebnis.zuruecknehmen();

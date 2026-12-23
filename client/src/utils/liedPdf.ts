@@ -1,7 +1,7 @@
 import type { SetlistSong } from '@shared/types/index';
 import { pdfOptionsForSong } from './chartPdfOptions';
 import { ablaufPdfBauen } from './ablaufPdf';
-import { eigeneEbene } from './anmerkungsEbene';
+import { eigeneEbeneFuer } from './anmerkungsEbene';
 import { dokumentSeiten } from './dokumentSeiten';
 import { ladeDokument } from '../services/fileDownload';
 import type { SongSettings } from './chartSettings';
@@ -48,7 +48,7 @@ export async function liedPdfBauen(
     {
       ladeSeiten: async (s, d) => dokumentSeiten(await ladeDokument(s.id, d.fileId), d.type),
       akkordOpts: () => opts,
-      ebene: mitAnmerkungen ? eigeneEbene : undefined,
+      ebene: mitAnmerkungen ? eigeneEbeneFuer() : undefined,
     },
   );
   const hinweis =

@@ -155,6 +155,36 @@ function bleibt(q: StrichQuelle): Verschiebung {
   };
 }
 
+/** Die Luft aller Umbruch-Zeilen einer Zeile als [Stelle, Breite], nach der Stelle sortiert. */
+function luftDer(zeilen: readonly StrichZeile[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const z of zeilen)
+    for (let i = 0; i + 1 < (z.luft?.length ?? 0); i += 2) out.push([z.luft![i], z.luft![i + 1]]);
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+/** Stelle in der Zeile (mit Luft) → Stelle im Text (ohne). Mitten in der Luft zählt ihr Anfang. */
+export function ohneLuft(u: number, luft: readonly [number, number][]): number {
+  let t = u;
+  for (const [stelle, breite] of luft) {
+    if (u >= stelle + breite) t -= breite;
+    else if (u > stelle) t -= u - stelle;
+  }
+  return t;
+}
+
+/** Stelle im Text → Stelle in der Zeile (mit Luft): jede Luft, die davor beginnt, kommt dazu. */
+export function mitLuft(t: number, luft: readonly [number, number][]): number {
+  let u = t;
+  let davor = 0;
+  for (const [stelle, breite] of luft) {
+    if (t <= stelle - davor) break;
+    u += breite;
+    davor += breite;
+  }
+  return u;
+}
+
 /** Wie weit ein Punkt höchstens neben seiner Zeile liegen darf, um noch zu ihr zu gehören (mm). */
 const ZEILE_REICHWEITE = 12;
 
@@ -199,14 +229,23 @@ export function zeilenZiel(
   const kandidaten = imTeil.filter((z) => z.zeile === r.zeile).sort((a, b) => a.ab - b.ab);
   if (!kandidaten.length) return undefined;
   const skala = kandidaten[0].schrift / (r.schrift || 1);
-  const u = (r.ab + x - spaltenX(r.spalte, alt.spalten)) * skala;
+  // Über den Text der Zeile: erst die Luft der Akkorde im alten Satz heraus, dann die im neuen hinein (N7d) – sonst
+  // landet ein Strich zwischen „Akkorde & Text“ und „Nur Text“ bis zu 10 mm neben seinem Wort.
+  const altZeile = alt.strichZeilen.filter(
+    (z) => z.original === r.original && z.vorkommen === r.vorkommen && z.zeile === r.zeile,
+  );
+  const text = ohneLuft(r.ab + x - spaltenX(r.spalte, alt.spalten), luftDer(altZeile));
+  const u = mitLuft(text * skala, luftDer(kandidaten));
   const z = kandidaten.filter((k) => k.ab <= u).pop() ?? kandidaten[0];
   const hoch = r.y1 - r.y0;
   const ry = hoch > 0 ? (y - r.y0) / hoch : 0;
+  // Senkrecht gleich hoch in der Zeile. Wächst die Zeile NICHT wie die Schrift (eine Ansicht hat die Akkordzeile darüber,
+  // die andere nicht – N7d), von der Unterkante her: Dort steht in beiden Ansichten der Text.
+  const anders = hoch > 0 && Math.abs((z.y1 - z.y0) / hoch / skala - 1) > 0.1;
   return {
     seite: z.seite,
     x: spaltenX(z.spalte, neu.spalten) + u - z.ab,
-    y: z.y0 + ry * (z.y1 - z.y0),
+    y: anders ? z.y1 - (r.y1 - y) * skala : z.y0 + ry * (z.y1 - z.y0),
     skala,
   };
 }

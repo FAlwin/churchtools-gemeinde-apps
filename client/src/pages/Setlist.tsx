@@ -41,7 +41,7 @@ import {
   markTourDone,
 } from '../utils/onboarding';
 import { ablaufPdfBauen, akkordeNichtGeladen, teilbareLieder } from '../utils/ablaufPdf';
-import { eigeneEbene } from '../utils/anmerkungsEbene';
+import { eigeneEbeneFuer } from '../utils/anmerkungsEbene';
 import { pullAnnotations } from '../services/annotations';
 import { TeilenFenster, type GebautesPdf } from '../components/TeilenFenster';
 import { TerminTeilenFenster } from '@ui/teilen/TerminTeilenFenster';
@@ -285,7 +285,7 @@ export function Setlist({
         ladeSeiten: async (song, dokument) =>
           dokumentSeiten(await ladeDokument(song.id, dokument.fileId), dokument.type),
         akkordOpts: optsFor,
-        ebene: mitAnmerkungen ? eigeneEbene : undefined,
+        ebene: mitAnmerkungen ? eigeneEbeneFuer() : undefined,
       },
     );
     const hinweis = [

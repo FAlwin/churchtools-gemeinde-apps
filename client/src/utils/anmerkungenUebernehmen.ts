@@ -15,6 +15,7 @@
  * sichtbar, oben links, Seitenverhältnis bleibt) und die Texte rücken mit, damit Striche und Texte zueinander passen.
  */
 import type { AnnotationText, SetlistSong } from '@shared/types/index';
+import type { Satzplan } from '@ui/lied/rollenAbbildung';
 import { docPageKey, songPageKey } from '@shared/keys/index';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
 import {
@@ -38,6 +39,11 @@ export interface AnmerkungsZiel {
   arrangementId: number;
   /** Schlüssel der eigenen Anmerkungen je A4-Seite (Index = Seite), mit Namensraum. */
   seiten: string[];
+  /** Der A4-Satz, in dem das Blatt jetzt steht, und sein Lage-Stempel (OSN N7d) – fehlt ohne Satzplan. */
+  satz?: Satzplan;
+  lage?: string;
+  /** Präfix der eigenen Ebene (`<präfix><seite>`) – für das Umsetzen der Striche. */
+  praefix?: string;
 }
 
 /** Eine Stelle desselben Lieds mit eigenen Anmerkungen. */
@@ -146,6 +152,28 @@ export function seitenPaare(
     else uebrig.push(seite);
   }
   return { paare, uebrig };
+}
+
+/**
+ * **Striche über den Teil umsetzen statt einpassen?** (Alwin 23.12.2026, Entscheidung 3 zu N7): nur zwischen „Nur Text“
+ * und „Akkorde & Text“ DERSELBEN Version und desselben Arrangements – dort sind Teile und Zeilen dieselben. Bei einer
+ * anderen Version oder einer Datei zählen Teil und Zeile in einem anderen Text: Dort bleibt das Einpassen.
+ */
+export function umsetzbar(
+  q: AnmerkungsQuelle,
+  ziel: AnmerkungsZiel,
+): q is AnmerkungsQuelle & {
+  art: 'version';
+} {
+  return (
+    q.art === 'version' &&
+    q.versionKey === ziel.versionKey &&
+    q.arrangementId === ziel.arrangementId &&
+    q.lyr !== ziel.lyr &&
+    !!ziel.satz &&
+    ziel.lage !== undefined &&
+    !!ziel.praefix
+  );
 }
 
 /** Hat das Blatt auf einer der Seiten, die übernommen würden, schon eigene Anmerkungen? Dann wird gefragt. */

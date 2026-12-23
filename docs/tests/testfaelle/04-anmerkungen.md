@@ -511,3 +511,36 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 - **Historie:** OSN N4a (Alwin, 22.12.2026: zwei PRs, erst Anzeigen), N4b (Malen auf der Rolle über den Anker)
 
 </details>
+
+### TF-ANNO-20 · Striche zwischen „Nur Text“ und „Akkorde & Text“ übernehmen, Striche im geteilten PDF
+
+**Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen mit Akkorden über kurzen Wörtern (dort
+schieben die Akkorde die Wörter am weitesten auseinander) und mindestens zwei Teilen.
+
+**Das muss passieren:** Striche aus der anderen Ansicht kommen an ihren Teil, ihre Zeile und ihr Wort – nicht Seite auf
+Seite. Im geteilten PDF stehen die Striche dort, wo das Liedblatt sie zeigt, jeder genau einmal.
+
+1. **Akkorde & Text**, **Anmerken**: einen Kringel um ein Wort weit rechts in einer Zeile voller Akkorde, einen
+   Unterstrich unter ein Wort im zweiten Teil. **Anmerken beenden.**
+2. Lied-Menü › Anzeige: **Nur Text**. Lied-Menü › **Anmerkungen übernehmen ›**, die Quelle „… · Akkorde & Text“ wählen:
+   Das Fenster nennt keine Seitenliste, sondern sagt, dass die Striche an Teil, Zeile und Wort kommen. **Übernehmen.**
+3. Beide Striche stehen um bzw. unter demselben Wort wie in „Akkorde & Text“ – nicht auf der alten Höhe und nicht neben
+   dem Wort.
+4. **Rückgängig** in der Meldung: „Nur Text“ ist wieder leer. Noch einmal übernehmen.
+5. Zurück auf **Akkorde & Text**: Dort stehen die Striche unverändert (die Quelle bleibt).
+6. **A+** zweimal (Striche wandern mit, TF-CHART-31), dann Lied-Menü › **Als PDF teilen** mit Anmerkungen: Im PDF stehen
+   beide Striche bei ihrem Wort, gewachsen, und keiner zusätzlich an der alten Stelle.
+7. Aus einer **anderen Version** übernehmen: wie bisher eingepasst, Seite auf Seite, mit dem Hinweis aufs Lasso.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/hooks/useAnmerkungenUebernehmen.ts`, `client/src/utils/anmerkungenUebernehmen.ts`, `client/src/services/annotations.ts`, `client/src/utils/stricheImSatz.ts`, `client/src/utils/anmerkungsEbene.ts`, `ui/lied/strichGruppen.ts`, `ui/lied/chordPdf.ts`
+- **Automatisiert:** größtenteils – `e2e/chart-striche-am-teil.spec.ts` (Akkorde & Text → Nur Text: höher, mit Lage,
+  Quelle unverändert), `strichGruppen.test.ts` (an jsPDFs gezeichnetem Wort, beide Richtungen, Luft der Akkorde),
+  `annotations.kopieren.test.ts` (Lage, verankerte Notizen nicht doppelt, Dazulegen im Satz, Umzug, Rückgängig samt
+  Lage), `anmerkungsEbene.test.ts` (PDF über den Leser: gewandert = alte Seite leer, einmal je Lied). Das PDF selbst und
+  echte Finger bleiben von Hand.
+- **Historie:** OSN N7d-1 (23.12.2026, Entscheidung 3 zu N7)
+
+</details>

@@ -13,7 +13,7 @@
  */
 import type { StrichLage } from '@shared/types/index';
 import type { Satzplan } from '@ui/lied/rollenAbbildung';
-import { stricheUmsetzen, type StrichQuelle } from '@ui/lied/strichGruppen';
+import { stricheUmsetzen, type StrichQuelle, type Verschiebung } from '@ui/lied/strichGruppen';
 import { satzAusLage, strichLageAus } from '@ui/lied/strichLage';
 import { umzugsPlan } from '@ui/lied/strichUmzug';
 import { strichLageLesen, type UmzugSeite } from '../services/annotations';
@@ -64,12 +64,79 @@ export async function stricheImSatz(ziel: StrichZiel): Promise<UmzugSeite[] | nu
   const seiten = strichSeitenDer(ziel.praefix, alleSchluessel());
   const lagen = seiten.map((s) => strichLageLesen(s.key));
   if (!mussUmrechnen(lagen, ziel.lage)) return null;
+  const geladen = await seitenLaden(seiten, lagen);
+  if (!geladen) return null;
+  const plan = umzugsPlan(
+    stricheUmsetzen(geladen.quellen, ziel.satz, ziel.lage),
+    seiten.map((s, i) => ({ seite: s.seite, lage: lagen[i] })),
+    ziel.satz.seiten,
+  );
+  return plan.map((p) => {
+    const key = ziel.praefix + p.seite;
+    if (!p.teile.length) return { key, bild: null, lage: null };
+    const bild = teileZeichnen(p.teile, geladen);
+    const lage =
+      p.lage === 'neu'
+        ? strichLageAus(ziel.satz, ziel.lage, bild)
+        : p.lage
+          ? strichLageAus(satzAusLage(p.lage), p.lage.lage, bild)
+          : null;
+    return { key, bild, lage };
+  });
+}
+
+/**
+ * **Die Striche einer ANDEREN Ebene desselben Lieds im Satz `ziel`** – für „Anmerkungen übernehmen“ zwischen „Nur Text“
+ * und „Akkorde & Text“ (OSN N7d, Entscheidung 3): dieselbe Rechnung wie der Leser, nur kommt die Quelle von
+ * `quellPraefix`. Jede Seite des Ziels mit Strichen bekommt ihr Bild; eine Gruppe ohne Platz im Ziel bleibt an ihrer
+ * Stelle auf derselben Seitenzahl, liegt die jenseits des Ziels, steht sie in `uebrig` (0-basiert, nicht übernommen).
+ * `null`, wenn sich die Quelle nicht umsetzen lässt: eine Seite ohne gültige Lage (Altbestand) oder ein kaputtes Bild –
+ * dann bleibt es beim Einpassen. Liest nur.
+ */
+export async function stricheAusEbene(
+  quellPraefix: string,
+  ziel: StrichZiel,
+): Promise<{ seiten: { seite: number; key: string; bild: string }[]; uebrig: number[] } | null> {
+  const seiten = strichSeitenDer(quellPraefix, alleSchluessel()).filter((s) =>
+    localStorage.getItem(s.key),
+  );
+  if (!seiten.length) return { seiten: [], uebrig: [] };
+  const lagen = seiten.map((s) => strichLageLesen(s.key));
+  if (lagen.some((l) => !l)) return null;
+  const geladen = await seitenLaden(seiten, lagen);
+  if (!geladen) return null;
+  const verschiebungen = stricheUmsetzen(geladen.quellen, ziel.satz, ziel.lage);
+  const nachSeite = new Map<number, Verschiebung[]>();
+  for (const v of verschiebungen) nachSeite.set(v.nach, [...(nachSeite.get(v.nach) ?? []), v]);
+  const out: { seite: number; key: string; bild: string }[] = [];
+  const uebrig: number[] = [];
+  for (const [seite, teile] of [...nachSeite].sort((a, b) => a[0] - b[0])) {
+    if (seite >= ziel.satz.seiten) {
+      uebrig.push(seite);
+      continue;
+    }
+    out.push({ seite, key: ziel.praefix + seite, bild: teileZeichnen(teile, geladen) });
+  }
+  return { seiten: out, uebrig };
+}
+
+interface Geladen {
+  quellen: StrichQuelle[];
+  leinwaende: Map<number, HTMLCanvasElement>;
+  breite: number;
+  hoehe: number;
+}
+
+/** Die Bilder der Seiten laden – `null`, wenn eins kaputt ist oder sie nicht gleich groß sind. */
+async function seitenLaden(
+  seiten: { seite: number; key: string }[],
+  lagen: (StrichLage | null)[],
+): Promise<Geladen | null> {
   const bilder = await Promise.all(seiten.map((s) => bildLaden(localStorage.getItem(s.key))));
   if (bilder.some((b) => !b)) return null;
   const breite = bilder[0]!.naturalWidth;
   const hoehe = bilder[0]!.naturalHeight;
   if (!breite || !hoehe || bilder.some((b) => b!.naturalWidth !== breite)) return null;
-
   const quellen: StrichQuelle[] = [];
   const leinwaende = new Map<number, HTMLCanvasElement>();
   seiten.forEach((s, i) => {
@@ -81,43 +148,31 @@ export async function stricheImSatz(ziel: StrichZiel): Promise<UmzugSeite[] | nu
     leinwaende.set(s.seite, c);
     quellen.push({ seite: s.seite, bild: ctx.getImageData(0, 0, breite, hoehe), lage: lagen[i] });
   });
+  return { quellen, leinwaende, breite, hoehe };
+}
 
-  const mm = breite / PAGE_W;
-  const plan = umzugsPlan(
-    stricheUmsetzen(quellen, ziel.satz, ziel.lage),
-    seiten.map((s, i) => ({ seite: s.seite, lage: lagen[i] })),
-    ziel.satz.seiten,
-  );
-  return plan.map((p) => {
-    const key = ziel.praefix + p.seite;
-    if (!p.teile.length) return { key, bild: null, lage: null };
-    const c = document.createElement('canvas');
-    c.width = breite;
-    c.height = hoehe;
-    const ctx = c.getContext('2d')!;
-    for (const t of p.teile) {
-      const von = leinwaende.get(t.von);
-      if (!von) continue;
-      const dx = Math.round(t.dx * mm);
-      const dy = Math.round(t.dy * mm);
-      const k = t.skala ?? 1;
-      const um = t.um ?? { x: 0, y: 0 };
-      // Um die Mitte der Gruppe vergrößern; Kanten gerundet, damit zwischen Rechtecken keine Fugen bleiben.
-      const nx = (x: number) => Math.round(um.x + (x - um.x) * k) + dx;
-      const ny = (y: number) => Math.round(um.y + (y - um.y) * k) + dy;
-      for (const r of t.rechtecke) {
-        const x0 = nx(r.x);
-        const y0 = ny(r.y);
-        ctx.drawImage(von, r.x, r.y, r.w, r.h, x0, y0, nx(r.x + r.w) - x0, ny(r.y + r.h) - y0);
-      }
+/** Was auf einer Seite steht, als ein Bild: jede Gruppe an ihrem Ziel, mit der Schrift gewachsen. */
+function teileZeichnen(teile: readonly Verschiebung[], g: Geladen): string {
+  const mm = g.breite / PAGE_W;
+  const c = document.createElement('canvas');
+  c.width = g.breite;
+  c.height = g.hoehe;
+  const ctx = c.getContext('2d')!;
+  for (const t of teile) {
+    const von = g.leinwaende.get(t.von);
+    if (!von) continue;
+    const dx = Math.round(t.dx * mm);
+    const dy = Math.round(t.dy * mm);
+    const k = t.skala ?? 1;
+    const um = t.um ?? { x: 0, y: 0 };
+    // Um die Mitte der Gruppe vergrößern; Kanten gerundet, damit zwischen Rechtecken keine Fugen bleiben.
+    const nx = (x: number) => Math.round(um.x + (x - um.x) * k) + dx;
+    const ny = (y: number) => Math.round(um.y + (y - um.y) * k) + dy;
+    for (const r of t.rechtecke) {
+      const x0 = nx(r.x);
+      const y0 = ny(r.y);
+      ctx.drawImage(von, r.x, r.y, r.w, r.h, x0, y0, nx(r.x + r.w) - x0, ny(r.y + r.h) - y0);
     }
-    const bild = c.toDataURL('image/png', 0.7);
-    const lage =
-      p.lage === 'neu'
-        ? strichLageAus(ziel.satz, ziel.lage, bild)
-        : p.lage
-          ? strichLageAus(satzAusLage(p.lage), p.lage.lage, bild)
-          : null;
-    return { key, bild, lage };
-  });
+  }
+  return c.toDataURL('image/png', 0.7);
 }

@@ -29,6 +29,7 @@ import {
   versionNameOf,
   versionSlug,
 } from './arrangementFiles';
+import { arrangementLinksAus } from './arrangementLinks';
 import { metaValue } from './chordproMeta';
 import { mapEventToService } from './mapEvent';
 import { mapLimit } from './mapLimit';
@@ -247,6 +248,8 @@ export async function baueLied(
 
   // Kopfangaben aus dem Original ableiten (sonst erste Version, falls kein Original existiert)
   const source = chordpro || versions[0]?.text || '';
+  // Vom wirklich benutzten Arrangement, wie Dateien und Dokumente.
+  const links = arrangementLinksAus(arr?.links);
   const originalKey =
     metaValue(source, 'key') ?? arr?.keyOfArrangement ?? arr?.key ?? agendaSong.key ?? 'C';
   const targetKey = agendaSong.key ?? arr?.key ?? originalKey;
@@ -281,6 +284,8 @@ export async function baueLied(
     ...(chordproFailed ? { chordproFailed: true } : {}),
     versions,
     documents: arr ? documentsOf(arr.files) : [],
+    // Nur setzen, wenn es welche gibt – so bleibt die Antwort für den Normalfall gleich.
+    ...(links.length ? { links } : {}),
   };
 }
 

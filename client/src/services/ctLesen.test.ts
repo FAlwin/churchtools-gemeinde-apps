@@ -6,7 +6,9 @@ import { _vergissGemeindeZeitzone, geraeteZeitzone, merkeGemeindeZeitzone } from
 import { createHash } from 'node:crypto';
 import { fingerprintRohtext } from '@shared/ct/agendaDiff';
 import {
+  ablauf,
   ablaufStand,
+  blatt,
   datei,
   fingerabdruck,
   gemeindeKonfiguration,
@@ -273,5 +275,37 @@ describe('leser.alleLieder – über alle Seiten', () => {
       });
     expect((await leser.alleLieder()).map((l) => l.id)).toEqual([1, 2]);
     expect(ct.zaehle('GET /api/songs')).toBe(2);
+  });
+});
+
+describe('Links am Arrangement – Weg der Erweiterung', () => {
+  beforeEach(() => {
+    const arrangement = (id: number, name: string) => ({
+      id,
+      name: 'A',
+      isDefault: id === 71,
+      files: [],
+      links: [{ filename: name, fileUrl: `https://youtu.be/${name}` }],
+    });
+    ct.liefere('/api/songs/7', {
+      data: {
+        id: 7,
+        name: 'Lied',
+        arrangements: [arrangement(70, 'aus-ablauf'), arrangement(71, 'standard')],
+      },
+    });
+    ct.liefere('/api/events/500/agenda', { data: AGENDA });
+  });
+
+  it('Ablauf: die Links des Arrangements aus dem Ablaufpunkt', async () => {
+    const punkte = await ablauf(500);
+    expect(punkte[1].song?.links).toEqual([
+      { dienst: 'youtube', name: 'aus-ablauf', url: 'https://youtu.be/aus-ablauf' },
+    ]);
+  });
+
+  it('Liedblatt aus der Liederliste', async () => {
+    expect((await blatt(7)).links?.map((l) => l.name)).toEqual(['standard']);
+    expect((await blatt(7, 70)).links?.map((l) => l.name)).toEqual(['aus-ablauf']);
   });
 });

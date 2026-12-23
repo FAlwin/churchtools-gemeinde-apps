@@ -156,6 +156,19 @@ export interface CtAgendaItem {
   serviceGroupNotes?: { serviceGroupId: number; note: string }[];
 }
 
+/**
+ * Ein Link am Arrangement (`links` neben `files`).
+ *
+ * **Die Feldnamen stammen aus dem API-Schema, ein gefüllter Eintrag wurde noch nie gesehen** (gemessen
+ * 22.12.2026: in der Test-Instanz überall `[]`). `filename` = Name des Links, `fileUrl` = externe
+ * Adresse. `name` steht daneben, weil Dateien in derselben Antwort so heißen. Deshalb alles optional.
+ */
+export interface CtArrangementLink {
+  filename?: string | null;
+  name?: string | null;
+  fileUrl?: string | null;
+}
+
 export interface CtArrangementFile {
   name: string;
   fileUrl: string;
@@ -211,6 +224,8 @@ export interface CtArrangement {
   beat: string | null;
   isDefault?: boolean;
   files: CtArrangementFile[];
+  /** Externe Links am Arrangement (Aufnahmen u. Ä.). Gelesen nur über `arrangementLinksAus`. */
+  links?: CtArrangementLink[] | null;
 
   // ── Felder, die beim SCHREIBEN erhalten bleiben müssen ──────────────────────────────
   // `PUT` auf ein Arrangement ersetzt den ganzen Datensatz: Alles, was nicht mitgeschickt wird,

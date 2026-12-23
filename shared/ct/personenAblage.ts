@@ -37,6 +37,7 @@ import {
   type GesehenerStand,
   type GespeicherterZoom,
   type PageAnnotation,
+  type SharedPage,
   type StrichLage,
 } from '../types/index';
 
@@ -727,13 +728,18 @@ export function erstellePersonenAblage(
       p: AblagePort,
       a: GeteilteAblage,
       songIds: number[],
-    ): Promise<Record<string, { strokes: string | null; texts: AnnotationText[] }>> {
-      const out: Record<string, { strokes: string | null; texts: AnnotationText[] }> = {};
+    ): Promise<Record<string, SharedPage>> {
+      const out: Record<string, SharedPage> = {};
       for (const [key, seite] of Object.entries(await anmerkungenAus(p, a.liste, songIds))) {
         const strokes = seite.strokes ?? null;
         const texts = seite.texts ?? [];
         if (!strokes && texts.length === 0) continue;
-        out[key] = { strokes, texts };
+        // Die Lage nur mit Bild (OSN N7d-2): ohne Striche hat sie nichts zu sagen. Fehlt sie, bleibt das Feld weg –
+        // so sieht die Antwort für ältere App-Stände aus wie bisher.
+        out[key] =
+          strokes && seite.strichLage
+            ? { strokes, texts, strichLage: seite.strichLage }
+            : { strokes, texts };
       }
       return out;
     },

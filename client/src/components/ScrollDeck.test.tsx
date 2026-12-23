@@ -385,12 +385,17 @@ describe('ScrollDeck – malen (#608)', () => {
     const seiten = () => [
       ...screen.getByTestId('scroll-deck').querySelectorAll('[class*="seite"]'),
     ];
+    // Nur die aktive Mal-Ebene: Die der vorigen Mal-Seite steht beim Wechsel noch, bis sie gespeichert hat (beenden).
     const malIn = () =>
-      seiten().findIndex((el) => el.querySelector('[data-testid="rollen-malen"]'));
+      seiten().findIndex((el) =>
+        el.querySelector('[data-testid="rollen-malen"]:not([data-beenden])'),
+      );
     expect(malIn()).toBe(0);
     expect(seiten()[1].className).toMatch(/gedimmt/);
     fireEvent.pointerDown(seiten()[1]);
     expect(malIn()).toBe(1);
+    // Die vorige steht noch, aber ohne Eingaben – sie verschwindet erst nach ihrem Speichern (kein Rücksprung).
+    expect(seiten()[0].querySelector('[data-testid="rollen-malen"][data-beenden]')).not.toBeNull();
     expect(seiten()[0].className).toMatch(/gedimmt/);
     expect(seiten()[1].className).not.toMatch(/gedimmt/);
   });

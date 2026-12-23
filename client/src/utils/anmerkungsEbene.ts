@@ -2,6 +2,9 @@ import type { PageTextObj } from '../hooks/usePageDraw';
 import type { AnmerkungsEbene } from './ablaufPdf';
 import { readPageTexts } from './annotationKeys';
 import { drawKeyForOwner } from './streamKeys';
+import { ANNO_DRAW_NS, levelPrefix } from '@shared/keys/index';
+import { stricheImSatz } from './stricheImSatz';
+import type { UmzugSeite } from '../services/annotations';
 import { notizLageSeite } from './chartPageKeys';
 import { textQuellen } from './teilQuellen';
 import { verteilen } from './teilNotizen';
@@ -69,8 +72,8 @@ export async function anmerkungAlsBild(
   breite: number,
   hoehe: number,
   alleTexte: readonly PageTextObj[] = readPageTexts<PageTextObj>(schluessel),
+  striche: string | null = localStorage.getItem(schluessel),
 ): Promise<string | null> {
-  const striche = localStorage.getItem(schluessel);
   const texte = alleTexte.filter((t) => t.text.trim() !== '');
   if (!striche && texte.length === 0) return null;
   const c = document.createElement('canvas');
@@ -90,14 +93,51 @@ export async function anmerkungAlsBild(
  * Die EIGENEN Anmerkungen einer Seite für `ablaufPdfBauen` – Schlüssel über `drawKeyForOwner`, dieselbe
  * Funktion wie im Liedblatt. Eine zweite Zusammensetzung wäre die sechste Stelle der Schlüssel-
  * Grammatik (siehe `annotationKeys.ts`, „FÜNF Stellen").
+ *
+ * **Striche im Satz des PDFs** (OSN N7d): Steht das Lied im PDF anders als beim Malen, kommen die Striche über
+ * denselben Leser wie im Liedblatt (`stricheImSatz`) – an Zeile und Wort, auch auf eine andere Seite, und genau einmal.
+ * Je Aufruf eine neue Ebene (ein Teilen-Lauf): Der Leser rechnet je Lied einmal, nicht je Seite, und nichts bleibt
+ * über das Teilen hinaus stehen, was nach dem nächsten Strich veraltet wäre. Gelesen wird nur, nie umgezogen.
  */
-export const eigeneEbene: AnmerkungsEbene = (seite, lyricsOnly, breite, hoehe) =>
-  anmerkungAlsBild(
-    drawKeyForOwner(seite, lyricsOnly),
-    breite,
-    hoehe,
-    texteDerSeite(seite, lyricsOnly),
-  );
+export function eigeneEbeneFuer(): AnmerkungsEbene {
+  const plaene = new Map<string, Promise<UmzugSeite[] | null>>();
+  return async (seite, lyricsOnly, breite, hoehe) => {
+    const schluessel = drawKeyForOwner(seite, lyricsOnly);
+    return anmerkungAlsBild(
+      schluessel,
+      breite,
+      hoehe,
+      texteDerSeite(seite, lyricsOnly),
+      await stricheDerSeite(seite, lyricsOnly, schluessel, plaene),
+    );
+  };
+}
+
+/**
+ * Das Strich-Bild einer Seite im Satz, den sie trägt. Steht sie im Ergebnis des Lesers, gilt das – auch `null`
+ * (die Striche sind auf eine andere Seite gewandert; nie auf das Gespeicherte zurückfallen, sonst stünden sie doppelt).
+ * Fehlt sie dort, bleibt ihr Bild, wie es ist. Dokumente und Seiten ohne Satz: das Gespeicherte.
+ */
+export async function stricheDerSeite(
+  seite: StreamOwner,
+  lyricsOnly: boolean,
+  schluessel: string,
+  plaene: Map<string, Promise<UmzugSeite[] | null>>,
+): Promise<string | null> {
+  const gespeichert = localStorage.getItem(schluessel);
+  if (seite.kind !== 'chord' || seite.abbildung || !seite.satz || seite.lage === undefined)
+    return gespeichert;
+  const praefix =
+    ANNO_DRAW_NS + levelPrefix(seite.songId, seite.versionKey, lyricsOnly, seite.arrangementId);
+  const merk = `${praefix}|${seite.lage}`;
+  let plan = plaene.get(merk);
+  if (!plan) {
+    plan = stricheImSatz({ praefix, satz: seite.satz, lage: seite.lage }).catch(() => null);
+    plaene.set(merk, plan);
+  }
+  const neu = (await plan)?.find((p) => p.key === schluessel);
+  return neu ? neu.bild : gespeichert;
+}
 
 /**
  * Die eigenen Texte, die auf dieser Seite stehen – über dieselbe Verteilung wie im Liedblatt (`verteilen`), wenn die

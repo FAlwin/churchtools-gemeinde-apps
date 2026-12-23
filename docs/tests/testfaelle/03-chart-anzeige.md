@@ -1104,3 +1104,76 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
   und Vorschau des offenen Lieds; „Für alle Lieder übernehmen“ auf Alwins Wunsch (22.12.2026)
 
 </details>
+
+### TF-CHART-31 · Striche bleiben an ihrem Teil (Blättern)
+
+**Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen (die Striche werden umgeschrieben) mit
+mindestens drei Teilen und zwei Seiten. **Blättern** (Einstellungen › Liedansicht); die Rolle prüft TF-CHART-32.
+
+**Das muss passieren:** Ein gezeichneter Strich (Kringel um einen Akkord, Pfeil, Wort) bleibt an seiner Zeile und
+seinem Wort, wenn die Schrift größer oder kleiner wird, die Spalten wechseln oder der Ablauf anders gezeigt wird – auch
+wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wird nicht verzerrt. Rückgängig geht nach dem Umstellen nicht in den alten Satz zurück.
+
+1. Lied öffnen (Blättern), **Anmerken**: einen Kringel um einen Akkord im **dritten** Teil, einen Pfeil im ersten Teil.
+2. **Aussehen › A+** zwei- bis dreimal: Beide Striche stehen weiter bei ihrem Akkord bzw. Wort (nicht nur in der
+   richtigen Zeile, auch waagerecht). Bricht eine Zeile um, steht der Kringel in der Umbruch-Zeile beim Akkord. Kringel und
+   Unterstriche werden mit der Schrift größer (nicht verzerrt), ein Unterstrich bleibt so lang wie sein Wort. Rutscht der dritte Teil
+   auf Seite 2, ist der Kringel dort und nicht mehr auf Seite 1.
+3. **A−** zurück auf den Anfang: Beide stehen wieder genau dort, wo sie gemalt wurden.
+4. **A+**, dann **Anmerken** und einen neuen Strich irgendwo. Danach Lied schließen und neu öffnen: Alle drei Striche
+   stehen da, wo sie zu sehen waren, jeder genau einmal (kein Doppel an der alten Stelle).
+5. Gleich nach einem **A+** **Rückgängig** antippen: Es ist ausgegraut (der Verlauf gehört zum alten Satz).
+6. **Papierkorb** auf der Seite, auf die ein Kringel gewandert ist: Er ist weg und kommt auch nach dem Neuöffnen nicht von
+   seiner alten Seite zurück.
+7. Spalten **1 ↔ 2** und (falls das Lied einen eigenen Ablauf hat) **Ablauf › Wie gesungen / Wie im Text**: Die Striche
+   folgen. Kommt ein Chorus in der neuen Darstellung nur einmal vor, bleibt ein Strich am zweiten Chorus an seiner alten
+   Stelle stehen – er wird nicht auf den ersten geschoben. Bekannt: Malt man danach auf dieser Seite, gehört er zum
+   neuen Satz und findet nicht mehr zu seinem Chorus zurück.
+8. Am zweiten Gerät (Abgleich): dieselben Striche an denselben Stellen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/utils/stricheImSatz.ts`, `client/src/hooks/useStricheImSatz.ts`, `client/src/hooks/usePageCanvases.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/PageDeck.tsx`, `client/src/services/annotations.ts`, `ui/lied/strichUmzug.ts`, `ui/lied/strichGruppen.ts`, `ui/lied/strichLage.ts`, `ui/lied/chordPdf.ts`
+- **Automatisiert:** weitgehend – `ui/lied/strichUmzug.test.ts` (welche Seite was bekommt, Altbestand, Seiten außerhalb
+  des Satzes), `ui/lied/strichGruppen.test.ts` (an Zeile und Wort, Schriftmaßstab, Umbruch-Zeile), `annotations.strichUmzug.test.ts` (Umzug beim
+  ersten Schreiben, nur einmal, Papierkorb, Zurückrollen bei vollem Speicher), `usePageDraw.strichLage.test.tsx`
+  (Verlauf nach Satzwechsel), `e2e/chart-striche-am-teil.spec.ts` (A+ → Strich wandert, Anzeigen schreibt nichts,
+  nächster Strich zieht um). Von Hand bleiben echte Finger/Stift, Seitenwechsel eines Teils, Spalten, Ablauf, zweites
+  Gerät.
+- **Historie:** OSN N7b (23.12.2026); erste Fassung (anteilig im Teil) rutschte im iPad-Test waagerecht und bei Umbrüchen
+  weg – seitdem an Zeile und Wort (`zeilenZiel`, Alwin 23.12.2026)
+
+</details>
+
+### TF-CHART-32 · Striche bleiben an ihrem Teil (Scrollen / Rolle)
+
+**Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen mit mindestens drei Teilen.
+**Einstellungen › Liedansicht › Scrollen.**
+
+**Das muss passieren:** Wie TF-CHART-31, nur auf der Rolle: Striche bleiben an Zeile und Wort und wachsen mit der Schrift
+– beim Ansehen und beim Malen. Was auf der Rolle gemalt wird, steht danach beim Blättern an derselben Stelle.
+
+1. Lied öffnen, **Anmerken**: einen Kringel um einen Akkord im dritten Teil, einen Unterstrich unter ein Wort im ersten
+   Teil. **Anmerken beenden.**
+2. **Aussehen › A+** zwei- bis dreimal: Beide stehen weiter bei ihrem Akkord bzw. Wort und sind mit der Schrift
+   gewachsen. Kein kurzes Aufblitzen an der alten Stelle.
+3. **Anmerken** (der Stift kommt erst, wenn die Striche umgerechnet sind): Kringel und Unterstrich stehen auch jetzt an
+   ihrer Stelle. Einen neuen Strich dazu, **Anmerken beenden**: Alle drei stehen da, jeder genau einmal.
+4. **Lasso** um den Kringel, etwas verschieben und – während die Auswahl noch schwebt – **Anmerken beenden**: Er
+   bleibt, wo abgelegt, und springt auch nicht kurz an die alte Stelle zurück. Dasselbe mit einem frischen Strich, der
+   gleich danach beendet wird.
+5. **Einstellungen › Liedansicht › Blättern**, dasselbe Lied: Alle drei Striche stehen bei ihrem Akkord bzw. Wort.
+6. Zurück auf **Scrollen**, **A−** auf den Anfang: Die ersten beiden stehen wieder dort, wo sie gemalt wurden.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/components/RollenMalen.tsx`, `client/src/utils/rolleSpeichern.ts`, `client/src/hooks/useStricheImSatz.ts`
+- **Automatisiert:** teilweise – `e2e/chart-striche-am-teil.spec.ts` (Rolle: A+ → der nächste Strich zieht die A4-Seite
+  um, der erste steht genau einmal tiefer, rechts und gewachsen). Die Anzeige ohne Stift, das Lasso, der Wechsel zum
+  Blättern und echte Finger bleiben von Hand.
+- **Historie:** OSN N7c (23.12.2026); Rücksprung beim Beenden behoben (Alwin, iPad, 23.12.2026 – die Mal-Ebene steht,
+  bis gespeichert und neu gezeichnet ist; e2e `chart-lasso` „gleich beendet“, `chart-scrollen` „Anmerken beenden“)
+
+</details>

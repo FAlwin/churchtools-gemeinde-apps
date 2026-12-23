@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { usePageDraw, type TextUmleitung } from './usePageDraw';
+import { umzugVormerken } from '../services/annotations';
 import { satzplaene } from '@ui/lied/chordPdf';
 import type { StrichLage } from '@shared/types/index';
 
@@ -47,7 +48,10 @@ function aufbau(eigenerKey: string, lage: string) {
   } as unknown as HTMLCanvasElement;
   const strokesRef = { current: leinwand };
   const layerRef = { current: null } as React.MutableRefObject<HTMLDivElement | null>;
-  const hook = renderHook(() => usePageDraw(EIGEN, strokesRef, layerRef, 0, push, umleitung));
+  const hook = renderHook(
+    (p: { lage: string }) => usePageDraw(EIGEN, strokesRef, layerRef, 0, push, umleitung, p.lage),
+    { initialProps: { lage } },
+  );
   return { ...hook, push, umleitung, leinwand };
 }
 const gepushteLage = (push: ReturnType<typeof vi.fn>) =>
@@ -82,5 +86,31 @@ describe('usePageDraw: Lage der Striche (OSN N7)', () => {
     result.current.clearAll();
     expect(push).toHaveBeenCalledWith(EIGEN, 'strokes', null);
     expect(gepushteLage(push)).toEqual([null]);
+  });
+
+  it('Papierkorb mit dem Satz der Seite: zeigte sie Umgerechnetes, zieht das Lied vorher um (N7b)', () => {
+    const anderer = 'worship_docdraw_song1_voriginal_1';
+    localStorage.setItem(anderer, BILD);
+    umzugVormerken('worship_docdraw_song1_voriginal_', {
+      lage: 'L1',
+      seiten: [{ key: anderer, bild: null, lage: null }],
+    });
+    const { result } = aufbau(EIGEN, 'L1');
+    result.current.clearAll();
+    umzugVormerken('worship_docdraw_song1_voriginal_', null);
+    expect(localStorage.getItem(anderer)).toBeNull();
+  });
+
+  it('steht die Seite in einem anderen Satz, gilt der Strich-Verlauf nicht mehr (N7b)', () => {
+    const { result, umleitung, rerender } = aufbau(EIGEN, 'L1');
+    act(() => result.current.clearAll());
+    expect(result.current.canUndo).toBe(true);
+    rerender({ lage: 'L1' });
+    expect(result.current.canUndo).toBe(true);
+    act(() => {
+      umleitung.current = { ...umleitung.current, ziel: { satz: SATZ, lage: 'L2', seite: 0 } };
+      rerender({ lage: 'L2' });
+    });
+    expect(result.current.canUndo).toBe(false);
   });
 });

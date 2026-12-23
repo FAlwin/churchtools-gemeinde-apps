@@ -1,17 +1,21 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import type { SetlistSong } from '@shared/types/index';
+import type { AnnotationText, SetlistSong } from '@shared/types/index';
 import type { ToastAktion } from '@ui/fenster/Toast';
 import { anmerkungenKopieren, type KopierArt } from '../services/annotations';
+import { ANNO_DRAW_NS, levelPrefix } from '@shared/keys/index';
+import { alleMitLage } from '../utils/stricheImSatz';
+import { insBlattUmsetzen } from '../utils/insBlatt';
 import {
   a4Mass,
   anmerkungsQuellen,
   seitenPaare,
+  umsetzbar,
   zielHatNotizen,
   type AnmerkungsQuelle,
   type AnmerkungsZiel,
 } from '../utils/anmerkungenUebernehmen';
 import { anzeigeName } from '../utils/annotationLevelLabel';
-import { hasStoredNotesForLevel, levelKeyOf } from '../utils/annotationKeys';
+import { hasStoredNotesForLevel, levelKeyOf, readPageTexts } from '../utils/annotationKeys';
 import type { QuelleZeile } from '../components/AnmerkungenUebernehmenFenster';
 
 interface Args {
@@ -32,6 +36,34 @@ interface Args {
 }
 
 const seitenText = (n: number) => (n === 1 ? '1 Seite' : `${n} Seiten`);
+
+/**
+ * Geht diese Quelle **am Teil** (OSN N7d, Entscheidung 3)? „Nur Text“ ↔ „Akkorde & Text“ derselben Version – und nur,
+ * wenn jede ihrer Seiten mit Strichen weiß, in welchem Satz sie gemalt wurde. Striche von vor N7 haben das nicht: Für
+ * sie bleibt es beim Einpassen, und das Fenster zeigt die Seitenliste wie bisher.
+ */
+function amTeil(
+  q: AnmerkungsQuelle,
+  ziel: AnmerkungsZiel,
+): q is AnmerkungsQuelle & {
+  art: 'version';
+} {
+  return umsetzbar(q, ziel) && alleMitLage(q.seiten.map((s) => s.schluessel));
+}
+
+/** Die Striche der Quelle am Teil ins Blatt setzen (`insBlattUmsetzen`) – die Quelle ist die eigene andere Ansicht. */
+function amTeilUmsetzen(
+  songId: number,
+  q: AnmerkungsQuelle & { art: 'version' },
+  ziel: AnmerkungsZiel,
+  blattBreite: number,
+) {
+  return insBlattUmsetzen(
+    ANNO_DRAW_NS + levelPrefix(songId, q.versionKey, q.lyr, q.arrangementId),
+    ziel,
+    blattBreite,
+  );
+}
 
 /**
  * **„Anmerkungen übernehmen“ am Liedblatt** (Alwin, 21.12.2026): welche Quellen es gibt, wie das Fenster sie zeigt,
@@ -69,7 +101,11 @@ export function useAnmerkungenUebernehmen({
               id: q.id,
               zuordnung: paare.map((p) => ({ von: p.seite + 1, nach: p.seite + 1 })),
               uebrig: uebrig.map((s) => s + 1),
-              zielBelegt: zielHatNotizen(paare),
+              // Am Teil können die Striche auf jede Seite des Blatts wandern – gefragt wird, wenn es irgendwo welche hat.
+              zielBelegt: amTeil(q, ziel)
+                ? zielHatNotizen(ziel.seiten.map((nach) => ({ nach })))
+                : zielHatNotizen(paare),
+              ...(amTeil(q, ziel) ? { amTeil: true } : {}),
             };
             if (q.art === 'datei')
               return {
@@ -97,14 +133,33 @@ export function useAnmerkungenUebernehmen({
   async function uebernehmen(quelleId: string, art: KopierArt): Promise<void> {
     const q = quellen.find((x) => x.id === quelleId);
     if (!q || !ziel || !bereit || !blattBreite) return;
-    const { paare } = seitenPaare(q, ziel);
-    const ergebnis = await anmerkungenKopieren(paare, art, a4Mass(blattBreite));
+    const { paare, uebrig } = seitenPaare(q, ziel);
+    const amT = amTeil(q, ziel) ? await amTeilUmsetzen(song.id, q, ziel, blattBreite) : null;
+    const ergebnis = amT
+      ? await anmerkungenKopieren(paare, art, undefined, undefined, amT.umgesetzt)
+      : await anmerkungenKopieren(paare, art, a4Mass(blattBreite));
     setSyncTick((t) => t + 1);
+    if (ergebnis.fehler) {
+      showToast('Speichern hat nicht geklappt – nichts übernommen.');
+      return;
+    }
     if (ergebnis.seiten === 0) {
       showToast('Nichts zu übernehmen.');
       return;
     }
-    showToast('Anmerkungen übernommen. Mit dem Lasso zurechtschieben.', {
+    // Am Teil sagt das Fenster keine Seiten an – was nicht aufs Blatt passte (Striche oder freie Texte), sagt die Meldung.
+    // Freie Texte gehen Seite auf Seite (verankerte zeigt das Blatt ohnehin) – fehlt die Seite, bleiben sie zurück.
+    const texteBleiben = uebrig.some((n) =>
+      readPageTexts<AnnotationText>(q.seiten.find((s) => s.seite === n)?.schluessel ?? '').some(
+        (t) => !t.anker,
+      ),
+    );
+    const meldung = amT
+      ? amT.uebrig.length || texteBleiben
+        ? 'Anmerkungen übernommen. Was nicht mehr aufs Blatt passte, blieb in der Quelle.'
+        : 'Anmerkungen übernommen – an ihren Stellen im Text.'
+      : 'Anmerkungen übernommen. Mit dem Lasso zurechtschieben.';
+    showToast(meldung, {
       label: 'Rückgängig',
       onClick: () => {
         ergebnis.zuruecknehmen();

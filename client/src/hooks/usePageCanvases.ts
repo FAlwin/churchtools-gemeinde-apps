@@ -37,6 +37,13 @@ interface UsePageCanvasesParams {
   overlayRefs: CanvasRefs;
   /** Läuft nach dem Neuzeichnen – stellt den gespeicherten Zoom wieder her. Darf instabil sein. */
   onAfterPaint: () => void;
+  /**
+   * Striche im jetzigen Satz (OSN N7b, `useStricheImSatz`): das Bild, das statt des gespeicherten zu sehen ist –
+   * `undefined` = das gespeicherte. Darf instabil sein; neu gemalt wird über `anzeigeSig`.
+   */
+  bildFuer?: (key: string) => string | null | undefined;
+  /** Ändert sich, wenn umgerechnete Bilder dazukommen – nicht nach dem Umzug (sonst ginge ein Strich im Ziehen verloren). */
+  anzeigeSig?: string;
 }
 
 /**
@@ -64,11 +71,19 @@ export function usePageCanvases({
   annoRefs,
   overlayRefs,
   onAfterPaint,
+  bildFuer,
+  anzeigeSig = '',
 }: UsePageCanvasesParams) {
   const [aspects, setAspects] = useState<string[]>([A4_FORMAT, A4_FORMAT]);
   // Vorab dekodierte Strich-Bilder (localStorage-PNGs) der Umgebung.
   const strokeImgCache = useRef<Map<string, HTMLImageElement>>(new Map());
   const afterPaint = useLatestRef(onAfterPaint);
+  const bildFuerRef = useLatestRef(bildFuer);
+  /** Was auf einer Seite zu sehen ist: das umgerechnete Bild oder das gespeicherte. */
+  const lies = useLatestRef((key: string): string | null => {
+    const b = bildFuerRef.current?.(key);
+    return b === undefined ? localStorage.getItem(key) : b;
+  });
 
   // Sichtbare Seiten malen + Striche laden + Seitenverhältnis setzen.
   useEffect(() => {
@@ -87,7 +102,7 @@ export function usePageCanvases({
       anno.height = src.height;
       const ctx = anno.getContext('2d')!;
       ctx.clearRect(0, 0, anno.width, anno.height);
-      const saved = ownKeys[j] ? localStorage.getItem(ownKeys[j]!) : null;
+      const saved = ownKeys[j] ? lies.current(ownKeys[j]!) : null;
       if (saved) {
         const img = new Image();
         img.onload = () => ctx.drawImage(img, 0, 0);
@@ -100,7 +115,8 @@ export function usePageCanvases({
         over.height = src.height;
         const octx = over.getContext('2d')!;
         octx.clearRect(0, 0, over.width, over.height);
-        const oSaved = overKeys[j] ? localStorage.getItem(overKeys[j]!) : null;
+        // Auch die fremden Striche über den Leser – im eigenen Layout stehen sie im jetzigen Satz (OSN N7d-2).
+        const oSaved = overKeys[j] ? lies.current(overKeys[j]!) : null;
         if (oSaved) {
           const img = new Image();
           img.onload = () => octx.drawImage(img, 0, 0);
@@ -142,6 +158,8 @@ export function usePageCanvases({
     annoRefs,
     overlayRefs,
     afterPaint,
+    lies,
+    anzeigeSig,
   ]);
 
   // Strich-Bilder der Nachbarseiten vorab dekodieren → der Slide-Streifen kann sie beim Blättern
@@ -150,7 +168,7 @@ export function usePageCanvases({
     if (loading) return;
     for (const key of neighbourKeys) {
       if (!key) continue;
-      const data = localStorage.getItem(key);
+      const data = lies.current(key);
       if (!data) {
         strokeImgCache.current.delete(key);
         continue;
@@ -167,7 +185,7 @@ export function usePageCanvases({
       if (oldest === undefined) break;
       strokeImgCache.current.delete(oldest);
     }
-  }, [loading, syncTick, neighbourKeys]);
+  }, [loading, syncTick, neighbourKeys, lies, anzeigeSig]);
 
   return { aspects, strokeImgCache };
 }

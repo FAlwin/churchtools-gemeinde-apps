@@ -29,6 +29,8 @@ export interface QuelleZeile {
   uebrig: number[];
   /** Hat das Blatt auf den betroffenen Seiten schon eigene Anmerkungen? */
   zielBelegt: boolean;
+  /** „Nur Text“ ↔ „Akkorde & Text“ (OSN N7d): Die Striche kommen an ihre Stelle im Text, nicht Seite auf Seite. */
+  amTeil?: boolean;
 }
 
 interface Props {
@@ -141,7 +143,8 @@ export function AnmerkungenUebernehmenFenster({
       onAbbrechen={() => (start ? onClose() : setGewaehlt(null))}
       knoepfe={
         <FensterKnopf
-          disabled={laeuft || !bereit || quelle.zuordnung.length === 0}
+          // Am Teil können Striche auch von Seiten kommen, die das Blatt nicht hat – sie wandern an ihren Teil.
+          disabled={laeuft || !bereit || (!quelle.amTeil && quelle.zuordnung.length === 0)}
           onClick={() => void los()}
         >
           {laeuft ? 'Wird übernommen …' : bereit ? 'Übernehmen' : 'Blatt wird aufgebaut …'}
@@ -153,19 +156,21 @@ export function AnmerkungenUebernehmenFenster({
         <br />
         in <b>{zielName}</b>
       </div>
-      <div className={styles.seiten} aria-label="Seiten">
-        {quelle.zuordnung.map((z) => (
-          <span key={z.von}>
-            Seite {z.von} → {z.nach}
-          </span>
-        ))}
-        {quelle.uebrig.map((s) => (
-          <span key={s} className={styles.weg}>
-            Seite {s}
-          </span>
-        ))}
-      </div>
-      {ersteUebrig !== undefined && (
+      {!quelle.amTeil && (
+        <div className={styles.seiten} aria-label="Seiten">
+          {quelle.zuordnung.map((z) => (
+            <span key={z.von}>
+              Seite {z.von} → {z.nach}
+            </span>
+          ))}
+          {quelle.uebrig.map((s) => (
+            <span key={s} className={styles.weg}>
+              Seite {s}
+            </span>
+          ))}
+        </div>
+      )}
+      {!quelle.amTeil && ersteUebrig !== undefined && (
         <p className={styles.warn}>
           Das Blatt hat nur {seitenText(zielSeiten)}.{' '}
           {quelle.uebrig.length === 1
@@ -188,7 +193,9 @@ export function AnmerkungenUebernehmenFenster({
           <p className={styles.unter}>
             {art === 'dazu'
               ? 'Deine bleiben, die übernommenen kommen dazu.'
-              : 'Deine Anmerkungen auf diesen Seiten werden gelöscht.'}
+              : quelle.amTeil
+                ? 'Deine Anmerkungen auf diesem Blatt werden gelöscht.'
+                : 'Deine Anmerkungen auf diesen Seiten werden gelöscht.'}
           </p>
         </div>
       )}
@@ -196,7 +203,9 @@ export function AnmerkungenUebernehmenFenster({
         {quelle.datei
           ? 'Von einer Datei auf das Akkordblatt sitzen die Striche an anderen Stellen. '
           : ''}
-        Danach mit dem Lasso (Anmerken › Lasso) zurechtschieben.
+        {quelle.amTeil
+          ? 'Die Striche kommen an ihre Stelle im Text – an Teil, Zeile und Wort.'
+          : 'Danach mit dem Lasso (Anmerken › Lasso) zurechtschieben.'}
       </p>
     </Sheet>
   );

@@ -183,7 +183,10 @@ Zweite Zeile vier`,
 ];
 
 export function DemoChart() {
-  const lied = new URLSearchParams(window.location.search).get('lied');
+  const params = new URLSearchParams(window.location.search);
+  const lied = params.get('lied');
+  // `?team=1`: „Notizen von …“ zeigen – die Daten der anderen Person liefert der Test (`page.route`, OSN N7d-2).
+  const team = params.get('team') === '1';
   // „Zurück“ (Knopf oder Doppeltipp, 21.12.2026) führt auf eine Ersatz-Seite – dort erscheint auch der Vorschlag.
   const [zu, setZu] = useState(false);
   if (zu) {
@@ -202,6 +205,7 @@ export function DemoChart() {
       kopf={{ titel: 'Demo – Liedblatt', zurueckZiel: 'Ablauf' }}
       onBack={() => setZu(true)}
       canEditSong
+      canUseGlobalNotes={team}
     />
   );
 }

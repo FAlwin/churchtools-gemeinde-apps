@@ -1068,8 +1068,38 @@ export interface SatzStueck {
   imTeil: number;
 }
 
+/**
+ * **Eine gesetzte Zeile mit ihrer Herkunft** (OSN N7b, Alwin 23.12.2026: Striche bleiben an Zeile und Wort). Woher die
+ * Zeile kommt (Teil, Vorkommen, Zeile im Teil) und wo in der ungebrochenen Zeile sie beginnt – so findet ein Kringel um
+ * einen Akkord in einem anderen Satz dieselbe Stelle, auch wenn die Zeile dort anders umbricht. Alles in mm.
+ */
+export interface StrichZeile {
+  seite: number;
+  spalte: number;
+  y0: number;
+  y1: number;
+  /** Teil im Original und sein Vorkommen im angezeigten Ablauf (wie `SatzStueck`). */
+  original: number;
+  vorkommen: number;
+  /** Zeile im Teil (Stelle in seinen Textzeilen); −1 = die Überschrift des Teils. */
+  zeile: number;
+  /** Wo diese gesetzte Zeile in der ungebrochenen Zeile beginnt (Breite der Umbruch-Zeilen davor). */
+  ab: number;
+  /** Schriftgröße der Liedzeilen (pt) – waagerecht wächst alles mit ihr. */
+  schrift: number;
+  /**
+   * Wo der Text dieser gesetzten Zeile steht (OSN N7d): Paare [Stelle in der ungebrochenen Zeile, Stelle im reinen Text]
+   * in mm, je eins, wo sich der Abstand ändert. Akkorde, Ausricht-Leerzeichen und Silbentrenner schieben die Wörter in
+   * „Akkorde & Text“ auseinander (gemessen bis 10 mm gegenüber „Nur Text“) – nur über den reinen Text findet ein Strich
+   * in der anderen Ansicht sein Wort. Fehlt bei Lagen vor N7d und bei Überschriften: dann wie bisher.
+   */
+  textStellen?: number[];
+}
+
 /** Was von einem A4-Satz nötig ist, um Striche aus ihm in einen anderen umzusetzen (OSN N7). */
 export interface StrichSatz {
+  /** Die gesetzten Zeilen (OSN N7b); fehlt bei Lagen aus N7a – dann wandert ein Strich anteilig im Teil. */
+  strichZeilen?: StrichZeile[];
   stuecke: SatzStueck[];
   /** Wo unter dem Titelkopf die Teile beginnen (Seite 1). */
   kopfEnde: number;
@@ -1102,8 +1132,15 @@ export interface PageAnnotation {
   zoom?: GespeicherterZoom | null;
 }
 
-/** Geteilte (fremde) Anmerkungsebene beim Ansehen – wie PageAnnotation, aber ohne Zoom. */
-export type SharedPage = Pick<PageAnnotation, 'strokes' | 'texts'>;
+/**
+ * Geteilte (fremde) Anmerkungsebene beim Ansehen – wie PageAnnotation, aber ohne Zoom. **`strichLage` ist optional**
+ * (OSN N7d-2): ältere App-Stände und Daten von vor N7 kennen sie nicht; eine Seite ohne gilt als Altbestand.
+ */
+export interface SharedPage {
+  strokes: string | null;
+  texts: AnnotationText[];
+  strichLage?: StrichLage;
+}
 
 /** Standardwerte. `appName`/`description` sind fest; `orgName`/`links` sind anpassbar. */
 export const DEFAULT_SITE_CONFIG: SiteConfig = {

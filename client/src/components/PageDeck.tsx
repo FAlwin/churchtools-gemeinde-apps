@@ -37,6 +37,9 @@ import { useSlideTransition, type SlideSlot } from '../hooks/useSlideTransition'
 import { usePointerStrokes } from '../hooks/usePointerStrokes';
 import { usePageNavigation } from '../hooks/usePageNavigation';
 import { usePageCanvases } from '../hooks/usePageCanvases';
+import { useStricheImSatz } from '../hooks/useStricheImSatz';
+import { ebeneVon, type StrichZiel } from '../utils/stricheImSatz';
+import { ANNO_DRAW_NS } from '@shared/keys/index';
 import { useZoomOrchestration } from '../hooks/useZoomOrchestration';
 import { ZOOM_GRENZEN, type Blatt, type Flaeche } from '../utils/zoomAusschnitt';
 import { useRefPair } from '../hooks/useRefPair';
@@ -73,6 +76,17 @@ interface PageDeckProps {
    * die fremde Ebene SCHREIBGESCHÜTZT statt der eigenen Anmerkungen.
    */
   viewKeyFor?: (page: number) => string | null;
+  /**
+   * Die fremden Striche ließen sich nicht in den jetzigen Satz umrechnen (OSN N7d-2) – wer sie im eigenen Layout zeigt,
+   * schaltet dann zurück in das der anderen Person.
+   */
+  onFremdUnlesbar?: () => void;
+  /**
+   * Die fremden Striche in den jetzigen Satz umrechnen (OSN N7d-2) – NUR im eigenen Layout. Im Layout der anderen Person
+   * stehen sie, wie sie gespeichert sind: Dort ist der Satz ihrer, oder sie haben Striche ohne Lage bzw. ein anderes
+   * Arrangement, und ein Umrechnen setzte sie in einen anderen Text.
+   */
+  fremdUmrechnen?: boolean;
   /**
    * Import-Vorschau „Zusammenführen": Während des Ansehens die EIGENE Ebene zusätzlich zeigen
    * (fremde Overlay + eigene übereinander = das Ergebnis des Zusammenführens, live).
@@ -155,6 +169,8 @@ export function PageDeck({
   loadingLabel,
   drawKeyFor,
   viewKeyFor = NO_VIEW,
+  onFremdUnlesbar,
+  fremdUmrechnen = false,
   previewOwn = false,
   zoomKeyBaseFor,
   pageLabel,
@@ -264,8 +280,26 @@ export function PageDeck({
   const umleitungen = useRefPair<TextUmleitung>();
   const keyA = drawKeyFor(pageIndex);
   const keyB = drawKeyFor(pageIndex + 1);
-  const drawA = usePageDraw(keyA, annoRefs[0], layerRefs[0], syncTick, pushField, umleitungen[0]);
-  const drawB = usePageDraw(keyB, annoRefs[1], layerRefs[1], syncTick, pushField, umleitungen[1]);
+  const satzLageA = notizLageFor(pageIndex)?.ziel.lage ?? null;
+  const satzLageB = notizLageFor(pageIndex + 1)?.ziel.lage ?? null;
+  const drawA = usePageDraw(
+    keyA,
+    annoRefs[0],
+    layerRefs[0],
+    syncTick,
+    pushField,
+    umleitungen[0],
+    satzLageA,
+  );
+  const drawB = usePageDraw(
+    keyB,
+    annoRefs[1],
+    layerRefs[1],
+    syncTick,
+    pushField,
+    umleitungen[1],
+    satzLageB,
+  );
 
   // ── Notizen am Teil (OSN N3) ──
   // Was die offenen Seiten halten, geht vor dem Gerätespeicher (ihr Stand ist womöglich noch nicht geschrieben).
@@ -364,10 +398,60 @@ export function PageDeck({
   }, [overKeys, syncTick, loading, satzA, lageA, seiteA, satzB, lageB, seiteB]);
 
   // ── Striche zeichnen (Stift/Marker/Radierer) – Engine ausgelagert in usePointerStrokes ──
+  // ── Striche am Teil (OSN N7b): die Striche der Lieder in der Umgebung im jetzigen Satz ──
+  // Je Lied seine eigene Ebene (nur die gezeigte Darstellung – „Nur Text“ bleibt getrennt, Alwin 23.12.2026).
+  const strichZielSig = joinKeys(
+    Array.from({
+      length: Math.max(0, Math.min(pageCount - 1, pageIndex + 3) - Math.max(0, pageIndex - 2) + 1),
+    }).flatMap((_, i) => {
+      const p = Math.max(0, pageIndex - 2) + i;
+      const nl = notizLageFor(p);
+      const eigen = nl?.praefixe.find((x) => x.eigeneEbene);
+      const fremd = nl && fremdUmrechnen ? ebeneVon(overlayKeyFor(p)) : null;
+      return [
+        nl && eigen ? `${eigen.praefix}\u0001${nl.ziel.lage}` : null,
+        nl && fremd ? `${fremd}\u0001${nl.ziel.lage}` : null,
+      ];
+    }),
+  );
+  // Satzplan und Stempel bleiben je Lage gleich; die Signatur hält die Liste stabil.
+  const strichZiele = useMemo(() => {
+    const out: StrichZiel[] = [];
+    for (let p = Math.max(0, pageIndex - 2); p <= Math.min(pageCount - 1, pageIndex + 3); p++) {
+      const nl = notizLageFor(p);
+      if (!nl) continue;
+      // Die eigene Ebene und – beim Ansehen – die fremde (OSN N7d-2): auch sie steht im jetzigen Satz, nur gelesen.
+      const praefixe = [
+        nl.praefixe.find((x) => x.eigeneEbene)?.praefix,
+        fremdUmrechnen ? ebeneVon(overlayKeyFor(p)) : null,
+      ];
+      for (const praefix of praefixe)
+        if (praefix && !out.some((z) => z.praefix === praefix))
+          out.push({ praefix, satz: nl.ziel.satz, lage: nl.ziel.lage });
+    }
+    return out;
+    // Die Signatur trägt Präfix und Lage aller Seiten – mehr lesen wir hier nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [strichZielSig]);
+  const imSatz = useStricheImSatz(strichZiele, syncTick);
+  /** Solange die Striche einer sichtbaren Seite umgerechnet werden, malt dort niemand (sonst speicherte er Halbes). */
+  const malenGesperrt = [pageIndex, pageIndex + 1].slice(0, perView).some((p) => {
+    const eigen = notizLageFor(p)?.praefixe.find((x) => x.eigeneEbene);
+    return eigen ? imSatz.rechnet(eigen.praefix) : false;
+  });
+  const malModus = drawMode && !malenGesperrt;
+  const fremdUnlesbar = strichZiele.some(
+    (z) => !z.praefix.startsWith(ANNO_DRAW_NS) && imSatz.unlesbar(z.praefix),
+  );
+  const fremdUnlesbarRef = useLatestRef(onFremdUnlesbar);
+  useEffect(() => {
+    if (fremdUnlesbar) fremdUnlesbarRef.current?.();
+  }, [fremdUnlesbar, fremdUnlesbarRef]);
+
   const { strokeDown, strokeMove, strokeUp } = usePointerStrokes({
     annoRefs,
     draws,
-    drawMode,
+    drawMode: malModus,
     drawTool,
     drawColor,
     toolSizes,
@@ -440,6 +524,8 @@ export function PageDeck({
     annoRefs,
     overlayRefs,
     onAfterPaint: restoreAfterPaint,
+    bildFuer: imSatz.bildFuer,
+    anzeigeSig: imSatz.sig,
   });
 
   // Eine Streifen-Hälfte (1–2 Seiten ab `start`) aus offscreen-Seite + Strichen zusammensetzen.
@@ -649,7 +735,7 @@ export function PageDeck({
                     ref={annoRefs[j]}
                     className={styles.annoCanvas}
                     style={{
-                      pointerEvents: drawMode && maltStriche(drawTool) ? 'all' : 'none',
+                      pointerEvents: malModus && maltStriche(drawTool) ? 'all' : 'none',
                       cursor: drawMode ? 'crosshair' : 'default',
                     }}
                     onPointerDown={(e) => strokeDown(e, j)}
@@ -681,7 +767,7 @@ export function PageDeck({
                   >
                     {/* Lasso nur auf der aktiven Seite. Nach einem Abgleich (syncTick) wird die Seite
                         neu gezeichnet – vorher legt das Lasso seine Auswahl ab (key → neu einhängen). */}
-                    {drawMode && drawTool === 'lasso' && j === activeSlot && (
+                    {malModus && drawTool === 'lasso' && j === activeSlot && (
                       <LassoEbene key={syncTick} leinwandRef={annoRefs[j]} draw={draws[j]} />
                     )}
                   </PageTextLayer>

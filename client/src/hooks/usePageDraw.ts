@@ -90,6 +90,8 @@ export function usePageDraw(
   push: PushFn = pushField,
   // Notizen am Teil (OSN N3): ohne Umleitung arbeitet der Hook genau auf den Texten seines Schlüssels, wie bisher.
   umleitung?: React.MutableRefObject<TextUmleitung | null>,
+  // Der Lage-Stempel des Satzes, in dem die Seite gerade steht (OSN N7b) – wechselt er, gilt der Strich-Verlauf nicht mehr.
+  satzLage: string | null = null,
 ) {
   // Schon im ersten Render mit den gespeicherten Texten – nicht leer (22.10.2026): Der Speicher-Effekt läuft
   // beim Einhängen einmal mit diesem Stand. War er leer, während `loadedJson` schon den geladenen Stand trug,
@@ -232,6 +234,18 @@ export function usePageDraw(
   function saveStrokes() {
     strichSpeicherFuer()(strokesRef.current);
   }
+  // Steht die Seite in einem anderen Satz (A−/A+ …), gehört der Strich-Verlauf zum alten (OSN N7b): Rückgängig brächte
+  // ein Bild des alten Satzes zurück und speicherte es unter der neuen Lage. Der Schlüssel bleibt dabei gleich, darum
+  // nicht im Lade-Effekt oben.
+  const verlaufLage = useRef(satzLage);
+  useEffect(() => {
+    if (verlaufLage.current === satzLage) return;
+    verlaufLage.current = satzLage;
+    history.current = [];
+    redoStack.current = [];
+    setCanUndo(false);
+    setCanRedo(false);
+  }, [satzLage]);
   function applySnapshot(s: Snapshot) {
     setSelectedId(null);
     aendereAnzeige(() => s.texts);
@@ -431,7 +445,9 @@ export function usePageDraw(
     pushHistory();
     const c = strokesRef.current;
     c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
-    if (drawKey) stricheSchreiben(drawKey, null, null, pushRef.current);
+    // Mit dem Satz der Seite: Zeigte sie umgerechnete Striche, zieht das Lied vorher um (N7b) – sonst kämen die
+    // hierher gewanderten Striche von ihrer alten Seite zurück.
+    if (drawKey) stricheSchreiben(drawKey, null, satzDerSeite(), pushRef.current);
     // Mit Umleitung: nur, was auf DIESER Seite steht (Alwin, 21.12.2026) – eine hierher gewanderte Notiz geht mit,
     // eine von hier weggewanderte bleibt.
     aendereAnzeige(() => []);

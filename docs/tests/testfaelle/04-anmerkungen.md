@@ -511,3 +511,76 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 - **Historie:** OSN N4a (Alwin, 22.12.2026: zwei PRs, erst Anzeigen), N4b (Malen auf der Rolle über den Anker)
 
 </details>
+
+### TF-ANNO-20 · Striche zwischen „Nur Text“ und „Akkorde & Text“ übernehmen, Striche im geteilten PDF
+
+**Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen mit Akkorden über kurzen Wörtern (dort
+schieben die Akkorde die Wörter am weitesten auseinander) und mindestens zwei Teilen.
+
+**Das muss passieren:** Striche aus der anderen Ansicht kommen an ihren Teil, ihre Zeile und ihr Wort – nicht Seite auf
+Seite. Im geteilten PDF stehen die Striche dort, wo das Liedblatt sie zeigt, jeder genau einmal.
+
+1. **Akkorde & Text**, **Anmerken**: einen Kringel um ein Wort weit rechts in einer Zeile voller Akkorde, einen
+   Unterstrich unter ein Wort im zweiten Teil. **Anmerken beenden.**
+2. Lied-Menü › Anzeige: **Nur Text**. Lied-Menü › **Anmerkungen übernehmen ›**, die Quelle „… · Akkorde & Text“ wählen:
+   Das Fenster nennt keine Seitenliste, sondern sagt, dass die Striche an Teil, Zeile und Wort kommen. **Übernehmen.**
+3. Beide Striche stehen um bzw. unter demselben Wort wie in „Akkorde & Text“ – nicht auf der alten Höhe und nicht neben
+   dem Wort.
+4. **Rückgängig** in der Meldung: „Nur Text“ ist wieder leer. Noch einmal übernehmen.
+5. Zurück auf **Akkorde & Text**: Dort stehen die Striche unverändert (die Quelle bleibt).
+6. **A+** zweimal (Striche wandern mit, TF-CHART-31), dann Lied-Menü › **Als PDF teilen** mit Anmerkungen: Im PDF stehen
+   beide Striche bei ihrem Wort, gewachsen, und keiner zusätzlich an der alten Stelle.
+7. Aus einer **anderen Version** übernehmen: wie bisher eingepasst, Seite auf Seite, mit dem Hinweis aufs Lasso. Ebenso
+   bei Strichen, die vor diesem Stand gemalt wurden: Das Fenster zeigt dann die Seitenliste.
+8. Ein Lied, dessen Zeilen mit Leerzeichen ausgerichtet sind (SongSelect) oder Silbentrenner haben: Der Kringel liegt
+   auch dort um sein Wort.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/hooks/useAnmerkungenUebernehmen.ts`, `client/src/utils/anmerkungenUebernehmen.ts`, `client/src/services/annotations.ts`, `client/src/utils/stricheImSatz.ts`, `client/src/utils/anmerkungsEbene.ts`, `ui/lied/strichGruppen.ts`, `ui/lied/chordPdf.ts`
+- **Automatisiert:** größtenteils – `e2e/chart-striche-am-teil.spec.ts` (Akkorde & Text → Nur Text: höher, mit Lage,
+  Quelle unverändert), `strichGruppen.test.ts` (an jsPDFs gezeichnetem Wort, beide Richtungen, Textstellen der Zeile),
+  `annotations.kopieren.test.ts` (Lage, verankerte Notizen nicht doppelt, Dazulegen im Satz, Umzug, Ersetzen fürs ganze
+  Blatt, Rückgängig samt Lage), `useAnmerkungenUebernehmen.test.ts` (nur mit Lage, Breite, Lesefehler, Meldungen),
+  `AnmerkungenUebernehmenFenster.test.tsx` (keine Seitenliste, Knopf frei), `anmerkungsEbene.test.ts` (PDF über den Leser: gewandert = alte Seite leer, einmal je Lied). Das PDF selbst und
+  echte Finger bleiben von Hand.
+- **Historie:** OSN N7d-1 (23.12.2026, Entscheidung 3 zu N7)
+
+</details>
+
+### TF-ANNO-21 · Notizen anderer im eigenen Layout ansehen und übernehmen
+
+**Das brauchst du:** Die Test-Instanz, zwei Konten, die beide Team-Notizen nutzen dürfen (Konto A teilt, Konto B sieht
+an), ein Lied zum Wegwerfen mit mindestens zwei Teilen, auf zwei Geräten oder in zwei Browsern.
+
+**Das muss passieren:** Hat jeder Strich von A eine Lage und hängt jede Text-Notiz am Teil, sieht B die Notizen in
+SEINER Ansicht, die Striche an Teil, Zeile und Wort. Hat A auch nur einen alten Strich, sieht B alles in A's Ansicht wie
+bisher. Beim Ansehen wird bei B nichts gespeichert.
+
+1. **Konto A**, Schrift normal: im Lied einen Kringel um ein Wort im zweiten Teil malen und eine Text-Notiz dazu setzen.
+   Teilen ist an (Einstellungen).
+2. **Konto B**: im selben Lied **A+** zweimal (deutlich andere Schrift als A), Lied-Menü › **Notizen von …** › A › die
+   Ebene wählen.
+3. Das Blatt behält B's Schrift und Spalten. Kringel und Notiz stehen bei ihrem Wort – nicht auf A's Höhe.
+4. **Zusammenführen** › Übernehmen: Kringel und Notiz stehen bei B an derselben Stelle wie eben, B's Schrift bleibt.
+   Eigene Striche von B in diesem Lied bleiben, wo sie waren.
+5. Dasselbe im **Scrollen** (Einstellungen › Liedansicht): Beim Ansehen steht der Kringel auf der Rolle bei seinem Wort.
+6. **Konto A**: ein Lied nehmen, dessen Striche vor dem 23.12.2026 gemalt und seitdem nicht angefasst wurden (oder einen
+   alten Strich dazulassen). **Konto B** sieht es an: Das Blatt wechselt in A's Schrift und Spalten, die Striche stehen
+   wie bei A – wie vor diesem Stand.
+7. **Ersetzen** in diesem alten Fall: wie bisher, B übernimmt A's Ansicht.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/ct/personenAblage.ts`, `shared/ct/teilen.ts`, `client/src/services/teamNotes.ts`, `client/src/services/annotations.ts`, `client/src/utils/fremdesLayout.ts`, `client/src/utils/insBlatt.ts`, `client/src/hooks/useTeamNotesImport.ts`, `client/src/hooks/useStricheImSatz.ts`, `client/src/components/PageDeck.tsx`, `client/src/components/ScrollDeck.tsx`
+- **Automatisiert:** größtenteils – `ctTeilen.test.ts` (Lage geht mit, fehlt ohne Lage/Bild), `teamNotes.spiegel.test.ts`
+  (Spiegel mit Lage, Räumen), `fremdesLayout.test.ts` (Altbestand, fremde Lage, Text ohne Anker, Arrangement),
+  `useStricheImSatz.test.tsx` (kein Umzug für die fremde Ebene, unlesbar), `useTeamNotesImport.test.ts` (eigene Ansicht,
+  Rückfall, Übernehmen am Teil, Fehler, alter Weg), `e2e/chart-striche-am-teil.spec.ts` „Team-Notizen ansehen“ (Blättern:
+  eigenes Layout mit Lage, ihr Layout ohne). Zwei echte Konten, die Rolle beim Ansehen und das Übernehmen am Gerät bleiben
+  von Hand.
+- **Historie:** OSN N7d-2 (23.12.2026, Entscheidung 4 zu N7)
+
+</details>

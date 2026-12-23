@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { lageStempel, satzplaene, type ChordPdfOptions } from './chordPdf';
+import { jsPDF } from 'jspdf';
+import { a4Setzen, lageStempel, satzplaene, type ChordPdfOptions } from './chordPdf';
 import { ankerZuText, textZuAnker, type Satzplan } from './rollenAbbildung';
-import { PAGE_H, PAGE_W } from './blattMasse';
+import { PAGE_H, PAGE_W, spaltenX } from './blattMasse';
 import {
+  ausText,
   strichGruppen,
   stricheUmsetzen,
+  zumText,
   type StrichBild,
   type Verschiebung,
 } from './strichGruppen';
@@ -117,7 +120,14 @@ describe('stricheUmsetzen', () => {
     return { seite: st.seite, x: st.x + 30, y };
   }
 
-  it('A+: der Kringel bleibt an seiner Stelle im Teil (Gegenprobe: ohne Umsetzen stünde er woanders)', () => {
+  /** Die gesetzte Zeile, in der ein Punkt steht (Seite, mm). */
+  function zeileBei(satz: Satzplan, seite: number, x: number, y: number) {
+    return satz.strichZeilen!.find(
+      (z) => z.seite === seite && y >= z.y0 && y <= z.y1 && x >= spaltenX(z.spalte, satz.spalten),
+    )!;
+  }
+
+  it('A+: der Kringel bleibt an Zeile und Wort (Gegenprobe: anteilig im Teil stünde er woanders)', () => {
     const k = kringelIn(1);
     const b = leer();
     malen(b, k.x - 3, k.y - 2, 6, 4);
@@ -126,18 +136,88 @@ describe('stricheUmsetzen', () => {
       neuSatz,
       stempel(nachher),
     );
-    const anker = textZuAnker(altSatz, k.seite, k.x / PAGE_W, k.y / PAGE_H, 'x')!;
-    const soll = ankerZuText(neuSatz, anker)[0];
     const ist = mitteNach(v);
-    expect(v.nach).toBe(soll.seite);
-    expect(Math.abs(ist.x - soll.fx * PAGE_W)).toBeLessThan(0.5);
-    expect(Math.abs(ist.y - soll.fy * PAGE_H)).toBeLessThan(0.5);
-    // Gegenprobe: Dieselbe Stelle ohne Umsetzen liegt im neuen Satz deutlich anders im Teil.
-    const ohne = textZuAnker(neuSatz, k.seite, k.x / PAGE_W, k.y / PAGE_H, 'x')!;
-    expect(ohne.teil !== anker.teil || Math.abs(ohne.dy - anker.dy) > 0.05).toBe(true);
+    const alt = zeileBei(altSatz, k.seite, k.x, k.y);
+    const neu = zeileBei(neuSatz, v.nach, ist.x, ist.y);
+    // Dieselbe Zeile desselben Teils …
+    expect([neu.original, neu.vorkommen, neu.zeile]).toEqual([
+      alt.original,
+      alt.vorkommen,
+      alt.zeile,
+    ]);
+    // … gleich hoch in ihr …
+    const ry = (y: number, z: typeof alt) => (y - z.y0) / (z.y1 - z.y0);
+    expect(Math.abs(ry(ist.y, neu) - ry(k.y, alt))).toBeLessThan(0.05);
+    // … und waagerecht so viel weiter, wie die Schrift größer ist (Pixel gerundet).
+    const start = (z: typeof alt, satz: Satzplan) => spaltenX(z.spalte, satz.spalten) - z.ab;
+    const faktor = neu.schrift / alt.schrift;
+    expect(faktor).toBeGreaterThan(1.1);
+    expect(
+      Math.abs(ist.x - start(neu, neuSatz) - (k.x - start(alt, altSatz)) * faktor),
+    ).toBeLessThan(0.6);
+    // Gegenprobe: Anteilig im Teil (die Regel aus N7a) stünde er waagerecht deutlich daneben.
+    const anker = textZuAnker(altSatz, k.seite, k.x / PAGE_W, k.y / PAGE_H, 'x')!;
+    const anteilig = ankerZuText(neuSatz, anker)[0];
+    expect(Math.abs(anteilig.fx * PAGE_W - ist.x)).toBeGreaterThan(3);
   });
 
-  it('nur verschoben, nie vergrößert: die Rechtecke bleiben dieselben', () => {
+  it('bricht die Zeile im neuen Satz um, kommt ein Kringel am Zeilenende in die Umbruch-Zeile', () => {
+    const lang = lied(
+      `{comment: Vers 1}\n[C]Eine sehr lange Zeile mit vielen Worten die [G]irgendwann bei großer Schrift [D]umbricht ganz am Ende`,
+    );
+    const klein = a4(lang, { fontPt: 9 });
+    const gross = a4(lang, { fontPt: 18 });
+    const zeilenVon = (satz: Satzplan) => satz.strichZeilen!.filter((z) => z.zeile === 0);
+    // Vorbedingung: klein eine Zeile, groß mehrere.
+    expect(zeilenVon(klein)).toHaveLength(1);
+    expect(zeilenVon(gross).length).toBeGreaterThan(1);
+    const z0 = zeilenVon(klein)[0];
+    const x = spaltenX(0, 1) + 140; // weit rechts in der Zeile
+    const y = (z0.y0 + z0.y1) / 2;
+    const b = leer();
+    malen(b, x - 3, y - 2, 6, 4);
+    const [v] = stricheUmsetzen(
+      [{ seite: 0, bild: b, lage: lageFuer(klein, { fontPt: 9 }) }],
+      gross,
+      stempel({ fontPt: 18 }),
+    );
+    const ist = mitteNach(v);
+    const ziel = zeileBei(gross, v.nach, ist.x, ist.y);
+    expect(ziel.zeile).toBe(0);
+    expect(ziel.ab).toBeGreaterThan(0); // nicht die erste Umbruch-Zeile
+    expect(ist.x).toBeLessThan(PAGE_W - 10); // auf dem Blatt
+  });
+
+  it('wächst mit der Schrift: Faktor wie die Schrift, um die Mitte der Gruppe, nie verzerrt', () => {
+    const k = kringelIn(1);
+    const b = leer();
+    malen(b, k.x - 3, k.y - 2, 6, 4);
+    const [v] = stricheUmsetzen(
+      [{ seite: k.seite, bild: b, lage: lageFuer(altSatz, vorher) }],
+      neuSatz,
+      stempel(nachher),
+    );
+    const schrift = (satz: Satzplan) => satz.strichZeilen![0].schrift;
+    expect(v.skala).toBeCloseTo(schrift(neuSatz) / schrift(altSatz), 5);
+    expect(v.skala!).toBeGreaterThan(1.1);
+    // Die Mitte ist die der Gruppe (auf ganze Bildpunkte).
+    expect(Math.abs(v.um!.x - k.x * MM)).toBeLessThanOrEqual(1);
+    expect(Math.abs(v.um!.y - k.y * MM)).toBeLessThanOrEqual(1);
+  });
+
+  it('gleiche Schrift (nur Spalten anders): die Gruppe bleibt gleich groß', () => {
+    const k = kringelIn(1);
+    const b = leer();
+    malen(b, k.x - 3, k.y - 2, 6, 4);
+    const [v] = stricheUmsetzen(
+      [{ seite: k.seite, bild: b, lage: lageFuer(altSatz, vorher) }],
+      a4(SECHS, { cols: 2 }),
+      stempel({ cols: 2 }),
+    );
+    expect(v.skala).toBeUndefined();
+  });
+
+  it('nur verschoben, nie anders gezeichnet: die Rechtecke bleiben dieselben', () => {
     const k = kringelIn(2);
     const b = leer();
     malen(b, k.x - 3, k.y - 2, 6, 4);
@@ -257,5 +337,135 @@ describe('strichLage', () => {
     expect(strichAbdruck('data:image/png;base64,QUJD')).not.toBe(
       strichAbdruck('data:image/png;base64,QUJE'),
     );
+  });
+});
+
+/**
+ * „Anmerkungen übernehmen“ zwischen „Akkorde & Text“ und „Nur Text“ (OSN N7d, Entscheidung 3): Akkorde schieben Luft in
+ * die Zeile – gemessen bis 10 mm. Ein Kringel um ein Wort muss in der anderen Ansicht um DASSELBE Wort liegen.
+ * Gemessen wird am gezeichneten Text (wo jsPDF das Wort hinschreibt), nicht an der Rechnung selbst.
+ */
+describe('Nur Text ↔ Akkorde & Text', () => {
+  const DICHT = lied(
+    [
+      '{comment: Vers 1}',
+      '[Gsus4]Herr, [D/F#]dein [Em7]Wort [Cmaj7]ist [Am7]mein [D]Licht Amen Halleluja',
+      // SongSelect richtet mit Leerzeichen aus, und Silbentrenner fasst „Nur Text“ zusammen.
+      '[C]Gott    [G]   ist gut und treu',
+      'Hal - le - [D]lu - ja ewig [G]da',
+      // Bricht in beiden Ansichten um, an verschiedenen Stellen – das Leerzeichen am Umbruch fehlt im Satz.
+      '[C]Eine sehr lange Zeile mit [G]vielen Worten die irgendwann [D]umbricht und [Em]dann noch weiter [C]geht bis zum Schluss',
+      '[C]Noch eine Zeile',
+    ].join('\n'),
+  );
+
+  /** Setzt das Lied und merkt, wo jsPDF jedes Wort hinschreibt (Mitte, mm). */
+  function setzen(opts: ChordPdfOptions) {
+    const d = new jsPDF();
+    const worte = new Map<string, { x: number; y: number }>();
+    const text = d.text.bind(d) as (t: unknown, x: number, y: number, ...r: unknown[]) => jsPDF;
+    (d as unknown as { text: typeof text }).text = (t, x, y, ...r) => {
+      if (typeof t === 'string') {
+        // Jedes Wort des gezeichneten Stücks an seiner Stelle (gleiche Schrift wie beim Zeichnen).
+        let ab = 0;
+        for (const w of t.split(' ')) {
+          if (w && !worte.has(w)) worte.set(w, { x: x + ab + d.getTextWidth(w) / 2, y: y - 1.5 });
+          ab += d.getTextWidth(w + ' ');
+        }
+      }
+      return text(t, x, y, ...r);
+    };
+    const satz = a4Setzen({ ...DICHT, chordpro: DICHT.chordpro }, opts, d);
+    return { satz, worte };
+  }
+
+  // Schrift 16: Die lange Zeile bricht so in beiden Ansichten um, an verschiedenen Stellen.
+  for (const [von, nach] of [
+    [{ fontPt: 16 }, { lyricsOnly: true, fontPt: 16 }],
+    [{ lyricsOnly: true, fontPt: 16 }, { fontPt: 16 }],
+  ] as [ChordPdfOptions, ChordPdfOptions][]) {
+    it(`${von.lyricsOnly ? 'Nur Text → Akkorde' : 'Akkorde → Nur Text'}: der Kringel liegt um dasselbe Wort`, () => {
+      const a = setzen(von);
+      const n = setzen(nach);
+      // Vorbedingung: Die lange Zeile bricht um.
+      expect(a.satz.strichZeilen!.filter((z) => z.zeile === 3).length).toBeGreaterThan(1);
+      for (const wort of ['Amen', 'Halleluja', 'Licht', 'treu', 'ewig', 'Schluss']) {
+        const w = a.worte.get(wort)!;
+        const ziel = n.worte.get(wort)!;
+        const b = leer();
+        malen(b, w.x - 3, w.y - 2, 6, 4);
+        const [v] = stricheUmsetzen(
+          [{ seite: 0, bild: b, lage: lageFuer(a.satz, von) }],
+          n.satz,
+          stempel(nach),
+        );
+        const ist = mitteNach(v);
+        expect(Math.abs(ist.x - ziel.x), wort).toBeLessThan(1);
+        expect(Math.abs(ist.y - ziel.y), wort).toBeLessThan(2);
+      }
+      // Vorbedingung: Ohne über den Text zu rechnen stünde er daneben – die Ansichten sind dort wirklich verschieden.
+      for (const wort of ['Amen', 'treu', 'ewig'])
+        expect(Math.abs(a.worte.get(wort)!.x - n.worte.get(wort)!.x), wort).toBeGreaterThan(2);
+    });
+  }
+
+  it('zumText/ausText: was eine Zeile breiter ist als ihr Text, zählt zum Anfang des nächsten Stücks', () => {
+    // Bis 20 mm in der Zeile = bis 15 mm im Text; danach 5 mm Platz für einen Akkord.
+    const stellen: [number, number][] = [
+      [0, 0],
+      [20, 15],
+    ];
+    expect(zumText(10, stellen)).toBe(10);
+    expect(zumText(18, stellen)).toBe(15);
+    expect(zumText(25, stellen)).toBe(20);
+    expect(ausText(10, stellen)).toBe(10);
+    expect(ausText(15, stellen)).toBe(20);
+    expect(ausText(20, stellen)).toBe(25);
+  });
+
+  it('ein Kringel um einen Akkord bleibt in „Nur Text“ in seiner Zeile (nicht in der darüber)', () => {
+    const a = setzen({});
+    const n = setzen({ lyricsOnly: true });
+    // Die Akkordzeile über „Amen“-Zeile: oben in der gesetzten Zeile von „Akkorde & Text“.
+    const w = a.worte.get('Wort')!;
+    const zeile = a.satz.strichZeilen!.find((z) => z.zeile === 0)!;
+    const b = leer();
+    malen(b, w.x - 3, zeile.y0 + 0.5, 6, 2);
+    const [v] = stricheUmsetzen(
+      [{ seite: 0, bild: b, lage: lageFuer(a.satz, {}) }],
+      n.satz,
+      stempel({ lyricsOnly: true }),
+    );
+    const ziel = n.satz.strichZeilen!.find((z) => z.zeile === 0)!;
+    const ist = mitteNach(v);
+    expect(ist.y).toBeGreaterThanOrEqual(ziel.y0 - 0.5);
+    expect(ist.y).toBeLessThanOrEqual(ziel.y1 + 0.5);
+  });
+
+  it('Lagen ohne Textstellen (vor N7d) rechnen wie bisher – kein Versatz für alte Striche', () => {
+    const vorher = setzen({ fontPt: 11 });
+    const nachher = setzen({ fontPt: 14 });
+    const ohne = (satz: Satzplan): Satzplan => ({
+      ...satz,
+      strichZeilen: satz.strichZeilen!.map(({ textStellen: _t, ...z }) => z),
+    });
+    const w = vorher.worte.get('Amen')!;
+    const b = leer();
+    malen(b, w.x - 3, w.y - 2, 6, 4);
+    const um = (alt: Satzplan, neu: Satzplan) =>
+      mitteNach(
+        stricheUmsetzen(
+          [{ seite: 0, bild: b, lage: lageFuer(alt, { fontPt: 11 }) }],
+          neu,
+          stempel({ fontPt: 14 }),
+        )[0],
+      );
+    // Alt ohne Textstellen, neu mit: genau wie beide ohne (N7b).
+    const altOhne = um(ohne(vorher.satz), nachher.satz);
+    const beideOhne = um(ohne(vorher.satz), ohne(nachher.satz));
+    expect(Math.abs(altOhne.x - beideOhne.x)).toBeLessThan(0.01);
+    // Mit Textstellen auf beiden Seiten an seinem Wort.
+    const mit = um(vorher.satz, nachher.satz);
+    expect(Math.abs(mit.x - nachher.worte.get('Amen')!.x)).toBeLessThan(1);
   });
 });

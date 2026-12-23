@@ -281,7 +281,7 @@ Speichern, `liederMelden`): `sharers` liest nur die Dateien derer, die zu den ge
 
 - `GET/PUT /api/annotations/sharing` → eigenen Teilen-Schalter lesen/setzen
 - `GET  /api/annotations/sharers?songs=` → wer teilt für die gefragten Lieder geteilte Anmerkungen
-- `GET  /api/annotations/of/:personId` → geteilte Anmerkungen einer Person (schreibgeschützt ansehen)
+- `GET  /api/annotations/of/:personId` → geteilte Anmerkungen einer Person (schreibgeschützt ansehen): je Seite `{strokes, texts}`, dazu `strichLage`, wenn die Striche eine haben (OSN N7d-2, optional – fehlt bei Daten von vor N7)
 - `GET  /api/settings/of/:personId` → Ansicht-Einstellungen dieser Person (damit man in DEREN Darstellung schaut)
 
 ## Verfügbarkeit / Abwesenheiten (#177 – eigenes Konto, Nutzer-Cookie)

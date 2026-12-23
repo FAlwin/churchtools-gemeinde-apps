@@ -90,8 +90,8 @@ export function zoomKeyBaseForPage(
  *
  * Hier gilt bewusst NICHT der veröffentlichte Schnappschuss, sondern `viewed.lyr`: Es ist die Ebene
  * der anderen Person, die man ansieht. Ihre Versions-Schlüssel kommen aus dem Besitzer der Seite –
- * beim Ansehen gelten für dieses Lied ohnehin ihre Einstellungen (`effSettings`), die Seiten sind
- * also nach ihrer Ansicht gebaut.
+ * beim Ansehen gilt für dieses Lied ihre Version (`effSettings`, auch im eigenen Layout – OSN N7d-2), die Seiten tragen
+ * also ihre Version und Darstellung.
  */
 export function viewKeyForPage(
   page: number,
@@ -216,11 +216,21 @@ export function anmerkungsZielFuer(
         abbildung: undefined,
       }))
     : [...eigene].sort((a, b) => a.localPage - b.localPage);
+  // Satz und Stempel wie für die Notizen: beim Blättern die Seite selbst, auf der Rolle ihr A4-Satz (OSN N7d).
+  const satz = erste.abbildung ? erste.abbildung.a4 : erste.satz;
   return {
     versionKey: erste.versionKey,
     lyr,
     arrangementId: erste.arrangementId,
     seiten: a4.map((o) => drawKeyForOwner(o, lyr)),
+    ...(satz && erste.lage !== undefined
+      ? {
+          satz,
+          lage: erste.lage,
+          praefix:
+            ANNO_DRAW_NS + levelPrefix(erste.songId, erste.versionKey, lyr, erste.arrangementId),
+        }
+      : {}),
   };
 }
 

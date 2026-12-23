@@ -8,6 +8,7 @@ import {
   einpassMass,
   seitenPaare,
   textEinpassen,
+  umsetzbar,
   zielHatNotizen,
 } from './anmerkungenUebernehmen';
 import { textSchluessel } from './annotationKeys';
@@ -143,5 +144,31 @@ describe('einpassMass / textEinpassen – Striche und Texte passen zueinander', 
     expect(textEinpassen({ ...t, anker }, { anteilB: 1, anteilH: 0.5 })).not.toHaveProperty(
       'anker',
     );
+  });
+});
+
+describe('umsetzbar – nur „Nur Text“ ↔ „Akkorde & Text“ derselben Version (OSN N7d, Entscheidung 3)', () => {
+  const satz = { stuecke: [], kopfEnde: 0, spalten: 1, seiten: 1 } as never;
+  const blatt = { ...ziel, seiten: [], satz, lage: 'L', praefix: 'p_' };
+  const version = (over: Partial<{ versionKey: string; lyr: boolean; arrangementId: number }>) => ({
+    id: 'v',
+    art: 'version' as const,
+    versionKey: 'gottesdienst',
+    lyr: true,
+    arrangementId: 45,
+    seiten: [],
+    ...over,
+  });
+  it('andere Darstellung derselben Version und desselben Arrangements: ja', () => {
+    expect(umsetzbar(version({}), blatt)).toBe(true);
+  });
+  it('andere Version, anderes Arrangement, gleiche Darstellung, Datei, Blatt ohne Satz: nein', () => {
+    expect(umsetzbar(version({ versionKey: 'original' }), blatt)).toBe(false);
+    expect(umsetzbar(version({ arrangementId: 46 }), blatt)).toBe(false);
+    expect(umsetzbar(version({ lyr: false }), blatt)).toBe(false);
+    expect(
+      umsetzbar({ id: 'd', art: 'datei', fileId: 1, name: 'x', type: 'pdf', seiten: [] }, blatt),
+    ).toBe(false);
+    expect(umsetzbar(version({}), { ...blatt, satz: undefined })).toBe(false);
   });
 });

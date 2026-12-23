@@ -229,6 +229,17 @@ describe('anmerkungsZielFuer – wohin „Anmerkungen übernehmen“ schreibt (2
     expect(z?.seiten[0]).toBe(drawKeyForPage(0, [owner()], nurText, {}));
   });
 
+  it('trägt Satz, Stempel und Präfix des Blatts (OSN N7d) – beim Scrollen den A4-Satz hinter der Rolle', () => {
+    const satz = abbildung.a4;
+    const z = anmerkungsZielFuer(0, [owner({ satz, lage: 'L1' })], nurText, {});
+    expect(z).toMatchObject({ satz, lage: 'L1' });
+    // Der Präfix ist der der Seiten selbst – derselbe Erzeuger, nur ohne Seitenzahl.
+    expect(z?.seiten[0]).toBe(`${z?.praefix}0`);
+    const r = anmerkungsZielFuer(0, [owner({ abbildung, lage: 'L2' })], {}, {});
+    expect(r).toMatchObject({ satz: abbildung.a4, lage: 'L2' });
+    expect(anmerkungsZielFuer(0, [owner()], {}, {})?.satz).toBeUndefined();
+  });
+
   it('zeigt das Lied eine Datei oder hat es keine Seiten, gibt es kein Ziel', () => {
     expect(anmerkungsZielFuer(0, [owner({ kind: 'doc', fileId: 5 })], {}, {})).toBeNull();
     expect(anmerkungsZielFuer(3, [owner()], {}, {})).toBeNull();

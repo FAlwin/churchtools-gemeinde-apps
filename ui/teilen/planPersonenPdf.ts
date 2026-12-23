@@ -54,6 +54,8 @@ const NAME = 50;
 const SUMME = 13;
 const TERMIN_MAX = 32;
 const ZEILE = 6.4;
+/** Halbe Trennlinie, die Füllungen oben frei lassen. */
+const LINIE_FREI = 0.1;
 const BLOCK_ZEILE = 7;
 const CHIP_PT = 7.5;
 const CHIP_PT_MIN = 6;
@@ -246,7 +248,8 @@ export class PersonenZeichner extends PdfSatz {
     const oben = this.y;
     if (zebra) {
       this.d.setFillColor(...ZEBRA);
-      this.d.rect(RAND, oben, this.rechte() - RAND, h, 'F');
+      // Erst unter der Trennlinie darüber füllen – sonst verschwindet sie.
+      this.d.rect(RAND, oben + LINIE_FREI, this.rechte() - RAND, h - LINIE_FREI, 'F');
     }
     const text = this.zelleHoehe(this.nameZelle(z), NAME - 2 * POLSTER_X);
     this.zelle(
@@ -266,7 +269,7 @@ export class PersonenZeichner extends PdfSatz {
   }
 
   private belegung(c: PersonenBelegung, x: number, oben: number, breite: number, h: number) {
-    if (c.abwesend) this.schraffur(x, oben, breite, h);
+    if (c.abwesend) this.schraffur(x, oben + LINIE_FREI, breite, h - LINIE_FREI);
     let y = oben + (h - this.stapelHoehe(c, breite)) / 2;
     for (const s of c.schilder) y += this.schild(s, x, y, breite) + CHIP_LUECKE;
   }

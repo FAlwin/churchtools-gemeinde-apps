@@ -269,8 +269,8 @@ export function PlanTeilenFenster({
         </p>
         {verborgen && (
           <p className={styles.hinweis}>
-            Nicht alle Mitglieder oder Abwesenheiten sind für dich sichtbar – das Blatt sagt es beim
-            Dienst.
+            Nicht alle Mitglieder oder Abwesenheiten sind für dich sichtbar – das Blatt sagt, bei
+            welchem Dienst.
           </p>
         )}
         {!bereit ? (

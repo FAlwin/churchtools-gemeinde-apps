@@ -986,7 +986,7 @@ Einteilung. Schreibt nichts in ChurchTools.
 1. „Planen“ in der **Matrix** lassen → ⋯ → **Teilen** → Ansicht **Personen**. Kurz „Mitglieder und Abwesenheiten werden
    geladen …“, dann die Vorschau (quer). Darüber der Schalter **Abwesenheiten zeigen**, an.
 2. **Herunterladen** und ansehen: oben der Monat („Januar 2027“), je Termin Wochentag und Datum fett, darunter Uhrzeit und
-   Titel; je Dienst ein Block „Name · N Personen“ in der Farbe wie am Bildschirm; Haken = zugesagt, „?“ = angefragt, hinten
+   Titel; die Dienste als farbige Marken wie am Bildschirm; Haken = zugesagt, „?“ = angefragt, hinten
    „Einsätze“; unten die Legende.
 3. Der zweite Monat steht auf einer **neuen Seite**. Ein Monat mit mehr als 12 Terminen: zwei Seiten „Teil 1 von 2“ mit
    denselben Personen, die letzte Spalte heißt „Einsätze im Monat“.
@@ -995,7 +995,11 @@ Einteilung. Schreibt nichts in ChurchTools.
    eine Zeile mit „Gast“.
 5. **Abwesenheiten zeigen** aus → keine Schraffur, kein „abwesend“ in der Legende, dieselben Personen wie vorher. Fenster
    schließen und neu öffnen → der Schalter ist noch aus.
-6. **Eine Gruppe** → Personen: nur die Dienste dieser Gruppe; Reihenfolge wie am Bildschirm (Personenliste).
+6. Bei mehr als einem Dienst steht die Reihe **Liste**: **Alle zusammen** (gewählt) · **Nach Dienst**. Bei „Alle zusammen“
+   steht jede Person **einmal**, ohne Blockköpfe; zwei Dienste am selben Termin stehen untereinander, „Einsätze“ zählt alle
+   zusammen; lange Dienstnamen sind umbrochen, nicht abgeschnitten. **Nach Dienst** → je Dienst ein Block (Schritt 2). Die
+   Wahl ist beim erneuten Öffnen noch da. **Eine Gruppe** mit nur einem Dienst → die Reihe fehlt. **Eine Gruppe** mit
+   mehreren Diensten: Reihenfolge wie in der Personenliste; **Ganzer Plan**: alphabetisch.
 7. Demo `?demo=personenfehler`, direkt nach dem Laden öffnen: Meldung mit **Erneut versuchen**, „Teilen“ und
    „Herunterladen“ sind gesperrt – es entsteht kein Blatt, dem Personen fehlen.
 8. Am Handy: Schalter und Meldung passen in die Breite.

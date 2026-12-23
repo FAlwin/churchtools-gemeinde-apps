@@ -44,24 +44,31 @@ async function zug(page: Page, punkte: [number, number][]) {
   await page.mouse.up();
 }
 
+/** Ein Strich auf der Seite: senkrechte Mitte und waagerechte Ausdehnung, alles als Anteil 0..1. */
+interface Strich {
+  y: number;
+  x0: number;
+  x1: number;
+}
+
 /**
- * Die Mitte der deckenden Zeilen in Spalte `fx` (Anteil 0..1) – im gespeicherten Bild (`null`) oder auf der sichtbaren
- * Anmerkungs-Leinwand. −1 ohne Strich.
+ * Alle Striche einer Seite, von oben nach unten – je ein Band aus deckenden Zeilen (Lücke > 3 Bildpunkte trennt). So
+ * wird ein Strich gefunden, wo immer er steht: Seit N7b wandert er mit seinem Wort auch waagerecht.
  */
-async function strichZeile(page: Page, fx: number, sichtbar = false): Promise<number> {
+async function striche(page: Page, sichtbar = false): Promise<Strich[]> {
   return page.evaluate(
-    async ({ key, fx, sichtbar }) => {
+    async ({ key, sichtbar }) => {
       const c = document.createElement('canvas');
       const ctx = c.getContext('2d')!;
       if (sichtbar) {
         const el = document.querySelectorAll<HTMLCanvasElement>('canvas[class*="annoCanvas"]')[1];
-        if (!el) return -1;
+        if (!el) return [];
         c.width = el.width;
         c.height = el.height;
         ctx.drawImage(el, 0, 0);
       } else {
         const daten = localStorage.getItem(key);
-        if (!daten) return -1;
+        if (!daten) return [];
         const img = new Image();
         img.src = daten;
         await img.decode();
@@ -69,13 +76,41 @@ async function strichZeile(page: Page, fx: number, sichtbar = false): Promise<nu
         c.height = img.height;
         ctx.drawImage(img, 0, 0);
       }
-      const d = ctx.getImageData(Math.round(fx * c.width), 0, 1, c.height).data;
-      const zeilen: number[] = [];
-      for (let y = 0; y < c.height; y++) if (d[y * 4 + 3] > 100) zeilen.push(y);
-      if (zeilen.length === 0) return -1;
-      return (zeilen[0] + zeilen[zeilen.length - 1]) / 2 / c.height;
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      const out: { y: number; x0: number; x1: number }[] = [];
+      let band: { y0: number; y1: number; x0: number; x1: number } | null = null;
+      const schliessen = () => {
+        if (band)
+          out.push({
+            y: (band.y0 + band.y1) / 2 / c.height,
+            x0: band.x0 / c.width,
+            x1: band.x1 / c.width,
+          });
+        band = null;
+      };
+      for (let y = 0; y < c.height; y++) {
+        let x0 = -1;
+        let x1 = -1;
+        for (let x = 0; x < c.width; x++)
+          if (d[(y * c.width + x) * 4 + 3] > 100) {
+            if (x0 < 0) x0 = x;
+            x1 = x;
+          }
+        if (x0 < 0) {
+          if (band && y - band.y1 > 3) schliessen();
+          continue;
+        }
+        if (!band) band = { y0: y, y1: y, x0, x1 };
+        else {
+          band.y1 = y;
+          band.x0 = Math.min(band.x0, x0);
+          band.x1 = Math.max(band.x1, x1);
+        }
+      }
+      schliessen();
+      return out;
     },
-    { key: SEITE, fx, sichtbar },
+    { key: SEITE, sichtbar },
   );
 }
 
@@ -110,8 +145,8 @@ test.describe('Striche am Teil (Blättern)', () => {
       [b.x + b.width * (FX1 - 0.05), y],
       [b.x + b.width * (FX1 + 0.05), y],
     ]);
-    await expect.poll(() => strichZeile(page, FX1)).toBeGreaterThan(0);
-    const vorher = await strichZeile(page, FX1);
+    await expect.poll(async () => (await striche(page)).length).toBe(1);
+    const [vorher] = await striche(page);
     const lageVorher = await page.evaluate((k) => localStorage.getItem(k), LAGE);
     expect(lageVorher).not.toBeNull();
 
@@ -123,24 +158,34 @@ test.describe('Striche am Teil (Blättern)', () => {
     await expect(anno).toBeVisible({ timeout: 30_000 });
     const gespeichert = await anmerkungenImGeraet(page);
 
-    // Zu sehen ist der Strich weiter unten – mit seinem Teil, der bei größerer Schrift tiefer beginnt.
+    // Zu sehen ist der Strich genau einmal: weiter unten (sein Teil beginnt tiefer), weiter rechts (an seinem Wort, das
+    // mit der Schrift breiter wird) und mit der Schrift gewachsen (28/20).
     await expect
-      .poll(() => strichZeile(page, FX1, true), { timeout: 10_000 })
-      .toBeGreaterThan(vorher + 0.01);
-    const angezeigt = await strichZeile(page, FX1, true);
+      .poll(async () => (await striche(page, true)).map((s) => s.y), { timeout: 10_000 })
+      .toEqual([expect.any(Number)]);
+    await expect
+      .poll(async () => (await striche(page, true))[0].y)
+      .toBeGreaterThan(vorher.y + 0.01);
+    const [angezeigt] = await striche(page, true);
+    expect(angezeigt.x0).toBeGreaterThan(vorher.x0 + 0.01);
+    expect((angezeigt.x1 - angezeigt.x0) / (vorher.x1 - vorher.x0)).toBeGreaterThan(1.25);
     // Nur angezeigt: Im Gerät hat sich nichts geändert.
     expect(await anmerkungenImGeraet(page)).toEqual(gespeichert);
 
-    // Der nächste Strich zieht um.
+    // Der nächste Strich (weiter oben, eigene Zeile) zieht um.
     b = (await anno.boundingBox())!;
     const y2 = b.y + b.height * 0.13;
     await zug(page, [
       [b.x + b.width * (FX2 - 0.05), y2],
       [b.x + b.width * (FX2 + 0.05), y2],
     ]);
-    await expect.poll(() => strichZeile(page, FX2)).toBeGreaterThan(0);
-    // Der erste Strich steht jetzt im Gerät dort, wo er zu sehen war – genau einmal, nicht mehr an der alten Stelle.
-    await expect.poll(() => strichZeile(page, FX1)).toBeCloseTo(angezeigt, 2);
+    await expect.poll(async () => (await striche(page)).length).toBe(2);
+    // Im Gerät stehen genau zwei Striche: oben der neue, darunter der erste – dort, wo er zu sehen war, nicht mehr an
+    // der alten Stelle.
+    const nahe = (a: Strich, b: Strich) =>
+      Math.abs(a.y - b.y) < 0.005 && Math.abs(a.x0 - b.x0) < 0.005 && Math.abs(a.x1 - b.x1) < 0.005;
+    const [, ersterImGeraet] = await striche(page);
+    expect(nahe(ersterImGeraet, angezeigt)).toBe(true);
     const lageNachher = await page.evaluate((k) => localStorage.getItem(k), LAGE);
     expect(lageNachher).not.toBe(lageVorher);
 
@@ -148,8 +193,8 @@ test.describe('Striche am Teil (Blättern)', () => {
     await page.reload();
     await blattDa(page);
     await oeffneWerkzeug(page, 'Anmerken');
-    await expect
-      .poll(() => strichZeile(page, FX1, true), { timeout: 10_000 })
-      .toBeCloseTo(angezeigt, 2);
+    await expect.poll(async () => (await striche(page, true)).length, { timeout: 10_000 }).toBe(2);
+    const [, ersterSichtbar] = await striche(page, true);
+    expect(nahe(ersterSichtbar, angezeigt)).toBe(true);
   });
 });

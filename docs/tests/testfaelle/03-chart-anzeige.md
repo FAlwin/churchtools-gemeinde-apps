@@ -1117,7 +1117,8 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
 
 1. Lied öffnen (Blättern), **Anmerken**: einen Kringel um einen Akkord im **dritten** Teil, einen Pfeil im ersten Teil.
 2. **Aussehen › A+** zwei- bis dreimal: Beide Striche stehen weiter bei ihrem Akkord bzw. Wort (nicht nur in der
-   richtigen Zeile, auch waagerecht). Bricht eine Zeile um, steht der Kringel in der Umbruch-Zeile beim Akkord. Rutscht der dritte Teil
+   richtigen Zeile, auch waagerecht). Bricht eine Zeile um, steht der Kringel in der Umbruch-Zeile beim Akkord. Kringel und
+   Unterstriche werden mit der Schrift größer (nicht verzerrt), ein Unterstrich bleibt so lang wie sein Wort. Rutscht der dritte Teil
    auf Seite 2, ist der Kringel dort und nicht mehr auf Seite 1.
 3. **A−** zurück auf den Anfang: Beide stehen wieder genau dort, wo sie gemalt wurden.
 4. **A+**, dann **Anmerken** und einen neuen Strich irgendwo. Danach Lied schließen und neu öffnen: Alle drei Striche

@@ -100,8 +100,16 @@ export async function stricheImSatz(ziel: StrichZiel): Promise<UmzugSeite[] | nu
       if (!von) continue;
       const dx = Math.round(t.dx * mm);
       const dy = Math.round(t.dy * mm);
-      for (const r of t.rechtecke)
-        ctx.drawImage(von, r.x, r.y, r.w, r.h, r.x + dx, r.y + dy, r.w, r.h);
+      const k = t.skala ?? 1;
+      const um = t.um ?? { x: 0, y: 0 };
+      // Um die Mitte der Gruppe vergrößern; Kanten gerundet, damit zwischen Rechtecken keine Fugen bleiben.
+      const nx = (x: number) => Math.round(um.x + (x - um.x) * k) + dx;
+      const ny = (y: number) => Math.round(um.y + (y - um.y) * k) + dy;
+      for (const r of t.rechtecke) {
+        const x0 = nx(r.x);
+        const y0 = ny(r.y);
+        ctx.drawImage(von, r.x, r.y, r.w, r.h, x0, y0, nx(r.x + r.w) - x0, ny(r.y + r.h) - y0);
+      }
     }
     const bild = c.toDataURL('image/png', 0.7);
     const lage =

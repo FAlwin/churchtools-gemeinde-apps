@@ -185,7 +185,36 @@ describe('stricheUmsetzen', () => {
     expect(ist.x).toBeLessThan(PAGE_W - 10); // auf dem Blatt
   });
 
-  it('nur verschoben, nie vergrößert: die Rechtecke bleiben dieselben', () => {
+  it('wächst mit der Schrift: Faktor wie die Schrift, um die Mitte der Gruppe, nie verzerrt', () => {
+    const k = kringelIn(1);
+    const b = leer();
+    malen(b, k.x - 3, k.y - 2, 6, 4);
+    const [v] = stricheUmsetzen(
+      [{ seite: k.seite, bild: b, lage: lageFuer(altSatz, vorher) }],
+      neuSatz,
+      stempel(nachher),
+    );
+    const schrift = (satz: Satzplan) => satz.strichZeilen![0].schrift;
+    expect(v.skala).toBeCloseTo(schrift(neuSatz) / schrift(altSatz), 5);
+    expect(v.skala!).toBeGreaterThan(1.1);
+    // Die Mitte ist die der Gruppe (auf ganze Bildpunkte).
+    expect(Math.abs(v.um!.x - k.x * MM)).toBeLessThanOrEqual(1);
+    expect(Math.abs(v.um!.y - k.y * MM)).toBeLessThanOrEqual(1);
+  });
+
+  it('gleiche Schrift (nur Spalten anders): die Gruppe bleibt gleich groß', () => {
+    const k = kringelIn(1);
+    const b = leer();
+    malen(b, k.x - 3, k.y - 2, 6, 4);
+    const [v] = stricheUmsetzen(
+      [{ seite: k.seite, bild: b, lage: lageFuer(altSatz, vorher) }],
+      a4(SECHS, { cols: 2 }),
+      stempel({ cols: 2 }),
+    );
+    expect(v.skala).toBeUndefined();
+  });
+
+  it('nur verschoben, nie anders gezeichnet: die Rechtecke bleiben dieselben', () => {
     const k = kringelIn(2);
     const b = leer();
     malen(b, k.x - 3, k.y - 2, 6, 4);

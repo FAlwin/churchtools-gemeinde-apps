@@ -150,4 +150,20 @@ describe('umzugsPlan', () => {
     const plan = umzugsPlan([bleibt, geht], [{ seite: 2, lage: lageGross }], 2);
     expect(plan.find((p) => p.seite === 2)).toEqual({ seite: 2, teile: [bleibt], lage: lageGross });
   });
+
+  it('eine Gruppe, die an Ort und Stelle nur wächst, ist eine Änderung (die Seite wird neu gezeichnet)', () => {
+    const gross = satz(GROSS);
+    const lageGross = lageIn(gross, GROSS);
+    const waechst: Verschiebung = {
+      von: 0,
+      rechtecke: [{ x: 10, y: 10, w: 5, h: 5 }],
+      nach: 0,
+      dx: 0,
+      dy: 0,
+      skala: 1.4,
+      um: { x: 12, y: 12 },
+    };
+    const plan = umzugsPlan([waechst], [{ seite: 0, lage: lageGross }], 3);
+    expect(plan).toEqual([{ seite: 0, teile: [waechst], lage: 'neu' }]);
+  });
 });

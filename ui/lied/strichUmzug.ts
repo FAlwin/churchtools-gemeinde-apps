@@ -24,7 +24,7 @@ export interface SeitenUmzug {
 
 /** Bleibt diese Verschiebung, wo sie ist? */
 function steht(v: Verschiebung): boolean {
-  return v.nach === v.von && v.dx === 0 && v.dy === 0;
+  return v.nach === v.von && v.dx === 0 && v.dy === 0 && (v.skala ?? 1) === 1;
 }
 
 /**

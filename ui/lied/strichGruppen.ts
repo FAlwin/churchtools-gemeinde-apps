@@ -129,6 +129,12 @@ export interface Verschiebung {
   nach: number;
   dx: number;
   dy: number;
+  /**
+   * Größer/kleiner um diesen Faktor (Alwin 23.12.2026: Striche wachsen mit der Schrift) – um `um`, die Mitte der Gruppe
+   * im Quellbild (Bildpunkte). Fehlt = 1, unverändert groß.
+   */
+  skala?: number;
+  um?: { x: number; y: number };
 }
 
 /** Eine Seite mit Strichen: ihr Bild und – falls bekannt und zum Bild passend – die Lage, in der es gemalt wurde. */
@@ -167,7 +173,7 @@ export function zeilenZiel(
   seite: number,
   x: number,
   y: number,
-): { seite: number; x: number; y: number } | null | undefined {
+): { seite: number; x: number; y: number; skala: number } | null | undefined {
   if (!alt.strichZeilen?.length || !neu.strichZeilen?.length) return undefined;
   if (seite === 0 && y < alt.kopfEnde) return undefined;
   const breite = spaltenBreite(alt.spalten);
@@ -192,8 +198,8 @@ export function zeilenZiel(
   if (!imTeil.length) return null;
   const kandidaten = imTeil.filter((z) => z.zeile === r.zeile).sort((a, b) => a.ab - b.ab);
   if (!kandidaten.length) return undefined;
-  const u =
-    (r.ab + x - spaltenX(r.spalte, alt.spalten)) * (kandidaten[0].schrift / (r.schrift || 1));
+  const skala = kandidaten[0].schrift / (r.schrift || 1);
+  const u = (r.ab + x - spaltenX(r.spalte, alt.spalten)) * skala;
   const z = kandidaten.filter((k) => k.ab <= u).pop() ?? kandidaten[0];
   const hoch = r.y1 - r.y0;
   const ry = hoch > 0 ? (y - r.y0) / hoch : 0;
@@ -201,6 +207,7 @@ export function zeilenZiel(
     seite: z.seite,
     x: spaltenX(z.spalte, neu.spalten) + u - z.ab,
     y: z.y0 + ry * (z.y1 - z.y0),
+    skala,
   };
 }
 
@@ -242,6 +249,8 @@ export function stricheUmsetzen(
         continue;
       }
       let ziel: { seite: number; fx: number; fy: number } | undefined;
+      // Mit der Schrift wachsen (Breite und Höhe gleich, nie verzerrt); anteilig im Teil kennt die Schrift nicht.
+      const k = anZeile && Math.abs(anZeile.skala - 1) > 0.01 ? anZeile.skala : 1;
       if (anZeile) ziel = { seite: anZeile.seite, fx: anZeile.x / PAGE_W, fy: anZeile.y / PAGE_H };
       else {
         const anker = textZuAnker(alt, q.seite, cx / PAGE_W, cy / PAGE_H, q.lage.lage);
@@ -258,8 +267,12 @@ export function stricheUmsetzen(
       // Ganz auf der Seite halten: lieber etwas versetzt als abgeschnitten.
       const klemme = (d: number, lo: number, hi: number, max: number) =>
         Math.min(max - hi, Math.max(-lo, d));
-      const dx = klemme(ziel.fx * PAGE_W - cx, x0, x1, PAGE_W);
-      const dy = klemme(ziel.fy * PAGE_H - cy, y0, y1, PAGE_H);
+      // Mitte auf ganze Bildpunkte, damit Rechnung und Zeichnen dieselbe Mitte nehmen.
+      const um = { x: Math.round(cx * mm), y: Math.round(cy * mm) };
+      const mx = um.x / mm;
+      const my = um.y / mm;
+      const dx = klemme(ziel.fx * PAGE_W - mx, mx - (mx - x0) * k, mx + (x1 - mx) * k, PAGE_W);
+      const dy = klemme(ziel.fy * PAGE_H - my, my - (my - y0) * k, my + (y1 - my) * k, PAGE_H);
       out.push({
         von: q.seite,
         rechtecke: g.rechtecke,
@@ -267,6 +280,7 @@ export function stricheUmsetzen(
         // Ganze Bildpunkte: Sonst würden die Striche bei jedem Umsetzen unschärfer.
         dx: Math.round(dx * mm) / mm,
         dy: Math.round(dy * mm) / mm,
+        ...(k !== 1 ? { skala: k, um } : {}),
       });
     }
   }

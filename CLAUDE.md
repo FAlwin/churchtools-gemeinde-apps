@@ -19,7 +19,7 @@
 - **Status:** Fertig & produktiv – auf dem Synology-NAS deployt, intern im WLAN **und**
   extern unter `https://musik.ecg-donrath.de` live.
 
-  **Stand 22.12.2026: Produktiv läuft `v2.46.0`** – am 22.12.2026 am Bundle **gemessen**, nicht aus der
+  **Stand 23.12.2026: Produktiv läuft `v2.47.0`** – am 23.12.2026 am Bundle **gemessen**, nicht aus der
   Doku übernommen. So misst man die laufende
   Version: Der Versionsstring steckt im ausgelieferten Bundle
   (`curl -s https://musik.ecg-donrath.de/ | grep -oE 'assets/index-[^"]+\.js'`, dann diese Datei holen
@@ -1073,7 +1073,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
-- **v2.47.0 (vorbereitet 23.12.2026, noch nicht getaggt) = Anmerkungen am Liedteil, Größen und Farben.** OSN: Text-Notizen
+- **v2.47.0 (23.12.2026) = Anmerkungen am Liedteil, Größen und Farben.** OSN: Text-Notizen
   und Striche hängen an Teil, Zeile und Wort – Blättern, Scrollen, Teilen-PDF, Übernehmen, Team-Notizen im eigenen Layout
   (#1430, #1431, #1433, #1435, #1437–#1439, N7 #1443–#1448); „Bei jedem Chorus zeigen“; Größen und Farben je Textart (OS4,
   #1440); Lasso „⋯“ Duplizieren/Löschen (#1452); dunkles Blatt mit Rand (#1449); lange Titel (#1428), Transponieren mit E#/B#
@@ -1081,7 +1081,8 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   unverändert gültig. **Ausliefern: erst das NAS, dann die Erweiterungs-ZIP** – der Server v2.46.0 kennt `anker`
   nicht: Text-Notizen, die über ihn gespeichert werden, verlieren Teil und Kettenglied (auch bei einem Zurück auf v2.46.0). Bekannt: Striche in der Luft
   zwischen zwei Teilen der Rolle gehen weiter verloren (TF-CHART-25); festgemacht werden ältere
-  Anmerkungen nur in der gezeigten Darstellung des offenen Lieds, nicht in der anderen und nicht in anderen Liedern.
+  Anmerkungen nur in der gezeigten Darstellung des offenen Lieds, nicht in der anderen und nicht in anderen Liedern. **Auf dem NAS seit
+  23.12.2026** (Bundle `v2.47.0`).
 - **v2.46.0 (21.12.2026) = Bühne/OnSong OS1–OS3 + OS5 und Anmerkungen.** Pedal rechnet vom Ziel der laufenden Bewegung,
   OnSong-`Flow:` (#1401); „Scrollen“ Teil für Teil mit Trennbalken, Markierung und Sprungleiste (#1403, #1424); dunkles
   Liedblatt (#1404); Lied-Menü B3 mit Kacheln, Kapo-Seite und eigenen Farben (#1408, #1409); eigener Ablauf je Lied

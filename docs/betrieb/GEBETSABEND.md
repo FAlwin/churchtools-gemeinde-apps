@@ -2,7 +2,7 @@
 
 > **Umbenannt am 14.12.2026:** Die Erweiterung heißt jetzt **„Gemeinde-Stream“** und ist für beliebige interne Übertragungen gedacht (Gottesdienst, Gebetsabend, Mitgliederversammlung …). Das Kürzel **`gebetsabend`** bleibt (Adresse `/ccm/gebetsabend/`, Dateiname dieser Anleitung, Release-Tags `gebetsabend-v…`).
 >
-> **Stand: v0.3.0 (23.12.2026, neuer Name; die Einrichtung führt durch alle Rechte und lässt sich jederzeit prüfen; Passwort und
+> **Stand: v1.0.0 (23.12.2026, neuer Name; die Einrichtung führt durch alle Rechte und lässt sich jederzeit prüfen; Passwort und
 > Name der Zuhörenden gehen nicht mehr an den Server von VDO.Ninja). v0.2.0 (20.11.2026, „Ruhige Bedienung“: Reiterleiste „Start · Einstellungen“ – die Einstellungen sind der letzte Reiter, nur mit Recht; Seitenkopf wie in den anderen Erweiterungen, Fenster liegen immer ganz oben. v0.1.1, 19.11.2026: volle Fensterbreite, Esc schließt Fenster, Fenster am iPhone ruckeln nicht mehr; erste Version v0.1.0 vom 06.11.2026, Bauplan G1–G4).** Die Erweiterung lässt sich installieren und
 > **geführt einrichten** (legt ihre zwei Kategorien an und vergibt die Rechte nach einer Vorschau). Danach zeigt sie den **nächsten Termin** und **„Jetzt
 > zuhören“**; die Technik **startet und beendet** die Übertragung direkt in der Seite, sieht **wer zuhört** und stellt

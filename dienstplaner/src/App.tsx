@@ -5,6 +5,8 @@ import { dienstplanerLiedZugriff, liedAbfragen } from './liedZugriff';
 import { ErweiterungsSeite, type SeitenZustand } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { ApiError } from '@ui/ct/fehler';
+import { ctBasis } from '@ui/ct/basis';
+import { brueckeOffenFuer } from '@shared/propresenter/einrichten';
 import { ladeZauberRegeln, speichereZauberRegeln } from './ladeZauberRegeln';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import {
@@ -123,6 +125,10 @@ function Dienstplaner() {
   const [termine, setTermine] = useState<TermineZustand | null>(null);
   const [wochen, setWochen] = useState(WOCHEN_JE_SCHRITT);
   const zeitzone = gemeindeZeitzone();
+  // ProPresenter einrichten zeigen wir nur, wo die Brücke arbeitet – und in der Demo (`?demo`, nur beim Entwickeln).
+  const brueckeOffen =
+    brueckeOffenFuer(ctBasis()) ||
+    (import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo'));
   // Die Liedauswahl im Punkt-Fenster (LW2b) – mit den Lied-Rechten aus dem Start.
   // Die eigenen Dienstgruppen – dorthin gehören Ja/Vielleicht in „Verfügbarkeit“. Eine feste Liste je Start.
   const eigeneGruppen = useMemo(() => (start ? eigeneDienstgruppen(start) : []), [start]);
@@ -550,6 +556,7 @@ function Dienstplaner() {
                 <EinstellungenSeite
                   darfAendern={darfPlanen}
                   darfEinrichten={start.kategorienAnlegen === true}
+                  brueckeOffen={brueckeOffen}
                   ablagePruefbar={start.verwalten === true}
                   zeitzone={zeitzone}
                   ich={{ personId: start.ichId, name: start.vorname }}

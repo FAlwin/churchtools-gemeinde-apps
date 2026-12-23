@@ -1041,7 +1041,9 @@ Ein gesperrter Platz bleibt beim Zauberstab frei. Von Hand eintragen geht weiter
 
 **Die Anleitung für Gemeinden steht in [PROPRESENTER.md](PROPRESENTER.md):** Konto und Rechte (Nr. 14–16), Ablage anlegen, die
 Zeile für Mac und Windows, anmelden, Bühne und Bildschirme ohne Brücke, Aktualisieren, Entfernen, „Wenn etwas nicht geht“. Hier
-bleibt, was nur Entwickler brauchen. (Die Bühne selbst – Ansichten, Verhalten – steht weiter unten.)
+bleibt, was nur Entwickler brauchen. (Die Bühne selbst – Ansichten, Verhalten – steht weiter unten.) Die Einrichtung im
+Dienstplaner (Einstellungen › ProPresenter: drei Schritte, „Neue Version“) erscheint **vorerst nur in der Test-Instanz** (und
+in der Demo), weil die Brücke nur diese annimmt (`ERLAUBTE_INSTANZ` in `shared/propresenter/einrichten.ts`).
 
 ### Entwicklung und Release der Brücke
 

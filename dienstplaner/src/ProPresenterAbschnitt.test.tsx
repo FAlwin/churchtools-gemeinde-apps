@@ -43,7 +43,12 @@ function Probe({ lesen }: { lesen: () => Promise<PpAblage> }) {
     <>
       <p data-testid="etikett">{ppEtikett(lage)?.text ?? '-'}</p>
       <p data-testid="zeile">{ppZeigen(lage) ? 'ja' : 'nein'}</p>
-      <ProPresenterAbschnitt lage={lage} zeitzone="Europe/Berlin" kinder={<p>Schalter</p>} />
+      <ProPresenterAbschnitt
+        lage={lage}
+        zeitzone="Europe/Berlin"
+        kinder={<p>Schalter</p>}
+        brueckeOffen
+      />
     </>
   );
 }

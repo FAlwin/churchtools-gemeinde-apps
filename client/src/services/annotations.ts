@@ -22,6 +22,8 @@ import { erstelleSchreibSchlange } from './schreibSchlange';
 import {
   ANNO_DRAW_NS,
   ANNO_LAGE_NS,
+  TEAM_VIEW_LAGE_NS,
+  TEAM_VIEW_NS,
   ANNO_ZOOM_NS,
   ANNO_KEY_RE,
   normalizeAnnoKey as normalizeKey,
@@ -596,9 +598,22 @@ function stricheUmziehen(seiten: UmzugSeite[], push: StrichPush): boolean {
   return true;
 }
 
-/** Die Lage, die für die Striche dieser Seite gilt – `null` bei Altbestand oder wenn sie nicht zum Bild passt. */
+/**
+ * Der Lage-Schlüssel zum LESEN: wie `lageSchluessel`, dazu der Spiegel der angesehenen fremden Ebene (OSN N7d-2). Nur
+ * hier – geschrieben wird über `lageSchluessel`, und das kennt bewusst nur die eigenen Striche.
+ */
+function lageLeseSchluessel(drawKey: string): string | null {
+  if (drawKey.startsWith(TEAM_VIEW_NS))
+    return TEAM_VIEW_LAGE_NS + drawKey.slice(TEAM_VIEW_NS.length);
+  return lageSchluessel(drawKey);
+}
+
+/**
+ * Die Lage, die für die Striche dieser Seite gilt – `null` bei Altbestand oder wenn sie nicht zum Bild passt. Auch für
+ * die Seiten der angesehenen fremden Ebene (`TEAM_VIEW_NS`).
+ */
 export function strichLageLesen(drawKey: string): StrichLage | null {
-  const lk = lageSchluessel(drawKey);
+  const lk = lageLeseSchluessel(drawKey);
   if (!lk) return null;
   return lageFuerBild(
     jsonOderNull<StrichLage>(localStorage.getItem(lk)),

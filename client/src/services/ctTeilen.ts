@@ -13,7 +13,7 @@ import {
   geteilteAblage,
   type GeteilteAblage,
 } from './personenAblage';
-import type { AnnotationText } from '@shared/types/index';
+import type { SharedPage } from '@shared/types/index';
 import { merkeVersprechen } from '@shared/ct/versprechenMerker';
 import * as kern from '@shared/ct/teilen';
 
@@ -89,8 +89,7 @@ export async function teilende(
 export const anmerkungenVon = (
   personId: number,
   songIds: number[],
-): Promise<Record<string, { strokes: string | null; texts: AnnotationText[] }>> =>
-  kern.anmerkungenVon(anschluss, personId, songIds);
+): Promise<Record<string, SharedPage>> => kern.anmerkungenVon(anschluss, personId, songIds);
 
 /** `GET /api/settings/of/:personId?songs=…` – ihre Lied-Einstellungen (für ihre Ansicht). */
 export const einstellungenVon = (

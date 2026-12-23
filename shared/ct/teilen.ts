@@ -18,7 +18,7 @@
  * Schutz ist das keiner: Die Anhänge an einer Person können Mitglieder, die die Person sehen dürfen,
  * ohnehin öffnen (Plan §2b, von Alwin hingenommen). „Teilen" sagt nur, wessen Notizen die App anbietet.
  */
-import type { AnnotationText } from '../types/index';
+import type { SharedPage } from '../types/index';
 import {
   inhaltAus,
   istDauerhaftLeer,
@@ -316,7 +316,7 @@ export async function anmerkungenVon(
   t: TeilenAnschluss,
   personId: number,
   songIds: number[],
-): Promise<Record<string, { strokes: string | null; texts: AnnotationText[] }>> {
+): Promise<Record<string, SharedPage>> {
   return t.meineAblage.geteilteAnmerkungen(
     t.ablage,
     await geteiltOderVerboten(t, personId),

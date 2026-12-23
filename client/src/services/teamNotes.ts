@@ -9,13 +9,14 @@ import { istExtension } from './ctRuntime';
 import { anmerkungenVon, einstellungenVon, teilende, teilenSetzen, teiltIch } from './ctTeilen';
 // SharedPage (fremde Anmerkungsebene) kommt aus @shared/types – re-exportiert für Bestandsimporte.
 import type { SharedPage } from '@shared/types/index';
+import { TEAM_VIEW_LAGE_NS, TEAM_VIEW_NS } from '@shared/keys/index';
 import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { textSchluessel } from '../utils/annotationKeys';
 
 export type { SharedPage };
 
 /** localStorage-Namensraum für die gerade ANGESEHENE fremde Ebene (flüchtiger Spiegel). */
-export const VIEW_NS = 'worship_teamview_';
+export const VIEW_NS = TEAM_VIEW_NS;
 
 export interface Sharer {
   id: number;
@@ -71,7 +72,7 @@ export function getSettingsOf(
 export function clearViewMirror(): void {
   for (let i = localStorage.length - 1; i >= 0; i--) {
     const k = localStorage.key(i);
-    if (k && k.startsWith(VIEW_NS)) localStorage.removeItem(k);
+    if (k && (k.startsWith(VIEW_NS) || k.startsWith(TEAM_VIEW_LAGE_NS))) localStorage.removeItem(k);
   }
 }
 
@@ -82,6 +83,10 @@ export async function loadViewMirror(personId: number, songIds: number[]): Promi
   for (const [key, page] of Object.entries(data)) {
     // `lokalSchreiben` wirft nie (#457) – sonst bräche ein voller Speicher das Ansehen ganz ab.
     if (page.strokes) lokalSchreiben(VIEW_NS + key, page.strokes);
+    // Die Lage nur mit Bild (OSN N7d-2); ob sie zu ihm passt, prüft erst das Lesen (`strichLageLesen`).
+    if (page.strokes && page.strichLage) {
+      lokalSchreiben(TEAM_VIEW_LAGE_NS + key, JSON.stringify(page.strichLage));
+    }
     if (page.texts && page.texts.length) {
       lokalSchreiben(textSchluessel(VIEW_NS + key), JSON.stringify(page.texts));
     }

@@ -11,7 +11,7 @@
  */
 import { ablagePort, _ablageIchVergessen } from '@ui/ct/ablagePort';
 import { erstellePersonenAblage, type GeteilteAblage } from '@shared/ct/personenAblage';
-import type { AnnotationText, GesehenerStand, PageAnnotation } from '@shared/types/index';
+import type { GesehenerStand, PageAnnotation, SharedPage } from '@shared/types/index';
 
 export {
   geteilteEinstellungen,
@@ -83,5 +83,4 @@ export const geteilteAblage = (personId: number): Promise<GeteilteAblage | null>
 export const geteilteAnmerkungen = (
   a: GeteilteAblage,
   songIds: number[],
-): Promise<Record<string, { strokes: string | null; texts: AnnotationText[] }>> =>
-  ablage.geteilteAnmerkungen(port, a, songIds);
+): Promise<Record<string, SharedPage>> => ablage.geteilteAnmerkungen(port, a, songIds);

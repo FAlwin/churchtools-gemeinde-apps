@@ -179,6 +179,53 @@ describe('„Plan teilen“ → „Personen“', () => {
     expect(schalter().getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('die Reihe „Liste“ gibt es erst ab zwei Diensten; „Alle zusammen“ ist gewählt und „Nach Dienst“ wird gemerkt', async () => {
+    zeige(() => Promise.resolve(new Map([[7, DA]])));
+    await waitFor(() => expect(gesperrt()).toBe(false));
+    expect(dialog().queryByRole('button', { name: 'Alle zusammen' })).toBeNull();
+    cleanup();
+    const plan = planAus(
+      [
+        {
+          id: 10,
+          name: 'Gottesdienst',
+          startDate: '2027-01-03T09:00:00Z',
+          endDate: '2027-01-03T10:30:00Z',
+          eventServices: [
+            { serviceId: 6, personId: 11, name: 'Berta Beispiel', isAccepted: true },
+            { serviceId: 7, personId: null, name: null },
+          ],
+        },
+      ],
+      {
+        ichId: 1,
+        dienste: diensteAus([
+          { id: 6, name: 'Ton', serviceGroupId: 3, groupIds: [7] },
+          { id: 7, name: 'Licht', serviceGroupId: 3, groupIds: [7] },
+        ]),
+        dienstgruppen: [{ id: 3, name: 'Technik', fuerAlle: false }],
+        zeitzone: 'Europe/Berlin',
+        planbar: () => true,
+        ganzSichtbar: () => true,
+      },
+    );
+    zeige(() => Promise.resolve(new Map([[7, DA]])), {
+      quelle: { ...QUELLE, plan, gruppen: plan.gruppen },
+    });
+    const knopf = (name: string) => dialog().getByRole('button', { name });
+    expect(knopf('Alle zusammen').getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() =>
+      expect(letztes()?.personen![0].bloecke.map((b) => b.dienst)).toEqual([null]),
+    );
+    fireEvent.click(knopf('Nach Dienst'));
+    await waitFor(() =>
+      expect(letztes().personen![0].bloecke.map((b) => b.dienst)).toEqual(['Licht', 'Ton']),
+    );
+    expect(JSON.parse(localStorage.getItem('teilen.planBlatt')!).liste).toBe('dienst');
+    fireEvent.click(knopf('Eine Gruppe'));
+    expect(knopf('Nach Dienst').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('andere Ansichten laden nichts und warten auf nichts', async () => {
     localStorage.clear();
     const lader = vi.fn<PersonenLader>(() => new Promise(() => {}));

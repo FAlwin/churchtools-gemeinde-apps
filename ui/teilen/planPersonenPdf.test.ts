@@ -2,21 +2,36 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PlanBlatt } from '@shared/dienstplan/planBlatt';
-import type { PersonenSeite, PersonenZeile } from '@shared/dienstplan/planPersonen';
+import type {
+  PersonenBelegung,
+  PersonenSeite,
+  PersonenZeile,
+} from '@shared/dienstplan/planPersonen';
 import { ANZAHL_FARBEN } from '../../dienstplaner/src/personenFarben';
 import { planBlattPdf } from './planBlattPdf';
 import { DIENST_FARBEN } from './planPersonenPdf';
 
 /** „Personen“ als PDF (E8-5): Monatsseiten, Blöcke, nie eine Zeile geteilt, Legende. Alle Namen erfunden. */
+const zelle = (
+  ...x:
+    | [...[dienst: string, zustand: 'zugesagt' | 'angefragt'][], boolean]
+    | [string, 'zugesagt' | 'angefragt'][]
+): PersonenBelegung => ({
+  schilder: x
+    .filter((e) => typeof e !== 'boolean')
+    .map((e) => ({
+      dienst: (e as string[])[0],
+      farbe: 2,
+      zustand: (e as string[])[1] as 'zugesagt',
+    })),
+  abwesend: x.includes(true),
+});
 const zeile = (name: string, x: Partial<PersonenZeile> = {}): PersonenZeile => ({
   name,
   tags: '',
   gast: false,
   einsaetze: 1,
-  zellen: [
-    { zustand: 'zugesagt', abwesend: false },
-    { zustand: 'angefragt', abwesend: true },
-  ],
+  zellen: [zelle(['Ton', 'zugesagt']), zelle(['Ton', 'angefragt'], true)],
   ...x,
 });
 const seite = (
@@ -118,7 +133,7 @@ describe('Plan „Personen“ als PDF', () => {
       titel: 'Gottesdienst',
     }));
     for (const z of s.bloecke[0].zeilen)
-      z.zellen = s.termine.map(() => ({ zustand: 'zugesagt' as const, abwesend: false }));
+      z.zellen = s.termine.map(() => zelle(['Musik', 'zugesagt']));
     expect((await pdf(blatt([s]))).getNumberOfPages()).toBe(1);
   });
 
@@ -151,6 +166,45 @@ describe('Plan „Personen“ als PDF', () => {
     const s = seite([['Ton', 1]]);
     s.bloecke[0].hinweis = 'Abwesenheiten nicht sichtbar';
     expect((await seitenText(blatt([s])))[0]).toContain('Abwesenheiten nicht sichtbar');
+  });
+
+  it('„alle zusammen“: kein Blockkopf, mehrere Schilder untereinander machen die Zeile höher', async () => {
+    const zusammen = (n: number) => {
+      const s = seite([['Ton', 40]]);
+      s.bloecke[0].dienst = null;
+      for (const z of s.bloecke[0].zeilen)
+        z.zellen[0] = zelle(
+          ...Array.from({ length: n }, (_, i): [string, 'zugesagt'] => [`Dienst${i}`, 'zugesagt']),
+        );
+      return s;
+    };
+    const [einfach, dreifach] = [
+      await seitenText(blatt([zusammen(1)])),
+      await seitenText(blatt([zusammen(3)])),
+    ];
+    expect(einfach.join('\n')).not.toContain('Personen)');
+    expect(einfach.join('\n')).not.toContain('Fortsetzung');
+    expect(dreifach.join('\n')).toContain('(Dienst2)');
+    expect(dreifach.length).toBeGreaterThan(einfach.length);
+  });
+
+  it('„alle zusammen“: der Hinweis steht über der Liste, auf jeder Seite', async () => {
+    const s = seite([['Ton', 40]]);
+    s.bloecke[0].dienst = null;
+    s.bloecke[0].hinweis = 'Ton: Abwesenheiten nicht sichtbar';
+    const t = await seitenText(blatt([s]));
+    expect(t.length).toBeGreaterThan(1);
+    for (const x of t) expect(x).toContain('Abwesenheiten nicht sichtbar');
+  });
+
+  it('ein langer Dienstname wird umbrochen, nie gekürzt', async () => {
+    const s = seite([['Ton', 1]]);
+    s.termine = Array.from({ length: 12 }, () => s.termine[0]);
+    s.bloecke[0].zeilen[0].zellen = s.termine.map(() => zelle(['Kinderbetreuung', 'zugesagt']));
+    const [t] = await seitenText(blatt([s]));
+    expect(t).not.toContain('Kinder…');
+    const teile = [...t.matchAll(/\((Kinder[^)]*-)\) Tj[\s\S]*?\(([^)]*ung)\) Tj/g)][0];
+    expect(teile[1].slice(0, -1) + teile[2]).toBe('Kinderbetreuung');
   });
 
   it('die Dienstfarben sind dieselben wie am Bildschirm (`--dienst-*` in `_farben.scss`)', () => {

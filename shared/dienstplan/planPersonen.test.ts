@@ -3,7 +3,13 @@ import { diensteAus } from '../ct/dienste';
 import type { PersonenDaten, GruppenStand } from './personenDaten';
 import { liste } from './personenliste.testutil';
 import { planAus } from './plan';
-import { planBlatt, type PlanBlattQuelle, type PlanBlattWahl } from './planBlatt';
+import {
+  PLAN_BLATT_STANDARD,
+  planBlatt,
+  planBlattWahlAus,
+  type PlanBlattQuelle,
+  type PlanBlattWahl,
+} from './planBlatt';
 import { gleichTeilen, PERSONEN_TERMINE_JE_SEITE } from './planPersonen';
 import type { RohTermin } from './termine';
 
@@ -93,6 +99,7 @@ const WAHL: PlanBlattWahl = {
   ansicht: 'personen',
   seiten: 'seite',
   abwesenheiten: true,
+  liste: 'dienst',
 };
 const seiten = (q: PlanBlattQuelle, wahl: PlanBlattWahl = WAHL) => planBlatt(q, wahl).personen!;
 const block = (q: PlanBlattQuelle, dienst = 'Ton', seite = 0, wahl: PlanBlattWahl = WAHL) =>
@@ -187,9 +194,9 @@ describe('„Personen“: wer auf dem Blatt steht', () => {
       personenDaten: daten(stand([11], [[11, '2027-01-01', '2027-01-31']])),
     });
     expect(namen(q)).toEqual(['Berta Beispiel']);
-    expect(block(q).zeilen[0].zellen.every((z) => z.abwesend && z.zustand === 'zugesagt')).toBe(
-      true,
-    );
+    expect(
+      block(q).zeilen[0].zellen.every((z) => z.abwesend && z.schilder[0]?.zustand === 'zugesagt'),
+    ).toBe(true);
   });
 
   it('komplett je Monat: im Januar weg, im Februar wieder da', () => {
@@ -257,7 +264,10 @@ describe('„Personen“: wer auf dem Blatt steht', () => {
       ['Gina Gast', 'Gast', 2],
     ]);
     expect(b.personen).toBe(2);
-    expect(b.zeilen[2].zellen.map((z) => z.zustand)).toEqual(['zugesagt', 'angefragt']);
+    expect(b.zeilen[2].zellen.map((z) => z.schilder[0]?.zustand)).toEqual([
+      'zugesagt',
+      'angefragt',
+    ]);
     expect(JSON.stringify(planBlatt(q, WAHL))).not.toContain('Geheim');
   });
 
@@ -266,7 +276,10 @@ describe('„Personen“: wer auf dem Blatt steht', () => {
       termin('2027-01-03', [[6, 11]]),
       termin('2027-01-10', [[6, 11, 'angefragt']]),
     ]);
-    expect(block(q).zeilen[0].zellen.map((z) => z.zustand)).toEqual(['zugesagt', 'angefragt']);
+    expect(block(q).zeilen[0].zellen.map((z) => z.schilder[0]?.zustand)).toEqual([
+      'zugesagt',
+      'angefragt',
+    ]);
   });
 });
 
@@ -329,5 +342,146 @@ describe('„Personen“: Blöcke', () => {
     const b = planBlatt(quelle(roh, { spalten: [] }), WAHL);
     expect(b.personen).toEqual([]);
     expect(b.leer).toBe('In diesem Zeitraum sind keine Dienste vorgesehen.');
+  });
+});
+
+describe('„Personen“: alle zusammen', () => {
+  const ALLE: PlanBlattWahl = { ...WAHL, liste: 'alle' };
+  const zeilen = (q: PlanBlattQuelle, wahl = ALLE) => {
+    const [seite] = seiten(q, wahl);
+    expect(seite.bloecke.map((b) => b.dienst)).toEqual([null]);
+    return seite.bloecke[0].zeilen;
+  };
+  const alleNamen = (q: PlanBlattQuelle, wahl = ALLE) => zeilen(q, wahl).map((z) => z.name);
+  /** Predigt (Programm): 11, 13 · Ton und Licht (Technik): 11, 12. */
+  const beide = (predigt = stand([11, 13]), ton = stand([11, 12]), licht = stand([11, 12])) =>
+    new Map([
+      [6, predigt],
+      [7, ton],
+      [8, licht],
+    ]);
+  const roh = [
+    termin('2027-01-03', [
+      [1, 13],
+      [6, 11],
+      [7, 11, 'angefragt'],
+    ]),
+    termin('2027-01-10', [
+      [6, 12],
+      [7, 11],
+    ]),
+  ];
+  const farbe = (id: number) => id;
+
+  it('Vorgabe: jede Person einmal, Einsätze über alle Dienste, zwei Dienste am selben Termin', () => {
+    expect(PLAN_BLATT_STANDARD.liste).toBe('alle');
+    const q = quelle(roh, { personenDaten: beide(), farbe });
+    const z = zeilen(q);
+    expect(z.map((x) => [x.name, x.einsaetze])).toEqual([
+      ['Berta Beispiel', 3],
+      ['Carl Muster', 1],
+      ['Dora Probe', 1],
+    ]);
+    // Die Dienste stehen wie in „Planen“: Licht vor Ton.
+    expect(z[0].zellen.map((c) => c.schilder.map((s) => [s.dienst, s.farbe, s.zustand]))).toEqual([
+      [
+        ['Licht', 7, 'angefragt'],
+        ['Ton', 6, 'zugesagt'],
+      ],
+      [['Licht', 7, 'zugesagt']],
+    ]);
+  });
+
+  it('ganzer Plan alphabetisch, „Eine Gruppe“ in der Reihenfolge ihrer Personenliste', () => {
+    const q = quelle(roh, {
+      personenDaten: beide(),
+      personenlisten: new Map([[3, liste({ reihe: [12, 11] })]]),
+    });
+    expect(alleNamen(q)).toEqual(['Berta Beispiel', 'Carl Muster', 'Dora Probe']);
+    expect(alleNamen(q, { ...ALLE, was: 'gruppe', gruppe: 3 })).toEqual([
+      'Carl Muster',
+      'Berta Beispiel',
+    ]);
+  });
+
+  it('weg nur, wer in allen Diensten ruht: Pause in Technik, aber auch in Programm Mitglied – bleibt', () => {
+    const personenlisten = new Map([[3, liste({ pause: { '11': {}, '12': {} } })]]);
+    const frei = [termin('2027-01-03', [[1, 13]]), termin('2027-01-10', [[6, 13]])];
+    const q = quelle(frei, {
+      personenDaten: beide(stand([11, 13]), stand([11, 12, 13]), stand([])),
+      personenlisten,
+    });
+    expect(alleNamen(q)).toEqual(['Berta Beispiel', 'Dora Probe']);
+  });
+
+  it('abwesend den ganzen Monat und nirgends eingeteilt: weg; eingeteilt: bleibt, schraffiert', () => {
+    const abw: Abw[] = [
+      [11, '2027-01-01', '2027-01-31'],
+      [12, '2027-01-01', '2027-01-31'],
+    ];
+    const q = quelle([termin('2027-01-03', [[6, 12]])], {
+      personenDaten: beide(stand([]), stand([11, 12, 13], abw), stand([])),
+    });
+    expect(alleNamen(q)).toEqual(['Carl Muster', 'Dora Probe']);
+    expect(zeilen(q)[0].zellen[0].abwesend).toBe(true);
+    expect(zeilen(q, { ...ALLE, abwesenheiten: false })[0].zellen[0].abwesend).toBe(false);
+    expect(JSON.stringify(planBlatt(q, ALLE))).not.toContain('GEHEIMGRUND');
+  });
+
+  it('Gäste: je Name eine Zeile über alle Dienste, nie mit einem gleichnamigen Mitglied zusammen', () => {
+    const q = quelle(
+      [
+        termin('2027-01-03', [
+          [1, 'Berta Beispiel'],
+          [6, 'Berta Beispiel'],
+          [7, 11],
+        ]),
+      ],
+      { personenDaten: beide() },
+    );
+    expect(
+      zeilen(q)
+        .filter((z) => z.name === 'Berta Beispiel')
+        .map((z) => [z.gast, z.einsaetze, z.zellen[0].schilder.map((s) => s.dienst)]),
+    ).toEqual([
+      [false, 1, ['Licht']],
+      [true, 2, ['Predigt', 'Ton']],
+    ]);
+  });
+
+  it('Tags: gilt eines nur in einem Teil der Dienste der Person, steht der Dienst dahinter', () => {
+    const q = quelle(roh, {
+      personenDaten: beide(stand([]), stand([11, 12]), stand([11])),
+      personenlisten: new Map([
+        [
+          3,
+          liste({
+            tags: [
+              { id: 'b', name: 'Begleitung', kuerzel: 'B' },
+              { id: 'l', name: 'Leitung', kuerzel: 'L' },
+            ],
+            tagsVon: { '6|11': ['b', 'l'], '7|11': ['l'] },
+          }),
+        ],
+      ]),
+    });
+    const technik = { ...ALLE, was: 'gruppe', gruppe: 3 } as PlanBlattWahl;
+    expect(zeilen(q, technik)[0].tags).toBe('Leitung, Begleitung (Ton)');
+  });
+
+  it('was man nicht sehen darf, steht einmal mit den Diensten davor', () => {
+    const verborgen: GruppenStand = {
+      art: 'da',
+      mitglieder: [],
+      abwesenheiten: 'nichtSichtbar',
+    };
+    const q = quelle(roh, { personenDaten: beide(stand([]), verborgen, verborgen) });
+    expect(seiten(q, ALLE)[0].bloecke[0].hinweis).toBe('Licht, Ton: Abwesenheiten nicht sichtbar');
+  });
+
+  it('die Liste wird gemerkt; fehlt sie (ältere Wahl), ist es „alle zusammen“', () => {
+    expect(planBlattWahlAus({ was: 'plan', ansicht: 'personen' }).liste).toBe('alle');
+    expect(planBlattWahlAus({ was: 'plan', liste: 'dienst' }).liste).toBe('dienst');
+    expect(planBlattWahlAus({ was: 'gruppe', gruppe: 3, liste: 'dienst' }).liste).toBe('dienst');
   });
 });

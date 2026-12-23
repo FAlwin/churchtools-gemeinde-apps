@@ -107,6 +107,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'termine',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     expect(b.titel).toBe('Dienstplan Technik');
     expect(b.abschnitte).toHaveLength(1);
@@ -131,6 +132,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'termine',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     expect(b.abschnitte).toEqual([]);
     expect(b.leer).toBe('In diesem Zeitraum sind keine Dienste vorgesehen.');
@@ -178,6 +180,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'termine',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     } as const;
     expect(planBlattWahlAus(gruppe)).toEqual(gruppe);
     expect(
@@ -187,6 +190,7 @@ describe('Plan-Blatt (E8-2)', () => {
         ansicht: 'termine',
         seiten: 'seite',
         abwesenheiten: true,
+        liste: 'alle',
       }),
     ).toEqual({
       was: 'gruppe',
@@ -194,6 +198,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'termine',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     expect(planBlattWahlAus(PLAN_BLATT_STANDARD)).toEqual(PLAN_BLATT_STANDARD);
     // Bis E8-2 gemerkt: `art` statt `was`, keine Ansicht.
@@ -204,6 +209,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'termine',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     // Gestrichen und Unbekanntes.
     expect(planBlattWahlAus({ art: 'suchen' })).toEqual(PLAN_BLATT_STANDARD);
@@ -235,6 +241,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'personen',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     } as const;
     expect(planBlattWahlAus(personen)).toEqual(personen);
     expect(
@@ -244,6 +251,7 @@ describe('Plan-Blatt (E8-2)', () => {
         ansicht: 'personen',
         seiten: 'seite',
         abwesenheiten: true,
+        liste: 'alle',
       }),
     ).toEqual({
       was: 'gruppe',
@@ -251,6 +259,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'personen',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     expect(
       planBlattWahlAus({
@@ -259,6 +268,7 @@ describe('Plan-Blatt (E8-2)', () => {
         ansicht: 'personen',
         seiten: 'seite',
         abwesenheiten: true,
+        liste: 'alle',
       }),
     ).toEqual({
       was: 'gruppe',
@@ -266,6 +276,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'personen',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     // Unbekanntes und die alte Form ohne Ansicht.
     expect(planBlattWahlAus({ was: 'plan', ansicht: 7 })).toEqual(PLAN_BLATT_STANDARD);
@@ -273,7 +284,13 @@ describe('Plan-Blatt (E8-2)', () => {
   });
 
   it('„Je Person“ und die Seiten werden gelesen (E8-4c); fehlend oder Unbekanntes ist „seite“', () => {
-    const alle = { was: 'plan', ansicht: 'person', seiten: 'alle', abwesenheiten: true } as const;
+    const alle = {
+      was: 'plan',
+      ansicht: 'person',
+      seiten: 'alle',
+      abwesenheiten: true,
+      liste: 'alle',
+    } as const;
     expect(planBlattWahlAus(alle)).toEqual(alle);
     const gruppe = {
       was: 'gruppe',
@@ -281,6 +298,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'person',
       seiten: 'alle',
       abwesenheiten: true,
+      liste: 'alle',
     } as const;
     expect(planBlattWahlAus(gruppe)).toEqual(gruppe);
     // Die Seiten bleiben auch bei einer anderen Ansicht erhalten.
@@ -291,6 +309,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'termine',
       seiten: 'alle',
       abwesenheiten: true,
+      liste: 'alle',
     });
     // Ältere gemerkte Formen ohne Seiten, Unbekanntes.
     expect(planBlattWahlAus({ was: 'plan', ansicht: 'person' })).toEqual({
@@ -298,6 +317,7 @@ describe('Plan-Blatt (E8-2)', () => {
       ansicht: 'person',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     expect(planBlattWahlAus({ was: 'plan', ansicht: 'person', seiten: 'x' }).seiten).toBe('seite');
     expect(planBlattWahlAus({ art: 'plan' }).seiten).toBe('seite');
@@ -364,6 +384,7 @@ describe('Plan-Blatt: Je Person (E8-4c)', () => {
       ansicht: 'person',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
       ...x,
     }) as PlanBlattWahl;
   const von = (b: ReturnType<typeof planBlatt>, name: string) =>

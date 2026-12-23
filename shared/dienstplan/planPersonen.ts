@@ -7,14 +7,22 @@
  * - **Zeilen kommen aus `personenRaster`** (ohne Entwürfe und ohne Antworten – aufs Blatt kommt nur Gesendetes): alle
  *   Mitglieder des Dienstes und alle Eingeteilten; weg fällt, wer `ruhend` ist (an allen Terminen des Monats pausiert oder
  *   abwesend und nicht eingeteilt). Gäste stehen als eigene Zeilen dahinter.
+ * - Zwei Listen (`zusammen`): **je Dienst ein Block** oder **alle zusammen** – eine Zeile je Person über alle gezeigten
+ *   Dienste, ohne Blockköpfe. Zusammengeführt werden die Zeilen von `personenRaster`: Weg fällt nur, wer in ALLEN seinen
+ *   Zeilen ruht. Gäste (ohne Personen-ID) werden nie mit Mitgliedern zusammengelegt.
  * - Blöcke nur für Dienste, die im Monat vorgesehen sind; Spalten nur für Termine, an denen eine gezeigte Gruppe etwas
  *   vorgesehen hat. Abgesagte Termine fehlen (das filtert der Aufrufer).
  * - **Nie der Grund einer Abwesenheit:** Er wird hier zu Ja/Nein und verlässt diese Datei nicht.
  */
 import { MONATE, tagKurz } from '../ct/datum';
 import type { PersonenDaten } from './personenDaten';
-import type { Personenliste } from './personenliste';
-import { istVorgesehen, personenRaster, type RasterBlock } from './personenRaster';
+import { sortiereNachListe, type PersonenTag, type Personenliste } from './personenliste';
+import {
+  istVorgesehen,
+  personenRaster,
+  type RasterBlock,
+  type RasterZeile,
+} from './personenRaster';
 import type { Plan, PlanGruppe } from './plan';
 
 /** So viele Termine passen lesbar nebeneinander auf A4 quer (je gut 17 mm). */
@@ -27,23 +35,36 @@ export interface PersonenTermin {
   titel: string;
 }
 
+/** Ein farbiges Schild in einer Zelle: der Dienst, zugesagt (Haken) oder angefragt („?“). */
+export interface PersonenSchild {
+  dienst: string;
+  /** Stelle in der Farbliste (`dienstplaner/src/personenFarben.ts`). */
+  farbe: number;
+  zustand: 'zugesagt' | 'angefragt';
+}
+
 export interface PersonenBelegung {
-  zustand: 'zugesagt' | 'angefragt' | null;
+  /** Je Dienst-Block höchstens eines; „alle zusammen“ mehrere untereinander. */
+  schilder: PersonenSchild[];
   abwesend: boolean;
 }
 
 export interface PersonenZeile {
   name: string;
-  /** Die Tags der Person in diesem Dienst („Begleitung, Leitung“), bei Gästen „Gast“; sonst leer. */
+  /**
+   * Die Tags der Person („Begleitung, Leitung“; gilt einer nur in einem Teil ihrer Dienste: „Einweisung (Ton)“), bei Gästen
+   * „Gast“; sonst leer.
+   */
   tags: string;
   gast: boolean;
   zellen: PersonenBelegung[];
-  /** Einsätze in diesem Dienst im ganzen Monat – auch wenn der Monat auf zwei Seiten steht. */
+  /** Einsätze in diesem Dienst (zusammen: in allen gezeigten Diensten) im ganzen Monat – auch wenn der Monat auf zwei Seiten steht. */
   einsaetze: number;
 }
 
 export interface PersonenBlock {
-  dienst: string;
+  /** `null`: „alle zusammen“ – kein Blockkopf. */
+  dienst: string | null;
   /** Stelle in der Farbliste (`dienstplaner/src/personenFarben.ts`). */
   farbe: number;
   /** Zeilen ohne Gäste. */
@@ -71,6 +92,10 @@ export interface PersonenSeitenQuelle {
   personenlisten?: ReadonlyMap<number, Personenliste>;
   farbe: (dienstId: number) => number;
   abwesenheiten: boolean;
+  /** „Alle zusammen“ statt je Dienst ein Block. */
+  zusammen: boolean;
+  /** „Alle zusammen“: die Reihenfolge (Personenliste, nur „Eine Gruppe“) – ohne: alphabetisch. */
+  ordnung?: Personenliste;
 }
 
 /** In gleich große Stücke von höchstens `max` teilen (13 → 7 + 6, nicht 12 + 1). */
@@ -98,6 +123,114 @@ function blockHinweis(b: RasterBlock, mitAbwesenheiten: boolean): string | null 
   return teile.length > 0 ? teile.join(' · ') : null;
 }
 
+/** Was ein Dienst in einem Monat beiträgt – noch mit den ruhenden Zeilen. */
+interface Teil {
+  dienst: string;
+  farbe: number;
+  hinweis: string | null;
+  zeilen: { r: RasterZeile; zellen: PersonenBelegung[] }[];
+  gaeste: PersonenZeile[];
+}
+
+const gastZeile = (name: string, termine: number): PersonenZeile => ({
+  name,
+  tags: 'Gast',
+  gast: true,
+  einsaetze: 0,
+  zellen: Array.from({ length: termine }, () => ({ schilder: [], abwesend: false })),
+});
+
+function dienstBlock(t: Teil): PersonenBlock {
+  const personen = t.zeilen
+    .filter(({ r }) => r.ruhend === null)
+    .map(
+      ({ r, zellen }): PersonenZeile => ({
+        name: r.name,
+        tags: r.tags.map((x) => x.name).join(', '),
+        gast: false,
+        einsaetze: r.einsaetze,
+        zellen,
+      }),
+    );
+  return {
+    dienst: t.dienst,
+    farbe: t.farbe,
+    personen: personen.length,
+    hinweis: t.hinweis,
+    zeilen: [...personen, ...t.gaeste],
+  };
+}
+
+/**
+ * Die Tags über mehrere Dienste: gilt eines nicht in allen Diensten der Person, steht dahinter, wo („Einweisung (Ton)“).
+ * Gleiche Namen aus verschiedenen Dienstgruppen zählen als eines.
+ */
+function tagsText(dienste: readonly { dienst: string; tags: readonly PersonenTag[] }[]): string {
+  const gelten = new Map<string, string[]>();
+  for (const d of dienste)
+    for (const t of d.tags) gelten.set(t.name, [...(gelten.get(t.name) ?? []), d.dienst]);
+  return [...gelten]
+    .map(([name, in_]) => (in_.length === dienste.length ? name : `${name} (${in_.join(', ')})`))
+    .join(', ');
+}
+
+/** Zwei Zellen desselben Termins zusammen: Schilder hintereinander, abwesend, sobald es eine Gruppe zeigt. */
+const vereint = (a: PersonenBelegung, b: PersonenBelegung): PersonenBelegung => ({
+  schilder: [...a.schilder, ...b.schilder],
+  abwesend: a.abwesend || b.abwesend,
+});
+
+/** „Alle zusammen“: eine Zeile je Person (nach Personen-ID), Gäste (je Name) dahinter. */
+function eineListe(teile: readonly Teil[], ordnung: Personenliste | undefined): PersonenBlock {
+  const jePerson = new Map<number, (Teil['zeilen'][number] & { dienst: string })[]>();
+  for (const t of teile)
+    for (const z of t.zeilen)
+      jePerson.set(z.r.personId, [
+        ...(jePerson.get(z.r.personId) ?? []),
+        { ...z, dienst: t.dienst },
+      ]);
+  const personen = [...jePerson]
+    // Weg nur, wer überall ruht – wer irgendwo eingeteilt ist, ruht dort nicht.
+    .filter(([, eigene]) => eigene.some(({ r }) => r.ruhend === null))
+    .map(([personId, eigene]) => ({
+      personId,
+      name: eigene[0].r.name,
+      tags: tagsText(eigene.map((e) => ({ dienst: e.dienst, tags: e.r.tags }))),
+      gast: false,
+      einsaetze: eigene.reduce((n, e) => n + e.r.einsaetze, 0),
+      zellen: eigene.map((e) => e.zellen).reduce((a, b) => a.map((z, i) => vereint(z, b[i]))),
+    }));
+  const gaeste = new Map<string, PersonenZeile>();
+  for (const g of teile.flatMap((t) => t.gaeste)) {
+    const da = gaeste.get(g.name);
+    gaeste.set(
+      g.name,
+      da
+        ? {
+            ...da,
+            einsaetze: da.einsaetze + g.einsaetze,
+            zellen: da.zellen.map((z, i) => vereint(z, g.zellen[i])),
+          }
+        : g,
+    );
+  }
+  // Gleicher Hinweis bei mehreren Diensten steht einmal: „Predigt, Moderation: …“.
+  const hinweise = new Map<string, string[]>();
+  for (const t of teile)
+    if (t.hinweis) hinweise.set(t.hinweis, [...(hinweise.get(t.hinweis) ?? []), t.dienst]);
+  return {
+    dienst: null,
+    farbe: 0,
+    personen: personen.length,
+    hinweis:
+      [...hinweise].map(([text, dienste]) => `${dienste.join(', ')}: ${text}`).join(' · ') || null,
+    zeilen: [
+      ...sortiereNachListe(ordnung, personen).map(({ personId: _, ...z }) => z),
+      ...gaeste.values(),
+    ],
+  };
+}
+
 export function personenSeiten(q: PersonenSeitenQuelle): PersonenSeite[] {
   const { plan } = q;
   const vorgesehen = q.spalten.filter((i) =>
@@ -121,51 +254,53 @@ export function personenSeiten(q: PersonenSeitenQuelle): PersonenSeite[] {
     const zeileJe = new Map(
       q.gruppen.flatMap((g) => g.zeilen.map((z) => [z.dienst.id, z] as const)),
     );
-    const bloecke = raster.blocks.flatMap((b): PersonenBlock[] => {
+    const teile = raster.blocks.flatMap((b): Teil[] => {
       const planZeile = zeileJe.get(b.dienst.id);
       if (!planZeile || !istVorgesehen(plan, spalten, planZeile)) return [];
-      const personen: PersonenZeile[] = b.zeilen
-        .filter((r) => r.ruhend === null)
-        .map((r) => ({
-          name: r.name,
-          tags: r.tags.map((t) => t.name).join(', '),
-          gast: false,
-          einsaetze: r.einsaetze,
-          zellen: r.zellen.map((z) => ({
-            zustand: z.zustand === 'zugesagt' || z.zustand === 'angefragt' ? z.zustand : null,
+      const dienst = b.dienst.name;
+      const farbe = q.farbe(b.dienst.id);
+      const zeilen = b.zeilen.map((r) => ({
+        r,
+        zellen: r.zellen.map(
+          (z): PersonenBelegung => ({
+            schilder:
+              z.zustand === 'zugesagt' || z.zustand === 'angefragt'
+                ? [{ dienst, farbe, zustand: z.zustand }]
+                : [],
             abwesend: q.abwesenheiten && z.abwesend !== null,
-          })),
-        }));
+          }),
+        ),
+      }));
       // Gäste haben keine Person – je Name eine Zeile; der Zustand steht am Platz.
       const gaeste = new Map<string, PersonenZeile>();
       b.gaeste.forEach((je, pos) => {
         for (const g of je) {
           let zeile = gaeste.get(g.name);
           if (!zeile) {
-            zeile = {
-              name: g.name,
-              tags: 'Gast',
-              gast: true,
-              einsaetze: 0,
-              zellen: spalten.map(() => ({ zustand: null, abwesend: false })),
-            };
+            zeile = gastZeile(g.name, spalten.length);
             gaeste.set(g.name, zeile);
           }
           const platz = planZeile.zellen[spalten[pos]]?.[g.nr - 1];
-          zeile.zellen[pos].zustand = platz?.art === 'angefragt' ? 'angefragt' : 'zugesagt';
+          zeile.zellen[pos].schilder.push({
+            dienst,
+            farbe,
+            zustand: platz?.art === 'angefragt' ? 'angefragt' : 'zugesagt',
+          });
           zeile.einsaetze += 1;
         }
       });
       return [
         {
-          dienst: b.dienst.name,
-          farbe: q.farbe(b.dienst.id),
-          personen: personen.length,
+          dienst,
+          farbe,
           hinweis: blockHinweis(b, q.abwesenheiten),
-          zeilen: [...personen, ...gaeste.values()],
+          zeilen,
+          gaeste: [...gaeste.values()],
         },
       ];
     });
+    const bloecke =
+      teile.length === 0 ? [] : q.zusammen ? [eineListe(teile, q.ordnung)] : teile.map(dienstBlock);
     if (bloecke.length === 0) return [];
     const stuecke = gleichTeilen(
       spalten.map((spalte, pos) => ({ spalte, pos })),

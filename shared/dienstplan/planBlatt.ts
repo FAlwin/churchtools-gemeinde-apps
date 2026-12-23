@@ -15,6 +15,7 @@ import { gruppenName, type Plan, type PlanGruppe, type PlanPlatz, type PlanSpalt
 import type { PersonenDaten } from './personenDaten';
 import { sortiereNachListe, type Personenliste } from './personenliste';
 import { personenSeiten, type PersonenSeite } from './planPersonen';
+import { istVorgesehen } from './personenRaster';
 import { werWieOft, type Einsatz, type PersonEinsaetze } from './werWieOft';
 
 /** Die Ansichten des Blatts: „Termine“ (Termine × Dienste), „Personen“ (Personen × Termine) und „Je Person“ (E8-4c). */
@@ -22,6 +23,9 @@ export type PlanBlattAnsicht = 'termine' | 'personen' | 'person';
 
 /** „Je Person“: jede Person auf einer eigenen Seite (`seite`) oder alle untereinander (`alle`). */
 export type PlanBlattSeiten = 'seite' | 'alle';
+
+/** „Personen“: alle zusammen (eine Zeile je Person) oder je Dienst ein Block. */
+export type PlanBlattListe = 'alle' | 'dienst';
 
 /** **Was** geteilt wird – der ganze Plan oder eine Gruppe. */
 export type PlanBlattWas =
@@ -38,6 +42,7 @@ export type PlanBlattWahl = PlanBlattWas & {
   ansicht: PlanBlattAnsicht;
   seiten: PlanBlattSeiten;
   abwesenheiten: boolean;
+  liste: PlanBlattListe;
 };
 
 export const PLAN_BLATT_STANDARD: PlanBlattWahl = {
@@ -45,6 +50,7 @@ export const PLAN_BLATT_STANDARD: PlanBlattWahl = {
   ansicht: 'termine',
   seiten: 'seite',
   abwesenheiten: true,
+  liste: 'alle',
 };
 
 /** Der Hinweis, wenn in „Je Person“ niemand eingeteilt ist. */
@@ -55,7 +61,7 @@ const NIEMAND_EINGETEILT = 'In diesem Zeitraum ist niemand eingeteilt.';
  * `{ art: 'plan' | 'gruppe' | 'suchen', gruppe }` – `plan` und `gruppe` (mit der Gruppe) werden übernommen, „Wir suchen
  * noch …“ gibt es nicht mehr und wird zum ganzen Plan. Die Ansicht: `personen` und `person` bleiben, alles andere ist
  * „Termine“; die Seiten: `alle` bleibt, alles andere (auch fehlend, ältere Wahl) ist `seite`. „Abwesenheiten zeigen“ ist
- * an, solange nicht ausdrücklich „aus“ gemerkt ist.
+ * an, solange nicht ausdrücklich „aus“ gemerkt ist; die Liste ist „alle zusammen“, außer „dienst“ ist gemerkt.
  */
 export function planBlattWahlAus(roh: unknown): PlanBlattWahl {
   const r = (roh && typeof roh === 'object' ? roh : {}) as {
@@ -65,15 +71,17 @@ export function planBlattWahlAus(roh: unknown): PlanBlattWahl {
     ansicht?: unknown;
     seiten?: unknown;
     abwesenheiten?: unknown;
+    liste?: unknown;
   };
   const was = r.was ?? r.art;
   const ansicht: PlanBlattAnsicht =
     r.ansicht === 'personen' || r.ansicht === 'person' ? r.ansicht : 'termine';
   const seiten: PlanBlattSeiten = r.seiten === 'alle' ? 'alle' : 'seite';
   const abwesenheiten = r.abwesenheiten !== false;
+  const liste: PlanBlattListe = r.liste === 'dienst' ? 'dienst' : 'alle';
   if (was === 'gruppe' && (typeof r.gruppe === 'number' || r.gruppe === null))
-    return { was: 'gruppe', gruppe: r.gruppe, ansicht, seiten, abwesenheiten };
-  return { ...PLAN_BLATT_STANDARD, ansicht, seiten, abwesenheiten };
+    return { was: 'gruppe', gruppe: r.gruppe, ansicht, seiten, abwesenheiten, liste };
+  return { ...PLAN_BLATT_STANDARD, ansicht, seiten, abwesenheiten, liste };
 }
 
 export interface PlanBlattQuelle {
@@ -236,6 +244,14 @@ function personAbschnitt(p: PersonEinsaetze, mitGruppe: boolean): PlanBlattAbsch
   };
 }
 
+/** Wie viele Dienste „Personen“ zeigt – erst ab zwei gibt es die Wahl „Liste“. */
+export function personenDienste(q: PlanBlattQuelle, wahl: PlanBlattWahl): number {
+  const gruppen =
+    wahl.was === 'gruppe' ? q.gruppen.filter((g) => gruppenId(g) === wahl.gruppe) : q.gruppen;
+  const spalten = personenTermine(q);
+  return gruppen.flatMap((g) => g.zeilen).filter((z) => istVorgesehen(q.plan, spalten, z)).length;
+}
+
 /** **Das Blatt bauen** – alles, was gezeichnet wird, steht danach fest. */
 export function planBlatt(q: PlanBlattQuelle, wahl: PlanBlattWahl): PlanBlatt {
   const tage = q.spalten.map((i) => q.plan.spalten[i].tag).sort();
@@ -274,6 +290,12 @@ export function planBlatt(q: PlanBlattQuelle, wahl: PlanBlattWahl): PlanBlatt {
       gruppen,
       daten: q.personenDaten ?? new Map(),
       personenlisten: q.personenlisten,
+      zusammen: wahl.liste === 'alle',
+      // „Eine Gruppe“ steht wie ihre Personenliste, der ganze Plan alphabetisch.
+      ordnung:
+        wahl.was === 'gruppe' && wahl.gruppe !== null
+          ? q.personenlisten?.get(wahl.gruppe)
+          : undefined,
       farbe: q.farbe ?? (() => 0),
       abwesenheiten: wahl.abwesenheiten,
     });

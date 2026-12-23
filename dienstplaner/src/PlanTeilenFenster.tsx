@@ -15,11 +15,13 @@ import { gruppenDerDienste, gruppenLage } from '@shared/dienstplan/personenDaten
 import { rasterDienste } from '@shared/dienstplan/personenRaster';
 import {
   PLAN_BLATT_STANDARD,
+  personenDienste,
   planBlatt,
   planBlattWahlAus,
   spanneLang,
   type PlanBlatt,
   type PlanBlattAnsicht,
+  type PlanBlattListe,
   type PlanBlattQuelle,
   type PlanBlattSeiten,
   type PlanBlattWahl,
@@ -51,7 +53,7 @@ const gruppenSchluessel = (id: number | null) => String(id ?? 'ohne');
  * Wahl (`planBlattWahlAus` liest auch die ältere Form); eine gemerkte Gruppe, die gerade ausgeblendet ist, wird zum ganzen
  * Plan.
  *
- * **„Personen“** (E8-5) braucht Mitglieder und Abwesenheiten – auch wenn „Planen“ gerade die Matrix zeigt, darum lädt das
+ * **„Personen“** (E8-5): ab zwei gezeigten Diensten die Reihe **Liste** („Alle zusammen“ | „Nach Dienst“). Sie braucht Mitglieder und Abwesenheiten – auch wenn „Planen“ gerade die Matrix zeigt, darum lädt das
  * Fenster selbst (`ladePersonen`). Bis alles da ist, steht „wird geladen“ bzw. der Fehler mit „Erneut versuchen“ da, und
  * es gibt kein PDF: Sonst fehlten still Personen oder Abwesenheiten.
  */
@@ -146,8 +148,8 @@ export function PlanTeilenFenster({
   const zeitraum = tage.length > 0 ? spanneLang(tage[0], tage[tage.length - 1]) : '';
   const waehleWas = (was: 'plan' | 'gruppe') => {
     if (was === wahl.was) return; // „Eine Gruppe“ noch einmal angetippt: die gewählte Gruppe bleibt
-    const { ansicht, seiten, abwesenheiten } = wahl;
-    if (was === 'plan') return waehle({ was: 'plan', ansicht, seiten, abwesenheiten });
+    const { ansicht, seiten, abwesenheiten, liste } = wahl;
+    if (was === 'plan') return waehle({ was: 'plan', ansicht, seiten, abwesenheiten, liste });
     const erste = quelle.gruppen[0]; // „Eine Gruppe“: zuerst die erste eingeblendete
     if (erste)
       waehle({
@@ -156,6 +158,7 @@ export function PlanTeilenFenster({
         ansicht,
         seiten,
         abwesenheiten,
+        liste,
       });
   };
 
@@ -204,6 +207,7 @@ export function PlanTeilenFenster({
                     ansicht: wahl.ansicht,
                     seiten: wahl.seiten,
                     abwesenheiten: wahl.abwesenheiten,
+                    liste: wahl.liste,
                   });
               }}
             />
@@ -233,6 +237,21 @@ export function PlanTeilenFenster({
                 { value: 'alle', label: 'Untereinander' },
               ]}
               onChange={(seiten) => waehle({ ...wahl, seiten })}
+            />
+          </>
+        )}
+        {personen && personenDienste({ ...quelle, stand }, wahl) > 1 && (
+          <>
+            <div className={styles.ueber}>Liste</div>
+            <Segment<PlanBlattListe>
+              verbunden
+              ariaLabel="Liste"
+              value={wahl.liste}
+              options={[
+                { value: 'alle', label: 'Alle zusammen' },
+                { value: 'dienst', label: 'Nach Dienst' },
+              ]}
+              onChange={(liste) => waehle({ ...wahl, liste })}
             />
           </>
         )}

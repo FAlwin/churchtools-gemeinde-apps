@@ -226,9 +226,13 @@ describe('Plan teilen (E8-2)', () => {
     // Je Monat eine Seite, je Dienst ein Block; Gast als eigene Zeile, nicht der verborgene Platz.
     expect(letztesBlatt().abschnitte).toEqual([]);
     expect(letztesBlatt().personen!.map((x) => x.monat)).toEqual(['Oktober 2026']);
-    expect(
-      letztesBlatt().personen![0].bloecke.map((b) => [b.dienst, b.zeilen.map((z) => z.name)]),
-    ).toEqual([
+    // Vorgabe „Alle zusammen“: eine Liste ohne Blockköpfe; „Nach Dienst“ bringt die Blöcke.
+    const bloecke = () =>
+      letztesBlatt().personen![0].bloecke.map((b) => [b.dienst, b.zeilen.map((z) => z.name)]);
+    expect(bloecke()).toEqual([[null, ['Anna Test', 'Gastprediger']]]);
+    fireEvent.click(knopf('Nach Dienst'));
+    await waitFor(() => expect(letztesBlatt().personen![0].bloecke).toHaveLength(3));
+    expect(bloecke()).toEqual([
       ['Predigt', ['Gastprediger']],
       ['Licht', []],
       ['Ton', ['Anna Test']],
@@ -277,6 +281,7 @@ describe('Plan teilen (E8-2)', () => {
       ansicht: 'personen',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'dienst',
     });
     cleanup();
     zeige();
@@ -298,6 +303,7 @@ describe('Plan teilen (E8-2)', () => {
       ansicht: 'personen',
       seiten: 'seite',
       abwesenheiten: true,
+      liste: 'alle',
     });
     cleanup();
     zeige();
@@ -364,6 +370,7 @@ describe('Plan teilen (E8-2)', () => {
       ansicht: 'person',
       seiten: 'alle',
       abwesenheiten: true,
+      liste: 'alle',
     });
     cleanup();
     zeige();

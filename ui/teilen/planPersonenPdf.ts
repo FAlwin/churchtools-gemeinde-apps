@@ -3,6 +3,7 @@ import type { PlanBlatt } from '@shared/dienstplan/planBlatt';
 import type {
   PersonenBelegung,
   PersonenBlock,
+  PersonenSchild,
   PersonenSeite,
   PersonenZeile,
 } from '@shared/dienstplan/planPersonen';
@@ -26,7 +27,8 @@ import {
 /**
  * **„Personen“ auf A4 quer** (Bauplan E8-5, Variante B „wie am Bildschirm“) – gezeichnet, was
  * `shared/dienstplan/planPersonen.ts` festgelegt hat: je Monat eine neue Seite, oben die Termine (Wochentag und Datum fett,
- * darunter Uhrzeit und Titel), je Dienst ein Block mit farbigem Schild, je Person eine Zeile. Eine Zeile wird nie geteilt;
+ * darunter Uhrzeit und Titel), je Dienst ein Block mit farbigem Schild – oder „alle zusammen“ ohne Blockköpfe, mit
+ * mehreren Schildern untereinander –, je Person eine Zeile. Dienstnamen werden nie gekürzt, sie brechen um. Eine Zeile wird nie geteilt;
  * ein Block bleibt zusammen, solange er auf eine Seite passt; die Terminköpfe wiederholen sich.
  */
 
@@ -56,6 +58,8 @@ const BLOCK_ZEILE = 7;
 const CHIP_PT = 7.5;
 const CHIP_PT_MIN = 6;
 const CHIP_HOEHE = 4.2;
+/** Luft zwischen zwei Schildern in einer Zelle. */
+const CHIP_LUECKE = 0.6;
 /** Platz für Haken oder „?“ im Schild. */
 const SYMBOL = 3;
 
@@ -126,18 +130,21 @@ export class PersonenZeichner extends PdfSatz {
       this.terminKopf(s);
     };
     for (const block of s.bloecke) {
-      const hoehen = block.zeilen.map((z) => this.zeilenHoehePerson(z));
-      const gesamt = BLOCK_ZEILE + hoehen.reduce((a, h) => a + h, 0);
+      const kopf = block.dienst !== null;
+      const hoehen = block.zeilen.map((z) => this.zeilenHoehePerson(z, termin));
+      const kopfHoehe = kopf || block.hinweis ? BLOCK_ZEILE : 0;
+      const gesamt = kopfHoehe + hoehen.reduce((a, h) => a + h, 0);
       const bisUnten = this.unten - this.y;
-      // Zusammenhalten, was auf eine Seite passt; sonst nie die Block-Zeile allein unten stehen lassen.
-      if (gesamt <= platz ? gesamt > bisUnten : BLOCK_ZEILE + (hoehen[0] ?? 0) > bisUnten) weiter();
-      this.blockZeile(block, false);
+      // Einen Dienst-Block zusammenhalten, wenn er auf eine Seite passt; sonst nie die Block-Zeile allein unten.
+      const zusammen = kopf && gesamt <= platz;
+      if (zusammen ? gesamt > bisUnten : kopfHoehe + (hoehen[0] ?? 0) > bisUnten) weiter();
+      if (kopfHoehe) this.blockZeile(block, false);
       block.zeilen.forEach((z, i) => {
         if (this.y + hoehen[i] > this.unten) {
           weiter();
-          this.blockZeile(block, true);
+          if (kopfHoehe) this.blockZeile(block, true);
         }
-        this.personenZeile(z, block, hoehen[i], i % 2 === 1);
+        this.personenZeile(z, hoehen[i], i % 2 === 1);
       });
     }
   }
@@ -184,23 +191,28 @@ export class PersonenZeichner extends PdfSatz {
   }
 
   private blockZeile(b: PersonenBlock, fortsetzung: boolean) {
-    const farbe = DIENST_FARBEN[b.farbe % DIENST_FARBEN.length];
     const mitte = this.y + BLOCK_ZEILE / 2;
-    this.schrift('bold', 8.5, mischen(farbe, TINTE, 0.45));
-    const name = this.gekuerzt(b.dienst, 70);
-    const w = this.d.getTextWidth(name) + 3.2;
-    this.d.setFillColor(...mischen(farbe, WEISS, 0.18));
-    this.d.roundedRect(RAND + POLSTER_X, mitte - 2.5, w, 5, 0.9, 0.9, 'F');
-    this.d.text(name, RAND + POLSTER_X + 1.6, mitte + 1.1);
+    let x = RAND + POLSTER_X;
+    if (b.dienst !== null) {
+      const farbe = DIENST_FARBEN[b.farbe % DIENST_FARBEN.length];
+      this.schrift('bold', 8.5, mischen(farbe, TINTE, 0.45));
+      const name = this.gekuerzt(b.dienst, 70);
+      const w = this.d.getTextWidth(name) + 3.2;
+      this.d.setFillColor(...mischen(farbe, WEISS, 0.18));
+      this.d.roundedRect(x, mitte - 2.5, w, 5, 0.9, 0.9, 'F');
+      this.d.text(name, x + 1.6, mitte + 1.1);
+      x += w + 2.5;
+    }
+    // „Alle zusammen“ hat keinen Kopf – die Zeile trägt dort nur, was man nicht sehen darf.
     const zusatz = [
-      `${b.personen} ${b.personen === 1 ? 'Person' : 'Personen'}`,
-      fortsetzung ? 'Fortsetzung' : '',
+      b.dienst === null ? '' : `${b.personen} ${b.personen === 1 ? 'Person' : 'Personen'}`,
+      fortsetzung && b.dienst !== null ? 'Fortsetzung' : '',
       b.hinweis ?? '',
     ]
       .filter(Boolean)
       .join(' · ');
     this.schrift('normal', 8, GRAU);
-    this.d.text(zusatz, RAND + POLSTER_X + w + 2.5, mitte + 1.1);
+    this.d.text(this.gekuerzt(zusatz, this.rechte() - x - POLSTER_X), x, mitte + 1.1);
     this.y += BLOCK_ZEILE;
     this.linie(this.y, LINIE, 0.15, RAND, this.rechte());
   }
@@ -219,11 +231,18 @@ export class PersonenZeichner extends PdfSatz {
     };
   }
 
-  private zeilenHoehePerson(z: PersonenZeile): number {
-    return Math.max(ZEILE, this.zelleHoehe(this.nameZelle(z), NAME - 2 * POLSTER_X) + 2 * 1);
+  private zeilenHoehePerson(z: PersonenZeile, termin: number): number {
+    const name = this.zelleHoehe(this.nameZelle(z), NAME - 2 * POLSTER_X) + 2 * 1;
+    const schilder = z.zellen.map((c) => this.stapelHoehe(c, termin) + 2 * 1);
+    return Math.max(ZEILE, name, ...schilder);
   }
 
-  private personenZeile(z: PersonenZeile, b: PersonenBlock, h: number, zebra: boolean) {
+  private stapelHoehe(c: PersonenBelegung, breite: number): number {
+    const hoehen = c.schilder.map((s) => this.schildMasse(s, breite).hoehe);
+    return hoehen.reduce((a, h) => a + h, 0) + CHIP_LUECKE * Math.max(0, hoehen.length - 1);
+  }
+
+  private personenZeile(z: PersonenZeile, h: number, zebra: boolean) {
     const oben = this.y;
     if (zebra) {
       this.d.setFillColor(...ZEBRA);
@@ -236,7 +255,7 @@ export class PersonenZeichner extends PdfSatz {
       oben + Math.max(POLSTER_Y / 2, (h - text) / 2),
       NAME - 2 * POLSTER_X,
     );
-    z.zellen.forEach((c, i) => this.belegung(c, this.xs[i + 1], oben, this.breiten[i + 1], h, b));
+    z.zellen.forEach((c, i) => this.belegung(c, this.xs[i + 1], oben, this.breiten[i + 1], h));
     this.schrift('normal', 8, GRAU);
     this.d.text(String(z.einsaetze), this.rechte() - POLSTER_X, oben + h / 2 + 1, {
       align: 'right',
@@ -246,16 +265,50 @@ export class PersonenZeichner extends PdfSatz {
     this.linie(this.y, LINIE, 0.15, RAND, this.rechte());
   }
 
-  private belegung(
-    c: PersonenBelegung,
-    x: number,
-    oben: number,
-    breite: number,
-    h: number,
-    b: PersonenBlock,
-  ) {
+  private belegung(c: PersonenBelegung, x: number, oben: number, breite: number, h: number) {
     if (c.abwesend) this.schraffur(x, oben, breite, h);
-    if (c.zustand) this.schild(c.zustand, b, x, oben + (h - CHIP_HOEHE) / 2, breite);
+    let y = oben + (h - this.stapelHoehe(c, breite)) / 2;
+    for (const s of c.schilder) y += this.schild(s, x, y, breite) + CHIP_LUECKE;
+  }
+
+  /**
+   * Schriftgröße, Zeilen und Höhe eines Schilds: erst kleiner werden (bis `CHIP_PT_MIN`), dann umbrechen – nie kürzen,
+   * „Kinderbe…“ wäre nicht zu lesen.
+   */
+  private schildMasse(s: PersonenSchild, breite: number) {
+    const platz = breite - 1.6 - SYMBOL - 2;
+    let pt = CHIP_PT;
+    this.schrift('bold', pt, TINTE);
+    while (pt > CHIP_PT_MIN && this.d.getTextWidth(s.dienst) > platz) {
+      pt -= 0.25;
+      this.d.setFontSize(pt);
+    }
+    const zeilen = this.umbrochen(s.dienst, platz);
+    return { pt, zeilen, hoehe: CHIP_HOEHE + (zeilen.length - 1) * zeilenHoehe(pt) };
+  }
+
+  /** An Leerzeichen und Bindestrichen umbrechen, ein zu langes Wort mit Trennstrich teilen (Schrift schon gesetzt). */
+  private umbrochen(text: string, platz: number): string[] {
+    const passt = (t: string) => this.d.getTextWidth(t) <= platz;
+    const zeilen: string[] = [];
+    let zeile = '';
+    for (const wort of text.split(/(?<=[ -])/)) {
+      if (passt((zeile + wort).trimEnd())) {
+        zeile += wort;
+        continue;
+      }
+      if (zeile) zeilen.push(zeile.trimEnd());
+      let rest = wort;
+      while (rest.length > 2 && !passt(rest.trimEnd())) {
+        let n = rest.length - 1;
+        while (n > 1 && !passt(`${rest.slice(0, n)}-`)) n -= 1;
+        zeilen.push(`${rest.slice(0, n)}-`);
+        rest = rest.slice(n);
+      }
+      zeile = rest;
+    }
+    if (zeile.trim()) zeilen.push(zeile.trimEnd());
+    return zeilen;
   }
 
   /** Diagonal schraffiert – die Striche werden auf die Zelle zugeschnitten (ohne Zuschneide-Zustand im PDF). */
@@ -271,36 +324,25 @@ export class PersonenZeichner extends PdfSatz {
     }
   }
 
-  /** Der Dienst als farbiges Schild: Haken = zugesagt, „?“ = angefragt. */
-  private schild(
-    zustand: 'zugesagt' | 'angefragt',
-    b: PersonenBlock,
-    x: number,
-    oben: number,
-    breite: number,
-  ) {
-    const farbe = DIENST_FARBEN[b.farbe % DIENST_FARBEN.length];
+  /** Der Dienst als farbiges Schild: Haken = zugesagt, „?“ = angefragt. Gibt die Höhe zurück. */
+  private schild(s: PersonenSchild, x: number, oben: number, breite: number): number {
+    const farbe = DIENST_FARBEN[s.farbe % DIENST_FARBEN.length];
     const tinte = mischen(farbe, TINTE, 0.45);
-    const platz = breite - 1.6 - SYMBOL - 2;
-    let pt = CHIP_PT;
+    const { pt, zeilen, hoehe } = this.schildMasse(s, breite);
     this.schrift('bold', pt, tinte);
-    while (pt > CHIP_PT_MIN && this.d.getTextWidth(b.dienst) > platz) {
-      pt -= 0.25;
-      this.d.setFontSize(pt);
-    }
-    const name = this.gekuerzt(b.dienst, platz);
-    const w = this.d.getTextWidth(name) + SYMBOL + 2;
+    const w = Math.max(...zeilen.map((z) => this.d.getTextWidth(z))) + SYMBOL + 2;
     const links = x + 0.8;
     this.d.setFillColor(...mischen(farbe, WEISS, 0.18));
-    this.d.roundedRect(links, oben, w, CHIP_HOEHE, 0.8, 0.8, 'F');
+    this.d.roundedRect(links, oben, w, hoehe, 0.8, 0.8, 'F');
     const grund = oben + CHIP_HOEHE / 2 + pt * PT * 0.35;
-    if (zustand === 'zugesagt') this.haken(links + 0.9, oben + CHIP_HOEHE / 2, farbe);
+    if (s.zustand === 'zugesagt') this.haken(links + 0.9, oben + CHIP_HOEHE / 2, farbe);
     else {
       this.schrift('bold', pt, farbe);
       this.d.text('?', links + 1.2, grund);
       this.schrift('bold', pt, tinte);
     }
-    this.d.text(name, links + SYMBOL + 0.8, grund);
+    zeilen.forEach((z, k) => this.d.text(z, links + SYMBOL + 0.8, grund + k * zeilenHoehe(pt)));
+    return hoehe;
   }
 
   /** Gezeichnet statt geschrieben – ein Zeichen, das in der Schrift fehlt, bliebe unbemerkt weg. */

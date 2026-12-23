@@ -198,3 +198,63 @@ test.describe('Striche am Teil (Blättern)', () => {
     expect(nahe(ersterSichtbar, angezeigt)).toBe(true);
   });
 });
+
+test.describe('Striche am Teil (Rolle)', () => {
+  test.use({ viewport: { width: 390, height: 760 } });
+
+  test('Schrift größer: auf der Rolle wandert der Strich mit, der nächste Strich zieht die A4-Seiten um', async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ tour, teil, schrift }) => {
+        if (sessionStorage.getItem('e2e-vorbereitet')) return;
+        sessionStorage.setItem('e2e-vorbereitet', '1');
+        localStorage.setItem(`worship:onboard-${tour}`, '1');
+        localStorage.setItem(`worship:onboard-${teil}`, '1');
+        localStorage.setItem('worship:liedansicht', 'scrollen');
+        localStorage.setItem(schrift, '20');
+      },
+      { tour: TOUR_CHART, teil: TOUR_TEIL_FUER_TEIL, schrift: SCHRIFT },
+    );
+    await page.goto('/?demo=chart');
+    await blattDa(page);
+    const malen = page.getByTestId('rollen-malen');
+
+    // Ein kurzer Strich in der ersten Rolle (Demo-Lied, Schrift 20).
+    await oeffneWerkzeug(page, 'Anmerken');
+    await expect(malen).toBeVisible({ timeout: 30_000 });
+    let box = (await malen.boundingBox())!;
+    await zug(page, [
+      [box.x + 60, box.y + 120],
+      [box.x + 160, box.y + 120],
+    ]);
+    await expect.poll(async () => (await striche(page)).length, { timeout: 5_000 }).toBe(1);
+    const [vorher] = await striche(page);
+    await page.getByRole('button', { name: 'Anmerken beenden' }).click();
+    await expect(malen).toHaveCount(0);
+
+    // Schrift größer, neu laden – noch nichts angefasst: im Gerät steht alles wie vorher.
+    await page.evaluate((k) => localStorage.setItem(k, '28'), SCHRIFT);
+    await page.reload();
+    await blattDa(page);
+    const gespeichert = await anmerkungenImGeraet(page);
+
+    // Malen auf der Rolle: zweiter Strich weiter oben, weiter rechts.
+    await oeffneWerkzeug(page, 'Anmerken');
+    await expect(malen).toBeVisible({ timeout: 30_000 });
+    expect(await anmerkungenImGeraet(page)).toEqual(gespeichert);
+    box = (await malen.boundingBox())!;
+    await zug(page, [
+      [box.x + 200, box.y + 60],
+      [box.x + 320, box.y + 60],
+    ]);
+    // Auf der A4-Seite stehen jetzt genau zwei Striche: oben der neue, darunter der erste – weiter unten (sein Teil
+    // beginnt tiefer), weiter rechts (an seinem Wort) und mit der Schrift gewachsen. Nicht mehr an der alten Stelle.
+    await expect.poll(async () => (await striche(page)).length, { timeout: 5_000 }).toBe(2);
+    const [neu, erster] = await striche(page);
+    expect(neu.x0).toBeGreaterThan(0.5);
+    expect(erster.y).toBeGreaterThan(vorher.y + 0.01);
+    expect(erster.x0).toBeGreaterThan(vorher.x0 + 0.01);
+    expect((erster.x1 - erster.x0) / (vorher.x1 - vorher.x0)).toBeGreaterThan(1.25);
+  });
+});

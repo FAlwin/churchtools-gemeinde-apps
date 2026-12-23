@@ -1108,8 +1108,7 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
 ### TF-CHART-31 · Striche bleiben an ihrem Teil (Blättern)
 
 **Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen (die Striche werden umgeschrieben) mit
-mindestens drei Teilen und zwei Seiten. **Nur Blättern** (Einstellungen › Liedansicht) – auf der Rolle kommt es erst mit
-N7c, bis dahin dort nicht malen.
+mindestens drei Teilen und zwei Seiten. **Blättern** (Einstellungen › Liedansicht); die Rolle prüft TF-CHART-32.
 
 **Das muss passieren:** Ein gezeichneter Strich (Kringel um einen Akkord, Pfeil, Wort) bleibt an seiner Zeile und
 seinem Wort, wenn die Schrift größer oder kleiner wird, die Spalten wechseln oder der Ablauf anders gezeigt wird – auch
@@ -1144,5 +1143,34 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
   Gerät.
 - **Historie:** OSN N7b (23.12.2026); erste Fassung (anteilig im Teil) rutschte im iPad-Test waagerecht und bei Umbrüchen
   weg – seitdem an Zeile und Wort (`zeilenZiel`, Alwin 23.12.2026)
+
+</details>
+
+### TF-CHART-32 · Striche bleiben an ihrem Teil (Scrollen / Rolle)
+
+**Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen mit mindestens drei Teilen.
+**Einstellungen › Liedansicht › Scrollen.**
+
+**Das muss passieren:** Wie TF-CHART-31, nur auf der Rolle: Striche bleiben an Zeile und Wort und wachsen mit der Schrift
+– beim Ansehen und beim Malen. Was auf der Rolle gemalt wird, steht danach beim Blättern an derselben Stelle.
+
+1. Lied öffnen, **Anmerken**: einen Kringel um einen Akkord im dritten Teil, einen Unterstrich unter ein Wort im ersten
+   Teil. **Anmerken beenden.**
+2. **Aussehen › A+** zwei- bis dreimal: Beide stehen weiter bei ihrem Akkord bzw. Wort und sind mit der Schrift
+   gewachsen. Kein kurzes Aufblitzen an der alten Stelle.
+3. **Anmerken** (der Stift kommt erst, wenn die Striche umgerechnet sind): Kringel und Unterstrich stehen auch jetzt an
+   ihrer Stelle. Einen neuen Strich dazu, **Anmerken beenden**: Alle drei stehen da, jeder genau einmal.
+4. **Lasso** um den Kringel, etwas verschieben, ablegen: Er bleibt, wo abgelegt.
+5. **Einstellungen › Liedansicht › Blättern**, dasselbe Lied: Alle drei Striche stehen bei ihrem Akkord bzw. Wort.
+6. Zurück auf **Scrollen**, **A−** auf den Anfang: Die ersten beiden stehen wieder dort, wo sie gemalt wurden.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/components/RollenMalen.tsx`, `client/src/utils/rolleSpeichern.ts`, `client/src/hooks/useStricheImSatz.ts`
+- **Automatisiert:** teilweise – `e2e/chart-striche-am-teil.spec.ts` (Rolle: A+ → der nächste Strich zieht die A4-Seite
+  um, der erste steht genau einmal tiefer, rechts und gewachsen). Die Anzeige ohne Stift, das Lasso, der Wechsel zum
+  Blättern und echte Finger bleiben von Hand.
+- **Historie:** OSN N7c (23.12.2026)
 
 </details>

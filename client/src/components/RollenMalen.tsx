@@ -60,6 +60,13 @@ interface RollenMalenProps {
   jeSeite?: readonly (readonly AngezeigterText[])[];
   /** Satz und Stempel des Lieds – `null` ohne Stempel (dann ohne Anker, wie früher). */
   basis?: Seitenlage | null;
+  /**
+   * Die Striche einer A4-Seite im jetzigen Satz (OSN N7c) – Entwurf, Zurückschreiben und Lasso lesen darüber, damit
+   * nie ein Bild aus dem alten Satz mit Strichen aus dem neuen gemischt wird. Ohne: das Gespeicherte.
+   */
+  lies?: (key: string) => string | null;
+  /** Wird gerade umgerechnet? Dann wartet das gesammelte Speichern (OSN N7c) – es schriebe sonst Halbes. */
+  warten?: () => boolean;
   /** Name eines Teils (Original-Index) – für „Bei jedem Chorus zeigen“. */
   teilName?: (teil: number) => string | null;
 }
@@ -92,6 +99,8 @@ export function RollenMalen({
   onGespeichert,
   jeSeite = KEINE,
   basis = null,
+  lies,
+  warten,
   teilName,
 }: RollenMalenProps) {
   const annoRef = useRef<HTMLCanvasElement | null>(null);
@@ -133,6 +142,8 @@ export function RollenMalen({
     hoeheMm,
     onGespeichert,
     basis,
+    lies,
+    warten,
     jetzt: () => stricheJetzt(),
   });
   function stricheJetzt() {
@@ -142,7 +153,7 @@ export function RollenMalen({
     offeneStriche.current = null;
     const l = live.current;
     if (!offen || !l.liste) return;
-    void stricheZurueck(offen.wert, l.breitePx, l.hoehePx, l.eigene, l.liste, l.basis).then(
+    void stricheZurueck(offen.wert, l.breitePx, l.hoehePx, l.eigene, l.liste, l.basis, l.lies).then(
       l.onGespeichert,
     );
   }
@@ -168,7 +179,15 @@ export function RollenMalen({
     if (feld !== 'strokes') return;
     offeneStriche.current = { wert: (wert as string | null) ?? null };
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(stricheJetzt, SPEICHERN_NACH_MS);
+    timer.current = window.setTimeout(stricheGesammelt, SPEICHERN_NACH_MS);
+  }
+  /** Das gesammelte Speichern – solange umgerechnet wird, kurz später noch einmal. */
+  function stricheGesammelt() {
+    if (live.current.warten?.()) {
+      timer.current = window.setTimeout(stricheGesammelt, 100);
+      return;
+    }
+    stricheJetzt();
   }
 
   // Notizen am Teil (OSN N4b): was auf der Rolle steht – alle eigenen Texte aller A4-Seiten in Rollen-Lage.
@@ -220,12 +239,12 @@ export function RollenMalen({
     if (!c) return;
     c.width = breitePx;
     c.height = hoehePx;
-    if (liste) void entwurfStriche(c, eigene, liste);
+    if (liste) void entwurfStriche(c, eigene, liste, live.current.lies);
     else
       void bildLaden(schluessel ? localStorage.getItem(schluessel) : null).then((bild) => {
         if (bild) c.getContext('2d')?.drawImage(bild, 0, 0, c.width, c.height);
       });
-  }, [breitePx, hoehePx, liste, eigene, schluessel]);
+  }, [breitePx, hoehePx, liste, eigene, schluessel, live]);
 
   const { strokeDown, strokeMove, strokeUp } = usePointerStrokes({
     annoRefs: [annoRef],
@@ -246,7 +265,7 @@ export function RollenMalen({
   async function lueckenHolen(form: Punkt[]): Promise<Dazugeholt> {
     const c = annoRef.current;
     if (!c || !liste) return { texte: [], striche: false };
-    const striche = await lueckenStricheHolen(c, form, eigene, liste, basis);
+    const striche = await lueckenStricheHolen(c, form, eigene, liste, basis, lies);
     if (striche) onGespeichert();
     return { texte: [], striche };
   }

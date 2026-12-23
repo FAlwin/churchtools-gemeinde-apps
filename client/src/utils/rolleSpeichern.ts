@@ -24,8 +24,10 @@ export function bildLaden(daten: string | null): Promise<HTMLImageElement | null
   });
 }
 
-function lesen(key: string | null): string | null {
-  if (!key) return null;
+/** Liest die Striche einer A4-Seite (OSN N7c: im jetzigen Satz, `useStricheImSatz`). */
+export type Leser = (key: string) => string | null;
+
+function lesen(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -41,8 +43,10 @@ export async function entwurfStriche(
   leinwand: HTMLCanvasElement,
   eigene: (string | null)[],
   liste: Streifen[],
+  /** Die Striche einer Seite im jetzigen Satz (OSN N7c); ohne das Gespeicherte. */
+  lies: Leser = lesen,
 ): Promise<void> {
-  const bilder = await Promise.all(eigene.map((k) => bildLaden(lesen(k))));
+  const bilder = await Promise.all(eigene.map((k) => bildLaden(k ? lies(k) : null)));
   const ctx = leinwand.getContext('2d');
   if (!ctx) return;
   ctx.clearRect(0, 0, leinwand.width, leinwand.height);
@@ -71,6 +75,11 @@ export async function stricheZurueck(
   liste: Streifen[],
   /** Der A4-Satz, aus dem die Rolle umgerechnet ist (OSN N7) – die A4-Seiten stehen danach in ihm. */
   inSatz: SatzMitLage | null,
+  /**
+   * Die Striche einer Seite im jetzigen Satz (OSN N7c). Die Lücken der A4-Seiten bleiben stehen – stünden sie noch im
+   * alten Satz, mischte das Bild zwei Sätze unter der neuen Lage.
+   */
+  lies: Leser = lesen,
 ): Promise<void> {
   let quelle: CanvasImageSource & { width: number; height: number };
   const bild = await bildLaden(rolle);
@@ -82,7 +91,7 @@ export async function stricheZurueck(
     leer.height = rollenHoehe;
     quelle = leer;
   }
-  const alt = await Promise.all(eigene.map((k) => bildLaden(lesen(k))));
+  const alt = await Promise.all(eigene.map((k) => bildLaden(k ? lies(k) : null)));
   eigene.forEach((key, seite) => {
     if (!key) return;
     const vorher = alt[seite];
@@ -110,6 +119,8 @@ export async function lueckenStricheHolen(
   liste: Streifen[],
   /** Der A4-Satz der Rolle (OSN N7), wie bei `stricheZurueck`. */
   inSatz: SatzMitLage | null,
+  /** Die Striche einer Seite im jetzigen Satz (OSN N7c), wie bei `stricheZurueck`. */
+  lies: Leser = lesen,
 ): Promise<boolean> {
   const W = leinwand.width;
   const H = leinwand.height;
@@ -132,7 +143,7 @@ export async function lueckenStricheHolen(
   m.globalCompositeOperation = 'destination-in';
   m.fill(kerne);
 
-  const bilder = await Promise.all(eigene.map((k) => bildLaden(lesen(k))));
+  const bilder = await Promise.all(eigene.map((k) => bildLaden(k ? lies(k) : null)));
   let geholt = false;
   eigene.forEach((key, seite) => {
     const bild = bilder[seite];

@@ -297,7 +297,8 @@ Tempo also, bevor man es speichert. **Das Menü darf dabei nie seine Größe ode
 6. **Gleichlauf – der wichtigste Punkt:** Erst nur den **Puls** einschalten, ein paar Sekunden
    laufen lassen, **dann** den Klick dazuschalten. Blitz und Klick müssen **zusammenfallen**, und
    die betonte Eins muss bei beiden auf demselben Schlag liegen. Danach umgekehrt: erst Klick, dann
-   Puls. Der Klick beginnt beim Antippen **sofort**, nicht erst einen Takt später. (Vorher hatte jeder seine eigene Uhr und beide liefen versetzt.) Auch **Einzählen** nach
+   Puls. Ohne laufenden Puls beginnt der Klick beim Antippen
+   **sofort**, nicht erst einen Takt später; läuft der Puls schon, auf der nächsten Eins. (Vorher hatte jeder seine eigene Uhr und beide liefen versetzt.) Auch **Einzählen** nach
    laufendem Puls prüfen – es muss auf einer Eins beginnen, nicht mitten im Takt.
 7. **Nur einzählen** → es klickt **zwei Takte** lang und hört von selbst auf (im 4/4 also acht
    Schläge). Nachzählen – „hört von selbst auf" allein sagt nicht, ob es die richtige Länge war.

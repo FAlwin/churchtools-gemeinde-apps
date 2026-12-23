@@ -23,8 +23,9 @@ div.rahmen {
  * Tastatur (`--kb`) entsprechend weniger. Das widerspricht der festen Größe nicht: Beim Bedienen ändert sie sich nicht.
  */
 .innen {
+  // Die Untergrenze bleibt klein: Am Handy quer mit Tastatur bleiben keine 100px – mit 140px lag der Fuß dahinter.
   max-height: max(
-    140px,
+    60px,
     calc(
       var(--app-h, 100vh) - var(--blatt-kopf-unten-fix, var(--chart-kopf-unten)) -
         18px - var(--kb, 0px)

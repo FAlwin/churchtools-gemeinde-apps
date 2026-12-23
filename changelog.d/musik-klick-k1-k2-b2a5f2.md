@@ -9,4 +9,4 @@
 
 ### Behoben (Musik-App)
 
-- Das Einzählen beginnt sofort – vorher blieb es erst einen ganzen Takt lang still.
+- Das Einzählen beginnt sofort (läuft der Puls schon, auf der nächsten Eins) – vorher blieb es auch ohne Puls erst einen ganzen Takt lang still.

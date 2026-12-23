@@ -184,7 +184,11 @@ export function EinrichtungsFenster({
     inhalt = (
       <>
         {schritte.length > 0 && weg(schritte.length)}
-        <h3 className={styles.kopf}>Das ändert sich in ChurchTools</h3>
+        <h3 className={styles.kopf}>
+          {geprueft && !geprueft.fehler && zeigen.length === 0
+            ? 'Nichts zu ändern'
+            : 'Das ändert sich in ChurchTools'}
+        </h3>
         {!geprueft && <p className={styles.leise}>Wird geprüft …</p>}
         {geprueft?.fehler && (
           <>

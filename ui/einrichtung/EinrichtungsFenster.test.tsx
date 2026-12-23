@@ -138,6 +138,8 @@ describe('EinrichtungsFenster', () => {
     zeigen({ pruefen: befunde([{ art: 'ok' }, { art: 'ok' }]) });
     await warten();
     expect(screen.getByText('Alles ist schon eingerichtet.')).toBeTruthy();
+    expect(screen.getByText('Nichts zu ändern')).toBeTruthy();
+    expect(screen.queryByText('Das ändert sich in ChurchTools')).toBeNull();
   });
 
   it('Schließen in der Vorschau schreibt nichts', async () => {

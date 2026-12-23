@@ -5,10 +5,12 @@
  *
  * Feste Farben haben je einen Ton für das helle und das dunkle Blatt (OS3). Eine eigene Farbe gilt auf dem Blatt, auf dem
  * sie gewählt wurde, genau so; auf dem anderen wird sie nur so weit heller bzw. dunkler, dass sie lesbar bleibt
- * (Kontrast 4,5 gegen das Papier). Das gilt auch für Teilen und Drucken – die sind immer hell.
+ * (Kontrast 4,5 gegen das Papier – dunkel `PAPIER_DUNKEL`, `papier.ts`). Das gilt auch für Teilen und Drucken – die sind immer hell.
  *
  * Nur Regeln, kein Speicher: Die Liste der eigenen Farben hält die App (Musik-App: `client/src/utils/eigeneFarben.ts`).
  */
+
+import { PAPIER_DUNKEL_RGB } from './papier';
 
 export type Rgb = [number, number, number];
 
@@ -98,7 +100,7 @@ export function kontrast(a: Rgb, b: Rgb): number {
  * Papier lesbar ist – in Schritten von 5 % (Entwurf 4 `anpassen`). Schon lesbar = unverändert.
  */
 export function lesbarMachen(c: Rgb, dunkel: boolean): Rgb {
-  const papier: Rgb = dunkel ? [0, 0, 0] : [255, 255, 255];
+  const papier: Rgb = dunkel ? PAPIER_DUNKEL_RGB : [255, 255, 255];
   const ziel = dunkel ? 255 : 0;
   for (let schritt = 0; schritt <= 20; schritt++) {
     const a = schritt / 20;

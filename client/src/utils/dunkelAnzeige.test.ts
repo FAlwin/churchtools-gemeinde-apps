@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { anmerkungenZeichnen, dunkelUmrechnen, weissZuDurchsichtig } from './dunkelAnzeige';
+import { PAPIER_DUNKEL_RGB } from '@ui/lied/papier';
+import {
+  anmerkungenZeichnen,
+  aufGrund,
+  dunkelUmrechnen,
+  weissZuDurchsichtig,
+} from './dunkelAnzeige';
 
 function rechne(...rgba: number[]): number[] {
   const px = new Uint8ClampedArray(rgba);
@@ -30,6 +36,14 @@ describe('dunkelUmrechnen (OS3)', () => {
   it('Deckkraft bleibt, Durchsichtiges bleibt unberührt', () => {
     expect(rechne(0, 0, 0, 128)[3]).toBe(128);
     expect(rechne(10, 20, 30, 0)).toEqual([10, 20, 30, 0]);
+  });
+});
+
+describe('aufGrund – Dokumente auf dem dunklen Blatt (23.12.2026)', () => {
+  it('Schwarz wird der Grund des Blatts, Weiß bleibt Weiß, Durchsichtiges bleibt unberührt', () => {
+    const px = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 0]);
+    aufGrund(px, PAPIER_DUNKEL_RGB);
+    expect([...px]).toEqual([...PAPIER_DUNKEL_RGB, 255, 255, 255, 255, 255, 0, 0, 0, 0]);
   });
 });
 

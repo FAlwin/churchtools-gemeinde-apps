@@ -864,29 +864,30 @@ beim **Teilen als PDF** ändert sich nichts.
   Luft malen.
 - **Historie:** OS2 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
 
-### TF-CHART-26 · Dunkles Blatt: weiß auf Schwarz, Teilen bleibt hell
+### TF-CHART-26 · Dunkles Blatt: weiß auf fast Schwarz, Rand sichtbar, Teilen bleibt hell
 
 **Das brauchst du:** Ein iPad und ein iPhone, einen Gottesdienst mit zwei oder mehr Liedern, davon eines mit
 hochgeladenem PDF (Anzeige auf das PDF gestellt) und eines mit eigenen Anmerkungen (ein Strich in Blau, ein Text, eine
 Stelle mit dem Textmarker).
 
-**Das muss passieren:** Mit **Liedblatt: Dunkel** steht das Blatt weiß auf Schwarz, auch die Fläche darum ist schwarz.
-Das Logo steht ohne weißen Kasten da. Das hochgeladene PDF ist umgekehrt (heller Text auf Schwarz, Farben bleiben
-erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gespeichert** bleibt ihre Farbe: Zurück auf
+**Das muss passieren:** Mit **Liedblatt: Dunkel** steht das Blatt weiß auf fast Schwarz (#191919), die Fläche darum
+ist etwas heller (#303030) – man sieht, wo das Blatt endet. Das Logo steht ohne weißen Kasten da. Das hochgeladene PDF
+ist umgekehrt und steht auf demselben Grund wie die übrigen Blätter (heller Text, Farben bleiben erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gespeichert** bleibt ihre Farbe: Zurück auf
 „Hell“ ist alles wie vorher. „Als PDF teilen“ bleibt immer schwarz auf weiß. Die Einstellung gilt nur für dieses Gerät.
 
 1. **Einstellungen → Darstellung:** Unter „Erscheinungsbild“ steht „Liedblatt: Hell · Dunkel · Wie die App“ mit „neu“, auf
    **Hell**. **Dunkel** wählen.
-2. Ein Lied öffnen (Blättern): Blatt und Fläche schwarz, Schrift weiß, Kopfband dunkelgrau, Ablauf-Kürzel hellblau. Das
+2. Ein Lied öffnen (Blättern): Blatt fast schwarz, die Fläche daneben heller – der Rand ist zu sehen, hoch und quer.
+   Schrift weiß, Kopfband dunkelgrau und vom Blatt abgehoben, Ablauf-Kürzel hellblau. Das
    Logo oben rechts ohne weißen Kasten. Zum nächsten Lied blättern: Während des Wischens sehen die Anmerkungen genauso
    aus wie danach.
-3. Das Lied mit dem PDF: umgekehrt, heller Text auf Schwarz. Das Lied mit Anmerkungen: der blaue Strich hellblau, der
+3. Das Lied mit dem PDF: umgekehrt, heller Text auf demselben Grund wie die anderen Blätter (kein schwarzer Kasten). Das Lied mit Anmerkungen: der blaue Strich hellblau, der
    Text hell. Der **Textmarker** ist dunkler als auf dem hellen Blatt – lesbar bleibt der Text darunter.
 4. **Anmerken** auf dem dunklen Blatt: in Blau malen, einen Text schreiben, beenden. Im Liedblatt **Aussehen** öffnen:
    „Blatt“ zeigt **Dunkel**; auf **Hell** stellen → das Blatt ist sofort wieder hell, der neue Strich **dunkelblau**,
    der Text in seiner Farbe.
-5. **Liedansicht Scrollen** (Einstellungen): dasselbe auf der Rolle – Blatt, Fläche und der Platz unter dem Liedende
-   schwarz, Anmerkungen hell.
+5. **Liedansicht Scrollen** (Einstellungen): dasselbe auf der Rolle – Blatt und der Platz unter dem Liedende fast
+   schwarz, daneben die hellere Fläche, die Trennbalken zwischen den Teilen gut zu sehen, Anmerkungen hell.
 6. Wieder **Dunkel**, dann **Lied teilen → PDF** (auch „Mit Anmerkungen“) und ein ganzes Liederheft teilen: schwarz auf
    weiß, Logo wie immer, Anmerkungen in ihrer Farbe.
 7. **Wie die App** wählen: Bei „Erscheinungsbild: Hell“ ist das Blatt hell, bei „Dunkel“ dunkel – umschalten, das Blatt
@@ -896,13 +897,14 @@ erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gesp
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `ui/lied/chordPdf.ts`, `client/src/hooks/useChartStream.ts`, `client/src/hooks/useSetlistPages.ts`, `client/src/hooks/useBlatt.ts`, `client/src/utils/dunkelAnzeige.ts`, `client/src/utils/devicePrefs.ts`, `client/src/components/BlattWahl.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/pages/ChordChart.tsx`, `ui/design/_variables.scss`
-- **Automatisiert:** weitgehend – `chordPdf.test.ts` (jede Seite schwarz, weiße Schrift, hell unverändert, kein Abstand
+- **Betrifft:** `ui/lied/chordPdf.ts`, `ui/lied/papier.ts`, `ui/lied/blattFarben.ts`, `client/src/hooks/useChartStream.ts`, `client/src/hooks/useSetlistPages.ts`, `client/src/hooks/useBlatt.ts`, `client/src/utils/dunkelAnzeige.ts`, `client/src/utils/devicePrefs.ts`, `client/src/components/BlattWahl.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/components/PageDeck.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/pages/ChordChart.tsx`, `ui/design/_variables.scss`
+- **Automatisiert:** weitgehend – `papier.test.ts` (SCSS und `papier.ts` gleich, Rand sichtbar, Kontrast gegen das
+  neue Papier), `chordPdf.test.ts` (jede Seite mit dem Grund des dunklen Blatts, Kopfband abgehoben, weiße Schrift, hell unverändert, kein Abstand
   anders), `useChartStream.test.ts` (Option, Neuaufbau beim Umschalten), `chartPdfOptions.test.ts` (Teilen setzt nie
   „dunkel“), `useSetlistPages.test.ts` (Dokumente als Kopie umgekehrt, Vorrat bleibt hell), `dunkelAnzeige.test.ts`
-  (Umrechnung, Logo ohne Weiß, Anmerkungen auf eigener Ebene), `useBlatt.test.ts` („Wie die App“ zieht mit),
+  (Umrechnung, Dokumente auf dem Blattgrund, Logo ohne Weiß, Anmerkungen auf eigener Ebene), `useBlatt.test.ts` („Wie die App“ zieht mit),
   `Settings.test.tsx`. Von Hand bleiben echtes PDF, Textmarker und der Blick auf den Bühnen-Bildschirm
-- **Historie:** OS3 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
+- **Historie:** OS3 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026); Blatt #191919 auf #303030 (Alwin, 23.12.2026)
 
 </details>
 

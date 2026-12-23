@@ -61,6 +61,9 @@ oder eine Rolle ab, bleiben die Rechte in ChurchTools bestehen – wegnehmen kan
 **Unterbrochen?** Antwortet ChurchTools mittendrin nicht, bleibt gespeichert, was einen Haken hat. „Erneut versuchen“ oder später
 „Weiter einrichten“ macht am offenen Punkt weiter; doppelt angelegt wird nichts.
 
+**„… Ablagen, die du nicht sehen darfst“?** Dann hat schon jemand anderes eingerichtet. Gib dir bei der Erweiterung „Kategorien
+sehen“, „Daten in Kategorie sehen“ und „Daten in Kategorie bearbeiten“ für die beiden Kategorien und tippe **Erneut prüfen**.
+
 ### Später nachsehen, ob noch alles stimmt
 
 **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen und Rechte und sagt genau, welches Recht wo

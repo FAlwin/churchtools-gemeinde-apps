@@ -1093,6 +1093,12 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   `client/src/utils/leistenSpalten.ts` – Spalten aus der gemessenen Höhe der Malfläche). Protokolle: „⋯“-Menü im Reiter
   „Termine“ nicht mehr abgeschnitten (#1283), Meldung „nicht übernommen“ statt „antwortet nicht“ und Schreibsperre bei
   `pagehide` frei (#1320/#1324). Keine Einführung geändert, README-Bilder aktuell (Stand 07.12.).
+- **`gebetsabend-v0.3.0` (23.12.2026) = Gemeinde-Stream: neuer Name, geführt einrichten (ER-2, #1451), Datenschutz (#1352, #1357).**
+  Erster Einrichtungsassistent aller Erweiterungen (`shared/ct/einrichtung.ts`, `ui/einrichtung/`; Rechte nur nach Vorschau, nie
+  entziehen, „nicht prüfbar“ ≠ „fehlt“), Prüfliste unter Einstellungen → Einrichtung. Passwort und Zuhörername hinter dem `#`,
+  keine Herkunft an VDO.Ninja. In der Test-Instanz abgenommen (Einrichtung ZIP `test-23.12er2d`, echte Übertragung mit „Wer hört
+  zu?“ am 14.12. mit `test-14.12`, seitdem nicht erneut). Erster Release unter dem Titel „Gemeinde-Stream“ (README-Filter). Pilot
+  mit einem echten Abend (G6) steht noch aus, darum 0.x. Keine Tour.
 - **`organigramm-v1.0.0` (07.12.2026) = Suchen und Finden (O10-1 bis O10-4, #1245/#1251/#1256/#1266).** Lupe für Gruppen
   und Personen in allen Ansichten; „2×“ und „Auch unter“ mit „Dorthin“/„zurück“; Hinweis „Gruppen unter mehreren
   Obergruppen“ mit Haken „gewollt“ (Kategorie `gewollt` „Geprüfte Hinweise“: Kategorien sehen + Daten sehen für alle mit

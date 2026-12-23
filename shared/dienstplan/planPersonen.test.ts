@@ -43,13 +43,17 @@ const termin = (tag: string, plaetze: Platz[], x: Partial<RohTermin> = {}) =>
     ...x,
   }) as unknown as RohTermin;
 
-const quelle = (roh: RohTermin[], x: Partial<PlanBlattQuelle> = {}): PlanBlattQuelle => {
+const quelle = (
+  roh: RohTermin[],
+  x: Partial<PlanBlattQuelle> = {},
+  planbar = false,
+): PlanBlattQuelle => {
   const plan = planAus(roh, {
     ichId: 0,
     dienste: DIENSTE,
     dienstgruppen: GRUPPEN,
     zeitzone: 'Europe/Berlin',
-    planbar: () => false,
+    planbar: () => planbar,
     ganzSichtbar: () => true,
   });
   return {
@@ -296,7 +300,8 @@ describe('„Personen“: Blöcke', () => {
   });
 
   it('ein Dienst, der im Monat nicht vorgesehen ist, hat dort keinen Block', () => {
-    const q = quelle([...roh, termin('2027-02-07', [[6, 11]])]);
+    // Auch wer planen darf: Am Bildschirm hat jeder planbare Dienst einen Block, auf dem Blatt nur ein vorgesehener.
+    const q = quelle([...roh, termin('2027-02-07', [[6, 11]])], {}, true);
     expect(seiten(q)[1].bloecke.map((b) => b.dienst)).toEqual(['Ton']);
   });
 

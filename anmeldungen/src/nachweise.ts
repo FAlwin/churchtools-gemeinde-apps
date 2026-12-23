@@ -3,7 +3,7 @@
  * Rechte an ihrer Leiter-Rolle (sechs in der Gruppe, dazu das Modulrecht „‚Anmeldungen‘ sehen“ und „Gruppen eines Gruppentyps sehen“ für „Anmeldung“). Lesen und Sichern trennt, was ein Mensch ohne Recht noch sehen darf:
  *
  * - `nachweisGrundlageLesen` schreibt nie. Die Rechte der Rolle liest sie nur, wenn man „Berechtigungen verwalten“ hat
- *   (`churchcore: administer persons`, über `rechteAus` wie überall) – sonst `rechtFehlt: null`. **Nicht lesbar ist nicht
+ *   (`churchcore: administer persons`, über `darfVerwalten` wie überall) – sonst `rechtFehlt: null`. **Nicht lesbar ist nicht
  *   „fehlt“** (vorübergehend ist nicht ungültig): Wer „fehlt“ liest, richtet etwas ein.
  * - `nachweisGrundlageSichern` legt die Art an (falls es sie nicht gibt), ergänzt das Recht und liest nach. Es entzieht nichts.
  *
@@ -12,7 +12,8 @@
  */
 import { ctPortMit } from '@ui/ct/ctPort';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
-import { rechteAus, STANDARD_ADMIN_RECHT } from '@shared/ct/rechte';
+import { rechteAntwortPruefen } from '@shared/ct/rechte';
+import { darfVerwalten } from '@shared/ct/rollenRechte';
 import {
   fehlendeRechte,
   GruppenartFehler,
@@ -89,12 +90,13 @@ export function uebersetzt(e: unknown): unknown {
 
 /**
  * **Darf die Person „Berechtigungen verwalten“?** (`churchcore: administer persons`) – die EINE Stelle für Nachweise
- * und die Vorlagen der Veranstaltungen (A5): Nur damit lassen sich Kategorie und Rechte im Speicher einrichten.
+ * und die Vorlagen der Veranstaltungen (A5): Nur damit lassen sich Kategorie und Rechte im Speicher einrichten. Die Regel
+ * selbst ist `darfVerwalten` (#1111). Eine leere Antwort **wirft** – sie ist ein Aussetzer, nicht „kein Recht“.
  */
 export async function darfBerechtigungenVerwalten(): Promise<boolean> {
   const global = await gemerkt<Record<string, Record<string, unknown>>>('/permissions/global');
-  return rechteAus(global, STANDARD_ADMIN_RECHT, (status, meldung) => new ApiError(status, meldung))
-    .isAdmin;
+  rechteAntwortPruefen(global, (status, meldung) => new ApiError(status, meldung));
+  return darfVerwalten(global);
 }
 
 /** Wie steht es um die Grundlage? Liest nur. */

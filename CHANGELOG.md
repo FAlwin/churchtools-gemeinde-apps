@@ -7,6 +7,75 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [Unreleased]
 
+## [2.47.0] – 2026-12-23
+
+### Neu (Musik-App)
+
+- **Anmerkungen bleiben an ihrem Liedteil:** Text-Notizen und gezeichnete Striche gehören jetzt zu der Stelle im Lied, an
+  der sie stehen. Wird die Schrift größer oder kleiner, ändern sich die Spalten oder der Ablauf, wandern sie mit – Striche
+  mit ihrer Zeile und ihrem Wort, und sie wachsen mit der Schrift, auch wenn die Zeile umbricht oder der Teil auf die
+  nächste Seite rutscht. Das gilt beim Blättern und beim Scrollen, beim Ansehen und beim Beschriften. Text-Notizen aus
+  „Nur Text“ stehen auch in „Akkorde & Text“ und umgekehrt. Was in der neuen Darstellung keinen Platz hat (ein Chorus, der
+  nur einmal gezeigt wird), bleibt an seiner Stelle.
+- **Ältere Anmerkungen** macht die App still an ihrem Teil fest, sobald man am geöffneten Lied Schrift, Größen, Spalten,
+  Tonart, Kapo oder „Nur Text“ ändert. Ändert man die Größen für „Alle Lieder“, gilt das nur für das geöffnete Lied: In
+  anderen Liedern können ältere Anmerkungen danach neben ihrer Stelle liegen.
+- **Notiz bei jeder Wiederholung:** Steht eine Text-Notiz in einem Teil, der im Ablauf mehrmals vorkommt, zeigt die
+  Text-Spalte der Werkzeugleiste ein Kettenglied, zum Beispiel „Bei jedem Chorus zeigen“. Dann steht sie an jedem Chorus,
+  mit einem kleinen Kettenglied daneben; ändert man eine, ändern sich alle. Beim ersten Mal erklärt ein kurzer Hinweis den
+  Knopf. Für gezeichnete Striche gibt es das nicht.
+- **Größen und Farben:** Im Menü „Aussehen“ öffnet „Größen und Farben …“ ein eigenes Fenster mit Vorschau. Titel, Angaben
+  (Autor, Tonart, Takt, Tempo), Teil-Überschrift, Akkorde und Liedtext bekommen je eine eigene Größe und Farbe. Angaben,
+  Teil-Überschrift und Akkorde lassen sich mit dem Auge ausblenden (Akkorde aus = „Nur Text“). Die Werte gelten für „Dieses
+  Lied“ oder „Alle Lieder“; eigene Werte eines Lieds lassen sich entfernen oder für alle Lieder übernehmen. A−/A+ macht
+  weiter alles zusammen größer oder kleiner. Größen und Farben gelten auf jedem Gerät des Kontos und in „Als PDF teilen“.
+- **Eingekreiste Anmerkungen duplizieren und löschen:** Eine Auswahl mit dem Lasso hat jetzt oben rechts drei Punkte („⋯“).
+  „Duplizieren“ legt eine Kopie daneben, die gleich ausgewählt ist und sich an ihre Stelle ziehen lässt. „Löschen“ nimmt nur
+  das Eingekreiste weg. Beides lässt sich mit „Rückgängig“ zurücknehmen.
+- **Notizen anderer im eigenen Layout:** „Notizen von …“ zeigt die Anmerkungen einer anderen Person in der eigenen Schrift,
+  mit den eigenen Spalten und Größen – jede an ihrem Teil. „Zusammenführen“ und „Ersetzen“ setzen sie dort ins eigene Blatt;
+  die eigene Ansicht bleibt, nur Version und Darstellung kommen mit. Hängen bei der anderen Person noch nicht alle
+  Anmerkungen an ihrem Teil oder nutzt sie ein anderes Arrangement, erscheint wie bisher ihre Ansicht.
+
+### Geändert (Musik-App)
+
+- **„Als PDF teilen“** mit „Meine Anmerkungen“ zeigt Notizen und Striche dort, wo das Liedblatt sie zeigt – auch nach einer
+  Änderung der Schrift und mit „bei jedem Chorus“ an jedem Chorus.
+- **„Anmerkungen übernehmen“** setzt Striche zwischen „Nur Text“ und „Akkorde & Text“ derselben Version an ihren Teil, ihre
+  Zeile und ihr Wort. Aus anderen Versionen und Dateien werden sie weiter eingepasst, ebenso ältere Striche, die noch nicht
+  an ihrem Teil hängen.
+- **Dunkles Liedblatt mit sichtbarem Rand:** Das Blatt ist jetzt fast schwarz, die Fläche darum etwas heller – man sieht, wo
+  das Blatt endet, auch bei hochgeladenen PDFs. Teilen und Drucken bleiben hell.
+- **Lasso beim Scrollen:** Es zählt nur noch, ob die eingekreisten Striche aufs Lied passen, nicht mehr der ganze gezogene
+  Rahmen. Texte lassen sich überall ablegen. Der Hinweis „Hier wird nichts gespeichert“ verdeckt die Zielstelle nicht mehr.
+
+### Behoben (Musik-App)
+
+- **Lange Liedtitel** laufen nicht mehr über den Blattrand: Der Titel wird kleiner, bis er passt, sehr lange werden mit „…“
+  gekürzt. Auch in der Lied-Leiste über dem Blatt wird ein langer Titel gekürzt.
+- **Scrollen: kein Rücksprung nach „Anmerken beenden“:** Ein gerade gemalter oder verschobener Strich sprang kurz an seine
+  alte Stelle zurück, bevor er an der neuen erschien.
+
+### Behoben (Musik-App + Dienstplaner)
+
+- **Transponieren mit E# und B#:** Akkorde mit diesen Tönen werden jetzt richtig verschoben. Vorher blieb der Grundton
+  stehen, und als Basston wurde er falsch (aus `C#/E#` wurde einen Halbton höher `D/C` statt `D/F#`).
+
+### Behoben (alle Apps)
+
+- Fehlt in ChurchTools beim Speichern ein Recht, sagt die App das jetzt auch. Bisher stand dort „ChurchTools antwortet
+  gerade nicht“. Das betrifft die Apps, die in ChurchTools laufen, nicht die Musik-App mit eigenem Server.
+
+### Intern (Musik-App)
+
+- **Notizen und Striche am Teil (OSN N1–N7):** Text-Notizen tragen einen `anker` (`TeilAnker`), Striche je Seite eine
+  `strichLage` (Lage-Stempel, A4-Satzplan, Abdruck des Bildes). Gerechnet wird nur in `ui/lied/rollenAbbildung.ts` und
+  `ui/lied/strichGruppen.ts`; der Server speichert beide Felder mit (Zod-Schema samt Compile-Wächter).
+- **Lasso-Menü:** `LassoMenue` auf dem neuen Baustein `SchwebeMenue` (`ui/bedienung`); „Menü zu beim Scrollen“ steht nur
+  noch einmal, in `useZuBeimScrollen`.
+- **e2e:** Der Testserver bekommt mit `API_LIMIT_TEST` und `LOGIN_LIMIT_TEST` höhere Grenzen, in Produktion werden beide
+  ignoriert. Der wackelige Test „Strich unter dem letzten Teil“ (#626) überspringt freigegebene Leinwände.
+
 ## [2.46.0] – 2026-12-21
 
 ### Geändert (Musik-App)

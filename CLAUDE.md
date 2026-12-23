@@ -1073,6 +1073,15 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **v2.47.0 (vorbereitet 23.12.2026, noch nicht getaggt) = Anmerkungen am Liedteil, Größen und Farben.** OSN: Text-Notizen
+  und Striche hängen an Teil, Zeile und Wort – Blättern, Scrollen, Teilen-PDF, Übernehmen, Team-Notizen im eigenen Layout
+  (#1430, #1431, #1433, #1435, #1437–#1439, N7 #1443–#1448); „Bei jedem Chorus zeigen“; Größen und Farben je Textart (OS4,
+  #1440); Lasso „⋯“ Duplizieren/Löschen (#1452); dunkles Blatt mit Rand (#1449); lange Titel (#1428), Transponieren mit E#/B#
+  (#1441). Tour `chart-v10` nicht erhöht – die zwei neuen Bedienelemente erklären sich über einmalige Hinweise; README-Bilder
+  unverändert gültig. **Ausliefern: erst das NAS, dann die Erweiterungs-ZIP** – der Server v2.46.0 kennt `anker` und
+  `strichLage` nicht und wirft sie beim Speichern weg (gilt auch bei einem Zurück auf v2.46.0). Bekannt: Striche in der Luft
+  zwischen zwei Teilen der Rolle gehen weiter verloren (TF-CHART-25); bei „Alle Lieder“ macht „Größen und Farben“ ältere
+  Anmerkungen nur im offenen Lied fest.
 - **v2.46.0 (21.12.2026) = Bühne/OnSong OS1–OS3 + OS5 und Anmerkungen.** Pedal rechnet vom Ziel der laufenden Bewegung,
   OnSong-`Flow:` (#1401); „Scrollen“ Teil für Teil mit Trennbalken, Markierung und Sprungleiste (#1403, #1424); dunkles
   Liedblatt (#1404); Lied-Menü B3 mit Kacheln, Kapo-Seite und eigenen Farben (#1408, #1409); eigener Ablauf je Lied

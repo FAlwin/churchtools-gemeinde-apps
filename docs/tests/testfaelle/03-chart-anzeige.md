@@ -290,10 +290,10 @@ Tempo also, bevor man es speichert. **Das Menü darf dabei nie seine Größe ode
    Speichern und Zurücksetzen werden anklickbar.
 3. **Größe prüfen:** Beim Tippen auf +, beim Eintippen und beim Antippen darf das Menü weder
    breiter noch höher werden und nicht verrutschen. (Genau das war gemeldet.)
-4. Ins Feld **eine Zahl eintippen**, z. B. 96. Etwas Unsinniges eingeben (999) und danebentippen →
-   das Feld springt auf den geltenden Wert zurück.
-5. Auf **Einzählen & los** tippen → nach dem Vorzähler klickt es weiter, die Eins ist höher und lauter,
-   der Knopf heißt jetzt **Klick stoppen**. Er hält an. Metronom danebenlegen und **eine Minute** laufen lassen → kein Auseinanderdriften.
+4. Ins Feld in der Radmitte **eine Zahl eintippen**, z. B. 96 (beim Antippen leert es sich). 999
+   eingeben und danebentippen → 300, mit der Meldung „Höchstens 300 – auf 300 gesetzt“.
+5. Auf **Einzählen & los** tippen → das Fenster schließt, nach dem Vorzähler klickt es weiter, die Eins
+   ist höher und lauter. **Tempo** wieder öffnen: Der Knopf heißt jetzt **Klick stoppen** und hält an. Metronom danebenlegen und **eine Minute** laufen lassen → kein Auseinanderdriften.
 6. **Gleichlauf – der wichtigste Punkt:** Erst nur den **Puls** einschalten, ein paar Sekunden
    laufen lassen, **dann** den Klick dazuschalten. Blitz und Klick müssen **zusammenfallen**, und
    die betonte Eins muss bei beiden auf demselben Schlag liegen. Danach umgekehrt: erst Klick, dann
@@ -1183,34 +1183,39 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
 
 </details>
 
-### TF-CHART-33 · Klick-Fenster: Zeiger, Vorzähler und Unterteilung
+### TF-CHART-33 · Klick-Fenster: Drehrad, Betonung, Vorzähler, Unterteilung, Blitz
 
 **Das brauchst du:** iPad und Handy mit Ton, ein Lied im **4/4** und eins im **6/8**, je mit Tempo.
 
-**Das muss passieren:** Das Klick-Fenster hängt mit einem Zeiger unter dem Knopf „Tempo“, am Handy in voller
-Breite. Vorzähler und Unterteilung klicken so, wie sie dastehen, und bleiben gemerkt.
+**Das muss passieren:** Das Fenster sieht aus wie der Entwurf: links Drehrad und Start, rechts die Regler (am
+Handy untereinander). Alles klickt und blinkt so, wie es dasteht.
 
-1. **Tempo** antippen: Der Zeiger zeigt auf den Knopf, das Tempo steht groß und lässt sich eintippen. Am iPad quer
-   und hochkant drehen – der Zeiger bleibt auf dem Knopf.
-2. Am Handy hochkant und quer: Alle Knöpfe sind erreichbar (notfalls scrollen), auch während die Tastatur im
-   Tempo-Feld offen ist. Nichts liegt unter der Kamera-Aussparung.
-3. Vorzähler **2 Takte**, Unterteilung **Achtel**, **Einzählen & los**: zwei Takte ganze Schläge, dann leise
-   Zwischenklicks – ohne Lücke und ohne doppelten Schlag am Übergang.
-4. Unterteilung **Triolen**, dann **16tel** im laufenden Klick: Es stellt ohne Neustart um.
-5. Vorzähler **1 Takt** und **Aus** probieren. Bei **Aus** heißt der Knopf **Los**, „Nur einzählen“ ist gesperrt.
-6. Im laufenden Klick das Tempo ändern und zum nächsten Lied blättern: Es wird **nicht** neu eingezählt.
-7. Zum **6/8**-Lied: „Triolen“ ist gesperrt, und eine dort unmögliche Wahl klickt nicht weiter.
-8. Liederheft schließen und neu öffnen: Die Unterteilung steht beim Lied noch, der Vorzähler gilt bei **allen**
-   Liedern – auch auf dem zweiten Gerät.
+1. **Tempo** antippen: Zeiger auf dem Knopf, am iPad zwei Spalten, am Handy volle Breite. Quer und hochkant drehen.
+2. Am **Drehrad** ziehen: Die Zahl folgt ohne Aussetzer. Im laufenden Klick drehen → der Klick rattert nicht,
+   er übernimmt das neue Tempo, sobald das Rad ruht.
+3. Am Handy hochkant und quer: Alle Knöpfe sind erreichbar, auch mit offener Tastatur. Nichts unter der Kamera.
+4. Vorzähler **2 Takte**, Unterteilung **Achtel** (Notenzeichen), **Einzählen & los**: Das Fenster schließt, die
+   **große Zahl** zählt über dem Blatt, danach leise Zwischenklicks – ohne Lücke und ohne doppelten Schlag.
+5. Am Knopf oben blinkt der **Punkt**, die Eins größer. **Blitz am Blattrand** an: Rahmen leuchtet auf dem Schlag.
+6. **Schläge** antippen (betont → normal → stumm): Man hört es sofort, ohne Neustart. Stumm ist auch ohne
+   Zwischenklicks. Der Vorzähler bleibt immer hörbar.
+7. **Triolen** und **16tel** umschalten; Vorzähler **1 Takt** und **Aus** (Knopf heißt **Los**, „Nur einzählen“
+   gesperrt).
+8. **Folgt dem Ablauf an:** Beim Weiterblättern gilt das Tempo des neuen Lieds, ohne neues Einzählen. **Aus:** Das
+   Tempo bleibt; „Zurücksetzen“ holt das des Lieds.
+9. **Lautstärke** ziehen: wirkt sofort und bleibt auf diesem Gerät gemerkt.
+10. Zum **6/8**-Lied: „Triolen“ ist gesperrt.
+11. Liederheft schließen und neu öffnen: Unterteilung (je Lied) und Vorzähler (alle Lieder) sind gemerkt;
+    Betonung, Blitz und „Folgt“ stehen wieder auf Vorgabe.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Warum:** Ton und Timing hört nur ein Mensch
-- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/components/WerkzeugFenster.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/utils/metronome.ts`, `client/src/utils/vorzaehler.ts`, `client/src/components/BlattKopf.tsx`
+- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/components/KlickAnzeigen.tsx`, `ui/bedienung/Drehrad.tsx`, `ui/bedienung/SchlagPunkte.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/hooks/useTempoSteuerung.ts`, `client/src/utils/metronome.ts`, `client/src/utils/schlagAnzeige.ts`, `client/src/components/BlattKopf.tsx`
 - **Automatisiert:** weitgehend – `metronome.test.ts`, `useMetronome.test.ts`, `useTempoSteuerung.test.ts`,
-  `TempoMenu.test.tsx`, `e2e/chart-tempo.spec.ts` (Zeiger, Breite am Handy). Von Hand bleiben Klang, Gefühl am
-  Übergang und die Tastatur auf dem Gerät.
-- **Historie:** K1+K2 (23.12.2026)
+  `schlagAnzeige.test.ts`, `TempoMenu.test.tsx`, `e2e/chart-tempo.spec.ts`. Von Hand bleiben Klang, Drehgefühl,
+  Blitz und die Tastatur auf dem Gerät.
+- **Historie:** K1–K4 (23./24.12.2026)
 
 </details>

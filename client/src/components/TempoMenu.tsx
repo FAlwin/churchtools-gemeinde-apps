@@ -7,12 +7,19 @@ import {
   gezaehltesTempo,
   klicksJeSchlag,
   moeglicheZaehlweisen,
+  naechsteBetonung,
+  type Betonung,
   UNTERTEILUNGEN,
   VORZAEHLER_TAKTE,
   type Unterteilung,
   wirksameZaehlweise,
 } from '../utils/metronome';
 import { Segment } from '@ui/bedienung/Segment';
+import { Drehrad } from '@ui/bedienung/Drehrad';
+import { SchlagPunkte } from '@ui/bedienung/SchlagPunkte';
+import { NotenZeichen } from './NotenZeichen';
+import { useSchlag } from '../hooks/useSchlag';
+import eigene from './TempoMenu.module.scss';
 import { Icon } from '@ui/icons/icons';
 import type { KlickModus } from '../hooks/useMetronome';
 import { WerkzeugFenster } from './WerkzeugFenster';
@@ -49,6 +56,18 @@ interface TempoMenuProps {
   /** Die GELTENDE Unterteilung (K2) – was nicht aufgeht, steht hier schon als „schlag“. */
   unterteilung: Unterteilung;
   onUnterteilung: (u: Unterteilung | null) => void;
+  /** Betonung je gezähltem Schlag (K3). */
+  betonungen: Betonung[];
+  onBetonungen: (muster: Betonung[]) => void;
+  /** Blitz am Blattrand (K4). */
+  blitz: boolean;
+  onBlitz: (an: boolean) => void;
+  /** „Folgt dem Ablauf“: beim Liedwechsel gilt das Tempo des neuen Lieds. */
+  folgt: boolean;
+  onFolgt: (an: boolean) => void;
+  /** Lautstärke in Prozent. */
+  lautstaerke: number;
+  onLautstaerke: (prozent: number) => void;
   /** Takte des Vorzählers (0 = aus) – gilt für alle Lieder dieses Kontos. */
   vorzaehler: number;
   onVorzaehler: (takte: number) => void;
@@ -77,7 +96,7 @@ const UNTERTEILUNG_NAME: Record<Unterteilung, string> = {
   schlag: 'Schlag',
   achtel: 'Achtel',
   triolen: 'Triolen',
-  sechzehntel: '16tel',
+  sechzehntel: 'Sechzehntel',
 };
 
 /**
@@ -102,6 +121,14 @@ export function TempoMenu({
   onUnterteilung,
   vorzaehler,
   onVorzaehler,
+  betonungen,
+  onBetonungen,
+  blitz,
+  onBlitz,
+  folgt,
+  onFolgt,
+  lautstaerke,
+  onLautstaerke,
   puls,
   onPuls,
   klick,
@@ -122,6 +149,10 @@ export function TempoMenu({
   const tipps = useRef<number[]>([]);
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Erklärung, wenn eine eingetippte Zahl begrenzt wurde. */
+  const [meldung, setMeldung] = useState('');
+  const [imFeld, setImFeld] = useState(false);
+  const schlag = useSchlag();
 
   // Eigener Zustand fürs Eingabefeld: Beim Tippen entstehen zwischendurch unfertige Eingaben („1",
   // leer, „12"). Würde jede davon sofort nach oben gemeldet, spränge der Puls auf 1 und das Feld
@@ -143,6 +174,7 @@ export function TempoMenu({
     setEingabe(String(b));
     onWert(b);
     setFehler(null);
+    setMeldung('');
   };
 
   const schritt = (d: number) => setzen((gilt ?? START_OHNE_TEMPO) + d);
@@ -154,12 +186,30 @@ export function TempoMenu({
       zuletztGezeigt.current = n;
       onWert(n);
       setFehler(null);
+      setMeldung('');
     }
   };
 
-  // Beim Verlassen aufräumen: Was nicht im Bereich liegt, wird auf den geltenden Wert zurückgesetzt.
-  // Ein Feld, in dem „999" stehen bleibt, während gerade 120 klickt, wäre eine Lüge.
-  const feldVerlassen = () => setEingabe(gilt === null ? '' : String(gilt));
+  // Beim Antippen leert sich das Feld, die alte Zahl bleibt grau sichtbar: Markieren ist am iPad unzuverlässig.
+  const feldBetreten = () => {
+    setImFeld(true);
+    setEingabe('');
+  };
+  // Beim Verlassen aufräumen: Außerhalb des Bereichs wird begrenzt und das gesagt, sonst steht wieder der geltende Wert.
+  const feldVerlassen = () => {
+    setImFeld(false);
+    const n = Number(eingabe);
+    if (eingabe.trim() !== '' && Number.isInteger(n) && (n < MIN_BPM || n > MAX_BPM)) {
+      setzen(n);
+      setMeldung(
+        n > MAX_BPM
+          ? `Höchstens ${MAX_BPM} – auf ${MAX_BPM} gesetzt`
+          : `Mindestens ${MIN_BPM} – auf ${MIN_BPM} gesetzt`,
+      );
+      return;
+    }
+    setEingabe(gilt === null ? '' : String(gilt));
+  };
 
   const antippen = () => {
     tipps.current = [...tipps.current, performance.now()].slice(-16);
@@ -175,6 +225,7 @@ export function TempoMenu({
     zuletztGezeigt.current = liedTempo;
     setEingabe(liedTempo === null ? '' : String(liedTempo));
     setFehler(null);
+    setMeldung('');
   };
 
   const speichern = async () => {
@@ -195,6 +246,11 @@ export function TempoMenu({
   };
 
   const laeuft = klick !== 'aus';
+  /** Starten schließt das Fenster – dann ist das Zählbild frei. Stoppen lässt es offen. */
+  const starten = (modus: KlickModus) => {
+    onKlick(modus);
+    if (modus !== 'aus') onClose();
+  };
   const tonMoeglich = isPulsable(gezaehlt);
 
   /** Was unter der Trennlinie steht. Immer EINE Zeile, damit der Rahmen nicht springt. */
@@ -210,8 +266,8 @@ export function TempoMenu({
 
   return (
     <WerkzeugFenster className={styles.tempoMenu} onClose={onClose}>
-      <div className={styles.klickSpalten}>
-        <div className={styles.klickSpalte}>
+      <div className={eigene.spalten}>
+        <div className={eigene.radSpalte}>
           <div className={styles.menuLblRow}>
             <span className={styles.menuLbl}>Tempo</span>
             <button
@@ -223,7 +279,34 @@ export function TempoMenu({
               Zurücksetzen
             </button>
           </div>
-          <div className={styles.tempoRow}>
+          <Drehrad
+            label="Tempo-Drehrad"
+            wert={gilt ?? START_OHNE_TEMPO}
+            min={MIN_BPM}
+            max={MAX_BPM}
+            onWert={setzen}
+          >
+            <input
+              className={eigene.zahl}
+              type="text"
+              inputMode="numeric"
+              enterKeyHint="done"
+              value={eingabe}
+              onChange={(e) => eingetippt(e.target.value)}
+              onFocus={feldBetreten}
+              onBlur={feldVerlassen}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+              aria-label={`Tempo in Schlägen je Minute (${MIN_BPM} bis ${MAX_BPM})`}
+              placeholder={imFeld && gilt !== null ? String(gilt) : '–'}
+            />
+            <span className={eigene.bpm}>bpm</span>
+          </Drehrad>
+          <div className={eigene.meldung} aria-live="polite">
+            {meldung}
+          </div>
+          <div className={eigene.tasten}>
             <button
               className={styles.iconBtn}
               onClick={() => schritt(-1)}
@@ -231,16 +314,14 @@ export function TempoMenu({
             >
               <Icon name="minus" size={20} stroke={2.2} />
             </button>
-            <input
-              className={styles.tempoInput}
-              type="text"
-              inputMode="numeric"
-              value={eingabe}
-              onChange={(e) => eingetippt(e.target.value)}
-              onBlur={feldVerlassen}
-              aria-label={`Tempo in Schlägen je Minute (${MIN_BPM} bis ${MAX_BPM})`}
-              placeholder="–"
-            />
+            <button
+              className={styles.segBtn}
+              onClick={antippen}
+              aria-label="Tempo antippen – im Takt mittippen"
+              title="Im Takt mittippen"
+            >
+              <Icon name="tap" size={18} stroke={1.9} /> Antippen
+            </button>
             <button
               className={styles.iconBtn}
               onClick={() => schritt(1)}
@@ -248,21 +329,17 @@ export function TempoMenu({
             >
               <Icon name="plus" size={20} stroke={2.2} />
             </button>
-            <button
-              className={styles.iconBtn}
-              onClick={antippen}
-              aria-label="Tempo antippen – im Takt mittippen"
-              title="Im Takt mittippen"
-            >
-              <Icon name="tap" size={20} stroke={1.9} />
-            </button>
+          </div>
+          {/* IMMER da – eine Zeile, die kommt und geht, ließe das Fenster springen. */}
+          <div className={eigene.rate}>
+            {gezaehlt === null ? 'kein Tempo eingestellt' : `klickt ${Math.round(gezaehlt)} ×/min`}
           </div>
 
           {/* „Los“ klickt dauerhaft – mit Vorzähler erst eingezählt. „Nur einzählen“ endet in Stille. */}
           <div className={styles.klickKnoepfe}>
             <button
               className={styles.menuGo}
-              onClick={() => onKlick(laeuft ? 'aus' : 'dauerhaft')}
+              onClick={() => starten(laeuft ? 'aus' : 'dauerhaft')}
               disabled={!tonMoeglich && !laeuft}
             >
               <Icon name={laeuft ? 'pause' : 'play'} size={16} stroke={2} />
@@ -270,7 +347,7 @@ export function TempoMenu({
             </button>
             <button
               className={`${styles.segBtn}${klick === 'einzaehlen' ? ' ' + styles.on : ''}`}
-              onClick={() => onKlick(klick === 'einzaehlen' ? 'aus' : 'einzaehlen')}
+              onClick={() => starten(klick === 'einzaehlen' ? 'aus' : 'einzaehlen')}
               disabled={!tonMoeglich || vorzaehler === 0}
               aria-pressed={klick === 'einzaehlen'}
             >
@@ -279,15 +356,18 @@ export function TempoMenu({
           </div>
         </div>
 
-        <div className={styles.klickSpalte}>
-          {/* **Auf den Knöpfen steht, was man ZÄHLT – nicht, wie gruppiert wird.** Erst hieß es
-                „Einzeln / Zweier / Dreier"; das sagt nichts darüber, was danach passiert, und war
-                nicht zu verstehen. Jetzt steht dort die Zahl der Schläge je Takt, die dabei
-                herauskommt: bei 6/8 also 6, 3 oder 2 – bei 4/4 nur 4 oder 2.
+        <div className={eigene.regler}>
+          <div className={styles.menuLbl}>Schläge · Tipp: betont / normal / stumm</div>
+          <SchlagPunkte
+            muster={betonungen}
+            jetzt={schlag?.imTakt ?? null}
+            onTipp={(i) =>
+              onBetonungen(betonungen.map((b, j) => (j === i ? naechsteBetonung(b) : b)))
+            }
+          />
 
-                Angeboten wird nur, was in der Taktart aufgeht: 4/4 in Dreiern ergäbe 1⅓ Schläge je
-                Takt, und die Eins säße irgendwo. Der Knopf bleibt trotzdem stehen, nur gesperrt – so
-                sieht man, dass es ihn gibt. */}
+          {/* Auf den Knöpfen steht, was man ZÄHLT (Schläge je Takt), nicht wie gruppiert wird. Angeboten wird nur,
+                was in der Taktart aufgeht; der Rest bleibt gesperrt stehen. */}
           <div className={styles.menuLbl}>Schläge je Takt</div>
           <Segment
             ariaLabel="Schläge je Takt"
@@ -308,14 +388,6 @@ export function TempoMenu({
               })),
             ]}
           />
-          {/* IMMER da, bei jeder Einstellung – auch wenn die Zahl dieselbe ist wie oben im Feld.
-                Vorher erschien hier nur bei gröberer Zählweise ein Satz, und der wechselte dann auch
-                noch mit dem Knopf: „bei einzeln steht ein anderer Hinweis als bei auto, zweier und
-                dreier". Eine Zeile, die kommt und geht, ist schlimmer als eine, die immer dasteht. */}
-          <div className={styles.menuKlickrate}>
-            {gezaehlt === null ? 'kein Tempo eingestellt' : `klickt ${Math.round(gezaehlt)} ×/min`}
-          </div>
-
           <div className={styles.menuLbl}>Unterteilung</div>
           <Segment
             ariaLabel="Unterteilung"
@@ -325,11 +397,10 @@ export function TempoMenu({
             disabled={UNTERTEILUNGEN.filter((u) => klicksJeSchlag(u, timeSig, zw) === null)}
             options={UNTERTEILUNGEN.map((u) => ({
               value: u,
-              label: UNTERTEILUNG_NAME[u],
-              name: u === 'sechzehntel' ? 'Sechzehntel' : undefined,
+              label: <NotenZeichen art={u} />,
+              name: UNTERTEILUNG_NAME[u],
             }))}
           />
-
           <div className={styles.menuLbl}>Vorzähler</div>
           <Segment
             ariaLabel="Vorzähler"
@@ -342,17 +413,41 @@ export function TempoMenu({
             }))}
           />
 
-          <div className={styles.menuLbl}>Sichtbarer Puls</div>
-          <Segment
-            ariaLabel="Sichtbarer Puls"
-            className={styles.klickWahl}
-            value={puls ? 'an' : 'aus'}
-            onChange={(v) => onPuls(v === 'an')}
-            disabled={tonMoeglich ? [] : ['an']}
-            options={[
-              { value: 'aus', label: 'Aus' },
-              { value: 'an', label: 'An' },
-            ]}
+          {(
+            [
+              ['Blitz am Blattrand', blitz, onBlitz, false],
+              ['Sichtbarer Puls', puls, onPuls, !tonMoeglich],
+              ['Folgt dem Ablauf', folgt, onFolgt, false],
+            ] as const
+          ).map(([name, an, setzeAn, gesperrt]) => (
+            <div key={name} className={eigene.zeile}>
+              <span className={styles.menuLbl}>{name}</span>
+              <Segment
+                ariaLabel={name}
+                className={eigene.anAus}
+                value={an ? 'an' : 'aus'}
+                onChange={(v) => setzeAn(v === 'an')}
+                disabled={gesperrt ? ['an'] : []}
+                options={[
+                  { value: 'aus', label: 'Aus' },
+                  { value: 'an', label: 'An' },
+                ]}
+              />
+            </div>
+          ))}
+
+          <div className={eigene.zeile}>
+            <span className={styles.menuLbl}>Lautstärke</span>
+            <span className={eigene.rate}>{lautstaerke} %</span>
+          </div>
+          <input
+            className={eigene.laut}
+            type="range"
+            min={0}
+            max={100}
+            value={lautstaerke}
+            aria-label="Lautstärke"
+            onChange={(e) => onLautstaerke(Number(e.target.value))}
           />
         </div>
       </div>

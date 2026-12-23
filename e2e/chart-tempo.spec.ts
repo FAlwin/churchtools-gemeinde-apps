@@ -123,7 +123,7 @@ for (const groesse of [
 
     const b = (await menu.boundingBox())!;
     if (groesse.voll) expect(Math.round(b.width)).toBe(groesse.width);
-    else expect(Math.round(b.width)).toBe(320);
+    else expect(Math.round(b.width)).toBe(Math.min(700, groesse.width - 16));
     expect(b.y + b.height).toBeLessThanOrEqual(groesse.height);
 
     const speichern = menu.getByRole('button', { name: /in ChurchTools speichern/ });

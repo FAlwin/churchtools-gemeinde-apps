@@ -1,0 +1,91 @@
+.schlagDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.an {
+  animation: punkt 0.14s ease-out;
+}
+
+.eins {
+  animation: punktEins 0.18s ease-out;
+}
+
+@keyframes punkt {
+  from {
+    background: var(--blue);
+  }
+}
+
+@keyframes punktEins {
+  from {
+    background: var(--blue);
+    transform: scale(1.8);
+  }
+}
+
+.blitz {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  border: 10px solid var(--blue);
+  opacity: 0;
+  animation: blitz 0.14s ease-out;
+}
+
+@keyframes blitz {
+  0%,
+  70% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.zaehlbild {
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--surface3) 82%, transparent);
+  font-family: var(--ui);
+}
+
+.zahl {
+  font-size: min(240px, 34vh);
+  line-height: 1;
+  font-weight: 800;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+
+.reihe {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--text3);
+
+  .aktuell {
+    color: var(--blue);
+  }
+}
+
+.unter {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text2);
+}

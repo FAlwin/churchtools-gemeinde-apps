@@ -38,18 +38,6 @@
   width: var(--werkzeug-breite, 320px);
 }
 
-// Zwei Gruppen nebeneinander, sobald Platz ist (Handy quer, volle Breite), sonst untereinander.
-.klickSpalten {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 16px;
-}
-
-.klickSpalte {
-  flex: 1 1 280px;
-  min-width: 0;
-}
-
 // Die Umschalter im Klick-Fenster: vier Werte müssen auch in 320px nebeneinander passen, so hoch wie jeder Umschalter.
 .klickWahl {
   padding: 2px 4px 10px;
@@ -893,20 +881,6 @@
   align-items: center;
   gap: 6px;
   padding: 2px 4px 10px;
-}
-
-// Die große Zahl ist zugleich das Eingabefeld.
-.tempoInput {
-  @include m.eingabefeld;
-  flex: 1;
-  min-width: 0;
-  height: 64px;
-  font-family: var(--ui);
-  font-weight: 800;
-  font-size: 40px;
-  text-align: center;
-  // Ziffern gleicher Breite: Sonst wandert die Zahl beim Zählen von 99 auf 100 sichtbar hin und her.
-  font-variant-numeric: tabular-nums;
 }
 
 // Quadratischer Knopf für ein Symbol. Bewusst nicht `flex: 1` wie `.segBtn` – ein Symbol soll

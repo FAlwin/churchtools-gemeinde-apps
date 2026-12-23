@@ -12,6 +12,7 @@ import { useTempoSteuerung } from '../hooks/useTempoSteuerung';
 import { useLokaleUmzuege } from '../hooks/useLokaleUmzuege';
 import { useWerkzeugSteuerung } from '../hooks/useWerkzeugSteuerung';
 import { TempoMenu } from '../components/TempoMenu';
+import { BlattBlitz, Zaehlbild } from '../components/KlickAnzeigen';
 import { setVorzaehlTakte } from '../utils/vorzaehler';
 import { ImportPreviewBar, ViewingBanner } from '../components/ChartTeamNotesBars';
 import { Icon } from '@ui/icons/icons';
@@ -589,6 +590,14 @@ export function ChordChart({
     vorzaehler,
     taktStart,
     tempoAktiv,
+    betonungen,
+    setBetonungen,
+    folgt,
+    setFolgt,
+    blitz,
+    setBlitz,
+    lautstaerke,
+    setLautstaerke,
   } = useTempoSteuerung(song, set);
 
   // Anmerkungs-/Zoom-Schlüssel je Strom-Seite – in `useSeitenSchluessel`.
@@ -792,6 +801,14 @@ export function ChordChart({
             onVorzaehler={setVorzaehlTakte}
             puls={bpmPulse}
             onPuls={setBpmPulse}
+            betonungen={betonungen}
+            onBetonungen={setBetonungen}
+            blitz={blitz}
+            onBlitz={setBlitz}
+            folgt={folgt}
+            onFolgt={setFolgt}
+            lautstaerke={lautstaerke}
+            onLautstaerke={setLautstaerke}
             klick={klickModus}
             onKlick={setKlickModus}
             darfSpeichern={canEditTempo}
@@ -877,6 +894,8 @@ export function ChordChart({
           data-blatt={(pages.length > 0 ? seitenDunkel : blattDunkel) ? 'dunkel' : undefined}
           data-seiten-stand={seitenStand}
         >
+          {blitz && <BlattBlitz />}
+          <Zaehlbild />
           {songs.length > 0 && scrollModus ? (
             <ScrollDeck
               onFremdUnlesbar={inIhrLayout}

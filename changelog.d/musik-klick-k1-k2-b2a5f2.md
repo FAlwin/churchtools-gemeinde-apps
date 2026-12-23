@@ -1,11 +1,13 @@
 ### Neu (Musik-App)
 
-- **Klick:** Vorzähler wählbar (Aus, 1 oder 2 Takte, gilt für alle deine Lieder) und leise Unterteilung (Achtel, Triolen, Sechzehntel, je Lied).
-- **„Einzählen & los“** zählt ein und klickt dann weiter. „Nur einzählen“ bleibt daneben.
+- **Klick-Fenster neu:** Drehrad für das Tempo, Schläge antippen (betont, normal, stumm), leise Unterteilung mit Notenzeichen, Vorzähler Aus/1/2 Takte, Lautstärke.
+- **„Einzählen & los“** zählt ein und klickt dann weiter; beim Einzählen steht eine große Zahl über dem Blatt.
+- **Sichtbar:** Punkt am Tempo-Knopf im Takt, auf Wunsch ein Blitz am Blattrand.
+- **„Folgt dem Ablauf“** lässt sich ausschalten, dann bleibt das Tempo beim Blättern.
 
 ### Geändert (Musik-App)
 
-- Das Tempo-Fenster zeigt mit einem Zeiger auf seinen Knopf, das Tempo steht als große Zahl da, am Handy ist es so breit wie der Bildschirm.
+- Das Tempo-Fenster hängt mit einem Zeiger unter seinem Knopf, am iPad zweispaltig, am Handy so breit wie der Bildschirm. Am Knopf steht das Tempo.
 
 ### Behoben (Musik-App)
 

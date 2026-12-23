@@ -229,7 +229,7 @@ export const CHART_STEPS: CoachStep[] = [
   {
     selector: '[data-tour="chart-werkzeuge"]',
     title: 'Werkzeuge',
-    body: 'Die Knöpfe wirken auf das gewählte Lied: „Aussehen" für Schriftgröße, Spalten, ein dunkles Blatt (weiß auf Schwarz, etwa für die Bühne) und „Größen und Farben …“ je Textart, „Tempo" mit Puls, Mittippen und Klick – „Einzählen & los" zählt ein und klickt weiter, Vorzähler und Unterteilung stellst du dort ein (gespeichert in ChurchTools wird das Tempo nur über den Knopf ganz unten), „Anmerken" zum Zeichnen und Schreiben auf der Seite (mit dem Lasso eingekreist lässt sich etwas verschieben, vergrößern, duplizieren oder löschen) und – wenn freigeschaltet – „Notizen von …" für die geteilten Anmerkungen deines Teams. Läuft der Puls, ist „Tempo" blau umrandet; beim Zeichnen heißt der Knopf „Anmerken beenden".',
+    body: 'Die Knöpfe wirken auf das gewählte Lied: „Aussehen" für Schriftgröße, Spalten, ein dunkles Blatt (weiß auf Schwarz, etwa für die Bühne) und „Größen und Farben …“ je Textart, „Tempo" mit Drehrad, Puls und Klick – „Einzählen & los" zählt ein und klickt weiter, Vorzähler, Unterteilung und Betonung stellst du dort ein (gespeichert in ChurchTools wird das Tempo nur über den Knopf ganz unten), „Anmerken" zum Zeichnen und Schreiben auf der Seite (mit dem Lasso eingekreist lässt sich etwas verschieben, vergrößern, duplizieren oder löschen) und – wenn freigeschaltet – „Notizen von …" für die geteilten Anmerkungen deines Teams. Läuft der Puls, ist „Tempo" blau umrandet; beim Zeichnen heißt der Knopf „Anmerken beenden".',
   },
 ];
 

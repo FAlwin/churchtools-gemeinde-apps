@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ladeIch } from '@ui/ct/ich';
 import { modulId } from '@ui/ct/modulPort';
 import { kategorienLesen } from '@shared/ct/modulDaten';
+import { dokumentLesen } from '@shared/ct/versionierterWert';
 import { ctDaten } from '@ui/ct/verbindung';
 import { KATEGORIE_EINSTELLUNGEN, KATEGORIE_ZUGANG } from '@shared/gebetsabend/einrichten';
 import { ladeStart } from './start';
@@ -10,6 +11,11 @@ vi.mock('@ui/ct/ich', () => ({ ladeIch: vi.fn() }));
 vi.mock('@ui/ct/modulPort', () => ({
   modulId: vi.fn(),
   modulPort: { kuerzel: () => 'gebetsabend' },
+  versionPortFuer: () => ({}),
+}));
+vi.mock('@shared/ct/versionierterWert', async (original) => ({
+  ...(await original<typeof import('@shared/ct/versionierterWert')>()),
+  dokumentLesen: vi.fn(),
 }));
 vi.mock('@shared/ct/modulDaten', async (original) => ({
   ...(await original<typeof import('@shared/ct/modulDaten')>()),
@@ -21,6 +27,7 @@ const ich = vi.mocked(ladeIch);
 const modul = vi.mocked(modulId);
 const kategorien = vi.mocked(kategorienLesen);
 const daten = vi.mocked(ctDaten);
+const dokument = vi.mocked(dokumentLesen);
 
 /** Die Kategorien, wie sie die Seite selbst anlegt (Kürzel aus der Regel, nicht abgeschrieben). */
 const beide = [
@@ -39,6 +46,7 @@ beforeEach(() => {
   modul.mockResolvedValue(26);
   kategorien.mockResolvedValue(beide);
   daten.mockResolvedValue({ churchcore: {} });
+  dokument.mockResolvedValue({ ok: true, daten: null });
 });
 
 describe('ladeStart', () => {
@@ -108,5 +116,35 @@ describe('ladeStart', () => {
   it('wirft, wenn die Kategorien nicht lesbar sind – nicht „nicht eingerichtet“', async () => {
     kategorien.mockRejectedValue(new Error('502'));
     await expect(ladeStart()).rejects.toThrow('502');
+  });
+
+  it('Zuhörer: keine Zusatzanfrage für die Auswahl der Einrichtung', async () => {
+    const s = await ladeStart();
+    expect(s.verwalten).toBe(false);
+    expect(s.auswahl).toBeNull();
+    expect(dokument).not.toHaveBeenCalled();
+  });
+
+  it('eine leere Rechte-Antwort wirft – nicht „darf nichts“', async () => {
+    daten.mockResolvedValue({});
+    await expect(ladeStart()).rejects.toMatchObject({ status: 502 });
+  });
+
+  it('mit „Berechtigungen verwalten“: liest die gespeicherte Auswahl', async () => {
+    daten.mockResolvedValue({ churchcore: { 'administer persons': true } });
+    dokument.mockResolvedValue({
+      ok: true,
+      daten: { version: 3, zeit: '', von: { personId: 1, name: 'x' }, inhalt: { fertig: false } },
+    });
+    const s = await ladeStart();
+    expect(s.auswahl).toMatchObject({ ok: true, wert: { version: 3, auswahl: { fertig: false } } });
+  });
+
+  it('lässt sich die Auswahl nicht lesen, läuft die Seite trotzdem', async () => {
+    daten.mockResolvedValue({ churchcore: { 'administer persons': true } });
+    dokument.mockResolvedValue({ ok: false, grund: 'voruebergehend' });
+    const s = await ladeStart();
+    expect(s.auswahl).toEqual({ ok: false });
+    expect(s.einrichtung).toEqual({ zugang: 74, einstellungen: 75 });
   });
 });

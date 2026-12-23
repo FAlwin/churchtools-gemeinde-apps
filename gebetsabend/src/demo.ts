@@ -2,7 +2,11 @@
  * **Nur zum Entwickeln** (`npm run dev -w gebetsabend`, dann `…/ccm/gebetsabend/?demo`): spielt die
  * ChurchTools-Antworten nach, in der Form, die an der Test-Instanz gemessen wurde (Messung S0/G0, 05.11.2026), damit
  * die Seite ohne Instanz zu sehen ist. Wird nie mitgebaut (`main.tsx`). Fälle:
- *  - `?demo` – Admin, noch nicht eingerichtet; „Einrichten“ legt die Kategorien im Browser-Speicher an.
+ *  - `?demo` – Admin, noch nicht eingerichtet; der Assistent legt Kategorien und Rechte im Browser-Speicher an.
+ *  - `?demo=halb` – nur „Kategorien erstellen“: „Dir fehlt noch ein Recht“.
+ *  - `?demo=fehlt` – Admin, eingerichtet, ein Recht fehlt (Prüfliste unter „Einstellungen“ → „Einrichtung“).
+ *  - `?demo=bestand` – Admin, läuft schon, aber noch keine Auswahl gespeichert.
+ *  - `?demo=stoerung` – wie `demo`, aber ChurchTools fällt beim zweiten Rechte-Ziel einmal aus – „Erneut versuchen“ klappt.
  *  - `?demo=zuhoerer` – Mitglied, eingerichtet, die Übertragung **läuft**, nächster Termin aus dem Kalender. Der
  *    Player lädt die echte VDO.Ninja-Seite mit einer erfundenen StreamID – er wartet also („beginnt gleich“).
  *  - `?demo=aus` – wie `zuhoerer`, aber noch keine Übertragung.
@@ -14,6 +18,13 @@
 import { KATEGORIE_EINSTELLUNGEN, KATEGORIE_ZUGANG } from '@shared/gebetsabend/einrichten';
 import { neuerZugang, ZUGANG_DOKUMENT } from '@shared/gebetsabend/zugang';
 import { EINSTELLUNGEN_DOKUMENT } from '@shared/gebetsabend/einstellungen';
+import {
+  AUSWAHL_DOKUMENT,
+  RECHTE_TECHNIK,
+  RECHTE_ZUHOEREN,
+} from '@shared/gebetsabend/einrichtungSoll';
+import { DATEN_RECHT_SCHLUESSEL, type DatenRechteNummern } from '@shared/ct/rollenRechte';
+import type { RechtSoll } from '@shared/ct/einrichtung';
 import type { Dokumentart } from '@shared/ct/versionierterWert';
 
 /** Ein gespeichertes Dokument, wie `dokumentSpeichern` es schreibt (`@shared/ct/versionierterWert`). */
@@ -30,6 +41,26 @@ const MODUL = 30;
 const ZUGANG = 74;
 const EINSTELLUNGEN = 75;
 const KALENDER = 1;
+const GRUPPE = 7;
+const LEITER = 71;
+const MITARBEITER = 72;
+const MITGLIED = 1;
+
+/** Die Nummern der Rechte, wie ChurchTools sie bei den Definitionen nennt (hier erfunden). */
+const NUMMERN: DatenRechteNummern = {
+  modulSehen: 100,
+  kategorieSehen: 101,
+  datenSehen: 102,
+  datenAnlegen: 103,
+  datenAendern: 104,
+  datenLoeschen: 105,
+};
+
+interface Zeile {
+  authId: number;
+  dataId: number | null;
+  type: 'grant';
+}
 
 /** Der nächste Donnerstag, 19:30 Uhr deutscher Winterzeit (18:30 UTC). */
 function naechsterDonnerstag(): string {
@@ -42,7 +73,7 @@ export function demoStarten(fall: string): void {
   // ChurchTools gibt der Erweiterung einen Behälter mit fester Höhe (gemessen 07.10.2026); auf der nackten
   // Entwicklerseite übernimmt das `body`, sonst hätte die App die Höhe 0.
   document.body.style.cssText = 'margin: 0; height: 100vh;';
-  const eingerichtet = ['zuhoerer', 'aus', 'technik'].includes(fall);
+  const eingerichtet = ['zuhoerer', 'aus', 'technik', 'fehlt', 'bestand'].includes(fall);
   const kategorien: { id: number; shorty: string; name: string }[] = eingerichtet
     ? [
         { id: ZUGANG, shorty: KATEGORIE_ZUGANG.kuerzel, name: KATEGORIE_ZUGANG.name },
@@ -53,20 +84,44 @@ export function demoStarten(fall: string): void {
         },
       ]
     : [];
-  const admin = fall === '' || fall === 'technik';
+  const verwalter = ['', 'fehlt', 'bestand', 'stoerung'].includes(fall);
+  // Wer eine Ablage anlegt, bekommt ihre Rechte an der eigenen Person (gemessen) – darum schreiben auch die Admins.
+  const schreibt = verwalter || fall === 'technik';
   const rechte = () => ({
-    churchcore: {},
+    churchcore: verwalter ? { 'administer persons': true } : {},
     gebetsabend: {
       view: true,
-      'create custom category': admin,
+      'create custom category': verwalter || fall === 'technik' || fall === 'halb',
       'view custom data': kategorien.map((k) => k.id),
-      ...(fall === 'technik' && {
+      ...(schreibt && {
         'create custom data': [ZUGANG, EINSTELLUNGEN],
         'edit custom data': [ZUGANG, EINSTELLUNGEN],
         'delete custom data': [ZUGANG, EINSTELLUNGEN],
       }),
     },
   });
+  // Rechte je Ziel (`status:1`, `group_role:71`). Eingerichtet = alles gesetzt, bei `fehlt` eines weniger.
+  const zeilen = new Map<string, Zeile[]>();
+  const zeile = (r: RechtSoll): Zeile => ({
+    authId: NUMMERN[r.recht],
+    dataId:
+      r.kategorie === null
+        ? null
+        : r.kategorie === KATEGORIE_ZUGANG.kuerzel
+          ? ZUGANG
+          : EINSTELLUNGEN,
+    type: 'grant',
+  });
+  if (fall === 'fehlt' || fall === 'bestand') {
+    zeilen.set(`status:${MITGLIED}`, RECHTE_ZUHOEREN.map(zeile));
+    zeilen.set(`group_role:${LEITER}`, RECHTE_TECHNIK.map(zeile));
+    zeilen.set(
+      `group_role:${MITARBEITER}`,
+      RECHTE_TECHNIK.map(zeile).slice(0, fall === 'fehlt' ? -1 : undefined),
+    );
+  }
+  let stoerungen = fall === 'stoerung' ? 1 : 0;
+  const zieleBeschrieben = new Set<string>();
   const zugang = neuerZugang(true, new Date(Date.now() - 12 * 60_000).toISOString());
   // Die Werte der Kategorien – im Speicher, damit Starten, Beenden und Einstellungen in der Demo wirken.
   const werte = new Map<number, { id: number; dataCategoryId: number; value: string }[]>([
@@ -87,16 +142,33 @@ export function demoStarten(fall: string): void {
     ],
     [
       EINSTELLUNGEN,
-      [
-        {
-          id: 2,
-          dataCategoryId: EINSTELLUNGEN,
-          value: dokument(EINSTELLUNGEN_DOKUMENT, {
-            kalender: KALENDER,
-            suchwort: 'Gemeindeabend',
-          }),
-        },
-      ],
+      eingerichtet
+        ? [
+            {
+              id: 2,
+              dataCategoryId: EINSTELLUNGEN,
+              value: dokument(EINSTELLUNGEN_DOKUMENT, {
+                kalender: KALENDER,
+                suchwort: 'Gemeindeabend',
+              }),
+            },
+            ...(fall === 'fehlt'
+              ? [
+                  {
+                    id: 3,
+                    dataCategoryId: EINSTELLUNGEN,
+                    value: dokument(AUSWAHL_DOKUMENT, {
+                      status: [MITGLIED],
+                      gruppe: GRUPPE,
+                      rollen: [LEITER, MITARBEITER],
+                      weggelassen: [],
+                      fertig: true,
+                    }),
+                  },
+                ]
+              : []),
+          ]
+        : [],
     ],
   ]);
   let naechsteId = 10;
@@ -106,6 +178,13 @@ export function demoStarten(fall: string): void {
     Promise.resolve(
       new Response(JSON.stringify({ data: daten }), {
         status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+  const seite = (daten: unknown[]) =>
+    Promise.resolve(
+      new Response(JSON.stringify({ data: daten, meta: { pagination: { lastPage: 1 } } }), {
         headers: { 'Content-Type': 'application/json' },
       }),
     );
@@ -123,6 +202,71 @@ export function demoStarten(fall: string): void {
     if (pfad === '/info') return antwort({ shortName: 'Demo-Gemeinde' });
     if (pfad === '/config') return antwort({});
     if (pfad === '/permissions/global') return antwort(rechte());
+    if (pfad === '/permissions/definitions') {
+      const selections = [-1, ...kategorien.map((k) => k.id)].map((dataId) => ({ dataId }));
+      return antwort({
+        modules: [
+          {
+            key: 'gebetsabend',
+            permissions: Object.entries(DATEN_RECHT_SCHLUESSEL).map(([name, key]) => ({
+              key,
+              authId: NUMMERN[name as keyof DatenRechteNummern],
+              selections: name === 'modulSehen' ? [] : selections,
+            })),
+          },
+        ],
+      });
+    }
+    if (pfad === `/permissions/global/auths/${NUMMERN.modulSehen}/assignment-summary`) {
+      const mit = [...zeilen]
+        .filter(([, z]) => z.some((r) => r.authId === NUMMERN.modulSehen))
+        .map(([ziel]) => ziel.split(':'));
+      return antwort({
+        assignments: {
+          statuses: mit.filter(([a]) => a === 'status').map(([, id]) => ({ statusId: Number(id) })),
+          groupTypes: [],
+          groups: [
+            { groupRoleIds: mit.filter(([a]) => a === 'group_role').map(([, id]) => Number(id)) },
+          ],
+          persons: [],
+        },
+      });
+    }
+    const rechtePfad = /^\/permissions\/(status|group_role)\/(\d+)$/.exec(pfad);
+    if (rechtePfad) {
+      const ziel = `${rechtePfad[1]}:${rechtePfad[2]}`;
+      const liste = zeilen.get(ziel) ?? [];
+      if (method === 'PUT' && typeof init?.body === 'string') {
+        if (stoerungen > 0 && zieleBeschrieben.size > 0 && !zieleBeschrieben.has(ziel)) {
+          stoerungen--;
+          return antwort(null, 502);
+        }
+        zieleBeschrieben.add(ziel);
+        const r = JSON.parse(init.body) as { authId: number; dataId?: number[] };
+        for (const dataId of r.dataId ?? [null])
+          liste.push({ authId: r.authId, dataId, type: 'grant' });
+        zeilen.set(ziel, liste);
+        return antwort(null);
+      }
+      return antwort(liste);
+    }
+    if (pfad === '/statuses')
+      return antwort([
+        { id: MITGLIED, name: 'status.member', nameTranslated: 'Mitglied', isMember: true },
+        { id: 2, name: 'Freund', isMember: false },
+        { id: 3, name: 'Gast', isMember: false },
+      ]);
+    if (pfad === '/groups')
+      return seite([
+        { id: GRUPPE, name: 'Technik' },
+        { id: 8, name: 'Musik' },
+      ]);
+    if (/^\/groups\/\d+\/roles$/.test(pfad))
+      return antwort([
+        { id: LEITER, name: 'Leiter', isActive: true },
+        { id: MITARBEITER, name: 'Mitarbeiter', isActive: true },
+        { id: 73, name: 'Teilnehmer', isActive: true },
+      ]);
     if (pfad === '/custommodules') return antwort([{ id: MODUL, shorty: 'gebetsabend' }]);
     if (pfad === `/custommodules/${MODUL}/customdatacategories`) {
       if (method === 'POST' && typeof init?.body === 'string') {

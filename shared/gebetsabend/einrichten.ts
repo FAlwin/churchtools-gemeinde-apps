@@ -41,13 +41,19 @@ export function einrichtungAus(liste: readonly { id: number; shorty: string }[])
   };
 }
 
-export type EinrichtungsStand = 'fertig' | 'einrichten' | 'fehlt';
+export type EinrichtungsStand = 'fertig' | 'einrichten' | 'rechtFehlt' | 'fehlt';
 
 /**
- * Was die Seite zeigt: `fertig` (beide sichtbar), `einrichten` (fehlt etwas und man darf Kategorien anlegen) oder
- * `fehlt` (fehlt etwas, und man darf es nicht ändern – Hinweis an die Verwaltung).
+ * Was die Seite zeigt: `fertig` (beide sichtbar) – sonst `einrichten` (man darf Kategorien anlegen UND Berechtigungen
+ * verwalten), `rechtFehlt` (nur eines von beiden: die Seite sagt, welches) oder `fehlt` (keines – Hinweis an die
+ * Verwaltung).
  */
-export function einrichtungsStand(e: Einrichtung, darfAnlegen: boolean): EinrichtungsStand {
+export function einrichtungsStand(
+  e: Einrichtung,
+  darfAnlegen: boolean,
+  verwalten: boolean,
+): EinrichtungsStand {
   if (e.zugang !== null && e.einstellungen !== null) return 'fertig';
-  return darfAnlegen ? 'einrichten' : 'fehlt';
+  if (darfAnlegen && verwalten) return 'einrichten';
+  return darfAnlegen || verwalten ? 'rechtFehlt' : 'fehlt';
 }

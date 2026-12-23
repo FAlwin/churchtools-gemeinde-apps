@@ -3,7 +3,7 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { useLaden, type Ladestand } from '@ui/ct/useLaden';
-import { ctDaten } from '@ui/ct/verbindung';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import {
   einstellungenLesen,
   einstellungenSpeichern,
@@ -13,6 +13,8 @@ import { KATEGORIE_EINSTELLUNGEN } from '@shared/gebetsabend/einrichten';
 import type { Einstellungen } from '@shared/gebetsabend/einstellungen';
 import { speicherFehlerText } from '@shared/gebetsabend/technik';
 import { NUR_TECHNIK_EINSTELLUNGEN, port } from './speicher';
+import { ladeKalender, type Kalender } from './kalender';
+import { Pruefung } from './Pruefung';
 import type { Start } from './start';
 import styles from './EinstellungenFenster.module.scss';
 
@@ -23,11 +25,10 @@ interface Props {
   /** Nach dem Speichern – der Termin lädt neu. */
   onGespeichert: () => void;
   onSchliessen: () => void;
-}
-
-interface Kalender {
-  id: number;
-  name: string;
+  /** Den Assistenten öffnen (nur mit „Berechtigungen verwalten“). */
+  onAssistent: (schritt: number | null) => void;
+  /** Womit das Fenster aufgeht – nach dem Assistenten wieder mit der Prüfliste. */
+  anfang?: 'formular' | 'pruefung';
 }
 
 type Laden =
@@ -35,18 +36,11 @@ type Laden =
   | { art: 'fehler'; text: string }
   | { art: 'da'; version: number | null; inhalt: Einstellungen; kalender: Kalender[] };
 
-/** `/calendars` – nur, was die angemeldete Person sehen darf (G0-4). Unbrauchbare Einträge fallen weg. */
-function kalenderAus(roh: unknown): Kalender[] {
-  return (Array.isArray(roh) ? roh : []).flatMap((k: { id?: unknown; name?: unknown }) =>
-    typeof k?.id === 'number' && typeof k.name === 'string' ? [{ id: k.id, name: k.name }] : [],
-  );
-}
-
 /** Was das Fenster nach dem Laden zeigt – Fehler der Ablage mit ihrem eigenen Text. */
-function ladenAus(s: Ladestand<[StandLesen<Einstellungen>, unknown]>): Laden {
+function ladenAus(s: Ladestand<[StandLesen<Einstellungen>, Kalender[]]>): Laden {
   if (s.art === 'fehler') return { art: 'fehler', text: s.fehler.text };
   if (s.art !== 'fertig') return { art: 'laedt' };
-  const [l, roh] = s.daten;
+  const [l, kalender] = s.daten;
   if (!l.ok)
     return {
       art: 'fehler',
@@ -56,7 +50,7 @@ function ladenAus(s: Ladestand<[StandLesen<Einstellungen>, unknown]>): Laden {
     art: 'da',
     version: l.stand.version,
     inhalt: l.stand.inhalt,
-    kalender: kalenderAus(roh),
+    kalender,
   };
 }
 
@@ -65,15 +59,23 @@ function ladenAus(s: Ladestand<[StandLesen<Einstellungen>, unknown]>): Laden {
  * kommt und an welchem Wort im Titel er erkannt wird. Nur für die Technik. Gespeichert mit Version und Nachlesen
  * (`@shared/gebetsabend/ablage`); hat inzwischen ein anderer gespeichert, wird nichts überschrieben.
  */
-export function EinstellungenFenster({ start, kategorie, onGespeichert, onSchliessen }: Props) {
+export function EinstellungenFenster({
+  start,
+  kategorie,
+  onGespeichert,
+  onSchliessen,
+  onAssistent,
+  anfang = 'formular',
+}: Props) {
+  const aendern = start.einstellungenAendern;
+  const [seite, setSeite] = useState(anfang);
   const geladen = ladenAus(
     useLaden(
       () =>
-        Promise.all([
-          einstellungenLesen(port, start.modul, kategorie),
-          ctDaten<unknown>('/calendars'),
-        ]),
-      [start.modul, kategorie],
+        aendern
+          ? Promise.all([einstellungenLesen(port, start.modul, kategorie), ladeKalender()])
+          : null,
+      [start.modul, kategorie, aendern],
     ).stand,
   );
   /** Im Fenster geändert – bis dahin gilt, was geladen wurde. */
@@ -120,24 +122,31 @@ export function EinstellungenFenster({ start, kategorie, onGespeichert, onSchlie
     }
   };
 
+  const pruefung = seite === 'pruefung';
+  const formular = !pruefung && aendern;
   return (
     <Sheet
-      title="Einstellungen"
+      title={pruefung ? 'Einrichtung' : 'Einstellungen'}
       onClose={onSchliessen}
       beschaeftigt={arbeitet}
+      mittel={pruefung}
+      zurueck={pruefung ? () => setSeite('formular') : undefined}
       knoepfe={
-        <FensterKnopf disabled={arbeitet || laden.art !== 'da'} onClick={() => void speichern()}>
-          {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
-        </FensterKnopf>
+        formular ? (
+          <FensterKnopf disabled={arbeitet || laden.art !== 'da'} onClick={() => void speichern()}>
+            {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
+          </FensterKnopf>
+        ) : null
       }
     >
-      {laden.art === 'laedt' && <p className={styles.leise}>Wird geladen …</p>}
-      {laden.art === 'fehler' && (
+      {pruefung && <Pruefung start={start} onAssistent={onAssistent} />}
+      {formular && laden.art === 'laedt' && <p className={styles.leise}>Wird geladen …</p>}
+      {formular && laden.art === 'fehler' && (
         <p className={styles.fehler} role="alert">
           {laden.text}
         </p>
       )}
-      {laden.art === 'da' && (
+      {formular && laden.art === 'da' && (
         <div className={styles.felder}>
           <label htmlFor={kalenderId}>Kalender der Übertragungen</label>
           <select
@@ -173,10 +182,18 @@ export function EinstellungenFenster({ start, kategorie, onGespeichert, onSchlie
           </p>
         </div>
       )}
-      {problem && (
+      {formular && problem && (
         <p className={styles.fehler} role="alert">
           {problem}
         </p>
+      )}
+      {!pruefung && start.verwalten && (
+        <KlickZeile className={styles.zeile} pfeil="weiter" onClick={() => setSeite('pruefung')}>
+          <span>
+            Einrichtung
+            <small>Ablagen und Rechte in ChurchTools</small>
+          </span>
+        </KlickZeile>
       )}
     </Sheet>
   );

@@ -28,6 +28,8 @@ const START: Start = {
   darfAnlegen: false,
   technik: true,
   einstellungenAendern: true,
+  verwalten: false,
+  auswahl: null,
 };
 
 /** Geprüft wird mit erzeugten Zugängen, nicht mit abgeschriebenen Werten. */

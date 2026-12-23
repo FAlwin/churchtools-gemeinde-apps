@@ -36,15 +36,42 @@ mit Fingerabdruck – unten auf der Seite steht die Version, daran erkennt man, 
 
 ## Einrichten
 
-Einmal, von jemandem mit dem Recht **„Kategorien erstellen“** bei der Erweiterung (z. B. ein Admin): die Erweiterung
-öffnen → **Einrichten**. Dabei entstehen zwei Kategorien im Speicher der Erweiterung:
+Die Erweiterung führt dich durch. Du brauchst dafür in ChurchTools **zwei Rechte**: **„Kategorien erstellen“** bei der
+Erweiterung und **„Berechtigungen verwalten“**. Fehlt eines, sagt die Seite, welches.
+
+1. Die Erweiterung öffnen und **Einrichten** tippen.
+2. **Wer darf zuhören?** Einen oder mehrere Status wählen. „Mitglied“ ist vorbelegt.
+3. **Wer startet die Übertragung?** Eine Gruppe wählen und die Rollen darin.
+4. **Wann wird übertragen?** Den Kalender wählen und, wenn du magst, ein Wort im Titel. Beides geht auch später.
+5. **Das ändert sich in ChurchTools:** Hier steht jede Änderung. **Genau** zeigt die einzelnen Rechte. Was du
+   nicht möchtest, wählst du ab. Bis hierher ist nichts gespeichert.
+6. **Einrichten** tippen. Nach jedem Schritt sieht die Erweiterung in ChurchTools nach, ob er angekommen ist.
+
+Dabei entstehen zwei Kategorien im Speicher der Erweiterung:
 
 - **„Gemeinde-Stream: Zugang“** (Kürzel `zugang`) – Zugangsdaten der laufenden Übertragung (wechseln bei jedem Start).
-- **„Gemeinde-Stream: Einstellungen“** (Kürzel `einstellungen`) – der Kalender der Übertragungen.
+- **„Gemeinde-Stream: Einstellungen“** (Kürzel `einstellungen`) – der Kalender der Übertragungen und deine Auswahl aus dem
+  Assistenten.
 
 Bei Installationen vor dem 14.12.2026 heißen die Kategorien noch „Gebetsabend: …“ – das ist nur der Anzeigename, die Kürzel sind gleich geblieben; es funktioniert alles weiter.
 
-Erst danach lassen sich die Rechte auf diese Kategorien vergeben (vorher stehen sie nicht zur Auswahl).
+**Was der Assistent nie tut:** Er setzt kein Recht ohne deinen Klick, und er nimmt keines weg. Wählst du später einen Status
+oder eine Rolle ab, bleiben die Rechte in ChurchTools bestehen – wegnehmen kannst du sie nur dort.
+
+**Unterbrochen?** Antwortet ChurchTools mittendrin nicht, bleibt gespeichert, was einen Haken hat. „Erneut versuchen“ oder später
+„Weiter einrichten“ macht am offenen Punkt weiter; doppelt angelegt wird nichts.
+
+### Später nachsehen, ob noch alles stimmt
+
+**Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen und Rechte und sagt genau, welches Recht wo
+fehlt. **Beheben …** ergänzt es, wieder mit Vorschau. **„Nicht prüfbar“** heißt: ChurchTools hat gerade nicht geantwortet oder
+zeigt dir nicht alles – dann wird auch nichts geändert.
+
+Läuft der Gemeinde-Stream bei euch schon, weil ihr die Rechte von Hand vergeben habt, ändert sich nichts. Unter
+**Einrichtung** legst du einmal eure Auswahl fest, danach kann die Erweiterung auch dort prüfen.
+
+Von Hand geht es weiterhin: Alle Rechte stehen unten in der Tabelle. Die Rechte auf die beiden Kategorien lassen sich erst
+vergeben, wenn es die Kategorien gibt.
 
 ## Zuhören
 
@@ -111,8 +138,8 @@ Organigramm). Ein Eintrag aus G2 (ohne Version, nur in der Test-Instanz) gilt al
 ## Rechte
 
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit deren Sitzung.
-Vergeben werden die Rechte unter **Administration → Berechtigungen**: für die Zuhörer über den **Status** (z. B.
-„Mitglied“), für die Technik über die **Technik-Gruppe**. **Diese Tabelle ist die eine Stelle für alle Rechte des
+Vergeben werden sie vom Assistenten (siehe „Einrichten“) oder von Hand unter **Administration → Berechtigungen**: für die
+Zuhörer über den **Status** (z. B. „Mitglied“), für die Technik über die **Technik-Gruppe**. **Diese Tabelle ist die eine Stelle für alle Rechte des
 Gemeinde-Streams**; braucht eine neue Funktion ein Recht, kommt es hier dazu.
 
 | Recht                                                                      | Zuhörer (z. B. Status „Mitglied“) |         Technik-Gruppe          |
@@ -151,13 +178,17 @@ verriete vdo.ninja sonst die Adresse eurer Gemeinde. Siehe
 - Regeln (ohne Oberfläche, getestet): `shared/gebetsabend/` – `zugang.ts` (StreamID/Passwort, nur Buchstaben und
   Ziffern), `links.ts` (Sender- und Zuhörer-Adresse, eine Stelle), `zustand.ts` (Player-Zustand aus den
   VDO.Ninja-Meldungen; `istVdoMeldung` nimmt nur Nachrichten aus dem eigenen iframe von `https://vdo.ninja` an),
-  `einrichten.ts` (Kategorien, Stand der Einrichtung), `einstellungen.ts` (Kalender, Suchwort), `termin.ts` (nächster
+  `einrichten.ts` (Kategorien, Stand der Einrichtung), `einrichtungSoll.ts` (Rechte als Daten und die Auswahl aus dem
+  Assistenten; der Test vergleicht sie mit der Tabelle oben – **neues Recht: an beiden Stellen**), `einstellungen.ts` (Kalender, Suchwort), `termin.ts` (nächster
   Termin), `zuhoeren.ts` (Texte, Nachfragen, „neu laden / beendet“), `ablage.ts` (Zugang und Einstellungen als Dokument
   mit Version über `@shared/ct/versionierterWert`), `technik.ts` (Technik-Stand „aus / hier / woanders“, wann der Sender
   aufhört, Texte), `werHoert.ts` („Wer hört zu?“ aus den Meldungen des Sender-iframes: je Verbindung, angezeigt je
   Person).
 - Erweiterung: `gebetsabend/` (`npm run dev -w gebetsabend`, dann `http://localhost:5193/ccm/gebetsabend/?demo`;
-  Fälle `?demo=zuhoerer`, `?demo=aus`, `?demo=technik`, `?demo=mitglied`, `?demo=fehler`).
+  Fälle `?demo=zuhoerer`, `?demo=aus`, `?demo=technik`, `?demo=mitglied`, `?demo=fehler`;
+  Einrichtung: `?demo=halb`, `?demo=fehlt`, `?demo=bestand`, `?demo=stoerung`).
+- Der Assistent ist ein gemeinsamer Baustein für alle Erweiterungen: Regeln in `shared/ct/einrichtung.ts`, Fenster und
+  Prüfliste in `ui/einrichtung/`.
 - Messungen: `gebetsabend-planung/s0-messung.md` (S0, S0b, G0 – Einbettung, Rechte, VDO.Ninja-Parameter und
   -Meldungen).
 - Release: Tag `gebetsabend-vX.Y.Z` (Workflow `gebetsabend-release.yml`, immer `make_latest: false`).

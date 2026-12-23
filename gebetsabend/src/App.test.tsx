@@ -23,6 +23,8 @@ const start = (teil: Partial<Start> = {}): Start => ({
   darfAnlegen: false,
   technik: false,
   einstellungenAendern: false,
+  verwalten: false,
+  auswahl: null,
   ...teil,
 });
 

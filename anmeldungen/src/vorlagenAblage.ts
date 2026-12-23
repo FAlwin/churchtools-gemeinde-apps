@@ -23,7 +23,8 @@ import {
   type VorlagenPlaetze,
 } from '@shared/anmeldung/vorlagenAblage';
 import { kategorieSuchen } from '@shared/ct/modulDaten';
-import { darfBerechtigungenVerwalten, uebersetzt } from './nachweise';
+import { uebersetzt } from '@ui/einrichtung/meldung';
+import { darfBerechtigungenVerwalten } from './nachweise';
 import { gemerkt } from './gemerkt';
 
 const WER = 'Die Erweiterung „Anmeldungen“';

@@ -50,7 +50,7 @@ import {
   type MitgliedRoh,
 } from './einrichten';
 import { einladungGruppeMerken, gemeindeEinstellungen } from './gemeinde';
-import { uebersetzt } from './nachweise';
+import { uebersetzt } from '@ui/einrichtung/meldung';
 
 const json = (body: unknown) => JSON.stringify(body);
 

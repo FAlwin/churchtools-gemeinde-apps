@@ -5,11 +5,10 @@
  * Leinwand in Rollen-Koordinaten, die beim Start aus den KERNEN der A4-Seiten zusammengesetzt wird. Jede Änderung geht von hier zurück auf die A4-Seiten – Kern für Kern (die
  * Lücken bleiben unberührt; sie liegen auf der Rolle über dem nächsten Teil). Nur das Lasso holt
  * Lücken-Striche ausdrücklich in den Entwurf (`lueckenStricheHolen`, #615). Gespeichert wird wie beim Blättern: im Gerät
- * (`lokalSchreiben`) und zum Konto (`pushField`). **Texte** gehen seit OSN N4b nicht mehr über den Entwurf, sondern
+ * (`lokalSchreiben`) und zum Konto (`pushField`), beides über `stricheSchreiben` samt Lage (OSN N7). **Texte** gehen seit OSN N4b nicht mehr über den Entwurf, sondern
  * über die Umleitung von `usePageDraw` (`rollenNotizen.ts`).
  */
-import { pushField } from '../services/annotations';
-import { lokalSchreiben } from './lokalSpeicher';
+import { stricheSchreiben, type SatzMitLage } from '../services/annotations';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
 import { hatInhalt, lassoPfad, pixelRahmen, type Punkt } from './lasso';
 import { kerneAufSeite, stricheAufRolle, type Streifen } from '@ui/lied/rollenAbbildung';
@@ -70,6 +69,8 @@ export async function stricheZurueck(
   rollenHoehe: number,
   eigene: (string | null)[],
   liste: Streifen[],
+  /** Der A4-Satz, aus dem die Rolle umgerechnet ist (OSN N7) – die A4-Seiten stehen danach in ihm. */
+  inSatz: SatzMitLage | null,
 ): Promise<void> {
   let quelle: CanvasImageSource & { width: number; height: number };
   const bild = await bildLaden(rolle);
@@ -90,9 +91,7 @@ export async function stricheZurueck(
     if (!ctx) return;
     if (vorher) ctx.drawImage(vorher, 0, 0, c.width, c.height);
     kerneAufSeite(ctx, quelle, liste, seite, c.width);
-    const daten = c.toDataURL('image/png', 0.7);
-    lokalSchreiben(key, daten);
-    pushField(key, 'strokes', daten);
+    stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz);
   });
 }
 
@@ -109,6 +108,8 @@ export async function lueckenStricheHolen(
   form: Punkt[],
   eigene: (string | null)[],
   liste: Streifen[],
+  /** Der A4-Satz der Rolle (OSN N7), wie bei `stricheZurueck`. */
+  inSatz: SatzMitLage | null,
 ): Promise<boolean> {
   const W = leinwand.width;
   const H = leinwand.height;
@@ -175,9 +176,7 @@ export async function lueckenStricheHolen(
     }
     if (!geaendert) return;
     geholt = true;
-    const daten = a4.toDataURL('image/png', 0.7);
-    lokalSchreiben(key, daten);
-    pushField(key, 'strokes', daten);
+    stricheSchreiben(key, a4.toDataURL('image/png', 0.7), inSatz);
   });
   return geholt;
 }

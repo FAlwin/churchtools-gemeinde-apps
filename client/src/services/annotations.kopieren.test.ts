@@ -151,6 +151,8 @@ describe('anmerkungenKopieren', () => {
     );
     expect(JSON.parse(String((puts[0][1] as RequestInit).body))).toEqual({
       strokes: 'IHRE',
+      // OSN N7: Kopierte Striche stehen in einem unbekannten Satz – eine alte Lage darf nicht stehen bleiben.
+      strichLage: null,
       texts: [],
     });
   });

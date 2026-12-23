@@ -21,21 +21,30 @@ import { onAppHidden } from './appHidden';
 import { erstelleSchreibSchlange } from './schreibSchlange';
 import {
   ANNO_DRAW_NS,
+  ANNO_LAGE_NS,
   ANNO_ZOOM_NS,
   ANNO_KEY_RE,
   normalizeAnnoKey as normalizeKey,
   songIdOfAnnoKey,
 } from '@shared/keys/index';
-import type { AnnotationText, GespeicherterZoom, PageAnnotation } from '@shared/types/index';
+import type {
+  AnnotationText,
+  GespeicherterZoom,
+  PageAnnotation,
+  StrichLage,
+} from '@shared/types/index';
 import { jsonOderNull, lokalSchreiben } from '../utils/lokalSpeicher';
 import { ohneTextSuffix, textSchluessel } from '../utils/annotationKeys';
 import { versionKopien } from '../utils/versionMigration';
 import { mergeStrokes, stricheEinpassen } from '../utils/strokes';
 import { einpassMass, textEinpassen } from '../utils/anmerkungenUebernehmen';
+import { lageFuerBild, strichLageAus } from '@ui/lied/strichLage';
+import type { Satzplan } from '@ui/lied/rollenAbbildung';
 
 // Namensräume und Grammatik aus @shared/keys – EINZIGE Quelle für Client und Server (#250).
 const DRAW = ANNO_DRAW_NS;
 const ZOOM = ANNO_ZOOM_NS;
+const LAGE = ANNO_LAGE_NS;
 const MIGRATED_FLAG = 'worship_anno_migrated_v1';
 // Die Grammatik liegt in @shared/keys (#250) – hier nur re-exportiert, damit Bestandsimporte
 // (`services/annotations`.KEY_RE) weiter funktionieren.
@@ -81,7 +90,7 @@ export function resetSync(): void {
 
 /** localStorage-Key → Server-Eintrags-Schlüssel (song<id>_v<version>_<seite>). */
 function serverKeyOf(lsKey: string): string {
-  return ohneTextSuffix(lsKey.replace(DRAW, '').replace(ZOOM, ''));
+  return ohneTextSuffix(lsKey.replace(DRAW, '').replace(ZOOM, '').replace(LAGE, ''));
 }
 
 // ── Pull: Server → localStorage ──────────────────────────────
@@ -103,11 +112,13 @@ export async function pullAnnotations(songIds: number[]): Promise<void> {
       else localStorage.removeItem(textSchluessel(DRAW + key));
       if (a.zoom) lokalSchreiben(ZOOM + key, JSON.stringify(a.zoom));
       else localStorage.removeItem(ZOOM + key);
+      if (a.strichLage) lokalSchreiben(LAGE + key, JSON.stringify(a.strichLage));
+      else localStorage.removeItem(LAGE + key);
     }
     // Ganz geleerte Seiten (anderes Gerät, Erweiterung) auch hier entfernen – Regel und Schutz dort.
     verwaisteEntfernen({
       kontoSchluessel: (ls) =>
-        ls.startsWith(DRAW) || ls.startsWith(ZOOM) ? serverKeyOf(ls) : null,
+        ls.startsWith(DRAW) || ls.startsWith(ZOOM) || ls.startsWith(LAGE) ? serverKeyOf(ls) : null,
       liedVon: songIdOfAnnoKey,
       songIds,
       aufDemKonto: (key) => key in data,
@@ -146,6 +157,8 @@ function annotationFromStorage(key: string): PageAnnotation | null {
   if (texts && texts.length) out.texts = texts;
   const zoom = jsonOderNull<GespeicherterZoom>(localStorage.getItem(ZOOM + key));
   if (zoom) out.zoom = zoom;
+  const lage = jsonOderNull<StrichLage>(localStorage.getItem(LAGE + key));
+  if (lage) out.strichLage = lage;
   return Object.keys(out).length > 0 ? out : null;
 }
 
@@ -291,7 +304,7 @@ export function anmerkungenMitnehmen(songId: number, alt: string, neu: string): 
     if (k) vorhanden.push(k);
   }
   const eigene = versionKopien(vorhanden, songId, alt, neu).filter(
-    ({ von }) => von.startsWith(DRAW) || von.startsWith(ZOOM),
+    ({ von }) => von.startsWith(DRAW) || von.startsWith(ZOOM) || von.startsWith(LAGE),
   );
   const seiten = new Set<string>();
   for (const { von, nach } of eigene) {
@@ -376,10 +389,68 @@ export async function anmerkungenKopieren(
   };
 }
 
+// ── Striche samt Lage (OSN N7 – „Striche am Teil“) ──────────────────────────
+/** In welchem Satz ein Strich-Bild gerade steht: der A4-Satzplan des Lieds und sein Lage-Stempel. */
+export interface SatzMitLage {
+  satz: Satzplan;
+  lage: string;
+}
+
+/** Der Gerätespeicher-Schlüssel der Lage zu einem Strich-Schlüssel – nur für die EIGENEN Striche (`DRAW`). */
+function lageSchluessel(drawKey: string): string | null {
+  return drawKey.startsWith(DRAW) ? LAGE + drawKey.slice(DRAW.length) : null;
+}
+
+/**
+ * **Striche einer Seite schreiben – Bild und Lage zusammen** (OSN N7). Die EINE Stelle für jedes Strich-Speichern
+ * (Blättern, Rolle, Übernehmen): Ein Bild, das ohne seine Lage geschrieben würde, behielte die alte – die passt dann
+ * zwar nicht mehr (Abdruck), aber eine dritte Stelle, die das vergisst, soll es gar nicht erst geben.
+ * `inSatz` = der Satz, in dem das Bild gerade steht; `null` = unbekannt (die Seite gilt dann als Altbestand).
+ * Gerätespeicher wirft nie (#457).
+ */
+export function stricheSchreiben(
+  drawKey: string,
+  bild: string | null,
+  inSatz: SatzMitLage | null,
+  push: (lsKey: string, field: 'strokes' | 'strichLage', value: unknown) => void = pushField,
+): void {
+  lokalSchreiben(drawKey, bild);
+  push(drawKey, 'strokes', bild);
+  const lk = lageSchluessel(drawKey);
+  if (!lk) return;
+  const lage = bild && inSatz ? strichLageAus(inSatz.satz, inSatz.lage, bild) : null;
+  lokalSchreiben(lk, lage ? JSON.stringify(lage) : null);
+  push(drawKey, 'strichLage', lage);
+}
+
+/** Die Lage, die für die Striche dieser Seite gilt – `null` bei Altbestand oder wenn sie nicht zum Bild passt. */
+export function strichLageLesen(drawKey: string): StrichLage | null {
+  const lk = lageSchluessel(drawKey);
+  if (!lk) return null;
+  return lageFuerBild(
+    jsonOderNull<StrichLage>(localStorage.getItem(lk)),
+    localStorage.getItem(drawKey),
+  );
+}
+
+/**
+ * **Festmachen vor dem Umstellen** (OSN N7, wie die Texte in N3): Striche ohne gültige Lage bekommen die Lage, in der
+ * sie gerade zu sehen sind. Nur das Feld wird geschrieben, das Bild bleibt unangetastet. Gibt zurück, ob geschrieben wurde.
+ */
+export function stricheFestmachen(drawKey: string, inSatz: SatzMitLage): boolean {
+  const lk = lageSchluessel(drawKey);
+  const bild = localStorage.getItem(drawKey);
+  if (!lk || !bild || strichLageLesen(drawKey)) return false;
+  const lage = strichLageAus(inSatz.satz, inSatz.lage, bild);
+  lokalSchreiben(lk, JSON.stringify(lage));
+  pushField(drawKey, 'strichLage', lage);
+  return true;
+}
+
 /** Striche und Texte einer Seite schreiben – ins Gerät (wirft nie, #457) und zum Konto. */
 function seiteSchreiben(key: string, striche: string | null, texte: AnnotationText[]): void {
-  lokalSchreiben(key, striche);
-  pushField(key, 'strokes', striche);
+  // Kopierte oder eingepasste Striche: In welchem Satz sie jetzt stehen, ist hier nicht bekannt (N7d).
+  stricheSchreiben(key, striche, null);
   lokalSchreiben(textSchluessel(key), texte.length ? JSON.stringify(texte) : null);
   pushField(key, 'texts', texte);
 }

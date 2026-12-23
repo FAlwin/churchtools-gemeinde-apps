@@ -37,6 +37,7 @@ import {
   type GesehenerStand,
   type GespeicherterZoom,
   type PageAnnotation,
+  type StrichLage,
 } from '../types/index';
 
 /** Der Anschluss an ChurchTools – Browser (Erweiterung) oder Server (Sitzung der Person). */
@@ -166,7 +167,9 @@ export function mische(a: DatenDatei, b: DatenDatei): DatenDatei {
 
 const textFeld = (key: string) => `anno:${key}:texts`;
 const zoomFeld = (key: string) => `anno:${key}:zoom`;
-const ANNO_FELD_RE = /^anno:(.+):(texts|zoom)$/;
+/** In welchem Satz die Striche der Seite gemalt wurden (OSN N7, `StrichLage`). */
+const lageFeld = (key: string) => `anno:${key}:lage`;
+const ANNO_FELD_RE = /^anno:(.+):(texts|zoom|lage)$/;
 const einstFeld = (key: string) => `einst:${key}`;
 const gesehenFeld = (eventId: number) => `gesehen:${eventId}`;
 
@@ -495,6 +498,7 @@ export function erstellePersonenAblage(
       const song = songIdOfAnnoKey(m[1]);
       if (song === null || !ids.has(song)) continue;
       if (m[2] === 'texts') seite(m[1]).texts = f.w as AnnotationText[];
+      else if (m[2] === 'lage') seite(m[1]).strichLage = f.w as StrichLage;
       else seite(m[1]).zoom = f.w as GespeicherterZoom;
     }
     return out;
@@ -579,6 +583,7 @@ export function erstellePersonenAblage(
         const felder: Record<string, unknown> = {};
         if ('texts' in teil) felder[textFeld(key)] = teil.texts?.length ? teil.texts : null;
         if ('zoom' in teil) felder[zoomFeld(key)] = teil.zoom ?? null;
+        if ('strichLage' in teil) felder[lageFeld(key)] = teil.strichLage ?? null;
         if (Object.keys(felder).length > 0) await schreibeFelder(p, felder);
       });
     },

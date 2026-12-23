@@ -14,7 +14,13 @@ import { useLatestRef } from '../hooks/useLatestRef';
 import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
 import { verteilen, verteilenAufRolle } from '../utils/teilNotizen';
-import { festmachenAuf, fremdeTexte, textQuellen, type NotizLage } from '../utils/teilQuellen';
+import {
+  festmachenAuf,
+  fremdeTexte,
+  stricheFestmachenAuf,
+  textQuellen,
+  type NotizLage,
+} from '../utils/teilQuellen';
 import { texteAendern } from '../utils/texteSchreiben';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import { seiteInDerMitte, type ScrollPosition } from '../utils/scrollPosition';
@@ -160,6 +166,8 @@ export function ScrollDeck({
     pages.forEach((_, p) => {
       const nl = notizLageFor(p);
       if (nl?.songId !== songId) return;
+      // Striche (OSN N7): nur die Lage, das Bild bleibt – kein Neuzeichnen nötig.
+      stricheFestmachenAuf(nl);
       for (let i = 0; i < nl.ziel.satz.seiten; i++)
         festmachenAuf(nl, i, (key, f) => {
           geschrieben = texteAendern(key, f) || geschrieben;

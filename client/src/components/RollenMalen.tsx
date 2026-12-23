@@ -132,6 +132,7 @@ export function RollenMalen({
     hoehePx,
     hoeheMm,
     onGespeichert,
+    basis,
     jetzt: () => stricheJetzt(),
   });
   function stricheJetzt() {
@@ -141,7 +142,9 @@ export function RollenMalen({
     offeneStriche.current = null;
     const l = live.current;
     if (!offen || !l.liste) return;
-    void stricheZurueck(offen.wert, l.breitePx, l.hoehePx, l.eigene, l.liste).then(l.onGespeichert);
+    void stricheZurueck(offen.wert, l.breitePx, l.hoehePx, l.eigene, l.liste, l.basis).then(
+      l.onGespeichert,
+    );
   }
   // Beim Verlassen (Stift aus, andere Rolle, App in den Hintergrund) nichts liegen lassen. Aufgerufen wird
   // die NEUESTE Fassung – sie kennt die aktuellen Schlüssel; deshalb über `live`, nicht über den Abschluss.
@@ -157,11 +160,12 @@ export function RollenMalen({
     };
   }, [live]);
 
-  function speichern(_key: string, feld: 'strokes' | 'texts', wert: unknown) {
+  function speichern(_key: string, feld: 'strokes' | 'texts' | 'strichLage', wert: unknown) {
     const l = live.current;
     if (!l.liste) return;
-    // Texte schreibt bei der Rolle nur die Umleitung – der Entwurf hat keine.
-    if (feld === 'texts') return;
+    // Texte schreibt bei der Rolle nur die Umleitung – der Entwurf hat keine. Die Lage der Striche schreibt
+    // `stricheZurueck` je A4-Seite (OSN N7); der Entwurf selbst hat keine.
+    if (feld !== 'strokes') return;
     offeneStriche.current = { wert: (wert as string | null) ?? null };
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(stricheJetzt, SPEICHERN_NACH_MS);
@@ -242,7 +246,7 @@ export function RollenMalen({
   async function lueckenHolen(form: Punkt[]): Promise<Dazugeholt> {
     const c = annoRef.current;
     if (!c || !liste) return { texte: [], striche: false };
-    const striche = await lueckenStricheHolen(c, form, eigene, liste);
+    const striche = await lueckenStricheHolen(c, form, eigene, liste, basis);
     if (striche) onGespeichert();
     return { texte: [], striche };
   }

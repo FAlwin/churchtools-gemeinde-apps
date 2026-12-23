@@ -15,6 +15,9 @@ import type {
   AnnotationText,
   GespeicherterZoom,
   PageAnnotation,
+  SatzStueck,
+  StrichLage,
+  StrichSatz,
   TeilAnker,
 } from '@shared/types/index';
 import { ANNO_KEY_RE } from '@shared/keys/index';
@@ -58,9 +61,37 @@ const zoomSchema = z.object({
   fy: z.number().optional(),
 });
 
+/** Ein Stück des A4-Satzes, in dem Striche gemalt wurden (OSN N7). */
+const satzStueckSchema = z.object({
+  teil: z.number().int().min(0),
+  original: z.number().int().min(0),
+  vorkommen: z.number().int().min(0),
+  seite: z.number().int().min(0),
+  spalte: z.number().int().min(0),
+  x: z.number(),
+  y0: z.number(),
+  y1: z.number(),
+  imTeil: z.number(),
+});
+
+const strichSatzSchema = z.object({
+  stuecke: z.array(satzStueckSchema).max(1000),
+  kopfEnde: z.number(),
+  spalten: z.number().int().min(1).max(4),
+  seiten: z.number().int().min(0).max(200),
+});
+
+/** In welchem Satz die Striche einer Seite gemalt wurden (OSN N7). */
+const strichLageSchema = z.object({
+  lage: z.string().max(40),
+  satz: strichSatzSchema,
+  abdruck: z.string().max(40),
+});
+
 const annoSchema = z.object({
   // PNG-DataURL der Striche – Obergrenze als Missbrauchs-Bremse (eine Seite).
   strokes: z.string().max(6_000_000).nullable().optional(),
+  strichLage: strichLageSchema.nullable().optional(),
   texts: z.array(textSchema).max(500).optional(),
   zoom: zoomSchema.nullable().optional(),
 });
@@ -89,6 +120,13 @@ void _zoomSchluessel;
 // Der Teil-Anker (OSN) ist wieder verschachtelt und optional – eigene Zeile, sonst ginge `anker` still verloren.
 const _ankerSchluessel: GleicheSchluessel<TeilAnker, z.infer<typeof ankerSchema>> = true;
 void _ankerSchluessel;
+// Die Lage der Striche (OSN N7): drei Ebenen tief – je eine Zeile, sonst ginge ein neues Feld still verloren.
+const _lageSchluessel: GleicheSchluessel<StrichLage, z.infer<typeof strichLageSchema>> = true;
+const _satzSchluessel: GleicheSchluessel<StrichSatz, z.infer<typeof strichSatzSchema>> = true;
+const _stueckSchluessel: GleicheSchluessel<SatzStueck, z.infer<typeof satzStueckSchema>> = true;
+void _lageSchluessel;
+void _satzSchluessel;
+void _stueckSchluessel;
 
 // Die Schlüsselform kommt aus @shared/keys (#250) – dieselbe Konstante wie im Client. Vorher stand
 // dieselbe Regex hier wortgleich ein zweites Mal; wäre eine der beiden gedriftet, hätte der Server
@@ -115,6 +153,11 @@ export async function putAnnotation(req: Request, res: Response): Promise<void> 
 export async function deleteAnnotation(req: Request, res: Response): Promise<void> {
   const userId = await myUserId(req);
   const key = keySchema.parse(req.params.key);
-  await anmerkungSchreiben(ctCookie(req), userId, key, { strokes: null, texts: [], zoom: null });
+  await anmerkungSchreiben(ctCookie(req), userId, key, {
+    strokes: null,
+    strichLage: null,
+    texts: [],
+    zoom: null,
+  });
   res.json({ ok: true });
 }

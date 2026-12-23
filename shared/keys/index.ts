@@ -25,6 +25,8 @@
 export const ANNO_DRAW_NS = 'worship_docdraw_';
 /** Zoom-Ausschnitte. */
 export const ANNO_ZOOM_NS = 'worship_doczoom_';
+/** In welchem Satz die Striche einer Seite gemalt wurden (OSN N7, `StrichLage` als JSON). */
+export const ANNO_LAGE_NS = 'worship_doclage_';
 
 // ── Ebene + Seite (das, was auch der Server sieht) ───────────────────────────
 /**

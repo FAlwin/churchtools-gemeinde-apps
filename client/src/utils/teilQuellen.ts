@@ -1,5 +1,6 @@
 import type { AnnotationText } from '@shared/types/index';
 import { readPageTexts, textSchluessel } from './annotationKeys';
+import { stricheFestmachen } from '../services/annotations';
 import {
   festmachen,
   verteilen,
@@ -78,6 +79,20 @@ export function festmachenAuf(
   if (!eigen) return;
   const ziel = { ...nl.ziel, seite };
   schreiben(eigen.praefix + seite, (liste) => festmachen(liste, ziel) ?? liste);
+}
+
+/**
+ * **Striche festmachen vor dem Umstellen** (OSN N7): Jede A4-Seite des Lieds in der gezeigten Ebene, deren Striche noch
+ * keine (passende) Lage haben, bekommt die Lage, in der sie gerade zu sehen ist – nur das Feld, nie das Bild. Gilt für
+ * Blättern und Rolle gleich: Der Satz ist immer der A4-Satz des Lieds. Gibt zurück, ob geschrieben wurde.
+ */
+export function stricheFestmachenAuf(nl: NotizLage): boolean {
+  const eigen = nl.praefixe.find((x) => x.eigeneEbene);
+  if (!eigen) return false;
+  let geschrieben = false;
+  for (let i = 0; i < nl.ziel.satz.seiten; i++)
+    geschrieben = stricheFestmachen(eigen.praefix + i, nl.ziel) || geschrieben;
+  return geschrieben;
 }
 
 /**

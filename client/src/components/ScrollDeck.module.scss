@@ -141,6 +141,15 @@
   display: grid;
   grid-template: 1fr / 1fr;
 
+  // Beim Beenden steht die Ebene nur noch, bis gespeichert ist – keine Eingaben mehr.
+  &[data-beenden] {
+    pointer-events: none;
+
+    * {
+      pointer-events: none !important;
+    }
+  }
+
   > * {
     grid-area: 1 / 1;
   }

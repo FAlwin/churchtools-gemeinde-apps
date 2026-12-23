@@ -480,6 +480,62 @@ test('Malen auf der Rolle: ein Strich landet auf der A4-Seite und bleibt sichtba
     .toBe(true);
 });
 
+// 23.12.2026 (Alwin, iPad): Nach „Anmerken beenden“ sprang ein Strich kurz an seine alte Stelle – die Mal-Ebene
+// verschwand, bevor ihr (gesammeltes, asynchrones) Speichern fertig war, und die Seite zeigte so lange den alten Stand.
+test('Anmerken beenden: der Strich bleibt in jedem Bild zu sehen, auch gleich nach dem Malen', async ({
+  page,
+}) => {
+  await page.addInitScript((touren: string[]) => {
+    for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
+    localStorage.setItem('worship:liedansicht', 'scrollen');
+  }, TOUREN);
+  await page.goto('/?demo=chart');
+  await expect
+    .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThanOrEqual(3);
+  await page.getByRole('button', { name: 'Anmerken', exact: true }).click();
+  const malen = page.getByTestId('rollen-malen');
+  await expect(malen).toBeVisible();
+  const box = (await malen.boundingBox())!;
+  const p = { x: box.x + 160, y: box.y + Math.min(120, box.height / 2) };
+  await page.mouse.move(p.x - 100, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x, p.y, { steps: 6 });
+  await page.mouse.move(p.x + 100, p.y, { steps: 6 });
+  await page.mouse.up();
+
+  // Sofort beenden (das gesammelte Speichern hat noch nicht begonnen) – und dann jedes Bild ansehen.
+  await page.getByRole('button', { name: 'Anmerken beenden' }).click();
+  const fehlt = await page.evaluate(async (pt) => {
+    /** Ist an dieser Stelle auf der Leinwand etwas Farbiges (der Strich, nicht Schrift oder Papier)? */
+    const farbig = (c?: HTMLCanvasElement) => {
+      if (!c || !c.width) return false;
+      const r = c.getBoundingClientRect();
+      if (!r.width) return false;
+      const sx = c.width / r.width;
+      const d = c
+        .getContext('2d')!
+        .getImageData(Math.round((pt.x - r.left) * sx), Math.round((pt.y - r.top) * sx), 1, 1).data;
+      return d[3] > 50 && Math.max(d[0], d[1], d[2]) - Math.min(d[0], d[1], d[2]) > 60;
+    };
+    let ohne = 0;
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const ebene = document.querySelector<HTMLCanvasElement>(
+        '[data-testid="rollen-malen"] canvas',
+      );
+      const seite = document.querySelector<HTMLCanvasElement>('[data-testid="scroll-deck"] canvas');
+      if (!farbig(ebene) && !farbig(seite)) ohne++;
+    }
+    return ohne;
+  }, p);
+  expect(fehlt).toBe(0);
+  // Danach ist die Mal-Ebene weg, und die Seite zeigt den gespeicherten Strich.
+  await expect(malen).toHaveCount(0);
+});
+
 // 22.10.2026: Beim Einschalten des Stifts ging einmal eine leere Textliste hinaus – auf der Rolle löschte das
 // die eigenen Texte im Lied von der A4-Seite (auch im Konto). Gefunden beim Bau von #626.
 test('Stift an auf der Rolle: eigene Texte im Lied bleiben – auf der A4-Seite und im Bild', async ({

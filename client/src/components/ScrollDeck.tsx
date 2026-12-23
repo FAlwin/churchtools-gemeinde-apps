@@ -745,7 +745,28 @@ function ScrollSeite({
   // PDF) liegt die ganze eigene Ebene in der Mal-Ebene. Bearbeitet wird erst, wenn die Mal-Ebene da ist
   // (nach dem Ausmessen, #626) – bis dahin zeigt diese Seite alles selbst, sonst wären die eigenen Texte
   // der Teile einen Moment lang verschwunden.
-  const bearbeiten = !!malen && zusatzMm !== null && strichBereit;
+  /**
+   * **Malen beenden ohne Rücksprung** (Alwin 23.12.2026: nach „Anmerken beenden“ sprang ein verschobener Kringel kurz
+   * an seine alte Stelle). Die Mal-Ebene speichert gesammelt und asynchron; verschwände sie sofort, zeigte die Seite
+   * bis dahin den alten gespeicherten Stand. Deshalb bleibt sie stehen – ohne Leiste, ohne Eingaben –, bis ihr
+   * Speichern fertig ist (`speichern`) und die Seite den gespeicherten Stand gezeichnet hat (`zeichnen`). Gilt für
+   * „Anmerken beenden“ und für den Wechsel der Mal-Seite.
+   */
+  const [abschluss, setAbschluss] = useState<null | 'speichern' | 'zeichnen'>(null);
+  const letztesMalen = useRef(malen);
+  if (malen) letztesMalen.current = malen;
+  const [warMalen, setWarMalen] = useState(!!malen);
+  if (warMalen !== !!malen) {
+    // Während des Renderns, damit kein einziger Frame ohne Mal-Ebene entsteht (React rendert sofort neu).
+    setWarMalen(!!malen);
+    setAbschluss(malen ? null : zusatzMm !== null && strichBereit ? 'speichern' : null);
+  }
+  const malenProps = malen ?? (abschluss ? letztesMalen.current : undefined);
+  const bearbeiten = (!!malen || abschluss === 'speichern') && zusatzMm !== null && strichBereit;
+  /** Nach dem Zeichnen des gespeicherten Stands: die stehen gebliebene Mal-Ebene darf weg. */
+  const gezeichnet = useLatestRef(() => {
+    if (abschluss === 'zeichnen') setAbschluss(null);
+  });
   /** Höhe dieser Seite in mm – samt dem Platz für Anmerkungen unter dem Lied. */
   const hoeheMm = basisMm + (zusatzMm ?? 0);
   const hoehePx = Math.round((hoeheMm * src.width) / PAGE_W);
@@ -812,6 +833,8 @@ function ScrollSeite({
       // Freigeben – die Seite behält ihren Platz über das Seitenverhältnis.
       c.width = 0;
       c.height = 0;
+      // Nicht zu sehen: Eine stehen gebliebene Mal-Ebene braucht hier auf nichts zu warten.
+      gezeichnet.current();
       return;
     }
     let aktuell = true;
@@ -846,11 +869,24 @@ function ScrollSeite({
           });
         }
       });
+      gezeichnet.current();
     });
     return () => {
       aktuell = false;
     };
-  }, [nah, src, hoehePx, seiten, liste, syncTick, bearbeiten, dunkel, lies, imSatz.sig]);
+  }, [
+    nah,
+    src,
+    hoehePx,
+    seiten,
+    liste,
+    syncTick,
+    bearbeiten,
+    dunkel,
+    lies,
+    imSatz.sig,
+    gezeichnet,
+  ]);
 
   const texte = useMemo(
     () =>
@@ -910,20 +946,23 @@ function ScrollSeite({
           ))}
         </div>
       )}
-      {malen && bearbeiten && (
+      {malenProps && (bearbeiten || abschluss === 'zeichnen') && (
         <RollenMalen
           quelle={quelle}
           breitePx={src.width}
           hoehePx={hoehePx}
           hoeheMm={hoeheMm}
-          rootRef={malen.rootRef}
-          leisteZiel={malen.leisteZiel}
-          drawTool={malen.drawTool}
-          setDrawTool={malen.setDrawTool}
-          drawColor={malen.drawColor}
-          setDrawColor={malen.setDrawColor}
-          drawColors={malen.drawColors}
-          onGespeichert={malen.onGespeichert}
+          rootRef={malenProps.rootRef}
+          leisteZiel={malen ? malenProps.leisteZiel : null}
+          // Beim Beenden kein Lasso mehr: seine Ebene legt eine schwebende Auswahl beim Verschwinden ab.
+          drawTool={malen ? malenProps.drawTool : 'pen'}
+          setDrawTool={malenProps.setDrawTool}
+          drawColor={malenProps.drawColor}
+          setDrawColor={malenProps.setDrawColor}
+          drawColors={malenProps.drawColors}
+          onGespeichert={malenProps.onGespeichert}
+          beenden={!malen}
+          onBeendet={() => setAbschluss((a) => (a === 'speichern' ? 'zeichnen' : a))}
           jeSeite={eigeneJeSeite}
           basis={nl?.ziel ?? null}
           lies={lies}

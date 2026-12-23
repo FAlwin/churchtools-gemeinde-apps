@@ -122,6 +122,21 @@ export interface SetlistSong {
   versions: SongVersion[];
   /** Anzeigbare Dokumente des Arrangements (PDF / Bild) */
   documents: SongDocument[];
+  /**
+   * Externe Links am Arrangement (Aufnahmen). Fehlt, wenn es keine gibt – und bei Daten aus dem
+   * Offline-Vorrat oder von einem älteren Server. Verbraucher lesen deshalb `links ?? []`.
+   */
+  links?: ArrangementLink[];
+}
+
+/** Der Dienst hinter einem Link, erkannt am Hostnamen; `link` = alles Übrige. */
+export type LinkDienst = 'spotify' | 'appleMusic' | 'youtube' | 'link';
+
+/** Ein geprüfter Link am Arrangement – `url` ist immer `http(s)`. */
+export interface ArrangementLink {
+  dienst: LinkDienst;
+  name: string;
+  url: string;
 }
 
 /** Eine benannte ChordPro-Version eines Lieds (zusätzlich zum Original). */

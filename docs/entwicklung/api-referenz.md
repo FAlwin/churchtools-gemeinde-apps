@@ -259,6 +259,10 @@ beim Speichern im Editor und beim SongSelect-Import nach ChurchTools und verlass
 – danach gilt also ChurchTools. Die Regel oben bleibt für Lieder, die nie im neuen Editor gespeichert wurden.
 `{key}` bleibt immer in der Datei (notierte Tonart, #398).
 
+**Links am Arrangement.** `SetlistSong.links` (`{dienst, name, url}`, `dienst` = `spotify` | `appleMusic` |
+`youtube` | `link`) sind die externen Links des benutzten Arrangements aus ChurchTools, Regel in
+`shared/ct/arrangementLinks.ts`. Nur `http(s)`; das Feld fehlt, wenn es keine gibt.
+
 ## Anmerkungen / Einstellungen (pro Konto, in den Personen-Dateien in ChurchTools)
 
 Seit der Ablage in ChurchTools (09.10.2026) liest und schreibt der Server diese Endpunkte über

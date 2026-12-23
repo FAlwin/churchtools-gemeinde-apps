@@ -15,7 +15,8 @@ import {
   ansichtenUmziehen,
 } from '@shared/anmeldung/ansichtenAblage';
 import type { EigeneAnsicht } from '@shared/anmeldung/formular';
-import { darfBerechtigungenVerwalten, uebersetzt } from './nachweise';
+import { uebersetzt } from '@ui/einrichtung/meldung';
+import { darfBerechtigungenVerwalten } from './nachweise';
 import { meineNummer } from './vorlagenAblage';
 
 const WER = 'Die Erweiterung „Anmeldungen“';

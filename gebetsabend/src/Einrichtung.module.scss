@@ -31,3 +31,33 @@
   gap: 8px;
   margin-top: 4px;
 }
+
+.rechte {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 14.5px;
+  }
+}
+
+.schmal {
+  @include m.card-list;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 10px 16px;
+
+  p {
+    font-size: 14.5px;
+    color: var(--text);
+  }
+}

@@ -41,7 +41,10 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
    * antippt, soll es erst hören und dann speichern. Läge er im Menü, klänge der Klick weiter im
    * alten Tempo, während das Menü ein neues anzeigt.
    */
-  const [tempoWert, setTempoRoh] = useState<number | null>(null);
+  const [eingestellt, setEingestellt] = useState<{ lied: number; wert: number | null } | null>(
+    null,
+  );
+  const setTempoRoh = (wert: number | null) => setEingestellt({ lied: song.id, wert });
   /**
    * „Folgt dem Ablauf“ (K4): an = beim Liedwechsel gilt das Tempo des neuen Lieds. Bewusst nicht gemerkt – ein
    * vergessenes „Aus“ ließe am nächsten Sonntag still im falschen Tempo klicken.
@@ -49,6 +52,11 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   const [folgt, setFolgtRoh] = useState(true);
   const [blitz, setBlitz] = useState(false);
   const [lautstaerke, setLautRoh] = useState(getKlickLaut);
+
+  // Schon im ersten Durchlauf nach dem Liedwechsel: Ein Tempo des vorigen Lieds gilt nur ohne „Folgt“. Erst ein Effekt
+  // hätte es zu spät gelöscht – Puls und Klick liefen kurz mit dem alten Tempo los.
+  const tempoWert =
+    eingestellt && (!folgt || eingestellt.lied === song.id) ? eingestellt.wert : null;
 
   /**
    * Wirksames Tempo: das eingestellte, sonst das aus ChurchTools. Steht EINMAL hier und wird von
@@ -83,7 +91,8 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   useEffect(() => {
     if (liedZuvor.current === song.id) return;
     liedZuvor.current = song.id;
-    if (folgt) setTempoRoh(null);
+    // Aufräumen: Wer zum vorigen Lied zurückblättert, findet wieder dessen Tempo.
+    if (folgt) setEingestellt(null);
   }, [song.id, folgt]);
 
   /** „Zurücksetzen“ heißt immer „Tempo dieses Lieds“ – auch wenn gerade nicht gefolgt wird. */

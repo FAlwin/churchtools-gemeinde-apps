@@ -115,6 +115,26 @@ describe('useTempoSteuerung – Drehrad und „Folgt dem Ablauf“ (K3/K4)', () 
     expect(result.current.wirksamesTempo).toBe(120);
   });
 
+  it('Liedwechsel bei verstelltem Tempo: das neue Lied klickt NIE mit dem alten Tempo', () => {
+    const zweites = { id: 2, bpm: 90, timeSig: '4/4' } as SetlistSong;
+    const gesehen: [number, number | null, number | null][] = [];
+    const { result, rerender } = renderHook(
+      (s: SetlistSong) => {
+        const t = useTempoSteuerung(s, DEFAULT_SETTINGS);
+        gesehen.push([s.id, t.klickTempo, t.wirksamesTempo]);
+        return t;
+      },
+      { initialProps: lied },
+    );
+    act(() => result.current.setKlickModus('dauerhaft'));
+    act(() => result.current.setTempoWert(150));
+    schritte(20);
+    gesehen.length = 0;
+    rerender(zweites);
+    schritte(20);
+    expect(gesehen.filter(([, klick, wirksam]) => klick !== 90 || wirksam !== 90)).toEqual([]);
+  });
+
   it('die Betonung kommt aus den Lied-Einstellungen; passt ihre Länge nicht, gilt die Vorgabe', () => {
     const { result, rerender } = renderHook(
       (betonung: (0 | 1 | 2)[]) => useTempoSteuerung(lied, { ...DEFAULT_SETTINGS, betonung }),

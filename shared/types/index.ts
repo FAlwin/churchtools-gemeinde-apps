@@ -1087,6 +1087,13 @@ export interface StrichZeile {
   ab: number;
   /** Schriftgröße der Liedzeilen (pt) – waagerecht wächst alles mit ihr. */
   schrift: number;
+  /**
+   * Wo der Text dieser gesetzten Zeile steht (OSN N7d): Paare [Stelle in der ungebrochenen Zeile, Stelle im reinen Text]
+   * in mm, je eins, wo sich der Abstand ändert. Akkorde, Ausricht-Leerzeichen und Silbentrenner schieben die Wörter in
+   * „Akkorde & Text“ auseinander (gemessen bis 10 mm gegenüber „Nur Text“) – nur über den reinen Text findet ein Strich
+   * in der anderen Ansicht sein Wort. Fehlt bei Lagen vor N7d und bei Überschriften: dann wie bisher.
+   */
+  textStellen?: number[];
 }
 
 /** Was von einem A4-Satz nötig ist, um Striche aus ihm in einen anderen umzusetzen (OSN N7). */

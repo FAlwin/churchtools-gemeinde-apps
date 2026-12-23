@@ -216,11 +216,21 @@ export function anmerkungsZielFuer(
         abbildung: undefined,
       }))
     : [...eigene].sort((a, b) => a.localPage - b.localPage);
+  // Satz und Stempel wie für die Notizen: beim Blättern die Seite selbst, auf der Rolle ihr A4-Satz (OSN N7d).
+  const satz = erste.abbildung ? erste.abbildung.a4 : erste.satz;
   return {
     versionKey: erste.versionKey,
     lyr,
     arrangementId: erste.arrangementId,
     seiten: a4.map((o) => drawKeyForOwner(o, lyr)),
+    ...(satz && erste.lage !== undefined
+      ? {
+          satz,
+          lage: erste.lage,
+          praefix:
+            ANNO_DRAW_NS + levelPrefix(erste.songId, erste.versionKey, lyr, erste.arrangementId),
+        }
+      : {}),
   };
 }
 

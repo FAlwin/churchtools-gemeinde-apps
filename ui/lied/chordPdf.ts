@@ -751,9 +751,16 @@ export function generateChordPdf(
 
   // ── Zeilen für die Striche mitschreiben (OSN N7b) ──
   // Je gesetzte Zeile: Herkunft (Teil, Vorkommen, Zeile im Teil) und wo sie in der ungebrochenen Zeile beginnt.
-  function strichZeileMerken(y0: number, y1: number, zeile: number, ab: number) {
+  function strichZeileMerken(
+    y0: number,
+    y1: number,
+    zeile: number,
+    ab: number,
+    textStellen?: number[],
+  ) {
     if (!protokoll) return;
     (protokoll.strichZeilen ??= []).push({
+      ...(textStellen ? { textStellen } : {}),
       seite: pageNo,
       spalte: col,
       y0,
@@ -766,8 +773,21 @@ export function generateChordPdf(
     });
   }
 
+  /**
+   * Wie „Nur Text“ eine Zeile schreibt (`lyricRows`): Silbentrenner zusammen, Mehrfach-Leerzeichen eines, vorn nichts.
+   * Für die Striche (N7d): Bis hierher so geschrieben – so breit wäre der Text ohne Akkorde.
+   */
+  function nurTextBreite(roh: string): number {
+    return d.getTextWidth(
+      roh
+        .replace(/\s+-\s+/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trimStart(),
+    );
+  }
+
   /** Eine Zeile setzen; gibt ihre Breite zurück (wie weit die ungebrochene Zeile damit ist). */
-  function drawRow(row: Pair[], zeile: number, ab: number): number {
+  function drawRow(row: Pair[], zeile: number, ab: number, text: { roh: string }): number {
     // Führende reine Leerzeichen am Zeilenanfang weglassen (z. B. Einrückung aus „[A]   Ich")
     // → jede Zeile beginnt bündig am linken Spaltenrand. Mehrfach-Leerzeichen INNERHALB der
     // Zeile bleiben unberührt.
@@ -782,10 +802,23 @@ export function generateChordPdf(
     // wieder ein Akkord käme – sonst entstünde eine unnötige Lücke. `chordDebt` = Restbreite,
     // die der zuletzt gesetzte Akkord bis zum nächsten Akkord noch beansprucht.
     let chordDebt = 0;
+    // Für die Striche (N7d): je Zelle [Stelle in der Zeile, Stelle im reinen Text] – dazwischen schieben Akkorde,
+    // Ausricht-Leerzeichen und Silbentrenner den Text auseinander (gemessen bis 10 mm zwischen den Ansichten).
+    const textStellen: number[] = [];
+    // Ein Umbruch hat das Leerzeichen dazwischen verschluckt – im reinen Text steht es.
+    const erste = row.find((p) => p.text)?.text ?? '';
+    if (ab > 0 && text.roh && !/\s$/.test(text.roh) && !/^\s/.test(erste)) text.roh += ' ';
+    for (const p of row.slice(0, s)) text.roh += p.text || '';
     cells.forEach((p, i) => {
       d.setFont('helvetica', 'normal');
       d.setFontSize(fontPt);
       const tw = d.getTextWidth(p.text || '');
+      const u = ab + cx - x;
+      const t = nurTextBreite(text.roh);
+      const n = textStellen.length;
+      if (!n || Math.abs(u - t - (textStellen[n - 2] - textStellen[n - 1])) > 0.05)
+        textStellen.push(Math.round(u * 100) / 100, Math.round(t * 100) / 100);
+      text.roh += p.text || '';
       if (p.chord) chordDebt = akkordGruppe(p, cx, yChord) + 1.5;
       if (p.text) {
         d.setFont('helvetica', 'normal');
@@ -804,7 +837,7 @@ export function generateChordPdf(
       cx += adv;
     });
     zeileMerken(y, y + rowH);
-    strichZeileMerken(y, y + rowH, zeile, ab);
+    strichZeileMerken(y, y + rowH, zeile, ab, textStellen);
     y += rowH;
     return cx - x;
   }
@@ -884,9 +917,10 @@ export function generateChordPdf(
         return;
       }
       let ab = 0;
+      const text = { roh: '' };
       for (const row of b.rows) {
         ensure(rowH);
-        ab += drawRow(row, zeile, ab);
+        ab += drawRow(row, zeile, ab, text);
       }
     });
     stueckSchliessen();

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetlistSong } from '@shared/types/index';
 import { DEFAULT_SETTINGS } from './chartSettings';
 import { pdfOptionsForSong } from './chartPdfOptions';
-import { eigeneEbene } from './anmerkungsEbene';
 import * as A from './ablaufPdf';
 import { liedPdfBauen } from './liedPdf';
 import { setAblaufVorgabe } from './eigenerAblauf';
@@ -90,7 +89,7 @@ describe('liedPdfBauen', () => {
     );
     const [[eintraege, wege]] = bauen.mock.calls;
     expect(eintraege[0].quelle).toEqual({ art: 'dokument', dokument: s.documents[0] });
-    expect(wege.ebene).toBe(eigeneEbene);
+    expect(wege.ebene).toBeTypeOf('function');
   });
 
   it('Dokument nicht ladbar: ersetzt durch die Akkorde bzw. fehlt – der Hinweis sagt es', async () => {

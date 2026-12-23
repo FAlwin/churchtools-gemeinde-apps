@@ -85,6 +85,7 @@ const strichZeileSchema = z.object({
   zeile: z.number().int().min(-1),
   ab: z.number(),
   schrift: z.number(),
+  textStellen: z.array(z.number()).max(600).optional(),
 });
 
 const strichSatzSchema = z.object({

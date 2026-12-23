@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ANNO_DRAW_NS, docPageKey, songPageKey } from '@shared/keys/index';
+import {
+  ANNO_DRAW_NS,
+  ANNO_LAGE_NS,
+  docPageKey,
+  levelPrefix,
+  songPageKey,
+} from '@shared/keys/index';
+import type { Satzplan } from '@ui/lied/rollenAbbildung';
 import {
   anmerkungenKopieren,
   resetSync,
   setAnnotationsSyncErrorHandler,
   type KopierWerkzeug,
+  type Umgesetzt,
 } from './annotations';
 import { textSchluessel } from '../utils/annotationKeys';
 import { markReachable } from './reachability';
@@ -162,5 +170,103 @@ describe('anmerkungenKopieren', () => {
     const r = await anmerkungenKopieren([{ von: VON, nach: NACH }], 'dazu', BLATT, werkzeug);
     expect(r.seiten).toBe(0);
     expect(localStorage.getItem(NACH)).toBe('MEINE');
+  });
+});
+
+/**
+ * „Nur Text“ ↔ „Akkorde & Text“ (OSN N7d): Die Striche sind schon in den Satz des Blatts umgesetzt
+ * (`stricheAusEbene`, gerechnet gegen echte Sätze in `strichGruppen.test.ts`). Hier: was damit geschrieben wird.
+ */
+describe('anmerkungenKopieren – umgesetzt am Teil', () => {
+  const P = ANNO_DRAW_NS + levelPrefix(12, 'gottesdienst', false, 45);
+  const L = ANNO_DRAW_NS + levelPrefix(12, 'gottesdienst', true, 45);
+  const satz = { stuecke: [], kopfEnde: 0, spalten: 1, seiten: 3 } as unknown as Satzplan;
+  const NEU = { satz, lage: 'NEU' };
+  const lageVon = (k: string) =>
+    JSON.parse(localStorage.getItem(ANNO_LAGE_NS + k.slice(ANNO_DRAW_NS.length)) ?? 'null') as {
+      lage: string;
+    } | null;
+  const umgesetzt = (over: Partial<Umgesetzt> = {}): Umgesetzt => ({
+    striche: new Map([[P + '1', 'AM_TEIL']]),
+    inSatz: NEU,
+    eigene: (k) => localStorage.getItem(k),
+    praefix: P,
+    umzug: null,
+    blatt: [P + '0', P + '1', P + '2'],
+    ...over,
+  });
+
+  it('schreibt die umgesetzten Striche mit der Lage des Blatts – auch auf eine Seite ohne Gegenstück', async () => {
+    const r = await anmerkungenKopieren([], 'dazu', undefined, werkzeug, umgesetzt());
+    expect(r.seiten).toBe(1);
+    expect(localStorage.getItem(P + '1')).toBe('AM_TEIL');
+    expect(lageVon(P + '1')?.lage).toBe('NEU');
+  });
+
+  it('Texte: verankerte nicht (das Blatt zeigt sie schon), freie schon', async () => {
+    const frei = text(1);
+    const verankert = { ...text(2), anker: { teil: 0, vorkommen: 0, fx: 0, fy: 0, lage: 'x' } };
+    localStorage.setItem(textSchluessel(L + '0'), JSON.stringify([frei, verankert]));
+    await anmerkungenKopieren(
+      [{ von: L + '0', nach: P + '0' }],
+      'dazu',
+      undefined,
+      werkzeug,
+      umgesetzt(),
+    );
+    expect(texte(P + '0').map((t) => t.text)).toEqual(['t1']);
+  });
+
+  it('Dazulegen nimmt die eigenen Striche so, wie das Blatt sie zeigt (nicht roh aus dem alten Satz)', async () => {
+    localStorage.setItem(P + '1', 'ROH_ALT');
+    await anmerkungenKopieren(
+      [],
+      'dazu',
+      undefined,
+      werkzeug,
+      umgesetzt({ eigene: () => 'EIGENE_IM_SATZ' }),
+    );
+    expect(localStorage.getItem(P + '1')).toBe('EIGENE_IM_SATZ+AM_TEIL');
+  });
+
+  it('zieht die eigene Ebene vorher um – und „Rückgängig“ legt ALLE berührten Seiten samt Lage zurück', async () => {
+    const alteLage = JSON.stringify({ lage: 'ALT' });
+    localStorage.setItem(P + '0', 'EIGEN0');
+    localStorage.setItem(ANNO_LAGE_NS + (P + '0').slice(ANNO_DRAW_NS.length), alteLage);
+    // Der Umzug schiebt den eigenen Strich von Seite 0 auf Seite 2.
+    const umzug = [
+      { key: P + '0', bild: null, lage: null },
+      { key: P + '2', bild: 'EIGEN_GEWANDERT', lage: { lage: 'NEU' } as never },
+    ];
+    const r = await anmerkungenKopieren([], 'dazu', undefined, werkzeug, umgesetzt({ umzug }));
+    expect(localStorage.getItem(P + '0')).toBeNull();
+    expect(localStorage.getItem(P + '2')).toBe('EIGEN_GEWANDERT');
+    expect(localStorage.getItem(P + '1')).toBe('AM_TEIL');
+    r.zuruecknehmen();
+    expect(localStorage.getItem(P + '0')).toBe('EIGEN0');
+    expect(localStorage.getItem(ANNO_LAGE_NS + (P + '0').slice(ANNO_DRAW_NS.length))).toBe(
+      alteLage,
+    );
+    expect(localStorage.getItem(P + '2')).toBeNull();
+    expect(localStorage.getItem(P + '1')).toBeNull();
+  });
+
+  it('auch ohne Umsetzen: „Rückgängig“ legt die alte Lage zurück (sonst würde die Seite Altbestand)', async () => {
+    const alteLage = JSON.stringify({ lage: 'ALT' });
+    localStorage.setItem(VON, 'IHRE');
+    localStorage.setItem(NACH, 'MEINE');
+    localStorage.setItem(ANNO_LAGE_NS + NACH.slice(ANNO_DRAW_NS.length), alteLage);
+    const r = await anmerkungenKopieren([{ von: VON, nach: NACH }], 'dazu', undefined, werkzeug);
+    r.zuruecknehmen();
+    expect(localStorage.getItem(ANNO_LAGE_NS + NACH.slice(ANNO_DRAW_NS.length))).toBe(alteLage);
+  });
+
+  it('Ersetzen gilt dem ganzen Blatt: eigene Striche einer Seite, auf die nichts kommt, gehen auch', async () => {
+    localStorage.setItem(P + '0', 'EIGEN0');
+    localStorage.setItem(P + '2', 'EIGEN2');
+    await anmerkungenKopieren([], 'ersetzen', undefined, werkzeug, umgesetzt());
+    expect(localStorage.getItem(P + '0')).toBeNull();
+    expect(localStorage.getItem(P + '2')).toBeNull();
+    expect(localStorage.getItem(P + '1')).toBe('AM_TEIL');
   });
 });

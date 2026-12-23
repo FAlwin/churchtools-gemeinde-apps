@@ -55,7 +55,7 @@ interface Strich {
  * Alle Striche einer Seite, von oben nach unten – je ein Band aus deckenden Zeilen (Lücke > 3 Bildpunkte trennt). So
  * wird ein Strich gefunden, wo immer er steht: Seit N7b wandert er mit seinem Wort auch waagerecht.
  */
-async function striche(page: Page, sichtbar = false): Promise<Strich[]> {
+async function striche(page: Page, sichtbar = false, key = SEITE): Promise<Strich[]> {
   return page.evaluate(
     async ({ key, sichtbar }) => {
       const c = document.createElement('canvas');
@@ -110,7 +110,7 @@ async function striche(page: Page, sichtbar = false): Promise<Strich[]> {
       schliessen();
       return out;
     },
-    { key: SEITE, sichtbar },
+    { key, sichtbar },
   );
 }
 
@@ -256,5 +256,58 @@ test.describe('Striche am Teil (Rolle)', () => {
     expect(erster.y).toBeGreaterThan(vorher.y + 0.01);
     expect(erster.x0).toBeGreaterThan(vorher.x0 + 0.01);
     expect((erster.x1 - erster.x0) / (vorher.x1 - vorher.x0)).toBeGreaterThan(1.25);
+  });
+});
+
+/**
+ * **„Anmerkungen übernehmen“ zwischen „Akkorde & Text“ und „Nur Text“** (OSN N7d, Entscheidung 3): Die Striche kommen
+ * über Teil, Zeile und Wort in den Satz der anderen Ansicht – nicht Seite auf Seite eingepasst. In „Nur Text“ fehlen die
+ * Akkordzeilen, der Teil steht dort höher: Ein eingepasster Strich bliebe auf seiner alten Höhe (Gegenprobe), ein
+ * umgesetzter steht höher und trägt die Lage der Ansicht.
+ */
+test.describe('Anmerkungen übernehmen (Nur Text ↔ Akkorde & Text)', () => {
+  test.use({ viewport: { width: 390, height: 760 } });
+  const NUR_TEXT = 'worship_docdraw_song999001_a999001_voriginal_lyr_0';
+  const NUR_TEXT_LAGE = 'worship_doclage_song999001_a999001_voriginal_lyr_0';
+
+  test('ein Strich aus „Akkorde & Text“ steht in „Nur Text“ an seiner Zeile, mit Lage', async ({
+    page,
+  }) => {
+    await vorbereiten(page);
+    await oeffneWerkzeug(page, 'Anmerken');
+    const anno = page.locator('canvas[class*="annoCanvas"]').nth(1);
+    await expect(anno).toBeVisible({ timeout: 30_000 });
+    const b = (await anno.boundingBox())!;
+    const y = b.y + b.height * 0.255;
+    await zug(page, [
+      [b.x + b.width * 0.25, y],
+      [b.x + b.width * 0.35, y],
+    ]);
+    await expect.poll(async () => (await striche(page)).length).toBe(1);
+    const [vorher] = await striche(page);
+    await page.getByRole('button', { name: 'Anmerken beenden' }).click();
+
+    // „Nur Text“ für dieses Lied, neu laden – dort ist noch nichts gemalt.
+    await page.evaluate(() => localStorage.setItem('worship_lyrics_999001_original', '1'));
+    await page.reload();
+    await blattDa(page);
+    await page
+      .getByRole('navigation', { name: 'Lieder im Ablauf' })
+      .locator('[aria-current="true"]')
+      .click();
+    await page.getByRole('button', { name: /Anmerkungen übernehmen/ }).click();
+    await page.getByRole('button', { name: /Akkorde & Text/ }).click();
+    await page.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+
+    await expect
+      .poll(() => page.evaluate((k) => localStorage.getItem(k), NUR_TEXT), { timeout: 10_000 })
+      .not.toBeNull();
+    const lage = await page.evaluate((k) => localStorage.getItem(k), NUR_TEXT_LAGE);
+    expect(lage).not.toBeNull();
+    const [nachher] = await striche(page, false, NUR_TEXT);
+    // Höher als in „Akkorde & Text“ (ohne Akkordzeilen rückt der Teil nach oben) – eingepasst stünde er gleich hoch.
+    expect(nachher.y).toBeLessThan(vorher.y - 0.01);
+    // Die Quelle bleibt unverändert.
+    expect(await striche(page)).toEqual([vorher]);
   });
 });

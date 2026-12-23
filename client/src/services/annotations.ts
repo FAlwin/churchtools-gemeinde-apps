@@ -351,25 +351,60 @@ export async function anmerkungenKopieren(
   art: KopierArt,
   blatt?: { b: number; h: number },
   werkzeug: KopierWerkzeug = LEINWAND,
-): Promise<{ seiten: number; zuruecknehmen: () => void }> {
-  const vorher: { nach: string; striche: string | null; texte: string | null }[] = [];
+  umgesetzt?: Umgesetzt,
+): Promise<{ seiten: number; zuruecknehmen: () => void; fehler?: true }> {
+  const vorher: Vorher[] = [];
   let neueId = Date.now();
-  for (const { von, nach } of paare) {
-    const ihreStriche = localStorage.getItem(von);
-    const ihreTexte =
-      jsonOderNull<AnnotationText[]>(localStorage.getItem(textSchluessel(von))) ?? [];
-    let striche = ihreStriche;
-    let mass: { anteilB: number; anteilH: number } | null = null;
-    if (blatt && ihreStriche) {
-      const eingepasst = await werkzeug.einpassen(ihreStriche, blatt);
-      striche = eingepasst?.bild ?? null;
-      if (eingepasst) mass = einpassMass(eingepasst.quelle, blatt);
+  // Mit umgesetzten Strichen (N7d) bekommen auch Seiten Striche, die in den Paaren nicht vorkommen; beim Ersetzen das
+  // ganze Blatt.
+  const ziele = [
+    ...new Set([
+      ...paare.map((p) => p.nach),
+      ...(umgesetzt?.striche.keys() ?? []),
+      ...(umgesetzt && art === 'ersetzen' ? umgesetzt.blatt : []),
+    ]),
+  ];
+  if (umgesetzt) {
+    // Erst die eigene Ebene in den Satz des Blatts umziehen (wie beim ersten Strich, N7b) – sonst stünde das Übernommene
+    // in neuem Satz und die übrigen eigenen Seiten noch im alten. „Rückgängig“ legt ALLE berührten Seiten zurück: Eine
+    // Seite, die beim Umzug etwas an eine andere abgegeben hat, allein zurückzulegen, verlöre es.
+    const beruehrt = [...new Set([...(umgesetzt.umzug ?? []).map((u) => u.key), ...ziele])];
+    for (const k of beruehrt) vorher.push(vorherVon(k, localStorage.getItem(textSchluessel(k))));
+    const praefix = umgesetzt.praefix;
+    if (umgesetzt.umzug?.length && !stricheUmziehen(umgesetzt.umzug, pushField))
+      return { seiten: 0, zuruecknehmen: () => {}, fehler: true };
+    const v = vorgemerkt.get(praefix);
+    vorgemerkt.delete(praefix);
+    if (umgesetzt.umzug?.length) v?.fertig?.();
+  }
+  let geschrieben = 0;
+  for (const nach of ziele) {
+    const von = paare.find((p) => p.nach === nach)?.von;
+    const ihreTexte = von
+      ? (jsonOderNull<AnnotationText[]>(localStorage.getItem(textSchluessel(von))) ?? [])
+      : [];
+    let striche: string | null;
+    let texte: AnnotationText[];
+    if (umgesetzt) {
+      striche = umgesetzt.striche.get(nach) ?? null;
+      // Verankerte Notizen zeigt das Blatt schon in beiden Ansichten (N3a) – kopiert stünden sie doppelt.
+      texte = ihreTexte.filter((t) => !t.anker).map((t) => ({ ...t, id: neueId++ }));
+    } else {
+      const ihreStriche = von ? localStorage.getItem(von) : null;
+      striche = ihreStriche;
+      let mass: { anteilB: number; anteilH: number } | null = null;
+      if (blatt && ihreStriche) {
+        const eingepasst = await werkzeug.einpassen(ihreStriche, blatt);
+        striche = eingepasst?.bild ?? null;
+        if (eingepasst) mass = einpassMass(eingepasst.quelle, blatt);
+      }
+      // Ohne Blattmaß (Team-Notizen übernehmen): dasselbe Lied, dieselbe Ebene – nichts umzurechnen, der Teil-Anker
+      // bleibt (OSN N6). Mit Blattmaß (andere Version oder Datei) gilt er nicht, `textEinpassen` lässt ihn weg.
+      texte = ihreTexte.map((t) => ({ ...(blatt ? textEinpassen(t, mass) : t), id: neueId++ }));
     }
-    // Ohne Blattmaß (Team-Notizen übernehmen): dasselbe Lied, dieselbe Ebene – nichts umzurechnen, der Teil-Anker
-    // bleibt (OSN N6). Mit Blattmaß (andere Version oder Datei) gilt er nicht, `textEinpassen` lässt ihn weg.
-    const texte = ihreTexte.map((t) => ({ ...(blatt ? textEinpassen(t, mass) : t), id: neueId++ }));
 
-    const alteStriche = localStorage.getItem(nach);
+    // Beim Dazulegen müssen beide Bilder im selben Satz stehen: die eigenen so, wie das Blatt sie jetzt zeigt (N7d).
+    const alteStriche = umgesetzt ? umgesetzt.eigene(nach) : localStorage.getItem(nach);
     const alteTexteRoh = localStorage.getItem(textSchluessel(nach));
     const alteTexte = jsonOderNull<AnnotationText[]>(alteTexteRoh) ?? [];
     const neueStriche =
@@ -377,16 +412,71 @@ export async function anmerkungenKopieren(
     const neueTexte = art === 'ersetzen' ? texte : [...alteTexte, ...texte];
     if (neueStriche === alteStriche && neueTexte.length === alteTexte.length && !texte.length)
       continue; // nichts zu tun – auch kein Hochladen
-    vorher.push({ nach, striche: alteStriche, texte: alteTexteRoh });
-    seiteSchreiben(nach, neueStriche, neueTexte);
+    if (!umgesetzt) vorher.push(vorherVon(nach, alteTexteRoh));
+    geschrieben++;
+    // Umgesetzt stehen die Striche im Satz des Blatts – mit dessen Lage. Sonst ist der Satz unbekannt (Altbestand).
+    stricheSchreiben(nach, neueStriche, umgesetzt ? umgesetzt.inSatz : null);
+    texteSchreiben(nach, neueTexte);
   }
   return {
-    seiten: vorher.length,
+    seiten: geschrieben,
     zuruecknehmen: () => {
-      for (const v of vorher)
-        seiteSchreiben(v.nach, v.striche, jsonOderNull<AnnotationText[]>(v.texte) ?? []);
+      for (const v of vorher) seiteZuruecklegen(v);
     },
   };
+}
+
+/**
+ * Striche, die schon in den Satz des Blatts umgesetzt sind (OSN N7d – „Nur Text“ ↔ „Akkorde & Text“): je Zielseite das
+ * Bild, der Satz, in dem es steht, und die eigenen Striche je Seite in diesem Satz (der Leser des Blatts).
+ */
+export interface Umgesetzt {
+  striche: ReadonlyMap<string, string>;
+  inSatz: SatzMitLage;
+  eigene: (key: string) => string | null;
+  /** Präfix der eigenen Ebene und – falls sie noch in einem alten Satz steht – ihr Umzug (Ergebnis des Lesers). */
+  praefix: string;
+  umzug: UmzugSeite[] | null;
+  /**
+   * Alle Seiten des Blatts: Beim Ersetzen gilt es für das ganze Blatt – die Striche wandern am Teil auf andere Seiten,
+   * „diese Seiten“ gibt es dann nicht mehr.
+   */
+  blatt: readonly string[];
+}
+
+/** Wie eine Seite vor dem Kopieren aussah – roh, samt Lage, damit „Rückgängig“ nichts zu Altbestand macht. */
+interface Vorher {
+  nach: string;
+  striche: string | null;
+  lage: string | null;
+  texte: string | null;
+}
+
+function vorherVon(nach: string, texte: string | null): Vorher {
+  const lk = lageSchluessel(nach);
+  return {
+    nach,
+    striche: localStorage.getItem(nach),
+    lage: lk ? localStorage.getItem(lk) : null,
+    texte,
+  };
+}
+
+/** Eine Seite genau so zurücklegen, wie sie war – Bild, Lage und Texte (Gerät und Konto). */
+function seiteZuruecklegen(v: Vorher): void {
+  lokalSchreiben(v.nach, v.striche);
+  pushField(v.nach, 'strokes', v.striche);
+  const lk = lageSchluessel(v.nach);
+  if (lk) {
+    lokalSchreiben(lk, v.lage);
+    pushField(v.nach, 'strichLage', jsonOderNull<StrichLage>(v.lage));
+  }
+  texteSchreiben(v.nach, jsonOderNull<AnnotationText[]>(v.texte) ?? []);
+}
+
+function texteSchreiben(key: string, texte: AnnotationText[]): void {
+  lokalSchreiben(textSchluessel(key), texte.length ? JSON.stringify(texte) : null);
+  pushField(key, 'texts', texte);
 }
 
 // ── Striche samt Lage (OSN N7 – „Striche am Teil“) ──────────────────────────
@@ -528,12 +618,4 @@ export function stricheFestmachen(drawKey: string, inSatz: SatzMitLage): boolean
   lokalSchreiben(lk, JSON.stringify(lage));
   pushField(drawKey, 'strichLage', lage);
   return true;
-}
-
-/** Striche und Texte einer Seite schreiben – ins Gerät (wirft nie, #457) und zum Konto. */
-function seiteSchreiben(key: string, striche: string | null, texte: AnnotationText[]): void {
-  // Kopierte oder eingepasste Striche: In welchem Satz sie jetzt stehen, ist hier nicht bekannt (N7d).
-  stricheSchreiben(key, striche, null);
-  lokalSchreiben(textSchluessel(key), texte.length ? JSON.stringify(texte) : null);
-  pushField(key, 'texts', texte);
 }

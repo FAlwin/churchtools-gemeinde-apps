@@ -138,4 +138,30 @@ describe('AnmerkungenUebernehmenFenster', () => {
     fireEvent.click(los);
     expect(uebernehmen).not.toHaveBeenCalled();
   });
+
+  it('am Teil (OSN N7d): keine Seitenliste, „Übernehmen“ auch ohne Seitenpaar, Ersetzen gilt dem ganzen Blatt', async () => {
+    const AM_TEIL: QuelleZeile = {
+      ...VERSION,
+      id: 'v:lyr',
+      titel: 'Nur Text',
+      zuordnung: [],
+      uebrig: [3],
+      zielBelegt: true,
+      amTeil: true,
+    };
+    const { uebernehmen } = zeige({ quellen: [AM_TEIL] });
+    fireEvent.click(knopf(/^Nur Text/));
+    expect(screen.queryByLabelText('Seiten')).toBeNull();
+    expect(screen.queryByText(/Das Blatt hat nur/)).toBeNull();
+    expect(screen.getByText(/an Teil, Zeile und Wort/)).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Vorhandene Anmerkungen' })).getByRole('button', {
+        name: 'Ersetzen',
+      }),
+    );
+    expect(screen.getByText(/auf diesem Blatt werden gelöscht/)).toBeTruthy();
+    expect((knopf('Übernehmen') as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => fireEvent.click(knopf('Übernehmen')));
+    expect(uebernehmen).toHaveBeenCalledWith('v:lyr', 'ersetzen');
+  });
 });

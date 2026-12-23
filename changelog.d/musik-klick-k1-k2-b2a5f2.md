@@ -1,6 +1,6 @@
 ### Neu (Musik-App)
 
-- **Klick-Fenster neu:** Drehrad für das Tempo, Schläge antippen (betont, normal, stumm), leise Unterteilung mit Notenzeichen, Vorzähler Aus/1/2 Takte, Lautstärke.
+- **Klick-Fenster neu:** Drehrad für das Tempo, Schläge antippen (betont, normal, stumm – je Lied gemerkt), leise Unterteilung mit Notenzeichen, Vorzähler Aus/1/2 Takte, Lautstärke.
 - **„Einzählen & los“** zählt ein und klickt dann weiter; beim Einzählen steht eine große Zahl über dem Blatt.
 - **Sichtbar:** Punkt am Tempo-Knopf im Takt, auf Wunsch ein Blitz am Blattrand.
 - **„Folgt dem Ablauf“** lässt sich ausschalten, dann bleibt das Tempo beim Blättern.

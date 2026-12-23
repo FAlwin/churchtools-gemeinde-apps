@@ -1205,8 +1205,8 @@ Handy untereinander). Alles klickt und blinkt so, wie es dasteht.
    Tempo bleibt; „Zurücksetzen“ holt das des Lieds.
 9. **Lautstärke** ziehen: wirkt sofort und bleibt auf diesem Gerät gemerkt.
 10. Zum **6/8**-Lied: „Triolen“ ist gesperrt.
-11. Liederheft schließen und neu öffnen: Unterteilung (je Lied) und Vorzähler (alle Lieder) sind gemerkt;
-    Betonung, Blitz und „Folgt“ stehen wieder auf Vorgabe.
+11. Liederheft schließen und neu öffnen: Unterteilung und Betonung (je Lied, auch auf dem zweiten Gerät),
+    Vorzähler (alle Lieder) und Lautstärke (dieses Gerät) sind gemerkt; Blitz und „Folgt“ stehen auf Vorgabe.
 
 <details><summary>Technisches</summary>
 

@@ -171,9 +171,20 @@ export function entferneVersioned(base: string, songId: number, versionKey: stri
  *    sind dieselben. Sonst öffnete die neue Version in der ChurchTools-Tonart statt der gewählten.
  */
 const MITNEHMEN = {
-  neu: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'stil'],
-  umbenannt: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'key', 'secshift', 'stil'],
-  gleicherText: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'key', 'secshift', 'stil'],
+  neu: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'beton', 'stil'],
+  umbenannt: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'beton', 'key', 'secshift', 'stil'],
+  gleicherText: [
+    'fs',
+    'cols',
+    'lyrics',
+    'capo',
+    'zaehl',
+    'unter',
+    'beton',
+    'key',
+    'secshift',
+    'stil',
+  ],
 } as const;
 
 /**

@@ -23,6 +23,8 @@ import {
   wirksameZaehlweise,
   betonungenFuer,
   naechsteBetonung,
+  betonungenLesen,
+  betonungenText,
 } from './metronome';
 
 /**
@@ -456,5 +458,15 @@ describe('Betonung je Schlag (K3)', () => {
 
   it('ein Tipp läuft betont → normal → stumm → betont', () => {
     expect([2, 1, 0].map((b) => naechsteBetonung(b as 0 | 1 | 2))).toEqual([1, 0, 2]);
+  });
+});
+
+describe('Betonung speichern (K3)', () => {
+  it('eine Ziffer je Schlag; die Vorgabe wird nicht gespeichert, Unsinn nicht gelesen', () => {
+    expect(betonungenText([2, 0, 1, 1])).toBe('2011');
+    expect(betonungenText([2, 1, 1, 1])).toBeNull();
+    expect(betonungenLesen('2011')).toEqual([2, 0, 1, 1]);
+    expect(betonungenLesen('23')).toBeNull();
+    expect(betonungenLesen(null)).toBeNull();
   });
 });

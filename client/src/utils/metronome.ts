@@ -306,8 +306,8 @@ export function taktRaster(
 }
 
 /**
- * **Betonung je gezähltem Schlag** (K3): 2 betont, 1 normal, 0 stumm. Sie wird nicht gespeichert und gilt für das
- * Lied und die Zählweise, für die sie eingestellt wurde. Der Vorzähler zählt immer hörbar durch.
+ * **Betonung je gezähltem Schlag** (K3): 2 betont, 1 normal, 0 stumm. Gemerkt je Lied-Version; passt die Länge nicht
+ * zur Zählweise, gilt die Vorgabe. Der Vorzähler zählt immer hörbar durch.
  */
 export type Betonung = 0 | 1 | 2;
 
@@ -315,6 +315,16 @@ export type Betonung = 0 | 1 | 2;
 export function betonungenFuer(muster: readonly Betonung[] | null, schlaege: number): Betonung[] {
   if (muster && muster.length === schlaege) return [...muster];
   return Array.from({ length: schlaege }, (_, i) => (i === 0 ? 2 : 1));
+}
+
+/** Gespeicherte Form: eine Ziffer je Schlag („2110“). Die Vorgabe wird nicht gespeichert (`null`). */
+export function betonungenText(muster: readonly Betonung[]): string | null {
+  const text = muster.join('');
+  return text === betonungenFuer(null, muster.length).join('') ? null : text;
+}
+
+export function betonungenLesen(text: string | null): Betonung[] | null {
+  return text && /^[012]{1,32}$/.test(text) ? [...text].map((z) => Number(z) as Betonung) : null;
 }
 
 /** Ein Tipp auf den Schlag: betont → normal → stumm → betont. */

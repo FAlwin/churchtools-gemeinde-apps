@@ -115,16 +115,13 @@ describe('useTempoSteuerung – Drehrad und „Folgt dem Ablauf“ (K3/K4)', () 
     expect(result.current.wirksamesTempo).toBe(120);
   });
 
-  it('die Betonung gilt nur für das Lied, für das sie eingestellt wurde', () => {
+  it('die Betonung kommt aus den Lied-Einstellungen; passt ihre Länge nicht, gilt die Vorgabe', () => {
     const { result, rerender } = renderHook(
-      (s: SetlistSong) => useTempoSteuerung(s, DEFAULT_SETTINGS),
-      {
-        initialProps: lied,
-      },
+      (betonung: (0 | 1 | 2)[]) => useTempoSteuerung(lied, { ...DEFAULT_SETTINGS, betonung }),
+      { initialProps: [2, 0, 2, 0] },
     );
-    act(() => result.current.setBetonungen([2, 0, 2, 0]));
     expect(result.current.betonungen).toEqual([2, 0, 2, 0]);
-    rerender({ ...lied, id: 2 });
+    rerender([0, 0]);
     expect(result.current.betonungen).toEqual([2, 1, 1, 1]);
   });
 });

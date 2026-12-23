@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import type { SongSettings } from '../utils/chartSettings';
-import { betonungenFuer, taktRaster, type Betonung } from '../utils/metronome';
+import { betonungenFuer, taktRaster } from '../utils/metronome';
 import { getKlickLaut, KLICK_LAUT_VORGABE, setKlickLaut } from '../utils/devicePrefs';
 import { schlagMelden } from '../utils/schlagAnzeige';
 import { vorzaehlerAbonnieren, vorzaehlTakte } from '../utils/vorzaehler';
@@ -49,7 +49,6 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   const [folgt, setFolgtRoh] = useState(true);
   const [blitz, setBlitz] = useState(false);
   const [lautstaerke, setLautRoh] = useState(getKlickLaut);
-  const [betonung, setBetonungRoh] = useState<{ fuer: string; muster: Betonung[] } | null>(null);
 
   /**
    * Wirksames Tempo: das eingestellte, sonst das aus ChurchTools. Steht EINMAL hier und wird von
@@ -74,11 +73,8 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   );
   /** Ändert sich das, beginnen Puls und Klick neu auf der Eins. */
   const rasterFuer = `${song.id}|${schlaegeProTakt}|${set.zaehlweise}`;
-  // Gilt für das Lied und die Zählweise, für die es eingestellt wurde – sonst wieder die Vorgabe.
-  const betonungen = betonungenFuer(
-    betonung?.fuer === rasterFuer ? betonung.muster : null,
-    schlaegeProTakt,
-  );
+  // Gemerkt je Lied-Version (`set`); passt die Länge nicht zur Zählweise, gilt die Vorgabe.
+  const betonungen = betonungenFuer(set.betonung, schlaegeProTakt);
   const vorzaehler = useSyncExternalStore(vorzaehlerAbonnieren, vorzaehlTakte);
 
   // Beim Liedwechsel zurück auf „wie im Lied". Ein eingestelltes Tempo gehört zu DIESEM Lied; es
@@ -158,7 +154,6 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     klickTempo: ruhigerKlick,
     schlaegeProTakt,
     betonungen,
-    setBetonungen: (muster: Betonung[]) => setBetonungRoh({ fuer: rasterFuer, muster }),
     folgt,
     setFolgt,
     blitz,

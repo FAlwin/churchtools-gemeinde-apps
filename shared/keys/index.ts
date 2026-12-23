@@ -120,6 +120,8 @@ export const SETTINGS_BASES = [
   'zaehl',
   // K2: Unterteilung des Klicks je Lied-Version; Vorzähler in Takten fürs Konto (`worship_vorz_0`).
   'unter',
+  // K3: Betonung je Schlag, je Lied-Version („2110“).
+  'beton',
   'vorz',
   'arr',
   'start',

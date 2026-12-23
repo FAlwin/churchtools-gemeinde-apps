@@ -139,9 +139,9 @@ export function PlanTeilenFenster({
   );
   const { stand: gebaut, geladen, setGeladen } = useGebautesPdf(blatt, bauen);
   const pdf: PdfStand = bereit ? gebaut : { art: fehler ? 'fehler' : 'baut' };
-  // Auch wenn es nie nachgeladen werden kann (403), steht es da – sonst sähe die Lücke wie „niemand“ aus.
-  const verborgen =
-    personen && bereit && lader && (lage.mitgliederVerborgen || lage.abwesenheit !== 'ok');
+  // Auch wenn es nie nachgeladen werden kann (403), steht es da – sonst sähe die Lücke wie „niemand“ aus. Gefragt wird
+  // das fertige Blatt: Bei „Abwesenheiten zeigen“ aus sagt es zu verborgenen Abwesenheiten nichts, dann auch hier nicht.
+  const verborgen = blatt?.personen?.some((s) => s.bloecke.some((b) => b.hinweis !== null));
 
   const zeitraum = tage.length > 0 ? spanneLang(tage[0], tage[tage.length - 1]) : '';
   const waehleWas = (was: 'plan' | 'gruppe') => {

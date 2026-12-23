@@ -411,6 +411,38 @@ describe('Plan teilen mit Personenliste (PL-1)', () => {
   });
 });
 
+describe('Plan teilen → nur Gesendetes (E8-5)', () => {
+  it('ein offener Entwurf steht in der Matrix, aber nicht im PDF „Personen“', async () => {
+    const { daten, entwurf, nachgebaut } = await import('./entwurfAnschluss.testutil');
+    const offen = entwurf({
+      ort: { eventId: 10, serviceId: 7, index: null },
+      ziel: { art: 'person', personId: 46, name: 'Ben Entwurf' },
+    });
+    render(
+      <Planen
+        ladeZauberRegeln={keineRegel}
+        zustand={{ art: 'fertig', zeilen: [], plan: PLAN, wochen: 8 }}
+        handy={false}
+        onNochmal={() => {}}
+        onMehr={() => {}}
+        mehrMoeglich={false}
+        ladeZeitraum={() => new Promise<never>(() => {})}
+        heute="2026-10-14"
+        entwuerfe={nachgebaut({ laden: vi.fn(() => Promise.resolve(daten([offen]))) })}
+      />,
+    );
+    expect((await screen.findAllByText(/Ben Entwurf/)).length).toBeGreaterThan(0);
+    await oeffnen();
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Plan teilen' })).getByRole('button', {
+        name: 'Personen',
+      }),
+    );
+    await waitFor(() => expect(JSON.stringify(letztesBlatt().personen)).toContain('Anna Test'));
+    expect(JSON.stringify(letztesBlatt())).not.toContain('Ben Entwurf');
+  });
+});
+
 describe('Plan teilen → „Personen“ aus der Matrix (E8-5)', () => {
   const zeigeMitLader = (x: Record<string, unknown> = {}) => {
     const lader = vi.fn(() =>

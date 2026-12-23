@@ -146,6 +146,20 @@ describe('„Plan teilen“ → „Personen“', () => {
     await waitFor(() => expect(gesperrt()).toBe(false));
   });
 
+  it('nur Abwesenheiten verborgen: der Hinweis geht mit dem Schalter, wie auf dem Blatt', async () => {
+    zeige(() =>
+      Promise.resolve(
+        new Map<number, GruppenStand>([[7, { ...DA, abwesenheiten: 'nichtSichtbar' }]]),
+      ),
+    );
+    expect(await dialog().findByText(/Nicht alle Mitglieder oder Abwesenheiten/)).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Abwesenheiten zeigen' }));
+    await waitFor(() =>
+      expect(dialog().queryByText(/Nicht alle Mitglieder oder Abwesenheiten/)).toBeNull(),
+    );
+    expect(letztes().personen![0].bloecke[0].hinweis).toBeNull();
+  });
+
   it('der Schalter „Abwesenheiten zeigen“: an, merkt sich „aus“, nur bei „Personen“', async () => {
     zeige(() => Promise.resolve(new Map([[7, DA]])));
     const schalter = () => dialog().getByRole('button', { name: 'Abwesenheiten zeigen' });

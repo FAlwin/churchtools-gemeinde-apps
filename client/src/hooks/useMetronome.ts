@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { isPulsable } from '../utils/bpmPulse';
 import {
   beatTimeSec,
+  countInBeats,
   countInDone,
   einzaehlStart,
   erstesSchlagAb,
@@ -38,6 +39,12 @@ const VORLAUF_S = 0.1;
 const PRUEF_MS = 25;
 /** Dauer eines Klicks. Kurz – es soll ticken, nicht piepen. */
 const KLICK_S = 0.03;
+/**
+ * So jung darf ein Raster sein, damit es noch als „gerade erst gestartet“ gilt. Puls und Klick teilen sich den
+ * Nullpunkt, und `useTempoSteuerung` setzt ihn erst im Durchlauf NACH dem Antippen – Schlag 0 liegt dann schon ein
+ * paar Millisekunden zurück. Ohne diese Frist fiele er weg: Das Einzählen begänne einen ganzen Takt zu spät.
+ */
+const FRISCH_S = 0.2;
 
 export type KlickModus = 'aus' | 'einzaehlen' | 'dauerhaft';
 
@@ -47,6 +54,10 @@ interface UseMetronomeArgs {
   /** Länge des Takts in GEZÄHLTEN Schlägen. Entscheidet, wo die betonte Eins liegt. */
   schlaegeProTakt: number;
   modus: KlickModus;
+  /** Takte des Vorzählers (0 = aus). Bei „dauerhaft“ wird einmal eingezählt, dann geht es weiter. */
+  vorzaehlTakte: number;
+  /** Klicks je gezähltem Schlag (K2, 1 = keine Zwischenklicks). Gilt ab dem Ende des Vorzählers. */
+  klicksProSchlag: number;
   /**
    * Nullpunkt des gemeinsamen Takt-Rasters in `performance.now()`-Millisekunden. `null` heißt „noch
    * keins" – dann beginnt der Klick bei sich selbst.
@@ -76,27 +87,43 @@ export function useMetronome({
   bpm,
   schlaegeProTakt,
   modus,
+  vorzaehlTakte,
+  klicksProSchlag,
   taktStartMs,
   onEnde,
 }: UseMetronomeArgs): void {
   // Der Rückruf darf sich ändern, ohne den laufenden Takt neu aufzubauen.
   const endeRef = useRef(onEnde);
   endeRef.current = onEnde;
+  // Ebenfalls nur gelesen: Wer im laufenden Klick Unterteilung oder Vorzähler umstellt, soll keinen Neustart hören.
+  const takteRef = useRef(vorzaehlTakte);
+  takteRef.current = vorzaehlTakte;
+  const teilerRef = useRef(klicksProSchlag);
+  teilerRef.current = klicksProSchlag;
+  /** Ist in diesem Lauf schon eingezählt? Nur „aus“ und ein neuer Modus setzen es zurück. */
+  const eingezaehlt = useRef(false);
+  const modusZuvor = useRef<KlickModus>('aus');
 
   const laeuft = modus !== 'aus' && isPulsable(bpm);
 
   /** Einen einzelnen Klick zur Zeit `zeit` (Audio-Uhr) einplanen. */
-  const klick = useCallback((ctx: AudioContext, zeit: number, betont: boolean) => {
+  const klick = useCallback((ctx: AudioContext, zeit: number, art: 'eins' | 'schlag' | 'sub') => {
     const ton = ctx.createOscillator();
     const huelle = ctx.createGain();
-    ton.frequency.value = betont ? 1600 : 800;
+    ton.frequency.value = { eins: 1600, schlag: 800, sub: 1100 }[art];
     // Sehr kurzer Ausklang statt hartem Abschalten – sonst knackt es.
-    huelle.gain.setValueAtTime(betont ? 0.5 : 0.3, zeit);
+    huelle.gain.setValueAtTime({ eins: 0.5, schlag: 0.3, sub: 0.1 }[art], zeit);
     huelle.gain.exponentialRampToValueAtTime(0.001, zeit + KLICK_S);
     ton.connect(huelle).connect(ctx.destination);
     ton.start(zeit);
     ton.stop(zeit + KLICK_S);
   }, []);
+
+  // Vor dem Effekt darunter: Er liest, ob noch eingezählt werden muss.
+  useEffect(() => {
+    if (modus !== modusZuvor.current) eingezaehlt.current = false;
+    modusZuvor.current = modus;
+  }, [modus]);
 
   useEffect(() => {
     if (!laeuft) return;
@@ -120,9 +147,14 @@ export function useMetronome({
     // In ein LAUFENDES Raster einsteigen: erst der nächste noch nicht vergangene Schlag. Beim
     // Einzählen zusätzlich auf den nächsten Taktanfang – „eins, zwei, drei, vier" ergibt nur ab
     // einer Eins einen Sinn.
-    const verstrichenMs = Math.max(0, (ctx.currentTime + 0.05 - rasterNull) * 1000);
+    const frisch = ctx.currentTime - rasterNull < FRISCH_S;
+    const verstrichenMs = frisch ? 0 : (ctx.currentTime + 0.05 - rasterNull) * 1000;
     const abSchlag = erstesSchlagAb(verstrichenMs, bpm);
-    const ersterSchlag = modus === 'einzaehlen' ? einzaehlStart(abSchlag, proTakt) : abSchlag;
+    const zaehltEin = modus === 'einzaehlen' || (!eingezaehlt.current && takteRef.current > 0);
+    const ersterSchlag = zaehltEin ? einzaehlStart(abSchlag, proTakt) : abSchlag;
+    const vorzaehlEnde = zaehltEin
+      ? ersterSchlag + countInBeats(proTakt, takteRef.current)
+      : ersterSchlag;
 
     let naechster = ersterSchlag; // Index des nächsten noch NICHT eingeplanten Schlags
     let beendet = false;
@@ -135,6 +167,7 @@ export function useMetronome({
             naechster,
             proTakt,
             modus === 'einzaehlen' ? 'einzaehlen' : 'dauerhaft',
+            takteRef.current,
             ersterSchlag,
           )
         ) {
@@ -142,7 +175,16 @@ export function useMetronome({
           endeRef.current?.();
           return;
         }
-        klick(ctx, rasterNull + beatTimeSec(naechster, bpm), isAccent(naechster, proTakt));
+        const zeit = (schlag: number) =>
+          Math.max(ctx.currentTime, rasterNull + beatTimeSec(schlag, bpm));
+        klick(ctx, zeit(naechster), isAccent(naechster, proTakt) ? 'eins' : 'schlag');
+        // Zwischenklicks erst NACH dem Vorzähler – dort zählt man ganze Schläge. Aus dem Index gerechnet, nicht
+        // aufsummiert: Der nächste Schlag liegt exakt im Raster, der Übergang hat keine Lücke und keinen Doppelschlag.
+        if (naechster >= vorzaehlEnde) {
+          eingezaehlt.current = true;
+          const teile = teilerRef.current;
+          for (let i = 1; i < teile; i++) klick(ctx, zeit(naechster + i / teile), 'sub');
+        }
         naechster++;
       }
     };

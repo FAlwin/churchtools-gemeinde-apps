@@ -5,11 +5,16 @@ import {
   gezaehlteSchlaegeProTakt,
   gespeichertesTempo,
   gezaehltesTempo,
+  klicksJeSchlag,
   moeglicheZaehlweisen,
+  UNTERTEILUNGEN,
+  VORZAEHLER_TAKTE,
+  type Unterteilung,
   wirksameZaehlweise,
 } from '../utils/metronome';
 import { Icon } from '@ui/icons/icons';
 import type { KlickModus } from '../hooks/useMetronome';
+import { WerkzeugFenster } from './WerkzeugFenster';
 import styles from '../pages/ChordChart.module.scss';
 
 /**
@@ -40,6 +45,12 @@ interface TempoMenuProps {
   /** Gewählte Zählweise, `null` = aus der Taktart abgeleitet. */
   zaehlweise: number | null;
   onZaehlweise: (z: number | null) => void;
+  /** Die GELTENDE Unterteilung (K2) – was nicht aufgeht, steht hier schon als „schlag“. */
+  unterteilung: Unterteilung;
+  onUnterteilung: (u: Unterteilung | null) => void;
+  /** Takte des Vorzählers (0 = aus) – gilt für alle Lieder dieses Kontos. */
+  vorzaehler: number;
+  onVorzaehler: (takte: number) => void;
   /** Läuft der sichtbare Puls? */
   puls: boolean;
   onPuls: (an: boolean) => void;
@@ -61,6 +72,13 @@ interface TempoMenuProps {
  */
 const START_OHNE_TEMPO = 120;
 
+const UNTERTEILUNG_NAME: Record<Unterteilung, { kurz: string; lang: string }> = {
+  schlag: { kurz: 'Schlag', lang: 'Nur die Schläge' },
+  achtel: { kurz: 'Achtel', lang: 'Achtel' },
+  triolen: { kurz: 'Triolen', lang: 'Triolen' },
+  sechzehntel: { kurz: '16tel', lang: 'Sechzehntel' },
+};
+
 /**
  * Auf den erlaubten Bereich begrenzen. Die Grenzen kommen aus `@shared/tempo`.
  *
@@ -79,6 +97,10 @@ export function TempoMenu({
   timeSig,
   zaehlweise,
   onZaehlweise,
+  unterteilung,
+  onUnterteilung,
+  vorzaehler,
+  onVorzaehler,
   puls,
   onPuls,
   klick,
@@ -171,7 +193,7 @@ export function TempoMenu({
     }
   };
 
-  const laeuftDauerhaft = klick === 'dauerhaft';
+  const laeuft = klick !== 'aus';
   const tonMoeglich = isPulsable(gezaehlt);
 
   /** Was unter der Trennlinie steht. Immer EINE Zeile, damit der Rahmen nicht springt. */
@@ -183,152 +205,187 @@ export function TempoMenu({
         ? 'Zum Ändern in ChurchTools fehlt dir die Berechtigung – der Wert gilt nur hier.'
         : abweichend
           ? 'Speichern setzt das Tempo in ChurchTools – für alle, die dieses Lied öffnen.'
-          : 'Puls und Klick gelten nur für dich – gespeichert wird davon nichts.';
+          : 'Puls und Klick laufen nur bei dir – in ChurchTools ändert sich nichts.';
 
   return (
-    <>
-      <div className={styles.scrim} onClick={onClose} />
-      <div className={`${styles.appMenu} ${styles.tempoMenu}`}>
-        <div className={styles.menuLblRow}>
-          <span className={styles.menuLbl}>Tempo</span>
-          <button
-            className={styles.menuLink}
-            onClick={zuruecksetzen}
-            disabled={!abweichend}
-            title="Zurück auf das Tempo aus ChurchTools"
-          >
-            Zurücksetzen
-          </button>
-        </div>
-        <div className={styles.tempoRow}>
-          <button
-            className={styles.iconBtn}
-            onClick={() => schritt(-1)}
-            aria-label="Tempo verringern"
-          >
-            <Icon name="minus" size={20} stroke={2.2} />
-          </button>
-          <input
-            className={styles.tempoInput}
-            type="text"
-            inputMode="numeric"
-            value={eingabe}
-            onChange={(e) => eingetippt(e.target.value)}
-            onBlur={feldVerlassen}
-            aria-label={`Tempo in Schlägen je Minute (${MIN_BPM} bis ${MAX_BPM})`}
-            placeholder="–"
-          />
-          <button className={styles.iconBtn} onClick={() => schritt(1)} aria-label="Tempo erhöhen">
-            <Icon name="plus" size={20} stroke={2.2} />
-          </button>
-          <button
-            className={styles.iconBtn}
-            onClick={antippen}
-            aria-label="Tempo antippen – im Takt mittippen"
-            title="Im Takt mittippen"
-          >
-            <Icon name="tap" size={20} stroke={1.9} />
-          </button>
-        </div>
-
-        {/* **Auf den Knöpfen steht, was man ZÄHLT – nicht, wie gruppiert wird.** Erst hieß es
-            „Einzeln / Zweier / Dreier"; das sagt nichts darüber, was danach passiert, und war
-            nicht zu verstehen. Jetzt steht dort die Zahl der Schläge je Takt, die dabei
-            herauskommt: bei 6/8 also 6, 3 oder 2 – bei 4/4 nur 4 oder 2.
-
-            Angeboten wird nur, was in der Taktart aufgeht: 4/4 in Dreiern ergäbe 1⅓ Schläge je
-            Takt, und die Eins säße irgendwo. Der Knopf bleibt trotzdem stehen, nur gesperrt – so
-            sieht man, dass es ihn gibt. */}
-        <div className={styles.menuLbl}>Schläge je Takt</div>
-        <div className={styles.segGroup}>
-          <button
-            className={`${styles.segBtn}${zaehlweise === null ? ' ' + styles.on : ''}`}
-            onClick={() => onZaehlweise(null)}
-            title="Aus der Taktart ableiten"
-          >
-            Auto
-          </button>
-          {([1, 2, 3] as const).map((z) => (
+    <WerkzeugFenster className={styles.tempoMenu} onClose={onClose}>
+      <div className={styles.klickSpalten}>
+        <div className={styles.klickSpalte}>
+          <div className={styles.menuLblRow}>
+            <span className={styles.menuLbl}>Tempo</span>
             <button
-              key={z}
-              className={`${styles.segBtn}${zaehlweise === z ? ' ' + styles.on : ''}`}
-              onClick={() => onZaehlweise(z)}
-              disabled={!moeglich.includes(z)}
-              aria-label={
-                moeglich.includes(z)
-                  ? `${gezaehlteSchlaegeProTakt(timeSig, z)} Schläge je Takt`
-                  : 'in dieser Taktart nicht möglich'
-              }
+              className={styles.menuLink}
+              onClick={zuruecksetzen}
+              disabled={!abweichend}
+              title="Zurück auf das Tempo aus ChurchTools"
             >
-              {/* Ein Strich statt einer Zahl, wenn es nicht aufgeht: Im 4/4 fiele die Dreier-Wahl
-                  sonst auf denselben Wert wie die Einzel-Wahl zurück – zwei Knöpfe mit einer 4,
-                  einer davon gesperrt. Das wäre schlimmer als gar keine Zahl. */}
-              {moeglich.includes(z) ? gezaehlteSchlaegeProTakt(timeSig, z) : '–'}
+              Zurücksetzen
             </button>
-          ))}
-        </div>
-        {/* IMMER da, bei jeder Einstellung – auch wenn die Zahl dieselbe ist wie oben im Feld.
-            Vorher erschien hier nur bei gröberer Zählweise ein Satz, und der wechselte dann auch
-            noch mit dem Knopf: „bei einzeln steht ein anderer Hinweis als bei auto, zweier und
-            dreier". Eine Zeile, die kommt und geht, ist schlimmer als eine, die immer dasteht. */}
-        <div className={styles.menuKlickrate}>
-          {gezaehlt === null ? 'kein Tempo eingestellt' : `klickt ${Math.round(gezaehlt)} ×/min`}
+          </div>
+          <div className={styles.tempoRow}>
+            <button
+              className={styles.iconBtn}
+              onClick={() => schritt(-1)}
+              aria-label="Tempo verringern"
+            >
+              <Icon name="minus" size={20} stroke={2.2} />
+            </button>
+            <input
+              className={styles.tempoInput}
+              type="text"
+              inputMode="numeric"
+              value={eingabe}
+              onChange={(e) => eingetippt(e.target.value)}
+              onBlur={feldVerlassen}
+              aria-label={`Tempo in Schlägen je Minute (${MIN_BPM} bis ${MAX_BPM})`}
+              placeholder="–"
+            />
+            <button
+              className={styles.iconBtn}
+              onClick={() => schritt(1)}
+              aria-label="Tempo erhöhen"
+            >
+              <Icon name="plus" size={20} stroke={2.2} />
+            </button>
+            <button
+              className={styles.iconBtn}
+              onClick={antippen}
+              aria-label="Tempo antippen – im Takt mittippen"
+              title="Im Takt mittippen"
+            >
+              <Icon name="tap" size={20} stroke={1.9} />
+            </button>
+          </div>
+
+          {/* „Los“ klickt dauerhaft – mit Vorzähler erst eingezählt. „Nur einzählen“ endet in Stille. */}
+          <div className={styles.klickKnoepfe}>
+            <button
+              className={styles.menuGo}
+              onClick={() => onKlick(laeuft ? 'aus' : 'dauerhaft')}
+              disabled={!tonMoeglich && !laeuft}
+            >
+              <Icon name={laeuft ? 'pause' : 'play'} size={16} stroke={2} />
+              {laeuft ? 'Klick stoppen' : vorzaehler > 0 ? 'Einzählen & los' : 'Los'}
+            </button>
+            <button
+              className={`${styles.segBtn}${klick === 'einzaehlen' ? ' ' + styles.on : ''}`}
+              onClick={() => onKlick(klick === 'einzaehlen' ? 'aus' : 'einzaehlen')}
+              disabled={!tonMoeglich || vorzaehler === 0}
+              aria-pressed={klick === 'einzaehlen'}
+            >
+              Nur einzählen
+            </button>
+          </div>
         </div>
 
-        <div className={styles.menuLbl}>Sichtbarer Puls</div>
-        <div className={styles.segGroup}>
-          <button
-            className={`${styles.segBtn}${!puls ? ' ' + styles.on : ''}`}
-            onClick={() => onPuls(false)}
-          >
-            Aus
-          </button>
-          <button
-            className={`${styles.segBtn}${puls ? ' ' + styles.on : ''}`}
-            onClick={() => onPuls(true)}
-            disabled={!tonMoeglich}
-          >
-            An
-          </button>
-        </div>
+        <div className={styles.klickSpalte}>
+          {/* **Auf den Knöpfen steht, was man ZÄHLT – nicht, wie gruppiert wird.** Erst hieß es
+                „Einzeln / Zweier / Dreier"; das sagt nichts darüber, was danach passiert, und war
+                nicht zu verstehen. Jetzt steht dort die Zahl der Schläge je Takt, die dabei
+                herauskommt: bei 6/8 also 6, 3 oder 2 – bei 4/4 nur 4 oder 2.
 
-        <div className={styles.menuLbl}>Klick</div>
-        <div className={styles.segGroup}>
-          {/* Ein Knopf, der seinen Zustand zeigt: ▶︎ startet, ⏸ hält an. Zwei getrennte Knöpfe für
-              Start und Stopp bräuchten mehr Breite und ließen offen, welcher gerade gilt. */}
-          <button
-            className={`${styles.iconBtn}${laeuftDauerhaft ? ' ' + styles.on : ''}`}
-            onClick={() => onKlick(laeuftDauerhaft ? 'aus' : 'dauerhaft')}
-            disabled={!tonMoeglich}
-            aria-label={laeuftDauerhaft ? 'Klick anhalten' : 'Klick starten'}
-            aria-pressed={laeuftDauerhaft}
-          >
-            <Icon name={laeuftDauerhaft ? 'pause' : 'play'} size={20} stroke={2} />
-          </button>
-          <button
-            className={`${styles.segBtn}${klick === 'einzaehlen' ? ' ' + styles.on : ''}`}
-            onClick={() => onKlick(klick === 'einzaehlen' ? 'aus' : 'einzaehlen')}
-            disabled={!tonMoeglich}
-          >
-            Einzählen
-          </button>
-        </div>
+                Angeboten wird nur, was in der Taktart aufgeht: 4/4 in Dreiern ergäbe 1⅓ Schläge je
+                Takt, und die Eins säße irgendwo. Der Knopf bleibt trotzdem stehen, nur gesperrt – so
+                sieht man, dass es ihn gibt. */}
+          <div className={styles.menuLbl}>Schläge je Takt</div>
+          <div className={styles.segGroup}>
+            <button
+              className={`${styles.segBtn}${zaehlweise === null ? ' ' + styles.on : ''}`}
+              onClick={() => onZaehlweise(null)}
+              title="Aus der Taktart ableiten"
+            >
+              Auto
+            </button>
+            {([1, 2, 3] as const).map((z) => (
+              <button
+                key={z}
+                className={`${styles.segBtn}${zaehlweise === z ? ' ' + styles.on : ''}`}
+                onClick={() => onZaehlweise(z)}
+                disabled={!moeglich.includes(z)}
+                aria-label={
+                  moeglich.includes(z)
+                    ? `${gezaehlteSchlaegeProTakt(timeSig, z)} Schläge je Takt`
+                    : 'in dieser Taktart nicht möglich'
+                }
+              >
+                {/* Ein Strich statt einer Zahl, wenn es nicht aufgeht: Im 4/4 fiele die Dreier-Wahl
+                      sonst auf denselben Wert wie die Einzel-Wahl zurück – zwei Knöpfe mit einer 4,
+                      einer davon gesperrt. Das wäre schlimmer als gar keine Zahl. */}
+                {moeglich.includes(z) ? gezaehlteSchlaegeProTakt(timeSig, z) : '–'}
+              </button>
+            ))}
+          </div>
+          {/* IMMER da, bei jeder Einstellung – auch wenn die Zahl dieselbe ist wie oben im Feld.
+                Vorher erschien hier nur bei gröberer Zählweise ein Satz, und der wechselte dann auch
+                noch mit dem Knopf: „bei einzeln steht ein anderer Hinweis als bei auto, zweier und
+                dreier". Eine Zeile, die kommt und geht, ist schlimmer als eine, die immer dasteht. */}
+          <div className={styles.menuKlickrate}>
+            {gezaehlt === null ? 'kein Tempo eingestellt' : `klickt ${Math.round(gezaehlt)} ×/min`}
+          </div>
 
-        <div className={`${styles.menuHint}${fehler ? ' ' + styles.menuError : ''}`}>{hinweis}</div>
-        <button
-          className={styles.menuGo}
-          onClick={() => void speichern()}
-          disabled={!darfSpeichern || !abweichend || speichert}
-        >
-          {speichert ? (
-            'Speichern…'
-          ) : (
-            <>
-              <Icon name="metronome" size={16} stroke={2} /> {gilt ?? '–'} in ChurchTools speichern
-            </>
-          )}
-        </button>
+          <div className={styles.menuLbl}>Unterteilung</div>
+          <div className={styles.segGroup}>
+            {UNTERTEILUNGEN.map((u) => (
+              <button
+                key={u}
+                className={`${styles.segBtn}${unterteilung === u ? ' ' + styles.on : ''}`}
+                onClick={() => onUnterteilung(u === 'schlag' ? null : u)}
+                disabled={klicksJeSchlag(u, timeSig, zw) === null}
+                aria-pressed={unterteilung === u}
+                title={UNTERTEILUNG_NAME[u].lang}
+              >
+                {UNTERTEILUNG_NAME[u].kurz}
+              </button>
+            ))}
+          </div>
+
+          <div className={styles.menuLbl}>Vorzähler</div>
+          <div className={styles.segGroup}>
+            {VORZAEHLER_TAKTE.map((t) => (
+              <button
+                key={t}
+                className={`${styles.segBtn}${vorzaehler === t ? ' ' + styles.on : ''}`}
+                onClick={() => onVorzaehler(t)}
+                aria-pressed={vorzaehler === t}
+              >
+                {t === 0 ? 'Aus' : t === 1 ? '1 Takt' : '2 Takte'}
+              </button>
+            ))}
+          </div>
+
+          <div className={styles.menuLbl}>Sichtbarer Puls</div>
+          <div className={styles.segGroup}>
+            <button
+              className={`${styles.segBtn}${!puls ? ' ' + styles.on : ''}`}
+              onClick={() => onPuls(false)}
+            >
+              Aus
+            </button>
+            <button
+              className={`${styles.segBtn}${puls ? ' ' + styles.on : ''}`}
+              onClick={() => onPuls(true)}
+              disabled={!tonMoeglich}
+            >
+              An
+            </button>
+          </div>
+        </div>
       </div>
-    </>
+
+      <div className={`${styles.menuHint}${fehler ? ' ' + styles.menuError : ''}`}>{hinweis}</div>
+      <button
+        className={styles.menuSpeichern}
+        onClick={() => void speichern()}
+        disabled={!darfSpeichern || !abweichend || speichert}
+      >
+        {speichert ? (
+          'Speichern…'
+        ) : (
+          <>
+            <Icon name="metronome" size={16} stroke={2} /> {gilt ?? '–'} in ChurchTools speichern
+          </>
+        )}
+      </button>
+    </WerkzeugFenster>
   );
 }

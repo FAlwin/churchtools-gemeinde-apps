@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COUNT_IN_BARS,
+  VORZAEHLER_TAKTE,
+  VORZAEHLER_VORGABE,
+  klicksJeSchlag,
   DEFAULT_BEATS_PER_BAR,
   autoZaehlweise,
   beatTimeSec,
@@ -47,13 +49,15 @@ describe('beatsPerBar – aus einer unzuverlässigen Angabe etwas Brauchbares ma
 
 describe('countInBeats – wie lange eingezählt wird', () => {
   it('zählt zwei Takte ein', () => {
-    expect(countInBeats(4)).toBe(2 * 4);
-    expect(countInBeats(3)).toBe(2 * 3);
-    expect(COUNT_IN_BARS).toBe(2);
+    expect(countInBeats(4, 2)).toBe(2 * 4);
+    expect(countInBeats(3, 2)).toBe(2 * 3);
+    expect(VORZAEHLER_VORGABE).toBe(2);
+    expect(VORZAEHLER_TAKTE).toEqual([0, 1, 2]);
   });
 
-  it('nimmt auch ohne Angabe zwei Vierertakte', () => {
-    expect(countInBeats(4)).toBe(8);
+  it('rechnet mit 0 und 1 Takt', () => {
+    expect(countInBeats(4, 0)).toBe(0);
+    expect(countInBeats(4, 1)).toBe(4);
   });
 });
 
@@ -92,18 +96,18 @@ describe('beatTimeSec – die Zeitpunkte auf der Audio-Uhr', () => {
 
 describe('countInDone – wann der Ton von selbst aufhört', () => {
   it('hört im Einzähl-Betrieb nach zwei Takten auf', () => {
-    expect(countInDone(7, 4, 'einzaehlen')).toBe(false);
-    expect(countInDone(8, 4, 'einzaehlen')).toBe(true);
+    expect(countInDone(7, 4, 'einzaehlen', 2)).toBe(false);
+    expect(countInDone(8, 4, 'einzaehlen', 2)).toBe(true);
   });
 
   it('richtet sich dabei nach der Taktlänge', () => {
-    expect(countInDone(5, 3, 'einzaehlen')).toBe(false);
-    expect(countInDone(6, 3, 'einzaehlen')).toBe(true);
+    expect(countInDone(5, 3, 'einzaehlen', 2)).toBe(false);
+    expect(countInDone(6, 3, 'einzaehlen', 2)).toBe(true);
   });
 
   it('hört im Dauerbetrieb NIE von selbst auf', () => {
-    expect(countInDone(8, 4, 'dauerhaft')).toBe(false);
-    expect(countInDone(10_000, 4, 'dauerhaft')).toBe(false);
+    expect(countInDone(8, 4, 'dauerhaft', 2)).toBe(false);
+    expect(countInDone(10_000, 4, 'dauerhaft', 2)).toBe(false);
   });
 });
 
@@ -144,19 +148,19 @@ describe('einzaehlStart – Einzählen beginnt auf einer Eins', () => {
 describe('countInDone – gezählt wird ab dem EIGENEN Anfang', () => {
   it('zählt ohne Einstieg wie bisher ab null', () => {
     // 4/4, zwei Takte = 8 Schläge.
-    expect(countInDone(7, 4, 'einzaehlen')).toBe(false);
-    expect(countInDone(8, 4, 'einzaehlen')).toBe(true);
+    expect(countInDone(7, 4, 'einzaehlen', 2)).toBe(false);
+    expect(countInDone(8, 4, 'einzaehlen', 2)).toBe(true);
   });
 
   it('zählt beim Einstieg mitten im Raster ab dem Startschlag', () => {
     // Bei Schlag 12 eingestiegen: fertig erst bei 20, nicht schon bei 8.
-    expect(countInDone(12, 4, 'einzaehlen', 12)).toBe(false);
-    expect(countInDone(19, 4, 'einzaehlen', 12)).toBe(false);
-    expect(countInDone(20, 4, 'einzaehlen', 12)).toBe(true);
+    expect(countInDone(12, 4, 'einzaehlen', 2, 12)).toBe(false);
+    expect(countInDone(19, 4, 'einzaehlen', 2, 12)).toBe(false);
+    expect(countInDone(20, 4, 'einzaehlen', 2, 12)).toBe(true);
   });
 
   it('endet dauerhaft nie von selbst, egal wo eingestiegen wurde', () => {
-    expect(countInDone(500, 4, 'dauerhaft', 12)).toBe(false);
+    expect(countInDone(500, 4, 'dauerhaft', 2, 12)).toBe(false);
   });
 });
 
@@ -311,7 +315,7 @@ describe('wirksameZaehlweise – eine Regel, nicht zwei', () => {
 describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   it('leitet bei 6/8 ohne Wahl Dreiergruppen ab', () => {
     // 56 punktierte Viertel: es klickt 56 ×/min, zwei Schläge je Takt (Gewagte Liebe).
-    expect(taktRaster(56, '6/8', null)).toEqual({
+    expect(taktRaster(56, '6/8', null)).toMatchObject({
       zaehlweise: 3,
       klickTempo: 56,
       schlaegeProTakt: 2,
@@ -319,12 +323,12 @@ describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   });
 
   it('folgt der Wahl, auch gegen den Vorschlag', () => {
-    expect(taktRaster(56, '6/8', 1)).toEqual({
+    expect(taktRaster(56, '6/8', 1)).toMatchObject({
       zaehlweise: 1,
       klickTempo: 168,
       schlaegeProTakt: 6,
     });
-    expect(taktRaster(56, '6/8', 2)).toEqual({
+    expect(taktRaster(56, '6/8', 2)).toMatchObject({
       zaehlweise: 2,
       klickTempo: 84,
       schlaegeProTakt: 3,
@@ -332,12 +336,12 @@ describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   });
 
   it('rechnet 9/8 und 12/8 wie 6/8', () => {
-    expect(taktRaster(60, '9/8', null)).toEqual({
+    expect(taktRaster(60, '9/8', null)).toMatchObject({
       zaehlweise: 3,
       klickTempo: 60,
       schlaegeProTakt: 3,
     });
-    expect(taktRaster(60, '12/8', null)).toEqual({
+    expect(taktRaster(60, '12/8', null)).toMatchObject({
       zaehlweise: 3,
       klickTempo: 60,
       schlaegeProTakt: 4,
@@ -345,7 +349,7 @@ describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   });
 
   it('lässt 3/4 unverändert', () => {
-    expect(taktRaster(90, '3/4', null)).toEqual({
+    expect(taktRaster(90, '3/4', null)).toMatchObject({
       zaehlweise: 1,
       klickTempo: 90,
       schlaegeProTakt: 3,
@@ -353,7 +357,7 @@ describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   });
 
   it('zählt schnelles 4/4 auf Wunsch in Halben', () => {
-    expect(taktRaster(160, '4/4', 2)).toEqual({
+    expect(taktRaster(160, '4/4', 2)).toMatchObject({
       zaehlweise: 2,
       klickTempo: 80,
       schlaegeProTakt: 2,
@@ -361,7 +365,7 @@ describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   });
 
   it('lässt 4/4 ohne Wahl unverändert', () => {
-    expect(taktRaster(120, '4/4', null)).toEqual({
+    expect(taktRaster(120, '4/4', null)).toMatchObject({
       zaehlweise: 1,
       klickTempo: 120,
       schlaegeProTakt: 4,
@@ -369,7 +373,7 @@ describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   });
 
   it('kommt ohne Tempo und ohne Taktart zurecht', () => {
-    expect(taktRaster(null, null, null)).toEqual({
+    expect(taktRaster(null, null, null)).toMatchObject({
       zaehlweise: 1,
       klickTempo: null,
       schlaegeProTakt: 4,
@@ -379,5 +383,64 @@ describe('taktRaster – die drei Werte entstehen an EINER Stelle', () => {
   it('lässt eine unmögliche Zählweise nicht durchschlagen', () => {
     // 4/4 in Dreiern gibt es nicht – der Takt bleibt ungeteilt, statt bei 1⅓ zu landen.
     expect(taktRaster(120, '4/4', 3).schlaegeProTakt).toBe(4);
+  });
+});
+
+/**
+ * K2: Welche Unterteilung geht in welcher Taktart auf? Die Tabelle ist von Hand gerechnet – Zahl der Klicks je
+ * GEZÄHLTEM Schlag, `null` = gesperrt. Spalten: Takt, Zählweise, Achtel, Triolen, Sechzehntel.
+ */
+describe('klicksJeSchlag – Unterteilung je Taktart und Zählweise', () => {
+  const tabelle: [string | null, number, number | null, number | null, number | null][] = [
+    ['4/4', 1, 2, 3, 4],
+    ['4/4', 2, 4, 6, 8],
+    ['2/4', 1, 2, 3, 4],
+    ['2/4', 2, 4, 6, 8],
+    ['3/4', 1, 2, 3, 4],
+    ['3/4', 3, 6, 9, 12],
+    ['6/8', 3, 3, null, 6],
+    ['6/8', 2, 2, null, 4],
+    ['6/8', 1, null, null, 2],
+    ['12/8', 3, 3, null, 6],
+    ['12/8', 1, null, null, 2],
+    ['7/8', 1, null, null, 2],
+    ['2/2', 1, 4, 6, 8],
+    [null, 1, 2, 3, 4],
+    ['4/0', 1, 2, 3, 4],
+  ];
+
+  it.each(tabelle)('%s, Zählweise %i', (takt, z, achtel, triolen, sechzehntel) => {
+    expect(klicksJeSchlag('schlag', takt, z)).toBe(1);
+    expect(klicksJeSchlag('achtel', takt, z)).toBe(achtel);
+    expect(klicksJeSchlag('triolen', takt, z)).toBe(triolen);
+    expect(klicksJeSchlag('sechzehntel', takt, z)).toBe(sechzehntel);
+  });
+
+  it('rechnet eine Zählweise, die nicht aufgeht, wie den Grundschlag', () => {
+    // 4/4 in Dreiern gibt es nicht – gezählt wird dann einzeln, also auch unterteilt wie einzeln.
+    expect(klicksJeSchlag('achtel', '4/4', 3)).toBe(2);
+  });
+});
+
+describe('taktRaster – keine unmögliche Unterteilung klickt weiter', () => {
+  it('nimmt die gewählte, wenn sie aufgeht', () => {
+    expect(taktRaster(90, '4/4', null, 'triolen')).toMatchObject({
+      unterteilung: 'triolen',
+      klicksProSchlag: 3,
+    });
+  });
+
+  it('fällt beim Liedwechsel in ein 6/8 auf die Schläge zurück', () => {
+    expect(taktRaster(56, '6/8', null, 'triolen')).toMatchObject({
+      unterteilung: 'schlag',
+      klicksProSchlag: 1,
+    });
+  });
+
+  it('ohne Wahl gibt es keine Zwischenklicks', () => {
+    expect(taktRaster(90, '4/4', null)).toMatchObject({
+      unterteilung: 'schlag',
+      klicksProSchlag: 1,
+    });
   });
 });

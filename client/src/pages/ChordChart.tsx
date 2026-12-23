@@ -12,6 +12,7 @@ import { useTempoSteuerung } from '../hooks/useTempoSteuerung';
 import { useLokaleUmzuege } from '../hooks/useLokaleUmzuege';
 import { useWerkzeugSteuerung } from '../hooks/useWerkzeugSteuerung';
 import { TempoMenu } from '../components/TempoMenu';
+import { setVorzaehlTakte } from '../utils/vorzaehler';
 import { ImportPreviewBar, ViewingBanner } from '../components/ChartTeamNotesBars';
 import { Icon } from '@ui/icons/icons';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -584,6 +585,8 @@ export function ChordChart({
     wirksamesTempo,
     klickTempo,
     schlaegeProTakt,
+    unterteilung,
+    vorzaehler,
     taktStart,
     tempoAktiv,
   } = useTempoSteuerung(song, set);
@@ -783,6 +786,10 @@ export function ChordChart({
             timeSig={song.timeSig}
             zaehlweise={set.zaehlweise}
             onZaehlweise={(z) => updateSetting(song.id, { zaehlweise: z })}
+            unterteilung={unterteilung}
+            onUnterteilung={(u) => updateSetting(song.id, { unterteilung: u })}
+            vorzaehler={vorzaehler}
+            onVorzaehler={setVorzaehlTakte}
             puls={bpmPulse}
             onPuls={setBpmPulse}
             klick={klickModus}

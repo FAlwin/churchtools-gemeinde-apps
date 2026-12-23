@@ -34,6 +34,7 @@ interface Optionen {
   darfSpeichern?: boolean;
   onSpeichern?: (tempo: number) => Promise<void>;
   klick?: 'aus' | 'einzaehlen' | 'dauerhaft';
+  vorzaehler?: number;
 }
 
 /**
@@ -48,6 +49,8 @@ function zeige(o: Optionen = {}) {
     onPuls: vi.fn(),
     onKlick: vi.fn(),
     onZaehlweise: vi.fn(),
+    onUnterteilung: vi.fn(),
+    onVorzaehler: vi.fn(),
     onClose: vi.fn(),
   };
   function Huelle() {
@@ -60,6 +63,10 @@ function zeige(o: Optionen = {}) {
         timeSig={o.timeSig === undefined ? '4/4' : o.timeSig}
         zaehlweise={o.zaehlweise ?? null}
         onZaehlweise={props.onZaehlweise}
+        unterteilung="schlag"
+        onUnterteilung={props.onUnterteilung}
+        vorzaehler={o.vorzaehler ?? 2}
+        onVorzaehler={props.onVorzaehler}
         puls={false}
         onPuls={props.onPuls}
         klick={o.klick ?? 'aus'}
@@ -178,7 +185,7 @@ describe('TempoMenu – der Rahmen darf nicht springen', () => {
     // Fehler.
     zeige();
     expect(speichernKnopf()).toBeTruthy();
-    expect(screen.getByText(/gelten nur für dich/)).toBeTruthy();
+    expect(screen.getByText(/laufen nur bei dir/)).toBeTruthy();
   });
 
   it('zeigt sie auch ohne jedes Tempo im Lied', () => {
@@ -255,30 +262,52 @@ describe('TempoMenu – Puls und Klick gehören nur mir', () => {
     expect(props.onSpeichern).not.toHaveBeenCalled();
   });
 
-  it('der Klick-Knopf startet – und zeigt danach das Anhalten', () => {
+  it('„Einzählen & los“ startet den dauerhaften Klick', () => {
     const props = zeige();
-    fireEvent.click(knopf('Klick starten'));
+    fireEvent.click(knopf('Einzählen & los'));
     expect(props.onKlick).toHaveBeenCalledWith('dauerhaft');
   });
 
-  it('derselbe Knopf hält an, wenn es läuft', () => {
-    const props = zeige({ klick: 'dauerhaft' });
-    fireEvent.click(knopf('Klick anhalten'));
+  it.each(['dauerhaft', 'einzaehlen'] as const)('läuft %s, heißt er „Klick stoppen“', (klick) => {
+    const props = zeige({ klick });
+    fireEvent.click(knopf('Klick stoppen'));
     expect(props.onKlick).toHaveBeenCalledWith('aus');
   });
 
-  it('„Einzählen" lässt sich auch wieder abschalten', () => {
-    const props = zeige({ klick: 'einzaehlen' });
-    fireEvent.click(knopf('Einzählen'));
-    expect(props.onKlick).toHaveBeenCalledWith('aus');
+  it('„Nur einzählen“ startet ohne Weiterklicken', () => {
+    const props = zeige();
+    fireEvent.click(knopf('Nur einzählen'));
+    expect(props.onKlick).toHaveBeenCalledWith('einzaehlen');
+  });
+
+  it('ohne Vorzähler: „Los“, und „Nur einzählen“ ist gesperrt', () => {
+    zeige({ vorzaehler: 0 });
+    expect(knopf('Los').hasAttribute('disabled')).toBe(false);
+    expect(knopf('Nur einzählen').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('meldet Vorzähler und Unterteilung; „Schlag“ heißt „nichts gewählt“', () => {
+    const props = zeige();
+    fireEvent.click(knopf('1 Takt'));
+    expect(props.onVorzaehler).toHaveBeenCalledWith(1);
+    fireEvent.click(knopf('Triolen'));
+    expect(props.onUnterteilung).toHaveBeenCalledWith('triolen');
+    fireEvent.click(knopf('Schlag'));
+    expect(props.onUnterteilung).toHaveBeenLastCalledWith(null);
+  });
+
+  it('sperrt Unterteilungen, die in der Taktart nicht aufgehen', () => {
+    zeige({ timeSig: '6/8' });
+    expect(knopf('Triolen').hasAttribute('disabled')).toBe(true);
+    expect(knopf('Achtel').hasAttribute('disabled')).toBe(false);
   });
 
   it('sperrt Ton und Puls ohne brauchbares Tempo – aber NICHT das Einstellen', () => {
     // Genau dann will man ein Tempo nachtragen: Das Menü ist der einzige Weg dorthin.
     zeige({ liedTempo: null });
     expect(knopf('An').hasAttribute('disabled')).toBe(true);
-    expect(knopf('Klick starten').hasAttribute('disabled')).toBe(true);
-    expect(knopf('Einzählen').hasAttribute('disabled')).toBe(true);
+    expect(knopf('Einzählen & los').hasAttribute('disabled')).toBe(true);
+    expect(knopf('Nur einzählen').hasAttribute('disabled')).toBe(true);
     expect(knopf('Tempo erhöhen').hasAttribute('disabled')).toBe(false);
     expect(knopf(/Tempo antippen/).hasAttribute('disabled')).toBe(false);
     expect(feld().hasAttribute('disabled')).toBe(false);
@@ -336,8 +365,8 @@ describe('TempoMenu – Schläge je Takt', () => {
     zeige({ liedTempo: 56, timeSig: '6/8', zaehlweise: null });
     expect(screen.getByText('klickt 56 ×/min')).toBeTruthy();
     expect(knopf('An').hasAttribute('disabled')).toBe(false);
-    expect(knopf('Klick starten').hasAttribute('disabled')).toBe(false);
-    expect(knopf('Einzählen').hasAttribute('disabled')).toBe(false);
+    expect(knopf('Einzählen & los').hasAttribute('disabled')).toBe(false);
+    expect(knopf('Nur einzählen').hasAttribute('disabled')).toBe(false);
   });
 
   it('zeigt bei 6/8 mit 56 in Paaren 84 ×/min', () => {

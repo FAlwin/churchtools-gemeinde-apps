@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import type { SongSettings } from '../utils/chartSettings';
 import { taktRaster } from '../utils/metronome';
+import { vorzaehlerAbonnieren, vorzaehlTakte } from '../utils/vorzaehler';
 import { useMetronome, type KlickModus } from './useMetronome';
 
 /**
@@ -37,7 +38,13 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
    * Puls und Klick bekommen fertig das gezählte Tempo und die gezählte Taktlänge, statt jeder für
    * sich aus Taktart und Zählweise dasselbe abzuleiten.
    */
-  const { klickTempo, schlaegeProTakt } = taktRaster(wirksamesTempo, song.timeSig, set.zaehlweise);
+  const { klickTempo, schlaegeProTakt, unterteilung, klicksProSchlag } = taktRaster(
+    wirksamesTempo,
+    song.timeSig,
+    set.zaehlweise,
+    set.unterteilung,
+  );
+  const vorzaehler = useSyncExternalStore(vorzaehlerAbonnieren, vorzaehlTakte);
 
   // Beim Liedwechsel zurück auf „wie im Lied". Ein eingestelltes Tempo gehört zu DIESEM Lied; es
   // beim Blättern mitzunehmen hieße, das nächste Lied stillschweigend im falschen Takt zu klicken.
@@ -79,6 +86,8 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     bpm: klickTempo,
     schlaegeProTakt,
     modus: klickModus,
+    vorzaehlTakte: vorzaehler,
+    klicksProSchlag,
     taktStartMs: taktStart,
     onEnde: () => setKlickModus('aus'),
   });
@@ -93,6 +102,9 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     wirksamesTempo,
     klickTempo,
     schlaegeProTakt,
+    /** Die geltende Unterteilung (K2) – „schlag“, wenn die gewählte hier nicht aufgeht. */
+    unterteilung,
+    vorzaehler,
     taktStart,
     /** Läuft gerade Puls oder Klick? (Kopfzeile hebt das Tempo-Werkzeug dann hervor.) */
     tempoAktiv: taktLaeuft,

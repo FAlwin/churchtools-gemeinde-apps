@@ -25,34 +25,44 @@
 }
 
 /**
- * Das Tempo-Menue braucht mehr Platz als das Aussehen-Menue. BEWUSST als eigene Klasse zusaetzlich
- * zu `.appMenu`, statt dessen `min-width` zu erhoehen: Das Aussehen-Menue teilt sich die Klasse und
- * soll unveraendert bleiben.
+ * Das Klick-Fenster braucht mehr Platz als das Aussehen-Menue. BEWUSST als eigene Klasse zusaetzlich
+ * zu `.appMenu`, statt dessen `min-width` zu erhoehen: Das Aussehen-Menue teilt sich die Klasse.
  *
  * **`width` und nicht `min-width`.** Mit `min-width` bestimmte der laengste Inhalt die Breite –
  * und der Speichern-Knopf („♩ 295 in ChurchTools speichern") ist mal da und mal nicht. Das Menue
  * wurde beim Antippen breiter UND hoeher und sprang unter dem Finger weg.
+ *
+ * Am Handy setzt `BlattKopf` `--werkzeug-breite` (volle Breite); Rahmen, Zeiger und Scrollen: `WerkzeugFenster`.
  */
 .tempoMenu {
-  width: 320px;
-  /**
-   * Auf kleinen Flächen scrollen statt abgeschnitten werden. Mit der Zählweise ist das Menü rund
-   * 430 px hoch – auf einem Handy im QUERFORMAT (etwa 390 px) reicht das nicht, und der
-   * Speichern-Knopf säße unerreichbar unterhalb des Bildschirms. `--app-h` statt `100vh`, weil iOS
-   * bei eingeblendeter Adresszeile Letzteres zu groß meldet (dafür gibt es die Variable, siehe
-   * `ui/fenster/appHeight.ts`).
-   *
-   * Das widerspricht der festen Größe NICHT: Sie soll sich beim BEDIENEN nicht ändern. Diese Grenze
-   * hängt allein an der Bildschirmhöhe und steht während der ganzen Bedienung still.
-   */
-  // Bis zur gemessenen Unterkante des Kopfs (`--blatt-kopf-unten-fix`, im Maß des Fensters wie `--app-h`), 6px Abstand
-  // darunter und 12px Luft unten. Bis zum 29.10.2026 stand hier ein Nachbau der alten Kopf-Regel (Safe-Area oder 20px
-  // + 78px) – seit der Kopf unter dem Band beginnt und je Größe verschieden hoch ist, stimmte er nicht mehr.
-  max-height: calc(
-    var(--app-h, 100vh) - var(--blatt-kopf-unten-fix, var(--chart-kopf-unten)) - 18px
-  );
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  width: var(--werkzeug-breite, 320px);
+}
+
+// Zwei Gruppen nebeneinander, sobald Platz ist (Handy quer, volle Breite), sonst untereinander.
+.klickSpalten {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+.klickSpalte {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.klickKnoepfe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px 10px;
+
+  .menuGo {
+    margin-top: 0;
+  }
+
+  .segBtn {
+    flex: none;
+  }
 }
 
 .appRow {
@@ -875,14 +885,15 @@
   padding: 2px 4px 10px;
 }
 
+// Die große Zahl ist zugleich das Eingabefeld.
 .tempoInput {
   @include m.eingabefeld;
   flex: 1;
   min-width: 0;
-  height: 44px;
+  height: 64px;
   font-family: var(--ui);
-  font-weight: 700;
-  font-size: 18px;
+  font-weight: 800;
+  font-size: 40px;
   text-align: center;
   // Ziffern gleicher Breite: Sonst wandert die Zahl beim Zählen von 99 auf 100 sichtbar hin und her.
   font-variant-numeric: tabular-nums;
@@ -943,6 +954,31 @@
 // eigenes Element haette der Fehler die Hinweiszeile nach unten geschoben und den Rahmen gesprengt.
 .menuError {
   color: var(--red, #bb2946);
+}
+
+// Speichern gilt für alle und steht leiser als „Einzählen & los“ – nur EIN gefüllter Knopf je Ansicht (R1).
+.menuSpeichern {
+  margin-top: 8px;
+  width: 100%;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1.5px solid var(--blue);
+  border-radius: var(--r-ctrl);
+  background: transparent;
+  color: var(--blue);
+  font-family: var(--ui);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+
+  &:disabled {
+    border-color: var(--border);
+    color: var(--text3);
+    cursor: default;
+  }
 }
 
 // „Größen und Farben …“ im Menü „Aussehen“ (OS4): eine Zeile mit „›“, unten im Menü.

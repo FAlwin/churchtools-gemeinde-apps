@@ -52,6 +52,7 @@ export function useSongSettings(songs: SetlistSong[]) {
           vk,
           next.zaehlweise === null ? null : String(next.zaehlweise),
         );
+      if ('unterteilung' in patch) setLsVersion('unter', songId, vk, next.unterteilung);
       if ('viewSource' in patch) setLsSong('view', songId, String(next.viewSource));
       // Pro LIED, nicht je Version: Die Versionen liegen im Arrangement (siehe `SongSettings`).
       if ('arrangementId' in patch)

@@ -253,3 +253,21 @@ describe('loadSettings – gewähltes Arrangement (#320)', () => {
     expect(SETTINGS_KEY_RE.test('worship_arr_5')).toBe(true);
   });
 });
+
+describe('loadSettings – Unterteilung des Klicks (K2)', () => {
+  const lied = {
+    id: 5,
+    documents: [],
+    versions: [],
+    chordpro: '',
+    arrangementCount: 1,
+  } as unknown as Parameters<typeof loadSettings>[0];
+
+  it('liest die Wahl je Version und verwirft Unsinn', () => {
+    localStorage.clear();
+    localStorage.setItem('worship_unter_5_akustik', 'triolen');
+    localStorage.setItem('worship_unter_5_original', 'quatsch');
+    expect(loadSettings(lied, 'akustik').unterteilung).toBe('triolen');
+    expect(loadSettings(lied, 'original').unterteilung).toBeNull();
+  });
+});

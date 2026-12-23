@@ -316,26 +316,51 @@ export function BlattKopf({
 
   /**
    * **Aussehen und Tempo öffnen unter IHREM Knopf.** Die Mitte wird gemessen und als Variable gesetzt (`.appMenu`); am
-   * Rand begrenzt das CSS. Das Lied-Menü ist seit 29.10.2026 ein Fenster in der Mitte und braucht keine Messung mehr. Gesucht wird über den Namen des Knopfs – derselbe, den Screenreader vorlesen.
+   * Rand begrenzt das CSS. Der Zeiger des Fensters (`WerkzeugFenster`) zeigt trotzdem auf die echte Knopfmitte
+   * (`--werkzeug-zeiger`). Am Handy ist das Klick-Fenster so breit wie der Kopf. Neu gemessen wird auch bei
+   * Größenänderung: Beim Drehen des iPads bleibt der Aufbau „breit“, der Knopf wandert trotzdem.
+   * Gesucht wird über den Namen des Knopfs – derselbe, den Screenreader vorlesen.
    */
   useLayoutEffect(() => {
+    const el = kopfRef.current;
+    if (!el || !offenesWerkzeug) return;
     const wurzel = document.documentElement.style;
-    const knopf = offenesWerkzeug
-      ? kopfRef.current?.querySelector<HTMLElement>(`[title="${WERKZEUG_NAME[offenesWerkzeug]}"]`)
-      : null;
-    const r = knopf?.getBoundingClientRect();
-    if (!r) {
-      for (const v of ['--werkzeug-links', '--werkzeug-rechts', '--werkzeug-verschub']) {
-        wurzel.removeProperty(v);
-      }
-      return;
-    }
-    wurzel.setProperty(
+    const namen = [
       '--werkzeug-links',
-      `clamp(180px, ${r.left + r.width / 2}px, calc(100% - 180px))`,
-    );
-    wurzel.setProperty('--werkzeug-rechts', 'auto');
-    wurzel.setProperty('--werkzeug-verschub', '-50% 0');
+      '--werkzeug-rechts',
+      '--werkzeug-verschub',
+      '--werkzeug-breite',
+      '--werkzeug-zeiger',
+    ];
+    const messen = () => {
+      const knopf = el.querySelector<HTMLElement>(`[title="${WERKZEUG_NAME[offenesWerkzeug]}"]`);
+      if (!knopf) return;
+      const r = knopf.getBoundingClientRect();
+      const kopfRect = el.getBoundingClientRect();
+      const mitte = r.left + r.width / 2 - kopfRect.left;
+      const voll = offenesWerkzeug === 'tempo' && aufbau !== 'breit';
+      // Dieselbe Begrenzung wie im `clamp` darunter – daraus folgt, wie weit der Zeiger neben der Fenstermitte sitzt.
+      const fensterMitte = Math.min(Math.max(mitte, 180), kopfRect.width - 180);
+      const werte = voll
+        ? ['0px', '0px', '0', 'auto', `${mitte}px`]
+        : [
+            `clamp(180px, ${mitte}px, calc(100% - 180px))`,
+            'auto',
+            '-50% 0',
+            '320px',
+            `calc(50% + ${mitte - fensterMitte}px)`,
+          ];
+      namen.forEach((n, i) => wurzel.setProperty(n, werte[i]));
+    };
+    messen();
+    window.addEventListener('resize', messen);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(messen);
+    ro?.observe(el);
+    return () => {
+      window.removeEventListener('resize', messen);
+      ro?.disconnect();
+      for (const n of namen) wurzel.removeProperty(n);
+    };
   }, [offenesWerkzeug, aufbau]);
 
   const vollbild = onVollbild ? (

@@ -163,7 +163,7 @@ export function entferneVersioned(base: string, songId: number, versionKey: stri
  * Version; eine im Editor neu gespeicherte Version stand deshalb in Schrift 20, einer Spalte, mit Akkorden da.
  *
  *  - **neu** (aus dem Original oder einer anderen Version angelegt): das Aussehen und die Spielhilfen – Schrift, Spalten,
- *    Nur Text, Kapo, Zählweise, Größen und Farben (OS4). Die Tonart regelt `uebernimmTonart` selbst (der Text steht schon in ihr); die
+ *    Nur Text, Kapo, Zählweise, Unterteilung, Größen und Farben (OS4). Die Tonart regelt `uebernimmTonart` selbst (der Text steht schon in ihr); die
  *    Abschnitts-Transponierung nicht, denn die Abschnitte der neuen Version können andere sein.
  *  - **umbenannt** (dieselbe Version unter neuem Namen, also neuem Schlüssel): alles, auch Tonart und Abschnitte.
  *  - **gleicherText** (#1216: am Original den Ablauf geändert → neue Version mit demselben, untransponierten Text, nur
@@ -171,9 +171,9 @@ export function entferneVersioned(base: string, songId: number, versionKey: stri
  *    sind dieselben. Sonst öffnete die neue Version in der ChurchTools-Tonart statt der gewählten.
  */
 const MITNEHMEN = {
-  neu: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'stil'],
-  umbenannt: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'key', 'secshift', 'stil'],
-  gleicherText: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'key', 'secshift', 'stil'],
+  neu: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'stil'],
+  umbenannt: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'key', 'secshift', 'stil'],
+  gleicherText: ['fs', 'cols', 'lyrics', 'capo', 'zaehl', 'unter', 'key', 'secshift', 'stil'],
 } as const;
 
 /**

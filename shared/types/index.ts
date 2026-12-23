@@ -1068,8 +1068,31 @@ export interface SatzStueck {
   imTeil: number;
 }
 
+/**
+ * **Eine gesetzte Zeile mit ihrer Herkunft** (OSN N7b, Alwin 23.12.2026: Striche bleiben an Zeile und Wort). Woher die
+ * Zeile kommt (Teil, Vorkommen, Zeile im Teil) und wo in der ungebrochenen Zeile sie beginnt – so findet ein Kringel um
+ * einen Akkord in einem anderen Satz dieselbe Stelle, auch wenn die Zeile dort anders umbricht. Alles in mm.
+ */
+export interface StrichZeile {
+  seite: number;
+  spalte: number;
+  y0: number;
+  y1: number;
+  /** Teil im Original und sein Vorkommen im angezeigten Ablauf (wie `SatzStueck`). */
+  original: number;
+  vorkommen: number;
+  /** Zeile im Teil (Stelle in seinen Textzeilen); −1 = die Überschrift des Teils. */
+  zeile: number;
+  /** Wo diese gesetzte Zeile in der ungebrochenen Zeile beginnt (Breite der Umbruch-Zeilen davor). */
+  ab: number;
+  /** Schriftgröße der Liedzeilen (pt) – waagerecht wächst alles mit ihr. */
+  schrift: number;
+}
+
 /** Was von einem A4-Satz nötig ist, um Striche aus ihm in einen anderen umzusetzen (OSN N7). */
 export interface StrichSatz {
+  /** Die gesetzten Zeilen (OSN N7b); fehlt bei Lagen aus N7a – dann wandert ein Strich anteilig im Teil. */
+  strichZeilen?: StrichZeile[];
   stuecke: SatzStueck[];
   /** Wo unter dem Titelkopf die Teile beginnen (Seite 1). */
   kopfEnde: number;

@@ -51,6 +51,7 @@ export function strichSatzAus(satz: Satzplan): StrichSatz {
     kopfEnde: satz.kopfEnde,
     spalten: satz.spalten,
     seiten: satz.seiten,
+    ...(satz.strichZeilen ? { strichZeilen: satz.strichZeilen.map((z) => ({ ...z })) } : {}),
   };
 }
 

@@ -38,7 +38,7 @@ import { ohneTextSuffix, textSchluessel } from '../utils/annotationKeys';
 import { versionKopien } from '../utils/versionMigration';
 import { mergeStrokes, stricheEinpassen } from '../utils/strokes';
 import { einpassMass, textEinpassen } from '../utils/anmerkungenUebernehmen';
-import { lageFuerBild, strichLageAus } from '@ui/lied/strichLage';
+import { lageFuerBild, satzAusLage, strichLageAus } from '@ui/lied/strichLage';
 import type { Satzplan } from '@ui/lied/rollenAbbildung';
 
 // Namensräume und Grammatik aus @shared/keys – EINZIGE Quelle für Client und Server (#250).
@@ -412,15 +412,98 @@ export function stricheSchreiben(
   drawKey: string,
   bild: string | null,
   inSatz: SatzMitLage | null,
-  push: (lsKey: string, field: 'strokes' | 'strichLage', value: unknown) => void = pushField,
+  push: StrichPush = pushField,
 ): void {
+  const lk = lageSchluessel(drawKey);
+  // Umzug beim ersten Schreiben (N7b): Zeigt die Seite Striche, die erst umgerechnet wurden, zieht vorher das ganze
+  // Lied in den jetzigen Satz um – sonst stünde das Umgerechnete hier und das Original noch auf den anderen Seiten.
+  let lage = bild && inSatz ? strichLageAus(inSatz.satz, inSatz.lage, bild) : null;
+  const v = lk && inSatz ? vorgemerkt.get(praefixVon(drawKey)) : undefined;
+  if (v && inSatz && v.lage === inSatz.lage) {
+    if (v.seiten === null) {
+      // Noch nicht gerechnet: Zu sehen war, was gespeichert ist – es bleibt in seinem alten Satz.
+      const alt = strichLageLesen(drawKey);
+      lage = bild && alt ? strichLageAus(satzAusLage(alt), alt.lage, bild) : null;
+    } else {
+      vorgemerkt.delete(praefixVon(drawKey));
+      // Ging der Umzug schief, steht noch alles in seinem alten Satz. Die Seite selbst zeigt aber schon das
+      // Umgerechnete: ohne Lage gespeichert bleibt sie, wie sie ist – lieber doppelt als verloren (Regel 3).
+      if (!stricheUmziehen(v.seiten, push)) lage = null;
+      v.fertig?.();
+    }
+  }
   lokalSchreiben(drawKey, bild);
   push(drawKey, 'strokes', bild);
-  const lk = lageSchluessel(drawKey);
   if (!lk) return;
-  const lage = bild && inSatz ? strichLageAus(inSatz.satz, inSatz.lage, bild) : null;
   lokalSchreiben(lk, lage ? JSON.stringify(lage) : null);
   push(drawKey, 'strichLage', lage);
+}
+
+type StrichPush = (lsKey: string, field: 'strokes' | 'strichLage', value: unknown) => void;
+
+/** Eine Seite nach dem Umzug: ihr Schlüssel, ihr Bild (`null` = leeren) und die Lage, unter der es gespeichert wird. */
+export interface UmzugSeite {
+  key: string;
+  bild: string | null;
+  lage: StrichLage | null;
+}
+
+/**
+ * Ein vorgemerkter Umzug je Ebene (Präfix der Seitenschlüssel): für welche Lage, und was dann auf den Seiten steht –
+ * `null` = wird noch gerechnet. Der Leser (`utils/stricheImSatz.ts`) merkt vor, `stricheSchreiben` führt aus.
+ */
+interface Vorgemerkt {
+  lage: string;
+  seiten: UmzugSeite[] | null;
+  /** Nach dem Umzug: die Anzeige soll wieder lesen, was gespeichert ist. */
+  fertig?: () => void;
+}
+const vorgemerkt = new Map<string, Vorgemerkt>();
+
+/** Den Präfix einer Ebene aus einem Seitenschlüssel (`…_<seite>` → `…_`). */
+function praefixVon(drawKey: string): string {
+  return drawKey.replace(/\d+$/, '');
+}
+
+/** Einen Umzug vormerken (oder mit `null` vergessen). Nur der Leser ruft das. */
+export function umzugVormerken(praefix: string, v: Vorgemerkt | null): void {
+  if (v) vorgemerkt.set(praefix, v);
+  else vorgemerkt.delete(praefix);
+}
+
+/**
+ * **Den Umzug ausführen** (Regel 3): erst ALLE Seiten im Gerät schreiben und nachlesen – erst wenn alle stehen, geht
+ * etwas zum Konto. Scheitert eine (Speicher voll), kommt der alte Stand zurück und nichts wird hochgeladen. Viele
+ * Seiten sind zugleich Quelle und Ziel; ein schrittweises „erst Ziele, dann leeren“ verlöre sonst, was eine Seite
+ * gerade an eine andere abgegeben hat.
+ */
+function stricheUmziehen(seiten: UmzugSeite[], push: StrichPush): boolean {
+  const vorher = seiten.map((s) => {
+    const lk = lageSchluessel(s.key)!;
+    return { s, lk, bild: localStorage.getItem(s.key), lage: localStorage.getItem(lk) };
+  });
+  let ok = true;
+  for (const { s, lk } of vorher) {
+    const lage = s.lage ? JSON.stringify(s.lage) : null;
+    ok =
+      lokalSchreiben(s.key, s.bild) &&
+      lokalSchreiben(lk, lage) &&
+      localStorage.getItem(s.key) === s.bild &&
+      localStorage.getItem(lk) === lage;
+    if (!ok) break;
+  }
+  if (!ok) {
+    for (const v of vorher) {
+      lokalSchreiben(v.s.key, v.bild);
+      lokalSchreiben(v.lk, v.lage);
+    }
+    return false;
+  }
+  for (const s of seiten) {
+    push(s.key, 'strokes', s.bild);
+    push(s.key, 'strichLage', s.lage);
+  }
+  return true;
 }
 
 /** Die Lage, die für die Striche dieser Seite gilt – `null` bei Altbestand oder wenn sie nicht zum Bild passt. */

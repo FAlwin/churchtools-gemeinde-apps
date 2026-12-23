@@ -749,7 +749,25 @@ export function generateChordPdf(
     return lines.map((s) => [{ chord: null, text: s }]);
   }
 
-  function drawRow(row: Pair[]) {
+  // ── Zeilen für die Striche mitschreiben (OSN N7b) ──
+  // Je gesetzte Zeile: Herkunft (Teil, Vorkommen, Zeile im Teil) und wo sie in der ungebrochenen Zeile beginnt.
+  function strichZeileMerken(y0: number, y1: number, zeile: number, ab: number) {
+    if (!protokoll) return;
+    (protokoll.strichZeilen ??= []).push({
+      seite: pageNo,
+      spalte: col,
+      y0,
+      y1,
+      original,
+      vorkommen,
+      zeile,
+      ab,
+      schrift: fontPt,
+    });
+  }
+
+  /** Eine Zeile setzen; gibt ihre Breite zurück (wie weit die ungebrochene Zeile damit ist). */
+  function drawRow(row: Pair[], zeile: number, ab: number): number {
     // Führende reine Leerzeichen am Zeilenanfang weglassen (z. B. Einrückung aus „[A]   Ich")
     // → jede Zeile beginnt bündig am linken Spaltenrand. Mehrfach-Leerzeichen INNERHALB der
     // Zeile bleiben unberührt.
@@ -786,7 +804,9 @@ export function generateChordPdf(
       cx += adv;
     });
     zeileMerken(y, y + rowH);
+    strichZeileMerken(y, y + rowH, zeile, ab);
     y += rowH;
+    return cx - x;
   }
 
   sections.forEach((sec, teil) => {
@@ -840,6 +860,7 @@ export function generateChordPdf(
       d.setTextColor(...F.label);
       d.text(sec.label.toUpperCase(), x, y + labelPt * PT_TO_MM);
       zeileMerken(y, y + labelH);
+      strichZeileMerken(y, y + labelH, -1, 0);
       y += labelH;
     }
     blocks.forEach((b, zeile) => {
@@ -862,9 +883,10 @@ export function generateChordPdf(
         y += emptyGap;
         return;
       }
+      let ab = 0;
       for (const row of b.rows) {
         ensure(rowH);
-        drawRow(row);
+        ab += drawRow(row, zeile, ab);
       }
     });
     stueckSchliessen();

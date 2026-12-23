@@ -26,7 +26,7 @@ import {
   spaltenBreite,
   spaltenX,
 } from './blattMasse';
-import type { SatzStueck, TeilAnker } from '@shared/types/index';
+import type { SatzStueck, StrichZeile, TeilAnker } from '@shared/types/index';
 
 /** Ein zusammenhängender Lauf eines Teils in einer Spalte einer Seite (die Form steht in `shared/types`). */
 export type Stueck = SatzStueck;
@@ -76,6 +76,8 @@ export interface Satzplan {
   teile?: TeilBereich[];
   /** Nur auf der Rolle (OS2): jede gesetzte Zeile – „passt ein Teil nicht, weiter an einer ganzen Zeile“. */
   zeilen?: SatzZeile[];
+  /** Jede gesetzte Liedzeile mit ihrer Herkunft (OSN N7b) – daran finden Striche Zeile und Wort wieder. */
+  strichZeilen?: StrichZeile[];
 }
 
 /** A4-Satz und Rollen-Satz desselben Lieds. */

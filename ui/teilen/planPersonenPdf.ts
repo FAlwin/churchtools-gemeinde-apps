@@ -126,27 +126,33 @@ export class PersonenZeichner extends PdfSatz {
     this.xs = this.positionen(this.breiten);
     this.terminKopf(s);
     const platz = this.unten - this.y;
+    // Die Streifen beginnen auf jeder Seite neu: Unter den Terminköpfen ist die erste Zeile nie gefüllt, sonst
+    // überdeckte sie deren Linie.
+    let streifen = false;
     const weiter = () => {
       this.neueSeite();
       merke();
       this.terminKopf(s);
+      streifen = false;
     };
     for (const block of s.bloecke) {
       const kopf = block.dienst !== null;
       const hoehen = block.zeilen.map((z) => this.zeilenHoehePerson(z, termin));
-      const kopfHoehe = kopf || block.hinweis ? BLOCK_ZEILE : 0;
+      const kopfHoehe = kopf || block.hinweis ? this.blockMasse(block, false).hoehe : 0;
       const gesamt = kopfHoehe + hoehen.reduce((a, h) => a + h, 0);
       const bisUnten = this.unten - this.y;
       // Einen Dienst-Block zusammenhalten, wenn er auf eine Seite passt; sonst nie die Block-Zeile allein unten.
       const zusammen = kopf && gesamt <= platz;
       if (zusammen ? gesamt > bisUnten : kopfHoehe + (hoehen[0] ?? 0) > bisUnten) weiter();
       if (kopfHoehe) this.blockZeile(block, false);
+      streifen = false;
       block.zeilen.forEach((z, i) => {
         if (this.y + hoehen[i] > this.unten) {
           weiter();
           if (kopfHoehe) this.blockZeile(block, true);
         }
-        this.personenZeile(z, hoehen[i], i % 2 === 1);
+        this.personenZeile(z, hoehen[i], streifen);
+        streifen = !streifen;
       });
     }
   }
@@ -192,19 +198,19 @@ export class PersonenZeichner extends PdfSatz {
     this.linie(this.y, NAVY, 0.35, RAND, this.rechte());
   }
 
-  private blockZeile(b: PersonenBlock, fortsetzung: boolean) {
-    const mitte = this.y + BLOCK_ZEILE / 2;
-    let x = RAND + POLSTER_X;
+  /**
+   * Was in der Block-Zeile steht und wie hoch sie ist. Der Hinweis („… nicht sichtbar“) bricht um und wird nie gekürzt –
+   * er darf dafür über die Tabelle hinaus bis zum Seitenrand.
+   */
+  private blockMasse(b: PersonenBlock, fortsetzung: boolean) {
+    let name = '';
+    let schild = 0;
     if (b.dienst !== null) {
-      const farbe = DIENST_FARBEN[b.farbe % DIENST_FARBEN.length];
-      this.schrift('bold', 8.5, mischen(farbe, TINTE, 0.45));
-      const name = this.gekuerzt(b.dienst, 70);
-      const w = this.d.getTextWidth(name) + 3.2;
-      this.d.setFillColor(...mischen(farbe, WEISS, 0.18));
-      this.d.roundedRect(x, mitte - 2.5, w, 5, 0.9, 0.9, 'F');
-      this.d.text(name, x + 1.6, mitte + 1.1);
-      x += w + 2.5;
+      this.schrift('bold', 8.5, TINTE);
+      name = this.gekuerzt(b.dienst, 70);
+      schild = this.d.getTextWidth(name) + 3.2;
     }
+    const x = RAND + POLSTER_X + (schild ? schild + 2.5 : 0);
     // „Alle zusammen“ hat keinen Kopf – die Zeile trägt dort nur, was man nicht sehen darf.
     const zusatz = [
       b.dienst === null ? '' : `${b.personen} ${b.personen === 1 ? 'Person' : 'Personen'}`,
@@ -214,8 +220,24 @@ export class PersonenZeichner extends PdfSatz {
       .filter(Boolean)
       .join(' · ');
     this.schrift('normal', 8, GRAU);
-    this.d.text(this.gekuerzt(zusatz, this.rechte() - x - POLSTER_X), x, mitte + 1.1);
-    this.y += BLOCK_ZEILE;
+    const zeilen = this.d.splitTextToSize(zusatz, RAND + this.innen - x - POLSTER_X) as string[];
+    const hoehe = BLOCK_ZEILE + Math.max(0, zeilen.length - 1) * zeilenHoehe(8);
+    return { name, schild, x, zeilen, hoehe };
+  }
+
+  private blockZeile(b: PersonenBlock, fortsetzung: boolean) {
+    const { name, schild, x, zeilen, hoehe } = this.blockMasse(b, fortsetzung);
+    const mitte = this.y + BLOCK_ZEILE / 2;
+    if (b.dienst !== null) {
+      const farbe = DIENST_FARBEN[b.farbe % DIENST_FARBEN.length];
+      this.d.setFillColor(...mischen(farbe, WEISS, 0.18));
+      this.d.roundedRect(RAND + POLSTER_X, mitte - 2.5, schild, 5, 0.9, 0.9, 'F');
+      this.schrift('bold', 8.5, mischen(farbe, TINTE, 0.45));
+      this.d.text(name, RAND + POLSTER_X + 1.6, mitte + 1.1);
+    }
+    this.schrift('normal', 8, GRAU);
+    zeilen.forEach((z, k) => this.d.text(z, x, mitte + 1.1 + k * zeilenHoehe(8)));
+    this.y += hoehe;
     this.linie(this.y, LINIE, 0.15, RAND, this.rechte());
   }
 

@@ -197,6 +197,36 @@ describe('Plan „Personen“ als PDF', () => {
     for (const x of t) expect(x).toContain('Abwesenheiten nicht sichtbar');
   });
 
+  it('ein langer Hinweis bricht um und steht ganz da – auch bei nur einem Termin, in beiden Listen', async () => {
+    const dienste = Array.from({ length: 12 }, (_, i) => `Dienstname${i}`).join(', ');
+    for (const dienst of [null, 'Ton']) {
+      const s = seite([['Ton', 1]]);
+      s.termine = s.termine.slice(0, 1);
+      s.bloecke[0].dienst = dienst;
+      s.bloecke[0].zeilen[0].zellen = [zelle(['Ton', 'zugesagt'])];
+      s.bloecke[0].hinweis = `Abwesenheiten nicht sichtbar: ${dienste}`;
+      const [t] = await seitenText(blatt([s]));
+      expect(t).not.toContain('…');
+      for (let i = 0; i < 12; i++) expect(t, `Dienstname${i}`).toContain(`Dienstname${i}`);
+    }
+  });
+
+  it('nach dem Umbruch ist die erste Zeile unter den Terminköpfen nicht gefüllt', async () => {
+    const s = seite([['Ton', 40]]);
+    s.bloecke[0].dienst = null;
+    const t = await seitenText(blatt([s]));
+    expect(t.length).toBeGreaterThan(1);
+    for (const x of t) {
+      // Gefüllte Rechtecke in Tabellenbreite: zuerst die Terminköpfe, dann die Zebra-Zeilen (PDF: y wächst nach oben).
+      const alle = [...x.matchAll(/[\d.]+ ([\d.]+) ([\d.]+) -([\d.]+) re\nf/g)].map((m) =>
+        m.slice(1).map(Number),
+      );
+      const [kopf, ...zebra] = alle.filter(([, w]) => w === Math.max(...alle.map((r) => r[1])));
+      // Zwischen Kopf-Unterkante und der ersten Füllung liegt eine ganze, ungefüllte Zeile.
+      expect(kopf[0] - kopf[2] - zebra[0][0]).toBeGreaterThan(10);
+    }
+  });
+
   it('ein langer Dienstname wird umbrochen, nie gekürzt', async () => {
     const s = seite([['Ton', 1]]);
     s.termine = Array.from({ length: 12 }, () => s.termine[0]);

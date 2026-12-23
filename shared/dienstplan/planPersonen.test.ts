@@ -419,7 +419,13 @@ describe('„Personen“: alle zusammen', () => {
       [11, '2027-01-01', '2027-01-31'],
       [12, '2027-01-01', '2027-01-31'],
     ];
-    const q = quelle([termin('2027-01-03', [[6, 12]])], {
+    const zweiDienste = [
+      termin('2027-01-03', [
+        [6, 12],
+        [7, null],
+      ]),
+    ];
+    const q = quelle(zweiDienste, {
       personenDaten: beide(stand([]), stand([11, 12, 13], abw), stand([])),
     });
     expect(alleNamen(q)).toEqual(['Carl Muster', 'Dora Probe']);
@@ -476,7 +482,13 @@ describe('„Personen“: alle zusammen', () => {
       abwesenheiten: 'nichtSichtbar',
     };
     const q = quelle(roh, { personenDaten: beide(stand([]), verborgen, verborgen) });
-    expect(seiten(q, ALLE)[0].bloecke[0].hinweis).toBe('Licht, Ton: Abwesenheiten nicht sichtbar');
+    expect(seiten(q, ALLE)[0].bloecke[0].hinweis).toBe('Abwesenheiten nicht sichtbar: Licht, Ton');
+  });
+
+  it('bei nur einem Dienst immer der Block mit Kopf – egal, was für „Liste“ gemerkt ist', () => {
+    const q = quelle([termin('2027-01-03', [[6, 11]])], { personenDaten: beide() });
+    expect(planBlatt(q, ALLE).personen).toEqual(planBlatt(q, WAHL).personen);
+    expect(seiten(q, ALLE)[0].bloecke.map((b) => b.dienst)).toEqual(['Ton']);
   });
 
   it('die Liste wird gemerkt; fehlt sie (ältere Wahl), ist es „alle zusammen“', () => {

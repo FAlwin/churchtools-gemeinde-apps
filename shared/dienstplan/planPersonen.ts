@@ -214,7 +214,7 @@ function eineListe(teile: readonly Teil[], ordnung: Personenliste | undefined): 
         : g,
     );
   }
-  // Gleicher Hinweis bei mehreren Diensten steht einmal: „Predigt, Moderation: …“.
+  // Gleicher Hinweis bei mehreren Diensten steht einmal, die Aussage zuerst: „… nicht sichtbar: Predigt, Moderation“.
   const hinweise = new Map<string, string[]>();
   for (const t of teile)
     if (t.hinweis) hinweise.set(t.hinweis, [...(hinweise.get(t.hinweis) ?? []), t.dienst]);
@@ -223,7 +223,7 @@ function eineListe(teile: readonly Teil[], ordnung: Personenliste | undefined): 
     farbe: 0,
     personen: personen.length,
     hinweis:
-      [...hinweise].map(([text, dienste]) => `${dienste.join(', ')}: ${text}`).join(' · ') || null,
+      [...hinweise].map(([text, dienste]) => `${text}: ${dienste.join(', ')}`).join(' · ') || null,
     zeilen: [
       ...sortiereNachListe(ordnung, personen).map(({ personId: _, ...z }) => z),
       ...gaeste.values(),

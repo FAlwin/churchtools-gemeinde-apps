@@ -290,7 +290,8 @@ export function planBlatt(q: PlanBlattQuelle, wahl: PlanBlattWahl): PlanBlatt {
       gruppen,
       daten: q.personenDaten ?? new Map(),
       personenlisten: q.personenlisten,
-      zusammen: wahl.liste === 'alle',
+      // Bei nur einem Dienst gibt es die Wahl nicht – dann immer der Block mit Kopf, nie eine unsichtbar gemerkte Form.
+      zusammen: wahl.liste === 'alle' && personenDienste(q, wahl) > 1,
       // „Eine Gruppe“ steht wie ihre Personenliste, der ganze Plan alphabetisch.
       ordnung:
         wahl.was === 'gruppe' && wahl.gruppe !== null

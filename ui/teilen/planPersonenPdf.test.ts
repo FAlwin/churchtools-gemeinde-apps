@@ -12,18 +12,12 @@ import { planBlattPdf } from './planBlattPdf';
 import { DIENST_FARBEN } from './planPersonenPdf';
 
 /** „Personen“ als PDF (E8-5): Monatsseiten, Blöcke, nie eine Zeile geteilt, Legende. Alle Namen erfunden. */
-const zelle = (
-  ...x:
-    | [...[dienst: string, zustand: 'zugesagt' | 'angefragt'][], boolean]
-    | [string, 'zugesagt' | 'angefragt'][]
-): PersonenBelegung => ({
+type Schild = [dienst: string, zustand: 'zugesagt' | 'angefragt'];
+/** Eine Zelle: die Schilder, dahinter `true` = abwesend. */
+const zelle = (...x: (Schild | boolean)[]): PersonenBelegung => ({
   schilder: x
-    .filter((e) => typeof e !== 'boolean')
-    .map((e) => ({
-      dienst: (e as string[])[0],
-      farbe: 2,
-      zustand: (e as string[])[1] as 'zugesagt',
-    })),
+    .filter((e): e is Schild => typeof e !== 'boolean')
+    .map(([dienst, zustand]) => ({ dienst, farbe: 2, zustand })),
   abwesend: x.includes(true),
 });
 const zeile = (name: string, x: Partial<PersonenZeile> = {}): PersonenZeile => ({

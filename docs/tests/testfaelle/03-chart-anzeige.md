@@ -1160,7 +1160,9 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
    gewachsen. Kein kurzes Aufblitzen an der alten Stelle.
 3. **Anmerken** (der Stift kommt erst, wenn die Striche umgerechnet sind): Kringel und Unterstrich stehen auch jetzt an
    ihrer Stelle. Einen neuen Strich dazu, **Anmerken beenden**: Alle drei stehen da, jeder genau einmal.
-4. **Lasso** um den Kringel, etwas verschieben, ablegen: Er bleibt, wo abgelegt.
+4. **Lasso** um den Kringel, etwas verschieben und – während die Auswahl noch schwebt – **Anmerken beenden**: Er
+   bleibt, wo abgelegt, und springt auch nicht kurz an die alte Stelle zurück. Dasselbe mit einem frischen Strich, der
+   gleich danach beendet wird.
 5. **Einstellungen › Liedansicht › Blättern**, dasselbe Lied: Alle drei Striche stehen bei ihrem Akkord bzw. Wort.
 6. Zurück auf **Scrollen**, **A−** auf den Anfang: Die ersten beiden stehen wieder dort, wo sie gemalt wurden.
 
@@ -1171,6 +1173,7 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
 - **Automatisiert:** teilweise – `e2e/chart-striche-am-teil.spec.ts` (Rolle: A+ → der nächste Strich zieht die A4-Seite
   um, der erste steht genau einmal tiefer, rechts und gewachsen). Die Anzeige ohne Stift, das Lasso, der Wechsel zum
   Blättern und echte Finger bleiben von Hand.
-- **Historie:** OSN N7c (23.12.2026)
+- **Historie:** OSN N7c (23.12.2026); Rücksprung beim Beenden behoben (Alwin, iPad, 23.12.2026 – die Mal-Ebene steht,
+  bis gespeichert und neu gezeichnet ist; e2e `chart-lasso` „gleich beendet“, `chart-scrollen` „Anmerken beenden“)
 
 </details>

@@ -148,6 +148,62 @@ test.describe('Blättern', () => {
     expect(await strichBei(page, ...anteil(b.x + 130, y + 100))).toBe(0);
   });
 
+  // Schwesterstelle zum Rücksprung auf der Rolle (23.12.2026): beim Blättern bleibt die Anmerkungs-Leinwand dieselbe.
+  test('verschoben und gleich beendet: in keinem Bild an der alten Stelle, in jedem an der neuen', async ({
+    page,
+  }) => {
+    await vorbereiten(page, 'blaettern');
+    await oeffneWerkzeug(page, 'Anmerken');
+    const anno = page.locator('canvas[class*="annoCanvas"]').nth(1);
+    await expect(anno).toBeVisible({ timeout: 30_000 });
+    const b = (await anno.boundingBox())!;
+    const y = b.y + b.height * 0.3;
+    await zug(page, [
+      [b.x + 80, y],
+      [b.x + 180, y],
+    ]);
+    await page.getByRole('button', { name: 'Lasso', exact: true }).click();
+    await zug(page, umkreisen(b.x + 60, y - 20, b.x + 200, y + 20));
+    await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    await zug(page, [
+      [b.x + 130, y],
+      [b.x + 130, y + 50],
+      [b.x + 130, y + 100],
+    ]);
+    await page.getByRole('button', { name: 'Anmerken beenden' }).click();
+    const bilder = await page.evaluate(
+      async (pt) => {
+        /** Etwas Farbiges an der Stelle – auf irgendeiner Leinwand dort (Seite, Anmerkungen, Auswahl). */
+        const farbig = (x: number, yy: number) =>
+          [...document.querySelectorAll('canvas')].some((c) => {
+            const r = c.getBoundingClientRect();
+            if (!c.width || !r.width || x < r.left || x > r.right || yy < r.top || yy > r.bottom)
+              return false;
+            const sx = c.width / r.width;
+            const d = c
+              .getContext('2d')!
+              .getImageData(
+                Math.round((x - r.left) * sx),
+                Math.round((yy - r.top) * sx),
+                1,
+                1,
+              ).data;
+            return d[3] > 50 && Math.max(d[0], d[1], d[2]) - Math.min(d[0], d[1], d[2]) > 60;
+          });
+        let alt = 0;
+        let neuFehlt = 0;
+        for (let i = 0; i < 60; i++) {
+          await new Promise((r) => requestAnimationFrame(() => r(null)));
+          if (farbig(pt.x, pt.alt)) alt++;
+          if (!farbig(pt.x, pt.neu)) neuFehlt++;
+        }
+        return { alt, neuFehlt };
+      },
+      { x: b.x + 130, alt: y, neu: y + 100 },
+    );
+    expect(bilder).toEqual({ alt: 0, neuFehlt: 0 });
+  });
+
   test('der Griff vergrößert – Strich und Text gleichmäßig', async ({ page }) => {
     await vorbereiten(page, 'blaettern', [
       { id: 7, fx: 0.5, fy: 0.5, text: 'Bass!', color: '#d92d20', sizeCqh: 2 },
@@ -499,6 +555,67 @@ test.describe('Rolle', () => {
         return z.length > 0 && z.every((v) => Math.abs(v - (y - 30)) < 8);
       })
       .toBe(true);
+  });
+
+  // 23.12.2026 (Alwin, iPad): Kringel mit dem Lasso verschoben, „Anmerken beenden“, während die Auswahl noch schwebte –
+  // er sprang kurz an die alte Stelle zurück, bis das Speichern der Rolle durch war.
+  test('verschoben und gleich beendet: in keinem Bild an der alten Stelle, in jedem an der neuen', async ({
+    page,
+  }) => {
+    await vorbereiten(page, 'scrollen');
+    await oeffneWerkzeug(page, 'Anmerken');
+    const malen = page.getByTestId('rollen-malen');
+    await expect(malen).toBeVisible({ timeout: 30_000 });
+    const b = (await malen.boundingBox())!;
+    const y = b.y + 110;
+    await zug(page, [
+      [b.x + 80, y],
+      [b.x + 180, y],
+    ]);
+    await expect
+      .poll(() => strichZeile(page, 130 / b.width), { timeout: 5_000 })
+      .toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Lasso', exact: true }).click();
+    await zug(page, umkreisen(b.x + 60, y - 15, b.x + 200, y + 15));
+    await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    await zug(page, [
+      [b.x + 130, y],
+      [b.x + 130, y - 8],
+      [b.x + 130, y - 15],
+    ]);
+    // Die Auswahl schwebt noch – sofort beenden und jedes Bild ansehen.
+    await page.getByRole('button', { name: 'Anmerken beenden' }).click();
+    const bilder = await page.evaluate(
+      async (pt) => {
+        const farbig = (x: number, yy: number, c?: HTMLCanvasElement) => {
+          if (!c || !c.width) return false;
+          const r = c.getBoundingClientRect();
+          if (!r.width) return false;
+          const sx = c.width / r.width;
+          const d = c
+            .getContext('2d')!
+            .getImageData(Math.round((x - r.left) * sx), Math.round((yy - r.top) * sx), 1, 1).data;
+          return d[3] > 50 && Math.max(d[0], d[1], d[2]) - Math.min(d[0], d[1], d[2]) > 60;
+        };
+        let alt = 0;
+        let neuFehlt = 0;
+        for (let i = 0; i < 60; i++) {
+          await new Promise((r) => requestAnimationFrame(() => r(null)));
+          const ebene =
+            document.querySelector<HTMLCanvasElement>('[data-testid="rollen-malen"] canvas') ??
+            undefined;
+          const seite =
+            document.querySelector<HTMLCanvasElement>('[data-testid="scroll-deck"] canvas') ??
+            undefined;
+          if (farbig(pt.x, pt.alt, ebene) || farbig(pt.x, pt.alt, seite)) alt++;
+          if (!farbig(pt.x, pt.neu, ebene) && !farbig(pt.x, pt.neu, seite)) neuFehlt++;
+        }
+        return { alt, neuFehlt };
+      },
+      { x: b.x + 130, alt: y, neu: y - 15 },
+    );
+    expect(bilder).toEqual({ alt: 0, neuFehlt: 0 });
+    await expect(malen).toHaveCount(0);
   });
 
   test('neben den Streifen geschoben und Stift aus: zurück an die alte Stelle, nicht verloren', async ({

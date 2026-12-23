@@ -67,6 +67,12 @@ interface RollenMalenProps {
   lies?: (key: string) => string | null;
   /** Wird gerade umgerechnet? Dann wartet das gesammelte Speichern (OSN N7c) – es schriebe sonst Halbes. */
   warten?: () => boolean;
+  /**
+   * Malen ist beendet, die Ebene steht nur noch, bis gespeichert ist: keine Eingaben, alles Offene sofort speichern,
+   * dann `onBeendet` (auch nach einem Fehler – dann gilt, was gespeichert ist).
+   */
+  beenden?: boolean;
+  onBeendet?: () => void;
   /** Name eines Teils (Original-Index) – für „Bei jedem Chorus zeigen“. */
   teilName?: (teil: number) => string | null;
 }
@@ -101,6 +107,8 @@ export function RollenMalen({
   basis = null,
   lies,
   warten,
+  beenden = false,
+  onBeendet,
   teilName,
 }: RollenMalenProps) {
   const annoRef = useRef<HTMLCanvasElement | null>(null);
@@ -153,10 +161,35 @@ export function RollenMalen({
     offeneStriche.current = null;
     const l = live.current;
     if (!offen || !l.liste) return;
-    void stricheZurueck(offen.wert, l.breitePx, l.hoehePx, l.eigene, l.liste, l.basis, l.lies).then(
-      l.onGespeichert,
-    );
+    const fertig = stricheZurueck(
+      offen.wert,
+      l.breitePx,
+      l.hoehePx,
+      l.eigene,
+      l.liste,
+      l.basis,
+      l.lies,
+    ).then(l.onGespeichert);
+    // Alles, was läuft, in einer Kette – „beenden“ wartet auf das letzte.
+    laufend.current = laufend.current.then(() => fertig).catch(() => undefined);
   }
+  const laufend = useRef<Promise<void>>(Promise.resolve());
+  const onBeendetRef = useLatestRef(onBeendet);
+  useEffect(() => {
+    if (!beenden) return;
+    let weg = false;
+    // Ein Frame Zeit: Das Lasso legt eine schwebende Auswahl beim Verschwinden ab (speichern) – danach erst sammeln.
+    const f = requestAnimationFrame(() => {
+      if (timer.current || offeneStriche.current) live.current.jetzt();
+      void laufend.current.then(() => {
+        if (!weg) onBeendetRef.current?.();
+      });
+    });
+    return () => {
+      weg = true;
+      cancelAnimationFrame(f);
+    };
+  }, [beenden, live, onBeendetRef]);
   // Beim Verlassen (Stift aus, andere Rolle, App in den Hintergrund) nichts liegen lassen. Aufgerufen wird
   // die NEUESTE Fassung – sie kennt die aktuellen Schlüssel; deshalb über `live`, nicht über den Abschluss.
   useEffect(() => {
@@ -295,7 +328,7 @@ export function RollenMalen({
   });
 
   return (
-    <div className={styles.malen} data-testid="rollen-malen">
+    <div className={styles.malen} data-testid="rollen-malen" data-beenden={beenden || undefined}>
       <canvas
         ref={annoRef}
         className={styles.malLeinwand}

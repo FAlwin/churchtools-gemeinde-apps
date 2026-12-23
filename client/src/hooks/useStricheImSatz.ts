@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { umzugVormerken } from '../services/annotations';
+import { strichLageLesen, umzugVormerken } from '../services/annotations';
 import { stricheImSatz, type StrichZiel } from '../utils/stricheImSatz';
 
-/** Ergebnis je Ebene, für eine Lage: `rechnet` oder die umgerechneten Bilder je Schlüssel (leer = das Gespeicherte). */
-type Stand = Map<string, { lage: string; bilder: 'rechnet' | Map<string, string | null> }>;
+/**
+ * Je Ebene, für eine Lage: die zuletzt gerechneten Bilder je Schlüssel (leer = das Gespeicherte; `null` = für diese Lage
+ * noch nie gerechnet) und ob gerade (neu) gerechnet wird.
+ */
+type Stand = Map<
+  string,
+  { lage: string; bilder: Map<string, string | null> | null; laeuft: boolean }
+>;
 
 /**
  * **Striche im jetzigen Satz anzeigen** (OSN N7b). Rechnet für jede Ebene in `ziele` einmal (`stricheImSatz`), merkt
@@ -14,7 +20,9 @@ type Stand = Map<string, { lage: string; bilder: 'rechnet' | Map<string, string 
  * - `sig`: ändert sich, wenn ein Ergebnis für eine Lage dazukommt – nicht nach dem Umzug. Wer die sichtbaren Seiten neu
  *   malt, hängt daran; ein Neumalen nach dem Umzug löschte sonst einen Strich mitten im Ziehen.
  *
- * Ein Ergebnis gilt nur für die Lage, für die es gerechnet wurde: Bis das neue da ist, wird nichts Altes gezeigt.
+ * Ein Ergebnis gilt nur für die Lage, für die es gerechnet wurde. Rechnet es für dieselbe Lage neu (Abgleich), bleibt
+ * das vorige sichtbar. Für eine neue Lage zeigt eine Seite bis zum Ergebnis nichts, wenn ihre gespeicherten Striche zu
+ * einem anderen Satz gehören – sonst blitzten sie kurz an der alten Stelle auf (Alwin 23.12.2026: „Schatten“).
  * `ziele` braucht eine stabile Identität (useMemo über eine Signatur).
  */
 export function useStricheImSatz(ziele: readonly StrichZiel[], syncTick: number) {
@@ -22,7 +30,16 @@ export function useStricheImSatz(ziele: readonly StrichZiel[], syncTick: number)
 
   useEffect(() => {
     let aus = false;
-    setStand(new Map(ziele.map((z) => [z.praefix, { lage: z.lage, bilder: 'rechnet' as const }])));
+    setStand(
+      (alt) =>
+        new Map(
+          ziele.map((z) => {
+            const vorher = alt.get(z.praefix);
+            const bilder = vorher && vorher.lage === z.lage ? vorher.bilder : null;
+            return [z.praefix, { lage: z.lage, bilder, laeuft: true }];
+          }),
+        ),
+    );
     for (const z of ziele) {
       umzugVormerken(z.praefix, { lage: z.lage, seiten: null });
       void stricheImSatz(z)
@@ -30,7 +47,7 @@ export function useStricheImSatz(ziele: readonly StrichZiel[], syncTick: number)
         .then((seiten) => {
           if (aus) return;
           const setze = (bilder: Map<string, string | null>) =>
-            setStand((s) => new Map(s).set(z.praefix, { lage: z.lage, bilder }));
+            setStand((s) => new Map(s).set(z.praefix, { lage: z.lage, bilder, laeuft: false }));
           umzugVormerken(
             z.praefix,
             seiten?.length
@@ -52,15 +69,19 @@ export function useStricheImSatz(ziele: readonly StrichZiel[], syncTick: number)
     (praefix: string) => {
       const z = ziele.find((x) => x.praefix === praefix);
       const s = stand.get(praefix);
-      return z && s && s.lage === z.lage ? s.bilder : undefined;
+      return z && s && s.lage === z.lage ? s : undefined;
     },
     [stand, ziele],
   );
   const bildFuer = useCallback(
     (key: string): string | null | undefined => {
       for (const z of ziele) {
-        const b = fuer(z.praefix);
-        if (b && b !== 'rechnet' && b.has(key)) return b.get(key);
+        if (!key.startsWith(z.praefix) || !/^\d+$/.test(key.slice(z.praefix.length))) continue;
+        const b = fuer(z.praefix)?.bilder;
+        if (b) return b.has(key) ? b.get(key) : undefined;
+        // Noch nichts für diese Lage: Striche aus einem anderen Satz nicht an der alten Stelle zeigen.
+        const l = strichLageLesen(key);
+        return l && l.lage !== z.lage ? null : undefined;
       }
       return undefined;
     },
@@ -68,14 +89,17 @@ export function useStricheImSatz(ziele: readonly StrichZiel[], syncTick: number)
   );
   const rechnet = useCallback(
     (praefix: string) =>
-      ziele.some((z) => z.praefix === praefix) && !(fuer(praefix) instanceof Map),
+      ziele.some((z) => z.praefix === praefix) && (fuer(praefix)?.laeuft ?? true),
     [ziele, fuer],
   );
   // Je Ebene Lage und „rechnet/fertig“ – der Umzug ändert daran nichts (fertig bleibt fertig).
   const sig = useMemo(
     () =>
       ziele
-        .map((z) => `${z.praefix}:${z.lage}:${fuer(z.praefix) instanceof Map ? 'f' : 'r'}`)
+        .map((z) => {
+          const f = fuer(z.praefix);
+          return `${z.praefix}:${z.lage}:${f?.bilder ? 'f' : 'r'}`;
+        })
         .join('|'),
     [ziele, fuer],
   );

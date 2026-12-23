@@ -7,13 +7,13 @@
  * Ansicht (`ZeitSpalte`, `ZeilenInhalt` aus `AblaufListe`) – eine Stelle für beide.
  */
 import type { InfoGruppe } from '@shared/types/index';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { itemLabel, type AblaufZeile } from '@shared/ct/ablaufZeile';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Icon } from '../icons/icons';
 import { MenueListe, type Option } from '../bedienung/OptionWaehlen';
-import { useAufklapp } from '../bedienung/useAufklapp';
+import { useAufklapp, useZuBeimScrollen } from '../bedienung/useAufklapp';
 import { BodyPortal } from '../fenster/BodyPortal';
 import { WeggelassenHinweis } from './AblaufTeile';
 import { ZeilenInhalt, ZeitSpalte } from './AblaufListe';
@@ -50,16 +50,7 @@ function ZeilenKnoepfe({
   const plus = useRef<HTMLButtonElement>(null);
   const [stelle, setStelle] = useState<{ top: number; right: number } | null>(null);
 
-  useEffect(() => {
-    if (!offen) return;
-    const zu = () => setOffen(false);
-    window.addEventListener('scroll', zu, true);
-    window.addEventListener('resize', zu);
-    return () => {
-      window.removeEventListener('scroll', zu, true);
-      window.removeEventListener('resize', zu);
-    };
-  }, [offen, setOffen]);
+  useZuBeimScrollen(offen, setOffen);
 
   function umschalten(): void {
     const r = plus.current?.getBoundingClientRect();

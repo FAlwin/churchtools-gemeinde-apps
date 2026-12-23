@@ -6,7 +6,7 @@
  * Zuständigen und deren Zeile. Sie werden von der Ablauf-Ansicht UND von der sortierbaren Zeile
  * im Bearbeiten-Modus verwendet – deshalb gemeinsam und außerhalb beider.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import type { AblaufZeile } from '@shared/ct/ablaufZeile';
 import type { ResponsibleEntry } from '@shared/types/index';
 import {
@@ -18,7 +18,7 @@ import {
 } from '@shared/ct/ablaufZeile';
 import { Icon } from '../icons/icons';
 import { BodyPortal } from '../fenster/BodyPortal';
-import { useAufklapp } from '../bedienung/useAufklapp';
+import { useAufklapp, useZuBeimScrollen } from '../bedienung/useAufklapp';
 import { ZustaendigeListe } from './ZustaendigeListe';
 import { liedMeta } from './liedMeta';
 import styles from './AblaufTeile.module.scss';
@@ -121,16 +121,7 @@ export function Kuerzel({
   const knopf = useRef<HTMLButtonElement>(null);
   const [stelle, setStelle] = useState<CSSProperties>({});
 
-  useEffect(() => {
-    if (!offen) return;
-    const zu = () => setOffen(false);
-    window.addEventListener('scroll', zu, true);
-    window.addEventListener('resize', zu);
-    return () => {
-      window.removeEventListener('scroll', zu, true);
-      window.removeEventListener('resize', zu);
-    };
-  }, [offen, setOffen]);
+  useZuBeimScrollen(offen, setOffen);
 
   const personen = entries.filter((e) => !e.open && e.kuerzel);
   if (personen.length === 0) return null;

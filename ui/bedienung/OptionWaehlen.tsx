@@ -16,6 +16,8 @@ export interface Option {
   gewaehlt?: boolean;
   /** Ausgegraut und nicht tippbar (z. B. „Teilen“, solange nichts zu teilen da ist). */
   gesperrt?: boolean;
+  /** Rot – löscht etwas („Löschen“ im Menü der Lasso-Auswahl, LM1). */
+  gefahr?: boolean;
   /** Eine Linie davor – trennt „… dahinter“ von „… davor einfügen“ wie in ChurchTools (Alwin, 30.10.2026). */
   trenner?: boolean;
   /**
@@ -43,7 +45,8 @@ export function MenueListe({
   optionen,
   schliessen,
   nachOben = false,
-  links = false,
+  // Nach oben klappt das Menü ohne Angabe linksbündig auf (Knopf links in der Fußzeile, „Darunter einfügen“).
+  links = nachOben,
   titel = 'Option wählen',
 }: {
   optionen: Option[];
@@ -67,7 +70,7 @@ export function MenueListe({
           <button
             type="button"
             role="menuitem"
-            className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}`}
+            className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}${o.gefahr ? ` ${styles.gefahr}` : ''}`}
             disabled={o.gesperrt}
             aria-current={o.gewaehlt || undefined}
             onClick={() => {
@@ -111,7 +114,7 @@ export function AuswahlFenster({
             {o.ueberschrift && <Ueberschrift text={o.ueberschrift} />}
             <button
               type="button"
-              className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}`}
+              className={`${styles.option}${o.trenner ? ` ${styles.trenner}` : ''}${o.gefahr ? ` ${styles.gefahr}` : ''}`}
               disabled={o.gesperrt}
               aria-current={o.gewaehlt || undefined}
               onClick={o.onClick}
@@ -215,7 +218,7 @@ export function KnopfMitMenue({
   optionen,
   knopf,
   nachOben = false,
-  links = false,
+  links,
   titel,
 }: {
   optionen: Option[];

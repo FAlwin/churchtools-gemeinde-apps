@@ -4,6 +4,7 @@ import { satzplaene } from '@ui/lied/chordPdf';
 import { streifen, textAufRolle, textZuAnker, type Stueck } from '@ui/lied/rollenAbbildung';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
 import {
+  kopieVon,
   verteilenAufRolle,
   type ListenAenderung,
   type Seitenlage,
@@ -227,5 +228,25 @@ describe('aenderungenRolle – „bei jedem Chorus“ auf der Rolle (OSN N4b)', 
     const danach = anzeige(neu);
     expect(danach).toHaveLength(2);
     danach.forEach((x, i) => expect(x.fx).toBeCloseTo(a[i].fx + d, 4));
+  });
+});
+
+describe('Lasso „Duplizieren“ auf der Rolle (LM1)', () => {
+  it('die Kopie ist eine neue Notiz mit eigenem Anker, das Original bleibt bitgleich', () => {
+    const original = notiz(1, v(5), 'L');
+    original.anker = { ...original.anker!, jedeWiederholung: true };
+    const sp: Speicher = new Map([[key(v(5).seite), [original]]]);
+    const [t] = anzeigeAus(sp);
+    const k = kopieVon(t, 77, { fx: t.fx + 0.04, fy: t.fy + 0.002 });
+    const neu = anwenden(sp, rechnen([t], [t, k]));
+    const liste5 = neu.get(key(v(5).seite))!;
+    expect(liste5).toHaveLength(2);
+    expect(liste5[0]).toEqual(original);
+    const kopie = liste5[1];
+    expect(kopie).toMatchObject({ id: 77, text: 'N1' });
+    expect(Object.keys(kopie).sort()).toEqual(Object.keys(original).sort());
+    // Eigener Anker für die eigene Stelle, ohne „bei jedem Chorus“ des Originals.
+    expect(kopie.anker).toEqual(textZuAnker(abb.a4, v(5).seite, kopie.fx, kopie.fy, 'L'));
+    expect(kopie.anker!.dy).not.toBe(original.anker.dy);
   });
 });

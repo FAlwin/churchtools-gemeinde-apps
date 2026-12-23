@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TOUR_CHART, TOUR_TEIL_FUER_TEIL } from '../client/src/utils/onboarding';
+import { HINT_LASSO_MENUE, TOUR_CHART, TOUR_TEIL_FUER_TEIL } from '../client/src/utils/onboarding';
 import { oeffneWerkzeug } from './werkzeug';
 
 /**
@@ -11,6 +11,9 @@ import { oeffneWerkzeug } from './werkzeug';
  */
 const SEITE = 'worship_docdraw_song999001_a999001_voriginal_0';
 
+/** Schon gesehen – sonst läge ihr Fenster über dem Blatt. */
+const TOUREN = [TOUR_CHART, TOUR_TEIL_FUER_TEIL, HINT_LASSO_MENUE];
+
 async function vorbereiten(
   page: Page,
   ansicht: 'blaettern' | 'scrollen',
@@ -18,16 +21,15 @@ async function vorbereiten(
   spalten: 1 | 2 = 1,
 ) {
   await page.addInitScript(
-    ({ tour, teil, ansicht, texte, seite, spalten }) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
-      localStorage.setItem(`worship:onboard-${teil}`, '1');
+    ({ touren, ansicht, texte, seite, spalten }) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:liedansicht', ansicht);
       if (texte) localStorage.setItem(`${seite}_text`, JSON.stringify(texte));
       // Zwei Spalten auf A4: Auf der Rolle stehen die Teile in schmalen Streifen – rechts daneben gibt es
       // keine A4-Stelle (#615).
       if (spalten === 2) localStorage.setItem('worship_cols_999001', '2');
     },
-    { tour: TOUR_CHART, teil: TOUR_TEIL_FUER_TEIL, ansicht, texte, seite: SEITE, spalten },
+    { touren: TOUREN, ansicht, texte, seite: SEITE, spalten },
   );
   await page.goto('/?demo=chart');
   // Erst wenn das Blatt steht, gibt es die Werkzeuge (je nach Breite als Menü oder einzeln).
@@ -248,6 +250,222 @@ test.describe('Blättern', () => {
     // (mx−35 | my+10) liegt 25 | 40 px vom Eck (mx−60 | my−30) entfernt, verdoppelt 50 | 80.
     await expect.poll(() => strichBei(page, ...anteil(mx - 10, my + 50))).toBeGreaterThan(100);
     expect(await strichBei(page, ...anteil(mx - 35, my + 10))).toBe(0);
+  });
+});
+
+/** Wie viele Striche das gespeicherte Bild der A4-Seite bei `fx` übereinander hat – ihre Mitten (Anteil der Höhe). */
+async function strichMitten(page: Page, fx: number): Promise<number[]> {
+  return page.evaluate(
+    async ({ key, fx }) => {
+      const daten = localStorage.getItem(key);
+      if (!daten) return [];
+      const img = new Image();
+      img.src = daten;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(Math.round(fx * c.width), 0, 1, c.height).data;
+      const mitten: number[] = [];
+      let von = -1;
+      for (let y = 0; y <= c.height; y++) {
+        const da = y < c.height && d[y * 4 + 3] > 100;
+        if (da && von < 0) von = y;
+        if (!da && von >= 0) {
+          mitten.push((von + y - 1) / 2 / c.height);
+          von = -1;
+        }
+      }
+      return mitten;
+    },
+    { key: SEITE, fx },
+  );
+}
+
+/** Das „⋯“ der Auswahl öffnen und einen Eintrag wählen (LM1). */
+async function auswahlMenue(page: Page, eintrag: 'Duplizieren' | 'Löschen') {
+  await page.getByRole('button', { name: 'Menü der Auswahl' }).click();
+  await page.getByRole('menuitem', { name: eintrag }).click();
+}
+
+test.describe('Menü der Auswahl beim Blättern (LM1)', () => {
+  test.use({ viewport: { width: 390, height: 760 } });
+
+  /** Ein Strich von x = 80 bis 180 auf 30 % Höhe, mit dem Lasso ausgewählt. */
+  async function strichAusgewaehlt(page: Page) {
+    await vorbereiten(page, 'blaettern', [
+      { id: 7, fx: 0.3, fy: 0.32, text: 'Bass!', color: '#d92d20', sizeCqh: 1.5 },
+    ]);
+    await oeffneWerkzeug(page, 'Anmerken');
+    const anno = page.locator('canvas[class*="annoCanvas"]').nth(1);
+    await expect(anno).toBeVisible({ timeout: 30_000 });
+    const b = (await anno.boundingBox())!;
+    const y = b.y + b.height * 0.3;
+    await zug(page, [
+      [b.x + 80, y],
+      [b.x + 180, y],
+    ]);
+    const fx = 130 / b.width;
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(1);
+    await page.getByRole('button', { name: 'Lasso', exact: true }).click();
+    await zug(page, umkreisen(b.x + 60, y - 20, b.x + 200, y + 30));
+    await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    return { b, y, fx };
+  }
+  const texte = (page: Page) =>
+    page.evaluate(
+      (k) => JSON.parse(localStorage.getItem(`${k}_text`) ?? '[]') as { id: number; fy: number }[],
+      SEITE,
+    );
+
+  test('Löschen: Strich und Text sind weg, ein Rückgängig holt beide zurück', async ({ page }) => {
+    const { fx } = await strichAusgewaehlt(page);
+    await auswahlMenue(page, 'Löschen');
+    await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(0);
+    expect(await texte(page)).toHaveLength(0);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(1);
+    expect(await texte(page)).toHaveLength(1);
+  });
+
+  test('Duplizieren: die Kopie liegt daneben und ist ausgewählt, beides gespeichert – ein Schritt', async ({
+    page,
+  }) => {
+    const { b, y, fx } = await strichAusgewaehlt(page);
+    const [oben] = await strichMitten(page, fx);
+    await auswahlMenue(page, 'Duplizieren');
+    // Unbewegt abgelegt: Original und Kopie stehen da, vier Hundertstel der Breite auseinander.
+    await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    await page.mouse.click(b.x + 20, b.y + b.height - 20);
+    await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(2);
+    const zwei = await strichMitten(page, fx);
+    expect(zwei[0]).toBeCloseTo(oben, 2);
+    expect(zwei[1] - zwei[0]).toBeCloseTo((0.04 * b.width) / b.height, 2);
+    const t = await texte(page);
+    expect(new Set(t.map((x) => x.id)).size).toBe(2);
+
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(1);
+    expect((await strichMitten(page, fx))[0]).toBeCloseTo(oben, 2);
+    expect(await texte(page)).toHaveLength(1);
+
+    // Noch einmal, diesmal die Kopie weggezogen: Das Original bleibt stehen.
+    await zug(page, umkreisen(b.x + 60, y - 20, b.x + 200, y + 30));
+    await auswahlMenue(page, 'Duplizieren');
+    await zug(page, [
+      [b.x + 130, y + 10],
+      [b.x + 130, y + 60],
+      [b.x + 130, y + 110],
+    ]);
+    await page.getByRole('button', { name: 'Stift' }).click();
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(2);
+    const gezogen = await strichMitten(page, fx);
+    expect(gezogen[0]).toBeCloseTo(oben, 2);
+    expect(gezogen[1] - gezogen[0]).toBeCloseTo((100 + 0.04 * b.width) / b.height, 2);
+  });
+
+  test('die Kopie gelöscht: Rückgängig holt sie wieder, das zweite nimmt das Duplizieren zurück', async ({
+    page,
+  }) => {
+    const { fx } = await strichAusgewaehlt(page);
+    await auswahlMenue(page, 'Duplizieren');
+    await auswahlMenue(page, 'Löschen');
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(1);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(2);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(() => strichMitten(page, fx)).toHaveLength(1);
+  });
+
+  test('beim Ziehen verschwindet „⋯“, am rechten Rand klappt das Menü ins Bild', async ({
+    page,
+  }) => {
+    const { b, y } = await strichAusgewaehlt(page);
+    const knopf = page.getByRole('button', { name: 'Menü der Auswahl' });
+    await page.mouse.move(b.x + 130, y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 200, y + 5);
+    await page.mouse.move(b.x + 280, y + 5);
+    await expect(knopf).toHaveCount(0);
+    await page.mouse.up();
+    await knopf.click();
+    // Die Ecke läge unter der Werkzeugleiste – der Knopf weicht aus und bleibt ganz zu sehen.
+    const k = (await knopf.boundingBox())!;
+    const leiste = (await page.getByRole('button', { name: 'Lasso', exact: true }).boundingBox())!;
+    expect(k.x + k.width).toBeLessThanOrEqual(leiste.x);
+    const menue = (await page.getByRole('menu').boundingBox())!;
+    expect(menue.x).toBeGreaterThanOrEqual(0);
+    expect(menue.x + menue.width).toBeLessThanOrEqual(390);
+  });
+});
+
+test.describe('Menü der Auswahl auf der Rolle (LM1)', () => {
+  test.use({ viewport: { width: 390, height: 420 } });
+
+  async function strichAusgewaehlt(page: Page, spalten: 1 | 2) {
+    await vorbereiten(page, 'scrollen', undefined, spalten);
+    await oeffneWerkzeug(page, 'Anmerken');
+    const malen = page.getByTestId('rollen-malen');
+    await expect(malen).toBeVisible({ timeout: 30_000 });
+    const b = (await malen.boundingBox())!;
+    const y = b.y + 110;
+    await zug(page, [
+      [b.x + 80, y],
+      [b.x + 160, y],
+    ]);
+    const fx = 120 / b.width;
+    await expect.poll(() => strichMitten(page, fx), { timeout: 5_000 }).toHaveLength(1);
+    await page.getByRole('button', { name: 'Lasso', exact: true }).click();
+    await zug(page, umkreisen(b.x + 65, y - 12, b.x + 175, y + 12));
+    await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
+    return { malen, b, y, fx };
+  }
+
+  test('Duplizieren und Löschen kommen auf der A4-Seite an, Rückgängig ebenso', async ({
+    page,
+  }) => {
+    const { b, y, fx } = await strichAusgewaehlt(page, 1);
+    const [erster] = await strichMitten(page, fx);
+    await auswahlMenue(page, 'Duplizieren');
+    await page.mouse.click(b.x + 30, y + 70);
+    await expect(page.getByTestId('lasso-auswahl')).toHaveCount(0);
+    await expect.poll(() => strichMitten(page, fx), { timeout: 5_000 }).toHaveLength(2);
+    const zwei = await strichMitten(page, fx);
+    expect(Math.min(...zwei.map((m) => Math.abs(m - erster)))).toBeLessThan(0.003);
+    // 4 % der Seitenbreite, in mm auf A4.
+    expect((zwei[1] - zwei[0]) * 297).toBeCloseTo(0.04 * 210, 0);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(() => strichMitten(page, fx), { timeout: 5_000 }).toHaveLength(1);
+
+    await zug(page, umkreisen(b.x + 65, y - 12, b.x + 175, y + 12));
+    await auswahlMenue(page, 'Löschen');
+    await expect.poll(() => strichMitten(page, fx), { timeout: 5_000 }).toHaveLength(0);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(() => strichMitten(page, fx), { timeout: 5_000 }).toHaveLength(1);
+  });
+
+  test('Kopie neben den Streifen geschoben (2 Spalten): Hinweis, und mit Stift aus geht nichts verloren', async ({
+    page,
+  }) => {
+    const { malen, b, y, fx } = await strichAusgewaehlt(page, 2);
+    await auswahlMenue(page, 'Duplizieren');
+    await zug(page, [
+      [b.x + 120, y],
+      [b.x + 200, y],
+      [b.x + 270, y],
+    ]);
+    await page.mouse.click(b.x + 30, y + 40);
+    await expect(page.getByText('Hier wird nichts gespeichert')).toBeVisible();
+    // Von dort geht auch kein weiteres Duplizieren – erst muss sie stehen dürfen.
+    await auswahlMenue(page, 'Duplizieren');
+    await expect(page.getByText('Hier wird nichts gespeichert')).toBeVisible();
+    await page.getByRole('button', { name: 'Anmerken beenden' }).click();
+    await expect(malen).toHaveCount(0);
+    await expect.poll(() => strichMitten(page, fx), { timeout: 5_000 }).toHaveLength(2);
   });
 });
 
@@ -479,13 +697,10 @@ test.describe('Rolle', () => {
     page,
   }) => {
     // Langes Lied: Seite 1 endet mit einer Lücke, die Rolle zeigt sie über dem sechsten Teil.
-    await page.addInitScript(
-      (touren: string[]) => {
-        for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
-        localStorage.setItem('worship:liedansicht', 'scrollen');
-      },
-      [TOUR_CHART, TOUR_TEIL_FUER_TEIL],
-    );
+    await page.addInitScript((touren: string[]) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
+      localStorage.setItem('worship:liedansicht', 'scrollen');
+    }, TOUREN);
     await page.goto('/?demo=chart&lied=lang');
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     // Ein roter Strich ganz unten auf A4-Seite 1 (287 mm) – dort steht auf A4 nichts.
@@ -513,7 +728,9 @@ test.describe('Rolle', () => {
     /** Bildschirm-Zeilen, in denen die Anzeige der Rolle bei x = 105 mm Rot zeigt. */
     const rot = () =>
       page.getByTestId('scroll-deck').evaluate((el) => {
-        const c = el.querySelector('canvas')!;
+        const c = el.querySelector('canvas');
+        // Fern vom Bildschirm gibt die Rolle ihre Leinwand frei (0 × 0) – dann ist noch nichts zu lesen.
+        if (!c?.height) return [];
         const r = c.getBoundingClientRect();
         const d = c.getContext('2d')!.getImageData(Math.round(c.width / 2), 0, 1, c.height).data;
         const zeilen: number[] = [];
@@ -680,7 +897,9 @@ test.describe('Rolle', () => {
   async function rotAufDerRolle(page: Page): Promise<number[]> {
     return page.getByTestId('scroll-deck').evaluate((el) => {
       const c = el.querySelector('canvas');
-      if (!c) return [];
+      // Fern vom Bildschirm gibt die Rolle ihre Leinwand frei (0 × 0): `getImageData` würfe, und das bricht auch ein
+      // `expect.poll` ab – daran scheiterte der #626-Test in der CI ab und zu im ersten Anlauf.
+      if (!c?.height) return [];
       const r = c.getBoundingClientRect();
       const d = c.getContext('2d')!.getImageData(Math.round(c.width / 2), 0, 1, c.height).data;
       const zeilen: number[] = [];
@@ -749,6 +968,7 @@ test.describe('Rolle', () => {
     /** Wo (mm von oben) die Rolle bei x = 105 mm rote Striche zeigt – je Strich die Oberkante. */
     const rotMm = () =>
       canvas.evaluate((c: HTMLCanvasElement) => {
+        if (!c.height) return [];
         const d = c.getContext('2d')!.getImageData(Math.round(c.width / 2), 0, 1, c.height).data;
         const kanten: number[] = [];
         let davor = false;

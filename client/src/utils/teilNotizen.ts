@@ -149,6 +149,22 @@ export function ohneInterna(t: AnnotationText | AngezeigterText): AnnotationText
   return rest;
 }
 
+/**
+ * **Eine Text-Notiz als eigenständige Kopie** (Lasso „Duplizieren“, LM1): Text und Format, sonst nichts. Ohne die
+ * Interna der Anzeige – mit `quelle` hielte `aenderungen` sie für eine Notiz aus dem Verlauf und schriebe das Original
+ * noch einmal, statt eine neue anzulegen. Ohne Anker – den bekommt sie von `aenderungen` für ihre eigene Stelle, wie
+ * jede neue Notiz („bei jedem Chorus“ gehört zum Original).
+ */
+export function kopieVon(
+  t: AnnotationText,
+  id: number,
+  stelle: { fx: number; fy: number },
+): AnnotationText {
+  // `a4` tragen nur die Texte der Rolle (`RollenText`).
+  const { anker: _a, a4: _a4, ...rest } = ohneInterna(t) as AnnotationText & { a4?: unknown };
+  return { ...rest, ...stelle, id };
+}
+
 const istAngezeigt = (t: AnnotationText): t is AngezeigterText =>
   (t as Partial<AngezeigterText>).quelle !== undefined;
 

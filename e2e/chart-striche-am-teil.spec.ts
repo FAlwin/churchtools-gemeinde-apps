@@ -419,7 +419,8 @@ test.describe('Team-Notizen ansehen', () => {
   async function rotAufDerRolle(page: Page): Promise<number[]> {
     return page.getByTestId('scroll-deck').evaluate((el) => {
       const c = el.querySelector('canvas');
-      if (!c) return [];
+      // 0 × 0 = fern vom Bildschirm freigegeben (wie in `chart-lasso`) – `getImageData` würfe.
+      if (!c?.height) return [];
       const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
       const zeilen: number[] = [];
       for (let y = 0; y < c.height; y++)

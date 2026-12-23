@@ -131,7 +131,8 @@ export interface RasterZeile {
   pause: Pause | null;
   /**
    * Steht unten im Block, blass: pausiert an allen gezeigten Terminen (`pause`) oder ganz abwesend (`abwesend`) – und nicht
-   * eingeteilt. `null`: steht an ihrer Stelle in der Reihenfolge. Nur mit Personenliste der Dienstgruppe.
+   * eingeteilt. `null`: steht an ihrer Stelle in der Reihenfolge. `pause` gibt es nur mit Personenliste der Dienstgruppe,
+   * `abwesend` auch ohne.
    */
   ruhend: 'pause' | 'abwesend' | null;
 }

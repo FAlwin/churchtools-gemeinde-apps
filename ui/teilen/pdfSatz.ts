@@ -422,8 +422,11 @@ export class PdfSatz {
     return zeilenHoehe(GROSS) + 2 * POLSTER_Y + 0.6;
   }
 
-  /** Kopf und Fuß auf jeder Seite – zuletzt, erst dann steht die Seitenzahl fest. */
-  protected kopfUndFuss(k: BlattKopf) {
+  /**
+   * Kopf und Fuß auf jeder Seite – zuletzt, erst dann steht die Seitenzahl fest. `untertitelJeSeite`: eigener Untertitel
+   * je Seite (Plan „Personen“: der Monat).
+   */
+  protected kopfUndFuss(k: BlattKopf, untertitelJeSeite?: (seite: number) => string) {
     const seiten = this.d.getNumberOfPages();
     const rechts = this.breite - RAND;
     for (let s = 1; s <= seiten; s++) {
@@ -436,7 +439,7 @@ export class PdfSatz {
       this.d.setFont(this.font, 'normal');
       this.d.setFontSize(9.5);
       this.d.setTextColor(...GRAU);
-      this.d.text(k.untertitel, RAND, RAND + 11.5);
+      this.d.text(untertitelJeSeite?.(s) ?? k.untertitel, RAND, RAND + 11.5);
       if (k.gemeinde) {
         this.d.setFont(this.font, 'bold');
         this.d.setFontSize(8.5);

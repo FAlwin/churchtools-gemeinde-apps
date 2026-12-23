@@ -73,6 +73,7 @@ import type { AntwortenLader } from './ladeAntworten';
 import { schilder } from '@shared/dienstplan/vertretung';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { dienstFarben } from './personenFarben';
+import type { ListenStand } from './PlanTeilenFenster';
 import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { fehlerHinweis, useEinteilen, type WerKannZurueck } from './useEinteilen';
 import { VorgabeFach } from './VorgabeFach';
@@ -365,6 +366,33 @@ export function Planen({
       zeigen: (person, zurueck) => setFokusPerson({ person, zurueck }),
     },
   });
+  /**
+   * Die Farbe eines Dienstes in „Personen“ (Bildschirm und PDF): nach der Reihenfolge ALLER Dienste der Gemeinde (sonst
+   * wanderte sie mit dem gezeigten Zeitraum) – ohne Katalog nach den Diensten des Plans.
+   */
+  const dienstFarbe = (p: NonNullable<typeof plan>) => {
+    const farben = dienstFarben(
+      katalog ? katalog.dienste.keys() : p.gruppen.flatMap((g) => g.zeilen.map((x) => x.dienst.id)),
+    );
+    return (id: number) => farben.get(id) ?? 0;
+  };
+  /**
+   * Ob die Personenlisten für „Plan teilen“ da sind. Ohne Entwurfs-Anschluss gibt es keine (Nur-Lesende). Scheitert eine
+   * Schublade vorübergehend, wüsste das Blatt nichts von ihrer Pause – dann lieber „Erneut versuchen“.
+   */
+  const listenStand = (): ListenStand => {
+    if (!entwuerfe) return { art: 'da' };
+    if (ew.art === 'laedt') return { art: 'laedt' };
+    const text =
+      ew.art === 'fehler'
+        ? ew.text
+        : [...ew.daten.schubladen.values()].some((s) => s.fehler === 'voruebergehend')
+          ? 'Die Personenlisten konnten nicht geladen werden.'
+          : null;
+    return text === null
+      ? { art: 'da' }
+      : { art: 'fehler', fehler: { text, nochmal: true }, nochmal: ewNeu };
+  };
   // „Liste bearbeiten“ (PL-2): der Modus und das Speichern der Personenliste je Dienstgruppe.
   const liste = useListeBearbeiten({ entwuerfe, daten, setzeListe: ewSetzeListe });
   // Die offenen Fenster dazu: das Personen-Fenster (Tags und Pause bei diesem Dienst) und „Tags verwalten“.
@@ -687,11 +715,14 @@ export function Planen({
       {teilenOffen && plan && (
         <Suspense fallback={null}>
           <PlanTeilenFenster
+            lader={ladePersonen}
+            listen={listenStand()}
             quelle={{
               plan,
               spalten: teilenSpalten,
               gruppen: gezeigteGruppen(plan, gruppenAus(ansicht)),
               personenlisten: daten?.personenlisten,
+              farbe: dienstFarbe(plan),
               gemeinde: ablauf?.start.gemeinde ?? null,
               app: 'Dienstplaner',
             }}
@@ -744,11 +775,7 @@ export function Planen({
     };
     // Die Farbe eines Dienstes in „Personen“: nach der Reihenfolge ALLER Dienste der Gemeinde (sonst wanderte sie mit dem
     // gezeigten Zeitraum) – ohne Katalog nach den Diensten des Plans.
-    const farben = dienstFarben(
-      katalog
-        ? katalog.dienste.keys()
-        : plan.gruppen.flatMap((g) => g.zeilen.map((x) => x.dienst.id)),
-    );
+    const farbeVon = dienstFarbe(plan);
     const haupt = arten[0] !== undefined && arten[0] !== WEITERE ? arten[0] : null;
     const sicht: Sicht = {
       plan,
@@ -839,7 +866,7 @@ export function Planen({
           sicht={sicht}
           lader={ladePersonen}
           antwortenLader={ladeAntworten}
-          farbe={(id) => farben.get(id) ?? 0}
+          farbe={farbeVon}
           ziel={ziel}
         />
       ) : handy ? (

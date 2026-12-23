@@ -34,10 +34,12 @@ interface Props {
   punkte: readonly Punkt[];
   ablagen: readonly KategorieAngabe[];
   pruefen: (punkte: readonly Punkt[]) => Promise<Befund[]>;
+  /** `vollstaendig: false`: Etwas ließ sich nicht prüfen und blieb liegen – dann ist die Einrichtung danach nicht fertig. */
   ausfuehren: (
     punkte: readonly Punkt[],
     abgewaehlt: string[],
     onFertig: (id: string) => void,
+    vollstaendig: boolean,
   ) => Promise<void>;
   meldung: (e: unknown) => Fehlermeldung;
   /** `gelaufen`: Es wurde (vielleicht) etwas geschrieben. */
@@ -48,6 +50,8 @@ interface Props {
 interface Auftrag {
   punkte: Punkt[];
   abgewaehlt: string[];
+  /** Titel der Punkte, die sich nicht prüfen ließen und darum liegen bleiben. */
+  unklar: string[];
 }
 
 type Phase =
@@ -55,7 +59,7 @@ type Phase =
   | { art: 'vorschau' }
   | { art: 'laeuft'; auftrag: Auftrag }
   | { art: 'angehalten'; auftrag: Auftrag; meldung: Fehlermeldung }
-  | { art: 'fertig'; zahl: number };
+  | { art: 'fertig'; zahl: number; unklar: string[] };
 
 const punkteText = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
 
@@ -121,10 +125,13 @@ export function EinrichtungsFenster({
     gelaufen.current = true;
     setPhase({ art: 'laeuft', auftrag });
     try {
-      await ausfuehren(auftrag.punkte, auftrag.abgewaehlt, (id) =>
-        setFertigIds((alt) => new Set(alt).add(id)),
+      await ausfuehren(
+        auftrag.punkte,
+        auftrag.abgewaehlt,
+        (id) => setFertigIds((alt) => new Set(alt).add(id)),
+        auftrag.unklar.length === 0,
       );
-      setPhase({ art: 'fertig', zahl: auftrag.punkte.length });
+      setPhase({ art: 'fertig', zahl: auftrag.punkte.length, unklar: auftrag.unklar });
     } catch (e) {
       setPhase({ art: 'angehalten', auftrag, meldung: meldung(e) });
     } finally {
@@ -252,6 +259,9 @@ export function EinrichtungsFenster({
                 <b>{b.punkt.titel}:</b> Ließ sich nicht prüfen, daran wird nichts geändert.
               </p>
             ))}
+            {unklar.length > 0 && (
+              <TextKnopf onClick={() => setNr((n) => n + 1)}>Erneut prüfen</TextKnopf>
+            )}
             {zeigen.length === 0 && (
               <p>
                 {unklar.length === 0
@@ -272,6 +282,7 @@ export function EinrichtungsFenster({
               void los({
                 punkte: gewaehlt.map((b) => b.punkt),
                 abgewaehlt: zeigen.filter((b) => !an(b)).map((b) => b.punkt.id),
+                unklar: unklar.map((b) => b.punkt.titel),
               })
             }
           >
@@ -313,6 +324,26 @@ export function EinrichtungsFenster({
       knoepfe = (
         <FensterKnopf onClick={() => void los(halt.auftrag)}>Erneut versuchen</FensterKnopf>
       );
+  } else if (phase.unklar.length > 0) {
+    // Nie „startklar“, solange etwas ungeprüft liegen blieb.
+    inhalt = (
+      <>
+        <h3 className={styles.kopf}>Noch nicht fertig</h3>
+        <p>
+          Das ließ sich in ChurchTools nicht prüfen und ist darum noch offen. Alles andere ist
+          gespeichert.
+        </p>
+        <ul className={styles.liste}>
+          {phase.unklar.map((t) => (
+            <li key={t} className={styles.zeile}>
+              <StandZeichen stand="unklar" />
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+    knoepfe = <FensterKnopf onClick={vorschauBetreten}>Erneut prüfen</FensterKnopf>;
   } else {
     inhalt = (
       <>

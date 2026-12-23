@@ -238,7 +238,9 @@ function Fragen({
       punkte={punkte}
       ablagen={KATEGORIEN}
       pruefen={(p) => pruefen(start, p, daten.auswahl.weggelassen)}
-      ausfuehren={(p, abgewaehlt, fertig) => einrichten(start, auswahl, p, abgewaehlt, fertig)}
+      ausfuehren={(p, abgewaehlt, fertig, vollstaendig) =>
+        einrichten(start, auswahl, p, abgewaehlt, fertig, vollstaendig)
+      }
       meldung={einrichtungsMeldung}
       onSchliessen={onSchliessen}
       onFertig={onFertig}

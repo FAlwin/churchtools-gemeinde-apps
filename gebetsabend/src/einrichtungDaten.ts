@@ -100,7 +100,9 @@ function speicherFehler(grund: SpeicherGrund): Error {
   if (grund === 'abgemeldet') return leseFehler(grund);
   return new GruppenartFehler(
     'anders',
-    speicherFehlerText(grund, 'gespeichert', KATEGORIE_EINSTELLUNGEN.name),
+    grund === 'konflikt'
+      ? 'Jemand anderes hat das gerade geändert. Es wurde nichts überschrieben. Bitte noch einmal versuchen.'
+      : speicherFehlerText(grund, 'gespeichert', KATEGORIE_EINSTELLUNGEN.name),
     '',
   );
 }
@@ -258,7 +260,7 @@ export const pruefen = (start: Start, punkte: readonly Punkt[], weggelassen: rea
 
 /**
  * Durchführen. Die Auswahl wird zuerst mit `fertig: false` gemerkt (sobald die Ablagen da sind) – bricht es danach ab, gibt
- * es „Weiter einrichten“.
+ * es „Weiter einrichten“. Ebenso, wenn etwas nicht prüfbar war und liegen blieb (`vollstaendig: false`).
  */
 export async function einrichten(
   start: Start,
@@ -266,6 +268,7 @@ export async function einrichten(
   punkte: readonly Punkt[],
   abgewaehlt: string[],
   onFertig: (id: string) => void,
+  vollstaendig = true,
 ): Promise<void> {
   // Früher Weggelassenes bleibt gemerkt, solange es noch zur Auswahl gehört und jetzt nicht eingerichtet wird – auch wenn es
   // gerade nicht prüfbar war.
@@ -283,7 +286,7 @@ export async function einrichten(
     nachAblagen: punkte.length ? () => auswahlSpeichern(start, mit(false)) : undefined,
     onFertig,
   });
-  await auswahlSpeichern(start, mit(true));
+  await auswahlSpeichern(start, mit(vollstaendig));
 }
 
 export type PruefStand = { art: 'keine' } | { art: 'liste'; befunde: Befund[]; hinweise: string[] };

@@ -91,7 +91,35 @@ describe('EinrichtungsFenster', () => {
     const [punkte, abgewaehlt] = ausfuehren.mock.calls[0];
     expect(punkte.map((p) => p.id)).toEqual(['a']);
     expect(abgewaehlt).toEqual(['r']);
+  });
+
+  it('blieb etwas Ungeprüftes liegen: nie „startklar“, sondern „Noch nicht fertig“ und „Erneut prüfen“', async () => {
+    const pruefen = vi
+      .fn(befunde([{ art: 'ok' }, { art: 'ok' }, { art: 'ok' }]))
+      .mockImplementationOnce(befunde([FEHLT, FEHLT, { art: 'nichtPruefbar' }]));
+    const { ausfuehren } = zeigen({ pruefen });
+    await warten();
+    fireEvent.click(screen.getByRole('button', { name: '2 Punkte einrichten' }));
+    await warten();
+    expect(ausfuehren.mock.calls[0][3]).toBe(false);
+    expect(screen.queryByText('Alles startklar')).toBeNull();
+    expect(screen.getByText('Noch nicht fertig')).toBeTruthy();
+    expect(screen.getByText('Rechte für Gäste')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    await warten();
+    fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    await warten();
+    expect(ausfuehren.mock.calls[1][3]).toBe(true);
     expect(screen.getByText('Alles startklar')).toBeTruthy();
+  });
+
+  it('„Erneut prüfen“ schon in der Vorschau, wenn etwas nicht prüfbar war', async () => {
+    const pruefen = vi.fn(befunde([{ art: 'ok' }, { art: 'ok' }, { art: 'nichtPruefbar' }]));
+    zeigen({ pruefen });
+    await warten();
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    await warten();
+    expect(pruefen).toHaveBeenCalledTimes(2);
   });
 
   it('Weggelassenes startet abgewählt; ohne Häkchen heißt der Knopf „Fertig“ und speichert trotzdem', async () => {

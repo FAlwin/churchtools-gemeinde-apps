@@ -43,9 +43,8 @@ export function Pruefung({
   start: Start;
   onAssistent: (schritt: number | null) => void;
 }) {
-  const { stand, neu } = useLaden(() => ladePruefung(start), [start], {
-    behalten: true,
-  });
+  // Ohne `behalten`: Scheitert „Neu prüfen“, darf kein altes „Eingerichtet“ stehen bleiben.
+  const { stand, neu } = useLaden(() => ladePruefung(start), [start]);
   if (stand.art === 'fehler')
     return (
       <CenterMessage icon="warnung" text={`Nicht prüfbar: ${stand.fehler.text}`} onRetry={neu} />

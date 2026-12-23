@@ -88,6 +88,25 @@ describe('Gemeinde-Stream einrichten', () => {
     expect(await screen.findByRole('checkbox', { name: /Kein Termin auf der Seite/ })).toBeTruthy();
   });
 
+  it('„Neu prüfen“ bei einem Ausfall: kein altes „Eingerichtet“ bleibt stehen', async () => {
+    demoStarten('fehlt');
+    render(<App />);
+    fireEvent.click(await knopf('Einstellungen'));
+    fireEvent.click(await knopf(/Ablagen und Rechte/));
+    await screen.findByText('1 Punkt offen');
+    const original = window.fetch;
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return url.includes('/permissions/definitions')
+        ? Promise.resolve(new Response('', { status: 503 }))
+        : original(input, init);
+    };
+    fireEvent.click(await knopf('Neu prüfen'));
+    expect(await screen.findByText(/Nicht prüfbar/)).toBeTruthy();
+    expect(screen.queryByText('1 Punkt offen')).toBeNull();
+    expect(screen.queryByText('in Ordnung')).toBeNull();
+  });
+
   it('Abbruch mittendrin, Fenster zu: die Karte „noch nicht fertig“ führt weiter', async () => {
     demoStarten('stoerung');
     render(<App />);

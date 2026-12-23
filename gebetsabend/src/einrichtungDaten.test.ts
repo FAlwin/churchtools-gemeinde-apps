@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _vergissModul } from '@ui/ct/modulPort';
 import { _bremseLoesen, _vergissCsrf, verbindungEinrichten } from '@ui/ct/verbindung';
+import { einrichtungsMeldung } from '@ui/einrichtung/meldung';
 import { demoStarten } from './demo';
 import {
   auswahlLesen,
@@ -106,7 +107,7 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
       return r;
     };
     let n = 1;
-    await expect(punkt.tun()).rejects.toThrow(/inzwischen geändert/);
+    await expect(punkt.tun()).rejects.toThrow(/gerade geändert.*nichts überschrieben/);
   });
 
   it('die Auswahl wird mit der gerade gelesenen Version gespeichert', async () => {
@@ -142,6 +143,39 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     await einrichten(start, auswahl({ fertig: true }), [], [], () => {});
     expect(geschrieben).toEqual([]);
   });
+
+  it('blieb etwas Ungeprüftes liegen, ist die Einrichtung danach nicht fertig', async () => {
+    demoStarten('');
+    const { start, punkte: p } = await punkte(auswahl());
+    await einrichten(start, auswahl(), p.slice(0, 2), [], () => {}, false);
+    expect((await auswahlLesen(start)).auswahl).toMatchObject({ fertig: false });
+  });
+
+  it.each([1, 2])(
+    'Aussetzer beim %i. Speichern der Auswahl: „Erneut versuchen“ möglich, der zweite Lauf geht durch',
+    async (wievieltes) => {
+      demoStarten('');
+      const { start, punkte: alle } = await punkte(auswahl());
+      const p = alle.filter((x) => x.art !== 'eigen');
+      const original = window.fetch;
+      let n = 0;
+      window.fetch = (input, init) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const schreibt = (init?.method ?? 'GET') !== 'GET' && url.includes('/customdatavalues');
+        return schreibt && ++n === wievieltes
+          ? Promise.resolve(new Response('', { status: 503 }))
+          : original(input, init);
+      };
+      const fehler: unknown = await einrichten(start, auswahl(), p, [], () => {}).catch(
+        (e: unknown) => e,
+      );
+      expect(fehler).toBeInstanceOf(Error);
+      expect(einrichtungsMeldung(fehler).nochmal).toBe(true);
+      await einrichten(start, auswahl(), p, [], () => {});
+      expect((await auswahlLesen(start)).auswahl).toMatchObject({ fertig: true });
+    },
+  );
 
   it('„kein Termin“ nimmt den gespeicherten Kalender wirklich heraus', async () => {
     demoStarten('fehlt');

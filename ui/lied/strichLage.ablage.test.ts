@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { erstellePersonenAblage, type AblagePort } from './personenAblage';
-import { lageFuerBild, strichAbdruck } from '../../ui/lied/strichLage';
-import type { StrichLage } from '../types/index';
+import { erstellePersonenAblage, type AblagePort } from '@shared/ct/personenAblage';
+import { lageFuerBild, strichAbdruck } from './strichLage';
+import type { StrichLage } from '@shared/types/index';
 
 /**
  * Striche am Teil (OSN N7): Die Lage der Striche reist als eigenes Feld der Daten-Datei, das Bild als eigene Datei.

@@ -870,8 +870,8 @@ beim **Teilen als PDF** ändert sich nichts.
 hochgeladenem PDF (Anzeige auf das PDF gestellt) und eines mit eigenen Anmerkungen (ein Strich in Blau, ein Text, eine
 Stelle mit dem Textmarker).
 
-**Das muss passieren:** Mit **Liedblatt: Dunkel** steht das Blatt weiß auf fast Schwarz (#191919), die Fläche darum
-ist etwas heller (#303030) – man sieht, wo das Blatt endet. Das Logo steht ohne weißen Kasten da. Das hochgeladene PDF
+**Das muss passieren:** Mit **Liedblatt: Dunkel** steht das Blatt weiß auf fast Schwarz (#18181b), die Fläche darum
+ist etwas heller (#27272a) – man sieht, wo das Blatt endet. Das Logo steht ohne weißen Kasten da. Das hochgeladene PDF
 ist umgekehrt und steht auf demselben Grund wie die übrigen Blätter (heller Text, Farben bleiben erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gespeichert** bleibt ihre Farbe: Zurück auf
 „Hell“ ist alles wie vorher. „Als PDF teilen“ bleibt immer schwarz auf weiß. Die Einstellung gilt nur für dieses Gerät.
 
@@ -904,7 +904,7 @@ ist umgekehrt und steht auf demselben Grund wie die übrigen Blätter (heller Te
   „dunkel“), `useSetlistPages.test.ts` (Dokumente als Kopie umgekehrt, Vorrat bleibt hell), `dunkelAnzeige.test.ts`
   (Umrechnung, Dokumente auf dem Blattgrund, Logo ohne Weiß, Anmerkungen auf eigener Ebene), `useBlatt.test.ts` („Wie die App“ zieht mit),
   `Settings.test.tsx`. Von Hand bleiben echtes PDF, Textmarker und der Blick auf den Bühnen-Bildschirm
-- **Historie:** OS3 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026); Blatt #191919 auf #303030 (Alwin, 23.12.2026)
+- **Historie:** OS3 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026); Blatt #18181b auf #27272a, die Farben von ChurchTools (Alwin, 23.12.2026)
 
 </details>
 

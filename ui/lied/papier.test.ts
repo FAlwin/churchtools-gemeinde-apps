@@ -44,7 +44,7 @@ describe('Flächen des dunklen Blatts (23.12.2026)', () => {
   });
 
   it('eigene Farben werden gegen das dunkle Blatt lesbar gemacht, nicht gegen Schwarz', () => {
-    // Auf Schwarz reicht dieses Grau (Kontrast über 4,5), auf #191919 nicht.
+    // Auf Schwarz reicht dieses Grau (Kontrast über 4,5), auf #18181b nicht.
     const grau: [number, number, number] = [124, 124, 124];
     expect(kontrast(grau, [0, 0, 0])).toBeGreaterThan(LESBAR_KONTRAST);
     const neu = lesbarMachen(grau, true);

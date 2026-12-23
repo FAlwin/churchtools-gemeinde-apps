@@ -733,7 +733,7 @@ Im 2-up ist beim Anmerken nur die **aktive** Seite beschreibbar (die andere ausg
 **Dunkles Blatt (OS3, Bühne/OnSong, 18.12.2026):** „Liedblatt: Hell · Dunkel · Wie die App“ je Gerät
 (`devicePrefs` `worship:blatt`, Vorgabe hell; `hooks/useBlatt.ts`, „Wie die App“ beobachtet `html[data-theme]`, das App
 UND Erweiterung setzen; Umschalter `components/BlattWahl.tsx` in Einstellungen → Darstellung und im Menü „Aussehen“).
-`chordPdf` setzt mit `dunkel` weiß auf fast Schwarz (Farbsatz `DUNKEL`, jede Seite mit `PAPIER_DUNKEL` #191919 gefüllt, kein Abstand anders; die Fläche darum `UMGEBUNG_DUNKEL` #303030, damit man den Rand sieht – beide EINMAL in `ui/lied/papier.ts`, der Wächter `papier.test.ts` hält das SCSS gleich, Alwin 23.12.2026) –
+`chordPdf` setzt mit `dunkel` weiß auf fast Schwarz (Farbsatz `DUNKEL`, jede Seite mit `PAPIER_DUNKEL` #18181b gefüllt, kein Abstand anders; die Fläche darum `UMGEBUNG_DUNKEL` #27272a, damit man den Rand sieht – beide EINMAL in `ui/lied/papier.ts`, der Wächter `papier.test.ts` hält das SCSS gleich, Alwin 23.12.2026) –
 gesetzt **nur in `useChartStream`**, nie in `pdfOptionsForSong` (Teilen/Drucken bleiben hell, Test in
 `chartPdfOptions.test.ts`); das Logo bekommt dort `logoFuerDunkel` (weißer Grund durchsichtig). Alles Übrige rechnet
 `utils/dunkelAnzeige.ts` mit EINER Umkehrung (`invert(1) hue-rotate(180deg)`): Leinwände, die **gespeichert** werden

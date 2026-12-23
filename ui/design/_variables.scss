@@ -112,11 +112,11 @@ html[data-theme='dark'] {
 // Blatt und Umgebung verschieden (Alwin 23.12.2026: man sieht den Rand, auch beim Malen) – dieselben Werte wie
 // `ui/lied/papier.ts`, der Wächter `ui/lied/papier.test.ts` hält sie gleich.
 [data-blatt='dunkel'] {
-  --papier-grund: #191919;
+  --papier-grund: #18181b;
   --papier-text: #fff;
-  --papier-balken: #3f3f46; // zinc-700 – #27272a stand auf #191919 kaum noch ab (vorher auf #000)
+  --papier-balken: #3f3f46; // zinc-700 – #27272a stand auf dem Blatt (#18181b) kaum noch ab (vorher auf #000)
   --papier-blau: #669cff;
-  --blatt-umgebung: #303030;
+  --blatt-umgebung: #27272a;
   --anmerkung-filter: invert(1) hue-rotate(180deg);
 }
 

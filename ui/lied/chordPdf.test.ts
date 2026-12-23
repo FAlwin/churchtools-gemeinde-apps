@@ -860,7 +860,7 @@ describe('generateChordPdf – dunkles Blatt (OS3)', () => {
     expect(text.mock.calls).not.toContainEqual([20, 17, 15]);
   });
 
-  it('das Kopfband hebt sich vom dunklen Blatt ab (23.12.2026: zinc-900 fiel mit #191919 zusammen)', () => {
+  it('das Kopfband hebt sich vom dunklen Blatt ab (23.12.2026: zinc-900 ist jetzt das Blatt)', () => {
     const { fill } = mitschreiben(true);
     const flaechen = fill.mock.calls.map((c) => c as unknown as [number, number, number]);
     const band = flaechen.filter((c) => c.join() !== PAPIER_DUNKEL_RGB.join());

@@ -168,7 +168,7 @@ const DUNKEL: Farbsatz = {
   akkord: [255, 255, 255],
   label: [255, 255, 255],
   gedaempft: [144, 161, 185], // `--text3` dunkel
-  kopfGrund: [39, 39, 42], // zinc-800 – zinc-900 fiel mit dem Blatt #191919 fast zusammen, das Band verschwand
+  kopfGrund: [39, 39, 42], // zinc-800 – zinc-900 ist jetzt das Blatt selbst, das Band verschwände
   kopfRand: [63, 63, 70], // zinc-700
   kopfGedaempft: [202, 213, 226], // `--text2` dunkel
   kopfBlau: [102, 156, 255], // `--blue-ink` dunkel

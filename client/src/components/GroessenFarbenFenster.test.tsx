@@ -170,6 +170,67 @@ describe('GroessenFarbenFenster', () => {
     expect(screen.queryByText('Dieses Lied hat eigene Werte – sie gelten hier weiter.')).toBeNull();
   });
 
+  describe('Hinweis auf ältere Anmerkungen in anderen Liedern', () => {
+    const HINWEIS =
+      'In anderen Liedern können ältere Anmerkungen danach neben ihrer Stelle liegen.';
+    const alle = () => fireEvent.click(screen.getByText('Alle Lieder'));
+    const hinweis = () => screen.queryByText(HINWEIS);
+
+    it('„Dieses Lied“: keiner, auch mit Strichen im Lied und nach dem Wechsel auf „Alle Lieder“', () => {
+      localStorage.setItem('worship_docdraw_song12_voriginal_0', 'data:image/png;base64,AAAA');
+      zeige();
+      mehr('Titel');
+      mehr('Text');
+      fireEvent.click(screen.getByRole('button', { name: 'Angaben ausblenden' }));
+      expect(screen.queryByRole('status')).toBeNull();
+      alle();
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('„Alle Lieder“: nach Größe oder Auge, auch ohne Striche im offenen Lied; nicht nach einer Farbe', () => {
+      zeige();
+      alle();
+      waehle('Titel', 'Grün');
+      expect(hinweis()).toBeNull();
+      mehr('Titel');
+      expect(hinweis()).toBeTruthy();
+      fireEvent.click(screen.getByText('Dieses Lied'));
+      expect(hinweis()).toBeNull();
+    });
+
+    it.each([
+      ['Text größer', () => mehr('Text')],
+      [
+        'Angaben aus',
+        () => fireEvent.click(screen.getByRole('button', { name: 'Angaben ausblenden' })),
+      ],
+      [
+        'Akkorde aus',
+        () => fireEvent.click(screen.getByRole('button', { name: 'Akkorde ausblenden' })),
+      ],
+    ])('„Alle Lieder“: %s', (_, tun) => {
+      zeige();
+      alle();
+      tun();
+      expect(hinweis()).toBeTruthy();
+    });
+
+    it.each([
+      ['mit Größe', { groessen: { titel: 12 } }, true],
+      ['nur Farbe', { farben: { titel: 'Rot' } }, false],
+    ] as const)('„Für alle Lieder übernehmen“ und Zurücksetzen, %s', (_, stil, erwartet) => {
+      setStilLied(12, 'original', stil);
+      zeige();
+      fireEvent.click(screen.getByRole('button', { name: 'Für alle Lieder übernehmen' }));
+      expect(!!hinweis()).toBe(erwartet);
+      cleanup();
+      zeige();
+      alle();
+      fireEvent.click(screen.getByRole('button', { name: 'Alle Lieder auf Vorgabe zurücksetzen' }));
+      expect(!!hinweis()).toBe(erwartet);
+    });
+  });
+
   it('Vorschau zeigt das offene Lied', () => {
     zeige();
     const v = screen.getByTestId('stil-vorschau');

@@ -1104,3 +1104,42 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
   und Vorschau des offenen Lieds; „Für alle Lieder übernehmen“ auf Alwins Wunsch (22.12.2026)
 
 </details>
+
+### TF-CHART-31 · Striche bleiben an ihrem Teil (Blättern)
+
+**Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen (die Striche werden umgeschrieben) mit
+mindestens drei Teilen und zwei Seiten. **Nur Blättern** (Einstellungen › Liedansicht) – auf der Rolle kommt es erst mit
+N7c, bis dahin dort nicht malen.
+
+**Das muss passieren:** Ein gezeichneter Strich (Kringel um einen Akkord, Pfeil, Wort) bleibt an seinem Teil, wenn die
+Schrift größer oder kleiner wird, die Spalten wechseln oder der Ablauf anders gezeigt wird – auch wenn der Teil dabei auf
+eine andere Seite rutscht. Er wird nicht verzerrt. Rückgängig geht nach dem Umstellen nicht in den alten Satz zurück.
+
+1. Lied öffnen (Blättern), **Anmerken**: einen Kringel um einen Akkord im **dritten** Teil, einen Pfeil im ersten Teil.
+2. **Aussehen › A+** zwei- bis dreimal: Beide Striche stehen weiter bei ihrem Akkord bzw. Teil. Rutscht der dritte Teil
+   auf Seite 2, ist der Kringel dort und nicht mehr auf Seite 1.
+3. **A−** zurück auf den Anfang: Beide stehen wieder genau dort, wo sie gemalt wurden.
+4. **A+**, dann **Anmerken** und einen neuen Strich irgendwo. Danach Lied schließen und neu öffnen: Alle drei Striche
+   stehen da, wo sie zu sehen waren, jeder genau einmal (kein Doppel an der alten Stelle).
+5. Gleich nach einem **A+** **Rückgängig** antippen: Es ist ausgegraut (der Verlauf gehört zum alten Satz).
+6. **Papierkorb** auf der Seite, auf die ein Kringel gewandert ist: Er ist weg und kommt auch nach dem Neuöffnen nicht von
+   seiner alten Seite zurück.
+7. Spalten **1 ↔ 2** und (falls das Lied einen eigenen Ablauf hat) **Ablauf › Wie gesungen / Wie im Text**: Die Striche
+   folgen. Kommt ein Chorus in der neuen Darstellung nur einmal vor, bleibt ein Strich am zweiten Chorus an seiner alten
+   Stelle stehen – er wird nicht auf den ersten geschoben. Bekannt: Malt man danach auf dieser Seite, gehört er zum
+   neuen Satz und findet nicht mehr zu seinem Chorus zurück.
+8. Am zweiten Gerät (Abgleich): dieselben Striche an denselben Stellen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/utils/stricheImSatz.ts`, `client/src/hooks/useStricheImSatz.ts`, `client/src/hooks/usePageCanvases.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/PageDeck.tsx`, `client/src/services/annotations.ts`, `ui/lied/strichUmzug.ts`, `ui/lied/strichGruppen.ts`, `ui/lied/strichLage.ts`
+- **Automatisiert:** weitgehend – `ui/lied/strichUmzug.test.ts` (welche Seite was bekommt, Altbestand, Seiten außerhalb
+  des Satzes), `ui/lied/strichGruppen.test.ts` (Umsetzen je Strichgruppe), `annotations.strichUmzug.test.ts` (Umzug beim
+  ersten Schreiben, nur einmal, Papierkorb, Zurückrollen bei vollem Speicher), `usePageDraw.strichLage.test.tsx`
+  (Verlauf nach Satzwechsel), `e2e/chart-striche-am-teil.spec.ts` (A+ → Strich wandert, Anzeigen schreibt nichts,
+  nächster Strich zieht um). Von Hand bleiben echte Finger/Stift, Seitenwechsel eines Teils, Spalten, Ablauf, zweites
+  Gerät.
+- **Historie:** OSN N7b (23.12.2026)
+
+</details>

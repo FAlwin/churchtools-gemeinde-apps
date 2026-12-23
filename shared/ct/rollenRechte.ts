@@ -47,6 +47,16 @@ export interface DatenRechteNummern {
   datenLoeschen: number;
 }
 
+/** Wie die Daten-Rechte in den Rechte-Definitionen von ChurchTools heißen – so stehen sie auch in den Anleitungen. */
+export const DATEN_RECHT_SCHLUESSEL: Record<keyof DatenRechteNummern, string> = {
+  modulSehen: 'view',
+  kategorieSehen: 'view custom category',
+  datenSehen: 'view custom data',
+  datenAnlegen: 'create custom data',
+  datenAendern: 'edit custom data',
+  datenLoeschen: 'delete custom data',
+};
+
 /**
  * Die Nummern aus `GET /permissions/definitions` (ausgepackt). `null`, wenn ein Recht fehlt – dann ist das Modul nicht
  * (richtig) installiert, und es wird nichts gesetzt.
@@ -55,15 +65,13 @@ export function datenRechteNummernAus(
   definitionen: unknown,
   modulKuerzel: string,
 ): DatenRechteNummern | null {
-  const n = {
-    modulSehen: modulRechtAus(definitionen, modulKuerzel, 'view'),
-    kategorieSehen: modulRechtAus(definitionen, modulKuerzel, 'view custom category'),
-    datenSehen: modulRechtAus(definitionen, modulKuerzel, 'view custom data'),
-    datenAnlegen: modulRechtAus(definitionen, modulKuerzel, 'create custom data'),
-    datenAendern: modulRechtAus(definitionen, modulKuerzel, 'edit custom data'),
-    datenLoeschen: modulRechtAus(definitionen, modulKuerzel, 'delete custom data'),
-  };
-  return Object.values(n).every((v) => v !== null) ? (n as DatenRechteNummern) : null;
+  const n = Object.fromEntries(
+    Object.entries(DATEN_RECHT_SCHLUESSEL).map(([name, schluessel]) => [
+      name,
+      modulRechtAus(definitionen, modulKuerzel, schluessel),
+    ]),
+  );
+  return Object.values(n).every((v) => v !== null) ? (n as unknown as DatenRechteNummern) : null;
 }
 
 /** Ist das ein Daten-Recht (Kategorie sehen, Daten sehen/anlegen/ändern/löschen) an einer der `kategorien`? */

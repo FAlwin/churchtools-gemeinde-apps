@@ -8,12 +8,12 @@ import styles from './KlickAnzeigen.module.scss';
 /** Der Punkt neben dem Tempo im Kopfknopf; die Eins ist größer. `leuchtet`: „Sichtbarer Puls“ färbt den Knopf mit. */
 export function KlickPunkt({ leuchtet }: { leuchtet: boolean }) {
   const s = useSchlag();
-  if (!s) return <span className={styles.punkt} aria-hidden="true" />;
+  if (!s) return <span className={styles.schlagDot} aria-hidden="true" />;
   return (
     <span
       // Neues Element je Schlag – so beginnt die Animation von vorn.
       key={s.nr}
-      className={`${styles.punkt}${s.blitz ? (s.imTakt === 0 ? ' ' + styles.eins : ' ' + styles.an) : ''}`}
+      className={`${styles.schlagDot}${s.blitz ? (s.imTakt === 0 ? ' ' + styles.eins : ' ' + styles.an) : ''}`}
       data-leuchtet={leuchtet && s.blitz ? '' : undefined}
       aria-hidden="true"
     />

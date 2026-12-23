@@ -26,28 +26,10 @@ import {
   spaltenBreite,
   spaltenX,
 } from './blattMasse';
-import type { TeilAnker } from '@shared/types/index';
+import type { SatzStueck, TeilAnker } from '@shared/types/index';
 
-/** Ein zusammenhängender Lauf eines Teils in einer Spalte einer Seite. */
-export interface Stueck {
-  /** Stelle des Teils in der angezeigten Reihenfolge (Flow). */
-  teil: number;
-  /**
-   * Derselbe Teil im ORIGINAL (Stelle im Text, `FlowTeil.index`) – bleibt beim Umschalten der Ablaufart gleich,
-   * `teil` nicht. Daran hängt der Teil-Anker einer Notiz (OSN).
-   */
-  original: number;
-  /** Das wievielte Vorkommen von `original` im angezeigten Ablauf (0 = erstes). */
-  vorkommen: number;
-  seite: number;
-  spalte: number;
-  /** Linker Rand der Spalte. */
-  x: number;
-  y0: number;
-  y1: number;
-  /** Wie weit der Teil vor diesem Stück schon gelaufen war (bei Umbruch mitten im Teil > 0). */
-  imTeil: number;
-}
+/** Ein zusammenhängender Lauf eines Teils in einer Spalte einer Seite (die Form steht in `shared/types`). */
+export type Stueck = SatzStueck;
 
 /**
  * Ein Bereich der Rolle von Trennbalken zu Trennbalken („Teil für Teil“, OS2): der Titelkopf (`teil` −1), ein Teil

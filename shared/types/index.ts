@@ -1043,10 +1043,60 @@ export interface GesehenerStand {
 /** Einträge, die länger nicht mehr angesehen wurden, fliegen raus (Termine sind vergänglich). */
 export const GESEHEN_MAX_ALTER_MS = 180 * 24 * 60 * 60 * 1000; // 180 Tage
 
+/**
+ * Ein zusammenhängender Lauf eines Liedteils in einer Spalte einer A4-Seite – ein Stück des **Satzplans**
+ * (`ui/lied/rollenAbbildung.ts`, dort als `Stueck`). Hier, weil die Striche einer Seite ihn mitspeichern (`StrichLage`).
+ * Alle Längen in mm.
+ */
+export interface SatzStueck {
+  /** Stelle des Teils in der angezeigten Reihenfolge (Flow). */
+  teil: number;
+  /**
+   * Derselbe Teil im ORIGINAL (Stelle im Text, `FlowTeil.index`) – bleibt beim Umschalten der Ablaufart gleich,
+   * `teil` nicht. Daran hängt der Teil-Anker einer Notiz (OSN).
+   */
+  original: number;
+  /** Das wievielte Vorkommen von `original` im angezeigten Ablauf (0 = erstes). */
+  vorkommen: number;
+  seite: number;
+  spalte: number;
+  /** Linker Rand der Spalte. */
+  x: number;
+  y0: number;
+  y1: number;
+  /** Wie weit der Teil vor diesem Stück schon gelaufen war (bei Umbruch mitten im Teil > 0). */
+  imTeil: number;
+}
+
+/** Was von einem A4-Satz nötig ist, um Striche aus ihm in einen anderen umzusetzen (OSN N7). */
+export interface StrichSatz {
+  stuecke: SatzStueck[];
+  /** Wo unter dem Titelkopf die Teile beginnen (Seite 1). */
+  kopfEnde: number;
+  spalten: number;
+  seiten: number;
+}
+
+/**
+ * **In welchem Satz die Striche einer Seite gemalt wurden** (OSN N7 – „Striche am Teil“). Nur damit lassen sie sich
+ * in einem anderen Satz (A−/A+, Spalten, Ablauf, OS4-Größen) an ihren Teil umsetzen. Gilt nur, solange `abdruck` zum
+ * gespeicherten Bild passt (`strichAbdruck`): Bild und Lage gleichen getrennt ab, und ältere App-Stände schreiben das
+ * Bild, ohne die Lage anzufassen. Passt er nicht, gilt die Seite als Altbestand – die Striche bleiben, wo sie sind.
+ */
+export interface StrichLage {
+  /** Lage-Stempel des Satzes (`lageStempel`). */
+  lage: string;
+  satz: StrichSatz;
+  /** Fingerabdruck des Bildes (`strichAbdruck` über `strokes`). */
+  abdruck: string;
+}
+
 /** Anmerkungen einer Seite, pro Konto gespeichert: Striche (PNG-DataURL) + Texte + Zoom. */
 export interface PageAnnotation {
   /** Striche als PNG-DataURL (oder null = keine). */
   strokes?: string | null;
+  /** In welchem Satz die Striche gemalt wurden (OSN N7); fehlt/null = Altbestand. */
+  strichLage?: StrichLage | null;
   texts?: AnnotationText[];
   /** Gespeicherter Zoom der Seite. */
   zoom?: GespeicherterZoom | null;

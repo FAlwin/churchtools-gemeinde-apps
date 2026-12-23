@@ -24,6 +24,7 @@ import {
 } from '../utils/teilNotizen';
 import {
   festmachenAuf,
+  stricheFestmachenAuf,
   fremdeTexte,
   seitenMitTexten,
   textQuellen,
@@ -297,9 +298,16 @@ export function PageDeck({
   // Neueste Fassung je Render; abgelegt im Layout-Effekt und beim Aushängen wieder entfernt – sonst riefe die Seite
   // nach dem Wechsel aufs Scrollen eine alte Fassung auf, deren offene Seiten es nicht mehr gibt.
   const festmachenAktuell = useLatestRef((songId: number) => {
+    let striche = false;
     for (let p = 0; p < pageCount; p++) {
       const nl = notizLageFor(p);
-      if (nl?.songId === songId) festmachenAuf(nl, nl.ziel.seite, schreiben);
+      if (nl?.songId !== songId) continue;
+      festmachenAuf(nl, nl.ziel.seite, schreiben);
+      // Striche (OSN N7): alle Seiten des Lieds auf einmal – einmal je Lied genügt.
+      if (!striche) {
+        stricheFestmachenAuf(nl);
+        striche = true;
+      }
     }
   });
   useLayoutEffect(() => {

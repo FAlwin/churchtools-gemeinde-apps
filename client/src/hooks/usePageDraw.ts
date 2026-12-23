@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnnotationText, TeilAnker } from '@shared/types/index';
-import { pushField } from '../services/annotations';
+import { pushField, stricheSchreiben, type SatzMitLage } from '../services/annotations';
 import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../utils/teilNotizen';
 
 /** Signatur der Sync-Push-Funktion (privat: pushField, global: pushSharedField). */
-type PushFn = (lsKey: string, field: 'strokes' | 'texts', value: unknown) => void;
+type PushFn = (lsKey: string, field: 'strokes' | 'texts' | 'strichLage', value: unknown) => void;
 
 export type TextAlign = NonNullable<AnnotationText['align']>;
 
@@ -211,14 +211,23 @@ export function usePageDraw(
   function strichSpeicherFuer(): (c: HTMLCanvasElement | null) => void {
     const key = drawKey;
     const push = pushRef.current;
+    // Wie der Schlüssel: der Satz, in dem die Seite JETZT steht (OSN N7) – auch wenn bis zum Aufruf weitergeblättert ist.
+    const inSatz = satzDerSeite();
     return (c) => {
       if (!key || !c || !c.width) return;
-      const data = c.toDataURL('image/png', 0.7);
-      // Gerätespeicher voll (#251): Die Anmerkung ist NICHT verloren – sie geht unten trotzdem zum
-      // Konto. `lokalSchreiben` meldet den vollen Speicher einmal je Sitzung.
-      lokalSchreiben(key, data);
-      push(key, 'strokes', data);
+      // Gerätespeicher voll (#251): Die Anmerkung ist NICHT verloren – sie geht trotzdem zum Konto.
+      // `lokalSchreiben` meldet den vollen Speicher einmal je Sitzung.
+      stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz, push);
     };
+  }
+  /**
+   * In welchem Satz die Striche dieser Seite stehen (OSN N7): aus der Umleitung, wenn sie zu DIESEM Schlüssel gehört
+   * (Blättern). Auf der Rolle malt der Hook in einen Entwurf – dort schreibt `rolleSpeichern` die Lage.
+   */
+  function satzDerSeite(): SatzMitLage | null {
+    const u = umleitung?.current;
+    if (!u?.ziel || !drawKey || u.eigenerKey !== drawKey) return null;
+    return { satz: u.ziel.satz, lage: u.ziel.lage };
   }
   function saveStrokes() {
     strichSpeicherFuer()(strokesRef.current);
@@ -422,10 +431,7 @@ export function usePageDraw(
     pushHistory();
     const c = strokesRef.current;
     c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
-    if (drawKey) {
-      localStorage.removeItem(drawKey);
-      pushRef.current(drawKey, 'strokes', null);
-    }
+    if (drawKey) stricheSchreiben(drawKey, null, null, pushRef.current);
     // Mit Umleitung: nur, was auf DIESER Seite steht (Alwin, 21.12.2026) – eine hierher gewanderte Notiz geht mit,
     // eine von hier weggewanderte bleibt.
     aendereAnzeige(() => []);

@@ -1,14 +1,10 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AnnotationText, SetlistSong } from '@shared/types/index';
 import type { ToastAktion } from '@ui/fenster/Toast';
-import { anmerkungenKopieren, type KopierArt, type Umgesetzt } from '../services/annotations';
+import { anmerkungenKopieren, type KopierArt } from '../services/annotations';
 import { ANNO_DRAW_NS, levelPrefix } from '@shared/keys/index';
-import {
-  alleMitLage,
-  ebeneMussUmrechnen,
-  stricheAusEbene,
-  stricheImSatz,
-} from '../utils/stricheImSatz';
+import { alleMitLage } from '../utils/stricheImSatz';
+import { insBlattUmsetzen } from '../utils/insBlatt';
 import {
   a4Mass,
   anmerkungsQuellen,
@@ -55,40 +51,18 @@ function amTeil(
   return umsetzbar(q, ziel) && alleMitLage(q.seiten.map((s) => s.schluessel));
 }
 
-/**
- * Die Striche der Quelle über Teil, Zeile und Wort in den Satz des Blatts setzen – und die eigenen so lesen, wie das
- * Blatt sie zeigt (zum Dazulegen). `null` = doch nicht am Teil, sondern einpassen: eine Seite ließ sich nicht lesen,
- * die eigenen Striche sind umzurechnen, ließen sich aber nicht, oder die Bilder sind anders groß als das Blatt.
- */
-async function amTeilUmsetzen(
+/** Die Striche der Quelle am Teil ins Blatt setzen (`insBlattUmsetzen`) – die Quelle ist die eigene andere Ansicht. */
+function amTeilUmsetzen(
   songId: number,
   q: AnmerkungsQuelle & { art: 'version' },
   ziel: AnmerkungsZiel,
   blattBreite: number,
-): Promise<{ umgesetzt: Umgesetzt; uebrig: number[] } | null> {
-  const zielSatz = { praefix: ziel.praefix!, satz: ziel.satz!, lage: ziel.lage! };
-  const quelle = ANNO_DRAW_NS + levelPrefix(songId, q.versionKey, q.lyr, q.arrangementId);
-  const [aus, eigen] = await Promise.all([
-    stricheAusEbene(quelle, zielSatz),
-    stricheImSatz(zielSatz).catch(() => null),
-  ]);
-  if (!aus || (aus.breite && aus.breite !== blattBreite)) return null;
-  // `null` heißt dort auch „ließ sich nicht lesen“ – dann nicht in ein Bild mit zwei Sätzen dazulegen.
-  if (!eigen && ebeneMussUmrechnen(zielSatz)) return null;
-  return {
-    uebrig: aus.uebrig,
-    umgesetzt: {
-      striche: new Map(aus.seiten.map((s) => [s.key, s.bild])),
-      inSatz: { satz: zielSatz.satz, lage: zielSatz.lage },
-      eigene: (key) => {
-        const neu = eigen?.find((e) => e.key === key);
-        return neu ? neu.bild : localStorage.getItem(key);
-      },
-      praefix: zielSatz.praefix,
-      umzug: eigen,
-      blatt: ziel.seiten,
-    },
-  };
+) {
+  return insBlattUmsetzen(
+    ANNO_DRAW_NS + levelPrefix(songId, q.versionKey, q.lyr, q.arrangementId),
+    ziel,
+    blattBreite,
+  );
 }
 
 /**

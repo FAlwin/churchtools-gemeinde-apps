@@ -90,8 +90,8 @@ export function zoomKeyBaseForPage(
  *
  * Hier gilt bewusst NICHT der veröffentlichte Schnappschuss, sondern `viewed.lyr`: Es ist die Ebene
  * der anderen Person, die man ansieht. Ihre Versions-Schlüssel kommen aus dem Besitzer der Seite –
- * beim Ansehen gelten für dieses Lied ohnehin ihre Einstellungen (`effSettings`), die Seiten sind
- * also nach ihrer Ansicht gebaut.
+ * beim Ansehen gilt für dieses Lied ihre Version (`effSettings`, auch im eigenen Layout – OSN N7d-2), die Seiten tragen
+ * also ihre Version und Darstellung.
  */
 export function viewKeyForPage(
   page: number,

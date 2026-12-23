@@ -23,7 +23,7 @@ import { ablagePortFuer, ablageVon } from './ctPersonenAblage.js';
 import { listSharers, setSharing } from './sharing.js';
 import { altFuerLesen } from './altbestand.js';
 import { songIdOfAnnoKey, songIdOfSettingsKey } from '@shared/keys/index';
-import type { AnnotationText } from '@shared/types/index';
+import type { SharedPage } from '@shared/types/index';
 
 /** Der Anschluss an den Datenbereich des Moduls – mit der Sitzung der Anfrage. */
 export function modulPortFuer(cookie: string): ModulPort {
@@ -212,7 +212,7 @@ export function anmerkungenVon(
   userId: number,
   personId: number,
   songIds: number[],
-): Promise<Record<string, { strokes: string | null; texts: AnnotationText[] }>> {
+): Promise<Record<string, SharedPage>> {
   const t = anschlussFuer(cookie, userId);
   const ids = new Set(songIds);
   return oderVomVolume(
@@ -221,7 +221,8 @@ export function anmerkungenVon(
     () => kern.anmerkungenVon(t, personId, songIds),
     (alt) => {
       // Ohne Zoom – der ist persönlich und wird nie geteilt.
-      const out: Record<string, { strokes: string | null; texts: AnnotationText[] }> = {};
+      // Der Altbestand auf dem Volume stammt von vor N7 – er hat keine Lage.
+      const out: Record<string, SharedPage> = {};
       for (const [key, seite] of Object.entries(alt.anmerkungen)) {
         const song = songIdOfAnnoKey(key);
         const strokes = seite.strokes ?? null;

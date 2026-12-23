@@ -27,6 +27,10 @@ export const ANNO_DRAW_NS = 'worship_docdraw_';
 export const ANNO_ZOOM_NS = 'worship_doczoom_';
 /** In welchem Satz die Striche einer Seite gemalt wurden (OSN N7, `StrichLage` als JSON). */
 export const ANNO_LAGE_NS = 'worship_doclage_';
+/** Gerade ANGESEHENE fremde Ebene (Team-Notizen, flüchtiger Spiegel) – Striche und Texte. */
+export const TEAM_VIEW_NS = 'worship_teamview_';
+/** Die Strich-Lage im Spiegel der fremden Ebene (OSN N7d-2) – daneben wie `ANNO_LAGE_NS` neben `ANNO_DRAW_NS`. */
+export const TEAM_VIEW_LAGE_NS = 'worship_teamviewlage_';
 
 // ── Ebene + Seite (das, was auch der Server sieht) ───────────────────────────
 /**

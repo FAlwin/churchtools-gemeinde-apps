@@ -115,7 +115,8 @@ export function usePageCanvases({
         over.height = src.height;
         const octx = over.getContext('2d')!;
         octx.clearRect(0, 0, over.width, over.height);
-        const oSaved = overKeys[j] ? localStorage.getItem(overKeys[j]!) : null;
+        // Auch die fremden Striche über den Leser – im eigenen Layout stehen sie im jetzigen Satz (OSN N7d-2).
+        const oSaved = overKeys[j] ? lies.current(overKeys[j]!) : null;
         if (oSaved) {
           const img = new Image();
           img.onload = () => octx.drawImage(img, 0, 0);

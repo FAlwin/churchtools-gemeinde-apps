@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { SetlistSong } from '@shared/types/index';
-import { songPageKey } from '@shared/keys/index';
+import { levelPrefix, songPageKey } from '@shared/keys/index';
 import {
   VIEW_NS,
   getSharers,
@@ -11,7 +11,16 @@ import {
 } from '../services/teamNotes';
 import { anmerkungenKopieren } from '../services/annotations';
 import { availableVersions, setLsVersion, setLsSong, readVersioned } from '../utils/songVersions';
-import { type SongSettings, settingsForLevel, DEFAULT_SETTINGS } from '../utils/chartSettings';
+import {
+  type SongSettings,
+  settingsForLevel,
+  loadSettings,
+  DEFAULT_SETTINGS,
+} from '../utils/chartSettings';
+import { eigenesLayoutMoeglich } from '../utils/fremdesLayout';
+import { insBlattRoh, insBlattUmsetzen } from '../utils/insBlatt';
+import type { AnmerkungsZiel } from '../utils/anmerkungenUebernehmen';
+import { ANNO_DRAW_NS } from '@shared/keys/index';
 import { levelsUnderNamespace, levelKeyOf, OWN_DRAW_PREFIX } from '../utils/annotationKeys';
 import { beschreibeEbene } from '../utils/annotationLevelLabel';
 
@@ -29,7 +38,8 @@ interface UseTeamNotesImportParams {
  * „Notizen von …" (#124, PCO-Modell): fremde geteilte Anmerkungen ansehen und optional in die
  * EIGENEN übernehmen. Kapselt den kompletten Ansehen-/Import-Zustand samt abgeleiteter
  * `effSettings` (beim Ansehen gelten für das angesehene Lied die Einstellungen der Person – nur so
- * stimmen die Positionen ihrer Anmerkungen). Ansehen gilt PRO LIED.
+ * stimmen die Positionen ihrer Anmerkungen; seit OSN N7d-2 die eigenen, wenn sich alles an den Teil hängen lässt,
+ * `viewing.eigenesLayout`). Ansehen gilt PRO LIED.
  */
 export function useTeamNotesImport({
   songs,
@@ -54,6 +64,12 @@ export function useTeamNotesImport({
      * seine Striche nie.
      */
     arrangementId: number | null;
+    /**
+     * Im EIGENEN Layout (OSN N7d-2, Entscheidung 4): eigene Spalten, Schrift, Größen – nur Version und Darstellung
+     * der angesehenen Ebene. Nur wenn sich alles an den Teil hängen lässt (`eigenesLayoutMoeglich`); sonst, und
+     * sobald das Umrechnen scheitert, ihr Layout wie bisher.
+     */
+    eigenesLayout: boolean;
   } | null>(null);
   // Wähler-Zwischenschritt: Person angetippt → ihre Ebenen (Version + Darstellung) zur Auswahl.
   const [pickerPerson, setPickerPerson] = useState<{ id: number; name: string } | null>(null);
@@ -111,11 +127,36 @@ export function useTeamNotesImport({
     if (!pickerPerson) return;
     const target = songs.find((x) => x.id === songId);
     if (!target) return;
-    setViewSettings({ [songId]: settingsForLevel(target, viewRaw ?? {}, versionKey, lyr) });
-    setViewing({ ...pickerPerson, songId, versionKey, lyr, arrangementId });
+    const meinArrangement = settings[songId]?.arrangementId ?? target.arrangementId;
+    const eigenesLayout = eigenesLayoutMoeglich(
+      VIEW_NS + levelPrefix(songId, versionKey, lyr, arrangementId),
+      arrangementId === meinArrangement,
+    );
+    setViewSettings({
+      [songId]: eigenesLayout
+        ? // Eigene Ansicht über denselben Weg wie das Blatt (auch „Alle Lieder“), nur Version und Darstellung ihre.
+          { ...loadSettings(target, versionKey), lyricsOnly: lyr, viewSource: 'chords' }
+        : settingsForLevel(target, viewRaw ?? {}, versionKey, lyr),
+    });
+    setViewing({ ...pickerPerson, songId, versionKey, lyr, arrangementId, eigenesLayout });
     setViewMode('view');
     setDrawMode(false);
     setShowSharers(false);
+    setSyncTick((t) => t + 1);
+  }
+
+  /**
+   * **Zurück in ihr Layout** (OSN N7d-2): wenn das eigene nicht trägt – das Umrechnen scheiterte, oder auf dem Blatt
+   * steht doch ein anderes Arrangement. Lieber ihr Layout wie bisher als Striche an der falschen Stelle.
+   */
+  function inIhrLayout() {
+    if (!viewing?.eigenesLayout) return;
+    const target = songs.find((x) => x.id === viewing.songId);
+    if (!target) return;
+    setViewSettings({
+      [viewing.songId]: settingsForLevel(target, viewRaw ?? {}, viewing.versionKey, viewing.lyr),
+    });
+    setViewing({ ...viewing, eigenesLayout: false });
     setSyncTick((t) => t + 1);
   }
 
@@ -138,12 +179,18 @@ export function useTeamNotesImport({
    * „Ersetzen" überschreibt die eigenen Seiten, „Zusammenführen" kombiniert (Striche-PNGs
    * übereinander, Texte angehängt). Die Ansicht (Version/Spalten/Schrift/Nur-Text) der Person
    * wird für die betroffenen Lieder mit übernommen – nur so stimmen die Positionen. Tonart/Kapo
-   * bleiben bewusst persönlich.
+   * bleiben bewusst persönlich. Im eigenen Layout (OSN N7d-2) geht es zuerst über `importImEigenenLayout`: dort bleibt
+   * die eigene Ansicht, die Striche kommen am Teil ins Blatt.
    */
-  async function importFrom(mode: 'merge' | 'replace') {
+  async function importFrom(
+    mode: 'merge' | 'replace',
+    /** Das gezeigte Blatt (Ziel und Breite seiner Seite) – im eigenen Layout wird dorthinein umgesetzt (N7d-2). */
+    blatt?: { ziel: AnmerkungsZiel | null; breite: number | null },
+  ) {
     if (!viewing || !viewSettings) return;
     setViewMode('view');
     const songId = viewing.songId;
+    if (viewing.eigenesLayout && (await importImEigenenLayout(mode, blatt))) return;
     // Übernommen wird die GERADE ANGESEHENE Ebene (= das, was die Vorschau zeigt).
     const level = mirrorGroups().find(
       (g) =>
@@ -166,14 +213,34 @@ export function useTeamNotesImport({
      * Kopiert wird über `anmerkungenKopieren` – dieselbe Stelle wie „Anmerkungen übernehmen“ (21.12.2026); bis dahin
      * stand die Schleife hier von Hand. Ohne Blattmaß: Die Ansicht der Person wird mit übernommen, die Seiten sind
      * also dieselben, nichts ist umzurechnen.
+     *
+     * Passt das gezeigte Blatt (OSN N7d-2), geht es über `insBlattRoh`: Ihre Striche bleiben, wie sie sind, die eigenen
+     * kommen so, wie das Blatt sie zeigt, und alles wird mit der Lage des Blatts gespeichert – sonst sprängen eigene
+     * Striche aus einem anderen Satz beim Zusammenführen an die gemalte Stelle und verlören ihre Lage.
      */
-    await anmerkungenKopieren(
+    const passend = passendesBlatt(blatt);
+    const roh = passend
+      ? await insBlattRoh(
+          VIEW_NS + levelPrefix(songId, level.versionKey, level.lyr, level.arrangementId),
+          passend.ziel,
+          passend.breite,
+        )
+      : null;
+    const ergebnis = await anmerkungenKopieren(
       level.pages.map((page) => {
         const base = songPageKey(songId, level.versionKey, level.lyr, page, level.arrangementId);
         return { von: VIEW_NS + base, nach: OWN_DRAW_PREFIX + base };
       }),
       mode === 'merge' ? 'dazu' : 'ersetzen',
+      undefined,
+      undefined,
+      roh?.umgesetzt,
     );
+    if (ergebnis.fehler) {
+      setSyncTick((t) => t + 1);
+      showToast('Speichern hat nicht geklappt – nichts übernommen.');
+      return;
+    }
     // Ziel-Ebene = die angesehene Ebene; DIESE Ansicht wird danach angezeigt.
     const vs = viewSettings[songId];
     const pVersion = viewing.versionKey;
@@ -230,6 +297,80 @@ export function useTeamNotesImport({
     showToast(`Übernommen – ${b.einzeilig}. Eigene Notizen: siehe Stift-Markierung im Lied-Menü.`);
   }
 
+  /**
+   * Das gezeigte Blatt, wenn es zur angesehenen Ebene gehört: dieses Lied, diese Version und Darstellung, dieses
+   * Arrangement, mit Satz und Breite. Sonst `null` – dann stimmt beim Umsetzen nichts.
+   */
+  function passendesBlatt(
+    blatt: { ziel: AnmerkungsZiel | null; breite: number | null } | undefined,
+  ): { ziel: AnmerkungsZiel & { praefix: string }; breite: number } | null {
+    const ziel = blatt?.ziel;
+    if (!viewing || !ziel || !blatt.breite) return null;
+    const passt =
+      ziel.versionKey === viewing.versionKey &&
+      ziel.lyr === viewing.lyr &&
+      ziel.arrangementId === viewing.arrangementId &&
+      !!ziel.praefix?.startsWith(`${ANNO_DRAW_NS}song${viewing.songId}_`);
+    return passt
+      ? { ziel: ziel as AnmerkungsZiel & { praefix: string }, breite: blatt.breite }
+      : null;
+  }
+
+  /**
+   * **Übernehmen im eigenen Layout** (OSN N7d-2): Ihre Striche kommen über Teil, Zeile und Wort ins gezeigte Blatt
+   * (`insBlattUmsetzen`, derselbe Baustein wie „Anmerkungen übernehmen“), ihre Text-Notizen mit Anker. Die eigene Ansicht
+   * bleibt – übernommen werden nur Version und Darstellung, die man gerade sieht. Gibt `false` zurück, wenn das Blatt
+   * nicht passt oder sich nicht umsetzen lässt: dann der Weg wie bisher, mit ihrer Ansicht. Scheitert das Speichern,
+   * bleibt alles, wie es war: keine Einstellung geändert, das Ansehen läuft weiter.
+   */
+  async function importImEigenenLayout(
+    mode: 'merge' | 'replace',
+    blatt: { ziel: AnmerkungsZiel | null; breite: number | null } | undefined,
+  ): Promise<boolean> {
+    if (!viewing) return false;
+    const { songId, versionKey, lyr, arrangementId } = viewing;
+    const passend = passendesBlatt(blatt);
+    if (!passend) return false;
+    const { ziel } = passend;
+    const am = await insBlattUmsetzen(
+      VIEW_NS + levelPrefix(songId, versionKey, lyr, arrangementId),
+      ziel,
+      passend.breite,
+      true,
+    );
+    if (!am) return false;
+    const seiten =
+      levelsUnderNamespace(VIEW_NS).find(
+        (g) => g.versionKey === versionKey && g.lyr === lyr && g.arrangementId === arrangementId,
+      )?.pages ?? [];
+    const ergebnis = await anmerkungenKopieren(
+      seiten.map((page) => ({
+        von: VIEW_NS + songPageKey(songId, versionKey, lyr, page, arrangementId),
+        nach: ziel.praefix + page,
+      })),
+      mode === 'merge' ? 'dazu' : 'ersetzen',
+      undefined,
+      undefined,
+      am.umgesetzt,
+    );
+    setSyncTick((t) => t + 1);
+    if (ergebnis.fehler) {
+      showToast('Speichern hat nicht geklappt – nichts übernommen.');
+      return true;
+    }
+    // Nur Version und Darstellung – Spalten, Schrift, Größen bleiben die eigenen.
+    setLsSong('ver', songId, versionKey);
+    setLsVersion('lyrics', songId, versionKey, lyr ? '1' : '0');
+    reloadSettings();
+    stopViewing();
+    showToast(
+      am.uebrig.length
+        ? 'Übernommen – an ihren Stellen im Text. Was nicht mehr aufs Blatt passte, blieb weg.'
+        : 'Übernommen – an ihren Stellen im Text.',
+    );
+    return true;
+  }
+
   /** Liste der Teilenden (still) auffrischen – z. B. beim initialen Laden des Charts. */
   function refreshSharers() {
     getSharers(songs.map((x) => x.id))
@@ -281,5 +422,6 @@ export function useTeamNotesImport({
     importFrom,
     openSharers,
     openLevels,
+    inIhrLayout,
   };
 }

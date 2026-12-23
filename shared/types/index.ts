@@ -1132,8 +1132,15 @@ export interface PageAnnotation {
   zoom?: GespeicherterZoom | null;
 }
 
-/** Geteilte (fremde) Anmerkungsebene beim Ansehen – wie PageAnnotation, aber ohne Zoom. */
-export type SharedPage = Pick<PageAnnotation, 'strokes' | 'texts'>;
+/**
+ * Geteilte (fremde) Anmerkungsebene beim Ansehen – wie PageAnnotation, aber ohne Zoom. **`strichLage` ist optional**
+ * (OSN N7d-2): ältere App-Stände und Daten von vor N7 kennen sie nicht; eine Seite ohne gilt als Altbestand.
+ */
+export interface SharedPage {
+  strokes: string | null;
+  texts: AnnotationText[];
+  strichLage?: StrichLage;
+}
 
 /** Standardwerte. `appName`/`description` sind fest; `orgName`/`links` sind anpassbar. */
 export const DEFAULT_SITE_CONFIG: SiteConfig = {

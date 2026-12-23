@@ -178,6 +178,24 @@ describe('Notizen von …', () => {
     expect(await einstellungenVon(ANNA, [LIED])).toEqual({ worship_key_7: 'A' });
   });
 
+  it('die Strich-Lage geht mit (OSN N7d-2) – ohne Lage, und ohne Bild, fehlt das Feld', async () => {
+    const LAGE = { lage: 'L1', satz: { stuecke: [] }, abdruck: 'x' } as never;
+    alsPerson(ANNA, 'Anna');
+    await teilenSetzen(true);
+    await schreibeAnmerkung(SEITE, { strokes: PNG, strichLage: LAGE });
+    await schreibeAnmerkung(songPageKey(LIED, 'original', false, 1), { strokes: PNG });
+    await schreibeAnmerkung(songPageKey(LIED, 'original', false, 2), {
+      texts: [{ id: 1, text: 'x', fx: 0, fy: 0 }] as never,
+      strichLage: LAGE,
+    });
+    alsPerson(ICH, 'Alwin');
+    const seiten = await anmerkungenVon(ANNA, [LIED]);
+    expect(Object.keys(seiten)).toHaveLength(3);
+    expect(seiten[SEITE].strichLage).toEqual(LAGE);
+    expect(seiten[songPageKey(LIED, 'original', false, 1)]).not.toHaveProperty('strichLage');
+    expect(seiten[songPageKey(LIED, 'original', false, 2)]).not.toHaveProperty('strichLage');
+  });
+
   it('nur Texte, keine Striche: zählt auch', async () => {
     alsPerson(ANNA, 'Anna');
     await teilenSetzen(true);

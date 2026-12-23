@@ -22,6 +22,8 @@ import { erstelleSchreibSchlange } from './schreibSchlange';
 import {
   ANNO_DRAW_NS,
   ANNO_LAGE_NS,
+  TEAM_VIEW_LAGE_NS,
+  TEAM_VIEW_NS,
   ANNO_ZOOM_NS,
   ANNO_KEY_RE,
   normalizeAnnoKey as normalizeKey,
@@ -388,7 +390,9 @@ export async function anmerkungenKopieren(
     if (umgesetzt) {
       striche = umgesetzt.striche.get(nach) ?? null;
       // Verankerte Notizen zeigt das Blatt schon in beiden Ansichten (N3a) – kopiert stünden sie doppelt.
-      texte = ihreTexte.filter((t) => !t.anker).map((t) => ({ ...t, id: neueId++ }));
+      texte = ihreTexte
+        .filter((t) => umgesetzt.verankerteMit || !t.anker)
+        .map((t) => ({ ...t, id: neueId++ }));
     } else {
       const ihreStriche = von ? localStorage.getItem(von) : null;
       striche = ihreStriche;
@@ -442,6 +446,11 @@ export interface Umgesetzt {
    * „diese Seiten“ gibt es dann nicht mehr.
    */
   blatt: readonly string[];
+  /**
+   * Auch verankerte Text-Notizen kopieren (Team-Notizen, OSN N7d-2). Aus der eigenen anderen Ansicht nicht: Die zeigt
+   * das Blatt schon (N3a). Aus einer fremden Ebene gingen sie sonst still verloren.
+   */
+  verankerteMit?: boolean;
 }
 
 /** Wie eine Seite vor dem Kopieren aussah – roh, samt Lage, damit „Rückgängig“ nichts zu Altbestand macht. */
@@ -596,9 +605,22 @@ function stricheUmziehen(seiten: UmzugSeite[], push: StrichPush): boolean {
   return true;
 }
 
-/** Die Lage, die für die Striche dieser Seite gilt – `null` bei Altbestand oder wenn sie nicht zum Bild passt. */
+/**
+ * Der Lage-Schlüssel zum LESEN: wie `lageSchluessel`, dazu der Spiegel der angesehenen fremden Ebene (OSN N7d-2). Nur
+ * hier – geschrieben wird über `lageSchluessel`, und das kennt bewusst nur die eigenen Striche.
+ */
+function lageLeseSchluessel(drawKey: string): string | null {
+  if (drawKey.startsWith(TEAM_VIEW_NS))
+    return TEAM_VIEW_LAGE_NS + drawKey.slice(TEAM_VIEW_NS.length);
+  return lageSchluessel(drawKey);
+}
+
+/**
+ * Die Lage, die für die Striche dieser Seite gilt – `null` bei Altbestand oder wenn sie nicht zum Bild passt. Auch für
+ * die Seiten der angesehenen fremden Ebene (`TEAM_VIEW_NS`).
+ */
 export function strichLageLesen(drawKey: string): StrichLage | null {
-  const lk = lageSchluessel(drawKey);
+  const lk = lageLeseSchluessel(drawKey);
   if (!lk) return null;
   return lageFuerBild(
     jsonOderNull<StrichLage>(localStorage.getItem(lk)),

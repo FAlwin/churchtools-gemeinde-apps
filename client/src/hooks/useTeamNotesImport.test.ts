@@ -37,6 +37,12 @@ vi.mock('../utils/strokes', () => ({
   stricheEinpassen: vi.fn(),
 }));
 
+const insBlatt = vi.hoisted(() => ({ fn: vi.fn(), roh: vi.fn() }));
+vi.mock('../utils/insBlatt', () => ({
+  insBlattUmsetzen: (...a: unknown[]) => insBlatt.fn(...a) as unknown,
+  insBlattRoh: (...a: unknown[]) => insBlatt.roh(...a) as unknown,
+}));
+
 const { useTeamNotesImport } = await import('./useTeamNotesImport');
 
 const songs = [
@@ -319,5 +325,175 @@ describe('useTeamNotesImport – Ebene wechseln, ohne die Person neu zu wählen'
     act(() => result.current.openLevels());
     expect(result.current.showSharers).toBe(false);
     expect(result.current.pickerPerson).toBeNull();
+  });
+});
+
+describe('useTeamNotesImport – im eigenen Layout (OSN N7d-2)', () => {
+  const mitArr = songs.map((x) => ({ ...x, arrangementId: 45 })) as unknown as SetlistSong[];
+  const FREMD = `${VIEW_NS}song12_a45_voriginal_`;
+  const EIGEN = 'worship_docdraw_song12_a45_voriginal_';
+  const ZIEL = {
+    versionKey: 'original',
+    lyr: false,
+    arrangementId: 45,
+    seiten: [EIGEN + '0'],
+    satz: { seiten: 1 } as never,
+    lage: 'L',
+    praefix: EIGEN,
+  };
+  const umgesetzt = (umzug: unknown = null) => ({
+    uebrig: [],
+    umgesetzt: {
+      striche: new Map([[EIGEN + '0', 'data:umgesetzt']]),
+      inSatz: { satz: { stuecke: [], seiten: 1 } as never, lage: 'L' },
+      eigene: () => null,
+      praefix: EIGEN,
+      umzug,
+      blatt: [EIGEN + '0'],
+      verankerteMit: true,
+    },
+  });
+
+  function starteMitArr() {
+    const args = {
+      songs: mitArr,
+      settings: eigene,
+      reloadSettings: vi.fn(),
+      setSyncTick: vi.fn(),
+      setDrawMode: vi.fn(),
+      showToast: vi.fn(),
+    };
+    return { ...renderHook(() => useTeamNotesImport(args)), args };
+  }
+
+  beforeEach(() => {
+    getSettingsOf.mockResolvedValue({ worship_cols_12_original: '2' });
+    insBlatt.fn.mockResolvedValue(umgesetzt());
+  });
+
+  it('alles verankert: eigene Ansicht, nur Version und Darstellung ihre', async () => {
+    localStorage.setItem(
+      `${FREMD}0_text`,
+      JSON.stringify([{ id: 1, text: 'x', anker: { teil: 0 } }]),
+    );
+    const { result } = starteMitArr();
+    await anseheStufe(result, 12, 'original', true, 45);
+    expect(result.current.viewing?.eigenesLayout).toBe(true);
+    expect(result.current.effSettings[12]).toMatchObject({
+      cols: 1,
+      versionKey: 'original',
+      lyricsOnly: true,
+    });
+  });
+
+  it('ein Strich ohne Lage: ihre Ansicht wie bisher', async () => {
+    localStorage.setItem(`${FREMD}0`, 'data:alt');
+    const { result } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    expect(result.current.viewing?.eigenesLayout).toBe(false);
+    expect(result.current.effSettings[12].cols).toBe(2);
+  });
+
+  it('scheitert das Umrechnen: zurück in ihre Ansicht', async () => {
+    const { result } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    expect(result.current.effSettings[12].cols).toBe(1);
+    act(() => result.current.inIhrLayout());
+    expect(result.current.viewing?.eigenesLayout).toBe(false);
+    expect(result.current.effSettings[12].cols).toBe(2);
+  });
+
+  it('Übernehmen: am Teil ins Blatt, Texte mit Anker, die eigene Ansicht bleibt', async () => {
+    localStorage.setItem(
+      `${FREMD}0_text`,
+      JSON.stringify([{ id: 1, text: 'x', anker: { teil: 0 } }]),
+    );
+    const { result, args } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    await act(async () => {
+      await result.current.importFrom('replace', { ziel: ZIEL, breite: 800 });
+    });
+    expect(insBlatt.fn).toHaveBeenCalledWith(FREMD, ZIEL, 800, true);
+    expect(localStorage.getItem(EIGEN + '0')).toBe('data:umgesetzt');
+    expect(JSON.parse(localStorage.getItem(`${EIGEN}0_text`)!)).toMatchObject([
+      { text: 'x', anker: { teil: 0 } },
+    ]);
+    expect(localStorage.getItem('worship_cols_12_original')).toBeNull();
+    expect(localStorage.getItem('worship_lyrics_12_original')).toBe('0');
+    expect(result.current.viewing).toBeNull();
+    expect(args.showToast).toHaveBeenCalledWith('Übernommen – an ihren Stellen im Text.');
+  });
+
+  it('scheitert das Speichern: nichts umgestellt, das Ansehen bleibt', async () => {
+    insBlatt.fn.mockResolvedValue(umgesetzt([{ key: EIGEN + '1', bild: 'data:x', lage: null }]));
+    const echt = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (k === EIGEN + '1') throw new Error('voll');
+      echt.call(this, k, v);
+    });
+    const { result, args } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    await act(async () => {
+      await result.current.importFrom('replace', { ziel: ZIEL, breite: 800 });
+    });
+    expect(args.showToast).toHaveBeenCalledWith(
+      'Speichern hat nicht geklappt – nichts übernommen.',
+    );
+    expect(localStorage.getItem('worship_lyrics_12_original')).toBeNull();
+    expect(result.current.viewing).not.toBeNull();
+  });
+
+  it('passt das Blatt nicht (andere Version gezeigt): der Weg wie bisher, mit ihrer Ansicht', async () => {
+    localStorage.setItem(
+      `${FREMD}0_text`,
+      JSON.stringify([{ id: 1, text: 'x', anker: { teil: 0 } }]),
+    );
+    const { result } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    await act(async () => {
+      await result.current.importFrom('replace', {
+        ziel: { ...ZIEL, versionKey: 'andere' },
+        breite: 800,
+      });
+    });
+    expect(insBlatt.fn).not.toHaveBeenCalled();
+    expect(localStorage.getItem('worship_cols_12_original')).toBe('2');
+  });
+
+  it('ihr Layout, Blatt passt: über insBlattRoh mit der Lage des Blatts – und ihre Ansicht wie bisher', async () => {
+    localStorage.setItem(`${FREMD}0`, 'data:alt');
+    insBlatt.roh.mockResolvedValue(umgesetzt());
+    const { result } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    await act(async () => {
+      await result.current.importFrom('merge', { ziel: ZIEL, breite: 800 });
+    });
+    expect(insBlatt.roh).toHaveBeenCalledWith(FREMD, ZIEL, 800);
+    expect(insBlatt.fn).not.toHaveBeenCalled();
+    // Zusammengeführt wird mit ihrem Bild aus `insBlattRoh`.
+    expect(mergeStrokes.mock.calls.flat()).toContain('data:umgesetzt');
+    expect(localStorage.getItem(EIGEN + '0')).toBe('data:vereint');
+    expect(localStorage.getItem('worship_doclage_song12_a45_voriginal_0')).not.toBeNull();
+    expect(localStorage.getItem('worship_cols_12_original')).toBe('2');
+  });
+
+  it('ihr Layout, Speichern scheitert: keine Einstellung umgestellt', async () => {
+    localStorage.setItem(`${FREMD}0`, 'data:alt');
+    insBlatt.roh.mockResolvedValue(umgesetzt([{ key: EIGEN + '1', bild: 'data:x', lage: null }]));
+    const echt = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (k === EIGEN + '1') throw new Error('voll');
+      echt.call(this, k, v);
+    });
+    const { result, args } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    await act(async () => {
+      await result.current.importFrom('merge', { ziel: ZIEL, breite: 800 });
+    });
+    expect(args.showToast).toHaveBeenCalledWith(
+      'Speichern hat nicht geklappt – nichts übernommen.',
+    );
+    expect(localStorage.getItem('worship_cols_12_original')).toBeNull();
+    expect(result.current.viewing).not.toBeNull();
   });
 });

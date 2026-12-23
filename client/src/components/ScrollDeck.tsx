@@ -13,7 +13,7 @@ import { RollenMalen } from './RollenMalen';
 import { anmerkungenZeichnen } from '../utils/dunkelAnzeige';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useStricheImSatz } from '../hooks/useStricheImSatz';
-import type { StrichZiel } from '../utils/stricheImSatz';
+import { ebeneVon, type StrichZiel } from '../utils/stricheImSatz';
 import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
 import { verteilen, verteilenAufRolle } from '../utils/teilNotizen';
@@ -63,6 +63,10 @@ import deck from './PageDeck.module.scss';
 import styles from './ScrollDeck.module.scss';
 
 interface ScrollDeckProps {
+  /** Die fremden Striche ließen sich nicht umrechnen (OSN N7d-2) – wie beim Blättern (`PageDeck`). */
+  onFremdUnlesbar?: () => void;
+  /** Die fremden Striche umrechnen – nur im eigenen Layout (OSN N7d-2, wie `PageDeck`). */
+  fremdUmrechnen?: boolean;
   /** Dieselben fertig gerenderten Seiten wie beim Blättern. */
   pages: HTMLCanvasElement[];
   loading: boolean;
@@ -138,6 +142,8 @@ const OHNE_TEILNAMEN = (): string | null => null;
  * freigegeben. Zwanzig Seiten in voller Auflösung gleichzeitig wären auf älteren iPads zu viel.
  */
 export function ScrollDeck({
+  onFremdUnlesbar,
+  fremdUmrechnen = false,
   pages,
   loading,
   error,
@@ -501,6 +507,8 @@ export function ScrollDeck({
                 notizLage={notizLageFor(p)}
                 teilNameFor={teilNameFor}
                 dunkel={dunkel}
+                onFremdUnlesbar={onFremdUnlesbar}
+                fremdUmrechnen={fremdUmrechnen}
                 syncTick={syncTick + gespeichert}
                 gedimmt={!!malen && p !== malSeite}
                 onAktivieren={malen && p !== malSeite ? () => setMalSeite(p) : undefined}
@@ -587,6 +595,8 @@ interface ScrollSeiteProps {
   notizLage: NotizLage | null;
   teilNameFor: (songId: number, teil: number) => string | null;
   dunkel: boolean;
+  onFremdUnlesbar?: () => void;
+  fremdUmrechnen: boolean;
   syncTick: number;
   /** Beim Malen: nicht die Mal-Seite – abgeblendet, ein Tipp macht sie zur Mal-Seite. */
   gedimmt?: boolean;
@@ -664,6 +674,8 @@ function ScrollSeite({
   notizLage,
   teilNameFor,
   dunkel,
+  onFremdUnlesbar,
+  fremdUmrechnen,
   syncTick,
   seitenRef,
   malen,
@@ -694,12 +706,23 @@ function ScrollSeite({
   }, [nlSig, abbildung]);
   // ── Striche am Teil (OSN N7c): die eigenen Striche der A4-Seiten im jetzigen A4-Satz – wie beim Blättern ──
   const eigenPraefix = notizLage?.praefixe.find((x) => x.eigeneEbene)?.praefix ?? null;
+  // Beim Ansehen auch die fremde Ebene (OSN N7d-2) – nur gelesen, im selben A4-Satz.
+  const fremdPraefix = fremdUmrechnen ? ebeneVon(seiten[0]?.over ?? null) : null;
   const strichZiele = useMemo(
     (): StrichZiel[] =>
-      nl && eigenPraefix ? [{ praefix: eigenPraefix, satz: nl.ziel.satz, lage: nl.ziel.lage }] : [],
-    [nl, eigenPraefix],
+      nl
+        ? [eigenPraefix, fremdPraefix]
+            .filter((p): p is string => !!p)
+            .map((praefix) => ({ praefix, satz: nl.ziel.satz, lage: nl.ziel.lage }))
+        : [],
+    [nl, eigenPraefix, fremdPraefix],
   );
   const imSatz = useStricheImSatz(strichZiele, syncTick);
+  const fremdUnlesbar = !!fremdPraefix && imSatz.unlesbar(fremdPraefix);
+  const fremdUnlesbarRef = useLatestRef(onFremdUnlesbar);
+  useEffect(() => {
+    if (fremdUnlesbar) fremdUnlesbarRef.current?.();
+  }, [fremdUnlesbar, fremdUnlesbarRef]);
   const liesRef = useLatestRef((key: string): string | null => {
     const b = imSatz.bildFuer(key);
     return b === undefined ? gespeichert(key) : b;
@@ -796,7 +819,7 @@ function ScrollSeite({
     }
     let aktuell = true;
     void Promise.all(
-      seiten.map((x) => Promise.all([ladeBild(x.over), ladeBild(x.own, lies)])),
+      seiten.map((x) => Promise.all([ladeBild(x.over, lies), ladeBild(x.own, lies)])),
     ).then((bilder) => {
       if (!aktuell) return;
       let unten = 0;
@@ -839,7 +862,7 @@ function ScrollSeite({
     }
     let aktuell = true;
     void Promise.all(
-      seiten.map((x) => Promise.all([ladeBild(x.over), ladeBild(x.own, lies)])),
+      seiten.map((x) => Promise.all([ladeBild(x.over, lies), ladeBild(x.own, lies)])),
     ).then((bilder) => {
       if (!aktuell) return;
       const ctx = c.getContext('2d');

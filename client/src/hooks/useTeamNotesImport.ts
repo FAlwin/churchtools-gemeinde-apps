@@ -38,7 +38,8 @@ interface UseTeamNotesImportParams {
  * „Notizen von …" (#124, PCO-Modell): fremde geteilte Anmerkungen ansehen und optional in die
  * EIGENEN übernehmen. Kapselt den kompletten Ansehen-/Import-Zustand samt abgeleiteter
  * `effSettings` (beim Ansehen gelten für das angesehene Lied die Einstellungen der Person – nur so
- * stimmen die Positionen ihrer Anmerkungen). Ansehen gilt PRO LIED.
+ * stimmen die Positionen ihrer Anmerkungen; seit OSN N7d-2 die eigenen, wenn sich alles an den Teil hängen lässt,
+ * `viewing.eigenesLayout`). Ansehen gilt PRO LIED.
  */
 export function useTeamNotesImport({
   songs,
@@ -178,7 +179,8 @@ export function useTeamNotesImport({
    * „Ersetzen" überschreibt die eigenen Seiten, „Zusammenführen" kombiniert (Striche-PNGs
    * übereinander, Texte angehängt). Die Ansicht (Version/Spalten/Schrift/Nur-Text) der Person
    * wird für die betroffenen Lieder mit übernommen – nur so stimmen die Positionen. Tonart/Kapo
-   * bleiben bewusst persönlich.
+   * bleiben bewusst persönlich. Im eigenen Layout (OSN N7d-2) geht es zuerst über `importImEigenenLayout`: dort bleibt
+   * die eigene Ansicht, die Striche kommen am Teil ins Blatt.
    */
   async function importFrom(
     mode: 'merge' | 'replace',

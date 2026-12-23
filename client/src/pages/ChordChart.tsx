@@ -548,7 +548,7 @@ export function ChordChart({
   // Zählt die fertig aufgebauten Seiten-Stände – nur für die E2E-Tests (`data-seiten-stand`): Ein Test, der wissen muss,
   // ob das Blatt nach einer Änderung neu steht, wartet darauf statt auf eine geratene Zeit.
   const seitenStandZaehler = useRef(0);
-  const seitenStand = useMemo(() => ++seitenStandZaehler.current, [pages]);
+  const seitenStand = useMemo(() => (pages ? ++seitenStandZaehler.current : 0), [pages]);
   const anmerkungen = useAnmerkungenUebernehmen({
     song,
     ziel: anmerkungsZiel,

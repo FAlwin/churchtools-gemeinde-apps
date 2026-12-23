@@ -1,6 +1,7 @@
 /**
  * Team-Notizen nach dem PCO-Modell: eigene Anmerkungen wahlweise TEILEN; geteilte Ebenen
- * anderer ANSEHEN (schreibgeschützt, in deren Ansicht) und optional übernehmen (Import).
+ * anderer ANSEHEN (schreibgeschützt – im eigenen Layout, wenn sich alles an den Teil hängen lässt, sonst in deren Ansicht,
+ * OSN N7d-2) und optional übernehmen (Import).
  * Anmerkungen selbst bleiben strikt pro Konto (services/annotations.ts). In der Erweiterung über die
  * Personen-Dateien und das Verzeichnis „Wer teilt" (`ctTeilen.ts`, #335 3b-4b).
  */

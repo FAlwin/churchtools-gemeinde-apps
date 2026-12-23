@@ -102,8 +102,8 @@ export function stricheFestmachenAuf(nl: NotizLage): boolean {
  * wie bisher. Angesehen wird nur die gewählte Ebene der anderen Person (dieselbe, die „Übernehmen“ kopiert) – nie die
  * andere Darstellung. Liest nur.
  *
- * Bis N7 sieht man die Seite im Layout der anderen Person (`effSettings`, Alwin 22.12.2026) – stimmt ihr Stempel, bleibt
- * jede Notiz bitgleich an ihrem `fx`/`fy`.
+ * Im Layout der anderen Person (`effSettings` – solange sich nicht alles an den Teil hängen lässt, OSN N7d-2) stimmt ihr
+ * Stempel, und jede Notiz bleibt bitgleich an ihrem `fx`/`fy`. Im eigenen Layout tragen alle Texte einen Anker.
  */
 export function fremdeTexte(
   fremdKey: string | null,

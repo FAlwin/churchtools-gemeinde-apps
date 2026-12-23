@@ -158,7 +158,7 @@ describe('Plan-Blatt (E8-2)', () => {
     );
     const b = planBlatt(
       { ...QUELLE, plan: zwei, spalten: [1], gruppen: zwei.gruppen },
-      { was: 'gruppe', gruppe: 3, ansicht: 'termine', seiten: 'seite', abwesenheiten: true },
+      { ...PLAN_BLATT_STANDARD, was: 'gruppe', gruppe: 3 },
     );
     expect(b.abschnitte[0].kopf).toEqual(['Termin', 'Ton']);
   });

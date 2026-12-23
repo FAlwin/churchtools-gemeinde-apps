@@ -347,12 +347,13 @@ describe('„Personen“: Blöcke', () => {
 
 describe('„Personen“: alle zusammen', () => {
   const ALLE: PlanBlattWahl = { ...WAHL, liste: 'alle' };
-  const zeilen = (q: PlanBlattQuelle, wahl = ALLE) => {
+  const zeilen = (q: PlanBlattQuelle, wahl: PlanBlattWahl = ALLE) => {
     const [seite] = seiten(q, wahl);
     expect(seite.bloecke.map((b) => b.dienst)).toEqual([null]);
     return seite.bloecke[0].zeilen;
   };
-  const alleNamen = (q: PlanBlattQuelle, wahl = ALLE) => zeilen(q, wahl).map((z) => z.name);
+  const alleNamen = (q: PlanBlattQuelle, wahl: PlanBlattWahl = ALLE) =>
+    zeilen(q, wahl).map((z) => z.name);
   /** Predigt (Programm): 11, 13 · Ton und Licht (Technik): 11, 12. */
   const beide = (predigt = stand([11, 13]), ton = stand([11, 12]), licht = stand([11, 12])) =>
     new Map([

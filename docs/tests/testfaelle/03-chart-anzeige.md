@@ -1111,12 +1111,13 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
 mindestens drei Teilen und zwei Seiten. **Nur Blättern** (Einstellungen › Liedansicht) – auf der Rolle kommt es erst mit
 N7c, bis dahin dort nicht malen.
 
-**Das muss passieren:** Ein gezeichneter Strich (Kringel um einen Akkord, Pfeil, Wort) bleibt an seinem Teil, wenn die
-Schrift größer oder kleiner wird, die Spalten wechseln oder der Ablauf anders gezeigt wird – auch wenn der Teil dabei auf
-eine andere Seite rutscht. Er wird nicht verzerrt. Rückgängig geht nach dem Umstellen nicht in den alten Satz zurück.
+**Das muss passieren:** Ein gezeichneter Strich (Kringel um einen Akkord, Pfeil, Wort) bleibt an seiner Zeile und
+seinem Wort, wenn die Schrift größer oder kleiner wird, die Spalten wechseln oder der Ablauf anders gezeigt wird – auch
+wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wird nicht verzerrt. Rückgängig geht nach dem Umstellen nicht in den alten Satz zurück.
 
 1. Lied öffnen (Blättern), **Anmerken**: einen Kringel um einen Akkord im **dritten** Teil, einen Pfeil im ersten Teil.
-2. **Aussehen › A+** zwei- bis dreimal: Beide Striche stehen weiter bei ihrem Akkord bzw. Teil. Rutscht der dritte Teil
+2. **Aussehen › A+** zwei- bis dreimal: Beide Striche stehen weiter bei ihrem Akkord bzw. Wort (nicht nur in der
+   richtigen Zeile, auch waagerecht). Bricht eine Zeile um, steht der Kringel in der Umbruch-Zeile beim Akkord. Rutscht der dritte Teil
    auf Seite 2, ist der Kringel dort und nicht mehr auf Seite 1.
 3. **A−** zurück auf den Anfang: Beide stehen wieder genau dort, wo sie gemalt wurden.
 4. **A+**, dann **Anmerken** und einen neuen Strich irgendwo. Danach Lied schließen und neu öffnen: Alle drei Striche
@@ -1133,13 +1134,14 @@ eine andere Seite rutscht. Er wird nicht verzerrt. Rückgängig geht nach dem Um
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/utils/stricheImSatz.ts`, `client/src/hooks/useStricheImSatz.ts`, `client/src/hooks/usePageCanvases.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/PageDeck.tsx`, `client/src/services/annotations.ts`, `ui/lied/strichUmzug.ts`, `ui/lied/strichGruppen.ts`, `ui/lied/strichLage.ts`
+- **Betrifft:** `client/src/utils/stricheImSatz.ts`, `client/src/hooks/useStricheImSatz.ts`, `client/src/hooks/usePageCanvases.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/components/PageDeck.tsx`, `client/src/services/annotations.ts`, `ui/lied/strichUmzug.ts`, `ui/lied/strichGruppen.ts`, `ui/lied/strichLage.ts`, `ui/lied/chordPdf.ts`
 - **Automatisiert:** weitgehend – `ui/lied/strichUmzug.test.ts` (welche Seite was bekommt, Altbestand, Seiten außerhalb
-  des Satzes), `ui/lied/strichGruppen.test.ts` (Umsetzen je Strichgruppe), `annotations.strichUmzug.test.ts` (Umzug beim
+  des Satzes), `ui/lied/strichGruppen.test.ts` (an Zeile und Wort, Schriftmaßstab, Umbruch-Zeile), `annotations.strichUmzug.test.ts` (Umzug beim
   ersten Schreiben, nur einmal, Papierkorb, Zurückrollen bei vollem Speicher), `usePageDraw.strichLage.test.tsx`
   (Verlauf nach Satzwechsel), `e2e/chart-striche-am-teil.spec.ts` (A+ → Strich wandert, Anzeigen schreibt nichts,
   nächster Strich zieht um). Von Hand bleiben echte Finger/Stift, Seitenwechsel eines Teils, Spalten, Ablauf, zweites
   Gerät.
-- **Historie:** OSN N7b (23.12.2026)
+- **Historie:** OSN N7b (23.12.2026); erste Fassung (anteilig im Teil) rutschte im iPad-Test waagerecht und bei Umbrüchen
+  weg – seitdem an Zeile und Wort (`zeilenZiel`, Alwin 23.12.2026)
 
 </details>

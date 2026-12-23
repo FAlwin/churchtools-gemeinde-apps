@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { lageStempel, satzplaene, type ChordPdfOptions } from './chordPdf';
 import { ankerZuText, textZuAnker, type Satzplan } from './rollenAbbildung';
-import { PAGE_H, PAGE_W } from './blattMasse';
+import { PAGE_H, PAGE_W, spaltenX } from './blattMasse';
 import {
   strichGruppen,
   stricheUmsetzen,
@@ -117,7 +117,14 @@ describe('stricheUmsetzen', () => {
     return { seite: st.seite, x: st.x + 30, y };
   }
 
-  it('A+: der Kringel bleibt an seiner Stelle im Teil (Gegenprobe: ohne Umsetzen stünde er woanders)', () => {
+  /** Die gesetzte Zeile, in der ein Punkt steht (Seite, mm). */
+  function zeileBei(satz: Satzplan, seite: number, x: number, y: number) {
+    return satz.strichZeilen!.find(
+      (z) => z.seite === seite && y >= z.y0 && y <= z.y1 && x >= spaltenX(z.spalte, satz.spalten),
+    )!;
+  }
+
+  it('A+: der Kringel bleibt an Zeile und Wort (Gegenprobe: anteilig im Teil stünde er woanders)', () => {
     const k = kringelIn(1);
     const b = leer();
     malen(b, k.x - 3, k.y - 2, 6, 4);
@@ -126,15 +133,56 @@ describe('stricheUmsetzen', () => {
       neuSatz,
       stempel(nachher),
     );
-    const anker = textZuAnker(altSatz, k.seite, k.x / PAGE_W, k.y / PAGE_H, 'x')!;
-    const soll = ankerZuText(neuSatz, anker)[0];
     const ist = mitteNach(v);
-    expect(v.nach).toBe(soll.seite);
-    expect(Math.abs(ist.x - soll.fx * PAGE_W)).toBeLessThan(0.5);
-    expect(Math.abs(ist.y - soll.fy * PAGE_H)).toBeLessThan(0.5);
-    // Gegenprobe: Dieselbe Stelle ohne Umsetzen liegt im neuen Satz deutlich anders im Teil.
-    const ohne = textZuAnker(neuSatz, k.seite, k.x / PAGE_W, k.y / PAGE_H, 'x')!;
-    expect(ohne.teil !== anker.teil || Math.abs(ohne.dy - anker.dy) > 0.05).toBe(true);
+    const alt = zeileBei(altSatz, k.seite, k.x, k.y);
+    const neu = zeileBei(neuSatz, v.nach, ist.x, ist.y);
+    // Dieselbe Zeile desselben Teils …
+    expect([neu.original, neu.vorkommen, neu.zeile]).toEqual([
+      alt.original,
+      alt.vorkommen,
+      alt.zeile,
+    ]);
+    // … gleich hoch in ihr …
+    const ry = (y: number, z: typeof alt) => (y - z.y0) / (z.y1 - z.y0);
+    expect(Math.abs(ry(ist.y, neu) - ry(k.y, alt))).toBeLessThan(0.05);
+    // … und waagerecht so viel weiter, wie die Schrift größer ist (Pixel gerundet).
+    const start = (z: typeof alt, satz: Satzplan) => spaltenX(z.spalte, satz.spalten) - z.ab;
+    const faktor = neu.schrift / alt.schrift;
+    expect(faktor).toBeGreaterThan(1.1);
+    expect(
+      Math.abs(ist.x - start(neu, neuSatz) - (k.x - start(alt, altSatz)) * faktor),
+    ).toBeLessThan(0.6);
+    // Gegenprobe: Anteilig im Teil (die Regel aus N7a) stünde er waagerecht deutlich daneben.
+    const anker = textZuAnker(altSatz, k.seite, k.x / PAGE_W, k.y / PAGE_H, 'x')!;
+    const anteilig = ankerZuText(neuSatz, anker)[0];
+    expect(Math.abs(anteilig.fx * PAGE_W - ist.x)).toBeGreaterThan(3);
+  });
+
+  it('bricht die Zeile im neuen Satz um, kommt ein Kringel am Zeilenende in die Umbruch-Zeile', () => {
+    const lang = lied(
+      `{comment: Vers 1}\n[C]Eine sehr lange Zeile mit vielen Worten die [G]irgendwann bei großer Schrift [D]umbricht ganz am Ende`,
+    );
+    const klein = a4(lang, { fontPt: 9 });
+    const gross = a4(lang, { fontPt: 18 });
+    const zeilenVon = (satz: Satzplan) => satz.strichZeilen!.filter((z) => z.zeile === 0);
+    // Vorbedingung: klein eine Zeile, groß mehrere.
+    expect(zeilenVon(klein)).toHaveLength(1);
+    expect(zeilenVon(gross).length).toBeGreaterThan(1);
+    const z0 = zeilenVon(klein)[0];
+    const x = spaltenX(0, 1) + 140; // weit rechts in der Zeile
+    const y = (z0.y0 + z0.y1) / 2;
+    const b = leer();
+    malen(b, x - 3, y - 2, 6, 4);
+    const [v] = stricheUmsetzen(
+      [{ seite: 0, bild: b, lage: lageFuer(klein, { fontPt: 9 }) }],
+      gross,
+      stempel({ fontPt: 18 }),
+    );
+    const ist = mitteNach(v);
+    const ziel = zeileBei(gross, v.nach, ist.x, ist.y);
+    expect(ziel.zeile).toBe(0);
+    expect(ziel.ab).toBeGreaterThan(0); // nicht die erste Umbruch-Zeile
+    expect(ist.x).toBeLessThan(PAGE_W - 10); // auf dem Blatt
   });
 
   it('nur verschoben, nie vergrößert: die Rechtecke bleiben dieselben', () => {

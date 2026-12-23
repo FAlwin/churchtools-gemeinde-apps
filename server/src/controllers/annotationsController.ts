@@ -16,6 +16,7 @@ import type {
   GespeicherterZoom,
   PageAnnotation,
   SatzStueck,
+  StrichZeile,
   StrichLage,
   StrichSatz,
   TeilAnker,
@@ -74,7 +75,20 @@ const satzStueckSchema = z.object({
   imTeil: z.number(),
 });
 
+const strichZeileSchema = z.object({
+  seite: z.number().int().min(0),
+  spalte: z.number().int().min(0),
+  y0: z.number(),
+  y1: z.number(),
+  original: z.number().int().min(0),
+  vorkommen: z.number().int().min(0),
+  zeile: z.number().int().min(-1),
+  ab: z.number(),
+  schrift: z.number(),
+});
+
 const strichSatzSchema = z.object({
+  strichZeilen: z.array(strichZeileSchema).max(3000).optional(),
   stuecke: z.array(satzStueckSchema).max(1000),
   kopfEnde: z.number(),
   spalten: z.number().int().min(1).max(4),
@@ -120,10 +134,12 @@ void _zoomSchluessel;
 // Der Teil-Anker (OSN) ist wieder verschachtelt und optional – eigene Zeile, sonst ginge `anker` still verloren.
 const _ankerSchluessel: GleicheSchluessel<TeilAnker, z.infer<typeof ankerSchema>> = true;
 void _ankerSchluessel;
-// Die Lage der Striche (OSN N7): drei Ebenen tief – je eine Zeile, sonst ginge ein neues Feld still verloren.
+// Die Lage der Striche (OSN N7): vier Ebenen tief – je eine Zeile, sonst ginge ein neues Feld still verloren.
 const _lageSchluessel: GleicheSchluessel<StrichLage, z.infer<typeof strichLageSchema>> = true;
 const _satzSchluessel: GleicheSchluessel<StrichSatz, z.infer<typeof strichSatzSchema>> = true;
 const _stueckSchluessel: GleicheSchluessel<SatzStueck, z.infer<typeof satzStueckSchema>> = true;
+const _zeileSchluessel: GleicheSchluessel<StrichZeile, z.infer<typeof strichZeileSchema>> = true;
+void _zeileSchluessel;
 void _lageSchluessel;
 void _satzSchluessel;
 void _stueckSchluessel;

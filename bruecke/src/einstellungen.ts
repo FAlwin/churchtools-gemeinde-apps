@@ -23,10 +23,11 @@ import { hostname, homedir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { z } from 'zod';
 import { istKennung, neueKennung } from '@shared/propresenter/ablage';
+import { ERLAUBTE_INSTANZ } from '@shared/propresenter/einrichten';
 import { STANDARD_PORT } from './seite/server';
 
-/** Bis zur Probe mit Alwin (A17-2d) darf die Brücke nur mit der Test-Instanz sprechen. */
-export const ERLAUBTE_INSTANZ = 'https://test-ecg-donrath.church.tools';
+/** Die Konstante steht in `shared/`, weil auch der Dienstplaner sie liest; hier für die Brücke weitergereicht. */
+export { ERLAUBTE_INSTANZ };
 /** Name des Ordners der Brücke im Datenordner des Systems (A17-6b). */
 export const ORDNER_NAME = 'ProPresenter-Bruecke';
 

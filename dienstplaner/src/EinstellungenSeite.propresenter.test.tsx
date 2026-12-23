@@ -69,6 +69,8 @@ function zeige(
     darfAendern?: boolean;
     darfEinrichten?: boolean;
     ablagePruefbar?: boolean;
+    /** Arbeitet die Brücke mit der Instanz? Vorgabe hier: ja. */
+    brueckeOffen?: boolean;
     ablage?: PpAblage;
     lesen?: PpSchalterAnschluss['lesen'];
     speichern?: PpSchalterAnschluss['speichern'];
@@ -95,6 +97,7 @@ function zeige(
       }
       ppLesen={() => Promise.resolve(o.ablage ?? eineBruecke)}
       darfEinrichten={o.darfEinrichten}
+      brueckeOffen={o.brueckeOffen ?? true}
       ablagePruefbar={o.ablagePruefbar}
       ppSchalter={{ lesen, speichern }}
     />,
@@ -236,4 +239,55 @@ describe('EinstellungenSeite – ProPresenter einrichten (A17-6d)', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
   });
+});
+
+describe('EinstellungenSeite – ProPresenter, wo die Brücke nicht arbeitet (23.12.2026)', () => {
+  const keineAblage: PpAblage = { kategorie: null, werte: [], jetzt: JETZT };
+  const ohneRechner: PpAblage = { kategorie: 148, werte: [], jetzt: JETZT };
+
+  for (const darfEinrichten of [true, false]) {
+    const wer = darfEinrichten ? 'Admin' : 'ohne Recht';
+
+    it(`Übersicht ohne Brücke, ${wer}: keine Zeile „ProPresenter“, kein Etikett`, async () => {
+      for (const ablage of [keineAblage, ohneRechner]) {
+        zeige({
+          bereich: null,
+          brueckeOffen: false,
+          darfEinrichten,
+          ablagePruefbar: darfEinrichten,
+          ablage,
+        });
+        await screen.findByRole('button', { name: /Live-Ansicht/ });
+        await new Promise((r) => setTimeout(r, 20));
+        expect(screen.queryByRole('button', { name: /^ProPresenter/ })).toBeNull();
+        expect(screen.queryByText(/Nicht eingerichtet|Nicht prüfbar/)).toBeNull();
+        cleanup();
+      }
+    });
+
+    it(`direkte Adresse ohne Brücke, ${wer}: nur der Satz`, async () => {
+      zeige({
+        brueckeOffen: false,
+        darfEinrichten,
+        ablagePruefbar: darfEinrichten,
+        ablage: keineAblage,
+      });
+      expect(await screen.findByText('ProPresenter ist hier nicht eingerichtet.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /Anleitung/ })).toBeNull();
+      expect(screen.queryByText(/Kategorien erstellen/)).toBeNull();
+      expect(screen.queryByText(/Nicht eingerichtet|Nicht prüfbar/)).toBeNull();
+    });
+
+    it(`mit Rechner, ${wer}: Zeile, Karte und Schalter bleiben – nichts zum Aktualisieren`, async () => {
+      zeige({ bereich: null, brueckeOffen: false, darfEinrichten });
+      expect(await screen.findByRole('button', { name: /^ProPresenter/ })).toBeTruthy();
+      cleanup();
+      zeige({ brueckeOffen: false, darfEinrichten });
+      await screen.findByRole('list', { name: /Mac-mini-von-ECG/ });
+      expect(await schalter()).toBeTruthy();
+      expect(screen.queryByText('Neue Version')).toBeNull();
+      expect(screen.queryByText(/Brücke (aktualisieren|einrichten)/)).toBeNull();
+    });
+  }
 });

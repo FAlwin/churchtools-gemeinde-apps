@@ -12,6 +12,25 @@
 import { kategorieSicherstellen, kategorieSuchen, type ModulPort } from '../ct/modulDaten';
 import { PP_KATEGORIE } from './ablage';
 
+/**
+ * Bis zur Probe mit Alwin (A17-2d) darf die Brücke nur mit der Test-Instanz sprechen. Paket 6f öffnet sie für alle –
+ * diese Konstante ist die Stelle dafür: Brücke (`instanzPruefen`) und Dienstplaner (`brueckeOffenFuer`) lesen sie.
+ */
+export const ERLAUBTE_INSTANZ = 'https://test-ecg-donrath.church.tools';
+
+/**
+ * **Zeigt der Dienstplaner bei dieser Instanz, wie man die Brücke einrichtet?** (23.12.2026) Nur, wo die Brücke auch
+ * arbeitet – sonst führten die Schritte ins Leere. Verglichen wird die Herkunft (Groß-/Kleinschreibung und Schrägstrich
+ * egal); unbekannt oder unlesbar heißt nein.
+ */
+export function brueckeOffenFuer(adresse: string): boolean {
+  try {
+    return new URL(adresse).origin === new URL(ERLAUBTE_INSTANZ).origin;
+  } catch {
+    return false;
+  }
+}
+
 /** Die Version der Brücke, die die Zeile einrichtet. Beim Release der Brücke hier UND in beiden Skripten nachziehen. */
 export const BRUECKE_AKTUELL = '1.0.0';
 

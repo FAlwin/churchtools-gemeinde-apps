@@ -17,7 +17,12 @@ Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
 > der Brücke erscheint „Vorerst ist nur … erlaubt.“ Außerdem gibt es **noch kein Release `bruecke-v1.0.0`**: Die Zeile in Schritt 4
 > lädt es aus GitHub und funktioniert erst danach (bis dahin nur mit einer Vorabversion: Mac `… | bash -s -- --version 1.0.0-rcN`,
 > Windows `… ))) -Version 1.0.0-rcN`; schlägt das Laden mit „… ließ sich nicht laden …“ fehl, gibt es sie nicht). Die **Bühne** ist
-> davon nicht betroffen.
+> davon nicht betroffen. Auch der Dienstplaner zeigt die Einrichtung (drei Schritte, „Neue Version“) **vorerst nur in der
+> Test-Instanz**; überall sonst steht unter Einstellungen › ProPresenter nur, dass nichts eingerichtet ist.
+
+<!-- Für 6f: Geöffnet wird `ERLAUBTE_INSTANZ` in `shared/propresenter/einrichten.ts` – Brücke (`instanzPruefen`) und Dienstplaner
+(`brueckeOffenFuer`) lesen sie von dort. Dann auch die Zeile „Dienstplaner ab v2.6.0 …“ unter „Voraussetzungen“ anpassen und
+den Changelog-Eintrag zur Einrichtung für Gemeinden schreiben. -->
 
 <!-- 6f-HINWEIS-ENDE -->
 
@@ -27,7 +32,7 @@ Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
   (64 Bit)**. Ein Administrator-Konto ist nicht nötig, Node oder andere Programme musst du nicht installieren.
 - **ProPresenter** mit eingeschalteter Netzwerk-Schnittstelle (Schritt 3). Gemessen wurde mit ProPresenter 22 auf dem Mac.
 - **Dienstplaner** ab v2.6.0 für die Brücke selbst; der Bereich **Einstellungen › ProPresenter › „Brücke einrichten“** (Ablage
-  anlegen, Zeile zum Kopieren, Hinweis „Neue Version“) ist erst in der Version nach v2.7.0 dabei.
+  anlegen, Zeile zum Kopieren, Hinweis „Neue Version“) kommt erst nach v2.7.0 und erscheint vorerst nur in der Test-Instanz.
 - **In ChurchTools:** jemand mit den Rechten „Kategorien erstellen“ **und** „Berechtigungen verwalten“ (für Schritt 1 und die Rechte in Schritt 2) und
   jemand, der ein neues Konto anlegen darf.
 - **Zwei Personen sind sinnvoll:** eine in ChurchTools, eine am ProPresenter-Rechner. Das Passwort des Kontos tippt am Ende, wer am

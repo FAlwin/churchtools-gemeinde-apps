@@ -2186,7 +2186,7 @@ den Schlüssel auf diesem Rechner.
 6. Zauberstab so ändern, dass ein Feld ungültig ist (Höchstwert kleiner als Mindestwert), zurück zur Übersicht: **Speichern** ist gesperrt, die Leiste sagt „Zauberstab: bitte die markierten Felder prüfen“.
 7. Bei einer Änderung in „Verfügbarkeit fragen“ oder „Zauberstab“ die **Dienstgruppe wechseln** (auf Übersicht oder Unterseite): **eine** Rückfrage „Änderungen verwerfen?“ mit dem Gruppennamen; „Abbrechen“ behält alles, „Verwerfen“ wechselt und verwirft **beide** Entwürfe. Eine ungespeicherte Live-Ansicht bleibt davon unberührt und fragt nie.
 8. Eine Änderung stehen lassen, oben auf einen **anderen Reiter** tippen oder Browser-„Zurück“ aus den Einstellungen heraus: Rückfrage „Änderungen verwerfen?“, genau eine. Ein erneuter Tipp auf den Reiter „Einstellungen“, während eine Unterseite offen ist, bringt zurück zur Übersicht (ohne Rückfrage).
-9. Adresse `#/einstellungen/bildschirme` als Konto ohne Planer-Recht aufrufen: die Übersicht erscheint. `#/einstellungen/propresenter` ohne eingerichtete Brücke: kurz „Wird geladen …“, dann „ProPresenter ist hier nicht eingerichtet.“ Lesefehler (Netz weg beim Öffnen): die Zeilen zeigen „Konnte nicht gelesen werden“ statt eines Standardwerts.
+9. Adresse `#/einstellungen/bildschirme` als Konto ohne Planer-Recht aufrufen: die Übersicht erscheint. `#/einstellungen/propresenter` ohne eingerichtete Brücke, außerhalb der Test-Instanz: kurz „Wird geladen …“, dann „ProPresenter ist hier nicht eingerichtet.“ Lesefehler (Netz weg beim Öffnen): die Zeilen zeigen „Konnte nicht gelesen werden“ statt eines Standardwerts.
 
 <details><summary>Technisches</summary>
 
@@ -2268,7 +2268,11 @@ den Schlüssel auf diesem Rechner.
 
 **Das brauchst du:** Die Demo (`?demo&pp=keine`, `leer`, `alt`, `abgelehnt`, `unklar`, `unlesbar`, `nichtpruefbar`; ohne Recht
 `?demo=mitglied&pp=keine`) – oder die Test-Instanz **ohne** Ablage „Dienstplaner: ProPresenter“, ein Admin-Konto und ein Konto
-ohne „Kategorien erstellen“. **Die Test-Instanz nur mit Alwins Ja (legt dort eine Kategorie an), nie die Live-Instanz.**
+ohne „Kategorien erstellen“. **Die Test-Instanz nur mit Alwins Ja (legt dort eine Kategorie an), nie die Live-Instanz.** Die
+Einrichtung erscheint nur in der Test-Instanz und in der Demo.
+
+**Außerhalb der Test-Instanz** (nach dem Release in der Live-Instanz, nur ansehen, auch als Admin): Ohne Brücke gibt es in der
+Übersicht keine Zeile „ProPresenter“; `#/einstellungen/propresenter` zeigt nur „ProPresenter ist hier nicht eingerichtet.“.
 
 **Das muss passieren:** Wer beim Dienstplaner Kategorien erstellen darf, richtet die Brücke unter Einstellungen › ProPresenter in
 drei Schritten ein; der Dienstplaner legt nur die Ablage an, setzt keine Rechte und legt nichts doppelt an.
@@ -2338,7 +2342,7 @@ beim Scrollen schmal, ohne dass etwas verloren geht.
 **Das brauchst du:** Einen Rechner mit ProPresenter (Mac, dazu später Windows), den Dienstplaner als Admin mit „Kategorien
 erstellen“ und „Berechtigungen verwalten“, die Test-Instanz mit dem Konto „ProPresenter“ samt Rechten (`docs/betrieb/PROPRESENTER.md`,
 Nr. 14 und 15) und die Anleitung **in der Hand** – es wird nur nach ihr gearbeitet. Ein Release der Brücke (bis `bruecke-v1.0.0`
-nur eine Vorabversion: dann die Zeile mit Mac `… | bash -s -- --version 1.0.0-rcN`, Windows `… ))) -Version 1.0.0-rcN`). **Nur die Test-Instanz, nie die Live-Instanz.** Die Ablage und
+nur eine Vorabversion: dann die Zeile mit Mac `… | bash -s -- --version 1.0.0-rcN`, Windows `… ))) -Version 1.0.0-rcN`). **Nur die Test-Instanz, nie die Live-Instanz** (nur dort zeigt der Dienstplaner die Einrichtung). Die Ablage und
 die Anmeldung selbst: TF-ABLAUF-75 und TF-ABLAUF-65.
 
 **Das muss passieren:** Eine Person ohne Vorwissen kommt nach der Anleitung ohne Rückfrage von der Zeile bis zum Etikett „läuft“ –
@@ -2372,7 +2376,7 @@ in **unter 10 Minuten** (Konto und Rechte getrennt gestoppt).
 ### TF-ABLAUF-78 · ProPresenter-Brücke: nach der Anleitung aktualisieren
 
 **Das brauchst du:** Eine eingerichtete, laufende Brücke (TF-ABLAUF-77) und eine **neuere** Version im Release; die Dateien
-`einstellungen.json` und `token` im Ordner der Brücke. **Nur Test-Instanz.**
+`einstellungen.json` und `token` im Ordner der Brücke. **Nur Test-Instanz** (nur dort zeigt der Dienstplaner „Neue Version“).
 
 **Das muss passieren:** Dieselbe Zeile noch einmal führt zur neuen Version; nichts geht verloren; scheitert etwas vorher, läuft die
 alte weiter.

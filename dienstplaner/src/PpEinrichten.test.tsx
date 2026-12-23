@@ -50,7 +50,10 @@ function Probe({
   darf,
   pruefbar = true,
   anlegen,
+  offen = true,
 }: {
+  /** Arbeitet die Brücke mit der Instanz? */
+  offen?: boolean;
   lesen: () => Promise<PpAblage>;
   darf: boolean;
   pruefbar?: boolean;
@@ -65,6 +68,7 @@ function Probe({
       <ProPresenterAbschnitt
         lage={lage}
         zeitzone="Europe/Berlin"
+        brueckeOffen={offen}
         einrichten={
           darf
             ? {
@@ -232,4 +236,47 @@ describe('Brücke einrichten – Rechner melden sich', () => {
     await screen.findByRole('list', { name: /ProPresenter-Rechner/ });
     expect(screen.queryByText('Neue Version')).toBeNull();
   });
+});
+
+// Die Brücke arbeitet mit dieser Instanz nicht (23.12.2026): nirgends etwas zum Einrichten. `darf` bleibt absichtlich an –
+// der Bereich darf sich nicht darauf verlassen, dass der Aufrufer `einrichten` weglässt.
+describe('Brücke einrichten – die Instanz ist nicht freigegeben', () => {
+  const nichtsZumEinrichten = () => {
+    expect(knopf(SCHRITT_ABLAGE.knopf)).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Anleitung/ })).toBeNull();
+    expect(screen.queryByText(EINRICHTEN_OHNE_RECHT)).toBeNull();
+    expect(screen.queryByText(AKTUALISIEREN_OHNE_RECHT)).toBeNull();
+    expect(screen.queryByText(neueVersionSatz(BRUECKE_AKTUELL))).toBeNull();
+    expect(screen.queryByText('Neue Version')).toBeNull();
+    expect(screen.queryByText(/Brücke (aktualisieren|einrichten)/)).toBeNull();
+  };
+
+  for (const darf of [true, false]) {
+    const wer = darf ? 'mit Recht' : 'ohne Recht';
+
+    it(`ohne Ablage und ohne Rechner, ${wer}: nur „hier nicht eingerichtet“`, async () => {
+      for (const kategorie of [null, 148]) {
+        render(
+          <Probe lesen={() => Promise.resolve(ablage([], kategorie))} darf={darf} offen={false} />,
+        );
+        expect(await screen.findByText('ProPresenter ist hier nicht eingerichtet.')).toBeTruthy();
+        nichtsZumEinrichten();
+        cleanup();
+      }
+    });
+
+    it(`ältere Brücke, ${wer}: die Karte bleibt, ohne „Neue Version“ und Klapp-Teil`, async () => {
+      render(
+        <Probe
+          lesen={() => Promise.resolve(ablage([rechner('0.9.0')]))}
+          darf={darf}
+          offen={false}
+        />,
+      );
+      const karte = await screen.findByRole('list', { name: /Mac-mini-von-ECG/ });
+      expect(karte.textContent).toContain('Brücke 0.9.0');
+      nichtsZumEinrichten();
+    });
+  }
 });

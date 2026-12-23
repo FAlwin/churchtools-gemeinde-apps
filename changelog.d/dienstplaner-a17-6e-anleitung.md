@@ -1,4 +1,4 @@
-### Neu (Dienstplaner, A17-6e)
+### Intern (Dienstplaner, A17-6e)
 
 - **Anleitung für die ProPresenter-Brücke:** Die neue Datei `docs/betrieb/PROPRESENTER.md` führt Schritt für Schritt vom Konto und
   der Ablage über „Netzwerk in ProPresenter einschalten“ und die Zeile für Mac und Windows bis zum Anmelden, dazu Bühne und

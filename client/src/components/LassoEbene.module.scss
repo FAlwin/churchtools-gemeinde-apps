@@ -69,43 +69,8 @@
   height: 0;
   // Ausweichen vor der Werkzeugleiste (gemessen in `LassoMenue`) – ohne die Stelle selbst zu ändern, an der gemessen wird.
   transform: translateX(calc(-1 * var(--weg, 0px)));
-}
-
-.menueKnopf {
-  position: absolute;
-  left: -15px;
-  top: -15px;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 2px solid var(--blue);
-  border-radius: 50%;
-  background: #fff;
-  color: var(--blue);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-  cursor: pointer;
-  touch-action: none;
   // Dunkles Blatt: Die Text-Ebene darüber kehrt alles um – ein zweites Mal umgekehrt ist der Knopf wieder weiß-blau.
-  filter: var(--anmerkung-filter, none);
-
-  // Für den Finger größer als zu sehen (44 px).
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -9px;
-    border-radius: 50%;
-  }
-}
-
-// Das Menü hängt an `body`: nur der Punkt, an dem `MenueListe` aufklappt.
-.menueStelle {
-  --menue-breite: 170px;
-  position: fixed;
-  z-index: var(--ebene-fenster);
-  width: 0;
-  height: 0;
+  --schwebe-menue-filter: var(--anmerkung-filter, none);
 }
 
 // Wo die Rolle keinen Kern hat (2 Spalten: neben dem Streifen), wird nichts gespeichert (#615) – sagen statt

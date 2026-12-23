@@ -238,6 +238,8 @@ describe('Lasso „Duplizieren“ auf der Rolle (LM1)', () => {
     const sp: Speicher = new Map([[key(v(5).seite), [original]]]);
     const [t] = anzeigeAus(sp);
     const k = kopieVon(t, 77, { fx: t.fx + 0.04, fy: t.fy + 0.002 });
+    // Der alte Anker darf nicht mit: Fände sich an der neuen Stelle kein Teil, spränge die Kopie aufs Original.
+    expect(k).not.toHaveProperty('anker');
     const neu = anwenden(sp, rechnen([t], [t, k]));
     const liste5 = neu.get(key(v(5).seite))!;
     expect(liste5).toHaveLength(2);

@@ -1,16 +1,10 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react';
 import { Icon } from '@ui/icons/icons';
-import { MenueListe } from '@ui/bedienung/OptionWaehlen';
-import { useAufklapp, useZuBeimScrollen } from '@ui/bedienung/useAufklapp';
-import { BodyPortal } from '@ui/fenster/BodyPortal';
+import { SchwebeMenue } from '@ui/bedienung/SchwebeMenue';
 import { HINT_LASSO_MENUE, isTourDone, markTourDone } from '../utils/onboarding';
 import type { Rahmen } from '../utils/lasso';
 import { Coachmarks } from './Coachmarks';
 import styles from './LassoEbene.module.scss';
-
-/** Platz, den das Menü braucht (px): Breite wie `--menue-breite` in `.menueStelle`, Höhe zweier Einträge. */
-const MENUE_BREITE = 170;
-const MENUE_HOEHE = 120;
 
 const HINWEIS = [
   {
@@ -55,10 +49,6 @@ function wegVonLeiste(stelle: HTMLElement, ebene: HTMLElement): number {
 /**
  * **„⋯“ oben rechts an der Lasso-Auswahl** (LM1, Alwin 22.12.2026, Entwurf Variante C): Duplizieren und Löschen.
  *
- * Kein `MehrMenue`: Das ist der Knopf der Werkzeugzeile und öffnet am Handy ein Fenster – es deckte die Auswahl zu.
- * Das Menü selbst ist aber dasselbe (`MenueListe`). Es hängt an `body`: In der Ebene würde es mitgezoomt, am
- * Seitenrand abgeschnitten und auf dem dunklen Blatt umgekehrt (`--anmerkung-filter`).
- *
  * Der Aufrufer zeigt den Baustein nur, solange niemand zieht – so geht mit jedem Ziehen auch das Menü zu.
  */
 export function LassoMenue({
@@ -71,14 +61,7 @@ export function LassoMenue({
   onDuplizieren: () => void;
   onLoeschen: () => void;
 }) {
-  const { offen, setOffen, rahmen: huelle, menue } = useAufklapp();
-  useZuBeimScrollen(offen, setOffen);
-  const knopf = useRef<HTMLButtonElement>(null);
-  const [lage, setLage] = useState<{ style: CSSProperties; links: boolean; nachOben: boolean }>({
-    style: {},
-    links: false,
-    nachOben: false,
-  });
+  const huelle = useRef<HTMLDivElement>(null);
   // Liegt die Ecke unter der Werkzeugleiste oder außerhalb des Bildschirms (Handy, Auswahl über die ganze Breite), rückt
   // der Knopf nach links, bis man ihn trifft.
   const [weg, setWeg] = useState(0);
@@ -88,22 +71,8 @@ export function LassoMenue({
     const ebene = stelle?.parentElement;
     if (!stelle || !ebene) return;
     setWeg(wegVonLeiste(stelle, ebene));
-  }, [huelle, x, y, w, h]);
+  }, [x, y, w, h]);
   const [hinweis, setHinweis] = useState(() => !isTourDone(HINT_LASSO_MENUE));
-
-  function umschalten() {
-    const r = knopf.current?.getBoundingClientRect();
-    if (r) {
-      const links = r.left + MENUE_BREITE <= window.innerWidth;
-      const nachOben = r.bottom + MENUE_HOEHE > window.innerHeight && r.top > MENUE_HOEHE;
-      setLage({
-        links,
-        nachOben,
-        style: { left: links ? r.left : r.right, top: nachOben ? r.top : r.bottom },
-      });
-    }
-    setOffen((o) => !o);
-  }
 
   return (
     <div
@@ -119,44 +88,24 @@ export function LassoMenue({
       }
       {...NICHT_WEITER}
     >
-      <button
-        ref={knopf}
-        type="button"
-        className={styles.menueKnopf}
-        aria-label="Menü der Auswahl"
-        aria-haspopup="menu"
-        aria-expanded={offen}
-        data-tour="lasso-menue"
-        onClick={umschalten}
-      >
-        <Icon name="mehr" size={18} stroke={2.4} />
-      </button>
-      {offen && (
-        <BodyPortal>
-          <div ref={menue} className={styles.menueStelle} style={lage.style}>
-            <MenueListe
-              titel="Menü der Auswahl"
-              links={lage.links}
-              nachOben={lage.nachOben}
-              schliessen={() => setOffen(false)}
-              optionen={[
-                {
-                  label: 'Duplizieren',
-                  symbol: <Icon name="kopieren" size={18} />,
-                  onClick: onDuplizieren,
-                },
-                {
-                  label: 'Löschen',
-                  symbol: <Icon name="trash" size={18} />,
-                  trenner: true,
-                  gefahr: true,
-                  onClick: onLoeschen,
-                },
-              ]}
-            />
-          </div>
-        </BodyPortal>
-      )}
+      <SchwebeMenue
+        label="Menü der Auswahl"
+        tour="lasso-menue"
+        optionen={[
+          {
+            label: 'Duplizieren',
+            symbol: <Icon name="kopieren" size={18} />,
+            onClick: onDuplizieren,
+          },
+          {
+            label: 'Löschen',
+            symbol: <Icon name="trash" size={18} />,
+            trenner: true,
+            gefahr: true,
+            onClick: onLoeschen,
+          },
+        ]}
+      />
       {hinweis && (
         <Coachmarks
           hinweis

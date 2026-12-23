@@ -7,6 +7,7 @@ import { satzplaene } from '@ui/lied/chordPdf';
 import { usePageDraw, type TextUmleitung } from '../hooks/usePageDraw';
 import { verteilen, type Seitenlage } from '../utils/teilNotizen';
 import { HINT_LASSO_MENUE, markTourDone } from '../utils/onboarding';
+import type { Rahmen } from '../utils/lasso';
 import { LassoEbene } from './LassoEbene';
 
 /**
@@ -40,7 +41,7 @@ const notiz = (id: number, fx: number, text: string): AnnotationText => ({
 let speicher: AnnotationText[] = [];
 let draw: ReturnType<typeof usePageDraw>;
 
-function Seite() {
+function Seite({ ablegbar, lasso = true }: { ablegbar?: (z: Rahmen) => boolean; lasso?: boolean }) {
   const [liste, setListe] = useState(speicher);
   speicher = liste;
   const leinwand = useRef<HTMLCanvasElement | null>(null);
@@ -53,7 +54,7 @@ function Seite() {
   return (
     <>
       <canvas ref={leinwand} width={100} height={100} />
-      <LassoEbene leinwandRef={leinwand} draw={draw} />
+      {lasso && <LassoEbene leinwandRef={leinwand} draw={draw} ablegbar={ablegbar} />}
     </>
   );
 }
@@ -188,6 +189,33 @@ describe('Menü der Lasso-Auswahl (LM1)', () => {
     await zug([[50, 50]]);
     expect(screen.queryByTestId('lasso-auswahl')).toBeNull();
     expect(speicher).toHaveLength(5);
+    act(() => draw.undo());
+    expect(speicher).toHaveLength(3);
+  });
+
+  it('eine Kopie, die abgelegt werden MUSS, wo nichts gespeichert wird: zurück aufs Original, der Schritt bleibt', async () => {
+    // Striche überall; gespeichert wird nur an der Stelle des Originals (links oben bei 0,2/0,4).
+    const nichts = () => {};
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: nichts,
+      fill: nichts,
+      clearRect: nichts,
+      save: nichts,
+      restore: nichts,
+      translate: nichts,
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        data: new Uint8ClampedArray(w * h * 4).fill(255),
+      }),
+    } as unknown as null);
+    const nurDort = (r: Rahmen) => Math.abs(r.x - 0.2) < 0.02 && Math.abs(r.y - 0.4) < 0.02;
+    const { rerender } = render(<Seite ablegbar={nurDort} />);
+    await einkreisen();
+    waehle('Duplizieren');
+    expect(speicher[3].fx).toBeCloseTo(0.34);
+    rerender(<Seite ablegbar={nurDort} lasso={false} />);
+    expect(speicher).toHaveLength(5);
+    expect(speicher[3].fx).toBeCloseTo(0.3);
+    expect(draw.canUndo).toBe(true);
     act(() => draw.undo());
     expect(speicher).toHaveLength(3);
   });

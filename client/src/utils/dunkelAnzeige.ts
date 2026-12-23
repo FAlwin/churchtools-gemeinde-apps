@@ -1,3 +1,5 @@
+import { PAPIER_DUNKEL_RGB } from '@ui/lied/papier';
+
 /**
  * **Dunkles Blatt (OS3): Anmerkungen und hochgeladene Dokumente umkehren – nur in der Anzeige.**
  *
@@ -35,7 +37,21 @@ export function dunkelUmrechnen(px: Uint8ClampedArray): void {
   }
 }
 
-/** Eine Leinwand umgerechnet in eine NEUE Leinwand – die Vorlage bleibt unberührt (sie wird woanders weiter gebraucht). */
+/**
+ * Umgekehrte Bildpunkte auf den Grund des dunklen Blatts heben (23.12.2026): Schwarz wird `grund`, Weiß bleibt Weiß,
+ * dazwischen gleichmäßig. Sonst stünde ein hochgeladenes Dokument als schwarzer Kasten auf dem fast schwarzen Blatt.
+ */
+export function aufGrund(px: Uint8ClampedArray, grund: readonly [number, number, number]): void {
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] === 0) continue;
+    for (let k = 0; k < 3; k++) px[i + k] = grund[k] + (px[i + k] * (255 - grund[k])) / 255;
+  }
+}
+
+/**
+ * Eine Dokument-Seite umgerechnet in eine NEUE Leinwand – die Vorlage bleibt unberührt (sie wird woanders weiter
+ * gebraucht). Danach auf den Grund des Blatts gehoben ({@link aufGrund}), wie die gesetzten Seiten.
+ */
 export function dunkleKopie(src: HTMLCanvasElement): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = src.width;
@@ -45,6 +61,7 @@ export function dunkleKopie(src: HTMLCanvasElement): HTMLCanvasElement {
   ctx.drawImage(src, 0, 0);
   const bild = ctx.getImageData(0, 0, c.width, c.height);
   dunkelUmrechnen(bild.data);
+  aufGrund(bild.data, PAPIER_DUNKEL_RGB);
   ctx.putImageData(bild, 0, 0);
   return c;
 }

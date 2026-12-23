@@ -12,6 +12,7 @@ import { transposeChord } from '@shared/lieder/transpose';
 import type { SetlistSong } from '@shared/types/index';
 import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
 import { farbeRgb } from './blattFarben';
+import { PAPIER_DUNKEL_RGB } from './papier';
 import { satzPt, type StilAusblenden, type StilFarben, type StilGroessen } from './blattStil';
 import { pruefsumme } from '@shared/ct/teile';
 import type { Abbildung, Satzplan, Stueck, TeilBereich } from './rollenAbbildung';
@@ -158,7 +159,7 @@ const HELL: Farbsatz = {
   grund: null,
 };
 /**
- * **Dunkles Blatt (OS3, Bühne/OnSong):** weiß auf Schwarz, Kopfband und Blau wie der Dunkelmodus von ChurchTools
+ * **Dunkles Blatt (OS3, Bühne/OnSong):** weiß auf fast Schwarz (`PAPIER_DUNKEL`, `ui/lied/papier.ts`), Kopfband und Blau wie der Dunkelmodus von ChurchTools
  * (`ui/design/_variables.scss`, Entwurf 4 `.papier.dunkel`). Nur für die Anzeige (`useChartStream`) – Teilen und
  * Drucken bleiben hell, weil `pdfOptionsForSong` die Option nie setzt.
  */
@@ -167,11 +168,11 @@ const DUNKEL: Farbsatz = {
   akkord: [255, 255, 255],
   label: [255, 255, 255],
   gedaempft: [144, 161, 185], // `--text3` dunkel
-  kopfGrund: [24, 24, 27], // zinc-900
+  kopfGrund: [39, 39, 42], // zinc-800 – zinc-900 ist jetzt das Blatt selbst, das Band verschwände
   kopfRand: [63, 63, 70], // zinc-700
   kopfGedaempft: [202, 213, 226], // `--text2` dunkel
   kopfBlau: [102, 156, 255], // `--blue-ink` dunkel
-  grund: [0, 0, 0],
+  grund: PAPIER_DUNKEL_RGB,
 };
 /** Der Farbsatz eines Blatts mit den Farben je Textart (OS4). */
 interface BlattFarbsatz extends Farbsatz {

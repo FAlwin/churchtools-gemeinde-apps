@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { PAPIER_DUNKEL_RGB } from './papier';
 import { describe, it, expect, vi } from 'vitest';
 import { jsPDF } from 'jspdf';
 import {
@@ -848,14 +849,26 @@ describe('generateChordPdf – dunkles Blatt (OS3)', () => {
     return { d, rect, fill, text };
   }
 
-  it('füllt JEDE Seite schwarz und schreibt weiß', () => {
+  it('füllt JEDE Seite mit dem Grund des dunklen Blatts und schreibt weiß', () => {
     const { d, rect, fill, text } = mitschreiben(true);
     expect(d.getNumberOfPages()).toBeGreaterThan(1);
     const ganzeSeiten = rect.mock.calls.filter((c) => c[0] === 0 && c[1] === 0 && c[4] === 'F');
     expect(ganzeSeiten).toHaveLength(d.getNumberOfPages());
-    expect(fill.mock.calls).toContainEqual([0, 0, 0]);
+    expect(fill.mock.calls).toContainEqual([...PAPIER_DUNKEL_RGB]);
+    expect(fill.mock.calls).not.toContainEqual([0, 0, 0]);
     expect(text.mock.calls).toContainEqual([255, 255, 255]);
     expect(text.mock.calls).not.toContainEqual([20, 17, 15]);
+  });
+
+  it('das Kopfband hebt sich vom dunklen Blatt ab (23.12.2026: zinc-900 ist jetzt das Blatt)', () => {
+    const { fill } = mitschreiben(true);
+    const flaechen = fill.mock.calls.map((c) => c as unknown as [number, number, number]);
+    const band = flaechen.filter((c) => c.join() !== PAPIER_DUNKEL_RGB.join());
+    expect(band.length).toBeGreaterThan(0);
+    for (const c of band)
+      expect(
+        Math.max(...c.map((v, i) => Math.abs(v - PAPIER_DUNKEL_RGB[i]))),
+      ).toBeGreaterThanOrEqual(12);
   });
 
   it('hell (Vorgabe) bleibt wie bisher: keine Fläche, dunkle Schrift', () => {

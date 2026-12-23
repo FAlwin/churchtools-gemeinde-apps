@@ -109,12 +109,14 @@ html[data-theme='dark'] {
 // ── Dunkles Liedblatt (OS3, Entwurf 4 `.papier.dunkel`) ──────────────
 // Je Gerät eingestellt, unabhängig vom Dunkelmodus der App: Der Bereich mit dem Blatt trägt `data-blatt="dunkel"`.
 // Anmerkungen (Striche, Texte) zeigt der Filter hell – gespeichert bleibt ihre Farbe (`utils/dunkelAnzeige.ts`).
+// Blatt und Umgebung verschieden (Alwin 23.12.2026: man sieht den Rand, auch beim Malen) – dieselben Werte wie
+// `ui/lied/papier.ts`, der Wächter `ui/lied/papier.test.ts` hält sie gleich.
 [data-blatt='dunkel'] {
-  --papier-grund: #000;
+  --papier-grund: #18181b;
   --papier-text: #fff;
-  --papier-balken: #27272a;
+  --papier-balken: #3f3f46; // zinc-700 – #27272a stand auf dem Blatt (#18181b) kaum noch ab (vorher auf #000)
   --papier-blau: #669cff;
-  --blatt-umgebung: #000;
+  --blatt-umgebung: #27272a;
   --anmerkung-filter: invert(1) hue-rotate(180deg);
 }
 

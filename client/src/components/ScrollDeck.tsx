@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -11,6 +12,8 @@ import type { DrawTool } from '../types/index';
 import { RollenMalen } from './RollenMalen';
 import { anmerkungenZeichnen } from '../utils/dunkelAnzeige';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { useStricheImSatz } from '../hooks/useStricheImSatz';
+import type { StrichZiel } from '../utils/stricheImSatz';
 import { readPageTexts } from '../utils/annotationKeys';
 import { textObjStyle } from '../utils/textObjStyle';
 import { verteilen, verteilenAufRolle } from '../utils/teilNotizen';
@@ -597,14 +600,24 @@ interface ScrollSeiteProps {
   seitenRef: (n: HTMLDivElement | null) => void;
 }
 
-/** Bild aus einem gespeicherten Strich-PNG – fertig dekodiert oder `null`. */
-function ladeBild(key: string | null): Promise<HTMLImageElement | null> {
-  let daten: string | null = null;
+/** Das gespeicherte Strich-PNG einer Seite (roh, ohne Umrechnen). */
+function gespeichert(key: string): string | null {
   try {
-    daten = key ? localStorage.getItem(key) : null;
+    return localStorage.getItem(key);
   } catch {
-    daten = null;
+    return null;
   }
+}
+
+/**
+ * Bild aus einem Strich-PNG – fertig dekodiert oder `null`. `lies` liefert die Striche im jetzigen Satz (OSN N7c, über
+ * `useStricheImSatz`); ohne das gespeicherte.
+ */
+function ladeBild(
+  key: string | null,
+  lies: (key: string) => string | null = gespeichert,
+): Promise<HTMLImageElement | null> {
+  const daten = key ? lies(key) : null;
   if (!daten) return Promise.resolve(null);
   return new Promise((fertig) => {
     const img = new Image();
@@ -679,6 +692,27 @@ function ScrollSeite({
     const [songId, lage, praefixe] = JSON.parse(nlSig) as [number, string, NotizLage['praefixe']];
     return { songId, ziel: { satz: abbildung.a4, lage, seite: 0 }, praefixe };
   }, [nlSig, abbildung]);
+  // ── Striche am Teil (OSN N7c): die eigenen Striche der A4-Seiten im jetzigen A4-Satz – wie beim Blättern ──
+  const eigenPraefix = notizLage?.praefixe.find((x) => x.eigeneEbene)?.praefix ?? null;
+  const strichZiele = useMemo(
+    (): StrichZiel[] =>
+      nl && eigenPraefix ? [{ praefix: eigenPraefix, satz: nl.ziel.satz, lage: nl.ziel.lage }] : [],
+    [nl, eigenPraefix],
+  );
+  const imSatz = useStricheImSatz(strichZiele, syncTick);
+  const liesRef = useLatestRef((key: string): string | null => {
+    const b = imSatz.bildFuer(key);
+    return b === undefined ? gespeichert(key) : b;
+  });
+  const lies = useCallback((key: string) => liesRef.current(key), [liesRef]);
+  /**
+   * Gemalt wird erst, wenn die Striche für diesen Satz umgerechnet sind (sonst speicherte der erste Strich Halbes). Ein
+   * späteres Neurechnen (Abgleich, nach jedem Speichern) schließt die Mal-Ebene NICHT – sie verlöre Entwurf und
+   * Rückgängig; dann wartet nur ihr Speichern (`warten`).
+   */
+  const strichBereit = !eigenPraefix || imSatz.bereit(eigenPraefix);
+  const wartenRef = useLatestRef(() => !!eigenPraefix && imSatz.rechnet(eigenPraefix));
+  const warten = useCallback(() => wartenRef.current(), [wartenRef]);
   /**
    * Die eigenen Notizen je A4-Seite in A4-Lage, mit Herkunft – wie das Blättern sie verteilt (Anker, jede Wiederholung,
    * andere Darstellung). Ohne Stempel die eigenen Texte jeder Seite, wie früher. Anzeige, Ausmessen und Malen (N4b) lesen
@@ -711,7 +745,7 @@ function ScrollSeite({
   // PDF) liegt die ganze eigene Ebene in der Mal-Ebene. Bearbeitet wird erst, wenn die Mal-Ebene da ist
   // (nach dem Ausmessen, #626) – bis dahin zeigt diese Seite alles selbst, sonst wären die eigenen Texte
   // der Teile einen Moment lang verschwunden.
-  const bearbeiten = !!malen && zusatzMm !== null;
+  const bearbeiten = !!malen && zusatzMm !== null && strichBereit;
   /** Höhe dieser Seite in mm – samt dem Platz für Anmerkungen unter dem Lied. */
   const hoeheMm = basisMm + (zusatzMm ?? 0);
   const hoehePx = Math.round((hoeheMm * src.width) / PAGE_W);
@@ -740,36 +774,36 @@ function ScrollSeite({
       return;
     }
     let aktuell = true;
-    void Promise.all(seiten.map((x) => Promise.all([ladeBild(x.over), ladeBild(x.own)]))).then(
-      (bilder) => {
-        if (!aktuell) return;
-        let unten = 0;
-        bilder.forEach((paar, seite) => {
-          const striche = paar.filter((b): b is HTMLImageElement => !!b);
-          const texte = [
-            ...fremdeTexte(seiten[seite].over, nl ? { ...nl.ziel, seite } : null),
-            ...(eigeneJeSeite[seite] ?? []),
-          ];
-          const bis = (q: Rechteck) =>
-            striche.reduce<number | null>((m, b) => {
-              const v = belegtBis(b, q);
-              return v === null ? m : Math.max(m ?? 0, v);
-            }, null);
-          unten = Math.max(
-            unten,
-            rollenUnterkante(liste, seite, basisMm - ROLLEN_RAND_UNTEN, bis, texte),
-          );
-        });
-        const neu = Math.max(0, Math.ceil(unten + ROLLEN_RAND_UNTEN - basisMm));
-        // Beim Malen bleibt die Höhe, wie sie ist: Die Mal-Ebene rechnet in Anteilen der Höhe, ihr Entwurf und
-        // noch nicht gespeicherte Striche passten sonst nicht mehr. Nach dem Malen wird neu ausgemessen.
-        setZusatzMm((alt) => (bearbeiten && alt !== null ? alt : neu));
-      },
-    );
+    void Promise.all(
+      seiten.map((x) => Promise.all([ladeBild(x.over), ladeBild(x.own, lies)])),
+    ).then((bilder) => {
+      if (!aktuell) return;
+      let unten = 0;
+      bilder.forEach((paar, seite) => {
+        const striche = paar.filter((b): b is HTMLImageElement => !!b);
+        const texte = [
+          ...fremdeTexte(seiten[seite].over, nl ? { ...nl.ziel, seite } : null),
+          ...(eigeneJeSeite[seite] ?? []),
+        ];
+        const bis = (q: Rechteck) =>
+          striche.reduce<number | null>((m, b) => {
+            const v = belegtBis(b, q);
+            return v === null ? m : Math.max(m ?? 0, v);
+          }, null);
+        unten = Math.max(
+          unten,
+          rollenUnterkante(liste, seite, basisMm - ROLLEN_RAND_UNTEN, bis, texte),
+        );
+      });
+      const neu = Math.max(0, Math.ceil(unten + ROLLEN_RAND_UNTEN - basisMm));
+      // Beim Malen bleibt die Höhe, wie sie ist: Die Mal-Ebene rechnet in Anteilen der Höhe, ihr Entwurf und
+      // noch nicht gespeicherte Striche passten sonst nicht mehr. Nach dem Malen wird neu ausgemessen.
+      setZusatzMm((alt) => (bearbeiten && alt !== null ? alt : neu));
+    });
     return () => {
       aktuell = false;
     };
-  }, [liste, seiten, basisMm, syncTick, bearbeiten, eigeneJeSeite, nl]);
+  }, [liste, seiten, basisMm, syncTick, bearbeiten, eigeneJeSeite, nl, lies, imSatz.sig]);
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -781,42 +815,42 @@ function ScrollSeite({
       return;
     }
     let aktuell = true;
-    void Promise.all(seiten.map((x) => Promise.all([ladeBild(x.over), ladeBild(x.own)]))).then(
-      (bilder) => {
-        if (!aktuell) return;
-        const ctx = c.getContext('2d');
-        if (!ctx) return;
-        c.width = src.width;
-        c.height = hoehePx;
-        ctx.drawImage(src, 0, 0);
-        // Dunkles Blatt (OS3): die Striche hell – wie der CSS-Filter auf der Mal-Ebene, gespeichert bleibt die Farbe.
-        anmerkungenZeichnen(ctx, dunkel, (ziel) => {
-          // Erst alle fremden, dann alle eigenen Striche – die eigenen liegen obenauf (wie beim Blättern).
-          for (const ebene of [0, 1] as const) {
-            bilder.forEach((paar, seite) => {
-              const bild = paar[ebene];
-              if (!bild) return;
-              const eigen = ebene === 1;
-              // Beim Malen stehen die eigenen Kerne in der Mal-Ebene – hier nur noch die Lücken.
-              if (liste)
-                stricheAufRolle(
-                  ziel,
-                  bild,
-                  liste,
-                  seite,
-                  c.width,
-                  eigen && bearbeiten ? 'luecke' : undefined,
-                );
-              else if (!(eigen && bearbeiten)) ziel.drawImage(bild, 0, 0);
-            });
-          }
-        });
-      },
-    );
+    void Promise.all(
+      seiten.map((x) => Promise.all([ladeBild(x.over), ladeBild(x.own, lies)])),
+    ).then((bilder) => {
+      if (!aktuell) return;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      c.width = src.width;
+      c.height = hoehePx;
+      ctx.drawImage(src, 0, 0);
+      // Dunkles Blatt (OS3): die Striche hell – wie der CSS-Filter auf der Mal-Ebene, gespeichert bleibt die Farbe.
+      anmerkungenZeichnen(ctx, dunkel, (ziel) => {
+        // Erst alle fremden, dann alle eigenen Striche – die eigenen liegen obenauf (wie beim Blättern).
+        for (const ebene of [0, 1] as const) {
+          bilder.forEach((paar, seite) => {
+            const bild = paar[ebene];
+            if (!bild) return;
+            const eigen = ebene === 1;
+            // Beim Malen stehen die eigenen Kerne in der Mal-Ebene – hier nur noch die Lücken.
+            if (liste)
+              stricheAufRolle(
+                ziel,
+                bild,
+                liste,
+                seite,
+                c.width,
+                eigen && bearbeiten ? 'luecke' : undefined,
+              );
+            else if (!(eigen && bearbeiten)) ziel.drawImage(bild, 0, 0);
+          });
+        }
+      });
+    });
     return () => {
       aktuell = false;
     };
-  }, [nah, src, hoehePx, seiten, liste, syncTick, bearbeiten, dunkel]);
+  }, [nah, src, hoehePx, seiten, liste, syncTick, bearbeiten, dunkel, lies, imSatz.sig]);
 
   const texte = useMemo(
     () =>
@@ -892,6 +926,8 @@ function ScrollSeite({
           onGespeichert={malen.onGespeichert}
           jeSeite={eigeneJeSeite}
           basis={nl?.ziel ?? null}
+          lies={lies}
+          warten={warten}
           teilName={nl ? (teil) => teilNameFor(nl.songId, teil) : undefined}
         />
       )}

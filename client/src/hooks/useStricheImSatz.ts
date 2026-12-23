@@ -17,6 +17,8 @@ type Stand = Map<
  * - `bildFuer(key)`: das Bild, das auf der Seite zu sehen sein soll – `undefined` = das gespeicherte;
  * - `rechnet(praefix)`: solange für die JETZIGE Lage gerechnet wird, darf auf diesen Seiten nicht gemalt werden (sonst
  *   speicherte der erste Strich eine halb umgezogene Seite);
+ * - `bereit(praefix)`: für die jetzige Lage liegt ein Ergebnis vor – auch wenn gerade (nach einem Abgleich) neu
+ *   gerechnet wird. Die Rolle (OSN N7c) startet das Malen erst damit, hält es aber beim Neurechnen offen;
  * - `sig`: ändert sich, wenn ein Ergebnis für eine Lage dazukommt – nicht nach dem Umzug. Wer die sichtbaren Seiten neu
  *   malt, hängt daran; ein Neumalen nach dem Umzug löschte sonst einen Strich mitten im Ziehen.
  *
@@ -92,6 +94,10 @@ export function useStricheImSatz(ziele: readonly StrichZiel[], syncTick: number)
       ziele.some((z) => z.praefix === praefix) && (fuer(praefix)?.laeuft ?? true),
     [ziele, fuer],
   );
+  const bereit = useCallback(
+    (praefix: string) => !ziele.some((z) => z.praefix === praefix) || !!fuer(praefix)?.bilder,
+    [ziele, fuer],
+  );
   // Je Ebene Lage und „rechnet/fertig“ – der Umzug ändert daran nichts (fertig bleibt fertig).
   const sig = useMemo(
     () =>
@@ -103,5 +109,5 @@ export function useStricheImSatz(ziele: readonly StrichZiel[], syncTick: number)
         .join('|'),
     [ziele, fuer],
   );
-  return { bildFuer, rechnet, sig };
+  return { bildFuer, rechnet, bereit, sig };
 }

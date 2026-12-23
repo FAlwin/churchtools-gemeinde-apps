@@ -58,5 +58,17 @@ describe('useStricheImSatz – kein Schatten beim Umrechnen', () => {
     rerender({ t: 1 });
     expect(result.current.bildFuer(P + '0')).toBe('B');
     expect(result.current.rechnet(P)).toBe(true);
+    // Die Rolle hält die Mal-Ebene dabei offen (OSN N7c): ein Ergebnis für diese Lage liegt vor.
+    expect(result.current.bereit(P)).toBe(true);
+  });
+
+  it('bereit erst mit dem ersten Ergebnis für die jetzige Lage', async () => {
+    const z = ziel('neu');
+    const { result } = renderHook(() => useStricheImSatz(z, 0));
+    expect(result.current.bereit(P)).toBe(false);
+    await act(async () => rechnen.offen[0](null));
+    expect(result.current.bereit(P)).toBe(true);
+    // Eine Ebene, die gar nicht gerechnet wird, hält nichts auf.
+    expect(result.current.bereit('anderes_')).toBe(true);
   });
 });

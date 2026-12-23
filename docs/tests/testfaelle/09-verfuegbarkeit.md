@@ -517,7 +517,7 @@ die Mail und verschickt je Person eine eigene.
 4. Ein **freier Platz** im Gesang antippen: **„Wer kann?“** nennt „In der Reihenfolge der Personenliste“; Claras Kürzel steht grau hinter dem
    Namen; wer pausiert, steht unter „Kann nicht / abwesend“ (aufklappen) mit „Pause bis …“.
 5. **⋯ → Teilen → Eine Gruppe → Musik → Personen:** Die Zeilen folgen der Reihenfolge, hinter den Namen steht grau „Begleitung, Leitung“.
-   **Ganzer Plan:** alphabetisch, die Tags stehen trotzdem dahinter. **Je Person:** wie vorher, ohne Tags.
+   **Ganzer Plan:** ebenso, je Dienst. **Je Person:** wie vorher, ohne Tags.
 6. Am **Handy**: das Kürzel am Bild kostet keine Breite, der Name wird nicht abgeschnitten, die Zwischenzeile bricht nicht um.
 
 <details><summary>Technisches</summary>

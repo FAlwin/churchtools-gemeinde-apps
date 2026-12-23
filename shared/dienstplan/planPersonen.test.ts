@@ -299,6 +299,14 @@ describe('„Personen“: Blöcke', () => {
     ]);
   });
 
+  it('die Zeilen stehen wie am Bildschirm in der Reihenfolge der Personenliste', () => {
+    const q = quelle(roh, {
+      personenDaten: daten(stand([11, 12, 13])),
+      personenlisten: new Map([[3, liste({ reihe: [13, 11, 12] })]]),
+    });
+    expect(namen(q)).toEqual(['Dora Probe', 'Berta Beispiel', 'Carl Muster']);
+  });
+
   it('ein Dienst, der im Monat nicht vorgesehen ist, hat dort keinen Block', () => {
     // Auch wer planen darf: Am Bildschirm hat jeder planbare Dienst einen Block, auf dem Blatt nur ein vorgesehener.
     const q = quelle([...roh, termin('2027-02-07', [[6, 11]])], {}, true);

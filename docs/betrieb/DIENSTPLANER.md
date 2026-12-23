@@ -47,9 +47,14 @@
 >   Veranstaltung, Gruppe **und einzelnem Dienst** (unter der Gruppe; gilt für Matrix und „Personen“, in „Personen“ klappt ein
 >   Antippen des Dienstes seinen Block zu), **Fokus** (eine Person im ganzen Plan gelb umranden), **Ansehen und senden** bzw. **Alle verwerfen**, **Erinnern** (Mail an alle, die noch nicht geantwortet haben), **Teilen** = der ganze Plan
 >   oder eine Gruppe als PDF (Reihe „Was“, bei „Eine Gruppe“ dazu die Gruppen; „Wir suchen noch …“ gibt es seit E8-4a nicht mehr) in der Reihe **„Ansicht“**
->   **„Termine“** (Termine × Dienste: je Gruppe eine Tabelle), **„Personen“** (Personen × Termine: eine Tabelle, eine Zeile je Eingeteiltem, alphabetisch, eine Spalte je nicht abgesagtem Termin,
->   hinten die Zahl der Dienste; ab neun Terminen in Blöcken zu je acht) oder **„Je Person“** (je Eingeteiltem ein Abschnitt mit seinen Terminen: Datum, Uhrzeit, Termin, Dienst; beim ganzen Plan
+>   **„Termine“** (Termine × Dienste: je Gruppe eine Tabelle), **„Personen“** (wie die Ansicht „Personen“ am Bildschirm, A4 quer – siehe unten) oder **„Je Person“** (je Eingeteiltem ein Abschnitt mit seinen Terminen: Datum, Uhrzeit, Termin, Dienst; beim ganzen Plan
 >   mit der Gruppe hinter dem Dienst; dazu die Reihe **„Seiten“**: _Seite je Person_ oder _Untereinander_, dann wandert ein Abschnitt, der nicht mehr auf die Seite passt, ganz auf die nächste).
+>   **PDF „Personen“** (E8-5): **jeder Kalendermonat beginnt eine neue Seite**; bei mehr als 12 Terminen im Monat folgen weitere Seiten mit denselben Personen („Teil 1 von 2“).
+>   Je Dienst ein Block (Farbe wie am Bildschirm), **alle Mitglieder** des Dienstes als Zeilen, auch ohne Einsatz; wer im ganzen Monat pausiert oder abwesend und nicht eingeteilt ist, fehlt.
+>   Zellen: der Dienst als farbige Marke mit Haken (zugesagt) oder „?“ (angefragt), Abwesenheiten schraffiert (nie mit Grund), hinten die **Einsätze im Monat**; Gäste als eigene Zeile „Gast“.
+>   Der Schalter **„Abwesenheiten zeigen“** (nur bei „Personen“, anfangs an, wird gemerkt) blendet nur die Schraffur aus. Aufs Blatt kommt nur Gesendetes, keine Entwürfe.
+>   Mitglieder und Abwesenheiten lädt das Fenster selbst (auch wenn „Planen“ in der Matrix steht); klappt das nicht, kommt eine Meldung mit „Erneut versuchen“ statt eines halben Blatts.
+>   Was man nicht sehen darf, steht beim Dienst („Mitglieder nicht sichtbar“, „Abwesenheiten nicht sichtbar“).
 >   Abgesagte Termine fehlen in beiden Personen-Ansichten; gezählt wird wie bei „Auswertung“. Am Handy ein Termin auf einmal.
 > - **Verfügbarkeit** (seit V-3, 26.11.2026): **Eine Werkzeugzeile** (B4/R5) – links der Umschalter **„Abwesenheiten | Zusagen“** (nur, wenn mindestens eine **eigene**
 >   Dienstgruppe nach Zusagen fragt, `fragtZusagen`; sonst gibt es nur Abwesenheiten, ohne Umschalter), in der Mitte der Zeitraum mit ‹ ›, rechts **Filter**, **⋯**
@@ -754,9 +759,8 @@ nennt je Entwurf „Anfrage an …“ bzw. „Direkt zuteilen: …“ und zählt
   stehen als Kürzel unten rechts am Personenbild, unter der Farblegende nennt eine Zeile „Tags:“ die Tags der gezeigten Dienste.
   **„Wer kann?“:** mit gespeicherter Reihenfolge sortiert jeder Abschnitt (und die eine Liste) danach, Überschrift „In der Reihenfolge der
   Personenliste“ statt „Oben: frei und selten dran“; wer pausiert, steht unter „Kann nicht / abwesend“ bzw. am Ende der einen Liste, blass,
-  mit „Pause bis …“; Kürzel grau hinter dem Namen. **PDF „Personen“:** bei „Eine Gruppe“ in der Reihenfolge der Liste, beim ganzen Plan
-  alphabetisch; die Tags mit vollem Namen grau hinter dem Namen, gilt einer nur für einen Teil der gezeigten Dienste der Person, steht der Dienst
-  dahinter; „Je Person“ unverändert. **„Pause wirkt“ (PL-3, 20.11.2026):** Erinnern und Zauberstab nehmen Pausierte aus – siehe unten und bei
+  mit „Pause bis …“; Kürzel grau hinter dem Namen. **PDF „Personen“:** wie am Bildschirm – Reihenfolge der Liste je Dienst, die Tags mit vollem Namen grau hinter
+  dem Namen; „Je Person“ unverändert. **„Pause wirkt“ (PL-3, 20.11.2026):** Erinnern und Zauberstab nehmen Pausierte aus – siehe unten und bei
   „Erinnern“.
 - **Pause wirkt (PL-3, 20.11.2026):** Wer in der Personenliste einer Dienstgruppe pausiert (`pauseAm`, „bis“ einschließlich, ohne „bis“ unbefristet),
   wird **für diese Dienstgruppe** an den Tagen der Pause (a) **nicht erinnert**, (b) vom **Zauberstab nie vorgeschlagen** und (c) steht in „Wer kann?“ unter

@@ -955,11 +955,7 @@ in der Ansicht „Termine“, „Personen“ oder „Je Person“. „Wir suchen
 5. Viele Termine → mehrere Seiten, auf jeder Kopf, Tabellenkopf und „Seite x von y“; ab sechs Spalten quer.
 6. **Herunterladen** → „Dienstplan <Gruppe> TT.MM.-TT.MM.JJJJ.pdf“; **Teilen** → Teilen-Menü.
 7. Unter „Was“ (und der Gruppenzeile) die Reihe **Ansicht**: **Termine** (gewählt; = Termine × Dienste) · **Personen** · **Je Person** – drei kurze Knöpfe, auch bei 375 px Breite
-   in einer Reihe und ohne Überlauf. **Personen** (= Personen × Termine) → eine Tabelle quer über alle gewählten Gruppen: erste Spalte der Name (fett, alphabetisch, nur wer
-   mindestens einen Dienst hat), je Termin eine Spalte „So, 06.12.“ (am selben Tag zwei Termine: „So, 06.12. 18:00“), in der Zelle die Dienste
-   mit Komma, angefragte mit grauem „(angefragt)“, sonst leer; hinten schmal „Dienste“ = Anzahl. Ein abgesagter Termin hat keine Spalte, ein
-   verborgener Name („besetzt“) keine Zeile. Mehr als acht Termine → Blöcke mit dem Zeitraum als Band. Dateiname „Dienstplan Personen …“.
-   Niemand eingeteilt → „In diesem Zeitraum ist niemand eingeteilt.“ Was oder Gruppe wechseln → die Ansicht bleibt (und umgekehrt); Fenster
+   in einer Reihe und ohne Überlauf. **Personen** → siehe TF-ABLAUF-80. Was oder Gruppe wechseln → die Ansicht bleibt (und umgekehrt); Fenster
    neu öffnen → alles ist noch gewählt.
 8. **Je Person** → darunter die Reihe **Seiten**: **Seite je Person** (gewählt) · **Untereinander**; bei „Termine“ und „Personen“ gibt es diese Reihe nicht.
    Das Blatt (hoch): je Eingeteiltem ein graues Band mit dem Namen und rechts „8 Dienste“ (bei einem „1 Dienst“), darunter Datum („So, 06.12.2026“),
@@ -974,8 +970,42 @@ in der Ansicht „Termine“, „Personen“ oder „Je Person“. „Wir suchen
 
 - **Priorität:** normal
 - **Betrifft:** `shared/dienstplan/planBlatt.ts`, `ui/teilen/planBlattPdf.ts`, `ui/teilen/pdfSatz.ts`, `ui/teilen/pdfFenster.tsx`, `ui/teilen/pdfFensterZustand.ts`, `dienstplaner/src/PlanTeilenFenster.tsx`, `dienstplaner/src/Planen.tsx`, `shared/dienstplan/werWieOft.ts`
-- **Automatisiert:** ja – `shared/dienstplan/planBlatt.test.ts` (aus `planAus`: Abschnitte, Namen/angefragt/frei, eine Gruppe, gemerkte Wahl lesen (alte Formen, „Wir suchen noch“ → ganzer Plan), keine leeren Spalten, quer; Personen × Termine: Zeilen, Spalten ohne abgesagte, Uhrzeit bei doppeltem Tag, Zellen, Blöcke ab neun Terminen; Je Person: Abschnitte, Band-Zusatz, Zeilen, Gruppenname nur beim ganzen Plan, Seiten-Felder, Wahl lesen), `ui/teilen/planBlattPdf.test.ts` (Kopf/Fuß je Seite, Tabellenkopf nach Umbruch, Spaltenbreiten, schmale Summenspalte; Je Person: neue Seite, Zusammenhalten, langer Block getrennt), `dienstplaner/src/Planen.teilen.test.tsx` (Knopf, Was-Reihe und Gruppenzeile, gemerkt, alte gemerkte Wahl, ausgeblendete Gruppe, verborgene Namen, Reihe „Ansicht“ gemerkt und beim Wechsel behalten, Je Person mit Reihe „Seiten“); von Hand bleiben Aussehen und Teilen-Menü am Gerät
+- **Automatisiert:** ja – `shared/dienstplan/planBlatt.test.ts` (aus `planAus`: Abschnitte, Namen/angefragt/frei, eine Gruppe, gemerkte Wahl lesen (alte Formen, „Wir suchen noch“ → ganzer Plan), keine leeren Spalten, quer; Je Person: Abschnitte, Band-Zusatz, Zeilen, Gruppenname nur beim ganzen Plan, Seiten-Felder, Wahl lesen), `ui/teilen/planBlattPdf.test.ts` (Kopf/Fuß je Seite, Tabellenkopf nach Umbruch, Spaltenbreiten, schmale Summenspalte; Je Person: neue Seite, Zusammenhalten, langer Block getrennt), `dienstplaner/src/Planen.teilen.test.tsx` (Knopf, Was-Reihe und Gruppenzeile, gemerkt, alte gemerkte Wahl, ausgeblendete Gruppe, verborgene Namen, Reihe „Ansicht“ gemerkt und beim Wechsel behalten, Je Person mit Reihe „Seiten“); von Hand bleiben Aussehen und Teilen-Menü am Gerät
 - **Historie:** E8-2 (05.11.2026, Entwurf `e8-teilen.html`); E8-4b und E8-4c (19.11.2026, Entwurf `e8-4-ansichten.html`)
+
+</details>
+
+### TF-ABLAUF-80 · Plan teilen: „Personen“ wie am Bildschirm
+
+**Das brauchst du:** „Planen“ über zwei Kalendermonate, eine Dienstgruppe mit mehreren Mitgliedern; eines davon im ganzen
+ersten Monat abwesend und nicht eingeteilt, eines nur an einem Termin abwesend; ein Gast; mindestens eine angefragte
+Einteilung. Schreibt nichts in ChurchTools.
+
+**Das muss passieren:** Das PDF sieht aus wie die Ansicht „Personen“, je Monat eine eigene Seite.
+
+1. „Planen“ in der **Matrix** lassen → ⋯ → **Teilen** → Ansicht **Personen**. Kurz „Mitglieder und Abwesenheiten werden
+   geladen …“, dann die Vorschau (quer). Darüber der Schalter **Abwesenheiten zeigen**, an.
+2. **Herunterladen** und ansehen: oben der Monat („Januar 2027“), je Termin Wochentag und Datum fett, darunter Uhrzeit und
+   Titel; je Dienst ein Block „Name · N Personen“ in der Farbe wie am Bildschirm; Haken = zugesagt, „?“ = angefragt, hinten
+   „Einsätze“; unten die Legende.
+3. Der zweite Monat steht auf einer **neuen Seite**. Ein Monat mit mehr als 12 Terminen: zwei Seiten „Teil 1 von 2“ mit
+   denselben Personen, die letzte Spalte heißt „Einsätze im Monat“.
+4. Alle Mitglieder stehen da, auch ohne Einsatz. Wer im ganzen ersten Monat abwesend ist, **fehlt** dort und steht im
+   zweiten wieder da. Wer an einem Termin abwesend ist, ist dort schraffiert – **nirgends steht ein Grund**. Der Gast hat
+   eine Zeile mit „Gast“.
+5. **Abwesenheiten zeigen** aus → keine Schraffur, kein „abwesend“ in der Legende, dieselben Personen wie vorher. Fenster
+   schließen und neu öffnen → der Schalter ist noch aus.
+6. **Eine Gruppe** → Personen: nur die Dienste dieser Gruppe; Reihenfolge wie am Bildschirm (Personenliste).
+7. Demo `?demo=personenfehler`, direkt nach dem Laden öffnen: Meldung mit **Erneut versuchen**, „Teilen“ und
+   „Herunterladen“ sind gesperrt – es entsteht kein Blatt, dem Personen fehlen.
+8. Am Handy: Schalter und Meldung passen in die Breite.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/dienstplan/planPersonen.ts`, `shared/dienstplan/planBlatt.ts`, `ui/teilen/planPersonenPdf.ts`, `dienstplaner/src/PlanTeilenFenster.tsx`, `dienstplaner/src/Planen.tsx`
+- **Automatisiert:** ja – `shared/dienstplan/planPersonen.test.ts`, `ui/teilen/planPersonenPdf.test.ts`, `dienstplaner/src/PlanTeilen.personen.test.tsx`, `dienstplaner/src/Planen.teilen.test.tsx`; von Hand bleiben Aussehen und Teilen-Menü am Gerät
+- **Historie:** E8-5 (23.12.2026, Entwurf `pdf-personen.html`, Variante B)
 
 </details>
 

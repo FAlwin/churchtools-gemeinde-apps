@@ -213,6 +213,7 @@ export function ChordChart({
     mirrorGroups,
     groupKeyOf,
     importFrom,
+    inIhrLayout,
     openSharers,
     openLevels,
   } = useTeamNotesImport({
@@ -544,6 +545,10 @@ export function ChordChart({
     [activeSongIdx, owners, publishedSettings, effSettings],
   );
   const ersteSeiteDesLieds = owners.findIndex((o) => o.songIdx === activeSongIdx);
+  // Zählt die fertig aufgebauten Seiten-Stände – nur für die E2E-Tests (`data-seiten-stand`): Ein Test, der wissen muss,
+  // ob das Blatt nach einer Änderung neu steht, wartet darauf statt auf eine geratene Zeit.
+  const seitenStandZaehler = useRef(0);
+  const seitenStand = useMemo(() => ++seitenStandZaehler.current, [pages]);
   const anmerkungen = useAnmerkungenUebernehmen({
     song,
     ziel: anmerkungsZiel,
@@ -851,9 +856,11 @@ export function ChordChart({
           // Fläche, Papier und Anmerkungs-Filter fürs dunkle Blatt (`ui/design/_variables.scss`) – mit den Seiten
           // umgeschaltet; solange noch keine da sind (erstes Laden), gleich nach der Einstellung, ohne grauen Blitz.
           data-blatt={(pages.length > 0 ? seitenDunkel : blattDunkel) ? 'dunkel' : undefined}
+          data-seiten-stand={seitenStand}
         >
           {songs.length > 0 && scrollModus ? (
             <ScrollDeck
+              onFremdUnlesbar={inIhrLayout}
               pages={pages}
               loading={pagesLoading}
               error={pagesError}
@@ -895,6 +902,7 @@ export function ChordChart({
               festmachenRef={festmachenRef}
               teilNameFor={teilNameFor}
               viewKeyFor={viewKeyFor}
+              onFremdUnlesbar={inIhrLayout}
               previewOwn={viewMode === 'merge'}
               zoomKeyBaseFor={zoomKeyBaseFor}
               pageLabel={pageLabel}
@@ -1007,7 +1015,12 @@ export function ChordChart({
           <ImportPreviewBar
             mode={viewMode}
             onMode={setViewMode}
-            onImport={(m) => void importFrom(m)}
+            onImport={(m) =>
+              void importFrom(m, {
+                ziel: anmerkungsZiel,
+                breite: pages[ersteSeiteDesLieds]?.width ?? null,
+              })
+            }
             onPickOther={openSharers}
             onPickLevel={openLevels}
             onStop={stopViewing}

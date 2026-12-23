@@ -38,7 +38,8 @@ import { usePointerStrokes } from '../hooks/usePointerStrokes';
 import { usePageNavigation } from '../hooks/usePageNavigation';
 import { usePageCanvases } from '../hooks/usePageCanvases';
 import { useStricheImSatz } from '../hooks/useStricheImSatz';
-import type { StrichZiel } from '../utils/stricheImSatz';
+import { ebeneVon, type StrichZiel } from '../utils/stricheImSatz';
+import { ANNO_DRAW_NS } from '@shared/keys/index';
 import { useZoomOrchestration } from '../hooks/useZoomOrchestration';
 import { ZOOM_GRENZEN, type Blatt, type Flaeche } from '../utils/zoomAusschnitt';
 import { useRefPair } from '../hooks/useRefPair';
@@ -75,6 +76,11 @@ interface PageDeckProps {
    * die fremde Ebene SCHREIBGESCHÜTZT statt der eigenen Anmerkungen.
    */
   viewKeyFor?: (page: number) => string | null;
+  /**
+   * Die fremden Striche ließen sich nicht in den jetzigen Satz umrechnen (OSN N7d-2) – wer sie im eigenen Layout zeigt,
+   * schaltet dann zurück in das der anderen Person.
+   */
+  onFremdUnlesbar?: () => void;
   /**
    * Import-Vorschau „Zusammenführen": Während des Ansehens die EIGENE Ebene zusätzlich zeigen
    * (fremde Overlay + eigene übereinander = das Ergebnis des Zusammenführens, live).
@@ -157,6 +163,7 @@ export function PageDeck({
   loadingLabel,
   drawKeyFor,
   viewKeyFor = NO_VIEW,
+  onFremdUnlesbar,
   previewOwn = false,
   zoomKeyBaseFor,
   pageLabel,
@@ -389,10 +396,15 @@ export function PageDeck({
   const strichZielSig = joinKeys(
     Array.from({
       length: Math.max(0, Math.min(pageCount - 1, pageIndex + 3) - Math.max(0, pageIndex - 2) + 1),
-    }).map((_, i) => {
-      const nl = notizLageFor(Math.max(0, pageIndex - 2) + i);
+    }).flatMap((_, i) => {
+      const p = Math.max(0, pageIndex - 2) + i;
+      const nl = notizLageFor(p);
       const eigen = nl?.praefixe.find((x) => x.eigeneEbene);
-      return nl && eigen ? `${eigen.praefix}\u0001${nl.ziel.lage}` : null;
+      const fremd = nl ? ebeneVon(overlayKeyFor(p)) : null;
+      return [
+        nl && eigen ? `${eigen.praefix}\u0001${nl.ziel.lage}` : null,
+        nl && fremd ? `${fremd}\u0001${nl.ziel.lage}` : null,
+      ];
     }),
   );
   // Satzplan und Stempel bleiben je Lage gleich; die Signatur hält die Liste stabil.
@@ -400,9 +412,15 @@ export function PageDeck({
     const out: StrichZiel[] = [];
     for (let p = Math.max(0, pageIndex - 2); p <= Math.min(pageCount - 1, pageIndex + 3); p++) {
       const nl = notizLageFor(p);
-      const eigen = nl?.praefixe.find((x) => x.eigeneEbene);
-      if (nl && eigen && !out.some((z) => z.praefix === eigen.praefix))
-        out.push({ praefix: eigen.praefix, satz: nl.ziel.satz, lage: nl.ziel.lage });
+      if (!nl) continue;
+      // Die eigene Ebene und – beim Ansehen – die fremde (OSN N7d-2): auch sie steht im jetzigen Satz, nur gelesen.
+      const praefixe = [
+        nl.praefixe.find((x) => x.eigeneEbene)?.praefix,
+        ebeneVon(overlayKeyFor(p)),
+      ];
+      for (const praefix of praefixe)
+        if (praefix && !out.some((z) => z.praefix === praefix))
+          out.push({ praefix, satz: nl.ziel.satz, lage: nl.ziel.lage });
     }
     return out;
     // Die Signatur trägt Präfix und Lage aller Seiten – mehr lesen wir hier nicht.
@@ -415,6 +433,13 @@ export function PageDeck({
     return eigen ? imSatz.rechnet(eigen.praefix) : false;
   });
   const malModus = drawMode && !malenGesperrt;
+  const fremdUnlesbar = strichZiele.some(
+    (z) => !z.praefix.startsWith(ANNO_DRAW_NS) && imSatz.unlesbar(z.praefix),
+  );
+  const fremdUnlesbarRef = useLatestRef(onFremdUnlesbar);
+  useEffect(() => {
+    if (fremdUnlesbar) fremdUnlesbarRef.current?.();
+  }, [fremdUnlesbar, fremdUnlesbarRef]);
 
   const { strokeDown, strokeMove, strokeUp } = usePointerStrokes({
     annoRefs,

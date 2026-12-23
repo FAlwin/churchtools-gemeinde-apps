@@ -41,6 +41,7 @@ const kollege = {
   versionKey: 'original',
   lyr: false,
   arrangementId: 45,
+  eigenesLayout: false,
 };
 type Props = Parameters<typeof useSeitenSchluessel>[0];
 const mit = (over: Partial<Props> = {}) =>

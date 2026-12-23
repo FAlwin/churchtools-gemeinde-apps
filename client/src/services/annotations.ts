@@ -390,7 +390,9 @@ export async function anmerkungenKopieren(
     if (umgesetzt) {
       striche = umgesetzt.striche.get(nach) ?? null;
       // Verankerte Notizen zeigt das Blatt schon in beiden Ansichten (N3a) – kopiert stünden sie doppelt.
-      texte = ihreTexte.filter((t) => !t.anker).map((t) => ({ ...t, id: neueId++ }));
+      texte = ihreTexte
+        .filter((t) => umgesetzt.verankerteMit || !t.anker)
+        .map((t) => ({ ...t, id: neueId++ }));
     } else {
       const ihreStriche = von ? localStorage.getItem(von) : null;
       striche = ihreStriche;
@@ -444,6 +446,11 @@ export interface Umgesetzt {
    * „diese Seiten“ gibt es dann nicht mehr.
    */
   blatt: readonly string[];
+  /**
+   * Auch verankerte Text-Notizen kopieren (Team-Notizen, OSN N7d-2). Aus der eigenen anderen Ansicht nicht: Die zeigt
+   * das Blatt schon (N3a). Aus einer fremden Ebene gingen sie sonst still verloren.
+   */
+  verankerteMit?: boolean;
 }
 
 /** Wie eine Seite vor dem Kopieren aussah – roh, samt Lage, damit „Rückgängig“ nichts zu Altbestand macht. */

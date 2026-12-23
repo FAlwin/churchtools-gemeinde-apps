@@ -27,6 +27,12 @@ export interface StrichZiel {
   lage: string;
 }
 
+/** Der Präfix der Ebene zu einem Seitenschlüssel (`…_<seite>` → `…_`) – `null` ohne Schlüssel oder Seitenzahl. */
+export function ebeneVon(key: string | null): string | null {
+  const m = key ? /^(.*\D)\d+$/.exec(key) : null;
+  return m ? m[1] : null;
+}
+
 /** Die Seiten, unter denen in einer Ebene Striche gespeichert sind – gefunden am Präfix, nicht an der Seitenzahl. */
 export function strichSeitenDer(
   praefix: string,

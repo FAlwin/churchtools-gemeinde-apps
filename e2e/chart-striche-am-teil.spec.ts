@@ -55,13 +55,16 @@ interface Strich {
  * Alle Striche einer Seite, von oben nach unten – je ein Band aus deckenden Zeilen (Lücke > 3 Bildpunkte trennt). So
  * wird ein Strich gefunden, wo immer er steht: Seit N7b wandert er mit seinem Wort auch waagerecht.
  */
-async function striche(page: Page, sichtbar = false, key = SEITE): Promise<Strich[]> {
+async function striche(page: Page, sichtbar = false, key = SEITE, ebene = 1): Promise<Strich[]> {
   return page.evaluate(
-    async ({ key, sichtbar }) => {
+    async ({ key, sichtbar, ebene }) => {
       const c = document.createElement('canvas');
       const ctx = c.getContext('2d')!;
       if (sichtbar) {
-        const el = document.querySelectorAll<HTMLCanvasElement>('canvas[class*="annoCanvas"]')[1];
+        // Je Seite zwei Leinwände: [0] die angesehene fremde Ebene, [1] die eigene.
+        const el = document.querySelectorAll<HTMLCanvasElement>('canvas[class*="annoCanvas"]')[
+          ebene
+        ];
         if (!el) return [];
         c.width = el.width;
         c.height = el.height;
@@ -110,8 +113,38 @@ async function striche(page: Page, sichtbar = false, key = SEITE): Promise<Stric
       schliessen();
       return out;
     },
-    { key, sichtbar },
+    { key, sichtbar, ebene },
   );
+}
+
+/**
+ * Wo auf der Seite Text steht: die Mitten der ersten Zeilen des Blatts (dunkle Bänder der Seiten-Leinwand), als Anteil.
+ * Daran ist zu sehen, in welchem Satz das Blatt gerade steht.
+ */
+async function zeilenProfil(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const el = document.querySelector<HTMLCanvasElement>('canvas[class*="contentCanvas"]');
+    if (!el) return [];
+    const d = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data;
+    const out: number[] = [];
+    let y0 = -1;
+    for (let y = 0; y < el.height && out.length < 6; y++) {
+      let dunkel = false;
+      for (let x = 0; x < el.width; x += 2) {
+        const i = (y * el.width + x) * 4;
+        if (d[i] + d[i + 1] + d[i + 2] < 200) {
+          dunkel = true;
+          break;
+        }
+      }
+      if (dunkel && y0 < 0) y0 = y;
+      if (!dunkel && y0 >= 0) {
+        out.push(Math.round(((y0 + y) / 2 / el.height) * 1000) / 1000);
+        y0 = -1;
+      }
+    }
+    return out;
+  });
 }
 
 /** Alles, was im Gerät zu den Anmerkungen gehört – zum Vergleich „hat das Anzeigen etwas geschrieben?“. */
@@ -309,5 +342,94 @@ test.describe('Anmerkungen übernehmen (Nur Text ↔ Akkorde & Text)', () => {
     expect(nachher.y).toBeLessThan(vorher.y - 0.01);
     // Die Quelle bleibt unverändert.
     expect(await striche(page)).toEqual([vorher]);
+  });
+});
+
+/**
+ * **Team-Notizen im eigenen Layout** (OSN N7d-2, Entscheidung 4). Annas Strich wurde bei Schrift 20 gemalt, man selbst
+ * liest bei 28. Hat jede ihrer Seiten mit Strichen eine Lage, steht er im eigenen Layout an seinem Teil – sonst bleibt
+ * ihr Layout, und er steht, wo sie ihn gemalt hat. Angesehen wird nur: Im Gerät entsteht nichts Eigenes.
+ */
+test.describe('Team-Notizen ansehen', () => {
+  test.use({ viewport: { width: 390, height: 760 } });
+  const BASIS = 'song999001_a999001_voriginal_0';
+
+  /** Einen Strich malen (wie Anna), Bild und Lage holen, die eigenen Anmerkungen wieder leeren. */
+  async function annasStrich(page: Page) {
+    await vorbereiten(page);
+    await oeffneWerkzeug(page, 'Anmerken');
+    const anno = page.locator('canvas[class*="annoCanvas"]').nth(1);
+    await expect(anno).toBeVisible({ timeout: 30_000 });
+    const b = (await anno.boundingBox())!;
+    const y = b.y + b.height * 0.255;
+    await zug(page, [
+      [b.x + b.width * 0.25, y],
+      [b.x + b.width * 0.35, y],
+    ]);
+    await expect.poll(async () => (await striche(page)).length).toBe(1);
+    const [vorher] = await striche(page);
+    const profil = await zeilenProfil(page);
+    const daten = await page.evaluate(
+      ([s, l]) => {
+        const out = { strokes: localStorage.getItem(s)!, lage: localStorage.getItem(l)! };
+        for (const k of Object.keys(localStorage))
+          if (k.startsWith('worship_doc')) localStorage.removeItem(k);
+        return out;
+      },
+      [SEITE, LAGE],
+    );
+    return { vorher, profil, ...daten };
+  }
+
+  async function ansehen(page: Page, seite: object) {
+    await page.route('**/api/annotations/sharers*', (r) =>
+      r.fulfill({ json: [{ id: 5, name: 'Anna', songs: [999001] }] }),
+    );
+    await page.route('**/api/annotations/of/5*', (r) => r.fulfill({ json: { [BASIS]: seite } }));
+    await page.route('**/api/settings/of/5*', (r) =>
+      r.fulfill({ json: { worship_fs_999001: '20' } }),
+    );
+    await page.evaluate((k) => localStorage.setItem(k, '28'), SCHRIFT);
+    await page.goto('/?demo=chart&team=1');
+    await blattDa(page);
+    await page.getByRole('button', { name: 'Notizen von …' }).click();
+    await page.getByRole('button', { name: /Anna/ }).click();
+    // Das Ansehen baut das Blatt einmal neu – im eigenen Layout mit den eigenen Maßen, sonst mit ihren. Darauf warten,
+    // statt auf eine geratene Zeit.
+    const stand = page.locator('[data-seiten-stand]');
+    const vorher = await stand.getAttribute('data-seiten-stand');
+    await page
+      .getByRole('button', { name: /Original/ })
+      .first()
+      .click();
+    await expect(stand).not.toHaveAttribute('data-seiten-stand', vorher!, { timeout: 15_000 });
+    await expect
+      .poll(async () => (await striche(page, true, SEITE, 0)).length, { timeout: 10_000 })
+      .toBe(1);
+  }
+
+  test('alle Striche mit Lage: im eigenen Layout an ihrem Teil, nichts gespeichert', async ({
+    page,
+  }) => {
+    const { vorher, profil, strokes, lage } = await annasStrich(page);
+    await ansehen(page, { strokes, texts: [], strichLage: JSON.parse(lage) as object });
+    // Das Blatt steht im eigenen Satz (Schrift 28), nicht in ihrem.
+    expect(await zeilenProfil(page)).not.toEqual(profil);
+    const [angezeigt] = await striche(page, true, SEITE, 0);
+    expect(angezeigt.y).toBeGreaterThan(vorher.y + 0.01);
+    expect((angezeigt.x1 - angezeigt.x0) / (vorher.x1 - vorher.x0)).toBeGreaterThan(1.25);
+    expect(await anmerkungenImGeraet(page)).toEqual({});
+  });
+
+  test('ein Strich ohne Lage: ihr Layout, der Strich steht, wo sie ihn gemalt hat', async ({
+    page,
+  }) => {
+    const { vorher, profil, strokes } = await annasStrich(page);
+    await ansehen(page, { strokes, texts: [] });
+    // Das Blatt steht in ihrem Satz (Schrift 20).
+    await expect.poll(() => zeilenProfil(page), { timeout: 10_000 }).toEqual(profil);
+    const [angezeigt] = await striche(page, true, SEITE, 0);
+    expect(Math.abs(angezeigt.y - vorher.y)).toBeLessThan(0.005);
+    expect(Math.abs(angezeigt.x0 - vorher.x0)).toBeLessThan(0.005);
   });
 });

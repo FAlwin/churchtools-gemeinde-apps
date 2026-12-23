@@ -65,6 +65,8 @@ import styles from './ScrollDeck.module.scss';
 interface ScrollDeckProps {
   /** Die fremden Striche ließen sich nicht umrechnen (OSN N7d-2) – wie beim Blättern (`PageDeck`). */
   onFremdUnlesbar?: () => void;
+  /** Die fremden Striche umrechnen – nur im eigenen Layout (OSN N7d-2, wie `PageDeck`). */
+  fremdUmrechnen?: boolean;
   /** Dieselben fertig gerenderten Seiten wie beim Blättern. */
   pages: HTMLCanvasElement[];
   loading: boolean;
@@ -141,6 +143,7 @@ const OHNE_TEILNAMEN = (): string | null => null;
  */
 export function ScrollDeck({
   onFremdUnlesbar,
+  fremdUmrechnen = false,
   pages,
   loading,
   error,
@@ -505,6 +508,7 @@ export function ScrollDeck({
                 teilNameFor={teilNameFor}
                 dunkel={dunkel}
                 onFremdUnlesbar={onFremdUnlesbar}
+                fremdUmrechnen={fremdUmrechnen}
                 syncTick={syncTick + gespeichert}
                 gedimmt={!!malen && p !== malSeite}
                 onAktivieren={malen && p !== malSeite ? () => setMalSeite(p) : undefined}
@@ -592,6 +596,7 @@ interface ScrollSeiteProps {
   teilNameFor: (songId: number, teil: number) => string | null;
   dunkel: boolean;
   onFremdUnlesbar?: () => void;
+  fremdUmrechnen: boolean;
   syncTick: number;
   /** Beim Malen: nicht die Mal-Seite – abgeblendet, ein Tipp macht sie zur Mal-Seite. */
   gedimmt?: boolean;
@@ -670,6 +675,7 @@ function ScrollSeite({
   teilNameFor,
   dunkel,
   onFremdUnlesbar,
+  fremdUmrechnen,
   syncTick,
   seitenRef,
   malen,
@@ -701,7 +707,7 @@ function ScrollSeite({
   // ── Striche am Teil (OSN N7c): die eigenen Striche der A4-Seiten im jetzigen A4-Satz – wie beim Blättern ──
   const eigenPraefix = notizLage?.praefixe.find((x) => x.eigeneEbene)?.praefix ?? null;
   // Beim Ansehen auch die fremde Ebene (OSN N7d-2) – nur gelesen, im selben A4-Satz.
-  const fremdPraefix = ebeneVon(seiten[0]?.over ?? null);
+  const fremdPraefix = fremdUmrechnen ? ebeneVon(seiten[0]?.over ?? null) : null;
   const strichZiele = useMemo(
     (): StrichZiel[] =>
       nl

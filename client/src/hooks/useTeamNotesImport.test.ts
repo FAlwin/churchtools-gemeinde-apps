@@ -37,9 +37,10 @@ vi.mock('../utils/strokes', () => ({
   stricheEinpassen: vi.fn(),
 }));
 
-const insBlatt = vi.hoisted(() => ({ fn: vi.fn() }));
+const insBlatt = vi.hoisted(() => ({ fn: vi.fn(), roh: vi.fn() }));
 vi.mock('../utils/insBlatt', () => ({
   insBlattUmsetzen: (...a: unknown[]) => insBlatt.fn(...a) as unknown,
+  insBlattRoh: (...a: unknown[]) => insBlatt.roh(...a) as unknown,
 }));
 
 const { useTeamNotesImport } = await import('./useTeamNotesImport');
@@ -457,5 +458,42 @@ describe('useTeamNotesImport – im eigenen Layout (OSN N7d-2)', () => {
     });
     expect(insBlatt.fn).not.toHaveBeenCalled();
     expect(localStorage.getItem('worship_cols_12_original')).toBe('2');
+  });
+
+  it('ihr Layout, Blatt passt: über insBlattRoh mit der Lage des Blatts – und ihre Ansicht wie bisher', async () => {
+    localStorage.setItem(`${FREMD}0`, 'data:alt');
+    insBlatt.roh.mockResolvedValue(umgesetzt());
+    const { result } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    await act(async () => {
+      await result.current.importFrom('merge', { ziel: ZIEL, breite: 800 });
+    });
+    expect(insBlatt.roh).toHaveBeenCalledWith(FREMD, ZIEL, 800);
+    expect(insBlatt.fn).not.toHaveBeenCalled();
+    // Zusammengeführt wird mit ihrem Bild aus `insBlattRoh`.
+    expect(mergeStrokes.mock.calls.flat()).toContain('data:umgesetzt');
+    expect(localStorage.getItem(EIGEN + '0')).toBe('data:vereint');
+    expect(localStorage.getItem('worship_doclage_song12_a45_voriginal_0')).not.toBeNull();
+    expect(localStorage.getItem('worship_cols_12_original')).toBe('2');
+  });
+
+  it('ihr Layout, Speichern scheitert: keine Einstellung umgestellt', async () => {
+    localStorage.setItem(`${FREMD}0`, 'data:alt');
+    insBlatt.roh.mockResolvedValue(umgesetzt([{ key: EIGEN + '1', bild: 'data:x', lage: null }]));
+    const echt = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (k === EIGEN + '1') throw new Error('voll');
+      echt.call(this, k, v);
+    });
+    const { result, args } = starteMitArr();
+    await anseheStufe(result, 12, 'original', false, 45);
+    await act(async () => {
+      await result.current.importFrom('merge', { ziel: ZIEL, breite: 800 });
+    });
+    expect(args.showToast).toHaveBeenCalledWith(
+      'Speichern hat nicht geklappt – nichts übernommen.',
+    );
+    expect(localStorage.getItem('worship_cols_12_original')).toBeNull();
+    expect(result.current.viewing).not.toBeNull();
   });
 });

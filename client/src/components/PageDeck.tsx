@@ -82,6 +82,12 @@ interface PageDeckProps {
    */
   onFremdUnlesbar?: () => void;
   /**
+   * Die fremden Striche in den jetzigen Satz umrechnen (OSN N7d-2) – NUR im eigenen Layout. Im Layout der anderen Person
+   * stehen sie, wie sie gespeichert sind: Dort ist der Satz ihrer, oder sie haben Striche ohne Lage bzw. ein anderes
+   * Arrangement, und ein Umrechnen setzte sie in einen anderen Text.
+   */
+  fremdUmrechnen?: boolean;
+  /**
    * Import-Vorschau „Zusammenführen": Während des Ansehens die EIGENE Ebene zusätzlich zeigen
    * (fremde Overlay + eigene übereinander = das Ergebnis des Zusammenführens, live).
    */
@@ -164,6 +170,7 @@ export function PageDeck({
   drawKeyFor,
   viewKeyFor = NO_VIEW,
   onFremdUnlesbar,
+  fremdUmrechnen = false,
   previewOwn = false,
   zoomKeyBaseFor,
   pageLabel,
@@ -400,7 +407,7 @@ export function PageDeck({
       const p = Math.max(0, pageIndex - 2) + i;
       const nl = notizLageFor(p);
       const eigen = nl?.praefixe.find((x) => x.eigeneEbene);
-      const fremd = nl ? ebeneVon(overlayKeyFor(p)) : null;
+      const fremd = nl && fremdUmrechnen ? ebeneVon(overlayKeyFor(p)) : null;
       return [
         nl && eigen ? `${eigen.praefix}\u0001${nl.ziel.lage}` : null,
         nl && fremd ? `${fremd}\u0001${nl.ziel.lage}` : null,
@@ -416,7 +423,7 @@ export function PageDeck({
       // Die eigene Ebene und – beim Ansehen – die fremde (OSN N7d-2): auch sie steht im jetzigen Satz, nur gelesen.
       const praefixe = [
         nl.praefixe.find((x) => x.eigeneEbene)?.praefix,
-        ebeneVon(overlayKeyFor(p)),
+        fremdUmrechnen ? ebeneVon(overlayKeyFor(p)) : null,
       ];
       for (const praefix of praefixe)
         if (praefix && !out.some((z) => z.praefix === praefix))

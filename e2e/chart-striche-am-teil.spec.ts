@@ -355,13 +355,13 @@ test.describe('Team-Notizen ansehen', () => {
   const BASIS = 'song999001_a999001_voriginal_0';
 
   /** Einen Strich malen (wie Anna), Bild und Lage holen, die eigenen Anmerkungen wieder leeren. */
-  async function annasStrich(page: Page) {
+  async function annasStrich(page: Page, hoehe = 0.255) {
     await vorbereiten(page);
     await oeffneWerkzeug(page, 'Anmerken');
     const anno = page.locator('canvas[class*="annoCanvas"]').nth(1);
     await expect(anno).toBeVisible({ timeout: 30_000 });
     const b = (await anno.boundingBox())!;
-    const y = b.y + b.height * 0.255;
+    const y = b.y + b.height * hoehe;
     await zug(page, [
       [b.x + b.width * 0.25, y],
       [b.x + b.width * 0.35, y],
@@ -381,17 +381,23 @@ test.describe('Team-Notizen ansehen', () => {
     return { vorher, profil, ...daten };
   }
 
-  async function ansehen(page: Page, seite: object) {
+  async function ansehen(page: Page, seite: object, o: { schrift?: string; rolle?: boolean } = {}) {
     await page.route('**/api/annotations/sharers*', (r) =>
       r.fulfill({ json: [{ id: 5, name: 'Anna', songs: [999001] }] }),
     );
     await page.route('**/api/annotations/of/5*', (r) => r.fulfill({ json: { [BASIS]: seite } }));
     await page.route('**/api/settings/of/5*', (r) =>
-      r.fulfill({ json: { worship_fs_999001: '20' } }),
+      r.fulfill({ json: { worship_fs_999001: o.schrift ?? '20' } }),
     );
-    await page.evaluate((k) => localStorage.setItem(k, '28'), SCHRIFT);
+    await page.evaluate(
+      ([k, rolle]) => {
+        localStorage.setItem(k, '28');
+        if (rolle) localStorage.setItem('worship:liedansicht', 'scrollen');
+      },
+      [SCHRIFT, o.rolle ? '1' : ''] as const,
+    );
     await page.goto('/?demo=chart&team=1');
-    await blattDa(page);
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Notizen von …' }).click();
     await page.getByRole('button', { name: /Anna/ }).click();
     // Das Ansehen baut das Blatt einmal neu – im eigenen Layout mit den eigenen Maßen, sonst mit ihren. Darauf warten,
@@ -403,12 +409,32 @@ test.describe('Team-Notizen ansehen', () => {
       .first()
       .click();
     await expect(stand).not.toHaveAttribute('data-seiten-stand', vorher!, { timeout: 15_000 });
-    await expect
-      .poll(async () => (await striche(page, true, SEITE, 0)).length, { timeout: 10_000 })
-      .toBe(1);
+    if (!o.rolle)
+      await expect
+        .poll(async () => (await striche(page, true, SEITE, 0)).length, { timeout: 10_000 })
+        .toBe(1);
   }
 
-  test('alle Striche mit Lage: im eigenen Layout an ihrem Teil, nichts gespeichert', async ({
+  /** Die roten Zeilen auf der Rolle (wie `chart-lasso`), als Anteil der Rollenhöhe. */
+  async function rotAufDerRolle(page: Page): Promise<number[]> {
+    return page.getByTestId('scroll-deck').evaluate((el) => {
+      const c = el.querySelector('canvas');
+      if (!c) return [];
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      const zeilen: number[] = [];
+      for (let y = 0; y < c.height; y++)
+        for (let x = 0; x < c.width; x += 2) {
+          const i = (y * c.width + x) * 4;
+          if (d[i] > 180 && d[i + 1] < 90 && d[i + 2] < 90) {
+            zeilen.push(Math.round((y / c.height) * 1000) / 1000);
+            break;
+          }
+        }
+      return zeilen;
+    });
+  }
+
+  test('alle Striche mit Lage: im eigenen Layout an ihrem Teil, nichts gespeichert – Übernehmen behält die eigene Ansicht', async ({
     page,
   }) => {
     const { vorher, profil, strokes, lage } = await annasStrich(page);
@@ -419,6 +445,16 @@ test.describe('Team-Notizen ansehen', () => {
     expect(angezeigt.y).toBeGreaterThan(vorher.y + 0.01);
     expect((angezeigt.x1 - angezeigt.x0) / (vorher.x1 - vorher.x0)).toBeGreaterThan(1.25);
     expect(await anmerkungenImGeraet(page)).toEqual({});
+
+    // Übernehmen (Ersetzen): ihr Strich steht bei einem selbst, wo er eben zu sehen war, mit Lage; die Schrift bleibt 28.
+    await page.getByRole('button', { name: 'Ersetzen', exact: true }).click();
+    await page.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+    await expect.poll(async () => (await striche(page)).length, { timeout: 10_000 }).toBe(1);
+    const [gespeichert] = await striche(page);
+    expect(Math.abs(gespeichert.y - angezeigt.y)).toBeLessThan(0.005);
+    expect(Math.abs(gespeichert.x0 - angezeigt.x0)).toBeLessThan(0.005);
+    expect(await page.evaluate((k) => localStorage.getItem(k), LAGE)).not.toBeNull();
+    expect(await page.evaluate((k) => localStorage.getItem(k), SCHRIFT)).toBe('28');
   });
 
   test('ein Strich ohne Lage: ihr Layout, der Strich steht, wo sie ihn gemalt hat', async ({
@@ -431,5 +467,63 @@ test.describe('Team-Notizen ansehen', () => {
     const [angezeigt] = await striche(page, true, SEITE, 0);
     expect(Math.abs(angezeigt.y - vorher.y)).toBeLessThan(0.005);
     expect(Math.abs(angezeigt.x0 - vorher.x0)).toBeLessThan(0.005);
+  });
+
+  test('Strich mit Lage, aber ein Text ohne Anker: ihr Layout – der Strich wird dort nicht umgerechnet', async ({
+    page,
+  }) => {
+    // Sie liest inzwischen bei 24, gemalt hat sie bei 20. In ihrem Layout steht der Strich, wie er gespeichert ist.
+    const { vorher, strokes, lage } = await annasStrich(page);
+    await ansehen(
+      page,
+      {
+        strokes,
+        texts: [{ id: 1, text: 'frei', fx: 0.5, fy: 0.6 }],
+        strichLage: JSON.parse(lage) as object,
+      },
+      { schrift: '24' },
+    );
+    const [angezeigt] = await striche(page, true, SEITE, 0);
+    expect(Math.abs(angezeigt.y - vorher.y)).toBeLessThan(0.005);
+    expect(Math.abs(angezeigt.x0 - vorher.x0)).toBeLessThan(0.005);
+  });
+
+  test('Rolle: im eigenen Layout steht ihr Strich, wo ein eigener mit derselben Lage stünde', async ({
+    page,
+  }) => {
+    // Weiter unten im Blatt: Dort steht ein Strich auf der Rolle mit Lage anders als ohne (gemessen) – oben im ersten
+    // Teil fallen beide zusammen, die Probe wäre ohne Aussage.
+    const { strokes, lage } = await annasStrich(page, 0.45);
+    // Vergleich: derselbe Strich als EIGENER, Rolle bei Schrift 28.
+    await page.evaluate(
+      ([s, l, b, lg, k]) => {
+        localStorage.setItem(s, b);
+        localStorage.setItem(l, lg);
+        localStorage.setItem(k, '28');
+        localStorage.setItem('worship:liedansicht', 'scrollen');
+      },
+      [SEITE, LAGE, strokes, lage, SCHRIFT] as const,
+    );
+    await page.goto('/?demo=chart');
+    await expect
+      .poll(async () => (await rotAufDerRolle(page)).length, { timeout: 15_000 })
+      .toBeGreaterThan(0);
+    const eigen = await rotAufDerRolle(page);
+    await page.evaluate(() => {
+      for (const k of Object.keys(localStorage))
+        if (k.startsWith('worship_doc')) localStorage.removeItem(k);
+    });
+
+    await ansehen(
+      page,
+      { strokes, texts: [], strichLage: JSON.parse(lage) as object },
+      { rolle: true },
+    );
+    await expect
+      .poll(async () => (await rotAufDerRolle(page)).length, { timeout: 15_000 })
+      .toBeGreaterThan(0);
+    const fremd = await rotAufDerRolle(page);
+    expect(Math.abs(fremd[0] - eigen[0])).toBeLessThan(0.004);
+    expect(Math.abs(fremd[fremd.length - 1] - eigen[eigen.length - 1])).toBeLessThan(0.004);
   });
 });

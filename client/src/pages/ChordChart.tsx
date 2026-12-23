@@ -545,6 +545,18 @@ export function ChordChart({
     [activeSongIdx, owners, publishedSettings, effSettings],
   );
   const ersteSeiteDesLieds = owners.findIndex((o) => o.songIdx === activeSongIdx);
+  /**
+   * Das Blatt des ANGESEHENEN Lieds (Team-Notizen, OSN N7d-2) – nicht des aktiven: Im Querformat oder nach dem
+   * Weiterblättern kann ein anderes Lied aktiv sein, übernommen wird aber in das angesehene.
+   */
+  const blattDesAngesehenen = () => {
+    const erste = owners.findIndex((o) => o.songId === viewing?.songId && o.kind === 'chord');
+    if (erste < 0) return { ziel: null, breite: null };
+    return {
+      ziel: anmerkungsZielFuer(owners[erste].songIdx, owners, publishedSettings, effSettings),
+      breite: pages[erste]?.width ?? null,
+    };
+  };
   // Zählt die fertig aufgebauten Seiten-Stände – nur für die E2E-Tests (`data-seiten-stand`): Ein Test, der wissen muss,
   // ob das Blatt nach einer Änderung neu steht, wartet darauf statt auf eine geratene Zeit.
   const seitenStandZaehler = useRef(0);
@@ -861,6 +873,7 @@ export function ChordChart({
           {songs.length > 0 && scrollModus ? (
             <ScrollDeck
               onFremdUnlesbar={inIhrLayout}
+              fremdUmrechnen={!!viewing?.eigenesLayout}
               pages={pages}
               loading={pagesLoading}
               error={pagesError}
@@ -903,6 +916,7 @@ export function ChordChart({
               teilNameFor={teilNameFor}
               viewKeyFor={viewKeyFor}
               onFremdUnlesbar={inIhrLayout}
+              fremdUmrechnen={!!viewing?.eigenesLayout}
               previewOwn={viewMode === 'merge'}
               zoomKeyBaseFor={zoomKeyBaseFor}
               pageLabel={pageLabel}
@@ -1015,12 +1029,7 @@ export function ChordChart({
           <ImportPreviewBar
             mode={viewMode}
             onMode={setViewMode}
-            onImport={(m) =>
-              void importFrom(m, {
-                ziel: anmerkungsZiel,
-                breite: pages[ersteSeiteDesLieds]?.width ?? null,
-              })
-            }
+            onImport={(m) => void importFrom(m, blattDesAngesehenen())}
             onPickOther={openSharers}
             onPickLevel={openLevels}
             onStop={stopViewing}

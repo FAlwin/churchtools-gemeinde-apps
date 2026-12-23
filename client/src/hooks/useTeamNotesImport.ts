@@ -18,7 +18,7 @@ import {
   DEFAULT_SETTINGS,
 } from '../utils/chartSettings';
 import { eigenesLayoutMoeglich } from '../utils/fremdesLayout';
-import { insBlattUmsetzen } from '../utils/insBlatt';
+import { insBlattRoh, insBlattUmsetzen } from '../utils/insBlatt';
 import type { AnmerkungsZiel } from '../utils/anmerkungenUebernehmen';
 import { ANNO_DRAW_NS } from '@shared/keys/index';
 import { levelsUnderNamespace, levelKeyOf, OWN_DRAW_PREFIX } from '../utils/annotationKeys';
@@ -213,14 +213,34 @@ export function useTeamNotesImport({
      * Kopiert wird über `anmerkungenKopieren` – dieselbe Stelle wie „Anmerkungen übernehmen“ (21.12.2026); bis dahin
      * stand die Schleife hier von Hand. Ohne Blattmaß: Die Ansicht der Person wird mit übernommen, die Seiten sind
      * also dieselben, nichts ist umzurechnen.
+     *
+     * Passt das gezeigte Blatt (OSN N7d-2), geht es über `insBlattRoh`: Ihre Striche bleiben, wie sie sind, die eigenen
+     * kommen so, wie das Blatt sie zeigt, und alles wird mit der Lage des Blatts gespeichert – sonst sprängen eigene
+     * Striche aus einem anderen Satz beim Zusammenführen an die gemalte Stelle und verlören ihre Lage.
      */
-    await anmerkungenKopieren(
+    const passend = passendesBlatt(blatt);
+    const roh = passend
+      ? await insBlattRoh(
+          VIEW_NS + levelPrefix(songId, level.versionKey, level.lyr, level.arrangementId),
+          passend.ziel,
+          passend.breite,
+        )
+      : null;
+    const ergebnis = await anmerkungenKopieren(
       level.pages.map((page) => {
         const base = songPageKey(songId, level.versionKey, level.lyr, page, level.arrangementId);
         return { von: VIEW_NS + base, nach: OWN_DRAW_PREFIX + base };
       }),
       mode === 'merge' ? 'dazu' : 'ersetzen',
+      undefined,
+      undefined,
+      roh?.umgesetzt,
     );
+    if (ergebnis.fehler) {
+      setSyncTick((t) => t + 1);
+      showToast('Speichern hat nicht geklappt – nichts übernommen.');
+      return;
+    }
     // Ziel-Ebene = die angesehene Ebene; DIESE Ansicht wird danach angezeigt.
     const vs = viewSettings[songId];
     const pVersion = viewing.versionKey;
@@ -278,6 +298,25 @@ export function useTeamNotesImport({
   }
 
   /**
+   * Das gezeigte Blatt, wenn es zur angesehenen Ebene gehört: dieses Lied, diese Version und Darstellung, dieses
+   * Arrangement, mit Satz und Breite. Sonst `null` – dann stimmt beim Umsetzen nichts.
+   */
+  function passendesBlatt(
+    blatt: { ziel: AnmerkungsZiel | null; breite: number | null } | undefined,
+  ): { ziel: AnmerkungsZiel & { praefix: string }; breite: number } | null {
+    const ziel = blatt?.ziel;
+    if (!viewing || !ziel || !blatt.breite) return null;
+    const passt =
+      ziel.versionKey === viewing.versionKey &&
+      ziel.lyr === viewing.lyr &&
+      ziel.arrangementId === viewing.arrangementId &&
+      !!ziel.praefix?.startsWith(`${ANNO_DRAW_NS}song${viewing.songId}_`);
+    return passt
+      ? { ziel: ziel as AnmerkungsZiel & { praefix: string }, breite: blatt.breite }
+      : null;
+  }
+
+  /**
    * **Übernehmen im eigenen Layout** (OSN N7d-2): Ihre Striche kommen über Teil, Zeile und Wort ins gezeigte Blatt
    * (`insBlattUmsetzen`, derselbe Baustein wie „Anmerkungen übernehmen“), ihre Text-Notizen mit Anker. Die eigene Ansicht
    * bleibt – übernommen werden nur Version und Darstellung, die man gerade sieht. Gibt `false` zurück, wenn das Blatt
@@ -290,20 +329,13 @@ export function useTeamNotesImport({
   ): Promise<boolean> {
     if (!viewing) return false;
     const { songId, versionKey, lyr, arrangementId } = viewing;
-    const ziel = blatt?.ziel;
-    // Nur in das Blatt dieses Lieds, dieser Version und Darstellung, dieses Arrangements – sonst stimmt nichts.
-    const passt =
-      !!ziel &&
-      !!blatt?.breite &&
-      ziel.versionKey === versionKey &&
-      ziel.lyr === lyr &&
-      ziel.arrangementId === arrangementId &&
-      !!ziel.praefix?.startsWith(`${ANNO_DRAW_NS}song${songId}_`);
-    if (!passt) return false;
+    const passend = passendesBlatt(blatt);
+    if (!passend) return false;
+    const { ziel } = passend;
     const am = await insBlattUmsetzen(
       VIEW_NS + levelPrefix(songId, versionKey, lyr, arrangementId),
       ziel,
-      blatt.breite!,
+      passend.breite,
       true,
     );
     if (!am) return false;
@@ -314,7 +346,7 @@ export function useTeamNotesImport({
     const ergebnis = await anmerkungenKopieren(
       seiten.map((page) => ({
         von: VIEW_NS + songPageKey(songId, versionKey, lyr, page, arrangementId),
-        nach: ziel.praefix! + page,
+        nach: ziel.praefix + page,
       })),
       mode === 'merge' ? 'dazu' : 'ersetzen',
       undefined,

@@ -31,7 +31,11 @@ const lied: CtSong = {
   name: 'Lied',
   author: null,
   ccli: null,
-  arrangements: [arrangement(70, [link('erstes')]), arrangement(71, [link('zweites')]), arrangement(72)],
+  arrangements: [
+    arrangement(70, [link('erstes')]),
+    arrangement(71, [link('zweites')]),
+    arrangement(72),
+  ],
 };
 
 const ablauf = (arrangementId: number) => ({

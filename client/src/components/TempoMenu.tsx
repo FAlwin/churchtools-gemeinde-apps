@@ -12,6 +12,7 @@ import {
   type Unterteilung,
   wirksameZaehlweise,
 } from '../utils/metronome';
+import { Segment } from '@ui/bedienung/Segment';
 import { Icon } from '@ui/icons/icons';
 import type { KlickModus } from '../hooks/useMetronome';
 import { WerkzeugFenster } from './WerkzeugFenster';
@@ -72,11 +73,11 @@ interface TempoMenuProps {
  */
 const START_OHNE_TEMPO = 120;
 
-const UNTERTEILUNG_NAME: Record<Unterteilung, { kurz: string; lang: string }> = {
-  schlag: { kurz: 'Schlag', lang: 'Nur die Schläge' },
-  achtel: { kurz: 'Achtel', lang: 'Achtel' },
-  triolen: { kurz: 'Triolen', lang: 'Triolen' },
-  sechzehntel: { kurz: '16tel', lang: 'Sechzehntel' },
+const UNTERTEILUNG_NAME: Record<Unterteilung, string> = {
+  schlag: 'Schlag',
+  achtel: 'Achtel',
+  triolen: 'Triolen',
+  sechzehntel: '16tel',
 };
 
 /**
@@ -288,33 +289,25 @@ export function TempoMenu({
                 Takt, und die Eins säße irgendwo. Der Knopf bleibt trotzdem stehen, nur gesperrt – so
                 sieht man, dass es ihn gibt. */}
           <div className={styles.menuLbl}>Schläge je Takt</div>
-          <div className={styles.segGroup}>
-            <button
-              className={`${styles.segBtn}${zaehlweise === null ? ' ' + styles.on : ''}`}
-              onClick={() => onZaehlweise(null)}
-              title="Aus der Taktart ableiten"
-            >
-              Auto
-            </button>
-            {([1, 2, 3] as const).map((z) => (
-              <button
-                key={z}
-                className={`${styles.segBtn}${zaehlweise === z ? ' ' + styles.on : ''}`}
-                onClick={() => onZaehlweise(z)}
-                disabled={!moeglich.includes(z)}
-                aria-label={
-                  moeglich.includes(z)
-                    ? `${gezaehlteSchlaegeProTakt(timeSig, z)} Schläge je Takt`
-                    : 'in dieser Taktart nicht möglich'
-                }
-              >
-                {/* Ein Strich statt einer Zahl, wenn es nicht aufgeht: Im 4/4 fiele die Dreier-Wahl
-                      sonst auf denselben Wert wie die Einzel-Wahl zurück – zwei Knöpfe mit einer 4,
-                      einer davon gesperrt. Das wäre schlimmer als gar keine Zahl. */}
-                {moeglich.includes(z) ? gezaehlteSchlaegeProTakt(timeSig, z) : '–'}
-              </button>
-            ))}
-          </div>
+          <Segment
+            ariaLabel="Schläge je Takt"
+            className={styles.klickWahl}
+            value={zaehlweise === null ? 'auto' : String(zaehlweise)}
+            onChange={(v) => onZaehlweise(v === 'auto' ? null : Number(v))}
+            disabled={([1, 2, 3] as const).filter((z) => !moeglich.includes(z)).map(String)}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              // Ein Strich statt einer Zahl, wenn es nicht aufgeht: Im 4/4 fiele die Dreier-Wahl sonst auf denselben
+              // Wert wie die Einzel-Wahl zurück – zwei Knöpfe mit einer 4, einer davon gesperrt.
+              ...([1, 2, 3] as const).map((z) => ({
+                value: String(z),
+                label: moeglich.includes(z) ? gezaehlteSchlaegeProTakt(timeSig, z) : '–',
+                name: moeglich.includes(z)
+                  ? `${gezaehlteSchlaegeProTakt(timeSig, z)} Schläge je Takt`
+                  : 'in dieser Taktart nicht möglich',
+              })),
+            ]}
+          />
           {/* IMMER da, bei jeder Einstellung – auch wenn die Zahl dieselbe ist wie oben im Feld.
                 Vorher erschien hier nur bei gröberer Zählweise ein Satz, und der wechselte dann auch
                 noch mit dem Knopf: „bei einzeln steht ein anderer Hinweis als bei auto, zweier und
@@ -324,57 +317,49 @@ export function TempoMenu({
           </div>
 
           <div className={styles.menuLbl}>Unterteilung</div>
-          <div className={styles.segGroup}>
-            {UNTERTEILUNGEN.map((u) => (
-              <button
-                key={u}
-                className={`${styles.segBtn}${unterteilung === u ? ' ' + styles.on : ''}`}
-                onClick={() => onUnterteilung(u === 'schlag' ? null : u)}
-                disabled={klicksJeSchlag(u, timeSig, zw) === null}
-                aria-pressed={unterteilung === u}
-                title={UNTERTEILUNG_NAME[u].lang}
-              >
-                {UNTERTEILUNG_NAME[u].kurz}
-              </button>
-            ))}
-          </div>
+          <Segment
+            ariaLabel="Unterteilung"
+            className={styles.klickWahl}
+            value={unterteilung}
+            onChange={(u) => onUnterteilung(u === 'schlag' ? null : u)}
+            disabled={UNTERTEILUNGEN.filter((u) => klicksJeSchlag(u, timeSig, zw) === null)}
+            options={UNTERTEILUNGEN.map((u) => ({
+              value: u,
+              label: UNTERTEILUNG_NAME[u],
+              name: u === 'sechzehntel' ? 'Sechzehntel' : undefined,
+            }))}
+          />
 
           <div className={styles.menuLbl}>Vorzähler</div>
-          <div className={styles.segGroup}>
-            {VORZAEHLER_TAKTE.map((t) => (
-              <button
-                key={t}
-                className={`${styles.segBtn}${vorzaehler === t ? ' ' + styles.on : ''}`}
-                onClick={() => onVorzaehler(t)}
-                aria-pressed={vorzaehler === t}
-              >
-                {t === 0 ? 'Aus' : t === 1 ? '1 Takt' : '2 Takte'}
-              </button>
-            ))}
-          </div>
+          <Segment
+            ariaLabel="Vorzähler"
+            className={styles.klickWahl}
+            value={String(vorzaehler)}
+            onChange={(t) => onVorzaehler(Number(t))}
+            options={VORZAEHLER_TAKTE.map((t) => ({
+              value: String(t),
+              label: t === 0 ? 'Aus' : t === 1 ? '1 Takt' : '2 Takte',
+            }))}
+          />
 
           <div className={styles.menuLbl}>Sichtbarer Puls</div>
-          <div className={styles.segGroup}>
-            <button
-              className={`${styles.segBtn}${!puls ? ' ' + styles.on : ''}`}
-              onClick={() => onPuls(false)}
-            >
-              Aus
-            </button>
-            <button
-              className={`${styles.segBtn}${puls ? ' ' + styles.on : ''}`}
-              onClick={() => onPuls(true)}
-              disabled={!tonMoeglich}
-            >
-              An
-            </button>
-          </div>
+          <Segment
+            ariaLabel="Sichtbarer Puls"
+            className={styles.klickWahl}
+            value={puls ? 'an' : 'aus'}
+            onChange={(v) => onPuls(v === 'an')}
+            disabled={tonMoeglich ? [] : ['an']}
+            options={[
+              { value: 'aus', label: 'Aus' },
+              { value: 'an', label: 'An' },
+            ]}
+          />
         </div>
       </div>
 
       <div className={`${styles.menuHint}${fehler ? ' ' + styles.menuError : ''}`}>{hinweis}</div>
       <button
-        className={styles.menuSpeichern}
+        className={`${styles.menuGo} ${styles.menuSpeichern}`}
         onClick={() => void speichern()}
         disabled={!darfSpeichern || !abweichend || speichert}
       >

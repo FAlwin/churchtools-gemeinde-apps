@@ -205,7 +205,7 @@ genau im Takt des Lieds. Er ist **lautlos**. Die Kopfzeile darf dabei nicht wack
    der Takt anfängt.
 5. Zum nächsten Lied blättern: Der Puls übernimmt dessen Tempo.
 6. Zu einem Lied **ohne** Tempo blättern: Der Punkt ist weg, das Feld im Menü ist leer, **An** und
-   die Klick-Knöpfe sind ausgegraut. Der Knopf „Tempo" bleibt da – darüber trägt man ja
+   „Einzählen & los“ und „Nur einzählen“ sind ausgegraut. Der Knopf „Tempo" bleibt da – darüber trägt man ja
    gerade ein fehlendes Tempo nach. **Dort ein Tempo antippen, ohne zu speichern** → Zahl und Puls
    erscheinen sofort beim gewählten Lied in der Leiste. (Vorher sah man bis zum Speichern gar nichts.)
 7. Das Liederheft verlassen und neu öffnen: Der Puls ist **aus**.
@@ -292,14 +292,14 @@ Tempo also, bevor man es speichert. **Das Menü darf dabei nie seine Größe ode
    breiter noch höher werden und nicht verrutschen. (Genau das war gemeldet.)
 4. Ins Feld **eine Zahl eintippen**, z. B. 96. Etwas Unsinniges eingeben (999) und danebentippen →
    das Feld springt auf den geltenden Wert zurück.
-5. Auf **▶︎** tippen → es tickt, die Eins ist höher und lauter, das Symbol wird zu **⏸**. Nochmal
-   tippen hält an. Metronom danebenlegen und **eine Minute** laufen lassen → kein Auseinanderdriften.
+5. Auf **Einzählen & los** tippen → nach dem Vorzähler klickt es weiter, die Eins ist höher und lauter,
+   der Knopf heißt jetzt **Klick stoppen**. Er hält an. Metronom danebenlegen und **eine Minute** laufen lassen → kein Auseinanderdriften.
 6. **Gleichlauf – der wichtigste Punkt:** Erst nur den **Puls** einschalten, ein paar Sekunden
    laufen lassen, **dann** den Klick dazuschalten. Blitz und Klick müssen **zusammenfallen**, und
    die betonte Eins muss bei beiden auf demselben Schlag liegen. Danach umgekehrt: erst Klick, dann
-   Puls. (Vorher hatte jeder seine eigene Uhr und beide liefen versetzt.) Auch **Einzählen** nach
+   Puls. Der Klick beginnt beim Antippen **sofort**, nicht erst einen Takt später. (Vorher hatte jeder seine eigene Uhr und beide liefen versetzt.) Auch **Einzählen** nach
    laufendem Puls prüfen – es muss auf einer Eins beginnen, nicht mitten im Takt.
-7. **Einzählen** → es klickt **zwei Takte** lang und hört von selbst auf (im 4/4 also acht
+7. **Nur einzählen** → es klickt **zwei Takte** lang und hört von selbst auf (im 4/4 also acht
    Schläge). Nachzählen – „hört von selbst auf" allein sagt nicht, ob es die richtige Länge war.
 8. Am iPhone den **physischen Stummschalter** umlegen → der Klick verstummt womöglich. Das ist eine
    Eigenheit von iOS und kein Fehler; der sichtbare Puls läuft weiter.
@@ -1179,5 +1179,37 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
   Blättern und echte Finger bleiben von Hand.
 - **Historie:** OSN N7c (23.12.2026); Rücksprung beim Beenden behoben (Alwin, iPad, 23.12.2026 – die Mal-Ebene steht,
   bis gespeichert und neu gezeichnet ist; e2e `chart-lasso` „gleich beendet“, `chart-scrollen` „Anmerken beenden“)
+
+</details>
+
+### TF-CHART-33 · Klick-Fenster: Zeiger, Vorzähler und Unterteilung
+
+**Das brauchst du:** iPad und Handy mit Ton, ein Lied im **4/4** und eins im **6/8**, je mit Tempo.
+
+**Das muss passieren:** Das Klick-Fenster hängt mit einem Zeiger unter dem Knopf „Tempo“, am Handy in voller
+Breite. Vorzähler und Unterteilung klicken so, wie sie dastehen, und bleiben gemerkt.
+
+1. **Tempo** antippen: Der Zeiger zeigt auf den Knopf, das Tempo steht groß und lässt sich eintippen. Am iPad quer
+   und hochkant drehen – der Zeiger bleibt auf dem Knopf.
+2. Am Handy hochkant und quer: Alle Knöpfe sind erreichbar (notfalls scrollen), auch während die Tastatur im
+   Tempo-Feld offen ist. Nichts liegt unter der Kamera-Aussparung.
+3. Vorzähler **2 Takte**, Unterteilung **Achtel**, **Einzählen & los**: zwei Takte ganze Schläge, dann leise
+   Zwischenklicks – ohne Lücke und ohne doppelten Schlag am Übergang.
+4. Unterteilung **Triolen**, dann **16tel** im laufenden Klick: Es stellt ohne Neustart um.
+5. Vorzähler **1 Takt** und **Aus** probieren. Bei **Aus** heißt der Knopf **Los**, „Nur einzählen“ ist gesperrt.
+6. Im laufenden Klick das Tempo ändern und zum nächsten Lied blättern: Es wird **nicht** neu eingezählt.
+7. Zum **6/8**-Lied: „Triolen“ ist gesperrt, und eine dort unmögliche Wahl klickt nicht weiter.
+8. Liederheft schließen und neu öffnen: Die Unterteilung steht beim Lied noch, der Vorzähler gilt bei **allen**
+   Liedern – auch auf dem zweiten Gerät.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Warum:** Ton und Timing hört nur ein Mensch
+- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/components/WerkzeugFenster.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/utils/metronome.ts`, `client/src/utils/vorzaehler.ts`, `client/src/components/BlattKopf.tsx`
+- **Automatisiert:** weitgehend – `metronome.test.ts`, `useMetronome.test.ts`, `useTempoSteuerung.test.ts`,
+  `TempoMenu.test.tsx`, `e2e/chart-tempo.spec.ts` (Zeiger, Breite am Handy). Von Hand bleiben Klang, Gefühl am
+  Übergang und die Tastatur auf dem Gerät.
+- **Historie:** K1+K2 (23.12.2026)
 
 </details>

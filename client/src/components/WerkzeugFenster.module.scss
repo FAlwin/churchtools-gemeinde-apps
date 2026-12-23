@@ -33,4 +33,8 @@ div.rahmen {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 10px;
+  // Volle Breite am Handy quer: nichts unter die Kamera-Aussparung oder den Home-Strich.
+  padding-left: max(10px, env(safe-area-inset-left, 0px));
+  padding-right: max(10px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(10px, var(--unten-strich, 0px));
 }

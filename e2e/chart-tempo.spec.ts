@@ -90,3 +90,44 @@ test('Tempo-Menü: die Kopfzeile zeigt das EINGESTELLTE Tempo', async ({ page })
   await expect(kopfInfo).toContainText('137');
   expect((await kopfInfo.innerText()).trim()).not.toBe(vorher);
 });
+
+/** Waagerechte Mitte des Zeigers und seines Knopfs – gemessen, weil nur das Auge sonst den Versatz sieht. */
+for (const groesse of [
+  { name: 'iPad quer', width: 1180, height: 820, voll: false },
+  { name: 'iPad hochkant', width: 820, height: 1180, voll: false },
+  { name: 'Handy hochkant', width: 390, height: 844, voll: true },
+  { name: 'Handy quer', width: 844, height: 390, voll: true },
+]) {
+  test(`Tempo-Fenster (${groesse.name}): Zeiger auf dem Knopf, Speichern erreichbar`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(groesse);
+    await page.addInitScript((tour: string) => {
+      localStorage.setItem(`worship:onboard-${tour}`, '1');
+    }, TOUR_CHART);
+    await page.goto('/?demo=chart');
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+    await oeffneWerkzeug(page, 'Tempo');
+
+    const menu = page.locator('[class*="tempoMenu"]');
+    const knopf = page.getByTitle('Tempo', { exact: true });
+    const mitte = async (l: typeof menu) => {
+      const b = (await l.boundingBox())!;
+      return b.x + b.width / 2;
+    };
+    await expect
+      .poll(async () =>
+        Math.abs((await mitte(menu.locator('[data-zeiger]'))) - (await mitte(knopf))),
+      )
+      .toBeLessThan(3);
+
+    const b = (await menu.boundingBox())!;
+    if (groesse.voll) expect(Math.round(b.width)).toBe(groesse.width);
+    else expect(Math.round(b.width)).toBe(320);
+    expect(b.y + b.height).toBeLessThanOrEqual(groesse.height);
+
+    const speichern = menu.getByRole('button', { name: /in ChurchTools speichern/ });
+    await speichern.scrollIntoViewIfNeeded();
+    await expect(speichern).toBeInViewport();
+  });
+}

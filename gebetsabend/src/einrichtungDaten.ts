@@ -120,12 +120,14 @@ export async function auswahlLesen(
   return { kategorie, version: l.daten?.version ?? null, auswahl: auswahlAus(l.daten?.inhalt) };
 }
 
+const gleicheAuswahl = (gespeichert: Auswahl | null, neu: Auswahl) =>
+  gespeichert !== null && JSON.stringify(gespeichert) === JSON.stringify(auswahlAus(neu));
+
 export async function auswahlSpeichern(start: Start, auswahl: Auswahl): Promise<void> {
   const kategorie = await kategorieOderFehler(start, 'Die Auswahl wurde nicht gespeichert.');
   const stand = await auswahlLesen(start);
   // Unverändert: nichts schreiben – ein zweiter Durchlauf hinterlässt keine Spur.
-  if (stand.auswahl && JSON.stringify(stand.auswahl) === JSON.stringify(auswahlAus(auswahl)))
-    return;
+  if (gleicheAuswahl(stand.auswahl, auswahl)) return;
   const r = await dokumentSpeichern(
     port,
     start.modul,
@@ -261,6 +263,10 @@ export const pruefen = (start: Start, punkte: readonly Punkt[], weggelassen: rea
 /**
  * Durchführen. Die Auswahl wird zuerst mit `fertig: false` gemerkt (sobald die Ablagen da sind) – bricht es danach ab, gibt
  * es „Weiter einrichten“. Ebenso, wenn etwas nicht prüfbar war und liegen blieb (`vollstaendig: false`).
+ *
+ * **War mit genau dieser Auswahl schon alles fertig** („Beheben“), bleibt sie unberührt: Was offen ist, sagt die Prüfliste.
+ * Sonst scheiterte das Ergänzen von Rechten bei allen, die Berechtigungen verwalten, aber die Ablage „Einstellungen“ nicht
+ * bearbeiten dürfen (gemessen 23.12.2026).
  */
 export async function einrichten(
   start: Start,
@@ -280,13 +286,15 @@ export async function einrichten(
   const frueher = auswahl.weggelassen.filter((id) => gehoertDazu.has(id) && !jetzt.has(id));
   const weggelassen = [...new Set([...frueher, ...abgewaehlt])];
   const mit = (fertig: boolean): Auswahl => ({ ...auswahl, weggelassen, fertig });
+  const schonFertig = gleicheAuswahl((await auswahlLesen(start)).auswahl, mit(true));
   await einrichtungAusfuehren(ct(), modulPort, start.modul, punkte, {
     verweigert: EINRICHTEN_VERWEIGERT,
     // Ohne Punkte kann nichts mittendrin abbrechen – dann genügt das Speichern am Ende.
-    nachAblagen: punkte.length ? () => auswahlSpeichern(start, mit(false)) : undefined,
+    nachAblagen:
+      punkte.length && !schonFertig ? () => auswahlSpeichern(start, mit(false)) : undefined,
     onFertig,
   });
-  await auswahlSpeichern(start, mit(vollstaendig));
+  if (!schonFertig) await auswahlSpeichern(start, mit(vollstaendig));
 }
 
 export type PruefStand = { art: 'keine' } | { art: 'liste'; befunde: Befund[]; hinweise: string[] };

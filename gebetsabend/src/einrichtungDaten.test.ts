@@ -144,6 +144,69 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     expect(geschrieben).toEqual([]);
   });
 
+  /** Wer Berechtigungen verwaltet, aber die Ablage „Einstellungen“ nicht bearbeiten darf (Antwort gemessen 23.12.2026). */
+  const ohneSchreibrecht = () => {
+    const original = window.fetch;
+    const geschrieben: string[] = [];
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if ((init?.method ?? 'GET') === 'GET') return original(input, init);
+      if (url.includes('/customdatavalues'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              message: 'A server error occurred',
+              messageKey: 'server.error',
+              errors: [{ message: 'Keine ausreichende Berechtigung. (edit custom data)' }],
+            }),
+            { status: 403 },
+          ),
+        );
+      geschrieben.push(url);
+      return original(input, init);
+    };
+    return geschrieben;
+  };
+
+  it('Beheben ohne Schreibrecht an „Einstellungen“: das fehlende Recht wird gesetzt, die Auswahl bleibt', async () => {
+    demoStarten('fehlt');
+    const start = await ladeStart();
+    const { auswahl: a, version } = await auswahlLesen(start);
+    const vorher = await ladePruefung(start);
+    const offen =
+      vorher.art === 'liste' ? vorher.befunde.filter((b) => b.stand.art === 'fehlt') : [];
+    expect(a?.fertig && offen.length).toBe(1);
+    const geschrieben = ohneSchreibrecht();
+    await einrichten(
+      start,
+      a!,
+      offen.map((b) => b.punkt),
+      [],
+      () => {},
+    );
+    expect(geschrieben.length).toBeGreaterThan(0);
+    const danach = await ladePruefung(start);
+    expect(danach.art === 'liste' && danach.befunde.every((b) => b.stand.art === 'ok')).toBe(true);
+    expect((await auswahlLesen(start)).version).toBe(version);
+  });
+
+  it('andere Auswahl ohne Schreibrecht: sagt, welches Recht fehlt, und setzt nichts', async () => {
+    demoStarten('fehlt');
+    const { start, punkte: p } = await punkte(auswahl({ rollen: [71] }));
+    const geschrieben = ohneSchreibrecht();
+    const fehler: unknown = await einrichten(
+      start,
+      auswahl({ rollen: [71] }),
+      p,
+      [],
+      () => {},
+    ).catch((e: unknown) => e);
+    expect(einrichtungsMeldung(fehler).text).toMatch(
+      /Kategorie „Gemeinde-Stream: Einstellungen“ der Erweiterung zu bearbeiten/,
+    );
+    expect(geschrieben).toEqual([]);
+  });
+
   it('blieb etwas Ungeprüftes liegen, ist die Einrichtung danach nicht fertig', async () => {
     demoStarten('');
     const { start, punkte: p } = await punkte(auswahl());

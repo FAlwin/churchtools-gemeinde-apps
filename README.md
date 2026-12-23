@@ -20,7 +20,7 @@
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=anmeldung"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Anmeldungen%2A" alt="Anmeldungen herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=organigramm"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Organigramm%2A" alt="Organigramm herunterladen"></a>
   <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=protokolle"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Protokolle%2A" alt="Protokolle herunterladen"></a>
-  <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Gebetsabend%2A" alt="Gemeinde-Stream herunterladen"></a>
+  <a href="https://github.com/FAlwin/churchtools-gemeinde-apps/releases?q=gebetsabend"><img src="https://img.shields.io/github/v/release/FAlwin/churchtools-gemeinde-apps?display_name=release&label=Download&filter=Gemeinde-Stream%2A" alt="Gemeinde-Stream herunterladen"></a>
 </p>
 
 <p align="center">
@@ -208,6 +208,7 @@ Sitzungsprotokolle für Gruppen wie den Leitungskreis – geschrieben wie in Wor
 Gottesdienst, Gebetsabend oder Versammlung für alle, die nicht kommen können – mit Bild und Ton, nur für Gemeindeglieder mit ChurchTools-Zugang.
 
 - **Zuhören mit einem Tipp** – die Seite merkt selbst, wann die Übertragung läuft
+- **Geführt einrichten** – die Erweiterung fragt, wer zuhören und wer übertragen darf, zeigt jede Änderung und setzt die Rechte erst nach deinem Klick
 - **Die Technik startet und beendet** die Übertragung direkt in der Seite, mit Bild oder nur Ton, und sieht, wer zuhört
 - **Kein eigener Server**, kein Link zum Weitergeben: übertragen wird von Browser zu Browser (VDO.Ninja)
 

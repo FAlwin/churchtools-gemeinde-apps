@@ -6,6 +6,8 @@ import { PP_KATEGORIE } from './ablage';
 import {
   BRUECKE_AKTUELL,
   BRUECKE_ANLEITUNG,
+  brueckeOffenFuer,
+  ERLAUBTE_INSTANZ,
   brueckeVeraltet,
   EINRICHT_ZEILE,
   PP_ANLEGEN_VERWEIGERT,
@@ -167,5 +169,29 @@ describe('Wächter: Dienstplaner und Einrichtungs-Skripte', () => {
     const pfad = /\/blob\/main\/(.+)$/.exec(BRUECKE_ANLEITUNG)?.[1];
     expect(pfad).toBeTruthy();
     expect(() => lies(`../../${pfad}`)).not.toThrow();
+  });
+});
+
+describe('brueckeOffenFuer – wo der Dienstplaner das Einrichten zeigt', () => {
+  it('die Test-Instanz, auch mit Schrägstrich, Pfad oder anderer Schreibung', () => {
+    for (const a of [
+      ERLAUBTE_INSTANZ,
+      `${ERLAUBTE_INSTANZ}/`,
+      'HTTPS://Test-ECG-Donrath.Church.Tools',
+      `${ERLAUBTE_INSTANZ}/ccm/dienstplaner/`,
+    ])
+      expect(brueckeOffenFuer(a), a).toBe(true);
+  });
+
+  it('jede andere Adresse, unbekannt und unlesbar: nein', () => {
+    for (const a of [
+      'https://ecg-donrath.church.tools',
+      'https://test-ecg-donrath.church.tools.example',
+      'http://test-ecg-donrath.church.tools',
+      'http://localhost:5190',
+      'test-ecg-donrath.church.tools',
+      '',
+    ])
+      expect(brueckeOffenFuer(a), a).toBe(false);
   });
 });

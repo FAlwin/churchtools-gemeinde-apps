@@ -96,6 +96,8 @@ interface Props {
    * Schritte zum Einrichten samt Knopf „Ablage anlegen“ und die Zeile der Brücke (A17-6d). Ohne: der Satz, wer helfen kann.
    */
   darfEinrichten?: boolean;
+  /** Arbeitet die Brücke mit dieser Instanz (`brueckeOffenFuer`, Demo)? Ohne: nichts zum Einrichten, auch nicht für Admins. */
+  brueckeOffen?: boolean;
   /**
    * „Berechtigungen verwalten“ (`start.verwalten`): Nur damit gilt „keine Ablage zu sehen“ als „fehlt“ und „Ablage anlegen“ steht
    * da – sonst „nicht prüfbar“ (Einrichtungs-Bauplan, Regel 3). Fehlt es, gilt „nein“ – sicher: lieber kein Knopf als eine zweite Ablage.
@@ -156,6 +158,7 @@ export function EinstellungenSeite({
   ppLesen,
   ppSchalter,
   darfEinrichten = false,
+  brueckeOffen = false,
   ablagePruefbar = false,
   // Erst beim Anlegen nachschlagen (Tests ersetzen `ladePropresenter` ohne diese Funktion).
   ppAnlegen = () => ppAblageAnlegen(),
@@ -220,6 +223,8 @@ export function EinstellungenSeite({
   // Die Ablage „ProPresenter“: EINMAL gelesen, für Übersicht und Bereich (Takt wie bisher im Abschnitt).
   const ppAblage = usePpAblage(true, ABSCHNITT_TAKT_MS, ppLesen);
   const lage = ppLage(ppAblage.ablage, ppAblage.fehler);
+  // Einrichten nur mit Recht UND wo die Brücke arbeitet – Übersicht, Etikett und Bereich nehmen diesen EINEN Wert.
+  const einrichtbar = brueckeOffen && darfEinrichten;
 
   const gesperrt = !darfAendern || stand === null || stand.fehler !== null;
 
@@ -364,7 +369,7 @@ export function EinstellungenSeite({
     darfAendern,
     dienstgruppen: zeigeErinnerungen,
     zauber: zeigeZauber,
-    propresenter: ppZeigen(lage, darfEinrichten),
+    propresenter: ppZeigen(lage, einrichtbar),
   });
   // Eine Unterseite, die man nicht sehen darf, zeigt die Übersicht. Ausnahme „ProPresenter“: Wer die Adresse kennt, bekommt
   // „wird geladen“ bzw. den Satz, wer einrichten kann – die Zeile in der Übersicht gibt es nur mit Rechnern (oder zum Einrichten).
@@ -412,7 +417,7 @@ export function EinstellungenSeite({
       fehlt: lage.art === 'fehlt' ? { ablage: lage.ablage } : undefined,
       schalter: pp.stand,
       mitschalten: pp.wahl,
-      etikett: ppEtikett(lage, darfEinrichten, ablagePruefbar),
+      etikett: ppEtikett(lage, einrichtbar, ablagePruefbar),
     }),
     bildschirme: BILDSCHIRME_STAND,
   };
@@ -439,9 +444,9 @@ export function EinstellungenSeite({
   const oeffnen = (b: EinstellungenBereich | null) => onBereich?.(b);
 
   const zusatz =
-    aktiv === 'propresenter' && ppEtikett(lage, darfEinrichten, ablagePruefbar) ? (
-      <Etikett ton={ppEtikett(lage, darfEinrichten, ablagePruefbar)?.ton ?? 'neutral'}>
-        {ppEtikett(lage, darfEinrichten, ablagePruefbar)?.text}
+    aktiv === 'propresenter' && ppEtikett(lage, einrichtbar, ablagePruefbar) ? (
+      <Etikett ton={ppEtikett(lage, einrichtbar, ablagePruefbar)?.ton ?? 'neutral'}>
+        {ppEtikett(lage, einrichtbar, ablagePruefbar)?.text}
       </Etikett>
     ) : undefined;
 
@@ -496,8 +501,9 @@ export function EinstellungenSeite({
               lage={lage}
               zeitzone={zeitzone}
               kinder={<PpSchalterTeil z={pp} darfAendern={darfAendern} arbeitet={arbeitet} />}
+              brueckeOffen={brueckeOffen}
               einrichten={
-                darfEinrichten
+                einrichtbar
                   ? { anlegen: ppAnlegen, angelegt: ppAblage.uebernehmen, pruefbar: ablagePruefbar }
                   : undefined
               }

@@ -17,7 +17,11 @@ Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
 > der Brücke erscheint „Vorerst ist nur … erlaubt.“ Außerdem gibt es **noch kein Release `bruecke-v1.0.0`**: Die Zeile in Schritt 4
 > lädt es aus GitHub und funktioniert erst danach (bis dahin nur mit einer Vorabversion: Mac `… | bash -s -- --version 1.0.0-rcN`,
 > Windows `… ))) -Version 1.0.0-rcN`; schlägt das Laden mit „… ließ sich nicht laden …“ fehl, gibt es sie nicht). Die **Bühne** ist
-> davon nicht betroffen.
+> davon nicht betroffen. Auch der Dienstplaner zeigt die Einrichtung (drei Schritte, „Neue Version“) **vorerst nur in der
+> Test-Instanz**; überall sonst steht unter Einstellungen › ProPresenter nur, dass nichts eingerichtet ist.
+
+<!-- Für 6f: Geöffnet wird `ERLAUBTE_INSTANZ` in `shared/propresenter/einrichten.ts` – Brücke (`instanzPruefen`) und Dienstplaner
+(`brueckeOffenFuer`) lesen sie von dort. Dann auch den Changelog-Eintrag zur Einrichtung für Gemeinden schreiben. -->
 
 <!-- 6f-HINWEIS-ENDE -->
 

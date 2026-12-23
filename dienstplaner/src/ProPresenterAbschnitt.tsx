@@ -37,13 +37,19 @@ export const ABSCHNITT_TAKT_MS = 30_000;
  * (`einrichten`) die drei Schritte (Ablage anlegen, Zeile kopieren, anmelden); alle anderen den Satz, wer helfen kann. Melden
  * sich Rechner, steht darunter zugeklappt „Brücke einrichten oder aktualisieren“ – nur für wen einrichten darf. Eine ältere
  * Brücke (`version.bruecke` < `BRUECKE_AKTUELL`) trägt „Neue Version“; die Zeile dazu sieht nur, wer einrichten darf.
+ *
+ * **Nur wo die Brücke arbeitet** (`brueckeOffen`, 23.12.2026): Sonst gibt es nichts davon – keine Schritte, keinen Satz, wer
+ * hilft, keine „Neue Version“. Rechner und Schalter stehen trotzdem da, wenn sich welche melden.
  */
 export function ProPresenterAbschnitt({
   lage,
   zeitzone,
   kinder,
   einrichten,
+  brueckeOffen,
 }: {
+  /** Arbeitet die Brücke mit dieser Instanz (`brueckeOffenFuer`)? Sonst steht hier nirgends etwas zum Einrichten. */
+  brueckeOffen: boolean;
   lage: PpLage;
   zeitzone: string;
   /** Was unter den Rechnern steht (nur, wenn es Rechner gibt). */
@@ -62,6 +68,8 @@ export function ProPresenterAbschnitt({
         Wird geladen …
       </p>
     );
+  if (lage.art === 'fehlt' && !brueckeOffen)
+    return <p className={styles.leise}>ProPresenter ist hier nicht eingerichtet.</p>;
   if (lage.art === 'fehlt')
     return einrichten ? (
       <PpEinrichtenSchritte
@@ -84,7 +92,8 @@ export function ProPresenterAbschnitt({
       </p>
     );
   const { rechner, jetzt, fehler } = lage;
-  const veraltet = rechner.some(({ rechner: r }) => brueckeVeraltet(r.version.bruecke));
+  const istAlt = (version: string) => brueckeOffen && brueckeVeraltet(version);
+  const veraltet = rechner.some(({ rechner: r }) => istAlt(r.version.bruecke));
   return (
     <>
       {fehler && (
@@ -95,7 +104,7 @@ export function ProPresenterAbschnitt({
       {rechner.map(({ rechner: r, zustand }) => {
         const z = ZUSTAND_ETIKETT[zustand];
         const a = abgleichZeile(r, zustand, zeitzone, jetzt);
-        const alt = brueckeVeraltet(r.version.bruecke);
+        const alt = istAlt(r.version.bruecke);
         return (
           <ul
             key={r.kennung}
@@ -127,7 +136,7 @@ export function ProPresenterAbschnitt({
         );
       })}
       {kinder}
-      {einrichten && <PpEinrichtenKlapp veraltet={veraltet} />}
+      {brueckeOffen && einrichten && <PpEinrichtenKlapp veraltet={veraltet} />}
       <Erklaerung punkte={PP_ERKLAERUNG} />
     </>
   );

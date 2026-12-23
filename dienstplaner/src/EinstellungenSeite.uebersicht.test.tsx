@@ -139,6 +139,7 @@ function zeige(o: Optionen = {}) {
       }
       lesen={betriebsartLesen}
       ppLesen={ppLesen}
+      brueckeOffen
     />
   );
   const ansicht = render(seite(o.bereich === undefined ? null : o.bereich));

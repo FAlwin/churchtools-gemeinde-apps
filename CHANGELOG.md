@@ -18,8 +18,9 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
   „Nur Text“ stehen auch in „Akkorde & Text“ und umgekehrt. Was in der neuen Darstellung keinen Platz hat (ein Chorus, der
   nur einmal gezeigt wird), bleibt an seiner Stelle.
 - **Ältere Anmerkungen** macht die App still an ihrem Teil fest, sobald man am geöffneten Lied Schrift, Größen, Spalten,
-  Tonart, Kapo oder „Nur Text“ ändert. Ändert man die Größen für „Alle Lieder“, gilt das nur für das geöffnete Lied: In
-  anderen Liedern können ältere Anmerkungen danach neben ihrer Stelle liegen.
+  Tonart, Kapo oder „Nur Text“ ändert – die der gerade gezeigten Darstellung. Ältere Anmerkungen desselben Lieds in der
+  anderen Darstellung („Nur Text“ oder „Akkorde & Text“) und, bei Größen für „Alle Lieder“, in anderen Liedern können danach
+  neben ihrer Stelle liegen.
 - **Notiz bei jeder Wiederholung:** Steht eine Text-Notiz in einem Teil, der im Ablauf mehrmals vorkommt, zeigt die
   Text-Spalte der Werkzeugleiste ein Kettenglied, zum Beispiel „Bei jedem Chorus zeigen“. Dann steht sie an jedem Chorus,
   mit einem kleinen Kettenglied daneben; ändert man eine, ändern sich alle. Beim ersten Mal erklärt ein kurzer Hinweis den

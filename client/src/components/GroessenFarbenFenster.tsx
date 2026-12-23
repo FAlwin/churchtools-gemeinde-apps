@@ -43,7 +43,6 @@ import {
   stilKonto,
 } from '../utils/blattStil';
 import { liedStart, setLiedStart } from '../utils/standardAnsicht';
-import { hatStricheAufEbene } from '../utils/annotationKeys';
 import styles from './GroessenFarbenFenster.module.scss';
 
 type Gilt = 'lied' | 'alle';
@@ -55,6 +54,9 @@ const GILT: { value: Gilt; label: string }[] = [
 
 /** Vorschau: A−/A+-Einheit → Pixel (Text 20 → 16 px), damit das Stück Blatt ins Fenster passt. */
 const VORSCHAU_PX = 0.8;
+
+/** Verschiebt etwas an diesen Werten den Umbruch (Größen, Augen)? Farben allein nicht. */
+const verschiebtUmbruch = (w: StilWerte): boolean => hatWerte({ ...w, farben: undefined });
 
 const istAugenArt = (art: TextArt): art is AugenArt => art === 'angaben' || art === 'teil';
 
@@ -101,7 +103,8 @@ export function GroessenFarbenFenster({
   const eigene = useEigeneFarben();
   const [gilt, setGilt] = useState<Gilt>('lied');
   const [offen, setOffen] = useState<TextArt | null>(null);
-  const [groesseGeaendert, setGroesseGeaendert] = useState(false);
+  /** In „Alle Lieder“ wurde etwas geändert, das den Umbruch verschiebt – festgemacht wird nur im offenen Lied (OSN). */
+  const [umbruchFuerAlle, setUmbruchFuerAlle] = useState(false);
   const songId = song.id;
   const versionKey = set.versionKey;
   const liedEigen = liedHatEigenes(songId, versionKey);
@@ -122,7 +125,7 @@ export function GroessenFarbenFenster({
 
   /** Den Stil des gewählten Bereichs ändern. `satz`: verschiebt den Umbruch (Größe, Auge). */
   const stilAendern = (neu: (alt: StilWerte) => StilWerte, satz: boolean) => {
-    if (satz) setGroesseGeaendert(true);
+    if (satz && gilt === 'alle') setUmbruchFuerAlle(true);
     onStilAendern(() => {
       if (gilt === 'lied') setStilLied(songId, versionKey, neu(lied));
       else setStilKonto(neu(konto));
@@ -134,7 +137,6 @@ export function GroessenFarbenFenster({
 
   const groesseAendern = (art: TextArt, richtung: 1 | -1) => {
     if (art === 'text') {
-      setGroesseGeaendert(true);
       if (gilt === 'lied') onSetting({ fontSize: stepFontSize(set.fontSize, richtung) });
       else stilAendern((alt) => ({ ...alt, text: stepFontSize(schrift, richtung) }), true);
       return;
@@ -144,11 +146,13 @@ export function GroessenFarbenFenster({
   };
 
   const augeUmschalten = (art: TextArt) => {
-    setGroesseGeaendert(true);
     const an = !zeigt(art);
     if (art === 'akkorde') {
       if (gilt === 'lied') onSetting({ lyricsOnly: !an });
-      else onStilAendern(() => setLiedStart(an ? 'akkorde' : 'text'));
+      else {
+        setUmbruchFuerAlle(true);
+        onStilAendern(() => setLiedStart(an ? 'akkorde' : 'text'));
+      }
       return;
     }
     if (istAugenArt(art)) stilAendern((alt) => zeigenSetzen(alt, art, an, gilt), true);
@@ -161,7 +165,6 @@ export function GroessenFarbenFenster({
     (art === 'akkorde' && liedEigen.nurText);
   const liedHatEtwas = hatWerte(lied) || liedEigen.schrift || liedEigen.nurText;
   const kontoHatEtwas = hatWerte(konto) || alleNurText;
-  const hatStriche = hatStricheAufEbene(songId, versionKey, set.lyricsOnly, set.arrangementId);
 
   return (
     <Sheet title="Größen und Farben" onClose={onClose} knoepfe={null} zurueck={zurueck}>
@@ -270,13 +273,11 @@ export function GroessenFarbenFenster({
         })}
       </div>
 
-      {groesseGeaendert && hatStriche && (
+      {gilt === 'alle' && umbruchFuerAlle && (
         <p className={styles.warn} role="status">
           <Icon name="warnung" size={16} />
           <span>
-            Größen verschieben den Umbruch. Text-Notizen ziehen mit ihrem Teil mit, gezeichnete
-            Striche können danach neben ihrer Stelle liegen.
-            {gilt === 'alle' && ' In anderen Liedern werden Notizen dabei nicht festgemacht.'}
+            In anderen Liedern können ältere Anmerkungen danach neben ihrer Stelle liegen.
           </span>
         </p>
       )}
@@ -287,6 +288,8 @@ export function GroessenFarbenFenster({
           <FensterKnopf
             art="hell"
             onClick={() => {
+              if (verschiebtUmbruch(lied) || liedEigen.schrift || liedEigen.nurText)
+                setUmbruchFuerAlle(true);
               onStilAendern(() => fuerAlleUebernehmen(songId, versionKey));
               setGilt('alle');
             }}
@@ -305,12 +308,13 @@ export function GroessenFarbenFenster({
         <FensterKnopf
           art="zweit"
           className={styles.zuruecksetzen}
-          onClick={() =>
+          onClick={() => {
+            if (verschiebtUmbruch(konto) || alleNurText) setUmbruchFuerAlle(true);
             onStilAendern(() => {
               setStilKonto({});
               setLiedStart('akkorde');
-            })
-          }
+            });
+          }}
         >
           Alle Lieder auf Vorgabe zurücksetzen
         </FensterKnopf>

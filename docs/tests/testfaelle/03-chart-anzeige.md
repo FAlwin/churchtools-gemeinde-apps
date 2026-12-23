@@ -1065,8 +1065,9 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
 1. Lied öffnen, **Aussehen** → unten die Zeile **Größen und Farben … ›** (mit Rahmen, wie eine Listenzeile). Antippen:
    Fenster mit „Gilt für: Dieses Lied | Alle Lieder“, Vorschau mit Titel, Angaben und den ersten Zeilen des Lieds (in der
    Schrift des Blatts), darunter fünf Zeilen. Bei Text 20 stehen dort Titel 30, Angaben 17, Teil-Überschrift 20, Akkorde 18.
-2. **Titel +** zweimal → 34, Vorschau und Blatt mit größerem Titel. Hat das Lied Anmerkungen, erscheint der Hinweis
-   „Größen verschieben den Umbruch …“. Die Text-Notiz steht danach noch an ihrem Teil.
+2. **Titel +** zweimal → 34, Vorschau und Blatt mit größerem Titel. Text-Notiz und Strich stehen danach
+   noch an ihrem Teil, ein Hinweis erscheint nicht. (Bekannte Grenze: Ältere Anmerkungen desselben Lieds in der anderen
+   Darstellung – „Nur Text“ oder „Akkorde & Text“ – werden dabei nicht festgemacht und können neben ihrer Stelle liegen.)
 3. **Auge bei Teil-Überschrift** → durchgestrichenes Auge, Zeile grau, Größe und Farbe gesperrt; im Blatt fehlen „VERS 1“
    usw. Noch einmal → wieder da. Ebenso **Angaben**.
 4. **Farbpunkt bei Akkorde** → Palette, **Blau**: Vorschau und Blatt blau. Der Punkt zeigt die Farbe groß, der Ring den
@@ -1074,7 +1075,8 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
 5. **‹** führt zurück ins Menü „Aussehen“; **A+** macht alles zusammen größer (der Titel bleibt um denselben Abstand
    größer als der Text).
 6. Anderes Lied öffnen: alles wie vorher.
-7. **Alle Lieder**, Akkorde **Orange**, Text **+**: das andere Lied hat orange Akkorde und größeren Text. Im ersten Lied
+7. **Alle Lieder**, Akkorde **Orange**, Text **+** (nach dem + steht unten „In anderen Liedern können ältere Anmerkungen
+   danach neben ihrer Stelle liegen.“, auch ohne Anmerkungen im offenen Lied; nach der Farbe allein nicht): das andere Lied hat orange Akkorde und größeren Text. Im ersten Lied
    stehen bei „Alle Lieder“ blaue Punkte an Titel, Teil-Überschrift, Akkorde (und Text, wenn dort A−/A+ benutzt wurde),
    dazu „Dieses Lied hat eigene Werte – sie gelten hier weiter.“ Die Werte im Fenster zeigen die für alle (nicht die des
    Lieds).
@@ -1099,7 +1101,7 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
   nur bei Größen/Augen anders), `ui/lied/blattStil.test.ts` (Lied vor Konto je Feld, ausdrückliche Vorgabe im Lied, Abstand
   zum Text, Grenzen, `satzPt` = alte Formeln), `client/src/utils/blattStil.test.ts` (über `loadSettings`, Schrift für
   alle, fremde Notizen ohne eigenes „Alle Lieder“, Entfernen auch alter Schlüssel), `GroessenFarbenFenster.test.tsx`
-  (−/+, Augen, blaue Punkte, Festmachen, Vorschau), `kopfHoehe.test.ts` unverändert. Von Hand bleiben PDF, dunkles
+  (−/+, Augen, blaue Punkte, Festmachen, Hinweis auf andere Lieder, Vorschau), `kopfHoehe.test.ts` unverändert. Von Hand bleiben PDF, dunkles
   Blatt, Anmerkungen nach dem Umbruch und das zweite Gerät
 - **Historie:** OS4 aus dem Bauplan „Bühne/OnSong“, Entwurf `musik-planung/entwurf/os4-groessen-farben-v1` (Variante A,
   entschieden von Alwin am 22.12.2026); erste Fassung nur mit Farben, nach Alwins Test am 22.12.2026 mit Größen, Augen

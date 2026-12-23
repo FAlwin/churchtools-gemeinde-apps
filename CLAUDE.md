@@ -1080,8 +1080,8 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   (#1441). Tour `chart-v10` nicht erhöht – die zwei neuen Bedienelemente erklären sich über einmalige Hinweise; README-Bilder
   unverändert gültig. **Ausliefern: erst das NAS, dann die Erweiterungs-ZIP** – der Server v2.46.0 kennt `anker`
   nicht: Text-Notizen, die über ihn gespeichert werden, verlieren Teil und Kettenglied (auch bei einem Zurück auf v2.46.0). Bekannt: Striche in der Luft
-  zwischen zwei Teilen der Rolle gehen weiter verloren (TF-CHART-25); bei „Alle Lieder“ macht „Größen und Farben“ ältere
-  Anmerkungen nur im offenen Lied fest.
+  zwischen zwei Teilen der Rolle gehen weiter verloren (TF-CHART-25); festgemacht werden ältere
+  Anmerkungen nur in der gezeigten Darstellung des offenen Lieds, nicht in der anderen und nicht in anderen Liedern.
 - **v2.46.0 (21.12.2026) = Bühne/OnSong OS1–OS3 + OS5 und Anmerkungen.** Pedal rechnet vom Ziel der laufenden Bewegung,
   OnSong-`Flow:` (#1401); „Scrollen“ Teil für Teil mit Trennbalken, Markierung und Sprungleiste (#1403, #1424); dunkles
   Liedblatt (#1404); Lied-Menü B3 mit Kacheln, Kapo-Seite und eigenen Farben (#1408, #1409); eigener Ablauf je Lied

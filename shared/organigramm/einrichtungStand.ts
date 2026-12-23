@@ -13,6 +13,7 @@
  * anderes nicht prüfbar war.
  */
 import { ctId } from '../ct/ctId';
+import type { Gelesen } from '../ct/einrichtung';
 import { fehlendeRechte, rechteAus, rechtSchluessel, type RechtRoh } from '../ct/gruppenart';
 import {
   alleRegeln,
@@ -37,8 +38,7 @@ import { wechseltageStand, type JahrStand } from './wechseltage';
 
 // ── Was gelesen wurde ──────────────────────────────────────────────────────────────────────────────────────────
 
-/** Ein Lesevorgang: gelesen (`wert`) oder nicht lesbar (`ok: false` – Recht, Netz, Server, unbekannte Gestalt). */
-export type Gelesen<T> = { ok: true; wert: T } | { ok: false };
+export type { Gelesen };
 
 /** Eine Rolle aus `GET /groups/{id}/roles` (nur was hier zählt). */
 export interface RolleRoh {

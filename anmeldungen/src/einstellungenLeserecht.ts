@@ -11,7 +11,8 @@ import { ctPortMit } from '@ui/ct/ctPort';
 import { modulPort } from '@ui/ct/modulPort';
 import { KATEGORIE_KUERZEL } from '@ui/anmeldeformular/gemeindeAblage';
 import { einstellungenLeserechtSichern } from '@shared/anmeldung/einstellungenLeserecht';
-import { darfBerechtigungenVerwalten, uebersetzt } from './nachweise';
+import { uebersetzt } from '@ui/einrichtung/meldung';
+import { darfBerechtigungenVerwalten } from './nachweise';
 
 /** Rechte ergänzen (nur Admin). Wirft bei jedem Fehler – in den Fehlerarten des Projekts (`uebersetzt`). */
 export async function einstellungenLeserechtEinrichten(): Promise<void> {

@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { Befund, Punkt, PunktStand } from '@shared/ct/einrichtung';
+import { Pruefliste } from './Pruefliste';
+
+const punkt = (id: string): Punkt => ({
+  art: 'rechte',
+  id,
+  titel: `Punkt ${id}`,
+  ziel: { art: 'status', id: 1 },
+  rechte: [{ recht: 'modulSehen', kategorie: null }],
+});
+const befund = (id: string, stand: PunktStand): Befund => ({ punkt: punkt(id), stand });
+const onNeu = vi.fn();
+const zeigen = (befunde: Befund[], onAendern?: () => void) => {
+  const onBeheben = vi.fn();
+  render(
+    <Pruefliste
+      ablagen={[]}
+      onBeheben={onBeheben}
+      onNeu={onNeu}
+      abschnitte={[{ id: 'x', titel: 'Abschnitt', text: 'Erklärung', befunde, onAendern }]}
+    />,
+  );
+  return onBeheben;
+};
+
+describe('Pruefliste', () => {
+  it('alles gut: „Eingerichtet“, kein „Beheben“', () => {
+    zeigen([befund('a', { art: 'ok' })]);
+    expect(screen.getByText('Eingerichtet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Beheben …' })).toBeNull();
+  });
+
+  it('offen: Zahl im Etikett, genau was fehlt, „Beheben“ und Aufklappen', () => {
+    const onBeheben = zeigen([
+      befund('a', { art: 'fehlt', rechte: [{ recht: 'modulSehen', kategorie: null }] }),
+    ]);
+    expect(screen.getByText('1 Punkt offen')).toBeTruthy();
+    expect(screen.getByText('Es fehlt: Erweiterung sehen')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Punkt a/ }));
+    expect(screen.getAllByText('Erweiterung sehen')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Beheben …' }));
+    expect(onBeheben).toHaveBeenCalled();
+  });
+
+  it('nicht prüfbar und weggelassen zählen nicht als offen', () => {
+    zeigen([befund('a', { art: 'nichtPruefbar' }), befund('b', { art: 'weggelassen' })]);
+    expect(screen.queryByRole('button', { name: 'Beheben …' })).toBeNull();
+    expect(screen.getAllByText('nicht prüfbar').length).toBeGreaterThan(1);
+    expect(screen.getByText('weggelassen')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Neu prüfen' }));
+    expect(onNeu).toHaveBeenCalled();
+  });
+
+  it('leerer Abschnitt: „nichts gewählt“ mit „Ändern“', () => {
+    const onAendern = vi.fn();
+    zeigen([], onAendern);
+    expect(screen.getByText('nichts gewählt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Abschnitt ändern' }));
+    expect(onAendern).toHaveBeenCalled();
+  });
+});

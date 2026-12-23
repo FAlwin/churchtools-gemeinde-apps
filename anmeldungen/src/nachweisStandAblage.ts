@@ -17,7 +17,7 @@ import {
   type NachweisAblage,
   type StandEintraege,
 } from '@shared/anmeldung/nachweisStandAblage';
-import { uebersetzt } from './nachweise';
+import { uebersetzt } from '@ui/einrichtung/meldung';
 import type { NachweisArtMitPersonen } from './nachweisPersonen';
 
 const WER = 'Die Erweiterung „Anmeldungen“';

@@ -4,13 +4,19 @@ import { ErweiterungsSeite, type SeitenZustand } from '@ui/erweiterung/Erweiteru
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { einrichtungsStand } from '@shared/gebetsabend/einrichten';
 import { ladeStart, type Start } from './start';
-import { Einrichtung } from './Einrichtung';
+import { angefangen } from './angefangen';
+import { Einrichtung, NochNichtFertig } from './Einrichtung';
+import { Assistent } from './Assistent';
 import { useNaechsterTermin } from './naechsterTermin';
 import { Technik } from './Technik';
 import { EinstellungenFenster } from './EinstellungenFenster';
 import type { Zugang } from '@shared/gebetsabend/zugang';
 import { Zuhoeren } from './Zuhoeren';
 import styles from './App.module.scss';
+
+type Fenster =
+  | { art: 'einstellungen'; anfang: 'formular' | 'pruefung' }
+  | { art: 'assistent'; schritt: number | null; aus: 'seite' | 'einstellungen' };
 
 /**
  * Der Gebetsabend in ChurchTools (Bauplan Gebetsabend G1–G3): Ist er eingerichtet, stehen der nächste Termin und
@@ -33,7 +39,8 @@ export function App() {
   /** Zählt hoch, wenn die Technik etwas gespeichert hat – Zuhören und Termin fragen dann sofort nach. */
   const [zugangNeu, setZugangNeu] = useState(0);
   const [einstellungenNeu, setEinstellungenNeu] = useState(0);
-  const [einstellungenOffen, setEinstellungenOffen] = useState(false);
+  /** Das offene Fenster – nie zwei gleichzeitig. Der Assistent merkt sich, ob er aus den Einstellungen kam. */
+  const [fenster, setFenster] = useState<Fenster | null>(null);
   const handy = useMedienAbfrage(HANDY_BREITE);
 
   const laden = useCallback(() => {
@@ -53,7 +60,7 @@ export function App() {
   const fertig =
     start &&
     zugang !== null &&
-    einrichtungsStand(start.einrichtung, start.darfAnlegen) === 'fertig';
+    einrichtungsStand(start.einrichtung, start.darfAnlegen, start.verwalten) === 'fertig';
   const termin = useNaechsterTermin(
     start?.modul ?? 0,
     fertig ? (start.einrichtung.einstellungen ?? null) : null,
@@ -61,7 +68,18 @@ export function App() {
   );
   const technik = !!fertig && start.technik;
   const einstellungen =
-    fertig && start.einstellungenAendern && start.einrichtung.einstellungen !== null;
+    fertig &&
+    ((start.einstellungenAendern && start.einrichtung.einstellungen !== null) || start.verwalten);
+
+  /**
+   * Nach der Einrichtung frisch lesen. Läuft die Seite schon, bleibt sie stehen (eine laufende Übertragung nicht
+   * abbrechen) – ein Lesefehler lässt den alten Stand.
+   */
+  const nachladen = () => {
+    if (!fertig) return laden();
+    ladeStart().then(setStart, () => {});
+  };
+  const einrichten = () => setFenster({ art: 'assistent', schritt: 0, aus: 'seite' });
   return (
     <ErweiterungsSeite
       app="Gemeinde-Stream"
@@ -71,11 +89,17 @@ export function App() {
       // „Einstellungen“ ist der letzte Reiter (E24, B8b) – vorher ein Knopf im Kopf neben „Hallo …“.
       einstellungen={
         einstellungen
-          ? { onOeffnen: () => setEinstellungenOffen(true), offen: einstellungenOffen }
+          ? {
+              onOeffnen: () => setFenster({ art: 'einstellungen', anfang: 'formular' }),
+              offen: fenster?.art === 'einstellungen',
+            }
           : undefined
       }
     >
-      {start && !fertig && <Einrichtung start={start} onEingerichtet={laden} />}
+      {start && !fertig && <Einrichtung start={start} onEinrichten={einrichten} />}
+      {start && fertig && start.verwalten && angefangen(start) && (
+        <NochNichtFertig onEinrichten={einrichten} />
+      )}
       {start && fertig && zugang !== null && (
         <div className={technik ? styles.raster : styles.spalte}>
           {technik && (
@@ -98,12 +122,35 @@ export function App() {
         </div>
       )}
       {/* Außerhalb der Spalten – das Fenster soll keinen Platz im Raster belegen. */}
-      {start && einstellungenOffen && start.einrichtung.einstellungen !== null && (
+      {start && fenster?.art === 'einstellungen' && start.einrichtung.einstellungen !== null && (
         <EinstellungenFenster
           start={start}
           kategorie={start.einrichtung.einstellungen}
+          anfang={fenster.anfang}
           onGespeichert={() => setEinstellungenNeu((n) => n + 1)}
-          onSchliessen={() => setEinstellungenOffen(false)}
+          onSchliessen={() => setFenster(null)}
+          onAssistent={(schritt) => setFenster({ art: 'assistent', schritt, aus: 'einstellungen' })}
+        />
+      )}
+      {start && fenster?.art === 'assistent' && (
+        <Assistent
+          start={start}
+          schritt={fenster.schritt}
+          aendern={fenster.aus === 'einstellungen'}
+          onSchliessen={(gelaufen) => {
+            setFenster(
+              fenster.aus === 'einstellungen' ? { art: 'einstellungen', anfang: 'pruefung' } : null,
+            );
+            if (gelaufen) {
+              setEinstellungenNeu((n) => n + 1);
+              nachladen();
+            }
+          }}
+          onFertig={() => {
+            setFenster(null);
+            setEinstellungenNeu((n) => n + 1);
+            nachladen();
+          }}
         />
       )}
     </ErweiterungsSeite>

@@ -1,0 +1,271 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  einrichtungAusfuehren,
+  einrichtungPruefen,
+  gesamtStand,
+  punktZeilen,
+  weitereTraeger,
+  type Punkt,
+} from './einrichtung';
+import { ANMELDUNGEN_RECHTE, FalschesCt } from './gruppenart.testutil';
+
+/** Der Kern gegen das nachgebaute ChurchTools (Modul 13 „anmeldungen“, Rechte 2020–2028). */
+const MODUL = 13;
+const ABLAGE = { kuerzel: 'daten', name: 'App: Daten', beschreibung: 'Was die App speichert.' };
+const ZWEITE = { kuerzel: 'mehr', name: 'App: Mehr', beschreibung: 'Noch etwas.' };
+const VERWEIGERT = 'Anlegen darf nur die Verwaltung.';
+
+const ablagePunkt = (k: typeof ABLAGE): Punkt => ({
+  art: 'ablage',
+  id: `ablage:${k.kuerzel}`,
+  titel: `Ablage „${k.name}“`,
+  kategorie: k,
+});
+const rechtePunkt: Punkt = {
+  art: 'rechte',
+  id: 'status:3',
+  titel: 'Rechte für Status „Mitglied“',
+  ziel: { art: 'status', id: 3 },
+  rechte: [
+    { recht: 'modulSehen', kategorie: null },
+    { recht: 'kategorieSehen', kategorie: 'daten' },
+    { recht: 'datenSehen', kategorie: 'daten' },
+  ],
+};
+const PUNKTE = [ablagePunkt(ABLAGE), rechtePunkt];
+
+let ct: FalschesCt;
+const pruefen = (punkte = PUNKTE, weggelassen: string[] = []) =>
+  einrichtungPruefen(ct.port, ct.modulPort, MODUL, punkte, weggelassen);
+const los = (punkte = PUNKTE, a: Partial<Parameters<typeof einrichtungAusfuehren>[4]> = {}) =>
+  einrichtungAusfuehren(ct.port, ct.modulPort, MODUL, punkte, { verweigert: VERWEIGERT, ...a });
+const staende = async (punkte = PUNKTE) => (await pruefen(punkte)).map((b) => b.stand.art);
+/** ChurchTools nennt bei den Rechten eine Ablage, die in der Liste nicht steht. */
+const versteckeEine = () => {
+  ct.definitionen = {
+    modules: [
+      {
+        key: 'anmeldungen',
+        permissions: ANMELDUNGEN_RECHTE.map((r) => ({
+          ...r,
+          selections: [
+            { dataId: -1, kind: 'all' },
+            { dataId: 777, kind: 'value' },
+          ],
+        })),
+      },
+    ],
+  };
+};
+/** Lesen von `pfad` scheitert wie bei einem Aussetzer. */
+const stoere = (pfad: string) => {
+  const echt = ct.holen;
+  ct.holen = <T>(q: string) =>
+    q === pfad ? Promise.reject(Object.assign(new Error('503'), { status: 503 })) : echt<T>(q);
+};
+
+beforeEach(() => {
+  ct = new FalschesCt();
+});
+
+describe('einrichtungAusfuehren', () => {
+  it('erst die Ablage, dann die Rechte mit IHRER Nummer – danach stimmt alles, nachgelesen', async () => {
+    expect(await staende()).toEqual(['fehlt', 'fehlt']);
+    const fertig: string[] = [];
+    // Absichtlich verkehrt herum gereicht: Die Reihenfolge ist Sache des Kerns.
+    await los([rechtePunkt, ablagePunkt(ABLAGE)], { onFertig: (id) => fertig.push(id) });
+    expect(fertig).toEqual(['ablage:daten', 'status:3']);
+    const id = ct.kategorien[0].id;
+    expect(ct.rechteAn.get('status:3')).toEqual([
+      { authId: 2020, dataId: null },
+      { authId: 2021, dataId: id },
+      { authId: 2025, dataId: id },
+    ]);
+    expect(await staende()).toEqual(['ok', 'ok']);
+  });
+
+  it('ein zweiter Lauf schreibt nichts', async () => {
+    await los();
+    ct.aufrufe = [];
+    await los();
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('ergänzt nur und entzieht nie; „-- Alle --“ zählt als vorhanden', async () => {
+    ct.rechteAn.set('status:3', [
+      { authId: 2025, dataId: -1 },
+      { authId: 2027, dataId: 55 },
+    ]);
+    await los();
+    expect(ct.schreibende('PUT').map((a) => (a.json as { authId: number }).authId)).toEqual([
+      2020, 2021,
+    ]);
+    expect(ct.schreibende('DELETE')).toEqual([]);
+    expect(ct.rechteAn.get('status:3')).toContainEqual({ authId: 2027, dataId: 55 });
+  });
+
+  it('Ablage nicht dabei und nicht da: keine Rechte – ChurchTools nähme sie sogar an', async () => {
+    await expect(los([rechtePunkt])).rejects.toThrow('nicht zu finden');
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('204 ohne Wirkung ist kein Erfolg', async () => {
+    ct.ignoriere = ['PUT /permissions/status'];
+    const fertig: string[] = [];
+    await expect(los(PUNKTE, { onFertig: (id) => fertig.push(id) })).rejects.toMatchObject({
+      art: 'nichtUebernommen',
+    });
+    expect(fertig).toEqual(['ablage:daten']);
+  });
+
+  it('Abbruch mittendrin: Wiederholen macht am offenen Punkt weiter, ohne etwas doppelt anzulegen', async () => {
+    ct.ignoriere = ['PUT /permissions/status'];
+    await expect(los()).rejects.toThrow();
+    ct.ignoriere = [];
+    await los();
+    expect(ct.kategorien).toHaveLength(1);
+    expect(await staende()).toEqual(['ok', 'ok']);
+  });
+
+  it('Lesefehler: nichts geschrieben', async () => {
+    stoere(`/custommodules/${MODUL}/customdatacategories`);
+    await expect(los()).rejects.toThrow('503');
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('versteckte Ablage: keine zweite anlegen, nichts geschrieben', async () => {
+    versteckeEine();
+    await expect(los()).rejects.toThrow('nicht prüfen');
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('`nachAblagen` läuft nach den Ablagen und vor den Rechten; scheitert es, gibt es keine Rechte', async () => {
+    const gesehen: number[] = [];
+    await los(PUNKTE, {
+      nachAblagen: () => {
+        gesehen.push(ct.kategorien.length, ct.schreibende('PUT').length);
+        return Promise.resolve();
+      },
+    });
+    expect(gesehen).toEqual([1, 0]);
+    ct = new FalschesCt();
+    await expect(
+      los(PUNKTE, { nachAblagen: () => Promise.reject(new Error('voll')) }),
+    ).rejects.toThrow('voll');
+    expect(ct.schreibende('PUT')).toEqual([]);
+  });
+
+  it('eigener Punkt: nur tun, wenn es nicht stimmt – und danach nachsehen', async () => {
+    let wert = 0;
+    let taten = 0;
+    const eigen = (wirkt: boolean): Punkt => ({
+      art: 'eigen',
+      id: 'kalender',
+      titel: 'Kalender „Gottesdienste“',
+      zeilen: ['Steht danach in den Einstellungen'],
+      stimmt: () => Promise.resolve(wert === 1),
+      tun: () => {
+        taten++;
+        if (wirkt) wert = 1;
+        return Promise.resolve();
+      },
+    });
+    await expect(los([eigen(false)])).rejects.toThrow('nicht übernommen');
+    await los([eigen(true)]);
+    await los([eigen(true)]);
+    expect(taten).toBe(2);
+  });
+});
+
+describe('einrichtungPruefen', () => {
+  it('nennt genau das Recht, das fehlt, und schreibt nichts', async () => {
+    await los();
+    const l = ct.rechteAn.get('status:3')!;
+    ct.rechteAn.set(
+      'status:3',
+      l.filter((r) => r.authId !== 2025),
+    );
+    ct.aufrufe = [];
+    const [, b] = await pruefen();
+    expect(b.stand).toEqual({
+      art: 'fehlt',
+      rechte: [{ recht: 'datenSehen', kategorie: 'daten' }],
+    });
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('ein Ziel nicht lesbar: nur dieser Punkt ist „nicht prüfbar“, nie „fehlt“', async () => {
+    await los();
+    stoere('/permissions/status/3');
+    expect(await staende()).toEqual(['ok', 'nichtPruefbar']);
+  });
+
+  it('Lage nicht lesbar: wirft, statt alles als fehlend zu melden', async () => {
+    stoere('/permissions/definitions');
+    await expect(pruefen()).rejects.toThrow('503');
+    ct = new FalschesCt();
+    ct.definitionen = { modules: [] };
+    await expect(pruefen()).rejects.toMatchObject({ art: 'unlesbar' });
+  });
+
+  it('versteckte Ablage: „nicht prüfbar“ – was nachweislich fehlt, wird trotzdem gemeldet', async () => {
+    versteckeEine();
+    ct.rechteAn.set('status:3', [{ authId: 2020, dataId: null }]);
+    expect((await pruefen()).map((b) => b.stand)).toEqual([
+      { art: 'nichtPruefbar', versteckt: true },
+      { art: 'nichtPruefbar', versteckt: true },
+    ]);
+    ct.rechteAn.set('status:3', []);
+    const [, b] = await pruefen();
+    expect(b.stand).toEqual({
+      art: 'fehlt',
+      rechte: [{ recht: 'modulSehen', kategorie: null }],
+    });
+  });
+
+  it('bewusst weggelassen zählt nicht als offen – aber nur, solange es fehlt', async () => {
+    await los([ablagePunkt(ABLAGE)]);
+    let b = await pruefen(PUNKTE, ['status:3']);
+    expect(b.map((x) => x.stand.art)).toEqual(['ok', 'weggelassen']);
+    expect(gesamtStand(b)).toEqual({ art: 'ok' });
+    await los();
+    b = await pruefen(PUNKTE, ['status:3']);
+    expect(b[1].stand.art).toBe('ok');
+  });
+});
+
+describe('gesamtStand', () => {
+  const b = (...arten: ('ok' | 'fehlt' | 'nichtPruefbar')[]) =>
+    arten.map((art) => ({
+      punkt: rechtePunkt,
+      stand: art === 'fehlt' ? { art, rechte: [] } : { art },
+    }));
+  it('Fehlendes geht vor „nicht prüfbar“, sonst nie „ok“ bei Ungeprüftem', () => {
+    expect(gesamtStand(b('ok', 'fehlt', 'nichtPruefbar', 'fehlt'))).toEqual({
+      art: 'offen',
+      zahl: 2,
+    });
+    expect(gesamtStand(b('ok', 'nichtPruefbar'))).toEqual({ art: 'nichtPruefbar' });
+    expect(gesamtStand(b('ok'))).toEqual({ art: 'ok' });
+  });
+});
+
+describe('Anzeige', () => {
+  it('Zeilen nennen Ablage und Recht', () => {
+    expect(punktZeilen(rechtePunkt, [ABLAGE, ZWEITE])).toEqual([
+      'Erweiterung sehen',
+      'App: Daten – Ablage sehen',
+      'App: Daten – Daten sehen',
+    ]);
+    expect(punktZeilen(ablagePunkt(ABLAGE), [])).toEqual([ABLAGE.beschreibung]);
+  });
+
+  it('weitere Träger: Status und Rollen, die in keinem Punkt stehen – ohne einzelne Personen', async () => {
+    for (const k of ['status:3', 'status:1', 'group_role:44', 'person:1'])
+      ct.rechteAn.set(k, [{ authId: 2020, dataId: null }]);
+    expect(await weitereTraeger(ct.port, 2020, PUNKTE)).toEqual([
+      { art: 'status', id: 1 },
+      { art: 'group_role', id: 44 },
+    ]);
+  });
+});

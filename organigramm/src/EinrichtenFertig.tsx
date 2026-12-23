@@ -1,5 +1,5 @@
 import { CenterMessage } from '@ui/bedienung/CenterMessage';
-import { Icon } from '@ui/icons/icons';
+import { StandZeichen } from '@ui/einrichtung/StandZeichen';
 import type { GruppenwechselEinstellung } from '@shared/organigramm/gruppenwechsel';
 import type { Einrichtung } from '@shared/organigramm/gruppenwechselEinrichtung';
 import { fertigKopf, fertigListe, nichtMehrGebrauchtText, type FertigZeile } from './fertigListe';
@@ -24,27 +24,6 @@ export function Schritte({ namen, schritt }: { namen: readonly string[]; schritt
         </li>
       ))}
     </ol>
-  );
-}
-
-/** Nie nur Farbe: Das Zeichen hat einen Text für Vorlese-Programme. */
-function Zeichen({ art }: { art: FertigZeile['zeichen'] }) {
-  if (art === 'ok')
-    return (
-      <span className={`${kj.zeichen} ${kj.zeichenOk}`} role="img" aria-label="erledigt">
-        <Icon name="check" size={14} />
-      </span>
-    );
-  if (art === 'fehler')
-    return (
-      <span className={`${kj.zeichen} ${kj.zeichenWarn}`} role="img" aria-label="nicht geklappt">
-        <Icon name="x" size={14} />
-      </span>
-    );
-  return (
-    <span className={`${kj.zeichen} ${kj.zeichenGrau}`} role="img" aria-label="noch offen">
-      ·
-    </span>
   );
 }
 
@@ -109,7 +88,7 @@ function Liste({ zeilen }: { zeilen: readonly FertigZeile[] }) {
     <ul className={`${kj.pruef} ${kj.karte} ${kj.rahmen}`} aria-label="Was geschrieben wurde">
       {zeilen.map((z, i) => (
         <li key={`${i}-${z.titel}`}>
-          <Zeichen art={z.zeichen} />
+          <StandZeichen stand={z.zeichen} label={z.zeichen === 'ok' ? 'erledigt' : undefined} />
           <span className={kj.pruefMitte}>
             <b>{z.titel}</b>
             <span>{z.text}</span>

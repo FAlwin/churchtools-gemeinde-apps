@@ -16,7 +16,7 @@ describe('Einrichtung', () => {
       kat(75, KATEGORIE_EINSTELLUNGEN.kuerzel),
     ]);
     expect(e).toEqual({ zugang: 74, einstellungen: 75 });
-    expect(einrichtungsStand(e, false)).toBe('fertig');
+    expect(einrichtungsStand(e, false, false)).toBe('fertig');
   });
 
   it('dasselbe Kürzel zweimal (ChurchTools nimmt es an) → die kleinste ID, wie überall', () => {
@@ -25,14 +25,16 @@ describe('Einrichtung', () => {
     ).toBe(74);
   });
 
-  it('fehlt eine: einrichten nur mit Recht zum Anlegen, sonst Hinweis', () => {
+  it('fehlt eine: einrichten nur mit beiden Rechten, mit einem fehlt ein Recht, ohne beide Hinweis', () => {
     const e = einrichtungAus([kat(74, KATEGORIE_ZUGANG.kuerzel)]);
     expect(e.einstellungen).toBeNull();
-    expect(einrichtungsStand(e, true)).toBe('einrichten');
-    expect(einrichtungsStand(e, false)).toBe('fehlt');
+    expect(einrichtungsStand(e, true, true)).toBe('einrichten');
+    expect(einrichtungsStand(e, true, false)).toBe('rechtFehlt');
+    expect(einrichtungsStand(e, false, true)).toBe('rechtFehlt');
+    expect(einrichtungsStand(e, false, false)).toBe('fehlt');
   });
 
   it('leere Liste (ohne Recht kommt nichts, gemessen) ist für Zuhörer „fehlt“', () => {
-    expect(einrichtungsStand(einrichtungAus([]), false)).toBe('fehlt');
+    expect(einrichtungsStand(einrichtungAus([]), false, false)).toBe('fehlt');
   });
 });

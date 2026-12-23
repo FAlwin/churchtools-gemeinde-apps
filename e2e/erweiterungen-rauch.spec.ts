@@ -48,11 +48,23 @@ const WEGE: Record<
     ziel: /#\/sitzungen$/,
     da: 'Kommend',
   },
-  // Ohne Fall ist der Gebetsabend noch nicht eingerichtet; „Einrichten“ legt in der Demo nur im Speicher an.
-  // Nicht „zuhören“: das lädt VDO.Ninja aus dem Netz.
+  // Ohne Fall ist der Gemeinde-Stream noch nicht eingerichtet; „Einrichten“ öffnet seit ER-2 den Assistenten. Der Weg
+  // geht ihn ganz durch (Rechte und Ablagen nur im Speicher der Demo). Nicht „zuhören“: das lädt VDO.Ninja aus dem Netz.
   gebetsabend: {
     start: 'Einrichten',
-    gehe: (p) => p.getByRole('button', { name: 'Einrichten', exact: true }).click(),
+    gehe: async (p) => {
+      await p.getByRole('button', { name: 'Einrichten', exact: true }).click();
+      const weiter = p.getByRole('button', { name: 'Weiter', exact: true });
+      await p.getByRole('checkbox', { name: 'Mitglied', exact: true }).check();
+      await weiter.click();
+      await p.getByRole('combobox', { name: 'Gruppe' }).selectOption({ label: 'Technik' });
+      await p.getByRole('checkbox', { name: 'Leiter', exact: true }).check();
+      await weiter.click();
+      await expect(p.getByText('Wann wird übertragen?', { exact: true })).toBeVisible();
+      await weiter.click();
+      await p.getByRole('button', { name: /^\d+ Punkte einrichten$/ }).click();
+      await p.getByRole('button', { name: 'Übertragung öffnen', exact: true }).click();
+    },
     da: 'Noch keine Übertragung',
   },
   // Ohne Fall ist die Website noch nicht eingerichtet (Admin); „Einrichten“ legt in der Demo nur im Speicher an. Die

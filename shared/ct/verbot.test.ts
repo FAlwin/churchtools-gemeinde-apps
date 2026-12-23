@@ -8,6 +8,26 @@ describe('istCtVerbot – 403 von ChurchTools oder von etwas dazwischen', () => 
     expect(istCtVerbot({ message: 'Forbidden to edit person files' })).toBe(true);
   });
 
+  it('oben nur „server.error“, der Grund in `errors` (Speicher der Erweiterung, gemessen 23.12.2026): Verbot', () => {
+    const rumpf = (message: string) => ({
+      message: 'A server error occurred',
+      translatedMessage: 'server.error',
+      messageKey: 'server.error',
+      args: [],
+      errors: [{ message }],
+    });
+    expect(
+      istCtVerbot(
+        rumpf(
+          'Keine ausreichende Berechtigung. Die Berechtigung "Daten in Kategorie bearbeiten (edit custom data): 167 - gemeinde-stream" ist notwendig.',
+        ),
+      ),
+    ).toBe(true);
+    expect(istCtVerbot(rumpf('Deadlock found'))).toBe(false);
+    expect(istCtVerbot({ errors: 'berechtigung' })).toBe(false);
+    expect(istCtVerbot({ errors: [null] })).toBe(false);
+  });
+
   it('ohne ChurchTools-Rumpf (Proxy, Firewall): kein Verbot – kann vorübergehend sein', () => {
     expect(istCtVerbot(null)).toBe(false);
     expect(istCtVerbot('<html>403</html>')).toBe(false);

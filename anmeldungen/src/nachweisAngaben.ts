@@ -16,7 +16,7 @@ import {
   type NachweisAngaben,
 } from '@shared/anmeldung/nachweisAngaben';
 import { kategorieSuchen } from '@shared/ct/modulDaten';
-import { uebersetzt } from './nachweise';
+import { uebersetzt } from '@ui/einrichtung/meldung';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
 const VERWEIGERT =

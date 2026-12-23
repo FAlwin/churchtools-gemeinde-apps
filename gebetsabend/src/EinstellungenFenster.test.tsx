@@ -29,6 +29,8 @@ const START: Start = {
   darfAnlegen: false,
   technik: true,
   einstellungenAendern: true,
+  verwalten: false,
+  auswahl: null,
 };
 const gespeichert = vi.fn();
 const schliessen = vi.fn();
@@ -49,6 +51,7 @@ async function oeffnen(kalender: number | null = 2) {
       kategorie={80}
       onGespeichert={gespeichert}
       onSchliessen={schliessen}
+      onAssistent={vi.fn()}
     />,
   );
   await act(async () => {
@@ -137,6 +140,7 @@ describe('EinstellungenFenster', () => {
         kategorie={80}
         onGespeichert={gespeichert}
         onSchliessen={schliessen}
+        onAssistent={vi.fn()}
       />,
     );
     await act(async () => {
@@ -159,6 +163,7 @@ describe('EinstellungenFenster', () => {
         kategorie={80}
         onGespeichert={gespeichert}
         onSchliessen={schliessen}
+        onAssistent={vi.fn()}
       />,
     );
     expect(screen.getByText('Wird geladen …')).toBeTruthy();

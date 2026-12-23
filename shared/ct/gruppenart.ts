@@ -237,13 +237,17 @@ export function rechteAus(rows: readonly RechtRoh[]): Recht[] {
 export const rechtSchluessel = (r: { authId: number; dataId: number | null }): string =>
   `${r.authId}:${r.dataId ?? ''}`;
 
-/** Welche Rechte aus `soll` in `rows` fehlen. Geerbte zählen als vorhanden (sie wirken). */
+/** So steht das Häkchen „-- Alle --“ in den Rechten (`dataId: -1`, gemessen 23.12.2026) – es deckt jede einzelne Auswahl ab. */
+export const ALLE_DATEN = -1;
+
+/** Welche Rechte aus `soll` in `rows` fehlen. Geerbte zählen als vorhanden (sie wirken), ebenso „-- Alle --“. */
 export function fehlendeRechte<S extends { authId: number; dataId: number | null }>(
   rows: readonly RechtRoh[],
   soll: readonly S[],
 ): S[] {
   const da = new Set(rechteAus(rows).map(rechtSchluessel));
-  return soll.filter((r) => !da.has(rechtSchluessel(r)));
+  const alle = (r: S) => rechtSchluessel({ authId: r.authId, dataId: ALLE_DATEN });
+  return soll.filter((r) => !da.has(rechtSchluessel(r)) && !(r.dataId !== null && da.has(alle(r))));
 }
 
 /**

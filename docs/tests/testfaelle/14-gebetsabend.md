@@ -4,29 +4,37 @@ Die Erweiterung „Gemeinde-Stream“ (früher Gebetsabend; Kürzel `gebetsabend
 **Test-Instanz**, nie in der Live-Instanz der Gemeinde. Das Paket baut `npm run build -w gebetsabend` und
 `npm run paket -w gebetsabend`; hochladen unter **Administration → Erweiterungen → Stift beim Modul → ZIP-Datei**.
 
-### TF-GEBET-01 · Einrichten legt beide Kategorien an, ohne Recht gibt es nur den Hinweis
+### TF-GEBET-01 · Der Assistent richtet alles ein, danach geht es ohne Handarbeit
 
-**Das brauchst du:** Die Erweiterung frisch installiert (noch nicht eingerichtet), ein Admin-Konto und eine Person ohne
-Recht „Kategorien erstellen“ (z. B. über „Person simulieren“).
+**Das brauchst du:** Die Erweiterung frisch installiert (noch nicht eingerichtet), ein Konto mit „Kategorien erstellen“ **und**
+„Berechtigungen verwalten“, eine Gruppe für die Technik und eine Person mit Status „Mitglied“ ohne weitere Rechte (z. B. über
+„Person simulieren“).
 
-**Das muss passieren:** Der Admin sieht „noch nicht eingerichtet“ und einen Knopf **Einrichten**. Danach steht die Karte
-„Noch keine Übertragung“ mit dem (ausgegrauten) Knopf „Jetzt zuhören“, und unter Administration → Berechtigungen stehen bei der Erweiterung die Kategorien
-„Gemeinde-Stream: Zugang“ und „Gemeinde-Stream: Einstellungen“ – jede genau einmal. Eine Person ohne das Recht sieht keinen
-Knopf, sondern den Hinweis, sich an die Verwaltung zu wenden.
+**Das muss passieren:** Der Assistent stellt drei Fragen und zeigt dann jede Änderung. Vor dem letzten Klick ändert sich in
+ChurchTools nichts. Danach kann ein Mitglied zuhören und die Technik übertragen, ohne dass jemand unter „Berechtigungen“ etwas
+angehakt hat.
 
-1. Als Admin im Menü auf **Gemeinde-Stream**: „noch nicht eingerichtet“ und **Einrichten**.
-2. **Einrichten** tippen: Der Knopf zeigt „Wird eingerichtet …“, danach „Noch keine Übertragung“.
-3. Die Seite neu laden: weiterhin „Noch keine Übertragung“, kein Knopf „Einrichten“.
-4. Unter **Administration → Berechtigungen** bei „Gemeinde-Stream“: beide Kategorien, keine doppelt.
-5. Eine Person ohne Recht simulieren und die Seite öffnen: kein Knopf, nur der Hinweis. Simulation beenden.
-6. Unten auf der Seite steht die Version des hochgeladenen Pakets.
+1. Als Admin im Menü auf **Gemeinde-Stream**: „Gemeinde-Stream einrichten“ und der Knopf **Einrichten**.
+2. **Einrichten** → „Wer darf zuhören?“: „Mitglied“ ist gewählt. **Weiter**.
+3. „Wer startet die Übertragung?“: Ohne Gruppe ist **Weiter** gesperrt. Gruppe und Rollen wählen, **Weiter**.
+4. „Wann wird übertragen?“: Kalender wählen, **Weiter**.
+5. „Das ändert sich in ChurchTools“: zwei Ablagen (nicht abwählbar), je Status und je Rolle eine Zeile, der Kalender. Bei einer
+   Zeile **Genau** tippen: Die einzelnen Rechte stehen da.
+6. Das Fenster mit dem **X** schließen und die Seite neu laden: immer noch „einrichten“, unter **Administration →
+   Berechtigungen** ist nichts dazugekommen.
+7. Noch einmal bis zur Vorschau, eine Rolle abwählen und einrichten: Haken für Haken, dann „ist startklar“.
+8. Unter **Administration → Berechtigungen**: beide Ablagen genau einmal, die Rechte wie in der Tabelle der Anleitung, die
+   abgewählte Rolle hat keine.
+9. Als Mitglied simulieren: Die Karte „Noch keine Übertragung“ steht da, kein Reiter „Einstellungen“. Simulation beenden.
+10. **Einstellungen → Einrichtung → Ändern …** und ohne Änderung bis zum Ende: „Alles ist schon eingerichtet“ oder nur die
+    abgewählte Rolle, nichts doppelt.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `gebetsabend/src/Einrichtung.tsx`, `gebetsabend/src/einrichten.ts`, `gebetsabend/src/start.ts`, `shared/gebetsabend/einrichten.ts`
-- **Automatisiert:** teilweise – `shared/gebetsabend/einrichten.test.ts`, `gebetsabend/src/start.test.ts` (Regeln und Laden); das echte Anlegen und die Rechte-Seite von ChurchTools nur in der Test-Instanz
-- **Historie:** neu mit G1 (05.11.2026)
+- **Betrifft:** `ui/einrichtung/EinrichtungsFenster.tsx`, `gebetsabend/src/Einrichtung.tsx`, `gebetsabend/src/start.ts`, `shared/ct/einrichtung.ts`, `shared/gebetsabend/einrichtungSoll.ts`
+- **Automatisiert:** teilweise – `shared/ct/einrichtung.test.ts` (Reihenfolge, Nachlesen, Abbruch, zweiter Lauf), `shared/gebetsabend/einrichtungSoll.test.ts` (Soll gegen die Tabelle der Anleitung), Oberfläche mit nachgespielten Antworten; das echte Setzen der Rechte nur in der Test-Instanz
+- **Historie:** neu mit G1 (05.11.2026); mit ER-2 (23.12.2026) vom Knopf „Einrichten“ zum Assistenten
 
 </details>
 
@@ -126,3 +134,29 @@ von selbst wieder.
 - **Betrifft:** `gebetsabend/src/Sender.tsx`, `gebetsabend/src/WerHoertZu.tsx`, `gebetsabend/src/Technik.tsx`, `gebetsabend/src/Technik.module.scss`, `shared/gebetsabend/werHoert.ts`, `shared/gebetsabend/zustand.ts`
 - **Automatisiert:** teilweise – `shared/gebetsabend/werHoert.test.ts` (Kommen, Gehen, altes `new-push-connection`, Name, Zusammenfassen je Person, ohne Namen, Zahl, Reihenfolge), `gebetsabend/src/Sender.test.tsx` (nur Meldungen aus dem eigenen iframe von `https://vdo.ninja`), `gebetsabend/src/WerHoertZu.test.tsx` (Zahl, Namen mit Initialen, Geräte, ohne Namen), `gebetsabend/src/Technik.test.tsx` (eigene Karte nur beim Senden, Neustart leert die Liste); echte Verbindungen nur in der Test-Instanz
 - **Historie:** neu mit G4 (05.11.2026); Grundlage Messung G0-3
+
+### TF-GEBET-05 · Prüfliste: fehlendes Recht wird genau benannt, Aussetzer ist nie „fehlt“
+
+**Das brauchst du:** Den eingerichteten Gemeinde-Stream (TF-GEBET-01), ein Admin-Konto und eine Person mit nur **einem** der beiden
+Rechte „Kategorien erstellen“ und „Berechtigungen verwalten“.
+
+**Das muss passieren:** Die Prüfliste zeigt für jeden Punkt, ob er stimmt. Nimmst du ein Recht weg, nennt sie genau dieses Recht
+und wo es fehlt. „Beheben …“ ergänzt nur das. Antwortet ChurchTools nicht, steht „nicht prüfbar“ da und nichts wird geändert.
+
+1. **Einstellungen → Einrichtung**: Etikett „Eingerichtet“, vier Abschnitte, überall „in Ordnung“.
+2. In ChurchTools beim Status „Mitglied“ das Recht „Daten in Kategorie sehen“ für „Gemeinde-Stream: Zugang“ wegnehmen und speichern.
+3. **Einrichtung** neu öffnen: „1 Punkt offen“, bei „Rechte für Status Mitglied“ steht genau dieses Recht.
+4. **Beheben …**: Die Vorschau zeigt nur diesen Punkt. Einrichten, danach wieder „Eingerichtet“.
+5. Einem weiteren Status das Recht „Erweiterung sehen“ geben und neu prüfen: nur ein Hinweis, kein roter Punkt.
+6. Browser offline schalten und **Einrichtung** öffnen: Meldung mit „Erneut versuchen“, nirgends „fehlt“.
+7. Bei einer **nicht** eingerichteten Erweiterung als Person mit nur einem der beiden Rechte: „Dir fehlt noch ein Recht“, das
+   fehlende ist markiert.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `ui/einrichtung/Pruefliste.tsx`, `gebetsabend/src/EinstellungenFenster.tsx`, `shared/ct/einrichtung.ts`
+- **Automatisiert:** teilweise – `shared/ct/einrichtung.test.ts` (genau das fehlende Recht, Lesefehler, versteckte Ablage, „-- Alle --“); das Wegnehmen in ChurchTools nur von Hand
+- **Historie:** neu mit ER-2 (23.12.2026)
+
+</details>

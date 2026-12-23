@@ -1,0 +1,141 @@
+@use '@ui/design/mixins' as m;
+
+// Assistent und Prüfliste (ER-2) – Farben und Maße aus ui/design.
+.inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14.5px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.kopf {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.leise {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text2);
+}
+
+.fehler {
+  margin: 0;
+  color: var(--red);
+}
+
+.hinweis {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+}
+
+.liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.zeile {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 6px 0;
+}
+
+.wahl {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 40px;
+  padding: 6px 0;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    accent-color: var(--blue);
+  }
+}
+
+.wahlText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    font-size: 13.5px;
+    color: var(--text2);
+  }
+}
+
+.details {
+  margin: 0 0 6px;
+  padding-left: 40px;
+  font-size: 13.5px;
+  color: var(--text2);
+}
+
+.urteil {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.geprueft {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+
+  button {
+    flex: none;
+  }
+}
+
+.karte {
+  @include m.card-list;
+  padding: 10px 12px;
+
+  h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 15px;
+  }
+
+  > .leise {
+    padding-bottom: 8px;
+  }
+}
+
+.abschnittKopf {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+
+  button {
+    flex: none;
+  }
+}
+
+.punkt {
+  border-top: 1px solid var(--border);
+}
+
+.punkt .zeile {
+  align-items: center;
+}

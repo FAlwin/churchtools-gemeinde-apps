@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { CenterMessage } from '@ui/bedienung/CenterMessage';
-import { Icon } from '@ui/icons/icons';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { useLaden } from '@ui/ct/useLaden';
+import { StandZeichen } from '@ui/einrichtung/StandZeichen';
 import {
   einrichtungStand,
   fehlendeLeiterRechte,
@@ -119,7 +119,9 @@ export function EinrichtungSeite({
           <ul className={styles.pruef}>
             {zeilen.map((z) => (
               <li key={z.id}>
-                <Zeichen stand={z.stand.art} />
+                <StandZeichen
+                  stand={z.stand.art === 'ok' || z.stand.art === 'warn' ? z.stand.art : 'unklar'}
+                />
                 <span className={styles.pruefMitte}>
                   <b>{z.titel}</b>
                   <span>{z.stand.text}</span>
@@ -181,35 +183,6 @@ export function EinrichtungSeite({
         />
       )}
     </>
-  );
-}
-
-/** Nie nur Farbe: Das Zeichen hat auch einen Text für Vorlese-Programme. */
-function Zeichen({ stand }: { stand: StandZeile['stand']['art'] }) {
-  if (stand === 'ok')
-    return (
-      <span className={`${styles.zeichen} ${styles.zeichenOk}`} role="img" aria-label="in Ordnung">
-        <Icon name="check" size={14} />
-      </span>
-    );
-  if (stand === 'warn')
-    return (
-      <span
-        className={`${styles.zeichen} ${styles.zeichenWarn}`}
-        role="img"
-        aria-label="stimmt nicht"
-      >
-        <Icon name="warnung" size={14} />
-      </span>
-    );
-  return (
-    <span
-      className={`${styles.zeichen} ${styles.zeichenGrau}`}
-      role="img"
-      aria-label="nicht prüfbar"
-    >
-      ?
-    </span>
   );
 }
 

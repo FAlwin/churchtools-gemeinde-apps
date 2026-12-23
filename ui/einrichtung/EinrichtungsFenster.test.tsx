@@ -122,6 +122,23 @@ describe('EinrichtungsFenster', () => {
     expect(pruefen).toHaveBeenCalledTimes(2);
   });
 
+  it('nur Ungeprüftes: kein „Fertig“ und kein „Nichts zu ändern“', async () => {
+    zeigen({ pruefen: befunde([{ art: 'ok' }, { art: 'ok' }, { art: 'nichtPruefbar' }]) });
+    await warten();
+    expect(screen.getByText('Das ließ sich nicht prüfen')).toBeTruthy();
+    expect(screen.queryByText('Nichts zu ändern')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fertig' })).toBeNull();
+    expect(screen.queryByText(/die du nicht sehen darfst/)).toBeNull();
+  });
+
+  it('versteckte Ablagen: sagt, woran es liegt und welche Rechte helfen', async () => {
+    zeigen({
+      pruefen: befunde([{ art: 'nichtPruefbar', versteckt: true }, { art: 'nichtPruefbar' }]),
+    });
+    await warten();
+    expect(screen.getByText(/die du nicht sehen darfst.*„Kategorien sehen“/s)).toBeTruthy();
+  });
+
   it('Weggelassenes startet abgewählt; ohne Häkchen heißt der Knopf „Fertig“ und speichert trotzdem', async () => {
     const { ausfuehren } = zeigen({ pruefen: befunde([{ art: 'ok' }, { art: 'weggelassen' }]) });
     await warten();

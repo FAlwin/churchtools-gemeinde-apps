@@ -110,6 +110,9 @@ export function EinrichtungsFenster({
   const befunde = geprueft?.befunde ?? [];
   const zeigen = befunde.filter((b) => b.stand.art === 'fehlt' || b.stand.art === 'weggelassen');
   const unklar = befunde.filter((b) => b.stand.art === 'nichtPruefbar');
+  /** Nichts zu tun, aber auch nicht alles geprüft – dann ist „Fertig“ falsch, nur „Erneut prüfen“ führt weiter. */
+  const nurUnklar = zeigen.length === 0 && unklar.length > 0;
+  const versteckt = unklar.some((b) => b.stand.art === 'nichtPruefbar' && b.stand.versteckt);
   const an = (b: Befund) =>
     b.punkt.art === 'ablage' || (wahl[b.punkt.id] ?? b.stand.art !== 'weggelassen');
   const gewaehlt = zeigen.filter(an);
@@ -185,9 +188,11 @@ export function EinrichtungsFenster({
       <>
         {schritte.length > 0 && weg(schritte.length)}
         <h3 className={styles.kopf}>
-          {geprueft && !geprueft.fehler && zeigen.length === 0
-            ? 'Nichts zu ändern'
-            : 'Das ändert sich in ChurchTools'}
+          {!geprueft || geprueft.fehler || zeigen.length > 0
+            ? 'Das ändert sich in ChurchTools'
+            : nurUnklar
+              ? 'Das ließ sich nicht prüfen'
+              : 'Nichts zu ändern'}
         </h3>
         {!geprueft && <p className={styles.leise}>Wird geprüft …</p>}
         {geprueft?.fehler && (
@@ -258,21 +263,23 @@ export function EinrichtungsFenster({
                 </ul>
               </>
             )}
+            {versteckt && (
+              <p>
+                In ChurchTools gibt es schon Ablagen dieser Erweiterung, die du nicht sehen darfst.
+                Damit nichts doppelt entsteht, legt die App keine neuen an. Gib dir in ChurchTools
+                bei der Erweiterung die Rechte „Kategorien sehen“, „Daten in Kategorie sehen“ und
+                „Daten in Kategorie bearbeiten“ und prüfe dann erneut.
+              </p>
+            )}
             {unklar.map((b) => (
               <p key={b.punkt.id} className={styles.hinweis}>
                 <b>{b.punkt.titel}:</b> Ließ sich nicht prüfen, daran wird nichts geändert.
               </p>
             ))}
-            {unklar.length > 0 && (
+            {unklar.length > 0 && !nurUnklar && (
               <TextKnopf onClick={() => setNr((n) => n + 1)}>Erneut prüfen</TextKnopf>
             )}
-            {zeigen.length === 0 && (
-              <p>
-                {unklar.length === 0
-                  ? 'Alles ist schon eingerichtet.'
-                  : 'Sonst ist nichts zu ändern.'}
-              </p>
-            )}
+            {zeigen.length === 0 && !nurUnklar && <p>Alles ist schon eingerichtet.</p>}
           </>
         )}
       </>
@@ -280,7 +287,10 @@ export function EinrichtungsFenster({
     abbrechen = schritte.length > 0 ? null : 'Abbrechen';
     knoepfe = (
       <>
-        {geprueft && !geprueft.fehler && (
+        {nurUnklar && (
+          <FensterKnopf onClick={() => setNr((n) => n + 1)}>Erneut prüfen</FensterKnopf>
+        )}
+        {geprueft && !geprueft.fehler && !nurUnklar && (
           <FensterKnopf
             onClick={() =>
               void los({

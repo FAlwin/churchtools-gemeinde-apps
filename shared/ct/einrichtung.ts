@@ -175,7 +175,8 @@ export type PunktStand =
   | { art: 'ok' }
   /** `rechte`: welche genau fehlen (nur bei Rechte-Punkten). */
   | { art: 'fehlt'; rechte: readonly RechtSoll[] }
-  | { art: 'nichtPruefbar' }
+  /** `versteckt`: Es gibt Ablagen der Erweiterung, die man nicht sehen darf – erneut prüfen hilft da nicht. */
+  | { art: 'nichtPruefbar'; versteckt?: true }
   /** Fehlt, wurde aber bewusst abgewählt – zählt nicht als offen. */
   | { art: 'weggelassen' };
 
@@ -192,7 +193,9 @@ async function punktPruefen(
   if (p.art === 'eigen') return (await p.stimmt()) ? { art: 'ok' } : { art: 'fehlt', rechte: [] };
   if (p.art === 'ablage') {
     if (kategorieAusListe(lage.kategorien, p.kategorie.kuerzel) !== null) return { art: 'ok' };
-    return lage.versteckte ? { art: 'nichtPruefbar' } : { art: 'fehlt', rechte: [] };
+    return lage.versteckte
+      ? { art: 'nichtPruefbar', versteckt: true }
+      : { art: 'fehlt', rechte: [] };
   }
   const { soll, ohneAblage } = sollMitNummern(p, lage.nummern, lage.kategorien);
   const zeilen = await listeHolen<RechtRoh>(
@@ -203,7 +206,7 @@ async function punktPruefen(
   const fehlen = fehlendeRechte(zeilen, soll).map((r) => r.quelle);
   // Was nachweislich fehlt, wird gemeldet – auch wenn eine andere Ablage nicht zu sehen ist.
   if (fehlen.length === 0 && ohneAblage.length > 0 && lage.versteckte)
-    return { art: 'nichtPruefbar' };
+    return { art: 'nichtPruefbar', versteckt: true };
   const alle = lage.versteckte ? fehlen : [...fehlen, ...ohneAblage];
   return alle.length ? { art: 'fehlt', rechte: alle } : { art: 'ok' };
 }

@@ -6,6 +6,11 @@
 - **Einstellungen → Einrichtung:** prüft jederzeit, ob Ablagen und Rechte noch stimmen, und nennt genau, was fehlt. Antwortet
   ChurchTools nicht, steht dort „nicht prüfbar“, nie „fehlt“.
 
+### Behoben (alle Apps)
+
+- Fehlt beim Speichern ein Recht in ChurchTools, sagt die App das jetzt auch. Bisher stand dort „ChurchTools antwortet gerade
+  nicht“, weil ChurchTools den Grund an anderer Stelle nennt.
+
 ### Intern (alle Apps)
 
 - Gemeinsamer Baustein für die Einrichtung aller Erweiterungen (Bauplan „Einrichtung“, ER-2): Regeln in

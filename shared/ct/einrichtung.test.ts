@@ -211,7 +211,10 @@ describe('einrichtungPruefen', () => {
   it('versteckte Ablage: „nicht prüfbar“ – was nachweislich fehlt, wird trotzdem gemeldet', async () => {
     versteckeEine();
     ct.rechteAn.set('status:3', [{ authId: 2020, dataId: null }]);
-    expect(await staende()).toEqual(['nichtPruefbar', 'nichtPruefbar']);
+    expect((await pruefen()).map((b) => b.stand)).toEqual([
+      { art: 'nichtPruefbar', versteckt: true },
+      { art: 'nichtPruefbar', versteckt: true },
+    ]);
     ct.rechteAn.set('status:3', []);
     const [, b] = await pruefen();
     expect(b.stand).toEqual({

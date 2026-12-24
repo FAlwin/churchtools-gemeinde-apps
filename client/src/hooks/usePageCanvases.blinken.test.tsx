@@ -297,6 +297,19 @@ describe('Malen meldet sich an der Leinwand', () => {
     expect(eigen.sicht.bilder).toEqual(['alt', 'strich']);
   });
 
+  it('„Alles löschen“ vergisst den Stand: kommt er zurück, wird er wieder gemalt', () => {
+    const { eigen, abgleich } = setup();
+    dekodieren();
+    const draw = renderHook(() =>
+      usePageDraw('eigen_0', { current: eigen.el }, { current: null }, 0, vi.fn()),
+    );
+    act(() => draw.result.current.clearAll());
+    localStorage.setItem('eigen_0', 'alt'); // z. B. von einem anderen Gerät wiederhergestellt
+    abgleich();
+    dekodieren();
+    expect(eigen.sicht.bilder).toEqual(['alt']);
+  });
+
   it('Rückgängig lässt das Sichtbare stehen, bis das alte Bild dekodiert ist', () => {
     const { eigen } = setup();
     dekodieren();

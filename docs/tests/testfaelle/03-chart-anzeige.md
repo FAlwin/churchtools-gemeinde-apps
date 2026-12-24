@@ -205,7 +205,7 @@ genau im Takt des Lieds. Er ist **lautlos**. Die Kopfzeile darf dabei nicht wack
    der Takt anfängt.
 5. Zum nächsten Lied blättern: Der Puls übernimmt dessen Tempo.
 6. Zu einem Lied **ohne** Tempo blättern: Der Punkt ist weg, das Feld im Menü ist leer, **An** und
-   die Klick-Knöpfe sind ausgegraut. Der Knopf „Tempo" bleibt da – darüber trägt man ja
+   „Einzählen & los“ und „Nur einzählen“ sind ausgegraut. Der Knopf „Tempo" bleibt da – darüber trägt man ja
    gerade ein fehlendes Tempo nach. **Dort ein Tempo antippen, ohne zu speichern** → Zahl und Puls
    erscheinen sofort beim gewählten Lied in der Leiste. (Vorher sah man bis zum Speichern gar nichts.)
 7. Das Liederheft verlassen und neu öffnen: Der Puls ist **aus**.
@@ -290,16 +290,17 @@ Tempo also, bevor man es speichert. **Das Menü darf dabei nie seine Größe ode
    Speichern und Zurücksetzen werden anklickbar.
 3. **Größe prüfen:** Beim Tippen auf +, beim Eintippen und beim Antippen darf das Menü weder
    breiter noch höher werden und nicht verrutschen. (Genau das war gemeldet.)
-4. Ins Feld **eine Zahl eintippen**, z. B. 96. Etwas Unsinniges eingeben (999) und danebentippen →
-   das Feld springt auf den geltenden Wert zurück.
-5. Auf **▶︎** tippen → es tickt, die Eins ist höher und lauter, das Symbol wird zu **⏸**. Nochmal
-   tippen hält an. Metronom danebenlegen und **eine Minute** laufen lassen → kein Auseinanderdriften.
+4. Ins Feld in der Radmitte **eine Zahl eintippen**, z. B. 96 (beim Antippen leert es sich). 999
+   eingeben und danebentippen → 300, mit der Meldung „Höchstens 300 – auf 300 gesetzt“.
+5. Auf **Einzählen & los** tippen → das Fenster schließt, nach dem Vorzähler klickt es weiter, die Eins
+   ist höher und lauter. **Tempo** wieder öffnen: Der Knopf heißt jetzt **Klick stoppen** und hält an. Metronom danebenlegen und **eine Minute** laufen lassen → kein Auseinanderdriften.
 6. **Gleichlauf – der wichtigste Punkt:** Erst nur den **Puls** einschalten, ein paar Sekunden
    laufen lassen, **dann** den Klick dazuschalten. Blitz und Klick müssen **zusammenfallen**, und
    die betonte Eins muss bei beiden auf demselben Schlag liegen. Danach umgekehrt: erst Klick, dann
-   Puls. (Vorher hatte jeder seine eigene Uhr und beide liefen versetzt.) Auch **Einzählen** nach
+   Puls. Ohne laufenden Puls beginnt der Klick beim Antippen
+   **sofort**, nicht erst einen Takt später; läuft der Puls schon, auf der nächsten Eins. (Vorher hatte jeder seine eigene Uhr und beide liefen versetzt.) Auch **Einzählen** nach
    laufendem Puls prüfen – es muss auf einer Eins beginnen, nicht mitten im Takt.
-7. **Einzählen** → es klickt **zwei Takte** lang und hört von selbst auf (im 4/4 also acht
+7. **Nur einzählen** → es klickt **zwei Takte** lang und hört von selbst auf (im 4/4 also acht
    Schläge). Nachzählen – „hört von selbst auf" allein sagt nicht, ob es die richtige Länge war.
 8. Am iPhone den **physischen Stummschalter** umlegen → der Klick verstummt womöglich. Das ist eine
    Eigenheit von iOS und kein Fehler; der sichtbare Puls läuft weiter.
@@ -1179,5 +1180,46 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
   Blättern und echte Finger bleiben von Hand.
 - **Historie:** OSN N7c (23.12.2026); Rücksprung beim Beenden behoben (Alwin, iPad, 23.12.2026 – die Mal-Ebene steht,
   bis gespeichert und neu gezeichnet ist; e2e `chart-lasso` „gleich beendet“, `chart-scrollen` „Anmerken beenden“)
+
+</details>
+
+### TF-CHART-33 · Klick-Fenster: Drehrad, Betonung, Vorzähler, Unterteilung, Blitz
+
+**Das brauchst du:** iPad und Handy mit Ton, ein Lied im **4/4** und eins im **6/8**, je mit Tempo.
+
+**Das muss passieren:** Das Fenster sieht aus wie der Entwurf: links Drehrad und Start, rechts die Regler (am
+Handy untereinander). Alles klickt und blinkt so, wie es dasteht.
+
+1. **Tempo** antippen: Zeiger auf dem Knopf, am iPad zwei Spalten, am Handy volle Breite. Quer und hochkant drehen.
+2. Am **Drehrad** ziehen: Die Zahl folgt ohne Aussetzer. Im laufenden Klick drehen → der Klick rattert nicht,
+   er übernimmt das neue Tempo, sobald das Rad ruht.
+3. Am Handy hochkant und quer: Alle Knöpfe sind erreichbar, auch mit offener Tastatur. Nichts unter der Kamera.
+4. Vorzähler **2 Takte**, Unterteilung **Achtel** (Notenzeichen), **Einzählen & los**: Das Fenster schließt, die
+   **große Zahl** zählt über dem Blatt, danach leise Zwischenklicks – ohne Lücke und ohne doppelten Schlag.
+5. Am Knopf oben blinkt der **Punkt**, die Eins größer. **Blitz am Blattrand** an: Rahmen leuchtet auf dem Schlag.
+6. **Schläge** antippen (betont → normal → stumm): Man hört es sofort, ohne Neustart. Stumm ist auch ohne
+   Zwischenklicks. Der Vorzähler bleibt immer hörbar.
+7. **Triolen** und **16tel** umschalten; Vorzähler **1 Takt** und **Aus** (Knopf heißt **Los**, „Nur einzählen“
+   gesperrt).
+8. **Tempo je Lied an:** Beim Weiterblättern gilt das Tempo des neuen Lieds, ohne neues Einzählen. **Aus:** Das
+   Tempo bleibt; „Zurücksetzen“ holt das des Lieds.
+9. **Lautstärke** ziehen: wirkt sofort und bleibt auf diesem Gerät gemerkt.
+10. **Ton Aus** im laufenden Klick: sofort stumm, der Takt läuft ohne Sprung weiter; „Sichtbarer Puls“ und „Blitz“
+    stehen auf An und lassen sich einzeln ausschalten. Unter dem Tempo steht „ohne Ton“. Lied schließen, neu öffnen:
+    Ton ist noch aus, nichts blinkt – nach **Los** bzw. **Einzählen & los** sieht man den Klick. **Ton An:** wieder
+    die vorige Lautstärke.
+11. Zum **6/8**-Lied: „Triolen“ ist gesperrt.
+12. Liederheft schließen und neu öffnen: Unterteilung und Betonung (je Lied, auch auf dem zweiten Gerät),
+    Vorzähler (alle Lieder), Lautstärke und „Ton“ (dieses Gerät) sind gemerkt; Blitz und „Tempo je Lied“ stehen auf Vorgabe.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Warum:** Ton und Timing hört nur ein Mensch
+- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/components/KlickAnzeigen.tsx`, `ui/bedienung/Drehrad.tsx`, `ui/bedienung/SchlagPunkte.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/hooks/useTempoSteuerung.ts`, `client/src/utils/metronome.ts`, `client/src/utils/schlagAnzeige.ts`, `client/src/components/BlattKopf.tsx`
+- **Automatisiert:** weitgehend – `metronome.test.ts`, `useMetronome.test.ts`, `useTempoSteuerung.test.ts`,
+  `schlagAnzeige.test.ts`, `TempoMenu.test.tsx`, `e2e/chart-tempo.spec.ts`. Von Hand bleiben Klang, Drehgefühl,
+  Blitz und die Tastatur auf dem Gerät.
+- **Historie:** K1–K4 (23./24.12.2026)
 
 </details>

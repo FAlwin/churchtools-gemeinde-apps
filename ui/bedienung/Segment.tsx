@@ -19,6 +19,8 @@ interface SegmentProps<T extends string> {
   className?: string;
   /** Ausgegraute Optionen (z. B. „Vergangene" ohne Netz) – bleiben tippbar, der Aufrufer erklärt warum. */
   dimmed?: T[];
+  /** Gesperrte Optionen: sichtbar, aber nicht wählbar (Klick-Fenster: geht in der Taktart nicht auf). */
+  disabled?: T[];
   /**
    * **Verbunden:** alle Optionen auf einer gemeinsamen Schiene (iOS-Art) statt einzelner Knöpfe. Der
    * Dienstplaner nutzt das (Alwin, 14.10.2026: „zu viele verschiedene Buttons“); ohne die Angabe bleibt es
@@ -43,6 +45,7 @@ export function Segment<T extends string>({
   ariaLabel,
   className,
   dimmed = [],
+  disabled = [],
   verbunden = false,
 }: SegmentProps<T>) {
   return (
@@ -58,6 +61,7 @@ export function Segment<T extends string>({
           aria-pressed={value === o.value}
           className={`${styles.btn}${value === o.value ? ' ' + styles.on : ''}${dimmed.includes(o.value) ? ' ' + styles.off : ''}`}
           onClick={() => onChange(o.value)}
+          disabled={disabled.includes(o.value)}
           aria-label={o.name}
           title={o.name}
         >

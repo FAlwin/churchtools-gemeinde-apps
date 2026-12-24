@@ -24,6 +24,13 @@
   @include auswahlKnopfAn;
 }
 
+// Gesperrt (`disabled`): wie ausgegraut, aber nicht tippbar.
+.btn:disabled {
+  color: var(--text3);
+  opacity: 0.55;
+  cursor: default;
+}
+
 // Ausgegraut (z. B. „Vergangene" ohne Netz): sichtbar zurückgestellt, bleibt aber tippbar,
 // damit der Aufrufer per kurzem Hinweis erklären kann, warum es gerade nicht geht.
 .off {

@@ -1,0 +1,41 @@
+// Fenster mit Zeiger unter einem Werkzeug-Knopf (K1). Lage und Aussehen des Rahmens: `.appMenu` in `ChordChart`.
+div.rahmen {
+  padding: 0;
+}
+
+// Ein gedrehtes Quadrat, halb über dem Rand: zwei Kanten sichtbar, die untere Hälfte verdeckt den Rahmen.
+.zeiger {
+  position: absolute;
+  top: -7px;
+  left: clamp(16px, var(--werkzeug-zeiger, 50%), calc(100% - 16px));
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--surface2);
+  border-left: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+
+/**
+ * Auf kleinen Flächen scrollen statt abgeschnitten werden (Handy quer). Bis zur gemessenen Unterkante des Kopfs
+ * (`--blatt-kopf-unten-fix`, im Maß des Fensters wie `--app-h`), 6px Abstand darunter und 12px Luft unten; bei offener
+ * Tastatur (`--kb`) entsprechend weniger. Das widerspricht der festen Größe nicht: Beim Bedienen ändert sie sich nicht.
+ */
+.innen {
+  // Die Untergrenze bleibt klein: Am Handy quer mit Tastatur bleiben keine 100px – mit 140px lag der Fuß dahinter.
+  max-height: max(
+    60px,
+    calc(
+      var(--app-h, 100vh) - var(--blatt-kopf-unten-fix, var(--chart-kopf-unten)) -
+        18px - var(--kb, 0px)
+    )
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  // Volle Breite am Handy quer: nichts unter die Kamera-Aussparung oder den Home-Strich.
+  padding-left: max(10px, env(safe-area-inset-left, 0px));
+  padding-right: max(10px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(10px, var(--unten-strich, 0px));
+}

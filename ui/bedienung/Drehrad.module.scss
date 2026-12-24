@@ -1,0 +1,56 @@
+// Drehrad (K3): Größe über `--rad` (Vorgabe 240px).
+.rahmen {
+  position: relative;
+  width: var(--rad, 240px);
+  height: var(--rad, 240px);
+  margin: 0 auto;
+}
+
+.rad {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.scheibe {
+  fill: var(--surface3);
+  stroke: var(--border);
+  stroke-width: 2;
+}
+
+.rille {
+  stroke: var(--text3);
+  stroke-width: 2;
+}
+
+.griff {
+  fill: var(--blue);
+}
+
+.mitte {
+  fill: var(--surface2);
+  stroke: var(--border);
+}
+
+// Die Mitte liegt über dem Rad; nur ihr Inhalt nimmt Tipps an, der Rest dreht.
+.inhalt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}

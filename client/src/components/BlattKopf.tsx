@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { HeadInfoPart } from '../utils/activeSongView';
 import { BpmPulse } from './BpmPulse';
+import { KlickPunkt } from './KlickAnzeigen';
 import { AblaufLeiste, type LeistenLied } from './AblaufLeiste';
 import { VollbildKopfKnopf } from './VollbildKnopf';
 import { Icon } from '@ui/icons/icons';
@@ -27,13 +28,23 @@ export interface BlattKopfAngaben {
 }
 
 /** `gross`: am Handy hochkant (Raster) größere Symbole – Entwurf B, 29.10.2026. */
-function werkzeugSymbol(id: WerkzeugId, zeichnen: boolean, gross: boolean): ReactNode {
+function werkzeugSymbol(
+  id: WerkzeugId,
+  zeichnen: boolean,
+  gross: boolean,
+  puls: boolean,
+): ReactNode {
   const s = gross ? 21 : 17;
   switch (id) {
     case 'aussehen':
       return <b className={styles.aa}>Aa</b>;
     case 'tempo':
-      return <Icon name="metronome" size={s} stroke={1.9} />;
+      return (
+        <span className={styles.tempoSymbol}>
+          <Icon name="metronome" size={s} stroke={1.9} />
+          <KlickPunkt leuchtet={puls} />
+        </span>
+      );
     case 'zoom':
       return <Icon name="zoom-reset" size={s} stroke={2} />;
     case 'team':
@@ -289,19 +300,22 @@ export function BlattKopf({
         // und für Screenreader. Beim Ansehen fremder Notizen bleibt die Beschriftung, wie sie ist (führt wieder heraus).
         const kurzesWort =
           werkzeugKnapp && KNAPP_KURZWORT.includes(id) && !(id === 'team' && viewing);
+        // Der Tempo-Knopf zeigt die Zahl statt seines Worts (Entwurf); sein Name bleibt „Tempo“.
+        const tempo = id === 'tempo' && pulsBpm !== null ? String(pulsBpm) : null;
         return (
           <KopfKnopf
             key={id}
             onClick={aktion[id]}
-            label={kurzesWort ? kurz : label}
+            label={tempo ?? (kurzesWort ? kurz : label)}
             title={label}
-            kurz={kurz}
+            kurz={tempo ?? kurz}
             raster={kompakt}
             // Werkzeuge einer Werkzeugzeile sind still (R2, B8) – am iPad/Rechner. Am Handy (kompakt, flach) behalten sie
             // ihren Rahmen: Das Handy quer ist breiter als die Grenze des Stylesheets, dort wäre ein stiller Knopf rahmenlos (R12).
             still={aufbau === 'breit'}
             nurSymbol={flach || (werkzeugKnapp && KNAPP_NUR_SYMBOL.includes(id))}
-            symbol={werkzeugSymbol(id, drawMode, kompakt)}
+            symbol={werkzeugSymbol(id, drawMode, kompakt, bpmPulse)}
+            zahl={tempo !== null && !kompakt && flach ? (pulsBpm ?? undefined) : undefined}
             aktiv={
               (id === 'tempo' && tempoAktiv) ||
               (id === 'team' && viewing) ||
@@ -316,26 +330,54 @@ export function BlattKopf({
 
   /**
    * **Aussehen und Tempo öffnen unter IHREM Knopf.** Die Mitte wird gemessen und als Variable gesetzt (`.appMenu`); am
-   * Rand begrenzt das CSS. Das Lied-Menü ist seit 29.10.2026 ein Fenster in der Mitte und braucht keine Messung mehr. Gesucht wird über den Namen des Knopfs – derselbe, den Screenreader vorlesen.
+   * Rand begrenzt das CSS. Der Zeiger des Fensters (`WerkzeugFenster`) zeigt trotzdem auf die echte Knopfmitte
+   * (`--werkzeug-zeiger`). Am Handy ist das Klick-Fenster so breit wie der Kopf. Neu gemessen wird auch bei
+   * Größenänderung: Beim Drehen des iPads bleibt der Aufbau „breit“, der Knopf wandert trotzdem.
+   * Gesucht wird über den Namen des Knopfs – derselbe, den Screenreader vorlesen.
    */
   useLayoutEffect(() => {
+    const el = kopfRef.current;
+    if (!el || !offenesWerkzeug) return;
     const wurzel = document.documentElement.style;
-    const knopf = offenesWerkzeug
-      ? kopfRef.current?.querySelector<HTMLElement>(`[title="${WERKZEUG_NAME[offenesWerkzeug]}"]`)
-      : null;
-    const r = knopf?.getBoundingClientRect();
-    if (!r) {
-      for (const v of ['--werkzeug-links', '--werkzeug-rechts', '--werkzeug-verschub']) {
-        wurzel.removeProperty(v);
-      }
-      return;
-    }
-    wurzel.setProperty(
+    const namen = [
       '--werkzeug-links',
-      `clamp(180px, ${r.left + r.width / 2}px, calc(100% - 180px))`,
-    );
-    wurzel.setProperty('--werkzeug-rechts', 'auto');
-    wurzel.setProperty('--werkzeug-verschub', '-50% 0');
+      '--werkzeug-rechts',
+      '--werkzeug-verschub',
+      '--werkzeug-breite',
+      '--werkzeug-zeiger',
+    ];
+    const messen = () => {
+      const knopf = el.querySelector<HTMLElement>(`[title="${WERKZEUG_NAME[offenesWerkzeug]}"]`);
+      if (!knopf) return;
+      const r = knopf.getBoundingClientRect();
+      const kopfRect = el.getBoundingClientRect();
+      const mitte = r.left + r.width / 2 - kopfRect.left;
+      const voll = offenesWerkzeug === 'tempo' && aufbau !== 'breit';
+      // Das Klick-Fenster ist zweispaltig und breit, „Aussehen“ bleibt schmal.
+      const breite = offenesWerkzeug === 'tempo' ? Math.min(700, kopfRect.width - 16) : 320;
+      const halb = offenesWerkzeug === 'tempo' ? breite / 2 + 8 : 180;
+      // Dieselbe Begrenzung wie im `clamp` darunter – daraus folgt, wie weit der Zeiger neben der Fenstermitte sitzt.
+      const fensterMitte = Math.min(Math.max(mitte, halb), kopfRect.width - halb);
+      const werte = voll
+        ? ['0px', '0px', '0', 'auto', `${mitte}px`]
+        : [
+            `clamp(${halb}px, ${mitte}px, calc(100% - ${halb}px))`,
+            'auto',
+            '-50% 0',
+            `${breite}px`,
+            `calc(50% + ${mitte - fensterMitte}px)`,
+          ];
+      namen.forEach((n, i) => wurzel.setProperty(n, werte[i]));
+    };
+    messen();
+    window.addEventListener('resize', messen);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(messen);
+    ro?.observe(el);
+    return () => {
+      window.removeEventListener('resize', messen);
+      ro?.disconnect();
+      for (const n of namen) wurzel.removeProperty(n);
+    };
   }, [offenesWerkzeug, aufbau]);
 
   const vollbild = onVollbild ? (

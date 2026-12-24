@@ -100,7 +100,8 @@ interface PageDeckProps {
   pageIndex: number;
   onPageIndex: (i: number) => void;
   activePage: number;
-  onActivePage: (i: number) => void;
+  /** `mensch: false`: Die aktive Seite wird nur ins sichtbare Fenster zurückgeholt, niemand hat geblättert. */
+  onActivePage: (i: number, mensch?: boolean) => void;
   /**
    * Tipp in die Mitte – die Chart-Ansicht blendet damit ihre Leisten aus/ein (#319) oder erkennt den Doppeltipp
    * (`true` = hat geschlossen, siehe `usePageNavigation`).
@@ -624,7 +625,7 @@ export function PageDeck({
   // Aktive Seite im sichtbaren Fenster halten
   useEffect(() => {
     const maxVisible = pageIndex + perView - 1;
-    if (activePage < pageIndex || activePage > maxVisible) onActivePage(pageIndex);
+    if (activePage < pageIndex || activePage > maxVisible) onActivePage(pageIndex, false);
   }, [perView, pageIndex, activePage, onActivePage]);
 
   // Blättern per Wisch/Tipp (drei Zonen) – ausgelagert in usePageNavigation.

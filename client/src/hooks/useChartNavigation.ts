@@ -31,6 +31,10 @@ export function useChartNavigation({
   // Seiten-Position im Strom: linke (erste) sichtbare Seite + aktive Seite (angetippte Hälfte).
   const [streamPage, setStreamPage] = useState(0);
   const [activePage, setActivePage] = useState(0);
+  // Zählt, wie oft der MENSCH geblättert hat. Ändert sich das Lied, ohne dass diese Zahl steigt, war es das Öffnen,
+  // ein Neuaufbau der Seiten oder das Drehen – dann darf „Beim Weiterblättern starten“ nicht losgehen.
+  const [zug, setZug] = useState(0);
+  const vonHand = () => setZug((z) => z + 1);
 
   // Ausrichtung (für die Navigations-Grenze: im Querformat nie eine Seite allein lassen).
   const landscape = useLandscape();
@@ -51,6 +55,7 @@ export function useChartNavigation({
     const nextP = Math.min(Math.max(0, pageIdx + delta), maxLeft);
     setStreamPage(nextP);
     setActivePage(nextP);
+    vonHand();
   }
   function next() {
     go(1);
@@ -63,12 +68,19 @@ export function useChartNavigation({
     if (p >= 0) {
       setStreamPage(Math.min(p, maxLeft));
       setActivePage(p);
+      vonHand();
     }
   }
-  /** Linke + aktive Seite gemeinsam setzen (z. B. wenn der Strom seine Position meldet). */
-  function setPage(i: number) {
+  /** Linke + aktive Seite gemeinsam setzen. `mensch: false`, wenn nur der Aufbau der Seiten die Stelle meldet. */
+  function setPage(i: number, mensch = true) {
     setStreamPage(i);
     setActivePage(i);
+    if (mensch) vonHand();
+  }
+  /** Die aktive Hälfte wählen. `mensch: false`, wenn sie nur ins sichtbare Fenster zurückgeholt wird. */
+  function waehleSeite(i: number, mensch = true) {
+    setActivePage(i);
+    if (mensch) vonHand();
   }
 
   // Beim Start auf das gewünschte Lied springen (sobald der Strom bereit ist).
@@ -105,5 +117,16 @@ export function useChartNavigation({
     return () => window.removeEventListener('keydown', onKey);
   }, [blockedRef]);
 
-  return { pageIdx, activeIdx, atStart, atEnd, next, prev, goToSong, setPage, setActivePage };
+  return {
+    pageIdx,
+    activeIdx,
+    zug,
+    atStart,
+    atEnd,
+    next,
+    prev,
+    goToSong,
+    setPage,
+    setActivePage: waehleSeite,
+  };
 }

@@ -187,39 +187,30 @@ sichtbar, bis die neuen fertig sind. Die App darf nicht mehrere Sekunden stehen.
 
 </details>
 
-### TF-CHART-09 · Der Tempo-Puls schlägt im Takt des Lieds
+### TF-CHART-09 · Der Klick ist im Takt zu sehen
 
 **Das brauchst du:** Ein Lied, bei dem in ChurchTools ein **Tempo** hinterlegt ist, und ein
 Metronom (eine Handy-App genügt). Wenn möglich zusätzlich ein Lied **ohne** Tempo.
 
-**Das muss passieren:** Neben der Tempo-Angabe beim gewählten Lied in der Lied-Leiste pulst ein kleiner blauer Punkt –
-genau im Takt des Lieds. Er ist **lautlos**. Die Kopfzeile darf dabei nicht wackeln oder umbrechen.
+**Das muss passieren:** Ohne Ton sieht man den Takt am Punkt im Tempo-Knopf – genau im Tempo des Lieds. Die
+Kopfzeile wackelt dabei nicht.
 
-1. Ein Lied mit Tempo öffnen. Vor der Zahl steht ein **Metronom-Symbol**, keine Note.
-2. In der Kopfkarte **Tempo** → das Tempo-Menü geht unter dem Knopf auf. Unter **Sichtbarer Puls** auf
-   **An** – der Punkt beginnt zu pulsen, der Knopf „Tempo“ ist blau umrandet.
-3. Das Metronom auf dasselbe Tempo stellen und **eine halbe Minute mitlaufen lassen**. Punkt und
-   Metronom müssen zusammenbleiben – nicht auseinanderdriften.
-4. **Die Eins ist markiert:** Jeder vierte Blitz (im Dreivierteltakt jeder dritte) zieht sich
-   deutlich weiter auf als die übrigen. Ohne das sagt der Puls nur, wie schnell es geht, nicht wo
-   der Takt anfängt.
-5. Zum nächsten Lied blättern: Der Puls übernimmt dessen Tempo.
-6. Zu einem Lied **ohne** Tempo blättern: Der Punkt ist weg, das Feld im Menü ist leer, **An** und
-   „Einzählen & los“ und „Nur einzählen“ sind ausgegraut. Der Knopf „Tempo" bleibt da – darüber trägt man ja
-   gerade ein fehlendes Tempo nach. **Dort ein Tempo antippen, ohne zu speichern** → Zahl und Puls
-   erscheinen sofort beim gewählten Lied in der Leiste. (Vorher sah man bis zum Speichern gar nichts.)
-7. Das Liederheft verlassen und neu öffnen: Der Puls ist **aus**.
+1. Ein Lied mit Tempo öffnen. Vor der Zahl steht ein **Metronom-Symbol**, es blinkt nichts.
+2. **Tempo** → **Einzählen ›** → **Takt läuft weiter**, zurück mit **‹**. Als **Signal** nur **Puls** an. Der Knopf
+   heißt **Einzählen & los** → antippen: Das Fenster schließt, der Punkt schlägt, „Tempo“ ist blau umrandet.
+3. Das Metronom auf dasselbe Tempo stellen und **eine halbe Minute** mitlaufen lassen: Beide bleiben zusammen.
+4. **Die Eins** ist am Punkt größer als die übrigen Schläge.
+5. Zu einem Lied **ohne** Tempo blättern: Der Punkt steht still. Im Fenster ist das Feld leer, der Startknopf grau,
+   darunter steht „Kein Tempo eingestellt“. Mit **+** oder **Tippen** lässt sich eins einstellen, ohne zu speichern.
+6. Das Liederheft verlassen und neu öffnen: Es läuft nichts.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/components/BpmPulse.tsx`, `client/src/utils/bpmPulse.ts`, `client/src/components/BlattKopf.tsx`, `client/src/components/TempoMenu.tsx`, `ui/icons/icons.tsx`, `client/src/utils/activeSongView.ts`
-- **Automatisiert:** teilweise – `client/src/utils/bpmPulse.test.ts` und
-  `client/src/components/BpmPulse.test.tsx` (Taktrate mit selbst gesteuerten Frames, auch über 144
-  Schläge hinweg), dazu `client/src/components/TempoMenu.test.tsx`. Von Hand bleibt der Abgleich
-  gegen ein echtes Metronom und der Eindruck auf dem Gerät – ob der Punkt beim Spielen hilft, ohne
-  vom Blatt abzulenken.
-- **Historie:** #145
+- **Betrifft:** `client/src/components/KlickAnzeigen.tsx`, `client/src/utils/schlagAnzeige.ts`, `client/src/utils/bpmPulse.ts`, `client/src/components/BlattKopf.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/utils/activeSongView.ts`
+- **Automatisiert:** weitgehend – `useMetronome.test.ts` (Raster mit gestellter Uhr, auch ohne Ton), `schlagAnzeige.test.ts`,
+  `BlattKopf.test.tsx`. Von Hand bleibt der Abgleich gegen ein echtes Metronom.
+- **Historie:** #145; seit 24.12.2026 ist der Puls ein Signal des Klicks statt eines eigenen Schalters
 
 </details>
 
@@ -275,60 +266,42 @@ holt sie zurück. Die Ränder blättern weiter wie bisher.
 
 </details>
 
-### TF-CHART-11 · Tempo einstellen, Klick und Antippen
+### TF-CHART-11 · Tempo einstellen, antippen, speichern
 
 **Das brauchst du:** Ein Lied mit Tempo, ein Metronom, und ein Konto, das Lieder in ChurchTools
 bearbeiten darf. Zusätzlich ein Lied **ohne** hinterlegtes Tempo.
 
-**Das muss passieren:** Es gibt im Menü **eine** Tempo-Zahl, und alle vier Wege ändern dieselbe:
-− und +, Eintippen, Antippen. Puls und Klick laufen mit **diesem** Wert – man hört ein angetipptes
-Tempo also, bevor man es speichert. **Das Menü darf dabei nie seine Größe oder Stelle ändern.**
+**Das muss passieren:** Es gibt **eine** Tempo-Zahl, und alle Wege ändern dieselbe: Drehrad, − und +, Eintippen,
+Tippen. Der Klick läuft mit **diesem** Wert, bevor man ihn speichert. Was man gerade antippt, springt nie weg.
 
-1. Lied mit Tempo öffnen, **Werkzeuge → Tempo**. Das Feld zeigt das Tempo aus ChurchTools,
-   „Zurücksetzen" und der Speichern-Knopf sind ausgegraut.
-2. Auf **+** tippen → die Zahl steigt um 1, und die **Kopfzeile zeigt sofort denselben Wert**.
-   Speichern und Zurücksetzen werden anklickbar.
-3. **Größe prüfen:** Beim Tippen auf +, beim Eintippen und beim Antippen darf das Menü weder
-   breiter noch höher werden und nicht verrutschen. (Genau das war gemeldet.)
-4. Ins Feld in der Radmitte **eine Zahl eintippen**, z. B. 96 (beim Antippen leert es sich). 999
-   eingeben und danebentippen → 300, mit der Meldung „Höchstens 300 – auf 300 gesetzt“.
-5. Auf **Einzählen & los** tippen → das Fenster schließt, nach dem Vorzähler klickt es weiter, die Eins
-   ist höher und lauter. **Tempo** wieder öffnen: Der Knopf heißt jetzt **Klick stoppen** und hält an. Metronom danebenlegen und **eine Minute** laufen lassen → kein Auseinanderdriften.
-6. **Gleichlauf – der wichtigste Punkt:** Erst nur den **Puls** einschalten, ein paar Sekunden
-   laufen lassen, **dann** den Klick dazuschalten. Blitz und Klick müssen **zusammenfallen**, und
-   die betonte Eins muss bei beiden auf demselben Schlag liegen. Danach umgekehrt: erst Klick, dann
-   Puls. Ohne laufenden Puls beginnt der Klick beim Antippen
-   **sofort**, nicht erst einen Takt später; läuft der Puls schon, auf der nächsten Eins. (Vorher hatte jeder seine eigene Uhr und beide liefen versetzt.) Auch **Einzählen** nach
-   laufendem Puls prüfen – es muss auf einer Eins beginnen, nicht mitten im Takt.
-7. **Nur einzählen** → es klickt **zwei Takte** lang und hört von selbst auf (im 4/4 also acht
-   Schläge). Nachzählen – „hört von selbst auf" allein sagt nicht, ob es die richtige Länge war.
-8. Am iPhone den **physischen Stummschalter** umlegen → der Klick verstummt womöglich. Das ist eine
-   Eigenheit von iOS und kein Fehler; der sichtbare Puls läuft weiter.
-9. **Antippen:** viermal im Takt auf das **Hand-Symbol** → die Zahl folgt deinem Takt. Weiter tippen
-   macht sie ruhiger. **Zurücksetzen** führt zurück auf das Tempo aus ChurchTools.
-10. Ein Tempo einstellen und **speichern** → kurze Rückmeldung, die Kopfzeile zeigt den neuen Wert,
-    Speichern ist danach wieder ausgegraut. **Anschließend in ChurchTools nachsehen:** Tonart,
-    Taktart und Dauer des Arrangements müssen unverändert sein. (Ein `PUT` ersetzt dort den ganzen
-    Datensatz – deshalb dieser Punkt.)
-11. Mit einem Konto **ohne** Bearbeitungsrecht: Der Speichern-Knopf ist ausgegraut und der Hinweis
-    nennt die fehlende Berechtigung. Einstellen, Puls und Klick gehen trotzdem.
-12. Lied **ohne** Tempo öffnen: Feld leer, Ton gesperrt. Auf **+** tippen → es beginnt bei 121 (Startwert 120, plus eins).
-    Speichern → ab jetzt hat das Lied ein Tempo, Puls und Klick sind frei.
-13. Ein Tempo einstellen und **zum nächsten Lied blättern** → dort gilt wieder das Tempo dieses
-    Lieds, nicht das eingestellte.
+1. Lied mit Tempo öffnen, **Tempo** antippen. In der Radmitte steht das Tempo aus ChurchTools. „Zurücksetzen“ und
+   „in ChurchTools speichern“ sind **nicht** zu sehen.
+2. Auf **+** tippen → die Zahl steigt um 1, die **Kopfzeile zeigt denselben Wert**. Ganz unten erscheinen
+   **Zurücksetzen** und **… in ChurchTools speichern**; darüber bleibt alles stehen.
+3. Die Zahl antippen (sie leert sich), 96 eintippen. 999 eingeben und danebentippen → 300, mit der Meldung
+   „Höchstens 300 – auf 300 gesetzt“.
+4. Viermal im Takt auf **Tippen** → die Zahl folgt deinem Takt. **Zurücksetzen** → wieder das Tempo aus ChurchTools.
+5. **Einzählen ›** → **Takt läuft weiter**, Signal **Ton** an, starten. Metronom danebenlegen und **eine Minute**
+   laufen lassen → kein Auseinanderdriften. **Tempo** öffnen → der Knopf heißt **Stoppen** und hält an.
+6. Am iPhone den **Stummschalter** umlegen → der Ton verstummt womöglich. Das ist eine Eigenheit von iOS; das
+   Sichtbare läuft weiter.
+7. Ein Tempo einstellen und **speichern** → das Fenster schließt, die Kopfzeile zeigt den neuen Wert. **Anschließend
+   in ChurchTools nachsehen:** Tonart, Taktart und Dauer des Arrangements müssen unverändert sein. (Ein `PUT`
+   ersetzt dort den ganzen Datensatz – deshalb dieser Punkt.)
+8. Mit einem Konto **ohne** Bearbeitungsrecht: Statt des Speichern-Knopfs steht dort, dass die Berechtigung fehlt.
+   Einstellen und Starten gehen trotzdem.
+9. Lied **ohne** Tempo: Auf **+** tippen → es beginnt bei 121 (Startwert 120, plus eins). Speichern → ab jetzt hat
+   das Lied ein Tempo.
+10. Ein Tempo einstellen und **zum nächsten Lied blättern** → dort gilt dessen eigenes Tempo.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Warum:** Punkt 10 schreibt in ChurchTools
-- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/pages/ChordChart.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/utils/metronome.ts`, `client/src/utils/tapTempo.ts`, `server/src/services/arrangementPayload.ts`, `server/src/services/ctWrite.ts`
-- **Automatisiert:** weitgehend – `metronome.test.ts`, `tapTempo.test.ts`, `useMetronome.test.ts`
-  (Audio-Uhr mit gestellter Zeit), `TempoMenu.test.tsx` (alle vier Wege zum Wert, und dass
-  Hinweiszeile und Speichern-Knopf IMMER im Baum stehen – das ist die Mechanik hinter der festen
-  Größe) und `arrangementPayload.test.ts` (der Test auf **Erhalt**: nichts nebenbei löschen). Von
-  Hand bleiben der Klang, der Abgleich gegen ein echtes Metronom, der iOS-Stummschalter, die
-  gemessene Größe am Gerät und Punkt 10 – ob in ChurchTools wirklich nur das Tempo anders ist, zeigt
-  nur der Blick dorthin.
+- **Warum:** Punkt 7 schreibt in ChurchTools
+- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/hooks/useTempoSteuerung.ts`, `client/src/hooks/useMetronome.ts`, `client/src/utils/metronome.ts`, `client/src/utils/tapTempo.ts`, `server/src/services/arrangementPayload.ts`, `server/src/services/ctWrite.ts`
+- **Automatisiert:** weitgehend – `metronome.test.ts`, `tapTempo.test.ts`, `useMetronome.test.ts`, `TempoMenu.test.tsx`,
+  `e2e/chart-tempo.spec.ts` (nichts springt) und `arrangementPayload.test.ts` (nichts nebenbei löschen). Von Hand
+  bleiben der Klang, der Abgleich gegen ein echtes Metronom, der Stummschalter und Punkt 7.
 - **Historie:** #145
 
 </details>
@@ -338,44 +311,26 @@ Tempo also, bevor man es speichert. **Das Menü darf dabei nie seine Größe ode
 **Das brauchst du:** Ein Lied im **6/8** und ein schnelles Lied im **4/4**, dazu ein Metronom.
 Wenn möglich auch eins im 3/4.
 
-**Das muss passieren:** Auf den Knöpfen steht, wie viele Schläge du je Takt zählst – und darunter,
-wie schnell es dann tickt. Die Zahl im Tempo-Feld ändert sich dabei **nicht**; sie geht so nach
-ChurchTools.
+**Das muss passieren:** Auf den Knöpfen steht, wie viele Schläge du je Takt zählst. Die Zahl in der Radmitte ändert
+sich dabei **nicht**; sie geht so nach ChurchTools.
 
-1. **6/8-Lied öffnen**, Tempo-Menü auf (Werkzeuge → Tempo). Unter **Schläge je Takt** stehen **Auto · 6 · 3 · 2**,
-   „Auto" ist gewählt. Darunter steht „klickt … ×/min" – bei **Tempo 56** genau **56** (die Zahl
-   im Feld ist bei 6/8, 9/8, 12/8 der gefühlte Schlag, das punktierte Viertel, wie bei CCLI).
-2. Puls und Klick starten → **zwei** Schläge je Takt, nicht sechs, und die Eins fällt auf den
-   Taktanfang. Gegen ein Metronom prüfen. Klick, Einzählen und Puls sind nicht grau.
-3. Auf **6** stellen → sechs Schläge je Takt, dreimal so schnell (bei 56: **168** ×/min), auf **3**
-   → 84 ×/min. Die Zahl im Tempo-Feld bleibt gleich. Ist die Rate außerhalb von 20–300, steht
-   unten „Zu langsam/schnell zum Klicken – andere Zählweise wählen".
-4. **Schnelles 4/4-Lied**: Dort stehen nur **Auto · 4 · 2**, der vierte Knopf trägt einen **Strich**
-   und ist gesperrt – im 4/4 lässt sich nicht in Dreiern zählen.
+1. **6/8-Lied öffnen**, **Tempo** → **Takt & Klang ›**. Unter **Schläge je Takt** stehen **Auto · 6 · 3 · 2**, „Auto“
+   ist gewählt. (Die Tempo-Zahl ist bei 6/8, 9/8, 12/8 der gefühlte Schlag, das punktierte Viertel, wie bei CCLI.)
+2. Starten → **zwei** Schläge je Takt, nicht sechs, die Eins auf dem Taktanfang. Gegen ein Metronom prüfen.
+3. Auf **6** stellen → sechs Schläge, dreimal so schnell; auf **3** → anderthalbmal so schnell. Läge das Tempo damit
+   außerhalb von 20–300, ist der Startknopf grau und darunter steht „Zu langsam/schnell …“.
+4. **Schnelles 4/4-Lied**: Dort stehen nur **Auto · 4 · 2**, der vierte Knopf trägt einen **Strich** und ist gesperrt.
 5. Im **3/4** ist es umgekehrt: 3 und 1 sind wählbar, der Zweier trägt den Strich.
-6. **Antippen:** Im 6/8 auf **Auto** lassen und im Takt der Dreiergruppen mittippen → im Feld
-   erscheint genau deine Tipp-Rate. Im **4/4** auf **2** stellen und in Zweien mittippen → im Feld
-   erscheint das **Doppelte**, „klickt …" nennt deine Tipp-Rate. Richtig so: Gespeichert wird das
-   Tempo des Lieds, gezählt hast du gröber.
-7. **Merken:** Umstellen, Lied verlassen, wieder öffnen → die Einstellung ist noch da. Bei einem
-   anderen Lied gilt wieder dessen eigene.
-8. **Auf dem Handy im Querformat** das Menü öffnen → es passt auf den Bildschirm und lässt sich
-   scrollen; der Speichern-Knopf ist erreichbar.
-9. **Der Hinweis unten wechselt NICHT** mit der Einstellung – er sagt immer nur etwas übers
-   Speichern. (Vorher stand dort je nach Knopf etwas anderes, das war nicht zu verstehen.)
+6. **Tippen:** Im 6/8 auf **Auto** im Takt der Dreiergruppen tippen → genau deine Tipp-Rate. Im **4/4** auf **2**
+   stellen und in Zweien tippen → das **Doppelte**. Richtig so: Gespeichert wird das Tempo des Lieds.
+7. **Merken:** Umstellen, Lied verlassen, wieder öffnen → die Einstellung ist noch da, bei anderen Liedern nicht.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/utils/metronome.ts`, `client/src/components/TempoMenu.tsx`, `client/src/utils/chartSettings.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/pages/ChordChart.tsx`
-- **Automatisiert:** weitgehend – `metronome.test.ts` (`autoZaehlweise`, `moeglicheZaehlweisen`,
-  `gezaehltesTempo`, `gespeichertesTempo`, `taktRaster`), `TempoMenu.test.tsx` (Beschriftung mit der gezählten Zahl,
-  Strich bei Unmöglichem, Klick-Rate immer sichtbar, Rückrechnung beim Antippen, das Wort
-  „Grundschläge" kommt nirgends vor), `chartSettings.test.ts` (Speichern je Version, Unsinn
-  verwerfen), `BlattKopf.test.tsx` (angezeigte vs. gepulste Zahl). **Von Hand bleibt die
-  Verdrahtung im Liederheft** – dass `ChordChart` die gerechneten Werte wirklich an Puls und Klick
-  weitergibt, prüft kein Test; Punkt 2 und 3 decken das ab. Dazu der Klang und der Abgleich gegen
-  ein echtes Metronom.
+- **Betrifft:** `client/src/utils/metronome.ts`, `client/src/components/TempoMenu.tsx`, `client/src/utils/chartSettings.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/hooks/useTempoSteuerung.ts`
+- **Automatisiert:** weitgehend – `metronome.test.ts`, `TempoMenu.test.tsx`, `chartSettings.test.ts`,
+  `useTempoSteuerung.test.ts` (Zählweise im Lauf). Von Hand bleibt der Abgleich gegen ein echtes Metronom.
 - **Historie:** #145
 
 </details>
@@ -1183,43 +1138,73 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
 
 </details>
 
-### TF-CHART-33 · Klick-Fenster: Drehrad, Betonung, Vorzähler, Unterteilung, Blitz
+### TF-CHART-33 · Klick-Fenster: Einzählen, Signale, Takt & Klang
 
 **Das brauchst du:** iPad und Handy mit Ton, ein Lied im **4/4** und eins im **6/8**, je mit Tempo.
 
-**Das muss passieren:** Das Fenster sieht aus wie der Entwurf: links Drehrad und Start, rechts die Regler (am
-Handy untereinander). Alles klickt und blinkt so, wie es dasteht.
+**Das muss passieren:** Ein schmales Fenster, ein Startknopf. Nach „Stille“ hört wirklich alles auf.
 
-1. **Tempo** antippen: Zeiger auf dem Knopf, am iPad zwei Spalten, am Handy volle Breite. Quer und hochkant drehen.
-2. Am **Drehrad** ziehen: Die Zahl folgt ohne Aussetzer. Im laufenden Klick drehen → der Klick rattert nicht,
-   er übernimmt das neue Tempo, sobald das Rad ruht.
-3. Am Handy hochkant und quer: Alle Knöpfe sind erreichbar, auch mit offener Tastatur. Nichts unter der Kamera.
-4. Vorzähler **2 Takte**, Unterteilung **Achtel** (Notenzeichen), **Einzählen & los**: Das Fenster schließt, die
-   **große Zahl** zählt über dem Blatt, danach leise Zwischenklicks – ohne Lücke und ohne doppelten Schlag.
-5. Am Knopf oben blinkt der **Punkt**, die Eins größer. **Blitz am Blattrand** an: Rahmen leuchtet auf dem Schlag.
-6. **Schläge** antippen (betont → normal → stumm): Man hört es sofort, ohne Neustart. Stumm ist auch ohne
-   Zwischenklicks. Der Vorzähler bleibt immer hörbar.
-7. **Triolen** und **16tel** umschalten; Vorzähler **1 Takt** und **Aus** (Knopf heißt **Los**, „Nur einzählen“
-   gesperrt).
-8. Ein Tempo verstellen und **weiterblättern:** Es gilt das Tempo des neuen Lieds, ohne neues Einzählen.
-   Zurückblättern → wieder das Tempo des Lieds, nicht das verstellte.
-9. **Lautstärke** ziehen: wirkt sofort und bleibt auf diesem Gerät gemerkt.
-10. **Ton Aus** im laufenden Klick: sofort stumm, der Takt läuft ohne Sprung weiter; „Sichtbarer Puls“ und „Blitz“
-    stehen auf An und lassen sich einzeln ausschalten. Unter dem Tempo steht „ohne Ton“. Lied schließen, neu öffnen:
-    Ton ist noch aus, nichts blinkt – nach **Los** bzw. **Einzählen & los** sieht man den Klick. **Ton An:** wieder
-    die vorige Lautstärke.
-11. Zum **6/8**-Lied: „Triolen“ ist gesperrt.
-12. Liederheft schließen und neu öffnen: Unterteilung und Betonung (je Lied, auch auf dem zweiten Gerät),
-    Vorzähler (alle Lieder), Lautstärke und „Ton“ (dieses Gerät) sind gemerkt; Blitz steht auf Vorgabe.
+1. **Tempo** antippen: Zeiger auf dem Knopf, am iPad schmal, am Handy volle Breite. Quer und hochkant drehen: Alles
+   ist erreichbar, auch mit offener Tastatur.
+2. Vorgabe: **1 Takt, dann Stille**, Signal **Puls** und **Zahl**. **Einzählen** → das Fenster schließt, die große
+   **Zahl** zählt über dem Blatt 1–4, dann ist alles aus, auch der Punkt.
+3. **Einzählen ›**: **2 Takte** und **Takt läuft weiter** → der Knopf heißt **Einzählen & los**; nach dem Einzählen
+   läuft der Takt ohne Lücke weiter. **Aus** → der Knopf heißt **Los**, „Nach dem Einzählen“ ist gesperrt.
+4. **Signal:** Jedes einzeln und gemischt: **Ton** hört man, **Puls** ist der Punkt am Knopf, **Rand** der Rahmen
+   ums Blatt, **Zahl** die große Zahl. Das letzte lässt sich nicht ausschalten.
+5. Im laufenden Takt **Ton** aus- und wieder einschalten: sofort stumm bzw. zu hören, der Takt springt nicht.
+6. Im laufenden Takt am **Drehrad** ziehen: Er rattert nicht und übernimmt das Tempo, sobald das Rad ruht.
+7. **Takt & Klang ›**: **Betonung** antippen (betont → normal → stumm), **Unterteilung**, **Lautstärke** – man hört
+   es sofort, ohne Neustart. Beim Einzählen sind immer alle Schläge zu hören. Im **6/8** sind Triolen gesperrt.
+8. **Nur für dieses Lied** an, etwas ändern, zum nächsten Lied: Dort gilt es nicht. Wieder aus: Es gilt, was für alle
+   gilt.
+9. Liederheft schließen und neu öffnen: Alles ist gemerkt. Betonung, Schläge und Unterteilung kommen auch aufs
+   zweite Gerät, der Rest gehört zu diesem Gerät.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Warum:** Ton und Timing hört nur ein Mensch
-- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/components/KlickAnzeigen.tsx`, `ui/bedienung/Drehrad.tsx`, `ui/bedienung/SchlagPunkte.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/hooks/useTempoSteuerung.ts`, `client/src/utils/metronome.ts`, `client/src/utils/schlagAnzeige.ts`, `client/src/components/BlattKopf.tsx`
-- **Automatisiert:** weitgehend – `metronome.test.ts`, `useMetronome.test.ts`, `useTempoSteuerung.test.ts`,
-  `schlagAnzeige.test.ts`, `TempoMenu.test.tsx`, `e2e/chart-tempo.spec.ts`. Von Hand bleiben Klang, Drehgefühl,
-  Blitz und die Tastatur auf dem Gerät.
-- **Historie:** K1–K4 (23./24.12.2026)
+- **Betrifft:** `client/src/components/TempoMenu.tsx`, `client/src/components/KlickAnzeigen.tsx`, `ui/bedienung/Drehrad.tsx`, `ui/bedienung/SchlagPunkte.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/hooks/useTempoSteuerung.ts`, `client/src/utils/klickLauf.ts`, `client/src/utils/klickTon.ts`, `client/src/utils/devicePrefs.ts`
+- **Automatisiert:** weitgehend – `klickLauf.test.ts`, `useMetronome.test.ts`, `useTempoSteuerung.test.ts`,
+  `TempoMenu.test.tsx`, `e2e/chart-tempo.spec.ts`. Von Hand bleiben Klang, Drehgefühl und die Tastatur auf dem Gerät.
+- **Historie:** K1–K4 (23./24.12.2026), schlankes Fenster nach Entwurf 4 (24.12.2026)
+
+</details>
+
+### TF-CHART-34 · Beim Weiterblättern zählt das nächste Lied ein
+
+**Das brauchst du:** iPad mit Kopfhörer, wenn möglich mit Fußpedal, und einen Ablauf mit mindestens drei Liedern in
+verschiedenen Tempi.
+
+**Das muss passieren:** Beim Vorwärtsgehen zählt das neue Lied kurz darauf in **seinem** Tempo ein – zu sehen und zu
+hören. Sonst startet nichts von selbst.
+
+1. **Tempo** → Signal **Ton** dazu, **Beim Weiterblättern starten** an. Fenster schließen, das Liederheft neu öffnen:
+   Es läuft nichts.
+2. **Vorwärts** zum nächsten Lied: mit **Wischen**, mit **Weiter ›**, mit einem Tipp in die Lied-Leiste und mit dem
+   **Fußpedal** (auch als allererste Bedienung nach dem Öffnen). Jedes Mal zählt das neue Lied ein, dann Stille.
+   **Kommt der Ton jedes Mal?**
+3. Dasselbe mit Liedansicht **Scrollen**, mit Finger und Pedal.
+4. **Zurück** blättern, innerhalb eines langen Lieds blättern, das iPad drehen: Es startet nichts.
+5. Schnell über mehrere Lieder blättern: Nur das letzte zählt ein.
+6. Im **Anmerken** weiterblättern: Es startet nichts.
+7. Bei einem Lied **Nur für dieses Lied** an und den Schalter aus: Dieses Lied bleibt still, die anderen nicht.
+8. Schalter für alle aus, **Takt läuft weiter**, starten und blättern: Der Takt geht im Tempo des neuen Lieds weiter,
+   ohne neues Einzählen. Blätterst du noch **während** des Einzählens, ist danach Stille.
+
+**Bekannt:** Im Querformat mit zwei Seiten steht das letzte Lied am Ende rechts und wird durch Weiterblättern nicht das
+gewählte – es zählt erst ein, wenn du es in der Lied-Leiste antippst.
+Beim **Scrollen** gilt das Lied in der Bildmitte: Es zählt ein, sobald es dort ist – oben kann dann noch das Ende des
+vorigen stehen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Warum:** iOS lässt Ton nur nach einer Berührung zu – ob er nach Pedal und Wischen kommt, zeigt nur das Gerät
+- **Betrifft:** `client/src/hooks/useTempoSteuerung.ts`, `client/src/hooks/useChartNavigation.ts`, `client/src/components/ScrollDeck.tsx`, `client/src/components/PageDeck.tsx`, `client/src/utils/klickLauf.ts`, `client/src/utils/klickTon.ts`
+- **Automatisiert:** weitgehend – `klickLauf.test.ts` (`nachLiedwechsel`), `useTempoSteuerung.test.ts`,
+  `useChartNavigation.test.ts` (`zug`), `ScrollDeck.test.tsx`, `e2e/chart-tempo.spec.ts`. Von Hand bleibt der Ton.
+- **Historie:** 24.12.2026 (Entwurf 4)
 
 </details>

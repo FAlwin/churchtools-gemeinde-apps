@@ -34,7 +34,7 @@ type App = (typeof APPS)[number];
 
 /** Stand 20.11.2026 (`origin/main` `2ef414a0`, B1: ohne die Lupe der Protokolle, die nach `ui/bedienung` gezogen ist). */
 const OBERGRENZE: Record<App, { knoepfe: number; hoehen: number }> = {
-  client: { knoepfe: 101, hoehen: 19 }, // OSN N3b: B/I/U als Schleife (−2), Kettenglied (+1); K1: Klick-Fenster mit Segment (−4)
+  client: { knoepfe: 99, hoehen: 17 }, // OSN N3b: B/I/U als Schleife (−2), Kettenglied (+1); K1: Klick-Fenster mit Segment (−4)
   anmeldungen: { knoepfe: 97, hoehen: 6 },
   protokolle: { knoepfe: 81, hoehen: 27 },
   dienstplaner: { knoepfe: 75, hoehen: 19 },

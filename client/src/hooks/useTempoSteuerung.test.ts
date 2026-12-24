@@ -1,180 +1,345 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useTempoSteuerung } from './useTempoSteuerung';
+import { LIED_RUHE_MS, TEMPO_RUHE_MS, useTempoSteuerung } from './useTempoSteuerung';
 import type { SetlistSong } from '@shared/types/index';
-import { DEFAULT_SETTINGS } from '../utils/chartSettings';
+import { DEFAULT_SETTINGS, type SongSettings } from '../utils/chartSettings';
+import { klickLaufVergessen, setKlickLauf, setKlickLaufEigen } from '../utils/devicePrefs';
+import { KLICK_LAUF_VORGABE as V, type KlickLauf } from '../utils/klickLauf';
+import { schlagAbonnieren, schlagStand } from '../utils/schlagAnzeige';
+import { audio, audioAufraeumen, audioStellen, laufen } from './klickAudio.testutil';
 
 /**
- * Der Klick ZUSAMMEN mit seiner Steuerung: Den Nullpunkt des Rasters setzt `useTempoSteuerung` erst im Durchlauf nach
- * dem Antippen. Ein Test am Klick allein sieht das nicht – dort fiel Schlag 0 weg und das Einzählen begann einen
- * ganzen Takt zu spät (gefunden bei K2).
+ * Der Klick ZUSAMMEN mit Einstellungen und Liedwechsel. Gemessen wird, was Auge und Ohr bekommen: die gemeldeten
+ * Schläge (`schlagAnzeige`) und die geplanten Klicks – nicht der innere Zustand.
  */
-let uhr = 10;
-let zeiten: number[] = [];
+const lied = (id: number, bpm: number | null, timeSig = '4/4') =>
+  ({ id, bpm, timeSig }) as SetlistSong;
+const LIEDER = [lied(1, 120), lied(2, 60), lied(3, 100), lied(4, null), lied(3, 100)];
 
-/** Audio-Uhr wie im Browser: Jeder neue Kontext fängt bei null an. */
-let kontexteGesamt = 0;
-let ausgang = { gain: { value: 1 } };
-class FakeAudioContext {
-  private null = uhr;
-  constructor() {
-    kontexteGesamt++;
-  }
-  get currentTime() {
-    return uhr - this.null;
-  }
-  destination = {};
-  resume = vi.fn();
-  close = () => Promise.resolve();
-  createGain() {
-    const knoten = {
-      gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-      connect: (z: unknown) => {
-        // Nur der gemeinsame Ausgang hängt direkt am Lautsprecher – an ihm hängt die Lautstärke.
-        if (z === this.destination) ausgang = knoten;
-        return z;
-      },
-    };
-    return knoten;
-  }
-  createOscillator() {
-    const beginn = this.null;
-    return {
-      frequency: { value: 0 },
-      connect: (z: unknown) => z,
-      start: (t: number) => zeiten.push(beginn + t - 10),
-      stop: vi.fn(),
-    };
-  }
+interface P {
+  stelle: number | null;
+  zug: number;
+  set?: SongSettings;
+  lieder?: SetlistSong[];
 }
 
+let schlaege: { ms: number; vor: boolean; imTakt: number }[] = [];
+let ab: () => void;
+const gesperrtRef = { current: false };
+
+function oeffne(start: number, lauf: Partial<KlickLauf> = {}) {
+  act(() => setKlickLauf(-1, { ...V, ...lauf }));
+  const h = renderHook<ReturnType<typeof useTempoSteuerung>, P>(
+    ({ stelle, zug, set = DEFAULT_SETTINGS, lieder = LIEDER }) =>
+      useTempoSteuerung(lieder[stelle ?? 0], set, lieder, { stelle, zug, gesperrtRef }),
+    { initialProps: { stelle: null, zug: 0 } },
+  );
+  let zug = 0;
+  /** Wie `useChartNavigation`: erst Lied 0, dann der Sprung aufs Startlied – beides ohne Mensch. */
+  const seite = (stelle: number | null, mensch = true, mehr: Partial<P> = {}) =>
+    h.rerender({ stelle, zug: mensch ? ++zug : zug, ...mehr });
+  seite(0, false);
+  seite(start, false);
+  laufen(1000);
+  return { ...h, seite, jetzt: () => h.result.current };
+}
+
+/** Abstand der letzten beiden Schläge – daran sieht man das Tempo. */
+const abstand = () => schlaege[schlaege.length - 1].ms - schlaege[schlaege.length - 2].ms;
+
 beforeEach(() => {
-  uhr = 10;
-  zeiten = [];
+  audioStellen();
   localStorage.clear();
-  vi.useFakeTimers();
-  vi.spyOn(performance, 'now').mockImplementation(() => uhr * 1000);
-  vi.stubGlobal('AudioContext', FakeAudioContext);
+  klickLaufVergessen();
+  gesperrtRef.current = false;
+  schlaege = [];
+  ab = schlagAbonnieren(() => {
+    const s = schlagStand();
+    if (s) schlaege.push({ ms: audio.jetzt, vor: s.vor, imTakt: s.imTakt });
+  });
 });
 afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
+  ab();
+  audioAufraeumen();
 });
 
-const lied = { id: 1, bpm: 120, timeSig: '4/4' } as SetlistSong;
+describe('Beim Weiterblättern starten', () => {
+  it('zählt das neue Lied nach kurzer Ruhe in SEINEM Tempo ein, dann ist alles aus', () => {
+    const { seite, jetzt } = oeffne(0, { auto: true });
+    seite(1);
+    laufen(LIED_RUHE_MS - 10);
+    expect(schlaege).toHaveLength(0);
+    laufen(6000);
+    expect(schlaege.map((s) => s.imTakt)).toEqual([0, 1, 2, 3]);
+    expect(abstand()).toBeCloseTo(1000, -2);
+    expect(jetzt().laeuft).toBe(false);
+    expect(schlagStand()).toBeNull();
+  });
 
-describe('useTempoSteuerung – der Klick beginnt sofort', () => {
-  it.each(['einzaehlen', 'dauerhaft'] as const)('%s: kein Takt Stille am Anfang', (modus) => {
-    const { result } = renderHook(() => useTempoSteuerung(lied, DEFAULT_SETTINGS));
-    act(() => result.current.setKlickModus(modus));
-    for (let i = 0; i < 60; i++) {
-      uhr += 0.025;
-      act(() => void vi.advanceTimersByTime(25));
-    }
-    // Der allererste Eintrag gehört zum sofort wieder geschlossenen ersten Aufbau (Raster noch unbekannt); der
-    // zweite ist Schlag 0 im Raster, der dritte einen Schlag (0,5 s) danach.
-    expect(zeiten[1]).toBeLessThan(0.1);
-    expect(zeiten[2]).toBeCloseTo(0.5, 2);
+  it('nicht beim Öffnen – auch nicht beim Sprung aufs Startlied', () => {
+    oeffne(2, { auto: true });
+    laufen(2000);
+    expect(schlaege).toHaveLength(0);
+  });
+
+  it('wer gleich nach dem Öffnen zurückblättert, hört ebenfalls nichts', () => {
+    act(() => setKlickLauf(-1, { ...V, auto: true }));
+    const h = renderHook(
+      (p: P) =>
+        useTempoSteuerung(LIEDER[p.stelle ?? 0], DEFAULT_SETTINGS, LIEDER, { ...p, gesperrtRef }),
+      { initialProps: { stelle: 0, zug: 0 } },
+    );
+    h.rerender({ stelle: 2, zug: 0 });
+    laufen(50);
+    h.rerender({ stelle: 1, zug: 1 });
+    laufen(2000);
+    expect(schlaege).toHaveLength(0);
+  });
+
+  it.each([
+    ['ohne den Schalter', { auto: false }, (s: (n: number, m?: boolean) => void) => s(2)],
+    ['beim Zurückblättern', { auto: true }, (s: (n: number, m?: boolean) => void) => s(0)],
+    ['innerhalb eines Lieds', { auto: true }, (s: (n: number, m?: boolean) => void) => s(1)],
+    [
+      'durch Neuaufbau oder Drehen',
+      { auto: true },
+      (s: (n: number, m?: boolean) => void) => s(2, false),
+    ],
+  ])('nicht %s', (_, lauf, tu) => {
+    const { seite } = oeffne(1, lauf);
+    tu(seite);
+    laufen(2000);
+    expect(schlaege).toHaveLength(0);
+  });
+
+  it('ein Blättern im Lied zählt nicht für einen späteren Neuaufbau', () => {
+    const { seite } = oeffne(1, { auto: true });
+    seite(1);
+    laufen(50);
+    seite(2, false);
+    laufen(2000);
+    expect(schlaege).toHaveLength(0);
+  });
+
+  it('nicht beim Malen und nicht bei einem Lied ohne Tempo', () => {
+    const { seite } = oeffne(0, { auto: true });
+    gesperrtRef.current = true;
+    seite(1);
+    laufen(2000);
+    gesperrtRef.current = false;
+    seite(3);
+    laufen(2000);
+    expect(schlaege).toHaveLength(0);
+  });
+
+  it('schnell über drei Lieder: genau ein Start, im Tempo des letzten', () => {
+    const { seite } = oeffne(0, { auto: true });
+    seite(1);
+    laufen(100);
+    seite(2);
+    laufen(6000);
+    expect(schlaege).toHaveLength(4);
+    expect(abstand()).toBeCloseTo(600, -2);
+  });
+
+  it('dasselbe Lied zweimal hintereinander sind zwei Stellen', () => {
+    const lieder = [lied(3, 100), lied(3, 100)];
+    act(() => setKlickLauf(-1, { ...V, auto: true }));
+    const h = renderHook(
+      (p: P) => useTempoSteuerung(lieder[0], DEFAULT_SETTINGS, lieder, { ...p, gesperrtRef }),
+      { initialProps: { stelle: 0, zug: 0 } },
+    );
+    h.rerender({ stelle: 1, zug: 1 });
+    laufen(4000);
+    expect(schlaege).toHaveLength(4);
+  });
+
+  it('gilt je Lied: Die Einstellung des NEUEN Lieds entscheidet', () => {
+    act(() => {
+      setKlickLauf(-1, { ...V, auto: true });
+      setKlickLaufEigen(2, true);
+      setKlickLauf(2, { ...V, auto: false });
+    });
+    const { seite } = oeffne(0, { auto: true });
+    seite(1);
+    laufen(3000);
+    expect(schlaege).toHaveLength(0);
+    seite(2);
+    laufen(3000);
+    expect(schlaege).toHaveLength(4);
+  });
+
+  it('wer in der Ruhezeit selbst startet, wird nicht wieder gestoppt', () => {
+    const { seite, jetzt } = oeffne(0);
+    seite(1);
+    laufen(100);
+    act(() => jetzt().starten());
+    laufen(3000);
+    expect(schlaege.length).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe('useTempoSteuerung – Drehrad und Liedwechsel (K3/K4)', () => {
-  const schritte = (n: number) => {
-    for (let i = 0; i < n; i++) {
-      uhr += 0.025;
-      act(() => void vi.advanceTimersByTime(25));
-    }
-  };
+describe('Liedwechsel ohne den Schalter', () => {
+  it('ein laufender Takt geht im neuen Tempo weiter, ohne neu einzuzählen', () => {
+    const { seite, jetzt } = oeffne(0, { danach: 'weiter' });
+    act(() => jetzt().starten());
+    laufen(3000);
+    expect(schlaege.at(-1)?.vor).toBe(false);
+    schlaege = [];
+    seite(1);
+    laufen(LIED_RUHE_MS - 10);
+    expect(schlaege).toHaveLength(0); // sofort still, nie im alten Tempo
+    laufen(4000);
+    expect(schlaege.every((s) => !s.vor)).toBe(true);
+    expect(abstand()).toBeCloseTo(1000, -2);
+  });
 
-  it('20 schnelle Rasten bauen den Klick nur EINMAL neu auf', () => {
-    const { result } = renderHook(() => useTempoSteuerung(lied, DEFAULT_SETTINGS));
-    act(() => result.current.setKlickModus('dauerhaft'));
-    schritte(20);
-    const vorher = kontexteGesamt;
+  it('ein laufendes Einzählen endet, auch wenn es danach weitergegangen wäre', () => {
+    const { seite, jetzt } = oeffne(0, { danach: 'weiter' });
+    act(() => jetzt().starten());
+    laufen(700);
+    seite(1);
+    schlaege = [];
+    laufen(100);
+    seite(2);
+    laufen(3000);
+    expect(schlaege).toHaveLength(0);
+    expect(jetzt().laeuft).toBe(false);
+  });
+
+  it('der neu aufgebaute Seitenstrom stört einen laufenden Takt nicht', () => {
+    const { seite, jetzt } = oeffne(1, { takte: 0 });
+    act(() => jetzt().starten());
+    laufen(1500);
+    seite(null, false);
+    seite(1, false);
+    laufen(2000);
+    const abstaende = schlaege.slice(1).map((s, i) => s.ms - schlaege[i].ms);
+    expect(abstaende.every((a) => Math.abs(a - 1000) < 30)).toBe(true);
+  });
+});
+
+describe('Starten, Stoppen, Tempo', () => {
+  it('der erste Schlag kommt sofort und mit Ton – auch wenn der Ausgang erst geweckt wird', () => {
+    const { jetzt } = oeffne(0, { ton: true });
+    const los = audio.jetzt;
+    act(() => jetzt().starten());
+    laufen(3000);
+    expect(audio.klicks).toHaveLength(4);
+    expect(audio.klicks[0].hz).toBe(1600);
+    expect(audio.klicks[0].ms - los).toBeLessThan(300);
+    expect(Math.abs(schlaege[0].ms - audio.klicks[0].ms)).toBeLessThanOrEqual(25);
+  });
+
+  it('mit Funk-Kopfhörern: Auch die erste Eins ist zugleich zu hören und zu sehen', () => {
+    audio.verzoegerung = 0.2;
+    const { jetzt } = oeffne(0, { ton: true, takte: 0 });
+    act(() => jetzt().starten());
+    laufen(1000);
+    act(() => jetzt().stoppen());
+    schlaege = [];
+    audio.klicks = [];
+    act(() => jetzt().starten()); // der Ausgang ist jetzt schon wach
+    laufen(1000);
+    expect(Math.abs(schlaege[0].ms - audio.klicks[0].ms)).toBeLessThanOrEqual(25);
+  });
+
+  it('Länge, „danach“ und „Nur für dieses Lied“ beenden den Lauf; ein Signal nicht', () => {
+    const { jetzt } = oeffne(0, { takte: 0 });
+    const los = () => (act(() => jetzt().starten()), expect(jetzt().laeuft).toBe(true));
+    los();
+    act(() => jetzt().setSoLaeuft({ ...jetzt().soLaeuft, rand: true }));
+    expect(jetzt().laeuft).toBe(true);
+    act(() => jetzt().setSoLaeuft({ ...jetzt().soLaeuft, takte: 1 }));
+    expect(jetzt().laeuft).toBe(false);
+    los();
+    act(() => jetzt().setSoLaeuft({ ...jetzt().soLaeuft, danach: 'weiter' }));
+    expect(jetzt().laeuft).toBe(false);
+    los();
+    act(() => jetzt().setNurDiesesLied(true));
+    expect(jetzt().laeuft).toBe(false);
+  });
+
+  it('20 schnelle Rasten am Rad: Der Takt beginnt nur EINMAL neu, ohne neu einzuzählen', () => {
+    const { jetzt } = oeffne(0, { danach: 'weiter' });
+    act(() => jetzt().starten());
+    laufen(3000);
+    schlaege = [];
     for (let i = 1; i <= 20; i++) {
-      act(() => result.current.setTempoWert(120 + i));
-      schritte(1);
+      act(() => jetzt().setTempoWert(120 + i));
+      laufen(25);
     }
-    expect(kontexteGesamt).toBe(vorher);
-    schritte(20);
-    // Neues Tempo und neues Raster kommen in zwei Durchläufen an – nicht in zwanzig.
-    expect(kontexteGesamt - vorher).toBeLessThanOrEqual(2);
-    expect(result.current.klickTempo).toBe(140);
-  });
-
-  it('jedes Lied bringt sein Tempo mit; beim Zurückblättern und bei „Zurücksetzen“ gilt das des Lieds', () => {
-    const zweites = { id: 2, bpm: 90, timeSig: '4/4' } as SetlistSong;
-    const { result, rerender } = renderHook(
-      (s: SetlistSong) => useTempoSteuerung(s, DEFAULT_SETTINGS),
-      {
-        initialProps: lied,
-      },
+    laufen(TEMPO_RUHE_MS + 2000);
+    expect(schlaege.some((s) => s.vor)).toBe(false);
+    expect(schlaege.slice(1).filter((s) => s.imTakt === 0 && s.ms > 0).length).toBeLessThanOrEqual(
+      3,
     );
-    act(() => result.current.setTempoWert(150));
-    rerender(zweites);
-    expect(result.current.wirksamesTempo).toBe(90);
-    rerender(lied);
-    expect(result.current.wirksamesTempo).toBe(120);
-    act(() => result.current.setTempoWert(150));
-    act(() => result.current.setTempoWert(null));
-    expect(result.current.wirksamesTempo).toBe(120);
+    expect(abstand()).toBeCloseTo(60_000 / 140, -2);
   });
 
-  it('Liedwechsel bei verstelltem Tempo: das neue Lied klickt NIE mit dem alten Tempo', () => {
-    const zweites = { id: 2, bpm: 90, timeSig: '4/4' } as SetlistSong;
-    const gesehen: [number, number | null, number | null][] = [];
-    const { result, rerender } = renderHook(
-      (s: SetlistSong) => {
-        const t = useTempoSteuerung(s, DEFAULT_SETTINGS);
-        gesehen.push([s.id, t.klickTempo, t.wirksamesTempo]);
-        return t;
-      },
-      { initialProps: lied },
-    );
-    act(() => result.current.setKlickModus('dauerhaft'));
-    act(() => result.current.setTempoWert(150));
-    schritte(20);
-    gesehen.length = 0;
-    rerender(zweites);
-    schritte(20);
-    expect(gesehen.filter(([, klick, wirksam]) => klick !== 90 || wirksam !== 90)).toEqual([]);
+  it('eine andere Zählweise gilt sofort', () => {
+    const { seite, jetzt } = oeffne(0, { takte: 0 });
+    act(() => jetzt().starten());
+    laufen(1000);
+    seite(0, false, { set: { ...DEFAULT_SETTINGS, zaehlweise: 2 } });
+    schlaege = [];
+    laufen(3000);
+    expect(abstand()).toBeCloseTo(1000, -2);
   });
 
-  it('Ton aus: Puls und Blitz gehen mit an, der laufende Klick wird nur stumm – ohne Neustart', () => {
-    const { result } = renderHook(() => useTempoSteuerung(lied, DEFAULT_SETTINGS));
-    act(() => result.current.setKlickModus('dauerhaft'));
-    schritte(20);
-    const vorher = [kontexteGesamt, result.current.taktStart];
-    act(() => result.current.setTon(false));
-    schritte(20);
-    expect(result.current).toMatchObject({ bpmPulse: true, blitz: true, ton: false });
-    expect([kontexteGesamt, result.current.taktStart]).toEqual(vorher);
-    expect(ausgang.gain.value).toBe(0);
-    act(() => result.current.setBlitz(false));
-    expect(result.current.blitz).toBe(false);
-    act(() => result.current.setTon(true));
-    expect(ausgang.gain.value).toBe(1);
-    expect(result.current.lautstaerke).toBe(70);
+  it('ein verstelltes Tempo gehört nur zu diesem Lied', () => {
+    const { seite, jetzt } = oeffne(0);
+    act(() => jetzt().setTempoWert(150));
+    expect(jetzt().wirksamesTempo).toBe(150);
+    seite(1);
+    expect(jetzt().wirksamesTempo).toBe(60);
+    seite(0);
+    expect(jetzt().wirksamesTempo).toBe(120);
+  });
+});
+
+describe('Ton-Ausgang – nur wecken, wenn er gebraucht wird', () => {
+  const geste = () => act(() => void window.dispatchEvent(new Event('touchend')));
+
+  it('Vorgabe: Gesten auf dem Blatt erzeugen keinen Ausgang', () => {
+    oeffne(0);
+    geste();
+    expect(audio.kontexte).toHaveLength(0);
   });
 
-  it('„Ton aus“ ist gemerkt: Nach dem Neuöffnen blinkt nichts, aber „Los“ ist sichtbar und stumm', () => {
-    localStorage.setItem('worship:klick-ton', 'aus');
-    const { result } = renderHook(() => useTempoSteuerung(lied, DEFAULT_SETTINGS));
-    expect(result.current).toMatchObject({ ton: false, bpmPulse: false, blitz: false });
-    act(() => result.current.setKlickModus('dauerhaft'));
-    schritte(5);
-    expect(result.current).toMatchObject({ bpmPulse: true, blitz: true });
-    expect(ausgang.gain.value).toBe(0);
+  it('mit Ton und Schalter: Die Geste beim Blättern weckt ihn, der Start danach klingt', () => {
+    const { seite, unmount } = oeffne(0, { ton: true, auto: true });
+    geste();
+    seite(1);
+    laufen(5000);
+    expect(audio.klicks).toHaveLength(4);
+    geste();
+    seite(2);
+    laufen(4000);
+    expect(audio.klicks).toHaveLength(8);
+    expect(audio.kontexte).toHaveLength(1);
+    unmount();
+    expect(audio.kontexte[0].state).toBe('closed');
   });
 
-  it('die Betonung kommt aus den Lied-Einstellungen; passt ihre Länge nicht, gilt die Vorgabe', () => {
-    const { result, rerender } = renderHook(
-      (betonung: (0 | 1 | 2)[]) => useTempoSteuerung(lied, { ...DEFAULT_SETTINGS, betonung }),
-      { initialProps: [2, 0, 2, 0] },
-    );
-    expect(result.current.betonungen).toEqual([2, 0, 2, 0]);
-    rerender([0, 0]);
-    expect(result.current.betonungen).toEqual([2, 1, 1, 1]);
+  it('ohne erlaubten Ton läuft das Sichtbare trotzdem', () => {
+    audio.erlaubt = false;
+    const { seite } = oeffne(0, { ton: true, auto: true });
+    seite(1);
+    laufen(6000);
+    expect(schlaege).toHaveLength(4);
+    expect(audio.klicks).toHaveLength(0);
+  });
+
+  it('ein laufender Takt behält seinen Ton über den Liedwechsel', () => {
+    const { seite, jetzt } = oeffne(0, { ton: true, takte: 0 });
+    act(() => jetzt().starten());
+    laufen(1000);
+    const vorher = audio.klicks.length;
+    seite(1);
+    laufen(3000);
+    expect(audio.kontexte).toHaveLength(1);
+    expect(audio.klicks.length).toBeGreaterThan(vorher + 1);
   });
 });

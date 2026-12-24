@@ -1,80 +1,93 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { oeffneWerkzeug } from './werkzeug';
 import { TOUR_CHART } from '../client/src/utils/onboarding';
 
-/**
- * Tempo-Menü (#145): **Der Rahmen darf sich nicht bewegen.**
- *
- * Gemeldet mit zwei Bildschirmfotos: Beim Antippen wuchs das Menü in beide Richtungen und sprang
- * unter dem Finger weg. Ursache war zweierlei – `min-width` statt `width` (der lange Speichern-Knopf
- * bestimmte die Breite, sobald er auftauchte) und Elemente, die es nur zeitweise gab.
- *
- * Warum als E2E und nicht als Unit-Test: Es geht um gemessene Geometrie. Ein jsdom-Test kann
- * bestätigen, dass die Elemente im Baum stehen – das tut `TempoMenu.test.tsx` –, aber nicht, dass
- * der Kasten danach gleich groß ist. Genau diese Lücke hat beim Vollbild-Fehler (#319) zweimal
- * dazu geführt, dass ein Fix „grün" war und der Fehler blieb.
- */
-test('Tempo-Menü: der Rahmen bleibt in jedem Zustand gleich', async ({ page }) => {
+const oeffneDemo = async (page: Page, lauf?: Record<string, unknown>) => {
   // Die geführte Einführung würde die Klicks abfangen – vorab als gesehen markieren.
-  await page.addInitScript((tour: string) => {
-    localStorage.setItem(`worship:onboard-${tour}`, '1');
-  }, TOUR_CHART);
-
+  await page.addInitScript(
+    ([tour, stand]) => {
+      localStorage.setItem(`worship:onboard-${tour}`, '1');
+      if (stand) localStorage.setItem('worship:klick-lauf', stand);
+    },
+    [TOUR_CHART, lauf ? JSON.stringify({ alle: lauf }) : ''],
+  );
   await page.goto('/?demo=chart');
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+};
 
+/**
+ * Klick-Fenster (#145, Entwurf 4): **Was man gerade antippt, darf nicht unter dem Finger wegspringen.** Gemessene
+ * Geometrie, darum im Browser. „Zurücksetzen“ und „in ChurchTools speichern“ kommen nur bei Bedarf – ganz unten, darüber
+ * bleibt alles stehen.
+ */
+test('Klick-Fenster: Beim Verstellen des Tempos bleibt alles an seiner Stelle', async ({
+  page,
+}) => {
+  await oeffneDemo(page);
   await oeffneWerkzeug(page, 'Tempo');
   const menu = page.locator('[class*="tempoMenu"]');
-  await expect(menu).toBeVisible();
-
-  /** Kasten auf ganze Pixel – Größe UND Stelle, denn beides sprang. */
-  const rahmen = async () => {
-    const b = await menu.boundingBox();
-    if (!b) throw new Error('Menü nicht messbar');
-    return {
-      x: Math.round(b.x),
-      y: Math.round(b.y),
-      w: Math.round(b.width),
-      h: Math.round(b.height),
-    };
+  const lage = async () => {
+    const teile = [
+      menu.getByRole('button', { name: 'Tempo erhöhen' }),
+      menu.getByRole('button', { name: /^Tippen/ }),
+      menu.getByRole('button', { name: 'Takt & Klang' }),
+    ];
+    const m = (await menu.boundingBox())!;
+    const b = await Promise.all(teile.map((t) => t.boundingBox()));
+    return [m.x, m.y, m.width, ...b.flatMap((r) => [r!.x, r!.y, r!.height])].map(Math.round);
   };
+  // Die Vorführung hat kein Recht zum Speichern – dort steht statt des Knopfs der Grund, daneben „Zurücksetzen“.
+  const zurueck = menu.getByRole('button', { name: 'Zurücksetzen' });
 
-  const start = await rahmen();
+  const start = await lage();
+  await expect(zurueck).toHaveCount(0);
 
-  // 1. Wert erhöhen → Speichern-Knopf und „Zurücksetzen" werden aktiv, Hinweistext wechselt.
-  // Alle Knöpfe INNERHALB des Menüs suchen: Der Kopfzeilen-Knopf heißt „Tempo: Puls, Klick und
-  // Tempo antippen" und passt sonst auf dieselbe Suche.
   await menu.getByRole('button', { name: 'Tempo erhöhen' }).click();
-  expect(await rahmen()).toEqual(start);
+  await expect(zurueck).toBeVisible();
+  expect(await lage()).toEqual(start);
 
-  // 2. Antippen – der Zustand, in dem es gemeldet wurde.
-  const tap = menu.getByRole('button', { name: /Tempo antippen/ });
+  const tippen = menu.getByRole('button', { name: /^Tippen/ });
   for (let i = 0; i < 4; i++) {
-    await tap.click();
+    await tippen.click();
     await page.waitForTimeout(250);
   }
-  expect(await rahmen()).toEqual(start);
+  expect(await lage()).toEqual(start);
 
-  // 3. Dreistellige Zahl im Feld – die breiteste Beschriftung auf dem Speichern-Knopf.
   await menu.getByRole('textbox').fill('300');
   await page.waitForTimeout(150);
-  expect(await rahmen()).toEqual(start);
+  expect(await lage()).toEqual(start);
 
-  // 4. Zurück auf den Ausgangswert → Knöpfe wieder abgeblendet, Text wieder kurz.
-  await menu.getByRole('button', { name: 'Zurücksetzen' }).click();
-  await page.waitForTimeout(150);
-  expect(await rahmen()).toEqual(start);
+  await zurueck.click();
+  await expect(zurueck).toHaveCount(0);
+  expect(await lage()).toEqual(start);
 });
 
-test('Tempo-Menü: die Kopfzeile zeigt das EINGESTELLTE Tempo', async ({ page }) => {
-  // Puls und Klick laufen mit dem eingestellten Wert. Zeigte die Kopfzeile weiter das gespeicherte,
-  // stünde dort eine Zahl, während eine andere tickt.
-  await page.addInitScript((tour: string) => {
-    localStorage.setItem(`worship:onboard-${tour}`, '1');
-  }, TOUR_CHART);
+/**
+ * „Beim Weiterblättern starten“. Die Zahl steht als großes Schild auf dem Blatt; danach ist alles still. Ein Tastendruck
+ * wie vom Fußpedal, kein Antippen – der Takt darf nicht darauf warten, dass der Browser Ton erlaubt.
+ */
+test('Weiterblättern: Das nächste Lied zählt von selbst ein und hört dann auf', async ({
+  page,
+}) => {
+  await oeffneDemo(page, { auto: true, ton: true });
+  const zahl = page.locator('[data-zaehlbild] > div').first();
+  await page.waitForTimeout(800);
+  await expect(zahl).toHaveCount(0); // beim Öffnen läuft nichts
 
-  await page.goto('/?demo=chart');
-  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('ArrowRight');
+  await expect(zahl).toHaveText('1');
+  await expect(zahl).toHaveText('4', { timeout: 4000 });
+  await expect(zahl).toHaveCount(0);
+
+  await page.keyboard.press('ArrowLeft'); // zurück: nichts
+  await page.waitForTimeout(800);
+  await expect(zahl).toHaveCount(0);
+});
+
+test('Klick-Fenster: die Kopfzeile zeigt das EINGESTELLTE Tempo', async ({ page }) => {
+  // Der Klick läuft mit dem eingestellten Wert. Zeigte die Kopfzeile weiter das gespeicherte,
+  // stünde dort eine Zahl, während eine andere tickt.
+  await oeffneDemo(page);
 
   const kopfInfo = page
     .getByRole('navigation', { name: 'Lieder im Ablauf' })
@@ -98,15 +111,11 @@ for (const groesse of [
   { name: 'Handy hochkant', width: 390, height: 844, voll: true },
   { name: 'Handy quer', width: 844, height: 390, voll: true },
 ]) {
-  test(`Tempo-Fenster (${groesse.name}): Zeiger auf dem Knopf, Speichern erreichbar`, async ({
+  test(`Tempo-Fenster (${groesse.name}): Zeiger auf dem Knopf, unterste Zeile erreichbar`, async ({
     page,
   }) => {
     await page.setViewportSize(groesse);
-    await page.addInitScript((tour: string) => {
-      localStorage.setItem(`worship:onboard-${tour}`, '1');
-    }, TOUR_CHART);
-    await page.goto('/?demo=chart');
-    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+    await oeffneDemo(page);
     await oeffneWerkzeug(page, 'Tempo');
 
     const menu = page.locator('[class*="tempoMenu"]');
@@ -123,11 +132,13 @@ for (const groesse of [
 
     const b = (await menu.boundingBox())!;
     if (groesse.voll) expect(Math.round(b.width)).toBe(groesse.width);
-    else expect(Math.round(b.width)).toBe(Math.min(700, groesse.width - 16));
+    else expect(Math.round(b.width)).toBe(340);
     expect(b.y + b.height).toBeLessThanOrEqual(groesse.height);
 
-    const speichern = menu.getByRole('button', { name: /in ChurchTools speichern/ });
-    await speichern.scrollIntoViewIfNeeded();
-    await expect(speichern).toBeInViewport();
+    // Kommt erst, wenn das Tempo abweicht.
+    await menu.getByRole('button', { name: 'Tempo erhöhen' }).click();
+    const unten = menu.getByRole('button', { name: 'Zurücksetzen' });
+    await unten.scrollIntoViewIfNeeded();
+    await expect(unten).toBeInViewport();
   });
 }

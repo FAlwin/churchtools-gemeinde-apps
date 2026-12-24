@@ -62,7 +62,7 @@ export const TOUR_TERMINE = 'termine-v4';
 // BEWUSST NICHT erhöht (Alwin, 28.10.2026): Nur neue Nutzer sehen die Einführung.
 // chart-v10 (18.12.2026, OS5): Lied-Menü B3 – Kacheln Tonart · Kapo · Arrangement, Ablauf als Kürzel, „Bearbeiten ›“;
 // Abschnitte unter „Tonart“. Die Einführung erscheint einmal neu (Alwin, 18.12.2026).
-// Klick-Fenster K1–K4 (24.12.2026): Der Schritt „Werkzeuge“ nennt es. Version BEWUSST NICHT erhöht (Alwin,
+// Klick-Fenster (24.12.2026, Entwurf 4): Der Schritt „Werkzeuge“ nennt es. Version BEWUSST NICHT erhöht (Alwin,
 // 24.12.2026): Nur neue Nutzer sehen den Text.
 export const TOUR_CHART = 'chart-v10';
 
@@ -229,7 +229,7 @@ export const CHART_STEPS: CoachStep[] = [
   {
     selector: '[data-tour="chart-werkzeuge"]',
     title: 'Werkzeuge',
-    body: 'Die Knöpfe wirken auf das gewählte Lied: „Aussehen" für Schriftgröße, Spalten, ein dunkles Blatt (weiß auf Schwarz, etwa für die Bühne) und „Größen und Farben …“ je Textart, „Tempo" mit Drehrad, Puls und Klick – „Einzählen & los" zählt ein und klickt weiter, Vorzähler, Unterteilung und Betonung stellst du dort ein (gespeichert in ChurchTools wird das Tempo nur über den Knopf ganz unten), „Anmerken" zum Zeichnen und Schreiben auf der Seite (mit dem Lasso eingekreist lässt sich etwas verschieben, vergrößern, duplizieren oder löschen) und – wenn freigeschaltet – „Notizen von …" für die geteilten Anmerkungen deines Teams. Läuft der Puls, ist „Tempo" blau umrandet; beim Zeichnen heißt der Knopf „Anmerken beenden".',
+    body: 'Die Knöpfe wirken auf das gewählte Lied: „Aussehen" für Schriftgröße, Spalten, ein dunkles Blatt (weiß auf Schwarz, etwa für die Bühne) und „Größen und Farben …“ je Textart, „Tempo" mit Drehrad und Klick – ein Knopf zählt ein; du wählst, ob du ihn hörst oder siehst, ob der Takt danach weiterläuft und ob beim Weiterblättern das nächste Lied von selbst einzählt (in ChurchTools gespeichert wird ein anderes Tempo nur über den Knopf ganz unten), „Anmerken" zum Zeichnen und Schreiben auf der Seite (mit dem Lasso eingekreist lässt sich etwas verschieben, vergrößern, duplizieren oder löschen) und – wenn freigeschaltet – „Notizen von …" für die geteilten Anmerkungen deines Teams. Läuft der Klick, ist „Tempo" blau umrandet; beim Zeichnen heißt der Knopf „Anmerken beenden".',
   },
 ];
 

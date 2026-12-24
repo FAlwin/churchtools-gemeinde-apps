@@ -251,6 +251,8 @@ describe('loadSettings – gewähltes Arrangement (#320)', () => {
     // Genau das fehlte heute bei der Zählweise: Die Einstellung blieb still auf einem Gerät liegen.
     expect(SETTINGS_BASES).toContain('arr');
     expect(SETTINGS_KEY_RE.test('worship_arr_5')).toBe(true);
+    // Klick je Lied-Version: Unterteilung, Betonung, Zählweise gehen zum Konto.
+    expect(SETTINGS_KEY_RE.test('worship_unter_12_original')).toBe(true);
   });
 });
 

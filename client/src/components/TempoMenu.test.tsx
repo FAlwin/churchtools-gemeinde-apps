@@ -1,24 +1,18 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TempoMenu } from './TempoMenu';
 import { MIN_TIPPS } from '../utils/tapTempo';
-import { MAX_BPM, MIN_BPM } from '../utils/bpmPulse';
+import { isPulsable, MAX_BPM, MIN_BPM } from '../utils/bpmPulse';
+import { KLICK_LAUF_VORGABE, type KlickLauf } from '../utils/klickLauf';
+import { taktRaster } from '../utils/metronome';
 
 /**
- * Das Menü führt drei Dinge zusammen, die sich in einem Punkt unterscheiden: Puls und Klick gehören
- * **nur mir**, das Tempo gilt für **alle**. Diese Grenze ist das Wichtigste an der Komponente –
- * deshalb prüfen die meisten Tests, dass der Speichern-Knopf nicht zu früh, nicht ohne Berechtigung
- * und nicht ohne Abweichung aktiv wird.
+ * Das Klick-Fenster (Entwurf 4). Zwei Grenzen sind das Wichtigste: Das Tempo in ChurchTools gilt für **alle** – der
+ * Speichern-Knopf darf nicht zu früh und nicht ohne Berechtigung da sein. Alles andere gehört nur diesem Gerät.
  *
- * Der zweite Schwerpunkt ist der **feste Rahmen**: Hinweiszeile und Speichern-Knopf müssen IMMER im
- * Baum stehen, auch wenn nichts zu speichern ist. Das ist die Mechanik, die verhindert, dass das
- * Menü beim Antippen unter dem Finger wegwächst – gemeldet mit zwei Bildschirmfotos.
- *
- * Das Antippen läuft über `performance.now()`. Mit echten Zeiten hinge der Test an der Laufzeit der
- * Testumgebung – deshalb eine gestellte Uhr, die ich selbst weiterdrehe. Das erwartete Ergebnis ist
- * damit eine Rechnung und keine Schätzung.
+ * Das Antippen läuft über `performance.now()` – mit einer gestellten Uhr ist das Ergebnis eine Rechnung.
  */
 let jetzt = 0;
 beforeEach(() => {
@@ -33,58 +27,61 @@ interface Optionen {
   zaehlweise?: number | null;
   darfSpeichern?: boolean;
   onSpeichern?: (tempo: number) => Promise<void>;
-  klick?: 'aus' | 'einzaehlen' | 'dauerhaft';
-  vorzaehler?: number;
-  ton?: boolean;
+  laeuft?: boolean;
+  soLaeuft?: Partial<KlickLauf>;
 }
 
-/**
- * Das Menü ist GESTEUERT: Der Tempo-Wert liegt in `ChordChart`, damit Puls und Klick ihm folgen.
- * Für die Tests hält ihn diese Hülle – sonst prüfte man eine Komponente, die es so nicht gibt.
- */
+/** Tempo und „So läuft es“ liegen im Liedblatt – hier hält sie eine Hülle, gerechnet wird mit den echten Regeln. */
 function zeige(o: Optionen = {}) {
+  const liedTempo = o.liedTempo === undefined ? 120 : o.liedTempo;
+  const timeSig = o.timeSig === undefined ? '4/4' : o.timeSig;
   const props = {
-    liedTempo: o.liedTempo === undefined ? 120 : o.liedTempo,
-    darfSpeichern: o.darfSpeichern ?? true,
     onSpeichern: o.onSpeichern ?? vi.fn().mockResolvedValue(undefined),
-    onPuls: vi.fn(),
-    onKlick: vi.fn(),
+    starten: vi.fn(),
+    stoppen: vi.fn(),
+    setNurDiesesLied: vi.fn(),
+    setLautstaerke: vi.fn(),
+    setSoLaeuft: vi.fn<(l: KlickLauf) => void>(),
     onZaehlweise: vi.fn(),
     onUnterteilung: vi.fn(),
-    onVorzaehler: vi.fn(),
     onBetonungen: vi.fn(),
-    onBlitz: vi.fn(),
-    onTon: vi.fn(),
-    onLautstaerke: vi.fn(),
     onClose: vi.fn(),
   };
   function Huelle() {
     const [wert, setWert] = useState<number | null>(null);
+    const [soLaeuft, setSoLaeuft] = useState<KlickLauf>({ ...KLICK_LAUF_VORGABE, ...o.soLaeuft });
+    const raster = taktRaster(wert ?? liedTempo, timeSig, o.zaehlweise ?? null);
     return (
       <TempoMenu
-        liedTempo={props.liedTempo}
-        wert={wert}
-        onWert={setWert}
-        timeSig={o.timeSig === undefined ? '4/4' : o.timeSig}
+        steuerung={{
+          tempoWert: wert,
+          setTempoWert: setWert,
+          wirksamesTempo: wert ?? liedTempo,
+          klickTempo: raster.klickTempo,
+          spielbar: isPulsable(raster.klickTempo),
+          schlaegeProTakt: raster.schlaegeProTakt,
+          betonungen: [2, 1, 1, 1],
+          unterteilung: 'schlag',
+          laeuft: o.laeuft ?? false,
+          starten: props.starten,
+          stoppen: props.stoppen,
+          soLaeuft,
+          setSoLaeuft: (l) => {
+            props.setSoLaeuft(l);
+            setSoLaeuft(l);
+          },
+          nurDiesesLied: false,
+          setNurDiesesLied: props.setNurDiesesLied,
+          lautstaerke: 70,
+          setLautstaerke: props.setLautstaerke,
+        }}
+        liedTempo={liedTempo}
+        timeSig={timeSig}
         zaehlweise={o.zaehlweise ?? null}
         onZaehlweise={props.onZaehlweise}
-        unterteilung="schlag"
         onUnterteilung={props.onUnterteilung}
-        vorzaehler={o.vorzaehler ?? 2}
-        onVorzaehler={props.onVorzaehler}
-        betonungen={[2, 1, 1, 1]}
         onBetonungen={props.onBetonungen}
-        blitz={false}
-        onBlitz={props.onBlitz}
-        ton={o.ton ?? true}
-        onTon={props.onTon}
-        lautstaerke={70}
-        onLautstaerke={props.onLautstaerke}
-        puls={false}
-        onPuls={props.onPuls}
-        klick={o.klick ?? 'aus'}
-        onKlick={props.onKlick}
-        darfSpeichern={props.darfSpeichern}
+        darfSpeichern={o.darfSpeichern ?? true}
         onSpeichern={props.onSpeichern}
         onClose={props.onClose}
       />
@@ -98,17 +95,20 @@ function zeige(o: Optionen = {}) {
 // Lint-Regel `no-unnecessary-type-assertion` sie fuer ueberfluessig hielt. Die generische Form
 // stellt beide zufrieden – und ist ohnehin der von Testing Library vorgesehene Weg.
 const feld = () => screen.getByRole<HTMLInputElement>('textbox');
-const speichernKnopf = () => screen.getByRole('button', { name: /in ChurchTools speichern/ });
+const speichernKnopf = () => screen.queryByRole('button', { name: /in ChurchTools speichern/ });
 const knopf = (name: string | RegExp) => screen.getByRole('button', { name });
-const pulsAn = () =>
-  within(screen.getByRole('group', { name: 'Sichtbarer Puls' })).getByRole('button', {
-    name: 'An',
-  });
+/** Eine Unterseite öffnen. */
+const oeffne = (zeile: 'Einzählen' | 'Takt & Klang') => {
+  // Der Startknopf heißt auch „Einzählen“ – die Zeile trägt zusätzlich ihren Kurzwert.
+  const treffer = screen.getAllByRole('button').filter((b) => b.textContent.startsWith(zeile));
+  fireEvent.click(treffer[treffer.length - 1]);
+};
+const gesperrt = (b: HTMLElement) => b.hasAttribute('disabled');
 
 /** `anzahl` Tipps im Abstand `abstandMs` – die gestellte Uhr wird dabei weitergedreht. */
 function tippen(anzahl: number, abstandMs: number) {
   for (let i = 0; i < anzahl; i++) {
-    fireEvent.click(knopf(/Tempo antippen/));
+    fireEvent.click(knopf(/^Tippen/));
     jetzt += abstandMs;
   }
 }
@@ -148,17 +148,17 @@ describe('TempoMenu – ein Wert, vier Wege', () => {
   it('nimmt eine Eingabe im Bereich an', () => {
     zeige();
     fireEvent.change(feld(), { target: { value: '96' } });
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(false);
+    expect(speichernKnopf()).not.toBeNull();
   });
 
-  it('meldet unfertige Eingaben NICHT nach oben – sonst spränge der Puls auf 1', () => {
+  it('meldet unfertige Eingaben NICHT nach oben – sonst spränge der Takt auf 1', () => {
     // Beim Tippen von „96" entsteht zwischendurch „9". Das ist keine Absicht, sondern ein Zustand
     // auf dem Weg dorthin; erst was im Bereich liegt, gilt.
     zeige();
     fireEvent.change(feld(), { target: { value: '9' } });
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(true);
+    expect(speichernKnopf()).toBeNull();
     fireEvent.change(feld(), { target: { value: '96' } });
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(false);
+    expect(speichernKnopf()).not.toBeNull();
   });
 
   it('räumt beim Verlassen auf, statt Unsinn stehen zu lassen', () => {
@@ -172,7 +172,7 @@ describe('TempoMenu – ein Wert, vier Wege', () => {
   it('lässt sich unter das Minimum nicht eintippen', () => {
     zeige();
     fireEvent.change(feld(), { target: { value: String(MIN_BPM - 1) } });
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(true);
+    expect(speichernKnopf()).toBeNull();
   });
 
   it('braucht mehr als einen Tipp – aus einem folgt kein Abstand', () => {
@@ -196,57 +196,31 @@ describe('TempoMenu – ein Wert, vier Wege', () => {
   });
 });
 
-describe('TempoMenu – der Rahmen darf nicht springen', () => {
-  it('zeigt Hinweiszeile und Speichern-Knopf IMMER, auch ohne Abweichung', () => {
-    // Das ist die Mechanik hinter der festen Größe: Beide Elemente stehen immer im Baum, der Knopf
-    // ist nur abgeblendet. Verschwänden sie, wüchse das Menü beim ersten Tipp – der gemeldete
-    // Fehler.
-    zeige();
-    expect(speichernKnopf()).toBeTruthy();
-    expect(screen.getByText(/laufen nur bei dir/)).toBeTruthy();
-  });
-
-  it('zeigt sie auch ohne jedes Tempo im Lied', () => {
-    zeige({ liedTempo: null });
-    expect(speichernKnopf()).toBeTruthy();
-  });
-
-  it('zeigt sie auch ohne Berechtigung – abgeblendet, nicht entfernt', () => {
-    zeige({ darfSpeichern: false });
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText(/fehlt dir die Berechtigung/)).toBeTruthy();
-  });
-
-  it('zeigt den „Zurücksetzen"-Knopf immer, nur abgeblendet', () => {
-    zeige();
-    expect(knopf('Zurücksetzen').hasAttribute('disabled')).toBe(true);
-    fireEvent.click(knopf('Tempo erhöhen'));
-    expect(knopf('Zurücksetzen').hasAttribute('disabled')).toBe(false);
-  });
-});
-
 describe('TempoMenu – speichern gilt für alle', () => {
-  it('ist ohne Abweichung nicht anklickbar', () => {
+  it('ist ohne Abweichung nicht da', () => {
     zeige();
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(true);
+    expect(speichernKnopf()).toBeNull();
   });
 
-  it('wird anklickbar, sobald der Wert abweicht', () => {
+  it('kommt, sobald der Wert abweicht', () => {
     zeige();
     fireEvent.click(knopf('Tempo erhöhen'));
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(false);
+    expect(speichernKnopf()).not.toBeNull();
   });
 
-  it('bleibt ohne Berechtigung gesperrt, auch bei Abweichung', () => {
+  it('ohne Berechtigung gibt es ihn nicht – dafür den Grund und „Zurücksetzen“', () => {
     zeige({ darfSpeichern: false });
     fireEvent.click(knopf('Tempo erhöhen'));
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(true);
+    expect(speichernKnopf()).toBeNull();
+    expect(screen.getByText(/fehlt dir die Berechtigung/)).toBeTruthy();
+    fireEvent.click(knopf('Zurücksetzen'));
+    expect(screen.queryByText(/fehlt dir die Berechtigung/)).toBeNull();
   });
 
   it('reicht den eingestellten Wert weiter und schließt danach', async () => {
     const props = zeige();
     fireEvent.click(knopf('Tempo erhöhen'));
-    fireEvent.click(speichernKnopf());
+    fireEvent.click(speichernKnopf()!);
     await waitFor(() => expect(props.onSpeichern).toHaveBeenCalledWith(121));
     await waitFor(() => expect(props.onClose).toHaveBeenCalled());
   });
@@ -258,149 +232,189 @@ describe('TempoMenu – speichern gilt für alle', () => {
       onSpeichern: vi.fn().mockRejectedValue(new Error('ChurchTools antwortet nicht')),
     });
     fireEvent.click(knopf('Tempo erhöhen'));
-    fireEvent.click(speichernKnopf());
+    fireEvent.click(speichernKnopf()!);
 
     await waitFor(() => expect(screen.getByText('ChurchTools antwortet nicht')).toBeTruthy());
-    // Der Fehler steht in DERSELBEN Zeile wie der Hinweis, nicht in einer zusätzlichen: Sonst käme
-    // ein Element dazu und das Menü würde höher – genau der gemeldete Sprung. Die Zeile hat dafür
-    // zusätzlich eine feste Höhe im Stylesheet; DIE deckt kein Test ab, weil alle Hinweistexte
-    // ohnehin zweizeilig umbrechen und nur eine kurze Servermeldung sie unterschreiten könnte.
-    expect(screen.getByText('ChurchTools antwortet nicht').className).toMatch(/menuHint/);
     expect(props.onClose).not.toHaveBeenCalled();
     expect(feld().value).toBe('121');
-    expect(speichernKnopf().hasAttribute('disabled')).toBe(false);
+    expect(speichernKnopf()).not.toBeNull();
   });
 });
 
-describe('TempoMenu – Puls und Klick gehören nur mir', () => {
-  it('meldet den Puls nach oben, ohne etwas zu speichern', () => {
-    const props = zeige();
-    fireEvent.click(pulsAn());
-    expect(props.onPuls).toHaveBeenCalledWith(true);
-    expect(props.onSpeichern).not.toHaveBeenCalled();
+describe('TempoMenu – ein Startknopf', () => {
+  it.each([
+    [{}, 'Einzählen'],
+    [{ danach: 'weiter' }, 'Einzählen & los'],
+    [{ takte: 0 }, 'Los'],
+  ] as const)('%o heißt „%s“, startet und schließt das Fenster', (soLaeuft, name) => {
+    const p = zeige({ soLaeuft });
+    fireEvent.click(knopf(name));
+    expect(p.starten).toHaveBeenCalledTimes(1);
+    expect(p.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('„Einzählen & los“ startet den dauerhaften Klick', () => {
-    const props = zeige();
-    fireEvent.click(knopf('Einzählen & los'));
-    expect(props.onKlick).toHaveBeenCalledWith('dauerhaft');
+  it('im Lauf heißt er „Stoppen“ und lässt das Fenster offen', () => {
+    const p = zeige({ laeuft: true });
+    fireEvent.click(knopf('Stoppen'));
+    expect(p.stoppen).toHaveBeenCalledTimes(1);
+    expect(p.starten).not.toHaveBeenCalled();
+    expect(p.onClose).not.toHaveBeenCalled();
   });
 
-  it.each(['dauerhaft', 'einzaehlen'] as const)('läuft %s, heißt er „Klick stoppen“', (klick) => {
-    const props = zeige({ klick });
-    fireEvent.click(knopf('Klick stoppen'));
-    expect(props.onKlick).toHaveBeenCalledWith('aus');
+  it('ohne Tempo gesperrt – das Einstellen bleibt frei', () => {
+    zeige({ liedTempo: null });
+    expect(gesperrt(knopf('Einzählen'))).toBe(true);
+    expect(screen.getByText('Kein Tempo eingestellt')).toBeTruthy();
+    for (const b of [knopf('Tempo erhöhen'), knopf(/^Tippen/), feld()])
+      expect(gesperrt(b)).toBe(false);
   });
 
-  it('„Nur einzählen“ startet ohne Weiterklicken', () => {
-    const props = zeige();
-    fireEvent.click(knopf('Nur einzählen'));
-    expect(props.onKlick).toHaveBeenCalledWith('einzaehlen');
+  it.each([
+    // 30 gespeichert im 4/4 in Halben = 15 gezählte je Minute; 6/8 mit 150 einzeln gezählt = 450.
+    [{ liedTempo: 30, timeSig: '4/4', zaehlweise: 2 }, /^Zu langsam/],
+    [{ liedTempo: 150, timeSig: '6/8', zaehlweise: 1 }, /^Zu schnell/],
+  ])('%o: gesperrt, und der Grund steht da', (o, grund) => {
+    zeige(o);
+    expect(gesperrt(knopf('Einzählen'))).toBe(true);
+    expect(screen.getByText(grund)).toBeTruthy();
   });
 
-  it('ohne Vorzähler: „Los“, und „Nur einzählen“ ist gesperrt', () => {
-    zeige({ vorzaehler: 0 });
-    expect(knopf('Los').hasAttribute('disabled')).toBe(false);
-    expect(knopf('Nur einzählen').hasAttribute('disabled')).toBe(true);
+  it('6/8 mit 56 lässt sich starten (Gewagte Liebe)', () => {
+    zeige({ liedTempo: 56, timeSig: '6/8' });
+    expect(gesperrt(knopf('Einzählen'))).toBe(false);
+    expect(screen.queryByText(/^Zu /)).toBeNull();
+  });
+});
+
+describe('TempoMenu – Signale und Schalter', () => {
+  const an = (name: string) => knopf(name).getAttribute('aria-pressed');
+
+  it('die vier Signale lassen sich frei kombinieren, das letzte bleibt an', () => {
+    zeige();
+    expect(['Ton', 'Puls', 'Rand', 'Zahl'].map(an)).toEqual(['false', 'true', 'false', 'true']);
+    fireEvent.click(knopf('Ton'));
+    fireEvent.click(knopf('Puls'));
+    fireEvent.click(knopf('Zahl'));
+    fireEvent.click(knopf('Ton'));
+    expect(['Ton', 'Puls', 'Rand', 'Zahl'].map(an)).toEqual(['true', 'false', 'false', 'false']);
   });
 
-  it('meldet Vorzähler und Unterteilung; „Schlag“ heißt „nichts gewählt“', () => {
-    const props = zeige();
+  it('„Beim Weiterblättern starten“ und „Nur für dieses Lied“', () => {
+    const p = zeige();
+    fireEvent.click(knopf('Beim Weiterblättern starten'));
+    expect(p.setSoLaeuft).toHaveBeenLastCalledWith({ ...KLICK_LAUF_VORGABE, auto: true });
+    expect(an('Beim Weiterblättern starten')).toBe('true');
+    fireEvent.click(knopf('Nur für dieses Lied'));
+    expect(p.setNurDiesesLied).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('TempoMenu – Unterseite „Einzählen“', () => {
+  it('stellt Länge und „danach“ um; „‹“ führt zurück, die Zeile zeigt den Kurzwert', () => {
+    zeige();
+    oeffne('Einzählen');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(knopf('2 Takte'));
+    fireEvent.click(knopf('Takt läuft weiter'));
+    expect(screen.getByText(/bis du stoppst/)).toBeTruthy();
+    fireEvent.click(knopf('Zurück'));
+    expect(screen.getByText('2 Takte, dann weiter')).toBeTruthy();
+    expect(knopf('Einzählen & los')).toBeTruthy();
+  });
+
+  it('bei „Aus“ ist „danach“ gesperrt, die Wahl bleibt gemerkt', () => {
+    zeige();
+    oeffne('Einzählen');
+    fireEvent.click(knopf('Aus'));
+    expect(gesperrt(knopf('Stille'))).toBe(true);
+    expect(knopf('Takt läuft weiter').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(knopf('1 Takt'));
-    expect(props.onVorzaehler).toHaveBeenCalledWith(1);
-    fireEvent.click(knopf('Triolen'));
-    expect(props.onUnterteilung).toHaveBeenCalledWith('triolen');
-    fireEvent.click(knopf('Schlag'));
-    expect(props.onUnterteilung).toHaveBeenLastCalledWith(null);
+    expect(gesperrt(knopf('Stille'))).toBe(false);
+    expect(knopf('Stille').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('sperrt Unterteilungen, die in der Taktart nicht aufgehen', () => {
-    zeige({ timeSig: '6/8' });
-    expect(knopf('Triolen').hasAttribute('disabled')).toBe(true);
-    expect(knopf('Achtel').hasAttribute('disabled')).toBe(false);
-  });
-
-  it('sperrt Ton und Puls ohne brauchbares Tempo – aber NICHT das Einstellen', () => {
-    // Genau dann will man ein Tempo nachtragen: Das Menü ist der einzige Weg dorthin.
-    zeige({ liedTempo: null });
-    expect(pulsAn().hasAttribute('disabled')).toBe(true);
-    expect(knopf('Einzählen & los').hasAttribute('disabled')).toBe(true);
-    expect(knopf('Nur einzählen').hasAttribute('disabled')).toBe(true);
-    expect(knopf('Tempo erhöhen').hasAttribute('disabled')).toBe(false);
-    expect(knopf(/Tempo antippen/).hasAttribute('disabled')).toBe(false);
-    expect(feld().hasAttribute('disabled')).toBe(false);
+  it('„Aus“, und nur die Zahl war an: Der Puls geht mit an', () => {
+    const p = zeige({ soLaeuft: { puls: false } });
+    oeffne('Einzählen');
+    fireEvent.click(knopf('Aus'));
+    expect(p.setSoLaeuft).toHaveBeenLastCalledWith({
+      ...KLICK_LAUF_VORGABE,
+      takte: 0,
+      puls: true,
+    });
   });
 });
 
-describe('TempoMenu – Schläge je Takt', () => {
-  it('beschriftet die Knöpfe mit dem, was man ZÄHLT', () => {
-    // Im 6/8: sechs Achtel, drei Paare oder zwei Dreiergruppen. „Einzeln/Zweier/Dreier" stand
-    // vorher da und sagte nichts darüber, was danach passiert – es war nicht zu verstehen.
-    zeige({ timeSig: '6/8' });
+describe('TempoMenu – Unterseite „Takt & Klang“', () => {
+  it('ein Tipp auf einen Schlag wechselt nur dessen Betonung', () => {
+    const p = zeige();
+    oeffne('Takt & Klang');
+    fireEvent.click(knopf('Schlag 2: normal'));
+    expect(p.onBetonungen).toHaveBeenCalledWith([2, 0, 1, 1]);
+  });
+
+  it('beschriftet die Knöpfe mit dem, was man ZÄHLT, und meldet die Wahl', () => {
+    const p = zeige({ timeSig: '6/8' });
+    oeffne('Takt & Klang');
     for (const n of ['6', '3', '2']) expect(knopf(`${n} Schläge je Takt`)).toBeTruthy();
-  });
-
-  it('zeigt im Viervierteltakt andere Zahlen als im 6/8', () => {
-    zeige({ timeSig: '4/4' });
-    expect(knopf('4 Schläge je Takt')).toBeTruthy();
-    expect(knopf('2 Schläge je Takt')).toBeTruthy();
-  });
-
-  it('sperrt, was in dieser Taktart nicht aufgeht', () => {
-    zeige({ timeSig: '4/4' });
-    expect(knopf('4 Schläge je Takt').hasAttribute('disabled')).toBe(false);
-    expect(knopf('2 Schläge je Takt').hasAttribute('disabled')).toBe(false);
-    // 4/4 in Dreiern ergäbe 1⅓ Schläge je Takt. Der Knopf trägt dann einen Strich statt einer Zahl
-    // und ist gesperrt – stehen bleibt er, damit man sieht, dass es ihn gibt.
-    const gesperrt = knopf('in dieser Taktart nicht möglich');
-    expect(gesperrt.hasAttribute('disabled')).toBe(true);
-    expect(gesperrt.textContent).toBe('–');
-  });
-
-  it('meldet die Wahl nach oben und lässt sich auf Auto zurückstellen', () => {
-    const props = zeige({ timeSig: '6/8' });
     fireEvent.click(knopf('3 Schläge je Takt'));
-    expect(props.onZaehlweise).toHaveBeenCalledWith(2);
+    expect(p.onZaehlweise).toHaveBeenCalledWith(2);
     fireEvent.click(knopf('Auto'));
-    expect(props.onZaehlweise).toHaveBeenCalledWith(null);
+    expect(p.onZaehlweise).toHaveBeenCalledWith(null);
   });
 
-  it('nennt die Klick-Rate IMMER – auch wenn sie dem Tempo entspricht', () => {
-    // Vorher erschien hier nur bei gröberer Zählweise ein Satz, und der wechselte mit dem Knopf.
-    // Eine Zeile, die kommt und geht, ist schlimmer als eine, die immer dasteht.
-    zeige({ liedTempo: 120, timeSig: '4/4', zaehlweise: 1 });
-    expect(screen.getByText('klickt 120 ×/min')).toBeTruthy();
+  it('sperrt, was in der Taktart nicht aufgeht', () => {
+    zeige({ timeSig: '4/4' });
+    oeffne('Takt & Klang');
+    expect(gesperrt(knopf('2 Schläge je Takt'))).toBe(false);
+    const dreier = knopf('in dieser Taktart nicht möglich');
+    expect([gesperrt(dreier), dreier.textContent]).toEqual([true, '–']);
   });
 
-  it('nennt sie auch bei gröberer Zählweise – dort weicht sie vom Feld ab', () => {
-    zeige({ liedTempo: 56, timeSig: '6/8', zaehlweise: 1 });
-    expect(feld().value).toBe('56');
-    expect(screen.getByText('klickt 168 ×/min')).toBeTruthy();
+  it('Unterteilung: „Schlag“ heißt „nichts gewählt“, Triolen gehen im 6/8 nicht', () => {
+    const p = zeige({ timeSig: '6/8' });
+    oeffne('Takt & Klang');
+    expect(gesperrt(knopf('Triolen'))).toBe(true);
+    fireEvent.click(knopf('Achtel'));
+    expect(p.onUnterteilung).toHaveBeenCalledWith('achtel');
+    fireEvent.click(knopf('Schlag'));
+    expect(p.onUnterteilung).toHaveBeenLastCalledWith(null);
   });
 
-  it('klickt bei 6/8 mit 56 in Auto genau 56 ×/min – und der Ton ist nutzbar', () => {
-    // Gewagte Liebe: früher „klickt 19 ×/min" und alles gesperrt.
-    zeige({ liedTempo: 56, timeSig: '6/8', zaehlweise: null });
-    expect(screen.getByText('klickt 56 ×/min')).toBeTruthy();
-    expect(pulsAn().hasAttribute('disabled')).toBe(false);
-    expect(knopf('Einzählen & los').hasAttribute('disabled')).toBe(false);
-    expect(knopf('Nur einzählen').hasAttribute('disabled')).toBe(false);
+  it('Lautstärke: ohne Ton gesperrt', () => {
+    zeige();
+    oeffne('Takt & Klang');
+    expect(gesperrt(screen.getByRole('slider', { name: 'Lautstärke' }))).toBe(true);
+    expect(screen.getByText('Ton aus')).toBeTruthy();
   });
 
-  it('zeigt bei 6/8 mit 56 in Paaren 84 ×/min', () => {
-    zeige({ liedTempo: 56, timeSig: '6/8', zaehlweise: 2 });
-    expect(screen.getByText('klickt 84 ×/min')).toBeTruthy();
+  it('Lautstärke mit Ton', () => {
+    const p = zeige({ soLaeuft: { ton: true } });
+    oeffne('Takt & Klang');
+    fireEvent.change(screen.getByRole('slider', { name: 'Lautstärke' }), {
+      target: { value: '40' },
+    });
+    expect(p.setLautstaerke).toHaveBeenCalledWith(40);
+    expect(screen.getByText('70 %')).toBeTruthy();
+  });
+});
+
+describe('TempoMenu – Rad, Feld und Antippen', () => {
+  it('das Drehrad ist auch mit den Pfeiltasten bedienbar', () => {
+    zeige();
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Tempo-Drehrad' }), { key: 'ArrowUp' });
+    expect(feld().value).toBe('121');
   });
 
-  it('sagt es, wenn gar kein Tempo eingestellt ist', () => {
-    zeige({ liedTempo: null });
-    expect(screen.getByText('kein Tempo eingestellt')).toBeTruthy();
-  });
-
-  it('spricht das Wort „Grundschläge" nirgends aus', () => {
-    // Die Unterscheidung ist intern. Sie stand im Menü und war nicht zu verstehen – gemeldet.
-    zeige({ liedTempo: 120, timeSig: '6/8', zaehlweise: 3 });
-    expect(document.body.textContent).not.toContain('Grundschläge');
+  it('eine zu große Zahl wird begrenzt und das gesagt', () => {
+    zeige();
+    fireEvent.focus(feld());
+    expect(feld().value).toBe('');
+    expect(feld().placeholder).toBe('120');
+    fireEvent.change(feld(), { target: { value: '999' } });
+    fireEvent.blur(feld());
+    expect(feld().value).toBe(String(MAX_BPM));
+    expect(screen.getByText(`Höchstens ${MAX_BPM} – auf ${MAX_BPM} gesetzt`)).toBeTruthy();
   });
 
   it('rechnet ein angetipptes Tempo auf den gespeicherten Schlag zurück', () => {
@@ -435,99 +449,5 @@ describe('TempoMenu – Schläge je Takt', () => {
     zeige({ liedTempo: 60, timeSig: '4/4', zaehlweise: 1 });
     tippen(MIN_TIPPS, 500);
     expect(feld().value).toBe('120');
-  });
-
-  it('sperrt den Ton, wenn das GEZÄHLTE Tempo zu langsam wird – und sagt es', () => {
-    // 30 gespeichert im 4/4 in Halben = 15 gezählte je Minute – darunter pulst nichts mehr.
-    zeige({ liedTempo: 30, timeSig: '4/4', zaehlweise: 2 });
-    expect(pulsAn().hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Zu langsam zum Klicken – andere Zählweise wählen')).toBeTruthy();
-    // Das Einstellen bleibt frei – sonst käme man aus dem Zustand nicht heraus.
-    expect(knopf('Tempo erhöhen').hasAttribute('disabled')).toBe(false);
-  });
-
-  it('sagt es auch, wenn es zu schnell zum Klicken ist', () => {
-    // 6/8 mit 150 punktierten Vierteln = 450 Achtel je Minute einzeln gezählt.
-    zeige({ liedTempo: 150, timeSig: '6/8', zaehlweise: 1 });
-    expect(pulsAn().hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Zu schnell zum Klicken – andere Zählweise wählen')).toBeTruthy();
-  });
-
-  it('zeigt den Klick-Hinweis nicht, wenn der Ton geht', () => {
-    zeige({ liedTempo: 56, timeSig: '6/8', zaehlweise: null });
-    expect(document.body.textContent).not.toContain('zum Klicken');
-  });
-});
-
-describe('Klick-Fenster wie im Entwurf (K3/K4)', () => {
-  it('Starten schließt das Fenster, Stoppen nicht', () => {
-    const p = zeige();
-    fireEvent.click(knopf('Einzählen & los'));
-    expect(p.onKlick).toHaveBeenLastCalledWith('dauerhaft');
-    expect(p.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('Stoppen lässt das Fenster offen', () => {
-    const p = zeige({ klick: 'dauerhaft' });
-    fireEvent.click(knopf('Klick stoppen'));
-    expect(p.onKlick).toHaveBeenLastCalledWith('aus');
-    expect(p.onClose).not.toHaveBeenCalled();
-  });
-
-  it('das Drehrad ist auch mit den Pfeiltasten bedienbar', () => {
-    zeige();
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Tempo-Drehrad' }), { key: 'ArrowUp' });
-    expect(feld().value).toBe('121');
-  });
-
-  it('eine zu große Zahl wird begrenzt und das gesagt', () => {
-    zeige();
-    fireEvent.focus(feld());
-    expect(feld().value).toBe('');
-    expect(feld().placeholder).toBe('120');
-    fireEvent.change(feld(), { target: { value: '999' } });
-    fireEvent.blur(feld());
-    expect(feld().value).toBe(String(MAX_BPM));
-    expect(screen.getByText(`Höchstens ${MAX_BPM} – auf ${MAX_BPM} gesetzt`)).toBeTruthy();
-  });
-
-  it('ein Tipp auf einen Schlag wechselt nur dessen Betonung', () => {
-    const p = zeige();
-    fireEvent.click(knopf('Schlag 2: normal'));
-    expect(p.onBetonungen).toHaveBeenCalledWith([2, 0, 1, 1]);
-  });
-
-  it('Blitz und Lautstärke melden nach oben', () => {
-    const p = zeige();
-    const in_ = (gruppe: string, name: string) =>
-      within(screen.getByRole('group', { name: gruppe })).getByRole('button', { name });
-    fireEvent.click(in_('Blitz am Blattrand', 'An'));
-    fireEvent.change(screen.getByRole('slider', { name: 'Lautstärke' }), {
-      target: { value: '40' },
-    });
-    expect(p.onBlitz).toHaveBeenCalledWith(true);
-    expect(p.onLautstaerke).toHaveBeenCalledWith(40);
-  });
-});
-
-describe('Ton aus – nur sehen', () => {
-  const ton = () => within(screen.getByRole('group', { name: 'Ton' }));
-
-  it('der Schalter meldet „aus“', () => {
-    const p = zeige();
-    fireEvent.click(ton().getByRole('button', { name: 'Aus' }));
-    expect(p.onTon).toHaveBeenCalledWith(false);
-  });
-
-  it('ist im Fenster erkennbar: Zeile unter dem Tempo, „Ton aus“, Regler gesperrt – Los bleibt', () => {
-    zeige({ ton: false });
-    expect(screen.getByText('klickt 120 ×/min · ohne Ton')).toBeTruthy();
-    expect(screen.getByText('Ton aus')).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('slider', { name: 'Lautstärke' }).disabled).toBe(
-      true,
-    );
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Einzählen & los' }).disabled,
-    ).toBe(false);
   });
 });

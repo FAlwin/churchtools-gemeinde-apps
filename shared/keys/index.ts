@@ -118,11 +118,10 @@ export const SETTINGS_BASES = [
   'ver',
   'view',
   'zaehl',
-  // K2: Unterteilung des Klicks je Lied-Version; Vorzähler in Takten fürs Konto (`worship_vorz_0`).
+  // K2: Unterteilung des Klicks je Lied-Version.
   'unter',
   // K3: Betonung je Schlag, je Lied-Version („2110“).
   'beton',
-  'vorz',
   'arr',
   'start',
   // #1216: „Eigener Ablauf“ (Wie im Text / Mit Ablaufhinweis / Wie gesungen) – Konto-Einstellung `worship_ablauf_0`.

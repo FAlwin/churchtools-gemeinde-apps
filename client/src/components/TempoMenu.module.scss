@@ -1,40 +1,39 @@
-// Aufbau des Klick-Fensters wie im Entwurf: links das Rad, rechts die Regler; passt beides nicht nebeneinander
-// (Handy hochkant), stehen sie untereinander.
-.spalten {
+// Das Klick-Fenster (Entwurf 4): eine schmale Spalte. Die Breite setzt `BlattKopf` – am Handy die volle.
+.tempoMenu {
+  --rad: 208px;
+  width: var(--werkzeug-breite, 340px);
+  font-family: var(--ui);
+  color: var(--text);
+}
+
+// Am Handy ist das Fenster so breit wie der Schirm – die Bedienung bleibt trotzdem beisammen.
+.radZeile {
   display: flex;
-  flex-wrap: wrap;
-  column-gap: 28px;
-  row-gap: 6px;
-  padding: 0 4px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 340px;
+  margin: 4px auto 0;
 }
 
-.radSpalte {
-  flex: 1 0 240px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.regler {
-  flex: 3 1 260px;
-  min-width: 0;
-}
-
-.radSpalte,
-.regler {
-  --rad: 240px;
-}
-
-@media (max-width: 600px), (max-height: 500px) {
-  .radSpalte {
-    --rad: 180px;
-    flex-basis: 200px;
-  }
+.rund {
+  flex: none;
+  width: 44px;
+  aspect-ratio: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface2);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 // Die große Zahl in der Radmitte ist zugleich das Eingabefeld.
 .zahl {
-  width: 108px;
+  width: 92px;
   padding: 0;
   border: 2px solid transparent;
   border-radius: var(--r-ctrl);
@@ -42,8 +41,8 @@
   color: var(--text);
   font-family: var(--ui);
   font-weight: 800;
-  font-size: 40px;
-  line-height: 1.1;
+  font-size: 38px;
+  line-height: 1.2;
   text-align: center;
   font-variant-numeric: tabular-nums;
 
@@ -58,48 +57,176 @@
   }
 }
 
-.bpm {
-  font-size: 13px;
+// Unten rund wie die Radmitte, in der er sitzt.
+.tippen {
+  // Anteile des Rads, damit er in jeder Größe in die Mitte passt.
+  width: calc(var(--rad) * 0.5);
+  height: calc(var(--rad) * 0.24);
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-card) var(--r-card) calc(var(--rad) * 0.22) calc(var(--rad) * 0.22);
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-family: var(--ui);
+  font-size: 14px;
   font-weight: 700;
-  color: var(--text2);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:active {
+    background: var(--blue);
+    color: #fff;
+  }
 }
 
 // Feste Höhe: Die Meldung kommt und geht, das Fenster darf dabei nicht springen.
 .meldung {
-  height: 18px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 12px;
+  line-height: 1.3;
   font-weight: 700;
   text-align: center;
   color: var(--text2);
 }
 
-.tasten {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-}
-
-.rate {
-  font-size: 12px;
-  text-align: center;
-  color: var(--text3);
-}
-
-.zeile {
+.start {
+  width: 100%;
+  padding: 13px;
+  margin-bottom: 10px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: var(--r-ctrl);
+  background: var(--blue);
+  color: #fff;
+  font-family: var(--ui);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  cursor: pointer;
 
-  > :first-child {
-    padding: 0;
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
 }
 
-.anAus {
-  width: 134px;
-  flex: none;
+.zeilen {
+  > * {
+    min-height: 46px;
+    border-top: 1px solid var(--border);
+    font-size: 15px;
+    font-weight: 400;
+    gap: 6px;
+  }
+}
+
+.wert {
+  // Bis an den Pfeil: Der hält selbst Abstand nach links und schöbe den Wert sonst in die Mitte.
+  flex: 1;
+  text-align: right;
+  color: var(--text2);
+  font-size: 14px;
+}
+
+.signale {
+  display: flex;
+  align-items: center;
+
+  > :first-child {
+    margin-right: auto;
+  }
+}
+
+.signal {
+  width: 46px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-ctrl);
+  background: none;
+  color: var(--text2);
+  font-family: var(--ui);
+  font-size: 11px;
+  cursor: pointer;
+
+  svg {
+    width: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-weight: 700;
+  }
+}
+
+.unterkopf {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.titel {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+// Bis zu vier Werte müssen nebeneinander passen.
+.wahl button {
+  min-width: 0;
+  padding: 0 6px;
+}
+
+// Zwei Zeilen Platz: Der Satz wechselt mit der Wahl, das Fenster bleibt gleich hoch.
+.satz,
+.fehler {
+  min-height: 32px;
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text2);
+}
+
+.fehler {
+  color: var(--red);
+}
+
+.speichern {
+  border-top: 1px solid var(--border);
+
+  .satz,
+  .fehler {
+    min-height: 0;
+  }
+}
+
+.speicherZeile {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .laut {

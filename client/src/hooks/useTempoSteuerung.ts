@@ -1,109 +1,74 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { MutableRefObject } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import type { SongSettings } from '../utils/chartSettings';
+import { isPulsable } from '../utils/bpmPulse';
 import { betonungenFuer, taktRaster } from '../utils/metronome';
 import {
+  getKlickLauf,
   getKlickLaut,
-  getKlickTon,
   KLICK_LAUT_VORGABE,
+  klickLaufAbonnieren,
+  klickLaufFuer,
+  setKlickLauf,
+  setKlickLaufEigen,
   setKlickLaut,
-  setKlickTon,
 } from '../utils/devicePrefs';
+import { laeuftWeiter, nachLiedwechsel, type KlickLauf } from '../utils/klickLauf';
+import { tonSchliessen, tonVorlaufMs, tonWecken } from '../utils/klickTon';
 import { schlagMelden } from '../utils/schlagAnzeige';
-import { vorzaehlerAbonnieren, vorzaehlTakte } from '../utils/vorzaehler';
-import { useMetronome, type KlickModus } from './useMetronome';
+import { useLatestRef } from './useLatestRef';
+import { einzaehlEndeMs, useMetronome, type MetronomLauf } from './useMetronome';
 
-/** So lange muss das Tempo still stehen, bis Puls und Klick es übernehmen (beim Drehen am Rad). */
+/** So lange muss das Tempo still stehen, bis der laufende Takt es übernimmt (beim Drehen am Rad). */
 export const TEMPO_RUHE_MS = 200;
+/** So lange muss nach dem Blättern Ruhe sein, bis das neue Lied einzählt – wer durchblättert, hört nichts. */
+export const LIED_RUHE_MS = 250;
 
-/** `wert` erst nach kurzer Ruhe weitergeben; ändert sich `sofort` (Lied, Zählweise), gilt er gleich. */
-function useRuhig<T>(wert: T, sofort: string, warten: boolean): T {
-  const [ruhig, setRuhig] = useState({ wert, sofort });
-  const gleich = !warten || ruhig.sofort !== sofort;
-  useEffect(() => {
-    if (gleich) {
-      setRuhig((b) => (b.wert === wert && b.sofort === sofort ? b : { wert, sofort }));
-      return;
-    }
-    const t = window.setTimeout(() => setRuhig({ wert, sofort }), TEMPO_RUHE_MS);
-    return () => window.clearTimeout(t);
-  }, [wert, sofort, gleich]);
-  return gleich ? wert : ruhig.wert;
+/** Diese Gesten lassen auf iOS Ton zu; `touchend` und `pointerup` kommen auch nach dem Wischen. */
+const WECKER = ['touchend', 'pointerup', 'click', 'keydown'] as const;
+
+/** Wo im Ablauf das gewählte Lied steht und wie es dahin kam. */
+export interface LiedStelle {
+  /** Index im Ablauf; `null`, solange die Seiten noch nicht aufgebaut sind. */
+  stelle: number | null;
+  /** Zählt, wie oft der Mensch geblättert hat (`useChartNavigation`). */
+  zug: number;
+  /** Beim Malen und im Editor startet nichts von selbst. */
+  gesperrtRef: MutableRefObject<boolean>;
 }
 
+/** `vorbei`: gehörte zum vorigen Lied. Er bleibt bis nach der Ruhe stehen, damit der Ton-Ausgang offen bleibt. */
+type Lauf = MetronomLauf & { stelle: number; vorbei?: true };
+
+/** Läuft der Takt schon dauerhaft, ist das Einzählen also vorbei? */
+const laeuftDauerhaft = (l: MetronomLauf) =>
+  l.weiter && (l.einzaehlTakte === 0 || performance.now() >= einzaehlEndeMs(l));
+
 /**
- * Tempo, Puls und Klick des Liedblatts (#145) – aus `ChordChart.tsx` herausgelöst (#465), unverändert.
+ * **Tempo und Klick des Liedblatts** (#145, Entwurf 4 vom 24.12.2026).
  *
- * Puls und Klick sind bewusst NICHT gemerkt: Beim Öffnen des Liederhefts ist beides aus, damit im
- * Gottesdienst nichts unerwartet blinkt oder losklickt.
+ * Es gibt EINEN Lauf; Ton, Puls, Rand und Zahl sind nur seine Signale. Wie er abläuft, steht je Gerät in
+ * `devicePrefs` (Regeln: `klickLauf.ts`). Beim Öffnen des Liederhefts läuft nichts – im Gottesdienst soll nichts
+ * unerwartet blinken oder klicken.
+ *
+ * Ein Lauf gehört zu EINER Stelle im Ablauf und trägt sein Tempo selbst: Schon im ersten Durchlauf nach dem
+ * Liedwechsel gilt er nicht mehr – ein neues Lied klickt nie im alten Tempo.
  */
-export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
-  const [bpmPulse, setBpmPulse] = useState(false);
-  const [klickModus, setKlickModusRoh] = useState<KlickModus>('aus');
-  /**
-   * Im Tempo-Menü eingestelltes Tempo. `null` heißt „wie im Lied".
-   *
-   * Der Wert liegt HIER und nicht im Menü, weil Puls und Klick ihm folgen müssen: Wer ein Tempo
-   * antippt, soll es erst hören und dann speichern. Läge er im Menü, klänge der Klick weiter im
-   * alten Tempo, während das Menü ein neues anzeigt.
-   */
+export function useTempoSteuerung(
+  song: SetlistSong,
+  set: SongSettings,
+  lieder: readonly { id: number }[],
+  { stelle, zug, gesperrtRef }: LiedStelle,
+) {
+  // ── Tempo ──
+  // Im Klick-Fenster eingestelltes Tempo, `null` = „wie im Lied“. Es liegt HIER, weil der Klick ihm folgen muss: Wer
+  // ein Tempo antippt, soll es erst hören und dann speichern. Beim Liedwechsel gilt es sofort nicht mehr.
   const [eingestellt, setEingestellt] = useState<{ lied: number; wert: number | null } | null>(
     null,
   );
   const setTempoWert = (wert: number | null) => setEingestellt({ lied: song.id, wert });
-  const [blitz, setBlitz] = useState(false);
-  const [lautstaerke, setLautRoh] = useState(getKlickLaut);
-  const [ton, setTonRoh] = useState(getKlickTon);
-
-  /** Ohne Ton muss man den Klick sehen: Puls und Blitz an. Danach sind beide einzeln abschaltbar. */
-  const sichtbarMachen = () => {
-    setBpmPulse(true);
-    setBlitz(true);
-  };
-  const setTon = (an: boolean) => {
-    setTonRoh(an);
-    setKlickTon(an);
-    if (!an) sichtbarMachen();
-  };
-  // „Ton aus“ ist gemerkt, Puls und Blitz sind es nicht – ein Start darf trotzdem nicht unbemerkt bleiben.
-  const setKlickModus = (modus: KlickModus) => {
-    if (modus !== 'aus' && !ton && !bpmPulse && !blitz) sichtbarMachen();
-    setKlickModusRoh(modus);
-  };
-
-  // Schon im ersten Durchlauf nach dem Liedwechsel: Ein Tempo des vorigen Lieds gilt nicht mehr. Erst ein Effekt
-  // hätte es zu spät gelöscht – Puls und Klick liefen kurz mit dem alten Tempo los.
   const tempoWert = eingestellt?.lied === song.id ? eingestellt.wert : null;
-
-  /**
-   * Wirksames Tempo: das eingestellte, sonst das aus ChurchTools. Steht EINMAL hier und wird von
-   * Kopfzeile, Puls, Klick und Menü gemeinsam benutzt – jede Stelle, die stattdessen selbst
-   * `tempoWert ?? song.bpm` rechnete, wäre eine Kopie dieser Regel.
-   */
-  const wirksamesTempo = tempoWert ?? song.bpm;
-
-  /**
-   * Zählweise und was daraus folgt (#145).
-   *
-   * Die gespeicherte Tempo-Zahl meint IMMER die Grundschläge – gezählt wird aber unter Umständen
-   * gröber (6/8 in Dreiergruppen, schnelles 4/4 in Halben). Beide Rechnungen stehen EINMAL hier;
-   * Puls und Klick bekommen fertig das gezählte Tempo und die gezählte Taktlänge, statt jeder für
-   * sich aus Taktart und Zählweise dasselbe abzuleiten.
-   */
-  const { schlaegeProTakt, unterteilung, klicksProSchlag } = taktRaster(
-    wirksamesTempo,
-    song.timeSig,
-    set.zaehlweise,
-    set.unterteilung,
-  );
-  /** Ändert sich das, beginnen Puls und Klick neu auf der Eins. */
-  const rasterFuer = `${song.id}|${schlaegeProTakt}|${set.zaehlweise}`;
-  // Gemerkt je Lied-Version (`set`); passt die Länge nicht zur Zählweise, gilt die Vorgabe.
-  const betonungen = betonungenFuer(set.betonung, schlaegeProTakt);
-  const vorzaehler = useSyncExternalStore(vorzaehlerAbonnieren, vorzaehlTakte);
-
-  // Beim Liedwechsel zurück auf „wie im Lied". Ein eingestelltes Tempo gehört zu DIESEM Lied; es
-  // beim Blättern mitzunehmen hieße, das nächste Lied stillschweigend im falschen Takt zu klicken.
   const liedZuvor = useRef(song.id);
   useEffect(() => {
     if (liedZuvor.current === song.id) return;
@@ -112,82 +77,194 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     setEingestellt(null);
   }, [song.id]);
 
-  /**
-   * Nullpunkt des gemeinsamen Takt-Rasters, in `performance.now()`-Millisekunden.
-   *
-   * Puls und Klick hatten je eine eigene Uhr – wer sie nacheinander einschaltete, bekam zwei
-   * Nullpunkte und damit zwei Takte. Jetzt gibt es EINEN, gesetzt beim Einschalten des ersten von
-   * beiden und gelöscht, wenn keiner mehr läuft. Der Zweite steigt in das laufende Raster ein,
-   * statt bei sich selbst anzufangen.
-   *
-   * Beim TEMPOWECHSEL wird das Raster neu gesetzt: Aus einem festen Nullpunkt und einer neuen
-   * Schlagdauer folgte sonst ein Sprung mitten im Takt. Ein Metronom fängt bei neuem Tempo neu an.
-   */
-  const [taktStart, setTaktStart] = useState<number | null>(null);
-  const taktLaeuft = bpmPulse || klickModus !== 'aus';
-  // Puls und Klick übernehmen ein gedrehtes Tempo erst, wenn es kurz stillsteht – sonst baute jede Raste den
-  // Klick neu auf und es ratterte. Ohne laufenden Takt und beim Liedwechsel gilt es sofort.
-  const ruhigesTempo = useRuhig(wirksamesTempo, rasterFuer, taktLaeuft);
-  const ruhigerKlick = taktRaster(
-    ruhigesTempo,
+  /** Wirksames Tempo: das eingestellte, sonst das aus ChurchTools – EINMAL hier, für Kopf, Klick und Fenster. */
+  const wirksamesTempo = tempoWert ?? song.bpm;
+  // Die gespeicherte Zahl meint den gefühlten Schlag; geklickt wird im gezählten Tempo (`taktRaster`).
+  const { klickTempo, schlaegeProTakt, unterteilung, klicksProSchlag } = taktRaster(
+    wirksamesTempo,
     song.timeSig,
     set.zaehlweise,
     set.unterteilung,
-  ).klickTempo;
-  const taktMerkmal = `${ruhigesTempo}|${rasterFuer}`;
-  const taktZuvor = useRef(taktMerkmal);
+  );
+  const spielbar = isPulsable(klickTempo);
+  // Gemerkt je Lied-Version (`set`); passt die Länge nicht zur Zählweise, gilt die Vorgabe.
+  const betonungen = betonungenFuer(set.betonung, schlaegeProTakt);
+
+  // ── So läuft es ──
+  const stand = useSyncExternalStore(klickLaufAbonnieren, getKlickLauf);
+  const soLaeuft = klickLaufFuer(stand, song.id);
+  const nurDiesesLied = song.id in stand.lied;
+  const [lautstaerke, setLautRoh] = useState(getKlickLaut);
+
+  // ── Der Lauf ──
+  const [lauf, setLauf] = useState<Lauf | null>(null);
+  // Schon beim Zeichnen: Ein Lauf des vorigen Lieds gilt nicht mehr.
+  const aktiv = lauf && !lauf.vorbei && (stelle === null || lauf.stelle === stelle) ? lauf : null;
+
+  // Liedwechsel, siehe unten: das Lied, bei dem zuletzt Ruhe war, und ein Wechsel, der noch auf Ruhe wartet.
+  const ruhe = useRef<{ stelle: number; zug: number } | null>(null);
+  const wechsel = useRef<{
+    von: number;
+    zuletzt: number;
+    lief: boolean;
+    vonHand: boolean;
+    zug: number;
+  } | null>(null);
+  /** Wer selbst startet oder stoppt, hat entschieden – ein wartender Wechsel ändert daran nichts mehr. */
+  const ruheJetzt = () => {
+    wechsel.current = null;
+    if (stelle !== null) ruhe.current = { stelle, zug };
+  };
+
+  const aktuell = useLatestRef({ klickTempo, schlaegeProTakt, soLaeuft, stelle });
+  /** Neuer Lauf im Tempo des gewählten Lieds. `ohneEinzaehlen`: ein laufender Takt geht im neuen Tempo weiter. */
+  const beginnen = useCallback(
+    (ohneEinzaehlen = false) => {
+      const a = aktuell.current;
+      if (!isPulsable(a.klickTempo)) return setLauf(null);
+      setLauf({
+        stelle: a.stelle ?? 0,
+        startMs: performance.now() + (a.soLaeuft.ton ? tonVorlaufMs() : 0),
+        bpm: a.klickTempo,
+        schlaegeProTakt: a.schlaegeProTakt,
+        einzaehlTakte: ohneEinzaehlen ? 0 : a.soLaeuft.takte,
+        weiter: ohneEinzaehlen || laeuftWeiter(a.soLaeuft),
+      });
+    },
+    [aktuell],
+  );
+  const stoppen = () => {
+    ruheJetzt();
+    setLauf(null);
+  };
+  const starten = () => {
+    ruheJetzt();
+    if (soLaeuft.ton) tonWecken(); // hier ist die Berührung
+    beginnen();
+  };
+
+  // Tempo oder Taktlänge im Lauf geändert: neu auf der Eins. Beim Drehen erst, wenn das Rad kurz stillsteht – sonst
+  // baute jede Raste den Takt neu auf und es ratterte.
   useEffect(() => {
-    if (!taktLaeuft) {
-      setTaktStart(null);
+    if (!aktiv || stelle === null) return;
+    const anderTakt = aktiv.schlaegeProTakt !== schlaegeProTakt;
+    if (!anderTakt && aktiv.bpm === klickTempo) return;
+    const neu = () => beginnen(laeuftDauerhaft(aktiv));
+    if (anderTakt) return neu();
+    const t = window.setTimeout(neu, TEMPO_RUHE_MS);
+    return () => window.clearTimeout(t);
+  }, [aktiv, stelle, klickTempo, schlaegeProTakt, beginnen]);
+
+  // ── Liedwechsel ──
+  // Sofort still, dann kurz Ruhe abwarten und mit dem letzten Lied vergleichen, bei dem Ruhe war. Verglichen wird die
+  // STELLE im Ablauf, nicht das Lied: Dasselbe kann zweimal vorkommen.
+  const laufRef = useLatestRef(lauf);
+  useEffect(() => {
+    if (stelle === null) return;
+    if (ruhe.current === null) {
+      ruhe.current = { stelle, zug }; // Öffnen
       return;
     }
-    setTaktStart((bisher) =>
-      bisher === null || taktZuvor.current !== taktMerkmal ? performance.now() : bisher,
-    );
-    taktZuvor.current = taktMerkmal;
-  }, [taktLaeuft, taktMerkmal]);
+    const w = wechsel.current;
+    if (stelle === (w?.zuletzt ?? ruhe.current.stelle)) {
+      // Nur geblättert, dasselbe Lied: Dieser Zug ist verbraucht.
+      if (w) w.zug = zug;
+      else ruhe.current.zug = zug;
+      return;
+    }
+    const alt = laufRef.current;
+    const vonHand = w?.vonHand || zug !== (w?.zug ?? ruhe.current.zug);
+    wechsel.current = {
+      // Hat niemand geblättert (Öffnen, Neuaufbau), ist die neue Stelle einfach der neue Ausgangspunkt.
+      von: vonHand ? (w?.von ?? ruhe.current.stelle) : stelle,
+      zuletzt: stelle,
+      // Ein laufendes Einzählen endet mit dem Lied, ein dauerhafter Takt geht nach der Ruhe weiter.
+      lief: w ? w.lief : alt !== null && laeuftDauerhaft(alt),
+      vonHand,
+      zug,
+    };
+    setLauf((l) => l && { ...l, vorbei: true });
+  }, [stelle, zug, laufRef]);
+  useEffect(() => {
+    if (!wechsel.current) return;
+    const t = window.setTimeout(() => {
+      const w = wechsel.current;
+      const a = aktuell.current;
+      if (!w || a.stelle === null) return;
+      ruhe.current = { stelle: a.stelle, zug: w.zug };
+      wechsel.current = null;
+      const was = nachLiedwechsel({
+        von: w.von,
+        nach: a.stelle,
+        vonHand: w.vonHand,
+        gesperrt: gesperrtRef.current,
+        lief: w.lief,
+        auto: a.soLaeuft.auto,
+        spielbar: isPulsable(a.klickTempo),
+      });
+      if (was === 'aus') setLauf(null);
+      else beginnen(was === 'weiter');
+    }, LIED_RUHE_MS);
+    return () => window.clearTimeout(t);
+  }, [stelle, aktuell, gesperrtRef, beginnen]);
 
-  // Hörbarer Klick auf der Audio-Uhr. Endet er von selbst (Einzählen fertig), zieht der Modus nach –
-  // sonst stünde das Menü weiter auf „Einzählen", obwohl längst nichts mehr klingt.
+  // ── Ton bereithalten ──
+  // Startet das nächste Lied von selbst oder läuft gerade ein Takt, weckt jede Geste den Ausgang – der Start selbst
+  // kommt erst nach der Ruhe, und dann ließe iOS keinen Ton mehr zu. Sonst bleibt er zu (Strom).
+  const tonNoetig = lieder.some((l) => {
+    const e = klickLaufFuer(stand, l.id);
+    return e.ton && (e.auto || lauf !== null);
+  });
+  useEffect(() => {
+    if (!tonNoetig) return;
+    for (const g of WECKER) window.addEventListener(g, tonWecken, { capture: true, passive: true });
+    return () => {
+      for (const g of WECKER) window.removeEventListener(g, tonWecken, { capture: true });
+      tonSchliessen();
+    };
+  }, [tonNoetig]);
+
   useMetronome({
-    bpm: ruhigerKlick,
-    schlaegeProTakt,
-    betonungen,
-    // Stumm läuft der Klick weiter (Zählbild, Puls, Blitz) – nur der Ausgang steht auf null.
-    pegel: ton ? lautstaerke / KLICK_LAUT_VORGABE : 0,
-    onSchlag: schlagMelden,
-    modus: klickModus,
-    vorzaehlTakte: vorzaehler,
+    lauf: aktiv,
+    ton: soLaeuft.ton,
+    pegel: lautstaerke / KLICK_LAUT_VORGABE,
     klicksProSchlag,
-    taktStartMs: taktStart,
-    onEnde: () => setKlickModusRoh('aus'),
+    betonungen,
+    onSchlag: schlagMelden,
+    onEnde: stoppen,
   });
 
   return {
-    bpmPulse,
-    setBpmPulse,
-    klickModus,
-    setKlickModus,
     tempoWert,
     setTempoWert,
     wirksamesTempo,
-    klickTempo: ruhigerKlick,
+    klickTempo,
+    spielbar,
     schlaegeProTakt,
     betonungen,
-    blitz,
-    setBlitz,
-    ton,
-    setTon,
+    /** Die geltende Unterteilung – „schlag“, wenn die gewählte hier nicht aufgeht. */
+    unterteilung,
+    laeuft: aktiv !== null,
+    starten,
+    stoppen,
+    soLaeuft,
+    /** Ändert „So läuft es“. Länge und „danach“ gelten erst für den nächsten Lauf – der jetzige endet. */
+    setSoLaeuft: (neu: KlickLauf) => {
+      if (neu.takte !== soLaeuft.takte || neu.danach !== soLaeuft.danach) stoppen();
+      if (neu.ton && !soLaeuft.ton && aktiv) tonWecken();
+      setKlickLauf(song.id, neu);
+    },
+    nurDiesesLied,
+    setNurDiesesLied: (an: boolean) => {
+      stoppen();
+      setKlickLaufEigen(song.id, an);
+    },
     lautstaerke,
     setLautstaerke: (prozent: number) => {
       setLautRoh(prozent);
       setKlickLaut(prozent);
     },
-    /** Die geltende Unterteilung (K2) – „schlag“, wenn die gewählte hier nicht aufgeht. */
-    unterteilung,
-    vorzaehler,
-    taktStart,
-    /** Läuft gerade Puls oder Klick? (Kopfzeile hebt das Tempo-Werkzeug dann hervor.) */
-    tempoAktiv: taktLaeuft,
   };
 }
+
+export type TempoSteuerung = ReturnType<typeof useTempoSteuerung>;

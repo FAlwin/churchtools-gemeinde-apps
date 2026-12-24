@@ -193,3 +193,30 @@ describe('useChartNavigation – Tastatur', () => {
     expect(result.current.pageIdx).toBe(0);
   });
 });
+
+describe('useChartNavigation – wer hat geblättert? (`zug`)', () => {
+  it('Öffnen, Sprung aufs Startlied und ein neuer Strom zählen nicht', () => {
+    const { result, rerender } = starte(owners([2, 2, 1]), 1);
+    expect(result.current.activeIdx).toBe(2);
+    rerender({ o: owners([1, 1, 1]) });
+    act(() => result.current.setPage(2, false));
+    act(() => result.current.setActivePage(1, false));
+    expect(result.current.zug).toBe(0);
+  });
+
+  it('jeder Weg des Menschen zählt: Knöpfe, Taste, Leiste, Wischen, Hälfte wählen', () => {
+    const { result } = starte(owners([2, 2, 1]));
+    const wege = [
+      () => result.current.next(),
+      () => result.current.prev(),
+      () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })),
+      () => result.current.goToSong(2),
+      () => result.current.setPage(1),
+      () => result.current.setActivePage(2),
+    ];
+    wege.forEach((weg, i) => {
+      act(() => void weg());
+      expect(result.current.zug).toBe(i + 1);
+    });
+  });
+});

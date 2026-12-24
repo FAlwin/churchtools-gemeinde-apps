@@ -819,3 +819,81 @@ describe('ScrollDeck – Notizen am Teil auf der Rolle (OSN N4a)', () => {
     expect(angefasst).toEqual([]);
   });
 });
+
+describe('ScrollDeck – hat ein Mensch gescrollt? (`onSeite`)', () => {
+  // jsdom misst nichts: jede Seite 1000px hoch, das Fenster 500px.
+  const mass = (name: string, wert: (el: HTMLElement) => number) =>
+    vi.spyOn(HTMLElement.prototype, name as 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return wert(this);
+    });
+  const stelle = (el: HTMLElement) => [...(el.parentElement?.children ?? [])].indexOf(el) * 1000;
+
+  async function aufbauen() {
+    mass('offsetTop', stelle);
+    mass('offsetHeight', (el) => (el.dataset.testid === 'scroll-inhalt' ? 5000 : 1000));
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
+    const onSeite = vi.fn();
+    const deckMit = (pages: HTMLCanvasElement[]) => (
+      <ScrollDeck
+        pages={pages}
+        loading={false}
+        error={null}
+        loadingLabel=""
+        anmerkungFuer={KEINE}
+        seite={0}
+        onSeite={onSeite}
+        positionRef={{ current: SCROLL_START }}
+        schrittRef={{ current: null }}
+      />
+    );
+    const { rerender } = render(deckMit(Array.from({ length: 5 }, seite)));
+    const deck = screen.getByTestId('scroll-deck');
+    const scrolle = async (y: number) => {
+      deck.scrollTop = y;
+      fireEvent.scroll(deck);
+      await act(() => new Promise((r) => setTimeout(r, 40)));
+    };
+    await scrolle(0);
+    onSeite.mockClear();
+    return {
+      onSeite,
+      deck,
+      scrolle,
+      neu: () => rerender(deckMit(Array.from({ length: 5 }, seite))),
+    };
+  }
+
+  it('ohne Geste: nein; mit Finger, Rad oder Maus: ja', async () => {
+    const { onSeite, deck, scrolle } = await aufbauen();
+    await scrolle(1000);
+    expect(onSeite).toHaveBeenLastCalledWith(1, false);
+    fireEvent.touchStart(deck, { touches: [{ clientX: 1, clientY: 1 }] });
+    await scrolle(2000);
+    expect(onSeite).toHaveBeenLastCalledWith(2, true);
+  });
+
+  it('nach dem Drehen gilt die frühere Geste nicht mehr, die nächste schon', async () => {
+    const { onSeite, deck, scrolle } = await aufbauen();
+    fireEvent.wheel(deck);
+    await scrolle(1000);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(700);
+    await scrolle(2000);
+    expect(onSeite).toHaveBeenLastCalledWith(2, false);
+    fireEvent.wheel(deck);
+    await scrolle(3000);
+    expect(onSeite).toHaveBeenLastCalledWith(3, true);
+  });
+
+  it('nach einem Neuaufbau der Seiten gilt die frühere Geste nicht mehr', async () => {
+    const { onSeite, deck, scrolle, neu } = await aufbauen();
+    fireEvent.wheel(deck);
+    await scrolle(1000);
+    expect(onSeite).toHaveBeenLastCalledWith(1, true);
+    neu();
+    await scrolle(3000);
+    expect(onSeite).toHaveBeenLastCalledWith(3, false);
+  });
+});

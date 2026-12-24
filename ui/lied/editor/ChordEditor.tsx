@@ -104,6 +104,8 @@ export function ChordEditor({
     const [von, bis] = markiert.split('-').map(Number);
     editorRef.current?.markieren(markiert ? { von, bis } : null);
   }, [markiert]);
+  /** Ein eigener Ablauf-Eintrag steht noch im Feld – erst hinzufügen oder verwerfen (`AblaufKarte.onEingabe`). */
+  const [ablaufFeldOffen, setAblaufFeldOffen] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [bereich, setBereich] = useState<Bereich>('text');
@@ -344,7 +346,7 @@ export function ChordEditor({
         <button
           className={styles.save}
           onClick={() => void speichern()}
-          disabled={saving || liLaeuft || !canSave}
+          disabled={saving || liLaeuft || !canSave || ablaufFeldOffen}
         >
           {saving || liLaeuft ? <Spinner /> : 'Speichern'}
         </button>
@@ -374,7 +376,12 @@ export function ChordEditor({
           className={`${styles.links}${showEditor || showAblauf ? '' : ' ' + styles.paneHidden}`}
         >
           {showAblauf && !schreiben && (
-            <AblaufKarte text={text} setzen={ablaufSetzen} kompakt={!wide} />
+            <AblaufKarte
+              text={text}
+              setzen={ablaufSetzen}
+              kompakt={!wide}
+              onEingabe={setAblaufFeldOffen}
+            />
           )}
           {/* Die Text-Karte bleibt immer gemountet (Verlauf/Cursor erhalten), nur ausgeblendet. */}
           <section

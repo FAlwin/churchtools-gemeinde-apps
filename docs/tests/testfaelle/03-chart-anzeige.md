@@ -528,7 +528,7 @@ Text selbst sieht man keine `{flow: …}`-Zeile. `----` erscheint nirgends.
 4. Ein Kärtchen mit **×** entfernen → der Teil fehlt in der Vorschau. **Fertig** → die Zeile zeigt **Eigener
    Ablauf** und die Reihenfolge. **Bearbeiten** → **Wie im Text** → alles wie vorher.
 5. Ein Lied, in dessen Ablauf ein Name steht, den es nicht gibt (z. B. `Refrain`) → dieses Kärtchen ist
-   rot umrandet und sagt „fehlt im Text“.
+   gestrichelt umrandet, schräg geschrieben und sagt „nicht im Text“ (eigene Einträge: TF-EINST-25).
 6. **Handy:** Umschalter **Ablauf** → eine Liste mit Griff und großem ×, darunter „Teil hinzufügen“.
 7. **Einfügen → Pedal-Halt** mitten in einem Vers → im Text die Linie „Pedal hält hier“. Bei **Liedansicht: Blättern**
    ist er in der Vorschau unsichtbar; bei **Scrollen** steht dort ein grauer Trennbalken mitten im Vers (wie über jedem

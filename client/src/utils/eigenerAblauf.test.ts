@@ -21,8 +21,10 @@ const {
   ABLAUF_ANZEIGEN,
   ablaufSchrift,
   setAblaufSchrift,
+  eigeneImBlatt,
+  setEigeneImBlatt,
 } = await import('./eigenerAblauf');
-const { useEigenerAblauf, useAblaufJeLied, useAblaufStand } =
+const { useEigenerAblauf, useAblaufJeLied, useAblaufStand, useEigeneImBlatt } =
   await import('../hooks/useEigenerAblauf');
 
 beforeEach(() => {
@@ -160,5 +162,29 @@ describe('eigenerAblauf (#1216)', () => {
     localStorage.clear();
     localStorage.setItem(schluessel, 'an');
     expect(ablaufSchrift()).toBe('kuerzel');
+  });
+});
+
+describe('„Eigene Einträge auch im Blatt“ (24.12.2026)', () => {
+  it('Vorgabe aus; an wandert mit dem Konto, aus nimmt den Eintrag wieder heraus', () => {
+    expect(eigeneImBlatt()).toBe(false);
+    setEigeneImBlatt(true);
+    expect(eigeneImBlatt()).toBe(true);
+    const [schluessel, wert] = pushSetting.mock.calls[0] as [string, string];
+    expect(wert).not.toBeNull();
+    expect(SETTINGS_KEY_RE.test(schluessel)).toBe(true);
+    expect(schluessel).toMatch(/_0$/);
+    setEigeneImBlatt(false);
+    expect(eigeneImBlatt()).toBe(false);
+    expect(pushSetting).toHaveBeenLastCalledWith(schluessel, null);
+  });
+
+  it('nach dem Umschalten baut das Blatt neu (Stand steigt) und der Schalter rendert neu', () => {
+    const stand = renderHook(() => useAblaufStand());
+    const an = renderHook(() => useEigeneImBlatt());
+    const vorher = stand.result.current;
+    act(() => setEigeneImBlatt(true));
+    expect(stand.result.current).toBeGreaterThan(vorher);
+    expect(an.result.current).toBe(true);
   });
 });

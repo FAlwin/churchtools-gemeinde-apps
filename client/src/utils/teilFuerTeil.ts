@@ -123,14 +123,15 @@ export interface AblaufChip {
   text: string;
   /** Der volle Name, für Screenreader und den Hinweis. */
   name: string;
-  /** Stelle des Teils auf der Rolle (`Bereich.teil`) – wohin ein Tipp springt. */
-  teil: number;
+  /** Stelle des Teils auf der Rolle (`Bereich.teil`) – wohin ein Tipp springt; `null` = eigener Eintrag, kein Sprung. */
+  teil: number | null;
 }
 
 /**
  * **Die Ablauf-Leiste im Lied-Menü** (OS5, Entwurf 4 Variante B3, Kasten Punkt 13).
  *
  * - **Mit eigenem Ablauf** (`{flow}`): je Eintrag des Ablaufs ein Kürzel, Wiederholungen so oft, wie gesungen wird.
+ *   Eigene Einträge („Zwischenspiel“) stehen an ihrer Stelle, führen aber nirgendwohin.
  * - **Ohne**: die Teile in der Reihenfolge des Textes, jeder Name einmal („Teile · kein eigener Ablauf“).
  *
  * Wohin ein Tipp springt, hängt davon ab, wie die Rolle den Ablauf zeigt – sie folgt der persönlichen Wahl „Eigener
@@ -147,11 +148,15 @@ export function ablaufChips(
   if (imFlow.flow.length > 0) {
     return {
       eigener: true,
-      chips: imFlow.teile.map((t, j) => ({
-        text: kurz(t.label, t.index + 1),
-        name: t.label.trim() || `Teil ${t.index + 1}`,
-        teil: anzeige === 'gesungen' ? j : t.index,
-      })),
+      chips: imFlow.ablauf.map((e) => {
+        if (e.teil === null) return { text: kurz(e.name, 0), name: e.name, teil: null };
+        const t = imFlow.teile[e.teil];
+        return {
+          text: kurz(t.label, t.index + 1),
+          name: t.label.trim() || `Teil ${t.index + 1}`,
+          teil: anzeige === 'gesungen' ? e.teil : t.index,
+        };
+      }),
     };
   }
   const gesehen = new Set<string>();

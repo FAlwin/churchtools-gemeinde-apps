@@ -4,8 +4,13 @@ import { pdfOptionsForSong } from './chartPdfOptions';
 import { loadSongPdfOpts } from './songPdfOpts';
 import { DEFAULT_SETTINGS, type SongSettings } from './chartSettings';
 import type { SetlistSong } from '@shared/types/index';
-import { setAblaufJeLied, setAblaufVorgabe, setAblaufSchrift } from './eigenerAblauf';
-import { generateChordPdf } from '@ui/lied/chordPdf';
+import {
+  setAblaufJeLied,
+  setAblaufVorgabe,
+  setAblaufSchrift,
+  setEigeneImBlatt,
+} from './eigenerAblauf';
+import { generateChordPdf, lageStempel } from '@ui/lied/chordPdf';
 import { vi } from 'vitest';
 import { jsPDF } from 'jspdf';
 
@@ -310,5 +315,29 @@ describe('Akkord ohne Kapo – Bildschirm, Teilen und Drucken gleich (OS5)', () 
     expect(loadSongPdfOpts(song()).kapo).toBe(3);
     setOhneKapo({ stelle: 'aus', klammer: false, farbe: 'Blau' });
     expect(Object.keys(localStorage).filter((k) => k.startsWith('worship_kapo'))).toEqual([]);
+  });
+});
+
+describe('„Eigene Einträge auch im Blatt“ (24.12.2026)', () => {
+  const LIED = song({ id: 5, chordpro: '{flow: A, Zwischenspiel}\n{comment: A}\n[C]a' });
+  beforeEach(() => localStorage.clear());
+
+  it('aus: der Lage-Stempel ist der von vorher – das Feld ist nicht gesetzt', () => {
+    setAblaufVorgabe('gesungen');
+    const o = pdfOptionsForSong(LIED, settings());
+    const { eigeneImBlatt: wert, ...ohneFeld } = o;
+    expect(wert).toBeUndefined();
+    expect(lageStempel(o, 'x')).toBe(lageStempel(ohneFeld, 'x'));
+  });
+
+  it('an wirkt nur, wo das Lied „Wie gesungen“ zeigt – auf Bildschirm, Teilen und Ablauf-PDF', () => {
+    setEigeneImBlatt(true);
+    for (const stufe of ['text', 'hinweis'] as const) {
+      setAblaufVorgabe(stufe);
+      expect(pdfOptionsForSong(LIED, settings()).eigeneImBlatt).toBeUndefined();
+    }
+    setAblaufJeLied(LIED.id, 'gesungen');
+    expect(pdfOptionsForSong(LIED, settings()).eigeneImBlatt).toBe(true);
+    expect(loadSongPdfOpts(LIED).eigeneImBlatt).toBe(true);
   });
 });

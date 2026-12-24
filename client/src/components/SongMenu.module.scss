@@ -152,6 +152,11 @@
   color: var(--blue);
 }
 
+.zeile:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .name {
   flex: 1;
   min-width: 0;

@@ -104,3 +104,22 @@ describe('sprungZiel – wohin ein Kürzel springt', () => {
     expect(sprungZiel(BEREICHE, 2, 0)).toBeNull();
   });
 });
+
+describe('eigene Einträge in der Ablauf-Leiste (24.12.2026)', () => {
+  const TEXT = MIT_FLOW.replace(
+    '{flow: Vers 1, Chorus, Vers 2, Chorus, Chorus}',
+    '{flow: Vers 1, Zwischenspiel, Chorus, Gebet, Vers 2}',
+  );
+
+  it('stehen an ihrer Stelle, haben kein Ziel – und verschieben die Ziele dahinter nicht', () => {
+    const r = chips(TEXT, 'gesungen');
+    expect(r.chips.map((c) => [c.text, c.name, c.teil])).toEqual([
+      ['V1', 'Vers 1', 0],
+      ['Zw', 'Zwischenspiel', null],
+      ['C', 'Chorus', 1],
+      ['Gebet', 'Gebet', null],
+      ['V2', 'Vers 2', 2],
+    ]);
+    expect(chips(TEXT, 'text').chips.map((c) => c.teil)).toEqual([0, null, 1, null, 2]);
+  });
+});

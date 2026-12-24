@@ -139,3 +139,42 @@ describe('AblaufFenster (#1216)', () => {
     expect(screen.getByRole('dialog', { name: 'Ablauf ändern' })).toBeTruthy();
   });
 });
+
+describe('eigener Eintrag im Fenster (24.12.2026)', () => {
+  const klick = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('solange er noch im Feld steht, ist Speichern gesperrt – danach steht er in der Flow-Zeile', async () => {
+    const h = zeige();
+    klick('Chorus');
+    klick('Eigener Eintrag …');
+    expect((speichernKnopf(/^Speichern$/) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Speichern geht wieder nach „Hinzufügen“/)).toBeTruthy();
+    klick('Hinzufügen');
+    await act(async () => klick('Speichern'));
+    expect(h.schreiben).toHaveBeenCalledWith(
+      mitFlow(['Vers', 'Chorus', 'Chorus', 'Zwischenspiel']),
+      'Akustik',
+      false,
+    );
+  });
+
+  it('abgebrochen: Speichern geht wieder, ohne den Eintrag', async () => {
+    const h = zeige();
+    klick('Chorus');
+    klick('Eigener Eintrag …');
+    klick('Doch nicht');
+    await act(async () => klick('Speichern'));
+    expect(h.schreiben).toHaveBeenCalledWith(
+      mitFlow(['Vers', 'Chorus', 'Chorus']),
+      'Akustik',
+      false,
+    );
+  });
+
+  it('Escape schließt das Fenster nicht, solange ein Eintrag im Feld steht', () => {
+    const h = zeige();
+    klick('Eigener Eintrag …');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(h.onClose).not.toHaveBeenCalled();
+  });
+});

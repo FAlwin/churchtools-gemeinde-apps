@@ -824,3 +824,44 @@ der Liste steht keine Zeile „„…“ löschen“ mehr.
   Umbenennen)
 
 </details>
+
+### TF-EINST-25 · Eigene Einträge im Ablauf („Zwischenspiel“)
+
+**Das brauchst du:** Ein Lied mit Akkorden, Recht zum Bearbeiten der Lieder. Am besten das Test-Lied „Treu“ –
+Speichern schreibt in ChurchTools.
+
+**Das muss passieren:** Im Ablauf lässt sich etwas eintragen, das es im Liedtext nicht gibt. Es steht überall schräg an
+seiner Stelle. Im Blatt selbst steht es nur, wenn der Schalter **„Eigene Einträge auch im Blatt“** an ist und das Lied
+**„Wie gesungen“** gezeigt wird.
+
+1. Lied-Menü › **Ablauf** › **Ablauf ändern …** › **Eigener Eintrag …** → ein Feld mit „Zwischenspiel“ → **Hinzufügen**
+   → am Ende steht ein schräges, gestricheltes Kärtchen „Zwischenspiel · nicht im Text“. Am Griff zwischen zwei Teile
+   ziehen → speichern.
+2. **Eigener Eintrag …** und den Namen eines Teils eintippen (z. B. „Chorus“ oder „C“) → das Feld sagt, für welchen Teil
+   das steht, **Hinzufügen** ist gesperrt. Ein Komma im Namen wird beim Hinzufügen zum Leerzeichen.
+   Solange das Feld offen ist, ist **Speichern** gesperrt (**Doch nicht** schließt es ohne Eintrag).
+3. Kopf des Blatts mit **Mit Ablaufhinweis**: „Zwischenspiel“ steht schräg an seiner Stelle – mit **Kürzel** und
+   **Groß** als „Zw“. Der Liedtext darunter ist **nicht** verrutscht, deine Anmerkungen sitzen wie vorher.
+4. Lied-Menü: In der Kürzel-Leiste ist der eigene Eintrag schräg und gestrichelt. Bei **Scrollen** springt ein Tipp auf
+   einen Teil dorthin, ein Tipp auf den eigenen Eintrag tut nichts.
+5. Lied-Menü › **Ablauf**: Ohne „Wie gesungen“ ist **Eigene Einträge auch im Blatt** gesperrt und sagt „Geht nur mit
+   „Wie gesungen““. **Wie gesungen** wählen, Schalter an → im Blatt steht eine schmale Zeile „Zwischenspiel“ zwischen
+   den Teilen – beim **Blättern**, beim **Scrollen** und in **Als PDF teilen**.
+6. Vorher an einen Teil unterhalb der Zeile eine Notiz und einen Strich setzen, dann den Schalter aus und an → beide
+   bleiben an ihrem Teil.
+7. **Einstellungen**: derselbe Schalter steht unter „Eigener Ablauf“. Auf einem zweiten Gerät ist er nach kurzer Zeit
+   genauso gestellt.
+8. Alle Teile entfernen, sodass nur „Zwischenspiel“ bleibt → die Karte sagt, dass das Blatt das Lied wie im Text zeigt.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Warum:** verschiebt mit dem Schalter den Satz des Blatts – Anmerkungen müssen mitwandern
+- **Betrifft:** `shared/lieder/chordpro.ts`, `shared/lieder/ablaufKuerzel.ts`, `ui/lied/chordPdf.ts`, `ui/lied/rollenAbbildung.ts`, `ui/lied/KuerzelLeiste.tsx`, `ui/lied/editor/AblaufKarte.tsx`, `client/src/utils/eigenerAblauf.ts`, `client/src/utils/teilFuerTeil.ts`, `client/src/components/SongMenu.tsx`, `client/src/pages/Settings.tsx`
+- **Automatisiert:** weitgehend – `e2e/editor-ablauf.spec.ts` (eintragen, speichern), `eigeneEintraege.test.ts` (Kopf ohne Verrutschen, schmale Zeile auf A4 und Rolle,
+  Notizen wandern mit), `chordpro.test.ts` (Reihenfolge, Namen, Hin- und Rückweg), `AblaufKarte.test.tsx` (Feld),
+  `ablaufChips.test.ts`, `eigenerAblauf.test.ts`, `chartPdfOptions.test.ts`, `SongMenu.test.tsx` (Schalter, Sperre). Von
+  Hand bleiben das Aussehen am iPad und Handy, der Strich und der Blick auf ein zweites Gerät.
+- **Historie:** Wunsch Alwin 24.12.2026 („Vers, Chorus, Vers, Chorus, Zwischenspiel, Chorus“)
+
+</details>

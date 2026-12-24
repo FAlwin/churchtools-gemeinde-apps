@@ -3,6 +3,7 @@ import {
   ablaufAnzeige,
   ablaufJeLied,
   ablaufStand,
+  eigeneImBlatt,
   eigenerAblaufAbonnieren,
   type AblaufAnzeige,
 } from '../utils/eigenerAblauf';
@@ -19,6 +20,11 @@ export function useEigenerAblauf(songId?: number): AblaufAnzeige {
 /** Die eigene Wahl für dieses Lied, `null` = es gilt die Vorgabe. */
 export function useAblaufJeLied(songId: number): AblaufAnzeige | null {
   return useSyncExternalStore(eigenerAblaufAbonnieren, () => ablaufJeLied(songId));
+}
+
+/** „Eigene Einträge auch im Blatt“ (Konto-Einstellung) als Zustand. */
+export function useEigeneImBlatt(): boolean {
+  return useSyncExternalStore(eigenerAblaufAbonnieren, eigeneImBlatt);
 }
 
 /**

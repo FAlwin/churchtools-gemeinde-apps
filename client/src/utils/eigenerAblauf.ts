@@ -126,6 +126,21 @@ export const ABLAUF_SCHRIFTEN: { value: AblaufSchrift; label: string }[] = [
   { value: 'gross', label: 'Groß' },
 ];
 
+/**
+ * **„Eigene Einträge auch im Blatt“** (Alwin, 24.12.2026): Einträge des Ablaufs ohne Teil im Text („Zwischenspiel“)
+ * stehen als schmale Zeile im Blatt. Vorgabe aus (nichts gespeichert), persönlich fürs Konto wie „Ablauf darstellen“
+ * (`worship_eigenimblatt_0`). Wirkt nur, wo ein Lied „Wie gesungen“ zeigt – das entscheidet `pdfOptionsForSong`, die
+ * einzige Stelle, die den Wert fürs Blatt liest.
+ */
+export function eigeneImBlatt(): boolean {
+  return lsSong('eigenimblatt', KONTO_ID) === 'an';
+}
+
+export function setEigeneImBlatt(an: boolean): void {
+  setLsSong('eigenimblatt', KONTO_ID, an ? 'an' : null);
+  melden();
+}
+
 /** Für `useSyncExternalStore`: Wer das Blatt baut, baut nach dem Umschalten neu (`useEigenerAblauf`, `useAblaufStand`). */
 export function eigenerAblaufAbonnieren(h: () => void): () => void {
   hoerer.add(h);

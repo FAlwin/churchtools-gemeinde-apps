@@ -83,6 +83,20 @@ test.describe('breit (iPad)', () => {
     expect(await gespeichert(page)).toBe(mitAblauf(['Chorus', 'Chorus', 'Vers']));
   });
 
+  test('eigener Eintrag „Zwischenspiel“ steht schräg im Ablauf und wird genau so gespeichert', async ({
+    page,
+  }) => {
+    await oeffnen(page);
+    const ablauf = await ablaufOeffnen(page);
+    await ablauf.getByRole('button', { name: 'Eigener Eintrag …' }).click();
+    await expect(ablauf.getByLabel('Name des eigenen Eintrags')).toHaveValue('Zwischenspiel');
+    await page.keyboard.press('Enter');
+    expect(await reihenfolge(page)).toEqual(['Vers', 'Chorus', 'Zwischenspiel']);
+    await expect(ablauf.getByText('nicht im Text')).toBeVisible();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    expect(await gespeichert(page)).toBe(mitAblauf(['Vers', 'Chorus', 'Zwischenspiel']));
+  });
+
   test('Rückgängig nimmt die Ablauf-Änderung zurück; „Wie im Text“ entfernt die Zeile', async ({
     page,
   }) => {

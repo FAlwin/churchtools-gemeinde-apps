@@ -4,12 +4,14 @@ import styles from './KuerzelLeiste.module.scss';
 export interface Kuerzel {
   text: string;
   name: string;
+  /** Eigener Eintrag des Ablaufs (kein Teil im Liedtext): schräg, nie ein Knopf. */
+  eigen?: boolean;
 }
 
 /**
  * **Der Ablauf eines Lieds als Kürzel-Leiste** (Lied-Menü B3, OS5, Entwurf 4 `.chips`): V1 V2 C V3 C B C, umbrechend.
  * Mit `onTipp` ist jedes Kürzel ein Knopf (Musik-App: springt beim Scrollen zum Teil), ohne nur eine Anzeige – beim
- * Blättern gibt es nichts anzuspringen. Eckig wie die Sprungleiste und alle Auswahl-Knöpfe (`auswahlKnopf`).
+ * Blättern gibt es nichts anzuspringen, und ein eigener Eintrag (`eigen`) hat kein Ziel. Eckig wie die Sprungleiste und alle Auswahl-Knöpfe (`auswahlKnopf`).
  */
 export function KuerzelLeiste({
   kuerzel,
@@ -24,7 +26,7 @@ export function KuerzelLeiste({
   return (
     <div className={styles.leiste} role="group" aria-label={ariaLabel}>
       {kuerzel.map((k, i) =>
-        onTipp ? (
+        onTipp && !k.eigen ? (
           <button
             key={i}
             type="button"
@@ -36,7 +38,11 @@ export function KuerzelLeiste({
             {k.text}
           </button>
         ) : (
-          <span key={i} className={`${styles.kuerzel} ${styles.still}`} title={k.name}>
+          <span
+            key={i}
+            className={`${styles.kuerzel} ${styles.still}${k.eigen ? ' ' + styles.eigen : ''}`}
+            title={k.eigen ? `${k.name} – eigener Eintrag, kein Teil im Text` : k.name}
+          >
             {k.text}
           </span>
         ),

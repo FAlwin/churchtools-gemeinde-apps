@@ -6,6 +6,7 @@ import {
 } from 'react';
 import type { DrawTool } from '../types/index';
 import { maltStriche } from '../utils/malwerkzeug';
+import { leinwandBeruehrt, leinwandVerworfen } from '../utils/strichLeinwand';
 
 /** Der Teil einer usePageDraw-Instanz, den die Zeichen-Engine ansteuert (Verlauf + Speichern). */
 interface StrokeDrawTarget {
@@ -83,6 +84,7 @@ export function usePointerStrokes({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(snap, 0, 0);
     }
+    if (canvas) leinwandVerworfen(canvas);
     try {
       canvas?.releasePointerCapture(strokePointer.current);
     } catch {
@@ -137,6 +139,7 @@ export function usePointerStrokes({
     strokeSnapshot.current = snap;
     draws[slot].setSelectedId(null);
     draws[slot].pushHistory();
+    leinwandBeruehrt(canvas);
     stroke.current = true;
     strokePointer.current = e.pointerId;
     strokePointerType.current = e.pointerType;
@@ -212,6 +215,7 @@ export function usePointerStrokes({
   // Sicherheit gegen hängengebliebene Striche: beim Verlassen des Zeichenmodus/Seitenwechsel
   // den Zeichen-Zustand zurücksetzen.
   useEffect(() => {
+    if (stroke.current && strokeCanvas.current) leinwandVerworfen(strokeCanvas.current);
     stroke.current = false;
     strokePointer.current = -1;
     strokeCanvas.current = null;

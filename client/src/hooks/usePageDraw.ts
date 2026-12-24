@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnnotationText, TeilAnker } from '@shared/types/index';
+import { leinwandGespeichert } from '../utils/strichLeinwand';
 import { pushField, stricheSchreiben, type SatzMitLage } from '../services/annotations';
 import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
@@ -219,7 +220,10 @@ export function usePageDraw(
       if (!key || !c || !c.width) return;
       // Gerätespeicher voll (#251): Die Anmerkung ist NICHT verloren – sie geht trotzdem zum Konto.
       // `lokalSchreiben` meldet den vollen Speicher einmal je Sitzung.
-      stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz, push);
+      const bild = c.toDataURL('image/png', 0.7);
+      stricheSchreiben(key, bild, inSatz, push);
+      // Die Leinwand entspricht jetzt diesem Stand – der nächste Abgleich malt nicht darüber.
+      leinwandGespeichert(c, bild);
     };
   }
   /**
@@ -252,7 +256,6 @@ export function usePageDraw(
     const c = strokesRef.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx) return;
-    ctx.clearRect(0, 0, c.width, c.height);
     if (s.img) {
       const im = new Image();
       im.onload = () => {
@@ -264,8 +267,10 @@ export function usePageDraw(
         }
         saveStrokes();
       };
+      // Das alte Bild bleibt stehen, bis dieses dekodiert ist (kein Blinken).
       im.src = s.img;
     } else {
+      ctx.clearRect(0, 0, c.width, c.height);
       saveStrokes();
     }
   }

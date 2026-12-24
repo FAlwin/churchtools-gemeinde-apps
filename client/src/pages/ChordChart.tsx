@@ -591,8 +591,6 @@ export function ChordChart({
     taktStart,
     tempoAktiv,
     betonungen,
-    folgt,
-    setFolgt,
     blitz,
     setBlitz,
     ton,
@@ -806,8 +804,6 @@ export function ChordChart({
             onBetonungen={(muster) => updateSetting(song.id, { betonung: muster })}
             blitz={blitz}
             onBlitz={setBlitz}
-            folgt={folgt}
-            onFolgt={setFolgt}
             ton={ton}
             onTon={setTon}
             lautstaerke={lautstaerke}

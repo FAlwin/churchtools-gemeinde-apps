@@ -1201,8 +1201,8 @@ Handy untereinander). Alles klickt und blinkt so, wie es dasteht.
    Zwischenklicks. Der Vorzähler bleibt immer hörbar.
 7. **Triolen** und **16tel** umschalten; Vorzähler **1 Takt** und **Aus** (Knopf heißt **Los**, „Nur einzählen“
    gesperrt).
-8. **Tempo je Lied an:** Beim Weiterblättern gilt das Tempo des neuen Lieds, ohne neues Einzählen. **Aus:** Das
-   Tempo bleibt; „Zurücksetzen“ holt das des Lieds.
+8. Ein Tempo verstellen und **weiterblättern:** Es gilt das Tempo des neuen Lieds, ohne neues Einzählen.
+   Zurückblättern → wieder das Tempo des Lieds, nicht das verstellte.
 9. **Lautstärke** ziehen: wirkt sofort und bleibt auf diesem Gerät gemerkt.
 10. **Ton Aus** im laufenden Klick: sofort stumm, der Takt läuft ohne Sprung weiter; „Sichtbarer Puls“ und „Blitz“
     stehen auf An und lassen sich einzeln ausschalten. Unter dem Tempo steht „ohne Ton“. Lied schließen, neu öffnen:
@@ -1210,7 +1210,7 @@ Handy untereinander). Alles klickt und blinkt so, wie es dasteht.
     die vorige Lautstärke.
 11. Zum **6/8**-Lied: „Triolen“ ist gesperrt.
 12. Liederheft schließen und neu öffnen: Unterteilung und Betonung (je Lied, auch auf dem zweiten Gerät),
-    Vorzähler (alle Lieder), Lautstärke und „Ton“ (dieses Gerät) sind gemerkt; Blitz und „Tempo je Lied“ stehen auf Vorgabe.
+    Vorzähler (alle Lieder), Lautstärke und „Ton“ (dieses Gerät) sind gemerkt; Blitz steht auf Vorgabe.
 
 <details><summary>Technisches</summary>
 

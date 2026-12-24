@@ -54,7 +54,6 @@ function zeige(o: Optionen = {}) {
     onVorzaehler: vi.fn(),
     onBetonungen: vi.fn(),
     onBlitz: vi.fn(),
-    onFolgt: vi.fn(),
     onTon: vi.fn(),
     onLautstaerke: vi.fn(),
     onClose: vi.fn(),
@@ -77,8 +76,6 @@ function zeige(o: Optionen = {}) {
         onBetonungen={props.onBetonungen}
         blitz={false}
         onBlitz={props.onBlitz}
-        folgt
-        onFolgt={props.onFolgt}
         ton={o.ton ?? true}
         onTon={props.onTon}
         lautstaerke={70}
@@ -500,17 +497,15 @@ describe('Klick-Fenster wie im Entwurf (K3/K4)', () => {
     expect(p.onBetonungen).toHaveBeenCalledWith([2, 0, 1, 1]);
   });
 
-  it('Blitz, Folgen und Lautstärke melden nach oben', () => {
+  it('Blitz und Lautstärke melden nach oben', () => {
     const p = zeige();
     const in_ = (gruppe: string, name: string) =>
       within(screen.getByRole('group', { name: gruppe })).getByRole('button', { name });
     fireEvent.click(in_('Blitz am Blattrand', 'An'));
-    fireEvent.click(in_('Tempo je Lied', 'Aus'));
     fireEvent.change(screen.getByRole('slider', { name: 'Lautstärke' }), {
       target: { value: '40' },
     });
     expect(p.onBlitz).toHaveBeenCalledWith(true);
-    expect(p.onFolgt).toHaveBeenCalledWith(false);
     expect(p.onLautstaerke).toHaveBeenCalledWith(40);
   });
 });

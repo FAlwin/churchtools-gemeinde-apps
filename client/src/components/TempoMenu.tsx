@@ -62,9 +62,6 @@ interface TempoMenuProps {
   /** Blitz am Blattrand (K4). */
   blitz: boolean;
   onBlitz: (an: boolean) => void;
-  /** „Tempo je Lied“: beim Liedwechsel gilt das Tempo des neuen Lieds. */
-  folgt: boolean;
-  onFolgt: (an: boolean) => void;
   /** Ton an – aus heißt: Der Klick läuft, man sieht ihn nur. */
   ton: boolean;
   onTon: (an: boolean) => void;
@@ -128,8 +125,6 @@ export function TempoMenu({
   onBetonungen,
   blitz,
   onBlitz,
-  folgt,
-  onFolgt,
   ton,
   onTon,
   lautstaerke,
@@ -424,7 +419,6 @@ export function TempoMenu({
             [
               ['Blitz am Blattrand', blitz, onBlitz, false],
               ['Sichtbarer Puls', puls, onPuls, !tonMoeglich],
-              ['Tempo je Lied', folgt, onFolgt, false],
               ['Ton', ton, onTon, false],
             ] as const
           ).map(([name, an, setzeAn, gesperrt]) => (

@@ -79,7 +79,7 @@ describe('useTempoSteuerung – der Klick beginnt sofort', () => {
   });
 });
 
-describe('useTempoSteuerung – Drehrad und „Tempo je Lied“ (K3/K4)', () => {
+describe('useTempoSteuerung – Drehrad und Liedwechsel (K3/K4)', () => {
   const schritte = (n: number) => {
     for (let i = 0; i < n; i++) {
       uhr += 0.025;
@@ -103,7 +103,7 @@ describe('useTempoSteuerung – Drehrad und „Tempo je Lied“ (K3/K4)', () => 
     expect(result.current.klickTempo).toBe(140);
   });
 
-  it('folgt: das neue Lied bringt sein Tempo mit; aus: das Tempo bleibt, „Zurücksetzen“ holt das des Lieds', () => {
+  it('jedes Lied bringt sein Tempo mit; beim Zurückblättern und bei „Zurücksetzen“ gilt das des Lieds', () => {
     const zweites = { id: 2, bpm: 90, timeSig: '4/4' } as SetlistSong;
     const { result, rerender } = renderHook(
       (s: SetlistSong) => useTempoSteuerung(s, DEFAULT_SETTINGS),
@@ -111,13 +111,13 @@ describe('useTempoSteuerung – Drehrad und „Tempo je Lied“ (K3/K4)', () => 
         initialProps: lied,
       },
     );
-    act(() => result.current.setFolgt(false));
+    act(() => result.current.setTempoWert(150));
     rerender(zweites);
-    expect(result.current.wirksamesTempo).toBe(120);
-    act(() => result.current.setTempoWert(null));
     expect(result.current.wirksamesTempo).toBe(90);
-    act(() => result.current.setFolgt(true));
     rerender(lied);
+    expect(result.current.wirksamesTempo).toBe(120);
+    act(() => result.current.setTempoWert(150));
+    act(() => result.current.setTempoWert(null));
     expect(result.current.wirksamesTempo).toBe(120);
   });
 

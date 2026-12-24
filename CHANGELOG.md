@@ -9,8 +9,21 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [2.48.0] – 2026-12-24
 
+### Neu (Musik-App + Dienstplaner)
+
+- **Eigene Einträge im Ablauf eines Lieds, zum Beispiel „Zwischenspiel“.** Beim Ändern des Ablaufs gibt es jetzt
+  **„Eigener Eintrag …“** für alles, was gespielt wird, aber nicht als Teil im Liedtext steht. Der Eintrag ist in der
+  Ablauf-Karte schräg und mit „nicht im Text“ gekennzeichnet; bisher stand dort rot „fehlt im Text“.
+
 ### Neu (Musik-App)
 
+- **Eigene Einträge sind überall zu sehen:** Was im Ablauf steht, aber nicht im Liedtext, zum Beispiel „Zwischenspiel“,
+  erscheint schräg an seiner Stelle – in der Kürzel-Leiste des Lied-Menüs und, wenn du den Ablauf auf dem Blatt anzeigen
+  lässt, auch dort im Kopf. Der Liedtext und deine Anmerkungen verrutschen dadurch nicht. Auch Namen, die schon länger im Ablauf stehen und zu keinem Teil passen,
+  sind jetzt dort zu sehen.
+- **Schalter „Eigene Einträge auch im Blatt“** (in den Einstellungen und im Lied-Menü unter „Ablauf“, am Anfang aus): Dann
+  steht im Blatt eine schmale Zeile mit dem Namen – beim Blättern, beim Scrollen und in „Als PDF teilen“. Das geht nur mit
+  „Wie gesungen“ und gilt für dein Konto auf allen Geräten.
 - **Neues Klick-Fenster:** Hinter dem Metronom-Knopf liegt jetzt eine schmale Spalte mit einem Drehrad für das Tempo und
   einem einzigen Startknopf. Das Tempo stellst du mit dem Rad, mit − und +, durch Eintippen oder im Takt mit „Tippen“ ein.
   Beim Starten schließt sich das Fenster, damit das Blatt frei ist.
@@ -26,19 +39,6 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 - **„Takt & Klang“:** Jeden Schlag kannst du antippen – betont, normal oder stumm. Dazu gibt es eine leise Unterteilung
   (Achtel, Triolen, Sechzehntel) und die Lautstärke. Betonung und Unterteilung merkt sich dein Konto je Lied, die
   Lautstärke das Gerät.
-- **Eigene Einträge im Kopf des Blatts:** Was im Ablauf steht, aber nicht im Liedtext, zum Beispiel „Zwischenspiel“,
-  erscheint schräg an seiner Stelle – im Ablauf oben auf dem Blatt und in der Kürzel-Leiste des Lied-Menüs. Der Liedtext
-  und deine Anmerkungen verrutschen dadurch nicht. Auch Namen, die schon länger im Ablauf stehen und zu keinem Teil passen,
-  sind jetzt dort zu sehen.
-- **Schalter „Eigene Einträge auch im Blatt“** (in den Einstellungen und im Lied-Menü unter „Ablauf“, am Anfang aus): Dann
-  steht im Blatt eine schmale Zeile mit dem Namen – beim Blättern, beim Scrollen und in „Als PDF teilen“. Das geht nur mit
-  „Wie gesungen“ und gilt für dein Konto auf allen Geräten.
-
-### Neu (Musik-App + Dienstplaner)
-
-- **Eigene Einträge im Ablauf eines Lieds, zum Beispiel „Zwischenspiel“.** Beim Ändern des Ablaufs gibt es jetzt
-  **„Eigener Eintrag …“** für alles, was gespielt wird, aber nicht als Teil im Liedtext steht. Der Eintrag ist in der
-  Ablauf-Karte schräg und mit „nicht im Text“ gekennzeichnet; bisher stand dort rot „fehlt im Text“.
 
 ### Geändert (Musik-App)
 

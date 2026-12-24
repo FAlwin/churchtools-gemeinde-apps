@@ -177,8 +177,9 @@ async function fertig(page) {
  * @param {Ablauf} ablauf
  * @param {(page: import('@playwright/test').Page) => Promise<void>} [vorab] läuft vor dem Beginn des Videos (wird
  *   abgeschnitten) – etwa um eine Meldung wegzuräumen, die die Demo beim Öffnen zeigt
+ * @param {Record<string, string>} [speicher] Einstellungen, die schon vor dem Öffnen im `localStorage` stehen
  */
-async function video(browser, name, groesse, url, ablauf, vorab) {
+async function video(browser, name, groesse, url, ablauf, vorab, speicher) {
   if (!name.startsWith(NUR)) return;
   const t0 = Date.now();
   const ctx = await browser.newContext({
@@ -188,6 +189,10 @@ async function video(browser, name, groesse, url, ablauf, vorab) {
   });
   const page = await ctx.newPage();
   await vorbereiten(page);
+  if (speicher)
+    await page.addInitScript({
+      content: `Object.entries(${JSON.stringify(speicher)}).forEach(([k, v]) => localStorage.setItem(k, v));`,
+    });
   await page.goto(url);
   await fertig(page);
   if (vorab) await vorab(page);
@@ -228,42 +233,88 @@ async function bild(browser, name, groesse, url) {
   console.log(`  Bild ${name}`);
 }
 
+/** „Beim Weiterblättern starten“ (Klick-Fenster, v2.48.0); alles andere bleibt Vorgabe: ein Takt, dann Stille. */
+const KLICK_AUTO = { 'worship:klick-lauf': JSON.stringify({ alle: { auto: true } }) };
 /**
- * Liedblatt-Demo: Liedmenü → Kachel „Tonart“ → A, dann „Nur Text“ und zurück (Lied-Menü B3 seit OS5).
+ * „Wie gesungen“ und „Eigene Einträge auch im Blatt“ – für das Zwischenspiel im Ablauf und auf dem Blatt. Der Rest macht
+ * es groß genug: Im README ist das Video nur 400 px breit, die schmale Zeile wäre sonst nicht zu lesen.
+ */
+const ABLAUF_GESUNGEN = {
+  worship_ablauf_0: 'an',
+  worship_eigenimblatt_0: 'an',
+  worship_kuerzel_0: 'gross',
+  worship_fs_999013_original: '32',
+  'worship:liedansicht': 'scrollen',
+  'worship:sprungleiste': '0',
+};
+
+/**
+ * Liedblatt-Demo: Lied-Menü → Kachel „Tonart“ → A, dann das Klick-Fenster (Rad drehen, „Einzählen“) und weiter zum
+ * nächsten Lied, das von selbst einzählt. **Nur EINMAL blättern** – das dritte Lied ist geschützt.
  *
  * @param {import('@playwright/test').Page} page
  * @param {(ms: number) => Promise<void>} p
  */
 async function liedblatt(page, p) {
-  const menue = () => page.getByText('Akustik').first().click();
-  const zu = async () => {
-    const x = page.getByRole('dialog').getByRole('button', { name: /schlie/i });
-    if (await x.count()) await x.first().click();
-  };
-  await p(1400);
-  await menue();
-  await p(1100);
+  await p(700);
+  await page.getByText('Akustik').first().click();
+  await p(700);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Tonart/ })
     .click();
-  await p(1100);
+  await p(600);
   await page.getByRole('button', { name: 'A', exact: true }).click();
-  await p(500);
-  await zu();
-  await p(2200);
-  await menue();
-  await p(900);
-  await page.getByText('Nur Text', { exact: true }).click();
-  await p(500);
-  await zu();
-  await p(2000);
-  await menue();
-  await p(800);
-  await page.getByText('Akkorde & Text', { exact: true }).click();
-  await p(500);
-  await zu();
-  await p(1800);
+  await p(200);
+  const x = page.getByRole('dialog').getByRole('button', { name: /schlie/i });
+  if (await x.count()) await x.first().click();
+  await p(700);
+  await knopfIn(page, 'Tempo').click();
+  await p(400);
+  await radDrehen(page, 90);
+  await p(300);
+  await knopfIn(page, 'Einzählen').click();
+  await einzaehlen(page);
+  await p(200);
+  await knopfIn(page, 'Weiter / nächste Seite').click();
+  await einzaehlen(page);
+  await p(250);
+}
+
+/**
+ * Das Drehrad im Klick-Fenster ruhig im Uhrzeigersinn ziehen (7,5° = ein Schlag je Minute). Auf dem Ring, denn in der
+ * Mitte liegen Zahl und „Tippen“.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {number} grad
+ */
+async function radDrehen(page, grad) {
+  const b = await page.getByRole('slider', { name: 'Tempo-Drehrad' }).boundingBox();
+  if (!b) throw new Error('Tempo-Drehrad nicht zu sehen.');
+  const auf = (/** @type {number} */ g) => {
+    const w = ((g - 135) * Math.PI) / 180;
+    const radius = b.width * 0.41;
+    return /** @type {const} */ ([
+      b.x + b.width / 2 + radius * Math.cos(w),
+      b.y + b.height / 2 + radius * Math.sin(w),
+    ]);
+  };
+  await page.mouse.move(...auf(0));
+  await page.mouse.down();
+  for (let g = 3; g <= grad; g += 3) {
+    await page.mouse.move(...auf(g));
+    await page.waitForTimeout(25);
+  }
+  // Knapp über die letzte Raste, sonst entscheidet die Rundung.
+  await page.mouse.move(...auf(grad + 1));
+  await page.mouse.up();
+}
+
+/** Warten, bis die große Zahl über dem Blatt erschienen und nach dem Einzählen wieder weg ist. */
+async function einzaehlen(/** @type {import('@playwright/test').Page} */ page) {
+  const zahl = page.locator('[data-zaehlbild] > div').first();
+  await zahl.waitFor({ timeout: 5000 });
+  await zahl.waitFor({ state: 'detached', timeout: 10_000 });
 }
 
 /** @param {import('@playwright/test').Browser} browser */
@@ -272,7 +323,19 @@ async function aufnehmen(browser) {
 
   await bild(browser, 'musik-liedblatt', IPAD, url('musik', 'chart'));
   await bild(browser, 'musik-handy', HANDY, url('musik', 'chart'));
-  await video(browser, 'musik', HOCH, url('musik', 'chart'), (page, p) => liedblatt(page, p));
+  await video(browser, 'musik', HOCH, url('musik', 'chart'), liedblatt, undefined, KLICK_AUTO);
+  // Eigener Eintrag „Zwischenspiel“: oben im Ablauf und als schmale Zeile im Blatt (v2.48.0).
+  await video(
+    browser,
+    'musik-zwischenspiel',
+    HOCH,
+    url('musik', 'chart&lied=zwischenspiel'),
+    async (_page, p) => {
+      await p(2700);
+    },
+    undefined,
+    ABLAUF_GESUNGEN,
+  );
 
   await video(browser, 'dienstplaner', QUER, url('dienstplaner'), async (page, p, knopf) => {
     await p(1800);
@@ -482,7 +545,7 @@ function gifsBauen() {
   const bauen = (stuecke, breite, hoehe, datei, farben) => {
     if (dran(datei)) gif(stuecke, breite, hoehe, datei, farben);
   };
-  bauen([{ video: 'musik' }], 560, 788, 'musik-demo.gif', 96);
+  bauen([{ video: 'musik' }, { video: 'musik-zwischenspiel' }], 480, 676, 'musik-demo.gif', 128);
   bauen([{ video: 'dienstplaner' }], 720, 480, 'dienstplaner-demo.gif');
   bauen([{ video: 'anmeldungen' }], 720, 500, 'anmeldungen-demo.gif');
   bauen([{ video: 'organigramm' }], 720, 480, 'organigramm-demo.gif');
@@ -509,6 +572,7 @@ const STANDBILDER = [
   ['musik-liedblatt', 'musik', 'chart', IPAD],
   ['musik-handy', 'musik', 'chart', HANDY],
   ['musik-liedmenue', 'musik', 'chart', QUER, (p) => p.getByText('Akustik').first().click()],
+  ['musik-klick', 'musik', 'chart', HOCH, (p) => knopfIn(p, 'Tempo').click()],
   ['dienstplaner-start', 'dienstplaner', '', QUER],
   ['dienstplaner-dienste', 'dienstplaner', '', QUER, (p) => knopfIn(p, 'Dienste').click()],
   [

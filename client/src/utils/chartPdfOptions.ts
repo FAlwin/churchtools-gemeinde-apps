@@ -3,7 +3,7 @@ import type { ChordPdfOptions } from '@ui/lied/chordPdf';
 import type { SongSettings } from './chartSettings';
 import { notierteTonart } from './songVersions';
 import { getSemitoneOffset } from '@shared/lieder/transpose';
-import { ablaufAnzeige, ablaufSchrift } from './eigenerAblauf';
+import { ablaufAnzeige, ablaufSchrift, eigeneImBlatt } from './eigenerAblauf';
 import { ohneKapo } from './ohneKapo';
 import { textPt, wirksameFarben, wirksameGroessen, wirksamesAusblenden } from '@ui/lied/blattStil';
 import { eigeneFarben } from './eigeneFarben';
@@ -28,6 +28,7 @@ export function pdfOptionsForSong(
   // Von der Tonart aus, in der DIESE Version notiert ist – nicht immer von der des Originals (#398).
   // Eine in D geschriebene Fassung eines G-Liedes wurde vorher von G aus verschoben.
   const notiert = notierteTonart(song, st.versionKey);
+  const anzeige = ablaufAnzeige(song.id);
   return {
     semitones: getSemitoneOffset(notiert, targetKey) - st.capo,
     cols: st.cols,
@@ -41,9 +42,12 @@ export function pdfOptionsForSong(
     // Persönliche Auswahl „Eigener Ablauf“ (#1216) – hier und nur hier: Bildschirm, „Als PDF teilen“ und Ablauf-PDF laufen alle
     // durch diese Funktion. Wer ein Blatt baut, ohne hier vorbeizukommen, zeigt den eigenen Ablauf nicht. Je Lied
     // (18.12.2026): die Wahl für dieses Lied, sonst die Vorgabe aus Einstellungen.
-    eigenerAblauf: ablaufAnzeige(song.id),
+    eigenerAblauf: anzeige,
     // Ebenso persönlich (#1221): wie der Ablauf im Kopf geschrieben wird (Dezent / Kürzel / Groß).
     ablaufSchrift: ablaufSchrift(),
+    // „Eigene Einträge auch im Blatt“ – nur bei „Wie gesungen“, sonst gibt es keine Stelle dafür. Aus = `undefined`, nicht
+    // `false`: Der Lage-Stempel zählt jeden gesetzten Wert, und bestehende Notizen sollen ihren behalten.
+    eigeneImBlatt: anzeige === 'gesungen' && eigeneImBlatt() ? true : undefined,
     // OS5: Kapo für den Kopf („Kapo 2 (F)“) und den klingenden Akkord; wie er aussieht, ist persönlich (Konto).
     // Hier und nur hier – Teilen und Drucken zeigen damit dasselbe wie der Bildschirm.
     kapo: st.capo,

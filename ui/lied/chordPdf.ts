@@ -68,6 +68,13 @@ export interface ChordPdfOptions {
    */
   ablaufSchrift?: AblaufSchrift;
   /**
+   * **Eigene Einträge auch im Blatt** (24.12.2026, persönliche Wahl): Ein Eintrag des Ablaufs, den es im Text nicht als
+   * Teil gibt („Zwischenspiel“), steht dann als schmale Zeile an seiner Stelle. Wirkt nur mit `eigenerAblauf: 'gesungen'`
+   * – in anderer Reihenfolge gibt es keine Stelle dafür. Die Zeile ist kein Liedteil: kein Stück, kein Bereich, kein
+   * Anker. Setzt NUR `pdfOptionsForSong`; aus = gar nicht gesetzt, damit der Lage-Stempel bleibt, wie er war.
+   */
+  eigeneImBlatt?: boolean;
+  /**
    * **Dunkles Blatt** (OS3): weiß auf Schwarz. Nur die Farben ändern sich, kein Abstand – Anmerkungen liegen weiter
    * genau so. Setzt NUR `useChartStream` (Anzeige), nie `pdfOptionsForSong` (Teilen, Drucken).
    */
@@ -250,6 +257,16 @@ export function kopfAngaben(
   return teile;
 }
 
+/** Kleinste Schrift des Ablaufs im Kopf als Anteil der vollen. */
+const ABLAUF_MIN_ANTEIL = 0.6;
+
+/** Ein Wort des ausgeschriebenen Ablaufs im Kopf: Abstand vom linken Rand (mm) und ob es zu einem eigenen Eintrag gehört. */
+interface AblaufWort {
+  text: string;
+  eigen: boolean;
+  x: number;
+}
+
 /** Kleinste Titelschrift als Anteil der vollen – darunter wird der Titel mit „…“ gekürzt. */
 export const TITEL_MIN_ANTEIL = 0.6;
 
@@ -311,6 +328,7 @@ export function generateChordPdf(
     rolle = false,
     eigenerAblauf = 'text',
     ablaufSchrift = 'dezent',
+    eigeneImBlatt = false,
     dunkel = false,
     kapo = 0,
     ohneKapo,
@@ -467,7 +485,60 @@ export function generateChordPdf(
   // Rechts bleibt das Logo frei – der Wegweiser kann mehrzeilig werden.
   const kopfRechts = PAGE_W - MARGIN - (logo ? 22 : 0);
   const ABLAUF_WORT = 'Ablauf';
+  // Gemessen wird der Platz des Ablaufs NUR an den Liedteilen: Eigene Einträge („Zwischenspiel“) passen sich dort ein
+  // (`ablaufZeilen`). Sonst bräche die Zeile um, der Liedtext rutschte – auch auf Blättern, deren Ablauf schon immer
+  // einen Namen ohne Teil enthielt – und alle Anmerkungen säßen daneben.
   const ablaufText = `${ABLAUF_WORT}  ${flow.join(' – ')}`;
+  const mitEigenen = imFlow.ablauf.some((e) => e.teil === null);
+
+  /**
+   * Der ausgeschriebene Ablauf mit eigenen Einträgen (schräg) in höchstens `zeilen` Zeilen: erst kleiner bis
+   * `ABLAUF_MIN_ANTEIL`, reicht das nicht, am Ende „…“.
+   */
+  function ablaufZeilen(zeilen: number): { pt: number; reihen: AblaufWort[][] } {
+    const breite = kopfRechts - MARGIN;
+    const umbrechen = (pt: number): AblaufWort[][] => {
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(subPt);
+      let x0 = d.getTextWidth(`${ABLAUF_WORT}  `);
+      const reihen: AblaufWort[][] = [[]];
+      d.setFontSize(pt);
+      imFlow.ablauf.forEach((e, n) => {
+        const eigen = e.teil === null;
+        const woerter = e.name.split(/\s+/);
+        if (n < imFlow.ablauf.length - 1) woerter[woerter.length - 1] += ' –';
+        for (const w of woerter) {
+          d.setFont('helvetica', eigen ? 'italic' : 'normal');
+          const b = d.getTextWidth(w);
+          if (x0 + b > breite && x0 > 0) {
+            reihen.push([]);
+            x0 = 0;
+          }
+          reihen[reihen.length - 1].push({ text: w, eigen, x: x0 });
+          x0 += b + d.getTextWidth(' ');
+        }
+      });
+      return reihen;
+    };
+    let pt = subPt;
+    let reihen = umbrechen(pt);
+    while (reihen.length > zeilen && pt > subPt * ABLAUF_MIN_ANTEIL) {
+      pt = Math.max(subPt * ABLAUF_MIN_ANTEIL, pt - 0.25);
+      reihen = umbrechen(pt);
+    }
+    if (reihen.length > zeilen) {
+      reihen = reihen.slice(0, zeilen);
+      const letzte = reihen[zeilen - 1];
+      const bis = (w: AblaufWort) => {
+        d.setFontSize(pt);
+        d.setFont('helvetica', w.eigen ? 'italic' : 'normal');
+        return w.x + d.getTextWidth(`${w.text} …`);
+      };
+      while (letzte.length > 1 && bis(letzte[letzte.length - 1]) > breite) letzte.pop();
+      if (letzte.length > 0) letzte[letzte.length - 1].text += ' …';
+    }
+    return { pt, reihen };
+  }
 
   /**
    * **Der Kopf im Kopfband** (#1221, Band CT-1, Kopf K2, Alwin 30.11.2026): Titel, eine Infozeile Autor · Tonart · Takt und
@@ -509,7 +580,21 @@ export function generateChordPdf(
         kuerzelGrund = kuerzelSatz(ky, ablaufSchrift === 'gross').grund;
       if (zeichnen) {
         if (ablaufSchrift !== 'dezent') kuerzelZeile(ky, ablaufSchrift === 'gross');
-        else
+        else if (mitEigenen) {
+          const { pt, reihen } = ablaufZeilen(zeilen.length);
+          d.setFont('helvetica', 'normal');
+          d.setFontSize(subPt);
+          d.setTextColor(...F.kopfBlau);
+          d.text(ABLAUF_WORT, MARGIN, ky + subH);
+          d.setFontSize(pt);
+          reihen.forEach((reihe, n) => {
+            for (const w of reihe) {
+              d.setFont('helvetica', w.eigen ? 'italic' : 'normal');
+              d.setTextColor(...(w.eigen ? F.kopfGedaempft : F.text));
+              d.text(w.text, MARGIN + w.x, ky + subH + n * (subH + 1));
+            }
+          });
+        } else
           zeilen.forEach((z, n) => {
             const grund = ky + subH + n * (subH + 1);
             if (n === 0 && z.startsWith(ABLAUF_WORT)) {
@@ -569,7 +654,7 @@ export function generateChordPdf(
    * etwas tiefer, der Vorschub bleibt der von „Dezent“ (`kopfHoehe.test.ts`). Was zu breit ist, wird kleiner gesetzt.
    */
   function kuerzelSatz(oben: number, gross: boolean) {
-    const eintraege = ablaufKuerzelVon(flow);
+    const eintraege = ablaufKuerzelVon(imFlow.ablauf);
     const wortBreite = (() => {
       d.setFont('helvetica', 'normal');
       d.setFontSize(subPt);
@@ -578,7 +663,7 @@ export function generateChordPdf(
     const breiteBei = (pt: number) => {
       let w = 0;
       eintraege.forEach((e, n) => {
-        d.setFont('helvetica', 'bold');
+        d.setFont('helvetica', e.eigen ? 'bolditalic' : 'bold');
         d.setFontSize(pt);
         w += d.getTextWidth(e.text);
         if (e.mal > 1) {
@@ -596,7 +681,12 @@ export function generateChordPdf(
     const platz = kopfRechts - MARGIN - wortBreite;
     let pt = gross ? subPt * GROSS_FAKTOR : subPt;
     const w = breiteBei(pt);
-    if (w > platz) pt = Math.max(subPt * 0.6, (pt * platz) / w);
+    if (w > platz) pt = Math.max(subPt * ABLAUF_MIN_ANTEIL, (pt * platz) / w);
+    // Lange eigene Namen haben kein Kürzel: Reicht auch die kleinste Schrift nicht, endet die Zeile mit „…“.
+    if (mitEigenen && breiteBei(pt) > platz) {
+      eintraege.push({ text: '…', mal: 1, eigen: false });
+      while (eintraege.length > 2 && breiteBei(pt) > platz) eintraege.splice(-2, 1);
+    }
     const h = pt * PT_TO_MM;
     // Grundlinie: bei „Groß“ so tief, dass die größeren Buchstaben nicht in die Zeile darüber ragen.
     const grund = oben + Math.max(subH, h * 0.96);
@@ -611,9 +701,9 @@ export function generateChordPdf(
     d.text(ABLAUF_WORT, MARGIN, grund);
     let kx = MARGIN + wortBreite;
     eintraege.forEach((e, n) => {
-      d.setFont('helvetica', 'bold');
+      d.setFont('helvetica', e.eigen ? 'bolditalic' : 'bold');
       d.setFontSize(pt);
-      d.setTextColor(...F.text);
+      d.setTextColor(...(e.eigen ? F.kopfGedaempft : F.text));
       d.text(e.text, kx, grund);
       kx += d.getTextWidth(e.text);
       if (e.mal > 1) {
@@ -652,17 +742,66 @@ export function generateChordPdf(
   );
   y = kopf(true);
 
+  // ── Eigene Einträge als schmale Zeile (24.12.2026) ──
+  // Je Eintrag eine Zeile mit gestrichelter Linie darüber und darunter, dahinter der Abstand zum nächsten Teil. Sie steht
+  // auf A4 und auf der Rolle gleich weit hinter dem vorigen Teil (die Rolle bringt ihren Trennbalken erst danach) –
+  // `streifen()` bildet den Raum zwischen zwei Teilen genau so ab, Anmerkungen an der Zeile liegen also richtig.
+  const eigenPt = subPt;
+  const eigenH = eigenPt * PT_TO_MM * 1.3 + 2.4;
+  /** Die eigenen Einträge vor Teil `vor` (Stelle im Ablauf; `sections.length` = hinter dem letzten). */
+  const eigeneVor = (vor: number): string[] => {
+    if (!eigeneImBlatt || eigenerAblauf !== 'gesungen') return [];
+    let teil = 0;
+    const namen: string[] = [];
+    for (const e of imFlow.ablauf) {
+      if (e.teil !== null) teil = e.teil + 1;
+      else if (teil === vor) namen.push(e.name);
+    }
+    return namen;
+  };
+  function eigeneSetzen(vor: number) {
+    for (const name of eigeneVor(vor)) {
+      ensure(eigenH);
+      d.setDrawColor(...F.gedaempft);
+      d.setLineWidth(0.2);
+      d.setLineDashPattern([1, 1], 0);
+      d.line(x, y, x + colW, y);
+      d.line(x, y + eigenH, x + colW, y + eigenH);
+      d.setLineDashPattern([], 0);
+      d.setFont('helvetica', 'italic');
+      const t = titelEinpassen(d, name, colW, eigenPt);
+      d.setFontSize(t.pt);
+      d.setTextColor(...F.gedaempft);
+      d.text(t.text, x, y + eigenH / 2 + eigenPt * PT_TO_MM * 0.35);
+      // Eine ganze Zeile fürs Pedal (sonst liefe es darüber hinweg) – aber kein Stück und keine Strich-Zeile.
+      zeileMerken(y, y + eigenH);
+      y += eigenH + sectionGap;
+    }
+  }
+
   // Spalten beginnen unter dem Titelkopf UND unter dem Logo (nur Seite 1). Auf der Rolle (OS2) unter dem Band und dem
   // Logo die Bühnen-Luft mit dem ersten Trennbalken – A4 bleibt, wie es war (Anmerkungen!).
+  const vorneweg = eigeneVor(0).length > 0;
+  /** Wo auf A4 die Teile beginnen – dort stehen auch eigene Einträge, mit denen der Ablauf beginnt. */
+  const kopfUnten = Math.max(y, logoBottom) + KOPF_ABSTAND;
+  if (vorneweg && rolle) {
+    x = colX(0);
+    y = kopfUnten;
+    bereichOeffnen(-1, '', false, 0);
+    eigeneSetzen(0);
+    y -= sectionGap;
+  }
   const ersterTrenner = Math.max(y, logoBottom) + TEIL_LUFT_UNTEN;
-  const startY = rolle ? ersterTrenner + UEBER_DEM_TEIL : Math.max(y, logoBottom) + KOPF_ABSTAND;
+  const startY = rolle ? ersterTrenner + UEBER_DEM_TEIL : kopfUnten;
   y = startY;
-  bereichOeffnen(-1, '', false, 0);
+  if (!(vorneweg && rolle)) bereichOeffnen(-1, '', false, 0);
   x = colX(0);
   if (protokoll) {
-    protokoll.kopfEnde = startY;
+    // Beginnt der Ablauf mit einem eigenen Eintrag, endet der Kopf auch auf der Rolle darüber – wie auf A4.
+    protokoll.kopfEnde = vorneweg ? kopfUnten : startY;
     protokoll.spalten = cols;
   }
+  if (vorneweg && !rolle) eigeneSetzen(0);
 
   /** `kling` = der klingende Akkord (ohne Kapo), nur mit `mitKling`. */
   type Pair = { chord: string | null; text: string; kling?: string | null };
@@ -881,7 +1020,8 @@ export function generateChordPdf(
     // Ganze Sektion zusammenhalten: passt sie nicht mehr in die Spalte, aber komplett in eine
     // leere Spalte → vorher umbrechen (springt geschlossen auf die nächste Spalte/Seite).
     const colTop = pageNo === 0 ? startY : MARGIN;
-    if (y + secH > bottom && secH <= bottom - colTop) nextColumn();
+    // Vor dem ersten Teil nie: Dort kann höchstens ein eigener Eintrag stehen, der sonst allein in der Spalte bliebe.
+    if (teil > 0 && y + secH > bottom && secH <= bottom - colTop) nextColumn();
 
     imTeilLauf = 0;
     original = sec.index;
@@ -926,6 +1066,7 @@ export function generateChordPdf(
     });
     stueckSchliessen();
     y += sectionGap;
+    eigeneSetzen(teil + 1);
   });
 
   // CCLI-Fußzeile: auf A4 zentriert unten auf der letzten Seite, auf der Rolle direkt unter dem
@@ -1067,6 +1208,7 @@ const SETZT_DEN_SATZ: Record<keyof ChordPdfOptions, boolean> = {
   flat: true, // ♭ statt ♯: andere Breite
   sectionSemitones: true,
   eigenerAblauf: true, // Reihenfolge und Zahl der Teile
+  eigeneImBlatt: true, // eine schmale Zeile mehr zwischen den Teilen
   kapo: true, // Kopfzeile und – mit `ohneKapo` – der klingende Akkord
   ohneKapo: true, // zweiter Akkord, andere Breite (siehe dort)
   displayKey: false, // nur Text in der Kopfzeile, deren Höhe fest ist (`kopfHoehe.test.ts`)

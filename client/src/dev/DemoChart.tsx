@@ -138,6 +138,32 @@ const ABLAUF: SetlistSong[] = [
 ];
 
 /**
+ * `?demo=chart&lied=zwischenspiel`: Ablauf mit eigenen Einträgen – vorn, mitten (zwei hintereinander) und am Ende. Für
+ * „Eigene Einträge auch im Blatt“ (nur bei „Wie gesungen“). Text ausgedacht.
+ */
+const ZWISCHENSPIEL: SetlistSong[] = [
+  song(
+    999013,
+    'Probelied mit Zwischenspiel',
+    'G',
+    `{title: Probelied}
+{flow: Vorspiel, Vers 1, Chorus, Zwischenspiel, Vers 2, Chorus, Gebet, Zwischenspiel, Bridge, Chorus, Stille}
+{comment: Vers 1}
+[G]Eine Zeile im ersten Vers [C]zum Ausprobieren
+[G]noch eine Zeile [D]gleich dahinter
+{comment: Chorus}
+[C]Der Refrain kommt [G]immer wieder
+[D]und er bleibt im [G]Ohr
+{comment: Vers 2}
+[G]Der zweite Vers ist [C]etwas anders
+[G]aber auch nur [D]ausgedacht
+{comment: Bridge}
+[Em]Eine Brücke [C]führt hinüber
+[G]bis zum letzten [D]Refrain`,
+  ),
+];
+
+/**
  * `?demo=chart&lied=ccli`: Blätter mit CCLI-Lizenzhinweis `{footer: …}` – eins mit Liednummer (wie aus SongSelect),
  * eins ohne Akkorde und ohne Nummer. Der Hinweis steht klein unter der Liednummer, auf Blatt und PDF. Text ausgedacht.
  */
@@ -182,6 +208,14 @@ Zweite Zeile vier`,
   ),
 ];
 
+/** Die Lieder hinter `?demo=chart&lied=…` – ohne oder mit unbekanntem Wert die üblichen. */
+const LIEDER: Record<string, SetlistSong[] | undefined> = {
+  lang: LANG,
+  ablauf: ABLAUF,
+  zwischenspiel: ZWISCHENSPIEL,
+  ccli: CCLI,
+};
+
 export function DemoChart() {
   const params = new URLSearchParams(window.location.search);
   const lied = params.get('lied');
@@ -200,7 +234,7 @@ export function DemoChart() {
   }
   return (
     <ChordChart
-      songs={lied === 'lang' ? LANG : lied === 'ablauf' ? ABLAUF : lied === 'ccli' ? CCLI : SONGS}
+      songs={(lied && LIEDER[lied]) || SONGS}
       startIndex={0}
       kopf={{ titel: 'Demo – Liedblatt', zurueckZiel: 'Ablauf' }}
       onBack={() => setZu(true)}

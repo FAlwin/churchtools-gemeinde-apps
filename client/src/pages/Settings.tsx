@@ -31,9 +31,10 @@ import {
   ABLAUF_SCHRIFTEN,
   setAblaufVorgabe,
   setAblaufSchrift,
+  setEigeneImBlatt,
 } from '../utils/eigenerAblauf';
 import { useAblaufSchrift } from '../hooks/useAblaufSchrift';
-import { useEigenerAblauf } from '../hooks/useEigenerAblauf';
+import { useEigeneImBlatt, useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './Settings.module.scss';
 import { funktionen } from '../services/funktionen';
 import { ServerVarianteHinweis } from '../components/ServerVarianteHinweis';
@@ -116,6 +117,7 @@ export function Settings({
   const [start, setStartState] = useState(liedStart);
   const eigenerAblauf = useEigenerAblauf();
   const schrift = useAblaufSchrift();
+  const eigene = useEigeneImBlatt();
   function waehleStart(s: LiedStart) {
     setStartState(s);
     setLiedStart(s);
@@ -284,6 +286,12 @@ export function Settings({
             „Dezent“ schreibt den Ablauf aus, „Kürzel“ kurz als V · C · V · C² (C² = zweimal
             Chorus), „Groß“ dieselben Kürzel größer.
           </p>
+          <SchalterZeile
+            label="Eigene Einträge auch im Blatt"
+            hinweis="Zum Beispiel „Zwischenspiel“: Steht im Ablauf, aber nicht im Text. An: eine schmale Zeile an dieser Stelle. Wirkt nur bei „Wie gesungen“. Gilt auf allen deinen Geräten."
+            an={eigene}
+            onUmschalten={() => setEigeneImBlatt(!eigene)}
+          />
         </div>
       </div>
 

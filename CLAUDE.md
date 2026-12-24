@@ -842,7 +842,11 @@ client`, Kürzel `VITE_KEY`) baut die App als ChurchTools-Erweiterung unter `/cc
     ändern** – der Text muss dort beginnen wie bisher, sonst verrutschen alle Anmerkungen (`kopfHoehe.test.ts`,
     Momentaufnahme vom alten Kopf; nicht neu schreiben). Am Blatt: Lied-Menü › Ablauf (Mehr ›) › Ablauf ändern …
     (`AblaufFenster`, `flowSetzen` auf den gespeicherten Versionstext, Schreiben über `versionSchreiben` aus
-    `useChartEditor`; am Original neue Version). **`----`** allein in einer Zeile = Weiterschalt-Punkt
+    `useChartEditor`; am Original neue Version). **Eigene Einträge** (24.12.2026, „Zwischenspiel“): ein Name im Flow ohne Teil im Text. Was im
+    Ablauf steht, sagt NUR `teileImFlow().ablauf` (`teil: null` = eigener Eintrag) – für Kopfband, Kürzel-Leiste, Karte und
+    Blatt; Eingabe über `eigenerEintrag`. Der Platz im Kopf wird nur an den echten Teilen gemessen, eigene Einträge passen
+    sich ein. Als schmale Zeile im Blatt nur mit `eigeneImBlatt` (`worship_eigenimblatt_0`, Vorgabe aus) UND `gesungen` –
+    kein Stück, kein Bereich, kein Anker; aus = `undefined`, nie `false` (Lage-Stempel). **`----`** allein in einer Zeile = Weiterschalt-Punkt
     (`ChordProSection.umbrueche`), nirgends als Text.
 - **Transponieren:** Original-Tonart aus der .chordpro-Datei, Ziel-Tonart aus dem
   ChurchTools-Arrangement-Feld; manuelles Transponieren nur lokal, kein Zurückschreiben

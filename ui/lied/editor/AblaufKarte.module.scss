@@ -95,13 +95,17 @@
   background: var(--blue-tile);
   color: var(--blue-tile-text);
 }
-// Name im Ablauf, zu dem es keinen Teil gibt (#606) – das Blatt überspringt ihn.
-.fehlt {
-  border-color: var(--red);
+// Eigener Eintrag („Zwischenspiel“): kein Teil im Text – schräg und gestrichelt, ruhig statt rot (24.12.2026).
+.eigenEintrag {
+  border-style: dashed;
+  .name {
+    font-style: italic;
+  }
 }
-.fehltText {
-  font-size: 11px;
-  color: var(--red);
+.eigenText {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text2);
 }
 .griff {
   height: 100%;
@@ -162,6 +166,44 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.hinzuEigen {
+  font-style: italic;
+}
+.eigenForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+.eigenFeld {
+  @include m.eingabefeld;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 320px;
+  height: 44px;
+  padding: 0 12px;
+  // 16px, damit iOS beim Fokussieren nicht hineinzoomt.
+  font-size: 16px;
+}
+.eigenKnopf {
+  @include m.aktionKnopf;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-ctrl);
+  font-size: 14px;
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+.eigenHinweis {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text2);
 }
 
 // ── Handy: Liste mit Griff, Daumengröße ──

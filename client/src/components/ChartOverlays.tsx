@@ -174,6 +174,7 @@ export function ChartOverlays({
         onEditCurrent={onEditCurrent}
         onOpenFiles={onOpenFiles}
         onOpenAblauf={onOpenAblauf}
+        onStilAendern={onStilAendern}
         onEditSong={onEditSong}
         onEditNotenblatt={onEditNotenblatt}
         onNewVersion={onNewVersion}

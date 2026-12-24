@@ -145,6 +145,16 @@ const TRENNER = /^-{4,}$/;
 /** Ein Song-Teil in Flow-Reihenfolge – mit seiner Stelle im Original (für die Abschnitts-Transponierung). */
 export type FlowTeil = ChordProSection & { index: number };
 
+/**
+ * Ein Eintrag des Ablaufs in seiner Reihenfolge. `teil` = Stelle in `teileImFlow().teile`; `null` = **eigener Eintrag**
+ * („Zwischenspiel“, Alwin 24.12.2026): steht im Ablauf, aber nicht als Teil im Liedtext. Er ist nie ein Liedteil – er
+ * zählt nicht mit, trägt keine Anmerkungen und ist kein Sprungziel.
+ */
+export interface AblaufEintrag {
+  name: string;
+  teil: number | null;
+}
+
 /** Namen vergleichen: Groß-/Kleinschreibung und mehrfache Leerzeichen zählen nicht. */
 export function flowName(s: string): string {
   return s.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -233,7 +243,8 @@ function teilFuerEintrag(eintrag: string, alle: FlowTeil[]): FlowTeil | undefine
  * Zugeordnet wird über die Abschnitts-Überschrift (bei SongSelect `{comment: Vers 1}`), seit OS1 auch über
  * Kürzel (`teilFuerEintrag`). Entscheidungen (17.10.2026): Teile, die im Flow nicht vorkommen, fallen
  * **weg** (wie bei OnSong); wiederholte Teile stehen jeweils voll da. Namen, zu denen es keinen Teil gibt,
- * kommen in `unbekannt` (der Editor zeigt sie an). In `flow` steht je Treffer der Eintrag, wie er in der
+ * kommen in `unbekannt` (der Editor zeigt sie an) und stehen in `ablauf` als eigene Einträge an ihrer Stelle – EINE
+ * Regel für Kopfband, Kürzel-Leiste, Karte und die schmale Zeile im Blatt (24.12.2026). In `flow` steht je Treffer der Eintrag, wie er in der
  * Zeile steht – bei einem Kürzel der Name des Teils, damit das Kopfband „Ablauf: …“ lesbar bleibt.
  *
  * Ohne Flow – oder wenn KEIN Name passt – bleibt alles wie im Text: Ein vertippter Flow darf das Blatt
@@ -245,22 +256,50 @@ function teilFuerEintrag(eintrag: string, alle: FlowTeil[]): FlowTeil | undefine
 export function teileImFlow(
   sections: ChordProSection[],
   flow: string | undefined,
-): { teile: FlowTeil[]; unbekannt: string[]; flow: string[] } {
+): { teile: FlowTeil[]; unbekannt: string[]; flow: string[]; ablauf: AblaufEintrag[] } {
   const alle = sections.map((s, index) => ({ ...s, index }));
   const eintraege = flowEintraege(flow);
-  if (eintraege.length === 0) return { teile: alle, unbekannt: [], flow: [] };
+  if (eintraege.length === 0) return { teile: alle, unbekannt: [], flow: [], ablauf: [] };
   const teile: FlowTeil[] = [];
   const unbekannt: string[] = [];
   const gefunden: string[] = [];
+  const ablauf: AblaufEintrag[] = [];
   for (const e of eintraege) {
     const t = teilFuerEintrag(e, alle);
     if (t) {
+      const name = flowName(t.label) === flowName(e) ? e : t.label.trim();
+      ablauf.push({ name, teil: teile.length });
       teile.push(t);
-      gefunden.push(flowName(t.label) === flowName(e) ? e : t.label.trim());
-    } else if (!unbekannt.includes(e)) unbekannt.push(e);
+      gefunden.push(name);
+    } else {
+      ablauf.push({ name: e, teil: null });
+      if (!unbekannt.includes(e)) unbekannt.push(e);
+    }
   }
-  if (teile.length === 0) return { teile: alle, unbekannt, flow: [] };
-  return { teile, unbekannt, flow: gefunden };
+  if (teile.length === 0) return { teile: alle, unbekannt, flow: [], ablauf: [] };
+  return { teile, unbekannt, flow: gefunden, ablauf };
+}
+
+/** Längster Name eines eigenen Eintrags (Eingabefeld). */
+export const EIGENER_EINTRAG_MAX = 30;
+
+/**
+ * **Ein eigener Eintrag aus dem Eingabefeld** („Zwischenspiel“, 24.12.2026) – so, wie er in die Flow-Zeile darf: Kommas
+ * trennen dort Einträge, Klammern beenden die Zeile bzw. sind Akkorde; beides wird zum Leerzeichen. `teil` nennt den
+ * Liedteil, als der der Name gelesen WÜRDE (voller Name oder Kürzel, `teilFuerEintrag`) – dann ist es kein eigener
+ * Eintrag, und das Feld sagt das, statt still den Teil einzufügen.
+ */
+export function eigenerEintrag(
+  eingabe: string,
+  sections: ChordProSection[],
+): { name: string; teil: string | null } {
+  const name = eingabe
+    .replace(/[,{}[\]\s]+/g, ' ')
+    .trim()
+    .slice(0, EIGENER_EINTRAG_MAX)
+    .trim();
+  const alle = sections.map((s, index) => ({ ...s, index }));
+  return { name, teil: (name && teilFuerEintrag(name, alle)?.label.trim()) || null };
 }
 
 /**
@@ -311,7 +350,11 @@ export function flowSetzen(
   text: string,
   eintraege: string[],
 ): { from: number; to: number; insert: string } | null {
-  const zeile = eintraege.length > 0 ? `{flow: ${eintraege.join(', ')}}` : '';
+  let liste = eintraege.join(', ');
+  // Ein einzelner Eintrag aus kurzen Wörtern („Key Up“) läse sich ohne Komma als OnSong-Kurzform – das Komma am Ende
+  // hält ihn zusammen.
+  if (eintraege.length === 1 && flowEintraege(liste).length > 1) liste += ',';
+  const zeile = eintraege.length > 0 ? `{flow: ${liste}}` : '';
   let pos = 0;
   for (const raw of text.split('\n')) {
     if (FLOW_ZEILE.test(raw)) {

@@ -192,8 +192,9 @@ function a4Bereiche(a4: Satzplan): A4Bereich[] {
         luecke(oben, PAGE_H);
         continue;
       }
-      // Über dem ersten Stück (oberer Rand ab Seite 2): gehört zur Lücke davor.
-      luecke(oben, hier[0].y0);
+      // Über dem ersten Stück (oberer Rand ab Seite 2): gehört zur Lücke davor. Über dem allerersten Teil steht nur
+      // etwas, wenn der Ablauf mit eigenen Einträgen beginnt – auf der Rolle genauso, also ein Kern.
+      luecke(oben, hier[0].y0, zuletzt ? 'luecke' : 'kern');
       hier.forEach((s, i) => {
         out.push({
           seite,
@@ -526,8 +527,11 @@ export function textZuAnker(
       .slice(0, bereiche.indexOf(l))
       .filter((v) => v.dahinter && v.stueck === l.stueck)
       .reduce((summe, v) => summe + v.quelle.h, 0);
+  // Über dem allerersten Teil (eigener Eintrag am Anfang): der Abstand zu ihm, negativ.
   const imTeil = !b?.stueck
-    ? 0
+    ? b && b.seite === st.seite && b.spalte === st.spalte
+      ? Math.min(0, y - st.y0)
+      : 0
     : b.dahinter
       ? st.imTeil + (st.y1 - st.y0) + davor(b) + (y - b.quelle.y)
       : st.imTeil + (y - st.y0);

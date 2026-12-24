@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
+  EIGENER_EINTRAG_MAX,
   ENDE_ZEILE,
   FLOW_ZEILE,
-  flowEintraege,
   akkordVerschieben,
   akkordeImText,
+  eigenerEintrag,
   flowEinfuegen,
+  flowEintraege,
   flowSetzen,
   neuerTeilName,
   parseChordPro,
@@ -411,5 +413,72 @@ describe('ENDE_ZEILE – eine Regel für Blatt und Editor (L6)', () => {
   it('das Blatt schließt den Teil an genau dieser Zeile', () => {
     const teile = parseChordPro('{start_of_verse: V}\nA\n  {end_of_verse}  \nB');
     expect(teile.map((t) => t.lines)).toEqual([['A'], ['B']]);
+  });
+});
+
+/** Eigene Einträge („Zwischenspiel“, 24.12.2026): im Ablauf, aber kein Teil im Text. */
+describe('eigene Einträge im Ablauf', () => {
+  const TEXT = '{comment: Vers 1}\nA\n{comment: Chorus}\nB\n{comment: Pre-Chorus}\nC';
+  const teile = parseChordPro(TEXT);
+
+  it('stehen an ihrer Stelle in `ablauf` – Teile, Stellen im Original und `flow` bleiben wie ohne sie', () => {
+    const ohne = teileImFlow(teile, 'V1, Chorus, Chorus');
+    const mit = teileImFlow(teile, 'Vorspiel, V1, Chorus, Zwischenspiel, Zwischenspiel, Chorus');
+    expect(mit.teile).toEqual(ohne.teile);
+    expect(mit.flow).toEqual(ohne.flow);
+    expect(mit.ablauf).toEqual([
+      { name: 'Vorspiel', teil: null },
+      { name: 'Vers 1', teil: 0 },
+      { name: 'Chorus', teil: 1 },
+      { name: 'Zwischenspiel', teil: null },
+      { name: 'Zwischenspiel', teil: null },
+      { name: 'Chorus', teil: 2 },
+    ]);
+  });
+
+  it('nur eigene Einträge: der Rückfall „wie im Text“ bleibt, es gibt keinen Ablauf', () => {
+    const r = teileImFlow(teile, 'Zwischenspiel, Gebet');
+    expect(r.teile).toHaveLength(3);
+    expect(r.ablauf).toEqual([]);
+    expect(r.unbekannt).toEqual(['Zwischenspiel', 'Gebet']);
+  });
+
+  it('das Eingabefeld: Kommas, Klammern und Zeilenumbrüche werden zu Leerzeichen, höchstens die erlaubte Länge', () => {
+    expect(eigenerEintrag('  Gebet, still {x} [C]\nEnde ', teile)).toEqual({
+      name: 'Gebet still x C Ende',
+      teil: null,
+    });
+    expect(eigenerEintrag('x'.repeat(80), teile).name).toHaveLength(EIGENER_EINTRAG_MAX);
+    expect(eigenerEintrag(' ,, ', teile)).toEqual({ name: '', teil: null });
+  });
+
+  it('ein Name, der als Teil oder dessen Kürzel gelesen würde, wird erkannt', () => {
+    for (const [name, teil] of [
+      ['vers  1', 'Vers 1'],
+      ['V1', 'Vers 1'],
+      ['v', 'Vers 1'],
+      ['C', 'Chorus'],
+      ['Pc', 'Pre-Chorus'],
+    ])
+      expect(eigenerEintrag(name, teile).teil).toBe(teil);
+    expect(eigenerEintrag('Zwischenspiel', teile).teil).toBeNull();
+    // Hat das Lied selbst einen Teil, der so heißt, ist es keiner mehr.
+    const mit = parseChordPro(`${TEXT}\n{comment: Zwischenspiel}\n[C]`);
+    expect(eigenerEintrag('Zwischenspiel', mit).teil).toBe('Zwischenspiel');
+  });
+
+  it('hin und zurück: was `flowSetzen` schreibt, liest `flowEintraege` genauso – auch ein einzelner kurzer Name', () => {
+    for (const liste of [
+      ['Vers 1', 'Zwischenspiel', 'Chorus'],
+      ['Key Up'],
+      ['C V'],
+      ['Chorus'],
+      [eigenerEintrag('Gebet, still}', teile).name, 'Chorus'],
+    ]) {
+      const a = flowSetzen(TEXT, liste)!;
+      const neu = TEXT.slice(0, a.from) + a.insert + TEXT.slice(a.to);
+      expect(flowEintraege(parseMetadata(neu).flow)).toEqual(liste);
+      expect(parseChordPro(neu)).toEqual(teile);
+    }
   });
 });

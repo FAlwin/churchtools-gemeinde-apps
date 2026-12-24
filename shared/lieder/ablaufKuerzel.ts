@@ -41,16 +41,24 @@ export function kuerzelFuer(name: string): string {
 export interface KuerzelEintrag {
   text: string;
   mal: number;
+  /** Eigener Eintrag („Zwischenspiel“), kein Teil im Liedtext – wird anders geschrieben. */
+  eigen: boolean;
 }
 
-/** Die Kürzel-Zeile eines Ablaufs: Kürzel, direkt Wiederholtes zusammengefasst. */
-export function ablaufKuerzel(flow: string[]): KuerzelEintrag[] {
+/**
+ * Die Kürzel-Zeile eines Ablaufs (`teileImFlow().ablauf`): Kürzel, direkt Wiederholtes zusammengefasst. Ein eigener
+ * Eintrag und ein Liedteil mit demselben Kürzel („Zwischenspiel“ und der Teil „Interlude“) bleiben zwei.
+ */
+export function ablaufKuerzel(
+  ablauf: readonly { name: string; teil: number | null }[],
+): KuerzelEintrag[] {
   const aus: KuerzelEintrag[] = [];
-  for (const name of flow) {
+  for (const { name, teil } of ablauf) {
     const text = kuerzelFuer(name);
+    const eigen = teil === null;
     const letzter = aus[aus.length - 1];
-    if (letzter && letzter.text === text) letzter.mal += 1;
-    else aus.push({ text, mal: 1 });
+    if (letzter && letzter.text === text && letzter.eigen === eigen) letzter.mal += 1;
+    else aus.push({ text, mal: 1, eigen });
   }
   return aus;
 }

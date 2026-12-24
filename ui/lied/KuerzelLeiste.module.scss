@@ -39,3 +39,16 @@
     }
   }
 }
+
+// Eigener Eintrag („Zwischenspiel“): kein Teil im Liedtext – schräg und gestrichelt (Entwurf v4 `.eigenChip`).
+.eigen {
+  border: 1px dashed var(--track-off);
+  background: none;
+  font-style: italic;
+  color: var(--text2);
+  @media (hover: hover) {
+    &:hover {
+      background: none;
+    }
+  }
+}

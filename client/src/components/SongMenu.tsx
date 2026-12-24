@@ -34,6 +34,7 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { WertKachel } from '@ui/bedienung/WertKachel';
+import { Schalter } from '@ui/bedienung/Schalter';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { AuswahlFenster } from '@ui/bedienung/OptionWaehlen';
 import type { VersionZiel } from '../hooks/useChartEditor';
@@ -42,8 +43,8 @@ import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
 import { parseChordPro, parseMetadata } from '@shared/lieder/chordpro';
 import { versionText } from '../utils/songVersions';
-import { ABLAUF_ANZEIGEN, setAblaufJeLied } from '../utils/eigenerAblauf';
-import { useAblaufJeLied, useEigenerAblauf } from '../hooks/useEigenerAblauf';
+import { ABLAUF_ANZEIGEN, setAblaufJeLied, setEigeneImBlatt } from '../utils/eigenerAblauf';
+import { useAblaufJeLied, useEigeneImBlatt, useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import { ablaufChips } from '../utils/teilFuerTeil';
 import styles from './SongMenu.module.scss';
 
@@ -93,6 +94,11 @@ interface SongMenuProps {
   onOpenFiles: () => void;
   /** Ablauf am Blatt einstellen (#1216) – nur für Berechtigte, steht auf der Seite „Ablauf“. */
   onOpenAblauf: () => void;
+  /**
+   * Eine Einstellung ändern, die den Satz des Blatts verschiebt: erst Notizen und Striche festmachen, dann ändern
+   * (OSN, wie „Größen und Farben“) – hier für „Eigene Einträge auch im Blatt“.
+   */
+  onStilAendern: (aendern: () => void) => void;
   /** Stammdaten des Liedes ändern (#322, Schritt 11) – nur für Berechtigte. */
   onEditSong: () => void;
   /** Das ORIGINAL-Notenblatt des gezeigten Arrangements bearbeiten (#1231) – nur für Berechtigte. */
@@ -123,6 +129,8 @@ function Zeile({
   rechts,
   an = false,
   weiter = false,
+  schalter,
+  gesperrt = false,
   onClick,
 }: {
   children: ReactNode;
@@ -131,18 +139,24 @@ function Zeile({
   an?: boolean;
   /** Führt in eine Unterseite („›“). */
   weiter?: boolean;
+  /** Ein- und Ausschalten: Stand des Schalters rechts – die ganze Zeile ist der Knopf. */
+  schalter?: boolean;
+  gesperrt?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       className={`${styles.zeile}${an ? ` ${styles.an}` : ''}`}
+      aria-pressed={schalter}
+      disabled={gesperrt}
       onClick={onClick}
     >
       <span className={styles.name}>{children}</span>
       {rechts}
       {an && <Icon name="check" size={16} className={styles.haken} />}
       {weiter && <Icon name="chev-right" size={16} className={styles.weiter} />}
+      {schalter !== undefined && <Schalter an={schalter} />}
     </button>
   );
 }
@@ -206,6 +220,7 @@ export function SongMenu({
   onEditCurrent,
   onOpenFiles,
   onOpenAblauf,
+  onStilAendern,
   onEditSong,
   onEditNotenblatt,
   onNewVersion,
@@ -226,6 +241,7 @@ export function SongMenu({
   const ablaufAnzeige = useEigenerAblauf(song.id);
   const ablaufEigene = useAblaufJeLied(song.id);
   const ablaufVorgabe = useEigenerAblauf();
+  const eigeneImBlatt = useEigeneImBlatt();
   /**
    * Jede Auswahl schließt das Menü – siehe Kopfkommentar.
    *
@@ -261,12 +277,16 @@ export function SongMenu({
   const ablaufWahl = ABLAUF_ANZEIGEN.find((a) => a.value === ablaufAnzeige) ?? ABLAUF_ANZEIGEN[0];
   /** Ein Tipp aufs Kürzel springt – nur beim Scrollen, und erst nach dem Schließen (#283). */
   const sprung = onSprungZuTeil
-    ? (i: number) => pick(() => onSprungZuTeil(ablauf.chips[i].teil))()
+    ? (i: number) => {
+        const { teil } = ablauf.chips[i];
+        if (teil !== null) pick(() => onSprungZuTeil(teil))();
+      }
     : undefined;
+  const kuerzel = ablauf.chips.map((c) => ({ ...c, eigen: c.teil === null }));
   const leiste = (
     <>
       <KuerzelLeiste
-        kuerzel={ablauf.chips}
+        kuerzel={kuerzel}
         onTipp={sprung}
         ariaLabel={eigenerAblauf ? 'Ablauf' : 'Teile'}
       />
@@ -309,6 +329,23 @@ export function SongMenu({
                 Lieder gilt die Vorgabe aus Einstellungen „Eigener Ablauf“.
               </p>
             </Gruppe>
+            {/* Nur, wenn dieses Lied eigene Einträge hat. Bleibt offen: Ein Schalter ist keine Auswahl. */}
+            {kuerzel.some((k) => k.eigen) && (
+              <Gruppe titel="Eigene Einträge">
+                <Zeile
+                  schalter={eigeneImBlatt}
+                  gesperrt={ablaufAnzeige !== 'gesungen'}
+                  onClick={() => onStilAendern(() => setEigeneImBlatt(!eigeneImBlatt))}
+                >
+                  Eigene Einträge auch im Blatt
+                  <span className={styles.unterzeile}>
+                    {ablaufAnzeige === 'gesungen'
+                      ? 'Als schmale Zeile – gilt für alle deine Lieder'
+                      : 'Geht nur mit „Wie gesungen“'}
+                  </span>
+                </Zeile>
+              </Gruppe>
+            )}
             {mitBearbeiten && (
               <Gruppe titel="Für alle">
                 <Zeile onClick={pick(onOpenAblauf)}>
@@ -323,7 +360,7 @@ export function SongMenu({
         ) : (
           <>
             <Gruppe titel="Teile dieses Lieds">
-              <KuerzelLeiste kuerzel={ablauf.chips} onTipp={sprung} ariaLabel="Teile" />
+              <KuerzelLeiste kuerzel={kuerzel} onTipp={sprung} ariaLabel="Teile" />
               <p className={styles.hinweis}>
                 Das Lied hat noch keinen eigenen Ablauf. Die Teile stehen so, wie sie im Text
                 vorkommen.

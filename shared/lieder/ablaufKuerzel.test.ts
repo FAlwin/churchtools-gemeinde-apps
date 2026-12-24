@@ -30,18 +30,29 @@ describe('kuerzelFuer (#1221)', () => {
   });
 });
 
+/** Liedteile in der Form von `teileImFlow().ablauf`. */
+const teile = (...namen: string[]) => namen.map((name, teil) => ({ name, teil }));
+
 describe('ablaufKuerzel (#1221)', () => {
   it('fasst direkt Wiederholtes zusammen, sonst nicht', () => {
-    expect(ablaufKuerzel(['Vers', 'Chorus', 'Vers', 'Chorus', 'Chorus'])).toEqual([
-      { text: 'V', mal: 1 },
-      { text: 'C', mal: 1 },
-      { text: 'V', mal: 1 },
-      { text: 'C', mal: 2 },
+    expect(ablaufKuerzel(teile('Vers', 'Chorus', 'Vers', 'Chorus', 'Chorus'))).toEqual([
+      { text: 'V', mal: 1, eigen: false },
+      { text: 'C', mal: 1, eigen: false },
+      { text: 'V', mal: 1, eigen: false },
+      { text: 'C', mal: 2, eigen: false },
     ]);
   });
 
   it('verschiedene Nummern sind verschiedene Teile', () => {
-    expect(ablaufKuerzel(['Vers 1', 'Vers 2']).map((e) => e.text)).toEqual(['V1', 'V2']);
+    expect(ablaufKuerzel(teile('Vers 1', 'Vers 2')).map((e) => e.text)).toEqual(['V1', 'V2']);
+  });
+
+  it('ein eigener Eintrag verschmilzt nie mit einem Liedteil gleichen Kürzels, mit seinesgleichen schon', () => {
+    const eigen = { name: 'Zwischenspiel', teil: null };
+    expect(ablaufKuerzel([{ name: 'Interlude', teil: 0 }, eigen, eigen])).toEqual([
+      { text: 'It', mal: 1, eigen: false },
+      { text: 'It', mal: 2, eigen: true },
+    ]);
   });
 
   it('leerer Ablauf → leere Zeile', () => {

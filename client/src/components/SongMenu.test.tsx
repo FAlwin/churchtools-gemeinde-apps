@@ -58,6 +58,7 @@ function setup(
     onEditCurrent: vi.fn(),
     onOpenFiles: vi.fn(),
     onOpenAblauf: vi.fn(),
+    onStilAendern: vi.fn((aendern: () => void) => aendern()),
     onEditSong: vi.fn(),
     onEditNotenblatt: vi.fn(),
     onNewVersion: vi.fn(),
@@ -337,6 +338,7 @@ describe('SongMenu – Seite vom Blatt gehalten (OS5)', () => {
         onEditCurrent={vi.fn()}
         onOpenFiles={vi.fn()}
         onOpenAblauf={vi.fn()}
+        onStilAendern={vi.fn()}
         onEditSong={vi.fn()}
         onEditNotenblatt={vi.fn()}
         onNewVersion={vi.fn()}
@@ -650,5 +652,58 @@ describe('SongMenu – zuletzt gesungen', () => {
       expect(anmerkungen).toHaveBeenCalledTimes(1);
       expect(h.onClose).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('SongMenu – eigene Einträge im Ablauf (24.12.2026)', () => {
+  const MIT_EIGENEM = () =>
+    song({
+      chordpro:
+        '{flow: Vers, Zwischenspiel, Chorus}\n{comment: Vers}\n[C]a\n{comment: Chorus}\n[F]b',
+    });
+  const schalter = () =>
+    screen.queryByRole<HTMLButtonElement>('button', { name: /Eigene Einträge auch im Blatt/ });
+  beforeEach(() => localStorage.clear());
+
+  it('das Kürzel ist kein Knopf; der Teil dahinter springt weiter an seine Stelle', async () => {
+    const { setAblaufVorgabe } = await import('../utils/eigenerAblauf');
+    setAblaufVorgabe('gesungen');
+    const sprung = vi.fn();
+    setup({ song: MIT_EIGENEM(), sprung });
+    const leiste = within(screen.getByRole('group', { name: 'Ablauf' }));
+    expect(leiste.getAllByRole('button').map((b) => b.textContent)).toEqual(['V', 'C']);
+    fireEvent.click(leiste.getByText('It'));
+    expect(sprung).not.toHaveBeenCalled();
+    tippe('Chorus');
+    expect(sprung).toHaveBeenCalledWith(1);
+  });
+
+  it('Schalter: erst festmachen (`onStilAendern`), dann umschalten – das Menü bleibt offen', async () => {
+    const { eigeneImBlatt, setAblaufVorgabe } = await import('../utils/eigenerAblauf');
+    setAblaufVorgabe('gesungen');
+    const h = setup({ song: MIT_EIGENEM() });
+    h.onStilAendern.mockImplementation((aendern: () => void) => {
+      expect(eigeneImBlatt()).toBe(false);
+      aendern();
+    });
+    tippe('Mehr ›');
+    expect(schalter()!.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(schalter()!);
+    expect(h.onStilAendern).toHaveBeenCalledTimes(1);
+    expect(schalter()!.getAttribute('aria-pressed')).toBe('true');
+    expect(h.onClose).not.toHaveBeenCalled();
+  });
+
+  it('nicht „Wie gesungen“: gesperrt, mit Grund', () => {
+    setup({ song: MIT_EIGENEM() });
+    tippe('Mehr ›');
+    expect(schalter()!.disabled).toBe(true);
+    expect(schalter()!.textContent).toContain('Geht nur mit „Wie gesungen“');
+  });
+
+  it('ohne eigene Einträge kein Schalter', () => {
+    setup({ song: MIT_FLOW() });
+    tippe('Mehr ›');
+    expect(schalter()).toBeNull();
   });
 });

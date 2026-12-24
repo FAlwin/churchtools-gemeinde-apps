@@ -164,8 +164,9 @@ describe('ChordEditor – Ablauf und Weiterschalt-Punkt', () => {
     });
     const ablauf = screen.getByRole('region', { name: 'Ablauf' });
     expect(within(ablauf).getByText('Eigener Ablauf')).toBeTruthy();
-    expect(within(ablauf).getByText('Chorus · Vers · Refrain')).toBeTruthy();
-    expect(within(ablauf).getByText('1 Teil fehlt im Text')).toBeTruthy();
+    expect(within(ablauf).getByText('Refrain').tagName).toBe('EM');
+    expect(ablauf.textContent).toContain('Chorus · Vers · Refrain');
+    expect(within(ablauf).getByText('1 nicht im Text')).toBeTruthy();
   });
 
   it('„Fertig“ klappt wieder ein', () => {
@@ -238,9 +239,9 @@ describe('ChordEditor – Ablauf und Weiterschalt-Punkt', () => {
       mitVersionsname: false,
     });
     const ablauf = ablaufOeffnen();
-    expect(within(ablauf).getAllByText('fehlt im Text')).toHaveLength(1);
+    expect(within(ablauf).getAllByText('nicht im Text')).toHaveLength(1);
     expect(within(ablauf).getByText('Refrain').closest('li')?.textContent).toContain(
-      'fehlt im Text',
+      'nicht im Text',
     );
   });
 });

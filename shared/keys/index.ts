@@ -129,6 +129,8 @@ export const SETTINGS_BASES = [
   'ablauf',
   // #1221: Ablauf im Kopf als Kürzel (`worship_kuerzel_0`, Konto-Einstellung).
   'kuerzel',
+  // „Eigene Einträge auch im Blatt“ („Zwischenspiel“ als schmale Zeile) – Konto-Einstellung `worship_eigenimblatt_0`.
+  'eigenimblatt',
   // OS5: „Akkord ohne Kapo“ – Stelle, Klammern, Größe, Farbe (Konto-Einstellungen `worship_kapo…_0`).
   'kapostelle',
   'kapoklammer',

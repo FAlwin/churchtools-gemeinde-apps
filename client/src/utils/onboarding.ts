@@ -62,8 +62,8 @@ export const TOUR_TERMINE = 'termine-v4';
 // BEWUSST NICHT erhöht (Alwin, 28.10.2026): Nur neue Nutzer sehen die Einführung.
 // chart-v10 (18.12.2026, OS5): Lied-Menü B3 – Kacheln Tonart · Kapo · Arrangement, Ablauf als Kürzel, „Bearbeiten ›“;
 // Abschnitte unter „Tonart“. Die Einführung erscheint einmal neu (Alwin, 18.12.2026).
-// K1+K2 (23.12.2026): Der Schritt „Werkzeuge“ nennt Einzählen, Vorzähler und Unterteilung. Ob die Einführung dafür
-// neu gezeigt wird, entscheidet Alwin beim Test – bis dahin bleibt die Version.
+// Klick-Fenster K1–K4 (24.12.2026): Der Schritt „Werkzeuge“ nennt es. Version BEWUSST NICHT erhöht (Alwin,
+// 24.12.2026): Nur neue Nutzer sehen den Text.
 export const TOUR_CHART = 'chart-v10';
 
 /**

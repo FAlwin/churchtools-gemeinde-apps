@@ -79,7 +79,7 @@ describe('useTempoSteuerung – der Klick beginnt sofort', () => {
   });
 });
 
-describe('useTempoSteuerung – Drehrad und „Folgt dem Ablauf“ (K3/K4)', () => {
+describe('useTempoSteuerung – Drehrad und „Tempo je Lied“ (K3/K4)', () => {
   const schritte = (n: number) => {
     for (let i = 0; i < n; i++) {
       uhr += 0.025;

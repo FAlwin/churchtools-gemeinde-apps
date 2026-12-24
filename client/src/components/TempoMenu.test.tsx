@@ -505,7 +505,7 @@ describe('Klick-Fenster wie im Entwurf (K3/K4)', () => {
     const in_ = (gruppe: string, name: string) =>
       within(screen.getByRole('group', { name: gruppe })).getByRole('button', { name });
     fireEvent.click(in_('Blitz am Blattrand', 'An'));
-    fireEvent.click(in_('Folgt dem Ablauf', 'Aus'));
+    fireEvent.click(in_('Tempo je Lied', 'Aus'));
     fireEvent.change(screen.getByRole('slider', { name: 'Lautstärke' }), {
       target: { value: '40' },
     });

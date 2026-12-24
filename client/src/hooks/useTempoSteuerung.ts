@@ -52,7 +52,7 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   );
   const setTempoRoh = (wert: number | null) => setEingestellt({ lied: song.id, wert });
   /**
-   * „Folgt dem Ablauf“ (K4): an = beim Liedwechsel gilt das Tempo des neuen Lieds. Bewusst nicht gemerkt – ein
+   * „Tempo je Lied“ (K4): an = beim Liedwechsel gilt das Tempo des neuen Lieds. Bewusst nicht gemerkt – ein
    * vergessenes „Aus“ ließe am nächsten Sonntag still im falschen Tempo klicken.
    */
   const [folgt, setFolgtRoh] = useState(true);
@@ -76,7 +76,7 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     setKlickModusRoh(modus);
   };
 
-  // Schon im ersten Durchlauf nach dem Liedwechsel: Ein Tempo des vorigen Lieds gilt nur ohne „Folgt“. Erst ein Effekt
+  // Schon im ersten Durchlauf nach dem Liedwechsel: Ein Tempo des vorigen Lieds gilt nur, wenn „Tempo je Lied“ aus ist. Erst ein Effekt
   // hätte es zu spät gelöscht – Puls und Klick liefen kurz mit dem alten Tempo los.
   const tempoWert =
     eingestellt && (!folgt || eingestellt.lied === song.id) ? eingestellt.wert : null;

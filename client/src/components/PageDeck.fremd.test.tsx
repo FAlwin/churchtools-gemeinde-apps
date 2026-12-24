@@ -62,7 +62,8 @@ const notiz = {
   anker: textZuAnker(alt, 0, fx, fy, 'L-alt')!,
 };
 
-function zeige(pageIndex: number) {
+function zeige(pageIndex: number, activePage = pageIndex) {
+  const onActivePage = vi.fn();
   const nl = (p: number): NotizLage => ({
     songId: 1,
     ziel: { satz: gross, lage: 'L-gross', seite: p },
@@ -80,8 +81,8 @@ function zeige(pageIndex: number) {
       zoomKeyBaseFor={(p) => `zoom_${p}`}
       pageIndex={pageIndex}
       onPageIndex={vi.fn()}
-      activePage={pageIndex}
-      onActivePage={vi.fn()}
+      activePage={activePage}
+      onActivePage={onActivePage}
       drawMode={false}
       drawColor="#000"
       setDrawColor={vi.fn()}
@@ -90,6 +91,7 @@ function zeige(pageIndex: number) {
       drawColors={['#000']}
     />,
   );
+  return onActivePage;
 }
 
 beforeEach(() => {
@@ -131,5 +133,12 @@ describe('PageDeck: fremde Notizen am Teil (N6)', () => {
   it('auf ihrer Speicherseite steht sie nicht mehr', () => {
     zeige(0);
     expect(screen.queryByText('am Teil')).toBeNull();
+  });
+});
+
+describe('PageDeck: Drehen ist kein Weiterblättern (`onActivePage`)', () => {
+  it('war rechts gewählt und passt nur noch eine Seite: zurück auf die linke, ohne Mensch', () => {
+    const onActivePage = zeige(0, 1);
+    expect(onActivePage.mock.calls).toEqual([[0, false]]);
   });
 });

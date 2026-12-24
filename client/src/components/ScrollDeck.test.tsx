@@ -875,6 +875,18 @@ describe('ScrollDeck – hat ein Mensch gescrollt? (`onSeite`)', () => {
     expect(onSeite).toHaveBeenLastCalledWith(2, true);
   });
 
+  it('nach dem Drehen gilt die frühere Geste nicht mehr, die nächste schon', async () => {
+    const { onSeite, deck, scrolle } = await aufbauen();
+    fireEvent.wheel(deck);
+    await scrolle(1000);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(700);
+    await scrolle(2000);
+    expect(onSeite).toHaveBeenLastCalledWith(2, false);
+    fireEvent.wheel(deck);
+    await scrolle(3000);
+    expect(onSeite).toHaveBeenLastCalledWith(3, true);
+  });
+
   it('nach einem Neuaufbau der Seiten gilt die frühere Geste nicht mehr', async () => {
     const { onSeite, deck, scrolle, neu } = await aufbauen();
     fireEvent.wheel(deck);

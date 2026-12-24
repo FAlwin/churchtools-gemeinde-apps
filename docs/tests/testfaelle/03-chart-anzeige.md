@@ -1195,6 +1195,8 @@ hören. Sonst startet nichts von selbst.
 
 **Bekannt:** Im Querformat mit zwei Seiten steht das letzte Lied am Ende rechts und wird durch Weiterblättern nicht das
 gewählte – es zählt erst ein, wenn du es in der Lied-Leiste antippst.
+Beim **Scrollen** gilt das Lied in der Bildmitte: Es zählt ein, sobald es dort ist – oben kann dann noch das Ende des
+vorigen stehen.
 
 <details><summary>Technisches</summary>
 

@@ -213,6 +213,8 @@ export function ScrollDeck({
   const onSeiteRef = useLatestRef(onSeite);
   // Kommt die laufende Bewegung von einem Menschen? (`onSeite`)
   const vonHand = useRef(false);
+  // Die Größe, für die das gilt – siehe `groessePruefen`.
+  const groesse = useRef('');
   const inhaltRef = useRef<HTMLDivElement | null>(null);
   // Die weiche Bewegung des letzten Pedal-Tritts, solange sie läuft (OS1, `pedalAusgang`).
   const laufend = useRef<PedalBewegung | null>(null);
@@ -243,6 +245,18 @@ export function ScrollDeck({
   /** Lage und Höhe aller Seiten als Text – gleich heißt: dieselben Bildpunkte, dieselben Halte-Stellen. */
   const masse = (): string =>
     seitenRefs.current.map((b) => `${b?.offsetTop ?? -1}:${b?.offsetHeight ?? -1}`).join(',');
+
+  /**
+   * Neue Größe (Drehen, Rolle wächst): Verschiebt sich dadurch die Stelle, hat niemand geblättert. Geprüft auch beim
+   * Scrollen selbst – das kann der Browser melden, bevor der Größen-Beobachter dran ist.
+   */
+  const groessePruefen = () => {
+    const el = rootRef.current;
+    const neu = `${el?.clientWidth}x${el?.clientHeight}x${inhaltHoehe()}`;
+    if (groesse.current !== '' && groesse.current !== neu) vonHand.current = false;
+    groesse.current = neu;
+  };
+  const groessePruefenRef = useLatestRef(groessePruefen);
 
   function springeZu(pos: ScrollPosition) {
     const el = rootRef.current;
@@ -283,6 +297,7 @@ export function ScrollDeck({
     let rahmen = 0;
     const lesen = () => {
       rahmen = 0;
+      groessePruefenRef.current();
       const y = el.scrollTop;
       if (laufend.current && pedalAngekommen(y, laufend.current)) laufend.current = null;
       const kanten = seitenRefs.current.map((_, i) => oben(i));
@@ -313,7 +328,7 @@ export function ScrollDeck({
       el.removeEventListener('scroll', beimScrollen);
       if (rahmen) cancelAnimationFrame(rahmen);
     };
-  }, [onSeiteRef, positionRef, bereicheRef]);
+  }, [onSeiteRef, positionRef, bereicheRef, groessePruefenRef]);
 
   /**
    * Die Halte-Stellen des Pedals (#609) als Scroll-Positionen – die Regel steht in `halteStellen`: je
@@ -364,12 +379,8 @@ export function ScrollDeck({
     const el = rootRef.current;
     const inhalt = inhaltRef.current;
     if (!el || !inhalt) return;
-    let groesse = '';
     const messen = () => {
-      // Neue Größe (Drehen, Rolle wächst): Verschiebt sich dadurch die Stelle, hat niemand geblättert.
-      const neueGroesse = `${el.clientWidth}x${el.clientHeight}x${inhalt.offsetHeight}`;
-      if (groesse !== '' && groesse !== neueGroesse) vonHand.current = false;
-      groesse = neueGroesse;
+      groessePruefenRef.current();
       setPlatz(platzUnten(halteRef.current(), inhalt.offsetHeight, el.clientHeight));
       const neu = bereicheMessenRef.current();
       // Nur bei echter Änderung neu zeichnen – der Beobachter meldet sich auch bei gleichen Maßen.
@@ -382,7 +393,7 @@ export function ScrollDeck({
     ro.observe(el);
     ro.observe(inhalt);
     return () => ro.disconnect();
-  }, [halteRef, bereicheMessenRef, loading, pages]);
+  }, [halteRef, bereicheMessenRef, loading, pages, groessePruefenRef]);
 
   // Sprungleiste an oder aus: Das Blatt wird schmaler bzw. breiter, die Seiten niedriger bzw. höher. Dieselbe Stelle
   // bleibt oben – VOR dem Zeichnen, damit nichts sichtbar springt.

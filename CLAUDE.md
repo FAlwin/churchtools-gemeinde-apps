@@ -1077,6 +1077,20 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
 
 ## Stand & nächster Schritt
 
+- **v2.48.0 (vorbereitet 24.12.2026, noch nicht getaggt) = Klick-Fenster, eigene Einträge im Ablauf.** Klick-Fenster nach
+  Entwurf 4 (#1458, #1461, #1463): Einzählen mit Länge und „Nach dem Einzählen“, Signale Ton/Puls/Rand/Zahl, „Beim
+  Weiterblättern starten“, „Nur für dieses Lied“ (je Gerät, `klickLauf.ts` + `devicePrefs`), Betonung und Unterteilung je
+  Lied-Version (Konto); eigene Einträge wie „Zwischenspiel“ (#1462); Anmerkungen blinken nicht mehr, „Rückgängig“ nach dem
+  Radieren leert die Seite nicht mehr (#1460); Arrangement-Links gelesen, ohne Oberfläche (#1459). In der Test-Instanz
+  abgenommen (ZIP `test-24.12f`, dort noch Kürzel „It“ statt „Zw“). Tour `chart-v10` nicht erhöht (Alwin, 24.12.), Text
+  nachgezogen; README-Bilder der Musik-App neu (Zahl am Tempo-Knopf). **Ausliefern: erst das NAS, dann die
+  Erweiterungs-ZIP** – der Server v2.47.0 kennt die Einstellungen `unter`, `beton` und `eigenimblatt` nicht: Er lässt sie
+  still weg und meldet trotzdem Erfolg (`SETTINGS_BASES`). Nach einem Zurück auf v2.47.0 bleiben schon gespeicherte Werte in
+  ChurchTools liegen und gelten mit v2.48.0 wieder; was eine noch offene v2.48.0-App in der Zwischenzeit umstellt, geht
+  verloren (der Abgleich nimmt es auch vom Gerät). Eigene Einträge zeigt v2.47.0 rot als „fehlt im Text“, das Blatt
+  lässt sie weg. Bekannt: Im Querformat mit zwei Seiten zählt das letzte Lied beim Weiterblättern nicht ein
+  (TF-CHART-34); bei ausgeblendeten Leisten ist der Puls nicht zu sehen; „Auf meinem Blatt“ und „Akkord ohne Kapo“ machen
+  Anmerkungen vor dem Umschalten nicht fest.
 - **v2.47.0 (23.12.2026) = Anmerkungen am Liedteil, Größen und Farben.** OSN: Text-Notizen
   und Striche hängen an Teil, Zeile und Wort – Blättern, Scrollen, Teilen-PDF, Übernehmen, Team-Notizen im eigenen Layout
   (#1430, #1431, #1433, #1435, #1437–#1439, N7 #1443–#1448); „Bei jedem Chorus zeigen“; Größen und Farben je Textart (OS4,

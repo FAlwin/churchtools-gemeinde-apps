@@ -102,13 +102,16 @@ export function usePageCanvases({
       // Striche ohne Blinken (`utils/strichLeinwand.ts`): erst leeren, wenn das neue Bild da ist – außer die Seite
       // wechselt.
       const own = ownKeys[j] ?? null;
-      stricheMalen(anno, own, own ? lies.current(own) : null, src.width, src.height);
+      const vorrat = strokeImgCache.current;
+      stricheMalen(anno, own, own ? lies.current(own) : null, src.width, src.height, vorrat);
       // Overlay-Striche (fremde Ebene, nur lesend) auf die eigene Canvas darunter.
       const over = overlayRefs[j].current;
       // Auch die fremden Striche über den Leser – im eigenen Layout stehen sie im jetzigen Satz (OSN N7d-2).
       const fremd = overKeys[j] ?? null;
-      if (over)
-        stricheMalen(over, fremd, fremd ? lies.current(fremd) : null, src.width, src.height);
+      if (over) {
+        const bild = fremd ? lies.current(fremd) : null;
+        stricheMalen(over, fremd, bild, src.width, src.height, vorrat);
+      }
       nextAspects[j] = `${src.width} / ${src.height}`;
     }
     // Funktionales Update: der vorige `aspects`-Stand wird NICHT gelesen → keine implizite

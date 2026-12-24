@@ -50,10 +50,11 @@ function leinwand(breite = 0, hoehe = 0) {
       },
     });
   el.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
+  el.toDataURL = () => '';
   return { el, sicht, ctx };
 }
 
-let offen: { src: string; fertig: () => void }[] = [];
+let offen: { src: string; fertig: () => void; kaputt: () => void }[] = [];
 /** Alle wartenden Bilder fertig dekodieren. */
 function dekodieren() {
   const jetzt = offen;
@@ -72,7 +73,15 @@ beforeEach(() => {
     #src = '';
     set src(v: string) {
       this.#src = v;
-      offen.push({ src: v, fertig: () => this.onload?.() });
+      offen.push({
+        src: v,
+        fertig: () => {
+          this.complete = true;
+          this.naturalWidth = 1;
+          this.onload?.();
+        },
+        kaputt: () => this.onerror?.(),
+      });
     }
     get src() {
       return this.#src;
@@ -212,14 +221,18 @@ describe('Seite wechselt: nie Striche der vorigen', () => {
     expect(eigen.sicht.bilder).toEqual([]);
   });
 
-  it('ein neues Canvas-Element (Remount) wird bemalt', () => {
+  it('ein neues Canvas-Element (Remount, Rückkehr zur App) steht sofort bemalt da', () => {
+    localStorage.setItem('fremd_0', 'fremd-alt');
     const { weiter, abgleich, refs } = setup();
     dekodieren();
     const neu = leinwand(1240, 1754);
+    const neuFremd = leinwand(1240, 1754);
     refs.annoRefs[0].current = neu.el;
+    refs.overlayRefs[0].current = neuFremd.el;
     weiter({ remountEpoch: 1 });
-    dekodieren();
+    // Ohne erneutes Dekodieren – aus dem Vorrat.
     expect(neu.sicht.bilder).toEqual(['alt']);
+    expect(neuFremd.sicht.bilder).toEqual(['fremd-alt']);
     abgleich();
     expect(neu.sicht.bilder).toEqual(['alt']);
   });
@@ -247,14 +260,6 @@ describe('Selbst gemalt, während abgeglichen wird', () => {
     leinwandBeruehrt(eigen.el);
     eigen.sicht.bilder.push('strich');
     leinwandGespeichert(eigen.el, 'alt+strich');
-    dekodieren();
-    expect(eigen.sicht.bilder).toEqual(['alt', 'strich']);
-  });
-
-  it('Strich auf der frisch geleerten Seite: die alten kommen darunter, nichts geht verloren', () => {
-    const { eigen } = setup();
-    leinwandBeruehrt(eigen.el);
-    eigen.sicht.bilder.push('strich');
     dekodieren();
     expect(eigen.sicht.bilder).toEqual(['alt', 'strich']);
   });
@@ -325,17 +330,26 @@ describe('Malen meldet sich an der Leinwand', () => {
     expect(eigen.sicht.bilder).toEqual(['alt']);
   });
 
+  let draws = attrappe();
+  function attrappe() {
+    return {
+      setSelectedId: vi.fn(),
+      pushHistory: vi.fn(),
+      dropHistory: vi.fn(),
+      saveStrokes: vi.fn(),
+    };
+  }
   function stift(leinwandEl: HTMLCanvasElement) {
     // Der Schnappschuss vor dem Strich ist eine zweite Leinwand – jsdom kann nicht zeichnen.
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       drawImage: vi.fn(),
     } as never);
-    const draws = [{ setSelectedId: vi.fn(), pushHistory: vi.fn(), dropHistory: vi.fn() }];
+    draws = attrappe();
     return renderHook(
       (drawMode: boolean) =>
         usePointerStrokes({
           annoRefs: [{ current: leinwandEl }],
-          draws: draws as never,
+          draws: [draws] as never,
           drawMode,
           drawTool: 'pen',
           drawColor: 'red',
@@ -391,5 +405,49 @@ describe('Malen meldet sich an der Leinwand', () => {
     abgleich();
     dekodieren();
     expect(eigen.sicht.bilder).toEqual(['vom-server']);
+  });
+
+  it('solange die Striche der Seite laden, beginnt kein Strich', () => {
+    const { eigen } = setup();
+    const { result: strich } = stift(eigen.el);
+    const e = finger(1) as unknown as { stopPropagation: ReturnType<typeof vi.fn> };
+    act(() => strich.current.strokeDown(e as never, 0));
+    expect(draws.pushHistory).not.toHaveBeenCalled();
+    // Der Tipp blättert trotzdem nicht.
+    expect(e.stopPropagation).toHaveBeenCalled();
+    dekodieren();
+    act(() => strich.current.strokeDown(finger(1), 0));
+    expect(draws.pushHistory).toHaveBeenCalled();
+  });
+
+  it('ein kaputtes Bild sperrt die Seite nicht für immer', () => {
+    const { eigen } = setup();
+    offen.forEach((b) => b.kaputt());
+    const { result: strich } = stift(eigen.el);
+    act(() => strich.current.strokeDown(finger(1), 0));
+    expect(draws.pushHistory).toHaveBeenCalled();
+  });
+
+  it('„Alles löschen“, während noch geladen wird: nichts kommt zurück', () => {
+    const { eigen } = setup();
+    eigen.el.toDataURL = () => '';
+    const draw = renderHook(() =>
+      usePageDraw('eigen_0', { current: eigen.el }, { current: null }, 0, vi.fn()),
+    );
+    act(() => draw.result.current.clearAll());
+    dekodieren();
+    expect(eigen.sicht.bilder).toEqual([]);
+  });
+
+  it('nach dem Radieren steht der Zeichen-Zustand wieder auf Malen (Rückgängig, Lasso)', () => {
+    const { eigen } = setup();
+    dekodieren();
+    const { result: strich } = stift(eigen.el);
+    act(() => strich.current.strokeDown(finger(1), 0));
+    eigen.ctx.globalCompositeOperation = 'destination-out';
+    eigen.ctx.globalAlpha = 0.3;
+    act(() => strich.current.strokeUp());
+    expect(eigen.ctx.globalCompositeOperation).toBe('source-over');
+    expect(eigen.ctx.globalAlpha).toBe(1);
   });
 });

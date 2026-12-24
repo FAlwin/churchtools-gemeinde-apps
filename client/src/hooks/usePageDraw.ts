@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnnotationText, TeilAnker } from '@shared/types/index';
-import { leinwandGespeichert, leinwandVerworfen } from '../utils/strichLeinwand';
+import { leinwandGeleert, leinwandGespeichert } from '../utils/strichLeinwand';
 import { pushField, stricheSchreiben, type SatzMitLage } from '../services/annotations';
 import { lokalSchreiben } from '../utils/lokalSpeicher';
 import { readPageTexts, textSchluessel } from '../utils/annotationKeys';
@@ -450,7 +450,7 @@ export function usePageDraw(
     pushHistory();
     const c = strokesRef.current;
     c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
-    if (c) leinwandVerworfen(c);
+    if (c) leinwandGeleert(c);
     // Mit dem Satz der Seite: Zeigte sie umgerechnete Striche, zieht das Lied vorher um (N7b) – sonst kämen die
     // hierher gewanderten Striche von ihrer alten Seite zurück.
     if (drawKey) stricheSchreiben(drawKey, null, satzDerSeite(), pushRef.current);

@@ -15,7 +15,7 @@ interface Stand {
   key: string | null;
   /** Das Bild, das zu sehen ist (`null` = leer) – `undefined`: unbekannt, beim nächsten Mal neu malen. */
   bild: string | null | undefined;
-  /** Geleert, das Bild der Seite noch nicht gemalt – neue Striche dürfen es nicht verdrängen. */
+  /** Geleert, das Bild der Seite noch nicht gemalt – solange beginnt kein Strich. */
   wartet: boolean;
   /** Gerade wird gemalt (Strich läuft, noch nicht gespeichert). */
   offen: boolean;
@@ -52,13 +52,33 @@ export function leinwandVerworfen(c: HTMLCanvasElement): void {
   s.bild = undefined;
 }
 
-/** Die Leinwand in `breite` × `hoehe` auf den Stand `bild` der Seite `key` bringen. */
+/** „Alles löschen“: Auch ein noch ladendes Bild darf die Striche nicht zurückbringen. */
+export function leinwandGeleert(c: HTMLCanvasElement): void {
+  const s = staende.get(c);
+  if (!s) return;
+  s.auftrag++;
+  s.offen = false;
+  s.wartet = false;
+  s.bild = undefined;
+}
+
+/** Sind die Striche der Seite noch unterwegs? Dann nicht malen – gespeichert würde nur das Neue. */
+export function leinwandWartet(c: HTMLCanvasElement): boolean {
+  return staende.get(c)?.wartet ?? false;
+}
+
+/**
+ * Die Leinwand in `breite` × `hoehe` auf den Stand `bild` der Seite `key` bringen. `vorrat`: dekodierte Bilder je
+ * Schlüssel – liegt dasselbe dort, wird im selben Zug gemalt (auch auf ein neues Canvas-Element nach der Rückkehr zur
+ * App); was hier dekodiert wird, kommt hinein.
+ */
 export function stricheMalen(
   c: HTMLCanvasElement,
   key: string | null,
   bild: string | null,
   breite: number,
   hoehe: number,
+  vorrat?: Map<string, HTMLImageElement>,
 ): void {
   const ctx = c.getContext('2d')!;
   let s = staende.get(c);
@@ -91,21 +111,29 @@ export function stricheMalen(
     return;
   }
   const vorher = stand.aenderung;
-  const img = new Image();
-  img.onload = () => {
+  const malen = (img: HTMLImageElement) => {
     if (stand.auftrag !== auftrag || staende.get(c) !== stand) return;
-    const beruehrt = stand.aenderung !== vorher;
-    // Seit dem Auftrag selbst gemalt: Stehen die alten Striche noch da, ist die Leinwand neuer als das Bild.
-    if (beruehrt && !stand.wartet) return;
+    // Seit dem Auftrag selbst gemalt: Die Leinwand ist neuer als das Bild.
+    if (stand.aenderung !== vorher) return;
     // Der Radierer lässt „destination-out“ stehen – damit würde das Bild löschen statt malen.
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = beruehrt ? 'destination-over' : 'source-over';
-    // Frisch geleert und schon bemalt: das Bild UNTER die neuen Striche, sonst gingen die alten beim Speichern verloren.
-    if (!beruehrt) ctx.clearRect(0, 0, breite, hoehe);
-    ctx.drawImage(img, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
-    stand.bild = beruehrt ? undefined : bild;
+    ctx.clearRect(0, 0, breite, hoehe);
+    ctx.drawImage(img, 0, 0);
+    stand.bild = bild;
     stand.wartet = false;
   };
+  const fertig = key === null ? undefined : vorrat?.get(key);
+  if (fertig && fertig.src === bild && fertig.complete && fertig.naturalWidth > 0) {
+    malen(fertig);
+    return;
+  }
+  const img = new Image();
+  img.onload = () => malen(img);
+  // Ein kaputtes Bild darf die Seite nicht für immer zum Malen sperren.
+  img.onerror = () => {
+    if (stand.auftrag === auftrag) stand.wartet = false;
+  };
   img.src = bild;
+  if (key !== null) vorrat?.set(key, img);
 }

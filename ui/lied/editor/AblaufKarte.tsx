@@ -1,4 +1,4 @@
-import { Fragment, useId, useMemo, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -30,6 +30,11 @@ interface Props {
   kompakt?: boolean;
   /** Im Ablauf-Fenster am Liedblatt (#1216): immer offen, Kärtchen in Reihen, ohne „Fertig“ (das Fenster hat Knöpfe). */
   immerOffen?: boolean;
+  /**
+   * Steht das Feld „Eigener Eintrag“ offen? Dann sperrt der Aufrufer sein Speichern – „Zwischenspiel“ steht dort schon
+   * da und sähe eingetragen aus, ginge ohne „Hinzufügen“ aber still verloren.
+   */
+  onEingabe?: (offen: boolean) => void;
 }
 
 /**
@@ -49,7 +54,13 @@ interface Props {
  * Zeile mit dem Ablauf als Kurzform; ein eigener Ablauf ist als solcher markiert, damit man sieht, dass das
  * Lied nicht in der Reihenfolge des Texts gesungen wird. Aufgeklappt wird nur zum Bearbeiten.
  */
-export function AblaufKarte({ text, setzen, kompakt = false, immerOffen = false }: Props) {
+export function AblaufKarte({
+  text,
+  setzen,
+  kompakt = false,
+  immerOffen = false,
+  onEingabe,
+}: Props) {
   const sensors = useZiehSensoren();
   const hinweisId = useId();
   const [offenBreit, setOffen] = useState(false);
@@ -76,6 +87,12 @@ export function AblaufKarte({ text, setzen, kompakt = false, immerOffen = false 
       teile: namen,
     };
   }, [text]);
+
+  const feldOffen = offen && eigen !== null;
+  useEffect(() => {
+    onEingabe?.(feldOffen);
+    return () => onEingabe?.(false);
+  }, [feldOffen, onEingabe]);
 
   const neu = eigen === null ? null : eigenerEintrag(eigen, abschnitte);
 
@@ -248,12 +265,12 @@ export function AblaufKarte({ text, setzen, kompakt = false, immerOffen = false 
                 Hinzufügen
               </button>
               <button type="button" className={styles.zurueck} onClick={() => setEigen(null)}>
-                Abbrechen
+                Doch nicht
               </button>
               <p id={hinweisId} className={styles.eigenHinweis} role="status">
                 {neu.teil
                   ? `„${neu.name}“ steht für den Teil „${neu.teil}“ im Text. Bitte einen anderen Namen nehmen.`
-                  : 'Steht nur im Ablauf, zum Beispiel ein Zwischenspiel – kein Teil im Text.'}
+                  : 'Steht nur im Ablauf, nicht im Text. Speichern geht wieder nach „Hinzufügen“ oder „Doch nicht“.'}
               </p>
             </form>
           )}

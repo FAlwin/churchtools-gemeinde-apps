@@ -78,6 +78,11 @@ export interface Satzplan {
   zeilen?: SatzZeile[];
   /** Jede gesetzte Liedzeile mit ihrer Herkunft (OSN N7b) – daran finden Striche Zeile und Wort wieder. */
   strichZeilen?: StrichZeile[];
+  /**
+   * Die schmalen Zeilen der eigenen Einträge (24.12.2026) samt Abstand dahinter, auf A4 und Rolle in derselben
+   * Reihenfolge; `x` = Mitte der Spalte, `amEnde` = hinter dem letzten Teil. Fehlt, wenn keine im Blatt stehen.
+   */
+  eigene?: { seite: number; x: number; y0: number; y1: number; amEnde: boolean }[];
 }
 
 /** A4-Satz und Rollen-Satz desselben Lieds. */
@@ -234,7 +239,7 @@ function bereichBei(liste: readonly A4Bereich[], seite: number, x: number, y: nu
  */
 export function streifen(abb: Abbildung): Streifen[] {
   const { a4 } = abb;
-  return a4Bereiche(a4).map((b) => {
+  const liste = a4Bereiche(a4).map((b): Streifen => {
     const verschiebung = b.kopf ? 0 : spaltenX(b.spalte, a4.spalten) - MARGIN;
     let y: number;
     if (b.kopf) y = 0;
@@ -250,6 +255,60 @@ export function streifen(abb: Abbildung): Streifen[] {
       art: b.art,
     };
   });
+  return eigeneAlsKerne(liste, abb);
+}
+
+/** Einen Streifen bei `ab` mm (von seiner Oberkante) teilen; leere Hälften fallen weg. */
+function teilen(s: Streifen, ab: number): [Streifen | null, Streifen | null] {
+  const h = Math.min(s.quelle.h, Math.max(0, ab));
+  const unten = s.quelle.h - h;
+  return [
+    h > 0 ? { ...s, quelle: { ...s.quelle, h } } : null,
+    unten > 0
+      ? {
+          ...s,
+          quelle: { ...s.quelle, y: s.quelle.y + h, h: unten },
+          ziel: { x: s.ziel.x, y: s.ziel.y + h },
+        }
+      : null,
+  ];
+}
+
+/**
+ * **Jede schmale Zeile eines eigenen Eintrags ist ein Kern** (24.12.2026): Sie steht auf der Rolle genauso wie auf A4,
+ * also wird, was man auf ihr malt, auch dort gespeichert. Zwischen zwei Teilen derselben Spalte gilt das ohnehin;
+ * steht sie vor oder nach einem Spaltenwechsel, läge sie in einer Lücke. Hinter dem letzten Teil gehört ihr auch der
+ * freie Platz darunter (#626) – der des letzten Teils endet dann über ihr, sonst hätte eine Stelle der Rolle zwei Ziele.
+ */
+function eigeneAlsKerne(alle: Streifen[], { a4, rolle }: Abbildung): Streifen[] {
+  let liste = alle;
+  (a4.eigene ?? []).forEach((e, n) => {
+    const r = rolle.eigene?.[n];
+    const mitte = (e.y0 + e.y1) / 2;
+    const st = liste.find(
+      ({ seite, quelle: q }) =>
+        seite === e.seite && e.x >= q.x && e.x < q.x + q.w && mitte >= q.y && mitte < q.y + q.h,
+    );
+    if (!r || !st) return;
+    if (st.art === 'kern') return;
+    const [davor, rest] = teilen(st, e.y0 - st.quelle.y);
+    const [zeile, danach] = teilen(rest!, e.y1 - e.y0);
+    const neu: (Streifen | null)[] = [
+      davor,
+      { ...zeile!, ziel: { x: st.ziel.x, y: r.y0 }, art: 'kern' },
+      danach &&
+        (e.amEnde ? { ...danach, ziel: { x: st.ziel.x, y: r.y1 }, art: 'kern' as const } : danach),
+    ];
+    liste = liste
+      .flatMap((s): (Streifen | null)[] => {
+        if (s === st) return neu;
+        if (s.art !== 'kern' || s.ziel.y >= r.y0 || s.ziel.y + s.quelle.h <= r.y0) return [s];
+        const [oben, unten] = teilen(s, r.y0 - s.ziel.y);
+        return [oben, unten && { ...unten, art: 'luecke' }];
+      })
+      .filter((s): s is Streifen => s !== null);
+  });
+  return liste;
 }
 
 /** Ein Punkt einer A4-Seite (mm) auf der Rolle (mm) – über den Streifen, in dem er liegt. */

@@ -775,6 +775,16 @@ export function generateChordPdf(
       d.text(t.text, x, y + eigenH / 2 + eigenPt * PT_TO_MM * 0.35);
       // Eine ganze Zeile fürs Pedal (sonst liefe es darüber hinweg) – aber kein Stück und keine Strich-Zeile.
       zeileMerken(y, y + eigenH);
+      // Wo sie steht, braucht `streifen()`: Nach einem Spaltenwechsel läge sie sonst in einer Lücke, und was man auf der
+      // Rolle darauf malt, hätte auf A4 kein Ziel.
+      if (protokoll)
+        (protokoll.eigene ??= []).push({
+          seite: pageNo,
+          x: x + colW / 2,
+          y0: y,
+          y1: y + eigenH + sectionGap,
+          amEnde: vor === imFlow.teile.length,
+        });
       y += eigenH + sectionGap;
     }
   }

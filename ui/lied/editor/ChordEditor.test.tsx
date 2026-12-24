@@ -244,6 +244,22 @@ describe('ChordEditor – Ablauf und Weiterschalt-Punkt', () => {
       'nicht im Text',
     );
   });
+
+  it('ein eigener Eintrag, der noch im Feld steht, sperrt Speichern – eingeklappt oder hinzugefügt nicht mehr', () => {
+    zeige({ initialText: '{comment: Vers}\nA', mitVersionsname: false });
+    const ablauf = ablaufOeffnen();
+    const speichern = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' }).disabled;
+    expect(speichern()).toBe(false);
+    fireEvent.click(within(ablauf).getByRole('button', { name: 'Eigener Eintrag …' }));
+    expect(speichern()).toBe(true);
+    fireEvent.click(within(ablauf).getByRole('button', { name: 'Fertig' }));
+    expect(speichern()).toBe(false);
+    fireEvent.click(within(ablauf).getByRole('button', { name: 'Bearbeiten' }));
+    expect(speichern()).toBe(true);
+    fireEvent.click(within(ablauf).getByRole('button', { name: 'Hinzufügen' }));
+    expect(speichern()).toBe(false);
+  });
 });
 
 /** Akkorde einfügen (Lied-Editor L5, 22.10.2026): Leiste und „Anderer Akkord“ setzen `[…]` an den Cursor. */

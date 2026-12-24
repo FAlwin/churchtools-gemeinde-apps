@@ -839,6 +839,7 @@ seiner Stelle. Im Blatt selbst steht es nur, wenn der Schalter **„Eigene Eintr
    ziehen → speichern.
 2. **Eigener Eintrag …** und den Namen eines Teils eintippen (z. B. „Chorus“ oder „C“) → das Feld sagt, für welchen Teil
    das steht, **Hinzufügen** ist gesperrt. Ein Komma im Namen wird beim Hinzufügen zum Leerzeichen.
+   Solange das Feld offen ist, ist **Speichern** gesperrt (**Doch nicht** schließt es ohne Eintrag).
 3. Kopf des Blatts mit **Mit Ablaufhinweis**: „Zwischenspiel“ steht schräg an seiner Stelle – auch mit **Kürzel** und
    **Groß**. Der Liedtext darunter ist **nicht** verrutscht, deine Anmerkungen sitzen wie vorher.
 4. Lied-Menü: In der Kürzel-Leiste ist der eigene Eintrag schräg und gestrichelt. Bei **Scrollen** springt ein Tipp auf

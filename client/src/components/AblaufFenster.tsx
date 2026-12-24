@@ -57,10 +57,12 @@ export function AblaufFenster({
   const [text, setText] = useState(gespeichert);
   const [name, setName] = useState('');
   const [speichert, setSpeichert] = useState(false);
+  /** Steht noch ein eigener Eintrag im Feld? Dann erst hinzufügen oder verwerfen – sonst ginge er beim Speichern still verloren. */
+  const [feldOffen, setFeldOffen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
   const geaendert = text !== gespeichert;
-  const bereit = !speichert && geaendert && (!isOriginal || name.trim() !== '');
+  const bereit = !speichert && !feldOffen && geaendert && (!isOriginal || name.trim() !== '');
 
   function setzen(eintraege: string[]) {
     const a = flowSetzen(text, eintraege);
@@ -91,7 +93,7 @@ export function AblaufFenster({
       zurueck={zurueck}
       beschaeftigt={speichert}
       // Ein Tipp daneben soll keinen umgestellten Ablauf verwerfen.
-      onHintergrund={geaendert ? () => undefined : onClose}
+      onHintergrund={geaendert || feldOffen ? () => undefined : onClose}
       knoepfe={
         <FensterKnopf disabled={!bereit} onClick={() => void speichern()}>
           {speichert ? 'Wird gespeichert …' : isOriginal ? 'Als Version speichern' : 'Speichern'}
@@ -103,7 +105,7 @@ export function AblaufFenster({
           {fehler}
         </div>
       )}
-      <AblaufKarte text={text} setzen={setzen} immerOffen />
+      <AblaufKarte text={text} setzen={setzen} immerOffen onEingabe={setFeldOffen} />
       {isOriginal && (
         <form
           className={`${feld.field} ${styles.name}`}

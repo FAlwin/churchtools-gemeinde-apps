@@ -231,6 +231,86 @@ describe('Schalter an: schmale Zeile an ihrer Stelle', () => {
     }
   });
 
+  for (const cols of [1, 2] as const)
+    it(`am Ende allein auf neuer Seite oder Spalte (${cols} Spalte(n)): nichts geht verloren`, () => {
+      let allein = 0;
+      for (let zeilen = 4; zeilen < 34; zeilen++) {
+        const s = lied('Vers 1, Chorus, Vers 2, Stille, Gebet', zeilen);
+        const opts = { ...AN, cols };
+        const plan = satzplaene(s, opts);
+        const [z] = schmaleZeilen(s, opts, 'Stille');
+        const spalte = z.x > PAGE_W / 2 ? 1 : 0;
+        // Steht dort kein einziger Teil? Genau dieser Fall soll vorkommen.
+        if (plan.a4.stuecke.some((t) => t.seite === z.seite && t.spalte === spalte)) continue;
+        allein += 1;
+        // Notiz an der Zeile: bleibt in ihrem Satz, wo sie ist.
+        const anker = textZuAnker(plan.a4, z.seite, z.x / PAGE_W, z.y / PAGE_H, 'L')!;
+        const [zurueck] = ankerZuText(plan.a4, anker);
+        expect(zurueck.seite).toBe(z.seite);
+        expect(zurueck.fy * PAGE_H).toBeCloseTo(z.y, 3);
+        expect(a4NachRolle(streifen(plan), z.seite, z.x, z.y)).not.toBeNull();
+        // Auf der Rolle Gemaltes hat an beiden Zeilen genau ein Ziel auf A4.
+        for (const name of ['Stille', 'Gebet']) {
+          const [r] = schmaleZeilen(s, { ...opts, rolle: true }, name);
+          const ziele = streifen(plan).filter(
+            (k) => k.art === 'kern' && r.y >= k.ziel.y && r.y < k.ziel.y + k.quelle.h,
+          );
+          expect(ziele, `${name}, ${zeilen} Zeilen`).toHaveLength(1);
+        }
+      }
+      expect(allein).toBeGreaterThan(0);
+    }, 20_000);
+
+  for (const cols of [1, 2] as const)
+    it(`an jedem Umbruch (${cols} Spalte(n)): auf der Zeile Gemaltes hat genau ein Ziel – die Zeile auf A4`, () => {
+      const FLOWS = [
+        'Vers 1, Zwischenspiel, Chorus, Stille, Gebet, Vers 2',
+        'Vorspiel, Vers 1, Chorus, Vers 2, Stille, Gebet, Segen',
+      ];
+      let anLuecke = 0;
+      for (const flow of FLOWS)
+        for (let zeilen = 3; zeilen < 34; zeilen += 2) {
+          const plan = satzplaene(lied(flow, zeilen), { ...AN, cols });
+          const alle = streifen(plan);
+          const kerne = alle.filter((k) => k.art === 'kern' && k.quelle.h > 0);
+          plan.a4.eigene!.forEach((e, n) => {
+            const r = plan.rolle.eigene![n];
+            const m = (r.y1 - r.y0) / 2;
+            const ziele = kerne.filter(
+              (k) => r.y0 + m >= k.ziel.y && r.y0 + m < k.ziel.y + k.quelle.h,
+            );
+            expect(ziele, `${flow}, ${zeilen} Zeilen, Eintrag ${n}`).toHaveLength(1);
+            expect(ziele[0].seite).toBe(e.seite);
+            expect(ziele[0].quelle.y + (r.y0 + m - ziele[0].ziel.y)).toBeCloseTo(e.y0 + m, 3);
+            const davor = plan.a4.stuecke.filter((s) => s.seite === e.seite && s.y1 < e.y0);
+            if (davor.length === 0 && n > 0) anLuecke += 1;
+          });
+          // Unter dem Lied ist Platz zum Schreiben (#626) – auch, wenn es mit eigenen Einträgen endet.
+          const ende = Math.max(
+            ...plan.rolle.stuecke.map((s) => s.y1),
+            ...plan.rolle.eigene!.map((e) => e.y1),
+          );
+          expect(kerne.some((k) => ende + 3 >= k.ziel.y && ende + 3 < k.ziel.y + k.quelle.h)).toBe(
+            true,
+          );
+          // Kerne überschneiden sich auf der Rolle nie, und jede Stelle einer A4-Seite liegt in genau einem Streifen.
+          for (let y = 0.5; y < plan.rolle.hoehe; y += 2)
+            expect(
+              kerne.filter((k) => y >= k.ziel.y && y < k.ziel.y + k.quelle.h).length,
+            ).toBeLessThanOrEqual(1);
+          for (let seite = 0; seite < plan.a4.seiten; seite++)
+            for (let y = 0.5; y < PAGE_H; y += 9)
+              for (const x of [30, 150])
+                expect(
+                  alle.filter(
+                    ({ seite: s, quelle: q }) =>
+                      s === seite && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h,
+                  ),
+                ).toHaveLength(1);
+        }
+      expect(anLuecke).toBeGreaterThan(0);
+    }, 20_000);
+
   it('lange Namen werden kleiner oder gekürzt, nie breiter als die Spalte', () => {
     const name = 'Lange gemeinsame Gebetszeit mit der ganzen Gemeinde und Musik im Hintergrund';
     const s = lied(`Vers 1, ${name}, Chorus`);

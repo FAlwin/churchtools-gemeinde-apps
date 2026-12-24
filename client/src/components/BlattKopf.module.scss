@@ -273,3 +273,14 @@
   align-self: center;
   color: var(--text3);
 }
+
+// Metronom samt Schlag-Punkt im Tempo-Knopf.
+.tempoSymbol {
+  display: inline-flex;
+  align-items: center;
+}
+
+// „Sichtbarer Puls“: Der ganze Knopf leuchtet auf dem Schlag mit.
+button:has([data-leuchtet]) {
+  background: var(--blue-soft);
+}

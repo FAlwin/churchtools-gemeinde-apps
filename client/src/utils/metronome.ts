@@ -13,8 +13,14 @@
 /** Ohne brauchbare Angabe wird im Viervierteltakt gezählt – die mit Abstand häufigste Taktart. */
 export const DEFAULT_BEATS_PER_BAR = 4;
 
-/** So viele Takte wird eingezählt. Zwei sind die gängige Ansage („und eins, zwei, drei, vier"). */
-export const COUNT_IN_BARS = 2;
+/** Wählbare Längen des Vorzählers in Takten; 0 = „Aus“. */
+export const VORZAEHLER_TAKTE = [0, 1, 2] as const;
+/** Vorgabe: zwei Takte sind die gängige Ansage („und eins, zwei, drei, vier"). */
+export const VORZAEHLER_VORGABE = 2;
+
+/** Leise Zwischenklicks zwischen den gezählten Schlägen (K2). */
+export const UNTERTEILUNGEN = ['schlag', 'achtel', 'triolen', 'sechzehntel'] as const;
+export type Unterteilung = (typeof UNTERTEILUNGEN)[number];
 
 /**
  * Taktart-Angabe in Zähler und Nenner zerlegen; `null`, wenn sie fehlt oder Unsinn ist.
@@ -169,8 +175,8 @@ export function gespeichertesTempo(
  * zählt zwei Takte à zwei ein und nicht à sechs. Die Umrechnung passiert einmal weiter oben, damit
  * sie nicht in jeder Funktion erneut stattfindet.
  */
-export function countInBeats(schlaegeProTakt: number): number {
-  return COUNT_IN_BARS * schlaegeProTakt;
+export function countInBeats(schlaegeProTakt: number, takte: number): number {
+  return takte * schlaegeProTakt;
 }
 
 /**
@@ -228,9 +234,33 @@ export function countInDone(
   beatIndex: number,
   schlaegeProTakt: number,
   modus: 'einzaehlen' | 'dauerhaft',
+  takte: number,
   startIndex = 0,
 ): boolean {
-  return modus === 'einzaehlen' && beatIndex - startIndex >= countInBeats(schlaegeProTakt);
+  return modus === 'einzaehlen' && beatIndex - startIndex >= countInBeats(schlaegeProTakt, takte);
+}
+
+/**
+ * Wie viele Klicks liegen in EINEM gezählten Schlag? `null` = in dieser Taktart und Zählweise nicht möglich.
+ *
+ * Ein gezählter Schlag ist `zaehlweise` Grundschläge lang, ein Grundschlag ein 1/Nenner. Achtel sind also
+ * `zaehlweise · 8 / Nenner` je Schlag, Sechzehntel doppelt so viele, Triolen (Achteltriolen) `zaehlweise · 12 / Nenner`.
+ * Möglich ist nur eine ganze Zahl ab 2 – bei 1 klänge es wie „Schlag“, bei 1,5 fiele kein Zwischenklick auf den Schlag.
+ * In zusammengesetzten Takten (6/8 & Co.) gibt es keine Triolen: Dort sind die Achtel schon die Dreiergruppe.
+ */
+export function klicksJeSchlag(
+  art: Unterteilung,
+  timeSig: string | null | undefined,
+  zaehlweise: number,
+): number | null {
+  if (art === 'schlag') return 1;
+  if (art === 'triolen' && istZusammengesetzt(timeSig)) return null;
+  const nenner = taktartTeile(timeSig)?.nenner || 4;
+  const je = { achtel: 8, triolen: 12, sechzehntel: 16 }[art];
+  // Eine Zählweise, die nicht aufgeht, rechnet wie in `gezaehlteSchlaegeProTakt`: beim Grundschlag.
+  const z = zaehlweise >= 1 && beatsPerBar(timeSig) % zaehlweise === 0 ? zaehlweise : 1;
+  const anzahl = (z * je) / nenner;
+  return Number.isInteger(anzahl) && anzahl >= 2 ? anzahl : null;
 }
 
 /**
@@ -249,17 +279,55 @@ export interface TaktRaster {
   klickTempo: number | null;
   /** Länge des Takts in gezählten Schlägen – bestimmt, wo die Eins sitzt. */
   schlaegeProTakt: number;
+  /** Die geltende Unterteilung: die gewählte, außer sie geht hier nicht auf – dann „schlag“. */
+  unterteilung: Unterteilung;
+  /** Klicks je gezähltem Schlag (1 = ohne Zwischenklicks). */
+  klicksProSchlag: number;
 }
 
 export function taktRaster(
   bpm: number | null,
   timeSig: string | null | undefined,
   gewaehlteZaehlweise: number | null,
+  gewaehlteUnterteilung: Unterteilung | null = null,
 ): TaktRaster {
   const zaehlweise = wirksameZaehlweise(gewaehlteZaehlweise, timeSig);
+  const moeglich =
+    gewaehlteUnterteilung === null
+      ? null
+      : klicksJeSchlag(gewaehlteUnterteilung, timeSig, zaehlweise);
   return {
+    unterteilung: moeglich === null ? 'schlag' : gewaehlteUnterteilung!,
+    klicksProSchlag: moeglich ?? 1,
     zaehlweise,
     klickTempo: gezaehltesTempo(bpm, zaehlweise, timeSig),
     schlaegeProTakt: gezaehlteSchlaegeProTakt(timeSig, zaehlweise),
   };
+}
+
+/**
+ * **Betonung je gezähltem Schlag** (K3): 2 betont, 1 normal, 0 stumm. Gemerkt je Lied-Version; passt die Länge nicht
+ * zur Zählweise, gilt die Vorgabe. Der Vorzähler zählt immer hörbar durch.
+ */
+export type Betonung = 0 | 1 | 2;
+
+/** Vorgabe: die Eins betont, alles andere normal. Passt das Muster nicht zur Taktlänge, gilt ebenfalls die Vorgabe. */
+export function betonungenFuer(muster: readonly Betonung[] | null, schlaege: number): Betonung[] {
+  if (muster && muster.length === schlaege) return [...muster];
+  return Array.from({ length: schlaege }, (_, i) => (i === 0 ? 2 : 1));
+}
+
+/** Gespeicherte Form: eine Ziffer je Schlag („2110“). Die Vorgabe wird nicht gespeichert (`null`). */
+export function betonungenText(muster: readonly Betonung[]): string | null {
+  const text = muster.join('');
+  return text === betonungenFuer(null, muster.length).join('') ? null : text;
+}
+
+export function betonungenLesen(text: string | null): Betonung[] | null {
+  return text && /^[012]{1,32}$/.test(text) ? [...text].map((z) => Number(z) as Betonung) : null;
+}
+
+/** Ein Tipp auf den Schlag: betont → normal → stumm → betont. */
+export function naechsteBetonung(b: Betonung): Betonung {
+  return b === 2 ? 1 : b === 1 ? 0 : 2;
 }

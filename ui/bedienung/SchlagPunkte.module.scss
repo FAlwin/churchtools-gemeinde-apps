@@ -1,0 +1,35 @@
+.punkte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.punkt {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: var(--ui);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.betont {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface2);
+}
+
+.stumm {
+  border-style: dashed;
+  color: var(--text3);
+  text-decoration: line-through;
+}
+
+.jetzt {
+  box-shadow: 0 0 0 4px var(--blue);
+}

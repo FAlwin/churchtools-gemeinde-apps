@@ -1,0 +1,110 @@
+// Aufbau des Klick-Fensters wie im Entwurf: links das Rad, rechts die Regler; passt beides nicht nebeneinander
+// (Handy hochkant), stehen sie untereinander.
+.spalten {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 28px;
+  row-gap: 6px;
+  padding: 0 4px;
+}
+
+.radSpalte {
+  flex: 1 0 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.regler {
+  flex: 3 1 260px;
+  min-width: 0;
+}
+
+.radSpalte,
+.regler {
+  --rad: 240px;
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+  .radSpalte {
+    --rad: 180px;
+    flex-basis: 200px;
+  }
+}
+
+// Die große Zahl in der Radmitte ist zugleich das Eingabefeld.
+.zahl {
+  width: 108px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-ctrl);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--ui);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+
+  &::placeholder {
+    color: var(--text3);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+}
+
+.bpm {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+// Feste Höhe: Die Meldung kommt und geht, das Fenster darf dabei nicht springen.
+.meldung {
+  height: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text2);
+}
+
+.tasten {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+.rate {
+  font-size: 12px;
+  text-align: center;
+  color: var(--text3);
+}
+
+.zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+
+  > :first-child {
+    padding: 0;
+  }
+}
+
+.anAus {
+  width: 134px;
+  flex: none;
+}
+
+.laut {
+  width: 100%;
+  height: 32px;
+  touch-action: none;
+  accent-color: var(--blue);
+}

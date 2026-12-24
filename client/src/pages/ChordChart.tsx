@@ -12,6 +12,8 @@ import { useTempoSteuerung } from '../hooks/useTempoSteuerung';
 import { useLokaleUmzuege } from '../hooks/useLokaleUmzuege';
 import { useWerkzeugSteuerung } from '../hooks/useWerkzeugSteuerung';
 import { TempoMenu } from '../components/TempoMenu';
+import { BlattBlitz, Zaehlbild } from '../components/KlickAnzeigen';
+import { setVorzaehlTakte } from '../utils/vorzaehler';
 import { ImportPreviewBar, ViewingBanner } from '../components/ChartTeamNotesBars';
 import { Icon } from '@ui/icons/icons';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -584,8 +586,19 @@ export function ChordChart({
     wirksamesTempo,
     klickTempo,
     schlaegeProTakt,
+    unterteilung,
+    vorzaehler,
     taktStart,
     tempoAktiv,
+    betonungen,
+    folgt,
+    setFolgt,
+    blitz,
+    setBlitz,
+    ton,
+    setTon,
+    lautstaerke,
+    setLautstaerke,
   } = useTempoSteuerung(song, set);
 
   // Anmerkungs-/Zoom-Schlüssel je Strom-Seite – in `useSeitenSchluessel`.
@@ -783,8 +796,22 @@ export function ChordChart({
             timeSig={song.timeSig}
             zaehlweise={set.zaehlweise}
             onZaehlweise={(z) => updateSetting(song.id, { zaehlweise: z })}
+            unterteilung={unterteilung}
+            onUnterteilung={(u) => updateSetting(song.id, { unterteilung: u })}
+            vorzaehler={vorzaehler}
+            onVorzaehler={setVorzaehlTakte}
             puls={bpmPulse}
             onPuls={setBpmPulse}
+            betonungen={betonungen}
+            onBetonungen={(muster) => updateSetting(song.id, { betonung: muster })}
+            blitz={blitz}
+            onBlitz={setBlitz}
+            folgt={folgt}
+            onFolgt={setFolgt}
+            ton={ton}
+            onTon={setTon}
+            lautstaerke={lautstaerke}
+            onLautstaerke={setLautstaerke}
             klick={klickModus}
             onKlick={setKlickModus}
             darfSpeichern={canEditTempo}
@@ -870,6 +897,8 @@ export function ChordChart({
           data-blatt={(pages.length > 0 ? seitenDunkel : blattDunkel) ? 'dunkel' : undefined}
           data-seiten-stand={seitenStand}
         >
+          {blitz && <BlattBlitz />}
+          <Zaehlbild />
           {songs.length > 0 && scrollModus ? (
             <ScrollDeck
               onFremdUnlesbar={inIhrLayout}

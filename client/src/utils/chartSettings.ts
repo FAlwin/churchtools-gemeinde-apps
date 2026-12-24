@@ -1,5 +1,11 @@
 import type { SetlistSong } from '@shared/types/index';
-import { ZAEHLWEISEN } from './metronome';
+import {
+  betonungenLesen,
+  UNTERTEILUNGEN,
+  ZAEHLWEISEN,
+  type Betonung,
+  type Unterteilung,
+} from './metronome';
 import {
   lsVersion,
   lsSong,
@@ -41,6 +47,13 @@ export interface SongSettings {
    */
   zaehlweise: number | null;
   /**
+   * Leise Zwischenklicks des Metronoms (K2), `null` = nur die Schläge. Persönlich wie die Zählweise. Ob sie in der
+   * Taktart aufgeht, entscheidet `taktRaster` – gespeichert bleibt die Wahl auch dann.
+   */
+  unterteilung: Unterteilung | null;
+  /** Betonung je gezähltem Schlag (K3), `null` = Vorgabe. */
+  betonung: Betonung[] | null;
+  /**
    * Größen und Farben je Textart (OS4): der Wert dieser Version, darunter „Alle Lieder“ (nur fürs eigene Konto –
    * beim Ansehen fremder Notizen nur deren Wert des Lieds). Gelesen fürs Blatt in `pdfOptionsForSong`.
    */
@@ -59,6 +72,8 @@ export const DEFAULT_SETTINGS: SongSettings = {
   secShift: {},
   arrangementId: null,
   zaehlweise: null,
+  unterteilung: null,
+  betonung: null,
   stil: {},
   versionKey: 'original',
   viewSource: 'chords',
@@ -134,6 +149,8 @@ function buildSettings(
     zaehlweise: ZAEHLWEISEN.includes(intOr(get('zaehl'), 0) as 1 | 2 | 3)
       ? intOr(get('zaehl'), 0)
       : null,
+    unterteilung: UNTERTEILUNGEN.find((u) => u === get('unter')) ?? null,
+    betonung: betonungenLesen(get('beton')),
     stil: stilVerschmelzen(stilWerteAusText(get('stil')), stilVorgabe),
     versionKey,
   };

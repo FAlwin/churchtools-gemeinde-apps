@@ -188,6 +188,9 @@ ChurchTools-Weboberfläche):
   Rechner nicht nebeneinander (drei lange Knöpfe), stehen sie ebenso untereinander – die Zeile misst sich selbst
   (`useKnopfZeile`, F3 #726).
 - **Fenster sind immer Modale – und liegen immer ganz oben** (Alwin, 20.11.2026: „alles mit Modalen machen und nicht mit Drawer“; am iPhone lag das schwebende Plus über „Zeitraum eintragen“). Es gibt **kein Blatt von unten** mehr: Auswahlen („⋯“, „Matrix ⌄“, „Neu ⌄“) öffnen am Handy ein `AuswahlFenster`, also ein `Sheet`. `Sheet` und `ConfirmDialog` zeichnen sich über **`FensterEbene`** (`ui/fenster/FensterEbene.tsx`) als Kind direkt unter `#root` – nicht dort, wo die Seite sie aufruft: Jeder Kasten darüber mit `z-index`, `transform`, `opacity` oder `filter` (die klebende Leiste in „Wann kann ich?“ hatte `position: sticky; z-index: 2`) macht einen eigenen Stapel auf und sperrt das Fenster samt seiner 100 darin ein. Die Zahlen stehen als `--ebene-fenster` & Co. in `_variables.scss`; Wächter `ui/design/ebeneFenster.test.ts` und `ui/fenster/FensterEbene.test.tsx`. Ein neues Fenster ist ein `Sheet` – nie ein eigenes `position: fixed` mit `--scrim`.
+  **Eine Ausnahme (Alwin, 23.12.2026): das Klick-Fenster im Liedblatt** (und später „Anhören“). Es hängt wie in
+  Music Stand mit einem Zeiger unter seinem Kopfknopf und ist am Handy so breit wie der Kopf – man stellt ein und
+  sieht dabei das Blatt. Baustein: `client/src/components/WerkzeugFenster.tsx`; andere Fenster bleiben Modale.
 - **`Sheet` mit `knoepfe`** bekommt diesen Aufbau; Kopf und Fuß stehen, der Inhalt dazwischen scrollt (die _eine_
   Scrollfläche des Fensters). Umgezogen wurde App für App (Dienstplaner F2, Musik-App F3, Anmeldungen F4,
   Organigramm und Protokolle F5); seit F5 hat **jedes** Fenster `knoepfe`. Der Test `ui/fenster/fensterAufbau.test.ts`

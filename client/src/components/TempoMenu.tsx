@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { MAX_BPM, MIN_BPM, isPulsable } from '../utils/bpmPulse';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MAX_BPM, MIN_BPM } from '../utils/bpmPulse';
 import { tempoAusTipps } from '../utils/tapTempo';
 import {
   gezaehlteSchlaegeProTakt,
@@ -10,85 +10,64 @@ import {
   naechsteBetonung,
   type Betonung,
   UNTERTEILUNGEN,
-  VORZAEHLER_TAKTE,
   type Unterteilung,
   wirksameZaehlweise,
 } from '../utils/metronome';
+import {
+  EINZAEHL_TAKTE,
+  einzaehlKurz,
+  einzaehlLaenge,
+  einzaehlSatz,
+  type EinzaehlTakte,
+  mitSignal,
+  type Signal,
+  signalUmschalten,
+  startText,
+} from '../utils/klickLauf';
+import type { TempoSteuerung } from '../hooks/useTempoSteuerung';
+import { useSchlag } from '../hooks/useSchlag';
 import { Segment } from '@ui/bedienung/Segment';
 import { Drehrad } from '@ui/bedienung/Drehrad';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
+import { SchalterKnopf } from '@ui/bedienung/SchalterKnopf';
 import { SchlagPunkte } from '@ui/bedienung/SchlagPunkte';
-import { NotenZeichen } from './NotenZeichen';
-import { useSchlag } from '../hooks/useSchlag';
-import eigene from './TempoMenu.module.scss';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { Icon } from '@ui/icons/icons';
-import type { KlickModus } from '../hooks/useMetronome';
+import { NotenZeichen } from './NotenZeichen';
 import { WerkzeugFenster } from './WerkzeugFenster';
-import styles from '../pages/ChordChart.module.scss';
+import styles from './TempoMenu.module.scss';
 
 /**
- * Das Tempo-Menü hinter dem Metronom – alles rund ums Tempo an EINER Stelle.
+ * **Das Klick-Fenster hinter dem Metronom** (Entwurf 4, 24.12.2026): eine schmale Spalte, EIN Startknopf, Seltenes auf
+ * zwei Unterseiten.
  *
- * **Ein Wert, vier Wege.** Oben steht genau EIN Tempo. Es beginnt bei dem, was in ChurchTools
- * hinterlegt ist, und lässt sich per −/+, per Texteingabe und per Antippen ändern. Vorher standen
- * hier zwei Zahlen nebeneinander (die des Lieds und die angetippte), und es war nicht zu erkennen,
- * welche gerade gilt. Jetzt gilt immer die eine – Puls und Klick laufen mit ihr, sodass man ein
- * angetipptes Tempo erst **hört** und dann speichert.
+ * **Ein Tempo, vier Wege:** Rad, −/+, Eintippen und „Tippen“ ändern dieselbe Zahl; der laufende Takt zieht mit. So hört
+ * oder sieht man ein Tempo erst und speichert es dann.
  *
- * **Die Trennlinie im Menü ist inhaltlich, nicht optisch:** Oberhalb steht, was nur MIR gehört
- * (Puls und Klick, nichts wird gespeichert). Unterhalb der Speichern-Knopf – der gilt für ALLE, die
- * das Lied öffnen. Deshalb ist er als einziger deutlich markiert.
- *
- * **Der Rahmen ist fest.** Breite fix, Hinweiszeile und Speichern-Knopf sind IMMER da (nur
- * abgeblendet, wenn nichts zu speichern ist). Vorher wuchs das Menü beim Antippen in beide
- * Richtungen und sprang unter dem Finger weg – gemeldet mit zwei Bildschirmfotos.
+ * **Speichern gilt für alle, alles andere nur hier.** Darum erscheinen „Zurücksetzen“ und „… in ChurchTools speichern“
+ * nur, wenn das Tempo vom Lied abweicht – ganz unten, damit darüber nichts unter dem Finger wegspringt.
  */
 interface TempoMenuProps {
+  steuerung: TempoSteuerung;
   /** Tempo, das in ChurchTools steht. Maßstab dafür, ob etwas abweicht. */
   liedTempo: number | null;
-  /** Eingestelltes Tempo. `null` heißt „wie im Lied". Damit laufen Puls und Klick. */
-  wert: number | null;
-  onWert: (bpm: number | null) => void;
   /** Taktart des Lieds – bestimmt Vorschlag und mögliche Zählweisen. */
   timeSig: string | null;
   /** Gewählte Zählweise, `null` = aus der Taktart abgeleitet. */
   zaehlweise: number | null;
   onZaehlweise: (z: number | null) => void;
-  /** Die GELTENDE Unterteilung (K2) – was nicht aufgeht, steht hier schon als „schlag“. */
-  unterteilung: Unterteilung;
   onUnterteilung: (u: Unterteilung | null) => void;
-  /** Betonung je gezähltem Schlag (K3). */
-  betonungen: Betonung[];
   onBetonungen: (muster: Betonung[]) => void;
-  /** Blitz am Blattrand (K4). */
-  blitz: boolean;
-  onBlitz: (an: boolean) => void;
-  /** Ton an – aus heißt: Der Klick läuft, man sieht ihn nur. */
-  ton: boolean;
-  onTon: (an: boolean) => void;
-  /** Lautstärke in Prozent. */
-  lautstaerke: number;
-  onLautstaerke: (prozent: number) => void;
-  /** Takte des Vorzählers (0 = aus) – gilt für alle Lieder dieses Kontos. */
-  vorzaehler: number;
-  onVorzaehler: (takte: number) => void;
-  /** Läuft der sichtbare Puls? */
-  puls: boolean;
-  onPuls: (an: boolean) => void;
-  klick: KlickModus;
-  onKlick: (modus: KlickModus) => void;
   /** Darf der Nutzer das Tempo in ChurchTools ändern? (gleiche Regel wie beim Bearbeiten) */
   darfSpeichern: boolean;
-  /** Speichert das eingestellte Tempo. Meldet, ob es geklappt hat. */
+  /** Speichert das eingestellte Tempo. Wirft, wenn es nicht geklappt hat. */
   onSpeichern: (tempo: number) => Promise<void>;
   onClose: () => void;
 }
 
 /**
- * Startwert für −/+, wenn weder im Lied noch im Menü ein Tempo steht.
- *
- * 120 ist der Voreinstellwert praktisch jedes Metronoms und liegt in der Mitte dessen, was in
- * Gottesdiensten vorkommt. Von dort sind es in beide Richtungen wenige Tipps – ein Startwert am
- * Rand des Bereichs (20 oder 300) wäre praktisch unbrauchbar.
+ * Startwert für Rad und −/+, wenn weder im Lied noch im Fenster ein Tempo steht: der Voreinstellwert praktisch jedes
+ * Metronoms, von dem aus es in beide Richtungen nur wenige Schritte sind.
  */
 const START_OHNE_TEMPO = 120;
 
@@ -99,44 +78,53 @@ const UNTERTEILUNG_NAME: Record<Unterteilung, string> = {
   sechzehntel: 'Sechzehntel',
 };
 
+const SIGNAL_ZEICHEN: { id: Signal; name: string; bild: ReactNode }[] = [
+  {
+    id: 'ton',
+    name: 'Ton',
+    bild: (
+      <>
+        <path d="M4 9v6h4l5 4V5L8 9z" />
+        <path d="M17 9a4 4 0 0 1 0 6" />
+      </>
+    ),
+  },
+  { id: 'puls', name: 'Puls', bild: <circle cx="12" cy="12" r="5" fill="currentColor" /> },
+  { id: 'rand', name: 'Rand', bild: <rect x="4" y="4" width="16" height="16" rx="2" /> },
+  { id: 'zahl', name: 'Zahl', bild: <path d="M9 8l4-3v14" /> },
+];
+
 /**
- * Auf den erlaubten Bereich begrenzen. Die Grenzen kommen aus `@shared/tempo`.
- *
- * Gedeckelt wird der Wert, der GESPEICHERT wird – der gefühlte Schlag –, nicht das gezählte Tempo:
- * Genau diese Zahl prüft auch der Server, und genau sie bekommen später andere zu sehen. Die Grenze
- * hängt so nicht von einer persönlichen Einstellung ab.
+ * Auf den erlaubten Bereich begrenzen (`@shared/tempo`). Gedeckelt wird der gefühlte Schlag, der gespeichert wird –
+ * genau diese Zahl prüft auch der Server –, nicht das gezählte Tempo.
  */
 function begrenzen(bpm: number): number {
   return Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(bpm)));
 }
 
 export function TempoMenu({
+  steuerung,
   liedTempo,
-  wert,
-  onWert,
   timeSig,
   zaehlweise,
   onZaehlweise,
-  unterteilung,
   onUnterteilung,
-  vorzaehler,
-  onVorzaehler,
-  betonungen,
   onBetonungen,
-  blitz,
-  onBlitz,
-  ton,
-  onTon,
-  lautstaerke,
-  onLautstaerke,
-  puls,
-  onPuls,
-  klick,
-  onKlick,
   darfSpeichern,
   onSpeichern,
   onClose,
 }: TempoMenuProps) {
+  const {
+    tempoWert: wert,
+    setTempoWert: onWert,
+    soLaeuft,
+    setSoLaeuft,
+    betonungen,
+    unterteilung,
+    laeuft,
+    spielbar,
+    lautstaerke,
+  } = steuerung;
   const gilt = wert ?? liedTempo;
   const abweichend = gilt !== null && gilt !== liedTempo;
 
@@ -152,10 +140,11 @@ export function TempoMenu({
   /** Erklärung, wenn eine eingetippte Zahl begrenzt wurde. */
   const [meldung, setMeldung] = useState('');
   const [imFeld, setImFeld] = useState(false);
+  const [seite, setSeite] = useState<'start' | 'einzaehlen' | 'takt'>('start');
   const schlag = useSchlag();
 
   // Eigener Zustand fürs Eingabefeld: Beim Tippen entstehen zwischendurch unfertige Eingaben („1",
-  // leer, „12"). Würde jede davon sofort nach oben gemeldet, spränge der Puls auf 1 und das Feld
+  // leer, „12"). Würde jede davon sofort nach oben gemeldet, spränge der Takt auf 1 und das Feld
   // ließe sich nicht leeren. Gemeldet wird erst, was im erlaubten Bereich liegt.
   const [eingabe, setEingabe] = useState(gilt === null ? '' : String(gilt));
   const zuletztGezeigt = useRef(gilt);
@@ -237,7 +226,7 @@ export function TempoMenu({
       tipps.current = [];
       onClose();
     } catch (e) {
-      // Der Fehler bleibt stehen und das Menü offen – das eingestellte Tempo ist Arbeit, die nicht
+      // Der Fehler bleibt stehen und das Fenster offen – das eingestellte Tempo ist Arbeit, die nicht
       // verloren gehen darf, nur weil ChurchTools kurz nicht wollte (#270).
       setFehler(e instanceof Error ? e.message : 'Speichern fehlgeschlagen.');
     } finally {
@@ -245,230 +234,238 @@ export function TempoMenu({
     }
   };
 
-  const laeuft = klick !== 'aus';
-  /** Starten schließt das Fenster – dann ist das Zählbild frei. Stoppen lässt es offen. */
-  const starten = (modus: KlickModus) => {
-    onKlick(modus);
-    if (modus !== 'aus') onClose();
+  /** Starten schließt das Fenster – dann ist das Blatt mit dem Zählbild frei. Stoppen lässt es offen. */
+  const startStopp = () => {
+    if (laeuft) return steuerung.stoppen();
+    steuerung.starten();
+    onClose();
   };
-  const tonMoeglich = isPulsable(gezaehlt);
 
-  /** Was unter der Trennlinie steht. Immer EINE Zeile, damit der Rahmen nicht springt. */
-  const hinweis = fehler
-    ? fehler
-    : gezaehlt !== null && !tonMoeglich
-      ? `Zu ${gezaehlt < MIN_BPM ? 'langsam' : 'schnell'} zum Klicken – andere Zählweise wählen`
-      : !darfSpeichern
-        ? 'Zum Ändern in ChurchTools fehlt dir die Berechtigung – der Wert gilt nur hier.'
-        : abweichend
-          ? 'Speichern setzt das Tempo in ChurchTools – für alle, die dieses Lied öffnen.'
-          : 'Puls und Klick laufen nur bei dir – in ChurchTools ändert sich nichts.';
+  /** Die Zeile unter dem Rad ist immer da – so springt nichts, wenn eine Meldung kommt oder geht. */
+  const unterDemRad =
+    meldung ||
+    (gezaehlt === null
+      ? 'Kein Tempo eingestellt'
+      : !spielbar
+        ? `Zu ${gezaehlt < MIN_BPM ? 'langsam' : 'schnell'} – unter „Takt & Klang“ andere Schläge je Takt wählen`
+        : '');
+
+  const unterseite = (titel: string, inhalt: ReactNode) => (
+    // `key`: Jede Seite beginnt oben – am Handy quer blieb sonst stehen, wohin man auf der vorigen gescrollt hatte.
+    <WerkzeugFenster key={seite} className={styles.tempoMenu} onClose={onClose}>
+      <div className={styles.unterkopf}>
+        <TextKnopf onClick={() => setSeite('start')} ariaLabel="Zurück">
+          <Icon name="chev-left" size={20} stroke={2.2} />
+        </TextKnopf>
+        {titel}
+      </div>
+      {inhalt}
+    </WerkzeugFenster>
+  );
+
+  if (seite === 'einzaehlen') {
+    const ohne = soLaeuft.takte === 0;
+    return unterseite(
+      'Einzählen',
+      <>
+        <div className={styles.titel}>Länge</div>
+        <Segment
+          ariaLabel="Länge"
+          className={styles.wahl}
+          value={String(soLaeuft.takte)}
+          onChange={(t) =>
+            setSoLaeuft(mitSignal({ ...soLaeuft, takte: Number(t) as EinzaehlTakte }))
+          }
+          options={EINZAEHL_TAKTE.map((t) => ({ value: String(t), label: einzaehlLaenge(t) }))}
+        />
+        <div className={styles.titel}>Nach dem Einzählen</div>
+        <Segment
+          ariaLabel="Nach dem Einzählen"
+          className={styles.wahl}
+          // Ohne Einzählen läuft der Takt gleich los – die gemerkte Wahl gilt wieder, sobald eingezählt wird.
+          value={ohne ? 'weiter' : soLaeuft.danach}
+          disabled={ohne ? ['stille', 'weiter'] : []}
+          onChange={(danach) => setSoLaeuft({ ...soLaeuft, danach })}
+          options={[
+            { value: 'stille', label: 'Stille' },
+            { value: 'weiter', label: 'Takt läuft weiter' },
+          ]}
+        />
+        <div className={styles.satz}>{einzaehlSatz(soLaeuft)}</div>
+      </>,
+    );
+  }
+
+  if (seite === 'takt') {
+    return unterseite(
+      'Takt & Klang',
+      <>
+        <div className={styles.titel}>Betonung (antippen)</div>
+        <SchlagPunkte
+          muster={betonungen}
+          jetzt={schlag?.imTakt ?? null}
+          onTipp={(i) =>
+            onBetonungen(betonungen.map((b, j) => (j === i ? naechsteBetonung(b) : b)))
+          }
+        />
+        {/* Auf den Knöpfen steht, was man ZÄHLT, nicht wie gruppiert wird. Was in der Taktart nicht aufgeht, bleibt
+            gesperrt stehen – mit Strich, sonst stünden im 4/4 zwei Knöpfe mit einer 4 da. */}
+        <div className={styles.titel}>Schläge je Takt</div>
+        <Segment
+          ariaLabel="Schläge je Takt"
+          className={styles.wahl}
+          value={zaehlweise === null ? 'auto' : String(zaehlweise)}
+          onChange={(v) => onZaehlweise(v === 'auto' ? null : Number(v))}
+          disabled={([1, 2, 3] as const).filter((z) => !moeglich.includes(z)).map(String)}
+          options={[
+            { value: 'auto', label: 'Auto' },
+            ...([1, 2, 3] as const).map((z) => ({
+              value: String(z),
+              label: moeglich.includes(z) ? gezaehlteSchlaegeProTakt(timeSig, z) : '–',
+              name: moeglich.includes(z)
+                ? `${gezaehlteSchlaegeProTakt(timeSig, z)} Schläge je Takt`
+                : 'in dieser Taktart nicht möglich',
+            })),
+          ]}
+        />
+        <div className={styles.titel}>Unterteilung</div>
+        <Segment
+          ariaLabel="Unterteilung"
+          className={styles.wahl}
+          value={unterteilung}
+          onChange={(u) => onUnterteilung(u === 'schlag' ? null : u)}
+          disabled={UNTERTEILUNGEN.filter((u) => klicksJeSchlag(u, timeSig, zw) === null)}
+          options={UNTERTEILUNGEN.map((u) => ({
+            value: u,
+            label: <NotenZeichen art={u} />,
+            name: UNTERTEILUNG_NAME[u],
+          }))}
+        />
+        <div className={styles.titel}>
+          <span>Lautstärke</span>
+          <span>{soLaeuft.ton ? `${lautstaerke} %` : 'Ton aus'}</span>
+        </div>
+        <input
+          className={styles.laut}
+          type="range"
+          min={0}
+          max={100}
+          value={lautstaerke}
+          aria-label="Lautstärke"
+          disabled={!soLaeuft.ton}
+          onChange={(e) => steuerung.setLautstaerke(Number(e.target.value))}
+        />
+      </>,
+    );
+  }
 
   return (
-    <WerkzeugFenster className={styles.tempoMenu} onClose={onClose}>
-      <div className={eigene.spalten}>
-        <div className={eigene.radSpalte}>
-          <div className={styles.menuLblRow}>
-            <span className={styles.menuLbl}>Tempo</span>
-            <button
-              className={styles.menuLink}
-              onClick={zuruecksetzen}
-              disabled={!abweichend}
-              title="Zurück auf das Tempo aus ChurchTools"
-            >
-              Zurücksetzen
-            </button>
-          </div>
-          <Drehrad
-            label="Tempo-Drehrad"
-            wert={gilt ?? START_OHNE_TEMPO}
-            min={MIN_BPM}
-            max={MAX_BPM}
-            onWert={setzen}
-          >
-            <input
-              className={eigene.zahl}
-              type="text"
-              inputMode="numeric"
-              enterKeyHint="done"
-              value={eingabe}
-              onChange={(e) => eingetippt(e.target.value)}
-              onFocus={feldBetreten}
-              onBlur={feldVerlassen}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-              aria-label={`Tempo in Schlägen je Minute (${MIN_BPM} bis ${MAX_BPM})`}
-              placeholder={imFeld && gilt !== null ? String(gilt) : '–'}
-            />
-            <span className={eigene.bpm}>bpm</span>
-          </Drehrad>
-          <div className={eigene.meldung} aria-live="polite">
-            {meldung}
-          </div>
-          <div className={eigene.tasten}>
-            <button
-              className={styles.iconBtn}
-              onClick={() => schritt(-1)}
-              aria-label="Tempo verringern"
-            >
-              <Icon name="minus" size={20} stroke={2.2} />
-            </button>
-            <button
-              className={styles.segBtn}
-              onClick={antippen}
-              aria-label="Tempo antippen – im Takt mittippen"
-              title="Im Takt mittippen"
-            >
-              <Icon name="tap" size={18} stroke={1.9} /> Antippen
-            </button>
-            <button
-              className={styles.iconBtn}
-              onClick={() => schritt(1)}
-              aria-label="Tempo erhöhen"
-            >
-              <Icon name="plus" size={20} stroke={2.2} />
-            </button>
-          </div>
-          {/* IMMER da – eine Zeile, die kommt und geht, ließe das Fenster springen. */}
-          <div className={eigene.rate}>
-            {gezaehlt === null
-              ? 'kein Tempo eingestellt'
-              : `klickt ${Math.round(gezaehlt)} ×/min${ton ? '' : ' · ohne Ton'}`}
-          </div>
-
-          {/* „Los“ klickt dauerhaft – mit Vorzähler erst eingezählt. „Nur einzählen“ endet in Stille. */}
-          <div className={styles.klickKnoepfe}>
-            <button
-              className={styles.menuGo}
-              onClick={() => starten(laeuft ? 'aus' : 'dauerhaft')}
-              disabled={!tonMoeglich && !laeuft}
-            >
-              <Icon name={laeuft ? 'pause' : 'play'} size={16} stroke={2} />
-              {laeuft ? 'Klick stoppen' : vorzaehler > 0 ? 'Einzählen & los' : 'Los'}
-            </button>
-            <button
-              className={`${styles.segBtn}${klick === 'einzaehlen' ? ' ' + styles.on : ''}`}
-              onClick={() => starten(klick === 'einzaehlen' ? 'aus' : 'einzaehlen')}
-              disabled={!tonMoeglich || vorzaehler === 0}
-              aria-pressed={klick === 'einzaehlen'}
-            >
-              Nur einzählen
-            </button>
-          </div>
-        </div>
-
-        <div className={eigene.regler}>
-          <div className={styles.menuLbl}>Schläge · Tipp: betont / normal / stumm</div>
-          <SchlagPunkte
-            muster={betonungen}
-            jetzt={schlag?.imTakt ?? null}
-            onTipp={(i) =>
-              onBetonungen(betonungen.map((b, j) => (j === i ? naechsteBetonung(b) : b)))
-            }
-          />
-
-          {/* Auf den Knöpfen steht, was man ZÄHLT (Schläge je Takt), nicht wie gruppiert wird. Angeboten wird nur,
-                was in der Taktart aufgeht; der Rest bleibt gesperrt stehen. */}
-          <div className={styles.menuLbl}>Schläge je Takt</div>
-          <Segment
-            ariaLabel="Schläge je Takt"
-            className={styles.klickWahl}
-            value={zaehlweise === null ? 'auto' : String(zaehlweise)}
-            onChange={(v) => onZaehlweise(v === 'auto' ? null : Number(v))}
-            disabled={([1, 2, 3] as const).filter((z) => !moeglich.includes(z)).map(String)}
-            options={[
-              { value: 'auto', label: 'Auto' },
-              // Ein Strich statt einer Zahl, wenn es nicht aufgeht: Im 4/4 fiele die Dreier-Wahl sonst auf denselben
-              // Wert wie die Einzel-Wahl zurück – zwei Knöpfe mit einer 4, einer davon gesperrt.
-              ...([1, 2, 3] as const).map((z) => ({
-                value: String(z),
-                label: moeglich.includes(z) ? gezaehlteSchlaegeProTakt(timeSig, z) : '–',
-                name: moeglich.includes(z)
-                  ? `${gezaehlteSchlaegeProTakt(timeSig, z)} Schläge je Takt`
-                  : 'in dieser Taktart nicht möglich',
-              })),
-            ]}
-          />
-          <div className={styles.menuLbl}>Unterteilung</div>
-          <Segment
-            ariaLabel="Unterteilung"
-            className={styles.klickWahl}
-            value={unterteilung}
-            onChange={(u) => onUnterteilung(u === 'schlag' ? null : u)}
-            disabled={UNTERTEILUNGEN.filter((u) => klicksJeSchlag(u, timeSig, zw) === null)}
-            options={UNTERTEILUNGEN.map((u) => ({
-              value: u,
-              label: <NotenZeichen art={u} />,
-              name: UNTERTEILUNG_NAME[u],
-            }))}
-          />
-          <div className={styles.menuLbl}>Vorzähler</div>
-          <Segment
-            ariaLabel="Vorzähler"
-            className={styles.klickWahl}
-            value={String(vorzaehler)}
-            onChange={(t) => onVorzaehler(Number(t))}
-            options={VORZAEHLER_TAKTE.map((t) => ({
-              value: String(t),
-              label: t === 0 ? 'Aus' : t === 1 ? '1 Takt' : '2 Takte',
-            }))}
-          />
-
-          {(
-            [
-              ['Blitz am Blattrand', blitz, onBlitz, false],
-              ['Sichtbarer Puls', puls, onPuls, !tonMoeglich],
-              ['Ton', ton, onTon, false],
-            ] as const
-          ).map(([name, an, setzeAn, gesperrt]) => (
-            <div key={name} className={eigene.zeile}>
-              <span className={styles.menuLbl}>{name}</span>
-              <Segment
-                ariaLabel={name}
-                className={eigene.anAus}
-                value={an ? 'an' : 'aus'}
-                onChange={(v) => setzeAn(v === 'an')}
-                disabled={gesperrt ? ['an'] : []}
-                options={[
-                  { value: 'aus', label: 'Aus' },
-                  { value: 'an', label: 'An' },
-                ]}
-              />
-            </div>
-          ))}
-
-          <div className={eigene.zeile}>
-            <span className={styles.menuLbl}>Lautstärke</span>
-            <span className={eigene.rate}>{ton ? `${lautstaerke} %` : 'Ton aus'}</span>
-          </div>
+    <WerkzeugFenster key="start" className={styles.tempoMenu} onClose={onClose}>
+      <div className={styles.radZeile}>
+        <button className={styles.rund} onClick={() => schritt(-1)} aria-label="Tempo verringern">
+          <Icon name="minus" size={20} stroke={2.2} />
+        </button>
+        <Drehrad
+          label="Tempo-Drehrad"
+          wert={gilt ?? START_OHNE_TEMPO}
+          min={MIN_BPM}
+          max={MAX_BPM}
+          onWert={setzen}
+        >
           <input
-            className={eigene.laut}
-            type="range"
-            min={0}
-            max={100}
-            value={lautstaerke}
-            aria-label="Lautstärke"
-            disabled={!ton}
-            onChange={(e) => onLautstaerke(Number(e.target.value))}
+            className={styles.zahl}
+            type="text"
+            inputMode="numeric"
+            enterKeyHint="done"
+            value={eingabe}
+            onChange={(e) => eingetippt(e.target.value)}
+            onFocus={feldBetreten}
+            onBlur={feldVerlassen}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            aria-label={`Tempo in Schlägen je Minute (${MIN_BPM} bis ${MAX_BPM})`}
+            placeholder={imFeld && gilt !== null ? String(gilt) : '–'}
           />
+          <button
+            className={styles.tippen}
+            onClick={antippen}
+            aria-label="Tippen – das Tempo im Takt antippen"
+          >
+            Tippen
+          </button>
+        </Drehrad>
+        <button className={styles.rund} onClick={() => schritt(1)} aria-label="Tempo erhöhen">
+          <Icon name="plus" size={20} stroke={2.2} />
+        </button>
+      </div>
+      <div className={styles.meldung} aria-live="polite">
+        {unterDemRad}
+      </div>
+      <button className={styles.start} onClick={startStopp} disabled={!spielbar && !laeuft}>
+        <Icon name={laeuft ? 'pause' : 'play'} size={16} stroke={2} />
+        {laeuft ? 'Stoppen' : startText(soLaeuft)}
+      </button>
+
+      <div className={styles.zeilen}>
+        <KlickZeile onClick={() => setSeite('einzaehlen')}>
+          <span>Einzählen</span>
+          <span className={styles.wert}>{einzaehlKurz(soLaeuft)}</span>
+        </KlickZeile>
+        <div className={styles.signale} role="group" aria-label="Signal">
+          <span>Signal</span>
+          {SIGNAL_ZEICHEN.map(({ id, name, bild }) => (
+            <button
+              key={id}
+              className={styles.signal}
+              aria-pressed={soLaeuft[id]}
+              onClick={() => setSoLaeuft(signalUmschalten(soLaeuft, id))}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {bild}
+              </svg>
+              {name}
+            </button>
+          ))}
         </div>
+        <SchalterKnopf
+          an={soLaeuft.auto}
+          onClick={() => setSoLaeuft({ ...soLaeuft, auto: !soLaeuft.auto })}
+        >
+          Beim Weiterblättern starten
+        </SchalterKnopf>
+        <SchalterKnopf
+          an={steuerung.nurDiesesLied}
+          onClick={() => steuerung.setNurDiesesLied(!steuerung.nurDiesesLied)}
+        >
+          Nur für dieses Lied
+        </SchalterKnopf>
+        <KlickZeile onClick={() => setSeite('takt')}>
+          <span>Takt & Klang</span>
+          <span className={styles.wert}>{steuerung.schlaegeProTakt} Schläge</span>
+        </KlickZeile>
       </div>
 
-      <div className={`${styles.menuHint}${fehler ? ' ' + styles.menuError : ''}`}>{hinweis}</div>
-      <button
-        className={`${styles.menuGo} ${styles.menuSpeichern}`}
-        onClick={() => void speichern()}
-        disabled={!darfSpeichern || !abweichend || speichert}
-      >
-        {speichert ? (
-          'Speichern…'
-        ) : (
-          <>
-            <Icon name="metronome" size={16} stroke={2} /> {gilt ?? '–'} in ChurchTools speichern
-          </>
-        )}
-      </button>
+      {abweichend && (
+        <div className={styles.speichern}>
+          <div className={fehler ? styles.fehler : styles.satz} role={fehler ? 'alert' : undefined}>
+            {fehler ??
+              (darfSpeichern
+                ? 'Speichern gilt für alle, die dieses Lied öffnen.'
+                : 'Zum Speichern in ChurchTools fehlt dir die Berechtigung – das Tempo gilt nur hier.')}
+          </div>
+          <div className={styles.speicherZeile}>
+            <TextKnopf onClick={zuruecksetzen} titel="Zurück auf das Tempo aus ChurchTools">
+              Zurücksetzen
+            </TextKnopf>
+            {darfSpeichern && (
+              <TextKnopf onClick={() => void speichern()} disabled={speichert}>
+                {speichert ? 'Speichern…' : `${gilt} in ChurchTools speichern`}
+              </TextKnopf>
+            )}
+          </div>
+        </div>
+      )}
     </WerkzeugFenster>
   );
 }

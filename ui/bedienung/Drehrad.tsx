@@ -6,7 +6,7 @@ export const RASTE_GRAD = 7.5;
 
 /**
  * **Drehrad** (K3): im Kreis ziehen ändert einen Wert Schritt für Schritt, in der Mitte steht `children` (die Zahl
- * zum Eintippen). Gerechnet wird ab dem Wert beim Aufsetzen – schnelle Bewegungen verlieren so keine Schritte.
+ * zum Eintippen, „Tippen“). Gerechnet wird ab dem Wert beim Aufsetzen – schnelle Bewegungen verlieren so keine Schritte.
  */
 export function Drehrad({
   wert,
@@ -89,17 +89,16 @@ export function Drehrad({
           {Array.from({ length: 48 }, (_, i) => (
             <line
               key={i}
-              className={styles.rille}
+              className={i % 4 === 0 ? `${styles.rille} ${styles.lang}` : styles.rille}
               x1="120"
-              y1="14"
+              y1="10"
               x2="120"
-              y2="28"
+              y2={i % 4 === 0 ? 28 : 20}
               transform={`rotate(${i * RASTE_GRAD} 120 120)`}
             />
           ))}
-          <circle className={styles.griff} cx="120" cy="44" r="8" />
         </g>
-        <circle className={styles.mitte} cx="120" cy="120" r="60" />
+        <circle className={styles.mitte} cx="120" cy="120" r="84" />
       </svg>
       <div className={styles.inhalt}>{children}</div>
     </div>

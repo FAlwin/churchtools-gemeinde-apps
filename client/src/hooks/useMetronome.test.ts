@@ -1,407 +1,220 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useMetronome, type KlickModus } from './useMetronome';
-import { beatTimeSec } from '../utils/metronome';
-import { msPerBeat } from '../utils/bpmPulse';
+import { useMetronome, type MetronomLauf } from './useMetronome';
+import { tonSchliessen, tonWecken } from '../utils/klickTon';
+import type { Betonung } from '../utils/metronome';
+import { audio, audioAufraeumen, audioStellen, gehoert, laufen } from './klickAudio.testutil';
 
 /**
- * #145 Folge-Wunsch: Ein Metronom lässt sich nicht „anhören" – prüfbar sind aber die **eingeplanten
- * Zeitpunkte**, und genau dort entscheidet sich alles:
- *
- *  - **Die Klicks liegen auf der Audio-Uhr, nicht auf dem Bildtakt.** Ein verspäteter Timer darf sie
- *    nicht verschieben; sie sind ja schon angemeldet.
- *  - **Die Eins ist betont.** Ohne sie ist ein Klick nur Ticken und sagt nicht, wo der Takt beginnt.
- *  - **Einzählen hört von selbst auf**, Dauerbetrieb nicht.
+ * Ein Metronom lässt sich nicht „anhören“ – prüfbar sind die geplanten Zeitpunkte und die gemeldeten Schläge. Beides
+ * muss auf demselben Raster liegen, und das Sichtbare darf nie davon abhängen, ob iOS gerade Ton erlaubt.
  */
-
-interface Geplant {
-  zeit: number;
-  frequenz: number;
-  pegel: number;
+interface Mehr {
+  ton?: boolean;
+  pegel?: number;
+  klicksProSchlag?: number;
+  betonungen?: readonly Betonung[];
 }
 
-let uhr = 0;
-let geplant: Geplant[] = [];
-let geschlossen = 0;
-
-/** Ein Audio-System, das nur mitschreibt, was wann klingen SOLL. */
-class FakeAudioContext {
-  get currentTime() {
-    return uhr;
-  }
-  destination = {};
-  resume = vi.fn();
-  close = vi.fn(() => {
-    geschlossen++;
-    return Promise.resolve();
-  });
-  createGain() {
-    const knoten = {
-      pegel: 0,
-      gain: {
-        setValueAtTime: (p: number) => (knoten.pegel = p),
-        exponentialRampToValueAtTime: vi.fn(),
-      },
-      connect: (z: unknown) => z,
-    };
-    return knoten;
-  }
-  createOscillator() {
-    let huelle = { pegel: 0 };
-    const ton = {
-      frequency: { value: 0 },
-      connect: (z: { pegel: number; connect: (x: unknown) => unknown }) => {
-        huelle = z;
-        return z;
-      },
-      start: (zeit: number) =>
-        geplant.push({ zeit, frequenz: ton.frequency.value, pegel: huelle.pegel }),
-      stop: vi.fn(),
-    };
-    return ton;
-  }
-}
-
-/** Zeit verstreichen lassen: Audio-Uhr UND Timer bewegen sich gemeinsam. */
-function laufen(sekunden: number) {
-  const schritte = Math.round((sekunden * 1000) / 25);
-  for (let i = 0; i < schritte; i++) {
-    uhr += 0.025;
-    act(() => void vi.advanceTimersByTime(25));
-  }
-}
-
-function starte(
-  modus: KlickModus,
-  bpm: number | null = 120,
-  schlaegeProTakt = 4,
-  taktStartMs: number | null = null,
-  extra: { vorzaehlTakte?: number; klicksProSchlag?: number } = {},
-) {
-  const onEnde = vi.fn();
-  // Ohne Angabe: „Nur einzählen“ über zwei Takte, „dauerhaft“ ohne Vorzähler und ohne Zwischenklicks.
-  const vorzaehlTakte = extra.vorzaehlTakte ?? (modus === 'einzaehlen' ? 2 : 0);
-  const klicksProSchlag = extra.klicksProSchlag ?? 1;
-  return {
-    ...renderHook(
-      (p: { bpm: number | null; modus: KlickModus; klicksProSchlag: number }) =>
-        useMetronome({ ...p, schlaegeProTakt, vorzaehlTakte, taktStartMs, onEnde }),
-      { initialProps: { bpm, modus, klicksProSchlag } },
-    ),
-    onEnde,
+function starte(teil: Partial<MetronomLauf> = {}, mehr: Mehr = {}) {
+  const ab = audio.jetzt + 100;
+  const lauf: MetronomLauf = {
+    startMs: ab,
+    bpm: 120,
+    schlaegeProTakt: 4,
+    einzaehlTakte: 1,
+    weiter: false,
+    ...teil,
   };
+  const gemeldet: { ms: number; nr: number; vor: boolean; imTakt: number }[] = [];
+  const enden: number[] = [];
+  const h = renderHook<void, Mehr & { lauf: MetronomLauf | null }>(
+    (p) =>
+      useMetronome({
+        ton: true,
+        pegel: 1,
+        klicksProSchlag: 1,
+        betonungen: [2, 1, 1, 1],
+        ...p,
+        onSchlag: (s) =>
+          s
+            ? gemeldet.push({
+                ms: Math.round(audio.jetzt - ab),
+                nr: s.nr,
+                vor: s.vor,
+                imTakt: s.imTakt,
+              })
+            : enden.push(Math.round(audio.jetzt - ab)),
+        onEnde: () => undefined,
+      }),
+    { initialProps: { lauf, ...mehr } },
+  );
+  return { ...h, lauf, ab, gemeldet, enden };
 }
 
-beforeEach(() => {
-  uhr = 0;
-  geplant = [];
-  geschlossen = 0;
-  vi.useFakeTimers();
-  // `performance.now()` an dieselbe gestellte Uhr hängen (in ms): Der Klick rechnet den Nullpunkt
-  // des gemeinsamen Rasters von dort auf die Audio-Uhr um; mit echter Zeit wäre der Versatz Zufall.
-  vi.spyOn(performance, 'now').mockImplementation(() => uhr * 1000);
-  vi.stubGlobal('AudioContext', FakeAudioContext);
-});
-
+beforeEach(audioStellen);
 afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  tonSchliessen();
+  audioAufraeumen();
 });
 
-describe('useMetronome – wann überhaupt geklickt wird', () => {
-  it('schweigt im Modus „aus"', () => {
-    starte('aus');
-    laufen(2);
-    expect(geplant).toHaveLength(0);
-  });
+describe('useMetronome – sichtbar, auch wenn kein Ton erlaubt ist', () => {
+  const erwartet = [0, 500, 1000, 1500];
 
-  it('schweigt ohne brauchbares Tempo', () => {
-    starte('dauerhaft', null);
-    laufen(2);
-    expect(geplant).toHaveLength(0);
-  });
-
-  it('schweigt bei einem unsinnigen Tempo aus ChurchTools', () => {
-    starte('dauerhaft', 5000);
-    laufen(2);
-    expect(geplant).toHaveLength(0);
-  });
-});
-
-describe('useMetronome – der Takt', () => {
-  it('plant bei 120 bpm alle 500 ms einen Klick', () => {
-    starte('dauerhaft', 120);
-    laufen(2);
-    expect(geplant.length).toBeGreaterThanOrEqual(4);
-    const abstand = geplant[1].zeit - geplant[0].zeit;
-    expect(abstand).toBeCloseTo(msPerBeat(120) / 1000, 5);
-  });
-
-  it('legt die Zeitpunkte EXAKT auf die Schläge – auch spät, ohne Aufsummieren', () => {
-    starte('dauerhaft', 137); // krummes Tempo → kein glatter Abstand
-    laufen(6);
-    const start = geplant[0].zeit;
-    geplant.forEach((g, i) => {
-      expect(g.zeit - start).toBeCloseTo(beatTimeSec(i, 137), 6);
+  it.each([
+    [
+      'iOS hält den Ausgang angehalten (seine Uhr steht)',
+      () => ((audio.erlaubt = false), tonWecken()),
+    ],
+    ['es gibt gar kein Web-Audio', () => (vi.stubGlobal('AudioContext', undefined), tonWecken())],
+    ['der Ton läuft', () => tonWecken()],
+  ])('%s: vier Schläge, dann genau am Taktende Schluss', (_, vorher) => {
+    vorher();
+    const { gemeldet, enden } = starte();
+    laufen(4000);
+    expect(gemeldet).toHaveLength(4);
+    gemeldet.forEach((g, i) => {
+      expect(g.ms).toBeGreaterThanOrEqual(erwartet[i]);
+      expect(g.ms).toBeLessThanOrEqual(erwartet[i] + 25);
     });
+    expect(enden[0]).toBeGreaterThanOrEqual(2000);
+    expect(enden[0]).toBeLessThanOrEqual(2025);
   });
 
-  it('plant IM VORAUS – ein Klick steht fest, BEVOR er klingt', () => {
-    starte('dauerhaft', 120);
-    // Kurz vor dem zweiten Schlag (bei 0,55 s): Er muss schon angemeldet sein, obwohl er erst
-    // gleich klingt. Genau das macht den Klick unempfindlich gegen einen verspäteten Timer.
-    laufen(0.5);
-    expect(geplant.some((g) => g.zeit > uhr)).toBe(true);
-  });
-});
-
-describe('useMetronome – die betonte Eins', () => {
-  it('betont jeden Taktanfang und sonst nichts', () => {
-    starte('dauerhaft', 120, 4);
-    laufen(3);
-    const hoch = geplant[0].frequenz;
-    const tief = geplant[1].frequenz;
-    expect(hoch).toBeGreaterThan(tief);
-    geplant.slice(0, 8).forEach((g, i) => {
-      expect(g.frequenz).toBe(i % 4 === 0 ? hoch : tief);
-    });
+  it('„Ton“ aus: Es wird nicht einmal ein Ausgang gebraucht', () => {
+    const { gemeldet } = starte({}, { ton: false });
+    laufen(3000);
+    expect(gemeldet).toHaveLength(4);
+    expect(audio.kontexte).toHaveLength(0);
   });
 
-  it('folgt der Taktart – im Dreier liegt die Betonung anders', () => {
-    starte('dauerhaft', 120, 3);
-    laufen(3);
-    const hoch = geplant[0].frequenz;
-    expect(geplant[3].frequenz).toBe(hoch); // vierter Schlag = neue Eins
-    expect(geplant[4].frequenz).not.toBe(hoch);
+  it('nach einer Pause der Timer kommt nur der aktuelle Schlag, die verpassten rattern nicht durch', () => {
+    const { gemeldet } = starte({ weiter: true });
+    laufen(200);
+    audio.jetzt += 3000;
+    act(() => void vi.advanceTimersByTime(25));
+    expect(gemeldet.map((g) => g.nr)).toEqual([0, 6]);
   });
 });
 
-describe('useMetronome – Einzählen hört von selbst auf', () => {
-  it('klickt zwei Takte und meldet dann das Ende', () => {
-    const { onEnde } = starte('einzaehlen', 120, 4);
-    laufen(6);
-    expect(geplant).toHaveLength(8); // 2 Takte à 4 Schläge
-    expect(onEnde).toHaveBeenCalledTimes(1);
+describe('useMetronome – der Klang', () => {
+  it('liegt exakt auf dem Raster, auch spät und bei krummem Tempo', () => {
+    tonWecken();
+    const { ab } = starte({ bpm: 137, weiter: true });
+    laufen(20_000);
+    const h = audio.klicks.map((k) => k.ms - ab);
+    expect(h.length).toBeGreaterThan(40);
+    h.forEach((ms, i) => expect(ms).toBeCloseTo((i * 60_000) / 137, 1));
   });
 
-  it('richtet sich dabei nach der Taktart', () => {
-    starte('einzaehlen', 120, 3);
-    laufen(6);
-    expect(geplant).toHaveLength(6);
+  it('steht fest, BEVOR er klingt', () => {
+    tonWecken();
+    const { ab } = starte();
+    laufen(25);
+    expect(gehoert(ab)).toEqual([0]);
   });
 
-  it('hört im Dauerbetrieb NICHT auf', () => {
-    const { onEnde } = starte('dauerhaft', 120, 4);
-    laufen(8);
-    expect(geplant.length).toBeGreaterThan(8);
-    expect(onEnde).not.toHaveBeenCalled();
-  });
-});
-
-describe('useMetronome – aufhören', () => {
-  it('schließt das Audio-System beim Verlassen', () => {
-    const { unmount } = starte('dauerhaft');
-    laufen(1);
-    unmount();
-    expect(geschlossen).toBe(1);
+  it('kommt mit Funk-Kopfhörern (200 ms Verzögerung) trotzdem pünktlich an', () => {
+    audio.verzoegerung = 0.2;
+    tonWecken();
+    const { ab } = starte({ startMs: audio.jetzt + 260 });
+    laufen(3000);
+    expect(gehoert(ab - 100 + 260)).toEqual([0, 500, 1000, 1500]);
   });
 
-  it('plant nach dem Verlassen nichts mehr', () => {
-    const { unmount } = starte('dauerhaft');
-    laufen(1);
-    unmount();
-    const vorher = geplant.length;
-    laufen(2);
-    expect(geplant).toHaveLength(vorher);
-  });
-});
-
-describe('useMetronome – gemeinsames Raster mit dem sichtbaren Puls', () => {
-  it('steigt in ein LAUFENDES Raster ein, statt bei sich selbst anzufangen', () => {
-    // Das Raster läuft seit 1,2 s (Nullpunkt 0 ms), 120 bpm = 0,5 s je Schlag. Der Klick darf
-    // deshalb nicht bei 1,2 s beginnen, sondern erst beim nächsten Rasterschlag: 1,5 s.
-    // Genau das war gemeldet – Puls und Klick liefen sonst um 0,3 s versetzt.
-    uhr = 1.2;
-    starte('dauerhaft', 120, 4, 0);
-    laufen(1);
-    expect(geplant.length).toBeGreaterThan(0);
-    expect(geplant[0].zeit).toBeCloseTo(1.5, 3);
+  it('wird der Ausgang erst mitten im Lauf wach, steigt der Ton beim nächsten Schlag ein', () => {
+    audio.erlaubt = false;
+    tonWecken();
+    const { ab } = starte({ weiter: true });
+    laufen(800);
+    expect(audio.klicks).toHaveLength(0);
+    audio.erlaubt = true;
+    tonWecken();
+    laufen(1500);
+    expect(gehoert(ab).slice(0, 2)).toEqual([1000, 1500]);
   });
 
-  it('legt jeden Klick auf einen Rasterschlag – auch nach mehreren Sekunden', () => {
-    uhr = 1.2;
-    starte('dauerhaft', 120, 4, 0);
-    laufen(3);
-    for (const g of geplant) {
-      const schlag = g.zeit / beatTimeSec(1, 120);
-      expect(Math.abs(schlag - Math.round(schlag))).toBeLessThan(1e-6);
-    }
+  it.each([
+    [
+      'ein Anruf hält ihn an',
+      (an: boolean) => (audio.kontexte[0].state = an ? 'suspended' : 'running'),
+    ],
+    ['nur seine Uhr steht', (an: boolean) => (audio.steht = an)],
+  ])('%s: Danach liegt der Ton wieder auf dem Raster', (_, halten) => {
+    tonWecken();
+    const { ab } = starte({ weiter: true });
+    laufen(1050);
+    halten(true);
+    laufen(1230);
+    halten(false);
+    laufen(1500);
+    const spaet = gehoert(ab).filter((ms) => ms > 2300);
+    expect(spaet.length).toBeGreaterThan(1);
+    // Steht nur die Uhr, bleibt höchstens die Schwelle übrig, ab der neu eingestiegen wird (150 ms).
+    for (const ms of spaet) expect(Math.abs(((ms + 250) % 500) - 250)).toBeLessThan(150);
   });
 
-  it('betont die Eins des RASTERS, nicht den eigenen ersten Klick', () => {
-    // Einstieg bei Schlag 3 (1,5 s): Der erste Klick ist die Vier des Takts und darf NICHT betont
-    // sein; betont ist erst Schlag 4 bei 2,0 s.
-    uhr = 1.2;
-    starte('dauerhaft', 120, 4, 0);
-    laufen(1.2);
-    expect(geplant[0].zeit).toBeCloseTo(1.5, 3);
-    expect(geplant[0].frequenz).toBe(800);
-    expect(geplant[1].zeit).toBeCloseTo(2.0, 3);
-    expect(geplant[1].frequenz).toBe(1600);
-  });
-
-  it('beginnt das Einzählen auf einer EINS, nicht mitten im Takt', () => {
-    // Einstieg bei Schlag 3 → aufgerundet auf Schlag 4 = 2,0 s, und der ist betont.
-    uhr = 1.2;
-    starte('einzaehlen', 120, 4, 0);
-    laufen(1.2);
-    expect(geplant[0].zeit).toBeCloseTo(2.0, 3);
-    expect(geplant[0].frequenz).toBe(1600);
-  });
-
-  it('zählt auch beim Einstieg volle zwei Takte ein, nicht weniger', () => {
-    uhr = 1.2;
-    const { onEnde } = starte('einzaehlen', 120, 4, 0);
-    laufen(6);
-    // Zwei Takte à vier Schläge, beginnend bei Schlag 4.
-    expect(geplant.length).toBe(8);
-    expect(onEnde).toHaveBeenCalled();
-  });
-});
-
-describe('useMetronome – Einzählen & los (K2)', () => {
-  /** Die gezählten Schläge (ohne die leisen Zwischenklicks, 1100 Hz). */
-  const schlaege = () => geplant.filter((g) => g.frequenz !== 1100);
-  const zwischen = () => geplant.filter((g) => g.frequenz === 1100);
-
-  it.each([0, 1, 2])('%i Takt(e) Vorzähler: Zwischenklicks erst danach', (takte) => {
-    starte('dauerhaft', 120, 4, null, { vorzaehlTakte: takte, klicksProSchlag: 2 });
-    laufen(6);
-    const start = geplant[0].zeit;
-    // Erster Zwischenklick: ein halber Schlag nach dem ersten Schlag HINTER dem Vorzähler.
-    expect(zwischen()[0].zeit - start).toBeCloseTo(beatTimeSec(takte * 4 + 0.5, 120), 6);
-    expect(zwischen()[0].pegel).toBeLessThan(schlaege()[1].pegel);
-  });
-
-  it('geht ohne Lücke und ohne doppelten Schlag in den Klick über und endet nicht', () => {
-    const { onEnde } = starte('dauerhaft', 120, 4, null, { vorzaehlTakte: 2 });
-    laufen(8);
-    const start = geplant[0].zeit;
-    expect(geplant.length).toBeGreaterThan(12);
-    geplant.forEach((g, i) => expect(g.zeit - start).toBeCloseTo(beatTimeSec(i, 120), 6));
-    expect(onEnde).not.toHaveBeenCalled();
-  });
-
-  it('„Nur einzählen“ bleibt ohne Zwischenklicks und hört auf', () => {
-    const { onEnde } = starte('einzaehlen', 120, 4, null, {
-      vorzaehlTakte: 1,
-      klicksProSchlag: 4,
-    });
-    laufen(4);
-    expect(geplant).toHaveLength(4);
-    expect(onEnde).toHaveBeenCalledTimes(1);
-  });
-
-  it('legt Triolen gleichmäßig zwischen die Schläge', () => {
-    starte('dauerhaft', 120, 4, null, { klicksProSchlag: 3 });
-    laufen(1);
-    const start = geplant[0].zeit;
-    geplant.slice(0, 6).forEach((g, i) => expect(g.zeit - start).toBeCloseTo((i * 0.5) / 3, 6));
-  });
-
-  it('zählt beim Tempowechsel im laufenden Klick NICHT neu ein', () => {
-    const { rerender } = starte('dauerhaft', 120, 4, null, {
-      vorzaehlTakte: 1,
-      klicksProSchlag: 2,
-    });
-    laufen(3);
-    geplant = [];
-    rerender({ bpm: 100, modus: 'dauerhaft', klicksProSchlag: 2 });
-    laufen(1);
-    // Neu eingezählt käme einen Takt lang kein Zwischenklick.
-    expect(zwischen().length).toBeGreaterThan(0);
-  });
-
-  it('zählt nach „aus“ beim nächsten Start wieder ein', () => {
-    const { rerender } = starte('dauerhaft', 120, 4, null, {
-      vorzaehlTakte: 1,
-      klicksProSchlag: 2,
-    });
-    laufen(3);
-    rerender({ bpm: 120, modus: 'aus', klicksProSchlag: 2 });
-    geplant = [];
-    rerender({ bpm: 120, modus: 'dauerhaft', klicksProSchlag: 2 });
-    laufen(1.5);
-    expect(zwischen()).toHaveLength(0);
-  });
-
-  it('stellt die Unterteilung um, ohne den Klick neu aufzubauen', () => {
-    const { rerender } = starte('dauerhaft', 120);
-    laufen(1);
-    rerender({ bpm: 120, modus: 'dauerhaft', klicksProSchlag: 2 });
-    laufen(1);
-    expect(geschlossen).toBe(0);
-    expect(zwischen().length).toBeGreaterThan(0);
-  });
-});
-
-describe('useMetronome – Betonung und Anzeige (K3/K4)', () => {
-  type Extra = { betonungen?: (0 | 1 | 2)[]; pegel?: number; vorzaehlTakte?: number };
-  function mit(extra: Extra, teiler = 1) {
-    const gemeldet: ({ nr: number; imTakt: number; vor: boolean } | null)[] = [];
-    const hook = renderHook(
-      (p: Extra) =>
-        useMetronome({
-          bpm: 120,
-          schlaegeProTakt: 4,
-          modus: 'dauerhaft',
-          vorzaehlTakte: p.vorzaehlTakte ?? 0,
-          klicksProSchlag: teiler,
-          taktStartMs: null,
-          betonungen: p.betonungen,
-          pegel: p.pegel,
-          onSchlag: (s) => gemeldet.push(s),
-        }),
-      { initialProps: extra },
-    );
-    return { ...hook, gemeldet };
-  }
-
-  it('ein stummer Schlag bleibt samt Zwischenklicks still, zweimal betont klingt zweimal hoch', () => {
-    mit({ betonungen: [2, 0, 2, 1] }, 2);
-    laufen(1.8);
-    expect(geplant.slice(0, 6).map((g) => g.frequenz)).toEqual([1600, 1100, 1600, 1100, 800, 1100]);
-    expect(geplant.map((g) => Math.round(g.zeit * 100) / 100)).not.toContain(0.55);
-  });
-
-  it('der Vorzähler klickt auch auf stumm gestellten Schlägen', () => {
-    mit({ betonungen: [0, 0, 0, 0], vorzaehlTakte: 1 });
-    laufen(3.9);
-    expect(geplant.map((g) => g.frequenz)).toEqual([1600, 800, 800, 800]);
-  });
-
-  it('Betonung und Lautstärke wirken im laufenden Klick ohne Neustart', () => {
-    const { rerender } = mit({ betonungen: [2, 1, 1, 1], pegel: 1 });
-    laufen(0.5);
-    rerender({ betonungen: [1, 1, 1, 1], pegel: 0.5 });
-    laufen(0.5);
-    expect(geschlossen).toBe(0);
-  });
-
-  it('meldet jeden Schlag erst, wenn er erklingt – auch ohne Ton – und am Ende `null`', () => {
-    const { gemeldet, unmount } = mit({ betonungen: [2, 0, 1, 1], vorzaehlTakte: 1 });
-    laufen(2.6);
-    expect(gemeldet.map((s) => s && [s.imTakt, s.vor])).toEqual([
-      [0, true],
-      [1, true],
-      [2, true],
-      [3, true],
-      [0, false],
-      [1, false],
+  it('die Eins ist betont; danach gilt das eigene Muster, stumm heißt auch ohne Zwischenklicks', () => {
+    tonWecken();
+    starte({ weiter: true }, { betonungen: [0, 2, 1, 1], klicksProSchlag: 2 });
+    laufen(4000 - 50);
+    // Einzählen: immer Eins hoch, alles hörbar, keine Zwischenklicks. Danach: 0 stumm, 1 betont …
+    expect(audio.klicks.map((k) => k.hz)).toEqual([
+      1600, 800, 800, 800, 1600, 1100, 800, 1100, 800, 1100,
     ]);
-    unmount();
-    expect(gemeldet.at(-1)).toBeNull();
+  });
+
+  it('beim Stoppen verstummt auch das schon Geplante', () => {
+    tonWecken();
+    const { rerender, enden } = starte({ weiter: true });
+    laufen(50);
+    rerender({ lauf: null });
+    expect(audio.klicks).toHaveLength(1);
+    expect(audio.klicks[0].getrennt()).toBe(true);
+    expect(enden).toHaveLength(1);
+    laufen(2000);
+    expect(audio.klicks).toHaveLength(1);
+  });
+
+  it('Ton aus und wieder an und die Lautstärke wirken im Lauf, ohne dass der Takt neu beginnt', () => {
+    tonWecken();
+    const { rerender, lauf, ab, gemeldet } = starte({ weiter: true });
+    laufen(700);
+    rerender({ lauf, ton: false });
+    laufen(1000);
+    rerender({ lauf, ton: true, pegel: 0.5 });
+    laufen(1000);
+    expect(gemeldet.map((g) => g.nr)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(audio.klicks.map((k) => Math.round(k.ms - ab))).toEqual([0, 500, 2000, 2500]);
+    expect(audio.kontexte[0].ausgaenge.at(-1)?.gain.value).toBe(0.5);
+    rerender({ lauf, ton: true, pegel: 0.2 });
+    expect(audio.kontexte[0].ausgaenge.at(-1)?.gain.value).toBe(0.2);
+  });
+
+  it('ein zweiter Lauf nutzt denselben Ausgang', () => {
+    tonWecken();
+    const { rerender, lauf } = starte();
+    laufen(3000);
+    rerender({ lauf: { ...lauf, startMs: audio.jetzt } });
+    laufen(1000);
+    expect(audio.kontexte).toHaveLength(1);
+    expect(audio.klicks.length).toBeGreaterThan(4);
+  });
+});
+
+describe('useMetronome – Einzählen', () => {
+  it('folgt der Taktart und der Länge', () => {
+    const { gemeldet } = starte({ schlaegeProTakt: 3, einzaehlTakte: 2 });
+    laufen(6000);
+    expect(gemeldet.map((g) => g.imTakt)).toEqual([0, 1, 2, 0, 1, 2]);
+  });
+
+  it('„läuft weiter“ geht ohne Lücke in den Takt über und endet nicht', () => {
+    const { gemeldet, enden } = starte({ weiter: true });
+    laufen(5000);
+    expect(gemeldet.slice(0, 6).map((g) => g.vor)).toEqual([true, true, true, true, false, false]);
+    expect(gemeldet.map((g) => g.nr)).toEqual([...gemeldet.keys()]);
+    expect(enden).toEqual([]);
   });
 });

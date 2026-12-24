@@ -13,7 +13,6 @@ import { useLokaleUmzuege } from '../hooks/useLokaleUmzuege';
 import { useWerkzeugSteuerung } from '../hooks/useWerkzeugSteuerung';
 import { TempoMenu } from '../components/TempoMenu';
 import { BlattBlitz, Zaehlbild } from '../components/KlickAnzeigen';
-import { setVorzaehlTakte } from '../utils/vorzaehler';
 import { ImportPreviewBar, ViewingBanner } from '../components/ChartTeamNotesBars';
 import { Icon } from '@ui/icons/icons';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -336,7 +335,7 @@ export function ChordChart({
   const teilSprungRef = useRef<((seite: number, teil: number) => void) | null>(null);
   const [menueSeite, setMenueSeite] = useState<LiedMenueSeite>('start');
   const scrollPos = useRef<ScrollPosition>(SCROLL_START);
-  const { pageIdx, activeIdx, atStart, atEnd, next, prev, goToSong, setPage, setActivePage } =
+  const { pageIdx, activeIdx, zug, atStart, atEnd, next, prev, goToSong, setPage, setActivePage } =
     useChartNavigation({
       owners,
       startIndex,
@@ -575,29 +574,12 @@ export function ChordChart({
     showToast,
   });
 
-  // Tempo, Puls und Klick samt gemeinsamem Takt-Raster (#145) – in `useTempoSteuerung`.
-  const {
-    bpmPulse,
-    setBpmPulse,
-    klickModus,
-    setKlickModus,
-    tempoWert,
-    setTempoWert,
-    wirksamesTempo,
-    klickTempo,
-    schlaegeProTakt,
-    unterteilung,
-    vorzaehler,
-    taktStart,
-    tempoAktiv,
-    betonungen,
-    blitz,
-    setBlitz,
-    ton,
-    setTon,
-    lautstaerke,
-    setLautstaerke,
-  } = useTempoSteuerung(song, set);
+  // Tempo und Klick samt „Beim Weiterblättern starten“ – in `useTempoSteuerung`.
+  const klick = useTempoSteuerung(song, set, songs, {
+    stelle: owners.length > 0 ? activeSongIdx : null,
+    zug,
+    gesperrtRef: navBlockedRef,
+  });
 
   // Anmerkungs-/Zoom-Schlüssel je Strom-Seite – in `useSeitenSchluessel`.
   const {
@@ -744,12 +726,9 @@ export function ChordChart({
             drawMode={drawMode}
             // Im Scroll-Modus gibt es keinen Zoom; ein Stand aus der Mal-Ansicht darf nicht stehen bleiben.
             zoomed={streamZoomed && !scrollModus}
-            bpmPulse={bpmPulse}
-            pulsBpm={wirksamesTempo}
-            klickBpm={klickTempo}
-            taktStartMs={taktStart}
-            schlaegeProTakt={schlaegeProTakt}
-            tempoAktiv={tempoAktiv}
+            puls={klick.soLaeuft.puls}
+            tempo={klick.wirksamesTempo}
+            tempoAktiv={klick.laeuft}
             onBack={zurueckMitKnopf}
             /*
              * JEDER Knopf setzt das Zustandsfeld genau einmal – auf das nächste Fenster oder auf `null`. Ein
@@ -788,28 +767,13 @@ export function ChordChart({
 
         {overlay === 'tempo' && (
           <TempoMenu
+            steuerung={klick}
             liedTempo={song.bpm}
-            wert={tempoWert}
-            onWert={setTempoWert}
             timeSig={song.timeSig}
             zaehlweise={set.zaehlweise}
             onZaehlweise={(z) => updateSetting(song.id, { zaehlweise: z })}
-            unterteilung={unterteilung}
             onUnterteilung={(u) => updateSetting(song.id, { unterteilung: u })}
-            vorzaehler={vorzaehler}
-            onVorzaehler={setVorzaehlTakte}
-            puls={bpmPulse}
-            onPuls={setBpmPulse}
-            betonungen={betonungen}
             onBetonungen={(muster) => updateSetting(song.id, { betonung: muster })}
-            blitz={blitz}
-            onBlitz={setBlitz}
-            ton={ton}
-            onTon={setTon}
-            lautstaerke={lautstaerke}
-            onLautstaerke={setLautstaerke}
-            klick={klickModus}
-            onKlick={setKlickModus}
             darfSpeichern={canEditTempo}
             onSpeichern={async (tempo) => {
               await setArrangementTempo(song.id, song.arrangementId, tempo);
@@ -817,7 +781,7 @@ export function ChordChart({
               // eingestellte Tempo KEINE Abweichung mehr – der Merker gehört zurück auf „wie im
               // Lied", sonst bliebe der Speichern-Knopf aktiv und böte dasselbe nochmal an.
               onReload?.();
-              setTempoWert(null);
+              klick.setTempoWert(null);
               showToast(`Tempo ${tempo} in ChurchTools gespeichert.`);
             }}
             onClose={() => setOverlay(null)}
@@ -893,8 +857,8 @@ export function ChordChart({
           data-blatt={(pages.length > 0 ? seitenDunkel : blattDunkel) ? 'dunkel' : undefined}
           data-seiten-stand={seitenStand}
         >
-          {blitz && <BlattBlitz />}
-          <Zaehlbild />
+          {klick.soLaeuft.rand && <BlattBlitz />}
+          {klick.soLaeuft.zahl && <Zaehlbild />}
           {songs.length > 0 && scrollModus ? (
             <ScrollDeck
               onFremdUnlesbar={inIhrLayout}

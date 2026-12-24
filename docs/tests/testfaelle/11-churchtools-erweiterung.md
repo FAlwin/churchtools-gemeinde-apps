@@ -103,7 +103,7 @@ Arrangement, **Tonart und Dauer des Arrangements sind unverändert**.
 4. Einen Punkt weiter unten antippen, **Vor Gottesdienstbeginn** einschalten, speichern – nur er rückt direkt über
    „Beginn“, die Punkte dazwischen bleiben im Gottesdienst.
 5. Den neuen Punkt wieder löschen.
-6. Ein Lied öffnen, oben das **Metronom**, ein anderes Tempo einstellen, **… in ChurchTools speichern**.
+6. Ein Lied öffnen, oben **Tempo**, ein anderes Tempo einstellen, ganz unten **… in ChurchTools speichern**.
 7. In ChurchTools den Ablauf und das Lied ansehen.
 
 <details><summary>Technisches</summary>

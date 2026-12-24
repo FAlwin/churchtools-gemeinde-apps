@@ -9,7 +9,14 @@ import { ZurueckVorschlag } from '../components/ZurueckVorschlag';
  * um den durchgehenden 2-up-Seitenstrom (Querformat) und die PDF-Liedansicht zu prüfen.
  */
 
-function song(id: number, title: string, key: string, chordpro: string): SetlistSong {
+function song(
+  id: number,
+  title: string,
+  key: string,
+  chordpro: string,
+  /** Verschieden je Lied – sonst sähe man beim Weiterblättern nicht, dass der Klick das neue Tempo nimmt. */
+  bpm = 72,
+): SetlistSong {
   return {
     id,
     arrangementId: id,
@@ -21,7 +28,7 @@ function song(id: number, title: string, key: string, chordpro: string): Setlist
     author: 'Demo',
     originalKey: key,
     targetKey: key,
-    bpm: 72,
+    bpm,
     timeSig: '4/4',
     ccli: null,
     chordpro,
@@ -54,6 +61,7 @@ const SONGS: SetlistSong[] = [
 {comment: Vers 2}
 [G]Wenn des Feindes Macht uns drohet [C]und manch Sturm rings um uns weht,
 [G]brauchen wir uns nicht zu fürchten, [C]stehn wir gläubig im Gebet.`,
+    96,
   ),
   song(
     999003,
@@ -66,6 +74,7 @@ const SONGS: SetlistSong[] = [
 {comment: Chorus}
 [E]Du bist treu Herr [A]an jedem neuen Tag
 [E]Du bist treu Herr [F#m7]auch wenn ich ver - sag [B]`,
+    120,
   ),
 ];
 

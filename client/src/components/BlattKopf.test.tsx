@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BlattKopf } from './BlattKopf';
+import { schlagMelden } from '../utils/schlagAnzeige';
 import {
   KOMPAKT_UNTER_BREITE,
   KNAPP_KURZWORT,
@@ -18,8 +19,7 @@ import type { HeadInfoPart } from '../utils/activeSongView';
 
 /**
  * **Die Kopfkarte des Liedblatts** (Scheibe B1+B2, löst `ChartHeader` ab). Geprüft wird, was hier entschieden wird:
- * welche Zahl neben dem gewählten Lied steht und womit der Puls schlägt (übernommen aus den Tests des alten Kopfs –
- * dort durch eine leere Gegenprobe entdeckt), welche Knöpfe es in welchem Zustand gibt, der Aufbau breit/kompakt, die
+ * welche Zahl neben dem gewählten Lied steht, wann der Tempo-Knopf mitschlägt, welche Knöpfe es in welchem Zustand gibt, der Aufbau breit/kompakt, die
  * Ablauf-Leiste und die gemessene Unterkante.
  */
 afterEach(() => {
@@ -49,11 +49,8 @@ const props = {
   canUseGlobalNotes: false,
   drawMode: false,
   zoomed: false,
-  bpmPulse: false,
-  pulsBpm: null as number | null,
-  klickBpm: null as number | null,
-  taktStartMs: null as number | null,
-  schlaegeProTakt: 4,
+  puls: false,
+  tempo: null as number | null,
   tempoAktiv: false,
   onBack: vi.fn(),
   onAppearance: vi.fn(),
@@ -84,19 +81,19 @@ describe('BlattKopf – die Tempo-Angabe neben dem gewählten Lied', () => {
   });
 
   it('zeigt statt dessen das EINGESTELLTE Tempo, sobald eines abweicht', () => {
-    const { container } = zeige({ headInfo: [{ art: 'bpm', bpm: 72 }], pulsBpm: 96 });
+    const { container } = zeige({ headInfo: [{ art: 'bpm', bpm: 72 }], tempo: 96 });
     expect(infoZeile(container)).toContain('96');
     expect(infoZeile(container)).not.toContain('72');
   });
 
   it('zeigt ein eingestelltes Tempo AUCH, wenn im Lied keines steht', () => {
     // Der gemeldete Fehler: „Der Puls wird erst sichtbar, wenn ich in ChurchTools gespeichert habe."
-    const { container } = zeige({ headInfo: [{ art: 'key', text: 'A' }], pulsBpm: 96 });
+    const { container } = zeige({ headInfo: [{ art: 'key', text: 'A' }], tempo: 96 });
     expect(infoZeile(container)).toContain('96');
   });
 
   it('zeigt es sogar, wenn das Lied gar keine Info hätte', () => {
-    const { container } = zeige({ headInfo: [], pulsBpm: 96 });
+    const { container } = zeige({ headInfo: [], tempo: 96 });
     expect(infoZeile(container)).toContain('96');
   });
 
@@ -106,7 +103,7 @@ describe('BlattKopf – die Tempo-Angabe neben dem gewählten Lied', () => {
   });
 
   it('hängt das Tempo NICHT doppelt an, wenn das Lied schon eines hat', () => {
-    const { container } = zeige({ headInfo: [{ art: 'bpm', bpm: 72 }], pulsBpm: 96 });
+    const { container } = zeige({ headInfo: [{ art: 'bpm', bpm: 72 }], tempo: 96 });
     expect(infoZeile(container).match(/96/g)?.length).toBe(1);
   });
 
@@ -119,26 +116,26 @@ describe('BlattKopf – die Tempo-Angabe neben dem gewählten Lied', () => {
   });
 });
 
-describe('BlattKopf – der Puls schlägt im GEZÄHLTEN Tempo', () => {
-  /** Pulst es? Der Punkt erscheint nur bei brauchbarem gezähltem Tempo. */
-  function pulst(over: Partial<typeof props>): boolean {
-    const { container } = zeige({ ...over, bpmPulse: true });
-    return container.querySelector('[class*="punkt"]') !== null;
-  }
+describe('BlattKopf – Signal „Puls“ am Tempo-Knopf', () => {
+  const leuchtet = () => document.querySelector('button [data-leuchtet]') !== null;
+  const schlag = () =>
+    act(() => {
+      schlagMelden(null);
+      schlagMelden({ nr: 0, imTakt: 0, schlaege: 4, vor: false }, 120, performance.now() + 1e6);
+    });
+  afterEach(() => act(() => schlagMelden(null)));
 
-  it('pulst, wenn ein gezähltes Tempo da ist', () => {
-    expect(pulst({ headInfo: [{ art: 'bpm', bpm: 120 }], klickBpm: 40 })).toBe(true);
+  it('schlägt mit, wenn „Puls“ an ist', () => {
+    zeige({ tempo: 120, puls: true });
+    expect(leuchtet()).toBe(false);
+    schlag();
+    expect(leuchtet()).toBe(true);
   });
 
-  it('pulst NICHT, wenn das gezählte Tempo unbrauchbar wird', () => {
-    // 30 Grundschläge in Dreiergruppen = 10 gezählte je Minute – angezeigt wird trotzdem die 30.
-    expect(pulst({ headInfo: [{ art: 'bpm', bpm: 30 }], klickBpm: 10 })).toBe(false);
-  });
-
-  it('zeigt dabei weiter die Grundschläge an', () => {
-    const { container } = zeige({ headInfo: [{ art: 'bpm', bpm: 120 }], klickBpm: 40 });
-    expect(infoZeile(container)).toContain('120');
-    expect(infoZeile(container)).not.toContain('40');
+  it('bleibt ruhig, wenn „Puls“ aus ist – auch wenn der Klick läuft', () => {
+    zeige({ tempo: 120, puls: false, tempoAktiv: true });
+    schlag();
+    expect(leuchtet()).toBe(false);
   });
 });
 

@@ -280,7 +280,7 @@
   align-items: center;
 }
 
-// „Sichtbarer Puls“: Der ganze Knopf leuchtet auf dem Schlag mit.
+// Signal „Puls“: Der ganze Knopf leuchtet auf dem Schlag mit.
 button:has([data-leuchtet]) {
   background: var(--blue-soft);
 }

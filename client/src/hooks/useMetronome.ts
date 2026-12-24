@@ -1,38 +1,22 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { isPulsable } from '../utils/bpmPulse';
-import {
-  beatTimeSec,
-  countInBeats,
-  countInDone,
-  einzaehlStart,
-  erstesSchlagAb,
-  isAccent,
-  type Betonung,
-} from '../utils/metronome';
+import { useEffect, useRef } from 'react';
+import { beatTimeSec, erstesSchlagAb, isAccent, type Betonung } from '../utils/metronome';
 import type { Schlag } from '../utils/schlagAnzeige';
+import { tonAusgang } from '../utils/klickTon';
 
 /**
- * Der hörbare Klick (#145 Folge-Wunsch) – geplant auf der **Audio-Uhr**, nicht auf dem Bildtakt.
+ * **Ein Lauf des Klicks** – hörbar und sichtbar aus EINEM Raster (`startMs` + Tempo).
  *
- * **Warum nicht wie der sichtbare Puls:** Der läuft über `requestAnimationFrame`. Ein um zehn
- * Millisekunden verspäteter Frame fällt dem Auge nicht auf – dem Ohr sofort. Deshalb werden die
- * Klicks im Voraus auf der Uhr des Audio-Systems eingeplant („lookahead scheduling"): Alle 25 ms
- * schaut ein Timer nach, welche Schläge in den nächsten 100 ms fallen, und meldet sie an. Ob der
- * Timer dabei mal 40 ms zu spät kommt, ist gleichgültig – die Klänge liegen schon fest.
+ * **Der Takt läuft auf `performance.now()`**, nicht auf der Uhr des Ton-Ausgangs: Die steht auf iOS still, solange kein
+ * Ton erlaubt ist, und „Ton“ kann ganz aus sein. Puls, Rand und Zahl müssen trotzdem laufen. Was gerade dran ist, wird
+ * immer aus der verstrichenen Zeit gerechnet, nie hochgezählt – ein verspäteter Timer verschiebt nichts.
  *
- * **Der Klang** entsteht aus einem kurzen Sinus mit schnellem Ausklang, die betonte Eins eine
- * Oktave höher und etwas lauter. Kein Nachladen einer Datei: Das funktioniert offline und braucht
- * keine Zusatzdatei im Bündel.
+ * **Die Klänge** werden dagegen im Voraus auf der Uhr des Ton-Ausgangs eingeplant („lookahead scheduling“): Alle 25 ms
+ * schaut ein Timer nach, welche Schläge in den nächsten 100 ms fallen. Einem Auge entgehen zehn Millisekunden, einem
+ * Ohr nicht. Beide Uhren werden beim Einsteigen einmal aufeinander gelegt. Wird der Ausgang erst mitten im Lauf wach,
+ * steigt der Ton beim nächsten Schlag ein; nachgeholt wird nichts.
  *
- * **iOS:** Ton startet erst nach einer Berührung – der Tipp auf den Schalter liefert sie. Der
- * physische Stummschalter des Geräts kann Web-Audio trotzdem stummschalten; das ist eine Eigenheit
- * von iOS und lässt sich aus der App heraus nicht umgehen.
- *
- * **Gemeinsames Raster mit dem sichtbaren Puls.** Beide hatten ihre eigene Uhr – der Puls
- * `performance.now()`, der Klick die Audio-Uhr, die beim Erzeugen des Kontexts bei null anfängt.
- * Wer sie nacheinander einschaltete, bekam zwei Nullpunkte und damit zwei Takte; gemeldet nach dem
- * Staging-Test. Jetzt bekommt der Klick den Nullpunkt des Rasters (`taktStartMs`, in
- * `performance.now()`-Zeit) und rechnet ihn auf seine eigene Uhr um.
+ * Der Klang ist ein kurzer Sinus mit schnellem Ausklang – keine Datei, geht offline. Den Stummschalter des Geräts kann
+ * die App nicht umgehen.
  */
 
 /** Wie weit im Voraus geplant wird. Großzügig genug, um einen verschluckten Timer zu überbrücken. */
@@ -41,216 +25,183 @@ const VORLAUF_S = 0.1;
 const PRUEF_MS = 25;
 /** Dauer eines Klicks. Kurz – es soll ticken, nicht piepen. */
 const KLICK_S = 0.03;
-/**
- * So jung darf ein Raster sein, damit es noch als „gerade erst gestartet“ gilt. Puls und Klick teilen sich den
- * Nullpunkt, und `useTempoSteuerung` setzt ihn erst im Durchlauf NACH dem Antippen – Schlag 0 liegt dann schon ein
- * paar Millisekunden zurück. Ohne diese Frist fiele er weg: Das Einzählen begänne einen ganzen Takt zu spät.
- */
-const FRISCH_S = 0.2;
+/** Laufen die Uhren weiter auseinander, stand der Ton-Ausgang zwischendurch still – dann steigt der Ton neu ein. */
+const UHREN_VERSATZ_S = 0.15;
+/** So spät darf ein Schlag beim Einsteigen noch klingen, statt auf den nächsten zu warten. */
+const KULANZ_MS = 30;
 
-export type KlickModus = 'aus' | 'einzaehlen' | 'dauerhaft';
+export interface MetronomLauf {
+  /** Nullpunkt des Rasters in `performance.now()`-Millisekunden: Hier liegt die erste Eins. */
+  startMs: number;
+  /** GEZÄHLTES Tempo – bei Dreiergruppen also ein Drittel der Grundschläge (#145). */
+  bpm: number;
+  /** Länge des Takts in GEZÄHLTEN Schlägen. */
+  schlaegeProTakt: number;
+  /** So viele Takte wird eingezählt (0 = gleich los). */
+  einzaehlTakte: number;
+  /** Läuft der Takt danach weiter? Sonst endet er genau am Ende des letzten Takts. */
+  weiter: boolean;
+}
+
+/** Wann das Einzählen dieses Laufs vorbei ist. */
+export function einzaehlEndeMs(l: MetronomLauf): number {
+  return l.startMs + beatTimeSec(l.einzaehlTakte * l.schlaegeProTakt, l.bpm) * 1000;
+}
 
 interface UseMetronomeArgs {
-  /** GEZÄHLTES Tempo – bei Dreiergruppen also ein Drittel des gespeicherten (#145). */
-  bpm: number | null;
-  /** Länge des Takts in GEZÄHLTEN Schlägen. Entscheidet, wo die betonte Eins liegt. */
-  schlaegeProTakt: number;
-  modus: KlickModus;
-  /** Takte des Vorzählers (0 = aus). Bei „dauerhaft“ wird einmal eingezählt, dann geht es weiter. */
-  vorzaehlTakte: number;
-  /** Klicks je gezähltem Schlag (K2, 1 = keine Zwischenklicks). Gilt ab dem Ende des Vorzählers. */
+  /** `null` = es läuft nichts. Ein neuer Gegenstand beginnt einen neuen Lauf. */
+  lauf: MetronomLauf | null;
+  /** Hörbar? Darf sich im Lauf ändern, ohne dass der Takt neu beginnt – ebenso die drei Angaben darunter. */
+  ton: boolean;
+  /** Lautstärke als Faktor auf die eingebauten Pegel. */
+  pegel: number;
+  /** Klicks je gezähltem Schlag (1 = keine Zwischenklicks). Gilt ab dem Ende des Einzählens. */
   klicksProSchlag: number;
-  /**
-   * Nullpunkt des gemeinsamen Takt-Rasters in `performance.now()`-Millisekunden. `null` heißt „noch
-   * keins" – dann beginnt der Klick bei sich selbst.
-   */
-  taktStartMs: number | null;
-  /** Betonung je Schlag (K3) – gilt ab dem Ende des Vorzählers. `null` = Vorgabe. */
-  betonungen?: readonly Betonung[] | null;
-  /** Lautstärke als Faktor auf die eingebauten Pegel (1 = wie bisher). */
-  pegel?: number;
-  /** Meldet jeden Schlag, wenn er erklingt (für die Anzeigen), und `null`, wenn der Klick endet. */
-  onSchlag?: (schlag: Omit<Schlag, 'blitz'> | null, bpm: number) => void;
-  /** Wird gerufen, wenn der Klick von selbst endet (Einzählen fertig) – die Anzeige zieht nach. */
-  onEnde?: () => void;
+  /** Betonung je Schlag – gilt ab dem Ende des Einzählens. */
+  betonungen: readonly Betonung[];
+  /** Meldet jeden Schlag für die Anzeigen und `null`, wenn der Lauf endet. */
+  onSchlag: (schlag: Omit<Schlag, 'blitz'> | null, bpm: number) => void;
+  /** Der Lauf ist von selbst zu Ende (Einzählen fertig, danach Stille). */
+  onEnde: () => void;
+}
+
+/** Hängt der Ton am Raster? `null0`: Stelle des Raster-Nullpunkts auf der Uhr des Ausgangs. */
+interface Anschluss {
+  ctx: AudioContext;
+  master: GainNode;
+  null0: number;
+  /** Beide Uhren beim Einsteigen – daran fällt auf, wenn der Ausgang zwischendurch steht. */
+  ctxS: number;
+  jetztMs: number;
+  /** Nächster noch nicht eingeplanter Schlag. */
+  naechster: number;
 }
 
 /**
- * Den Nullpunkt des Rasters auf die Audio-Uhr umrechnen.
- *
- * `getOutputTimestamp()` liefert beide Uhren im selben Augenblick und ist damit der genaue Weg.
- * Wo es fehlt (ältere Safari-Stände), wird der Zusammenhang aus den beiden Werten gebildet, die
- * unmittelbar nacheinander gelesen werden – ein paar Millisekunden Ungenauigkeit, aber kein
- * Auseinanderdriften: Der Versatz wird EINMAL bestimmt, nicht je Schlag.
+ * Den Nullpunkt des Rasters auf die Audio-Uhr umrechnen. `getOutputTimestamp()` liefert beide Uhren im selben
+ * Augenblick, samt Verzögerung bis zum Kopfhörer. Fehlt es oder stammt sein Wert noch aus der Zeit vor dem Wecken,
+ * gelten die unmittelbar nacheinander gelesenen Uhren.
  */
-function audioZeitFuer(ctx: AudioContext, perfMs: number): number {
+function audioZeitFuer(ctx: AudioContext, perfMs: number, jetztMs: number): number {
+  const einfach = ctx.currentTime + (perfMs - jetztMs) / 1000;
   const stempel = ctx.getOutputTimestamp?.();
-  if (stempel && typeof stempel.contextTime === 'number' && stempel.performanceTime) {
-    return stempel.contextTime + (perfMs - stempel.performanceTime) / 1000;
-  }
-  return ctx.currentTime + (perfMs - performance.now()) / 1000;
+  if (!stempel?.performanceTime || typeof stempel.contextTime !== 'number') return einfach;
+  const genau = stempel.contextTime + (perfMs - stempel.performanceTime) / 1000;
+  return Math.abs(genau - einfach) < 0.5 ? genau : einfach;
 }
 
-export function useMetronome({
-  bpm,
-  schlaegeProTakt,
-  modus,
-  vorzaehlTakte,
-  klicksProSchlag,
-  taktStartMs,
-  onEnde,
-  betonungen = null,
-  pegel = 1,
-  onSchlag,
-}: UseMetronomeArgs): void {
-  // Der Rückruf darf sich ändern, ohne den laufenden Takt neu aufzubauen.
-  const endeRef = useRef(onEnde);
-  endeRef.current = onEnde;
-  // Ebenfalls nur gelesen: Wer im laufenden Klick Unterteilung oder Vorzähler umstellt, soll keinen Neustart hören.
-  const takteRef = useRef(vorzaehlTakte);
-  takteRef.current = vorzaehlTakte;
-  const teilerRef = useRef(klicksProSchlag);
-  teilerRef.current = klicksProSchlag;
-  const betonungRef = useRef(betonungen);
-  betonungRef.current = betonungen;
-  const pegelRef = useRef(pegel);
-  pegelRef.current = pegel;
-  const schlagRef = useRef(onSchlag);
-  schlagRef.current = onSchlag;
-  /** Gemeinsamer Ausgang des laufenden Klicks – die Lautstärke wirkt sofort, ohne Neustart. */
-  const ausgang = useRef<GainNode | null>(null);
+export function useMetronome(args: UseMetronomeArgs): void {
+  const { lauf, pegel } = args;
+  // Nur gelesen: Wer im Lauf Ton, Lautstärke, Betonung oder Unterteilung umstellt, soll keinen Neustart hören.
+  const ref = useRef(args);
+  ref.current = args;
+  const anschluss = useRef<Anschluss | null>(null);
+
+  const trennen = () => {
+    // Trennen statt warten: Schon eingeplante Klicks verstummen sofort.
+    anschluss.current?.master.disconnect();
+    anschluss.current = null;
+  };
+
   useEffect(() => {
-    if (ausgang.current) ausgang.current.gain.value = pegel;
+    if (anschluss.current) anschluss.current.master.gain.value = pegel;
   }, [pegel]);
-  /** Ist in diesem Lauf schon eingezählt? Nur „aus“ und ein neuer Modus setzen es zurück. */
-  const eingezaehlt = useRef(false);
-  const modusZuvor = useRef<KlickModus>('aus');
-
-  const laeuft = modus !== 'aus' && isPulsable(bpm);
-
-  /** Einen einzelnen Klick zur Zeit `zeit` (Audio-Uhr) einplanen. */
-  const klick = useCallback((ctx: AudioContext, zeit: number, art: 'eins' | 'schlag' | 'sub') => {
-    if (!ausgang.current) return;
-    const ton = ctx.createOscillator();
-    const huelle = ctx.createGain();
-    ton.frequency.value = { eins: 1600, schlag: 800, sub: 1100 }[art];
-    // Sehr kurzer Ausklang statt hartem Abschalten – sonst knackt es.
-    huelle.gain.setValueAtTime({ eins: 0.5, schlag: 0.3, sub: 0.1 }[art], zeit);
-    huelle.gain.exponentialRampToValueAtTime(0.001, zeit + KLICK_S);
-    ton.connect(huelle).connect(ausgang.current);
-    ton.start(zeit);
-    ton.stop(zeit + KLICK_S);
-  }, []);
-
-  // Vor dem Effekt darunter: Er liest, ob noch eingezählt werden muss.
-  useEffect(() => {
-    if (modus !== modusZuvor.current) eingezaehlt.current = false;
-    modusZuvor.current = modus;
-  }, [modus]);
 
   useEffect(() => {
-    if (!laeuft) return;
+    if (!lauf) return;
+    const { startMs, bpm, schlaegeProTakt: proTakt } = lauf;
+    const vorEnde = lauf.einzaehlTakte * proTakt;
+    const ende = lauf.weiter ? Infinity : vorEnde;
+    const schlagMs = (schlag: number) => startMs + beatTimeSec(schlag, bpm) * 1000;
+    let gezeigt = -1;
+    let timer = 0;
 
-    const Ctx =
-      window.AudioContext ??
-      (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return; // kein Web-Audio → stiller Betrieb, der sichtbare Puls läuft weiter
-    const ctx = new Ctx();
-    // iOS/Safari starten angehalten; der Tipp auf den Schalter ist die nötige Berührung.
-    void ctx.resume();
-    const master = ctx.createGain();
-    master.gain.value = pegelRef.current;
-    master.connect(ctx.destination);
-    ausgang.current = master;
-    /** Eingeplante Schläge, die noch nicht erklungen sind – die Anzeige folgt dem Ton, nicht der Planung. */
-    const wartend: { zeit: number; schlag: Omit<Schlag, 'blitz'> }[] = [];
-
-    const proTakt = schlaegeProTakt;
-
-    // Nullpunkt des gemeinsamen Rasters auf der Audio-Uhr. Ohne Raster (Klick als Erstes
-    // eingeschaltet) ist es der jetzige Augenblick, mit kleinem Vorlauf, damit der erste Klick nicht
-    // abgeschnitten wird.
-    const rasterNull =
-      taktStartMs === null ? ctx.currentTime + 0.05 : audioZeitFuer(ctx, taktStartMs);
-
-    // In ein LAUFENDES Raster einsteigen: erst der nächste noch nicht vergangene Schlag. Beim
-    // Einzählen zusätzlich auf den nächsten Taktanfang – „eins, zwei, drei, vier" ergibt nur ab
-    // einer Eins einen Sinn.
-    const frisch = ctx.currentTime - rasterNull < FRISCH_S;
-    const verstrichenMs = frisch ? 0 : (ctx.currentTime + 0.05 - rasterNull) * 1000;
-    const abSchlag = erstesSchlagAb(verstrichenMs, bpm);
-    const zaehltEin = modus === 'einzaehlen' || (!eingezaehlt.current && takteRef.current > 0);
-    const ersterSchlag = zaehltEin ? einzaehlStart(abSchlag, proTakt) : abSchlag;
-    const vorzaehlEnde = zaehltEin
-      ? ersterSchlag + countInBeats(proTakt, takteRef.current)
-      : ersterSchlag;
-
-    let naechster = ersterSchlag; // Index des nächsten noch NICHT eingeplanten Schlags
-    let beendet = false;
-
-    const anzeigen = () => {
-      while (wartend.length && wartend[0].zeit <= ctx.currentTime) {
-        // Erst herausnehmen, dann melden: `?.()` wertet ohne Empfänger auch das Argument nicht aus (Endlosschleife).
-        const { schlag } = wartend.shift()!;
-        schlagRef.current?.(schlag, bpm);
-      }
+    const klang = (a: Anschluss, schlag: number, art: 'eins' | 'schlag' | 'sub') => {
+      const zeit = Math.max(a.ctx.currentTime, a.null0 + beatTimeSec(schlag, bpm));
+      const osz = a.ctx.createOscillator();
+      const huelle = a.ctx.createGain();
+      osz.frequency.value = { eins: 1600, schlag: 800, sub: 1100 }[art];
+      // Sehr kurzer Ausklang statt hartem Abschalten – sonst knackt es.
+      huelle.gain.setValueAtTime({ eins: 0.5, schlag: 0.3, sub: 0.1 }[art], zeit);
+      huelle.gain.exponentialRampToValueAtTime(0.001, zeit + KLICK_S);
+      osz.connect(huelle).connect(a.master);
+      osz.start(zeit);
+      osz.stop(zeit + KLICK_S);
     };
 
-    const planen = () => {
-      if (beendet) return;
-      anzeigen();
-      while (rasterNull + beatTimeSec(naechster, bpm) < ctx.currentTime + VORLAUF_S) {
-        if (
-          countInDone(
-            naechster,
-            proTakt,
-            modus === 'einzaehlen' ? 'einzaehlen' : 'dauerhaft',
-            takteRef.current,
-            ersterSchlag,
-          )
-        ) {
-          beendet = true;
-          schlagRef.current?.(null, bpm);
-          endeRef.current?.();
-          return;
-        }
-        const zeit = (schlag: number) =>
-          Math.max(ctx.currentTime, rasterNull + beatTimeSec(schlag, bpm));
-        const imTakt = naechster % proTakt;
-        const vor = naechster < vorzaehlEnde;
-        // Im Vorzähler zählt immer die Eins betont und alles hörbar; danach gilt das eigene Muster.
+    /** Der Anschluss ans Raster – steigt ein, sobald der Ausgang läuft, und neu, wenn seine Uhr stand. */
+    const anschliessen = (jetzt: number): Anschluss | null => {
+      const ctx = ref.current.ton ? tonAusgang() : null;
+      const a = anschluss.current;
+      if (
+        a &&
+        a.ctx === ctx &&
+        Math.abs(ctx.currentTime - a.ctxS - (jetzt - a.jetztMs) / 1000) < UHREN_VERSATZ_S
+      )
+        return a;
+      trennen();
+      if (!ctx) return null;
+      const master = ctx.createGain();
+      master.gain.value = ref.current.pegel;
+      master.connect(ctx.destination);
+      anschluss.current = {
+        ctx,
+        master,
+        null0: audioZeitFuer(ctx, startMs, jetzt),
+        ctxS: ctx.currentTime,
+        jetztMs: jetzt,
+        naechster: erstesSchlagAb(jetzt - KULANZ_MS - startMs, bpm),
+      };
+      return anschluss.current;
+    };
+
+    const planen = (a: Anschluss) => {
+      // Auf der Uhr des Ausgangs gemessen: Mit Funk-Kopfhörern muss ein Klick deutlich früher los, um pünktlich
+      // anzukommen – `null0` enthält diese Verzögerung schon.
+      const bis = a.ctx.currentTime + VORLAUF_S;
+      while (a.naechster < ende && a.null0 + beatTimeSec(a.naechster, bpm) < bis) {
+        const n = a.naechster++;
+        const vor = n < vorEnde;
+        // Beim Einzählen ist immer die Eins betont und alles hörbar; danach gilt das eigene Muster.
         const betonung = vor
-          ? isAccent(naechster, proTakt)
+          ? isAccent(n, proTakt)
             ? 2
             : 1
-          : (betonungRef.current?.[imTakt] ?? (imTakt === 0 ? 2 : 1));
-        if (betonung > 0) klick(ctx, zeit(naechster), betonung === 2 ? 'eins' : 'schlag');
-        wartend.push({
-          zeit: zeit(naechster),
-          schlag: { nr: naechster - ersterSchlag, imTakt, schlaege: proTakt, vor },
-        });
-        // Zwischenklicks erst NACH dem Vorzähler – dort zählt man ganze Schläge. Aus dem Index gerechnet, nicht
-        // aufsummiert: Der nächste Schlag liegt exakt im Raster, der Übergang hat keine Lücke und keinen Doppelschlag.
-        if (naechster >= vorzaehlEnde) {
-          eingezaehlt.current = true;
-          const teile = teilerRef.current;
-          for (let i = 1; betonung > 0 && i < teile; i++)
-            klick(ctx, zeit(naechster + i / teile), 'sub');
-        }
-        naechster++;
+          : (ref.current.betonungen[n % proTakt] ?? 1);
+        if (betonung === 0) continue;
+        klang(a, n, betonung === 2 ? 'eins' : 'schlag');
+        // Zwischenklicks erst nach dem Einzählen – dort zählt man ganze Schläge.
+        const teile = vor ? 1 : ref.current.klicksProSchlag;
+        for (let i = 1; i < teile; i++) klang(a, n + i / teile, 'sub');
       }
     };
-    planen();
-    const timer = window.setInterval(planen, PRUEF_MS);
+
+    const schritt = () => {
+      const jetzt = performance.now();
+      if (jetzt >= schlagMs(ende)) {
+        window.clearInterval(timer);
+        ref.current.onSchlag(null, bpm);
+        ref.current.onEnde();
+        return;
+      }
+      const a = anschliessen(jetzt);
+      if (a) planen(a);
+      // Nur der Schlag, der JETZT dran ist: Nach einer Pause des Timers rattern keine verpassten durch.
+      const n = Math.floor((jetzt - startMs) / (60_000 / bpm) + 1e-6);
+      if (n < 0 || n <= gezeigt) return;
+      gezeigt = n;
+      ref.current.onSchlag(
+        { nr: n, imTakt: n % proTakt, schlaege: proTakt, vor: n < vorEnde },
+        bpm,
+      );
+    };
+    schritt();
+    timer = window.setInterval(schritt, PRUEF_MS);
 
     return () => {
-      beendet = true;
       window.clearInterval(timer);
-      ausgang.current = null;
-      schlagRef.current?.(null, bpm);
-      // Schließen statt nur anhalten: Ein offener AudioContext hält auf manchen Geräten die
-      // Audio-Einheit wach und kostet Strom. Bereits eingeplante Klicks verstummen dabei.
-      void ctx.close();
+      trennen();
+      ref.current.onSchlag(null, bpm);
     };
-  }, [laeuft, bpm, schlaegeProTakt, modus, taktStartMs, klick]);
+  }, [lauf]);
 }

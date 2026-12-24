@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { HeadInfoPart } from '../utils/activeSongView';
-import { BpmPulse } from './BpmPulse';
 import { KlickPunkt } from './KlickAnzeigen';
 import { AblaufLeiste, type LeistenLied } from './AblaufLeiste';
 import { VollbildKopfKnopf } from './VollbildKnopf';
@@ -42,7 +41,7 @@ function werkzeugSymbol(
       return (
         <span className={styles.tempoSymbol}>
           <Icon name="metronome" size={s} stroke={1.9} />
-          <KlickPunkt leuchtet={puls} />
+          <KlickPunkt an={puls} />
         </span>
       );
     case 'zoom':
@@ -83,20 +82,11 @@ interface BlattKopfProps {
   drawMode: boolean;
   /** Eine sichtbare Seite ist reingezoomt. */
   zoomed: boolean;
-  /** Läuft der Tempo-Puls? (#145) */
-  bpmPulse: boolean;
-  /**
-   * EINGESTELLTES Tempo (aus dem Tempo-Menü). Weicht es vom gespeicherten ab, gilt es hier: Anzeige und Puls folgen
-   * dem, was gerade eingestellt ist. `null` heißt „wie im Lied".
-   */
-  pulsBpm: number | null;
-  /** GEZÄHLTES Tempo – damit schlägt der Puls (bei Dreiergruppen ein Drittel des angezeigten). */
-  klickBpm: number | null;
-  /** Nullpunkt des gemeinsamen Takt-Rasters (`performance.now()`-ms) – Puls und Klick teilen ihn. */
-  taktStartMs: number | null;
-  /** Länge des Takts in GEZÄHLTEN Schlägen – der Puls markiert damit die Eins. */
-  schlaegeProTakt: number;
-  /** Läuft irgendetwas Tempo-Bezogenes (Puls oder Klick)? Hebt den Tempo-Knopf hervor. */
+  /** Signal „Puls“ an? Dann schlägt der Punkt im Tempo-Knopf mit, solange der Klick läuft. */
+  puls: boolean;
+  /** Geltendes Tempo – das im Klick-Fenster eingestellte, sonst das des Lieds. `null` = keines. */
+  tempo: number | null;
+  /** Läuft der Klick? Hebt den Tempo-Knopf hervor. */
   tempoAktiv: boolean;
   onBack: () => void;
   /**
@@ -151,11 +141,8 @@ export function BlattKopf({
   canUseGlobalNotes,
   drawMode,
   zoomed,
-  bpmPulse,
-  pulsBpm,
-  klickBpm,
-  taktStartMs,
-  schlaegeProTakt,
+  puls,
+  tempo,
   tempoAktiv,
   onBack,
   onAppearance,
@@ -217,43 +204,36 @@ export function BlattKopf({
   }, []);
 
   /**
-   * Tempo-Angabe samt Puls. Als Funktion, weil sie an ZWEI Stellen gebraucht wird: im Teil, den das Lied mitbringt,
+   * Tempo-Angabe. Als Funktion, weil sie an ZWEI Stellen gebraucht wird: im Teil, den das Lied mitbringt,
    * und – wenn das Lied gar keins hat – als eigener Teil für ein nur eingestelltes.
    */
   const tempoAnzeige = (bpm: number) => (
     <>
       <Icon name="metronome" size={14} stroke={1.9} className={styles.infoMetronom} />
       {bpm}
-      {/* Angezeigt werden die GRUNDSCHLÄGE (so steht es auch in ChurchTools), gepulst wird im GEZÄHLTEN Tempo. */}
-      <BpmPulse
-        bpm={klickBpm ?? bpm}
-        active={bpmPulse}
-        taktStartMs={taktStartMs}
-        schlaegeProTakt={schlaegeProTakt}
-      />
     </>
   );
   /**
-   * Hat das Lied selbst ein Tempo? Wenn nicht, steht in `headInfo` kein Tempo-Teil – dann fehlten Anzeige UND Puls,
+   * Hat das Lied selbst ein Tempo? Wenn nicht, steht in `headInfo` kein Tempo-Teil – dann fehlte die Anzeige,
    * obwohl eins eingestellt war („Der Puls wird erst sichtbar, wenn ich in ChurchTools gespeichert habe.").
    */
   const hatEigenesTempo = headInfo.some((p) => p.art === 'bpm');
   const info =
-    headInfo.length > 0 || pulsBpm !== null ? (
+    headInfo.length > 0 || tempo !== null ? (
       <span className={styles.info}>
         {headInfo.map((part, i) => (
           <span key={i} className={styles.infoTeil}>
             {i > 0 && <span className={styles.infoPunkt}>·</span>}
             {part.art === 'key' && <span className={styles.infoKey}>{part.text}</span>}
             {part.art === 'capo' && <span className={styles.infoCapo}>{part.text}</span>}
-            {part.art === 'bpm' && tempoAnzeige(pulsBpm ?? part.bpm)}
+            {part.art === 'bpm' && tempoAnzeige(tempo ?? part.bpm)}
             {part.art === 'plain' && part.text}
           </span>
         ))}
-        {!hatEigenesTempo && pulsBpm !== null && (
+        {!hatEigenesTempo && tempo !== null && (
           <span className={styles.infoTeil}>
             {headInfo.length > 0 && <span className={styles.infoPunkt}>·</span>}
-            {tempoAnzeige(pulsBpm)}
+            {tempoAnzeige(tempo)}
           </span>
         )}
       </span>
@@ -301,21 +281,21 @@ export function BlattKopf({
         const kurzesWort =
           werkzeugKnapp && KNAPP_KURZWORT.includes(id) && !(id === 'team' && viewing);
         // Der Tempo-Knopf zeigt die Zahl statt seines Worts (Entwurf); sein Name bleibt „Tempo“.
-        const tempo = id === 'tempo' && pulsBpm !== null ? String(pulsBpm) : null;
+        const zahl = id === 'tempo' && tempo !== null ? String(tempo) : null;
         return (
           <KopfKnopf
             key={id}
             onClick={aktion[id]}
-            label={tempo ?? (kurzesWort ? kurz : label)}
+            label={zahl ?? (kurzesWort ? kurz : label)}
             title={label}
-            kurz={tempo ?? kurz}
+            kurz={zahl ?? kurz}
             raster={kompakt}
             // Werkzeuge einer Werkzeugzeile sind still (R2, B8) – am iPad/Rechner. Am Handy (kompakt, flach) behalten sie
             // ihren Rahmen: Das Handy quer ist breiter als die Grenze des Stylesheets, dort wäre ein stiller Knopf rahmenlos (R12).
             still={aufbau === 'breit'}
             nurSymbol={flach || (werkzeugKnapp && KNAPP_NUR_SYMBOL.includes(id))}
-            symbol={werkzeugSymbol(id, drawMode, kompakt, bpmPulse)}
-            zahl={tempo !== null && !kompakt && flach ? (pulsBpm ?? undefined) : undefined}
+            symbol={werkzeugSymbol(id, drawMode, kompakt, puls)}
+            zahl={zahl !== null && !kompakt && flach ? (tempo ?? undefined) : undefined}
             aktiv={
               (id === 'tempo' && tempoAktiv) ||
               (id === 'team' && viewing) ||
@@ -353,8 +333,7 @@ export function BlattKopf({
       const kopfRect = el.getBoundingClientRect();
       const mitte = r.left + r.width / 2 - kopfRect.left;
       const voll = offenesWerkzeug === 'tempo' && aufbau !== 'breit';
-      // Das Klick-Fenster ist zweispaltig und breit, „Aussehen“ bleibt schmal.
-      const breite = offenesWerkzeug === 'tempo' ? Math.min(700, kopfRect.width - 16) : 320;
+      const breite = offenesWerkzeug === 'tempo' ? 340 : 320;
       const halb = offenesWerkzeug === 'tempo' ? breite / 2 + 8 : 180;
       // Dieselbe Begrenzung wie im `clamp` darunter – daraus folgt, wie weit der Zeiger neben der Fenstermitte sitzt.
       const fensterMitte = Math.min(Math.max(mitte, halb), kopfRect.width - halb);

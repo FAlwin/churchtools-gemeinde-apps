@@ -14,6 +14,7 @@
 import type { StandardAnsicht } from '@shared/types/index';
 import { lokalSchreiben } from './lokalSpeicher';
 import { kalenderFilterAus, type KalenderFilter } from './kalenderFilter';
+import { klickLaufAus, type KlickLauf } from './klickLauf';
 
 const KEYS = {
   /** Ist die Anmerkungs-Werkzeugleiste zum Rand-Knopf eingeklappt? */
@@ -56,8 +57,8 @@ const KEYS = {
   zurueckVorschlagErledigt: 'worship:zurueck-vorschlag-erledigt',
   /** Lautstärke des Klicks in Prozent (K4) – je Gerät, weil jeder Lautsprecher anders laut ist. */
   klickLaut: 'worship:klick-laut',
-  /** Ton des Klicks aus („nur sehen“) – je Gerät wie die Lautstärke. */
-  klickTon: 'worship:klick-ton',
+  /** „So läuft es“ beim Klick: einmal für alle Lieder, dazu Abweichungen je Lied – JSON, Regeln in `klickLauf.ts`. */
+  klickLauf: 'worship:klick-lauf',
 } as const;
 
 type PrefKey = keyof typeof KEYS;
@@ -329,14 +330,6 @@ export function setZurueckVorschlagErledigt(): void {
   write('zurueckVorschlagErledigt', '1');
 }
 
-export function getKlickTon(): boolean {
-  return read('klickTon') !== 'aus';
-}
-
-export function setKlickTon(an: boolean): void {
-  write('klickTon', an ? 'an' : 'aus');
-}
-
 /** Vorgabe der Klick-Lautstärke. 70 % klingt wie der Klick vor K4; nach oben bleibt Luft. */
 export const KLICK_LAUT_VORGABE = 70;
 
@@ -347,4 +340,73 @@ export function getKlickLaut(): number {
 
 export function setKlickLaut(prozent: number): void {
   write('klickLaut', String(prozent));
+}
+
+/**
+ * **„So läuft es“ beim Klick – je Gerät** (Entwurf 4, 24.12.2026): Das iPad auf der Bühne soll beim Weiterblättern
+ * einzählen, das Handy zu Hause nicht. `lied` hält nur die Lieder mit „Nur für dieses Lied“ (Schlüssel: Lied-Nummer).
+ */
+export interface KlickLaufStand {
+  alle: KlickLauf;
+  lied: Readonly<Record<string, KlickLauf>>;
+}
+
+const laufHoerer = new Set<() => void>();
+let laufStand: KlickLaufStand | null = null;
+
+/** Der Stand – derselbe Gegenstand, bis sich etwas ändert (für `useSyncExternalStore`). */
+export function getKlickLauf(): KlickLaufStand {
+  if (laufStand) return laufStand;
+  let roh: { alle?: unknown; lied?: unknown } = {};
+  try {
+    roh = (JSON.parse(read('klickLauf') ?? '{}') ?? {}) as typeof roh;
+  } catch {
+    /* Unlesbar – dann gilt die Vorgabe. */
+  }
+  const lied: Record<string, KlickLauf> = {};
+  if (typeof roh.lied === 'object' && roh.lied !== null)
+    for (const [id, l] of Object.entries(roh.lied))
+      if (/^\d+$/.test(id)) lied[id] = klickLaufAus(l);
+  laufStand = { alle: klickLaufAus(roh.alle), lied };
+  return laufStand;
+}
+
+/** Was für dieses Lied gilt: seine Abweichung, sonst die Werte für alle. */
+export function klickLaufFuer(stand: KlickLaufStand, songId: number): KlickLauf {
+  return stand.lied[songId] ?? stand.alle;
+}
+
+function laufSpeichern(neu: KlickLaufStand): void {
+  laufStand = neu;
+  write('klickLauf', JSON.stringify(neu));
+  for (const h of laufHoerer) h();
+}
+
+/** Ändert, was für dieses Lied gilt – ohne Abweichung also die Werte für alle. */
+export function setKlickLauf(songId: number, neu: KlickLauf): void {
+  const stand = getKlickLauf();
+  laufSpeichern(
+    stand.lied[songId]
+      ? { ...stand, lied: { ...stand.lied, [songId]: neu } }
+      : { ...stand, alle: neu },
+  );
+}
+
+/** „Nur für dieses Lied“: an = Kopie der Werte für alle, aus = Abweichung löschen. */
+export function setKlickLaufEigen(songId: number, eigen: boolean): void {
+  const stand = getKlickLauf();
+  const { [songId]: bisher, ...lied } = stand.lied;
+  laufSpeichern({ ...stand, lied: eigen ? { ...lied, [songId]: bisher ?? stand.alle } : lied });
+}
+
+export function klickLaufAbonnieren(h: () => void): () => void {
+  laufHoerer.add(h);
+  return () => {
+    laufHoerer.delete(h);
+  };
+}
+
+/** Nur für Tests: den gemerkten Stand vergessen (der Speicher ist neu befüllt). */
+export function klickLaufVergessen(): void {
+  laufStand = null;
 }

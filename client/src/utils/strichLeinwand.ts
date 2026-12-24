@@ -23,6 +23,8 @@ interface Stand {
   aenderung: number;
   /** Der neueste Auftrag – ältere, noch dekodierende Bilder sind überholt. */
   auftrag: number;
+  /** Die dekodierten Bilder je Schlüssel (von `stricheMalen`). */
+  vorrat?: Map<string, HTMLImageElement>;
 }
 
 const staende = new WeakMap<HTMLCanvasElement, Stand>();
@@ -42,6 +44,12 @@ export function leinwandGespeichert(c: HTMLCanvasElement, bild: string): void {
   s.offen = false;
   s.aenderung++;
   s.bild = s.wartet ? undefined : bild;
+  // Gleich mit dekodieren: Kehrt jemand zur App zurück, steht auch das eben Gemalte sofort da.
+  if (s.key !== null && s.vorrat) {
+    const img = new Image();
+    img.src = bild;
+    s.vorrat.set(s.key, img);
+  }
 }
 
 /** Ein begonnener Strich wurde abgebrochen – beim nächsten Mal wieder das Gespeicherte malen. */
@@ -102,6 +110,7 @@ export function stricheMalen(
     return;
   }
   const stand = s;
+  stand.vorrat = vorrat;
   const auftrag = ++stand.auftrag;
   if (gleicheSeite && stand.bild === bild) return;
   if (bild === null) {

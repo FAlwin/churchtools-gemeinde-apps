@@ -297,9 +297,25 @@ describe('Malen meldet sich an der Leinwand', () => {
     );
     eigen.sicht.bilder.push('strich');
     act(() => draw.result.current.saveStrokes());
+    offen = [];
     abgleich(); // Gespeichert ist genau das Sichtbare.
     expect(offen).toHaveLength(0);
     expect(eigen.sicht.bilder).toEqual(['alt', 'strich']);
+  });
+
+  it('eben Gemaltes steht nach der Rückkehr zur App sofort da', () => {
+    const { eigen, weiter, refs } = setup();
+    dekodieren();
+    eigen.el.toDataURL = () => 'gespeichert';
+    const draw = renderHook(() =>
+      usePageDraw('eigen_0', { current: eigen.el }, { current: null }, 0, vi.fn()),
+    );
+    act(() => draw.result.current.saveStrokes());
+    dekodieren();
+    const neu = leinwand(1240, 1754);
+    refs.annoRefs[0].current = neu.el;
+    weiter({ remountEpoch: 1 });
+    expect(neu.sicht.bilder).toEqual(['gespeichert']);
   });
 
   it('„Alles löschen“ vergisst den Stand: kommt er zurück, wird er wieder gemalt', () => {

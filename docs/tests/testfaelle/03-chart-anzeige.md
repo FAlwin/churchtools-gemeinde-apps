@@ -1204,9 +1204,13 @@ Handy untereinander). Alles klickt und blinkt so, wie es dasteht.
 8. **Folgt dem Ablauf an:** Beim Weiterblättern gilt das Tempo des neuen Lieds, ohne neues Einzählen. **Aus:** Das
    Tempo bleibt; „Zurücksetzen“ holt das des Lieds.
 9. **Lautstärke** ziehen: wirkt sofort und bleibt auf diesem Gerät gemerkt.
-10. Zum **6/8**-Lied: „Triolen“ ist gesperrt.
-11. Liederheft schließen und neu öffnen: Unterteilung und Betonung (je Lied, auch auf dem zweiten Gerät),
-    Vorzähler (alle Lieder) und Lautstärke (dieses Gerät) sind gemerkt; Blitz und „Folgt“ stehen auf Vorgabe.
+10. **Ton Aus** im laufenden Klick: sofort stumm, der Takt läuft ohne Sprung weiter; „Sichtbarer Puls“ und „Blitz“
+    stehen auf An und lassen sich einzeln ausschalten. Unter dem Tempo steht „ohne Ton“. Lied schließen, neu öffnen:
+    Ton ist noch aus, nichts blinkt – nach **Los** bzw. **Einzählen & los** sieht man den Klick. **Ton An:** wieder
+    die vorige Lautstärke.
+11. Zum **6/8**-Lied: „Triolen“ ist gesperrt.
+12. Liederheft schließen und neu öffnen: Unterteilung und Betonung (je Lied, auch auf dem zweiten Gerät),
+    Vorzähler (alle Lieder), Lautstärke und „Ton“ (dieses Gerät) sind gemerkt; Blitz und „Folgt“ stehen auf Vorgabe.
 
 <details><summary>Technisches</summary>
 

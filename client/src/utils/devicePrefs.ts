@@ -56,6 +56,8 @@ const KEYS = {
   zurueckVorschlagErledigt: 'worship:zurueck-vorschlag-erledigt',
   /** Lautstärke des Klicks in Prozent (K4) – je Gerät, weil jeder Lautsprecher anders laut ist. */
   klickLaut: 'worship:klick-laut',
+  /** Ton des Klicks aus („nur sehen“) – je Gerät wie die Lautstärke. */
+  klickTon: 'worship:klick-ton',
 } as const;
 
 type PrefKey = keyof typeof KEYS;
@@ -325,6 +327,14 @@ export function getZurueckVorschlagErledigt(): boolean {
 
 export function setZurueckVorschlagErledigt(): void {
   write('zurueckVorschlagErledigt', '1');
+}
+
+export function getKlickTon(): boolean {
+  return read('klickTon') !== 'aus';
+}
+
+export function setKlickTon(an: boolean): void {
+  write('klickTon', an ? 'an' : 'aus');
 }
 
 /** Vorgabe der Klick-Lautstärke. 70 % klingt wie der Klick vor K4; nach oben bleibt Luft. */

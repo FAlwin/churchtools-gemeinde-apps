@@ -2,7 +2,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import type { SongSettings } from '../utils/chartSettings';
 import { betonungenFuer, taktRaster } from '../utils/metronome';
-import { getKlickLaut, KLICK_LAUT_VORGABE, setKlickLaut } from '../utils/devicePrefs';
+import {
+  getKlickLaut,
+  getKlickTon,
+  KLICK_LAUT_VORGABE,
+  setKlickLaut,
+  setKlickTon,
+} from '../utils/devicePrefs';
 import { schlagMelden } from '../utils/schlagAnzeige';
 import { vorzaehlerAbonnieren, vorzaehlTakte } from '../utils/vorzaehler';
 import { useMetronome, type KlickModus } from './useMetronome';
@@ -33,7 +39,7 @@ function useRuhig<T>(wert: T, sofort: string, warten: boolean): T {
  */
 export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   const [bpmPulse, setBpmPulse] = useState(false);
-  const [klickModus, setKlickModus] = useState<KlickModus>('aus');
+  const [klickModus, setKlickModusRoh] = useState<KlickModus>('aus');
   /**
    * Im Tempo-Menü eingestelltes Tempo. `null` heißt „wie im Lied".
    *
@@ -52,6 +58,23 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   const [folgt, setFolgtRoh] = useState(true);
   const [blitz, setBlitz] = useState(false);
   const [lautstaerke, setLautRoh] = useState(getKlickLaut);
+  const [ton, setTonRoh] = useState(getKlickTon);
+
+  /** Ohne Ton muss man den Klick sehen: Puls und Blitz an. Danach sind beide einzeln abschaltbar. */
+  const sichtbarMachen = () => {
+    setBpmPulse(true);
+    setBlitz(true);
+  };
+  const setTon = (an: boolean) => {
+    setTonRoh(an);
+    setKlickTon(an);
+    if (!an) sichtbarMachen();
+  };
+  // „Ton aus“ ist gemerkt, Puls und Blitz sind es nicht – ein Start darf trotzdem nicht unbemerkt bleiben.
+  const setKlickModus = (modus: KlickModus) => {
+    if (modus !== 'aus' && !ton && !bpmPulse && !blitz) sichtbarMachen();
+    setKlickModusRoh(modus);
+  };
 
   // Schon im ersten Durchlauf nach dem Liedwechsel: Ein Tempo des vorigen Lieds gilt nur ohne „Folgt“. Erst ein Effekt
   // hätte es zu spät gelöscht – Puls und Klick liefen kurz mit dem alten Tempo los.
@@ -143,13 +166,14 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     bpm: ruhigerKlick,
     schlaegeProTakt,
     betonungen,
-    pegel: lautstaerke / KLICK_LAUT_VORGABE,
+    // Stumm läuft der Klick weiter (Zählbild, Puls, Blitz) – nur der Ausgang steht auf null.
+    pegel: ton ? lautstaerke / KLICK_LAUT_VORGABE : 0,
     onSchlag: schlagMelden,
     modus: klickModus,
     vorzaehlTakte: vorzaehler,
     klicksProSchlag,
     taktStartMs: taktStart,
-    onEnde: () => setKlickModus('aus'),
+    onEnde: () => setKlickModusRoh('aus'),
   });
 
   return {
@@ -167,6 +191,8 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     setFolgt,
     blitz,
     setBlitz,
+    ton,
+    setTon,
     lautstaerke,
     setLautstaerke: (prozent: number) => {
       setLautRoh(prozent);

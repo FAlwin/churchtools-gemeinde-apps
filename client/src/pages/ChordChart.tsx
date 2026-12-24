@@ -595,6 +595,8 @@ export function ChordChart({
     setFolgt,
     blitz,
     setBlitz,
+    ton,
+    setTon,
     lautstaerke,
     setLautstaerke,
   } = useTempoSteuerung(song, set);
@@ -806,6 +808,8 @@ export function ChordChart({
             onBlitz={setBlitz}
             folgt={folgt}
             onFolgt={setFolgt}
+            ton={ton}
+            onTon={setTon}
             lautstaerke={lautstaerke}
             onLautstaerke={setLautstaerke}
             klick={klickModus}

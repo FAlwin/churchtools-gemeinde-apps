@@ -65,6 +65,9 @@ interface TempoMenuProps {
   /** „Folgt dem Ablauf“: beim Liedwechsel gilt das Tempo des neuen Lieds. */
   folgt: boolean;
   onFolgt: (an: boolean) => void;
+  /** Ton an – aus heißt: Der Klick läuft, man sieht ihn nur. */
+  ton: boolean;
+  onTon: (an: boolean) => void;
   /** Lautstärke in Prozent. */
   lautstaerke: number;
   onLautstaerke: (prozent: number) => void;
@@ -127,6 +130,8 @@ export function TempoMenu({
   onBlitz,
   folgt,
   onFolgt,
+  ton,
+  onTon,
   lautstaerke,
   onLautstaerke,
   puls,
@@ -332,7 +337,9 @@ export function TempoMenu({
           </div>
           {/* IMMER da – eine Zeile, die kommt und geht, ließe das Fenster springen. */}
           <div className={eigene.rate}>
-            {gezaehlt === null ? 'kein Tempo eingestellt' : `klickt ${Math.round(gezaehlt)} ×/min`}
+            {gezaehlt === null
+              ? 'kein Tempo eingestellt'
+              : `klickt ${Math.round(gezaehlt)} ×/min${ton ? '' : ' · ohne Ton'}`}
           </div>
 
           {/* „Los“ klickt dauerhaft – mit Vorzähler erst eingezählt. „Nur einzählen“ endet in Stille. */}
@@ -418,6 +425,7 @@ export function TempoMenu({
               ['Blitz am Blattrand', blitz, onBlitz, false],
               ['Sichtbarer Puls', puls, onPuls, !tonMoeglich],
               ['Folgt dem Ablauf', folgt, onFolgt, false],
+              ['Ton', ton, onTon, false],
             ] as const
           ).map(([name, an, setzeAn, gesperrt]) => (
             <div key={name} className={eigene.zeile}>
@@ -438,7 +446,7 @@ export function TempoMenu({
 
           <div className={eigene.zeile}>
             <span className={styles.menuLbl}>Lautstärke</span>
-            <span className={eigene.rate}>{lautstaerke} %</span>
+            <span className={eigene.rate}>{ton ? `${lautstaerke} %` : 'Ton aus'}</span>
           </div>
           <input
             className={eigene.laut}
@@ -447,6 +455,7 @@ export function TempoMenu({
             max={100}
             value={lautstaerke}
             aria-label="Lautstärke"
+            disabled={!ton}
             onChange={(e) => onLautstaerke(Number(e.target.value))}
           />
         </div>

@@ -35,6 +35,7 @@ interface Optionen {
   onSpeichern?: (tempo: number) => Promise<void>;
   klick?: 'aus' | 'einzaehlen' | 'dauerhaft';
   vorzaehler?: number;
+  ton?: boolean;
 }
 
 /**
@@ -54,6 +55,7 @@ function zeige(o: Optionen = {}) {
     onBetonungen: vi.fn(),
     onBlitz: vi.fn(),
     onFolgt: vi.fn(),
+    onTon: vi.fn(),
     onLautstaerke: vi.fn(),
     onClose: vi.fn(),
   };
@@ -77,6 +79,8 @@ function zeige(o: Optionen = {}) {
         onBlitz={props.onBlitz}
         folgt
         onFolgt={props.onFolgt}
+        ton={o.ton ?? true}
+        onTon={props.onTon}
         lautstaerke={70}
         onLautstaerke={props.onLautstaerke}
         puls={false}
@@ -508,5 +512,27 @@ describe('Klick-Fenster wie im Entwurf (K3/K4)', () => {
     expect(p.onBlitz).toHaveBeenCalledWith(true);
     expect(p.onFolgt).toHaveBeenCalledWith(false);
     expect(p.onLautstaerke).toHaveBeenCalledWith(40);
+  });
+});
+
+describe('Ton aus – nur sehen', () => {
+  const ton = () => within(screen.getByRole('group', { name: 'Ton' }));
+
+  it('der Schalter meldet „aus“', () => {
+    const p = zeige();
+    fireEvent.click(ton().getByRole('button', { name: 'Aus' }));
+    expect(p.onTon).toHaveBeenCalledWith(false);
+  });
+
+  it('ist im Fenster erkennbar: Zeile unter dem Tempo, „Ton aus“, Regler gesperrt – Los bleibt', () => {
+    zeige({ ton: false });
+    expect(screen.getByText('klickt 120 ×/min · ohne Ton')).toBeTruthy();
+    expect(screen.getByText('Ton aus')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('slider', { name: 'Lautstärke' }).disabled).toBe(
+      true,
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Einzählen & los' }).disabled,
+    ).toBe(false);
   });
 });

@@ -15,6 +15,7 @@ let zeiten: number[] = [];
 
 /** Audio-Uhr wie im Browser: Jeder neue Kontext fängt bei null an. */
 let kontexteGesamt = 0;
+let ausgang = { gain: { value: 1 } };
 class FakeAudioContext {
   private null = uhr;
   constructor() {
@@ -27,10 +28,15 @@ class FakeAudioContext {
   resume = vi.fn();
   close = () => Promise.resolve();
   createGain() {
-    return {
-      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-      connect: (z: unknown) => z,
+    const knoten = {
+      gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      connect: (z: unknown) => {
+        // Nur der gemeinsame Ausgang hängt direkt am Lautsprecher – an ihm hängt die Lautstärke.
+        if (z === this.destination) ausgang = knoten;
+        return z;
+      },
     };
+    return knoten;
   }
   createOscillator() {
     const beginn = this.null;
@@ -133,6 +139,33 @@ describe('useTempoSteuerung – Drehrad und „Folgt dem Ablauf“ (K3/K4)', () 
     rerender(zweites);
     schritte(20);
     expect(gesehen.filter(([, klick, wirksam]) => klick !== 90 || wirksam !== 90)).toEqual([]);
+  });
+
+  it('Ton aus: Puls und Blitz gehen mit an, der laufende Klick wird nur stumm – ohne Neustart', () => {
+    const { result } = renderHook(() => useTempoSteuerung(lied, DEFAULT_SETTINGS));
+    act(() => result.current.setKlickModus('dauerhaft'));
+    schritte(20);
+    const vorher = [kontexteGesamt, result.current.taktStart];
+    act(() => result.current.setTon(false));
+    schritte(20);
+    expect(result.current).toMatchObject({ bpmPulse: true, blitz: true, ton: false });
+    expect([kontexteGesamt, result.current.taktStart]).toEqual(vorher);
+    expect(ausgang.gain.value).toBe(0);
+    act(() => result.current.setBlitz(false));
+    expect(result.current.blitz).toBe(false);
+    act(() => result.current.setTon(true));
+    expect(ausgang.gain.value).toBe(1);
+    expect(result.current.lautstaerke).toBe(70);
+  });
+
+  it('„Ton aus“ ist gemerkt: Nach dem Neuöffnen blinkt nichts, aber „Los“ ist sichtbar und stumm', () => {
+    localStorage.setItem('worship:klick-ton', 'aus');
+    const { result } = renderHook(() => useTempoSteuerung(lied, DEFAULT_SETTINGS));
+    expect(result.current).toMatchObject({ ton: false, bpmPulse: false, blitz: false });
+    act(() => result.current.setKlickModus('dauerhaft'));
+    schritte(5);
+    expect(result.current).toMatchObject({ bpmPulse: true, blitz: true });
+    expect(ausgang.gain.value).toBe(0);
   });
 
   it('die Betonung kommt aus den Lied-Einstellungen; passt ihre Länge nicht, gilt die Vorgabe', () => {

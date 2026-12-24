@@ -56,7 +56,7 @@ _Administration → Erweiterungen_ hochladet (einmalig vom ChurchTools-Support
 ## Musik-App
 
 <p align="center">
-  <img src="docs/bilder/musik-demo.gif" width="400" alt="Musik-App: Ein Lied wird von G nach A transponiert und als reiner Text angezeigt">
+  <img src="docs/bilder/musik-demo.gif" width="400" alt="Musik-App: Ein Lied wird von G nach A transponiert, das Klick-Fenster zählt ein, das nächste Lied zählt beim Weiterblättern von selbst ein, und ein Zwischenspiel steht im Ablauf und auf dem Blatt">
 </p>
 
 Die Chord Charts der Setlist kommen direkt aus ChurchTools – in der Tonart, die im Ablauf steht.

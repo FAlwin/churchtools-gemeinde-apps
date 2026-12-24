@@ -1083,9 +1083,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Lied-Version (Konto); eigene Einträge wie „Zwischenspiel“ (#1462); Anmerkungen blinken nicht mehr, „Rückgängig“ nach dem
   Radieren leert die Seite nicht mehr (#1460); Arrangement-Links gelesen, ohne Oberfläche (#1459). In der Test-Instanz
   abgenommen (ZIP `test-24.12f`, dort noch Kürzel „It“ statt „Zw“). Tour `chart-v10` nicht erhöht (Alwin, 24.12.), Text
-  nachgezogen; README: zwei Standbilder neu (Zahl am Tempo-Knopf), `musik-demo.gif` noch mit dem Wort „Tempo“ – mit
-  Playwrights Chromium nachholen (`npm run readme-bilder -- musik`; System-Chrome schneidet das Video unten ab, und
-  `--offen` erinnert nicht mehr daran). **Ausliefern: erst das NAS, dann die Erweiterungs-ZIP** (übliche Reihenfolge; die
+  nachgezogen; README: zwei Standbilder neu (Zahl am Tempo-Knopf). **Ausliefern: erst das NAS, dann die Erweiterungs-ZIP** (übliche Reihenfolge; die
   Erweiterung speichert direkt in ChurchTools). Falle beim Zurück auf v2.47.0 mit noch offener neuer App: Der
   Server v2.47.0 kennt die Einstellungen `unter`, `beton` und `eigenimblatt` nicht. Er lässt sie still weg und meldet trotzdem Erfolg (`SETTINGS_BASES`). Schon gespeicherte Werte bleiben in
   ChurchTools liegen und gelten mit v2.48.0 wieder; was eine noch offene v2.48.0-App in der Zwischenzeit umstellt, geht

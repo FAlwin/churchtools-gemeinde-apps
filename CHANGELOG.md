@@ -7,6 +7,66 @@ Versionierung nach [SemVer](https://semver.org/lang/de/):
 
 ## [Unreleased]
 
+## [2.48.0] – 2026-12-24
+
+### Neu (Musik-App + Dienstplaner)
+
+- **Eigene Einträge im Ablauf eines Lieds, zum Beispiel „Zwischenspiel“.** Beim Ändern des Ablaufs gibt es jetzt
+  **„Eigener Eintrag …“** für alles, was gespielt wird, aber nicht als Teil im Liedtext steht. Der Eintrag ist in der
+  Ablauf-Karte schräg und mit „nicht im Text“ gekennzeichnet; bisher stand dort rot „fehlt im Text“.
+
+### Neu (Musik-App)
+
+- **Eigene Einträge im Lied-Menü und im Kopf des Blatts:** Was im Ablauf steht, aber nicht im Liedtext, zum Beispiel
+  „Zwischenspiel“, erscheint schräg an seiner Stelle – in der Kürzel-Leiste des Lied-Menüs und, wenn du den Ablauf auf dem
+  Blatt anzeigen lässt, auch dort im Kopf. Der Liedtext und deine Anmerkungen verrutschen dadurch nicht. Auch Namen, die
+  schon länger im Ablauf stehen und zu keinem Teil passen, sind jetzt dort zu sehen.
+- **Schalter „Eigene Einträge auch im Blatt“** (in den Einstellungen und im Lied-Menü unter „Ablauf“, am Anfang aus): Dann
+  steht im Blatt eine schmale Zeile mit dem Namen – beim Blättern, beim Scrollen und in „Als PDF teilen“. Das geht nur mit
+  „Wie gesungen“ und gilt für dein Konto auf allen Geräten. Ältere Anmerkungen können nach dem Umschalten neben ihrer
+  Stelle liegen, wenn das Lied eigene Einträge hat. Im Lied-Menü umgeschaltet, bleiben die des geöffneten Lieds an ihrem
+  Teil.
+- **Neues Klick-Fenster:** Hinter dem Metronom-Knopf liegt jetzt eine schmale Spalte mit einem Drehrad für das Tempo und
+  einem einzigen Startknopf. Das Tempo stellst du mit dem Rad, mit − und +, durch Eintippen oder im Takt mit „Tippen“ ein.
+  Beim Starten schließt sich das Fenster, damit das Blatt frei ist.
+- **Einzählen, wie du es brauchst:** ein Takt, zwei Takte oder aus. Danach ist entweder alles still, oder der Takt läuft
+  weiter, bis du stoppst. Am Anfang gilt: ein Takt, dann Stille.
+- **Hören oder sehen:** Als Signal wählst du Ton, Puls am Tempo-Knopf, einen Rand ums Blatt und beim Einzählen eine große
+  Zahl über dem Blatt – einzeln oder zusammen. Am Anfang sind Puls und Zahl an, der Ton ist aus. Sind die Leisten
+  ausgeblendet, ist der Puls nicht zu sehen.
+- **„Beim Weiterblättern starten“:** Auf Wunsch zählt das nächste Lied von selbst in seinem Tempo ein, sobald du
+  vorwärts dorthin gehst. Beim Öffnen, beim Zurückblättern und beim Anmerken startet nichts. Am Anfang ist das aus. Im
+  Querformat mit zwei Seiten zählt das letzte Lied beim Weiterblättern nicht von selbst ein.
+- **„Nur für dieses Lied“:** Einzählen, Signal und Weiterblättern gelten für alle Lieder; mit diesem Schalter stellst du
+  sie für ein Lied anders ein. Gemerkt wird das auf diesem Gerät – das iPad auf der Bühne kann also einzählen, das Handy
+  nicht.
+- **„Takt & Klang“:** Jeden Schlag kannst du antippen – betont, normal oder stumm. Dazu gibt es eine leise Unterteilung
+  (Achtel, Triolen, Sechzehntel) und die Lautstärke. Betonung und Unterteilung merkt sich dein Konto je Lied, die
+  Lautstärke das Gerät.
+
+### Geändert (Musik-App)
+
+- **Am Tempo-Knopf steht jetzt die Zahl** statt des Worts „Tempo“, wenn ein Tempo eingestellt ist.
+- **Der dauernde Puls** hat keinen eigenen Schalter mehr. So bekommst du ihn: unter „Einzählen“ „Takt läuft weiter“ wählen
+  und als Signal nur „Puls“ anlassen.
+- **„Zurücksetzen“ und „… in ChurchTools speichern“** erscheinen nur noch, wenn das eingestellte Tempo vom Lied abweicht.
+  Vorher standen sie immer da und waren dann grau.
+- **„Zwischenspiel“ heißt als Kürzel jetzt „Zw“** (bisher „It“). „Interlude“ bleibt „It“, und Abläufe, in denen schon
+  „It“ für ein Zwischenspiel steht, gelten weiter.
+
+### Behoben (Musik-App)
+
+- **„Rückgängig“ nach dem Radieren leert die Seite nicht mehr.** Bisher konnten danach alle Striche der Seite
+  verschwinden – auch gespeichert.
+- **Anmerkungen blinken nicht mehr.** Beim Blättern verschwanden die Striche alle 30 Sekunden und bei der Rückkehr in die
+  App kurz. Jetzt bleiben sie stehen. Auch „Rückgängig“ und „Wiederherstellen“ blinken nicht mehr.
+- **Das Einzählen beginnt sofort.** Vorher blieb es erst einen ganzen Takt lang still.
+
+### Intern (Musik-App)
+
+- Die Links eines Arrangements (Spotify, Apple Music, YouTube, sonstige) werden aus ChurchTools gelesen und stehen im
+  Ablauf und im Liedblatt bereit. Noch ohne Oberfläche (Vorarbeit für „Anhören“).
+
 ## [2.47.0] – 2026-12-23
 
 ### Neu (Musik-App)

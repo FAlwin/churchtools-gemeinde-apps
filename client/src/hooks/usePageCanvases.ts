@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useLatestRef } from './useLatestRef';
+import { stricheMalen } from '../utils/strichLeinwand';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
 
 /** Seitenverhältnis, bis die erste Seite gezeichnet ist. */
@@ -98,30 +99,18 @@ export function usePageCanvases({
       content.width = src.width;
       content.height = src.height;
       content.getContext('2d')!.drawImage(src, 0, 0);
-      anno.width = src.width;
-      anno.height = src.height;
-      const ctx = anno.getContext('2d')!;
-      ctx.clearRect(0, 0, anno.width, anno.height);
-      const saved = ownKeys[j] ? lies.current(ownKeys[j]!) : null;
-      if (saved) {
-        const img = new Image();
-        img.onload = () => ctx.drawImage(img, 0, 0);
-        img.src = saved;
-      }
+      // Striche ohne Blinken (`utils/strichLeinwand.ts`): erst leeren, wenn das neue Bild da ist – außer die Seite
+      // wechselt.
+      const own = ownKeys[j] ?? null;
+      const vorrat = strokeImgCache.current;
+      stricheMalen(anno, own, own ? lies.current(own) : null, src.width, src.height, vorrat);
       // Overlay-Striche (fremde Ebene, nur lesend) auf die eigene Canvas darunter.
       const over = overlayRefs[j].current;
+      // Auch die fremden Striche über den Leser – im eigenen Layout stehen sie im jetzigen Satz (OSN N7d-2).
+      const fremd = overKeys[j] ?? null;
       if (over) {
-        over.width = src.width;
-        over.height = src.height;
-        const octx = over.getContext('2d')!;
-        octx.clearRect(0, 0, over.width, over.height);
-        // Auch die fremden Striche über den Leser – im eigenen Layout stehen sie im jetzigen Satz (OSN N7d-2).
-        const oSaved = overKeys[j] ? lies.current(overKeys[j]!) : null;
-        if (oSaved) {
-          const img = new Image();
-          img.onload = () => octx.drawImage(img, 0, 0);
-          img.src = oSaved;
-        }
+        const bild = fremd ? lies.current(fremd) : null;
+        stricheMalen(over, fremd, bild, src.width, src.height, vorrat);
       }
       nextAspects[j] = `${src.width} / ${src.height}`;
     }

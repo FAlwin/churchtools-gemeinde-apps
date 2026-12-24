@@ -596,3 +596,33 @@ bisher. Beim Ansehen wird bei B nichts gespeichert.
 - **Historie:** OSN N7d-2 (23.12.2026, Entscheidung 4 zu N7)
 
 </details>
+
+### TF-ANNO-22 · Anmerkungen blinken beim Abgleich nicht
+
+**Das brauchst du:** Die Test-Instanz, Liedansicht **Blättern**, am besten am Rechner oder iPad quer (zwei Seiten),
+für Schritt 4 ein zweites Gerät mit demselben Konto.
+
+**Das muss passieren:** Die Striche stehen ruhig. Sie verschwinden zu keiner Zeit kurz.
+
+1. Auf beiden sichtbaren Seiten etwas malen, **Anmerken beenden**.
+2. Eine gute Minute nur hinsehen: Die Striche bleiben durchgehend sichtbar.
+3. Ein paar Mal in einen anderen Tab oder eine andere App wechseln (länger als 2 Sekunden) und zurück, auch direkt
+   nach dem Malen: ebenso.
+4. Auf dem **zweiten Gerät** einen Strich dazumalen, auf dem ersten warten: Er kommt dazu, ohne dass die alten kurz
+   verschwinden. Dann auf dem zweiten Gerät alle Striche der Seite löschen: Sie verschwinden auch auf dem ersten.
+5. Gleich nach dem Blättern und beim Wechsel des Lieds: Nie stehen Striche der vorigen Seite auf der neuen.
+6. **Anmerken**, zwei Striche malen, **Rückgängig**: Nur der letzte Strich geht, ohne Aufblitzen der anderen.
+7. Einen Strich malen, **Radierer** nehmen, an einer leeren Stelle wischen, **Rückgängig**: Der Strich bleibt stehen
+   (früher war danach die ganze Seite leer).
+8. Blättern und sofort auf der neuen Seite malen: Die schon vorhandenen Striche sind danach alle noch da.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/utils/strichLeinwand.ts`, `client/src/hooks/usePageCanvases.ts`, `client/src/hooks/usePageDraw.ts`, `client/src/hooks/usePointerStrokes.ts`
+- **Automatisiert:** größtenteils – `usePageCanvases.blinken.test.tsx` (stehen lassen bis dekodiert, ohne Änderung nichts,
+  Seitenwechsel, überholter Lauf, Strich während des Dekodierens, neue Leinwand, Radierer, Rückgängig). Ob es am Gerät ruhig aussieht,
+  bleibt von Hand.
+- **Historie:** Alwins Bildschirmaufnahme vom 24.12.2026 (Chrome am Mac, Striche rund 0,1 s weg)
+
+</details>

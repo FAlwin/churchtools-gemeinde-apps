@@ -7,7 +7,7 @@
  * und um den SongSelect-Dialekt + Typen erweitert.
  */
 import type { ChordProSection } from '../types/index';
-import { kuerzelFuer } from './ablaufKuerzel';
+import { kuerzelZumLesen } from './ablaufKuerzel';
 
 /** Ein Akkord-/Text-Paar einer Zeile. */
 interface ChordPair {
@@ -221,7 +221,7 @@ function onsongKuerzel(name: string): string {
  * **Welcher Teil zu einem Flow-Eintrag gehört** – in fester Rangfolge, der erste passende Teil gewinnt (wie im
  * OnSong-Handbuch):
  *  1. der volle Name (so wie seit #606 – vorhandene Flow-Zeilen bleiben, wie sie sind);
- *  2. das Kürzel genau: OnSong-Kürzel („V1“, „PC“) oder das, was unser Blatt selbst schreibt (`kuerzelFuer`:
+ *  2. das Kürzel genau: OnSong-Kürzel („V1“, „PC“) oder das, was unser Blatt selbst schreibt oder früher schrieb (`kuerzelZumLesen`:
  *     „Rf“, „Pc“) – so versteht der Leser, was der Schreiber erzeugt;
  *  3. das Kürzel ohne Nummer („C“ für „Chorus 1“) → der erste Teil dieser Art.
  */
@@ -230,7 +230,7 @@ function teilFuerEintrag(eintrag: string, alle: FlowTeil[]): FlowTeil | undefine
   const voll = alle.find((t) => flowName(t.label) === e);
   if (voll) return voll;
   const kuerzel = (t: FlowTeil) =>
-    t.label.trim() ? [onsongKuerzel(t.label), flowName(kuerzelFuer(t.label))] : [];
+    t.label.trim() ? [onsongKuerzel(t.label), ...kuerzelZumLesen(t.label).map(flowName)] : [];
   const genau = alle.find((t) => kuerzel(t).includes(e));
   if (genau) return genau;
   if (!/^\p{L}+$/u.test(e)) return undefined;

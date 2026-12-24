@@ -134,9 +134,9 @@ describe('Kopfband: eigene Einträge an ihrer Stelle, schräg', () => {
     for (const schrift of ['kuerzel', 'gross'] as const) {
       const w = kopf(schrift);
       expect(w.filter((x) => x.stil.startsWith('bold')).map((x) => x.text)).toEqual(
-        expect.arrayContaining(['V1', 'C', 'It', 'V2']),
+        expect.arrayContaining(['V1', 'C', 'Zw', 'V2']),
       );
-      expect(w.filter((x) => x.stil === 'bolditalic').map((x) => x.text)).toEqual(['It']);
+      expect(w.filter((x) => x.stil === 'bolditalic').map((x) => x.text)).toEqual(['Zw']);
     }
   });
 

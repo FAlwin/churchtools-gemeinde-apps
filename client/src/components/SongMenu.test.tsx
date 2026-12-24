@@ -672,7 +672,7 @@ describe('SongMenu – eigene Einträge im Ablauf (24.12.2026)', () => {
     setup({ song: MIT_EIGENEM(), sprung });
     const leiste = within(screen.getByRole('group', { name: 'Ablauf' }));
     expect(leiste.getAllByRole('button').map((b) => b.textContent)).toEqual(['V', 'C']);
-    fireEvent.click(leiste.getByText('It'));
+    fireEvent.click(leiste.getByText('Zw'));
     expect(sprung).not.toHaveBeenCalled();
     tippe('Chorus');
     expect(sprung).toHaveBeenCalledWith(1);

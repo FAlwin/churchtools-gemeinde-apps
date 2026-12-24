@@ -115,7 +115,7 @@ describe('eigene Einträge in der Ablauf-Leiste (24.12.2026)', () => {
     const r = chips(TEXT, 'gesungen');
     expect(r.chips.map((c) => [c.text, c.name, c.teil])).toEqual([
       ['V1', 'Vers 1', 0],
-      ['It', 'Zwischenspiel', null],
+      ['Zw', 'Zwischenspiel', null],
       ['C', 'Chorus', 1],
       ['Gebet', 'Gebet', null],
       ['V2', 'Vers 2', 2],

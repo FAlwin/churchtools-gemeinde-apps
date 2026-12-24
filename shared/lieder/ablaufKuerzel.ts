@@ -19,7 +19,8 @@ const VERZEICHNIS: [RegExp, string][] = [
   [/^bridge$/, 'B'],
   [/^breakdown$/, 'Bd'],
   [/^instrumental$/, 'Is'],
-  [/^(interlude|zwischenspiel)$/, 'It'],
+  [/^interlude$/, 'It'],
+  [/^zwischenspiel$/, 'Zw'], // Alwin, 24.12.2026: „einfach Zw“ – vorher „It“, siehe `FRUEHER`
   [/^tag$/, 'Tg'],
   [/^turnaround$/, 'Ta'],
   [/^vamp$/, 'Vp'],
@@ -27,14 +28,26 @@ const VERZEICHNIS: [RegExp, string][] = [
   [/^outro$/, 'O'],
 ];
 
+/** So hieß ein Kürzel früher. Geschrieben wird es nicht mehr, gelesen schon: Gespeicherte Abläufe können es enthalten. */
+const FRUEHER: [RegExp, string][] = [[/^zwischenspiel$/, 'It']];
+
+function nachschlagen(liste: [RegExp, string][], name: string): string | null {
+  const m = /^(.*?)\s*(\d+)?$/.exec(name);
+  const grund = (m?.[1] ?? name).trim().toLowerCase();
+  const kurz = liste.find(([muster]) => muster.test(grund))?.[1];
+  return kurz ? kurz + (m?.[2] ?? '') : null;
+}
+
 /** Ein Name als Kürzel – „Vers 2“ → „V2“; Unbekanntes bleibt, wie es ist. */
 export function kuerzelFuer(name: string): string {
   const n = name.trim();
-  const m = /^(.*?)\s*(\d+)?$/.exec(n);
-  const grund = (m?.[1] ?? n).trim().toLowerCase();
-  const nummer = m?.[2] ?? '';
-  for (const [muster, kurz] of VERZEICHNIS) if (muster.test(grund)) return kurz + nummer;
-  return n;
+  return nachschlagen(VERZEICHNIS, n) ?? n;
+}
+
+/** Alle Kürzel, unter denen ein Teil im Ablauf gemeint sein kann: das heutige und frühere (nur zum Lesen). */
+export function kuerzelZumLesen(name: string): string[] {
+  const frueher = nachschlagen(FRUEHER, name.trim());
+  return [kuerzelFuer(name), ...(frueher ? [frueher] : [])];
 }
 
 /** Ein Eintrag der Kürzel-Zeile: das Kürzel und wie oft es direkt hintereinander kommt (`mal` > 1 → hochgestellt). */
@@ -47,7 +60,7 @@ export interface KuerzelEintrag {
 
 /**
  * Die Kürzel-Zeile eines Ablaufs (`teileImFlow().ablauf`): Kürzel, direkt Wiederholtes zusammengefasst. Ein eigener
- * Eintrag und ein Liedteil mit demselben Kürzel („Zwischenspiel“ und der Teil „Interlude“) bleiben zwei.
+ * Eintrag und ein Liedteil mit demselben Kürzel („Ending“ und der Teil „Schluss“) bleiben zwei.
  */
 export function ablaufKuerzel(
   ablauf: readonly { name: string; teil: number | null }[],

@@ -467,6 +467,18 @@ describe('eigene Einträge im Ablauf', () => {
     expect(eigenerEintrag('Zwischenspiel', mit).teil).toBe('Zwischenspiel');
   });
 
+  it('ein Teil „Zwischenspiel“ wird mit „Zw“ gefunden', () => {
+    const mit = parseChordPro(`${TEXT}\n{comment: Zwischenspiel 1}\n[C]`);
+    for (const e of ['Zw1', 'Zw'])
+      expect(teileImFlow(mit, `V1, ${e}, C`).flow).toEqual(['Vers 1', 'Zwischenspiel 1', 'Chorus']);
+  });
+
+  it('… und in schon gespeicherten Abläufen weiter mit „It“', () => {
+    const mit = parseChordPro(`${TEXT}\n{comment: Zwischenspiel 1}\n[C]`);
+    for (const e of ['It1', 'It'])
+      expect(teileImFlow(mit, `V1, ${e}, C`).flow).toEqual(['Vers 1', 'Zwischenspiel 1', 'Chorus']);
+  });
+
   it('hin und zurück: was `flowSetzen` schreibt, liest `flowEintraege` genauso – auch ein einzelner kurzer Name', () => {
     for (const liste of [
       ['Vers 1', 'Zwischenspiel', 'Chorus'],

@@ -830,7 +830,7 @@ client`, Kürzel `VITE_KEY`) baut die App als ChurchTools-Erweiterung unter `/cc
     Nicht-Genanntes fällt weg, kein Treffer → alles wie im Text; `index` = Stelle im Original für die
     Abschnitts-Transponierung). **Seit OS1 auch OnSong:** `Flow:` ohne Klammern (eine Regel `FLOW_ZEILE` für Blatt,
     Metadaten, Editor, Suche – nie als Liedtext), Kurzform mit Leerzeichen „V1 C1a V2“ (`flowEintraege`), Zuordnung voller
-    Name → Kürzel genau (OnSong-Anfangsbuchstaben oder `kuerzelFuer`) → Kürzel ohne Nummer, erster Treffer gewinnt
+    Name → Kürzel genau (OnSong-Anfangsbuchstaben oder `kuerzelZumLesen`, das auch frühere Kürzel kennt: „It“ für „Zwischenspiel“, jetzt „Zw“) → Kürzel ohne Nummer, erster Treffer gewinnt
     (`teilFuerEintrag`). Nur das Blatt (`chordPdf`) nutzt den Flow – Liedtext-Vorschau und
     Abschnitts-Menü bleiben beim Original. **Seit #1216 nach Wunsch:** `ChordPdfOptions.eigenerAblauf` =
     `text` (Vorgabe) | `hinweis` (nur Kopfzeile „Ablauf: …“) | `gesungen` (Kopfzeile + Umsortierung), gesetzt NUR in

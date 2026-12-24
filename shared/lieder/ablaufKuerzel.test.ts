@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ablaufKuerzel, kuerzelFuer } from './ablaufKuerzel';
+import { ablaufKuerzel, kuerzelFuer, kuerzelZumLesen } from './ablaufKuerzel';
 
 describe('kuerzelFuer (#1221)', () => {
   it('kennt die üblichen Teile – deutsch und englisch, mit Nummer', () => {
@@ -26,6 +26,19 @@ describe('kuerzelFuer (#1221)', () => {
 
   it('Unbekanntes bleibt ausgeschrieben – lieber lang als falsch', () => {
     expect(kuerzelFuer('Gebet')).toBe('Gebet');
+  });
+
+  it('„Zwischenspiel“ heißt „Zw“, „Interlude“ bleibt „It“; gelesen wird für „Zwischenspiel“ auch das frühere „It“', () => {
+    expect(['Zwischenspiel', 'Zwischenspiel 2', 'Interlude'].map(kuerzelFuer)).toEqual([
+      'Zw',
+      'Zw2',
+      'It',
+    ]);
+    expect(kuerzelZumLesen('Zwischenspiel 2')).toEqual(['Zw2', 'It2']);
+    expect(kuerzelZumLesen('Interlude')).toEqual(['It']);
+  });
+
+  it('mehrere Wörter bleiben ausgeschrieben', () => {
     expect(kuerzelFuer('Chorus Ende')).toBe('Chorus Ende');
   });
 });
@@ -48,10 +61,10 @@ describe('ablaufKuerzel (#1221)', () => {
   });
 
   it('ein eigener Eintrag verschmilzt nie mit einem Liedteil gleichen Kürzels, mit seinesgleichen schon', () => {
-    const eigen = { name: 'Zwischenspiel', teil: null };
-    expect(ablaufKuerzel([{ name: 'Interlude', teil: 0 }, eigen, eigen])).toEqual([
-      { text: 'It', mal: 1, eigen: false },
-      { text: 'It', mal: 2, eigen: true },
+    const eigen = { name: 'Ending', teil: null };
+    expect(ablaufKuerzel([{ name: 'Schluss', teil: 0 }, eigen, eigen])).toEqual([
+      { text: 'E', mal: 1, eigen: false },
+      { text: 'E', mal: 2, eigen: true },
     ]);
   });
 

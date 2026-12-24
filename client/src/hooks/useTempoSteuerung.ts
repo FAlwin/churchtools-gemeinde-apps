@@ -50,12 +50,7 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
   const [eingestellt, setEingestellt] = useState<{ lied: number; wert: number | null } | null>(
     null,
   );
-  const setTempoRoh = (wert: number | null) => setEingestellt({ lied: song.id, wert });
-  /**
-   * „Tempo je Lied“ (K4): an = beim Liedwechsel gilt das Tempo des neuen Lieds. Bewusst nicht gemerkt – ein
-   * vergessenes „Aus“ ließe am nächsten Sonntag still im falschen Tempo klicken.
-   */
-  const [folgt, setFolgtRoh] = useState(true);
+  const setTempoWert = (wert: number | null) => setEingestellt({ lied: song.id, wert });
   const [blitz, setBlitz] = useState(false);
   const [lautstaerke, setLautRoh] = useState(getKlickLaut);
   const [ton, setTonRoh] = useState(getKlickTon);
@@ -76,10 +71,9 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     setKlickModusRoh(modus);
   };
 
-  // Schon im ersten Durchlauf nach dem Liedwechsel: Ein Tempo des vorigen Lieds gilt nur, wenn „Tempo je Lied“ aus ist. Erst ein Effekt
+  // Schon im ersten Durchlauf nach dem Liedwechsel: Ein Tempo des vorigen Lieds gilt nicht mehr. Erst ein Effekt
   // hätte es zu spät gelöscht – Puls und Klick liefen kurz mit dem alten Tempo los.
-  const tempoWert =
-    eingestellt && (!folgt || eingestellt.lied === song.id) ? eingestellt.wert : null;
+  const tempoWert = eingestellt?.lied === song.id ? eingestellt.wert : null;
 
   /**
    * Wirksames Tempo: das eingestellte, sonst das aus ChurchTools. Steht EINMAL hier und wird von
@@ -115,15 +109,8 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     if (liedZuvor.current === song.id) return;
     liedZuvor.current = song.id;
     // Aufräumen: Wer zum vorigen Lied zurückblättert, findet wieder dessen Tempo.
-    if (folgt) setEingestellt(null);
-  }, [song.id, folgt]);
-
-  /** „Zurücksetzen“ heißt immer „Tempo dieses Lieds“ – auch wenn gerade nicht gefolgt wird. */
-  const setTempoWert = (v: number | null) => setTempoRoh(v === null && !folgt ? song.bpm : v);
-  const setFolgt = (an: boolean) => {
-    setFolgtRoh(an);
-    setTempoRoh(an ? null : wirksamesTempo);
-  };
+    setEingestellt(null);
+  }, [song.id]);
 
   /**
    * Nullpunkt des gemeinsamen Takt-Rasters, in `performance.now()`-Millisekunden.
@@ -187,8 +174,6 @@ export function useTempoSteuerung(song: SetlistSong, set: SongSettings) {
     klickTempo: ruhigerKlick,
     schlaegeProTakt,
     betonungen,
-    folgt,
-    setFolgt,
     blitz,
     setBlitz,
     ton,

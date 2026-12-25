@@ -248,7 +248,10 @@ describe('LiveAnsicht', () => {
     // Zeitkonto statt „Gesamt“: Predigt Plan 10:05, begonnen 10:07 → 2 Min. Rückstand (A5: Minus rot).
     expect(screen.getByLabelText('Zeitkonto').textContent).toBe('Zeitkonto−2:00Rückstand');
     expect(screen.getByLabelText('Zeitkonto').className).toMatch(/minus/);
-    expect(screen.queryByText(/Gesamt|später|früher/)).toBeNull();
+    // Sichtbar steht keine Abweichung in Worten – nur der Vorlesetext der zweiten Zeit nennt die Richtung.
+    expect(
+      screen.queryByText(/Gesamt|später|früher/, { ignore: 'style, [class*="vorleser"]' }),
+    ).toBeNull();
     const liste = screen.getByRole('list', { name: 'Ablauf' });
     const punkte = within(liste).getAllByRole('listitem');
     // Als Tabelle: Zeit · Eintrag · Zuständig · Info der eigenen Dienstgruppe (A16) · Dauer · ±. Der laufende Punkt zeigt
@@ -256,10 +259,10 @@ describe('LiveAnsicht', () => {
     expect(punkte.map((p) => p.textContent)).toEqual([
       '10:00Begrüßung5 Min',
       'Liedweggelassen',
-      '10:05PredigtClara TestHeadset1:00 / 30 Min',
-      '10:35Lied – Wie groß',
-      '10:35Ansagen5 Min',
-      '10:40Segen5 Min',
+      '10:0510:07begonnen um 10:07, später als geplantPredigtClara TestHeadset1:00 / 30 Min',
+      '10:35≈10:37voraussichtlich 10:37, später als geplantLied – Wie groß',
+      '10:35≈10:37voraussichtlich 10:37, später als geplantAnsagen5 Min',
+      '10:40≈10:42voraussichtlich 10:42, später als geplantSegen5 Min',
     ]);
     expect(punkte[0].className).toMatch(/erledigt/);
     expect(punkte[0].querySelector('svg')).toBeTruthy();
@@ -821,8 +824,8 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
       '09:55Countdown5 Min',
       'Beginn10:00',
       'Lobpreis',
-      '10:00Begrüßung1:00 / 5 Min',
-      '10:05Lied4 Min',
+      '10:0010:07begonnen um 10:07, später als geplantBegrüßung1:00 / 5 Min',
+      '10:05≈10:12voraussichtlich 10:12, später als geplantLied4 Min',
     ]);
     // Die Überschrift ist eine Überschrift (für Vorlesegeräte), kein Listenpunkt.
     expect(within(liste()).getByRole('heading', { name: 'Lobpreis' })).toBeTruthy();
@@ -844,7 +847,9 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
       .getAllByRole('listitem')
       .filter((p) => p.getAttribute('aria-current') === 'step');
     expect(aktuell).toHaveLength(1);
-    expect(aktuell[0].textContent).toMatch(/^10:00Begrüßung/);
+    expect(aktuell[0].textContent).toMatch(
+      /^10:0010:07begonnen um 10:07, später als geplantBegrüßung/,
+    );
     // Die Punkte davor sind erledigt: Soundcheck und Countdown (Stelle 1 und 2).
     expect(
       within(liste())
@@ -916,9 +921,13 @@ describe('LiveAnsicht – Anzeige (L4-1)', () => {
     expect(within(jetztBereich()).getByText(/Mikro 2 an/).textContent).toBe('Technik: Mikro 2 an');
     const zeilen = within(liste()).getAllByRole('listitem');
     const begruessung = zeilen.find((z) => /Begrüßung/.test(z.textContent ?? ''))!;
-    const lied = zeilen.find((z) => /^10:05Lied/.test(z.textContent ?? ''))!;
-    expect(begruessung.textContent).toBe('10:00Begrüßung1:00 / 5 MinTechnik: Mikro 2 an');
-    expect(lied.textContent).toBe('10:05Lied4 MinMusik: Band leise');
+    const lied = zeilen.find((z) => /^10:05.*Lied4/.test(z.textContent ?? ''))!;
+    expect(begruessung.textContent).toBe(
+      '10:0010:07begonnen um 10:07, später als geplantBegrüßung1:00 / 5 MinTechnik: Mikro 2 an',
+    );
+    expect(lied.textContent).toBe(
+      '10:05≈10:12voraussichtlich 10:12, später als geplantLied4 MinMusik: Band leise',
+    );
     cleanup();
     // Eine Stelle weiter: Die Begrüßung ist erledigt, ihre Info steht nirgends mehr.
     zeigeAblauf(VOR, { stelle: 4 });

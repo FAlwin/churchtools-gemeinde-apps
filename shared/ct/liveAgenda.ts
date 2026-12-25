@@ -295,13 +295,21 @@ function folge(
   return { mit, dann: 'ende' };
 }
 
-/** Geplantes Ende des Ablaufs (ms): Beginn plus Dauer des letzten Punkts mit Plan-Zeit. */
-export function planEnde(liste: readonly LivePunkt[]): number | null {
+/** Der letzte Punkt mit Plan-Zeit – mit seiner Dauer endet der Ablauf. */
+export function letzterPlanPunkt(
+  liste: readonly LivePunkt[],
+): (LivePunkt & { planBeginn: number }) | null {
   for (let i = liste.length - 1; i >= 0; i--) {
     const p = liste[i];
-    if (p.planBeginn !== null) return p.planBeginn + p.dauerSek * 1000;
+    if (p.planBeginn !== null) return { ...p, planBeginn: p.planBeginn };
   }
   return null;
+}
+
+/** Geplantes Ende des Ablaufs (ms): Beginn plus Dauer des letzten Punkts mit Plan-Zeit. */
+export function planEnde(liste: readonly LivePunkt[]): number | null {
+  const p = letzterPlanPunkt(liste);
+  return p ? p.planBeginn + p.dauerSek * 1000 : null;
 }
 
 /**

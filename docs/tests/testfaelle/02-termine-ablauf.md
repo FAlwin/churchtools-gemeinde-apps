@@ -2426,3 +2426,30 @@ alte weiter.
 - **Historie:** 22.12.2026, Bauplan Dienstplaner A17-6e; noch nicht durchgespielt
 
 </details>
+
+### TF-ABLAUF-81 · Dienstplaner: Live zeigt, wann ein Punkt wirklich bzw. voraussichtlich beginnt
+
+**Ausgangslage:** Dienstplaner in der Test-Instanz (oder Demo `…/?demo`, Termin „Gottesdienst (Live-Probe)“), ein Ablauf mit
+Vorlauf, „Live“ darf man steuern.
+
+**Das muss passieren:** Unter der geplanten Uhrzeit steht klein eine zweite, aber nur ab **1 Minute** Abweichung: begonnene
+Punkte fett mit der Uhrzeit, kommende in normaler Stärke mit **„≈“**. **Rot** = später als geplant, **grün** = früher.
+
+1. Vor dem Start: **keine** zweite Zeit, auch wenn der Beginn schon vorbei ist.
+2. Den ersten Punkt nach dem Vorlauf mindestens 2 Minuten zu spät starten → dort die wirkliche Zeit, bei allen folgenden „≈“
+   um so viel später. Der letzte „≈“-Beginn plus seine Dauer ergibt „Ende voraussichtlich“.
+3. Den laufenden Punkt überziehen → die „≈“-Zeiten wandern Minute für Minute mit; keine Zeile ändert dabei ihre Höhe.
+4. Zurücksetzen, im Vorlauf den ersten Punkt mindestens 2 Minuten zu früh starten → Punkte ab „Beginn“ haben **keine** frühere
+   Zeit, „Ende voraussichtlich“ ist nicht früher als geplant.
+5. Nach dem Beginn früher weiterklicken → jetzt dürfen die „≈“-Zeiten früher sein.
+6. Am Handy, hochkant und hell wie dunkel: beide Zeiten vollständig lesbar, nichts abgeschnitten.
+7. Am Monitor der Bühne (Ansicht „Ablauf“) steht **keine** zweite Zeit.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/ct/liveVerlauf.ts`, `shared/ct/liveSicht.ts`, `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/LiveAnsicht.module.scss`
+- **Automatisiert:** ja – `shared/ct/liveSicht.test.ts` (Block „tatsächlicher und voraussichtlicher Beginn“), `dienstplaner/src/LiveAnsicht.verlauf.test.tsx` (Anzeige, Text für Vorlesegeräte); von Hand bleiben Aussehen und Vorlesen
+- **Historie:** 25.12.2026, Wunsch Alwin; in der Test-Instanz noch nicht durchgespielt
+
+</details>

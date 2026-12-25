@@ -308,9 +308,11 @@
 // Am Handy: Zeit · Titel · Dauer · ±, Namen und Infos klein unter dem Titel (Überlappung 22.11.2026: Namen nie neben dem Titel).
 .punkt {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  grid-template-columns: 50px minmax(0, 1fr) auto auto; // 50px: „≈09:41“ in der zweiten Zeile.
   gap: 0 8px;
   align-items: baseline;
+  // Immer Platz für beide Zeiten (geplant und tatsächlich) – sonst sprängen die Zeilen beim Start oder beim Überziehen.
+  min-height: 50px;
   padding: 6px 8px;
   border-radius: var(--r-ctrl);
   font-size: 15px;
@@ -357,6 +359,7 @@
     text-align: left;
   }
 
+  .zeit,
   .dauer,
   .delta {
     grid-row: auto;
@@ -392,8 +395,33 @@
 }
 
 .zeit {
-  color: var(--text3);
+  position: relative; // Bezug für den Vorlesetext der zweiten Zeit.
+  grid-row: 1 / span 2; // Am Handy stehen die Namen neben der zweiten Zeit.
+  color: var(--text);
   font-weight: 700;
+}
+
+// Tatsächlicher bzw. voraussichtlicher Beginn unter der geplanten Zeit.
+.zeitZwei {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+// Voraussichtlich: „≈“ in normaler Stärke – nicht nur an der Farbe zu erkennen.
+.voraus {
+  font-weight: 400;
+}
+
+// Dieselbe Bedeutung wie beim Zeitkonto: später = Rückstand, früher = Vorsprung.
+.spaeter {
+  color: var(--red);
+}
+
+.frueher {
+  color: var(--green);
 }
 
 .titel {
@@ -490,6 +518,10 @@
   .infoZelle {
     color: var(--text3);
   }
+
+  .zeit {
+    color: var(--text2);
+  }
 }
 
 .haken {
@@ -501,6 +533,10 @@
 // Weggelassen (Auge): findet nicht statt – „Weiter“ springt darüber (Alwin, 02.11.2026).
 .weggelassen {
   color: var(--text3);
+
+  .zeit {
+    color: var(--text3);
+  }
 
   .titel {
     text-decoration: line-through;

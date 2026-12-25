@@ -234,3 +234,207 @@ describe('liveSicht – Termintag und Beginn', () => {
     expect(liveSicht(eingabe({ jetzt: T0 + MIN })).bisBeginnSek).toBe(-60);
   });
 });
+
+describe('liveSicht – tatsächlicher und voraussichtlicher Beginn je Punkt', () => {
+  const ID = { ankommen: 99, a: 100, b: 101, c: 102, d: 103 };
+  /** „10:07“ als Zeitpunkt, gerechnet ab 10:00. */
+  const um = (min: number, sek = 0) => T0 + min * MIN + sek * 1000;
+  /** Klicks, dann die Sicht `spaeter` Sekunden nach dem letzten. */
+  const nach = (
+    folge: readonly [stelle: number, nachSek: number][],
+    spaeter = 0,
+    e: Partial<LiveEingabe> = {},
+  ) => {
+    const k = klicks(folge);
+    return liveSicht(
+      eingabe({ stand: k.stand, verlauf: k.verlauf, jetzt: k.zeit + spaeter * 1000, ...e }),
+    );
+  };
+  const tat = (ms: number, richtung = 'spaeter') => ({ art: 'tatsaechlich', ms, richtung });
+  const voraus = (ms: number, richtung = 'spaeter') => ({ art: 'voraussichtlich', ms, richtung });
+
+  it('im Plan: keine zweite Zeit', () => {
+    const s = nach([
+      [1, -600],
+      [2, 600],
+      [3, 300],
+    ]);
+    expect([...s.beginne]).toEqual([]);
+  });
+
+  it('Rückstand: erledigt und laufend tatsächlich, kommende voraussichtlich', () => {
+    // Ankommen pünktlich, A 3 Minuten zu spät, B nach weiteren 7 Minuten (10:10 statt 10:05).
+    const s = nach([
+      [1, -600],
+      [2, 780],
+      [3, 420],
+    ]);
+    expect(s.beginne.get(ID.ankommen)).toBeUndefined();
+    expect(s.beginne.get(ID.a)).toEqual(tat(um(3)));
+    expect(s.beginne.get(ID.b)).toEqual(tat(um(10)));
+    expect(s.beginne.get(ID.c)).toEqual(voraus(um(15)));
+    expect(s.beginne.get(ID.d)).toEqual(voraus(um(20)));
+  });
+
+  it('Überziehen: die Voraussicht wandert mit', () => {
+    const folge: [number, number][] = [
+      [1, -600],
+      [2, 600],
+    ];
+    expect(nach(folge, 7 * 60).beginne.get(ID.b)).toEqual(voraus(um(7)));
+    expect(nach(folge, 9 * 60).beginne.get(ID.b)).toEqual(voraus(um(9)));
+  });
+
+  it('nach dem Beginn darf es früher werden', () => {
+    const s = nach([
+      [1, -600],
+      [2, 600],
+      [3, 180],
+    ]);
+    expect(s.beginne.get(ID.b)).toEqual(tat(um(3), 'frueher'));
+    expect(s.beginne.get(ID.c)).toEqual(voraus(um(8), 'frueher'));
+    expect(s.prognose?.ende).toBe(um(18));
+  });
+
+  it('Vorsprung im Vorlauf zieht ab Beginn nichts vor – auch „Ende“ nicht', () => {
+    // Ankommen (09:50–10:00) schon um 09:45 gestartet: 5 Minuten voraus.
+    const s = nach([[1, -900]]);
+    expect(s.konto).toBe(300);
+    expect(s.beginne.get(ID.ankommen)).toEqual(tat(um(-15), 'frueher'));
+    for (const id of [ID.a, ID.b, ID.c, ID.d]) expect(s.beginne.get(id)).toBeUndefined();
+    expect(s.prognose).toEqual({ ende: um(20), plan: um(20), konto: 0 });
+  });
+
+  it('Rückstand im Vorlauf schiebt den Beginn nach hinten', () => {
+    const s = nach([[1, -240]]);
+    expect(s.beginne.get(ID.a)).toEqual(voraus(um(6)));
+    expect(s.beginne.get(ID.d)).toEqual(voraus(um(21)));
+    expect(s.prognose?.ende).toBe(um(26));
+  });
+
+  it('im Vorlauf dürfen kommende Vorlauf-Punkte früher werden, die ab Beginn nicht', () => {
+    const zwei = liveListe(
+      [
+        { ...ITEMS[0], id: 98, duration: 300 },
+        {
+          ...ITEMS[0],
+          duration: 300,
+          startTimes: { [String(EVENT)]: new Date(um(-5)).toISOString() },
+        },
+        ...ITEMS.slice(1),
+      ],
+      EVENT,
+    );
+    const s = liveSicht(eingabe({ liste: zwei, stand: standVon(1, um(-12)), jetzt: um(-12) }));
+    expect(s.beginne.get(99)).toEqual(voraus(um(-7), 'frueher'));
+    expect(s.beginne.get(ID.a)).toBeUndefined();
+  });
+
+  it('das Ende passt zum voraussichtlichen Beginn des letzten Punkts', () => {
+    for (const s of [
+      nach([[1, -240]]),
+      nach([
+        [1, -600],
+        [2, 780],
+      ]),
+      nach([
+        [2, 0],
+        [3, 180],
+      ]),
+    ]) {
+      expect(s.prognose?.ende).toBe((s.beginne.get(ID.d)?.ms as number) + 5 * MIN);
+    }
+  });
+
+  it('erst ab einer Minute: 59 Sekunden sind nichts, 60 eine zweite Zeit', () => {
+    const knapp = nach([[2, 59]]);
+    expect(knapp.beginne.get(ID.a)).toBeUndefined();
+    expect(knapp.beginne.get(ID.b)).toBeUndefined();
+    const voll = nach([[2, 60]]);
+    expect(voll.beginne.get(ID.a)).toEqual(tat(um(1)));
+    expect(voll.beginne.get(ID.b)).toEqual(voraus(um(6)));
+  });
+
+  it('nur durchgeklickt: nichts erfinden; der spätere echte Lauf zählt', () => {
+    const durch = nach([
+      [1, -600],
+      [2, 720],
+      [3, 10],
+      [4, 300],
+    ]);
+    expect(durch.beginne.get(ID.a)).toBeUndefined();
+    // A durchgeklickt, 2 Minuten auf B, dann zurück und A richtig: Der Beginn ist der des echten Laufs.
+    const zurueck = nach([
+      [1, -600],
+      [2, 720],
+      [3, 10],
+      [2, 120],
+    ]);
+    expect(zurueck.beginne.get(ID.a)).toEqual(tat(um(4, 10)));
+  });
+
+  it('„Zurück“: ein schon gelaufener, jetzt kommender Punkt bekommt die Voraussicht', () => {
+    const s = nach([
+      [2, 0],
+      [3, 300],
+      [2, 120],
+    ]);
+    expect(s.beginne.get(ID.b)?.art).toBe('voraussichtlich');
+    expect(s.beginne.get(ID.a)).toBeUndefined();
+  });
+
+  it('überlang: der Beginn war ein Klick und bleibt', () => {
+    const s = nach([
+      [2, 240],
+      [3, 4 * 3600],
+    ]);
+    expect(s.laeufe[0].nichtGemessen).toBe('ueberlang');
+    expect(s.beginne.get(ID.a)).toEqual(tat(um(4)));
+  });
+
+  it('laufender Punkt ohne Lauf im Verlauf: ab `seit`; erledigte ohne Lauf bleiben leer', () => {
+    const s = liveSicht(eingabe({ stand: standVon(3, um(8)), jetzt: um(9) }));
+    expect(s.beginne.get(ID.b)).toEqual(tat(um(8)));
+    expect(s.beginne.get(ID.a)).toBeUndefined();
+    expect(s.beginne.get(ID.c)).toEqual(voraus(um(13)));
+  });
+
+  it('am Ende: die erledigten tatsächlich, keine Voraussicht', () => {
+    const s = nach([
+      [2, 180],
+      [ENDE, 1200],
+    ]);
+    expect([...s.beginne]).toEqual([[ID.a, tat(um(3))]]);
+  });
+
+  it('nicht gestartet: keine zweite Zeit, auch wenn die Uhr schon Rückstand zählt', () => {
+    const s = liveSicht(eingabe({ betriebsart: 'bis-beginn', jetzt: um(7) }));
+    expect(s.konto).toBeLessThan(0);
+    expect(s.beginne.size).toBe(0);
+    // Ebenso nach „Zurücksetzen“ in ChurchTools (Stelle 0).
+    expect(
+      liveSicht(eingabe({ betriebsart: 'bis-beginn', stand: standVon(0, um(6)), jetzt: um(7) }))
+        .beginne.size,
+    ).toBe(0);
+  });
+
+  it('vor dem Termintag gestartet: weder Beginn noch Voraussicht', () => {
+    const alt = T0 - 3 * 24 * 60 * MIN;
+    const s = liveSicht(
+      eingabe({ verlauf: [wechselAus(liste, 3, alt)], stand: standVon(3, alt), jetzt: um(9) }),
+    );
+    expect(s.beginne.size).toBe(0);
+    // Ohne Verlauf ebenso – `seit` liegt vor dem Termintag.
+    expect(liveSicht(eingabe({ stand: standVon(3, alt), jetzt: um(9) })).beginne.size).toBe(0);
+  });
+
+  it('weggelassene Punkte bekommen nichts', () => {
+    const weg = liveListe(
+      ITEMS.map((i) => (i.id === ID.c ? { ...i, startTimes: { [String(EVENT)]: null } } : i)),
+      EVENT,
+    );
+    const s = liveSicht(eingabe({ liste: weg, stand: standVon(2, um(4)), jetzt: um(4) }));
+    expect(s.beginne.has(ID.c)).toBe(false);
+    expect(s.beginne.has(ID.d)).toBe(true);
+  });
+});

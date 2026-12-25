@@ -1140,7 +1140,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
-- **`dienstplan-v2.8.0` (23.12.2026) = Dauer der Ablaufpunkte, PDF „Personen“, Einstellungen kompakt (#1417, #1418, #1413, E8-5
+- **`dienstplan-v2.8.0` (24.12.2026) = Dauer der Ablaufpunkte, PDF „Personen“, Einstellungen kompakt (#1417, #1418, #1413, E8-5
   #1450, #1432, EO-2/EO-3 #1402/#1405, #1407).** Auswertung der Dauer und „Dauer nachtragen“; PDF „Personen“ wie am Bildschirm
   (Regeln `shared/dienstplan/planPersonen.ts`, Satz `ui/teilen/planPersonenPdf.ts`); Personen-Ansicht mit dem Terminkopf der Matrix.
   **Brücken-Einrichtung (A17-6d) nur in der Test-Instanz** (#1455): `ERLAUBTE_INSTANZ` in `shared/propresenter/einrichten.ts` gilt

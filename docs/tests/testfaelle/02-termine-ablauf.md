@@ -2433,7 +2433,7 @@ alte weiter.
 Vorlauf, „Live“ darf man steuern.
 
 **Das muss passieren:** Unter der geplanten Uhrzeit steht klein eine zweite, aber nur ab **1 Minute** Abweichung: begonnene
-Punkte mit der Uhrzeit, kommende kursiv mit **„≈“**.
+Punkte fett mit der Uhrzeit, kommende in normaler Stärke mit **„≈“**. **Rot** = später als geplant, **grün** = früher.
 
 1. Vor dem Start: **keine** zweite Zeit, auch wenn der Beginn schon vorbei ist.
 2. Den ersten Punkt nach dem Vorlauf mindestens 2 Minuten zu spät starten → dort die wirkliche Zeit, bei allen folgenden „≈“

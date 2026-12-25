@@ -1,7 +1,8 @@
 ### Neu (Dienstplaner)
 
 - **Live-Ansicht: wann ein Punkt wirklich beginnt.** Unter der geplanten Uhrzeit steht jetzt klein die tatsächliche Zeit –
-  bei kommenden Punkten die voraussichtliche („≈10:20“). Nur wenn es mindestens eine Minute abweicht.
+  bei kommenden Punkten die voraussichtliche („≈10:20“). Nur wenn es mindestens eine Minute abweicht:
+  rot = später als geplant, grün = früher. Die geplanten Uhrzeiten sind dafür kräftiger.
 
 ### Geändert (Dienstplaner)
 

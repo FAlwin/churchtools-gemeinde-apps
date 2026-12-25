@@ -250,8 +250,8 @@ describe('liveSicht – tatsächlicher und voraussichtlicher Beginn je Punkt', (
       eingabe({ stand: k.stand, verlauf: k.verlauf, jetzt: k.zeit + spaeter * 1000, ...e }),
     );
   };
-  const tat = (ms: number) => ({ art: 'tatsaechlich', ms });
-  const voraus = (ms: number) => ({ art: 'voraussichtlich', ms });
+  const tat = (ms: number, richtung = 'spaeter') => ({ art: 'tatsaechlich', ms, richtung });
+  const voraus = (ms: number, richtung = 'spaeter') => ({ art: 'voraussichtlich', ms, richtung });
 
   it('im Plan: keine zweite Zeit', () => {
     const s = nach([
@@ -291,8 +291,8 @@ describe('liveSicht – tatsächlicher und voraussichtlicher Beginn je Punkt', (
       [2, 600],
       [3, 180],
     ]);
-    expect(s.beginne.get(ID.b)).toEqual(tat(um(3)));
-    expect(s.beginne.get(ID.c)).toEqual(voraus(um(8)));
+    expect(s.beginne.get(ID.b)).toEqual(tat(um(3), 'frueher'));
+    expect(s.beginne.get(ID.c)).toEqual(voraus(um(8), 'frueher'));
     expect(s.prognose?.ende).toBe(um(18));
   });
 
@@ -300,7 +300,7 @@ describe('liveSicht – tatsächlicher und voraussichtlicher Beginn je Punkt', (
     // Ankommen (09:50–10:00) schon um 09:45 gestartet: 5 Minuten voraus.
     const s = nach([[1, -900]]);
     expect(s.konto).toBe(300);
-    expect(s.beginne.get(ID.ankommen)).toEqual(tat(um(-15)));
+    expect(s.beginne.get(ID.ankommen)).toEqual(tat(um(-15), 'frueher'));
     for (const id of [ID.a, ID.b, ID.c, ID.d]) expect(s.beginne.get(id)).toBeUndefined();
     expect(s.prognose).toEqual({ ende: um(20), plan: um(20), konto: 0 });
   });
@@ -326,7 +326,7 @@ describe('liveSicht – tatsächlicher und voraussichtlicher Beginn je Punkt', (
       EVENT,
     );
     const s = liveSicht(eingabe({ liste: zwei, stand: standVon(1, um(-12)), jetzt: um(-12) }));
-    expect(s.beginne.get(99)).toEqual(voraus(um(-7)));
+    expect(s.beginne.get(99)).toEqual(voraus(um(-7), 'frueher'));
     expect(s.beginne.get(ID.a)).toBeUndefined();
   });
 

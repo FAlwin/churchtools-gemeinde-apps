@@ -36,7 +36,7 @@ describe('Live-Liste: Titel vor Namen', () => {
 
   it('am Handy stehen die Namen unter dem Titel (der Titel allein neben Zeit, Dauer und ±)', () => {
     expect(regel(scss, '.punkt')).toMatch(
-      /grid-template-columns:\s*44px minmax\(0, 1fr\) auto auto/,
+      /grid-template-columns:\s*50px minmax\(0, 1fr\) auto auto/,
     );
     expect(regel(scss, '\n.werKlein')).toMatch(/grid-column:\s*2 \/ -1/);
   });

@@ -459,6 +459,8 @@ export function prognose(
 export interface PunktBeginn {
   art: 'tatsaechlich' | 'voraussichtlich';
   ms: number;
+  /** Gegen den Plan-Beginn – `spaeter` ist dieselbe Seite wie ein Rückstand im Zeitkonto. */
+  richtung: 'spaeter' | 'frueher';
 }
 
 /** Erst ab dieser Abweichung vom Plan gibt es eine zweite Zeit. */
@@ -507,7 +509,8 @@ export function beginnJePunkt(e: {
     }
     // Die Schwelle gilt ungerundet – gerundet würden schon 31 s zu einer Minute.
     if (roh === null || Math.abs(roh - p.planBeginn) < BEGINN_ABWEICHUNG_MS) continue;
-    aus.set(p.id, { art, ms: art === 'voraussichtlich' ? aufMinute(roh) : roh });
+    const ms = art === 'voraussichtlich' ? aufMinute(roh) : roh;
+    aus.set(p.id, { art, ms, richtung: roh > p.planBeginn ? 'spaeter' : 'frueher' });
   }
   return aus;
 }

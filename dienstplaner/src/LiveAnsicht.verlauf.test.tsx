@@ -168,9 +168,37 @@ describe('Die zweite Zeit unter der geplanten (tatsächlich bzw. voraussichtlich
     await spulen(400_000); // 100 s überzogen
     await klick('Zum nächsten Punkt');
     expect(zeit('Begrüßung')).toBe('10:00');
-    expect(zeit('Lobpreis')).toBe('10:0510:06begonnen um 10:06');
-    expect(zeit('Predigt')).toBe('10:10≈10:12voraussichtlich 10:12');
+    expect(zeit('Lobpreis')).toBe('10:0510:06begonnen um 10:06, später als geplant');
+    expect(zeit('Predigt')).toBe('10:10≈10:12voraussichtlich 10:12, später als geplant');
     expect(screen.getByText('≈10:12').getAttribute('aria-hidden')).toBe('true');
+  });
+
+  // Die sichtbare Uhrzeit trägt ihre Farbe an der Hülle: später rot, früher grün, voraussichtlich nicht fett.
+  const klassen = (text: string) =>
+    within(screen.getByRole('list', { name: 'Ablauf' })).getByText(text).parentElement!.className;
+
+  it('Rückstand ist rot, tatsächlich wie voraussichtlich', async () => {
+    zeige({ stelle: 1, seit: ISO(T0) });
+    await fertig();
+    await spulen(400_000);
+    await klick('Zum nächsten Punkt');
+    expect(klassen('10:06')).toContain('spaeter');
+    expect(klassen('10:06')).not.toContain('voraus');
+    expect(klassen('≈10:12')).toContain('spaeter');
+    expect(klassen('≈10:12')).toContain('voraus');
+    expect(klassen('≈10:12')).not.toContain('frueher');
+  });
+
+  it('Vorsprung ist grün und wird auch so vorgelesen', async () => {
+    zeige({ stelle: 1, seit: ISO(T0) });
+    await fertig();
+    await spulen(180_000); // 2 Minuten früher weiter
+    await klick('Zum nächsten Punkt');
+    expect(zeit('Lobpreis')).toBe('10:0510:03begonnen um 10:03, früher als geplant');
+    expect(zeit('Predigt')).toBe('10:10≈10:08voraussichtlich 10:08, früher als geplant');
+    expect(klassen('10:03')).toContain('frueher');
+    expect(klassen('≈10:08')).toContain('frueher');
+    expect(klassen('≈10:08')).not.toContain('spaeter');
   });
 
   it('ohne Start keine zweite Zeit', async () => {

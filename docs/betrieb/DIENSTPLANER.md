@@ -283,7 +283,9 @@ und wendet „vor dem Termintag“ nicht an. Das ist alles **abgeleitet** (`laeu
 
 **Wann ein Punkt wirklich bzw. voraussichtlich beginnt** (Alwin 25.12.2026): In der Live-Ansicht steht unter der geplanten Uhrzeit
 klein eine zweite, sobald sie **mindestens eine Minute** abweicht – bei erledigten und beim laufenden Punkt der wirkliche Beginn aus
-dem Live-Verlauf, bei kommenden kursiv mit „≈“ der Plan-Beginn minus Zeitkonto (überzieht der laufende Punkt, wandert die Zeit mit).
+dem Live-Verlauf, bei kommenden mit „≈“ und in normaler Stärke der Plan-Beginn minus Zeitkonto (überzieht der laufende Punkt, wandert die Zeit mit).
+Die zweite Zeit ist **rot**, wenn sie später als geplant liegt, und **grün**, wenn früher (wie beim Zeitkonto); Vorlesegeräte nennen
+die Richtung mit. Die geplante Zeit selbst ist kräftig (erledigte etwas leiser, der laufende Punkt blau).
 **Nach dem Vorlauf beginnt nichts früher als geplant, solange der Vorlauf noch läuft** – ein Vorsprung von dort zählt auch für „Ende
 voraussichtlich“ nicht (Live-Ansicht und Bühne), ein Rückstand schiebt. Keine zweite Zeit vor dem Start, bei weggelassenen Punkten,
 ohne Plan-Zeit und ohne brauchbaren Lauf (vor dem Termintag, nur durchgeklickt); nach einem Start vor dem Termintag gibt es auch keine

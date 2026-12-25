@@ -108,7 +108,8 @@ function PlusMinus({ dauer: d }: { dauer: PunktDauer | undefined }) {
 }
 
 /**
- * Die zweite Zeit unter der geplanten (`beginnJePunkt`): tatsächlich begonnen als Uhrzeit, voraussichtlich leiser mit „≈“.
+ * Die zweite Zeit unter der geplanten (`beginnJePunkt`): tatsächlich begonnen als Uhrzeit, voraussichtlich in normaler Stärke mit „≈“.
+ * Rot = später als geplant, grün = früher (wie beim Zeitkonto); die Richtung steht auch im Vorlesetext.
  * Gleiche Anzeige wie der Plan (Zeiten mit Sekunden) = keine Zeile.
  */
 function ZweiteZeit({
@@ -124,11 +125,15 @@ function ZweiteZeit({
   const zeit = uhrzeit(beginn.ms, zeitzone);
   if (zeit === plan) return null;
   const voraus = beginn.art === 'voraussichtlich';
+  const spaeter = beginn.richtung === 'spaeter';
+  const klassen = [styles.zeitZwei, spaeter ? styles.spaeter : styles.frueher];
+  if (voraus) klassen.push(styles.voraus);
   return (
-    <span className={`${styles.zeitZwei}${voraus ? ` ${styles.voraus}` : ''}`}>
+    <span className={klassen.join(' ')}>
       <span aria-hidden="true">{voraus ? `≈${zeit}` : zeit}</span>
       <span className={styles.vorleser}>
         {voraus ? `voraussichtlich ${zeit}` : `begonnen um ${zeit}`}
+        {spaeter ? ', später als geplant' : ', früher als geplant'}
       </span>
     </span>
   );

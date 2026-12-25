@@ -10,6 +10,7 @@
  *    gespeichert: Jedes Gerät rechnet aus denselben Wechseln dasselbe.
  *  - `wirksamerStand`: der Live-Stand von ChurchTools mit dem **wirksamen** Beginn und der **wirksamen** Zusatzzeit.
  *  - `abweichungen`, `warumPunkte`, `prognose`: ± je Punkt, die drei größten Abweichungen, „Ende voraussichtlich“.
+ *  - `beginnJePunkt`: der tatsächliche bzw. voraussichtliche Beginn je Punkt – dieselbe Rechnung wie `prognose`.
  *  - `wechselBeiKlick`, `nachzutragen`, `resetWechsel`: die Wechsel, die ein Klick bzw. ein offenes Gerät festhält (bzw. das Zurücksetzen).
  *  - `gelaufenJePunkt`: die gelaufene Dauer je Punkt – die EINE Rechnung hinter ± (`abweichungen`), Rückblick und Ø
  *    (`liveRueckblick.ts`, L4-4).
@@ -30,7 +31,7 @@
  * `switchdate` bleibt dabei): `ausgleich = alte Zusatzzeit − schon gelaufene Sekunden`. Der Ausgleich steht im Wechsel
  * (`ausgleich`), damit auch Geräte, die nur lesen, die logische Zusatzzeit (±1 Min) richtig herausrechnen.
  */
-import { planEnde, type LivePunkt, type LiveStand } from './liveAgenda';
+import { letzterPlanPunkt, planEnde, type LivePunkt, type LiveStand } from './liveAgenda';
 import { utcAus } from './zeit';
 
 /** Kürzer als so lange dran = Fehlklick (A19). Genau 30 Sekunden zählen schon als gelaufen. */
@@ -409,18 +410,106 @@ export function warumPunkte(
     .map(({ punkt, sek }) => ({ punkt, sek }));
 }
 
+/** Auf die Minute gerundet – wie die Uhrzeiten im Ablauf; EINE Rundung für Ende und Beginn „voraussichtlich“. */
+const aufMinute = (ms: number) => Math.round(ms / 60_000) * 60_000;
+
+/**
+ * **Mit welchem Zeitkonto die Voraussicht für den Punkt `p` rechnet** (Alwin 25.12.2026): Läuft noch der Vorlauf
+ * (`jetzt.vorBeginn`), beginnt nach ihm nichts früher als geplant – ein Vorsprung aus dem Vorlauf zählt für die Punkte
+ * ab Beginn nicht, ein Rückstand schiebt sie nach hinten. Punkte im Vorlauf selbst und alles nach dem Beginn dürfen
+ * früher werden.
+ */
+export const voraussichtKonto = (p: LivePunkt, konto: number, jetzt: LivePunkt | null): number =>
+  jetzt?.vorBeginn === true && !p.vorBeginn ? Math.min(konto, 0) : konto;
+
+/** Voraussichtlicher Beginn eines kommenden Punkts (ms, sekundengenau): Plan-Beginn minus `voraussichtKonto`. */
+const voraussichtBeginn = (
+  planBeginn: number,
+  p: LivePunkt,
+  konto: number,
+  jetzt: LivePunkt | null,
+) => planBeginn - voraussichtKonto(p, konto, jetzt) * 1000;
+
 /**
  * **„Ende voraussichtlich“** (A14): Plan-Ende minus Zeitkonto – „wenn der Rest nach Plan läuft“. Auf die Minute gerundet
- * (wie die Uhrzeiten im Ablauf). `null` ohne Konto oder ohne Plan-Zeit.
+ * (wie die Uhrzeiten im Ablauf). `null` ohne Konto oder ohne Plan-Zeit. Gerechnet wie der „voraussichtliche Beginn“ je
+ * Punkt (`beginnJePunkt`): Mit `jetzt` im Vorlauf zählt ein Vorsprung nicht; `konto` in der Antwort ist das, womit
+ * gerechnet wurde.
  */
 export function prognose(
   liste: readonly LivePunkt[],
   konto: number | null,
+  jetzt: LivePunkt | null = null,
 ): { ende: number; plan: number; konto: number } | null {
   const plan = planEnde(liste);
-  if (plan === null || konto === null) return null;
-  const minute = (ms: number) => Math.round(ms / 60_000) * 60_000;
-  return { ende: minute(plan - konto * 1000), plan: minute(plan), konto };
+  const letzter = letzterPlanPunkt(liste);
+  if (plan === null || !letzter || konto === null) return null;
+  const beginn = voraussichtBeginn(letzter.planBeginn, letzter, konto, jetzt);
+  return {
+    ende: aufMinute(beginn + letzter.dauerSek * 1000),
+    plan: aufMinute(plan),
+    konto: voraussichtKonto(letzter, konto, jetzt),
+  };
+}
+
+/**
+ * Die zweite Zeit unter der geplanten Uhrzeit eines Punkts: wann er **wirklich** begonnen hat (ms, ungerundet) bzw.
+ * **voraussichtlich** beginnt (auf die Minute gerundet).
+ */
+export interface PunktBeginn {
+  art: 'tatsaechlich' | 'voraussichtlich';
+  ms: number;
+}
+
+/** Erst ab dieser Abweichung vom Plan gibt es eine zweite Zeit. */
+export const BEGINN_ABWEICHUNG_MS = 60_000;
+
+/**
+ * **Der tatsächliche bzw. voraussichtliche Beginn je Punkt** (Alwin 25.12.2026: „wann es tatsächlich beginnen wird“) –
+ * nur, was mindestens eine Minute vom Plan abweicht. Schlüssel ist die Punkt-ID.
+ *  - Erledigte und der laufende Punkt: der Beginn des ersten brauchbaren Laufs. Ein Lauf vor dem Termintag oder nur
+ *    durchgeklickt zählt nicht; ein überlanger schon (nur seine Dauer ist unbrauchbar, der Beginn war ein Klick). Der
+ *    laufende Punkt ohne jeden Lauf im Verlauf beginnt mit `seit` des wirksamen Stands.
+ *  - Kommende: Plan-Beginn minus Zeitkonto (`voraussichtBeginn`), auch nach „Zurück“, wenn sie schon einmal liefen.
+ *  - Nichts ohne Start (auch wenn es nach der Uhr ein Konto gibt), für weggelassene Punkte und ohne Plan-Zeit. Nach einem
+ *    Start vor dem Termintag gibt es keine Voraussicht – das Konto zählt dann Tage.
+ *
+ * `stelle` = die laufende Stelle (1…n), am Ende n + 1, ohne Start `null`. `stand` ist der wirksame Stand.
+ */
+export function beginnJePunkt(e: {
+  liste: readonly LivePunkt[];
+  laeufe: readonly Lauf[];
+  stand: LiveStand | null;
+  stelle: number | null;
+  konto: number | null;
+  termintag: number;
+}): Map<number, PunktBeginn> {
+  const { liste, laeufe, stand, stelle, termintag } = e;
+  const aus = new Map<number, PunktBeginn>();
+  if (stelle === null) return aus;
+  const jetzt = liste[stelle - 1] ?? null;
+  const seit = stand?.seit ?? null;
+  const konto = seit !== null && seit >= termintag ? e.konto : null;
+  for (const [i, p] of liste.entries()) {
+    if (p.planBeginn === null) continue; // auch weggelassene haben keine
+    let art: PunktBeginn['art'] = 'tatsaechlich';
+    let roh: number | null = null;
+    if (i + 1 <= stelle) {
+      const eigene = laeufe.filter((l) => l.punktId === p.id);
+      const lauf = eigene.find(
+        (l) => l.nichtGemessen !== 'vorTermin' && l.nichtGemessen !== 'durchgeklickt',
+      );
+      if (lauf) roh = lauf.seit;
+      else if (eigene.length === 0 && i + 1 === stelle && konto !== null) roh = seit;
+    } else if (jetzt && konto !== null) {
+      art = 'voraussichtlich';
+      roh = voraussichtBeginn(p.planBeginn, p, konto, jetzt);
+    }
+    // Die Schwelle gilt ungerundet – gerundet würden schon 31 s zu einer Minute.
+    if (roh === null || Math.abs(roh - p.planBeginn) < BEGINN_ABWEICHUNG_MS) continue;
+    aus.set(p.id, { art, ms: art === 'voraussichtlich' ? aufMinute(roh) : roh });
+  }
+  return aus;
 }
 
 /**

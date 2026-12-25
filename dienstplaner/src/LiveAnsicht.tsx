@@ -33,7 +33,7 @@ import {
   type LiveStand,
   type LiveZiel,
 } from '@shared/ct/liveAgenda';
-import type { PunktDauer } from '@shared/ct/liveVerlauf';
+import type { PunktBeginn, PunktDauer } from '@shared/ct/liveVerlauf';
 import { abweichungen, dauerJePunkt, resetWechsel, warumPunkte } from '@shared/ct/liveVerlauf';
 import { liveSicht } from '@shared/ct/liveSicht';
 import { dauerTextAus, infosAus, liveZeilen } from '@shared/ct/liveZeilen';
@@ -107,6 +107,33 @@ function PlusMinus({ dauer: d }: { dauer: PunktDauer | undefined }) {
   );
 }
 
+/**
+ * Die zweite Zeit unter der geplanten (`beginnJePunkt`): tatsächlich begonnen als Uhrzeit, voraussichtlich leiser mit „≈“.
+ * Gleiche Anzeige wie der Plan (Zeiten mit Sekunden) = keine Zeile.
+ */
+function ZweiteZeit({
+  beginn,
+  plan,
+  zeitzone,
+}: {
+  beginn: PunktBeginn | undefined;
+  plan: string;
+  zeitzone: string;
+}) {
+  if (!beginn) return null;
+  const zeit = uhrzeit(beginn.ms, zeitzone);
+  if (zeit === plan) return null;
+  const voraus = beginn.art === 'voraussichtlich';
+  return (
+    <span className={`${styles.zeitZwei}${voraus ? ` ${styles.voraus}` : ''}`}>
+      <span aria-hidden="true">{voraus ? `≈${zeit}` : zeit}</span>
+      <span className={styles.vorleser}>
+        {voraus ? `voraussichtlich ${zeit}` : `begonnen um ${zeit}`}
+      </span>
+    </span>
+  );
+}
+
 type Schalten = 'weiter' | 'zurueck' | 'plus' | 'minus';
 
 /** Wie lange der Hinweis „Fehlklick nicht gezählt“ unten steht (A19). */
@@ -128,6 +155,9 @@ export const FEHLKLICK_HINWEIS_MS = 5_000;
  * **Betriebsart + Zeitkonto** (L4-2, Alwin 23.11.2026): Wie lange „Jetzt“ ohne Klick der Uhr folgt, stellen die Planer unter
  * „Einstellungen“ ein (`useBetriebsart`, Standard: bis Beginn nach der Uhr, ab Beginn klicken); das **Zeitkonto** (+ grün =
  * gespart, − rot = Rückstand) ersetzt das alte „Gesamt“. Beides rechnet `liveLage` – diese Datei zeigt nur an.
+ *
+ * **Tatsächliche und voraussichtliche Zeit** (Alwin 25.12.2026): Unter der geplanten Uhrzeit steht klein, wann der Punkt
+ * wirklich begonnen hat bzw. voraussichtlich beginnt – nur ab 1 Minute Abweichung, gerechnet in `beginnJePunkt`.
  *
  * **Live-Verlauf** (L4-3, Alwin 23.11.2026): Die Wechsel der Live-Agenda hält `useVerlauf` je Termin fest (klickendes Gerät schreibt, ein
  * offenes Gerät mit Steuer-Recht trägt nach, gleicher `switchdate` = kein Doppel); daraus rechnet `shared/ct/liveVerlauf.ts` das ± je
@@ -755,7 +785,9 @@ export function LiveAnsicht({
 
               <div className={styles.listeRahmen} ref={listeRef}>
                 <ol
-                  className={`${styles.liste}${tabelle ? ` ${styles.tabelle}` : ''}`}
+                  className={`${styles.liste}${tabelle ? ` ${styles.tabelle}` : ''}${
+                    lage.art === 'nach-plan' ? '' : ` ${styles.mitZweiterZeit}`
+                  }`}
                   aria-label="Ablauf"
                   style={
                     tabelle
@@ -817,7 +849,14 @@ export function LiveAnsicht({
                         aria-current={z.aktuell ? 'step' : undefined}
                         onClick={tippbar ? oeffnen : undefined}
                       >
-                        <span className={styles.zeit}>{z.zeit}</span>
+                        <span className={styles.zeit}>
+                          {z.zeit}
+                          <ZweiteZeit
+                            beginn={sicht.beginne.get(z.id)}
+                            plan={z.zeit}
+                            zeitzone={zeitzone}
+                          />
+                        </span>
                         <span className={styles.titel}>
                           <span className={styles.titelText}>
                             {z.erledigt && !z.weggelassen && (

@@ -155,6 +155,33 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Die zweite Zeit unter der geplanten (tatsächlich bzw. voraussichtlich)', () => {
+  const zeit = (titel: string) =>
+    within(screen.getByRole('list', { name: 'Ablauf' }))
+      .getByText(titel)
+      .closest('li')?.firstElementChild?.textContent;
+
+  it('Rückstand: begonnene Punkte mit Uhrzeit, kommende mit „≈“ – je mit Text für Vorlesegeräte', async () => {
+    zeige({ stelle: 1, seit: ISO(T0) });
+    await fertig();
+    expect(zeit('Begrüßung')).toBe('10:00');
+    await spulen(400_000); // 100 s überzogen
+    await klick('Zum nächsten Punkt');
+    expect(zeit('Begrüßung')).toBe('10:00');
+    expect(zeit('Lobpreis')).toBe('10:0510:06begonnen um 10:06');
+    expect(zeit('Predigt')).toBe('10:10≈10:12voraussichtlich 10:12');
+    expect(screen.getByText('≈10:12').getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('ohne Start keine zweite Zeit', async () => {
+    vi.setSystemTime(T0 + 600_000);
+    zeige({ stelle: null, seit: null });
+    await fertig();
+    expect(zeit('Predigt')).toBe('10:10');
+    expect(screen.queryByText(/voraussichtlich \d/)).toBeNull();
+  });
+});
+
 describe('± je erledigtem Punkt, „Ende voraussichtlich“ und „Warum“ (A14)', () => {
   it('Begrüßung 50 s früher fertig: + grün am Punkt, Konto, Prognose und Warum passen zusammen', async () => {
     const { v } = zeige({ stelle: 1, seit: ISO(T0) });

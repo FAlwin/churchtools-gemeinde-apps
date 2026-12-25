@@ -23,12 +23,14 @@ import {
   type LiveStand,
 } from './liveAgenda';
 import {
+  beginnJePunkt,
   laeufeAus,
   prognose,
   type Korrektur,
   termintagBeginn,
   wirksamerStand,
   type Lauf,
+  type PunktBeginn,
   type Wechsel,
 } from './liveVerlauf';
 
@@ -87,6 +89,8 @@ export interface LiveSicht {
   konto: number | null;
   /** „Ende voraussichtlich“ (`prognose`); `null` am Ende oder ohne Konto. */
   prognose: ReturnType<typeof prognose>;
+  /** Tatsächlicher bzw. voraussichtlicher Beginn je Punkt-ID, wo er vom Plan abweicht (`beginnJePunkt`). */
+  beginne: Map<number, PunktBeginn>;
   /** Wohin „Weiter“ führt (Stelle) – vom **rohen** Stand aus. */
   weiter: number;
   /** Der Punkt, zu dem „Weiter“ führt – `null`, wenn es ans Ende geht oder schon dort ist. */
@@ -159,7 +163,15 @@ export function liveSicht(e: LiveEingabe): LiveSicht {
     ueber,
     letzteMinute,
     konto,
-    prognose: lage.art === 'ende' ? null : prognose(liste, konto),
+    prognose: lage.art === 'ende' ? null : prognose(liste, konto, jetztPunkt),
+    beginne: beginnJePunkt({
+      liste,
+      laeufe,
+      stand: wirksam,
+      stelle: lage.art === 'laeuft' ? lage.stelle : lage.art === 'ende' ? endeStelle(liste) : null,
+      konto,
+      termintag,
+    }),
     weiter,
     weiterPunkt,
     zurueck,

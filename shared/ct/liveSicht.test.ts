@@ -277,10 +277,10 @@ describe('liveSicht – tatsächlicher und voraussichtlicher Beginn je Punkt', (
   });
 
   it('Überziehen: die Voraussicht wandert mit', () => {
-    const folge = [
+    const folge: [number, number][] = [
       [1, -600],
       [2, 600],
-    ] as const;
+    ];
     expect(nach(folge, 7 * 60).beginne.get(ID.b)).toEqual(voraus(um(7)));
     expect(nach(folge, 9 * 60).beginne.get(ID.b)).toEqual(voraus(um(9)));
   });

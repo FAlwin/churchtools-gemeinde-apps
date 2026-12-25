@@ -785,9 +785,7 @@ export function LiveAnsicht({
 
               <div className={styles.listeRahmen} ref={listeRef}>
                 <ol
-                  className={`${styles.liste}${tabelle ? ` ${styles.tabelle}` : ''}${
-                    lage.art === 'nach-plan' ? '' : ` ${styles.mitZweiterZeit}`
-                  }`}
+                  className={`${styles.liste}${tabelle ? ` ${styles.tabelle}` : ''}`}
                   aria-label="Ablauf"
                   style={
                     tabelle

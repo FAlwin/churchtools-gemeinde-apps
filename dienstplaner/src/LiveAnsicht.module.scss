@@ -311,6 +311,8 @@
   grid-template-columns: 44px minmax(0, 1fr) auto auto;
   gap: 0 8px;
   align-items: baseline;
+  // Immer Platz für beide Zeiten (geplant und tatsächlich) – sonst sprängen die Zeilen beim Start oder beim Überziehen.
+  min-height: 50px;
   padding: 6px 8px;
   border-radius: var(--r-ctrl);
   font-size: 15px;
@@ -357,6 +359,7 @@
     text-align: left;
   }
 
+  .zeit,
   .dauer,
   .delta {
     grid-row: auto;
@@ -393,6 +396,7 @@
 
 .zeit {
   position: relative; // Bezug für den Vorlesetext der zweiten Zeit.
+  grid-row: 1 / span 2; // Am Handy stehen die Namen neben der zweiten Zeit.
   color: var(--text3);
   font-weight: 700;
 }
@@ -412,21 +416,6 @@
   color: var(--text3);
   font-style: italic;
   font-weight: 400;
-}
-
-// Läuft Live, hat jede Zeile von Anfang an Platz für beide Zeiten – sonst sprängen die Zeilen, sobald eine dazukommt.
-.mitZweiterZeit {
-  .punkt {
-    min-height: 50px;
-  }
-
-  .zeit {
-    grid-row: 1 / span 2;
-  }
-}
-
-.tabelle.mitZweiterZeit .zeit {
-  grid-row: auto;
 }
 
 .titel {

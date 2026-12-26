@@ -168,6 +168,32 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
     expect(ct.schreibende('DELETE')).toEqual([]);
   });
 
+  it('eigene Ablage da, aber für einen selbst unsichtbar: „nicht prüfbar“, keine zweite angelegt, nichts geschrieben', async () => {
+    const versteckt = (name: string) => {
+      ct.definitionen = {
+        modules: [
+          {
+            key: 'anmeldungen',
+            permissions: ANMELDUNGEN_RECHTE.map((r) => ({
+              ...r,
+              selections: [{ dataId: 777, kind: 'value', name }],
+            })),
+          },
+        ],
+      };
+    };
+    versteckt(EINRICHTUNG_KATEGORIEN[0].name);
+    const p = punkte().slice(0, 3);
+    const befunde = await einrichtungPruefen(ct.port, ct.modulPort, MODUL, p, [], fremdeAblage);
+    expect(befunde.map((b) => b.stand.art)).toEqual(Array(3).fill('nichtPruefbar'));
+    await expect(los()).rejects.toThrow('nicht prüfen');
+    expect(ct.aufrufe).toEqual([]);
+    // Gegenprobe: Ist nur eine Ablage der Nachweise unsichtbar, geht es weiter.
+    versteckt(NACHWEIS_STAND_KATEGORIE.name);
+    await los();
+    expect(ct.kategorien).toHaveLength(3);
+  });
+
   it('zweiter Durchlauf: kein einziger Schreibaufruf', async () => {
     await los();
     ct.aufrufe = [];

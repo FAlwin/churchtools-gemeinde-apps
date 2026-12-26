@@ -57,20 +57,22 @@ export function Pruefung({ onAssistent }: { onAssistent: (schritt: number | null
       <CenterMessage icon="warnung" text={`Nicht prüfbar: ${stand.fehler.text}`} onRetry={neu} />
     );
   if (stand.art !== 'fertig') return <CenterMessage loading text="Wird geprüft …" />;
-  const { befunde, ohneAuswahl, vorgabenOffen } = stand.daten;
+  const { befunde, ohneAuswahl, vorgabenOffen, neu: nieFertig } = stand.daten;
   const abschnitte: PruefAbschnitt[] = ABSCHNITTE.map(({ frage, ...a }) => ({
     ...a,
     befunde: befunde.filter((b) => abschnittVon(b.punkt) === a.id),
     onAendern: frage === undefined ? undefined : () => onAssistent(frage),
   }));
-  // Fehlt noch eine Angabe für neue Personen, muss „Beheben …“ erst danach fragen – die Vorschau allein könnte nichts tun.
-  const fragen =
+  // „Beheben …“ geht gleich zur Vorschau – außer es fehlt eine Antwort: Wurde nie (fertig) eingerichtet, wer Zugriff bekommt;
+  // fehlt eine Angabe für neue Personen, diese.
+  const vorgabenFragen =
     vorgabenOffen && befunde.some((b) => b.punkt.id === VORGABEN_PUNKT && b.stand.art === 'fehlt');
+  const beheben = nieFertig ? FRAGE_ZUGRIFF : vorgabenFragen ? FRAGE_NEUE_PERSONEN : null;
   return (
     <Pruefliste
       abschnitte={abschnitte}
       ablagen={EINRICHTUNG_KATEGORIEN}
-      onBeheben={() => onAssistent(fragen ? FRAGE_NEUE_PERSONEN : null)}
+      onBeheben={() => onAssistent(beheben)}
       onNeu={neu}
     >
       {ohneAuswahl && (

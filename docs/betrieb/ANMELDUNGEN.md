@@ -402,7 +402,8 @@ verwalten“.)
    wählst du ab (nur die Ablagen sind nötig). Erst der Knopf darunter speichert.
 5. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
 
-Bricht etwas ab, bleibt stehen, was schon gespeichert ist – „Weiter einrichten“ macht dort weiter. Rechte werden nur
+Lehnt ChurchTools einen Punkt ab (beim Gruppentyp ist mit nur diesen zwei Rechten noch nicht gemessen, ob es reicht), sagt die
+App das; dann öffnet jemand mit allen Rechten die Einrichtung. Bricht etwas ab, bleibt stehen, was schon gespeichert ist – „Weiter einrichten“ macht dort weiter. Rechte werden nur
 ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts.
 
 **Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen, Rechte, Gruppentyp,

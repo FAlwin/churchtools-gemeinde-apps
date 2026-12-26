@@ -14,7 +14,10 @@ import {
   ladeStand,
   pruefen,
 } from './einrichtungDaten';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { ansichtenMerken } from './ansichtenAblage';
 import { gemeindeWert } from './gemeinde';
+import { alsVorlageSpeichern } from './vorlagenAblage';
 
 /**
  * Gegen das nachgespielte ChurchTools der Demo, mit den echten Wegen. Die Demo hält ihren Datenbereich im Modul – jeder
@@ -89,7 +92,7 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
       angefangen: false,
     });
     const vorher = await ladePruefung();
-    expect(vorher.ohneAuswahl).toBe(true);
+    expect(vorher).toMatchObject({ ohneAuswahl: true, neu: true });
     expect(schreibend).toEqual([]);
 
     await lauf(WAHL);
@@ -113,7 +116,7 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
   it('Bestand ohne gespeicherte Auswahl: geprüft werden die heutigen Träger, „Beheben“ merkt sich nichts', async () => {
     await demo('');
     const p = await ladePruefung();
-    expect(p.ohneAuswahl).toBe(true);
+    expect(p).toMatchObject({ ohneAuswahl: true, neu: false });
     const leitung = p.befunde.find((b) => b.punkt.id === 'group_type_role:56')!;
     expect(leitung.punkt.titel).toContain('„Nachweis“');
     expect(leitung.stand.art).toBe('fehlt');
@@ -129,6 +132,7 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
     await demo('stoerung');
     await expect(lauf(WAHL)).rejects.toThrow();
     expect((await ladeLage(() => Promise.resolve(true))).angefangen).toBe(true);
+    expect((await ladePruefung()).neu).toBe(true);
     await lauf();
     expect((await auswahlLesen()).auswahl?.fertig).toBe(true);
     expect(await offeneIds()).toEqual(['formular:adresse']);
@@ -164,6 +168,34 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
     schreibend = [];
     const p = await ladePruefung();
     expect(p.befunde.find((b) => b.punkt.id === 'status:3')?.stand.art).toBe('nichtPruefbar');
+    expect(schreibend).toEqual([]);
+  });
+});
+
+describe('Kein stilles Setzen: Speichern schreibt nur den Wert', () => {
+  const ansicht = { id: 'a1', name: 'Küche', filter: [] };
+  const vorlage = () =>
+    alsVorlageSpeichern({
+      name: 'Freizeit',
+      gruppe: 'Team',
+      einstellungen: neueEinstellungen('freizeit'),
+      plaetze: { max: 30, warteliste: true },
+    });
+  it('Vorlage und Ansicht mit Ablage (als Admin): kein Recht, keine Ablage', async () => {
+    await demo('admin');
+    await vorlage();
+    await ansichtenMerken(91, [ansicht]);
+    expect(schreibend.length).toBeGreaterThan(1);
+    expect(schreibend.filter((x) => !x.includes('/customdatavalues'))).toEqual([]);
+  });
+  it('ohne Ablage (als Admin mit allen Rechten): Meldung mit dem Weg, nichts geschrieben', async () => {
+    await demo('einrichten');
+    const weg = {
+      status: 403,
+      message: expect.stringContaining('„Einrichtung“') as string,
+    };
+    await expect(vorlage()).rejects.toMatchObject(weg);
+    await expect(ansichtenMerken(91, [ansicht])).rejects.toMatchObject(weg);
     expect(schreibend).toEqual([]);
   });
 });

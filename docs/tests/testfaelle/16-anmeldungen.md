@@ -753,7 +753,7 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 
 - **Priorität:** hoch
 - **Betrifft:** `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/VorgabenFelder.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/GemeindeFenster.tsx`, `anmeldungen/src/einrichtungDaten.ts`, `shared/anmeldung/einrichtungSoll.ts`, `shared/ct/einrichtung.ts`, `ui/einrichtung/Pruefliste.tsx`
-- **Automatisiert:** ja für die Regeln – `einrichtungSoll.test.ts` (Umfang, zweiter Lauf, Wächter gegen die Rechte-Tabelle der Anleitung), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, Abbruch, Aussetzer, abgewählt), `App.test.tsx`, `GemeindeFenster.test.tsx`, `einrichtung.test.ts`, `Pruefliste.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
+- **Automatisiert:** ja für die Regeln – `einrichtungSoll.test.ts` (Umfang, zweiter Lauf, Wächter gegen die Rechte-Tabelle der Anleitung), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, Abbruch, Aussetzer, abgewählt), `App.test.tsx`, `GemeindeFenster.test.tsx`, `einrichtung.test.ts`, `Pruefung.test.tsx`, `Pruefliste.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
 - **Historie:** neu mit ER-6a (26.12.2026); in der Demo durchgeklickt, in der Test-Instanz noch nicht
 
 </details>

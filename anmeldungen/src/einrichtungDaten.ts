@@ -551,14 +551,24 @@ export interface PruefStand {
   ohneAuswahl: boolean;
   /** Status, Standort oder Bereich fehlen: „Beheben …“ muss erst danach fragen. */
   vorgabenOffen: boolean;
+  /** Noch nie (fertig) eingerichtet: „Beheben …“ muss erst fragen, wer Zugriff bekommt – sonst bekäme ihn niemand. */
+  neu: boolean;
 }
 
 /** Für die Prüfliste – liest nur, frisch. */
 export async function ladePruefung(): Promise<PruefStand> {
   const s = await ladeStand();
   const punkte = [...allePunkte(s, s.auswahl, s.vorgaben), ...formularPunkte(s.formularAdresse)];
+  const befunde = await pruefen(punkte, s.auswahl.weggelassen);
+  const ablageFehlt = befunde.some(
+    (b) =>
+      b.punkt.art === 'ablage' &&
+      b.punkt.kategorie.kuerzel === EINSTELLUNGEN_KATEGORIE.kuerzel &&
+      b.stand.art === 'fehlt',
+  );
   return {
-    befunde: await pruefen(punkte, s.auswahl.weggelassen),
+    befunde,
+    neu: ablageFehlt || (s.gespeichert && !s.auswahl.fertig),
     ohneAuswahl: !s.gespeichert,
     vorgabenOffen: !vorgabenVollstaendig(s.vorgaben),
   };

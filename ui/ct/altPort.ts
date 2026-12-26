@@ -3,8 +3,8 @@
  * (Vorlieben E5-3, Live-Agenda E6b-2). Holt über `ctAltAnfrage` (Sitzung, CSRF-Token, Bremse, Zeitgrenze); der Status
  * eines Fehlers trennt „abgemeldet“, „kein Recht“ und „vorübergehend“. Nur die Meldung bei 403 ist je Zweck eigen.
  */
-import { ctAltAnfrage } from '@ui/ct/verbindung';
-import { ApiError } from '@ui/ct/fehler';
+import { ctAltAnfrage } from './verbindung';
+import { ApiError } from './fehler';
 import type { AltAnfragePort } from '@shared/ct/altSchnittstelle';
 
 export function altPort(verweigert: string): AltAnfragePort {

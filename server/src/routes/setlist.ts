@@ -71,6 +71,12 @@ import {
   getSongSelectLyricsCtrl,
 } from '../controllers/songSelectController.js';
 
+import {
+  getLiveStandCtrl,
+  getLiveTerminCtrl,
+  postLiveCtrl,
+} from '../controllers/liveController.js';
+
 const router = Router();
 
 // Alle Setlist-Routen erfordern eine Session
@@ -97,6 +103,10 @@ router.put('/services/:eventId/agenda/neu', asyncHandler(putAblaufNeuCtrl));
 router.get('/services/:eventId/setlist', asyncHandler(getSetlist));
 router.get('/services/:eventId/setlist/version', asyncHandler(getSetlistVersion));
 router.post('/services/:eventId/seen', asyncHandler(markSetlistSeen));
+// Live weiterklicken aus dem Liedblatt (LK1): Recht und Punkte, Stand im Takt, Schalten (Recht bei jedem Schalten geprüft).
+router.get('/services/:eventId/live', asyncHandler(getLiveTerminCtrl));
+router.get('/services/:eventId/live/stand', asyncHandler(getLiveStandCtrl));
+router.post('/services/:eventId/live', asyncHandler(postLiveCtrl));
 router.get('/song-library', asyncHandler(getSongLibraryCtrl));
 router.get('/song-categories', asyncHandler(getSongCategoriesCtrl));
 // Suche in den Liedtexten (#322). Baut beim ersten Aufruf einen Index (ein Download je Lied) –

@@ -3,7 +3,7 @@
  * Sitzung und CSRF-Token, wie Lied-Kategorien und SongSelect). Die Regeln stehen in `shared/dienstplan/vorlieben.ts`.
  */
 import { vorliebeLesen, vorliebeSpeichern, type Vorliebe } from '@shared/dienstplan/vorlieben';
-import { altPort } from './altPort';
+import { altPort } from '@ui/ct/altPort';
 
 const port = altPort('ChurchTools erlaubt dir nicht, die Vorlieben dieser Dienstgruppe zu ändern.');
 

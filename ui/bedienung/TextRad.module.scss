@@ -1,0 +1,70 @@
+.rad {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent 0, #000 18%, #000 82%, transparent 100%);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  // Platz an beiden Enden: Auch der erste und der letzte Eintrag lassen sich in die Mitte drehen. Kein `padding: 0 50%` –
+  // das rechnet mit der Breite der ganzen Fußleiste und schob „Weiter“ aus dem Bild.
+  &::before,
+  &::after {
+    content: '';
+    flex: none;
+    width: 50%;
+  }
+}
+
+.eintrag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--knopf-hoehe);
+  padding: 0 10px;
+  border: none;
+  background: none;
+  font-family: var(--ui);
+  font-size: 15px;
+  color: var(--text2);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: -2px;
+    border-radius: var(--r-ctrl);
+  }
+}
+
+.mitte {
+  font-weight: 800;
+  color: var(--text);
+}
+
+.text {
+  display: inline-grid;
+
+  &::after {
+    content: attr(data-text);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 800;
+  }
+}
+
+.punkt {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+}

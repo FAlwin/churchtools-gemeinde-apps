@@ -263,6 +263,41 @@ export const TEIL_FUER_TEIL_SCHRITTE: CoachStep[] = [
   CHART_SCHRITT_SPRUNGLEISTE,
 ];
 
+/**
+ * „Live mitschalten“ (LK2): läuft einmal, wenn „Live“ am Liedblatt zum ersten Mal eingeschaltet wird – nicht als Schritt der
+ * großen Einführung: Die meisten sehen den Knopf nie. Fehlt ein Ziel (Menü am Handy, Knopf beim Scrollen), fällt der Schritt weg.
+ */
+export const TOUR_LIVE = 'live-v1';
+export function liveSchritte(scrollen: boolean): CoachStep[] {
+  const knopf: CoachStep = {
+    selector: '[data-tour="live-knopf"]',
+    title: 'Live mitschalten',
+    body: 'Roter Punkt heißt: Von diesem Gerät aus geht die Live-Ansicht mit. Ein Tipp schaltet es wieder aus. Beim nächsten Termin ist es erst einmal aus.',
+  };
+  return scrollen
+    ? [
+        knopf,
+        {
+          selector: '[data-tour="live-weiter"]',
+          title: 'Live weiter',
+          body: 'Scrollen schaltet nie. Ist das Lied zu Ende, tippst du hier – der Knopf nennt schon, was als Nächstes kommt. Vertippt? 8 Sekunden lang geht „Rückgängig“.',
+        },
+      ]
+    : [
+        knopf,
+        {
+          selector: '[data-tour="chart-blaettern"]',
+          title: 'Weiterblättern schaltet',
+          body: 'Blätterst du vom laufenden Lied weiter, geht Live genau einen Punkt weiter. Kommt erst ein Gebet, steht oben ein Band – tippe dort auf „Lied beginnt“. Verblättert? Gleich zurückblättern, Live geht mit zurück.',
+        },
+        {
+          selector: '[data-tour="live-ablauf"]',
+          title: 'Der ganze Ablauf',
+          body: 'Hier siehst du alle Punkte, auch Gebet und Predigt. Ein Tipp auf ein Lied öffnet nur das Blatt.',
+        },
+      ];
+}
+
 /** Gruppe 3 – Ablauf-Ansicht (beim ersten Öffnen eines Gottesdienstes). */
 export const SETLIST_STEPS: CoachStep[] = [
   {

@@ -2,6 +2,8 @@ import type { SetlistSong } from '@shared/types/index';
 import { useState } from 'react';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ChordChart } from '../pages/ChordChart';
+import { setLiveMitschalten } from '../utils/devicePrefs';
+import { liveDemo } from './liveDemo';
 import { ZurueckVorschlag } from '../components/ZurueckVorschlag';
 
 /**
@@ -225,6 +227,10 @@ const LIEDER: Record<string, SetlistSong[] | undefined> = {
   ccli: CCLI,
 };
 
+/** `?live=…`: „Live mitschalten“ gegen einen nachgebauten Termin (`liveDemo.ts`) – hier wird nichts in ChurchTools geschaltet. */
+const LIVE = new URLSearchParams(window.location.search).get('live');
+if (LIVE) setLiveMitschalten(true);
+
 export function DemoChart() {
   const params = new URLSearchParams(window.location.search);
   const lied = params.get('lied');
@@ -249,6 +255,7 @@ export function DemoChart() {
       onBack={() => setZu(true)}
       canEditSong
       canUseGlobalNotes={team}
+      live={LIVE ? liveDemo(LIVE) : undefined}
     />
   );
 }

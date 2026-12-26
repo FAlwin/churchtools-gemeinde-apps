@@ -301,7 +301,7 @@ export default function App() {
 
   const inSetlistView = view?.type === 'setlist' && !!service;
   const inSetlistChart = view?.type === 'chart' && view.source === 'setlist' && !!service;
-  const { chartOutdated, reloadAblauf, dismissChartOutdated } = useSetlistLiveSync({
+  const { chartOutdated, reloadAblauf, dismissChartOutdated, ablaufStand } = useSetlistLiveSync({
     eventId: service?.id ?? null,
     inSetlistView,
     inSetlistChart,
@@ -581,6 +581,11 @@ export default function App() {
             canEditTempo={caps.canEditTempo}
             canUseGlobalNotes={caps.canUseGlobalNotes}
             canUseCcli={caps.canUseCcli}
+            live={{
+              eventId: service.id,
+              punkte: items.flatMap((i) => (i.song ? [i.id] : [])),
+              ablauf: ablaufStand,
+            }}
           />
           {/* Live-Abgleich: Ablauf wurde währenddessen geändert → Hinweis statt Auto-Umsortieren
               (Seiten dürfen mitten im Spielen nicht springen). */}

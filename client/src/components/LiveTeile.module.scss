@@ -1,0 +1,122 @@
+.punkt {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--track-off);
+}
+.punktAn {
+  background: var(--red);
+}
+
+// ── Band über dem Blatt ──
+.band {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 14px;
+  // Rot getönt auf der Kartenfläche gemischt (deckend) – das Blatt darunter kann dunkel sein.
+  background: color-mix(in srgb, var(--red) 8%, var(--surface2));
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--ui);
+  font-size: 15px;
+}
+.bandBlau {
+  background: color-mix(in srgb, var(--blue) 10%, var(--surface2));
+}
+// Ohne Leisten ist das Band das Oberste: unter Uhr und Unschärfe-Band bleiben.
+.bandOben {
+  padding-top: max(6px, var(--inhalt-pad-top));
+}
+.bandText {
+  flex: 1 1 150px;
+  min-width: 0;
+  line-height: 1.25;
+
+  b,
+  small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  small {
+    font-size: 13px;
+    color: var(--text2);
+  }
+}
+.bandKnoepfe {
+  display: flex;
+  gap: 8px;
+}
+
+// ── „● Live“ ohne Leisten ──
+.marke {
+  position: absolute;
+  z-index: 5;
+  top: max(4px, var(--inhalt-pad-top));
+  right: 12px;
+}
+.markeNebenLeiste {
+  right: calc(var(--sprung-rand) + 4px);
+}
+.markeSchild {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  background: var(--surface2);
+  color: var(--red);
+  font-size: 14px;
+}
+
+// ── Ablauf von links ──
+.zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--knopf-hoehe) + 14px);
+  border-bottom: 1px solid var(--hair);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+.zeileLaeuft {
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+}
+.zeileText {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--text2);
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+.zeileLied {
+  color: var(--text);
+  font-weight: 700;
+}
+.zeileOffen {
+  color: var(--blue-ink);
+}
+.laeuft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--red);
+  font-weight: 700;
+  font-size: 14px;
+}

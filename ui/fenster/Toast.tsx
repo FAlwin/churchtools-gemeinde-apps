@@ -25,6 +25,7 @@ export function Toast({
   aktion,
   nebenAktion,
   hoch = false,
+  ueberFuss = false,
 }: {
   message: ReactNode;
   aktion?: ToastAktion;
@@ -32,11 +33,13 @@ export function Toast({
   nebenAktion?: ToastAktion;
   /** Unten steht schon eine Leiste mit Knöpfen („Prüfen und senden“): darüber statt darauf – sonst tippt man daneben. */
   hoch?: boolean;
+  /** Im Liedblatt: ganz über der Fußleiste, damit Ablauf und Pfeile frei bleiben („Live“, LK2). */
+  ueberFuss?: boolean;
 }) {
   if (!message) return null;
   return createPortal(
     <div
-      className={`${styles.toast}${aktion ? ` ${styles.mitAktion}` : ''}${hoch ? ` ${styles.hoch}` : ''}`}
+      className={`${styles.toast}${aktion ? ` ${styles.mitAktion}` : ''}${hoch ? ` ${styles.hoch}` : ''}${ueberFuss ? ` ${styles.ueberFuss}` : ''}`}
       role="status"
       {...{ [BEREICH_ATTRIBUT]: '' }}
     >

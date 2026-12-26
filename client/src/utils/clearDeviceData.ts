@@ -1,5 +1,6 @@
 import { clearPersistedCache } from '../queryClient';
 import { clearOfflineRegistry } from '../services/offline';
+import { liveSteuerungVergessen } from './liveSteuerung';
 
 /**
  * Räumt beim ABMELDEN die auf dem Gerät liegenden Konto-Daten weg (wichtig für geteilte
@@ -16,6 +17,7 @@ import { clearOfflineRegistry } from '../services/offline';
  * muss `worship:letzte-person` das Räumen überstehen, deshalb ebenfalls im Doppelpunkt-Bereich.
  */
 export async function clearDeviceData(): Promise<void> {
+  liveSteuerungVergessen();
   // localStorage: alle Daten-Caches (Unterstrich-Präfix `worship_…` = Konto-Daten;
   // Doppelpunkt-Präfix `worship:…` = Geräte-Präferenzen, bleiben).
   try {

@@ -278,6 +278,9 @@ describe('Gemeinde-Einstellung: Vorgaben für neue Personen', () => {
     expect(holen.mock.calls[0][1]).toMatchObject({ mode: 'no-cors' });
     config = { access_control_allow_origins: '["https://andere.de"]' };
     expect((await pruefeFormularSeite(ADRESSE)).erlaubt).toBe(false);
+    // Ohne Admin-Rechte antwortet `/config` mit 200, nur ohne dieses Feld (gemessen 26.12.2026) – das ist kein „fehlt“.
+    config = { site_name: 'Gemeinde' };
+    expect((await pruefeFormularSeite(ADRESSE)).erlaubt).toBeNull();
     config = new Error('kein Recht');
     expect((await pruefeFormularSeite(ADRESSE)).erlaubt).toBeNull();
     holen.mockRejectedValue(new TypeError('Failed to fetch'));

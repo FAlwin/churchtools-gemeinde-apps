@@ -5,7 +5,7 @@
  */
 import { uhrText, wannLang } from '@shared/ct/zeit';
 import type { PauseGrund } from '@shared/propresenter/abgleich';
-import { VORAUS_TAGE } from '@shared/propresenter/termin';
+import { HOECHSTENS_ABLAEUFE, VORAUS_TAGE } from '@shared/propresenter/termin';
 import type { BetriebStand } from '../betrieb';
 import type { OhneTermin, TerminHinweis } from '../runde';
 
@@ -33,7 +33,7 @@ const hostVon = (adresse: string): string => {
 /** Kein Termin zum Abgleichen: sagen, was zu tun ist – nur über Termine, die die Brücke wirklich geprüft hat. */
 function ohneTerminText(o: OhneTermin | null, zone: string): string {
   const termin = (t: TerminHinweis) => `„${t.name}“ (${wannLang(t.beginn, zone)})`;
-  if (!o) return 'Kein Termin mit Ablauf gefunden.';
+  if (!o) return 'Die Termine werden gerade geprüft.';
   const n = o.naechster;
   if (!n)
     return `In den nächsten ${VORAUS_TAGE} Tagen kein Termin gefunden. Steht einer an? Dann fehlt dem Konto vielleicht ein Recht (Anleitung, Rechte Nr. 14).`;
@@ -42,7 +42,7 @@ function ohneTerminText(o: OhneTermin | null, zone: string): string {
   const gesperrt = o.gesperrt
     ? ` Bei ${termin(o.gesperrt)} darf dieses Konto den Ablauf nicht sehen (Rechte Nr. 14).`
     : '';
-  return `${termin(n)} hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist.${gesperrt}`;
+  return `${termin(n)} hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist.${gesperrt} Geschaut wird nur auf die nächsten ${HOECHSTENS_ABLAEUFE} Termine.`;
 }
 
 export function standZeilen(b: BetriebStand, zone: string): StandZeile[] {

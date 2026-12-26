@@ -217,7 +217,11 @@ export function bruecke(u: RundeUmgebung) {
     jetzt: number,
   ): OhneTermin {
     const hinweis = (t: CtEvent): TerminHinweis => ({ name: t.name, beginn: t.startDate });
-    const n = kandidaten.find((t) => Date.parse(t.endDate) > jetzt) ?? null;
+    // Ein abgesagter Termin bekommt keinen Ablauf mehr – ihn zu nennen führte in die Irre.
+    const n =
+      kandidaten.find(
+        (t) => Date.parse(t.endDate) > jetzt && (t as { isCanceled?: unknown }).isCanceled !== true,
+      ) ?? null;
     const g = kandidaten.find((t) => t !== n && gesperrt.has(t.id)) ?? null;
     return {
       naechster: n && { ...hinweis(n), keinRecht: gesperrt.has(n.id) },

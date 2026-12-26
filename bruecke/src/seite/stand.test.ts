@@ -123,7 +123,7 @@ describe('standZeilen – Abgleich', () => {
 
   it('kein Termin: nennt den nächsten ohne Ablauf', () => {
     expect(ohne({ naechster: { ...HEILIG, keinRecht: false }, gesperrt: null })).toBe(
-      '„Heiligabend“ (Do, 24.12.2026 · 16:00 Uhr) hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist. Geprüft um 09:52.',
+      '„Heiligabend“ (Do, 24.12.2026 · 16:00 Uhr) hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist. Geschaut wird nur auf die nächsten 3 Termine. Geprüft um 09:52.',
     );
   });
 

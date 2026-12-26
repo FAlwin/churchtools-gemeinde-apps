@@ -493,6 +493,17 @@ describe('Gleichbleibende Störung – nur einmal im Protokoll (26.12.2026)', ()
     expect(zeilen(log, /^Abgleich geht wieder$/)).toHaveLength(1);
   });
 
+  it('meldet auch dann, dass es wieder geht, wenn inzwischen kein Termin mehr ansteht', async () => {
+    const { b, ct, log } = aufbau();
+    ct.ablaufFehler = 502;
+    await b.runde();
+    ct.ablaufFehler = null;
+    ct.events = [];
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(zeilen(log, /^Abgleich geht wieder$/)).toHaveLength(1);
+  });
+
   it('eine andere Störung kommt sofort', async () => {
     const { b, ct, log } = aufbau();
     ct.liveFehler = true;
@@ -591,6 +602,15 @@ describe('Warum es keinen Termin gibt (26.12.2026)', () => {
       naechster: { name: 'Termin 397', keinRecht: false },
       gesperrt: { name: 'Termin 398' },
     });
+  });
+
+  it('nennt keinen abgesagten Termin', async () => {
+    const { b, ct } = LAGE();
+    ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', null);
+    ct.termin(398, '2026-12-14T09:00:00Z', '2026-12-14T10:30:00Z', null);
+    (ct.events[0] as { isCanceled?: boolean }).isCanceled = true;
+    await b.runde();
+    expect(b.stand().ohneTermin?.naechster?.name).toBe('Termin 398');
   });
 
   it('gar kein Termin in Sicht', async () => {

@@ -25,18 +25,27 @@ import { altFuerLesen } from './altbestand.js';
 import { songIdOfAnnoKey, songIdOfSettingsKey } from '@shared/keys/index';
 import type { SharedPage } from '@shared/types/index';
 
-/** Der Anschluss an den Datenbereich des Moduls – mit der Sitzung der Anfrage. */
-export function modulPortFuer(cookie: string): ModulPort {
+/**
+ * Der Anschluss an den Datenbereich eines Moduls – mit der Sitzung der Anfrage. Ohne Angabe das der Musik-App; der Live-Kern
+ * (`ctLive.ts`) nimmt das des Dienstplaners.
+ */
+export function modulPortFuer(
+  cookie: string,
+  o: { kuerzel: string; fehler: string } = {
+    kuerzel: config.erweiterungKuerzel,
+    fehler: 'ChurchTools hat die Team-Notizen-Liste nicht gespeichert',
+  },
+): ModulPort {
   const schreiber = schreiberFuer(cookie);
   return {
-    kuerzel: () => config.erweiterungKuerzel,
+    kuerzel: () => o.kuerzel,
     daten: <T>(pfad: string) => ctGet<T>(cookie, `/api${pfad}`),
     async schreibe(pfad, auftrag) {
       await schreiber.schreibe(pfad, {
         method: auftrag.method,
         json: auftrag.json,
         verweigert: auftrag.verweigert,
-        fehler: 'ChurchTools hat die Team-Notizen-Liste nicht gespeichert',
+        fehler: o.fehler,
       });
     },
     fehler: (status, meldung) => new HttpError(status, meldung),

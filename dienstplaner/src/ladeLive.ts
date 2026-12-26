@@ -5,7 +5,7 @@
 import { liveLesen, liveSchreiben, type LiveZiel } from '@shared/ct/liveAgenda';
 import { liveAnsichtLaeuft } from '@shared/propresenter/abgleich';
 import type { CtAgendaItem } from '@shared/ct/typen';
-import { altPort } from './altPort';
+import { altPort } from '@ui/ct/altPort';
 
 const port = altPort(
   'ChurchTools erlaubt dir nicht, die Live-Agenda dieses Termins zu lesen oder zu steuern.',

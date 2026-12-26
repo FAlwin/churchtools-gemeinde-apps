@@ -129,7 +129,7 @@ async function ablageSchreiben(teil: Partial<Omit<Ablage, 'art' | 'fassung'>>): 
 }
 
 /**
- * **Speichern** (nur Gruppen-Admins; das Recht prüft ChurchTools) – und nachlesen (`ablageSchreiben`). Die
+ * **Speichern** (wer in der Kategorie Daten erstellen und bearbeiten darf; das prüft ChurchTools) – und nachlesen (`ablageSchreiben`). Die
  * Einladungsgruppe (L4) bleibt dabei stehen.
  */
 export async function speichereGemeindeEinstellungen(g: {

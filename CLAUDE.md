@@ -1140,6 +1140,10 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
+- **`dienstplan-v2.9.0` (26.12.2026) = echte Beginnzeiten in der Live-Ansicht (#1467).** Unter der geplanten Uhrzeit der
+  tatsächliche bzw. voraussichtliche Beginn, ab einer Minute Abweichung (rot später, grün früher). Eine Rechnung für Live-Ansicht
+  und Bühne: `beginnJePunkt`/`voraussichtKonto` in `shared/ct/liveVerlauf.ts`; ein Vorsprung aus dem Vorlauf zieht das Ende nicht
+  mehr vor. Über den gemeinsamen Lied-Editor kommt „Eigener Eintrag …“ (#1462) mit. In der Test-Instanz abgenommen (ZIP `test-25.12zeiten`, TF-ABLAUF-81). Keine Tour (der Dienstplaner hat keine).
 - **`dienstplan-v2.8.0` (24.12.2026) = Dauer der Ablaufpunkte, PDF „Personen“, Einstellungen kompakt (#1417, #1418, #1413, E8-5
   #1450, #1432, EO-2/EO-3 #1402/#1405, #1407).** Auswertung der Dauer und „Dauer nachtragen“; PDF „Personen“ wie am Bildschirm
   (Regeln `shared/dienstplan/planPersonen.ts`, Satz `ui/teilen/planPersonenPdf.ts`); Personen-Ansicht mit dem Terminkopf der Matrix.

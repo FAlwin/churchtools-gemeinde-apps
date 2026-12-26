@@ -323,3 +323,16 @@ describe('Einstellungen – Liedblatt hell/dunkel (OS3)', () => {
     localStorage.removeItem('worship:blatt');
   });
 });
+
+describe('Einstellungen – Live mitschalten (LK2)', () => {
+  it('ist zuerst aus und merkt sich „an“ auf diesem Gerät', () => {
+    localStorage.removeItem('worship:live-mitschalten');
+    zeige();
+    const schalter = screen.getByRole('button', { name: 'Live mitschalten' });
+    expect(schalter.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(schalter);
+    expect(schalter.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('worship:live-mitschalten')).toBe('1');
+    localStorage.removeItem('worship:live-mitschalten');
+  });
+});

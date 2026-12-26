@@ -23,6 +23,8 @@ export function useSetlistLiveSync(args: {
   chartOutdated: boolean;
   reloadAblauf: (eventId: number) => void;
   dismissChartOutdated: () => void;
+  /** Fingerabdruck des Ablaufs, wie er JETZT in ChurchTools steht – auch, wenn das Liederheft noch den alten zeigt. */
+  ablaufStand: string;
 } {
   const { eventId, inSetlistView, inSetlistChart, online } = args;
   const qc = useQueryClient();
@@ -62,7 +64,12 @@ export function useSetlistLiveSync(args: {
   }, [chartOutdated, inSetlistView, inSetlistChart, eventId, reloadAblauf]);
 
   const dismissChartOutdated = useCallback(() => setChartOutdated(false), []);
-  return { chartOutdated, reloadAblauf, dismissChartOutdated };
+  return {
+    chartOutdated,
+    reloadAblauf,
+    dismissChartOutdated,
+    ablaufStand: liveVersion.data?.hash ?? '',
+  };
 }
 
 /**

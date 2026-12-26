@@ -102,6 +102,8 @@ interface PageDeckProps {
   activePage: number;
   /** `mensch: false`: Die aktive Seite wird nur ins sichtbare Fenster zurückgeholt, niemand hat geblättert. */
   onActivePage: (i: number, mensch?: boolean) => void;
+  /** Übernimmt Wisch und Randtipp samt Randregel (nur bei „Live“ an, LK2 – siehe `usePageNavigation`). */
+  onBlaettern?: (delta: 1 | -1) => void;
   /**
    * Tipp in die Mitte – die Chart-Ansicht blendet damit ihre Leisten aus/ein (#319) oder erkennt den Doppeltipp
    * (`true` = hat geschlossen, siehe `usePageNavigation`).
@@ -179,6 +181,7 @@ export function PageDeck({
   onPageIndex,
   activePage,
   onActivePage,
+  onBlaettern,
   onMiddleTap,
   onTippAbbrechen,
   onTippRunter,
@@ -636,6 +639,7 @@ export function PageDeck({
     drawMode,
     onPageIndex,
     onActivePage,
+    onBlaettern,
     onMiddleTap,
     onTippAbbrechen,
     onTippRunter,

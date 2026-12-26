@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import styles from '../pages/ChordChart.module.scss';
@@ -19,6 +20,8 @@ interface ChartFooterProps {
   atEnd: boolean;
   onPrev: () => void;
   onNext: () => void;
+  /** Statt „Nächstes Lied“: bei „Live“ der Ablauf zum Durchwischen (Handy) oder „Danach: …“ (iPad, LK2). */
+  mitte?: ReactNode;
 }
 
 export function ChartFooter({
@@ -28,6 +31,7 @@ export function ChartFooter({
   atEnd,
   onPrev,
   onNext,
+  mitte,
 }: ChartFooterProps) {
   return (
     <div className={styles.ftr}>
@@ -38,17 +42,19 @@ export function ChartFooter({
         onClick={onPrev}
         disabled={atStart}
       />
-      <div className={styles.ftrInfo}>
-        {nextSongTitle ? (
-          <span className={styles.ftrNext}>
-            <span className={styles.ftrNextWort}>Nächstes Lied: </span>
-            <span className={styles.ftrNextKurz}>Nächstes: </span>
-            <strong>{nextSongTitle}</strong>
-          </span>
-        ) : songCount > 1 ? (
-          <span className={styles.ftrNext}>Letztes Lied</span>
-        ) : null}
-      </div>
+      {mitte ?? (
+        <div className={styles.ftrInfo}>
+          {nextSongTitle ? (
+            <span className={styles.ftrNext}>
+              <span className={styles.ftrNextWort}>Nächstes Lied: </span>
+              <span className={styles.ftrNextKurz}>Nächstes: </span>
+              <strong>{nextSongTitle}</strong>
+            </span>
+          ) : songCount > 1 ? (
+            <span className={styles.ftrNext}>Letztes Lied</span>
+          ) : null}
+        </div>
+      )}
       <KopfKnopf
         label="Weiter"
         title="Weiter / nächste Seite"
@@ -58,6 +64,18 @@ export function ChartFooter({
         onClick={onNext}
         disabled={atEnd}
       />
+    </div>
+  );
+}
+
+/** Ein Satz in der Mitte der Fußleiste – so gesetzt wie „Nächstes Lied: …“ („Danach: Gebet“ bei „Live“, LK2). */
+export function FussText({ wort, text }: { wort: string; text?: string }) {
+  return (
+    <div className={styles.ftrInfo}>
+      <span className={styles.ftrNext}>
+        {wort}
+        {text && <strong>{text}</strong>}
+      </span>
     </div>
   );
 }

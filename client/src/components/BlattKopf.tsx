@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { HeadInfoPart } from '../utils/activeSongView';
+import { LivePunktZeichen } from './LiveTeile';
+import { fokusLoesen } from '../utils/fokusLoesen';
 import { KlickPunkt } from './KlickAnzeigen';
 import { AblaufLeiste, type LeistenLied } from './AblaufLeiste';
 import { VollbildKopfKnopf } from './VollbildKnopf';
@@ -57,6 +59,18 @@ function werkzeugSymbol(
   }
 }
 
+/** „Live“ im Kopf (LK2) – nur, wenn in den Einstellungen an und die Person hier steuern darf. */
+export interface BlattKopfLive {
+  /** Stand bekannt? Vorher (und ohne Verbindung) bleibt der Punkt grau. */
+  verbunden: boolean;
+  an: boolean;
+  onUmschalten: () => void;
+  /** Beim Scrollen: „Live weiter: <nächster Punkt>“. `null` = gerade nicht (Band übernimmt, letzter Punkt). */
+  weiter: { name: string; onClick: () => void } | null;
+  /** Der Ablauf von links (nur breit, beim Blättern). */
+  onAblauf?: () => void;
+}
+
 interface BlattKopfProps {
   kopf: BlattKopfAngaben;
   /** Die Lieder der Leiste – im Ablauf alle, aus der Liederliste das eine (Scheibe B2). */
@@ -104,6 +118,9 @@ interface BlattKopfProps {
    */
   vollbildAn?: boolean;
   onVollbild?: () => void;
+  live?: BlattKopfLive;
+  /** Meldet den gemessenen Aufbau – die Fußleiste richtet sich bei „Live“ danach. */
+  onAufbau?: (aufbau: KopfAufbau) => void;
 }
 
 /**
@@ -152,6 +169,8 @@ export function BlattKopf({
   onToggleDraw,
   vollbildAn = false,
   onVollbild,
+  live,
+  onAufbau,
 }: BlattKopfProps) {
   const kopfRef = useRef<HTMLDivElement>(null);
 
@@ -174,6 +193,9 @@ export function BlattKopf({
       ro?.disconnect();
     };
   }, []);
+  useLayoutEffect(() => {
+    onAufbau?.(aufbau);
+  }, [aufbau, onAufbau]);
   const kompakt = aufbau === 'kompakt';
   // Ohne Titelzeile (Zurück und Vollbild als Symbol in der Zeile der Leiste): kompakt und flach.
   const ohneTitelzeile = aufbau !== 'breit';
@@ -260,6 +282,33 @@ export function BlattKopf({
       : id === 'team' && viewing
         ? { label: 'Zurück zu den eigenen Notizen', kurz: 'Eigene' }
         : { label: WERKZEUG_NAME[id], kurz: WERKZEUG_KURZ[id] };
+  const liveKnopf = live && (
+    <span className={styles.liveHuelle} onClick={fokusLoesen}>
+      <KopfKnopf
+        label="Live"
+        title="Live mitschalten"
+        symbol={<LivePunktZeichen an={live.an && live.verbunden} />}
+        aktiv={live.an}
+        onClick={live.onUmschalten}
+        raster={kompakt}
+        still={aufbau === 'breit' && !live.an}
+        wortAmHandy={!kompakt}
+        dataTour="live-knopf"
+      />
+    </span>
+  );
+  const liveWeiter = live?.weiter && (
+    <span className={styles.liveWeiter} onClick={fokusLoesen} data-tour="live-weiter">
+      <KopfKnopf
+        label={`Live weiter: ${live.weiter.name}`}
+        symbol={<Icon name="chev-right" size={18} stroke={2.2} />}
+        symbolHinten
+        gefahr
+        wortAmHandy
+        onClick={live.weiter.onClick}
+      />
+    </span>
+  );
   const knoepfe = (
     <div
       className={
@@ -270,7 +319,9 @@ export function BlattKopf({
             : styles.knoepfe
       }
       style={
-        kompakt ? { gridTemplateColumns: `repeat(${werkzeuge.length}, minmax(0, 1fr))` } : undefined
+        kompakt
+          ? { gridTemplateColumns: `repeat(${werkzeuge.length + (live ? 1 : 0)}, minmax(0, 1fr))` }
+          : undefined
       }
       data-tour="chart-werkzeuge"
     >
@@ -305,6 +356,7 @@ export function BlattKopf({
           />
         );
       })}
+      {kompakt && liveKnopf}
     </div>
   );
 
@@ -383,8 +435,29 @@ export function BlattKopf({
       <div className={styles.karte}>
         {!ohneTitelzeile && (
           <div className={styles.titelZeile}>
-            <KopfZurueck onClick={onBack} ziel={kopf.zurueckZiel} />
+            {live?.onAblauf ? (
+              <>
+                {/* „Ablauf“ öffnet jetzt das Menü – der Weg zurück ist dann nur der Pfeil. */}
+                <KopfKnopf
+                  onClick={onBack}
+                  label={`Zurück zu ${kopf.zurueckZiel}`}
+                  nurSymbol
+                  symbol={<Icon name="pfeil-links" size={17} stroke={2.2} />}
+                />
+                <KopfKnopf
+                  onClick={live.onAblauf}
+                  label="Ablauf"
+                  title="Ablauf zeigen"
+                  symbol={<Icon name="liste" size={17} stroke={2} />}
+                  dataTour="live-ablauf"
+                />
+              </>
+            ) : (
+              <KopfZurueck onClick={onBack} ziel={kopf.zurueckZiel} />
+            )}
             <span className={styles.titel}>{kopf.titel}</span>
+            {liveWeiter}
+            {liveKnopf}
             {vollbild}
           </div>
         )}
@@ -402,8 +475,11 @@ export function BlattKopf({
           {breit && werkzeuge.length > 0 && (
             <span className={styles.werkzeugTrenner} aria-hidden="true" />
           )}
+          {flach && liveWeiter}
           {knoepfe}
+          {flach && liveKnopf}
           {flach && vollbild}
+          {kompakt && liveWeiter}
         </div>
       </div>
     </div>

@@ -210,7 +210,11 @@ function Einrichten {
     }
 
     # 3. Tauschen.
-    Sag '  Bisherige Brücke beenden und tauschen …'
+    if (Test-Path -LiteralPath $Programm) {
+      Sag '  Bisherige Brücke beenden und tauschen …'
+    } else {
+      Sag '  Brücke einsetzen und starten …'
+    }
     Unsere-Beenden
     $alt = Join-Path $Ordner 'programm.alt'
     $kaputt = Join-Path $Ordner 'programm.kaputt'

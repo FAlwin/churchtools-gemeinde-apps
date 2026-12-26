@@ -228,7 +228,11 @@ einrichten() {
   fi
 
   # 3. Tauschen.
-  sag "  Bisherige Brücke beenden und tauschen …"
+  if [ -d "$PROGRAMM" ]; then
+    sag "  Bisherige Brücke beenden und tauschen …"
+  else
+    sag "  Brücke einsetzen und starten …"
+  fi
   unsere_beenden
   rm -rf "$ORDNER/programm.alt" "$ORDNER/programm.kaputt"
   local hatte_alt=0

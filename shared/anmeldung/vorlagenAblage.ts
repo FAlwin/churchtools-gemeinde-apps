@@ -18,11 +18,9 @@
  * - **Lesen:** Kaputtes oder Fremdes in der Kategorie wird übersprungen. „Nicht lesbar“ (kein Recht, Kategorie unsichtbar)
  *   ist ein eigener Ausgang – und heißt nur „keine eigenen Vorlagen“. Netz, Drosselung und 5xx WERFEN (vorübergehend ist
  *   nicht „keine Vorlagen“).
- * - **Speichern:** nur eine vorhandene Kategorie (die richtet ein Admin ein, `vorlagenAblageSichern`); gleicher Name
+ * - **Speichern:** nur eine vorhandene Kategorie (die legt die Einrichtung an, `einrichtungSoll.ts`); gleicher Name
  *   ersetzt; danach nachgelesen – ein 201 ist kein Beleg.
- * - **Einrichten (Admin, „Berechtigungen verwalten“):** Kategorie anlegen, den Trägern von „Anmeldungen sehen“ die vier
- *   Rechte ergänzen (Kategorie sehen, Daten sehen, anlegen, ändern). Nur ergänzen, nie entziehen, nachgelesen.
- *   Löschen bekommt niemand eingeräumt.
+ * - **Einrichten:** Kategorie und Rechte (sehen, anlegen, ändern) stehen im Soll der Einrichtung – hier legt nichts etwas an.
  * - **Entfernen (A5b):** `vorlageEntfernen` löscht den Wert („schon weg“ = 404 ist kein Fehler, alles andere wirft); wer
  *   es darf, entscheidet `darfVorlageEntfernen`: die Person, die sie gespeichert hat (`von`), und wer in ChurchTools
  *   „Daten löschen“ an der Kategorie hat (Admins). Der Aufrufer liest danach NEU – ein Erfolgssignal ist kein Beleg.
@@ -30,13 +28,10 @@
  *   an der Kategorie hat, kann per Schnittstelle jede Vorlage löschen (gemessen 11.12.2026: eine Person ohne Löschrecht
  *   löschte die Vorlage eines Admins, 204). Überschreiben konnte sie sie ohnehin schon; für Vorlagen hingenommen.
  */
-import type { CtPort, SollRecht } from '../ct/gruppenart';
 import {
   MAX_ZEICHEN,
   inhaltAus,
-  kategorieSicherstellen,
   kategorieSuchen,
-  modulSuchen,
   wertAendern,
   wertAnlegen,
   wertLoeschen,
@@ -45,7 +40,7 @@ import {
   type ModulPort,
   type Wert,
 } from '../ct/modulDaten';
-import { datenRechteLesen, traegerRechteErgaenzen } from './nachweisStandAblage';
+import { WEG_ZUR_EINRICHTUNG } from './einstellungenKategorie';
 import { NACHWEIS_MODULRECHT } from './nachweise';
 import { STANDARD_BEZAHLUNG } from './bezahlung';
 import {
@@ -60,7 +55,8 @@ import { kastenVon } from './teilnehmende';
 export const VORLAGEN_KATEGORIE: KategorieAngabe = {
   kuerzel: 'anmeldungen-vorlagen',
   name: 'Vorlagen für Veranstaltungen',
-  beschreibung: 'Von der Erweiterung „Anmeldungen“ angelegt – bitte nicht löschen.',
+  beschreibung:
+    'Eigene Vorlagen und Lieblingsfarben der Teams. Von der Erweiterung „Anmeldungen“ angelegt – bitte nicht löschen.',
 };
 
 const ART = 'anmeldungen-vorlage';
@@ -68,8 +64,7 @@ const FASSUNG = 1;
 const ISO_TAG = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Die Meldung, wenn Speichern nicht geht, weil die Ablage fehlt oder das Recht daran. */
-export const VORLAGEN_NICHT_EINGERICHTET =
-  'Vorlagen speichern ist in ChurchTools noch nicht eingerichtet. Ein Admin öffnet dazu einmal „Neue Veranstaltung“.';
+export const VORLAGEN_NICHT_EINGERICHTET = `Vorlagen und Lieblingsfarben speichern geht für dich noch nicht: In ChurchTools fehlt die Ablage dafür oder dein Recht daran. ${WEG_ZUR_EINRICHTUNG}`;
 
 // ── Der Abzug ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -352,7 +347,7 @@ export async function vorlagenLesen(p: ModulPort, modul: number): Promise<Vorlag
  * **Eine Vorlage speichern** – unter dem Namen der Veranstaltung; gibt es schon eine mit genau diesem Namen, wird sie
  * ersetzt. Danach nachgelesen. Liefert, was geschah (`neu` oder `ersetzt`).
  *
- * Die Kategorie legt hier niemand an (das darf nur ein Admin, `vorlagenAblageSichern`): Fehlt sie oder ist sie nicht zu
+ * Die Kategorie legt hier niemand an (das macht die Einrichtung): Fehlt sie oder ist sie nicht zu
  * sehen, wirft sie 403 mit `verweigert` – ein POST darauf lieferte dieselbe Absage mit der falschen Begründung.
  * Wirft `VorlageZuGross`.
  */
@@ -417,30 +412,4 @@ export async function vorlageEntfernen(
   const kategorie = await kategorieSuchen(p, modul, VORLAGEN_KATEGORIE.kuerzel);
   if (kategorie === null) return;
   await wertLoeschen(p, modul, kategorie, wertId, verweigert);
-}
-
-// ── Einrichten (Admin) ───────────────────────────────────────────────────────────────────────────────────────────
-
-/**
- * **Kategorie anlegen und Rechte ergänzen** – nur mit „Berechtigungen verwalten“ (Admin). Wiederholbar: legt nur an, was
- * fehlt, entzieht nie etwas, liest jedes Ziel nach. Die Träger von „Anmeldungen sehen“ bekommen Kategorie sehen, Daten
- * sehen, anlegen und ändern – so sehen und speichern alle Veranstalter Vorlagen. Löschen bekommt niemand (ChurchTools
- * prüft es beim Löschen zwar nicht, aber es wird auch nicht vergeben).
- */
-export async function vorlagenAblageSichern(
-  ct: CtPort,
-  modul: ModulPort,
-  verweigert: string,
-): Promise<{ kategorie: number }> {
-  const modulId = await modulSuchen(modul, 'Die Erweiterung „Anmeldungen“');
-  const kategorie = await kategorieSicherstellen(modul, modulId, VORLAGEN_KATEGORIE, verweigert);
-  const n = await datenRechteLesen(ct);
-  const soll: SollRecht[] = [
-    { authId: n.kategorieSehen, name: 'Kategorie „Vorlagen“ sehen', dataId: kategorie },
-    { authId: n.datenSehen, name: 'Daten „Vorlagen“ sehen', dataId: kategorie },
-    { authId: n.datenAnlegen, name: 'Daten „Vorlagen“ anlegen', dataId: kategorie },
-    { authId: n.datenAendern, name: 'Daten „Vorlagen“ ändern', dataId: kategorie },
-  ];
-  await traegerRechteErgaenzen(ct, n, soll);
-  return { kategorie };
 }

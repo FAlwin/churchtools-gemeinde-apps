@@ -1,12 +1,10 @@
 /**
  * **Eigene Vorlagen für neue Veranstaltungen** (A5) – die Erweiterungs-Seite der Ablage (Regeln, Format und Rechte in
- * `@shared/anmeldung/vorlagenAblage`): mit den echten Anschlüssen (`modulPort` für den Speicher, `ctPortMit` für die
- * Rechte). Fehler kommen in den Fehlerarten des Projekts heraus (`fehlerMeldung`).
+ * `@shared/anmeldung/vorlagenAblage`): mit dem echten Anschluss an den Speicher (`modulPort`). Fehler kommen in den Fehlerarten des Projekts heraus (`fehlerMeldung`).
  */
 import { ApiError } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
 import { ctDaten } from '@ui/ct/verbindung';
-import { ctPortMit } from '@ui/ct/ctPort';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import { heuteImKalender } from '@shared/ct/zeit';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
@@ -17,14 +15,11 @@ import {
   loeschKategorienAus,
   vorlageEntfernen,
   vorlageSpeichern,
-  vorlagenAblageSichern,
   vorlagenLesen,
   type GespeicherteVorlage,
   type VorlagenPlaetze,
 } from '@shared/anmeldung/vorlagenAblage';
 import { kategorieSuchen } from '@shared/ct/modulDaten';
-import { uebersetzt } from '@ui/einrichtung/meldung';
-import { darfBerechtigungenVerwalten } from './nachweise';
 import { gemerkt } from './gemerkt';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
@@ -80,35 +75,10 @@ export async function entferneVorlage(wertId: number): Promise<void> {
   await vorlageEntfernen(modulPort, await modulId(WER), wertId);
 }
 
-/** Kategorie anlegen und Rechte ergänzen (nur mit „Berechtigungen verwalten“). Wirft bei jedem Fehler. */
-export async function vorlagenEinrichten(): Promise<void> {
-  try {
-    await vorlagenAblageSichern(
-      ctPortMit('Dir fehlt in ChurchTools das Recht dafür (Berechtigungen verwalten).'),
-      modulPort,
-      VORLAGEN_NICHT_EINGERICHTET,
-    );
-  } catch (e) {
-    throw uebersetzt(e);
-  }
-}
-
-/**
- * **Im Hintergrund einrichten, wenn ein Admin das Fenster „Neue Veranstaltung“ öffnet.** Das Fenster funktioniert
- * auch, wenn das scheitert – dann nur ein Hinweis in der Konsole.
- */
-export async function vorlagenEinrichtenWennAdmin(): Promise<void> {
-  try {
-    if (await darfBerechtigungenVerwalten()) await vorlagenEinrichten();
-  } catch (e) {
-    console.warn('Vorlagen: Einrichten im Hintergrund hat nicht geklappt.', e);
-  }
-}
-
 /**
  * **„Als Vorlage speichern“** (⋯-Menü der Veranstaltung): unter dem Namen der Veranstaltung, mit den Startwerten
- * daraus (`alsVorlage`) und den Plätzen samt Warteliste. Ein Admin richtet vorher die Ablage ein (so klappt es beim ersten Mal ohne Umweg), alle anderen
- * brauchen sie schon eingerichtet. Liefert `neu` oder `ersetzt`.
+ * daraus (`alsVorlage`) und den Plätzen samt Warteliste. Die Ablage muss eingerichtet sein,
+ * sonst sagt die Meldung den Weg dorthin. Liefert `neu` oder `ersetzt`.
  */
 export async function alsVorlageSpeichern(v: {
   name: string;
@@ -118,7 +88,6 @@ export async function alsVorlageSpeichern(v: {
   plaetze: VorlagenPlaetze;
 }): Promise<'neu' | 'ersetzt'> {
   try {
-    if (await darfBerechtigungenVerwalten()) await vorlagenEinrichten();
     return await vorlageSpeichern(
       modulPort,
       await modulId(WER),

@@ -16,7 +16,6 @@ import {
   type VorlagenPlaetze,
   vorlageSpeichern,
   vorlageWert,
-  vorlagenAblageSichern,
   vorlagenBeschreibung,
   vorlagenLesen,
 } from './vorlagenAblage';
@@ -26,13 +25,6 @@ import {
  * Die Nummern der Rechte kommen aus den Definitionen der Attrappe, nicht abgeschrieben.
  */
 const recht = (key: string) => ANMELDUNGEN_RECHTE.find((r) => r.key === key)!.authId;
-const SEHEN = recht('view');
-const VIER = [
-  recht('view custom category'),
-  recht('view custom data'),
-  recht('create custom data'),
-  recht('edit custom data'),
-].sort();
 const MODUL = 13;
 const HEUTE = '2026-12-11';
 const V = VORLAGEN_NICHT_EINGERICHTET;
@@ -361,66 +353,6 @@ describe('vorlageSpeichern', () => {
     ct.werteLesenScheitert = 503;
     await expect(speichern()).rejects.toMatchObject({ status: 503 });
     expect(ct.aufrufe).toEqual([]);
-  });
-});
-
-describe('vorlagenAblageSichern (Admin)', () => {
-  const sichern = () => vorlagenAblageSichern(ct.port, ct.modulPort, V);
-  const an = (z: string) => ct.rechteAn.get(z) ?? [];
-  const nur = (l: { authId: number; dataId: number | null }[], k: number) =>
-    l
-      .filter((r) => r.dataId === k)
-      .map((r) => r.authId)
-      .sort();
-
-  it('legt die Kategorie an; jeder Träger von „Anmeldungen sehen“ bekommt genau die vier Rechte', async () => {
-    for (const z of ['status:2', 'group_role:91', 'person:1'])
-      ct.rechteAn.set(z, [{ authId: SEHEN, dataId: null }]);
-    ct.rollen = [{ id: 70, groupTypeId: 11, isLeader: true }];
-    ct.rechte.set(70, [{ authId: SEHEN, dataId: null }]);
-    const { kategorie } = await sichern();
-    const k = ct.kategorien.find((x) => x.shorty === VORLAGEN_KATEGORIE.kuerzel)!;
-    expect(k.id).toBe(kategorie);
-    expect(k.name).toBe('Vorlagen für Veranstaltungen');
-    for (const z of ['status:2', 'group_role:91', 'person:1'])
-      expect(nur(an(z), kategorie), z).toEqual(VIER);
-    expect(nur(ct.rechte.get(70) ?? [], kategorie)).toEqual(VIER);
-    // Löschen bekommt niemand.
-    expect(ct.schreibende('DELETE')).toEqual([]);
-    expect(VIER).not.toContain(recht('delete custom data'));
-  });
-
-  it('nur ergänzen: zweiter Lauf schreibt nichts, fremde Rechte bleiben; neuer Träger wird nachgezogen', async () => {
-    ct.rechteAn.set('person:1', [
-      { authId: SEHEN, dataId: null },
-      { authId: 99, dataId: 5 },
-    ]);
-    await sichern();
-    ct.aufrufe = [];
-    await sichern();
-    expect(ct.aufrufe).toEqual([]);
-    ct.rechteAn.set('person:2', [{ authId: SEHEN, dataId: null }]);
-    const { kategorie } = await sichern();
-    expect(nur(an('person:2'), kategorie)).toEqual(VIER);
-    expect(an('person:1')).toContainEqual({ authId: 99, dataId: 5 });
-  });
-
-  it('Kategorie gibt es schon: keine zweite', async () => {
-    await sichern();
-    await sichern();
-    expect(ct.kategorien.filter((k) => k.shorty === VORLAGEN_KATEGORIE.kuerzel)).toHaveLength(1);
-  });
-
-  it('ein Recht wird geschluckt: nichtUebernommen (nachgelesen)', async () => {
-    ct.rechteAn.set('person:1', [{ authId: SEHEN, dataId: null }]);
-    ct.ignoriere = ['PUT /permissions/person/1'];
-    await expect(sichern()).rejects.toMatchObject({ art: 'nichtUebernommen' });
-  });
-
-  it('Träger nicht lesbar: „unlesbar“, kein Recht geschrieben', async () => {
-    ct.summaryKaputt = true;
-    await expect(sichern()).rejects.toMatchObject({ art: 'unlesbar' });
-    expect(ct.schreibende('PUT').filter((a) => a.pfad.startsWith('/permissions'))).toEqual([]);
   });
 });
 

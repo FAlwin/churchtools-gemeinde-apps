@@ -284,6 +284,23 @@
   li + li {
     margin-top: 6px;
   }
+
+  p {
+    margin: 0 0 12px;
+  }
+
+  // ER-6a: die zwei Rechte mit ihrem Zeichen – Zeichen statt Punkt.
+  .rechte {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+  }
 }
 
 // A3b: aufgeklappte Einträge einer Art – eingerückt, leicht abgesetzt.

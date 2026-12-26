@@ -45,6 +45,42 @@ describe('Pruefliste', () => {
     expect(onBeheben).toHaveBeenCalled();
   });
 
+  it('nur von Hand zu lösen: zählt als offen, aber ohne „Beheben“ – dafür mit Anleitung', () => {
+    render(
+      <Pruefliste
+        ablagen={[]}
+        onBeheben={() => {}}
+        onNeu={onNeu}
+        abschnitte={[
+          {
+            id: 'x',
+            titel: 'Formular',
+            text: '',
+            anleitung: 'https://beispiel.de/anleitung',
+            befunde: [
+              {
+                punkt: {
+                  art: 'eigen',
+                  id: 'h',
+                  titel: 'Adresse',
+                  zeilen: ['Eintragen'],
+                  vonHand: true,
+                  stimmt: () => Promise.resolve(false),
+                  tun: () => Promise.resolve(),
+                },
+                stand: { art: 'fehlt', rechte: [] },
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText('1 Punkt offen')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Beheben …' })).toBeNull();
+    expect(screen.getByText(/von Hand/)).toBeTruthy();
+    expect(screen.getByRole('link').getAttribute('href')).toBe('https://beispiel.de/anleitung');
+  });
+
   it('nicht prüfbar und weggelassen zählen nicht als offen', () => {
     zeigen([befund('a', { art: 'nichtPruefbar' }), befund('b', { art: 'weggelassen' })]);
     expect(screen.queryByRole('button', { name: 'Beheben …' })).toBeNull();

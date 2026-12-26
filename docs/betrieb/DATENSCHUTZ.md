@@ -125,7 +125,7 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
 - Titelbild und Logo als Gruppenbild (`/files/groupimage/{id}`).
 - Erweiterungs-Speicher `anmeldungen-einstellungen`: Vorgaben für neue Personen (IDs), Formular-Adresse, Zahlarten
   (`anmeldungen/src/gemeinde.ts:42-52`). Keine Personendaten. Lesen dürfen es alle mit „„Anmeldungen“ sehen“
-  (Kategorie sehen + Daten sehen, von einem Admin automatisch ergänzt, `shared/anmeldung/einstellungenLeserecht.ts`);
+  (Kategorie sehen + Daten sehen, von einem Admin über die geführte Einrichtung vergeben, `shared/anmeldung/einrichtungSoll.ts`);
   Ändern nur Gruppen-Admins.
 - Erweiterungs-Speicher `anmeldungen-ansichten` (E129): die **eigenen Ansichten** der Anmeldeliste je Veranstaltung –
   Name, Filter (Spaltenschlüssel, gewählte Antworten, Suchwort „enthält …“), Sortierung, Spalten; dazu die

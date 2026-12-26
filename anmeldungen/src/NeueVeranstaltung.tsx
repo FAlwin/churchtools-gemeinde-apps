@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLaden } from '@ui/ct/useLaden';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
@@ -17,12 +17,7 @@ import {
   veranstaltungenVon,
 } from './einrichten';
 import { felderAnlegen } from './formularFelder';
-import {
-  eigeneVorlagen,
-  entferneVorlage,
-  entfernenRechte,
-  vorlagenEinrichtenWennAdmin,
-} from './vorlagenAblage';
+import { eigeneVorlagen, entferneVorlage, entfernenRechte } from './vorlagenAblage';
 import { fehlerMeldung } from './zustand';
 import f from './Formular.module.scss';
 
@@ -60,12 +55,6 @@ export function NeueVeranstaltung({
   const [teamId, setTeamId] = useState(teams[0]?.id ?? 0);
   const [start, setStart] = useState<Anfang>('leer');
 
-  // Ein Admin richtet beim Öffnen die Ablage der Vorlagen ein (Kategorie + Rechte) – im Hintergrund, das Fenster
-  // funktioniert auch ohne (Fehler stehen nur in der Konsole). Gelesen wird unabhängig davon: Beim allerersten Mal gibt es
-  // ohnehin noch keine Vorlage zu sehen.
-  useEffect(() => {
-    void vorlagenEinrichtenWennAdmin();
-  }, []);
   const vorlagenStand = useLaden(() => eigeneVorlagen(), []);
   const eigene = vorlagenStand.stand.art === 'fertig' ? vorlagenStand.stand.daten : [];
   const vorlagenLaedt = vorlagenStand.stand.art === 'laedt';

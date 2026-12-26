@@ -9,6 +9,7 @@
  */
 import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { ANSICHTEN_KATEGORIE } from '@shared/anmeldung/ansichtenAblage';
 import { VORLAGEN_KATEGORIE, vorlageWert } from '@shared/anmeldung/vorlagenAblage';
 import { farbenWert } from '@shared/anmeldung/farbFavoriten';
 import {
@@ -791,11 +792,18 @@ export function demoStarten(fall: string): void {
   // ChurchTools gibt der Erweiterung einen Behälter mit fester Höhe (gemessen 07.10.2026); auf der nackten
   // Entwicklerseite übernimmt das `body`, sonst hätte die App die Höhe 0.
   document.body.style.cssText = 'margin: 0; height: 100vh;';
-  if (fall === 'einrichten') DATEN.werte = [];
+  // ER-6a, die Grundeinrichtung: `einrichten` = ganz neu (keine Ablage, kein Gruppentyp), `rechtfehlt` = ebenso, aber ohne
+  // „Kategorien erstellen“, `fehlt` = ebenso ohne beide Rechte, `stoerung` = das erste Recht scheitert einmal,
+  // `adresse` = eingerichtet, nur die Adresse des Formulars fehlt, `unlesbar` = wer Zugriff hat, ist nicht lesbar.
+  const neu = ['einrichten', 'rechtfehlt', 'fehlt', 'stoerung'].includes(fall);
+  if (neu) {
+    DATEN.werte = [];
+    DATEN.kategorien = DATEN.kategorien.filter((k) => ![50, 54, 55].includes(k.id));
+  }
+  if (fall === 'adresse') DATEN.werte = DATEN.werte.filter((w) => w.dataCategoryId !== 50);
   // A5: `?demo=vorlagen` – das Team hat schon drei Vorlagen gespeichert („Eure Vorlagen“). Ohne den Zusatz gibt es keine
   // („Vorschläge zum Start“); „Als Vorlage speichern“ (⋯ an einer Veranstaltung) legt eine an, bis zum Neuladen.
   if (fall === 'vorlagen') {
-    DATEN.kategorien.push({ id: 54, shorty: VORLAGEN_KATEGORIE.kuerzel });
     const heute = tag(0).slice(0, 10);
     // A5b: Die Demo-Person (`/whoami`: Nummer 1) hat die ersten beiden gespeichert und darf sie entfernen (⋯ „Entfernen“);
     // die dritte stammt von Person 2 – ohne „Daten löschen“ (die Demo gibt es nicht) hat sie kein ⋯.
@@ -857,6 +865,10 @@ export function demoStarten(fall: string): void {
   const TEILNEHMER_ROLLE = 53;
   // Rechte je Rolle der Gruppenart (Leiter und – seit M6 – Teilnehmer).
   const nachweisRechte = new Map<number, { authId: number; dataId: number | null }[]>();
+  /** Rechte an Status und Personen (ER-6a), Schlüssel `status:3`. */
+  const weitereRechte = new Map<string, { authId: number; dataId: number | null }[]>();
+  let gruppentypDa = !neu;
+  let gestoert = false;
   const gruppenRollenRechte = new Map<number, { authId: number; dataId: number | null }[]>();
   // Bescheinigungen (N1c): Vorlagen, Dateien und Rollen IN den Gruppen (andere Nummern als die der Art).
   const vorlagen = new Map<
@@ -1091,10 +1103,14 @@ export function demoStarten(fall: string): void {
       });
     }
     if (pfad === '/group/grouptypes') {
+      if (m === 'POST') {
+        gruppentypDa = true;
+        return antwort({ data: { id: 5 } }, 201);
+      }
       return antwort({
         data: [
           { id: 2, name: 'Dienst' },
-          { id: 5, name: 'Anmeldung' },
+          ...(gruppentypDa ? [{ id: 5, name: 'Anmeldung' }] : []),
           { id: NACHWEIS_TYP, name: 'Nachweis', sortKey: 100 },
         ],
       });
@@ -1108,13 +1124,25 @@ export function demoStarten(fall: string): void {
       // `?demo=admin`: Gruppen-Admin (darf verschieben und endgültig löschen).
       // N3c: Die Demo-Person leitet „Führungszeugnis“ – mit „Gruppen eines Gruppentyps sehen“ für „Anmeldung“ (5).
       const churchdb =
-        fall === 'admin' ? { 'administer groups': true } : { 'view groups of grouptype': [5] };
+        fall === 'admin' || neu || fall === 'adresse'
+          ? { 'administer groups': true }
+          : { 'view groups of grouptype': [5] };
       // „Berechtigungen verwalten“ (Nachweise einrichten) – nur nicht für `?demo=vertrauen`.
       const churchcore =
-        fall === 'vertrauen'
+        fall === 'vertrauen' || fall === 'fehlt'
           ? { 'view birthdays': true }
           : { 'administer persons': true, 'administer church html templates': true };
-      return antwort({ data: { churchcore, churchdb, churchcal: { 'edit category': [1] } } });
+      return antwort({
+        data: {
+          churchcore,
+          churchdb: fall === 'fehlt' ? {} : churchdb,
+          churchcal: { 'edit category': [1] },
+          anmeldungen: {
+            view: true,
+            'create custom category': !['rechtfehlt', 'fehlt', 'vertrauen'].includes(fall),
+          },
+        },
+      });
     }
     // ── Nachweise (N1b) ──
     // Rechte-Definitionen: das Modulrecht „Anmeldungen sehen“ und die Rechte des Datenspeichers (Nummern je Instanz anders –
@@ -1146,23 +1174,51 @@ export function demoStarten(fall: string): void {
           ],
         },
       });
-    // Wer „Anmeldungen sehen“ hat (N3a): in der Demo nur die Leiter-Rolle der Nachweise.
-    if (pfad === '/permissions/global/auths/2020/assignment-summary')
+    // Wer „Anmeldungen sehen“ hat (N3a): die Leiter-Rolle der Nachweise, dazu wer es in der Demo bekommt (ER-6a).
+    if (pfad === '/permissions/global/auths/2020/assignment-summary') {
+      if (fall === 'unlesbar') return antwort({ message: 'Bad Gateway' }, 502);
+      const sieht = (l: { authId: number }[]) => l.some((x) => x.authId === 2020);
+      const an = (art: string) =>
+        [...weitereRechte]
+          .filter(([k, l]) => k.startsWith(`${art}:`) && sieht(l))
+          .map(([k]) => Number(k.split(':')[1]));
       return antwort({
         data: {
           authId: 2020,
           dataId: null,
           effectivePersonCount: 1,
           assignments: {
-            statuses: [],
+            statuses: an('status').map((statusId) => ({ statusId, personCount: 1 })),
             groupTypes: [
               { groupTypeId: NACHWEIS_TYP, groupTypeRoleIds: [LEITER_ROLLE], personCount: 1 },
             ],
-            groups: [],
-            persons: [],
+            groups: [...gruppenRollenRechte]
+              .filter(([, l]) => sieht(l))
+              .map(([id]) => ({
+                groupId: Math.floor(id / 10),
+                groupRoleIds: [id],
+                personCount: 1,
+              })),
+            persons: an('person').map((personId) => ({ personId })),
           },
         },
       });
+    }
+    const ziel = /^\/permissions\/(status|person)\/(\d+)$/.exec(pfad);
+    if (ziel) {
+      const k = `${ziel[1]}:${ziel[2]}`;
+      const liste = weitereRechte.get(k) ?? [];
+      if (m === 'PUT') {
+        if (fall === 'stoerung' && !gestoert) {
+          gestoert = true;
+          return antwort({ message: 'Service Unavailable' }, 503);
+        }
+        const dataId = Array.isArray(body.dataId) ? Number(body.dataId[0]) : null;
+        weitereRechte.set(k, [...liste, { authId: Number(body.authId), dataId }]);
+        return antwort({ data: {} });
+      }
+      return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
+    }
     let r = /^\/permissions\/group_type_role\/(\d+)$/.exec(pfad);
     if (r && [LEITER_ROLLE, TEILNEHMER_ROLLE].includes(Number(r[1]))) {
       const liste = nachweisRechte.get(Number(r[1])) ?? [];
@@ -1236,6 +1292,13 @@ export function demoStarten(fall: string): void {
       }
       return antwort({ data: rollen });
     }
+    if (r && m === 'GET' && TEAMS[Number(r[1])])
+      return antwort({
+        data: [
+          { id: Number(r[1]) * 10 + 1, name: 'Leiter', isLeader: true, isActive: true },
+          { id: Number(r[1]) * 10 + 2, name: 'Mitarbeiter', isLeader: false, isActive: true },
+        ],
+      });
     r = /^\/groups\/(\d+)\/members\/routines$/.exec(pfad);
     if (r)
       return antwort({
@@ -1490,9 +1553,19 @@ export function demoStarten(fall: string): void {
         ? Number(url.searchParams.get('group_type_ids[]'))
         : null;
       return antwort({
-        data: [...gruppen]
-          .filter(([, x]) => x.status === status && (art === null || (x.typ ?? 5) === art))
-          .map(([id, x]) => gruppeRoh(id, x)),
+        data: [
+          ...[...gruppen]
+            .filter(([, x]) => x.status === status && (art === null || (x.typ ?? 5) === art))
+            .map(([id, x]) => gruppeRoh(id, x)),
+          // ER-6a: die Teams selbst – der Assistent bietet sie unter „Nach Gruppe“ an.
+          ...(status === 1 && art === null
+            ? Object.entries(TEAMS).map(([id, name]) => ({
+                id: Number(id),
+                name,
+                information: { groupTypeId: 2 },
+              }))
+            : []),
+        ],
         meta: { pagination: { lastPage: 1 } },
       });
     }
@@ -1801,7 +1874,7 @@ export function demoStarten(fall: string): void {
     if (pfad === '/custommodules') return antwort({ data: [{ id: 7, shorty: 'anmeldungen' }] });
     if (pfad === '/custommodules/7/customdatacategories') {
       if (m === 'POST') {
-        const id = 50 + DATEN.kategorien.length;
+        const id = 60 + DATEN.kategorien.length;
         DATEN.kategorien.push({ id, shorty: String(body.shorty) });
         return antwort({ data: { id } }, 201);
       }
@@ -1894,6 +1967,8 @@ const DATEN: {
     // N5a: die Angaben je Person der beiden Nachweis-Arten (wie die Erweiterung sie einrichtet).
     { id: 52, shorty: nachweisAngabenKuerzel(61) },
     { id: 53, shorty: nachweisAngabenKuerzel(62) },
+    { id: 54, shorty: VORLAGEN_KATEGORIE.kuerzel },
+    { id: 55, shorty: ANSICHTEN_KATEGORIE.kuerzel },
   ],
   werte: [
     {

@@ -89,7 +89,6 @@ vi.mock('./vorlagenAblage', () => ({
   eigeneVorlagen: vi.fn().mockResolvedValue([]),
   entfernenRechte: vi.fn().mockResolvedValue({ ich: null, admin: false }),
   entferneVorlage: vi.fn(),
-  vorlagenEinrichtenWennAdmin: vi.fn().mockResolvedValue(undefined),
   alsVorlageSpeichern: vi.fn(),
 }));
 const va = vi.mocked(VA);

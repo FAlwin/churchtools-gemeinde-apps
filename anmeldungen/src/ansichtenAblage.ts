@@ -1,22 +1,16 @@
 /**
  * **Eigene Ansichten im Speicher der Erweiterung** (E129) – die Erweiterungs-Seite der Ablage (Regeln, Format und Rechte in
- * `@shared/anmeldung/ansichtenAblage`): mit den echten Anschlüssen (`versionPortFuer` für den Speicher, `ctPortMit` für die
- * Rechte). Genutzt von `einstellungenVon` / `einstellungenSchreiben` (`einrichten.ts`) – die Oberfläche merkt davon nichts.
+ * `@shared/anmeldung/ansichtenAblage`): mit dem echten Anschluss an den Speicher (`versionPort`). Genutzt von `einstellungenVon` / `einstellungenSchreiben` (`einrichten.ts`) – die Oberfläche merkt davon nichts.
  */
-import { ctPortMit } from '@ui/ct/ctPort';
-import { ApiError } from '@ui/ct/fehler';
 import { modulId, versionPort } from '@ui/ct/modulPort';
 import {
   ANSICHTEN_NICHT_EINGERICHTET,
-  ansichtenAblageSichern,
   ansichtenEntfernen,
   ansichtenLesen,
   ansichtenSpeichern,
   ansichtenUmziehen,
 } from '@shared/anmeldung/ansichtenAblage';
 import type { EigeneAnsicht } from '@shared/anmeldung/formular';
-import { uebersetzt } from '@ui/einrichtung/meldung';
-import { darfBerechtigungenVerwalten } from './nachweise';
 import { meineNummer } from './vorlagenAblage';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
@@ -44,54 +38,14 @@ export async function gespeicherteAnsichten(gruppe: number): Promise<EigeneAnsic
   return r.art === 'gespeichert' ? r.ansichten : null;
 }
 
-/** Kategorie anlegen und Rechte ergänzen (nur mit „Berechtigungen verwalten“). Wirft bei jedem Fehler. */
-export async function ansichtenEinrichten(): Promise<void> {
-  try {
-    await ansichtenAblageSichern(
-      ctPortMit('Dir fehlt in ChurchTools das Recht dafür (Berechtigungen verwalten).'),
-      port(),
-      ANSICHTEN_NICHT_EINGERICHTET,
-    );
-  } catch (e) {
-    throw uebersetzt(e);
-  }
-}
-
-/** Wie `ansichtenEinrichten`, aber nur für Admins und ohne je zu werfen (Fehler nur in der Konsole). */
-export async function ansichtenEinrichtenWennAdmin(): Promise<void> {
-  try {
-    if (await darfBerechtigungenVerwalten()) await ansichtenEinrichten();
-  } catch (e) {
-    console.warn('Ansichten: Einrichten im Hintergrund hat nicht geklappt.', e);
-  }
-}
-
-let beimOeffnen: Promise<void> | null = null;
-
-/** **Beim Öffnen der Erweiterung** (einmal je Seite): ein Admin richtet die Ablage still ein. Wirft nie. */
-export function ansichtenBeimOeffnen(): Promise<void> {
-  beimOeffnen ??= ansichtenEinrichtenWennAdmin();
-  return beimOeffnen;
-}
-
 /**
- * **Geänderte Ansichten speichern.** Fehlt die Ablage noch und speichert ein Admin, richtet er sie vorher ein (so klappt es
- * beim ersten Mal ohne Umweg). Wirft bei jedem Fehlschlag – die Ansichten landen nie ersatzweise in der Beschreibung.
+ * **Geänderte Ansichten speichern.** Wirft bei jedem Fehlschlag – die Ansichten landen nie ersatzweise in der Beschreibung.
+ * Fehlt die Ablage oder das Recht daran, sagt die Meldung den Weg zur Einrichtung; angelegt wird hier nichts (ER-6a).
  */
 export async function ansichtenMerken(gruppe: number, ansichten: EigeneAnsicht[]): Promise<void> {
-  let m = await modul();
+  const m = await modul();
   if (m === null) throw port().fehler(403, ANSICHTEN_NICHT_EINGERICHTET);
-  const von = await meineNummer();
-  try {
-    await ansichtenSpeichern(port(), m, gruppe, ansichten, von);
-  } catch (e) {
-    // 403 – keine Ablage oder kein Recht daran (auch `ANSICHTEN_NICHT_EINGERICHTET` aus der Ablage selbst).
-    const keinRecht = e instanceof ApiError && e.status === 403;
-    if (!keinRecht || !(await darfBerechtigungenVerwalten().catch(() => false))) throw e;
-    await ansichtenEinrichten();
-    m = await modulId(WER);
-    await ansichtenSpeichern(port(), m, gruppe, ansichten, von);
-  }
+  await ansichtenSpeichern(port(), m, gruppe, ansichten, await meineNummer());
 }
 
 /** **Alte Ansichten aus der Beschreibung umziehen** – `true`, wenn sie danach nachweislich in der Ablage stehen. Wirft nie. */
@@ -116,9 +70,4 @@ export async function ansichtenWeg(gruppe: number): Promise<void> {
   } catch (e) {
     console.warn('Ansichten der gelöschten Veranstaltung nicht entfernt.', e);
   }
-}
-
-/** Nur für Tests. */
-export function _vergissOeffnen(): void {
-  beimOeffnen = null;
 }

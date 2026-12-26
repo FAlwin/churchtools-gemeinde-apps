@@ -71,11 +71,18 @@ export interface EigenerPunkt extends PunktBasis {
   art: 'eigen';
   /** Was der Punkt tut, je Zeile. */
   zeilen: readonly string[];
+  /**
+   * Die App kann das nur prüfen, nicht einrichten (z. B. eine Eintragung beim Anbieter der Website). Zählt im Gesamtstand
+   * mit, wird beim Durchführen aber nie angefasst; „Beheben …“ gibt es dafür nicht.
+   */
+  vonHand?: true;
   stimmt(): Promise<boolean>;
   tun(): Promise<void>;
 }
 
 export type Punkt = AblagePunkt | RechtePunkt | EigenerPunkt;
+
+export const istVonHand = (p: Punkt): boolean => p.art === 'eigen' && p.vonHand === true;
 
 const RECHT_TEXT: Record<keyof DatenRechteNummern, string> = {
   modulSehen: 'Erweiterung sehen',
@@ -109,13 +116,22 @@ export interface ModulLage {
   /**
    * Es gibt Ablagen, die man selbst nicht sieht: ChurchTools nennt sie bei den Rechten zur Auswahl, die Liste aber nicht. Dann
    * sehen „fehlt“ und „versteckt“ gleich aus – also ist eine nicht gefundene Ablage „nicht prüfbar“, und es wird keine zweite
-   * angelegt. (Mit einem Super-Admin nicht nachstellbar – er sieht jede Ablage, 23.12.2026.)
+   * angelegt. (Mit einem Super-Admin nicht nachstellbar – er sieht jede Ablage, 23.12.2026.) Ablagen, die `fremd` erkennt,
+   * zählen nicht: Sie gehören der Erweiterung, aber nicht zu dieser Einrichtung (Anmeldungen: die Nachweise).
    */
   versteckte: boolean;
 }
 
-/** Die Ablagen, die ChurchTools bei „Kategorien sehen“ zur Auswahl stellt (ohne „-- Alle --“). */
-function auswahlIds(definitionen: unknown, authId: number): number[] {
+interface Auswahlzeile {
+  dataId?: unknown;
+  name?: unknown;
+}
+
+/** Erkennt am Namen Ablagen, die nicht zu dieser Einrichtung gehören. */
+export type FremdeAblage = (name: string) => boolean;
+
+/** Die Ablagen, die ChurchTools bei „Kategorien sehen“ zur Auswahl stellt (ohne „-- Alle --“ und ohne fremde). */
+function auswahlIds(definitionen: unknown, authId: number, fremd: FremdeAblage): number[] {
   const module = (definitionen as { modules?: unknown } | null)?.modules;
   if (!Array.isArray(module)) return [];
   for (const m of module as { permissions?: unknown }[]) {
@@ -124,7 +140,8 @@ function auswahlIds(definitionen: unknown, authId: number): number[] {
       (x) => ctId(x?.authId) === authId,
     );
     if (r)
-      return (Array.isArray(r.selections) ? (r.selections as { dataId?: unknown }[]) : [])
+      return (Array.isArray(r.selections) ? (r.selections as Auswahlzeile[]) : [])
+        .filter((s) => !(typeof s?.name === 'string' && fremd(s.name)))
         .map((s) => ctId(s?.dataId))
         .filter((id): id is number => id !== null && id >= 0);
   }
@@ -136,6 +153,7 @@ export async function modulLageLesen(
   ct: Pick<CtPort, 'holen'>,
   p: ModulPort,
   modul: number,
+  fremd: FremdeAblage = () => false,
 ): Promise<ModulLage> {
   const definitionen = await ct.holen<unknown>('/permissions/definitions');
   const nummern = datenRechteNummernAus(definitionen, p.kuerzel() ?? '');
@@ -147,7 +165,7 @@ export async function modulLageLesen(
     );
   const kategorien = await kategorienLesen(p, modul);
   const sichtbar = new Set(kategorien.map((k) => k.id));
-  const versteckte = auswahlIds(definitionen, nummern.kategorieSehen).some(
+  const versteckte = auswahlIds(definitionen, nummern.kategorieSehen, fremd).some(
     (id) => !sichtbar.has(id),
   );
   return { nummern, kategorien, versteckte };
@@ -223,8 +241,9 @@ export async function einrichtungPruefen(
   modul: number,
   punkte: readonly Punkt[],
   weggelassen: readonly string[] = [],
+  fremd?: FremdeAblage,
 ): Promise<Befund[]> {
-  const lage = await modulLageLesen(ct, p, modul);
+  const lage = await modulLageLesen(ct, p, modul, fremd);
   const befunde: Befund[] = [];
   for (const punkt of punkte) {
     let stand: PunktStand;
@@ -293,10 +312,11 @@ export async function einrichtungAusfuehren(
     verweigert: string;
     nachAblagen?: () => Promise<void>;
     onFertig?: (id: string) => void;
+    fremd?: FremdeAblage;
   },
 ): Promise<void> {
-  const lage = await modulLageLesen(ct, p, modul);
-  const folge = inReihenfolge(punkte);
+  const lage = await modulLageLesen(ct, p, modul, a.fremd);
+  const folge = inReihenfolge(punkte).filter((x) => !istVonHand(x));
   for (const punkt of folge) {
     if (punkt.art !== 'ablage') continue;
     if (kategorieAusListe(lage.kategorien, punkt.kategorie.kuerzel) === null) {

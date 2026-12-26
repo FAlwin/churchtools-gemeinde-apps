@@ -16,8 +16,8 @@ import { ArchivSeite } from './ArchivSeite';
 import { NachweisSeite, type NachweisFilter } from './NachweisSeite';
 import { nachweisEinstieg } from './nachweisArten';
 import { nachweiseBeimOeffnen } from './nachweisEintragen';
-import { einstellungenLeserechtBeimOeffnen } from './einstellungenLeserecht';
-import { ansichtenBeimOeffnen } from './ansichtenAblage';
+import { Assistent, FRAGE_ZUGRIFF } from './Assistent';
+import { ladeLage } from './einrichtungDaten';
 import { GemeindeFenster } from './GemeindeFenster';
 import { ErstEinrichten } from './ErstEinrichten';
 import { gemeindeEinstellungen } from './gemeinde';
@@ -75,7 +75,12 @@ export function App() {
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtAusAdresse);
   const [neu, setNeu] = useState(false);
   const handy = useMedienAbfrage(HANDY_BREITE);
-  const [einstellungen, setEinstellungen] = useState(false);
+  /** Das Fenster „Einstellungen“ – mit den Feldern der Gemeinde oder gleich mit der Prüfliste der Einrichtung. */
+  const [einstellungen, setEinstellungen] = useState<'formular' | 'pruefung' | null>(null);
+  /** Der Einrichtungsassistent; `schritt: null` = nur die Vorschau („Beheben …“). */
+  const [assistent, setAssistent] = useState<{ schritt: number | null; aendern: boolean } | null>(
+    null,
+  );
   const [aenderung, setAenderungRoh] = useState<(Aenderung & { nr: number }) | null>(null);
   // Jede Änderung bekommt eine neue Leiste – auch wenn der Text gleich lautet („Preise gespeichert.“).
   const setAenderung = useCallback(
@@ -99,19 +104,22 @@ export function App() {
         // ChurchTools überschrieben wurden, und repariert sie (A5). Das Anlegen-Recht je Team läuft daneben
         // (Fund 22: vorher davor, 0,8 s) – es fragt die Gruppenart nicht noch einmal (`gemerkt`).
         const artId = await anmeldungsArt();
-        const [anlegen, uebersicht, admin, gemeinde, nachweise] = await Promise.all([
+        const gemeindeLesen = gemeindeEinstellungen();
+        const [anlegen, uebersicht, admin, gemeinde, nachweise, lage] = await Promise.all([
           anlegenMoeglich(teamIds),
           ladeUebersicht(start.gruppen, new Date(), artId),
           istGruppenAdmin(),
-          gemeindeEinstellungen(),
+          gemeindeLesen,
           // Der Einstieg „Nachweise“ (N1b): wirft nie – ist er nicht lesbar, fehlt nur die Karte.
           nachweisEinstieg(new Set(start.gruppen.filter((g) => g.leitung).map((g) => g.id))),
+          ladeLage(async () => !(await gemeindeLesen).formularAdresse),
         ]);
         return {
           start,
           uebersicht,
           anlegen,
           admin,
+          lage,
           nachweise,
           formular: gemeinde.formularAdresse,
           zahlarten: gemeinde.zahlarten,
@@ -134,15 +142,6 @@ export function App() {
       if (text) setAenderung({ text, rueckgaengig: null });
     });
   }, [geladen, setAenderung]);
-
-  // Ein Admin ergänzt allen Trägern von „Anmeldungen sehen“ das Leserecht auf die Einstellungen der Gemeinde (still,
-  // einmal je Seite) – sonst sehen Nicht-Admins „Erst einrichten“, obwohl alles eingerichtet ist.
-  // E129: Ebenso still die Ablage der eigenen Ansichten (Kategorie + Rechte), damit Veranstalter Ansichten speichern können.
-  useEffect(() => {
-    if (!geladen) return;
-    void einstellungenLeserechtBeimOeffnen();
-    void ansichtenBeimOeffnen();
-  }, [geladen]);
 
   useEffect(() => {
     const folgen = () => setAnsicht(ansichtAusAdresse());
@@ -275,8 +274,8 @@ export function App() {
       onNochmal={laden}
       // „Einstellungen“ ist der letzte Reiter (E24, B8b) – vorher ein Knopf im Kopf neben „Neue Veranstaltung“.
       einstellungen={
-        fertig?.admin
-          ? { onOeffnen: () => setEinstellungen(true), offen: einstellungen }
+        fertig && (fertig.admin || fertig.lage.verwalten)
+          ? { onOeffnen: () => setEinstellungen('formular'), offen: einstellungen !== null }
           : undefined
       }
       kopfAktion={neuKnopf.kopf ?? undefined}
@@ -294,13 +293,18 @@ export function App() {
       }
       hinweis={
         fertig?.anlegen.artId === null &&
-        'In dieser Gemeinde fehlt die Gruppenart „Anmeldung“ – ohne sie lassen sich keine Veranstaltungen anlegen. Wie man sie einrichtet, steht in der Anleitung der Erweiterung.'
+        'In dieser Gemeinde fehlt der Gruppentyp „Anmeldung“ – ohne ihn lassen sich keine Veranstaltungen anlegen. Wer Berechtigungen verwalten darf, legt ihn unter „Einstellungen“, „Einrichtung“ an.'
       }
     >
       {neuKnopf.schwebend}
       {leiste}
       {fertig && !fertig.formular && (
-        <ErstEinrichten admin={fertig.admin} onEinstellungen={() => setEinstellungen(true)} />
+        <ErstEinrichten
+          admin={fertig.admin}
+          lage={fertig.lage}
+          onEinrichten={() => setAssistent({ schritt: FRAGE_ZUGRIFF, aendern: false })}
+          onEinstellungen={() => setEinstellungen('formular')}
+        />
       )}
       {fertig?.formular && (
         <Startseite
@@ -331,11 +335,33 @@ export function App() {
         />
       )}
 
-      {einstellungen && (
+      {assistent && (
+        <Assistent
+          schritt={assistent.schritt}
+          aendern={assistent.aendern}
+          fertigKnopf={assistent.aendern ? 'Zur Prüfliste' : 'Weiter zur Adresse'}
+          onSchliessen={(gelaufen) => {
+            setAssistent(null);
+            if (gelaufen) laden();
+          }}
+          onFertig={() => {
+            setEinstellungen(assistent.aendern ? 'pruefung' : 'formular');
+            setAssistent(null);
+            laden();
+          }}
+        />
+      )}
+      {einstellungen && fertig && (
         <GemeindeFenster
-          onClose={() => setEinstellungen(false)}
+          lage={fertig.lage}
+          anfang={einstellungen}
+          onAssistent={(schritt) => {
+            setEinstellungen(null);
+            setAssistent({ schritt, aendern: true });
+          }}
+          onClose={() => setEinstellungen(null)}
           onGespeichert={(text) => {
-            setEinstellungen(false);
+            setEinstellungen(null);
             setAenderung({ text, rueckgaengig: null });
             // Die Adresse der Formular-Seite schaltet die Erweiterung frei – also neu laden.
             laden();

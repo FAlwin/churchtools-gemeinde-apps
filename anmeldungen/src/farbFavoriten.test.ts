@@ -5,8 +5,6 @@ import { ApiError } from '@ui/ct/fehler';
 import { VORLAGEN_NICHT_EINGERICHTET } from '@shared/anmeldung/vorlagenAblage';
 import { farbeUmschalten, farbenLesen } from '@shared/anmeldung/farbFavoriten';
 import { modulId } from '@ui/ct/modulPort';
-import { darfBerechtigungenVerwalten } from './nachweise';
-import { vorlagenEinrichten } from './vorlagenAblage';
 import {
   MERKEN_GESCHEITERT,
   eigeneFarbFavoriten,
@@ -25,8 +23,6 @@ vi.mock('@ui/ct/modulPort', () => ({
     istNichtGefunden: (e: unknown) => (e as { status?: number } | null)?.status === 404,
   },
 }));
-vi.mock('./nachweise', () => ({ darfBerechtigungenVerwalten: vi.fn() }));
-vi.mock('./vorlagenAblage', () => ({ vorlagenEinrichten: vi.fn() }));
 const FARBEN_VOLL = 'Höchstens 16 Lieblingsfarben – erst eine entfernen.';
 vi.mock('@shared/anmeldung/farbFavoriten', () => ({
   farbenLesen: vi.fn(),
@@ -34,8 +30,6 @@ vi.mock('@shared/anmeldung/farbFavoriten', () => ({
 }));
 
 const mId = vi.mocked(modulId);
-const admin = vi.mocked(darfBerechtigungenVerwalten);
-const einrichten = vi.mocked(vorlagenEinrichten);
 const lesen = vi.mocked(farbenLesen);
 const umschalten = vi.mocked(farbeUmschalten);
 
@@ -43,8 +37,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   mId.mockResolvedValue(7);
-  admin.mockResolvedValue(false);
-  einrichten.mockResolvedValue(undefined);
 });
 
 describe('eigeneFarbFavoriten', () => {
@@ -81,19 +73,9 @@ describe('eigeneFarbFavoriten', () => {
 });
 
 describe('farbeMerken', () => {
-  it('Admin: die Ablage wird VOR dem Schreiben eingerichtet', async () => {
-    admin.mockResolvedValue(true);
-    const reihenfolge: string[] = [];
-    einrichten.mockImplementation(() => {
-      reihenfolge.push('einrichten');
-      return Promise.resolve();
-    });
-    umschalten.mockImplementation(() => {
-      reihenfolge.push('umschalten');
-      return Promise.resolve(['#e4003a']);
-    });
+  it('merken: mit der Meldung für die fehlende Ablage', async () => {
+    umschalten.mockResolvedValue(['#e4003a']);
     expect(await farbeMerken('#e4003a', true)).toEqual(['#e4003a']);
-    expect(reihenfolge).toEqual(['einrichten', 'umschalten']);
     expect(umschalten.mock.calls[0].slice(1)).toEqual([
       7,
       '#e4003a',
@@ -102,10 +84,9 @@ describe('farbeMerken', () => {
     ]);
   });
 
-  it('kein Admin: es wird nicht eingerichtet', async () => {
+  it('entmerken', async () => {
     umschalten.mockResolvedValue([]);
     await farbeMerken('#e4003a', false);
-    expect(einrichten).not.toHaveBeenCalled();
     expect(umschalten.mock.calls[0][3]).toBe(false);
   });
 
@@ -138,13 +119,6 @@ describe('farbeMerken', () => {
   it('Netzfehler wird zu MERKEN_GESCHEITERT', async () => {
     umschalten.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(farbeMerken('#e4003a', true)).rejects.toThrow(MERKEN_GESCHEITERT);
-  });
-
-  it('Einrichten scheitert technisch (500): MERKEN_GESCHEITERT, nichts geschrieben', async () => {
-    admin.mockResolvedValue(true);
-    einrichten.mockRejectedValue(new ApiError(500, 'technisch'));
-    await expect(farbeMerken('#e4003a', true)).rejects.toThrow(MERKEN_GESCHEITERT);
-    expect(umschalten).not.toHaveBeenCalled();
   });
 });
 

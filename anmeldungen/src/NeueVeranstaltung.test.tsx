@@ -28,7 +28,6 @@ vi.mock('./vorlagenAblage', () => ({
   eigeneVorlagen: vi.fn(),
   entfernenRechte: vi.fn(),
   entferneVorlage: vi.fn(),
-  vorlagenEinrichtenWennAdmin: vi.fn().mockResolvedValue(undefined),
 }));
 const e = vi.mocked(E);
 const va = vi.mocked(VA);
@@ -140,12 +139,6 @@ describe('Womit beginnen? – ohne eigene Vorlagen', () => {
         expect.objectContaining({ vorlage: 'freizeit' }),
       ),
     );
-  });
-
-  it('ein Admin richtet beim Öffnen die Ablage ein – einmal, im Hintergrund', async () => {
-    oeffnen();
-    await screen.findByRole('button', { name: /Einfaches Event/ });
-    expect(va.vorlagenEinrichtenWennAdmin).toHaveBeenCalledTimes(1);
   });
 });
 

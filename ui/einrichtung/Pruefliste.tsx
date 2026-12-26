@@ -1,5 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { gesamtStand, punktZeilen, rechtText, type Befund } from '@shared/ct/einrichtung';
+import {
+  gesamtStand,
+  istVonHand,
+  punktZeilen,
+  rechtText,
+  type Befund,
+} from '@shared/ct/einrichtung';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { Etikett } from '../bedienung/Etikett';
 import { KlickZeile } from '../bedienung/KlickZeile';
@@ -14,6 +20,8 @@ export interface PruefAbschnitt {
   text: string;
   befunde: readonly Befund[];
   onAendern?: () => void;
+  /** Wo steht, wie es von Hand geht (für Punkte, die die App nur prüft). */
+  anleitung?: string;
 }
 
 const ZEICHEN: Record<Befund['stand']['art'], Stand> = {
@@ -28,6 +36,7 @@ function satz(b: Befund, ablagen: readonly KategorieAngabe[]): string {
   if (b.stand.art === 'ok') return 'in Ordnung';
   if (b.stand.art === 'nichtPruefbar') return 'nicht prüfbar';
   if (b.stand.art === 'weggelassen') return 'weggelassen';
+  if (istVonHand(b.punkt)) return 'fehlt, das trägst du von Hand ein';
   return b.stand.rechte.length
     ? `Es fehlt: ${b.stand.rechte.map((r) => rechtText(r, ablagen)).join(', ')}`
     : 'fehlt';
@@ -53,7 +62,9 @@ export function Pruefliste({
   children?: ReactNode;
 }) {
   const [offen, setOffen] = useState<ReadonlySet<string>>(new Set());
-  const gesamt = gesamtStand(abschnitte.flatMap((a) => [...a.befunde]));
+  const alle = abschnitte.flatMap((a) => [...a.befunde]);
+  const gesamt = gesamtStand(alle);
+  const behebbar = alle.some((b) => b.stand.art === 'fehlt' && !istVonHand(b.punkt));
   return (
     <div className={styles.inhalt}>
       <div className={styles.urteil}>
@@ -64,7 +75,7 @@ export function Pruefliste({
           </Etikett>
         )}
         {gesamt.art === 'nichtPruefbar' && <Etikett>nicht prüfbar</Etikett>}
-        {gesamt.art === 'offen' && <FensterKnopf onClick={onBeheben}>Beheben …</FensterKnopf>}
+        {behebbar && <FensterKnopf onClick={onBeheben}>Beheben …</FensterKnopf>}
       </div>
       <div className={styles.geprueft}>
         <p className={styles.leise}>Gerade geprüft. Hier wird nichts von selbst geändert.</p>
@@ -114,6 +125,13 @@ export function Pruefliste({
               </div>
             );
           })}
+          {a.anleitung && (
+            <p className={styles.leise}>
+              <a href={a.anleitung} target="_blank" rel="noreferrer">
+                So geht es, Schritt für Schritt
+              </a>
+            </p>
+          )}
         </section>
       ))}
       {children}

@@ -12,14 +12,12 @@ import {
 import { kategorieSuchen } from '@shared/ct/modulDaten';
 import { ctDaten } from '@ui/ct/verbindung';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
-import * as N from './nachweise';
 import * as G from './gemerkt';
 import {
   alsVorlageSpeichern,
   eigeneVorlagen,
   entferneVorlage,
   entfernenRechte,
-  vorlagenEinrichtenWennAdmin,
 } from './vorlagenAblage';
 
 vi.mock('@ui/ct/modulPort', async (original) => ({
@@ -31,7 +29,6 @@ vi.mock('@shared/anmeldung/vorlagenAblage', async (original) => ({
   vorlagenLesen: vi.fn(),
   vorlageSpeichern: vi.fn(),
   vorlageEntfernen: vi.fn(),
-  vorlagenAblageSichern: vi.fn(),
 }));
 vi.mock('@shared/ct/modulDaten', async (original) => ({
   ...(await original<typeof import('@shared/ct/modulDaten')>()),
@@ -42,14 +39,9 @@ vi.mock('@ui/ct/verbindung', async (original) => ({
   ctDaten: vi.fn(),
 }));
 vi.mock('./gemerkt', () => ({ gemerkt: vi.fn(), gemerktVergessen: vi.fn() }));
-vi.mock('./nachweise', async (original) => ({
-  ...(await original<typeof import('./nachweise')>()),
-  darfBerechtigungenVerwalten: vi.fn(),
-}));
 const id = vi.mocked(modulId);
 const lesen = vi.mocked(vorlagenLesen);
 const speichern = vi.mocked(vorlageSpeichern);
-const admin = vi.mocked(N.darfBerechtigungenVerwalten);
 const entfernen = vi.mocked(vorlageEntfernen);
 const kategorie = vi.mocked(kategorieSuchen);
 const whoami = vi.mocked(ctDaten);
@@ -59,7 +51,6 @@ beforeEach(() => {
   id.mockReset();
   lesen.mockReset();
   speichern.mockReset();
-  admin.mockReset();
   entfernen.mockReset();
   kategorie.mockReset();
   whoami.mockReset();
@@ -103,23 +94,6 @@ describe('eigeneVorlagen', () => {
   });
 });
 
-describe('Einrichten im Hintergrund', () => {
-  it('ein Fehler wird nur in die Konsole geschrieben – das Fenster funktioniert weiter', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    admin.mockRejectedValue(new ApiError(503, 'weg'));
-    await expect(vorlagenEinrichtenWennAdmin()).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(1);
-  });
-
-  it('wer nicht „Berechtigungen verwalten“ hat, richtet nichts ein', async () => {
-    admin.mockResolvedValue(false);
-    await vorlagenEinrichtenWennAdmin();
-    expect(
-      vi.mocked((await import('@shared/anmeldung/vorlagenAblage')).vorlagenAblageSichern),
-    ).not.toHaveBeenCalled();
-  });
-});
-
 describe('alsVorlageSpeichern', () => {
   const v = {
     name: 'Freizeit',
@@ -128,38 +102,26 @@ describe('alsVorlageSpeichern', () => {
     plaetze: { max: 30, warteliste: true },
   };
 
-  it('ein Admin richtet vorher die Ablage ein, dann wird gespeichert (Absage-Text für fehlende Ablage)', async () => {
-    const sichern = vi.mocked(
-      (await import('@shared/anmeldung/vorlagenAblage')).vorlagenAblageSichern,
-    );
-    admin.mockResolvedValue(true);
+  it('speichert mit dem Absage-Text für die fehlende Ablage', async () => {
     id.mockResolvedValue(7);
     speichern.mockResolvedValue('neu');
     expect(await alsVorlageSpeichern(v)).toBe('neu');
-    expect(sichern).toHaveBeenCalledTimes(1);
     expect(speichern).toHaveBeenCalledWith(
       modulPort,
       7,
       expect.objectContaining({ name: 'Freizeit', gruppe: 'Team', einstellungen: v.einstellungen }),
       VORLAGEN_NICHT_EINGERICHTET,
     );
-    expect(sichern.mock.invocationCallOrder[0]).toBeLessThan(speichern.mock.invocationCallOrder[0]);
   });
 
-  it('kein Admin: nur speichern; „ersetzt“ kommt durch', async () => {
-    const sichern = vi.mocked(
-      (await import('@shared/anmeldung/vorlagenAblage')).vorlagenAblageSichern,
-    );
-    admin.mockResolvedValue(false);
+  it('„ersetzt“ kommt durch', async () => {
     id.mockResolvedValue(7);
     speichern.mockResolvedValue('ersetzt');
     expect(await alsVorlageSpeichern(v)).toBe('ersetzt');
-    expect(sichern).not.toHaveBeenCalled();
   });
 
   it('zu groß: kommt als 422 mit der Meldung an (keine Störung von ChurchTools, kein „antwortet nicht“)', async () => {
     const { VorlageZuGross } = await import('@shared/anmeldung/vorlagenAblage');
-    admin.mockResolvedValue(false);
     id.mockResolvedValue(7);
     speichern.mockRejectedValue(new VorlageZuGross(12000));
     await expect(alsVorlageSpeichern(v)).rejects.toMatchObject({
@@ -169,7 +131,6 @@ describe('alsVorlageSpeichern', () => {
   });
 
   it('403 (nicht eingerichtet / kein Recht) bleibt ein 403 mit der Meldung', async () => {
-    admin.mockResolvedValue(false);
     id.mockResolvedValue(7);
     speichern.mockRejectedValue(new KeinSpeicherRecht(VORLAGEN_NICHT_EINGERICHTET));
     await expect(alsVorlageSpeichern(v)).rejects.toMatchObject({
@@ -237,7 +198,6 @@ describe('alsVorlageSpeichern schreibt die speichernde Person (A5b)', () => {
     plaetze: { max: 30, warteliste: true },
   };
   beforeEach(() => {
-    admin.mockResolvedValue(false);
     id.mockResolvedValue(7);
     speichern.mockResolvedValue('neu');
   });
@@ -257,7 +217,6 @@ describe('alsVorlageSpeichern schreibt die speichernde Person (A5b)', () => {
 
 describe('alsVorlageSpeichern gibt die Plätze der Quelle weiter (A5c)', () => {
   beforeEach(() => {
-    admin.mockResolvedValue(false);
     id.mockResolvedValue(7);
     speichern.mockResolvedValue('neu');
     whoami.mockResolvedValue({ id: 5 });

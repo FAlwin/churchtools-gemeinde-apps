@@ -50,7 +50,7 @@ const versteckeEine = () => {
           ...r,
           selections: [
             { dataId: -1, kind: 'all' },
-            { dataId: 777, kind: 'value' },
+            { dataId: 777, kind: 'value', name: 'Fremd-Ablage' },
           ],
         })),
       },
@@ -137,6 +137,34 @@ describe('einrichtungAusfuehren', () => {
     versteckeEine();
     await expect(los()).rejects.toThrow('nicht prüfen');
     expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('eine versteckte Ablage, die nicht zu dieser Einrichtung gehört (`fremd`), hält nichts auf', async () => {
+    versteckeEine();
+    const fremd = (name: string) => name.startsWith('Fremd-');
+    const befunde = await einrichtungPruefen(ct.port, ct.modulPort, MODUL, PUNKTE, [], fremd);
+    expect(befunde.map((b) => b.stand.art)).toEqual(['fehlt', 'fehlt']);
+    await los(PUNKTE, { fremd });
+    expect(ct.kategorien).toHaveLength(1);
+  });
+
+  it('`vonHand`: zählt als offen, wird beim Durchführen aber nie angefasst', async () => {
+    let getan = false;
+    const hand: Punkt = {
+      art: 'eigen',
+      id: 'hand',
+      titel: 'Beim Anbieter eintragen',
+      zeilen: [],
+      vonHand: true,
+      stimmt: () => Promise.resolve(false),
+      tun: () => {
+        getan = true;
+        return Promise.resolve();
+      },
+    };
+    expect(gesamtStand(await pruefen([hand]))).toEqual({ art: 'offen', zahl: 1 });
+    await los([hand]);
+    expect(getan).toBe(false);
   });
 
   it('`nachAblagen` läuft nach den Ablagen und vor den Rechten; scheitert es, gibt es keine Rechte', async () => {

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ui/ct/fehler';
 import { KeinSpeicherRecht } from '@ui/ct/verbindung';
 import * as E from './einrichten';
-import { einstellungenLeserechtWennAdmin } from './einstellungenLeserecht';
 import {
   formularAdresse,
   gemeindeEinstellungen,
@@ -11,6 +10,8 @@ import {
   gespeicherteVorgaben,
   speichereGemeindeEinstellungen,
   einladungGruppeMerken,
+  gemeindeWert,
+  vorgabenSpeichern,
 } from './gemeinde';
 
 /**
@@ -66,8 +67,6 @@ vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
   stammdaten: vi.fn(),
 }));
-vi.mock('./einstellungenLeserecht', () => ({ einstellungenLeserechtWennAdmin: vi.fn() }));
-const leserecht = vi.mocked(einstellungenLeserechtWennAdmin);
 const ei = vi.mocked(E);
 
 const STAMM = {
@@ -83,12 +82,12 @@ const ADRESSE = 'https://anmeldung.beispiel.de/';
 const Z = ['Überweisung', 'Bar'];
 
 beforeEach(() => {
-  kategorien = [];
+  // Die Ablage legt nur die Einrichtung an (ER-6a) – hier gibt es sie schon.
+  kategorien = [{ id: 50, shorty: 'anmeldungen-einstellungen' }];
   werte = [];
   stoerung = null;
   schluckeWert = false;
   ei.stammdaten.mockResolvedValue(STAMM);
-  leserecht.mockReset().mockResolvedValue(undefined);
 });
 
 describe('Gemeinde-Einstellung: Vorgaben für neue Personen', () => {
@@ -138,26 +137,60 @@ describe('Gemeinde-Einstellung: Vorgaben für neue Personen', () => {
     await expect(gemeindeVorgaben()).rejects.toMatchObject({ status: 503 });
   });
 
-  it('nach dem Speichern: Leserecht für alle mit „Anmeldungen sehen“ – erst NACH dem Nachlesen, nie bei Fehlern', async () => {
-    await speichereGemeindeEinstellungen({
-      neuePersonen: VORSCHLAG,
-      formularAdresse: ADRESSE,
-      zahlarten: Z,
-    });
-    expect(leserecht).toHaveBeenCalledTimes(1);
-    // Die Kategorie steht dann schon da (sie wird gesucht, nicht angelegt).
-    expect(kategorien.map((k) => k.shorty)).toEqual(['anmeldungen-einstellungen']);
-    leserecht.mockClear();
-    schluckeWert = true;
-    werte = [];
+  it('ohne Ablage: nichts angelegt, nichts geschrieben – die Meldung sagt den Weg zur Einrichtung', async () => {
+    kategorien = [];
     await expect(
       speichereGemeindeEinstellungen({
         neuePersonen: VORSCHLAG,
         formularAdresse: ADRESSE,
         zahlarten: Z,
       }),
-    ).rejects.toThrow(/nicht übernommen/);
-    expect(leserecht).not.toHaveBeenCalled();
+    ).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringContaining('„Einrichtung“') as string,
+    });
+    expect(kategorien).toEqual([]);
+    expect(werte).toEqual([]);
+  });
+
+  it('Einrichtung speichert nur die Vorgaben: Adresse, Zahlarten und Einladung bleiben', async () => {
+    await vorgabenSpeichern(VORSCHLAG);
+    // Ein Wert ohne Adresse ist lesbar – Vorgaben gelten, die Adresse fehlt noch.
+    expect(await gemeindeWert()).toMatchObject({ neuePersonen: VORSCHLAG, formularAdresse: null });
+    await speichereGemeindeEinstellungen({
+      neuePersonen: VORSCHLAG,
+      formularAdresse: ADRESSE,
+      zahlarten: Z,
+    });
+    await einladungGruppeMerken(77);
+    const neu = { statusId: 1, campusId: 0, departmentId: 1 };
+    await vorgabenSpeichern(neu);
+    expect(await gemeindeWert()).toEqual({
+      neuePersonen: neu,
+      formularAdresse: ADRESSE,
+      zahlarten: Z,
+      einladungGruppe: 77,
+    });
+    expect(werte).toHaveLength(1);
+  });
+
+  it('ein anderer Wert in derselben Ablage (die Auswahl der Einrichtung) stört nicht', async () => {
+    werte = [
+      {
+        id: 1,
+        dataCategoryId: 50,
+        value: JSON.stringify({ art: 'anmeldungen-einrichtung', fassung: 1, inhalt: {} }),
+      },
+    ];
+    expect(await gemeindeWert()).toBeNull();
+    await vorgabenSpeichern(VORSCHLAG);
+    expect(werte).toHaveLength(2);
+    expect(await gespeicherteVorgaben()).toEqual(VORSCHLAG);
+  });
+
+  it('streng gelesen: ohne Leserecht wirft `gemeindeWert` – nie „nichts gespeichert“', async () => {
+    stoerung = new KeinSpeicherRecht('nein');
+    await expect(gemeindeWert()).rejects.toBeInstanceOf(KeinSpeicherRecht);
   });
 
   it('übernimmt ChurchTools den Wert nicht → Fehler statt „gespeichert“', async () => {

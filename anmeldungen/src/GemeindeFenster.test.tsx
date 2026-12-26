@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as E from './einrichten';
 import * as G from './gemeinde';
 import { GemeindeFenster } from './GemeindeFenster';
+import type { EinrichtungsLage } from '@shared/anmeldung/einrichtungSoll';
 import { knopfFolge } from '@ui/fenster/fenster.testutil';
 
 vi.mock('./einrichten', async (original) => ({
@@ -18,6 +19,16 @@ vi.mock('./gemeinde', () => ({
 }));
 const ei = vi.mocked(E);
 const gm = vi.mocked(G);
+
+/** Eingerichtet, aber ohne „Berechtigungen verwalten“. */
+const LAGE: EinrichtungsLage = {
+  einstellungen: true,
+  alleAblagen: true,
+  darfAnlegen: false,
+  verwalten: false,
+  angefangen: false,
+};
+vi.mock('./Pruefung', () => ({ Pruefung: () => <p>Prüfliste</p> }));
 
 beforeEach(() => {
   ei.stammdaten.mockResolvedValue({
@@ -48,13 +59,27 @@ beforeEach(() => {
 describe('Einstellungen der Gemeinde (A6-2)', () => {
   it('lässt sich nichts laden: Fehler statt der Felder', async () => {
     ei.stammdaten.mockRejectedValue(new TypeError('Failed to fetch'));
-    render(<GemeindeFenster onClose={() => {}} onGespeichert={() => {}} />);
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
     expect((await screen.findByRole('alert')).textContent).toMatch(/antwortet gerade nicht/);
     expect(screen.queryByLabelText('Status')).toBeNull();
   });
 
   it('Vorschlag vorbelegt; „Mitglied“ nicht wählbar; ohne Adresse und Standort kein Speichern', async () => {
-    render(<GemeindeFenster onClose={() => {}} onGespeichert={() => {}} />);
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
     const status = await screen.findByLabelText<HTMLSelectElement>('Status');
     expect(status.value).toBe('2');
     expect([...status.options].map((o) => o.textContent)).toEqual([
@@ -69,7 +94,14 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
 
   it('Adresse: geprüft (antwortet, erlaubte Herkunft) – und normalisiert gespeichert', async () => {
     const gespeichert = vi.fn();
-    render(<GemeindeFenster onClose={() => {}} onGespeichert={gespeichert} />);
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={gespeichert}
+      />,
+    );
     fireEvent.change(await screen.findByLabelText('Standort'), { target: { value: '0' } });
     const feld = screen.getByLabelText('Adresse des Anmeldeformulars');
     fireEvent.change(feld, { target: { value: 'http://kaputt' } });
@@ -98,7 +130,14 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
       formularAdresse: 'https://anmeldung.beispiel.de/',
       zahlarten: ['Bar'],
     });
-    render(<GemeindeFenster onClose={() => {}} onGespeichert={() => {}} />);
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>('Adresse des Anmeldeformulars').value).toBe(
         'https://anmeldung.beispiel.de/',
@@ -113,7 +152,14 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
       formularAdresse: 'https://anmeldung.beispiel.de/',
       zahlarten: ['Überweisung', 'Bar'],
     });
-    render(<GemeindeFenster onClose={() => {}} onGespeichert={() => {}} />);
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
     fireEvent.change(await screen.findByLabelText('Standort'), { target: { value: '0' } });
     const neu = await screen.findByLabelText('Neue Zahlart');
     fireEvent.change(neu, { target: { value: ' Kartenzahlung ' } });
@@ -136,9 +182,50 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
 /** Fenster wie ChurchTools (E6-O F4): X oben rechts, „Speichern“ unten rechts. */
 describe('Einstellungen der Gemeinde im ChurchTools-Aufbau', () => {
   it('unten „Abbrechen · Speichern“', async () => {
-    render(<GemeindeFenster onClose={() => {}} onGespeichert={() => {}} />);
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
     await screen.findByLabelText('Status');
     expect(knopfFolge()[0]).toBe('Fenster schließen');
     expect(knopfFolge().slice(-2)).toEqual(['Abbrechen', 'Speichern']);
+  });
+});
+
+describe('Einrichtung in den Einstellungen (ER-6a)', () => {
+  const zeigen = (teil: Partial<EinrichtungsLage>) =>
+    render(
+      <GemeindeFenster
+        lage={{ ...LAGE, ...teil }}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
+
+  it('nur mit „Berechtigungen verwalten“ gibt es die Zeile „Einrichtung“; sie führt zur Prüfliste und zurück', async () => {
+    const { unmount } = zeigen({});
+    await screen.findByLabelText('Status');
+    expect(screen.queryByRole('button', { name: /Einrichtung/ })).toBeNull();
+    unmount();
+    zeigen({ verwalten: true });
+    fireEvent.click(await screen.findByRole('button', { name: /Einrichtung/ }));
+    expect(screen.getByText('Prüfliste')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+    expect(await screen.findByLabelText('Status')).toBeTruthy();
+  });
+
+  it('ohne Ablage: keine Felder, die niemand speichern könnte – Prüfliste oder der Weg dorthin', () => {
+    const { unmount } = zeigen({ einstellungen: false, verwalten: true });
+    expect(screen.getByText('Prüfliste')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
+    unmount();
+    zeigen({ einstellungen: false });
+    expect(screen.getByText(/noch nicht eingerichtet, oder dir fehlt/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
   });
 });

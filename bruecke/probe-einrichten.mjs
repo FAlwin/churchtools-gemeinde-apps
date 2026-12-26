@@ -350,7 +350,10 @@ try {
     pruefsummenText([{ name: ARCHIV, sha256: '0'.repeat(64) }]),
   );
   r = skript({ version: V, quelle: kaputt });
-  pruefe(r.code !== 0 && /Prüfsumme/.test(r.ausgabe), 'Abbruch mit Hinweis auf die Prüfsumme');
+  pruefe(
+    r.code !== 0 && /Prüfsumme/.test(r.ausgabe) && !/läuft weiter/.test(r.ausgabe),
+    'Abbruch mit Hinweis auf die Prüfsumme',
+  );
   let b = await dieselbe(b0.id, 'dieselbe Brücke (Lauf-Kennung) läuft weiter');
   pruefe(b.version === V0, `sie meldet weiter ${V0}`);
 

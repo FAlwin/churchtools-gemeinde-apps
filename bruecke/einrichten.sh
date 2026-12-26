@@ -206,7 +206,7 @@ einrichten() {
   [ "$anzahl" = 1 ] || stirb "$ARCHIV steht nicht genau einmal in SHA256SUMS."
   soll=$(awk -v n="$ARCHIV" '$2 == n || $2 == "*" n { print tolower($1) }' "$NEU/SHA256SUMS")
   ist=$(shasum -a 256 "$NEU/$ARCHIV" | cut -d' ' -f1)
-  [ "$ist" = "$soll" ] || stirb "Die Prüfsumme von $ARCHIV stimmt nicht – nichts geändert, die bisherige Brücke läuft weiter."
+  [ "$ist" = "$soll" ] || stirb "Die Prüfsumme von $ARCHIV stimmt nicht – es wurde nichts geändert."
   sag "  Prüfsumme stimmt."
 
   tar -xzf "$NEU/$ARCHIV" -C "$NEU" || stirb "$ARCHIV ließ sich nicht entpacken."

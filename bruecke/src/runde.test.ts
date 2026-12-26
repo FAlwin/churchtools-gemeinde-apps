@@ -583,6 +583,7 @@ describe('Warum es keinen Termin gibt (26.12.2026)', () => {
     await b.runde();
     expect(b.stand().ohneTermin).toEqual({
       naechster: { name: 'Termin 397', beginn: '2026-12-13T09:00:00Z', keinRecht: false },
+      nurErledigte: false,
       gesperrt: null,
     });
   });
@@ -613,10 +614,40 @@ describe('Warum es keinen Termin gibt (26.12.2026)', () => {
     expect(b.stand().ohneTermin?.naechster?.name).toBe('Termin 398');
   });
 
+  it.each([
+    ['abgesagt', '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', true],
+    ['gerade vorbei', '2026-12-12T10:00:00Z', '2026-12-12T11:30:00Z', false],
+  ])('nur %s: nicht „kein Termin gefunden“', async (_, start, ende, abgesagt) => {
+    const { b, ct } = LAGE();
+    ct.termin(397, start, ende, null);
+    (ct.events[0] as { isCanceled?: boolean }).isCanceled = abgesagt;
+    await b.runde();
+    expect(b.stand().ohneTermin).toEqual({ naechster: null, nurErledigte: true, gesperrt: null });
+  });
+
+  it('nennt auch als gesperrt keinen abgesagten oder beendeten Termin', async () => {
+    const { b, ct } = LAGE();
+    ct.termin(395, '2026-12-12T10:00:00Z', '2026-12-12T11:30:00Z', null); // vorbei
+    ct.termin(396, '2026-12-13T07:00:00Z', '2026-12-13T08:00:00Z', null); // abgesagt
+    ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', null);
+    (ct.events[1] as { isCanceled?: boolean }).isCanceled = true;
+    ct.verboten.add(395);
+    ct.verboten.add(396);
+    await b.runde();
+    expect(b.stand().ohneTermin).toMatchObject({
+      naechster: { name: 'Termin 397' },
+      gesperrt: null,
+    });
+  });
+
   it('gar kein Termin in Sicht', async () => {
     const { b } = LAGE();
     await b.runde();
-    expect(b.stand().ohneTermin).toEqual({ naechster: null, gesperrt: null });
+    expect(b.stand().ohneTermin).toEqual({
+      naechster: null,
+      nurErledigte: false,
+      gesperrt: null,
+    });
   });
 
   it('ein Lesefehler ist kein „kein Ablauf“', async () => {

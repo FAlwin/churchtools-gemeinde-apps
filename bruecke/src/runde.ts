@@ -121,6 +121,8 @@ export interface TerminHinweis {
 export interface OhneTermin {
   /** Der nächste Termin, der noch nicht vorbei ist – `null`: im Zeitraum keiner gefunden. */
   naechster: (TerminHinweis & { keinRecht: boolean }) | null;
+  /** `naechster` ist `null`, weil alle geprüften Termine abgesagt oder vorbei sind – nicht, weil es keine gibt. */
+  nurErledigte: boolean;
   /** Ein weiterer Termin, dessen Ablauf das Konto nicht sehen darf. */
   gesperrt: TerminHinweis | null;
 }
@@ -217,14 +219,15 @@ export function bruecke(u: RundeUmgebung) {
     jetzt: number,
   ): OhneTermin {
     const hinweis = (t: CtEvent): TerminHinweis => ({ name: t.name, beginn: t.startDate });
-    // Ein abgesagter Termin bekommt keinen Ablauf mehr – ihn zu nennen führte in die Irre.
-    const n =
-      kandidaten.find(
-        (t) => Date.parse(t.endDate) > jetzt && (t as { isCanceled?: unknown }).isCanceled !== true,
-      ) ?? null;
-    const g = kandidaten.find((t) => t !== n && gesperrt.has(t.id)) ?? null;
+    // Ein abgesagter oder beendeter Termin bekommt keinen Ablauf mehr – ihn zu nennen führte in die Irre.
+    const offene = kandidaten.filter(
+      (t) => Date.parse(t.endDate) > jetzt && (t as { isCanceled?: unknown }).isCanceled !== true,
+    );
+    const n = offene[0] ?? null;
+    const g = offene.find((t) => t !== n && gesperrt.has(t.id)) ?? null;
     return {
       naechster: n && { ...hinweis(n), keinRecht: gesperrt.has(n.id) },
+      nurErledigte: !n && kandidaten.length > 0,
       gesperrt: g && hinweis(g),
     };
   }

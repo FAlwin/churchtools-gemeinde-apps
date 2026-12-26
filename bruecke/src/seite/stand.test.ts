@@ -122,24 +122,42 @@ describe('standZeilen – Abgleich', () => {
   const SILVESTER = { name: 'Silvester', beginn: '2026-12-31T17:00:00Z' };
 
   it('kein Termin: nennt den nächsten ohne Ablauf', () => {
-    expect(ohne({ naechster: { ...HEILIG, keinRecht: false }, gesperrt: null })).toBe(
+    expect(
+      ohne({ naechster: { ...HEILIG, keinRecht: false }, nurErledigte: false, gesperrt: null }),
+    ).toBe(
       '„Heiligabend“ (Do, 24.12.2026 · 16:00 Uhr) hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist. Geschaut wird nur auf die nächsten 3 Termine. Geprüft um 09:52.',
     );
   });
 
   it('kein Termin: fehlendes Recht heißt nicht „kein Ablauf“', () => {
-    const t = ohne({ naechster: { ...HEILIG, keinRecht: true }, gesperrt: null });
+    const t = ohne({
+      naechster: { ...HEILIG, keinRecht: true },
+      nurErledigte: false,
+      gesperrt: null,
+    });
     expect(t).toBe(
       'Den Ablauf von „Heiligabend“ (Do, 24.12.2026 · 16:00 Uhr) darf dieses Konto nicht sehen (Anleitung, Rechte Nr. 14). Geprüft um 09:52.',
     );
-    expect(ohne({ naechster: { ...HEILIG, keinRecht: false }, gesperrt: SILVESTER })).toContain(
+    expect(
+      ohne({
+        naechster: { ...HEILIG, keinRecht: false },
+        nurErledigte: false,
+        gesperrt: SILVESTER,
+      }),
+    ).toContain(
       'Bei „Silvester“ (Do, 31.12.2026 · 18:00 Uhr) darf dieses Konto den Ablauf nicht sehen',
     );
   });
 
   it('kein Termin gefunden: Zeitraum und mögliches Recht', () => {
-    expect(ohne({ naechster: null, gesperrt: null })).toContain(
+    expect(ohne({ naechster: null, nurErledigte: false, gesperrt: null })).toContain(
       'In den nächsten 14 Tagen kein Termin gefunden',
+    );
+  });
+
+  it('nur abgesagte oder vorbeie Termine: nicht „kein Termin gefunden“', () => {
+    expect(ohne({ naechster: null, nurErledigte: true, gesperrt: null })).toBe(
+      'Die nächsten geprüften Termine sind abgesagt oder vorbei. Geschaut wird nur auf die nächsten 3 Termine. Geprüft um 09:52.',
     );
   });
 

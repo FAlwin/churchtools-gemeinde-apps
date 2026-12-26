@@ -35,6 +35,8 @@ function ohneTerminText(o: OhneTermin | null, zone: string): string {
   const termin = (t: TerminHinweis) => `„${t.name}“ (${wannLang(t.beginn, zone)})`;
   if (!o) return 'Die Termine werden gerade geprüft.';
   const n = o.naechster;
+  const grenze = `Geschaut wird nur auf die nächsten ${HOECHSTENS_ABLAEUFE} Termine.`;
+  if (o.nurErledigte) return `Die nächsten geprüften Termine sind abgesagt oder vorbei. ${grenze}`;
   if (!n)
     return `In den nächsten ${VORAUS_TAGE} Tagen kein Termin gefunden. Steht einer an? Dann fehlt dem Konto vielleicht ein Recht (Anleitung, Rechte Nr. 14).`;
   if (n.keinRecht)
@@ -42,7 +44,7 @@ function ohneTerminText(o: OhneTermin | null, zone: string): string {
   const gesperrt = o.gesperrt
     ? ` Bei ${termin(o.gesperrt)} darf dieses Konto den Ablauf nicht sehen (Rechte Nr. 14).`
     : '';
-  return `${termin(n)} hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist.${gesperrt} Geschaut wird nur auf die nächsten ${HOECHSTENS_ABLAEUFE} Termine.`;
+  return `${termin(n)} hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist.${gesperrt} ${grenze}`;
 }
 
 export function standZeilen(b: BetriebStand, zone: string): StandZeile[] {

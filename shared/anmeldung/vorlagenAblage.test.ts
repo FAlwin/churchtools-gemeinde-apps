@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ANMELDUNGEN_RECHTE, FalschesCt } from '../ct/gruppenart.testutil';
+import { FalschesCt } from '../ct/gruppenart.testutil';
 import { EINSTELLUNGEN_SCHLUESSEL, einstellungenEntpacken, einstellungenPacken } from './formular';
 import { neueEinstellungen } from './vorlagen';
 import { STANDARD_BEZAHLUNG } from './bezahlung';
@@ -22,9 +22,7 @@ import {
 
 /**
  * Die Ablage der eigenen Vorlagen (A5) gegen ein nachgestelltes ChurchTools (`FalschesCt`, wie bei der Nachweis-Ablage).
- * Die Nummern der Rechte kommen aus den Definitionen der Attrappe, nicht abgeschrieben.
  */
-const recht = (key: string) => ANMELDUNGEN_RECHTE.find((r) => r.key === key)!.authId;
 const MODUL = 13;
 const HEUTE = '2026-12-11';
 const V = VORLAGEN_NICHT_EINGERICHTET;

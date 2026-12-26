@@ -747,7 +747,7 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 7. In ChurchTools der gewählten Rolle **ein** Recht nehmen (z. B. „Daten in Kategorie bearbeiten“ an den Vorlagen), Prüfliste neu
    öffnen: Genau dieses Recht und diese Rolle stehen als „fehlt“ da. **Beheben …** holt es zurück.
 8. **Ändern …** öffnen und ohne Änderung bis zur Vorschau gehen: nichts zu tun.
-9. Netz aus, „Erneut prüfen“: „nicht prüfbar“ – nirgends „fehlt“, nichts geändert.
+9. Netz aus, „Neu prüfen“: „nicht prüfbar“ – nirgends „fehlt“, nichts geändert.
 
 <details><summary>Technisches</summary>
 

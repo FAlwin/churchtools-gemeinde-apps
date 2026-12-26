@@ -292,7 +292,9 @@ export function App() {
           : undefined
       }
       hinweis={
-        fertig?.anlegen.artId === null &&
+        // Solange „Erst einrichten“ dasteht, sagt schon die Karte, was zu tun ist.
+        !!fertig?.formular &&
+        fertig.anlegen.artId === null &&
         'In dieser Gemeinde fehlt der Gruppentyp „Anmeldung“ – ohne ihn lassen sich keine Veranstaltungen anlegen. Wer Berechtigungen verwalten darf, legt ihn unter „Einstellungen“, „Einrichtung“ an.'
       }
     >

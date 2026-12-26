@@ -1078,8 +1078,14 @@ export function demoStarten(fall: string): void {
           { id: 16, name: 'Leiter', groupTypeId: 5, isLeader: true },
           { id: 15, name: 'Mitarbeiter', groupTypeId: 5, isLeader: false, isDefault: true },
           // Gruppenart „Nachweis“ (N1b): Teilnehmer und Leiter, wie ChurchTools sie beim Anlegen der Art erzeugt.
-          { id: TEILNEHMER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: false, isDefault: true },
-          { id: LEITER_ROLLE, groupTypeId: NACHWEIS_TYP, isLeader: true },
+          {
+            id: TEILNEHMER_ROLLE,
+            name: 'Teilnehmer',
+            groupTypeId: NACHWEIS_TYP,
+            isLeader: false,
+            isDefault: true,
+          },
+          { id: LEITER_ROLLE, name: 'Leiter', groupTypeId: NACHWEIS_TYP, isLeader: true },
         ],
       });
     }
@@ -1556,6 +1562,8 @@ export function demoStarten(fall: string): void {
         data: [
           ...[...gruppen]
             .filter(([, x]) => x.status === status && (art === null || (x.typ ?? 5) === art))
+            // Ohne den Gruppentyp gibt es auch noch keine Veranstaltungen.
+            .filter(([, x]) => gruppentypDa || (x.typ ?? 5) !== 5)
             .map(([id, x]) => gruppeRoh(id, x)),
           // ER-6a: die Teams selbst – der Assistent bietet sie unter „Nach Gruppe“ an.
           ...(status === 1 && art === null

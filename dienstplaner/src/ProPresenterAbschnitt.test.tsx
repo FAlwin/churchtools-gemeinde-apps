@@ -128,6 +128,33 @@ describe('ProPresenterAbschnitt', () => {
     expect(karte.textContent).toContain('ProPresenter-Rechner an? Brücke läuft?');
   });
 
+  it('ohne Termin nach gescheitertem Lesen: der Fehler, nicht „Kein Termin“', async () => {
+    zeige(() =>
+      Promise.resolve(
+        ablage([
+          rechner({
+            termin: null,
+            abgleich: {
+              zeit: Date.parse('2026-12-13T09:30:00Z'),
+              ok: false,
+              text: 'ChurchTools nicht erreichbar',
+            },
+          }),
+        ]),
+      ),
+    );
+    expect(
+      await screen.findByText('Abgleich heute 10:30 fehlgeschlagen: ChurchTools nicht erreichbar'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Kein Termin mit Ablauf in Sicht')).toBeNull();
+  });
+
+  it('ohne Termin: sagt, wo man nachsieht', async () => {
+    zeige(() => Promise.resolve(ablage([rechner({ termin: null })])));
+    expect(await screen.findByText('Kein Termin mit Ablauf in Sicht')).toBeTruthy();
+    expect(screen.getByText(/Die Seite der Brücke sagt, was fehlt\./)).toBeTruthy();
+  });
+
   it('Abgleich fehlgeschlagen: mit dem Text der Brücke', async () => {
     zeige(() =>
       Promise.resolve(

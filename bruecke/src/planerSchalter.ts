@@ -10,6 +10,7 @@
 import { modulSuchen } from '@shared/ct/modulDaten';
 import type { VersionPort } from '@shared/ct/versionierterWert';
 import { ppEinstellungLesen, STANDARD_PP_EINSTELLUNG } from '@shared/propresenter/einstellung';
+import { stoerungen } from './stoerungen';
 
 /** Alle 10 Minuten neu lesen – wie die Terminliste der Runde. */
 export const PLANER_SCHALTER_MS = 10 * 60_000;
@@ -21,6 +22,7 @@ export function planerSchalter(o: {
 }) {
   let an = STANDARD_PP_EINSTELLUNG.mitschalten;
   let modul: number | null = null;
+  const stoerung = stoerungen(o.log);
   const modulId = async () => (modul ??= await modulSuchen(o.speicher, o.wer));
 
   return {
@@ -30,11 +32,13 @@ export function planerSchalter(o: {
     async lesen(): Promise<void> {
       const s = await ppEinstellungLesen(o.speicher, modulId);
       if (s.fehler) {
-        o.log(
+        stoerung.melden(
+          'planer',
           `Planer-Schalter „Mitschalten“ nicht lesbar (${s.fehler}) – es bleibt „${an ? 'an' : 'aus'}“`,
         );
         return;
       }
+      stoerung.behoben('planer', 'Planer-Schalter „Mitschalten“ wieder lesbar');
       if (s.inhalt.mitschalten !== an) {
         an = s.inhalt.mitschalten;
         o.log(`Planer-Schalter „Mitschalten“ ist jetzt ${an ? 'an' : 'aus'} (Dienstplaner)`);

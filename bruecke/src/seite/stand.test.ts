@@ -23,6 +23,7 @@ const basis = (
     },
     abgleich: { zeit: ZEIT, ok: true },
     ablageFehlt: false,
+    ohneTermin: null,
     pause: [],
     offen: 0,
     ...r,
@@ -113,6 +114,41 @@ describe('standZeilen – Abgleich', () => {
   it('kein Termin: grau „wartet“', () => {
     const z = standZeilen(basis({ termin: null }), ZONE);
     expect(z[2]).toMatchObject({ titel: 'Abgleich', etikett: { text: 'wartet', farbe: 'grau' } });
+  });
+
+  const ohne = (ohneTermin: BetriebStand['runde']['ohneTermin']) =>
+    standZeilen(basis({ termin: null, ohneTermin }), ZONE)[2].text;
+  const HEILIG = { name: 'Heiligabend', beginn: '2026-12-24T15:00:00Z' };
+  const SILVESTER = { name: 'Silvester', beginn: '2026-12-31T17:00:00Z' };
+
+  it('kein Termin: nennt den nächsten ohne Ablauf', () => {
+    expect(ohne({ naechster: { ...HEILIG, keinRecht: false }, gesperrt: null })).toBe(
+      '„Heiligabend“ (Do, 24.12.2026 · 16:00 Uhr) hat noch keinen Ablauf. Sobald er angelegt ist, kommt die Playlist. Geprüft um 09:52.',
+    );
+  });
+
+  it('kein Termin: fehlendes Recht heißt nicht „kein Ablauf“', () => {
+    const t = ohne({ naechster: { ...HEILIG, keinRecht: true }, gesperrt: null });
+    expect(t).toBe(
+      'Den Ablauf von „Heiligabend“ (Do, 24.12.2026 · 16:00 Uhr) darf dieses Konto nicht sehen (Anleitung, Rechte Nr. 14). Geprüft um 09:52.',
+    );
+    expect(ohne({ naechster: { ...HEILIG, keinRecht: false }, gesperrt: SILVESTER })).toContain(
+      'Bei „Silvester“ (Do, 31.12.2026 · 18:00 Uhr) darf dieses Konto den Ablauf nicht sehen',
+    );
+  });
+
+  it('kein Termin gefunden: Zeitraum und mögliches Recht', () => {
+    expect(ohne({ naechster: null, gesperrt: null })).toContain(
+      'In den nächsten 14 Tagen kein Termin gefunden',
+    );
+  });
+
+  it('gescheitertes Lesen geht vor „kein Termin“', () => {
+    const z = standZeilen(
+      basis({ termin: null, abgleich: { zeit: ZEIT, ok: false, text: 'ChurchTools weg' } }),
+      ZONE,
+    );
+    expect(z[2]).toMatchObject({ text: 'um 09:52: ChurchTools weg', etikett: { farbe: 'rot' } });
   });
 
   it('pausiert: blau, mit Grund und Zahl der wartenden Änderungen', () => {

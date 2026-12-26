@@ -396,6 +396,7 @@ describe('erste Runde', () => {
         beginn: '2026-12-13T09:00:00Z',
         playlist: '13.12.2026',
       },
+      ohneTermin: null,
       abgleich: { zeit: expect.any(Number), ok: true },
       ablageFehlt: false,
       pause: [],
@@ -468,6 +469,142 @@ describe('Termin', () => {
     ct.stelle.set(398, 1);
     await b.runde();
     expect(pp.einzige().name).toBe('13.12.2026 19:00');
+  });
+});
+
+describe('Gleichbleibende Störung – nur einmal im Protokoll (26.12.2026)', () => {
+  const zeilen = (log: string[], muster: RegExp) => log.filter((z) => muster.test(z));
+
+  it('schreibt sie einmal, der Stand läuft weiter – und meldet, wenn es wieder geht', async () => {
+    const { b, ct, log } = aufbau();
+    await b.runde();
+    ct.liveFehler = true;
+    ct.jetzt += 60_000;
+    await b.runde();
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(zeilen(log, /^Abgleich:/)).toHaveLength(1);
+    expect(b.stand().abgleich).toMatchObject({ zeit: ct.jetzt, ok: false });
+    ct.liveFehler = false;
+    ct.jetzt += 60_000;
+    await b.runde();
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(zeilen(log, /^Abgleich geht wieder$/)).toHaveLength(1);
+  });
+
+  it('eine andere Störung kommt sofort', async () => {
+    const { b, ct, log } = aufbau();
+    ct.liveFehler = true;
+    await b.runde();
+    ct.liveFehler = false;
+    ct.ablaufFehler = 502;
+    ct.jetzt += TERMINE_MS;
+    await b.runde();
+    expect(zeilen(log, /^Abgleich:/)).toHaveLength(2);
+  });
+
+  it('die fehlende Ablage steht nur einmal da', async () => {
+    const { b, ct, speicher, log } = aufbau();
+    speicher.kategorie = false;
+    await b.runde();
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(zeilen(log, /Ablage „Dienstplaner: ProPresenter“ fehlt/)).toHaveLength(1);
+    speicher.kategorie = true;
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(zeilen(log, /^Abgleich geht wieder$/)).toHaveLength(1);
+  });
+
+  it('das Lebenszeichen: einmal gemeldet, Entwarnung erst nach einem wirklichen Schreiben', async () => {
+    const { b, ct, speicher, log } = aufbau();
+    speicher.schreibFehler = (v) => v.includes('"bruecke"');
+    await b.runde();
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(zeilen(log, /^Lebenszeichen:/)).toHaveLength(1);
+    expect(zeilen(log, /Lebenszeichen geht wieder/)).toHaveLength(0);
+    speicher.schreibFehler = null;
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(zeilen(log, /Lebenszeichen geht wieder/)).toHaveLength(1);
+  });
+
+  it('eine ausgelassene Runde (nichts zu schreiben) ist keine Entwarnung', async () => {
+    const { b, ct, speicher, log } = aufbau();
+    await b.runde();
+    ct.liveFehler = true;
+    speicher.schreibFehler = (v) => v.includes('"bruecke"');
+    ct.jetzt += 10_000;
+    await b.runde();
+    expect(zeilen(log, /^Lebenszeichen:/)).toHaveLength(1);
+    ct.liveFehler = false; // wieder wie zuletzt geschrieben – die Brücke schreibt noch nicht
+    ct.jetzt += 10_000;
+    await b.runde();
+    expect(zeilen(log, /Lebenszeichen geht wieder/)).toHaveLength(0);
+  });
+
+  it('ein Auftrag bekommt auch während einer bekannten Störung sein Ergebnis', async () => {
+    const { b, ct, speicher, pp, log } = aufbau();
+    await b.runde();
+    pp.putFehler = true;
+    ct.ablaeufe.get(397)!.items.push(punkt({ id: 5, title: 'Segen', duration: 120 }));
+    await b.runde();
+    speicher.auftrag(auftrag('a-1', ct.jetzt));
+    await b.runde();
+    expect(zeilen(log, /^Auftrag fehlgeschlagen:/)).toHaveLength(1);
+  });
+});
+
+describe('Warum es keinen Termin gibt (26.12.2026)', () => {
+  const LAGE = () => {
+    const w = aufbau();
+    w.ct.events = [];
+    w.ct.ablaeufe.clear();
+    return w;
+  };
+
+  it('nennt den nächsten Termin ohne Ablauf – nicht einen, der schon vorbei ist', async () => {
+    const { b, ct } = LAGE();
+    ct.termin(395, '2026-12-12T10:00:00Z', '2026-12-12T11:30:00Z', null); // 30 min vorbei, noch im Nachlauf
+    ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', null);
+    await b.runde();
+    expect(b.stand().ohneTermin).toEqual({
+      naechster: { name: 'Termin 397', beginn: '2026-12-13T09:00:00Z', keinRecht: false },
+      gesperrt: null,
+    });
+  });
+
+  it('trennt „kein Recht“ von „kein Ablauf“ – und vergisst es, wenn das Recht da ist', async () => {
+    const { b, ct } = LAGE();
+    ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', null);
+    ct.termin(398, '2026-12-14T09:00:00Z', '2026-12-14T10:30:00Z', null);
+    ct.verboten.add(397);
+    await b.runde();
+    expect(b.stand().ohneTermin?.naechster?.keinRecht).toBe(true);
+    ct.verboten.clear();
+    ct.verboten.add(398);
+    ct.jetzt += 60_000;
+    await b.runde();
+    expect(b.stand().ohneTermin).toMatchObject({
+      naechster: { name: 'Termin 397', keinRecht: false },
+      gesperrt: { name: 'Termin 398' },
+    });
+  });
+
+  it('gar kein Termin in Sicht', async () => {
+    const { b } = LAGE();
+    await b.runde();
+    expect(b.stand().ohneTermin).toEqual({ naechster: null, gesperrt: null });
+  });
+
+  it('ein Lesefehler ist kein „kein Ablauf“', async () => {
+    const { b, ct } = LAGE();
+    ct.termin(397, '2026-12-13T09:00:00Z', '2026-12-13T10:30:00Z', null);
+    ct.ablaufFehler = 502;
+    await b.runde();
+    expect(b.stand()).toMatchObject({ ohneTermin: null, abgleich: { ok: false } });
   });
 });
 

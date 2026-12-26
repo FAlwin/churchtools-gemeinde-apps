@@ -66,6 +66,19 @@ describe('planerSchalter – der Schalter aus dem Dienstplaner (A17-3)', () => {
     expect(log.at(-1)).toContain('nicht lesbar');
   });
 
+  it('ein bleibender Lesefehler steht einmal da, die Entwarnung auch', async () => {
+    const { s, planer, log } = aufbau();
+    s.lesenWirft = new Fehler(503);
+    await planer.lesen();
+    await planer.lesen();
+    expect(log).toHaveLength(1);
+    s.lesenWirft = null;
+    await planer.lesen();
+    await planer.lesen();
+    expect(log.at(-1)).toBe('Planer-Schalter „Mitschalten“ wieder lesbar');
+    expect(log).toHaveLength(2);
+  });
+
   it('das Modul wird nur einmal gesucht', async () => {
     const { planer, modulGelesen } = aufbau();
     await planer.lesen();

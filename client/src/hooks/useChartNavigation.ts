@@ -16,6 +16,11 @@ interface UseChartNavigationArgs {
    * Schritt, statt eine Seite weiterzublättern. Ohne Angabe: blättern.
    */
   pedal?: (richtung: PedalRichtung) => void;
+  /**
+   * Fragt vor jedem Blättern (Wisch, Pfeil, Pedal – nicht beim Antippen in der Lied-Leiste), ob jemand den Schritt übernimmt:
+   * „Live mitschalten“ (LK2). `true` = erledigt, hier passiert nichts mehr. Leer = blättern wie immer.
+   */
+  vorDemBlaettern?: MutableRefObject<((richtung: PedalRichtung) => boolean) | null>;
 }
 
 /**
@@ -27,6 +32,7 @@ export function useChartNavigation({
   startIndex,
   blockedRef,
   pedal,
+  vorDemBlaettern,
 }: UseChartNavigationArgs) {
   // Seiten-Position im Strom: linke (erste) sichtbare Seite + aktive Seite (angetippte Hälfte).
   const [streamPage, setStreamPage] = useState(0);
@@ -51,7 +57,8 @@ export function useChartNavigation({
   const atEnd = pageIdx >= maxLeft;
 
   // ── Navigation im Strom (Wischen/Footer): immer um 1 Seite; aktive = neue linke Seite ──
-  function go(delta: number) {
+  function go(delta: PedalRichtung) {
+    if (vorDemBlaettern?.current?.(delta)) return;
     const nextP = Math.min(Math.max(0, pageIdx + delta), maxLeft);
     setStreamPage(nextP);
     setActivePage(nextP);
@@ -70,6 +77,12 @@ export function useChartNavigation({
       setActivePage(p);
       vonHand();
     }
+  }
+  /** Genau diese Stelle zeigen – „Rückgängig“ und das letzte Paar im Querformat (LK2). */
+  function zeigeStelle(links: number, aktiv: number) {
+    setStreamPage(links);
+    setActivePage(aktiv);
+    vonHand();
   }
   /** Linke + aktive Seite gemeinsam setzen. `mensch: false`, wenn nur der Aufbau der Seiten die Stelle meldet. */
   function setPage(i: number, mensch = true) {
@@ -120,6 +133,8 @@ export function useChartNavigation({
   return {
     pageIdx,
     activeIdx,
+    maxLeft,
+    zeigeStelle,
     zug,
     atStart,
     atEnd,

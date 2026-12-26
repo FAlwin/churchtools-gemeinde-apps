@@ -101,6 +101,24 @@ describe('Skripte und Paket nennen dasselbe (Wächter A17-6c)', () => {
     expect(zeilen).toEqual([]);
   });
 
+  it('„Bisherige Brücke beenden“ steht nur da, wenn es schon eine gibt', () => {
+    expect(sh).toMatch(
+      /if \[ -d "\$PROGRAMM" \]; then\s+sag " {2}Bisherige Brücke beenden und tauschen …"\s+else/,
+    );
+    expect(ps1).toMatch(
+      /if \(Test-Path -LiteralPath \$Programm\) \{\s+Sag ' {2}Bisherige Brücke beenden und tauschen …'\s+\} else/,
+    );
+  });
+
+  it('falsche Prüfsumme: die Meldung stimmt auch beim ersten Mal', () => {
+    for (const skript of [sh, ps1]) {
+      expect(skript).toContain(
+        'Die Prüfsumme von $ARCHIV stimmt nicht – es wurde nichts geändert.',
+      );
+      expect(skript).not.toContain('bisherige Brücke läuft weiter');
+    }
+  });
+
   it('derselbe Autostart-Name in Skript und Probe', () => {
     const label = feld(sh, /^LABEL="([^"]+)"/m);
     expect(probe).toContain(`'${label}'`);

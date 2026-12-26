@@ -390,6 +390,17 @@ describe('Mitschalten – ProPresenter schaltet die Live-Ansicht mit', () => {
     expect(sp.gelesen).toBe(vorher);
   });
 
+  it('bleibt das Festhalten gestört, steht es einmal da – und dann die Entwarnung', async () => {
+    const { sp, log, m, live } = aufbau();
+    sp.schreibFehler = 2;
+    await live(null);
+    await live('U-11');
+    await m.nachtragen();
+    expect(log.filter((t) => t.includes('Live-Verlauf nicht gespeichert'))).toHaveLength(1);
+    await m.nachtragen();
+    expect(log.filter((t) => t === 'Live-Verlauf wieder gespeichert')).toHaveLength(1);
+  });
+
   it('ein offener Wechsel geht beim nächsten Mitschalten mit', async () => {
     const { ct, sp, live } = aufbau();
     sp.schreibFehler = 1;

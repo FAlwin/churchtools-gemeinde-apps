@@ -2453,3 +2453,29 @@ Punkte fett mit der Uhrzeit, kommende in normaler Stärke mit **„≈“**. **R
 - **Historie:** 25.12.2026, Wunsch Alwin; in der Test-Instanz noch nicht durchgespielt
 
 </details>
+
+### TF-ABLAUF-82 · ProPresenter-Brücke: ruhiges Protokoll und klare Hinweise
+
+**Das brauchst du:** Eine eingerichtete Brücke in der Test-Instanz (TF-ABLAUF-77) und ProPresenter. **Nur Test-Instanz, nie die
+Live-Instanz.**
+
+**Das muss passieren:** Eine Störung steht nur einmal im Protokoll, und ohne Termin sagt die Seite, was zu tun ist.
+
+1. **Erste Einrichtung** (vorher mit `entfernen` abräumen): Die Ausgabe sagt „Brücke einsetzen und starten …“, **nicht**
+   „Bisherige Brücke beenden …“. Dieselbe Zeile noch einmal: jetzt „Bisherige Brücke beenden und tauschen …“.
+2. **ProPresenter beenden** und 5 Minuten warten: Im Protokoll steht „Abgleich: ProPresenter nicht erreichbar …“ **einmal**;
+   die Uhrzeit in der Termin-Zeile der Seite läuft weiter.
+3. ProPresenter wieder starten: nach spätestens einer Minute **einmal** „Abgleich geht wieder“.
+4. **Nächsten Termin ohne Ablauf** (in der Test-Instanz, z. B. alle Abläufe der nächsten Termine entfernen): Die Seite nennt
+   den Termin mit Datum – „… hat noch keinen Ablauf“.
+5. Dem Konto „Abläufe sehen“ für den Kalender nehmen (Termin **mit** Ablauf): „Den Ablauf von … darf dieses Konto nicht sehen …“
+   – **nicht** „hat noch keinen Ablauf“. Recht wieder geben: der Hinweis verschwindet.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `bruecke/einrichten.sh`, `bruecke/einrichten.ps1`, `bruecke/src/stoerungen.ts`, `bruecke/src/runde.ts`, `bruecke/src/seite/stand.ts`, `dienstplaner/src/propresenterTexte.ts`
+- **Automatisiert:** teilweise – `bruecke/src/stoerungen.test.ts`, `bruecke/src/runde.test.ts`, `bruecke/src/seite/stand.test.ts`, `bruecke/probe-einrichten.mjs` (Text der Einrichtung auf den Prüfrechnern); echtes ProPresenter und Rechte nur von Hand
+- **Historie:** 26.12.2026, drei Stolperstellen aus der Probe `bruecke-v1.0.0-rc1`; noch nicht durchgespielt
+
+</details>

@@ -49,6 +49,7 @@ function stand(abgelehnt = false): BetriebStand {
       termin: null,
       abgleich: null,
       ablageFehlt: false,
+      ohneTermin: null,
       pause: [],
       offen: 0,
     },

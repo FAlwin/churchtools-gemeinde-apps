@@ -92,12 +92,22 @@ export function abgleichZeile(
       unter: 'Solange sie sich nicht meldet, kommen Änderungen am Ablauf nicht in ProPresenter an.',
       fehler: false,
     };
-  if (!r.termin)
+  if (!r.termin) {
+    // Scheiterte schon das Lesen, weiß die Brücke nicht, ob es einen Termin gibt.
+    const l = r.abgleich;
+    if (l && !l.ok)
+      return {
+        titel: 'Playlist',
+        unter: `Abgleich ${wannText(ISO(l.zeit), zeitzone, new Date(jetzt))} fehlgeschlagen${l.text ? `: ${l.text}` : ''}`,
+        fehler: true,
+      };
     return {
       titel: 'Kein Termin mit Ablauf in Sicht',
-      unter: 'Die Brücke legt die Playlist an, sobald ein Termin mit Ablauf ansteht.',
+      unter:
+        'Die Brücke legt die Playlist an, sobald ein Termin mit Ablauf ansteht. Steht schon einer an? Die Seite der Brücke sagt, was fehlt.',
       fehler: false,
     };
+  }
   const titel = r.termin.playlist ? `Playlist „${r.termin.playlist}“` : 'Playlist';
   if (r.pause.length > 0) {
     const warten =

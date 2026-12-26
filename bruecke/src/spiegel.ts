@@ -9,11 +9,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spiegelAus, spiegelText, type Spiegel } from '@shared/propresenter/spiegel';
 import { atomarSchreiben } from './einstellungen';
+import { stoerungen } from './stoerungen';
 
 export const SPIEGEL_DATEI = 'merkliste.json';
 
 export function dateiSpiegel(ordner: string, log: (t: string) => void) {
   const datei = join(ordner, SPIEGEL_DATEI);
+  /** Gelesen wird notfalls jede Minute – eine kaputte Datei steht trotzdem nur einmal im Protokoll. */
+  const stoerung = stoerungen(log);
   return {
     lesen(): Spiegel | null {
       let text: string;
@@ -21,12 +24,20 @@ export function dateiSpiegel(ordner: string, log: (t: string) => void) {
         text = readFileSync(datei, 'utf8');
       } catch (f) {
         if ((f as { code?: unknown }).code !== 'ENOENT') {
-          log(`${SPIEGEL_DATEI} nicht lesbar (${(f as Error).message}) – es gilt die Ablage`);
+          stoerung.melden(
+            'spiegel',
+            `${SPIEGEL_DATEI} nicht lesbar (${(f as Error).message}) – es gilt die Ablage`,
+          );
         }
         return null;
       }
       const s = spiegelAus(text);
-      if (!s) log(`${SPIEGEL_DATEI} ist nicht in unserer Form – es gilt die Ablage`);
+      if (s) stoerung.behoben('spiegel', `${SPIEGEL_DATEI} wieder lesbar`);
+      else
+        stoerung.melden(
+          'spiegel',
+          `${SPIEGEL_DATEI} ist nicht in unserer Form – es gilt die Ablage`,
+        );
       return s;
     },
     schreiben(s: Spiegel): void {

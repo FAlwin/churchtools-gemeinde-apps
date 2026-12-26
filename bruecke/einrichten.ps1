@@ -185,7 +185,7 @@ function Einrichten {
     if ($zeilen.Count -ne 1) { throw "$ARCHIV steht nicht genau einmal in SHA256SUMS." }
     $soll = ($zeilen[0] -split '\s+')[0].ToLowerInvariant()
     $ist = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $neu $ARCHIV)).Hash.ToLowerInvariant()
-    if ($ist -ne $soll) { throw "Die Prüfsumme von $ARCHIV stimmt nicht – nichts geändert, die bisherige Brücke läuft weiter." }
+    if ($ist -ne $soll) { throw "Die Prüfsumme von $ARCHIV stimmt nicht – es wurde nichts geändert." }
     Sag '  Prüfsumme stimmt.'
 
     Expand-Archive -LiteralPath (Join-Path $neu $ARCHIV) -DestinationPath $neu -Force
@@ -210,7 +210,11 @@ function Einrichten {
     }
 
     # 3. Tauschen.
-    Sag '  Bisherige Brücke beenden und tauschen …'
+    if (Test-Path -LiteralPath $Programm) {
+      Sag '  Bisherige Brücke beenden und tauschen …'
+    } else {
+      Sag '  Brücke einsetzen und starten …'
+    }
     Unsere-Beenden
     $alt = Join-Path $Ordner 'programm.alt'
     $kaputt = Join-Path $Ordner 'programm.kaputt'

@@ -42,6 +42,7 @@ import {
 } from '@shared/propresenter/mitschalten';
 import { ppLiveAus } from './ppPlaylist';
 import type { MitschaltBasis } from './runde';
+import { stoerungen } from './stoerungen';
 
 export interface MitschaltUmgebung {
   ct: {
@@ -106,7 +107,7 @@ export function mitschalten(u: MitschaltUmgebung) {
   const bekannt = new Map<number, Wechsel[]>();
   /** Eigene Wechsel, die (noch) nicht nachgelesen im Verlauf stehen. */
   const ausstehend = new Map<number, Wechsel[]>();
-  let letzterVerlaufGrund: VerlaufGrund | null = null;
+  const stoerung = stoerungen(u.log);
 
   const modul = (): Promise<number> =>
     (modulId ??= modulSuchen(u.speicher, u.wer).catch((f: unknown) => {
@@ -145,15 +146,13 @@ export function mitschalten(u: MitschaltUmgebung) {
     for (const [terminId, neue] of [...ausstehend]) {
       const r = await verlaufSchreiben(u.speicher, modul, terminId, neue, [], { anlegen: false });
       if (!r.ok) {
-        if (r.grund !== letzterVerlaufGrund) {
-          u.log(
-            `Live-Verlauf nicht gespeichert (${VERLAUF_TEXT[r.grund]}) – nächster Versuch in einer Minute`,
-          );
-        }
-        letzterVerlaufGrund = r.grund;
+        stoerung.melden(
+          `verlauf:${terminId}`,
+          `Live-Verlauf nicht gespeichert (${VERLAUF_TEXT[r.grund]}) – nächster Versuch in einer Minute`,
+        );
         continue;
       }
-      letzterVerlaufGrund = null;
+      stoerung.behoben(`verlauf:${terminId}`, 'Live-Verlauf wieder gespeichert');
       bekannt.set(terminId, zusammenfuehren(bekannt.get(terminId) ?? [], r.wechsel));
       const rest = (ausstehend.get(terminId) ?? []).filter((w) => !enthaelt(r.wechsel, [w]));
       if (rest.length) ausstehend.set(terminId, rest);

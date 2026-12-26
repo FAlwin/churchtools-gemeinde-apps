@@ -70,6 +70,7 @@ import {
   reparieren,
   versionLesen,
 } from './ppPlaylist';
+import { stoerungen } from './stoerungen';
 
 /** Termine werden so oft neu gelesen (ms). */
 export const TERMINE_MS = 10 * 60_000;
@@ -111,6 +112,21 @@ export interface MitschaltBasis {
   sperreBis: number;
 }
 
+export interface TerminHinweis {
+  name: string;
+  beginn: string;
+}
+
+/** Warum die letzte Suche keinen Termin ergab. */
+export interface OhneTermin {
+  /** Der nächste Termin, der noch nicht vorbei ist – `null`: im Zeitraum keiner gefunden. */
+  naechster: (TerminHinweis & { keinRecht: boolean }) | null;
+  /** `naechster` ist `null`, weil alle geprüften Termine abgesagt oder vorbei sind – nicht, weil es keine gibt. */
+  nurErledigte: boolean;
+  /** Ein weiterer Termin, dessen Ablauf das Konto nicht sehen darf. */
+  gesperrt: TerminHinweis | null;
+}
+
 /** Was die Einrichtungsseite von der Runde zeigt. */
 export interface RundeStand {
   /** Anzeigename: Datei, sonst ProPresenter, sonst Rechnername. */
@@ -118,6 +134,8 @@ export interface RundeStand {
   /** ProPresenter-Version aus `/version` – `null`: noch nicht gelesen. */
   pp: string | null;
   termin: { id: number; name: string; beginn: string; playlist: string | null } | null;
+  /** Gesetzt, wenn die letzte Suche gelungen ist und keinen Termin ergab. */
+  ohneTermin: OhneTermin | null;
   abgleich: Rechner['abgleich'];
   ablageFehlt: boolean;
   pause: PauseGrund[];
@@ -155,6 +173,8 @@ export function bruecke(u: RundeUmgebung) {
   let playlist: string | null = null;
   let geschrieben: { zeichen: string; zeit: number } | null = null;
   let letzterHinweis = '';
+  const stoerung = stoerungen(u.log);
+  let ohneTermin: OhneTermin | null = null;
   let laeuft = false;
   /** Fand die letzte Runde die Ablage nicht (für die Einrichtungsseite)? */
   let ablageFehlt = false;
@@ -177,11 +197,12 @@ export function bruecke(u: RundeUmgebung) {
    * Der Ablauf eines anderen Termins beim Wählen und Benennen. Darf das Konto ihn nicht sehen (anderer Kalender ohne
    * „Abläufe sehen“), zählt er wie „kein Ablauf“ – sonst legte EIN fremder Termin die ganze Brücke still (2d, 11.12.2026).
    */
-  async function ablaufFalls(e: CtEvent): Promise<CtAgenda | null> {
+  async function ablaufFalls(e: CtEvent, gesperrt?: Set<number>): Promise<CtAgenda | null> {
     try {
       return await ablauf(e.id);
     } catch (f) {
       if (!istKeinRecht(f)) throw f;
+      gesperrt?.add(e.id);
       if (!ohneRecht.has(e.id)) {
         ohneRecht.add(e.id);
         u.log(
@@ -190,6 +211,25 @@ export function bruecke(u: RundeUmgebung) {
       }
       return null;
     }
+  }
+
+  function grundOhneTermin(
+    kandidaten: readonly CtEvent[],
+    gesperrt: ReadonlySet<number>,
+    jetzt: number,
+  ): OhneTermin {
+    const hinweis = (t: CtEvent): TerminHinweis => ({ name: t.name, beginn: t.startDate });
+    // Ein abgesagter oder beendeter Termin bekommt keinen Ablauf mehr – ihn zu nennen führte in die Irre.
+    const offene = kandidaten.filter(
+      (t) => Date.parse(t.endDate) > jetzt && (t as { isCanceled?: unknown }).isCanceled !== true,
+    );
+    const n = offene[0] ?? null;
+    const g = offene.find((t) => t !== n && gesperrt.has(t.id)) ?? null;
+    return {
+      naechster: n && { ...hinweis(n), keinRecht: gesperrt.has(n.id) },
+      nurErledigte: !n && kandidaten.length > 0,
+      gesperrt: g && hinweis(g),
+    };
   }
 
   /** Der Termin der Brücke – Termine alle 10 Minuten neu, und sobald der gewählte samt Nachlauf vorbei ist. */
@@ -204,15 +244,22 @@ export function bruecke(u: RundeUmgebung) {
     const { von, bis } = terminZeitraum(heuteImKalender(new Date(jetzt), u.zeitzone()));
     const alle = (await u.ct.daten<CtEvent[]>(`/events?from=${von}&to=${bis}`)) ?? [];
     const kandidaten = terminKandidaten(alle, jetzt);
+    /** Je Suche frisch – `ohneRecht` merkt sich nur, was schon gemeldet ist, und wird nie geleert. */
+    const gesperrt = new Set<number>();
     const e =
       (
-        await terminSuchen(kandidaten, ablaufFalls, async (k, agendaId) => {
-          const s = await ctLiveLesen(u.alt, k.id, agendaId);
-          return s.ok ? s.stand.stelle : null;
-        })
+        await terminSuchen(
+          kandidaten,
+          (k) => ablaufFalls(k, gesperrt),
+          async (k, agendaId) => {
+            const s = await ctLiveLesen(u.alt, k.id, agendaId);
+            return s.ok ? s.stand.stelle : null;
+          },
+        )
       )?.termin ?? null;
     if (e && e.id !== gewaehlt?.e.id) u.log(`Termin: ${e.name} (ID ${e.id})`);
-    if (!e && gewaehlt) u.log('Kein Termin mit Ablauf in den nächsten zwei Wochen');
+    if (!e && gewaehlt) u.log('Kein Termin mit Ablauf gefunden');
+    ohneTermin = e ? null : grundOhneTermin(kandidaten, gesperrt, jetzt);
     gewaehlt = e ? { e, alle, geholt: jetzt } : null;
     return gewaehlt;
   }
@@ -279,7 +326,7 @@ export function bruecke(u: RundeUmgebung) {
     o: { modul: number; kategorie: number },
     werte: Wert[],
     jetzt: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const r: Rechner = {
       kennung: u.kennung,
       name: u.name ?? ppName ?? u.rechner,
@@ -297,7 +344,8 @@ export function bruecke(u: RundeUmgebung) {
       zeit: 0,
       abgleich: abgleich && { ok: abgleich.ok, text: abgleich.text },
     });
-    if (geschrieben?.zeichen === zeichen && jetzt - geschrieben.zeit < LEBENSZEICHEN_MS) return;
+    if (geschrieben?.zeichen === zeichen && jetzt - geschrieben.zeit < LEBENSZEICHEN_MS)
+      return false;
     await u.ablage.schreiben(
       o,
       RECHNER_ART.art,
@@ -306,6 +354,7 @@ export function bruecke(u: RundeUmgebung) {
       rechnerText(r),
     );
     geschrieben = { zeichen, zeit: jetzt };
+    return true;
   }
 
   /** Eine Runde – nie zwei zugleich, auch nicht während des Lebenszeichens (sonst legten zwei Runden je eines an). */
@@ -328,7 +377,8 @@ export function bruecke(u: RundeUmgebung) {
       ort = await u.ablage.finden();
       ablageFehlt = !ort;
       if (!ort) {
-        u.log(
+        stoerung.melden(
+          'abgleich',
           'Die Ablage „Dienstplaner: ProPresenter“ fehlt in ChurchTools (oder ist nicht sichtbar) – die Brücke wartet.',
         );
         return;
@@ -350,6 +400,7 @@ export function bruecke(u: RundeUmgebung) {
         offen = [];
         playlist = null;
         abgleich = { zeit: jetzt, ok: true }; // kein Termin ist kein Fehler – das Lebenszeichen schreibt `finally`
+        stoerung.behoben('abgleich', 'Abgleich geht wieder');
         return;
       }
       const a = await ablauf(g.e.id);
@@ -511,14 +562,17 @@ export function bruecke(u: RundeUmgebung) {
         offen = [];
       }
       abgleich = { zeit: jetzt, ok: true };
+      stoerung.behoben('abgleich', 'Abgleich geht wieder');
       if (auftrag) {
         quittung = { auftrag: auftrag.id, ergebnis: 'erledigt', zeit: jetzt };
         u.log('Auftrag erledigt');
       }
     } catch (f) {
-      u.log(`Abgleich: ${meldung(f)}`);
+      stoerung.melden('abgleich', `Abgleich: ${meldung(f)}`);
       abgleich = { zeit: jetzt, ok: false, text: meldung(f) };
       if (auftrag) {
+        // Jeder Auftrag bekommt sein Ergebnis, auch während einer schon gemeldeten Störung.
+        u.log(`Auftrag fehlgeschlagen: ${meldung(f)}`);
         quittung = {
           auftrag: auftrag.id,
           ergebnis: 'fehlgeschlagen',
@@ -529,9 +583,11 @@ export function bruecke(u: RundeUmgebung) {
     } finally {
       // Auch ohne Termin (`return` oben): Sonst meldete sich die Brücke wochenlang nicht (2d, 11.12.2026).
       if (ort && werte) {
-        await lebenszeichen(ort, werte, jetzt).catch((f: unknown) =>
-          u.log(`Lebenszeichen: ${meldung(f)}`),
-        );
+        await lebenszeichen(ort, werte, jetzt)
+          .then((geschrieben) => {
+            if (geschrieben) stoerung.behoben('lebenszeichen', 'Lebenszeichen geht wieder');
+          })
+          .catch((f: unknown) => stoerung.melden('lebenszeichen', `Lebenszeichen: ${meldung(f)}`));
       }
     }
   }
@@ -563,6 +619,7 @@ export function bruecke(u: RundeUmgebung) {
       termin: gewaehlt
         ? { id: gewaehlt.e.id, name: gewaehlt.e.name, beginn: gewaehlt.e.startDate, playlist }
         : null,
+      ohneTermin: gewaehlt ? null : ohneTermin,
       abgleich,
       ablageFehlt,
       pause: [...pause],

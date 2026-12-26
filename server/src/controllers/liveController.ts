@@ -4,7 +4,6 @@ import { z } from 'zod';
 import type { Wechsel } from '@shared/ct/liveVerlauf';
 import { MAX_OFFEN, type MitschaltAuftrag } from '@shared/live/mitschalten';
 import { HttpError } from '../middleware/errorHandler.js';
-import { getUserId } from '../services/ctAuth.js';
 import { getLiveStand, getLiveTermin, liveSchalten } from '../services/ctLive.js';
 import { ctCookie } from '../utils/ctCookie.js';
 import type { GleicheSchluessel } from '../utils/schemaSpiegel.js';
@@ -46,9 +45,6 @@ void _wechsel;
 void _auftrag;
 void _erwartet;
 
-const ichId = async (req: Request): Promise<number> =>
-  req.ctUserId ?? (await getUserId(ctCookie(req)));
-
 /** Nur „abgemeldet“ wird zum 401 (die App erneuert dann die Sitzung); alles andere ist eine Antwort, kein Serverfehler. */
 function abgemeldetMelden(grund: string): void {
   if (grund === 'abgemeldet') throw new HttpError(401, 'Session abgelaufen. Bitte neu anmelden.');
@@ -57,14 +53,14 @@ function abgemeldetMelden(grund: string): void {
 /** GET /api/services/:eventId/live */
 export async function getLiveTerminCtrl(req: Request, res: Response): Promise<void> {
   const eventId = idSchema.parse(req.params.eventId);
-  res.json(await getLiveTermin(ctCookie(req), await ichId(req), eventId));
+  res.json(await getLiveTermin(ctCookie(req), eventId));
 }
 
 /** GET /api/services/:eventId/live/stand?agenda=… */
 export async function getLiveStandCtrl(req: Request, res: Response): Promise<void> {
   const eventId = idSchema.parse(req.params.eventId);
   const agendaId = idSchema.parse(req.query.agenda);
-  const r = await getLiveStand(ctCookie(req), await ichId(req), eventId, agendaId);
+  const r = await getLiveStand(ctCookie(req), eventId, agendaId);
   if (!r.ok) abgemeldetMelden(r.grund);
   res.json(r);
 }
@@ -73,7 +69,7 @@ export async function getLiveStandCtrl(req: Request, res: Response): Promise<voi
 export async function postLiveCtrl(req: Request, res: Response): Promise<void> {
   const eventId = idSchema.parse(req.params.eventId);
   const auftrag = auftragSchema.parse(req.body);
-  const r = await liveSchalten(ctCookie(req), await ichId(req), eventId, auftrag);
+  const r = await liveSchalten(ctCookie(req), eventId, auftrag);
   if (r.art === 'fehler') abgemeldetMelden(r.grund);
   res.json(r);
 }

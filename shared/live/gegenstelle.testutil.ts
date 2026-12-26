@@ -70,6 +70,10 @@ export class LiveGegenstelle {
   leitungSteuert = true;
 
   angemeldet = true;
+  /** Was die alte Schnittstelle mit toter Sitzung tut. */
+  toteSitzung: 401 | 'anmeldeseite' = 401;
+  /** ChurchTools nennt nach dem Zurücksetzen keinen Zeitpunkt. */
+  resetOhneZeit = false;
   modulDa = true;
   ablageDa = true;
   /** Fehlendes Recht am Speicher: ChurchTools antwortet 401, obwohl die Sitzung lebt. */
@@ -114,7 +118,8 @@ export class LiveGegenstelle {
       const data = this.angemeldet ? { id: ICH } : { id: -1, lastName: 'Anonymous' };
       return Promise.resolve(json({ data }));
     }
-    if (!this.angemeldet || (speicher && pfad !== '/custommodules' && this.ablageVerboten)) {
+    if (!this.angemeldet) return Promise.resolve(this.anonym(pfad));
+    if (speicher && pfad !== '/custommodules' && this.ablageVerboten) {
       return Promise.resolve(json({ message: 'Session expired!' }, 401));
     }
     if (init.method && init.method !== 'GET') return Promise.resolve(this.schreibe(pfad, init));
@@ -123,6 +128,13 @@ export class LiveGegenstelle {
       data === undefined ? json({ message: 'nicht da' }, 404) : json({ data }),
     );
   };
+
+  /** Tote Sitzung (#381): verlässlich 401 gibt nur das Token, anderes kommt leer oder verboten. */
+  private anonym(pfad: string): Response {
+    if (pfad === '/csrftoken') return json({ message: 'Session expired!' }, 401);
+    if (pfad === '/permissions/global') return json({ data: { churchservice: { view: false } } });
+    return pfad.startsWith('/events/') ? verboten() : json({ data: [] });
+  }
 
   private lies(pfad: string): unknown {
     const kat = `/custommodules/${MODUL}/customdatacategories`;
@@ -213,10 +225,16 @@ export class LiveGegenstelle {
   }
 
   private alt(f: URLSearchParams): Promise<Response> {
-    if (!this.angemeldet) return Promise.resolve(json({ message: 'Session expired!' }, 401));
+    if (!this.angemeldet) {
+      const seite = new Response('<html>Anmelden</html>', { status: 200 });
+      return Promise.resolve(
+        this.toteSitzung === 401 ? json({ message: 'Session expired!' }, 401) : seite,
+      );
+    }
     if (f.get('func') === 'saveAgendaLivePosition') {
       const stelle = Number(f.get('pos_id'));
       this.schalte(stelle, Number(f.get('addseconds')));
+      if (stelle === 0 && this.resetOhneZeit) this.switchdate = null;
       this.geschrieben.push({ stelle, zusatz: this.zusatz });
       return Promise.resolve(json({ status: 'success', data: null }));
     }

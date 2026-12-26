@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { LiveGrund, LiveStand } from '../ct/liveAgenda';
+import { laeufeAus } from '../ct/liveVerlauf';
 import type { LiveTermin, MitschaltAuftrag, MitschaltErgebnis } from './mitschalten';
 import { AGENDA, LiveGegenstelle, PUNKT, T0, TERMIN } from './gegenstelle.testutil';
 
@@ -132,19 +133,31 @@ export function liveFaelle(
       expect(ct.geschrieben).toEqual([]);
     });
 
-    it('starten erst am Termintag, zurück auf „nicht gestartet“ mit null', async () => {
+    it('starten erst am Termintag', async () => {
       const { ct, dienst } = aufbau();
       ct.jetzt = T0 - 24 * 60 * MINUTE;
       expect(await dienst.schalten(TERMIN, auf(ct, PUNKT.begruessung))).toEqual({
         art: 'zu-frueh',
       });
       expect(ct.geschrieben).toEqual([]);
-      ct.jetzt = T0;
-      expect((await dienst.schalten(TERMIN, auf(ct, PUNKT.begruessung))).art).toBe('geschaltet');
-      ct.jetzt += 5000;
-      expect((await dienst.schalten(TERMIN, auf(ct, null))).art).toBe('geschaltet');
-      expect(ct.pos).toBe(0);
     });
+
+    it.each([false, true])(
+      'Fehlstart rückgängig, später richtig gestartet: nur der zweite Start zählt (ohne Zeit: %s)',
+      async (ohneZeit) => {
+        const { ct, dienst } = aufbau();
+        ct.resetOhneZeit = ohneZeit;
+        await dienst.schalten(TERMIN, auf(ct, PUNKT.begruessung));
+        ct.jetzt += 5000;
+        expect((await dienst.schalten(TERMIN, auf(ct, null))).art).toBe('geschaltet');
+        expect(ct.pos).toBe(0);
+        ct.jetzt += 10 * MINUTE;
+        const start = ct.jetzt;
+        await dienst.schalten(TERMIN, auf(ct, PUNKT.begruessung));
+        const punkte = laeufeAus(ct.verlauf()).laeufe.filter((l) => l.stelle > 0);
+        expect(punkte.map((l) => l.seit)).toEqual([start]);
+      },
+    );
   });
 
   describe(`${name}: der Verlauf ist Beiwerk`, () => {
@@ -186,16 +199,20 @@ export function liveFaelle(
   });
 
   describe(`${name}: Fehler`, () => {
-    it('abgemeldet', async () => {
+    it.each([401, 'anmeldeseite'] as const)('Sitzung stirbt mittendrin (%s)', async (art) => {
       const { ct, dienst } = laeuft();
       const auftrag = auf(ct, PUNKT.liedC);
+      // Erst mit lebender Sitzung: Das CSRF-Token ist danach gemerkt.
+      expect((await dienst.stand(TERMIN, AGENDA)).ok).toBe(true);
       ct.angemeldet = false;
+      ct.toteSitzung = art;
       await expect(dienst.termin(TERMIN)).rejects.toMatchObject({ status: 401 });
-      expect(await dienst.stand(TERMIN, AGENDA)).toEqual({ ok: false, grund: 'abgemeldet' });
       expect(await dienst.schalten(TERMIN, auftrag)).toEqual({
         art: 'fehler',
         grund: 'abgemeldet',
       });
+      expect(await dienst.stand(TERMIN, AGENDA)).toEqual({ ok: false, grund: 'abgemeldet' });
+      expect(ct.geschrieben).toEqual([]);
     });
 
     it.each([

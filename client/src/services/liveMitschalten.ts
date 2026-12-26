@@ -20,12 +20,27 @@ import { versionPortFuer } from '@ui/ct/modulPort';
 import { ApiError, apiFetch } from './api';
 import { ctDaten, istExtension } from './ctRuntime';
 
+const ichId = async () => angemeldeteId(await ctDaten<unknown>('/whoami'));
+
+const alt = altPort(
+  'ChurchTools erlaubt dir nicht, die Live-Agenda dieses Termins zu lesen oder zu steuern.',
+);
+
 const port = (): MitschaltPort => ({
   speicher: versionPortFuer(() => DIENSTPLANER_KUERZEL),
-  alt: altPort(
-    'ChurchTools erlaubt dir nicht, die Live-Agenda dieses Termins zu lesen oder zu steuern.',
-  ),
-  ichId: async () => angemeldeteId(await ctDaten<unknown>('/whoami')),
+  alt: {
+    ...alt,
+    async anfrage(func, felder) {
+      try {
+        return await alt.anfrage(func, felder);
+      } catch (e) {
+        // 502 kann eine Anmeldeseite statt einer Antwort sein – `ichId` wirft dann 401 (wie `ctLive.ts` auf dem Server).
+        if (e instanceof ApiError && e.status === 502) await ichId();
+        throw e;
+      }
+    },
+  },
+  ichId,
   zeitzone: gemeindeZeitzone(),
 });
 

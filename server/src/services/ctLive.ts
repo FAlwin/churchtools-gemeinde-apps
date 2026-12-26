@@ -15,12 +15,13 @@ import {
 import { config } from '../config.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { ctAjax } from './ctAjax.js';
+import { whoami } from './ctAuth.js';
 import { modulPortFuer } from './ctTeilenServer.js';
 
 const VERWEIGERT =
   'ChurchTools erlaubt dir nicht, die Live-Agenda dieses Termins zu lesen oder zu steuern.';
 
-function portFuer(cookie: string, ichId: number): MitschaltPort {
+function portFuer(cookie: string): MitschaltPort {
   return {
     speicher: {
       ...modulPortFuer(cookie, {
@@ -32,26 +33,32 @@ function portFuer(cookie: string, ichId: number): MitschaltPort {
       jetzt: () => new Date().toISOString(),
     },
     alt: {
-      anfrage: (func, felder) => ctAjax(cookie, func, felder, { verweigert: VERWEIGERT }),
+      async anfrage(func, felder) {
+        try {
+          return await ctAjax(cookie, func, felder, { verweigert: VERWEIGERT });
+        } catch (e) {
+          // 403 (auch aus einem 401) und 502 (auch eine Anmeldeseite) können eine tote Sitzung sein – `whoami` wirft dann 401.
+          if (e instanceof HttpError && (e.status === 403 || e.status === 502))
+            await whoami(cookie);
+          throw e;
+        }
+      },
       status: (e) => (e instanceof HttpError ? e.status : null),
     },
-    ichId: () => Promise.resolve(ichId),
+    // Nicht die gemerkte ID (`getUserId`, `req.ctUserId`): Sie sagt nichts darüber, ob die Sitzung noch lebt.
+    ichId: async () => (await whoami(cookie)).id,
     zeitzone: config.zeitzone,
   };
 }
 
-export const getLiveTermin = (
-  cookie: string,
-  ichId: number,
-  eventId: number,
-): Promise<LiveTermin> => liveTerminLaden(portFuer(cookie, ichId), eventId);
+export const getLiveTermin = (cookie: string, eventId: number): Promise<LiveTermin> =>
+  liveTerminLaden(portFuer(cookie), eventId);
 
-export const getLiveStand = (cookie: string, ichId: number, eventId: number, agendaId: number) =>
-  liveStandLaden(portFuer(cookie, ichId), eventId, agendaId);
+export const getLiveStand = (cookie: string, eventId: number, agendaId: number) =>
+  liveStandLaden(portFuer(cookie), eventId, agendaId);
 
 export const liveSchalten = (
   cookie: string,
-  ichId: number,
   eventId: number,
   auftrag: MitschaltAuftrag,
-): Promise<MitschaltErgebnis> => mitschalten(portFuer(cookie, ichId), eventId, auftrag);
+): Promise<MitschaltErgebnis> => mitschalten(portFuer(cookie), eventId, auftrag);

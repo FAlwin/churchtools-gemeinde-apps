@@ -25,9 +25,15 @@ import {
   type LiveGrund,
   type LivePunkt,
   type LiveStand,
+  type LiveZiel,
 } from '../ct/liveAgenda';
-import { wechselLageAus, wechselSchreiben } from '../ct/liveKlick';
-import { termintagBeginn, zusammenfuehren, type Wechsel } from '../ct/liveVerlauf';
+import {
+  wechselLageAus,
+  wechselSchreiben,
+  type LiveSchreiber,
+  type WechselErgebnis,
+} from '../ct/liveKlick';
+import { resetWechsel, termintagBeginn, zusammenfuehren, type Wechsel } from '../ct/liveVerlauf';
 import { darfDienstPlanen, dienstRechteAus } from '../ct/dienstRechte';
 import { diensteAus } from '../ct/dienste';
 import { meineGruppen, type RohMitgliedschaft } from '../ct/gruppen';
@@ -53,6 +59,7 @@ export interface MitschaltPort {
   /** Der Speicher des Dienstplaners; über `daten` wird auch alles andere gelesen (`GET /api<pfad>`). */
   speicher: VersionPort;
   alt: AltAnfragePort;
+  /** Wer angemeldet ist – **frisch gefragt**; wirft 401, wenn niemand. */
   ichId(): Promise<number>;
   /** Zeitzone der Gemeinde. */
   zeitzone: string;
@@ -107,12 +114,29 @@ const modulVon = (p: MitschaltPort) => (): Promise<number> =>
 const nichtLesbar = (p: MitschaltPort, was: string): Error =>
   p.speicher.fehler(502, `ChurchTools hat ${was} nicht vollständig geliefert.`);
 
+/**
+ * Mit toter Sitzung antwortet ChurchTools nicht verlässlich mit 401 (#381), sondern auch mit leeren Daten oder 403. Scheitert
+ * etwas, zählt deshalb zuerst, ob noch jemand angemeldet ist – sonst sähe „abgemeldet“ wie „kein Recht“ aus.
+ */
+async function mitAnmeldung<T>(
+  p: MitschaltPort,
+  lesen: (ich: Promise<number>) => Promise<T>,
+): Promise<T> {
+  const ich = p.ichId();
+  try {
+    return await lesen(ich);
+  } catch (e) {
+    await ich;
+    throw e;
+  }
+}
+
 /** Der Termin, und ob ich dort steuern darf – dieselben Regeln wie im Dienstplaner (`planAus`, `LiveAnsicht`). */
-async function rechtLesen(p: MitschaltPort, eventId: number) {
+async function rechtLesen(p: MitschaltPort, eventId: number, ich: Promise<number>) {
   const [termin, diensteRoh, ichId] = await Promise.all([
     p.speicher.daten<RohTermin | null>(`/events/${eventId}?include=eventServices`),
     p.speicher.daten<unknown>('/services'),
-    p.ichId(),
+    ich,
   ]);
   if (!termin || !Array.isArray(termin.eventServices)) throw nichtLesbar(p, 'den Termin');
   if (!Array.isArray(diensteRoh)) throw nichtLesbar(p, 'die Dienste');
@@ -161,7 +185,7 @@ async function ablaufLesen(p: MitschaltPort, eventId: number) {
 
 /** Einmal beim Öffnen. **Wirft**, wenn etwas nicht lesbar ist – ein Aussetzer ist kein „darf nicht“. */
 export async function liveTerminLaden(p: MitschaltPort, eventId: number): Promise<LiveTermin> {
-  const { termin, darf } = await rechtLesen(p, eventId);
+  const { termin, darf } = await mitAnmeldung(p, (ich) => rechtLesen(p, eventId, ich));
   if (!darf) return { darf: false };
   const [ablauf, { betriebsart }] = await Promise.all([
     ablaufLesen(p, eventId),
@@ -185,6 +209,21 @@ function grundAus(status: number | null): LiveGrund {
 /** `null` und 0 heißen beide „nicht gestartet“. */
 const stelleVon = (s: { stelle: number | null }) => s.stelle ?? 0;
 
+/**
+ * Zurück auf „nicht gestartet“ – wie „Zurücksetzen“ in der Live-Ansicht: Im Verlauf steht ein `reset`, der alles davor verwirft.
+ * Ohne ihn liefe ein Fehlstart im Verlauf weiter, bis wirklich gestartet wird.
+ */
+async function zuruecksetzen(
+  schreiben: LiveSchreiber,
+  verlauf: readonly Wechsel[],
+  vorher: LiveStand,
+): Promise<WechselErgebnis> {
+  const r = await schreiben({ stelle: 0, zusatzSek: 0 });
+  if (!r.ok) return r;
+  const reset = resetWechsel(verlauf, vorher, r.stand, r.stand.serverZeit);
+  return { ok: true, stand: r.stand, neue: [reset], fehlklick: null };
+}
+
 /** **Schalten.** Wirft nie; nichts wird von selbst wiederholt – später wäre es womöglich falsch. */
 export async function mitschalten(
   p: MitschaltPort,
@@ -194,11 +233,13 @@ export async function mitschalten(
   const modul = modulVon(p);
   let gelesen;
   try {
-    gelesen = await Promise.all([
-      rechtLesen(p, eventId),
-      ablaufLesen(p, eventId),
-      verlaufLesen(p.speicher, modul, eventId),
-    ]);
+    gelesen = await mitAnmeldung(p, (ich) =>
+      Promise.all([
+        rechtLesen(p, eventId, ich),
+        ablaufLesen(p, eventId),
+        verlaufLesen(p.speicher, modul, eventId),
+      ]),
+    );
   } catch (e) {
     return { art: 'fehler', grund: grundAus(p.alt.status(e)) };
   }
@@ -219,11 +260,15 @@ export async function mitschalten(
   if (stelleVon(vorher) === 0 && vorher.serverZeit < termintag) return { art: 'zu-frueh' };
 
   const verlauf = zusammenfuehren(v.ok ? v.wechsel : [], auftrag.offen);
-  const w = await wechselSchreiben(
-    (ziel) => liveSchreiben(p.alt, eventId, agendaId, ziel),
-    { stelle, zusatzSek: 0 },
-    wechselLageAus({ verlauf, punkte: liste, vorher, termintag }),
-  );
+  const schreiben = (ziel: LiveZiel) => liveSchreiben(p.alt, eventId, agendaId, ziel);
+  const w =
+    stelle === 0
+      ? await zuruecksetzen(schreiben, verlauf, vorher)
+      : await wechselSchreiben(
+          schreiben,
+          { stelle, zusatzSek: 0 },
+          wechselLageAus({ verlauf, punkte: liste, vorher, termintag }),
+        );
   if (!w.ok) return { art: 'fehler', grund: w.grund };
 
   const neue = zusammenfuehren(auftrag.offen, w.neue);

@@ -157,6 +157,40 @@ describe('useLiveBlatt', () => {
     expect(result.current.live).toMatchObject({ an: true, verbunden: false });
   });
 
+  it('kommt der erste Stand spät: Blättern geht schon, und danach springt das Blatt nicht weg', async () => {
+    let frei = () => {};
+    const { result } = blatt({
+      dienst: {
+        ...geraet(),
+        liveStand: async (e, a) => {
+          await new Promise<void>((r) => (frei = r));
+          return liveStand(e, a);
+        },
+      },
+    });
+    await ruhe();
+    act(() => result.current.live.umschalten());
+    act(() => result.current.nav.next());
+    act(() => result.current.nav.next());
+    expect(wo(result)).toEqual([2, 2]);
+    frei();
+    await ruhe();
+    expect(result.current.live.verbunden).toBe(true);
+    expect(wo(result)).toEqual([2, 2]);
+    expect(stellen()).toEqual([]);
+  });
+
+  it('der Sprung beim Einschalten zählt nicht als Blättern (sonst zählte der Klick ein), Weiterblättern schon', async () => {
+    ct.schalte(4);
+    const { result } = blatt();
+    await einschalten(result);
+    expect(wo(result)).toEqual([2, 2]);
+    expect(result.current.nav.zug).toBe(0);
+    await weiter(result);
+    act(() => result.current.nav.prev());
+    expect(result.current.nav.zug).toBeGreaterThan(0);
+  });
+
   it('nicht gestartet: Blättern startet Live nie', async () => {
     ct.schalte(0);
     const { result } = blatt();

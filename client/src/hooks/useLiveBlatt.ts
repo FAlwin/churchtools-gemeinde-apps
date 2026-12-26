@@ -42,7 +42,7 @@ interface Args {
   pageIdx: number;
   activeIdx: number;
   maxLeft: number;
-  zeigeStelle: (links: number, aktiv: number) => void;
+  zeigeStelle: (links: number, aktiv: number, mensch?: boolean) => void;
   /** Die gerade sichtbaren Lieder (Stelle im Heft) und das gewählte. */
   sichtbar: ReadonlySet<number>;
   gewaehlt: number;
@@ -105,9 +105,9 @@ export function useLiveBlatt({
     const p = punktJeSeite.indexOf(id);
     return p < 0 ? null : { links: Math.min(p, maxLeft), aktiv: p };
   };
-  const zeige = (id: number | null) => {
+  const zeige = (id: number | null, mensch = true) => {
     const s = id === null ? null : stelleFuer(id);
-    if (s && (s.links !== pageIdx || s.aktiv !== activeIdx)) zeigeStelle(s.links, s.aktiv);
+    if (s && (s.links !== pageIdx || s.aktiv !== activeIdx)) zeigeStelle(s.links, s.aktiv, mensch);
   };
 
   /** Live stellen; `zeigen`: das Blatt geht mit – auf dieses Lied, sonst auf das, das zum neuen Stand gehört. */
@@ -168,8 +168,12 @@ export function useLiveBlatt({
     if (!sicht || !liste) return;
     springen.current = false;
     if (scrollen || sicht.art !== 'laeuft') return;
-    zeige(liedZuLive(liste, sicht, mitBlatt));
+    zeige(liedZuLive(liste, sicht, mitBlatt), false);
   });
+  // Kommt der erste Stand spät und wurde schon geblättert, bleibt das Blatt, wo es ist – es springt nie mitten im Lied weg.
+  useEffect(() => {
+    springen.current = false;
+  }, [pageIdx, activeIdx]);
   useEffect(() => {
     if (springen.current) springe.current();
   }, [zustand.stand, springe]);

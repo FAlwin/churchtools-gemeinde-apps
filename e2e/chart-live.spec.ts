@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TOUR_CHART, TOUR_LIVE, TOUR_TEIL_FUER_TEIL } from '../client/src/utils/onboarding';
+import {
+  liveSchritte,
+  TOUR_CHART,
+  TOUR_LIVE,
+  TOUR_TEIL_FUER_TEIL,
+} from '../client/src/utils/onboarding';
 
 /**
  * **„Live mitschalten“ im Liedblatt** (LK2) – mit der Demo (`?demo=chart&live=1`), deren ChurchTools nur im Browser lebt.
@@ -13,14 +18,21 @@ const gewaehlt = (page: Page) =>
   page.getByRole('navigation', { name: 'Lieder im Ablauf' }).locator('[aria-current="true"]');
 const weiter = (page: Page) => page.getByRole('button', { name: 'Weiter / nächste Seite' });
 
-async function oeffnen(page: Page, adresse: string, o: { an?: boolean; scrollen?: boolean } = {}) {
+async function oeffnen(
+  page: Page,
+  adresse: string,
+  o: { an?: boolean; scrollen?: boolean; tour?: boolean } = {},
+) {
   await page.addInitScript(
     ({ touren, scrollen }) => {
       for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
       localStorage.setItem('worship:onboard-hint-vollbild', '1');
       if (scrollen) localStorage.setItem('worship:liedansicht', 'scrollen');
     },
-    { touren: [TOUR_CHART, TOUR_LIVE, TOUR_TEIL_FUER_TEIL], scrollen: o.scrollen ?? false },
+    {
+      touren: [TOUR_CHART, TOUR_TEIL_FUER_TEIL, ...(o.tour ? [] : [TOUR_LIVE])],
+      scrollen: o.scrollen ?? false,
+    },
   );
   await page.goto(adresse);
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
@@ -161,4 +173,51 @@ test('Scrollen: Nur der Knopf schaltet, das Pedal scrollt', async ({ page }) => 
   expect(await geschaltet(page)).toEqual([]);
   await page.getByRole('button', { name: 'Live weiter: Gebet' }).click();
   await expect.poll(() => stelle(page)).toBe(3);
+});
+
+for (const [name, width, height, live, scrollen] of [
+  ['iPad quer', 1180, 820, '1', false],
+  ['iPad hochkant', 834, 1194, 'start', false],
+  ['Handy', 390, 844, '1', false],
+  ['iPad, Scrollen', 834, 1194, '1', true],
+  ['Handy, Scrollen, noch nicht gestartet', 390, 844, 'start', true],
+] as const)
+  test(`Einführung (${name}): Jeder Schritt findet sein Ziel, und sie kommt nur einmal`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await oeffnen(page, `/?demo=chart&live=${live}`, { scrollen, tour: true });
+    const titel = liveSchritte(scrollen).map((s) => s.title);
+    const blase = page.getByRole('dialog').filter({ hasText: 'Schritt' });
+    for (const [i, t] of titel.entries()) {
+      await expect(blase).toContainText(`Schritt ${i + 1} von ${titel.length}`);
+      await expect(blase).toContainText(t);
+      await blase
+        .getByRole('button', { name: i + 1 === titel.length ? 'Fertig' : 'Weiter' })
+        .click();
+    }
+    await expect(blase).toHaveCount(0);
+    const knopf = page.getByRole('button', { name: 'Live mitschalten' });
+    await knopf.click();
+    await knopf.click();
+    await expect(knopf.locator('[data-an="true"]')).toBeVisible();
+    await expect(blase).toHaveCount(0);
+  });
+
+test('Scrollen mit mehreren Liedern: „Live hierher“ und „Zurück zu Live“, auch zum letzten Lied', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 500 });
+  await oeffnen(page, '/?demo=chart&live=1', { scrollen: true });
+  await page.getByRole('navigation', { name: 'Lieder im Ablauf' }).getByText('Treu').click();
+  await expect(gewaehlt(page)).toContainText('Treu');
+  await expect(page.getByTestId(BAND)).toContainText('Du schaust nur');
+  await page.getByRole('button', { name: 'Zurück zu Live' }).click();
+  await expect(gewaehlt(page)).toContainText('Großer Gott');
+  expect(await geschaltet(page)).toEqual([]);
+  await page.evaluate(() => window.liveDemo!.fremd(5));
+  await expect(page.getByTestId(BAND)).toContainText('Live läuft: Treu', { timeout: 10_000 });
+  await page.getByRole('button', { name: 'Zurück zu Live' }).click();
+  await expect(gewaehlt(page)).toContainText('Treu');
+  await expect(page.getByTestId(BAND)).toBeHidden();
 });

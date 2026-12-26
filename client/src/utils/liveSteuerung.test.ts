@@ -87,8 +87,8 @@ function aufbau() {
 /** Bereit: Termin geladen, Blatt offen, „Live“ an, erster Stand da. */
 async function bereit() {
   const a = aufbau();
-  await a.s.laden('x');
   const stopp = a.s.verfolgen();
+  await a.s.laden('x');
   a.s.schalteAn(true);
   await vi.advanceTimersByTimeAsync(0);
   return { ...a, stopp };
@@ -346,6 +346,31 @@ describe('Laden und Termin', () => {
     expect(s.lesen().termin).toBeNull();
     await vi.advanceTimersByTimeAsync(30_000);
     expect(s.lesen().termin).toMatchObject({ darf: true });
+  });
+
+  it('nach dem Schließen neu geöffnet: Das Recht wird frisch geholt (inzwischen eingeteilt)', async () => {
+    const { s, dienst } = aufbau();
+    vi.mocked(dienst.liveTermin).mockResolvedValueOnce({ darf: false });
+    const zu = s.verfolgen();
+    await s.laden('x');
+    expect(s.lesen().termin).toEqual({ darf: false });
+    zu();
+    s.verfolgen();
+    await s.laden('x');
+    expect(s.lesen().termin).toMatchObject({ darf: true });
+  });
+
+  it('wird der Abdruck während einer scheiternden Frage bekannt, zählt danach jede Änderung', async () => {
+    const { s, dienst } = aufbau();
+    s.verfolgen();
+    vi.mocked(dienst.liveTermin).mockRejectedValueOnce(new Error('weg'));
+    const erste = s.laden('');
+    await s.laden('a');
+    await erste;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(dienst.liveTermin).toHaveBeenCalledTimes(2);
+    await s.laden('b');
+    expect(dienst.liveTermin).toHaveBeenCalledTimes(3);
   });
 
   it('nur ein geänderter Ablauf holt die Punkte neu; der erste bekannte Abdruck nicht', async () => {

@@ -154,9 +154,10 @@ export class LiveSteuerung {
     } catch {
       if (nr !== this.ladeNr) return;
       // Ein Aussetzer ist kein „darf nicht“: später noch einmal, solange das Blatt offen ist.
+      const offen = this.geladenFuer ?? ''; // nicht `ablauf`: Der Abdruck kann während der Frage bekannt geworden sein
       this.geladenFuer = null;
       if (this.verfolger > 0)
-        this.ladeUhr = setTimeout(() => void this.laden(ablauf), LADEN_ERNEUT_MS);
+        this.ladeUhr = setTimeout(() => void this.laden(offen), LADEN_ERNEUT_MS);
     }
   }
 
@@ -179,6 +180,8 @@ export class LiveSteuerung {
 
   /** Solange ein Liedblatt offen ist. Liefert das Aufräumen. */
   verfolgen(): () => void {
+    // Beim Öffnen gilt nichts Gemerktes: Vielleicht wurde jemand inzwischen eingeteilt. Bis zur Antwort bleibt das Alte stehen.
+    if (this.verfolger === 0) this.geladenFuer = null;
     this.verfolger++;
     const sichtbar = () => {
       if (document.visibilityState !== 'hidden') void this.holen();

@@ -78,11 +78,14 @@ export function useChartNavigation({
       vonHand();
     }
   }
-  /** Genau diese Stelle zeigen – „Rückgängig“ und das letzte Paar im Querformat (LK2). */
-  function zeigeStelle(links: number, aktiv: number) {
+  /**
+   * Genau diese Stelle zeigen – „Rückgängig“ und das letzte Paar im Querformat (LK2). `mensch: false` beim Sprung zum
+   * laufenden Lied: Wer nur „Live“ antippt, hat nicht geblättert, und nichts darf deshalb einzählen.
+   */
+  function zeigeStelle(links: number, aktiv: number, mensch = true) {
     setStreamPage(links);
     setActivePage(aktiv);
-    vonHand();
+    if (mensch) vonHand();
   }
   /** Linke + aktive Seite gemeinsam setzen. `mensch: false`, wenn nur der Aufbau der Seiten die Stelle meldet. */
   function setPage(i: number, mensch = true) {

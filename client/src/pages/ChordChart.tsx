@@ -1262,7 +1262,7 @@ export function ChordChart({
           />
         )}
 
-        {liveTour && !chartTour && (
+        {liveTour && !chartTour && live.verbunden && (
           <Coachmarks
             steps={liveSchritte(scrollModus)}
             onClose={() => {

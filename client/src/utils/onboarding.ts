@@ -278,7 +278,8 @@ export function liveSchritte(scrollen: boolean): CoachStep[] {
     ? [
         knopf,
         {
-          selector: '[data-tour="live-weiter"]',
+          // Vor dem Start und bei „Gebet“ gibt es den roten Knopf noch nicht – dann zeigt die Blase auf „Live“ daneben.
+          selector: '[data-tour="live-weiter"], [data-tour="live-knopf"]',
           title: 'Live weiter',
           body: 'Scrollen schaltet nie. Ist das Lied zu Ende, tippst du hier – der Knopf nennt schon, was als Nächstes kommt. Vertippt? 8 Sekunden lang geht „Rückgängig“.',
         },

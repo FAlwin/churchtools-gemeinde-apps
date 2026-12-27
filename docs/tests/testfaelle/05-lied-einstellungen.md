@@ -865,3 +865,30 @@ seiner Stelle. Im Blatt selbst steht es nur, wenn der Schalter **„Eigene Eintr
 - **Historie:** Wunsch Alwin 24.12.2026 („Vers, Chorus, Vers, Chorus, Zwischenspiel, Chorus“)
 
 </details>
+
+### TF-EINST-26 · Lied-Editor: Tonart im Kopf der Vorschau beim Transponieren
+
+**Das brauchst du:** Recht zum Bearbeiten der Lieder. Ein Lied mit `{key}`-Zeile, am besten das Test-Lied „Treu“ –
+nichts speichern.
+
+**Das muss passieren:** Die Vorschau im Editor zeigt beim Transponieren die neue Tonart und in Klammern die alte. Das
+Liedblatt selbst bleibt, wie es war.
+
+1. Lied im Editor öffnen (**Neue Version** oder **Notenblatt bearbeiten**), Vorschau ansehen: Im Kopf steht nur
+   „Tonart G“ (bzw. die Tonart des Lieds).
+2. Bei **Transponieren** zweimal **+** → Kopf: „Tonart A (Original G)“, die Akkorde darunter in A.
+3. Zurück auf **±0** → wieder nur „Tonart G“. Ein Lied in Bb zeigt bei ±0 „Bb“, nicht „A#“.
+4. Zweimal **−** → „Tonart F (Original G)“. Ein Moll-Lied in Am, zweimal **+** → „Tonart Bm (Original Am)“.
+5. iPad hochkant und Handy, Lied mit langem Autor, Takt und Tempo: Die Zeile wird etwas kleiner, der Autor bleibt
+   lesbar (erst bei sehr langen Namenslisten endet er mit „…“).
+6. **Abbrechen** (ohne zu speichern), Lied-Menü › Tonart umstellen → auf dem Liedblatt und in **Als PDF teilen** steht
+   nur die Tonart, ohne „(Original …)“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `ui/lied/editor/PdfPreview.tsx`, `ui/lied/chordPdf.ts`
+- **Automatisiert:** weitgehend – `PdfPreview.test.tsx`, `chordPdf.test.ts`, `chartPdfOptions.test.ts`; von Hand bleibt der Blick am iPad und Handy
+- **Historie:** Wunsch Alwin 26.12.2026 (E16h der Store-App)
+
+</details>

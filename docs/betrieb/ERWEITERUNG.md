@@ -104,6 +104,7 @@ der Person erlaubt.
 | Lied-Statistik („Häufigkeit", „Zuletzt")           | Events: Song-Statistik sehen (`view song statistics`) – ohne gibt es die Reiter nicht                                                                                         | Musiker                                     |
 | Ablauf bearbeiten                                  | Events: Abläufe bearbeiten (`edit agenda`), je Kalender – Admins eines Termins dürfen dessen Ablauf auch ohne (#635)                                                          | wer Abläufe plant                           |
 | Ablaufvorlagen bearbeiten                          | Events: Ablaufvorlagen bearbeiten (`edit agenda templates`), je Kalender – ohne das nur ansehen (gemessen 17.11.2026); die Seite steht unter **Termine → ⋯ → Ablaufvorlagen** | wer Abläufe plant                           |
+| „Live mitschalten“ am Liedblatt                    | am **Dienst** (z. B. „Band“) „Live-Agenda steuern“ anhaken, und die Person ist am Termin eingeteilt; dazu die Rechte am Dienstplaner (siehe unten)                            | Musiker, die weiterschalten sollen          |
 | Lieder, Arrangements, Notenblätter, Dateien, Tempo | Events: Lieder bearbeiten (`edit songcategory`), je Kategorie                                                                                                                 | wer Lieder pflegt                           |
 | CCLI SongSelect                                    | Events: SongSelect nutzen (`use ccli`) – nur mit SongSelect-Abo der Gemeinde; was aufs Kontingent zählt: [songselect-kontingent.md](songselect-kontingent.md)                 | wer Lieder pflegt                           |
 | Verwaltung in der App (unter **Einstellungen**)    | Personen: Personen administrieren (`administer persons`)                                                                                                                      | Admins                                      |
@@ -111,6 +112,11 @@ der Person erlaubt.
 Info-Spalten: Man sieht nur die Spalten der Dienstgruppen, die man sehen darf. Wer nicht alle sieht,
 bekommt beim Bearbeiten eines Ablaufs einen Hinweis – ChurchTools löscht beim Speichern die Infos der
 Gruppen, die man nicht sieht.
+
+**Live mitschalten:** Den Knopf „Live“ am Liedblatt sieht, wer die Live-Ansicht dieses Termins steuern darf – dieselbe Regel wie
+im Dienstplaner. Damit jeder Wechsel auch im Verlauf landet, brauchen diese Personen „Dienstplaner“ sehen und **Schritt 10** aus
+[DIENSTPLANER.md](DIENSTPLANER.md) (Ablage „Dienstplaner: Live-Verlauf“). Fehlt das, schaltet die App trotzdem, nur der Verlauf
+hat dort eine Lücke. Einschalten muss es jede Person selbst: **Einstellungen → Während des Spielens → Live mitschalten**.
 
 **Beispiel ECG:** Alle Mitglieder (Status „Mitglied") bekommen die App als Liederbuch – Lieder sehen für
 die Kategorien, die alle sehen sollen, aber **keine Abläufe**. Ohne `view agenda` öffnet die App direkt

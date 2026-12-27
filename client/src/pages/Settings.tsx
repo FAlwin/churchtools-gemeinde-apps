@@ -18,6 +18,8 @@ import {
   doppeltippAbonnieren,
   getDoppeltippSchliesst,
   getLiedansicht,
+  getLiveMitschalten,
+  setLiveMitschalten,
   setDoppeltippSchliesst,
   setLiedansicht,
   setTeilFuerTeil,
@@ -107,6 +109,7 @@ export function Settings({
   const verwaltung = useVerwaltung(site, isAdmin);
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
+  const [liveMitschalten, setLiveMitschaltenState] = useState(getLiveMitschalten);
   // Abonniert: Der Vorschlag „Schneller zurück“ kann ihn einschalten, während die Einstellungen offen sind.
   const doppeltipp = useSyncExternalStore(
     doppeltippAbonnieren,
@@ -197,6 +200,17 @@ export function Settings({
             „Scrollen“ geht Teil für Teil: Jeder Klick oder Tritt bringt den nächsten Teil nach
             oben. Gilt nur für dieses Gerät.
           </p>
+          {/* LK2: erst damit gibt es am Blatt den Knopf „Live“ – und nur für alle, die Live steuern dürfen. */}
+          <SchalterZeile
+            label="Live mitschalten"
+            neu
+            hinweis="Zeigt am Liedblatt den Knopf „Live“. Ist er an, geht die Live-Ansicht von ChurchTools beim Weiterblättern mit. Du siehst ihn nur, wenn du sie bei diesem Termin steuern darfst. Gilt nur für dieses Gerät."
+            an={liveMitschalten}
+            onUmschalten={() => {
+              setLiveMitschaltenState(!liveMitschalten);
+              setLiveMitschalten(!liveMitschalten);
+            }}
+          />
           {/* OS2 „Teil für Teil“: drei Einstellungen fürs Scrollen, je Gerät – auch im Liedblatt unter „Aussehen“. */}
           <SchalterZeile
             label="Nach dem Sprung aufleuchten"

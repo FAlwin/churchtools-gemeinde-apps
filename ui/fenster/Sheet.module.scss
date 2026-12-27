@@ -112,6 +112,33 @@
   }
 }
 
+// Von links herein, volle Höhe (`vonLinks`, Ablauf im Liedblatt). Der Kopf hält den Abstand nach oben wie bei `handyVoll`.
+.overlayLinks {
+  padding: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+  // Das Blatt daneben bleibt lesbar.
+  backdrop-filter: none;
+}
+
+.vonLinks {
+  width: min(400px, 88%);
+  max-height: none;
+  border-radius: 0 var(--r-dialog) var(--r-dialog) 0;
+  padding-bottom: var(--unten-strich);
+  animation: vonLinks 0.2s ease-out;
+
+  .kopf {
+    padding-top: max(16px, var(--inhalt-pad-top));
+  }
+}
+
+@keyframes vonLinks {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
 // Ein Fenster, das ein gleiches ersetzt (‹ › im Punkt-Fenster), blendet nicht noch einmal ein.
 .still {
   animation: none;

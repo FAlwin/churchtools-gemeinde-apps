@@ -1208,3 +1208,43 @@ vorigen stehen.
 - **Historie:** 24.12.2026 (Entwurf 4)
 
 </details>
+
+### TF-CHART-35 · Live mitschalten: Beim Weiterblättern geht die Live-Ansicht mit
+
+**Das brauchst du:** zwei Geräte und einen Termin von **heute** in der **Test-Instanz**, mit mindestens drei Liedern, einem
+Gebet dazwischen und einem Punkt nach dem letzten Lied. Du bist dort in einem Dienst mit „Live-Agenda steuern“ eingeteilt.
+Auf dem zweiten Gerät steht die Live-Ansicht im Dienstplaner offen.
+
+**Das muss passieren:** Ist „Live“ am Blatt an, schaltet Weiterblättern vom laufenden Lied die Live-Ansicht genau **einen**
+Punkt weiter – mit Verlauf, wie bei einem Klick dort. Ist „Live“ aus, schaltet nichts.
+
+1. Schalter **Einstellungen → Während des Spielens → Live mitschalten** aus: Am Blatt gibt es keinen Knopf „Live“.
+2. Schalter an, Blatt öffnen: Der Knopf **Live** ist da und aus. Weiterblättern ändert auf dem zweiten Gerät nichts.
+3. **Live** antippen: Eine kurze Erklärung erscheint, der Knopf bekommt den roten Punkt. Oben steht „Live ist noch nicht
+   gestartet“ → **Starten**: Die Live-Ansicht läuft auf dem ersten Punkt.
+4. Weiter bis ins erste Lied, dann weiterblättern: Kommt ein Gebet, steht oben **„Jetzt: Gebet“**. **Lied beginnt** schaltet
+   auf das Lied.
+5. **Rückgängig** in der Meldung unten antippen: Beides geht zurück. Dasselbe, wenn du innerhalb von 8 Sekunden
+   zurückblätterst. Später zurückgeblättert bewegt sich nur das Blatt, oben steht „Du schaust nur“.
+6. **iPad quer:** Am letzten Paar bleibt das Blatt stehen, die Markierung springt nach rechts, danach kommt der letzte Punkt.
+7. **iPad:** Menü **Ablauf** → Tipp auf ein Lied öffnet nur das Blatt, **Live hierher** schaltet.
+8. **Handy:** Unten den Ablauf durchwischen: Es schaltet nichts und dreht von selbst zurück. Ein Tipp auf „Gebet“ schaltet.
+9. Mit dem **Fußpedal** weiterblättern, auch gleich nachdem du „Lied beginnt“ angetippt hast.
+10. Auf dem **zweiten Gerät** weiterschalten: Dein Blatt bleibt stehen, das Band sagt, was läuft.
+11. Liedansicht **Scrollen**: Pedal und Finger scrollen nur. Der rote Knopf **Live weiter: …** schaltet.
+12. **WLAN aus**, weiterblättern: Das Blatt geht weiter, eine Meldung mit **Nochmal** erscheint. Von selbst wird nichts
+    nachgeschaltet.
+13. **Anmerken** an und weiterblättern: Es schaltet nichts.
+14. Als jemand **ohne** Dienst mit „Live-Agenda steuern“: kein Knopf „Live“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Warum:** Zwei Geräte, echtes ChurchTools und das Fußpedal gibt es im Test nur nachgebaut
+- **Betrifft:** `client/src/hooks/useLiveBlatt.ts`, `client/src/utils/liveBlatt.ts`, `client/src/utils/liveSteuerung.ts`, `client/src/components/LiveTeile.tsx`, `ui/bedienung/TextRad.tsx`, `client/src/services/liveMitschalten.ts`, `shared/live/mitschalten.ts`, `shared/live/blaettern.ts`
+- **Automatisiert:** weitgehend – `liveBlatt.test.ts`, `liveSteuerung.test.ts`, `useLiveBlatt.test.tsx` (ganzer Ablauf = dieselben
+  Wechsel wie mit Klicks), `liveMitschalten.test.ts`, `TextRad.test.tsx`, `e2e/chart-live.spec.ts`. Von Hand bleiben echtes
+  ChurchTools, das Pedal und die Bedienung am Gerät.
+- **Historie:** LK1/LK2 (26.12.2026)
+
+</details>

@@ -55,6 +55,8 @@ const KEYS = {
   zurueckZeiten: 'worship:zurueck-zeiten',
   /** Der Vorschlag „Schneller zurück“ wurde beantwortet (`1`) – er kommt auf diesem Gerät nie wieder. */
   zurueckVorschlagErledigt: 'worship:zurueck-vorschlag-erledigt',
+  /** „Live mitschalten“ (LK2): der Knopf „Live“ am Liedblatt – `1` = zu sehen, sonst nicht (Vorgabe). */
+  liveMitschalten: 'worship:live-mitschalten',
   /** Lautstärke des Klicks in Prozent (K4) – je Gerät, weil jeder Lautsprecher anders laut ist. */
   klickLaut: 'worship:klick-laut',
   /** „So läuft es“ beim Klick: einmal für alle Lieder, dazu Abweichungen je Lied – JSON, Regeln in `klickLauf.ts`. */
@@ -286,6 +288,15 @@ export function teilFuerTeilAbonnieren(h: () => void): () => void {
 /** Nur für Tests: den gemerkten Stand vergessen (der Speicher ist neu befüllt). */
 export function teilFuerTeilVergessen(): void {
   teilStand = null;
+}
+
+/** Gibt es am Liedblatt den Knopf „Live“? (LK2) Je Gerät, Vorgabe aus – dann ist das Blatt genau wie ohne diese Funktion. */
+export function getLiveMitschalten(): boolean {
+  return read('liveMitschalten') === '1';
+}
+
+export function setLiveMitschalten(an: boolean): void {
+  write('liveMitschalten', an ? '1' : '0');
 }
 
 const doppeltippHoerer = new Set<() => void>();

@@ -45,6 +45,11 @@ interface SheetProps {
    */
   handyVoll?: boolean;
   /**
+   * Nur mit `knoepfe`: das Fenster **schiebt von links herein** und steht am linken Rand über die ganze Höhe – der Ablauf im
+   * Liedblatt am iPad (LK2, Entwurf v7), damit das Blatt daneben zu sehen bleibt.
+   */
+  vonLinks?: boolean;
+  /**
    * Was der Tipp neben das Fenster tut – ohne Angabe dasselbe wie X. Ein Fenster mit ungespeicherten Änderungen reicht
    * hier etwas, das dann nicht schließt: Ein versehentlicher Tipp daneben soll nichts verwerfen (Punkt-Fenster).
    */
@@ -84,6 +89,7 @@ export function Sheet({
   breit = false,
   mittel = false,
   handyVoll = false,
+  vonLinks = false,
   onHintergrund = onClose,
   einblenden = true,
   zurueck,
@@ -106,11 +112,11 @@ export function Sheet({
       <FensterEbene>
         <div
           ref={overlayRef}
-          className={`${styles.overlay}${einblenden ? '' : ` ${styles.still}`}${handyVoll ? ` ${styles.overlayVoll}` : ''}`}
+          className={`${styles.overlay}${einblenden ? '' : ` ${styles.still}`}${handyVoll ? ` ${styles.overlayVoll}` : ''}${vonLinks ? ` ${styles.overlayLinks}` : ''}`}
           onClick={beschaeftigt ? undefined : onHintergrund}
         >
           <div
-            className={`${styles.sheet} ${styles.ct}${breit ? ` ${styles.breit}` : ''}${mittel ? ` ${styles.mittel}` : ''}${handyVoll ? ` ${styles.handyVoll}` : ''}`}
+            className={`${styles.sheet} ${styles.ct}${breit ? ` ${styles.breit}` : ''}${mittel ? ` ${styles.mittel}` : ''}${handyVoll ? ` ${styles.handyVoll}` : ''}${vonLinks ? ` ${styles.vonLinks}` : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titelId}

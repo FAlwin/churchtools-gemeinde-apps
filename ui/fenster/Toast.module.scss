@@ -28,6 +28,11 @@
   }
 }
 
+// Über der Fußleiste des Liedblatts: ihr Polster unten, die Knöpfe, ihr Abstand oben, 12px Luft.
+.ueberFuss {
+  bottom: calc(var(--blatt-fuss-polster, 42px) + var(--knopf-hoehe, 44px) + 18px);
+}
+
 // Mit Knopf (Rückgängig): antippbar, Text links, Knopf rechts.
 .mitAktion {
   display: flex;

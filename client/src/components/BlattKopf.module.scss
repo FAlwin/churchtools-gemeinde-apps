@@ -77,6 +77,40 @@
   background: var(--seg-track);
 }
 
+// „Live“ (LK2): Die Hülle nimmt nur den Klick mit (`fokusLoesen`), im Raster zählt der Knopf selbst.
+.liveHuelle {
+  display: contents;
+}
+
+// „Live weiter: <Punkt>“ beim Scrollen – ein langer Name kürzt sich. Am Handy hochkant eine eigene Zeile.
+.liveWeiter {
+  display: flex;
+  min-width: 0;
+  max-width: 340px;
+
+  > button {
+    max-width: 100%;
+    min-width: 0;
+    flex-shrink: 1;
+
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+.kopfFlach .liveWeiter {
+  max-width: 210px;
+}
+.kopfKompakt:not(.kopfFlach) .liveWeiter {
+  flex: 1 1 100%;
+  max-width: none;
+
+  > button {
+    flex: 1;
+  }
+}
+
 // Senkrechte Linie zwischen Liedleiste und Werkzeugen – man sieht, wo die Lieder enden und die Werkzeuge beginnen.
 .werkzeugTrenner {
   flex: 0 0 auto;

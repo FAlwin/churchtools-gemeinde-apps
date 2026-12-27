@@ -11,6 +11,11 @@ interface UsePageNavigationParams {
   onPageIndex: (i: number) => void;
   onActivePage: (i: number) => void;
   /**
+   * Übernimmt jeden Schritt samt der Randregel (nur bei „Live“ an, LK2): Beim letzten Blatt endet das Blättern hier sonst
+   * still, dort soll Live aber noch weitergehen.
+   */
+  onBlaettern?: (delta: 1 | -1) => void;
+  /**
    * Tipp in die MITTE (#319) – blendet Kopf- und Fußzeile aus bzw. wieder ein.
    *
    * Optional, weil das Blättern auch ohne funktionieren muss: `PageDeck` wird nicht nur von der
@@ -43,6 +48,7 @@ export function usePageNavigation({
   drawMode,
   onPageIndex,
   onActivePage,
+  onBlaettern,
   onMiddleTap,
   onTippAbbrechen,
   onTippRunter,
@@ -54,7 +60,8 @@ export function usePageNavigation({
   // nur bei genau 1 Seite gesamt bleibt eine einzelne (linksbündige) Seite.
   const maxLeft = perView === 2 && pageCount > 1 ? pageCount - 2 : Math.max(0, pageCount - 1);
 
-  function go(delta: number) {
+  function go(delta: 1 | -1) {
+    if (onBlaettern) return onBlaettern(delta);
     const target = pageIndex + delta;
     // Am Rand stehen bleiben. Früher gab es hier optionale Haken für „voriges/nächstes Lied" – seit
     // der Seitenstrom über ALLE Lieder durchgeht, sind sie überflüssig und wurden nie gesetzt (#251).

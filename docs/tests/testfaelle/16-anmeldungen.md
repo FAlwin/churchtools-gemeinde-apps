@@ -487,28 +487,28 @@ geändert wird nichts.
 
 </details>
 
-### TF-ANM-16 · Einstellungen der Gemeinde: Leserecht für alle mit „Anmeldungen sehen“
+### TF-ANM-16 · Später Dazugekommene: kein stilles Setzen, sondern Prüfliste und „Beheben …“
 
-**Das brauchst du:** Das aktuelle Paket in der Test-Instanz, ein Admin-Konto und ein Konto **ohne** Admin-Rechte, das
-„Anmeldungen“ sehen darf (z. B. Leiter der Gruppenart „Nachweis“), aber kein Recht an der Kategorie „Einstellungen der
-Anmeldungen“ hat. Die Einstellungen der Gemeinde (Formular-Adresse) sind schon gespeichert.
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz, eingerichtet und mit Formular-Adresse; ein Admin-Konto und ein
+Konto **ohne** Admin-Rechte, das „Anmeldungen“ sehen darf, aber kein Recht an der Ablage „Einstellungen der Anmeldungen“ hat.
 
-**Das muss passieren:** Das Konto ohne Admin-Rechte sieht die Startseite normal – nicht „Erst einrichten“ –, sobald ein
-Admin die Erweiterung einmal geöffnet hat. Es bekommt nur Lesen, nie Ändern.
+**Das muss passieren:** Öffnen und Speichern ändern **keine** Rechte mehr. Die Person selbst liest einen klaren Satz, der Admin
+sieht das fehlende Recht in der Prüfliste und setzt es nach der Vorschau.
 
-1. Als Nicht-Admin die Erweiterung öffnen, **bevor** ein Admin sie geöffnet hat: „Erst einrichten“ (bekanntes Verhalten).
-2. Als Admin die Erweiterung öffnen und kurz warten. In ChurchTools (Administration → Berechtigungen) hat die Rolle des
-   Kontos jetzt an der Kategorie „Einstellungen der Anmeldungen“ **Kategorie sehen** und **Daten sehen** – sonst nichts.
-3. Als Nicht-Admin neu laden: Die Startseite zeigt die Formular-Adresse, kein „Erst einrichten“.
-4. Als Admin im Reiter „Einstellungen“ speichern: Die Rechte sind danach unverändert (nichts doppelt, nichts entzogen).
-   Ein Recht, das die Rolle schon hatte (z. B. Daten ändern), bleibt.
+1. Als Nicht-Admin die Erweiterung öffnen: „Noch nicht bereit“ mit dem Satz, was es sein kann und wer es löst.
+2. Als Admin die Erweiterung öffnen, kurz warten und in ChurchTools (Administration → Berechtigungen) nachsehen: Die Rechte
+   des Kontos sind **unverändert**.
+3. Als Admin **Einstellungen → Einrichtung**: Unter „Wer arbeitet mit den Anmeldungen?“ steht das Konto (oder seine Rolle) mit
+   „Es fehlt: …“ und den einzelnen Rechten.
+4. **Beheben …** → Vorschau → speichern. Als Nicht-Admin neu laden: Die Startseite ist da.
+5. Ein Recht, das die Rolle schon hatte (z. B. Daten ändern), ist noch da.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/anmeldung/einstellungenLeserecht.ts`, `shared/anmeldung/nachweisStandAblage.ts`, `shared/anmeldung/vorlagenAblage.ts`, `anmeldungen/src/einstellungenLeserecht.ts`, `anmeldungen/src/gemeinde.ts`, `anmeldungen/src/App.tsx`
-- **Automatisiert:** ja – `einstellungenLeserecht.test.ts` (shared: genau zwei Leserechte an der richtigen Kategorie, nur ergänzen, Kategorie fehlt → nichts geschrieben, geschluckte Rechte), `einstellungenLeserecht.test.ts` (Erweiterung: nur Admin, wirft nie, einmal je Seite), `gemeinde.test.ts` (nach dem Speichern), `App.test.tsx` (beim Öffnen). Von Hand bleibt der Blick auf die echten Rechte in ChurchTools
-- **Historie:** 11.12.2026 (Alwin; gemessen in der Test-Instanz: Rolle „Leiter“ ohne Recht auf die Einstellungs-Kategorie sah „Erst einrichten“)
+- **Betrifft:** `shared/anmeldung/einrichtungSoll.ts`, `anmeldungen/src/einrichtungDaten.ts`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/gemeinde.ts`, `anmeldungen/src/App.tsx`
+- **Automatisiert:** ja – `einrichtungSoll.test.ts` (Umfang je Träger, nur ergänzen, genau das fehlende Recht), `einrichtungDaten.test.ts` (Laden und Prüfen schreiben nichts, Bestand ohne Auswahl), `gemeinde.test.ts` (Speichern legt nichts an), `App.test.tsx` (Sätze je Recht). Von Hand bleibt der Blick auf die echten Rechte in ChurchTools
+- **Historie:** 11.12.2026 (stilles Nachziehen, gemessen in der Test-Instanz); 26.12.2026 umgeschrieben mit ER-6a (Entscheidung Alwin: kein stilles Setzen mehr); 27.12.2026 in der Test-Instanz bestanden (Wegwerf-Erweiterung)
 
 </details>
 
@@ -724,5 +724,37 @@ alte Feld „Link zur Anmeldung“ wird nicht mehr geschrieben. Neue Veranstaltu
 - **Betrifft:** `shared/anmeldung/oeffentlich.ts`, `shared/anmeldung/ablaeufe.ts`, `shared/anmeldung/formular.ts`, `shared/anmeldung/sendeSchleife.ts`, `shared/anmeldung/senden.ts`, `anmeldungen/src/ablaeufe.ts`, `anmeldungen/src/MailsFenster.tsx`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/FreigebenFenster.tsx`
 - **Automatisiert:** ja – `shared/anmeldung/ablaeufe.test.ts` (Link aus Adresse + Instanz + Gruppe, kein `href` ohne Formular-Adresse, altes Feld in keiner Mail, ohne Adresse kein Absatz), `shared/anmeldung/sendeSchleife.test.ts` (ins Feld nur der Schlüssel; Mail + Feld zusammen öffnen „Deine Anmeldung“), `anmeldungen/src/ablaeufe.test.ts` (Speichern; Abgleich legt das Feld vor den Platzhaltern an), `MailsFenster.test.tsx` (Vorschau), `formular/src/senden.test.tsx`, `einrichten.test.ts` (Standard-Mail aus beim Anlegen und Kopieren, wieder an), `VeranstaltungSeite.test.tsx` (Freigeben ohne Recht schaltet sie vor dem Freigeben an); was ChurchTools beim Einsetzen tatsächlich in den Link schreibt, nur in der Test-Instanz
 - **Historie:** neu mit dem Sicherheits-Fix 15.12.2026 (gemessen über `POST /emails/preview`: der Feldwert landete 1:1 im `href`); abgenommen 17.12.2026 (test-15.12s, Formular `index-Dl28Bzg2.js`): 424 beim Öffnen umgestellt, samt nachgetragener Formular-Adresse; neue Veranstaltung 463 ohne Standard-Mail, auch nach dem Freigeben; Anmeldung 478 mit nur dem Schlüssel im Feld, genau eine Bestätigung, ihr Link öffnet „Deine Anmeldung“; alte Anmeldung 427 per `POST /emails/preview` ohne den Absatz. Schritt 1 am Mailtext der Routinen geprüft, nicht im Fenster „Mails“
+
+</details>
+
+### TF-ANM-23 · Grundeinrichtung: Assistent, Vorschau, Prüfliste
+
+**Das brauchst du:** Eine Instanz, in der die Anmeldungen **noch nicht eingerichtet** sind (**nie die Live-Instanz**), ein Konto mit „Kategorien
+erstellen“ (Erweiterung „Anmeldungen“) und „Berechtigungen verwalten“, dazu ein zweites Konto ohne diese Rechte. In einer schon
+eingerichteten Test-Instanz gehen nur die Schritte 6 bis 9.
+
+**Das muss passieren:** Allein über die Oberfläche entsteht eine nutzbare Erweiterung. Nichts wird ohne Vorschau gespeichert, nichts
+wird entzogen, ein zweiter Durchlauf ändert nichts.
+
+1. Mit dem zweiten Konto öffnen: „Noch nicht bereit“ mit einem klaren Satz. Hat ein Konto nur **eines** der zwei Rechte, nennt die
+   Seite beide und zeigt, welches fehlt.
+2. Mit dem ersten Konto öffnen: „Erst einrichten“ → **Einrichten**. Unter der Auswahl steht, wer die Anmeldungen schon heute sieht
+   (z. B. wer das Paket hochgeladen hat). Nur wenn dort niemand steht, geht es ohne Auswahl nicht weiter.
+3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**.
+4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und – wenn es ihn noch nicht gibt – der Gruppentyp
+   stehen da; „Genau“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
+5. **Weiter zur Adresse** → Formular-Adresse eintragen und speichern. Die Startseite mit den Veranstaltungen erscheint.
+6. **Einstellungen → Einrichtung:** alles eingerichtet; beim Formular stehen Adresse, Seite und erlaubte Herkunft.
+7. In ChurchTools der gewählten Rolle **ein** Recht nehmen (z. B. „Daten in Kategorie bearbeiten“ an den Vorlagen), Prüfliste neu
+   öffnen: Genau dieses Recht und diese Rolle stehen als „fehlt“ da. **Beheben …** holt es zurück.
+8. **Ändern …** öffnen und ohne Änderung bis zur Vorschau gehen: nichts zu tun.
+9. Netz aus, „Neu prüfen“: „nicht prüfbar“ – nirgends „fehlt“, nichts geändert.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/VorgabenFelder.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/GemeindeFenster.tsx`, `anmeldungen/src/einrichtungDaten.ts`, `shared/anmeldung/einrichtungSoll.ts`, `shared/ct/einrichtung.ts`, `ui/einrichtung/Pruefliste.tsx`
+- **Automatisiert:** ja für die Regeln – `einrichtungSoll.test.ts` (Umfang, zweiter Lauf, Wächter gegen die Rechte-Tabelle der Anleitung), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, Abbruch, Aussetzer, abgewählt), `App.test.tsx`, `GemeindeFenster.test.tsx`, `einrichtung.test.ts`, `Pruefung.test.tsx`, `Pruefliste.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
+- **Historie:** neu mit ER-6a (26.12.2026); 27.12.2026 in der Test-Instanz bestanden (Wegwerf-Erweiterung, Rolle ohne Status; den Gruppentyp gab es dort schon)
 
 </details>

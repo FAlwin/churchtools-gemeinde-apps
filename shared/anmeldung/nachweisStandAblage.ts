@@ -384,8 +384,8 @@ export const zielName = (z: RechtZiel): string => {
 };
 
 /**
- * **Den Trägern von „Anmeldungen sehen“ Rechte ergänzen** – die EINE Schleife für alle Ablagen im Datenspeicher der
- * Erweiterung (Vorlagen, Nachweis-Stand, Einstellungen der Gemeinde): Träger lesen (`assignment-summary`), dann jedem
+ * **Den Trägern von „Anmeldungen sehen“ Rechte ergänzen** – die Schleife für den Nachweis-Stand (Einstellungen,
+ * Vorlagen und Ansichten vergibt seit ER-6a die Einrichtung, `einrichtungSoll.ts`): Träger lesen (`assignment-summary`), dann jedem
  * `soll` ergänzen – nur ergänzen, nie entziehen, jedes Ziel nachgelesen (`rechteErgaenzenAn`). Lässt sich die Liste der
  * Träger nicht lesen, wird nichts geschrieben.
  *

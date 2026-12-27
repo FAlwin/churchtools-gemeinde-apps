@@ -13,7 +13,7 @@ import { ladeUebersicht, type Uebersicht } from './veranstaltungen';
 import { anlegenMoeglich, istGruppenAdmin } from './einrichten';
 import { gemeindeEinstellungen } from './gemeinde';
 import { nachweisEinstieg } from './nachweisArten';
-import { einstellungenLeserechtBeimOeffnen } from './einstellungenLeserecht';
+import { ladeLage } from './einrichtungDaten';
 
 vi.mock('./start', () => ({ ladeStart: vi.fn() }));
 // Die Veranstaltungsseite als Attrappe: Ein Knopf meldet „archiviert“ – wie „Verwalten → Löschen“.
@@ -42,10 +42,18 @@ vi.mock('./einrichten', async (original) => ({
 vi.mock('./gemeinde', () => ({ gemeindeEinstellungen: vi.fn() }));
 // Der Einstieg „Nachweise“ (N1b) liest ChurchTools – hier gibt es ihn (oder nicht) auf Zuruf.
 vi.mock('./nachweisArten', () => ({ nachweisEinstieg: vi.fn() }));
-vi.mock('./einstellungenLeserecht', () => ({
-  einstellungenLeserechtBeimOeffnen: vi.fn().mockResolvedValue(undefined),
-}));
-const leserechtBeimOeffnen = vi.mocked(einstellungenLeserechtBeimOeffnen);
+vi.mock('./einrichtungDaten', () => ({ ladeLage: vi.fn() }));
+vi.mock('./Assistent', () => ({ FRAGE_ZUGRIFF: 0, Assistent: () => <p>Assistent offen</p> }));
+vi.mock('./Pruefung', () => ({ Pruefung: () => <p>Prüfliste</p> }));
+const lage = vi.mocked(ladeLage);
+/** Eingerichtet, die Person hat keine Rechte zum Einrichten. */
+const LAGE = {
+  einstellungen: true,
+  alleAblagen: true,
+  darfAnlegen: false,
+  verwalten: false,
+  angefangen: false,
+};
 const nachweisEinstiegMock = vi.mocked(nachweisEinstieg);
 // Die Seite „Nachweise“ selbst prüft `NachweisSeite.test.tsx`; hier zählt, welche Ansicht die Adresse ihr gibt.
 vi.mock('./NachweisSeite', () => ({
@@ -96,19 +104,11 @@ beforeEach(() => {
   adresse.mockResolvedValue('https://anmeldung.beispiel.de/');
   admin.mockResolvedValue(false);
   nachweisEinstiegMock.mockResolvedValue(null);
-  leserechtBeimOeffnen.mockClear();
+  lage.mockResolvedValue(LAGE);
 });
 
 describe('App der Anmeldungen (#474, #480)', () => {
   beforeEach(() => anlegen.mockResolvedValue({ artId: 5, teamIds: [] }));
-
-  it('Öffnen: das Leserecht auf die Einstellungen wird im Hintergrund genau einmal angestoßen (erst nach dem Laden)', async () => {
-    laden.mockResolvedValue({ vorname: 'Alwin', gemeinde: null, gruppen: [] });
-    ladenUebersicht.mockResolvedValue(LEER);
-    render(<App />);
-    expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
-    await waitFor(() => expect(leserechtBeimOeffnen).toHaveBeenCalledTimes(1));
-  });
 
   it('zeigt Gruß, App-Name (ohne Gemeinde) und die Gruppen mit Leitung/Mitglied', async () => {
     laden.mockResolvedValue({
@@ -315,7 +315,7 @@ describe('Anlegen auf der Startseite (A3, #486)', () => {
     ladenUebersicht.mockResolvedValue(LEER);
     anlegen.mockResolvedValue({ artId: null, teamIds: [] });
     render(<App />);
-    expect(await screen.findByText(/fehlt die Gruppenart „Anmeldung“/)).toBeTruthy();
+    expect(await screen.findByText(/fehlt der Gruppentyp „Anmeldung“/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Neue Veranstaltung/ })).toBeNull();
   });
   it('lädt das Anlegen-Recht neben der Übersicht, nicht davor (Fund 22)', async () => {
@@ -388,19 +388,52 @@ describe('Erst einrichten: ohne Adresse der Formular-Seite (A6-2)', () => {
     anlegen.mockResolvedValue({ artId: 5, teamIds: [7] });
     adresse.mockResolvedValue(null);
   });
-  it('Admin: Anleitung und „Einstellungen“; keine Übersicht, kein Anlegen', async () => {
+  it('eingerichtet, Admin: Anleitung zur Adresse und „Einstellungen“; keine Übersicht, kein Anlegen', async () => {
     admin.mockResolvedValue(true);
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Erst einrichten' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Jetzt noch die Adresse' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Einstellungen öffnen' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Einstellungen$/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Neue Veranstaltung/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Veranstaltungen' })).toBeNull();
   });
-  it('ohne Admin-Recht: nur der Hinweis, wer es einrichten muss', async () => {
+  it('eingerichtet, ohne Admin-Recht: nur der Hinweis, wer die Adresse einträgt', async () => {
     render(<App />);
-    expect(await screen.findByText(/Ein Gruppen-Admin muss zuerst die Adresse/)).toBeTruthy();
+    expect(await screen.findByText(/Ein Gruppen-Admin trägt sie/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Einstellungen/ })).toBeNull();
+  });
+
+  const NEU = { ...LAGE, einstellungen: false, alleAblagen: false };
+  it('neu, mit beiden Rechten: „Einrichten“ öffnet den Assistenten; der Reiter „Einstellungen“ ist da', async () => {
+    lage.mockResolvedValue({ ...NEU, darfAnlegen: true, verwalten: true });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Einrichten' }));
+    expect(screen.getByText('Assistent offen')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Einstellungen$/ })).toBeTruthy();
+  });
+  it('angefangen: „Weiter einrichten“', async () => {
+    lage.mockResolvedValue({ ...LAGE, verwalten: true, angefangen: true });
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Weiter einrichten' })).toBeTruthy();
+  });
+  it.each([
+    ['„Kategorien erstellen“ fehlt', { verwalten: true }, /kannst du dir in ChurchTools/],
+    ['„Berechtigungen verwalten“ fehlt', { darfAnlegen: true }, /Bitte jemanden/],
+  ])('nur eines der zwei Rechte (%s): beide genannt, kein „Einrichten“', async (_, teil, satz) => {
+    lage.mockResolvedValue({ ...NEU, ...teil });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Dir fehlt noch ein Recht' })).toBeTruthy();
+    expect(screen.getByText(/^Kategorien erstellen/)).toBeTruthy();
+    expect(screen.getByText('Berechtigungen verwalten')).toBeTruthy();
+    expect(screen.getByText(satz)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Einrichten' })).toBeNull();
+  });
+  it('ohne beide Rechte: ein klarer Satz mit beiden Möglichkeiten und dem Weg', async () => {
+    lage.mockResolvedValue(NEU);
+    render(<App />);
+    expect(
+      await screen.findByText(/noch nicht eingerichtet, oder dir fehlt.*„Einrichtung“/),
+    ).toBeTruthy();
   });
 });
 

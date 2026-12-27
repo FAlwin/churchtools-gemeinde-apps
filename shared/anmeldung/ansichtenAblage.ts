@@ -13,20 +13,12 @@
  *   wirft – nie ersatzweise in die öffentliche Beschreibung.
  * - **Umziehen** alter Ansichten aus der Beschreibung: wirft nie. `true` erst, wenn ein Wert nachweislich dasteht (unser
  *   eigener oder einer, der schon da war) – erst dann darf der Aufrufer sie aus der Beschreibung nehmen.
- * - **Rechte:** wie bei den Vorlagen (E88) – die Träger von „Anmeldungen sehen“ bekommen Kategorie sehen, Daten sehen,
+ * - **Rechte** (vergibt die Einrichtung, `einrichtungSoll.ts`): Wer „Anmeldungen sehen“ hat, bekommt Kategorie sehen, Daten sehen,
  *   anlegen und ändern; nur ergänzen, nie entziehen. Die Rechte gelten für ALLE Veranstaltungen (ChurchTools kennt sie nur je
  *   Kategorie); wer welche Ansicht ändern darf, steuert die Oberfläche (`darf`). „Daten ändern“ schließt in ChurchTools das
  *   Löschen ein (gemessen 14.12.2026).
  */
-import type { CtPort, SollRecht } from '../ct/gruppenart';
-import {
-  kategorieSicherstellen,
-  kategorieSuchen,
-  istDauerhaftLeer,
-  modulSuchen,
-  type KategorieAngabe,
-  type ModulPort,
-} from '../ct/modulDaten';
+import { kategorieSuchen, istDauerhaftLeer, type KategorieAngabe } from '../ct/modulDaten';
 import {
   dokumentEntfernen,
   dokumentLesen,
@@ -36,18 +28,18 @@ import {
   type VersionPort,
 } from '../ct/versionierterWert';
 import { ansichtenPruefen, type EigeneAnsicht } from './formular';
-import { datenRechteLesen, traegerRechteErgaenzen } from './nachweisStandAblage';
+import { WEG_ZUR_EINRICHTUNG } from './einstellungenKategorie';
 
 /** Die Kategorie im Speicher der Erweiterung. */
 export const ANSICHTEN_KATEGORIE: KategorieAngabe = {
   kuerzel: 'anmeldungen-ansichten',
   name: 'Ansichten der Anmeldelisten',
-  beschreibung: 'Von der Erweiterung „Anmeldungen“ angelegt – bitte nicht löschen.',
+  beschreibung:
+    'Gespeicherte Ansichten je Veranstaltung. Von der Erweiterung „Anmeldungen“ angelegt – bitte nicht löschen.',
 };
 
 /** Die Meldung, wenn Speichern nicht geht, weil die Ablage fehlt oder das Recht daran. */
-export const ANSICHTEN_NICHT_EINGERICHTET =
-  'Ansichten speichern ist in ChurchTools noch nicht eingerichtet. Ein Admin öffnet dazu einmal die Erweiterung „Anmeldungen“.';
+export const ANSICHTEN_NICHT_EINGERICHTET = `Ansichten speichern geht für dich noch nicht: In ChurchTools fehlt die Ablage dafür oder dein Recht daran. ${WEG_ZUR_EINRICHTUNG}`;
 
 /** Woran der Wert einer Veranstaltung erkannt wird. */
 export function ansichtenArt(gruppe: number): Dokumentart {
@@ -212,27 +204,4 @@ export async function ansichtenEntfernen(
   if (!l.daten) return;
   const r = await dokumentEntfernen<Inhalt>(p, modul, kat, d, l.daten.version, verweigert);
   if (!r.ok) throw fehlerAus(p, r.grund, verweigert);
-}
-
-/**
- * **Kategorie anlegen und Rechte ergänzen** – nur mit „Berechtigungen verwalten“ (Admin). Wiederholbar: legt nur an, was
- * fehlt, entzieht nie etwas, liest jedes Ziel nach (wie `vorlagenAblageSichern`). Die Träger von „Anmeldungen sehen“
- * bekommen Kategorie sehen, Daten sehen, anlegen und ändern.
- */
-export async function ansichtenAblageSichern(
-  ct: CtPort,
-  modul: ModulPort,
-  verweigert: string,
-): Promise<{ kategorie: number }> {
-  const modulId = await modulSuchen(modul, 'Die Erweiterung „Anmeldungen“');
-  const kat = await kategorieSicherstellen(modul, modulId, ANSICHTEN_KATEGORIE, verweigert);
-  const n = await datenRechteLesen(ct);
-  const soll: SollRecht[] = [
-    { authId: n.kategorieSehen, name: 'Kategorie „Ansichten“ sehen', dataId: kat },
-    { authId: n.datenSehen, name: 'Daten „Ansichten“ sehen', dataId: kat },
-    { authId: n.datenAnlegen, name: 'Daten „Ansichten“ anlegen', dataId: kat },
-    { authId: n.datenAendern, name: 'Daten „Ansichten“ ändern', dataId: kat },
-  ];
-  await traegerRechteErgaenzen(ct, n, soll);
-  return { kategorie: kat };
 }

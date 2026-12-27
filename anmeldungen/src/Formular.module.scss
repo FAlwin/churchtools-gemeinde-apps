@@ -251,3 +251,27 @@
     min-width: 0;
   }
 }
+
+// Einrichtung (ER-6a): Status und Rollen zum Anhaken.
+.wahlGruppe {
+  margin: 0 0 14px;
+  padding: 0;
+  border: none;
+
+  legend {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+}
+
+.zurEinrichtung {
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--border);
+
+  small {
+    display: block;
+    font-size: 13.5px;
+    color: var(--text2);
+  }
+}

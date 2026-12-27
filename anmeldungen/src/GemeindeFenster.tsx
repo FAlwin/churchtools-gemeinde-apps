@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useLaden } from '@ui/ct/useLaden';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import type { EinrichtungsLage } from '@shared/anmeldung/einrichtungSoll';
+import { WEG_ZUR_EINRICHTUNG } from '@shared/anmeldung/einstellungenKategorie';
 import { formularAdresseAus } from '@shared/anmeldung/oeffentlich';
 import { ZAHLART_MAX, zahlartenSauber } from '@shared/anmeldung/zahlung';
 import {
-  stammName,
   vorgabenVollstaendig,
   type NeuePersonVorgaben,
   type Stammdaten,
@@ -20,23 +22,73 @@ import {
 } from './gemeinde';
 import { fehlerMeldung } from './zustand';
 import { EinladungBereich } from './EinladungBereich';
+import { Pruefung } from './Pruefung';
+import { VorgabenFelder } from './VorgabenFelder';
 import f from './Formular.module.scss';
 
 /**
- * **Einstellungen der Gemeinde** (A6-2, #548) – nur für Gruppen-Admins:
+ * **Einstellungen der Gemeinde** (A6-2, #548) – für Gruppen-Admins und alle mit „Berechtigungen verwalten“:
  * - die **Adresse der Formular-Seite** (Alwin, 14.10.2026: jede Gemeinde ihre eigene, „Voraussetzung für diese
  *   Extension“) – geprüft, ob sie antwortet und in ChurchTools als erlaubte Herkunft steht;
  * - welchen Status, Standort und Bereich neue Personen bekommen („einmal je Gemeinde“; ohne nimmt ChurchTools keine
  *   Anmeldung an – gemessen);
  * - die **Zahlarten** (A7-2) – jede Veranstaltung kann einzelne abwählen;
- * - die **Einladung zu ChurchTools** (Paket L, L4) – eigener Bereich mit „Einrichten“ (`EinladungBereich`).
+ * - die **Einladung zu ChurchTools** (Paket L, L4) – eigener Bereich mit „Einrichten“ (`EinladungBereich`);
+ * - die **Einrichtung** (ER-6a) – die Prüfliste, nur mit „Berechtigungen verwalten“. Gibt es die Ablage „Einstellungen“
+ *   noch nicht (oder sieht man sie nicht), steht nur sie da: Speichern könnte dann niemand.
  */
 export function GemeindeFenster({
+  lage,
+  anfang = 'formular',
+  onAssistent,
   onClose,
   onGespeichert,
 }: {
+  lage: EinrichtungsLage;
+  /** Womit das Fenster aufgeht – nach dem Assistenten wieder mit der Prüfliste. */
+  anfang?: 'formular' | 'pruefung';
+  /** Den Assistenten öffnen (`null` = nur die Vorschau). */
+  onAssistent: (schritt: number | null) => void;
   onClose: () => void;
   onGespeichert: (text: string) => void;
+}) {
+  const [seite, setSeite] = useState(anfang);
+  if (seite === 'pruefung' || !lage.einstellungen)
+    return (
+      <Sheet
+        title="Einrichtung"
+        mittel
+        knoepfe={null}
+        zurueck={lage.einstellungen ? () => setSeite('formular') : undefined}
+        onClose={onClose}
+      >
+        {lage.verwalten ? (
+          <Pruefung onAssistent={onAssistent} />
+        ) : (
+          <p className={f.hinweis}>
+            Die Anmeldungen sind noch nicht eingerichtet, oder dir fehlt in ChurchTools das Recht,
+            die Einstellungen zu lesen. {WEG_ZUR_EINRICHTUNG}
+          </p>
+        )}
+      </Sheet>
+    );
+  return (
+    <Einstellungen
+      onClose={onClose}
+      onGespeichert={onGespeichert}
+      onEinrichtung={lage.verwalten ? () => setSeite('pruefung') : undefined}
+    />
+  );
+}
+
+function Einstellungen({
+  onClose,
+  onGespeichert,
+  onEinrichtung,
+}: {
+  onClose: () => void;
+  onGespeichert: (text: string) => void;
+  onEinrichtung?: () => void;
 }) {
   const geladen = useLaden(
     () =>
@@ -85,30 +137,6 @@ export function GemeindeFenster({
     setPruefung(await pruefeFormularSeite(gueltig));
     setPrueft(false);
   }
-
-  const auswahl = (
-    titel: string,
-    feld: keyof NeuePersonVorgaben,
-    liste: { id: number; name: string; nameTranslated?: string | null }[],
-  ) => (
-    <label className={f.feld}>
-      <span>{titel}</span>
-      <select
-        className={f.eingabe}
-        value={wahl[feld] ?? ''}
-        onChange={(e) =>
-          setWahl({ ...wahl, [feld]: e.target.value === '' ? undefined : Number(e.target.value) })
-        }
-      >
-        <option value="">Bitte wählen …</option>
-        {liste.map((x) => (
-          <option key={x.id} value={x.id}>
-            {stammName(x)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
 
   const hinzufuegen = () => {
     setZahlarten(zahlartenSauber([...zahlarten, neueZahlart]));
@@ -191,13 +219,7 @@ export function GemeindeFenster({
       </p>
       {daten ? (
         <>
-          {auswahl(
-            'Status',
-            'statusId',
-            daten.status.filter((x) => !x.isMember),
-          )}
-          {auswahl('Standort', 'campusId', daten.standorte)}
-          {auswahl('Bereich', 'departmentId', daten.bereiche)}
+          <VorgabenFelder daten={daten} wahl={wahl} onWahl={setWahl} />
           {vorschlag && (
             <p className={f.hinweis}>
               Noch nicht gespeichert – das ist der Vorschlag. Bis jemand speichert, gilt er so.
@@ -251,6 +273,14 @@ export function GemeindeFenster({
         <p className={f.fehler} role="alert">
           {fehler}
         </p>
+      )}
+      {onEinrichtung && (
+        <KlickZeile className={f.zurEinrichtung} pfeil="weiter" onClick={onEinrichtung}>
+          <span>
+            Einrichtung
+            <small>Ablagen, Rechte und Formular prüfen</small>
+          </span>
+        </KlickZeile>
       )}
     </Sheet>
   );

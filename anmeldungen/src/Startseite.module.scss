@@ -268,7 +268,7 @@
 }
 // „Erst einrichten“ (A6-2): Was zu tun ist, solange die Formular-Seite fehlt.
 .einrichten {
-  padding: 0 16px 16px;
+  padding: 12px 16px 16px;
   font-size: 14px;
   line-height: 1.55;
   color: var(--text);
@@ -283,6 +283,23 @@
 
   li + li {
     margin-top: 6px;
+  }
+
+  p {
+    margin: 0 0 12px;
+  }
+
+  // ER-6a: die zwei Rechte mit ihrem Zeichen – Zeichen statt Punkt.
+  .rechte {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
   }
 }
 

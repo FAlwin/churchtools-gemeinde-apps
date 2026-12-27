@@ -3,7 +3,7 @@ import { ctDaten } from '@ui/ct/verbindung';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import {
   inhaltAus,
-  kategorieSicherstellen,
+  kategorieSuchen,
   wertAendern,
   wertAnlegen,
   werteLesen,
@@ -12,7 +12,7 @@ import {
   ART,
   FASSUNG,
   KATEGORIE_KUERZEL,
-  KATEGORIE_NAME,
+  ablageAus,
   gemeindeEinstellungenLesen,
   unserWert,
   type Ablage,
@@ -26,7 +26,7 @@ import {
   type Stammdaten,
 } from '@shared/anmeldung/vorbereiten';
 import { stammdaten } from './einrichten';
-import { einstellungenLeserechtWennAdmin } from './einstellungenLeserecht';
+import { WEG_ZUR_EINRICHTUNG } from '@shared/anmeldung/einstellungenKategorie';
 
 /**
  * **Was für die ganze Gemeinde gilt** (A6-2, #548) – zuerst die Vorgaben für neue Personen (Alwin, 14.10.2026:
@@ -46,9 +46,29 @@ import { einstellungenLeserechtWennAdmin } from './einstellungenLeserecht';
  * Gemeinde ersetzen.
  */
 
-export { KATEGORIE_KUERZEL, KATEGORIE_NAME, type GemeindeEinstellungen };
+export { KATEGORIE_KUERZEL, type GemeindeEinstellungen };
 
 const VERWEIGERT = 'ChurchTools erlaubt dir nicht, die Einstellungen der Anmeldungen zu speichern.';
+
+/** Ohne Ablage wird nichts gespeichert – angelegt wird sie nur in der Einrichtung, nach der Vorschau (ER-6a). */
+const NICHT_EINGERICHTET = `Die Einstellungen lassen sich noch nicht speichern: In ChurchTools fehlt die Ablage dafür oder dein Recht daran. ${WEG_ZUR_EINRICHTUNG}`;
+
+/**
+ * **Der gespeicherte Wert, streng gelesen** – für die Einrichtung: `null` nur, wenn es Ablage oder Wert nicht gibt; ein
+ * fehlendes Recht an den Daten **wirft** (dort ist „nicht lesbar“ nie „fehlt“, anders als bei `gemeindeEinstellungen`).
+ */
+export async function gemeindeWert(): Promise<GemeindeEinstellungen | null> {
+  const modul = await modulId('Die Erweiterung „Anmeldungen“');
+  const kategorie = await kategorieSuchen(modulPort, modul, KATEGORIE_KUERZEL);
+  if (kategorie === null) return null;
+  const w = unserWert(await werteLesen(modulPort, modul, kategorie));
+  return w ? ablageAus(w) : null;
+}
+
+/** **Nur die Vorgaben für neue Personen speichern** (Einrichtung) – Adresse, Zahlarten und Einladung bleiben stehen. */
+export async function vorgabenSpeichern(neuePersonen: NeuePersonVorgaben): Promise<void> {
+  await ablageSchreiben({ neuePersonen });
+}
 
 /** Was gespeichert ist – „nichts“, wenn es keine Einstellungen gibt oder man sie nicht sehen darf. */
 export async function gemeindeEinstellungen(): Promise<GemeindeEinstellungen> {
@@ -91,16 +111,8 @@ export async function gemeindeVorgaben(s?: Stammdaten): Promise<Partial<NeuePers
  */
 async function ablageSchreiben(teil: Partial<Omit<Ablage, 'art' | 'fassung'>>): Promise<Ablage> {
   const modul = await modulId('Die Erweiterung „Anmeldungen“');
-  const kategorie = await kategorieSicherstellen(
-    modulPort,
-    modul,
-    {
-      kuerzel: KATEGORIE_KUERZEL,
-      name: KATEGORIE_NAME,
-      beschreibung: 'Von der Erweiterung „Anmeldungen“ angelegt – bitte nicht löschen.',
-    },
-    VERWEIGERT,
-  );
+  const kategorie = await kategorieSuchen(modulPort, modul, KATEGORIE_KUERZEL);
+  if (kategorie === null) throw new ApiError(403, NICHT_EINGERICHTET);
   const vorhanden = unserWert(await werteLesen(modulPort, modul, kategorie));
   const alt = vorhanden ? inhaltAus<Ablage>(vorhanden, ART, FASSUNG) : null;
   const neu: Ablage = { ...alt, ...teil, art: ART, fassung: FASSUNG };
@@ -117,7 +129,7 @@ async function ablageSchreiben(teil: Partial<Omit<Ablage, 'art' | 'fassung'>>): 
 }
 
 /**
- * **Speichern** (nur Gruppen-Admins; das Recht prüft ChurchTools) – und nachlesen (`ablageSchreiben`). Die
+ * **Speichern** (wer in der Kategorie Daten erstellen und bearbeiten darf; das prüft ChurchTools) – und nachlesen (`ablageSchreiben`). Die
  * Einladungsgruppe (L4) bleibt dabei stehen.
  */
 export async function speichereGemeindeEinstellungen(g: {
@@ -131,9 +143,6 @@ export async function speichereGemeindeEinstellungen(g: {
   const zahlarten = zahlartenSauber(g.zahlarten);
   if (zahlarten.length === 0) throw new ApiError(422, 'Bitte mindestens eine Zahlart eintragen.');
   await ablageSchreiben({ neuePersonen: g.neuePersonen, formularAdresse: adresse, zahlarten });
-  // Alle mit „Anmeldungen sehen“ sollen die Einstellungen lesen können – sonst halten sie die Gemeinde für „nicht
-  // eingerichtet“. Gespeichert ist schon; scheitert das hier, merkt es nur die Konsole (wirft nie).
-  await einstellungenLeserechtWennAdmin();
 }
 
 /**

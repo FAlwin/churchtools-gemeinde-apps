@@ -12,12 +12,12 @@ import {
   type ModulPort,
   type Wert,
 } from '@shared/ct/modulDaten';
+import { EINSTELLUNGEN_KATEGORIE } from '@shared/anmeldung/einstellungenKategorie';
 import { formularAdresseAus } from '@shared/anmeldung/oeffentlich';
 import { STANDARD_ZAHLARTEN, zahlartenSauber } from '@shared/anmeldung/zahlung';
 import { vorgabenVollstaendig, type NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 
-export const KATEGORIE_KUERZEL = 'anmeldungen-einstellungen';
-export const KATEGORIE_NAME = 'Einstellungen der Anmeldungen';
+export const KATEGORIE_KUERZEL = EINSTELLUNGEN_KATEGORIE.kuerzel;
 export const ART = 'anmeldungen-einstellungen';
 export const FASSUNG = 1;
 

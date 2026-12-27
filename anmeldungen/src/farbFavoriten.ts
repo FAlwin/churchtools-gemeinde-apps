@@ -1,7 +1,7 @@
 /**
  * **Lieblingsfarben fürs Team** (B3) – die Erweiterungs-Seite der Ablage (Regeln und Format in
  * `@shared/anmeldung/farbFavoriten`): mit dem echten Anschluss an den Speicher (`modulPort`). Die Kategorie ist die der
- * Vorlagen (A5); eingerichtet wird sie dort, nicht hier.
+ * Vorlagen (A5); angelegt wird sie nur in der Einrichtung.
  */
 import { useCallback } from 'react';
 import { ApiError } from '@ui/ct/fehler';
@@ -9,8 +9,6 @@ import { useLaden } from '@ui/ct/useLaden';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import { farbeUmschalten, farbenLesen } from '@shared/anmeldung/farbFavoriten';
 import { VORLAGEN_NICHT_EINGERICHTET } from '@shared/anmeldung/vorlagenAblage';
-import { darfBerechtigungenVerwalten } from './nachweise';
-import { vorlagenEinrichten } from './vorlagenAblage';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
 
@@ -35,13 +33,12 @@ export async function eigeneFarbFavoriten(): Promise<string[]> {
 }
 
 /**
- * **Eine Farbe merken oder entmerken** – liefert die Liste, wie sie danach in ChurchTools steht. Ein Admin richtet
- * vorher die Ablage ein (wie bei „Als Vorlage speichern“), alle anderen brauchen sie schon eingerichtet. Wirft mit
+ * **Eine Farbe merken oder entmerken** – liefert die Liste, wie sie danach in ChurchTools steht. Die Ablage
+ * muss eingerichtet sein (wie bei „Als Vorlage speichern“). Wirft mit
  * einer Meldung zum Anzeigen: die Einrichten-Meldung (kein Recht / Kategorie fehlt), „voll“ oder `MERKEN_GESCHEITERT`.
  */
 export async function farbeMerken(hex: string, merken: boolean): Promise<string[]> {
   try {
-    if (await darfBerechtigungenVerwalten()) await vorlagenEinrichten();
     return await farbeUmschalten(
       modulPort,
       await modulId(WER),

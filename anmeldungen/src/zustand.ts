@@ -1,4 +1,5 @@
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
+import type { EinrichtungsLage } from '@shared/anmeldung/einrichtungSoll';
 import type { Start } from './start';
 import type { Uebersicht } from './veranstaltungen';
 import type { NachweisEinstiegDaten } from './nachweisArten';
@@ -23,6 +24,8 @@ export type Zustand =
       nachweise: NachweisEinstiegDaten | null;
       /** Gruppen-Admin: darf jede Veranstaltung freigeben (A5: Hinweis auf der Startseite). */
       admin: boolean;
+      /** Welche Ablagen es gibt und was man einrichten darf (ER-6a). */
+      lage: EinrichtungsLage;
       /** Adresse der Formular-Seite der Gemeinde – `null`, solange keine eingerichtet ist (A6-2). */
       formular: string | null;
       /** Zahlarten der Gemeinde (A7-2) – ohne gespeicherte Liste die Standardliste. */

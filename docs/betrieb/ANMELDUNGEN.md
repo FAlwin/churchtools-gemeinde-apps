@@ -83,7 +83,7 @@ ANMELDUNG_CT_INSTANZEN=<instanz>.church.tools npm run formular:hochladen` (Insta
    `access_control_allow_origins`, z. B. `https://anmeldung.eure-gemeinde.de`) – sonst blockt der Browser
    jede Anfrage des Formulars. Das gibt keine Daten frei, es erlaubt nur dieser Seite, die Schnittstellen zu
    nutzen, die ChurchTools für Gäste ohnehin hat.
-4. In der Erweiterung im Reiter **„Einstellungen“** (nur Gruppen-Admins): die Adresse eintragen. Die Erweiterung prüft,
+4. In der Erweiterung im Reiter **„Einstellungen“** (für Gruppen-Admins und alle mit „Berechtigungen verwalten“): die Adresse eintragen. Die Erweiterung prüft,
    ob die Seite antwortet und ob sie als erlaubte Herkunft eingetragen ist.
 
 **Spam-Schutz** (unsichtbar): ein verstecktes Feld, das nur Bots ausfüllen, und eine Mindest-Ausfüllzeit von 3
@@ -168,12 +168,9 @@ unter den Reitern). **Gespeichert im Datenbereich der Erweiterung** (Kategorie �
 Veranstaltung ein Wert; seit E129 nicht mehr in der Gruppenbeschreibung – die ist ohne Anmeldung lesbar, und ein Filter
 „enthält …“ kann einen Namen tragen), höchstens 12, bei „wie eine frühere Veranstaltung“ und in eigene Vorlagen
 mitkopiert; Filter auf gelöschte Fragen fallen still weg. Anlegen, ändern und löschen darf in der Erweiterung, wer die
-Anmeldungen bearbeitet – alle anderen nutzen die Ansichten und können sie bis zum Neuladen umstellen. **Rechte:** Die
-Kategorie legt ein Admin an, wenn er die Erweiterung öffnet (still im Hintergrund, auch beim ersten eigenen Speichern);
-dabei bekommen alle mit „„Anmeldungen“ sehen“ Kategorie sehen, Daten sehen, anlegen und ändern – nur ergänzen, nie
-entziehen. Bevor ein Admin die Erweiterung einmal geöffnet hat, lässt sich keine Ansicht speichern („noch nicht
-eingerichtet“). Ebenso: Wer „„Anmeldungen“ sehen“ erst später bekommt, sieht die gespeicherten Ansichten nicht (und kann keine
-speichern), bis ein Admin die Erweiterung wieder öffnet – wie beim Leserecht auf die Einstellungen der Gemeinde. Die Rechte gelten in ChurchTools für alle Veranstaltungen zugleich: Über die Schnittstelle könnte jeder
+Anmeldungen bearbeitet – alle anderen nutzen die Ansichten und können sie bis zum Neuladen umstellen. **Rechte:** Kategorie
+und Rechte (sehen, anlegen, ändern) legt die geführte Einrichtung an. Fehlt sie oder das eigene Recht daran, lässt sich keine
+Ansicht speichern; die Meldung sagt den Weg zur Einrichtung. Die Rechte gelten in ChurchTools für alle Veranstaltungen zugleich: Über die Schnittstelle könnte jeder
 mit „„Anmeldungen“ sehen“ auch die Ansichten anderer Veranstaltungen lesen, ändern oder löschen; die Erweiterung bietet
 das nur an, wer die Veranstaltung bearbeiten darf. **Ältere Veranstaltungen**, deren Ansichten noch in der Beschreibung
 stehen: Sie werden weiter angezeigt und beim nächsten Speichern (egal was) in den Datenbereich umgezogen – erst wenn sie
@@ -387,8 +384,52 @@ die Leitung nicht mit.
 
 Jeder Link zu einer Anmeldung lautet dann `https://anmeldung.eure-gemeinde.de/#eure-instanz.church.tools/<Nummer>`
 – hinter `#` stehen Instanz und Gruppe. Damit Veranstalter die Adresse bekommen, brauchen sie das Recht, die
-Kategorie „Einstellungen der Anmeldungen“ zu **sehen** – das ergänzt die Erweiterung selbst (siehe „In ChurchTools
-einrichten“).
+Kategorie „Einstellungen der Anmeldungen“ zu **sehen** – das setzt die geführte Einrichtung nach der
+Vorschau (nächster Abschnitt).
+
+## Geführt einrichten
+
+Die Grundeinrichtung macht die Erweiterung selbst – **nach einer Vorschau**, nie von allein (ER-6a, 26.12.2026). Du brauchst
+dafür in ChurchTools **zwei Rechte**: **„Kategorien erstellen“** bei der Erweiterung „Anmeldungen“ und **„Berechtigungen
+verwalten“**. Fehlt dir eines, sagt die Startseite, welches. (Sind die drei Ablagen schon da, genügt „Berechtigungen
+verwalten“.)
+
+1. Die Anmeldungen öffnen und auf **Einrichten** tippen.
+2. **Wer arbeitet mit den Anmeldungen?** Status und/oder Rollen in Gruppen wählen. Wer die Erweiterung in ChurchTools schon
+   sehen darf (z. B. die Leitung der Nachweise), steht darunter und wird mit geprüft.
+3. **Was bekommen neue Personen?** Status, Standort und Bereich.
+4. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Genau** zeigt die einzelnen Rechte. Was du nicht möchtest,
+   wählst du ab (nur die Ablagen sind nötig). Erst der Knopf darunter speichert.
+5. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
+
+Lehnt ChurchTools einen Punkt ab (beim Gruppentyp ist mit nur diesen zwei Rechten noch nicht gemessen, ob es reicht), sagt die
+App das; dann öffnet jemand mit allen Rechten die Einrichtung. Bricht etwas ab, bleibt stehen, was schon gespeichert ist – „Weiter einrichten“ macht dort weiter. Rechte werden nur
+ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts.
+
+**Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen, Rechte, Gruppentyp,
+Angaben für neue Personen und das Formular und sagt genau, was wo fehlt. **Beheben …** zeigt wieder erst die Vorschau.
+„Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.
+Bekommt jemand später „Anmeldungen sehen“, ergänzt die App **nichts mehr von selbst** (bis 26.12.2026 tat sie das still beim
+Öffnen): Die Prüfliste zeigt es, „Beheben …“ holt es nach. Bis dahin sieht diese Person die Seite „Noch nicht bereit“ mit dem
+Hinweis, an wen sie sich wendet.
+
+### Rechte an der Erweiterung
+
+**Diese Tabelle ist die eine Stelle für die Rechte der drei Ablagen** – ein Test vergleicht sie mit dem, was die Einrichtung
+setzt. Alle, die mit den Anmeldungen arbeiten, bekommen dieselben:
+
+| Recht                                               | Einstellungen der Anmeldungen | Vorlagen für Veranstaltungen | Ansichten der Anmeldelisten |
+| --------------------------------------------------- | :---------------------------: | :--------------------------: | :-------------------------: |
+| Die Erweiterung sehen (`view`) – gilt für die ganze |               ✓               |              ✓               |              ✓              |
+| Kategorien sehen (`view custom category`)           |               ✓               |              ✓               |              ✓              |
+| Daten in Kategorie sehen (`view custom data`)       |               ✓               |              ✓               |              ✓              |
+| Daten in Kategorie erstellen (`create custom data`) |               –               |              ✓               |              ✓              |
+| Daten in Kategorie bearbeiten (`edit custom data`)  |               –               |              ✓               |              ✓              |
+| Daten in Kategorie löschen (`delete custom data`)   |               –               |              –               |              –              |
+
+In den **Einstellungen** speichern darf, wer dort Daten erstellen und bearbeiten darf – wer die Ablage anlegt, bekommt das von
+ChurchTools von selbst; weiteren Admins gebt ihr es von Hand. Die Rechte der **Nachweise** richtet die Seite „Nachweise“ ein
+(unverändert), die Rechte **je Team und Kalender** stehen unten.
 
 ## In ChurchTools einrichten
 
@@ -405,6 +446,8 @@ regelt ChurchTools selbst, wer was darf:
 So an der Test-Instanz eingestellt und gemessen (12.10.2026). Admins dürfen ohnehin alles.
 
 ### 1. Gruppenart „Anmeldung“ anlegen (einmal je Gemeinde)
+
+Das macht die geführte Einrichtung (oben). Von Hand geht es so:
 
 **Gruppen → Einstellungen → Gruppentypen → Gruppentyp hinzufügen:** Einzahl **Anmeldung**, Mehrzahl
 **Anmeldungen**, Kürzel **AN**, Farbe frei, Beschreibung z. B. „Liste der Anmeldungen zu einer
@@ -447,15 +490,13 @@ wählt man die Leitung (Leute aus dem Team; wer freigibt, ist vorgewählt) – s
 „Leiter“, sieht die Anmeldungen auch direkt in ChurchTools und ist dort Ansprechpartner. Danach fragt die
 Erweiterung ChurchTools wie ein Gast, ob Anmeldungen angenommen werden, und sagt sonst, was fehlt.
 
-**Einstellungen der Gemeinde** (Reiter „Einstellungen“ neben „Start“ – seit B8b ein Reiter statt eines Knopfes neben „Neue Veranstaltung“; nur Gruppen-Admins): Status, Standort und Bereich
+**Einstellungen der Gemeinde** (Reiter „Einstellungen“ neben „Start“ – seit B8b ein Reiter statt eines Knopfes neben „Neue Veranstaltung“; für Gruppen-Admins und alle mit „Berechtigungen verwalten“): Status, Standort und Bereich
 für neue Personen – einmal für alle Veranstaltungen. Ohne gespeicherte Einstellung gilt der Vorschlag
 „Interessent“ und – wenn es nur einen gibt – der einzige Standort und Bereich. Gespeichert im Datenbereich der
-Erweiterung (Kategorie „Einstellungen der Anmeldungen“, beim ersten Speichern angelegt). Damit Veranstalter die
+Erweiterung (Kategorie „Einstellungen der Anmeldungen“, angelegt von der geführten Einrichtung). Damit Veranstalter die
 gespeicherte Wahl beim Freigeben bekommen – und damit sie die Startseite nicht für „noch nicht eingerichtet“ halten –,
-brauchen sie in ChurchTools das Recht, diese Kategorie zu **sehen** (Kategorie sehen + Daten sehen, nur Lesen). Das
-bekommen **alle mit „„Anmeldungen“ sehen“ automatisch**: Speichert ein Admin die Einstellungen oder öffnet er die
-Erweiterung (einmal je Seitenaufruf, still im Hintergrund), ergänzt sie diese zwei Rechte – nur ergänzen, nie
-entziehen. Wer später „Anmeldungen sehen“ bekommt, hat das Leserecht nach dem nächsten Öffnen durch einen Admin.
+brauchen sie in ChurchTools das Recht, diese Kategorie zu **sehen** (Kategorie sehen + Daten sehen, nur Lesen). Das setzt die
+geführte Einrichtung nach der Vorschau (Abschnitt „Geführt einrichten“).
 
 **Wer bei einer Anmeldung Mitglied wird** (Alwin, 14.10.2026, „Variante A“): genau die Personen unter „Wer
 nimmt teil?“. Name der Kontaktperson („Angemeldet von“), Telefon, Bemerkungen, Betrag, Aufschlüsselung, Auswahl
@@ -500,7 +541,8 @@ Infos auch per E-Mail zustellen“ schon angehakt.
 ### 5. Den Menüpunkt sehen
 
 Erweiterung **„Anmeldungen“ sehen** (`view`, Bereich „anmeldungen“ in den Berechtigungen) – für alle, die
-mitarbeiten (z. B. über den Status oder global über die Gruppen).
+mitarbeiten (z. B. über den Status oder global über die Gruppen). Am einfachsten über die geführte Einrichtung: Sie setzt dazu
+gleich die Rechte an den drei Ablagen (Tabelle oben).
 
 ## Preise und Bezahlung
 

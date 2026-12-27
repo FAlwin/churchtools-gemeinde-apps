@@ -7,9 +7,16 @@ import { render, act } from '@testing-library/react';
  * Musik-App (`useAppLogo`). Geprüft wird, dass das Logo des Zugriffs beim Blatt ankommt; sonst stünde der Text in der
  * Vorschau wieder höher als auf dem fertigen Blatt (19.10.2026).
  */
-const pdf = vi.hoisted(() => ({ optionen: [] as { logo?: unknown; eigenerAblauf?: string }[] }));
+type Optionen = {
+  logo?: unknown;
+  eigenerAblauf?: string;
+  semitones?: number;
+  displayKey?: string;
+  originalImKopf?: string;
+};
+const pdf = vi.hoisted(() => ({ optionen: [] as Optionen[] }));
 vi.mock('../chordPdf', () => ({
-  generateChordPdf: (_lied: unknown, optionen: { logo?: unknown; eigenerAblauf?: string }) => {
+  generateChordPdf: (_lied: unknown, optionen: Optionen) => {
     pdf.optionen.push(optionen);
     // Danach bricht die Vorschau ab („ungültiger Zwischenstand") – pdf.js braucht dieser Test nicht.
     throw new Error('nur mitschreiben');
@@ -18,6 +25,7 @@ vi.mock('../chordPdf', () => ({
 vi.mock('pdfjs-dist', () => ({}));
 vi.mock('../../teilen/pdfSetup', () => ({}));
 
+const { transposeChord } = await import('@shared/lieder/transpose');
 const { LiedZugriffKontext } = await import('../liedZugriff');
 const { PdfPreview } = await import('./PdfPreview');
 
@@ -79,5 +87,44 @@ describe('PdfPreview – Logo aus dem Liedzugriff', () => {
       vi.advanceTimersByTime(400);
     });
     expect(pdf.optionen[0].eigenerAblauf).toBe('gesungen');
+  });
+});
+
+describe('PdfPreview – Tonart im Kopf beim Transponieren', () => {
+  function optionenFuer(text: string, semitones: number): Optionen {
+    const zugriff = { useBlattLogo: () => null } as unknown as import('../liedZugriff').LiedZugriff;
+    render(
+      <LiedZugriffKontext.Provider value={zugriff}>
+        <PdfPreview title="Treu" text={text} semitones={semitones} />
+      </LiedZugriffKontext.Provider>,
+    );
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    return pdf.optionen[0];
+  }
+
+  it.each([
+    ['Dur', 'G', 2, 'A'],
+    ['Moll', 'Am', 2, 'Bm'],
+    ['b-Tonart, wie die Akkorde mit Kreuz', 'Bb', 1, 'B'],
+    ['abwärts', 'G', -2, 'F'],
+    ['Halbton mit Kreuz', 'G', 1, 'G#'],
+  ])('%s: {key: %s} um %i → %s', (_name, key, semitones, ziel) => {
+    const o = optionenFuer(`{key: ${key}}\n[${key}]Zeile`, semitones);
+    expect(o.displayKey).toBe(ziel);
+    expect(o.originalImKopf).toBe(key);
+    // Dieselbe Schreibweise wie der Akkord darunter.
+    expect(o.displayKey).toBe(transposeChord(key, semitones));
+  });
+
+  it.each([
+    ['±0 bleibt „Bb“ und wird nicht zu „A#“', '{key: Bb}\n[Bb]Zeile', 0],
+    ['ohne {key}', '[G]Zeile', 2],
+    ['unlesbarer {key}', '{key: ?}\n[G]Zeile', 2],
+  ])('%s: Kopf wie heute', (_name, text, semitones) => {
+    const o = optionenFuer(text, semitones);
+    expect(o).not.toHaveProperty('displayKey');
+    expect(o).not.toHaveProperty('originalImKopf');
   });
 });

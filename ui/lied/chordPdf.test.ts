@@ -6,6 +6,7 @@ import {
   chartHead,
   generateChordPdf,
   generateSetlistPdfWithOwners,
+  kopfAngaben,
   lizenzHinweis,
   rollenBereiche,
   rollenHoehe,
@@ -1127,5 +1128,77 @@ describe('generateChordPdf – Größen und Augen je Textart (OS4)', () => {
     );
     expect(satzplaene(LIED, { ausblenden: { teil: true } })).not.toEqual(satzplaene(LIED, {}));
     expect(satzplaene(LIED, { groessen: { akkorde: 20 } })).not.toEqual(satzplaene(LIED, {}));
+  });
+});
+
+describe('Editor-Vorschau: „Tonart A (Original G)“ im Kopf', () => {
+  const LANG = 'Reuben Morgan, Ben Fielding, Jason Ingram, Matt Crocker, Scott Ligertwood';
+  const LIED = song({
+    chordpro: '{key: G}\n[G]Zeile',
+    originalKey: 'G',
+    targetKey: 'G',
+    author: LANG,
+    bpm: 72,
+    timeSig: '4/4',
+  });
+  const LOGO =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  const VORSCHAU = { semitones: 2, displayKey: 'A', originalImKopf: 'G', logo: LOGO } as const;
+
+  /** Die Schriftgröße beim Schreiben des Autors. */
+  function autorSatz(opts: Parameters<typeof generateChordPdf>[1]): { text: string; pt: number } {
+    const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    let treffer = { text: '', pt: 0 };
+    const echt = d.text.bind(d);
+    vi.spyOn(d, 'text').mockImplementation(((t: string, ...rest: unknown[]) => {
+      if (String(t).startsWith('Reuben')) treffer = { text: t, pt: d.getFontSize() };
+      return (echt as (...a: unknown[]) => jsPDF)(t, ...rest);
+    }) as typeof d.text);
+    generateChordPdf(LIED, opts, d);
+    return treffer;
+  }
+
+  it('nennt neue Tonart und Original; ohne die Option steht nur die Tonart', () => {
+    expect(kopfAngaben(LIED, { displayKey: 'A', originalImKopf: 'G' })[0]).toBe(
+      'Tonart A (Original G)',
+    );
+    expect(kopfAngaben(LIED, { displayKey: 'A' })[0]).toBe('Tonart A');
+    expect(kopfAngaben(LIED, {})[0]).toBe('Tonart G');
+  });
+
+  it('der Kapo rechnet weiter mit der reinen Tonart', () => {
+    expect(kopfAngaben(LIED, { displayKey: 'A', originalImKopf: 'G', kapo: 2 })[1]).toBe(
+      'Kapo 2 (G)',
+    );
+  });
+
+  it('langer Autor: die Zeile wird etwas kleiner, der Autor bleibt ganz', () => {
+    const mit = autorSatz(VORSCHAU);
+    const ohne = autorSatz({ semitones: 2, displayKey: 'A', logo: LOGO });
+    expect(ohne.text).toBe(LANG);
+    expect(mit.text).toBe(LANG);
+    expect(mit.pt).toBeLessThan(ohne.pt);
+    expect(mit.pt).toBeGreaterThanOrEqual(ohne.pt * 0.8);
+  });
+
+  it('noch längerer Autor: nicht kleiner als 80 %, dann „…“', () => {
+    const lang = song({ ...LIED, chordpro: LIED.chordpro!, author: `${LANG}, ${LANG}` });
+    const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const texte: { t: string; pt: number }[] = [];
+    const echt = d.text.bind(d);
+    vi.spyOn(d, 'text').mockImplementation(((t: string, ...rest: unknown[]) => {
+      texte.push({ t: String(t), pt: d.getFontSize() });
+      return (echt as (...a: unknown[]) => jsPDF)(t, ...rest);
+    }) as typeof d.text);
+    generateChordPdf(lang, VORSCHAU, d);
+    const autor = texte.find((x) => x.t.startsWith('Reuben'))!;
+    expect(autor.t.endsWith('…')).toBe(true);
+    expect(autor.pt).toBeCloseTo(9 * 0.8, 5);
+  });
+
+  it('die Option ändert weder Satz noch Lage-Stempel', () => {
+    const ohne = { semitones: 2, displayKey: 'A', logo: LOGO };
+    expect(satzplaene(LIED, VORSCHAU)).toEqual(satzplaene(LIED, ohne));
+    expect(lageStempel(VORSCHAU, 'x')).toBe(lageStempel(ohne, 'x'));
   });
 });

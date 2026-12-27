@@ -42,6 +42,11 @@ describe('pdfOptionsForSong – Tonart und Kapo', () => {
     expect(o.displayKey).toBe('D');
   });
 
+  it('„(Original …)“ setzt nur die Editor-Vorschau – nie Blatt und Teilen', () => {
+    const o = pdfOptionsForSong(song({ originalKey: 'C', targetKey: 'D' }), settings({ key: 'F' }));
+    expect(o).not.toHaveProperty('originalImKopf');
+  });
+
   it('eine selbst gewählte Tonart schlägt die Ziel-Tonart', () => {
     const o = pdfOptionsForSong(song({ originalKey: 'C', targetKey: 'D' }), settings({ key: 'F' }));
     expect(o.semitones).toBe(5); // C → F

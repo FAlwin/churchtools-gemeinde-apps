@@ -878,10 +878,10 @@ Liedblatt selbst bleibt, wie es war.
    „Tonart G“ (bzw. die Tonart des Lieds).
 2. Bei **Transponieren** zweimal **+** → Kopf: „Tonart A (Original G)“, die Akkorde darunter in A.
 3. Zurück auf **±0** → wieder nur „Tonart G“. Ein Lied in Bb zeigt bei ±0 „Bb“, nicht „A#“.
-4. **−** und ein Moll-Lied (z. B. Am um 2 → „Tonart Bm (Original Am)“).
+4. Zweimal **−** → „Tonart F (Original G)“. Ein Moll-Lied in Am, zweimal **+** → „Tonart Bm (Original Am)“.
 5. iPad hochkant und Handy, Lied mit langem Autor, Takt und Tempo: Die Zeile wird etwas kleiner, der Autor bleibt
    lesbar (erst bei sehr langen Namenslisten endet er mit „…“).
-6. **Schließen** ohne zu speichern, Lied-Menü › Tonart umstellen → auf dem Liedblatt und in **Als PDF teilen** steht
+6. **Abbrechen** (ohne zu speichern), Lied-Menü › Tonart umstellen → auf dem Liedblatt und in **Als PDF teilen** steht
    nur die Tonart, ohne „(Original …)“.
 
 <details><summary>Technisches</summary>

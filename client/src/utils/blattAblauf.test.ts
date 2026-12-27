@@ -7,8 +7,13 @@ import { blattAblauf } from './blattAblauf';
 import { stelleFuer } from './liveBlatt';
 
 const EVENT = 7;
-const roh = (id: number, o: Partial<CtAgendaItem> = {}): CtAgendaItem =>
-  ({ id, title: `Punkt ${id}`, type: 'normal', startTimes: {}, ...o });
+const roh = (id: number, o: Partial<CtAgendaItem> = {}): CtAgendaItem => ({
+  id,
+  title: `Punkt ${id}`,
+  type: 'normal',
+  startTimes: {},
+  ...o,
+});
 const lied = (id: number, titel: string): CtAgendaItem =>
   roh(id, { title: 'Lied', type: 'song', song: { songId: 5, title: titel } as never });
 const zeilen = (items: CtAgendaItem[]) =>

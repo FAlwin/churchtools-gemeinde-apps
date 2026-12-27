@@ -38,6 +38,13 @@ async function vorbereiten(page: Page, speicher: Record<string, string>) {
   );
 }
 
+async function anmelden(page: Page) {
+  await page.goto('/');
+  await page.getByLabel(/E-Mail/i).fill('test@example.org');
+  await page.getByLabel(/Passwort/i).fill('egal-der-stub-prueft-nicht');
+  await page.getByRole('button', { name: /Anmelden/i }).click();
+}
+
 /** Anmelden und das Lied aus dem Ablauf öffnen; zählt dabei jede Anfrage an die Live-Wege. */
 async function liedAusDemAblauf(page: Page, speicher: Record<string, string>) {
   await vorbereiten(page, speicher);
@@ -45,10 +52,7 @@ async function liedAusDemAblauf(page: Page, speicher: Record<string, string>) {
   page.on('request', (r) => {
     if (/\/api\/services\/\d+\/live/.test(r.url())) live.push(r.url());
   });
-  await page.goto('/');
-  await page.getByLabel(/E-Mail/i).fill('test@example.org');
-  await page.getByLabel(/Passwort/i).fill('egal-der-stub-prueft-nicht');
-  await page.getByRole('button', { name: /Anmelden/i }).click();
+  await anmelden(page);
   await page.getByText('Gottesdienst (Stub)').click();
   await page.getByText('Testlied aus ChurchTools').first().click();
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
@@ -75,6 +79,32 @@ test.describe('Handy, echte App', () => {
       'worship:live-mitschalten': '1',
     });
     await expect.poll(() => live.length).toBeGreaterThan(0);
+    // Der Stub-Nutzer darf nicht steuern: kein Knopf „Live“, der Ablauf steht trotzdem da.
+    await expect(rad(page).getByRole('button', { name: 'Begrüßung' })).toBeAttached();
+    await expect(page.getByRole('button', { name: 'Live mitschalten' })).toHaveCount(0);
+  });
+
+  test('einzelnes Lied aus der Liederliste: kein Ablauf', async ({ page }) => {
+    await vorbereiten(page, { 'worship:ablauf-im-liedblatt': '1' });
+    await anmelden(page);
+    await page.getByRole('button', { name: 'Lieder', exact: true }).click();
+    await page.getByText('Testlied aus ChurchTools').first().click();
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+    await expect(rad(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ablauf zeigen' })).toHaveCount(0);
+  });
+
+  test('dasselbe Lied zweimal: Der Tipp aufs zweite führt zum zweiten', async ({ page }) => {
+    await page.route('**/api/services/*/setlist', async (route) => {
+      const antwort = await route.fetch();
+      const punkte = (await antwort.json()) as { id: number; song: unknown }[];
+      const erstes = punkte.find((p) => p.song)!;
+      await route.fulfill({ response: antwort, json: [...punkte, { ...erstes, id: 99 }] });
+    });
+    await liedAusDemAblauf(page, { 'worship:ablauf-im-liedblatt': '1' });
+    await expect(gewaehlt(page)).toContainText('1');
+    await rad(page).getByRole('button', { name: 'Testlied aus ChurchTools' }).last().click();
+    await expect(gewaehlt(page)).toContainText('2Testlied');
   });
 
   test('Schalter aus: wie bisher, kein Ablauf unten', async ({ page }) => {
@@ -133,6 +163,17 @@ test.describe('iPad quer, Demo', () => {
 
 test.describe('Handy, Demo', () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Scrollen: schon der erste Tipp im Ablauf unten scrollt zum Lied', async ({ page }) => {
+    await vorbereiten(page, { 'worship:liedansicht': 'scrollen' });
+    await page.goto('/?demo=chart&ablauf=1');
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+    await rad(page).getByRole('button', { name: 'Treu' }).click();
+    await expect(gewaehlt(page)).toContainText('Treu');
+    await expect
+      .poll(() => page.evaluate("document.querySelector('[data-eigener-scroll]').scrollTop"))
+      .toBeGreaterThan(0);
+  });
 
   test('Tipp auf ein Lied im Ablauf unten öffnet sein Blatt', async ({ page }) => {
     await vorbereiten(page, {});

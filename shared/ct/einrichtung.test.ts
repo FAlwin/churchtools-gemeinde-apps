@@ -6,7 +6,6 @@ import {
   punktZeilen,
   weitereTraeger,
   type Punkt,
-  type RechtePunkt,
 } from './einrichtung';
 import { ANMELDUNGEN_RECHTE, FalschesCt } from './gruppenart.testutil';
 
@@ -267,7 +266,7 @@ describe('Rechte, die am Gruppentyp stehen', () => {
   const GRUPPE = 7;
   const TYP_ROLLE = 15;
   const rolle: Punkt = {
-    ...(rechtePunkt as RechtePunkt),
+    ...rechtePunkt,
     ziel: { art: 'group_role', id: 71 },
     gruppe: GRUPPE,
   };
@@ -328,9 +327,9 @@ describe('Rechte, die am Gruppentyp stehen', () => {
 
   it('Gruppe unbekannt oder Rolle nicht in ihr: „nicht prüfbar“, nie „fehlt“', async () => {
     await amTyp(0);
-    expect(await staende([{ ...rolle, gruppe: undefined } as Punkt])).toEqual(['nichtPruefbar']);
-    expect(await staende([{ ...rolle, gruppe: 8 } as Punkt])).toEqual(['nichtPruefbar']);
-    await expect(los([{ ...rolle, gruppe: 8 } as Punkt])).rejects.toMatchObject({
+    expect(await staende([{ ...rolle, gruppe: undefined }])).toEqual(['nichtPruefbar']);
+    expect(await staende([{ ...rolle, gruppe: 8 }])).toEqual(['nichtPruefbar']);
+    await expect(los([{ ...rolle, gruppe: 8 }])).rejects.toMatchObject({
       art: 'unlesbar',
     });
     expect(ct.aufrufe).toEqual([]);

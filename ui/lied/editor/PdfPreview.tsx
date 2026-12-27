@@ -94,8 +94,8 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
         // Im Editor baut man den Ablauf gerade – die Vorschau zeigt ihn immer (#1216, Entwurf freigegeben 30.11.2026).
         eigenerAblauf: 'gesungen',
         ...(verschoben && {
-          displayKey: shiftKey(meta.key!.trim(), semitones),
-          originalImKopf: meta.key!.trim(),
+          displayKey: shiftKey(meta.key.trim(), semitones),
+          originalImKopf: meta.key.trim(),
         }),
       };
       let bytes: ArrayBuffer;

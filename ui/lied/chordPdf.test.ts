@@ -1182,7 +1182,7 @@ describe('Editor-Vorschau: „Tonart A (Original G)“ im Kopf', () => {
   });
 
   it('noch längerer Autor: nicht kleiner als 80 %, dann „…“', () => {
-    const lang = song({ ...LIED, chordpro: LIED.chordpro!, author: `${LANG}, ${LANG}` });
+    const lang = song({ ...LIED, chordpro: LIED.chordpro, author: `${LANG}, ${LANG}` });
     const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
     const texte: { t: string; pt: number }[] = [];
     const echt = d.text.bind(d);

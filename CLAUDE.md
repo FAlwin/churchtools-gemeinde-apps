@@ -1140,6 +1140,10 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
+- **`dienstplan-v2.9.1` (27.12.2026) = richtiger Beginn nach „Zurück“ (#1477).** Fund aus dem Gottesdienst am 27.12.: „Abschluss“ stand
+  40 s zu früh offen, gezeigt wurde dieser Klick. Welcher Lauf der Beginn war, sagt NUR `beginnLauf` (`shared/ct/liveVerlauf.ts`), für
+  Live-Ansicht und Rückblick. Dazu #1473 (Tonart in der Editor-Vorschau) und der Fehlertext der Brücke (#1471). Geprüft mit Tests und den
+  nachgestellten Klickzeiten, nicht eigens in der Test-Instanz. ER-3 (geführte Einrichtung) ist noch nicht dabei.
 - **`dienstplan-v2.9.0` (26.12.2026) = echte Beginnzeiten in der Live-Ansicht (#1467).** Unter der geplanten Uhrzeit der
   tatsächliche bzw. voraussichtliche Beginn, ab einer Minute Abweichung (rot später, grün früher). Eine Rechnung für Live-Ansicht
   und Bühne: `beginnJePunkt`/`voraussichtKonto` in `shared/ct/liveVerlauf.ts`; ein Vorsprung aus dem Vorlauf zieht das Ende nicht

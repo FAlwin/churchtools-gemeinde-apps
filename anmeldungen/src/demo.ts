@@ -1301,8 +1301,20 @@ export function demoStarten(fall: string): void {
     if (r && m === 'GET' && TEAMS[Number(r[1])])
       return antwort({
         data: [
-          { id: Number(r[1]) * 10 + 1, name: 'Leiter', isLeader: true, isActive: true },
-          { id: Number(r[1]) * 10 + 2, name: 'Mitarbeiter', isLeader: false, isActive: true },
+          {
+            id: Number(r[1]) * 10 + 1,
+            groupTypeRoleId: 16,
+            name: 'Leiter',
+            isLeader: true,
+            isActive: true,
+          },
+          {
+            id: Number(r[1]) * 10 + 2,
+            groupTypeRoleId: 15,
+            name: 'Mitarbeiter',
+            isLeader: false,
+            isActive: true,
+          },
         ],
       });
     r = /^\/groups\/(\d+)\/members\/routines$/.exec(pfad);

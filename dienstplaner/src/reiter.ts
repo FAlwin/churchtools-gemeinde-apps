@@ -59,6 +59,11 @@ export function planenGruppeAusAdresse(hash: string): number | null {
   return id ? Number(id) : null;
 }
 
+/** `#/planen` oder eine Gruppe darin – wer nichts planen darf, bekommt dort gesagt, was fehlt (ER-3). */
+export function istPlanenAdresse(hash: string): boolean {
+  return hash === adresseVon<ReiterId>('planen', 'start') || planenGruppeAusAdresse(hash) !== null;
+}
+
 export function adresseFuerPlanenGruppe(gruppeId: number): string {
   return `#/planen/gruppe/${gruppeId}`;
 }

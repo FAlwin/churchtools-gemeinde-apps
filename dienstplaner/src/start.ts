@@ -192,6 +192,10 @@ export function planbareDienstgruppen(start: Start): Dienstgruppe[] {
   );
 }
 
+/** Gibt es (für einen selbst) keine Dienstgruppen oder keine Dienste? Dann hat der Dienstplaner nichts zu zeigen. */
+export const ohneDienste = (start: Pick<Start, 'dienstgruppen' | 'dienste'>): boolean =>
+  start.dienstgruppen.length === 0 || start.dienste.size === 0;
+
 /**
  * **Die eigenen Dienste** (E5c-2, „nur bestimmte Dienste“): die Dienste, an denen eine ChurchTools-Gruppe hängt, in der man
  * Mitglied ist (`Dienst.gruppenIds`, `Start.gruppen` – aktive Mitgliedschaften, Leitung zählt mit). Dieselbe Verbindung

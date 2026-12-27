@@ -8,7 +8,7 @@
  */
 import { ctDaten } from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
-import { isoTag } from '@shared/ct/zeit';
+import { isoTag, tagAusIso } from '@shared/ct/zeit';
 import { plusTage } from '@shared/ct/datum';
 import { termineAus, type RohTermin, type TerminZeile } from '@shared/dienstplan/termine';
 import { planAus, type Plan } from '@shared/dienstplan/plan';
@@ -20,6 +20,11 @@ import { ganzSichtbar, planbar, type Start } from './start';
 export interface TermineDaten {
   zeilen: TerminZeile[];
   plan: Plan;
+  /**
+   * Die Tage der Termine, die es gibt, an denen man aber keinen Dienst sehen darf (`ohneLeereTermine`). Nur damit „keine
+   * Termine“ nicht dasteht, wo es welche gibt. Fehlt es (einzelner Termin, Tests), weiß man es nicht.
+   */
+  verborgen?: string[];
 }
 
 /** Ein Ladeschritt in Wochen. */
@@ -67,16 +72,26 @@ export async function ladeRohTermine(
   von: string,
   bisAusschliesslich: string,
 ): Promise<RohTermin[]> {
+  return (await leseRohTermine(start, von, bisAusschliesslich)).gezeigt;
+}
+
+/** Alle Termine des Zeitraums und davon die, die man zeigt. */
+async function leseRohTermine(
+  start: Pick<Start, 'rechte' | 'dienstgruppen'>,
+  von: string,
+  bisAusschliesslich: string,
+): Promise<{ alle: RohTermin[]; gezeigt: RohTermin[] }> {
   const termine = await ctDaten<unknown>(
     `/events?from=${von}&to=${bisAusschliesslich}&include=eventServices`,
   );
   if (!Array.isArray(termine)) {
     throw new ApiError(502, 'ChurchTools hat die Termine nicht vollständig geliefert.');
   }
-  return ohneLeereTermine(
-    termine as RohTermin[],
-    siehtAlleDienstgruppen(start.rechte, start.dienstgruppen),
-  );
+  const alle = termine as RohTermin[];
+  return {
+    alle,
+    gezeigt: ohneLeereTermine(alle, siehtAlleDienstgruppen(start.rechte, start.dienstgruppen)),
+  };
 }
 
 /** `von` eingeschlossen, `bisAusschliesslich` nicht (wie ChurchTools' `to`). */
@@ -86,7 +101,12 @@ async function ladeVonBis(
   bisAusschliesslich: string,
   zeitzone: string,
 ): Promise<TermineDaten> {
-  return datenAus(start, await ladeRohTermine(start, von, bisAusschliesslich), zeitzone, true);
+  const { alle, gezeigt } = await leseRohTermine(start, von, bisAusschliesslich);
+  const verborgen = alle.filter((t) => !gezeigt.includes(t));
+  return {
+    ...datenAus(start, gezeigt, zeitzone, true),
+    verborgen: verborgen.flatMap((t) => (t.startDate ? [tagAusIso(t.startDate, zeitzone)] : [])),
+  };
 }
 
 /**

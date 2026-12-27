@@ -39,6 +39,22 @@
   }
 }
 
+.erklaerung {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+
+  ul {
+    padding-left: 20px;
+    list-style: disc;
+  }
+
+  a {
+    color: var(--blue-ink);
+  }
+}
+
 .klein {
   @include m.auswahlKnopf;
   display: inline-flex;

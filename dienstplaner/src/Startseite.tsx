@@ -17,12 +17,14 @@ import {
 } from '@shared/dienstplan/abfrageStand';
 import type { TerminZeile } from '@shared/dienstplan/termine';
 import { bisDahin, startUebersicht, type DienstAmTermin } from '@shared/dienstplan/start';
-import { planbareDienstgruppen, type Start } from './start';
+import { ohneDienste, planbareDienstgruppen, type Start } from './start';
 import type { TermineZustand } from './Termine';
 import { ladeAbwesenheiten, ladeAblauf, ladeLieder } from './ladeBeiwerk';
 import { ladeLiveLaeuft } from './ladeLive';
 import { liveKnopfOffen } from './liveFenster';
 import { LivePunkt } from './LivePunkt';
+import { keineTermineText } from './keineTermine';
+import { NochKeineDienste } from './NichtsZuPlanen';
 import { useMusikApp } from './useMusikApp';
 import { Plakette } from './Plakette';
 import { plaketteArt } from './plaketteArt';
@@ -133,6 +135,8 @@ export function Startseite({
   abfrage,
 }: Props) {
   const planbar = planbareDienstgruppen(start);
+  // Nur bei Admins sicher: Allen anderen kann auch die Sicht auf die Dienste fehlen.
+  const nichtsAngelegt = start.verwalten === true && ohneDienste(start);
   const zeilen = termine?.art === 'fertig' ? termine.zeilen : [];
   const u = startUebersicht(zeilen, { jetzt: new Date(), heute, planbar });
   const planFuerAbfrage: Plan = termine?.art === 'fertig' ? termine.plan : KEIN_PLAN;
@@ -157,7 +161,9 @@ export function Startseite({
         {termine?.art === 'fehler' && (
           <FehlerKasten fehler={termine.fehler} onNochmal={onNochmal} />
         )}
+        {nichtsAngelegt && <NochKeineDienste />}
         {termine?.art === 'fertig' &&
+          !nichtsAngelegt &&
           (u.naechster ? (
             <AlsNaechstes
               termin={u.naechster}
@@ -169,7 +175,11 @@ export function Startseite({
           ) : (
             <section className={styles.karte}>
               <p className={styles.hinweis}>
-                In den nächsten {termine.wochen} Wochen stehen keine Termine an.
+                {keineTermineText(
+                  `In den nächsten ${termine.wochen} Wochen`,
+                  // Kommt noch etwas (nur heute nichts mehr), gilt der Satz über verborgene Termine nicht.
+                  zeilen.length === 0 ? termine.verborgen : undefined,
+                )}
               </p>
             </section>
           ))}

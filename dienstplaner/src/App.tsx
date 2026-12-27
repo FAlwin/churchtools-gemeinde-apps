@@ -20,6 +20,7 @@ import {
 import { vorlagenZugriff } from './vorlagenZugriff';
 import { Startseite } from './Startseite';
 import { Abwesenheiten } from './Abwesenheiten';
+import { NichtsZuPlanen } from './NichtsZuPlanen';
 import { Planen } from './Planen';
 import { katalogAus } from './planEntwuerfe';
 import { ladeTerminVorlagen } from './ladeBeiwerk';
@@ -50,6 +51,7 @@ import {
   liveAusAdresse,
   adresseFuerLive,
   istEinstellungenAdresse,
+  istPlanenAdresse,
   vorlagenAusAdresse,
   buehneAusAdresse,
   type ReiterId,
@@ -225,7 +227,10 @@ function Dienstplaner() {
   // Die Einstellungen-Seite (V-6): `reiterAusAdresse` kennt die Adresse nicht und liefert „Start“ – darum hier zuerst
   // fragen. Auf der Seite feuert KEIN Zweig der Startseite (nicht zeigen, keine Termine laden, kein „Hallo“, keine Vertretung).
   const einstellungenSeite = terminId === null && istEinstellungenAdresse(hash);
-  const hauptSicht = terminId === null && vorlagenAdresse === null && !einstellungenSeite;
+  // `#/planen` ohne Planungsrecht (ER-3): sagen, was fehlt, statt still die Startseite zu zeigen.
+  const ohnePlanung = !darfPlanen && istPlanenAdresse(hash);
+  const hauptSicht =
+    terminId === null && vorlagenAdresse === null && !einstellungenSeite && !ohnePlanung;
   const herkunft = useRef<ReiterId>('start');
   // Die genaue Adresse, von der man kam – „zurück“ aus der Termin-Ansicht führt in Planen mit einer Gruppe (Wunsch 7)
   // wieder dorthin, nicht in die gewohnte Ansicht.
@@ -241,7 +246,14 @@ function Dienstplaner() {
       // Still: beim Nachladen weiterer Wochen bleibt das Bisherige stehen, bis das Neue da ist.
       if (!still) setTermine({ art: 'laedt' });
       ladeTermine(s, w, zeitzone).then(
-        (d) => setTermine({ art: 'fertig', zeilen: d.zeilen, plan: d.plan, wochen: w }),
+        (d) =>
+          setTermine({
+            art: 'fertig',
+            zeilen: d.zeilen,
+            plan: d.plan,
+            verborgen: d.verborgen,
+            wochen: w,
+          }),
         (e: unknown) =>
           setTermine((alt) =>
             still && alt?.art === 'fertig'
@@ -373,7 +385,7 @@ function Dienstplaner() {
     start,
     zeilen: termineSicht?.art === 'fertig' ? termineSicht.zeilen : KEINE_ZEILEN,
     heute: heuteImKalender(),
-    aktiv: aktiv === 'start' && terminId === null && !einstellungenSeite,
+    aktiv: aktiv === 'start' && terminId === null && !einstellungenSeite && !ohnePlanung,
     onGeaendert: () => {
       if (start) termineLaden(start, geladen, true);
     },
@@ -415,7 +427,7 @@ function Dienstplaner() {
           }
           // „Hallo …“ nur auf Start – das entscheidet der Rahmen (erster Reiter aktiv); in der Termin-Ansicht und auf der
           // Einstellungen-Seite nie (dort ist `aktiv` „Start“, weil die Adresse unbekannt ist).
-          gruss={terminId === null && !einstellungenSeite}
+          gruss={terminId === null && !einstellungenSeite && !ohnePlanung}
           onNochmal={laden}
         >
           {start && (
@@ -468,6 +480,7 @@ function Dienstplaner() {
                   zurueck={{ label: 'Planen', onClick: () => wechseln('planen') }}
                 />
               )}
+              {start && ohnePlanung && <NichtsZuPlanen start={start} />}
               {start && hauptSicht && aktiv === 'start' && (
                 <Startseite
                   start={start}

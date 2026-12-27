@@ -191,7 +191,8 @@ describe('Reiter des Dienstplaners (E3-1)', () => {
     render(<App />);
     const bereiche = await screen.findByRole('navigation', { name: 'Bereiche' });
     expect(within(bereiche).queryByRole('button', { name: 'Planen' })).toBeNull();
-    expect(screen.getByText('Hallo Alwin')).toBeTruthy();
+    // Seit ER-3 sagt die Seite, was fehlt (vorher still die Startseite).
+    expect(screen.getByText('Du kannst hier noch nichts planen')).toBeTruthy();
   });
 
   it('Handy: Reiter unten als Leiste, oben keine', async () => {
@@ -682,6 +683,87 @@ describe('Termine im Reiter (E3-2)', () => {
     // Dieselbe Zeitzone wie „ab heute“ (die des Browsers – in der CI UTC, nicht fest „Europe/Berlin“).
     expect(zeitzone).toBe(termineLaden.mock.calls[0][2]);
     localStorage.clear();
+  });
+});
+
+describe('Klare Sätze statt Stille (ER-3)', () => {
+  const VERBORGEN = /gibt es Termine, aber keinen mit Diensten, die du sehen darfst/;
+  const LEER = { dienstgruppen: [], dienste: new Map() };
+  afterEach(() => {
+    window.location.hash = '';
+    localStorage.clear();
+  });
+
+  it.each(['#/planen', '#/planen/gruppe/3'])(
+    '%s ohne Planungsrecht: sagt, was fehlt; die Startseite sagt davon nichts',
+    async (hash) => {
+      window.location.hash = hash;
+      laden.mockResolvedValue(start([]));
+      render(<App />);
+      expect(await screen.findByText('Du kannst hier noch nichts planen')).toBeTruthy();
+      expect(screen.queryByText('Hallo Alwin')).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Deine nächsten Dienste' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      expect(await screen.findByText('Hallo Alwin')).toBeTruthy();
+      expect(screen.queryByText('Du kannst hier noch nichts planen')).toBeNull();
+    },
+  );
+
+  it('mit Planungsrecht bleibt Planen, wie es ist', async () => {
+    window.location.hash = '#/planen';
+    laden.mockResolvedValue(start([3]));
+    render(<App />);
+    expect(await screen.findByText(/stehen keine Termine an/)).toBeTruthy();
+    expect(screen.queryByText('Du kannst hier noch nichts planen')).toBeNull();
+  });
+
+  it('Termine da, aber keine sichtbaren Dienste: Start, Dienste und Planen sagen genau das', async () => {
+    termineLaden.mockResolvedValue({ ...KEINE_TERMINE, verborgen: ['2026-12-24'] });
+    laden.mockResolvedValue(start([3]));
+    render(<App />);
+    expect(await screen.findByText(VERBORGEN)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Planen' }));
+    expect(await screen.findByText(VERBORGEN)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dienste' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Alle Termine zeigen' }));
+    expect(await screen.findByText(VERBORGEN)).toBeTruthy();
+  });
+
+  it('Planen, gewählter Zeitraum: Ein verborgener Termin nur im Vorlauf zählt nicht', async () => {
+    window.location.hash = '#/planen';
+    const satz = async (tag: string) => {
+      localStorage.setItem(
+        'dienstplaner.planen.ansicht',
+        JSON.stringify({ zeitraum: { art: 'eigen', von: '2027-02-01', bis: '2027-02-10' } }),
+      );
+      vi.mocked(ladeZeitraum).mockResolvedValue({ ...KEINE_TERMINE, verborgen: [tag] });
+      laden.mockResolvedValue(start([3]));
+      const { unmount } = render(<App />);
+      const text = (await screen.findByText(/^Vom /)).textContent;
+      unmount();
+      return text;
+    };
+    expect(await satz('2027-02-10')).toMatch(VERBORGEN);
+    expect(await satz('2027-02-11')).toMatch(/stehen keine Termine an/);
+  });
+
+  it('noch keine Dienste angelegt: Admins sehen es auf Start und in #/planen mit dem Weg nach ChurchTools', async () => {
+    laden.mockResolvedValue(startFuer({ ...LEER, verwalten: true }));
+    render(<App />);
+    const link = await screen.findByRole('link', { name: /Stammdaten der Events/ });
+    expect(link.getAttribute('href')).toMatch(/\/\?q=churchservice#MaintainView\/$/);
+    expect(screen.queryByText(/stehen keine Termine an/)).toBeNull();
+    window.location.hash = '#/planen';
+    expect(await screen.findByRole('link', { name: /Stammdaten der Events/ })).toBeTruthy();
+  });
+
+  it('… alle anderen lesen in #/planen, dass auch das Recht fehlen kann, und auf Start nichts davon', async () => {
+    laden.mockResolvedValue(startFuer(LEER));
+    render(<App />);
+    expect(await screen.findByText(/stehen keine Termine an/)).toBeTruthy();
+    expect(screen.queryByText('Noch keine Dienste in ChurchTools')).toBeNull();
+    window.location.hash = '#/planen';
+    expect(await screen.findByText(/oder dir fehlt das Recht, sie zu sehen/)).toBeTruthy();
   });
 });
 

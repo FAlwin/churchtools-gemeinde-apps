@@ -18,6 +18,7 @@ import {
 } from '@shared/dienstplan/termine';
 import type { Plan } from '@shared/dienstplan/plan';
 import { leseAuswahl, merkeAuswahl } from './auswahl';
+import { keineTermineText } from './keineTermine';
 import { terminAbschnitte } from './terminAbschnitte';
 import { Plakette } from './Plakette';
 import { plaketteArt } from './plaketteArt';
@@ -46,6 +47,8 @@ export type TermineZustand =
       zeilen: TerminZeile[];
       plan: Plan;
       wochen: number;
+      /** Tage der Termine, an denen man keinen Dienst sehen darf (`TermineDaten.verborgen`). */
+      verborgen?: string[];
       /** Weitere Wochen nachzuladen ging schief – das Bisherige bleibt stehen (vorübergehend ≠ ungültig). */
       nachladeFehler?: Fehlermeldung;
     };
@@ -206,7 +209,7 @@ export function Termine({
                 </TextKnopf>
               </>
             ) : (
-              `In den nächsten ${zustand.wochen} Wochen gibt es keine Termine.`
+              keineTermineText(`In den nächsten ${zustand.wochen} Wochen`, zustand.verborgen)
             )}
           </div>
         )}
